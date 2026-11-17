@@ -1,91 +1,27 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../../../core/std/byte_copy.vive
-
-private table http_response_text u8
-  72 84 84 80 47 49 46 49 32  # HTTP/1.1
-  50 48 48 32 79 75  # 200 OK
-  50 48 52 32 78 111 32 67 111 110 116 101 110 116  # 204 No Content
-  52 48 48 32 66 97 100 32 82 101 113 117 101 115 116  # 400 Bad Request
-  52 48 52 32 78 111 116 32 70 111 117 110 100  # 404 Not Found
-  52 48 57 32 67 111 110 102 108 105 99 116  # 409 Conflict
-  53 48 48 32 73 110 116 101 114 110 97 108 32 83 101 114 118 101 114 32 69 114 114 111 114  # 500 Internal Server Error
-  13 10 67 111 110 116 101 110 116 45 84 121 112 101 58 32 97 112 112 108 105 99 97 116 105 111 110 47 106 115 111 110  # Content-Type: application/json
-  13 10 67 111 110 116 101 110 116 45 76 101 110 103 116 104 58 32  # Content-Length:
-  13 10 67 111 110 110 101 99 116 105 111 110 58 32 99 108 111 115 101 13 10 13 10  # Connection: close
-end
-
-private fn http_put_text(dst:mutbytes, at first width:word) -> next:word
-  i = 0
-  copy:
-  guard i < width else done
-  ch = first +% i
-  invoke http_response_text(ch) ?
-  pos = at +% i
-  dst[pos] = ch
-  i +%= 1
-  goto copy
-  done:
-  next = at +% width
-
-private fn http_status_text(status:word) -> first width:word
-  if status != 200
-    guard status != 204 else ok204
-    guard status != 400 else bad
-    guard status != 404 else missing
-    guard status == 409 -> conflict, internal
-  return 9, 6
-  ok204:
-  return 15, 14
-  bad:
-  return 29, 15
-  missing:
-  return 44, 13
-  conflict:
-  return 57, 12
-  internal:
-  guard status == 500
-  first = 69
-  width = 25
+import ../../../core/std/ascii.vive
 
 # The application supplies the status and exact JSON entity. Empty entities
 # omit the media type. A 204 response carries neither content nor a length.
 fn natural_http_response_header(status size:word, edit wire:mutbytes) -> written:word
-  let first width:word
-  first, width = http_status_text(status)?
-  at = http_put_text(wire, 0, 0, 9)?
-  next = http_put_text(wire, at, first, width)?
-  at = next
-  drop(next)
+  guard status in [200,204,400,404,409,500]
+  at = wire.write(0, "HTTP/1.1 ")?
+  match status
+    200 => at = wire.write(at, "200 OK")?
+    204 => at = wire.write(at, "204 No Content")?
+    400 => at = wire.write(at, "400 Bad Request")?
+    404 => at = wire.write(at, "404 Not Found")?
+    409 => at = wire.write(at, "409 Conflict")?
+    _ => at = wire.write(at, "500 Internal Server Error")?
   if status == 204
     guard size == 0
-    goto end_header
-  if size != 0
-    next = http_put_text(wire, at, 94, 32)?
-    at = next
-    drop(next)
-  next = http_put_text(wire, at, 126, 18)?
-  at = next
-  drop(next)
-  digits = 1
-  value = size
-  while value >= 10
-    divmod(quotient, digit, value, 10) ?
-    value = quotient
-    digits +%= 1
-  pos = at +% digits
-  next = pos
-  value = size
-  encode:
-  divmod(quotient, digit, value, 10) ?
-  digit +%= 48
-  pos -%= 1
-  wire[pos] = digit
-  value = quotient
-  guard at >= pos else encode
-  at = next
-  drop(next)
-  end_header:
-  written = http_put_text(wire, at, 144, 23)?
+  else
+    if size != 0
+      at = wire.write(at, "\x0d\x0aContent-Type: application/json")?
+    at = wire.write(at, "\x0d\x0aContent-Length: ")?
+    at = ascii_write_decimal(wire, at, size)?
+  return wire.write(at, "\x0d\x0aConnection: close\x0d\x0a\x0d\x0a")?
 
 fn natural_http_response(status:word, body:bytes, edit wire:mutbytes) -> written:word
   let head copied:word

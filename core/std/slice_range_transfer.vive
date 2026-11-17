@@ -8,8 +8,7 @@ private fn swap_count(val a b left_len c d right_len:word) -> count:word
   guard c <= d else invalid
   guard d <= right_len else invalid
   count = b -% a
-  other = d -% c
-  if count != other
+  if count != (d -% c)
     drop(count)
     invalid:
     fail
@@ -20,7 +19,7 @@ fn vector_swap_with_slice<T>(edit left:Vector<T>, edit a:word, b:word, edit righ
   let count:word, lc rc:compact<T>, x y:T
   buffer.len(ln, left)
   buffer.len(rn, right)
-  invoke swap_count(a, b, ln, c, d, rn, count) else invalid
+  invoke swap_count(.., ln, c, d, rn, count) else invalid
   guard count != 0 else done
   open:
   compact.open(lc, left, a) else invalid
@@ -47,11 +46,13 @@ fn vector_swap_with_slice<T>(edit left:Vector<T>, edit a:word, b:word, edit righ
   invalid:
   fail
 
+places vec:Vector<T>
+
 # Two ranges of a single owning vector may be swapped only when disjoint.
-fn vector_swap_disjoint_slices<T>(edit vec:Vector<T>, a b c d:word)
+fn vector_swap_disjoint_slices<T>(edit vec, a b c d:word)
   let count:word
   buffer.len(n, vec)
-  invoke swap_count(a, b, n, c, d, n, count) ?
+  invoke swap_count(.., n, c, d, n, count) ?
   guard count != 0 else done
   if b > c
     guard d <= a
@@ -65,8 +66,8 @@ fn vector_swap_disjoint_slices<T>(edit vec:Vector<T>, a b c d:word)
   done:
 
 # Overwriting an initialized element requires both copying and forgetting it.
-fn vector_copy_within<T>(edit vec:Vector<T>, first end dst:word)
+fn vector_copy_within<T>(edit vec, first end dst:word)
   buffer.copy_within(vec, first, end, dst) ?
 
-fn vector_copy_from<T>(edit vec:Vector<T>, val first stop:word, edit source:slice<T>)
+fn vector_copy_from<T>(edit vec, val first stop:word, edit source:slice<T>)
   buffer.copy_from_slice(vec, first, stop, source) ?

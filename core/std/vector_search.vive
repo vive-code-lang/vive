@@ -17,7 +17,7 @@ static for kind in [lower, upper]
 fn vector_binary_search<T>(edit data:ref<Vector<T>>, first end:word, edit key:ref<T>) -> pos found:word
   let view:slice<T>
   invoke vector_slice(data, first, end, view) else invalid
-  invoke slice_binary_search(view, key, pos, found) else release
+  invoke slice_binary_search(view, ..) else release
   drop(view)
   pos +%= first
   return

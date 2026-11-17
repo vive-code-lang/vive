@@ -6,7 +6,7 @@ import planar_chroma.vive
 # Unsampled 4:4:4 uses the full-chroma matrix without allocating filter rows.
 private fn planar_direct(yplane uplane vplane:bytes, edit dst:mutbytes, edit layout matrix range kind sub w:word, h y0 u0 v0 d0 ys us vs ds bpp:word)
   let x:word, y:word, yr:word, ur:word, vr:word, dr:word, l:word, u:word, v:word, pos:word, col:word, row:word, written_w:word, cy:word, rv:word, bu:word, gu:word, gv:word, off:word, rgb:word
-  invoke sws_yuv_matrix(matrix, range, kind, cy, rv, bu, gu, gv, off) ?
+  invoke sws_yuv_matrix(.., rv, bu, gu, gv, off) ?
   written_w = w & 0xfffffffffffffffe
   select.eq(written_w, sub, 2, w, written_w)
   y = 0
@@ -35,15 +35,14 @@ private fn planar_direct(yplane uplane vplane:bytes, edit dst:mutbytes, edit lay
   v = vplane[pos]
   guard kind == 2 else write
   l <<%= 9
-  u = u -% 128
-  u <<%= 9
-  v = v -% 128
-  v <<%= 9
+  static for field in [u, v]
+    field = field -% 128
+    field <<%= 9
   write:
-  invoke sws_yuv_rgb(kind, l, u, v, cy, rv, bu, gu, gv, off, rgb) ?
+  invoke sws_yuv_rgb(kind, l, ..) ?
   pos = x *% bpp
   pos = pos +% dr
-  invoke sws_rgb_write(dst, layout, pos, rgb) ?
+  invoke sws_rgb_write(..) ?
   drop(rgb)
   x = x +% 1
   goto pixel
@@ -53,8 +52,8 @@ private fn planar_direct(yplane uplane vplane:bytes, edit dst:mutbytes, edit lay
   done:
 
 fn sws_planar_rgb(edit y u v:bytes, edit dst:mutbytes, edit sub layout matrix range location arithmetic w h ys us vs ds:word) -> written:word
-  let cw:word, ch:word, row:word, bpp:word, n:word, y0:word, u0:word, v0:word, d0:word, ye:word, ue:word, ve:word, de:word, kind:word, odd:word
-  invoke sws_planar_shape(w, h) ?
+  let cw:word, ch:word, row:word, bpp:word, n:word, y0:word, u0:word, v0:word, d0:word, ye:word, ue:word, ve:word, de:word, kind:word
+  invoke sws_planar_shape(..) ?
   guard sub <= 2
   guard layout <= 5
   guard location <= 6
@@ -74,20 +73,19 @@ fn sws_planar_rgb(edit y u v:bytes, edit dst:mutbytes, edit sub layout matrix ra
   n = v.len
   invoke sws_plane_extent(n, vs, cw, ch, v0, ve) ?
   n = dst.len
-  invoke sws_plane_extent(n, ds, row, h, d0, de) ?
+  invoke sws_plane_extent(n, ds, .., d0, de) ?
   guard sub == 2 -> full, select
   full:
   kind = 2
   goto direct
   select:
-  odd = h & 1
-  guard odd == 0 else filter
+  guard (h & 1) == 0 else filter
   n = w & 15
   select.eq(kind, n, 0, arithmetic, 0)
   direct:
-  invoke planar_direct(y, u, v, dst, layout, matrix, range, kind, sub, w, h, y0, u0, v0, d0, ys, us, vs, ds, bpp) ?
+  invoke planar_direct(y, u, v, ..) ?
   goto done
   filter:
-  invoke sws_chroma_rgb(y, u, v, dst, layout, matrix, range, location, sub, w, h, cw, ch, y0, u0, v0, d0, ys, us, vs, ds, bpp) ?
+  invoke sws_chroma_rgb(..) ?
   done:
   written = de

@@ -91,7 +91,10 @@ private fn expand_pn(seed latest:bytes, edit out:mutbytes)
   drop(copied)
   invoke byte_copy(latest[105,144], out[213,144], copied) ?
 
-fn store_pn_state(past:bytes, count:word, doc:bytes, edit out:mutbytes) -> position:word
+places past:bytes
+places count:word
+
+fn store_pn_state(past, count, doc:bytes, edit out:mutbytes) -> position:word
   let first last:word
   n = out.len
   guard n == 357
@@ -102,7 +105,7 @@ fn store_pn_state(past:bytes, count:word, doc:bytes, edit out:mutbytes) -> posit
     invoke expand_pn(past[seed,1476], past[latest,1476], out) ?
   position = last
 
-private fn pn_original_receipt(past:bytes, count:word, row:bytes) -> ticket:word
+private fn pn_original_receipt(past, count, row:bytes) -> ticket:word
   let same:word
   i = 0
   next:
@@ -130,7 +133,7 @@ private fn pn_original_receipt(past:bytes, count:word, row:bytes) -> ticket:word
 
 # The receipt owns the journal ordinal; on a retry the returned state remains
 # current. A physically duplicated record on cold replay is corruption.
-fn store_pn_admit(past:bytes, count:word, edit row work post:mutbytes, replay:word) -> verdict position:word
+fn store_pn_admit(past, count, edit row work post:mutbytes, replay:word) -> verdict position:word
   let fc f fw ec e ew rc r rw first last old old_last same:word
   n = work.len
   guard 1947 <= n
@@ -167,9 +170,9 @@ fn store_pn_admit(past:bytes, count:word, edit row work post:mutbytes, replay:wo
     bind_identity:
     invoke pn_transfer(post[173,40], row[258,40], replay) else invalid
     invoke store_zero(row[298,36]) else invalid
-    invoke store_find_record(past, count, 1, 18, row[258,40], old, old_last) else invalid
+    invoke store_find_record(.., 1, 18, row[258,40], old, old_last) else invalid
     guard old == count else conflict
-    invoke store_find_record(past, count, 2, 0, row[258,40], first, last) else invalid
+    invoke store_find_record(.., 2, 0, row[258,40], first, last) else invalid
     guard first != count else publish
     guard replay == 0 else invalid
     seed = first *% 1476
@@ -184,7 +187,7 @@ fn store_pn_admit(past:bytes, count:word, edit row work post:mutbytes, replay:wo
     goto finish
   guard kind == 0x0202 else invalid
   guard ew == 0 else bad_children
-  invoke store_find_record(past, count, 2, 0, row[258,40], first, last) else invalid
+  invoke store_find_record(.., 2, 0, row[258,40], first, last) else invalid
   guard first < count else missing
   seed = first *% 1476
   latest = last *% 1476
@@ -193,7 +196,7 @@ fn store_pn_admit(past:bytes, count:word, edit row work post:mutbytes, replay:wo
   if result != 0
     guard result == 1 else finish
     guard replay == 0 else invalid
-    invoke pn_original_receipt(past, count, row, source) else invalid
+    invoke pn_original_receipt(.., source) else invalid
     ticket = source
     goto finish
   source = seed +% 5

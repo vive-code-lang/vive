@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/ascii.vive
 
 # Write an optional sign followed by an unsigned magnitude, including zero.
 fn ff_decimal(dst:mutbytes, at magnitude negative:word) -> end:word
@@ -6,17 +7,4 @@ fn ff_decimal(dst:mutbytes, at magnitude negative:word) -> end:word
   if negative != 0
     dst.u8[pos] = 45
     pos +%= 1
-  value = magnitude
-  repeat
-    pos +%= 1
-    value /= 10
-  until value == 0
-  walk = pos
-  value = magnitude
-  repeat
-    divmod(tens, digit, value, 10) ?
-    walk -%= 1
-    dst[walk] = digit +% 48
-    value = tens
-  until value == 0
-  end = pos
+  return ascii_write_decimal(dst, pos, magnitude)?

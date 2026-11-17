@@ -58,10 +58,9 @@ fn apng_compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh 
   guard y <= size
   total = w *% h
   total <<%= 2
-  size = canvas.len
-  guard size == total
-  size = out.len
-  guard size == total
+  static for field in [canvas, out]
+    size = field.len
+    guard size == total
   n = fw *% fh
   n <<%= 2
   size = patch.len
@@ -116,14 +115,12 @@ fn apng_mode(src:bytes, first w h fw fh ops clear:word) -> effective:word
       guard fw == w
       guard fh == h
       goto source
-    over = ops & 255
-    if over != 0
+    if (ops & 255) != 0
       guard fw == w else opaque
       guard fh == h else opaque
       # The stock demuxer marks a full BACKGROUND frame as a key packet. Its
       # decoder consequently displays the patch as-is, even with blend OVER.
-      dispose = ops >> 8
-      guard dispose != 1 else source
+      guard (ops >> 8) != 1 else source
       opaque:
       guard clear != 255 else source
       depth = src[24]

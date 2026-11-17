@@ -7,34 +7,36 @@ private fn natural_compare<T:ord>(policy:ref<NaturalSliceOrder>, edit left right
   invoke order_refs(left, right, result) ?
 bind compare_by<NaturalSliceOrder,_> natural_compare
 
+places child:mutslice<T>
+
 # These operations move complete residents and compare only their declared order.
-fn slice_sort<T:ord>(edit child:mutslice<T>)
-  let state:NaturalSliceOrder, policy:ref<NaturalSliceOrder>
+fn slice_sort<T:ord>(edit child)
+  let state:NaturalSliceOrder
   pack(state)
-  ref.local(policy, state)
-  invoke slice_sort_by(child, policy) else refused
+  policy = &state
+  invoke slice_sort_by(..) else refused
   drop(state)
   return
   refused:
   drop(state)
   fail
 
-fn slice_sort_unstable<T:ord>(edit child:mutslice<T>)
-  let state:NaturalSliceOrder, policy:ref<NaturalSliceOrder>
+fn slice_sort_unstable<T:ord>(edit child)
+  let state:NaturalSliceOrder
   pack(state)
-  ref.local(policy, state)
-  invoke slice_sort_unstable_by(child, policy) else refused
+  policy = &state
+  invoke slice_sort_unstable_by(..) else refused
   drop(state)
   return
   refused:
   drop(state)
   fail
 
-fn slice_select_nth_unstable<T:ord>(edit child:mutslice<T>, val rank:word)
-  let state:NaturalSliceOrder, policy:ref<NaturalSliceOrder>
+fn slice_select_nth_unstable<T:ord>(edit child, val rank:word)
+  let state:NaturalSliceOrder
   pack(state)
-  ref.local(policy, state)
-  invoke slice_select_nth_unstable_by(child, policy, rank) else refused
+  policy = &state
+  invoke slice_select_nth_unstable_by(..) else refused
   drop(state)
   return
   refused:

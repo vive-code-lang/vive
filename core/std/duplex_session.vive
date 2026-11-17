@@ -13,6 +13,8 @@ mobile resource DialogDrain<In> receiving:SessionReceiver<In>
 fn dialog_end() -> plan:DialogPlan<DialogEnd,DialogEnd,SessionEnd,SessionEnd>
   pack(plan)
 
+places message:SessionMessage<Tag,Element>
+
 fn dialog_left<Tag,Element,L,R,Out,In>(take tail:DialogPlan<L,R,Out,In>) -> plan:DialogPlan<DialogSend<L>,DialogReceive<R>,SessionNext<Tag,Element,Out>,In> ! tail
   drop(tail)
   pack(plan)
@@ -23,7 +25,7 @@ fn dialog_right<Tag,Element,L,R,Out,In>(take tail:DialogPlan<L,R,Out,In>) -> pla
 
 fn dialog_open<L,R,Out,In>(take plan:DialogPlan<L,R,Out,In>) -> left:DialogPeer<L,Out,In>, right:DialogPeer<R,In,Out> ! plan
   let tx:SessionSender<Out>, rx:SessionReceiver<Out>, back_tx:SessionSender<In>, back_rx:SessionReceiver<In>
-  invoke session_open(tx, rx) ?
+  invoke session_open(..) ?
   invoke session_open(back_tx, back_rx) else close_first_sender
   drop(plan)
   pack(left, tx, back_rx)
@@ -36,20 +38,20 @@ fn dialog_open<L,R,Out,In>(take plan:DialogPlan<L,R,Out,In>) -> left:DialogPeer<
   invoke session_abort_receiver(rx) else close_first_receiver
   fail
 
-fn dialog_send<Tag,Element,Tail,Out,In>(take peer:DialogPeer<DialogSend<Tail>,SessionNext<Tag,Element,Out>,In>, take message:SessionMessage<Tag,Element>, wait:word) -> next:DialogPeer<Tail,Out,In> ! peer message
+fn dialog_send<Tag,Element,Tail,Out,In>(take peer:DialogPeer<DialogSend<Tail>,SessionNext<Tag,Element,Out>,In>, take message, wait:word) -> next:DialogPeer<Tail,Out,In> ! peer message
   let tx:SessionSender<SessionNext<Tag,Element,Out>>, rx:SessionReceiver<In>, advanced:SessionSender<Out>
   unpack(peer, tx, rx)
-  invoke session_send(tx, message, wait, advanced) else refused
+  invoke session_send(.., advanced) else refused
   pack(next, advanced, rx)
   return
   refused:
   pack(peer, tx, rx)
   fail
 
-fn dialog_receive<Tag,Element,Tail,Out,In>(take peer:DialogPeer<DialogReceive<Tail>,Out,SessionNext<Tag,Element,In>>, wait:word) -> next:DialogPeer<Tail,Out,In>, message:SessionMessage<Tag,Element> ! peer
+fn dialog_receive<Tag,Element,Tail,Out,In>(take peer:DialogPeer<DialogReceive<Tail>,Out,SessionNext<Tag,Element,In>>, wait:word) -> next:DialogPeer<Tail,Out,In>, message ! peer
   let tx:SessionSender<Out>, rx:SessionReceiver<SessionNext<Tag,Element,In>>, advanced:SessionReceiver<In>
   unpack(peer, tx, rx)
-  invoke session_receive(rx, wait, advanced, message) else refused
+  invoke session_receive(.., advanced, message) else refused
   pack(next, tx, advanced)
   return
   refused:
@@ -68,13 +70,13 @@ fn dialog_stop<Turn,Out,In>(take peer:DialogPeer<Turn,Out,In>) -> drain:DialogDr
   fail
 
 fn dialog_finish(take peer:DialogPeer<DialogEnd,SessionEnd,SessionEnd>) -> drain:DialogDrain<SessionEnd> ! peer
-  invoke dialog_stop(peer, drain) ?
+  invoke dialog_stop(..) ?
 
-fn dialog_drain<Tag,Element,In>(take drain:DialogDrain<SessionNext<Tag,Element,In>>) -> next:DialogDrain<In>, message:SessionMessage<Tag,Element> ! drain
+fn dialog_drain<Tag,Element,In>(take drain:DialogDrain<SessionNext<Tag,Element,In>>) -> next:DialogDrain<In>, message ! drain
   let rx:SessionReceiver<SessionNext<Tag,Element,In>>, advanced:SessionReceiver<In>
   unpack(drain, rx)
   wait = 0
-  invoke session_receive(rx, wait, advanced, message) else refused
+  invoke session_receive(.., advanced, message) else refused
   pack(next, advanced)
   return
   refused:

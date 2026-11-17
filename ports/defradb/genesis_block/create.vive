@@ -14,7 +14,7 @@ private fn field_block(version name:bytes, kind number:word, text:bytes, edit da
   value_size = scalar_value(kind, number, text, edit data)?
   invoke genesis_lww(name, version, data[0,value_size], 1, body, body_size) ?
   hash:
-  invoke document_block_cid(body[0,body_size], work, frame) ?
+  invoke document_block_cid(body[0,body_size], ..) ?
   written = body_size
 
 # Construct zero, one or two unsigned field blocks and their active genesis parent.
@@ -33,7 +33,7 @@ fn document_genesis(version:bytes, count:word, name_a:bytes, kind_a number_a:wor
     goto parent_block
   b = 0
   parent_block:
-  invoke genesis_composite(version, count, name_a, work[136,36], name_b, work[172,36], work[0,118], parent, size) ?
+  invoke genesis_composite(.., work[136,36], name_b, work[172,36], work[0,118], parent, size) ?
   invoke genesis_identity(parent[0,size], work[0,136], identity) ?
   a_size = a
   b_size = b

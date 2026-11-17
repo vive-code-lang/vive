@@ -155,8 +155,8 @@ fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start m
   state = start
   any = 0
   if skip != 0
-    context.u64le[top] = 0
-    context.u64le[left] = 0
+    static for field in [top, left]
+      context.u64le[field] = 0
     guard lmode != 10 else done
     ta = top +% 8
     la = left +% 8
@@ -165,7 +165,7 @@ fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start m
     goto done
   if state == 0
     drop(state)
-    invoke vp8_start(src, state) ?
+    invoke vp8_start(..) ?
   if lmode != 10
     ta = top +% 8
     la = left +% 8
@@ -175,7 +175,7 @@ fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start m
     type = 1
     first = 0
     quant = base +% 4
-    invoke vp8_coeff_block(src, cfg, coeff[768,32], state, type, sum, first, quant, nz) ?
+    invoke vp8_coeff_block(src, cfg, coeff[768,32], state, type, sum, ..) ?
     context[ta] = nz
     context[la] = nz
     any = nz
@@ -208,7 +208,7 @@ fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start m
   sum = a +% b
   pos = block <<% 5
   size = 32
-  invoke vp8_coeff_block(src, cfg, coeff[pos,size], state, type, sum, first, quant, nz) ?
+  invoke vp8_coeff_block(src, cfg, coeff[pos,size], state, type, sum, ..) ?
   context[ta] = nz
   context[la] = nz
   any +%= nz

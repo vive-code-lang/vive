@@ -54,8 +54,8 @@ private fn chroma_horizontal(u v:bytes, edit mid plan:owner, ch dw u0 v0 us vs p
   cell = cell +% 1
   goto tap
   write:
-  sar(su, su, 7, 64)
-  sar(sv, sv, 7, 64)
+  static for field in [su, sv]
+    sar(field, field, 7, 64)
   guard su < 0x8000000000000000 else cap_v
   select.le(su, su, 32767, su, 32767)
   cap_v:
@@ -132,22 +132,22 @@ private fn chroma_vertical(yplane:bytes, edit dst:mutbytes, edit mid plan:owner,
   luma = yplane[pos]
   if kind == 2
     luma <<%= 9
-    su = su -% 67108864
-    sv = sv -% 67108864
+    static for field in [su, sv]
+      field = field -% 67108864
     su = su +% bias
     sv = sv +% bias
-    sar(su, su, 10, 64)
-    sar(sv, sv, 10, 64)
+    static for field in [su, sv]
+      sar(field, field, 10, 64)
     goto output
   su = su +% 262144
   sv = sv +% 262144
-  sar(su, su, 19, 64)
-  sar(sv, sv, 19, 64)
+  static for field in [su, sv]
+    sar(field, field, 19, 64)
   output:
-  invoke sws_yuv_rgb(kind, luma, su, sv, cy, rv, bu, gu, gv, off, rgb) ?
+  invoke sws_yuv_rgb(kind, luma, su, sv, ..) ?
   pos = x *% bpp
   pos = pos +% dr
-  invoke sws_rgb_write(dst, layout, pos, rgb) ?
+  invoke sws_rgb_write(..) ?
   drop(rgb)
   x = x +% 1
   goto pixel
@@ -172,20 +172,20 @@ fn sws_chroma_rgb(edit y u v:bytes, edit dst:mutbytes, edit layout matrix range 
   invoke sws_chroma_position(location, vsamp, direction, yp) ?
   invoke sws_resize_step(cw, dw, xs) ?
   invoke sws_resize_step(ch, h, vstep) ?
-  invoke sws_yuv_matrix(matrix, range, kind, cy, rv, bu, gu, gv, off) ?
+  invoke sws_yuv_matrix(.., rv, bu, gu, gv, off) ?
   mode = 2
   unit = 16384
   phase = xp <<% 9
   phase = xs -% phase
-  invoke sws_axis_phase(cw, dw, xs, mode, unit, phase, xplan, px, nx) ?
+  invoke sws_axis_phase(cw, dw, xs, .., xplan, px, nx) ?
   unit = 4096
   phase = yp <<% 9
   phase = vstep -% phase
-  invoke sws_axis_phase(ch, h, vstep, mode, unit, phase, yplan, py, ny) else drop_x
+  invoke sws_axis_phase(ch, h, vstep, .., yplan, py, ny) else drop_x
   n = ch *% dw
   owner.new(mid, n) else drop_y
-  invoke chroma_horizontal(u, v, mid, xplan, ch, dw, u0, v0, us, vs, px, nx) else drop_mid
-  invoke chroma_vertical(y, dst, mid, yplan, layout, kind, w, h, dw, y0, d0, ys, ds, py, ny, bpp, cy, rv, bu, gu, gv, off) else drop_mid
+  invoke chroma_horizontal(u, v, mid, xplan, .., px, nx) else drop_mid
+  invoke chroma_vertical(y, dst, mid, yplan, layout, kind, w, h, dw, y0, d0, ys, ds, py, ny, ..) else drop_mid
   drop mid, yplan, xplan
   return
   drop_mid:

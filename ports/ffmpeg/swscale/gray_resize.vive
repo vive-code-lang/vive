@@ -129,8 +129,7 @@ private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps 
     guard bytes == 2 else clip
     guard channel == 1 else clip
     guard taps == 1 else clip
-    bytes_out = value & 256
-    guard bytes_out == 0 else clip
+    guard (value & 256) == 0 else clip
     value &= 65535
     goto position
     clip:
@@ -146,8 +145,7 @@ private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps 
   acc <<%= 1
   value = 234 <= value
   acc +%= value
-  col = x & 7
-  guard col == 7 else next
+  guard (x & 7) == 7 else next
   acc &= 255
   if fmt != 1
     acc ^= 255
@@ -216,8 +214,7 @@ private fn gray8_pack(edit plan:owner, dw pitch groups:word)
   guard k < 4 else store
   c = plan[i]?
   c &= 65535
-  shift = k <<% 4
-  c <<%= shift
+  c <<%= k <<% 4
   combined +%= c
   i +%= 1
   k +%= 1
@@ -312,15 +309,15 @@ fn sws_gray_resize(edit src:bytes, edit dst:mutbytes, fmt mode sw sh dw dh ss ds
   guard channel < channels else done
   guard fmt == 2 else horizontal
   guard dw < sw else horizontal
-  invoke gray8_fits(xplan, sw, dw, px, nx, groups) else horizontal
+  invoke gray8_fits(xplan, .., px, nx, groups) else horizontal
   invoke gray8_pack(xplan, dw, px, groups) else drop_mid
-  invoke gray8_horizontal(src, mid, xplan, sh, dw, ss, px, groups) else drop_mid
+  invoke gray8_horizontal(src, mid, xplan, .., px, groups) else drop_mid
   drop(groups)
   goto vertical
   horizontal:
-  invoke gray_horizontal(src, mid, xplan, sh, dw, ss, px, nx, bytes, channels, channel, fmt) else drop_mid
+  invoke gray_horizontal(src, mid, xplan, sh, dw, ss, px, nx, ..) else drop_mid
   vertical:
-  invoke gray_vertical(dst, mid, yplan, dw, dh, ds, py, ny, bytes, channels, channel, fmt) else drop_mid
+  invoke gray_vertical(dst, mid, yplan, dw, dh, ds, py, ny, ..) else drop_mid
   channel +%= 1
   goto next
   done:

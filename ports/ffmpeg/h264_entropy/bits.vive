@@ -1,25 +1,27 @@
 import ../../../core/std/bit_reader.vive
 
+places src:bytes
+places pos:word
+
 # The last byte of an RBSP can contain padding after the logical bit limit.
-fn h264_bit_window(src:bytes, pos limit:word)
+fn h264_bit_window(src, pos limit:word)
   guard pos <= limit
   n = src.len
   whole = limit >> 3
-  tail = limit & 7
-  if tail == 0
+  if (limit & 7) == 0
     guard whole <= n
     return
   guard whole < n
 
-fn h264_field(src:bytes, edit pos:word, limit width:word) -> value:word = bits_read_bounded(src, edit pos, limit, width)?
+fn h264_field(src, edit pos, limit width:word) -> value:word = bits_read_bounded(src, edit pos, limit, width)?
 
-fn h264_prefix(src:bytes, edit pos:word, limit cap:word) -> zeros:word
+fn h264_prefix(src, edit pos, limit cap:word) -> zeros:word
   guard pos < limit
   room = limit -% pos -% 1
   select.lt(maximum, room, cap, room, cap)
   zeros = bits_unary_bounded(src, edit pos, maximum)?
 
-fn h264_code_num(src:bytes, edit pos:word, limit:word) -> value:word
+fn h264_code_num(src, edit pos, limit:word) -> value:word
   let zeros suffix:word
   cap = 63
   zeros = h264_prefix(src, edit pos, limit, cap)?
@@ -29,7 +31,7 @@ fn h264_code_num(src:bytes, edit pos:word, limit:word) -> value:word
   value = base +% suffix
 
 # Exported values are written little-endian; next is the first unread bit.
-signature h264_signature(src:bytes, start limit:word, out:mutbytes) -> next:word
+signature h264_signature(src, start limit:word, out:mutbytes) -> next:word
 fn h264_ue: h264_signature
   let value:word
   h264_bit_window(src, start, limit)?

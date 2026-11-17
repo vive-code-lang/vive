@@ -1,8 +1,12 @@
 private record SliceSearch<T> anchored slice<T> base:word remaining:word found:word
 private record SearchProbe<T> anchored slice<T> base:word middle:word remaining:word
 
+places pending:SearchProbe<T>@data
+places scan:SliceSearch<T>@data
+places data:slice<T>
+
 # The caller owns its comparison state. The empty slice is already finished.
-fn slice_binary_search_by<T>(edit data:slice<T>) -> scan:SliceSearch<T>@data
+fn slice_binary_search_by<T>(edit data) -> scan
   base = 0
   slice.len(size, data)
   found = 0
@@ -10,7 +14,7 @@ fn slice_binary_search_by<T>(edit data:slice<T>) -> scan:SliceSearch<T>@data
 
 # Each successful probe returns the original resident. Its pending decision
 # belongs to this same slice, including when the last comparison repeats a slot.
-fn slice_search_probe<T>(edit data:slice<T>, take scan:SliceSearch<T>@data) -> pending:SearchProbe<T>@data, item:ref<T>@data ! scan
+fn slice_search_probe<T>(edit data, take scan) -> pending, item:ref<T>@data ! scan
   with move scan as base size found
     guard size != 0
     half = size >> 1
@@ -22,7 +26,7 @@ fn slice_search_probe<T>(edit data:slice<T>, take scan:SliceSearch<T>@data) -> p
 
 # The ordering uses the same less/equal/greater words as ref.cmp. An invalid
 # word leaves the pending decision available for correction.
-fn slice_search_answer<T>(data:slice<T>, take pending:SearchProbe<T>@data, order:word) -> scan:SliceSearch<T>@data ! pending
+fn slice_search_answer<T>(data, take pending, order:word) -> scan ! pending
   let remaining:word
   guard order <= 2
   unpack(pending, base, middle, remaining)
@@ -36,17 +40,17 @@ fn slice_search_answer<T>(data:slice<T>, take pending:SearchProbe<T>@data, order
   ready:
   pack(scan, base, remaining, found)
 
-fn slice_search_key_answer<T,K>(edit data:slice<T>, take pending:SearchProbe<T>@data, edit projected target:ref<K>) -> scan:SliceSearch<T>@data ! pending
+fn slice_search_key_answer<T,K>(edit data, take pending, edit projected target:ref<K>) -> scan ! pending
   let order:word
   ref.cmp(order, projected, target)
-  invoke slice_search_answer(data, pending, order, scan) ?
+  invoke slice_search_answer(..) ?
 
-fn slice_partition_answer<T>(edit data:slice<T>, take pending:SearchProbe<T>@data, before:word) -> scan:SliceSearch<T>@data ! pending
+fn slice_partition_answer<T>(edit data, take pending, before:word) -> scan ! pending
   select.eq(order, before, 0, 2, 0)
-  invoke slice_search_answer(data, pending, order, scan) ?
+  invoke slice_search_answer(..) ?
 
 # A miss returns its insertion position. A hit returns a matching position.
-fn slice_search_result<T>(data:slice<T>, take scan:SliceSearch<T>@data) -> pos found:word ! scan
+fn slice_search_result<T>(data, take scan) -> pos found:word ! scan
   with move scan as pos remaining found
     if remaining != 0
       fail

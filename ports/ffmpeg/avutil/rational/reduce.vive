@@ -47,14 +47,11 @@ fn av_reduce(num den max:word) -> rn rd exact:word
   p = gcdValue
   drop(gcdValue)
   if p != 0
-    quo, residue = rat_divmod(n, p)?
-    n = quo
-    drop(quo)
-    drop(residue)
-    quo, residue = rat_divmod(d, p)?
-    d = quo
-    drop(quo)
-    drop(residue)
+    static for field in [n, d]
+      quo, residue = rat_divmod(field, p)?
+      field = quo
+      drop(quo)
+      drop(residue)
   scratch = n ^ 9223372036854775808
   guard scratch <= limitKey else approximate
   scratch = d ^ 9223372036854775808
@@ -110,8 +107,7 @@ fn av_reduce(num den max:word) -> rn rd exact:word
   left = cap *% curD
   left <<%= 1
   left = (left +% oldD) *% d
-  right = n *% curD
-  guard left > right else best
+  guard left > (n *% curD) else best
   curN = curN *% cap +% oldN
   curD = curD *% cap +% oldD
   best:
@@ -131,9 +127,7 @@ fn av_gcd_q(an ad bn bd max defN defD:word) -> n d:word
   guard g != 0 else fallback
   q, rem = rat_divmod(ad, g)?
   lcm = q *% bd
-  key = lcm ^ 9223372036854775808
-  limit = max ^ 9223372036854775808
-  guard key < limit else fallback
+  guard (lcm ^ 9223372036854775808) < (max ^ 9223372036854775808) else fallback
   n = rat_gcd(an, bn)?
   d = lcm
   return

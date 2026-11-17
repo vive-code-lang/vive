@@ -36,7 +36,9 @@ private fn stereo_q23(edit x:word, coeff:word)
   sar(x, x, 0, 32)
   x = x *% coeff >> 23 & 0xffffffff
 
-private fn stereo_ms(edit left right:mutbytes, normalized big:word)
+places left right:mutbytes
+
+private fn stereo_ms(edit left right, normalized big:word)
   end = left.len
   at = 0
   coeff = 0x5a827a
@@ -57,7 +59,7 @@ private fn stereo_ms(edit left right:mutbytes, normalized big:word)
 
 # A nonzero right-channel line permanently closes this short window's
 # intensity region. An out-of-range scale factor skips only its own band.
-private fn stereo_band(edit left right:mutbytes, sf lsf compress mode big bit:word, edit stops intensity:word)
+private fn stereo_band(edit left right, sf lsf compress mode big bit:word, edit stops intensity:word)
   end = right.len
   flag = stops & bit
   guard flag == 0 else fallback
@@ -85,8 +87,7 @@ private fn stereo_band(edit left right:mutbytes, sf lsf compress mode big bit:wo
   select.eq(leftGain, flag, 0, 0x800000, k)
   select.eq(rightGain, flag, 0, k, 0x800000)
   apply:
-  lines = end >> 2
-  intensity +%= lines
+  intensity +%= end >> 2
   at = 0
   intensity_line:
   x = at
@@ -108,7 +109,7 @@ private fn stereo_band(edit left right:mutbytes, sf lsf compress mode big bit:wo
 # The right granule supplies the two channels' band geometry and intensity
 # scale factors. Both 576-word native S32 spectra are mutable and distinct.
 # The result counts the lines whose right-hand value was intensity-derived.
-fn mp3_stereo_fixed(edit left right:mutbytes, factors:bytes, rate block mixed lsf compress mode big:word) -> intensityLines:word
+fn mp3_stereo_fixed(edit left right, factors:bytes, rate block mixed lsf compress mode big:word) -> intensityLines:word
   guard rate <= 8
   guard block <= 3
   guard mixed <= 1
@@ -117,18 +118,16 @@ fn mp3_stereo_fixed(edit left right:mutbytes, factors:bytes, rate block mixed ls
   guard compress <= max
   guard mode <= 3
   guard big <= 1
-  n = left.len
-  guard 2304 <= n
-  n = right.len
-  guard 2304 <= n
+  static for field in [left, right]
+    n = field.len
+    guard 2304 <= n
   n = factors.len
   guard 40 <= n
   count = 0
-  flag = mode & 1
-  if flag == 0
+  if (mode & 1) == 0
     guard mode != 0 else done
     normalized = 0
-    invoke stereo_ms(left[0,2304], right[0,2304], normalized, big) ?
+    invoke stereo_ms(left[0,2304], right[0,2304], ..) ?
     goto done
   stops = 0
   pos = 2304
@@ -157,7 +156,7 @@ fn mp3_stereo_fixed(edit left right:mutbytes, factors:bytes, rate block mixed ls
   bit = 1 <<% window
   idx = sfBase +% window
   sf = factors[idx]
-  invoke stereo_band(left[pos,width], right[pos,width], sf, lsf, compress, mode, big, bit, stops, count) ?
+  invoke stereo_band(left[pos,width], right[pos,width], .., count) ?
   guard window == 0 -> short_band, short_window
   long_row:
   guard longEnd != 0 else done
@@ -174,7 +173,7 @@ fn mp3_stereo_fixed(edit left right:mutbytes, factors:bytes, rate block mixed ls
   width = pos -% begin
   select.eq(idx, band, 21, 20, band)
   sf = factors[idx]
-  invoke stereo_band(left[begin,width], right[begin,width], sf, lsf, compress, mode, big, bit, stops, count) ?
+  invoke stereo_band(left[begin,width], right[begin,width], .., count) ?
   pos = begin
   guard band == 0 else long_band
   done:

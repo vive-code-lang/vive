@@ -11,7 +11,9 @@ private fn vp8_signed_clip(edit value:word)
   vp8_clip(edit value, max)?
   value -%= 128
 
-private fn vp8_adjust(img:mutbytes, at delta:word)
+places img:mutbytes
+
+private fn vp8_adjust(img, at delta:word)
   v = img[at]
   v +%= delta
   max = 255
@@ -19,7 +21,7 @@ private fn vp8_adjust(img:mutbytes, at delta:word)
   img[at] = v
 
 # One filter sample, with q0 at the supplied edge and step normal to it.
-private fn vp8_filter_sample(edit img:mutbytes, edge step threshold interior hev simple outer:word)
+private fn vp8_filter_sample(edit img, edge step threshold interior hev simple outer:word)
   let dq:word
   at = edge -% step
   p0 = img[at]
@@ -111,7 +113,7 @@ private fn vp8_filter_sample(edit img:mutbytes, edge step threshold interior hev
   vp8_adjust(img, at, delta)?
   done:
 
-fn vp8_filter_edge(edit img:mutbytes, edit edge:word, normal along length threshold interior hev simple outer:word) -> written:word
+fn vp8_filter_edge(edit img, edit edge:word, normal along length threshold interior hev simple outer:word) -> written:word
   i = 0
   while i != length
     vp8_filter_sample(edit img, edge, normal, threshold, interior, hev, simple, outer)?
@@ -119,7 +121,7 @@ fn vp8_filter_edge(edit img:mutbytes, edit edge:word, normal along length thresh
     i +%= 1
   written = length
 
-private fn vp8_filter_plane(edit img:mutbytes, stride dim mx my level interior hev simple inner:word)
+private fn vp8_filter_plane(edit img, stride dim mx my level interior hev simple inner:word)
   let done:word
   base = my *% dim *% stride
   at = mx *% dim
@@ -191,8 +193,7 @@ fn vp8_filter_mb(cfg mb:bytes, edit yp up vp:mutbytes, mx my cols key:word) -> d
   sharp = cfg[5]
   interior = level
   if sharp != 0
-    shift = sharp +% 3 >> 2
-    interior >>%= shift
+    interior >>%= sharp +% 3 >> 2
     v = 9 -% sharp
     select.lt(interior, interior, v, interior, v)
   select.lt(interior, interior, 1, 1, interior)
@@ -211,7 +212,7 @@ fn vp8_filter_mb(cfg mb:bytes, edit yp up vp:mutbytes, mx my cols key:word) -> d
   guard simple != 1 else finish
   stride >>= 1
   dim = 8
-  vp8_filter_plane(edit up, stride, dim, mx, my, level, interior, hev, simple, inner)?
-  vp8_filter_plane(edit vp, stride, dim, mx, my, level, interior, hev, simple, inner)?
+  static for field in [up, vp]
+    vp8_filter_plane(edit field, stride, dim, mx, my, level, interior, hev, simple, inner)?
   finish:
   done = level

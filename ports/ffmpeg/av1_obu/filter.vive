@@ -28,10 +28,8 @@ fn av1_obu_filter_next(input:bytes) -> total start:word
 fn av1_obu_filter_plan(input:bytes) -> size offset fragmented:word
   let end lead:word
   n = input.len
-  pos = 0
-  length = 0
-  first_at = 0
-  gap_seen = 0
+  static for field in [pos, length, first_at, gap_seen]
+    field = 0
   scan:
   guard pos != n else done
   remaining = n -% pos
@@ -41,12 +39,10 @@ fn av1_obu_filter_plan(input:bytes) -> size offset fragmented:word
   if length == 0
     first_at = at
     goto keep
-  adjacent = first_at +% length
-  guard adjacent != at else keep
+  guard (first_at +% length) != at else keep
   gap_seen = 1
   keep:
-  kept = end -% lead
-  length +%= kept
+  length +%= end -% lead
   pos +%= end
   drop(end)
   drop(lead)

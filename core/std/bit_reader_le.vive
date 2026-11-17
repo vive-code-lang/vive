@@ -64,8 +64,7 @@ fn bits_ones_le(src:bytes, edit pos:word, maximum:word) -> value:word
   cur = pos
   scan:
   guard at < n
-  room = n -% at
-  if 8 <= room
+  if 8 <= (n -% at)
     bits = src.u64le[at]
     width = 64
     goto count_run

@@ -25,7 +25,7 @@ fn vector_rotate<T>(edit vec:Vector<T>, first middle end:word)
   guard end <= n
   guard first != middle else done
   guard middle != end else done
-  invoke vector_reverse(vec, first, middle) ?
+  invoke vector_reverse(.., middle) ?
   invoke vector_reverse(vec, middle, end) ?
-  invoke vector_reverse(vec, first, end) ?
+  invoke vector_reverse(..) ?
   done:

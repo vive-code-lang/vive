@@ -13,14 +13,16 @@ private fn project_slot(job kind row channel:word) -> slot:word
   lane = channel
   invoke pool_slot(job, field, index, lane, slot) ?
 
-private fn fit_pool_slot(job kind row channel bytes invalid nomem:word) -> code:word
+places code job:word
+
+private fn fit_pool_slot(job kind row channel bytes invalid nomem:word) -> code
   let slot:word
   slot = project_slot(job, kind, row, channel)?
   code = wv_fit_work_plane(slot, bytes, invalid, nomem)?
 
 # Each predictor term needs an input plane. Two more hold the original and
 # best result for the trial. Mono and false stereo share a single active lane.
-fn wv_term_planes(job terms flags samples invalid nomem:word) -> code:word
+fn wv_term_planes(job terms flags samples invalid nomem:word) -> code
   let status:word
   guard terms <= 16 else bad
   guard samples <= 0x1fffffff else bad
@@ -34,7 +36,7 @@ fn wv_term_planes(job terms flags samples invalid nomem:word) -> code:word
   channel = 0
   lane:
   guard channel < channels else advance
-  invoke fit_pool_slot(job, 0, row, channel, bytes, invalid, nomem, status) ?
+  invoke fit_pool_slot(job, 0, .., status) ?
   guard status == 0 else refused
   drop(status)
   channel +%= 1
@@ -51,7 +53,7 @@ fn wv_term_planes(job terms flags samples invalid nomem:word) -> code:word
 
 # Each pass moves between two temporary rows, sharing the best buffer for
 # its channel. Preserve FFmpeg's resize order when the allocator refuses.
-fn wv_search_planes(job flags samples invalid nomem:word) -> code:word
+fn wv_search_planes(job flags samples invalid nomem:word) -> code
   let status:word
   guard samples <= 0x1fffffff else bad
   bytes = samples <<% 2
@@ -63,10 +65,10 @@ fn wv_search_planes(job flags samples invalid nomem:word) -> code:word
   channel = 0
   lane:
   guard channel < channels else advance
-  invoke fit_pool_slot(job, 1, 0, channel, bytes, invalid, nomem, status) ?
+  invoke fit_pool_slot(job, 1, 0, .., status) ?
   guard status == 0 else refused
   drop(status)
-  invoke fit_pool_slot(job, 2, row, channel, bytes, invalid, nomem, status) ?
+  invoke fit_pool_slot(job, 2, .., status) ?
   guard status == 0 else refused
   drop(status)
   channel +%= 1
@@ -88,26 +90,25 @@ private fn drop_slot(job kind row channel:word)
 
 # Close also runs after an unsuccessful initialization or a partially
 # allocated search. Taking an empty slot is well defined.
-fn wv_close_work_planes(job:word)
+fn wv_close_work_planes(job)
   row = 0
   terms:
   guard row < 18 else shared
-  invoke drop_slot(job, 0, row, 0) ?
-  invoke drop_slot(job, 0, row, 1) ?
+  static for index in [0, 1]
+    invoke drop_slot(job, 0, row, index) ?
   row +%= 1
   goto terms
   shared:
   channel = 0
   scratch:
   guard channel < 2 else joint
-  invoke drop_slot(job, 3, 0, channel) ?
-  invoke drop_slot(job, 1, 0, channel) ?
-  invoke drop_slot(job, 2, channel, 0) ?
-  invoke drop_slot(job, 2, channel, 1) ?
+  static for index in [3, 1]
+    invoke drop_slot(job, index, 0, channel) ?
+  static for index in [0, 1]
+    invoke drop_slot(job, 2, channel, index) ?
   channel +%= 1
   goto scratch
   joint:
-  invoke drop_slot(job, 4, 0, 0) ?
-  invoke drop_slot(job, 4, 0, 1) ?
-  invoke drop_slot(job, 5, 0, 0) ?
-  invoke drop_slot(job, 5, 0, 1) ?
+  static for index in [4, 5]
+    invoke drop_slot(job, index, 0, 0) ?
+    invoke drop_slot(job, index, 0, 1) ?

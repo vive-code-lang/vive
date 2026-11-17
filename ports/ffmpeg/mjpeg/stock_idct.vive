@@ -87,8 +87,7 @@ fn jpeg_idct_stock(edit block:owner, method precision:word)
   rowround = 32768
   offsets:
   value = block[0]?
-  dc_offset = 4 <<% precision
-  value +%= dc_offset
+  value +%= 4 <<% precision
   invoke jpeg_saturate16(value) ?
   block[0] = value
   y = 0

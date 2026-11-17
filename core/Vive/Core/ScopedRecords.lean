@@ -26,13 +26,13 @@ def Ty.anchorView (root : Ty) : Ty := match root with
 
 def Record.isScoped (r : Record) : Bool := r.anchor.isSome || r.pairedFields.isSome
 
-/-- A private wrapper may hold one position on its own immutable view. -/
-def Record.hasSameRootMember (r : Record) (records : List Record) : Bool :=
-  match r.anchor, r.anchorField, r.fields with
-  | some root, none, [inner] =>
-      r.isPrivate && !r.isResource && r.readableFields.isEmpty && root != .mutbytes &&
-        inner.ty.scopeRoot? records == some root
-  | _, _, _ => false
+/-- Each private position field may depend on the same immutable view as
+    its container. Other fields use ordinary storage admission. -/
+def Record.sameRootField (r : Record) (records : List Record) (field : Field) : Bool :=
+  match r.anchor with
+  | some root => r.anchorField.isNone && r.isPrivate && !r.isResource &&
+    r.readableFields.isEmpty && root != .mutbytes && field.ty.scopeRoot? records == some root
+  | none => false
 
 /-- Field positions in a paired record retain the roles named in its declaration,
     even if their types and the types of their views are equal. -/

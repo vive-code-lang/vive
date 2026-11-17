@@ -2,25 +2,28 @@
 # Integer and IEEE 754 bit patterns from FFmpeg 8.1.1 libavcodec/wavpack.c.
 import ../../../../core/std/bit_reader_le.vive
 
+places src:bytes
+places checksum maximum minimum position value:word
+
 # A WVX record starts with an independent four-byte checksum. It can end
 # closer to the packet’s actual boundary than a native bit-reader refill.
-fn wv_extra_checksum(src:bytes) -> checksum:word = Word(src.u32le[0])
+fn wv_extra_checksum(src) -> checksum = Word(src.u32le[0])
 
 # FFmpeg's checked bit reader saturates its cursor eight bits beyond the
 # logical end. The immutable byte view includes only actually backed padding.
-private fn wv_field(src:bytes, edit position:word, width cap:word) -> value:word
+private fn wv_field(src, edit position, width cap:word) -> value
   value = bits_read_le(src, edit position, width)?
   select.lt(position, cap, position, cap, position)
 
 # Shift the block limits into the signed 32-bit sample domain.
-fn wv_shift_bounds(edit minimum maximum:word, declared:word)
-  sar(minimum, minimum, declared, 32)
-  sar(maximum, maximum, declared, 32)
+fn wv_shift_bounds(edit minimum maximum, declared:word)
+  static for field in [minimum, maximum]
+    sar(field, field, declared, 32)
   minimum &= 0xffffffff
   maximum &= 0xffffffff
 
 # Hybrid blocks clip the signed sample before its final output shift.
-fn wv_clip_shift(edit value:word, hybrid minimum maximum post:word)
+fn wv_clip_shift(edit value, hybrid minimum maximum post:word)
   guard hybrid != 0 else scale
   key = value & 0xffffffff ^ 0x80000000
   bound = minimum ^ 0x80000000
@@ -33,7 +36,7 @@ fn wv_clip_shift(edit value:word, hybrid minimum maximum post:word)
   value <<%= post
   value &= 0xffffffff
 
-fn wv_integer_sample(src:bytes, edit position:word, limit:word, edit sample:word, extra width mask_and mask_or:word, edit shift:word, hybrid:word, edit minimum maximum post:word, flags:word, edit checksum:word) -> value next crc:word
+fn wv_integer_sample(src, edit position, limit:word, edit sample:word, extra width mask_and mask_or:word, edit shift:word, hybrid:word, edit minimum maximum post:word, flags:word, edit checksum) -> value next crc:word
   let low:word
   sample &= 0xffffffff
   declared = flags >> 13 & 31
@@ -41,8 +44,7 @@ fn wv_integer_sample(src:bytes, edit position:word, limit:word, edit sample:word
   guard extra != 0 else no_side
   guard width != 0 else extend
   guard position <= limit else no_side
-  room = limit -% position
-  guard width <= room else no_side
+  guard width <= (limit -% position) else no_side
   low = bits_read_le(src, edit position, width)?
   sample <<%= width
   sample = (sample | low) & 0xffffffff
@@ -53,8 +55,7 @@ fn wv_integer_sample(src:bytes, edit position:word, limit:word, edit sample:word
     shift = 0
     goto extend
   guard hybrid != 0 else extend
-  stored = flags & 3
-  guard stored == 3 else extend
+  guard (flags & 3) == 3 else extend
   guard declared < 8 else extend
   move = 8 -% declared
   select.lt(move, shift, move, shift, move)
@@ -67,8 +68,7 @@ fn wv_integer_sample(src:bytes, edit position:word, limit:word, edit sample:word
   v = v -% bit & 0xffffffff
   if extra != 0
     bit = (v & 65535) *% 3
-    hi = v >> 16
-    bit +%= hi
+    bit +%= v >> 16
     checksum = checksum *% 9 +% bit
   declared &= 31
   post = align +% declared
@@ -79,13 +79,12 @@ fn wv_integer_sample(src:bytes, edit position:word, limit:word, edit sample:word
   next = position
   crc = checksum & 0xffffffff
 
-fn wv_float_sample(src:bytes, edit position:word, limit cap padding:word, edit sample:word, extra flags scale max_exp:word, edit checksum:word) -> value next crc:word
+fn wv_float_sample(src, edit position, limit cap padding:word, edit sample:word, extra flags scale max_exp:word, edit checksum) -> value next crc:word
   let shifted bits:word
   start = position
   if extra != 0
-    room = limit +% padding
     n = position +% 33
-    guard n <= room else missing
+    guard n <= (limit +% padding) else missing
   sample &= 0xffffffff
   if sample != 0
     v = sample <<% scale
@@ -106,10 +105,10 @@ fn wv_float_sample(src:bytes, edit position:word, limit cap padding:word, edit s
         goto trim
       exp = 255
       v = 0
-      invoke wv_field(src, position, 1, cap, bits) else missing
+      invoke wv_field(.., 1, cap, bits) else missing
       guard bits != 0 else commit
       drop(bits)
-      invoke wv_field(src, position, 23, cap, bits) else missing
+      invoke wv_field(.., 23, cap, bits) else missing
       v = bits
       goto commit
     exp = max_exp
@@ -129,12 +128,12 @@ fn wv_float_sample(src:bytes, edit position:word, limit cap padding:word, edit s
     guard extra != 0 else trim
     n = flags & 2
     if n != 0
-      invoke wv_field(src, position, 1, cap, bits) else missing
+      invoke wv_field(.., 1, cap, bits) else missing
       guard bits == 0 else ones
       drop(bits)
     n = flags & 4
     guard n != 0 else trim
-    invoke wv_field(src, position, shift, cap, bits) else missing
+    invoke wv_field(.., shift, cap, bits) else missing
     v |= bits
     goto trim
     ones:
@@ -150,14 +149,14 @@ fn wv_float_sample(src:bytes, edit position:word, limit cap padding:word, edit s
   guard extra != 0 else commit
   n = flags & 8
   guard n != 0 else commit
-  invoke wv_field(src, position, 1, cap, bits) else missing
+  invoke wv_field(.., 1, cap, bits) else missing
   if bits != 0
     drop(bits)
-    invoke wv_field(src, position, 23, cap, bits) else missing
+    invoke wv_field(.., 23, cap, bits) else missing
     v = bits
     drop(bits)
     guard max_exp >= 25 else read_sign
-    invoke wv_field(src, position, 8, cap, bits) else missing
+    invoke wv_field(.., 8, cap, bits) else missing
     exp = bits
     drop(bits)
     goto read_sign
@@ -165,7 +164,7 @@ fn wv_float_sample(src:bytes, edit position:word, limit cap padding:word, edit s
   n = flags & 16
   guard n != 0 else commit
   read_sign:
-  invoke wv_field(src, position, 1, cap, bits) else missing
+  invoke wv_field(.., 1, cap, bits) else missing
   sign = bits
   commit:
   checksum *%= 27

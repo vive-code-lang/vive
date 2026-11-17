@@ -1,9 +1,14 @@
 import owned_deque.vive
 
+places policy:P
+places data:ref<Deque<T>>
+places needle:ref<K>
+places found pos:word
+
 # The position is the first equal key or its insertion index.
-fn deque_binary_search<T>(edit data:ref<Deque<T>>, edit key:ref<T>) -> pos found:word
+fn deque_binary_search<T>(edit data, edit key:ref<T>) -> pos found
   let item:ref<T>
-  invoke deque_lower_bound(data, key, pos) ?
+  invoke deque_lower_bound(..) ?
   invoke deque_get(data, pos, item) else missing
   ref.cmp(found, item, key)
   found = found == 1
@@ -17,26 +22,25 @@ fn deque_binary_search<T>(edit data:ref<Deque<T>>, edit key:ref<T>) -> pos found
 method project_deque_key<P,T,K:ord> in policy:P item:ref<T> key?:K ok = key err =
 method settle_deque_key<P,K:ord> in policy:P key:K ok policy err policy
 
-private fn deque_project_order<P,T,K:ord>(edit policy:P, edit item:ref<T>, edit needle:ref<K>) -> key:K, order:word
-  let view:ref<K>
+private fn deque_project_order<P,T,K:ord>(edit policy, edit item:ref<T>, edit needle) -> key:K, order:word
   invoke project_deque_key(policy, item, key) ?
-  ref.local(view, key)
+  view = &key
   ref.cmp(order, view, needle)
   drop(view)
 
-fn deque_binary_search_by_key<P,T,K:ord>(edit data:ref<Deque<T>>, edit policy:P, edit needle:ref<K>) -> pos found:word
+fn deque_binary_search_by_key<P,T,K:ord>(edit data, edit policy, edit needle) -> pos found
   let scan:DequeSearch<T>@data, pending:DequeSearchProbe<T>@data, item:ref<T>, key:K, order:word
-  invoke deque_binary_search_by(data, scan) ?
+  invoke deque_binary_search_by(..) ?
   next:
-  invoke deque_search_probe(data, scan, pending, item) else finish
-  invoke deque_project_order(policy, item, needle, key, order) else projection_refused
+  invoke deque_search_probe(..) else finish
+  invoke deque_project_order(..) else projection_refused
   drop(item)
   drop(key)
-  invoke deque_search_answer(data, pending, order, scan) else pending_refused
+  invoke deque_search_answer(..) else pending_refused
   drop(order)
   goto next
   finish:
-  invoke deque_search_result(data, scan, pos, found) else incomplete
+  invoke deque_search_result(..) else incomplete
   return
   projection_refused:
   drop(item)
@@ -48,19 +52,19 @@ fn deque_binary_search_by_key<P,T,K:ord>(edit data:ref<Deque<T>>, edit policy:P,
   fail
 
 # A stateful settlement consumes every projected key before the next probe.
-fn deque_binary_search_by_key_with_settlement<P,T,K:ord>(edit data:ref<Deque<T>>, edit policy:P, edit needle:ref<K>) -> pos found:word
+fn deque_binary_search_by_key_with_settlement<P,T,K:ord>(edit data, edit policy, edit needle) -> pos found
   let scan:DequeSearch<T>@data, pending:DequeSearchProbe<T>@data, item:ref<T>, key:K, order:word
-  invoke deque_binary_search_by(data, scan) ?
+  invoke deque_binary_search_by(..) ?
   next:
-  invoke deque_search_probe(data, scan, pending, item) else finish
-  invoke deque_project_order(policy, item, needle, key, order) else projection_refused
+  invoke deque_search_probe(..) else finish
+  invoke deque_project_order(..) else projection_refused
   drop(item)
   invoke settle_deque_key(policy, key) else pending_refused
-  invoke deque_search_answer(data, pending, order, scan) else pending_refused
+  invoke deque_search_answer(..) else pending_refused
   drop(order)
   goto next
   finish:
-  invoke deque_search_result(data, scan, pos, found) else incomplete
+  invoke deque_search_result(..) else incomplete
   return
   projection_refused:
   drop(item)

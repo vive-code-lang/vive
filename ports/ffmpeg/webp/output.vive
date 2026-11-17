@@ -19,8 +19,7 @@ fn webp_output_plan(length w h layout:word) -> bound:word
   let needed:word
   needed = webp_frame_size(w, h, layout)?
   guard length == needed
-  pixels = w *% h
-  bound = pixels <<% 2
+  bound = (w *% h) <<% 2
   bound +%= 128
 
 fn webp_output_pixels(src:bytes, dst:mutbytes, w h layout:word) -> written:word
@@ -65,9 +64,7 @@ fn webp_output_pixels(src:bytes, dst:mutbytes, w h layout:word) -> written:word
   guard v != 0 else compose
   r = rgb & 255
   r <<%= 16
-  g = rgb & 0xff00
-  b = rgb >> 16
-  rgb = r +% g +% b
+  rgb = r +% (rgb & 0xff00) +% (rgb >> 16)
   compose:
   select.eq(rgb, a, 0, 0, rgb)
   result = rgb <<% 8

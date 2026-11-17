@@ -3,7 +3,10 @@ import owned_vector.vive
 # Stop is fixed at entry. Appending never makes a new element part of the source.
 resource VectorExtendWithin<T> vec:Vector<T> next:word stop:word
 
-fn vector_extend_from_within<T>(take vec:Vector<T>, first stop:word) -> edit:VectorExtendWithin<T> ! vec
+places vec:Vector<T>
+places edit:VectorExtendWithin<T>
+
+fn vector_extend_from_within<T>(take vec, first stop:word) -> edit ! vec
   let len:word, count:word, pos:word, end:word
   buffer.len(len, vec)
   guard first <= stop else refused
@@ -20,15 +23,15 @@ fn vector_extend_from_within<T>(take vec:Vector<T>, first stop:word) -> edit:Vec
 # The original element borrows this exact edit, so append must wait until the
 # caller has finished reading it. The original range stays live on cancellation.
 fn vector_extend_within_source<T>(edit edit:ref<VectorExtendWithin<T>>) -> item:ref<T>@edit
-  let vec:ref<Vector<T>>, field:ref<word>, pos:word, stop:word
-  ref.field(field, edit, next)
+  let field:ref<word>, pos:word, stop:word
+  field = &edit.next
   ref.word(pos, field)
   drop(field)
-  ref.field(field, edit, stop)
+  field = &edit.stop
   ref.word(stop, field)
   drop(field)
   guard pos < stop else done
-  ref.field(vec, edit, vec)
+  vec = &edit.vec
   buffer.borrow(item, vec, pos) else absent
   drop(vec)
   return
@@ -37,7 +40,7 @@ fn vector_extend_within_source<T>(edit edit:ref<VectorExtendWithin<T>>) -> item:
   done:
   fail
 
-fn vector_extend_within_put<T>(edit edit:VectorExtendWithin<T>, take clone:T) ! clone
+fn vector_extend_within_put<T>(edit edit, take clone:T) ! clone
   let vec:Vector<T>, pos:word, stop:word
   unpack(edit, vec, pos, stop)
   guard pos < stop else refused
@@ -49,7 +52,7 @@ fn vector_extend_within_put<T>(edit edit:VectorExtendWithin<T>, take clone:T) ! 
   pack(edit, vec, pos, stop)
   fail
 
-fn vector_extend_within_finish<T>(take edit:VectorExtendWithin<T>) -> vec:Vector<T> ! edit
+fn vector_extend_within_finish<T>(take edit) -> vec ! edit
   let pos:word, stop:word
   unpack(edit, vec, pos, stop)
   guard pos == stop else partial
@@ -58,13 +61,13 @@ fn vector_extend_within_finish<T>(take edit:VectorExtendWithin<T>) -> vec:Vector
   pack(edit, vec, pos, stop)
   fail
 
-fn vector_extend_within_into_partial<T>(take edit:VectorExtendWithin<T>) -> vec:Vector<T> ! vec
+fn vector_extend_within_into_partial<T>(take edit) -> vec ! vec
   let pos:word, stop:word
   unpack(edit, vec, pos, stop)
 
 # Reserve once, then copy the original elements directly into the vacant tail.
-fn vector_extend_copy_within<T>(edit vec:Vector<T>, first stop:word)
+fn vector_extend_copy_within<T>(edit vec, first stop:word)
   let edit:VectorExtendWithin<T>, begin end:word
-  invoke vector_extend_from_within(vec, first, stop, edit) ?
+  invoke vector_extend_from_within(..) ?
   unpack(edit, vec, begin, end)
   buffer.extend_within(vec, begin, end) ?

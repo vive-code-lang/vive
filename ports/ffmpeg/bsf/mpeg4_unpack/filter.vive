@@ -14,7 +14,10 @@ private foreign trusted nounwind proc writable c ff_vive_unpack_writable in job:
 private foreign trusted nounwind proc notice c ff_vive_unpack_notice in job:word event:word count:word ok = err =
 private foreign trusted nounwind proc config_notice c ff_vive_unpack_config_notice in job:word ok = err =
 
-fn unpack_config(src:bytes, edit dst:mutbytes, job:word)
+places item:SavedVop
+places job:word
+
+fn unpack_config(src:bytes, edit dst:mutbytes, job)
   let marker count second:word
   marker, count, second = unpack_scan(src)?
   n = src.len
@@ -22,24 +25,24 @@ fn unpack_config(src:bytes, edit dst:mutbytes, job:word)
     invoke config_notice(job) ?
     unpack_clear_marker(dst, marker)?
 
-private fn pull(job:word) -> item:SavedVop
+private fn pull(job) -> item
   let raw:word
   invoke take(job, raw) ?
   pack(item, raw)
 
-private fn save(job:word, take item:SavedVop)
+private fn save(job, take item)
   let raw:word
   unpack(item, raw)
   invoke store(job, raw) ?
 
-private fn discard(take item:SavedVop)
+private fn discard(take item)
   let raw:word
   unpack(item, raw)
   invoke release(raw) ?
 
-fn unpack_flush(job:word)
+fn unpack_flush(job)
   let item:SavedVop
-  invoke pull(job, item) -> stored, empty
+  invoke pull(..) -> stored, empty
   stored:
   invoke discard(item) -> empty, empty
   empty:
@@ -47,7 +50,7 @@ fn unpack_flush(job:word)
 fn unpack_packet(job size marker count second:word) -> status:word
   let item:SavedVop, raw incoming length:word
   if second < size
-    invoke pull(job, item) -> replace, new_tail
+    invoke pull(..) -> replace, new_tail
     replace:
     event = 0
     invoke notice(job, event, count) either
@@ -56,7 +59,7 @@ fn unpack_packet(job size marker count second:word) -> status:word
     invoke tail(job, second, raw, status) -> acquired, failed
     acquired:
     pack(item, raw)
-    invoke save(job, item) ?
+    invoke save(..) ?
     guard 2 < count else split
     event = 1
     invoke notice(job, event, count) -> split, split
@@ -65,7 +68,7 @@ fn unpack_packet(job size marker count second:word) -> status:word
     goto done
 
   guard count == 1 else marker_check
-  invoke pull(job, item) -> handoff, marker_check
+  invoke pull(..) -> handoff, marker_check
   handoff:
   unpack(item, raw)
   invoke exchange(job, raw, incoming, length) ?
@@ -74,7 +77,7 @@ fn unpack_packet(job size marker count second:word) -> status:word
     event = 2
     invoke notice(job, event, count) either
     invoke discard(item) -> done, done
-  invoke save(job, item) ?
+  invoke save(..) ?
   goto done
 
   marker_check:

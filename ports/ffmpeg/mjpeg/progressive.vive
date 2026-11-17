@@ -1,8 +1,12 @@
 import entropy.vive
 
+places src:bytes
+places coeff state:owner
+places byte left pos:word
+
 # Progressive coefficients remain quantized in scan (zigzag) order until EOI.
 # Padded interleaved data units and noninterleaved scans share these block slots.
-fn jpeg_block_address(edit state:owner, index bx by:word, edit start:word)
+fn jpeg_block_address(edit state, index bx by:word, edit start:word)
   let stride base:word
   at = index +% 348
   stride = state[at]?
@@ -12,7 +16,7 @@ fn jpeg_block_address(edit state:owner, index bx by:word, edit start:word)
   start <<%= 6
   start +%= base
 
-private fn jpeg_eob(src:bytes, shift:word, edit pos byte left extra:word)
+private fn jpeg_eob(src, shift:word, edit pos byte left extra:word)
   bits = 0
   n = 0
   bit = 0
@@ -25,7 +29,7 @@ private fn jpeg_eob(src:bytes, shift:word, edit pos byte left extra:word)
   extra +%= bits
   extra -%= 1 # current block belongs to the run
 
-private fn jpeg_progress_dc(src:bytes, edit state coeff:owner, base start:word, edit pos byte left:word)
+private fn jpeg_progress_dc(src, edit state coeff, base start:word, edit pos byte left)
   let ah al table pred precision:word
   precision = state[11]?
   precision +%= 3
@@ -56,7 +60,7 @@ private fn jpeg_progress_dc(src:bytes, edit state coeff:owner, base start:word, 
   guard bound < limit
   coeff[start] = sample
 
-signature jpeg_signature(src:bytes, edit state coeff:owner, start table:word, edit pos byte left:word)
+signature jpeg_signature(src, edit state coeff, start table:word, edit pos byte left)
 private fn jpeg_progress_ac: jpeg_signature
   let k se al eob precision:word
   precision = state[11]?
@@ -94,13 +98,12 @@ private fn jpeg_progress_ac: jpeg_signature
   bound = value +% limit
   limit <<%= 1
   guard bound <= limit
-  at = start +% k
-  coeff[at] = value
+  coeff[start +% k] = value
   k +%= 1
   more:
   guard k >= end else symbol
 
-private fn jpeg_correct(src:bytes, edit coeff:owner, at:word, edit value:word, power:word, edit pos byte left:word)
+private fn jpeg_correct(src, edit coeff, at:word, edit value:word, power:word, edit pos byte left)
   bit = 0
   jpeg_bit(src, edit pos, edit byte, edit left, edit bit)?
   guard bit != 0 else done
@@ -126,10 +129,8 @@ private fn jpeg_refine_ac: jpeg_signature
   al = state[80]?
   power = 1 <<% al
   eob = state[81]?
-  sym = 0
-  bit = 0
-  zeros = 0
-  new = 0
+  static for field in [sym, bit, zeros, new]
+    field = 0
   guard eob != 0 else symbol
   eob -%= 1
   state[81] = eob
@@ -179,7 +180,7 @@ private fn jpeg_refine_ac: jpeg_signature
   complete:
   guard k >= end else symbol
 
-fn jpeg_progress_unit(src:bytes, edit state coeff:owner, index base bx by:word, edit pos byte left:word)
+fn jpeg_progress_unit(src, edit state coeff, index base bx by:word, edit pos byte left)
   let ss ah table:word
   start = 0
   jpeg_block_address(edit state, index, bx, by, edit start)?
@@ -187,8 +188,7 @@ fn jpeg_progress_unit(src:bytes, edit state coeff:owner, index base bx by:word, 
   if ss == 0
     jpeg_progress_dc(src, edit state, edit coeff, base, start, edit pos, edit byte, edit left)?
     return
-  at = base +% 5
-  table = state[at]?
+  table = state[base +% 5]?
   ah = state[79]?
   if ah == 0
     jpeg_progress_ac(src, edit state, edit coeff, start, table, edit pos, edit byte, edit left)?

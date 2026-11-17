@@ -25,12 +25,11 @@ fn aptx_read_header(format codec hd nomem:word) -> status:word
 # still complete when it contains a whole number of aptX blocks.
 private fn finish(take item:PacketRead, edit block:word, corrupt:word) -> result:word
   let packet status flags:word
-  invoke ff_packet_take(item, packet, status, flags) ?
+  invoke ff_packet_take(..) ?
   if status < 0x8000000000000000
     divmod(full, remainder, status, block) ?
     if remainder == 0
-      mask = corrupt ^ 0xffffffffffffffff
-      flags &= mask
+      flags &= corrupt ^ 0xffffffffffffffff
       invoke set_flags(packet, flags) ?
     return 0
   result = status
@@ -39,5 +38,5 @@ fn aptx_read_packet(io packet hd corrupt:word) -> status:word
   let block:word, pending:PacketRead
   invoke aptx_block_size(hd, block) ?
   size = block <<% 8
-  invoke ff_packet_receive(io, packet, size, pending) ?
-  invoke finish(pending, block, corrupt, status) ?
+  invoke ff_packet_receive(.., pending) ?
+  invoke finish(pending, .., status) ?

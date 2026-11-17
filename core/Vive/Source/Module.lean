@@ -29,6 +29,7 @@ private def expand (file : Option String) (source : String) : Except String (Opt
 private def callables (source : String) (file : Option String) (exportedOnly := false) : Except String Surface.Frame.Callables := do
   let mut calls := {}
   let mut signatures : Surface.Frame.Logical.Signatures := {}
+  let mut defaults : Surface.Frame.Logical.PlaceTypes := {}
   let mut pos : String.Pos := 0
   let mut line := 0
   while !source.atEnd pos do
@@ -37,11 +38,13 @@ private def callables (source : String) (file : Option String) (exportedOnly := 
     pos := ⟨stop.byteIdx+1⟩
     line := line+1
     if exportedOnly && (slice.dropPrefix? "private ".toSubstring).isSome then continue
-    if (slice.dropPrefix? "signature ".toSubstring).isSome then
-      let (n,sig) ← Surface.Frame.Logical.signature (file.getD "<source>") line slice.toString
+    if (slice.dropPrefix? "places ".toSubstring).isSome then
+      defaults ← Surface.Frame.Logical.placeTypes (file.getD "<source>") line slice.toString defaults
+    else if (slice.dropPrefix? "signature ".toSubstring).isSome then
+      let (n,sig) ← Surface.Frame.Logical.signature (file.getD "<source>") line slice.toString defaults
       signatures := signatures.insert n sig
     else if logicalHead slice then
-      let h ← Surface.Frame.Logical.header (file.getD "<source>") file line slice.toString signatures
+      let h ← Surface.Frame.Logical.header (file.getD "<source>") file line slice.toString signatures defaults
       let p := h.declaration.procedure.get!
       let d ← Core.declaredProc p.name
       calls := calls.insert d.name ⟨d.params,p.frame,some ((h.inputs.filter (·.mode == "edit")).map (·.name)),(h.inputs.filter (·.mode == "take")).map (·.name)⟩
@@ -61,6 +64,7 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
   let mut result : Module := { file }
   let mut shapes : Surface.Frame.RecordShapes := {}
   let mut signatures : Surface.Frame.Logical.Signatures := {}
+  let mut defaults : Surface.Frame.Logical.PlaceTypes := {}
   let mut current : Option Declaration := none
   let mut pos : String.Pos := 0
   let mut number := 0
@@ -100,13 +104,16 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
         result := { result with declarations := result.declarations.push d }
         current := none
         continue
+    if current.isNone && (slice.dropPrefix? "places ".toSubstring).isSome then
+      defaults ← Surface.Frame.Logical.placeTypes path number slice.toString defaults
+      continue
     if current.isNone && (slice.dropPrefix? "signature ".toSubstring).isSome then
-      let (n,sig) ← Surface.Frame.Logical.signature path number slice.toString
+      let (n,sig) ← Surface.Frame.Logical.signature path number slice.toString defaults
       if signatures.contains n then Surface.failAt path (Surface.Site.atPosition number 1) "S_SIGNATURE" s!"duplicate signature '{n}'"
       signatures := signatures.insert n sig
       continue
     if current.isNone && logicalHead slice then
-      let header ← Surface.Frame.Logical.header path file number slice.toString signatures
+      let header ← Surface.Frame.Logical.header path file number slice.toString signatures defaults
       let start := pos
       let first := number + 1
       while !source.atEnd pos do

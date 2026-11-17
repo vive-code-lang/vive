@@ -12,9 +12,8 @@ fn swr_fir_window(src bank:bytes, dst:mutbytes, count taps stride phases phase f
   guard taps <= stride
   guard stride <= 0x7fffffff
   guard 0 < phases
-  guard phases <= 0x7fffffff
-  guard phase <= 0x7fffffff
-  guard denom <= 0x7fffffff
+  static for field in [phases, phase, denom]
+    guard field <= 0x7fffffff
   guard fraction < denom
   guard remainder < denom
   guard step <= 0x7fffffff

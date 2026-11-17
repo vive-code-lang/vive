@@ -20,12 +20,15 @@ private foreign trusted nounwind proc move_staged c ff_vive_rechunk_move_staged 
 private foreign trusted nounwind proc silence c ff_vive_rechunk_pad in job:word target:word value:word ok = err =
 private foreign trusted nounwind proc deliver c ff_vive_rechunk_deliver in job:word samples:word ok = err =
 
-private fn discard(take item:StagedChunk)
+places item:StagedChunk
+places status:word
+
+private fn discard(take item)
   let raw:word
   unpack(item, raw)
   invoke release(raw) either
 
-private fn copy_properties(edit item:StagedChunk, edit job:word) ! status:word
+private fn copy_properties(edit item, edit job:word) ! status:word
   let raw:word
   unpack(item, raw)
   invoke properties(job, raw, status) -> acquired, refused
@@ -36,7 +39,7 @@ private fn copy_properties(edit item:StagedChunk, edit job:word) ! status:word
   pack(item, raw)
   fail
 
-private fn commit(take item:StagedChunk)
+private fn commit(take item)
   let raw:word
   unpack(item, raw)
   invoke clear_size(raw) -> done, broken
@@ -46,12 +49,12 @@ private fn commit(take item:StagedChunk)
   done:
 
 # A newly allocated chunk must either acquire its packet properties or be unreferenced.
-private fn begin_chunk(job size:word) -> status:word
+private fn begin_chunk(job size:word) -> status
   let raw rc:word, item:StagedChunk
   invoke allocate(job, size, raw, rc) -> owner, report
   owner:
   pack(item, raw)
-  invoke copy_properties(item, job, rc) -> accept, abandon
+  invoke copy_properties(.., rc) -> accept, abandon
   accept:
   invoke commit(item) ?
   return 0
@@ -60,7 +63,7 @@ private fn begin_chunk(job size:word) -> status:word
   report:
   status = rc
 
-private fn publish(take item:ReadyChunk, samples:word) -> status:word
+private fn publish(take item:ReadyChunk, samples:word) -> status
   let handle:word
   unpack(item, handle)
   invoke deliver(handle, samples) ?
@@ -68,7 +71,7 @@ private fn publish(take item:ReadyChunk, samples:word) -> status:word
 
 # On success ready owns exactly one output reference. The input slice or the
 # staged buffer can remain with the BSF for a later invocation.
-fn rechunk_filter(job samples width pad silence_class eof:word) -> status:word
+fn rechunk_filter(job samples width pad silence_class eof:word) -> status
   let inbytes staged op count rc:word
   let fill:word, ready:ReadyChunk
   target = samples *% width
@@ -90,11 +93,9 @@ fn rechunk_filter(job samples width pad silence_class eof:word) -> status:word
   invoke copy_bytes(job, count) ?
   divmod(drained, rem, count, width) ?
   invoke drain(job, count, drained) ?
-  have = inbytes -% count
-  if have == 0
+  if (inbytes -% count) == 0
     invoke clear_input(job) ?
-  end = staged +% count
-  guard end == target -> send_staged, fetch_input
+  guard (staged +% count) == target -> send_staged, fetch_input
 
   split:
   invoke reference(job, target, rc) -> drain_split, failed

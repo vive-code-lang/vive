@@ -24,8 +24,7 @@ end
 # Each limit is derived from the three metadata words per resident.
 fn chained_capacity_grow(edit cap:word, val shift:word)
   divmod(max_slots, remainder, 0xffffffffffffffff, 3) ?
-  limit = max_slots >>% shift
-  guard cap <= limit
+  guard cap <= (max_slots >>% shift)
   cap <<%= shift
   select.lt(cap, cap, 4, 4, cap)
 

@@ -1,10 +1,7 @@
 # Legacy head values retain the partial priority at EOF. An eleventh byte clears it.
 fn head_priority(input:bytes) -> value:word ! value
-  value = 0
-  i = 0
-  shift = 0
-  octet = 0
-  chunk = 0
+  static for field in [value, i, shift, octet, chunk]
+    field = 0
   next:
   bytes.load(octet, input, i) else done
   if i < 10

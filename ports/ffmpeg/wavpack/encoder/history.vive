@@ -7,7 +7,7 @@ import ../../../../core/std/byte_io.vive
 # immediately resumes encoding from the same quantized value as the decoder.
 private fn history_one(dst:mutbytes, edit pos:word, edit passes:mutbytes, source big:word)
   let value log restore:word
-  invoke read_u32_order(passes, source, big, value) ?
+  invoke read_u32_order(passes, source, ..) ?
   sign = value >> 31
   if sign != 0
     number = 0 -% value & 0xffffffff
@@ -38,11 +38,10 @@ fn wv_history_record(edit dst passes:mutbytes, count stride flags big:word) -> u
   shape = 0
   term = 0
   if count != 0
-    invoke read_u32_order(passes, 4, big, value) ?
+    invoke read_u32_order(passes, 4, ..) ?
     term = value
     drop(value)
-    sign = term >> 31
-    if sign != 0
+    if (term >> 31) != 0
       shape = 1
       payload = 4
       goto space
@@ -64,15 +63,15 @@ fn wv_history_record(edit dst passes:mutbytes, count stride flags big:word) -> u
   guard shape != 0 else done
   select:
   if shape == 1
-    invoke history_one(dst, pos, passes, 16, big) ?
-    invoke history_one(dst, pos, passes, 48, big) ?
+    static for index in [16, 48]
+      invoke history_one(.., index, big) ?
     goto later
   if shape == 2
-    invoke history_one(dst, pos, passes, 16, big) ?
-    invoke history_one(dst, pos, passes, 20, big) ?
+    static for index in [16, 20]
+      invoke history_one(.., index, big) ?
     guard channels != 1 else later
-    invoke history_one(dst, pos, passes, 48, big) ?
-    invoke history_one(dst, pos, passes, 52, big) ?
+    static for index in [48, 52]
+      invoke history_one(.., index, big) ?
     goto later
   i = 0
   ring_sample:

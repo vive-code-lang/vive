@@ -2,12 +2,14 @@
 import ../../../../core/std/bit_packer.vive
 import ../../../../core/std/byte_io.vive
 
-private fn wv_extra_value(src:bytes, at big preshift width:word, edit dst:mutbytes, edit writer:LEBitWriter)
-  invoke read_u32_order(src, at, big, value) ?
+places dst:mutbytes
+
+private fn wv_extra_value(src:bytes, at big preshift width:word, edit dst, edit writer:LEBitWriter)
+  invoke read_u32_order(src, at, ..) ?
   sar(value, value, preshift, 32)
   bits_le_append(edit dst, edit writer, width, value)?
 
-private fn wv_extra_rows(left right:bytes, edit dst:mutbytes, edit writer:LEBitWriter, size mono width preshift big:word)
+private fn wv_extra_rows(left right:bytes, edit dst, edit writer:LEBitWriter, size mono width preshift big:word)
   at = 0
   next:
   guard at < size else done
@@ -18,7 +20,7 @@ private fn wv_extra_rows(left right:bytes, edit dst:mutbytes, edit writer:LEBitW
   goto next
   done:
 
-fn wv_pack_extra_integer(left right:bytes, edit dst:mutbytes, samples flags width preshift big:word) -> written:word
+fn wv_pack_extra_integer(left right:bytes, edit dst, samples flags width preshift big:word) -> written:word
   let writer:LEBitWriter, total:word
   if width != 0
     guard width <= 8
@@ -32,13 +34,12 @@ fn wv_pack_extra_integer(left right:bytes, edit dst:mutbytes, samples flags widt
     if mono == 0
       len = right.len
       guard size <= len
-    bits = samples *% width *% channels
-    amount = bits +% 7 >> 3
+    amount = (samples *% width *% channels) +% 7 >> 3
     len = dst.len
     guard amount <= len
     invoke bits_le_begin(0, writer) ?
-    invoke wv_extra_rows(left, right, dst, writer, size, mono, width, preshift, big) else cancel
-    invoke bits_le_finish(dst, writer, total) else cancel
+    invoke wv_extra_rows(..) else cancel
+    invoke bits_le_finish(.., total) else cancel
     return total
   return 0
   cancel:

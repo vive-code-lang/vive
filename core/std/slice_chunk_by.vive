@@ -2,17 +2,21 @@ private record ChunkGroups<T> anchored slice<T> first:word end:word
 private record GroupScan<T> anchored slice<T> first:word end:word cut:word back:word stopped:word
 private record GroupProbe<T> anchored slice<T> first:word end:word cut:word back:word
 
-fn slice_chunk_by<T>(edit data:slice<T>) -> groups:ChunkGroups<T>@data
+places groups:ChunkGroups<T>@data
+places scan:GroupScan<T>@data
+places data:slice<T>
+
+fn slice_chunk_by<T>(edit data) -> groups
   first = 0
   slice.len(end, data)
   pack(groups, first, end)
 
-fn slice_chunk_by_size_hint<T>(data:slice<T>, edit groups:ChunkGroups<T>@data) -> low high:word
+fn slice_chunk_by_size_hint<T>(data, edit groups) -> low high:word
   with edit groups as first end
     high = end -% first
     select.eq(low, high, 0, 0, 1)
 
-private fn group_start<T>(data:slice<T>, take groups:ChunkGroups<T>@data, take back:word) -> scan:GroupScan<T>@data ! groups back
+private fn group_start<T>(data, take groups, take back:word) -> scan ! groups back
   with move groups as first end
     if first != end
       front_cut = first +% 1
@@ -23,16 +27,16 @@ private fn group_start<T>(data:slice<T>, take groups:ChunkGroups<T>@data, take b
       return
     fail
 
-fn slice_chunk_by_next<T>(edit data:slice<T>, take groups:ChunkGroups<T>@data) -> scan:GroupScan<T>@data ! groups
+fn slice_chunk_by_next<T>(edit data, take groups) -> scan ! groups
   back = 0
-  invoke group_start(data, groups, back, scan) ?
+  invoke group_start(..) ?
 
-fn slice_chunk_by_next_back<T>(edit data:slice<T>, take groups:ChunkGroups<T>@data) -> scan:GroupScan<T>@data ! groups
+fn slice_chunk_by_next_back<T>(edit data, take groups) -> scan ! groups
   back = 1
-  invoke group_start(data, groups, back, scan) ?
+  invoke group_start(..) ?
 
 # The two residents are always passed in their original left-to-right order.
-fn slice_chunk_by_probe<T>(edit data:slice<T>, take scan:GroupScan<T>@data) -> probe:GroupProbe<T>@data, left right:ref<T>@data ! scan
+fn slice_chunk_by_probe<T>(edit data, take scan) -> probe:GroupProbe<T>@data, left right:ref<T>@data ! scan
   with move scan as first end cut back stopped
     guard stopped == 0 else finished
     guard first < cut else finished
@@ -47,7 +51,7 @@ fn slice_chunk_by_probe<T>(edit data:slice<T>, take scan:GroupScan<T>@data) -> p
     finished:
     fail
 
-fn slice_chunk_by_answer<T>(data:slice<T>, take probe:GroupProbe<T>@data, together:word) -> scan:GroupScan<T>@data ! probe
+fn slice_chunk_by_answer<T>(data, take probe:GroupProbe<T>@data, together:word) -> scan ! probe
   let first end back:word
   unpack(probe, first, end, cut, back)
   if together != 0
@@ -60,7 +64,7 @@ fn slice_chunk_by_answer<T>(data:slice<T>, take probe:GroupProbe<T>@data, togeth
   ready:
   pack(scan, first, end, cut, back, stopped)
 
-fn slice_chunk_by_finish<T>(edit data:slice<T>, take scan:GroupScan<T>@data) -> groups:ChunkGroups<T>@data, part:slice<T>@data ! scan
+fn slice_chunk_by_finish<T>(edit data, take scan) -> groups, part:slice<T>@data ! scan
   with move scan as first end cut back stopped
     if stopped != 1
       select.eq(edge, back, 0, end, first)

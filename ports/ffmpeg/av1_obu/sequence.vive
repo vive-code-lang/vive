@@ -16,9 +16,7 @@ fn av1_config_record(src:bytes) -> profile level tier depth mono chroma_x chroma
   profile = syntax >> 5
   level = syntax & 31
   tier = flags >> 7
-  high = flags >> 6 & 1
-  twelve = flags >> 5 & 1
-  depth = high +% twelve
+  depth = (flags >> 6 & 1) +% (flags >> 5 & 1)
   depth <<%= 1
   depth +%= 8
   mono = flags >> 4 & 1

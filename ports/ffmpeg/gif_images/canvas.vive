@@ -20,8 +20,8 @@ fn gif_prepare_canvas(edit state canvas:mutbytes, first pitch width height:word,
   bytes.read(previous, state, GifPrevious.method) ?
   if previous != 2
     guard previous == 3 else remember
-  bytes.read(x, state, GifPrevious.x) ?
-  bytes.read(y, state, GifPrevious.y) ?
+  static for field in [x, y]
+    bytes.read(field, state, GifPrevious.field) ?
   bytes.read(columns, state, GifPrevious.width) ?
   bytes.read(rows, state, GifPrevious.height) ?
   row = columns <<% 2
@@ -116,7 +116,7 @@ fn gif_paint_row(edit canvas:mutbytes, first pitch left top width height ordinal
   dx = left <<% 2
   bytes = width <<% 2
   at = byte_row_offset(first, n, pitch, absolute, dx, bytes)?
-  invoke gif_expand_row(indices[0,width], palette, alpha, canvas[at,bytes]) ?
+  invoke gif_expand_row(indices[0,width], .., canvas[at,bytes]) ?
 
 # Frames returned by a custom allocator may share a storage object. Their
 # active rows must remain separate while the consumer retains the old frame.

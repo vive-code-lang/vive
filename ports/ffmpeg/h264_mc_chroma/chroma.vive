@@ -1,7 +1,11 @@
+places source:bytes
+places target:mutbytes
+places at avg depth doff height so stride unit value width x y:word
+
 # H.264 inter-picture chroma interpolation, adapted from FFmpeg's
 # libavcodec/h264chroma_template.c. LGPL-2.1-or-later.
 # All origins are byte offsets from the lowest-address byte of a view.
-private fn mc_load(src:bytes, pos unit:word) -> value:word
+private fn mc_load(src:bytes, pos unit:word) -> value
   if unit == 1 return Word(src[pos])
   return Word(src.u16le[pos])
 
@@ -25,7 +29,7 @@ private fn mc_span(plane:bytes, origin stride rows cols unit:word)
   done:
 
 # Source support grows by one column/row only for a nonzero phase on that axis.
-private fn mc_geometry(stride depth width height x y avg:word) -> unit cols rows sx sy:word
+private fn mc_geometry(stride depth width height x y avg) -> unit cols rows sx sy:word
   guard 7 >= x
   guard 7 >= y
   guard 1 >= avg
@@ -44,8 +48,7 @@ private fn mc_geometry(stride depth width height x y avg:word) -> unit cols rows
   select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
   bit = u -% 1 & pitch
   guard bit == 0
-  min_pitch = width *% u
-  guard pitch >= min_pitch
+  guard pitch >= (width *% u)
   select.eq(nx, x, 0, 0, 1)
   select.eq(ny, y, 0, 0, 1)
   guard height == 0xffffffffffffffff else ready
@@ -57,7 +60,7 @@ private fn mc_geometry(stride depth width height x y avg:word) -> unit cols rows
   select.eq(sx, nx, 0, 0, u)
   select.eq(sy, ny, 0, 0, stride)
 
-private fn mc_weights(x y:word) -> a b c d:word
+private fn mc_weights(x y) -> a b c d:word
   wx = 8 -% x
   wy = 8 -% y
   a = wx *% wy
@@ -65,31 +68,31 @@ private fn mc_weights(x y:word) -> a b c d:word
   c = wx *% y
   d = x *% y
 
-private fn mc_filter(source:bytes, at sx sy unit a b c d:word) -> value:word
+private fn mc_filter(source, at sx sy unit a b c d:word) -> value
   invoke mc_load(source, at, unit, sample) ?
   total = a *% sample
   drop(sample)
   if b != 0
     pos = at +% sx
-    invoke mc_load(source, pos, unit, sample) ?
+    invoke mc_load(source, .., sample) ?
     sample = b *% sample
     total +%= sample
     drop(sample)
   if c != 0
     pos = at +% sy
-    invoke mc_load(source, pos, unit, sample) ?
+    invoke mc_load(source, .., sample) ?
     sample = c *% sample
     total +%= sample
     drop(sample)
   if d != 0
     pos = at +% sy +% sx
-    invoke mc_load(source, pos, unit, sample) ?
+    invoke mc_load(source, .., sample) ?
     sample = d *% sample
     total +%= sample
   total +%= 32
   value = total >> 6
 
-private fn mc_write(edit target:mutbytes, at unit avg:word, edit value:word)
+private fn mc_write(edit target, at unit avg, edit value)
   let old:word
   if avg != 0
     invoke mc_load(target, at, unit, old) ?
@@ -100,7 +103,7 @@ private fn mc_write(edit target:mutbytes, at unit avg:word, edit value:word)
   target.u16le[at] = value
 
 
-private fn mc_pack_load(plane:bytes, at length:word) -> value:word
+private fn mc_pack_load(plane:bytes, at length:word) -> value
   if length == 2 return Word(plane.u16le[at])
   if length == 4 return Word(plane.u32le[at])
   return Word(plane.u64le[at])
@@ -116,7 +119,7 @@ private fn mc_pack_store(plane:mutbytes, at length value:word)
 
 # For integer motion, copy or rounded-average whole native samples in a word.
 # The lane mask blocks bits from crossing a pixel boundary during the shift.
-private fn mc_integer(source:bytes, edit target:mutbytes, edit so doff:word, stride width height unit avg:word)
+private fn mc_integer(source, edit target, edit so doff, stride width height unit avg)
   let a b:word
   bytes = width *% unit
   select.lt(length, bytes, 8, bytes, 8)
@@ -149,7 +152,7 @@ private fn mc_integer(source:bytes, edit target:mutbytes, edit so doff:word, str
   guard y >= height else row
 
 # Distinct reference and output planes keep their original borrow modes.
-fn h264_mc_chroma(source:bytes, edit target:mutbytes, edit so doff:word, stride depth width height x y avg:word) -> out:word
+fn h264_mc_chroma(source, edit target, edit so doff, stride depth width height x y avg) -> out:word
   let unit cols rows sx sy a b c d value:word
   unit, cols, rows, sx, sy = mc_geometry(stride, depth, width, height, x, y, avg)?
   mc_span(source, so, stride, rows, cols, unit)?
@@ -184,7 +187,7 @@ fn h264_mc_chroma(source:bytes, edit target:mutbytes, edit so doff:word, stride 
 
 # Interleaved field views can share an allocation. A single exclusive plane
 # preserves per-pixel read/write order even when their physical extents intersect.
-fn h264_mc_chroma_shared(edit plane:mutbytes, so doff stride depth width height x y avg:word) -> out:word
+fn h264_mc_chroma_shared(edit plane:mutbytes, so doff stride depth width height x y avg) -> out:word
   let unit cols rows sx sy a b c d value:word
   unit, cols, rows, sx, sy = mc_geometry(stride, depth, width, height, x, y, avg)?
   mc_span(plane, so, stride, rows, cols, unit)?

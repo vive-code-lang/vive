@@ -23,8 +23,7 @@ fn gif_delay_position(src:bytes, at:word) -> offset:word
     drop(after)
     goto extension
   # The original muxer overwrites two delay bytes only when another byte follows.
-  left = n -% pos
-  guard 4 < left else missing
+  guard 4 < (n -% pos) else missing
   return pos +% 2
   missing:
   offset = 0

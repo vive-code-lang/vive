@@ -1,6 +1,9 @@
+places dst:mutbytes
+places pos:word
+
 # VP8L writes integer fields least-significant bit first. The output position
 # is an absolute bit index. Preserve existing low bits in a partially used byte.
-fn webp_put(dst:mutbytes, edit pos:word, value width:word)
+fn webp_put(dst, edit pos, value width:word)
   guard width <= 8
   if width != 0
     at = pos >> 3
@@ -8,8 +11,7 @@ fn webp_put(dst:mutbytes, edit pos:word, value width:word)
     old = 0
     if offset != 0
       old = dst[at]
-    bits = value <<% offset
-    byte = old +% bits & 255
+    byte = old +% (value <<% offset) & 255
     dst[at] = byte
     room = 8 -% offset
     if width > room
@@ -33,7 +35,7 @@ private fn webp_reverse_entry(edit value:word)
   n -%= 1
   guard 0 >= n else next
 
-fn webp_literal(edit dst:mutbytes, edit pos:word, pixel variable shift:word)
+fn webp_literal(edit dst, edit pos, pixel variable shift:word)
   active = variable >>% shift
   active &= 255
   if active != 0
@@ -46,7 +48,7 @@ fn webp_literal(edit dst:mutbytes, edit pos:word, pixel variable shift:word)
 # Constant channels are simple single-symbol trees (no pixel bits). A varying
 # channel has the full canonical 256-symbol, eight-bit literal alphabet. Its
 # code-length tree contains only symbol 8; it costs no bits per length.
-fn webp_tree(edit dst:mutbytes, edit pos:word, first variable shift:word)
+fn webp_tree(edit dst, edit pos, first variable shift:word)
   active = variable >>% shift
   active &= 255
   if active == 0
@@ -75,10 +77,9 @@ fn webp_tree(edit dst:mutbytes, edit pos:word, first variable shift:word)
   webp_put(dst, edit pos, v, w)?
   i +%= 1
   guard i >= 11 else length
-  v = 1
-  webp_put(dst, edit pos, v, w)?
-  w = 1
-  webp_put(dst, edit pos, v, w)?
+  static for field in [v, w]
+    field = 1
+    webp_put(dst, edit pos, v, w)?
   v = 3
   w = 3
   webp_put(dst, edit pos, v, w)?

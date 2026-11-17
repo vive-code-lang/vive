@@ -5,18 +5,8 @@ import ../../../core/std/byte_io.vive
 # logical is the file extent. The file offsets and raster never use the padding.
 fn bmp_decode_header(src:bytes, logical:word) -> declared effective offset info width height depth comp red green blue alpha status:word
   let masks:bytes
-  f = 0
-  limit = 0
-  start = 0
-  dib = 0
-  w = 0
-  h = 0
-  bpp = 0
-  compression = 0
-  r = 0
-  g = 0
-  b = 0
-  a = 0
+  static for field in [f, limit, start, dib, w, h, bpp, compression, r, g, b, a]
+    field = 0
   result = 1
   guard logical >= 14 else publish
   result = 2

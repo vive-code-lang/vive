@@ -11,8 +11,7 @@ fn byte_rows_end(base width rows pitch:word) -> end:word
   limit = 0xffffffffffffffff
   valid = byte_rows_within(base, limit, width, rows, pitch)?
   guard valid == 1
-  span = (rows -% 1) *% pitch +% width
-  return base +% span
+  return base +% ((rows -% 1) *% pitch +% width)
   empty:
   end = base
 

@@ -15,18 +15,21 @@ fn eightbps_layout(depth pal gbr alpha:word, map:mutbytes) -> planes format:word
   select.eq(planes, depth, 24, 3, 4)
   select.eq(format, depth, 24, gbr, alpha)
 
+places packet:bytes
+places dst:mutbytes
+places height next offset origin plane size start stride:word
+
 # For a shared AVBuffer, the compressed bytes must be read from the live
 # mutable view. An earlier run can overwrite a later run's control or value.
-private fn packet_byte(packet:bytes, dst:mutbytes, position shared offset:word) -> out:word
+private fn packet_byte(packet, dst, position shared offset:word) -> out:word
   if shared == 0
     return packet[position]
-  address = offset +% position
-  out = dst[address]
+  out = dst[offset +% position]
 
 # 8BPS run lengths count encoded bytes as an unsigned 32-bit value. A run too
 # wide for the line consumes its control byte only. The native line limit
 # includes padding, while every actual store also stays within the AVBufferRef.
-private fn scanline(packet:bytes, edit dst:mutbytes, shared offset size:word, edit pos left:word, base room stride:word)
+private fn scanline(packet, edit dst, shared offset size:word, edit pos left:word, base room stride:word)
   let ctrl value copied:word
   put = 0
   run:
@@ -71,7 +74,7 @@ private fn scanline(packet:bytes, edit dst:mutbytes, shared offset size:word, ed
   goto run
   done:
 
-private fn decode_plane(packet:bytes, edit dst:mutbytes, shared offset size begin capacity origin stride height plane start:word) -> next:word
+private fn decode_plane(packet, edit dst, shared offset size begin capacity origin stride height plane start:word) -> next
   let len:word
   row = 0
   pos = start
@@ -83,8 +86,7 @@ private fn decode_plane(packet:bytes, edit dst:mutbytes, shared offset size begi
   loop:
   guard row < height else done
   guard lp <= size
-  available = size -% lp
-  guard 2 <= available
+  guard 2 <= (size -% lp)
   if shared == 0
     invoke read_u16_order(packet, lp, 1, len) ?
     goto bound
@@ -103,15 +105,15 @@ private fn decode_plane(packet:bytes, edit dst:mutbytes, shared offset size begi
   done:
   next = pos
 
-fn eightbps_plane(packet:bytes, edit dst:mutbytes, origin stride height plane start:word) -> next:word
+fn eightbps_plane(packet, edit dst, origin stride height plane start) -> next
   size = packet.len
   cap = dst.len
-  invoke decode_plane(packet, dst, 0, 0, size, 0, cap, origin, stride, height, plane, start, next) ?
+  invoke decode_plane(packet, dst, 0, 0, size, 0, cap, ..) ?
 
-fn eightbps_owned_plane(empty:bytes, edit dst:mutbytes, offset size begin capacity origin stride height plane start:word) -> next:word
-  invoke decode_plane(empty, dst, 1, offset, size, begin, capacity, origin, stride, height, plane, start, next) ?
+fn eightbps_owned_plane(empty:bytes, edit dst, offset size begin capacity origin stride height plane start:word) -> next
+  invoke decode_plane(empty, dst, 1, ..) ?
 
-fn eightbps_palette(src:bytes, edit dst:mutbytes)
+fn eightbps_palette(src:bytes, edit dst)
   let written:word
   invoke byte_copy(src[0,1024], dst[0,1024], written) ?
 

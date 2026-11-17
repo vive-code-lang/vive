@@ -1,14 +1,15 @@
 import extract.vive
 
+places dst:mutbytes
+
 # APNG fields use the same checked PNG chunk framing as the static encoder.
-fn apng_prefix(edit dst:mutbytes, w h frames plays adam:word) -> written:word
+fn apng_prefix(edit dst, w h frames plays adam:word) -> written:word
   let framed:word
   guard 0 < w
   guard 0 < h
-  guard w <= 0x4000000
-  guard h <= 0x4000000
-  size = w *% h
-  guard size <= 0x4000000
+  static for field in [w, h]
+    guard field <= 0x4000000
+  guard (w *% h) <= 0x4000000
   guard 0 < frames
   guard adam <= 1
   dst.u64be[0] = 0x89504e470d0a1a0a
@@ -27,7 +28,7 @@ fn apng_prefix(edit dst:mutbytes, w h frames plays adam:word) -> written:word
   invoke png_encode_chunk(dst[33,20], kind, n, framed) ?
   written = 33 +% framed
 
-fn apng_encode_control(edit dst:mutbytes, w h fw fh x y num den dispose blend seq default_image:word) -> written:word
+fn apng_encode_control(edit dst, w h fw fh x y num den dispose blend seq default_image:word) -> written:word
   let total:word
   dst.u32be[8] = seq
   dst.u32be[12] = fw
@@ -47,7 +48,7 @@ fn apng_encode_control(edit dst:mutbytes, w h fw fh x y num den dispose blend se
 
 # Consume one chunk from a freshly encoded static frame. The initial image
 # retains IDAT and later frames prepend their next sequence number to fdAT.
-fn apng_encode_data(src:bytes, pos:word, edit dst:mutbytes, seq frame_data:word) -> next after written:word
+fn apng_encode_data(src:bytes, pos:word, edit dst, seq frame_data:word) -> next after written:word
   let n data stop total:word
   invoke png_file_chunk(src, pos, kind, n, data, stop) ?
   following = seq

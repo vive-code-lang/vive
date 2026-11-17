@@ -3,9 +3,11 @@ import planar_encoding.vive
 import planar_chroma.vive
 import weights.vive
 
+places src:bytes
+
 # FFmpeg's unscaled BGR24 → limited 4:2:0 has a separate 2×2 integer
 # conversion. Its scalar tail averages components before applying the matrix.
-private fn bgr_420(edit src:bytes, uplane vplane:mutbytes, w h s0 u0 v0 ss us vs:word, edit arithmetic uu vv:word)
+private fn bgr_420(edit src, uplane vplane:mutbytes, w h s0 u0 v0 ss us vs:word, edit arithmetic uu vv:word)
   let x:word, y:word, i:word, j:word, row:word, pos:word, up:word, vp:word, r:word, g:word, b:word, sr:word, sg:word, sb:word, u:word, v:word, shift:word, accelerated:word, last:word, layout:word
   layout = 1
   accelerated = w & 0xfffffffffffffff0
@@ -22,10 +24,8 @@ private fn bgr_420(edit src:bytes, uplane vplane:mutbytes, w h s0 u0 v0 ss us vs
   x = 0
   pixel:
   guard x < w else next_row
-  sr = 0
-  sg = 0
-  sb = 0
-  j = 0
+  static for field in [sr, sg, sb, j]
+    field = 0
   block_row:
   guard j < 2 else average
   row = y +% j
@@ -37,7 +37,7 @@ private fn bgr_420(edit src:bytes, uplane vplane:mutbytes, w h s0 u0 v0 ss us vs
   guard i < 2 else block_next
   pos = (x +% i) *% 3
   pos = pos +% row
-  invoke sws_read_rgb(src, layout, pos, r, g, b) ?
+  invoke sws_read_rgb(..) ?
   sr = sr +% r
   sg = sg +% g
   sb = sb +% b
@@ -51,15 +51,14 @@ private fn bgr_420(edit src:bytes, uplane vplane:mutbytes, w h s0 u0 v0 ss us vs
   if x < accelerated
     shift = 17
     goto dot
-  sr = sr >> 2
-  sg = sg >> 2
-  sb = sb >> 2
+  static for field in [sr, sg, sb]
+    field = field >> 2
   shift = 15
   dot:
   invoke sws_rgb_dot(sr, sg, sb, uu, u) ?
   invoke sws_rgb_dot(sr, sg, sb, vv, v) ?
-  sar(u, u, shift, 64)
-  sar(v, v, shift, 64)
+  static for field in [u, v]
+    sar(field, field, shift, 64)
   u = u +% 128
   v = v +% 128
   invoke sws_clamp_byte(u) ?
@@ -78,7 +77,7 @@ private fn bgr_420(edit src:bytes, uplane vplane:mutbytes, w h s0 u0 v0 ss us vs
   done:
 
 private fn inverse_horizontal(edit image mid plan:owner, iw cw h pitch taps:word, edit range:word)
-  let x:word, y:word, row:word, base:word, first:word, j:word, cell:word, pos:word, w:word, both:word, a:word, b:word, su:word, sv:word, ix:word, one:word
+  let x:word, y:word, row:word, base:word, first:word, j:word, cell:word, w:word, both:word, a:word, b:word, su:word, sv:word, ix:word, one:word
   one = 1
   ix = 0
   y = 0
@@ -99,8 +98,7 @@ private fn inverse_horizontal(edit image mid plan:owner, iw cw h pitch taps:word
   guard j < taps else publish
   w = plan[cell]?
   if w != 0
-    pos = first +% j
-    both = image[pos]?
+    both = image[first +% j]?
     sext(a, both, 16)
     b = both >> 16
     sext(b, b, 16)
@@ -112,16 +110,16 @@ private fn inverse_horizontal(edit image mid plan:owner, iw cw h pitch taps:word
   j = j +% 1
   goto tap
   publish:
-  sar(su, su, 13, 64)
-  sar(sv, sv, 13, 64)
+  static for field in [su, sv]
+    sar(field, field, 13, 64)
   guard su < 0x8000000000000000 else cap_v
   select.le(su, su, 32767, su, 32767)
   cap_v:
   guard sv < 0x8000000000000000 else expand
   select.le(sv, sv, 32767, sv, 32767)
   expand:
-  invoke sws_expand_range(su, range, one) ?
-  invoke sws_expand_range(sv, range, one) ?
+  static for field in [su, sv]
+    invoke sws_expand_range(field, range, one) ?
   su = su & 65535
   sv = sv & 65535
   sv <<%= 16
@@ -172,22 +170,21 @@ private fn inverse_vertical(u v:mutbytes, edit mid plan:owner, cw ch u0 v0 us vs
   j = j +% 1
   goto tap
   publish:
-  sar(su, su, 19, 64)
-  sar(sv, sv, 19, 64)
-  invoke sws_clamp_byte(su) ?
-  invoke sws_clamp_byte(sv) ?
+  static for field in [su, sv]
+    sar(field, field, 19, 64)
+  static for field in [su, sv]
+    invoke sws_clamp_byte(field) ?
   u[ur] = su
   v[vr] = sv
-  ur = ur +% 1
-  vr = vr +% 1
-  x = x +% 1
+  static for field in [ur, vr, x]
+    field = field +% 1
   goto pixel
   next_row:
   y = y +% 1
   goto row
   done:
 
-private fn inverse_chroma(edit src:bytes, edit u v:mutbytes, edit layout range location sub:word, w:word, edit h cw ch s0 u0 v0 ss us vs bpp uu vv:word)
+private fn inverse_chroma(edit src, edit u v:mutbytes, edit layout range location sub:word, w:word, edit h cw ch s0 u0 v0 ss us vs bpp uu vv:word)
   let iw:word, half:word, hs:word, vsamp:word, dir:word, target:word, step:word, phase:word, mode:word, unit:word, n:word, px:word, py:word, nx:word, ny:word, xp:owner, yp:owner, image:owner, mid:owner
   iw = w
   half = 0
@@ -208,7 +205,7 @@ private fn inverse_chroma(edit src:bytes, edit u v:mutbytes, edit layout range l
   phase = phase >> 7
   phase = phase -% 65536
   unit = 16384
-  invoke sws_axis_phase(iw, cw, step, mode, unit, phase, xp, px, nx) ?
+  invoke sws_axis_phase(iw, cw, .., xp, px, nx) ?
   drop(target)
   drop(step)
   dir = 0
@@ -218,14 +215,14 @@ private fn inverse_chroma(edit src:bytes, edit u v:mutbytes, edit layout range l
   phase = phase >> 7
   phase = phase -% 65536
   unit = 4096
-  invoke sws_axis_phase(h, ch, step, mode, unit, phase, yp, py, ny) else release_x
+  invoke sws_axis_phase(h, ch, .., yp, py, ny) else release_x
   n = iw *% h
   owner.new(image, n) else release_y
   n = cw *% h
   owner.new(mid, n) else release_image
-  invoke sws_rgb_samples(src, image, layout, iw, h, s0, ss, bpp, half, uu, vv) else release_mid
-  invoke inverse_horizontal(image, mid, xp, iw, cw, h, px, nx, range) else release_mid
-  invoke inverse_vertical(u, v, mid, yp, cw, ch, u0, v0, us, vs, py, ny) else release_mid
+  invoke sws_rgb_samples(..) else release_mid
+  invoke inverse_horizontal(image, mid, xp, .., px, nx, range) else release_mid
+  invoke inverse_vertical(u, v, mid, yp, .., py, ny) else release_mid
   drop mid, image, yp, xp
   return
   release_mid:
@@ -238,15 +235,15 @@ private fn inverse_chroma(edit src:bytes, edit u v:mutbytes, edit layout range l
   drop(xp)
   fail
 
-fn sws_rgb_planar(edit src:bytes, edit y u v:mutbytes, edit sub layout matrix range location arithmetic w h ss ys us vs:word) -> yw uw vw:word
+fn sws_rgb_planar(edit src, edit y u v:mutbytes, edit sub layout matrix range location arithmetic w h ss ys us vs:word) -> yw uw vw:word
   let cw:word, ch:word, n:word, bpp:word, row:word, s0:word, y0:word, u0:word, v0:word, se:word, ye:word, ue:word, ve:word, yy:word, uu:word, vv:word, special:word
-  invoke sws_planar_shape(w, h) ?
+  invoke sws_planar_shape(..) ?
   guard sub <= 2
   guard layout <= 5
   guard range <= 2
   guard location <= 6
   guard arithmetic <= 1
-  invoke sws_rgb_matrix(matrix, yy, uu, vv) ?
+  invoke sws_rgb_matrix(..) ?
   select.le(bpp, layout, 1, 3, 4)
   row = w *% bpp
   cw = w +% 1
@@ -256,7 +253,7 @@ fn sws_rgb_planar(edit src:bytes, edit y u v:mutbytes, edit sub layout matrix ra
   ch = ch >> 1
   select.eq(ch, sub, 0, ch, h)
   n = src.len
-  invoke sws_plane_extent(n, ss, row, h, s0, se) ?
+  invoke sws_plane_extent(n, ss, .., s0, se) ?
   n = y.len
   invoke sws_plane_extent(n, ys, w, h, y0, ye) ?
   n = u.len
@@ -280,12 +277,12 @@ fn sws_rgb_planar(edit src:bytes, edit y u v:mutbytes, edit sub layout matrix ra
   guard n == 0
   direct:
   special = 1
-  invoke bgr_420(src, u, v, w, h, s0, u0, v0, ss, us, vs, arithmetic, uu, vv) ?
+  invoke bgr_420(src, u, v, ..) ?
   goto luma
   filter:
-  invoke inverse_chroma(src, u, v, layout, range, location, sub, w, h, cw, ch, s0, u0, v0, ss, us, vs, bpp, uu, vv) ?
+  invoke inverse_chroma(..) ?
   luma:
-  invoke sws_luma_plane(src, y, layout, range, w, h, s0, y0, ss, ys, bpp, yy, special) ?
+  invoke sws_luma_plane(src, y, ..) ?
   yw = ye
   uw = ue
   vw = ve

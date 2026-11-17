@@ -14,8 +14,10 @@ private fn ogg_crc_entry(edit v:word)
   guard n == 0 else bit
   v &= 0xffffffff
 
+places src:bytes
+
 # Bytes 22..25 are always treated as zero, even while verifying a stored CRC.
-private fn ogg_crc(src:bytes, end:word) -> sum:word
+private fn ogg_crc(src, end:word) -> sum:word
   crc = 0
   p = 0
   while p != end
@@ -34,12 +36,11 @@ private fn ogg_crc(src:bytes, end:word) -> sum:word
   sum = crc
 
 # Retain three trailing bytes across reads if no complete capture pattern exists.
-fn ogg_sync(src:bytes) -> skip:word
+fn ogg_sync(src) -> skip:word
   n = src.len
   i = 0
   scan:
-  left = n -% i
-  guard left >= 4 else done
+  guard (n -% i) >= 4 else done
   tag = src.u32le[i]
   guard tag != 0x5367674f else done
   i +%= 1
@@ -49,7 +50,7 @@ fn ogg_sync(src:bytes) -> skip:word
 
 # On a prefix, need is the next exact extent and size is zero. A full page
 # can have at most 255 laces and 65,025 payload bytes.
-fn ogg_page_need(src:bytes) -> need size:word
+fn ogg_page_need(src) -> need size:word
   let body last:word
   n = src.len
   if 27 > n
@@ -70,7 +71,7 @@ fn ogg_page_need(src:bytes) -> need size:word
 
 # last is one past the final terminating lace, or zero. Only that packet
 # receives the page's granule; a page may end with a later partial packet.
-fn ogg_page_info(src:bytes, strict:word) -> serial sequence flags granule segments last size:word
+fn ogg_page_info(src, strict:word) -> serial sequence flags granule segments last size:word
   let need extent crc body final:word
   need, extent = ogg_page_need(src)?
   guard 0 < extent
@@ -103,14 +104,13 @@ fn ogg_page_info(src:bytes, strict:word) -> serial sequence flags granule segmen
 # One buffered-reader decision. On either a partial capture pattern or partial
 # page, retain the prefix and request need bytes. A tolerant reader drops a
 # bad candidate's first byte and scans again, including inside its old body.
-fn ogg_page_step(src:bytes, strict scanned:word) -> skip need size serial seq flags gp segments last body examined:word
+fn ogg_page_step(src, strict scanned:word) -> skip need size serial seq flags gp segments last body examined:word
   let skipped required extent:word
   skipped = ogg_sync(src)?
   if skipped != 0
     guard strict == 0
     guard scanned <= 65306
-    room = 65306 -% scanned
-    guard skipped <= room
+    guard skipped <= (65306 -% scanned)
     examined = scanned +% skipped
     skip = skipped
     need = 0
@@ -121,7 +121,7 @@ fn ogg_page_step(src:bytes, strict scanned:word) -> skip need size serial seq fl
     skip = 0
     need = required
     goto empty
-  invoke ogg_page_info(src, strict, serial, seq, flags, gp, segments, last, size) -> ready, corrupt
+  invoke ogg_page_info(.., seq, flags, gp, segments, last, size) -> ready, corrupt
   ready:
   examined = 0
   skip = 0
@@ -134,18 +134,12 @@ fn ogg_page_step(src:bytes, strict scanned:word) -> skip need size serial seq fl
   skip = 4
   need = 0
   empty:
-  size = 0
-  serial = 0
-  seq = 0
-  flags = 0
-  gp = 0
-  segments = 0
-  last = 0
-  body = 0
+  static for field in [size, serial, seq, flags, gp, segments, last, body]
+    field = 0
 
 # One returned span is contiguous in this page. idx and pos are the next
 # lace index and payload cursor, initially 0 and 27+segments.
-fn ogg_piece(src:bytes, idx pos last gp:word) -> next bytes complete stamp:word
+fn ogg_piece(src, idx pos last gp:word) -> next bytes complete stamp:word
   let i count done:word
   n = src[26]
   guard idx < n
@@ -195,7 +189,7 @@ fn ogg_stream_page(strict expected pending ended flags seq:word) -> next skip eo
 
 # Write one portion of a packet. A zero-length terminator gets its own
 # continued page when exactly 65,025 bytes filled the preceding lacing table.
-fn ogg_mux_page(src:bytes, edit dst:mutbytes, pos serial seq bos eos granule:word) -> next complete next_seq written:word
+fn ogg_mux_page(src, edit dst:mutbytes, pos serial seq bos eos granule:word) -> next complete next_seq written:word
   n = src.len
   guard pos <= n
   guard serial <= 0xffffffff
@@ -255,8 +249,7 @@ fn ogg_seal_page(edit dst:mutbytes, total serial seq flags granule count:word) -
   cap = dst.len
   guard total <= cap
   guard count <= 255
-  head = count +% 27
-  guard head <= total
+  guard (count +% 27) <= total
   guard serial <= 0xffffffff
   guard seq <= 0xffffffff
   guard flags <= 7

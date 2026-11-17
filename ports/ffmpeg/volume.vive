@@ -1,8 +1,7 @@
 # FFmpeg's fixed precision clip takes a signed 32-bit result. Arithmetic
 # right shift extracts an all-zero or all-one sign mask for the saturation.
 private fn clip_s16(edit sample:word)
-  biased = sample +% 0x8000 & 0xffffffff
-  if biased > 0xffff
+  if (sample +% 0x8000 & 0xffffffff) > 0xffff
     sar(sample, sample, 31, 32)
     sample ^= 0x7fff
   sample &= 0xffff

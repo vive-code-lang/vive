@@ -11,8 +11,7 @@ fn mov_unpack_sizes(src:bytes, dst:mutbytes, count bits big previous:word) -> to
   sum = previous
   while i != count
     value = mov_size_field(src, zero, i, bits)?
-    room = 0x7fffffffffffffff -% value
-    guard sum <= room
+    guard sum <= (0x7fffffffffffffff -% value)
     sum +%= value
     at = i <<% 2
     if big == 0

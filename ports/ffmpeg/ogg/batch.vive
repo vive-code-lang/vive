@@ -5,18 +5,16 @@ import page.vive
 fn ogg_batch_init(state:mutbytes) -> capacity:word
   n = state.len
   guard 65320 <= n
-  state.u64le[0] = 0
-  state.u64le[8] = 0
-  state.u64le[16] = 0
+  static for index in [0, 8, 16]
+    state.u64le[index] = 0
   state.u64le[24] = 0xffffffffffffffff
   state.u64le[32] = 0
   capacity = 65025
 
 private fn ogg_copy(src:bytes, dst:mutbytes, n:word)
-  cap = src.len
-  guard n <= cap
-  cap = dst.len
-  guard n <= cap
+  static for field in [src, dst]
+    cap = field.len
+    guard n <= cap
   p = 0
   left = n
   group:
@@ -156,8 +154,7 @@ fn ogg_batch_seal(edit state dst:mutbytes, serial seq eos:word) -> next written 
   gp = state.u64le[24]
   flags = state.u64le[32]
   guard flags <= 1
-  last = eos <<% 2
-  flags +%= last
+  flags +%= eos <<% 2
   head = count +% 27
   size = head +% used
   cap = dst.len
@@ -165,8 +162,8 @@ fn ogg_batch_seal(edit state dst:mutbytes, serial seq eos:word) -> next written 
   invoke ogg_copy(state[40,count], dst[27,count], count) ?
   invoke ogg_copy(state[295,used], dst[head,used], used) ?
   advance = ogg_seal_page(edit dst, size, serial, seq, flags, gp, count)?
-  state.u64le[0] = 0
-  state.u64le[8] = 0
+  static for index in [0, 8]
+    state.u64le[index] = 0
   state.u64le[16] = gp
   state.u64le[24] = 0xffffffffffffffff
   state.u64le[32] = 0

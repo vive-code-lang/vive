@@ -3,9 +3,11 @@
 import timestamp.vive
 import ../avutil/subtitle_line.vive
 
+places text:bytes
+
 # Return 3 for an ignored style, 4 for a metadata header, 5 for INFORMATION
 # and 6 for a closing header. Styles may occur anywhere in a bracket line.
-private fn header_kind(text:bytes, edit kind:word)
+private fn header_kind(text, edit kind:word)
   i = 0
   found = 0
   scan:
@@ -38,7 +40,7 @@ private fn header_kind(text:bytes, edit kind:word)
 
 # Text and empty lines both try the native timestamp grammar. Even a failed
 # scan on an empty input can clear errno.
-fn subviewer_line(text:bytes, max:word) -> count kind pts span effect:word
+fn subviewer_line(text, max:word) -> count kind pts span effect:word
   let stamp duration hit state:word
   n = 0
   subtitle_line_length(text, edit n)?
@@ -62,7 +64,7 @@ fn subviewer_line(text:bytes, max:word) -> count kind pts span effect:word
 
 # Demuxer metadata has a 32-byte key and 128-byte value, including the NUL.
 # A long key stops at the original cursor, even without a closing bracket.
-fn subviewer_metadata(text:bytes, key value:mutbytes)
+fn subviewer_metadata(text, key value:mutbytes)
   i = 1
   key_byte:
   guard i < 31 else key_done
@@ -189,7 +191,7 @@ fn subviewer_header(job invalid nomem:word) -> result:word
     invoke begin(job, 1000) ?
     handle = job
     pack(buffer, handle)
-    invoke lines(buffer, invalid, nomem, status) -> complete, failed
+    invoke lines(..) -> complete, failed
     complete:
     code = status
     invoke close(buffer) ?

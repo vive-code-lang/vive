@@ -1,13 +1,15 @@
 import ebml.vive
 
+places dst:mutbytes
+places cursor:word
+
 # A tag's duration is expressed in decimal hours, minutes and seconds. The
 # input ticks are milliseconds. Integer formatting keeps the final nine
 # decimal places exact, including for long-running recordings.
-private fn mkv_digits(dst:mutbytes, edit cursor:word, value width:word)
+private fn mkv_digits(dst, edit cursor, value width:word)
   cap = dst.len
   guard cursor <= cap
-  room = cap -% cursor
-  guard width <= room
+  guard width <= (cap -% cursor)
   pos = cursor +% width
   rest = value
   while pos != cursor
@@ -18,7 +20,7 @@ private fn mkv_digits(dst:mutbytes, edit cursor:word, value width:word)
   guard rest == 0
   cursor +%= width
 
-fn mkv_duration_tag(edit dst:mutbytes, ticks:word) -> written:word
+fn mkv_duration_tag(edit dst, ticks:word) -> written:word
   guard ticks <= 0x7fffffffffffffff
   cursor = 0
   id = 0x67c8 # SimpleTag
@@ -64,7 +66,7 @@ fn mkv_duration_tag(edit dst:mutbytes, ticks:word) -> written:word
   ebml_end(edit dst, cursor, width, mark)?
   written = cursor
 
-private fn mkv_encoder_tag(edit dst:mutbytes, edit cursor:word, text:bytes)
+private fn mkv_encoder_tag(edit dst, edit cursor, text:bytes)
   id = 0x67c8
   width = 8
   mark = 0
@@ -86,7 +88,7 @@ private fn mkv_encoder_tag(edit dst:mutbytes, edit cursor:word, text:bytes)
   close:
   ebml_end(edit dst, cursor, width, mark)?
 
-private fn mkv_track_tags(edit dst:mutbytes, edit cursor:word, uid:word, encoder:bytes, reserve:word, edit patch:word)
+private fn mkv_track_tags(edit dst, edit cursor, uid:word, encoder:bytes, reserve:word, edit patch:word)
   patch = 0
   n = encoder.len
   guard uid != 0 else tag
@@ -118,7 +120,7 @@ private fn mkv_track_tags(edit dst:mutbytes, edit cursor:word, uid:word, encoder
   ebml_end(edit dst, cursor, width, mark)?
   done:
 
-fn mkv_tags(edit dst:mutbytes, global video audio:bytes, seek:word) -> written video_pos audio_pos:word
+fn mkv_tags(edit dst, global video audio:bytes, seek:word) -> written video_pos audio_pos:word
   guard seek <= 1
   cursor = 0
   id = 0x1254c367 # Tags

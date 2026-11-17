@@ -22,7 +22,10 @@ fn aiff_pcm(codec channels:word) -> bits align tag:word
   align = n *% channels
   tag = t
 
-fn aiff_form(src:bytes) -> kind left:word
+places src:bytes
+places channels:word
+
+fn aiff_form(src) -> kind left:word
   bytes.read(magic, src, AiffForm.id) ?
   guard magic == 0x464f524d
   bytes.read(size, src, AiffForm.size) ?
@@ -37,7 +40,7 @@ fn aiff_form(src:bytes) -> kind left:word
   left = size -% 4
 
 # One declared chunk, including its mandatory even-byte alignment, fits FORM.
-fn aiff_chunk(src:bytes, left:word) -> action size pad next:word
+fn aiff_chunk(src, left:word) -> action size pad next:word
   id = src.u32be[0]
   n = src.u32be[4]
   padding = n & 1
@@ -75,7 +78,7 @@ fn aiff_chunk(src:bytes, left:word) -> action size pad next:word
 
 # Round the 80-bit rate like FFmpeg. Its unsigned rounding addition wraps to
 # a zero rate at the top of the significand range, which it refuses.
-private fn aiff_rate(src:bytes) -> rate:word
+private fn aiff_rate(src) -> rate:word
   exponent = src.u16be[8]
   mantissa = src.u64be[10]
   guard 16383 <= exponent
@@ -93,7 +96,7 @@ private fn aiff_rate(src:bytes) -> rate:word
 
 # The first 22 bytes of COMM suffice; its optional compression-name string
 # belongs to the enclosing chunk. For NONE/twos FFmpeg rounds up to a PCM width.
-fn aiff_comm(src:bytes, kind size:word) -> codec channels rate frames tag:word
+fn aiff_comm(src, kind size:word) -> codec channels rate frames tag:word
   let rounded align default_tag hz:word
   ch = src.u16be[0]
   n = src.u32be[2]
@@ -142,7 +145,7 @@ fn aiff_comm(src:bytes, kind size:word) -> codec channels rate frames tag:word
   frames = n
   tag = id
 
-fn aiff_sound(src:bytes, size:word) -> skip length:word
+fn aiff_sound(src, size:word) -> skip length:word
   offset = src.u32be[0]
   block = src.u32be[4]
   guard 8 <= size
@@ -189,7 +192,7 @@ table aiff_layout_mask u32
   0 0 0 0 0x70f 0
 end
 
-fn aiff_channel(src:bytes) -> channels:word
+fn aiff_channel(src) -> channels
   let code bits:word
   tag = src.u32be[0]
   mask = src.u32be[4]

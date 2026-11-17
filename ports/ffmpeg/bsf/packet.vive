@@ -2,15 +2,16 @@
 # FFmpeg 8.1.1 chomp and dump_extra bitstream filter semantics.
 import ../../../core/std/byte_search.vive
 
-fn bsf_chomp(packet:bytes) -> used:word = byte_trim_end(packet, 0)?
+places extra packet:bytes
+
+fn bsf_chomp(packet) -> used:word = byte_trim_end(packet, 0)?
 
 # Decide whether extradata needs to precede a packet. Slice offsets also
 # allow the Matroska reader to use this policy without copying either input.
-private fn bsf_prefix_views(packet extra:bytes, frequency flags:word) -> prefix:word
+private fn bsf_prefix_views(packet extra, frequency flags:word) -> prefix:word
   guard frequency != 1 else active
   guard frequency == 0 else unchanged
-  key = flags & 1
-  guard key != 0 else unchanged
+  guard (flags & 1) != 0 else unchanged
   active:
   length = extra.len
   guard length != 0 else unchanged
@@ -25,14 +26,13 @@ private fn bsf_prefix_views(packet extra:bytes, frequency flags:word) -> prefix:
   guard i < length -> next, unchanged
   prepend:
   guard length < 0x7fffffff
-  room = 0x7fffffff -% length
-  guard size < room
+  guard size < (0x7fffffff -% length)
   return length
   unchanged:
   prefix = 0
 
-fn bsf_prefix(packet:bytes, at size:word, extra:bytes, start length frequency flags:word) -> prefix:word
-  invoke bsf_prefix_views(packet[at,size], extra[start,length], frequency, flags, prefix) ?
+fn bsf_prefix(packet, at size:word, extra, start length frequency flags:word) -> prefix:word
+  invoke bsf_prefix_views(packet[at,size], extra[start,length], ..) ?
 
 private fn bsf_copy(src:bytes, dst:mutbytes)
   size = src.len
@@ -45,13 +45,12 @@ private fn bsf_copy(src:bytes, dst:mutbytes)
   guard i >= size else copy
   done:
 
-fn bsf_prepend(extra packet:bytes, edit dst:mutbytes) -> used:word
+fn bsf_prepend(extra packet, edit dst:mutbytes) -> used:word
   cap = dst.len
   length = extra.len
   size = packet.len
   guard length <= cap
-  room = cap -% length
-  guard size <= room
+  guard size <= (cap -% length)
   invoke bsf_copy(extra, dst[0,length]) ?
   invoke bsf_copy(packet, dst[length,size]) ?
   used = length +% size

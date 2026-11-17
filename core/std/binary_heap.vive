@@ -17,35 +17,42 @@ refused:
 }
 end
 
-fn heap_len<T>(edit heap:BinaryHeap<T>) -> n:word
+places heap:BinaryHeap<T>
+places drain:HeapDrain<T>
+places iter:HeapIter<T>@heap
+places guard:HeapPeekMut<T>
+places scan:HeapRetain<T>
+places edit:HeapRootEdit<T>
+places item:T
+places vec:Vector<T>
+places first n:word
+
+fn heap_len<T>(edit heap) -> n
   with edit heap as cells
     buffer.len(n, cells)
 
-fn heap_drop<T>(take heap:BinaryHeap<T>)
+fn heap_drop<T>(take heap)
   drop(heap)
 
-fn heap_len_ref<T>(edit heap:ref<BinaryHeap<T>>) -> n:word
-  let cells:ref<Vector<T>>
-  ref.field(cells, heap, cells)
+fn heap_len_ref<T>(edit heap:ref<BinaryHeap<T>>) -> n
+  cells = &heap.cells
   buffer.len(n, cells)
   drop(cells)
 
 fn heap_is_empty<T>(edit heap:ref<BinaryHeap<T>>) -> empty:word
   let n:word
-  invoke heap_len_ref(heap, n) ?
+  invoke heap_len_ref(..) ?
   empty = n == 0
 
 fn heap_capacity_ref<T>(edit heap:ref<BinaryHeap<T>>) -> count:word
-  let cells:ref<Vector<T>>
-  ref.field(cells, heap, cells)
+  cells = &heap.cells
   buffer.capacity(count, cells)
   drop(cells)
 
 # Heap order is the initialized vector order. The shared slice is anchored
 # to the heap, including when the range is empty.
 fn heap_as_slice<T>(edit heap:ref<BinaryHeap<T>>) -> view:slice<T>@heap
-  let cells:ref<Vector<T>>
-  ref.field(cells, heap, cells)
+  cells = &heap.cells
   buffer.len(len, cells)
   zero = 0
   slice.open(view, cells, zero, len) else refused
@@ -58,9 +65,9 @@ fn heap_as_slice<T>(edit heap:ref<BinaryHeap<T>>) -> view:slice<T>@heap
 # Iteration uses the backing vector's order and borrows the original heap.
 private record HeapIter<T> anchored BinaryHeap<T> via cells inner:VectorIter<T>
 
-fn heap_iter<T>(edit heap:ref<BinaryHeap<T>>) -> iter:HeapIter<T>@heap
-  let cells:ref<Vector<T>>, inner:VectorIter<T>@cells
-  ref.field(cells, heap, cells)
+fn heap_iter<T>(edit heap:ref<BinaryHeap<T>>) -> iter
+  let inner:VectorIter<T>@cells
+  cells = &heap.cells
   invoke vector_iter(cells, inner) else refused
   pack(iter, inner)
   drop(cells)
@@ -69,9 +76,9 @@ fn heap_iter<T>(edit heap:ref<BinaryHeap<T>>) -> iter:HeapIter<T>@heap
   drop(cells)
   fail
 
-fn heap_iter_len<T>(edit heap:ref<BinaryHeap<T>>, edit iter:HeapIter<T>@heap) -> n:word
-  let cells:ref<Vector<T>>, inner:VectorIter<T>@cells
-  ref.field(cells, heap, cells)
+fn heap_iter_len<T>(edit heap:ref<BinaryHeap<T>>, edit iter) -> n
+  let inner:VectorIter<T>@cells
+  cells = &heap.cells
   unpack(iter, inner)
   invoke vector_iter_len(cells, inner, n) else held
   pack(iter, inner)
@@ -82,9 +89,9 @@ fn heap_iter_len<T>(edit heap:ref<BinaryHeap<T>>, edit iter:HeapIter<T>@heap) ->
   drop(cells)
   fail
 
-fn heap_iter_clone<T>(edit heap:ref<BinaryHeap<T>>, edit iter:HeapIter<T>@heap) -> copy:HeapIter<T>@heap
-  let cells:ref<Vector<T>>, inner other:VectorIter<T>@cells
-  ref.field(cells, heap, cells)
+fn heap_iter_clone<T>(edit heap:ref<BinaryHeap<T>>, edit iter) -> copy:HeapIter<T>@heap
+  let inner other:VectorIter<T>@cells
+  cells = &heap.cells
   unpack(iter, inner)
   invoke vector_iter_clone(cells, inner, other) else held
   pack(copy, other)
@@ -96,9 +103,9 @@ fn heap_iter_clone<T>(edit heap:ref<BinaryHeap<T>>, edit iter:HeapIter<T>@heap) 
   drop(cells)
   fail
 
-private fn heap_iter_step<T>(edit heap:ref<BinaryHeap<T>>, edit iter:HeapIter<T>@heap, val reverse:word) -> item:ref<T>@heap
-  let cells:ref<Vector<T>>, inner:VectorIter<T>@cells
-  ref.field(cells, heap, cells)
+private fn heap_iter_step<T>(edit heap:ref<BinaryHeap<T>>, edit iter, val reverse:word) -> item:ref<T>@heap
+  let inner:VectorIter<T>@cells
+  cells = &heap.cells
   unpack(iter, inner)
   if reverse == 0
     invoke vector_iter_next(cells, inner, item) -> found, empty
@@ -112,30 +119,30 @@ private fn heap_iter_step<T>(edit heap:ref<BinaryHeap<T>>, edit iter:HeapIter<T>
   drop(cells)
   fail
 
-fn heap_iter_next<T>(edit heap:ref<BinaryHeap<T>>, edit iter:HeapIter<T>@heap) -> item:ref<T>@heap
-  invoke heap_iter_step(heap, iter, 0, item) ?
+fn heap_iter_next<T>(edit heap:ref<BinaryHeap<T>>, edit iter) -> item:ref<T>@heap
+  invoke heap_iter_step(.., 0, item) ?
 
-fn heap_iter_next_back<T>(edit heap:ref<BinaryHeap<T>>, edit iter:HeapIter<T>@heap) -> item:ref<T>@heap
-  invoke heap_iter_step(heap, iter, 1, item) ?
+fn heap_iter_next_back<T>(edit heap:ref<BinaryHeap<T>>, edit iter) -> item:ref<T>@heap
+  invoke heap_iter_step(.., 1, item) ?
 
-fn heap_reserve<T>(edit heap:BinaryHeap<T>, additional:word)
+fn heap_reserve<T>(edit heap, additional:word)
   with edit heap as cells
     invoke vector_reserve(cells, additional) ?
 
-fn heap_reserve_exact<T>(edit heap:BinaryHeap<T>, additional:word)
+fn heap_reserve_exact<T>(edit heap, additional:word)
   with edit heap as cells
     invoke vector_reserve_exact(cells, additional) ?
 
 # Preserving vector order also preserves the heap, without comparing any key.
-fn heap_shrink_to<T>(edit heap:BinaryHeap<T>, edit minimum:word)
+fn heap_shrink_to<T>(edit heap, edit minimum:word)
   with edit heap as cells
     invoke vector_shrink_to(cells, minimum) ?
 
-fn heap_shrink_to_fit<T>(edit heap:BinaryHeap<T>)
+fn heap_shrink_to_fit<T>(edit heap)
   zero = 0
   invoke heap_shrink_to(heap, zero) ?
 
-fn heap_clear<T>(edit heap:BinaryHeap<T>)
+fn heap_clear<T>(edit heap)
   with edit heap as cells
     invoke vector_clear(cells) either
 
@@ -143,7 +150,7 @@ fn heap_clear<T>(edit heap:BinaryHeap<T>)
 # The full vector range already has the heap's arbitrary iteration order.
 resource HeapDrain<T> inner:VectorDrain<T>
 
-fn heap_drain<T>(take heap:BinaryHeap<T>) -> drain:HeapDrain<T> ! heap
+fn heap_drain<T>(take heap) -> drain ! heap
   let inner:VectorDrain<T>
   with move heap as cells
     buffer.len(count, cells)
@@ -152,8 +159,7 @@ fn heap_drain<T>(take heap:BinaryHeap<T>) -> drain:HeapDrain<T> ! heap
     pack(drain, inner)
 
 fn heap_drain_len<T>(edit drain:ref<HeapDrain<T>>) -> count:word
-  let inner:ref<VectorDrain<T>>
-  ref.field(inner, drain, inner)
+  inner = &drain.inner
   invoke vector_drain_len(inner, count) else refused
   drop(inner)
   return
@@ -161,23 +167,23 @@ fn heap_drain_len<T>(edit drain:ref<HeapDrain<T>>) -> count:word
   drop(inner)
   fail
 
-fn heap_drain_next<T>(edit drain:HeapDrain<T>) -> item:T
+fn heap_drain_next<T>(edit drain) -> item
   with edit drain as inner
     invoke vector_drain_next(inner, item) ?
 
-fn heap_drain_next_back<T>(edit drain:HeapDrain<T>) -> item:T
+fn heap_drain_next_back<T>(edit drain) -> item
   with edit drain as inner
     invoke vector_drain_next_back(inner, item) ?
 
 # Mandatory resources may be transferred out individually. Finishing early
 # returns the still-live drain, including every remaining element.
-fn heap_drain_finish_empty<T>(take drain:HeapDrain<T>) -> heap:BinaryHeap<T> ! drain
+fn heap_drain_finish_empty<T>(take drain) -> heap ! drain
   let cells:Vector<T>
   with move drain as inner
     invoke vector_drain_finish_empty(inner, cells) ?
     pack(heap, cells)
 
-fn heap_drain_close<T>(take drain:HeapDrain<T>) -> heap:BinaryHeap<T> ! drain
+fn heap_drain_close<T>(take drain) -> heap ! drain
   let cells:Vector<T>
   with move drain as inner
     invoke vector_drain_close(inner, cells) ?
@@ -195,16 +201,16 @@ private fn heap_sift_up<T>(edit cells:buffer<T>, edit pos:word)
   goto again
   done:
 
-fn heap_push<T>(edit heap:BinaryHeap<T>, take item:T) ! item
+fn heap_push<T>(edit heap, take item) ! item
   with edit heap as cells
     buffer.len(pos, cells)
     invoke vector_push(cells, item) ?
     # A successful push made pos resident; each parent is earlier.
     sift:
-    invoke heap_sift_up(cells, pos) -> done, sift
+    invoke heap_sift_up(..) -> done, sift
     done:
 
-fn heap_pop<T>(edit heap:BinaryHeap<T>) -> item:T
+fn heap_pop<T>(edit heap) -> item
   with edit heap as cells
     buffer.len(n, cells)
     guard n != 0 else empty
@@ -229,7 +235,7 @@ fn heap_pop<T>(edit heap:BinaryHeap<T>) -> item:T
     pos = child
     goto again
     rise:
-    invoke heap_sift_up(cells, pos) -> done, rise
+    invoke heap_sift_up(..) -> done, rise
     done:
     return
     restore:
@@ -238,7 +244,7 @@ fn heap_pop<T>(edit heap:BinaryHeap<T>) -> item:T
     fail
 
 # Sift the root of a relative max-heap, whose absolute base is first.
-private fn heap_sift_range<T>(edit vec:Vector<T>, first size start:word)
+private fn heap_sift_range<T>(edit vec, first size start:word)
   root = start
   parents = size >> 1
   order = 0
@@ -260,17 +266,17 @@ private fn heap_sift_range<T>(edit vec:Vector<T>, first size start:word)
   goto again
   done:
 
-private fn heap_build_range<T>(edit vec:Vector<T>, first size:word)
+private fn heap_build_range<T>(edit vec, first size:word)
   parent = size >> 1
   while parent != 0
     parent -%= 1
-    invoke heap_sift_range(vec, first, size, parent) ?
+    invoke heap_sift_range(.., parent) ?
 
 # The prefix [0,left) has not been visited. Removing its last item can move
 # only a survivor from the visited suffix; all earlier residents stay put.
 resource HeapRetain<T> cells:Vector<T> left:word repair:word
 
-fn heap_retain<T>(take heap:BinaryHeap<T>) -> scan:HeapRetain<T> ! heap
+fn heap_retain<T>(take heap) -> scan ! heap
   let cells:Vector<T>
   unpack(heap, cells)
   buffer.len(left, cells)
@@ -278,13 +284,13 @@ fn heap_retain<T>(take heap:BinaryHeap<T>) -> scan:HeapRetain<T> ! heap
   pack(scan, cells, left, repair)
 
 fn heap_retain_item<T>(edit scan:ref<HeapRetain<T>>) -> item:ref<T>@scan
-  let remaining:ref<word>, cells:ref<Vector<T>>, pos:word
-  ref.field(remaining, scan, left)
+  let cells:ref<Vector<T>>, pos:word
+  remaining = &scan.left
   ref.word(pos, remaining)
   drop(remaining)
   if pos != 0
     pos -%= 1
-    ref.field(cells, scan, cells)
+    cells = &scan.cells
     buffer.borrow(item, cells, pos) else missing
     drop(cells)
     return
@@ -292,14 +298,14 @@ fn heap_retain_item<T>(edit scan:ref<HeapRetain<T>>) -> item:ref<T>@scan
     drop(cells)
   fail
 
-fn heap_retain_keep<T>(edit scan:HeapRetain<T>)
+fn heap_retain_keep<T>(edit scan)
   with edit scan as cells left repair
     if left != 0
       left -%= 1
       return
     fail
 
-fn heap_retain_remove<T>(edit scan:HeapRetain<T>) -> item:T
+fn heap_retain_remove<T>(edit scan) -> item
   let cells:Vector<T>, left:word
   unpack(scan, cells, left, repair)
   guard left != 0 else empty
@@ -319,14 +325,14 @@ fn heap_retain_remove<T>(edit scan:HeapRetain<T>) -> item:T
   pack(scan, cells, left, repair)
   fail
 
-fn heap_retain_discard<T>(edit scan:HeapRetain<T>)
+fn heap_retain_discard<T>(edit scan)
   let item:T
-  invoke heap_retain_remove(scan, item) ?
+  invoke heap_retain_remove(..) ?
   drop(item)
 
 # Unvisited residents are kept when the caller closes early. Removing only
 # leaves at the end preserves heap order and needs no rebuild.
-fn heap_retain_close<T>(take scan:HeapRetain<T>) -> heap:BinaryHeap<T> ! scan
+fn heap_retain_close<T>(take scan) -> heap ! scan
   with move scan as cells left repair
     if repair != 0
       zero = 0
@@ -334,25 +340,25 @@ fn heap_retain_close<T>(take scan:HeapRetain<T>) -> heap:BinaryHeap<T> ! scan
       invoke heap_build_range(cells, zero, n) ?
     pack(heap, cells)
 
-private fn heap_drain_range<T>(edit vec:Vector<T>, edit first size:word)
+private fn heap_drain_range<T>(edit vec, edit first size:word)
   root = 0
   while size > 1
     size -%= 1
     at = first +% size
     buffer.swap(vec, first, at) ?
-    invoke heap_sift_range(vec, first, size, root) ?
+    invoke heap_sift_range(.., root) ?
 
 # Heapsort a half-open interval. Invalid bounds leave the vector unchanged.
-fn vector_heap_sort_range<T>(edit vec:Vector<T>, edit first:word, end:word)
+fn vector_heap_sort_range<T>(edit vec, edit first, end:word)
   buffer.len(n, vec)
   guard first <= end
   guard end <= n
   size = end -% first
-  invoke heap_build_range(vec, first, size) ?
-  invoke heap_drain_range(vec, first, size) ?
+  invoke heap_build_range(..) ?
+  invoke heap_drain_range(..) ?
 
 # Reserve before taking the first element so refusal preserves both heaps.
-private fn heap_extend<T>(edit base tail:buffer<T>, edit n:word, m:word, edit total:word)
+private fn heap_extend<T>(edit base tail:buffer<T>, edit n, m:word, edit total:word)
   let item:T
   buffer.reserve(base, total) ?
   transfer:
@@ -361,8 +367,7 @@ private fn heap_extend<T>(edit base tail:buffer<T>, edit n:word, m:word, edit to
   put:
   buffer.put(base, item) -> transfer, put
   repair:
-  cutoff = n >> 3
-  guard m <= cutoff else rebuild
+  guard m <= (n >> 3) else rebuild
   suffix:
   guard n < total else done
   pos = n
@@ -402,7 +407,7 @@ fn heap_append<T>(edit heap donor:BinaryHeap<T>)
     pack(donor, a)
     return
     extend:
-    invoke heap_extend(a, b, n, m, total) else refused
+    invoke heap_extend(a, b, ..) else refused
   pack(heap, a)
   pack(donor, b)
   return
@@ -412,26 +417,25 @@ fn heap_append<T>(edit heap donor:BinaryHeap<T>)
   fail
 
 # Bottom-up construction takes linear work and adopts the allocation.
-fn heap_from_vector<T>(take vec:Vector<T>) -> heap:BinaryHeap<T> ! vec
+fn heap_from_vector<T>(take vec) -> heap ! vec
   first = 0
   buffer.len(n, vec)
-  invoke heap_build_range(vec, first, n) ?
+  invoke heap_build_range(.., n) ?
   pack(heap, vec)
 
-fn heap_into_vector<T>(take heap:BinaryHeap<T>) -> vec:Vector<T> ! heap
+fn heap_into_vector<T>(take heap) -> vec ! heap
   unpack(heap, vec)
 
 # The input already satisfies the max-heap invariant.
-fn heap_into_sorted_vector<T>(take heap:BinaryHeap<T>) -> vec:Vector<T> ! heap
+fn heap_into_sorted_vector<T>(take heap) -> vec ! heap
   with move heap as vec
     first = 0
     buffer.len(n, vec)
-    invoke heap_drain_range(vec, first, n) ?
+    invoke heap_drain_range(.., n) ?
 
 # Borrow the maximum without moving it or exposing the backing vector.
 fn heap_peek<T>(edit heap:ref<BinaryHeap<T>>) -> item:ref<T>@heap
-  let cells:ref<Vector<T>>
-  ref.field(cells, heap, cells)
+  cells = &heap.cells
   first = 0
   invoke vector_get(cells, first, item) else empty
   drop(cells)
@@ -444,34 +448,33 @@ fn heap_peek<T>(edit heap:ref<BinaryHeap<T>>) -> item:ref<T>@heap
 # Reading through the guard leaves the maximum in its original position.
 resource HeapPeekMut<T> heap:BinaryHeap<T>
 
-fn heap_peek_mut<T>(take heap:BinaryHeap<T>) -> guard:HeapPeekMut<T> ! heap
+fn heap_peek_mut<T>(take heap) -> guard ! heap
   let n:word
-  invoke heap_len(heap, n) ?
+  invoke heap_len(..) ?
   guard n != 0
   pack(guard, heap)
 
 fn heap_peek_mut_get<T>(edit guard:ref<HeapPeekMut<T>>) -> item:ref<T>@guard
-  let heap:ref<BinaryHeap<T>>
-  ref.field(heap, guard, heap)
-  invoke heap_peek(heap, item) else empty
+  heap = &guard.heap
+  invoke heap_peek(..) else empty
   drop(heap)
   return
   empty:
   drop(heap)
   fail
 
-fn heap_peek_mut_release<T>(take guard:HeapPeekMut<T>) -> heap:BinaryHeap<T> ! guard
+fn heap_peek_mut_release<T>(take guard) -> heap ! guard
   unpack(guard, heap)
 
-fn heap_peek_mut_pop<T>(take guard:HeapPeekMut<T>) -> heap:BinaryHeap<T>, item:T ! guard
+fn heap_peek_mut_pop<T>(take guard) -> heap, item ! guard
   with move guard as heap
-    invoke heap_pop(heap, item) ?
+    invoke heap_pop(..) ?
 
 # The ticket owns the original allocation with its root moved to the caller.
 # Finishing it either fills that vacancy or removes the root from the heap.
 resource HeapRootEdit<T> cursor:compact<T>
 
-fn heap_peek_mut_edit<T>(take guard:HeapPeekMut<T>) -> edit:HeapRootEdit<T>, item:T ! guard
+fn heap_peek_mut_edit<T>(take guard) -> edit, item ! guard
   let heap:BinaryHeap<T>, cells:buffer<T>, cursor:compact<T>
   unpack(guard, heap)
   unpack(heap, cells)
@@ -485,37 +488,37 @@ fn heap_peek_mut_edit<T>(take guard:HeapPeekMut<T>) -> edit:HeapRootEdit<T>, ite
   pack(guard, heap)
   fail
 
-private fn heap_close_root<T>(take cursor:compact<T>) -> heap:BinaryHeap<T> ! cursor
+private fn heap_close_root<T>(take cursor:compact<T>) -> heap ! cursor
   let cells:buffer<T>
   compact.close(cells, cursor) ?
   buffer.len(size, cells)
   first = 0
   root = 0
   repair:
-  invoke heap_sift_range(cells, first, size, root) -> done, repair
+  invoke heap_sift_range(cells, .., root) -> done, repair
   done:
   pack(heap, cells)
 
-fn heap_edit_close<T>(take edit:HeapRootEdit<T>, take item:T) -> heap:BinaryHeap<T> ! edit, item
+fn heap_edit_close<T>(take edit, take item) -> heap ! edit, item
   let cursor:compact<T>
   unpack(edit, cursor)
   compact.keep(cursor, item) else refused
   close:
-  invoke heap_close_root(cursor, heap) -> done, close
+  invoke heap_close_root(..) -> done, close
   done:
   return
   refused:
   pack(edit, cursor)
   fail
 
-fn heap_edit_pop<T>(take edit:HeapRootEdit<T>) -> heap:BinaryHeap<T> ! edit
+fn heap_edit_pop<T>(take edit) -> heap ! edit
   let cursor:compact<T>, last:T
   unpack(edit, cursor)
   compact.next_back(cursor, last) else close
   fill:
   compact.keep(cursor, last) -> close, fill
   close:
-  invoke heap_close_root(cursor, heap) else refused
+  invoke heap_close_root(..) else refused
   return
   refused:
   pack(edit, cursor)

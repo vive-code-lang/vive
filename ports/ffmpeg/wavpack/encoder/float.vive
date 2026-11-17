@@ -29,7 +29,11 @@ private fn wv_float_value(mant exp maximum:word) -> value shift:word
   value = n
   shift = count
 
-private fn wv_float_peak(plane:bytes, at big:word, edit maximum crc:word)
+places writer:LEBitWriter
+places dst:mutbytes
+places at big maximum total:word
+
+private fn wv_float_peak(plane:bytes, at big, edit maximum crc:word)
   let bits:word
   invoke read_u32_order(plane, at, big, bits) ?
   mant = bits & 0x7fffff
@@ -45,7 +49,7 @@ private fn wv_float_peak(plane:bytes, at big:word, edit maximum crc:word)
 
 # The shifted-out mantissa suffix can contain zeroes, ones or a mixture.
 # The format flags separately record exceptions and encoded zeroes.
-private fn wv_float_normalize(edit plane:mutbytes, at big maximum:word, edit seen marks magnitude:word)
+private fn wv_float_normalize(edit plane:mutbytes, at big maximum, edit seen marks magnitude:word)
   let bits value shift:word
   invoke read_u32_order(plane, at, big, bits) ?
   mant = bits & 0x7fffff
@@ -100,11 +104,8 @@ fn wv_scan_float(edit left right:mutbytes, samples flags big:word) -> header che
   at +%= 4
   goto peaks
   convert_start:
-  at = 0
-  marks = 0
-  seen = 0
-  mag = 0
-  shift = 0
+  static for field in [at, marks, seen, mag, shift]
+    field = 0
   convert:
   guard at < size else classify
   wv_float_normalize(edit left, at, big, maximum, edit seen, edit marks, edit mag)?
@@ -137,23 +138,21 @@ fn wv_scan_float(edit left right:mutbytes, samples flags big:word) -> header che
   n = 64 -% n
   n <<%= 18
   result |= n
-  mode = marks & 0x2e
-  term = maximum <<% 16
   packed = shift <<% 8
-  packed = packed | term | marks
+  packed = packed | (maximum <<% 16) | marks
   header = result
   checksum = crc
   fields = packed
-  extra = mode
+  extra = marks & 0x2e
 
 # Count the variable-length correction before writing when the packet cannot
 # hold the worst-case 33 bits per sample. A short packet keeps every byte.
-private fn wv_float_field(edit dst:mutbytes, edit writer:LEBitWriter, measure width value:word, edit total:word)
+private fn wv_float_field(edit dst, edit writer, measure width value:word, edit total)
   total +%= width
   if measure == 0
     bits_le_append(edit dst, edit writer, width, value)?
 
-private fn wv_float_bits(src:bytes, at big mode maximum:word, edit dst:mutbytes, edit writer:LEBitWriter, measure:word, edit total:word)
+private fn wv_float_bits(src:bytes, at big mode maximum:word, edit dst, edit writer, measure:word, edit total)
   let bits value shift:word
   invoke read_u32_order(src, at, big, bits) ?
   mant = bits & 0x7fffff
@@ -162,25 +161,25 @@ private fn wv_float_bits(src:bytes, at big mode maximum:word, edit dst:mutbytes,
   value, shift = wv_float_value(mant, exp, maximum)?
   if exp == 255
     if mant == 0
-      invoke wv_float_field(dst, writer, measure, 1, 0, total) ?
+      invoke wv_float_field(.., 1, 0, total) ?
       return
-    invoke wv_float_field(dst, writer, measure, 1, 1, total) ?
-    invoke wv_float_field(dst, writer, measure, 23, mant, total) ?
+    invoke wv_float_field(.., 1, 1, total) ?
+    invoke wv_float_field(.., 23, mant, total) ?
     return
   if value == 0
     n = mode & 8
     guard n != 0 else done
     n = exp | mant
     if n == 0
-      invoke wv_float_field(dst, writer, measure, 1, 0, total) ?
+      invoke wv_float_field(.., 1, 0, total) ?
       n = mode & 16
       guard n == 0 -> done, sign_field
-    invoke wv_float_field(dst, writer, measure, 1, 1, total) ?
-    invoke wv_float_field(dst, writer, measure, 23, mant, total) ?
+    invoke wv_float_field(.., 1, 1, total) ?
+    invoke wv_float_field(.., 23, mant, total) ?
     guard 25 <= maximum else sign_field
-    invoke wv_float_field(dst, writer, measure, 8, exp, total) ?
+    invoke wv_float_field(.., 8, exp, total) ?
     sign_field:
-    invoke wv_float_field(dst, writer, measure, 1, sign, total) ?
+    invoke wv_float_field(.., 1, sign, total) ?
     return
   guard shift != 0 else done
   n = mode & 4
@@ -189,10 +188,10 @@ private fn wv_float_bits(src:bytes, at big mode maximum:word, edit dst:mutbytes,
     return
   n = mode & 2
   guard n != 0 else done
-  invoke wv_float_field(dst, writer, measure, 1, mant, total) ?
+  invoke wv_float_field(.., 1, mant, total) ?
   done:
 
-private fn wv_float_bit_rows(left right:bytes, size mono big mode maximum:word, edit dst:mutbytes, edit writer:LEBitWriter, measure:word, edit total:word)
+private fn wv_float_bit_rows(left right:bytes, size mono big mode maximum:word, edit dst, edit writer, measure:word, edit total)
   at = 0
   next:
   guard at < size else done
@@ -203,7 +202,7 @@ private fn wv_float_bit_rows(left right:bytes, size mono big mode maximum:word, 
   goto next
   done:
 
-fn wv_pack_extra_float(left right:bytes, edit dst:mutbytes, samples flags mode maximum big:word) -> written:word
+fn wv_pack_extra_float(left right:bytes, edit dst, samples flags mode maximum big:word) -> written:word
   let writer:LEBitWriter, extent:word
   guard samples <= 0x1fffffff
   guard maximum <= 254
@@ -220,12 +219,12 @@ fn wv_pack_extra_float(left right:bytes, edit dst:mutbytes, samples flags mode m
   total = 0
   invoke bits_le_begin(0, writer) ?
   if worst > len
-    invoke wv_float_bit_rows(left, right, size, mono, big, mode, maximum, dst, writer, 1, total) else cancel
+    invoke wv_float_bit_rows(.., 1, total) else cancel
     total = total +% 7 >> 3
     guard total <= len else cancel
     total = 0
-  invoke wv_float_bit_rows(left, right, size, mono, big, mode, maximum, dst, writer, 0, total) else cancel
-  invoke bits_le_finish(dst, writer, extent) else cancel
+  invoke wv_float_bit_rows(.., 0, total) else cancel
+  invoke bits_le_finish(.., extent) else cancel
   return extent
   cancel:
   invoke bits_le_cancel(writer) either

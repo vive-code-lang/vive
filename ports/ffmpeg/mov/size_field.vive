@@ -7,8 +7,7 @@ fn mov_size_field(src:bytes, start i bits:word) -> value:word
     at = start +% byte
     guard start <= at
     n = src[at]
-    half = i & 1
-    if half == 0
+    if (i & 1) == 0
       return n >> 4
     return n & 15
   byte = bits >> 3

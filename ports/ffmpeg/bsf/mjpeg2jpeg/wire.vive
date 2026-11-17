@@ -29,7 +29,9 @@ fn jfif_shape(src:bytes) -> skip size reason:word
   skip = 0
   size = 0
 
-private fn jpeg_huffman(edit dst:mutbytes, counts codes:bytes, id:word)
+places dst:mutbytes
+
+private fn jpeg_huffman(edit dst, counts codes:bytes, id:word)
   let written:word
   n = codes.len
   dst[0] = id
@@ -37,7 +39,7 @@ private fn jpeg_huffman(edit dst:mutbytes, counts codes:bytes, id:word)
   drop(written)
   invoke byte_copy(codes, dst[17,n], written) ?
 
-fn jfif_header(edit dst:mutbytes, dc_y dc_c dc_codes ac_y ac_y_codes ac_c ac_c_codes:bytes)
+fn jfif_header(edit dst, dc_y dc_c dc_codes ac_y ac_y_codes ac_c ac_c_codes:bytes)
   dst.u64be[0] = 0xffd8ffe000104a46
   dst.u64be[8] = 0x4946000101000000
   dst.u32be[16] = 0
@@ -47,7 +49,7 @@ fn jfif_header(edit dst:mutbytes, dc_y dc_c dc_codes ac_y ac_y_codes ac_c ac_c_c
   invoke jpeg_huffman(dst[82,179], ac_y, ac_y_codes, 16) ?
   invoke jpeg_huffman(dst[261,179], ac_c, ac_c_codes, 17) ?
 
-fn jfif_write(src header:bytes, edit dst:mutbytes, skip:word)
+fn jfif_write(src header:bytes, edit dst, skip:word)
   let written:word
   invoke byte_copy(header[0,440], dst[0,440], written) ?
   drop(written)

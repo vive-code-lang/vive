@@ -62,8 +62,7 @@ refused:
 end
 
 fn vector_splice_len<T>(edit splice:ref<VectorSplice<T>>) -> count:word
-  let drain:ref<VectorDrain<T>>
-  ref.field(drain, splice, removed)
+  drain = &splice.removed
   invoke vector_drain_len(drain, count) else refused
   drop(drain)
   return
@@ -71,15 +70,17 @@ fn vector_splice_len<T>(edit splice:ref<VectorSplice<T>>) -> count:word
   drop(drain)
   fail
 
-fn vector_splice_next<T>(edit splice:VectorSplice<T>) -> item:T
-  with edit splice as drain other cut mode
-    invoke vector_drain_next(drain, item) ?
+places splice:VectorSplice<T>
 
-fn vector_splice_next_back<T>(edit splice:VectorSplice<T>) -> item:T
+fn vector_splice_next<T>(edit splice) -> item:T
   with edit splice as drain other cut mode
-    invoke vector_drain_next_back(drain, item) ?
+    invoke vector_drain_next(..) ?
 
-fn vector_splice_finish_empty<T>(take splice:VectorSplice<T>) -> vec:Vector<T> ! splice
+fn vector_splice_next_back<T>(edit splice) -> item:T
+  with edit splice as drain other cut mode
+    invoke vector_drain_next_back(..) ?
+
+fn vector_splice_finish_empty<T>(take splice) -> vec:Vector<T> ! splice
   let recovered:Vector<T>
   with move splice as drain other cut mode
     invoke vector_drain_finish_empty(drain, recovered) ?
@@ -98,11 +99,11 @@ fn vector_splice_finish_empty<T>(take splice:VectorSplice<T>) -> vec:Vector<T> !
     buffer.release_empty(other) else release
 
 # A caller with mandatory elements must consume the removed owners itself.
-fn vector_splice_close<T>(take splice:VectorSplice<T>) -> vec:Vector<T> ! splice
+fn vector_splice_close<T>(take splice) -> vec:Vector<T> ! splice
   let item:T
   next:
-  invoke vector_splice_next(splice, item) else empty
+  invoke vector_splice_next(..) else empty
   drop(item)
   goto next
   empty:
-  invoke vector_splice_finish_empty(splice, vec) ?
+  invoke vector_splice_finish_empty(..) ?

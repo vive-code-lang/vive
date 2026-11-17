@@ -3,9 +3,13 @@
 import ../math.vive
 import ../../../../core/std/bit_reader_le.vive
 
+places data:bytes
+places channel state:mutbytes
+places pos value:word
+
 # The cap consumes 33 one bits without a zero. An unterminated short tail
 # consumes its remaining bits before reporting refusal.
-private fn wv_unary(data:bytes, edit pos:word) -> value:word
+private fn wv_unary(data, edit pos) -> value
   invoke bits_ones_le(data, pos, 32, value) else capped
   return
   capped:
@@ -20,20 +24,18 @@ private fn wv_unary(data:bytes, edit pos:word) -> value:word
   value = 33
 
 # A unary extension stores the leading one implicitly.
-private fn wv_run(data:bytes, edit pos:word, limit n:word) -> value:word
+private fn wv_run(data, edit pos, limit n:word) -> value
   let low:word
   if n < 2
     guard pos <= limit
     return n
   guard n < 32
   width = n -% 1
-  end = pos +% width
-  guard end <= limit
+  guard (pos +% width) <= limit
   low = bits_read_le(data, edit pos, width)?
-  high = 1 <<% width
-  value = low | high
+  value = low | (1 <<% width)
 
-private fn wv_tail(data:bytes, edit pos:word, maximum:word) -> value:word
+private fn wv_tail(data, edit pos, maximum:word) -> value
   let v bit:word
   if maximum != 0
     clz(width, maximum)
@@ -53,11 +55,11 @@ private fn wv_tail(data:bytes, edit pos:word, maximum:word) -> value:word
 
 # Per-channel state occupies seven 32-bit words. The wire adapter installs it
 # once from the FFmpeg metadata before either channel starts reading values.
-private fn level_decay(level:word) -> value:word
+private fn level_decay(level:word) -> value
   x = level +% 128
   sar(value, x, 8, 32)
 
-private fn wv_bitrate(state:mutbytes, at:word) -> rate level:word
+private fn wv_bitrate(state, at:word) -> rate level:word
   let decay:word
   off = at +% 20
   acc = state.u32le[off]
@@ -73,15 +75,14 @@ private fn wv_bitrate(state:mutbytes, at:word) -> rate level:word
   rate = sum >> 16
   level = decay
 
-private fn install_limit(state:mutbytes, at mode bitrate level:word)
+private fn install_limit(state, at mode bitrate level:word)
   let value:word
   if mode == 0
     input = bitrate
     goto decode
   input = level -% bitrate +% 256
   sext(input, input, 32)
-  sign = input >> 63
-  guard sign == 0 else none
+  guard (input >> 63) == 0 else none
   guard 0 >= input else decode
   none:
   off = 16 +% at
@@ -92,7 +93,7 @@ private fn install_limit(state:mutbytes, at mode bitrate level:word)
   off = at +% 16
   state.u32le[off] = value
 
-private fn wv_error_limits(edit state:mutbytes, stereo hybrid_rate:word)
+private fn wv_error_limits(edit state, stereo hybrid_rate:word)
   let left ll right rl:word
   left, ll = wv_bitrate(state, 0)?
   l = left
@@ -104,11 +105,9 @@ private fn wv_error_limits(edit state:mutbytes, stereo hybrid_rate:word)
   guard hybrid_rate != 0 else save
   bal = rl -% ll +% r +% 1
   sar(bal, bal, 1, 32)
-  sign = bal >> 63
-  if sign == 0
+  if (bal >> 63) == 0
     guard l < bal -> right_only, split
-  n = 0 -% bal
-  guard l < n -> left_only, split
+  guard l < (0 -% bal) -> left_only, split
   right_only:
   r = l <<% 1
   l = 0
@@ -126,7 +125,7 @@ private fn wv_error_limits(edit state:mutbytes, stereo hybrid_rate:word)
 
 # Updating a median divides a signed 32-bit numerator toward zero. Each
 # threshold has a power-of-two divisor (128, 64 or 32).
-private fn median(channel:mutbytes, index increase:word) -> threshold:word
+private fn median(channel, index increase:word) -> threshold:word
   off = index <<% 2
   raw = channel.u32le[off]
   sar(base, raw, 4, 32)
@@ -152,7 +151,7 @@ private fn median(channel:mutbytes, index increase:word) -> threshold:word
   channel.u32le[off] = v
   threshold = base & 0xffffffff
 
-private fn wv_range(edit channel:mutbytes, symbol:word) -> base addition:word
+private fn wv_range(edit channel, symbol:word) -> base addition:word
   let m0 m1 m2:word
   select.eq(up, symbol, 0, 0, 1)
   invoke median(channel, 0, up, m0) ?
@@ -169,8 +168,7 @@ private fn wv_range(edit channel:mutbytes, symbol:word) -> base addition:word
   select.eq(up, symbol, 2, 0, 1)
   invoke median(channel, 2, up, m2) ?
   low = m0 +% m1
-  n = (symbol -% 2) *% m2
-  low +%= n
+  low +%= (symbol -% 2) *% m2
   span = m2
   end:
   base = low & 0xffffffff
@@ -183,13 +181,12 @@ surface {
 }
 end
 
-private fn wv_midpoint(data:bytes, edit pos:word, limit:word, edit base addend:word, allowed:word) -> value:word
+private fn wv_midpoint(data, edit pos, limit:word, edit base addend:word, allowed:word) -> value
   let mid bit:word
   b = allowed ^ 0x80000000
   loop:
   invoke midpoint(base, addend, mid) ?
-  a = addend ^ 0x80000000
-  if b < a
+  if b < (addend ^ 0x80000000)
     guard pos < limit
     invoke bits_read_le(data, pos, 1, bit) ?
     room = mid -% base
@@ -205,7 +202,7 @@ private fn wv_midpoint(data:bytes, edit pos:word, limit:word, edit base addend:w
   value = mid
 
 # One channel keeps its three median estimates, level, error limit and bitrate in 28 bytes.
-private fn decode_channel(data:bytes, edit channel:mutbytes, edit pos:word, limit symbol hybrid_rate:word) -> sample:word
+private fn decode_channel(data, edit channel, edit pos, limit symbol hybrid_rate:word) -> sample:word
   let base span value sign decay logarithm:word
   base, span = wv_range(edit channel, symbol)?
   allowed = channel.u32le[16]
@@ -228,7 +225,7 @@ private fn decode_channel(data:bytes, edit channel:mutbytes, edit pos:word, limi
     ret ^= 0xffffffff
   sample = ret & 0xffffffff
 
-fn wv_residual(data:bytes, edit state:mutbytes, start limit channel stereo hybrid hybrid_rate:word) -> sample next last:word
+fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:word) -> sample next last:word
   let unary extension decay:word
   pos = start
   guard channel <= stereo else stop
@@ -247,8 +244,8 @@ fn wv_residual(data:bytes, edit state:mutbytes, start limit channel stereo hybri
     zeros -%= 1
     bytes.write(state, 64, u32le, zeros) else stop
     guard zeros == 0 -> prefix, zero_sample
-  invoke wv_unary(data, pos, unary) else stop
-  invoke wv_run(data, pos, limit, unary, extension) else stop
+  invoke wv_unary(.., unary) else stop
+  invoke wv_run(.., unary, extension) else stop
   zeros = extension
   bytes.write(state, 64, u32le, zeros) else stop
   drop(unary)
@@ -274,13 +271,13 @@ fn wv_residual(data:bytes, edit state:mutbytes, start limit channel stereo hybri
     symbol = 0
     bytes.write(state, 56, u32le, 0) else stop
     goto got_symbol
-  invoke wv_unary(data, pos, unary) else stop
+  invoke wv_unary(.., unary) else stop
   guard pos <= limit else stop
   symbol = unary
   if symbol == 16
     drop(unary)
-    invoke wv_unary(data, pos, unary) else stop
-    invoke wv_run(data, pos, limit, unary, extension) else stop
+    invoke wv_unary(.., unary) else stop
+    invoke wv_run(.., unary, extension) else stop
     symbol +%= extension
   bit = symbol & 1
   bytes.write(state, 60, u32le, bit) else stop
@@ -291,9 +288,9 @@ fn wv_residual(data:bytes, edit state:mutbytes, start limit channel stereo hybri
   got_symbol:
   guard hybrid != 0 else range
   guard channel == 0 else range
-  invoke wv_error_limits(state, stereo, hybrid_rate) else stop
+  invoke wv_error_limits(..) else stop
   range:
-  invoke decode_channel(data, state[at,28], pos, limit, symbol, hybrid_rate, sample) else stop
+  invoke decode_channel(data, state[at,28], ..) else stop
   publish:
   next = pos
   last = 0

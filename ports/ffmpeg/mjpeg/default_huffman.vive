@@ -51,8 +51,7 @@ fn jpeg_defaults(edit state:owner)
 
 fn jpeg_table_byte(src:bytes, table index:word, edit value:word)
   if table > 4
-    at = table +% index
-    value = src[at]
+    value = src[table +% index]
     return
   value = index
   if table == 1

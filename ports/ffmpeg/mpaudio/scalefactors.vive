@@ -46,7 +46,9 @@ private fn mp3_lsf_widths(edit sf class:word) -> packed:word
   widths <<%= 4
   packed = widths +% sf
 
-private fn mp3_lsf_plan(edit sf:word, intensity block mixed:word) -> counts widths pre:word
+places block counts intensity mixed scfsi sf widths:word
+
+private fn mp3_lsf_plan(edit sf, intensity block mixed) -> counts widths pre:word
   let slen:word
   guard sf <= 511
   flag = 0
@@ -83,7 +85,7 @@ private fn mp3_lsf_plan(edit sf:word, intensity block mixed:word) -> counts widt
   widths = slen
   pre = flag
 
-private fn mp3_mpeg1_plan(edit sf:word, block mixed:word) -> counts widths span:word
+private fn mp3_mpeg1_plan(edit sf, block mixed) -> counts widths span:word
   invoke mp3_slen_pair(sf) ?
   if block == 2
     counts = 0x1212 -% mixed
@@ -103,11 +105,9 @@ private fn mp3_sf_bits(edit counts widths copy:word) -> bits:word
   sum = 0
   step = 4
   next:
-  test = copy & 8
-  if test == 0
+  if (copy & 8) == 0
     n = counts & 255
-    width = widths & 15
-    n *%= width
+    n *%= widths & 15
     sum +%= n
   counts >>= 8
   widths >>= 4
@@ -118,7 +118,7 @@ private fn mp3_sf_bits(edit counts widths copy:word) -> bits:word
 
 # The registered decoder can inspect the same exact transmission cost
 # before choosing the pinned decoder's malformed-granule concealment path.
-private fn mp3_sf_plan(lsf:word, edit sf:word, block mixed scfsi intensity initial:word) -> counts widths span pre copy bits:word
+private fn mp3_sf_plan(lsf:word, edit sf, block mixed scfsi intensity initial:word) -> counts widths span pre copy bits:word
   let c w cost:word
   guard lsf <= 1
   guard block <= 3
@@ -147,7 +147,7 @@ private fn mp3_sf_plan(lsf:word, edit sf:word, block mixed scfsi intensity initi
   copy = mask
   bits = cost
 
-fn mp3_scalefactor_bits(lsf:word, edit sf:word, block mixed scfsi intensity:word) -> required:word
+fn mp3_scalefactor_bits(lsf:word, edit sf, block mixed scfsi intensity) -> required:word
   let counts widths span pre copy bits:word
   initial = 0
   counts, widths, span, pre, copy, bits = mp3_sf_plan(lsf, edit sf, block, mixed, scfsi, intensity, initial)?
@@ -156,7 +156,7 @@ fn mp3_scalefactor_bits(lsf:word, edit sf:word, block mixed scfsi intensity:word
 # src is the current contiguous reservoir view. prev is a separate previous
 # granule only for MPEG-1 long SCFSI. Check every input extent and the
 # declared part2_3 bit budget before writing the first destination factor.
-fn mp3_scalefactors(src prev:bytes, dst:mutbytes, edit pos:word, part lsf:word, edit sf:word, block mixed scfsi intensity initial:word) -> next preflag:word
+fn mp3_scalefactors(src prev:bytes, dst:mutbytes, edit pos:word, part lsf:word, edit sf, block mixed scfsi intensity initial:word) -> next preflag:word
   let counts widths span pre bits:word
   guard part <= 4095
   raw = dst.len
@@ -178,8 +178,7 @@ fn mp3_scalefactors(src prev:bytes, dst:mutbytes, edit pos:word, part lsf:word, 
   group:
   remaining = counts & 255
   guard remaining != 0 else advance
-  mask = copy & 8
-  guard mask == 0 else repeat_previous
+  guard (copy & 8) == 0 else repeat_previous
   width = widths & 15
   guard width != 0 else zero
   read:

@@ -11,7 +11,9 @@ private foreign trusted nounwind proc available c ff_vive_html_available in job:
 private foreign trusted nounwind proc out_byte c ff_vive_html_out_byte in job:word at:word value?:word ok = value err =
 private foreign trusted nounwind proc shorten c ff_vive_html_shorten in job:word at:word ok = err =
 
-private fn trim_spaces(job:word, edit n:word)
+places depth job max:word
+
+private fn trim_spaces(job, edit n:word)
   let c:word
   loop:
   guard 0 < n else done
@@ -24,7 +26,7 @@ private fn trim_spaces(job:word, edit n:word)
   goto loop
   done:
 
-private fn finish(job:word)
+private fn finish(job)
   let c:word
   invoke available(job, n) ?
   loop:
@@ -45,7 +47,7 @@ private fn finish(job:word)
 
 # Stack entries hold the active face (128 bytes), size and RGB state. Only
 # a font push copies an entry. Formatting and logging borrow the live AVBPrint.
-private fn open_font(job:word, edit stack:mutbytes, depth:word, params:bytes, n max:word)
+private fn open_font(job, edit stack:mutbytes, depth, params:bytes, n max:word)
   let next kind start count number rgb:word
   old = depth *% 136
   dst = old +% 136
@@ -54,7 +56,7 @@ private fn open_font(job:word, edit stack:mutbytes, depth:word, params:bytes, n 
   loop:
   guard i < n else done
   j = n -% i
-  invoke html_attr(params[i,j], max, next, kind, start, count, number) ?
+  invoke html_attr(params[i,j], .., start, count, number) ?
   off = i +% start
   if kind == 1
     at = dst +% 128
@@ -91,7 +93,7 @@ private fn open_font(job:word, edit stack:mutbytes, depth:word, params:bytes, n 
   goto loop
   done:
 
-private fn close_font(job:word, stack:bytes, depth:word)
+private fn close_font(job, stack:bytes, depth)
   let n m flags:word
   cur = depth *% 136
   last = cur -% 136
@@ -130,7 +132,7 @@ private fn close_font(job:word, stack:bytes, depth:word)
 
 # FFmpeg snapshots at most 127 tag bytes before invoking external callbacks.
 # The name is split at its first space so the public warning retains its %s.
-private fn tag(job:word, edit pos:word, edit buf stack:mutbytes, edit depth:word, max:word)
+private fn tag(job, edit pos:word, edit buf stack:mutbytes, edit depth, max)
   let c:word
   likely = 1
   less:
@@ -207,7 +209,7 @@ private fn tag(job:word, edit pos:word, edit buf stack:mutbytes, edit depth:word
       guard depth < 15 else eaten
       tmp = len -% param
       width = tmp +% 1
-      invoke open_font(job, stack, depth, buf[param,width], tmp, max) ?
+      invoke open_font(.., buf[param,width], tmp, max) ?
       depth +%= 1
       goto eaten
     guard 0 < depth else eaten
@@ -248,7 +250,7 @@ private fn tag(job:word, edit pos:word, edit buf stack:mutbytes, edit depth:word
   raw:
   invoke character(job, 60) ?
 
-private fn brace(job:word, edit pos align missing:word)
+private fn brace(job, edit pos align missing:word)
   let second third c colon_byte look:word
   at = pos +% 1
   invoke peek(job, at, second) ?
@@ -299,7 +301,7 @@ private fn brace(job:word, edit pos align missing:word)
     return
   pos = at
 
-fn html_convert(job:word, edit tagbuf fonts:mutbytes, max:word)
+fn html_convert(job, edit tagbuf fonts:mutbytes, max)
   let i c used:word
   invoke byte_fill(fonts, 0, 136, 0) ?
   pos = 0

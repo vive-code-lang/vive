@@ -8,12 +8,8 @@ private foreign trusted nounwind proc scan_state c ff_vive_html_scan_state in st
 fn html_attr(text:bytes, max:word) -> next kind offset width number:word
   n = text.len
   guard 0 < n
-  p = 0
-  code = 0
-  start = 0
-  count = 0
-  value = 0
-  scan = 0
+  static for field in [p, code, start, count, value, scan]
+    field = 0
   bytes.read(magic, text, 0, u32be) else skip
   magic |= 0x20202020
   if magic != 0x73697a65
@@ -110,10 +106,8 @@ fn html_restore(face last:bytes, size prior_size color prior_color:word) -> acti
     goto colors
   select.eq(flags, size, prior_size, 0, 2)
   colors:
-  a = color >> 24
-  guard a != 0 else faces
-  b = prior_color >> 24
-  if b == 0
+  guard (color >> 24) != 0 else faces
+  if (prior_color >> 24) == 0
     flags |= 4
     goto faces
   guard color != prior_color else faces

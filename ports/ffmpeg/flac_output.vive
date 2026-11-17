@@ -41,8 +41,7 @@ private fn output_layout(channels:word, edit requested:word) -> mask digits:word
   work = requested
   count = 0
   speaker:
-  next = work -% 1
-  work &= next
+  work &= work -% 1
   count +%= 1
   guard work == 0 else speaker
   guard count == channels
@@ -79,8 +78,7 @@ private fn output_comment(dst:mutbytes, mask:word, edit digits:word)
   at = 98
   number:
   digits -%= 1
-  shift = digits <<% 2
-  c = mask >>% shift
+  c = mask >>% (digits <<% 2)
   c &= 15
   if c < 10
     c +%= 48
@@ -129,8 +127,8 @@ fn flac_output_header(edit dst:mutbytes, digest:bytes, channels rate bits:word, 
   fields = fields ^ width ^ total
   bytes.write(dst, 0, u32be, 0x664c6143) ?
   bytes.write(dst, 4, u32be, marker) ?
-  bytes.write(dst, 8, u16be, block) ?
-  bytes.write(dst, 10, u16be, block) ?
+  static for index in [8, 10]
+    bytes.write(dst, index, u16be, block) ?
   bytes.write(dst, 12, u24be, minFrame) ?
   bytes.write(dst, 15, u24be, maxFrame) ?
   bytes.write(dst, 18, u64be, fields) ?

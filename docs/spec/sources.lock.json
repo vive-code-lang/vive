@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "ffb0b42841d92eb0c9131664f55ed6c0feefb976",
+  "reviewed_commit": "073e79b2aa4f2f4041896567e49de8d95d918c3e",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed logical signatures, failed results, scoped record ownership, projected borrows, word predicates and place iteration against Core entry and exit contracts."
+  "review_reason": "Reviewed typed borrow expressions, projected field reads and exact immutable-view admission for nested position fields with ordinary state."
 }

@@ -19,15 +19,11 @@ private fn mp3_reorder_band(hybrid scratch:mutbytes, edit pos width:word)
   x = hybrid.u32le[a]
   y = hybrid.u32le[b]
   z = hybrid.u32le[c]
-  scratch.u32le[at] = x
-  at +%= 4
-  scratch.u32le[at] = y
-  at +%= 4
-  scratch.u32le[at] = z
-  at +%= 4
-  a +%= 4
-  b +%= 4
-  c +%= 4
+  static for field in [x, y, z]
+    scratch.u32le[at] = field
+    at +%= 4
+  static for field in [a, b, c]
+    field +%= 4
   width -%= 1
   guard width == 0 else gather
   end = at
@@ -84,8 +80,8 @@ end
 # MULH converts both arguments to signed 32-bit words, multiplies in 64
 # bits and returns the high word. In particular, the sum can wrap before MULH.
 private fn mp3_mulh(edit x coefficient:word) -> product:word
-  sar(x, x, 0, 32)
-  sar(coefficient, coefficient, 0, 32)
+  static for field in [x, coefficient]
+    sar(field, field, 0, 32)
   x *%= coefficient
   product = x >> 32
 
@@ -123,7 +119,7 @@ fn mp3_antialias_fixed(edit hybrid:mutbytes, block mixed big:word) -> boundaries
   j = 0
   i = 0
   butterfly:
-  invoke mp3_native_read(hybrid, left, big, x) ?
+  invoke mp3_native_read(hybrid, left, ..) ?
   invoke mp3_native_read(hybrid, right, big, y) ?
   sum = x +% y
   coeff = i

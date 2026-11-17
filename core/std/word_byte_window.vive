@@ -2,7 +2,11 @@
 # This descriptor is bound to the exact input slice, including an empty view.
 private record WordByteWindow anchored slice<word> first:word count:word
 
-fn word_byte_window(edit words:slice<word>, val logical first count:word) -> view:WordByteWindow@words
+places view:WordByteWindow@words
+places words:slice<word>
+places value:word
+
+fn word_byte_window(edit words, val logical first count:word) -> view
   slice.len(initialized, words)
   needed = logical >> 3
   tail = logical & 7
@@ -10,30 +14,28 @@ fn word_byte_window(edit words:slice<word>, val logical first count:word) -> vie
   needed +%= extra
   guard needed <= initialized
   guard first <= logical
-  room = logical -% first
-  guard count <= room
+  guard count <= (logical -% first)
   start = first
   size = count
   pack(view, start, size)
 
-fn word_byte_window_len(words:slice<word>, edit view:WordByteWindow@words) -> size:word
+fn word_byte_window_len(words, edit view) -> size:word
   with edit view as first count
     size = count
 
 # The child remains anchored to the original slice after the parent is dropped.
-fn word_byte_window_sub(words:slice<word>, edit view:WordByteWindow@words, val first count:word) -> child:WordByteWindow@words
+fn word_byte_window_sub(words, edit view, val first count:word) -> child:WordByteWindow@words
   unpack(view, base, length)
   start = base
   size = length
   pack(view, base, length)
   guard first <= size
-  room = size -% first
-  guard count <= room
+  guard count <= (size -% first)
   base = start +% first
   length = count
   pack(child, base, length)
 
-private fn window_word(edit words:slice<word>, val slot:word) -> value:word
+private fn window_word(edit words, val slot:word) -> value
   let cell:ref<word>
   slice.get(cell, words, slot) ?
   ref.word(value, cell)
@@ -41,7 +43,7 @@ private fn window_word(edit words:slice<word>, val slot:word) -> value:word
 
 # Return up to eight bytes left-aligned in a word. A short read masks the
 # trailing bits, even when the backing buffer retains more initialized data.
-fn word_byte_window_prefix(edit words:slice<word>, edit view:WordByteWindow@words, val index width:word) -> value:word
+fn word_byte_window_prefix(edit words, edit view, val index width:word) -> value
   let first length next:word
   unpack(view, first, length)
   start = first
@@ -49,8 +51,7 @@ fn word_byte_window_prefix(edit words:slice<word>, edit view:WordByteWindow@word
   pack(view, first, length)
   guard width <= 8
   guard index <= size
-  room = size -% index
-  guard width <= room
+  guard width <= (size -% index)
   if width == 0
     return 0
   start +%= index
@@ -59,28 +60,26 @@ fn word_byte_window_prefix(edit words:slice<word>, edit view:WordByteWindow@word
   shift = skip <<% 3
   first_word = window_word(edit words, slot)?
   first_word <<%= shift
-  n = 8 -% skip
-  if width > n
+  if width > (8 -% skip)
     slot +%= 1
     next = window_word(edit words, slot)?
     shift = 64 -% shift
-    part = next >>% shift
-    first_word |= part
+    first_word |= next >>% shift
   pad = 8 -% width
   pad <<%= 3
   value = first_word >>% pad
   value <<%= pad
 
-fn word_byte_window_get(edit words:slice<word>, edit view:WordByteWindow@words, val index:word) -> byte:word
+fn word_byte_window_get(edit words, edit view, val index:word) -> byte:word
   let prefix:word
   prefix = word_byte_window_prefix(edit words, edit view, index, 1)?
   byte = prefix >> 56
 
-fn word_byte_window_read_be64(edit words:slice<word>, edit view:WordByteWindow@words, val index:word) -> value:word = word_byte_window_prefix(edit words, edit view, index, 8)?
+fn word_byte_window_read_be64(edit words, edit view, val index:word) -> value = word_byte_window_prefix(edit words, edit view, index, 8)?
 
 # The middle contains only whole words inside the logical window. The two
 # counts locate the edge bytes that remain accessible through the window.
-fn word_byte_window_words(edit words:slice<word>, edit view:WordByteWindow@words) -> head:word, middle:slice<word>@words, tail:word
+fn word_byte_window_words(edit words, edit view) -> head:word, middle:slice<word>@words, tail:word
   let first count:word
   unpack(view, first, count)
   base = first

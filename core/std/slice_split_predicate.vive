@@ -6,7 +6,13 @@ private record SliceSplit<T,D> anchored slice<T> bounds:SplitBounds
 private record SplitScan<T,D> anchored slice<T> bounds:SplitBounds position:word back:word matched:word
 private record SplitProbe<T,D> anchored slice<T> bounds:SplitBounds index:word back:word
 
-private fn split_open<T,D>(edit data:slice<T>, limit rev cap:word) -> it:SliceSplit<T,D>@data
+places it:SliceSplit<T,D>@data
+places scan:SplitScan<T,D>@data
+places needle:ref<T>
+places data:slice<T>
+places part:slice<T>@data
+
+private fn split_open<T,D>(edit data, limit rev cap:word) -> it
   let bounds:SplitBounds
   first = 0
   slice.len(end, data)
@@ -23,17 +29,17 @@ static for (kind, value) in [(split, 0), (rsplit, 1)]
     capped = 0
     invoke split_open(data, live, reverse, capped, it) ?
 
-fn slice_splitn<T>(edit data:slice<T>, limit:word) -> it:SliceSplit<T,SplitAtMost>@data
+fn slice_splitn<T>(edit data, limit:word) -> it:SliceSplit<T,SplitAtMost>@data
   yes = 1
   no = 0
-  invoke split_open(data, limit, no, yes, it) ?
+  invoke split_open(.., no, yes, it) ?
 
-fn slice_rsplitn<T>(edit data:slice<T>, limit:word) -> it:SliceSplit<T,SplitAtMost>@data
+fn slice_rsplitn<T>(edit data, limit:word) -> it:SliceSplit<T,SplitAtMost>@data
   reverse = 1
   capped = 1
-  invoke split_open(data, limit, reverse, capped, it) ?
+  invoke split_open(.., reverse, capped, it) ?
 
-private fn split_scan<T,D>(data:slice<T>, take it:SliceSplit<T,D>@data, other:word) -> scan:SplitScan<T,D>@data ! it
+private fn split_scan<T,D>(data, take it, other:word) -> scan ! it
   let first end left reverse capped:word
   with move it as bounds
     unpack(bounds, first, end, left, reverse, capped)
@@ -47,15 +53,15 @@ private fn split_scan<T,D>(data:slice<T>, take it:SliceSplit<T,D>@data, other:wo
     pack(bounds, first, end, left, reverse, capped)
     fail
 
-fn slice_split_next<T,D>(edit data:slice<T>, take it:SliceSplit<T,D>@data) -> scan:SplitScan<T,D>@data ! it
-  invoke split_scan(data, it, 0, scan) ?
+fn slice_split_next<T,D>(edit data, take it) -> scan ! it
+  invoke split_scan(.., 0, scan) ?
 
-fn slice_split_next_back<T>(edit data:slice<T>, take it:SliceSplit<T,SplitBothEnds>@data) -> scan:SplitScan<T,SplitBothEnds>@data ! it
-  invoke split_scan(data, it, 1, scan) ?
+fn slice_split_next_back<T>(edit data, take it:SliceSplit<T,SplitBothEnds>@data) -> scan:SplitScan<T,SplitBothEnds>@data ! it
+  invoke split_scan(.., 1, scan) ?
 
 # A predicate can only answer a probe obtained for the same slice. At the
 # last bounded output or the end of the search, finish returns the remainder.
-fn slice_split_probe<T,D>(edit data:slice<T>, take scan:SplitScan<T,D>@data) -> probe:SplitProbe<T,D>@data, item:ref<T>@data ! scan
+fn slice_split_probe<T,D>(edit data, take scan) -> probe:SplitProbe<T,D>@data, item:ref<T>@data ! scan
   let first end left reverse capped:word
   with move scan as bounds pos back matched
     unpack(bounds, first, end, left, reverse, capped)
@@ -74,7 +80,7 @@ fn slice_split_probe<T,D>(edit data:slice<T>, take scan:SplitScan<T,D>@data) -> 
     pack(bounds, first, end, left, reverse, capped)
     fail
 
-fn slice_split_answer<T,D>(data:slice<T>, take probe:SplitProbe<T,D>@data, yes:word) -> scan:SplitScan<T,D>@data ! probe
+fn slice_split_answer<T,D>(data, take probe:SplitProbe<T,D>@data, yes:word) -> scan ! probe
   let bounds:SplitBounds, i back:word
   unpack(probe, bounds, i, back)
   after = i +% 1
@@ -83,7 +89,7 @@ fn slice_split_answer<T,D>(data:slice<T>, take probe:SplitProbe<T,D>@data, yes:w
   select.eq(pos, matched, 1, i, pos)
   pack(scan, bounds, pos, back, matched)
 
-fn slice_split_finish<T,D>(edit data:slice<T>, take scan:SplitScan<T,D>@data) -> it:SliceSplit<T,D>@data, part:slice<T>@data ! scan
+fn slice_split_finish<T,D>(edit data, take scan) -> it, part ! scan
   let first end left reverse capped:word
   with move scan as bounds pos back matched
     unpack(bounds, first, end, left, reverse, capped)
@@ -116,7 +122,7 @@ fn slice_split_finish<T,D>(edit data:slice<T>, take scan:SplitScan<T,D>@data) ->
 
 # A fixed borrowed key can be compared directly through the inner loop. The
 # common finish operation still creates the borrowed subslice and updates bounds.
-private fn split_equal_part<T,D>(edit data:slice<T>, edit it:SliceSplit<T,D>@data, edit needle:ref<T>, other:word) -> part:slice<T>@data
+private fn split_equal_part<T,D>(edit data, edit it, edit needle, other:word) -> part
   let bounds:SplitBounds, scan:SplitScan<T,D>@data, first end left reverse capped:word, resident:ref<T>, window:slice<T>
   unpack(it, bounds)
   unpack(bounds, first, end, left, reverse, capped)
@@ -148,7 +154,7 @@ private fn split_equal_part<T,D>(edit data:slice<T>, edit it:SliceSplit<T,D>@dat
   finish:
   pack(bounds, first, end, left, reverse, capped)
   pack(scan, bounds, pos, back, matched)
-  invoke slice_split_finish(data, scan, it, part) -> done, restore
+  invoke slice_split_finish(..) -> done, restore
   done:
   return
   restore:
@@ -160,8 +166,8 @@ private fn split_equal_part<T,D>(edit data:slice<T>, edit it:SliceSplit<T,D>@dat
   pack(it, bounds)
   fail
 
-fn slice_split_next_equal<T,D>(edit data:slice<T>, edit it:SliceSplit<T,D>@data, edit needle:ref<T>) -> part:slice<T>@data
-  invoke split_equal_part(data, it, needle, 0, part) ?
+fn slice_split_next_equal<T,D>(edit data, edit it, edit needle) -> part
+  invoke split_equal_part(.., 0, part) ?
 
-fn slice_split_next_back_equal<T>(edit data:slice<T>, edit it:SliceSplit<T,SplitBothEnds>@data, edit needle:ref<T>) -> part:slice<T>@data
-  invoke split_equal_part(data, it, needle, 1, part) ?
+fn slice_split_next_back_equal<T>(edit data, edit it:SliceSplit<T,SplitBothEnds>@data, edit needle) -> part
+  invoke split_equal_part(.., 1, part) ?

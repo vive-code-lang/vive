@@ -1,20 +1,19 @@
 import ../png_file.vive
 
-private fn apng_sequence(src:bytes, data:word, edit sequence:word)
+places src:bytes
+
+private fn apng_sequence(src, data:word, edit sequence:word)
   n = src.u32be[data]
   guard n == sequence
   sequence +%= 1
 
 # Check the frame rectangle and operation bytes before reserving any image
 # storage. Only an fcTL attached to the default IDAT image must fill IHDR.
-fn apng_control(src:bytes, data w h default_image:word)
+fn apng_control(src, data w h default_image:word)
   at = data +% 4
-  fw = src.u32be[at]
-  at +%= 4
-  fh = src.u32be[at]
-  at +%= 4
-  x = src.u32be[at]
-  at +%= 4
+  static for field in [fw, fh, x]
+    field = src.u32be[at]
+    at +%= 4
   y = src.u32be[at]
   guard 0 < fw
   guard 0 < fh
@@ -37,7 +36,7 @@ fn apng_control(src:bytes, data w h default_image:word)
 # Validate the entire immutable datastream. All fcTL/fdAT records share one
 # gapless sequence. The IDAT image occurs exactly once, possibly as a poster
 # preceding the first animation frame. Only the frame controls count in acTL.
-fn apng_plan(src:bytes) -> width height count plays first idat idat_end palette trans clear:word
+fn apng_plan(src) -> width height count plays first idat idat_end palette trans clear:word
   let w h:word
   let kind n data next:word
   w, h = png_file_header(src)?
@@ -45,20 +44,8 @@ fn apng_plan(src:bytes) -> width height count plays first idat idat_end palette 
   color = layout & 255
   depth = layout >> 8
   size = src.len
-  expected = 0
-  loops = 0
-  frames = 0
-  sequence = 0
-  control = 0
-  mode = 0
-  frame_bytes = 0
-  default_at = 0
-  default_end = 0
-  default_bytes = 0
-  phase = 0
-  pal = 0
-  trns = 0
-  entries = 0
+  static for field in [expected, loops, frames, sequence, control, mode, frame_bytes, default_at, default_end, default_bytes, phase, pal, trns, entries]
+    field = 0
   pos = 33
   chunk:
   kind, n, data, next = png_file_chunk(src, pos)?
@@ -109,9 +96,8 @@ fn apng_plan(src:bytes) -> width height count plays first idat idat_end palette 
     frame_bytes +%= tmp
     goto advance
   if kind == 0x504c5445
-    guard phase == 0
-    guard pal == 0
-    guard trns == 0
+    static for field in [phase, pal, trns]
+      guard field == 0
     guard color != 0
     guard color != 4
     guard 0 < n
@@ -164,23 +150,16 @@ fn apng_plan(src:bytes) -> width height count plays first idat idat_end palette 
   publish:
   return w, h, frames, loops, control, default_at, default_end, pal, trns, alpha
 
-fn apng_info(src:bytes) -> width height count plays:word
+fn apng_info(src) -> width height count plays:word
   let first idat end pal trns clear:word
   width, height, count, plays, first, idat, end, pal, trns, clear = apng_plan(src)?
 
 # Fixed fcTL fields shared by frame decoding and compressed packet selection.
-private fn apng_frame_fields(src:bytes, pos:word) -> w h left top time flags:word
+private fn apng_frame_fields(src, pos:word) -> w h left top time flags:word
   at = pos +% 12
-  width = src.u32be[at]
-  at +%= 4
-  height = src.u32be[at]
-  at +%= 4
-  x = src.u32be[at]
-  at +%= 4
-  y = src.u32be[at]
-  at +%= 4
-  delay = src.u32be[at]
-  at +%= 4
+  static for field in [width, height, x, y, delay]
+    field = src.u32be[at]
+    at +%= 4
   ops = src.u16be[at]
   w = width
   h = height
@@ -192,7 +171,7 @@ private fn apng_frame_fields(src:bytes, pos:word) -> w h left top time flags:wor
 # After plan accepts the stream, one fcTL and its data end at the next fcTL
 # or IEND. The encoded delay is preserved as two 16-bit fields; the default
 # FFmpeg demux clock rounds to nearest at 100,000 ticks/second.
-fn apng_frame(src:bytes, pos:word) -> next width height x y delay ops ticks:word
+fn apng_frame(src, pos:word) -> next width height x y delay ops ticks:word
   let w h left top time flags kind n data stop:word
   w, h, left, top, time, flags = apng_frame_fields(src, pos)?
   num = time >> 16
@@ -202,8 +181,7 @@ fn apng_frame(src:bytes, pos:word) -> next width height x y delay ops ticks:word
     num = 1
     den = 15
   num *%= 100000
-  round = den >> 1
-  num +%= round
+  num +%= den >> 1
   divmod(duration, rem, num, den) ?
   at = pos +% 38
   scan:
@@ -225,7 +203,7 @@ fn apng_frame(src:bytes, pos:word) -> next width height x y delay ops ticks:word
 
 # Plan a stream copy over the already indexed frame controls. Zero plays
 # means unlimited repeats; skip applies only to the first play.
-fn apng_copy_range(src:bytes, offsets:span, width height plays limit nonkey:word) -> skip wanted:word
+fn apng_copy_range(src, offsets:span, width height plays limit nonkey:word) -> skip wanted:word
   let w h x y delay flags:word
   n = offsets.len
   i = 0
@@ -237,8 +215,7 @@ fn apng_copy_range(src:bytes, offsets:span, width height plays limit nonkey:word
   w, h, x, y, delay, flags = apng_frame_fields(src, pos)?
   guard w == width else advance
   guard h == height else advance
-  blend = flags & 255
-  guard blend != 0 else count
+  guard (flags & 255) != 0 else count
   dispose = flags >> 8
   guard dispose != 1 else count
   guard i == 0 else advance

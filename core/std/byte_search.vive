@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import word_byte_lanes.vive
 
+places src:bytes
+
 # Return the first equal byte at or after start, or the view length.
-fn byte_find(src:bytes, start value:word) -> at:word
+fn byte_find(src, start value:word) -> at:word
   n = src.len
   guard value < 256 else absent
   pos = start
@@ -17,7 +19,7 @@ fn byte_find(src:bytes, start value:word) -> at:word
   at = n
 
 # Return the length after removing trailing copies of value.
-fn byte_trim_end(src:bytes, value:word) -> used:word
+fn byte_trim_end(src, value:word) -> used:word
   n = src.len
   guard n != 0 else done
   pos = n -% 1
@@ -46,7 +48,7 @@ fn byte_trim_end(src:bytes, value:word) -> used:word
 
 # Return the last equal byte, or the view length. Each high bit in hits
 # marks an exactly equal lane. The masked addition cannot carry between bytes.
-fn byte_rfind(src:bytes, value:word) -> at:word
+fn byte_rfind(src, value:word) -> at:word
   let hits:word
   n = src.len
   guard value < 256 else absent

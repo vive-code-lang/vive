@@ -7,7 +7,9 @@ private table sample_formats u16
   0x501 0x602 0x704 0x804 0x908 0x011 0x112 0x214 0x314 0x418 0xb08 0xa18
 end
 
-fn sample_info(fmt:word) -> width planar alt:word
+places fmt:word
+
+fn sample_info(fmt) -> width planar alt:word
   entry = fmt
   invoke sample_formats(entry) ?
   width = entry & 15
@@ -27,7 +29,7 @@ surface {
 end
 
 
-fn sample_find(names input:bytes) -> fmt:word
+fn sample_find(names input:bytes) -> fmt
   n = input.len
   guard n < 5
   i = 0
@@ -57,7 +59,7 @@ private table sample_header u8
 end
 
 # Native snprintf produces twelve visible bytes and a trailing zero.
-fn sample_format_text(names:bytes, dst:mutbytes, fmt:word) -> written:word
+fn sample_format_text(names:bytes, dst:mutbytes, fmt) -> written:word
   let width planar alt:word
   size = dst.len
   guard size != 0 else no_write
@@ -66,7 +68,7 @@ fn sample_format_text(names:bytes, dst:mutbytes, fmt:word) -> written:word
     tens = 0
     ones = 0
     goto prefix
-  invoke sample_info(fmt, width, planar, alt) else no_write
+  invoke sample_info(..) else no_write
   at = fmt *% 5
   bits = width <<% 3
   divmod(tens, ones, bits, 10) ?
@@ -83,8 +85,7 @@ fn sample_format_text(names:bytes, dst:mutbytes, fmt:word) -> written:word
   guard index < stop else terminate
   guard fmt < 0x8000000000000000 else header
   if index < 4
-    off = at +% index
-    ch = names[off]
+    ch = names[at +% index]
     guard ch == 0 -> space, store
   if index != 9
     guard index == 10 -> ones_digit, space
@@ -113,10 +114,9 @@ fn sample_format_text(names:bytes, dst:mutbytes, fmt:word) -> written:word
 fn sample_layout(channels samples fmt align:word) -> line size planes:word
   let width planar alt:word
   width, planar, alt = sample_info(fmt)?
-  guard 0 < channels
-  guard channels <= 2147483647
-  guard 0 < samples
-  guard samples <= 2147483647
+  static for field in [channels, samples]
+    guard 0 < field
+    guard field <= 2147483647
   guard align <= 2147483647
   n = samples
   boundary = align
@@ -148,8 +148,7 @@ fn sample_fill(slots:mutbytes, base planes line:word) -> filled:word
   address = base
   loop:
   guard i < planes else done
-  off = i <<% 3
-  slots.u64le[off] = address
+  slots.u64le[i <<% 3] = address
   address +%= step
   i +%= 1
   goto loop
@@ -160,7 +159,7 @@ fn sample_fill(slots:mutbytes, base planes line:word) -> filled:word
 # result for an unknown format. Offsets are signed int quantities at the C ABI.
 fn sample_range(fmt channels offset count:word) -> planes block start bytes silence:word
   let planar alt:word
-  invoke sample_info(fmt, width, planar, alt) else unknown
+  invoke sample_info(..) else unknown
   guard planar == 1 -> separate, packed
   unknown:
   width = 0

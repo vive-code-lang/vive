@@ -5,7 +5,7 @@ private fn select_row(selected count:word, take row:PacketRow) -> next:word
   unpack(row, stream, pts, dts, duration, size, flags)
   if selected != 0xffffffffffffffff
     guard selected == stream else skipped
-  invoke write_row(count, stream, pts, dts, duration, size, flags) ?
+  invoke write_row(..) ?
   return count +% 1
   skipped:
   return count
@@ -18,9 +18,9 @@ fn show_packets(selected limit:word) -> count:word
   if total != limit
     invoke packet_new(empty) else close_error
     read:
-    invoke demux_read(demux, empty, packet, error) else ended
-    invoke packet_row(packet, empty, row) else release_error
-    invoke select_row(selected, total, row, next) else release_error
+    invoke demux_read(..) else ended
+    invoke packet_row(..) else release_error
+    invoke select_row(selected, total, ..) else release_error
     move(next, total)
     guard total == limit -> finish, read
     ended:

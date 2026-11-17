@@ -32,8 +32,7 @@ fn unpack_scan(src:bytes) -> marker count second:word ! marker count second
   count = 0
   cursor = 0
   loop:
-  room = n -% cursor
-  guard room >= 4 else done
+  guard (n -% cursor) >= 4 else done
   search = cursor +% 2
   at = byte_find(src, search, 1)?
   search = at

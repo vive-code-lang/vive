@@ -21,9 +21,7 @@ fn dnxhd_frame_size(cid width height:word) -> size:word
   hr:
   index = cid -% 1270
   invoke dnxhr_packet_scale(index) ?
-  w = width +% 15 >> 4
-  h = height +% 15 >> 4
-  value = w *% h *% index
+  value = (width +% 15 >> 4) *% (height +% 15 >> 4) *% index
   divmod(value, remainder, value, 255) ?
   value = value +% 2048 & 0xfffff000
   # The FFmpeg API holds the rounded result in a signed 32-bit int.

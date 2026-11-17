@@ -1,9 +1,13 @@
 method visit_disjoint_mut<P,T> in first:mutslice<T> second:mutslice<T> state:P ok = err =
 
-fn slice_get_disjoint_mut<P,T>(edit child:mutslice<T>, val a b c d:word, edit state:P)
+places state:P
+places child:mutslice<T>
+places a b:word
+
+fn slice_get_disjoint_mut<P,T>(edit child, val a b c d:word, edit state)
   ranges.call(visit_disjoint_mut<P,T>, child, a, b, c, d, state) ?
 
-fn slice_get_disjoint_inclusive_mut<P,T>(edit child:mutslice<T>, val a b c d:word, edit state:P)
+fn slice_get_disjoint_inclusive_mut<P,T>(edit child, val a b c d:word, edit state)
   slice.len(n, child)
   guard a <= b
   guard c <= d
@@ -11,16 +15,16 @@ fn slice_get_disjoint_inclusive_mut<P,T>(edit child:mutslice<T>, val a b c d:wor
   guard d < n
   end_a = b +% 1
   end_c = d +% 1
-  invoke slice_get_disjoint_mut(child, a, end_a, c, end_c, state) ?
+  invoke slice_get_disjoint_mut(.., end_a, c, end_c, state) ?
 
-fn slice_get_disjoint_indices_mut<P,T>(edit child:mutslice<T>, val a b:word, edit state:P)
-  invoke slice_get_disjoint_inclusive_mut(child, a, a, b, b, state) ?
+fn slice_get_disjoint_indices_mut<P,T>(edit child, val a b, edit state)
+  invoke slice_get_disjoint_inclusive_mut(.., a, b, b, state) ?
 
 # Both visitors receive the singleton first and its disjoint remainder second.
-fn slice_split_first_mut<P,T>(edit child:mutslice<T>, edit state:P)
+fn slice_split_first_mut<P,T>(edit child, edit state)
   split.call(visit_disjoint_mut<P,T>, child, 1, state) ?
 
-fn slice_split_last_mut<P,T>(edit child:mutslice<T>, edit state:P)
+fn slice_split_last_mut<P,T>(edit child, edit state)
   slice.len(n, child)
   last = n -% 1
   invoke slice_get_disjoint_mut(child, last, n, 0, last, state) ?

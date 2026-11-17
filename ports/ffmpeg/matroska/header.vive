@@ -1,6 +1,9 @@
 import codecs.vive
 
-private fn mkv_document(src:bytes, start end:word)
+places src:bytes
+places start:word
+
+private fn mkv_document(src, start end:word)
   id = 0x4282
   a = 0
   b = 0
@@ -29,13 +32,10 @@ private fn mkv_document(src:bytes, start end:word)
 
 # DURATION is the optional physical Segment Info float, returned as width and
 # raw big-endian IEEE bits. The time base for every packet is scale nanoseconds.
-private fn mkv_header(src:bytes, prefix:word) -> segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits:word
+private fn mkv_header(src, prefix:word) -> segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits:word
   n = src.len
-  cursor = 0
-  tag = 0
-  a = 0
-  b = 0
-  open = 0
+  static for field in [cursor, tag, a, b, open]
+    field = 0
   invoke ebml_element(src, cursor, n, tag, a, b, open) ?
   guard tag == 0x1a45dfa3
   guard open == 0
@@ -58,13 +58,8 @@ private fn mkv_header(src:bytes, prefix:word) -> segmentEnd tracksStart tracksEn
   publishedEnd = 0xffffffffffffffff
   metadata:
   cursor = a
-  ta = 0
-  tb = 0
-  tick = 0
-  width = 0
-  bits = 0
-  x = 0
-  y = 0
+  static for field in [ta, tb, tick, width, bits, x, y]
+    field = 0
   next:
   guard cursor != limit else publish
   invoke ebml_element(src, cursor, limit, tag, a, b, open) ?
@@ -109,7 +104,7 @@ private fn mkv_header(src:bytes, prefix:word) -> segmentEnd tracksStart tracksEn
   durationWidth = width
   durationBits = bits
 
-signature open_signature(src:bytes) -> segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits:word
+signature open_signature(src) -> segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits:word
 fn mkv_open: open_signature
   prefix = 0
   segmentEnd, tracksStart, tracksEnd, scale, mediaStart, durationWidth, durationBits = mkv_header(src, prefix)?
@@ -121,31 +116,12 @@ fn mkv_open_prefix: open_signature
 
 # Physical TrackType is 1 for video and 2 for audio. Report both original
 # CodecPrivate and the initialization span passed to the decoder.
-fn mkv_track(src:bytes, edit cursor:word, limit:word) -> next number kind first second privateAt privateLen defaultNs allowLacing codecId bitDepth initAt initLen:word
+fn mkv_track(src, edit cursor:word, limit:word) -> next number kind first second privateAt privateLen defaultNs allowLacing codecId bitDepth initAt initLen:word
   n = src.len
   guard cursor <= limit
   guard limit <= n
-  tag = 0
-  a = 0
-  b = 0
-  open = 0
-  zero = 0
-  num = 0
-  type = 0
-  x = 0
-  y = 0
-  ns = 0
-  width = 0
-  height = 0
-  subA = 0
-  subB = 0
-  private = 0
-  length = 0
-  allowed = 0
-  codec = 0
-  bits = 0
-  init = 0
-  initSize = 0
+  static for field in [tag, a, b, open, zero, num, type, x, y, ns, width, height, subA, subB, private, length, allowed, codec, bits, init, initSize]
+    field = 0
   scan:
   guard cursor != limit else finish
   invoke ebml_element(src, cursor, limit, tag, a, b, open) ?
@@ -254,12 +230,10 @@ fn mkv_track(src:bytes, edit cursor:word, limit:word) -> next number kind first 
 
 # Match a physical TrackNumber, including non-selected tracks. Header admission
 # uses the same scan over each preceding prefix to reject duplicate numbers.
-fn mkv_known(src:bytes, start limit number:word, edit found:word)
+fn mkv_known(src, start limit number:word, edit found:word)
   p = start
-  tag = 0
-  a = 0
-  b = 0
-  open = 0
+  static for field in [tag, a, b, open]
+    field = 0
   id = 0xd7
   zero = 0
   num = 0
@@ -274,13 +248,11 @@ fn mkv_known(src:bytes, start limit number:word, edit found:word)
     guard num == number else next
     found = 1
 
-fn mkv_select(src:bytes, start end:word) -> video audio:word
+fn mkv_select(src, start end:word) -> video audio:word
   let nx num kind first second private size ns allowed codec bits init initSize:word
   cur = start
-  v = 0
-  a = 0
-  count = 0
-  known = 0
+  static for field in [v, a, count, known]
+    field = 0
   next:
   old = cur
   nx, num, kind, first, second, private, size, ns, allowed, codec, bits, init, initSize = mkv_track(src, edit cur, end)?

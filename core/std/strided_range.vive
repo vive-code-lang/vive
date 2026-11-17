@@ -19,8 +19,7 @@ fn byte_rows_within(offset capacity width count stride:word) -> valid:word
   product:
   guard last <= 0xffffffff else wide
   guard magnitude <= 0xffffffff else wide
-  travel = last *% magnitude
-  guard travel <= room -> fits, invalid
+  guard (last *% magnitude) <= room -> fits, invalid
   wide:
   divmod(steps, rem, room, magnitude) ?
   guard last <= steps else invalid

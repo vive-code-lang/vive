@@ -22,8 +22,7 @@ private fn fill_words(dst:mutbytes, edit tile:word)
   goto words
   tail:
   guard pos < size else done
-  octet = tile & 255
-  dst[pos] = octet
+  dst[pos] = (tile & 255)
   tile >>= 8
   pos +%= 1
   goto tail
@@ -34,8 +33,7 @@ fn av_backptr(edit buf:mutbytes, back count:word) -> written:word
   if back != 0
     size = buf.len
     guard back <= size
-    room = size -% back
-    guard count <= room
+    guard count <= (size -% back)
     guard count != 0 else done
     if back != 1
       guard back != 2 else repeat2

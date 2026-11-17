@@ -13,12 +13,14 @@ private fn resize_extent(length stride active h:word) -> stop:word
   stop = rows *% stride +% active
 
 private fn resize_index(i step n:word) -> pos:word
-  half = step >> 1
-  pos = (i *% step +% half) >> 16
+  pos = (i *% step +% (step >> 1)) >> 16
   if pos < n return pos
   return n -% 1
 
-private fn resize_copy(src:bytes, dst:mutbytes, width:word)
+places src:bytes
+places dst:mutbytes
+
+private fn resize_copy(src, dst, width:word)
   i = 0
   next:
   guard i < width else done
@@ -29,7 +31,7 @@ private fn resize_copy(src:bytes, dst:mutbytes, width:word)
   done:
 
 # RGBA's output alpha follows the full-range packed-RGB path during scaling.
-private fn resize_pixel(src:bytes, dst:mutbytes, fmt read write:word)
+private fn resize_pixel(src, dst, fmt read write:word)
   guard fmt == 2 else big
   raw = src[read]
   dst[write] = raw
@@ -58,7 +60,7 @@ private fn resize_pixel(src:bytes, dst:mutbytes, fmt read write:word)
 
 # FFmpeg fills the spare bits of a mono row by dithering neutral luma at the
 # destination coordinates. The active bits still come from the selected sample.
-private fn resize_mono_row(src:bytes, dst:mutbytes, fmt sw dw xs y:word)
+private fn resize_mono_row(src, dst, fmt sw dw xs y:word)
   p = y & 1
   select.eq(pad, p, 0, 0xaa, 0x55)
   p = y & 7
@@ -66,10 +68,8 @@ private fn resize_mono_row(src:bytes, dst:mutbytes, fmt sw dw xs y:word)
   if fmt != 1
     pad ^= 255
   drop(p)
-  x = 0
-  i = 0
-  col = 0
-  packed = 0
+  static for field in [x, i, col, packed]
+    field = 0
   next:
   guard x < dw else tail
   invoke resize_index(x, xs, sw, p) ?
@@ -102,7 +102,7 @@ private fn resize_mono_row(src:bytes, dst:mutbytes, fmt sw dw xs y:word)
   packed +%= pad
   dst[i] = packed
 
-private fn resize_point_row(src:bytes, edit dst:mutbytes, fmt sw dw xs bpp:word)
+private fn resize_point_row(src, edit dst, fmt sw dw xs bpp:word)
   let p:word
   x = 0
   next:
@@ -116,13 +116,11 @@ private fn resize_point_row(src:bytes, edit dst:mutbytes, fmt sw dw xs bpp:word)
   goto next
   done:
 
-fn sws_resize(edit src:bytes, edit dst:mutbytes, fmt filter sw sh dw dh ss ds:word) -> written:word
+fn sws_resize(edit src, edit dst, fmt filter sw sh dw dh ss ds:word) -> written:word
   let srow drow read end bpp xs ys pos:word
   guard filter <= 2
-  guard sw <= 8192
-  guard sh <= 8192
-  guard dw <= 8192
-  guard dh <= 8192
+  static for field in [sw, sh, dw, dh]
+    guard field <= 8192
   guard 0 < sh
   guard 0 < dh
   srow = sws_row_bytes(fmt, sw)?
@@ -162,7 +160,7 @@ fn sws_resize(edit src:bytes, edit dst:mutbytes, fmt filter sw sh dw dh ss ds:wo
   invoke resize_index(y, ys, sh, pos) ?
   si = pos *% ss
   di = y *% ds
-  invoke resize_point_row(src[si,srow], dst[di,drow], fmt, sw, dw, xs, bpp) ?
+  invoke resize_point_row(src[si,srow], dst[di,drow], ..) ?
   drop(pos)
   y +%= 1
   goto rows
@@ -171,7 +169,7 @@ fn sws_resize(edit src:bytes, edit dst:mutbytes, fmt filter sw sh dw dh ss ds:wo
   invoke resize_index(y, ys, sh, pos) ?
   si = pos *% ss
   di = y *% ds
-  invoke resize_mono_row(src[si,srow], dst[di,drow], fmt, sw, dw, xs, y) ?
+  invoke resize_mono_row(src[si,srow], dst[di,drow], ..) ?
   drop(pos)
   y +%= 1
   goto mono_rows

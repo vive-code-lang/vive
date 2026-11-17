@@ -46,7 +46,11 @@ private table sws_bayer_columns u8
   0 48 12 60 3 51 15 63
 end
 
-private fn sws_mono_row(src:bytes, dst:mutbytes, w y to lanes:word)
+places src:bytes
+places dst:mutbytes
+places from lanes to w:word
+
+private fn sws_mono_row(src, dst, w y to lanes:word)
   edge = w
   guard lanes == 4 else ready
   edge = w +% 3 & 0xfffffffffffffffc
@@ -97,7 +101,7 @@ private fn sws_mono_row(src:bytes, dst:mutbytes, w y to lanes:word)
   done:
 
 
-private fn sws_expand_mono(src:bytes, dst:mutbytes, from w:word)
+private fn sws_expand_mono(src, dst, from w)
   x = 0
   pixel:
   guard x < w else done
@@ -117,7 +121,7 @@ private fn sws_expand_mono(src:bytes, dst:mutbytes, from w:word)
   goto pixel
   done:
 
-private fn sws_rgb48_rgba(src:bytes, dst:mutbytes, w:word)
+private fn sws_rgb48_rgba(src, dst, w)
   let p:word
   x = 0
   wide = 1
@@ -137,7 +141,7 @@ private fn sws_rgb48_rgba(src:bytes, dst:mutbytes, w:word)
   goto pixel
   done:
 
-private fn sws_rgba_rgb48(src:bytes, dst:mutbytes, w:word)
+private fn sws_rgba_rgb48(src, dst, w)
   let p:word
   x = 0
   wide = 0
@@ -162,7 +166,7 @@ private fn sws_rgba_rgb48(src:bytes, dst:mutbytes, w:word)
 
 # Fixed-width conversions use the checked byte-map loop. One map handles all
 # contiguous pixels, or a single active row when external strides include padding.
-private fn sws_row(src:bytes, edit dst:mutbytes, from to w y lanes:word)
+private fn sws_row(src, edit dst, from to w y lanes:word)
   let n:word
   if from != 6
     guard from <= 1 else gray
@@ -221,7 +225,7 @@ private fn sws_row(src:bytes, edit dst:mutbytes, from to w y lanes:word)
   to_ya16:
   invoke sws_rgba_ya16(src, dst, n) ?
 
-fn sws_image_lanes(src:bytes, edit dst:mutbytes, from to width height src_stride dst_stride lanes:word) -> written:word
+fn sws_image_lanes(src, edit dst, from to width height src_stride dst_stride lanes:word) -> written:word
   let sr dr read end:word
   guard lanes == 1 else four_lanes
   goto dimensions
@@ -244,17 +248,17 @@ fn sws_image_lanes(src:bytes, edit dst:mutbytes, from to width height src_stride
   guard sr == src_stride else row
   guard dr == dst_stride else row
   count = width *% height
-  invoke sws_row(src[0,read], dst[0,end], from, to, count, y, lanes) ?
+  invoke sws_row(src[0,read], dst[0,end], .., count, y, lanes) ?
   goto done
   row:
   guard y < height else done
   sb = y *% src_stride
   db = y *% dst_stride
-  invoke sws_row(src[sb,sr], dst[db,dr], from, to, width, y, lanes) ?
+  invoke sws_row(src[sb,sr], dst[db,dr], .., width, y, lanes) ?
   y +%= 1
   goto row
   done:
   written = end
 
-fn sws_image(src:bytes, edit dst:mutbytes, from to width height src_stride dst_stride:word) -> written:word
-  invoke sws_image_lanes(src, dst, from, to, width, height, src_stride, dst_stride, 1, written) ?
+fn sws_image(src, edit dst, from to width height src_stride dst_stride:word) -> written:word
+  invoke sws_image_lanes(.., 1, written) ?

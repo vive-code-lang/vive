@@ -2,11 +2,14 @@
 # FFmpeg libavcodec/bsf/h264_mp4toannexb.c, Copyright (c) 2007 Benoit Fouet.
 import ../nal_framing.vive
 
+places src:bytes
+places dst:mutbytes
+
 # Empty and already start-coded codec headers leave packets in pass-through mode.
-fn annexb_existing(src:bytes) -> existing:word = nal_start_coded(src)?
+fn annexb_existing(src) -> existing:word = nal_start_coded(src)?
 
 # Each append advances the same cursor in the size and copy passes.
-private fn annexb_put(src:bytes, edit dst:mutbytes, edit at:word, prefix emit:word)
+private fn annexb_put(src, edit dst, edit at:word, prefix emit:word)
   let copied:word
   size = src.len
   padded = at +% prefix
@@ -27,9 +30,9 @@ private fn annexb_put(src:bytes, edit dst:mutbytes, edit at:word, prefix emit:wo
 # A later malformed length and an earlier allocation failure have distinct results.
 private foreign trusted nounwind proc grow_config c ff_vive_annexb_grow in job:word at:word size:word used:word rc?:word ok = rc err =
 
-fn annexb_config_unit(src:bytes, edit dst:mutbytes) -> used:word = nal_copy_start4(src, edit dst)?
+fn annexb_config_unit(src, edit dst) -> used:word = nal_copy_start4(src, edit dst)?
 
-fn annexb_config(src:bytes, job:word) -> width split total status:word
+fn annexb_config(src, job:word) -> width split total status:word
   let rc:word
   n = src.len
   guard 7 <= n
@@ -72,7 +75,7 @@ fn annexb_config(src:bytes, job:word) -> width split total status:word
   status = rc
 
 # The registry accepts all four AVC length widths, zero units and every header byte.
-private fn annexb_span(src:bytes, pos width:word, edit body size kind second:word)
+private fn annexb_span(src, pos width:word, edit body size kind second:word)
   nal_length_span(src, pos, width, edit body, edit size)?
   n = src.len
   kind = 0
@@ -99,14 +102,11 @@ end
 # Scan and size together while no in-band parameter set has changed the
 # per-packet cache. When a group changes, finish caching it and request a
 # second size pass with the final SPS/PPS, including those later in the packet.
-fn annexb_plan(src:bytes, width job initial sps pps:word) -> changed total:word
+fn annexb_plan(src, width job initial sps pps:word) -> changed total:word
   let next sets note:word
   n = src.len
-  pos = 0
-  body = 0
-  size = 0
-  kind = 0
-  second = 0
+  static for field in [pos, body, size, kind, second]
+    field = 0
   first_s = 1
   first_p = 1
   state = initial
@@ -136,7 +136,7 @@ fn annexb_plan(src:bytes, width job initial sps pps:word) -> changed total:word
   flag = sets & 2
   select.eq(add_p, flag, 0, 0, pps)
   at = at +% add_s +% add_p
-  invoke annexb_prefix(kind, at, prefix) ?
+  invoke annexb_prefix(..) ?
   at = at +% prefix +% size
   drop next, sets, note
   advance:
@@ -204,16 +204,13 @@ fn annexb_decide(kind second state have_s have_p:word) -> next insert warning:wo
   insert = sets
   warning = note
 
-fn annexb_walk(src sps pps:bytes, edit dst:mutbytes, width initial emit job:word) -> total final:word
+fn annexb_walk(src sps pps:bytes, edit dst, width initial emit job:word) -> total final:word
   let next sets note:word
   n = src.len
   s = sps.len
   p = pps.len
-  pos = 0
-  body = 0
-  size = 0
-  kind = 0
-  second = 0
+  static for field in [pos, body, size, kind, second]
+    field = 0
   state = initial
   zero = 0
   prefix = 0
@@ -233,8 +230,8 @@ fn annexb_walk(src sps pps:bytes, edit dst:mutbytes, width initial emit job:word
     flag = sets & 2
     if flag != 0
       annexb_put(pps, edit dst, edit at, zero, emit)?
-    invoke annexb_prefix(kind, at, prefix) ?
-    invoke annexb_put(src[body,size], dst, at, prefix, emit) ?
+    invoke annexb_prefix(..) ?
+    invoke annexb_put(src[body,size], ..) ?
     drop next, sets, note
   pos = body +% size
   guard pos >= n else unit

@@ -3,69 +3,68 @@ import utf8.vive
 # Offsets describe a validated range of this exact immutable input descriptor.
 private record BorrowedStr anchored bytes first:word stop:word
 
-fn utf8_from_bytes(edit data:bytes) -> view:BorrowedStr@data ! valid:word, error:word
+places view:BorrowedStr@data
+places data:bytes
+
+fn utf8_from_bytes(edit data) -> view ! valid:word, error:word
   let first:word
-  invoke utf8_validate(data, valid, error) else refused
+  invoke utf8_validate(data, ..) else refused
   first = 0
   pack(view, first, valid)
   return
   refused:
   fail
 
-fn utf8_borrow_len(data:bytes, edit view:BorrowedStr@data) -> size:word
+fn utf8_borrow_len(data, edit view) -> size:word
   with edit view as first stop
     size = stop -% first
 
-fn utf8_borrow_is_empty(data:bytes, edit view:BorrowedStr@data) -> empty:word
+fn utf8_borrow_is_empty(data, edit view) -> empty:word
   let size:word
   size = utf8_borrow_len(data, edit view)?
   empty = size == 0
 
-private fn borrow_boundary(data:bytes, first stop pos:word) -> result:word
+private fn borrow_boundary(data, first stop pos:word) -> result:word
   if pos == first || pos == stop return 1
   if (Word(data[pos]) & 192) == 128 return 0
   return 1
 
-fn utf8_borrow_is_char_boundary(data:bytes, edit view:BorrowedStr@data, index:word) -> result:word
+fn utf8_borrow_is_char_boundary(data, edit view, index:word) -> result:word
   with edit view as first stop
-    size = stop -% first
-    guard index <= size else outside
+    guard index <= (stop -% first) else outside
     pos = first +% index
-    invoke borrow_boundary(data, first, stop, pos, result) ?
+    invoke borrow_boundary(..) ?
     goto done
     outside:
     result = 0
     done:
 
-fn utf8_borrow_byte(data:bytes, edit view:BorrowedStr@data, index:word) -> byte:word
+fn utf8_borrow_byte(data, edit view, index:word) -> byte:word
   with edit view as first stop
-    size = stop -% first
-    guard index < size
+    guard index < (stop -% first)
     pos = first +% index
     bytes.load(byte, data, pos) ?
 
-fn utf8_borrow_get(data:bytes, edit view:BorrowedStr@data, lo hi:word) -> part:BorrowedStr@data
+fn utf8_borrow_get(data, edit view, lo hi:word) -> part:BorrowedStr@data
   let boundary:word
   with edit view as first stop
     guard lo <= hi
-    size = stop -% first
-    guard hi <= size
+    guard hi <= (stop -% first)
     start = first +% lo
     end = first +% hi
-    invoke borrow_boundary(data, first, stop, start, boundary) ?
+    invoke borrow_boundary(.., start, boundary) ?
     guard boundary == 1
     drop(boundary)
-    invoke borrow_boundary(data, first, stop, end, boundary) ?
+    invoke borrow_boundary(.., end, boundary) ?
     guard boundary == 1
     pack(part, start, end)
 
-fn utf8_borrow_split_at_checked(data:bytes, edit view:BorrowedStr@data, mid:word) -> left right:BorrowedStr@data
+fn utf8_borrow_split_at_checked(data, edit view, mid:word) -> left right:BorrowedStr@data
   let boundary:word
   with edit view as first stop
-    size = stop -% first
-    guard mid <= size
+    guard mid <= (stop -% first)
     cut = first +% mid
-    invoke borrow_boundary(data, first, stop, cut, boundary) ?
+    invoke borrow_boundary(.., cut, boundary) ?
     guard boundary == 1
     lo = first
     hi = stop

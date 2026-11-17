@@ -1,5 +1,7 @@
+places dst:mutbytes
+
 # Check the whole field before touching either its cursor or its bytes.
-private fn bits_output_fits(dst:mutbytes, pos length:word)
+private fn bits_output_fits(dst, pos length:word)
   n = dst.len
   if length == 0
     at = pos >> 3
@@ -18,9 +20,9 @@ private fn bits_output_fits(dst:mutbytes, pos length:word)
   fail
 
 # Write the low width bits, most significant bit first. Preserve adjacent bits.
-fn bits_write(edit dst:mutbytes, edit pos:word, width value:word)
+fn bits_write(edit dst, edit pos:word, width value:word)
   guard width <= 64
-  invoke bits_output_fits(dst, pos, width) ?
+  invoke bits_output_fits(.., width) ?
   left = width
   while left != 0
     at = pos >> 3
@@ -45,17 +47,17 @@ fn bits_write(edit dst:mutbytes, edit pos:word, width value:word)
     pos +%= take
 
 # Emit zeroes followed by one. The preflight covers both the prefix and marker.
-fn bits_write_unary(edit dst:mutbytes, edit pos:word, zeroes:word)
+fn bits_write_unary(edit dst, edit pos:word, zeroes:word)
   guard zeroes < 0xffffffffffffffff else failed
   n = zeroes +% 1
-  invoke bits_output_fits(dst, pos, n) else failed
+  invoke bits_output_fits(.., n) else failed
   value = 0
   while n > 64
     width = 64
-    invoke bits_write(dst, pos, width, value) else failed
+    invoke bits_write(..) else failed
     n -%= 64
   value = 1
-  invoke bits_write(dst, pos, n, value) -> done, failed
+  invoke bits_write(.., n, value) -> done, failed
   done:
   return
   failed:

@@ -5,10 +5,8 @@ import duration.vive
 # 0 needs more input; 1 video; 2 audio; 3 finished. At equal DTS the lower
 # stream index wins. A ten-second backlog can drain before the other arrives.
 fn mkv_next(video audio video_done audio_done video_dts audio_dts newest_dts:word) -> action:word
-  guard video <= 1
-  guard audio <= 1
-  guard video_done <= 1
-  guard audio_done <= 1
+  static for field in [video, audio, video_done, audio_done]
+    guard field <= 1
   v = video_dts ^ 0x8000000000000000
   a = audio_dts ^ 0x8000000000000000
   if video == 1
@@ -25,8 +23,7 @@ fn mkv_next(video audio video_done audio_done video_dts audio_dts newest_dts:wor
     backlog:
     last = newest_dts ^ 0x8000000000000000
     guard head <= last else wait
-    delta = last -% head
-    guard 10000 < delta else wait
+    guard 10000 < (last -% head) else wait
     return which
   which = video_done & audio_done
   guard which == 1 -> done, wait
@@ -43,12 +40,11 @@ fn mkv_next(video audio video_done audio_done video_dts audio_dts newest_dts:wor
 # normal Matroska profile. Signed 16-bit PTS representability wins over both.
 fn mkv_cluster_plan(active base cluster_bytes pts key_video seekable:word) -> fresh next_base:word
   let delta first_delta:word
-  guard active <= 1
-  guard key_video <= 1
-  guard seekable <= 1
+  static for field in [active, key_video, seekable]
+    guard field <= 1
   guard base <= 0x7fffffffffffffff
   guard active != 0 else start
-  invoke mkv_relative(pts, base, delta) else start
+  invoke mkv_relative(.., delta) else start
   if seekable == 1
     limit = 5242880
     time_limit = 5000
@@ -62,8 +58,7 @@ fn mkv_cluster_plan(active base cluster_bytes pts key_video seekable:word) -> fr
   time:
   guard pts <= 0x7fffffffffffffff else keep
   guard base <= pts else keep
-  elapsed = pts -% base
-  guard time_limit >= elapsed else start
+  guard time_limit >= (pts -% base) else start
   keep:
   return 0, base
   start:

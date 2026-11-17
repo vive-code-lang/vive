@@ -6,11 +6,8 @@ import m4v.vive
 # picture, independently of where the reference sits in the group.
 private fn mkv_group(src:bytes, start end:word, edit block stop key duration padding:word)
   p = start
-  tag = 0
-  a = 0
-  b = 0
-  open = 0
-  block = 0
+  static for field in [tag, a, b, open, block]
+    field = 0
   key = 1
   havePadding = 0
   padding = 0
@@ -133,11 +130,8 @@ fn mkv_packet_detail(src:bytes, segmentEnd:word, edit cursor clusterEnd clusterT
   guard cursor <= segmentEnd
   guard allTracks <= 1
   guard video != audio
-  tag = 0
-  a = 0
-  b = 0
-  open = 0
-  top = 0
+  static for field in [tag, a, b, open, top]
+    field = 0
   loop:
   if clusterEnd == 0
     guard cursor != segmentEnd else eof

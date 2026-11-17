@@ -1,6 +1,9 @@
 import ebml.vive
 
-private fn mkv_document(edit dst:mutbytes, edit cursor:word)
+places dst:mutbytes
+places cursor:word
+
+private fn mkv_document(edit dst, edit cursor)
   id = 0x1a45dfa3 # EBML
   width = 1
   mark = 0
@@ -29,7 +32,7 @@ private fn mkv_document(edit dst:mutbytes, edit cursor:word)
   ebml_put_uint(edit dst, edit cursor, id, field)?
   ebml_end(edit dst, cursor, width, mark)?
 
-private fn mkv_info(edit dst:mutbytes, edit cursor:word, uid:bytes, known ticks seekable:word, edit patch:word)
+private fn mkv_info(edit dst, edit cursor, uid:bytes, known ticks seekable:word, edit patch:word)
   id = 0x1549a966 # Info
   width = 1
   mark = 0
@@ -64,17 +67,16 @@ private fn mkv_info(edit dst:mutbytes, edit cursor:word, uid:bytes, known ticks 
     id = 0xec
     value = 9
     ebml_put_header(edit dst, edit cursor, id, value)?
-    width = 8
-    ebml_put_be(dst, edit cursor, width, zero)?
-    width = 1
-    ebml_put_be(dst, edit cursor, width, zero)?
+    static for index in [8, 1]
+      width = index
+      ebml_put_be(dst, edit cursor, width, zero)?
     goto close
   patch = 0xffffffffffffffff
   close:
   width = 1
   ebml_end(edit dst, cursor, width, mark)?
 
-private fn mkv_track_common(edit dst:mutbytes, edit cursor:word, number kind lacing:word)
+private fn mkv_track_common(edit dst, edit cursor, number kind lacing:word)
   zero = 0
   spare = 0
   id = 0xd7 # TrackNumber
@@ -92,7 +94,7 @@ private fn mkv_track_common(edit dst:mutbytes, edit cursor:word, number kind lac
   id = 0x83 # TrackType
   ebml_put_uint(edit dst, edit cursor, id, kind)?
 
-private fn mkv_video_track(edit dst:mutbytes, edit cursor:word, width height fps_num fps_den:word, codec_private:bytes)
+private fn mkv_video_track(edit dst, edit cursor, width height fps_num fps_den:word, codec_private:bytes)
   id = 0xae # TrackEntry
   extent = 8
   mark = 0
@@ -133,8 +135,8 @@ private fn mkv_video_track(edit dst:mutbytes, edit cursor:word, width height fps
   id = 0x55b8 # chroma siting, vertically centered
   field = 2
   ebml_put_uint(edit dst, edit cursor, id, field)?
-  ebml_end(edit dst, cursor, extent, colour)?
-  ebml_end(edit dst, cursor, extent, video)?
+  static for field in [colour, video]
+    ebml_end(edit dst, cursor, extent, field)?
   n = codec_private.len
   if n != 0
     id = 0x63a2 # MPEG-4 visual object / VOL
@@ -142,7 +144,7 @@ private fn mkv_video_track(edit dst:mutbytes, edit cursor:word, width height fps
   extent = 8
   ebml_end(edit dst, cursor, extent, mark)?
 
-private fn mkv_pcm_track(edit dst:mutbytes, edit cursor:word, lacing:word)
+private fn mkv_pcm_track(edit dst, edit cursor, lacing:word)
   id = 0xae
   extent = 1
   mark = 0
@@ -168,23 +170,17 @@ private fn mkv_pcm_track(edit dst:mutbytes, edit cursor:word, lacing:word)
   id = 0x6264
   field = 16
   ebml_put_uint(edit dst, edit cursor, id, field)?
-  ebml_end(edit dst, cursor, extent, audio)?
-  ebml_end(edit dst, cursor, extent, mark)?
+  static for field in [audio, mark]
+    ebml_end(edit dst, cursor, extent, field)?
 
 # The host publishes the staging span only on success. The returned offsets
 # identify the Segment size field, Duration reservation and indexed elements.
-fn mkv_header(edit dst:mutbytes, uid codec_private:bytes, width height fps_num fps_den known ticks seekable lacing:word) -> written segment_size duration_pos seek_pos info_pos tracks_pos:word
-  guard 1 <= width
-  guard width <= 2147483647
-  guard 1 <= height
-  guard height <= 2147483647
-  guard 1 <= fps_num
-  guard fps_num <= 2147483647
-  guard 1 <= fps_den
-  guard fps_den <= 2147483647
-  guard known <= 1
-  guard seekable <= 1
-  guard lacing <= 1
+fn mkv_header(edit dst, uid codec_private:bytes, width height fps_num fps_den known ticks seekable lacing:word) -> written segment_size duration_pos seek_pos info_pos tracks_pos:word
+  static for field in [width, height, fps_num, fps_den]
+    guard 1 <= field
+    guard field <= 2147483647
+  static for field in [known, seekable, lacing]
+    guard field <= 1
   cursor = 0
   mkv_document(edit dst, edit cursor)?
   id = 0x18538067 # Segment

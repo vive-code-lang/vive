@@ -1,15 +1,12 @@
 # Average all four channels independently, rounding down.
 private fn webp_average(edit a:word, b:word)
-  diff = (a ^ b) >> 1 & 0x7f7f7f7f
-  a = (a & b) +% diff
+  a = (a & b) +% ((a ^ b) >> 1 & 0x7f7f7f7f)
 
 # Modes 11..13 use all four channels for the select decision, or clamp the
 # full/half gradient independently for every channel.
 private fn webp_gradient(mode left top corner:word) -> predicted:word
-  shift = 0
-  sl = 0
-  st = 0
-  pixel = 0
+  static for field in [shift, sl, st, pixel]
+    field = 0
   channel:
   l = left >>% shift
   l &= 255
@@ -21,12 +18,10 @@ private fn webp_gradient(mode left top corner:word) -> predicted:word
   select:
   select.lt(lo, l, c, l, c)
   select.lt(hi, l, c, c, l)
-  dl = hi -% lo
-  sl +%= dl
+  sl +%= hi -% lo
   select.lt(lo, t, c, t, c)
   select.lt(hi, t, c, c, t)
-  dt = hi -% lo
-  st +%= dt
+  st +%= hi -% lo
   goto next
   gradient:
   d = l +% t

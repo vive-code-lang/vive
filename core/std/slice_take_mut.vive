@@ -5,16 +5,21 @@ private record SliceTakeBounds first:word end:word
 resource SliceTakeMut<T> data:buffer<T> bounds:SliceTakeBounds
 private variant SliceOneSided = To stop:word | Through last:word | From first:word
 
-fn slice_range_to(val at:word) -> range:SliceOneSided
+places range:SliceOneSided
+places cursor:SliceTakeMut<T>
+places data:buffer<T>
+places at:word
+
+fn slice_range_to(val at) -> range
   return To(move at)
 
-fn slice_range_to_inclusive(val at:word) -> range:SliceOneSided
+fn slice_range_to_inclusive(val at) -> range
   return Through(move at)
 
-fn slice_range_from(val at:word) -> range:SliceOneSided
+fn slice_range_from(val at) -> range
   return From(move at)
 
-fn slice_take_mut_range<T>(take data:buffer<T>, val first end:word) -> cursor:SliceTakeMut<T> ! data
+fn slice_take_mut_range<T>(take data, val first end:word) -> cursor ! data
   let bounds:SliceTakeBounds
   buffer.len(n, data)
   guard end >= first
@@ -24,14 +29,14 @@ fn slice_take_mut_range<T>(take data:buffer<T>, val first end:word) -> cursor:Sl
   pack(bounds, lo, hi)
   pack(cursor, data, bounds)
 
-fn slice_take_mut<T>(take data:buffer<T>) -> cursor:SliceTakeMut<T> ! data
+fn slice_take_mut<T>(take data) -> cursor ! data
   buffer.len(n, data)
   invoke slice_take_mut_range(data, 0, n, cursor) ?
 
-fn slice_take_mut_len<T>(edit cursor:SliceTakeMut<T>) -> len:word
+fn slice_take_mut_len<T>(edit cursor) -> len:word
   sub(len, cursor.bounds.end, cursor.bounds.first)
 
-private fn take_bounds(edit bounds:SliceTakeBounds, take range:SliceOneSided) -> start size:word
+private fn take_bounds(edit bounds:SliceTakeBounds, take range) -> start size:word
   let at span:word
   sub(span, bounds.end, bounds.first)
   match(range, To, at, ->, prefix, |, Through, at, ->, inclusive, |, From, at, ->, suffix)
@@ -52,16 +57,16 @@ private fn take_bounds(edit bounds:SliceTakeBounds, take range:SliceOneSided) ->
   sub(size, bounds.end, start)
   set(bounds.end, start)
 
-fn slice_split_off_mut<P,T>(edit cursor:SliceTakeMut<T>, take range:SliceOneSided, edit visitor:P)
+fn slice_split_off_mut<P,T>(edit cursor, take range, edit visitor:P)
   let start size:word
   with edit cursor as data bounds
-    invoke take_bounds(bounds, range, start, size) ?
-    invoke slice_visit_mut_range(data, start, size, visitor) ?
+    invoke take_bounds(..) ?
+    invoke slice_visit_mut_range(.., visitor) ?
 
 private fn edit_edge<P,T>(prefix:mutslice<T>, edit tail:mutslice<T>, edit state:P)
   invoke slice_first_mut(tail, state) ?
 
-private fn take_edge<P,T>(edit cursor:SliceTakeMut<T>, edit state:P, back:word)
+private fn take_edge<P,T>(edit cursor, edit state:P, back:word)
   let first end:word
   with edit cursor as data bounds
     unpack(bounds, first, end)
@@ -84,7 +89,7 @@ static for (kind, value) in [(first, 0), (last, 1)]
   fn slice_split_off_{kind}_mut<P,T>(edit cursor:SliceTakeMut<T>, edit state:P)
     invoke take_edge(cursor, state, value) ?
 
-fn slice_take_mut_close<T>(take cursor:SliceTakeMut<T>) -> data:buffer<T>, first end:word ! cursor
+fn slice_take_mut_close<T>(take cursor) -> data, first end:word ! cursor
   let bounds:SliceTakeBounds
   unpack(cursor, data, bounds)
   unpack(bounds, first, end)

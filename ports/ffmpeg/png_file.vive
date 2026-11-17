@@ -1,8 +1,10 @@
 import png_file_raster.vive
 import ../../core/std/crc32.vive
 
+places src:bytes
+
 # PNG CRC32 is reflected, including the four-byte type and all chunk data.
-fn png_file_crc(src:bytes, start end:word)
+fn png_file_crc(src, start end:word)
   crc = 0xffffffff
   guard start < end else done
   size = end -% start
@@ -12,7 +14,7 @@ fn png_file_crc(src:bytes, start end:word)
   stored = src.u32be[end]
   guard stored == crc
 
-private fn png_file_ihdr(src:bytes) -> width height layout interlace:word
+private fn png_file_ihdr(src) -> width height layout interlace:word
   let bits:word
   x = src.u64be[0]
   guard x == 0x89504e470d0a1a0a
@@ -27,8 +29,8 @@ private fn png_file_ihdr(src:bytes) -> width height layout interlace:word
   h = src.u32be[20]
   guard 0 < w
   guard 0 < h
-  guard w <= 0x7fffffff
-  guard h <= 0x7fffffff
+  static for field in [w, h]
+    guard field <= 0x7fffffff
   x = w *% h
   guard x <= 0x4000000
   format = src.u16be[24]
@@ -43,13 +45,13 @@ private fn png_file_ihdr(src:bytes) -> width height layout interlace:word
   interlace = inter
 
 # Read just the first IHDR, so a caller may determine allocation size.
-fn png_file_header(src:bytes) -> width height:word
+fn png_file_header(src) -> width height:word
   let layout inter:word
   width, height, layout, inter = png_file_ihdr(src)?
 
 # Chunk lengths are at most 2^31-1; subtraction avoids wrapping at the end
 # of a byte view. Both the data and the four-byte CRC must fit.
-fn png_file_chunk(src:bytes, pos:word) -> kind count data next:word
+fn png_file_chunk(src, pos:word) -> kind count data next:word
   size = src.len
   guard pos <= size
   avail = size -% pos
@@ -61,11 +63,10 @@ fn png_file_chunk(src:bytes, pos:word) -> kind count data next:word
   p = pos +% 4
   t = src.u32be[p]
   p +%= 4
-  end = p +% n
   kind = t
   count = n
   data = p
-  next = end +% 4
+  next = (p +% n) +% 4
 
 fn png_file_name(kind:word)
   t = kind
@@ -80,7 +81,7 @@ fn png_file_name(kind:word)
 
 # Validate every chunk before granting sizes for compression or a result.
 # phase is 0 before IDAT, 1 inside its contiguous run, and 2 after it.
-fn png_file_plan(src:bytes) -> width height layout interlace palette trans compressed filtered rowBytes lastIDAT:word
+fn png_file_plan(src) -> width height layout interlace palette trans compressed filtered rowBytes lastIDAT:word
   let w h format inter bits limit stride:word
   let kind n data next:word
   w, h, format, inter = png_file_ihdr(src)?
@@ -90,12 +91,8 @@ fn png_file_plan(src:bytes) -> width height layout interlace palette trans compr
   depth = format >> 8
   color = format & 255
   size = src.len
-  trns = 0
-  total = 0
-  last = 0
-  pal = 0
-  entries = 0
-  phase = 0
+  static for field in [trns, total, last, pal, entries, phase]
+    field = 0
   pos = 33
   chunk:
   kind, n, data, next = png_file_chunk(src, pos)?
@@ -115,9 +112,8 @@ fn png_file_plan(src:bytes) -> width height layout interlace palette trans compr
   if kind != 0x49454e44
     if kind != 0x504c5445
       guard kind == 0x74524e53 -> trns, ancillary
-    guard phase == 0
-    guard pal == 0
-    guard trns == 0
+    static for field in [phase, pal, trns]
+      guard field == 0
     guard color != 0
     guard color != 4
     guard 0 < n
@@ -173,7 +169,7 @@ fn png_file_plan(src:bytes) -> width height layout interlace palette trans compr
 
 # Collect the consecutive IDAT ranges after plan accepted this same immutable
 # file. The destination is private scratch and has exactly the granted length.
-fn png_file_collect(src:bytes, dst:mutbytes) -> written:word
+fn png_file_collect(src, dst:mutbytes) -> written:word
   let kind n data next:word
   cap = dst.len
   pos = 33

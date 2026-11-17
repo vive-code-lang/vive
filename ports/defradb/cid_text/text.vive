@@ -6,8 +6,7 @@ fn cid_text(frame:bytes, text:mutbytes) -> written:word
   bits = n <<% 3
   if cap < 139
     guard 0 < cap
-    usable = (cap -% 1) *% 5
-    guard bits <= usable
+    guard bits <= ((cap -% 1) *% 5)
   text[0] = 98
   at = 1
   bit = 0
@@ -20,8 +19,7 @@ fn cid_text(frame:bytes, text:mutbytes) -> written:word
   if index < n
     next = frame[index]
     pair |= next
-  shift = 11 -% (bit & 7)
-  digit = pair >>% shift
+  digit = pair >>% (11 -% (bit & 7))
   digit &= 31
   if digit < 26
     digit +%= 97

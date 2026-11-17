@@ -51,7 +51,7 @@ fn decode_field(edit frame:bytes) -> field:Field ! reason:word
 # only when the destination is empty and in range.
 fn put_frame(edit doc:TypedDocument, edit slot:word, edit frame:bytes) ! reason:word
   let field:Field
-  invoke decode_field(frame, field, reason) -> insert, refused
+  invoke decode_field(..) -> insert, refused
   insert:
   invoke document_put(doc, slot, field) else no_slot
   return

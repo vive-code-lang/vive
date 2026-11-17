@@ -1,6 +1,11 @@
 import media.vive
 
-private fn first_video(edit input:Input) -> chosen:word
+places decoder:Decoder
+places input:Input
+places output:Output
+places chosen fmt frames limit:word
+
+private fn first_video(edit input) -> chosen
   let n video:word
   invoke stream_count(input, n) ?
   i = 0
@@ -14,41 +19,41 @@ private fn first_video(edit input:Input) -> chosen:word
   return i
 
 # Success means one frame was written. On refusal, 0 = EOF, 1 = AGAIN, 2 = error.
-private fn emit_one(edit decoder:Decoder, edit output:Output, edit shell:EmptyFrame, edit fmt:word) ! why:word
+private fn emit_one(edit decoder, edit output, edit shell:EmptyFrame, edit fmt) ! why:word
   let frame:Frame
-  invoke frame_receive(decoder, shell, frame, why) else failed
-  invoke frame_output(output, frame, fmt, shell) else write_failed
+  invoke frame_receive(decoder, shell, ..) else failed
+  invoke frame_output(.., shell) else write_failed
   return
   write_failed:
   why = 2
   failed:
   fail
 
-private fn pump(edit input:Input, edit decoder:Decoder, edit output:Output, edit empty:EmptyPacket, edit shell:EmptyFrame, chosen fmt limit:word) -> frames:word
+private fn pump(edit input, edit decoder, edit output, edit empty:EmptyPacket, edit shell:EmptyFrame, chosen fmt limit) -> frames
   let packet:Packet, sent:SentPacket, index why:word
   total = 0
   read:
-  invoke packet_read(input, empty, packet, index, why) else input_ended
+  invoke packet_read(..) else input_ended
   if index != chosen
     drop(index)
-    invoke discard_packet(packet, empty) else failed
+    invoke discard_packet(..) else failed
     goto read
   drop(index)
   send:
-  invoke packet_send(decoder, packet, sent, why) else not_sent
-  invoke release_sent(sent, empty) else failed
+  invoke packet_send(..) else not_sent
+  invoke release_sent(..) else failed
   goto read
   not_sent:
   if why == 1
     drop(why)
-    invoke emit_one(decoder, output, shell, fmt, why) else discard_error
+    invoke emit_one(..) else discard_error
     total +%= 1
     guard total == limit else send
-    invoke discard_packet(packet, empty) else failed
+    invoke discard_packet(..) else failed
     goto done
     discard_error:
-    invoke discard_packet(packet, empty) -> failed, failed
-  invoke discard_packet(packet, empty) else failed
+    invoke discard_packet(..) -> failed, failed
+  invoke discard_packet(..) else failed
   goto finish_prefix
 
   # An input error does not turn into a successful EOF. Emit only already available frames.
@@ -57,7 +62,7 @@ private fn pump(edit input:Input, edit decoder:Decoder, edit output:Output, edit
   finish_prefix:
   drop(why)
   error_frames:
-  invoke emit_one(decoder, output, shell, fmt, why) else failed
+  invoke emit_one(..) else failed
   total +%= 1
   guard total == limit -> failed, error_frames
 
@@ -65,7 +70,7 @@ private fn pump(edit input:Input, edit decoder:Decoder, edit output:Output, edit
   eof:
   drop(why)
   ready:
-  invoke emit_one(decoder, output, shell, fmt, why) else ready_ended
+  invoke emit_one(..) else ready_ended
   total +%= 1
   guard total == limit -> done, ready
   ready_ended:
@@ -73,18 +78,18 @@ private fn pump(edit input:Input, edit decoder:Decoder, edit output:Output, edit
     guard why == 0 -> done, failed
   drop(why)
   flush:
-  invoke decoder_flush(decoder, why) else not_flushed
+  invoke decoder_flush(..) else not_flushed
   goto drain
   not_flushed:
   if why == 1
     drop(why)
-    invoke emit_one(decoder, output, shell, fmt, why) else failed
+    invoke emit_one(..) else failed
     total +%= 1
     guard total == limit -> done, flush
   guard why == 0 else failed
   drop(why)
   drain:
-  invoke emit_one(decoder, output, shell, fmt, why) else drain_ended
+  invoke emit_one(..) else drain_ended
   total +%= 1
   guard total == limit -> done, drain
   drain_ended:
@@ -94,12 +99,12 @@ private fn pump(edit input:Input, edit decoder:Decoder, edit output:Output, edit
   failed:
   fail
 
-private fn decode_frames(edit input:Input, edit decoder:Decoder, edit output:Output, chosen fmt limit:word) -> frames:word
+private fn decode_frames(edit input, edit decoder, edit output, chosen fmt limit) -> frames
   let empty:EmptyPacket, shell:EmptyFrame, total:word
   if limit != 0
     invoke packet_new(empty) else failed
     invoke frame_new(shell) else free_packet_error
-    invoke pump(input, decoder, output, empty, shell, chosen, fmt, limit, total) else free_both_error
+    invoke pump(.., total) else free_both_error
     invoke frame_free(shell) else free_packet_error
     invoke packet_free(empty) else failed
     move(total, frames)
@@ -112,10 +117,10 @@ private fn decode_frames(edit input:Input, edit decoder:Decoder, edit output:Out
   failed:
   fail
 
-private fn write_video(edit input:Input, edit decoder:Decoder, chosen fmt limit:word) -> frames:word
+private fn write_video(edit input, edit decoder, chosen fmt limit) -> frames
   let output:Output, total:word
   invoke output_open(output) else failed
-  invoke decode_frames(input, decoder, output, chosen, fmt, limit, total) else close_error
+  invoke decode_frames(.., total) else close_error
   invoke output_close(output) else failed
   move(total, frames)
   return
@@ -124,10 +129,10 @@ private fn write_video(edit input:Input, edit decoder:Decoder, chosen fmt limit:
   failed:
   fail
 
-private fn decode_video(edit input:Input, chosen fmt limit:word) -> frames:word
+private fn decode_video(edit input, chosen fmt limit) -> frames
   let decoder:Decoder, total:word
   invoke decoder_open(input, chosen, decoder) else failed
-  invoke write_video(input, decoder, chosen, fmt, limit, total) else close_error
+  invoke write_video(.., total) else close_error
   invoke decoder_close(decoder) else failed
   move(total, frames)
   return
@@ -137,12 +142,12 @@ private fn decode_video(edit input:Input, chosen fmt limit:word) -> frames:word
   fail
 
 # fmt 0 selects native RGB24, 1 selects native YUV420P. UINT64_MAX is an unlimited count.
-fn transcode(fmt limit:word) -> frames:word
+fn transcode(fmt limit) -> frames
   let input:Input, chosen total:word
   guard fmt < 2 else failed
   invoke input_open(input) else failed
-  invoke first_video(input, chosen) else close_error
-  invoke decode_video(input, chosen, fmt, limit, total) else close_error
+  invoke first_video(..) else close_error
+  invoke decode_video(.., total) else close_error
   invoke input_close(input) else failed
   move(total, frames)
   return

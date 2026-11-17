@@ -87,11 +87,8 @@ private fn vp8_quantizers: vp8_signature
   width = 7
   base = vp8_literal(src, edit state, width)?
   width = 4
-  ydc = vp8_optional_signed(src, edit state, width)?
-  y2dc = vp8_optional_signed(src, edit state, width)?
-  y2ac = vp8_optional_signed(src, edit state, width)?
-  uvdc = vp8_optional_signed(src, edit state, width)?
-  uvac = vp8_optional_signed(src, edit state, width)?
+  static for field in [ydc, y2dc, y2ac, uvdc, uvac]
+    field = vp8_optional_signed(src, edit state, width)?
   enabled = cfg[0]
   absolute = cfg[2]
   s = 0
@@ -157,7 +154,7 @@ fn vp8_key_config(src:bytes, edit cfg:mutbytes) -> next parts:word
   guard i >= 128 else clear
   cfg[2] = 1
   cfg.u24le[32] = 0xffffff
-  invoke vp8_start(src, state) ?
+  invoke vp8_start(..) ?
   width = 2
   v = vp8_literal(src, edit state, width)?
   vp8_segments(src, cfg, edit state)?
@@ -184,8 +181,7 @@ fn vp8_key_config(src:bytes, edit cfg:mutbytes) -> next parts:word
     goto write
   v = vp8_literal(src, edit state, width)?
   write:
-  at = i +% 128
-  cfg[at] = v
+  cfg[i +% 128] = v
   drop(v)
   drop(flag)
   i +%= 1

@@ -1,8 +1,10 @@
 import ../wav.vive
 import ../matroska/aac_ffv1.vive
 
+places src:bytes
+
 # Tags are written here as wire-order ASCII and little-endian lengths as words.
-fn avi_chunk(src:bytes, left:word) -> tag size span:word
+fn avi_chunk(src, left:word) -> tag size span:word
   id = src.u32be[0]
   n = src.u32le[4]
   guard 8 <= left
@@ -19,7 +21,7 @@ fn avi_chunk(src:bytes, left:word) -> tag size span:word
   size = n
   span = extent
 
-fn avi_track(src:bytes) -> kind scale rate start unit:word
+fn avi_track(src) -> kind scale rate start unit:word
   n = src.len
   guard 56 <= n
   id = src.u32be[0]
@@ -43,7 +45,7 @@ fn avi_track(src:bytes) -> kind scale rate start unit:word
   start = c
   unit = u
 
-fn avi_video(src:bytes) -> codec_out width height private_len:word
+fn avi_video(src) -> codec_out width height private_len:word
   n = src.len
   declared = src.u32le[0]
   guard 40 <= declared
@@ -52,8 +54,8 @@ fn avi_video(src:bytes) -> codec_out width height private_len:word
   h = src.u32le[8]
   guard 0 < w
   guard 0 < h
-  guard w <= 0x7fffffff
-  guard h <= 0x7fffffff
+  static for field in [w, h]
+    guard field <= 0x7fffffff
   planes = src.u16le[12]
   guard planes == 1
   codec = src.u32be[16]
@@ -71,7 +73,7 @@ fn avi_video(src:bytes) -> codec_out width height private_len:word
   height = h
   private_len = extra
 
-fn avi_pcm(src:bytes, unit:word) -> channels rate depth:word
+fn avi_pcm(src, unit:word) -> channels rate depth:word
   let tag ch hz align:word
   n = src.len
   at = 0
@@ -86,10 +88,9 @@ fn avi_pcm(src:bytes, unit:word) -> channels rate depth:word
 fn avi_stream_tag(tag:word) -> track kind:word
   a = tag >> 24
   b = tag >> 16 & 255
-  guard 48 <= a
-  guard a <= 57
-  guard 48 <= b
-  guard b <= 57
+  static for field in [a, b]
+    guard 48 <= field
+    guard field <= 57
   a -%= 48
   b -%= 48
   id = a *% 10 +% b
@@ -131,7 +132,7 @@ fn avi_packet(unit remaining clock:word) -> len duration next:word
   next = end
 
 # The first FFV1 range-coded bit starts in state 128 with range 0xff00.
-private fn avi_ffv1_key(src:bytes) -> key:word
+private fn avi_ffv1_key(src) -> key:word
   if Word(src.u16be[0]) < 0x7f80 return 0
   return 1
 
@@ -139,25 +140,21 @@ private fn avi_ffv1_key(src:bytes) -> key:word
 fn avi_rescale(stamp source_scale source_rate dest_scale dest_rate:word) -> value:word
   let result:word
   guard stamp <= 0x7fffffffffffffff
-  guard 0 < source_scale
-  guard 0 < source_rate
-  guard 0 < dest_scale
-  guard 0 < dest_rate
-  guard source_scale <= 0x7fffffff
-  guard source_rate <= 0x7fffffff
-  guard dest_scale <= 0x7fffffff
-  guard dest_rate <= 0x7fffffff
+  static for field in [source_scale, source_rate, dest_scale, dest_rate]
+    guard 0 < field
+  static for field in [source_scale, source_rate, dest_scale, dest_rate]
+    guard field <= 0x7fffffff
   num = source_scale *% dest_rate
   den = source_rate *% dest_scale
-  guard num <= 0x7fffffffffffffff
-  guard den <= 0x7fffffffffffffff
+  static for field in [num, den]
+    guard field <= 0x7fffffffffffffff
   near = 5
   invoke av_rescale_rnd(stamp, num, den, near, result) ?
   guard result <= 0x7fffffffffffffff
   value = result
 
 # MJPEG and I420 are intra-only. AVI carries complete raw planar pictures.
-fn avi_video_packet(src:bytes, codec width height:word) -> key:word
+fn avi_video_packet(src, codec width height:word) -> key:word
   let result:word
   if codec == 0x46465631
     invoke avi_ffv1_key(src, result) ?
@@ -169,8 +166,7 @@ fn avi_video_packet(src:bytes, codec width height:word) -> key:word
   guard codec == 0x49343230
   y = width *% height
   u = width +% 1 >> 1
-  v = height +% 1 >> 1
-  u *%= v
+  u *%= height +% 1 >> 1
   y = y +% u +% u
   n = src.len
   guard n == y

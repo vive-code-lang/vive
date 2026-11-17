@@ -50,7 +50,9 @@ private foreign trusted nounwind proc read_bytes c ff_vive_img_read in job:word 
 private foreign trusted nounwind proc publish c ff_vive_img_publish in job:word size:word pos:word stream:word key:word count:word number:word pts:word ok = err =
 private foreign trusted nounwind proc dispose c ff_vive_img_dispose in job:word ok = err =
 
-private fn read_packet(edit packet:ImagePacket, size:word) -> count:word
+places packet:ImagePacket
+
+private fn read_packet(edit packet, size:word) -> count:word
   let got:word
   with edit packet as job
     invoke read_bytes(job, size, got) -> read, failed
@@ -59,12 +61,12 @@ private fn read_packet(edit packet:ImagePacket, size:word) -> count:word
     failed:
     fail
 
-private fn publish_packet(take packet:ImagePacket, size pos count number pts:word)
+private fn publish_packet(take packet, size pos count number pts:word)
   let job:word
   unpack(packet, job)
   invoke publish(job, size, pos, 0, 1, count, number, pts) either
 
-private fn discard_packet(take packet:ImagePacket)
+private fn discard_packet(take packet)
   let job:word
   unpack(packet, job)
   invoke dispose(job) either
@@ -99,7 +101,7 @@ fn imagepipe_read(job eof_set loop frame parser count number pts invalid range:w
       retry = loop
       failure = invalid
       read:
-      invoke read_packet(packet, size, got) else abandon
+      invoke read_packet(.., got) else abandon
       invoke imagepipe_finish(got, retry, act, actual) else abandon
       if act != 0
         if act == 1

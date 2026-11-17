@@ -1,6 +1,9 @@
 import utf8_view.vive
 
-private fn read_utf16_unit(edit data:slice<Utf16Unit>, val index:word) -> value:word
+places text:Utf8String
+places data:slice<Utf16Unit>
+
+private fn read_utf16_unit(edit data, val index:word) -> value:word
   let unit:ref<Utf16Unit>
   slice.get(unit, data, index) else absent
   invoke utf16_unit_read(unit, value) else refused
@@ -11,7 +14,7 @@ private fn read_utf16_unit(edit data:slice<Utf16Unit>, val index:word) -> value:
   absent:
   fail
 
-private fn decode_utf16(edit data:slice<Utf16Unit>, val lossy:word) -> text:Utf8String
+private fn decode_utf16(edit data, val lossy:word) -> text
   let first second:word, scalar:Utf8Scalar
   slice.len(n, data)
   invoke utf8_string_with_capacity(n, text) ?
@@ -55,10 +58,10 @@ private fn decode_utf16(edit data:slice<Utf16Unit>, val lossy:word) -> text:Utf8
   drop(text)
   fail
 
-fn utf8_string_from_utf16(edit data:slice<Utf16Unit>) -> text:Utf8String
+fn utf8_string_from_utf16(edit data) -> text
   lossy = 0
-  invoke decode_utf16(data, lossy, text) ?
+  invoke decode_utf16(..) ?
 
-fn utf8_string_from_utf16_lossy(edit data:slice<Utf16Unit>) -> text:Utf8String
+fn utf8_string_from_utf16_lossy(edit data) -> text
   lossy = 1
-  invoke decode_utf16(data, lossy, text) ?
+  invoke decode_utf16(..) ?

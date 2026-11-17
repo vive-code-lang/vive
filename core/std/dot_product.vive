@@ -24,8 +24,7 @@ fn dot_i16(a b:bytes, big:word) -> sum:word
   accumulate:
   sext(x, x, 16)
   sext(y, y, 16)
-  product = x *% y
-  total +%= product
+  total +%= x *% y
   at +%= 2
   goto loop
   done:

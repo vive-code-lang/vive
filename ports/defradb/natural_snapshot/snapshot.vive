@@ -12,16 +12,14 @@ fn snapshot_begin(target:bytes, edit state:mutbytes)
   let copied:word
   width = target.len
   guard width == 36
-  state[0] = 0
-  state[46] = 0
-  state[113] = 0
+  static for index in [0, 46, 113]
+    state[index] = 0
   invoke byte_copy(target, state[10,36], copied) ?
   at = 0
   keys:
   key = at
   invoke key_octet(key) ?
-  pos = 180 +% at
-  state[pos] = key
+  state[180 +% at] = key
   at +%= 1
   guard at >= 12 else keys
 

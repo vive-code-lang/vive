@@ -1,7 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import sample_io.vive
 
-fn coefficients(edit dst:mutbytes, big:word, edit x y z:f64)
+places a b:mutbytes
+places big:word
+
+fn coefficients(edit dst:mutbytes, big, edit x y z:f64)
   let bits:word
   fp.bits(bits, x)
   write_u64_order(dst, 0, big, bits)?
@@ -11,12 +14,11 @@ fn coefficients(edit dst:mutbytes, big:word, edit x y z:f64)
   write_u64_order(dst, 16, big, bits)?
 
 # The native math library supplies exp(-w0) for one pole and cos(w0) for two.
-fn biquad_pass_coefficients(edit a b:mutbytes, high poles trig_bits alpha_bits big:word)
+fn biquad_pass_coefficients(edit a b, high poles trig_bits alpha_bits big:word)
   let one zero two_bits trig alpha a0 a1 a2 b0 b1 b2:f64
-  n = a.len
-  guard 24 <= n
-  n = b.len
-  guard 24 <= n
+  static for field in [a, b]
+    n = field.len
+    guard 24 <= n
   guard high <= 1
   fp.from_bits(one, 0x3ff0000000000000)
   fp.from_bits(zero, 0)
@@ -59,12 +61,11 @@ fn biquad_pass_coefficients(edit a b:mutbytes, high poles trig_bits alpha_bits b
   coefficients(edit b, big, edit b0, edit b1, edit b2)?
 
 # Bandpass uses alpha at its peak or sin(w0)/2 for constant skirt gain.
-fn biquad_band_coefficients(edit a b:mutbytes, shape cosine sine alpha_bits big:word)
+fn biquad_band_coefficients(edit a b, shape cosine sine alpha_bits big:word)
   let one zero alpha trig a0 a1 a2 b0 b2:f64
-  n = a.len
-  guard 24 <= n
-  n = b.len
-  guard 24 <= n
+  static for field in [a, b]
+    n = field.len
+    guard 24 <= n
   guard shape <= 2
   fp.from_bits(one, 0x3ff0000000000000)
   fp.from_bits(zero, 0)
@@ -92,12 +93,11 @@ fn biquad_band_coefficients(edit a b:mutbytes, shape cosine sine alpha_bits big:
   coefficients(edit b, big, edit b0, edit zero, edit b2)?
 
 # The two-pole allpass numerator is the denominator in reverse order.
-fn biquad_allpass_coefficients(edit a b:mutbytes, order trig_bits alpha_bits big:word)
+fn biquad_allpass_coefficients(edit a b, order trig_bits alpha_bits big:word)
   let one zero trig alpha a0 a1 a2 den:f64
-  n = a.len
-  guard 24 <= n
-  n = b.len
-  guard 24 <= n
+  static for field in [a, b]
+    n = field.len
+    guard 24 <= n
   fp.from_bits(one, 0x3ff0000000000000)
   fp.from_bits(zero, 0)
   fp.from_bits(trig, trig_bits)
@@ -119,23 +119,22 @@ fn biquad_allpass_coefficients(edit a b:mutbytes, order trig_bits alpha_bits big
   coefficients(edit b, big, edit a2, edit a1, edit a0)?
 
 # The first three coefficients share the same Q and tangent computation.
-fn zdf_taps(edit a:mutbytes, big:word, edit g k:f64)
+fn zdf_taps(edit a, big, edit g k:f64)
   let one a0 a1 a2:f64
   fp.from_bits(one, 0x3ff0000000000000)
   fp.add(a0, g, k)
   fp.mul(a0, g, a0)
-  fp.add(a0, one, a0)
-  fp.div(a0, one, a0)
+  static for field in [add, div]
+    fp.field(a0, one, a0)
   fp.mul(a1, g, a0)
   fp.mul(a2, g, a1)
   coefficients(edit a, big, edit a0, edit a1, edit a2)?
 
-fn biquad_equalizer_coefficients(edit a b:mutbytes, cosine alpha_bits gain_bits big:word)
+fn biquad_equalizer_coefficients(edit a b, cosine alpha_bits gain_bits big:word)
   let one gain alpha trig feedback feedforward middle a0 a2 b0 b2:f64
-  n = a.len
-  guard 24 <= n
-  n = b.len
-  guard 24 <= n
+  static for field in [a, b]
+    n = field.len
+    guard 24 <= n
   fp.from_bits(one, 0x3ff0000000000000)
   fp.from_bits(gain, gain_bits)
   fp.from_bits(alpha, alpha_bits)
@@ -153,10 +152,9 @@ fn biquad_equalizer_coefficients(edit a b:mutbytes, cosine alpha_bits gain_bits 
 
 fn biquad_equalizer_zdf(edit a m:mutbytes, tangent quality gain_bits big:word)
   let g q gain one zero k mid:f64
-  n = a.len
-  guard 24 <= n
-  n = m.len
-  guard 24 <= n
+  static for field in [a, m]
+    n = field.len
+    guard 24 <= n
   fp.from_bits(one, 0x3ff0000000000000)
   fp.from_bits(zero, 0)
   fp.from_bits(g, tangent)
@@ -173,10 +171,9 @@ fn biquad_equalizer_zdf(edit a m:mutbytes, tangent quality gain_bits big:word)
 # Shapes select lowpass, highpass, peak bandpass, skirt bandpass, bandreject, or allpass.
 fn biquad_pass_zdf(edit a m:mutbytes, shape tangent quality big:word)
   let g q k one m0 m1 m2:f64
-  n = a.len
-  guard 24 <= n
-  n = m.len
-  guard 24 <= n
+  static for field in [a, m]
+    n = field.len
+    guard 24 <= n
   guard shape <= 5
   fp.from_bits(g, tangent)
   fp.from_bits(q, quality)

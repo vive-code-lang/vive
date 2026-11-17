@@ -9,14 +9,15 @@ surface -> space {
 }
 end
 
+places src:bytes
+places at eof height width:word
+
 # mode 0 skips the magic token, 1 reads a positive dimension, 2 reads MAXVAL.
 # pnm_get has a 31-byte token and consumes the next character as lookahead.
-private fn packet_field(src:bytes, edit at:word, mode ceiling:word, edit value complete separated:word)
+private fn packet_field(src, edit at, mode ceiling:word, edit value complete separated:word)
   n = src.len
-  complete = 0
-  separated = 0
-  value = 0
-  space = 0
+  static for field in [complete, separated, value, space]
+    field = 0
   skip:
   guard at < 2147483647
   guard at < n else wait
@@ -30,12 +31,12 @@ private fn packet_field(src:bytes, edit at:word, mode ceiling:word, edit value c
   at +%= 1
   guard byte == 10 -> skip, comment
   classify:
-  invoke packet_space(byte, space) ?
+  invoke packet_space(..) ?
   guard space != 1 else skip
   length = 0
   phase = 0
   token:
-  invoke packet_space(byte, space) ?
+  invoke packet_space(..) ?
   if space != 1
     guard length != 31 else finish
     guard mode != 0 else advance
@@ -46,8 +47,7 @@ private fn packet_field(src:bytes, edit at:word, mode ceiling:word, edit value c
     guard 48 <= byte else suffix
     guard byte <= 57 else suffix
     phase = 1
-    digit = byte -% 48
-    value = value *% 10 +% digit
+    value = value *% 10 +% (byte -% 48)
     guard value > ceiling else advance
     guard mode == 2
     value = 0
@@ -88,7 +88,7 @@ private fn packet_extent(k w h limit:word, edit size count:word)
 
 # A plain packet ends at the first 'P' outside a '#' through LF comment, or
 # at EOF. The raster decoder still sees digits inside those same comments.
-private fn packet_plain_end(src:bytes, at eof:word, edit stop closed comment:word)
+private fn packet_plain_end(src, at eof, edit stop closed comment:word)
   n = src.len
   stop = at
   closed = 1
@@ -109,7 +109,7 @@ private fn packet_plain_end(src:bytes, at eof:word, edit stop closed comment:wor
 
 # The plain pixel decoder skips arbitrary nondigits, reads one digit per PBM
 # sample, or takes at most five decimal digits plus one lookahead for PGM/PPM.
-private fn packet_digit(src:bytes, edit at:word, stop k limit closed:word, edit value got:word)
+private fn packet_digit(src, edit at, stop k limit closed:word, edit value got:word)
   value = 0
   got = 0
   skip:
@@ -141,7 +141,7 @@ private fn packet_digit(src:bytes, edit at:word, stop k limit closed:word, edit 
 # status=0 is a live, potentially valid prefix. All other results in that
 # case are zero. A malformed packet, including an incomplete EOF, refuses
 # without publishing any result. A ready packet ends at exactly consumed.
-private fn packet_scan(src:bytes, eof recover:word) -> status kind width height maxval raster pixel_bytes consumed:word
+private fn packet_scan(src, eof recover:word) -> status kind width height maxval raster pixel_bytes consumed:word
   result = 1
   guard eof <= 1
   n = src.len
@@ -153,12 +153,8 @@ private fn packet_scan(src:bytes, eof recover:word) -> status kind width height 
   guard 49 <= k
   guard k <= 54
   k -%= 48
-  at = 0
-  field = 0
-  got = 0
-  sep = 0
-  mode = 0
-  ceiling = 0
+  static for field in [at, field, got, sep, mode, ceiling]
+    field = 0
   packet_field(src, edit at, mode, ceiling, edit field, edit got, edit sep)?
   guard got == 1 else wait
   w = 0
@@ -223,23 +219,17 @@ private fn packet_scan(src:bytes, eof recover:word) -> status kind width height 
   return result, k, w, h, limit, at, size, stop
   wait:
   guard eof == 0
-  status = 0
-  kind = 0
-  width = 0
-  height = 0
-  maxval = 0
-  raster = 0
-  pixel_bytes = 0
-  consumed = 0
+  static for field in [status, kind, width, height, maxval, raster, pixel_bytes, consumed]
+    field = 0
 
-fn pnm_packet(src:bytes, eof:word) -> status kind width height maxval raster pixel_bytes consumed:word
+fn pnm_packet(src, eof) -> status kind width height maxval raster pixel_bytes consumed:word
   recover = 0
   status, kind, width, height, maxval, raster, pixel_bytes, consumed = packet_scan(src, eof, recover)?
 
 # On an already rejected, header-valid packet, recover the framing separately
 # from sample decoding. For plain data, discard everything scanned so far and
 # retain just the comment state; raw data ends by extent or a truncated EOF.
-fn pnm_packet_recover(src:bytes, eof state:word) -> next_state consumed:word
+fn pnm_packet_recover(src, eof state:word) -> next_state consumed:word
   let status kind width height limit raster pixels:word
   guard eof <= 1
   guard state <= 2
@@ -262,7 +252,7 @@ fn pnm_packet_recover(src:bytes, eof state:word) -> next_state consumed:word
   done:
   consumed = stop
 
-private fn packet_plain_decode(src:bytes, edit at:word, stop:word, dst:mutbytes, k width height limit:word)
+private fn packet_plain_decode(src, edit at, stop:word, dst:mutbytes, k width height limit:word)
   closed = 1
   row = width
   if k == 3
@@ -271,10 +261,8 @@ private fn packet_plain_decode(src:bytes, edit at:word, stop:word, dst:mutbytes,
   if limit > 255
     peak = 65535
   half = limit >> 1
-  y = 0
-  out = 0
-  value = 0
-  got = 0
+  static for field in [y, out, value, got]
+    field = 0
   while y < height
     x = 0
     acc = 0
@@ -308,7 +296,7 @@ private fn packet_plain_decode(src:bytes, edit at:word, stop:word, dst:mutbytes,
     guard x >= row else pixel
     y +%= 1
 
-fn pnm_packet_decode(src:bytes, edit dst:mutbytes, eof:word) -> written consumed:word
+fn pnm_packet_decode(src, edit dst:mutbytes, eof) -> written consumed:word
   let status k w h limit raster size stop:word
   status, k, w, h, limit, raster, size, stop = pnm_packet(src, eof)?
   guard status == 1
@@ -331,7 +319,7 @@ fn pnm_packet_decode(src:bytes, edit dst:mutbytes, eof:word) -> written consumed
 # Once an image has been delivered, stock can discard an unrecognized suffix.
 # Protect a real next magic and keep a split 'P'. The initial one or two
 # unmatched bytes are still a failed packet at EOF, as in the registered parser.
-fn pnm_packet_tail(src:bytes, eof continuing:word) -> discarded:word
+fn pnm_packet_tail(src, eof continuing:word) -> discarded:word
   guard eof <= 1
   guard continuing <= 1
   n = src.len

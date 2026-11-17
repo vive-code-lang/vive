@@ -2,7 +2,7 @@ import utf8_view.vive
 
 fn utf8_str_is_ascii(edit text:ref<Utf8String>, edit view:Utf8Str@text) -> ascii:word
   let data:slice<u8>, prefix:word
-  invoke utf8_str_as_bytes(text, view, data) ?
+  invoke utf8_str_as_bytes(.., data) ?
   slice.len(size, data)
   invoke byte_slice_ascii_prefix(data, prefix) else held
   drop(data)

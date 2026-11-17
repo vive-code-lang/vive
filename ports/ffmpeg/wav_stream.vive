@@ -34,8 +34,7 @@ fn wav_stream_chunk(src:bytes, left seen:word) -> action length pad next flags:w
   guard tag == 0x74636166 else selected
   guard 4 <= size
   selected:
-  mask = seen & op
-  guard mask == 0
+  guard (seen & op) == 0
   after = seen ^ op
   if size == 0xffffffff
     guard op == 2
@@ -94,8 +93,7 @@ fn wav_stream_frames(align left held count:word) -> ready carry next:word
     if left != 0
       guard left == 0xffffffffffffffff
     return 0, 0, 0
-  room = 0xffffffffffffffff -% held
-  guard count <= room
+  guard count <= (0xffffffffffffffff -% held)
   if left == 0xffffffffffffffff
     rest = left
     goto split

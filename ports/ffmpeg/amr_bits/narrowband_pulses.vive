@@ -81,10 +81,9 @@ fn amrnb_sparse_low(mode subframe index:word, edit signs:word) -> packed:word
   count = 4
   pack:
   packed = d <<% 6
-  packed |= c
-  packed <<%= 6
-  packed |= b
-  packed <<%= 6
+  static for field in [c, b]
+    packed |= field
+    packed <<%= 6
   packed |= a
   packed <<%= 4
   signs &= 15

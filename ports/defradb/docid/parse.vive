@@ -18,12 +18,8 @@ fn doc_id_version(input:bytes, val binary:bool, val expected:word) -> version uu
   bool-set(unsupported, false)
   bool-word(mode, binary)
   length = input.len
-  i = 0
-  shift = 0
-  b = 0
-  chunk = 0
-  high = 0
-  uuid_end = 0
+  static for field in [i, shift, b, chunk, high, uuid_end]
+    field = 0
   guard mode != 0 else scan
   guard length >= 17
   scan:

@@ -19,7 +19,7 @@ fn slice_view_order_code_at<P,T>(edit data:slice<T>, edit policy:ref<P>, val a b
 fn slice_order_code_at<P,T>(edit child:mutslice<T>, edit policy:ref<P>, val a b:word) -> order:word
   let data:slice<T>
   slice.view(data, child) ?
-  invoke slice_view_order_code_at(data, policy, a, b, order) else refused
+  invoke slice_view_order_code_at(..) else refused
   drop(data)
   return
   refused:

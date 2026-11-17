@@ -7,9 +7,8 @@ import ../../../core/std/strided_range.vive
 # packet and its required padding may not occupy any of those bytes.
 fn encoder_readable_plane(address base capacity borrowed pitch:word, edit width rows:word, packet length:word)
   let address_ok owner_ok relation:word
-  guard 0 < address
-  guard 0 < width
-  guard 0 < rows
+  static for field in [address, width, rows]
+    guard 0 < field
   address_ok = byte_rows_within(address, 0xffffffffffffffff, width, rows, pitch)?
   guard address_ok == 1
   if borrowed == 0

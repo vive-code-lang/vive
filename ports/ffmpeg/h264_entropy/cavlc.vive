@@ -1,9 +1,12 @@
 import bits.vive
 import tables.vive
 
+places src:bytes
+places limit pos:word
+
 # H.264 section 9.2. The trie returns a symbol after consuming exactly its
 # codeword. The reserved edge rejects a bit pattern with no VLC assignment.
-private fn cavlc_symbol(src:bytes, edit pos:word, limit group:word) -> symbol:word
+private fn cavlc_symbol(src, edit pos, limit group:word) -> symbol:word
   let bit:word
   node = group
   invoke cavlc_root(node) ?
@@ -37,7 +40,7 @@ private fn cavlc_group(nc maximum:word) -> group:word
 
 # Decode one signed level. In escape mode the suffix width depends on the
 # unary prefix; the first nontrailing level skips the +/-1 codes when needed.
-private fn cavlc_level(src:bytes, edit pos:word, limit:word, edit suffix:word, first:word) -> level:word
+private fn cavlc_level(src, edit pos, limit, edit suffix:word, first:word) -> level:word
   let prefix bits:word
   cap = 28
   prefix = h264_prefix(src, edit pos, limit, cap)?
@@ -71,7 +74,7 @@ private fn cavlc_level(src:bytes, edit pos:word, limit:word, edit suffix:word, f
   done:
 
 # A 4-bit scan position per nonzero coefficient fits in a single word.
-private fn cavlc_positions(src:bytes, edit pos:word, limit maximum total:word) -> positions:word
+private fn cavlc_positions(src, edit pos, limit maximum total:word) -> positions:word
   zeros = 0
   if total != maximum
     group = total +% 5
@@ -90,8 +93,7 @@ private fn cavlc_positions(src:bytes, edit pos:word, limit maximum total:word) -
   packed = 0
   place:
   shift = i <<% 2
-  nibble = index <<% shift
-  packed +%= nibble
+  packed +%= index <<% shift
   i +%= 1
   if i != total
     run = 0
@@ -108,7 +110,7 @@ private fn cavlc_positions(src:bytes, edit pos:word, limit maximum total:word) -
 
 # At most sixteen calls hold one level apiece. No output becomes visible
 # before every level, total_zeros and run_before code has been checked.
-private fn cavlc_levels(src:bytes, edit pos:word, limit maximum total ones i:word, edit suffix:word, edit block:mutbytes) -> positions:word
+private fn cavlc_levels(src, edit pos, limit maximum total ones i:word, edit suffix:word, edit block:mutbytes) -> positions:word
   let sign packed:word
   if i != total
     if i < ones
@@ -123,13 +125,11 @@ private fn cavlc_levels(src:bytes, edit pos:word, limit maximum total ones i:wor
     descend:
     nexti = i +% 1
     packed = cavlc_levels(src, edit pos, limit, maximum, total, ones, nexti, edit suffix, edit block)?
-    shift = i <<% 2
-    offset = packed >>% shift
+    offset = packed >>% (i <<% 2)
     offset &= 15
     offset <<%= 2
     offset +%= 4
-    raw = level & 0xffffffff
-    block.u32le[offset] = raw
+    block.u32le[offset] = (level & 0xffffffff)
     return packed
   packed = cavlc_positions(src, edit pos, limit, maximum, total)?
   block.u32le[0] = total
@@ -140,7 +140,7 @@ private fn cavlc_levels(src:bytes, edit pos:word, limit maximum total ones i:wor
   guard clear >= 68 else clear_block
   positions = packed
 
-fn h264_cavlc(src:bytes, start limit nc maximum:word, edit block:mutbytes) -> next:word
+fn h264_cavlc(src, start limit nc maximum:word, edit block:mutbytes) -> next:word
   let group token positions:word
   h264_bit_window(src, start, limit)?
   n = block.len

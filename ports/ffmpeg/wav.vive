@@ -62,8 +62,7 @@ private fn wav_ima_block(src:bytes, base extra channels bits block:word)
   invoke read_le16(src, at, samples) ?
   tail = block -% group
   tail +%= tail
-  shift = channels -% 1
-  tail >>%= shift
+  tail >>%= channels -% 1
   tail +%= 1
   guard samples == tail
 
@@ -98,13 +97,13 @@ fn wav_format_layout(src:bytes, base size:word) -> tag channels rate align speak
   needed = 18 +% extra
   guard needed <= size
   if code == 17
-    invoke wav_ima_block(src, base, extra, ch, bits, block) ?
+    invoke wav_ima_block(.., ch, bits, block) ?
     # Compressed nAvgBytesPerSec is an estimate; it is not rate * blockAlign.
     goto publish
   if code != 65534
     at = base +% 18
     goto maybe_float
-  invoke wav_subformat(src, base, extra, ch, bits, subtype, reading) ?
+  invoke wav_subformat(.., ch, bits, subtype, reading) ?
   layout = reading
   code = subtype
   extra -%= 22
@@ -164,10 +163,8 @@ fn wav_demux(src:bytes, edit info:mutbytes) -> written:word
   at = 8
   invoke read_le32(src, at, wave) ?
   guard wave == 0x45564157
-  fmt_pos = 0
-  fmt_size = 0
-  data_pos = 0
-  data_size = 0
+  static for field in [fmt_pos, fmt_size, data_pos, data_size]
+    field = 0
   pos = 12
   while pos != end_pos
     payload = pos +% 8
@@ -175,8 +172,7 @@ fn wav_demux(src:bytes, edit info:mutbytes) -> written:word
     invoke read_le32(src, pos, kind) ?
     at = pos +% 4
     invoke read_le32(src, at, size) ?
-    pad = size & 1
-    next = payload +% size +% pad
+    next = payload +% size +% (size & 1)
     guard next <= end_pos
     if kind == 0x20746d66
       guard fmt_pos == 0
@@ -200,7 +196,7 @@ fn wav_demux(src:bytes, edit info:mutbytes) -> written:word
     pos = next
   guard 0 < fmt_pos
   guard 0 < data_pos
-  invoke wav_format_layout(src, fmt_pos, fmt_size, tag, channels, rate, align, mask) ?
+  invoke wav_format_layout(src, fmt_pos, fmt_size, .., mask) ?
   if tag == 17
     # Full blocks are group-aligned. A shorter final block must still contain
     # its predictors and whole groups; a single predictor group is valid.

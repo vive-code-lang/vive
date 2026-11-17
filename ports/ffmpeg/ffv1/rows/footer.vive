@@ -1,13 +1,14 @@
+places src:bytes
+places out:word
+
 # FFmpeg exposes the register in byte-swapped form. The slice stores the
 # unreflected 0x04c11db7 polynomial's register in network order.
-private fn ffv1_swap32(v:word) -> out:word
+private fn ffv1_swap32(v:word) -> out
   a = v & 255
   a <<%= 24
   b = v & 0xff00
   b <<%= 8
-  c = v >> 8 & 0xff00
-  d = v >> 24
-  out = a +% b +% c +% d
+  out = a +% b +% (v >> 8 & 0xff00) +% (v >> 24)
 
 private fn ffv1_crc_entry(edit v:word)
   tabulate(u32, 256)
@@ -22,7 +23,7 @@ private fn ffv1_crc_entry(edit v:word)
   guard n == 0 else bit
   v &= 0xffffffff
 
-fn ffv1_slice_crc(src:bytes, size ref:word) -> out:word
+fn ffv1_slice_crc(src, size ref:word) -> out
   len = src.len
   guard size <= len
   guard ref <= 0xffffffff
@@ -48,7 +49,7 @@ private fn ffv1_footer_words(index version ec:word) -> tag checksum:word
 
 # End is the end of the still-unparsed prefix. The first slice must cover
 # the whole remaining prefix. No trailing status, CRC, or length is payload.
-fn ffv1_slice_tail(src:bytes, end index version ec:word) -> start total payload:word
+fn ffv1_slice_tail(src, end index version ec:word) -> start total payload:word
   let tag checksum:word
   len = src.len
   guard end <= len
@@ -76,9 +77,7 @@ fn ffv1_slice_seal(edit dst:mutbytes, payload index version ec ref:word) -> used
   guard payload <= size
   guard ref <= 0xffffffff
   tag, checksum = ffv1_footer_words(index, version, ec)?
-  footer = tag +% checksum
-  left = size -% payload
-  guard footer <= left
+  guard (tag +% checksum) <= (size -% payload)
   at = payload
   if tag != 0
     guard payload <= 0xffffff
@@ -95,7 +94,7 @@ fn ffv1_slice_seal(edit dst:mutbytes, payload index version ec ref:word) -> used
   used = at
 
 # Versions 3 and 4 locate every slice backwards, including slice zero.
-fn ffv1_slice_count(src:bytes, version ec limit:word) -> out:word
+fn ffv1_slice_count(src, version ec limit:word) -> out
   let start size payload:word
   guard 2 < version
   end = src.len

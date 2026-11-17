@@ -1,8 +1,12 @@
 import codec.vive
 
+places encoder:Mpeg4Encoder
+places input:Y4MInput
+places frames limit packets:word
+
 # Fill the encoder until send is refused. Each retry must first receive and
 # write one packet; the checked retry ticket preserves the identical AVFrame.
-private fn encode_pump(edit input:Y4MInput, take encoder:Mpeg4Encoder, edit writer:EncodeWriter, edit empty:FrameShell, edit slot:PacketShell, limit:word) -> frames packets:word
+private fn encode_pump(edit input, take encoder, edit writer:EncodeWriter, edit empty:FrameShell, edit slot:PacketShell, limit) -> frames packets
   let frame:EncodeFrame, sent:SentFrame, retry:RetryFrame, packet:EncodedPacket, draining:DrainingMpeg4, why:word
   accepted = 0
   written = 0
@@ -10,21 +14,21 @@ private fn encode_pump(edit input:Y4MInput, take encoder:Mpeg4Encoder, edit writ
   next:
   guard accepted != limit else flush
   read:
-  invoke enc_read(input, empty, frame, why) else input_stopped
+  invoke enc_read(..) else input_stopped
   submit:
-  invoke enc_send(encoder, frame, sent, retry, why) else not_sent
+  invoke enc_send(..) else not_sent
   invoke enc_release_sent(sent, empty) else active_error
   accepted +%= 1
   goto next
   not_sent:
   guard why == 1 else cancel
   drop(why)
-  invoke enc_retry_receive(retry, slot, encoder, frame, packet, why) else cancel
-  invoke enc_write(writer, packet, slot) else discard_frame
+  invoke enc_retry_receive(retry, slot, ..) else cancel
+  invoke enc_write(.., slot) else discard_frame
   written +%= 1
   goto submit
   cancel:
-  invoke enc_cancel_send(retry, encoder, empty) -> active_error, active_error
+  invoke enc_cancel_send(..) -> active_error, active_error
   discard_frame:
   invoke enc_drop_frame(frame, empty) -> active_error, active_error
   input_stopped:
@@ -36,17 +40,17 @@ private fn encode_pump(edit input:Y4MInput, take encoder:Mpeg4Encoder, edit writ
     input_ok = 0
   drop(why)
   flush:
-  invoke enc_flush(encoder, draining, why) -> drain, flush_refused
+  invoke enc_flush(..) -> drain, flush_refused
   flush_refused:
   guard why == 1 else active_error
   drop(why)
-  invoke enc_receive(encoder, slot, packet, why) else active_error
-  invoke enc_write(writer, packet, slot) else active_error
+  invoke enc_receive(encoder, slot, ..) else active_error
+  invoke enc_write(.., slot) else active_error
   written +%= 1
   goto flush
   drain:
-  invoke enc_drain(draining, slot, packet, why) else drain_stopped
-  invoke enc_write(writer, packet, slot) else draining_error
+  invoke enc_drain(draining, slot, ..) else drain_stopped
+  invoke enc_write(.., slot) else draining_error
   written +%= 1
   goto drain
   drain_stopped:
@@ -61,11 +65,11 @@ private fn encode_pump(edit input:Y4MInput, take encoder:Mpeg4Encoder, edit writ
   refused:
   fail
 
-private fn encode_frames(edit input:Y4MInput, take encoder:Mpeg4Encoder, edit writer:EncodeWriter, limit:word) -> frames packets:word
+private fn encode_frames(edit input, take encoder, edit writer:EncodeWriter, limit) -> frames packets
   let frame:FrameShell, slot:PacketShell, n m:word
   invoke enc_frame(frame) else close_encoder
   invoke enc_packet(slot) else close_frame_encoder
-  invoke encode_pump(input, encoder, writer, frame, slot, limit, n, m) else free_both
+  invoke encode_pump(.., frame, slot, limit, n, m) else free_both
   invoke enc_free_frame(frame) else free_packet
   invoke enc_free_packet(slot) ?
   return n, m
@@ -82,11 +86,11 @@ private fn encode_frames(edit input:Y4MInput, take encoder:Mpeg4Encoder, edit wr
 
 # Once a header has succeeded, every result attempts one trailer and closes
 # the writer. Publish counts only after frames, packets and handles are clear.
-private fn encode_to_file(edit input:Y4MInput, take encoder:Mpeg4Encoder, limit:word) -> frames packets:word
+private fn encode_to_file(edit input, take encoder, limit) -> frames packets
   let setup:EncodeSetup, writer:EncodeWriter, ended:EncodeEnded
   invoke enc_output(setup) else close_encoder
-  invoke enc_header(encoder, setup, writer) else close_setup
-  invoke encode_frames(input, encoder, writer, limit, n, m) -> encoded, interrupted
+  invoke enc_header(..) else close_setup
+  invoke encode_frames(.., n, m) -> encoded, interrupted
   encoded:
   success = 1
   goto trailer
@@ -95,7 +99,7 @@ private fn encode_to_file(edit input:Y4MInput, take encoder:Mpeg4Encoder, limit:
   n = 0
   m = 0
   trailer:
-  invoke enc_trailer(writer, ended) else trailer_failed
+  invoke enc_trailer(..) else trailer_failed
   goto finish
   trailer_failed:
   success = 0
@@ -110,11 +114,11 @@ private fn encode_to_file(edit input:Y4MInput, take encoder:Mpeg4Encoder, limit:
   fail
 
 # UINT64_MAX means all frames. Limit zero still writes a header and trailer.
-fn encode_mpeg4(limit:word) -> frames packets:word
+fn encode_mpeg4(limit) -> frames packets
   let input:Y4MInput, encoder:Mpeg4Encoder, n m:word
   invoke enc_input(input) ?
-  invoke enc_open(input, encoder) else close_input
-  invoke encode_to_file(input, encoder, limit, n, m) else close_input
+  invoke enc_open(..) else close_input
+  invoke encode_to_file(.., n, m) else close_input
   invoke enc_close_input(input) ?
   return n, m
   close_input:

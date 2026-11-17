@@ -9,7 +9,7 @@ import ../../../../core/std/byte_io.vive
 # plus padding. A terminal residual stops both channels at the same sample.
 private fn residual_value(data:bytes, edit state:mutbytes, edit cursor:word, limit cap channel stereo hybrid bitrate:word) -> value terminal:word
   let v after last:word
-  invoke wv_residual(data, state, cursor, limit, channel, stereo, hybrid, bitrate, v, after, last) else stopped
+  invoke wv_residual(data, state, cursor, .., bitrate, v, after, last) else stopped
   select.lt(cursor, cap, after, cap, after)
   return v, last
   stopped:
@@ -77,22 +77,17 @@ fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, s
   select.eq(secondary, extra, 0, 0, 32)
   crc = 0xffffffff
   crc2 = 0xffffffff
-  count = 0
-  offset = 0
-  pos = 0
-  code = 0
-  rem = 0
-  first = 0
-  other = 0
+  static for field in [count, offset, pos, code, rem, first, other]
+    field = 0
   loop:
   guard count < samples else verify
-  invoke residual_value(data, entropy, primary, primary_limit, primary_cap, 0, stereo, hybrid, bitrate, a, last) ?
+  invoke residual_value(data, entropy, primary, primary_limit, primary_cap, 0, .., a, last) ?
   guard last == 0 else terminal
   drop(last)
   if stereo == 0
     b = 0
     goto predict
-  invoke residual_value(data, entropy, primary, primary_limit, primary_cap, 1, stereo, hybrid, bitrate, b, last) ?
+  invoke residual_value(data, entropy, primary, primary_limit, primary_cap, 1, .., b, last) ?
   guard last == 0 else terminal
   drop(last)
   predict:
@@ -109,10 +104,10 @@ fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, s
     guard stereo != 0 else advance
     store_sample(edit right, offset, mode, big, r)?
     goto advance
-  invoke emit_sample(side, left, offset, mode, extension, big, secondary, side_limit, side_cap, padding, l, extra, extra_width, mask_and, mask_or, shift, hybrid, lower, upper, post, flags, float_flags, scale, exponent, crc2) else invalid
+  invoke emit_sample(side, left, offset, mode, extension, big, secondary, side_limit, side_cap, padding, l, extra, extra_width, mask_and, mask_or, shift, hybrid, lower, upper, .., crc2) else invalid
   drop(l)
   guard stereo != 0 else advance
-  invoke emit_sample(side, right, offset, mode, extension, big, secondary, side_limit, side_cap, padding, r, extra, extra_width, mask_and, mask_or, shift, hybrid, lower, upper, post, flags, float_flags, scale, exponent, crc2) else invalid
+  invoke emit_sample(side, right, offset, mode, extension, big, secondary, side_limit, side_cap, padding, r, extra, extra_width, mask_and, mask_or, shift, hybrid, lower, upper, .., crc2) else invalid
   advance:
   drop(r)
   pos = pos +% 1 & 7

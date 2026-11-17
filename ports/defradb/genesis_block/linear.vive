@@ -12,13 +12,15 @@ private fn canonical_head(input:bytes, edit frame:mutbytes) -> size:word
   guard consumed == limit
   invoke encode(version, codec, hash, input[offset,length], frame, size) ?
 
-fn previous_head_at(edit output:mutbytes, cursor:word, input:bytes, edit scratch:mutbytes) -> written:word
+places written:word
+
+fn previous_head_at(edit output:mutbytes, cursor:word, input:bytes, edit scratch:mutbytes) -> written
   let width:word
   width = canonical_head(input, edit scratch)?
   invoke cbor_single_head_at(output, cursor, scratch[0,width], written) ?
 
 # Advance the document independently of the field heights and link just the writes.
-fn updated_links(version old_parent:bytes, document_priority count:word, name_a frame_a name_b frame_b:bytes, edit parent scratch:mutbytes) -> written:word
+fn updated_links(version old_parent:bytes, document_priority count:word, name_a frame_a name_b frame_b:bytes, edit parent scratch:mutbytes) -> written
   let delta_end links:word
   guard document_priority < 0xffffffffffffffff
   next = document_priority +% 1
@@ -27,9 +29,9 @@ fn updated_links(version old_parent:bytes, document_priority count:word, name_a 
   written = composite_links(edit parent, links, count, name_a, frame_a, name_b, frame_b, edit scratch)?
 
 # Finish a linear update by hashing the field and linking it in the next composite.
-fn update_composite(version name field old_parent:bytes, document_priority:word, edit parent work:mutbytes) -> written:word
+fn update_composite(version name field old_parent:bytes, document_priority:word, edit parent work:mutbytes) -> written
   let size:word
   invoke document_block_cid(field, work[0,136], work[136,36]) ?
-  invoke updated_links(version, old_parent, document_priority, 1, name, work[136,36], name, work[136,36], parent, work[0,136], size) ?
+  invoke updated_links(.., 1, name, work[136,36], name, work[136,36], parent, work[0,136], size) ?
   invoke document_block_cid(parent[0,size], work[0,136], work[172,36]) ?
   written = size

@@ -2,14 +2,17 @@
 # FFmpeg libavcodec/bsf/vvc_mp4toannexb.c, Copyright (c) 2022 Thomas Siedel.
 import ../nal_framing.vive
 
-fn vvc_annexb_existing(src:bytes) -> pass:word
+places src:bytes
+places pos:word
+
+fn vvc_annexb_existing(src) -> pass:word
   n = src.len
   if n < 23
     return 1
   pass = nal_start_coded(src)?
 
 # FFmpeg's bytestream2 integer reads return zero and consume a short tail.
-private fn octet(src:bytes, edit pos value:word)
+private fn octet(src, edit pos value:word)
   bytes.load(value, src, pos) -> have, short
   have:
   pos +%= 1
@@ -18,7 +21,7 @@ private fn octet(src:bytes, edit pos value:word)
   pos = src.len
   value = 0
 
-private fn u16(src:bytes, edit pos value:word)
+private fn u16(src, edit pos value:word)
   bytes.read(value, src, pos, u16be) -> have, short
   have:
   pos +%= 2
@@ -27,7 +30,7 @@ private fn u16(src:bytes, edit pos value:word)
   pos = src.len
   value = 0
 
-private fn skip(src:bytes, edit pos:word, size:word)
+private fn skip(src, edit pos, size:word)
   n = src.len
   pos +%= size
   if pos > n
@@ -38,24 +41,15 @@ private foreign trusted nounwind proc log_array c ff_vive_vvc_array in job:word 
 private foreign trusted nounwind proc bad_type c ff_vive_vvc_bad_type in job:word kind:word ok = err =
 private foreign trusted nounwind proc grow_header c ff_vive_vvc_grow_header in job:word at:word size:word used:word failure?:word ok = err = failure
 
-private fn vvc_ptl(src:bytes, edit pos:word, job:word)
-  format = 0
-  depth = 0
-  constraints = 0
-  profile = 0
-  level = 0
-  flags = 0
-  width = 0
-  height = 0
-  rate = 0
-  profiles = 0
+private fn vvc_ptl(src, edit pos, job:word)
+  static for field in [format, depth, constraints, profile, level, flags, width, height, rate, profiles]
+    field = 0
   u16(src, edit pos, edit format)?
-  octet(src, edit pos, edit depth)?
-  octet(src, edit pos, edit constraints)?
+  static for field in [depth, constraints]
+    octet(src, edit pos, edit field)?
   constraints &= 63
-  octet(src, edit pos, edit profile)?
-  octet(src, edit pos, edit level)?
-  octet(src, edit pos, edit flags)?
+  static for field in [profile, level, flags]
+    octet(src, edit pos, edit field)?
   guard constraints > 1 else layers
   size = constraints -% 1
   skip(src, edit pos, size)?
@@ -67,9 +61,8 @@ private fn vvc_ptl(src:bytes, edit pos:word, job:word)
   octet(src, edit pos, edit profiles)?
   size = profiles <<% 2
   skip(src, edit pos, size)?
-  u16(src, edit pos, edit width)?
-  u16(src, edit pos, edit height)?
-  u16(src, edit pos, edit rate)?
+  static for field in [width, height, rate]
+    u16(src, edit pos, edit field)?
   invoke log_ptl(job, format, depth, constraints, profile, level, flags, width, height, rate) ?
 
 private fn allowed(kind:word)
@@ -80,18 +73,15 @@ private fn allowed(kind:word)
     return
   fail
 
-fn vvc_annexb_config(src:bytes, job:word) -> width total status:word
+fn vvc_annexb_config(src, job:word) -> width total status:word
   let rc:word
   n = src.len
   header = src[0]
   length = (header >> 1 & 3) +% 1
   has_ptl = header & 1
   pos = 1
-  used = 0
-  arrays = 0
-  kind = 0
-  count = 0
-  size = 0
+  static for field in [used, arrays, kind, count, size]
+    field = 0
   if has_ptl != 0
     vvc_ptl(src, edit pos, job)?
   octet(src, edit pos, edit arrays)?
@@ -117,9 +107,8 @@ fn vvc_annexb_config(src:bytes, job:word) -> width total status:word
       guard 0 < size
       room = n -% pos
       guard size <= room
-      space = size +% 68
       room = 0xffffffffffffffff -% used
-      guard space <= room
+      guard (size +% 68) <= room
       invoke grow_header(job, pos, size, used, rc) -> append, failed
       append:
       pos +%= size
@@ -133,19 +122,16 @@ fn vvc_annexb_config(src:bytes, job:word) -> width total status:word
   total = 0
   status = rc
 
-private fn vvc_span(src:bytes, pos width:word, edit body size kind:word)
+private fn vvc_span(src, pos width:word, edit body size kind:word)
   nal_length_span(src, pos, width, edit body, edit size)?
   guard 2 <= size
-  second = body +% 1
-  kind = src[second]
+  kind = src[body +% 1]
   kind >>= 3
 
-private fn has_irap(src:bytes, width:word) -> found:word
+private fn has_irap(src, width:word) -> found:word
   n = src.len
-  pos = 0
-  body = 0
-  size = 0
-  kind = 0
+  static for field in [pos, body, size, kind]
+    field = 0
   unit:
   if pos < n
     vvc_span(src, pos, width, edit body, edit size, edit kind)?
@@ -162,14 +148,12 @@ private foreign trusted nounwind proc grow_packet c ff_vive_vvc_grow_packet in j
 
 # When any IRAP occurs, insert before the first non-AUD, including a picture
 # header or SEI that precedes the IRAP itself. Leave all leading AUDs in place.
-fn vvc_annexb_packet(src:bytes, width extra_size job:word) -> status:word
+fn vvc_annexb_packet(src, width extra_size job:word) -> status:word
   let rc:word
   inject = has_irap(src, width)?
   n = src.len
-  pos = 0
-  body = 0
-  size = 0
-  kind = 0
+  static for field in [pos, body, size, kind]
+    field = 0
   while pos < n
     vvc_span(src, pos, width, edit body, edit size, edit kind)?
     extra = 0
@@ -178,8 +162,7 @@ fn vvc_annexb_packet(src:bytes, width extra_size job:word) -> status:word
     extra = extra_size
     inject = 0
     grow:
-    add_size = size +% 4 +% extra
-    guard add_size <= 0x7fffffff
+    guard (size +% 4 +% extra) <= 0x7fffffff
     invoke grow_packet(job, body, size, extra, rc) -> next, failed
     next:
     pos = body +% size

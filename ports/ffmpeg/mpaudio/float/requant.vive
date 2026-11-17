@@ -13,25 +13,22 @@ fn mp3_requant_float(quant exponents small shifts mantissas:bytes, edit work out
   let doneBytes:word
   guard pairs <= 288
   guard big <= 1
-  n = quant.len
-  guard 1152 <= n
-  n = exponents.len
-  guard 1152 <= n
+  static for field in [quant, exponents]
+    n = field.len
+    guard 1152 <= n
   n = small.len
   guard 32768 <= n
   n = shifts.len
   guard 32828 <= n
   n = mantissas.len
   guard 131312 <= n
-  n = work.len
-  guard 2304 <= n
-  n = out.len
-  guard 2304 <= n
+  static for field in [work, out]
+    n = field.len
+    guard 2304 <= n
   pairEnd = pairs <<% 1
   i = 0
   sample:
-  at = i <<% 1
-  raw = quant.u16le[at]
+  raw = quant.u16le[i <<% 1]
   if raw == 0
     val = 0
     goto store
@@ -62,8 +59,7 @@ fn mp3_requant_float(quant exponents small shifts mantissas:bytes, edit work out
     drop(integer)
     val = 0
     goto store
-  negative = integer & 0x80000000
-  if negative != 0
+  if (integer & 0x80000000) != 0
     integer = 0x100000000 -% integer
     polarity ^= 0x80000000
   val = mp3_f32(integer)?

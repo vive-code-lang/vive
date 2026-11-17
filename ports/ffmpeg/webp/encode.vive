@@ -41,8 +41,7 @@ fn webp_plan(src palette:bytes, w h:word) -> bound colors alpha:word
   at +%= 1
   guard at >= size else indices
   invoke webp_packing(entries, bits) ?
-  per = 1 <<% bits
-  stride = w +% per -% 1
+  stride = w +% (1 <<% bits) -% 1
   stride >>%= bits
   max = stride *% h +% pal
   at = 3
@@ -119,36 +118,25 @@ private fn webp_image(src:bytes, edit dst:mutbytes, edit pos:word, count mode w 
   while i < count
     pixel = webp_sample(src, i, mode, w, packing)?
     changed = pixel ^ first
-    both = variable & changed
-    variable = variable ^ changed ^ both
+    variable = variable ^ changed ^ (variable & changed)
     drop(pixel)
     i +%= 1
   zero = 0
   # Only the top-level image has a meta-prefix flag after color-cache control.
   select.eq(fields, mode, 1, 1, 2)
   webp_put(dst, edit pos, zero, fields)?
-  shift = 16
-  webp_tree(edit dst, edit pos, first, variable, shift)?
-  shift = 24
-  webp_tree(edit dst, edit pos, first, variable, shift)?
-  shift = 8
-  webp_tree(edit dst, edit pos, first, variable, shift)?
-  shift = 0
-  webp_tree(edit dst, edit pos, first, variable, shift)?
+  static for index in [16, 24, 8, 0]
+    shift = index
+    webp_tree(edit dst, edit pos, first, variable, shift)?
   fields = 0
   webp_tree(edit dst, edit pos, zero, fields, shift)?
   guard variable != 0 else done
   i = 0
   write:
   pixel = webp_sample(src, i, mode, w, packing)?
-  shift = 16
-  webp_literal(edit dst, edit pos, pixel, variable, shift)?
-  shift = 24
-  webp_literal(edit dst, edit pos, pixel, variable, shift)?
-  shift = 8
-  webp_literal(edit dst, edit pos, pixel, variable, shift)?
-  shift = 0
-  webp_literal(edit dst, edit pos, pixel, variable, shift)?
+  static for index in [16, 24, 8, 0]
+    shift = index
+    webp_literal(edit dst, edit pos, pixel, variable, shift)?
   drop(pixel)
   i +%= 1
   guard i >= count else write
@@ -193,8 +181,7 @@ fn webp_encode(src palette:bytes, edit dst:mutbytes, w h:word) -> written:word
   webp_put(dst, edit pos, v, bits)?
   drop(packing)
   invoke webp_packing(colors, packing) ?
-  per = 1 <<% packing
-  stride = w +% per -% 1
+  stride = w +% (1 <<% packing) -% 1
   stride >>%= packing
   pixels = stride *% h
   mode = 2

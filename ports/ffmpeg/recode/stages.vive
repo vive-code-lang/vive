@@ -17,6 +17,8 @@ held:
 }
 end
 
+places drain:RecodeDraining
+
 fn rec_pending_frame(take pending:RecodePending, take shell:FrameShell) -> retry:RecodeRetry, decoded:RecodePicture ! pending, shell, why:word
   let d:Decoder, p:Packet
   unpack(pending, d, p)
@@ -30,7 +32,7 @@ fn rec_pending_frame(take pending:RecodePending, take shell:FrameShell) -> retry
 fn rec_retry_packet(take retry:RecodeRetry) -> d:Decoder, sent:SentPacket ! pending:RecodePending, why:word
   let p:Packet
   unpack(retry, d, p)
-  invoke rec_submit_packet(d, p, sent, pending, why) ?
+  invoke rec_submit_packet(..) ?
 
 static for (kind, typeName) in [(pending, Pending), (retry, Retry)]
   fn rec_drop_{kind}(take kind:Recode{typeName}) -> d:Decoder, empty:EmptyPacket ! d empty
@@ -38,11 +40,11 @@ static for (kind, typeName) in [(pending, Pending), (retry, Retry)]
     unpack(kind, d, p)
     invoke discard_packet(p, empty) ?
 
-fn rec_decoder_flush(take d:Decoder) -> drain:RecodeDraining ! d, why:word
+fn rec_decoder_flush(take d:Decoder) -> drain ! d, why:word
   invoke decoder_flush(d, why) ?
   pack(drain, d)
 
-fn rec_draining_frame(edit drain:RecodeDraining, take shell:FrameShell) -> decoded:RecodePicture ! shell, why:word
+fn rec_draining_frame(edit drain, take shell:FrameShell) -> decoded:RecodePicture ! shell, why:word
   let d:Decoder
   unpack(drain, d)
   invoke rec_decode_frame(d, shell, decoded, why) else failed
@@ -52,7 +54,7 @@ fn rec_draining_frame(edit drain:RecodeDraining, take shell:FrameShell) -> decod
   pack(drain, d)
   fail
 
-fn rec_close_draining(take drain:RecodeDraining)
+fn rec_close_draining(take drain)
   let d:Decoder
   unpack(drain, d)
   invoke decoder_close(d) ?
@@ -97,12 +99,12 @@ fn rec_finish_encoder(take e:Mpeg4Encoder, edit w:EncodeWriter, edit slot:Packet
   flush_refused:
   guard why == 1 else active_error
   drop(why)
-  invoke enc_receive(e, slot, packet, why) else active_error
+  invoke enc_receive(e, slot, ..) else active_error
   invoke enc_write(w, packet, slot) else active_error
   written +%= 1
   goto flush
   drain_packets:
-  invoke enc_drain(drain, slot, packet, why) else terminal
+  invoke enc_drain(drain, slot, ..) else terminal
   invoke enc_write(w, packet, slot) else draining_error
   written +%= 1
   goto drain_packets

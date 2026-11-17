@@ -42,7 +42,7 @@ fn biquad_di_f64(src:bytes, edit dst cache:mutbytes, a1bits a2bits b0bits b1bits
   separate = src.len
   if separate != 0
     guard separate == n
-  invoke biquad_finite_row(src, dst, cache, n, 32, 8, big) ?
+  invoke biquad_finite_row(.., n, 32, 8, big) ?
   fp.from_bits(a1, a1bits)
   fp.neg(a1, a1)
   fp.from_bits(a2, a2bits)

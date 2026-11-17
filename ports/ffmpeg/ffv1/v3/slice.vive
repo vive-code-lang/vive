@@ -1,10 +1,13 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import fields.vive
 
+places cfg src:bytes
+places dst rc:mutbytes
+
 # Header words hold sx, sy, (sw-1), (sh-1), two quant-table indices,
 # optional alpha table, picture structure and pixel aspect ratio. Geometry
 # is derived in words 10..13, never taken from an unchecked packet offset.
-fn ffv3_header(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, cfg:bytes, edit header:mutbytes, write width height:word)
+fn ffv3_header(src, edit dst rc, table:bytes, edit state:mutbytes, cfg, edit header:mutbytes, write width height:word)
   zero = 0
   size = 32
   fill = 128
@@ -33,17 +36,16 @@ fn ffv3_header(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes
   guard sw <= nx
   guard sh <= ny
   n = cfg.u32le[44]
-  tmp = header.u32le[16]
-  guard tmp < n
-  tmp = header.u32le[20]
-  guard tmp < n
+  static for index in [16, 20]
+    tmp = header.u32le[index]
+    guard tmp < n
   if alpha != 0
     tmp = header.u32le[24]
     guard tmp < n
   tmp = header.u32le[28]
   guard tmp <= 3
-  guard width <= 0x7fffffff
-  guard height <= 0x7fffffff
+  static for field in [width, height]
+    guard field <= 0x7fffffff
   tmp = width *% sx
   divmod(x, rem, tmp, nx) ?
   tmp = height *% sy
@@ -63,7 +65,7 @@ fn ffv3_header(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes
 
 # The first slice begins with a key bit at fixed probability 128 even when
 # the subsequent header and residuals use a custom transition table.
-fn ffv3_key(src:bytes, edit dst rc:mutbytes, write key:word) -> actual:word
+fn ffv3_key(src, edit dst rc, write key:word) -> actual:word
   let v:word
   p = 128
   if write == 0
@@ -75,7 +77,7 @@ fn ffv3_key(src:bytes, edit dst rc:mutbytes, write key:word) -> actual:word
 # The RAC decoder reads one byte beyond the last encoded byte. Version 3
 # puts that lookahead inside the slice size field. Rice starts one byte
 # before the final header cursor; its own last physical bit is bounded here.
-fn ffv3_body_start(src:bytes, edit dst rc:mutbytes, cfg:bytes, write:word) -> pos:word
+fn ffv3_body_start(src, edit dst rc, cfg, write:word) -> pos:word
   let bit:word
   coder = cfg.u32le[8]
   if coder != 0
@@ -94,7 +96,7 @@ fn ffv3_body_start(src:bytes, edit dst rc:mutbytes, cfg:bytes, write:word) -> po
   at -%= 1
   pos = at <<% 3
 
-fn ffv3_body_end(src:bytes, edit dst rc:mutbytes, cfg:bytes, write bits payload:word) -> size:word
+fn ffv3_body_end(src, edit dst rc, cfg, write bits payload:word) -> size:word
   let bit:word
   coder = cfg.u32le[8]
   if coder != 0
@@ -105,8 +107,7 @@ fn ffv3_body_end(src:bytes, edit dst rc:mutbytes, cfg:bytes, write bits payload:
     prob = 129
     invoke ffv3_get_prob(src, rc, prob, bit) ?
     at = rc.u32le[8]
-    expected = payload +% 1
-    guard at == expected
+    guard at == (payload +% 1)
     over = rc.u32le[20]
     guard over == 0
     return payload

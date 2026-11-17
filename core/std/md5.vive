@@ -21,9 +21,13 @@ private table md5_rotation u8
   6 10 15 21
 end
 
+places src:bytes
+places dst:mutbytes
+places a b c d:word
+
 # Process an input block directly from its byte view. All four chaining
 # words are reduced to 32 bits; the rotate combines disjoint bit ranges.
-private fn md5_block(src:bytes, pos:word, edit a b c d:word)
+private fn md5_block(src, pos:word, edit a b c d)
   let k:word
   aa = a
   bb = b
@@ -78,27 +82,27 @@ private fn md5_block(src:bytes, pos:word, edit a b c d:word)
   c = c +% cc & 0xffffffff
   d = d +% dd & 0xffffffff
 
-private fn md5_load(ctx:bytes) -> a b c d:word
+private fn md5_load(ctx:bytes) -> a b c d
   bytes.read(w, ctx, 0, u32le) ?
   bytes.read(x, ctx, 4, u32le) ?
   bytes.read(y, ctx, 8, u32le) ?
   bytes.read(z, ctx, 12, u32le) ?
   return w, x, y, z
 
-private fn md5_store(edit dst:mutbytes, a b c d:word)
+private fn md5_store(edit dst, a b c d)
   bytes.write(dst, 0, u32le, a) ?
   bytes.write(dst, 4, u32le, b) ?
   bytes.write(dst, 8, u32le, c) ?
   bytes.write(dst, 12, u32le, d) ?
 
-private fn md5_zero(edit dst:mutbytes, edit at:word, stop:word)
+private fn md5_zero(edit dst, edit at:word, stop:word)
   while at < stop
     bytes.store(dst, at, 0) ?
     at +%= 1
 
 # Leaves pos at the next input byte. Only partial blocks enter the state
 # buffer; complete unbuffered blocks are consumed in the original view.
-private fn md5_copy(edit dst:mutbytes, edit at:word, src:bytes, edit pos count:word)
+private fn md5_copy(edit dst, edit at:word, src, edit pos count:word)
   while count != 0
     bytes.load(byte, src, pos) ?
     bytes.store(dst, at, byte) ?
@@ -115,20 +119,20 @@ fn md5_init(edit ctx:mutbytes) -> written:word
   b = 0xefcdab89
   c = 0x98badcfe
   d = 0x10325476
-  invoke md5_store(ctx, a, b, c, d) ?
+  invoke md5_store(ctx, ..) ?
   bytes.write(ctx, 16, u64le, 0) ?
   at = 24
   stop = 88
-  invoke md5_zero(ctx, at, stop) ?
+  invoke md5_zero(ctx, ..) ?
   return 88
 
-fn md5_update(edit ctx:mutbytes, src:bytes) -> consumed:word
+fn md5_update(edit ctx:mutbytes, src) -> consumed:word
   let a b c d:word
   cap = ctx.len
   guard 88 <= cap
   size = src.len
   if size != 0
-    invoke md5_load(ctx, a, b, c, d) ?
+    invoke md5_load(..) ?
     bytes.read(total, ctx, 16, u64le) ?
     used = total & 63
     total +%= size
@@ -139,19 +143,19 @@ fn md5_update(edit ctx:mutbytes, src:bytes) -> consumed:word
     count = 64 -% used
     if count > size
       count = size
-      invoke md5_copy(ctx, at, src, pos, count) ?
+      invoke md5_copy(ctx, ..) ?
       goto save_count
-    invoke md5_copy(ctx, at, src, pos, count) ?
-    invoke md5_block(ctx, base, a, b, c, d) ?
+    invoke md5_copy(ctx, ..) ?
+    invoke md5_block(ctx, base, ..) ?
     full:
     count = size -% pos
     if 64 <= count
-      invoke md5_block(src, pos, a, b, c, d) ?
+      invoke md5_block(..) ?
       pos +%= 64
       goto full
     at = 24
-    invoke md5_copy(ctx, at, src, pos, count) ?
-    invoke md5_store(ctx, a, b, c, d) ?
+    invoke md5_copy(ctx, ..) ?
+    invoke md5_store(ctx, ..) ?
     save_count:
     bytes.write(ctx, 16, u64le, total) ?
   return size
@@ -164,24 +168,23 @@ fn md5_final(edit ctx digest:mutbytes) -> written:word
   guard 88 <= cap
   cap = digest.len
   guard 16 <= cap
-  invoke md5_load(ctx, a, b, c, d) ?
+  invoke md5_load(..) ?
   bytes.read(total, ctx, 16, u64le) ?
-  used = total & 63
   base = 24
-  at = base +% used
+  at = base +% (total & 63)
   bytes.store(ctx, at, 128) ?
   at +%= 1
   if at > 80
     stop = 88
-    invoke md5_zero(ctx, at, stop) ?
-    invoke md5_block(ctx, base, a, b, c, d) ?
+    invoke md5_zero(ctx, ..) ?
+    invoke md5_block(ctx, base, ..) ?
     at = 24
   stop = 80
-  invoke md5_zero(ctx, at, stop) ?
+  invoke md5_zero(ctx, ..) ?
   bits = total <<% 3
   bytes.write(ctx, 80, u64le, bits) ?
-  invoke md5_block(ctx, base, a, b, c, d) ?
-  invoke md5_store(ctx, a, b, c, d) ?
-  invoke md5_store(digest, a, b, c, d) ?
+  invoke md5_block(ctx, base, ..) ?
+  static for field in [ctx, digest]
+    invoke md5_store(field, ..) ?
   return 16
 

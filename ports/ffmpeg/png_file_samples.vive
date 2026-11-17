@@ -83,10 +83,9 @@ private fn png_file_clip_rgb(edit channel:word)
   select.eq(channel, negative, 0, channel, 0)
 
 private fn png_file_rgb16(row:bytes, edit at:word, color key:word) -> pixel:word
-  r = row.u16be[at]
-  at +%= 2
-  g = row.u16be[at]
-  at +%= 2
+  static for field in [r, g]
+    field = row.u16be[at]
+    at +%= 2
   b = row.u16be[at]
   if color == 6
     at +%= 2
@@ -124,13 +123,11 @@ private fn png_file_rgb16(row:bytes, edit at:word, color key:word) -> pixel:word
   t = v *% 6660
   gs -%= t
   bs = u *% 16525 +% y
-  png_file_clip_rgb(edit rs)?
-  png_file_clip_rgb(edit gs)?
-  png_file_clip_rgb(edit bs)?
-  rs <<%= 8
-  rs +%= gs
-  rs <<%= 8
-  rs +%= bs
+  static for field in [rs, gs, bs]
+    png_file_clip_rgb(edit field)?
+  static for field in [gs, bs]
+    rs <<%= 8
+    rs +%= field
   rs <<%= 8
   pixel = rs +% a
 

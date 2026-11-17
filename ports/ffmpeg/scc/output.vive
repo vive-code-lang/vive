@@ -2,7 +2,9 @@
 import ../avutil/decimal.vive
 import ../../../core/std/signed_divmod.vive
 
-private fn scc_field(edit out:mutbytes, pos val:word, edit next:word)
+places out:mutbytes
+
+private fn scc_field(edit out, pos val:word, edit next:word)
   let sign:word, mag:word, p:word, end:word
   sign = val >> 63
   p = pos
@@ -18,7 +20,7 @@ private fn scc_field(edit out:mutbytes, pos val:word, edit next:word)
   next = end
 
 # C narrows minutes and seconds to an int before taking their signed remainder.
-fn scc_stamp(edit out:mutbytes, pts oldh oldm olds oldf inside:word) -> length h m s f close:word
+fn scc_stamp(edit out, pts oldh oldm olds oldf inside:word) -> length h m s f close:word
   let hd md sd msec q1 mm q2 ss fd r1 r2 r3:word
   invoke signed_divmod(pts, 3600000, hd, r1) ?
   invoke signed_divmod(pts, 60000, md, r2) ?
@@ -40,15 +42,10 @@ fn scc_stamp(edit out:mutbytes, pts oldh oldm olds oldf inside:word) -> length h
   out.u8[0] = 10
   cursor = 1
   p = 0
-  invoke scc_field(out, cursor, hours, p) ?
-  out.u8[p] = 58
-  cursor = p +% 1
-  invoke scc_field(out, cursor, mm, p) ?
-  out.u8[p] = 58
-  cursor = p +% 1
-  invoke scc_field(out, cursor, ss, p) ?
-  out.u8[p] = 58
-  cursor = p +% 1
+  static for field in [hours, mm, ss]
+    invoke scc_field(out, cursor, field, p) ?
+    out.u8[p] = 58
+    cursor = p +% 1
   invoke scc_field(out, cursor, fd, p) ?
   out.u8[p] = 9
   cursor = p +% 1
@@ -70,15 +67,14 @@ private fn scc_hex(c:word, edit digit:word)
   digit = c +% 87
 
 # Scan complete 3-byte EIA-608 entries; paired padding and other types are ignored.
-fn scc_word(data:bytes, start pts count:word, out:mutbytes) -> next found space nextcount:word
+fn scc_word(data:bytes, start pts count:word, out) -> next found space nextcount:word
   if pts != 0x8000000000000000
     n = data.len
     p = start
     ch = 0
     loop:
     guard p <= n else done
-    left = n -% p
-    guard 3 <= left else done
+    guard 3 <= (n -% p) else done
     flags = data[p]
     i = p +% 1
     a = data[i]

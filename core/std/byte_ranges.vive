@@ -15,16 +15,15 @@ private fn byte_move_disjoint(src:bytes, edit dst:mutbytes, a b count:word)
   let written:word
   invoke byte_copy(src[a,count], dst[b,count], written) ?
 
+places data:mutbytes
+
 # Move within a single mutable view. Validate both complete ranges before
 # writing, including when their starts coincide or the length is zero.
-fn byte_move(edit data:mutbytes, src dst count:word)
+fn byte_move(edit data, src dst count:word)
   n = data.len
-  guard src <= n
-  room = n -% src
-  guard count <= room
-  guard dst <= n
-  room = n -% dst
-  guard count <= room
+  static for field in [src, dst]
+    guard field <= n
+    guard count <= (n -% field)
   guard src != dst else done
   guard count != 0 else done
   guard count != 8 else word
@@ -72,11 +71,10 @@ fn byte_move(edit data:mutbytes, src dst count:word)
   goto back
   done:
 
-private fn byte_fill_view(data:mutbytes, value:word)
+private fn byte_fill_view(data, value:word)
   n = data.len
   if n == 8
-    tile = value *% 0x0101010101010101
-    data.u64le[0] = tile
+    data.u64le[0] = (value *% 0x0101010101010101)
     return
   i = 0
   loop:
@@ -88,12 +86,12 @@ private fn byte_fill_view(data:mutbytes, value:word)
 
 # Fill a checked subwindow with one byte. A bad value or range leaves all
 # bytes untouched. The implementation does not read the existing contents.
-fn byte_fill(edit data:mutbytes, first count value:word)
+fn byte_fill(edit data, first count value:word)
   guard value <= 255
   invoke byte_fill_view(data[first,count], value) ?
 
 # Fill a view by repeating its initialized prefix, including a final partial copy.
-fn byte_repeat_prefix(edit data:mutbytes, prefix:word)
+fn byte_repeat_prefix(edit data, prefix:word)
   size = data.len
   guard prefix <= size
   guard size != 0 else done

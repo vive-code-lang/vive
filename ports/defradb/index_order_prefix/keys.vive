@@ -14,8 +14,7 @@ fn ordering_keys(order index:span) -> result:word ! result
   guard i < n else accepted
   a = order[i]
   b = index[i]
-  delta = a ^ b
-  guard delta == polarity else done
+  guard (a ^ b) == polarity else done
   i +%= 1
   goto loop
   accepted:

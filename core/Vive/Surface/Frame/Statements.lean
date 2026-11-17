@@ -22,7 +22,18 @@ private def operation : Compile Unit := do
   let start ← peek
   let invoke ← accept "invoke"
   let op ← wordsUntil ["("]
-  let raw ← arguments
+  let args ← arguments
+  let raw ← if invoke && args.contains ".." then do
+    let some call ← lookupCall (start.toSite.token op) | problem start s!"unknown signature for {op}"
+    let formals := call.frame.formals
+    unless call.frame.entry.length == formals.length do problem start "forward named places from an expanded frame"
+    let (before,rest) := args.span (· != "..")
+    let after := rest.drop 1
+    unless !after.contains ".." && before.length+after.length ≤ formals.length do
+      problem start "expected one forwarded argument range within the call frame"
+    let forwarded := (formals.drop before.length).take (formals.length-before.length-after.length)
+    pure (before ++ forwarded.map (·.name) ++ after)
+    else pure args
   let words := if invoke then "call" :: op :: raw else op :: raw
   let targets := Source.Targets.indices words
   let mut out := #[]
@@ -155,6 +166,16 @@ private def logicalExit (t : Token) (exits : LogicalExits) : Compile Unit := do
       let ty := (← placeType n).getD "word"
       if ty != "word" then
         let term := match e with | .propagate _ v => v | v => v
+        if let .unary op _ := term then
+          if op.text == "&" then
+            if destinations.length == 1 then
+              expressionTo n term
+              staged := staged.push (n,n)
+            else
+              let tmp ← freshSlot ty
+              expressionTo tmp term
+              staged := staged.push (n,tmp)
+            continue
         if let .call callee _ := term then
           if (← lookupCall callee).isSome then
             if destinations.length == 1 then
@@ -250,8 +271,9 @@ mutual
       let n ← name; discard take
       if logical.any (fun l => l.readOnly.contains n.text) then problem n "assignment requires an edit parameter"
       let inferred := logical.isSome && !(← get).types.contains (← resolve n.text)
-      let dst ← if next == ":=" || inferred then declare n "word" else resolve n.text
-      expressionInto dst
+      let e ← syntaxP Surface.expression
+      let dst ← if next == ":=" || inferred then declare n (← bindingType e) else resolve n.text
+      expressionTo dst e
       expect ";"
     else if logical.isSome && next == "." && (← peekAt 3).text == "=" then
       discard take; discard take

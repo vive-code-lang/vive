@@ -3,17 +3,18 @@
 import ../../../core/std/ascii_prefix.vive
 import ../subtitles/scan.vive
 
+places src:bytes
+places max pos:word
+
 # scanf stores %u through a native unsigned long into a 32-bit int here.
-private fn clock_field(src:bytes, edit pos:word, max continues:word, edit state value:word)
+private fn clock_field(src, edit pos, max continues:word, edit state value:word)
   subtitle_scan_decimal(src, edit pos, 0, max, continues, edit state, edit value)?
   value = (value & 0xffffffff ^ 0x80000000) -% 0x80000000
 
-private fn realtext_fields(src:bytes, max fields fraction:word, edit state stamp:word)
+private fn realtext_fields(src, max fields fraction:word, edit state stamp:word)
   remaining = fields
-  pos = 0
-  value = 0
-  total = 0
-  cs = 0
+  static for field in [pos, value, total, cs]
+    field = 0
   field:
   select.eq(following, remaining, 1, fraction, 1)
   clock_field(src, edit pos, max, following, edit state, edit value)?
@@ -24,25 +25,25 @@ private fn realtext_fields(src:bytes, max fields fraction:word, edit state stamp
     goto field
   if fraction != 0
     subtitle_scan_literal(src, edit pos, 46)?
-    invoke clock_field(src, pos, max, 0, state, cs) ?
+    invoke clock_field(.., 0, state, cs) ?
   total *%= 100
   stamp = total +% cs
 
 # Try the same formats in the same order as the original. Conversions in a
 # failed longer format can change errno before a shorter timestamp matches.
-fn realtext_clock(src:bytes, max:word) -> stamp effect:word
+fn realtext_clock(src, max) -> stamp effect:word
   let next signed large:word
   state = 0
   value = 0
-  invoke realtext_fields(src, max, 3, 1, state, value) -> done, three
+  invoke realtext_fields(.., 3, 1, state, value) -> done, three
   three:
-  invoke realtext_fields(src, max, 3, 0, state, value) -> done, two_fraction
+  invoke realtext_fields(.., 3, 0, state, value) -> done, two_fraction
   two_fraction:
-  invoke realtext_fields(src, max, 2, 1, state, value) -> done, two
+  invoke realtext_fields(.., 2, 1, state, value) -> done, two
   two:
-  invoke realtext_fields(src, max, 2, 0, state, value) -> done, one
+  invoke realtext_fields(.., 2, 0, state, value) -> done, one
   one:
-  invoke realtext_fields(src, max, 1, 1, state, value) -> done, fallback
+  invoke realtext_fields(.., 1, 1, state, value) -> done, fallback
   fallback:
   invoke ascii_signed(src, 0, 10, next, signed, large) ?
   value = signed *% 100
@@ -54,16 +55,13 @@ fn realtext_clock(src:bytes, max:word) -> stamp effect:word
 
 # SubViewer's %n includes the whitespace and sign consumed by the fractional
 # field. The native reader accepts only one, two or three consumed bytes.
-private fn subviewer_clock_part(src:bytes, edit pos:word, max follows:word, edit state millis width:word)
-  h = 0
-  m = 0
-  s = 0
-  ms = 0
-  invoke clock_field(src, pos, max, 1, state, h) ?
-  subtitle_scan_literal(src, edit pos, 58)?
-  invoke clock_field(src, pos, max, 1, state, m) ?
-  subtitle_scan_literal(src, edit pos, 58)?
-  invoke clock_field(src, pos, max, 1, state, s) ?
+private fn subviewer_clock_part(src, edit pos, max follows:word, edit state millis width:word)
+  static for field in [h, m, s, ms]
+    field = 0
+  static for field in [h, m]
+    invoke clock_field(.., 1, state, field) ?
+    subtitle_scan_literal(src, edit pos, 58)?
+  invoke clock_field(.., 1, state, s) ?
   subtitle_scan_literal(src, edit pos, 46)?
   at = pos
   clock_field(src, edit pos, max, follows, edit state, edit ms)?
@@ -74,23 +72,22 @@ private fn subviewer_clock_part(src:bytes, edit pos:word, max follows:word, edit
   ms *%= factor
   millis +%= ms
 
-private fn subviewer_pair(src:bytes, edit pos:word, max follows:word, edit state begin end a b:word)
-  invoke subviewer_clock_part(src, pos, max, 1, state, begin, a) ?
+private fn subviewer_pair(src, edit pos, max follows:word, edit state begin end a b:word)
+  invoke subviewer_clock_part(.., 1, state, begin, a) ?
   subtitle_scan_literal(src, edit pos, 44)?
   subviewer_clock_part(src, edit pos, max, follows, edit state, edit end, edit b)?
 
-fn subviewer_event_clock(src:bytes, max:word) -> pts duration matched effect:word
+fn subviewer_event_clock(src, max) -> pts duration matched effect:word
   pos = 0
   begin = 0
   end = 0
   a = 0
   b = 0
   state = 0
-  invoke subviewer_pair(src, pos, max, 0, state, begin, end, a, b) else miss
+  invoke subviewer_pair(src, pos, max, 0, ..) else miss
   guard a <= 3 else miss
   guard b <= 3 else miss
-  delta = end -% begin & 0xffffffff ^ 0x80000000
-  duration = delta -% 0x80000000
+  duration = (end -% begin & 0xffffffff ^ 0x80000000) -% 0x80000000
   pts = begin
   matched = 1
   goto done
@@ -101,7 +98,7 @@ fn subviewer_event_clock(src:bytes, max:word) -> pts duration matched effect:wor
   done:
   effect = state
 
-fn subviewer_detect(src:bytes, max:word) -> score effect:word
+fn subviewer_detect(src, max) -> score effect:word
   state = 0
   pos = 0
   bytes.read(c, src, 0, u24be) else tagged
@@ -112,7 +109,7 @@ fn subviewer_detect(src:bytes, max:word) -> score effect:word
   end = 0
   a = 0
   b = 0
-  invoke subviewer_pair(src, pos, max, 1, state, begin, end, a, b) else information
+  invoke subviewer_pair(src, pos, max, 1, ..) else information
   bytes.load(c, src, pos) else information
   guard 0 < c else information
   score = 50
@@ -129,7 +126,7 @@ fn subviewer_detect(src:bytes, max:word) -> score effect:word
   effect = state
 
 # The native text reader already decoded the input's BOM and byte encoding.
-fn realtext_detect(src:bytes) -> score:word
+fn realtext_detect(src) -> score:word
   match = 0
   invoke ascii_prefix(src, 0, "<window", 1, match) ?
   select.eq(score, match, 1, 50, 0)

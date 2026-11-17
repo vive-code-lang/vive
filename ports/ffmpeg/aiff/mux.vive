@@ -1,16 +1,17 @@
 import container.vive
 import metadata.vive
 
-private fn aiff_copy(dst:mutbytes, at:word, src:bytes)
+places dst:mutbytes
+
+private fn aiff_copy(dst, at:word, src:bytes)
   n = src.len
   i = 0
   while i != n
     b = src[i]
-    pos = at +% i
-    dst[pos] = b
+    dst[at +% i] = b
     i +%= 1
 
-fn aiff_metadata(edit dst:mutbytes, which:word, src:bytes) -> written:word
+fn aiff_metadata(edit dst, which:word, src:bytes) -> written:word
   let tag stored:word
   n = src.len
   guard n <= 0xfffffffe
@@ -29,7 +30,7 @@ fn aiff_metadata(edit dst:mutbytes, which:word, src:bytes) -> written:word
 
 # Known sizes produce seekable file bytes. Unknown sizes reproduce FFmpeg's
 # zero FORM/COMM/SSND placeholders on a nonseekable output.
-fn aiff_header(edit dst:mutbytes, tags:bytes, codec channels rate preferred source_layout payload known:word) -> written:word
+fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout payload known:word) -> written:word
   let bits align field:word
   bits, align, tag = aiff_pcm(codec, channels)?
   guard preferred != 0 else valid_tag
@@ -71,8 +72,7 @@ fn aiff_header(edit dst:mutbytes, tags:bytes, codec channels rate preferred sour
   lengths:
   cap = dst.len
   guard header <= cap
-  pad = payload & 1
-  form = header +% payload +% pad -% 8
+  form = header +% payload +% (payload & 1) -% 8
   guard form <= 0xffffffff
   sound = payload +% 8
   if known != 1
@@ -96,10 +96,9 @@ fn aiff_header(edit dst:mutbytes, tags:bytes, codec channels rate preferred sour
     dst.u32be[pos] = 0x4348414e
     pos +%= 4
     dst.u32be[pos] = 12
-    pos +%= 4
-    dst.u32be[pos] = layout
-    pos +%= 4
-    dst.u32be[pos] = mask
+    static for field in [layout, mask]
+      pos +%= 4
+      dst.u32be[pos] = field
     pos +%= 4
     dst.u32be[pos] = 0
     pos +%= 4

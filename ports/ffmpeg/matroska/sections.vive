@@ -3,13 +3,13 @@
 # chapter reader. See ../upstream/licenses/COPYING.LGPLv2.1.
 import ebml.vive
 
+places src:bytes
+
 # Return a requested child and next cursor. An absent child returns a zero
 # body/end. All borrowed regions have already been bounded by their parent.
-fn mkv_child(src:bytes, edit cursor:word, limit wanted:word) -> next body stop:word
-  id = 0
-  a = 0
-  b = 0
-  open = 0
+fn mkv_child(src, edit cursor:word, limit wanted:word) -> next body stop:word
+  static for field in [id, a, b, open]
+    field = 0
   scan:
   if cursor != limit
     ebml_element(src, cursor, limit, edit id, edit a, edit b, edit open)?
@@ -24,16 +24,13 @@ fn mkv_child(src:bytes, edit cursor:word, limit wanted:word) -> next body stop:w
 # Find the next indexed section at or beyond the cursor. Validate both the
 # segment-relative seek position and the actual element ID there. No packet
 # body is scanned while discovering header metadata.
-private fn mkv_indexed_section(src:bytes, base limit media cursor wanted:word) -> body stop:word
+private fn mkv_indexed_section(src, base limit media cursor wanted:word) -> body stop:word
   let end after a b:word
   heads = base
   zero = 0
   best = limit
-  saved = 0
-  bound = 0
-  id = 0
-  position = 0
-  open = 0
+  static for field in [saved, bound, id, position, open]
+    field = 0
   tag = 0x114d9b74
   next_head:
   after, item, end = mkv_child(src, edit heads, media, tag)?
@@ -81,13 +78,10 @@ private fn mkv_indexed_section(src:bytes, base limit media cursor wanted:word) -
 
 # Matroska takes ordinary metadata before the first Cluster. A file may also
 # name a later section in SeekHead. A pipe cannot seek to that section.
-fn mkv_segment_section(src:bytes, edit cursor:word, media seekable wanted:word) -> next body end:word
+fn mkv_segment_section(src, edit cursor:word, media seekable wanted:word) -> next body end:word
   n = src.len
-  at = 0
-  tag = 0
-  base = 0
-  limit = 0
-  open = 0
+  static for field in [at, tag, base, limit, open]
+    field = 0
   ebml_element(src, at, n, edit tag, edit base, edit limit, edit open)?
   guard tag == 0x1a45dfa3
   at = limit

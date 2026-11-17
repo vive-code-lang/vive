@@ -1,6 +1,8 @@
 import tables.vive
 
-fn mov_tfhd(src:bytes, default_duration default_size default_flags:word) -> track base_kind base duration size flags:word
+places src:bytes
+
+fn mov_tfhd(src, default_duration default_size default_flags:word) -> track base_kind base duration size flags:word
   mask = src.u32be[0]
   bit = mask & 0xfffcffc4
   guard bit == 0
@@ -60,7 +62,7 @@ surface {
 }
 end
 
-fn mov_trun(src:bytes) -> mask count offset first_flags start width:word
+fn mov_trun(src) -> mask count offset first_flags start width:word
   f = src.u32be[0]
   b = f & 0xfefff0fa
   guard b == 0
@@ -97,7 +99,7 @@ fn mov_trun(src:bytes) -> mask count offset first_flags start width:word
   start = pos
   width = stride
 
-fn mov_fragment_sample(src:bytes, mask pos default_duration default_size default_flags:word) -> duration size flags cts:word
+fn mov_fragment_sample(src, mask pos default_duration default_size default_flags:word) -> duration size flags cts:word
   at = pos
   d = default_duration
   n = default_size
@@ -181,8 +183,7 @@ fn mov_fragment_step(position size dts duration cts flags:word) -> next_pos next
   next_pos = position +% size
   next_dts = dts +% duration
   pts = dts +% cts
-  depend = flags & 0x1010000
-  if depend == 0
+  if (flags & 0x1010000) == 0
     key = 1
     return
   key = 0

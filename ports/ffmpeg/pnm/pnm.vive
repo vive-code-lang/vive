@@ -32,7 +32,11 @@ fn pnm_layout(kind width height limit:word, edit size:word)
   guard row <= room
   size = row *% height
 
-private fn pnm_number(src:bytes, edit pos value:word)
+places src:bytes
+places dst:mutbytes
+places pos:word
+
+private fn pnm_number(src, edit pos value:word)
   start = 0
   stop = 0
   next = 0
@@ -40,11 +44,9 @@ private fn pnm_number(src:bytes, edit pos value:word)
   pnm_uint(src, start, stop, edit value)?
   pos = next
 
-fn pnm_info(src:bytes) -> kind width height maxval raster pixel_bytes:word
-  pos = 0
-  start = 0
-  stop = 0
-  next = 0
+fn pnm_info(src) -> kind width height maxval raster pixel_bytes:word
+  static for field in [pos, start, stop, next]
+    field = 0
   byte = src[pos]
   guard byte == 80
   pnm_token(src, pos, edit start, edit stop, edit next)?
@@ -57,8 +59,8 @@ fn pnm_info(src:bytes) -> kind width height maxval raster pixel_bytes:word
   pos = next
   w = 0
   h = 0
-  pnm_number(src, edit pos, edit w)?
-  pnm_number(src, edit pos, edit h)?
+  static for field in [w, h]
+    pnm_number(src, edit pos, edit field)?
   limit = 1
   guard k != 1 else dimensions
   guard k != 4 else dimensions
@@ -83,21 +85,18 @@ fn pnm_info(src:bytes) -> kind width height maxval raster pixel_bytes:word
   raster = pos
   pixel_bytes = size
 
-fn pnm_copy(src:bytes, edit pos:word, dst:mutbytes, edit out:word, n:word)
+fn pnm_copy(src, edit pos, dst, edit out:word, n:word)
   i = 0
   while i < n
     byte = src[pos]
     dst[out] = byte
-    pos +%= 1
-    out +%= 1
-    i +%= 1
+    static for field in [pos, out, i]
+      field +%= 1
 
 # Plain PBM permits adjacent digits. Its final byte on every row has zero padding.
-private fn pnm_plain_bitmap(src:bytes, pos:word, dst:mutbytes, width height:word)
-  start = pos
-  stop = pos
-  following = pos
-  following_next = pos
+private fn pnm_plain_bitmap(src, pos, dst, width height:word)
+  static for field in [start, stop, following, following_next]
+    field = pos
   y = 0
   out = 0
   while y < height
@@ -129,7 +128,7 @@ private fn pnm_plain_bitmap(src:bytes, pos:word, dst:mutbytes, width height:word
 
 # Plain PGM/PPM normalize by the exact ratio. For raw samples FFmpeg uses a
 # rounded fixed-point factor. Keeping the two rules distinguishes midpoints.
-fn pnm_samples(src:bytes, edit pos:word, dst:mutbytes, kind limit size check_binary:word)
+fn pnm_samples(src, edit pos, dst, kind limit size check_binary:word)
   out = 0
   peak = 255
   shift = 7
@@ -177,7 +176,7 @@ fn pnm_samples(src:bytes, edit pos:word, dst:mutbytes, kind limit size check_bin
     out +%= precision
     goto next
 
-fn pnm_decode(src:bytes, edit dst:mutbytes) -> written:word
+fn pnm_decode(src, edit dst) -> written:word
   let kind width height limit raster size:word
   kind, width, height, limit, raster, size = pnm_info(src)?
   capacity = dst.len
@@ -195,7 +194,7 @@ fn pnm_decode(src:bytes, edit dst:mutbytes) -> written:word
   written = size
 
 # The stock encoders emit P4, P5 or P6, at the full native sample precision.
-fn pnm_encode(src:bytes, edit dst:mutbytes, kind width height bits:word) -> written:word
+fn pnm_encode(src, edit dst, kind width height bits:word) -> written:word
   if kind == 4
     guard bits == 1
     limit = 1
@@ -215,8 +214,7 @@ fn pnm_encode(src:bytes, edit dst:mutbytes, kind width height bits:word) -> writ
   pos = 0
   dst[pos] = 80
   pos = 1
-  digit = kind +% 48
-  dst[pos] = digit
+  dst[pos] = (kind +% 48)
   pos = 2
   dst[pos] = 10
   pos = 3
@@ -232,8 +230,7 @@ fn pnm_encode(src:bytes, edit dst:mutbytes, kind width height bits:word) -> writ
     pos +%= 1
   cap = dst.len
   guard pos <= cap
-  remaining = cap -% pos
-  guard size <= remaining
+  guard size <= (cap -% pos)
   start = 0
   pnm_copy(src, edit start, dst, edit pos, size)?
   written = pos

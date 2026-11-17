@@ -7,10 +7,8 @@ import ../opus/packet.vive
 private fn ogg_registered_codec(src:bytes) -> kind channels rate bits:word
   let bound count skip gain:word
   n = src.len
-  ch = 0
-  hz = 0
-  bps = 0
-  type = 0
+  static for field in [ch, hz, bps, type]
+    field = 0
   guard 4 <= n else output
   tag = src.u32be[0]
   if tag != 0x7f464c41
@@ -110,10 +108,8 @@ fn ogg_register(page:bytes, table:mutbytes, rows serial mode wanted best:word) -
         index +%= 1
       i +%= 1
       goto scan
-    kind = 0
-    ch = 0
-    hz = 0
-    bps = 0
+    static for field in [kind, ch, hz, bps]
+      field = 0
     new_rows = rows
     goto output
   guard rows < slots
@@ -128,10 +124,8 @@ fn ogg_register(page:bytes, table:mutbytes, rows serial mode wanted best:word) -
   invoke ogg_registered_codec(page[head,len], kind, ch, hz, bps) ?
   goto select
   unidentified:
-  kind = 0
-  ch = 0
-  hz = 0
-  bps = 0
+  static for field in [kind, ch, hz, bps]
+    field = 0
   select:
   if mode == 2
     guard wanted == rows -> selected, store

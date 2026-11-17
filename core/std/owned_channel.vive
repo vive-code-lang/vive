@@ -11,14 +11,17 @@ private foreign trusted threadsafe nounwind proc channel_offer_raw c vv_owned_ch
 private foreign trusted threadsafe nounwind proc channel_end_send_raw c vv_owned_channel_end_send in id:word ok = err =
 private foreign trusted threadsafe nounwind proc channel_end_receive_raw c vv_owned_channel_end_receive in id:word ok = err =
 
-fn buffer_channel<T>() -> tx:BufferSender<T>, rx:BufferReceiver<T>
+places tx:BufferSender<T>
+places wait:word
+
+fn buffer_channel<T>() -> tx, rx:BufferReceiver<T>
   let id:word
   invoke channel_new_raw(id) ?
   other = id
   pack(tx, id)
   pack(rx, other)
 
-fn buffer_send<T>(edit tx:BufferSender<T>, take data:buffer<T>, wait:word) ! data
+fn buffer_send<T>(edit tx, take data:buffer<T>, wait) ! data
   let id:word
   unpack(tx, id)
   invoke channel_send_raw(id, data, wait) else refused
@@ -41,7 +44,7 @@ refused:
 }
 end
 
-fn buffer_sender_close<T>(take tx:BufferSender<T>) ! tx
+fn buffer_sender_close<T>(take tx) ! tx
   let id:word
   unpack(tx, id)
   invoke channel_end_send_raw(id) else refused
@@ -76,7 +79,7 @@ fn wire_open<P>() -> tx:WireSender<P>, rx:WireReceiver<P>
   pack(tx, id)
   pack(rx, other)
 
-fn wire_send<Tag,Element,Tail>(take tx:WireSender<WireStep<Tag,Element,Tail>>, take data:buffer<Element>, wait:word) -> next:WireSender<Tail> ! tx data
+fn wire_send<Tag,Element,Tail>(take tx:WireSender<WireStep<Tag,Element,Tail>>, take data:buffer<Element>, wait) -> next:WireSender<Tail> ! tx data
   let id:word
   unpack(tx, id)
   invoke channel_send_raw(id, data, wait) else refused
@@ -86,7 +89,7 @@ fn wire_send<Tag,Element,Tail>(take tx:WireSender<WireStep<Tag,Element,Tail>>, t
   pack(tx, id)
   fail
 
-fn wire_receive<Tag,Element,Tail>(take rx:WireReceiver<WireStep<Tag,Element,Tail>>, wait:word) -> next:WireReceiver<Tail>, data:buffer<Element> ! rx
+fn wire_receive<Tag,Element,Tail>(take rx:WireReceiver<WireStep<Tag,Element,Tail>>, wait) -> next:WireReceiver<Tail>, data:buffer<Element> ! rx
   let id:word
   unpack(rx, id)
   invoke channel_receive_raw(id, data, wait) else refused
@@ -96,7 +99,7 @@ fn wire_receive<Tag,Element,Tail>(take rx:WireReceiver<WireStep<Tag,Element,Tail
   pack(rx, id)
   fail
 
-fn wire_left<L,R>(take tx:WireSender<WireChoice<L,R>>, wait:word) -> next:WireSender<L> ! tx
+fn wire_left<L,R>(take tx:WireSender<WireChoice<L,R>>, wait) -> next:WireSender<L> ! tx
   let id:word
   unpack(tx, id)
   right = 0
@@ -107,7 +110,7 @@ fn wire_left<L,R>(take tx:WireSender<WireChoice<L,R>>, wait:word) -> next:WireSe
   pack(tx, id)
   fail
 
-fn wire_right<L,R>(take tx:WireSender<WireChoice<L,R>>, wait:word) -> next:WireSender<R> ! tx
+fn wire_right<L,R>(take tx:WireSender<WireChoice<L,R>>, wait) -> next:WireSender<R> ! tx
   let id:word
   unpack(tx, id)
   right = 1
@@ -119,7 +122,7 @@ fn wire_right<L,R>(take tx:WireSender<WireChoice<L,R>>, wait:word) -> next:WireS
   fail
 
 # Refusal leaves the unselected receiver live. Only a received label can produce an offer.
-fn wire_offer<L,R>(take rx:WireReceiver<WireChoice<L,R>>, wait:word) -> offered:WireOffered<L,R> ! rx
+fn wire_offer<L,R>(take rx:WireReceiver<WireChoice<L,R>>, wait) -> offered:WireOffered<L,R> ! rx
   let id right:word
   unpack(rx, id)
   invoke channel_offer_raw(id, right, wait) else refused

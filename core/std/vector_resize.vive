@@ -3,7 +3,9 @@ import owned_vector.vive
 # The producer runs in the caller. Reserve before requesting its first value.
 private record VectorResize<T> vec:Vector<T> remaining:word
 
-fn vector_resize_with<T>(take vec:Vector<T>, edit target:word) -> edit:VectorResize<T>, remaining:word ! vec
+places edit:VectorResize<T>
+
+fn vector_resize_with<T>(take vec:Vector<T>, edit target:word) -> edit, remaining:word ! vec
   let len:word, need:word
   buffer.len(len, vec)
   if len < target
@@ -23,7 +25,7 @@ fn vector_resize_with<T>(take vec:Vector<T>, edit target:word) -> edit:VectorRes
 
 # A full edit returns the offered owner unchanged. Each accepted value is
 # already part of the vector if the caller stops producing on the next step.
-fn vector_resize_put<T>(edit edit:VectorResize<T>, take item:T) -> remaining:word ! item
+fn vector_resize_put<T>(edit edit, take item:T) -> remaining:word ! item
   let vec:Vector<T>, need:word
   unpack(edit, vec, need)
   guard need == 0 -> refused, append
@@ -37,6 +39,6 @@ fn vector_resize_put<T>(edit edit:VectorResize<T>, take item:T) -> remaining:wor
   pack(edit, vec, need)
   fail
 
-fn vector_resize_finish<T>(take edit:VectorResize<T>) -> vec:Vector<T> ! vec
+fn vector_resize_finish<T>(take edit) -> vec:Vector<T> ! vec
   let need:word
   unpack(edit, vec, need)

@@ -7,8 +7,7 @@ fn wv_median_at(state:mutbytes, channel index increase:word) -> threshold:word
   raw = state.u32le[off]
   width = raw >> 4
   shift = 7 -% index
-  divisor = 1 <<% shift
-  change = raw +% divisor
+  change = raw +% (1 <<% shift)
   if increase == 0
     change = change -% 2 & 0xffffffff
     change >>%= shift

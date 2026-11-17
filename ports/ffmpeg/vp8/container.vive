@@ -24,8 +24,7 @@ fn vp8_header(src:bytes) -> key version display width height control size:word
   h = 0
   at = 3
   extent:
-  n = at +% part
-  guard n < cap
+  guard (at +% part) < cap
   key = type ^ 1
   version = ver
   display = show
@@ -59,10 +58,9 @@ fn vp8_partitions(src:bytes, dst:mutbytes, start count:word) -> wrote:word
     goto write
   size = left
   write:
-  dst.u32le[out] = data
-  out +%= 4
-  dst.u32le[out] = size
-  out +%= 4
+  static for field in [data, size]
+    dst.u32le[out] = field
+    out +%= 4
   data +%= size
   guard i >= count else next
   wrote = out

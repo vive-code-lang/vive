@@ -51,8 +51,7 @@ private fn vp8_edges(img:bytes, edge:mutbytes, stride x y dim:word)
   u = x +% n
   guard dim == 4 else normal
   guard n >= 4 else normal
-  v = x & 15
-  guard v == 12 else normal
+  guard (x & 15) == 12 else normal
   row = y & 0xfffffffffffffff0
   guard row != 0 else missing_top
   row -%= 1
@@ -62,8 +61,7 @@ private fn vp8_edges(img:bytes, edge:mutbytes, stride x y dim:word)
   at = row *% stride +% u
   value = img[at]
   save_top:
-  index = n +% 16
-  edge[index] = value
+  edge[n +% 16] = value
   n +%= 1
   guard n >= limit else top
   if dim == 4
@@ -147,8 +145,7 @@ fn vp8_prediction(edit img edge:mutbytes, stride x y dim mode:word)
   middle <<%= 1
   v = v +% middle +% 2 >> 2
   write:
-  offset = plane +% px
-  img[offset] = v
+  img[plane +% px] = v
   px +%= 1
   guard px >= dim else column
   py +%= 1

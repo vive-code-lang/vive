@@ -22,8 +22,7 @@ fn mp3_prepare(packet previous:bytes, edit side main following:mutbytes) -> leng
 fn mp3_read_granule(main row previous:bytes, edit factors work out:mutbytes, edit start:word, lsf intensity:word) -> end preflag terms:word
   let pos pre used coded:word
   part = row.u16le[0]
-  room = 0xffffffffffffffff -% start
-  guard part <= room
+  guard part <= (0xffffffffffffffff -% start)
   stop = start +% part
   sf = row.u16le[6]
   block = row[8]
@@ -52,22 +51,18 @@ fn mp3_entropy_rows(packet main:bytes, edit side first second work staged out:mu
   n = side.len
   guard need <= n
   need = channels *% 40
-  n = first.len
-  guard need <= n
-  n = second.len
-  guard need <= n
+  static for field in [first, second]
+    n = field.len
+    guard need <= n
   n = work.len
   guard 1152 <= n
   need = count *% 1152
-  n = staged.len
-  guard need <= n
-  n = out.len
-  guard need <= n
+  static for field in [staged, out]
+    n = field.len
+    guard need <= n
   gap = missing <<% 3
-  grp = 0
-  row = 0
-  bits = 0
-  skipped = 0
+  static for field in [grp, row, bits, skipped]
+    field = 0
   granule:
   skip = bits < gap
   ch = 0
@@ -88,12 +83,11 @@ fn mp3_entropy_rows(packet main:bytes, edit side first second work staged out:mu
   intensity = modeExt & 1
   select.eq(intensity, ch, 1, intensity, 0)
   if grp == 0
-    invoke mp3_read_granule(main, side[at,32], second[bank,40], first[bank,40], work, staged[dest,1152], pos, lsf, intensity, term, pre, words) ?
+    invoke mp3_read_granule(main, side[at,32], second[bank,40], first[bank,40], work, staged[dest,1152], pos, .., term, pre, words) ?
     goto remember
-  invoke mp3_read_granule(main, side[at,32], first[bank,40], second[bank,40], work, staged[dest,1152], pos, lsf, intensity, term, pre, words) ?
+  invoke mp3_read_granule(main, side[at,32], first[bank,40], second[bank,40], work, staged[dest,1152], pos, .., term, pre, words) ?
   remember:
-  bit = at +% 16
-  side[bit] = pre
+  side[at +% 16] = pre
   drop pre, words, term
   advance:
   bits +%= part

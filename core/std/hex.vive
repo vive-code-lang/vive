@@ -5,15 +5,12 @@ import ascii.vive
 # decoded bytes remain written. An odd length or a short destination writes none.
 fn hex_decode(text:bytes, dst:mutbytes) -> count:word
   n = text.len
-  odd = n & 1
-  guard odd == 0
+  guard (n & 1) == 0
   size = n >> 1
   cap = dst.len
   guard size <= cap
-  i = 0
-  pos = 0
-  hi = 0
-  lo = 0
+  static for field in [i, pos, hi, lo]
+    field = 0
   while pos != size
     c = text[i]
     invoke ascii_radix_digit(c, hi) ?

@@ -45,34 +45,36 @@ fn allrgb_paint(frame:word)
   goto next
   done:
 
-fn allrgb_uninit(ctx:word)
+places frame:AllRgbFrame
+places ctx result:word
+
+fn allrgb_uninit(ctx)
   invoke drop_cache(ctx) ?
   invoke drop_lut(ctx) ?
 
-private fn cache(take frame:AllRgbFrame, ctx:word)
+private fn cache(take frame, ctx)
   let raw:word
   unpack(frame, raw)
   invoke store_cache(ctx, raw) ?
 
-private fn emit(take frame:AllRgbFrame, ctx:word) -> result:word
+private fn emit(take frame, ctx) -> result
   let raw:word
   unpack(frame, raw)
   invoke send_frame(ctx, raw, result) ?
 
-private fn discard(take frame:AllRgbFrame)
+private fn discard(take frame)
   let raw:word
   unpack(frame, raw)
   invoke release_frame(raw) either
 
 # Stamp before painting a fresh frame. Advance both counters before transferring it,
 # including when the downstream queue returns a negative AVERROR.
-private fn deliver(take frame:AllRgbFrame, raw ctx pts count once key_flag interlaced picture bug:word) -> result:word
+private fn deliver(take frame, raw ctx pts count once key_flag interlaced picture bug:word) -> result
   let old:word
   invoke flags(raw, old) else cleanup
   value = old | key_flag
   drop(old)
-  clear = interlaced ^ 0xffffffff
-  value &= clear
+  value &= interlaced ^ 0xffffffff
   invoke stamp(ctx, raw, pts, 1, value, picture) else cleanup
   if once == 0
     invoke fill_frame(ctx, raw) else cleanup
@@ -83,13 +85,13 @@ private fn deliver(take frame:AllRgbFrame, raw ctx pts count once key_flag inter
     goto transfer
   invoke advance_limit(ctx, next_count) else cleanup
   transfer:
-  invoke emit(frame, ctx, result) ?
+  invoke emit(..) ?
   return
   cleanup:
   invoke discard(frame) either
   result = bug
 
-fn allrgb_activate(ctx pts count duration num den once reset cached idle nomem eof key_flag interlaced picture bug:word) -> result:word
+fn allrgb_activate(ctx pts count duration num den once reset cached idle nomem eof key_flag interlaced picture bug:word) -> result
   let want micros raw fresh:word, frame acquired:AllRgbFrame
   invoke wanted(ctx, want) ?
   if want != 0
@@ -126,7 +128,7 @@ fn allrgb_activate(ctx pts count duration num den once reset cached idle nomem e
     acquired_frame:
     token = raw
     pack(frame, token)
-    invoke deliver(frame, raw, ctx, pts, count, once, key_flag, interlaced, picture, bug, result) ?
+    invoke deliver(..) ?
     return
   return idle
   exhausted:

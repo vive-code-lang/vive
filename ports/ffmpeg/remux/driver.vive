@@ -1,7 +1,10 @@
 import mux.vive
 
+places input:RemuxInput
+places audio video:word
+
 # Audio mode: 0 omit, 1 optional, 2 required. Keep the first input index of each type.
-private fn select_streams(edit input:RemuxInput, mode:word) -> video audio:word
+private fn select_streams(edit input, mode:word) -> video audio
   let count kind:word
   guard mode <= 2
   count = remux_count(edit input)?
@@ -28,7 +31,7 @@ private fn select_streams(edit input:RemuxInput, mode:word) -> video audio:word
   audio = a
 
 # Output stream order follows the mapping request, even if audio appears first in the input.
-private fn configure(edit input:RemuxInput, video audio:word) -> config:RemuxConfig, video_out audio_out:word
+private fn configure(edit input, video audio) -> config:RemuxConfig, video_out audio_out:word
   let setup:RemuxConfig, v:word
   invoke remux_new(setup) ?
   invoke remux_add(input, setup, video, v) else cleanup
@@ -45,19 +48,17 @@ private fn configure(edit input:RemuxInput, video audio:word) -> config:RemuxCon
   invoke remux_abort_setup(setup) either
   fail
 
-private fn copy_packets(edit input:RemuxInput, edit writer:RemuxWriter, video audio video_out audio_out copyinkf:word) -> count:word
+private fn copy_packets(edit input, edit writer:RemuxWriter, video audio video_out audio_out copyinkf:word) -> count:word
   let shell:RemuxShell, pending:RemuxPending, mapped:RemuxMapped, index key why:word
   invoke remux_packet(shell) ?
   n = 0
   # Each output stream independently waits for a key packet unless -copyinkf allows startup.
   video_started = copyinkf
   audio_started = copyinkf
-  video_next = 0x8000000000000000
-  audio_next = 0x8000000000000000
-  video_last = 0x8000000000000000
-  audio_last = 0x8000000000000000
+  static for field in [video_next, audio_next, video_last, audio_last]
+    field = 0x8000000000000000
   read:
-  invoke remux_read(input, shell, pending, index, key, why) -> packet, stopped
+  invoke remux_read(..) -> packet, stopped
   packet:
   if index != video
     guard audio != 0xffffffffffffffff else skip
@@ -79,11 +80,11 @@ private fn copy_packets(edit input:RemuxInput, edit writer:RemuxWriter, video au
   dest = audio_out
   map:
   drop(key)
-  invoke remux_map(pending, writer, dest, mapped) else abandon
+  invoke remux_map(..) else abandon
   if index == video
-    invoke remux_write(mapped, input, writer, shell, video_last) else failed
+    invoke remux_write(.., video_last) else failed
     goto written
-  invoke remux_write(mapped, input, writer, shell, audio_last) else failed
+  invoke remux_write(.., audio_last) else failed
   written:
   drop(index)
   n +%= 1
@@ -91,12 +92,12 @@ private fn copy_packets(edit input:RemuxInput, edit writer:RemuxWriter, video au
   skip:
   drop(index)
   drop(key)
-  invoke remux_discard(pending, input, shell) -> read, failed
+  invoke remux_discard(..) -> read, failed
   timing_failed:
   drop(key)
   abandon:
   drop(index)
-  invoke remux_discard(pending, input, shell) -> failed, failed
+  invoke remux_discard(..) -> failed, failed
   stopped:
   if why == 1
     drop(why)
@@ -115,10 +116,10 @@ fn remux(audio_mode copyinkf:word) -> packets:word
   guard audio_mode <= 2
   guard copyinkf <= 1
   invoke remux_open(input) ?
-  invoke select_streams(input, audio_mode, video, audio) else close_input
-  invoke configure(input, video, audio, config, video_out, audio_out) else close_input
-  invoke remux_header(config, writer) else close_config
-  invoke copy_packets(input, writer, video, audio, video_out, audio_out, copyinkf, n) -> copied, interrupted
+  invoke select_streams(input, audio_mode, ..) else close_input
+  invoke configure(..) else close_input
+  invoke remux_header(..) else close_config
+  invoke copy_packets(.., n) -> copied, interrupted
   copied:
   success = 1
   goto trailer
@@ -126,7 +127,7 @@ fn remux(audio_mode copyinkf:word) -> packets:word
   n = 0
   success = 0
   trailer:
-  invoke remux_trailer(writer, ended) -> close_ended, trailer_failed
+  invoke remux_trailer(..) -> close_ended, trailer_failed
   trailer_failed:
   success = 0
   close_ended:

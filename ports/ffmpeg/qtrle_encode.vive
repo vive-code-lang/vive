@@ -1,10 +1,12 @@
+places prev src:bytes
+places depth height width:word
+
 # A unit is one packed RGB/ARGB pixel, or four GRAY8 samples. The scratch
 # entry has a 32-bit suffix cost and a two-byte (wire opcode, run length) pair.
-private fn qtre_layout(width height depth:word) -> groups unit work bound:word
-  guard 0 < width
-  guard width <= 0x7fffffff
-  guard 0 < height
-  guard height <= 0x7fffffff
+private fn qtre_layout(width height depth) -> groups unit work bound:word
+  static for field in [width, height]
+    guard 0 < field
+    guard field <= 0x7fffffff
   g = width
   if depth == 40
     divmod(g, spare, width, 4) ?
@@ -36,11 +38,11 @@ private fn qtre_layout(width height depth:word) -> groups unit work bound:word
   work = scratch
   bound = limit
 
-fn qtrle_encode_sizes(width height depth:word) -> work bound:word
+fn qtrle_encode_sizes(width height depth) -> work bound:word
   let groups unit:word
   groups, unit, work, bound = qtre_layout(width, height, depth)?
 
-private fn qtre_plane(src:bytes, height row pitch flipped:word)
+private fn qtre_plane(src, height row pitch flipped:word)
   guard flipped <= 1
   guard row <= pitch
   guard pitch <= 0x80000000
@@ -55,7 +57,7 @@ surface {
 }
 end
 
-private fn qtre_equal(src prev:bytes, a b count:word) -> equal:word
+private fn qtre_equal(src prev, a b count:word) -> equal:word
   left = count
   cur = a
   old = b
@@ -81,13 +83,13 @@ private fn qtre_equal(src prev:bytes, a b count:word) -> equal:word
   different:
   equal = 0
 
-private fn qtre_matching_row(src prev:bytes, row y height pitch flipped oldPitch oldFlip:word) -> equal:word
+private fn qtre_matching_row(src prev, row y height pitch flipped oldPitch oldFlip:word) -> equal:word
   let a b:word
-  invoke qtre_offset(y, height, pitch, flipped, a) ?
-  invoke qtre_offset(y, height, oldPitch, oldFlip, b) ?
+  invoke qtre_offset(.., a) ?
+  invoke qtre_offset(.., oldPitch, oldFlip, b) ?
   equal = qtre_equal(src, prev, a, b, row)?
 
-private fn qtre_pixel(src:bytes, at unit:word) -> value:word
+private fn qtre_pixel(src, at unit:word) -> value:word
   if unit == 2 return Word(src.u16be[at])
   if unit == 3 return Word(src.u24be[at])
   return Word(src.u32be[at])
@@ -95,7 +97,7 @@ private fn qtre_pixel(src:bytes, at unit:word) -> value:word
 # Work right to left, just as the wire format charges for commands. A leading
 # skip uses one byte. Interior skips use two. On a cost tie a skip beats a
 # repeat, and a newly found literal suffix beats an equally cheap older one.
-private fn qtre_plan(src prev:bytes, work:mutbytes, base previous width unit key:word)
+private fn qtre_plan(src prev, work:mutbytes, base previous width unit key:word)
   let here other:word
   i = width
   at = i *% 8
@@ -117,9 +119,8 @@ private fn qtre_plan(src prev:bytes, work:mutbytes, base previous width unit key
     next = 0x3fffffff
     nextAt = width
   if i == 0
-    bulk +%= 1
-    best +%= 1
-    next +%= 1
+    static for field in [bulk, best, next]
+      field +%= 1
   j = i +% 1
   at = j *% 8
   cost = work.u32le[at]
@@ -225,7 +226,7 @@ private fn qtre_emit(src work:bytes, dst:mutbytes, base width unit depth:word, e
     select.lt(copies, code, 128, step, 1)
     at = i *% unit +% base
     pixel:
-    invoke qtre_pixel(src, at, unit, value) ?
+    invoke qtre_pixel(..) ?
     if depth == 40
       value ^= 0xffffffff
     if unit == 2
@@ -248,7 +249,7 @@ private fn qtre_emit(src work:bytes, dst:mutbytes, base width unit depth:word, e
 
 # Plan the changed row range and emit a complete packet before the adapter
 # publishes it or replaces the previous AVFrame reference.
-fn qtrle_encode(src prev:bytes, edit work dst:mutbytes, width height pitch flipped oldPitch oldFlip depth ordinal gop:word) -> size key:word
+fn qtrle_encode(src prev, edit work dst:mutbytes, width height pitch flipped oldPitch oldFlip depth ordinal gop:word) -> size key:word
   let groups unit scratch bound a same newPos:word
   groups, unit, scratch, bound = qtre_layout(width, height, depth)?
   n = work.len
@@ -306,11 +307,11 @@ fn qtrle_encode(src prev:bytes, edit work dst:mutbytes, width height pitch flipp
   rows:
   y = first
   while y != end
-    invoke qtre_offset(y, height, pitch, flipped, a) ?
+    invoke qtre_offset(.., a) ?
     if intra == 1
       b = 0
       goto plan
-    invoke qtre_offset(y, height, oldPitch, oldFlip, b) ?
+    invoke qtre_offset(.., oldPitch, oldFlip, b) ?
     plan:
     qtre_plan(src, prev, work, a, b, groups, unit, intra)?
     newPos = qtre_emit(src, work, dst, a, groups, unit, depth, edit pos)?

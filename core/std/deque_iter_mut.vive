@@ -19,7 +19,11 @@ invalid:
 }
 end
 
-fn deque_iter_mut<T>(take deq:Deque<T>) -> iter:DequeIterMut<T> ! deq
+places iter:DequeIterMut<T>
+places held:DequeIterMutVisit<T>
+places item:T
+
+fn deque_iter_mut<T>(take deq:Deque<T>) -> iter ! deq
   let end:word
   invoke deque_len(deq, end) ?
   first = 0
@@ -27,10 +31,10 @@ fn deque_iter_mut<T>(take deq:Deque<T>) -> iter:DequeIterMut<T> ! deq
 
 fn deque_iter_mut_len<T>(edit iter:ref<DequeIterMut<T>>) -> n:word
   let bound:ref<word>, first end:word
-  ref.field(bound, iter, first)
+  bound = &iter.first
   ref.word(first, bound)
   drop(bound)
-  ref.field(bound, iter, end)
+  bound = &iter.end
   ref.word(end, bound)
   drop(bound)
   n = end -% first
@@ -59,18 +63,18 @@ exhausted:
 }
 end
 
-fn deque_iter_mut_next<T>(take iter:DequeIterMut<T>) -> held:DequeIterMutVisit<T>, item:T ! iter
-  invoke deque_mut_step(iter, 0, held, item) ?
+fn deque_iter_mut_next<T>(take iter) -> held, item ! iter
+  invoke deque_mut_step(iter, 0, ..) ?
 
-fn deque_iter_mut_next_back<T>(take iter:DequeIterMut<T>) -> held:DequeIterMutVisit<T>, item:T ! iter
-  invoke deque_mut_step(iter, 1, held, item) ?
+fn deque_iter_mut_next_back<T>(take iter) -> held, item ! iter
+  invoke deque_mut_step(iter, 1, ..) ?
 
-fn deque_iter_mut_put<T>(take held:DequeIterMutVisit<T>, take item:T) -> iter:DequeIterMut<T> ! held item
+fn deque_iter_mut_put<T>(take held, take item) -> iter ! held item
   let deq:Deque<T>
   with move held as entry first end
-    invoke deque_close(entry, item, deq) ?
+    invoke deque_close(..) ?
     pack(iter, deq, first, end)
 
-fn deque_iter_mut_close<T>(take iter:DequeIterMut<T>) -> deq:Deque<T> ! iter
+fn deque_iter_mut_close<T>(take iter) -> deq:Deque<T> ! iter
   let first end:word
   unpack(iter, deq, first, end)

@@ -84,8 +84,7 @@ fn vp8_key_modes(src cfg:bytes, modes:mutbytes, start cols rows:word) -> next:wo
       k = mode
       goto save_mode
     x = i & 3
-    y = i >> 2
-    if y != 0
+    if (i >> 2) != 0
       neighbor = at +% i
       t = modes[neighbor]
       goto left_side

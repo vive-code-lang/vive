@@ -1,8 +1,11 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+places src:bytes
+places dst:mutbytes
+
 # Copy exactly one opaque pixel or packed group. Reading and writing with the
 # same layout preserves every bit on either host byte order, including NaNs.
-private fn pixel(src:bytes, dst:mutbytes, from to unit:word)
+private fn pixel(src, dst, from to unit:word)
   if unit == 1
     value = src[from]
     dst[to] = value
@@ -44,7 +47,7 @@ private fn pixel(src:bytes, dst:mutbytes, from to unit:word)
   dst.u64le[to] = value
 
 # Copy one strided tile row. The packed layout is constant throughout the row.
-private fn pack_row(src:bytes, edit dst:mutbytes, initialSrc initialDst n step unit:word)
+private fn pack_row(src, edit dst, initialSrc initialDst n step unit:word)
   at = initialSrc
   to = initialDst
   count = n
@@ -109,18 +112,18 @@ private fn pack_row(src:bytes, edit dst:mutbytes, initialSrc initialDst n step u
 # The caller passes the input plane and only this job's output rows, each
 # starting at its lowest address. srcNeg/dstNeg describe the original logical
 # line strides. Validate both complete rectangles before the first store.
-fn transpose_slice(src:bytes, edit dst:mutbytes, width height first end unit srcPitch dstPitch srcNeg dstNeg dir:word) -> written:word
+fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch srcNeg dstNeg dir:word) -> written:word
   guard 0 < width
   guard 0 < height
-  guard width <= 0x7fffffff
-  guard height <= 0x7fffffff
+  static for field in [width, height]
+    guard field <= 0x7fffffff
   guard first <= end
   guard end <= width
   guard dir <= 3
   guard srcNeg <= 1
   guard dstNeg <= 1
-  guard srcPitch <= 0x80000000
-  guard dstPitch <= 0x80000000
+  static for field in [srcPitch, dstPitch]
+    guard field <= 0x80000000
   guard unit != 6 else shape
   guard unit != 8 else shape
   guard unit != 12 else shape

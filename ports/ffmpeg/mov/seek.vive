@@ -20,8 +20,7 @@ fn mov_seek_index(view count timestamp:word) -> selected:word
   goto key
   bounds:
   if left < right
-    sum = left +% right -% 1
-    middle = sum >> 1
+    middle = (left +% right -% 1) >> 1
     drop(ts)
     drop(flags)
     invoke entry(view, middle, ts, flags) ?

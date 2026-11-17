@@ -6,11 +6,8 @@ import ../../../../core/std/byte_ranges.vive
 # the selector and all sixteen code-length counts, as in the registered decoder.
 fn jpeg_huff_header(src:bytes) -> action kind id count used:word
   n = src.len
-  code = 0
-  class = 0
-  table = 0
-  total = 0
-  pos = 0
+  static for field in [code, class, table, total, pos]
+    field = 0
   guard n != 0 else done
   guard n >= 17 else invalid
   tag = src[0]
@@ -25,8 +22,7 @@ fn jpeg_huff_header(src:bytes) -> action kind id count used:word
   pos +%= 1
   guard pos >= 17 else counts
   guard total <= 256 else invalid
-  left = n -% pos
-  guard total <= left else invalid
+  guard total <= (n -% pos) else invalid
   code = 1
   pos +%= total
   goto done

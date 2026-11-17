@@ -71,8 +71,7 @@ fn pcm_codec_bytes(src:bytes, edit dst:mutbytes, kind encode host_big:word) -> w
     if input_big != 0
       mask = 0x80
       goto mapped
-    shift = width *% 8 -% 1
-    mask = 1 <<% shift
+    mask = 1 <<% (width *% 8 -% 1)
     mapped:
     if width == 1
       invoke pcm_u8(src, dst, mask, written) ?
@@ -130,7 +129,9 @@ private foreign trusted nounwind proc publish c ff_vive_codec_publish in job:wor
 private foreign trusted nounwind proc discard c ff_vive_codec_discard in job:word ok = err =
 private foreign trusted nounwind proc refuse c ff_vive_codec_refuse in job:word reason:word minimum:word code?:word ok = code err =
 
-private fn copy_plane(edit item:BuiltPcm, index offset wire native kind:word) -> code:word
+places item:BuiltPcm
+
+private fn copy_plane(edit item, index offset wire native kind:word) -> code:word
   let result:word
   with edit item as handle
     invoke transfer(handle, index, offset, wire, native, kind, result) -> transferred, refused
@@ -139,12 +140,12 @@ private fn copy_plane(edit item:BuiltPcm, index offset wire native kind:word) ->
     refused:
     fail
 
-private fn deliver(take item:BuiltPcm)
+private fn deliver(take item)
   let handle:word
   unpack(item, handle)
   invoke publish(handle) either
 
-private fn release(take item:BuiltPcm)
+private fn release(take item)
   let handle:word
   unpack(item, handle)
   invoke discard(handle) either
@@ -165,8 +166,7 @@ fn pcm_codec_frame(job kind requested channels count encode:word) -> status:word
     decoded:
     bytes = count -% remainder
     setup:
-    planar_store = kind & 64
-    if planar_store != 0
+    if (kind & 64) != 0
       planes = channels
       lanes = frames
       goto spans
@@ -188,7 +188,7 @@ fn pcm_codec_frame(job kind requested channels count encode:word) -> status:word
     copy:
     guard i < planes else complete
     drop(code)
-    invoke copy_plane(item, i, offset, span, native_span, kind, code) else conversion_error
+    invoke copy_plane(item, i, offset, span, native_span, ..) else conversion_error
     if code == 0
       offset +%= span
       i +%= 1

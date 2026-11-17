@@ -62,7 +62,9 @@ surface {
 }
 end
 
-fn webp_restore_color(img:mutbytes, map:bytes, w h tile:word) -> written:word
+places written:word
+
+fn webp_restore_color(img:mutbytes, map:bytes, w h tile:word) -> written
   let dr db extra:word
   count = w *% h
   across = 1 <<% tile
@@ -105,19 +107,18 @@ fn webp_restore_color(img:mutbytes, map:bytes, w h tile:word) -> written:word
     i +%= 1
   written = count <<% 2
 
-fn webp_restore_palette(palette:mutbytes) -> written:word
+fn webp_restore_palette(palette:mutbytes) -> written
   size = palette.len
   at = 4
   while at < size
-    prev = at -% 4
-    prior = palette[prev]
+    prior = palette[at -% 4]
     v = palette[at]
     v = v +% prior & 255
     palette[at] = v
     at +%= 1
   written = size
 
-fn webp_expand(src palette:bytes, dst:mutbytes, w h packing:word) -> written:word
+fn webp_expand(src palette:bytes, dst:mutbytes, w h packing:word) -> written
   guard packing <= 3
   per = 1 <<% packing
   stride = w +% per -% 1
@@ -157,7 +158,7 @@ fn webp_expand(src palette:bytes, dst:mutbytes, w h packing:word) -> written:wor
   done:
   written = n
 
-fn webp_rgba(src:bytes, dst:mutbytes) -> written:word
+fn webp_rgba(src:bytes, dst:mutbytes) -> written
   size = src.len
   cap = dst.len
   guard size <= cap
@@ -167,8 +168,7 @@ fn webp_rgba(src:bytes, dst:mutbytes) -> written:word
   while at < size
     v = src.u32be[at]
     pixel = v <<% 8
-    alpha = v >> 24
-    pixel = pixel +% alpha & 0xffffffff
+    pixel = pixel +% (v >> 24) & 0xffffffff
     dst.u32be[at] = pixel
     at +%= 4
   written = size

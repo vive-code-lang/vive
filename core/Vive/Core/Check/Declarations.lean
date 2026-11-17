@@ -126,7 +126,7 @@ private def checkRecords (p : Program) : Result (List Record) := do
         throw "a paired record requires two distinct fields with single scoped roots"
     for f in r.fields do
       let role := r.pairedFields.any (fun (a,b) => f.name == a || f.name == b)
-      let position := r.anchorField.isSome || role || r.hasSameRootMember p.records
+      let position := r.anchorField.isSome || role || r.sameRootField p.records f
       let validate := if r.isHostView then
         match f.ty with
         | .word | .boolean => pure ()

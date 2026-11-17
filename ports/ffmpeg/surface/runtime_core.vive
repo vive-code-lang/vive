@@ -1,8 +1,7 @@
 # Distances from the Paeth target to left, up and corner, in tie order.
 fn paeth(a b c:word) -> prediction:word
-  guard a <= 255
-  guard b <= 255
-  guard c <= 255
+  static for field in [a, b, c]
+    guard field <= 255
   positive = b -% c
   negative = c -% b
   select.le(pa, c, b, positive, negative)

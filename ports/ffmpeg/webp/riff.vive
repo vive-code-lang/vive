@@ -38,16 +38,8 @@ fn webp_info(src:bytes) -> width height alpha payload count:word
   form = src.u32be[8]
   guard form == 0x57454250
   pos = 12
-  extended = 0
-  flags = 0
-  seen = 0
-  image = 0
-  image_n = 0
-  w = 0
-  h = 0
-  a = 0
-  canvas_w = 0
-  canvas_h = 0
+  static for field in [extended, flags, seen, image, image_n, w, h, a, canvas_w, canvas_h]
+    field = 0
   while pos < len
     kind, size, data, next = webp_chunk(src, pos)?
     if kind == 0x56503858
@@ -59,12 +51,10 @@ fn webp_info(src:bytes) -> width height alpha payload count:word
       at = data +% 1
       v = src.u24le[at]
       guard v == 0
-      at +%= 3
-      canvas_w = src.u24le[at]
-      canvas_w +%= 1
-      at +%= 3
-      canvas_h = src.u24le[at]
-      canvas_h +%= 1
+      static for field in [canvas_w, canvas_h]
+        at +%= 3
+        field = src.u24le[at]
+        field +%= 1
       extended = 1
       goto advance
     if kind == 0x5650384c

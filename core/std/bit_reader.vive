@@ -1,6 +1,9 @@
+places src:bytes
+places pos value:word
+
 # Peek one to eight MSB-first bits. If the view ends inside the field,
 # the error arm returns its available prefix padded with low zeroes.
-fn bits_peek_u8(src:bytes, pos width:word) -> value:word ! value
+fn bits_peek_u8(src, pos width:word) -> value ! value
   guard 0 < width else missing
   guard width <= 8 else missing
   at = pos >> 3
@@ -33,7 +36,7 @@ fn bits_peek_u8(src:bytes, pos width:word) -> value:word ! value
 
 # Read from the high bit of each byte first. Commit the cursor only after the
 # whole field fits. A zero-width field is valid at the end of the input.
-signature bits_signature(src:bytes, edit pos:word, width:word) -> value:word
+signature bits_signature(src, edit pos, width:word) -> value
 fn bits_read: bits_signature
   let small_value:word
   guard width <= 64 else failed
@@ -67,7 +70,7 @@ fn bits_read: bits_signature
   guard bit == 0 -> done, failed
   fallback:
   guard width <= 8 else next
-  invoke bits_peek_u8(src, pos, width, small_value) else failed
+  invoke bits_peek_u8(.., small_value) else failed
   value = small_value
   pos +%= width
   return
@@ -97,16 +100,15 @@ fn bits_read: bits_signature
 # Read one field within a logical substream. The containing byte may also hold
 # padding or another field. Refusal preserves the bit cursor, including when
 # the supplied physical view ends before the logical limit.
-fn bits_read_bounded(src:bytes, edit pos:word, limit width:word) -> value:word
+fn bits_read_bounded(src, edit pos, limit width:word) -> value
   guard pos <= limit
-  room = limit -% pos
-  guard width <= room
+  guard width <= (limit -% pos)
   value = bits_read(src, edit pos, width)?
 
 # Move the field's sign bit to bit 63 and shift it back arithmetically.
 # A successful zero-width read already has value zero.
 fn bits_signed: bits_signature
-  invoke bits_read(src, pos, width, raw) ?
+  invoke bits_read(.., raw) ?
   shift = 64 -% width
   raw <<%= shift
   sar(value, raw, shift, 64)
@@ -114,7 +116,7 @@ fn bits_signed: bits_signature
 # Continue an MSB-first unary prefix in a cumulative source. ready=1 consumes
 # the terminating one; ready=0 commits all available zeros and permits another
 # call after more bytes arrive. Exceeding maximum leaves both inputs intact.
-fn bits_unary_continue(src:bytes, edit pos:word, maximum:word, edit zeros:word) -> ready:word
+fn bits_unary_continue(src, edit pos, maximum:word, edit zeros:word) -> ready:word
   guard zeros <= maximum
   n = src.len
   at = pos >> 3
@@ -123,8 +125,7 @@ fn bits_unary_continue(src:bytes, edit pos:word, maximum:word, edit zeros:word) 
 
   # last is the final bit where a one can be consumed without wrapping.
   room = maximum -% zeros
-  limit = 0xfffffffffffffffe -% pos
-  if room <= limit
+  if room <= (0xfffffffffffffffe -% pos)
     last = pos +% room
     goto physical
   last = 0xfffffffffffffffe
@@ -134,8 +135,7 @@ fn bits_unary_continue(src:bytes, edit pos:word, maximum:word, edit zeros:word) 
     stop = n
   bytes.load(octet, src, at) ?
   used = pos & 7
-  mask = 255 >>% used
-  octet &= mask
+  octet &= 255 >>% used
   guard octet == 0 else in_octet
   next_byte:
   at +%= 1
@@ -174,18 +174,18 @@ fn bits_unary_continue(src:bytes, edit pos:word, maximum:word, edit zeros:word) 
 
 # The complete-input reader leaves its cursor intact when the prefix is
 # unterminated or longer than maximum.
-fn bits_unary_bounded(src:bytes, edit pos:word, maximum:word) -> value:word
+fn bits_unary_bounded(src, edit pos, maximum:word) -> value
   let ready:word
   cur = pos
   zeros = 0
-  invoke bits_unary_continue(src, cur, maximum, zeros, ready) ?
+  invoke bits_unary_continue(src, cur, ..) ?
   guard ready == 1
   pos = cur
   return zeros
 
-fn bits_unary(src:bytes, edit pos:word) -> value:word
+fn bits_unary(src, edit pos) -> value
   maximum = 0xffffffffffffffff
-  invoke bits_unary_bounded(src, pos, maximum, value) -> done, failed
+  invoke bits_unary_bounded(..) -> done, failed
   done:
   return
   failed:

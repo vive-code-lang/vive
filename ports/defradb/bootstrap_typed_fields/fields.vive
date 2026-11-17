@@ -29,32 +29,34 @@ fn field_text(edit src:bytes, limit:word) -> field:Field
   size = src.len
   guard size <= limit
   valid_utf8(src)?
-  invoke packed_field(src, field) ?
+  invoke packed_field(..) ?
 
-fn read_null(edit field:ref<Field>)
+places field:ref<Field>
+
+fn read_null(edit field)
   case(field, Null) ?
 
-fn read_integer(edit field:ref<Field>) -> value:word
+fn read_integer(edit field) -> value:word
   let bits:ref<word>
   case(field, Integer, bits) ?
   dup(value, bits)
 
-fn read_boolean(edit field:ref<Field>) -> value:word
+fn read_boolean(edit field) -> value:word
   let flag:ref<word>
   case(field, Boolean, flag) ?
   dup(value, flag)
 
-private fn text_ref(edit field:ref<Field>) -> text:ref<PackedBytes>@field
+private fn text_ref(edit field) -> text:ref<PackedBytes>@field
   case(field, Text, text) ?
 
-fn text_length(edit field:ref<Field>) -> size:word
+fn text_length(edit field) -> size:word
   let text:ref<PackedBytes>
-  invoke text_ref(field, text) ?
+  invoke text_ref(..) ?
   size = packed_len(edit text)?
 
-fn text_byte(edit field:ref<Field>, index:word) -> byte:word
+fn text_byte(edit field, index:word) -> byte:word
   let text:ref<PackedBytes>
-  invoke text_ref(field, text) ?
+  invoke text_ref(..) ?
   byte = packed_get(edit text, index)?
 
 fn field_copy(edit source:ref<Field>, edit scratch:mutbytes) -> copy:Field

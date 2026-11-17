@@ -24,15 +24,14 @@ private fn dvd_geometry(bits channels:word) -> block spb:word
   divmod(spb, tail, samples, channels) ?
   block = samples *% bits >> 3
 
+places src:bytes
+
 # state: 0 = same cached header, 1 = unsupported depth, 2 = new valid header.
-fn dvd_header(src:bytes, last:word) -> state key bits rate channels bitrate block spb:word
+fn dvd_header(src, last:word) -> state key bits rate channels bitrate block spb:word
   tag = src.u24le[0]
   tag &= 0xffffe0
-  d = 0
-  r = 0
-  ch = 0
-  br = 0
-  kind = 0
+  static for field in [d, r, ch, br, kind]
+    field = 0
   guard tag != last else empty
   d = tag >> 14 & 3
   d <<%= 2
@@ -83,8 +82,7 @@ fn dvd_config(header:mutbytes, bits channels rate requested:word) -> allowed ali
   if br <= 9800000
     b, s = dvd_geometry(bits, channels)?
     divmod(f, tail, 2008, b) ?
-    pad = s -% 1
-    f +%= pad
+    f +%= s -% 1
     divmod(f, tail, f, s) ?
     f *%= s
     select.eq(f, requested, 0, f, requested)
@@ -94,10 +92,8 @@ fn dvd_config(header:mutbytes, bits channels rate requested:word) -> allowed ali
     header[2] = 128
     limit = 1
     goto done
-  b = 0
-  s = 0
-  f = 0
-  limit = 0
+  static for field in [b, s, f, limit]
+    field = 0
   done:
   allowed = limit
   align = bytes
@@ -150,19 +146,14 @@ end
 # stage counts the public context updates reached by the decoder: depth, rate,
 # layout, then bitrate. A malformed header preserves earlier stages' mutations.
 # The two-byte declared payload length does not govern stock decoding.
-fn bd_header(src:bytes, big:word) -> stage bits rate mask bitrate assignment samples payload consumed:word
+fn bd_header(src, big:word) -> stage bits rate mask bitrate assignment samples payload consumed:word
   h = src.u32be[0]
   body = src.len -% 4
   d = h >> 6 & 3
   invoke bd_bits(d) ?
   layout = h >> 12 & 15
-  r = 0
-  m = 0
-  br = 0
-  frames = 0
-  used = 0
-  eaten = 0
-  level = 0
+  static for field in [r, m, br, frames, used, eaten, level]
+    field = 0
   guard d != 16 else frequency
   guard d == 24 else done
   frequency:
@@ -250,22 +241,19 @@ fn bd_send(header:mutbytes, tag samples:word) -> packet assignment:word
   invoke bd_bits(bits) ?
   if bits != 16
     guard bits == 24
-  stride = (channels +% (channels & 1)) *% bits >> 3
-  body = stride *% samples
-  declared = body & 0xffff
-  header.u16be[0] = declared
+  body = ((channels +% (channels & 1)) *% bits >> 3) *% samples
+  header.u16be[0] = (body & 0xffff)
   header.u16be[2] = tag
   packet = body +% 4
   assignment = layout
 
 # Retain the planned prefix or tail in the decoder's private pending block.
 # An insufficient view is refused before any retained bytes change.
-fn dvd_preserve(src:bytes, pending:mutbytes, offset:word) -> saved:word
+fn dvd_preserve(src, pending:mutbytes, offset:word) -> saved:word
   size = src.len
   cap = pending.len
   guard offset <= cap
-  room = cap -% offset
-  guard size <= room
+  guard size <= (cap -% offset)
   i = 0
   at = offset
   while i != size

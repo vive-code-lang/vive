@@ -4,20 +4,22 @@
 import ../rational/reduce.vive
 import ../../../../core/std/signed_arithmetic.vive
 
-private fn i32(x:word) -> out:word
+places a b c out:word
+
+private fn i32(x:word) -> out
   out = x <<% 32
   sar(out, out, 32, 64)
 
-private fn magnitude(x:word) -> out:word
+private fn magnitude(x:word) -> out
   if x < 0x8000000000000000 return x
   return 0 -% x
 
-private fn signed_less(x y:word) -> out:word
+private fn signed_less(x y:word) -> out
   if (x ^ 0x8000000000000000) < (y ^ 0x8000000000000000) return 1
   return 0
 
 # Unsigned 64 x 64 -> (hi,lo), carried in base 2^32 without a wider native type.
-private fn product(a b:word) -> hi lo:word
+private fn product(a b) -> hi lo:word
   a0 = a & 4294967295
   a1 = a >> 32
   b0 = b & 4294967295
@@ -39,7 +41,7 @@ private fn product(a b:word) -> hi lo:word
 
 # Divide a two-limb numerator with high limb < c <= INT64_MAX. Each partial
 # remainder is below c, so shifting it plus the next bit fits an unsigned word.
-private fn wide_quotient(hi lo c:word) -> out:word
+private fn wide_quotient(hi lo c:word) -> out
   if hi == 0
     divmod(out, rem, lo, c) ?
     return
@@ -59,13 +61,12 @@ private fn wide_quotient(hi lo c:word) -> out:word
   left -%= 1
   guard left == 0 else loop
 
-private fn positive_rescale(a b c mode:word) -> out:word
+private fn positive_rescale(a b c mode:word) -> out
   let hi lo:word
   if mode == 5
     bias = c >> 1
     goto multiply
-  bit = mode & 1
-  if bit == 0
+  if (mode & 1) == 0
     bias = 0
     goto multiply
   bias = c -% 1
@@ -81,7 +82,7 @@ private fn positive_rescale(a b c mode:word) -> out:word
   out = 9223372036854775808
   done:
 
-fn av_rescale_rnd(a b c rnd:word) -> out:word
+fn av_rescale_rnd(a b c rnd:word) -> out
   let scaled:word
   guard c != 0 else invalid
   guard c <= 9223372036854775807 else invalid
@@ -89,27 +90,24 @@ fn av_rescale_rnd(a b c rnd:word) -> out:word
   mode = rnd & 4294959103
   guard mode <= 5 else invalid
   guard mode != 4 else invalid
-  flag = rnd & 8192
-  guard flag != 0 else sign
+  guard (rnd & 8192) != 0 else sign
   guard a != 9223372036854775808 else unchanged
   guard a == 9223372036854775807 else sign
   unchanged:
   return a
   sign:
-  neg = a >> 63
-  if neg == 0
+  if (a >> 63) == 0
     return positive_rescale(a, b, c, mode)?
   magnitudeA = 0 -% a
   if a == 9223372036854775808
     magnitudeA = 9223372036854775807
-  bit = mode >> 1 & 1
-  mode ^= bit
+  mode ^= mode >> 1 & 1
   scaled = positive_rescale(magnitudeA, b, c, mode)?
   return 0 -% scaled
   invalid:
   out = 9223372036854775808
 
-private fn factors(sn sd dn dd:word) -> b c:word
+private fn factors(sn sd dn dd:word) -> b c
   let sn32 sd32 dn32 dd32:word
   sn32 = i32(sn)?
   sd32 = i32(sd)?
@@ -118,12 +116,12 @@ private fn factors(sn sd dn dd:word) -> b c:word
   b = sn32 *% dd32
   c = dn32 *% sd32
 
-fn av_rescale_q_rnd(a sn sd dn dd rnd:word) -> out:word
+fn av_rescale_q_rnd(a sn sd dn dd rnd:word) -> out
   let b c:word
   b, c = factors(sn, sd, dn, dd)?
   out = av_rescale_rnd(a, b, c, rnd)?
 
-fn av_compare_ts(ta an ad tb bn bd:word) -> out:word
+fn av_compare_ts(ta an ad tb bn bd:word) -> out
   let a b less rx ry later:word
   a, b = factors(an, ad, bn, bd)?
   invoke magnitude(ta, x) ?
@@ -135,7 +133,7 @@ fn av_compare_ts(ta an ad tb bn bd:word) -> out:word
   x = ta *% a
   y = tb *% b
   guard x != y else equal
-  invoke signed_less(x, y, less) ?
+  invoke signed_less(.., less) ?
   guard less == 1 -> before, after
   scaled:
   down = 2
@@ -172,7 +170,7 @@ surface {
 }
 end
 
-fn av_add_stable(tn td ts inum iden inc:word) -> out:word
+fn av_add_stable(tn td ts inum iden inc:word) -> out
   let n d m scale ma da less smaller old oldTs next offset:word
   if inc == 1
     n = i32(inum)?
@@ -187,8 +185,7 @@ fn av_add_stable(tn td ts inum iden inc:word) -> out:word
     divmod(q, rem, ma, da) ?
     guard rem == 0 else fallback
     integral:
-    sign = m ^ scale
-    if sign >= 9223372036854775808
+    if (m ^ scale) >= 9223372036854775808
       q = 0 -% q
     # The pinned stable-add binary compares the wrapped signed limit even for
     # a negative integral step. Spell that machine behavior as word arithmetic.

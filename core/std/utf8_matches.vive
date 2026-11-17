@@ -4,7 +4,10 @@ import utf8_search.vive
 # only to the haystack and can outlive the iterator and its pattern.
 private record Utf8Matches paired hay pattern hay:Utf8Str pattern:Utf8Str width:word key:word pos:word direction:word
 
-private fn open_matches(edit text:ref<Utf8String>, edit view:Utf8Str@text, edit pat:ref<Utf8String>, edit needle:Utf8Str@pat, val reverse:word) -> iter:Utf8Matches@text&pat
+places iter:Utf8Matches@text&pat
+places pat text:ref<Utf8String>
+
+private fn open_matches(edit text, edit view:Utf8Str@text, edit pat, edit needle:Utf8Str@pat, val reverse:word) -> iter
   let size width key:word, hay:Utf8Str@text, pattern:Utf8Str@pat
   invoke utf8_str_len(text, view, size) ?
   invoke utf8_str_pattern_key(pat, needle, width, key) ?
@@ -18,7 +21,7 @@ private fn open_matches(edit text:ref<Utf8String>, edit view:Utf8Str@text, edit 
   drop(hay)
   fail
 
-signature str_signature(edit text:ref<Utf8String>, edit view:Utf8Str@text, edit pat:ref<Utf8String>, edit needle:Utf8Str@pat) -> iter:Utf8Matches@text&pat
+signature str_signature(edit text, edit view:Utf8Str@text, edit pat, edit needle:Utf8Str@pat) -> iter
 static for (kind, value) in [(match, 0), (rmatch, 1)]
   fn utf8_str_{kind}_indices: str_signature
     invoke open_matches(text, view, pat, needle, value, iter) ?
@@ -29,7 +32,7 @@ static for (kind, variant) in [(matches, match), (rmatches, rmatch)]
 
 # Nonempty matches advance past the whole match. Empty matches visit every
 # scalar boundary once, including the final boundary of an empty string.
-fn utf8_match_indices_next(edit text pat:ref<Utf8String>, edit iter:Utf8Matches@text&pat) -> index:word, item:Utf8Str@text
+fn utf8_match_indices_next(edit text pat, edit iter) -> index:word, item:Utf8Str@text
   let hay:Utf8Str@text, pattern:Utf8Str@pat, relative boundary:word
   with edit iter as hay pattern width key pos direction
     guard direction != 2 else exhausted
@@ -38,7 +41,7 @@ fn utf8_match_indices_next(edit text pat:ref<Utf8String>, edit iter:Utf8Matches@
         invoke utf8_str_take_ascii_match(text, hay, key, direction, relative, item) -> position, exhausted
       guard width >= 3 else literal
       guard width <= 8 else literal
-      invoke utf8_str_short_edge(text, hay, width, key, direction, relative) -> matched, literal
+      invoke utf8_str_short_edge(text, hay, .., direction, relative) -> matched, literal
       literal:
       if direction == 0
         invoke utf8_str_find(text, hay, pat, pattern, relative) -> matched, exhausted
@@ -69,6 +72,6 @@ fn utf8_match_indices_next(edit text pat:ref<Utf8String>, edit iter:Utf8Matches@
     direction = 2
     fail
 
-fn utf8_matches_next(edit text pat:ref<Utf8String>, edit iter:Utf8Matches@text&pat) -> item:Utf8Str@text
+fn utf8_matches_next(edit text pat, edit iter) -> item:Utf8Str@text
   let index:word
-  invoke utf8_match_indices_next(text, pat, iter, index, item) ?
+  invoke utf8_match_indices_next(..) ?

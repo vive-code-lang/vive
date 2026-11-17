@@ -72,7 +72,7 @@ fn natural_json_field_error(layout src:bytes, batch_root:word, edit work field:m
   detail_len = 0
   at = pos +% 1
   drop(pos)
-  invoke json_space(src, at, pos) ?
+  invoke json_space(.., pos) ?
   ch = src[pos]
   guard ch != 125 else close
   member:
@@ -91,7 +91,7 @@ fn natural_json_field_error(layout src:bytes, batch_root:word, edit work field:m
   guard ch == 58
   at = pos +% 1
   drop(pos)
-  invoke json_space(src, at, pos) ?
+  invoke json_space(.., pos) ?
   drop(end)
   end, kind = json_value_span(src, pos, edit work)?
   guard tag != 0 else remember
@@ -121,12 +121,12 @@ fn natural_json_field_error(layout src:bytes, batch_root:word, edit work field:m
   guard ch == 44
   at = pos +% 1
   drop pos, width, tag, kind, member_at
-  invoke json_space(src, at, pos) ?
+  invoke json_space(.., pos) ?
   goto member
   close:
   at = pos +% 1
   drop(pos)
-  invoke json_space(src, at, pos) ?
+  invoke json_space(.., pos) ?
   guard pos == n
   guard last < 8
   if last != 0

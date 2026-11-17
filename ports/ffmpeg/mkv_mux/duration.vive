@@ -1,12 +1,14 @@
 import ../../../core/std/ascii.vive
 
+places text:bytes
+
 # Scan one unbroken decimal field into a magnitude no larger than 2^63.
 # Keep its end position so a clock separator, fraction or unit can follow.
-private fn mkv_decimal(text:bytes, start:word) -> finish value:word
+private fn mkv_decimal(text, start:word) -> finish value:word
   invoke ascii_uint_exact(text, start, 0x8000000000000000, finish, value) ?
 
 # The first colon determines whether two or three clock fields were supplied.
-private fn mkv_clock_fields(text:bytes, start first colon:word) -> finish seconds:word
+private fn mkv_clock_fields(text, start first colon:word) -> finish seconds:word
   let middle b third c:word
   size = text.len
   i = colon +% 1
@@ -38,7 +40,7 @@ private fn mkv_clock_fields(text:bytes, start first colon:word) -> finish second
   finish = third
 
 # Fractional digits beyond six are consumed without affecting microseconds.
-private fn mkv_duration_unit(text:bytes, start:word) -> scale fraction:word
+private fn mkv_duration_unit(text, start:word) -> scale fraction:word
   size = text.len
   i = start
   n = 0
@@ -78,7 +80,7 @@ private fn mkv_duration_unit(text:bytes, start:word) -> scale fraction:word
 
 # The leading '-' negates the complete duration. A second sign in the scalar
 # seconds form belongs to the signed integer, before the fraction is added.
-private fn mkv_duration_positive(text:bytes) -> us:word
+private fn mkv_duration_positive(text) -> us:word
   let first next scale fraction:word
   size = text.len
   ch = text[0]
@@ -137,8 +139,8 @@ private fn mkv_duration_positive(text:bytes) -> us:word
 
 # AV metadata supplies a NUL-terminated string as a borrowed byte prefix.
 # Invalid, absent and nonpositive entries all contribute a zero duration hint.
-fn mkv_tag_microseconds(text:bytes) -> us:word
-  invoke mkv_duration_positive(text, us) else absent
+fn mkv_tag_microseconds(text) -> us:word
+  invoke mkv_duration_positive(..) else absent
   return
   absent:
   us = 0

@@ -1,12 +1,14 @@
 import ../../../../core/std/bit_reverse.vive
 import ../../../../core/std/byte_layouts.vive
 
+places sample:word
+
 # D-Cinema carries the sixteen PCM bits in reverse order, above four sync bits.
-private fn daud_encode(edit sample:word)
+private fn daud_encode(edit sample)
   invoke bits_reverse16(sample) ?
   sample <<%= 4
 
-private fn daud_decode(edit sample:word)
+private fn daud_decode(edit sample)
   sample >>= 4
   invoke bits_reverse16(sample) ?
 
@@ -23,22 +25,21 @@ end
 map sga_decode_u8 u8 u8 sga_decode
 
 # The sign is the low bit; the other seven bits are the segment and fraction.
-private fn vidc_decode(edit sample:word)
+private fn vidc_decode(edit sample)
   segment = sample >> 5
   fraction = sample & 0x1e
   fraction <<%= 2
   fraction +%= 132
   fraction <<%= segment
   fraction -%= 132
-  sign = sample & 1
-  if sign != 0
+  if (sample & 1) != 0
     fraction = 0 -% fraction
   sample = fraction & 0xffff
 
 # FFmpeg's shared log-PCM encoder compares adjacent code midpoints in code order.
 # For VIDC the sign alternates at every code. Its first positive midpoint is 128
 # quantization steps (512 PCM units); all later midpoints are <=128 steps.
-private fn vidc_encode(edit sample:word)
+private fn vidc_encode(edit sample)
   sample ^= 0x8000
   sample >>= 2
   if sample == 8192
@@ -83,8 +84,7 @@ private fn scale_float(edit sample shift:word)
   fraction >>%= shift
   guard half >= tail else up
   guard half == tail else join
-  odd = fraction & 1
-  guard odd == 1 else join
+  guard (fraction & 1) == 1 else join
   up:
   fraction +%= 1
   join:
@@ -95,7 +95,7 @@ map scale_float_{O} u32le O:U32Order scale_float with word
 
 # LXF stores two little-endian 20-bit samples in five bytes. FFmpeg expands
 # each word into S32 by copying its most significant 12 bits into the low end.
-private fn expand20(edit sample:word)
+private fn expand20(edit sample)
   sample &= 0xfffff
   low = sample >> 8
   sample <<%= 12
@@ -136,7 +136,7 @@ private fn lxf_plane(src:bytes, edit dst:mutbytes, big:word) -> out:word
 signature decode_signature(src:bytes, edit dst:mutbytes) -> out:word
 fn lxf_decode_l: decode_signature
   big = 0
-  invoke lxf_plane(src, dst, big, out) ?
+  invoke lxf_plane(..) ?
 
 fn lxf_decode_b: decode_signature
   big = 1

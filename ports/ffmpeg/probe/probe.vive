@@ -25,9 +25,8 @@ fn probe_format(src:bytes) -> format score:word
 # Codec IDs here are local to the probe. 1..4 select unsigned U8 or signed
 # 16/24/32-bit PCM, 5/6 companded A-law/mu-law, 7..9 big-endian S16/24/32.
 fn probe_wave_stream(tag channels rate align big:word) -> codec bits batch:word
-  guard 0 < rate
-  guard 0 < channels
-  guard 0 < align
+  static for field in [rate, channels, align]
+    guard 0 < field
   divmod(width, tail, align, channels) ?
   guard tail == 0
   if tag == 1

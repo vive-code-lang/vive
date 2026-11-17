@@ -35,17 +35,17 @@ private fn first_duplicate<T>(edit data:ref<Vector<T>>) -> start:word
 # Hold the first owner of the current run. It can be borrowed across advances
 # of the independent cursor, and is kept when a new run begins.
 fn vector_dedup<T>(edit vec:Vector<T>)
-  let cur:compact<T>, first item:T, prior candidate:ref<T>, same start:word, whole:ref<Vector<T>>
-  ref.local(whole, vec)
+  let cur:compact<T>, first item:T, same start:word
+  whole = &vec
   invoke first_duplicate(whole, start) else unique
   drop(whole)
   compact.open(cur, vec, start) else refused
   compact.next(cur, first) else finish
   run:
-  ref.local(prior, first)
+  prior = &first
   scan:
   compact.next(cur, item) else last
-  ref.local(candidate, item)
+  candidate = &item
   ref.eq(same, prior, candidate)
   drop(candidate)
   if same != 0
@@ -59,13 +59,13 @@ fn vector_dedup<T>(edit vec:Vector<T>)
   drop(prior)
   compact.keep(cur, first) else held_first
   finish:
-  invoke compact_finish(cur, vec) either
+  invoke compact_finish(..) either
   return
   held_both:
   drop(item)
   held_first:
   drop(first)
-  invoke compact_finish(cur, vec) -> refused, refused
+  invoke compact_finish(..) -> refused, refused
   refused:
   fail
   unique:

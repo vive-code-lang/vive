@@ -35,8 +35,7 @@ fn scc_read_header(job:word)
   invoke stream(job, 1000) ?
   poll:
   invoke line(job, pos, n) ?
-  sign = n >> 63
-  guard sign == 0 else short
+  guard (n >> 63) == 0 else short
   guard 13 < n else short
   invoke time(job, n, last, valid, stamp, delta) ?
   guard valid == 1 else unmatched

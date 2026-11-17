@@ -37,7 +37,10 @@ private fn ffv3_config_shape(cfg:bytes, width height:word)
   guard 0 < v
   guard v <= 8
 
-private fn ffv3_transitions_io(src:bytes, edit dst rc:mutbytes, defs:bytes, edit state trans:mutbytes, write coder:word)
+places defs src:bytes
+places dst rc:mutbytes
+
+private fn ffv3_transitions_io(src, edit dst rc, defs, edit state trans:mutbytes, write coder:word)
   if coder == 2
     i = 1
     signed = 1
@@ -55,7 +58,7 @@ private fn ffv3_transitions_io(src:bytes, edit dst rc:mutbytes, defs:bytes, edit
 
 # The per-state probability banks used when coding nondefault initial states
 # begin at 64, one 32-byte bank per column of a context.
-private fn ffv3_initial_io(src:bytes, edit dst rc:mutbytes, defs:bytes, edit state initial:mutbytes, write off size:word)
+private fn ffv3_initial_io(src, edit dst rc, defs, edit state initial:mutbytes, write off size:word)
   n = initial.len
   guard off <= n
   n -%= off
@@ -89,8 +92,7 @@ private fn ffv3_initial_io(src:bytes, edit dst rc:mutbytes, defs:bytes, edit sta
     if slot < 32
       pred = 128
       goto difference
-    prev = at -% 32
-    pred = initial[prev]
+    pred = initial[at -% 32]
     difference:
     val = initial[at]
     diff = val -% pred
@@ -100,7 +102,7 @@ private fn ffv3_initial_io(src:bytes, edit dst rc:mutbytes, defs:bytes, edit sta
     initial[at] = val
     at +%= 1
 
-fn ffv3_config(src:bytes, edit dst rc:mutbytes, defs:bytes, edit trans state cfg qs initial:mutbytes, write width height:word) -> used:word
+fn ffv3_config(src, edit dst rc, defs, edit trans state cfg qs initial:mutbytes, write width height:word) -> used:word
   let contexts crc stop:word
   guard write <= 1
   zero = 0
@@ -122,8 +124,8 @@ fn ffv3_config(src:bytes, edit dst rc:mutbytes, defs:bytes, edit trans state cfg
   off = 0
   while off != 48
     kind = 0
-    select.eq(kind, off, 20, 2, kind)
-    select.eq(kind, off, 32, 2, kind)
+    static for index in [20, 32]
+      select.eq(kind, off, index, 2, kind)
     invoke ffv3_field(src, dst, rc, defs, state, cfg, write, kind, off) ?
     if off == 8
       coder = cfg.u32le[off]

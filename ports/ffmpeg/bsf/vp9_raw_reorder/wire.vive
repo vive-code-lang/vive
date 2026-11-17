@@ -12,8 +12,7 @@ private fn reorder_prefix(src:bytes) -> bits:word
   bits = tail <<% 8
 
 private fn reorder_take(edit bits:word, width:word, edit target:word)
-  shift = 64 -% width
-  target = bits >>% shift
+  target = bits >>% (64 -% width)
   bits <<%= width
 
 # At most 52 uncompressed-header bits determine reference and display order.
@@ -22,25 +21,15 @@ fn vp9_reorder_header(src:bytes) -> profile existing slot inter shown refresh re
   n = src.len
   guard n <= 268435391
   bits = reorder_prefix(src)?
-  v = 0
-  low = 0
-  high = 0
-  resilient = 0
-  p = 0
-  show_old = 0
-  at = 0
-  kind = 0
-  visible = 0
-  flags = 0
-  why = 0
-  bad = 0
+  static for field in [v, low, high, resilient, p, show_old, at, kind, visible, flags, why, bad]
+    field = 0
   invoke reorder_take(bits, 2, v) ?
   if v != 2
     why = 1
     bad = v
     goto publish
-  invoke reorder_take(bits, 1, low) ?
-  invoke reorder_take(bits, 1, high) ?
+  static for field in [low, high]
+    invoke reorder_take(bits, 1, field) ?
   high <<%= 1
   p = high | low
   guard p == 3 else presentation
@@ -117,7 +106,6 @@ fn vp9_reorder_input(packet:bytes) -> kind:word
   size = packet.len
   if size == 0
     return 1
-  end_at = size -% 1
-  marker = packet[end_at]
+  marker = packet[size -% 1]
   marker &= 0xe0
   select.eq(kind, marker, 0xc0, 2, 0)

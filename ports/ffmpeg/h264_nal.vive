@@ -1,10 +1,13 @@
 import ../../core/std/byte_io.vive
 import ../../core/std/byte_search.vive
 
+places src:bytes
+places out:word
+
 # pos is the first byte of a candidate 00 00 xx. Mode 0 finds 01/03;
 # once unescaping starts, mode 1 also treats 02 as a boundary. Mode 2
 # finds only Annex B start codes. No read extends beyond the logical view.
-private fn nal_event(src:bytes, edit pos:word, mode:word) -> kind:word
+private fn nal_event(src, edit pos:word, mode:word) -> kind:word
   let candidate:word
   n = src.len
   guard 3 <= n else end_of_input
@@ -40,18 +43,18 @@ private fn nal_event(src:bytes, edit pos:word, mode:word) -> kind:word
   return 0
 
 # Return the position after the first 00 00 01, or the view length if none.
-fn h264_nal_next(src:bytes) -> out:word
+fn h264_nal_next(src) -> out
   let kind:word
   pos = 0
   mode = 2
-  invoke nal_event(src, pos, mode, kind) ?
+  invoke nal_event(..) ?
   if kind != 0
     pos +%= 3
   return pos
 
 # Low 32 bits = consumed raw bytes; high 32 = RBSP bytes. Equal sizes allow
 # the host to borrow the input. FFmpeg's packet lengths are signed 32-bit.
-fn h264_nal_plan(src:bytes) -> out:word
+fn h264_nal_plan(src) -> out
   let kind:word
   n = src.len
   guard n <= 0x7fffffff
@@ -59,7 +62,7 @@ fn h264_nal_plan(src:bytes) -> out:word
   mode = 0
   removed = 0
   next:
-  invoke nal_event(src, pos, mode, kind) ?
+  invoke nal_event(..) ?
   if kind == 3
     removed +%= 1
     pos +%= 3
@@ -70,15 +73,14 @@ fn h264_nal_plan(src:bytes) -> out:word
   decoded <<%= 32
   return decoded +% pos
 
-private fn nal_copy_run(src:bytes, from stop:word, edit dst:mutbytes, edit di:word)
+private fn nal_copy_run(src, from stop:word, edit dst:mutbytes, edit di:word)
   n = src.len
   guard from <= stop
   guard stop <= n
   count = stop -% from
   n = dst.len
   guard di <= n
-  room = n -% di
-  guard count <= room
+  guard count <= (n -% di)
   i = 0
   next:
   guard i < count else done
@@ -95,20 +97,17 @@ private fn nal_copy_run(src:bytes, from stop:word, edit dst:mutbytes, edit di:wo
 # caller-owned workspace. Optional positions are LE32 offsets of the byte
 # immediately before each removed 03 in the decoded span. Unescape resets
 # the zero run, so 00 00 03 03 retains the second 03.
-fn h264_nal_unpack(src:bytes, edit dst positions:mutbytes, track:word) -> out:word
+fn h264_nal_unpack(src, edit dst positions:mutbytes, track:word) -> out
   let kind:word
   n = src.len
   guard n <= 0x7fffffff
-  pos = 0
-  from = 0
-  di = 0
-  at = 0
-  mode = 0
+  static for field in [pos, from, di, at, mode]
+    field = 0
   search:
-  invoke nal_event(src, pos, mode, kind) ?
+  invoke nal_event(..) ?
   if kind == 3
     next = pos +% 2
-    invoke nal_copy_run(src, from, next, dst, di) ?
+    invoke nal_copy_run(.., next, dst, di) ?
     pos +%= 3
     from = pos
     drop(kind)
@@ -117,13 +116,13 @@ fn h264_nal_unpack(src:bytes, edit dst positions:mutbytes, track:word) -> out:wo
     invoke write_le32(positions, at, offset) ?
     at +%= 4
     goto search
-  invoke nal_copy_run(src, from, n, dst, di) ?
+  invoke nal_copy_run(.., n, dst, di) ?
   return di
 
 # FFmpeg omits the stop bit and its trailing zero bits unless all remaining
 # data belongs to the codec header. An all-zero/truncated payload can carry
 # no stop bit; keep that observable behavior, including skip=0 for MPEG-PS.
-fn h264_nal_bits(src:bytes, minimum skip:word) -> out:word
+fn h264_nal_bits(src, minimum skip:word) -> out
   n = src.len
   size = n
   guard skip != 0 else extent

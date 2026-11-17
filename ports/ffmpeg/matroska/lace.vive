@@ -1,9 +1,11 @@
 import ebml.vive
 import ../avutil/time/time.vive
 
+places src:bytes
+
 # Consume one explicit Xiph or EBML lace descriptor. For EBML each value after
 # the first is a biased signed difference from the previous frame's length.
-private fn mkv_piece(src:bytes, mode index limit:word, edit pos size:word)
+private fn mkv_piece(src, mode index limit:word, edit pos size:word)
   if mode == 1
     size = 0
     xiph_byte:
@@ -23,8 +25,7 @@ private fn mkv_piece(src:bytes, mode index limit:word, edit pos size:word)
   if index == 0
     size = v
     goto check
-  bits = w *% 7 -% 1
-  bias = 1 <<% bits
+  bias = 1 <<% (w *% 7 -% 1)
   bias -%= 1
   if v < bias
     delta = bias -% v
@@ -39,7 +40,7 @@ private fn mkv_piece(src:bytes, mode index limit:word, edit pos size:word)
 
 # Confirm every size (including the inferred final size) before any frame
 # offsets are published. Xiph/EBML are scanned once more to write the result.
-private fn mkv_layout(src:bytes, start end mode align:word, edit count data:word)
+private fn mkv_layout(src, start end mode align:word, edit count data:word)
   n = src.len
   guard start <= end
   guard end <= n
@@ -91,7 +92,7 @@ private fn mkv_layout(src:bytes, start end mode align:word, edit count data:word
 # UINT64_MAX denotes absent BlockDuration; INT64_MIN denotes no PTS. The fixed
 # maximum scratch for any Matroska Block is 256 records. On refusal even its
 # bytes stay untouched. Nonoverlapping src/table views are enforced at admission.
-fn mkv_laced_frames(src:bytes, start end mode channels allow time duration defaultNs scale delay:word, table:mutbytes) -> out:word
+fn mkv_laced_frames(src, start end mode channels allow time duration defaultNs scale delay:word, table:mutbytes) -> out:word
   let after:word
   guard 0 < scale
   guard delay <= 0x7fffffffffffffff
@@ -122,15 +123,12 @@ fn mkv_laced_frames(src:bytes, start end mode channels allow time duration defau
   time_range:
   guard total <= 0x7fffffffffffffff
   if time != 0x8000000000000000
-    left = 0x7fffffffffffffff -% total
-    guard time <= left
+    guard time <= (0x7fffffffffffffff -% total)
   rnd = 0
   at = data
   read = start +% 1
-  size = 0
-  index = 0
-  pos = 0
-  before = 0
+  static for field in [size, index, pos, before]
+    field = 0
   last = count -% 1
   while index != count
     if index == last
@@ -157,21 +155,16 @@ fn mkv_laced_frames(src:bytes, start end mode channels allow time duration defau
     no_time:
     stamp = 0x8000000000000000
     publish:
-    table.u64le[pos] = at
-    pos +%= 8
-    table.u64le[pos] = size
-    pos +%= 8
-    table.u64le[pos] = stamp
-    pos +%= 8
-    table.u64le[pos] = dt
-    pos +%= 8
+    static for field in [at, size, stamp, dt]
+      table.u64le[pos] = field
+      pos +%= 8
     at +%= size
     before = after
     drop(after)
     index +%= 1
   out = count
 
-fn mkv_laces(src:bytes, start end mode channels allow time duration defaultNs scale:word, edit table:mutbytes) -> out:word
+fn mkv_laces(src, start end mode channels allow time duration defaultNs scale:word, edit table:mutbytes) -> out:word
   noDelay = 0
   out = mkv_laced_frames(src, start, end, mode, channels, allow, time, duration, defaultNs, scale, noDelay, table)?
 
@@ -189,8 +182,7 @@ fn mkv_lace_trim(padding rate initial:word) -> skip discard present:word
   billion = 1000000000
   near = 5
   scaled = av_rescale_rnd(padding, rate, billion, near)?
-  high = scaled >> 63
-  if high == 0
+  if (scaled >> 63) == 0
     guard scaled <= 0xffffffff
     tail = scaled
     goto priming

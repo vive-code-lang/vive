@@ -1,8 +1,13 @@
 import stages.vive
 
+places d:Decoder
+places e:Mpeg4Encoder
+places input:RecodeInput
+places frames limit packets stream:word
+
 # Feed the two codecs in one process. The decoder is closed on both exits.
 # On source failure the output is still usable; fatal=1 forbids further writes.
-private fn rec_feed(edit input:RecodeInput, take d:Decoder, edit e:Mpeg4Encoder, edit w:EncodeWriter, edit empty:EmptyPacket, edit shell:FrameShell, edit slot:PacketShell, stream limit:word, edit accepted written:word) ! fatal:word
+private fn rec_feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:EmptyPacket, edit shell:FrameShell, edit slot:PacketShell, stream limit, edit accepted written:word) ! fatal:word
   let p:Packet, sent:SentPacket, pending:RecodePending, retry:RecodeRetry, decoded:RecodePicture, drain:RecodeDraining, index:word, why:word, issue:word, source_ok:word
   source_ok = 1
   read:
@@ -14,23 +19,23 @@ private fn rec_feed(edit input:RecodeInput, take d:Decoder, edit e:Mpeg4Encoder,
     invoke discard_packet(p, empty) else bad_active
     goto read
   drop(index)
-  invoke rec_submit_packet(d, p, sent, pending, why) -> sent_packet, not_sent
+  invoke rec_submit_packet(..) -> sent_packet, not_sent
   sent_packet:
   invoke release_sent(sent, empty) else bad_active
   goto read
   not_sent:
   guard why == 1 else abandon_pending
   drop(why)
-  invoke rec_pending_frame(pending, shell, retry, decoded, why) else abandon_pending
-  invoke rec_submit_frame(e, w, slot, decoded, shell, accepted, written, issue) else abandon_retry
+  invoke rec_pending_frame(..) else abandon_pending
+  invoke rec_submit_frame(.., issue) else abandon_retry
   if accepted != limit
-    invoke rec_retry_packet(retry, d, sent, pending, why) -> sent_packet, not_sent
-  invoke rec_drop_retry(retry, d, empty) else bad_active
+    invoke rec_retry_packet(..) -> sent_packet, not_sent
+  invoke rec_drop_retry(..) else bad_active
   goto close_active
   abandon_pending:
-  invoke rec_drop_pending(pending, d, empty) -> bad_active, bad_active
+  invoke rec_drop_pending(..) -> bad_active, bad_active
   abandon_retry:
-  invoke rec_drop_retry(retry, d, empty) -> classify_active, classify_active
+  invoke rec_drop_retry(..) -> classify_active, classify_active
   read_event:
   if why == 1
     drop(why)
@@ -43,7 +48,7 @@ private fn rec_feed(edit input:RecodeInput, take d:Decoder, edit e:Mpeg4Encoder,
   # decoders accept NULL even when an input packet is still buffered internally.
   ready:
   invoke rec_decode_frame(d, shell, decoded, why) else ready_stopped
-  invoke rec_submit_frame(e, w, slot, decoded, shell, accepted, written, issue) else classify_active
+  invoke rec_submit_frame(.., issue) else classify_active
   guard accepted == limit -> close_active, ready
   ready_stopped:
   guard why == 1 -> start_flush, maybe_eof
@@ -52,18 +57,18 @@ private fn rec_feed(edit input:RecodeInput, take d:Decoder, edit e:Mpeg4Encoder,
   start_flush:
   drop(why)
   flush:
-  invoke rec_decoder_flush(d, drain, why) -> draining, flush_refused
+  invoke rec_decoder_flush(..) -> draining, flush_refused
   flush_refused:
   guard why == 1 -> flush_room, maybe_eof
   flush_room:
   drop(why)
   invoke rec_decode_frame(d, shell, decoded, why) else bad_active
-  invoke rec_submit_frame(e, w, slot, decoded, shell, accepted, written, issue) else classify_active
+  invoke rec_submit_frame(.., issue) else classify_active
   guard accepted == limit -> close_active, flush
 
   draining:
-  invoke rec_draining_frame(drain, shell, decoded, why) else drain_stopped
-  invoke rec_submit_frame(e, w, slot, decoded, shell, accepted, written, issue) else classify_draining
+  invoke rec_draining_frame(..) else drain_stopped
+  invoke rec_submit_frame(.., issue) else classify_draining
   guard accepted == limit -> close_draining, draining
   drain_stopped:
   guard why == 0 -> close_draining, bad_draining
@@ -89,7 +94,7 @@ private fn rec_feed(edit input:RecodeInput, take d:Decoder, edit e:Mpeg4Encoder,
   done:
   guard source_ok == 1 else upstream_error
 
-private fn rec_codecs(edit input:RecodeInput, take d:Decoder, take e:Mpeg4Encoder, edit w:EncodeWriter, stream limit:word) -> frames packets:word
+private fn rec_codecs(edit input, take d, take e, edit w:EncodeWriter, stream limit) -> frames packets
   let empty:EmptyPacket, shell:FrameShell, slot:PacketShell, fatal:word
   invoke packet_new(empty) else close_codecs
   invoke enc_frame(shell) else free_empty_codecs
@@ -97,14 +102,14 @@ private fn rec_codecs(edit input:RecodeInput, take d:Decoder, take e:Mpeg4Encode
   n = 0
   m = 0
   success = 1
-  invoke rec_feed(input, d, e, w, empty, shell, slot, stream, limit, n, m, fatal) else feed_failed
+  invoke rec_feed(.., n, m, fatal) else feed_failed
   goto flush
   feed_failed:
   success = 0
   guard fatal != 0 else flush
   invoke enc_close_encoder(e) -> free_slots, free_slots
   flush:
-  invoke rec_finish_encoder(e, w, slot, m) -> free_slots, flush_failed
+  invoke rec_finish_encoder(.., m) -> free_slots, flush_failed
   flush_failed:
   success = 0
   free_slots:
@@ -130,11 +135,11 @@ private fn rec_codecs(edit input:RecodeInput, take d:Decoder, take e:Mpeg4Encode
   invoke decoder_close(d) either
   fail
 
-private fn rec_output(edit input:RecodeInput, take d:Decoder, take e:Mpeg4Encoder, stream limit:word) -> frames packets:word
+private fn rec_output(edit input, take d, take e, stream limit) -> frames packets
   let setup:EncodeSetup, w:EncodeWriter, ended:EncodeEnded
   invoke enc_output(setup) else close_codecs
   invoke enc_header(e, setup, w) else abort_setup
-  invoke rec_codecs(input, d, e, w, stream, limit, n, m) -> encoded, interrupted
+  invoke rec_codecs(.., n, m) -> encoded, interrupted
   encoded:
   success = 1
   goto trailer
@@ -158,12 +163,12 @@ private fn rec_output(edit input:RecodeInput, take d:Decoder, take e:Mpeg4Encode
   invoke decoder_close(d) either
   fail
 
-fn recode_mpeg4(limit:word) -> frames packets:word
+fn recode_mpeg4(limit) -> frames packets
   let input:RecodeInput, stream n m:word, d:Decoder, e:Mpeg4Encoder
   invoke rec_input(input) ?
   invoke rec_select_decoder(input, stream, d) else close_input
   invoke rec_encoder(input, stream, e) else close_decoder
-  invoke rec_output(input, d, e, stream, limit, n, m) else close_input
+  invoke rec_output(.., n, m) else close_input
   invoke rec_close_input(input) ?
   return n, m
   close_decoder:

@@ -28,12 +28,11 @@ private fn store_i16(edit block:mutbytes, pos value:word)
 # signed 16-bit coefficients; the second keeps them wide through pixel rounding.
 private fn transform(block:bytes, pos step:word) -> a b c d:word
   let x0 x1 x2 x3:word
-  invoke coefficient(block, pos, x0) ?
+  invoke coefficient(.., x0) ?
   at = pos +% step
-  invoke coefficient(block, at, x1) ?
-  at +%= step
-  invoke coefficient(block, at, x2) ?
-  at +%= step
+  static for x in [x1, x2]
+    invoke coefficient(block, at, x) ?
+    at +%= step
   invoke coefficient(block, at, x3) ?
   z0 = x0 +% x2
   z1 = x0 -% x2
@@ -57,20 +56,19 @@ private fn add_pixel(edit pixels:mutbytes, at residual:word)
 signature idct_signature(edit pixels block:mutbytes, stride:word) -> out:word
 fn h264_idct_add: idct_signature
   let origin bias a b c d:word
-  invoke geometry(pixels, block, stride, origin) ?
+  invoke geometry(..) ?
   pos = 0
-  invoke coefficient(block, pos, bias) ?
+  invoke coefficient(.., bias) ?
   bias +%= 32
-  invoke store_i16(block, pos, bias) ?
+  invoke store_i16(.., bias) ?
   step = 8
   columns:
-  invoke transform(block, pos, step, a, b, c, d) ?
-  invoke store_i16(block, pos, a) ?
+  invoke transform(..) ?
+  invoke store_i16(.., a) ?
   at = pos +% 8
-  invoke store_i16(block, at, b) ?
-  at +%= 8
-  invoke store_i16(block, at, c) ?
-  at +%= 8
+  static for field in [b, c]
+    invoke store_i16(block, at, field) ?
+    at +%= 8
   invoke store_i16(block, at, d) ?
   drop a, b, c, d
   pos +%= 2
@@ -79,15 +77,12 @@ fn h264_idct_add: idct_signature
   step = 2
   pixels_loop:
   pos = col *% 8
-  invoke transform(block, pos, step, a, b, c, d) ?
+  invoke transform(..) ?
   at = origin +% col
-  invoke add_pixel(pixels, at, a) ?
-  at +%= stride
-  invoke add_pixel(pixels, at, b) ?
-  at +%= stride
-  invoke add_pixel(pixels, at, c) ?
-  at +%= stride
-  invoke add_pixel(pixels, at, d) ?
+  static for field in [a, b, c]
+    invoke add_pixel(.., field) ?
+    at +%= stride
+  invoke add_pixel(.., d) ?
   drop a, b, c, d
   col +%= 1
   guard col >= 4 else pixels_loop
@@ -97,18 +92,18 @@ fn h264_idct_add: idct_signature
 
 fn h264_idct_dc_add: idct_signature
   let origin dc:word
-  invoke geometry(pixels, block, stride, origin) ?
+  invoke geometry(..) ?
   pos = 0
-  invoke coefficient(block, pos, dc) ?
+  invoke coefficient(.., dc) ?
   dc +%= 32
-  bytes.store(block, 0, 0) ?
-  bytes.store(block, 1, 0) ?
+  static for index in [0, 1]
+    bytes.store(block, index, 0) ?
   row = 0
   next_row:
   col = 0
   pixel:
   at = origin +% col
-  invoke add_pixel(pixels, at, dc) ?
+  invoke add_pixel(.., dc) ?
   col +%= 1
   guard col >= 4 else pixel
   origin +%= stride

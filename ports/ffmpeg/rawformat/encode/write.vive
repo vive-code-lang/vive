@@ -9,7 +9,7 @@ private fn emit_raw_view(view:bytes, io offset:word)
   invoke write_bytes(io, offset, n) ?
 
 fn rawenc_write_range(pkt:bytes, io offset count:word) -> written:word
-  invoke emit_raw_view(pkt[offset,count], io, offset) ?
+  invoke emit_raw_view(pkt[offset,count], ..) ?
   written = count
 
 # A raw packet is one AVIO write, including on a zero-byte input. AVIO owns

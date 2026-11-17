@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
+places input:bytes
+
 # The AV1 size field contains at most eight seven-bit groups. The eighth
 # contributes its payload bits even when its continuation bit is set.
-fn av1_obu_payload_size(input:bytes, at:word) -> value next:word
+fn av1_obu_payload_size(input, at:word) -> value next:word
   octet = input[at]
   pos = at +% 1
   if octet < 0x80
@@ -24,7 +26,7 @@ fn av1_obu_payload_size(input:bytes, at:word) -> value next:word
   next = pos
 
 # The returned interval is one AV1 OBU in the input, including its header.
-fn av1_obu_header(input:bytes) -> total start payload kind temporal spatial:word
+fn av1_obu_header(input) -> total start payload kind temporal spatial:word
   let size after:word
   n = input.len
   header = input[0]
@@ -44,8 +46,7 @@ fn av1_obu_header(input:bytes) -> total start payload kind temporal spatial:word
     total = n
     goto fields
   size, after = av1_obu_payload_size(input, pos)?
-  room = n -% after
-  guard size <= room
+  guard size <= (n -% after)
   start = after
   payload = size
   total = after +% size
@@ -57,7 +58,7 @@ fn av1_obu_header(input:bytes) -> total start payload kind temporal spatial:word
 
 # A raw packet or probe may contain only the header. Its declared span
 # includes the payload even when that payload has yet to arrive.
-fn av1_sized_obu_header(input:bytes) -> span payload kind:word
+fn av1_sized_obu_header(input) -> span payload kind:word
   let start size:word
   header = input[0]
   flags = header & 0x82

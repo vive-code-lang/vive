@@ -3,8 +3,7 @@
 import ../clock/clock.vive
 
 private fn refresh_finite(bits:word)
-  magnitude = bits & 0x7fffffffffffffff
-  guard magnitude < 0x7ff0000000000000
+  guard (bits & 0x7fffffffffffffff) < 0x7ff0000000000000
 
 # State 0 waits, 1 advances, and 2 advances and rebases a lagging timer.
 fn play_refresh_schedule(timer delay now remaining:word) -> next_timer next_remaining state:word

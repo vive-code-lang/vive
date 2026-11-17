@@ -12,12 +12,15 @@ private foreign trusted nounwind proc channels c vbi_channels in link:word input
 private foreign trusted nounwind proc timestamp c vbi_timestamp in link:word input:word output:word ok = err =
 private foreign trusted nounwind proc ready c vbi_ready in link:word ok = err =
 
-private fn release(take frame:LowpassFrame)
+places frame:LowpassFrame
+places why:word
+
+private fn release(take frame)
   let raw:word
   unpack(frame, raw)
   invoke shell_release(raw) either
 
-private fn forward(link:word, take frame:LowpassFrame) -> why:word
+private fn forward(link:word, take frame) -> why
   let raw:word
   unpack(frame, raw)
   invoke shell_forward(link, raw, why) ?
@@ -76,14 +79,14 @@ private foreign trusted nounwind proc publish_status c vbi_publish_status in lin
 private foreign trusted nounwind proc output_wanted c vbi_output_wanted in link:word ok = err =
 private foreign trusted nounwind proc request_input c vbi_request_input in link:word ok = err =
 
-private fn run_frame(link:word, take frame:LowpassFrame, eof:word) -> why:word
+private fn run_frame(link:word, take frame, eof:word) -> why
   let raw:word
   unpack(frame, raw)
   why = biquad_frame(link, raw, eof)?
 
 # Consume an input shell once. A block filter drains one final zero-filled
 # shell before publishing the link status, including a pending EOF timestamp.
-fn biquad_activate(link block not_ready:word) -> why:word
+fn biquad_activate(link block not_ready:word) -> why
   let raw code pts samples:word, frame:LowpassFrame
   invoke output_status(link, code) ?
   if code != 0
@@ -94,7 +97,7 @@ fn biquad_activate(link block not_ready:word) -> why:word
   if raw != 0
     pack(frame, raw)
     flag = 0
-    invoke run_frame(link, frame, flag, why) ?
+    invoke run_frame(.., flag, why) ?
     return
   guard block != 0 else acknowledge
   invoke queued(link, samples) ?
@@ -113,7 +116,7 @@ fn biquad_activate(link block not_ready:word) -> why:word
   flush:
   pack(frame, raw)
   flag = 1
-  invoke run_frame(link, frame, flag, result) ?
+  invoke run_frame(.., flag, result) ?
   finish:
   invoke publish_status(link, code, pts) ?
   return result
@@ -136,7 +139,7 @@ private foreign trusted nounwind proc drop_layout c vbi_drop_layout in ctx:word 
 
 # FFmpeg tries both ordinary cache and clipping storage before returning
 # ENOMEM. Reset clears each reused plane; a command update preserves history.
-fn biquad_storage(link reset block history no_mem:word) -> why:word
+fn biquad_storage(link reset block history no_mem:word) -> why
   slot = 0
   invoke ensure_frame(link, slot, history) -> has_cache, lost_cache
   has_cache:
@@ -176,9 +179,8 @@ fn biquad_uninit(ctx:word)
   slot +%= 1
   goto blocks
   caches:
-  slot = 0
-  invoke drop_slot(ctx, slot) ?
-  slot = 1
-  invoke drop_slot(ctx, slot) ?
+  static for index in [0, 1]
+    slot = index
+    invoke drop_slot(ctx, slot) ?
   invoke drop_clips(ctx) ?
   invoke drop_layout(ctx) ?

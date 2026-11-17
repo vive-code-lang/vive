@@ -18,10 +18,9 @@ fn wv_require_block(context index count invalid:word) -> code:word
 # These byte views are the actual predictor and entropy fields in the FFmpeg
 # frame. Clear them even when the following header is refused.
 fn wv_reset_buffers(frame:word, edit prediction entropy:mutbytes)
-  size = prediction.len
-  invoke byte_fill(prediction, 0, size, 0) ?
-  size = entropy.len
-  invoke byte_fill(entropy, 0, size, 0) ?
+  static for field in [prediction, entropy]
+    size = field.len
+    invoke byte_fill(field, 0, size, 0) ?
   invoke clear_fields(frame, 0) ?
 
 # PCM status contains independent diagnostic bits. DSD encodes one checksum

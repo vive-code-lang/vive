@@ -39,18 +39,15 @@ fn mp3_exponents(sf:bytes, edit dst:mutbytes, rate block mixed:word, edit gain s
   guard n <= 257
   guard scale <= 1
   guard pre <= 1
-  guard g0 <= 7
-  guard g1 <= 7
-  guard g2 <= 7
+  static for g in [g0, g1, g2]
+    guard g <= 7
   guard big <= 1
   n = sf.len
   guard 40 <= n
   n = dst.len
   guard 1152 <= n
-  pos = 0
-  idx = 0
-  band = 0
-  last = 0
+  static for field in [pos, idx, band, last]
+    field = 0
   longEnd = 22
   shortStart = 13
   gain +%= 190

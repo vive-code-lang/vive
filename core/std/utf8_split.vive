@@ -4,7 +4,12 @@ import utf8_search.vive
 # later empty separators advance by one scalar. State 2 is fused.
 private record Utf8Split paired hay pattern hay:Utf8Str pattern:Utf8Str width:word key:word reverse:word kind:word remaining:word state:word pending:word
 
-private fn open_split(edit text:ref<Utf8String>, edit view:Utf8Str@text, edit pat:ref<Utf8String>, edit needle:Utf8Str@pat, val backward policy limit:word) -> iter:Utf8Split@text&pat
+places iter:Utf8Split@text&pat
+places needle:Utf8Str@pat
+places view:Utf8Str@text
+places pat text:ref<Utf8String>
+
+private fn open_split(edit text, edit view, edit pat, edit needle, val backward policy limit:word) -> iter
   let hay:Utf8Str@text, pattern:Utf8Str@pat, size width:word
   invoke utf8_str_len(text, view, size) ?
   if limit <= 1
@@ -28,12 +33,12 @@ private fn open_split(edit text:ref<Utf8String>, edit view:Utf8Str@text, edit pa
 
 # A string has at most 2^63 - 1 bytes, so even splitting on an empty
 # separator has fewer results than the maximum word limit.
-signature str_signature(edit text:ref<Utf8String>, edit view:Utf8Str@text, edit pat:ref<Utf8String>, edit needle:Utf8Str@pat) -> iter:Utf8Split@text&pat
+signature str_signature(edit text, edit view, edit pat, edit needle) -> iter
 static for (kind, value) in [(split, 0), (rsplit, 1)]
   fn utf8_str_{kind}: str_signature
     invoke open_split(text, view, pat, needle, value, 0, 18446744073709551615, iter) ?
 
-signature str_signatures(edit text:ref<Utf8String>, edit view:Utf8Str@text, edit pat:ref<Utf8String>, edit needle:Utf8Str@pat, val limit:word) -> iter:Utf8Split@text&pat
+signature str_signatures(edit text, edit view, edit pat, edit needle, val limit:word) -> iter
 static for (kind, value) in [(splitn, 0), (rsplitn, 1)]
   fn utf8_str_{kind}: str_signatures
     invoke open_split(text, view, pat, needle, value, 0, limit, iter) ?
@@ -43,11 +48,11 @@ static for (kind, value) in [(split, 0), (rsplit, 1)]
     invoke open_split(text, view, pat, needle, value, 1, 18446744073709551615, iter) ?
 
 fn utf8_str_split_inclusive: str_signature
-  invoke open_split(text, view, pat, needle, 0, 2, 18446744073709551615, iter) ?
+  invoke open_split(.., 0, 2, 18446744073709551615, iter) ?
 
 # A high bit identifies a separator in this exact eight-byte window. After
 # yielding it, shift the remaining hits to the beginning of the next view.
-private fn front_ascii_hits(edit text:ref<Utf8String>, edit hay:Utf8Str@text, val key pending:word) -> at rest:word
+private fn front_ascii_hits(edit text, edit hay:Utf8Str@text, val key pending:word) -> at rest:word
   let octets:slice<u8>, value:word
   if pending != 0
     mask = pending
@@ -69,7 +74,7 @@ private fn front_ascii_hits(edit text:ref<Utf8String>, edit hay:Utf8Str@text, va
   absent:
   fail
 
-fn utf8_split_next(edit text pat:ref<Utf8String>, edit iter:Utf8Split@text&pat) -> item:Utf8Str@text
+fn utf8_split_next(edit text pat, edit iter) -> item:Utf8Str@text
   let hay:Utf8Str@text, pattern:Utf8Str@pat, size rest:word
   with edit iter as hay pattern width key reverse kind remaining state pending
     next:
@@ -86,7 +91,7 @@ fn utf8_split_next(edit text pat:ref<Utf8String>, edit iter:Utf8Split@text&pat) 
       invoke utf8_str_step_boundary(text, hay, edge, reverse, at) -> matched, tail
     if width == 1
       guard reverse == 0 else one_octet
-      invoke front_ascii_hits(text, hay, key, pending, at, rest) -> buffered, one_octet
+      invoke front_ascii_hits(..) -> buffered, one_octet
       buffered:
       pending = rest
       drop(rest)
@@ -97,7 +102,7 @@ fn utf8_split_next(edit text pat:ref<Utf8String>, edit iter:Utf8Split@text&pat) 
       invoke utf8_str_take_ascii_segment(text, hay, key, reverse, kind, at, item) -> placed, tail
     guard width >= 3 else literal
     guard width <= 8 else literal
-    invoke utf8_str_short_edge(text, hay, width, key, reverse, at) -> matched, literal
+    invoke utf8_str_short_edge(text, hay, .., at) -> matched, literal
     literal:
     if reverse == 0
       invoke utf8_str_find(text, hay, pat, pattern, at) -> matched, tail

@@ -45,35 +45,23 @@ private fn vp8_transform(block:mutbytes, walsh:word)
   step = 2
   read:
   at = start
-  a = block.u16le[at]
-  at +%= step
-  b = block.u16le[at]
-  at +%= step
-  c = block.u16le[at]
-  at +%= step
+  static for field in [a, b, c]
+    field = block.u16le[at]
+    at +%= step
   d = block.u16le[at]
-  sext(a, a, 16)
-  sext(b, b, 16)
-  sext(c, c, 16)
-  sext(d, d, 16)
+  static for field in [a, b, c, d]
+    sext(field, field, 16)
   vp8_butterfly(edit a, edit b, edit c, edit d, walsh)?
   if pass != 0
-    a +%= round
-    b +%= round
-    c +%= round
-    d +%= round
-    sar(a, a, 3, 64)
-    sar(b, b, 3, 64)
-    sar(c, c, 3, 64)
-    sar(d, d, 3, 64)
-  a &= 65535
-  b &= 65535
-  c &= 65535
-  d &= 65535
-  block.u16le[at] = d
-  at -%= step
-  block.u16le[at] = c
-  at -%= step
+    static for field in [a, b, c, d]
+      field +%= round
+    static for field in [a, b, c, d]
+      sar(field, field, 3, 64)
+  static for field in [a, b, c, d]
+    field &= 65535
+  static for field in [d, c]
+    block.u16le[at] = field
+    at -%= step
   block.u16le[at] = b
   block.u16le[start] = a
   i +%= 1
@@ -103,8 +91,7 @@ fn vp8_residual_add(image:mutbytes, edit coeff:mutbytes, pos stride dc_only:word
     delta = coeff.u16le[at]
     sext(delta, delta, 16)
     coeff.u16le[at] = 0
-  xx = n & 3
-  at = (n >> 2) *% stride +% pos +% xx
+  at = (n >> 2) *% stride +% pos +% (n & 3)
   value = image[at]
   value +%= delta
   invoke vp8_clip(value, max) ?
@@ -191,8 +178,8 @@ fn vp8_intra_reconstruct(edit yplane uplane vplane coeff edge:mutbytes, mb:bytes
   y >>= 1
   dim = 8
   uv = mb[3]
-  vp8_prediction(edit uplane, edit edge, stride, x, y, dim, uv)?
-  vp8_prediction(edit vplane, edit edge, stride, x, y, dim, uv)?
+  static for field in [uplane, vplane]
+    vp8_prediction(edit field, edit edge, stride, x, y, dim, uv)?
   k = 0
   uv_block:
   bx = k & 1
@@ -201,8 +188,7 @@ fn vp8_intra_reconstruct(edit yplane uplane vplane coeff edge:mutbytes, mb:bytes
   by <<%= 2
   bx +%= x
   by +%= y
-  n = k +% 16
-  offset = n <<% 5
+  offset = (k +% 16) <<% 5
   invoke vp8_add_block(uplane, coeff[offset,count], stride, bx, by) ?
   offset +%= 128
   invoke vp8_add_block(vplane, coeff[offset,count], stride, bx, by) ?

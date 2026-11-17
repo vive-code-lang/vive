@@ -1,5 +1,9 @@
+places src:bytes
+places dst:mutbytes
+places big bits channels written:word
+
 # Frame words use AV_SAMPLE_FMT_S16 or S32. Only the packet is always big-endian.
-private fn frame_load(src:bytes, at bits big:word) -> x:word
+private fn frame_load(src, at bits big:word) -> x:word
   if bits == 16
     if big == 0
       return src.u16le[at]
@@ -8,7 +12,7 @@ private fn frame_load(src:bytes, at bits big:word) -> x:word
     return src.u32le[at]
   x = src.u32be[at]
 
-private fn frame_store(dst:mutbytes, at bits big x:word)
+private fn frame_store(dst, at bits big x:word)
   if bits == 16
     if big == 0
       dst.u16le[at] = x
@@ -20,13 +24,12 @@ private fn frame_store(dst:mutbytes, at bits big x:word)
     return
   dst.u32be[at] = x
 
-private fn dvd_s16(src:bytes, edit dst:mutbytes, big encode:word) -> size:word
+private fn dvd_s16(src, edit dst, big encode:word) -> size:word
   bits = 16
   n = src.len
   room = dst.len
   guard n <= room
-  tail = n & 1
-  guard tail == 0
+  guard (n & 1) == 0
   at = 0
   while at != n
     if encode == 1
@@ -42,7 +45,7 @@ private fn dvd_s16(src:bytes, edit dst:mutbytes, big encode:word) -> size:word
 
 # Mono stores pairs of high words followed by their low bits. Multichannel
 # groups have four lanes in interleaved frame order.
-private fn dvd_group(channels bits:word) -> lanes wire native:word
+private fn dvd_group(channels bits) -> lanes wire native:word
   guard 1 <= channels
   guard channels <= 8
   if channels == 1
@@ -53,7 +56,7 @@ private fn dvd_group(channels bits:word) -> lanes wire native:word
   wire = lanes *% bits >> 3
   native = lanes <<% 2
 
-signature dvd_signature(src:bytes, edit dst:mutbytes, bits channels big:word) -> written:word
+signature dvd_signature(src, edit dst, bits channels big) -> written
 fn dvd_decode: dvd_signature
   let lanes wire native:word
   if bits == 16
@@ -156,7 +159,7 @@ private fn bluray_lane(layout slot:word) -> lane:word
   same:
   lane = slot
 
-private fn bluray_transfer(src:bytes, edit dst:mutbytes, bits channels layout big encode:word) -> written:word
+private fn bluray_transfer(src, edit dst, bits channels layout big encode:word) -> written
   let lane:word
   guard 1 <= channels
   guard channels <= 8
@@ -223,7 +226,7 @@ private fn bluray_transfer(src:bytes, edit dst:mutbytes, bits channels layout bi
     frames -%= 1
   select.eq(written, encode, 1, wire, base)
 
-signature bluray_signature(src:bytes, edit dst:mutbytes, bits channels layout big:word) -> written:word
+signature bluray_signature(src, edit dst, bits channels layout big:word) -> written
 static for (kind, value) in [(decode, 0), (encode, 1)]
   fn bluray_{kind}: bluray_signature
     encode = value

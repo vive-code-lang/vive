@@ -17,7 +17,10 @@ private table field_octet u8
   0x6c 0x63 0x6f 0x6c 0x6c 0x65 0x63 0x74 0x69 0x6f 0x6e 0x49 0x44
 end
 
-private fn field_token(output:mutbytes, at first stop:word) -> next:word
+places output:mutbytes
+places next:word
+
+private fn field_token(output, at first stop:word) -> next
   pos = at
   i = first
   copy:
@@ -32,7 +35,7 @@ private fn field_token(output:mutbytes, at first stop:word) -> next:word
   next = pos
 
 # Field kind chooses zero or one extra property. Governance gates immutable in every kind.
-fn field_prefix(name:bytes, crdt priority governed immutable:word, previous:bytes, has_kind:word, edit output:mutbytes) -> next:word
+fn field_prefix(name:bytes, crdt priority governed immutable:word, previous:bytes, has_kind:word, edit output) -> next
   let at delta variant map crdt_at after_crdt name_at after_name after_priority:word
   guard crdt <= 255
   guard governed <= 1
@@ -58,22 +61,22 @@ fn field_prefix(name:bytes, crdt priority governed immutable:word, previous:byte
     return field_token(output, after_priority, 27, 38)?
   next = after_priority
 
-fn field_scalar_at(edit output:mutbytes, at scalar:word) -> next:word
+fn field_scalar_at(edit output, at scalar:word) -> next
   let value:word
   value = field_token(output, at, 38, 49)?
   invoke cbor_head_at(output, value, 0, scalar, next) ?
 
-fn field_relative_at(edit output:mutbytes, at relative:word) -> next:word
+fn field_relative_at(edit output, at relative:word) -> next
   let value:word
   value = field_token(output, at, 49, 60)?
   invoke cbor_int_at(output, value, relative, next) ?
 
-fn field_collection_at(edit output:mutbytes, at:word, collection_id:bytes) -> next:word
+fn field_collection_at(edit output, at:word, collection_id:bytes) -> next
   let value:word
   value = field_token(output, at, 60, 73)?
   invoke cbor_text_at(output, value, collection_id, next) ?
 
-fn finish_field(edit output:mutbytes, after_delta:word, previous:bytes, edit work identity:mutbytes) -> written:word
+fn finish_field(edit output, after_delta:word, previous:bytes, edit work identity:mutbytes) -> written:word
   let text_len:word
   head_size = previous.len
   if head_size == 0

@@ -2,7 +2,9 @@
 # FFmpeg n8.1.1 GIF demuxer, copyright (c) 2012 Vitaliy E Sugrobov.
 import ../gif_wire/fields.vive
 
-fn gif_demux_probe(data:bytes)
+places data:bytes
+
+fn gif_demux_probe(data)
   gif_signature(data)?
   bytes.read(width, data, GifScreen.width) ?
   size = data.len
@@ -15,12 +17,12 @@ fn gif_demux_probe(data:bytes)
   guard 0 < width
   guard 0 < height
 
-fn gif_demux_application_id(data:bytes)
+fn gif_demux_application_id(data)
   gif_loop_application_id(data)?
 
 # Describe one available AVIO window without consuming part of a split payload.
 # The caller can issue the original seek from the byte following its length.
-fn gif_demux_block_window(data:bytes) -> used pending ended:word
+fn gif_demux_block_window(data) -> used pending ended:word
   size = data.len
   pos = 0
   record:
@@ -28,8 +30,7 @@ fn gif_demux_block_window(data:bytes) -> used pending ended:word
     n = data[pos]
     pos +%= 1
     guard n != 0 else end_block
-    left = size -% pos
-    if left >= n
+    if (size -% pos) >= n
       pos +%= n
       goto record
     return pos, n, 0

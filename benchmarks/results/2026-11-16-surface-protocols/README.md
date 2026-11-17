@@ -1,0 +1,57 @@
+# Shared Surface signatures, call frames and byte writers
+
+The 682 production modules use **732,812 eligible tokens** at `e5f851343`, compared with 846,883 in Core. This gives 1.156× for the full corpus. The [counter](../../../surface/design/token-syntax/count.py) excludes comments and the literal bodies of the same 27 fixed tables from both arms. Protocol strings and their library helpers are included.
+
+| Module group | Files | Core | Surface |
+| --- | ---: | ---: | ---: |
+| Stdlib | 136 | 194,810 | 163,703 |
+| DefraDB | 139 | 125,247 | 111,606 |
+| FFmpeg | 407 | 526,826 | 457,503 |
+
+The frontend expanded 449 repeated operation sequences in 204 files, 1,686 same-named call argument ranges in 283 files, and module-local signature types in 316 files. At each step, both forms produced identical procedure headers, local declarations and instruction operands for every affected file. Locations were excluded from this comparison. Four protocol text tables produced identical generated C across their ten exported procedure consumers. All 682 roots passed admission, including both transfer experiments with their providers.
+
+## Native runtime
+
+The 36 generated worker translation units for the 117 existing benchmark cases match the [previously timed revision](../2026-11-16-logical-surface/README.md) byte for byte. Separate paired native timings cover changed FFmpeg and DefraDB writers and image probes. Both arms used the same Clang on each host. Each writer measurement contains 24 interleaved pairs of processes and 262,144 invocations per process. Ratios are median migrated time divided by baseline time. The mixed input includes short destinations.
+
+| Worker | M5 complete | M5 mixed | Xeon complete | Xeon mixed |
+| --- | ---: | ---: | ---: | ---: |
+| HTTP response header | 0.540 | 0.550 | 0.586 | 0.602 |
+| Y4M stream header | 0.776 | 0.796 | 0.991 | 0.998 |
+| Y4M color range | 0.705 | 0.782 | 0.906 | 0.933 |
+| Y4M frame marker | 1.003 | 0.992 | 1.006 | 1.000 |
+| Signed decimal | 1.038 | 1.018 | 1.004 | 0.995 |
+
+The two signed-decimal workers also compile to byte-identical M5 assembly when compiled separately. Paired writer checks matched emitted bytes, canaries, success or refusal and the public result across 49,420 calls. The HTTP comparison covers a short buffer after a partial status write and a nonempty 204 response. All 25 image probes matched on 52,200 inputs and logical lengths. The two DPX runtime ratios were 1.031 and 0.955 on M5, and 0.916 and 1.013 on Xeon. SVG gave 0.971 and 0.992 on M5, and 0.996 and 1.009 on Xeon. GEM and XWD retained their earlier implementations after alternative lowerings regressed on Xeon.
+
+## Compiler and rebuild time
+
+Twelve interleaved M5 trials measured Core and Surface in fresh compiler processes. B-tree checking took 46.0 and 54.1 ms respectively. QOI C export took 31.7 and 33.3 ms. Uvarint C export took 26.7 and 27.2 ms. These measurements include process startup.
+
+Ten paired M5 builds timed a package exporting the production uvarint decoder and DocID validator. Cold builds took 337.5 ms in Core and 351.3 ms in Surface. No-op builds took 187.3 and 194.5 ms. After editing the decoder's bias, rebuilds took 308.8 and 310.6 ms. Each edited build rechecked only the decoder, and the native caller observed the new value. These results describe this two-export package.
+
+Restore the generated workers, timing drivers, raw paired samples and per-file counts with `python3 scripts/artifacts.py restore logical-surface-protocols-20261116 --from release`. In the restored `writers/` and `probes/` directories, `python3 run.py` rebuilds and times both arms with Clang.
+
+## Single-use scalar values
+
+At `6633e0af2`, 287 files express selected single-use scalar definitions directly at their use. The full eligible corpus is **730,517 tokens**, including 163,421 in stdlib, 111,375 in DefraDB and 455,721 in FFmpeg. The sixteen design examples cost 4,409 tokens against 7,962 in Core. All 682 production roots admitted.
+
+The first candidate changed generated C for nine of the suite's 36 workers. Twelve paired blocks on M5 and Xeon timed the 22 affected workloads and checked all four comparison arms. Only portable SHA-256 and the portable SHA-1 DocID worker had different machine text. The parent-block workload took 1.342× on M5 and 1.217× on Xeon. DocID took 1.346× and 1.039× respectively. Those four SHA source files retained their earlier expressions. Fresh exports of the two affected procedures and their two instruction-backed variants matched the prior qualified C byte for byte. Both hosts produced identical worker machine text for the remaining seven changed C exports. The writer and probe observations matched again. Native runtime coverage remains bounded to these workloads.
+
+Restore `logical-surface-values-20261116` with the artifact tool for the paired samples and the trial C, including the rejected SHA changes.
+
+## Borrowed places
+
+Production at `8257f79bc` uses **728,146 eligible tokens**. A local binding can infer the reference type of `&key`, and a borrowed result can return `&visit.key` with the collection origin in its signature. The migration replaced 237 explicit field borrows and 116 local borrows across 53 files. Where a temporary loan had a single scalar read, the source now reads the record field directly.
+
+All 682 production roots passed admission. The borrowed hash controls passed 1,722 collection histories, 35 reference checks and two rejected loans. The B-tree controls passed 1,168 stock Rust replacement histories, 30 reference checks, 3,932 allocation histories, 216 retries and three rejected programs. The separate resource map control passed 32 histories, seven reference checks and 256 allocation histories.
+
+Seven of the 36 benchmark exports changed C. Twelve paired blocks covered the 30 workloads that use those workers. All produced identical worker machine text for both arms on M5 and Xeon. Median ratios across those workloads were 0.991 and 1.001 respectively. The checks on the other 29 exports compared the generated C directly. Restore the raw samples and workers with `python3 scripts/artifacts.py restore logical-surface-borrows-20261116 --from release`.
+
+## B-tree iterator storage
+
+At `073e79b2a`, a full B-tree iterator stores its range alongside the remaining count. Advancing and cloning use the stored range field directly. Each nested position retains the exact shared view supplied by the caller, even if the containing record also owns ordinary state. The checker rejects packing and unpacking a sibling position through another view of the same type.
+
+The final eligible corpus uses **727,960 tokens**. The stdlib contributes 161,071, DefraDB 111,184 and FFmpeg 455,705. All 682 roots passed admission. All 36 workload exports produced identical C to the preceding borrowed-place revision. A separate iterator driver exercised the change on M5 and Xeon with 8, 64 and 127 keys, forward and mixed traversal, and cloned map and set iterators. Across 25 interleaved process pairs per case, the twelve median runtime ratios ranged from 0.365 to 0.879 on M5 and 0.719 to 0.986 on Xeon.
+
+The Rust comparison checked 5,466 ordinary map/set histories and 645 forced allocation histories. A second comparison checked the same counts for key/value projections. Each comparison also replayed 165 complete iterator frames in the reference executor. An earlier implementation that unpacked the range for each step slowed Xeon map traversal. The retained trial timings and final paired samples are available via `python3 scripts/artifacts.py restore logical-surface-iterators-20261116 --from release`.

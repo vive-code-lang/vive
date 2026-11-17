@@ -27,7 +27,11 @@ private fn png_paeth(edit a b c:word) -> prediction:word
   select.le(prediction, near_lo, triple, lo, c)
   select.le(prediction, triple, near_hi, hi, prediction)
 
-private fn png_pixel(kind:word, edit left above corner value:word)
+places src:bytes
+places dst:mutbytes
+places bpp kind n written:word
+
+private fn png_pixel(kind, edit left above corner value:word)
   let prediction:word
   if kind != 0
     if kind == 1
@@ -47,11 +51,11 @@ private fn png_pixel(kind:word, edit left above corner value:word)
 
 # An empty previous view denotes the first row. For all other rows the
 # filtered source, prior reconstructed row and output are disjoint loans.
-private fn png_general(edit src previous:bytes, edit dst:mutbytes, edit kind bpp:word) -> written:word
+private fn png_general(edit src previous:bytes, edit dst, edit kind bpp) -> written
   let n:word, cap:word, previous_n:word, limit:word, lane:word, i:word, left:word, above:word, corner:word, value:word
   n = src.len
   cap = dst.len
-  invoke png_row_shape(n, cap, kind, bpp) ?
+  invoke png_row_shape(n, cap, ..) ?
   previous_n = previous.len
   if previous_n != 0
     guard n <= previous_n
@@ -68,7 +72,7 @@ private fn png_general(edit src previous:bytes, edit dst:mutbytes, edit kind bpp
   bytes.load(above, previous, i) ?
   residual:
   bytes.load(value, src, i) ?
-  invoke png_pixel(kind, left, above, corner, value) ?
+  invoke png_pixel(..) ?
   bytes.store(dst, i, value) ?
   left = value
   corner = above
@@ -100,11 +104,11 @@ private fn reconstruct_paeth(val left above corner:word, edit sample:word)
 bind channel_step<PngAverage> reconstruct_average
 bind channel_step<PngPaeth> reconstruct_paeth
 
-private fn png_predict_inplace(edit src:bytes, edit row:mutbytes, edit n bpp:word, kind:word)
+private fn png_predict_inplace(edit src, edit row:mutbytes, edit n bpp, kind)
   if kind == 3
-    invoke channel_scan<PngAverage>(src, row, n, bpp) ?
+    invoke channel_scan<PngAverage>(.., n, bpp) ?
     return
-  invoke channel_scan<PngPaeth>(src, row, n, bpp) ?
+  invoke channel_scan<PngPaeth>(.., n, bpp) ?
 
 # Independent bytes share one modular addition inside every native word.
 private proc png_add8 in a:word b:word sum?:word ok = sum err =
@@ -120,7 +124,7 @@ private fn png_identity(sample:word)
 private map png_copy u8 u8 png_identity
 
 # Add the first n residual bytes into an initialized plane.
-private fn png_add_plane(edit src:bytes, edit dst:mutbytes, n:word)
+private fn png_add_plane(edit src, edit dst, n)
   let i:word, limit:word, a:word, b:word, out:word
   limit = n -% (n & 7)
   i = 0
@@ -129,7 +133,7 @@ private fn png_add_plane(edit src:bytes, edit dst:mutbytes, n:word)
   full:
   bytes.read(a, src, i, u64le) ?
   bytes.read(b, dst, i, u64le) ?
-  invoke png_add8(a, b, out) ?
+  invoke png_add8(.., out) ?
   bytes.write(dst, i, u64le, out) ?
   drop a, b, out
   i = i +% 8
@@ -147,7 +151,7 @@ private fn png_add_plane(edit src:bytes, edit dst:mutbytes, n:word)
 
 # Reconstruct eight adjacent bytes using a parallel prefix sum. The carry
 # contains the last bpp reconstructed bytes, oldest at its low end.
-private fn png_sub(edit src:bytes, edit dst:mutbytes, n:word, edit bpp:word)
+private fn png_sub(edit src, edit dst, n, edit bpp)
   let i:word, limit:word, carry:word, shift:word, back:word, last:word, a:word, b:word, x:word, y:word, distance:word
   limit = n -% (n & 7)
   shift = bpp <<% 3
@@ -188,11 +192,11 @@ private fn png_sub(edit src:bytes, edit dst:mutbytes, n:word, edit bpp:word)
     i = i +% 1
     goto tail_test
 
-fn png_unfilter(edit src previous:bytes, edit dst:mutbytes, edit kind bpp:word) -> written:word
+fn png_unfilter(edit src previous:bytes, edit dst, edit kind bpp) -> written
   let n:word, cap:word, prev:word, scratch:word
   n = src.len
   cap = dst.len
-  invoke png_row_shape(n, cap, kind, bpp) ?
+  invoke png_row_shape(n, cap, ..) ?
   prev = previous.len
   if prev != 0
     guard n <= prev
@@ -207,40 +211,40 @@ fn png_unfilter(edit src previous:bytes, edit dst:mutbytes, edit kind bpp:word) 
     predict:
     guard prev == n else fallback
     invoke png_copy(previous, dst, scratch) ?
-    invoke png_predict_inplace(src, dst, n, bpp, kind) ?
+    invoke png_predict_inplace(src, dst, ..) ?
     goto done
   guard prev == 0 -> copy, add_prior
   add_prior:
   invoke png_copy(src, dst, scratch) ?
-  invoke png_add_plane(previous, dst, n) ?
+  invoke png_add_plane(previous, ..) ?
   goto done
   copy:
   invoke png_copy(src, dst, written) ?
   return
   sub:
-  invoke png_sub(src, dst, n, bpp) ?
+  invoke png_sub(..) ?
   done:
   written = n
   return
   fallback:
-  invoke png_general(src, previous, dst, kind, bpp, written) ?
+  invoke png_general(..) ?
 
-fn png_unfilter_inplace(edit src:bytes, edit row:mutbytes, edit kind bpp:word) -> written:word
+fn png_unfilter_inplace(edit src, edit row:mutbytes, edit kind bpp) -> written
   let n:word, cap:word
   n = src.len
   cap = row.len
-  invoke png_row_shape(n, cap, kind, bpp) ?
+  invoke png_row_shape(n, cap, ..) ?
   if kind != 0
     guard kind == 1 -> sub, more
     more:
     guard kind == 2 -> up, predict
     predict:
-    invoke png_predict_inplace(src, row, n, bpp, kind) ?
+    invoke png_predict_inplace(..) ?
     goto done
   invoke png_copy(src, row, written) ?
   return
   sub:
-  invoke png_sub(src, row, n, bpp) ?
+  invoke png_sub(src, row, ..) ?
   goto done
   up:
   invoke png_add_plane(src, row, n) ?

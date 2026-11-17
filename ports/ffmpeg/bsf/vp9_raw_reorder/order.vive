@@ -4,8 +4,8 @@
 fn vp9_reorder_before(pending has_prior:word, edit candidate prior:word)
   guard 0 < pending
   if has_prior != 0
-    candidate ^= 0x8000000000000000
-    prior ^= 0x8000000000000000
+    static for field in [candidate, prior]
+      field ^= 0x8000000000000000
     guard candidate < prior
 
 fn vp9_reorder_decode_first(have_output have_display:word, edit sequence display_sequence:word)
@@ -39,5 +39,4 @@ fn vp9_reorder_next(mask:word) -> slot remaining:word
 
 fn vp9_reorder_drain(slot pending references:word)
   guard 0 < pending
-  bit = 1 <<% slot
-  guard bit == references
+  guard (1 <<% slot) == references

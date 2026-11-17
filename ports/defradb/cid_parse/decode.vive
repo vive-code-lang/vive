@@ -27,12 +27,8 @@ private fn read_varint(input:bytes, edit pos value reason:word)
 
 # Return a borrowed digest range inside the first complete CID.
 fn decode(input:bytes) -> status version codec hash offset length consumed:word
-  pos = 0
-  v = 0
-  c = 0
-  h = 0
-  size = 0
-  why = 0
+  static for field in [pos, v, c, h, size, why]
+    field = 0
   read_varint(input, edit pos, edit v, edit why)?
   guard why == 0 else failed
   read_varint(input, edit pos, edit c, edit why)?
@@ -65,12 +61,8 @@ fn decode(input:bytes) -> status version codec hash offset length consumed:word
   invalid_multihash:
   why = 5
   failed:
-  v = 0
-  c = 0
-  h = 0
-  pos = 0
-  size = 0
-  endpos = 0
+  static for field in [v, c, h, pos, size, endpos]
+    field = 0
   goto result
   complete:
   why = 0

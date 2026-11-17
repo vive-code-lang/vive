@@ -5,17 +5,19 @@ import bands.vive
 # MPEG Layer III long scalefactor-band boundaries in Huffman pairs. Derived
 # from FFmpeg 8.1.1 mpegaudiodec_common.c, Copyright (c) 2002 Fabrice Bellard.
 
-private fn mp3_put8(dst:mutbytes, edit at:word, val:word)
+places dst:mutbytes
+
+private fn mp3_put8(dst, edit at:word, val:word)
   dst[at] = val
   at = at +% 1
-private fn mp3_put16(dst:mutbytes, edit at:word, val:word)
+private fn mp3_put16(dst, edit at:word, val:word)
   dst.u16le[at] = val
   at = at +% 2
 
 # Both branches of window_switching occupy 22 bits. Keep this row in locals
 # until its Huffman bounds and block type are known. The first pass does only
 # the admission work, so an invalid final row cannot publish earlier rows.
-private fn mp3_side_row(src:bytes, edit pos:word, edit dst:mutbytes, row lsf rateIndex modeExt scfsi publish:word)
+private fn mp3_side_row(src:bytes, edit pos:word, edit dst, row lsf rateIndex modeExt scfsi publish:word)
   let prefix flags body tail:word
   width = 29
   invoke bits_read(src, pos, width, prefix) ?
@@ -76,8 +78,8 @@ private fn mp3_side_row(src:bytes, edit pos:word, edit dst:mutbytes, row lsf rat
       select.le(longEnd, rateIndex, 2, 8, 6)
       select.eq(longEnd, mixed, 0, 0, longEnd)
       select.eq(shortStart, mixed, 0, 0, 3)
-    select.lt(r0, big, r0, big, r0)
-    select.lt(r1, big, r1, big, r1)
+    static for r in [r0, r1]
+      select.lt(r, big, r, big, r)
     r2 = big -% r1
     r1 -%= r0
     pre = tail >> 2
@@ -85,18 +87,18 @@ private fn mp3_side_row(src:bytes, edit pos:word, edit dst:mutbytes, row lsf rat
     count1 = tail & 1
     at = row *% 32
     static for field in [part, big, gain, scale]
-      invoke mp3_put16(dst, at, field) ?
+      invoke mp3_put16(.., field) ?
     static for field in [block, mixed, t0, t1, t2, g0, g1, g2, pre, scaleBit, count1, scfsi]
-      invoke mp3_put8(dst, at, field) ?
+      invoke mp3_put8(.., field) ?
     static for field in [r0, r1, r2]
-      invoke mp3_put16(dst, at, field) ?
-    invoke mp3_put8(dst, at, shortStart) ?
-    invoke mp3_put8(dst, at, longEnd) ?
+      invoke mp3_put16(.., field) ?
+    static for field in [shortStart, longEnd]
+      invoke mp3_put8(.., field) ?
     dst.u32le[at] = 0
 
 # Output rows are granule-major and channel-minor. Side information occupies
 # 17/32 bytes in MPEG-1 or 9/17 in MPEG-2/2.5, after header and optional CRC.
-fn mp3_side_info(src:bytes, edit dst:mutbytes) -> mainOffset backstep:word
+fn mp3_side_info(src:bytes, edit dst) -> mainOffset backstep:word
   let layer rateIndex lsf channels modeExt crc:word
   let back:word
   raw = src.u32be[0]
@@ -119,8 +121,7 @@ fn mp3_side_info(src:bytes, edit dst:mutbytes) -> mainOffset backstep:word
   n = src.len
   guard stop <= n
   n = dst.len
-  room = rows *% 32
-  guard room <= n
+  guard (rows *% 32) <= n
   pos = start <<% 3
   invoke bits_read(src, pos, width, back) ?
   pos +%= skip
@@ -140,8 +141,7 @@ fn mp3_side_info(src:bytes, edit dst:mutbytes) -> mainOffset backstep:word
   if row >= channels
     mask = reuse
     guard channels == 2 else mask_low
-    second = row & 1
-    guard second == 0 else mask_low
+    guard (row & 1) == 0 else mask_low
     mask >>= 4
     mask_low:
     mask &= 15
