@@ -1,0 +1,388 @@
+{
+  "upstream": "FFmpeg n8.1.1",
+  "upstream_commit": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "platform": "Darwin arm64",
+  "checks": [
+    {
+      "name": "build",
+      "exit_code": 0
+    },
+    {
+      "name": "cli",
+      "exit_code": 0,
+      "cases": [
+        {
+          "case": "simple",
+          "exit_code": 0,
+          "bytes": 12672
+        },
+        {
+          "case": "explicit",
+          "exit_code": 0,
+          "bytes": 12672
+        },
+        {
+          "case": "unlabeled",
+          "exit_code": 0,
+          "bytes": 12672
+        },
+        {
+          "case": "labeled-transfer",
+          "exit_code": 0,
+          "bytes": 12672
+        },
+        {
+          "case": "unlabeled-transfer",
+          "exit_code": 0,
+          "bytes": 12672
+        },
+        {
+          "case": "latency",
+          "exit_code": 0,
+          "bytes": 12672
+        },
+        {
+          "case": "empty-trim",
+          "exit_code": 0,
+          "bytes": 0
+        },
+        {
+          "case": "no-stream",
+          "exit_code": 234,
+          "bytes": 0
+        },
+        {
+          "case": "missing-file-index",
+          "exit_code": 234,
+          "bytes": 0
+        },
+        {
+          "case": "missing-decoder",
+          "exit_code": 234,
+          "bytes": 0
+        },
+        {
+          "case": "unconnected",
+          "exit_code": 234,
+          "bytes": 0
+        }
+      ]
+    },
+    {
+      "name": "pads",
+      "exit_code": 0,
+      "cases": [
+        {
+          "case": "audio-lists",
+          "exit_code": 0,
+          "compared_bytes": 1480
+        },
+        {
+          "case": "audio-selected-out-trim",
+          "exit_code": 0,
+          "compared_bytes": 586
+        },
+        {
+          "case": "audio-channels-in-trim",
+          "exit_code": 0,
+          "compared_bytes": 784
+        },
+        {
+          "case": "format-error",
+          "exit_code": 0,
+          "compared_bytes": 11
+        },
+        {
+          "case": "output-crop-rotate",
+          "exit_code": 0,
+          "compared_bytes": 1672
+        },
+        {
+          "case": "input-crop-rotate-output-scale",
+          "exit_code": 0,
+          "compared_bytes": 746
+        },
+        {
+          "case": "output-vflip",
+          "exit_code": 0,
+          "compared_bytes": 3094
+        },
+        {
+          "case": "subtitle-rectangle",
+          "exit_code": 0,
+          "compared_bytes": 112
+        },
+        {
+          "case": "rotation-90",
+          "exit_code": 0,
+          "compared_bytes": 5184
+        },
+        {
+          "case": "rotation-180",
+          "exit_code": 0,
+          "compared_bytes": 5184
+        },
+        {
+          "case": "rotation-270",
+          "exit_code": 0,
+          "compared_bytes": 5184
+        },
+        {
+          "case": "rotation-27",
+          "exit_code": 0,
+          "compared_bytes": 5184
+        },
+        {
+          "case": "rotation-90-hflip",
+          "exit_code": 0,
+          "compared_bytes": 5184
+        },
+        {
+          "case": "rotation-270-vflip",
+          "exit_code": 0,
+          "compared_bytes": 5184
+        },
+        {
+          "case": "both-flips",
+          "exit_code": 0,
+          "compared_bytes": 5184
+        },
+        {
+          "case": "zero-angle-vflip",
+          "exit_code": 0,
+          "compared_bytes": 5184
+        },
+        {
+          "case": "no-autorotate",
+          "exit_code": 0,
+          "compared_bytes": 5184
+        },
+        {
+          "case": "out-scale-options",
+          "exit_code": 0,
+          "compared_bytes": 1944
+        },
+        {
+          "case": "input-seek",
+          "exit_code": 0,
+          "compared_bytes": 4032
+        },
+        {
+          "case": "output-trim",
+          "exit_code": 0,
+          "compared_bytes": 1728
+        }
+      ]
+    },
+    {
+      "name": "latency",
+      "exit_code": 0,
+      "cases": [
+        {
+          "binary": "stock",
+          "exit_code": 0,
+          "frames": 11,
+          "bytes": 12672,
+          "packets_with_ordered_filter_timestamps": 11
+        },
+        {
+          "binary": "candidate",
+          "exit_code": 0,
+          "frames": 11,
+          "bytes": 12672,
+          "packets_with_ordered_filter_timestamps": 11
+        }
+      ]
+    },
+    {
+      "name": "processing",
+      "exit_code": 0,
+      "cases": [
+        {
+          "case": "passthrough",
+          "status": 0,
+          "bytes": 3840,
+          "filtered_pts": 40,
+          "drop_events": 0,
+          "dup_events": 0
+        },
+        {
+          "case": "cfr-increase",
+          "status": 0,
+          "bytes": 7104,
+          "filtered_pts": 40,
+          "drop_events": 0,
+          "dup_events": 34
+        },
+        {
+          "case": "cfr-decrease",
+          "status": 0,
+          "bytes": 1824,
+          "filtered_pts": 40,
+          "drop_events": 21,
+          "dup_events": 0
+        },
+        {
+          "case": "cfr-offset",
+          "status": 0,
+          "bytes": 4416,
+          "filtered_pts": 40,
+          "drop_events": 6,
+          "dup_events": 1
+        },
+        {
+          "case": "vfr-offset",
+          "status": 0,
+          "bytes": 2400,
+          "filtered_pts": 40,
+          "drop_events": 15,
+          "dup_events": 0
+        },
+        {
+          "case": "vscfr",
+          "status": 0,
+          "bytes": 6048,
+          "filtered_pts": 40,
+          "drop_events": 0,
+          "dup_events": 23
+        },
+        {
+          "case": "cfr-threshold",
+          "status": 0,
+          "bytes": 2400,
+          "filtered_pts": 40,
+          "drop_events": 15,
+          "dup_events": 0
+        },
+        {
+          "case": "filter-timebase",
+          "status": 0,
+          "bytes": 3840,
+          "filtered_pts": 40,
+          "drop_events": 0,
+          "dup_events": 0
+        },
+        {
+          "case": "demux-timebase",
+          "status": 0,
+          "bytes": 3840,
+          "filtered_pts": 40,
+          "drop_events": 0,
+          "dup_events": 0
+        },
+        {
+          "case": "explicit-timebase",
+          "status": 0,
+          "bytes": 3840,
+          "filtered_pts": 40,
+          "drop_events": 0,
+          "dup_events": 0
+        },
+        {
+          "case": "maximum-rate",
+          "status": 0,
+          "bytes": 2304,
+          "filtered_pts": 40,
+          "drop_events": 16,
+          "dup_events": 0
+        },
+        {
+          "case": "resolution-change",
+          "status": 0,
+          "bytes": 480
+        },
+        {
+          "case": "drop-changed",
+          "status": 0,
+          "bytes": 288
+        },
+        {
+          "case": "empty-before-configuration",
+          "status": 0,
+          "bytes": 0
+        },
+        {
+          "case": "text-option",
+          "status": 0,
+          "bytes": 1920
+        },
+        {
+          "case": "absent-text-option",
+          "status": 251,
+          "bytes": 0
+        },
+        {
+          "case": "unknown-file-option",
+          "status": 8,
+          "bytes": 0
+        },
+        {
+          "case": "binary-option",
+          "status": 178,
+          "bytes": 0
+        },
+        {
+          "case": "absent-binary-option",
+          "status": 254,
+          "bytes": 0
+        },
+        {
+          "case": "live-filter-command",
+          "status": 0,
+          "bytes": 3840
+        }
+      ]
+    },
+    {
+      "name": "caller-symbols",
+      "exit_code": 0,
+      "registered": 52,
+      "referenced": 52,
+      "missing": [],
+      "unexpected": []
+    }
+  ],
+  "sensitivity_controls": [
+    {
+      "mutation": "Ignore a matching labelled output of another graph",
+      "case": "[0:v]hflip[carry] -> [carry]vflip[out]",
+      "stock_exit": 0,
+      "candidate_exit": 0,
+      "mutant_exit": 234,
+      "stock_candidate_bytes": 768,
+      "mutant_bytes": 0
+    },
+    {
+      "change": "checked 90-degree clockwise transpose replaced with counterclockwise",
+      "input_display_rotation": 270,
+      "compared_bytes": 5184,
+      "differing_output_bytes": 5016,
+      "stock_and_candidate_equal": true,
+      "process_exit_codes": [
+        0,
+        0,
+        0
+      ]
+    }
+  ],
+  "native_timing_control": {
+    "exit_code": 0,
+    "rounding_modes": [
+      "nearest",
+      "downward",
+      "upward",
+      "toward-zero"
+    ],
+    "rows": {
+      "median": 729,
+      "adjust": 704,
+      "sync": 4500,
+      "eof": 4500
+    },
+    "mismatches": 0,
+    "lengths": [
+      10433,
+      10433
+    ]
+  }
+}

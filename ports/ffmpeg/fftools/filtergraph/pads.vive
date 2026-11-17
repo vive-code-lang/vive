@@ -1,0 +1,274 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Filter graph pad construction from FFmpeg n8.1.1 fftools/ffmpeg_filter.c.
+places: word
+arithmetic wrapping
+
+extern c lookup name -> filter = vfg_pad_lookup
+extern c chain_info last slot -> previous index graph = vfg_pad_chain_info
+extern c create_filter graph filter name args -> status created = vfg_pad_create
+extern c alloc_filter graph filter name -> created = vfg_pad_alloc
+extern c graph_link from out to input -> status = vfg_pad_link
+extern c advance last slot created = vfg_pad_advance
+extern c trim_names previous index -> media video audio = vfg_pad_trim_names
+extern c trim_missing logctx name = vfg_pad_trim_missing
+extern c trim_error ctx name = vfg_pad_trim_error
+extern c set_trim ctx start value -> status = vfg_pad_set_trim
+extern c init_trim ctx -> status = vfg_pad_init_trim
+
+fn ffmpeg_fg_pad_insert last slot name args bug -> result
+  previous, index, graph = chain_info(last, slot)?
+  filter = lookup(name)?
+  if filter == 0 return bug
+  status, created = create_filter(graph, filter, name, args)?
+  if status >> 63 return status
+  status = graph_link(previous, index, created, 0)?
+  if status >> 63 return status
+  advance(last, slot, created)?
+  return 0
+
+fn ffmpeg_fg_pad_trim logctx start duration last slot name missing nomem -> result
+  previous, index, graph = chain_info(last, slot)?
+  media, video, audio = trim_names(previous, index)?
+  kind = audio
+  if media == 0
+    kind = video
+  if duration == 0x7fffffffffffffff && start == 0x8000000000000000 return 0
+  filter = lookup(kind)?
+  if filter == 0
+    trim_missing(logctx, kind)?
+    return missing
+  created = alloc_filter(graph, filter, name)?
+  if created == 0 return nomem
+  status = 0
+  if duration != 0x7fffffffffffffff
+    status = set_trim(created, 0, duration)?
+  if (status >> 63) == 0 && start != 0x8000000000000000
+    status = set_trim(created, 1, start)?
+  if status >> 63
+    trim_error(created, kind)?
+    return status
+  status = init_trim(created)?
+  if status >> 63 return status
+  status = graph_link(previous, index, created, 0)?
+  if status >> 63 return status
+  advance(last, slot, created)?
+  return 0
+
+extern c choice ctx field -> value none list = vfg_pad_choice
+extern c item field list i -> value = vfg_pad_item
+extern c print_header ctx field = vfg_pad_print_header
+extern c print_value ctx field value listed = vfg_pad_print_value
+extern c separator ctx byte = vfg_pad_separator
+extern c remove_separator ctx = vfg_pad_remove_separator
+extern c begin_formats ctx = vfg_pad_begin_formats
+extern c format_length ctx -> complete length = vfg_pad_format_length
+extern c end_formats ctx = vfg_pad_end_formats
+
+# FFmpeg accepts one negotiated value or the entire encoder-supported list.
+# 0..6 select pixel format, sample format, sample rate, color space, color
+# range, alpha mode and channel layout. The layout value is a borrowed handle.
+private fn choose ctx field
+  value, none, list = choice(ctx, field)?
+  if value == none && list == 0 return
+  print_header(ctx, field)?
+  if value != none
+    print_value(ctx, field, value, 0)?
+  else
+    i = 0
+    value = item(field, list, i)?
+    while value != none
+      print_value(ctx, field, value, 1)?
+      i += 1
+      value = item(field, list, i)?
+    remove_separator(ctx)?
+  separator(ctx, 58)?
+
+extern c matrix ctx -> angle xx yx yy = vfg_pad_matrix
+extern c insert_effect ctx code -> status = vfg_pad_insert_effect
+
+private fn near angle degrees -> yes
+  let t center:f64
+  fp.from_bits t angle
+  fp.of_word center degrees
+  t -= center
+  return (t.bits & 0x7fffffffffffffff) < 0x3ff0000000000000
+
+# Insertion order is significant for a matrix with both axes reversed.
+private fn rotate ctx -> result
+  angle, xx, yx, yy = matrix(ctx)?
+  matched = near(angle, 90)?
+  if matched
+    if yx != 0 && (yx >> 63) == 0 return insert_effect(ctx, 6)?
+    return insert_effect(ctx, 3)?
+  matched = near(angle, 180)?
+  if matched
+    if xx >> 63
+      status = insert_effect(ctx, 1)?
+      if status >> 63 return status
+    if yy >> 63 return insert_effect(ctx, 2)?
+    return 0
+  matched = near(angle, 270)?
+  if matched
+    if yx >> 63 return insert_effect(ctx, 4)?
+    return insert_effect(ctx, 5)?
+  absolute = angle & 0x7fffffffffffffff
+  if absolute > 0x3ff0000000000000 && absolute <= 0x7ff0000000000000
+    return insert_effect(ctx, 7)?
+  if absolute < 0x3ff0000000000000 && (yy >> 63)
+    return insert_effect(ctx, 2)?
+  return 0
+
+extern c flags ctx -> crop autorotate autoscale = vfg_pad_flags
+extern c rotation_done ctx applied = vfg_pad_rotation_done
+extern c sink ctx audio -> status = vfg_pad_sink
+extern c scale_args ctx -> width height dict = vfg_pad_scale_args
+extern c next_scale_option ctx dict prior -> entry = vfg_pad_next_scale_option
+extern c create_stage ctx which -> status created = vfg_pad_create_stage
+extern c link_stage ctx created -> status = vfg_pad_link_stage
+extern c check_conversion ctx = vfg_pad_check_conversion
+extern c need_silence ctx -> apad = vfg_pad_need_silence
+extern c has_source ctx = vfg_pad_has_source
+extern c trim_and_name ctx audio -> status = vfg_pad_trim_and_name
+extern c finish_link ctx -> status = vfg_pad_finish_link
+extern c invalid_media() = vfg_pad_invalid_media
+
+private fn configure_output_video ctx nomem -> result
+  status = sink(ctx, 0)?
+  if status >> 63 return status
+  crop, rotation, autoscale = flags(ctx)?
+  if crop
+    status = insert_effect(ctx, 0)?
+    if status >> 63 return status
+  if rotation
+    status = rotate(ctx)?
+    if status >> 63 return status
+    rotation_done(ctx, 1)?
+  if autoscale
+    w, h, dict = scale_args(ctx)?
+    if w != 0 || h != 0
+      entry = next_scale_option(ctx, dict, 0)?
+      while entry
+        entry = next_scale_option(ctx, dict, entry)?
+      status, created = create_stage(ctx, 0)?
+      if status >> 63 return status
+      status = link_stage(ctx, created)?
+      if status >> 63 return status
+  check_conversion(ctx)?
+  begin_formats(ctx)?
+  static for field in [0, 3, 4, 5]
+    choose(ctx, field)?
+  complete, length = format_length(ctx)?
+  if complete == 0 return nomem
+  if length
+    status, created = create_stage(ctx, 1)?
+    end_formats(ctx)?
+    if status >> 63 return status
+    status = link_stage(ctx, created)?
+    if status >> 63 return status
+  status = trim_and_name(ctx, 0)?
+  if status >> 63 return status
+  return finish_link(ctx)?
+
+private fn configure_output_audio ctx nomem -> result
+  status = sink(ctx, 1)?
+  if status >> 63 return status
+  begin_formats(ctx)?
+  static for field in [1, 2, 6]
+    choose(ctx, field)?
+  complete, length = format_length(ctx)?
+  if complete == 0
+    status = nomem
+    goto done
+  if length
+    status, created = create_stage(ctx, 2)?
+    if status >> 63
+      goto done
+    status = link_stage(ctx, created)?
+    if status >> 63
+      goto done
+  apad = need_silence(ctx)?
+  if apad
+    status, created = create_stage(ctx, 3)?
+    if status >> 63
+      goto done
+    status = link_stage(ctx, created)?
+    if status >> 63
+      goto done
+    has_source(ctx)?
+  status = trim_and_name(ctx, 1)?
+  if (status >> 63) == 0
+    status = finish_link(ctx)?
+  done:
+  end_formats(ctx)?
+  return status
+
+fn ffmpeg_fg_pad_output ctx media nomem -> result
+  if media == 0 return configure_output_video(ctx, nomem)?
+  if media == 1 return configure_output_audio(ctx, nomem)?
+  invalid_media()?
+  return 0
+
+extern c alloc_params() -> params = vfg_pad_alloc_params
+extern c free_params params = vfg_pad_free_params
+extern c input_video ctx -> subtitle sar_den = vfg_pad_input_video
+extern c subtitle_reset ctx = vfg_pad_subtitle_reset
+extern c alloc_video_source ctx -> created = vfg_pad_alloc_video_source
+extern c set_video_params ctx params valid_sar = vfg_pad_set_video_params
+extern c set_audio_params ctx params = vfg_pad_set_audio_params
+extern c apply_params ctx params -> status = vfg_pad_apply_params
+extern c init_source ctx -> status = vfg_pad_init_source
+extern c hardware ctx -> active = vfg_pad_hardware
+extern c layout_info ctx -> valid order = vfg_pad_layout_info
+extern c audio_source ctx layout -> status = vfg_pad_audio_source
+
+private fn configure_input_video ctx nomem -> result
+  params = alloc_params()?
+  if params == 0 return nomem
+  subtitle, sar_den = input_video(ctx)?
+  if subtitle
+    subtitle_reset(ctx)?
+  created = alloc_video_source(ctx)?
+  if created == 0
+    free_params(params)?
+    return nomem
+  valid = sar_den != 0 && (sar_den >> 63) == 0
+  set_video_params(ctx, params, valid)?
+  status = apply_params(ctx, params)?
+  free_params(params)?
+  if status >> 63 return status
+  status = init_source(ctx)?
+  if status >> 63 return status
+  hw = hardware(ctx)?
+  crop, rotation, scale = flags(ctx)?
+  if crop
+    status = insert_effect(ctx, 0)?
+    if status >> 63 return status
+  rotation_done(ctx, 0)?
+  if rotation != 0 && hw == 0
+    status = rotate(ctx)?
+    if status >> 63 return status
+    rotation_done(ctx, 1)?
+  status = trim_and_name(ctx, 0)?
+  if status >> 63 return status
+  return finish_link(ctx)?
+
+private fn configure_input_audio ctx nomem -> result
+  valid, order = layout_info(ctx)?
+  explicit = valid != 0 && order != 0
+  status = audio_source(ctx, explicit)?
+  if status >> 63 return status
+  params = alloc_params()?
+  if params == 0 return nomem
+  set_audio_params(ctx, params)?
+  status = apply_params(ctx, params)?
+  free_params(params)?
+  if status >> 63 return status
+  status = trim_and_name(ctx, 1)?
+  if status >> 63 return status
+  return finish_link(ctx)?
+
+fn ffmpeg_fg_pad_input ctx media nomem -> result
+  if media == 0 return configure_input_video(ctx, nomem)?
+  if media == 1 return configure_input_audio(ctx, nomem)?
+  invalid_media()?
+  return 0
