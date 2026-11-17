@@ -18,3 +18,8 @@ reader. Seeding the reused record before each call exposes partial updates on
 malformed input. The executable check then relinks the stock decoder with the
 patched packet splitter and compares decoded frame records against its original
 binary. It always includes an independently generated three-frame AVC stream.
+
+The four decoder log name tables live in [names.vive](names.vive). The build reads
+their checked byte images into static FFmpeg string arrays. The registered readers
+use the usual FFmpeg logger and its original formatting. The direct probe compares
+all 160 complete debug messages with the pinned decoder.

@@ -1,0 +1,175 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 NAL unit labels, in their wire-format order.
+places: word
+
+table lcevc_nal_type_name u8
+  "UNSPEC0" 0
+  "UNSPEC1" 0
+  "UNSPEC2" 0
+  "UNSPEC3" 0
+  "UNSPEC4" 0
+  "UNSPEC5" 0
+  "UNSPEC6" 0
+  "UNSPEC7" 0
+  "UNSPEC8" 0
+  "UNSPEC9" 0
+  "UNSPEC10" 0
+  "UNSPEC11" 0
+  "UNSPEC12" 0
+  "UNSPEC13" 0
+  "UNSPEC14" 0
+  "UNSPEC15" 0
+  "UNSPEC16" 0
+  "UNSPEC17" 0
+  "UNSPEC18" 0
+  "UNSPEC19" 0
+  "UNSPEC20" 0
+  "UNSPEC21" 0
+  "UNSPEC22" 0
+  "UNSPEC23" 0
+  "UNSPEC24" 0
+  "UNSPEC25" 0
+  "UNSPEC26" 0
+  "UNSPEC27" 0
+  "NON_IDR_NUT" 0
+  "IDR_NUT" 0
+  "RSV_NUT" 0
+  "UNSPEC31" 0
+end
+
+table vvc_nal_type_name u8
+  "TRAIL_NUT" 0
+  "STSA_NUT" 0
+  "RADL_NUT" 0
+  "RASL_NUT" 0
+  "RSV_VCL4" 0
+  "RSV_VCL5" 0
+  "RSV_VCL6" 0
+  "IDR_W_RADL" 0
+  "IDR_N_LP" 0
+  "CRA_NUT" 0
+  "GDR_NUT" 0
+  "RSV_IRAP_11" 0
+  "OPI_NUT" 0
+  "DCI_NUT" 0
+  "VPS_NUT" 0
+  "SPS_NUT" 0
+  "PPS_NUT" 0
+  "APS_PREFIX" 0
+  "APS_SUFFIX" 0
+  "PH_NUT" 0
+  "AUD_NUT" 0
+  "EOS_NUT" 0
+  "EOB_NUT" 0
+  "SEI_PREFIX" 0
+  "SEI_SUFFIX" 0
+  "FD_NUT" 0
+  "RSV_NVCL26" 0
+  "RSV_NVCL27" 0
+  "UNSPEC28" 0
+  "UNSPEC29" 0
+  "UNSPEC30" 0
+  "UNSPEC31" 0
+end
+
+table hevc_nal_type_name u8
+  "TRAIL_N" 0
+  "TRAIL_R" 0
+  "TSA_N" 0
+  "TSA_R" 0
+  "STSA_N" 0
+  "STSA_R" 0
+  "RADL_N" 0
+  "RADL_R" 0
+  "RASL_N" 0
+  "RASL_R" 0
+  "RSV_VCL_N10" 0
+  "RSV_VCL_R11" 0
+  "RSV_VCL_N12" 0
+  "RSV_VLC_R13" 0
+  "RSV_VCL_N14" 0
+  "RSV_VCL_R15" 0
+  "BLA_W_LP" 0
+  "BLA_W_RADL" 0
+  "BLA_N_LP" 0
+  "IDR_W_RADL" 0
+  "IDR_N_LP" 0
+  "CRA_NUT" 0
+  "RSV_IRAP_VCL22" 0
+  "RSV_IRAP_VCL23" 0
+  "RSV_VCL24" 0
+  "RSV_VCL25" 0
+  "RSV_VCL26" 0
+  "RSV_VCL27" 0
+  "RSV_VCL28" 0
+  "RSV_VCL29" 0
+  "RSV_VCL30" 0
+  "RSV_VCL31" 0
+  "VPS" 0
+  "SPS" 0
+  "PPS" 0
+  "AUD" 0
+  "EOS_NUT" 0
+  "EOB_NUT" 0
+  "FD_NUT" 0
+  "SEI_PREFIX" 0
+  "SEI_SUFFIX" 0
+  "RSV_NVCL41" 0
+  "RSV_NVCL42" 0
+  "RSV_NVCL43" 0
+  "RSV_NVCL44" 0
+  "RSV_NVCL45" 0
+  "RSV_NVCL46" 0
+  "RSV_NVCL47" 0
+  "UNSPEC48" 0
+  "UNSPEC49" 0
+  "UNSPEC50" 0
+  "UNSPEC51" 0
+  "UNSPEC52" 0
+  "UNSPEC53" 0
+  "UNSPEC54" 0
+  "UNSPEC55" 0
+  "UNSPEC56" 0
+  "UNSPEC57" 0
+  "UNSPEC58" 0
+  "UNSPEC59" 0
+  "UNSPEC60" 0
+  "UNSPEC61" 0
+  "UNSPEC62" 0
+  "UNSPEC63" 0
+end
+
+table h264_nal_type_name u8
+  "Unspecified 0" 0
+  "Coded slice of a non-IDR picture" 0
+  "Coded slice data partition A" 0
+  "Coded slice data partition B" 0
+  "Coded slice data partition C" 0
+  "IDR" 0
+  "SEI" 0
+  "SPS" 0
+  "PPS" 0
+  "AUD" 0
+  "End of sequence" 0
+  "End of stream" 0
+  "Filler data" 0
+  "SPS extension" 0
+  "Prefix" 0
+  "Subset SPS" 0
+  "Depth parameter set" 0
+  "Reserved 17" 0
+  "Reserved 18" 0
+  "Auxiliary coded picture without partitioning" 0
+  "Slice extension" 0
+  "Slice extension for a depth view or a 3D-AVC texture view" 0
+  "Reserved 22" 0
+  "Reserved 23" 0
+  "Unspecified 24" 0
+  "Unspecified 25" 0
+  "Unspecified 26" 0
+  "Unspecified 27" 0
+  "Unspecified 28" 0
+  "Unspecified 29" 0
+  "Unspecified 30" 0
+  "Unspecified 31" 0
+end

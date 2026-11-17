@@ -2,10 +2,16 @@
 # FFmpeg 8.1.1, libavcodec/h2645_parse.c
 places: word
 
+# HEVC transports differ in how they treat forbidden or reserved values.
+# Decode the wire fields before the caller applies its format's rules.
+fn hevc_wire_fields wire -> kind layer
+  return (wire >> 9) & 63, (wire >> 3) & 63
+
 # The reader supplies its next 16 bits, most significant first. On malformed
 # headers FFmpeg exposes every field assigned before the error and the exact
 # bit at which it stopped. NAL records are reused between packets.
 fn h26x_header wire format old_kind old_ref old_layer old_time -> used valid kind ref layer time
+  hevc_kind, hevc_layer = hevc_wire_fields(wire)?
   kind, ref, layer, time = old_kind, old_ref, old_layer, old_time
   used, valid = 1, 0
   guard wire < 32768 else done
@@ -23,8 +29,7 @@ fn h26x_header wire format old_kind old_ref old_layer old_time -> used valid kin
   used = 16
   time = (wire & 7) -% 1
   if format == 1
-    kind = wire >> 9 & 63
-    layer = wire >> 3 & 63
+    kind, layer = hevc_kind, hevc_layer
   else
     kind = wire >> 3 & 31
     layer = wire >> 8 & 63
