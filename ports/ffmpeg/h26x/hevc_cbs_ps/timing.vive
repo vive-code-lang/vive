@@ -1,0 +1,278 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+places: word
+arithmetic wrapping
+
+# Each bit selects a profile whose constraint flags share this syntax.
+fn hps_profile_bit mask profile -> allowed
+  return (mask >> profile) & 1
+
+private fn compatible current sublayer i mask -> allowed
+  profile = if sublayer then get_sub_layer_profile_idc(current, i)? else get_general_profile_idc(current)?
+  if hps_profile_bit(mask, profile)?
+    return 1
+  p = 0
+  remaining = mask
+  while remaining != 0
+    if (remaining & 1) != 0
+      flag = if sublayer then get_sub_layer_profile_compatibility_flag(current, i, p)? else get_general_profile_compatibility_flag(current, p)?
+      if flag
+        return 1
+    remaining = remaining >> 1
+    p += 1
+  return 0
+
+fn hps_profile_tier_level job current profile_present_flag max_num_sub_layers_minus1
+  if profile_present_flag
+    u_general_profile_space(job, current, 2, 0, 0)?
+    bits_general_tier_flag(job, current, 1)?
+    bits_general_profile_idc(job, current, 5)?
+    j = 0
+    while j < 32
+      u_general_profile_compatibility_flag(job, current, 1, 0, 1, j)?
+      j += 1
+    bits_general_progressive_source_flag(job, current, 1)?
+    bits_general_interlaced_source_flag(job, current, 1)?
+    bits_general_non_packed_constraint_flag(job, current, 1)?
+    bits_general_frame_only_constraint_flag(job, current, 1)?
+    if compatible(current, 0, 0, 0xff0)?
+      bits_general_max_12bit_constraint_flag(job, current, 1)?
+      bits_general_max_10bit_constraint_flag(job, current, 1)?
+      bits_general_max_8bit_constraint_flag(job, current, 1)?
+      bits_general_max_422chroma_constraint_flag(job, current, 1)?
+      bits_general_max_420chroma_constraint_flag(job, current, 1)?
+      bits_general_max_monochrome_constraint_flag(job, current, 1)?
+      bits_general_intra_constraint_flag(job, current, 1)?
+      bits_general_one_picture_only_constraint_flag(job, current, 1)?
+      bits_general_lower_bit_rate_constraint_flag(job, current, 1)?
+      if compatible(current, 0, 0, 0xe20)?
+        bits_general_max_14bit_constraint_flag(job, current, 1)?
+        fixed_general_reserved_zero_33bits(job, 24, 0)?
+        fixed_general_reserved_zero_33bits(job, 9, 0)?
+      else
+        fixed_general_reserved_zero_34bits(job, 24, 0)?
+        fixed_general_reserved_zero_34bits(job, 10, 0)?
+    else
+      if compatible(current, 0, 0, 0x4)?
+        fixed_general_reserved_zero_7bits(job, 7, 0)?
+        bits_general_one_picture_only_constraint_flag(job, current, 1)?
+        fixed_general_reserved_zero_35bits(job, 24, 0)?
+        fixed_general_reserved_zero_35bits(job, 11, 0)?
+      else
+        fixed_general_reserved_zero_43bits(job, 24, 0)?
+        fixed_general_reserved_zero_43bits(job, 19, 0)?
+    if compatible(current, 0, 0, 0xa3e)?
+      bits_general_inbld_flag(job, current, 1)?
+    else
+      fixed_general_reserved_zero_bit(job, 1, 0)?
+  bits_general_level_idc(job, current, 8)?
+  i = 0
+  while i < max_num_sub_layers_minus1
+    u_sub_layer_profile_present_flag(job, current, 1, 0, 1, i)?
+    u_sub_layer_level_present_flag(job, current, 1, 0, 1, i)?
+    i += 1
+  if max_num_sub_layers_minus1 != 0
+    i = max_num_sub_layers_minus1
+    while i < 8
+      fixed_reserved_zero_2bits(job, 2, 0)?
+      i += 1
+  i = 0
+  while i < max_num_sub_layers_minus1
+    if get_sub_layer_profile_present_flag(current, i)?
+      u_sub_layer_profile_space(job, current, 2, 0, 0, i)?
+      u_sub_layer_tier_flag(job, current, 1, 0, 1, i)?
+      indexed_bits_sub_layer_profile_idc(job, current, 5, i)?
+      j = 0
+      while j < 32
+        u_sub_layer_profile_compatibility_flag(job, current, 1, 0, 1, i, j)?
+        j += 1
+      u_sub_layer_progressive_source_flag(job, current, 1, 0, 1, i)?
+      u_sub_layer_interlaced_source_flag(job, current, 1, 0, 1, i)?
+      u_sub_layer_non_packed_constraint_flag(job, current, 1, 0, 1, i)?
+      u_sub_layer_frame_only_constraint_flag(job, current, 1, 0, 1, i)?
+      if compatible(current, 1, i, 0xff0)?
+        u_sub_layer_max_12bit_constraint_flag(job, current, 1, 0, 1, i)?
+        u_sub_layer_max_10bit_constraint_flag(job, current, 1, 0, 1, i)?
+        u_sub_layer_max_8bit_constraint_flag(job, current, 1, 0, 1, i)?
+        u_sub_layer_max_422chroma_constraint_flag(job, current, 1, 0, 1, i)?
+        u_sub_layer_max_420chroma_constraint_flag(job, current, 1, 0, 1, i)?
+        u_sub_layer_max_monochrome_constraint_flag(job, current, 1, 0, 1, i)?
+        u_sub_layer_intra_constraint_flag(job, current, 1, 0, 1, i)?
+        u_sub_layer_one_picture_only_constraint_flag(job, current, 1, 0, 1, i)?
+        u_sub_layer_lower_bit_rate_constraint_flag(job, current, 1, 0, 1, i)?
+        if compatible(current, 1, i, 0xe20)?
+          u_sub_layer_max_14bit_constraint_flag(job, current, 1, 0, 1, i)?
+          fixed_sub_layer_reserved_zero_33bits(job, 24, 0)?
+          fixed_sub_layer_reserved_zero_33bits(job, 9, 0)?
+        else
+          fixed_sub_layer_reserved_zero_34bits(job, 24, 0)?
+          fixed_sub_layer_reserved_zero_34bits(job, 10, 0)?
+      else
+        if compatible(current, 1, i, 0x4)?
+          fixed_sub_layer_reserved_zero_7bits(job, 7, 0)?
+          u_sub_layer_one_picture_only_constraint_flag(job, current, 1, 0, 1, i)?
+          fixed_sub_layer_reserved_zero_43bits(job, 24, 0)?
+          fixed_sub_layer_reserved_zero_43bits(job, 11, 0)?
+        else
+          fixed_sub_layer_reserved_zero_43bits(job, 24, 0)?
+          fixed_sub_layer_reserved_zero_43bits(job, 19, 0)?
+      if compatible(current, 1, i, 0xa3e)?
+        u_sub_layer_inbld_flag(job, current, 1, 0, 1, i)?
+      else
+        fixed_sub_layer_reserved_zero_bit(job, 1, 0)?
+    if get_sub_layer_level_present_flag(current, i)?
+      indexed_bits_sub_layer_level_idc(job, current, 8, i)?
+    i += 1
+
+fn hps_sub_layer_hrd_parameters job hrd nal sub_layer_id
+  if nal
+    current = at_nal_sub_layer_hrd_parameters(hrd, sub_layer_id)?
+  else
+    current = at_vcl_sub_layer_hrd_parameters(hrd, sub_layer_id)?
+  i = 0
+  while i <= get_cpb_cnt_minus1(hrd, sub_layer_id)?
+    ue_bit_rate_value_minus1(job, current, 0, (0xffffffff - 1), i)?
+    ue_cpb_size_value_minus1(job, current, 0, (0xffffffff - 1), i)?
+    if get_sub_pic_hrd_params_present_flag(hrd)?
+      ue_cpb_size_du_value_minus1(job, current, 0, (0xffffffff - 1), i)?
+      ue_bit_rate_du_value_minus1(job, current, 0, (0xffffffff - 1), i)?
+    u_cbr_flag(job, current, 1, 0, 1, i)?
+    i += 1
+
+fn hps_hrd_parameters job current common_inf_present_flag max_num_sub_layers_minus1
+  if common_inf_present_flag
+    bits_nal_hrd_parameters_present_flag(job, current, 1)?
+    bits_vcl_hrd_parameters_present_flag(job, current, 1)?
+    if get_nal_hrd_parameters_present_flag(current)? || get_vcl_hrd_parameters_present_flag(current)?
+      bits_sub_pic_hrd_params_present_flag(job, current, 1)?
+      if get_sub_pic_hrd_params_present_flag(current)?
+        bits_tick_divisor_minus2(job, current, 8)?
+        bits_du_cpb_removal_delay_increment_length_minus1(job, current, 5)?
+        bits_sub_pic_cpb_params_in_pic_timing_sei_flag(job, current, 1)?
+        bits_dpb_output_delay_du_length_minus1(job, current, 5)?
+      bits_bit_rate_scale(job, current, 4)?
+      bits_cpb_size_scale(job, current, 4)?
+      if get_sub_pic_hrd_params_present_flag(current)?
+        bits_cpb_size_du_scale(job, current, 4)?
+      bits_initial_cpb_removal_delay_length_minus1(job, current, 5)?
+      bits_au_cpb_removal_delay_length_minus1(job, current, 5)?
+      bits_dpb_output_delay_length_minus1(job, current, 5)?
+    else
+      infer_sub_pic_hrd_params_present_flag(job, current, 0)?
+      infer_initial_cpb_removal_delay_length_minus1(job, current, 23)?
+      infer_au_cpb_removal_delay_length_minus1(job, current, 23)?
+      infer_dpb_output_delay_length_minus1(job, current, 23)?
+  i = 0
+  while i <= max_num_sub_layers_minus1
+    u_fixed_pic_rate_general_flag(job, current, 1, 0, 1, i)?
+    if get_fixed_pic_rate_general_flag(current, i)? == 0
+      u_fixed_pic_rate_within_cvs_flag(job, current, 1, 0, 1, i)?
+    else
+      infer_fixed_pic_rate_within_cvs_flag(job, current, 1, i)?
+    if get_fixed_pic_rate_within_cvs_flag(current, i)?
+      ue_elemental_duration_in_tc_minus1(job, current, 0, 2047, i)?
+      infer_low_delay_hrd_flag(job, current, 0, i)?
+    else
+      u_low_delay_hrd_flag(job, current, 1, 0, 1, i)?
+    if get_low_delay_hrd_flag(current, i)? == 0
+      ue_cpb_cnt_minus1(job, current, 0, 31, i)?
+    else
+      infer_cpb_cnt_minus1(job, current, 0, i)?
+    if get_nal_hrd_parameters_present_flag(current)?
+      hps_sub_layer_hrd_parameters(job, current, 0, i)?
+    if get_vcl_hrd_parameters_present_flag(current)?
+      hps_sub_layer_hrd_parameters(job, current, 1, i)?
+    i += 1
+
+fn hps_vui_parameters job current sps
+  bits_aspect_ratio_info_present_flag(job, current, 1)?
+  if get_aspect_ratio_info_present_flag(current)?
+    bits_aspect_ratio_idc(job, current, 8)?
+    if get_aspect_ratio_idc(current)? == 255
+      bits_sar_width(job, current, 16)?
+      bits_sar_height(job, current, 16)?
+  else
+    infer_aspect_ratio_idc(job, current, 0)?
+  bits_overscan_info_present_flag(job, current, 1)?
+  if get_overscan_info_present_flag(current)?
+    bits_overscan_appropriate_flag(job, current, 1)?
+  bits_video_signal_type_present_flag(job, current, 1)?
+  if get_video_signal_type_present_flag(current)?
+    bits_video_format(job, current, 3)?
+    bits_video_full_range_flag(job, current, 1)?
+    bits_colour_description_present_flag(job, current, 1)?
+    if get_colour_description_present_flag(current)?
+      bits_colour_primaries(job, current, 8)?
+      bits_transfer_characteristics(job, current, 8)?
+      bits_matrix_coefficients(job, current, 8)?
+    else
+      infer_colour_primaries(job, current, 2)?
+      infer_transfer_characteristics(job, current, 2)?
+      infer_matrix_coefficients(job, current, 2)?
+  else
+    infer_video_format(job, current, 5)?
+    infer_video_full_range_flag(job, current, 0)?
+    infer_colour_primaries(job, current, 2)?
+    infer_transfer_characteristics(job, current, 2)?
+    infer_matrix_coefficients(job, current, 2)?
+  bits_chroma_loc_info_present_flag(job, current, 1)?
+  if get_chroma_loc_info_present_flag(current)?
+    ue_chroma_sample_loc_type_top_field(job, current, 0, 5)?
+    ue_chroma_sample_loc_type_bottom_field(job, current, 0, 5)?
+  else
+    infer_chroma_sample_loc_type_top_field(job, current, 0)?
+    infer_chroma_sample_loc_type_bottom_field(job, current, 0)?
+  bits_neutral_chroma_indication_flag(job, current, 1)?
+  bits_field_seq_flag(job, current, 1)?
+  bits_frame_field_info_present_flag(job, current, 1)?
+  bits_default_display_window_flag(job, current, 1)?
+  if get_default_display_window_flag(current)?
+    ue_def_disp_win_left_offset(job, current, 0, 16384)?
+    ue_def_disp_win_right_offset(job, current, 0, 16384)?
+    ue_def_disp_win_top_offset(job, current, 0, 16384)?
+    ue_def_disp_win_bottom_offset(job, current, 0, 16384)?
+  bits_vui_timing_info_present_flag(job, current, 1)?
+  if get_vui_timing_info_present_flag(current)?
+    u_vui_num_units_in_tick(job, current, 32, 1, 0xffffffff)?
+    u_vui_time_scale(job, current, 32, 1, 0xffffffff)?
+    bits_vui_poc_proportional_to_timing_flag(job, current, 1)?
+    if get_vui_poc_proportional_to_timing_flag(current)?
+      ue_vui_num_ticks_poc_diff_one_minus1(job, current, 0, (0xffffffff - 1))?
+    bits_vui_hrd_parameters_present_flag(job, current, 1)?
+    if get_vui_hrd_parameters_present_flag(current)?
+      hps_hrd_parameters(job, at_hrd_parameters(current)?, 1, get_sps_max_sub_layers_minus1(sps)?)?
+  bits_bitstream_restriction_flag(job, current, 1)?
+  if get_bitstream_restriction_flag(current)?
+    bits_tiles_fixed_structure_flag(job, current, 1)?
+    bits_motion_vectors_over_pic_boundaries_flag(job, current, 1)?
+    bits_restricted_ref_pic_lists_flag(job, current, 1)?
+    ue_min_spatial_segmentation_idc(job, current, 0, 4095)?
+    ue_max_bytes_per_pic_denom(job, current, 0, 16)?
+    ue_max_bits_per_min_cu_denom(job, current, 0, 16)?
+    ue_log2_max_mv_length_horizontal(job, current, 0, 16)?
+    ue_log2_max_mv_length_vertical(job, current, 0, 16)?
+  else
+    infer_tiles_fixed_structure_flag(job, current, 0)?
+    infer_motion_vectors_over_pic_boundaries_flag(job, current, 1)?
+    infer_min_spatial_segmentation_idc(job, current, 0)?
+    infer_max_bytes_per_pic_denom(job, current, 2)?
+    infer_max_bits_per_min_cu_denom(job, current, 1)?
+    infer_log2_max_mv_length_horizontal(job, current, 15)?
+    infer_log2_max_mv_length_vertical(job, current, 15)?
+
+fn hps_vui_parameters_default job current sps
+  infer_aspect_ratio_idc(job, current, 0)?
+  infer_video_format(job, current, 5)?
+  infer_video_full_range_flag(job, current, 0)?
+  infer_colour_primaries(job, current, 2)?
+  infer_transfer_characteristics(job, current, 2)?
+  infer_matrix_coefficients(job, current, 2)?
+  infer_chroma_sample_loc_type_top_field(job, current, 0)?
+  infer_chroma_sample_loc_type_bottom_field(job, current, 0)?
+  infer_tiles_fixed_structure_flag(job, current, 0)?
+  infer_motion_vectors_over_pic_boundaries_flag(job, current, 1)?
+  infer_min_spatial_segmentation_idc(job, current, 0)?
+  infer_max_bytes_per_pic_denom(job, current, 2)?
+  infer_max_bits_per_min_cu_denom(job, current, 1)?
+  infer_log2_max_mv_length_horizontal(job, current, 15)?
+  infer_log2_max_mv_length_vertical(job, current, 15)?

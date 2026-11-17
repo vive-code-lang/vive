@@ -1,0 +1,214 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+places: word
+arithmetic wrapping
+
+fn hps_sps_range_extension job current
+  bits_transform_skip_rotation_enabled_flag(job, current, 1)?
+  bits_transform_skip_context_enabled_flag(job, current, 1)?
+  bits_implicit_rdpcm_enabled_flag(job, current, 1)?
+  bits_explicit_rdpcm_enabled_flag(job, current, 1)?
+  bits_extended_precision_processing_flag(job, current, 1)?
+  bits_intra_smoothing_disabled_flag(job, current, 1)?
+  bits_high_precision_offsets_enabled_flag(job, current, 1)?
+  bits_persistent_rice_adaptation_enabled_flag(job, current, 1)?
+  bits_cabac_bypass_alignment_enabled_flag(job, current, 1)?
+
+fn hps_sps_scc_extension job current
+  bits_sps_curr_pic_ref_enabled_flag(job, current, 1)?
+  bits_palette_mode_enabled_flag(job, current, 1)?
+  if get_palette_mode_enabled_flag(current)?
+    ue_palette_max_size(job, current, 0, 64)?
+    ue_delta_palette_max_predictor_size(job, current, 0, 128)?
+    bits_sps_palette_predictor_initializer_present_flag(job, current, 1)?
+    if get_sps_palette_predictor_initializer_present_flag(current)?
+      ue_sps_num_palette_predictor_initializer_minus1(job, current, 0, 127)?
+      comp = 0
+      while comp < (if get_chroma_format_idc(current)? then 3 else 1)
+        bit_depth = if comp == 0 then (get_bit_depth_luma_minus8(current)? + 8) else (get_bit_depth_chroma_minus8(current)? + 8)
+        i = 0
+        while i <= get_sps_num_palette_predictor_initializer_minus1(current)?
+          indexed_bits_sps_palette_predictor_initializers(job, current, bit_depth, comp, i)?
+          i += 1
+        comp += 1
+  u_motion_vector_resolution_control_idc(job, current, 2, 0, 2)?
+  bits_intra_boundary_filtering_disable_flag(job, current, 1)?
+
+fn hps_sps_multilayer_extension job current
+  bits_inter_view_mv_vert_constraint_flag(job, current, 1)?
+
+fn hps_pps_range_extension job current
+  sps = active(job, 1)?
+  if get_transform_skip_enabled_flag(current)?
+    ue_log2_max_transform_skip_block_size_minus2(job, current, 0, 3)?
+  bits_cross_component_prediction_enabled_flag(job, current, 1)?
+  bits_chroma_qp_offset_list_enabled_flag(job, current, 1)?
+  if get_chroma_qp_offset_list_enabled_flag(current)?
+    ue_diff_cu_chroma_qp_offset_depth(job, current, 0, get_log2_diff_max_min_luma_coding_block_size(sps)?)?
+    ue_chroma_qp_offset_list_len_minus1(job, current, 0, 5)?
+    i = 0
+    while i <= get_chroma_qp_offset_list_len_minus1(current)?
+      se_cb_qp_offset_list(job, current, (0 - 12), 12, i)?
+      se_cr_qp_offset_list(job, current, (0 - 12), 12, i)?
+      i += 1
+  ue_log2_sao_offset_scale_luma(job, current, 0, signed_max(0, (get_bit_depth_luma_minus8(sps)? - 2))?)?
+  ue_log2_sao_offset_scale_chroma(job, current, 0, signed_max(0, (get_bit_depth_chroma_minus8(sps)? - 2))?)?
+
+private fn hps_colour_leaf job current inp_depth idx_y idx_cb idx_cr
+  part_num_y = 1 << get_cm_y_part_num_log2(current)?
+  i = 0
+  while i < part_num_y
+    idx_shift_y = idx_y + (i << (get_cm_octant_depth(current)? - inp_depth))
+    j = 0
+    while j < 4
+      u_coded_res_flag(job, current, 1, 0, 1, idx_shift_y, idx_cb, idx_cr, j)?
+      if get_coded_res_flag(current, idx_shift_y, idx_cb, idx_cr, j)?
+        c = 0
+        while c < 3
+          ue_res_coeff_q(job, current, 0, 3, idx_shift_y, idx_cb, idx_cr, j, c)?
+          cm_res_bits = signed_max(0, ((((10 + (get_luma_bit_depth_cm_input_minus8(current)? + 8)) - (get_luma_bit_depth_cm_output_minus8(current)? + 8)) - get_cm_res_quant_bits(current)?) - (get_cm_delta_flc_bits_minus1(current)? + 1)))?
+          if cm_res_bits
+            indexed_bits_res_coeff_r(job, current, cm_res_bits, idx_shift_y, idx_cb, idx_cr, j, c)?
+          else
+            infer_res_coeff_r(job, current, 0, idx_shift_y, idx_cb, idx_cr, j, c)?
+          if get_res_coeff_q(current, idx_shift_y, idx_cb, idx_cr, j, c)? || get_res_coeff_r(current, idx_shift_y, idx_cb, idx_cr, j, c)?
+            bits_res_coeff_s(job, current, 1, idx_shift_y, idx_cb, idx_cr, j, c)?
+          else
+            infer_res_coeff_s(job, current, 0, idx_shift_y, idx_cb, idx_cr, j, c)?
+          c += 1
+      else
+        c = 0
+        while c < 3
+          infer_res_coeff_q(job, current, 0, idx_shift_y, idx_cb, idx_cr, j, c)?
+          infer_res_coeff_r(job, current, 0, idx_shift_y, idx_cb, idx_cr, j, c)?
+          infer_res_coeff_s(job, current, 0, idx_shift_y, idx_cb, idx_cr, j, c)?
+          c += 1
+      j += 1
+    i += 1
+
+fn hps_colour_child job current depth y cb cr span
+  infer_split_octant_flag(job, current, 0, depth)?
+  hps_colour_leaf(job, current, depth, y, cb, cr)?
+
+fn hps_colour_mapping_octants job current inp_depth idx_y idx_cb idx_cr inp_length
+  part_num_y = 1 << get_cm_y_part_num_log2(current)?
+  if inp_depth < get_cm_octant_depth(current)?
+    u_split_octant_flag(job, current, 1, 0, 1, inp_depth)?
+  else
+    infer_split_octant_flag(job, current, 0, inp_depth)?
+  if get_split_octant_flag(current, inp_depth)?
+    k = 0
+    while k < 2
+      m = 0
+      while m < 2
+        n = 0
+        while n < 2
+          hps_colour_child(job, current, (inp_depth + 1), (idx_y + (((part_num_y * k) * inp_length) / 2)), (idx_cb + ((m * inp_length) / 2)), (idx_cr + ((n * inp_length) / 2)), (inp_length / 2))?
+          n += 1
+        m += 1
+      k += 1
+  else
+    hps_colour_leaf(job, current, inp_depth, idx_y, idx_cb, idx_cr)?
+
+fn hps_colour_mapping_table job current
+  ue_num_cm_ref_layers_minus1(job, current, 0, 61)?
+  i = 0
+  while i <= get_num_cm_ref_layers_minus1(current)?
+    indexed_bits_cm_ref_layer_id(job, current, 6, i)?
+    i += 1
+  u_cm_octant_depth(job, current, 2, 0, 1)?
+  u_cm_y_part_num_log2(job, current, 2, 0, (3 - get_cm_octant_depth(current)?))?
+  ue_luma_bit_depth_cm_input_minus8(job, current, 0, 8)?
+  ue_chroma_bit_depth_cm_input_minus8(job, current, 0, 8)?
+  ue_luma_bit_depth_cm_output_minus8(job, current, 0, 8)?
+  ue_chroma_bit_depth_cm_output_minus8(job, current, 0, 8)?
+  bits_cm_res_quant_bits(job, current, 2)?
+  bits_cm_delta_flc_bits_minus1(job, current, 2)?
+  if get_cm_octant_depth(current)? == 1
+    se_cm_adapt_threshold_u_delta(job, current, (0 - 32768), 32767)?
+    se_cm_adapt_threshold_v_delta(job, current, (0 - 32768), 32767)?
+  else
+    infer_cm_adapt_threshold_u_delta(job, current, 0)?
+    infer_cm_adapt_threshold_v_delta(job, current, 0)?
+  hps_colour_mapping_octants(job, current, 0, 0, 0, 0, (1 << get_cm_octant_depth(current)?))?
+
+fn hps_pps_multilayer_extension job current
+  vps = active(job, 0)?
+  bits_poc_reset_info_present_flag(job, current, 1)?
+  bits_pps_infer_scaling_list_flag(job, current, 1)?
+  if get_pps_infer_scaling_list_flag(current)?
+    bits_pps_scaling_list_ref_layer_id(job, current, 6)?
+  if vps == 0
+    notice(job, 1, 0, 0, 0)?
+    fail
+  ue_num_ref_loc_offsets(job, current, 0, get_vps_max_layers_minus1(vps)?)?
+  i = 0
+  while i < get_num_ref_loc_offsets(current)?
+    indexed_bits_ref_loc_offset_layer_id(job, current, 6, i)?
+    offset = get_ref_loc_offset_layer_id(current, i)?
+    u_scaled_ref_layer_offset_present_flag(job, current, 1, 0, 1, i)?
+    if get_scaled_ref_layer_offset_present_flag(current, i)?
+      se_scaled_ref_layer_left_offset(job, current, (0 - 16384), 16383, offset)?
+      se_scaled_ref_layer_top_offset(job, current, (0 - 16384), 16383, offset)?
+      se_scaled_ref_layer_right_offset(job, current, (0 - 16384), 16383, offset)?
+      se_scaled_ref_layer_bottom_offset(job, current, (0 - 16384), 16383, offset)?
+    else
+      infer_scaled_ref_layer_left_offset(job, current, 0, offset)?
+      infer_scaled_ref_layer_top_offset(job, current, 0, offset)?
+      infer_scaled_ref_layer_right_offset(job, current, 0, offset)?
+      infer_scaled_ref_layer_bottom_offset(job, current, 0, offset)?
+    u_ref_region_offset_present_flag(job, current, 1, 0, 1, i)?
+    if get_ref_region_offset_present_flag(current, i)?
+      se_ref_region_left_offset(job, current, (0 - 16384), 16383, offset)?
+      se_ref_region_top_offset(job, current, (0 - 16384), 16383, offset)?
+      se_ref_region_right_offset(job, current, (0 - 16384), 16383, offset)?
+      se_ref_region_bottom_offset(job, current, (0 - 16384), 16383, offset)?
+    else
+      infer_ref_region_left_offset(job, current, 0, offset)?
+      infer_ref_region_top_offset(job, current, 0, offset)?
+      infer_ref_region_right_offset(job, current, 0, offset)?
+      infer_ref_region_bottom_offset(job, current, 0, offset)?
+    u_resample_phase_set_present_flag(job, current, 1, 0, 1, i)?
+    if get_resample_phase_set_present_flag(current, i)?
+      ue_phase_hor_luma(job, current, 0, 31, offset)?
+      ue_phase_ver_luma(job, current, 0, 31, offset)?
+      ue_phase_hor_chroma_plus8(job, current, 0, 63, offset)?
+      ue_phase_ver_chroma_plus8(job, current, 0, 63, offset)?
+    else
+      infer_phase_hor_luma(job, current, 0, offset)?
+      infer_phase_ver_luma(job, current, 0, offset)?
+      infer_phase_hor_chroma_plus8(job, current, 8, offset)?
+    i += 1
+  bits_colour_mapping_enabled_flag(job, current, 1)?
+  if get_colour_mapping_enabled_flag(current)?
+    hps_colour_mapping_table(job, current)?
+
+fn hps_pps_scc_extension job current
+  bits_pps_curr_pic_ref_enabled_flag(job, current, 1)?
+  bits_residual_adaptive_colour_transform_enabled_flag(job, current, 1)?
+  if get_residual_adaptive_colour_transform_enabled_flag(current)?
+    bits_pps_slice_act_qp_offsets_present_flag(job, current, 1)?
+    se_pps_act_y_qp_offset_plus5(job, current, (0 - 7), 17)?
+    se_pps_act_cb_qp_offset_plus5(job, current, (0 - 7), 17)?
+    se_pps_act_cr_qp_offset_plus3(job, current, (0 - 9), 15)?
+  else
+    infer_pps_slice_act_qp_offsets_present_flag(job, current, 0)?
+    infer_pps_act_y_qp_offset_plus5(job, current, 0)?
+    infer_pps_act_cb_qp_offset_plus5(job, current, 0)?
+    infer_pps_act_cr_qp_offset_plus3(job, current, 0)?
+  bits_pps_palette_predictor_initializer_present_flag(job, current, 1)?
+  if get_pps_palette_predictor_initializer_present_flag(current)?
+    ue_pps_num_palette_predictor_initializer(job, current, 0, 128)?
+    if get_pps_num_palette_predictor_initializer(current)? != 0
+      bits_monochrome_palette_flag(job, current, 1)?
+      ue_luma_bit_depth_entry_minus8(job, current, 0, 8)?
+      if get_monochrome_palette_flag(current)? == 0
+        ue_chroma_bit_depth_entry_minus8(job, current, 0, 8)?
+      comp = 0
+      while comp < (if get_monochrome_palette_flag(current)? then 1 else 3)
+        bit_depth = if comp == 0 then (get_luma_bit_depth_entry_minus8(current)? + 8) else (get_chroma_bit_depth_entry_minus8(current)? + 8)
+        i = 0
+        while i < get_pps_num_palette_predictor_initializer(current)?
+          indexed_bits_pps_palette_predictor_initializers(job, current, bit_depth, comp, i)?
+          i += 1
+        comp += 1
