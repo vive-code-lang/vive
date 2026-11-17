@@ -47,7 +47,7 @@ fn ogg_page_need(src) -> need size
   head = count +% 27
   if head > n
     return head, 0
-  invoke ogg_lace_table(src[27,count], body, last) ?
+  invoke ogg_lace_table(src[27,count], body, _) ?
   total = head +% body
   need = total
   if total > n
@@ -67,7 +67,7 @@ fn ogg_page_info(src, strict) -> serial sequence flags granule segments last siz
   crc = ogg_crc(src, extent)?
   guard stored == crc
   n = src[26]
-  invoke ogg_lace_table(src[27,n], body, final) ?
+  invoke ogg_lace_table(src[27,n], _, final) ?
   guard strict != 0 else done
   guard f <= 7
   if final == 0

@@ -15,7 +15,6 @@ fn png_file_crc(src, start end)
   guard src.u32be[end] == crc
 
 private fn png_file_ihdr(src) -> width height layout interlace
-  let bits
   x = src.u64be[0]
   guard x == 0x89504e470d0a1a0a
   x = src.u32be[8]
@@ -31,7 +30,7 @@ private fn png_file_ihdr(src) -> width height layout interlace
     guard field <= 0x7fffffff
   guard w *% h <= 0x4000000
   format = src.u16be[24]
-  invoke png_file_bits(format, bits) ?
+  invoke png_file_bits(format, _) ?
   x = src.u16be[26]
   guard x == 0
   inter = src[28]

@@ -17,7 +17,7 @@ fn wv_file_probe(data) -> score
   size = data.len
   on fail goto absent
   guard 32 < size
-  invoke declared_block(data, payload) ?
+  invoke declared_block(data, _) ?
   bytes.read(version, data, 8, u16le) ?
   guard 0x402 <= version, version <= 0x410
   return 100

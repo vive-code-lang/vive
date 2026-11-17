@@ -92,7 +92,6 @@ private fn dsd_normalize(src, edit interval)
 arithmetic wrapping
 
 private fn dsd_probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup:mutbytes, offsets:mutbytes, start bins maximum) -> next
-  let copied
   stop = bins * 256
   n = prob.len
   guard stop <= n
@@ -109,8 +108,7 @@ private fn dsd_probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup
   bytes = src.len
   if maximum >= 255
     guard stop < bytes - at
-    invoke byte_copy(src[at,stop], prob[0,stop], copied) ?
-    drop(copied)
+    invoke byte_copy(src[at,stop], prob[0,stop], _) ?
     at += stop
     goto rows
   pos = 0

@@ -46,12 +46,12 @@ private fn qoi_parse(src) -> width height channels colorspace
 
 # A header-only call needs 14 bytes; the decoder validates the complete packet.
 fn qoi_header(src) -> out
-  invoke qoi_parse(src, w, h, ch, space) ?
+  invoke qoi_parse(src, w, h, _, _) ?
   out = w << 32
   out += h
 
 fn qoi_info(src) -> out
-  invoke qoi_parse(src, w, h, channels, space) ?
+  invoke qoi_parse(src, _, _, channels, space) ?
   out = channels << 8
   out += space
 

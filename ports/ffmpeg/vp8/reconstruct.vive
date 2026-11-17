@@ -145,7 +145,7 @@ fn vp8_scatter_dc(blocks:mutbytes, edit dc:mutbytes, dc_only) -> written
 
 fn vp8_luma_dc(edit coeff:mutbytes)
   mode = 0
-  invoke vp8_scatter_dc(coeff[0,512], coeff[768,32], mode, n) ?
+  invoke vp8_scatter_dc(coeff[0,512], coeff[768,32], mode, _) ?
 
 # Padded work planes are disjoint for Y/U/V, but each block can read all
 # reconstructed neighbors in its plane. Pixel publication crops these planes.

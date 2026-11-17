@@ -28,9 +28,9 @@ fn scc_stamp(edit out, pts oldh oldm olds oldf inside) -> length h m s f close
   sext(hours, hd, 32)
   sext(minutes, md, 32)
   sext(seconds, sd, 32)
-  invoke signed_divmod(minutes, 60, q1, mm) ?
-  invoke signed_divmod(seconds, 60, q2, ss) ?
-  invoke signed_divmod(msec, 33, fd, r3) ?
+  invoke signed_divmod(minutes, 60, _, mm) ?
+  invoke signed_divmod(seconds, 60, _, ss) ?
+  invoke signed_divmod(msec, 33, fd, _) ?
   changed = 1
   guard hours == oldh, mm == oldm, ss == olds, fd == oldf else publish
   changed = 0
