@@ -1,0 +1,36 @@
+--- a/configure
++++ b/configure
+@@ -221,2 +221,3 @@
+                            needed for subtitles and ass filter [no]
++  --enable-libvive-vulkan-context     use checked Vulkan properties and queue families [no]
+   --enable-libbluray       enable BluRay reading using libbluray [no]
+@@ -2039,2 +2040,3 @@
+     libass
++    libvive_vulkan_context
+     libbluray
+@@ -7243,2 +7245,4 @@
+ enabled libass            && require_pkg_config libass "libass >= 0.11.0" ass/ass.h ass_library_init
++enabled libvive_vulkan_context       && { require libvive_vulkan_context vive_vulkan_context.h vive_vkc_flags -lvive_vulkan_context;
++                               avutil_extralibs="$avutil_extralibs libvive_vulkan_context_extralibs"; }
+ enabled libbluray         && require_pkg_config libbluray libbluray libbluray/bluray.h bd_open
+--- a/libavutil/vulkan.c
++++ b/libavutil/vulkan.c
+@@ -37,2 +37,6 @@
+ };
++
++#if CONFIG_LIBVIVE_VULKAN_CONTEXT
++#include <vulkan_context_adapter.h>
++#else
+ 
+@@ -297,2 +301,3 @@
+ }
++#endif
+ 
+@@ -2824,2 +2829,3 @@
+ 
++#if !CONFIG_LIBVIVE_VULKAN_CONTEXT
+ void ff_vk_uninit(FFVulkanContext *s)
+@@ -2890 +2896,3 @@
+ }
++
++#endif
