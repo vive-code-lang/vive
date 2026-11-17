@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVC slice field order is in slice.vive. These checked procedures supply each
+# coding, trace subscript and inclusive range to the native field interface.
+places: word
+arithmetic wrapping
+
+static for (member, low, high) in [
+  (first_mb_in_slice, 0, 139263), (slice_type, 0, 9), (pic_parameter_set_id, 0, 255),
+  (idr_pic_id, 0, 65535), (redundant_pic_cnt, 0, 127), (num_ref_idx_l0_active_minus1, 0, 31),
+  (num_ref_idx_l1_active_minus1, 0, 31), (luma_log2_weight_denom, 0, 7),
+  (chroma_log2_weight_denom, 0, 7), (cabac_init_idc, 0, 2), (disable_deblocking_filter_idc, 0, 2)
+]
+  extern c wire_{member} job x y coding size minimum maximum -> result = ff_avcs_field_{member}
+  fn {member} job -> value
+    value = wire_{member}(job, 0, 0, 3, 0, low, high)?
+
+static for (member, width, low, high) in [
+  (colour_plane_id, 2, 0, 2)
+]
+  extern c wire_{member} job x y coding size minimum maximum -> result = ff_avcs_field_{member}
+  fn {member} job -> value
+    value = wire_{member}(job, 0, 0, 1, width, low, high)?
+
+static for member in [
+  frame_num, pic_order_cnt_lsb
+]
+  extern c wire_{member} job x y coding size minimum maximum -> result = ff_avcs_field_{member}
+  fn {member} job width -> value
+    value = wire_{member}(job, 0, 0, 0, width, 0, 0)?
+
+static for member in [
+  field_pic_flag, bottom_field_flag, direct_spatial_mv_pred_flag, num_ref_idx_active_override_flag,
+  no_output_of_prior_pics_flag, long_term_reference_flag, adaptive_ref_pic_marking_mode_flag,
+  sp_for_switch_flag, ref_pic_list_modification_flag_l0, ref_pic_list_modification_flag_l1
+]
+  extern c wire_{member} job x y coding size minimum maximum -> result = ff_avcs_field_{member}
+  fn {member} job -> value
+    value = wire_{member}(job, 0, 0, 0, 1, 0, 0)?
+
+static for (member, low, high) in [
+  (delta_pic_order_cnt_bottom, 0xffffffff80000001, 2147483647),
+  (delta0, 0xffffffff80000001, 2147483647), (delta1, 0xffffffff80000001, 2147483647),
+  (slice_qs_delta, 0xffffffffffffffcd, 51), (slice_alpha_c0_offset_div2, 0xfffffffffffffffa, 6),
+  (slice_beta_offset_div2, 0xfffffffffffffffa, 6)
+]
+  extern c wire_{member} job x y coding size minimum maximum -> result = ff_avcs_field_{member}
+  fn {member} job -> value
+    value = wire_{member}(job, 0, 0, 4, 0, low, high)?
+
+static for member in [
+  slice_qp_delta
+]
+  extern c wire_{member} job x y coding size minimum maximum -> result = ff_avcs_field_{member}
+  fn {member} job low high -> value
+    value = wire_{member}(job, 0, 0, 4, 0, low, high)?
+
+static for member in [
+  slice_group_change_cycle
+]
+  extern c wire_{member} job x y coding size minimum maximum -> result = ff_avcs_field_{member}
+  fn {member} job width high -> value
+    value = wire_{member}(job, 0, 0, 1, width, 0, high)?
+
+static for (member, low, high) in [
+  (l0_modify, 0, 3), (l1_modify, 0, 3), (mmco_op, 0, 6), (mmco_difference, 0, 2147483647)
+]
+  extern c wire_{member} job x y coding size minimum maximum -> result = ff_avcs_field_{member}
+  fn {member} job i -> value
+    value = wire_{member}(job, i, 0, 3, 0, low, high)?
+
+static for member in [
+  l0_abs, l0_longterm, l1_abs, l1_longterm, mmco_longterm, mmco_index, mmco_maximum
+]
+  extern c wire_{member} job x y coding size minimum maximum -> result = ff_avcs_field_{member}
+  fn {member} job i high -> value
+    value = wire_{member}(job, i, 0, 3, 0, 0, high)?
+
+static for (member, width, low, high) in [
+  (luma_weight_l0_flag, 1, 0, 1), (chroma_weight_l0_flag, 1, 0, 1), (luma_weight_l1_flag, 1, 0, 1),
+  (chroma_weight_l1_flag, 1, 0, 1)
+]
+  extern c wire_{member} job x y coding size minimum maximum -> result = ff_avcs_field_{member}
+  fn {member} job i -> value
+    value = wire_{member}(job, i, 0, 1, width, low, high)?
+
+static for (member, low, high) in [
+  (luma_weight_l0, 0xffffffffffffff80, 127), (luma_offset_l0, 0xffffffffffffff80, 127),
+  (luma_weight_l1, 0xffffffffffffff80, 127), (luma_offset_l1, 0xffffffffffffff80, 127)
+]
+  extern c wire_{member} job x y coding size minimum maximum -> result = ff_avcs_field_{member}
+  fn {member} job i -> value
+    value = wire_{member}(job, i, 0, 4, 0, low, high)?
+
+static for (member, low, high) in [
+  (chroma_weight_l0, 0xffffffffffffff80, 127), (chroma_offset_l0, 0xffffffffffffff80, 127),
+  (chroma_weight_l1, 0xffffffffffffff80, 127), (chroma_offset_l1, 0xffffffffffffff80, 127)
+]
+  extern c wire_{member} job x y coding size minimum maximum -> result = ff_avcs_field_{member}
+  fn {member} job i j -> value
+    value = wire_{member}(job, i, j, 4, 0, low, high)?
+
+static for member in [
+  field_pic_flag, bottom_field_flag, delta0, delta1, redundant_pic_cnt, num_ref_idx_l0_active_minus1,
+  num_ref_idx_l1_active_minus1, disable_deblocking_filter_idc, slice_alpha_c0_offset_div2,
+  slice_beta_offset_div2
+]
+  fn infer_{member} job expected
+    wire_{member} job 0 0 5 0 expected 0 _ ?
