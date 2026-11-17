@@ -1,0 +1,95 @@
+--- a/configure
++++ b/configure
+@@ -286,6 +286,7 @@
+   --enable-libtensorflow   enable TensorFlow as a DNN module backend
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-vvc-mv-affine enable checked VVC affine motion-vector predictors [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+                            if openssl, gnutls or mbedtls is not used [no]
+@@ -2092,6 +2093,7 @@
+     libsvtjpegxs
+     libtensorflow
+     libtesseract
++    libvive_vvc_mv_affine
+     libtheora
+     libtls
+     libtorch
+@@ -7378,6 +7380,8 @@
+ enabled libsvtjpegxs      && require_pkg_config libsvtjpegxs "SvtJpegxs >= 0.10.0" SvtJpegxsEnc.h svt_jpeg_xs_encoder_init
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_vvc_mv_affine && { require libvive_vvc_mv_affine vive_vvc_mv_affine.h vive_vvc_affine_construct -lvive_vvc_mv_affine;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_mv_affine_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+                              { enabled gpl && ! enabled nonfree && die "ERROR: LibreSSL is incompatible with the gpl"; }
+--- a/libavcodec/vvc/mvs.c
++++ b/libavcodec/vvc/mvs.c
+@@ -865,6 +865,9 @@
+ }
+ 
+ //8.5.5.5 Derivation process for luma affine control point motion vectors from a neighbouring block
++#if CONFIG_LIBVIVE_VVC_MV_AFFINE
++#include <vvc_affine_adapter.h>
++#else
+ static void affine_cps_from_nb(const VVCLocalContext *lc,
+     const int x_nb, int y_nb, const int nbw, const int nbh, const int lx,
+     Mv *cps, int num_cps)
+@@ -1015,6 +1018,7 @@
+     }
+     return 1;
+ }
++#endif
+ 
+ static av_always_inline void sb_clip_location(const VVCLocalContext *lc,
+     const int x_ctb, const int y_ctb, const Mv* temp_mv, int *x, int *y)
+@@ -1141,6 +1145,7 @@
+     return 0;
+ }
+ 
++#if !CONFIG_LIBVIVE_VVC_MV_AFFINE
+ static int affine_merge_const1(const MvField *c0, const MvField *c1, const MvField *c2, MotionInfo *mi)
+ {
+     if (c0 && c1 && c2) {
+@@ -1429,6 +1434,7 @@
+         ff_vvc_store_sb_mvs(lc, pu);
+     }
+ }
++#endif
+ 
+ static int mvp_candidate(const VVCLocalContext *lc, const int x_cand, const int y_cand,
+     const int lx, const int8_t *ref_idx, Mv *mv)
+@@ -1457,6 +1463,7 @@
+     return available;
+ }
+ 
++#if !CONFIG_LIBVIVE_VVC_MV_AFFINE
+ static int affine_mvp_candidate(const VVCLocalContext *lc,
+     const int x_cand, const int y_cand, const int lx, const int8_t *ref_idx,
+     Mv *cps, const int num_cp)
+@@ -1488,6 +1495,7 @@
+     }
+     return available;
+ }
++#endif
+ 
+ static int mvp_from_nbs(NeighbourContext *ctx,
+     const NeighbourIdx *nbs, const int num_nbs, const int lx, const int8_t *ref_idx, const int amvr_shift,
+@@ -1747,6 +1755,7 @@
+     return ibc_check_mv(lc, mv);
+ }
+ 
++#if !CONFIG_LIBVIVE_VVC_MV_AFFINE
+ static int affine_mvp_constructed_cp(NeighbourContext *ctx,
+     const NeighbourIdx *neighbour, const int num_neighbour,
+     const int lx, const int8_t ref_idx, const int amvr_shift, Mv *cp)
+@@ -1883,6 +1892,7 @@
+     if (mi->pred_flag != PF_L0)
+         affine_mvp(lc, mvp_lx_flag[L1], L1, mi->ref_idx, amvr_shift, mi->motion_model_idc, &mi->mv[L1][0]);
+ }
++#endif
+ 
+ //8.5.2.14 Rounding process for motion vectors
+ void ff_vvc_round_mv(Mv *mv, const int lshift, const int rshift)

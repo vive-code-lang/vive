@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 affine control-point geometry, from FFmpeg (Copyright 2023 Nuo Mi).
+import ../vvc_mv_temporal/vector.vive
+places: word
+arithmetic wrapping
+
+fn affine_xy x y -> vector
+  return (x & 0xffffffff) | (y << 32)
+
+fn affine_lanes vector -> x y
+  sext x vector 32
+  high = vector >> 32
+  sext y high 32
+
+fn affine_log n -> result
+  clz leading n
+  return 63 - leading
+
+fn affine_round vector left right -> result
+  x, y = affine_lanes(vector)?
+  a = vvc_mv_round_component(x, left, right)?
+  b = vvc_mv_round_component(y, left, right)?
+  return affine_xy(a, b)?
+
+private fn clipped_pair x y -> result
+  a = vvc_mv_clip_component(x)?
+  b = vvc_mv_clip_component(y)?
+  return affine_xy(a, b)?
+
+private fn scaled_pair x y -> result
+  a = vvc_mv_round_component(x, 0, 7)?
+  b = vvc_mv_round_component(y, 0, 7)?
+  return clipped_pair(a, b)?
+
+# Project one neighbour's horizontal and vertical displacement gradients into
+# the new block. Four-parameter motion rotates the horizontal gradient.
+fn vvc_affine_project left right bottom six old_w old_h dx dy width height -> tl tr bl
+  ax, ay = affine_lanes(left)?
+  bx, by = affine_lanes(right)?
+  sx = 7 - affine_log(old_w)?
+  hx = (bx - ax) << sx
+  hy = (by - ay) << sx
+  vx, vy = 0 - hy, hx
+  if six != 0
+    cx, cy = affine_lanes(bottom)?
+    sy = 7 - affine_log(old_h)?
+    vx, vy = (cx - ax) << sy, (cy - ay) << sy
+  px = (ax << 7) + hx * dx + vx * dy
+  py = (ay << 7) + hy * dx + vy * dy
+  first = scaled_pair(px, py)?
+  rightmost = scaled_pair(px + hx * width, py + hy * width)?
+  last = scaled_pair(px + vx * height, py + vy * height)?
+  return first, rightmost, last
+
+# Assemble the control points for each of the six candidates in 8.5.5.6.
+# The first four fit a parallelogram. The last two fit a similarity transform.
+fn vvc_affine_construct model a b c width height -> tl tr bl
+  if model == 0 return a, b, c
+  if model == 4 return a, b, 0
+  ax, ay = affine_lanes(a)?
+  bx, by = affine_lanes(b)?
+  if model == 5
+    shift = 7 + affine_log(width)? - affine_log(height)?
+    r = scaled_pair((ax << 7) + ((by - ay) << shift), (ay << 7) - ((bx - ax) << shift))?
+    return a, r, 0
+  cx, cy = affine_lanes(c)?
+  if model == 3
+    first = clipped_pair(ax + bx - cx, ay + by - cy)?
+    return first, a, b
+  missing = clipped_pair(cx + ax - bx, cy + ay - by)?
+  if model == 1 return a, b, missing
+  return a, missing, b
