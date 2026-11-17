@@ -1,0 +1,237 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.274 film-grain synthesis and additive blending (FFmpeg h274.c).
+import pattern.vive
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+places dst:mutbytes
+places src tail db lower upper model seeds:bytes
+
+extern c cached group acquire -> value = ff_vfg_cached
+extern c lock_cache() = ff_vfg_lock
+extern c unlock_cache() = ff_vfg_unlock
+extern c make_pattern h v = ff_vfg_make
+extern c publish group bits = ff_vfg_publish
+extern c noescape render dst at stride h v offset scale shift deblock = ff_vfg_render
+
+private fn ensure_pattern h v
+  bit = h * 13 + v
+  group = bit >> 5
+  mask = 1 << (bit & 31)
+  prior = cached(group, 1)?
+  guard (prior & mask) == 0 else done
+  lock_cache()?
+  cached group 0 state else release
+  if (state & mask) == 0
+    make_pattern h v else release
+    bits = state | mask
+    publish group bits else release
+  unlock_cache()?
+  done:
+  return
+  release:
+  unlock_cache()?
+  fail
+
+private fn signed_byte bits -> value
+  return (bits ^ 128) - 128
+
+private fn signed_half bits -> value
+  return (bits ^ 32768) - 32768
+
+private fn frequency raw -> value
+  v = signed_half(raw)?
+  if v >= 0x8000000000000000
+    return 0
+  return min(max(v, 2), 14) - 2
+
+fn h274_render dst db at stride offset scale shift deblock
+  y = 0
+  while y < 8
+    loc = at + y * stride
+    row = offset + (y << 6)
+    x = 0
+    while x < 8
+      datum = db[row + x]
+      grain = signed_byte(datum)?
+      value = scale * grain
+      sar v value shift 64
+      dst[loc + x] = v & 255
+      x += 1
+    if deblock
+      byte = dst[loc - 2]
+      l1 = signed_byte(byte)?
+      byte = dst[loc - 1]
+      l0 = signed_byte(byte)?
+      byte = dst[loc]
+      r0 = signed_byte(byte)?
+      byte = dst[loc + 1]
+      r1 = signed_byte(byte)?
+      left = r0 + (l0 << 1) + l1
+      right = l0 + (r0 << 1) + r1
+      sar l left 2 64
+      sar r right 2 64
+      dst[loc] = r & 255
+      dst[loc - 1] = l & 255
+    y += 1
+
+# Bytes shared by the two AVFrames stay in their writable destination. Reads
+# observe changes made by earlier blocks or rows in the same backing store.
+private fn source_byte src tail dst at shared middle -> value
+  if at < src.len
+    return src[at]
+  i = at - src.len
+  if i < shared
+    return dst[middle + i]
+  return tail[i - shared]
+
+private fn copy_row src tail dst s d width shared middle
+  if !shared
+    invoke byte_copy_into(src[s,width], dst[d,width]) ?
+    return
+  from, to = middle + s, src.len + d
+  guard from != to else done
+  if from < to && to - from < width
+    i = width
+    while i
+      i -= 1
+      b = source_byte(src, tail, dst, s + i, shared, middle)?
+      dst[d + i] = b
+  else
+    i = 0
+    while i < width
+      b = source_byte(src, tail, dst, s + i, shared, middle)?
+      dst[d + i] = b
+      i += 1
+  done:
+
+private fn generate src tail dst lower upper model s d in_step out_step intervals color big shift invert deblock pattern_at shared middle
+  y = total = 0
+  while y < 8
+    row = s + y * in_step
+    x = 0
+    while x < 8
+      sample = source_byte(src, tail, dst, row + x, shared, middle)?
+      total += sample
+      x += 1
+    y += 1
+  average = total >> 6
+  index = 0
+  while index < intervals
+    lo = lower[index]
+    hi = upper[index]
+    if lo <= average && average <= hi
+      goto found
+    index += 1
+  goto blank
+  found:
+  # The pinned decoder stores the chosen interval in an int8_t.
+  guard index < 128 else blank
+  entry = index * 12
+  a = model.u16(big)[entry]?
+  b = model.u16(big)[entry + 2]?
+  c = model.u16(big)[entry + 4]?
+  scale = signed_half(a)?
+  if color
+    sar scale scale 1 64
+    b = (b << 1) & 65535
+    c = (c << 1) & 65535
+  if invert
+    bits = (0 - scale) & 65535
+    scale = signed_half(bits)?
+  h = frequency(b)?
+  v = frequency(c)?
+  ensure_pattern h v ?
+  render dst d out_step h v pattern_at scale shift deblock ?
+  return
+  blank:
+  j = 0
+  while j < 8
+    dst.u64le[d + j * out_step] = 0
+    j += 1
+
+fn h274_plane src tail dst lower upper model width height sbase in_step dbase out_step present intervals color big shift seed shared middle
+  if !present
+    y = 0
+    while y < height
+      s = sbase + y * in_step
+      d = dbase + y * out_step
+      copy_row src tail dst s d width shared middle ?
+      y += 1
+    return
+
+  state = seed
+  y = 0
+  while y < height
+    x = 0
+    while x < width
+      xo = ((state >> 16) % 52) & 0xfffc
+      yo = ((state & 65535) % 56) & 0xfff8
+      invert = state & 1
+      state = h274_next_seed(state)?
+      yy = 0
+      while yy < 16 && y + yy < height
+        xx = 0
+        while xx < 16 && x + xx < width
+          line = y + yy
+          col = x + xx
+          s = sbase + line * in_step + col
+          d = dbase + line * out_step + col
+          pattern_at = ((yo + yy) << 6) + xo + xx
+          edge = col != 0
+          generate(src, tail, dst, lower, upper, model, s, d, in_step, out_step, intervals, color, big, shift, invert, edge, pattern_at, shared, middle)?
+          xx += 8
+        yy += 8
+      x += 16
+    y += 16
+  y = 0
+  while y < height
+    s = sbase + y * in_step
+    d = dbase + y * out_step
+    x = 0
+    while x < width
+      byte = dst[d + x]
+      grain = signed_byte(byte)?
+      sample = source_byte(src, tail, dst, s + x, shared, middle)?
+      result = sample + grain
+      if result >= 0x8000000000000000
+        result = 0
+      else
+        result = min(result, 255)
+      dst[d + x] = result
+      x += 1
+    y += 1
+
+extern c component ctx c -> present count shift = ff_vfg_component
+extern c yuv_frame ctx -> yuv420 = ff_vfg_yuv_frame
+extern c shape ctx -> width height = ff_vfg_shape
+extern c plane ctx c width height columns rows present count shift seed = ff_vfg_plane
+
+fn h274_supported model_id yuv420 -> supported
+  return model_id == 0 && yuv420 != 0
+
+fn h274_film_grain seeds ctx seed model_id big -> supported
+  guard !model_id else unsupported
+  yuv420 = yuv_frame(ctx)?
+  admitted = h274_supported(model_id, yuv420)?
+  guard admitted else unsupported
+  width, height = shape(ctx)?
+  c = 0
+  while c < 3
+    w, h = width, height
+    if c
+      w = (w + 1) >> 1
+      h = (h + 1) >> 1
+    present, n, scale_log = component(ctx, c)?
+    shift = (scale_log + 6) & 255
+    columns, rows = w, h
+    if present
+      columns = (w + 7) & 0xfffffffffffffff8
+      rows = (h + 7) & 0xfffffffffffffff8
+    index = (seed + 85 * c) & 255
+    initial = seeds.u32(big)[index << 2]?
+    plane ctx c w h columns rows present n shift initial ?
+    c += 1
+  return 1
+  unsupported:
+  return 0
