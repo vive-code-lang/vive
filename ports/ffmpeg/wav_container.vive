@@ -104,8 +104,7 @@ private fn match_entry src pos entries edit used:owner id -> result
 # Settle a whole encoded audio extent. Stock includes a seekable odd RF64
 # pad in dataSize. A valid RF64 sample count identifies that single pad.
 fn payload_extent kind strict count length frame -> size
-  if length == 0xffffffffffffffff
-    return length
+  if length == 0xffffffffffffffff return length
   if kind != 1
     guard kind == 2 -> stock, aligned
   guard strict != 0 else rounded

@@ -31,8 +31,7 @@ private table ac3_rates u16
 end
 
 private fn core_octet packet pos -> value
-  if try bytes.load(value, packet, pos)
-    return
+  if try bytes.load(value, packet, pos) return
   value = 0
 
 private fn ac3_size code sr -> total

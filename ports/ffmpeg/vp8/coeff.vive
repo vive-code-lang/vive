@@ -31,8 +31,7 @@ private fn magnitude src cfg:bytes edit state, node -> value
     p = cfg[node + 4]
     drop(bit)
     bit = bit(src, edit state, p)?
-    if bit == 0
-      return 2
+    if bit == 0 return 2
     p = cfg[node + 5]
     drop(bit)
     bit = bit(src, edit state, p)?

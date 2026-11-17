@@ -120,8 +120,7 @@ fn release_sent take sent:SentPacket -> empty ! empty
 fn decoder_flush edit decoder ! why:word
   let h
   with edit decoder as ..
-    if try invoke raw_flush(h, why)
-      return
+    if try invoke raw_flush(h, why) return
     fail
 
 fn frame_receive edit decoder take empty:EmptyFrame -> frame:Frame ! empty, why:word
@@ -202,8 +201,7 @@ fn select_decoder edit input -> stream, decoder
 fn read_packet edit input take empty -> packet, index ! empty, why:word
   let inner:Input
   with edit input as ..
-    if try packet_read(inner, ..)
-      return
+    if try packet_read(inner, ..) return
     fail
 
 fn encoder edit input, stream -> encoder:Mpeg4Encoder

@@ -18,8 +18,7 @@ fn movtext_slice packet:bytes -> skip used
   used = room
 
 fn textmov_size size -> total
-  if size > 65535
-    fail
+  if size > 65535 fail
   return size + 2
 
 fn textmov_write packet:bytes edit dst:mutbytes -> written

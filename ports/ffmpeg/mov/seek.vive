@@ -40,8 +40,7 @@ fn mov_seek_index view count timestamp -> selected
       guard norm == wanted else bounds
     left = middle +% 1
     goto bounds
-  if left == 0
-    return 0
+  if left == 0 return 0
   middle = left -% 1
   drop ts, flags
   entry view middle .. ?

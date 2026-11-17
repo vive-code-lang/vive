@@ -66,8 +66,7 @@ fn key src edit dst rc, write key -> actual
 # puts that lookahead inside the slice size field. Rice starts one byte
 # before the final header cursor; its own last physical bit is bounded here.
 fn body_start src edit dst rc, cfg write -> pos
-  if cfg.u32le[8] != 0
-    return 0
+  if cfg.u32le[8] != 0 return 0
   micro = cfg.u32le[4]
   select.le term micro 1 0 1
   if write != 0

@@ -18,8 +18,7 @@ fn fir_window src bank:bytes dst:mutbytes count taps stride phases phase fractio
   guard fraction < denom, remainder < denom, step <= 0x7fffffff, linear <= 1, big <= 1
   n = dst.len
   guard count * unit <= n
-  if count == 0
-    return 0, phase
+  if count == 0 return 0, phase
   # Input access is monotone. Bound the last complete tap window and both
   # possible bank rows before the first write, even for an untrusted caller.
   last = count - 1

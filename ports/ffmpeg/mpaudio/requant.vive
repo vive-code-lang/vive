@@ -18,8 +18,7 @@ fn large_value shifts mantissas:bytes mag exponent big -> out
   sext shift shift 8
   sar gain exponent 2 64
   shift -%= gain
-  if shift > 31
-    return 0
+  if shift > 31 return 0
   i <<%= 2
   fixed_u32 mantissas i big mant?
   half = 1 <<% shift

@@ -24,8 +24,7 @@ fn alt fmt requested -> result
   select.eq result planar requested fmt alt
 
 fn name_offset fmt -> offset
-  if fmt >= 12
-    fail
+  if fmt >= 12 fail
   return fmt * 5
 
 

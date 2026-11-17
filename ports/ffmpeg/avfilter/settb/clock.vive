@@ -76,10 +76,8 @@ private fn emit take frame, ctx -> rc
 private fn changed_pts ctx pts sn sd dn dd -> out
   let show
   out, show = settb_pts(pts, sn, sd, dn, dd)?
-  if show == 0
-    return
-  if try invoke trace(ctx, pts, out)
-    return
+  if show == 0 return
+  if try invoke trace(ctx, pts, out) return
   drop(out)
   fail
 

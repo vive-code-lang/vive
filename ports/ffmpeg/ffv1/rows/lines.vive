@@ -85,8 +85,7 @@ private fn neighbors row top:bytes x cell big q tt -> prediction ctx
 # In little-endian VlcState the four fields are already in the Rice ABI order.
 private fn ctx_get bank:bytes context big -> value
   off = context << 3
-  if !big
-    return bank.u64le[off]
+  if !big return bank.u64le[off]
   read bank[edit off] u32be(acc)
   d = bank.u16be[off]
   d <<= 32
@@ -118,12 +117,9 @@ private fn ctx_set bank context big state
   bank[off] = part
 
 private fn run_log index -> log
-  if index > 40
-    fail
-  if index < 16
-    return index >> 2
-  if index < 24
-    return ((index - 16) >> 1) + 4
+  if index > 40 fail
+  if index < 16 return index >> 2
+  if index < 24 return ((index - 16) >> 1) + 4
   return index - 16
 
 # A new partial byte starts at zero. When appending to a partial byte keep

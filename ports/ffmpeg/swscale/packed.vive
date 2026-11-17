@@ -4,8 +4,7 @@ namespace sws
 
 private fn down16(edit value)
   value = value +% 128 >> 8
-  if value <= 255
-    return
+  if value <= 255 return
   value = 255
 
 # Limited-range BT.601 luma at six fractional bits, as used before stock range conversion.

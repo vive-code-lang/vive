@@ -4,8 +4,7 @@ places: word
 # Copyright (c) 2004–2011 Michael Niedermayer. LGPL-2.1-or-later.
 # Pixel and coefficient widths are determined by the H.264 sample depth.
 private fn pixel_size depth -> unit
-  if depth > 14 || ((Word(1) << depth) & 0x5700) == 0
-    fail
+  if depth > 14 || ((Word(1) << depth) & 0x5700) == 0 fail
   return (if depth == 8 then 1 else 2)
 
 places data:bytes

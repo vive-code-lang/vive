@@ -318,8 +318,7 @@ fn range edit dst, length range -> written
   pos = length - 1
   bytes.load byte dst pos ?
   guard byte == 10
-  if range == 0
-    return length
+  if range == 0 return length
   guard range <= 2
   width = if range == 1 then 21 else 18
   bytes.window field dst pos width ?

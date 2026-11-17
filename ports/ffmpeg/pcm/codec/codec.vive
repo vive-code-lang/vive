@@ -181,8 +181,7 @@ fn pcm_codec_frame job kind requested channels count encode -> status
       goto copy
       complete:
       deliver item either
-      if encode == 0
-        return bytes
+      if encode == 0 return bytes
       return 0
       conversion_error:
       release item either

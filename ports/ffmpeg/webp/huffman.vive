@@ -72,8 +72,7 @@ arithmetic checked
 
 fn symbol src edit pos, tree:bytes -> symbol
   n = tree.u16le[0]
-  if n != 0
-    return n -% 1
+  if n != 0 return n -% 1
   first, index, code, len = 0, 0, 0, 1
   level:
   at = pos >> 3

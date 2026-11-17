@@ -92,7 +92,6 @@ fn packet_size src:bytes -> size
   n = src.u32le[4]
   guard n >= 4
   size = n +% 8
-  if size <= src.len
-    return
+  if size <= src.len return
   clear(size)
   fail

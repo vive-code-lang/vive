@@ -65,8 +65,7 @@ fn av_rescale_rnd a b c rnd -> out
     guard a == 9223372036854775807 else sign
   return a
   sign:
-  if (a >> 63) == 0
-    return positive_rescale(a, b, c, mode)?
+  if (a >> 63) == 0 return positive_rescale(a, b, c, mode)?
   magnitudeA = 0 -% a
   if a == 9223372036854775808
     magnitudeA = 9223372036854775807
@@ -131,8 +130,7 @@ private fn scaled_fraction num den inc -> rn rd
 # rescale above handles its own sentinel as part of the published FFmpeg API.
 private fn signed_sub a b -> out
   diff = a - b
-  if ((a ^ b) & (a ^ diff)) >= 0x8000000000000000
-    fail
+  if ((a ^ b) & (a ^ diff)) >= 0x8000000000000000 fail
   return diff
 
 namespace av

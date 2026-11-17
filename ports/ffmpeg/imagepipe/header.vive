@@ -7,8 +7,7 @@ places: word
 namespace imagepipe
 
 fn clock mode nanoseconds rate_num rate_den -> num den publish_rate
-  if mode == 0
-    return rate_den, rate_num, 1
+  if mode == 0 return rate_den, rate_num, 1
   if mode != 2
     den = 1
     goto clock

@@ -7,8 +7,7 @@ places: word
 arithmetic wrapping
 
 private fn reorder_prefix src:bytes -> bits
-  if try bytes.read(bits, src, 0, u64be)
-    return
+  if try bytes.read(bits, src, 0, u64be) return
   pos = 0
   bsf_read_padded src pos 56 tail?
   bits = tail << 8
@@ -92,8 +91,7 @@ fn show dst:mutbytes profile slot
 # empty and superframe cases to its two distinct public errors before allocation.
 fn input packet:bytes -> kind
   size = packet.len
-  if size == 0
-    return 1
+  if size == 0 return 1
   marker = packet[size - 1]
   marker &= 0xe0
   select.eq kind marker 0xc0 2 0

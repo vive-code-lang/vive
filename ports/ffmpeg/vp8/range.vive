@@ -58,8 +58,7 @@ fn literal: vp8_signature
 fn optional_signed: vp8_signature
   prob = 128
   present = bit(src, edit state, prob)?
-  if !present
-    return 0
+  if !present return 0
   mag = literal(src, edit state, width)?
   sign = bit(src, edit state, prob)?
   neg = 0 -% mag

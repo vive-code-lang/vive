@@ -38,8 +38,7 @@ private fn mc_geometry stride depth width height x y avg -> unit cols rows sx sy
   guard width == 8
   sample_unit:
   select.eq u depth 8 1 2
-  if height == 0
-    return u, width, 0, 0, 0
+  if height == 0 return u, width, 0, 0, 0
   pitch = 0 - stride
   select.lt pitch stride 0x8000000000000000 stride pitch
   guard u - 1 & pitch == 0, pitch >= (width * u)

@@ -29,8 +29,7 @@ private fn dsd_finish edit left right, samples stereo edit crc, expected extra e
   guard extra != 0, extra_crc != 0 else clean
   code = 4
   damaged:
-  if strict
-    return code + 1
+  if strict return code + 1
   bytes = samples << 2
   invoke byte_fill left 0 bytes 0x69 ?
   if stereo

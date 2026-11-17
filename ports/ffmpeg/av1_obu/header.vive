@@ -11,8 +11,7 @@ namespace av1
 fn obu_payload_size input at -> value next
   octet = input[at]
   pos = at +% 1
-  if octet < 0x80
-    return octet, pos
+  if octet < 0x80 return octet, pos
   acc = octet & 0x7f
   shift = 7
   group:

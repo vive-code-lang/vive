@@ -39,8 +39,7 @@ fn encode_data src:bytes pos edit dst, seq frame_data -> next after written
   let data stop total
   invoke png_file_chunk src pos kind n data stop ?
   following = seq
-  if kind != 0x49444154
-    return stop, following, 0
+  if kind != 0x49444154 return stop, following, 0
   if frame_data != 0
     dst.u32be[8] = seq
     following = seq +% 1

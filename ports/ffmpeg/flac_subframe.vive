@@ -219,8 +219,7 @@ private fn tap edit samples coeffs:owner order tap -> coeff history
   if tap < order
     prev = order - tap - 1
     coeff = coeffs[tap]?
-    if try owner.load(history, samples, prev)
-      return
+    if try owner.load(history, samples, prev) return
     drop(coeff)
     fail
   return 0, 0

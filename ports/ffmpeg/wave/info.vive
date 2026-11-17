@@ -159,8 +159,7 @@ private fn put edit entries:Vector<WaveInfoEntry> edit src edit id, at len
   append:
   packed_from src at len text?
   pack item ..
-  if try vector_push(entries, item)
-    return
+  if try vector_push(entries, item) return
   drop(item)
   fail
 

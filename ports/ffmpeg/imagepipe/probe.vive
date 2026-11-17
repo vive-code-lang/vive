@@ -91,10 +91,8 @@ fn jpeg src logical -> score
     advance:
     at += 1
     goto scan
-  if state == 0xd9
-    return 51
-  if state == 0xda
-    return 25 + tagged
+  if state == 0xd9 return 51
+  if state == 0xda return 25 + tagged
   return 7
   no:
   score = 0

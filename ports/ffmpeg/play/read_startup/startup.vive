@@ -24,8 +24,7 @@ fn play_start_match text:bytes url -> live
   live = hit
 
 fn play_start_target requested origin -> seek target
-  if requested == 0x8000000000000000
-    return 0, 0
+  if requested == 0x8000000000000000 return 0, 0
   seek = 1
   if origin == 0x8000000000000000
     target = requested

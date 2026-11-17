@@ -39,8 +39,7 @@ private fn scaling src edit pos, limit lists
     new_delta:
     ue(src, edit pos, limit, edit raw)?
     guard raw <= 256
-    if raw == 255
-      fail
+    if raw == 255 fail
     sign = raw & 1
     raw >>= 1
     next = if !sign then last -% raw else last +% raw +% 1

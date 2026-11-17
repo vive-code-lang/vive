@@ -58,8 +58,7 @@ fn flac_select edit page:bytes serial flags ordinal wanted selected -> take new_
 # AVStream; strict selection continues to identify each serial separately.
 fn flac_chain page:bytes state:mutbytes strict selected serial flags group started base -> count begun offset action
   let next len complete gp ch rate bits block headers
-  if !(flags & 2)
-    return group, 1, base, 0
+  if !(flags & 2) return group, 1, base, 0
   if started == 0
     count = group + 1
     begun, offset, action = 0, base, 0
@@ -69,8 +68,7 @@ fn flac_chain page:bytes state:mutbytes strict selected serial flags group start
     return group, started, base, 0
     replacement:
     guard group == 1
-    if selected == 0xffffffffffffffff
-      return group, started, base, 2
+    if selected == 0xffffffffffffffff return group, started, base, 2
   until selected != serial
   head = page[26] + 27
   stamp = last = ix = 0
@@ -117,11 +115,9 @@ fn flac_earlier a rate_a b rate_b -> earlier
 arithmetic checked
 
 fn stream_serial first index -> serial
-  if first > 0xffffffff || index > 0xffffffff
-    fail
+  if first > 0xffffffff || index > 0xffffffff fail
   computed = first + index
-  if computed > 0xffffffff
-    fail
+  if computed > 0xffffffff fail
   return computed
 
 arithmetic wrapping

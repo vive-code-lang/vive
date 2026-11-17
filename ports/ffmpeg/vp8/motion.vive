@@ -18,8 +18,7 @@ places: word
 namespace vp8
 
 private fn subpixel plane:bytes pos step phase linear -> sample
-  if phase == 0
-    return plane[pos]
+  if phase == 0 return plane[pos]
   if linear != 0
     v = plane[pos]
     at = pos +% step

@@ -25,8 +25,7 @@ arithmetic wrapping
 # For a shared AVBuffer, the compressed bytes must be read from the live
 # mutable view. An earlier run can overwrite a later run's control or value.
 private fn packet_byte packet dst position shared offset -> out
-  if shared == 0
-    return packet[position]
+  if shared == 0 return packet[position]
   out = dst[offset + position]
 
 # 8BPS run lengths count encoded bytes as an unsigned 32-bit value. A run too

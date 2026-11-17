@@ -58,8 +58,7 @@ private fn filter row prior:bytes scan:mutbytes kind bpp -> score
 # filter byte. The first filter wins ties. Reuse one scan buffer for trials
 # and regenerate the winner, keeping workspace independent of filter mode.
 fn choose row prior:bytes edit scan:mutbytes mode bpp -> score
-  if mode != 5
-    return filter(row, prior, scan, mode, bpp)?
+  if mode != 5 return filter(row, prior, scan, mode, bpp)?
   trial, best, minimum = 0, 0, 0xffffffffffffffff
   repeat
     cost = filter(row, prior, scan, trial, bpp)?

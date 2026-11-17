@@ -13,8 +13,7 @@ namespace wv
 
 fn require_block context index count invalid -> code
   if index >= count
-    if index == count
-      return add_block(context, count, invalid)?
+    if index == count return add_block(context, count, invalid)?
     return invalid
   code = 0
 

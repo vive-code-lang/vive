@@ -29,8 +29,7 @@ fn bits layout -> bits
 # for every pass scanline; unused bits after the final sample are ignored.
 private fn sample row:bytes bit depth -> sample
   at = bit >> 3
-  if depth == 16
-    return row.u16be[at]
+  if depth == 16 return row.u16be[at]
   raw = row[at]
   raw >>%= 8 -% ((bit & 7) +% depth)
   sample = raw & (1 <<% depth) -% 1
@@ -111,8 +110,7 @@ private fn rgb16 row:bytes edit at, color key -> pixel
 
 fn pixel row pal trans:bytes bit layout key -> pixel
   at = bit >> 3
-  if layout == 0x0806
-    return row.u32be[at]
+  if layout == 0x0806 return row.u32be[at]
   if layout == 0x0802
     rgb = row.u24be[at]
     select.eq alpha rgb key 0 255

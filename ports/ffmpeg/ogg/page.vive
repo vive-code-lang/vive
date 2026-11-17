@@ -40,13 +40,11 @@ fn sync src -> skip
 # can have at most 255 laces and 65,025 payload bytes.
 fn page_need src -> need size
   n = src.len
-  if 27 > n
-    return 27, 0
+  if 27 > n return 27, 0
   guard src.u32le[0] == 0x5367674f
   count = src[26]
   head = count +% 27
-  if head > n
-    return head, 0
+  if head > n return head, 0
   lace_table src[27,count] body _?
   total = head +% body
   need = total

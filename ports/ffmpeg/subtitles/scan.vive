@@ -23,8 +23,7 @@ fn subtitle_scan_decimal src:bytes edit pos, signed max continues edit state val
     error:
     fail
   pos, value = next, number
-  if overflow == 0
-    return
+  if overflow == 0 return
     # A scanf field ending exactly at EOF caches the pre-conversion errno.
     # Reading the next literal or raw character at that EOF restores that value.
   if continues != 0

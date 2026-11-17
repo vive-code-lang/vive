@@ -61,8 +61,7 @@ private fn choose_layout job multi stereo channels mask ?layout:WvBlockLayout ?s
 # layout and sample rate are published to the AVCodecContext.
 fn wv_setup_frame job context offset flags custom factor multi stereo channels mask dsd mode depth samples max_channels stride invalid nomem earlier -> made result
   let rate why selected rc prior old_rate different history reset pool actual_dsd epoch state, layout:WvBlockLayout
-  if offset != 0
-    return earlier, 0
+  if offset != 0 return earlier, 0
   rate, why = wv_block_rate(flags, custom, factor)?
   guard why == 0 else bad_rate
   choose_layout .. rc ?

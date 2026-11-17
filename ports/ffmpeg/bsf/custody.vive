@@ -109,8 +109,7 @@ private fn slice_packet policy -> status
   let input
   kind = 0
   acquire_inline .. status else done
-  if try trim(.., status)
-    return 0
+  if try trim(.., status) return 0
   release_input input -> done, done
   done:
 
@@ -118,8 +117,7 @@ private fn rewrite_packet<Shell> edit input:BsfPacket<Shell> edit size policy ! 
   let out:BsfAllocated, copied:BsfWithProperties
   allocate .. status else failed
   if try copy_props(.., status)
-    if try fill(.., status)
-      return
+    if try fill(.., status) return
     release_output copied -> failed, failed
   release_output out -> failed, failed
   failed:

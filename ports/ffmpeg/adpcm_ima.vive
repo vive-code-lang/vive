@@ -124,8 +124,7 @@ private fn block_layout src channels -> size data
 
 # Each predictor takes two PCM bytes; each packed byte produces another four.
 private fn required cap first packed -> required
-  if first <= cap && packed <= ((cap - first) >> 2)
-    return packed *% 4 +% first
+  if first <= cap && packed <= ((cap - first) >> 2) return packed *% 4 +% first
   fail
 
 arithmetic wrapping

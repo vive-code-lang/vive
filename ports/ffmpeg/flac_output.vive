@@ -33,8 +33,7 @@ private fn output_layout channels edit requested -> mask digits
   if requested == 0
     requested = channels -% 1
     invoke wav_default_mask requested ?
-  if requested == codec
-    return 0, 0
+  if requested == codec return 0, 0
   guard requested <= 0x3ffff
   work, count = requested, 0
   repeat

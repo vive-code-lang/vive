@@ -19,8 +19,7 @@ private fn drop_packet take item
   release .. ?
 private fn return_packet take item, size
   unpack item job
-  if try invoke shrink(job, size)
-    return
+  if try invoke shrink(job, size) return
   release .. either
   fail
 private fn read_owned job take item

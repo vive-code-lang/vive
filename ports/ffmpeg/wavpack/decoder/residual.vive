@@ -15,8 +15,7 @@ arithmetic wrapping
 namespace wv
 
 private fn unary data edit pos -> value
-  if try bits_ones_le(data, pos, 32, value)
-    return
+  if try bits_ones_le(data, pos, 32, value) return
   size = data.len
   guard size <= 0x1fffffffffffffff
   size <<= 3

@@ -95,8 +95,7 @@ arithmetic wrapping
 # A zero offset denotes an absent optional chunk. Otherwise the checked
 # plan supplies its payload offset in the same immutable file.
 private fn chunk_size src:bytes data -> size
-  if data != 0
-    return src.u32be[data - 8]
+  if data != 0 return src.u32be[data - 8]
   size = 0
 
 fn render src filtered:bytes edit row out:mutbytes w h layout interlace pal trns ffmpeg -> written

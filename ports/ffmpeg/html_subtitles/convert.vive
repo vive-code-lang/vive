@@ -109,8 +109,7 @@ private fn close_font job, stack:bytes depth
   if t
     invoke output job 7 0 0 ?
   t = flags & 32
-  if !t
-    return
+  if !t return
   invoke output job 6 0 last ?
 
 # FFmpeg snapshots at most 127 tag bytes before invoking external callbacks.

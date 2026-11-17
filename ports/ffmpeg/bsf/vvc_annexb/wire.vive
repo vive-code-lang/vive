@@ -7,8 +7,7 @@ places: word
 places src:bytes
 
 fn vvc_annexb_existing src -> pass
-  if src.len < 23
-    return 1
+  if src.len < 23 return 1
   pass = nal_start_coded(src)?
 
 # FFmpeg's bytestream2 integer reads return zero and consume a short tail.

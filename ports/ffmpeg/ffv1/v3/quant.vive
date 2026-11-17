@@ -11,8 +11,7 @@ private fn quant_level depth shape input -> value
   i = input
   if i >= 128
     i = 256 -% i
-  if shape == 0
-    return 0
+  if shape == 0 return 0
   if depth == 8
     if shape == 1
       level = 5
@@ -34,8 +33,7 @@ private fn quant_level depth shape input -> value
   select.le level i 49 1 level
   select.le level i 10 0 level
   sign:
-  if input < 128
-    return level
+  if input < 128 return level
   value = 0 -% level
 
 # One table has five groups of 256 signed little-endian 16-bit entries.

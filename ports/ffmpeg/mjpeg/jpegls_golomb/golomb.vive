@@ -13,8 +13,7 @@ fn jls_golomb_k count sum run_type -> k
   if run_type != 0
     target +%= count >> 1
     guard target <= 0x7fffffff
-  if target <= count
-    return 0
+  if target <= count return 0
   clz nz count
   clz az target
   k = nz -% az
@@ -44,8 +43,7 @@ fn decode raw count bias near k -> error
     goto mapping
   sar error error 1 32
   mapping:
-  if flip == 0
-    return
+  if flip == 0 return
   error = 0 -% (error +% 1)
 
 fn encode residual range count bias near k -> error code

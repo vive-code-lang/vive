@@ -30,8 +30,7 @@ fn bit src edit pos byte left bit
 
 fn align byte edit left
   mask = (Word(1) << (left & 63)) -% 1
-  if (byte & mask) != mask
-    fail
+  if (byte & mask) != mask fail
   left = 0
   return
 

@@ -9,8 +9,7 @@ fn ff_avscan_decimal text:bytes start previous edit cursor value effect
   ascii_unsigned_decimal text start 0xffffffffffffffff next number large?
   cursor, value, effect = next, number, previous
   if start < next
-    if large == 0
-      return
+    if large == 0 return
     effect = 2
     return
   n = text.len

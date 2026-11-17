@@ -95,10 +95,8 @@ private fn regular_sample job ctx pred near maxval span -> out
 arithmetic checked
 
 private fn run_exponent index -> exponent
-  if index < 16
-    return index >> 2
-  if index < 24
-    return ((index - 16) >> 1) + 4
+  if index < 16 return index >> 2
+  if index < 24 return ((index - 16) >> 1) + 4
   return index - 16
 
 arithmetic wrapping

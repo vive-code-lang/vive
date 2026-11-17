@@ -50,8 +50,7 @@ private fn gradient mode left top corner -> predicted
   predicted = pixel
 
 private fn prediction mode left top corner right -> pred
-  if mode == 0
-    return 0xff000000
+  if mode == 0 return 0xff000000
   if mode <= 4
     select.eq a mode 1 left top
     select.eq a mode 3 right a

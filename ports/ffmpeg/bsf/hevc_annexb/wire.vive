@@ -8,8 +8,7 @@ places src:bytes
 
 # The HEVC registry forwards every header shorter than the 23-byte hvcC prefix.
 fn hevc_annexb_existing src -> pass
-  if src.len < 23
-    return 1
+  if src.len < 23 return 1
   pass = nal_start_coded(src)?
 
 extern c grow_header job at size used ! failure = ff_vive_hevc_grow_header

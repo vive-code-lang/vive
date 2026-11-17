@@ -49,8 +49,7 @@ fn track_id src -> track
 
 fn full_table src width -> count
   computed = Word(src.u32be[4])
-  if width > 16 || 8 +% computed *% width != Word(src.len)
-    fail
+  if width > 16 || 8 +% computed *% width != Word(src.len) fail
   return computed
 
 # stsz, stz2 share the count but differ in their per-sample storage.
@@ -76,8 +75,7 @@ fn sizes src compact -> count fixed bits
 
 fn sample_size src index count fixed bits -> value
   guard index < count
-  if fixed != 0
-    return fixed
+  if fixed != 0 return fixed
   value = size_field(src, 12, index, bits)?
 
 arithmetic wrapping

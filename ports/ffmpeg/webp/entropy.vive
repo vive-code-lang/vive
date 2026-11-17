@@ -50,8 +50,7 @@ fn meta_count meta:bytes -> groups
 
 private fn prefix src:bytes edit pos, code -> value
   let extra
-  if code < 4
-    return code +% 1
+  if code < 4 return code +% 1
   n = code -% 2 >> 1
   offset = (code & 1) +% 2 <<% n
   invoke webp_read src pos n extra ?
@@ -60,8 +59,7 @@ private fn prefix src:bytes edit pos, code -> value
 
 private fn distance code width -> distance
   let offset
-  if code > 120
-    return code -% 120
+  if code > 120 return code -% 120
   index = code -% 1
   invoke webp_offsets index ?
   biased = (index >> 5) *% width +% (index & 31)

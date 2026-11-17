@@ -24,8 +24,7 @@ private fn pixel tag flags edit alpha -> pixel
   format:
   chroma = chroma -% 2 <<% 1
   depth +%= chroma
-  if alpha == 0
-    return depth +% 1
+  if alpha == 0 return depth +% 1
   return depth +% 2
   unchanged:
   pixel = 0

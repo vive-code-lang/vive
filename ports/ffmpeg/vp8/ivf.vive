@@ -43,7 +43,6 @@ fn write_packet dst size pts count -> next
 # A seekable trailer replaces the unknown count at byte 24. A pipe keeps
 # the original 0xffffffff field. FFmpeg owns the AVIO position.
 fn trailer dst seekable count -> written
-  if seekable == 0
-    return 0
+  if seekable == 0 return 0
   dst.u32le[0] = count
   written = 4

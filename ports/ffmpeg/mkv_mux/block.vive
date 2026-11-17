@@ -25,8 +25,7 @@ fn relative pts base -> out
 private fn number_width value edit width
   n, cap = 1, 127
   while value > cap
-    if n == 8
-      fail
+    if n == 8 fail
     cap = cap * 128 + 127
     n += 1
   width = n

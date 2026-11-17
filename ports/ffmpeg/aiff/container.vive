@@ -165,8 +165,7 @@ fn packet extent offset align -> bytes pts duration
 
 fn version src -> version
   computed = Word(src.u32be[0])
-  if computed != 0xa2805140
-    fail
+  if computed != 0xa2805140 fail
   return computed
 
 # FFmpeg's native layouts for three through eight raw input channels.

@@ -9,10 +9,8 @@ places data src:bytes
 
 # Horizontal intermediates keep their signed, unrounded value for the vertical pass.
 private fn sample data at unit -> v
-  if unit == 1
-    return data[at]
-  if unit == 2
-    return data.u16le[at]
+  if unit == 1 return data[at]
+  if unit == 2 return data.u16le[at]
   v = data.u32le[at]
   sext v v 32
 
@@ -62,8 +60,7 @@ arithmetic checked
 
 private fn axis data at step unit maximum phase -> out
   a = half(data, at, step, unit, maximum)?
-  if phase == 2
-    return a
+  if phase == 2 return a
   near = at +% step
   select.eq near phase 3 near at
   b = sample(data, near, unit)?
@@ -75,11 +72,9 @@ private fn diagonal_precision() -> shift = 10
 private fn interpolate src sums:bytes at mid stride row unit maximum x y -> out
   column = unit
   if x == 0
-    if y == 0
-      return sample(src, at, unit)?
+    if y == 0 return sample(src, at, unit)?
     return axis(src, at, stride, unit, maximum, y)?
-  if y == 0
-    return axis(src, at, column, unit, maximum, x)?
+  if y == 0 return axis(src, at, column, unit, maximum, x)?
   sy = at +% stride
   select.eq sy y 3 sy at
   sx = at +% unit
@@ -94,8 +89,7 @@ private fn interpolate src sums:bytes at mid stride row unit maximum x y -> out
   total = six(sums, mid, row, temp_unit)?
   a = clipped(edit total, shift, maximum)?
   if x == 2
-    if y == 2
-      return a
+    if y == 2 return a
     b = half(src, sy, column, unit, maximum)?
     goto mean
   b = half(src, sx, stride, unit, maximum)?

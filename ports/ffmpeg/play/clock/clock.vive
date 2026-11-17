@@ -19,10 +19,8 @@ fn key input edit key
 
 fn clock_read serial queued paused pts drift last speed now -> out
   let d t updated rate one base elapsed adjust product result:f64
-  if serial != queued
-    return 0x7ff8000000000000
-  if paused != 0
-    return pts
+  if serial != queued return 0x7ff8000000000000
+  if paused != 0 return pts
   static for field in [last, speed]
     guard (field & 0x7fffffffffffffff) < 0x7ff0000000000000
   fp.from_bits d drift
@@ -92,8 +90,7 @@ fn clock_master wanted video audio -> result
 # When video is master the original code does not sample either clock.
 fn target_delay delay slave video master maximum -> out diff
   let d a b delta sum two result:f64, bits
-  if slave == 0
-    return delay, 0
+  if slave == 0 return delay, 0
   static for field in [delay, maximum]
     mag = field & 0x7fffffffffffffff
     guard mag <= 0x7ff0000000000000
@@ -150,8 +147,7 @@ fn target_delay delay slave video master maximum -> out diff
 
 fn frame_duration serial next_serial pts next_pts fallback maximum -> out
   let current next duration:f64, bits
-  if serial != next_serial
-    return 0
+  if serial != next_serial return 0
   fp.from_bits current pts
   fp.from_bits next next_pts
   duration = next - current

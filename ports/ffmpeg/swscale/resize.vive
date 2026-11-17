@@ -79,8 +79,7 @@ private fn mono_row src dst fmt sw dw xs y
   packed = col = 0
   goto next
   tail:
-  if col == 0
-    return
+  if col == 0 return
   remain = 8 -% col
   packed <<%= remain
   pad &= (1 <<% remain) -% 1

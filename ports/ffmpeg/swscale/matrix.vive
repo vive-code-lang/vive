@@ -5,8 +5,7 @@ namespace sws
 private fn clip_channel(edit value, shift maximum)
   if (value >> 63) == 0
     value >>%= shift
-    if value <= maximum
-      return
+    if value <= maximum return
     value = maximum
     return
   value = 0
@@ -39,7 +38,6 @@ fn wide_rgb r g b wide -> pixel
   static for field in [red, green, blue]
     clip_channel(edit field, shift, max)?
   pixel = ((red <<% bits) +% green <<% bits) +% blue
-  if wide == 0
-    return
+  if wide == 0 return
   pixel <<%= 8
   pixel +%= 255

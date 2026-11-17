@@ -10,8 +10,7 @@ fn fmt_size format rate bits mask -> size
 # ff_end_tag writes the pad only while the stored data size fits below
 # the reserved 32-bit sentinel. Larger seekable stock files have no pad.
 fn ffmpeg_pad size -> pad
-  if size < 0xffffffff
-    return size & 1
+  if size < 0xffffffff return size & 1
   pad = 0
 
 # Normal RIFF chunks include a physical pad for odd sizes. Only the stock

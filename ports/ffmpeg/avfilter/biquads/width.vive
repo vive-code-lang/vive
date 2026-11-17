@@ -29,8 +29,7 @@ fn biquad_width quality kind angle frequency width gain -> result
   drop(raw)
   kind_q:
   if kind == 3
-    if quality != 0
-      return width
+    if quality != 0 return width
     denom = two * w
     v = sinw / denom
     goto emit

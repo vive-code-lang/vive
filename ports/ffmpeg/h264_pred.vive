@@ -265,8 +265,7 @@ private fn edge4 primary secondary extra corner index bits mask -> value
     packed = secondary
     lane = 3 -% index
     goto extract
-  if index == 4
-    return corner
+  if index == 4 return corner
   if index < 9
     packed = primary
     lane = index -% 5
@@ -371,8 +370,7 @@ end
 
 private fn chroma_band_sum plane:bytes origin stride unit band flags -> result
   bit = 1 << band & flags
-  if bit == 0
-    return 0
+  if bit == 0 return 0
   pos = band * 4 * stride + origin
   if pos >= unit
     pos -= unit
@@ -587,8 +585,7 @@ private fn pred8_direction taps:bytes x y mode -> value
   a = taps.u16le[at]
   at = second *% 2
   b = taps.u16le[at]
-  if two != 0
-    return a +% b +% 1 >> 1
+  if two != 0 return a +% b +% 1 >> 1
   at = third *% 2
   c = taps.u16le[at]
   b *%= 2

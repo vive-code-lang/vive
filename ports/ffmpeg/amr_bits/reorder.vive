@@ -6,10 +6,8 @@ import ../../../core/std/byte_ranges.vive
 places: word
 
 private fn map_entry map:bytes at width big -> value
-  if width == 1
-    return map[at]
-  if !big
-    return map.u16le[at]
+  if width == 1 return map[at]
+  if !big return map.u16le[at]
   value = map.u16be[at]
 
 # The per-mode map stores a bit count, destination field offset and that

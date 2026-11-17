@@ -24,8 +24,7 @@ fn ebml_put_be dst edit cursor, width value
 fn ebml_size_width value -> width
   computed, limit = 1, 127
   while value >= limit
-    if computed == 8
-      fail
+    if computed == 8 fail
     limit = (limit << 7) | 127
     computed += 1
   return computed
@@ -164,8 +163,7 @@ arithmetic checked
 namespace ebml
 
 fn float_bits value -> bits
-  if value == 0
-    return 0
+  if value == 0 return 0
   e, scan = 0, value
   log:
   scan >>= 1

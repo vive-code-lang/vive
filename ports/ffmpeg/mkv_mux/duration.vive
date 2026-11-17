@@ -117,6 +117,5 @@ private fn duration_positive text -> us
 # AV metadata supplies a NUL-terminated string as a borrowed byte prefix.
 # Invalid, absent and nonpositive entries all contribute a zero duration hint.
 fn tag_microseconds text -> us
-  if try duration_positive(..)
-    return
+  if try duration_positive(..) return
   us = 0

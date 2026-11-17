@@ -7,18 +7,15 @@ fn mov_size_field src:bytes start i bits:word -> value:word
     at = start +% byte
     guard start <= at
     n = src[at]
-    if !(i & 1)
-      return n >> 4
+    if !(i & 1) return n >> 4
     return n & 15
   byte = bits >> 3
   guard i <= 0x3fffffffffffffff
   byte *%= i
   at = start +% byte
   guard start <= at
-  if bits == 8
-    return src[at]
-  if bits == 16
-    return src.u16be[at]
+  if bits == 8 return src[at]
+  if bits == 16 return src.u16be[at]
   guard bits == 32
   value = src.u32be[at]
 

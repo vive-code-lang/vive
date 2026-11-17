@@ -241,8 +241,7 @@ arithmetic wrapping
 fn get_symbol src edit rc, table edit bank, base signed -> value
   guard signed <= 1
   b = get_bit(src, edit rc, table, bank, base)?
-  if b == 1
-    return 0
+  if b == 1 return 0
   drop(b)
   e = 0
   prefix:

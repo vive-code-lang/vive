@@ -56,8 +56,7 @@ fn prepare_canvas edit state canvas:mutbytes first pitch width height edit saved
 # GIF interlace transmits the rows in four passes, even on very short images.
 private fn display_y ordinal height interlace -> row
   guard ordinal < height
-  if interlace == 0
-    return ordinal
+  if interlace == 0 return ordinal
   count = height +% 7 >> 3
   if ordinal < count
     row = ordinal <<% 3

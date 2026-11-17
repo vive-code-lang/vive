@@ -23,8 +23,7 @@ private fn rat_floor bits -> result
   guard sign != 0, (whole <<% shift) != frac else signed
   whole +%= 1
   signed:
-  if sign == 0
-    return whole
+  if sign == 0 return whole
   result = 0 -% whole
 
 fn av_d2q bits max -> n d

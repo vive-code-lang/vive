@@ -11,8 +11,7 @@ places: word
 fn realtext_chunk text:bytes -> kind
   match = 0
   invoke ascii_prefix(text, 0, "<window", 1, match) ?
-  if match == 1
-    return 2
+  if match == 1 return 2
   invoke ascii_prefix(text, 0, "<time", 1, match) ?
   kind = match
 
@@ -93,8 +92,7 @@ fn realtext_header job max invalid nomem -> result
   realtext_clock("60", max, duration, effect)?
   scan_state .. ?
   reader .. ?
-  if made == 0
-    return nomem
+  if made == 0 return nomem
   invoke begin job 100 ?
   handle = job
   pack buffer handle

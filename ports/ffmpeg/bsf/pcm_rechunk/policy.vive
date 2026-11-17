@@ -30,8 +30,7 @@ arithmetic wrapping
 # Variable-duration chunks use two independently rounded endpoints.
 fn clock n rate fixed num den -> samples
   let a b
-  if num == 0
-    return fixed
+  if num == 0 return fixed
   next = n + 1
   scale, near = 1, 5
   static for (source, target) in [(a, next), (b, n)]

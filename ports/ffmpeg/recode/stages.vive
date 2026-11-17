@@ -10,8 +10,7 @@ resource RecodeDraining d:Decoder
 places: word
 
 fn rec_submit_packet take d:Decoder take p:Packet ?sent:SentPacket ?pending:RecodePending ?why -> d sent ! pending why
-  if try packet_send(d, p, sent, why)
-    return
+  if try packet_send(d, p, sent, why) return
   pack pending ..
   fail
 
@@ -44,8 +43,7 @@ namespace rec
 fn draining_frame edit drain take shell:FrameShell -> decoded:RecodePicture ! shell, why:word
   let d:Decoder
   with edit drain as ..
-    if try decode_frame(d, shell, decoded, why)
-      return
+    if try decode_frame(d, shell, decoded, why) return
     fail
 
 fn close_draining take drain
