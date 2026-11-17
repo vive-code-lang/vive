@@ -1,0 +1,80 @@
+--- a/configure
++++ b/configure
+@@ -273,6 +273,7 @@
+   --enable-librsvg         enable SVG rasterization via librsvg [no]
+   --enable-librubberband   enable rubberband needed for rubberband filter [no]
+   --enable-librtmp         enable RTMP[E] support via librtmp [no]
++  --enable-libvive-av1-windows use checked AV1 Windows hardware submission [no]
+   --enable-libshaderc      enable runtime GLSL->SPIRV compilation via libshaderc [no]
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
+@@ -2142,6 +2143,8 @@
+     vulkan
+     v4l2_m2m
+ "
++
++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_av1_windows"
+ 
+ # catchall list of things that require external libs to link
+ EXTRALIBS_LIST="
+@@ -7276,6 +7279,8 @@
+ fi
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
++enabled libvive_av1_windows && { require libvive_av1_windows av1_windows.h vive_av1_windows_payload -lvive_av1_windows;
++    avcodec_extralibs="$avcodec_extralibs libvive_av1_windows_extralibs"; }
+ enabled libgsm            && { for gsm_hdr in "gsm.h" "gsm/gsm.h"; do
+                                    check_lib libgsm "${gsm_hdr}" gsm_create -lgsm && break;
+                                done || die "ERROR: libgsm not found"; }
+--- a/libavcodec/dxva2_av1.c
++++ b/libavcodec/dxva2_av1.c
+@@ -47,6 +47,9 @@
+     unsigned              bitstream_size;
+ };
+ 
++#if CONFIG_LIBVIVE_AV1_WINDOWS
++#include "av1_windows_picture_host.h"
++#else
+ static int get_bit_depth_from_seq(const AV1RawSequenceHeader *seq)
+ {
+     if (seq->seq_profile == 2 && seq->color_config.high_bitdepth)
+@@ -271,6 +274,11 @@
+     return 0;
+ }
+ 
++#endif
++
++#if CONFIG_LIBVIVE_AV1_WINDOWS
++#include "av1_windows_dxva_host.h"
++#else
+ static int dxva2_av1_start_frame(AVCodecContext *avctx,
+                                  av_unused const AVBufferRef *buffer_ref,
+                                  av_unused const uint8_t *buffer,
+@@ -460,6 +468,7 @@
+ 
+     return ff_dxva2_decode_uninit(avctx);
+ }
++#endif
+ 
+ #if CONFIG_AV1_DXVA2_HWACCEL
+ const FFHWAccel ff_av1_dxva2_hwaccel = {
+--- a/libavcodec/d3d12va_av1.c
++++ b/libavcodec/d3d12va_av1.c
+@@ -45,6 +45,9 @@
+     unsigned            bitstream_size;
+ } AV1DecodePictureContext;
+ 
++#if CONFIG_LIBVIVE_AV1_WINDOWS
++#include "av1_windows_d3d12_host.h"
++#else
+ static int d3d12va_av1_start_frame(AVCodecContext *avctx,
+                                    av_unused const AVBufferRef *buffer_ref,
+                                    av_unused const uint8_t *buffer,
+@@ -191,6 +194,7 @@
+ 
+     return ff_d3d12va_decode_uninit(avctx);
+ }
++#endif
+ 
+ #if CONFIG_AV1_D3D12VA_HWACCEL
+ const FFHWAccel ff_av1_d3d12va_hwaccel = {
