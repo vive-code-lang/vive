@@ -2,14 +2,14 @@
 
 places: word
 
-extern c sine(input) -> bits = vbi_sine
-extern c square_root(input) -> bits = vbi_square_root
-extern c hyperbolic_sine(input) -> bits = vbi_sinh
+extern c sine input -> bits = vbi_sine
+extern c square_root input -> bits = vbi_square_root
+extern c hyperbolic_sine input -> bits = vbi_sinh
 
 # Width options use the native libm sine, hyperbolic sine and square root.
 # The arithmetic between these calls is the original binary64 sequence.
 # quality = 0 produces alpha, quality = 1 the Q used by zero-delay feedback.
-fn biquad_width(quality kind angle frequency width gain) -> result
+fn biquad_width quality kind angle frequency width gain -> result
   let raw hyper, w f theta a sinw v denom x one two scale:f64
   guard quality <= 1
   fp.from_bits sinw 0

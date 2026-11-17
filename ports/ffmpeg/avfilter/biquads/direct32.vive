@@ -5,9 +5,9 @@ import finite.vive
 # The settled history is newest/older for both the input and output. A complete
 # pair uses the oldest-to-newest dot product for each sample. The final odd
 # singleton starts at the newest input, as in FFmpeg's native unrolled loop.
-private fn di32_sum(edit x bx y by z bz u au v av:f32) -> out:f32 = x * bx + y * by + z * bz + u * au + v * av
+private fn di32_sum edit x bx y by z bz u au v av:f32 -> out:f32 = x * bx + y * by + z * bz + u * au + v * av
 
-fn biquad_di_f32(src:bytes, edit dst cache:mutbytes, ab1 ab2 bb0 bb1 bb2 mix disabled big:word)
+fn biquad_di_f32 src:bytes edit dst cache:mutbytes ab1 ab2 bb0 bb1 bb2 mix disabled big:word
   let raw:word, a1 a2 b0 b1 b2 wet dry i1 i2 o1 o2 x y m term:f32
   n = dst.len
   guard n & 3 == 0

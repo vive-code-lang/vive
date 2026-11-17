@@ -6,7 +6,7 @@ import filter.vive
 
 # Decode all macroblocks to padded 4:2:0 planes. Partition range
 # states continue between rows assigned to the same token partition.
-fn vp8_key_raster(src:bytes, edit cfg modes context coeff edge parts:mutbytes, states:mutbytes, edit yp up vp:mutbytes) -> written:word
+fn vp8_key_raster src:bytes edit cfg modes context coeff edge parts:mutbytes states:mutbytes edit yp up vp:mutbytes -> written:word
   let key ver show w h control len pos count next inner done:word
   key, ver, show, w, h, control, len = vp8_header(src)?
   guard key == 1

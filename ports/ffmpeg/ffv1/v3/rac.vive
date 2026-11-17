@@ -9,7 +9,7 @@ places bank dst rc:mutbytes
 # absent), deferred count, virtual zero count, and exclusive physical end.
 namespace ffv3
 
-fn fill(dst, at size value)
+fn fill dst at size value
   n = dst.len
   guard at <= n
   guard size <= n -% at, value <= 255
@@ -67,7 +67,7 @@ fn default_table(edit dst)
     dst[pos] = n
     pos +%= 1
 
-fn encoder_start(dst rc, start limit)
+fn encoder_start dst rc start limit
   guard limit <= dst.len, start <= limit, limit <= 0xffffffff
   guard 28 <= rc.len
   write rc[0] u32le(0, 0xff00, start, 0xffffffff)
@@ -75,7 +75,7 @@ fn encoder_start(dst rc, start limit)
     rc.u32le[index] = 0
   rc.u32le[24] = limit
 
-fn decoder_start(src, rc, start limit)
+fn decoder_start src rc start limit
   guard limit <= src.len, start <= limit, limit <= 0xffffffff, 2 <= (limit -% start)
   guard 28 <= rc.len
   low = src.u16be[start]
@@ -88,7 +88,7 @@ fn decoder_start(src, rc, start limit)
 
 # Flush a carry into the deferred byte and its pending 0xff sequence once the
 # interval is unambiguous. No write occurs past the declared end.
-private fn emit(edit dst, rc, edit low range)
+private fn emit edit dst, rc edit low range
   read rc[8] u32le(pos, deferred, count)
   limit = rc.u32le[24]
   if low >= 0xff01
@@ -132,7 +132,7 @@ fn put_prob(edit dst rc, probability bit)
     emit(edit dst, rc, edit low, edit range)?
   write rc[0] u32le(low, range)
 
-fn get_prob(src, rc, probability) -> bit
+fn get_prob src rc probability -> bit
   guard probability in 1..256
   read rc[0] u32le(low, range)
   one = range *% probability >> 8
@@ -162,14 +162,14 @@ fn get_prob(src, rc, probability) -> bit
   write rc[0] u32le(low, range)
   bit = found
 
-fn put_bit(edit dst rc, table, bank, at bit)
+fn put_bit edit dst rc, table bank at bit
   p = bank[at]
   put_prob(edit dst, edit rc, p, bit)?
   i = (bit <<% 8) +% p
   next = table[i]
   bank[at] = next
 
-fn get_bit(src, edit rc, table, bank, at) -> bit
+fn get_bit src edit rc, table bank at -> bit
   p = bank[at]
   b = get_prob(src, rc, p)?
   i = (b <<% 8) +% p
@@ -177,7 +177,7 @@ fn get_bit(src, edit rc, table, bank, at) -> bit
   bank[at] = next
   bit = b
 
-fn finish(edit dst rc, termination) -> end
+fn finish edit dst rc, termination -> end
   guard termination <= 1
   if termination != 0
     p = 129
@@ -191,7 +191,7 @@ fn finish(edit dst rc, termination) -> end
   write rc[0] u32le(low, range)
   end = rc.u32le[8]
 
-fn put_symbol(edit dst rc, table, edit bank, base value signed)
+fn put_symbol edit dst rc, table edit bank, base value signed
   guard signed <= 1
   if value == 0
     b = 1
@@ -238,7 +238,7 @@ fn put_symbol(edit dst rc, table, edit bank, base value signed)
 
 arithmetic wrapping
 
-fn get_symbol(src, edit rc, table, edit bank, base signed) -> value
+fn get_symbol src edit rc, table edit bank, base signed -> value
   guard signed <= 1
   b = get_bit(src, edit rc, table, bank, base)?
   if b == 1

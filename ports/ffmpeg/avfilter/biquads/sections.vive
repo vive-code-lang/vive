@@ -4,7 +4,7 @@ import real.vive
 # Feedback taps for direct and transposed realizations are supplied negated.
 places: word
 
-signature biquad_signature(s x a1 a2 b0 b1 b2, edit w1 w2) -> out
+signature biquad_signature s x a1 a2 b0 b1 b2 edit w1 w2 -> out
 namespace biquad
 
 fn dii: biquad_signature
@@ -32,7 +32,7 @@ fn tdii: biquad_signature
 
 # The transposed direct form I feeds its updated input into both the dry
 # mix and the disabled path; its four histories are distinct.
-fn tdi(s x a1 a2 b0 b1 b2, edit h1 h2 h3 h4) -> out dry_input
+fn tdi s x a1 a2 b0 b1 b2 edit h1 h2 h3 h4 -> out dry_input
   dry_value = biquad_add(s, x, h1)?
   p = biquad_mul(s, dry_value, a1)?
   t1 = biquad_add(s, p, h2)?
@@ -46,7 +46,7 @@ fn tdi(s x a1 a2 b0 b1 b2, edit h1 h2 h3 h4) -> out dry_input
   out = biquad_add(s, p, h3)?
   dry_input, h1, h2, h3, h4 = dry_value, t1, t2, t3, t4
 
-fn svf(s x a1 a2 b0 b1 b2, edit h0 h1) -> out
+fn svf s x a1 a2 b0 b1 b2 edit h0 h1 -> out
   p = biquad_mul(s, b2, x)?
   y = biquad_add(s, p, h0)?
   q = product_sum(s, b0, x, a1, h0)?
@@ -54,7 +54,7 @@ fn svf(s x a1 a2 b0 b1 b2, edit h0 h1) -> out
   second = product_sum(s, b1, x, a2, h0)?
   out, h0, h1 = y, first, second
 
-fn lattice(s x k0 k1 v0 v1 v2, edit h0 h1) -> out
+fn lattice s x k0 k1 v0 v1 v2 edit h0 h1 -> out
   p = biquad_mul(s, k1, h0)?
   t = biquad_sub(s, x, p)?
   q = biquad_mul(s, t, k1)?
@@ -76,7 +76,7 @@ fn lattice(s x k0 k1 v0 v1 v2, edit h0 h1) -> out
   out = biquad_add(s, p, term)?
   h0, h1 = s1, t0
 
-fn zdf(s x a0 a1 a2 m0 m1 m2 factor, edit h0 h1) -> out
+fn zdf s x a0 a1 a2 m0 m1 m2 factor edit h0 h1 -> out
   v3 = biquad_sub(s, x, h1)?
   v1 = product_sum(s, a0, h0, a1, v3)?
   p = biquad_mul(s, a1, h0)?

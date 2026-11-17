@@ -11,7 +11,7 @@ fn clip(edit value, maximum)
   select.eq value sign 0 value 0
 
 # Parse keyframe segmentation, preserving signed values in configuration slots.
-signature vp8_signature(src:bytes, cfg:mutbytes, edit state)
+signature vp8_signature src:bytes cfg:mutbytes edit state
 arithmetic wrapping
 
 private fn segments: vp8_signature
@@ -119,7 +119,7 @@ private fn quantizers: vp8_signature
 
 # The first 128 bytes hold frame parameters; the next 1056 are token-tree
 # probabilities. The returned packed range state continues at macroblock modes.
-fn key_config(src:bytes, edit cfg:mutbytes) -> next parts
+fn key_config src:bytes edit cfg:mutbytes -> next parts
   guard 1184 <= cfg.len
   i = 0
   repeat

@@ -2,7 +2,7 @@
 import ../../../../core/std/byte_ranges.vive
 
 # The raw biquad keeps user coefficients verbatim before normalization.
-fn biquad_user_taps(input_a input_b:bytes, edit a b:mutbytes)
+fn biquad_user_taps input_a input_b:bytes edit a b:mutbytes
   let copied:word
   static for field in [input_a, input_b, a, b]
     n = field.len

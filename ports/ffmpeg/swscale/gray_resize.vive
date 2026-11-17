@@ -4,7 +4,7 @@ places: word
 
 # A gray sample enters the vertical filter with seven (8-bit) or three
 # (16-bit) fractional bits. Horizontal clipping happens before vertical work.
-private fn gray_horizontal(src:bytes, edit mid plan:owner, sh dw ss pitch taps bytes channels channel fmt)
+private fn gray_horizontal src:bytes edit mid plan:owner sh dw ss pitch taps bytes channels channel fmt
   select.eq shift bytes 1 7 11
   select.eq max bytes 1 32767 524287
   select.eq shift bytes 0 13 shift
@@ -57,7 +57,7 @@ private table geometry_dither_x u8
   0 48 12 60 3 51 15 63
 end
 
-private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps bytes channels channel fmt)
+private fn gray_vertical dst:mutbytes edit mid plan:owner dw dh ds pitch taps bytes channels channel fmt
   select.eq shift bytes 2 15 19
   select.eq max bytes 2 65535 255
   bias = 1 <<% shift -% 1
@@ -141,7 +141,7 @@ private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps 
 
 # Check all weights before replacing a row of coefficients by four signed
 # 16-bit lanes per word; other formats and exceptional filters keep full words.
-private fn gray8_fits(edit plan:owner, sw dw pitch taps) -> groups
+private fn gray8_fits edit plan:owner sw dw pitch taps -> groups
   guard 4 <= taps, taps <= sw
   guard taps & 3 == 0
   x = 0
@@ -159,7 +159,7 @@ private fn gray8_fits(edit plan:owner, sw dw pitch taps) -> groups
 
 arithmetic wrapping
 
-private fn gray8_pack(edit plan:owner, dw pitch groups)
+private fn gray8_pack edit plan:owner dw pitch groups
   x = 0
   while x < dw
     i = (x * pitch) + 1
@@ -206,7 +206,7 @@ private fn gray8_dot4(edit samples weights sum)
 
 arithmetic wrapping
 
-private fn gray8_horizontal(src:bytes, edit mid packed:owner, sh dw ss pitch groups)
+private fn gray8_horizontal src:bytes edit mid packed:owner sh dw ss pitch groups
   y = target = 0
   while y < sh
     row = y * ss
@@ -232,7 +232,7 @@ private fn gray8_horizontal(src:bytes, edit mid packed:owner, sh dw ss pitch gro
       x += 1
     y += 1
 
-fn sws_gray_resize(edit src:bytes, edit dst:mutbytes, fmt mode sw sh dw dh ss ds xs ys)
+fn sws_gray_resize edit src:bytes edit dst:mutbytes fmt mode sw sh dw dh ss ds xs ys
   let groups px py nx ny, xplan yplan mid:owner
   select.eq bytes fmt 3 2 1
   select.le bytes fmt 1 0 bytes

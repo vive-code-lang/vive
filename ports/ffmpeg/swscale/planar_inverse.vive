@@ -9,7 +9,7 @@ places src:bytes
 
 # FFmpeg's unscaled BGR24 → limited 4:2:0 has a separate 2×2 integer
 # conversion. Its scalar tail averages components before applying the matrix.
-private fn bgr_420(edit src, uplane vplane:mutbytes, w h s0 u0 v0 ss us vs, edit arithmetic uu vv)
+private fn bgr_420 edit src, uplane vplane:mutbytes w h s0 u0 v0 ss us vs edit arithmetic uu vv
   let r g b
   layout = 1
   accelerated = w & 0xfffffffffffffff0
@@ -65,7 +65,7 @@ private fn bgr_420(edit src, uplane vplane:mutbytes, w h s0 u0 v0 ss us vs, edit
       x = x +% 2
     y = y +% 2
 
-private fn inverse_horizontal(edit image mid plan:owner, iw cw h pitch taps, edit range)
+private fn inverse_horizontal edit image mid plan:owner iw cw h pitch taps edit range
   one, ix, y = 1, 0, 0
   while y < h
     row = y *% iw
@@ -102,7 +102,7 @@ private fn inverse_horizontal(edit image mid plan:owner, iw cw h pitch taps, edi
       x = x +% 1
     y = y +% 1
 
-private fn inverse_vertical(u v:mutbytes, edit mid plan:owner, cw ch u0 v0 us vs pitch taps)
+private fn inverse_vertical u v:mutbytes edit mid plan:owner cw ch u0 v0 us vs pitch taps
   y = 0
   while y < ch
     ur = y *% us +% u0
@@ -137,7 +137,7 @@ private fn inverse_vertical(u v:mutbytes, edit mid plan:owner, cw ch u0 v0 us vs
         field +%= 1
     y +%= 1
 
-private fn inverse_chroma(edit src, edit u v:mutbytes, edit layout range location sub, w, edit h cw ch s0 u0 v0 ss us vs bpp uu vv)
+private fn inverse_chroma edit src edit u v:mutbytes edit layout range location sub, w edit h cw ch s0 u0 v0 ss us vs bpp uu vv
   let target, step, px, py, nx, ny, xp:owner, yp:owner, image:owner, mid:owner
   iw, half = w, 0
   guard sub == 2 -> axes, maybe
@@ -183,7 +183,7 @@ private fn inverse_chroma(edit src, edit u v:mutbytes, edit layout range locatio
   drop(xp)
   fail
 
-fn sws_rgb_planar(edit src, edit y u v:mutbytes, edit sub layout matrix range location arithmetic w h ss ys us vs) -> yw uw vw
+fn sws_rgb_planar edit src edit y u v:mutbytes edit sub layout matrix range location arithmetic w h ss ys us vs -> yw uw vw
   let s0 y0 u0 v0 se ye ue ve yy uu vv
   sws_planar_shape .. ?
   guard sub <= 2, layout <= 5, range <= 2, location <= 6, arithmetic <= 1

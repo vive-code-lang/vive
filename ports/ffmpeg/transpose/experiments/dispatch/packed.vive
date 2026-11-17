@@ -17,7 +17,7 @@ private fn transpose_pair(edit lo hi, shift mask)
   t <<= shift
   lo ^= t
 
-signature square8_1_signature(src, dst, s0 d0 srcStep colStep dstStep)
+signature square8_1_signature src dst s0 d0 srcStep colStep dstStep
 private fn square8_1: square8_1_signature
   let u v a b
   if colStep == 1
@@ -173,5 +173,5 @@ private fn square4_4: square8_1_signature
 # The caller passes the input plane and only this job's output rows, each
 # starting at its lowest address. srcNeg/dstNeg describe the original logical
 # line strides. Validate both complete rectangles before the first store.
-fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch srcNeg dstNeg dir) -> written
+fn transpose_slice src edit dst, width height first end unit srcPitch dstPitch srcNeg dstNeg dir -> written
   expand TraverseTiles(false, true, true, tile, pack_row, square4_4)

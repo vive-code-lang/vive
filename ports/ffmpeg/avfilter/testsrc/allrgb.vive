@@ -6,25 +6,25 @@ resource AllRgbFrame address:word
 
 places: word
 
-extern c start(ctx width height once num den pts count) = ff_vive_allrgb_start
-extern c publish_config(link width height) = ff_vive_allrgb_configured
-extern c map_format(link) = ff_vive_allrgb_map
-extern c wanted(ctx) -> yes = ff_vive_allrgb_wanted
-extern c end_output(ctx status pts) = ff_vive_allrgb_end
-extern c drop_cache(ctx) = ff_vive_allrgb_drop_cache
-extern c drop_lut(ctx) = ff_vive_allrgb_drop_lut
-extern c reset_done(ctx) = ff_vive_allrgb_reset
-extern c new_frame(ctx) -> raw = ff_vive_allrgb_get_frame
-extern c store_cache(ctx frame) = ff_vive_allrgb_store_cache
-extern c clone_frame(source) -> raw = ff_vive_allrgb_clone
-extern c release_frame(raw) = ff_vive_allrgb_free
-extern c fill_frame(ctx raw) = ff_vive_allrgb_fill
-extern c write_row(frame row bytes) = ff_vive_allrgb_row_at
-extern c flags(raw) -> value = ff_vive_allrgb_flags
-extern c stamp(ctx raw pts duration value picture) = ff_vive_allrgb_stamp
-extern c advance(ctx pts count) = ff_vive_allrgb_advance
-extern c advance_limit(ctx count) = ff_vive_allrgb_advance_limit
-extern c send_frame(ctx raw) -> status = ff_vive_allrgb_send
+extern c start ctx width height once num den pts count = ff_vive_allrgb_start
+extern c publish_config link width height = ff_vive_allrgb_configured
+extern c map_format link = ff_vive_allrgb_map
+extern c wanted ctx -> yes = ff_vive_allrgb_wanted
+extern c end_output ctx status pts = ff_vive_allrgb_end
+extern c drop_cache ctx = ff_vive_allrgb_drop_cache
+extern c drop_lut ctx = ff_vive_allrgb_drop_lut
+extern c reset_done ctx = ff_vive_allrgb_reset
+extern c new_frame ctx -> raw = ff_vive_allrgb_get_frame
+extern c store_cache ctx frame = ff_vive_allrgb_store_cache
+extern c clone_frame source -> raw = ff_vive_allrgb_clone
+extern c release_frame raw = ff_vive_allrgb_free
+extern c fill_frame ctx raw = ff_vive_allrgb_fill
+extern c write_row frame row bytes = ff_vive_allrgb_row_at
+extern c flags raw -> value = ff_vive_allrgb_flags
+extern c stamp ctx raw pts duration value picture = ff_vive_allrgb_stamp
+extern c advance ctx pts count = ff_vive_allrgb_advance
+extern c advance_limit ctx count = ff_vive_allrgb_advance_limit
+extern c send_frame ctx raw -> status = ff_vive_allrgb_send
 
 namespace allrgb
 
@@ -52,21 +52,21 @@ fn uninit(ctx)
 
 namespace
 
-private fn cache(take frame, ctx)
+private fn cache take frame, ctx
   unpack frame raw
   invoke store_cache ctx raw ?
 
-private fn emit(take frame, ctx) -> result
+private fn emit take frame, ctx -> result
   unpack frame raw
   send_frame .. result ?
 
-private fn discard(take frame)
+private fn discard take frame
   unpack frame raw
   release_frame .. either
 
 # Stamp before painting a fresh frame. Advance both counters before transferring it,
 # including when the downstream queue returns a negative AVERROR.
-private fn deliver(take frame, raw ctx pts count once key_flag interlaced picture bug) -> result
+private fn deliver take frame, raw ctx pts count once key_flag interlaced picture bug -> result
   flags raw old else cleanup
   value = old | key_flag
   drop(old)
@@ -87,7 +87,7 @@ private fn deliver(take frame, raw ctx pts count once key_flag interlaced pictur
   discard frame either
   result = bug
 
-fn allrgb_activate(ctx pts count duration num den once reset cached idle nomem eof key_flag interlaced picture bug) -> result
+fn allrgb_activate ctx pts count duration num den once reset cached idle nomem eof key_flag interlaced picture bug -> result
   let want micros raw fresh, frame acquired:AllRgbFrame
   invoke wanted ctx want ?
   if want != 0

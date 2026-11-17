@@ -11,7 +11,7 @@ places: word
 
 places a b:mutbytes
 
-fn coefficients(edit dst:mutbytes, big, edit x y z:f64)
+fn coefficients edit dst:mutbytes big edit x y z:f64
   let bits
   static for (source, offset) in [(x, 0), (y, 8), (z, 16)]
     bits = source.bits
@@ -104,7 +104,7 @@ fn biquad_allpass_coefficients(edit a b, order trig_bits alpha_bits big)
   coefficients(edit b, big, edit a2, edit a1, edit a0)?
 
 # The first three coefficients share the same Q and tangent computation.
-fn zdf_taps(edit a, big, edit g k:f64)
+fn zdf_taps edit a, big edit g k:f64
   let one a0 a1 a2:f64
   fp.from_bits one 0x3ff0000000000000
   a0 = g + k
@@ -135,7 +135,7 @@ fn equalizer_coefficients(edit a b, cosine alpha_bits gain_bits big)
   coefficients(edit a, big, edit a0, edit middle, edit a2)?
   coefficients(edit b, big, edit b0, edit middle, edit b2)?
 
-fn equalizer_zdf(edit a m:mutbytes, tangent quality gain_bits big)
+fn equalizer_zdf edit a m:mutbytes tangent quality gain_bits big
   let g q gain one zero k mid:f64
   static for field in [a, m]
     n = field.len
@@ -154,7 +154,7 @@ fn equalizer_zdf(edit a m:mutbytes, tangent quality gain_bits big)
   coefficients(edit m, big, edit one, edit mid, edit zero)?
 
 # Shapes select lowpass, highpass, peak bandpass, skirt bandpass, bandreject, or allpass.
-fn pass_zdf(edit a m:mutbytes, shape tangent quality big)
+fn pass_zdf edit a m:mutbytes shape tangent quality big
   let g q k one m0 m1 m2:f64
   static for field in [a, m]
     n = field.len

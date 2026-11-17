@@ -7,19 +7,19 @@ places: word
 places src:bytes
 
 # The HEVC registry forwards every header shorter than the 23-byte hvcC prefix.
-fn hevc_annexb_existing(src) -> pass
+fn hevc_annexb_existing src -> pass
   if src.len < 23
     return 1
   pass = nal_start_coded(src)?
 
-extern c grow_header(job at size used) ! failure = ff_vive_hevc_grow_header
-extern c bad_type(job kind) = ff_vive_hevc_bad_type
+extern c grow_header job at size used ! failure = ff_vive_hevc_grow_header
+extern c bad_type job kind = ff_vive_hevc_bad_type
 
 arithmetic wrapping
 
 # FFmpeg's bounded byte cursor returns zero and consumes the remaining tail for
 # a truncated count. A truncated NAL length cannot denote an empty unit.
-fn hevc_annexb_config(src, job) -> width total status
+fn hevc_annexb_config src job -> width total status
   let rc
   n = src.len
   length = src[21]
@@ -65,7 +65,7 @@ fn hevc_annexb_config(src, job) -> width total status
 
 arithmetic checked
 
-private fn hevc_span(src, pos width, edit body size kind)
+private fn hevc_span src pos width edit body size kind
   nal_length_span(src, pos, width, edit body, edit size)?
   guard 2 <= size
   kind = src[body]
@@ -81,7 +81,7 @@ arithmetic wrapping
 
 # The first pass stops at the first IRAP. A preceding VPS, SPS or PPS moves
 # the insertion point to the first such set in this packet.
-private fn hevc_irap_ps(src, width) -> seen
+private fn hevc_irap_ps src width -> seen
   n = src.len
   kind = size = body = prior = pos = 0
   unit:
@@ -98,11 +98,11 @@ private fn hevc_irap_ps(src, width) -> seen
     return prior
   seen = 0
 
-extern c grow_packet(job at size extra) ! failure = ff_vive_hevc_grow_packet
+extern c grow_packet job at size extra ! failure = ff_vive_hevc_grow_packet
 
 namespace hevc
 
-fn annexb_packet(src, width extra_size job) -> status
+fn annexb_packet src width extra_size job -> status
   let rc
   seen = irap_ps(src, width)?
   n = src.len
@@ -125,7 +125,7 @@ fn annexb_packet(src, width extra_size job) -> status
   failed:
   status = rc
 
-fn annexb_emit(src extra:bytes, edit dst:mutbytes) -> used
+fn annexb_emit src extra:bytes edit dst:mutbytes -> used
   let copied written
   prefix = extra.len
   n = src.len + 4

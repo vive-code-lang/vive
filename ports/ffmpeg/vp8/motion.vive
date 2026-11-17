@@ -17,7 +17,7 @@ places: word
 
 namespace vp8
 
-private fn subpixel(plane:bytes, pos step phase linear) -> sample
+private fn subpixel plane:bytes pos step phase linear -> sample
   if phase == 0
     return plane[pos]
   if linear != 0
@@ -57,7 +57,7 @@ arithmetic wrapping
 
 # src and dst are strided native plane spans with explicit origins. tmp holds
 # the clipped horizontal pass, including the support of the vertical pass.
-fn motion(src:bytes, edit tmp:mutbytes, dst:mutbytes, origin ss dest ds w h mx my linear) -> written
+fn motion src:bytes edit tmp:mutbytes dst:mutbytes origin ss dest ds w h mx my linear -> written
   static for field in [w, h]
     guard field in 1..17
   guard mx < 8, my < 8, linear <= 1

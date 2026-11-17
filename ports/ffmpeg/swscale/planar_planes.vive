@@ -20,7 +20,7 @@ fn planar_shape(w h)
 
 # The three input views and output view each start at their own lowest physical
 # address. A negative stride puts logical row zero at the end of the view.
-fn plane_extent(length, edit stride, row h) -> first extent
+fn plane_extent length edit stride, row h -> first extent
   guard 0 < h, 0 < row
   mag = stride
   guard stride < 0x8000000000000000 else negative

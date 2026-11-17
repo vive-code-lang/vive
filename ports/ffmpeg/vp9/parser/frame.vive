@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg libavcodec/vp9_parser.c: one byte determines both public fields.
-fn vp9_frame_class(packet:bytes) -> profile key:word
+fn vp9_frame_class packet:bytes -> profile key:word
   stage(results)
   guard packet.len <= 268435391
   first = packet[0]

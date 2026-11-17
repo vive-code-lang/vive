@@ -5,7 +5,7 @@ places: word
 
 # Different native builds choose different NaN payloads when both operands
 # are NaNs. Check the active samples and histories before modifying either.
-private fn finite_span(data:bytes, length stride big)
+private fn finite_span data:bytes length stride big
   at = 0
   guard stride == 8 else narrow
   wide:
@@ -26,7 +26,7 @@ private fn finite_span(data:bytes, length stride big)
   goto narrow
   done:
 
-fn biquad_finite_row(src dst cache:bytes, samples history stride big)
+fn biquad_finite_row src dst cache:bytes samples history stride big
   finite_span cache history stride big?
   if src.len == 0
     finite_span dst samples stride big?

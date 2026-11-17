@@ -8,7 +8,7 @@ places dst:mutbytes
 # Normalize one packed pixel to four unsigned 16-bit lanes in a word.
 namespace rgb
 
-private fn source(src, fmt pos) -> pixel
+private fn source src fmt pos -> pixel
   if fmt == 5
     v = src.u32be[pos]
     b = src.u16be[pos +% 4]
@@ -34,7 +34,7 @@ private fn source(src, fmt pos) -> pixel
 
 arithmetic wrapping
 
-private fn chroma(r g b bias shift) -> u v
+private fn chroma r g b bias shift -> u v
   u = b * 14392 - (r * 4865) - g * 9528 + bias
   sar u u shift 64
   v = r * 14392 - (g * 12061) - b * 2332 + bias
@@ -42,7 +42,7 @@ private fn chroma(r g b bias shift) -> u v
 
 arithmetic checked
 
-private fn luma(p fmt) -> yy a
+private fn luma p fmt -> yy a
   r = p >> 48
   g = p >> 32 & 65535
   b = p >> 16 & 65535
@@ -56,7 +56,7 @@ private fn luma(p fmt) -> yy a
   yy = yy +% bias >>% shift
 
 # Chroma uses adjacent source pixels when the input grid is subsampled.
-private fn uv(p next fmt half) -> u v
+private fn uv p next fmt half -> u v
   r = p >> 48
   g = p >> 32 & 65535
   b = p >> 16 & 65535
@@ -84,7 +84,7 @@ private fn uv(p next fmt half) -> u v
 
 arithmetic wrapping
 
-private fn input(src, edit image:owner, fmt sw sh stride half bpp)
+private fn input src edit image:owner fmt sw sh stride half bpp
   let a yy
   y = 0
   while y < sh
@@ -115,7 +115,7 @@ private fn input(src, edit image:owner, fmt sw sh stride half bpp)
       x += 1
     y += 1
 
-private fn horizontal(edit image mid plan:owner, dw sw sh pitch taps step lane fmt)
+private fn horizontal edit image mid plan:owner dw sw sh pitch taps step lane fmt
   select.eq shift fmt 5 11 13
   select.eq limit fmt 5 524287 32767
   bit = 3 - lane << 4
@@ -149,7 +149,7 @@ private fn clip(edit v, shift limit)
 
 namespace
 
-private fn rgb_store(dst, fmt, edit pos yy u v a, bias)
+private fn rgb_store dst fmt edit pos yy u v a, bias
   if fmt == 5
     sar yy yy 14 64
     u -= 1073741824
@@ -200,7 +200,7 @@ arithmetic checked
 # the output's selected pixels. A half-width chroma cell reads its two neighbors.
 namespace rgb
 
-private fn point(src, edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp)
+private fn point src edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp
   lastx = sw -% 1
   lastc = cw -% 1
   lasty = sh -% 1
@@ -245,7 +245,7 @@ private fn point(src, edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp)
 
 arithmetic wrapping
 
-private fn vertical(edit dst, edit mid plan:owner, fmt dw dh stride pitch taps bpp)
+private fn vertical edit dst edit mid plan:owner fmt dw dh stride pitch taps bpp
   y = 0
   while y < dh
     base = y * pitch
@@ -294,7 +294,7 @@ arithmetic checked
 
 namespace
 
-fn sws_rgb_resize(edit src, edit dst, fmt mode sw sh dw dh ss ds xs ys)
+fn sws_rgb_resize edit src edit dst, fmt mode sw sh dw dh ss ds xs ys
   let xplan chroma yplan image mid:owner
   half, step, cw = 0, 1, sw
   n = sw & 1

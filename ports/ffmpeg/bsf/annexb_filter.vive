@@ -11,19 +11,19 @@ family AnnexB(codec)
 
   places: word
 
-  extern c parse(job) -> width size ! failure = ff_vive_{codec}_parse
-  extern c install(job width size) = ff_vive_{codec}_install
-  extern c free_header(job) = ff_vive_{codec}_free_header
+  extern c parse job -> width size ! failure = ff_vive_{codec}_parse
+  extern c install job width size = ff_vive_{codec}_install
+  extern c free_header job = ff_vive_{codec}_free_header
 
-  private fn accept_header(take header:Header, width size)
+  private fn accept_header take header:Header width size
     unpack header h
     install h .. ?
 
-  private fn discard_header(take header:Header)
+  private fn discard_header take header:Header
     unpack header h
     invoke free_header h ?
 
-  fn {codec}_annexb_install(job) -> status
+  fn {codec}_annexb_install job -> status
     let header:Header
     h = job
     pack header h
@@ -33,29 +33,29 @@ family AnnexB(codec)
     refuse:
     discard_header header either
 
-  extern c receive(job) ! failure = ff_vive_{codec}_receive
-  extern c forward(job) = ff_vive_{codec}_forward
-  extern c rewrite(job) ! failure = ff_vive_{codec}_rewrite
-  extern c properties(job) ! failure = ff_vive_{codec}_props
-  extern c free_input(job) = ff_vive_{codec}_free_input
-  extern c discard(job) = ff_vive_{codec}_discard
+  extern c receive job ! failure = ff_vive_{codec}_receive
+  extern c forward job = ff_vive_{codec}_forward
+  extern c rewrite job ! failure = ff_vive_{codec}_rewrite
+  extern c properties job ! failure = ff_vive_{codec}_props
+  extern c free_input job = ff_vive_{codec}_free_input
+  extern c discard job = ff_vive_{codec}_discard
 
-  private fn release_input(take input:Detached)
+  private fn release_input take input:Detached
     unpack input h
     invoke free_input h ?
 
-  private fn pass_input(take input:Detached)
+  private fn pass_input take input:Detached
     unpack input h
     invoke forward h ?
     invoke free_input h ?
 
-  private fn release_output(take out:Staged)
+  private fn release_output take out:Staged
     unpack out h
     invoke discard h ?
 
   # The output can own several grown NALs before a later length or allocation is
   # refused. Publication consumes the staged reference only after property copy.
-  private fn finish(take out:Staged) ! out, rc:word
+  private fn finish take out:Staged ! out, rc:word
     unpack out h
     rewrite h rc else retained
     properties h rc else retained
@@ -64,7 +64,7 @@ family AnnexB(codec)
     pack out h
     fail
 
-  fn {codec}_annexb_filter(job parsed) -> status
+  fn {codec}_annexb_filter job parsed -> status
     let input:Detached, out:Staged
     receive job status else refused
     h = job

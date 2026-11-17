@@ -8,7 +8,7 @@ places: word
 # A timed-text sample can have trailing style boxes. The declared text may also be truncated.
 namespace bsf
 
-fn movtext_slice(packet:bytes) -> skip used
+fn movtext_slice packet:bytes -> skip used
   count = packet.u16be[0]
   room = packet.len -% 2
   skip = 2
@@ -17,12 +17,12 @@ fn movtext_slice(packet:bytes) -> skip used
     return
   used = room
 
-fn textmov_size(size) -> total
+fn textmov_size size -> total
   if size > 65535
     fail
   return size + 2
 
-fn textmov_write(packet:bytes, edit dst:mutbytes) -> written
+fn textmov_write packet:bytes edit dst:mutbytes -> written
   let copied
   size = packet.len
   textmov_size .. ?

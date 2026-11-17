@@ -7,7 +7,7 @@ places packet:bytes
 
 # The big-endian DTS core header stores a fourteen-bit size minus one.
 # FFmpeg's bounded byte reader returns zero for an incomplete size field.
-fn bsf_dts_core(packet) -> skip used
+fn bsf_dts_core packet -> skip used
   size = packet.len
   bytes.read sync packet 0 u32be else entire
   guard sync == 0x7ffe8001 else entire
@@ -30,12 +30,12 @@ private table ac3_rates u16
   32 40 48 56 64 80 96 112 128 160 192 224 256 320 384 448 512 576 640
 end
 
-private fn core_octet(packet, pos) -> value
+private fn core_octet packet pos -> value
   if try bytes.load(value, packet, pos)
     return
   value = 0
 
-private fn ac3_size(code sr) -> total
+private fn ac3_size code sr -> total
   guard code <= 37, sr < 3
   rate = code >> 1
   invoke ac3_rates rate ?
@@ -51,7 +51,7 @@ private fn ac3_size(code sr) -> total
   done:
   total = words <<% 1
 
-private fn bit_count(edit bits) -> count
+private fn bit_count edit bits -> count
   n = 0
   while bits
     bits &= bits -% 1
@@ -60,7 +60,7 @@ private fn bit_count(edit bits) -> count
 
 # Only the dependent channel map can invalidate the remaining metadata.
 # Six of its locations denote pairs of distinct speakers (A/52 Table E2.16).
-private fn eac3_map(packet, mode)
+private fn eac3_map packet mode
   pos = 45
   select.eq channels mode 0 2 1
   repeat
@@ -83,7 +83,7 @@ private fn eac3_map(packet, mode)
 
 # Read just the header decisions used by eac3_core. Normal AC-3 frames are
 # convertible independent frames. E-AC-3's substream id must be zero.
-private fn ac3_header(packet) -> kind span
+private fn ac3_header packet -> kind span
   # FFmpeg's signed bit count leaves 64 bytes of lookahead below INT_MAX.
   guard packet.len < 268435392
   guard packet.u16be[0] == 0x0b77
@@ -113,7 +113,7 @@ private fn ac3_header(packet) -> kind span
   done:
   return type, size
 
-fn bsf_eac3_core(packet) -> skip used
+fn bsf_eac3_core packet -> skip used
   let span kind next next_size
   size = packet.len
   kind, span = ac3_header(packet)?

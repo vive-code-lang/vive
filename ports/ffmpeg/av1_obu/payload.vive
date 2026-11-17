@@ -20,14 +20,14 @@ private fn advance(edit pos, cap width)
 places src:bytes
 
 # FFmpeg consumes the padded value on both complete and truncated fields.
-private fn field(src, edit pos, cap width, edit value)
+private fn field src edit pos, cap width edit value
   bits_peek_u8 .. field else advance
   advance:
   value = field
   advance .. ?
 
 # The AV1 color syntax changes at 12-bit professional, monochrome and RGB.
-private fn color(src, edit pos, cap profile) -> depth mono chroma_x chroma_y position description primaries transfer matrix range
+private fn color src edit pos, cap profile -> depth mono chroma_x chroma_y position description primaries transfer matrix range
   parsed_range = parsed_position = parsed_chroma_y = parsed_chroma_x = parsed_mono = twelve = parsed_transfer = parsed_primaries = parsed_matrix = parsed_description = high = 0
   field .. 1 high ?
   guard profile == 2, high != 0 else depth_value
@@ -69,7 +69,7 @@ private fn color(src, edit pos, cap profile) -> depth mono chroma_x chroma_y pos
   done:
   return parsed_depth, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_description, parsed_primaries, parsed_transfer, parsed_matrix, parsed_range
 
-private fn uvlc(src, edit pos, limit cap)
+private fn uvlc src edit pos, limit cap
   zeros = bit = 0
   repeat
     guard pos != limit else suffix
@@ -82,7 +82,7 @@ private fn uvlc(src, edit pos, limit cap)
   if zeros < 32
     advance .. zeros ?
 
-private fn operating_points(src, edit pos, limit cap, edit level tier)
+private fn operating_points src edit pos, limit cap edit level tier
   delay_width = model = parsed_tier = parsed_level = op_tier = op_level = last = initial_display = flag = 0
   field .. 1 flag ?
   guard flag != 0 else display
@@ -125,7 +125,7 @@ private fn operating_points(src, edit pos, limit cap, edit level tier)
 
 namespace
 
-private fn av1_sequence_tools(src, edit pos, cap reduced)
+private fn av1_sequence_tools src edit pos, cap reduced
   width = screen = order_hint = height = flag = 0
   static for field in [width, height]
     av1_field .. 4 field ?
@@ -159,7 +159,7 @@ private fn av1_sequence_tools(src, edit pos, cap reduced)
 # logical length status separate from the thirteen fields.
 namespace av1
 
-fn sequence_payload(src, limit) -> profile level tier depth mono chroma_x chroma_y position description primaries transfer matrix range valid
+fn sequence_payload src limit -> profile level tier depth mono chroma_x chroma_y position description primaries transfer matrix range valid
   let parsed_depth parsed_mono parsed_chroma_x parsed_chroma_y parsed_position parsed_description parsed_primaries parsed_transfer parsed_matrix parsed_range
   pos = reduced = parsed_tier = parsed_profile = parsed_level = 0
   cap = limit + 8

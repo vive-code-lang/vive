@@ -8,11 +8,11 @@ places: word
 # output buffer. Its first byte belongs to one range coder throughout.
 namespace ffv3
 
-fn model(edit q:mutbytes, depth model) -> used
+fn model edit q:mutbytes depth model -> used
   invoke ffv3_quant_defaults q depth model ?
   used = 2560
 
-fn tables(edit defs trans:mutbytes, custom) -> ready
+fn tables edit defs trans:mutbytes custom -> ready
   invoke ffv3_default_table defs ?
   if custom == 1
     invoke ffv3_stock_transitions trans ?
@@ -21,7 +21,7 @@ fn tables(edit defs trans:mutbytes, custom) -> ready
   done:
   ready = 1
 
-fn open(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, cfg:bytes, edit header:mutbytes, write first key width height payload) -> actual pos
+fn open src:bytes edit dst rc:mutbytes table:bytes edit state:mutbytes cfg:bytes edit header:mutbytes write first key width height payload -> actual pos
   let crc
   if write == 0
     n = src.len

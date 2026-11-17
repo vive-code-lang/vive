@@ -3,7 +3,7 @@ places: word
 # Integer inverse transforms from FFmpeg 8.1.1 libavcodec/h264idct_template.c.
 # Copyright (c) 2004–2011 Michael Niedermayer. LGPL-2.1-or-later.
 # Pixel and coefficient widths are determined by the H.264 sample depth.
-private fn pixel_size(depth) -> unit
+private fn pixel_size depth -> unit
   if depth > 14 || ((Word(1) << depth) & 0x5700) == 0
     fail
   return (if depth == 8 then 1 else 2)
@@ -11,7 +11,7 @@ private fn pixel_size(depth) -> unit
 places data:bytes
 places block dst pixels:mutbytes
 
-private fn coeff(data, pos unit) -> val
+private fn coeff data pos unit -> val
   if unit == 1
     val = data.u16le[pos]
     sext val val 16
@@ -29,7 +29,7 @@ private fn put_coeff(data:mutbytes, pos unit, edit val)
 
 arithmetic wrapping
 
-private fn add_sample(pixels, pos unit maxval delta)
+private fn add_sample pixels pos unit maxval delta
   sample = if unit == 1 then pixels[pos] else pixels.u16le[pos]
   sar clipped delta 6 32
   sample += clipped
@@ -42,7 +42,7 @@ private fn add_sample(pixels, pos unit maxval delta)
 
 # Transform bypass adds residuals directly, wrapping to pixel storage width
 # (8 or 16 bits), as FFmpeg's h264addpx_template.c does.
-private fn add_bypass(pixels, pos unit residual)
+private fn add_bypass pixels pos unit residual
   if unit == 1
     sample = pixels[pos]
     pixels[pos] = sample + residual & 0xff
@@ -50,7 +50,7 @@ private fn add_bypass(pixels, pos unit residual)
   sample = pixels.u16le[pos]
   pixels.u16le[pos] = sample + residual & 0xffff
 
-private fn transform4(data, pos step unit) -> y0 y1 y2 y3
+private fn transform4 data pos step unit -> y0 y1 y2 y3
   let x0 x1 x2
   at = pos
   static for x in [x0, x1, x2]
@@ -68,7 +68,7 @@ private fn transform4(data, pos step unit) -> y0 y1 y2 y3
   y2 = a1 - a2
   y3 = a0 - a3
 
-signature line4_signature(edit block pixels, pos instep, edit dst:word, outstep unit maxval pass)
+signature line4_signature edit block pixels, pos instep edit dst:word outstep unit maxval pass
 private fn line4: line4_signature
   y0, y1, y2, y3 = transform4(block, pos, instep, unit)?
   if pass != 0
@@ -87,7 +87,7 @@ private fn line4: line4_signature
     dst += outstep
   add_sample pixels dst unit maxval y3?
 
-private fn transform8(data, pos step unit) -> y0 y1 y2 y3 y4 y5 y6 y7
+private fn transform8 data pos step unit -> y0 y1 y2 y3 y4 y5 y6 y7
   let x0 x1 x2 x3 x4 x5 x6
   at = pos
   static for x in [x0, x1, x2, x3, x4, x5, x6]
@@ -149,7 +149,7 @@ private fn line8: line4_signature
 
 # Stride is a signed byte displacement. pixels starts at the lowest address;
 # output is the number of reconstructed samples. A rejected layout writes nothing.
-private fn reconstruct_block(edit pixels block, stride depth side mode paired) -> out
+private fn reconstruct_block edit pixels block, stride depth side mode paired -> out
   pixel_size .. ?
   if side != 4
     guard side == 8
@@ -236,7 +236,7 @@ private fn reconstruct_block(edit pixels block, stride depth side mode paired) -
   done:
   return count
 
-fn h264_idct_block(edit pixels block, stride depth side mode) -> out
+fn h264_idct_block edit pixels block, stride depth side mode -> out
   paired = 0
   out = reconstruct_block(edit pixels, edit block, stride, depth, side, mode, paired)?
 
@@ -246,7 +246,7 @@ private table local_scan8 u8
 end
 
 # Read a signed FFmpeg byte offset into the currently admitted parent plane.
-private fn group_position(offsets:bytes, index low limit) -> at
+private fn group_position offsets:bytes index low limit -> at
   bits = offsets.u32le[index * 4]
   if bits < 0x80000000
     guard limit - low >= bits
@@ -259,7 +259,7 @@ private fn group_position(offsets:bytes, index low limit) -> at
 # 3 = 4:2:0 chroma, 4 = 4:2:2 chroma, 5 = paired signed-word 4:2:0 chroma.
 # The adapter passes one native plane, its coefficient bank, signed offsets,
 # and that plane's forty-byte section of FFmpeg's nonzero cache.
-fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind) -> out
+fn h264_idct_group edit pixels block, offsets nnz:bytes stride depth edit kind -> out
   pixel_size .. ?
   paired = kind == 5
   if paired == 1
@@ -344,7 +344,7 @@ fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind
 
 # Luma and chroma DC dequantization from the same FFmpeg template. Each
 # butterfly stays in 32-bit arithmetic through the final signed shift.
-private fn dc_row4(data, at unit step) -> v0 v1 v2 v3
+private fn dc_row4 data at unit step -> v0 v1 v2 v3
   let a b c
   pos = at
   static for field in [a, b, c]
@@ -384,7 +384,7 @@ private fn dc_column(edit dst, base step half unit qmul a b c d)
   quantized_dc .. ?
 
 # The 4x4 input is separate. Only the DC slot of each 4x4 output block changes.
-fn h264_idct_luma_dc(edit dst, src:bytes, depth qmul) -> out
+fn h264_idct_luma_dc edit dst, src:bytes depth qmul -> out
   let a0 a1 a2 a3 b0 b1 b2 b3 c0 c1 c2 c3 d0 d1 d2 d3
   pixel_size .. ?
   step = unit * 2
@@ -407,7 +407,7 @@ fn h264_idct_luma_dc(edit dst, src:bytes, depth qmul) -> out
   dc_column(edit dst, base, near, far, unit, qmul, a3, b3, c3, d3)?
   return 16
 
-private fn dc_pair(block:bytes, at step unit) -> sum diff
+private fn dc_pair block:bytes at step unit -> sum diff
   coeff block at unit a?
   next = at + step
   coeff block next unit b?
@@ -416,7 +416,7 @@ private fn dc_pair(block:bytes, at step unit) -> sum diff
 
 # Chroma DC blocks are spaced 16 coefficients apart. Load all input DCs
 # before reuse of their slots; the remaining AC coefficients stay untouched.
-fn h264_idct_chroma_dc(edit block, depth rows qmul) -> out
+fn h264_idct_chroma_dc edit block, depth rows qmul -> out
   let u0 v0 u1 v1 u2 v2 u3 v3
   pixel_size .. ?
   if rows != 2

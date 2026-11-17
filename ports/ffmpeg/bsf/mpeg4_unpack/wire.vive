@@ -10,7 +10,7 @@ arithmetic wrapping
 # A later user-data block may replace the previous marker.
 namespace unpack
 
-private fn marker(src:bytes, cursor, edit marker)
+private fn marker src:bytes cursor edit marker
   n = src.len
   limit = cursor + 255
   position = cursor
@@ -27,7 +27,7 @@ private fn marker(src:bytes, cursor, edit marker)
   done:
 
 # Missing positions use the length, which is outside the packet.
-fn scan(src:bytes) -> marker count second ! marker count second
+fn scan src:bytes -> marker count second ! marker count second
   n = src.len
   marker, second, count, cursor = n, n, 0, 0
   loop:
@@ -55,5 +55,5 @@ fn scan(src:bytes) -> marker count second ! marker count second
   goto loop
   done:
 
-fn clear_marker(data:mutbytes, position)
+fn clear_marker data:mutbytes position
   data[position] = 0

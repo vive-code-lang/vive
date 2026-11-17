@@ -6,14 +6,14 @@ places target:mutbytes
 # H.264 inter-picture chroma interpolation, adapted from FFmpeg's
 # libavcodec/h264chroma_template.c. LGPL-2.1-or-later.
 # All origins are byte offsets from the lowest-address byte of a view.
-private fn mc_load(src:bytes, pos unit) -> value
+private fn mc_load src:bytes pos unit -> value
   if unit == 1 return Word(src[pos])
   return Word(src.u16le[pos])
 
 arithmetic wrapping
 
 # Admit the entire active rectangle without first multiplying a signed stride.
-private fn mc_span(plane:bytes, origin stride rows cols unit)
+private fn mc_span plane:bytes origin stride rows cols unit
   let limit
   len = plane.len
   guard len >= origin
@@ -31,7 +31,7 @@ private fn mc_span(plane:bytes, origin stride rows cols unit)
   done:
 
 # Source support grows by one column/row only for a nonzero phase on that axis.
-private fn mc_geometry(stride depth width height x y avg) -> unit cols rows sx sy
+private fn mc_geometry stride depth width height x y avg -> unit cols rows sx sy
   guard 7 >= x, 7 >= y, 1 >= avg, 14 >= depth
   guard 1 << depth & 0x5700 != 0
   guard !(width in [2, 4]) else sample_unit
@@ -53,7 +53,7 @@ private fn mc_geometry(stride depth width height x y avg) -> unit cols rows sx s
   select.eq sx nx 0 0 u
   select.eq sy ny 0 0 stride
 
-private fn mc_weights(x y) -> a b c d
+private fn mc_weights x y -> a b c d
   wx = 8 - x
   wy = 8 - y
   a = wx * wy
@@ -63,7 +63,7 @@ private fn mc_weights(x y) -> a b c d
 
 arithmetic checked
 
-private fn mc_filter(source, at sx sy unit a b c d) -> value
+private fn mc_filter source at sx sy unit a b c d -> value
   mc_load source at unit sample?
   total = a *% sample
   drop(sample)
@@ -86,7 +86,7 @@ private fn mc_filter(source, at sx sy unit a b c d) -> value
   total +%= 32
   value = total >> 6
 
-private fn mc_write(edit target, at unit avg, edit value)
+private fn mc_write edit target, at unit avg edit value
   let old
   if avg != 0
     mc_load target at unit old?
@@ -99,12 +99,12 @@ private fn mc_write(edit target, at unit avg, edit value)
 
 namespace mc
 
-private fn pack_load(plane:bytes, at length) -> value
+private fn pack_load plane:bytes at length -> value
   if length == 2 return Word(plane.u16le[at])
   if length == 4 return Word(plane.u32le[at])
   return Word(plane.u64le[at])
 
-private fn pack_store(plane:mutbytes, at length value)
+private fn pack_store plane:mutbytes at length value
   if length == 2
     plane.u16le[at] = value
     return
@@ -115,7 +115,7 @@ private fn pack_store(plane:mutbytes, at length value)
 
 # For integer motion, copy or rounded-average whole native samples in a word.
 # The lane mask blocks bits from crossing a pixel boundary during the shift.
-private fn integer(source, edit target, edit so doff, stride width height unit avg)
+private fn integer source edit target edit so doff, stride width height unit avg
   let b
   bytes = width *% unit
   length = min(bytes, 8)
@@ -180,10 +180,10 @@ family Chroma(operation, frame, input, output, separate)
     out = width * height
 
 # Distinct reference and output planes keep their original borrow modes.
-signature disjoint_chroma(source, edit target, edit so doff, stride depth width height x y avg) -> out
+signature disjoint_chroma source edit target edit so doff, stride depth width height x y avg -> out
 instantiate Chroma(h264_mc_chroma, disjoint_chroma, source, target, true)
 
 # Interleaved field views can share an allocation. A single exclusive plane
 # preserves per-pixel read/write order even when their physical extents intersect.
-signature in_place_chroma(edit plane:mutbytes, so doff stride depth width height x y avg) -> out
+signature in_place_chroma edit plane:mutbytes so doff stride depth width height x y avg -> out
 instantiate Chroma(h264_mc_chroma_shared, in_place_chroma, plane, plane, false)

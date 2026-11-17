@@ -3,12 +3,12 @@
 # The writer already has the first octet and the remaining size.
 namespace av1_config
 
-fn prefix(octet available:word)
+fn prefix octet available:word
   guard 4 <= available, octet == 0x81
 
 # AV1CodecConfigurationRecord. The fourth byte is present even though these
 # sequence parameters do not use its initial-presentation-delay fields.
-fn record(src:bytes) -> profile level tier depth mono chroma_x chroma_y position:word
+fn record src:bytes -> profile level tier depth mono chroma_x chroma_y position:word
   size = src.len
   version = src[0]
   prefix version size?

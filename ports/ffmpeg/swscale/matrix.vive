@@ -14,7 +14,7 @@ private fn clip_channel(edit value, shift maximum)
 # Stock RGB48BE ↔ RGBA crosses a limited-range BT.601 intermediate even at the
 # original size. Keeping both roundings matters near output code boundaries.
 # wide is 1 for a 16-bit source, 0 for an 8-bit source.
-fn wide_rgb(r g b wide) -> pixel
+fn wide_rgb r g b wide -> pixel
   y = r *% 8414 +% (g *% 16519) +% (b *% 3208)
   u = b *% 14392 -% (r *% 4865) -% (g *% 9528)
   v = r *% 14392 -% (g *% 12061) -% (b *% 2332)

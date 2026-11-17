@@ -7,7 +7,7 @@ places src:bytes
 # The last byte of an RBSP can contain padding after the logical bit limit.
 namespace h264
 
-fn bit_window(src, pos limit)
+fn bit_window src pos limit
   guard pos <= limit
   n = src.len
   whole = limit >> 3
@@ -16,22 +16,22 @@ fn bit_window(src, pos limit)
     return
   guard whole < n
 
-fn field(src, edit pos, limit width) -> value = bits_read_bounded(src, edit pos, limit, width)?
+fn field src edit pos, limit width -> value = bits_read_bounded(src, edit pos, limit, width)?
 
-fn prefix(src, edit pos, limit cap) -> zeros
+fn prefix src edit pos, limit cap -> zeros
   guard pos < limit
   room = limit -% pos -% 1
   maximum = min(room, cap)
   zeros = bits_unary_bounded(src, edit pos, maximum)?
 
-fn code_num(src, edit pos, limit) -> value
+fn code_num src edit pos, limit -> value
   zeros = prefix(src, edit pos, limit, 63)?
   suffix = field(src, edit pos, limit, zeros)?
   base = (1 <<% zeros) -% 1
   value = base +% suffix
 
 # Exported values are written little-endian; next is the first unread bit.
-signature h264_signature(src, start limit, out:mutbytes) -> next
+signature h264_signature src start limit, out:mutbytes -> next
 fn ue: h264_signature
   bit_window src start limit?
   pos = start

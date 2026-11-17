@@ -21,7 +21,7 @@ arithmetic wrapping
 # prediction additionally receives its L,K,J,I,X,A..H edge at 48 onward.
 namespace vp8
 
-private fn edges(img:bytes, edge:mutbytes, stride x y dim)
+private fn edges img:bytes edge:mutbytes stride x y dim
   n = 0
   repeat
     value = if x == 0 then 129 else img[(y + n) * stride + x - 1]
@@ -68,7 +68,7 @@ private fn edges(img:bytes, edge:mutbytes, stride x y dim)
 
 arithmetic checked
 
-fn prediction(edit img edge:mutbytes, stride x y dim mode)
+fn prediction edit img edge:mutbytes stride x y dim mode
   let code
   edges img edge stride x y dim?
   max, dc = 255, 0

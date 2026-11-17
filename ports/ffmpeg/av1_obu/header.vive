@@ -8,7 +8,7 @@ places input:bytes
 # contributes its payload bits even when its continuation bit is set.
 namespace av1
 
-fn obu_payload_size(input, at) -> value next
+fn obu_payload_size input at -> value next
   octet = input[at]
   pos = at +% 1
   if octet < 0x80
@@ -26,7 +26,7 @@ fn obu_payload_size(input, at) -> value next
   return acc, pos
 
 # The returned interval is one AV1 OBU in the input, including its header.
-fn obu_header(input) -> total start payload kind temporal spatial
+fn obu_header input -> total start payload kind temporal spatial
   let size after
   n = input.len
   header = input[0]
@@ -54,7 +54,7 @@ fn obu_header(input) -> total start payload kind temporal spatial
 
 # A raw packet or probe may contain only the header. Its declared span
 # includes the payload even when that payload has yet to arrive.
-fn sized_obu_header(input) -> span payload kind
+fn sized_obu_header input -> span payload kind
   let start size
   header = input[0]
   guard header & 0x82 == 2

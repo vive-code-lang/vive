@@ -13,5 +13,5 @@ arithmetic wrapping
 # The caller passes the input plane and only this job's output rows, each
 # starting at its lowest address. srcNeg/dstNeg describe the original logical
 # line strides. Validate both complete rectangles before the first store.
-fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch srcNeg dstNeg dir) -> written
+fn transpose_slice src edit dst, width height first end unit srcPitch dstPitch srcNeg dstNeg dir -> written
   expand TraverseTiles(false, false, false, 8, pack_row, square4_4)

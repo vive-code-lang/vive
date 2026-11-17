@@ -9,7 +9,7 @@ places: word
 
 namespace vp8
 
-private fn block_mode(src:bytes, edit state, top left) -> mode
+private fn block_mode src:bytes edit state, top left -> mode
   let bit
   base = (top *% 10 +% left) *% 9
   node = 0
@@ -23,7 +23,7 @@ private fn block_mode(src:bytes, edit state, top left) -> mode
   until node >= 128
   mode = node -% 128
 
-fn key_modes(src cfg:bytes, modes:mutbytes, start cols rows) -> next
+fn key_modes src cfg:bytes modes:mutbytes start cols rows -> next
   state, mx, my, mb = start, 0, 0, 0
   while my < rows
     column:

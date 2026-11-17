@@ -9,7 +9,7 @@ places src:bytes
 # Drivers can count actual packets even when a streaming muxer writes count 0.
 namespace vp8_ivf
 
-fn info(src) -> width height rate scale declared start
+fn info src -> width height rate scale declared start
   cap = src.len
   guard src.u32be[0] == 0x444b4946
   tag = src.u16le[4]
@@ -23,7 +23,7 @@ fn info(src) -> width height rate scale declared start
     guard 0 < field
   return w, h, r, s, n, pos
 
-fn packet(src, pos) -> timestamp data size next
+fn packet src pos -> timestamp data size next
   cap = src.len
   guard pos <= cap
   left = cap -% pos
@@ -38,7 +38,7 @@ fn packet(src, pos) -> timestamp data size next
 
 # Inspect all packet headers before exposing any output. Coded dimensions
 # can change at a keyframe and remain inherited by subsequent interframes.
-fn count(src, start, edit w h) -> frames keys shown first last pixels
+fn count src start edit w h -> frames keys shown first last pixels
   let pts data size next key ver show iw ih off part
   pos = start
   cap = src.len

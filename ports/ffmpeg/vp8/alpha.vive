@@ -6,7 +6,7 @@ places src:bytes
 
 namespace vp8
 
-fn alpha_info(src, w h) -> compression filter
+fn alpha_info src w h -> compression filter
   header = src[0]
   v = header >> 4
   guard v <= 1
@@ -24,7 +24,7 @@ arithmetic wrapping
 
 # ALPH lossless data omits the VP8L header. Wrap the original entropy bytes
 # for the project's existing VP8L decoder, preserving its checked transforms.
-fn alpha_image(src, dst:mutbytes, w h) -> written
+fn alpha_image src, dst:mutbytes w h -> written
   n = src.len
   guard 1 < n
   n -= 1
@@ -49,7 +49,7 @@ fn alpha_image(src, dst:mutbytes, w h) -> written
     dst[total - 1] = 0
   written = total
 
-fn alpha_restore(src, dst:mutbytes, w h method filter) -> written
+fn alpha_restore src, dst:mutbytes w h method filter -> written
   n = w * h
   guard method <= 1, filter <= 3
   cap = dst.len

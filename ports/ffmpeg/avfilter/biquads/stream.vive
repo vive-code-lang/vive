@@ -5,13 +5,13 @@ import finite.vive
 
 places: word
 
-private fn section_read(src:bytes, at big single) -> out
+private fn section_read src:bytes at big single -> out
   if single == 0
     read_u64_order src at big out?
     return
   invoke read_u32_order src at big out ?
 
-private fn section_write(edit dst:mutbytes, at big single bits)
+private fn section_write edit dst:mutbytes at big single bits
   if single == 0
     write_u64_order dst at big bits?
     return
@@ -19,7 +19,7 @@ private fn section_write(edit dst:mutbytes, at big single bits)
 
 arithmetic wrapping
 
-private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabled mode big s)
+private fn section_row src:bytes edit dst cache:mutbytes a b:bytes wet disabled mode big s
   let a0 b0 w0 dry
   guard mode in 1..7
   select.eq width s 0 8 4
@@ -100,7 +100,7 @@ private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabl
     tmp += width
     section_write(edit cache, tmp, big, s, w3)?
 
-signature section_signature(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabled mode big)
+signature section_signature src:bytes edit dst cache:mutbytes a b:bytes wet disabled mode big
 namespace biquad_section
 
 fn f64: section_signature

@@ -9,7 +9,7 @@ private fn down16(edit value)
   value = 255
 
 # Limited-range BT.601 luma at six fractional bits, as used before stock range conversion.
-fn luma14(pixel) -> value
+fn luma14 pixel -> value
   r = pixel >> 24
   g = (pixel >> 16) & 255
   b = (pixel >> 8) & 255

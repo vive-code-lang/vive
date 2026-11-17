@@ -5,18 +5,18 @@
 places: word
 
 # Four consecutive bytes occupy the low halves of four independent 16-bit lanes.
-private fn widen_u8(v) -> out
+private fn widen_u8 v -> out
   pairs = (v | ((v & 0xffffffffffff) << 16)) & 0x0000ffff0000ffff
   return (pairs | (pairs << 8)) & 0x00ff00ff00ff00ff
 
-private fn pack_u8(v) -> out
+private fn pack_u8 v -> out
   pairs = (v | (v >> 8)) & 0x0000ffff0000ffff
   return (pairs | (pairs >> 16)) & 0xffffffff
 
-private fn biased_u8_six(outer inner a b) -> raw
+private fn biased_u8_six outer inner a b -> raw
   return (a +% b) *% 20 +% 0x1000100010001000 -% inner *% 5 +% outer
 
-private fn mean_u8(a b) -> out
+private fn mean_u8 a b -> out
   return ((a +% b +% 0x0001000100010001) >> 1) & 0x00ff00ff00ff00ff
 
 places src:bytes
@@ -25,7 +25,7 @@ places dst:mutbytes
 # Nine adjacent source bytes supply all six taps for four outputs. Offset each
 # signed horizontal sum by 4096 so subtracting the two negative taps stays
 # inside its own lane, including at the extremes of an 8-bit reference.
-private fn horizontal_u8(src, at) -> raw a b
+private fn horizontal_u8 src at -> raw a b
   i = at -% 2
   read src[edit i] u64le(v)
   last = src[i]
@@ -48,18 +48,18 @@ private fn horizontal_u8(src, at) -> raw a b
 
 # The rounded lanes still contain the bias 128. Bit 15 of the two sums
 # selects values at least 0 and 256 independently in each lane.
-private fn half_u8(raw) -> out
+private fn half_u8 raw -> out
   t = raw +% 0x0010001000100010 >> 5 & 0x07ff07ff07ff07ff
   low = (t +% 0x7f807f807f807f80 >> 15 & 0x0001000100010001) *% 255
   out = (t +% 0x0080008000800080 & 0x00ff00ff00ff00ff & low) | ((t +% 0x7e807e807e807e80 >> 15 & 0x0001000100010001) *% 255)
 
-private fn read_u8x4(src, at) -> out
+private fn read_u8x4 src at -> out
   v = src.u32le[at]
   widen_u8 .. ?
 
 arithmetic wrapping
 
-private fn vertical_u8(src, at stride) -> raw a b
+private fn vertical_u8 src at stride -> raw a b
   let near cb
   i = at - stride - stride
   outer = read_u8x4(src, i)?
@@ -78,7 +78,7 @@ private fn vertical_u8(src, at stride) -> raw a b
 
 namespace qpel_u8
 
-fn axis(src, dst, val at, stride side phase step)
+fn axis src dst val at, stride side phase step
   let raw b value
   di = y = 0
   repeat
@@ -109,7 +109,7 @@ fn axis(src, dst, val at, stride side phase step)
 
 # Both quarter coordinates are odd. The vertical filter can move one column
 # right, and the horizontal filter one row down, before their rounded mean.
-fn corners(src, dst, at stride side x y)
+fn corners src dst at stride side x y
   let a b t u value
   hy = at + stride
   select.eq hy y 3 hy at
@@ -143,11 +143,11 @@ arithmetic checked
 # each of two separate lanes into unsigned order before restoring its sign.
 namespace
 
-private fn signed_u32_pair(val raw) -> out
+private fn signed_u32_pair val raw -> out
   x = raw & 0xffffffff
   return ((((x << 16) | x) & 0x0000ffff0000ffff) + 0x7ffff0007ffff000) ^ 0x8000000080000000
 
-fn qpel_u8_sums(src, sums:mutbytes, val at, stride side)
+fn qpel_u8_sums src, sums:mutbytes val at, stride side
   let a b pair
   rows = side +% 5
   cap = rows *% side *% 4
@@ -176,15 +176,15 @@ fn qpel_u8_sums(src, sums:mutbytes, val at, stride side)
 
 # The first pass leaves signed 32-bit sums. Recover two biased 16-bit values
 # in separate 32-bit lanes before multiplying by the vertical coefficients.
-private fn read_signed_pair(src, pos) -> pair
+private fn read_signed_pair src pos -> pair
   return ((Word(src.u64le[pos]) & 0x0000ffff0000ffff) +% 0x0000100000001000) & 0x0000ffff0000ffff
 
-private fn join_pairs(a b) -> out
+private fn join_pairs a b -> out
   return ((a | (a >> 16)) & 0xffffffff) | (((b | (b >> 16)) & 0xffffffff) << 32)
 
 # The second six-tap sum carries 32 * 4096 from the first pass. Another
 # 262144 per lane keeps the negative taps from borrowing across 32-bit lanes.
-private fn diagonal_pair(sums:bytes, mid row shift rounding limit wrap) -> diag a b
+private fn diagonal_pair sums:bytes mid row shift rounding limit wrap -> diag a b
   let hi next
   i = mid -% row -% row
   read_signed_pair sums i outer?
@@ -210,7 +210,7 @@ private fn diagonal_pair(sums:bytes, mid row shift rounding limit wrap) -> diag 
 
 arithmetic wrapping
 
-fn qpel_u8_centers(src, dst, sums:bytes, at stride side x y shift)
+fn qpel_u8_centers src dst, sums:bytes at stride side x y shift
   let da db ha hb joined raw value
   rounding = (1 << shift - 1) * 0x0000000100000001
   tmp = 393216 >> shift

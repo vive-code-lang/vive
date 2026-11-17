@@ -7,7 +7,7 @@ places: word
 # other run lengths. The reader below reconstructs the tables from the wire.
 namespace ffv3
 
-private fn quant_level(depth shape input) -> value
+private fn quant_level depth shape input -> value
   i = input
   if i >= 128
     i = 256 -% i
@@ -39,7 +39,7 @@ private fn quant_level(depth shape input) -> value
   value = 0 -% level
 
 # One table has five groups of 256 signed little-endian 16-bit entries.
-fn quant_defaults(q:mutbytes, depth model)
+fn quant_defaults q:mutbytes depth model
   guard model <= 1
   select.eq levels depth 8 11 9
   group, at, scale = 0, 0, 1
@@ -69,7 +69,7 @@ fn quant_defaults(q:mutbytes, depth model)
 
 # The per-group bank occupies [32,64). Quantizer tables for all models are
 # contiguous, but no bitstream-provided length can overwrite the next group.
-fn quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, qs:mutbytes, write model) -> contexts
+fn quant_io src:bytes edit dst rc:mutbytes table:bytes edit state:mutbytes qs:mutbytes write model -> contexts
   scale, group = 1, 0
   gbase = model *% 2560
   bank, size, fill = 32, 32, 128

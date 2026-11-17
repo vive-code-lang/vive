@@ -2,7 +2,7 @@ places: word
 
 # The ABI carries the four native context fields in one word, independent of
 # host endianness: sum:u32, drift:i16, bias:i8, count:u8 (low to high).
-private fn rice_context(state bits) -> k drift bias count
+private fn rice_context state bits -> k drift bias count
   guard bits in 1..20
   n = state >> 56
   guard n in 1..129
@@ -17,19 +17,19 @@ private fn rice_context(state bits) -> k drift bias count
   bias = state >> 48
   sext bias bias 8
 
-private fn rice_fold(value bits) -> folded
+private fn rice_fold value bits -> folded
   high = Word(1) << ((bits -% 1) & 63)
   return ((value & (high +% high) -% 1) ^ high) -% high
 
 # FFV1 complements the signed code if twice the context drift plus its count
 # is negative. The same operation reverses that choice on decode.
-private fn rice_flip(value drift count) -> out
+private fn rice_flip value drift count -> out
   test = drift <<% 1
   test +%= count
   sar test test 63 64
   out = value ^ test
 
-private fn rice_update(state value drift bias count) -> out
+private fn rice_update state value drift bias count -> out
   error = state & 0xffffffff
   sar sign value 63 64
   error = error +% ((value ^ sign) -% sign) & 0xffffffff
@@ -69,7 +69,7 @@ arithmetic wrapping
 
 # Produce the codeword right-aligned and its full bit length, including the
 # zero prefix. Only publish it and the new context if it fits the sink.
-fn ffv1_rice_put(value bits state available) -> wire length next
+fn ffv1_rice_put value bits state available -> wire length next
   let k drift bias count
   k, drift, bias, count = rice_context(state, bits)?
   mapped = value - bias
@@ -94,7 +94,7 @@ arithmetic checked
 
 # Read the suffix in byte fragments. The caller has separately established
 # the exact bit limit even if the last byte also contains padding.
-private fn rice_suffix(src:bytes, start stop width) -> value
+private fn rice_suffix src:bytes start stop width -> value
   guard width <= stop -% start
   pos, left, acc = start, width, 0
   while left
@@ -109,7 +109,7 @@ private fn rice_suffix(src:bytes, start stop width) -> value
     left -%= n
   value = acc
 
-fn ffv1_rice_get(src:bytes, start stop bits state) -> value consumed next
+fn ffv1_rice_get src:bytes start stop bits state -> value consumed next
   let drift bias count
   k, drift, bias, count = rice_context(state, bits)?
   guard start <= stop
