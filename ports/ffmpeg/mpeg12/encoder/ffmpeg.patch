@@ -20,7 +20,7 @@
  enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
  enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
  enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
-+enabled libvive_mpeg12_encoder && { require libvive_mpeg12_encoder vive_mpeg12_encoder.h vive_mpeg12_encode_coeffs -lvive_mpeg12_encoder;
++enabled libvive_mpeg12_encoder && { require libvive_mpeg12_encoder vive_mpeg12_encoder.h vive_mpeg12_mb_header -lvive_mpeg12_encoder;
 +    avcodec_extralibs="$avcodec_extralibs libvive_mpeg12_encoder_extralibs"; }
  enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
                               { enabled gpl && ! enabled nonfree && die "ERROR: LibreSSL is incompatible with the gpl"; }
@@ -60,7 +60,7 @@
      int i;
  
      for (i = 0; i < 128; i++) {
-@@ -136,6 +146,7 @@
+@@ -136,9 +146,11 @@
              uni_ac_vlc_len[UNI_AC_ENC_INDEX(run, i)] = len;
          }
      }
@@ -68,23 +68,19 @@
  }
  
  #if CONFIG_MPEG1VIDEO_ENCODER || CONFIG_MPEG2VIDEO_ENCODER
-@@ -506,6 +517,7 @@
-     }
- }
- 
 +#if !CONFIG_LIBVIVE_MPEG12_ENCODER
- // RAL: Parameter added: f_or_b_code
- static void mpeg1_encode_motion(MPVEncContext *const s, int val, int f_or_b_code)
+ static void put_header(MPVEncContext *const s, uint32_t header)
  {
-@@ -657,6 +669,8 @@
-     /* end of block */
-     put_bits(&s->pb, table_vlc[112][1], table_vlc[112][0]);
+     align_put_bits(&s->pb);
+@@ -944,6 +956,8 @@
+         mpeg1_encode_mb_internal(s, block, motion_x, motion_y, 8, 0);
  }
-+
-+#endif
  
- static av_always_inline void mpeg1_encode_mb_internal(MPVEncContext *const s,
-                                                       const int16_t block[8][64],
++#endif
++
+ static av_cold void mpeg12_encode_init_static(void)
+ {
+     ff_rl_init_level_run(mpeg12_max_level, mpeg12_index_run,
 @@ -954,6 +968,11 @@
      ff_mpeg1_init_uni_ac_vlc(mpeg12_max_level, mpeg12_index_run,
                               ff_mpeg2_vlc_table, uni_mpeg2_ac_vlc_len);
@@ -97,11 +93,112 @@
      /* build unified dc encoding tables */
      for (int i = -255; i < 256; i++) {
          int adiff, index;
-@@ -1007,6 +1026,7 @@
+@@ -1007,8 +1026,12 @@
      for (int f_code = MAX_FCODE; f_code > 0; f_code--)
          for (int mv = -(8 << f_code); mv < (8 << f_code); mv++)
              fcode_tab[mv + MAX_MV] = f_code;
+-}
+-
++#endif
++}
++
++#if CONFIG_LIBVIVE_MPEG12_ENCODER
++#include "mpeg12_init_adapter.h"
++#else
+ static av_cold int find_frame_rate_index(AVCodecContext *avctx, MPEG12EncContext *mpeg12)
+ {
+     AVRational bestq = (AVRational) {0, 0};
+@@ -1236,6 +1259,8 @@
+ 
+     return 0;
+ }
++
++#endif
+ 
+ #define OFFSET(x) offsetof(MPEG12EncContext, x)
+ #define VE AV_OPT_FLAG_ENCODING_PARAM | AV_OPT_FLAG_VIDEO_PARAM
+--- a/libavcodec/mpeg12framerate.c
++++ b/libavcodec/mpeg12framerate.c
+@@ -16,6 +16,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "libavutil/rational.h"
+ 
+ #include "mpeg12.h"
+@@ -41,10 +42,28 @@
+     {    0,    0},
+ };
+ 
++#if CONFIG_LIBVIVE_MPEG12_ENCODER
++#define VIVE_MPEG12_RATES_ONLY 1
++#include "mpeg12_encoder_adapter.h"
++#endif
++
+ void ff_mpeg12_find_best_frame_rate(AVRational frame_rate,
+                                     int *code, int *ext_n, int *ext_d,
+                                     int nonstandard)
+ {
++#if CONFIG_LIBVIVE_MPEG12_ENCODER
++    uint64_t candidate, numerator, denominator;
++    int extended = ext_n && ext_d;
++    if (vive_mpeg12_relative_rate((const uint8_t *)ff_mpeg12_frame_rate_tab, sizeof(ff_mpeg12_frame_rate_tab),
++                                  frame_rate.num, frame_rate.den, extended, nonstandard, HAVE_BIGENDIAN,
++                                  &candidate, &numerator, &denominator)) {
++        *code = candidate;
++        if (extended) {
++            *ext_n = numerator;
++            *ext_d = denominator;
++        }
++    }
++#else
+     int mpeg2 = ext_n && ext_d;
+     int max_code = nonstandard ? 12 : 8;
+     int c, n, d, best_c, best_n, best_d;
+@@ -100,4 +119,5 @@
+         *ext_n = best_n - 1;
+         *ext_d = best_d - 1;
+     }
++#endif
+ }
+--- a/libavcodec/rl.c
++++ b/libavcodec/rl.c
+@@ -16,6 +16,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include <stdint.h>
+ #include <string.h>
+ 
+@@ -23,12 +24,21 @@
+ 
+ #include "rl.h"
+ 
++#if CONFIG_LIBVIVE_MPEG12_ENCODER
++#define VIVE_MPEG12_RATES_ONLY 1
++#include "mpeg12_encoder_adapter.h"
++#endif
++
+ av_cold void ff_rl_init_level_run(uint8_t max_level[MAX_LEVEL + 1],
+                                   uint8_t index_run[MAX_RUN + 1],
+                                   const uint8_t table_run[/* n */],
+                                   const uint8_t table_level[/* n*/],
+                                   int n)
+ {
++#if CONFIG_LIBVIVE_MPEG12_ENCODER
++    vive_ff_rl_index(max_level, MAX_LEVEL + 1, index_run, MAX_RUN + 1,
++                     table_run, n, table_level, n);
++#else
+     memset(index_run, n, MAX_RUN + 1);
+     for (int i = 0; i < n; i++) {
+         int run   = table_run[i];
+@@ -38,6 +48,7 @@
+         if (level > max_level[run])
+             max_level[run] = level;
+     }
 +#endif
  }
  
- static av_cold int find_frame_rate_index(AVCodecContext *avctx, MPEG12EncContext *mpeg12)
+ av_cold void ff_rl_init(RLTable *rl,

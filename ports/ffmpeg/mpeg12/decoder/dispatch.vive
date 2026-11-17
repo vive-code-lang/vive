@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG video packet start-code dispatch, slice admission and field lifecycle.
+import ../../h26x/startcode/scan.vive
+import ../../mpegvideo/picture.vive
+places: word
+arithmetic wrapping
+
+fn mpeg12_chunk data:bytes begin size last seen structure avmp width height strict -> next code command issue fatal encountered prepare
+  tail = size - begin
+  ff_start_code data[begin,tail] 0xffffffff used tag ?
+  pos = begin + used
+  op, why, fail, marked, prep = 0, 0, 0, seen, 0
+  if tag > 0x1ff return pos, tag, 1, 0, 0, marked, 0
+  if tag == 0x1b3
+    if last
+      why, fail = 1, strict
+    else
+      op = 2
+  else if tag == 0x100
+    if marked && structure == 3 return pos, tag, 0, 2, 0, marked, 0
+    marked = 1
+    if avmp return pos, tag, 0, 3, 0, marked, 0
+    if width == 0 || height == 0 || (width >> 63) || (height >> 63) return pos, tag, 0, 4, 1, marked, 0
+    prep = 1
+    if last == 0 || last == 0x101
+      op = 3
+    else
+      why, fail = 5, strict
+  else if tag == 0x1b5
+    ext = data[pos]? >> 4
+    if ext == 1
+      if last
+        why, fail = 6, strict
+      else
+        op = 4
+    else if ext == 2
+      op = 5
+    else if ext == 3
+      op = 6
+    else if ext == 7
+      op = 7
+    else if ext == 8
+      if last == 0x100
+        op = 8
+      else
+        why, fail = 7, strict
+  else if tag == 0x1b2
+    op = 9
+  else if tag == 0x1b8
+    if last
+      why, fail = 8, strict
+    else
+      op = 10
+  else if tag >= 0x101 && tag <= 0x1af && last
+    op = 11
+  return pos, tag, op, why, fail, marked, prep
+
+fn mpeg12_slice_y code byte mb_height structure mpeg1 -> row
+  y = code - 0x101
+  if mpeg1 == 0 && mb_height > 175
+    y += (byte & 0xe0) << 2
+  return (y << (structure != 3)) + (structure == 2)
+
+fn mpeg12_slice_admit state:mutbytes code byte size first_header mpeg1 mpeg2 -> row warnings status
+  read state[0] u64le(seq, prog, layout, pred, first, edge, height, synced)
+  read state[64] u64le(picture, closed, previous, future, show_all, discard, initialized, top, bottom)
+  flags, result = 0, 0
+  if first_header
+    if seq && prog == 0
+      prog, flags = 1, 1
+    if layout == 0 || (prog && layout != 3)
+      flags |= 2
+      layout = 3
+    if seq && pred == 0
+      flags |= 4
+    if layout == 3
+      first, edge = 0, height << 4
+    else
+      first ^= 1
+      edge = height << 3
+      flags |= 8
+  y = mpeg12_slice_y(code, byte, height, layout, mpeg1)?
+  if size < 2
+    result = 2
+    goto publish
+  if y >= height
+    result = 3
+    goto publish
+  if previous == 0 && picture == 3 && closed == 0
+    result = 4
+    goto publish
+  if picture == 1 || show_all
+    synced = 1
+  if future == 0 && picture == 2 && synced == 0
+    result = 5
+    goto publish
+  if mpv_skip_picture(discard, picture)?
+    result = 6
+    goto publish
+  if initialized == 0
+    goto publish
+  sign = 0x8000000000000000
+  if mpeg2 && ((y ^ sign) < (top ^ sign) || (y ^ sign) >= ((height - bottom) ^ sign))
+    goto publish
+  result = 1
+  if picture == 0
+    result = 7
+  publish:
+  write state[0] u64le(prog, layout, first, edge, synced)
+  return y, flags, result
+
+# FFmpeg's field/frame buffers and external codec callbacks consume this
+# decision. The input bound excludes chunked input by definition.
+fn mpeg12_field_plan width height size chunks first structure repeats seq top progressive -> phase repetitions
+  if chunks == 0 && width * height * 11 / 528 > size return 0, 0
+  if first == 0 && structure != 3 return 2, 0
+  count = 0
+  if repeats
+    if seq
+      count = 2 + 2 * (top != 0)
+    else if progressive
+      count = 1
+  return 1, count

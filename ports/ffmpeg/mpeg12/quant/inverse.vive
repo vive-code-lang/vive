@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg libavcodec/mpegvideo_unquantize.c, Fabrice Bellard and Michael Niedermayer.
+import ../qscale.vive
 places: word
 arithmetic wrapping
 
@@ -22,9 +23,7 @@ private fn scale_dc block:mutbytes scale big
 fn mpv_inverse_quant block:mutbytes order matrix:bytes count qscale dc intra mpeg2 nonlinear mismatch big
   scale = qscale
   if mpeg2
-    scale = qscale << 1
-    if nonlinear
-      scale = ((8 + (qscale & 7)) << (qscale >> 3)) - 8
+    scale = mpeg12_qscale(qscale, nonlinear)?
   first = 0
   parity = 1
   if intra

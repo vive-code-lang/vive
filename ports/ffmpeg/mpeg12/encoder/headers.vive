@@ -1,0 +1,260 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/mpeg12enc.c, Fabrice Bellard and Michael Niedermayer.
+import ../../bitstream/msb_write.vive
+import ../../avutil/time/time.vive
+import ../../avutil/timecode/timecode.vive
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+table svcd_scan_offset u8
+  0x10 0x0e 0x00 0x80 0x81 0x00 0x80 0x81 0xff 0xff 0xff 0xff 0xff 0xff
+end
+
+private fn start_code dst:mutbytes edit at edit cache edit free edit overflow, word_bits code
+  align = free & 7
+  ff_msb_put .. align 0 ?
+  ff_msb_put .. 32 code ?
+
+private ambient signed_as_f32 f32.from_i64
+
+# The MPEG-1 table stores binary32 ratios. FFmpeg's compound subtraction
+# therefore rounds in binary32 before converting the difference back to i64.
+private fn float_aspect_error target bits -> error
+  let wanted ratio unit reciprocal difference:f32
+  let wide:f64
+  invoke signed_as_f32 target wanted ?
+  fp.from_bits ratio bits ?
+  fp.from_bits unit 0x4f800000 ?
+  reciprocal = ambient_f32_div(unit, ratio)?
+  difference = ambient_f32_sub(wanted, reciprocal)?
+  wide = ambient_f64_from_f32(difference)?
+  return ambient_f64_trunc_i64(wide)?
+
+private fn aspect_code floats ratios:bytes numerator denominator width height mpeg2 big -> selected
+  target = 0x100000000
+  if numerator != 0 && denominator != 0
+    target, _ = signed_divmod(numerator << 32, denominator)?
+  best, pick = 0x7fffffffffffffff, 1
+  for i in 1..15
+    error = 0
+    if mpeg2 == 0 || i == 1
+      bits = floats.u32(big)[i << 2]?
+      error = float_aspect_error(target, bits)?
+    else
+      n = ratios.u32(big)[i << 3]?
+      d = ratios.u32(big)[(i << 3) + 4]?
+      scaled = ((n << 32) * height / width) / d
+      error = target - scaled
+    if error >> 63
+      error = 0 - error
+    if error <= best + 2
+      best, pick = error, i
+  return pick
+
+private fn quant_matrix dst:mutbytes matrix scan:bytes edit at edit cache edit free edit overflow, word_bits big
+  exists = matrix.len != 0
+  ff_msb_put .. 1 exists ?
+  if exists
+    for i in 0..64
+      j = scan[i]?
+      q = matrix.u16(big)[j << 1]?
+      ff_msb_put .. 8 q ?
+
+fn mpeg12_write_sequence dst:mutbytes state floats ratios intra_matrix inter_matrix scan:bytes initial remaining word_bits big -> used bitbuf left failures gop
+  read state[0] u64le(key, mpeg2, width, height, sar_n, sar_d, rate_index, rate_n)
+  read state[64] u64le(rate_d, max_rate, buffer_size, bitrate, mbw, mbh, motion_range, profile)
+  read state[128] u64le(level, progressive, chroma, low_delay, ext_n, ext_d, video_format, display)
+  read state[192] u64le(pan_w, pan_h, primaries, transfer, colorspace, closed, intra_only, drop_frame)
+  read state[256] u64le(number, time_start, prior_gop)
+  at, cache, free, overflow = 0, initial, remaining, 0
+  if key == 0 return at, cache, free, overflow, prior_gop
+  start_code .. 0x1b3 ?
+  w, h = width & 0xfff, height & 0xfff
+  ff_msb_put .. 12 w ?
+  ff_msb_put .. 12 h ?
+  aspect = aspect_code(floats, ratios, sar_n, sar_d, width, height, mpeg2, big)?
+  ff_msb_put .. 4 aspect ?
+  ff_msb_put .. 4 rate_index ?
+  coded_rate = 0x3ffff
+  if max_rate
+    coded_rate, _ = signed_divmod(max_rate + 399, 400)?
+    coded_rate &= 0xffffffff
+    if mpeg2 == 0
+      coded_rate = min(coded_rate, 0x3ffff)
+  vbv = buffer_size
+  if vbv == 0
+    units = av_rescale_rnd(bitrate, 20, 575964, 0)?
+    vbv = (units << 13) & 0xffffffff
+  vbv = ((vbv + 16383) & 0xffffffff) >> 14
+  rate_lo, vbv_lo = coded_rate & 0x3ffff, vbv & 1023
+  ff_msb_put .. 18 rate_lo ?
+  ff_msb_put .. 1 1 ?
+  ff_msb_put .. 10 vbv_lo ?
+  blocks = mbw * mbh
+  constrained = width <= 768 && height <= 576 && blocks <= 396 && blocks * rate_n <= 9900 * rate_d && rate_n <= 30 * rate_d && motion_range != 0 && motion_range < 128 && vbv <= 20 && coded_rate <= 4640 && mpeg2 == 0
+  ff_msb_put .. 1 constrained ?
+  quant_matrix(dst, intra_matrix, scan, edit at, edit cache, edit free, edit overflow, word_bits, big)?
+  quant_matrix(dst, inter_matrix, scan, edit at, edit cache, edit free, edit overflow, word_bits, big)?
+  if mpeg2
+    start_code .. 0x1b5 ?
+    ff_msb_put .. 4 1 ?
+    escape = profile == 0
+    ff_msb_put .. 1 escape ?
+    ff_msb_put .. 3 profile ?
+    ff_msb_put .. 4 level ?
+    ff_msb_put .. 1 progressive ?
+    ff_msb_put .. 2 chroma ?
+    w, h = width >> 12, height >> 12
+    ff_msb_put .. 2 w ?
+    ff_msb_put .. 2 h ?
+    rate_hi, vbv_hi = coded_rate >> 18, vbv >> 10
+    ff_msb_put .. 12 rate_hi ?
+    ff_msb_put .. 1 1 ?
+    ff_msb_put .. 8 vbv_hi ?
+    ff_msb_put .. 1 low_delay ?
+    n, d = ext_n - 1, ext_d - 1
+    ff_msb_put .. 2 n ?
+    ff_msb_put .. 5 d ?
+    dw, dh = width, height
+    if pan_w != 0 && pan_h != 0
+      dw, dh = sar(pan_w, 4, 32), sar(pan_h, 4, 32)
+    needs_display = dw != width || dh != height || primaries != 2 || transfer != 2 || colorspace != 2 || video_format != 5
+    if display == 1 || (display == 0xffffffffffffffff && needs_display)
+      start_code .. 0x1b5 ?
+      ff_msb_put .. 4 2 ?
+      ff_msb_put .. 3 video_format ?
+      ff_msb_put .. 1 1 ?
+      ff_msb_put .. 8 primaries ?
+      ff_msb_put .. 8 transfer ?
+      ff_msb_put .. 8 colorspace ?
+      ff_msb_put .. 14 dw ?
+      ff_msb_put .. 1 1 ?
+      ff_msb_put .. 14 dh ?
+      ff_msb_put .. 3 0 ?
+  start_code .. 0x1b8 ?
+  ff_msb_put .. 1 drop_frame ?
+  fps = (rate_n + rate_d / 2) / rate_d
+  time = number + time_start
+  if drop_frame
+    time = tc_adjust(sext(time, 32), fps)?
+  hh, mm, ss, ff = (time / (3600 * fps)) % 24, (time / (60 * fps)) % 60, (time / fps) % 60, time % fps
+  ff_msb_put .. 5 hh ?
+  ff_msb_put .. 6 mm ?
+  ff_msb_put .. 1 1 ?
+  ff_msb_put .. 6 ss ?
+  ff_msb_put .. 6 ff ?
+  closed_gop = closed != 0 || intra_only != 0 || number == 0
+  ff_msb_put .. 1 closed_gop ?
+  ff_msb_put .. 1 0 ?
+  return at, cache, free, overflow, number
+
+private fn slice_header dst:mutbytes edit at edit cache edit free edit overflow, word_bits mpeg2 height y quant
+  code = 0x101 + y
+  extended = mpeg2 && height > 2800
+  if extended
+    code = 0x101 + (y & 127)
+  start_code .. code ?
+  if extended
+    high = y >> 7
+    ff_msb_put .. 3 high ?
+  ff_msb_put .. 5 quant ?
+  ff_msb_put .. 1 0 ?
+
+fn mpeg12_write_slice dst:mutbytes initial remaining word_bits mpeg2 height y quant -> used bitbuf left failures
+  at, cache, free, overflow = 0, initial, remaining, 0
+  slice_header .. ?
+  return at, cache, free, overflow
+
+fn mpeg12_write_picture dst:mutbytes state captions:bytes initial remaining word_bits byte_base -> used bitbuf left failures vbv frame_pred progressive_frame invalid_cc
+  read state[0] u64le(number, gop, picture, mpeg2, forward, backward, precision, structure)
+  read state[64] u64le(progressive, top, conceal, qtype, intra_vlc, alternate, repeat_field, chroma)
+  read state[128] u64le(svcd, stereo, has_cc, height, quant, old_progressive_frame)
+  at, cache, free, overflow = 0, initial, remaining, 0
+  start_code .. 0x100 ?
+  temporal = (number - gop) & 0x3ff
+  ff_msb_put .. 10 temporal ?
+  ff_msb_put .. 3 picture ?
+  vbv_at = byte_base + at + ((word_bits - free) >> 3)
+  ff_msb_put .. 16 65535 ?
+  predictive = picture == 2 || picture == 3
+  if predictive
+    prefix = forward
+    if mpeg2
+      prefix = 7
+    ff_msb_put .. 4 prefix ?
+  if picture == 3
+    prefix = backward
+    if mpeg2
+      prefix = 7
+    ff_msb_put .. 4 prefix ?
+  ff_msb_put .. 1 0 ?
+  pred, picture_progressive = 1, old_progressive_frame
+  if mpeg2
+    start_code .. 0x1b5 ?
+    ff_msb_put .. 4 8 ?
+    f, b = 255, 255
+    if predictive
+      f = forward * 17
+    if picture == 3
+      b = backward * 17
+    ff_msb_put .. 8 f ?
+    ff_msb_put .. 8 b ?
+    ff_msb_put .. 2 precision ?
+    ff_msb_put .. 2 structure ?
+    first = top && progressive == 0
+    ff_msb_put .. 1 first ?
+    pred, picture_progressive = progressive, progressive
+    ff_msb_put .. 1 pred ?
+    ff_msb_put .. 1 conceal ?
+    ff_msb_put .. 1 qtype ?
+    ff_msb_put .. 1 intra_vlc ?
+    ff_msb_put .. 1 alternate ?
+    ff_msb_put .. 1 repeat_field ?
+    chroma_type = chroma == 1 && progressive != 0
+    ff_msb_put .. 1 chroma_type ?
+    ff_msb_put .. 1 progressive ?
+    ff_msb_put .. 1 0 ?
+  if svcd
+    start_code .. 0x1b2 ?
+    for i in 0..14
+      value = svcd_scan_offset[i]?
+      ff_msb_put .. 8 value ?
+  stereo_type = 0
+  if stereo == 0
+    stereo_type = 8
+  else if stereo == 1
+    stereo_type = 3
+  else if stereo == 2
+    stereo_type = 4
+  else if stereo == 5
+    stereo_type = 35
+  if stereo_type
+    start_code .. 0x1b2 ?
+    ff_msb_put .. 32 0x4a503344 ?
+    ff_msb_put .. 8 3 ?
+    signal = 128 | stereo_type
+    ff_msb_put .. 8 signal ?
+    ff_msb_put .. 16 0x04ff ?
+  warning = 0
+  if has_cc
+    size = captions.len
+    divmod groups rest size 3 ?
+    if size <= 93 && rest == 0
+      start_code .. 0x1b2 ?
+      ff_msb_put .. 32 0x47413934 ?
+      ff_msb_put .. 8 3 ?
+      flags = 64 | groups
+      ff_msb_put .. 8 flags ?
+      ff_msb_put .. 8 255 ?
+      for i in 0..size
+        value = captions[i]?
+        ff_msb_put .. 8 value ?
+      ff_msb_put .. 8 255 ?
+    else
+      warning = 1
+  y = 0
+  slice_header .. ?
+  return at, cache, free, overflow, vbv_at, pred, picture_progressive, warning
