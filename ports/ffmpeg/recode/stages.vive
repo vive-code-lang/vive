@@ -43,12 +43,10 @@ fn rec_decoder_flush(take d:Decoder) -> drain ! d, why:word
 
 fn rec_draining_frame(edit drain, take shell:FrameShell) -> decoded:RecodePicture ! shell, why:word
   let d:Decoder
-  unpack(drain, d)
-  if try rec_decode_frame(d, shell, decoded, why)
-    pack(drain, d)
-    return
-  pack(drain, d)
-  fail
+  with edit drain as d
+    if try rec_decode_frame(d, shell, decoded, why)
+      return
+    fail
 
 fn rec_close_draining(take drain)
   let d:Decoder

@@ -117,12 +117,10 @@ fn release_sent(take sent:SentPacket) -> empty ! empty
 
 fn decoder_flush(edit decoder) ! why:word
   let h
-  unpack(decoder, h)
-  if try invoke raw_flush(h, why)
-    pack(decoder, h)
-    return
-  pack(decoder, h)
-  fail
+  with edit decoder as h
+    if try invoke raw_flush(h, why)
+      return
+    fail
 
 fn frame_receive(edit decoder, take empty:EmptyFrame) -> frame:Frame ! empty, why:word
   let d f
@@ -202,12 +200,10 @@ fn rec_select_decoder(edit input) -> stream, decoder
 
 fn rec_read_packet(edit input, take empty) -> packet, index ! empty, why:word
   let inner:Input
-  unpack(input, inner)
-  if try packet_read(inner, ..)
-    pack(input, inner)
-    return
-  pack(input, inner)
-  fail
+  with edit input as inner
+    if try packet_read(inner, ..)
+      return
+    fail
 
 fn rec_encoder(edit input, stream) -> encoder:Mpeg4Encoder
   let handle, access:RecodeAccess
@@ -224,15 +220,13 @@ fn rec_encoder(edit input, stream) -> encoder:Mpeg4Encoder
 
 fn rec_decode_frame(edit decoder, take shell:FrameShell) -> picture:RecodePicture ! shell, why:word
   let d, access:RecodeAccess
-  unpack(decoder, d)
-  pack(access)
-  if try rec_gate_receive(..)
+  with edit decoder as d
+    pack(access)
+    if try rec_gate_receive(..)
+      unpack(access)
+      return
     unpack(access)
-    pack(decoder, d)
-    return
-  unpack(access)
-  pack(decoder, d)
-  fail
+    fail
 
 private foreign trusted nounwind proc par_raw_ready c vp_dec_ready in job:word input:word stream:word ok = err =
 private foreign trusted nounwind proc par_raw_source c vp_enc_source in job:word input?:word stream?:word ok = input stream err =

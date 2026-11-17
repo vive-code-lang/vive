@@ -32,12 +32,11 @@ private fn qth_put(take vacant:QtreVacant, take held, take empty)
 
 private fn qth_reference(take empty, edit picture) -> fresh:QtrePrevious ! empty, why:word
   let e
-  unpack(empty, e)
-  if try invoke raw_ref(e, picture, why)
-    pack(fresh, e)
-    return
-  pack(empty, e)
-  fail
+  with move empty as e
+    if try invoke raw_ref(e, picture, why)
+      pack(fresh, e)
+      return
+    fail
 
 private fn qth_clear(take held) -> empty ! empty
   let p e
