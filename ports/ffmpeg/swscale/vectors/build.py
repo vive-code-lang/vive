@@ -16,6 +16,7 @@ def library(out, native, cc, runtime):
         copyfile(HERE / name, out / name)
     math = HERE / "math.vive"
     default = HERE / "default.vive"
+    conversion = runtime.parent / "std/native/float_to_int.vive"
     return archive_exports(out, native, runtime, cc, "vive_swscale_vectors.h", "libvive_swscale_vectors.a",
-                           [(math, MATH, (math,)), (default, ("swv_default",), (default, math))],
-                           flags=("-ffp-contract=off",))
+                           [(math, MATH, (math,conversion)), (default, ("swv_default",), (default,math,conversion))],
+                           flags=("-ffp-contract=off",), asm_modules={math: (conversion,), default: (conversion,)})

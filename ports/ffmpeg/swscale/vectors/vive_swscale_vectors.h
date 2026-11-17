@@ -16,8 +16,8 @@ bool vive_swv_without_nan(const uint8_t *, size_t, uint64_t);
 bool vive_swv_plot(const uint8_t *, size_t, uint64_t);
 bool vive_swv_default(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
 
-bool ff_vive_swv_int32(uint64_t, uint64_t *);
-bool ff_vive_swv_plot_entry(uint64_t, uint64_t);
+bool ff_vive_swv_plot_value(uint64_t);
+bool ff_vive_swv_plot_mark(uint64_t);
 bool ff_vive_swv_new(uint64_t, uint64_t, uint64_t *);
 bool ff_vive_swv_length(uint64_t, uint64_t *);
 bool ff_vive_swv_blur(uint64_t, uint64_t *);

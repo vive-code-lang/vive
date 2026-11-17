@@ -18,17 +18,16 @@ static bool swv_contracts(void)
     return difference == -0x1p-54;
 }
 
-bool ff_vive_swv_int32(uint64_t bits, uint64_t *out)
+bool ff_vive_swv_plot_value(uint64_t bits)
 {
-    *out = (int64_t)(int)av_int2double(bits);
+    av_log(NULL, AV_LOG_DEBUG, "%1.3f ", av_int2double(bits));
     return true;
 }
 
-bool ff_vive_swv_plot_entry(uint64_t bits, uint64_t columns)
+bool ff_vive_swv_plot_mark(uint64_t bar)
 {
-    av_log(NULL, AV_LOG_DEBUG, "%1.3f ", av_int2double(bits));
-    for (int i = (int)columns; i > 0; i--) av_log(NULL, AV_LOG_DEBUG, " ");
-    av_log(NULL, AV_LOG_DEBUG, "|\n");
+    if (bar) av_log(NULL, AV_LOG_DEBUG, "|\n");
+    else av_log(NULL, AV_LOG_DEBUG, " ");
     return true;
 }
 
