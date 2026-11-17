@@ -9,9 +9,11 @@ import shlex
 import struct
 import subprocess
 import tempfile
+import sys
 
-from check import mutate, page, run, split, success
-from registered_build import CORE, EXPORTS, HERE, library
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from ogg.check import mutate, page, run, split, success
+from ogg.registered_build import CALLBACKS, CORE, HERE, library
 
 NONE = 2**64 - 1
 
@@ -116,8 +118,8 @@ def preskip_mutant(out, checked, native, cc, runtime):
     if not opus.exists():
         opus.symlink_to(HERE.parent / "opus", target_is_directory=True)
     orig = (HERE / "registered.vive").read_text()
-    assert orig.count("sub cursor anchor pre") == 1
-    source.write_text(orig.replace("sub cursor anchor pre", "add cursor anchor pre"))
+    assert orig.count("cursor = anchor - pre") == 1
+    source.write_text(orig.replace("cursor = anchor - pre", "cursor = anchor + pre"))
     archive = library(out / "link", native, cc, runtime, source)
     make = success(["make", "-snW", "libavformat/libavformat.a", "-C", checked, "V=1", "ffprobe_g"])
     recipe, = [shlex.split(line) for line in make.decode().splitlines() if " -o ffprobe_g " in line]
@@ -129,13 +131,13 @@ def preskip_mutant(out, checked, native, cc, runtime):
 
 
 def qualify(stock, checked, mutant=None, restored=None):
-    refs = ["vive_" + entry for entry in EXPORTS]
+    refs = ["vive_" + entry for entry in CALLBACKS]
     instrumentation = {}
     for role, tree, expected in (("stock", stock, []), ("checked", checked, refs)):
         banner = success([tree / "ffprobe", "-version"]).decode().splitlines()[0]
         assert banner.startswith("ffprobe version 8.1.1 "), banner
         imports = success(["nm", "-u", tree / "libavformat/oggparseopus.o"]).decode().splitlines()
-        assert sorted(line.split()[-1] for line in imports if "vive_" in line) == sorted(expected)
+        assert sorted(line.split()[-1].lstrip("_") for line in imports if line.split() and line.split()[-1].lstrip("_").startswith("vive_")) == sorted(expected)
         instrumentation[role] = {"asan": any("__asan_init" in line for line in imports),
                                  "ubsan": any("__ubsan_handle" in line for line in imports)}
     rows = []

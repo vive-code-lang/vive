@@ -12,9 +12,11 @@ sys.path.insert(0, str(HERE.parent))
 sys.path.insert(0, str(HERE.parent / "upstream"))
 from build import prepare
 from native_exports import export_sources
+from avutil.local_exports import archive_exports
 from ogg.codecs.registration import write_registration
 
 EXPORTS = ("ogg_opus_ident", "ogg_opus_header", "ogg_opus_kind", "ogg_opus_anchor", "ogg_opus_clock")
+CALLBACKS = ("ogg_opus_read_header", "ogg_opus_read_packet")
 LACING = ("ogg_lace_table", "ogg_lace_span")
 BASE = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug",
         "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe", "--enable-protocol=file,pipe",
@@ -28,8 +30,12 @@ def library(link, native, cc, runtime=None, source=None, sanitize=False):
     include = link / "include"
     include.mkdir(parents=True, exist_ok=True)
     write_registration(native, HERE / "codecs/registration.vive", include, ("opus",))
-    return archive_library(link, native, cc, runtime, source or HERE / "registered.vive", sanitize,
-                           "oggopus", EXPORTS, ("ogg_opus_registered.h", "ogg_opus_adapter.h"))
+    for name in ("ogg_opus_registered.h", "ogg_opus_adapter.h"):
+        shutil.copyfile(HERE / name, include / name)
+    checked = source or HERE / "registered.vive"
+    return archive_exports(link, native, runtime or CORE / "runtime", cc, "include/ogg_opus_registered.h",
+                           "libvive_oggopus.a", [(checked, (*EXPORTS, *CALLBACKS), (checked,))],
+                           SANITIZERS if sanitize else ())
 
 
 def lacing_library(link, native, cc, runtime=None, source=None, sanitize=False):
@@ -79,7 +85,7 @@ def build(out, archive, mode, native, cc, jobs, source=None, runtime=None, sanit
         (src / "libavformat/oggparseopus.c").touch()
         if lacing:
             (src / "libavformat/oggdec.c").touch()
-        flags += ["--enable-version3", "--enable-libvive-oggopus"]
+        flags += ["--enable-libvive-oggopus"]
         cflags.append("-I" + str(link / "include"))
         ldflags.append("-L" + str(link))
     if cflags:
