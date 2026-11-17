@@ -1,0 +1,80 @@
+--- a/configure
++++ b/configure
+@@ -280,4 +280,5 @@
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
++  --enable-libvive-subboost use checked subwoofer boost filter [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
+   --enable-libssh          enable SFTP protocol via libssh [no]
+@@ -2087,4 +2088,5 @@
+     libsoxr
+     libspeex
++    libvive_subboost
+     libsrt
+     libssh
+@@ -7374,4 +7376,5 @@
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
+ enabled libspeex          && require_pkg_config libspeex speex speex/speex.h speex_decoder_init
++enabled libvive_subboost && require_headers "vive_subboost/subboost.h"
+ enabled libsrt            && require_pkg_config libsrt "srt >= 1.3.0" srt/srt.h srt_socket
+ enabled libsvtav1         && require_pkg_config libsvtav1 "SvtAv1Enc >= 0.9.0" EbSvtAv1Enc.h svt_av1_enc_init_handle
+--- a/libavfilter/af_asubboost.c
++++ b/libavfilter/af_asubboost.c
+@@ -37,6 +37,10 @@
+     double slope;
+ 
++#if CONFIG_LIBVIVE_SUBBOOST
++    uint8_t coefficients[32];
++#else
+     double a0, a1, a2;
+     double b0, b1, b2;
++#endif
+ 
+     char *ch_layout_str;
+@@ -50,4 +54,7 @@
+ } ASubBoostContext;
+ 
++#if CONFIG_LIBVIVE_SUBBOOST
++#include <vive_subboost/subboost_adapter.h>
++#else
+ static int get_coeffs(AVFilterContext *ctx)
+ {
+@@ -190,4 +197,6 @@
+ }
+ 
++#endif
++
+ static av_cold void uninit(AVFilterContext *ctx)
+ {
+@@ -200,4 +209,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_SUBBOOST
+ static int process_command(AVFilterContext *ctx, const char *cmd, const char *args,
+                            char *res, int res_len, int flags)
+@@ -211,4 +221,6 @@
+     return get_coeffs(ctx);
+ }
++
++#endif
+ 
+ #define OFFSET(x) offsetof(ASubBoostContext, x)
+--- a/libavfilter/Makefile
++++ b/libavfilter/Makefile
+@@ -112,4 +112,10 @@
+ OBJS-$(CONFIG_ASTATS_FILTER)                 += af_astats.o
+ OBJS-$(CONFIG_ASTREAMSELECT_FILTER)          += f_streamselect.o framesync.o
++ifeq ($(CONFIG_LIBVIVE_SUBBOOST),yes)
++OBJS-$(CONFIG_ASUBBOOST_FILTER) += vive_subboost_coefficients.o vive_subboost_samples.o vive_subboost_setup.o vive_subboost_command.o vive_subboost_slice.o vive_subboost_frame.o
++$(SUBDIR)vive_subboost_%.o: CPPFLAGS += -DVIVE_SUBBOOST_WORKER='"vive_subboost/subboost_$*.c"'
++$(SUBDIR)vive_subboost_%.o: $(SRC_PATH)/libavfilter/vive_subboost_worker.c
++	$(COMPILE_C)
++endif
+ OBJS-$(CONFIG_ASUBBOOST_FILTER)              += af_asubboost.o
+ OBJS-$(CONFIG_ASUBCUT_FILTER)                += af_asupercut.o
+--- /dev/null
++++ b/libavfilter/vive_subboost_worker.c
+@@ -0,0 +1,3 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <vive_subboost/subboost.h>
++#include VIVE_SUBBOOST_WORKER

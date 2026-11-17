@@ -1,0 +1,52 @@
+--- a/configure
++++ b/configure
+@@ -342,6 +342,7 @@
+   --disable-sdl2           disable sdl2 [autodetect]
+   --disable-securetransport disable Secure Transport, needed for TLS support
+                            on OSX if openssl and gnutls are not used [autodetect]
++  --enable-libvive-url-tls use checked TLS and DTLS transport policy [no]
+   --enable-vapoursynth     enable VapourSynth demuxer [no]
+   --enable-whisper         enable whisper filter [no]
+   --disable-xlib           disable xlib [autodetect]
+@@ -2115,6 +2116,7 @@
+     mediacodec
+     ohcodec
+     openal
++    libvive_url_tls
+     opengl
+     openssl
+     pocketsphinx
+@@ -7467,6 +7469,8 @@
+                                die "ERROR: openal not found"; } &&
+                              { test_cpp_condition "AL/al.h" "defined(AL_VERSION_1_1)" ||
+                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
++enabled libvive_url_tls && { require libvive_url_tls vive_url_tls.h vive_url_tls_http_proxy -lvive_url_tls;
++                                 avformat_extralibs="$avformat_extralibs libvive_url_tls_extralibs"; }
+ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
+                                check_lib opencl OpenCL/cl.h clEnqueueNDRangeKernel "-framework OpenCL" ||
+                                check_lib opencl CL/cl.h clEnqueueNDRangeKernel -lOpenCL ||
+--- a/libavformat/tls.c
++++ b/libavformat/tls.c
+@@ -20,6 +20,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "avformat.h"
+ #include "internal.h"
+ #include "network.h"
+@@ -31,6 +32,9 @@
+ #include "libavutil/mem.h"
+ #include "libavutil/parseutils.h"
+ 
++#if CONFIG_LIBVIVE_URL_TLS
++#include <tls_transport.h>
++#else
+ int ff_tls_open_underlying(TLSShared *c, URLContext *parent, const char *uri, AVDictionary **options)
+ {
+     int port;
+@@ -151,3 +155,4 @@
+     av_dict_free(&opts);
+     return ret;
+ }
++#endif

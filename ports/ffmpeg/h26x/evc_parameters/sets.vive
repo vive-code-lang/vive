@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import bits.vive
+import sps.vive
+import pps.vive
+places: word
+arithmetic wrapping
+
+extern c reserve job picture -> ok = ff_vive_evcps_reserve
+extern c discard job = ff_vive_evcps_discard
+extern c release job picture id = ff_vive_evcps_release
+extern c install job picture id = ff_vive_evcps_install
+
+fn evc_ps_capacity picture -> slots
+  return if picture == 0 then 16 else 64
+
+# Parse into a fresh record. A failed replacement leaves the old slot intact.
+fn evc_ps_read src:bytes edit pos, cap job picture -> next status
+  id = evc_short(src, edit pos, cap)?
+  slots = evc_ps_capacity(picture)?
+  if id >= slots
+    return pos, 1
+  created = reserve(job, picture)?
+  if created == 0
+    return pos, 2
+  if picture == 0
+    ok = evc_sps_fields(src, edit pos, cap, job, id)?
+  else
+    ok = evc_pps_fields(src, edit pos, cap, job, id)?
+  if ok == 0
+    discard job ?
+    return pos, 1
+  release job picture id ?
+  install job picture id ?
+  return pos, 0
+
+fn evc_ps_close job
+  picture = 0
+  while picture < 2
+    count = evc_ps_capacity(picture)?
+    id = 0
+    while id < count
+      release job picture id ?
+      id += 1
+    picture += 1

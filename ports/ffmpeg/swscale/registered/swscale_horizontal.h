@@ -1,29 +1,74 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include <vive_swscale.h>
+#include <swscale_horizontal_dispatch.h>
+
+/* Libswscale can invoke a byte-row callback without a context. The source
+ * then contains the filter's addressed tap windows. A configured filter has
+ * an explicit source width, with zero coefficients beyond its right edge. */
+static size_t vive_hscale_source(const SwsInternal *c, const int32_t *pos, int samples, int taps)
+{
+    if (c) {
+        if (pos == c->hChrFilterPos) return c->chrSrcW;
+        if (pos == c->hLumFilterPos) return c->opts.src_w;
+    }
+    size_t end = 0;
+    for (int x = 0; x < samples; x++)
+        end = FFMAX(end, (size_t)pos[x] + taps);
+    return end;
+}
 
 static void vive_hscale(SwsInternal *c, int16_t *dst, int w, const uint8_t *src,
-                        const int16_t *filter, const int32_t *pos, int taps, int src_w)
+                        const int16_t *filter, const int32_t *pos, int taps, int bytes, int result,
+                        enum ViveHorizontalProfile profile)
 {
-    const AVPixFmtDescriptor *fmt = av_pix_fmt_desc_get(c->opts.src_format);
-    int bytes = c->srcBpc == 8 ? 1 : 2;
-    int result = c->dstBpc <= 14 ? 15 : 19;
-    av_assert0(vive_sws_horizontal(src, (size_t)src_w * bytes,
-                                  (const uint8_t *)filter, (size_t)w * taps * sizeof(*filter),
-                                  (const uint8_t *)pos, (size_t)w * sizeof(*pos),
-                                  (uint8_t *)dst, (size_t)w * (result == 15 ? 2 : 4),
-                                  w, taps, bytes, result, fmt->comp[0].depth,
-                                  isAnyRGB(c->opts.src_format) || c->opts.src_format == AV_PIX_FMT_PAL8,
-                                  !!(fmt->flags & AV_PIX_FMT_FLAG_FLOAT), AV_HAVE_BIGENDIAN));
+    int depth = 8, rgb = 0, floating = 0, group = 1, encoding = 0, saturate = 0;
+    if (bytes == 2) {
+        const AVPixFmtDescriptor *fmt = av_pix_fmt_desc_get(c->opts.src_format);
+        depth = fmt->comp[0].depth;
+        rgb = isAnyRGB(c->opts.src_format) || c->opts.src_format == AV_PIX_FMT_PAL8;
+        floating = !!(fmt->flags & AV_PIX_FMT_FLAG_FLOAT);
+    }
+    if (profile == VIVE_HORIZONTAL_NEON) {
+        group = taps == 4 ? 1 : 4;
+        saturate = bytes == 1 && result == 15;
+    } else if (profile == VIVE_HORIZONTAL_SSE || profile == VIVE_HORIZONTAL_AVX2) {
+        group = profile == VIVE_HORIZONTAL_AVX2 || taps == 4 || taps == 8 ? 4 : 2;
+        if (bytes == 2)
+            encoding = c->srcBpc == 16 && !(rgb && depth < 16) ? 2 : 1;
+        saturate = result == 15;
+    }
+    int samples = FFALIGN(w, group);
+    int gather_tail = profile == VIVE_HORIZONTAL_AVX2 && taps > 4 && samples > w;
+    size_t source_size = vive_hscale_source(c, pos, samples, taps) * bytes + (gather_tail ? 16 : 0);
+    av_assert0(vive_sws_horizontal(src, source_size,
+                                  (const uint8_t *)filter, (size_t)samples * taps * sizeof(*filter),
+                                  (const uint8_t *)pos, (size_t)samples * sizeof(*pos),
+                                  (uint8_t *)dst, (size_t)samples * (result == 15 ? 2 : 4),
+                                  samples, taps, bytes, result, depth, rgb, floating, AV_HAVE_BIGENDIAN,
+                                  encoding, saturate, gather_tail ? w : samples));
 }
 
-static void vive_hscale_luma(SwsInternal *c, int16_t *dst, int w, const uint8_t *src,
-                             const int16_t *filter, const int32_t *pos, int taps)
-{
-    vive_hscale(c, dst, w, src, filter, pos, taps, c->opts.src_w);
-}
+#define VIVE_HSCALE(tag, bytes, bits, profile) \
+static void tag##_##bytes##_##bits(SwsInternal *c, int16_t *dst, int w, const uint8_t *src, \
+                                   const int16_t *filter, const int32_t *pos, int taps) \
+{ vive_hscale(c, dst, w, src, filter, pos, taps, bytes, bits, profile); }
+#define VIVE_HSCALE_SHAPES(tag, profile) \
+    VIVE_HSCALE(tag, 1, 15, profile) VIVE_HSCALE(tag, 1, 19, profile) \
+    VIVE_HSCALE(tag, 2, 15, profile) VIVE_HSCALE(tag, 2, 19, profile)
+VIVE_HSCALE_SHAPES(vive_portable, VIVE_HORIZONTAL_PORTABLE)
+VIVE_HSCALE_SHAPES(vive_neon, VIVE_HORIZONTAL_NEON)
+VIVE_HSCALE_SHAPES(vive_sse, VIVE_HORIZONTAL_SSE)
+VIVE_HSCALE_SHAPES(vive_avx2, VIVE_HORIZONTAL_AVX2)
+#undef VIVE_HSCALE_SHAPES
+#undef VIVE_HSCALE
 
-static void vive_hscale_chroma(SwsInternal *c, int16_t *dst, int w, const uint8_t *src,
-                               const int16_t *filter, const int32_t *pos, int taps)
+void ff_vive_sws_select_horizontal(SwsInternal *c, ViveHorizontalFn *slot,
+                                  enum ViveHorizontalProfile profile)
 {
-    vive_hscale(c, dst, w, src, filter, pos, taps, c->chrSrcW);
+#define VIVE_SHAPES(tag) {{tag##_1_15, tag##_1_19}, {tag##_2_15, tag##_2_19}}
+    static const ViveHorizontalFn rows[][2][2] = {
+        VIVE_SHAPES(vive_portable), VIVE_SHAPES(vive_neon), VIVE_SHAPES(vive_sse), VIVE_SHAPES(vive_avx2)
+    };
+#undef VIVE_SHAPES
+    *slot = rows[profile][c->srcBpc != 8][c->dstBpc > 14];
 }

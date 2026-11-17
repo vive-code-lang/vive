@@ -96,3 +96,5 @@ static void rv40_install_mc(RV34DSPContext *c)
     c->rv40_weight_pixels_tab[1][0] = rv40_weight_16_1;
     c->rv40_weight_pixels_tab[1][1] = rv40_weight_8_1;
 }
+
+#include "rv40_filter_adapter.h"

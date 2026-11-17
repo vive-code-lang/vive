@@ -1,0 +1,44 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-evc-demux    enable Surface raw EVC demuxer [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_evc_demux
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_evc_demux && { require libvive_evc_demux vive_evc_demux.h vive_evc_demux_probe -lvive_evc_demux;
++    avformat_extralibs="$avformat_extralibs libvive_evc_demux_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/evcdec.c
++++ b/libavformat/evcdec.c
+@@ -21,4 +21,5 @@
+  */
+ 
++#include "config.h"
+ #include "libavcodec/evc.h"
+ #include "libavcodec/bsf.h"
+@@ -58,4 +59,7 @@
+ };
+ 
++#if CONFIG_LIBVIVE_EVC_DEMUX
++#include <evc_demux_adapter.h>
++#else
+ static int annexb_probe(const AVProbeData *p)
+ {
+@@ -205,4 +209,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ const FFInputFormat ff_evc_demuxer = {

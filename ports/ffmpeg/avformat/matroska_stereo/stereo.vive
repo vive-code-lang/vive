@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Matroska stereo modes in wire order. Each row gives the AVStereo3D layout,
+# eye reversal and the horizontal and vertical display divisors. Anaglyph
+# modes carry a named tag but have no AVStereo3D layout.
+places: word
+
+table mkv_stereo_shapes u8
+  0 0 1 1   # mono
+  1 0 2 1   # left_right
+  2 1 1 2   # bottom_top
+  2 0 1 2   # top_bottom
+  4 1 1 1   # checkerboard_rl
+  4 0 1 1   # checkerboard_lr
+  6 1 1 2   # row_interleaved_rl
+  6 0 1 2   # row_interleaved_lr
+  7 1 2 1   # col_interleaved_rl
+  7 0 2 1   # col_interleaved_lr
+  255 0 1 1 # anaglyph_cyan_red
+  1 1 2 1   # right_left
+  255 0 1 1 # anaglyph_green_magenta
+  3 0 1 1   # block_lr
+  3 1 1 1   # block_rl
+end
+
+table mkv_stereo_names u8
+  "mono" 0 "left_right" 0 "bottom_top" 0 "top_bottom" 0
+  "checkerboard_rl" 0 "checkerboard_lr" 0 "row_interleaved_rl" 0 "row_interleaved_lr" 0
+  "col_interleaved_rl" 0 "col_interleaved_lr" 0 "anaglyph_cyan_red" 0 "right_left" 0
+  "anaglyph_green_magenta" 0 "block_lr" 0 "block_rl" 0
+end
+
+extern c stereo_metadata job stream -> tag = ff_vive_mkst_metadata
+extern c stereo_match tag mode -> matches = ff_vive_mkst_match
+extern c stereo_number tag -> number = ff_vive_mkst_number
+extern c stereo_data job -> present kind flags = ff_vive_mkst_data
+extern c stereo_emit job mode = ff_vive_mkst_emit
+extern c stereo_error job webm = ff_vive_mkst_error
+
+private fn shape index -> field
+  v = index
+  invoke mkv_stereo_shapes(v) ?
+  return v
+
+fn mkv_read_stereo mode -> kind invert width height tag
+  if mode >= 15 return 255, 0, 1, 1, 0
+  at = mode <<% 2
+  layout = shape(at)?
+  flip = shape(at +% 1)?
+  w = shape(at +% 2)?
+  h = shape(at +% 3)?
+  label = 0
+  if mode != 0
+    label = 1
+  return layout, flip, w, h, label
+
+fn mkv_write_stereo job webm invalid -> status width height
+  tag = stereo_metadata(job, 1)?
+  if tag == 0
+    tag = stereo_metadata(job, 0)?
+  if tag != 0
+    for index in 0..15
+      if stereo_match(tag, index)? != 0
+        mode = index
+        goto found
+    mode = stereo_number(tag)?
+    if mode >= 15
+      stereo_error job 0 ?
+      return invalid, 1, 1
+  else
+    stereo_data job present kind flags ?
+    if present == 0 || kind >= 8 return 0, 1, 1
+    for index in 0..15
+      at = index <<% 2
+      if shape(at)? == kind && shape(at +% 1)? == (flags & 1)
+        mode = index
+        goto found
+    return 0, 1, 1
+  found:
+  # FFmpeg tests whether the whole WebM mask shifted by mode is nonzero:
+  # right_left (11) is its highest set bit.
+  if webm != 0 && mode > 11
+    stereo_error job 1 ?
+    return invalid, 1, 1
+  at = mode <<% 2
+  w = shape(at +% 2)?
+  h = shape(at +% 3)?
+  stereo_emit job mode ?
+  return 0, w, h
+
+extern c stereo_alloc kind flags -> raw size = ff_vive_mkst_alloc
+extern c stereo_attach stream raw size = ff_vive_mkst_attach
+extern c stereo_release raw = ff_vive_mkst_release
+
+fn mkv_bind_stereo stream kind flags nomem -> status
+  if kind == 255 return 0
+  stereo_alloc kind flags raw size else refused
+  stereo_attach stream raw size else free
+  return 0
+  free:
+  stereo_release raw ?
+  refused:
+  return nomem

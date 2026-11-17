@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c frame_metadata frame -> data = venc_frame_metadata
+extern c stamp data output = venc_stamp
+extern c stats_enabled ost post -> yes = venc_stats_enabled
+extern c stats ost frame pkt post = venc_stats
+extern c accepted_frame ost frame = venc_accepted_frame
+extern c debug_enabled() -> yes = venc_debug
+extern c debug_frame ost frame = venc_debug_frame
+extern c aspects ost frame -> requested sample = venc_aspects
+extern c set_aspect ost frame = venc_set_aspect
+extern c begin_benchmark() = venc_begin_benchmark
+extern c submit ost frame -> code = venc_submit
+extern c submit_error ost = venc_submit_error
+extern c unref_packet pkt = venc_unref_packet
+extern c receive_packet ost pkt -> code = venc_receive_packet
+extern c benchmark ost frame = venc_benchmark
+extern c packet_base ost pkt = venc_packet_base
+extern c pass_log ost = venc_pass_log
+extern c assert_frame frame = venc_assert_frame
+extern c encoding_error ost = venc_encoding_error
+extern c packet_metadata pkt -> data = venc_packet_metadata
+extern c clear_parameters data = venc_clear_parameters
+extern c loopback_state ost -> attach count = venc_loopback_state
+extern c new_parameters data -> ok = venc_new_parameters
+extern c copy_parameters ost data -> code = venc_copy_parameters
+extern c trust_packet pkt = venc_trust_packet
+extern c video_stats ost pkt -> code = venc_video_stats
+extern c debug_packet ost pkt = venc_debug_packet
+extern c accepted_packet ost pkt = venc_accepted_packet
+extern c send_packet ost pkt -> code = venc_send_packet
+
+fn ffmpeg_enc_packets ost media frame pkt eof again nomem -> result
+  if frame
+    data = frame_metadata(frame)?
+    if data == 0 return nomem
+    stamp(data, 0)?
+    enabled = stats_enabled(ost, 0)?
+    if enabled
+      stats(ost, frame, 0, 0)?
+    accepted_frame(ost, frame)?
+    debug = debug_enabled()?
+    if debug
+      debug_frame(ost, frame)?
+    requested, sample = aspects(ost, frame)?
+    if sample != 0 && requested == 0
+      set_aspect(ost, frame)?
+  begin_benchmark()?
+  code = submit(ost, frame)?
+  if (code >> 63) && (code != eof || frame != 0)
+    submit_error(ost)?
+    return code
+  receive:
+  unref_packet(pkt)?
+  code = receive_packet(ost, pkt)?
+  benchmark(ost, frame)?
+  packet_base(ost, pkt)?
+  if (code >> 63) == 0 || code == eof
+    pass_log(ost)?
+  if code == again
+    assert_frame(frame)?
+    return 0
+  if code >> 63
+    if code != eof
+      encoding_error(ost)?
+    return code
+  data = packet_metadata(pkt)?
+  if data == 0 return nomem
+  stamp(data, 1)?
+  clear_parameters(data)?
+  attach, count = loopback_state(ost)?
+  if attach != 0 && count == 0
+    ok = new_parameters(data)?
+    if ok == 0 return nomem
+    code = copy_parameters(ost, data)?
+    if code >> 63 return code
+  trust_packet(pkt)?
+  if media == 0
+    code = video_stats(ost, pkt)?
+    if code >> 63 return code
+  enabled = stats_enabled(ost, 1)?
+  if enabled
+    stats(ost, 0, pkt, 1)?
+  debug = debug_enabled()?
+  if debug
+    debug_packet(ost, pkt)?
+  accepted_packet(ost, pkt)?
+  code = send_packet(ost, pkt)?
+  if code >> 63
+    unref_packet(pkt)?
+    return code
+  goto receive

@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+arithmetic wrapping
+
+namespace crc_msb
+
+# Advance a CRC remainder by one byte with an MSB-first polynomial.
+fn remainder(edit state, top mask polynomial)
+  count = 8
+  repeat
+    carry = state & top
+    state = state << 1 & mask
+    if carry != 0
+      state ^= polynomial
+    count -= 1
+  until !count

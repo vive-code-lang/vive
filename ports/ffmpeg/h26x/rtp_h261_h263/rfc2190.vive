@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# RFC 2190, adapted from FFmpeg's H.263 packetizer by Martin Storsjo (2012).
+import wire.vive
+places: word
+arithmetic wrapping
+
+extern c stamp job = ff_vive_rhleg_stamp
+extern c missing_mb job payload = ff_vive_rhleg_missing_mb
+extern c start_bits job writer = ff_vive_rhleg_start_bits
+extern c put_field writer width value = ff_vive_rhleg_put
+extern c finish_bits writer = ff_vive_rhleg_flush_bits
+
+# The temporal reference precedes the source format and four coding flags
+# in the short picture header. Callers supply FFmpeg's padded input buffer.
+private fn picture_header src:bytes length -> format flags reference
+  if length == 0
+    return 0, 0, 0
+  prefix = src.u32be[0]
+  if (prefix >> 10) != 32
+    return 0, 0, 0
+  mode = src.u16be[4]
+  return (mode >> 10) & 7, (mode >> 6) & 15, (prefix >> 2) & 255
+
+private fn predictor value -> signed
+  if value >= 128
+    return value | 0xffffffffffffff00
+  return value
+
+# Macroblock packets carry the quantizer, group number, macroblock address
+# and motion predictors at their first macroblock. Entry zero denotes the
+# initial all-zero state; other entries are one-based side-data indices.
+private fn mode_b info:bytes job writer entry src flags sbits ebits
+  quant = gob = mba = h1 = v1 = h2 = v2 = 0
+  if entry != 0
+    off = (entry - 1) * 12
+    quant = info[off + 4]
+    gob = info[off + 5]
+    mba = info.u16le[off + 6]
+    a = info[off + 8]
+    b = info[off + 9]
+    c = info[off + 10]
+    d = info[off + 11]
+    h1 = predictor(a)?
+    v1 = predictor(b)?
+    h2 = predictor(c)?
+    v2 = predictor(d)?
+  start_bits job writer ?
+  put_field writer 1 1 ?
+  put_field writer 1 0 ?
+  put_field writer 3 sbits ?
+  put_field writer 3 ebits ?
+  put_field writer 3 src ?
+  put_field writer 5 quant ?
+  put_field writer 5 gob ?
+  put_field writer 9 mba ?
+  put_field writer 2 0 ?
+  put_field writer 4 flags ?
+  put_field writer 7 h1 ?
+  put_field writer 7 v1 ?
+  put_field writer 7 h2 ?
+  put_field writer 7 v2 ?
+  finish_bits writer ?
+  return
+
+fn rtp_h263_rfc2190 src info:bytes edit packet:mutbytes job writer length
+  stamp job ?
+  if packet.len <= 8
+    return
+  format, flags, reference = picture_header(src, length)?
+  pos = index = state = sbits = 0
+  records = info.len / 12
+  capacity = packet.len - 8
+  while pos < length
+    start_state = state
+    end = pos + min(capacity, length - pos)
+    ebits = 0
+    if end < length
+      preferred = rtp_h263_boundary(src, pos, end)?
+      if preferred != end
+        end = preferred
+      else
+        while index < records
+          bit = info.u32le[index * 12]
+          if (bit >> 3) >= pos
+            goto past_start
+          index += 1
+        past_start:
+        while (index + 1) < records
+          bit = info.u32le[(index + 1) * 12]
+          if (bit >> 3) >= end
+            goto past_end
+          index += 1
+        past_end:
+        if index < records
+          bit = info.u32le[index * 12]
+          boundary = (bit + 7) >> 3
+          if boundary <= end
+            state = index + 1
+            ebits = boundary * 8 - bit
+            end = boundary
+            index += 1
+        else
+          missing_mb job capacity ?
+    header = 8
+    if (length - pos) > 2
+      prefix = src.u16be[pos]
+      if prefix == 0
+        header = 4
+    if header == 4
+      packet.u32be[0] = (ebits << 24) | (format << 21) | (flags << 17) | reference
+    else
+      mode_b(info, job, writer, start_state, format, flags, sbits, ebits)?
+    marker = if end == length then 1 else 0
+    rtp_h263_submit(src, edit packet, job, pos, header, end - pos, marker)?
+    sbits = 0
+    pos = end
+    if ebits != 0
+      sbits = 8 - ebits
+      pos -= 1
+  return

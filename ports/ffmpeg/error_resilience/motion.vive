@@ -1,0 +1,351 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Macroblock motion concealment from FFmpeg's error_resilience.c.
+# Copyright (c) 2002 Michael Niedermayer.
+places: word
+places tmp candidates:mutbytes
+places pixels:bytes
+arithmetic wrapping
+
+extern c grid job -> width height stride step motion_stride big = verm_grid
+extern c previous_state job -> present height vectors thread_frame = verm_previous
+extern c next_state job -> present height = verm_next
+extern c strategy job -> guess favor intra h264 blocks = verm_strategy
+extern c wait_frame job row = verm_wait_frame
+extern c wait_progress job row = verm_wait_progress
+extern c mapped job index -> xy = verm_index
+extern c errors job xy -> flags = verm_errors
+extern c block_type job xy -> flags = verm_type
+extern c reference_vector job last motion xy -> packed = verm_reference_vector
+extern c store_vector job motion packed = verm_store_vector
+extern c store_ref job xy packed = verm_store_ref
+extern c current_vector job packed = verm_current_vector
+extern c result_vector job -> x y = verm_result_vector
+extern c decode job packed direction x y = verm_decode
+extern c decode_score job packed x y edges -> score = verm_decode_score
+extern c sad job x y below -> score = verm_sad
+
+private fn delta a b -> distance
+  if a < b
+    return b - a
+  return a - b
+
+# Score only the edges bordering known blocks, on the luma produced by
+# the real decoder callback. Origin identifies its top-left pixel.
+fn er_motion_score pixels origin pitch edges -> sum
+  total = 0
+  i = 0
+  while i < 16
+    col = origin + i * pitch
+    row = origin + i
+    if edges & 1
+      a = pixels[col - 1]
+      b = pixels[col]
+      total += delta(a, b)?
+    if edges & 2
+      a = pixels[col + 15]
+      b = pixels[col + 16]
+      total += delta(a, b)?
+    if edges & 4
+      a = pixels[row - pitch]
+      b = pixels[row]
+      total += delta(a, b)?
+    if edges & 8
+      a = pixels[row + 15 * pitch]
+      b = pixels[row + 16 * pitch]
+      total += delta(a, b)?
+    i += 1
+  return total
+
+private fn append tmp queue fixed length x y xy big -> out
+  if tmp[fixed + xy]
+    return length
+  tmp[fixed + xy] = 1
+  at = queue + length * 8
+  tmp.u32(big)[at] = x
+  tmp.u32(big)[at + 4] = y
+  return length + 1
+
+# Work lists grow in raster-neighbor order. Prediction uses a different
+# order (left, right, top, bottom), which matters at tied scores.
+private fn grow tmp queue fixed length x y xy width height stride big -> out
+  n = length
+  if x
+    n = append(tmp, queue, fixed, n, x - 1, y, xy - 1, big)?
+  if y
+    n = append(tmp, queue, fixed, n, x, y - 1, xy - stride, big)?
+  if x + 1 < width
+    n = append(tmp, queue, fixed, n, x + 1, y, xy + 1, big)?
+  if y + 1 < height
+    n = append(tmp, queue, fixed, n, x, y + 1, xy + stride, big)?
+  return n
+
+private fn known_edges tmp f xy x y width height stride -> edges changes
+  left = right = above = below = 0
+  if x
+    left = tmp[f + xy - 1]
+  if x + 1 < width
+    right = tmp[f + xy + 1]
+  if y
+    above = tmp[f + xy - stride]
+  if y + 1 < height
+    below = tmp[f + xy + stride]
+  mask = (left > 1) | ((right > 1) << 1) | ((above > 1) << 2) | ((below > 1) << 3)
+  return mask, (left | right | above | below) & 4
+
+private fn push_neighbor job candidates count motion xy -> out
+  value = reference_vector(job, 0, motion, xy)?
+  candidates.u64le[count * 8] = value
+  return count + 1
+
+private fn component packed shift -> value
+  value = ((packed >> shift & 65535) ^ 32768) - 32768
+
+private fn signed_quotient value divisor -> quotient
+  if value >> 63
+    return 0 - ((0 - value) / divisor)
+  return value / divisor
+
+private fn statistics candidates count shift -> mean median
+  # For two neighbors FFmpeg includes zero in the median.
+  low = high = 0
+  if count >= 3
+    initial = candidates.u64le[0]
+    low = component(initial, shift)?
+    high = low
+  i = total = 0
+  while i < count
+    packed = candidates.u64le[i * 8]
+    value = component(packed, shift)?
+    total += value
+    key = value ^ 0x8000000000000000
+    if key < (low ^ 0x8000000000000000)
+      low = value
+    if key > (high ^ 0x8000000000000000)
+      high = value
+    i += 1
+  middle = total - low - high
+  if count == 4
+    middle = signed_quotient(middle, 2)?
+  average = signed_quotient(total, count)?
+  return average, middle
+
+private fn alternatives candidates count -> out
+  guard count > 1 else unchanged
+  initial = candidates.u64le[0]
+  r = initial >> 32
+  i = 1
+  while i < count
+    next = candidates.u64le[i * 8]
+    guard next >> 32 == r else unchanged
+    i += 1
+  ax, mx = statistics(candidates, count, 0)?
+  ay, my = statistics(candidates, count, 16)?
+  candidates.u64le[count * 8] = (ax & 65535) | ((ay & 65535) << 16) | (r << 32)
+  candidates.u64le[(count + 1) * 8] = (mx & 65535) | ((my & 65535) << 16) | (r << 32)
+  return count + 2
+  unchanged:
+  return count
+
+private fn refine job candidates tmp fixed pass x y width height stride step motion_stride -> visited changed
+  guard ((x ^ y ^ pass) & 1) == 0 else skip
+  xy = x + y * stride
+  edges, fresh = known_edges(tmp, fixed, xy, x, y, width, height, stride)?
+  if pass > 1
+    guard fresh else skip
+  guard edges else no_predictor
+  motion = (x + y * motion_stride) * step
+  n = 0
+  if edges & 1
+    n = push_neighbor(job, candidates, n, motion - step, xy - 1)?
+  if edges & 2
+    n = push_neighbor(job, candidates, n, motion + step, xy + 1)?
+  if edges & 4
+    n = push_neighbor(job, candidates, n, motion - motion_stride * step, xy - stride)?
+  if edges & 8
+    n = push_neighbor(job, candidates, n, motion + motion_stride * step, xy + stride)?
+  n = alternatives(candidates, n)?
+  previous = reference_vector(job, 0, motion, xy)?
+  candidates.u64le[n * 8] = 0
+  candidates.u64le[(n + 1) * 8] = previous
+  n += 2
+  i = best = 0
+  minimum = 0x40000000
+  while i < n
+    trial = candidates.u64le[i * 8]
+    current_vector job trial ?
+    store_vector job motion trial ?
+    if (trial >> 39) == 0
+      score = decode_score(job, trial, x, y, edges)?
+      if score <= minimum
+        best, minimum = trial, score
+    i += 1
+  current_vector job best ?
+  row = 0
+  while row < step
+    col = 0
+    while col < step
+      store_vector(job, motion + col + row * motion_stride, best)?
+      col += 1
+    row += 1
+  decode job best 1 x y ?
+  fx, fy = result_vector(job)?
+  px = component(previous, 0)?
+  py = component(previous, 16)?
+  if (fx ^ px) | (fy ^ py)
+    tmp[fixed + xy] = 4
+    return 1, 1
+  tmp[fixed + xy] = 2
+  no_predictor:
+  return 1, 0
+  skip:
+  return 0, 0
+
+private fn seed job tmp fixed width height stride step motion_stride prev -> available
+  i = n = 0
+  while i < width * height
+    xy = mapped(job, i)?
+    flags = errors(job, xy)?
+    kind = block_type(job, xy)?
+    f = 0
+    if (kind & 7) | ((flags & 8) == 0)
+      f = 8
+      n += 1
+    else
+      if prev
+        motion = ((xy % stride) + (xy / stride) * motion_stride) * step
+        vector = reference_vector(job, 1, motion, xy)?
+        store_vector job motion vector ?
+        store_ref job xy vector ?
+    tmp[fixed + xy] = f
+    i += 1
+  return n
+
+private fn zero_motion job width height stride prev
+  direction = 2
+  if prev
+    direction = 1
+  y = 0
+  while y < height
+    x = 0
+    while x < width
+      xy = x + y * stride
+      kind = block_type(job, xy)?
+      if (kind & 7) == 0
+        flags = errors(job, xy)?
+        if flags & 8
+          current_vector job 0 ?
+          decode job 0 direction x y ?
+      x += 1
+    y += 1
+
+fn er_motion_guess job tmp candidates
+  width, full, stride, step, motion_stride, big = grid(job)?
+  prev, prev_h, vectors, tf = previous_state(job)?
+  next, next_h = next_state(job)?
+  height = full
+  if prev
+    height = min(height, (prev_h + 15) >> 4)
+  if next
+    height = min(height, (next_h + 15) >> 4)
+  if vectors
+    if tf
+      wait_frame(job, height - 1)?
+    else
+      wait_progress(job, height - 1)?
+  grid_cells = stride * full
+  second = grid_cells * 8
+  fixed = second * 2
+  n = seed(job, tmp, fixed, width, height, stride, step, motion_stride, prev & vectors)?
+  guess, favor, intra, h264, blocks = strategy(job)?
+  if !guess
+    goto zero
+  if n <= (max(width, height) >> 1)
+    goto zero
+  queue = length = y = 0
+  while y < height
+    x = 0
+    while x < width
+      xy = x + y * stride
+      if tmp[fixed + xy] == 8
+        length = grow(tmp, queue, fixed, length, x, y, xy, width, height, stride, big)?
+      x += 1
+    y += 1
+  frontier:
+  pass = visited = 0
+  changed = 1
+  while pass < 10
+    if pass >= 2
+      guard changed else freeze
+    changed, i = 0, 0
+    while i < length
+      at = queue + i * 8
+      x = tmp.u32(big)[at]
+      y = tmp.u32(big)[at + 4]
+      seen, moved = refine(job, candidates, tmp, fixed, pass, x, y, width, height, stride, step, motion_stride)?
+      visited |= seen
+      changed += moved
+      i += 1
+    pass += 1
+  freeze:
+  guard visited else done
+  i = next_length = 0
+  while i < length
+    at = queue + i * 8
+    x = tmp.u32(big)[at]
+    y = tmp.u32(big)[at + 4]
+    xy = x + y * stride
+    if tmp[fixed + xy] & 14
+      tmp[fixed + xy] = 8
+      next_length = grow(tmp, second, fixed, next_length, x, y, xy, width, height, stride, big)?
+    i += 1
+  old = queue
+  queue = second
+  second = old
+  length = next_length
+  goto frontier
+  zero:
+  zero_motion job width height stride prev ?
+  done:
+
+fn er_motion_intra job -> likely
+  prev, prev_h, vectors, tf = previous_state(job)?
+  if !prev
+    return 1
+  guess, favor, intra, h264, blocks = strategy(job)?
+  if favor
+    return 0
+  i = n = 0
+  while i < blocks
+    xy = mapped(job, i)?
+    flags = errors(job, xy)?
+    if (flags & 12) != 12
+      n += 1
+    i += 1
+  if n < 5
+    return 0
+  width, height, stride, step, motion_stride, big = grid(job)?
+  skip = max(n / 50, 1)
+  total = visited = y = 0
+  while y + 1 < height
+    x = 0
+    while x < width
+      xy = x + y * stride
+      flags = errors(job, xy)?
+      if (flags & 12) != 12
+        visited += 1
+        if (visited % skip) == 0
+          if intra
+            if !h264
+              wait_progress job y ?
+            temporal = sad(job, x, y, 0)?
+            spatial = sad(job, x, y, 1)?
+            total += temporal - spatial
+          else
+            kind = block_type(job, xy)?
+            if kind & 7
+              total += 1
+            else
+              total -= 1
+      x += 1
+    y += 1
+  return (total != 0) & ((total >> 63) == 0)

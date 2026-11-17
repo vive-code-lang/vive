@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright 2007–2008 Ian Caulfield.
+import bits.vive
+import block.vive
+import params.vive
+import restart.vive
+import presentation.vive
+import ../common/checksum.vive
+places: word
+places src:bytes
+places dec sub samples bypass:mutbytes
+arithmetic wrapping
+namespace mlp
+
+# An unavailable restart or a failed parameter change skips this substream.
+# A bad residual or a mismatched trailer rejects the access unit.
+fn decode_stream job src limit dec sub samples bypass thd index downmix downcount previous final_coded parity -> ok
+  pos = 0
+  bit_end = limit
+  dec[20] = 0
+  dec.u64le[24] = 0
+  dec.u64le[32] = 0
+  sub.u16le[42] = 0
+  done = skipped = 0
+  while !done && !skipped
+    has = read(src, limit, edit pos, 1)?
+    if has
+      marker = read(src, limit, edit pos, 1)?
+      if marker
+        accepted = restart(job, src, limit, edit pos, dec, sub, thd, index, downmix, downcount)?
+        if accepted
+          sub[0] = 1
+        else
+          skipped = 1
+      if !sub[0]
+        skipped = 1
+      if !skipped
+        accepted = params(job, src, limit, edit pos, dec, sub, thd)?
+        if !accepted
+          skipped = 1
+    if !sub[0]
+      skipped = 1
+    if !skipped
+      selected = dec[3]
+      channels = decoder_channels(job)?
+      info = dec[5]
+      code = (info >> 4) & 7
+      check6 = channels == 6 && ((info >> 2) & 3) != 3
+      check8 = channels == 8 && code != 7 && code != 6 && code != 3
+      if (check6 || check8) && index && index < selected && sub[3] <= previous
+        decoder_event(job, 58, index - 1, index)?
+        skipped = 1
+      if !skipped && index != selected && (sub.u64le[24] & final_coded)
+        decoder_event(job, 59, index, selected)?
+        skipped = 1
+    if !skipped
+      accepted = block(job, src, limit, edit pos, sub, samples, bypass, dec.u16le[8], dec[1])?
+      if !accepted return 0
+      if pos >= bit_end
+        decoder_event(job, 64, index, 0)?
+        return 0
+      done = read(src, limit, edit pos, 1)?
+  if skipped
+    if !sub[0]
+      decoder_event(job, 63, index, 0)?
+    return 1
+  padding = (0 - pos) & 15
+  pad = read(src, limit, edit pos, padding)?
+  if pos <= bit_end && bit_end - pos >= 32
+    marker = read(src, limit, edit pos, 16)?
+    if marker != 0xd234 return 0
+    shorten = read(src, limit, edit pos, 16)?
+    if thd
+      if shorten & 0x2000
+        samples_done = sub.u16le[42]
+        sub.u16le[42] = samples_done - min(shorten & 0x1fff, samples_done)
+    else
+      if shorten != 0xd234 return 0
+    decoder_event(job, 60, 0, 0)?
+    sub[1] = 1
+  if parity
+    if pos + 16 != bit_end
+      decoder_event(job, 64, index, 0)?
+      return 0
+    covered = (limit >> 3) - 2
+    let p c
+    invoke mlp_parity src[0,covered] p ?
+    invoke mlp_checksum8 src[0,covered] c ?
+    expected = read(src, limit, edit pos, 8)?
+    if (expected ^ p) != 0xa9
+      decoder_event(job, 61, index, 0)?
+    expected = read(src, limit, edit pos, 8)?
+    if expected != c
+      decoder_event(job, 62, index, 0)?
+  if pos != bit_end
+    decoder_event(job, 64, index, 0)?
+    return 0
+  return 1

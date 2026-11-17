@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Protected MPEG audio framing from FFmpeg (Fabrice Bellard and contributors).
+import ../../../core/std/crc16.vive
+
+places: word
+arithmetic wrapping
+
+namespace mpa
+
+# Complete protected bytes follow the header and its 16-bit transmitted CRC.
+# The last partial byte and the transmitted word occupy three MSB-first octets.
+fn protected_crc src:bytes bits expected -> residue
+  full = bits >> 3
+  rest = bits & 7
+  end = 6 + full
+  crc = crc16_ansi_update(src, 2, 4, 65535)?
+  crc = crc16_ansi_update(src, 6, end, crc)?
+  tail = (src[end] & (0xff00 >> rest)) << 24
+  tail += (expected << 16) >> rest
+  static for shift in [24, 16, 8]
+    byte = (tail >> shift) & 255
+    crc = crc16_ansi_octet(crc, byte)?
+  # libavutil's nonreflected CRC tables expose the accumulator in byte-swapped order.
+  residue = ((crc & 255) << 8) | (crc >> 8)

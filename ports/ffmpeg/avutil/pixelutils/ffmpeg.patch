@@ -1,0 +1,66 @@
+--- a/configure
++++ b/configure
+@@ -298,6 +298,7 @@
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
+   --enable-libvorbis       enable Vorbis en/decoding via libvorbis,
+                            native implementation exists [no]
++  --enable-libvive-pixelutils use checked public block SAD callbacks [no]
+   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
+   --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
+   --enable-libwebp         enable WebP encoding via libwebp [no]
+@@ -2023,6 +2024,7 @@
+ "
+ 
+ EXTERNAL_LIBRARY_LIST="
++    libvive_pixelutils
+     $EXTERNAL_LIBRARY_GPL_LIST
+     $EXTERNAL_LIBRARY_NONFREE_LIST
+     $EXTERNAL_LIBRARY_VERSION3_LIST
+@@ -7397,6 +7399,8 @@
+ 
+ enabled whisper           && require_pkg_config whisper "whisper >= 1.7.5" whisper.h whisper_init_from_file_with_params
+ 
++enabled libvive_pixelutils && { require libvive_pixelutils vive_pixelutils.h vive_sad_variant -lvive_pixelutils;
++                                avutil_extralibs="$avutil_extralibs libvive_pixelutils_extralibs"; }
+ enabled libvpx            && {
+     enabled libvpx_vp8_decoder && {
+         check_pkg_config libvpx_vp8_decoder "vpx >= 1.4.0" "vpx/vpx_decoder.h vpx/vp8dx.h" vpx_codec_vp8_dx ||
+--- a/libavutil/pixelutils.c
++++ b/libavutil/pixelutils.c
+@@ -20,6 +20,10 @@
+ 
+ #include "config.h"
+ #include "pixelutils.h"
++
++#if CONFIG_LIBVIVE_PIXELUTILS
++#include <pixelutils_vive.h>
++#else
+ 
+ #if CONFIG_PIXELUTILS
+ #include <stdlib.h>
+@@ -93,3 +97,4 @@
+     return sad[w_bits - 1];
+ #endif
+ }
++#endif
+--- a/libavutil/x86/Makefile
++++ b/libavutil/x86/Makefile
+@@ -12,4 +12,6 @@
+                x86/lls.o x86/lls_init.o                                 \
+                x86/tx_float.o x86/tx_float_init.o                       \
+ 
++ifneq ($(CONFIG_LIBVIVE_PIXELUTILS),yes)
+ X86ASM-OBJS-$(CONFIG_PIXELUTILS) += x86/pixelutils.o x86/pixelutils_init.o
++endif
+--- a/libavutil/tests/pixelutils.c
++++ b/libavutil/tests/pixelutils.c
+@@ -18,6 +18,9 @@
+ 
+ #include <stdio.h>
+ 
++#include <stdlib.h>
++#include <string.h>
++
+ #include "libavutil/avassert.h"
+ #include "libavutil/internal.h"
+ #include "libavutil/log.h"

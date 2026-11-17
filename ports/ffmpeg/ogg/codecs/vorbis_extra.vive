@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_copy.vive
+
+fn ogg_vorbis_extra_size(id comment setup chain:word) -> size:word
+  let n a b r:word
+  guard id <= 0x7fffffff
+  guard comment <= 0x7fffffff
+  guard setup <= 0x7fffffff
+  n = id +% comment
+  n = n +% setup
+  guard chain == 0 -> initial, replacement
+  initial:
+  divmod(a, r, id, 255) ?
+  divmod(b, r, comment, 255) ?
+  n = n +% a
+  n = n +% b
+  n = n +% 3
+  goto bound
+  replacement:
+  n = n +% 6
+  bound:
+  guard n <= 0x7fffffbf
+  size = n
+  return
+
+private fn vorbis_xiph_length(dst:mutbytes, at length:word) -> next:word
+  let pos remaining:word
+  pos = at
+  remaining = length
+  step:
+  guard remaining < 255 -> terminal, full
+  full:
+  dst[pos] = 255
+  pos = pos +% 1
+  remaining = remaining -% 255
+  goto step
+  terminal:
+  dst[pos] = remaining
+  next = pos +% 1
+  return
+
+fn ogg_vorbis_extra(edit dst:mutbytes, edit id comment setup:bytes, edit chain:word) -> written:word
+  let a b c at next copied expected capacity:word
+  a = id.len
+  b = comment.len
+  c = setup.len
+  capacity = dst.len
+  invoke ogg_vorbis_extra_size(a, b, c, chain, expected) ?
+  guard expected <= capacity
+  guard chain == 0 -> initial, replace_id
+  initial:
+  dst[0] = 2
+  at = 1
+  invoke vorbis_xiph_length(dst, at, a, next) ?
+  at = next
+  drop(next)
+  invoke vorbis_xiph_length(dst, at, b, next) ?
+  at = next
+  goto id_bytes
+  replace_id:
+  dst.u16be[0] = a
+  at = 2
+  id_bytes:
+  invoke byte_copy(id, dst[at,a], copied) ?
+  at = at +% copied
+  guard chain == 0 -> comment_bytes, replace_comment
+  replace_comment:
+  dst.u16be[at] = b
+  at = at +% 2
+  comment_bytes:
+  drop(copied)
+  invoke byte_copy(comment, dst[at,b], copied) ?
+  at = at +% copied
+  guard chain == 0 -> setup_bytes, replace_setup
+  replace_setup:
+  dst.u16be[at] = c
+  at = at +% 2
+  setup_bytes:
+  drop(copied)
+  invoke byte_copy(setup, dst[at,c], copied) ?
+  written = at +% copied
+  return

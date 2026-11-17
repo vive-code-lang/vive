@@ -1,0 +1,163 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.264 CABAC macroblock decode controller. The slice and picture are borrowed
+# FFmpeg structures. Surface selects syntax, handles errors and orders writes.
+places: word
+arithmetic wrapping
+
+extern c geometry job -> x y stride kind aff previous_skip next_skip chroma depth allowed = ff_vive_avc_mb_geometry
+extern c address job xy = ff_vive_avc_mb_address
+extern c read_skip job x y -> skip = ff_vive_avc_mb_skip
+extern c provisional_skip job xy = ff_vive_avc_mb_provisional
+extern c store_next_skip job skip = ff_vive_avc_mb_next_skip
+extern c read_field job = ff_vive_avc_mb_field
+extern c finish_skip job = ff_vive_avc_mb_finish_skip
+extern c neighbors job = ff_vive_avc_mb_neighbors
+extern c block_mode job -> flags partitions pattern pred field = ff_vive_avc_mb_mode
+extern c register_slice job is_intra pred = ff_vive_avc_mb_register
+extern c pcm_position job -> low left precision = ff_vive_avc_mb_pcm_position
+extern c pcm_restart job back size -> status = ff_vive_avc_mb_pcm_restart
+extern c pcm_record job mode pattern nnz = ff_vive_avc_mb_pcm_record
+extern c prediction job mode parts allowed -> updated transform status = ff_vive_avc_mb_prediction
+extern c luma_pattern job -> value = ff_vive_avc_mb_luma_pattern
+extern c chroma_pattern job -> value = ff_vive_avc_mb_chroma_pattern
+extern c gray_chroma job = ff_vive_avc_mb_gray_chroma
+extern c store_pattern job cbp = ff_vive_avc_mb_store_pattern
+extern c transform_bit job -> bit = ff_vive_avc_mb_transform
+extern c neighbor_counts job mode = ff_vive_avc_mb_neighbor_counts
+extern c store_type job mode = ff_vive_avc_mb_store_type
+extern c quantizer job -> status qp = ff_vive_avc_mb_quantizer
+extern c select_scan job field zero = ff_vive_avc_mb_scan
+extern c luma job plane mode cbp = ff_vive_avc_mb_luma
+extern c dc job plane block count = ff_vive_avc_mb_dc
+extern c ac job plane index block table = ff_vive_avc_mb_ac
+extern c clear_plane job plane = ff_vive_avc_mb_clear
+extern c no_delta job = ff_vive_avc_mb_no_delta
+extern c finish job = ff_vive_avc_mb_finish
+
+private table pcm_samples u16
+  256 384 512 768
+end
+
+private fn pcm job mode chroma depth -> status
+  samples = chroma
+  invoke pcm_samples samples ?
+  bytes = (samples * depth) >> 3
+  low, left, precision = pcm_position(job)?
+  back = low & 1
+  if precision == 16
+    back += (low & 511) != 0
+  available = left + back
+  if available >= 0x8000000000000000 || available < bytes return 0xffffffffffffffff
+  result = pcm_restart(job, back, bytes)?
+  if result >= 0x8000000000000000 return result
+  pcm_record job mode 0xf7ef 16 ?
+  return 0
+
+# Chroma AC blocks use contiguous coefficient storage. Their cache addresses
+# skip a half tile between the two 4:2:2 groups. The two layouts share the loop.
+private fn chroma_coefficients job chroma mode cbp
+  count = if chroma == 2 then 8 else 4
+  if (cbp & 48) != 0
+    static for plane in [0, 1]
+      dc(job, plane, 256 + 256 * plane, count)?
+  guard (cbp & 32) != 0 else empty
+  static for plane in [0, 1]
+    base = 16 + 16 * plane
+    table = 1 + plane
+    if (mode & 7) == 0
+      table += 3
+    i = 0
+    while i < count
+      index = base + ((i >> 2) << 3) + (i & 3)
+      block = (base + i) << 4
+      ac job plane index block table ?
+      i += 1
+  return
+  empty:
+  clear_plane job 1 ?
+  clear_plane job 2 ?
+
+# On old x264 streams the intra/inter type of this block determines empty
+# neighbors. Newer streams distinguish I_PCM at the neighbor itself.
+fn avc_cabac_neighbor_counts edit cache:mutbytes build mode left0 left1 top
+  static for (half, left) in [(0, left0), (1, left1)]
+    if left != 0 && (left & 0x01000000) == 0
+      nonzero = if build < 151 then mode & 7 else left & 4
+      value = if nonzero then 64 else 0
+      static for plane in [0, 1, 2]
+        at = 11 + 16 * half + 40 * plane
+        cache[at] = value
+        cache[at + 8] = value
+  if top != 0 && (top & 0x01000000) == 0
+    nonzero = if build < 151 then mode & 7 else top & 4
+    word = if nonzero then 0x40404040 else 0
+    static for plane in [0, 1, 2]
+      at = 4 + 40 * plane
+      cache.u32le[at] = word
+
+fn avc_cabac_macroblock job invalid -> status
+  x, y, stride, kind, aff, previous, next, chroma, depth, allowed = geometry(job)?
+  xy = x + y * stride
+  address job xy ?
+  odd = y & 1
+  if kind != 1
+    if aff != 0 && odd != 0 && previous != 0
+      skip = next
+    else
+      skip = read_skip(job, x, y)?
+    if skip != 0
+      if aff != 0 && odd == 0
+        provisional_skip job xy ?
+        following = read_skip(job, x, y + 1)?
+        store_next_skip job following ?
+        if following == 0
+          read_field job ?
+      finish_skip job ?
+      return 0
+  if aff != 0 && odd == 0
+    read_field job ?
+  neighbors job ?
+  mode, parts, cbp, pred, field = block_mode(job)?
+  if field != 0
+    mode |= 128
+  intra = mode & 7
+  register_slice job intra pred ?
+  if (mode & 4) != 0
+    return pcm(job, mode, chroma, depth)?
+  updated, transform, err = prediction(job, mode, parts, allowed)?
+  if err != 0 return err
+  mode = updated
+  intra = mode & 7
+  has_chroma = chroma == 1 || chroma == 2
+  if (mode & 2) == 0
+    cbp = luma_pattern(job)?
+    if has_chroma != 0
+      cc = chroma_pattern(job)?
+      cbp |= cc << 4
+  else
+    if has_chroma == 0 && cbp > 15
+      gray_chroma job ?
+      return invalid
+  store_pattern job cbp ?
+  if transform != 0 && (cbp & 15) != 0 && intra == 0
+    bit = transform_bit(job)?
+    mode |= bit << 24
+  if chroma == 3 && (mode & 0x01000000) != 0
+    neighbor_counts job mode ?
+  store_type job mode ?
+  if cbp != 0 || (mode & 2) != 0
+    result, qp = quantizer(job)?
+    if result != 0 return result
+    select_scan(job, (mode >> 7) & 1, qp == 0)?
+    luma job 0 mode cbp ?
+    if chroma == 3
+      luma job 1 mode cbp ?
+      luma job 2 mode cbp ?
+    else
+      chroma_coefficients job chroma mode cbp ?
+  else
+    static for plane in [0, 1, 2]
+      clear_plane job plane ?
+    no_delta job ?
+  finish job ?
+  return 0

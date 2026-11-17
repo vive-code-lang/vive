@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c bits_write pb width value = ff_vive_dve_bits
+extern c bits_position pb -> count = ff_vive_dve_pos
+extern c bits_flush pb = ff_vive_dve_flush
+
+fn dv_write pb width value
+  bits_write pb width value ?
+
+fn dv_position pb -> count
+  count = bits_position(pb)?
+
+fn dv_flush pb
+  bits_flush pb ?
+
+fn dv_ue pb value
+  code = (value & 0xffffffff) + 1
+  clz zeros code
+  width = 127 - (zeros << 1)
+  dv_write pb width code ?
+
+fn dv_se pb value
+  code = ((value << 1) - 1) & 0xffffffff
+  if (code >> 31) != 0
+    code ^= 0xffffffff
+  dv_ue pb code ?
+
+fn dv_align pb
+  pos = dv_position(pb)?
+  width = (0 - pos) & 7
+  dv_write pb width 0 ?

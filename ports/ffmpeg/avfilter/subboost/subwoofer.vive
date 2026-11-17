@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Subwoofer boost filter from FFmpeg 8.1.1, libavfilter/af_asubboost.c.
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+private ambient frequency_angle f64.native_expr bits(0x401921fb54442d18) * x0 / from_i32(x1)
+private ambient filter_alpha f64.native_expr sin(x0) / bits(0x4000000000000000) * sqrt(bits(0x4000000000000000) * (bits(0x3ff0000000000000) / x1 - bits(0x3ff0000000000000)) + bits(0x4000000000000000))
+private ambient cosine f64.native_expr cos(x0)
+private ambient normalize f64.native_expr bits(0x3ff0000000000000) + x0
+private ambient feed1 f64.native_expr (bits(0x3ff0000000000000) - x0) / x1
+private ambient feed_outer f64.native_expr ((bits(0x3ff0000000000000) - x0) / bits(0x4000000000000000)) / x1
+private ambient feedback1 f64.native_expr (bits(0xc000000000000000) * x0) / x1
+private ambient feedback2 f64.native_expr (bits(0x3ff0000000000000) - x0) / x1
+private ambient delay_length f64.native_expr from_i32(x0) * x1 / bits(0x408f400000000000)
+private ambient sample_count f64.trunc_i32
+
+fn subboost_coefficients config:mutbytes rate cutoff slope delay -> length
+  let hz steep milliseconds angle alpha cs norm:f64
+  let b0 b1 a1 a2 samples:f64
+  fp.from_bits hz cutoff
+  fp.from_bits steep slope
+  fp.from_bits milliseconds delay
+  angle = frequency_angle(hz, rate)?
+  alpha = filter_alpha(angle, steep)?
+  cs = cosine(angle)?
+  norm = normalize(alpha)?
+  b0 = feed_outer(cs, norm)?
+  b1 = feed1(cs, norm)?
+  a1 = feedback1(cs, norm)?
+  a2 = feedback2(alpha, norm)?
+  static for (at, tap) in [(0, b0), (8, b1), (16, a1), (24, a2)]
+    config.u64le[at] = tap.bits
+  samples = delay_length(rate, milliseconds)?
+  length = sample_count(samples)?
+
+private ambient filter_output f64.native_expr x0 * x1 + x2
+private ambient first_tap f64.native_expr x0 * x1 + x2 + x3 * x4
+private ambient sum_products f64.native_expr x0 * x1 + x2 * x3
+private ambient headroom f64.native_expr (bits(0x3ff0000000000000) - fabs(x0 * x1)) / fabs(x2)
+private ambient clip f64.native_expr select(x0 > bits(0), select(x0 < x1, x0, x1), bits(0))
+private ambient smooth f64.native_expr select(x0 > x1, x1 * bits(0x3fefffeb074a771d) + bits(0x3ee4f8b588e368f1) * x0, x1 * bits(0x3ee4f8b588e368f1) + bits(0x3fefffeb074a771d) * x0)
+private ambient mix_sample f64.native_expr (x0 * x1 + x2 * x3 * x4) * x5
+
+# The cursor stays in the full allocated ring. A runtime delay reduction only
+# wraps it after the next sample, preserving that sample's original history.
+fn subboost_samples source config:bytes, dst ring hist:mutbytes, start length bypass disabled dry wet decay feedback maximum big -> cursor
+  if bypass
+    if source.len
+      byte_copy(source, dst, _)?
+    return start
+  let b0 b1 a1 a2 w0 w1 gain dry_gain wet_gain decay_gain feedback_gain max_boost mix:f64
+  # Normalize signed denominator taps first. The recurrence negates the
+  # rounded values, which matters with directed rounding.
+  static for (at, tap, sign) in [(0, b0, 0), (8, b1, 0), (16, a1, 0x8000000000000000), (24, a2, 0x8000000000000000)]
+    raw = config.u64le[at]?
+    bits = raw ^ sign
+    fp.from_bits tap bits
+  static for (at, w) in [(0, w0), (8, w1), (16, gain)]
+    raw = hist.u64(big)[at]?
+    fp.from_bits w raw
+  fp.from_bits decay_gain decay
+  fp.from_bits feedback_gain feedback
+  fp.from_bits max_boost maximum
+  if disabled
+    fp.from_bits mix 0
+    fp.from_bits dry_gain 0x3ff0000000000000
+    fp.from_bits wet_gain 0x3ff0000000000000
+  else
+    fp.from_bits mix 0x3ff0000000000000
+    fp.from_bits dry_gain dry
+    fp.from_bits wet_gain wet
+  position = start
+  for i in 0..(dst.len / 8)
+    at = i * 8
+    if source.len == 0
+      sample = dst.u64(big)[at]?
+      goto decode
+    sample = source.u64(big)[at]?
+    decode:
+    let x low old new_ring available boost envelope mixed next0 next1:f64
+    fp.from_bits x sample
+    low = filter_output(x, b0, w0)?
+    next0 = first_tap(b1, x, w1, a1, low)?
+    next1 = sum_products(b0, x, a2, low)?
+    w0, w1 = next0, next1
+    slot = position * 8
+    delayed = ring.u64(big)[slot]?
+    fp.from_bits old delayed
+    new_ring = sum_products(old, decay_gain, low, feedback_gain)?
+    ring.u64(big)[slot] = new_ring.bits
+    available = headroom(x, dry_gain, new_ring)?
+    boost = clip(available, max_boost)?
+    envelope = smooth(boost, gain)?
+    gain = clip(envelope, max_boost)?
+    mixed = mix_sample(x, dry_gain, gain, new_ring, mix, wet_gain)?
+    dst.u64(big)[at] = mixed.bits
+    position += 1
+    if position >= length
+      position = 0
+  hist.u64(big)[0] = w0.bits
+  hist.u64(big)[8] = w1.bits
+  hist.u64(big)[16] = gain.bits
+  return position

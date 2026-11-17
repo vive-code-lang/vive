@@ -1,0 +1,42 @@
+--- a/configure
++++ b/configure
+@@ -233,4 +233,5 @@
+   --enable-libdvdread      enable libdvdread, needed for DVD demuxing [no]
+   --enable-libfdk-aac      enable AAC de/encoding via libfdk-aac [no]
++  --enable-libvive-avc-decode-slice use Surface AVC slice execution [no]
+   --enable-libflite        enable flite (voice synthesis) support via libflite [no]
+   --enable-libfontconfig   enable libfontconfig, useful for drawtext filter [no]
+@@ -2045,4 +2046,5 @@
+     libdav1d
+     libdc1394
++    libvive_avc_decode_slice
+     libflite
+     libfontconfig
+@@ -7259,4 +7261,6 @@
+                                  warn "using libfdk without pkg-config"; } }
+ flite_extralibs="-lflite_cmu_time_awb -lflite_cmu_us_awb -lflite_cmu_us_kal -lflite_cmu_us_kal16 -lflite_cmu_us_rms -lflite_cmu_us_slt -lflite_usenglish -lflite_cmulex -lflite"
++enabled libvive_avc_decode_slice && { require libvive_avc_decode_slice vive_avc_decode_slice.h "" -lvive_avc_decode_slice;
++    avcodec_extralibs="$avcodec_extralibs libvive_avc_decode_slice_extralibs"; }
+ enabled libflite          && require libflite "flite/flite.h" flite_init $flite_extralibs
+ enabled fontconfig        && enable libfontconfig
+--- a/libavcodec/h264_slice.c
++++ b/libavcodec/h264_slice.c
+@@ -2506,3 +2506,11 @@
+ 
++#if CONFIG_LIBVIVE_AVC_DECODE_SLICE
++#include <avc_decode_slice_adapter.h>
++
++static int decode_slice(AVCodecContext *avctx, void *arg)
++{
++    return ff_vive_avc_decode_slice(avctx, arg);
++}
++#else
+ static void predict_field_decoding_flag(const H264Context *h, H264SliceContext *sl)
+ {
+@@ -2768,4 +2776,6 @@
+ }
+ 
++#endif
++
+ /**
+  * Call decode_slice() for each context.

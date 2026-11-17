@@ -1,8 +1,10 @@
 # Registered MPEG Layer III decoding
 
-The optional x86-64 float DSP profile additionally executes checked binary32
-requantization, antialias and sample-window procedures in the registered `mp3float` decoder.
-It has separate stock CPU-dispatch, decoded PCM and packet-custody comparisons.
+The registered fixed and binary32 decoders share the MPEG header, ordinary packet,
+ADU/MP3on4, side information, entropy and bit-reservoir paths. Both use checked
+synthesis. The float DSP preserves the accumulation order selected by FFmpeg on
+AArch64 and x86, including scalar, SSE2 and AVX callbacks. The receipts below
+retain the scope of the original fixed-decoder comparison.
 [Float DSP and build instructions](float/README.md)
 
 ## Fixed-point decoding through PCM publication

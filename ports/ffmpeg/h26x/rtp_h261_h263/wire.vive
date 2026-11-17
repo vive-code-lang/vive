@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+extern c emit job length marker = ff_vive_rhleg_emit
+
+# RFC 4629 and RFC 2190 both split on a pair of zeros followed by a nonzero
+# octet. The two lookahead bytes may belong to the next packet.
+fn rtp_h263_boundary src:bytes first finish -> split
+  if finish <= (first + 2)
+    return finish
+  p = finish - 1
+  while p > (first + 1)
+    a = src[p]
+    if a == 0
+      b = src[p + 1]
+      if b == 0
+        c = src[p + 2]
+        if c != 0
+          return p
+      else
+        before = src[p - 1]
+        if before == 0
+          return p - 1
+    p -= 2
+  return finish
+
+fn rtp_h263_submit src:bytes edit packet:mutbytes job at header n marker
+  invoke byte_copy src[at,n] packet[header,n] _ ?
+  emit(job, header + n, marker)?
+  return

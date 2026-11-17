@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavutil/pixelutils.c and x86/pixelutils_init.c.
+places: word
+arithmetic wrapping
+
+# The first five selectors are the portable 2, 4, 8, 16 and 32 pixel blocks.
+# FFmpeg exposes stable function pointers for the accepted alignment classes.
+fn sad_variant wbits hbits aligned features -> selection
+  guard wbits in 1..6, wbits == hbits
+  if wbits == 3 && (features & 1) != 0 return 5
+  if aligned < 3
+    if wbits == 4 && (features & 2) != 0 return 6 + aligned
+    if wbits == 5
+      if (features & 4) != 0 return 12 + aligned
+      if (features & 2) != 0 return 9 + aligned
+  return wbits - 1
+
+# The adapter supplies the lowest address and start offset of each strided
+# rectangle, including reverse and overlapping rows. Specializing the checked
+# loop on its public block size gives Clang a constant row width.
+private fn sad_block a b:bytes x y dx dy side -> cost
+  total = 0
+  ax = x
+  by = y
+  row = 0
+  while row < side
+    for col in 0..side
+      left = a[ax + col]
+      right = b[by + col]
+      total += max(left, right) - min(left, right)
+    ax += dx
+    by += dy
+    row += 1
+  return total
+
+static for (name, side) in [(two, 2), (four, 4), (eight, 8), (sixteen, 16), (thirtytwo, 32)]
+  fn sad_{name} a b:bytes x y dx dy -> cost
+    return sad_block(a, b, x, y, dx, dy, side)?

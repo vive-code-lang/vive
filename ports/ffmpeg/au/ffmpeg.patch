@@ -1,0 +1,41 @@
+--- a/configure
++++ b/configure
+@@ -281,4 +281,5 @@
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
++  --enable-libvive-au      use checked AU container parsing and writing [no]
+   --enable-libssh          enable SFTP protocol via libssh [no]
+   --enable-libsvtav1       enable AV1 encoding via SVT [no]
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_au
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_au        && { require libvive_au au/abi.h vive_au_probe -lvive_au;
++                               avformat_extralibs="$avformat_extralibs libvive_au_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/au.c
++++ b/libavformat/au.c
+@@ -28,4 +28,5 @@
+  */
+ 
++#include "config.h"
+ #include "config_components.h"
+ 
+@@ -41,4 +42,7 @@
+ #include "libavutil/avassert.h"
+ 
++#if CONFIG_LIBVIVE_AU
++#include <au/host.h>
++#else
+ /* if we don't know the size in advance */
+ #define AU_UNKNOWN_SIZE ((uint32_t)(~0))
+@@ -353,2 +357,3 @@
+ 
+ #endif /* CONFIG_AU_MUXER */
++#endif

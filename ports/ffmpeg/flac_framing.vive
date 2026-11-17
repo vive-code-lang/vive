@@ -1,12 +1,9 @@
 import ../../core/std/bit_reader.vive
 import ../../core/std/byte_io.vive
+import ../../core/std/crc16.vive
+import ../../core/std/crc_msb.vive
 import flac_layout.vive
 import flac/tables.vive
-
-fragment UpdateCrcLane(tableOffset, lane)
-  read src[edit p] u8(lane)
-  lane +%= tableOffset
-  crc16_slice(edit lane)?
 
 places: word
 
@@ -87,24 +84,10 @@ fn total_samples src -> out
   pos, width = 172, 36
   out = bits_read(..)?
 
-# Advance a CRC remainder by one byte using the RFC polynomial.
-private fn remainder(edit state, top mask polynomial)
-  count = 8
-  repeat
-    carry = state & top
-    state = state << 1 & mask
-    if carry != 0
-      state ^= polynomial
-    count -= 1
-  until !count
-
 private fn crc8_entry(edit value)
   tabulate u8 256
   top, mask, polynomial = 128, 255, 0x07
-  remainder value .. else failed
-  return
-  failed:
-  fail
+  crc_msb_remainder(edit value, top, mask, polynomial)?
 
 
 fn crc8 src start stop -> out
@@ -119,56 +102,12 @@ fn crc8 src start stop -> out
 
 arithmetic checked
 
-# The high bits select how many more zero bytes follow after this byte.
-# One checked table covers all eight positions in a slicing-by-eight update.
-private fn crc16_slice(edit value)
-  tabulate u16 2048
-  count = value >> 8
-  value &= 255
-  value <<%= 8
-  top, mask, polynomial = 32768, 65535, 0x8005
-  next:
-  remainder(edit value, ..)?
-  if count != 0
-    count -%= 1
-    goto next
-
-# The previous result can seed the next nonoverlapping chunk of a frame.
 fn crc16 src start stop seed -> out
-  guard seed <= 65535
-  n = src.len
-  guard start <= stop, stop <= n
-  p, acc = start, seed
-  while (stop -% p) >= 8
-    read src[edit p] u8(octet)
-    lane7 = (acc >> 8 ^ octet) +% 0x700
-    crc16_slice(edit lane7)?
-    read src[edit p] u8(octet)
-    lane6 = (acc & 255 ^ octet) +% 0x600
-    crc16_slice(edit lane6)?
-    expand UpdateCrcLane(0x500, lane5)
-    expand UpdateCrcLane(0x400, lane4)
-    expand UpdateCrcLane(0x300, lane3)
-    expand UpdateCrcLane(0x200, lane2)
-    expand UpdateCrcLane(0x100, lane1)
-    read src[edit p] u8(lane0)
-    crc16_slice(edit lane0)?
-    acc = lane7 ^ lane6 ^ lane5 ^ lane4 ^ lane3 ^ lane2 ^ lane1 ^ lane0
-  next:
-  if p != stop
-    octet = src[p]
-    lane7 = acc >> 8 ^ octet
-    crc16_slice(edit lane7)?
-    acc = acc <<% 8 & 65535 ^ lane7
-    p +%= 1
-    goto next
-  out = acc
+  crc16_ansi_update(..)?
 
 # Fold the single zero byte read past the physical packet by GetBitContext.
 fn crc16_zero seed -> out
-  index = seed >> 8
-  crc16_slice(edit index)?
-  out = ((seed <<% 8) & 65535) ^ index
+  out = crc16_ansi_octet(seed, 0)?
 
 fn frame_footer src start footer -> out
   pos, width = footer, 2

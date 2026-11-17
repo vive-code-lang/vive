@@ -1,0 +1,279 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavformat/matroskadec.c, the generic EBML element state machine.
+import ../ebml.vive
+
+places: word
+arithmetic wrapping
+
+extern c context_state context -> io current live = ff_vive_mkv_p_context
+extern c io_state io -> pos eof error = ff_vive_mkv_p_io
+extern c top context -> depth start length = ff_vive_mkv_p_top
+extern c pop context = ff_vive_mkv_p_pop
+extern c read_id context io -> status number = ff_vive_mkv_p_id
+extern c set_id context id = ff_vive_mkv_p_set_id
+extern c lookup table id -> row known kind parent = ff_vive_mkv_p_lookup
+extern c location row data -> cell stride = ff_vive_mkv_p_location
+extern c list_count cell -> count = ff_vive_mkv_p_list_count
+extern c append_record cell stride count -> record = ff_vive_mkv_p_append
+extern c read_length context io -> status length = ff_vive_mkv_p_length
+extern c recovery context -> seekable unknown position = ff_vive_mkv_p_recovery
+extern c unknowns context count = ff_vive_mkv_p_unknowns
+extern c good_position context pos = ff_vive_mkv_p_good_pos
+extern c warning context event id pos length first second = ff_vive_mkv_p_log
+extern c read_uint io row length dest -> status = ff_vive_mkv_p_uint
+extern c read_sint io row length dest -> status = ff_vive_mkv_p_sint
+extern c read_float io row length dest -> status = ff_vive_mkv_p_float
+extern c read_text io row length dest -> status = ff_vive_mkv_p_text
+extern c read_binary io length pos dest -> status = ff_vive_mkv_p_binary
+extern c buffered_cue context pos size dest -> consumed = ff_vive_mkv_p_cue
+extern c open_master context length pos -> status = ff_vive_mkv_p_open
+extern c set_segment context pos = ff_vive_mkv_p_segment
+extern c read_cues context = ff_vive_mkv_p_cues
+extern c occurrence context id pos -> entry saved = ff_vive_mkv_p_occurrence
+extern c mark_occurrence entry pos = ff_vive_mkv_p_mark
+extern c nested context row dest -> status = ff_vive_mkv_p_nested
+extern c limit_bytes io length -> limit = ff_vive_mkv_p_limit
+extern c skip_bytes io length -> result = ff_vive_mkv_p_skip
+extern c skip_last io = ff_vive_mkv_p_skip_last
+extern c counted row dest -> enabled count = ff_vive_mkv_p_counted
+extern c save_count dest count = ff_vive_mkv_p_save_count
+
+namespace mkv_parse
+
+private fn tag context io id live pos depth span eof_code -> status result at after
+  if id != 0
+    width = ebml_stored_id_width(id)?
+    return 0, id, pos - width, pos
+  let code body
+  read_id context io code body ?
+  if code < 0x8000000000000000
+    number = body | (1 << (7 * code))
+    set_id context number ?
+    return 0, number, pos, pos + code
+  if code == eof_code
+    let now eof error
+    io_state io now eof error ?
+    if eof != 0
+      if live != 0 return 1, 0, pos, pos
+      if depth != 0 && now == pos
+        if span == 0xffffffffffffffff
+          pop context ?
+          return 3, 0, pos, pos
+        warning context 0 0 pos 0 0 0 ?
+  return code, 0, pos, pos
+
+# A sentinel names the enclosing schema. On an unknown-length level, retain
+# the newly read ID when it ends that level so its parent sees the same tag.
+private fn resolve context table id pos is_open -> status selected kind update
+  next = table
+  ancestor = 0
+  scan:
+  let row known typ parent
+  lookup next id row known typ parent ?
+  if known != 0
+    if ancestor != 0
+      pop context ?
+      return 3, row, typ, 0
+    return 0, row, typ, 1
+  if id in [0xec,0xbf] return 0, row, typ, 1
+  if is_open != 0 && parent != 0
+    next = parent
+    ancestor = 1
+    drop row, known, typ, parent
+    goto scan
+  warning context 1 id pos 0 0 0 ?
+  return 0, row, typ, 0
+
+private fn reserve row data nomem -> status dest
+  if data == 0 return 0, 0
+  let cell stride
+  location row data cell stride ?
+  if stride == 0 return 0, cell
+  let count
+  list_count cell count ?
+  next = (count + 1) & 0xffffffff
+  if next >= (0xffffffff / stride) return nomem, 0
+  let record
+  append_record cell stride next record ?
+  if record == 0 return nomem, 0
+  return 0, record
+
+fn maximum kind -> size
+  if kind == 0 return 0xfffffffffffffffe
+  if kind in [1,2,3] return 8
+  if kind in [4,5] return 0x1000000
+  if kind == 6 return 0x10000000
+  return 0
+
+private fn boundary context id kind pos body size depth start span update invalid -> status ended remember
+  close = 0
+  keep = update
+  if depth != 0
+    if size != 0xffffffffffffffff && span != 0xffffffffffffffff
+      finish, outer = body + size, start + span
+      if finish > outer
+        warning context 2 id pos size finish outer ?
+        return invalid, 0, 0
+      if finish == outer
+        close = 3
+    if size == 0xffffffffffffffff
+      if span != 0xffffffffffffffff
+        warning context 3 id pos size 0 0 ?
+        return invalid, 0, 0
+      if id != 0x1f43b675 && kind in [7,8]
+        warning context 4 id pos size 0 0 ?
+        keep = 0xffffffffffffffff
+  cap = maximum(kind)?
+  if cap != 0 && size > cap
+    event = if size != 0xffffffffffffffff then 5 else if kind != 0 then 6 else 7
+    warning context event id pos size cap 0 ?
+    return invalid, 0, 0
+  return 0, close, keep
+
+# A nonseekable source may lose sync across unknown elements, where rewinding
+# to the last reliable element is impossible. Keep FFmpeg's distance and count.
+private fn recover context id pos body size update invalid -> status
+  let seekable count saved
+  recovery context seekable count saved ?
+  if seekable == 0
+    if update != 0
+      unknowns context 0 ?
+    else
+      n = (count + 1) & 0xffffffff
+      unknowns context n ?
+      distance = size + count * 51200
+      if n > 3
+        distance += body - saved
+      if 1048576 < distance && distance < 0x8000000000000000
+        warning context 8 id pos size saved n ?
+        return invalid
+  if update == 1
+    good_position context pos ?
+  return 0
+
+private fn enter context id kind row dest pos body size -> status
+  if id == 0xbb
+    let consumed
+    buffered_cue context body size dest consumed ?
+    if consumed != 0 return 0
+  let rc
+  open_master context size body rc ?
+  if rc >= 0x8000000000000000 return rc
+  if id == 0x18538067
+    set_segment context body ?
+  if id == 0x1c53bb6b
+    read_cues context ?
+  if kind == 8
+    let entry old
+    occurrence context id pos entry old ?
+    if entry != 0
+      saved = old
+      if old == 0
+        saved = pos
+      if old != 0 && old != pos
+        warning context 9 id pos size 0 0 ?
+      mark_occurrence entry saved ?
+  nested context row dest status ?
+
+private fn skip io size -> status
+  if size == 0 return 0
+  let result
+  amount = size - 1
+  skip_bytes io amount result ?
+  if result >= 0x8000000000000000 return result
+  skip_last io ?
+  return 2
+
+private fn payload context io id kind row dest pos body size -> status
+  if dest == 0 && size != 0xffffffffffffffff return skip(io, size)?
+  if kind == 1
+    read_uint io row size dest status ?
+    return
+  if kind == 2
+    read_sint io row size dest status ?
+    return
+  if kind == 3
+    read_float io row size dest status ?
+    return
+  if kind in [4,5]
+    read_text io row size dest status ?
+    return
+  if kind == 6
+    read_binary io size body dest status ?
+    return
+  if kind in [7,8] return enter(context, id, kind, row, dest, pos, body, size)?
+  return skip(io, size)?
+
+private fn io_result context io code invalid io_error eof_code -> status
+  result = code
+  if code == 2
+    let pos eof error
+    io_state io pos eof error ?
+    if eof == 0 return 0
+    result = if error != 0 then error else eof_code
+  if result == invalid
+    warning context 10 0 0 0 0 0 ?
+  if result == io_error
+    warning context 11 0 0 0 0 0 ?
+  if result == eof_code
+    warning context 12 0 0 0 0 0 ?
+    return io_error
+  return result
+
+private fn finish context io row dest ended -> status
+  if dest != 0
+    let enabled count
+    counted row dest enabled count ?
+    if enabled != 0 && count != 0xffffffff
+      next = count + 1
+      save_count dest next ?
+  if ended == 3
+    let pos eof error
+    io_state io pos eof error ?
+    levels:
+    let depth start span
+    top context depth start span ?
+    if depth != 0 && pos == (start + span)
+      pop context ?
+      drop depth, start, span
+      goto levels
+  return ended
+
+fn element context table data invalid io_error eof_code nomem -> status
+  let io current live pos eof error depth start span
+  context_state context io current live ?
+  io_state io pos eof error ?
+  top context depth start span ?
+  let a id at header
+  tag context io current live pos depth span eof_code a id at header ?
+  if a != 0 return a
+  open = if depth != 0 && span == 0xffffffffffffffff then 1 else 0
+  let b row kind update
+  resolve context table id at open b row kind update ?
+  if b != 0 return b
+  let c dest
+  reserve row data nomem c dest ?
+  if c != 0 return c
+  if kind == 9 return 1
+  set_id context 0 ?
+  let width size
+  read_length context io width size ?
+  if width >= 0x8000000000000000 return width
+  body = header + width
+  let d ended remember
+  boundary context id kind at body size depth start span update invalid d ended remember ?
+  if d != 0 return d
+  r = recover(context, id, at, body, size, remember, invalid)?
+  if r != 0 return r
+  if size != 0 && (kind == 0 || (dest == 0 && size != 0xffffffffffffffff))
+    let capacity
+    limit_bytes io size capacity ?
+    if capacity != size return io_error
+  result = payload(context, io, id, kind, row, dest, at, body, size)?
+  # Nested parsers return directly on error. Their element already emitted
+  # its own diagnostic, unlike a scalar result that still needs AVIO checks.
+  if kind in [7,8] && (dest != 0 || size == 0xffffffffffffffff) && result != 0 return result
+  if result != 0
+    checked = io_result(context, io, result, invalid, io_error, eof_code)?
+    if checked != 0 return checked
+  return finish(context, io, row, dest, ended)?

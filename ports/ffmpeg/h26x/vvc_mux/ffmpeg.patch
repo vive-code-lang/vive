@@ -1,0 +1,46 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-vvc-mux use Surface VVC container records and samples [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_vvc_mux
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_vvc_mux && { require libvive_vvc_mux vive_vvc_mux.h vive_vvc_mux_group -lvive_vvc_mux;
++    avformat_extralibs="$avformat_extralibs libvive_vvc_mux_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/vvc.c
++++ b/libavformat/vvc.c
+@@ -20,6 +20,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "libavcodec/get_bits.h"
+ #include "libavcodec/put_bits.h"
+ #include "libavcodec/golomb.h"
+@@ -81,6 +82,9 @@
+     VVCCNALUnitArray arrays[NB_ARRAYS];
+ } VVCDecoderConfigurationRecord;
+ 
++#if CONFIG_LIBVIVE_VVC_MUX
++#include <vvc_mux_adapter.h>
++#else
+ static void vvcc_update_ptl(VVCDecoderConfigurationRecord *vvcc,
+                             VVCPTLRecord *ptl)
+ {
+@@ -934,3 +938,4 @@
+     av_free(start);
+     return ret;
+ }
++#endif
