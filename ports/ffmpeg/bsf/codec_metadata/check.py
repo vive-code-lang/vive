@@ -5,6 +5,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from upstream.avcodec_client import compile_client
 from .samples import (APV, AV1, AV1_INTER, AV1_MONO_SEQ, AV1_RGB_SEQ, MPEG2,
                       VP9, VP9_444, VP9_INTER, VP9_INTRA)
 
@@ -137,14 +138,6 @@ def run(clients, case, directory):
         assert sum(case.warning in line for line in lines) == case.warning_count, (case.description, lines)
 
 
-def build_client(root, archive, path, cc):
-    source = Path(__file__).with_name("client.c")
-    subprocess.run([cc, "-std=c11", "-I", root, "-I", root / "src", source,
-                    root / "libavcodec/libavcodec.a", root / "libavutil/libavutil.a",
-                    *archive, "-lm", "-pthread", "-o", path], check=True)
-    return path
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stock", type=Path)
@@ -156,8 +149,10 @@ def main():
     all_cases = list(cases(args.apv_sample))
     with tempfile.TemporaryDirectory() as temp:
         work = Path(temp)
-        clients = [build_client(args.stock, [], work / "stock", args.cc),
-                   build_client(args.checked, [args.archive], work / "checked", args.cc)]
+        source = Path(__file__).with_name("client.c")
+        clients = [compile_client(args.stock, source, work / "stock", cc=args.cc, flags=("-std=c11",)),
+                   compile_client(args.checked, source, work / "checked", cc=args.cc,
+                                  flags=("-std=c11",), archive=args.archive)]
         for case in all_cases:
             run(clients, case, work)
     print(f"{len(all_cases)} public AVBSF stock/checked comparisons passed")

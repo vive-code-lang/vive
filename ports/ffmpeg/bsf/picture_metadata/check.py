@@ -4,7 +4,6 @@ from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
-import shlex
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
@@ -13,6 +12,7 @@ HERE = Path(__file__).resolve().parent
 PORT = HERE.parents[1]
 sys.path.insert(0, str(PORT))
 from bsf.annexb_controls import edit, source_tree
+from upstream.avcodec_client import compile_client
 from bsf.picture_metadata.build import DV, HAP, PRORES, library
 from upstream.build import prepare
 
@@ -148,17 +148,6 @@ def dv_groups():
         yield "dv_error_marker", opts, "OK", cases
 
 
-def client(build, binary, cc, archive=None):
-    config = dict(line.split("=", 1) for line in (build / "ffbuild/config.mak").read_text().splitlines()
-                  if "=" in line)
-    # Static FFmpeg archives retain their system and platform dependencies.
-    libs = [arg for key in ("EXTRALIBS-avcodec", "EXTRALIBS-avutil")
-            for arg in shlex.split(config[key]) if arg != "-lvive_picture_metadata"]
-    subprocess.run([cc, "-std=c17", "-I", build, "-I", build / "src", HERE / "client.c",
-                    build / "libavcodec/libavcodec.a", build / "libavutil/libavutil.a",
-                    *([archive] if archive else []), *libs, "-o", binary], check=True)
-
-
 def observe(binary, name, options, cases, modes=MODES):
     input_text = "".join(f"{mode} {case.payload.hex()}\n" for case in cases for mode in modes)
     result = subprocess.run([binary, name, options], input=input_text, capture_output=True, text=True)
@@ -194,7 +183,7 @@ def source_controls(build, core, root, cc, groups):
         edit(source / name, old, new)
     provider = library(root / "link", core / ".lake/build/bin/nativeC", cc, core / "runtime", source)
     binary = root / "client"
-    client(build, binary, cc, provider)
+    compile_client(build, HERE / "client.c", binary, cc=cc, flags=("-std=c17",), archive=provider)
     changes = {}
     picks = (("prores_metadata", "color_trc=arib-std-b67", "minimum"),
              ("hapqa_extract", "texture=color", "rgb-first"), ("dv_error_marker", "", "one"))
@@ -262,7 +251,8 @@ def main():
     summary = {}
     for mode, build in (("stock", stock), ("vive", vive)):
         binary = work / (mode + "-client")
-        client(build, binary, args.cc, provider if mode == "vive" else None)
+        compile_client(build, HERE / "client.c", binary, cc=args.cc, flags=("-std=c17",),
+                       archive=provider if mode == "vive" else None)
         summary[mode] = compare(binary, groups)
         for unit, roots in (("prores_metadata", PRORES), ("hapqa_extract", HAP), ("dv_error_marker", DV)):
             imports = subprocess.check_output(["nm", "-u", build / f"libavcodec/bsf/{unit}.o"], text=True)

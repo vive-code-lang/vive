@@ -10,7 +10,7 @@ import zlib
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
-from upstream.avclient import client_link
+from upstream.avcodec_client import compile_client
 
 NOPTS = -(1 << 63)
 MASK = (1 << 32) - 1
@@ -126,24 +126,6 @@ def cases():
     yield Case("showinfo all checksums and timestamps", bsf="showinfo", packets=packets, timebase=(1001, 30000))
     yield Case("showinfo allocation-free shared packet", bsf="showinfo", packets=recovery)
 
-
-def build(root, archive, work, name, cc):
-    root = root.resolve()
-    exe = work / (name + "-client")
-    if (root / "ffprobe").is_file():
-        # The registry pulls in every compiled BSF, including its external libraries.
-        link = client_link(root)[1:]
-        link[link.index("ffprobe_g")] = str(exe)
-        if archive:
-            link = [str(archive.resolve()) if arg == "-lvive_bsf_tools" else arg for arg in link]
-    else:
-        link = ["libavcodec/libavcodec.a", "libavutil/libavutil.a"]
-        if archive:
-            link.append(archive.resolve())
-        link += ["-lm", "-pthread", "-o", exe]
-    subprocess.run([cc, "-std=c11", "-O2", "-I.", "-Isrc", HERE / "client.c", *link],
-                   cwd=root, check=True)
-    return exe
 
 def execute(program, case, work, label, *, check=True):
     stem = label + "-" + case.name.replace(" ", "-")
@@ -277,9 +259,12 @@ def main():
     args = parser.parse_args()
     work = args.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
-    programs = [("stock", build(args.stock, None, work, "stock", args.cc))]
+    source = HERE / "client.c"
+    flags = ("-std=c11", "-O2")
+    programs = [("stock", compile_client(args.stock, source, work / "stock-client", cc=args.cc, flags=flags))]
     if args.checked:
-        programs.append(("checked", build(args.checked, args.archive, work, "checked", args.cc)))
+        programs.append(("checked", compile_client(args.checked, source, work / "checked-client",
+                                                   cc=args.cc, flags=flags, archive=args.archive)))
     selected = list(cases())
     for case in selected:
         traces = []

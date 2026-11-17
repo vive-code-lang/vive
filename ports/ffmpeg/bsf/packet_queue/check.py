@@ -3,7 +3,6 @@ import argparse
 from collections import Counter
 import json
 from pathlib import Path
-import shlex
 import shutil
 import subprocess
 import sys
@@ -13,21 +12,9 @@ HERE = Path(__file__).resolve().parent
 PORT = HERE.parents[1]
 sys.path.insert(0, str(PORT))
 from avutil.local_exports import archive_exports
+from upstream.avcodec_client import compile_client
 
 ROOTS = ("bsf_queue_send", "bsf_queue_receive")
-
-
-def client(build, binary, cc, provider=None):
-    config = dict(row.split("=", 1) for row in (build / "ffbuild/config.mak").read_text().splitlines()
-                  if "=" in row)
-    flags = shlex.split(config["EXTRALIBS-avcodec"] + " " + config["EXTRALIBS-avutil"])
-    if provider:
-        # Explicit ordering lets a checked-source control replace the provider.
-        flags = [flag for flag in flags if flag != "-lvive_bsf_queue"]
-        flags = [str(provider), "-L" + str(provider.parent), *flags]
-    subprocess.run([cc, "-std=c17", "-I", build, "-I", build / "src", HERE / "client.c",
-                    build / "libavcodec/libavcodec.a", build / "libavutil/libavutil.a",
-                    *flags, "-o", binary], check=True)
 
 
 def changed_precedence(work, core, cc):
@@ -45,7 +32,7 @@ def changed_precedence(work, core, cc):
     header = "vive_bsf_queue.h"
     shutil.copyfile(HERE / header, work / header)
     return archive_exports(work, core / ".lake/build/bin/nativeC", core / "runtime", cc, header,
-                           "changed-queue.a", [(module, ROOTS, (module,))])
+                           "libvive_bsf_queue.a", [(module, ROOTS, (module,))])
 
 
 def execute(binary, *args):
@@ -68,7 +55,8 @@ def main():
     imports = {}
     for mode, build in (("stock", args.stock.resolve()), ("vive", args.vive.resolve())):
         binary = work / (mode + "-client")
-        client(build, binary, args.cc, args.library.resolve() if mode == "vive" else None)
+        compile_client(build, HERE / "client.c", binary, cc=args.cc, flags=("-std=c17",),
+                       archive=args.library if mode == "vive" else None)
         traces[mode] = execute(binary)
         (work / (mode + ".tsv")).write_text("\n".join(traces[mode]) + "\n")
         symbols = subprocess.check_output(["nm", "-u", build / "libavcodec/bsf.o"], text=True)
@@ -81,7 +69,7 @@ def main():
         stage = Path(directory)
         modified = changed_precedence(stage, args.core.resolve(), args.cc)
         binary = stage / "client"
-        client(args.vive.resolve(), binary, args.cc, modified)
+        compile_client(args.vive, HERE / "client.c", binary, cc=args.cc, flags=("-std=c17",), archive=modified)
         control = execute(binary, "pending-first")
         assert control == [name + "\tEAGAIN\tOK" for name in ("null", "text2movsub")], control
     calls = Counter(line.split("\t")[0] for line in traces["vive"])
