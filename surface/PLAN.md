@@ -504,12 +504,12 @@ Twelve independent histories compare template and concrete helpers: Count/Byte
 bounds, full-word carry, underflow, successful zero and intermediate failure
 before multiply-zero/widening. No implementation or semantic change was needed.
 
-Next inspect existing checked-provider actors for a small caller-argument order
-qualification. A template body remains pure while its caller may evaluate
-ordinary effectful scalar arguments. Freeze left/right once-per-occurrence,
-repeated-call and later-argument-trap histories before execution; pure helper
-entry itself need not be observable. Reuse existing providers and outcome rules,
-without introducing a new runtime or treating source counts as performance.
+The [caller-argument order gate](tests/inference/private-numeric-generics/effectful-actuals/QUALIFIED.md)
+passes 135 expected commands, 16 Reference publications and 32 complete native
+trace/publication observations at115003/tools2512. Four frozen histories retain
+left/right once, repeated effects and exact prefixes around later-argument traps.
+The pure Reference stub observes no native events; pure helper entry is not
+instrumented. Existing provider and purity rules suffice without a compiler fix.
 
 Automatic cross-instance sharing, owning/host/public generics and complete costs
 remain separate. Use focused checks during implementation and full regression

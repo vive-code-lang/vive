@@ -53,10 +53,19 @@ Overflow, underflow, full-word MAX, successful zero, false output preservation
 and earlier traps before multiply-zero/widening pass without implementation
 changes. All 48 ELFs retired 786432 allocated bytes. Verified release evidence365 retained.
 
-NEXT: existing checked-provider actor intake for effectful caller arguments to
-pure templates: left/right once, repeated calls and later-argument traps. Freeze
-independent histories before targets. Broader language/resource/concurrency and
-whole-agent gates remain open; use focused checks during implementation.
+Effectful caller arguments at115003/tools2512 pass135 expected statuses,
+16 Reference publications and32 native trace/publication observations. Four
+histories preserve left/right/repeated effects and exact trap prefixes. Native
+foreign grant required; unchanged Reference stub observes no events.24ELFs
+retired393216allocated bytes. Retention366 pending; no production fix needed.
+
+NEXT: #457 closed scalar auxiliary template parameters, plan67d704 and frozen
+packet56f6. Baseline candidate2/S_UNSUPPORTED at old declaration all-T gate;
+concrete control0/functions9, including unused Bool inference. Public prepares
+scratch implementation across declaration/collect/Expressions/PrivateInputs.
+Root integrates and builds after review. Carrier prepares adaptiveD275/C287
+spec update AFTER Jeff canonical273/274. Preserve budgets/purity/mono/resultonly/
+zeroargs; no new public generic or Core ABI. Broad language gates remain open.
 
 Lean cache approximately2.7GiB deliberately retained for imminent builds; no
 owned Cargo targets. Do not clean shared/active outputs. All earlier checkpoints

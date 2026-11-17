@@ -99,7 +99,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "0fb5a2160c7e83031594cd8f9c2c2b94711b21e1",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Qualify caller argument evaluation order for pure closed numeric templates using existing checked providers and independent event histories.",
+  "next_milestone": "Implement closed scalar auxiliary template parameters after frozen56f6 baseline; separate fresh numericT from exactclosed scalar cells in normal constraints/discovery.",
   "milestones": [
     {
       "id": "S0",
@@ -685,9 +685,10 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Qualify caller argument evaluation order for pure closed numeric templates using existing checked providers and independent event histories.",
-      "design_intake": "surface/design/private-domain-generics.md",
-      "constraints": "Freeze independent cases before execution; retain original failures and Source/tool pins. No automatic cross-nominal sharing, public/owning generics or minimum2x whole-task claim."
+      "task": "Implement closed scalar auxiliary template parameters after frozen56f6 baseline; separate fresh numericT from exactclosed scalar cells in normal constraints/discovery.",
+      "design": "surface/design/private-template-auxiliaries.md",
+      "issue": "https://github.com/vive-code-lang/vive/issues/457",
+      "constraints": "Preserve all-T priorpins, zeroarg/resultonly, monomorphic ordinaryhelpers, purity/caps and public generic exclusion; D275 afterJeff273/274."
     },
     "retention": {
       "verified": [
@@ -1654,6 +1655,39 @@
       "guide": "surface/tests/inference/private-numeric-generics/arithmetic/QUALIFIED.md",
       "retention": "docs/research/results/private-template-arithmetic-linux-20261117.json",
       "limits": "Finite arithmetic/publication, no new semantics/compiler fix or order/lifecycle/performance/whole-agent/full-suite claim."
+    },
+    "private_numeric_template_actuals": {
+      "revision": "11500373115789d29c7cb66699f8dc74cfb268d5",
+      "tools_source": "2512ebb27234f0275d9a13f6ee4121093a6e0f4b",
+      "packet": "63582e3a95eeab6101193e15c8ad0eec960f6889",
+      "exit": 0,
+      "commands": 135,
+      "expected_exits": {
+        "0": 134,
+        "1": 1
+      },
+      "reference_publications": 16,
+      "native_trace_publications": 32,
+      "histories": 4,
+      "retired_ELFs": 24,
+      "retired_allocated_bytes": 393216,
+      "guide": "surface/tests/inference/private-numeric-generics/effectful-actuals/QUALIFIED.md",
+      "retention": "pending366",
+      "limits": "Referencepurestub publicationonly; no purecalleeentry/malformedcallback/Err/lifecycle/perf/whole-agent or newfull claim."
+    },
+    "private_numeric_template_auxiliaries": {
+      "status": "frozen-proposal-baseline-before-implementation",
+      "packet": "56f6bb86b9cadd00b1ef9f02898e35e3f9230405",
+      "design": "surface/design/private-template-auxiliaries.md",
+      "baseline": {
+        "exit": 0,
+        "candidate_exit": 2,
+        "candidate_code": "S_UNSUPPORTED",
+        "control_exit": 0,
+        "control_functions": 9,
+        "tools_source": "2512ebb27234f0275d9a13f6ee4121093a6e0f4b"
+      },
+      "issue": 457
     }
   },
   "history": {
