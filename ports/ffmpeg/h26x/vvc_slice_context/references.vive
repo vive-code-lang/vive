@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Closest short-term references on either side of the current picture.
+places: word
+arithmetic wrapping
+
+private fn neighbors refs:bytes count current stride order_at long_at big -> before after
+  low, high, low_gap, high_gap = 255, 255, 0, 0
+  i = 0
+  while i < count
+    at = i * stride
+    long = refs.u32(big)[at + long_at]
+    if long == 0
+      order = refs.u32(big)[at + order_at]
+      key = order ^ 0x80000000
+      if key < current
+        gap = current - key
+        if low == 255 || gap < low_gap
+          low, low_gap = i, gap
+      else if key > current
+        gap = key - current
+        if high == 255 || gap < high_gap
+          high, high_gap = i, gap
+    i += 1
+  return low, high
+
+fn vvc_symmetric_refs list0 list1:bytes n0 n1 poc stride order_at long_at big active old0 old1 -> l0 l1
+  if active == 0
+    return old0, old1
+  # Bias signed picture-order counts so unsigned comparisons retain order.
+  key = (poc & 0xffffffff) ^ 0x80000000
+  before0, after0 = neighbors(list0, n0, key, stride, order_at, long_at, big)?
+  before1, after1 = neighbors(list1, n1, key, stride, order_at, long_at, big)?
+  if before0 == 255 || after1 == 255
+    return after0, before1
+  return before0, after1
