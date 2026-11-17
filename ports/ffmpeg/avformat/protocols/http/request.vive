@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import text.vive
+
+places: word
+arithmetic wrapping
+
+extern c noescape put job, text:bytes = ff_vive_http_request_text
+extern c put_value job field = ff_vive_http_request_value
+extern c put_number job value signed = ff_vive_http_request_number
+extern c method job post = ff_vive_http_request_method
+extern c fixed_post job = ff_vive_http_request_fixed
+extern c auth_fields job -> auth proxy = ff_vive_http_request_auth
+extern c get_cookie job -> found = ff_vive_http_request_cookie
+extern c request_done job -> complete = ff_vive_http_request_done
+extern c transmit job body -> result = ff_vive_http_transmit
+extern c reset_response job = ff_vive_http_reset_response
+extern c pretend_ok job = ff_vive_http_pretend_ok
+extern c read_response job -> result latency = ff_vive_http_read_response
+extern c record_latency job elapsed = ff_vive_http_record_latency
+extern c response_offset job -> moved offset = ff_vive_http_response_offset
+extern c redirect_offset job offset = ff_vive_http_request_redirect_offset
+extern c bad_offset job expected actual = ff_vive_http_bad_offset
+
+private fn has_header text name:bytes -> found
+  if http_prefix(text, 0, name, 1)? != 0 return 1
+  pos = 0
+  while pos + 1 < text.len
+    if text.u16be[pos] == 0x0d0a
+      if http_prefix(text, pos + 2, name, 1)? != 0 return 1
+    pos += 1
+  return 0
+
+private fn header job, name:bytes field
+  put job name ?
+  put_value job field ?
+  put job "\x0d\x0a" ?
+
+private fn hex_digit c -> yes
+  if c >= 48 && c <= 57 return 1
+  x = c | 32
+  return if x >= 97 && x <= 102 then 1 else 0
+
+private fn escaped job, path:bytes edit scratch:mutbytes
+  pos = 0
+  while pos < path.len
+    out = 0
+    while pos < path.len && out < scratch.len - 4
+      c = path[pos]
+      if c == 37 && path.len - pos >= 3
+        if hex_digit(path[pos + 1])? != 0 && hex_digit(path[pos + 2])? != 0
+          write scratch[edit out] u8(c)
+          first, second = path[pos + 1], path[pos + 2]
+          write scratch[edit out] u8(first, second)
+          pos += 3
+          goto next
+      if c <= 32 || c >= 127 || c == 34 || c == 37 || c == 60 || c == 62 || c == 92 || c == 94 || c == 96 || c == 123 || c == 125 || c == 124
+        high, low = c >> 4, c & 15
+        a = if high < 10 then high + 48 else high + 55
+        b = if low < 10 then low + 48 else low + 55
+        write scratch[edit out] u8(37, a, b)
+      else
+        write scratch[edit out] u8(c)
+      pos += 1
+      next:
+    invoke put(job, scratch[0,out]) ?
+
+fn url_http_request job, path headers:bytes edit scratch:mutbytes flags post_data post_len chunked custom_method with_auth auth_type code expect referer media cookies icy keepalive offset end seekable initial first_size req_size invalid io_error -> status
+  post = flags & 2
+  send_chunks = chunked
+  if post_data != 0
+    post, send_chunks = 1, 0
+    fixed_post job ?
+  selected = if custom_method != 0 then 0 else 2
+  if custom_method == 0 && post != 0
+    selected = 1
+  method job selected ?
+  auth_fields job has_auth has_proxy ?
+  send_expect = 0
+  if post != 0 && post_data == 0
+    if expect != 0xffffffffffffffff
+      send_expect = expect
+    else if with_auth != 0 && auth_type == 0 && code != 401
+      send_expect = 1
+  put_value job 0 ?
+  put job " " ?
+  escaped(job, path, edit scratch)?
+  put job " HTTP/1.1\x0d\x0a" ?
+  if post != 0 && send_chunks != 0
+    put job "Transfer-Encoding: chunked\x0d\x0a" ?
+  if has_header(headers, "User-Agent: ")? == 0
+    header job "User-Agent: " 1 ?
+  if referer != 0 && has_header(headers, "Referer: ")? == 0
+    header job "Referer: " 2 ?
+  if has_header(headers, "Accept: ")? == 0
+    put job "Accept: */*\x0d\x0a" ?
+  if post == 0 && (offset != 0 || end != 0 || seekable != 0) && has_header(headers, "Range: ")? == 0
+    put job "Range: bytes=" ?
+    put_number job offset 0 ?
+    put job "-" ?
+    if (initial != 0 || req_size != 0) && seekable != 0
+      length = if initial != 0 then first_size else req_size
+      cap = offset + length
+      if cap < offset
+        cap = 0xffffffffffffffff
+      if end != 0
+        cap = min(cap, end)
+      if cap != 0xffffffffffffffff
+        put_number(job, cap - 1, 1)?
+    else if end != 0
+      put_number(job, end - 1, 1)?
+    put job "\x0d\x0a" ?
+  if send_expect != 0 && has_header(headers, "Expect: ")? == 0
+    put job "Expect: 100-continue\x0d\x0a" ?
+  if has_header(headers, "Connection: ")? == 0
+    if keepalive != 0
+      put job "Connection: keep-alive\x0d\x0a" ?
+    else
+      put job "Connection: close\x0d\x0a" ?
+  if has_header(headers, "Host: ")? == 0
+    header job "Host: " 3 ?
+  if post_data != 0 && has_header(headers, "Content-Length: ")? == 0
+    put job "Content-Length: " ?
+    put_number job post_len 1 ?
+    put job "\x0d\x0a" ?
+  if media != 0 && has_header(headers, "Content-Type: ")? == 0
+    header job "Content-Type: " 4 ?
+  if cookies != 0 && has_header(headers, "Cookie: ")? == 0
+    found = get_cookie(job)?
+    if found != 0
+      header job "Cookie: " 5 ?
+  if icy != 0 && has_header(headers, "Icy-MetaData: ")? == 0
+    put job "Icy-MetaData: 1\x0d\x0a" ?
+  put job headers ?
+  if has_auth != 0
+    put_value job 6 ?
+  if has_proxy != 0
+    put job "Proxy-" ?
+    put_value job 7 ?
+  put job "\x0d\x0a" ?
+  complete = request_done(job)?
+  if complete == 0 return invalid
+  sent = transmit(job, 0)?
+  if sent >> 63 != 0 return sent
+  if post_data != 0
+    sent = transmit(job, 1)?
+    if sent >> 63 != 0 return sent
+  reset_response job ?
+  if post != 0 && post_data == 0 && send_expect == 0
+    pretend_ok job ?
+    return 0
+  read_response job err elapsed ?
+  if err >> 63 != 0 return err
+  record_latency job elapsed ?
+  response_offset job moved actual ?
+  if moved != 0
+    redirect_offset job offset ?
+  else if actual != offset
+    bad_offset job offset actual ?
+    return io_error
+  return 0
