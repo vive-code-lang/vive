@@ -9,10 +9,11 @@ short intermediate clip and advances output timestamps as it forwards frames.
 in binary64 before converting to the negotiated sample format.
 
 FFmpeg supplies AVOption parsing, graph scheduling, frames and audio buffers.
-The adapter borrows their planes for one call. The native math library supplies
-the transcendental functions and the integer conversion domain result for
-an overflowing mix. FFmpeg's C cast leaves the PCM value unspecified in that
-case. Its own scalar and vector loops can disagree on the same input.
+The adapter borrows their planes for one call. Surface evaluates curves,
+interpolates their endpoints and mixes samples using the caller’s native
+floating-point environment. It truncates integer PCM with the standard
+library’s native conversion. When a mixed value exceeds the signed range,
+upstream’s C conversion leaves the PCM result unspecified.
 
 Build and compare both binaries from the repository root with a copy of the
 pinned FFmpeg 8.1.1 archive:
@@ -21,7 +22,7 @@ pinned FFmpeg 8.1.1 archive:
 export PYTHONPATH=ports/ffmpeg
 python3 -m avfilter.fade.build stock --out /tmp/vive-fade --archive /path/to/ffmpeg.tar.gz
 python3 -m avfilter.fade.build vive --out /tmp/vive-fade --archive /path/to/ffmpeg.tar.gz
-python3 ports/ffmpeg/avfilter/fade/check.py /tmp/vive-fade/stock/ffmpeg /tmp/vive-fade/vive/ffmpeg
+python3 -m avfilter.fade.check /tmp/vive-fade/stock/ffmpeg /tmp/vive-fade/vive/ffmpeg --api
 ```
 
 The comparison exercises all 24 curves, frame sharing, live commands,
