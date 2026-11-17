@@ -1,0 +1,271 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Based on FFmpeg libavutil/eval.c, Michael Niedermayer and Oded Shimon.
+import random.vive
+places: word
+arithmetic wrapping
+
+extern c expr_constant context index -> bits = ff_vex_constant
+extern c expr_invoke context pointer arity left right -> bits = ff_vex_invoke
+extern c expr_print context level bits = ff_vex_print
+
+private fn expr_reverse_octet x -> octet
+  a = ((x >> 1) & 85) | ((x & 85) << 1)
+  b = ((a >> 2) & 51) | ((a & 51) << 2)
+  return ((b >> 4) & 15) | ((b & 15) << 4)
+
+# Each call visits one admitted node; the parser enforces the original depth
+# bound. Lazy nodes choose their children here so side effects retain order.
+fn expr_evaluate nodes:bytes state:mutbytes id context -> result
+  at = id * 40
+  op = nodes[at]
+  scale = nodes.u64le[at + 16]
+  if op == 0 return scale
+  index = nodes.u32le[at + 24]
+  first = nodes.u32le[at + 4]
+  second = nodes.u32le[at + 8]
+  third = nodes.u32le[at + 12]
+  match op
+    1 => goto constant
+    24 => goto while_expr
+    25 => goto taylor
+    26 => goto root
+    46 => goto random_range
+    _ => goto left
+  constant:
+  raw = expr_constant(context, index)?
+  goto scaled
+
+  left:
+  a = expr_evaluate(nodes, state, first, context)?
+  match op
+    2 => goto unary
+    3 => goto callback_one
+    5 => return expr_unary(op, index, a)?
+    6 => return expr_unary(op, index, a)?
+    7 => goto load
+    8 => goto unary
+    9 => goto unary
+    27 => goto unary
+    28 => goto unary
+    29 => goto unary
+    30 => goto unary
+    31 => goto unary
+    32 => goto unary
+    33 => goto random_unit
+    36 => goto conditional
+    37 => goto conditional
+    38 => goto print
+    45 => goto sign
+    _ => goto right
+  unary:
+  raw = expr_unary(op, index, a)?
+  goto scaled
+  callback_one:
+  pointer = nodes.u64le[at + 32]
+  raw = expr_invoke(context, pointer, 1, a, 0)?
+  goto scaled
+  load:
+  slot = expr_index(a)?
+  raw = state.u64le[slot << 3]
+  goto scaled
+  conditional:
+  truth = expr_truth(a)?
+  if op == 37
+    truth ^= 1
+  if truth
+    raw = expr_evaluate(nodes, state, second, context)?
+    goto scaled
+  raw = 0
+  if third != 0
+    raw = expr_evaluate(nodes, state, third, context)?
+  goto scaled
+  print:
+  level = 32
+  if second != 0
+    raw = expr_evaluate(nodes, state, second, context)?
+    level = expr_i32(raw)?
+  expr_print context level a ?
+  return a
+  sign:
+  # FFDIFFSIGN evaluates its expression once for each comparison.
+  pos = expr_less(0, a)?
+  b = expr_evaluate(nodes, state, first, context)?
+  neg = expr_less(b, 0)?
+  raw = expr_signed(pos - neg)?
+  goto scaled
+
+  right:
+  b = expr_evaluate(nodes, state, second, context)?
+  match op
+    4 => goto callback_two
+    23 => goto store
+    41 => goto between
+    42 => goto clip
+    44 => goto lerp
+    _ => goto binary
+  binary:
+  raw = expr_binary(op, a, b)?
+  goto scaled
+  callback_two:
+  pointer = nodes.u64le[at + 32]
+  raw = expr_invoke(context, pointer, 2, a, b)?
+  goto scaled
+  store:
+  slot = expr_index(a)?
+  state.u64le[slot << 3] = b
+  state.u64le[104 + slot * 32] = 0
+  raw = b
+  goto scaled
+  between:
+  lower = expr_ge(a, b)?
+  raw = 0
+  if lower
+    c = expr_evaluate(nodes, state, third, context)?
+    yes = expr_ge(c, a)?
+    raw = expr_bool(yes)?
+  goto scaled
+  clip:
+  c = expr_evaluate(nodes, state, third, context)?
+  is_nan = expr_nan(a)?
+  if is_nan return 0x7ff8000000000000
+  valid = expr_ge(c, b)?
+  if valid == 0 return 0x7ff8000000000000
+  # The admitted clip re-evaluates its first operand.
+  raw = expr_evaluate(nodes, state, first, context)?
+  above_lower = expr_less(b, raw)?
+  if above_lower == 0
+    raw = b
+    goto scaled
+  above = expr_less(c, raw)?
+  if above
+    raw = c
+  goto scaled
+  lerp:
+  c = expr_evaluate(nodes, state, third, context)?
+  return expr_lerp(a, b, c)?
+  scaled:
+  return expr_mul(scale, raw)?
+
+  random_unit:
+  slot = expr_index(a)?
+  r = expr_random(state, slot)?
+  return expr_mul(r, 0x3bf0000000000000)?
+  random_range:
+  low = expr_evaluate(nodes, state, second, context)?
+  high = expr_evaluate(nodes, state, third, context)?
+  a = expr_evaluate(nodes, state, first, context)?
+  slot = expr_index(a)?
+  r = expr_random(state, slot)?
+  width = expr_sub(high, low)?
+  product = expr_mul(width, r)?
+  fraction = expr_div(product, 0x43f0000000000000)?
+  return expr_add(low, fraction)?
+
+  while_expr:
+  latest = 0x7ff8000000000000
+  condition:
+  test = expr_evaluate(nodes, state, first, context)?
+  truth = expr_truth(test)?
+  if truth == 0 return latest
+  latest = expr_evaluate(nodes, state, second, context)?
+  goto condition
+
+  taylor:
+  x = expr_evaluate(nodes, state, second, context)?
+  slot = 0
+  if third != 0
+    arg = expr_evaluate(nodes, state, third, context)?
+    slot = expr_index(arg)?
+  off = slot << 3
+  saved = state.u64le[off]
+  term = 0x3ff0000000000000
+  sum = i = 0
+  while i < 1000
+    point = expr_unsigned(i)?
+    state.u64le[off] = point
+    v = expr_evaluate(nodes, state, first, context)?
+    prior = sum
+    sum = expr_madd(term, v, sum)?
+    same = expr_equal(prior, sum)?
+    if same && (v << 1) != 0
+      goto taylor_done
+    i += 1
+    den = expr_unsigned(i)?
+    factor = expr_div(x, den)?
+    term = expr_mul(term, factor)?
+  taylor_done:
+  state.u64le[off] = saved
+  return sum
+
+  root:
+  saved = state.u64le[0]
+  xmax = expr_evaluate(nodes, state, second, context)?
+  low = high = 0xbff0000000000000
+  low_v = 0xffefffffffffffff
+  high_v = 0x7fefffffffffffff
+  i = 0xffffffffffffffff
+  search:
+  if i == 0xffffffffffffffff || i < 255
+    rev = expr_reverse_octet(i & 255)?
+    fraction = expr_unsigned(rev)?
+    point = expr_mul(fraction, xmax)?
+    point = expr_div(point, 0x406fe00000000000)?
+    goto sample
+  exponent = expr_unsigned(i - 255)?
+  factor = expr_power(0x3feccccccccccccd, exponent)?
+  point = expr_mul(xmax, factor)?
+  if (i & 1) != 0
+    point ^= 0x8000000000000000
+  if (i & 2) != 0
+    point = expr_add(point, low)?
+    goto sample
+  point = expr_add(point, high)?
+  sample:
+  state.u64le[0] = point
+  v = expr_evaluate(nodes, state, first, context)?
+  neg = expr_ge(0, v)?
+  if neg
+    better = expr_less(low_v, v)?
+    if better
+      low = state.u64le[0]
+      low_v = v
+  pos = expr_ge(v, 0)?
+  if pos
+    better = expr_less(v, high_v)?
+    if better
+      high = state.u64le[0]
+      high_v = v
+  lok = expr_ge(low, 0)?
+  hok = expr_ge(high, 0)?
+  if lok && hok
+    j = 0
+    while j < 1000
+      bracket = expr_add(low, high)?
+      point = expr_mul(bracket, 0x3fe0000000000000)?
+      state.u64le[0] = point
+      done = expr_equal(low, point)?
+      if done
+        goto root_done
+      done = expr_equal(high, point)?
+      if done
+        goto root_done
+      v = expr_evaluate(nodes, state, first, context)?
+      pos = expr_ge(v, 0)?
+      neg = expr_ge(0, v)?
+      if neg
+        low = state.u64le[0]
+      if pos
+        high = state.u64le[0]
+      if (pos | neg) == 0
+        low = high = v
+        goto root_done
+      j += 1
+    goto root_done
+  i += 1
+  if i < 1024
+    goto search
+  root_done:
+  state.u64le[0] = saved
+  choose_low = expr_less(low_v ^ 0x8000000000000000, high_v)?
+  if choose_low return low
+  return high

@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVExpr runs in the calling thread's current rounding mode. Values in its
+# persistent tree and external callback ABI are binary64 bit patterns.
+import ../../../../core/std/ambient_f64.vive
+
+places: word
+
+static for operation in [add, sub, mul, div]
+  fn expr_{operation} a b -> bits
+    let x y z:f64
+    fp.from_bits x a
+    fp.from_bits y b
+    invoke ambient_f64_{operation} x y z ?
+    return z.bits
+
+static for (name, operation) in [(less, lt), (ge, ge), (equal, eq), (different, ne)]
+  private ambient compare_{name} f64.operation
+
+static for name in [equal, different]
+  fn expr_{name} a b -> yes
+    let x y:f64
+    fp.from_bits x a
+    fp.from_bits y b
+    invoke compare_{name} x y yes ?
+
+# The native predicates are unordered-false. Equality on the NaN path raises
+# invalid for a signaling NaN and preserves the flags for a quiet one.
+static for name in [less, ge]
+  fn expr_{name} a b -> yes
+    let x y:f64
+    fp.from_bits x a
+    fp.from_bits y b
+    if (a & 0x7fffffffffffffff) > 0x7ff0000000000000 || (b & 0x7fffffffffffffff) > 0x7ff0000000000000
+      invoke compare_equal x y yes ?
+      return
+    invoke compare_{name} x y yes ?
+
+# Keep a numeric selection as one native expression. A scalar x86 min, max,
+# or comparison mask can raise invalid on a quiet NaN while a branch on the
+# same operands does not. Both the result bits and exceptions are observable.
+private ambient choose_min f64.native_expr select(x0 < x1, x0, x1)
+private ambient choose_max f64.native_expr select(x0 > x1, x0, x1)
+private ambient choose_eq f64.native_expr select(x0 == x1, bits(0x3ff0000000000000), bits(0))
+private ambient choose_gt f64.native_expr select(x0 > x1, bits(0x3ff0000000000000), bits(0))
+private ambient choose_gte f64.native_expr select(x0 >= x1, bits(0x3ff0000000000000), bits(0))
+private ambient choose_lt f64.native_expr select(x0 < x1, bits(0x3ff0000000000000), bits(0))
+private ambient choose_lte f64.native_expr select(x0 <= x1, bits(0x3ff0000000000000), bits(0))
+
+static for name in [min, max, eq, gt, gte, lt, lte]
+  fn expr_value_{name} a b -> bits
+    let x y result:f64
+    fp.from_bits x a
+    fp.from_bits y b
+    invoke choose_{name} x y result ?
+    return result.bits
+
+private ambient interpolate f64.native_expr x1 + (x2 - x1) * x0
+
+fn expr_lerp a b c -> bits
+  let x y fraction result:f64
+  fp.from_bits x a
+  fp.from_bits y b
+  fp.from_bits fraction c
+  invoke interpolate fraction x y result ?
+  return result.bits
+
+fn expr_unsigned raw -> bits
+  let value:f64
+  invoke ambient_f64_from_u64 raw value ?
+  return value.bits
+
+fn expr_signed raw -> bits
+  let value:f64
+  invoke ambient_f64_from_i64 raw value ?
+  return value.bits
+
+fn expr_truth raw -> yes
+  return expr_different(raw, 0)?
+
+fn expr_nan raw -> yes = (raw & 0x7fffffffffffffff) > 0x7ff0000000000000
