@@ -135,23 +135,24 @@ fn store_pn_admit(past, count, edit row work post:mutbytes, replay) -> verdict p
   n = row.len
   guard n == 1476, count <= 4096
   ticket = count
+  on fail goto invalid
   if replay == 1
-    record_envelope(row, count, 1) else invalid
-  bytes.load(cmdlen, row, 2) else invalid
-  guard cmdlen == 246 else invalid
-  store_zero(row[249,9]) else invalid
-  bytes.read(kind, row, 3, u16be) else invalid
-  pn_part(row, 0, fc, f, fw) else invalid
-  pn_part(row, 1, ec, e, ew) else invalid
-  pn_part(row, 2, rc, r, rw) else invalid
+    invoke record_envelope(row, count, 1) ?
+  bytes.load(cmdlen, row, 2) ?
+  guard cmdlen == 246
+  invoke store_zero(row[249,9]) ?
+  bytes.read(kind, row, 3, u16be) ?
+  invoke pn_part(row, 0, fc, f, fw) ?
+  invoke pn_part(row, 1, ec, e, ew) ?
+  invoke pn_part(row, 2, rc, r, rw) ?
   select.eq(field_key_len, fw, 0, 0, 36)
   if kind == 0x0201
-    bytes.load(name_width, row, 5) else invalid
-    guard 0 < name_width, name_width <= 31 else invalid
+    bytes.load(name_width, row, 5) ?
+    guard 0 < name_width, name_width <= 31
     source = 65 + name_width
     rest = 31 - name_width
-    store_zero(row[source,rest]) else invalid
-    pn_seed(row[6,59], row[65,name_width], row[rc,36], row[r,rw], row[fc,field_key_len], row[f,fw], work[0,1590], post, result) else invalid
+    invoke store_zero(row[source,rest]) ?
+    invoke pn_seed(row[6,59], row[65,name_width], row[rc,36], row[r,rw], row[fc,field_key_len], row[f,fw], work[0,1590], post, result) ?
     guard result == 0 else finish
     pn_seed_children(row, row[6,59], row[65,name_width], work[0,1590]) else bad_children
     guard replay != 1 else bind_identity
@@ -159,46 +160,46 @@ fn store_pn_admit(past, count, edit row work post:mutbytes, replay) -> verdict p
     compare_identity:
     invoke pn_equal(row[258,40], post[173,40]) else conflict
     bind_identity:
-    pn_transfer(post[173,40], row[258,40], replay) else invalid
-    store_zero(row[298,36]) else invalid
-    store_find_record(.., 1, 18, row[258,40], old, old_last) else invalid
+    invoke pn_transfer(post[173,40], row[258,40], replay) ?
+    invoke store_zero(row[298,36]) ?
+    store_find_record(.., 1, 18, row[258,40], old, old_last) ?
     guard old == count else conflict
-    store_find_record(.., 2, 0, row[258,40], first, last) else invalid
+    store_find_record(.., 2, 0, row[258,40], first, last) ?
     guard first != count else publish
-    guard replay == 0 else invalid
+    guard replay == 0
     seed = first * 1476
     source = seed + 3
     invoke pn_equal(row[3,93], past[source,93]) else conflict
     source = seed + 334
     invoke pn_equal(row[334,1138], past[source,1138]) else conflict
     latest = last * 1476
-    expand_pn(past[seed,1476], past[latest,1476], post) else invalid
+    invoke expand_pn(past[seed,1476], past[latest,1476], post) ?
     result = 1
     ticket = first
     goto finish
-  guard kind == 0x0202 else invalid
+  guard kind == 0x0202
   guard ew == 0 else bad_children
-  store_find_record(.., 2, 0, row[258,40], first, last) else invalid
+  store_find_record(.., 2, 0, row[258,40], first, last) ?
   guard first < count else missing
   seed = first * 1476
   latest = last * 1476
-  expand_pn(past[seed,1476], past[latest,1476], work[1590,357]) else invalid
-  pn_receive(work[1590,357], row[fc,field_key_len], row[f,fw], row[rc,36], row[r,rw], work[0,1590], post, result) else invalid
+  invoke expand_pn(past[seed,1476], past[latest,1476], work[1590,357]) ?
+  invoke pn_receive(work[1590,357], row[fc,field_key_len], row[f,fw], row[rc,36], row[r,rw], work[0,1590], post, result) ?
   if result != 0
     guard result == 1 else finish
-    guard replay == 0 else invalid
-    pn_original_receipt(.., source) else invalid
+    guard replay == 0
+    pn_original_receipt(.., source) ?
     ticket = source
     goto finish
   source = seed + 5
-  pn_transfer(past[source,91], row[5,91], replay) else invalid
-  pn_transfer(post[101,36], row[298,36], replay) else invalid
+  invoke pn_transfer(past[source,91], row[5,91], replay) ?
+  invoke pn_transfer(post[101,36], row[298,36], replay) ?
   publish:
   guard count < 4096 else full
-  pn_transfer(post[0,9], row[96,9], replay) else invalid
-  pn_transfer(post[213,144], row[105,144], replay) else invalid
+  invoke pn_transfer(post[0,9], row[96,9], replay) ?
+  invoke pn_transfer(post[213,144], row[105,144], replay) ?
   guard replay != 1 else finish
-  record_envelope(row, count, 0) else invalid
+  invoke record_envelope(row, count, 0) ?
   goto finish
   invalid:
   result = 2

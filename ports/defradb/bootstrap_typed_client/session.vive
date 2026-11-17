@@ -110,30 +110,31 @@ fn session(edit input scratch out:mutbytes) -> replies
   count = 0
   slots.init(state, 0) else failed
   next:
-  record_source(mode) else release
-  next_octet(length) else release
+  on fail goto release
+  invoke record_source(mode) ?
+  invoke next_octet(length) ?
   if length != 256
     at = 0
     while at < length
-      next_octet(byte) else release
+      invoke next_octet(byte) ?
       guard byte != 256 else truncated
       store:
-      bytes.store(input, at, byte) else release
+      bytes.store(input, at, byte) ?
       drop(byte)
       at +%= 1
-    session_apply(state, mode, input[0,length], ..) else release
+    session_apply(state, mode, input[0,length], ..) ?
     if action != 0
       if action == 2
-        save_record() else release
-      frame_point_status(input[0,length], out[0,size]) else release
-      send_reply(out[0,size]) else release
+        invoke save_record() ?
+      invoke frame_point_status(input[0,length], out[0,size]) ?
+      invoke send_reply(out[0,size]) ?
       count +%= 1
     drop action, mode, size, length
     goto next
     truncated:
-    bytes.write(out, 0, u16be, 1) else release
+    bytes.write(out, 0, u16be, 1) ?
     size = 2
-    send_reply(out[0,size]) else release
+    invoke send_reply(out[0,size]) ?
     count +%= 1
   replies = count
   drop(state)

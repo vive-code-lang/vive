@@ -13,21 +13,22 @@ arithmetic wrapping
 # The declared wire kind becomes an actual Field exemplar for typed_scan_open.
 private fn declared_field(tag, edit frame:bytes) -> field:Field ! reason:word
   zero = 0
+  on fail goto unavailable
   if tag != 0
     guard tag == 1 -> integer, boolean_tag
     boolean_tag:
     guard tag == 2 -> boolean, text_tag
     text_tag:
     guard tag == 3 else unsupported
-    invoke field_text(frame[0,0], zero, field) else unavailable
+    invoke field_text(frame[0,0], zero, field) ?
     return
-  invoke field_null(field) else unavailable
+  invoke field_null(field) ?
   return
   integer:
-  invoke field_integer(zero, field) else unavailable
+  invoke field_integer(zero, field) ?
   return
   boolean:
-  invoke field_boolean(zero, field) else unavailable
+  invoke field_boolean(zero, field) ?
   return
   unsupported:
   reason = tag + 256

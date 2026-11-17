@@ -4,16 +4,17 @@ fn merge_action(val stage priority incoming_priority:word, current incoming:byte
   i = 0
   a = 0
   b = 0
-  guard stage != 3 else apply
+  on fail goto apply
+  guard stage != 3
   if stage != 0
     guard incoming_priority >= priority else reject_lower
-    guard priority >= incoming_priority else apply
+    guard priority >= incoming_priority
     guard stage != 1 else read_value
     next:
     bytes.load(a, incoming, i) else reject_tie
-    bytes.load(b, current, i) else apply
+    bytes.load(b, current, i) ?
     guard a >= b else reject_tie
-    guard b >= a else apply
+    guard b >= a
     i +%= 1
     goto next
     apply:

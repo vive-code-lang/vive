@@ -6,9 +6,10 @@ private fn seeded(edit target sibling first, kept) -> table:Table
   let input:owner
   table_create(table) else refused
   owner.from(input, first) else drop_table
-  table_insert(table, target, input) else drop_both
-  owner.store(input, 0, kept) else drop_both
-  table_insert(table, sibling, input) else drop_both
+  on fail goto drop_both
+  invoke table_insert(table, target, input) ?
+  owner.store(input, 0, kept) ?
+  invoke table_insert(table, sibling, input) ?
   drop(input)
   return
   drop_both:
@@ -44,13 +45,14 @@ fn point(edit target, which field phase, edit first, kept, edit next tail, reuse
   result = accepted +% 0
   goto finish
   inspect:
-  owner.store(input, 0, reuse) else drop_both
-  owner.store(input, 1, kept) else drop_both
+  on fail goto drop_both
+  owner.store(input, 0, reuse) ?
+  owner.store(input, 1, kept) ?
   guard phase == 1 else deleting
   goto read
   deleting:
-  read_table(table, target, zero, saved) else drop_both
-  table_delete(table, target) else drop_both
+  invoke read_table(table, target, zero, saved) ?
+  invoke table_delete(table, target) ?
   guard phase == 2 else vacant
   goto read
   vacant:
@@ -70,18 +72,18 @@ fn point(edit target, which field phase, edit first, kept, edit next tail, reuse
   result = 1
   goto finish
   reinsert:
-  table_insert(table, target, input) else drop_both
+  invoke table_insert(table, target, input) ?
   guard phase == 4 else verify
   read:
-  read_table(table, which, field, result) else drop_both
+  invoke read_table(table, which, field, result) ?
   goto finish
   verify:
-  guard phase == 5 else drop_both
-  read_table(table, target, zero, actual) else drop_both
-  guard actual == reuse else drop_both
+  guard phase == 5
+  invoke read_table(table, target, zero, actual) ?
+  guard actual == reuse
   drop(actual)
-  read_table(table, sibling, zero, actual) else drop_both
-  guard actual == kept else drop_both
+  invoke read_table(table, sibling, zero, actual) ?
+  guard actual == kept
   result = saved +% 0
   finish:
   drop input, table

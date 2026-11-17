@@ -38,25 +38,26 @@ private fn write_row(edit rows:TypedCollection, edit handle, edit text, edit scr
   slot = 0
   kind = 1
   select.eq(bits, handle, 0, 18446744073709551609, 0)
-  put_field(input, ..) else release
+  on fail goto release
+  put_field(input, ..) ?
   slot = 1
   kind = 2
-  put_field(input, .., handle, text) else release
+  put_field(input, .., handle, text) ?
   slot = 2
   kind = 3
-  put_field(input, ..) else release
+  put_field(input, ..) ?
   if handle == 0
     slot = 3
     kind = 0
-    put_field(input, ..) else release
+    put_field(input, ..) ?
   slot = 4
   kind = 1
   bits = 7
-  put_field(input, ..) else release
+  put_field(input, ..) ?
   slot = 5
   select.eq(kind, handle, 0, 2, 1)
   bits = 0
-  put_field(input, ..) else release
+  put_field(input, ..) ?
   doc = &input
   if update == 0
     invoke typed_collection_insert(rows, handle, doc, scratch) else rejected
@@ -77,19 +78,20 @@ private fn fixture(edit left right:bytes, edit scratch, stage) -> rows:TypedColl
   insert = 0
   update = 1
   invoke typed_collection_new(rows) ?
-  write_row(rows, hi, right, scratch, insert) else failed
-  write_row(rows, lo, left, scratch, insert) else failed
+  on fail goto failed
+  invoke write_row(rows, hi, right, scratch, insert) ?
+  invoke write_row(rows, lo, left, scratch, insert) ?
   guard stage != 0 else done
   if stage == 4
-    write_row(rows, hi, left, ..) else failed
+    write_row(rows, hi, left, ..) ?
     return
-  invoke typed_collection_delete(rows, lo) else failed
+  invoke typed_collection_delete(rows, lo) ?
   guard stage != 1 else done
   if stage == 2
-    invoke typed_collection_delete(rows, hi) else failed
+    invoke typed_collection_delete(rows, hi) ?
     return
-  guard stage == 3 else failed
-  write_row(rows, lo, right, scratch, insert) else failed
+  guard stage == 3
+  invoke write_row(rows, lo, right, scratch, insert) ?
   done:
   return
   failed:

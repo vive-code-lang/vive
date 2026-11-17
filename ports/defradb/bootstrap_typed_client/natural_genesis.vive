@@ -8,16 +8,17 @@ arithmetic wrapping
 fn natural_entry(edit layout body:bytes, limit, edit at) -> slot kind bits name_at name_size text_at text_size next ! reason:word
   let pos len
   end = at + 2
-  guard end <= limit else malformed
-  bytes.load(s, body, at) else malformed
+  on fail goto malformed
+  guard end <= limit
+  bytes.load(s, body, at) ?
   value = at + 1
-  bytes.load(width, body, value) else malformed
+  bytes.load(width, body, value) ?
   value += 1
   end = value + width
-  guard end <= limit, 0 < width else malformed
-  bytes.load(tag, body, value) else malformed
+  guard end <= limit, 0 < width
+  bytes.load(tag, body, value) ?
   if tag == 0
-    guard width == 1 else malformed
+    guard width == 1
     drop(tag)
     natural_mapping_field(layout, s, tag, pos, len) else outside
     k = 3

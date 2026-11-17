@@ -9,12 +9,13 @@ private fn populated(edit a b, c d) -> table:Table
   owner.from(input, a, b) else drop_table
   first = 0
   second = 1
-  table_insert(table, first, input) else drop_both
-  owner.store(input, 0, c) else drop_both
-  owner.store(input, 1, d) else drop_both
-  table_insert(table, second, input) else drop_both
-  owner.store(input, 0, 253) else drop_both
-  owner.store(input, 1, 254) else drop_both
+  on fail goto drop_both
+  invoke table_insert(table, first, input) ?
+  owner.store(input, 0, c) ?
+  owner.store(input, 1, d) ?
+  invoke table_insert(table, second, input) ?
+  owner.store(input, 0, 253) ?
+  owner.store(input, 1, 254) ?
   drop(input)
   return
   drop_both:

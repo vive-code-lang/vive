@@ -10,15 +10,16 @@ fn declare_schema(current, edit body:bytes, count) -> schema ! reason:word
   at = 3
   schema = 0
   while at < n
-    bytes.load(slot, body, at) else discard
-    guard slot < 4 else discard
+    on fail goto discard
+    bytes.load(slot, body, at) ?
+    guard slot < 4
     at +%= 1
-    bytes.load(kind, body, at) else discard
-    guard 0 < kind, kind <= 3 else discard
+    bytes.load(kind, body, at) ?
+    guard 0 < kind, kind <= 3
     shl(shift, slot, 1)
     shr(previous, schema, shift)
     previous &= 3
-    guard previous == 0 else discard
+    guard previous == 0
     shl(kind, kind, shift)
     schema |= kind
     at +%= 1

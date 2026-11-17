@@ -55,19 +55,20 @@ private fn populate(edit src scratch:mutbytes, bits limit) -> rows:Stored
   suffix = size -% 1
   document_new(cap, first) else refused
   document_new(cap, second) else drop_first
-  put_integer(first, zero, bits) else drop_both
-  invoke field_boolean(flag, field) else drop_both
+  on fail goto drop_both
+  invoke put_integer(first, zero, bits) ?
+  invoke field_boolean(flag, field) ?
   document_put(first, one, field) else drop_field
-  put_text(first, two, src[1,suffix], limit) else drop_both
-  invoke field_null(field) else drop_both
+  invoke put_text(first, two, src[1,suffix], limit) ?
+  invoke field_null(field) ?
   document_put(first, three, field) else drop_field
-  put_text(second, zero, src[0,one], limit) else drop_both
-  put_integer(second, one, flag) else drop_both
-  copy_and_clear(.., two, scratch) else drop_both
-  put_text(second, three, src[0,zero], limit) else drop_both
+  invoke put_text(second, zero, src[0,one], limit) ?
+  invoke put_integer(second, one, flag) ?
+  copy_and_clear(.., two, scratch) ?
+  invoke put_text(second, three, src[0,zero], limit) ?
   poison = 42
-  overwrite(src, poison) else drop_both
-  overwrite(scratch, poison) else drop_both
+  invoke overwrite(src, poison) ?
+  invoke overwrite(scratch, poison) ?
   pack(rows, ..)
   return
   drop_field:

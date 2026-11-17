@@ -13,13 +13,14 @@ private fn seeded(initial, edit tied, peer) -> registry:Registry
   collection_create(registry, left) else drop_registry
   collection_create(registry, right) else drop_registry
   owner.from(input, right, tied) else drop_registry
-  invoke collection_insert(registry, left, row1, input) else drop_input
-  owner.store(input, 0, left) else drop_input
-  owner.store(input, 1, initial) else drop_input
-  invoke collection_insert(registry, left, row0, input) else drop_input
-  owner.store(input, 1, peer) else drop_input
-  invoke collection_insert(registry, right, row0, input) else drop_input
-  owner.from(short, right) else drop_input
+  on fail goto drop_input
+  invoke collection_insert(registry, left, row1, input) ?
+  owner.store(input, 0, left) ?
+  owner.store(input, 1, initial) ?
+  invoke collection_insert(registry, left, row0, input) ?
+  owner.store(input, 1, peer) ?
+  invoke collection_insert(registry, right, row0, input) ?
+  owner.from(short, right) ?
   if try invoke collection_insert(registry, right, row1, short)
     drop short, input
     return
@@ -44,32 +45,33 @@ private fn history(phase initial, edit tied, peer reuse) -> registry:Registry
   if phase == 0
     return
   owner.from(input, left, tied) else drop_registry
-  invoke collection_update(registry, left, row0, input) else drop_input
+  on fail goto drop_input
+  invoke collection_update(registry, left, row0, input) ?
   guard phase == 1 else erase
   goto finish
   erase:
-  collection_delete(registry, left, row0) else drop_input
+  invoke collection_delete(registry, left, row0) ?
   guard phase == 2 else replace
   goto finish
   replace:
-  owner.store(input, 1, reuse) else drop_input
-  invoke collection_insert(registry, left, row0, input) else drop_input
+  owner.store(input, 1, reuse) ?
+  invoke collection_insert(registry, left, row0, input) ?
   guard phase == 3 else shorten
   goto finish
   shorten:
   drop(input)
   owner.from(input, right) else drop_registry
-  invoke collection_update(registry, left, row1, input) else drop_input
+  invoke collection_update(registry, left, row1, input) ?
   guard phase == 4 else erase_peer
   goto finish
   erase_peer:
-  collection_delete(registry, right, row0) else drop_input
+  invoke collection_delete(registry, right, row0) ?
   guard phase == 5 else empty_left
   goto finish
   empty_left:
-  guard phase == 6 else drop_input
-  collection_delete(registry, left, row0) else drop_input
-  collection_delete(registry, left, row1) else drop_input
+  guard phase == 6
+  invoke collection_delete(registry, left, row0) ?
+  invoke collection_delete(registry, left, row1) ?
   finish:
   drop(input)
   return
@@ -124,12 +126,13 @@ fn main() -> result
   off = 0
   seeded(..) else failed
   view = &registry
-  collection_next(view, left, .., on, key, tied, handle, present, first) else drop_view
+  on fail goto drop_view
+  collection_next(view, left, .., on, key, tied, handle, present, first) ?
   drop view, handle, present
   collection_delete(registry, left, start) else drop_registry
   view = &registry
-  collection_next(view, left, .., off, key, tied, handle, present, after) else drop_view
-  guard handle == 1, after == tied else drop_view
+  collection_next(view, left, .., off, key, tied, handle, present, after) ?
+  guard handle == 1, after == tied
   result = first + 0
   drop view, registry
   return

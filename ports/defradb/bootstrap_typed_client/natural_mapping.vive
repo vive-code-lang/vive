@@ -97,24 +97,25 @@ fn natural_scalar(edit layout, edit slot, edit frame:bytes, edit offset, size) -
   let declared pos len
   natural_mapping_field(.., declared, pos, len) else outside
   guard size <= 65 else wide
-  guard 0 < size else malformed
-  bytes.load(tag, frame, offset) else malformed
+  on fail goto malformed
+  guard 0 < size
+  bytes.load(tag, frame, offset) ?
   start = offset + 1
   guard declared == tag else wrong
   if tag == 3
     payload = size - 1
-    valid_utf8(frame[start,payload]) else malformed
+    invoke valid_utf8(frame[start,payload]) ?
     k = 0
     number = 0
     goto decoded
   if tag == 2
-    guard size == 2 else malformed
-    bytes.load(number, frame, start) else malformed
-    guard number <= 1 else malformed
+    guard size == 2
+    bytes.load(number, frame, start) ?
+    guard number <= 1
     k = 4
     goto decoded
-  guard size == 9 else malformed
-  bytes.read(number, frame, start, u64be) else malformed
+  guard size == 9
+  bytes.read(number, frame, start, u64be) ?
   k = 1
   decoded:
   kind = k

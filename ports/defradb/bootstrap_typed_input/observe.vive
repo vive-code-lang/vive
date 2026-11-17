@@ -10,20 +10,21 @@ fn observe(edit doc:ref<TypedDocument>, slot mode index:word) -> out:word
     guard mode != 2 else boolean
     guard mode != 3 else length
     guard mode == 4 -> byte, release
-  invoke read_null(field) else release
+  on fail goto release
+  invoke read_null(field) ?
   out = 1
   goto read
   integer:
-  invoke read_integer(field, out) else release
+  invoke read_integer(field, out) ?
   goto read
   boolean:
-  invoke read_boolean(field, out) else release
+  invoke read_boolean(field, out) ?
   goto read
   length:
-  invoke text_length(field, out) else release
+  invoke text_length(field, out) ?
   goto read
   byte:
-  invoke text_byte(field, index, out) else release
+  invoke text_byte(field, index, out) ?
   read:
   drop(field)
   return
