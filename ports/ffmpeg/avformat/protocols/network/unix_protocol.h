@@ -1,13 +1,11 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include <vive_url_network.h>
+#include <socket_transfer.h>
 
 typedef struct UnixIO {
     URLContext *h;
     UnixContext *c;
     const char *name;
-    const uint8_t *write_buffer;
-    uint8_t *read_buffer;
-    int size;
 } UnixIO;
 
 bool ff_vive_unix_address(uint64_t ref, uint64_t skip)
@@ -68,28 +66,6 @@ bool ff_vive_unix_unlink(uint64_t ref)
     return true;
 }
 
-bool ff_vive_unix_close(uint64_t fd)
-{
-    closesocket((int)fd);
-    return true;
-}
-
-bool ff_vive_unix_wait(uint64_t ref, uint64_t writing, uint64_t *status)
-{
-    UnixIO *io = (UnixIO *)(uintptr_t)ref;
-    *status = ff_network_wait_fd(io->c->fd, (int)writing);
-    return true;
-}
-
-bool ff_vive_unix_transfer(uint64_t ref, uint64_t writing, uint64_t *status)
-{
-    UnixIO *io = (UnixIO *)(uintptr_t)ref;
-    int result = writing ? send(io->c->fd, io->write_buffer, io->size, MSG_NOSIGNAL)
-                         : recv(io->c->fd, io->read_buffer, io->size, 0);
-    *status = result < 0 ? ff_neterrno() : result;
-    return true;
-}
-
 static int unix_open(URLContext *h, const char *name, int flags)
 {
     UnixIO io = { .h = h, .c = h->priv_data, .name = name };
@@ -101,23 +77,15 @@ static int unix_open(URLContext *h, const char *name, int flags)
                               AVERROR(EADDRINUSE), &status) ? (int)status : AVERROR_BUG;
 }
 
-static int unix_transfer(UnixIO *io, bool writing)
-{
-    uint64_t status;
-    return vive_url_unix_io((uintptr_t)io, io->h->flags & AVIO_FLAG_NONBLOCK, writing,
-                            io->c->type == SOCK_STREAM, AVERROR_EOF, &status) ? (int)status : AVERROR_BUG;
-}
-
 static int unix_read(URLContext *h, uint8_t *buffer, int size)
 {
-    UnixIO io = { .h = h, .c = h->priv_data, .read_buffer = buffer, .size = size };
-    return unix_transfer(&io, false);
+    UnixContext *c = h->priv_data;
+    return vive_socket_read(h, c->fd, VIVE_SOCKET_POLL, c->type == SOCK_STREAM, buffer, size);
 }
 
 static int unix_write(URLContext *h, const uint8_t *buffer, int size)
 {
-    UnixIO io = { .h = h, .c = h->priv_data, .write_buffer = buffer, .size = size };
-    return unix_transfer(&io, true);
+    return vive_socket_write(h, ((UnixContext *)h->priv_data)->fd, VIVE_SOCKET_POLL, buffer, size);
 }
 
 static int unix_close(URLContext *h)
