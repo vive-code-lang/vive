@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# RFC 1950, section 2.2. Start a new stream with seed 1.
+places: word
+
+fn adler32_update src:bytes seed -> checksum
+  a = seed & 65535
+  b = seed >> 16
+  offset = 0
+  while offset < src.len
+    # 5552 octets keep both unreduced sums within an unsigned 32-bit word.
+    count = min(src.len - offset, 5552)
+    end = offset + count
+    while offset < end
+      byte = src[offset]
+      a += byte
+      b += a
+      offset += 1
+    a = a % 65521
+    b = b % 65521
+  return (b << 16) | a
