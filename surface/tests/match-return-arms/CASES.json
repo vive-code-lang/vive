@@ -1,0 +1,137 @@
+{
+  "version": 1,
+  "status": "Literal expectations frozen before baseline/qualification",
+  "rows": [
+    {
+      "id": "err-value",
+      "entry": "run",
+      "inputs": [
+        0,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          20
+        ]
+      },
+      "native_sentinel": 987654321
+    },
+    {
+      "id": "err-explicit-trap",
+      "entry": "run",
+      "inputs": [
+        0,
+        1
+      ],
+      "expected": {
+        "ok": false,
+        "words": []
+      },
+      "native_sentinel": 987654321
+    },
+    {
+      "id": "err-arithmetic-trap",
+      "entry": "run",
+      "inputs": [
+        0,
+        2
+      ],
+      "expected": {
+        "ok": false,
+        "words": []
+      },
+      "native_sentinel": 987654321
+    },
+    {
+      "id": "ok-mode0",
+      "entry": "run",
+      "inputs": [
+        2,
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          2
+        ]
+      },
+      "native_sentinel": 987654321
+    },
+    {
+      "id": "ok-mode1",
+      "entry": "run",
+      "inputs": [
+        2,
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          3
+        ]
+      },
+      "native_sentinel": 987654321
+    },
+    {
+      "id": "ok-mode2",
+      "entry": "run",
+      "inputs": [
+        2,
+        2
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          4
+        ]
+      },
+      "native_sentinel": 987654321
+    },
+    {
+      "id": "ok-top-domain",
+      "entry": "run",
+      "inputs": [
+        10,
+        2
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          12
+        ]
+      },
+      "native_sentinel": 987654321
+    },
+    {
+      "id": "short-empty-trap",
+      "entry": "refused",
+      "inputs": [
+        2
+      ],
+      "expected": {
+        "ok": false,
+        "words": []
+      },
+      "native_sentinel": 987654321
+    },
+    {
+      "id": "short-error-value",
+      "entry": "refused",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          20
+        ]
+      },
+      "native_sentinel": 987654321
+    }
+  ],
+  "limits": [
+    "Pure scalar observations test selected-arm laziness, not temporal side-effect counts.",
+    "Trap leaves every caller output sentinel untouched. No unit-success meaning for return;."
+  ]
+}

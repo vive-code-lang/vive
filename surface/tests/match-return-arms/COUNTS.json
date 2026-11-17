@@ -1,0 +1,39 @@
+{
+  "status": "Bounded textual counts only; not tokenizer or agent cost",
+  "rows": [
+    {
+      "path": "surface/tests/modules/incoming-owning-sums/candidate.vive",
+      "sha256": "1ad464fc089ca6ef8e6760f258dae240fec027f32dcbb494f988799fb608eb8e",
+      "single_return_arms": 3,
+      "control_bytes": 1099,
+      "candidate_bytes": 1087,
+      "removed_brace_tokens": 6
+    },
+    {
+      "path": "surface/tests/modules/incoming-owning-sums/control.vive",
+      "sha256": "6027e4486d611317d06eb2384ad902727d34564261f41830bc0bc4f808c9dd8c",
+      "single_return_arms": 3,
+      "control_bytes": 1084,
+      "candidate_bytes": 1072,
+      "removed_brace_tokens": 6
+    },
+    {
+      "path": "surface/authoring/consuming-variants/fused-source.vive",
+      "sha256": "275e0dfb0cccf20c9417d5c1769e6a4f31ec3ca898d2ffa153faa72c61187ad8",
+      "single_return_arms": 12,
+      "control_bytes": 3239,
+      "candidate_bytes": 3191,
+      "removed_brace_tokens": 24
+    },
+    {
+      "path": "surface/tests/results/matched.vive",
+      "sha256": "e2247ac6d826afac0c74057579714f93382315739b2fdd24a016f8c1e613a5fc",
+      "single_return_arms": 25,
+      "control_bytes": 2880,
+      "candidate_bytes": 2780,
+      "removed_brace_tokens": 50
+    }
+  ],
+  "method": "Only brace-wrapped sole return statements in four inspected sources; no other factoring or policy changes.",
+  "limits": "Punctuation count and bytes do not establish token ratios, runtime speed, agent reliability or 2x benefit."
+}

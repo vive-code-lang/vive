@@ -1,0 +1,36 @@
+{
+  "status": "Prospective exclusions; not executed",
+  "rows": [
+    {
+      "id": "bare-expression",
+      "old": "Ok(value) => return Out(value)+Out(mode);",
+      "new": "Ok(value) => Out(value)+Out(mode);",
+      "expected": "S_SYNTAX"
+    },
+    {
+      "id": "nonreturn",
+      "old": "Ok(value) => return Out(value)+Out(mode);",
+      "new": "Ok(value) => value = 0;",
+      "expected": "S_SYNTAX"
+    },
+    {
+      "id": "comma",
+      "old": "Ok(value) => return Out(value)+Out(mode);",
+      "new": "Ok(value) => return Out(value)+Out(mode),",
+      "expected": "S_SYNTAX"
+    },
+    {
+      "id": "bad-return-type",
+      "old": "Ok(value) => return Out(value)+Out(mode);",
+      "new": "Ok(value) => return Ok(value);",
+      "expected": "refuse incompatible result contract"
+    }
+  ],
+  "unchanged_obligations": [
+    "Every arm is typechecked; duplicate/missing arms, payload arity and ownership cleanup retain existing checks.",
+    "Arm-local bindings do not escape; ordinary block arms retain fallthrough and shadow semantics.",
+    "Short return uses existing statement(depth+1), records authored return statementHeads, and saves/restores logical blockDepth.",
+    "Same block checkDepth budget as { return ...; }; no depth bypass through nested short arms or spawn expressions.",
+    "No match expression, implicit return, extra unbraced statement, comma terminator or changed Core/Frame grammar."
+  ]
+}

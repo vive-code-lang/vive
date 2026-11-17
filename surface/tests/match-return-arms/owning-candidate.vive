@@ -1,0 +1,47 @@
+module client;
+import writer_contract as w;
+pub domain Guard = 0..1;
+domain Tiny = 0..0;
+pub domain Score = 0..63;
+
+settle(take report:w.WriteState,gate:Guard,post:Bool)->Result[w.DoneValue,w.Code] {
+  if !post { checked := Tiny(gate); }
+  match report {
+    Cleaned(clean) => return finish_clean(clean,gate,post);
+    DirtyLeft(dirty,cause) => return finish_dirty(dirty,gate,post);
+    NoReceipt(unknown,cause) => return finish_unknown(unknown,gate,post);
+  }
+}
+
+pub run(a:w.Byte,b:w.Byte,post:Bool,gate:Guard)->Score {
+  match w.open_writer() {
+    Err(code) => { return Score(code); }
+    Ok(clean) => {
+      match w.queue(clean,a,b) {
+        Err(empty,code) => { done := w.close_clean(empty); return Score(code); }
+        Ok(dirty) => {
+          report := w.flush_outcome(dirty);
+          match settle(report,gate,post) {
+            Ok(_) => { return 0; }
+            Err(code) => { return Score(code); }
+          }
+        }
+      }
+    }
+  }
+}
+
+finish_clean(take owner:w.Clean,gate:Guard,post:Bool)->Result[w.DoneValue,w.Code] {
+  if post { checked := Tiny(gate); }
+  return w.close_clean(owner);
+}
+
+finish_dirty(take owner:w.Dirty,gate:Guard,post:Bool)->Result[w.DoneValue,w.Code] {
+  if post { checked := Tiny(gate); }
+  return w.discard_dirty(owner);
+}
+
+finish_unknown(take owner:w.Uncertain,gate:Guard,post:Bool)->Result[w.DoneValue,w.Code] {
+  if post { checked := Tiny(gate); }
+  return w.release_unknown(owner);
+}

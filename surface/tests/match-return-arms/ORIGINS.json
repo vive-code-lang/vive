@@ -1,0 +1,19 @@
+{
+  "short_return_tokens": [
+    {
+      "line": 12,
+      "column": 18,
+      "token": "return"
+    },
+    {
+      "line": 22,
+      "column": 14,
+      "token": "return"
+    },
+    {
+      "line": 23,
+      "column": 19,
+      "token": "return"
+    }
+  ]
+}
