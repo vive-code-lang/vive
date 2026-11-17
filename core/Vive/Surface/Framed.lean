@@ -102,7 +102,7 @@ def lowerFramedBodies (path : String) (file : Option String) (decls : Array Sour
     let body ← parseBody path source line
     let fn ← checker.check path decl body
     -- Every physical return is a word. A task parent must return a Result.
-    if !fn.effects.isEmpty then Concurrency.validate ⟨env,#[fn]⟩
+    if !fn.effects.isEmpty then Concurrency.validate {types := env,functions := #[fn]}
     if let some callee := fn.calls.find? uncallable.contains then
       failAt path fn.decl.name.toSite "S_SIGNATURE" s!"{callee}: this call needs a shared interface for its result frame"
     let pattern := if fn.hasPattern then some fn else none
