@@ -51,8 +51,9 @@
     "Exact public API, copied take mode, nominal result and defining finalizers preserved in component controls; native owning entry still S_ENTRY."
   ],
   "retention": {
-    "status": "pending independently verified publication",
-    "group": "owning-provider-alias-linux-20261117"
+    "status": "release/download/isolated-restore/saved-reader verified",
+    "group": "owning-provider-alias-linux-20261117",
+    "summary": "docs/research/results/owning-provider-alias-linux-20261117.json"
   },
   "limits": [
     "No general owning alias chain, bound argument, inferred carrier, incoming owning sum or native owning ABI.",

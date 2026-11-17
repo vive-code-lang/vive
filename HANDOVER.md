@@ -33,7 +33,8 @@ Peer byte-pattern/guard and shared-kernel work through `251b223ef` is merged
 at `d6665cdd9`, retaining both parallel draft223 additions in pairedD225/C237.
 Current local tools remain built atfe3; do not attribute later byte-pattern
 source to that build. Peer lexical-arithmetic work owns its separate edition.
-Alias raw evidence retention is being finalized independently.
+[Alias replay evidence](docs/research/results/owning-provider-alias-linux-20261117.json)
+is release/download/restore and saved-reader verified.
 
 ## Next implementation
 

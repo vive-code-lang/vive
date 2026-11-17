@@ -130,7 +130,9 @@ mode and186 expected runtime commands (184zero/two missing-grant1), with
 32Reference/64native observations across inline/shared and O0/O2. The local
 five-tool build and runtime share producing revision `fe3a44bec`; runner and
 supervisor exit0 with stableHEAD. These repeat the six original histories and
-two cleanup controls, not new independent cohorts. Raw retention is pending. The earlier
+two cleanup controls, not new independent cohorts.
+[Build, component and runtime receipts](../../../../docs/research/results/owning-provider-alias-linux-20261117.json)
+are release/download/restore and saved-reader verified. The earlier
 explicit-helper entry marker is not an observation of an alias's authored body:
 an alias has no such body. Reused file/event and selected-owner cleanup histories
 must be checked through actual alias lowering before runtime credit.
