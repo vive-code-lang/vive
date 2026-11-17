@@ -1,0 +1,173 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# DRM PRIME frames, adapted from FFmpeg's libavutil/hwcontext_drm.c.
+places: word
+arithmetic wrapping
+namespace drm
+
+extern c open_device ctx path -> fd error = ff_vive_drm_open
+extern c device_fd ctx -> fd = ff_vive_drm_fd
+extern c version fd -> info = ff_vive_drm_version
+extern c reject_device ctx path = ff_vive_drm_reject_device
+extern c opened ctx path info = ff_vive_drm_opened
+extern c free_version info = ff_vive_drm_free_version
+extern c close_fd fd = ff_vive_drm_close
+extern c own_fd ctx = ff_vive_drm_own_fd
+extern c pool_buffer ctx frame -> ref = ff_vive_drm_pool_buffer
+extern c publish_frame ctx frame format = ff_vive_drm_publish_frame
+extern c new_formats count -> array = ff_vive_drm_new_formats
+extern c publish_formats result array first last = ff_vive_drm_publish_formats
+
+extern c new_record -> map = ff_vive_drm_new_record
+extern c free_record map = ff_vive_drm_free_record
+extern c descriptor frame -> desc objects layers = ff_vive_drm_descriptor
+extern c object desc i -> fd extent = ff_vive_drm_object
+extern c map_fd fd extent flags -> address code = ff_vive_drm_map_fd
+extern c map_error ctx fd code = ff_vive_drm_map_error
+extern c remember map i address length fd = ff_vive_drm_remember
+extern c region map i -> address length fd = ff_vive_drm_region
+extern c keep map count access = ff_vive_drm_keep
+extern c saved map -> count access = ff_vive_drm_saved
+extern c sync fd access end = ff_vive_drm_sync
+extern c unmap_addr addr length = ff_vive_drm_unmap
+extern c plane_count desc layer -> n = ff_vive_drm_plane_count
+extern c plane desc layer i -> object offset pitch = ff_vive_drm_plane
+extern c put_plane frame i address pitch = ff_vive_drm_put_plane
+extern c copy_size dst src = ff_vive_drm_copy_size
+extern c attach dst src map -> code = ff_vive_drm_attach
+
+extern c frame_dims frame -> width height format = ff_vive_drm_frame_dims
+extern c context_dims ctx -> width height format = ff_vive_drm_context_dims
+extern c set_format frame format = ff_vive_drm_set_format
+extern c new_frame -> frame = ff_vive_drm_new_frame
+extern c free_frame frame = ff_vive_drm_free_frame
+extern c copy_pixels dst src -> rc = ff_vive_drm_copy_pixels
+extern c copy_props dst src -> rc = ff_vive_drm_copy_props
+
+# Translate AV_HWFRAME_MAP_READ/WRITE into either mmap or DMA_BUF_SYNC bits.
+fn access flags readbit writebit -> mask
+  bits = 0
+  if (flags & 1) != 0
+    bits |= readbit
+  if (flags & 2) != 0
+    bits |= writebit
+  return bits
+
+fn device_create ctx path invalid -> status
+  fd, error = open_device(ctx, path)?
+  if fd >= 0x8000000000000000 return error
+  info = version(fd)?
+  if info == 0
+    reject_device(ctx, path)?
+    close_fd(fd)?
+    return invalid
+  opened(ctx, path, info)?
+  free_version(info)?
+  own_fd(ctx)?
+  return 0
+
+fn device_drop ctx
+  fd = device_fd(ctx)?
+  close_fd(fd)?
+
+fn buffer ctx frame prime nomem -> status
+  ref = pool_buffer(ctx, frame)?
+  if ref == 0 return nomem
+  publish_frame(ctx, frame, prime)?
+  return 0
+
+fn formats ctx output none nomem -> status
+  array = new_formats(2)?
+  if array == 0 return nomem
+  _, _, sw = context_dims(ctx)?
+  publish_formats(output, array, sw, none)?
+  return 0
+
+# A published map ends DMA synchronization before each unmap. A map which
+# could not attach to its AVFrame rolls back only its successful mmaps.
+private fn discard map count flags published
+  for i in 0..count
+    addr, length, fd = region(map, i)?
+    if published != 0
+      sync(fd, flags, 1)?
+    if (published | addr) != 0
+      unmap_addr(addr, length)?
+  free_record(map)?
+
+fn release map
+  count, flags = saved(map)?
+  discard(map, count, flags, 1)?
+
+private fn count_of raw -> n
+  if raw >= 0x8000000000000000 return 0
+  return raw
+
+private fn map ctx dst src flags max_planes nomem -> status
+  storage = new_record()?
+  if storage == 0 return nomem
+  desc, raw_n, raw_layers = descriptor(src)?
+  n = count_of(raw_n)?
+  layers = count_of(raw_layers)?
+  guard n <= max_planes
+  used = 0
+  while used < n
+    fd, length = object(desc, used)?
+    addr, code = map_fd(fd, length, flags)?
+    if code != 0
+      map_error(ctx, fd, code)?
+      goto rollback
+    remember(storage, used, addr, length, fd)?
+    sync(fd, flags, 0)?
+    used += 1
+  keep(storage, used, flags)?
+  out = 0
+  for layer in 0..layers
+    raw = plane_count(desc, layer)?
+    parts = count_of(raw)?
+    for i in 0..parts
+      obj, offset, pitch = plane(desc, layer, i)?
+      addr, _, _ = region(storage, obj)?
+      put_plane(dst, out, addr + offset, pitch)?
+      out += 1
+  guard out <= max_planes
+  copy_size(dst, src)?
+  code = attach(dst, src, storage)?
+  if code >= 0x8000000000000000
+    goto rollback
+  return 0
+  rollback:
+  discard(storage, used, flags, 0)?
+  return code
+
+fn transfer ctx dst src upload max_planes invalid nomem -> status
+  sw, hw, flags = dst, src, 1
+  if upload != 0
+    sw, hw, flags = src, dst, 6
+  width, height, format = frame_dims(sw)?
+  maximum_w, maximum_h, _ = context_dims(ctx)?
+  sign = 0x8000000000000000
+  guard (width ^ sign) <= (maximum_w ^ sign), (height ^ sign) <= (maximum_h ^ sign) else bad
+  temp = new_frame()?
+  if temp == 0 return nomem
+  set_format(temp, format)?
+  rc = map(ctx, temp, hw, flags, max_planes, nomem)?
+  if rc == 0
+    copy_size(temp, sw)?
+    if upload != 0
+      rc = copy_pixels(temp, sw)?
+    else
+      rc = copy_pixels(sw, temp)?
+  free_frame(temp)?
+  return rc
+  bad:
+  return invalid
+
+fn map_from ctx dst src flags max_planes none unsupported nomem -> status
+  _, _, wanted = frame_dims(dst)?
+  _, _, sw = context_dims(ctx)?
+  if wanted == none
+    set_format(dst, sw)?
+  else
+    if wanted != sw return unsupported
+  rc = map(ctx, dst, src, flags, max_planes, nomem)?
+  if rc != 0 return rc
+  return copy_props(dst, src)?
