@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Assemble an elementary-stream frame across FFmpeg parser calls.
+places: word
+
+extern c restore job from to count = ff_vive_parser_restore
+extern c reserve job need = ff_vive_parser_reserve
+extern c append job at copy padding = ff_vive_parser_append
+extern c tail job end count short wide -> folded folded64 = ff_vive_parser_tail
+
+# Route 0 borrows the caller's input. Route 1 retains an incomplete prefix.
+# Route 4 returns the owned buffer. Routes 2 and 3 report invalid data and
+# allocation refusal with FFmpeg's observable cursor state.
+fn parser_combine job boundary size saved previous from carried short wide padding -> index last start overread length state state64 route
+  stage(results)
+  index, last, start, overread = saved, previous, from, carried
+  length, state, state64, route = size, short, wide, 2
+  if carried != 0
+    invoke restore job from index carried else done
+    index +%= carried
+    start +%= carried
+    overread = 0
+  next = boundary
+  if next == 0xffffffffffffff9c
+    if size != 0
+      last = index
+      total = index +% size
+      need = total +% padding
+      invoke reserve job need else prefix_refused
+      invoke append job index size padding else done
+      index, route = total, 1
+      return
+    next = 0
+  if (next >> 63) == 0
+    guard next <= size else done
+    length = index +% next
+    copy = next +% padding
+    back = 0
+  else
+    back = 0 -% next
+    guard back <= index else done
+    length = index -% back
+    copy = padding -% min(back, padding)
+  last, start = index, length
+  if index == 0
+    route = 0
+    return
+  need = length +% padding
+  invoke reserve job need else frame_refused
+  invoke append job index copy 0 else done
+  index = 0
+  if back != 0
+    let folded folded64
+    overread = back
+    invoke tail job last back state state64 folded folded64 else done
+    state, state64 = folded, folded64
+  route = 4
+  return
+  frame_refused:
+  length = start = 0
+  prefix_refused:
+  index, route = 0, 3
+  done:
