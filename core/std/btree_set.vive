@@ -421,29 +421,19 @@ private fn set_side_open<K>(edit set, active) -> side
 private fn set_side_key<K>(edit set, edit side, advance) -> key
   let inner:BTreeReadCursor<K,word>@map, pair:ref<KeyValue<K,word>>
   map = &set.map
-  unpack(side, inner)
-  if advance == 0
-    btree_read_peek(map, inner, pair) else empty
-    goto resident
-  btree_read_next(map, inner, pair) else empty
-  resident:
-  key = &pair.key
-  pack(side, inner)
-  return
-  empty:
-  pack(side, inner)
-  fail
+  with edit side as inner
+    if advance == 0
+      invoke btree_read_peek(map, inner, pair) ?
+    else
+      invoke btree_read_next(map, inner, pair) ?
+    key = &pair.key
 
 private fn set_side_try_clone<K>(edit set, edit side) -> copy:SetAlgebraSide<K>@set
   let inner other:BTreeReadCursor<K,word>@map
   map = &set.map
-  unpack(side, inner)
-  if try btree_read_try_clone(map, inner, other)
+  with edit side as inner
+    invoke btree_read_try_clone(map, inner, other) ?
     pack(copy, other)
-    pack(side, inner)
-    return
-  pack(side, inner)
-  fail
 
 # 0 union, 1 intersection, 2 difference, 3 symmetric difference.
 # 4/5 search the left/right intersection side, 6 searches the difference's left.
