@@ -1,0 +1,58 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-vvc-dpb-references use Surface VVC decoded reference lists [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_vvc_dpb_references
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_vvc_dpb_references && { require libvive_vvc_dpb_references vive_vvc_dpb_references.h vive_vdr_short_poc -lvive_vvc_dpb_references;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_dpb_references_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/vvc/refs.c
++++ b/libavcodec/vvc/refs.c
+@@ -541,6 +541,14 @@
+ }
+ 
++#if CONFIG_LIBVIVE_VVC_DPB_REFERENCES
++#include <vvc_reference_adapter.h>
++#endif
++
+ int ff_vvc_slice_rpl(VVCContext *s, VVCFrameContext *fc, SliceContext *sc)
+ {
++#if CONFIG_LIBVIVE_VVC_DPB_REFERENCES
++    VDRJob job = { s, fc, sc, AVERROR_INVALIDDATA };
++    return vive_vdr_slice((uintptr_t)&job) ? 0 : job.error;
++#else
+     const VVCSPS *sps                = fc->ps.sps;
+     const H266RawPPS *pps            = fc->ps.pps->r;
+@@ -598,8 +606,13 @@
+     }
+     return 0;
++#endif
+ }
+ 
+ int ff_vvc_frame_rpl(VVCContext *s, VVCFrameContext *fc, SliceContext *sc)
+ {
++#if CONFIG_LIBVIVE_VVC_DPB_REFERENCES
++    VDRJob job = { s, fc, sc, AVERROR_INVALIDDATA };
++    return vive_vdr_frame((uintptr_t)&job) ? 0 : job.error;
++#else
+     int ret = 0;
+ 
+@@ -622,4 +635,5 @@
+         ff_vvc_unref_frame(fc, &fc->DPB[i], 0);
+     return ret;
++#endif
+ }
+ 
