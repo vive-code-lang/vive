@@ -1,0 +1,93 @@
+--- a/configure
++++ b/configure
+@@ -280,4 +280,5 @@
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
++  --enable-libvive-threadframe use Surface for decoder frame custody and progress [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
+   --enable-libssh          enable SFTP protocol via libssh [no]
+@@ -2089,4 +2090,5 @@
+     libsrt
+     libssh
++    libvive_threadframe
+     libsvtav1
+     libsvtjpegxs
+@@ -7374,4 +7376,8 @@
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
+ enabled libspeex          && require_pkg_config libspeex speex speex/speex.h speex_decoder_init
++enabled libvive_threadframe && { require_headers vive_threadframe.h;
++    test_ldflags -lvive_threadframe || die "ERROR: libvive_threadframe not found";
++    libvive_threadframe_extralibs="-lvive_threadframe"
++    avcodec_extralibs="$avcodec_extralibs libvive_threadframe_extralibs"; }
+ enabled libsrt            && require_pkg_config libsrt "srt >= 1.3.0" srt/srt.h srt_socket
+ enabled libsvtav1         && require_pkg_config libsvtav1 "SvtAv1Enc >= 0.9.0" EbSvtAv1Enc.h svt_av1_enc_init_handle
+--- a/libavcodec/utils.c
++++ b/libavcodec/utils.c
+@@ -860,4 +860,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_THREADFRAME
++#include <threadframe_adapter.h>
++#else
+ int ff_thread_ref_frame(ThreadFrame *dst, const ThreadFrame *src)
+ {
+@@ -895,6 +898,9 @@
+ }
+ 
++#endif
++
+ #if !HAVE_THREADS
+ 
++#if !CONFIG_LIBVIVE_THREADFRAME
+ int ff_thread_get_buffer(AVCodecContext *avctx, AVFrame *f, int flags)
+ {
+@@ -914,4 +920,6 @@
+         av_frame_unref(f->f);
+ }
++
++#endif
+ 
+ void ff_thread_finish_setup(AVCodecContext *avctx)
+--- a/libavcodec/pthread_frame.c
++++ b/libavcodec/pthread_frame.c
+@@ -160,4 +160,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_THREADFRAME
++#include <threadprogress_adapter.h>
++#else
+ static void async_lock(FrameThreadContext *fctx)
+ {
+@@ -177,4 +180,6 @@
+     pthread_mutex_unlock(&fctx->async_mutex);
+ }
++
++#endif
+ 
+ static void thread_set_name(PerThreadContext *p)
+@@ -627,4 +632,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_THREADFRAME
+ void ff_thread_report_progress(ThreadFrame *f, int n, int field)
+ {
+@@ -716,4 +722,6 @@
+ }
+ 
++#endif
++
+ /// Waits for all threads to finish.
+ static av_cold void park_frame_worker_threads(FrameThreadContext *fctx, int thread_count)
+@@ -1006,4 +1014,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_THREADFRAME
+ int ff_thread_can_start_frame(AVCodecContext *avctx)
+ {
+@@ -1079,4 +1088,6 @@
+ }
+ 
++#endif
++
+ av_cold enum ThreadingStatus ff_thread_sync_ref(AVCodecContext *avctx, size_t offset)
+ {
