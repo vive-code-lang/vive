@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../../../../core/std/byte_ranges.vive
 import ../../../../core/std/byte_io.vive
-import ../../../../core/std/dot_product.vive
+import ../../lossless_audio/adaptive.vive
 
 places: word
 arithmetic wrapping
@@ -19,17 +19,12 @@ private fn inverse_sign value -> sign
   if !value return 0
   return if value < 0x80000000 then 0xffffffffffffffff else 1
 
-# Borrow one writable coefficient table and two read-only spans outside it.
-# The history and adaptation spans may overlap each other.
-private fn dot_views coefficients:mutbytes rest:bytes history change bytes scale big -> sum
-  invoke dot_update_i16 coefficients rest[history,bytes] rest[change,bytes] scale big sum ?
-
-private fn dot_adapt state:mutbytes delay adaptation order scale big -> sum
-  bytes = order << 1
-  history = (delay << 1) - bytes
-  change = (adaptation << 1) - bytes
-  suffix = state.len - bytes
-  invoke dot_views state[0,bytes] state[bytes,suffix] history change bytes scale big sum ?
+# A filter bank stores coefficients, adaptation history and sample history
+# consecutively. Its two history windows can overlap as the cursor advances.
+private fn dot_adapt coefficients:mutbytes history:bytes cursor order scale big -> sum
+  start = order << 1
+  length = history.len - start
+  invoke ll_madd coefficients history[start,length] history cursor order scale 0 big sum ?
 
 private fn clipped value -> sample
   if value <= 32767 return value
@@ -75,9 +70,12 @@ fn ape_nn_filter state samples:mutbytes count order shift version cursor average
     direction = inverse_sign(residual)?
     adaptation = order + position
     delay = adaptation + order
-    sum = dot_adapt(state, delay, adaptation, order, direction, big)?
-    sum += bias
-    sar prediction sum shift 32
+    bytes = order << 1
+    span = state.len - bytes
+    invoke dot_adapt state[0,bytes] state[bytes,span] position order direction big sum ?
+    rounded = sum + bias
+    drop sum
+    sar prediction rounded shift 32
     value = (residual + prediction) & 0xffffffff
     samples.u32(big)[at] = value
     stored = clipped(value)?
