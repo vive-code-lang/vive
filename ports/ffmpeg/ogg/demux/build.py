@@ -3,6 +3,7 @@ from pathlib import Path
 from shutil import copyfile
 
 from avutil.local_exports import archive_exports
+from .registration import write_registration
 
 
 HERE = Path(__file__).resolve().parent
@@ -48,6 +49,7 @@ def library(out, native, cc, runtime):
     include.mkdir(parents=True, exist_ok=True)
     for header in HERE.glob('*.h'):
         copyfile(header, include / header.name)
+    write_registration(native, HERE / 'registration.vive', include)
     groups = []
     for module, names in MODULES.items():
         source = HERE / (module + '.vive')
