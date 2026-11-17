@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Ownership.Model
+import Vive.Surface.Ownership.Iteration
 
 namespace Vive.Surface.Ownership
 
@@ -32,6 +33,7 @@ private structure Walk where
   iterationFamily : Option String := none
   directAcquires : Std.HashSet String := {}
   storedTransitions : Std.HashSet String := {}
+  phasePermission : Iteration.Permission := {}
   iterationAcquire : Option IterationAcquire := none
   ownerLimit : Nat := 4
   selected : Bool := false
@@ -125,7 +127,6 @@ private def operandTemp? (c : Walk) (outer : Token) (index : Nat) (formal : Ty)
   unless c.iterationBody do return none
   let some entry := c.loops | return none
   unless entry.isEmpty && live.isEmpty do return none
-  let some family := c.iterationFamily | return none
   let some checked := c.checked | return none
   unless checked.params.all (fun (_,ty) => c.model.types.isScalar ty) do return none
   unless c.fn.params.all (fun p => p.mode == .value) do return none
@@ -138,7 +139,9 @@ private def operandTemp? (c : Walk) (outer : Token) (index : Nat) (formal : Ty)
   let some sig := c.model.types.signatures[target.text]? | return none
   unless info.type == sig.result do return none
   let .result owner error := sig.result | return none
-  unless owner == .named family && c.model.types.isScalar error do return none
+  let .named family := owner | return none
+  unless (c.iterationFamily == some family || c.phasePermission.resources.contains family) &&
+      c.model.types.isScalar error do return none
   unless (c.model.types.resources[family]?).any Option.isSome do return none
   unless sig.params.all (fun (_,ty) => c.model.types.isScalar ty) &&
       sig.modes.size == sig.params.size && sig.modes.all (· == .value) do return none
@@ -152,9 +155,9 @@ private def operandTemp? (c : Walk) (outer : Token) (index : Nat) (formal : Ty)
   unless c.iterationBody do return none
   let some entry := c.loops | return none
   unless entry.isEmpty do return none
-  let some family := c.iterationFamily | return none
   let [duty] := live | return none
-  unless duty.ty == .named family && !duty.retained && duty.policy.isNone &&
+  let .named family := duty.ty | return none
+  unless !duty.retained && duty.policy.isNone &&
       duty.operand.isNone do return none
   let some checked := c.checked | return none
   unless checked.params.all (fun (_,ty) => c.model.types.isScalar ty) &&
@@ -162,7 +165,8 @@ private def operandTemp? (c : Walk) (outer : Token) (index : Nat) (formal : Ty)
   if checked.effects.contains "spawn" then return none
   unless iterationResultAllowed c.model.types c.result do return none
   let .call target args := e | return none
-  unless c.storedTransitions.contains target.text do return none
+  unless c.storedTransitions.contains target.text ||
+      c.phasePermission.transfers.contains target.text do return none
   let some info := checked.exprs[e.site.key]? | return none
   unless info.call == some (.procedure target.text) do return none
   let some sig := c.model.types.signatures[target.text]? | return none
@@ -176,6 +180,10 @@ private def operandTemp? (c : Walk) (outer : Token) (index : Nat) (formal : Ty)
   let some original := ls[name.text]? | return none
   unless original.type == .named family && duty.identity == .inl original.token.toSite.key do return none
   let .named result := sig.result | return none
+  if let some fact := c.phasePermission.transfers[target.text]? then
+    unless fact.input == duty.ty && fact.result == sig.result do return none
+    return some {site := e.site, producer := target.text, source := original.token.toSite, result := sig.result}
+  unless c.iterationFamily == some family do return none
   unless storedNamedOwner c.model.types sig.result do return none
   let some arms := c.model.types.sums[result]? | return none
   unless !arms.isEmpty && arms.all (fun (_,fields) =>
@@ -482,6 +490,7 @@ structure Context where
   terminals : Std.HashSet String
   directAcquires : Std.HashSet String := {}
   storedTransitions : Std.HashSet String := {}
+  phasePermission : Iteration.Permission := {}
   iterationFamily : Option String := none
   deriving Inhabited
 
@@ -497,7 +506,8 @@ structure Context where
   return resource.name.text
 
 def prepare (units : Array (String × ParsedModule)) (types : TypeEnv)
-    (typed : Array CheckedFunction) (storedProviders : Std.HashSet String := {}) : Context := Id.run do
+    (typed : Array CheckedFunction) (storedProviders : Std.HashSet String := {})
+    (phasePermission : Iteration.Permission := {}) : Context := Id.run do
   let model := Model.infer types
   let mut byName : Std.HashMap String CheckedFunction := {}
   for f in typed do byName := byName.insert f.decl.name.text f
@@ -535,7 +545,7 @@ def prepare (units : Array (String × ParsedModule)) (types : TypeEnv)
     model, byName, authored
     acquires := closure incoming direct
     produces := closure incoming producing
-    terminals, directAcquires, storedTransitions, iterationFamily
+    terminals, directAcquires, storedTransitions, iterationFamily, phasePermission
   }
 
 private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (ownerLimit : Nat)
@@ -583,6 +593,7 @@ private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (owne
             terminals := ctx.terminals
             directAcquires := ctx.directAcquires
             storedTransitions := ctx.storedTransitions
+            phasePermission := ctx.phasePermission
             iterationFamily := ctx.iterationFamily
           }
           let plan ← analyzeFunction walk sig stmts
@@ -593,8 +604,9 @@ private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (owne
     must take precedence over a restrictive profile violation in an earlier unit. -/
 def checkUnits (units : Array (String × ParsedModule)) (types : TypeEnv) (typed : Array CheckedFunction)
     (ownerLimit := 4) (singleOwner : Std.HashSet String := {})
-    (storedProviders : Std.HashSet String := {}) : Except String (Array Plan) := do
-  let ctx := prepare units types typed storedProviders
+    (storedProviders : Std.HashSet String := {})
+    (phasePermission : Iteration.Permission := {}) : Except String (Array Plan) := do
+  let ctx := prepare units types typed storedProviders phasePermission
   let plans ← units.mapM fun (path,m) => checkModule ctx path m ownerLimit singleOwner
   if singleOwner.isEmpty then return plans
   let mut found : Std.HashSet String := {}

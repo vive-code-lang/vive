@@ -110,11 +110,11 @@ class IterationLocalTransitions(unittest.TestCase):
             self.core_admits(checked, graph)
 
 
-    def test_split_provider_shape_does_not_supply_stored_transition_authority(self):
+    def test_split_provider_has_separate_checked_transfer_adoption(self):
         packet = json.loads((PACKET/'SPLIT-DISCRIMINATOR.json').read_text())
         provider = split.provider(repo=ROOT)
         # Positive first: validate actual binding and Core on the same split
-        # provider before crediting a loop-only authority refusal.
+        # provider before checking separately adopted loop admission.
         with self.checked(split.source('unrolled', repo=ROOT), provider_source=provider) as (checked, graph):
             actual = checked.observation['providers']['step_reader']
             expected = packet['physical_provider']
@@ -130,16 +130,25 @@ class IterationLocalTransitions(unittest.TestCase):
                 'parameters':[['limit','Count'],['mode','Mode']],
                 'result':{'Result':['Total','Code']}})
             self.core_admits(checked, graph)
+        adoption = json.loads((ROOT/'surface/tests/resources/iteration-local-phases/ADOPTION.json').read_text())
+        historical = adoption['historical']['split']
+        self.assertEqual(historical['revision'], '0833dc8d7b6faaa7dae359aa5129088c3744e7a7')
         for treatment in ('count','while'):
-            with self.subTest(treatment=treatment), self.assertRaises(Diagnostic) as caught:
-                with self.checked(split.source(treatment, repo=ROOT), provider_source=provider):
-                    pass
-            expected = packet['expectations'][treatment]
-            self.assertEqual(caught.exception.code, expected['code'])
-            self.assertIn(expected['message_contains'], str(caught.exception))
+            self.assertEqual(packet['expectations'][treatment]['code'], historical['count_while']['code'])
+            self.assertEqual(packet['expectations'][treatment]['message_contains'], historical['count_while']['message_contains'])
+            # S-OWNER-016 deliberately adopts this active checked split plan;
+            # the exact S015 forecast above is preserved, not relabeled.
+            with self.subTest(treatment=treatment), \
+                    self.checked(split.source(treatment, repo=ROOT), provider_source=provider) as (checked, graph):
+                self.assertIsNone(checked.observation['providers']['step_reader']['stored'])
+                self.assertNotIn('Step', checked.observation['owner_types'])
+                self.assertEqual(checked.api('run')['functions']['run'], {
+                    'parameters':[['limit','Count'],['mode','Mode']],
+                    'result':{'Result':['Total','Code']}})
+                self.core_admits(checked, graph)
 
 
-    def test_other_mapped_producer_does_not_authorize_the_active_split_call(self):
+    def test_active_split_adoption_does_not_derive_from_other_stored_provider(self):
         packet = json.loads((PACKET/'PRODUCER-DISCRIMINATOR.json').read_text())
         provider = producer.provider(repo=ROOT)
         with self.checked(producer.source('unrolled', repo=ROOT), provider_source=provider) as (checked, graph):
@@ -159,13 +168,26 @@ class IterationLocalTransitions(unittest.TestCase):
                 'parameters':[['limit','Count'],['mode','Mode']],
                 'result':{'Result':['Total','Code']}})
             self.core_admits(checked, graph)
+        adoption = json.loads((ROOT/'surface/tests/resources/iteration-local-phases/ADOPTION.json').read_text())
+        historical = adoption['historical']['producer']
+        self.assertEqual(historical['revision'], 'cb9ef9315d02ce78caf85146a8fba3cb8ca1fdbd')
         for treatment in ('count','while'):
-            with self.subTest(treatment=treatment), self.assertRaises(Diagnostic) as caught:
-                with self.checked(producer.source(treatment, repo=ROOT), provider_source=provider):
-                    pass
-            expected = packet['expectations'][treatment]
-            self.assertEqual(caught.exception.code, expected['code'])
-            self.assertIn(expected['message_contains'], str(caught.exception))
+            self.assertEqual(packet['expectations'][treatment]['code'], historical['count_while']['code'])
+            self.assertEqual(packet['expectations'][treatment]['message_contains'], historical['count_while']['message_contains'])
+            with self.subTest(treatment=treatment), \
+                    self.checked(producer.source(treatment, repo=ROOT), provider_source=provider) as (checked, graph):
+                # Eligibility now comes from the active split transfer itself;
+                # another producer's mapping remains neither cause nor proof.
+                plans = checked.observation['providers']
+                self.assertIsNone(plans['step_reader']['stored'])
+                self.assertEqual(plans['mapped_step']['stored']['type'], packet['other_stored']['stored_type'])
+                self.assertEqual(plans['mapped_step']['stored']['copyable'], packet['other_stored']['copyable'])
+                for name, physical in packet['owner_types'].items():
+                    self.assertEqual(checked.observation['owner_types'][name], physical)
+                self.assertEqual(checked.api('run')['functions']['run'], {
+                    'parameters':[['limit','Count'],['mode','Mode']],
+                    'result':{'Result':['Total','Code']}})
+                self.core_admits(checked, graph)
 
 
 if __name__ == '__main__':
