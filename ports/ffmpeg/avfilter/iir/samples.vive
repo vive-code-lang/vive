@@ -1,0 +1,251 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Audio IIR realizations from FFmpeg af_aiir.c, Copyright 2018 Paul B Mahol.
+import ../biquads/sections.vive
+import ../../../../core/std/byte_ranges.vive
+import ../../../../core/std/int_float.vive
+import ../../../../core/std/native/float_to_int.vive
+
+places: word
+arithmetic wrapping
+private ambient add_product f64.expr x0 + x1 * x2
+private ambient subtract_product f64.native_expr x0 - x1 * x2
+private ambient product_add f64.expr x0 * x1 + x2
+private ambient feedback_one f64.expr x0 * x1 + x2 + x3 * x4
+private ambient feedback_two f64.expr x0 * x1 + x2 * x3
+private ambient blend f64.expr x0 * x1 + x2 * x3
+private ambient less f64.lt
+
+private fn real row:bytes at big -> value:f64
+  bits = row.u64(big)[at]?
+  fp.from_bits value bits
+
+private fn load row:bytes at precision big -> value:f64
+  if precision == 0
+    invoke real row at big value ?
+    return
+  if precision == 3
+    bits = row.u16(big)[at]?
+    sext signed bits 16
+    value = i64_to_f64(signed)?
+    return
+  bits = row.u32(big)[at]?
+  if precision == 2
+    sext signed bits 32
+    value = i64_to_f64(signed)?
+    return
+  let narrow:f32
+  fp.from_bits narrow bits ?
+  fp.convert value narrow
+
+# FFmpeg writes every serial section, partial parallel sum, and final output
+# in the negotiated plane precision. Only the section writes count clipping.
+private fn store row:mutbytes at precision big count_clips:word value:f64 edit clips:word
+  if precision == 0
+    row.u64(big)[at] = value.bits
+    return
+  if precision == 1
+    let narrow:f32
+    fp.convert narrow value
+    row.u32(big)[at] = narrow.bits
+    return
+  let raw
+  # Finish the integer plane's FIR and mix stores without changing clips.
+  # A NaN in these otherwise unchecked assignments maps to silence.
+  if !count_clips && value.bits & 0x7fffffffffffffff > 0x7ff0000000000000
+    raw = 0
+    goto write
+  let lo hi:f64
+  low = 0x80000000
+  hi_bits = 0x41dfffffffc00000
+  lo_bits = 0xc1e0000000000000
+  if precision == 3
+    low = 0x8000
+    hi_bits = 0x40dfffc000000000
+    lo_bits = 0xc0e0000000000000
+  fp.from_bits lo lo_bits
+  fp.from_bits hi hi_bits
+  invoke less value lo down ?
+  if down
+    raw = low
+    goto clipped
+  invoke less hi value up ?
+  if up
+    raw = low - 1
+    goto clipped
+  invoke native_f64_trunc_i32 value raw ?
+  goto write
+  clipped:
+  if count_clips
+    clips += 1
+  write:
+  if precision == 3
+    row.u16(big)[at] = raw & 65535
+    return
+  row.u32(big)[at] = raw & 0xffffffff
+
+private fn input src dst:bytes at precision big -> value:f64
+  if src.len == 0
+    invoke load dst at precision big value ?
+    return
+  invoke load src at precision big value ?
+
+private fn width precision -> stride
+  match precision
+    0 => 8
+    3 => 2
+    _ => 4
+
+fragment Gains()
+  let dry wet mix complement one:f64
+  fp.from_bits dry dry_bits
+  fp.from_bits wet wet_bits
+  let scale:f64
+  fp.from_bits scale gain_bits
+  wet *= scale
+  fp.from_bits mix mix_bits
+  fp.from_bits one 0x3ff0000000000000
+  complement = one - mix
+  stride = width(precision)?
+  counted = 0
+
+private fn shifted history:mutbytes count
+  invoke byte_move history 0 8 count ?
+
+# Transfer function coefficients and delay lines run from newest to oldest.
+fn aiir_direct_row src a b:bytes dst oc ic:mutbytes precision big dry_bits wet_bits gain_bits mix_bits -> clips
+  expand Gains()
+  at = 0
+  while at < dst.len
+    let x sample k h summed:f64
+    invoke input src dst at precision big x ?
+    x *= dry
+    bspan = b.len - 8
+    invoke shifted ic bspan ?
+    aspan = a.len - 8
+    invoke shifted oc aspan ?
+    ic.u64(big)[0] = x.bits
+    fp.from_bits sample 0
+    for tap in 0..(b.len >> 3)
+      offset = tap << 3
+      invoke real b offset big k ?
+      invoke real ic offset big h ?
+      invoke add_product sample k h summed ?
+      sample = summed
+      drop k, h, summed
+    offset = 8
+    while offset < a.len
+      invoke real a offset big k ?
+      invoke real oc offset big h ?
+      invoke subtract_product sample k h summed ?
+      sample = summed
+      drop k, h, summed
+      offset += 8
+    oc.u64(big)[0] = sample.bits
+    sample *= wet
+    invoke blend sample mix x complement summed ?
+    invoke store dst at precision big 1 summed counted ?
+    drop x, sample, summed
+    at += stride
+  clips = counted
+
+fn aiir_lattice_row src ladder reflection:bytes dst history:mutbytes precision big dry_bits wet_bits gain_bits mix_bits -> clips
+  expand Gains()
+  at = 0
+  while at < dst.len
+    let x n total k old n0 p tap sum mixed:f64
+    invoke input src dst at precision big x ?
+    x *= dry
+    n = x
+    fp.from_bits total 0
+    span = reflection.len
+    i = span
+    while i
+      v_at = i
+      i -= 8
+      invoke real reflection i big k ?
+      invoke real history i big old ?
+      invoke subtract_product n k old n0 ?
+      invoke product_add n0 k old p ?
+      invoke real ladder v_at big tap ?
+      invoke add_product total p tap sum ?
+      total = sum
+      history.u64(big)[i] = p.bits
+      n = n0
+      drop k, old, n0, p, tap, sum
+    invoke real ladder 0 big tap ?
+    invoke add_product total n tap sum ?
+    invoke shifted history span ?
+    history.u64(big)[0] = n.bits
+    sum *= wet
+    invoke blend sum mix x complement mixed ?
+    invoke store dst at precision big 1 mixed counted ?
+    drop x, n, total, tap, sum, mixed
+    at += stride
+  clips = counted
+
+# A BiquadContext is eight binary64 cells: a[3], b[3], w1, w2.
+# Serial visits sections in descending order; every write rounds before
+# becoming another section's input. Section zero reads the input plane.
+fn aiir_sos_row src:bytes dst sections:mutbytes precision big parallel dry_bits wet_bits gain_bits mix_bits fir_bits -> clips
+  expand Gains()
+  section_count = sections.len >> 6
+  for idx in 0..section_count
+    section = idx
+    if !parallel
+      section = section_count - 1 - idx
+    offset = section << 6
+    let a1 a2 b0 b1 b2 w1 w2:f64
+    static for (v,off) in [(a1,8),(a2,16),(b0,24),(b1,32),(b2,40),(w1,48),(w2,56)]
+      cell = offset + off
+      invoke real sections cell big v ?
+    a1 = -a1
+    a2 = -a2
+    at = 0
+    while at < dst.len
+      let x y next1 next2 mixed:f64
+      if !parallel && section
+        invoke load dst at precision big x ?
+      else
+        invoke input src dst at precision big x ?
+      x = dry * x
+      if parallel
+        y = w1
+        invoke feedback_one b1 x w2 a1 y next1 ?
+        invoke feedback_two b2 x a2 y next2 ?
+      else
+        invoke ff_biquad_tdf2_f64 x b0 b1 b2 a1 a2 w1 w2 y next1 next2 ?
+      w1, w2 = next1, next2
+      y *= wet
+      if parallel
+        let prior:f64
+        invoke load dst at precision big prior ?
+        mixed = y + prior
+        drop prior
+      else
+        invoke blend y mix complement x mixed ?
+      invoke store dst at precision big 1 mixed counted ?
+      drop x, y, next1, next2, mixed
+      at += stride
+    sections.u64(big)[offset + 48] = w1.bits
+    sections.u64(big)[offset + 56] = w2.bits
+    drop a1, a2, b0, b1, b2, w1, w2
+  if !parallel return counted
+  # Each FIR and wet/dry assignment narrows to the plane format. Both casts
+  # bypass the section clipping counter in the native parallel filter.
+  let fir:f64
+  fp.from_bits fir fir_bits
+  at = 0
+  while at < dst.len
+    let x prior sum stored final:f64
+    invoke input src dst at precision big x ?
+    invoke load dst at precision big prior ?
+    invoke add_product prior fir x sum ?
+    invoke store dst at precision big 0 sum counted ?
+    invoke load dst at precision big stored ?
+    if src.len == 0
+      x = stored
+    invoke blend stored mix complement x final ?
+    invoke store dst at precision big 0 final counted ?
+    drop x, prior, sum, stored, final
+    at += stride
+  clips = counted
