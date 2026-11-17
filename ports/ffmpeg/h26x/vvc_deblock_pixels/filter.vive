@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# VVC loop-filter slots, Copyright (c) 2021–2024 Nuo Mi.
+import chroma.vive
+import luma.vive
+places: word
+arithmetic wrapping
+
+private fn tc_at thresholds:bytes i depth big -> value
+  raw = Word(thresholds.u32(big)[4 * i])
+  if depth == 8 return (raw + 2) >> 2
+  return raw << (depth - 10)
+
+private fn group_size chroma mode -> size
+  return if chroma != 0 && mode != 0 then 2 else 4
+
+private fn side_halo p q chroma mode -> before after
+  if chroma != 0
+    if p == 0 || q == 0 return 0, 0
+    if q == 3 return if p == 1 then 2 else 4, 4
+    return 2, 2
+  if (p > 3 && mode == 0) || q > 3
+    previous = if p > 3 && mode == 0 then p + 1 else 4
+    return previous, max(q + 1, 4)
+  if p > 2 && q > 2 return 4, 4
+  return 3, 3
+
+# Include only active groups in the byte range lent by FFmpeg. An edge can
+# run along either axis of a bottom-up plane.
+fn vvc_deblock_window thresholds p_len q_len:bytes across along depth big chroma mode -> lower count
+  pixel = if depth == 8 then 1 else 2
+  size = group_size(chroma, mode)?
+  bias = 0x8000000000000000
+  low = 0xffffffffffffffff
+  high = 0
+  live = 0
+  for i in 0..(8 / size)
+    tc = tc_at(thresholds, i, depth, big)?
+    if tc != 0
+      p, q = side_halo(p_len[i], q_len[i], chroma, mode)?
+      if p + q != 0
+        a = (0 - p * across) ^ bias
+        b = ((q - 1) * across) ^ bias
+        c = (i * size * along) ^ bias
+        d = ((i * size + size - 1) * along) ^ bias
+        start = ((min(a, b) ^ bias) + (min(c, d) ^ bias)) ^ bias
+        end = ((max(a, b) ^ bias) + (max(c, d) ^ bias) + pixel) ^ bias
+        low = min(low, start)
+        high = max(high, end)
+        live = 1
+  if live == 0 return 0, 0
+  return low ^ bias, high - low
+
+fn vvc_deblock edit plane:mutbytes betas thresholds no_p no_q p_len q_len:bytes origin across along depth big chroma mode
+  size = group_size(chroma, mode)?
+  for i in 0..(8 / size)
+    tc = tc_at(thresholds, i, depth, big)?
+    if tc != 0
+      at = origin + i * size * along
+      beta = Word(betas.u32(big)[4 * i]) << (depth - 8)
+      if chroma != 0
+        vvc_chroma_segment(edit plane, at, across, along, depth, big, beta, tc, no_p[i], no_q[i], p_len[i], q_len[i], size)?
+      else
+        vvc_luma_segment(edit plane, at, across, along, depth, big, beta, tc, no_p[i], no_q[i], p_len[i], q_len[i], mode)?
+
+fn vvc_ladf plane:bytes origin across along depth big -> level
+  far = origin + 3 * along
+  p0 = h26x_edge_sample(plane, origin - across, depth, big)?
+  p3 = h26x_edge_sample(plane, far - across, depth, big)?
+  q0 = h26x_edge_sample(plane, origin, depth, big)?
+  q3 = h26x_edge_sample(plane, far, depth, big)?
+  return (p0 + p3 + q0 + q3) >> 2

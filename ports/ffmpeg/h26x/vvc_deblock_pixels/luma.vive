@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 luma deblocking, from FFmpeg, Copyright (c) 2021–2024 Nuo Mi.
+import ../deblock_lines.vive
+places: word
+arithmetic wrapping
+
+# Each symmetric long filter adds its closest samples twice.
+private fn side_sum plane:bytes start step count repeat depth big -> sum
+  total = 0
+  for i in 0..count
+    pixel = h26x_edge_sample(plane, start + i * step, depth, big)?
+    total += pixel
+    if i < repeat
+      total += pixel
+  return total
+
+private fn long_mean plane:bytes at across depth big p q -> mean
+  left = at - across
+  back = 0 - across
+  n = 7
+  repeat = 1
+  shift = 4
+  if p == 5 && q == 5
+    n, repeat = 5, 3
+  else if p + q == 12
+    n, repeat = 6, 2
+  else if p + q == 8
+    n, repeat, shift = 4, 0, 3
+  else if p != q
+    short_start, short_step = left, back
+    long_start, long_step = at, across
+    if q == 3
+      short_start, short_step = at, across
+      long_start, long_step = left, back
+    a = side_sum(plane, short_start, short_step, 3, 3, depth, big)?
+    b = side_sum(plane, short_start, short_step, 2, 0, depth, big)?
+    c = side_sum(plane, long_start, long_step, 7, 1, depth, big)?
+    return (a + b + c + 8) >> 4
+  a = side_sum(plane, left, back, n, repeat, depth, big)?
+  b = side_sum(plane, at, across, n, repeat, depth, big)?
+  return (a + b + (1 << (shift - 1))) >> shift
+
+private fn filter_side edit plane:mutbytes at step depth big tc n mean
+  outer = h26x_edge_sample(plane, at + n * step, depth, big)?
+  inner = h26x_edge_sample(plane, at + (n - 1) * step, depth, big)?
+  ref = (outer + inner + 1) >> 1
+  weight = 59
+  drop = 9
+  fall = 1
+  if n == 3
+    weight, drop, fall = 53, 21, 2
+  else if n == 5
+    weight, drop = 58, 13
+  for i in 0..n
+    pos = at + i * step
+    old = h26x_edge_sample(plane, pos, depth, big)?
+    k = weight - i * drop
+    target = (mean * k + ref * (64 - k) + 32) >> 6
+    limit = (tc * max(1, 6 - i * fall)) >> 1
+    delta = h26x_clip_delta(target - old, limit)?
+    h26x_edge_put(edit plane, pos, depth, big, old + delta)?
+
+private fn extended_curve plane:bytes at step depth big base n -> result
+  if n <= 3 return base
+  a = h26x_edge_sample(plane, at + step * 3, depth, big)?
+  b = h26x_edge_sample(plane, at + step * 4, depth, big)?
+  c = h26x_edge_sample(plane, at + step * 5, depth, big)?
+  curvature = h26x_edge_abs(c - 2 * b + a)?
+  return (base + curvature + 1) >> 1
+
+private fn side_variation plane:bytes at step depth big n -> score
+  a = h26x_edge_sample(plane, at, depth, big)?
+  d = h26x_edge_sample(plane, at + 3 * step, depth, big)?
+  value = h26x_edge_abs(d - a)?
+  if n == 7
+    e = h26x_edge_sample(plane, at + 4 * step, depth, big)?
+    f = h26x_edge_sample(plane, at + 5 * step, depth, big)?
+    g = h26x_edge_sample(plane, at + 6 * step, depth, big)?
+    h = h26x_edge_sample(plane, at + 7 * step, depth, big)?
+    value += h26x_edge_abs(h - g - f + e)?
+  if n > 3
+    outer = h26x_edge_sample(plane, at + n * step, depth, big)?
+    tail = h26x_edge_abs(d - outer)?
+    value = (value + tail + 1) >> 1
+  return value
+
+private fn long_end plane:bytes at across depth big p q beta tc -> accept
+  sp = side_variation(plane, at - across, 0 - across, depth, big, p)?
+  sq = side_variation(plane, at, across, depth, big, q)?
+  l = h26x_edge_sample(plane, at - across, depth, big)?
+  r = h26x_edge_sample(plane, at, depth, big)?
+  gap = h26x_edge_abs(l - r)?
+  return (sp + sq < ((beta * 3) >> 5)) && (gap < ((tc * 5 + 1) >> 1))
+
+fn vvc_luma_segment edit plane:mutbytes at across along depth big beta tc no_p no_q limit_p limit_q ctu
+  last = at + 3 * along
+  dp, dq = h26x_edge_curves(plane, at, across, depth, big)?
+  ep, eq = h26x_edge_curves(plane, last, across, depth, big)?
+  a = dp + dq
+  b = ep + eq
+  p, q = limit_p, limit_q
+  if (p > 3 && ctu == 0) || q > 3
+    p = if p > 3 && ctu == 0 then p else 3
+    q = max(q, 3)
+    lp = extended_curve(plane, at - across, 0 - across, depth, big, dp, p)?
+    lq = extended_curve(plane, at, across, depth, big, dq, q)?
+    rp = extended_curve(plane, last - across, 0 - across, depth, big, ep, p)?
+    rq = extended_curve(plane, last, across, depth, big, eq, q)?
+    d0, d3 = lp + lq, rp + rq
+    if d0 + d3 < beta && (d0 << 1) < (beta >> 4) && (d3 << 1) < (beta >> 4)
+      first_ok = long_end(plane, at, across, depth, big, p, q, beta, tc)?
+      last_ok = long_end(plane, last, across, depth, big, p, q, beta, tc)?
+      if first_ok != 0 && last_ok != 0
+        for row in 0..4
+          pos = at + row * along
+          mean = long_mean(plane, pos, across, depth, big, p, q)?
+          if no_p == 0
+            filter_side(edit plane, pos - across, 0 - across, depth, big, tc, p, mean)?
+          if no_q == 0
+            filter_side(edit plane, pos, across, depth, big, tc, q, mean)?
+        return
+  if a + b >= beta return
+  if p > 2 && q > 2 && (a << 1) < (beta >> 2) && (b << 1) < (beta >> 2)
+    h26x_strong_end plane at across depth big beta tc else weak
+    h26x_strong_end plane last across depth big beta tc else weak
+    for row in 0..4
+      h26x_luma_strong_line(edit plane, at + row * along, across, depth, big, 3 * tc, 2 * tc, tc, no_p, no_q)?
+    return
+  weak:
+  threshold = (beta + (beta >> 1)) >> 3
+  both = p > 1 && q > 1
+  extend_p = both && dp + ep < threshold
+  extend_q = both && dq + eq < threshold
+  for row in 0..4
+    h26x_luma_weak_line(edit plane, at + row * along, across, depth, big, tc, no_p, no_q, extend_p, extend_q)?
