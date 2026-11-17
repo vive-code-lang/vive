@@ -17,9 +17,11 @@ root, run the public differential with a configured, built stock checkout.
 python3 ports/ffmpeg/avutil/rc4/check.py /path/to/stock/build
 ```
 
-The differential compares the complete state, output and surrounding bytes
-after a continuation call. It also checks the published 40-bit-key keystream
-at offsets 0 and 4096. [RFC 6229](https://www.rfc-editor.org/rfc/rfc6229#section-2)
+All 730 public API traces matched on Apple M5 Max and Intel Xeon Platinum
+8573C. The Xeon compiled the M5 Surface exports against an assembly-enabled
+stock build. The differential compares the complete state, output and
+surrounding bytes after a continuation call. It also checks the published
+40-bit-key keystream at offsets 0 and 4096. [RFC 6229](https://www.rfc-editor.org/rfc/rfc6229#section-2)
 
 The port derives from FFmpeg's `libavutil/rc4.c`, copyright 2007 Reimar
 Doeffinger, based on LibTomCrypt by Tom St Denis. [LGPL 2.1 or later](../../upstream/licenses/COPYING.LGPLv2.1)

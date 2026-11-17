@@ -25,11 +25,13 @@ python3 ports/ffmpeg/avutil/tea/check.py --source "$ffmpeg" --build "$stock_buil
 python3 ports/ffmpeg/avutil/tea/check.py --source "$ffmpeg" --build "$stock_build" --local-exports
 ```
 
-On Apple M5 Max, both deliveries passed FFmpeg's original TEA/XTEA vector
-and CBC tests, three all-zero key/plaintext vectors, and 1,851 comparisons
-of state, block bytes, continuations and aliases against stock.
+Both deliveries passed FFmpeg's original TEA/XTEA vector and CBC tests,
+three all-zero key/plaintext vectors, and 1,851 comparisons of state, block
+bytes, continuations and aliases on Apple M5 Max and Intel Xeon Platinum
+8573C. The Xeon compiled the M5 Surface exports against an assembly-enabled
+stock build.
 
-Two original FFmpeg consumers were also exercised.
+Two original FFmpeg consumers also ran on M5.
 
 - The Audible AA demuxer matched the pinned control on 5,263 decrypted payload
   bytes and all 277 packet entries in the upstream `fate-aa-demux` reference.

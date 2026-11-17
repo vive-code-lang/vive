@@ -21,12 +21,14 @@ python3 ports/ffmpeg/avutil/blowfish/check.py --source "$ffmpeg" --build "$stock
 python3 ports/ffmpeg/avutil/blowfish/check.py --source "$ffmpeg" --build "$stock" --local-exports
 ```
 
-On Apple M5 Max, both delivery modes passed FFmpeg's original variable-key
-and CBC vectors, the all-zero vector, and 318 comparisons of complete schedule
-state, ECB words, chained blocks and overlapping buffers.
+Both delivery modes passed FFmpeg's original variable-key and CBC vectors,
+the all-zero vector, and 318 comparisons of complete schedule state, ECB
+words, chained blocks and overlapping buffers on Apple M5 Max and Intel Xeon
+Platinum 8573C. The Xeon compiled the M5 Surface exports against an
+assembly-enabled stock build.
 
 Pass `--rtmpe-build "$rtmpe"` to compare the registered RTMPE signature
-routine against stock Blowfish and XTEA. A build with the checked Blowfish,
+routine against stock Blowfish and XTEA. An M5 build with the checked Blowfish,
 TEA/XTEA and RC4 providers produced byte-identical output for 1,024 type-8
 and 1,024 type-9 signatures, covering all 15 key indices in each path.
 The test calls the original handshake function locally.
