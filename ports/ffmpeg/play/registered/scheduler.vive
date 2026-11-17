@@ -1,0 +1,264 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+import ../../../../core/std/ambient_f64.vive
+import picture.vive
+import retire.vive
+import visual.vive
+import time.vive
+
+places: word
+private ambient greater f64.gt
+private ambient unequal f64.ne
+
+extern c paused frame = vive_ffplay_refresh_paused
+extern c master_type frame -> kind = vive_ffplay_refresh_master_type
+extern c realtime frame = vive_ffplay_refresh_realtime
+extern c packets frame audio -> active count = vive_ffplay_refresh_packets
+extern c speed frame -> bits = vive_ffplay_refresh_speed
+extern c adjust frame bits = vive_ffplay_refresh_adjust
+extern c visual frame -> handle disabled video audio = vive_ffplay_refresh_visual
+extern c video_stream frame = vive_ffplay_refresh_video
+extern c front frame -> handle = vive_ffplay_refresh_front
+extern c preceding frame -> duration = vive_ffplay_refresh_preceding
+extern c target_delay frame duration -> delay = vive_ffplay_refresh_delay
+extern c ticks() -> now = vive_ffplay_refresh_ticks
+extern c schedule frame delay now -> timer remaining state = vive_ffplay_refresh_schedule
+extern c set_timer frame timer = vive_ffplay_refresh_set_timer
+extern c deadline frame remaining = vive_ffplay_refresh_deadline
+extern c following frame -> duration = vive_ffplay_refresh_following
+extern c drop_mode frame -> step policy = vive_ffplay_refresh_drop_mode
+extern c late frame step policy video_master now duration -> drop = vive_ffplay_refresh_late
+extern c discard frame = vive_ffplay_refresh_discard
+extern c subtitle frame -> handle = vive_ffplay_refresh_subtitle
+extern c stepping frame = vive_ffplay_refresh_stepping
+extern c toggle_pause frame = vive_ffplay_refresh_toggle_pause
+extern c visible_fields frame -> disabled force video shown = vive_ffplay_refresh_visible
+extern c display frame = vive_ffplay_refresh_display
+extern c clear_force frame = vive_ffplay_refresh_clear_force
+
+extern c status_mode() -> mode = vive_ffplay_refresh_status_mode
+extern c last_status() -> previous = vive_ffplay_refresh_last_status
+extern c status_streams frame -> audio video aq vq sq = vive_ffplay_refresh_status_streams
+extern c read_clock frame source -> value = vive_ffplay_refresh_read_clock
+extern c drops frame -> early late = vive_ffplay_refresh_drops
+extern c log_level() -> level info = vive_ffplay_refresh_log_level
+extern c report frame master difference label dropped aq vq sq direct = vive_ffplay_refresh_report
+extern c remember now = vive_ffplay_refresh_remember
+
+# A missing stream cannot starve the external clock. It counts as full in
+# the second test. Re-read packet counts on that branch, as the reader runs
+# concurrently with presentation.
+private fn starved frame audio -> low
+  active, count = packets(frame, audio)?
+  if active == 0 return 0
+  if count >= 0x8000000000000000 return 1
+  low = count <= 2
+
+private fn buffered frame audio -> full
+  active, count = packets(frame, audio)?
+  if active == 0 return 1
+  if count >= 0x8000000000000000 return 0
+  full = 10 < count
+
+private fn external_speed frame
+  let step value changed limit one distance magnitude scaled ratio next:f64
+  fp.from_bits step 0x3f50624dd2f1a9fc
+  low = starved(frame, 0)?
+  if low != 0
+    goto slow
+  low_audio = starved(frame, 1)?
+  if low_audio != 0
+    goto slow
+  high = buffered(frame, 0)?
+  if high == 0
+    goto normalize
+  high_audio = buffered(frame, 1)?
+  if high_audio == 0
+    goto normalize
+
+  # FFMIN(1.010, speed + 0.001) and FFMAX(0.900, speed - 0.001) retain
+  # their operand order, including when a comparison is unordered.
+  fast_bits = speed(frame)?
+  fp.from_bits value fast_bits
+  fp.from_bits limit 0x3ff028f5c28f5c29
+  ambient_f64_add value step changed ?
+  let fast
+  invoke greater limit changed fast ?
+  if fast != 0
+    adjust(frame, changed.bits)?
+    return
+  adjust(frame, limit.bits)?
+  return
+
+  slow:
+  slow_bits = speed(frame)?
+  fp.from_bits value slow_bits
+  fp.from_bits limit 0x3feccccccccccccd
+  ambient_f64_sub value step changed ?
+  let clamped
+  invoke greater limit changed clamped ?
+  if clamped != 0
+    adjust(frame, limit.bits)?
+    return
+  adjust(frame, changed.bits)?
+  return
+
+  normalize:
+  current = speed(frame)?
+  fp.from_bits value current
+  fp.from_bits one 0x3ff0000000000000
+  let different
+  invoke unequal value one different ?
+  if different == 0 return
+  ambient_f64_sub one value distance ?
+  magnitude_bits = distance.bits & 0x7fffffffffffffff
+  fp.from_bits magnitude magnitude_bits
+  ambient_f64_mul step distance scaled ?
+  ambient_f64_div scaled magnitude ratio ?
+  ambient_f64_add value ratio next ?
+  adjust(frame, next.bits)?
+
+private fn correct_external frame
+  paused(frame) -> done, select_master
+  select_master:
+  kind = master_type(frame)?
+  if kind != 2 return
+  realtime(frame) else done
+  external_speed(frame)?
+  done:
+
+private fn refresh_visual frame
+  handle, disabled, video, audio = visual(frame)?
+  published, remaining = play_visual_refresh(handle, disabled, video, audio)?
+  if published != 0
+    deadline(frame, remaining)?
+
+# Peek the following picture and compute its duration before reading the
+# frame-drop setting. The next picture can exist even while stepping.
+private fn should_discard frame now
+  let duration
+  invoke following(frame, duration) else keep
+  step, policy = drop_mode(frame)?
+  video_master = 0
+  if step == 0
+    if policy >= 0x8000000000000000
+      kind = master_type(frame)?
+      video_master = kind == 1
+  drop = late(frame, step, policy, video_master, now, duration)?
+  guard drop != 0
+  return
+  keep:
+  fail
+
+private fn retire_if_ready frame
+  let view
+  invoke subtitle(frame, view) else done
+  play_retire_subtitles(view)?
+  done:
+
+private fn draw_if_ready frame
+  disabled, force, video, shown = visible_fields(frame)?
+  play_front_visible(disabled, force, video, shown) else done
+  display(frame)?
+  done:
+
+private fn present_video frame
+  picture = front(frame)?
+  again:
+  play_front_select(picture) else draw
+  previous = preceding(frame)?
+  delay = target_delay(frame, previous)?
+  micros = ticks()?
+  let timestamp:f64
+  invoke play_time_seconds micros timestamp ?
+  now = timestamp.bits
+  timer, remaining, state = schedule(frame, delay, now)?
+  if state == 0
+    deadline(frame, remaining)?
+    goto draw
+  set_timer(frame, timer)?
+  play_front_clock(picture)?
+  should_discard(frame, now) else present
+  discard(frame)?
+  drop previous
+  drop delay
+  drop micros
+  drop timestamp
+  drop now
+  drop timer
+  drop remaining
+  drop state
+  goto again
+  present:
+  retire_if_ready(frame)?
+  play_front_presented(picture)?
+  stepping(frame) else draw
+  paused(frame) -> draw, step_finished
+  step_finished:
+  toggle_pause(frame)?
+  draw:
+  draw_if_ready(frame)?
+
+# The status line uses A-V when both streams exist, then M-V or M-A when
+# only one remains. Clock reads must keep the same order as the display.
+private fn status_difference frame audio video -> bits
+  first = second = 0
+  if video != 0
+    if audio != 0
+      first = 0
+    else
+      first = 2
+    second = 1
+    goto sample
+  if audio == 0 return 0
+  first = 2
+  second = 0
+  sample:
+  a = read_clock(frame, first)?
+  b = read_clock(frame, second)?
+  let left right diff:f64
+  fp.from_bits left a
+  fp.from_bits right b
+  ambient_f64_sub left right diff ?
+  bits = diff.bits
+
+# FFplay reports signed packet bytes in KiB, truncating toward zero.
+private fn kibibytes size -> count
+  word = size & 0xffffffff
+  if word >= 0x80000000
+    word = (word +% 1023) & 0xffffffff
+  sar count word 10 32
+
+private fn status frame
+  mode = status_mode()?
+  if mode == 0 return
+  now = ticks()?
+  last = last_status()?
+  if last != 0
+    elapsed = now -% last
+    if elapsed >= 0x8000000000000000 return
+    if elapsed < 30000 return
+  audio, video, aq, vq, sq = status_streams(frame)?
+  diff = status_difference(frame, audio, video)?
+  master = read_clock(frame, 2)?
+  early, late_count = drops(frame)?
+  dropped = (early +% late_count) & 0xffffffff
+  label = audio | (video <<% 1)
+  current_mode = status_mode()?
+  direct = 0
+  if current_mode == 1
+    level, info = log_level()?
+    direct = (level ^ 0x8000000000000000) < (info ^ 0x8000000000000000)
+  audio_kib = kibibytes(aq)?
+  video_kib = kibibytes(vq)?
+  report(frame, master, diff, label, dropped, audio_kib, video_kib, sq, direct)?
+  remember(now)?
+
+fn play_video_refresh frame
+  correct_external(frame)?
+  refresh_visual(frame)?
+  video_stream(frame) else finish
+  present_video(frame)?
+  finish:
+  clear_force(frame)?
+  status(frame)?

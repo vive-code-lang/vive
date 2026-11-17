@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+
+places: word
+
+extern c available front = vive_ffplay_front_available
+extern c peek front -> current active = vive_ffplay_front_peek
+extern c same_generation front = vive_ffplay_front_same_generation
+extern c advance front = vive_ffplay_front_advance
+extern c reset_timer front = vive_ffplay_front_reset_timer
+extern c playing front = vive_ffplay_front_playing
+extern c lock_clock front = vive_ffplay_front_lock
+extern c has_pts front = vive_ffplay_front_has_pts
+extern c stamp_clock front = vive_ffplay_front_stamp
+extern c unlock_clock front = vive_ffplay_front_unlock
+extern c force_refresh front = vive_ffplay_front_force
+
+# When the read cursor advances, both picture views are discarded. Reload
+# the keep-last and current slots before considering another serial.
+fn play_front_select front
+  let current active
+  again:
+  available(front)?
+  invoke peek(front, current, active) ?
+  if current != active
+    drop current
+    drop active
+    advance(front)?
+    goto again
+  same_generation(front) -> ready, reset
+  reset:
+  reset_timer(front)?
+  ready:
+  playing(front)?
+
+# The SDL mutex covers the PTS read and both clock updates.
+fn play_front_clock front
+  lock_clock(front)?
+  has_pts(front) else unlock
+  stamp_clock(front)?
+  unlock:
+  unlock_clock(front)?
+
+fn play_front_presented front
+  advance(front)?
+  force_refresh(front)?
+
+fn play_front_visible disabled force video shown
+  guard disabled == 0, force != 0, video != 0, shown != 0

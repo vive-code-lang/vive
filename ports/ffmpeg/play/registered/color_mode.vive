@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+
+# The original AV pixel formats, range and matrix IDs and SDL modes come from
+# the native headers. SDL handles the conversion when the texture is rendered.
+places: word
+
+fn play_yuv_mode ids:bytes, frame format range matrix -> mode
+  guard 11 <= ids.len
+  if frame == 0 return ids[7]
+  if format != ids[0]
+    if format != ids[1]
+      if format != ids[2] return ids[7]
+  if range == ids[3] return ids[8]
+  if matrix == ids[4] return ids[9]
+  if matrix == ids[5] return ids[10]
+  if matrix == ids[6] return ids[10]
+  return ids[7]
+
+extern c select_mode display = vive_ffplay_yuv_select
+extern c upload display = vive_ffplay_yuv_upload
+extern c published display = vive_ffplay_yuv_published
+extern c background display = vive_ffplay_yuv_background
+extern c render display = vive_ffplay_yuv_render
+extern c reset_mode display = vive_ffplay_yuv_reset
+
+fn play_yuv_present display uploaded
+  select_mode(display)?
+  if uploaded == 0
+    upload(display) else failed
+    published(display)?
+  background(display)?
+  render(display)?
+  reset_mode(display)?
+  return
+  failed:
+  reset_mode(display)?
+  fail
