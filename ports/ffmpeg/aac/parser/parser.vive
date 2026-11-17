@@ -1,6 +1,14 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../header.vive
 import ../rates.vive
+import frame.vive
+places: word
+arithmetic wrapping
+
+extern c progress job window remaining = ff_vive_aacp_progress
+extern c key_frame job key = ff_vive_aacp_key
+extern c header job -> rolling = ff_vive_aacp_header
+extern c statistics job profile average frames = ff_vive_aacp_statistics
 
 # The seven-byte sync window rolls across calls and ignores the eighth byte.
 private fn header_size(rolling:word) -> length:word
@@ -25,7 +33,7 @@ private fn header_size(rolling:word) -> length:word
 
 # next is signed. A header beginning in the previous chunk can end here.
 # The shared frame combiner retains that overread for the next callback.
-fn aacp_plan(data:bytes, complete old_window old_remaining buffered missing:word) -> next:word, window:word, remaining:word, found:word
+private fn boundary(data:bytes, complete old_window old_remaining buffered missing:word) -> next:word, window:word, remaining:word, found:word
   let n state rest got i octet size offset total negative:word
   n = data.len
   state = old_window
@@ -84,63 +92,41 @@ fn aacp_plan(data:bytes, complete old_window old_remaining buffered missing:word
   found = got
   return
 
-# A partial read or combine allocation failure consumes the size actually
-# returned by libavcodec's physical buffer manager.
-fn aacp_wait(remaining count:word) -> next:word
-  let used:word
-  select.lt(used, remaining, count, remaining, count)
-  next = remaining -% used
-  return
-
-# The ADTS header can supply profile and bitrate, but implicit HE-AAC can
-# change the rate, layout and duration the decoder ultimately presents.
-fn aacp_info(data:bytes, found old_profile unknown old_average old_count:word) -> accepted:word, profile:word, average:word, count:word
-  let n hi lo rolling size rate samples bits instant division unused delta negative kind selected number avg valid:word
-  valid = 0
-  selected = old_profile
-  number = old_count
-  avg = old_average
-  guard found == 0 -> done, header
-  header:
-  n = data.len
-  guard n < 7 -> done, read
-  read:
-  hi = data.u24be[0]
-  lo = data.u32be[3]
-  shl(rolling, hi, 32)
-  rolling = rolling +% lo
-  invoke header_size(rolling, size) ?
-  guard size == 0 -> done, bitrate
-  bitrate:
-  valid = 1
-  shr(rate, rolling, 34)
-  rate = rate & 15
+# Header fields describe the encoded frame. The decoder may still discover
+# implicit HE-AAC with a different sample rate, channel count or duration.
+private fn update_statistics job rolling profile unknown average frames
+  size = header_size(rolling)?
+  if size == 0 return
+  rate = (rolling >> 34) & 15
   invoke aac_sample_rate(rate) ?
-  samples = rolling & 3
-  samples = samples +% 1
-  shl(samples, samples, 10)
-  shl(bits, size, 3)
-  bits = bits *% rate
-  bits = bits & 0xffffffff
-  divmod(instant, unused, bits, samples) ?
-  shr(kind, rolling, 38)
-  kind = kind & 3
-  select.eq(selected, old_profile, unknown, kind, old_profile)
-  number = number +% 1
-  delta = instant -% avg
-  shr(negative, delta, 63)
-  guard negative == 0 -> positive, negative_delta
-  positive:
-  divmod(division, unused, delta, number) ?
-  avg = avg +% division
-  goto done
-  negative_delta:
-  delta = 0 -% delta
-  divmod(division, unused, delta, number) ?
-  avg = avg -% division
-  done:
-  accepted = valid
-  profile = selected
-  average = avg
-  count = number
-  return
+  samples = ((rolling & 3) + 1) << 10
+  instant = (((size << 3) * rate) & 0xffffffff) / samples
+  number = frames + 1
+  next_average = average
+  delta = instant - average
+  if (delta >> 63) == 0
+    next_average += delta / number
+  else
+    next_average -= (0 - delta) / number
+  selected = profile
+  if profile == unknown
+    selected = (rolling >> 38) & 3
+  key_frame job 1 ?
+  statistics job selected next_average number ?
+
+fn aacp_parse data:bytes job complete old_window old_remaining buffered missing profile unknown average frames -> consumed
+  key_frame job 0xffffffffffffffff ?
+  next, window, remaining, found = boundary(data, complete, old_window, old_remaining, buffered, missing)?
+  progress job window remaining ?
+  ready, size = parser_frame(job, complete, next, data.len)?
+  if ready == 0
+    used = size
+    if remaining < size
+      used = remaining
+    remaining -= used
+    progress job window remaining ?
+    return size
+  if found != 0 && size >= 7
+    rolling = header(job)?
+    update_statistics job rolling profile unknown average frames ?
+  return next

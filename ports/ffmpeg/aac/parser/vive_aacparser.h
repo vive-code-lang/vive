@@ -4,9 +4,10 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-bool vive_aacp_plan(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
-                    uint64_t *, uint64_t *, uint64_t *, uint64_t *);
-bool vive_aacp_wait(uint64_t, uint64_t, uint64_t *);
-bool vive_aacp_info(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
-                    uint64_t *, uint64_t *, uint64_t *, uint64_t *);
+bool vive_aacp_parse(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                     uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *);
+bool ff_vive_aacp_progress(uint64_t, uint64_t, uint64_t);
+bool ff_vive_aacp_key(uint64_t, uint64_t);
+bool ff_vive_aacp_header(uint64_t, uint64_t *);
+bool ff_vive_aacp_statistics(uint64_t, uint64_t, uint64_t, uint64_t);
 #endif
