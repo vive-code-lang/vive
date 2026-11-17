@@ -141,8 +141,7 @@ fn str_read_short_word(edit text, edit view, val offset count) -> value
     guard offset <= size, count <= (size - offset)
     pos = first + offset
     string_prefix_word(text, pos, lane)?
-    shift = 8 - count
-    shift <<= 3
+    shift = 8 - count << 3
     value = lane >> shift
 
 # Cache only data derived from the actual borrowed needle. The private
@@ -312,8 +311,7 @@ fn char_indices_next: char_indices_next_signature
       drop(byte)
       string_byte(text, pos, byte)?
       byte &= 63
-      code <<= 6
-      code |= byte
+      code = code << 6 | byte
       pos += 1
       tails -= 1
     invoke utf8_scalar_from_word(code, scalar) ?
@@ -549,8 +547,7 @@ private fn ascii_cached_edge(edit text, val lo hi reverse spaces, edit cache:Asc
       guard run < available -> finish, scan
     available = lane +% 1
     available = min(room, available)
-    shift = 7 -% lane
-    shift <<%= 3
+    shift = 7 -% lane <<% 3
     bits >>%= shift
     ctz(run, bits)
     run >>= 3
@@ -697,8 +694,7 @@ private fn feed(edit text, val start count reverse) -> offset
     base = start +% width
     lane = utf8_string_find_byte(edit text, base, rest, 10, 0)?
     return width +% lane
-  shift = 8 -% width
-  shift <<%= 3
+  shift = 8 -% width <<% 3
   mask >>%= shift
   if mask != 0
     ctz(lane, mask)

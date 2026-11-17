@@ -439,8 +439,7 @@ private fn indices(edit keys) -> p
     i += 1
   src, dst, shift = 0, n, 0
   while shift < 64
-    digit = variation >> shift
-    digit &= 255
+    digit = variation >> shift & 255
     if digit != 0
       digit = 0
       repeat

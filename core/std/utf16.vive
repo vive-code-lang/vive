@@ -29,8 +29,7 @@ private fn decode_utf16(edit data, val lossy) -> text
     read_utf16_unit(data, i, second) else malformed
     guard second >= 56320, 57343 >= second else unpaired
     i += 1
-    value = first - 55296
-    value <<= 10
+    value = first - 55296 << 10
     second -= 56320
     value = value + second + 65536
     drop(second)

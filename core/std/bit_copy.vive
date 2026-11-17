@@ -26,8 +26,7 @@ fn bits_copy_bytes(src:bytes, edit dst:mutbytes, edit pos:word)
   guard n -% index >= 8 else tail
   word:
   value = src.u64be[index]
-  merged = value >>% shift
-  merged |= carry <<% 56
+  merged = value >>% shift | (carry <<% 56)
   dst.u64be[at] = merged
   carry = value <<% inverse & 255
   index +%= 8

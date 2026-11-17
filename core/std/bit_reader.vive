@@ -21,8 +21,7 @@ fn bits_peek_u8(src, pos width) -> value ! value
   window <<%= 8
   complete = need <= 8
   extract:
-  value = window >>% 16 -% need
-  value &= (1 <<% width) -% 1
+  value = window >>% 16 -% need & ((1 <<% width) -% 1)
   if complete == 1
     return
     missing:

@@ -146,17 +146,14 @@ fn full_from_bytes(src table) -> value
   i = src[3]
   d = table[i]
   guard (a | b | c | d) < 64
-  value = a <<% 18
-  value |= b <<% 12
-  value = value | c <<% 6 | d
+  value = a <<% 18 | (b <<% 12) | c <<% 6 | d
 
 # Four complete quanta pack into one eight-byte and one four-byte write.
 fn decode_four(src, dst, table)
   let a b c d
   static for (offset, source) in [(0, a), (4, b), (8, c), (12, d)]
     full_from_bytes(src[offset,4], table, source)?
-  word = a <<% 40
-  word |= b <<% 16
+  word = a <<% 40 | (b <<% 16)
   bits = c >> 8
   word |= bits
   dst.u64be[0] = word

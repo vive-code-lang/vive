@@ -58,10 +58,8 @@ fn prefix(edit words, edit view, val index width) -> value
     slot +%= 1
     next = window_word(edit words, slot)?
     first_word |= next >>% 64 -% shift
-  pad = 8 -% width
-  pad <<%= 3
-  value = first_word >>% pad
-  value <<%= pad
+  pad = 8 -% width <<% 3
+  value = first_word >>% pad <<% pad
 
 fn get(edit words, edit view, val index) -> byte
   prefix = prefix(edit words, edit view, index, 1)?

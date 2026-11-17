@@ -452,8 +452,7 @@ private fn iter_step<T>(edit deq:ref<Deque<T>>, edit iter, reverse) -> item:ref<
       if !reverse
         index = front
         goto borrow
-      index = left -% 1
-      index = front +% index
+      index = front +% (left -% 1)
       wrap(index, cap) either
       borrow:
       cells = &deq.cells
@@ -581,8 +580,7 @@ private fn deque_swap_remove_end<T>(edit deq, index front) -> item
     next_head = head + 1
     select.eq(next_head, next_head, cap, 0, next_head)
     goto remove
-  edge = len - 1
-  edge = head + edge
+  edge = head + (len - 1)
   deque_wrap(edge, cap) either
   next_head = head
   remove:

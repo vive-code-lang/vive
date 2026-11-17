@@ -188,8 +188,7 @@ private fn literal_search(edit text, edit view, edit pattern, edit needle, val r
   at = pos + tail
   a = search_byte(edit text, edit view, size, reverse, at)?
   a &= 63
-  bit = 1 << a
-  bit = bits & bit
+  bit = bits & 1 << a
   drop(a)
   if bit == 0
     pos += n
@@ -243,8 +242,7 @@ fn short_edge(edit text, edit view, val width key reverse) -> index
   select.eq(start, reverse, 0, 0, start)
   sample = read_short_word(edit text, edit view, start, count)?
   left = sample >> (extra << 3)
-  shift = 8 - width
-  shift <<= 3
+  shift = 8 - width << 3
   right = sample & (0xffffffffffffffff >> shift)
   select.eq(near, reverse, 0, left, right)
   if near == key

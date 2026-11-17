@@ -25,5 +25,4 @@ fn unit_read(edit unit:ref<Utf16Unit>) -> value
   ref.u8(b, high)
   u8.to_word(lo, a)
   u8.to_word(hi, b)
-  value = hi <<% 8
-  value |= lo
+  value = hi <<% 8 | lo

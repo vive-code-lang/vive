@@ -18,8 +18,7 @@ fn hex_decode(text:bytes, dst:mutbytes) -> count:word
     c = text[i]
     invoke ascii_radix_digit(c, lo) ?
     guard lo < 16
-    hi <<%= 4
-    hi |= lo
+    hi = hi <<% 4 | lo
     dst.u8[pos] = hi
     i +%= 1
     pos +%= 1

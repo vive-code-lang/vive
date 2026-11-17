@@ -127,8 +127,7 @@ private fn pair_position(edit part, val first second reverse) -> at
   starts = part.len - 1
   pos = starts - 1
   select.eq(pos, reverse, 0, 0, pos)
-  expected = first << 8
-  expected |= second
+  expected = first << 8 | second
   slice.read(value, part, pos, u16be) ?
   guard value != expected else found
   drop(value)
@@ -480,8 +479,7 @@ fn replace_range(edit vec, val first stop, edit source:slice<u8>)
   buffer.copy_from_slice(data, first, dest, source) else restore
   guard dest != stop else ready
   buffer.copy_within(data, stop, n, dest) else restore
-  extent = stop - dest
-  extent = n - extent
+  extent = n - (stop - dest)
   vector_truncate(data, extent) else restore
   ready:
   pack(vec, data, cap)

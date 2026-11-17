@@ -18,8 +18,7 @@ private fn packed_tail(src, at tail) -> value
     value +%= b
     pos +%= 1
     left -%= 1
-  shift = 8 -% tail
-  shift <<%= 3
+  shift = 8 -% tail <<% 3
   value <<%= shift
   return
   invalid:
@@ -62,11 +61,8 @@ fn packed_get(edit key, index) -> byte
   data = &key.data
   i = index >> 3
   if try ref.load(value, data, i)
-    shift = index & 7
-    shift = 7 -% shift
-    shift <<%= 3
-    byte = value >>% shift
-    byte &= 255
+    shift = 7 -% (index & 7) <<% 3
+    byte = value >>% shift & 255
     return
   absent:
   fail
@@ -135,14 +131,12 @@ private fn replace_octets(edit data:owner, val slot offset count wire)
   if count == 8
     data[slot] = wire
     return
-  shift = 8 -% count
-  shift <<%= 3
+  shift = 8 -% count <<% 3
   mask = 18446744073709551615 <<% shift
   bits = wire & mask
   shift = offset <<% 3
   bits >>%= shift
-  mask >>%= shift
-  mask ^= 18446744073709551615
+  mask = mask >>% shift ^ 18446744073709551615
   old = data[slot]?
   data[slot] = old & mask | bits
 
@@ -191,10 +185,8 @@ fn prefix_word(edit key, index limit) -> window
   value |= next
   mask:
   if room < 8
-    shift = 8 -% room
-    shift <<%= 3
-    value >>%= shift
-    value <<%= shift
+    shift = 8 -% room <<% 3
+    value = value >>% shift <<% shift
   return value
   invalid:
   refused:
@@ -248,8 +240,7 @@ fn copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at start 
     repeat
       read_slot +%= 1
       ref.load(next, src, read_slot) ?
-      wire = carry <<% shift
-      wire |= next >>% right
+      wire = carry <<% shift | (next >>% right)
       owner.store(data, write_slot, wire) ?
       drop(wire)
       carry = next
@@ -338,8 +329,7 @@ fn starts_with(edit key prefix:ref<PackedBytes>) -> found
   if tail
     ref.load(x, a, i) ?
     ref.load(y, b, i) ?
-    shift = 8 -% tail
-    shift <<%= 3
+    shift = 8 -% tail <<% 3
     x >>%= shift
     y >>%= shift
     guard x == y else different

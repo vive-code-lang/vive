@@ -29,8 +29,7 @@ fn fixed_width<W>(edit shape:ref<FixedWidth<W>>) -> n
 private fn next_width<W>(edit width, val bit) -> n
   fixed_width(width, old)?
   guard old in 1..9223372036854775808
-  n = old <<% 1
-  n +%= bit
+  n = (old <<% 1) +% bit
 
 static for (operation, Kind, value) in [(width_even, WidthEven, 0), (width_odd, WidthOdd, 1)]
   fn operation<W>(edit width) -> result:FixedWidth<Kind<W>>

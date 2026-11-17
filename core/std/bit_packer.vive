@@ -19,8 +19,7 @@ fn position(edit writer) -> pos
     guard held <= 31
     n = 0xffffffffffffffff -% held >> 3
     guard next <= n
-    n = next <<% 3
-    n +%= held
+    n = (next <<% 3) +% held
     return n
 
 # Append at most 32 low bits. On success, write a complete little-endian word
@@ -33,10 +32,8 @@ fn append(edit dst:mutbytes, edit writer, width value)
     total = held +% width
     bytes = total +% 7 >> 3
     guard bytes <= (n -% next)
-    mask = 1 <<% width
-    mask -%= 1
-    field = value & mask
-    field <<%= held
+    mask = (1 <<% width) -% 1
+    field = (value & mask) <<% held
     joined = cache | field
     if total >= 32
       low = joined & 0xffffffff

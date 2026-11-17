@@ -78,22 +78,17 @@ private fn connect(edit links, edit first last, left right)
   if left == 0
     first = right
     goto other
-  at = left - 1
-  at <<= 1
-  at += 1
+  at = (left - 1 << 1) + 1
   links[at] = right
   other:
   if right == 0
     last = left
     return
-  at = right - 1
-  at <<= 1
+  at = right - 1 << 1
   links[at] = left
 
 private fn neighbor(edit links, node direction, edit other)
-  at = node - 1
-  at <<= 1
-  at += direction
+  at = (node - 1 << 1) + direction
   other = links[at]?
 
 private fn insert_between<T>(edit entries, edit links, edit first last top free, left right, take item) ! item
@@ -465,8 +460,7 @@ private fn iter_step<T>(edit list:ref<LinkedList<T>>, edit iter:ListIter<T>@list
   with edit iter as ..
     guard left != 0 else empty
     select.eq(node, reverse, 0, front, back)
-    at = node - 1
-    at <<= 1
+    at = node - 1 << 1
     direction = reverse == 0
     at += direction
     links = &list.links

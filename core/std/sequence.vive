@@ -64,8 +64,7 @@ fn push_front(%Deque)
 
 private fn position(%Deque)
   if index < length
-    slot = head + index
-    slot &= mask
+    slot = head + index & mask
     return
   fail
 
@@ -88,8 +87,7 @@ fn seq_pop_back(%Deque)
   guard length == 0 -> failed, pop
   pop:
   length -= 1
-  slot = head + length
-  slot &= mask
+  slot = head + length & mask
   load(value, data, slot) else failed
   return
   failed:
@@ -101,8 +99,7 @@ fn seq_pop_front(%Deque)
   length -= 1
   slot = head
   load(value, data, slot) else failed
-  head += 1
-  head &= mask
+  head = head + 1 & mask
   return
   failed:
   fail

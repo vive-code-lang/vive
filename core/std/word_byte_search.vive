@@ -69,8 +69,7 @@ private fn group_find_byte(edit group:slice<word>, val repeated reverse) -> at
     i += 1
     goto next
   lane = word_byte_matching_lane(mask, reverse)?
-  at = slot << 3
-  at += lane
+  at = (slot << 3) + lane
 
 private fn find_words(edit words, val wanted reverse) -> at
   let group:slice<word>, any
@@ -92,8 +91,7 @@ private fn find_words(edit words, val wanted reverse) -> at
   slice.open(group, words, start, remaining) ?
   locate:
   group_find_byte(.., index) else held
-  at = start << 3
-  at += index
+  at = (start << 3) + index
   drop(group)
   return
   held:
@@ -144,8 +142,7 @@ fn window_find_pair(edit words, edit view, val first second reverse) -> at
   select.eq(start, reverse, 0, 0, start)
   value = window_prefix(edit words, edit view, start, 2)?
   value >>= 48
-  a = first <<% 8
-  a |= second
+  a = first <<% 8 | second
   if value == a
     return start
   drop a, value
@@ -186,10 +183,8 @@ fn window_find_pair(edit words, edit view, val first second reverse) -> at
   a = equal_lanes(x, left)?
   b = equal_lanes(y, right)?
   mask = a & b
-  pad = 8 -% width
-  pad <<%= 3
-  mask >>%= pad
-  mask <<%= pad
+  pad = 8 -% width <<% 3
+  mask = mask >>% pad <<% pad
   drop x, y, a, b
   if mask == 0
     used +%= width

@@ -34,16 +34,12 @@ private fn md5_block(src, pos, edit a b c d)
   repeat
     if i < 16
       # F(b,c,d) = d xor (b and (c xor d)).
-      f = c ^ d
-      f = b & f
-      f = d ^ f
+      f = d ^ b & (c ^ d)
       g = i
       goto rotate
     if i < 32
       # G(b,c,d) = c xor (d and (b xor c)).
-      f = b ^ c
-      f = d & f
-      f = c ^ f
+      f = c ^ d & (b ^ c)
       g = i *% 5 +% 1
       goto rotate
     if i < 48
@@ -55,8 +51,7 @@ private fn md5_block(src, pos, edit a b c d)
     g = i *% 7
     rotate:
     g &= 15
-    g <<%= 2
-    g = pos +% g
+    g = pos +% (g <<% 2)
     bytes.read(m, src, g, u32le) ?
     k = md5_constant[i]
     x = a +% f +% k +% m & 0xffffffff
@@ -64,8 +59,7 @@ private fn md5_block(src, pos, edit a b c d)
     s +%= i & 3
     s = md5_rotation[s]
     turn = x >>% 32 -% s
-    x <<%= s
-    x = x +% turn +% b
+    x = (x <<% s) +% turn +% b
     a, d, c = d, c, b
     b = x & 0xffffffff
     i +%= 1

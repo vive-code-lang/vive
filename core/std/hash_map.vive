@@ -119,13 +119,11 @@ private fn place: map_signature
 private fn grow cold(%Map)
   # Rebuild into a second owner. Keep the original map and arguments on refusal.
   guard mask < 72057594037927935 else failed
-  tmp = mask +% 1
-  tmp *%= 36
+  tmp = (mask +% 1) *% 36
   saved_hash, saved_value = hash, value
   move(data, old)
   alloc(data, tmp) else restore
-  mask *%= 2
-  mask +%= 1
+  mask = mask *% 2 +% 1
   scan = 0
   group_loop:
   tmp = mask >> 1
@@ -170,8 +168,7 @@ fn put(%Map)
     pos = pos + 1
     store(data, pos, value) ?
     return
-  tmp = mask + 1
-  tmp = tmp * 6
+  tmp = (mask + 1) * 6
   if !(count < tmp)
     invoke grow() ?
   invoke place() ?
@@ -201,13 +198,11 @@ fn erase(%Map)
   # Remove exactly this key's contribution to every preceding overflow count.
   scan = hash & mask
   while scan != group
-    pos = scan * 2
-    pos += 1
+    pos = scan * 2 + 1
     load(tmp, data, pos) else failed
     tmp -= 1
     store(data, pos, tmp) else failed
-    scan += 1
-    scan &= mask
+    scan = scan + 1 & mask
   count -= 1
   return
   failed:

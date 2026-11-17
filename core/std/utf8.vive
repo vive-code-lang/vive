@@ -26,8 +26,7 @@ private fn utf8_complete_window(val window)
   x = longest >> 24
   need |= x
   guard need == (high ^ lead)
-  x = lead & 0x80
-  x |= wide & 0x8080
+  x = lead & 0x80 | (wide & 0x8080)
   x |= longest & 0x808080
   guard x == 0
   # Leads C0, C1 and F5..FF cannot encode a Unicode scalar.
@@ -40,8 +39,7 @@ private fn utf8_complete_window(val window)
     invoke word_byte_equal_lanes(window, offset, source) ?
   static for field in [at_e0, at_ed, at_f0, at_f4]
     field >>= 8
-  bad = at_e0 & five ^ at_e0
-  bad |= at_ed & five
+  bad = at_e0 & five ^ at_e0 | (at_ed & five)
   four |= five
   bad |= at_f0 & four ^ at_f0
   bad |= at_f4 & four
