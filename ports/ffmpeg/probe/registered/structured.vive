@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../formatter.vive
+import ../text.vive
+import ../../avutil/decimal.vive
+places: word
+places tmp:mutbytes
+arithmetic wrapping
+namespace ffprobe_writer
+
+extern c noescape emit_bytes out, text:bytes = ff_vive_writer_literal
+extern c noescape emit_chunk out, data:mutbytes, count = ff_vive_writer_chunk
+
+fn literal out, text:bytes
+  emit_bytes(out, text)?
+
+fn chunk out, data:mutbytes, count
+  emit_chunk(out, data, count)?
+
+private fn token out tmp kind depth prior compact
+  n = probe_json_token(tmp, kind, depth, prior, compact)?
+  chunk(out, tmp, n)?
+
+private fn escaped out tmp, text:bytes writer
+  pos = 0
+  while pos < text.len
+    pos, n = probe_escape_bytes(text, tmp, pos, writer, 0, 0, 0)?
+    chunk(out, tmp, n)?
+
+private fn quoted out tmp, text:bytes
+  literal(out, "\"")?
+  escaped(out, tmp, text, 1)?
+  literal(out, "\"")?
+
+fn decimal out tmp value
+  sign = value >> 63
+  magnitude = if sign then 0 - value else value
+  n = ff_decimal(tmp, 0, magnitude, sign)?
+  chunk(out, tmp, n)?
+
+# Section flags are AVTextFormatSection's public wrapper, array, variable,
+# typed, and numbering-by-type bits. A mixed packet/frame array adds the
+# discriminating type field before the record's own selected fields.
+fn json_section out tmp, name:bytes, open level depth flags parent_flags prior compact -> new_depth counted
+  if !open
+    d = depth - 1
+    if !level
+      token(out, tmp, 1, d, 0, compact)?
+    else
+      event = if flags & 2 then 4 else 6
+      token(out, tmp, event, d, 0, compact)?
+    return d, 0
+  if flags & 1
+    if prior
+      literal(out, ",\n")?
+    token(out, tmp, 0, depth, 0, compact)?
+    return depth + 1, 0
+  token(out, tmp, 2, depth, prior, compact)?
+  if (flags & 2) || !(parent_flags & 2)
+    quoted(out, tmp, name)?
+    token(out, tmp, 8, depth, 0, compact)?
+  if flags & 2
+    token(out, tmp, 3, depth, 0, compact)?
+    return depth + 1, 0
+  token(out, tmp, 5, depth, 0, compact)?
+  if parent_flags & 16
+    token(out, tmp, 7, depth + 1, 0, compact)?
+    literal(out, "\"type\": ")?
+    quoted(out, tmp, name)?
+    return depth + 1, 1
+  return depth + 1, 0
+
+fn json_field out tmp, key value:bytes, integer number depth prior parent_flags compact
+  comma = prior || (parent_flags & 16)
+  token(out, tmp, 7, depth, comma, compact)?
+  quoted(out, tmp, key)?
+  literal(out, ": ")?
+  if integer
+    decimal(out, tmp, number)?
+  else
+    quoted(out, tmp, value)?
+
+# Each XML value field is an attribute unless its section has variable keys.
+# Opening a child closes the parent's start tag; an empty row closes itself.
+fn xml_section out tmp, name kind:bytes, open level depth flags parent_flags prior qualified within -> new_depth new_within
+  if !level
+    if open
+      literal(out, "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<")?
+    else
+      literal(out, "</")?
+    if qualified
+      literal(out, "ffprobe:")?
+    literal(out, "ffprobe")?
+    if open && qualified
+      literal(out, " xmlns:xsi=\"http://www.w3.org/2001/XMLSchema-instance\" xmlns:ffprobe=\"http://www.ffmpeg.org/schema/ffprobe\" xsi:schemaLocation=\"http://www.ffmpeg.org/schema/ffprobe ffprobe.xsd\"")?
+    literal(out, ">\n")?
+    return depth, within
+  if !open
+    if within
+      literal(out, "/>\n")?
+    else
+      token(out, tmp, 2, depth, 0, 0)?
+      literal(out, "</")?
+      literal(out, name)?
+      literal(out, ">\n")?
+    return depth - 1, 0
+  if within
+    literal(out, ">\n")?
+  if (parent_flags & 1) && prior
+    literal(out, "\n")?
+  d = depth + 1
+  token(out, tmp, 2, d, 0, 0)?
+  literal(out, "<")?
+  literal(out, name)?
+  if flags & 6
+    if flags & 8
+      literal(out, " type=\"")?
+      escaped(out, tmp, kind, 5)?
+      literal(out, "\"")?
+    literal(out, ">\n")?
+    return d, 0
+  literal(out, " ")?
+  return d, 1
+
+fn xml_field out tmp, element key value:bytes, integer number depth prior variable
+  if variable
+    token(out, tmp, 2, depth + 1, 0, 0)?
+    literal(out, "<")?
+    literal(out, element)?
+    literal(out, " key=\"")?
+    escaped(out, tmp, key, 5)?
+    literal(out, "\" value=\"")?
+  else
+    if prior
+      literal(out, " ")?
+    literal(out, key)?
+    literal(out, "=\"")?
+  if integer
+    decimal(out, tmp, number)?
+  else
+    escaped(out, tmp, value, 5)?
+  if variable
+    literal(out, "\"/>\n")?
+  else
+    literal(out, "\"")?

@@ -9,7 +9,7 @@ arithmetic wrapping
 # output alpha. Fully transparent source pixels preserve all background bytes.
 namespace apng
 
-private fn over front back -> pixel
+fn over front back -> pixel
   fa = front & 255
   if fa != 255
     guard fa == 0 -> background, weights

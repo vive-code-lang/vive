@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: MIT
+# Bauer stereophonic-to-binaural crossfeed, copyright 2005 Boris Mikhaylov.
+# See COPYING.libbs2b.
+import ../../../../core/std/byte_ranges.vive
+places: word
+
+extern c power10 exponent -> raw = vbs_pow10
+extern c power2 exponent -> raw = vbs_pow2
+extern c logarithm_bits x -> raw = vbs_log10
+extern c exponential_bits x -> raw = vbs_exp
+private ambient high_corner f64.expr (x0 - x1 * x2) / x3
+private ambient high_gain f64.expr x0 - x1 * (x0 - x2)
+
+# libbs2b validates the profile after each individual option takes effect.
+# A refused override restores both fields to the default.
+private fn valid_profile cut feed -> profile
+  if !(300 <= cut && cut <= 2000 && 10 <= feed && feed <= 150) return 0x002d02bc
+  profile = feed <<% 16 | cut
+
+fn bauer_profile preset cut feed -> profile
+  level = valid_profile(preset & 65535, preset >> 16)?
+  if cut
+    level = valid_profile(cut, level >> 16)?
+  if feed
+    level = valid_profile(level & 65535, feed)?
+  profile = level
+
+# The configured sample rate is part of the delay-line state. Reusing it
+# preserves history, and a rate change starts both channels at silence.
+fn bauer_setup coefficients history:mutbytes profile rate prior kind big -> code
+  if kind > 4 return 1
+  if rate < 2000 || rate > 384000 return 2
+  let hz cut feeding one three five six ten twelve twenty minus_tau:f64
+  let low_db high_db low high fc tmp x a0lo b1lo a0hi a1hi b1hi gain:f64
+  raw_cut = profile & 65535
+  raw_feed = profile >> 16
+  fp.of_word hz rate
+  fp.of_word cut raw_cut
+  fp.of_word feeding raw_feed
+  static for (value, number) in [(one,1),(three,3),(five,5),(six,6),(ten,10),(twelve,12),(twenty,20)]
+    fp.of_word value number
+  fp.from_bits minus_tau 0xc01921fb54442d18
+  feeding /= ten
+  five = -five
+  low_db = feeding * five / six - three
+  high_db = feeding / six - three
+  tmp = low_db / twenty
+  bits = power10(tmp.bits)?
+  fp.from_bits low bits
+  tmp = high_db / twenty
+  bits = power10(tmp.bits)?
+  fp.from_bits high bits
+  high = one - high
+  bits = logarithm_bits(high.bits)?
+  fp.from_bits x bits
+  let exponent:f64
+  invoke high_corner low_db twenty x twelve exponent ?
+  bits = power2(exponent.bits)?
+  fp.from_bits fc bits
+  fc *= cut
+  tmp = minus_tau * cut / hz
+  bits = exponential_bits(tmp.bits)?
+  fp.from_bits b1lo bits
+  a0lo = low * (one - b1lo)
+  tmp = minus_tau * fc / hz
+  bits = exponential_bits(tmp.bits)?
+  fp.from_bits b1hi bits
+  invoke high_gain one high b1hi a0hi ?
+  a1hi = -b1hi
+  gain = one / (one - high + low)
+  static for (value, at) in [(a0lo,0),(b1lo,8),(a0hi,16),(a1hi,24),(b1hi,32),(gain,40)]
+    coefficients.u64(big)[at] = value.bits
+  if rate != prior
+    invoke byte_fill history 0 48 0 ?
+  code = 0

@@ -1,4 +1,8 @@
-# Standalone Vive ffprobe
+# FFprobe
+
+Use the [registered FFprobe](registered/README.md) for the full upstream command and the formats, decoders and protocols enabled in your FFmpeg build. The standalone executable below reads its supported formats with the checked Vive media readers and the system C runtime.
+
+## Standalone Vive ffprobe
 
 `vive-ffprobe` prints packet, stream, chapter and format records for Matroska MPEG-4 Part 2, AVC, PCM S16LE and FLAC, for integer PCM or G.711 WAVE, and for PCM AIFF and AIFF-C. It runs the checked Vive container readers and codec-header and timing procedures. The executable reads the input directly and requires only the system C runtime. Stock FFmpeg is used to generate fixtures and compare output during tests.
 

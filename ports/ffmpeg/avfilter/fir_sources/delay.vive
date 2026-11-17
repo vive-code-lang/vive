@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Fractional-delay impulse response, after Paul B Mahol's FFmpeg afdelaysrc.
+places: word
+
+extern c sine32 bits -> result = vfir_sin32
+extern c cosine32 bits -> result = vfir_cos32
+extern c first_plane host start = vfdelay_first
+extern c copy_plane host channel = vfdelay_copy
+private ambient truncate f64.trunc_i32
+
+fn delay_taps delay requested -> count
+  if requested return requested
+  let d eight one:f64
+  fp.from_bits d delay
+  fp.from_bits eight 0x4020000000000000
+  fp.from_bits one 0x3ff0000000000000
+  d *= eight
+  d += one
+  invoke truncate d count ?
+
+# sinf consumes a rounded binary32 angle. The division uses the original
+# binary64 product of pi and x, then rounds the result back to binary32.
+private fn sinc32 x:f32 -> result:f32
+  let angle pi s:f64, narrow sine:f32
+  bits = x.bits
+  if !(bits & 0x7fffffff)
+    fp.from_bits result 0x3f800000 ?
+    return
+  fp.convert angle x
+  fp.from_bits pi 0x400921fb54442d18
+  angle *= pi
+  fp.convert narrow angle
+  argument = narrow.bits
+  raw = sine32(argument)?
+  fp.from_bits sine raw ?
+  fp.convert s sine
+  s /= angle
+  fp.convert result s
+
+fn delay_impulse dst:mutbytes delay start taps big
+  let d denom delta n pi angle:f64, delta32 first second phase cosine:f32
+  fp.from_bits d delay
+  fp.of_word denom taps
+  fp.from_bits pi 0x400921fb54442d18
+  at = 0
+  while at < dst.len
+    index = start +% (at >> 2)
+    fp.of_word n index
+    delta = n - d
+    fp.convert delta32 delta
+    invoke sinc32 delta32 first ?
+    angle = pi * delta
+    angle /= denom
+    fp.convert phase angle
+    argument = phase.bits
+    raw = cosine32(argument)?
+    fp.from_bits cosine raw ?
+    first *= cosine
+    delta /= denom
+    fp.convert delta32 delta
+    invoke sinc32 delta32 second ?
+    first /= second
+    dst.u32(big)[at] = first.bits
+    drop first, second
+    at +%= 4
+
+fn delay_frame host start channels
+  first_plane .. ?
+  channel = 1
+  while channel < channels
+    copy_plane .. ?
+    channel +%= 1

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Mark the minimum-TB or minimum-PU cells covered by this picture rectangle.
+places: word
+arithmetic wrapping
+
+fn hevc_transform_mark edit grid:mutbytes pitch width height x y shift minimum value
+  side = 1 << shift
+  right = min(width, x + side) >> minimum
+  bottom = min(height, y + side) >> minimum
+  left = x >> minimum
+  row = y >> minimum
+  while row < bottom
+    col = left
+    while col < right
+      grid[row * pitch + col] = value
+      col += 1
+    row += 1

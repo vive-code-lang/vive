@@ -1,0 +1,7 @@
+The AES provider derives from FFmpeg libavutil/aes.c, copyright (c) 2007
+Michael Niedermayer. Its key expansion is based on the reference AES
+implementation by Paulo Barreto and Vincent Rijmen. The forward and inverse
+substitution tables are the AES tables specified in FIPS 197.
+
+These files retain FFmpeg's LGPL-2.1-or-later license. See
+../../upstream/licenses/COPYING.LGPLv2.1.

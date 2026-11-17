@@ -60,11 +60,39 @@ def stream(subframe, count, bits):
     return stream_for(footer(body), count, 1, bps=bits)
 
 
-def decode(exe, source, bits, buggy):
+def decode_result(exe, source, bits, buggy):
     fmt = f"s{bits}le"
     args = [exe, "-v", "error", "-xerror", "-threads", "1", "-use_buggy_lpc", str(int(buggy)),
             "-f", "flac", "-i", "pipe:0", "-c:a", "pcm_" + fmt, "-f", fmt, "pipe:1"]
-    return subprocess.run(args, input=source, stdout=subprocess.PIPE, check=True).stdout
+    return subprocess.run(args, input=source, capture_output=True)
+
+
+def decode(exe, source, bits, buggy):
+    result = decode_result(exe, source, bits, buggy)
+    result.check_returncode()
+    return result.stdout
+
+
+def check_rice_escapes(stock, checked):
+    rows = []
+    for k in (24, 25, 27, 29, 30):
+        terminal = (0xffffffff >> k) + 1
+        for q in (terminal - 1, terminal, terminal + 1):
+            fields = [(16, 8), (1, 2), (0, 4), (k, 5)]
+            samples = []
+            for i in range(16):
+                bit = i & 1
+                fields.extend(((1, q + 1), (bit, 1 if q == terminal else k)))
+                folded = 1 + bit if q == terminal else (q << k) | bit
+                samples.append(signed((folded >> 1) ^ -(folded & 1), 16))
+            source = stream(pack(fields), len(samples), 16)
+            ref, got = (decode_result(exe, source, 16, False) for exe in (stock, checked))
+            assert (got.returncode, got.stdout) == (ref.returncode, ref.stdout), (k, q)
+            assert (ref.returncode == 0) == (q <= terminal), (k, q)
+            if q <= terminal:
+                assert ref.stdout == b"".join(sample.to_bytes(2, "little", signed=True) for sample in samples)
+            rows.append(dict(parameter=k, quotient=q, decoded=q <= terminal))
+    return rows
 
 
 def check(stock, checked):
@@ -88,4 +116,4 @@ if __name__ == "__main__":
     parser.add_argument("stock", type=Path)
     parser.add_argument("checked", type=Path)
     args = parser.parse_args()
-    print(f"{len(check(args.stock, args.checked))} registered FLAC predictor comparisons passed")
+    print(f"{len(check(args.stock, args.checked))} predictor and {len(check_rice_escapes(args.stock, args.checked))} Rice comparisons passed")

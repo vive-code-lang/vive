@@ -28,15 +28,18 @@ def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('--native-c',type=Path,default=NATIVE_C)
     p.add_argument('--stock-build',type=Path,default=CACHE/'vive-media-img2dec-close-builtin/stock')
-    p.add_argument('--profile',choices=['portable','aarch64'],default='aarch64' if platform.machine() in ('arm64','aarch64') else 'portable')
+    p.add_argument('--profile',choices=['portable','aarch64','x86-ssse3','x86-mmxext'])
     p.add_argument('--tsv',type=Path,required=True);p.add_argument('--report',type=Path,required=True)
     a=p.parse_args();cc,stock=a.native_c.resolve(),a.stock_build.resolve()
-    if a.profile=='aarch64' and platform.machine() not in ('arm64','aarch64'):
-        p.error('the matched native AArch64 arm requires an AArch64 host')
-    pol=int(a.profile=='aarch64');raw=[];cases=[]
+    raw=[];cases=[]
     orders=list(permutations(range(3)));arms=['stock_reused','stock_fresh','vive']
     with TemporaryDirectory(prefix='vive-planar-bench-') as tmp:
-        lib=load(build(cc,stock,Path(tmp)));lib.planar_policy(pol)
+        lib=load(build(cc,stock,Path(tmp)))
+        profiles=('portable','aarch64','x86-ssse3','x86-mmxext')
+        native=lib.planar_native_arithmetic()
+        pol=profiles.index(a.profile) if a.profile else native
+        if pol and pol!=native and (pol,native)!=(3,2):p.error(f'this stock build provides the {profiles[native]} arithmetic profile')
+        lib.planar_policy(pol)
         start=datetime.now(timezone.utc).isoformat();before=os.getloadavg()
         for w,h,sub,layout,matrix,rng,loc,direction in CELLS:
             settings=(sub,layout,matrix,rng,loc,pol)
@@ -75,7 +78,7 @@ def main():
     machine=subprocess.check_output(['sysctl','-n','machdep.cpu.brand_string'],text=True).strip() if sys.platform=='darwin' else platform.machine()
     a.report.write_text(json.dumps({'machine':machine,'compiler_archive':cc.parents[4].name,
         'stock':subprocess.check_output([stock/'ffmpeg','-version'],text=True).splitlines()[0],
-        'arithmetic':a.profile,'start_utc':start,'finish_utc':datetime.now(timezone.utc).isoformat(),
+        'arithmetic':profiles[pol],'start_utc':start,'finish_utc':datetime.now(timezone.utc).isoformat(),
         'load_average_before':before,'load_average_after':os.getloadavg(),'blocks':12,'raw_rows':len(raw),
         'order':'all six permutations twice per cell','clock':'CLOCK_MONOTONIC',
         'boundary':'preallocated real AVFrames. Reused stock times sws_scale_frame. Fresh stock allocates/configures/scales/frees. Vive calls its public checked export including all allocations and filter setup. Identical active pixels verified before and after timing; no allocation hooks or sanitizers.',

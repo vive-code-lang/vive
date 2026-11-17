@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libswscale/aarch64/yuv2rgb_neon.S and x86/yuv_2_rgb.asm.
+# Copyright (c) 2016 Matthieu Bouron and Clément Bœsch.
+# Copyright (c) 2001-2007 Michael Niedermayer and (c) 2010 Konstantin Shishkov.
+import planar_color.vive
+
+places: word
+arithmetic wrapping
+
+# Both direct converters subtract the signed luma bias in eighth-sample units.
+# NEON doubles the signed high product and rounds the final channel sum.
+fn sws_direct_pixel y offset cy round red green blue -> r g b
+  l = (y << 3) - offset
+  sext l l 16
+  sext c cy 16
+  l *= c
+  bits = 16 - round
+  sar l l bits 32
+  if l == 32768
+    l = 32767
+  rr, gg, bb = l + red, l + green, l + blue
+  static for channel in [rr, gg, bb]
+    sext channel channel 16
+    channel += round
+    sar channel channel round 32
+    select.lt channel channel 0x8000000000000000 channel 0
+    select.le channel channel 255 channel 255
+  return rr, gg, bb
+
+fragment WriteDirectRows(step, bias)
+  for x in 0..width
+    col = x >> 1
+    u = up[col]?
+    v = vp[col]?
+    red, green, blue = sws_high_chroma(u << 3, v << 3, rv, bu, gu, gv, 1024, 16 - bias)?
+    y = yp[x]?
+    r, g, b = sws_direct_pixel(y, offset, cy, bias, red, green, blue)?
+    packed = (r & 255) | (g & 255) << 8 | (b & 255) << 16
+    if step == 4
+      dst.u32le[x << 2] = packed | 0xff000000
+    else
+      dst.u24le[x * 3] = packed
+
+private fn direct_rgb_row yp up vp:bytes edit dst:mutbytes width cy rv bu gu gv offset round bpp
+  if bpp == 4
+    if round == 0
+      expand WriteDirectRows(4, 0)
+    else
+      expand WriteDirectRows(4, 1)
+  else
+    if round == 0
+      expand WriteDirectRows(3, 0)
+    else
+      expand WriteDirectRows(3, 1)
+
+fn sws_direct_rgb yplane uplane vplane:bytes edit dst:mutbytes layout kind sub w h y0 u0 v0 d0 ys us vs ds cy rv bu gu gv offset bpp
+  cw = (w + 1) >> 1
+  row_bytes = w * bpp
+  round = kind == 1
+  for row in 0..h
+    chr_row = if sub == 0 then row >> 1 else row
+    yr = row * ys + y0
+    ur = chr_row * us + u0
+    vr = chr_row * vs + v0
+    dr = row * ds + d0
+    if layout & 1
+      invoke direct_rgb_row yplane[yr,w] vplane[vr,cw] uplane[ur,cw] dst[dr,row_bytes] w cy bu rv gv gu offset round bpp ?
+    else
+      invoke direct_rgb_row yplane[yr,w] uplane[ur,cw] vplane[vr,cw] dst[dr,row_bytes] w cy rv bu gu gv offset round bpp ?

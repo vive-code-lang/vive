@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+places base brands src:bytes
+places dst:mutbytes
+
+extern c unrepresentable_rate wire -> rate = ff_vive_qt_unrepresentable_rate
+
+# FFmpeg's compatible_brands metadata is a NUL-terminated string.
+private fn qt_sound_compatible brands -> found
+  at = 0
+  while at + 4 <= brands.len
+    if brands.u8[at] == 0 return 0
+    if brands.u32be[at] == 0x71742020 return 1
+    at += 1
+  return 0
+
+fn qt_sound_extent base brands isom stsd -> length
+  version = base.u16be[8]
+  if version != 1 && version != 2 return 28
+  if isom != 0 && stsd != 0
+    found = qt_sound_compatible(brands)?
+    if found == 0 return 28
+  if version == 1 return 44
+  return 64
+
+# A v2 sample rate is binary64. Use the target C conversion for out-of-range
+# values, whose result depends on FFmpeg's compiler and architecture.
+private fn qt_sound_rate wire -> rate
+  magnitude = wire & 0x7fffffffffffffff
+  exponent = magnitude >> 52
+  if exponent < 1023 return 0
+  if exponent >= 1054
+    result = unrepresentable_rate(wire)?
+    return result
+  whole = ((magnitude & 0xfffffffffffff) | 0x10000000000000) >> (1075 - exponent)
+  if wire >= 0x8000000000000000 return (0 -% whole) & 0xffffffff
+  return whole
+
+private fn qt_sound_wire_rate rate -> wire
+  if rate == 0 return 0
+  exponent = 63 - clz(rate)
+  mantissa = (rate << (52 - exponent)) & 0xfffffffffffff
+  return ((exponent + 1023) << 52) | mantissa
+
+fn qt_sound_read src length -> vendor cid rate channels depth flags samples bytes
+  id = src.u32le[12]
+  code = src.u16be[20]
+  if length == 64
+    hz = qt_sound_rate(src.u64be[32])?
+    return id, code, hz, src.u32be[40], src.u32be[48], src.u32be[52], src.u32be[60], src.u32be[56]
+  hz = src.u32be[24] >> 16
+  ch = src.u16be[16]
+  bits = src.u16be[18]
+  if length == 44 return id, code, hz, ch, bits, 0, src.u32be[28], src.u32be[36]
+  return id, code, hz, ch, bits, 0, 0, 0
+
+fn qt_sound_write dst tag timescale rate channels bits flags vbr frame block packet -> version entry used
+  if timescale > 65535 || channels == 0
+    dst.u64be[0] = 0x0002000000000000
+    dst.u64be[8] = 0x00030010fffe0000
+    dst.u32be[16] = 0x00010000
+    dst.u32be[20] = 72
+    wire = qt_sound_wire_rate(rate)?
+    dst.u64be[24] = wire
+    dst.u32be[32] = channels
+    dst.u32be[36] = 0x7f000000
+    dst.u32be[40] = bits
+    dst.u32be[44] = flags
+    dst.u32be[48] = block
+    dst.u32be[52] = packet
+    return 2, 0x6d63706c, 56
+  v = if bits > 16 || vbr != 0 then 1 else 0
+  dst.u64be[0] = v << 48
+  dst.u16be[8] = channels
+  dst.u16be[10] = if bits == 8 then 8 else 16
+  dst.u16be[12] = if vbr == 0 then 0 else 65534
+  dst.u16be[14] = 0
+  hz = if tag == 0x666d6169 then 0 else rate
+  dst.u32be[16] = hz << 16
+  if v == 0 return 0, tag, 20
+  dst.u32be[20] = if bits > 16 then 1 else frame
+  dst.u32be[24] = block / channels
+  dst.u32be[28] = block
+  dst.u32be[32] = 2
+  return 1, tag, 36

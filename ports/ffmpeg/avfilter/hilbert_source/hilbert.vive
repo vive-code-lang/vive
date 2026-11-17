@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Hilbert impulse response after Paul B Mahol's FFmpeg hilbert filter.
+import ../fir_sources/window.vive
+import ../../../../core/std/int_float.vive
+places: word
+
+extern c hilbert_cos bits -> value = vfir_cos32
+
+fn hilbert_odd taps
+  guard taps & 1
+
+# Window first, then apply (1-cos(pi*k))/(pi*k) on the odd taps.
+# FFmpeg rounds pi*k to binary32 before evaluating the cosine.
+fn hilbert_impulse dst:mutbytes kind big
+  let overlap, angle pi:f64, phase cosine gain tap one:f32
+  invoke fir_window dst kind big overlap ?
+  count = dst.len >> 2
+  half = count >> 1
+  fp.from_bits pi 0x400921fb54442d18
+  fp.from_bits one 0x3f800000 ?
+  for i in 0..count
+    at = i <<% 2
+    k = i -% half
+    if k & 1
+      invoke i64_to_f64 k angle ?
+      angle *= pi
+      fp.convert phase angle
+      raw = phase.bits
+      bits = hilbert_cos(raw)?
+      fp.from_bits cosine bits ?
+      gain = one - cosine
+      gain /= phase
+      bits = dst.u32(big)[at]
+      fp.from_bits tap bits ?
+      tap *= gain
+      dst.u32(big)[at] = tap.bits
+      drop angle
+    else
+      dst.u32(big)[at] = 0

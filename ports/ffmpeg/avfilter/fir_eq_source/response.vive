@@ -1,0 +1,241 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg afireqsrc, Copyright (c) 2020 Paul B Mahol.
+places: word
+arithmetic wrapping
+
+extern c exp10 bits -> value = vfe_exp10
+extern c log_value bits -> value = vfe_log
+extern c exp_value bits -> value = vfe_exp
+extern c trig_pair angle -> cosine sine = vfe_trig
+extern c forward_plan host size -> status = vfe_forward_plan
+extern c noescape transform edit work:mutbytes, host aligned inverse = vfe_transform
+
+private ambient from_count f32.from_u32
+private ambient le f32.le
+private ambient lower f32.lt
+private ambient positive f32.gt
+private ambient near_nyquist f32.native_expr select(x0 > x1, x1, x0) / x2
+private ambient linear_gain f32.native_expr (x0 * x1 + x2 * x3) / x4
+private ambient adjacent_slope f32.native_expr x0 * (x1 - x2) / (x3 - x4)
+private ambient blend_weight f32.native_expr fabs(x0) + fabs(x1)
+private ambient blend_slope f32.native_expr (fabs(x0) * x1 + fabs(x1) * x0) / x2
+private ambient quadratic f32.native_expr bits(0x40400000) * x0 - x1 - bits(0x40000000) * x2 - bits(0x40400000) * x3
+private ambient polynomial f32.native_expr x0 * x1 + x2 * x3 + x4 * x5 + x6
+
+private fn at data:bytes index big -> x:f32
+  bits = data.u32(big)[index << 2]?
+  fp.from_bits x bits ?
+
+fn fir_eq_bands edit freq gain:mutbytes count rate size big -> factor
+  let hz half nyquist last width step:f32
+  invoke from_count rate hz ?
+  invoke from_count size width ?
+  fp.from_bits half 0x3f000000 ?
+  nyquist = hz * half
+  end = count << 2
+  prev = end - 4
+  freq.u32(big)[end] = nyquist.bits
+  gain.u32(big)[end] = gain.u32(big)[prev]
+  bits = freq.u32(big)[prev]?
+  fp.from_bits last bits ?
+  invoke near_nyquist nyquist last width step ?
+  factor = step.bits
+
+private fn linear x lo hi g0 g1:f32 -> value:f32
+  let d d0 d1:f32
+  d0 = x - lo
+  d1 = hi - x
+  if !(d0.bits & 0x7fffffff) return g0
+  if !(d1.bits & 0x7fffffff) return g1
+  d = hi - lo
+  invoke linear_gain d0 g1 d1 g0 d value ?
+
+private fn blend m0 m1:f32 -> value:f32
+  let valid, total zero:f32
+  fp.from_bits zero 0 ?
+  invoke blend_weight m0 m1 total ?
+  invoke positive total zero valid ?
+  if !valid return zero
+  invoke blend_slope m0 m1 total value ?
+
+private fn cubic freq gain:bytes j bins big, x lo hi g0 g1:f32 -> value:f32
+  let left, unit m0 m1 m2 point gain_at x1 x2 x3 a b c tangent:f32
+  invoke le x lo left ?
+  if left return g0
+  unit = hi - lo
+  m1 = g1 - g0
+  if j
+    prev = j - 1
+    invoke at freq prev big point ?
+    invoke at gain prev big gain_at ?
+    invoke adjacent_slope unit g0 gain_at lo point m0 ?
+    drop point, gain_at
+  else
+    fp.from_bits m0 0 ?
+  if j != bins - 1
+    next = j + 2
+    invoke at freq next big point ?
+    invoke at gain next big gain_at ?
+    invoke adjacent_slope unit gain_at g1 point hi m2 ?
+  else
+    fp.from_bits m2 0 ?
+  invoke blend m0 m1 c ?
+  invoke blend m1 m2 tangent ?
+  invoke quadratic g1 tangent c g0 b ?
+  a = g1 - b - c - g0
+  x1 = (x - lo) / unit
+  x2 = x1 * x1
+  x3 = x2 * x1
+  invoke polynomial a x3 b x2 c x1 g0 value ?
+
+private fn interpolate freq gain:bytes edit work:mutbytes count bins cubic_mode factor big
+  let found, step bin x lo hi g0 g1 y:f32
+  fp.from_bits step factor ?
+  for i in 0..bins
+    invoke from_count i bin ?
+    x = step * bin
+    j = 0
+    search:
+    if j == count
+      goto next_bin
+    next = j + 1
+    invoke at freq next big hi ?
+    invoke le x hi found ?
+    if !found
+      j += 1
+      drop hi, found
+      goto search
+    invoke at freq j big lo ?
+    invoke at gain j big g0 ?
+    invoke at gain next big g1 ?
+    if cubic_mode
+      invoke cubic freq gain j bins big x lo hi g0 g1 y ?
+    else
+      invoke linear x lo hi g0 g1 y ?
+    left = i << 3
+    right = ((bins << 1) - i - 1) << 3
+    work.u32(big)[left] = y.bits
+    work.u32(big)[left + 4] = 0
+    work.u32(big)[right] = y.bits
+    work.u32(big)[right + 4] = 0
+    drop lo, hi, found, g0, g1, y
+    next_bin:
+    drop bin, x
+
+private fn amplitude edit work:mutbytes size big
+  let x twenty:f32
+  fp.from_bits twenty 0x41a00000 ?
+  for i in 0..size
+    off = i << 3
+    bits = work.u32(big)[off]?
+    fp.from_bits x bits ?
+    x /= twenty
+    result = exp10(x.bits)?
+    work.u32(big)[off] = result
+    drop x
+
+private fn logarithm edit work:mutbytes size big
+  let low, x threshold:f32
+  # powf(10.f, -100.f / 20.f), rounded to binary32.
+  fp.from_bits threshold 0x3727c5ac ?
+  floor = log_value(threshold.bits)?
+  for i in 0..size
+    off = i << 3
+    bits = work.u32(big)[off]?
+    fp.from_bits x bits ?
+    invoke lower x threshold low ?
+    if low
+      work.u32(big)[off] = floor
+    else
+      result = log_value(bits)?
+      work.u32(big)[off] = result
+    drop x, low
+
+private fn normalize edit work:mutbytes size aligned big
+  let width x:f32
+  invoke from_count size width ?
+  for i in 0..(size << 1)
+    off = (aligned << 3) + (i << 2)
+    bits = work.u32(big)[off]?
+    fp.from_bits x bits ?
+    x /= width
+    work.u32(big)[off] = x.bits
+    drop x
+
+private fn fold_cepstrum edit work:mutbytes size aligned big
+  let lr li rr ri:f32
+  taps = size >> 1
+  for i in 1..taps
+    left = (aligned + i) << 3
+    right = (aligned + size - i) << 3
+    lr_bits = work.u32(big)[left]?
+    li_bits = work.u32(big)[left + 4]?
+    rr_bits = work.u32(big)[right]?
+    ri_bits = work.u32(big)[right + 4]?
+    fp.from_bits lr lr_bits ?
+    fp.from_bits li li_bits ?
+    fp.from_bits rr rr_bits ?
+    fp.from_bits ri ri_bits ?
+    lr += rr
+    li -= ri
+    work.u32(big)[left] = lr.bits
+    work.u32(big)[left + 4] = li.bits
+    work.u64(big)[right] = 0
+    drop lr, li, rr, ri
+  off = ((aligned + taps - 1) << 3) + 4
+  bits = work.u32(big)[off]?
+  work.u32(big)[off] = bits ^ 0x80000000
+
+private fn exponential edit work:mutbytes size big
+  let radius re im:f32
+  for i in 0..size
+    off = i << 3
+    real = work.u32(big)[off]?
+    imag = work.u32(big)[off + 4]?
+    bits = exp_value(real)?
+    trig_pair imag cosine sine ?
+    fp.from_bits radius bits ?
+    fp.from_bits re cosine ?
+    fp.from_bits im sine ?
+    re *= radius
+    im *= radius
+    work.u32(big)[off] = re.bits
+    work.u32(big)[off + 4] = im.bits
+    drop radius, re, im, cosine, sine
+
+# Linear phase places the inverse transform symmetrically about floor(taps/2).
+# Minimum phase takes the first half of the causal impulse response.
+private fn output work:bytes edit taps:mutbytes size aligned minimum big
+  let width x:f32
+  invoke from_count size width ?
+  count = taps.len >> 2
+  middle = count >> 1
+  end = if minimum then count else middle
+  for i in 0..end
+    off = (aligned + i) << 3
+    bits = work.u32(big)[off]?
+    fp.from_bits x bits ?
+    x /= width
+    if minimum
+      taps.u32(big)[i << 2] = x.bits
+    else
+      taps.u32(big)[(middle - i) << 2] = x.bits
+      taps.u32(big)[(middle + i) << 2] = x.bits
+    drop x
+
+fn fir_eq_response freq gain:bytes edit work taps:mutbytes host count interp minimum size aligned factor big -> status
+  bins = size >> 1
+  invoke interpolate freq gain work count bins interp factor big ?
+  invoke amplitude work size big ?
+  if minimum
+    ret = forward_plan(host, size)?
+    if ret >> 63 return ret
+    invoke logarithm work size big ?
+    invoke transform work host aligned 1 ?
+    invoke normalize work size aligned big ?
+    invoke fold_cepstrum work size aligned big ?
+    invoke transform work host aligned 0 ?
+    invoke exponential work size big ?
+  invoke transform work host aligned 1 ?
+  invoke output work taps size aligned minimum big ?
+  return 0

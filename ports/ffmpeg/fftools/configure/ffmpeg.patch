@@ -1,0 +1,129 @@
+--- a/fftools/ffmpeg_opt.c
++++ b/fftools/ffmpeg_opt.c
+@@ -1442,121 +1442,14 @@
+     [GROUP_DECODER] = { "loopback decoder", "dec", OPT_DECODER },
+ };
+ 
+-static int open_files(OptionGroupList *l, const char *inout, Scheduler *sch,
+-                      int (*open_file)(const OptionsContext*, const char*,
+-                                       Scheduler*))
+-{
+-    int i, ret;
+-
+-    for (i = 0; i < l->nb_groups; i++) {
+-        OptionGroup *g = &l->groups[i];
+-        OptionsContext o;
+-
+-        init_options(&o);
+-        o.g = g;
+-
+-        ret = parse_optgroup(&o, g, options);
+-        if (ret < 0) {
+-            av_log(NULL, AV_LOG_ERROR, "Error parsing options for %s file "
+-                   "%s.\n", inout, g->arg);
+-            uninit_options(&o);
+-            return ret;
+-        }
+-
+-        av_log(NULL, AV_LOG_DEBUG, "Opening an %s file: %s.\n", inout, g->arg);
+-        ret = open_file(&o, g->arg, sch);
+-        uninit_options(&o);
+-        if (ret < 0) {
+-            av_log(NULL, AV_LOG_ERROR, "Error opening %s file %s.\n",
+-                   inout, g->arg);
+-            return ret;
+-        }
+-        av_log(NULL, AV_LOG_DEBUG, "Successfully opened the file.\n");
+-    }
+-
+-    return 0;
+-}
++#include "ffmpeg_configure_service.h"
+ 
+ int ffmpeg_parse_options(int argc, char **argv, Scheduler *sch)
+ {
+-    GlobalOptionsContext go = { .sch = sch };
+-    OptionParseContext octx;
+-    const char *errmsg = NULL;
+-    int ret;
+-
+-    memset(&octx, 0, sizeof(octx));
+-
+-    /* split the commandline into an internal representation */
+-    ret = split_commandline(&octx, argc, argv, options, groups,
+-                            FF_ARRAY_ELEMS(groups));
+-    if (ret < 0) {
+-        errmsg = "splitting the argument list";
+-        goto fail;
+-    }
+-
+-    /* apply global options */
+-    ret = parse_optgroup(&go, &octx.global_opts, options);
+-    if (ret < 0) {
+-        errmsg = "parsing global options";
+-        goto fail;
+-    }
+-
+-    /* configure terminal and setup signal handlers */
+-    term_init();
+-
+-    /* create complex filtergraphs */
+-    for (int i = 0; i < go.nb_filtergraphs; i++) {
+-        ret = fg_create(NULL, &go.filtergraphs[i], sch, NULL);
+-        go.filtergraphs[i] = NULL;
+-        if (ret < 0)
+-            goto fail;
+-    }
+-
+-    /* open input files */
+-    ret = open_files(&octx.groups[GROUP_INFILE], "input", sch, ifile_open);
+-    if (ret < 0) {
+-        errmsg = "opening input files";
+-        goto fail;
+-    }
+-
+-    /* open output files */
+-    ret = open_files(&octx.groups[GROUP_OUTFILE], "output", sch, of_open);
+-    if (ret < 0) {
+-        errmsg = "opening output files";
+-        goto fail;
+-    }
+-
+-    /* create loopback decoders */
+-    ret = open_files(&octx.groups[GROUP_DECODER], "decoder", sch, dec_create);
+-    if (ret < 0) {
+-        errmsg = "creating loopback decoders";
+-        goto fail;
+-    }
+-
+-    // bind unbound filtegraph inputs/outputs and check consistency
+-    ret = fg_finalise_bindings();
+-    if (ret < 0) {
+-        errmsg = "binding filtergraph inputs/outputs";
+-        goto fail;
+-    }
+-
+-    correct_input_start_times();
+-
+-    ret = apply_sync_offsets();
+-    if (ret < 0)
+-        goto fail;
+-
+-fail:
+-    for (int i = 0; i < go.nb_filtergraphs; i++)
+-        av_freep(&go.filtergraphs[i]);
+-    av_freep(&go.filtergraphs);
+-
+-    uninit_parse_context(&octx);
+-    if (ret < 0 && ret != AVERROR_EXIT) {
+-        av_log(NULL, AV_LOG_FATAL, "Error %s: %s\n",
+-               errmsg ? errmsg : "", av_err2str(ret));
+-    }
+-    return ret;
++    FFViveConfiguration job = {.argc = argc, .argv = argv, .global.sch = sch};
++    uint64_t result;
++    return vive_ffmpeg_configure((uintptr_t)&job, (uint64_t)(int64_t)AVERROR_EXIT, &result)
++           ? (int)result : AVERROR_BUG;
+ }
+ 
+ static int opt_progress(void *optctx, const char *opt, const char *arg)

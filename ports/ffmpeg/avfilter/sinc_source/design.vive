@@ -1,0 +1,245 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg asrc_sinc.c, (c) 2008-2009 Rob Sykes and (c) 2017 Paul B Mahol.
+import ../../../../core/std/native/float_to_int.vive
+
+places: word
+arithmetic wrapping
+
+private ambient widen f64.from_f32
+private ambient narrow f32.from_f64
+private ambient signed_float f32.from_i32
+private ambient truncate f32.trunc_i32
+private ambient kaiser_cubic f32.native_expr ((x0 * x1 + x2) * x1 + x3) * x1 + x4
+private ambient interpolate f32.native_expr x0 + (x1 - x0) * (x2 - x3)
+private ambient low_beta f32.native_expr bits(0x3f158c2a) * x0 + bits(0x3da1815a) * x1
+private ambient high_order f64.native_expr ((bits(0x3f48ab3ea0000000) - bits(0x3ef08b349c54e2ee) * x0) * x0 + bits(0x3fe3fe6120000000)) * x0 + bits(0x3fafad4be0000000)
+private ambient low_order f64.native_expr x0 / bits(0x402cb6d30de3cc51)
+private ambient align_half f32.native_expr x0 * x1 + bits(0x3f000000)
+private ambient offset_half f32.native_expr x0 - bits(0x3f000000) * x1
+private ambient window_argument f32.native_expr bits(0x3f800000) - x0 * x0
+private ambient angle f64.native_expr x0 * bits(0x400921fb54442d18)
+
+extern c log_bits bits -> value = vsinc_logf
+extern c power_bits a b -> value = vsinc_powf
+extern c ceil_bits bits -> value = vsinc_ceilf
+extern c sin_bits bits -> value = vsinc_sinf
+extern c sqrt_bits bits -> value = vsinc_sqrtf
+extern c bessel_bits bits -> value = vsinc_bessel
+
+# Four coefficients per log2 transition band. The last coefficient in each
+# row includes the small empirical correction from the original design.
+private table curves u32
+  0xb03a80e4 0x372c9051 0x3ddebb42 0xbf65d89d
+  0xb03d9b8d 0x372c5fe9 0x3ddebd90 0xbf65c052
+  0xb0898867 0x372cd21d 0x3ddec19a 0xbf65d58d
+  0xafc8e826 0x372e96c3 0x3ddea290 0xbf644b79
+  0x320b46e9 0x36ea504c 0x3ddf841c 0xbf66f6e5
+  0x32238b84 0x36f407d4 0x3ddf3ef5 0xbf639a8a
+  0xb1c1560a 0x37612e73 0x3dde00c4 0xbf5b468c
+  0xb3d6045e 0x3854cccf 0x3dd530a7 0xbf2ea9c2
+  0x342c50a0 0xb875a348 0x3df2e474 0xbf9fc654
+  0xb422588d 0x38857147 0x3dda091e 0xbf4ec33b
+end
+
+private fn curve row, att:f32 -> value:f32
+  index = row
+  if index >> 63
+    index = 0
+  if index > 9
+    index = 9
+  index <<= 2
+  let a b c d:f32
+  static for (entry, offset) in [(a, 0), (b, 1), (c, 2), (d, 3)]
+    raw = curves[index + offset]
+    fp.from_bits entry raw ?
+  invoke kaiser_cubic a att b c d value ?
+
+private fn kaiser att cutoff width:f32 -> value:f32
+  let row, half scale ratio realm lower upper whole:f32
+  if att.bits >= 0x42700000
+    fp.from_bits half 0x3f000000 ?
+    fp.from_bits scale 0x3a03126f ?
+    ratio = width * half / cutoff / scale
+    log = log_bits(ratio.bits)?
+    fp.from_bits realm log ?
+    fp.from_bits scale 0x3f317218 ?
+    realm /= scale
+    # A subnormal cutoff can make the transition ratio infinite.
+    invoke native_f32_trunc_i32 realm row ?
+    invoke signed_float row whole ?
+    invoke curve row att lower ?
+    next = row + 1
+    invoke curve next att upper ?
+    invoke interpolate lower upper realm whole value ?
+    return
+  if att.bits > 0x42480000
+    fp.from_bits lower 0x410b3333 ?
+    fp.from_bits scale 0x3de1b08a ?
+    value = scale * (att - lower)
+    return
+  fp.from_bits lower 0x41a7ae14 ?
+  ratio = att - lower
+  power = power_bits(ratio.bits, 0x3ecccccd)?
+  fp.from_bits upper power ?
+  invoke low_beta upper ratio value ?
+
+# The high-pass design is evaluated first and passes its beta to the low-pass
+# design. Explicit tap counts bypass automatic sizing and passband rounding.
+fn sinc_plan rate freq transition requested attenuation beta rounded -> cutoff effective taps invalid
+  let nyquist frequency half width att b shape value one lanes:f32
+  let nearest length, wide order:f64
+  fp.of_word nyquist rate
+  fp.from_bits half 0x3f000000 ?
+  nyquist *= half
+  frequency_bits = freq & 0x7fffffff
+  if frequency_bits >= nyquist.bits return 0, beta, 0, 1
+  fp.from_bits frequency frequency_bits ?
+  frequency /= nyquist
+  fc = frequency.bits
+  if !fc || fc >= 0x3f800000 return fc, beta, 0, 0
+  fp.from_bits att attenuation ?
+  fp.from_bits b beta ?
+  fp.from_bits one 0x3f800000 ?
+  if transition & 0x7fffffff
+    fp.from_bits width transition ?
+    width /= nyquist
+  else
+    fp.from_bits width 0x3d4ccccd ?
+  width *= half
+  if beta >> 31 && (beta & 0x7fffffff)
+    b = kaiser(att, frequency, width)?
+  if requested return fc, b.bits, requested | 1, 0
+  let count
+  if attenuation < 0x42700000
+    fp.from_bits value 0x40fe6666 ?
+    value = att - value
+    invoke widen value wide ?
+    invoke low_order wide order ?
+  else
+    invoke widen b wide ?
+    invoke high_order wide order ?
+  invoke narrow order shape ?
+  value = shape / width + one
+  ceiled = ceil_bits(value.bits)?
+  fp.from_bits shape ceiled ?
+  invoke native_f32_trunc_i32 shape count ?
+  if count >> 63 || count < 11
+    count = 11
+  if count > 32767
+    count = 32767
+  if rounded
+    half_length = count >> 1
+    fp.of_word lanes half_length
+    drop shape
+    invoke align_half lanes frequency shape ?
+    invoke truncate shape nearest ?
+    fp.of_word lanes nearest
+    value = lanes / frequency + half
+    invoke truncate value length ?
+    count = 1 + (length << 1)
+  return fc, b.bits, count | 1, 0
+
+private fn i0 x:f32 -> result:f64
+  let wide:f64
+  invoke widen x wide ?
+  bits = bessel_bits(wide.bits)?
+  fp.from_bits result bits
+
+fn sinc_taps edit dst:mutbytes cutoff beta big
+  count = dst.len >> 2
+  if !count return
+  m = count - 1
+  let fc b fm half one mult span pos z x y arg tap weight:f32
+  let one64 normalizer norm d angle64 win rawtap product result:f64
+  fp.from_bits fc cutoff ?
+  fp.from_bits b beta ?
+  fp.from_bits half 0x3f000000 ?
+  fp.from_bits one 0x3f800000 ?
+  fp.from_bits one64 0x3ff0000000000000
+  fp.of_word fm m
+  normalizer = i0(b)?
+  norm = one64 / normalizer
+  invoke narrow norm mult ?
+  drop norm
+  invoke widen mult norm ?
+  span = one / (half * fm)
+  for i in 0..((m >> 1) + 1)
+    fp.of_word pos i
+    invoke offset_half pos fm z ?
+    invoke widen z d ?
+    invoke angle d angle64 ?
+    invoke narrow angle64 x ?
+    y = z * span
+    tap = fc
+    if x.bits & 0x7fffffff
+      arg = fc * x
+      sine = sin_bits(arg.bits)?
+      fp.from_bits tap sine ?
+      tap /= x
+      drop arg
+    invoke window_argument y arg ?
+    root = sqrt_bits(arg.bits)?
+    fp.from_bits weight root ?
+    weight *= b
+    win = i0(weight)?
+    invoke widen tap rawtap ?
+    product = win * norm
+    result = rawtap * product
+    drop weight
+    invoke narrow result weight ?
+    dst.u32(big)[i << 2] = weight.bits
+    dst.u32(big)[(m - i) << 2] = weight.bits
+    drop z, x, arg, d, angle64, rawtap, weight
+
+private fn invert edit data:mutbytes big
+  count = data.len >> 2
+  if !count return
+  for i in 0..count
+    at = i << 2
+    raw = data.u32(big)[at]
+    data.u32(big)[at] = raw ^ 0x80000000
+  center = ((count - 1) >> 1) << 2
+  let x one:f32
+  raw = data.u32(big)[center]
+  fp.from_bits x raw ?
+  fp.from_bits one 0x3f800000 ?
+  x += one
+  data.u32(big)[center] = x.bits
+
+# Add the shorter prototype into the center of the longer prototype.
+private fn combine edit longer:mutbytes shorter:bytes reject big
+  offset = (longer.len - shorter.len) >> 1
+  for i in 0..(shorter.len >> 2)
+    let a b:f32
+    at = i << 2
+    raw = longer.u32(big)[at + offset]
+    fp.from_bits a raw ?
+    raw = shorter.u32(big)[at]
+    fp.from_bits b raw ?
+    a += b
+    longer.u32(big)[at + offset] = a.bits
+    drop a, b
+  if reject
+    invoke invert longer big ?
+
+fn sinc_combine edit hp lp:mutbytes high low big -> which
+  invoke invert hp big ?
+  select_low = lp.len > hp.len
+  if !hp.len || !lp.len return select_low
+  reject = (high & 0x7fffffff) < (low & 0x7fffffff)
+  if select_low
+    invoke combine lp hp reject big ?
+  else
+    invoke combine hp lp reject big ?
+  return select_low
+
+# av_log2(0) is zero. FFmpeg pads every source to the next power of two,
+# including the degenerate, two-zero-sample source with both cutoffs off.
+fn sinc_sizes count degrees -> padded work reverse
+  shift = 1
+  if count
+    shift = 64 - clz(count)
+  padded = 1 << shift
+  phase = degrees & 0x7fffffff
+  work = if phase == 0x42480000 then 0 else 16 << shift
+  reverse = phase > 0x42480000

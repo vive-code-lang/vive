@@ -2,30 +2,17 @@
 import argparse
 import filecmp
 from pathlib import Path
-import shlex
 import subprocess
 import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
-from upstream.avclient import client_link
+from upstream.avcodec_client import compile_client
 
 
 def observe(build, directory):
     directory.mkdir(parents=True, exist_ok=True)
-    client = directory / "client"
-    if (build / "ffprobe").exists():
-        command = client_link(build)
-        command[command.index("ffprobe_g")] = str(client)
-    else:
-        # A reduced avcodec-only build needs just the platform flags FFmpeg selected.
-        config = dict(line.split("=", 1) for line in (build / "ffbuild/config.mak").read_text().splitlines()
-                      if "=" in line and not line.startswith("#"))
-        command = [config["CC"], "-o", str(client), "libavcodec/libavcodec.a", "libavutil/libavutil.a"]
-        for flags in ("LDFLAGS", "EXTRALIBS-avcodec", "EXTRALIBS-avutil"):
-            command.extend(shlex.split(config[flags]))
-    command[1:1] = ["-O2", "-UNDEBUG", "-I.", "-Isrc", str(HERE / "client.c")]
-    subprocess.run(command, cwd=build, check=True)
+    client = compile_client(build, HERE / "client.c", directory / "client", flags=("-O2", "-UNDEBUG"))
     with (directory / "trace").open("wb") as trace:
         subprocess.run([client, directory / "packets"], stdout=trace, check=True)
 

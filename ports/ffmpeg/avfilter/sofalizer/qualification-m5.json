@@ -1,0 +1,18 @@
+{
+  "cpu": "Apple M5 Max",
+  "ffmpeg": "8.1.1",
+  "libmysofa": "33974839677da7044ef5a70be7ad5550735aae6e",
+  "stock_and_selected_build_exit": 0,
+  "registered_comparison_exit": 0,
+  "identical_outputs": 21,
+  "matching_framecrc_records": 90,
+  "matching_refusals": 3,
+  "stock_checked_root_imports": 0,
+  "selected_checked_root_imports": 8,
+  "datasets": [
+    "share/MIT_KEMAR_normal_pinna.sofa",
+    "tests/CIPIC_subject_003_hrir_final.sofa",
+    "tests/CIPIC_subject_003_hrir_final_itdInDelayField.sofa"
+  ],
+  "coverage": "Both processing modes on normal-pinna KEMAR and CIPIC Subject 003. The separate-delay variant has a time-domain silent-prefix comparison. Includes packed and planar, sample-block boundaries, stereo and multichannel input, speaker position overrides, gain, rotation, interpolation, normalization, minimum phase and clipping reports."
+}

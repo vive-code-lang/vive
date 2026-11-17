@@ -1,0 +1,172 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../png_encode.vive
+import ../../../../core/std/byte_copy.vive
+import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/ieee_bits.vive
+
+places: word
+arithmetic wrapping
+namespace png_writer
+
+fn start dst:mutbytes -> written
+  dst.u64be[0] = 0x89504e470d0a1a0a
+  return 8
+
+fn end_image dst:mutbytes -> written
+  invoke png_encode_chunk dst 0x49454e44 0 written ?
+
+fn header dst:mutbytes w h depth color adam dpm num den stereo -> written
+  let bytes
+  write dst[8] u32be(w, h) u8(depth, color, 0, 0, adam)
+  invoke png_encode_chunk dst 0x49484452 13 bytes ?
+  if dpm
+    x, y, units = dpm, dpm, 1
+  else
+    x, y, units = num & 0xffffffff, den & 0xffffffff, 0
+  write dst[33] u32be(x,y) u8(units)
+  drop(bytes)
+  invoke png_encode_chunk dst[25,21] 0x70485973 9 bytes ?
+  if stereo >= 2 return 46
+  dst[54] = stereo
+  drop(bytes)
+  invoke png_encode_chunk dst[46,13] 0x73544552 1 bytes ?
+  return 59
+
+fn payload src:bytes dst:mutbytes tag -> written
+  let copied
+  n = src.len
+  invoke byte_copy_bulk src dst[8,n] copied ?
+  invoke png_encode_chunk dst tag n written ?
+
+fn icc_name name:bytes dst:mutbytes -> compressed_start
+  let copied
+  n = min(79, name.len)
+  invoke byte_copy_bulk name[0,n] dst[8,n] copied ?
+  dst.u16be[8+n] = 0
+  return n+10
+
+fn colors dst:mutbytes primary trc limited icc -> written
+  if primary == 1
+    if trc == 13
+      dst[8] = 1
+      invoke png_encode_chunk dst 0x73524742 1 written ?
+      return
+  if trc == 2 return 0
+  if icc return 0
+  write dst[8] u8(primary & 255, trc & 255, 0, limited ^ 1)
+  invoke png_encode_chunk dst 0x63494350 4 written ?
+
+fn light dst:mutbytes maximum average -> written
+  write dst[8] u32be(maximum*10000 & 0xffffffff, average*10000 & 0xffffffff)
+  invoke png_encode_chunk dst 0x634c4c49 8 written ?
+
+private fn scaled pairs:bytes i scale little -> value
+  let numerator denominator quotient multiplier product rounded:f64
+  at = i << 3
+  a = if little then pairs.u32le[at] else pairs.u32be[at]
+  b = if little then pairs.u32le[at+4] else pairs.u32be[at+4]
+  sext signed_num a 32
+  sext signed_den b 32
+  numerator = ambient_f64_from_i32(signed_num)?
+  denominator = ambient_f64_from_i32(signed_den)?
+  quotient = ambient_f64_div(numerator, denominator)?
+  multiplier = ambient_f64_from_u32(scale)?
+  product = ambient_f64_mul(quotient, multiplier)?
+  rounded = ambient_f64_rint(product)?
+  value = ambient_f64_trunc_i64(rounded)?
+
+# pngenc writes successive primary pairs two bytes apart. The last four
+# untouched bytes of that region still hold the pHYs unit, IHDR color type,
+# compression and filter fields from the shared header buffer.
+fn mastering pairs:bytes dst:mutbytes little dpm color -> written
+  i = 0
+  repeat
+    x = scaled(pairs,2*i,50000,little)?
+    y = scaled(pairs,2*i+1,50000,little)?
+    dst.u16be[8+i*2] = x & 65535
+    dst.u16be[10+i*2] = y & 65535
+    drop x, y
+    i += 1
+  until i >= 3
+  units = dpm != 0
+  write dst[16] u8(units, color, 0, 0)
+  i = 6
+  repeat
+    q = scaled(pairs,i,50000,little)?
+    dst.u16be[8+i*2] = q & 65535
+    drop(q)
+    i += 1
+  until i >= 8
+  repeat
+    q = scaled(pairs,i,10000,little)?
+    dst.u32be[24+(i-8)*4] = q & 0xffffffff
+    drop(q)
+    i += 1
+  until i >= 10
+  invoke png_encode_chunk dst 0x6d444356 24 written ?
+
+fn primaries pairs:bytes dst:mutbytes little -> written
+  i = 0
+  repeat
+    q = scaled(pairs,i,100000,little)?
+    dst.u32be[8+i*4] = q & 0xffffffff
+    drop(q)
+    i += 1
+  until i >= 8
+  invoke png_encode_chunk dst 0x6348524d 32 written ?
+
+fn gamma dst:mutbytes bits -> written
+  let exponent unit reciprocal scale intensity rounded:f64
+  below = f64_bits_ge(0x3eb0c6f7a0b5ed8d, bits)?
+  if below return 0
+  fp.from_bits exponent bits
+  unit = ambient_f64_from_u32(1)?
+  scale = ambient_f64_from_u32(100000)?
+  reciprocal = ambient_f64_div(unit, exponent)?
+  intensity = ambient_f64_mul(reciprocal, scale)?
+  rounded = ambient_f64_rint(intensity)?
+  value = ambient_f64_trunc_i64(rounded)?
+  dst.u32be[8] = value & 0xffffffff
+  invoke png_encode_chunk dst 0x67414d41 4 written ?
+
+fn significant dst:mutbytes bits depth color -> written
+  if !bits return 0
+  limit, channels = depth, 1
+  if (color & 1) != 0
+    limit, channels = 8, 3
+  else
+    if (color & 3) == 2
+      channels = 3
+    if (color & 4) != 0
+      channels += 1
+  if bits >= limit return 0
+  i = 0
+  repeat
+    dst[8+i] = bits
+    i += 1
+  until i >= channels
+  invoke png_encode_chunk dst 0x73424954 channels written ?
+
+fn palette src:bytes dst:mutbytes little -> written
+  let n
+  trans, i = 0, 0
+  repeat
+    at = i << 2
+    argb = if little then src.u32le[at] else src.u32be[at]
+    dst.u24be[8+3*i] = argb & 0xffffff
+    if (argb >> 24) != 255
+      trans = 1
+    i += 1
+  until i >= 256
+  invoke png_encode_chunk dst 0x504c5445 768 n ?
+  if !trans return n
+  i = 0
+  repeat
+    at = i << 2
+    argb = if little then src.u32le[at] else src.u32be[at]
+    dst[788+i] = argb >> 24
+    i += 1
+  until i >= 256
+  drop(n)
+  invoke png_encode_chunk dst[780,268] 0x74524e53 256 n ?
+  return 1048

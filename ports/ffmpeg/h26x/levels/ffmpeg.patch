@@ -1,0 +1,61 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-levels  enable Surface AVC and HEVC level selection [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_levels
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_levels && { require libvive_levels vive_h26x_levels.h "" -lvive_levels;
++    avcodec_extralibs="$avcodec_extralibs libvive_levels_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/h264_levels.c
++++ b/libavcodec/h264_levels.c
+@@ -17,4 +17,5 @@
+  */
+ 
++#include "config.h"
+ #include <stddef.h>
+ #include "libavutil/macros.h"
+@@ -49,4 +50,7 @@
+ };
+ 
++#if CONFIG_LIBVIVE_LEVELS
++#include <avc_levels_adapter.h>
++#else
+ // H.264 table A-2 plus values from A-1.
+ static const struct {
+@@ -122,2 +126,3 @@
+     return NULL;
+ }
++#endif
+--- a/libavcodec/h265_profile_level.c
++++ b/libavcodec/h265_profile_level.c
+@@ -17,4 +17,5 @@
+  */
+ 
++#include "config.h"
+ #include "h265_profile_level.h"
+ 
+@@ -121,4 +122,7 @@
+ 
+ 
++#if CONFIG_LIBVIVE_LEVELS
++#include <hevc_levels_adapter.h>
++#else
+ const H265ProfileDescriptor *ff_h265_get_profile(const H265RawProfileTierLevel *ptl)
+ {
+@@ -246,2 +250,3 @@
+     return NULL;
+ }
++#endif

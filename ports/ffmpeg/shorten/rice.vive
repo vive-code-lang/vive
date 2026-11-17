@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's Shorten Rice reader fills a 32-bit MSB window from the padded
+# allocation. Values can depend on that padding, but the cursor is clamped
+# to at most eight bits past the logical end of stream.
+places: word
+places src:bytes
+arithmetic wrapping
+
+private fn shn_cache src pos -> cache
+  return (src.u32be[pos >> 3] << (pos & 7)) & 0xffffffff
+
+private fn shn_zeros cache -> count
+  clz leading cache
+  return leading - 32
+
+fn shn_ur src edit pos, limit width -> value
+  guard width <= 31, limit < 2147483135
+  cap = limit + 8
+  guard pos <= cap
+  cache = shn_cache(src, pos)?
+  zeros = shn_zeros(cache)?
+  if zeros + width <= 24
+    length = zeros + width + 1
+    pos = min(pos + length, cap)
+    suffix = (cache >> (32 - length)) & ((1 << width) - 1)
+    return ((zeros << width) | suffix) & 0xffffffff
+
+  prefix = 0
+  while zeros >= 25
+    if pos >= limit return 0xffffffff
+    pos = min(pos + 25, cap)
+    prefix += 25
+    cache = shn_cache(src, pos)?
+    zeros = shn_zeros(cache)?
+  prefix += zeros
+  pos = min(pos + zeros + 1, cap)
+  cache = shn_cache(src, pos)?
+  remaining = width
+  high = 0
+  if width > 24
+    remaining -= 16
+    high = (cache >> 16) << remaining
+    pos = min(pos + 16, cap)
+    cache = shn_cache(src, pos)?
+  suffix = high | (cache >> (32 - remaining))
+  pos = min(pos + remaining, cap)
+  return ((prefix << width) + suffix) & 0xffffffff
+
+fn shn_uint src edit pos, limit version fallback -> value
+  width = fallback
+  if version
+    width = shn_ur(src, edit pos, limit, 2)?
+    if width > 31 return 0xbebbb1b7
+  return shn_ur(src, edit pos, limit, width)?
+
+fn shn_sr src edit pos, limit width -> sample
+  unsigned = shn_ur(src, edit pos, limit, width + 1)?
+  sar value unsigned 1 32
+  return (value ^ (0 - (unsigned & 1))) & 0xffffffff

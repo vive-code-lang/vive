@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Public FFmpeg 8.1.1 FFOutputFormat and AVOption metadata for Ogg variants.
+# Row fields are native/external audio and video defaults, public flags and
+# internal flags. Codec IDs follow the pinned libavcodec ABI.
+static for (role, name, title, mime, audio, external_audio, video, external_video, flags) in [
+  (ogg, "ogg", "Ogg", "application/ogg", 86028, 86021, 30, 30, 0x60000),
+  (oga, "oga", "Ogg Audio", "audio/ogg", 86028, 86028, 0, 0, 0x40000),
+  (ogv, "ogv", "Ogg Video", "video/ogg", 86028, 86021, 139, 30, 0x60000),
+  (spx, "spx", "Ogg Speex", "audio/ogg", 86051, 86051, 0, 0, 0x40000),
+  (opus, "opus", "Ogg Opus", "audio/ogg", 86076, 86076, 0, 0, 0x40000)
+]
+  table {role}_format u32
+    audio external_audio video external_video flags 2
+  end
+  table {role}_name u8
+    name
+  end
+  table {role}_title u8
+    title
+  end
+  table {role}_mime u8
+    mime
+  end
+
+table ogg_fallbacks u8
+  "ogv,spx,opus"
+end
+
+table ogg_class u8
+  "Ogg (audio/video/Speex/Opus) muxer"
+end
+
+# Options are exposed in ordinal order. Storage is the corresponding offset
+# in OGGContext. The integer option type, default, maximum and option flags
+# are numeric AVOption fields; all minima are zero.
+static for (key, name, description, field, ordinal, kind, default_value, maximum, flags) in [
+  (serial, "serial_offset", "serial number offset", "serial_offset", 0, 2, 0, 2147483647, 1),
+  (legacy, "oggpagesize", "Set preferred Ogg page size.", "pref_size", 1, 2, 0, 65025, 131073),
+  (pages, "pagesize", "preferred page size in bytes", "pref_size", 2, 2, 0, 65025, 131073),
+  (duration, "page_duration", "preferred page duration, in microseconds", "pref_duration", 3, 3, 1000000, 9223372036854775807, 1)
+]
+  table {key}_option u64
+    ordinal kind default_value maximum flags
+  end
+  table {key}_key u8
+    name
+  end
+  table {key}_description u8
+    description
+  end
+  table {key}_field u8
+    field
+  end

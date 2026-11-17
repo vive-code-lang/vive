@@ -1,0 +1,194 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffprobe.c. Fields borrow their public libavutil structures.
+import output.vive
+import sidedata_events.vive
+places: word
+arithmetic wrapping
+namespace ffprobe_side
+
+extern c hdr10_head data -> application_version num_windows = ff_vive_side_hdr10_head
+extern c hdr10_window data i -> window = ff_vive_side_hdr10_window
+extern c hdr10_corners data -> window_upper_left_corner_xn window_upper_left_corner_xd window_upper_left_corner_yn window_upper_left_corner_yd window_lower_right_corner_xn window_lower_right_corner_xd window_lower_right_corner_yn window_lower_right_corner_yd = ff_vive_side_hdr10_corners
+extern c hdr10_ellipse data -> center_of_ellipse_x center_of_ellipse_y rotation_angle semimajor_axis_internal_ellipse semimajor_axis_external_ellipse semiminor_axis_external_ellipse overlap_process_option = ff_vive_side_hdr10_ellipse
+extern c hdr10_target data -> targeted_system_display_maximum_luminancen targeted_system_display_maximum_luminanced = ff_vive_side_hdr10_target
+extern c hdr10_target_flag data -> has_target = ff_vive_side_hdr10_target_flag
+extern c hdr10_target_size data -> rows cols = ff_vive_side_hdr10_target_size
+extern c hdr10_target_peak data r c -> luminancen luminanced = ff_vive_side_hdr10_target_peak
+extern c hdr10_master_flag data -> has_master = ff_vive_side_hdr10_master_flag
+extern c hdr10_master_size data -> rows cols = ff_vive_side_hdr10_master_size
+extern c hdr10_master_peak data r c -> luminancen luminanced = ff_vive_side_hdr10_master_peak
+extern c hdr10_maxscl data j -> maximumn maximumd = ff_vive_side_hdr10_maxscl
+extern c hdr10_distribution data -> average_maxrgbn average_maxrgbd num_distribution_maxrgb_percentiles = ff_vive_side_hdr10_distribution
+extern c hdr10_percentile data j -> percent valuen valued = ff_vive_side_hdr10_percentile
+extern c hdr10_bright data -> fraction_bright_pixelsn fraction_bright_pixelsd = ff_vive_side_hdr10_bright
+extern c hdr10_mapping data -> tone_mapping_flag color_saturation_mapping_flag = ff_vive_side_hdr10_mapping
+extern c hdr10_knee data -> knee_point_xn knee_point_xd knee_point_yn knee_point_yd num_bezier_curve_anchors = ff_vive_side_hdr10_knee
+extern c hdr10_anchor data j -> anchorn anchord = ff_vive_side_hdr10_anchor
+extern c hdr10_weight data -> color_saturation_weightn color_saturation_weightd = ff_vive_side_hdr10_weight
+extern c vivid_head data -> system_start_code num_windows = ff_vive_side_vivid_head
+extern c vivid_window data i -> window = ff_vive_side_vivid_window
+extern c vivid_pixels data -> minimum_maxrgbn minimum_maxrgbd average_maxrgbn average_maxrgbd variance_maxrgbn variance_maxrgbd maximum_maxrgbn maximum_maxrgbd = ff_vive_side_vivid_pixels
+extern c vivid_tone_flag data -> tone_mapping_mode_flag = ff_vive_side_vivid_tone_flag
+extern c vivid_tone_count data -> tone_mapping_param_num = ff_vive_side_vivid_tone_count
+extern c vivid_tone data j -> tone = ff_vive_side_vivid_tone
+extern c vivid_base_flag data -> targeted_system_display_maximum_luminancen targeted_system_display_maximum_luminanced base_enable_flag = ff_vive_side_vivid_base_flag
+extern c vivid_base data -> base_param_m_pn base_param_m_pd base_param_m_mn base_param_m_md base_param_m_an base_param_m_ad base_param_m_bn base_param_m_bd base_param_m_nn base_param_m_nd = ff_vive_side_vivid_base
+extern c vivid_delta data -> base_param_k1 base_param_k2 base_param_k3 base_param_Delta_enable_mode base_param_Deltan base_param_Deltad = ff_vive_side_vivid_delta
+extern c vivid_spline_flag data -> enabled = ff_vive_side_vivid_spline_flag
+extern c vivid_spline_count data -> splines = ff_vive_side_vivid_spline_count
+extern c vivid_spline data k -> spline = ff_vive_side_vivid_spline
+extern c vivid_spline_mode data -> mode = ff_vive_side_vivid_spline_mode
+extern c vivid_spline_mb data -> mbn mbd = ff_vive_side_vivid_spline_mb
+extern c vivid_spline_terms data -> th_enablen th_enabled th_delta1n th_delta1d th_delta2n th_delta2d enable_strengthn enable_strengthd = ff_vive_side_vivid_spline_terms
+extern c vivid_sat_flag data -> color_saturation_mapping_flag = ff_vive_side_vivid_sat_flag
+extern c vivid_sat_count data -> color_saturation_num = ff_vive_side_vivid_sat_count
+extern c vivid_gain data j -> gainn gaind = ff_vive_side_vivid_gain
+
+fn hdr_plus out data
+  if !data return
+  application_version, num_windows = hdr10_head(data)?
+  static for (key, v) in [("application version\x00", application_version), ("num_windows\x00", num_windows)]
+    invoke ffprobe_field_integer(out, key, v) ?
+  i = 1
+  while i < num_windows
+    window = hdr10_window(data, i)?
+    window_upper_left_corner_xn, window_upper_left_corner_xd, window_upper_left_corner_yn, window_upper_left_corner_yd, window_lower_right_corner_xn, window_lower_right_corner_xd, window_lower_right_corner_yn, window_lower_right_corner_yd = hdr10_corners(window)?
+    static for (key, n, d) in [("window_upper_left_corner_x\x00", window_upper_left_corner_xn, window_upper_left_corner_xd), ("window_upper_left_corner_y\x00", window_upper_left_corner_yn, window_upper_left_corner_yd), ("window_lower_right_corner_x\x00", window_lower_right_corner_xn, window_lower_right_corner_xd), ("window_lower_right_corner_y\x00", window_lower_right_corner_yn, window_lower_right_corner_yd)]
+      invoke ffprobe_field_ratio(out, key, n, d, 47) ?
+    # FFprobe repeats the upper-left entries after the lower-right corner.
+    invoke ffprobe_field_ratio(out, "window_upper_left_corner_x\x00", window_upper_left_corner_xn, window_upper_left_corner_xd, 47) ?
+    invoke ffprobe_field_ratio(out, "window_upper_left_corner_y\x00", window_upper_left_corner_yn, window_upper_left_corner_yd, 47) ?
+    center_of_ellipse_x, center_of_ellipse_y, rotation_angle, semimajor_axis_internal_ellipse, semimajor_axis_external_ellipse, semiminor_axis_external_ellipse, overlap_process_option = hdr10_ellipse(window)?
+    static for (key, v) in [("center_of_ellipse_x\x00", center_of_ellipse_x), ("center_of_ellipse_y\x00", center_of_ellipse_y), ("rotation_angle\x00", rotation_angle), ("semimajor_axis_internal_ellipse\x00", semimajor_axis_internal_ellipse), ("semimajor_axis_external_ellipse\x00", semimajor_axis_external_ellipse), ("semiminor_axis_external_ellipse\x00", semiminor_axis_external_ellipse), ("overlap_process_option\x00", overlap_process_option)]
+      invoke ffprobe_field_integer(out, key, v) ?
+    i += 1
+  targeted_system_display_maximum_luminancen, targeted_system_display_maximum_luminanced = hdr10_target(data)?
+  invoke ffprobe_field_ratio(out, "targeted_system_display_maximum_luminance\x00", targeted_system_display_maximum_luminancen, targeted_system_display_maximum_luminanced, 47) ?
+  has_target = hdr10_target_flag(data)?
+  if has_target
+    rows, cols = hdr10_target_size(data)?
+    static for (key, v) in [("num_rows_targeted_system_display_actual_peak_luminance\x00", rows), ("num_cols_targeted_system_display_actual_peak_luminance\x00", cols)]
+      invoke ffprobe_field_integer(out, key, v) ?
+    r = 0
+    while r < rows
+      c = 0
+      while c < cols
+        luminancen, luminanced = hdr10_target_peak(data, r, c)?
+        invoke ffprobe_field_ratio(out, "targeted_system_display_actual_peak_luminance\x00", luminancen, luminanced, 47) ?
+        c += 1
+      r += 1
+  i = 0
+  while i < num_windows
+    window = hdr10_window(data, i)?
+    j = 0
+    while j < 3
+      maximumn, maximumd = hdr10_maxscl(window, j)?
+      invoke ffprobe_field_ratio(out, "maxscl\x00", maximumn, maximumd, 47) ?
+      j += 1
+    average_maxrgbn, average_maxrgbd, num_distribution_maxrgb_percentiles = hdr10_distribution(window)?
+    invoke ffprobe_field_ratio(out, "average_maxrgb\x00", average_maxrgbn, average_maxrgbd, 47) ?
+    invoke ffprobe_field_integer(out, "num_distribution_maxrgb_percentiles\x00", num_distribution_maxrgb_percentiles) ?
+    j = 0
+    while j < num_distribution_maxrgb_percentiles
+      percent, valuen, valued = hdr10_percentile(window, j)?
+      invoke ffprobe_field_integer(out, "distribution_maxrgb_percentage\x00", percent) ?
+      invoke ffprobe_field_ratio(out, "distribution_maxrgb_percentile\x00", valuen, valued, 47) ?
+      j += 1
+    fraction_bright_pixelsn, fraction_bright_pixelsd = hdr10_bright(window)?
+    invoke ffprobe_field_ratio(out, "fraction_bright_pixels\x00", fraction_bright_pixelsn, fraction_bright_pixelsd, 47) ?
+    i += 1
+  has_master = hdr10_master_flag(data)?
+  if has_master
+    rows, cols = hdr10_master_size(data)?
+    static for (key, v) in [("num_rows_mastering_display_actual_peak_luminance\x00", rows), ("num_cols_mastering_display_actual_peak_luminance\x00", cols)]
+      invoke ffprobe_field_integer(out, key, v) ?
+    r = 0
+    while r < rows
+      c = 0
+      while c < cols
+        luminancen, luminanced = hdr10_master_peak(data, r, c)?
+        invoke ffprobe_field_ratio(out, "mastering_display_actual_peak_luminance\x00", luminancen, luminanced, 47) ?
+        c += 1
+      r += 1
+  i = 0
+  while i < num_windows
+    window = hdr10_window(data, i)?
+    tone_mapping_flag, color_saturation_mapping_flag = hdr10_mapping(window)?
+    if tone_mapping_flag
+      knee_point_xn, knee_point_xd, knee_point_yn, knee_point_yd, num_bezier_curve_anchors = hdr10_knee(window)?
+      static for (key, n, d) in [("knee_point_x\x00", knee_point_xn, knee_point_xd), ("knee_point_y\x00", knee_point_yn, knee_point_yd)]
+        invoke ffprobe_field_ratio(out, key, n, d, 47) ?
+      invoke ffprobe_field_integer(out, "num_bezier_curve_anchors\x00", num_bezier_curve_anchors) ?
+      j = 0
+      while j < num_bezier_curve_anchors
+        anchorn, anchord = hdr10_anchor(window, j)?
+        invoke ffprobe_field_ratio(out, "bezier_curve_anchors\x00", anchorn, anchord, 47) ?
+        j += 1
+    if color_saturation_mapping_flag
+      color_saturation_weightn, color_saturation_weightd = hdr10_weight(window)?
+      invoke ffprobe_field_ratio(out, "color_saturation_weight\x00", color_saturation_weightn, color_saturation_weightd, 47) ?
+    i += 1
+
+fn hdr_vivid out data
+  if !data return
+  system_start_code, num_windows = vivid_head(data)?
+  static for (key, v) in [("system_start_code\x00", system_start_code), ("num_windows\x00", num_windows)]
+    invoke ffprobe_field_integer(out, key, v) ?
+  i = 0
+  while i < num_windows
+    window = vivid_window(data, i)?
+    minimum_maxrgbn, minimum_maxrgbd, average_maxrgbn, average_maxrgbd, variance_maxrgbn, variance_maxrgbd, maximum_maxrgbn, maximum_maxrgbd = vivid_pixels(window)?
+    static for (key, n, d) in [("minimum_maxrgb\x00", minimum_maxrgbn, minimum_maxrgbd), ("average_maxrgb\x00", average_maxrgbn, average_maxrgbd), ("variance_maxrgb\x00", variance_maxrgbn, variance_maxrgbd), ("maximum_maxrgb\x00", maximum_maxrgbn, maximum_maxrgbd)]
+      invoke ffprobe_field_ratio(out, key, n, d, 47) ?
+    i += 1
+  i = 0
+  while i < num_windows
+    window = vivid_window(data, i)?
+    tone_mapping_mode_flag = vivid_tone_flag(window)?
+    invoke ffprobe_field_integer(out, "tone_mapping_mode_flag\x00", tone_mapping_mode_flag) ?
+    if tone_mapping_mode_flag
+      tone_mapping_param_num = vivid_tone_count(window)?
+      invoke ffprobe_field_integer(out, "tone_mapping_param_num\x00", tone_mapping_param_num) ?
+      j = 0
+      while j < tone_mapping_param_num
+        tone = vivid_tone(window, j)?
+        targeted_system_display_maximum_luminancen, targeted_system_display_maximum_luminanced, base_enable_flag = vivid_base_flag(tone)?
+        invoke ffprobe_field_ratio(out, "targeted_system_display_maximum_luminance\x00", targeted_system_display_maximum_luminancen, targeted_system_display_maximum_luminanced, 47) ?
+        invoke ffprobe_field_integer(out, "base_enable_flag\x00", base_enable_flag) ?
+        if base_enable_flag
+          base_param_m_pn, base_param_m_pd, base_param_m_mn, base_param_m_md, base_param_m_an, base_param_m_ad, base_param_m_bn, base_param_m_bd, base_param_m_nn, base_param_m_nd = vivid_base(tone)?
+          static for (key, n, d) in [("base_param_m_p\x00", base_param_m_pn, base_param_m_pd), ("base_param_m_m\x00", base_param_m_mn, base_param_m_md), ("base_param_m_a\x00", base_param_m_an, base_param_m_ad), ("base_param_m_b\x00", base_param_m_bn, base_param_m_bd), ("base_param_m_n\x00", base_param_m_nn, base_param_m_nd)]
+            invoke ffprobe_field_ratio(out, key, n, d, 47) ?
+          base_param_k1, base_param_k2, base_param_k3, base_param_Delta_enable_mode, base_param_Deltan, base_param_Deltad = vivid_delta(tone)?
+          static for (key, v) in [("base_param_k1\x00", base_param_k1), ("base_param_k2\x00", base_param_k2), ("base_param_k3\x00", base_param_k3), ("base_param_Delta_enable_mode\x00", base_param_Delta_enable_mode)]
+            invoke ffprobe_field_integer(out, key, v) ?
+          invoke ffprobe_field_ratio(out, "base_param_Delta\x00", base_param_Deltan, base_param_Deltad, 47) ?
+        enabled = vivid_spline_flag(tone)?
+        invoke ffprobe_field_integer(out, "3Spline_enable_flag\x00", enabled) ?
+        if enabled
+          splines = vivid_spline_count(tone)?
+          invoke ffprobe_field_integer(out, "3Spline_num\x00", splines) ?
+          k = 0
+          while k < splines
+            spline = vivid_spline(tone, k)?
+            mode = vivid_spline_mode(spline)?
+            invoke ffprobe_field_integer(out, "3Spline_TH_mode\x00", mode) ?
+            if !mode || mode == 2
+              mbn, mbd = vivid_spline_mb(spline)?
+              invoke ffprobe_field_ratio(out, "3Spline_TH_enable_MB\x00", mbn, mbd, 47) ?
+            th_enablen, th_enabled, th_delta1n, th_delta1d, th_delta2n, th_delta2d, enable_strengthn, enable_strengthd = vivid_spline_terms(spline)?
+            static for (key, n, d) in [("3Spline_TH_enable\x00", th_enablen, th_enabled), ("3Spline_TH_Delta1\x00", th_delta1n, th_delta1d), ("3Spline_TH_Delta2\x00", th_delta2n, th_delta2d), ("3Spline_enable_Strength\x00", enable_strengthn, enable_strengthd)]
+              invoke ffprobe_field_ratio(out, key, n, d, 47) ?
+            k += 1
+        j += 1
+    color_saturation_mapping_flag = vivid_sat_flag(window)?
+    invoke ffprobe_field_integer(out, "color_saturation_mapping_flag\x00", color_saturation_mapping_flag) ?
+    if color_saturation_mapping_flag
+      color_saturation_num = vivid_sat_count(window)?
+      invoke ffprobe_field_integer(out, "color_saturation_num\x00", color_saturation_num) ?
+      j = 0
+      while j < color_saturation_num
+        gainn, gaind = vivid_gain(window, j)?
+        invoke ffprobe_field_ratio(out, "color_saturation_gain\x00", gainn, gaind, 47) ?
+        j += 1
+    i += 1

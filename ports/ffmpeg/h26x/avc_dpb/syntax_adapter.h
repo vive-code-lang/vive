@@ -1,29 +1,8 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include "syntax_api.h"
+#include "bit_context.h"
 
 static H264SliceContext *vdpx_slice(uint64_t h) { return (H264SliceContext *)(uintptr_t)h; }
-static GetBitContext *vdpx_bits(uint64_t h) { return (GetBitContext *)(uintptr_t)h; }
-
-bool vdpx_bit(uint64_t h, uint64_t *v)
-{
-    *v = get_bits1(vdpx_bits(h));
-    return true;
-}
-bool vdpx_skip_bit(uint64_t h)
-{
-    skip_bits1(vdpx_bits(h));
-    return true;
-}
-bool vdpx_ue31(uint64_t h, uint64_t *v)
-{
-    *v = get_ue_golomb_31(vdpx_bits(h));
-    return true;
-}
-bool vdpx_ue(uint64_t h, uint64_t *v)
-{
-    *v = get_ue_golomb_long(vdpx_bits(h));
-    return true;
-}
 bool vdpx_reorder_count(uint64_t h, uint64_t list, uint64_t n)
 {
     vdpx_slice(h)->nb_ref_modifications[list] = n;
@@ -56,34 +35,38 @@ bool vdpx_long(uint64_t h, uint64_t index, uint64_t arg)
     vdpx_slice(h)->mmco[index].long_arg = arg;
     return true;
 }
-bool vdpx_mark_count(uint64_t h, uint64_t n)
-{
-    vdpx_slice(h)->nb_mmco = n;
-    return true;
-}
-bool vdpx_report(uint64_t h, uint64_t kind, uint64_t op)
-{
-    static const char *const messages[] = {
-        "reference count overflow\n", "illegal modification_of_pic_nums_idc %u\n",
-        "illegal long ref in memory management control operation %d\n",
-        "illegal memory management control operation %d\n",
-    };
-    av_log((void *)(uintptr_t)h, AV_LOG_ERROR, messages[kind], (unsigned)op);
-    return true;
-}
-
 static int avc_decode_ref_pic_list_reordering(H264SliceContext *sl, void *logctx)
 {
-    return vive_avc_dpb_read_reordering((uintptr_t)&sl->gb, (uintptr_t)sl, (uintptr_t)logctx,
-                                        sl->list_count, sl->ref_count[0], sl->ref_count[1])
-           ? 0 : AVERROR_INVALIDDATA;
+    FFViveH26xBits b = ff_vive_h26x_bits(&sl->gb);
+    uint64_t next, error, detail;
+    if (!vive_avc_dpb_read_reordering(b.data, b.bytes, (uintptr_t)sl, b.pos, b.limit,
+                                      sl->list_count, sl->ref_count[0], sl->ref_count[1],
+                                      &next, &error, &detail))
+        return AVERROR_BUG;
+    ff_vive_h26x_at(&sl->gb, next);
+    if (error == 1)
+        av_log(logctx, AV_LOG_ERROR, "reference count overflow\n");
+    if (error == 2)
+        av_log(logctx, AV_LOG_ERROR, "illegal modification_of_pic_nums_idc %u\n", (unsigned)detail);
+    return error ? AVERROR_INVALIDDATA : 0;
 }
 
 static int avc_decode_ref_pic_marking(H264SliceContext *sl, GetBitContext *gb,
                                       const H2645NAL *nal, void *logctx)
 {
-    return vive_avc_dpb_read_marking((uintptr_t)gb, (uintptr_t)sl, (uintptr_t)logctx,
-                                     nal->type == H264_NAL_IDR_SLICE, FIELD_PICTURE(sl),
-                                     sl->curr_pic_num, sl->max_pic_num, FF_ARRAY_ELEMS(sl->mmco))
-           ? 0 : -1;
+    FFViveH26xBits b = ff_vive_h26x_bits(gb);
+    uint64_t next, count, error, detail;
+    if (!vive_avc_dpb_read_marking(b.data, b.bytes, (uintptr_t)sl, b.pos, b.limit,
+                                   nal->type == H264_NAL_IDR_SLICE, FIELD_PICTURE(sl),
+                                   sl->curr_pic_num, sl->max_pic_num, FF_ARRAY_ELEMS(sl->mmco),
+                                   &next, &count, &error, &detail))
+        return -1;
+    ff_vive_h26x_at(gb, next);
+    if (error == 1)
+        av_log(logctx, AV_LOG_ERROR, "illegal long ref in memory management control operation %d\n",
+               (int)detail);
+    if (error == 2)
+        av_log(logctx, AV_LOG_ERROR, "illegal memory management control operation %d\n", (int)detail);
+    sl->nb_mmco = count;
+    return error ? -1 : 0;
 }

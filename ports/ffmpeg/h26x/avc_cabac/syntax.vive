@@ -127,10 +127,8 @@ private fn motion_delta src edit states, edit p l r, end unchecked base neighbor
     bit = bypass(..)?
     m += bit << length
   sign:
-  negative = bypass(..)?
-  magnitude = min(m, 70)
-  if negative != 0 return 0 - m, magnitude
-  return m, magnitude
+  signed_value = arithmetic_signed(src, edit p, edit l, r, end, unchecked, m)?
+  return signed_value, min(m, 70)
 
 static for (name, decode) in [(avc_cabac_p_sub, p_sub), (avc_cabac_b_sub, b_sub)]
   fn name src edit states, initial size end unchecked -> low range next value

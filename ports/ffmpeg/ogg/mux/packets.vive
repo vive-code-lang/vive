@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Ogg packet, chain and flush state transitions, FFmpeg 8.1.1.
+import pages.vive
+
+places: word
+places packet:bytes
+arithmetic wrapping
+
+extern c om_stream ctx i -> stream = ff_vive_om_stream
+extern c om_header_size stream i -> size = ff_vive_om_header_size
+extern c om_buffer_header ctx stream i -> status = ff_vive_om_buffer_header
+extern c om_bos stream = ff_vive_om_bos
+extern c om_start stream value = ff_vive_om_start
+extern c om_pending stream -> pending = ff_vive_om_pending
+extern c om_packet_fields job -> kind pts duration key first last anchor shift revision padding rate num den start = ff_vive_om_packet_fields
+extern c om_packet_start stream pts anchor = ff_vive_om_packet_start
+extern c om_sent stream granule = ff_vive_om_sent
+extern c om_reinitialize ctx -> status = ff_vive_om_reinitialize
+extern c om_metadata job -> status = ff_vive_om_metadata
+extern c om_warning ctx reason = ff_vive_om_warning
+extern c om_failed ctx failed = ff_vive_om_failed
+
+namespace ogg_mux
+
+fn header ctx streams -> status
+  if streams == 0 return 0 - 22
+  i = 0
+  while i < streams
+    stream = om_stream(ctx, i)?
+    buffered = om_buffer_header(ctx, stream, 0)?
+    if buffered >> 63 return buffered
+    om_bos(stream)?
+    queued = ogg_mux_page_enqueue(ctx, stream)?
+    if queued >> 63 return queued
+    i += 1
+  j = 0
+  while j < streams
+    stream = om_stream(ctx, j)?
+    k = 1
+    while k < 3
+      size = om_header_size(stream, k)?
+      if size != 0
+        buffered = om_buffer_header(ctx, stream, k)?
+        if buffered >> 63 return buffered
+      k += 1
+    queued = ogg_mux_page_enqueue(ctx, stream)?
+    if queued >> 63 return queued
+    j += 1
+  last = om_stream(ctx, streams - 1)?
+  om_start(last, 0x8000000000000000)?
+  ogg_mux_page_drain(ctx, 2)?
+  return 0
+
+fn flush ctx streams mode -> status
+  for i in 0..streams
+    stream = om_stream(ctx, i)?
+    pending = om_pending(stream)?
+    if pending != 0
+      queued = ogg_mux_page_enqueue(ctx, stream)?
+      if queued >> 63 return queued
+  ogg_mux_page_drain(ctx, mode)?
+  if mode == 2 return 1
+  return 0
+
+private fn restart ctx job streams -> status
+  code = flush(ctx, streams, 1)?
+  if code >> 63
+    goto done
+  code = om_metadata(job)?
+  if code >> 63
+    goto done
+  code = om_reinitialize(ctx)?
+  if code >> 63
+    goto done
+  code = header(ctx, streams)?
+  done:
+  om_failed(ctx, code >> 63)?
+  return code
+
+fn packet ctx job stream packet streams side_elems side_metadata seen codec failed invalid -> status
+  if packet.len == 0
+    if side_elems != 0 return 0
+  if failed != 0 return invalid
+  if side_metadata != 0
+    if seen != 0
+      if streams > 1
+        om_warning(ctx, 1)?
+      else
+        select.eq supported codec 0 1 0
+        select.eq supported codec 2 1 supported
+        select.eq supported codec 4 1 supported
+        if !supported
+          om_warning(ctx, 2)?
+        else
+          ret = restart(ctx, job, streams)?
+          if ret >> 63 return ret
+  kind, pts, duration, key, first, last, previous, shift, rev, padding, rate, num, den, start = om_packet_fields(job)?
+  g, anchor = ogg_mux_page_packet_granule(kind, pts, duration, key, first, last, previous, shift, rev, padding, rate, num, den)?
+  select.eq first_pts start 0x8000000000000000 pts start
+  om_packet_start(stream, first_pts, anchor)?
+  code = ogg_mux_page_buffer(ctx, stream, packet, g, 0)?
+  if code >> 63 return code
+  ogg_mux_page_drain(ctx, 0)?
+  om_sent(stream, g)?
+  return 0

@@ -1,0 +1,301 @@
+--- a/configure
++++ b/configure
+@@ -318,4 +318,5 @@
+   --enable-libxml2         enable XML parsing using the C library libxml2, needed
+                            for dash and imf demuxing support [no]
++  --enable-libvive-png-writer use checked PNG/APNG headers and animation choices [no]
+   --enable-libzimg         enable z.lib, needed for zscale filter [no]
+   --enable-libzmq          enable message passing via libzmq [no]
+@@ -2109,4 +2110,5 @@
+     libxeveb
+     libxml2
++    libvive_png_writer
+     libzimg
+     libzmq
+@@ -7439,4 +7441,6 @@
+ enabled libxeveb          && require_pkg_config libxeveb "xeveb >= 0.5.1" "xeve.h" xeve_encode
+ enabled libxvid           && require libxvid xvid.h xvid_global -lxvidcore
++enabled libvive_png_writer && { require libvive_png_writer vive_png_writer.h vive_png_writer_clear "-lvive_png_writer $libm_extralibs";
++                                avcodec_extralibs="$avcodec_extralibs libvive_png_writer_extralibs"; }
+ enabled libzimg           && require_pkg_config libzimg "zimg >= 2.7.0" zimg.h zimg_get_api_version
+ enabled libzmq            && require_pkg_config libzmq "libzmq >= 4.2.1" zmq.h zmq_ctx_new
+--- a/libavcodec/pngenc.c
++++ b/libavcodec/pngenc.c
+@@ -30,4 +30,5 @@
+ #include "zlib_wrapper.h"
+ 
++#include "config.h"
+ #include "libavutil/avassert.h"
+ #include "libavutil/buffer.h"
+@@ -304,4 +305,8 @@
+ #define PNG_Q2D(q, divisor) PNG_LRINT(av_q2d(q), (divisor))
+ #define AV_WB32_PNG_D(buf, q) AV_WB32(buf, PNG_Q2D(q, 100000))
++#if CONFIG_LIBVIVE_PNG_WRITER
++#include <vive_png_writer.inc>
++#endif
++
+ static int png_get_chrm(enum AVColorPrimaries prim,  uint8_t *buf)
+ {
+@@ -376,4 +381,7 @@
+ static int encode_headers(AVCodecContext *avctx, const AVFrame *pict)
+ {
++#if CONFIG_LIBVIVE_PNG_WRITER
++    return png_checked_headers(avctx, pict);
++#endif
+     AVFrameSideData *side_data;
+     PNGEncContext *s = avctx->priv_data;
+@@ -683,4 +691,9 @@
+     uint64_t max_packet_size;
+ 
++#if CONFIG_LIBVIVE_PNG_WRITER
++    if ((ret = png_writer_bound(avctx, 0, &max_packet_size)) < 0 ||
++        (ret = png_writer_extras(avctx, pict, &max_packet_size)) < 0)
++        return ret;
++#else
+     enc_row_size    = deflateBound(&s->zstream.zstream,
+                                    (avctx->width * s->bits_per_pixel + 7) >> 3);
+@@ -697,4 +710,6 @@
+         return ret;
+ 
++#endif
++
+     ret = ff_alloc_packet(avctx, pkt, max_packet_size);
+     if (ret < 0)
+@@ -705,6 +720,10 @@
+     s->bytestream_end   = pkt->data + pkt->size;
+ 
++#if CONFIG_LIBVIVE_PNG_WRITER
++    PNG_APPEND(s, vive_png_writer_start, PNG_OUT(s));
++#else
+     AV_WB64(s->bytestream, PNGSIG);
+     s->bytestream += 8;
++#endif
+ 
+     ret = encode_headers(avctx, pict);
+@@ -716,5 +735,9 @@
+         return ret;
+ 
++#if CONFIG_LIBVIVE_PNG_WRITER
++    PNG_APPEND(s, vive_png_writer_end_image, PNG_OUT(s));
++#else
+     png_write_chunk(&s->bytestream, MKTAG('I', 'E', 'N', 'D'), NULL, 0);
++#endif
+ 
+     pkt->size = s->bytestream - s->bytestream_start;
+@@ -917,4 +940,17 @@
+     temp_bytestream_end = temp_bytestream + (original_bytestream_end - original_bytestream);
+ 
++#if CONFIG_LIBVIVE_PNG_WRITER
++    for (unsigned trial = 0;;) {
++            struct vive_png_writer_candidate_result c = vive_png_writer_candidate(trial, !!(desc->flags & AV_PIX_FMT_FLAG_ALPHA), !!s->prev_frame);
++            if (!c.ok) {
++                ret = AVERROR_INVALIDDATA;
++                goto fail;
++            }
++            if (c.out_finished)
++                break;
++            trial = c.out_next;
++            last_fctl_chunk.dispose_op = c.out_disposal;
++            fctl_chunk.blend_op = c.out_blend;
++#else
+     for (last_fctl_chunk.dispose_op = 0; last_fctl_chunk.dispose_op < 3; ++last_fctl_chunk.dispose_op) {
+         // 0: APNG_DISPOSE_OP_NONE
+@@ -929,4 +965,5 @@
+             // 1: APNG_BLEND_OP_OVER
+ 
++#endif
+             uint32_t original_sequence_number = s->sequence_number, sequence_number;
+             uint8_t *bytestream_start = s->bytestream;
+@@ -942,8 +979,13 @@
+ 
+                 if (last_fctl_chunk.dispose_op == APNG_DISPOSE_OP_BACKGROUND) {
++#if CONFIG_LIBVIVE_PNG_WRITER
++                    if ((ret = png_writer_reset(diffFrame, &last_fctl_chunk, bpp)) < 0)
++                        goto fail;
++#else
+                     for (y = last_fctl_chunk.y_offset; y < last_fctl_chunk.y_offset + last_fctl_chunk.height; ++y) {
+                         size_t row_start = diffFrame->linesize[0] * y + bpp * last_fctl_chunk.x_offset;
+                         memset(diffFrame->data[0] + row_start, 0, bpp * last_fctl_chunk.width);
+                     }
++#endif
+                 }
+             } else {
+@@ -971,5 +1013,15 @@
+                 goto fail;
+ 
++#if CONFIG_LIBVIVE_PNG_WRITER
++            struct vive_png_writer_trial_result_result choose = vive_png_writer_trial_result(bytestream_size,
++                                                  best_bytestream_size, s->bytestream != original_bytestream);
++            if (!choose.ok) {
++                ret = AVERROR_INVALIDDATA;
++                goto fail;
++            }
++            if (choose.out_keep) {
++#else
+             if (bytestream_size < best_bytestream_size) {
++#endif
+                 *best_fctl_chunk = fctl_chunk;
+                 *best_last_fctl_chunk = last_fctl_chunk;
+@@ -979,5 +1031,9 @@
+                 best_bytestream_size = bytestream_size;
+ 
++#if CONFIG_LIBVIVE_PNG_WRITER
++                if (choose.out_next_buffer) {
++#else
+                 if (best_bytestream == original_bytestream) {
++#endif
+                     s->bytestream = temp_bytestream;
+                     s->bytestream_end = temp_bytestream_end;
+@@ -987,5 +1043,7 @@
+                 }
+             }
+-        }
++#if !CONFIG_LIBVIVE_PNG_WRITER
++        }
++#endif
+     }
+ 
+@@ -1012,5 +1070,24 @@
+     uint64_t max_packet_size;
+     APNGFctlChunk fctl_chunk = {0};
+-
++#if CONFIG_LIBVIVE_PNG_WRITER
++    struct vive_png_writer_animation_step_result step = vive_png_writer_animation_step(avctx->frame_num == 0,
++            !!pict, !!s->last_frame, s->sequence_number);
++    if (!step.ok)
++        return AVERROR(EINVAL);
++#endif
++
++#if CONFIG_LIBVIVE_PNG_WRITER
++    if (pict && s->color_type == PNG_COLOR_TYPE_PALETTE) {
++        struct vive_png_writer_palette_sequence_result p = vive_png_writer_palette_sequence(pict->data[1],
++                AVPALETTE_SIZE, avctx->frame_num == 0, s->palette_checksum);
++        if (!p.ok) {
++            av_log(avctx, AV_LOG_ERROR, "Input contains more than one unique palette. APNG does not support multiple palettes.\n");
++            return -1;
++        }
++        s->palette_checksum = p.out_checksum;
++    }
++    if ((ret = png_writer_bound(avctx, 1, &max_packet_size)) < 0)
++        return ret;
++#else
+     if (pict && s->color_type == PNG_COLOR_TYPE_PALETTE) {
+         uint32_t checksum = ~av_crc(av_crc_get_table(AV_CRC_32_IEEE_LE), ~0U, pict->data[1], 256 * sizeof(uint32_t));
+@@ -1033,11 +1110,20 @@
+             (4 + 12) * (((int64_t)enc_row_size + IOBUF_SIZE - 1) / IOBUF_SIZE) // fdAT * ceil(enc_row_size / IOBUF_SIZE)
+         );
++#endif
+     if (max_packet_size > INT_MAX)
+         return AVERROR(ENOMEM);
+ 
++#if CONFIG_LIBVIVE_PNG_WRITER
++    if (step.out_initialize) {
++#else
+     if (avctx->frame_num == 0) {
+         if (!pict)
+             return AVERROR(EINVAL);
++#endif
+         uint64_t extradata_size = FF_INPUT_BUFFER_MIN_SIZE;
++#if CONFIG_LIBVIVE_PNG_WRITER
++        if ((ret = png_writer_extras(avctx, pict, &extradata_size)) < 0)
++            return ret;
++#else
+         ret = add_icc_profile_size(avctx, pict, &extradata_size);
+         if (ret < 0)
+@@ -1046,4 +1132,5 @@
+         if (ret < 0)
+             return ret;
++#endif
+         /* the compiler will optimize this out if UINT64_MAX == SIZE_MAX */
+         if (extradata_size > SIZE_MAX)
+@@ -1052,4 +1139,7 @@
+         if (!s->extra_data)
+             return AVERROR(ENOMEM);
++#if CONFIG_LIBVIVE_PNG_WRITER
++        s->bytestream_end = s->extra_data + extradata_size;
++#endif
+ 
+         ret = encode_headers(avctx, pict);
+@@ -1062,5 +1152,9 @@
+         if (!s->last_frame_packet)
+             return AVERROR(ENOMEM);
++#if CONFIG_LIBVIVE_PNG_WRITER
++    } else if (step.out_publish) {
++#else
+     } else if (s->last_frame) {
++#endif
+         ret = ff_get_encode_buffer(avctx, pkt, s->last_frame_packet_size, 0);
+         if (ret < 0)
+@@ -1076,5 +1170,9 @@
+     }
+ 
++#if CONFIG_LIBVIVE_PNG_WRITER
++    if (step.out_encode) {
++#else
+     if (pict) {
++#endif
+         s->bytestream_start =
+         s->bytestream       = s->last_frame_packet;
+@@ -1083,6 +1181,11 @@
+         // We're encoding the frame first, so we have to do a bit of shuffling around
+         // to have the image data write to the correct place in the buffer
++#if CONFIG_LIBVIVE_PNG_WRITER
++        fctl_chunk.sequence_number = step.out_number;
++        s->sequence_number = step.out_next;
++#else
+         fctl_chunk.sequence_number = s->sequence_number;
+         ++s->sequence_number;
++#endif
+         s->bytestream += APNG_FCTL_CHUNK_SIZE + 12;
+ 
+@@ -1122,10 +1225,22 @@
+     }
+ 
++#if CONFIG_LIBVIVE_PNG_WRITER
++    struct vive_png_writer_retain_result storage = vive_png_writer_retain(!!pict, !!s->last_frame, s->last_frame_fctl.dispose_op);
++    if (!storage.ok)
++        return AVERROR_INVALIDDATA;
++    if (!storage.out_release) {
++        if (storage.out_create) {
++#else
+     if (pict) {
+         if (!s->last_frame) {
++#endif
+             s->last_frame = av_frame_alloc();
+             if (!s->last_frame)
+                 return AVERROR(ENOMEM);
++#if CONFIG_LIBVIVE_PNG_WRITER
++        } else if (storage.out_copy) {
++#else
+         } else if (s->last_frame_fctl.dispose_op != APNG_DISPOSE_OP_PREVIOUS) {
++#endif
+             if (!s->prev_frame) {
+                 s->prev_frame = av_frame_alloc();
+@@ -1142,5 +1257,13 @@
+             // Do disposal, but not blending
+             av_frame_copy(s->prev_frame, s->last_frame);
++#if CONFIG_LIBVIVE_PNG_WRITER
++            if (storage.out_reset) {
++#else
+             if (s->last_frame_fctl.dispose_op == APNG_DISPOSE_OP_BACKGROUND) {
++#endif
++#if CONFIG_LIBVIVE_PNG_WRITER
++                if ((ret = png_writer_reset(s->prev_frame, &s->last_frame_fctl, (s->bits_per_pixel+7)/8)) < 0)
++                    return ret;
++#else
+                 uint32_t y;
+                 uint8_t bpp = (s->bits_per_pixel + 7) >> 3;
+@@ -1149,4 +1272,5 @@
+                     memset(s->prev_frame->data[0] + row_start, 0, bpp * s->last_frame_fctl.width);
+                 }
++#endif
+             }
+         }
+@@ -1167,4 +1291,7 @@
+ static av_cold int png_enc_init(AVCodecContext *avctx)
+ {
++#if CONFIG_LIBVIVE_PNG_WRITER
++    return png_writer_init(avctx);
++#endif
+     PNGEncContext *s = avctx->priv_data;
+     int compression_level;

@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Pixel input conversion for FFmpeg's portable libswscale callbacks.
+places: word
+places src table:bytes
+places dst:mutbytes
+arithmetic wrapping
+namespace sws_input
+
+private fn sample src at bytes big -> value
+  if bytes == 1
+    return src[at]?
+  if bytes == 2
+    return src.u16(big)[at]?
+  return src.u32(big)[at]?
+
+# A group spans one packed pixel or several samples sharing one record.
+# shift/mask select the wire field; left and repeat_shift expand alpha
+# when FFmpeg's intermediate has more bits than its packed input.
+fn lane src edit dst, width group stride offset increment bytes big shift mask left repeat_shift out_bytes native_big
+  pos = x = 0
+  while x < width
+    at = pos + offset
+    for within in 0..group
+      if x == width return
+      raw = sample(src, at, bytes, big)?
+      v = (raw >> shift) & mask
+      value = v << left
+      if repeat_shift != 0
+        value |= v >> repeat_shift
+      if out_bytes == 1
+        dst[x] = value
+      else
+        dst.u16(native_big)[x << 1] = value & 65535
+      at += increment
+      x += 1
+    pos += stride
+
+# Packed palettes contain the working Y/U/V/A bytes in native word order.
+fn palette src table edit dst, channel native_big
+  for x in 0..src.len
+    i = src[x]
+    entry = table.u32(native_big)[i << 2]
+    value = (entry >> (channel << 3)) & 255
+    out = value << 6
+    if channel == 3
+      out |= value >> 2
+    dst.u16(native_big)[x << 1] = out
+
+# The scaler's private scratch line includes the edge-extension bits of the
+# last byte; the callback fills them before the horizontal filter can run.
+fn mono src edit dst, count invert native_big
+  for x in 0..count
+    raw = src[x >> 3]
+    bit = ((raw >> (7 - (x & 7))) & 1) ^ invert
+    dst.u16(native_big)[x << 1] = bit * 16383

@@ -72,6 +72,21 @@ private fn scan fifo edit state markers -> need_slot
   write state[64] u64le(at, found)
   return 0
 
+# The host writes one debug line for each rejected marker. Its final use is
+# as temporary storage for the score and the byte range sent to the logger.
+private fn discard_reports edit markers, count best -> reports
+  index = reported = 0
+  while index < count
+    if index + 1 != best
+      row = index * 104
+      start = markers.u64le[row]
+      end = markers.u64le[row + 104]
+      score = markers.u64le[row + 56]
+      write markers[reported * 24] u64le(score, start, end)
+      reported += 1
+    index += 1
+  return reported
+
 # Once the caller has received a packet, release every marker up to the
 # selected child. If the packet had no child, the EOF path removes only its
 # marker and leaves the already returned byte range in the FIFO.
@@ -79,11 +94,13 @@ private fn retire edit state markers reply, best count
   row = (best - 1) * 104
   distance = markers.u64le[row + 64]
   remove = best
-  bytes = next_best = 0
+  bytes = next_best = reports = 0
   if distance
     remove = best - 1 + distance
     child = remove * 104
     bytes = markers.u64le[child]
+    if remove > 1
+      reports = discard_reports(edit markers, remove, best)?
     while child < count * 104
       offset = markers.u64le[child]
       markers.u64le[child] = offset - bytes
@@ -94,6 +111,7 @@ private fn retire edit state markers reply, best count
   write state[0] u64le(left, next_best)
   state.u64le[48] = 1
   action(edit reply, 4, 0, bytes, remove)?
+  reply.u64le[72] = reports
 
 private fn emit_packet fifo edit state markers reply, best use_ts previous specified
   index = best - 1
@@ -262,7 +280,7 @@ fn step input edit state markers, fifo edit reply, size complete use_ts current_
     if !size
       consumed = offset - fifo.len
     action(edit reply, 2, consumed, 0, offset)?
-    write reply[32] u64le(0, 0, 0, 0, 1)
+    write reply[32] u64le(0, 0, 0, 0, 33)
     return
   if size
     goto no_packet

@@ -7,10 +7,6 @@
 #include <stdint.h>
 #include "crossfeed_frame_io.h"
 
-bool vxf_sin(uint64_t, uint64_t *);
-bool vxf_cos(uint64_t, uint64_t *);
-bool vxf_sqrt(uint64_t, uint64_t *);
-bool vxf_exp10(uint64_t, uint64_t *);
 bool vxf_tune(uint64_t);
 bool vxf_reserve(uint64_t, uint64_t);
 bool vive_crossfeed_coefficients(uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);

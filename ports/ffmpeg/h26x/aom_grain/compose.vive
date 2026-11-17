@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's AOM synthesis pipeline, copyright 2023 Niklas Haas.
+import grain.vive
+places: word
+
+extern c apply_row job row = ff_vive_aom_compose_row
+
+fn aom_grain_compose edit yfield ufield vfield yscale uscale vscale:mutbytes, yc uc vc yp up vp:bytes job height y u v from_luma sx sy depth big seed grain_shift lag ar_shift
+  # Chroma autoregression reads the Y field even when Y has no scaling curve.
+  aom_grain_lut(edit yfield, yc, yc, 0, 0, 0, depth, big, seed, grain_shift, lag, ar_shift, y)?
+  static for (uv, count, field, coeff) in [(1, u, ufield, uc), (2, v, vfield, vc)]
+    if count != 0 || from_luma != 0
+      aom_grain_lut(edit field, yfield, coeff, uv, sx, sy, depth, big, seed, grain_shift, lag, ar_shift, y)?
+  if y != 0 || from_luma != 0
+    aom_grain_scaling(yp, edit yscale, y, depth)?
+  static for (count, field, points) in [(u, uscale, up), (v, vscale, vp)]
+    if count != 0
+      aom_grain_scaling(points, edit field, count, depth)?
+  rows = (height +% 31) >> 5
+  row = 0
+  while row < rows
+    apply_row job row ?
+    row +%= 1

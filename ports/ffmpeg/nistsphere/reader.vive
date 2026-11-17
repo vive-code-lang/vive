@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import header.vive
+import ../../../core/std/byte_copy.vive
+
+places: word
+arithmetic wrapping
+
+extern c new_stream ctx -> status = ff_vive_nist_stream
+extern c noescape read_line ctx edit dst:mutbytes -> count = ff_vive_nist_read
+extern c eof ctx -> reached = ff_vive_nist_eof
+extern c position ctx -> at = ff_vive_nist_position
+extern c field ctx slot value = ff_vive_nist_field
+extern c noescape metadata ctx, line:bytes, key value = ff_vive_nist_metadata
+extern c noescape diagnose ctx code, text:bytes, at = ff_vive_nist_diagnose
+extern c configure ctx kind depth big align clock = ff_vive_nist_configure
+extern c shorten_marker ctx -> status = ff_vive_nist_marker
+extern c skip ctx count = ff_vive_nist_skip
+
+fn nist_header ctx edit line state coding:mutbytes invalid end_of_file unsupported -> status
+  let size action key keylen value valuelen copied
+  code = new_stream(ctx)?
+  if code return code
+  n = read_line(ctx, edit line)?
+  n = read_line(ctx, edit line)?
+  invoke nist_value line[0,n] 0 0 0 size ?
+  size &= 0xffffffff
+  if !size || size > 0x7fffffff return invalid
+  write state[0] u64le(0, 0, 0, 0, 0x8000000000000000, 0, 0, 0)
+  while_ready:
+  done = eof(ctx)?
+  if done return end_of_file
+  n = read_line(ctx, edit line)?
+  at = position(ctx)?
+  if at >= size return invalid
+  invoke nist_line line[0,n] state action key keylen value valuelen ?
+  if action == 1
+    kind, rate, depth, align, big = nist_layout(state)?
+    configure(ctx, kind, depth, big, align, rate)?
+    if kind == 3
+      code = shorten_marker(ctx)?
+      if code return code
+    else if kind >= 4
+      diagnose(ctx, 2, coding, 0)?
+    skip(ctx, size - at)?
+    return 0
+  if action == 2
+    line[key + keylen] = 0
+    line[value + valuelen] = 0
+    metadata(ctx, line, key, value)?
+  else if action == 3
+    diagnose(ctx, 0, line, 0)?
+  else if action == 4
+    line[value + valuelen] = 0
+    diagnose(ctx, 1, line, value)?
+    return unsupported
+  else if action == 5
+    invoke byte_copy line[value,valuelen] coding[0,valuelen] copied ?
+    coding[valuelen] = 0
+    drop copied
+  else if action == 6
+    field(ctx, key, value)?
+    if key == 1 || key == 7
+      if !value || value > 32767 return invalid
+    if key == 5 && value > 4095 return invalid
+  drop action, key, keylen, value, valuelen
+  goto while_ready

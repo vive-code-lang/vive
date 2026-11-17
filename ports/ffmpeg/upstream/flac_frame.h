@@ -11,7 +11,7 @@
 
 typedef struct FLACContext {
     AVClass *class;
-    uint8_t state[9];
+    uint8_t state[12];
     int buggy_lpc;
     uint8_t *pcm;
     unsigned pcm_capacity;
@@ -75,7 +75,8 @@ bool ff_vive_flac_reserve(uint64_t job, uint64_t channels, uint64_t max_block, u
 bool ff_vive_flac_reconstruct(uint64_t job, const uint8_t *src, size_t size, uint64_t expected,
                               uint64_t channels, uint64_t bps, uint64_t block, uint64_t assignment,
                               uint64_t first, uint64_t crc_mode, uint64_t buggy,
-                              uint64_t *pcm_used, uint64_t *consumed, uint64_t *crc_action)
+                              uint64_t *pcm_used, uint64_t *consumed, uint64_t *crc_action, uint64_t *overread,
+                              uint64_t *issue, uint64_t *first_arg, uint64_t *second_arg)
 {
     AVCodecContext *ctx = flac_job(job)->ctx;
     FLACContext *s = ctx->priv_data;
@@ -90,7 +91,8 @@ bool ff_vive_flac_reconstruct(uint64_t job, const uint8_t *src, size_t size, uin
     }
 #endif
     return vive_flac_decode_body(src, size, s->pcm, expected, channels, bps, block, assignment,
-                                 first, crc_mode, buggy, packing, pcm_used, consumed, crc_action);
+                                 first, crc_mode, buggy, packing, pcm_used, consumed, crc_action,
+                                 overread, issue, first_arg, second_arg);
 }
 
 bool ff_vive_flac_request_frame(uint64_t job, uint64_t block, uint64_t *status,
@@ -114,11 +116,62 @@ bool ff_vive_flac_deliver_plane(uint64_t job, uint64_t pcm_used, uint64_t channe
                                   channels, ch, planar, input_width, width, HAVE_BIGENDIAN);
 }
 
-bool ff_vive_flac_diagnose(uint64_t job, uint64_t crc)
+bool ff_vive_flac_diagnose(uint64_t job, uint64_t event, uint64_t first, uint64_t second)
 {
     FlacDecodeJob *j = flac_job(job);
-    if (crc) av_log(j->ctx, AV_LOG_ERROR, "CRC error at PTS %"PRId64"\n", j->packet->pts);
-    else     av_log(j->ctx, AV_LOG_ERROR, "invalid frame header\n");
+    static const struct { int level; const char *message; } stream_events[] = {
+        { AV_LOG_ERROR,   "invalid header\n" },
+        { AV_LOG_ERROR,   "extradata NULL or too small.\n" },
+        { AV_LOG_ERROR,   "extradata too small.\n" },
+        { AV_LOG_WARNING, "extradata contains %"PRId64" bytes too many.\n" },
+        { AV_LOG_WARNING, "invalid max blocksize: %"PRId64"\n" },
+        { AV_LOG_ERROR,   "invalid bps: %"PRId64"\n" },
+        { AV_LOG_DEBUG,   "skipping flac header packet 1\n" },
+        { AV_LOG_DEBUG,   "skipping vorbis comment\n" },
+        { AV_LOG_DEBUG,   "underread: %"PRId64" orig size: %"PRId64"\n" },
+        { AV_LOG_DEBUG,   "  Max Blocksize: %"PRId64"\n" },
+        { AV_LOG_DEBUG,   "  Max Framesize: %"PRId64"\n" },
+        { AV_LOG_DEBUG,   "  Samplerate: %"PRId64"\n" },
+        { AV_LOG_DEBUG,   "  Channels: %"PRId64"\n" },
+        { AV_LOG_DEBUG,   "  Bits: %"PRId64"\n" },
+    };
+    if (event >= 25) {
+        av_log(j->ctx, stream_events[event - 25].level, stream_events[event - 25].message,
+               (int64_t)first, (int64_t)second);
+        return true;
+    }
+    switch (event) {
+    case 1:
+        av_log(j->ctx, AV_LOG_ERROR, "CRC error at PTS %"PRId64"\n", j->packet->pts);
+        return true;
+    case 2: av_log(j->ctx, AV_LOG_ERROR, "bps not found in STREAMINFO or frame header\n"); break;
+    case 3: av_log(j->ctx, AV_LOG_ERROR, "switching bps mid-stream is not supported\n"); break;
+    case 4: av_log(j->ctx, AV_LOG_ERROR, "blocksize %"PRIu64" > %"PRIu64"\n", first, second); break;
+    case 5: av_log(j->ctx, AV_LOG_ERROR, "sample rate not found in STREAMINFO or frame header\n"); break;
+    case 7: av_log(j->ctx, AV_LOG_ERROR, "invalid sync code\n"); break;
+    case 8: av_log(j->ctx, AV_LOG_ERROR, "invalid channel mode: %"PRIu64"\n", first); break;
+    case 9: av_log(j->ctx, AV_LOG_ERROR, "invalid sample size code (%"PRIu64")\n", first); break;
+    case 10: av_log(j->ctx, AV_LOG_ERROR, "broken stream, invalid padding\n"); break;
+    case 11: av_log(j->ctx, AV_LOG_ERROR, "sample/frame number invalid; utf8 fscked\n"); break;
+    case 12: av_log(j->ctx, AV_LOG_ERROR, "reserved blocksize code: 0\n"); break;
+    case 13: av_log(j->ctx, AV_LOG_ERROR, "illegal sample rate code %"PRIu64"\n", first); break;
+    case 14: av_log(j->ctx, AV_LOG_ERROR, "header crc mismatch\n"); break;
+    case 15: av_log(j->ctx, AV_LOG_ERROR, "invalid residual\n"); break;
+    case 16: av_log(j->ctx, AV_LOG_ERROR, "illegal residual coding method %"PRIu64"\n", first); break;
+    case 17: av_log(j->ctx, AV_LOG_ERROR, "invalid rice order: %"PRIu64" blocksize %"PRIu64"\n", first, second); break;
+    case 18: av_log(j->ctx, AV_LOG_ERROR, "invalid predictor order: %"PRIu64" > %"PRIu64"\n", first, second); break;
+    case 19: av_log(j->ctx, AV_LOG_ERROR, "invalid subframe padding\n"); break;
+    case 20: av_log(j->ctx, AV_LOG_ERROR, "invalid coding type\n"); break;
+    case 21: av_log(j->ctx, AV_LOG_ERROR, "invalid coeff precision\n"); break;
+    case 22: av_log(j->ctx, AV_LOG_ERROR, "qlevel %"PRId64" not supported, maybe buggy stream\n", (int64_t)first); break;
+    case 23: av_log(j->ctx, AV_LOG_ERROR, "Invalid number of wasted bits > available bits (%"PRIu64") - left=%"PRId64"\n", first, (int64_t)second); break;
+    case 24:
+        av_log(j->ctx, AV_LOG_ERROR, "overread: %"PRIu64"\n", first);
+        return true;
+    }
+    if (event >= 7 && event <= 14)
+        av_log(j->ctx, AV_LOG_ERROR, "invalid frame header\n");
+    av_log(j->ctx, AV_LOG_ERROR, "decode_frame() failed\n");
     return true;
 }
 

@@ -35,7 +35,11 @@ fn sws_yuv_matrix matrix range edit kind -> cy r b gu gv off
     moff = 0
     goto prepare
   mcy = 76309
-  select.eq moff kind 1 16 8192
+  moff = 16
+  if kind == 2
+    moff = 8192
+  if kind == 3
+    moff = 128
   prepare:
   static for field in [mgu, mgv]
     field = 0 -% field
@@ -67,11 +71,35 @@ private fn planar_delta edit c, sample -> delta
   sar neutral c 9 64
   delta -= neutral
 
+# Signed high-word products at one shared chroma position. SSSE3 supplies
+# three fractional bits, and its filtered MMX writer keeps that precision.
+fn sws_high_chroma u v rv bu gu gv center bits -> red green blue
+  su, sv = u - center, v - center
+  # Horizontal samples and coefficients are signed 16-bit lanes.
+  sext su su 16
+  sext sv sv 16
+  sext cr rv 16
+  sext cb bu 16
+  sext cgu gu 16
+  sext cgv gv 16
+  r, b = sv * cr, su * cb
+  g, t = su * cgu, sv * cgv
+  static for value in [r, g, b, t]
+    sar value value bits 32
+  return r, g + t, b
+
+fn sws_pack_rgb r g b -> rgb
+  let red green blue
+  red, green, blue = r, g, b
+  static for item in [red, green, blue]
+    invoke planar_clip item ?
+  return red << 16 | green << 8 | blue
+
 # kind 0 is FFmpeg's integer lookup, 1 its AArch64 direct integer transform,
-# and 2 its full-chroma filtered transform. All return the same RGB word layout.
+# 2 its full-chroma filtered transform, and 3 its SSSE3 direct transform.
 fn sws_yuv_rgb kind edit y u v, cy edit rv bu gu gv, off -> rgb
   if kind != 0
-    guard kind == 1 -> fast, full
+    guard kind == 2 -> full, fast
   invoke planar_clip u ?
   invoke planar_clip v ?
   planar_delta rv v r?
@@ -85,21 +113,18 @@ fn sws_yuv_rgb kind edit y u v, cy edit rv bu gu gv, off -> rgb
   shift = 16
   goto clip
   fast:
+  # SSSE3 takes the signed high word of each 8*sample product. AArch64
+  # keeps an extra bit in each product and rounds after summing the channels.
+  select.eq bits kind 3 16 12
+  select.eq center kind 3 1024 128
   y -= off
-  u -= 128
-  v -= 128
   y *= cy
-  sar y y 12 64
-  static for (source, target, value) in [(r, v, rv), (g, u, gu), (t, v, gv)]
-    source = target * value
-    sar source source 12 64
-  g += t
-  b = u * bu
-  sar b b 12 64
-  y += 1
+  sar y y bits 64
+  r, g, b = sws_high_chroma(u, v, rv, bu, gu, gv, center, bits)?
+  select.eq shift kind 3 0 1
+  y += shift
   static for field in [r, g, b]
     field += y
-  shift = 1
   goto clip
   full:
   y -= off
@@ -114,11 +139,7 @@ fn sws_yuv_rgb kind edit y u v, cy edit rv bu gu gv, off -> rgb
   clip:
   static for field in [r, g, b]
     sar field field shift 64
-  static for item in [r, g, b]
-    invoke planar_clip item ?
-  rgb = r << 16
-  g <<= 8
-  rgb = rgb + g + b
+  return sws_pack_rgb(r, g, b)?
 
 arithmetic checked
 

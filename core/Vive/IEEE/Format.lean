@@ -44,9 +44,26 @@ def mathRuntimeSymbol (symbol : String) : Bool :=
   let known := fun n => unaryMath.contains n || binaryMath.contains n || n == "fma"
   known symbol || (symbol.endsWith "f" && known (symbol.dropRight 1))
 
-/-- A closed expression over positional inputs of one floating precision. -/
+/-- Each positional operand has one native scalar representation. -/
+inductive InputKind where
+  | fp (p : Precision) | i32 | u32 | i64 | u64
+  deriving Repr, Inhabited, BEq
+
+def InputKind.conversion? : String → Option InputKind
+  | "from_i32" => some .i32 | "from_u32" => some .u32
+  | "from_i64" => some .i64 | "from_u64" => some .u64
+  | "from_f32" => some (.fp .binary32) | "from_f64" => some (.fp .binary64)
+  | _ => none
+
+def InputKind.cType : InputKind → String
+  | .fp .binary32 => "float" | .fp .binary64 => "double"
+  | .i32 => "int32_t" | .u32 => "uint32_t" | .i64 => "int64_t" | .u64 => "uint64_t"
+
+/-- Arithmetic has the formula's precision. A conversion explicitly names
+    the native type of an input before it participates in that arithmetic. -/
 inductive Expression where
   | input (index : Nat)
+  | convertInput (source : InputKind) (index : Nat)
   | bits (value : UInt64)
   | neg (arg : Expression)
   | math1 (fn : Fin unaryMath.size) (arg : Expression)
@@ -55,20 +72,40 @@ inductive Expression where
   | select (op : Comparison) (lhs rhs yes no : Expression)
   deriving Repr, Inhabited
 
-def Expression.inputs (e : Expression) : List Nat := collect e []
+private def Expression.bindings (p : Precision) (e : Expression) : List (Nat × InputKind) := collect e []
 where
-  collect : Expression → List Nat → List Nat
-    | .input i, acc => i :: acc
+  collect : Expression → List (Nat × InputKind) → List (Nat × InputKind)
+    | .input i, acc => (i,.fp p) :: acc
+    | .convertInput source i, acc => (i,source) :: acc
     | .bits _, acc => acc
     | .neg a, acc | .math1 _ a, acc => collect a acc
     | .binary _ a b, acc | .math2 _ a b, acc => collect a (collect b acc)
     | .select _ a b yes no, acc => collect a (collect b (collect yes (collect no acc)))
+
+def Expression.inputs (e : Expression) : List Nat := (e.bindings .binary64).map Prod.fst
+
+def Expression.argumentKinds (p : Precision) (e : Expression) : Except String (Array InputKind) := do
+  let uses := e.bindings p
+  let gap := "ambient expression inputs must be numbered consecutively from x0"
+  let mut slots := Array.replicate uses.length (none : Option InputKind)
+  for (i,kind) in uses do
+    if i >= slots.size then throw gap
+    if let some known := slots[i]! then
+      if known != kind then throw s!"ambient input x{i} has conflicting scalar types"
+    else slots := slots.set! i (some kind)
+  let mut result := #[]
+  for i in [:slots.size] do
+    if let some kind := slots[i]! then
+      unless i == result.size do throw gap
+      result := result.push kind
+  return result
 
 def Expression.render (p : Precision) (input : Nat → String) (bits : UInt64 → String) (e : Expression) : String :=
   String.join (tokens e [])
 where
   tokens : Expression → List String → List String
     | .input i, rest => input i :: rest
+    | .convertInput _ i, rest => ("((" ++ (InputKind.fp p).cType ++ ")(" ++ input i ++ "))") :: rest
     | .bits n, rest => bits n :: rest
     | .neg a, rest => "(-" :: tokens a (")" :: rest)
     | .math1 fn a, rest => (mathSymbol unaryMath[fn] p ++ "(") :: tokens a (")" :: rest)

@@ -7,7 +7,7 @@ sys.path.insert(0, str(HERE.parents[1]))
 from bsf import annexb_build
 
 ROOTS = {
-    "arithmetic.vive": ("h26x_start", "h26x_decision", "h26x_bypass_field",
+    "arithmetic.vive": ("h26x_start", "h26x_decision", "h26x_bypass_field", "h26x_bypass_sign",
                         "h26x_bypass_unary", "h26x_terminate", "h26x_vvc_decision", "h26x_skip"),
     "entry.vive": ("hevc_context_copy", "hevc_context_save", "hevc_slice_entry"),
     "initial.vive": ("hevc_probability_init",),

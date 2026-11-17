@@ -10,17 +10,8 @@ import sys
 HERE = Path(__file__).resolve().parent
 
 
-def build_client(build, out, cc, link=None):
-    flags = [cc, "-std=c17", "-I", build, "-I", (build / "src").resolve(),
-             HERE / "client.c", build / "libavcodec/libavcodec.a"]
-    if link:
-        flags.append(link / "libvive_h26x_metadata.a")
-    flags += [build / "libavutil/libavutil.a", "-lm", "-pthread"]
-    if sys.platform == "darwin":
-        flags += ["-framework", "CoreFoundation", "-framework", "CoreMedia",
-                  "-framework", "CoreVideo"]
-    subprocess.run([*flags, "-o", out], check=True)
-    return out
+sys.path.insert(0, str(HERE.parents[1]))
+from upstream.avcodec_client import compile_client
 
 
 def parameter_sets(codec, path):
@@ -42,8 +33,10 @@ def parameter_sets(codec, path):
 def verify(args):
     out = args.out.resolve()
     out.mkdir(parents=True, exist_ok=True)
-    clients = [build_client(args.stock, out / "stock-client", args.cc),
-               build_client(args.checked, out / "checked-client", args.cc, args.link)]
+    source = HERE / "client.c"
+    clients = [compile_client(args.stock, source, out / "stock-client", cc=args.cc, flags=("-std=c17",)),
+               compile_client(args.checked, source, out / "checked-client", cc=args.cc,
+                              flags=("-std=c17",), archive=args.link / "libvive_h26x_metadata.a")]
     streams = {"h264": args.h264, "hevc": args.hevc, "vvc": args.vvc}
     headers = {}
     for codec, stream in streams.items():

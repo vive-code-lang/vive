@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+extern c native_octet io -> byte eof = ff_vive_mkv_octet
+
+namespace mkv
+
+fn octet io -> byte eof
+  native_octet io byte eof ?
+
+fn append_octet io edit number eof
+  let byte ended
+  native_octet io byte ended ?
+  number = number <<% 8 | byte
+  eof = ended

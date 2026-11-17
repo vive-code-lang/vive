@@ -4,6 +4,7 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#include "config.h"
 #include "libavutil/cpu.h"
 #include "libavutil/frame.h"
 #include "libavutil/log.h"
@@ -13,7 +14,7 @@
 static const int src_formats[]={AV_PIX_FMT_YUV420P,AV_PIX_FMT_YUV422P,AV_PIX_FMT_YUV444P};
 static const int rgb_formats[]={AV_PIX_FMT_RGB24,AV_PIX_FMT_BGR24,AV_PIX_FMT_RGB0,
                                 AV_PIX_FMT_BGR0,AV_PIX_FMT_RGBA,AV_PIX_FMT_BGRA};
-enum { REUSED, FRESH, CHECKED };
+enum { REUSED, FRESH, CHECKED, CHECKED_BACKING };
 
 struct PlanarTrial {
     int w,h,sub,layout,range,matrix,location,arithmetic,inverse;
@@ -65,9 +66,26 @@ static SwsContext *context(void) {
     return ctx;
 }
 
+int planar_native_arithmetic(void) {
+#if ARCH_X86_64 && HAVE_MMXEXT_INLINE
+#if HAVE_X86ASM
+    if (av_get_cpu_flags() & AV_CPU_FLAG_SSSE3) return VIVE_SWS_X86_SSSE3;
+#endif
+    if (av_get_cpu_flags() & AV_CPU_FLAG_MMXEXT) return VIVE_SWS_X86_MMXEXT;
+#elif ARCH_AARCH64 && HAVE_NEON
+    if (av_get_cpu_flags() & AV_CPU_FLAG_NEON) return VIVE_SWS_AARCH64;
+#endif
+    return VIVE_SWS_PORTABLE;
+}
+
 void planar_policy(int arithmetic) {
     av_log_set_level(AV_LOG_ERROR);
-    av_force_cpu_flags(arithmetic?-1:0);
+    int flags=arithmetic?-1:0;
+#if ARCH_X86
+    if (arithmetic==VIVE_SWS_X86_MMXEXT)
+        flags=AV_CPU_FLAG_MMX|AV_CPU_FLAG_MMXEXT|AV_CPU_FLAG_CMOV|AV_CPU_FLAG_SSE|AV_CPU_FLAG_SSE2;
+#endif
+    av_force_cpu_flags(flags);
 }
 
 void planar_close(struct PlanarTrial *t) {
@@ -100,7 +118,7 @@ struct PlanarTrial *planar_open(int w,int h,int sub,int layout,int range,int mat
 fail: planar_close(t); return NULL;
 }
 
-static bool checked(struct PlanarTrial *t) {
+static bool checked(struct PlanarTrial *t,bool backing) {
     AVFrame *y=t->inverse?t->out[CHECKED]:t->input;
     AVFrame *rgb=t->inverse?t->input:t->out[CHECKED];
     uint8_t *base[4];size_t size[4];int stride[4];
@@ -110,6 +128,10 @@ static bool checked(struct PlanarTrial *t) {
         ptrdiff_t last=(ptrdiff_t)stride[p]*(t->height[p]-1);
         base[p]=f->data[k]+(last<0?last:0);
         size[p]=(size_t)(last<0?-last:last)+(size_t)t->width[p];
+        if (backing && p==3 && t->inverse) {
+            AVBufferRef *buffer=av_frame_get_plane_buffer(rgb,0);
+            size[p]=buffer->size-(size_t)(base[p]-buffer->data);
+        }
     }
 #define SETTINGS t->sub,t->layout,t->matrix,t->range,t->location,t->arithmetic,t->w,t->h
     if (!t->inverse) return vive_sws_planar_rgb(base[0],size[0],base[1],size[1],base[2],size[2],base[3],size[3],
@@ -122,7 +144,7 @@ static bool checked(struct PlanarTrial *t) {
 
 int planar_run(struct PlanarTrial *t,int arm,uint8_t *result) {
     bool ok;
-    if (arm==CHECKED) ok=checked(t);
+    if (arm==CHECKED || arm==CHECKED_BACKING) { ok=checked(t,arm==CHECKED_BACKING); arm=CHECKED; }
     else {
         SwsContext *ctx=arm==REUSED?t->ctx:context();
         ok=ctx && sws_scale_frame(ctx,t->out[arm],t->input)>=0;
@@ -167,7 +189,7 @@ int main(int argc,char **argv) {
     for (unsigned i=1;i<=allocations;i++) {
         rows(t,t->out[CHECKED],!inverse,NULL,NULL);
         attempts=0;deny=i;t->published[0]=81;t->published[1]=82;t->published[2]=83;
-        if (checked(t) || attempts!=i || live || t->published[0]!=81 || t->published[1]!=82 || t->published[2]!=83) return 1;
+        if (checked(t,false) || attempts!=i || live || t->published[0]!=81 || t->published[1]!=82 || t->published[2]!=83) return 1;
         rows(t,t->out[CHECKED],!inverse,NULL,out);
         for (size_t j=0;j<nd;j++) if (out[j]!=211) return 1;
     }

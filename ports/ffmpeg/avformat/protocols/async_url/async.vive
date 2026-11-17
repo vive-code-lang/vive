@@ -1,0 +1,243 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg async URL protocol. The frontend thread owns the logical cursor;
+# the background thread fills the FIFO and performs requested child seeks.
+places: word
+arithmetic wrapping
+
+extern c mutex job lock = ff_vive_async_mutex
+extern c signal job background = ff_vive_async_signal
+extern c wait job background = ff_vive_async_wait
+extern c abort_state job -> value = ff_vive_async_abort_state
+extern c abort_request job = ff_vive_async_abort
+extern c external_interrupt job -> value = ff_vive_async_external_interrupt
+extern c noescape child_read job edit target:mutbytes -> actual = ff_vive_async_child_read
+extern c child_error job status = ff_vive_async_child_error
+extern c last_child_error job -> status = ff_vive_async_last_child_error
+extern c child_seek job pos whence -> status = ff_vive_async_child_seek
+extern c set_eof job value = ff_vive_async_set_eof
+extern c set_error job value = ff_vive_async_set_error
+extern c worker_state job -> seeking pos whence ended = ff_vive_async_worker_state
+extern c complete_seek job status = ff_vive_async_complete_seek
+extern c reset_ring job = ff_vive_async_reset_ring
+extern c free_space job -> size = ff_vive_async_free_space
+extern c fill_fifo job count -> status = ff_vive_async_fill
+
+fn url_async_interrupted job -> stop
+  old = abort_state(job)?
+  if old != 0 return 1
+  requested = external_interrupt(job)?
+  if requested != 0
+    abort_request job ?
+    return 1
+  return 0
+
+# Called by AVFifo with an unpublished write range. Only the possibly
+# blocking child read releases the mutex; FIFO metadata is published locked.
+fn url_async_pull job edit target:mutbytes -> status count
+  mutex job 0 ?
+  actual = child_read(job, edit target)?
+  mutex job 1 ?
+  if actual >> 63 != 0
+    child_error job actual ?
+    return actual, 0
+  child_error job 0 ?
+  return 0, actual
+
+fn url_async_worker job exit_code
+  next:
+  mutex job 1 ?
+  stop = url_async_interrupted(job)?
+  if stop != 0
+    set_eof job 1 ?
+    set_error job exit_code ?
+    signal job 0 ?
+    mutex job 0 ?
+    return
+  worker_state job seeking pos whence ended ?
+  if seeking != 0
+    sought = child_seek(..)?
+    if sought >> 63 == 0
+      set_eof job 0 ?
+      set_error job 0 ?
+      reset_ring job ?
+    complete_seek job sought ?
+    goto publish
+  space = free_space(job)?
+  if ended != 0 || space == 0
+    signal job 0 ?
+    wait job 1 ?
+    goto unlock
+  result = fill_fifo(job, min(space, 4096))?
+  if result == 0 || result >> 63 != 0
+    set_eof job 1 ?
+    inner = last_child_error(job)?
+    if inner >> 63 != 0
+      set_error job inner ?
+  publish:
+  signal job 0 ?
+  unlock:
+  mutex job 0 ?
+  drop seeking, pos, whence, ended
+  goto next
+
+extern c snapshot job -> used cursor history ended error logical extent = ff_vive_async_snapshot
+extern c peek job at count cursor = ff_vive_async_peek
+extern c drain job count = ff_vive_async_drain
+extern c ring_cursor job cursor = ff_vive_async_ring_cursor
+extern c logical_pos job pos = ff_vive_async_logical
+extern c get_position job -> pos = ff_vive_async_position
+
+private fn consume job requested copy eof_code exit_code -> status
+  left, result = requested, 0
+  while left != 0
+    stop = url_async_interrupted(job)?
+    if stop != 0
+      result = exit_code
+      goto finish
+    snapshot job used cursor history ended error logical extent ?
+    count = min(left, used - cursor)
+    if count != 0
+      if copy != 0
+        peek(job, requested - left, count, cursor)?
+      after = cursor + count
+      if after > history
+        drain(job, after - history)?
+        after = history
+      ring_cursor job after ?
+      logical_pos(job, logical + count)?
+      left -= count
+      result = requested - left
+      if left == 0 || copy != 0
+        goto finish
+    else if ended != 0
+      if result == 0
+        result = if error == 0 then eof_code else error
+      goto finish
+    drop used, cursor, history, ended, error, logical, extent
+    signal job 1 ?
+    wait job 0 ?
+  finish:
+  signal job 1 ?
+  return result
+
+fn url_async_read job size copy eof_code exit_code -> status
+  mutex job 1 ?
+  result = consume(job, size, copy, eof_code, exit_code)?
+  mutex job 0 ?
+  return result
+
+extern c seek_request job pos = ff_vive_async_seek_request
+extern c seek_state job -> completed result = ff_vive_async_seek_state
+extern c trace_seek job kind pos here amount = ff_vive_async_trace
+
+fn url_async_window logical cursor used target -> mode
+  if target == logical return 0
+  if target >= logical - cursor && target < logical + (used - cursor) + 262144 return 1
+  return 2
+
+fn url_async_seek job requested whence invalid eof_code exit_code -> status
+  mutex job 1 ?
+  snapshot job used cursor history ended error logical extent ?
+  if whence == 0x10000
+    trace_seek job 0 extent 0 0 ?
+    result = extent
+    goto finish
+  if whence > 1
+    result = invalid
+    goto finish
+  trace_seek job 1 requested 0 0 ?
+  dest = requested
+  if whence == 1
+    dest += logical
+  if dest >> 63 != 0
+    result = invalid
+    goto finish
+  mode = url_async_window(logical, cursor, used, dest)?
+  if mode == 0
+    result = logical
+    goto finish
+  unread = used - cursor
+  if mode == 1
+    trace_seek job 2 dest logical unread ?
+    if dest > logical
+      ignored = consume(job, dest - logical, 0, eof_code, exit_code)?
+      result = get_position(job)?
+    else
+      ring_cursor(job, cursor - (logical - dest))?
+      logical_pos job dest ?
+      result = dest
+    goto finish
+  if extent == 0 || extent >> 63 != 0 || dest > extent
+    result = invalid
+    goto finish
+  seek_request job dest ?
+  pending:
+  stop = url_async_interrupted(job)?
+  if stop != 0
+    result = exit_code
+    goto finish
+  seek_state job completed outcome ?
+  if completed != 0
+    if outcome >> 63 == 0
+      logical_pos job outcome ?
+    result = outcome
+    goto finish
+  drop completed, outcome
+  signal job 1 ?
+  wait job 0 ?
+  goto pending
+  finish:
+  mutex job 0 ?
+  return result
+
+extern c ring_alloc job capacity history = ff_vive_async_ring_alloc
+extern c ring_free job = ff_vive_async_ring_free
+extern c open_child job skip -> status = ff_vive_async_open_child
+extern c close_child job = ff_vive_async_close_child
+extern c child_info job = ff_vive_async_child_info
+extern c initialize job stage -> code = ff_vive_async_initialize
+extern c destroy job stage = ff_vive_async_destroy
+extern c join job -> code = ff_vive_async_join
+extern c report job event code skip = ff_vive_async_report
+
+private fn release job stages
+  n = stages
+  while n != 0
+    n -= 1
+    destroy job n ?
+  close_child job ?
+  ring_free job ?
+
+fn url_async_open job, uri:bytes no_mem -> status
+  skip = 0
+  if uri.len >= 6
+    if uri.u32be[0] == 0x6173796e && uri.u16be[4] == 0x633a
+      skip = 6
+  ring_alloc job 8388608 4194304 else allocation
+  opened = open_child(..)?
+  if opened != 0
+    report job 4 opened skip ?
+    ring_free job ?
+    return opened
+  child_info job ?
+  stage = 0
+  while stage < 4
+    result = initialize(..)?
+    if result != 0
+      report job stage result 0 ?
+      release job stage ?
+      return result
+    stage += 1
+  return 0
+  allocation:
+  return no_mem
+
+fn url_async_close job
+  mutex job 1 ?
+  abort_request job ?
+  signal job 1 ?
+  mutex job 0 ?
+  code = join(job)?
+  if code != 0
+    report job 5 code 0 ?
+  release job 3 ?

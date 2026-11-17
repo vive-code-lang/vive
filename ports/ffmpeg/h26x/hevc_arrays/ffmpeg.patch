@@ -1,0 +1,52 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-hevc-arrays select Surface HEVC picture storage [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_hevc_arrays
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_hevc_arrays && { require libvive_hevc_arrays vive_hevc_arrays.h vive_hevc_picture_geometry -lvive_hevc_arrays;
++    avcodec_extralibs="$avcodec_extralibs libvive_hevc_arrays_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/hevc/hevcdec.c
++++ b/libavcodec/hevc/hevcdec.c
+@@ -70,4 +70,7 @@
+  */
+ 
++#if CONFIG_LIBVIVE_HEVC_ARRAYS
++#include <hevc_arrays_adapter.h>
++#else
+ /* free everything allocated  by pic_arrays_init() */
+ static void pic_arrays_free(HEVCLayerContext *l)
+@@ -171,4 +174,6 @@
+     return AVERROR(ENOMEM);
+ }
++
++#endif
+ 
+ static int pred_weight_table(SliceHeader *sh, void *logctx,
+@@ -739,4 +744,7 @@
+ static int set_sps(HEVCContext *s, HEVCLayerContext *l, const HEVCSPS *sps)
+ {
++#if CONFIG_LIBVIVE_HEVC_ARRAYS
++    return hevc_surface_set_sps(s, l, sps);
++#else
+     int ret;
+ 
+@@ -765,4 +773,5 @@
+     av_refstruct_unref(&l->sps);
+     return ret;
++#endif
+ }
+ 

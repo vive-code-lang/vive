@@ -10,6 +10,7 @@
 #include <libavcodec/avcodec.h>
 #include <libavutil/cpu.h>
 #include <libavutil/intreadwrite.h>
+#include <libavutil/log.h>
 #include <libavutil/opt.h>
 
 #ifndef STOCK_PADDING
@@ -105,6 +106,10 @@ int main(int argc, char **argv)
 {
     /* Length-framed AVPackets, raw STREAMINFO or '-', requested layout, repeats, PCM output or '-'. */
     assert(argc == 6);
+    if (getenv("VIVE_FLAC_TRACE_LOG")) {
+        av_log_set_level(AV_LOG_DEBUG);
+        av_log_set_flags(AV_LOG_PRINT_LEVEL);
+    }
     const char *cpu_flags = getenv("VIVE_FLAC_CPU_FLAGS");
     if (cpu_flags) {
         unsigned flags = 0;

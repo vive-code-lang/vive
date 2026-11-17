@@ -1,0 +1,207 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffmpeg_sched.c, copyright 2023 Anton Khirnov.
+places: word
+arithmetic wrapping
+
+# SchedulerNodeType from ffmpeg_sched.h: demux 1, mux 2, decoder 3,
+# encoder 4, filter input 5, filter output 6.
+extern c count sch kind -> n = vsch_count
+extern c inputs sch kind idx -> n = vsch_inputs
+extern c outputs sch kind idx -> n = vsch_outputs
+extern c source sch kind idx input -> tag id = vsch_source
+extern c destination sch kind idx output -> tag id = vsch_destination
+extern c mux_stream sch idx port -> finished stamp = vsch_mux_stream
+extern c input_finished sch idx port -> received sent = vsch_input_finished
+extern c best_input sch idx -> best = vsch_best_input
+extern c next_choke sch kind idx -> flag = vsch_next_choke
+extern c set_next sch kind idx flag = vsch_set_next
+extern c visit_downstream sch kind idx = vsch_visit_downstream
+extern c cycle_error sch idx -> code = vsch_cycle_error
+extern c init_waiter sch kind idx = vsch_init_waiter
+extern c waiter_state sch kind idx -> previous following = vsch_waiter_state
+extern c set_waiter sch kind idx choked = vsch_set_waiter
+extern c choke_queue sch kind idx choked = vsch_choke_queue
+extern c exited sch kind idx -> done = vsch_exited
+extern c terminating sch -> flag = vsch_terminating
+extern c publish_stamp sch stamp = vsch_publish_stamp
+
+fn ffmpeg_sched_trailing sch finished -> stamp
+  earliest = 0x7fffffffffffffff
+  muxes = count(sch, 2)?
+  i = 0
+  while i < muxes
+    streams = inputs(sch, 2, i)?
+    j = 0
+    while j < streams
+      ended, ts = mux_stream(sch, i, j)?
+      if ended == 0 || finished != 0
+        if ts == 0x8000000000000000 return ts
+        if (ts ^ 0x8000000000000000) < (earliest ^ 0x8000000000000000)
+          earliest = ts
+      j += 1
+    i += 1
+  if earliest == 0x7fffffffffffffff return 0x8000000000000000
+  return earliest
+
+# Descend each input depth first. Each stack entry holds the filter and its
+# next input, both upstream unsigned indices. Demux sources terminate a path.
+fn ffmpeg_sched_acyclic sch, seen stack:mutbytes, limit -> result
+  start = 0
+  while start < limit
+    i = 0
+    while i < limit
+      seen[i] = 0
+      i += 1
+    depth, id, port = 0, start, 0
+    descend:
+    seen[id] = 1
+    n = inputs(sch, 5, id)?
+    if port < n
+      kind, parent = source(sch, 5, id, port)?
+      port += 1
+      resolve:
+      if kind == 3 || kind == 4
+        k, p = source(sch, kind, parent, 0)?
+        kind, parent = k, p
+        goto resolve
+      if kind == 1
+        goto descend
+      if seen[parent] == 1
+        code = cycle_error(sch, start)?
+        return code
+      at = depth * 8
+      stack.u32le[at] = id
+      stack.u32le[at + 4] = port
+      depth += 1
+      id, port = parent, 0
+      goto descend
+    seen[id] = 2
+    if depth != 0
+      depth -= 1
+      at = depth * 8
+      id = stack.u32le[at]
+      port = stack.u32le[at + 4]
+      goto descend
+    start += 1
+  return 0
+
+# A demuxer can unblock filtergraphs on other paths. The host re-enters this
+# checked worker on each recursive downstream edge with a fresh native frame.
+# Upstream decoder, encoder and filter input chains use the loop below.
+fn ffmpeg_sched_unchoke sch direction node index
+  kind, id = node, index
+  if direction
+    if kind == 2 return
+    if kind == 3 || kind == 4
+      children = outputs(sch, kind, id)?
+      i = 0
+      while i < children
+        k, p = destination(sch, kind, id, i)?
+        visit_downstream(sch, k, p)?
+        i += 1
+      return
+    goto filter
+  upstream:
+  if kind == 1
+    flag = next_choke(sch, kind, id)?
+    if flag == 0 return
+    set_next(sch, kind, id, 0)?
+    children = outputs(sch, kind, id)?
+    i = 0
+    while i < children
+      k, p = destination(sch, kind, id, i)?
+      visit_downstream(sch, k, p)?
+      i += 1
+    return
+  if kind == 3 || kind == 4
+    k, p = source(sch, kind, id, 0)?
+    kind, id = k, p
+    goto upstream
+  filter:
+  best = best_input(sch, id)?
+  n = inputs(sch, 5, id)?
+  if best == n
+    set_next(sch, 5, id, 0)?
+    return
+  k, p = source(sch, 5, id, best)?
+  kind, id = k, p
+  goto upstream
+
+fn ffmpeg_sched_choke_demux sch id choked
+  n = outputs(sch, 1, id)?
+  i = 0
+  while i < n
+    k, p = destination(sch, 1, id, i)?
+    if k == 3 || k == 4
+      choke_queue(sch, k, p, choked)?
+    if k == 5
+      size = inputs(sch, k, p)?
+      if size == 1
+        choke_queue(sch, k, p, choked)?
+    i += 1
+
+private fn can_run done stamp trailing tolerance -> permit
+  if done return 0
+  if trailing == 0x8000000000000000 return stamp == trailing
+  delta = stamp - trailing
+  if delta >> 63 return 1
+  return delta < tolerance
+
+fn ffmpeg_sched_update sch tolerance
+  stop = terminating(sch)?
+  if stop return
+  ts = ffmpeg_sched_trailing(sch, 0)?
+  publish_stamp(sch, ts)?
+  static for kind in [1, 5]
+    n = count(sch, kind)?
+    i = 0
+    while i < n
+      init_waiter(sch, kind, i)?
+      i += 1
+  runnable = 0
+  muxes = count(sch, 2)?
+  i = 0
+  while i < muxes
+    streams = inputs(sch, 2, i)?
+    j = 0
+    while j < streams
+      done, stamp = mux_stream(sch, i, j)?
+      permit = can_run(done, stamp, ts, tolerance)?
+      if permit
+        kind, id = source(sch, 2, i, j)?
+        ffmpeg_sched_unchoke(sch, 0, kind, id)?
+        runnable = 1
+      j += 1
+    i += 1
+  graphs = count(sch, 5)?
+  i = 0
+  while i < graphs
+    ports = inputs(sch, 5, i)?
+    j = 0
+    while j < ports
+      received, sent = input_finished(sch, i, j)?
+      if received != 0 && sent == 0
+        kind, id = source(sch, 5, i, j)?
+        ffmpeg_sched_unchoke(sch, 0, kind, id)?
+      j += 1
+    i += 1
+  static for kind in [1, 5]
+    if runnable == 0
+      n = count(sch, kind)?
+      i = 0
+      while i < n && runnable == 0
+        done = exited(sch, kind, i)?
+        if done == 0
+          set_next(sch, kind, i, 0)?
+          runnable = 1
+        i += 1
+  static for kind in [1, 5]
+    n = count(sch, kind)?
+    i = 0
+    while i < n
+      prev, next = waiter_state(sch, kind, i)?
+      if prev != next
+        set_waiter(sch, kind, i, next)?
+        if kind == 1
+          ffmpeg_sched_choke_demux(sch, i, next)?
+      i += 1

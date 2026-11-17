@@ -1,0 +1,50 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-hevc-tree enable Surface HEVC transform-tree traversal [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_hevc_tree
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_hevc_tree && { require libvive_hevc_tree hevc_transform_tree.h vive_hevc_transform_mark -lvive_hevc_tree;
++                               avcodec_extralibs="$avcodec_extralibs libvive_hevc_tree_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/hevc/hevcdec.c
++++ b/libavcodec/hevc/hevcdec.c
+@@ -1524,10 +1524,13 @@
+     for (j = (y0 >> log2_min_pu_size); j < (y_end >> log2_min_pu_size); j++)
+         for (i = (x0 >> log2_min_pu_size); i < (x_end >> log2_min_pu_size); i++)
+             is_pcm[i + j * min_pu_width] = 2;
+ }
+ 
++#if CONFIG_LIBVIVE_HEVC_TREE
++#include <hevc_transform_tree_adapter.h>
++#else
+ static int hls_transform_tree(HEVCLocalContext *lc,
+                               const HEVCLayerContext *l,
+                               const HEVCPPS *pps, const HEVCSPS *sps,
+                               int x0, int y0,
+                               int xBase, int yBase, int cb_xBase, int cb_yBase,
+@@ -1651,10 +1654,12 @@
+                 set_deblocking_bypass(l->is_pcm, sps, x0, y0, log2_trafo_size);
+         }
+     }
+     return 0;
+ }
++
++#endif
+ 
+ static int hls_pcm_sample(HEVCLocalContext *lc, const HEVCLayerContext *l,
+                           const HEVCPPS *pps, int x0, int y0, int log2_cb_size)
+ {
+     const HEVCContext *const s = lc->parent;

@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/xiph.c, copyright 2007 The FFmpeg Project.
+places: word
+arithmetic wrapping
+
+# Lavc stores three big-endian sizes inline. Matroska stores two Xiph-laced
+# lengths before the three concatenated bodies. On refusal FFmpeg exposes
+# whichever positions and lengths it had already decoded.
+fn xiph_split_headers extra:bytes first invalid -> a size_a b size_b c size_c starts sizes status
+  n = extra.len
+  if n >= 6
+    tagged = extra.u16be[0]
+    if tagged == first
+      if first > n - 6 return 2, first, 0, 0, 0, 0, 1, 1, invalid
+      p1 = 4 + first
+      l1 = extra.u16be[p1 - 2]
+      if l1 > n - 6 - first return 2, first, p1, l1, 0, 0, 2, 2, invalid
+      p2 = 6 + first + l1
+      l2 = extra.u16be[p2 - 2]
+      if l2 > n - p2 return 2, first, p1, l1, p2, l2, 3, 3, invalid
+      return 2, first, p1, l1, p2, l2, 3, 3, 0
+  guard n >= 3, n < 0x7ffffe00 else unsupported
+  guard extra[0] == 2 else unsupported
+  pos, total, i, first_size, size = 1, 3, 0, 0, 0
+  while i < 2
+    size = 0
+    lace:
+    byte = extra[pos]
+    pos += 1
+    size += byte
+    total += byte
+    if byte == 255
+      if total - 255 < n
+        total += 1
+        goto lace
+    if total > n
+      if i == 0 return 0, size, 0, 0, 0, 0, 0, 1, invalid
+      return 0, first_size, 0, size, 0, 0, 0, 2, invalid
+    if i == 0
+      first_size = size
+    i += 1
+  return pos, first_size, pos + first_size, size, pos + first_size + size, n - total, 3, 3, 0
+  unsupported:
+  return 0, 0, 0, 0, 0, 0, 0, 0, 0xffffffffffffffff

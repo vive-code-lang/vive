@@ -1,6 +1,7 @@
 import planar_planes.vive
 import planar_color.vive
 import planar_chroma.vive
+import direct_rgb.vive
 
 places: word
 
@@ -9,8 +10,14 @@ places: word
 private fn planar_direct yplane uplane vplane:bytes edit dst:mutbytes edit layout matrix range kind sub w, h y0 u0 v0 d0 ys us vs ds bpp
   let cy rv bu gu gv off rgb
   sws_yuv_matrix .. rv bu gu gv off ?
+  if kind in [1, 3]
+    if kind == 1
+      off <<%= 3
+    invoke sws_direct_rgb yplane uplane vplane dst layout kind sub w h y0 u0 v0 d0 ys us vs ds cy rv bu gu gv off bpp ?
+    return
   written_w = w & 0xfffffffffffffffe
-  select.eq written_w sub 2 w written_w
+  if sub == 2
+    written_w = w
   y = 0
   while y < h
     yr = y *% ys +% y0
@@ -41,7 +48,7 @@ private fn planar_direct yplane uplane vplane:bytes edit dst:mutbytes edit layou
 fn sws_planar_rgb edit y u v:bytes edit dst:mutbytes edit sub layout matrix range location arithmetic w h ys us vs ds -> written
   let y0 u0 v0 d0 ye ue ve de
   sws_planar_shape .. ?
-  guard sub <= 2, layout <= 5, location <= 6, arithmetic <= 1
+  guard sub <= 2, layout <= 5, location <= 6, arithmetic <= 3
   select.le bpp layout 1 3 4
   row = w *% bpp
   cw = w +% 1 >> 1
@@ -56,8 +63,11 @@ fn sws_planar_rgb edit y u v:bytes edit dst:mutbytes edit sub layout matrix rang
   goto direct
   select:
   guard (h & 1) == 0 else filter
-  n = w & 15
-  select.eq kind n 0 arithmetic 0
+  kind = 0
+  if arithmetic == 1 && (w & 15) == 0
+    kind = 1
+  if arithmetic == 2
+    kind = 3
   direct:
   planar_direct y u v .. ?
   goto done

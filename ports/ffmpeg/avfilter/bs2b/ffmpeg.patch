@@ -1,0 +1,99 @@
+--- a/configure
++++ b/configure
+@@ -221,4 +221,5 @@
+                            needed for subtitles and ass filter [no]
+   --enable-libbluray       enable BluRay reading using libbluray [no]
++  --enable-libvive-bs2b    use checked Bauer stereo-to-binaural processing [no]
+   --enable-libbs2b         enable bs2b DSP library [no]
+   --enable-libcaca         enable textual display using libcaca [no]
+@@ -2039,4 +2040,5 @@
+     libass
+     libbluray
++    libvive_bs2b
+     libbs2b
+     libcaca
+@@ -4095,5 +4097,5 @@
+ boxblur_filter_deps="gpl"
+ boxblur_opencl_filter_deps="opencl gpl"
+-bs2b_filter_deps="libbs2b"
++bs2b_filter_deps_any="libbs2b libvive_bs2b"
+ bwdif_cuda_filter_deps="ffnvcodec"
+ bwdif_cuda_filter_deps_any="cuda_nvcc cuda_llvm"
+@@ -7243,4 +7245,6 @@
+ enabled libass            && require_pkg_config libass "libass >= 0.11.0" ass/ass.h ass_library_init
+ enabled libbluray         && require_pkg_config libbluray libbluray libbluray/bluray.h bd_open
++enabled libvive_bs2b      && { require libvive_bs2b vive_bs2b.h vive_bauer_profile -lvive_bs2b;
++                               avfilter_extralibs="$avfilter_extralibs libvive_bs2b_extralibs"; }
+ enabled libbs2b           && require_pkg_config libbs2b libbs2b bs2b.h bs2b_open
+ enabled libcelt           && require libcelt celt/celt.h celt_decode -lcelt0 &&
+--- a/libavfilter/af_bs2b.c
++++ b/libavfilter/af_bs2b.c
+@@ -22,5 +22,10 @@
+  */
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_BS2B
++#include "vive_bs2b.h"
++#else
+ #include <bs2b.h>
++#endif
+ 
+ #include "libavutil/channel_layout.h"
+@@ -33,5 +38,7 @@
+ #include "formats.h"
+ 
++#if !CONFIG_LIBVIVE_BS2B
+ typedef void (*filter_func)(t_bs2bdp bs2bdp, uint8_t *sample, int n);
++#endif
+ 
+ typedef struct Bs2bContext {
+@@ -42,7 +49,13 @@
+     int feed;
+ 
++#if CONFIG_LIBVIVE_BS2B
++    uint64_t level, rate;
++    uint8_t coefficients[6 * sizeof(double)];
++    uint8_t history[6 * sizeof(double)];
++#else
+     t_bs2bdp bs2bp;
+ 
+     filter_func filter;
++#endif
+ } Bs2bContext;
+ 
+@@ -65,4 +78,7 @@
+ AVFILTER_DEFINE_CLASS(bs2b);
+ 
++#if CONFIG_LIBVIVE_BS2B
++#include "bs2b_adapter.h"
++#else
+ static av_cold int init(AVFilterContext *ctx)
+ {
+@@ -90,4 +106,6 @@
+         bs2b_close(bs2b->bs2bp);
+ }
++
++#endif
+ 
+ static int query_formats(const AVFilterContext *ctx,
+@@ -121,4 +139,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_BS2B
+ static int filter_frame(AVFilterLink *inlink, AVFrame *frame)
+ {
+@@ -190,4 +209,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad bs2b_inputs[] = {
+     {
+@@ -212,5 +233,7 @@
+     .priv_size      = sizeof(Bs2bContext),
+     .init           = init,
++#if !CONFIG_LIBVIVE_BS2B
+     .uninit         = uninit,
++#endif
+     FILTER_INPUTS(bs2b_inputs),
+     FILTER_OUTPUTS(bs2b_outputs),

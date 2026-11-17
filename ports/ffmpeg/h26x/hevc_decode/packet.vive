@@ -1,0 +1,228 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# HEVC access-unit and slice dispatch, FFmpeg 8.1.1.
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+extern c packet_layout job -> count layers active = ff_vive_hdecode_layout
+extern c metadata job i -> type layer temporal length raw = ff_vive_hdecode_nal
+extern c map_layer job id -> index = ff_vive_hdecode_map
+extern c slice_byte job i -> octet position = ff_vive_hdecode_slice_byte
+extern c tick_start job -> last = ff_vive_hdecode_begin
+extern c clear_layer job layer = ff_vive_hdecode_clear_layer
+extern c recovery job = ff_vive_hdecode_recovery
+extern c store_eos job last = ff_vive_hdecode_eos
+extern c split_packet job -> status = ff_vive_hdecode_split
+extern c note job event value = ff_vive_hdecode_log
+extern c errors -> invalid no_memory = ff_vive_hdecode_errors
+extern c rpu_present job -> present = ff_vive_hdecode_rpu_present
+extern c rpu_drop job = ff_vive_hdecode_rpu_drop
+extern c rpu_storage job size -> ok = ff_vive_hdecode_rpu_storage
+extern c rpu_copy job index = ff_vive_hdecode_rpu_copy
+extern c rpu_parse job index -> status = ff_vive_hdecode_rpu_parse
+extern c skip_level job -> level = ff_vive_hdecode_skip
+extern c select_nal job index -> type layer temporal = ff_vive_hdecode_select
+extern c capabilities job -> hardware explode = ff_vive_hdecode_capabilities
+extern c hw_parameters job -> status = ff_vive_hdecode_hw_parameters
+extern c vps job -> status = ff_vive_hdecode_vps
+extern c sps job -> status = ff_vive_hdecode_sps
+extern c pps job -> status = ff_vive_hdecode_pps
+extern c sei job -> status = ff_vive_hdecode_sei
+extern c active_layers job -> mask = ff_vive_hdecode_active
+extern c slice_header job -> status = ff_vive_hdecode_slice_header
+extern c invalidate_slice job = ff_vive_hdecode_invalidate_slice
+extern c slice_fields job -> type no_rasl first previous threaded = ff_vive_hdecode_slice_fields
+extern c frame_present job layer -> present = ff_vive_hdecode_frame_present
+extern c report_layer job layer = ff_vive_hdecode_report
+extern c enter_layer job layer = ff_vive_hdecode_enter_layer
+extern c start_frame job layer index -> status = ff_vive_hdecode_start_frame
+extern c first_type job -> type = ff_vive_hdecode_first_type
+extern c slice_data job layer index -> status = ff_vive_hdecode_slice_data
+extern c end_frame job layer -> status = ff_vive_hdecode_end_frame
+extern c threaded job -> enabled = ff_vive_hdecode_threaded
+
+private fn is_slice kind
+  guard kind <= 9 || (16 <= kind && kind <= 21)
+
+# The last parameter set or first slice in an active layer is the last
+# input that can change the context consumed by the following frame thread.
+fn hevc_setup_index job -> index
+  count, _, active = packet_layout(job)?
+  i = last = 0
+  scan:
+  guard i < count else done
+  kind, id, _, _, _ = metadata(job, i)?
+  guard id <= 62 else advance
+  layer = map_layer(job, id)?
+  guard layer < 32 else advance
+  guard (active & (1 << layer)) != 0 else advance
+  if 32 <= kind && kind <= 34
+    last = i
+  else
+    is_slice kind else advance
+    octet, position = slice_byte(job, i)?
+    first = (octet >> (7 - position)) & 1
+    if first != 0
+      last = i
+  advance:
+  i += 1
+  goto scan
+  done:
+  return last
+
+fn hevc_copy_rpu raw:bytes edit dst:mutbytes
+  n = raw.len
+  guard 2 <= n
+  count = n - 2
+  invoke byte_copy_into raw[2,count] dst[0,count] ?
+
+private fn dispatch_slice job index kind id level invalid -> status
+  layer = map_layer(job, id)?
+  if layer >= 32
+    return 0
+  if id != 0
+    enabled = active_layers(job)?
+    if (enabled & (1 << layer)) == 0
+      return 0
+  result = slice_header(job)?
+  invalidate_slice job ?
+  if result >= 0x80000000
+    return result
+  style, no_rasl, first, previous, parallel = slice_fields(job)?
+  if level < 0x80000000
+    if level >= 16 && style == 0
+      return 0
+    if level >= 24 && style != 2
+      return 0
+    if level >= 32 && (kind < 16 || 23 < kind)
+      return 0
+  if no_rasl != 0 && (kind == 8 || kind == 9)
+    return 0
+  if previous != layer && parallel != 0
+    present = frame_present(job, previous)?
+    if present != 0
+      report_layer job previous ?
+  enter_layer job layer ?
+  present = frame_present(job, layer)?
+  if first != 0
+    if present != 0
+      note job 4 0 ?
+      return invalid
+    started = start_frame(job, layer, index)?
+    if started >= 0x80000000
+      return started
+  else
+    if present == 0
+      note job 5 0 ?
+      return invalid
+  expected = first_type(job)?
+  if kind != expected
+    note job 6 expected ?
+    return invalid
+  ret = slice_data(job, layer, index)?
+  if ret >= 0x80000000
+    return ret
+  return 0
+
+private fn decode_one job index level invalid -> status
+  kind, layer, _ = select_nal(job, index)?
+  hardware, explode = capabilities(job)?
+  if hardware != 0 && ((32 <= kind && kind <= 34) || kind == 39 || kind == 40)
+    ret = hw_parameters(job)?
+    guard ret < 0x80000000 else failed
+  if kind == 32
+    ret = vps(job)?
+  else if kind == 33
+    ret = sps(job)?
+  else if kind == 34
+    ret = pps(job)?
+  else if kind == 39 || kind == 40
+    ret = sei(job)?
+  else
+    is_slice kind else auxiliary
+    ret = dispatch_slice(job, index, kind, layer, level, invalid)?
+  guard ret < 0x80000000 else failed
+  return 0
+  auxiliary:
+  if (kind < 35 || 38 < kind) && kind != 62 && kind != 63
+    note job 7 kind ?
+  return 0
+  failed:
+  if ret == invalid && explode == 0
+    note job 8 kind ?
+    return 0
+  return ret
+
+fn hevc_access_unit job -> status
+  invalid, no_memory = errors()?
+  last = tick_start(job)?
+  if last != 0
+    recovery job ?
+  _, layers, _ = packet_layout(job)?
+  l = 0
+  while l < layers
+    clear_layer job l ?
+    l += 1
+  ret = split_packet(job)?
+  if ret >= 0x80000000
+    note job 0 0 ?
+    return ret
+  count, _, _ = packet_layout(job)?
+  leading = 1
+  i = 0
+  while i < count
+    kind, _, _, _, _ = metadata(job, i)?
+    if kind == 36 || kind == 37
+      store_eos job leading ?
+      if leading != 0
+        recovery job ?
+    else
+      leading = 0
+    i += 1
+  if 1 < count
+    tail = count - 1
+    kind, id, temporal, size, raw = metadata(job, tail)?
+    if kind == 62 && size > 2 && id == 0 && temporal == 0
+      present = rpu_present(job)?
+      if present != 0
+        rpu_drop job ?
+        note job 1 0 ?
+      ok = rpu_storage(job, raw - 2)?
+      if ok == 0
+        ret = no_memory
+        goto finish
+      rpu_copy job tail ?
+      ret = rpu_parse(job, tail)?
+      if ret >= 0x80000000
+        rpu_drop job ?
+        note job 2 0 ?
+  level = skip_level(job)?
+  i = 0
+  units:
+  guard i < count else finish
+  if level < 0x80000000
+    if 48 <= level
+      goto advance
+    if 8 <= level
+      kind, _, _, _, _ = metadata(job, i)?
+      if kind < 16 && (kind & 1) == 0
+        goto advance
+  ret = decode_one(job, i, level, invalid)?
+  if ret >= 0x80000000
+    note job 3 i ?
+    goto finish
+  advance:
+  i += 1
+  goto units
+  finish:
+  l = 0
+  while l < layers
+    present = frame_present(job, l)?
+    if present != 0
+      if ret < 0x80000000
+        ret = end_frame(job, l)?
+      parallel = threaded(job)?
+      if parallel != 0
+        report_layer job l ?
+    l += 1
+  return ret

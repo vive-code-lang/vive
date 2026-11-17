@@ -112,9 +112,7 @@ private fn residual_level src:bytes edit states:mutbytes edit pos lo r node, cap
     width -= 1
   magnitude += 14
   sign:
-  negative = arithmetic_bypass(src, edit pos, edit lo, r, cap, unchecked)?
-  if negative != 0 return 0 - magnitude
-  return magnitude
+  return arithmetic_signed(src, edit pos, edit lo, r, cap, unchecked, magnitude)?
 
 private fn residual_count edit cache:mutbytes at size count
   cache[at] = count

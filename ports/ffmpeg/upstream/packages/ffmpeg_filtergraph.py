@@ -1,0 +1,75 @@
+from fftools.command_package import command_package
+
+
+package = command_package("filtergraph", "ffmpeg_filter", {
+    "attach": (
+        "ffmpeg_fg_attach_input",
+        "ffmpeg_fg_attach_layout",
+        "ffmpeg_fg_attach_encoder",
+        "ffmpeg_fg_attach_filter",
+    ),
+    "bindings": (
+        "ffmpeg_fg_resolve",
+        "ffmpeg_fg_bind_inputs",
+        "ffmpeg_fg_final_bindings",
+    ),
+    "configuration": (
+        "ffmpeg_fg_config_binary",
+        "ffmpeg_fg_config_option",
+        "ffmpeg_fg_config_options",
+        "ffmpeg_fg_config_parse",
+        "ffmpeg_fg_config_cleanup",
+        "ffmpeg_fg_config_buffersrc",
+        "ffmpeg_fg_config_meta",
+        "ffmpeg_fg_config_run",
+    ),
+    "control": (
+        "ffmpeg_fg_command_queue",
+        "ffmpeg_fg_command_run",
+        "ffmpeg_fg_pad_alloc",
+        "ffmpeg_fg_pad_name",
+        "ffmpeg_fg_free",
+    ),
+    "create": (
+        "ffmpeg_fg_create",
+        "ffmpeg_fg_simple",
+    ),
+    "frames": (
+        "ffmpeg_fg_frame_formats",
+        "ffmpeg_fg_frame_choose",
+        "ffmpeg_fg_frame_read",
+        "ffmpeg_fg_frame_close",
+        "ffmpeg_fg_frame_parameters",
+        "ffmpeg_fg_frame_upstream",
+        "ffmpeg_fg_frame_eof",
+        "ffmpeg_fg_frame_send",
+        "ffmpeg_fg_frame_init",
+        "ffmpeg_fg_frame_uninit",
+        "ffmpeg_fg_frame_name",
+        "ffmpeg_fg_frame_run",
+    ),
+    "output": (
+        "ffmpeg_fg_output_timebase",
+        "ffmpeg_fg_output_adjust",
+        "ffmpeg_fg_output_median",
+        "ffmpeg_fg_output_sync",
+        "ffmpeg_fg_output_close",
+        "ffmpeg_fg_output_frame",
+        "ffmpeg_fg_output_step",
+    ),
+    "pads": (
+        "ffmpeg_fg_pad_insert",
+        "ffmpeg_fg_pad_trim",
+        "ffmpeg_fg_pad_output",
+        "ffmpeg_fg_pad_input",
+    ),
+    "subtitles": (
+        "ffmpeg_fg_subtitle_palette",
+        "ffmpeg_fg_subtitle_rect",
+        "ffmpeg_fg_subtitle_blank",
+        "ffmpeg_fg_subtitle_push",
+        "ffmpeg_fg_subtitle_update",
+        "ffmpeg_fg_subtitle_heartbeat",
+        "ffmpeg_fg_subtitle_frame",
+    ),
+})

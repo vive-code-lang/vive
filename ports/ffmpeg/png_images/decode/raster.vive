@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+namespace png_registered
+
+# High byte marks rows carrying samples, low byte marks rows displayed.
+private table ymasks u16
+  0x80ff 0x80ff 0x080f 0x88ff 0x2233 0xaaff 0x5555
+end
+# Source and display pixel masks differ during the early Adam7 passes.
+private table xmasks u16
+  0x01ff 0x010f 0x11ff 0x1133 0x55ff 0x5555 0xffff
+end
+private table grid u8
+  0x03 0x43 0x02 0x22 0x01 0x11 0x00
+end
+
+private fn pass_bytes pass bits width -> bytes
+  v = grid[pass]
+  start, shift = v >> 4, v & 15
+  if width <= start return 0
+  span = (width - start + (1 << shift) - 1) >> shift
+  return (span * bits + 7) >> 3
+
+fn adam_cursor pass y width height bits consumed -> read draw stop next_y next_pass bytes reset finished
+  masks = ymasks[pass]
+  shift = 7 - (y & 7)
+  need, display = masks >> (shift+8) & 1, masks >> shift & 1
+  if need
+    if consumed return 0, 0, 1, y, pass, 0, 0, 0
+  line = y+1
+  if line < height
+    return need, display, 0, line, pass, 0, 0, 0
+  p = pass
+  while p < 6
+    p += 1
+    size = pass_bytes(p, bits, width)?
+    if size != 0 return need, display, 0, 0, p, size, 1, 0
+    drop(size)
+  return need, display, 0, height, p, 0, 1, 1
+
+fn adam_scatter src:bytes dst:mutbytes width bits pass
+  masks = xmasks[pass]
+  mask, display = masks >> 8, masks & 255
+  x, sample = 0, 0
+  while x < width
+    j = 7 - (x & 7)
+    if (display >> j & 1) != 0
+      if bits == 1
+        goto packed
+      if bits == 2
+        goto packed
+      if bits == 4
+        packed:
+        field = (1 << bits)-1
+        from, to = sample * bits, x * bits
+        v = (src[from >> 3] >> (8-bits-(from & 7))) & field
+        shift = 8-bits-(to & 7)
+        old = dst[to >> 3]
+        dst[to >> 3] = (old & ((field << shift) ^ 255)) | (v << shift)
+      else
+        width_bytes = bits >> 3
+        a, b = sample*width_bytes, x*width_bytes
+        k = 0
+        while k < width_bytes
+          dst[b+k] = src[a+k]
+          k += 1
+    sample += (mask >> j) & 1
+    x += 1
+
+# FFmpeg's MNG LOCO extension adds the saved green channel in host sample
+# byte order. It applies the transform a row late for PNG top prediction.
+fn deloco dst:mutbytes depth alpha little
+  at = 0
+  if depth == 16
+    while (at+5) < dst.len
+      if little
+        green = dst.u16le[at+2]
+        dst.u16le[at] = (Word(dst.u16le[at])+green) & 65535
+        dst.u16le[at+4] = (Word(dst.u16le[at+4])+green) & 65535
+      else
+        green = dst.u16be[at+2]
+        dst.u16be[at] = (Word(dst.u16be[at])+green) & 65535
+        dst.u16be[at+4] = (Word(dst.u16be[at+4])+green) & 65535
+      at += 6 + 2*alpha
+    return
+  while (at+2) < dst.len
+    green = dst[at+1]
+    dst[at] = (Word(dst[at])+green) & 255
+    dst[at+2] = (Word(dst[at+2])+green) & 255
+    at += 3+alpha

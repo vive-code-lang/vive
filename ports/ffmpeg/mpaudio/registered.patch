@@ -310,6 +310,21 @@
      if (ret < 0) {
          av_log(avctx, AV_LOG_ERROR, "Header missing\n");
          return AVERROR_INVALIDDATA;
+@@ -1639,6 +1779,9 @@
+     mp_flush(avctx->priv_data);
+ }
+ 
++#if CONFIG_LIBVIVE_MPAUDIO && (CONFIG_MP3ADU_DECODER || CONFIG_MP3ADUFLOAT_DECODER || CONFIG_MP3ON4_DECODER || CONFIG_MP3ON4FLOAT_DECODER)
++#include "vive_mpa_adu_adapter.h"
++#else
+ #if CONFIG_MP3ADU_DECODER || CONFIG_MP3ADUFLOAT_DECODER
+ static int decode_frame_adu(AVCodecContext *avctx, AVFrame *frame,
+                             int *got_frame_ptr, AVPacket *avpkt)
+@@ -1896,3 +2039,4 @@
+     return buf_size;
+ }
+ #endif /* CONFIG_MP3ON4_DECODER || CONFIG_MP3ON4FLOAT_DECODER */
++#endif /* CONFIG_LIBVIVE_MPAUDIO */
 --- a/libavcodec/mpegaudiodecheader.c
 +++ b/libavcodec/mpegaudiodecheader.c
 @@ -31,6 +31,11 @@

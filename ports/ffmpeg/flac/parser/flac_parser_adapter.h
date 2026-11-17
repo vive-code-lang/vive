@@ -128,11 +128,18 @@ static int flac_parse(AVCodecParserContext *pc, AVCodecContext *ctx,
             }
             break;
         }
-        case FLAC_DROP:
+        case FLAC_DROP: {
+            const uint8_t *event = flac_window_data(&p->markers);
+            size_t reports = AV_RL64(reply + 72);
+            for (size_t i = 0; i < reports; i++, event += 24)
+                av_log(ctx, AV_LOG_DEBUG,
+                       "dropping low score %i frame header from offset %i to %i\n",
+                       (int)AV_RL64(event), (int)AV_RL64(event + 8), (int)AV_RL64(event + 16));
             p->fifo.start += offset;
             p->size -= offset;
             p->markers.start += amount * FLAC_RECORD_SIZE;
             break;
+        }
         case FLAC_RESERVE_MARKERS:
             failed = amount > SIZE_MAX / FLAC_RECORD_SIZE ||
                      flac_window_reserve(&p->markers, offset, amount * FLAC_RECORD_SIZE, 0, 0) < 0;
@@ -146,6 +153,8 @@ static int flac_parse(AVCodecParserContext *pc, AVCodecContext *ctx,
         case FLAC_INPUT:
         case FLAC_FRAME: {
             uint64_t publish = AV_RL64(reply + 64);
+            if (publish & 32)
+                av_log(ctx, AV_LOG_DEBUG, "Junk frame till offset %i\n", (int)amount);
             if (action == FLAC_FRAME && (publish & 16))
                 flac_parser_log(ctx, reply, offset, amount);
             if (publish & 1)

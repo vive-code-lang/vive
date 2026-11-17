@@ -6,6 +6,7 @@ tree. The reference set used for the port is aa7b0c6cf32994c106ae517a08134c28a96
 import argparse
 from contextlib import ExitStack
 import json
+import re
 from pathlib import Path
 import subprocess
 import tempfile
@@ -38,7 +39,13 @@ def compare(stock, vive, path, flags):
                 log.seek(0)
             raise ValueError(f"{path} {flags}: stock exited {stock_code}, Vive exited {vive_code}\n"
                              + "\n".join(log.read().decode(errors="replace") for log in logs))
-        return dict(status=stock_code, pcm_bytes=size)
+        messages = []
+        for log in logs:
+            log.seek(0)
+            messages.append([text for line in log for text in re.findall(rb"^\[flac @ [^]]+\] (.*)", line)])
+        if messages[0] != messages[1]:
+            raise ValueError(f"{path} {flags}: decoder diagnostics differ: {messages!r}")
+        return dict(status=stock_code, pcm_bytes=size, decoder_messages=len(messages[0]))
 
 
 def check(stock, vive, corpus):

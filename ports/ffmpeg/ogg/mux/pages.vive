@@ -1,0 +1,261 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Ogg lacing, granules, page layout and scheduling, FFmpeg 8.1.1.
+import ../../../../core/std/byte_copy.vive
+import ../../../../core/std/crc32_step.vive
+import ../../../../core/std/signed_arithmetic.vive
+import ../../avutil/time/time.vive
+
+places: word
+places lace body packet:bytes
+places header segments data:mutbytes
+arithmetic wrapping
+
+resource QueuedOggPage pointer:word
+
+extern c page_stream ctx stream -> kind shift vp8 last num den preferred duration = ff_vive_op_stream
+extern c page_state stream -> size count granule start = ff_vive_op_state
+extern c clone_page stream -> node = ff_vive_op_clone
+extern c reset_page stream start = ff_vive_op_reset
+extern c first_link ctx -> slot = ff_vive_op_first_link
+extern c load_link slot -> node = ff_vive_op_load_link
+extern c next_link node -> slot = ff_vive_op_next_link
+extern c link_page slot node = ff_vive_op_link
+extern c release_page node -> next = ff_vive_op_release
+extern c store_link slot node = ff_vive_op_store_link
+extern c node_clock ctx node -> granule shift vp8 num den = ff_vive_op_node_clock
+extern c node_count ctx node -> count = ff_vive_op_node_count
+extern c emit_page ctx node flags = ff_vive_op_emit
+extern c noescape append_piece stream packet remaining flags granule -> laces consumed = ff_vive_op_piece
+
+namespace ogg_mux_page
+
+private fn crc_extend body seed -> crc
+  state = seed
+  for octet in body
+    index = (state >> 24) ^ octet
+    crc32_ieee_msb_entry(edit index)?
+    state = (state << 8 ^ index) & 0xffffffff
+  return state
+
+# Header and page body have separate storage in the native Ogg muxer.
+fn seal edit header, lace body serial sequence flags granule -> size
+  n = lace.len
+  write header[0] u32le(0x5367674f) u8(0, flags)
+  write header[6] u64le(granule) u32le(serial, sequence, 0)
+  header[26] = n
+  invoke byte_copy_into(lace, header[27,n]) ?
+  end = 27 + n
+  invoke crc_extend(header[0,end], 0, crc) ?
+  crc = crc_extend(body, crc)?
+  header.u32le[22] = crc
+  return end
+
+fn timestamp granule shift vp8 -> time
+  if shift != 0
+    sar key granule shift 64
+    return key + (granule & ((1 << shift) - 1))
+  if vp8 != 0
+    sar time granule 32 64
+    return
+  return granule
+
+fn clock granule shift vp8 num den -> time
+  pts = timestamp(granule, shift, vp8)?
+  return av_rescale_q_rnd(pts, num, den, 1, 1000000, 5)?
+
+private fn before a b -> yes
+  x = a ^ 0x8000000000000000
+  y = b ^ 0x8000000000000000
+  if x < y return 1
+  return 0
+
+fn video_flush granule last shift vp8 -> flush
+  a = timestamp(last, shift, vp8)?
+  b = timestamp(granule, shift, vp8)?
+  adjacent = i64_saturating_add(a, 1)?
+  advanced = before(adjacent, b)?
+  if advanced return 1
+  if shift != 0
+    if (granule & ((1 << shift) - 1)) == 0 return 1
+  if vp8 != 0
+    if ((granule >> 3) & 0x7ffffff) == 0 return 1
+  return 0
+
+# Append one piece, including the zero terminator for exact 255-byte packet
+# multiples. Only a full page can use 255 as its final lace.
+fn append packet edit segments data, count used remaining -> laces bytes
+  available = min(remaining, 255 - count)
+  guard available != 0
+  n = min(packet.len, available * 255)
+  end = count + available - 1
+  p = count
+  while p < end
+    segments[p] = 255
+    p += 1
+  segments[end] = n - ((available - 1) * 255)
+  invoke byte_copy_into(packet[0,n], data[used,n]) ?
+  return available, n
+
+# Packet granules are absolute signed times for audio and packed state for video.
+# The codec kind comes from the same AVCodecID mapping as stream admission.
+fn packet_granule kind pts duration key first last previous_key shift version padding rate num den -> granule key_pts
+  end = pts + duration
+  if kind == 5
+    if version == 0
+      end = pts
+    anchor = previous_key
+    if key != 0
+      anchor = end
+    difference = end - anchor
+    sext frames difference 32
+    field = 1 << shift
+    small = before(frames, field)?
+    if !small
+      anchor += frames
+      frames = 0
+    return (anchor << shift) | frames, anchor
+  if kind == 2
+    skip = av_rescale_q_rnd(padding, 1, rate, num, den, 5)?
+    return end + skip, previous_key
+  if kind == 3
+    invisible = 3
+    if (first & 16) == 0
+      invisible = ((last >> 30) + 1) & 3
+    distance = 0
+    if key == 0
+      distance = ((last >> 3) & 0x7ffffff) + 1
+    return (end << 32) | (invisible << 30) | (distance << 3), previous_key
+  return end, previous_key
+
+# Unstamped pages retain their insertion position. Stamped pages are sorted
+# by the end time in microseconds after each codec has unpacked its granule.
+fn enqueue ctx stream -> status
+  node = clone_page(stream)?
+  if node == 0 return 0 - 12
+  g, shift, vp8, num, den = node_clock(ctx, node)?
+  start = timestamp(g, shift, vp8)?
+  reset_page(stream, start)?
+  time = clock(g, shift, vp8, num, den)?
+  slot = first_link(ctx)?
+  scan:
+  next = load_link(slot)?
+  if next == 0
+    goto insert
+  if g != 0xffffffffffffffff
+    ng, ns, nv, nn, nd = node_clock(ctx, next)?
+    if ng != 0xffffffffffffffff
+      nt = clock(ng, ns, nv, nn, nd)?
+      precedes = before(time, nt)?
+      if precedes
+        goto insert
+  slot = next_link(next)?
+  goto scan
+  insert:
+  link_page(slot, node)?
+  return 0
+
+fn drain ctx flush
+  let owned:QueuedOggPage
+  slot = first_link(ctx)?
+  node = load_link(slot)?
+  again:
+  if node == 0
+    goto keep
+  count = node_count(ctx, node)?
+  if !flush
+    if count < 2
+      goto keep
+  flags = 0
+  if flush == 1
+    if count == 1
+      flags = 4
+  pointer = node
+  pack owned pointer
+  emit_page ctx node flags either
+  invoke release owned next_node ?
+  node = next_node
+  drop(next_node)
+  goto again
+  keep:
+  store_link(slot, node)?
+
+private fn release take owned:QueuedOggPage -> next
+  unpack owned pointer
+  return release_page(pointer)?
+
+fn destroy ctx
+  let owned:QueuedOggPage
+  slot = first_link(ctx)?
+  node = load_link(slot)?
+  again:
+  if node == 0
+    store_link(slot, node)?
+    return
+  pack owned node
+  invoke release owned next_node ?
+  node = next_node
+  drop(next_node)
+  goto again
+
+fn buffer ctx stream packet granule is_header -> status
+  kind, shift, vp8, last, num, den, preferred, duration = page_stream(ctx, stream)?
+  select.eq video kind 3 1 0
+  select.eq video kind 5 1 video
+  flush = 0
+  if !is_header
+    if video != 0
+      flush = video_flush(granule, last, shift, vp8)?
+      if flush != 0
+        size, count, gp, start = page_state(stream)?
+        if gp != 0xffffffffffffffff
+          queued = enqueue(ctx, stream)?
+          if queued >> 63 return queued
+    used, c, current, first = page_state(stream)?
+    if used != 0
+      if packet.len > 65025 - used
+        queued = enqueue(ctx, stream)?
+        if queued >> 63 return queued
+  remaining = packet.len / 255 + 1
+  pos = piece = 0
+  while remaining != 0
+    used, count, gp, first = page_state(stream)?
+    flags = 0
+    if piece != 0
+      if count == 0
+        flags = 1
+    next = gp
+    if remaining <= 255 - count
+      next = granule
+    n = packet.len - pos
+    invoke append_piece(stream, packet[pos,n], remaining, flags, next, laces, bytes) ?
+    pos += bytes
+    remaining -= laces
+    count += laces
+    used += bytes
+    piece += 1
+    drop laces, bytes
+    if count == 255
+      goto queue
+    if is_header
+      goto advance
+    if preferred != 0
+      if used >= preferred
+        goto queue
+    if duration != 0
+      scaled = clock(next, shift, vp8, num, den)?
+      origin = av_rescale_q_rnd(first, num, den, 1, 1000000, 5)?
+      elapsed = i64_saturating_sub(scaled, origin)?
+      shallow = before(elapsed, duration)?
+      if !shallow
+        goto queue
+    goto advance
+    queue:
+    queued = enqueue(ctx, stream)?
+    if queued >> 63 return queued
+    advance:
+  if flush != 0
+    used, count, gp, t = page_state(stream)?
+    if gp != 0xffffffffffffffff
+      queued = enqueue(ctx, stream)?
+      if queued >> 63 return queued
+  return 0

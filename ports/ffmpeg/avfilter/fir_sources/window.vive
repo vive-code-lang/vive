@@ -1,0 +1,289 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavfilter/window_func.h, copyright 2015 Paul B Mahol.
+import ../../avutil/bessel/bessel.vive
+
+places: word
+places dst:mutbytes
+arithmetic wrapping
+
+extern c fir_cos bits -> value = vfir_cos64
+extern c fir_sin bits -> value = vfir_sin64
+extern c fir_exp bits -> value = vfir_exp64
+extern c fir_cosh bits -> value = vfir_cosh64
+extern c fir_pow32 base exponent -> value = vfir_pow32
+
+private ambient add_term f64.native_expr x0 + x1 * x2
+private ambient sub_term f64.native_expr x0 - x1 * x2
+private ambient centered f64.native_expr bits(0x4000000000000000) * x0 - bits(0x3ff0000000000000)
+private ambient bohman_weight f64.native_expr (bits(0x3ff0000000000000) - x0) * x1 + bits(0x3fd45f306dc9c883) * x2
+private ambient bhann_weight f64.native_expr bits(0x3fe3d70a3d70a3d7) - bits(0x3fdeb851eb851eb8) * x0 - bits(0x3fd851eb851eb852) * x1
+private ambient kaiser_square f64.native_expr bits(0x3ff0000000000000) - x0 * x0
+private ambient kaiser_position f64.native_expr x0 * x1 - bits(0x3ff0000000000000)
+private ambient parzen_center f64.native_expr bits(0x3ff0000000000000) - bits(0x4038000000000000) * x0 * x0 + bits(0x4048000000000000) * x0 * x0 * x0
+private ambient cauchy_denom f64.native_expr bits(0x3ff0000000000000) + bits(0x4050000000000000) * x0 * x0
+
+# Constant and alternating harmonic magnitudes, in FFmpeg expression order:
+# Hamming, Blackman, flat-top, Blackman-Harris, Blackman-Nuttall, Nuttall.
+private table harmonics u64
+  0x3fe147ae147ae148 0x3fdd70a3d70a3d71
+  0x3fdb4d4024b33db0 0x3fdfc7a398201cd6 0x3fb3ac6045baf534
+  0x3ff0000000000000 0x3fffc60487bc5429 0x3ffca8a8a00bfc02 0x3ff483615f7cfb71
+  0x3fe55e6efbafe037 0x3fcebd96c789a119 0x3fad0210b59277df 0x3f80a911caba9273
+  0x3f44770f6c5ec1e5 0x3ef4c56ffa2b6206 0x3e81d8f3ac6ccba2
+  0x3fd6f5c28f5c28f6 0x3fdf4024b33daf8e 0x3fc2157689ca18bd 0x3f87ebaf102363b2
+  0x3fd744ed047ab904 0x3fdf4eaf251c193b 0x3fc17c17a89331a1 0x3f85cb0043f29e18
+  0x3fd6c4e7253da72a 0x3fdf317efe0ce0b9 0x3fc27631b584b1ab 0x3f89d0203e63e8de
+end
+
+private table overlaps u32
+  0 0x3f000000 0x3f000000 0x3f29374c 0x3f000000 0x3e960419 0x3f574bc7
+  0x3f29374c 0x3f29374c 0x3f400000 0x3f29ba5e 0x3f000000 0x3f400000 0x3f400000
+  0x3ea8f5c3 0x3f000000 0x3f400000 0x3f400000 0x3f400000 0x3f400000 0x3f400000
+end
+
+private fn phase multiple, n span:f64 -> angle:f64
+  let pi factor:f64
+  fp.from_bits pi 0x400921fb54442d18
+  fp.of_word factor multiple
+  angle = factor * pi * n / span
+
+private fn cosine angle:f64 -> value:f64
+  raw = fir_cos(angle.bits)?
+  fp.from_bits value raw
+
+private fn cosine_series first last, n span:f64 -> value:f64
+  let acc weight angle wave next:f64
+  raw = harmonics[first]
+  fp.from_bits acc raw
+  for j in 1..last
+    multiple = j << 1
+    angle = phase(multiple, n, span)?
+    wave = cosine(angle)?
+    raw = harmonics[first + j]
+    fp.from_bits weight raw
+    if j & 1
+      invoke sub_term acc weight wave next ?
+    else
+      invoke add_term acc weight wave next ?
+    acc = next
+    drop next, angle, wave
+  value = acc
+
+private fn parzen x:f64 -> value:f64
+  mag = x.bits & 0x7fffffffffffffff
+  let distance one two side:f64, arg power:f32
+  fp.from_bits distance mag
+  if mag <= 0x3fd0000000000000
+    invoke parzen_center distance value ?
+    return
+  if mag <= 0x3fe0000000000000
+    fp.of_word one 1
+    fp.of_word two 2
+    if x.bits >> 63
+      side = one + two * x
+    else
+      side = two * x - one
+    fp.convert arg side
+    bits = fir_pow32(arg.bits, 0x40400000)?
+    fp.from_bits power bits ?
+    power += power
+    if !(x.bits >> 63)
+      power = -power
+    fp.convert value power
+    return
+  fp.of_word value 0
+
+# The integer midpoint in Gauss and the single-precision distances in Tukey
+# are intentional. They differ from the double midpoint used by Bartlett.
+private fn window_point kind index endIndex, n span:f64 -> value:f64
+  let one two half x arg result mid distance scale wave angle pi:f64
+  fp.of_word one 1
+  fp.of_word two 2
+  fp.from_bits half 0x3fe0000000000000
+  fp.from_bits pi 0x400921fb54442d18
+  if !kind
+    value = one
+    return
+  if kind == 1 || kind == 11
+    angle = phase(2, n, span)?
+    wave = cosine(angle)?
+    if kind == 1
+      value = half * (one - wave)
+      return
+    x = n / span - half
+    mag = x.bits & 0x7fffffffffffffff
+    fp.from_bits distance mag
+    invoke bhann_weight distance wave value ?
+    return
+  static for (window, first, terms) in [(2,0,2),(3,2,3),(6,5,11),(7,16,4),(8,20,4),(10,24,4)]
+    if kind == window
+      return cosine_series(first, terms, n, span)?
+  if kind == 4 || kind == 5
+    mid = span / two
+    distance = n - mid
+    x = distance / mid
+    if kind == 4
+      mag = x.bits & 0x7fffffffffffffff
+      fp.from_bits arg mag
+      value = one - arg
+      return
+    value = one - x * distance / mid
+    return
+  if kind == 9 || kind == 12
+    if kind == 9
+      angle = phase(1, n, span)?
+      raw = fir_sin(angle.bits)?
+      fp.from_bits value raw
+      return
+    x = two * n / span - one
+    if !(x.bits & 0x7fffffffffffffff)
+      value = one
+      return
+    angle = pi * x
+    raw = fir_sin(angle.bits)?
+    fp.from_bits wave raw
+    value = wave / angle
+    return
+  if kind == 13
+    middle = endIndex >> 1
+    fp.of_word mid middle
+    fp.from_bits scale 0x3fd999999999999a
+    x = (n - mid) / (scale * span / two)
+    arg = -half * (x * x)
+    raw = fir_exp(arg.bits)?
+    fp.from_bits value raw
+    return
+  if kind == 14
+    let mid32 n32 delta32:f32
+    mid = span / two
+    fp.convert mid32 mid
+    fp.convert mid mid32
+    fp.of_word n32 index
+    delta32 = n32 - mid32
+    mag = delta32.bits & 0x7fffffff
+    fp.from_bits delta32 mag ?
+    fp.convert distance delta32
+    fp.from_bits scale 0x3fd3333333333333
+    x = scale * mid
+    if distance.bits >= x.bits
+      fp.from_bits scale 0x3fe6666666666666
+      angle = pi * (distance - x) / (scale * mid)
+      wave = cosine(angle)?
+      value = half * (one + wave)
+      return
+    value = one
+    return
+  x = n / span
+  if kind == 19
+    invoke centered x arg ?
+    mag = arg.bits & 0x7fffffffffffffff
+    fp.from_bits distance mag
+    angle = pi * distance
+    wave = cosine(angle)?
+    raw = fir_sin(angle.bits)?
+    fp.from_bits result raw
+    invoke bohman_weight distance wave result value ?
+    return
+  arg = two * (x - half)
+  mag = arg.bits & 0x7fffffffffffffff
+  if kind == 17
+    return parzen(arg)?
+  if kind == 16
+    if mag >= 0x3fe0000000000000
+      fp.of_word value 0
+      return
+    invoke cauchy_denom arg result ?
+    value = one / result
+    return
+  if mag <= 0x3fe0000000000000
+    fp.from_bits distance mag
+    fp.of_word scale 6
+    x = -scale * distance
+    raw = fir_exp(x.bits)?
+    fp.from_bits value raw
+    return
+  fp.of_word value 0
+
+# FFmpeg accumulates the Dolph-Chebyshev recurrence from the center out
+# and normalizes both mirrored coefficients by the first absolute sum.
+private fn dolph dst endIndex big, span:f64
+  let one attenuation angle b c sum previous term jval inv factor raw norm:f64, tap:f32
+  fp.of_word one 1
+  fp.from_bits attenuation 0x401e6752e8a84ed4
+  angle = attenuation / span
+  bits = fir_cosh(angle.bits)?
+  fp.from_bits b bits
+  c = one - one / (b * b)
+  fp.of_word norm 0
+  remaining = (endIndex >> 1) + 1
+  while remaining
+    remaining -= 1
+    n = remaining
+    lo = endIndex - n
+    b = one
+    previous = one
+    fp.of_word sum 0
+    if !n
+      sum = one
+    j = 1
+    while j <= n && sum.bits != previous.bits
+      fp.of_word jval j
+      inv = one / jval
+      v = lo + 1 - j
+      fp.of_word factor v
+      term = c * factor * inv
+      b *= term
+      previous = sum
+      sum += b
+      v = n - j
+      fp.of_word factor v
+      b *= factor * inv
+      j += 1
+    fp.of_word factor lo
+    sum /= factor
+    if !(norm.bits & 0x7fffffffffffffff)
+      norm = sum
+    raw = sum / norm
+    fp.convert tap raw
+    dst.u32(big)[n << 2] = tap.bits
+    dst.u32(big)[lo << 2] = tap.bits
+
+private fn kaiser dst big, span:f64
+  let denom one two beta scale stride n pos arg root weight result:f64, tap:f32
+  fp.of_word one 1
+  fp.of_word two 2
+  fp.of_word beta 12
+  denomBits = bessel_i0(beta.bits)?
+  fp.from_bits denom denomBits
+  scale = one / denom
+  stride = two / span
+  for i in 0..(dst.len >> 2)
+    fp.of_word n i
+    invoke kaiser_position n stride pos ?
+    invoke kaiser_square pos arg ?
+    fp.sqrt root arg
+    result = beta * root
+    bits = bessel_i0(result.bits)?
+    fp.from_bits weight bits
+    result = weight * scale
+    fp.convert tap result
+    dst.u32(big)[i << 2] = tap.bits
+    drop pos, arg
+
+fn fir_window dst kind big -> overlapBits
+  count = dst.len >> 2
+  endIndex = count - 1
+  let n span result:f64, tap:f32
+  fp.of_word span endIndex
+  if kind == 15
+    invoke dolph dst endIndex big span ?
+  else if kind == 20
+    invoke kaiser dst big span ?
+  else
+    for i in 0..count
+      fp.of_word n i
+      result = window_point(kind, i, endIndex, n, span)?
+      fp.convert tap result
+      dst.u32(big)[i << 2] = tap.bits
+      drop result
+  overlapBits = overlaps[kind]

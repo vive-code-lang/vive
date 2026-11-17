@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffmpeg_sched.c, copyright 2023 Anton Khirnov.
+places: word
+arithmetic wrapping
+
+extern c choked waiter -> value = vsch_choked
+extern c waiter_mutex waiter acquire = vsch_waiter_mutex
+extern c waiter_sleep waiter = vsch_waiter_sleep
+extern c terminating sch -> flag = vsch_terminating
+
+fn ffmpeg_sched_waiter sch waiter -> result
+  flag = choked(waiter)?
+  if flag == 0 return 0
+  waiter_mutex(waiter, 1)?
+  check:
+  flag = choked(waiter)?
+  if flag
+    stop = terminating(sch)?
+    if stop == 0
+      waiter_sleep(waiter)?
+      goto check
+  stop = terminating(sch)?
+  waiter_mutex(waiter, 0)?
+  return stop
+
+extern c observe_waiter sch kind idx -> result = vsch_observe_waiter
+extern c packet_stream pkt -> port = vsch_packet_stream
+extern c flush_demux sch idx pkt -> result = vsch_flush_demux
+extern c send_stream sch idx port pkt flags -> result = vsch_send_stream
+extern c outputs sch kind idx -> n = vsch_outputs
+extern c fanout sch kind idx port -> n = vsch_fanout
+extern c flush_edge sch idx port j -> closed kind target = vsch_flush_edge
+extern c send_decoder sch idx pkt -> code = vsch_decoder_send
+extern c has_end_queue sch idx -> value = vsch_has_end_queue
+extern c receive_stamp sch idx -> result stamp num den = vsch_receive_stamp
+extern c later a an ad b bn bd -> flag = vsch_later
+extern c write_stamp pkt stamp num den = vsch_write_stamp
+
+fn ffmpeg_sched_demux_send sch idx pkt flags exit_code -> result
+  stop = observe_waiter(sch, 1, idx)?
+  if stop return exit_code
+  port = packet_stream(pkt)?
+  if port == 0xffffffffffffffff return flush_demux(sch, idx, pkt)?
+  return send_stream(sch, idx, port, pkt, flags)?
+
+fn ffmpeg_sched_flush sch idx pkt -> result
+  max, num, den = 0x8000000000000000, 0, 0
+  n = outputs(sch, 1, idx)?
+  i = 0
+  while i < n
+    size = fanout(sch, 1, idx, i)?
+    j = 0
+    while j < size
+      closed, kind, target = flush_edge(sch, idx, i, j)?
+      if closed == 0 && kind == 3
+        code = send_decoder(sch, target, pkt)?
+        if code >> 63 return code
+        report = has_end_queue(sch, target)?
+        if report
+          code, ts, tn, td = receive_stamp(sch, target)?
+          if code >> 63 return code
+          newer = max == 0x8000000000000000
+          if newer == 0 && ts != 0x8000000000000000
+            newer = later(max, num, den, ts, tn, td)?
+          if newer
+            max, num, den = ts, tn, td
+      j += 1
+    i += 1
+  write_stamp(pkt, max, num, den)?
+  return 0
+
+extern c expect_end dec -> enabled = vsch_expect_end
+extern c send_end dec pkt -> result = vsch_send_end
+extern c set_expect_end dec flag = vsch_set_expect_end
+extern c read_decoder dec pkt -> result = vsch_read_decoder
+extern c packet_fields pkt -> data sides = vsch_packet_fields
+
+fn ffmpeg_sched_decoder_receive sch idx dec pkt -> result
+  expect = expect_end(dec)?
+  if expect
+    code = send_end(dec, pkt)?
+    if code >> 63 return code
+    set_expect_end(dec, 0)?
+  code = read_decoder(dec, pkt)?
+  if (code >> 63) == 0
+    data, sides = packet_fields(pkt)?
+    if data == 0 && sides == 0
+      ack = has_end_queue(sch, idx)?
+      if ack
+        set_expect_end(dec, 1)?
+  return code
+
+extern c lock_schedule sch acquire = vsch_lock_schedule
+extern c schedule_locked sch = vsch_schedule_locked
+extern c filter_status fg port direction -> done = vsch_filter_status
+extern c mark_filter fg port direction = vsch_mark_filter
+extern c filter_finish fg port direction = vsch_filter_finish
+extern c count_filter_done fg direction -> done total = vsch_count_filter_done
+extern c push_filter fg port frame -> code = vsch_push_filter
+extern c choose_input sch idx port = vsch_choose_input
+extern c filter_best sch idx -> port = vsch_best_input
+extern c inputs sch kind idx -> n = vsch_inputs
+extern c get_frame sch idx frame -> code index = vsch_get_frame
+extern c store_index target index = vsch_store_index
+extern c encoder_send sch idx frame -> code = vsch_encoder_send
+extern c filter_send sch idx port frame -> code = vsch_filter_send
+
+fn ffmpeg_sched_filter_finish sch fg port receiving
+  lock_schedule(sch, 1)?
+  done = filter_status(fg, port, receiving)?
+  if done == 0
+    mark_filter(fg, port, receiving)?
+    filter_finish(fg, port, receiving)?
+    done, total = count_filter_done(fg, receiving)?
+    if done == total
+      filter_finish(fg, total, receiving)?
+    schedule_locked(sch)?
+  lock_schedule(sch, 0)?
+
+fn ffmpeg_sched_filter_push sch fg port frame -> result
+  if frame return push_filter(fg, port, frame)?
+  ffmpeg_sched_filter_finish(sch, fg, port, 0)?
+  return 0
+
+fn ffmpeg_sched_filter_receive sch idx port target frame eof again -> result
+  best = filter_best(sch, idx)?
+  if best != port
+    choose_input(sch, idx, port)?
+  n = inputs(sch, 5, idx)?
+  if port == n
+    stop = observe_waiter(sch, 5, idx)?
+    if stop return eof
+    return again
+  read:
+  code, actual = get_frame(sch, idx, frame)?
+  if actual >> 63 return eof
+  if code >> 63
+    goto read
+  store_index(target, actual)?
+  return 0
+
+fn ffmpeg_sched_filter_route sch kind idx port frame eof -> result
+  if kind == 4
+    code = encoder_send(sch, idx, frame)?
+    if code == eof
+      ignored = encoder_send(sch, idx, 0)?
+  else
+    code = filter_send(sch, idx, port, frame)?
+    if code == eof
+      ignored = filter_send(sch, idx, port, 0)?
+  return code

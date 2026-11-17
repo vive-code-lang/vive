@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Signed grain and unsigned pixel access for both FFmpeg entry widths.
+places: word
+arithmetic wrapping
+
+fn aom_pixel src:bytes at depth big -> value
+  if depth == 8
+    return src[at]
+  return src.u16(big)[at]
+
+fn aom_pixel_store edit dst:mutbytes at depth big value
+  if depth == 8
+    dst[at] = value & 255
+  else
+    dst.u16(big)[at] = value & 65535
+
+fn aom_grain_sample src:bytes index depth big -> value
+  if depth == 8
+    x = src[index]
+    return (x ^ 128) - 128
+  x = src.u16(big)[index << 1]
+  return (x ^ 32768) - 32768
+
+fn aom_round value shift -> out
+  bias = (1 << shift) >> 1
+  weighted = value + bias
+  sar out weighted shift 64
+
+fn aom_clip value low high -> out
+  # Compare signed words by flipping their sign bits.
+  sign = 0x8000000000000000
+  if (value ^ sign) < (low ^ sign)
+    return low
+  if (high ^ sign) < (value ^ sign)
+    return high
+  return value
+
+fn aom_random edit state, bits -> value
+  feedback = (state ^ (state >> 1) ^ (state >> 3) ^ (state >> 12)) & 1
+  sar next state 1 32
+  state = (next | (feedback << 15)) & 0xffffffff
+  return (state >> (16 - bits)) & ((1 << bits) - 1)

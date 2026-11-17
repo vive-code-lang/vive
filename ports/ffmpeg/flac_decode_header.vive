@@ -17,14 +17,16 @@ fn decode_header src -> first block assignment channels rate bps number variable
 # the same packet; its consumed length ends at the last metadata block.
 fn packet_kind src had_info -> kind
   size = src.len
+  if 5 < size
+    if src.u32be[0] == 0x7f464c41
+      if src[4] == 67
+        return 4
+  if size
+    if (src[0] & 127) == 4
+      return 5
   if size < 10
     return 0
   mark = src.u32be[0]
-  if mark == 0x7f464c41
-    if src[4] == 67
-      return 0
-  if (src[0] & 127) == 4
-    return 0
   if mark == 0x664c6143
     if had_info == 0
       if size >= 42
@@ -45,28 +47,49 @@ fn metadata_bytes src -> used
 
 # Extradata may contain either a bare payload or a native fLaC prefix. A
 # decoder receiving inline metadata checks its first block's type and length.
-fn decode_streaminfo src inline_header -> max_block max_frame rate channels bps samples status
-  at = 0
+fn streaminfo_offset src inline_header -> at extra ! error
+  on fail goto invalid_view
+  size = src.len
   if inline_header
-    field = src.u32be[4]
-    guard (field & 0x7fffffff) == 34
-    at = 8
-  else
-    if src.u32be[0] == 0x664c6143
-      at = 8
-  guard at + 34 <= src.len
+    if size >= 42
+      if (src.u32be[4] & 0x7fffffff) == 34
+        return 8, 0
+    error = 0
+    fail
+  if size < 34
+    error = 26
+    fail
+  if src.u32be[0] == 0x664c6143
+    if size >= 42
+      return 8, 0
+    error = 27
+    fail
+  return 0, size - 34
+  invalid_view:
+  error = 0
+  fail
+
+fn streaminfo_fields src at -> max_block max_frame rate channels bps samples status invalid_field
   bound = src.u16be[at + 2]
   if bound < 16
-    return 16, 0, 0, 0, 0, 0, 1
+    return 16, 0, 0, 0, 0, 0, 1, bound
   frame = src.u24be[at + 7]
   spec = src.u64be[at + 10]
   hz = spec >> 44
   ch = ((spec >> 41) & 7) + 1
   depth = ((spec >> 36) & 31) + 1
   if depth < 4
-    return bound, frame, hz, ch, 16, 0, 2
+    return bound, frame, hz, ch, 16, 0, 2, depth
   total = spec & 0xfffffffff
-  return bound, frame, hz, ch, depth, total, 0
+  return bound, frame, hz, ch, depth, total, 0, 0
+
+fn decode_streaminfo src inline_header -> max_block max_frame rate channels bps samples status
+  let at extra error ignored
+  invoke streaminfo_offset src inline_header at extra error else invalid
+  max_block, max_frame, rate, channels, bps, samples, status, ignored = streaminfo_fields(src, at)?
+  return
+  invalid:
+  fail
 
 # Published stages follow decode_frame: precision precedes the block bound,
 # and the block check precedes a change of sample rate.

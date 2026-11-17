@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/ambient_f32.vive
+import ../../avutil/binary16.vive
+
+places: word
+places src:bytes
+places dst:mutbytes
+arithmetic wrapping
+namespace sws_input
+
+# FFmpeg converts normalized floating channels to the same 16-bit samples
+# consumed by its integer matrix. Scale and round in the caller's FP mode.
+fn unit_float src at bytes big native_half -> sample
+  if bytes == 4
+    bits = src.u32(big)[at]
+  else
+    half = src.u16(big)[at]
+    bits = binary16_widen(half, native_half)?
+  let x factor product:f32
+  fp.from_bits x bits ?
+  fp.from_bits factor 0x477fff00 ?
+  invoke ambient_f32_mul x factor product ?
+  raw = product.bits
+  if raw >= 0x80000000 return 0
+  if raw > 0x7f800000 return 0
+  if raw >= 0x477fff00 return 65535
+  invoke ambient_f32_round_i32 product sample ?
+
+fn float_lane src edit dst, width stride bytes big native_half native_big
+  at = 0
+  for x in 0..width
+    value = unit_float(src, at, bytes, big, native_half)?
+    dst.u16(native_big)[x << 1] = value
+    at += stride

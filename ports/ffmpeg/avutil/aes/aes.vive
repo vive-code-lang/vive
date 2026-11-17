@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/aes.c, copyright 2007 Michael Niedermayer.
+# Four little-endian words represent the four AES columns on every target.
+import boxes.vive
+import ../overlap_view.vive
+
+places: word
+arithmetic wrapping
+
+private fn double_lanes v -> out
+  return ((v & 0x7f7f7f7f) << 1) ^ (((v >> 7) & 0x01010101) * 0x1b)
+
+private fn rotate8 v -> out
+  return (v >> 8) | ((v << 24) & 0xffffffff)
+
+private fn mix v inverse -> out
+  w = v
+  if inverse
+    across = w ^ ((w >> 16) | ((w << 16) & 0xffffffff))
+    w ^= double_lanes(double_lanes(across)?)?
+  r = rotate8(w)?
+  opposite = rotate8(r)?
+  sum = w ^ r ^ opposite ^ rotate8(opposite)?
+  return w ^ sum ^ double_lanes(w ^ r)?
+
+private fn substitute v inverse -> out
+  if inverse return aes_inverse[v]?
+  return aes_forward[v]?
+
+private fn subword v -> out
+  a = aes_forward[v & 255]?
+  b = aes_forward[(v >> 8) & 255]?
+  c = aes_forward[(v >> 16) & 255]?
+  d = aes_forward[v >> 24]?
+  return a | b << 8 | c << 16 | d << 24
+
+# FFmpeg expands complete groups of KC words, including the final partial
+# round. Its last AES-256 group reaches the adjacent state scratch field.
+fn av_aes_schedule keys:mutbytes key:bytes bits decrypt
+  guard bits in [128,192,256]
+  size = bits >> 3
+  rounds = (bits >> 5) + 6
+  end = (rounds + 1) << 4
+  i = 0
+  while i < size
+    keys[i] = key[i]?
+    i += 1
+  pos, rcon = size, 1
+  while pos < end
+    tail = keys.u32le[pos - 4]?
+    v = subword(rotate8(tail)?)?
+    v ^= rcon
+    rcon = double_lanes(rcon)?
+    i = 0
+    while i < size
+      if size == 32 && i == 16
+        v = subword(v)?
+      v ^= keys.u32le[pos + i - size]?
+      keys.u32le[pos + i] = v
+      i += 4
+    pos += size
+  if decrypt
+    pos = 16
+    while pos < (rounds << 4)
+      v = keys.u32le[pos]?
+      keys.u32le[pos] = mix(v, 1)?
+      pos += 4
+  else
+    lo, hi = 0, rounds << 4
+    while lo < hi
+      i = 0
+      while i < 16
+        a = keys.u64le[lo + i]?
+        b = keys.u64le[hi + i]?
+        keys.u64le[lo + i] = b
+        keys.u64le[hi + i] = a
+        i += 8
+      lo += 16
+      hi -= 16
+
+private fn round_column ctx:bytes col step inverse -> out
+  a = substitute(ctx[256 + col]?, inverse)?
+  b = substitute(ctx[257 + ((col + step) & 15)]?, inverse)?
+  c = substitute(ctx[258 + ((col + 8) & 15)]?, inverse)?
+  d = substitute(ctx[259 + ((col - step) & 15)]?, inverse)?
+  return a | b << 8 | c << 16 | d << 24
+
+# Preserve FFmpeg's two scratch blocks while applying the expanded key.
+private fn permute ctx:mutbytes rounds inverse
+  pos = rounds << 4
+  if rounds >= 0x8000000000000000
+    pos = 0
+  step = 4
+  if inverse
+    step = 12
+  while pos > 16
+    pos -= 16
+    col = 0
+    while col < 16
+      v = round_column(ctx, col, step, inverse)?
+      ctx.u32le[240 + col] = mix(v, inverse)?
+      col += 4
+    ctx.u64le[256] = ctx.u64le[240]? ^ ctx.u64le[pos]?
+    ctx.u64le[264] = ctx.u64le[248]? ^ ctx.u64le[pos + 8]?
+  col = 0
+  while col < 16
+    ctx.u32le[240 + col] = round_column(ctx, col, step, inverse)?
+    col += 4
+
+private fn copy_block arena:mutbytes source target
+  lo = arena.u64le[source]?
+  hi = arena.u64le[source + 8]?
+  arena.u64le[target] = lo
+  arena.u64le[target + 8] = hi
+
+# A separate output and IV take the full packet in one call. If either
+# overlaps the mutable context, the adapter binds all four ranges to their
+# true positions in one block-sized arena. The algorithm visits the same
+# fields in the same order in both cases.
+static for (operation, aliased) in [(av_aes_blocks, false), (av_aes_aliased, true)]
+  fn operation state:mutbytes dst:mutbytes iv:mutbytes prefix suffix:bytes stateAt srcAt shared dstAt ivAt count cbc rounds currentRounds inverse
+    firstKey = stateAt + (rounds << 4)
+    for block in 0..count
+      pos = block << 4
+      static for half in [0,8]
+        let input
+        static if aliased
+          input = state.u64le[srcAt + pos + half]?
+        static if !aliased
+          input = ff_overlap_word(prefix, suffix, dst, srcAt, shared, pos + half, 8, 0)?
+        state.u64le[stateAt + 256 + half] = input ^ state.u64le[firstKey + half]?
+      if cbc && !inverse
+        static for half in [0,8]
+          let chain
+          static if aliased
+            chain = state.u64le[ivAt + half]?
+          static if !aliased
+            chain = iv.u64le[half]?
+          state.u64le[stateAt + 256 + half] = state.u64le[stateAt + 256 + half]? ^ chain
+      invoke permute state[stateAt,272] currentRounds inverse ?
+      if cbc && inverse
+        static for half in [0,8]
+          let chain
+          static if aliased
+            chain = state.u64le[ivAt + half]?
+          static if !aliased
+            chain = iv.u64le[half]?
+          state.u64le[stateAt + 240 + half] = state.u64le[stateAt + 240 + half]? ^ chain
+        static if aliased
+          blockAt = srcAt + pos
+          invoke copy_block state blockAt ivAt ?
+        static if !aliased
+          static for half in [0,8]
+            iv.u64le[half] = ff_overlap_word(prefix, suffix, dst, srcAt, shared, pos + half, 8, 0)?
+      static for half in [0,8]
+        output = state.u64le[stateAt + 240 + half]? ^ state.u64le[stateAt + half]?
+        static if aliased
+          state.u64le[dstAt + pos + half] = output
+        static if !aliased
+          dst.u64le[pos + half] = output
+      if cbc && !inverse
+        static if aliased
+          blockAt = dstAt + pos
+          invoke copy_block state blockAt ivAt ?
+        static if !aliased
+          static for half in [0,8]
+            iv.u64le[half] = dst.u64le[pos + half]?

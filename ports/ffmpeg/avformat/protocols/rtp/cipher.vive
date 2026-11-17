@@ -1,0 +1,195 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# SRTP, Copyright (c) 2012 Martin Storsjo. RFC 3711 and RFC 5764.
+import wire.vive
+places: word
+places iv stream digest pkt material result:mutbytes
+arithmetic wrapping
+
+table suites u8
+  "AES_CM_128_HMAC_SHA1_" 0
+  "SRTP_AES128_CM_HMAC_SHA1_" 0
+end
+
+# Padding counts are part of the keying profile. In the DTLS 32-bit
+# profile only media packets truncate authentication to four bytes.
+private fn tag_sizes name:bytes -> media control
+  n = name.len
+  if n == 23
+    start = 0
+  else if n == 27
+    start = 22
+  else
+    return 0, 0
+  i = 0
+  while i < n - 2
+    if suites[start + i] != name[i] return 0, 0
+    i += 1
+  suffix = name.u16be[i]
+  if suffix == 0x3830 return 10, 10
+  if suffix != 0x3332 return 0, 0
+  if start == 0 return 4, 4
+  return 4, 10
+
+extern c release job = ff_vive_srtp_release
+extern c tag_sizes_set job media control = ff_vive_srtp_tags
+extern c noescape decode_key job edit material -> size = ff_vive_srtp_decode_key
+extern c noescape start_key job, material:bytes -> status = ff_vive_srtp_start_key
+extern c noescape save_key job label, src:bytes = ff_vive_srtp_save_key
+extern c noescape encrypt_block job, src:bytes edit stream = ff_vive_srtp_block
+extern c report job which = ff_vive_srtp_report
+
+private fn counter_xor job edit iv stream pkt, begin end
+  at, block = begin, 0
+  while at < end
+    iv.u16be[14] = block & 0xffff
+    encrypt_block(job, iv, edit stream)?
+    amount = min(16, end - at)
+    i = 0
+    while i < amount
+      p = at + i
+      pkt[p] = pkt[p] ^ stream[i]
+      i += 1
+    block += 1
+    at += amount
+
+fn srtp_set_crypto job, suite:bytes edit material iv stream result, invalid -> status
+  release job ?
+  media, control = tag_sizes(suite)?
+  if media == 0
+    report job 0 ?
+    return invalid
+  tag_sizes_set job media control ?
+  decoded = decode_key(job, edit material)?
+  if decoded != 30
+    report job 1 ?
+    return invalid
+  started = start_key(job, material)?
+  if started >> 63 != 0 return started
+  label = 0
+  while label < 6
+    i = 0
+    while i < 14
+      iv[i] = material[16 + i]
+      i += 1
+    iv[7] = iv[7] ^ label
+    kind = label % 3
+    size = if kind == 0 then 16 else 14
+    if kind == 1
+      size = 20
+    i = 0
+    while i < size
+      result[i] = 0
+      i += 1
+    counter_xor(job, edit iv, edit stream, edit result, 0, size)?
+    invoke save_key(job, label, result[0,size]) ?
+    label += 1
+  return 0
+
+extern c noescape packet_key job control edit iv = ff_vive_srtp_packet_key
+extern c noescape authenticate job control, data:bytes = ff_vive_srtp_authenticate
+extern c noescape auth_more job, data:bytes = ff_vive_srtp_auth_more
+extern c noescape auth_tag job edit digest = ff_vive_srtp_auth_tag
+extern c packet_state job -> initialized largest roc rtcp = ff_vive_srtp_state
+extern c publish_media job initialized largest roc = ff_vive_srtp_media
+extern c publish_control job index = ff_vive_srtp_control
+extern c publish_length job size = ff_vive_srtp_length
+
+private fn crypt job control index ssrc edit iv stream pkt, start end
+  packet_key(job, control, edit iv)?
+  iv.u32be[4] = iv.u32be[4] ^ ssrc
+  iv.u64be[6] = iv.u64be[6] ^ index
+  counter_xor(job, edit iv, edit stream, edit pkt, start, end)?
+
+private fn tag job control roc, src:bytes edit iv digest
+  authenticate job control src ?
+  if control == 0
+    iv.u32be[0] = roc
+    invoke auth_more(job, iv[0,4]) ?
+  auth_tag(job, edit digest)?
+
+fn srtp_output_size src:bytes capacity media control invalid -> size
+  if src.len < 8 return invalid
+  kind = rtp_control_type(src[1])?
+  padding = if kind != 0 then control + 4 else media
+  amount = src.len + padding
+  if amount > capacity return 0
+  return amount
+
+fn srtp_seal job edit pkt iv stream digest, length media_tag control_tag invalid -> status
+  ctrl = rtp_control_type(pkt[1])?
+  init, largest, roc, next = packet_state(job)?
+  end = length
+  if ctrl != 0
+    index, ssrc, start, size = next, pkt.u32be[4], 8, control_tag
+    publish_control(job, (next + 1) & 0xffffffff)?
+  else
+    if end < 12 return invalid
+    seq = pkt.u16be[2]
+    if seq < largest
+      roc = (roc + 1) & 0xffffffff
+    publish_media job init seq roc ?
+    index, ssrc, size = (roc << 16) | seq, pkt.u32be[8], media_tag
+    start = rtp_payload_start(pkt, end)?
+    if start == 0 return invalid
+  crypt(job, ctrl, index, ssrc, edit iv, edit stream, edit pkt, start, end)?
+  if ctrl != 0
+    pkt.u32be[end] = index | 0x80000000
+    end += 4
+  invoke tag(job, ctrl, roc, pkt[0,end], iv, digest) ?
+  i = 0
+  while i < size
+    pkt[end + i] = digest[i]
+    i += 1
+  return end + size
+
+# RFC 3711 appendix A. An out-of-order packet can use the preceding cycle.
+# Authenticate with the prospective largest ROC and only then publish state.
+private fn receive_index initialized previous start_roc seq -> index high cycle
+  largest, roc = previous, start_roc
+  if initialized == 0
+    largest = seq
+  guessed = roc
+  if largest < 32768
+    if seq > largest + 32768
+      guessed = (roc - 1) & 0xffffffff
+  else if largest - 32768 > seq
+    guessed = (roc + 1) & 0xffffffff
+  if guessed == roc
+    largest = max(largest, seq)
+  else if guessed == ((roc + 1) & 0xffffffff)
+    roc, largest = guessed, seq
+  return (guessed << 16) | seq, largest, roc
+
+fn srtp_open_packet job edit pkt iv stream digest, length media_tag control_tag invalid -> status
+  if length < 2 return invalid
+  ctrl = rtp_control_type(pkt[1])?
+  size = if ctrl != 0 then control_tag else media_tag
+  if length < size return invalid
+  end = length - size
+  init, largest, roc, next = packet_state(job)?
+  index = 0
+  if ctrl == 0
+    index, largest, roc = receive_index(init, largest, roc, pkt.u16be[2])?
+  invoke tag(job, ctrl, roc, pkt[0,end], iv, digest) ?
+  i, difference = 0, 0
+  while i < size
+    difference |= digest[i] ^ pkt[end + i]
+    i += 1
+  if difference != 0
+    report job 2 ?
+    return invalid
+  publish_length job end ?
+  if end < 12 return invalid
+  if ctrl != 0
+    end -= 4
+    publish_length job end ?
+    trailer = pkt.u32be[end]
+    if (trailer & 0x80000000) == 0 return 0
+    index, ssrc, start = trailer & 0x7fffffff, pkt.u32be[4], 8
+  else
+    publish_media job 1 largest roc ?
+    start = rtp_payload_start(pkt, end)?
+    if start == 0 return invalid
+    ssrc = pkt.u32be[8]
+  crypt(job, ctrl, index, ssrc, edit iv, edit stream, edit pkt, start, end)?
+  return 0

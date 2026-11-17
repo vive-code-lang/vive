@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffmpeg_sched.c, copyright 2023 Anton Khirnov.
+places: word
+arithmetic wrapping
+
+extern c append_destination sch kind idx port dst -> result = vsch_append_destination
+extern c set_source sch kind idx port src = vsch_set_source
+extern c invalid_connection() = vsch_invalid_connection
+
+fn ffmpeg_sched_connect sch src src_kind src_id src_port dst dst_kind dst_id dst_port -> result
+  if !(src_kind in [1, 3, 4, 6])
+    invalid_connection()?
+  code = append_destination(sch, src_kind, src_id, src_port, dst)?
+  if code >> 63 return code
+  if src_kind == 1 || src_kind == 4
+    valid = dst_kind in [2, 3]
+  else
+    valid = dst_kind in [4, 5]
+  if valid == 0
+    invalid_connection()?
+  set_source(sch, dst_kind, dst_id, dst_port, src)?
+  return 0
+
+extern c inputs sch kind idx -> n = vsch_inputs
+extern c outputs sch kind idx -> n = vsch_outputs
+extern c fanout sch kind idx port -> n = vsch_fanout
+extern c stream_end sch idx port -> code = vsch_stream_end
+extern c close_target sch kind idx port i -> code = vsch_close_target
+extern c has_end_queue sch idx -> value = vsch_has_end_queue
+extern c unblock_decoder sch idx = vsch_unblock_decoder
+extern c queue_finish sch kind idx port = vsch_receive_finish
+extern c mux_closed sch idx port = vsch_mux_closed
+extern c lock_schedule sch acquire = vsch_lock_schedule
+extern c schedule_locked sch = vsch_schedule_locked
+extern c finished_mux sch = vsch_finished_mux
+extern c exited sch kind idx = vsch_task_exited
+extern c filter_output sch idx port -> kind target stream = vsch_filter_output
+extern c encoder_send sch idx frame -> code = vsch_encoder_send
+extern c filter_send sch idx port frame -> code = vsch_filter_send
+
+private fn first_error current err eof -> result
+  if current == 0 && (err >> 63) && err != eof return err
+  return current
+
+fn ffmpeg_sched_cleanup sch kind idx eof -> result
+  code = 0
+  if kind == 1
+    n = outputs(sch, kind, idx)?
+    i = 0
+    while i < n
+      err = stream_end(sch, idx, i)?
+      code = first_error(code, err, eof)?
+      i += 1
+    exited(sch, kind, idx)?
+    return code
+  if kind == 2
+    lock_schedule(sch, 1)?
+    n = inputs(sch, kind, idx)?
+    i = 0
+    while i < n
+      queue_finish(sch, kind, idx, i)?
+      mux_closed(sch, idx, i)?
+      i += 1
+    schedule_locked(sch)?
+    lock_schedule(sch, 0)?
+    finished_mux(sch)?
+    return 0
+  if kind == 3 || kind == 4
+    queue_finish(sch, kind, idx, 0)?
+    if kind == 3
+      has = has_end_queue(sch, idx)?
+      if has
+        unblock_decoder(sch, idx)?
+      ports = outputs(sch, kind, idx)?
+    else
+      ports = 1
+    port = 0
+    while port < ports
+      if kind == 3
+        n = fanout(sch, kind, idx, port)?
+      else
+        n = outputs(sch, kind, idx)?
+      i = 0
+      while i < n
+        err = close_target(sch, kind, idx, port, i)?
+        code = first_error(code, err, eof)?
+        i += 1
+      port += 1
+    return code
+  n = inputs(sch, kind, idx)?
+  i = 0
+  while i <= n
+    queue_finish(sch, kind, idx, i)?
+    i += 1
+  n = outputs(sch, kind, idx)?
+  i = 0
+  while i < n
+    target_kind, target, port = filter_output(sch, idx, i)?
+    if target_kind == 4
+      err = encoder_send(sch, target, 0)?
+    else
+      err = filter_send(sch, target, port, 0)?
+    code = first_error(code, err, eof)?
+    i += 1
+  exited(sch, kind, idx)?
+  return code
+
+extern c heartbeat_targets ms -> count = vsch_heartbeat_targets
+extern c heartbeat_props mux pkt -> code = vsch_heartbeat_props
+extern c heartbeat_send sch mux ms index = vsch_heartbeat_send
+
+fn ffmpeg_sched_heartbeat sch mux ms pkt -> result
+  n = heartbeat_targets(ms)?
+  i = 0
+  while i < n
+    code = heartbeat_props(mux, pkt)?
+    if code >> 63 return code
+    heartbeat_send(sch, mux, ms, i)?
+    i += 1
+  return 0
