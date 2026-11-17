@@ -1,7 +1,6 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #ifndef VIVE_AVUTIL_DISPLAY_H
 #define VIVE_AVUTIL_DISPLAY_H
-#include <math.h>
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
@@ -22,8 +21,4 @@ static inline uint64_t ff_vive_display_bits(double v)
     memcpy(&x, &v, sizeof(x));
     return x;
 }
-bool ff_vive_display_hypot(uint64_t x, uint64_t y, uint64_t *result);
-bool ff_vive_display_atan2(uint64_t y, uint64_t x, uint64_t *result);
-bool ff_vive_display_sincos(uint64_t angle, uint64_t *sine, uint64_t *cosine);
-bool ff_vive_display_native_i32(uint64_t bits, uint64_t *result);
 #endif
