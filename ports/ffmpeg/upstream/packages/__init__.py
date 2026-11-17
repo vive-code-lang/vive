@@ -17,6 +17,7 @@ class Package:
     additional_callers: tuple[tuple[str, tuple[str, ...]], ...] = ()
     configured_roots: tuple[tuple[str, str], ...] = ()
     native_patches: tuple[str, ...] = ()
+    caller_conditions: tuple[tuple[str, str], ...] = ()
 
     @property
     def upstream_patch(self):
@@ -62,7 +63,11 @@ def add_native_options(flags, packages):
             selected.update((key, value) for value in values.split(","))
     for package in packages:
         for flag in package.native_options:
-            key, values = flag.split("=", 1)
+            key, separator, values = flag.partition("=")
+            if not separator:
+                if flag not in flags:
+                    flags.append(flag)
+                continue
             missing = [value for value in values.split(",") if (key, value) not in selected]
             if missing:
                 flags.append(key + "=" + ",".join(missing))

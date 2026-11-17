@@ -184,9 +184,17 @@ def libraries(out, compiler, cc):
 
 def symbols(target, mode):
     found = {}
-    config = set((target / "config.h").read_text().splitlines())
-    configured = {p.caller: p.configured_roots for p in PACKAGES if p.configured_roots}
+    config = {line for header in ("config.h", "config_components.h")
+              for line in (target / header).read_text().splitlines()}
+    conditions = dict(pair for package in PACKAGES for pair in package.caller_conditions)
+    configured = {}
+    for package in PACKAGES:
+        configured.setdefault(package.caller, []).extend(package.configured_roots)
     for unit, expected in CALLERS.items():
+        if unit == "fftools/ffplay" and "#define CONFIG_FFPLAY 0" in config:
+            continue
+        if unit in conditions and f"#define {conditions[unit]} 1" not in config:
+            continue
         lines = subprocess.check_output(["nm", "-u", target / (unit + ".o")], text=True).splitlines()
         seen = {line.split()[-1].lstrip("_") for line in lines if line.split()}
         selected = {s for s in seen if s.startswith("vive_")}
