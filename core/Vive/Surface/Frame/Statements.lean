@@ -276,6 +276,8 @@ mutual
         emit n.toSite [t.text,← resolve n.text]
         if !(← accept ",") then break
       expect ";"
+    else if logical.isSome && ["read","write"].contains t.text &&
+        Identifier.valid next && (← peekAt 2).text == "[" then fieldSequence
     else if logical.isSome && next == "," then tupleAssign
     else if next == ":=" || next == "=" then
       let n ← name; discard take

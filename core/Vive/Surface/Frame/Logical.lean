@@ -320,6 +320,19 @@ private def inferredWords (tokens : Array Token) (inputs outputs : List Paramete
             if Identifier.valid n.text && !known.contains n.text then
               known := known.insert n.text
               words := words.push n.text
+    if t.text == "read" && (atLine 2).any (·.text == "[") then
+      let mut depth := 1
+      let mut j := start+3
+      while j < i && depth != 0 do
+        if tokens[j]!.text == "[" then depth := depth+1
+        if tokens[j]!.text == "]" then depth := depth-1
+        j := j+1
+      while j < i do
+        let n := tokens[j]!.text
+        if ["(",","].contains tokens[j-1]!.text && Identifier.valid n && !known.contains n then
+          known := known.insert n
+          words := words.push n
+        j := j+1
     if t.text == "let" then
       let mut inNames := true
       let mut angles := 0

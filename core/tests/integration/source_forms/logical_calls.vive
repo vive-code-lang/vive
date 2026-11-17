@@ -41,3 +41,9 @@ fn observe_exchange(val x:word) -> action:word
   right = 3
   left, right = exchange(move left, move right)?
   return left *% 10 +% right
+
+
+fn read_field_prefix(src:bytes, edit at) -> first second ! first second
+  first = 91
+  second = 92
+  read src[at] u16le(at) u16le(first) u16le(second)

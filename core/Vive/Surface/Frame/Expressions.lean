@@ -470,6 +470,51 @@ def operand : Compile String := do word (← syntaxP Vive.Surface.expression)
 def expressionInto (dest : String) : Compile Unit := do
   discard <| word (← syntaxP Vive.Surface.expression) (some dest)
 
+/-- Read or write consecutive byte fields. The starting offset is evaluated
+    once. Each individual access can refuse after the preceding fields became
+    visible. A successful access proves that its end fits the view extent. -/
+def fieldSequence : Compile Unit := do
+  let action ← take
+  let reading := action.text == "read"
+  let base ← name
+  let (root,carrier) ← viewRoot base
+  unless carrier == "bytes" do problem base "expected a byte view"
+  expect "["
+  let e ← syntaxP Surface.expression
+  expect "]"
+  let start ← match e with
+    | .literal .. => expressionValue e
+    | _ => do
+      let slot ← freshWord
+      expressionTo slot e
+      pure slot
+  let mut offset := 0
+  repeat
+    let layout ← name
+    let some format := (Core.ByteLayout.parse layout.text).toOption | problem layout "unknown packed layout"
+    expect "("
+    repeat
+      let index ← if offset == 0 then pure start else
+        if let some n := start.toNat? then pure (toString (min (n+offset) wordMax))
+        else do
+          let i ← freshWord
+          emit layout.toSite ["add",i,start,toString offset]
+          pure i
+      if reading then
+        let field ← name
+        if (← get).logical.any (fun l => l.readOnly.contains field.text) then
+          problem field "assignment requires an edit parameter"
+        let n ← resolve field.text
+        let n ← if (← get).types.contains n then pure n else declare field "word"
+        emit field.toSite ["bytes.read",n,root,index,layout.text,"?"]
+      else
+        let v ← operand
+        emit layout.toSite ["bytes.write",root,index,layout.text,v,"?"]
+      offset := offset + format.bytes
+      if ← accept ")" then break
+      expect ","
+    if ← accept ";" then break
+
 /-- Indexed writes use the same bounds/refusal edge as reads. Core owns
     mutability and carrier checking for the selected byte layout. -/
 def store : Compile Unit := do
