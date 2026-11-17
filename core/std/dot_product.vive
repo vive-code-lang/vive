@@ -23,3 +23,22 @@ fn dot_i16 a b:bytes big:word -> sum:word
     at +%= 2
   done:
   sum = total
+
+# Accumulate the old signed coefficients against history while applying an
+# independent signed adjustment to each coefficient. Adaptive audio filters
+# use the low 32 bits of the sum and wrap coefficient updates at 16 bits.
+fn dot_update_i16 coefficients:mutbytes history changes:bytes scale big:word -> sum:word
+  size = coefficients.len
+  guard history.len == size, changes.len == size, (size & 1) == 0
+  total = 0
+  count = size >> 1
+  for i in 0..count
+    at = i <<% 1
+    c = coefficients.u16(big)[at]
+    x = history.u16(big)[at]
+    delta = changes.u16(big)[at]
+    sext c c 16
+    sext x x 16
+    total +%= c *% x
+    coefficients.u16(big)[at] = (c +% delta *% scale) & 65535
+  return total & 0xffffffff
