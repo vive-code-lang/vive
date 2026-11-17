@@ -1,7 +1,9 @@
 """Install co-compiled checked roots beside a provider's private FFmpeg adapter."""
 import argparse
 from dataclasses import dataclass, field
+import os
 from pathlib import Path
+import shlex
 import shutil
 import subprocess
 import tempfile
@@ -28,13 +30,13 @@ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, heade
     archive = directory / library
     with tempfile.TemporaryDirectory(dir=directory) as staging:
         fresh = Path(staging) / library
-        subprocess.run(['ar', 'rcs', fresh, *objects], check=True)
+        subprocess.run([*shlex.split(os.environ.get('AR', 'ar')), 'rcs', fresh, *objects], check=True)
         fresh.replace(archive)
     return archive
 
 
 def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str, header: str, groups,
-                  *, procedures=None, value_roots=()):
+                  *, procedures=None, value_roots=(), asm_modules=None):
     directory = adapter.parent / (adapter.stem + '_exports')
     directory.mkdir(exist_ok=True)
     for header_path in runtime.glob('*.h'):
@@ -49,12 +51,15 @@ def embed_exports(adapter: Path, native: Path, runtime: Path, include_macro: str
         grants = (source,) if trusted is True else trusted or ()
         for module in grants:
             command.extend(('--trust-foreign-module', module))
+        for module in (asm_modules or {}).get(source, ()):
+            command.extend(('--trust-asm-module', module))
     with (directory / 'checked.h').open('wb') as output:
         subprocess.run(command, stdout=output, check=True)
     shutil.copyfile(Path(__file__).with_suffix('.h'), directory / 'local.h')
     body = adapter.read_text()
-    adapter.write_text(f'#define VIVE_FFMPEG_HOST_HEADER <{header}>\n'
+    adapter.write_text(f'#define VIVE_FFMPEG_HOST_HEADER "../{header}"\n'
                        f'#define {include_macro} "{directory.name}/local.h"\n' + body)
+    return directory / "checked.h"
 
 
 @dataclass(frozen=True)
@@ -69,6 +74,7 @@ class NativeLibrary:
     value_roots: tuple = ()
     procedures: dict = field(default_factory=dict)
     host_headers: tuple[str, ...] = ()
+    asm_modules: dict = field(default_factory=dict)
 
     def build(self, out, core, native, cc, local_exports=True, *, flags=()):
         out.mkdir(parents=True, exist_ok=True)
@@ -76,7 +82,7 @@ class NativeLibrary:
             shutil.copyfile(self.directory / name, out / name)
         adapter = out / self.adapter
         shutil.copyfile(self.directory / self.adapter, adapter)
-        options = dict(procedures=self.procedures, value_roots=self.value_roots)
+        options = dict(procedures=self.procedures, value_roots=self.value_roots, asm_modules=self.asm_modules)
         if local_exports:
             embed_exports(adapter, native, core / 'runtime', self.macro, self.header, self.groups, **options)
         return archive_exports(out, native, core / 'runtime', cc, self.header,

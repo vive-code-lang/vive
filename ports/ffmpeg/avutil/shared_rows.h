@@ -62,7 +62,7 @@ static inline void ff_vive_shared_rows_close(FFViveSharedRows *rows, unsigned wr
 
 /* A void media callback can continue in place if it cannot allocate the
  * compact arena. Resolve the same offsets through their native permissions. */
-static inline bool ff_vive_shared_rows_read(const FFViveSharedRows *rows, size_t at, uint64_t *value)
+static inline bool ff_vive_shared_rows_read(const FFViveSharedRows *rows, uint64_t at, uint64_t *value)
 {
     for (unsigned i = 0; i < rows->count; i++) {
         FFViveBlockSpan span = rows->plane[i];
@@ -75,7 +75,7 @@ static inline bool ff_vive_shared_rows_read(const FFViveSharedRows *rows, size_t
 }
 
 static inline bool ff_vive_shared_rows_write(FFViveSharedRows *rows, unsigned writable,
-                                            size_t at, uint8_t value)
+                                            uint64_t at, uint8_t value)
 {
     for (unsigned i = 0; i < rows->count; i++) {
         FFViveBlockSpan span = rows->plane[i];

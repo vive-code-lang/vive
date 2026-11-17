@@ -54,22 +54,21 @@ typedef struct FFViveBlockSpan {
     size_t size, at;
 } FFViveBlockSpan;
 
-/* Assign compact offsets to the union of the key, input block, output block
- * and IV. Bytes at the same native address get the same checked place. */
-static inline size_t ff_vive_place_block(FFViveBlockSpan span[4])
+/* Assign compact offsets to the union of the supplied ranges. Bytes at the
+ * same native address get the same checked place. */
+static inline size_t ff_vive_place_ranges(FFViveBlockSpan span[], unsigned order[], unsigned count)
 {
-    unsigned order[4] = { 0, 1, 2, 3 };
     uintptr_t end = 0;
     size_t used = 0;
-    for (int i = 1; i < 4; i++) {
-        int j = i;
+    for (unsigned i = 0; i < count; i++) {
+        unsigned j = i;
         while (j && (uintptr_t)span[order[j - 1]].address > (uintptr_t)span[i].address) {
             order[j] = order[j - 1];
             j--;
         }
         order[j] = i;
     }
-    for (int i = 0; i < 4; i++) {
+    for (unsigned i = 0; i < count; i++) {
         FFViveBlockSpan *s = &span[order[i]];
         uintptr_t start = (uintptr_t)s->address;
         if (!s->size)
@@ -79,6 +78,12 @@ static inline size_t ff_vive_place_block(FFViveBlockSpan span[4])
         end = FFMAX(end, start + s->size);
     }
     return used;
+}
+
+static inline size_t ff_vive_place_block(FFViveBlockSpan span[4])
+{
+    unsigned order[4];
+    return ff_vive_place_ranges(span, order, 4);
 }
 
 #endif
