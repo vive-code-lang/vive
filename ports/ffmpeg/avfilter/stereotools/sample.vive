@@ -1,0 +1,7 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+fn stereo_coefficient data:bytes offset big -> value:f64
+  bits = data.u64(big)[offset]?
+  fp.from_bits value bits
+
