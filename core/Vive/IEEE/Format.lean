@@ -59,6 +59,15 @@ def InputKind.cType : InputKind → String
   | .fp .binary32 => "float" | .fp .binary64 => "double"
   | .i32 => "int32_t" | .u32 => "uint32_t" | .i64 => "int64_t" | .u64 => "uint64_t"
 
+inductive FormulaResult where | number | predicate
+  deriving BEq, Inhabited
+
+inductive Logical where | conjunction | disjunction
+  deriving Repr, Inhabited
+
+def Logical.symbol : Logical → String
+  | .conjunction => "&&" | .disjunction => "||"
+
 /-- Arithmetic has the formula's precision. A conversion explicitly names
     the native type of an input before it participates in that arithmetic. -/
 inductive Expression where
@@ -69,8 +78,46 @@ inductive Expression where
   | math1 (fn : Fin unaryMath.size) (arg : Expression)
   | math2 (fn : Fin binaryMath.size) (lhs rhs : Expression)
   | binary (op : Binary) (lhs rhs : Expression)
+  | compare (op : Comparison) (lhs rhs : Expression)
+  | logical (op : Logical) (lhs rhs : Expression)
+  | logicalNot (arg : Expression)
   | select (op : Comparison) (lhs rhs yes no : Expression)
+  | conditional (condition yes no : Expression)
   deriving Repr, Inhabited
+
+/-- A predicate is a boolean at the native ABI and a zero-or-one Core word.
+    Keep implicit C conversions out of the checked expression language. -/
+def Expression.resultType : Expression → Except String FormulaResult
+  | .input _ | .bits _ | .convertInput .. => pure .number
+  | .neg a | .math1 _ a => do
+    unless (← a.resultType) == .number do throw "expected a floating operand"
+    return .number
+  | .binary _ a b | .math2 _ a b => do
+    unless (← a.resultType) == .number && (← b.resultType) == .number do
+      throw "expected floating operands"
+    return .number
+  | .compare _ a b => do
+    unless (← a.resultType) == .number && (← b.resultType) == .number do
+      throw "expected floating comparison operands"
+    return .predicate
+  | .logical _ a b => do
+    unless (← a.resultType) == .predicate && (← b.resultType) == .predicate do
+      throw "expected predicate operands"
+    return .predicate
+  | .logicalNot a => do
+    unless (← a.resultType) == .predicate do throw "expected a predicate operand"
+    return .predicate
+  | .select _ a b yes no => do
+    unless (← a.resultType) == .number && (← b.resultType) == .number do
+      throw "expected floating comparison operands"
+    let result ← yes.resultType
+    unless (← no.resultType) == result do throw "select alternatives must have the same scalar type"
+    return result
+  | .conditional c yes no => do
+    unless (← c.resultType) == .predicate do throw "expected a predicate in select"
+    let result ← yes.resultType
+    unless (← no.resultType) == result do throw "select alternatives must have the same scalar type"
+    return result
 
 private def Expression.bindings (p : Precision) (e : Expression) : List (Nat × InputKind) := collect e []
 where
@@ -78,9 +125,10 @@ where
     | .input i, acc => (i,.fp p) :: acc
     | .convertInput source i, acc => (i,source) :: acc
     | .bits _, acc => acc
-    | .neg a, acc | .math1 _ a, acc => collect a acc
-    | .binary _ a b, acc | .math2 _ a b, acc => collect a (collect b acc)
+    | .neg a, acc | .math1 _ a, acc | .logicalNot a, acc => collect a acc
+    | .binary _ a b, acc | .math2 _ a b, acc | .compare _ a b, acc | .logical _ a b, acc => collect a (collect b acc)
     | .select _ a b yes no, acc => collect a (collect b (collect yes (collect no acc)))
+    | .conditional c yes no, acc => collect c (collect yes (collect no acc))
 
 def Expression.inputs (e : Expression) : List Nat := (e.bindings .binary64).map Prod.fst
 
@@ -112,7 +160,12 @@ where
     | .math1 fn a, rest => (mathSymbol unaryMath[fn] p ++ "(") :: tokens a (")" :: rest)
     | .math2 fn a b, rest => (mathSymbol binaryMath[fn] p ++ "(") :: tokens a (", " :: tokens b (")" :: rest))
     | .binary op a b, rest => "(" :: tokens a ((" " ++ op.symbol ++ " ") :: tokens b (")" :: rest))
+    | .logicalNot a, rest => "(!" :: tokens a (")" :: rest)
+    | .compare op a b, rest => "(" :: tokens a ((" " ++ op.symbol ++ " ") :: tokens b (")" :: rest))
+    | .logical op a b, rest => "(" :: tokens a ((" " ++ op.symbol ++ " ") :: tokens b (")" :: rest))
     | .select op a b yes no, rest =>
       "(" :: tokens a ((" " ++ op.symbol ++ " ") :: tokens b (" ? " :: tokens yes (" : " :: tokens no (")" :: rest))))
+    | .conditional c yes no, rest => "(" :: tokens c (" ? " :: tokens yes (" : " :: tokens no (")" :: rest)))
+
 
 end Vive.IEEE

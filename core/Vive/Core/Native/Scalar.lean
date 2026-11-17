@@ -68,26 +68,36 @@ private def truncateSigned (p : IEEE.Precision) (wide : Bool) (x : String) : Lis
   return ([s!"  if ({x} >= UINT64_C({negative}) || ({x} >= UINT64_C({positive}) && {x} < UINT64_C({sign}))) return false;"],
           cast ++ fpLoad p x)
 
+private def formulaCType (p : IEEE.Precision) : IEEE.FormulaResult → String
+  | .number => (IEEE.InputKind.fp p).cType
+  | .predicate => "bool"
+
+private def formulaBits (p : IEEE.Precision) (kind : IEEE.FormulaResult) (value : String) : String :=
+  if kind == .predicate then "(uint64_t)(" ++ value ++ ")" else fpBits p value
+
 /-- Each native expression runs at the scalar ABI of its inputs. Grouped
     results share a call, so a driver can select paired math-library routines. -/
 private def expressionCallBody (p : IEEE.Precision) (first : IEEE.Expression)
     (rest : List IEEE.Expression) (policy : ExpressionPolicy) (symbol prototype : String)
-    (kinds : Array IEEE.InputKind) (input : Nat → String) (guards : List String) : String := Id.run do
-  let ty := (IEEE.InputKind.fp p).cType
+    (kinds : Array IEEE.InputKind) (input : Nat → String) (guards : List String) : Result String := do
+  let firstType ← first.resultType
   let arg := fun (i : Nat) => s!"x{i}"
   let params := kinds.toList.zipIdx.map fun (kind,i) => kind.cType ++ " " ++ arg i
   let params := if params.isEmpty then "void" else String.intercalate ", " params
   let scope := if policy == .strictCall then "VV_IEEE_CONTRACT_" else "VV_IEEE_NATIVE_"
   let call := symbol ++ "_fp_expr(" ++ String.intercalate ", " ((List.range kinds.size).map input) ++ ")"
   let render := fun (e : IEEE.Expression) => e.render p arg (fpLiteral p)
+  let resultTypes := firstType :: (← rest.mapM IEEE.Expression.resultType)
   let (resultType, fields, evaluate, publish) := if rest.isEmpty then
-    (ty, [], ["  return " ++ render first ++ ";"], [s!"  *a{kinds.size} = {fpBits p call};"])
+    (formulaCType p firstType, [], ["  return " ++ render first ++ ";"],
+     [s!"  *a{kinds.size} = {formulaBits p firstType call};"])
   else Id.run do
     let aggregate := "struct " ++ symbol ++ "_fp_results"
     let formulas := (first :: rest).zipIdx
-    let members := formulas.map fun (_,i) => s!"  {ty} r{i};"
+    let members := resultTypes.zipIdx.map fun (kind,i) => s!"  {formulaCType p kind} r{i};"
     let fill := formulas.map fun (e,i) => s!"  values.r{i} = {render e};"
-    let outputs := formulas.map fun (_,i) => s!"  *a{kinds.size+i} = {fpBits p s!"values.r{i}"};"
+    let outputs := resultTypes.zipIdx.map fun (kind,i) =>
+      s!"  *a{kinds.size+i} = {formulaBits p kind s!"values.r{i}"};"
     return (aggregate, [aggregate ++ " {"] ++ members ++ ["};"],
             [s!"  {aggregate} values;"] ++ fill ++ ["  return values;"],
             [s!"  const {aggregate} values = {call};"] ++ outputs)
@@ -121,15 +131,15 @@ def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → 
     else String.intercalate "\n" body
   match op with
   | .expressionCall p formula policy =>
-    return expressionCallBody p formula [] policy symbol prototype kinds input guards.reverse
+    expressionCallBody p formula [] policy symbol prototype kinds input guards.reverse
   | .expressionGroup p first second rest =>
-    return expressionCallBody p first (second :: rest) .nativeCall symbol prototype kinds input guards.reverse
+    expressionCallBody p first (second :: rest) .nativeCall symbol prototype kinds input guards.reverse
   | .fromU32 p | .fromI32 p | .fromU64 p | .fromI64 p =>
     return emit [] (fpBits p (fpCast p (input 0)))
   | .convert p q => return emit [] (scalarExpression operand id (.convert p q 0))
   | .binary p fn => return emit [] (scalarExpression operand id (.binary p fn 0 1))
   | .compare p fn => return emit [] s!"({fpLoad p x} {fn.symbol} {fpLoad p (operand 1)})"
-  | .expression p formula => return emit [] (fpBits p (formula.render p input (fpLiteral p)))
+  | .expression p formula => return emit [] (formulaBits p (← formula.resultType) (formula.render p input (fpLiteral p)))
   | .fma p => return emit [] (scalarExpression operand id (.fma p 0 1 2))
   | .sqrt p => return emit [] (scalarExpression operand id (.sqrt p 0))
   | .rint p =>
