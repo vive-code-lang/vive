@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2003 Michael Niedermayer.
+# AVC deblock neighbors, QP early exit and coded residual cache from h264_slice.c.
+places: word
+arithmetic wrapping
+
+extern c kind_at ctx xy -> kind = vafc_kind
+extern c quantizer ctx xy -> qp = vafc_qp
+extern c slice_id ctx xy -> id = vafc_slice_id
+extern c set_neighbors ctx top left right = vafc_set_neighbors
+extern c set_types ctx top left right = vafc_set_types
+extern c fill_motion ctx kind top left topkind leftkind xy list = vafc_motion
+extern c nnz_row ctx xy row -> packed = vafc_nnz_row
+extern c cbp ctx xy -> pattern = vafc_cbp
+extern c set_cbp ctx pattern = vafc_set_cbp
+
+private fn below_threshold ctx qp threshold neighbor -> yes
+  if neighbor >= 0x8000000000000000 return 1
+  other = quantizer(ctx, neighbor)?
+  return ((qp + other + 1) >> 1) <= threshold
+
+private fn skip_edge ctx xy top left right stride threshold paired -> skip
+  if threshold >= 0x8000000000000000 return 0
+  qp = quantizer(ctx, xy)?
+  if qp > threshold return 0
+  if below_threshold(ctx, qp, threshold, left)? == 0 return 0
+  if below_threshold(ctx, qp, threshold, top)? == 0 return 0
+  if paired == 0 return 1
+  if left < 0x8000000000000000
+    if below_threshold(ctx, qp, threshold, right)? == 0 return 0
+  return below_threshold(ctx, qp, threshold, top - stride)?
+
+private fn adjusted_neighbors ctx xy y stride field paired current -> top left right
+  first = xy - 1
+  second = first
+  above = xy - (stride << field)
+  if paired
+    other = kind_at(ctx, first)?
+    mixed = (other ^ current) & 128
+    if y & 1
+      if mixed
+        first -= stride
+    else
+      if current & 128
+        higher = kind_at(ctx, above)?
+        if (higher & 128) == 0
+          above += stride
+      if mixed
+        second += stride
+  return above, first, second
+
+private fn residual edit nz:mutbytes ctx xy top left right kind topkind leftkind rightkind convert
+  for row in 0..4
+    word = nnz_row(ctx, xy, row)?
+    nz.u32le[12 + row * 8] = word
+  pattern = cbp(ctx, xy)?
+  set_cbp ctx pattern ?
+  if topkind
+    word = nnz_row(ctx, top, 3)?
+    nz.u32le[4] = word
+  if leftkind
+    for row in 0..4
+      word = nnz_row(ctx, left, row)?
+      nz[11 + row * 8] = word >> 24
+  if convert == 0 return
+  if topkind & 0x1000000
+    word = cbp(ctx, top)?
+    nz.u16le[4] = ((word >> 12) & 4) * 257
+    nz.u16le[6] = ((word >> 12) & 8) * 257
+  if leftkind & 0x1000000
+    word = cbp(ctx, left)?
+    byte = (word >> 12) & 2
+    nz[11] = byte
+    nz[19] = byte
+  if rightkind & 0x1000000
+    word = cbp(ctx, right)?
+    byte = (word >> 12) & 8
+    nz[27] = byte
+    nz[35] = byte
+  if kind & 0x1000000
+    for q in 0..4
+      byte = (pattern >> 12) & (1 << q)
+      at = 12 + ((q & 1) << 1) + ((q >> 1) << 4)
+      pair = byte * 257
+      nz.u16le[at] = pair
+      nz.u16le[at + 8] = pair
+
+fn avc_fill_cache edit nz:mutbytes ctx xy y stride field paired kind threshold mode sid lists convert -> skip
+  top, left, right = adjusted_neighbors(ctx, xy, y, stride, field, paired, kind)?
+  set_neighbors ctx top left right ?
+  if skip_edge(ctx, xy, top, left, right, stride, threshold, paired)? return 1
+  topkind = kind_at(ctx, top)?
+  leftkind = kind_at(ctx, left)?
+  rightkind = kind_at(ctx, right)?
+  above_id = slice_id(ctx, top)?
+  left_id = slice_id(ctx, right)?
+  if mode == 2
+    if above_id != sid
+      topkind = 0
+    if left_id != sid
+      leftkind = rightkind = 0
+  else
+    if above_id == 65535
+      topkind = 0
+    if left_id == 65535
+      leftkind = rightkind = 0
+  set_types ctx topkind leftkind rightkind ?
+  if kind & 7 return 0
+  fill_motion ctx kind top left topkind leftkind xy 0 ?
+  if lists == 2
+    fill_motion ctx kind top left topkind leftkind xy 1 ?
+  residual(edit nz, ctx, xy, top, left, right, kind, topkind, leftkind, rightkind, convert)?
+  return 0
