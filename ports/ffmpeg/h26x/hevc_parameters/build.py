@@ -15,11 +15,12 @@ FLAGS = ("--enable-parser=hevc", "--enable-decoder=hevc", "--enable-demuxer=hevc
 
 def library(out, native, cc, runtime, flags=()):
     out.mkdir(parents=True, exist_ok=True)
-    for header in ("vive_hevc_parameters.h", "rps_adapter.h"):
+    for header in ("vive_hevc_parameters.h", "hevc_short_term_rps_adapter.h"):
         copyfile(HERE / header, out / header)
+    copyfile(HERE.parent / "bit_context.h", out / "bit_context.h")
     source = HERE / "rps.vive"
     return archive_exports(out, native, runtime, cc, "vive_hevc_parameters.h",
-                           "libvive_hevc_parameters.a", [(source, ROOTS, (source,))], flags)
+                           "libvive_hevc_parameters.a", [(source, ROOTS, ())], flags)
 
 
 if __name__ == "__main__":
