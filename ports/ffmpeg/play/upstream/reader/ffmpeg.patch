@@ -1,0 +1,47 @@
+--- a/configure
++++ b/configure
+@@ -337,4 +337,5 @@
+                            if gnutls, libtls or mbedtls is not used [no]
+   --enable-pocketsphinx    enable PocketSphinx, needed for asr filter [no]
++  --enable-libvive-ffplay-reader run the checked FFplay demux thread [no]
+   --disable-sndio          disable sndio support [autodetect]
+   --disable-schannel       disable SChannel SSP, needed for TLS support on
+@@ -2124,4 +2125,5 @@
+ "
+ 
++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_ffplay_reader"
+ HWACCEL_AUTODETECT_LIBRARY_LIST="
+     amf
+@@ -7517,4 +7519,9 @@
+ fi
+ 
++enabled libvive_ffplay_reader && {
++    enabled libvive_ffplay_read_startup && enabled libvive_ffplay_read_pause || die "FFplay reader requires the FFplay startup and pause providers"
++    require libvive_ffplay_reader vive_ffplay_reader.h vive_play_reader_seek_bounds -lvive_ffplay_reader
++    ffplay_extralibs="$ffplay_extralibs libvive_ffplay_reader_extralibs"
++}
+ if enabled sdl2; then
+     SDL2_CONFIG="${cross_prefix}sdl2-config"
+--- a/fftools/ffplay.c
++++ b/fftools/ffplay.c
+@@ -2854,2 +2854,3 @@
++#if !CONFIG_LIBVIVE_FFPLAY_READER
+ static int stream_has_enough_packets(AVStream *st, int stream_id, PacketQueue *queue) {
+     return stream_id < 0 ||
+@@ -2858,3 +2859,4 @@
+            queue->nb_packets > MIN_FRAMES && (!queue->duration || av_q2d(st->time_base) * queue->duration > 1.0);
+ }
++#endif
+ 
+@@ -2877,2 +2877,5 @@
+ /* this thread gets the stream from the disk or the network */
++#if CONFIG_LIBVIVE_FFPLAY_READER
++#include "ffplay_reader_vive.h"
++#else
+ static int read_thread(void *arg)
+@@ -3224,4 +3227,5 @@
+     return 0;
+ }
++#endif /* CONFIG_LIBVIVE_FFPLAY_READER */
+ 
+ static VideoState *stream_open(const char *filename,

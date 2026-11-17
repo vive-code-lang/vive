@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+import packets.vive
+
+places: word
+arithmetic wrapping
+
+extern c aborting job = ffplay_reader_aborting
+extern c pause_input job -> defer = ffplay_reader_pause_input
+extern c seek_requested job -> target relative flags = ffplay_reader_seek_requested
+extern c seek_file job low target high flags -> result = ffplay_reader_seek_file
+extern c seek_warning job = ffplay_reader_seek_warning
+extern c track_index job track -> index = ffplay_reader_index
+extern c flush job track = ffplay_reader_flush
+extern c byte_seek job = ffplay_reader_seeks_by_byte
+extern c external_clock job bits = ffplay_reader_external_clock
+extern c sought job = ffplay_reader_sought
+extern c is_paused job = ffplay_reader_paused
+extern c single_step job = ffplay_reader_single_step
+extern c attachment_request job = ffplay_reader_attachment_request
+extern c picture_attached job track = ffplay_reader_attached
+extern c ref_picture job -> code = ffplay_reader_ref_picture
+extern c put_picture job track = ffplay_reader_queue_packet
+extern c put_null job track index = ffplay_reader_null
+extern c attachments_done job = ffplay_reader_attachments_done
+extern c wait_input job = ffplay_reader_wait
+extern c repeat_count job -> count start = ffplay_reader_repeat
+extern c set_repeat job count = ffplay_reader_set_repeat
+extern c request_seek job target = ffplay_reader_request_seek
+extern c autoexit job = ffplay_reader_autoexit
+extern c read_frame job -> result = ffplay_reader_read_frame
+extern c input_eof job = ffplay_reader_input_eof
+extern c eof_sent job = ffplay_reader_eof_sent
+extern c set_eof job value = ffplay_reader_set_eof
+extern c io_failed job = ffplay_reader_error
+
+namespace play_reader
+
+# FFplay widens the seek interval by two ticks to accommodate conversion
+# rounding in the relative request. A zero delta leaves both ends unbounded.
+fn seek_bounds target relative -> low high
+  lo, hi = 0x8000000000000000, 0x7fffffffffffffff
+  if relative != 0
+    if relative < 0x8000000000000000
+      lo = target - relative + 2
+      return lo, hi
+    hi = target - relative - 2
+  return lo, hi
+
+private fn flush_open job track
+  index = track_index(job, track)?
+  if index < 0x8000000000000000
+    flush(job, track)?
+
+private fn seek job
+  seek_requested job target relative flags else done
+  low, high = seek_bounds(target, relative)?
+  result = seek_file(job, low, target, high, flags)?
+  if result >> 63
+    seek_warning(job)?
+    goto consumed
+  static for track in [1, 2, 0]
+    flush_open(job, track)?
+  byte_seek job else timestamp
+  bits = 0x7ff8000000000000
+  goto publish
+  timestamp:
+  let time:f64
+  time = seconds(target)?
+  bits = time.bits
+  publish:
+  external_clock(job, bits)?
+  consumed:
+  sought(job)?
+  is_paused job else done
+  single_step(job)?
+  done:
+
+private fn send_eof job track
+  index = track_index(job, track)?
+  if index < 0x8000000000000000
+    put_null(job, track, index)?
+
+private fn attachments job -> status
+  attachment_request job else done
+  picture_attached job 0 else consumed
+  code = ref_picture(job)?
+  if code >> 63 return code
+  put_picture(job, 0)?
+  index = track_index(job, 0)?
+  put_null(job, 0, index)?
+  consumed:
+  attachments_done(job)?
+  done:
+  return 0
+
+fn loop job eof_error -> result
+  again:
+  aborting job else poll
+  return 0
+  poll:
+  defer = pause_input(job)?
+  if defer != 0
+    goto again
+  seek(job)?
+  code = attachments(job)?
+  if code >> 63 return code
+  wait = backpressure(job)?
+  if wait != 0
+    goto sleep
+  done = finished(job)?
+  if done != 0
+    count, start = repeat_count(job)?
+    if count != 1
+      if count != 0
+        set_repeat(job, count - 1)?
+      target = if start == 0x8000000000000000 then 0 else start
+      request_seek(job, target)?
+      goto read
+    autoexit job else read
+    return eof_error
+  read:
+  code = read_frame(job)?
+  if code >> 63
+    if code != eof_error
+      input_eof job else io_error
+    eof_sent job else signal
+    goto io_error
+    signal:
+    static for track in [0, 1, 2]
+      send_eof(job, track)?
+    set_eof(job, 1)?
+    io_error:
+    io_failed job else sleep
+    autoexit job else stop
+    return code
+    stop:
+    return 0
+  set_eof(job, 0)?
+  route(job)?
+  goto again
+  sleep:
+  wait_input(job)?
+  goto again

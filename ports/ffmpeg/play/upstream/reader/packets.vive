@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+import ../../../../../core/std/ambient_f64.vive
+
+places: word
+arithmetic wrapping
+
+# Tracks below are the reader's video, audio and subtitle queues, in that order.
+extern c index_of job track -> index = ffplay_reader_index
+extern c queue_counts job track -> index stopped cover packets duration num den = ffplay_reader_queue_counts
+extern c queue_sizes job -> infinite video audio subtitles maximum minimum = ffplay_reader_queue_sizes
+extern c attached job track = ffplay_reader_attached
+extern c active job track = ffplay_reader_active
+extern c decoder_serials job track -> finished serial = ffplay_reader_decoder_serials
+extern c frames_left job track -> count = ffplay_reader_frames_left
+extern c paused job = ffplay_reader_paused
+extern c read_clock job -> pts dts origin num den start duration = ffplay_reader_read_clock
+extern c stream_index job -> index = ffplay_reader_packet_index
+extern c status_enabled job = ffplay_reader_status_enabled
+extern c metadata_changed job = ffplay_reader_metadata_changed
+extern c print_metadata job = ffplay_reader_print_metadata
+extern c clear_metadata job = ffplay_reader_clear_metadata
+extern c queue_packet job track = ffplay_reader_queue_packet
+extern c release_packet job = ffplay_reader_release_packet
+
+private ambient delta f64.expr x0 * x1 - x2
+private ambient at_most f64.le
+private ambient greater f64.gt
+
+namespace play_reader
+
+private fn timebase num den -> base:f64
+  let n d:f64
+  n = ambient_f64_from_i32(num)?
+  d = ambient_f64_from_i32(den)?
+  base = ambient_f64_div(n, d)?
+
+fn seconds usecs -> value:f64
+  let numerator million:f64
+  numerator = ambient_f64_from_i64(usecs)?
+  fp.from_bits million 0x412e848000000000
+  value = ambient_f64_div(numerator, million)?
+
+# Check the packet timestamp in its stream time base. AV_NOPTS_VALUE can be a
+# real operand when both timestamps are unknown, just as in the demuxer.
+fn in_range pts dts origin num den start duration -> inside
+  if duration == 0x8000000000000000 return 1
+  ts = if pts == 0x8000000000000000 then dts else pts
+  if origin != 0x8000000000000000
+    ts -= origin
+  begin = if start == 0x8000000000000000 then 0 else start
+  let clock base offset elapsed limit:f64
+  clock = ambient_f64_from_i64(ts)?
+  base = timebase(num, den)?
+  offset = seconds(begin)?
+  invoke delta clock base offset elapsed ?
+  limit = seconds(duration)?
+  invoke at_most elapsed limit inside ?
+
+private fn enough job track minimum -> yes
+  index, stopped, cover, packets, ticks, num, den = queue_counts(job, track)?
+  if index >> 63 || stopped != 0 || cover != 0 return 1
+  if packets <= minimum return 0
+  if ticks == 0 return 1
+  let base count span one:f64
+  base = timebase(num, den)?
+  count = ambient_f64_from_i64(ticks)?
+  span = ambient_f64_mul(base, count)?
+  fp.from_bits one 0x3ff0000000000000
+  invoke greater span one yes ?
+
+fn backpressure job -> wait
+  infinite, video, audio, subs, maximum, minimum = queue_sizes(job)?
+  if infinite != 0 && infinite < 0x8000000000000000 return 0
+  total = (video + audio + subs) & 0xffffffff
+  if total < 0x80000000 && total > maximum return 1
+  # FFplay checks audio, then video, then subtitles, stopping on the first
+  # hungry queue.
+  for_track = enough(job, 1, minimum)?
+  if for_track == 0 return 0
+  for_track = enough(job, 0, minimum)?
+  if for_track == 0 return 0
+  wait = enough(job, 2, minimum)?
+
+private fn drained job track -> done
+  active job track else empty
+  finished, serial = decoder_serials(job, track)?
+  if finished != serial return 0
+  remaining = frames_left(job, track)?
+  return remaining == 0
+  empty:
+  return 1
+
+fn finished job -> done
+  paused job else running
+  return 0
+  running:
+  audio = drained(job, 1)?
+  if audio == 0 return 0
+  done = drained(job, 0)?
+
+# A demuxed packet is consumed by either a queue or av_packet_unref.
+# packet_queue_put itself consumes the reference even when enqueue fails.
+resource Payload address:word
+
+private fn publish take payload:Payload, track
+  unpack payload job
+  if track == 3
+    release_packet job ?
+    return
+  queue_packet job track ?
+
+fn route job
+  status_enabled job else clear
+  metadata_changed job else clear
+  print_metadata job ?
+  clear:
+  clear_metadata job ?
+  pts, dts, origin, num, den, start, duration = read_clock(job)?
+  included = in_range(pts, dts, origin, num, den, start, duration)?
+  track = 3
+  if included != 0
+    index = stream_index(job)?
+    audio = index_of(job, 1)?
+    if index == audio
+      track = 1
+      goto dispatch
+    video = index_of(job, 0)?
+    if index == video
+      attached job 0 else video_queue
+      goto subtitle
+      video_queue:
+      track = 0
+      goto dispatch
+    subtitle:
+    sub = index_of(job, 2)?
+    if index == sub
+      track = 2
+  dispatch:
+  let payload:Payload
+  address = job
+  pack payload address
+  publish(move payload, track)?

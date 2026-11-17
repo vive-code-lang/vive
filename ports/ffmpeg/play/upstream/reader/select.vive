@@ -1,0 +1,172 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+
+places: word
+arithmetic wrapping
+
+extern c make_wait job ! error = ffplay_reader_make_wait
+extern c make_packet job ! error = ffplay_reader_make_packet
+extern c make_context job ! error = ffplay_reader_make_context
+extern c has_scan_option() = ffplay_reader_has_scan_option
+extern c add_scan_option() = ffplay_reader_add_scan_option
+extern c remove_scan_option() = ffplay_reader_remove_scan_option
+extern c open_input job -> code = ffplay_reader_open_input
+extern c input_error job code = ffplay_reader_input_error
+extern c check_options() -> code = ffplay_reader_check_options
+extern c adopt job -> genpts discover = ffplay_reader_adopt
+extern c generate_pts job = ffplay_reader_generate_pts
+extern c stream_counts job -> streams types = ffplay_reader_stream_counts
+extern c setup_opts job -> code = ffplay_reader_setup_opts
+extern c find_info job -> code = ffplay_reader_find_info
+extern c free_option job index = ffplay_reader_free_option
+extern c free_options job = ffplay_reader_free_options
+extern c probe_warning job = ffplay_reader_probe_warning
+extern c timing job -> automatic forbidden discontinuous = ffplay_reader_timing
+extern c ogg_input job = ffplay_reader_ogg_input
+extern c byte_seek enabled = ffplay_reader_byte_seek
+extern c duration_limit job seconds = ffplay_reader_duration_limit
+extern c presentation job = ffplay_reader_presentation
+extern c inspect_stream job index -> kind = ffplay_reader_inspect_stream
+extern c selected job kind -> index = ffplay_reader_selected
+extern c specified kind = ffplay_reader_specified
+extern c matches job index kind = ffplay_reader_matches
+extern c select_stream job kind index = ffplay_reader_select_stream
+extern c clear_update job index = ffplay_reader_clear_update
+extern c unknown_specifier kind = ffplay_reader_unknown_specifier
+extern c disabled_tracks() -> video audio subtitles = ffplay_reader_disabled_tracks
+extern c best job kind wanted related -> index = ffplay_reader_best
+extern c display_mode job = ffplay_reader_display_mode
+extern c display_size job index -> width height num den = ffplay_reader_display_size
+extern c set_size width height num den = ffplay_reader_set_size
+extern c component job index -> code = ffplay_reader_component
+extern c automatic_mode job = ffplay_reader_automatic_mode
+extern c set_mode job mode = ffplay_reader_set_mode
+extern c open_tracks job -> video audio = ffplay_reader_open_tracks
+extern c no_tracks job = ffplay_reader_no_tracks
+extern c buffer_policy job = ffplay_reader_buffer_policy
+
+namespace play_reader
+
+# Discovery can add streams. Only streams that existed before discovery have
+# dictionaries in the options array.
+private fn discover_streams job -> status
+  count, types = stream_counts(job)?
+  result = setup_opts(job)?
+  if result >> 63 return result
+  result = find_info(job)?
+  i = 0
+  while i < count
+    free_option(job, i)?
+    i += 1
+  free_options(job)?
+  if result >> 63
+    probe_warning(job)?
+    return 0xffffffffffffffff
+  return 0
+
+private fn configure_timing job
+  automatic, forbidden, discontinuous = timing(job)?
+  if automatic != 0
+    enabled = 0
+    if forbidden == 0 && discontinuous != 0
+      ogg_input job -> set_seek, permit
+      permit:
+      enabled = 1
+    set_seek:
+    byte_seek(enabled)?
+  seconds = if discontinuous != 0 then 10 else 3600
+  duration_limit(job, seconds)?
+  presentation(job)?
+
+# Unmatched explicit selectors use INT_MAX to stop best-stream search from
+# silently choosing a default. The first matching stream of each type wins.
+private fn match_streams job
+  count, types = stream_counts(job)?
+  index = 0
+  while index < count
+    kind = inspect_stream(job, index)?
+    if kind >> 63
+      goto next
+    specified kind else next
+    current = selected(job, kind)?
+    if current == 0xffffffffffffffff
+      matches job index kind else next
+      select_stream(job, kind, index)?
+    next:
+    clear_update(job, index)?
+    index += 1
+  kind = 0
+  while kind < types
+    specified kind else advance
+    current = selected(job, kind)?
+    if current == 0xffffffffffffffff
+      unknown_specifier(kind)?
+      select_stream(job, kind, 0x7fffffff)?
+    advance:
+    kind += 1
+
+private fn open_components job -> status
+  # Values of AVMediaType in the FFmpeg ABI.
+  vk, ak, sk = 0, 1, 3
+  video = selected(job, vk)?
+  audio = selected(job, ak)?
+  subtitles = selected(job, sk)?
+  no_video, no_audio, no_subtitles = disabled_tracks()?
+  if no_video == 0
+    video = best(job, vk, video, 0xffffffffffffffff)?
+  if no_audio == 0
+    audio = best(job, ak, audio, video)?
+  if no_video == 0 && no_subtitles == 0
+    related = if audio >> 63 then video else audio
+    subtitles = best(job, sk, subtitles, related)?
+  display_mode(job)?
+  if video >> 63 == 0
+    width, height, num, den = display_size(job, video)?
+    if width != 0
+      set_size(width, height, num, den)?
+  if audio >> 63 == 0
+    audio_result = component(job, audio)?
+  result = 0xffffffffffffffff
+  if video >> 63 == 0
+    result = component(job, video)?
+  automatic_mode job else subtitle
+  mode = if result >> 63 then 2 else 0
+  set_mode(job, mode)?
+  subtitle:
+  if subtitles >> 63 == 0
+    sub_result = component(job, subtitles)?
+  active_video, active_audio = open_tracks(job)?
+  if active_video >> 63 && active_audio >> 63
+    no_tracks(job)?
+    return 0xffffffffffffffff
+  buffer_policy(job)?
+  return 0
+
+fn open job -> status
+  make_wait job status else done
+  make_packet job status else done
+  make_context job status else done
+  inserted = 0
+  invoke has_scan_option() -> input, set_scan
+  set_scan:
+  add_scan_option()?
+  inserted = 1
+  input:
+  error = open_input(job)?
+  if error >> 63
+    input_error(job, error)?
+    return 0xffffffffffffffff
+  if inserted != 0
+    remove_scan_option()?
+  error = check_options()?
+  if error >> 63 return error
+  genpts, discover = adopt(job)?
+  if genpts != 0
+    generate_pts(job)?
+  if discover != 0
+    error = discover_streams(job)?
+    if error >> 63 return error
+  configure_timing(job)?
+  match_streams(job)?
+  status = open_components(job)?
+  done:
