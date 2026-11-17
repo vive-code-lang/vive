@@ -460,7 +460,9 @@ def AmbientOp.operation? (spelling : String) : Option AmbientOp := do
   | "trunc_i64" => some (.truncI64 p)
   | "trunc_u64" => some (.truncU64 p)
   | _ =>
-    if let some fn := IEEE.mathIndex? IEEE.unaryMath name then
+    if let some fn := IEEE.mathIndex? IEEE.integerMath name then
+      some (.expressionCall p (.mathInteger fn (.input 0)) .nativeCall)
+    else if let some fn := IEEE.mathIndex? IEEE.unaryMath name then
       some (.expression p (.math1 fn (.input 0)))
     else if let some fn := IEEE.mathIndex? IEEE.binaryMath name then
       some (.expression p (.math2 fn (.input 0) (.input 1)))
@@ -488,7 +490,7 @@ def AmbientOp.inputs (op : AmbientOp) : Result (List Ty) := do
     | _ => .word
 
 private def expressionResult (p : IEEE.Precision) (e : IEEE.Expression) : Result Ty := do
-  return if (← e.resultType) == .predicate then .word else .fp p
+  return if (← e.resultType) == .number then .fp p else .word
 
 def AmbientOp.outputs : AmbientOp → Result (List Ty)
   | .expression p e | .expressionCall p e _ => return [← expressionResult p e]

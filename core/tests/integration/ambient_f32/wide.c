@@ -1,6 +1,10 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #include <assert.h>
 #include <fenv.h>
+#include <errno.h>
+#include <inttypes.h>
+#include <stdio.h>
+#include <stdlib.h>
 #include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -42,6 +46,13 @@ static bool reference(unsigned op, uint64_t bits, double b, double c, double d, 
     case 14: r = rint(a); break;
     case 15: *out = a <= b; return true;
     case 18: r = a + a; break;
+    case 21: *out = (uint64_t)lrint(a); return true;
+    case 22: *out = (uint64_t)llrint(a); return true;
+    case 23:
+    case 24:
+        if (bits > UINT32_MAX) return false;
+        *out = op == 23 ? (uint64_t)lrintf(f32(bits)) : (uint64_t)llrintf(f32(bits));
+        return true;
     case 19:
         if (((bits >> 52) & 2047) == 2047 || !(a > -1 && a < 0x1p64)) return false;
         *out = (uint64_t)a;
@@ -79,7 +90,7 @@ void check_wide(void) {
         raw64(-2147483648.75), raw64(-2147483649.0), raw64(2147483647.75),
         raw64(2147483648.0), raw64(0x1.fffffffffffffp63), raw64(0x1p64),
         raw64(-0x1.fffffffffffffp-1), raw64(-1.0),
-        raw32(-0.5f), raw32(-1.0f), raw32(0x1.fffffep63f), raw32(0x1p64f),
+        raw32(-0.5f), raw32(-1.0f), raw32(0x1p31f), raw32(0x1.fffffep63f), raw32(0x1p64f),
         UINT32_C(0x7f800001), raw64(1.0 + 0x1p-24), raw64(1.0 + 0x1p-52), raw64(-2.5),
     };
     const double partners[][3] = {
@@ -89,19 +100,29 @@ void check_wide(void) {
     const int modes[] = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
     for (unsigned m=0; m<sizeof(modes)/sizeof(*modes); ++m) {
         assert(fesetround(modes[m]) == 0);
-        for (unsigned op=0; op<21; ++op)
+        for (unsigned op=0; op<25; ++op)
             for (size_t i=0; i<sizeof(cases)/sizeof(*cases); ++i)
                 for (size_t j=0; j<sizeof(partners)/sizeof(*partners); ++j) {
                     double b=partners[j][0], c=partners[j][1], d=partners[j][2];
                     uint64_t want=0xaba, got=want;
                     assert(feclearexcept(FE_ALL_EXCEPT) == 0);
                     assert(feraiseexcept(FE_DIVBYZERO) == 0);
+                    errno=E2BIG;
                     bool expected=reference(op,cases[i],b,c,d,&want);
+                    int want_errno=errno;
                     int flags=fetestexcept(FE_ALL_EXCEPT);
                     assert(feclearexcept(FE_ALL_EXCEPT) == 0);
                     assert(feraiseexcept(FE_DIVBYZERO) == 0);
+                    errno=E2BIG;
                     assert(vive_evaluate64(op,cases[i],raw64(b),raw64(c),raw64(d),&got) == expected);
-                    assert(got == want && fegetround() == modes[m] && fetestexcept(FE_ALL_EXCEPT) == flags);
+                    int actual_errno = errno, actual_flags = fetestexcept(FE_ALL_EXCEPT);
+                    if (got != want || fegetround() != modes[m] || actual_flags != flags ||
+                        (op >= 21 && actual_errno != want_errno)) {
+                        fprintf(stderr, "mode=%d op=%u input=%016" PRIx64
+                                " actual=%016" PRIx64 "/%x/%d expected=%016" PRIx64 "/%x/%d\n",
+                                modes[m], op, cases[i], got, actual_flags, actual_errno, want, flags, want_errno);
+                        abort();
+                    }
                 }
     }
 }

@@ -34,6 +34,9 @@ def unaryMath : Array String := #[
 def binaryMath : Array String := #[
   "atan2","copysign","fdim","fmax","fmin","fmod","hypot","nextafter","pow","remainder"]
 
+/-- C's signed long and long long results are extended to a Core word. -/
+def integerMath : Array String := #["lrint","llrint"]
+
 def mathIndex? (names : Array String) (name : String) : Option (Fin names.size) := do
   let i ← names.findIdx? (· == name)
   if h : i < names.size then some ⟨i,h⟩ else none
@@ -41,7 +44,7 @@ def mathIndex? (names : Array String) (name : String) : Option (Fin names.size) 
 def mathSymbol (name : String) (p : Precision) := name ++ (if p == .binary32 then "f" else "")
 
 def mathRuntimeSymbol (symbol : String) : Bool :=
-  let known := fun n => unaryMath.contains n || binaryMath.contains n || n == "fma"
+  let known := fun n => unaryMath.contains n || binaryMath.contains n || integerMath.contains n || n == "fma"
   known symbol || (symbol.endsWith "f" && known (symbol.dropRight 1))
 
 /-- Each positional operand has one native scalar representation. -/
@@ -59,7 +62,7 @@ def InputKind.cType : InputKind → String
   | .fp .binary32 => "float" | .fp .binary64 => "double"
   | .i32 => "int32_t" | .u32 => "uint32_t" | .i64 => "int64_t" | .u64 => "uint64_t"
 
-inductive FormulaResult where | number | predicate
+inductive FormulaResult where | number | predicate | integer
   deriving BEq, Inhabited
 
 inductive Logical where | conjunction | disjunction
@@ -76,6 +79,7 @@ inductive Expression where
   | bits (value : UInt64)
   | neg (arg : Expression)
   | math1 (fn : Fin unaryMath.size) (arg : Expression)
+  | mathInteger (fn : Fin integerMath.size) (arg : Expression)
   | math2 (fn : Fin binaryMath.size) (lhs rhs : Expression)
   | binary (op : Binary) (lhs rhs : Expression)
   | compare (op : Comparison) (lhs rhs : Expression)
@@ -89,6 +93,9 @@ inductive Expression where
     Keep implicit C conversions out of the checked expression language. -/
 def Expression.resultType : Expression → Except String FormulaResult
   | .input _ | .bits _ | .convertInput .. => pure .number
+  | .mathInteger _ a => do
+    unless (← a.resultType) == .number do throw "expected a floating operand"
+    return .integer
   | .neg a | .math1 _ a => do
     unless (← a.resultType) == .number do throw "expected a floating operand"
     return .number
@@ -125,7 +132,7 @@ where
     | .input i, acc => (i,.fp p) :: acc
     | .convertInput source i, acc => (i,source) :: acc
     | .bits _, acc => acc
-    | .neg a, acc | .math1 _ a, acc | .logicalNot a, acc => collect a acc
+    | .neg a, acc | .math1 _ a, acc | .mathInteger _ a, acc | .logicalNot a, acc => collect a acc
     | .binary _ a b, acc | .math2 _ a b, acc | .compare _ a b, acc | .logical _ a b, acc => collect a (collect b acc)
     | .select _ a b yes no, acc => collect a (collect b (collect yes (collect no acc)))
     | .conditional c yes no, acc => collect c (collect yes (collect no acc))
@@ -157,6 +164,7 @@ where
     | .convertInput _ i, rest => ("((" ++ (InputKind.fp p).cType ++ ")(" ++ input i ++ "))") :: rest
     | .bits n, rest => bits n :: rest
     | .neg a, rest => "(-" :: tokens a (")" :: rest)
+    | .mathInteger fn a, rest => (mathSymbol integerMath[fn] p ++ "(") :: tokens a (")" :: rest)
     | .math1 fn a, rest => (mathSymbol unaryMath[fn] p ++ "(") :: tokens a (")" :: rest)
     | .math2 fn a b, rest => (mathSymbol binaryMath[fn] p ++ "(") :: tokens a (", " :: tokens b (")" :: rest))
     | .binary op a b, rest => "(" :: tokens a ((" " ++ op.symbol ++ " ") :: tokens b (")" :: rest))

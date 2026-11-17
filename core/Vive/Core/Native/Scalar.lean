@@ -75,9 +75,10 @@ private def truncateInteger (p : IEEE.Precision) (target : Truncation) (x : Stri
 private def formulaCType (p : IEEE.Precision) : IEEE.FormulaResult → String
   | .number => (IEEE.InputKind.fp p).cType
   | .predicate => "bool"
+  | .integer => "uint64_t"
 
 private def formulaBits (p : IEEE.Precision) (kind : IEEE.FormulaResult) (value : String) : String :=
-  if kind == .predicate then "(uint64_t)(" ++ value ++ ")" else fpBits p value
+  if kind == .number then fpBits p value else "(uint64_t)(" ++ value ++ ")"
 
 /-- Each native expression runs at the scalar ABI of its inputs. Grouped
     results share a call, so a driver can select paired math-library routines. -/
