@@ -1,4 +1,4 @@
-"""Differential test of the independent JSON probe against a pinned stock ffprobe."""
+"""Compare the independent Vive probe with a pinned stock ffprobe on files and pipes."""
 import argparse
 import json
 from pathlib import Path
@@ -65,7 +65,8 @@ def match(app, stock, args, path, pipe, subset=False):
 
 def text_writers(app, stock, files, writers=None):
     writers = writers or ("default", "default=nk=1:nw=1", "compact", "compact=p=0:nk=1",
-               "compact=s=@:p=1:e=none", "csv", "csv=nk=0:s=|")
+               "compact=s=@:p=1:e=none", "csv", "csv=nk=0:s=|",
+               "json", "json=c=1", "xml", "xml=x=1")
     selections = (
         ("packet="+PACKET, []),
         ("stream=index,codec_name,profile,codec_type,codec_tag_string,codec_tag,width,height,has_b_frames,sample_rate,channels,start_time,duration,nb_read_packets:stream_disposition=default,comment:stream_tags=language,title", ["-count_packets"]),
@@ -87,6 +88,24 @@ def text_writers(app, stock, files, writers=None):
                                                   got.stderr[:160],expected.stderr[:160]))
                         count+=1
     return {"stock_byte_matches":count,"writers":list(writers),"fixtures":[p.name for p in files]}
+
+
+def repeated_entries(app, stock, path):
+    options = [
+        ["-show_entries", "stream=index:stream=codec_name:"],
+        ["-show_entries", "stream=index", "-show_entries", "stream=codec_type:stream="],
+        ["-show_entries", "stream:stream=index"],
+        ["-show_entries", "format_tags=title:stream_disposition=default:format_tags=encoder"],
+        ["-show_entries", ""],
+    ]
+    comparisons = 0
+    for pipe in (False, True):
+        for args in options:
+            got, ref = (run(binary, args, path, pipe, "json") for binary in (app, stock))
+            if got.returncode != ref.returncode or got.stdout != ref.stdout:
+                raise AssertionError((path.name, args, pipe, got.returncode, ref.returncode, got.stdout[:800], ref.stdout[:800]))
+            comparisons += 1
+    return comparisons
 
 
 def wave(ffmpeg, work, codec, channels, samples):
@@ -148,7 +167,7 @@ def main():
     p.add_argument("--work", type=Path, required=True)
     p.add_argument("--report", type=Path)
     p.add_argument("--codecs", action="store_true", help="include AVC/FLAC fixtures, reorder and crop")
-    p.add_argument("--writers", action="store_true", help="also compare default, compact and CSV bytes")
+    p.add_argument("--writers", action="store_true", help="compare default, compact, CSV, JSON and XML bytes")
     p.add_argument("--hierarchy", action="store_true", help="compare flat and INI text, hierarchy and escaping")
     p.add_argument("--sections", action="store_true", help="also compare chapter and error records")
     p.add_argument("--aiff", action="store_true", help="include AIFF and AIFF-C PCM file/pipe records")
@@ -232,6 +251,7 @@ def main():
     if a.codecs:
         report["codec_field_projections"]=2*len(additional)
     if a.writers:
+        report["repeated_entry_comparisons"]=repeated_entries(a.app,stock,multiple)
         report["text_writers"]=text_writers(a.app,stock,[multiple,a.work/"pcm_alaw.wav",cases[2],shaped,odd])
     if a.hierarchy:
         writers=("flat","flat=h=0","flat=s=@","ini","ini=h=0")

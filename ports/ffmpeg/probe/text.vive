@@ -1,0 +1,185 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Text rendering follows fftools/textformat and libavutil/avstring.c.
+# The caller can flush output between complete characters.
+import ../avutil/strings/utf8.vive
+places: word
+places src:bytes
+places dst:mutbytes
+arithmetic wrapping
+
+namespace probe
+
+private fn hex_digit digit -> c = if digit < 10 then digit + 48 else digit + 87
+
+# A mode is a byte escaping rule shared by keys, string values and hex dumps.
+# 0 plain, 1 JSON, 2 compact/C, 3 CSV, 4 flat key, 5 flat value, 6 INI, 7 XML.
+private fn escape_mode writer escape field -> mode
+  if writer == 5 return 7
+  if writer == 4 return 6
+  if writer == 3 return if field then 4 else 5
+  if field return 0
+  if writer == 1 return 1
+  if writer == 2 && escape return escape + 1
+  return 0
+
+private fn ascii_byte dst edit pos, c mode separator
+  if mode == 7
+    match c
+      38 =>
+        write dst[edit pos] u8(38, 97, 109, 112, 59)
+      34 =>
+        write dst[edit pos] u8(38, 113, 117, 111, 116, 59)
+      60 | 62 =>
+        letter = if c == 60 then 108 else 103
+        write dst[edit pos] u8(38, letter, 116, 59)
+      _ =>
+        write dst[edit pos] u8(c)
+    return
+  if mode == 4
+    out = c
+    if 9 < (c - 48) && 25 < ((c | 32) - 97)
+      out = 95
+    write dst[edit pos] u8(out)
+    return
+  if mode == 3 && c == 34
+    write dst[edit pos] u8(34, 34)
+    return
+  if mode == 1 || mode == 2 || mode == 5 || mode == 6
+    if c == 10 || c == 13
+      esc = if c == 10 then 110 else 114
+      goto escaped
+    if mode != 5
+      if c == 8 || c == 12
+        esc = if c == 8 then 98 else 102
+        goto escaped
+      if mode != 2
+        if c == 9
+          esc = 116
+          goto escaped
+        if c < 32
+          mark = if mode == 1 then 117 else 120
+          hi = hex_digit(c >> 4)?
+          lo = hex_digit(c & 15)?
+          write dst[edit pos] u8(92, mark, 48, 48, hi, lo)
+          return
+    esc = c
+    guard !(c == 92) else escaped
+    guard !(mode == 1 && c == 34) else escaped
+    guard !(mode == 2 && c == separator) else escaped
+    guard !(mode == 5 && c in [34, 96, 36]) else escaped
+    guard !(mode == 6 && c in [35, 61, 58]) else escaped
+  write dst[edit pos] u8(c)
+  return
+  escaped:
+  write dst[edit pos] u8(92, esc)
+
+fn quote src writer escape separator -> yes
+  if writer == 1 || writer == 3 return 1
+  if writer == 2 && escape == 2
+    for c in src
+      if c == separator || c in [10, 13, 34] return 1
+  return 0
+
+fn render_text src dst at writer escape separator field -> next written
+  mode = escape_mode(..)?
+  utf8_flags = if mode == 7 then 8 else 0
+  pos, i = 0, at
+  while i < src.len
+    guard !(dst.len - pos < 6) else done
+    c = src[i]
+    if c < 128 && (!utf8_flags || 32 <= c)
+      ascii_byte(dst, edit pos, c, mode, separator)?
+      i += 1
+      goto advance
+    n, scalar, assigned, valid = ff_utf8_scalar(src, i, utf8_flags)?
+    if !valid
+      if mode == 4
+        write dst[edit pos] u8(95, 95, 95)
+        goto consumed
+      write dst[edit pos] u8(0xef, 0xbf, 0xbd)
+      goto consumed
+    j = 0
+    while j < n
+      b = if mode == 4 then 95 else src[i + j]
+      write dst[edit pos] u8(b)
+      j += 1
+    consumed:
+    i += n
+    advance:
+  done:
+  return i, pos
+
+# The upstream formatter has already applied the user's validation policy.
+# Preserve those octets, including arbitrary bytes in string_validation=ignore.
+fn escape_bytes src dst at writer escape separator field -> next written
+  mode = escape_mode(..)?
+  pos, i = 0, at
+  while i < src.len
+    if dst.len - pos < 6
+      goto finished
+    c = src[i]
+    ascii_byte(dst, edit pos, c, mode, separator)?
+    i += 1
+  finished:
+  return i, pos
+
+private fn fold c -> out
+  if c - 65 < 26 return c + 32
+  return c
+
+fn named fields:bytes key:bytes -> yes
+  first = i = 0
+  while first <= fields.len
+    while i < fields.len
+      guard !(fields[i] == 44) else token
+      i += 1
+    token:
+    if i - first == key.len
+      j = 0
+      while j < key.len
+        a = fold(fields[first + j])?
+        b = fold(key[j])?
+        guard !(a != b) else different
+        j += 1
+      return 1
+    different:
+    if i == fields.len return 0
+    i += 1
+    first = i
+  return 0
+
+# One row from FFmpeg's 16-byte offset/hex/printable dump. The writer escapes
+# these bytes with the same policy as any other value.
+fn dump_line src dst at -> next written
+  digits, high = 8, at >> 32
+  while high
+    digits += 1
+    high >>= 4
+  pos = 0
+  while digits
+    digits -= 1
+    c = hex_digit((at >> (digits * 4)) & 15)?
+    write dst[edit pos] u8(c)
+  write dst[edit pos] u8(58, 32)
+  n = src.len - at
+  n = if n < 16 then n else 16
+  j = 0
+  while j < 16
+    a = b = 32
+    if j < n
+      c = src[at + j]
+      a = hex_digit(c >> 4)?
+      b = hex_digit(c & 15)?
+    write dst[edit pos] u8(a, b)
+    j += 1
+    if !(j & 1)
+      write dst[edit pos] u8(32)
+  write dst[edit pos] u8(32)
+  j = 0
+  while j < n
+    c = src[at + j]
+    c = if c - 32 < 95 then c else 46
+    write dst[edit pos] u8(c)
+    j += 1
+  write dst[edit pos] u8(10)
+  return at + n, pos
