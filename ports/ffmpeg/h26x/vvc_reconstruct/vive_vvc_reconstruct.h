@@ -21,7 +21,7 @@ bool ff_vive_vrc_available(uint64_t job, uint64_t x, uint64_t y, uint64_t w, uin
 bool ff_vive_vrc_predict(uint64_t job, uint64_t x, uint64_t y, uint64_t w, uint64_t h, uint64_t component);
 bool ff_vive_vrc_cclm(uint64_t job, uint64_t x, uint64_t y, uint64_t w, uint64_t h);
 bool ff_vive_vrc_inverse(uint64_t job, uint64_t handle, uint64_t channel);
-bool ff_vive_vrc_ciip(uint64_t job);
+bool ff_vive_vrc_ciip(uint64_t job, uint64_t *status);
 bool ff_vive_vrc_free(uint64_t job, uint64_t rs);
 bool ff_vive_vrc_layout(uint64_t job, uint64_t c, uint64_t *hs, uint64_t *vs, uint64_t *pixels, uint64_t *ctb, uint64_t *ring);
 bool ff_vive_vrc_vector(uint64_t job, uint64_t *x, uint64_t *y);

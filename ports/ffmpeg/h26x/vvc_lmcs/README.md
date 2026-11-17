@@ -2,6 +2,8 @@
 
 [The Surface implementation](mapping.vive) derives the forward and inverse luma tables, orders their partial writes on invalid parameter sets, maps each active luma pixel, and scales signed chroma residuals using the decoded luma neighbourhood. A cached virtual pipeline data unit reuses its chroma scale. The FFmpeg adapter exposes the active frame and its native sample layout, parameter-set fields and neighbour availability.
 
+A 10- or 12-bit luma sample outside its active table returns `AVERROR_INVALIDDATA`. Earlier pixels in the block retain their mapped values. Inter prediction, combined inter/intra reconstruction and the inverse filter return this error through the frame worker.
+
 From the repository root, set `OUT` to a scratch directory and `ARCHIVE` to the pinned FFmpeg 8.1.1 source tarball.
 
 ```sh

@@ -101,12 +101,21 @@ bool ff_vive_vipm_intra(uint64_t handle, uint64_t x, uint64_t y, uint64_t w, uin
     lc->fc->vvcdsp.intra.intra_pred(lc, x, y, w, h, c);
     return true;
 }
+static bool vipm_map_pixels(const VVCFrameContext *fc, uint8_t *dst, ptrdiff_t stride, int w, int h)
+{
+#ifdef FF_VVC_LMCS_FILTER_STATUS
+    return fc->vvcdsp.lmcs.filter(dst, stride, w, h, &fc->ps.lmcs.fwd_lut) >= 0;
+#else
+    fc->vvcdsp.lmcs.filter(dst, stride, w, h, &fc->ps.lmcs.fwd_lut);
+    return true;
+#endif
+}
+
 bool ff_vive_vipm_map_inter(uint64_t handle, uint64_t w, uint64_t h)
 {
     VVCBlockPrediction *p = vipm(handle);
     const VVCFrameContext *fc = p->lc->fc;
-    fc->vvcdsp.lmcs.filter(p->inter, p->inter_pitch, w, h, &fc->ps.lmcs.fwd_lut);
-    return true;
+    return vipm_map_pixels(fc, p->inter, p->inter_pitch, w, h);
 }
 bool ff_vive_vipm_blend(uint64_t handle, uint64_t w, uint64_t h, uint64_t weight)
 {

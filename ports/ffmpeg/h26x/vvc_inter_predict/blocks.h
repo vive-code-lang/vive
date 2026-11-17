@@ -82,22 +82,32 @@ bool ff_vive_vipm_map_luma(uint64_t handle)
     VVCFrameContext *fc = lc->fc;
     CodingUnit *cu = lc->cu;
     uint8_t *dst = POS(0, cu->x0, cu->y0);
-    fc->vvcdsp.lmcs.filter(dst, fc->frame->linesize[LUMA], cu->cb_width, cu->cb_height, &fc->ps.lmcs.fwd_lut);
-    return true;
+    return vipm_map_pixels(fc, dst, fc->frame->linesize[LUMA], cu->cb_width, cu->cb_height);
 }
 
 int ff_vvc_predict_inter(VVCLocalContext *lc, const int rs)
 {
     VVCBlockPrediction p;
     p.lc = lc; p.refs = p.bound;
-    av_assert0(vive_vvc_inter_ctu((uintptr_t)&p, rs));
-    return 0;
+    return vive_vvc_inter_ctu((uintptr_t)&p, rs) ? 0 : AVERROR_INVALIDDATA;
 }
 
-void ff_vvc_predict_ciip(VVCLocalContext *lc)
+static bool vipm_predict_ciip(VVCLocalContext *lc)
 {
     VVCBlockPrediction p;
     p.lc = lc; p.refs = p.bound;
     av_assert0(lc->cu->ciip_flag);
-    av_assert0(vive_vvc_inter_blocks((uintptr_t)&p));
+    return vive_vvc_inter_blocks((uintptr_t)&p);
 }
+
+#ifdef FF_VVC_LMCS_FILTER_STATUS
+int ff_vvc_predict_ciip(VVCLocalContext *lc)
+{
+    return vipm_predict_ciip(lc) ? 0 : AVERROR_INVALIDDATA;
+}
+#else
+void ff_vvc_predict_ciip(VVCLocalContext *lc)
+{
+    av_assert0(vipm_predict_ciip(lc));
+}
+#endif
