@@ -1,0 +1,59 @@
+--- a/configure
++++ b/configure
+@@ -286,6 +286,7 @@
+   --enable-libtensorflow   enable TensorFlow as a DNN module backend
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-vvc-mv-store enable checked VVC motion-field storage [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+                            if openssl, gnutls or mbedtls is not used [no]
+@@ -2092,6 +2093,7 @@
+     libsvtjpegxs
+     libtensorflow
+     libtesseract
++    libvive_vvc_mv_store
+     libtheora
+     libtls
+     libtorch
+@@ -7378,6 +7380,8 @@
+ enabled libsvtjpegxs      && require_pkg_config libsvtjpegxs "SvtJpegxs >= 0.10.0" SvtJpegxsEnc.h svt_jpeg_xs_encoder_init
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_vvc_mv_store && { require libvive_vvc_mv_store vive_vvc_mv_store.h vive_vvc_mvf_fill -lvive_vvc_mv_store;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_mv_store_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+                              { enabled gpl && ! enabled nonfree && die "ERROR: LibreSSL is incompatible with the gpl"; }
+--- a/libavcodec/vvc/mvs.c
++++ b/libavcodec/vvc/mvs.c
+@@ -254,4 +254,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_VVC_MV_STORE
++#include <vvc_mv_store_adapter.h>
++#else
+ void ff_vvc_set_mvf(const VVCLocalContext *lc, const int x0, const int y0, const int w, const int h, const MvField *mvf)
+ {
+@@ -524,4 +527,5 @@
+     ff_vvc_set_mvf(lc, cu->x0, cu->y0, cu->cb_width, cu->cb_height, &mvf);
+ }
++#endif
+ 
+ typedef enum NeighbourIdx {
+--- a/libavcodec/vvc/data.c
++++ b/libavcodec/vvc/data.c
+@@ -2075,4 +2075,7 @@
+ };
+ 
++#if CONFIG_LIBVIVE_VVC_MV_STORE
++#include <vive_vvc_gpm_tables.h>
++#else
+ const uint8_t ff_vvc_gpm_angle_idx[VVC_GPM_NUM_PARTITION] = {
+      0,  0,  2,  2,  2,  2,  3,  3,  3,  3,  4,  4,  4,  4,  5,  5,
+@@ -2092,4 +2095,5 @@
+     8, 8, 8, 8, 4, 4, 2, 1, 0, -1, -2, -4, -4, -8, -8, -8, -8, -8, -8, -8, -4, -4, -2, -1, 0, 1, 2, 4, 4, 8, 8, 8,
+ };
++#endif
+ 
+ const uint8_t ff_vvc_gpm_angle_to_mirror[VVC_GPM_NUM_ANGLES] = {

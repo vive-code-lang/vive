@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 affine subblocks and prediction refinement, from FFmpeg's VVC decoder.
+import grid.vive
+import ../vvc_mvs/field.vive
+import ../../../../core/std/signed_arithmetic.vive
+import ../vvc_mv_temporal/vector.vive
+places: word
+arithmetic wrapping
+
+extern c scaled_reference job list index -> scaled = ff_vive_vms_scaled
+
+private fn abs32 raw -> value
+  sext signed raw 32
+  return if (signed >> 63) != 0 then 0 - signed else signed
+
+private fn exceeds a b limit -> result
+  product = a * b
+  sext signed product 32
+  return (signed >> 63) == 0 && signed > limit
+
+# The width of four points {0, a, b, a+b} is |a|+|b|. The two reference
+# footprints are combined for bidirectional motion, and separate otherwise.
+private fn footprint gx gy hx hy flags -> fallback
+  a = abs32(4 * (2048 + gx))?
+  b = abs32(4 * hx)?
+  c = abs32(4 * (2048 + hy))?
+  d = abs32(4 * gy)?
+  if flags == 3
+    return exceeds(((a + b) >> 11) + 9, ((c + d) >> 11) + 9, 225)?
+  first = exceeds((a >> 11) + 9, (d >> 11) + 9, 165)?
+  second = exceeds((b >> 11) + 9, (c >> 11) + 9, 165)?
+  return first || second
+
+private fn write_controls dst:mutbytes source:bytes at x0 y0 w h stride log count
+  size = 1 << log
+  dy = 0
+  while dy < h
+    row = ((y0 + dy) >> log) * stride
+    dx = 0
+    while dx < w
+      cell = (row + ((x0 + dx) >> log)) * 24
+      for i in 0..count
+        dst.u64le[cell + i * 8] = source.u64le[at + i * 8]
+      dx += size
+    dy += size
+
+private fn gradient_offsets out:mutbytes list big gx hx
+  for y in 0..4
+    for x in 0..4
+      delta = (4 * x - 6) * gx + (4 * y - 6) * hx
+      rounded = vvc_mv_round_component(delta, 0, 8)?
+      clipped = i64_clamp(rounded, 0xffffffffffffffe1, 31)?
+      out.u16(big)[(list * 16 + y * 4 + x) * 2] = clipped & 65535
+
+private fn prepare_list points dp_x dp_y prof:mutbytes source refs:bytes job list x y w h cb_stride cb_log flags model disabled big -> gx gy hx hy affine_x affine_y fallback
+  if (flags & (1 << list)) == 0 return 0, 0, 0, 0, 0, 0, 0
+  at = list * 24
+  write_controls(points, source, at, x, y, w, h, cb_stride, cb_log, model + 1)?
+  x0, y0 = vvc_mv_vector(source, at, 0, big)?
+  x1, y1 = vvc_mv_vector(source, at, 1, big)?
+  clz lw w
+  clz lh h
+  shift_x = lw - 56
+  shift_y = lh - 56
+  sx = (x1 - x0) << shift_x
+  sy = (y1 - y0) << shift_x
+  tx = 0 - sy
+  ty = sx
+  equal = x0 == x1 && y0 == y1
+  if model == 2
+    x2, y2 = vvc_mv_vector(source, at, 2, big)?
+    tx = (x2 - x0) << shift_y
+    ty = (y2 - y0) << shift_y
+    equal = equal && x0 == x2 && y0 == y2
+  use_center = footprint(sx, sy, tx, ty, flags)?
+  use_prof = 0
+  if disabled == 0 && use_center == 0 && equal == 0
+    scaled = scaled_reference(job, list, Word(refs[list]))?
+    use_prof = scaled == 0
+  prof.u32(big)[4 * list] = use_prof
+  if use_prof != 0
+    gradient_offsets(dp_x, list, big, sx, tx)?
+    gradient_offsets(dp_y, list, big, sy, ty)?
+  return sx, sy, tx, ty, x0 << 7, y0 << 7, use_center
+
+private fn subblock gx gy hx hy ax ay fallback w h bx by big -> packed
+  x = if fallback != 0 then w >> 1 else 2 + bx * 4
+  y = if fallback != 0 then h >> 1 else 2 + by * 4
+  mvx = vvc_mv_round_component(ax + gx * x + hx * y, 0, 7)?
+  mvy = vvc_mv_round_component(ay + gy * x + hy * y, 0, 7)?
+  cx = vvc_mv_clip_component(mvx)?
+  cy = vvc_mv_clip_component(mvy)?
+  return vms_pack_vector(cx, cy, big)?
+
+fn vvc_mvf_affine dst cp0 cp1 dp_x dp_y prof:mutbytes source refs:bytes job x0 y0 w h stride cb_stride cb_log model flags half bcw nx ny disabled big
+  g0x, g0y, h0x, h0y, a0x, a0y, f0 = prepare_list(cp0, dp_x, dp_y, prof, source, refs, job, 0, x0, y0, w, h, cb_stride, cb_log, flags, model, disabled, big)?
+  g1x, g1y, h1x, h1y, a1x, a1y, f1 = prepare_list(cp1, dp_x, dp_y, prof, source, refs, job, 1, x0, y0, w, h, cb_stride, cb_log, flags, model, disabled, big)?
+  tail = vms_metadata(refs, flags, half, bcw)?
+  sw = w / nx
+  sh = h / ny
+  for by in 0..ny
+    for bx in 0..nx
+      a = subblock(g0x, g0y, h0x, h0y, a0x, a0y, f0, w, h, bx, by, big)?
+      b = subblock(g1x, g1y, h1x, h1y, a1x, a1y, f1, w, h, bx, by, big)?
+      vms_grid_fill(dst, x0 + bx * sw, y0 + by * sh, sw, sh, stride, big, a, b, tail)?
