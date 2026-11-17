@@ -192,10 +192,14 @@ private asm proc unsigned_x87_high in low:word high:word part?:word ok = part er
   | addl $24, %%esp
 end
 
-private asm proc soft_eabi_bits in bits:word value?:word ok = value err =
+# The Arm soft-float ABI maps NaN to zero. RV32 compiler-rt saturates
+# positive NaNs to the maximum and negative NaNs to zero.
+private asm proc software_unsigned_nan in upper?:word ok = upper err =
   target __arm__ __ARM_EABI__
-  | mov %Q[value], %Q[bits]
-  | mov %R[value], %R[bits]
+  | mov %Q[upper], #0
+  | mov %R[upper], #0
+  target __riscv __ILP32__
+  | li %[upper], 1
 end
 
 private asm proc machine_f64_rint_i64 in bits:word result?:word ok = result err =
@@ -245,18 +249,18 @@ fn native_f64_trunc_u64 value:f64 -> result
   invoke machine_f64_trunc_u64 bits result else narrow
   return
   narrow:
-  let lo hi raw:word
+  let lo hi nan_upper:word
   low, high = bits & 0xffffffff, bits >> 32
   invoke unsigned_x87_low low high lo else software
   invoke unsigned_x87_high low high hi ?
-  return (hi << 32) | (lo & 0xffffffff)
+  return ((hi & 0xffffffff) << 32) | (lo & 0xffffffff)
   software:
-  # Soft-float AAPCS truncates the encoded magnitude without touching FP state.
-  invoke soft_eabi_bits bits raw else portable
-  if raw >> 63 return 0
-  exponent, fraction = (raw >> 52) & 2047, raw & 0xfffffffffffff
+  # These soft conversions truncate the encoded magnitude without touching FP state.
+  invoke software_unsigned_nan nan_upper else portable
+  if bits >> 63 return 0
+  exponent, fraction = (bits >> 52) & 2047, bits & 0xfffffffffffff
   if exponent < 1023 return 0
-  if exponent == 2047 && fraction != 0 return 0
+  if exponent == 2047 && fraction != 0 && !(nan_upper & 1) return 0
   if exponent >= 1087 return 0xffffffffffffffff
   significand = 0x10000000000000 | fraction
   if exponent < 1075 return significand >> (1075 - exponent)

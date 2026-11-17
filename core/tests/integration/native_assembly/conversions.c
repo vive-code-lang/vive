@@ -33,7 +33,7 @@ static void expect(unsigned width, unsigned op, uint64_t bits, int64_t value, in
     assert(raised < 0 ? (flags & FE_DIVBYZERO) != 0 : flags == (raised | FE_DIVBYZERO));
 }
 
-#if (defined(__riscv) && defined(__LP64__) && defined(__riscv_d)) || \
+#if (defined(__riscv) && ((defined(__LP64__) && defined(__riscv_d)) || defined(__ILP32__))) || \
     (defined(__powerpc64__) && defined(__POWER8_VECTOR__)) || \
     (defined(__mips64) && defined(_MIPS_ARCH_MIPS64R2) && defined(__mips_hard_float)) || \
     (defined(__arm__) && defined(__ARM_EABI__)) || (defined(__i386__) && defined(__SSE2__))
