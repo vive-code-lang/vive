@@ -97,9 +97,9 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "9a38dde1641c914678e962e9a6b11db207a1a7dc",
+  "reviewed_core_revision": "0fb5a2160c7e83031594cd8f9c2c2b94711b21e1",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Freeze exact named all-scalar outcome loop returns (Report), then reuse existing word transport with all S013 family/body/custody constraints; independent three-word/native policy cases before implementation.",
+  "next_milestone": "Execute saved normal-editor min/restored snapshots through Source/Core/Reference/native; then qualify private-template package native/archive reuse while preserving closed nominal contracts.",
   "milestones": [
     {
       "id": "S0",
@@ -256,15 +256,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.271",
-    "contract_revision": 283,
+    "edition": "0.1-draft.272",
+    "contract_revision": 284,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "9a38dde1641c914678e962e9a6b11db207a1a7dc",
+    "reviewed_core_revision": "0fb5a2160c7e83031594cd8f9c2c2b94711b21e1",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -601,12 +601,12 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "#451 private numeric templates implemented; b427 five-toolbuild0, focused60pass0 and request-boundary2pass0. First runtime stopped at full-API auxiliary Code mismatch before Reference/native; corrected receiver and stable full/spec parity pending.",
+    "status": "Bounded private numeric templates and package implementations qualified at separate pins; D272/C284 paired specs generated and checked. Continue with edited-runtime and package-native/archive follow-ups.",
     "current_Core": {
-      "source_revision": "3555c8cd607d0821991dcd46264e910bf81bec75",
-      "build": "All five tools0/62.400385486s after transition-candidate count deferral; stable3555.",
-      "limits": "S016 exact Source/per-producer split/stored mappings; no Core IR/ABI/lowering/proof change. Source numeric policy unchanged; preserve additive fixture correction and all original failures.",
-      "evidence": "docs/research/results/iteration-local-phases-linux-20261117.json"
+      "source_revision": "d07cf02f6065753a176f1b3c3cc90e6023780eca",
+      "build_exit": 0,
+      "build_seconds": 10.147651087,
+      "scope": "Five prebuilt tools after private package lexical binder and physical worker-name fixes. Later canonical D271/target-library intake has one current-host native-assembly gate0; no fresh all-tools/full claim."
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -624,16 +624,15 @@
       "docs/spec/"
     ],
     "latest_full_pass": {
-      "revision": "3555c8cd607d0821991dcd46264e910bf81bec75",
-      "head_after": "3555c8cd607d0821991dcd46264e910bf81bec75",
-      "stable_head": true,
+      "revision": "9d626d663ecf0c79ea48c7e43152b4c418f16c2d",
+      "tools_source": "b4275df545fc8ec3cd4b06fa0b1bd64959610aba",
       "actual_exit": 0,
-      "methods": 2883,
-      "test_seconds": 521.924,
-      "seconds": 526.092580527009,
-      "tools_source_owner_declared": "3555c8cd607d0821991dcd46264e910bf81bec75",
-      "evidence": "docs/research/results/iteration-local-phases-linux-20261117.json",
-      "scope": "First new full passes after S015/S016; earlier87/93 or runtime failures are separate, not failed full attempts."
+      "methods": 2906,
+      "test_seconds": 503.85,
+      "seconds": 507.8504230430117,
+      "stable_head": true,
+      "evidence": "docs/research/results/private-numeric-templates-linux-20261117.json",
+      "scope": "Standalone templates; before package, editor and later Core integration. Prior full attempts remain in immutable checkpoint0fb5."
     },
     "current_gates": {
       "scalar_child": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
@@ -679,10 +678,9 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "#451 corrected callable API/native comparison, stable full regression, paired specs/retention, then template edit/package freshness.",
+      "task": "Execute saved normal-editor min/restored snapshots through Source/Core/Reference/native; then qualify private-template package native/archive reuse while preserving closed nominal contracts.",
       "design_intake": "surface/design/private-domain-generics.md",
-      "constraints": "Preserve numeric guards and unmarked monomorphic helpers. Freeze independent behavior before grammar changes; no Core IR/ABI or automatic cross-instance sharing required. Context/edit/package freshness have separate gates.",
-      "issue": "https://github.com/vive-code-lang/vive/issues/451"
+      "constraints": "Freeze independent cases before execution; retain original failures and Source/tool pins. No automatic cross-nominal sharing, public/owning generics or minimum2x whole-task claim."
     },
     "retention": {
       "verified": [
@@ -739,7 +737,7 @@
       "owned_Rust_outputs": 0,
       "binding_draft_ELF_outputs_retired": 8,
       "binding_draft_allocated_bytes_recovered": 131072,
-      "active_Core_build_cache": "2.6GiB deliberately retained for continuing compiler development; no owned Rust target cache.",
+      "active_Core_build_cache": "Approximately2.7GiB retained for imminent compiler checks; no owned Cargo targets.",
       "writer_ELF_outputs_retired": 6,
       "writer_allocated_bytes_recovered": 208896,
       "redundant_archival_verification_bytes_recovered": 6762496,
@@ -1553,10 +1551,54 @@
         "commands0": 5,
         "reference": 0,
         "native": 0,
-        "cause": "Core control auxiliary private Code appears in full standalone API; frozen full-equality forecast was incorrect. Corrected per-entry equality and explicit whole-module differences pending."
+        "cause": "Full Core control API includes auxiliary private Code0; incorrect full-equality forecast retained. Corrected receiver separately checks full differences and fifteen equal selected-entry contracts."
       },
       "contract": "surface/tests/inference/private-numeric-generics/DECISIONS.md",
-      "limits": "Runtime/full/spec parity pending. Package/edit/cache freshness, order/overflow guides and complete costs remain separate."
+      "limits": "Standalone full/runtime pins precede package/editor/later Core. Native false publication, argument order, whole-agent costs and generic ABI remain separate.",
+      "runtime": {
+        "revision": "9d626d663ecf0c79ea48c7e43152b4c418f16c2d",
+        "tools_source": "b4275df545fc8ec3cd4b06fa0b1bd64959610aba",
+        "exit": 0,
+        "commands": 297,
+        "selected_api_queries": 15,
+        "reference": 48,
+        "native": 96,
+        "original_histories": 8,
+        "retired_ELFs": 60,
+        "retired_allocated_bytes": 983040,
+        "evidence": "docs/research/results/private-numeric-templates-linux-20261117.json"
+      },
+      "guide": "surface/tests/inference/private-numeric-generics/QUALIFIED.md"
+    },
+    "private_numeric_template_packages": {
+      "issue": 452,
+      "revision": "e278385b2e2ddcb9c0ca6f17f56f6728e1724a4f",
+      "tools_source": "d07cf02f6065753a176f1b3c3cc90e6023780eca",
+      "exit": 0,
+      "commands": 22,
+      "reference_observations": 10,
+      "source_restored": true,
+      "retired_cache_allocated_bytes": 1695744,
+      "guide": "surface/tests/inference/private-numeric-generics/package/QUALIFIED.md",
+      "evidence": "docs/research/results/private-template-packages-linux-20261117.json",
+      "additive_body_guard": {
+        "revision": "0fb5a2160c7e83031594cd8f9c2c2b94711b21e1",
+        "methods": 1,
+        "exit": 0,
+        "seconds": 0.516,
+        "expected_reference_runs": 3,
+        "scope": "Same-cache Count bump err / caller-only Byte change3 / restored err; separate from retained22."
+      },
+      "limits": "No native package/archive/corruption/performance/full-suite claim."
+    },
+    "private_numeric_template_editor": {
+      "revision": "628909f4622de3c4c56688144775fbc62ad3b76b",
+      "tools_source": "a6741efad9de1a837d1b00fc2aebc53bdd832214",
+      "methods": 2,
+      "exit": 0,
+      "seconds": 0.118,
+      "guide": "surface/tests/inference/private-numeric-generics/normal-tools/QUALIFIED.md",
+      "limits": "Source/editor/context/API only; eight min native/Reference literals not yet run."
     }
   },
   "history": {

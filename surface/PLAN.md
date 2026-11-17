@@ -479,19 +479,20 @@ Core control's auxiliary domain changes its full inventory, while actual selecte
 callable contracts agree; keep both API histories and complete source accounting.
 No complete-agent, speed or binary-size gain follows.
 
-Next qualify ordinary authored-template body edits using the existing source
-revision/atomic publication path: reject a body invalid for one instance without
-publication, apply a valid behavior change, refuse stale edits and restore exact
-bytes. Keep rich-context/public entry refusal for original/generated templates
-distinct from permission to edit the one authored body. This may reuse existing
-tools rather than require another editor implementation.
+The [normal authored-template editor](tests/inference/private-numeric-generics/normal-tools/QUALIFIED.md)
+passes two Source-only methods: invalid body without publication, valid min edit,
+stale revision refusal and exact restore. Generated clones retain no authored
+editing/public entry permission. The eight independent edited-min literals still
+need saved-snapshot Core/Reference/native execution.
 
-Package composition has two source-level barriers: implementation-role parsing
-and lexical binder resolution. Align those private definitions with the same
-instance pipeline, keeping interfaces/public generics excluded. Freeze cold/warm,
-body-change, caller-domain and restore controls before changing those gates;
-qualify binary archive reuse only after Source/cache behavior. Do not introduce a
-second generic backend or count standalone success as package evidence.
+[Package composition](tests/inference/private-numeric-generics/package/QUALIFIED.md)
+now shares the same instance pipeline, with lexical private binders and encoded
+physical worker names. Its frozen 22-command gate passes ten Reference
+observations over cold/warm/body/caller-domain/shadow/restore states. A separate
+same-cache bump control distinguishes private body bounds from public guards.
+Interface/public generics remain excluded. Next qualify native package execution
+and immutable archive reuse; do not count standalone native success as package
+evidence. Preserve the first physical-worker identifier failure and later fix.
 
 Automatic cross-instance sharing, owning/host/public generics and complete costs
 remain separate. Use focused checks during implementation and full regression
