@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Public swscale colorspace state and RGB cascade policy, FFmpeg 8.1.1.
+places: word
+arithmetic wrapping
+
+extern c slices ctx -> count = ff_vive_swc_slices
+extern c child ctx i -> handle = ff_vive_swc_child
+extern c prepare ctx -> status = ff_vive_swc_prepare
+extern c formats ctx -> src dst src_yuv dst_yuv src_alpha dst_alpha wide = ff_vive_swc_formats
+extern c state ctx -> src_range dst_range bright contrast sat = ff_vive_swc_state
+extern c compare_tables ctx request which -> equal = ff_vive_swc_compare
+extern c publish ctx request src_range dst_range bright contrast sat = ff_vive_swc_publish
+extern c range_convert ctx = ff_vive_swc_range_convert
+extern c pixel_depths ctx = ff_vive_swc_depths
+extern c main_stage ctx -> handle = ff_vive_swc_main_stage
+extern c first_stage ctx -> handle = ff_vive_swc_first_stage
+extern c delegate ctx request src_range dst_range bright contrast sat -> status = ff_vive_swc_delegate
+extern c dimensions ctx -> sw sh dw dh = ff_vive_swc_dimensions
+extern c rgb_format wide alpha -> format = ff_vive_swc_rgb_format
+extern c intermediate ctx width height format -> status = ff_vive_swc_intermediate
+extern c make_stage ctx index sw sh sf dw dh df -> handle = ff_vive_swc_make_stage
+extern c stage_alpha ctx stage = ff_vive_swc_stage_alpha
+extern c stage_ranges stage source target = ff_vive_swc_stage_ranges
+extern c init_stage stage -> status = ff_vive_swc_init_stage
+extern c yuv_to_rgb ctx request source bright contrast sat = ff_vive_swc_yuv_to_rgb
+extern c rgb_to_yuv ctx request target = ff_vive_swc_rgb_to_yuv
+extern c expose_tables ctx reply = ff_vive_swc_expose_tables
+extern c read_range ctx index -> yuv stored = ff_vive_swc_read_range
+extern c put_range reply index value = ff_vive_swc_put_range
+extern c expose_adjustments ctx reply = ff_vive_swc_expose_adjustments
+
+namespace swc
+
+# A threaded context exposes its first slice's live tables to the getter.
+# RGB formats report full range even though the stored override is cleared.
+fn details ctx reply -> status
+  current = ctx
+  seek:
+  if !current return 0xffffffff
+  count = slices(current)?
+  guard count != 0 else selected
+  current = child(current, 0)?
+  goto seek
+  selected:
+  expose_tables current reply ?
+  for i in 0..2
+    yuv, value = read_range(current, i)?
+    if !yuv
+      value = 1
+    put_range reply i value ?
+  expose_adjustments current reply ?
+  return 0
+
+private fn cascade ctx request sf df sy_alpha dy_alpha wide sr dr bright contrast sat -> status
+  existing = first_stage(ctx)?
+  if existing return 0xffffffff
+  sw, sh, dw, dh = dimensions(ctx)?
+  if sw == 0 return 0
+  if sh == 0 return 0
+  if dw == 0 return 0
+  if dh == 0 return 0
+  format = rgb_format(wide, sy_alpha & dy_alpha)?
+  width, height = sw, sh
+  # FFmpeg compares the two 32-bit signed areas to choose the smaller image.
+  a = ((sw * sh) & 0xffffffff) ^ 0x80000000
+  b = ((dw * dh) & 0xffffffff) ^ 0x80000000
+  if b < a
+    width, height = dw, dh
+  code = intermediate(ctx, width, height, format)?
+  if (code & 0x80000000) != 0 return code
+  first = make_stage(ctx, 0, sw, sh, sf, width, height, format)?
+  if !first return 0xffffffff
+  stage_alpha ctx first ?
+  code = init_stage(first)?
+  if (code & 0x80000000) != 0 return code
+  ignored = delegate(first, request, sr, dr, bright, contrast, sat)?
+  second = make_stage(ctx, 1, width, height, format, dw, dh, df)?
+  if !second return 0xffffffff
+  stage_ranges second sr dr ?
+  code = init_stage(second)?
+  if (code & 0x80000000) != 0 return code
+  ignored = delegate(second, request, sr, dr, 0, 65536, 65536)?
+  return 0
+
+fn set_colors ctx request source target bright contrast sat -> status
+  n = slices(ctx)?
+  if n != 0
+    last = 0
+    for i in 0..n
+      h = child(ctx, i)?
+      code = delegate(h, request, source, target, bright, contrast, sat)?
+      if (code & 0x80000000) != 0
+        last = code
+    return last
+  code = prepare(ctx)?
+  if (code & 0x80000000) != 0 return code
+  sf, df, sy, dy, sa, da, wide = formats(ctx)?
+  sr, dr = source, target
+  if !sy
+    sr = 0
+  if !dy
+    dr = 0
+  os, od, ob, oc, oa = state(ctx)?
+  same_src = compare_tables(ctx, request, 0)?
+  same_dst = compare_tables(ctx, request, 1)?
+  changed = (sr ^ os) | (dr ^ od) | (bright ^ ob) | (contrast ^ oc) | (sat ^ oa)
+  changed |= (same_src & same_dst) ^ 1
+  publish ctx request sr dr bright contrast sat ?
+  if changed
+    range_convert ctx ?
+  pixel_depths ctx ?
+  main = main_stage(ctx)?
+  if main
+    return delegate(main, request, sr, dr, bright, contrast, sat)?
+  if !changed return 0
+  if sy
+    if dy
+      # Re-read the installed pair after the ordered memmoves. The public
+      # caller may have supplied pointers into either of the live tables.
+      same = compare_tables(ctx, request, 2)?
+      if same return 0
+      return cascade(ctx, request, sf, df, sa, da, wide, sr, dr, bright, contrast, sat)?
+  if !dy
+    yuv_to_rgb ctx request sr bright contrast sat ?
+  rgb_to_yuv ctx request dr ?
+  return 0
