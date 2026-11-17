@@ -19,7 +19,7 @@ extern c available job x y w h = ff_vive_vrc_available
 extern c predict_plane job x y w h component = ff_vive_vrc_predict
 extern c predict_cclm job x y w h = ff_vive_vrc_cclm
 extern c inverse job tu channel = ff_vive_vrc_inverse
-extern c predict_ciip job = ff_vive_vrc_ciip
+extern c predict_ciip job -> status = ff_vive_vrc_ciip
 extern c free_units job rs = ff_vive_vrc_free
 
 private fn record_area job channel x y w h invalid -> status
@@ -74,7 +74,9 @@ fn vvc_reconstruct_ctu job rs rx ry invalid -> status
   while cu != 0
     mode, tree, coded, ciip, tu, x, y, w, h = coding_unit(job, cu)?
     if ciip != 0
-      predict_ciip job ?
+      ret = predict_ciip(job)?
+      if ret >= 2147483648
+        return ret
     else if mode == 4
       vvc_ibc_plane(job, 0, 0, x, y, w, h)?
       if tree == 0 && chroma != 0

@@ -137,9 +137,14 @@ bool ff_vive_vrc_inverse(uint64_t job, uint64_t handle, uint64_t channel)
     return true;
 }
 
-bool ff_vive_vrc_ciip(uint64_t job)
+bool ff_vive_vrc_ciip(uint64_t job, uint64_t *status)
 {
+#ifdef FF_VVC_LMCS_FILTER_STATUS
+    *status = (uint32_t)ff_vvc_predict_ciip(vrc_context(job));
+#else
     ff_vvc_predict_ciip(vrc_context(job));
+    *status = 0;
+#endif
     return true;
 }
 
