@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 233 / contract 245 — quoted byte sets
+
+S-FRAME-001 accepts a literal byte set as the right operand of `in`. It evaluates the word once and tests membership in the decoded bytes. Every decoded octet has its usual value, including zero. This uses the existing Core comparison and word operations.
+
 ## Draft 232 / contract 244 — scoped record field bindings
 
 S-FRAME-001 accepts one forwarded field range in an ordered `with edit` or `with move` pattern. A declared field supplies its name and instantiated type. Explicit prefix and suffix bindings occupy their usual positions. Field publication and cleanup follow VC-005 on both exits.
@@ -4295,3 +4299,5 @@ Interface review at `41c528589dd5f2d05d374ebde87e9b65946236d4`: Review checked o
 Interface review at `e21733df3e5f87b1ff5b0e25a4bc93adda8fcb4d`: Reviewed imported open record shapes and scoped failure labels against their original linked Core declarations and both native targets.
 
 Interface review at `c5be0c4123df95e308ca7e7f309c6c761a15dcf1`: Reviewed scoped record field ranges, inference sites and both cleanup paths against explicit positional bindings.
+
+Interface review at `f70004d26b46b518fc546b8559965d0ccdc604a4`: Reviewed one-time word evaluation, empty and out-of-range membership, byte decoding, sparse comparisons and guard lowering.

@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.232",
-  "contract_revision": 244,
+  "edition": "0.1-draft.233",
+  "contract_revision": 245,
   "passed": true,
-  "git_base": "c5be0c4123df95e308ca7e7f309c6c761a15dcf1",
-  "reviewed_core_revision": "c5be0c4123df95e308ca7e7f309c6c761a15dcf1",
+  "git_base": "f70004d26b46b518fc546b8559965d0ccdc604a4",
+  "reviewed_core_revision": "f70004d26b46b518fc546b8559965d0ccdc604a4",
   "fixture_paths": [
     "core/spec/examples/packed-word-window.vive",
     "core/bench/utf8-mutate/window-wrong-view.vive",
