@@ -1,0 +1,76 @@
+--- a/configure
++++ b/configure
+@@ -192,4 +192,6 @@
+   Note that only the system libraries are auto-detected. All the other external
+   libraries must be explicitly enabled.
++
++  --enable-libvive-cuvid use checked CUVID sequence, frame and session processing [no]
+ 
+   Also note that the following help text describes the purpose of the libraries
+@@ -2143,4 +2145,6 @@
+     v4l2_m2m
+ "
++
++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_cuvid"
+ 
+ # catchall list of things that require external libs to link
+@@ -7322,4 +7326,7 @@
+ fi
+ 
++enabled libvive_cuvid && { require libvive_cuvid vive_cuvid.h vive_cuvid_geometry -lvive_cuvid;
++                            avcodec_extralibs="$avcodec_extralibs libvive_cuvid_extralibs"; }
++
+ enabled libmodplug        && require_pkg_config libmodplug libmodplug libmodplug/modplug.h ModPlug_Load
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+--- a/libavcodec/cuviddec.c
++++ b/libavcodec/cuviddec.c
+@@ -123,4 +123,10 @@
+ #define CUVID_DEFAULT_NUM_SURFACES (CUVID_MAX_DISPLAY_DELAY + 1)
+ 
++#if CONFIG_LIBVIVE_CUVID
++#include <cuvid_format_host.h>
++#include <cuvid_sequence_host.h>
++#include <cuvid_packet_host.h>
++#include <cuvid_output_host.h>
++#else
+ static int CUDAAPI cuvid_handle_video_sequence(void *opaque, CUVIDEOFORMAT* format)
+ {
+@@ -757,5 +763,9 @@
+         return ret;
+ }
+-
++#endif
++
++#if CONFIG_LIBVIVE_CUVID
++#include <cuvid_close_host.h>
++#else
+ static av_cold int cuvid_decode_end(AVCodecContext *avctx)
+ {
+@@ -791,5 +801,9 @@
+     return 0;
+ }
+-
++#endif
++
++#if CONFIG_LIBVIVE_CUVID
++#include <cuvid_capability_host.h>
++#else
+ static int cuvid_test_capabilities(AVCodecContext *avctx,
+                                    const CUVIDPARSERPARAMS *cuparseinfo,
+@@ -891,5 +905,9 @@
+     return 0;
+ }
+-
++#endif
++
++#if CONFIG_LIBVIVE_CUVID
++#include <cuvid_lifecycle_host.h>
++#else
+ static av_cold int cuvid_decode_init(AVCodecContext *avctx)
+ {
+@@ -1225,4 +1243,5 @@
+     av_log(avctx, AV_LOG_ERROR, "CUDA reinit on flush failed\n");
+ }
++#endif
+ 
+ #define OFFSET(x) offsetof(CuvidContext, x)
