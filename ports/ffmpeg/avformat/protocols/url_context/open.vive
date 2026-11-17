@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg unbuffered I/O, Copyright (c) 2001 Fabrice Bellard.
+import lookup.vive
+places: word
+arithmetic wrapping
+
+extern c capabilities job -> bits = ff_vive_ctx_capabilities
+extern c network_start -> yes = ff_vive_ctx_net_init
+extern c network_stop job = ff_vive_ctx_net_close
+extern c storage job private_area -> status = ff_vive_ctx_storage
+extern c dispose job part = ff_vive_ctx_dispose
+extern c notice job event = ff_vive_ctx_notice
+extern c allocate job -> status = ff_vive_ctx_alloc
+extern c options job action which -> status = ff_vive_ctx_options
+extern c connect_flags job -> allow deny default_list seek streamed = ff_vive_ctx_connect_flags
+extern c matches_list job which -> yes = ff_vive_ctx_matches
+extern c open_protocol job extended -> status = ff_vive_ctx_open_protocol
+extern c mark job which = ff_vive_ctx_mark
+extern c check_seek job -> status = ff_vive_ctx_test_seek
+extern c connect job -> status = ff_vive_ctx_connect
+extern c close job -> status = ff_vive_ctx_close
+extern c close_protocol job -> status = ff_vive_ctx_close_protocol
+
+# Capabilities correspond to the URLProtocol function table at this build.
+fn url_context_create job, filename protocol:bytes, flags io invalid -> status
+  caps = capabilities(job)?
+  network = (caps & 4) != 0
+  if network
+    if network_start()? == 0 return io
+  ret = io
+  if (flags & 1) != 0 && (caps & 1) == 0
+    notice job 0 ?
+    goto fail_network
+  if (flags & 2) != 0 && (caps & 2) == 0
+    notice job 1 ?
+    goto fail_network
+  ret = storage(job, 0)?
+  if ret >> 63 != 0
+    goto fail_network
+  if (caps & 8) != 0
+    ret = storage(job, 1)?
+    if ret >> 63 != 0
+      goto fail_context
+    if (caps & 16) != 0
+      ret = url_context_inline(job, filename, protocol, invalid)?
+      if ret >> 63 != 0
+        notice job 2 ?
+        dispose job 0 ?
+        dispose job 1 ?
+        goto fail_context
+  return 0
+  fail_context:
+  dispose job 3 ?
+  fail_network:
+  if network
+    network_stop job ?
+  return ret
+
+fn url_context_close job connected -> status
+  caps = capabilities(job)?
+  ret = 0
+  if connected != 0 && (caps & 32) != 0
+    ret = close_protocol(job)?
+  if (caps & 4) != 0
+    network_stop job ?
+  if (caps & 8) != 0
+    if (caps & 16) != 0
+      dispose job 0 ?
+    dispose job 1 ?
+  dispose job 2 ?
+  dispose job 3 ?
+  return ret
+
+fn url_context_connect job invalid -> status
+  allow, deny, default_list, seek, streamed = connect_flags(job)?
+  if allow != 0 && matches_list(job, 0)? == 0
+    notice job 3 ?
+    return invalid
+  if deny != 0 && matches_list(job, 1)? != 0
+    notice job 4 ?
+    return invalid
+  if allow == 0
+    if default_list != 0
+      notice job 5 ?
+      ret = options(job, 0, 0)?
+      if ret >> 63 != 0 return ret
+    else
+      notice job 6 ?
+  ret = options(job, 1, 0)?
+  if ret >> 63 != 0 return ret
+  ret = options(job, 1, 1)?
+  if ret >> 63 == 0
+    caps = capabilities(job)?
+    ret = open_protocol(job, caps & 64)?
+  unset_allow = options(job, 2, 0)?
+  unset_deny = options(job, 2, 1)?
+  if ret != 0 return ret
+  mark job 0 ?
+  # Protocol open may discover a live/streamed transport.
+  allow, deny, default_list, seek, streamed = connect_flags(job)?
+  if seek != 0 && streamed == 0
+    if check_seek(job)? >> 63 != 0
+      mark job 1 ?
+  return 0
+
+fn url_context_open job parent supplied -> status
+  ret = allocate(job)?
+  if ret >> 63 != 0 return ret
+  if parent != 0
+    ret = options(job, 3, 0)?
+    if ret >> 63 != 0
+      goto fail
+  if supplied != 0
+    ret = options(job, 4, 0)?
+    if ret >> 63 != 0
+      goto fail
+    caps = capabilities(job)?
+    if (caps & 16) != 0
+      ret = options(job, 4, 1)?
+      if ret >> 63 != 0
+        goto fail
+  checked = options(job, 6, 0)?
+  ret = options(job, 5, 0)?
+  if ret >> 63 != 0
+    goto fail
+  ret = options(job, 5, 1)?
+  if ret >> 63 != 0
+    goto fail
+  ret = options(job, 4, 0)?
+  if ret >> 63 != 0
+    goto fail
+  ret = connect(job)?
+  if ret == 0 return 0
+  fail:
+  closed = close(job)?
+  return ret
