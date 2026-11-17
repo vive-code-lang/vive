@@ -21,7 +21,7 @@ passes 17 commands plus 4 malformed metadata controls. Three generic swap admiss
 controls and four edit/Core Reference observations pass. The final production
 followup at `e65641ee2` passes all 682 roots: 680 in place plus two experiments using
 their maintained generated fixtures. These are finite gates, not a native theorem.
-Peer production checkpoint: All 682 roots passed at `7bf75076d`. Surface uses 628,597 eligible tokens against 846,883 in Core (1.3473×), leaving 205,156 for 2×. The 117-case Surface/Core runtime medians were 0.9969 on M5 and 0.9996 on Xeon at `136910671`; all 36 workers reproduced this C after the ordered-search migration. Earlier targeted Xeon hash-set growth and growth immediately after a power of two remain 1.011×/1.010×. [Corpus](surface/design/token-syntax/README.md) · [Production and runtime results](benchmarks/results/2026-11-16-surface-protocols/README.md#shared-initialization-transactional-batches-and-ordered-search)
+Peer production checkpoint: All 682 roots pass at `ab0b244bb`. Surface uses 621,696 eligible tokens against 846,883 in Core (1.3622×), leaving 198,255 for 2×. All 4,614 declarations across the 383 namespace migrations match. The 36 workers reproduce the C used for the complete M5/Xeon timing comparison. Two Xeon hash-set growth cases remeasured at 1.0084×/1.0070×. The attempted repair slowed reserved and singleton cases and was held. [Corpus](surface/design/token-syntax/README.md) · [Namespace and growth results](benchmarks/results/2026-11-16-surface-protocols/README.md#lexical-procedure-names-and-hash-set-growth-follow-up)
 
 Preserve first failures: initial Lean build/runner type errors, original
 678/682 calibration, generic check-versus-run discrepancy, and the `26d` full run

@@ -3582,5 +3582,14 @@
       "bytes": 1720446,
       "source_revision": "7bf75076d2cc763fcf7e0b2a2c6d8a9c781b573e"
     }
+  ],
+  "logical-surface-namespaces-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-namespaces-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 135858,
+      "source_revision": "ab0b244bb357c9f950c5d6995668775f6507c7da"
+    }
   ]
 }

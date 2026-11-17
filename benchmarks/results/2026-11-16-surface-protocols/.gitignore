@@ -1422,3 +1422,25 @@
 /shared-initialization/transactions/trial.py
 /shared-initialization/transactions/worker-c.json
 # end
+
+# evidence-2026-11-05/logical-surface-namespaces-20261117.tar.gz
+/namespaces/caller2.txt
+/namespaces/capacity/m5-crossovers.json
+/namespaces/capacity/m5.txt
+/namespaces/capacity/m5/check/verification.json
+/namespaces/capacity/trial.py
+/namespaces/capacity/xeon-crossovers.json
+/namespaces/capacity/xeon.txt
+/namespaces/capacity/xeon/verification.json
+/namespaces/count.txt
+/namespaces/declarations.json
+/namespaces/growth/xeon-hash-set-owned-grow-after-power-of-two-crossover.json
+/namespaces/growth/xeon-hash-set-owned-grow-crossover.json
+/namespaces/native.json
+/namespaces/package.json
+/namespaces/package.py
+/namespaces/package3.txt
+/namespaces/report.json
+/namespaces/roots.txt
+/namespaces/spec-qualified.txt
+# end
