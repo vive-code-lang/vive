@@ -1,3 +1,4 @@
+import three_way_partition.vive
 import order_policy.vive
 import slice_child_order.vive
 
@@ -99,41 +100,7 @@ private fn pivot<P,T>(edit child, edit policy, val first mid last) -> pivot
 # Keep the chosen pivot in the last slot. Neither remaining range contains
 # a member of the equal band.
 private fn partition_at<P,T>(edit child, edit policy, val base end pivot) -> low high
-  last = end - 1
-  slice.swap(child, pivot, last) ?
-  i = left = base
-  distinct:
-  guard i < last else no_ties
-  slice_order_code_at(.., i, last, order) ?
-  if order != 1
-    slice.swap(child, left, i) ?
-    step = order == 0
-    drop(order)
-    left += step
-    i += 1
-    goto distinct
-  drop(order)
-  slice.swap(child, left, i) ?
-  equal = left + 1
-  i += 1
-  scan:
-  guard i < last else finish
-  slice_order_code_at(.., i, last, order) ?
-  if order != 2
-    slice.swap(child, equal, i) ?
-    if order != 1
-      slice.swap(child, left, equal) ?
-      left += 1
-    equal += 1
-  drop(order)
-  i += 1
-  goto scan
-  no_ties:
-  equal = left
-  finish:
-  slice.swap(child, equal, last) ?
-  low = left
-  high = equal + 1
+  expand Partition(child, slice.swap, base, left, equal, true)
 
 arithmetic checked
 

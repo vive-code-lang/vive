@@ -1,3 +1,4 @@
+import three_way_partition.vive
 import order_policy.vive
 import rearrange.vive
 import binary_heap.vive
@@ -50,37 +51,7 @@ arithmetic wrapping
 # either comparison outcome. Once a tie appears, keep [lo,hi) equal and
 # [hi,i) greater. A smaller item then rotates through the two boundaries.
 private fn partition<T>(edit vec, first end, edit pivot lo hi)
-  last = end - 1
-  buffer.swap(vec, pivot, last) ?
-  lo, i, order = first, first, 0
-  distinct:
-  guard i < last else no_ties
-  invoke vector_order_at(vec, i, last, order) ?
-  if order != 1
-    buffer.swap(vec, lo, i) ?
-    step = order == 0
-    lo += step
-    i += 1
-    goto distinct
-  buffer.swap(vec, lo, i) ?
-  hi = lo + 1
-  i += 1
-  scan:
-  guard i < last else finish
-  invoke vector_order_at(vec, i, last, order) ?
-  if order != 2
-    buffer.swap(vec, hi, i) ?
-    if order != 1
-      buffer.swap(vec, lo, hi) ?
-      lo += 1
-    hi += 1
-  i += 1
-  goto scan
-  no_ties:
-  hi = lo
-  finish:
-  buffer.swap(vec, hi, last) ?
-  hi += 1
+  expand Partition(vec, buffer.swap, first, lo, hi, false)
 
 arithmetic checked
 
