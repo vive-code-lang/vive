@@ -21,17 +21,141 @@
  enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
 --- a/libavformat/matroskadec.c
 +++ b/libavformat/matroskadec.c
-@@ -911,4 +911,7 @@
+@@ -911,4 +911,8 @@
   * Returns: number of bytes read, < 0 on error
   */
 +#if CONFIG_LIBVIVE_MKV_EBML
 +#include "mkv_ebml_adapter.h"
++#include "mkv_elements_adapter.h"
 +#else
  static int ebml_read_num(MatroskaDemuxContext *matroska, AVIOContext *pb,
                           int max_size, uint64_t *number, int eof_forbidden)
-@@ -970,4 +973,5 @@
+@@ -970,4 +974,5 @@
      return AVERROR_EOF;
  }
 +#endif
  
  /**
+@@ -979,8 +984,12 @@
+                             uint64_t *number)
+ {
++#if CONFIG_LIBVIVE_MKV_EBML
++    return mkv_element_number(matroska, pb, 0, number);
++#else
+     int res = ebml_read_num(matroska, pb, 8, number, 1);
+     if (res > 0 && *number + 1 == 1ULL << (7 * res))
+         *number = EBML_UNKNOWN_LENGTH;
+     return res;
++#endif
+ }
+ 
+@@ -992,4 +1001,7 @@
+                           uint64_t default_value, uint64_t *num)
+ {
++#if CONFIG_LIBVIVE_MKV_EBML
++    return mkv_scalar(pb, size, 0, default_value, num);
++#else
+     int n = 0;
+ 
+@@ -1004,4 +1016,5 @@
+ 
+     return NEEDS_CHECKING;
++#endif
+ }
+ 
+@@ -1013,4 +1026,11 @@
+                           int64_t default_value, int64_t *num)
+ {
++#if CONFIG_LIBVIVE_MKV_EBML
++    uint64_t bits;
++    int ret = mkv_scalar(pb, size, 1, default_value, &bits);
++    if (ret >= 0)
++        *num = (int64_t)bits;
++    return ret;
++#else
+     int n = 1;
+ 
+@@ -1027,4 +1047,5 @@
+ 
+     return NEEDS_CHECKING;
++#endif
+ }
+ 
+@@ -1036,4 +1057,11 @@
+                            double default_value, double *num)
+ {
++#if CONFIG_LIBVIVE_MKV_EBML
++    uint64_t bits;
++    int ret = mkv_scalar(pb, size, 2, av_double2int(default_value), &bits);
++    if (ret >= 0)
++        *num = av_int2double(bits);
++    return ret;
++#else
+     if (size == 0) {
+         *num = default_value;
+@@ -1047,4 +1075,5 @@
+ 
+     return NEEDS_CHECKING;
++#endif
+ }
+ 
+@@ -1056,4 +1085,9 @@
+                            const char *default_value, char **str)
+ {
++#if CONFIG_LIBVIVE_MKV_EBML
++    uint64_t status;
++    return vive_mkv_string((uintptr_t)pb, (uintptr_t)str, size, (uintptr_t)default_value,
++                           AVERROR(ENOMEM), NEEDS_CHECKING, &status) ? (int)(int64_t)status : AVERROR_BUG;
++#else
+     char *res;
+     int ret;
+@@ -1078,4 +1112,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -1087,4 +1122,9 @@
+                             int64_t pos, EbmlBin *bin)
+ {
++#if CONFIG_LIBVIVE_MKV_EBML
++    uint64_t status;
++    return vive_mkv_binary((uintptr_t)pb, (uintptr_t)bin, length, AV_INPUT_BUFFER_PADDING_SIZE,
++                           pos, NEEDS_CHECKING, &status) ? (int)(int64_t)status : AVERROR_BUG;
++#else
+     int ret;
+ 
+@@ -1105,4 +1145,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -1115,4 +1156,9 @@
+                             uint64_t length, int64_t pos)
+ {
++#if CONFIG_LIBVIVE_MKV_EBML
++    uint64_t status;
++    return vive_mkv_master((uintptr_t)matroska, matroska->num_levels, EBML_MAX_DEPTH, pos, length,
++                           AVERROR(ENOSYS), &status) ? (int)(int64_t)status : AVERROR_BUG;
++#else
+     MatroskaLevel *level;
+ 
+@@ -1128,4 +1174,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -1137,4 +1184,11 @@
+                                  AVIOContext *pb, int64_t *num)
+ {
++#if CONFIG_LIBVIVE_MKV_EBML
++    uint64_t bits;
++    int checked = mkv_element_number(matroska, pb, 1, &bits);
++    if (checked > 0)
++        *num = (int64_t)bits;
++    return checked;
++#endif
+     uint64_t unum;
+     int res;

@@ -1,25 +1,19 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg 8.1.1 libavformat/matroskadec.c.
 import ../ebml.vive
+import io.vive
 
 places: word
-extern c octet io -> byte eof = ff_vive_mkv_octet
 extern c io_status io -> pos error = ff_vive_mkv_io_status
 extern c diagnostic context event pos byte width maximum = ff_vive_mkv_vint_log
 
 namespace mkv
 
-private fn next_octet io edit number eof
-  let byte ended
-  octet io byte ended ?
-  number = number <<% 8 | byte
-  eof = ended
-
 # The frame and memory readers share the leading marker and width rule. AVIO
 # distinguishes an ordinary end of input, a short integer and a host error.
 fn read_number context io maximum forbidden invalid short end_of_file -> status value
   let byte eof marker width pos error
-  octet io byte eof ?
+  invoke mkv_octet io byte eof ?
   guard eof == 0 else ended
   guard byte != 0 else invalid_byte
   ebml_prefix byte 8 marker width ?
@@ -27,7 +21,7 @@ fn read_number context io maximum forbidden invalid short end_of_file -> status 
   number = byte & (marker -% 1)
   n = 1
   while n < width
-    next_octet(io, edit number, edit eof)?
+    invoke mkv_append_octet io number eof ?
     n +%= 1
   if eof == 0 return width, number
   goto partial

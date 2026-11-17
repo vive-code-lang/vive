@@ -1,0 +1,68 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-sphere-formats enable the Surface MOV and Matroska spherical projections [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_sphere_formats
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_sphere_formats && { require libvive_sphere_formats vive_sphere_formats.h "" -lvive_sphere_formats;
++    avformat_extralibs="$avformat_extralibs libvive_sphere_formats_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/mov.c
++++ b/libavformat/mov.c
+@@ -6759,4 +6759,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_SPHERE_FORMATS
++#include <sphere_formats/mov_adapter.h>
++#else
+ static int mov_read_sv3d(MOVContext *c, AVIOContext *pb, MOVAtom atom)
+ {
+@@ -6969,4 +6972,6 @@
+ }
+ 
++#endif
++
+ static int mov_read_eyes(MOVContext *c, AVIOContext *pb, MOVAtom atom)
+ {
+@@ -7237,4 +7242,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_SPHERE_FORMATS
+ static int mov_parse_uuid_spherical(MOVStreamContext *sc, AVIOContext *pb, size_t len)
+ {
+@@ -7299,4 +7305,6 @@
+     return ret;
+ }
++
++#endif
+ 
+ static int mov_read_uuid(MOVContext *c, AVIOContext *pb, MOVAtom atom)
+--- a/libavformat/matroskadec.c
++++ b/libavformat/matroskadec.c
+@@ -2360,4 +2360,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_SPHERE_FORMATS
++#include <sphere_formats/matroska_adapter.h>
++#else
+ static int mkv_create_display_matrix(AVStream *st,
+                                      const MatroskaTrackVideoProjection *proj,
+@@ -2495,4 +2498,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ static int mkv_parse_dvcc_dvvc(AVFormatContext *s, AVStream *st, const MatroskaTrack *track,

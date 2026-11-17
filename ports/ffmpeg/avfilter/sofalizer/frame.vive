@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+resource SofaFrame raw:word
+places: word
+places frame:SofaFrame
+extern c output_status link -> status = vso_output_status
+extern c stop_input link status = vso_stop_input
+extern c consume link samples -> raw ! why = vso_consume
+extern c input_status link -> code pts = vso_input_status
+extern c close_output link code pts = vso_close_output
+extern c wanted link -> yes = vso_wanted
+extern c request link = vso_request
+extern c allocate link input -> raw = vso_allocate
+extern c release raw = vso_release
+extern c forward link raw -> status = vso_forward
+extern c time_jobs link input output -> clips = vso_time_jobs
+extern c frequency_jobs link input output -> clips = vso_frequency_jobs
+extern c report_clips link input clips = vso_clipping
+
+private fn drop_frame take frame
+  unpack frame raw
+  release raw either
+
+private fn deliver link take frame -> status
+  unpack frame raw
+  forward .. ?
+
+private fn render link input frequency oom -> status
+  let source target:SofaFrame, raw clips
+  raw = input
+  pack source raw
+  allocate link input raw else no_buffer
+  output = raw
+  pack target raw
+  if frequency
+    frequency_jobs .. else failed
+  else
+    time_jobs .. else failed
+  if clips
+    report_clips link input clips else failed
+  drop_frame source either
+  invoke deliver link target status ?
+  return
+  no_buffer:
+  drop_frame source either
+  return oom
+  failed:
+  drop_frame target either
+  drop_frame source either
+  fail
+
+fn sofalizer_activate link samples frequency oom again -> status
+  code = output_status(link)?
+  if code
+    stop_input link code ?
+    return 0
+  let raw why
+  consume link samples raw why else input_error
+  if raw
+    status = render(link, raw, frequency, oom)?
+    return
+  drop code
+  input_status link code pts else request_next
+  close_output link code pts ?
+  return 0
+  request_next:
+  yes = wanted(link)?
+  if yes
+    request link ?
+    return 0
+  return again
+  input_error:
+  status = why

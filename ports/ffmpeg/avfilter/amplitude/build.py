@@ -1,4 +1,4 @@
-"""Build the registered DC shift, contrast and bit-reduction filters."""
+"""Build the registered amplitude and de-essing filters."""
 from pathlib import Path
 import shutil
 
@@ -6,8 +6,9 @@ from bsf import annexb_build
 
 HERE = Path(__file__).resolve().parent
 ROOTS = {"dcshift.vive": ("dcshift_threshold", "dcshift_row"), "contrast.vive": ("contrast_row",),
-         "crusher.vive": ("crusher_config", "crusher_audio"), "frame.vive": ("amplitude_frame",)}
-FILTERS = "--enable-filter=dcshift,acontrast,acrusher"
+         "crusher.vive": ("crusher_config", "crusher_audio"), "frame.vive": ("amplitude_frame",),
+         "../deesser/deesser.vive": ("deesser_init", "deesser_row")}
+FILTERS = "--enable-filter=dcshift,acontrast,acrusher,deesser"
 FORMATS = "pcm_s32le,pcm_f32le,pcm_f64le"
 COMPONENTS = (FILTERS, "--enable-filter=aformat,aresample,asetnsamples,asplit,asendcmd,anull,anullsink",
               "--enable-demuxer=" + FORMATS, "--enable-decoder=" + FORMATS,
@@ -16,6 +17,7 @@ COMPONENTS = (FILTERS, "--enable-filter=aformat,aresample,asetnsamples,asplit,as
 
 def build_library(out, core, native, cc, flags, local):
     headers = tuple(h for h in HERE.glob("*.h") if h.name not in ("amplitude.h", "amplitude_adapter.h"))
+    headers += tuple((HERE.parent / "deesser").glob("*.h"))
     cflags = ("-fno-math-errno", "-fno-signed-zeros", *flags)
     archive = annexb_build.library(HERE, out, core, native, cc, cflags, False, ROOTS,
                                    "amplitude.h", "VIVE_AMPLITUDE_LOCAL", extra_headers=headers)

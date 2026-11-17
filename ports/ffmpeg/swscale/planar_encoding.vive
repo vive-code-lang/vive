@@ -76,9 +76,11 @@ fn luma_plane edit src, dst:mutbytes edit layout range, w h s0 y0 ss ys bpp edit
         sar value value 7 64
         goto put
       sar value value 15 64
-      value += 16
+      value = (value + 16) & 255
+      goto store
       put:
       invoke clamp_byte value ?
+      store:
       dst[wp] = value
       drop r, g, b, value
       x += 1

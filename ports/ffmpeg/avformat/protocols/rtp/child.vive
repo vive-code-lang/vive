@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Append the subset of RTP AVOptions forwarded to both child UDP sockets.
+places: word
+places dst:mutbytes
+arithmetic wrapping
+
+private fn write_byte edit dst, pos byte -> next
+  if pos + 1 >= dst.len return pos
+  dst[pos] = byte
+  return pos + 1
+
+private fn text edit dst, pos, src:bytes -> end
+  i, out = 0, pos
+  while i < src.len && out + 1 < dst.len
+    dst[out] = src[i]
+    i += 1
+    out += 1
+  return out
+
+private fn begin_field edit dst, pos first, key:bytes -> out
+  sep = if first != 0 then 63 else 38
+  at = write_byte(edit dst, pos, sep)?
+  return text(edit dst, at, key)?
+
+private fn number_field edit dst, pos first, key:bytes value -> out
+  at = begin_field(edit dst, pos, first, key)?
+  power = 1
+  while value / power >= 10
+    power *= 10
+  while power != 0
+    at = write_byte(edit dst, at, 48 + ((value / power) % 10))?
+    power /= 10
+  return at
+
+private fn string_field edit dst, pos, key:bytes val:bytes -> next
+  if val.len == 0 return pos
+  at = begin_field(edit dst, pos, 0, key)?
+  return text(edit dst, at, val)?
+
+fn url_rtp_udp_query edit dst, used local ttl buffer packet connect dscp, sources blocks address:bytes
+  pos, first, scan = used, 1, 0
+  while scan < used
+    if dst[scan] == 63
+      first = 0
+    scan += 1
+  if local >> 63 == 0
+    invoke number_field(dst, pos, first, "localport=", local, next) ?
+    pos, first = next, 0
+    drop next
+  if ttl >> 63 == 0
+    invoke number_field(dst, pos, first, "ttl=", ttl, next) ?
+    pos, first = next, 0
+    drop next
+  if buffer >> 63 == 0
+    invoke number_field(dst, pos, first, "buffer_size=", buffer, next) ?
+    pos, first = next, 0
+    drop next
+  if packet >> 63 == 0
+    invoke number_field(dst, pos, first, "pkt_size=", packet, next) ?
+    pos, first = next, 0
+    drop next
+  if connect != 0
+    invoke number_field(dst, pos, first, "connect=", 1, next) ?
+    pos, first = next, 0
+    drop next
+  if dscp >> 63 == 0
+    invoke number_field(dst, pos, first, "dscp=", dscp, next) ?
+    pos, first = next, 0
+    drop next
+  invoke number_field(dst, pos, first, "fifo_size=", 0, fifo) ?
+  invoke string_field(dst, fifo, "sources=", sources, incl) ?
+  invoke string_field(dst, incl, "block=", blocks, excl) ?
+  invoke string_field(dst, excl, "localaddr=", address, end) ?
+  dst[end] = 0

@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's AVL tree public ABI, Copyright (c) 2006 Michael Niedermayer.
+# Handles name the caller's node and element storage. A supplied spare node
+# is consumed on insertion and a detached node is returned on removal.
+places: word
+arithmetic wrapping
+
+extern c child node side -> value = ff_vive_tree_child
+extern c element node -> value = ff_vive_tree_element
+extern c balance node -> value = ff_vive_tree_balance
+extern c set_child node side value = ff_vive_tree_set_child
+extern c set_element node value = ff_vive_tree_set_element
+extern c set_balance node value = ff_vive_tree_set_balance
+extern c compare job a b -> order = ff_vive_tree_compare
+extern c range_order job value -> order = ff_vive_tree_range
+extern c visit job value = ff_vive_tree_visit
+extern c release_node node = ff_vive_tree_release
+
+# The caller may leave either neighbor uninitialized. The mask records which
+# entries the actual search reached, including an element that is itself NULL.
+private fn search job root key neighbors before after mask -> found predecessor successor touched
+  node, lo, hi, bits = root, before, after, mask
+  while node != 0
+    value = element(node)?
+    order = compare(job, key, value)?
+    if order == 0
+      if neighbors != 0
+        l = child(node, 0)?
+        ignored_l, lo_l, hi_l, mask_l = search(job, l, key, neighbors, lo, hi, bits)?
+        r = child(node, 1)?
+        ignored_r, lo_r, hi_r, mask_r = search(job, r, key, neighbors, lo_l, hi_l, mask_l)?
+        lo, hi, bits = lo_r, hi_r, mask_r
+      return value, lo, hi, bits
+    sign = order >> 63
+    if neighbors != 0
+      if sign != 0
+        hi = value
+        bits |= 2
+      else
+        lo = value
+        bits |= 1
+    node = child(node, sign ^ 1)?
+  return 0, lo, hi, bits
+
+fn av_tree_find_value job root key neighbors -> found predecessor successor touched
+  search job root key neighbors 0 0 0 found predecessor successor touched ?
+
+private fn rotate node side -> top
+  head = child(node, side)?
+  other = side ^ 1
+  inside = child(head, other)?
+  set_child node side inside ?
+  set_child head other node ?
+  return head
+
+# 0 preserves the root, 1 is a single rotation, 2 is a double rotation.
+fn av_tree_rotation parent_balance child_balance -> mode
+  if parent_balance == 0 || (parent_balance & 1) != 0 return 0
+  if child_balance * 2 == 0 - parent_balance return 2
+  return 1
+
+private fn adjust node side -> new_root state
+  prior = balance(node)?
+  shifted = prior + (side << 1) - 1
+  set_balance node shifted ?
+  if shifted == 0 || (shifted & 1) != 0 return node, shifted
+  heavy = child(node, side)?
+  child_balance = balance(heavy)?
+  rotation = av_tree_rotation(shifted, child_balance)?
+  if rotation == 2
+    inside = rotate(heavy, side ^ 1)?
+    set_child node side inside ?
+    top = rotate(node, side)?
+    pivot = balance(top)?
+    l = child(top, 0)?
+    r = child(top, 1)?
+    left_state = 0
+    if pivot != 0 && pivot >> 63 == 0
+      left_state = 0xffffffffffffffff
+    set_balance l left_state ?
+    set_balance(r, pivot >> 63)?
+    set_balance top 0 ?
+    return top, 0
+  top = rotate(node, side)?
+  lower = 0
+  if child_balance == 0
+    lower = if side == 0 then 0xffffffffffffffff else 1
+  upper = 0 - lower
+  set_balance node lower ?
+  set_balance top upper ?
+  return top, upper
+
+fn av_tree_change job root key spare -> result new_root next_node
+  if root == 0
+    if spare == 0 return key, 0, 0
+    set_element spare key ?
+    return 0, spare, 0
+  target = key
+  old = element(root)?
+  order = compare(job, old, key)?
+  side = order >> 63
+  if order == 0
+    if spare != 0 return old, root, spare
+    l = child(root, 0)?
+    r = child(root, 1)?
+    if l == 0 && r == 0 return 0, 0, root
+    side = if l == 0 then 1 else 0
+    subtree = if side == 0 then l else r
+    ignored, lo, hi, bits = search(job, subtree, key, 1, 0, 0, 0)?
+    target = if side == 0 then lo else hi
+    set_element root target ?
+  down = child(root, side)?
+  ret, branch, unused = av_tree_change(job, down, target, spare)?
+  set_child root side branch ?
+  if ret != 0 return ret, root, unused
+  removing = if unused == 0 then 0 else 1
+  top, now = adjust(root, side ^ removing)?
+  level = if now == 0 then 1 else 0
+  if (level ^ removing) != 0 return target, top, unused
+  return 0, top, unused
+
+fn av_tree_walk job node
+  if node == 0 return
+  value = element(node)?
+  order = range_order(job, value)?
+  if order >> 63 == 0
+    l = child(node, 0)?
+    av_tree_walk job l ?
+  if order == 0
+    here = element(node)?
+    visit job here ?
+  if order == 0 || order >> 63 != 0
+    r = child(node, 1)?
+    av_tree_walk job r ?
+
+fn av_tree_free node
+  if node == 0 return
+  l = child(node, 0)?
+  av_tree_free l ?
+  r = child(node, 1)?
+  av_tree_free r ?
+  release_node node ?

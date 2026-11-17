@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+resource AudioFrame raw:word
+places: word
+places frame:AudioFrame
+places input_plane:bytes
+places output_plane history:mutbytes
+
+private ambient sample_rate f64.from_i32
+private ambient normalized_frequency f64.div
+private ambient control f64.native_expr x0 + x1 * fabs(x2 - x3)
+private ambient response f64.native_expr fmin(bits(0x3ff0000000000000), x0 * (bits(0x4017fac287cf6cba) + x0 * (bits(0xc027f04790b84988) + x0 * bits(0x402feb0a2ca9ac36))))
+private ambient advance f64.native_expr x0 + x1 * (bits(0x3fe0000000000000) * (x2 + x3) - x0)
+
+# The three values in each channel's history are the two filter stages and
+# the previous input. A disabled frame passes through while advancing them.
+fn dynamic_smooth_row input_plane output_plane history wc sensitivity disabled big
+  let cutoff slope low1 low2 previous value wd gain next1 next2:f64
+  guard output_plane.len & 7 == 0
+  if input_plane.len != 0
+    guard input_plane.len == output_plane.len
+  first = history.u64(big)[0]?
+  second = history.u64(big)[8]?
+  last = history.u64(big)[16]?
+  fp.from_bits low1 first
+  fp.from_bits low2 second
+  fp.from_bits previous last
+  fp.from_bits cutoff wc
+  fp.from_bits slope sensitivity
+  at = 0
+  while at < output_plane.len
+    if input_plane.len == 0
+      bits = output_plane.u64(big)[at]?
+      goto decoded
+    bits = input_plane.u64(big)[at]?
+    decoded:
+    fp.from_bits value bits
+    invoke control cutoff slope low2 low1 wd ?
+    invoke response wd gain ?
+    invoke advance low1 gain value previous next1 ?
+    invoke advance low2 gain next1 low1 next2 ?
+    low1 = next1
+    low2 = next2
+    previous = value
+    if !disabled
+      bits = next2.bits
+    output_plane.u64(big)[at] = bits
+    drop next1, next2, value, wd, gain
+    at +%= 8
+  history.u64(big)[0] = low1.bits
+  history.u64(big)[8] = low2.bits
+  history.u64(big)[16] = previous.bits
+
+extern c make_output link input -> raw = vds_allocate
+extern c filter_plane link input output channel wc sensitivity disabled = vds_plane
+extern c free_frame raw = vds_free
+extern c send_frame link raw -> status = vds_send
+
+private fn release take frame
+  unpack frame raw
+  free_frame raw either
+
+private fn send link take frame -> status
+  unpack frame raw
+  send_frame .. ?
+
+private fn render link input output channels wc sensitivity disabled
+  for channel in 0..channels
+    filter_plane .. ?
+
+fn dynamic_smooth_frame link input writable channels basefreq rate sensitivity disabled oom -> status
+  let original replacement:AudioFrame, raw
+  let frequency hz scaled:f64
+  fp.from_bits frequency basefreq
+  invoke sample_rate rate hz ?
+  invoke normalized_frequency frequency hz scaled ?
+  wc = scaled.bits
+  raw = input
+  pack original raw
+  if writable
+    render link input input channels wc sensitivity disabled else invalid_input
+    send link original status ?
+    return
+  make_output link input raw else out_of_memory
+  output = raw
+  pack replacement raw
+  render .. else invalid_both
+  release original either
+  send link replacement status ?
+  return
+  out_of_memory:
+  release original either
+  return oom
+  invalid_both:
+  release replacement either
+  invalid_input:
+  release original either
+  fail

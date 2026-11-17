@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+import ../paired_inputs.vive
 places: word
 
 extern c output_status ctx -> code = vml_output_status
@@ -16,6 +17,9 @@ extern c ack ctx index -> code pts = vml_ack
 extern c publish ctx code pts = vml_publish
 extern c wanted ctx -> yes = vml_wanted
 extern c request ctx index = vml_request
+
+instantiate PairedOutput(multiply_pair, output_status, stop_input)
+instantiate PairedInputs(multiply_pair, state, ack, publish, wanted, request)
 
 private fn process_pair ctx oom -> result
   let samples planes
@@ -36,17 +40,10 @@ private fn process_pair ctx oom -> result
   fail
 
 fn amultiply_activate ctx oom -> status
-  let code queued held q1 h1 yes pts
-  output_status .. ?
-  if code
-    static for n in [0, 1]
-      stop_input ctx n code ?
-    return 0
-  state ctx 0 queued held ?
-  state ctx 1 q1 h1 ?
-  count = queued
-  if q1 < count
-    count = q1
+  let count queued held q1 h1 yes
+  closed = multiply_pair_stopped(ctx)?
+  if closed return 0
+  multiply_pair_queued ctx count held h1 ?
   if count
     index = 0
     while index < 2
@@ -61,29 +58,11 @@ fn amultiply_activate ctx oom -> status
           if (result >> 63) != 0 return result
         drop yes
       index +%= 1
-  drop queued, held, q1, h1
+  drop held, h1
   state ctx 0 queued held ?
   state ctx 1 q1 h1 ?
   if held && h1
     result = process_pair(ctx, oom)?
     if (result >> 63) != 0 return result
-  if !count
-    index = 0
-    drop code
-    while index < 2
-      ack ctx index code pts else another
-      publish .. ?
-      return 0
-      another:
-      index +%= 1
-  wanted .. yes ?
-  if yes
-    index = 0
-    while index < 2
-      drop queued, held
-      state .. ?
-      if !held && !queued
-        request .. ?
-        return 0
-      index +%= 1
-  return 0
+  select.eq empty count 0 1 0
+  multiply_pair_wait ctx empty 0 status ?

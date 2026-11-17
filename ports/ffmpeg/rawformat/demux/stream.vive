@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavformat/rawdec.c, Fabrice Bellard and Alex Beregszaszi.
+places: word
+
+# Each raw stream starts at zero except video, whose clock starts unknown
+# and advances at 1.2 MHz independently of its nominal frame rate.
+fn raw_stream_header media rate_num rate_den -> parse start avg_num avg_den wrap clock
+  match media
+    0 => 1, 0x8000000000000000, rate_num, rate_den, 64, 1200000
+    1 => 1, 0, 0, 0, 0, 0
+    2 | 3 => 0, 0, 0, 0, 0, 0
+    _ =>
+      fail

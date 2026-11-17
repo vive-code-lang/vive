@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+namespace binary16
+
+# Widen the encoded IEEE binary16 value exactly. FFmpeg's software table
+# quiets a signaling NaN. The native path retains it so the next ambient
+# operation can raise the invalid flag.
+fn widen bits native -> result
+  sign = (bits & 0x8000) << 16
+  exp = bits >> 10 & 31
+  mant = bits & 1023
+  if exp == 31
+    if mant && native == 0
+      mant |= 512
+    return sign | 0x7f800000 | (mant << 13)
+  if exp == 0
+    if mant == 0 return sign
+    clz zeros mant
+    shift = zeros - 53
+    mant = (mant << shift) & 1023
+    exp = 113 - shift
+  else
+    exp += 112
+  return sign | (exp << 23) | (mant << 13)

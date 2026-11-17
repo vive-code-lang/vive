@@ -1,0 +1,52 @@
+--- a/configure
++++ b/configure
+@@ -342,6 +342,7 @@
+   --disable-sdl2           disable sdl2 [autodetect]
+   --disable-securetransport disable Secure Transport, needed for TLS support
+                            on OSX if openssl and gnutls are not used [autodetect]
++  --enable-libvive-avtree use checked public AVL tree operations [no]
+   --enable-vapoursynth     enable VapourSynth demuxer [no]
+   --enable-whisper         enable whisper filter [no]
+   --disable-xlib           disable xlib [autodetect]
+@@ -2115,6 +2116,7 @@
+     mediacodec
+     ohcodec
+     openal
++    libvive_avtree
+     opengl
+     openssl
+     pocketsphinx
+@@ -7467,6 +7469,8 @@
+                                die "ERROR: openal not found"; } &&
+                              { test_cpp_condition "AL/al.h" "defined(AL_VERSION_1_1)" ||
+                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
++enabled libvive_avtree && { require libvive_avtree vive_avtree.h vive_av_tree_rotation -lvive_avtree;
++                                 avutil_extralibs="$avutil_extralibs libvive_avtree_extralibs"; }
+ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
+                                check_lib opencl OpenCL/cl.h clEnqueueNDRangeKernel "-framework OpenCL" ||
+                                check_lib opencl CL/cl.h clEnqueueNDRangeKernel -lOpenCL ||
+--- a/libavutil/tree.c
++++ b/libavutil/tree.c
+@@ -18,6 +18,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "error.h"
+ #include "log.h"
+ #include "mem.h"
+@@ -36,6 +37,9 @@
+     return av_mallocz(sizeof(struct AVTreeNode));
+ }
+ 
++#if CONFIG_LIBVIVE_AVTREE
++#include <tree_adapter.h>
++#else
+ void *av_tree_find(const AVTreeNode *t, void *key,
+                    int (*cmp)(const void *key, const void *b), void *next[2])
+ {
+@@ -166,3 +170,4 @@
+             av_tree_enumerate(t->child[1], opaque, cmp, enu);
+     }
+ }
++#endif

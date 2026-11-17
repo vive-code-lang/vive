@@ -1,3 +1,4 @@
+import filter_plan/fixed.vive
 places: word
 
 # FFmpeg 8.1.1 uses a rounded 16.16 increment. The same-size neighborhood
@@ -26,28 +27,11 @@ private fn div v den -> result
   q ^= sign
   result = q -% sign
 
-# Default FFmpeg cubic parameters B=0 and C=0.6 truncated to 24 fractional bits.
 private fn kernel distance mode fone edit scale -> out
-  let result
   if mode == 1
-    guard distance < 0x40000000 else zero
-    a = 0x40000000 -% distance
-    out = a *% (fone >> 30)
-    return
-  guard distance < 0x80000000 else zero
-  dd = distance *% distance
-  dd >>= 30
-  ddd = dd *% distance
-  ddd >>= 30
-  if distance < 0x40000000
-    a = 140928618 *% ddd -% (241591914 *% dd) +% 0x180000000000000
-  else
-    a = 301989870 *% dd -% (60397974 *% ddd) -% (483183792 *% distance) +% (241591896 <<% 30)
-  div a scale result?
-  out = result
-  return
-  zero:
-  out = 0
+    return swf_linear(distance, fone)?
+  # Default FFmpeg cubic B=0 and C=0.6, truncated to 24 fractional bits.
+  return swf_cubic(distance, 0, 10066329, scale)?
 
 
 # The table stores a source position and up to a four-word-aligned support per destination.

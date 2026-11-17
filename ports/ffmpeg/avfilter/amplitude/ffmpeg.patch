@@ -20,16 +20,18 @@
  enabled librsvg           && require_pkg_config librsvg librsvg-2.0 librsvg-2.0/librsvg/rsvg.h rsvg_handle_new_from_data
 --- a/libavfilter/Makefile
 +++ b/libavfilter/Makefile
-@@ -135,4 +135,16 @@
+@@ -135,4 +135,18 @@
  OBJS-$(CONFIG_CRYSTALIZER_FILTER)            += af_crystalizer.o
  OBJS-$(CONFIG_DCSHIFT_FILTER)                += af_dcshift.o
 +
 +ifeq ($(CONFIG_LIBVIVE_AMPLITUDE),yes)
 +OBJS                                           += vive_amp_amplitude_frame.o
++OBJS-$(CONFIG_DEESSER_FILTER)                 += vive_amp_deesser_init.o vive_amp_deesser_row.o
 +OBJS-$(CONFIG_ACONTRAST_FILTER)                += vive_amp_contrast_row.o
 +OBJS-$(CONFIG_DCSHIFT_FILTER)                  += vive_amp_dcshift_row.o vive_amp_dcshift_threshold.o
 +OBJS-$(CONFIG_ACRUSHER_FILTER)                 += vive_amp_crusher_audio.o vive_amp_crusher_config.o
 +
++$(SUBDIR)vive_amp_deesser_%.o: CPPFLAGS += -include deesser.h
 +$(SUBDIR)vive_amp_%.o: CPPFLAGS += -DVIVE_AMPLITUDE_KERNEL='"amplitude_workers/vive_$*.c"'
 +$(SUBDIR)vive_amp_%.o: $(SRC_PATH)/libavfilter/vive_amplitude_worker.c
 +	$(COMPILE_C)
@@ -149,3 +151,31 @@
 +
  static int process_command(AVFilterContext *ctx, const char *cmd, const char *args,
                             char *res, int res_len, int flags)
+
+--- a/libavfilter/af_deesser.c
++++ b/libavfilter/af_deesser.c
+@@ -44,5 +44,9 @@
+     int    mode;
+ 
++#if CONFIG_LIBVIVE_AMPLITUDE
++    uint8_t (*chan)[48];
++#else
+     DeesserChannel *chan;
++#endif
+ } DeesserContext;
+ 
+@@ -70,4 +74,7 @@
+ AVFILTER_DEFINE_CLASS(deesser);
+ 
++#if CONFIG_LIBVIVE_AMPLITUDE
++#include "deesser_adapter.h"
++#else
+ static int config_input(AVFilterLink *inlink)
+ {
+@@ -179,4 +186,6 @@
+ }
+ 
++#endif
++
+ static av_cold void uninit(AVFilterContext *ctx)
+ {

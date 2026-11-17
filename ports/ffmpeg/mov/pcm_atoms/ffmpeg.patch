@@ -1,0 +1,160 @@
+--- a/configure
++++ b/configure
+@@ -239,8 +239,9 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
++  --enable-libvive-mp4-pcm use checked ISO PCM configuration and sample rate atoms [no]
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
+   --enable-libilbc         enable iLBC de/encoding via libilbc [no]
+   --enable-libjack         enable JACK audio sound server [no]
+   --enable-libjxl          enable JPEG XL de/encoding via libjxl [no]
+@@ -2051,8 +2052,9 @@
+     libharfbuzz
+     libglslang
+     libgme
+     libgsm
++    libvive_mp4_pcm
+     libiec61883
+     libilbc
+     libjack
+     libjxl
+@@ -7275,8 +7277,10 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
++enabled libvive_mp4_pcm   && { require libvive_mp4_pcm vive_mp4_pcm.h vive_mp4_pcm_read -lvive_mp4_pcm;
++                               avformat_extralibs="$avformat_extralibs libvive_mp4_pcm_extralibs"; }
+ enabled libgsm            && { for gsm_hdr in "gsm.h" "gsm/gsm.h"; do
+                                    check_lib libgsm "${gsm_hdr}" gsm_create -lgsm && break;
+                                done || die "ERROR: libgsm not found"; }
+ enabled libilbc           && require libilbc ilbc.h WebRtcIlbcfix_InitDecode -lilbc $pthreads_extralibs
+--- a/libavformat/mov.c
++++ b/libavformat/mov.c
+@@ -75,8 +75,11 @@
+ #include <zlib.h>
+ #endif
+ 
+ #include "qtpalette.h"
++#if CONFIG_LIBVIVE_MP4_PCM
++#include <vive_mp4_pcm_adapter.h>
++#endif
+ 
+ /* those functions parse an atom */
+ /* links atom IDs to parse functions */
+ typedef struct MOVParseTableEntry {
+@@ -1075,8 +1078,11 @@
+ #endif
+ 
+ static int mov_read_srat(MOVContext *c, AVIOContext *pb, MOVAtom atom)
+ {
++#if CONFIG_LIBVIVE_MP4_PCM
++    return ff_vive_srat_read(c->fc, pb, atom.size, c->isom);
++#else
+     AVStream *st;
+     int32_t sample_rate;
+ 
+     if (atom.size < 8 || c->fc->nb_streams < 1)
+@@ -1105,8 +1111,9 @@
+                "ignore invalid sample rate %d in 'srat'\n", sample_rate);
+     }
+ 
+     return 0;
++#endif
+ }
+ 
+ static int mov_read_dec3(MOVContext *c, AVIOContext *pb, MOVAtom atom)
+ {
+@@ -2027,8 +2034,11 @@
+ }
+ 
+ static int mov_read_pcmc(MOVContext *c, AVIOContext *pb, MOVAtom atom)
+ {
++#if CONFIG_LIBVIVE_MP4_PCM
++    return ff_vive_pcmc_read(c->fc, pb, atom.size);
++#else
+     int format_flags;
+     int version, flags;
+     int pcm_sample_size;
+     AVFormatContext *fc = c->fc;
+@@ -2100,8 +2110,9 @@
+         set_last_stream_little_endian(c->fc);
+     st->codecpar->bits_per_coded_sample = av_get_bits_per_sample(st->codecpar->codec_id);
+ 
+     return 0;
++#endif
+ }
+ 
+ static int mov_read_colr(MOVContext *c, AVIOContext *pb, MOVAtom atom)
+ {
+--- a/libavformat/movenc.c
++++ b/libavformat/movenc.c
+@@ -72,8 +72,11 @@
+ #include "ttmlenc.h"
+ #include "version.h"
+ #include "vpcc.h"
+ #include "vvc.h"
++#if CONFIG_LIBVIVE_MP4_PCM
++#include <vive_mp4_pcm_adapter.h>
++#endif
+ 
+ static const AVOption options[] = {
+     { "brand",    "Override major brand", offsetof(MOVMuxContext, major_brand),   AV_OPT_TYPE_STRING, {.str = NULL}, .flags = AV_OPT_FLAG_ENCODING_PARAM },
+     { "empty_hdlr_name", "write zero-length name string in hdlr atoms within mdia and minf atoms", offsetof(MOVMuxContext, empty_hdlr_name), AV_OPT_TYPE_BOOL, {.i64 = 0}, 0, 1, AV_OPT_FLAG_ENCODING_PARAM},
+@@ -1331,8 +1334,11 @@
+ }
+ 
+ static int mov_write_pcmc_tag(AVFormatContext *s, AVIOContext *pb, MOVTrack *track)
+ {
++#if CONFIG_LIBVIVE_MP4_PCM
++    return ff_vive_pcmc_write(pb, track->par);
++#else
+     int64_t pos = avio_tell(pb);
+     int format_flags;
+     int sample_size;
+ 
+@@ -1353,20 +1359,25 @@
+     av_assert0(sample_size);
+     avio_w8(pb, sample_size);
+ 
+     return update_size(pb, pos);
++#endif
+ }
+ 
+ static int mov_write_srat_tag(AVIOContext *pb, MOVTrack *track)
+ {
++#if CONFIG_LIBVIVE_MP4_PCM
++    return ff_vive_srat_write(pb, track->par);
++#else
+     int64_t pos = avio_tell(pb);
+     avio_wb32(pb, 0); /* size */
+     ffio_wfourcc(pb, "srat");
+     avio_wb32(pb, 0); /* version & flags */
+ 
+     avio_wb32(pb, track->par->sample_rate);
+ 
+     return update_size(pb, pos);
++#endif
+ }
+ 
+ static int mov_write_audio_tag(AVFormatContext *s, AVIOContext *pb, MOVMuxContext *mov, MOVTrack *track)
+ {
+@@ -1509,10 +1520,16 @@
+         ret = mov_write_dops_tag(s, pb, track);
+     else if (track->par->codec_id == AV_CODEC_ID_TRUEHD)
+         ret = mov_write_dmlp_tag(s, pb, track);
+     else if (tag == MOV_MP4_IPCM_TAG || tag == MOV_MP4_FPCM_TAG) {
++#if CONFIG_LIBVIVE_MP4_PCM
++        ret = mov_write_srat_tag(pb, track);
++        if (ret < 0)
++            return ret;
++#else
+         if (track->par->sample_rate > UINT16_MAX)
+             mov_write_srat_tag(pb, track);
++#endif
+         if (track->par->ch_layout.nb_channels > 1)
+             ret = mov_write_chnl_tag(s, pb, track);
+         if (ret < 0)
+             return ret;

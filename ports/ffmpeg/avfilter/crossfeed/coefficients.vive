@@ -2,10 +2,10 @@
 
 places: word
 
-extern c amplitude input -> bits = vxf_exp10
-extern c sine input -> bits = vxf_sin
-extern c cosine input -> bits = vxf_cos
-extern c square_root input -> bits = vxf_sqrt
+private ambient amplitude f64.native_expr exp2(bits(0x400a934f0979a371) * x0)
+private ambient sine f64.native_expr sin(x0)
+private ambient cosine f64.native_expr cos(x0)
+private ambient square_root f64.native_expr sqrt(x0)
 
 # Keep each contraction within the source expression that allows it.
 private ambient cf_scale f64.expr x0 * x1 / x2
@@ -22,7 +22,7 @@ private ambient cf_sub_sub f64.expr x0 - x1 * x2 - x3 * x4
 # Normalized feed-forward taps followed by the two signed feedback taps.
 fn crossfeed_coefficients edit dst:mutbytes strength range slope sample_rate big
   guard dst.len >= 40
-  let s r q hz one two minus_two gain angle sin_w cos_w alpha beta root t scale plus minus:f64
+  let s r q hz one two minus_two gain angle sin_w cos_w alpha beta slope_root gain_root t scale plus minus:f64
   let exponent tau cutoff forty minus_thirty a0 a1 a2 b0 b1 b2:f64
   let a1_shape b0_shape b1_shape b2_shape normalized:f64
   fp.from_bits s strength
@@ -37,28 +37,15 @@ fn crossfeed_coefficients edit dst:mutbytes strength range slope sample_rate big
   fp.from_bits tau 0x401921fb54442d18
   fp.from_bits cutoff 0x40a0680000000000
   invoke cf_scale s minus_thirty forty exponent ?
-  raw = exponent.bits
-  invoke amplitude raw encoded ?
-  fp.from_bits gain encoded
-  drop(encoded)
+  invoke amplitude exponent gain ?
   invoke cf_frequency tau one r cutoff hz angle ?
-  raw = angle.bits
-  invoke sine raw encoded ?
-  fp.from_bits sin_w encoded
-  drop(encoded)
-  invoke cosine raw encoded ?
-  fp.from_bits cos_w encoded
-  drop(encoded)
+  invoke sine angle sin_w ?
+  invoke cosine angle cos_w ?
   invoke cf_slope gain one q two t ?
-  raw = t.bits
-  invoke square_root raw encoded ?
-  fp.from_bits root encoded
-  drop(encoded)
-  invoke cf_alpha sin_w two root alpha ?
-  raw = gain.bits
-  invoke square_root raw encoded ?
-  fp.from_bits root encoded
-  beta = two * root
+  invoke square_root t slope_root ?
+  invoke cf_alpha sin_w two slope_root alpha ?
+  invoke square_root gain gain_root ?
+  beta = two * gain_root
   plus = gain + one
   minus = gain - one
   invoke cf_add_add plus minus cos_w beta alpha a0 ?

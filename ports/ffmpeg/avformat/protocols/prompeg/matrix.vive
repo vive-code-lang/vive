@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Pro-MPEG CoP #3 R2 forward error correction, Copyright (c) 2016 Mobibase.
+import ../../../../../core/std/byte_copy.vive
+places: word
+places state:mutbytes
+arithmetic wrapping
+
+extern c noescape dispatch job row, data:bytes -> written = ff_vive_prompeg_dispatch
+extern c report job kind = ff_vive_prompeg_report
+
+# A parity slot holds the first sequence number (2), first timestamp (4),
+# the eight recovery bytes, and the XOR of the media payloads. Two column
+# banks keep the complete previous matrix alive while the next one fills.
+private fn fold_packet pkt:bytes edit state, slot reset payload
+  flags = pkt.u16be[0] & 0x3fff
+  stamp = pkt.u32be[4]
+  length = payload
+  base = slot + 14
+  if reset != 0
+    state.u16be[slot] = pkt.u16be[2]
+    state.u32be[slot + 2] = stamp
+    invoke byte_copy_into(pkt[12,payload], state[base,payload]) ?
+  else
+    flags ^= state.u16be[slot + 6]
+    stamp ^= state.u32be[slot + 8]
+    length ^= state.u16be[slot + 12]
+    i = 0
+    while i < payload
+      state[base + i] = state[base + i] ^ pkt[12 + i]
+      i += 1
+  state.u16be[slot + 6] = flags
+  state.u32be[slot + 8] = stamp
+  state.u16be[slot + 12] = length
+
+private fn repair job edit state, row slot wire payload columns rows -> status
+  cursor = 6 + (row << 1)
+  seq = (state.u16be[cursor] + 1) & 0xffff
+  state.u16be[cursor] = seq
+  flags = state.u16be[slot + 6]
+  state.u16be[wire] = 0x8060 | (flags & 0x3f80)
+  state.u16be[wire + 2] = seq
+  state.u32be[wire + 4] = state.u32be[slot + 2]
+  state.u16be[wire + 12] = state.u16be[slot]
+  state.u16be[wire + 14] = state.u16be[slot + 12]
+  state[wire + 16] = 0x80 | (flags & 0xff)
+  state.u32be[wire + 20] = state.u32be[slot + 8]
+  if row != 0
+    state[wire + 24] = 0x40
+    state[wire + 25] = 1
+    state[wire + 26] = columns
+  else
+    state[wire + 24] = 0
+    state[wire + 25] = columns
+    state[wire + 26] = rows
+  i = 0
+  while i < payload
+    state[wire + 28 + i] = state[slot + 14 + i]
+    i += 1
+  size = payload + 28
+  invoke dispatch(job, row, state[wire,size], status) ?
+
+fn prompeg_packet job, pkt:bytes edit state, expected columns rows initialize seed invalid -> status
+  if initialize != 0
+    state[4] = 1
+    state.u16be[6] = seed & 0xfff
+    state.u16be[8] = (seed >> 16) & 0xfff
+  if pkt.len < 12 || (pkt[0] & 0xc0) != 0x80 || (pkt[1] & 0x7f) != 33
+    report job 5 ?
+    return invalid
+  if pkt.len != expected
+    report job 6 ?
+    return invalid
+  payload = expected - 12
+  stride = 14 + payload
+  wire = 12 + (1 + 2 * columns) * stride
+  index = state.u32be[0]
+  first, bank = state[4], state[5]
+  col = index % columns
+  row = index / columns
+  if col == 0
+    if first == 0 || index != 0
+      sent = repair(job, edit state, 1, 12, wire, payload, columns, rows)?
+      if sent >> 63 != 0 return sent
+  fold_packet(pkt, edit state, 12, if col == 0 then 1 else 0, payload)?
+  current = 12 + (1 + bank * columns + col) * stride
+  fold_packet(pkt, edit state, current, if row == 0 then 1 else 0, payload)?
+  if first == 0 && index % rows == 0
+    previous = 12 + (1 + (bank ^ 1) * columns + index / rows) * stride
+    sent = repair(job, edit state, 0, previous, wire, payload, columns, rows)?
+    if sent >> 63 != 0 return sent
+  index += 1
+  if index == columns * rows
+    index = 0
+    state[4] = 0
+    state[5] = bank ^ 1
+  state.u32be[0] = index
+  return expected
+
+extern c allocate job bytes size -> ok = ff_vive_prompeg_allocate
+extern c entropy -> seed = ff_vive_prompeg_entropy
+extern c submit job initialize seed -> status = ff_vive_prompeg_submit
+
+fn prompeg_storage size columns -> bytes
+  if size < 12 || size > 65547 return 0
+  payload = size - 12
+  return 12 + (1 + 2 * columns) * (14 + payload) + 28 + payload
+
+fn url_prompeg_write job size initialized columns exact bad_data no_memory -> status
+  if initialized != 0 return submit(job, 0, 0)?
+  bytes = prompeg_storage(size, columns)?
+  if bytes == 0
+    report job 3 ?
+    return bad_data
+  present = allocate(job, bytes, size)?
+  if present == 0
+    report job 4 ?
+    return no_memory
+  seed = 0
+  if exact == 0
+    seed = entropy()?
+  return submit(job, 1, seed)?

@@ -1,0 +1,38 @@
+--- a/configure
++++ b/configure
+@@ -233,4 +233,5 @@
+   --enable-libdvdread      enable libdvdread, needed for DVD demuxing [no]
+   --enable-libfdk-aac      enable AAC de/encoding via libfdk-aac [no]
++  --enable-libvive-flite-source use the checked Flite source adapter [no]
+   --enable-libflite        enable flite (voice synthesis) support via libflite [no]
+   --enable-libfontconfig   enable libfontconfig, useful for drawtext filter [no]
+@@ -2045,4 +2046,5 @@
+     libdav1d
+     libdc1394
++    libvive_flite_source
+     libflite
+     libfontconfig
+@@ -7259,4 +7261,6 @@
+                                  warn "using libfdk without pkg-config"; } }
+ flite_extralibs="-lflite_cmu_time_awb -lflite_cmu_us_awb -lflite_cmu_us_kal -lflite_cmu_us_kal16 -lflite_cmu_us_rms -lflite_cmu_us_slt -lflite_usenglish -lflite_cmulex -lflite"
++enabled libvive_flite_source && { require libvive_flite_source flite_source.h vive_flite_file_text -lvive_flite_source;
++                                  avfilter_extralibs="$avfilter_extralibs libvive_flite_source_extralibs"; }
+ enabled libflite          && require libflite "flite/flite.h" flite_init $flite_extralibs
+ enabled fontconfig        && enable libfontconfig
+--- a/libavfilter/asrc_flite.c
++++ b/libavfilter/asrc_flite.c
+@@ -106,4 +106,7 @@
+ };
+ 
++#if CONFIG_LIBVIVE_FLITE_SOURCE
++#include "flite_adapter.h"
++#else
+ static void list_voices(void *log_ctx, const char *sep)
+ {
+@@ -343,4 +346,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad flite_outputs[] = {
+     {

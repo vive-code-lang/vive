@@ -1,0 +1,243 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# SOFAlizer, Andreas Fuchs and Wolfgang Hrauda, 2013–2015.
+import ../headphone/gain.vive
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+private ambient as_integer f32.trunc_i32
+private ambient from_integer f32.from_i32
+private ambient from_count f32.from_u32
+private ambient product f32.mul
+private ambient plus f32.add
+
+fn sofalizer_above extent -> width
+  width = 1
+  while width <= extent
+    width <<= 1
+
+private fn angle pos rotation period -> bits
+  let whole, p r origin value:f32
+  fp.from_bits p pos ?
+  fp.from_bits r rotation ?
+  invoke as_integer r whole ?
+  invoke from_integer whole origin ?
+  invoke plus p origin value ?
+  drop whole
+  invoke as_integer value whole ?
+  sext signed whole 32
+  rem = signed % period
+  if signed >> 63
+    magnitude = 0 - signed
+    rem = 0 - (magnitude % period)
+  drop value
+  invoke from_integer rem value ?
+  bits = value.bits
+
+# The indices are AVChannel in the pinned libavutil ABI. The original override
+# array is indexed by the channel ordinal after layout lookup.
+private fn default_position channel -> az el lfe
+  match channel
+    0 => 30, 0, 0
+    1 => 330, 0, 0
+    2 => 0, 0, 0
+    3 | 35 => 0, 0, 1
+    4 => 150, 0, 0
+    5 => 210, 0, 0
+    6 => 15, 0, 0
+    7 => 345, 0, 0
+    8 => 180, 0, 0
+    9 | 29 | 31 | 33 => 90, 0, 0
+    10 | 30 | 32 | 34 => 270, 0, 0
+    11 => 0, 90, 0
+    12 => 30, 45, 0
+    13 => 0, 45, 0
+    14 => 330, 45, 0
+    15 => 150, 45, 0
+    16 => 180, 45, 0
+    17 => 210, 45, 0
+    _ => fail
+
+private fn position id custom azim elev rotation elevation -> az el lfe
+  default_position id a e low ?
+  let fa fe:f32
+  invoke from_count a fa ?
+  invoke from_count e fe ?
+  a = fa.bits
+  e = fe.bits
+  if custom
+    a, e = azim, elev
+  rotated = angle(a, rotation, 360)?
+  tilted = angle(e, elevation, 90)?
+  return rotated, tilted, low
+
+private fn delay_samples raw rate -> value
+  let count, seconds frequency samples:f32
+  fp.from_bits seconds raw ?
+  invoke from_count rate frequency ?
+  invoke product seconds frequency samples ?
+  invoke as_integer samples count ?
+  sext signed count 32
+  value = signed
+
+# A raw SOFA measurement contains both ears, each with N consecutive taps.
+# Delay may either be common to all measurements or indexed by measurement.
+fn sofalizer_measurement response delays:bytes edit left right:mutbytes measurement receivers length delay_count big -> l r
+  block = length << 2
+  off = measurement * receivers * block
+  invoke byte_copy response[off,block] left[0,block] _ ?
+  off += block
+  invoke byte_copy response[off,block] right[0,block] _ ?
+  index = 0
+  if delay_count > receivers
+    index = measurement * receivers << 2
+  a = delays.u32(big)[index]
+  b = delays.u32(big)[index + 4]
+  return a, b
+
+fn sofalizer_ir input:bytes edit output:mutbytes length delay gain frequency big
+  let weight x y:f32
+  fp.from_bits weight gain ?
+  if frequency
+    for bin in 0..(output.len >> 3)
+      output.u64le[bin << 3] = 0
+  for tap in 0..length
+    src = if frequency then tap else length - 1 - tap
+    dst = if frequency then (delay + tap) << 3 else tap << 2
+    bits = input.u32(big)[src << 2]
+    fp.from_bits x bits ?
+    invoke product x weight y ?
+    output.u32(big)[dst] = y.bits
+    drop x, y
+
+extern c open_dataset host -> status = vso_open
+extern c check_dataset host -> status = vso_check
+extern c normalize_hrtf host = vso_normalize
+extern c minimum_phase host = vso_minimum_phase
+extern c cartesian host = vso_cartesian
+extern c prepare_lookup host = vso_lookup_init
+extern c prepare_neighbors host = vso_neighbors
+extern c load_scratch host = vso_fir
+extern c sample_rate host -> valid = vso_rate
+extern c report host event = vso_report
+
+fn sofalizer_init host has_file normalize minphase interpolate invalid oom -> status
+  if !has_file
+    invoke report host 0 ?
+    return invalid
+  code = open_dataset(host)?
+  if code
+    goto bad
+  code = check_dataset(host)?
+  if code
+    goto bad
+  if normalize
+    normalize_hrtf host ?
+  if minphase
+    minimum_phase host ?
+  cartesian host ?
+  prepare_lookup host else invalid_file
+  if interpolate
+    prepare_neighbors host ?
+  load_scratch host else short
+  valid = sample_rate(host)?
+  if !valid
+    goto invalid_file
+  invoke report host 1 ?
+  return 0
+  short:
+  code = oom
+  goto bad
+  invalid_file:
+  code = invalid
+  bad:
+  invoke report host 2 ?
+  return code
+
+extern c exponent bits -> result = vso_expf
+extern c begin_data job channels length padded frames lfe_gain = vso_begin
+extern c custom_layout job = vso_parse_layout
+extern c channel_data job ch -> id set azim elev = vso_channel
+extern c locate job ch azim elev low -> nearest = vso_locate
+extern c interpolated job ch nearest -> left right = vso_interpolated
+extern c measured job ch nearest -> left right = vso_measured
+extern c record_delay job ch left right = vso_record_delay
+extern c output_storage job capacity fft maximum -> status = vso_storage
+extern c response job ch ear frequency gain = vso_response
+extern c response_fft job ch ear = vso_response_fft
+
+fn sofalizer_config job rate channels length block frequency gain low_gain rotation elevation interpolate invalid oom -> status
+  padded = sofalizer_above(length)?
+  g = headphone_gain_exponent(gain, channels, low_gain)?
+  low = exponent(g)?
+  g = headphone_gain_exponent(gain, channels, 0)?
+  amplitude = exponent(g)?
+  frames = if frequency then block else 0
+  begin_data job channels length padded frames low else short
+  if channels > 64
+    goto invalid_layout
+  custom_layout job ?
+  maximum = 0
+  for ch in 0..channels
+    channel_data job ch id custom azim elev ?
+    position id custom azim elev rotation elevation az el is_lfe else invalid_layout
+    point = locate(job, ch, az, el, is_lfe)?
+    if point >> 63 return invalid
+    let dl dr
+    if interpolate
+      interpolated job ch point dl dr ?
+    else
+      measured job ch point dl dr ?
+    left = delay_samples(dl, rate)?
+    right = delay_samples(dr, rate)?
+    record_delay job ch left right ?
+    if !(left >> 63) && maximum < left
+      maximum = left
+    if !(right >> 63) && maximum < right
+      maximum = right
+    drop id, custom, azim, elev, az, el, is_lfe, dl, dr
+  capacity = sofalizer_above(padded + maximum)?
+  fft = sofalizer_above(padded + maximum + block)?
+  code = output_storage(job, capacity, fft, maximum)?
+  if code return code
+  for ch in 0..channels
+    for ear in 0..2
+      response job ch ear frequency amplitude ?
+      if frequency
+        response_fft job ch ear ?
+  return 0
+  invalid_layout:
+  fail_code = invalid
+  goto done
+  short:
+  fail_code = oom
+  done:
+  return fail_code
+
+extern c noescape speaker_fields job, token:bytes -> id az el fields = vso_speaker_fields
+extern c set_speaker job id az el = vso_set_speaker
+
+fn sofalizer_overrides edit text:mutbytes job
+  at = 0
+  while at < text.len
+    marker = text[at]
+    if !marker return
+    if marker == 124
+      at += 1
+      goto next
+    first = at
+    while at < text.len
+      marker = text[at]
+      if !marker || marker == 124
+        goto token
+      at += 1
+    fail
+    token:
+    text[at] = 0
+    at += 1
+    len = at - first
+    invoke speaker_fields job text[first,len] id az el fields ?
+    if fields
+      invoke set_speaker job id az el ?
+    drop id, az, el, fields
+    next:

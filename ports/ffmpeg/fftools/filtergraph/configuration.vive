@@ -1,0 +1,356 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 fftools/ffmpeg_filter.c.
+places: word
+arithmetic wrapping
+
+extern c open_file path -> code io = vfg_cfg_open
+extern c file_size io -> size = vfg_cfg_size
+extern c alloc size -> data = vfg_cfg_alloc
+extern c read_file io data size -> code = vfg_cfg_read
+extern c close_file io = vfg_cfg_close
+extern c release handle = vfg_cfg_free
+extern c io_log logctx path event code = vfg_cfg_io_log
+extern c set_option filter key value -> code = vfg_cfg_set_option
+extern c key_head key -> slash child = vfg_cfg_key_head
+extern c find_option filter key -> option = vfg_cfg_find_option
+extern c binary_option option -> binary = vfg_cfg_binary_option
+extern c load_binary logctx path -> code data size = vfg_cfg_load_binary
+extern c set_binary filter key data size -> code = vfg_cfg_set_binary
+extern c load_text path -> data = vfg_cfg_load_text
+extern c option_log logctx filter key value load code = vfg_cfg_option_log
+extern c chain_count seg -> n = vfg_cfg_chain_count
+extern c chain seg i -> chain count = vfg_cfg_chain
+extern c params chain i -> params = vfg_cfg_params
+extern c entry params previous -> entry = vfg_cfg_entry
+extern c apply_entry logctx params entry -> code = vfg_cfg_apply_entry
+extern c clear_dict params = vfg_cfg_clear_dict
+extern c segment graph desc -> code seg = vfg_cfg_segment
+extern c create_filters seg -> code = vfg_cfg_create_filters
+extern c filter_count graph -> n = vfg_cfg_filter_count
+extern c filter_at graph i -> filter = vfg_cfg_filter
+extern c uses_device filter -> uses = vfg_cfg_uses_device
+extern c attach_device filter hw -> attached = vfg_cfg_attach_device
+extern c apply_options logctx seg -> code = vfg_cfg_apply_options
+extern c apply_segment seg inputs outputs -> code = vfg_cfg_apply_segment
+extern c free_segment seg = vfg_cfg_free_segment
+extern c pads fg -> inputs outputs = vfg_cfg_pads
+extern c clear_pad fg i output = vfg_cfg_clear_pad
+extern c free_graph thread = vfg_cfg_free_graph
+extern c filter_pads filter -> inputs outputs metadata = vfg_cfg_filter_pads
+extern c named_buffer filter audio -> match = vfg_cfg_named_buffer
+extern c buffer_source filter -> yes = vfg_cfg_buffer_source
+extern c cleanup fg thread = vfg_cfg_cleanup
+extern c new_graph thread -> graph = vfg_cfg_new_graph
+extern c simple fg -> yes = vfg_cfg_simple
+extern c thread_options fg -> named count = vfg_cfg_thread_options
+extern c threads_text graph named -> code = vfg_cfg_threads_text
+extern c threads_count graph n -> code = vfg_cfg_threads_count
+extern c complex_threads graph = vfg_cfg_complex_threads
+extern c simple_options fg -> sws swr = vfg_cfg_simple_options
+extern c dict_size dict -> n = vfg_cfg_dict_size
+extern c set_sws graph dict -> code = vfg_cfg_set_sws
+extern c dict_string dict -> code text = vfg_cfg_dict_string
+extern c set_swr graph text = vfg_cfg_set_swr
+extern c buffer_limit() -> value = vfg_cfg_buffer_limit
+extern c set_buffer_limit graph limit -> code = vfg_cfg_set_buffer_limit
+extern c parse_graph fg graph -> code inputs outputs = vfg_cfg_parse
+extern c pad_next pad -> next = vfg_cfg_pad_next
+extern c configure_pad fg graph i pad output -> code = vfg_cfg_configure_pad
+extern c free_pads pads = vfg_cfg_free_pads
+extern c disable_conversion fg -> disabled = vfg_cfg_disable_conversion
+extern c no_convert graph = vfg_cfg_no_convert
+extern c link_graph graph -> code = vfg_cfg_link_graph
+extern c remember_meta fg graph = vfg_cfg_remember_meta
+extern c out_format fg i -> output locked = vfg_cfg_out_format
+extern c rates output -> old_num old_den num den = vfg_cfg_rates
+extern c update_rate output num den = vfg_cfg_rate
+extern c timebase output = vfg_cfg_timebase
+extern c out_layout output -> code = vfg_cfg_out_layout
+extern c side_data output -> array count = vfg_cfg_side_data
+extern c copy_side output array i -> code = vfg_cfg_copy_side
+extern c clear_side output = vfg_cfg_clear_side
+extern c input_at fg i -> input = vfg_cfg_input
+extern c read_fifo input -> code frame = vfg_cfg_read_fifo
+extern c input_kind input -> type applied = vfg_cfg_input_kind
+extern c replay_sub input frame thread = vfg_cfg_replay_sub
+extern c drop_matrix frame = vfg_cfg_drop_matrix
+extern c push input frame -> code = vfg_cfg_push
+extern c free_frame frame = vfg_cfg_free_frame
+extern c input_eof thread i -> closed = vfg_cfg_eof
+extern c oldest graph -> code = vfg_cfg_oldest
+
+fn ffmpeg_fg_config_binary logctx path ioerror nomem -> status data length
+  code, io = open_file(path)?
+  if code >> 63
+    io_log(logctx, path, 0, code)?
+    return code, 0, 0
+  bytes = file_size(io)?
+  payload = 0
+  if bytes > 2147483647
+    io_log(logctx, path, 1, 0)?
+    code = ioerror
+    goto done
+  payload = alloc(bytes)?
+  if payload == 0
+    code = nomem
+    goto done
+  code = read_file(io, payload, bytes)?
+  if code != bytes
+    io_log(logctx, path, 2, 0)?
+    if (code >> 63) == 0
+      code = ioerror
+    goto done
+  code = 0
+  done:
+  close_file(io)?
+  if code >> 63
+    release(payload)?
+    return code, 0, 0
+  return 0, payload, bytes
+
+# A slash-prefixed key loads a file only after normal option lookup fails.
+fn ffmpeg_fg_config_option logctx filter name setting notfound ioerror -> result
+  key = name
+  code = set_option(filter, key, setting)?
+  if (code >> 63) == 0 return 0
+  if code != notfound
+    goto apply_error
+  slash, child = key_head(key)?
+  if slash == 0
+    goto apply_error
+  option = find_option(filter, child)?
+  if option == 0
+    goto apply_error
+  key = child
+  binary = binary_option(option)?
+  if binary
+    code, data, length = load_binary(logctx, setting)?
+    if code >> 63
+      goto load_error
+    code = set_binary(filter, key, data, length)?
+  else
+    data = load_text(setting)?
+    if data == 0
+      code = ioerror
+      goto load_error
+    code = set_option(filter, key, data)?
+  release(data)?
+  if (code >> 63) == 0 return 0
+  apply_error:
+  option_log(logctx, filter, key, setting, 0, code)?
+  return code
+  load_error:
+  option_log(logctx, filter, key, setting, 1, code)?
+  return code
+
+fn ffmpeg_fg_config_options logctx seg -> result
+  count = chain_count(seg)?
+  i = 0
+  while i < count
+    current, n = chain(seg, i)?
+    j = 0
+    while j < n
+      p = params(current, j)?
+      item = entry(p, 0)?
+      while item
+        code = apply_entry(logctx, p, item)?
+        if code >> 63 return code
+        item = entry(p, item)?
+      clear_dict(p)?
+      j += 1
+    i += 1
+  return 0
+
+fn ffmpeg_fg_config_parse logctx graph desc inputs outputs hw nomem -> result
+  code, seg = segment(graph, desc)?
+  if code >> 63 return code
+  code = create_filters(seg)?
+  if code >> 63
+    goto done
+  if hw
+    count = filter_count(graph)?
+    i = 0
+    while i < count
+      f = filter_at(graph, i)?
+      uses = uses_device(f)?
+      if uses
+        attached = attach_device(f, hw)?
+        if attached == 0
+          code = nomem
+          goto done
+      i += 1
+  code = apply_options(logctx, seg)?
+  if (code >> 63) == 0
+    code = apply_segment(seg, inputs, outputs)?
+  done:
+  free_segment(seg)?
+  return code
+
+fn ffmpeg_fg_config_cleanup fg thread
+  ins, outs = pads(fg)?
+  i = 0
+  while i < outs
+    clear_pad(fg, i, 1)?
+    i += 1
+  i = 0
+  while i < ins
+    clear_pad(fg, i, 0)?
+    i += 1
+  free_graph(thread)?
+
+fn ffmpeg_fg_config_buffersrc filter -> result
+  ins, outs, flags = filter_pads(filter)?
+  if ins return 0
+  video = named_buffer(filter, 0)?
+  if video return 1
+  return named_buffer(filter, 1)?
+
+fn ffmpeg_fg_config_meta graph -> result
+  count = filter_count(graph)?
+  i = 0
+  while i < count
+    f = filter_at(graph, i)?
+    ins, outs, metadata = filter_pads(f)?
+    if metadata == 0 && outs != 0
+      source = buffer_source(f)?
+      if source == 0 return 0
+    i += 1
+  return 1
+
+private fn configure_list fg graph head output -> result
+  pad = head
+  i = 0
+  while pad
+    code = configure_pad(fg, graph, i, pad, output)?
+    if code >> 63 return code
+    pad = pad_next(pad)?
+    i += 1
+  return 0
+
+private fn positive value -> yes
+  if value >> 63 return 0
+  return value != 0
+
+private fn configure_sinks fg outs -> result
+  i = 0
+  while i < outs
+    out, locked = out_format(fg, i)?
+    if locked == 0
+      old_num, old_den, num, den = rates(out)?
+      a = positive(old_num)?
+      b = positive(old_den)?
+      c = positive(num)?
+      d = positive(den)?
+      if a == 0 && b == 0 && c && d
+        update_rate(out, num, den)?
+      timebase(out)?
+    code = out_layout(out)?
+    if code >> 63 return code
+    array, n = side_data(out)?
+    j = 0
+    while j < n
+      code = copy_side(out, array, j)?
+      if code >> 63
+        clear_side(out)?
+        return code
+      j += 1
+    i += 1
+  return 0
+
+private fn replay fg thread ins -> result
+  i = 0
+  while i < ins
+    pad = input_at(fg, i)?
+    status, frame = read_fifo(pad)?
+    while (status >> 63) == 0
+      type, applied = input_kind(pad)?
+      code = 0
+      if type == 3
+        replay_sub(pad, frame, thread)?
+      else
+        if type == 0 && applied
+          drop_matrix(frame)?
+        code = push(pad, frame)?
+      free_frame(frame)?
+      if code >> 63 return code
+      status, frame = read_fifo(pad)?
+    i += 1
+  return 0
+
+fn ffmpeg_fg_config_run fg thread nomem again ended -> result
+  single = simple(fg)?
+  cleanup(fg, thread)?
+  graph = new_graph(thread)?
+  if graph == 0 return nomem
+  if single
+    named, count = thread_options(fg)?
+    if named
+      code = threads_text(graph, named)?
+      if code >> 63
+        goto failed
+    else
+      if (count >> 63) == 0
+        code = threads_count(graph, count)?
+        if code >> 63 return code
+    sws, swr = simple_options(fg)?
+    n = dict_size(sws)?
+    if n
+      code = set_sws(graph, sws)?
+      if code >> 63
+        goto failed
+    n = dict_size(swr)?
+    if n
+      code, value = dict_string(swr)?
+      if code >> 63
+        goto failed
+      set_swr(graph, value)?
+      release(value)?
+  else
+    complex_threads(graph)?
+  limit = buffer_limit()?
+  if limit
+    code = set_buffer_limit(graph, limit)?
+    if code >> 63 return code
+  code, inputs, outputs = parse_graph(fg, graph)?
+  if code >> 63
+    goto failed
+  code = configure_list(fg, graph, inputs, 0)?
+  free_pads(inputs)?
+  if (code >> 63) == 0
+    code = configure_list(fg, graph, outputs, 1)?
+  free_pads(outputs)?
+  if code >> 63
+    goto failed
+  disabled = disable_conversion(fg)?
+  if disabled
+    no_convert(graph)?
+  code = link_graph(graph)?
+  if code >> 63
+    goto failed
+  remember_meta(fg, graph)?
+  ins, outs = pads(fg)?
+  code = configure_sinks(fg, outs)?
+  if code >> 63
+    goto failed
+  code = replay(fg, thread, ins)?
+  if code >> 63
+    goto failed
+  saw_eof = 0
+  i = 0
+  while i < ins
+    closed = input_eof(thread, i)?
+    if closed
+      pad = input_at(fg, i)?
+      code = push(pad, 0)?
+      if code >> 63
+        goto failed
+      saw_eof = 1
+    i += 1
+  if saw_eof
+    code = oldest(graph)?
+    if (code >> 63) && code != again && code != ended
+      goto failed
+  return 0
+  failed:
+  cleanup(fg, thread)?
+  return code

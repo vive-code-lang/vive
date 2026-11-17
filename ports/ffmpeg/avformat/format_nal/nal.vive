@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The format library writes AVC/HEVC Annex B NALs to MP4-style lengths.
+import ../../../../core/std/byte_search.vive
+import ../../../../core/std/byte_copy.vive
+places: word
+places src:bytes
+arithmetic wrapping
+
+extern c write_length job n = ff_vive_format_nal_length
+extern c write_payload job offset n = ff_vive_format_nal_write
+extern c append job index offset n -> status = ff_vive_format_nal_append
+extern c list_unit job index -> offset length = ff_vive_format_nal_item
+extern c too_many -> error = ff_vive_format_nal_range
+
+# A prefix must have a byte after its 01. With four or more leading zeros,
+# the format API assigns the last three zeros to the start code.
+fn format_nal_start src start -> offset
+  i = start
+  while i < src.len
+    candidate = byte_find(src, i, 0)?
+    guard candidate < src.len && (src.len - candidate) >= 4 else end
+    next = src[candidate + 1]
+    if next == 0
+      mark = src[candidate + 2]
+      if mark == 1
+        if candidate > start
+          previous = src[candidate - 1]
+          if previous == 0
+            return candidate - 1
+        return candidate
+      i = candidate + 1
+    else
+      i = candidate + 2
+  end:
+  return src.len
+
+fn format_nal_packet src job writing max_units -> size
+  pos = format_nal_start(src, 0)?
+  total = count = 0
+  while pos < src.len
+    skip:
+    octet = src[pos]
+    pos += 1
+    if pos == src.len
+      goto done
+    guard octet != 0 else skip
+    finish = format_nal_start(src, pos)?
+    length = finish - pos
+    if writing != 0
+      write_length job length ?
+      write_payload job pos length ?
+    else
+      if count >= max_units
+        return too_many()?
+      err = append(job, count, pos, length)?
+      if err != 0
+        return err
+      count += 1
+    total += 4 + length
+    pos = finish
+  done:
+  return total
+
+fn format_nal_list job count
+  i = 0
+  while i < count
+    offset, length = list_unit(job, i)?
+    write_length job length ?
+    write_payload job offset length ?
+    i += 1
+
+fn format_nal_mp4 src width -> offset
+  guard width <= src.len
+  i = value = 0
+  while i < width
+    byte = src[i]
+    value = ((value << 8) | byte) & 0xffffffff
+    i += 1
+  guard value <= (src.len - width)
+  return width + value
+
+fn format_nal_rbsp src edit dst:mutbytes header padding -> size
+  first = min(header, src.len)
+  invoke byte_copy src[0,first] dst[0,first] _ ?
+  i = out = first
+  copy:
+  guard i < src.len else pad
+  b = src[i]
+  if b == 0 && (src.len - i) >= 3
+    next = src[i + 1]
+    mark = src[i + 2]
+    if next == 0 && mark == 3
+      dst.u16be[out] = 0
+      out += 2
+      i += 3
+      goto copy
+  dst[out] = b
+  i += 1
+  out += 1
+  goto copy
+  pad:
+  j = 0
+  while j < padding
+    dst[out + j] = 0
+    j += 1
+  return out
