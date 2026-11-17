@@ -1,0 +1,10 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.264 macroblock and submacroblock shapes use the same four partition bits.
+places: word
+fn avc_mb_grid kind -> cols rows
+  if kind & 8 return 1, 1
+  if kind & 16 return 1, 2
+  if kind & 32 return 2, 1
+  return 2, 2
+fn avc_mb_cell block -> cell
+  return 12 +% (block & 1) +% ((block & 2) <<% 2) +% ((block & 4) >> 1) +% ((block & 8) <<% 1)

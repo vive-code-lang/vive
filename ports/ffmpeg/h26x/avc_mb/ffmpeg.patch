@@ -1,0 +1,32 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-avc-mb enable the Surface AVC macroblock reconstruction [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_avc_mb
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_avc_mb && { require libvive_avc_mb vive_avc_mb.h vive_avc_mb_exchange -lvive_avc_mb;
++    avcodec_extralibs="$avcodec_extralibs libvive_avc_mb_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/h264_mb.c
++++ b/libavcodec/h264_mb.c
+@@ -205,2 +205,5 @@
+ 
++#if CONFIG_LIBVIVE_AVC_MB
++#include <avc_mb_adapter.h>
++#else
+ static av_always_inline void mc_dir_part(const H264Context *h, H264SliceContext *sl,
+@@ -818 +821,2 @@
+ }
++#endif
