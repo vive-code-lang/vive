@@ -5,10 +5,10 @@ places: word
 
 private fn write_fields(edit registry:Registry, op, edit col row a b)
   let input:owner
-  owner.from(input, a, b) else failed
+  owner.from input a b else failed
   if op == 2
-    collection_insert(registry, col, row, input) -> accepted, refused
-  collection_update(registry, col, row, input) -> accepted, refused
+    collection_insert registry col row input -> accepted, refused
+  collection_update registry col row input -> accepted, refused
   accepted:
   drop(input)
   return
@@ -19,7 +19,7 @@ private fn write_fields(edit registry:Registry, op, edit col row a b)
 
 private fn step(edit registry:Registry) -> more
   let op col row a b expected, view:ref<Registry>
-  read_request(..) ?
+  read_request .. ?
   if op != 0
     if op != 1
       guard !(op in [2, 3]) else fields
@@ -27,14 +27,14 @@ private fn step(edit registry:Registry) -> more
       guard op != 5 else get
       guard op != 6 else scan_all
       guard op == 7 -> scan_equal, invalid
-    collection_create(registry, col) -> accepted, refused
+    collection_create registry col -> accepted, refused
     fields:
-    write_fields(..) -> accepted, refused
+    write_fields .. -> accepted, refused
     remove:
-    collection_delete(registry, col, row) -> accepted, refused
+    collection_delete registry col row -> accepted, refused
     get:
     view = &registry
-    collection_get(view, col, row, a, value) else absent
+    collection_get view col row a value else absent
     code = 1
     goto scalar
     scan_all:
@@ -44,7 +44,7 @@ private fn step(edit registry:Registry) -> more
     filtered = 1
     scan:
     view = &registry
-    collection_next(view, col, row, a, filtered, b, expected, value, present, projected) else absent
+    collection_next view col row a filtered b expected value present projected else absent
     code = 4
     goto reply
     absent:
@@ -61,13 +61,13 @@ private fn step(edit registry:Registry) -> more
     scalar:
     projected = present = 0
     reply:
-    write_answer(..) ?
+    write_answer .. ?
     return 1
   return 0
 
 fn session() -> result
   let registry:Registry, more
-  registry_create(registry) else failed
+  registry_create registry else failed
   count = 0
   next:
   if try step(..)

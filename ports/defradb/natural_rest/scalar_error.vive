@@ -52,13 +52,13 @@ arithmetic wrapping
 
 private fn error_literal(token, out:mutbytes, at) -> next
   first = token
-  invoke error_offsets(first) ?
+  invoke error_offsets first ?
   stop = token + 1
-  invoke error_offsets(stop) ?
+  invoke error_offsets stop ?
   pos = at
   while first < stop
     ch = first
-    invoke error_octets(ch) ?
+    invoke error_octets ch ?
     out[pos] = ch
     first += 1
     pos += 1
@@ -70,7 +70,7 @@ fn rest_scalar_error(expected actual, field:bytes, edit work out:mutbytes) -> wr
   if expected == 0
     at = error_literal(10, work, 0)?
     size = field.len
-    byte_copy(field, work[at,size], copied)?
+    byte_copy field work[at,size] copied?
     end = at + copied
     goto encode
   if expected == 8
@@ -85,7 +85,7 @@ fn rest_scalar_error(expected actual, field:bytes, edit work out:mutbytes) -> wr
     size = field.len
     if expected == 5
       at = error_literal(12, work, 0)?
-      byte_copy(field, work[at,size], copied)?
+      byte_copy field work[at,size] copied?
       at += copied
       end = error_literal(13, work, at)?
       guard actual <= size
@@ -98,7 +98,7 @@ fn rest_scalar_error(expected actual, field:bytes, edit work out:mutbytes) -> wr
       goto encode
     guard expected <= 7
     at = error_literal(15, work, 0)?
-    byte_copy(field, work[at,size], copied)?
+    byte_copy field work[at,size] copied?
     at += copied
     token = expected + 10
     end = error_literal(token, work, at)?
@@ -115,11 +115,11 @@ fn rest_scalar_error(expected actual, field:bytes, edit work out:mutbytes) -> wr
   type_name:
   guard 0 < actual
   token = actual
-  invoke error_actual_token(token) ?
+  invoke error_actual_token token ?
   end = error_literal(token, work, at)?
   encode:
   out.u64be[0] = 0x7b226572726f7222
   out[8] = 58
-  json_string(work[0,end], out, 9, encoded)?
+  json_string work[0,end] out 9 encoded?
   out.u16be[encoded] = 0x7d0a
   written = encoded + 2

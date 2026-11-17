@@ -42,7 +42,7 @@ fn causal_order(availability offsets edges:bytes, root max_depth, edit fuel, mar
   cap = order.len
   cap >>= 3
   guard nodes <= cap
-  causal_shape(availability, offsets, edges)?
+  causal_shape availability offsets edges?
   i = 0
   while i < nodes
     marks[i] = 0

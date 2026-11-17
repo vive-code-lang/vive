@@ -10,7 +10,7 @@ places: word
 # mutation. A replayed read or refused operation invalidates the journal.
 private fn record_action(mode op, response:bytes) -> action
   guard !(mode in [0, 4]) else answer
-  bytes.read(reason, response, 0, u16be) else failed
+  bytes.read reason response 0 u16be else failed
   guard reason == 0 else not_mutation
   guard !(op in [1, 3, 4, 6, 7, 8, 9, 11, 12, 14]) else mutation
   guard !(op in [15, 17, 18, 20, 24]) else mutation
@@ -31,9 +31,9 @@ private fn record_action(mode op, response:bytes) -> action
 
 private fn dispatch(mode, edit registry:TypedRegistry, edit receipts:slots<PackedBytes>, edit natural:slots<NaturalCollection>, edit body:bytes, edit scratch out:mutbytes) -> size effective
   let ignored
-  bytes.load(version, body, 0) else other
+  bytes.load version body 0 else other
   guard version == 1 else other
-  bytes.load(op, body, 1) else other
+  bytes.load op body 1 else other
   guard 17 <= op else other
   if op <= 26
     size = apply_natural(mode, edit natural, op, edit body, edit scratch, edit out)?
@@ -43,18 +43,18 @@ private fn dispatch(mode, edit registry:TypedRegistry, edit receipts:slots<Packe
   if op > 30
     guard mode == 4 else unavailable
     if op == 36
-      invoke canonical_scan_ids(body, scratch[4224,1208], out, size) ?
+      invoke canonical_scan_ids body scratch[4224,1208] out size ?
       goto store_reply
     guard op <= 34 else unavailable
     if op == 32
       reply = apply_natural(mode, edit natural, op, edit body, edit scratch, edit out)?
       guard out.u16be[0] != 0 else group_done
-      store_group_control(35, 0, ignored)?
+      store_group_control 35 0 ignored?
       goto group_done
-    invoke canonical_group_request(op, body, out, reply) ?
+    invoke canonical_group_request op body out reply ?
     group_done:
     return reply, op
-  invoke canonical_query(op, body, scratch[4224,1208], out, size) ?
+  invoke canonical_query op body scratch[4224,1208] out size ?
   store_reply:
   effective = op
   return
@@ -64,7 +64,7 @@ private fn dispatch(mode, edit registry:TypedRegistry, edit receipts:slots<Packe
   out.u16be[0] = 6
   return 2, 0
   ordinary:
-  apply_client(.., scratch[0,64], out, size, effective) ?
+  apply_client .. scratch[0,64] out size effective ?
 
 # The store is empty on first use. Its single resident owns the state across
 # frame boundaries, including replay and switches between document projections.
@@ -73,16 +73,16 @@ private record ClientState registry:TypedRegistry receipts:slots<PackedBytes> na
 fn session_apply(edit state:slots<ClientState>, mode, edit body:bytes, edit scratch out:mutbytes) -> size action
   let client:ClientState, registry:TypedRegistry, receipts:slots<PackedBytes>, natural:slots<NaturalCollection>, effective
   if try slots.take(state, 0, client)
-    unpack(client, ..)
+    unpack client ..
   else
-    slots.reserve(state, 1) else failed
-    invoke typed_registry_new(registry) else failed
-    slots.init(receipts, 0) else release_registry
-    slots.init(natural, 0) else release_receipts
+    slots.reserve state 1 else failed
+    invoke typed_registry_new registry else failed
+    slots.init receipts 0 else release_registry
+    slots.init natural 0 else release_receipts
   if try dispatch(..)
     if try record_action(mode, effective, out, action)
-      pack(client, ..)
-      slots.put(state, 0, client) else impossible
+      pack client ..
+      slots.put state 0 client else impossible
       return
     drop(size)
   drop(natural)
@@ -97,7 +97,7 @@ fn session_apply(edit state:slots<ClientState>, mode, edit body:bytes, edit scra
 
 # Framed clients use reason 7 for both absent and deleted point mutations.
 private fn frame_point_status(body:bytes, out:mutbytes)
-  bytes.read(command, body, 0, u16be) else done
+  bytes.read command body 0 u16be else done
   guard !(command in [0x0114, 0x0118]) else retired
   guard command == 0x0119 else done
   retired:
@@ -108,7 +108,7 @@ private fn frame_point_status(body:bytes, out:mutbytes)
 fn session(edit input scratch out:mutbytes) -> replies
   let state:slots<ClientState>, length byte mode action
   count = 0
-  slots.init(state, 0) else failed
+  slots.init state 0 else failed
   next:
   on fail goto release
   record_source(mode)?
@@ -119,10 +119,10 @@ fn session(edit input scratch out:mutbytes) -> replies
       next_octet(byte)?
       guard byte != 256 else truncated
       store:
-      bytes.store(input, at, byte) ?
+      bytes.store input at byte ?
       drop(byte)
       at +%= 1
-    session_apply(state, mode, input[0,length], ..) ?
+    session_apply state mode input[0,length] .. ?
     if action != 0
       if action == 2
         invoke save_record() ?
@@ -132,7 +132,7 @@ fn session(edit input scratch out:mutbytes) -> replies
     drop action, mode, size, length
     goto next
     truncated:
-    bytes.write(out, 0, u16be, 1) ?
+    bytes.write out 0 u16be 1 ?
     size = 2
     invoke send_reply(out[0,size]) ?
     count +%= 1

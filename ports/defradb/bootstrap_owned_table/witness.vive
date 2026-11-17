@@ -5,16 +5,16 @@ places: word
 # Both inserts borrow the contents of one reusable owner. Drop it before reads.
 private fn populated(edit a b, c d) -> table:Table
   let input:owner
-  table_create(table) else refused
-  owner.from(input, a, b) else drop_table
+  table_create table else refused
+  owner.from input a b else drop_table
   first, second = 0, 1
   on fail goto drop_both
-  invoke table_insert(table, first, input) ?
-  owner.store(input, 0, c) ?
-  owner.store(input, 1, d) ?
-  invoke table_insert(table, second, input) ?
-  owner.store(input, 0, 253) ?
-  owner.store(input, 1, 254) ?
+  invoke table_insert table first input ?
+  owner.store input 0 c ?
+  owner.store input 1 d ?
+  invoke table_insert table second input ?
+  owner.store input 0 253 ?
+  owner.store input 1 254 ?
   drop(input)
   return
   drop_both:
@@ -35,7 +35,7 @@ fn observe(edit a b, c d handle field) -> result
   fail
 
 private fn agrees(edit view:ref<Table>, handle field expected) -> bit
-  table_get(view, ..) ?
+  table_get view .. ?
   return (if value == expected then 1 else 0)
 
 arithmetic wrapping
@@ -43,19 +43,19 @@ arithmetic wrapping
 # Four independent equalities from one live table; bit 0 corresponds to 0.0.
 fn observe_all(edit a b, c d) -> result
   let table:Table, view:ref<Table>
-  populated(..) else refused
+  populated .. else refused
   view = &table
   x, y = 0, 1
-  agrees(view, 0, x, a, acc) else absent
-  agrees(view, 0, y, b, bit) else absent
+  agrees view 0 x a acc else absent
+  agrees view 0 y b bit else absent
   bit <<= 1
   acc += bit
   drop(bit)
-  agrees(view, 1, x, c, bit) else absent
+  agrees view 1 x c bit else absent
   bit <<= 2
   acc += bit
   drop(bit)
-  agrees(view, 1, y, d, bit) else absent
+  agrees view 1 y d bit else absent
   bit <<= 3
   result = acc + bit
   drop view, table

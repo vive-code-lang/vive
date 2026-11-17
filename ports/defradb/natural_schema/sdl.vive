@@ -109,7 +109,7 @@ fn collection_header(text, at) -> name_at name_len next
   guard text.u32be[keyword] == 0x74797065
   pos = keyword + width
   name, length = name(text, pos)?
-  invoke available(text[name,length], 0) ?
+  invoke available text[name,length] 0 ?
   pos = name + length
   body = punct(text, pos, 123)?
   return name, length, body
@@ -118,7 +118,7 @@ fn collection_header(text, at) -> name_at name_len next
 fn field_tokens(text, at) -> field_at field_len kind_at kind_len
   let name length kind width:word
   name, length = name(text, at)?
-  invoke available(text[name,length], 128) ?
+  invoke available text[name,length] 128 ?
   pos = name + length
   colon = punct(text, pos, 58)?
   kind, width = name(text, colon)?

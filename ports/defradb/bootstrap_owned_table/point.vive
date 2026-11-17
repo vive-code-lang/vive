@@ -4,12 +4,12 @@ places: word
 
 private fn seeded(edit target sibling first, kept) -> table:Table
   let input:owner
-  table_create(table) else refused
-  owner.from(input, first) else drop_table
+  table_create table else refused
+  owner.from input first else drop_table
   on fail goto drop_both
-  invoke table_insert(table, target, input) ?
-  owner.store(input, 0, kept) ?
-  invoke table_insert(table, sibling, input) ?
+  invoke table_insert table target input ?
+  owner.store input 0 kept ?
+  invoke table_insert table sibling input ?
   drop(input)
   return
   drop_both:
@@ -32,8 +32,8 @@ fn point(edit target, which field phase, edit first, kept, edit next tail, reuse
   let table:Table, input:owner
   outside = 2
   sibling = target ^ 1
-  seeded(..) else refused
-  owner.from(input, next, tail) else drop_table
+  seeded .. else refused
+  owner.from input next tail else drop_table
   if try table_update(table, target, input)
     accepted = 1
   else
@@ -43,43 +43,43 @@ fn point(edit target, which field phase, edit first, kept, edit next tail, reuse
   goto finish
   inspect:
   on fail goto drop_both
-  owner.store(input, 0, reuse) ?
-  owner.store(input, 1, kept) ?
+  owner.store input 0 reuse ?
+  owner.store input 1 kept ?
   guard phase == 1 else deleting
   goto read
   deleting:
-  read_table(table, target, 0, saved)?
-  invoke table_delete(table, target) ?
+  read_table table target 0 saved?
+  invoke table_delete table target ?
   guard phase == 2 else vacant
   goto read
   vacant:
-  table_delete(table, target) else empty_delete
+  table_delete table target else empty_delete
   goto drop_both
   empty_delete:
-  table_update(table, target, input) else empty_update
+  table_update table target input else empty_update
   goto drop_both
   empty_update:
-  table_delete(table, outside) else outside_delete
+  table_delete table outside else outside_delete
   goto drop_both
   outside_delete:
-  table_update(table, outside, input) else outside_update
+  table_update table outside input else outside_update
   goto drop_both
   outside_update:
   guard phase == 3 else reinsert
   result = 1
   goto finish
   reinsert:
-  invoke table_insert(table, target, input) ?
+  invoke table_insert table target input ?
   guard phase == 4 else verify
   read:
-  read_table(table, which, field, result)?
+  read_table table which field result?
   goto finish
   verify:
   guard phase == 5
-  read_table(table, target, 0, actual)?
+  read_table table target 0 actual?
   guard actual == reuse
   drop(actual)
-  read_table(table, sibling, 0, actual)?
+  read_table table sibling 0 actual?
   guard actual == kept
   result = saved +% 0
   finish:

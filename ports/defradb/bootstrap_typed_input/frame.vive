@@ -8,7 +8,7 @@ fn decode_field(edit frame:bytes) -> field:Field ! reason:word
   size = frame.len
   guard size <= 65 else too_large
   on fail goto malformed
-  bytes.load(tag, frame, 0) ?
+  bytes.load tag frame 0 ?
   payload = size -% 1
   if tag != 0
     guard tag == 1 -> integer, boolean_tag
@@ -17,21 +17,21 @@ fn decode_field(edit frame:bytes) -> field:Field ! reason:word
     text_tag:
     guard tag == 3 -> text, unsupported
   guard payload == 0
-  invoke field_null(field) else unavailable
+  invoke field_null field else unavailable
   return
   integer:
   guard payload == 8
-  bytes.read(bits, frame, 1, u64be) ?
-  invoke field_integer(bits, field) else unavailable
+  bytes.read bits frame 1 u64be ?
+  invoke field_integer bits field else unavailable
   return
   boolean:
   guard payload == 1
-  bytes.load(bits, frame, 1) ?
+  bytes.load bits frame 1 ?
   guard bits <= 1
-  invoke field_boolean(bits, field) else unavailable
+  invoke field_boolean bits field else unavailable
   return
   text:
-  invoke field_text(frame[1,payload], 64, field) else text_refused
+  invoke field_text frame[1,payload] 64 field else text_refused
   return
   text_refused:
   invoke valid_utf8(frame[1,payload]) -> unavailable, malformed
@@ -52,7 +52,7 @@ fn decode_field(edit frame:bytes) -> field:Field ! reason:word
 # only when the destination is empty and in range.
 fn put_frame(edit doc:TypedDocument, edit slot, edit frame:bytes) ! reason:word
   let field:Field
-  decode_field(..) else refused
+  decode_field .. else refused
   if try document_put(doc, slot, field)
     return
   drop(field)

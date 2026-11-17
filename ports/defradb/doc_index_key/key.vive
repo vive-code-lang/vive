@@ -4,7 +4,7 @@ places: word
 fn doc_index_key(dst:mutbytes, val id, alias) -> used
   guard alias <= 1
   # Big-endian "/d/s" for the primary key and "/d/r" for aliases.
-  select.eq(header, alias, 0, 0x2f642f73, 0x2f642f72)
+  select.eq header alias 0 0x2f642f73 0x2f642f72
   if id == 0
     tag, wire, size = 0, 0, 4
     goto capacity
@@ -16,7 +16,7 @@ fn doc_index_key(dst:mutbytes, val id, alias) -> used
     tag = (id >> 8) +% 240
     wire = 2
     goto numbered
-  clz(wire, id)
+  clz wire id
   wire >>= 3
   wire = 9 -% wire
   tag = wire +% 246

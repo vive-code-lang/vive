@@ -8,24 +8,24 @@ namespace typed_collection
 
 fn new() -> collection:TypedCollection
   let rows:slots<TypedDocument>
-  slots.init(rows, 2) ?
+  slots.init rows 2 ?
   retired = 0
-  pack(collection, ..)
+  pack collection ..
 
 # An independent collection copy owns every row and its variable-width fields.
 fn copy(edit source:ref<TypedCollection>, edit scratch:mutbytes) -> staged:TypedCollection
   let handle, doc:ref<TypedDocument>, mask:ref<word>
-  new(staged) else failed
+  new staged else failed
   start, inclusive = 0, 1
   while try next_visible(source, ..)
-    insert(staged, handle, doc, scratch) else refused
+    insert staged handle doc scratch else refused
     drop(doc)
     start = handle +% 1
     drop(handle)
-  unpack(staged, ..)
+  unpack staged ..
   drop(retired)
   retired = source.retired
-  pack(staged, ..)
+  pack staged ..
   return
   refused:
   drop doc, staged
@@ -39,26 +39,26 @@ signature collection_signature(edit collection:TypedCollection, edit handle, edi
 fn insert: collection_signature
   let rows:slots<TypedDocument>, copy:TypedDocument, retired
   if try document_copy(input, ..)
-    unpack(collection, ..)
+    unpack collection ..
     if try slots.put(rows, handle, copy)
-      pack(collection, ..)
+      pack collection ..
       return
-    pack(collection, ..)
+    pack collection ..
     drop(copy)
   fail
 
 fn update: collection_signature
   let old copy:TypedDocument
   with edit collection as ..
-    slots.has(rows, handle) else refused
+    slots.has rows handle else refused
     deleted = retired >>% handle & 1
     guard deleted == 0 else refused
-    document_copy(input, ..) else refused
-    slots.take(rows, handle, old) else discard
+    document_copy input .. else refused
+    slots.take rows handle old else discard
     if try slots.put(rows, handle, copy)
       drop(old)
       return
-    slots.put(rows, handle, old) else release_old
+    slots.put rows handle old else release_old
     goto discard
     release_old:
     drop(old)
@@ -71,11 +71,11 @@ fn update: collection_signature
 fn remove(edit collection:TypedCollection, edit handle, retain)
   let old:TypedDocument
   with edit collection as ..
-    slots.has(rows, handle) ?
+    slots.has rows handle ?
     bit = 1 <<% handle
     guard (retired & bit) == 0
     if retain == 0
-      slots.take(rows, handle, old) ?
+      slots.take rows handle old ?
       drop(old)
       goto done
     retired |= bit
@@ -98,7 +98,7 @@ fn deleted(edit collection, edit handle) -> deleted
 fn get_visible(edit collection, edit handle, inclusive) -> doc
   let rows:ref<slots<TypedDocument>>, deleted
   if inclusive == 0
-    deleted(..) else absent
+    deleted .. else absent
     guard deleted == 0 else absent
   rows = &collection.rows
   if try slots.borrow(doc, rows, handle)
@@ -108,7 +108,7 @@ fn get_visible(edit collection, edit handle, inclusive) -> doc
 
 fn get(edit collection, edit handle) -> doc
   inclusive = 0
-  get_visible(..) ?
+  get_visible .. ?
 
 # Borrow the first visible row in physical handle order at or after start.
 fn next_visible(edit collection, start inclusive) -> handle, doc
@@ -117,9 +117,9 @@ fn next_visible(edit collection, start inclusive) -> handle, doc
   at = start
   seek:
   guard at < capacity else empty
-  slots.find(handle, rows, at, capacity)
+  slots.find handle rows at capacity
   guard handle < capacity else missing
-  get_visible(..) -> found, skip
+  get_visible .. -> found, skip
   skip:
   at = handle +% 1
   drop(handle)
@@ -133,4 +133,4 @@ fn next_visible(edit collection, start inclusive) -> handle, doc
 
 fn next(edit collection, start) -> handle, doc
   inclusive = 0
-  next_visible(..) ?
+  next_visible .. ?

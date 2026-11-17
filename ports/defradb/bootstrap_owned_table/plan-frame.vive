@@ -1,33 +1,33 @@
 # Plan-pin word-frame version. Two fixed rows, two unsigned fields each.
 fn insert_pair(edit rows input:owner, edit at:word)
-  copy(rows, at, input, 0, 2) ?
+  copy rows at input 0 2 ?
 
 fn main(?rows input:owner, ?at value mask:word) -> mask
-  alloc(rows, 4) else failed
-  alloc(input, 2) else failed_alloc
+  alloc rows 4 else failed
+  alloc input 2 else failed_alloc
   at = 0
-  store(input, 0, 11) else failed_both
-  store(input, 1, 13) else failed_both
+  store input 0 11 else failed_both
+  store input 1 13 else failed_both
   insert_pair() else failed_both
-  store(input, 0, 29) else failed_both
-  store(input, 1, 31) else failed_both
+  store input 0 29 else failed_both
+  store input 1 31 else failed_both
   at = 2
   insert_pair() else failed_both
-  store(input, 0, 253) else failed_both
-  store(input, 1, 254) else failed_both
+  store input 0 253 else failed_both
+  store input 1 254 else failed_both
   release(input)
   clear(at)
   value = mask = 0
-  load(value, rows, 0) else failed_rows
+  load value rows 0 else failed_rows
   if value == 11
     mask +%= 1
-  load(value, rows, 1) else failed_rows
+  load value rows 1 else failed_rows
   if value == 13
     mask +%= 2
-  load(value, rows, 2) else failed_rows
+  load value rows 2 else failed_rows
   if value == 29
     mask +%= 4
-  load(value, rows, 3) else failed_rows
+  load value rows 3 else failed_rows
   if value == 31
     mask +%= 8
   clear(value)

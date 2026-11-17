@@ -45,12 +45,12 @@ private fn schedule(edit ring:mutbytes, round, edit value)
     # The current slot still contains W[t-16].
     index = round - 15
     schedule_at(ring, index, edit part)?
-    invoke sigma(part, 7, 18, 3, 1) ?
+    invoke sigma part 7 18 3 1 ?
     static for item in [7, 2]
       w += part
       index = round - item
       schedule_at(ring, index, edit part)?
-    invoke sigma(part, 17, 19, 10, 1) ?
+    invoke sigma part 17 19 10 1 ?
     w = w + part & 0xffffffff
     offset = (round & 15) << 2
     ring.u32be[offset] = w
@@ -63,12 +63,12 @@ private fn accumulate(context:mutbytes, offset, edit value)
 
 private fn round(kw a b c, edit d, e f g, edit h)
   t1 = e
-  invoke sigma(t1, 6, 11, 25, 0) ?
+  invoke sigma t1 6 11 25 0 ?
   # Ch(e,f,g) = g xor (e and (f xor g)).
   part = (f ^ g) & e ^ g
   t1 = t1 + part + h + kw
   t2 = a
-  invoke sigma(t2, 2, 13, 22, 0) ?
+  invoke sigma t2 2 13 22 0 ?
   # Maj(a,b,c) = (a and b) xor (c and (a xor b)).
   part = (a ^ b) & c ^ (a & b)
   t2 += part
@@ -80,12 +80,12 @@ fn compress_portable(edit context:mutbytes)
   # Two rounds share the schedule cursor. Rotate the working words as two groups.
   w = round = 0
   while round < 64
-    invoke schedule(context[40,64], round, w) ?
+    invoke schedule context[40,64] round w ?
     k = sha256_constant[round]
     w += k
     round(w, a, b, c, edit d, e, f, g, edit h)?
     round += 1
-    invoke schedule(context[40,64], round, w) ?
+    invoke schedule context[40,64] round w ?
     k = sha256_constant[round]
     w += k
     round(w, h, a, b, edit c, d, e, f, edit g)?

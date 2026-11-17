@@ -16,7 +16,7 @@ fn head_size(value) -> size
 fn head(major value, output:mutbytes) -> written
   guard major < 7
   capacity = output.len
-  head_size(..) ?
+  head_size .. ?
   guard size <= capacity
   initial = major <<% 5
   if size != 1

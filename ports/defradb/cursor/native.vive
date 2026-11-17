@@ -3,14 +3,14 @@ import backward_next.vive
 fn backward_next_export(edit data:owner) -> result:word ! result
   let bounded indexed count action:word
   result = 0
-  load(bounded, data, 0) else refused
-  load(result, data, 1) else refused
-  load(indexed, data, 2) else refused
-  load(count, data, 3) else refused
-  backward_next(with, bounded, result, indexed, count, action) else failed
-  move(action, result)
+  load bounded data 0 else refused
+  load result data 1 else refused
+  load indexed data 2 else refused
+  load count data 3 else refused
+  backward_next with bounded result indexed count action else failed
+  move action result
   return
   failed:
-  move(action, result)
+  move action result
   refused:
   fail

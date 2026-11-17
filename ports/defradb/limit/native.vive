@@ -4,15 +4,15 @@ import limit.vive
 fn limit_export(edit data:owner) -> result:word ! result
   let bounded offset row returned action:word
   result = 0
-  load(bounded, data, 0) else refused
-  load(result, data, 1) else refused
-  load(offset, data, 2) else refused
-  load(row, data, 3) else refused
-  load(returned, data, 4) else refused
-  limit_action(with, bounded, result, offset, row, returned, action) else failed
-  move(action, result)
+  load bounded data 0 else refused
+  load result data 1 else refused
+  load offset data 2 else refused
+  load row data 3 else refused
+  load returned data 4 else refused
+  limit_action with bounded result offset row returned action else failed
+  move action result
   return
   failed:
-  move(action, result)
+  move action result
   refused:
   fail

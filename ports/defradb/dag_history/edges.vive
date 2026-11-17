@@ -66,11 +66,11 @@ private fn delta(input, at)
     token, value = key(input, cursor)?
     if token == 7
       guard seen == 0
-      major(input, value, 0)?
+      major input value 0?
       seen = 1
       goto next
     guard token == 10 else next
-    major(input, value, 2)?
+    major input value 2?
     next:
     endpos = item_end(input, value)?
     cursor = endpos
@@ -89,7 +89,7 @@ private fn groups(input) -> heads links
     token, val = key(input, pos)?
     if token == 1
       guard seen_delta == 0
-      delta(input, val)?
+      delta input val?
       seen_delta = 1
       goto next
     if token == 2
@@ -131,7 +131,7 @@ private fn named_history_frame: history_frame_signature
       drop(start)
       goto next
     guard token == 9
-    history_major(input, val, 3)?
+    history_major input val 3?
     nextpos = item_end(input, val)?
     next:
     pos = nextpos

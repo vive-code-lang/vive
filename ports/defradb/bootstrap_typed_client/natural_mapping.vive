@@ -78,12 +78,12 @@ fn mapping_valid(layout)
   guard 60 <= n
   invoke version(layout[1,59]) ?
   count = layout[0]
-  mapping_item(layout, 0, a, aw)?
+  mapping_item layout 0 a aw?
   if count == 1
     end = a + aw
     goto done
   guard count == 2
-  mapping_item(layout, 1, b, bw)?
+  mapping_item layout 1 b bw?
   byte_equal(layout[a,aw], layout[b,bw], same)?
   guard same == 0
   end = b + bw
@@ -92,11 +92,11 @@ fn mapping_valid(layout)
 
 # Decode one mapped public field without allocating an owned row.
 fn scalar(edit layout, edit slot, edit frame:bytes, edit offset, size) -> kind bits name_at name_size ! reason:word
-  mapping_field(.., declared, pos, len) else outside
+  mapping_field .. declared pos len else outside
   guard size <= 65 else wide
   on fail goto malformed
   guard 0 < size
-  bytes.load(tag, frame, offset) ?
+  bytes.load tag frame offset ?
   start = offset + 1
   guard declared == tag else wrong
   if tag == 3
@@ -106,12 +106,12 @@ fn scalar(edit layout, edit slot, edit frame:bytes, edit offset, size) -> kind b
     goto decoded
   if tag == 2
     guard size == 2
-    bytes.load(number, frame, start) ?
+    bytes.load number frame start ?
     guard number <= 1
     k = 4
     goto decoded
   guard size == 9
-  bytes.read(number, frame, start, u64be) ?
+  bytes.read number frame start u64be ?
   k = 1
   decoded:
   kind, bits, name_at, name_size = k, number, pos, len

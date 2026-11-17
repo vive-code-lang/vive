@@ -24,7 +24,7 @@ fn graphql_name(src, at) -> first width
   start = sdl_skip(src, at)?
   pos = start
   scan:
-  bytes.load(ch, src, pos) else done
+  bytes.load ch src pos else done
   guard ch != 95, ((ch | 32) - 97) >= 26 else advance
   guard pos != start else done
   digit:
@@ -61,7 +61,7 @@ fn selection(src, at) -> key width field field_width next
   start, size = name(src, at)?
   after = start + size
   pos = sdl_skip(src, after)?
-  bytes.load(ch, src, pos) else simple
+  bytes.load ch src pos else simple
   guard ch == 58 else simple
   after = pos + 1
   field, field_width = name(src, after)?
@@ -76,7 +76,7 @@ fn put_name(name:bytes, edit out, at) -> next
   size = name.len
   out.u16le[at] = size
   pos = at + 2
-  byte_copy(name, out[pos,size], _)?
+  byte_copy name out[pos,size] _?
   next = pos + size
 
 fn open_gap(out, at end width)
@@ -100,7 +100,7 @@ fn operation(src selector:bytes) -> open
     if src[pos] != 123
       operation, operation_width = name(src, pos)?
       if selector_width != 0
-        invoke byte_equal(src[operation,operation_width], selector, same) ?
+        invoke byte_equal src[operation,operation_width] selector same ?
         guard same == 1
       after = operation + operation_width
       return sdl_punct(src, after, 123)?
@@ -118,11 +118,11 @@ fn document_id(src, at, edit out) -> next empty
   let end size integer_end
   start = sdl_skip(src, at)?
   if src[start] == 34
-    invoke json_string(src, start, out, end, size) ?
+    invoke json_string src start out end size ?
     docid_text_valid(out[0,size]) -> found, missing
   end, integer_end = span_number(src, start)?
   guard integer_end == end
-  bytes.load(ch, src, end) else missing
+  bytes.load ch src end else missing
   digit = ch - 48
   guard 10 <= digit # a second digit after a leading zero is invalid
   goto missing
@@ -137,20 +137,20 @@ fn document_id(src, at, edit out) -> next empty
 private fn envelope(json:bytes, edit work:mutbytes) -> query operation status
   let span kind tail pos key_end key_width code value value_end value_kind child
   n = json.len
-  json_value_span(json, 0, work, span, kind) else malformed
-  span_space(json, span, tail)?
+  json_value_span json 0 work span kind else malformed
+  span_space json span tail?
   guard tail == n, kind == 6 else malformed
-  span_space(json, 0, start)?
+  span_space json 0 start?
   start += 1
   operation_at = query_at = seen = 0
   next:
-  span_space(json, start, pos)?
+  span_space json start pos?
   guard json[pos] != 125 else done
-  invoke json_string(json, pos, work, key_end, key_width) ?
+  invoke json_string json pos work key_end key_width ?
   graphql_word(work[0,key_width], code)?
-  span_space(json, key_end, colon)?
+  span_space json key_end colon?
   colon += 1
-  span_space(json, colon, value)?
+  span_space json colon value?
   value_end, value_kind = json_value_span(json, value, edit work)?
   if code != 1
     if code != 2
@@ -159,7 +159,7 @@ private fn envelope(json:bytes, edit work:mutbytes) -> query operation status
       guard value_kind != 1 else recorded
       guard value_kind == 6 else unsupported
       member = value + 1
-      span_space(json, member, child)?
+      span_space json member child?
       guard json[child] == 125 else unsupported
       drop child, member
       goto recorded
@@ -173,7 +173,7 @@ private fn envelope(json:bytes, edit work:mutbytes) -> query operation status
   recorded:
   guard seen & flag == 0 else unsupported
   seen |= flag
-  span_space(json, value_end, member)?
+  span_space json value_end member?
   guard json[member] != 125 else done
   start = member + 1
   drop pos, key_end, key_width, code, colon, value, value_end, value_kind, member
@@ -191,10 +191,10 @@ fn request_query(json:bytes, edit work selector:mutbytes) -> query_width selecto
   query, operation, parsed = envelope(json, edit work)?
   if parsed != 0
     return 0, 0, parsed
-  invoke json_string(json, query, work, query_end, size) ?
+  invoke json_string json query work query_end size ?
   if operation == 0
     selector_width = 0
     goto ready
-  invoke json_string(json, operation, selector, operation_end, selector_width) ?
+  invoke json_string json operation selector operation_end selector_width ?
   ready:
   query_width, status = size, 0

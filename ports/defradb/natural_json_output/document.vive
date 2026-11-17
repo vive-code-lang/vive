@@ -35,14 +35,14 @@ private fn delimiter(out, at) -> start
 
 private fn emit_field(name:bytes, declared, data:bytes, edit out, at) -> next
   let present copied
-  json_scalar_present(..) ?
+  json_scalar_present .. ?
   if !present
     return at
   pos = delimiter(out, at)?
   out[pos] = 34
   key = pos + 1
   key_size = name.len
-  byte_copy(name, out[key,key_size], copied)?
+  byte_copy name out[key,key_size] copied?
   pos = key + copied
   out.u16be[pos] = 0x223a
   value = pos + 2
@@ -55,7 +55,7 @@ private fn first_slot(layout, count) -> first
   tag, a, aw = natural_mapping_field(layout, 0)?
   drop(tag)
   tag, b, bw = natural_mapping_field(layout, 1)?
-  invoke byte_compare(layout[a,aw], layout[b,bw], order) ?
+  invoke byte_compare layout[a,aw] layout[b,bw] order ?
   first = order == 2
 
 # Binding names begin with an ASCII letter. Uppercase names sort before
@@ -69,9 +69,9 @@ private fn fields(layout, count first upper, row, aw b bw, edit out, at) -> next
       guard upper == 1 -> include, advance
     guard upper == 0 else advance
     include:
-    select.eq(pos, slot, 0, 10, b)
-    select.eq(width, slot, 0, aw, bw)
-    emit_field(layout[name,n], kind, row[pos,width], out, start, end)?
+    select.eq pos slot 0 10 b
+    select.eq width slot 0 aw bw
+    emit_field layout[name,n] kind row[pos,width] out start end?
     start = end
     drop(end)
     advance:

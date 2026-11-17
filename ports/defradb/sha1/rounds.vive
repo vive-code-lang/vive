@@ -15,13 +15,13 @@ private fn schedule_at(ring:bytes, round, edit value)
 
 private fn schedule(edit ring:mutbytes, edit round value)
   part = w = 0
-  schedule_at(.., w) ?
+  schedule_at .. w ?
   if !(round < 16)
     static for item in [3, 8, 14]
       index = round - item
-      invoke schedule_at(ring, index, part) ?
+      invoke schedule_at ring index part ?
       w = w ^ part
-    invoke rotate(w, 1) ?
+    invoke rotate w 1 ?
     ring.u32be[(round & 15) << 2] = w
   value = w
 
@@ -32,7 +32,7 @@ private fn accumulate(context:mutbytes, offset, edit value)
 
 private fn round(edit ring:mutbytes, edit round, a, edit b, c d, edit e)
   w = 0
-  schedule(.., w) ?
+  schedule .. w ?
   if !(round < 20)
     guard round < 40 -> parity1, late
     late:
@@ -53,10 +53,10 @@ private fn round(edit ring:mutbytes, edit round, a, edit b, c d, edit e)
   f = b ^ c ^ d
   rotate:
   temp = a
-  invoke rotate(temp, 5) ?
+  invoke rotate temp 5 ?
   static for field in [f, e, k, w]
     temp = temp + field
-  invoke rotate(b, 30) ?
+  invoke rotate b 30 ?
   e = temp & 0xffffffff
 
 fn compress_portable(edit context:mutbytes)
@@ -65,10 +65,10 @@ fn compress_portable(edit context:mutbytes)
   # Five rounds rotate the working words back to their original positions.
   round = 0
   while round < 80
-    round(context[28,64], ..) ?
+    round context[28,64] .. ?
     static for (source, target, value, field, lane) in [(e, a, b, c, d), (d, e, a, b, c), (c, d, e, a, b), (b, c, d, e, a)]
       round += 1
-      invoke round(context[28,64], round, source, target, value, field, lane) ?
+      invoke round context[28,64] round source target value field lane ?
     round += 1
   static for (offset, source) in [(0, a), (4, b), (8, c), (12, d), (16, e)]
-    invoke accumulate(context, offset, source) ?
+    invoke accumulate context offset source ?

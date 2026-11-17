@@ -6,9 +6,9 @@ places: word
 
 private fn delete_heads(edit output:mutbytes, cursor, first second:bytes) -> next
   let item middle
-  invoke cbor_heads_at(output, cursor, 2, item) ?
-  invoke cbor_cid_at(output, item, first, middle) ?
-  invoke cbor_cid_at(output, middle, second, next) ?
+  invoke cbor_heads_at output cursor 2 item ?
+  invoke cbor_cid_at output item first middle ?
+  invoke cbor_cid_at output middle second next ?
 
 # A delete adds one composite and no field delta. The caller supplies its
 # snapshot maximum. Rust includes non-composite fields in that maximum.
@@ -25,18 +25,18 @@ fn document_delete(version heads:bytes, max_priority, edit parent work frame:mut
   guard heads.u32be[0] == 0x01711220
   entries = 2
   delta:
-  composite_delta_block(.., 2, parent, at) ?
+  composite_delta_block .. 2 parent at ?
   if length == 0
     size = at
     goto finish
   if length == 36
-    invoke cbor_single_head_at(parent, at, heads, size) ?
+    invoke cbor_single_head_at parent at heads size ?
     goto finish
-  document_cid_order(heads[0,36], heads[36,36], ..) ?
+  document_cid_order heads[0,36] heads[36,36] .. ?
   if order == 2
-    delete_heads(parent, at, heads[36,36], heads[0,36], size)?
+    delete_heads parent at heads[36,36] heads[0,36] size?
     goto finish
-  delete_heads(parent, at, heads[0,36], heads[36,36], size)?
+  delete_heads parent at heads[0,36] heads[36,36] size?
   finish:
-  document_block_cid(parent[0,size], ..) ?
+  document_block_cid parent[0,size] .. ?
   written = size

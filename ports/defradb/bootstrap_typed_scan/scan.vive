@@ -16,17 +16,17 @@ fn open(start limit operation slot, edit declared:ref<Field>, take operand:Field
   mode = operation
   guard operation != 0 else ready
   view = &operand
-  invoke read_null(view) -> null, compare
+  invoke read_null view -> null, compare
   compare:
-  invoke field_same_kind(declared, view) else wrong_kind
+  invoke field_same_kind declared view else wrong_kind
   goto ready
   null:
   mode = 2
   ready:
   next = start
-  select.eq(remaining, limit, 0, 18446744073709551615, limit)
+  select.eq remaining limit 0 18446744073709551615 limit
   key = slot
-  pack(cursor, .., key, operand)
+  pack cursor .. key operand
   return
   wrong_kind:
   unsupported:
@@ -39,14 +39,14 @@ fn next_visible(edit collection, edit cursor, inclusive) -> found handle
     needle = &operand
     guard remaining != 0 else exhausted
     seek:
-    typed_collection_next_visible(collection, next, ..) else exhausted
+    typed_collection_next_visible collection next .. else exhausted
     guard mode != 0 else accept
-    invoke document_get(doc, key, resident) else missing
+    invoke document_get doc key resident else missing
     if mode == 2
-      invoke read_null(resident) -> accept_field, skip_field
-    invoke read_null(resident) -> skip_field, nonnull
+      invoke read_null resident -> accept_field, skip_field
+    invoke read_null resident -> skip_field, nonnull
     nonnull:
-    invoke field_equal(resident, needle, equal) else wrong_kind
+    invoke field_equal resident needle equal else wrong_kind
     guard equal == 1 else unequal
     drop(equal)
     goto accept_field
@@ -94,4 +94,4 @@ fn project_visible(edit collection, edit handle, slot inclusive) -> projected:re
 
 fn project(edit collection, edit handle, slot) -> projected:ref<Field>@collection
   inclusive = 0
-  project_visible(..) ?
+  project_visible .. ?

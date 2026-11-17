@@ -9,7 +9,7 @@ fn try_blocks(edit context:mutbytes, input:bytes)
   blocks(edit context, input)?
 
 fn compress(edit context:mutbytes)
-  resident(context) -> done, portable
+  resident context -> done, portable
   portable:
   compress_portable(edit context)?
   done:

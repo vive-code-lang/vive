@@ -10,16 +10,16 @@ fn declare_schema(current, edit body:bytes, count) -> schema ! reason:word
   at, schema = 3, 0
   while at < n
     on fail goto discard
-    bytes.load(slot, body, at) ?
+    bytes.load slot body at ?
     guard slot < 4
     at +%= 1
-    bytes.load(kind, body, at) ?
+    bytes.load kind body at ?
     guard kind in 1..4
-    shl(shift, slot, 1)
-    shr(previous, schema, shift)
+    shl shift slot 1
+    shr previous schema shift
     previous &= 3
     guard previous == 0
-    shl(kind, kind, shift)
+    shl kind kind shift
     schema |= kind
     at +%= 1
   return
@@ -35,7 +35,7 @@ fn declare_schema(current, edit body:bytes, count) -> schema ! reason:word
 # put_frame has already accepted this slot and its complete field encoding.
 fn schema_accepts(schema slot, frame:bytes)
   guard !(schema in [0, 256]) else accepted
-  bytes.load(tag, frame, 0) ?
+  bytes.load tag frame 0 ?
   guard tag != 0 else accepted
   declared = schema >>% (slot <<% 1) & 3
   guard declared == tag

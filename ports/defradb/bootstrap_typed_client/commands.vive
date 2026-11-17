@@ -14,7 +14,7 @@ places scratch:mutbytes
 # A checked window rejection produces no error output. Normalize a complete
 # field call first, so callers can use a sliced command body safely.
 private fn put_entry(edit doc:TypedDocument, edit slot, edit frame:bytes) -> code
-  put_frame(..) else refused
+  put_frame .. else refused
   return 0
   refused:
   code = reason
@@ -25,17 +25,17 @@ arithmetic wrapping
 private fn read_document(edit schema, edit body) -> doc:TypedDocument ! reason:word
   size = body.len
   i, cap = 3, 4
-  invoke document_new(cap, doc) else unavailable
+  invoke document_new cap doc else unavailable
   while i < size
     on fail goto malformed
-    bytes.load(slot, body, i) ?
+    bytes.load slot body i ?
     i += 1
-    bytes.load(width, body, i) ?
+    bytes.load width body i ?
     i += 1
     guard width <= (size - i)
-    put_entry(.., body[i,width], code) ?
+    put_entry .. body[i,width] code ?
     guard code == 0 else refused
-    schema_accepts(.., body[i,width]) else wrong_kind
+    schema_accepts .. body[i,width] else wrong_kind
     drop(code)
     i += width
   return
@@ -55,15 +55,15 @@ private fn read_document(edit schema, edit body) -> doc:TypedDocument ! reason:w
 signature write_document_signature(edit collection, schema op, edit row, edit body, edit scratch) -> code
 private fn write_document: write_document_signature
   let doc:TypedDocument, source previous:ref<TypedDocument>, view:ref<TypedCollection>
-  read_document(..) -> check, invalid
+  read_document .. -> check, invalid
   invalid:
   return reason
   check:
   view = &collection
   inclusive = op == 1
-  typed_collection_get_visible(view, row, inclusive, previous) else absent
+  typed_collection_get_visible view row inclusive previous else absent
   if op == 7
-    invoke document_inherit(previous, scratch, doc) else inherit_failed
+    invoke document_inherit previous scratch doc else inherit_failed
   drop previous
   guard op == 1 -> occupied, publish
   absent:
@@ -71,8 +71,8 @@ private fn write_document: write_document_signature
   publish:
   source = &doc
   if op == 1
-    typed_collection_insert(collection, row, source, scratch) -> saved, unavailable
-  typed_collection_update(collection, row, source, scratch) -> saved, unavailable
+    typed_collection_insert collection row source scratch -> saved, unavailable
+  typed_collection_update collection row source scratch -> saved, unavailable
   saved:
   code = 0
   goto drop_source
@@ -100,7 +100,7 @@ private fn mutate: write_document_signature
     guard op == 14 else bad_opcode
   guard body.len == 3 else malformed
   retain = op == 14
-  typed_collection_remove(collection, row, retain) else missing
+  typed_collection_remove collection row retain else missing
   return 0
   write:
   return write_document(edit collection, schema, op, edit row, edit body, edit scratch)?
@@ -113,11 +113,11 @@ private fn mutate: write_document_signature
 
 fn apply_write_member(edit staged:TypedCollection, schema, edit body, edit scratch) -> code
   guard 3 <= body.len else malformed
-  bytes.load(version, body, 0) else malformed
+  bytes.load version body 0 else malformed
   guard version == 1 else bad_version
-  bytes.load(op, body, 1) else malformed
+  bytes.load op body 1 else malformed
   guard !(op in [8, 9, 10, 11, 12, 13]) else not_member
-  bytes.load(row, body, 2) else malformed
+  bytes.load row body 2 else malformed
   return mutate(edit staged, schema, op, edit row, edit body, edit scratch)?
   not_member:
   return 6
@@ -153,30 +153,30 @@ fn apply_command(edit collection, schema, edit body, edit scratch out:mutbytes) 
   n = body.len
   on fail goto malformed
   guard 3 <= n
-  bytes.load(version, body, 0) ?
+  bytes.load version body 0 ?
   guard version == 1 else version_error
-  bytes.load(op, body, 1) ?
-  bytes.load(selector, body, 2) ?
+  bytes.load op body 1 ?
+  bytes.load selector body 2 ?
   if op != 8
     guard !(op in [5, 13]) else query
     guard op != 6 else batch
     guard op == 2 -> get, write
   drop(next_schema)
-  declare_schema(schema, body, selector, next_schema, code) else declined
+  declare_schema schema body selector next_schema code else declined
   code = 0
   goto status_only
   declined:
   next_schema = schema
   goto status_only
   batch:
-  apply_batch(.., selector, scratch, code) else failed
+  apply_batch .. selector scratch code else failed
   goto mutation
   query:
   view = &collection
-  apply_query_with_schema(view, schema, body, selector, ..) else drop_view
+  apply_query_with_schema view schema body selector .. else drop_view
   goto reply
   write:
-  mutate(.., selector, body, scratch, code) else failed
+  mutate .. selector body scratch code else failed
   mutation:
   guard code == 0, schema == 0 else status_only
   next_schema = 256
@@ -184,10 +184,10 @@ fn apply_command(edit collection, schema, edit body, edit scratch out:mutbytes) 
   get:
   guard selector < 2 else missing_row
   guard n == 4
-  bytes.load(slot, body, 3) ?
+  bytes.load slot body 3 ?
   guard slot < 4 else missing_field
   view = &collection
-  collection_field_value(view, selector, slot, 0, ..) else drop_view
+  collection_field_value view selector slot 0 .. else drop_view
   goto reply
   drop_view:
   goto failed

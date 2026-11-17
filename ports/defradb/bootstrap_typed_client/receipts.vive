@@ -13,9 +13,9 @@ private fn receipt_ack(out:mutbytes, key) -> size
 
 private fn submit_receipt(edit registry:TypedRegistry, edit receipts:slots<PackedBytes>, edit key, edit batch:bytes, edit scratch out:mutbytes) -> size effective
   let previous:ref<PackedBytes>, copy:PackedBytes, equal inner
-  slots.has(receipts, key) else fresh
-  slots.borrow(previous, receipts, key) else broken
-  packed_eq_bytes(previous, batch, equal) else unreadable
+  slots.has receipts key else fresh
+  slots.borrow previous receipts key else broken
+  packed_eq_bytes previous batch equal else unreadable
   drop(previous)
   if equal == 1
     size = receipt_ack(out, key)?
@@ -37,9 +37,9 @@ private fn submit_receipt(edit registry:TypedRegistry, edit receipts:slots<Packe
     if try slots.reserve(receipts, cap)
       if try apply_registry(registry, batch, .., inner)
         drop(inner)
-        bytes.read(reason, out, 0, u16be) else invalid
+        bytes.read reason out 0 u16be else invalid
         if reason == 0
-          slots.put(receipts, key, copy) else impossible
+          slots.put receipts key copy else impossible
           drop(size)
           size = receipt_ack(out, key)?
           effective = 15
@@ -73,9 +73,9 @@ private fn submit_receipt(edit registry:TypedRegistry, edit receipts:slots<Packe
 
 # The receipt table belongs to the journal's session, outside collection lifetimes.
 fn apply_client(edit registry:TypedRegistry, edit receipts:slots<PackedBytes>, edit body:bytes, edit scratch out:mutbytes) -> size effective
-  bytes.load(version, body, 0) else ordinary
+  bytes.load version body 0 else ordinary
   guard version == 1 else ordinary
-  bytes.load(op, body, 1) else ordinary
+  bytes.load op body 1 else ordinary
   guard !(op in [15, 16]) else named
   ordinary:
   size, effective = apply_registry(edit registry, edit body, edit scratch, edit out)?
@@ -96,7 +96,7 @@ fn apply_client(edit registry:TypedRegistry, edit receipts:slots<PackedBytes>, e
     return 3, 0
   guard 4 <= out.len
   length = n -% 4
-  submit_receipt(registry, receipts, key, body[4,length], ..) ?
+  submit_receipt registry receipts key body[4,length] .. ?
   return
   malformed:
   reason = 1

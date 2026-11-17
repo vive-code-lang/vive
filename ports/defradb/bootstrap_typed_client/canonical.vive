@@ -20,8 +20,8 @@ private fn block(op slot, old image, edit frame body hash:mutbytes) -> size
   before, ignored, unused = generation_at(old, slot)?
   guard before != h else absent
   emit:
-  invoke document_block_cid(image[start,width], hash, frame) ?
-  invoke byte_copy(image[start,width], body, copied) ?
+  invoke document_block_cid image[start,width] hash frame ?
+  invoke byte_copy image[start,width] body copied ?
   return width
   absent:
   size = 0
@@ -37,25 +37,25 @@ private fn decision(op a b root) -> reason ticket
   if status == 9
     reason = 20
     goto declined
-  select.eq(reason, status, 6, 19, 21)
+  select.eq reason status 6 19 21
   declined:
   ticket = 0
 
 fn binding(mode) -> reason ticket
   if 3 <= mode
-    decision(17, 0, 0, 0, ..) ?
+    decision 17 0 0 0 .. ?
     return
   return 0, 0
 
 private fn event(op, id old image:bytes, edit transfer hash:mutbytes) -> reason ticket
   let copied h at width a b root
-  select.eq(kind, op, 32, 18, op)
-  invoke byte_copy(id, transfer[0,40], copied) ?
+  select.eq kind op 32 18 op
+  invoke byte_copy id transfer[0,40] copied ?
   if kind != 18
     h, at, width = generation_at(old, 2)?
-    invoke document_block_cid(old[at,width], hash, transfer[40,36]) ?
+    invoke document_block_cid old[at,width] hash transfer[40,36] ?
   static for (offset, width, bits, value, source) in [(0, 76, 184, 320, a), (1, 112, 504, 320, b), (2, 148, 824, 384, root)]
-    block(kind, offset, .., transfer[width,36], transfer[bits,value], hash, source) ?
+    block kind offset .. transfer[width,36] transfer[bits,value] hash source ?
   reason, ticket = decision(op, a, b, root)?
 
 # Keep the resident collection until the authoritative record is accepted. The
@@ -65,18 +65,18 @@ namespace
 fn natural_write_row(mode, edit rows:TypedCollection, edit command:bytes, edit temp:mutbytes, op, edit id old image:bytes, edit transfer hash:mutbytes) -> reason ticket
   let staged:TypedCollection, code ordinal
   if 3 > mode
-    apply_write_member(rows, 0, command, temp, reason)?
+    apply_write_member rows 0 command temp reason?
     ticket = 0
     return
   view = &rows
-  invoke typed_collection_copy(view, temp, staged) else unavailable
-  apply_write_member(staged, 0, command, temp, code) else fail
+  invoke typed_collection_copy view temp staged else unavailable
+  apply_write_member staged 0 command temp code else fail
   guard code == 0 else refused
   drop(code)
-  canonical_event(.., code, ordinal) else fail
+  canonical_event .. code ordinal else fail
   guard code == 0 else refused
   drop(rows)
-  move(staged, rows)
+  move staged rows
   return 0, ordinal
   refused:
   drop(staged)
@@ -102,16 +102,16 @@ fn ack(mode, out, base ordinal) -> size
 fn scan_ids(request, edit transfer out) -> size
   let reason count width operation copied
   guard request.len == 10 else malformed
-  bytes.read(cursor, request, 2, u64be) else malformed
+  bytes.read cursor request 2 u64be else malformed
   pos = 10
   repeat
-    store_fetch_blocks(2, cursor, reason, count, width, operation)?
+    store_fetch_blocks 2 cursor reason count width operation?
     guard cursor <= count else malformed
     guard cursor != count else finish
     cursor += 1
     if operation == 18
       guard width == 40
-      invoke byte_copy(transfer[0,40], out[pos,40], copied) ?
+      invoke byte_copy transfer[0,40] out[pos,40] copied ?
       drop(copied)
       pos += 40
     drop reason, count, width, operation
@@ -133,18 +133,18 @@ fn query(op, request, edit transfer out) -> size
   if op != 27
     guard op != 28 else latest
     guard n == 79 else malformed
-    bytes.load(offset, request, 78) else malformed
+    bytes.load offset request 78 else malformed
     guard offset <= 1 else malformed
-    invoke byte_copy(request[2,76], transfer[0,76], copied) ?
+    invoke byte_copy request[2,76] transfer[0,76] copied ?
     goto fetch
   guard n == 40 else malformed
-  bytes.read(offset, request, 2, u16be) else malformed
-  invoke byte_copy(request[4,36], transfer[0,36], copied) ?
+  bytes.read offset request 2 u16be else malformed
+  invoke byte_copy request[4,36] transfer[0,36] copied ?
   goto fetch
   latest:
   guard n == 42 else malformed
   offset = 0
-  invoke byte_copy(request[2,40], transfer[0,40], copied) ?
+  invoke byte_copy request[2,40] transfer[0,40] copied ?
   fetch:
   reason, total, width, ordinal = store_fetch_blocks(op, offset)?
   out.u16be[0] = reason
@@ -152,17 +152,17 @@ fn query(op, request, edit transfer out) -> size
     if op != 27
       guard op != 28 else head
       drop(copied)
-      invoke byte_copy(transfer[0,width], out[2,width], copied) ?
+      invoke byte_copy transfer[0,width] out[2,width] copied ?
       return 2 + width
     out.u16be[2] = total
     drop(copied)
-    invoke byte_copy(transfer[0,width], out[4,width], copied) ?
+    invoke byte_copy transfer[0,width] out[4,width] copied ?
     return 4 + width
     head:
     out.u64be[2] = ordinal
     drop(copied)
-    invoke byte_copy(transfer[0,36], out[10,36], copied) ?
-    invoke cid_text(transfer[0,36], out[46,59], text) ?
+    invoke byte_copy transfer[0,36] out[10,36] copied ?
+    invoke cid_text transfer[0,36] out[46,59] text ?
     return 46 + text
     malformed:
     out.u16be[0] = 1
@@ -172,16 +172,16 @@ fn query(op, request, edit transfer out) -> size
 # create. It returns the tentative identity without installing a resident row.
 fn stage_create(layout request:bytes, edit work image transfer out:mutbytes) -> size
   let first a b parent ticket copied
-  bytes.read(command, request, 0, u16be) else malformed
+  bytes.read command request 0 u16be else malformed
   guard command == 0x0112 else malformed
-  invoke natural_genesis(layout, request, work, first, a, b, parent, reason) else refusal
+  invoke natural_genesis layout request work first a b parent reason else refusal
   n = natural_genesis_image(first, a, b, parent, work, edit image)?
-  event(32, work[1423,40], request[0,0], image[0,n], transfer, work[0,136], ..) ?
+  event 32 work[1423,40] request[0,0] image[0,n] transfer work[0,136] .. ?
   out.u16be[0] = reason
   guard !(reason in [0, 8]) else identity
   guard reason == 20 else short
   identity:
-  invoke byte_copy(work[1423,40], out[2,40], copied) ?
+  invoke byte_copy work[1423,40] out[2,40] copied ?
   return 42
   malformed:
   reason = 1
@@ -194,7 +194,7 @@ fn group_request(op, request, out) -> size
   n = request.len
   if op == 31
     guard n == 4 else malformed
-    bytes.read(count, request, 2, u16be) else malformed
+    bytes.read count request 2 u16be else malformed
     goto control
   guard n == 2 else malformed
   count = 0

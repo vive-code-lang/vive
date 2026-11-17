@@ -11,19 +11,19 @@ private fn make_field(kind bits, edit text) -> field:Field
     guard kind != 2 else boolean
     guard kind == 3
     length = text.len
-    invoke field_text(text, length, field) ?
+    invoke field_text text length field ?
     return
-  invoke field_null(field) ?
+  invoke field_null field ?
   return
   integer:
-  invoke field_integer(bits, field) ?
+  invoke field_integer bits field ?
   return
   boolean:
-  invoke field_boolean(bits, field) ?
+  invoke field_boolean bits field ?
 
 private fn put_field(edit doc:TypedDocument, edit slot, kind bits, edit text)
   let value:Field
-  make_field(.., value) ?
+  make_field .. value ?
   if try invoke document_put(doc, slot, value)
     return
   drop(value)
@@ -34,29 +34,29 @@ private fn put_field(edit doc:TypedDocument, edit slot, kind bits, edit text)
 private fn write_row(edit rows:TypedCollection, edit handle, edit text, edit scratch, update)
   let input:TypedDocument, doc:ref<TypedDocument>
   capacity = 6
-  invoke document_new(capacity, input) ?
+  invoke document_new capacity input ?
   slot, kind = 0, 1
-  select.eq(bits, handle, 0, 18446744073709551609, 0)
+  select.eq bits handle 0 18446744073709551609 0
   on fail goto release
-  put_field(input, ..) ?
+  put_field input .. ?
   slot, kind = 1, 2
-  put_field(input, .., handle, text) ?
+  put_field input .. handle text ?
   slot, kind = 2, 3
-  put_field(input, ..) ?
+  put_field input .. ?
   if handle == 0
     slot, kind = 3, 0
-    put_field(input, ..) ?
+    put_field input .. ?
   slot, kind, bits = 4, 1, 7
-  put_field(input, ..) ?
+  put_field input .. ?
   slot = 5
-  select.eq(kind, handle, 0, 2, 1)
+  select.eq kind handle 0 2 1
   bits = 0
-  put_field(input, ..) ?
+  put_field input .. ?
   doc = &input
   if update == 0
-    invoke typed_collection_insert(rows, handle, doc, scratch) else rejected
+    invoke typed_collection_insert rows handle doc scratch else rejected
     goto stored
-  invoke typed_collection_update(rows, handle, doc, scratch) else rejected
+  invoke typed_collection_update rows handle doc scratch else rejected
   stored:
   drop input
   return
@@ -67,21 +67,21 @@ private fn write_row(edit rows:TypedCollection, edit handle, edit text, edit scr
 
 private fn fixture(edit left right:bytes, edit scratch, stage) -> rows:TypedCollection
   lo, hi, insert, update = 0, 1, 0, 1
-  invoke typed_collection_new(rows) ?
+  invoke typed_collection_new rows ?
   on fail goto failed
-  invoke write_row(rows, hi, right, scratch, insert) ?
-  invoke write_row(rows, lo, left, scratch, insert) ?
+  invoke write_row rows hi right scratch insert ?
+  invoke write_row rows lo left scratch insert ?
   guard stage != 0 else done
   if stage == 4
-    write_row(rows, hi, left, ..) ?
+    write_row rows hi left .. ?
     return
-  invoke typed_collection_delete(rows, lo) ?
+  invoke typed_collection_delete rows lo ?
   guard stage != 1 else done
   if stage == 2
-    invoke typed_collection_delete(rows, hi) ?
+    invoke typed_collection_delete rows hi ?
     return
   guard stage == 3
-  invoke write_row(rows, lo, right, scratch, insert) ?
+  invoke write_row rows lo right scratch insert ?
   done:
   return
   failed:
@@ -97,17 +97,17 @@ private fn observe(edit value:ref<Field>, aspect at) -> result
     guard aspect != 5 else boolean
     guard aspect != 6 else length
     guard aspect == 7
-    invoke text_byte(value, at, result) ?
+    invoke text_byte value at result ?
     return
   return 1
   kind:
-  invoke read_null(value) -> is_null, not_null
+  invoke read_null value -> is_null, not_null
   not_null:
-  invoke read_integer(value, ignored) -> is_int, not_int
+  invoke read_integer value ignored -> is_int, not_int
   not_int:
-  invoke read_boolean(value, ignored) -> is_bool, not_bool
+  invoke read_boolean value ignored -> is_bool, not_bool
   not_bool:
-  invoke text_length(value, ignored) ?
+  invoke text_length value ignored ?
   return 3
   is_null:
   return 0
@@ -116,27 +116,27 @@ private fn observe(edit value:ref<Field>, aspect at) -> result
   is_bool:
   return 2
   integer:
-  invoke read_integer(value, result) ?
+  invoke read_integer value result ?
   return
   boolean:
-  invoke read_boolean(value, result) ?
+  invoke read_boolean value result ?
   return
   length:
-  invoke text_length(value, result) ?
+  invoke text_length value result ?
 
 fn scan_probe(edit left right token:bytes, edit scratch, stage operation start limit filter declared_kind operand_kind bits ordinal project aspect at) -> result
   let rows:TypedCollection, table:ref<TypedCollection>, declared operand:Field, schema field:ref<Field>, cursor:TypedScan, handle found
-  fixture(..) ?
-  make_field(declared_kind, 0, left, declared) else release_rows
-  make_field(operand_kind, bits, token, operand) else release_declared
+  fixture .. ?
+  make_field declared_kind 0 left declared else release_rows
+  make_field operand_kind bits token operand else release_declared
   schema = &declared
-  typed_scan_open(.., filter, schema, operand, cursor) else bad_plan
+  typed_scan_open .. filter schema operand cursor else bad_plan
   drop schema, declared
   table = &rows
   remaining = ordinal
   guard aspect != 8 else no_read
   next:
-  typed_scan_next(table, ..) else bad_resident
+  typed_scan_next table .. else bad_resident
   if found
     if remaining != 0
       drop found, handle
@@ -144,8 +144,8 @@ fn scan_probe(edit left right token:bytes, edit scratch, stage operation start l
       goto next
     if aspect != 0
       guard aspect != 1 else row
-      typed_scan_project(table, handle, project, field) else absent
-      observe(field, ..) else bad_projection
+      typed_scan_project table handle project field else absent
+      observe field .. else bad_projection
       drop(field)
       goto answered
       absent:

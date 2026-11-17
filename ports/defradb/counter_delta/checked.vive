@@ -20,7 +20,7 @@ fn checked_value(val expected actual, val allow_decrement:bool, data:bytes) -> r
     octet = i = 0
     guard length == width else bad_width
     repeat
-      bytes.load(octet, data, i) else bad_width
+      bytes.load octet data i else bad_width
       result <<%= 8
       result +%= octet
       i +%= 1

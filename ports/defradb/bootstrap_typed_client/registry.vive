@@ -13,14 +13,14 @@ places out scratch:mutbytes
 signature create_collection_signature(edit registry, edit scope) -> code
 private fn create_collection: create_collection_signature
   let entries:slots<CollectionEntry>, entry:CollectionEntry, data:TypedCollection
-  unpack(registry, entries)
+  unpack registry entries
   guard scope < entries.capacity else outside
-  slots.has(entries, scope) -> occupied, vacant
+  slots.has entries scope -> occupied, vacant
   vacant:
-  invoke typed_collection_new(data) else unavailable
+  invoke typed_collection_new data else unavailable
   schema = 0
-  pack(entry, ..)
-  slots.put(entries, scope, entry) else invalid
+  pack entry ..
+  slots.put entries scope entry else invalid
   code = 0
   goto finish
   outside:
@@ -32,7 +32,7 @@ private fn create_collection: create_collection_signature
   unavailable:
   code = 3
   finish:
-  pack(registry, entries)
+  pack registry entries
   return
   invalid:
   fault()
@@ -49,10 +49,10 @@ private fn drop_collection: create_collection_signature
 # A fresh registry starts with the original v1 collection in scope zero.
 fn typed_registry_new() -> registry
   let entries:slots<CollectionEntry>
-  slots.init(entries, 2) else failed
-  pack(registry, entries)
+  slots.init entries 2 else failed
+  pack registry entries
   zero = 0
-  create_collection(registry, zero, code) else release
+  create_collection registry zero code else release
   guard code == 0 else release
   return
   release:
@@ -63,9 +63,9 @@ fn typed_registry_new() -> registry
 # The selected slot was emptied by slots.take. Return its owner to that same slot.
 private fn restore(take entries:slots<CollectionEntry>, take scope schema, take data:TypedCollection, ?registry) -> scope registry
   let entry:CollectionEntry
-  pack(entry, ..)
+  pack entry ..
   if try slots.put(entries, scope, entry)
-    pack(registry, entries)
+    pack registry entries
     return
   fault()
 
@@ -74,7 +74,7 @@ private fn copy_entry(edit source:ref<CollectionEntry>, edit scratch) -> entry:C
   data = &source.data
   if try invoke typed_collection_copy(data, scratch, copied)
     schema = source.schema
-    pack(entry, schema, copied)
+    pack entry schema copied
     return
   fail
 
@@ -82,20 +82,20 @@ private fn copy_registry(edit source:ref<TypedRegistry>, edit scratch) -> staged
   let entries:ref<slots<CollectionEntry>>, target:slots<CollectionEntry>, entry:ref<CollectionEntry>, copied:CollectionEntry, scope
   entries = &source.entries
   capacity = entries.capacity
-  slots.init(target, capacity) else failed
+  slots.init target capacity else failed
   at = 0
   next:
   guard at < capacity else complete
-  slots.find(scope, entries, at, capacity)
+  slots.find scope entries at capacity
   guard scope < capacity else complete
-  slots.borrow(entry, entries, scope) else missing
-  copy_entry(entry, scratch, copied) else discard
+  slots.borrow entry entries scope else missing
+  copy_entry entry scratch copied else discard
   drop(entry)
-  slots.put(target, scope, copied) else invalid
+  slots.put target scope copied else invalid
   at = scope +% 1
   goto next
   complete:
-  pack(staged, target)
+  pack staged target
   return
   discard:
   drop entry, target
@@ -114,20 +114,20 @@ private fn scoped_write_member(edit staged:TypedRegistry, edit member:bytes, edi
   guard 4 <= size else malformed
   scope = member[0]
   size -= 1
-  unpack(staged, entries)
-  slots.take(entries, scope, entry) else missing
-  unpack(entry, ..)
-  apply_write_member(data, schema, member[1,size], ..) else failed
+  unpack staged entries
+  slots.take entries scope entry else missing
+  unpack entry ..
+  apply_write_member data schema member[1,size] .. else failed
   guard code == 0, schema == 0 else store
   schema = 256
   store:
-  restore(.., staged) else invalid
+  restore .. staged else invalid
   return
   failed:
-  restore(.., staged) else invalid
+  restore .. staged else invalid
   fail
   missing:
-  pack(staged, entries)
+  pack staged entries
   return 15
   malformed:
   return 1
@@ -146,23 +146,23 @@ namespace apply
 
 private fn to(edit registry, edit scope, edit body, edit scratch out) -> size effective
   let entries:slots<CollectionEntry>, entry:CollectionEntry, data:TypedCollection, schema next_schema
-  bytes.load(effective, body, 1) -> select, unknown
+  bytes.load effective body 1 -> select, unknown
   unknown:
   effective = 0
   select:
-  unpack(registry, entries)
-  slots.take(entries, scope, entry) else missing
-  unpack(entry, ..)
-  command(data, ..) else failed
-  restore(.., next_schema, data, registry) else invalid
+  unpack registry entries
+  slots.take entries scope entry else missing
+  unpack entry ..
+  command data .. else failed
+  restore .. next_schema data registry else invalid
   return
   failed:
-  restore(..) else invalid
+  restore .. else invalid
   goto discard_effective
   missing:
-  pack(registry, entries)
+  pack registry entries
   code = 15
-  status_reply(..) else discard_effective
+  status_reply .. else discard_effective
   return
   discard_effective:
   drop(effective)
@@ -174,9 +174,9 @@ private fn to(edit registry, edit scope, edit body, edit scratch out) -> size ef
 fn registry(edit registry, edit body, edit scratch out) -> size effective
   n = body.len
   guard 3 <= n else implicit
-  bytes.load(version, body, 0) else implicit
+  bytes.load version body 0 else implicit
   guard version == 1 else implicit
-  bytes.load(op, body, 1) else implicit
+  bytes.load op body 1 else implicit
   guard !(op in [9, 11]) else lifecycle
   if op == 12
     count = body[2]
@@ -190,7 +190,7 @@ fn registry(edit registry, edit body, edit scratch out) -> size effective
   scoped:
   scope = body[2]
   inner = n - 3
-  to(registry, scope, body[3,inner], ..) ?
+  to registry scope body[3,inner] .. ?
   return
   lifecycle:
   guard n == 3 else malformed

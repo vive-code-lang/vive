@@ -25,7 +25,7 @@ fn quote_rune(text:bytes, at) -> point width
   read:
   pos = at +% 1
   repeat
-    bytes.load(ch, text, pos) ?
+    bytes.load ch text pos ?
     ch -%= 128
     guard ch < 64
     scalar = scalar <<% 6 | ch
@@ -84,7 +84,7 @@ fn syntax_quote(text:bytes, edit out:mutbytes, at) -> next
     guard width == 1 else unicode
     delta = scalar - 7
     if delta < 7
-      invoke quote_control(delta) ?
+      invoke quote_control delta ?
       write out[edit pos] u16be(0x5c5c) u8(delta)
       goto advance
     guard scalar >= 32 else byte_escape

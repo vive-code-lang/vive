@@ -102,7 +102,7 @@ fn rank_select(indexes conditions:bytes) -> selected wide
     end = at + width
     guard (flags & 2) == 0 else next
     unique = flags & 1
-    index_shape(indexes[at,width], .., result_a, result_b) ?
+    index_shape indexes[at,width] .. result_a result_b ?
     shape = result_a
     drop(result_a)
     overflow = result_b

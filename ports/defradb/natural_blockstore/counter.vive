@@ -16,7 +16,7 @@ namespace pn
 private fn part(row:bytes, slot) -> cid body width
   let c at n
   c, at, n = block_slot(row, slot)?
-  select.eq(cap, slot, 2, 384, 320)
+  select.eq cap slot 2 384 320
   pad = at + n
   rest = cap - n
   invoke store_zero(row[pad,rest]) ?
@@ -29,11 +29,11 @@ private fn part(row:bytes, slot) -> cid body width
 # body against that other named link. All genesis child links must be supplied.
 private fn seed_children(row version name:bytes, edit work:mutbytes)
   let fc f fw ec e ew rc r rw total delta lww at end major width same data limit n
-  part(row, 0, fc, f, fw)?
-  part(row, 1, ec, e, ew)?
-  part(row, 2, rc, r, rw)?
+  part row 0 fc f fw?
+  part row 1 ec e ew?
+  part row 2 rc r rw?
   dependency_offsets(row[r,rw], work[0,24], total)?
-  select.eq(required, fw, 0, 0, 1)
+  select.eq required fw 0 0 1
   if ew != 0
     required += 1
     invoke pn_claim(row[ec,36], row[e,ew], work[46,136], work[182,36]) ?
@@ -42,26 +42,26 @@ private fn seed_children(row version name:bytes, edit work:mutbytes)
     work[36] = 0x77
     work.u64be[37] = 0x6669656c644e616d
     work[45] = 0x65
-    invoke map_value(row[e,ew], 0, work[0,5], delta, end) ?
+    invoke map_value row[e,ew] 0 work[0,5] delta end ?
     drop(end)
-    invoke map_value(row[e,ew], delta, work[34,3], lww, end) ?
+    invoke map_value row[e,ew] delta work[34,3] lww end ?
     drop(end)
-    invoke map_value(row[e,ew], lww, work[37,9], at, end) ?
-    invoke read_head(row[e,ew], at, major, width, text) ?
+    invoke map_value row[e,ew] lww work[37,9] at end ?
+    invoke read_head row[e,ew] at major width text ?
     guard major == 3
     text = e + text
-    invoke byte_equal(name, row[text,width], same) ?
+    invoke byte_equal name row[text,width] same ?
     guard same == 0
     drop(end)
-    invoke map_value(row[e,ew], lww, work[12,4], data, end) ?
+    invoke map_value row[e,ew] lww work[12,4] data end ?
     drop(end)
-    invoke embedded_value(row[e,ew], data, first, limit) ?
+    invoke embedded_value row[e,ew] data first limit ?
     length = limit - first
     first = e + first
-    genesis_lww(row[text,width], version, row[first,length], 1, work[218,320], n)?
+    genesis_lww row[text,width] version row[first,length] 1 work[218,320] n?
     invoke pn_equal(row[e,ew], work[218,n]) ?
     drop(length)
-    invoke pn_genesis_link(row[r,rw], version, row[text,width], work[0,34], work[538,208], work[746,384], selected, length) ?
+    invoke pn_genesis_link row[r,rw] version row[text,width] work[0,34] work[538,208] work[746,384] selected length ?
     guard length == 36
     selected = r + selected
     invoke pn_equal(row[selected,36], row[ec,36]) ?
@@ -70,9 +70,9 @@ private fn seed_children(row version name:bytes, edit work:mutbytes)
 private fn transfer(src:bytes, edit dst:mutbytes, replay)
   let copied
   if replay == 1
-    invoke pn_equal(src, dst) ?
+    invoke pn_equal src dst ?
     return
-  invoke byte_copy(src, dst, copied) ?
+  invoke byte_copy src dst copied ?
 
 # Expand the checked receiver's full state from one immutable seed plus the
 # latest verified poststate. Seed metadata and its two CIDs are stored once.
@@ -80,17 +80,17 @@ namespace
 
 private fn expand_pn(seed latest:bytes, edit out:mutbytes)
   let copied
-  invoke byte_copy(latest[96,9], out[0,9], copied) ?
+  invoke byte_copy latest[96,9] out[0,9] copied ?
   n = seed[5]
   out[9] = n
   n = seed.u16be[370]
-  select.eq(base, n, 0, 0, 1)
+  select.eq base n 0 0 1
   out[10] = base
   static for (offset, width, bits) in [(6, 90, 11), (1050, 36, 101), (334, 36, 137), (258, 40, 173)]
     drop(copied)
-    invoke byte_copy(seed[offset,width], out[bits,width], copied) ?
+    invoke byte_copy seed[offset,width] out[bits,width] copied ?
   drop(copied)
-  invoke byte_copy(latest[105,144], out[213,144], copied) ?
+  invoke byte_copy latest[105,144] out[213,144] copied ?
 
 places past:bytes
 
@@ -101,7 +101,7 @@ fn store_pn_state(past, count, doc:bytes, edit out:mutbytes) -> position
   if first != count
     seed = first * 1476
     latest = last * 1476
-    invoke expand_pn(past[seed,1476], past[latest,1476], out) ?
+    invoke expand_pn past[seed,1476] past[latest,1476] out ?
   position = last
 
 private fn pn_original_receipt(past, count, row:bytes) -> ticket
@@ -112,7 +112,7 @@ private fn pn_original_receipt(past, count, row:bytes) -> ticket
   base = i * 1476
   guard past.u16be[base + 3] == 0x0202 else advance
   pos = base + 258
-  invoke byte_equal(past[pos,40], row[258,40], same) ?
+  invoke byte_equal past[pos,40] row[258,40] same ?
   guard same != 1 else blocks
   different:
   drop(same)
@@ -120,7 +120,7 @@ private fn pn_original_receipt(past, count, row:bytes) -> ticket
   blocks:
   drop(same)
   pos = base + 334
-  invoke byte_equal(past[pos,1138], row[334,1138], same) ?
+  invoke byte_equal past[pos,1138] row[334,1138] same ?
   guard same == 1 -> found, different
   advance:
   i += 1
@@ -140,34 +140,34 @@ fn pn_admit(past, count, edit row work post:mutbytes, replay) -> verdict positio
   ticket = count
   on fail goto invalid
   if replay == 1
-    invoke record_envelope(row, count, 1) ?
-  bytes.load(cmdlen, row, 2) ?
+    invoke record_envelope row count 1 ?
+  bytes.load cmdlen row 2 ?
   guard cmdlen == 246
   invoke zero(row[249,9]) ?
-  bytes.read(kind, row, 3, u16be) ?
-  pn_part(row, 0, fc, f, fw)?
-  pn_part(row, 1, ec, e, ew)?
-  pn_part(row, 2, rc, r, rw)?
-  select.eq(field_key_len, fw, 0, 0, 36)
+  bytes.read kind row 3 u16be ?
+  pn_part row 0 fc f fw?
+  pn_part row 1 ec e ew?
+  pn_part row 2 rc r rw?
+  select.eq field_key_len fw 0 0 36
   if kind == 0x0201
-    bytes.load(name_width, row, 5) ?
+    bytes.load name_width row 5 ?
     guard name_width in 1..32
     source = 65 + name_width
     rest = 31 - name_width
     invoke zero(row[source,rest]) ?
-    pn_seed(row[6,59], row[65,name_width], row[rc,36], row[r,rw], row[fc,field_key_len], row[f,fw], work[0,1590], post, result)?
+    pn_seed row[6,59] row[65,name_width] row[rc,36] row[r,rw] row[fc,field_key_len] row[f,fw] work[0,1590] post result?
     guard result == 0 else finish
-    pn_seed_children(row, row[6,59], row[65,name_width], work[0,1590]) else bad_children
+    pn_seed_children row row[6,59] row[65,name_width] work[0,1590] else bad_children
     guard replay != 1 else bind_identity
     zero(row[258,40]) -> bind_identity, compare_identity
     compare_identity:
     invoke pn_equal(row[258,40], post[173,40]) else conflict
     bind_identity:
-    invoke pn_transfer(post[173,40], row[258,40], replay) ?
+    invoke pn_transfer post[173,40] row[258,40] replay ?
     invoke zero(row[298,36]) ?
-    find_record(.., 1, 18, row[258,40], old, old_last) ?
+    find_record .. 1 18 row[258,40] old old_last ?
     guard old == count else conflict
-    find_record(.., 2, 0, row[258,40], first, last) ?
+    find_record .. 2 0 row[258,40] first last ?
     guard first != count else publish
     guard replay == 0
     seed = first * 1476
@@ -176,32 +176,32 @@ fn pn_admit(past, count, edit row work post:mutbytes, replay) -> verdict positio
     source = seed + 334
     invoke pn_equal(row[334,1138], past[source,1138]) else conflict
     latest = last * 1476
-    invoke expand_pn(past[seed,1476], past[latest,1476], post) ?
+    invoke expand_pn past[seed,1476] past[latest,1476] post ?
     result, ticket = 1, first
     goto finish
   guard kind == 0x0202
   guard ew == 0 else bad_children
-  find_record(.., 2, 0, row[258,40], first, last) ?
+  find_record .. 2 0 row[258,40] first last ?
   guard first < count else missing
   seed = first * 1476
   latest = last * 1476
-  invoke expand_pn(past[seed,1476], past[latest,1476], work[1590,357]) ?
-  pn_receive(work[1590,357], row[fc,field_key_len], row[f,fw], row[rc,36], row[r,rw], work[0,1590], post, result)?
+  invoke expand_pn past[seed,1476] past[latest,1476] work[1590,357] ?
+  pn_receive work[1590,357] row[fc,field_key_len] row[f,fw] row[rc,36] row[r,rw] work[0,1590] post result?
   if result != 0
     guard result == 1 else finish
     guard replay == 0
-    pn_original_receipt(.., source) ?
+    pn_original_receipt .. source ?
     ticket = source
     goto finish
   source = seed + 5
-  invoke pn_transfer(past[source,91], row[5,91], replay) ?
-  invoke pn_transfer(post[101,36], row[298,36], replay) ?
+  invoke pn_transfer past[source,91] row[5,91] replay ?
+  invoke pn_transfer post[101,36] row[298,36] replay ?
   publish:
   guard count < 4096 else full
-  invoke pn_transfer(post[0,9], row[96,9], replay) ?
-  invoke pn_transfer(post[213,144], row[105,144], replay) ?
+  invoke pn_transfer post[0,9] row[96,9] replay ?
+  invoke pn_transfer post[213,144] row[105,144] replay ?
   guard replay != 1 else finish
-  invoke record_envelope(row, count, 0) ?
+  invoke record_envelope row count 0 ?
   goto finish
   invalid:
   result = 2

@@ -24,12 +24,12 @@ fn keys(buffer:mutbytes)
 
 fn equal(a b:bytes)
   let same
-  invoke byte_equal(a, b, same) ?
+  invoke byte_equal a b same ?
   guard same == 1
 
 fn claim(cid body:bytes, edit hash frame:mutbytes)
-  invoke document_block_cid(body, hash, frame) ?
-  invoke equal(cid, frame[0,36]) ?
+  invoke document_block_cid body hash frame ?
+  invoke equal cid frame[0,36] ?
 
 private fn i64(body:bytes, at end) -> value
   let major arg next
@@ -44,16 +44,16 @@ private fn i64(body:bytes, at end) -> value
 # is a separate signed integer. Canonical re-encoding checks the full envelope.
 fn operands(field keys:bytes) -> delta nonce
   let outer counter data inner end at
-  map_value(field, 0, keys[0,5], outer, end)?
+  map_value field 0 keys[0,5] outer end?
   drop(end)
-  map_value(field, outer, keys[5,7], counter, end)?
+  map_value field outer keys[5,7] counter end?
   drop(end)
-  map_value(field, counter, keys[12,4], data, end)?
+  map_value field counter keys[12,4] data end?
   drop(end)
   inner, end = embedded_value(field, data)?
   amount = i64(field, inner, end)?
   drop(end)
-  map_value(field, counter, keys[16,5], at, end)?
+  map_value field counter keys[16,5] at end?
   token = i64(field, at, end)?
   return amount, token
 
@@ -61,11 +61,11 @@ private fn child(root:bytes, links index, keys:bytes) -> name_at name_size frame
   let item end label major width text link frame length
   item, end = array_value(root, links, index)?
   drop(end)
-  map_value(root, item, keys[26,4], label, end)?
+  map_value root item keys[26,4] label end?
   drop(end)
   major, width, text = read_head(root, label)?
   guard major == 3, 0 < width, width <= 31
-  map_value(root, item, keys[30,4], link, end)?
+  map_value root item keys[30,4] link end?
   frame, length = link_frame(root, link)?
   guard length == 36
   guard root.u32be[frame] == 0x01711220
@@ -75,31 +75,31 @@ private fn child(root:bytes, links index, keys:bytes) -> name_at name_size frame
 # named links. Return the mapped counter child, or a zero-width range if absent.
 fn genesis_link(root version name keys:bytes, edit sort canonical:mutbytes) -> at length
   let links end major count start a aw af n same
-  map_value(root, 0, keys[21,5], links, end)?
+  map_value root 0 keys[21,5] links end?
   major, count, start = read_head(root, links)?
   guard major == 4
-  child(.., 0, keys, a, aw, af) ?
+  child .. 0 keys a aw af ?
   if count == 1
     b, bw, bf = a, aw, af
     goto rebuild
   guard count == 2
-  child(.., 1, keys, b, bw, bf) ?
-  invoke byte_equal(root[a,aw], root[b,bw], same) ?
+  child .. 1 keys b bw bf ?
+  invoke byte_equal root[a,aw] root[b,bw] same ?
   guard same == 0
   drop(same)
-  invoke byte_equal(root[af,36], root[bf,36], same) ?
+  invoke byte_equal root[af,36] root[bf,36] same ?
   guard same == 0
   drop(same)
   rebuild:
-  invoke genesis_composite(version, count, root[a,aw], root[af,36], root[b,bw], root[bf,36], sort, canonical, n) ?
-  invoke equal(root, canonical[0,n]) ?
-  invoke byte_equal(root[a,aw], name, same) ?
+  invoke genesis_composite version count root[a,aw] root[af,36] root[b,bw] root[bf,36] sort canonical n ?
+  invoke equal root canonical[0,n] ?
+  invoke byte_equal root[a,aw] name same ?
   if same == 1
     selected, width = af, 36
     goto done
   drop(same)
   guard count == 2 else absent
-  invoke byte_equal(root[b,bw], name, same) ?
+  invoke byte_equal root[b,bw] name same ?
   guard same == 1 else absent
   selected, width = bf, 36
   goto done

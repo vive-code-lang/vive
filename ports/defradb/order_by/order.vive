@@ -6,10 +6,10 @@ fn ranked_words(left_rank left right_rank right:word) -> result:word
   # IEEE binary64 order after Serde projects both JSON numbers to f64.
   magnitude = left & 0x7fffffffffffffff
   guard 0x7ff0000000000000 >= magnitude else equal
-  select.eq(a, magnitude, 0, 0, left)
+  select.eq a magnitude 0 0 left
   magnitude = right & 0x7fffffffffffffff
   guard 0x7ff0000000000000 >= magnitude else equal
-  select.eq(b, magnitude, 0, 0, right)
+  select.eq b magnitude 0 0 right
   static for field in [a, b]
     sign = field >> 63
     field ^= 0 -% sign | 0x8000000000000000
@@ -21,7 +21,7 @@ fn ranked_words(left_rank left right_rank right:word) -> result:word
   a, b = left, right
   compare:
   guard a != b else equal
-  select.lt(result, a, b, 0, 2)
+  select.lt result a b 0 2
   return
   equal:
   result = 1

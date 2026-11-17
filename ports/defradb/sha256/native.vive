@@ -20,17 +20,17 @@ fn update_native(edit context:mutbytes, input:bytes)
   body = size - prefix & 0xffffffffffffffc0
   guard body else portable
   if prefix
-    invoke update(context, input[0,prefix]) ?
+    invoke update context input[0,prefix] ?
   blocks(context[0,104], input[prefix,body]) else fallback
   stop = prefix + body
   count += stop
   context.u64be[32] = count
   tail = size - stop
-  invoke update(context, input[stop,tail]) ?
+  invoke update context input[stop,tail] ?
   return
   fallback:
   tail = size - prefix
-  invoke update(context, input[prefix,tail]) ?
+  invoke update context input[prefix,tail] ?
   return
   portable:
   update(edit context, input)?
@@ -40,6 +40,6 @@ fn final_native(edit context digest:mutbytes)
   pad(edit context)?
   resident(context[0,104]) -> publish, portable
   portable:
-  invoke sha256_compress(context) ?
+  invoke sha256_compress context ?
   publish:
-  copy_digest(context, digest)?
+  copy_digest context digest?

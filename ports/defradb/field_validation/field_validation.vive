@@ -8,20 +8,20 @@ fn field_validation(val name:str, val doc_id:str, val field:Field) -> action ! a
   rule = fact = 0
   str-eq(name, doc_id) -> accept, lookup
   lookup:
-  field(fact, field, Field.presence)
+  field fact field Field.presence
   if fact != 2
-    field(rule, field, Field.nillable)
+    field rule field Field.nillable
     guard rule == 1 -> accept, required
     required:
     guard fact == 0 -> missing, null
-  field(fact, field, Field.compatible)
+  field fact field Field.compatible
   if fact == 1
-    field(fact, field, Field.array)
+    field fact field Field.array
     guard fact == 1 else accept
-    field(rule, field, Field.size)
+    field rule field Field.size
     guard rule == 0 -> accept, count
     count:
-    field(fact, field, Field.length)
+    field fact field Field.length
     guard fact == 18446744073709551615 -> accept, compare
     compare:
     guard fact == rule -> accept, wrong_size

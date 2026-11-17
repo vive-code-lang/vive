@@ -12,20 +12,20 @@ fn entry(edit layout body:bytes, limit, edit at) -> slot kind bits name_at name_
   end = at + 2
   on fail goto malformed
   guard end <= limit
-  bytes.load(s, body, at) ?
+  bytes.load s body at ?
   value = at + 1
-  bytes.load(width, body, value) ?
+  bytes.load width body value ?
   value += 1
   end = value + width
   guard end <= limit, 0 < width
-  bytes.load(tag, body, value) ?
+  bytes.load tag body value ?
   if tag == 0
     guard width == 1
     drop(tag)
-    mapping_field(layout, s, tag, pos, len) else outside
+    mapping_field layout s tag pos len else outside
     k, num = 3, 0
     goto decoded
-  scalar(layout, s, body, value, width, k, num, pos, len, reason) -> decoded, refused
+  scalar layout s body value width k num pos len reason -> decoded, refused
   decoded:
   slot, kind, bits, name_at, name_size, next = s, k, num, pos, len, end
   text_at = value + 1
@@ -45,26 +45,26 @@ fn entry(edit layout body:bytes, limit, edit at) -> slot kind bits name_at name_
 fn genesis(edit layout body:bytes, edit work:mutbytes) -> first_slot a_size b_size parent_size ! reason:word
   let slot_a kind_a bits_a name_a length_a text_a width_a kind_b bits_b name_b length_b text_b width_b
   n = body.len
-  bytes.load(count, body, 2) else malformed
+  bytes.load count body 2 else malformed
   guard count <= 2 else malformed
   if count == 0
     width_a = text_a = length_a = name_a = bits_a = kind_a = slot_a = 0
     next = 3
     goto only
-  entry(.., n, 3, slot_a, kind_a, bits_a, name_a, length_a, text_a, width_a, next, reason) else refused
+  entry .. n 3 slot_a kind_a bits_a name_a length_a text_a width_a next reason else refused
   guard count == 2 -> another, only
   only:
   width_b = text_b = length_b = name_b = bits_b = kind_b = 0
   end = next
   goto finish
   another:
-  entry(.., n, next, second, kind_b, bits_b, name_b, length_b, text_b, width_b, end, reason) else refused
+  entry .. n next second kind_b bits_b name_b length_b text_b width_b end reason else refused
   guard second == slot_a else finish
   reason = 4
   fail
   finish:
   guard end == n else malformed
-  document_genesis(layout[1,59], count, layout[name_a,length_a], kind_a, bits_a, body[text_a,width_a], layout[name_b,length_b], kind_b, bits_b, body[text_b,width_b], work[0,80], work[80,320], work[400,320], work[720,384], work[1104,208], work[1312,151], ..) else unavailable
+  document_genesis layout[1,59] count layout[name_a,length_a] kind_a bits_a body[text_a,width_a] layout[name_b,length_b] kind_b bits_b body[text_b,width_b] work[0,80] work[80,320] work[400,320] work[720,384] work[1104,208] work[1312,151] .. else unavailable
   first_slot = slot_a
   return
   refused:

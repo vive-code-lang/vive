@@ -15,7 +15,7 @@ fn head_at(edit output, cursor major value) -> next
   room = output.len
   guard cursor <= room
   room -= cursor
-  head(.., output[cursor,room], size) ?
+  head .. output[cursor,room] size ?
   next = cursor + size
 
 signature cbor_signature(edit output, cursor, input:bytes) -> next
@@ -23,12 +23,12 @@ fn raw_at: cbor_signature
   room = output.len
   guard cursor <= room
   room -= cursor
-  byte_copy(input, output[cursor,room], size)?
+  byte_copy input output[cursor,room] size?
   next = cursor + size
 
 # Subtract the header and payload separately so a requested extent cannot wrap.
 fn item_room(room value payload) -> rest
-  head_size(value, head)?
+  head_size value head?
   guard head <= room
   left = room - head
   guard payload <= left
@@ -44,11 +44,11 @@ private fn string_at(edit output, cursor major, input:bytes) -> next
   next = raw_at(edit output, start, input)?
 
 fn bytes_at: cbor_signature
-  string_at(.., 2, input, next) ?
+  string_at .. 2 input next ?
 
 fn text_at: cbor_signature
   valid_utf8(input)?
-  string_at(.., 3, input, next) ?
+  string_at .. 3 input next ?
 
 # Canonical text keys, including each item's text header.
 # delta, priority, collectionVersionID, data, fieldName, heads, nonce
@@ -92,49 +92,49 @@ fn delta_key_at(edit output, cursor) -> next = key_at(output, cursor, 0, 6)?
 # The input word holds the two's-complement bits of a signed 64-bit integer.
 fn int_at(edit output, cursor value) -> next
   if value < 0x8000000000000000
-    head_at(.., 0, value, next) ?
+    head_at .. 0 value next ?
     return
   magnitude = value ^ 0xffffffffffffffff
-  head_at(.., 1, magnitude, next) ?
+  head_at .. 1 magnitude next ?
 
 fn nonce_at(edit output, cursor nonce) -> next
   at = key_at(output, cursor, 56, 6)?
   next = int_at(edit output, at, nonce)?
 
 fn priority_at(edit output, cursor priority) -> next
-  entry_key(.., 6, 9, priority, 0, start) ?
-  head_at(output, start, 0, priority, next)?
+  entry_key .. 6 9 priority 0 start ?
+  head_at output start 0 priority next?
 
 fn version_at(edit output, cursor, version:bytes) -> next
   size = version.len
-  entry_key(.., 15, 20, size, size, start) ?
+  entry_key .. 15 20 size size start ?
   next = text_at(edit output, start, version)?
 
 fn data_at(edit output, cursor, data:bytes) -> next
   size = data.len
-  entry_key(.., 35, 5, size, size, start) ?
+  entry_key .. 35 5 size size start ?
   next = bytes_at(edit output, start, data)?
 
 fn field_name_at(edit output, cursor, field:bytes) -> next
   size = field.len
-  entry_key(.., 40, 10, size, size, start) ?
+  entry_key .. 40 10 size size start ?
   next = text_at(edit output, start, field)?
 
 # DAG-CBOR tag 42 contains a byte string starting with a zero byte and the CID.
 signature cbor_signatures(edit output, cursor, frame:bytes) -> next
 fn cid_at: cbor_signatures
-  head_at(.., 6, 42, tagged) ?
+  head_at .. 6 42 tagged ?
   size = frame.len
   size += 1
-  head_at(output, tagged, 2, size, marker)?
+  head_at output tagged 2 size marker?
   output[marker] = 0
   first = marker + 1
   next = raw_at(edit output, first, frame)?
 
 fn heads_at(edit output, cursor count) -> item
   array = key_at(output, cursor, 50, 6)?
-  head_at(output, array, 4, count, item)?
+  head_at output array 4 count item?
 
 fn single_head_at: cbor_signatures
-  heads_at(.., 1, item) ?
+  heads_at .. 1 item ?
   next = cid_at(edit output, item, frame)?

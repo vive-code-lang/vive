@@ -48,7 +48,7 @@ fn field_slot(layout key:bytes) -> slot kind
   find:
   guard i < count
   tag, start, width = natural_mapping_field(layout, i)?
-  invoke byte_equal(key, layout[start,width], same) ?
+  invoke byte_equal key layout[start,width] same ?
   if same != 1
     drop tag, start, width, same
     i += 1
@@ -79,7 +79,7 @@ private fn scalar(src:bytes, at kind, edit dst:mutbytes) -> next width
     boolean_done:
     width = 2
     goto done
-  string(src, at, dst[1,64], end, length)?
+  string src at dst[1,64] end length?
   width = length + 1
   goto done
   integer:
@@ -92,44 +92,44 @@ private fn scalar(src:bytes, at kind, edit dst:mutbytes) -> next width
 # Validate every occurrence, retaining the last scalar for each declared key.
 private fn members(src layout:bytes, edit work:mutbytes) -> first second
   let pos end slot kind key_width width
-  space(src, 0, pos)?
+  space src 0 pos?
   guard src[pos] == 123
   at = pos + 1
   drop(pos)
-  space(.., pos) ?
+  space .. pos ?
   b = a = 0
   guard src[pos] != 125 else close
   member:
-  string(src, pos, work[130,31], end, key_width)?
-  field_slot(layout, work[130,key_width], ..) ?
+  string src pos work[130,31] end key_width?
+  field_slot layout work[130,key_width] .. ?
   drop key_width, pos
-  space(src, end, pos)?
+  space src end pos?
   guard src[pos] == 58
   at = pos + 1
   drop(pos)
-  space(.., pos) ?
+  space .. pos ?
   offset = slot * 65
   drop(end)
-  scalar(src, pos, kind, work[offset,65], end, width)?
+  scalar src pos kind work[offset,65] end width?
   if slot == 0
     a = width
     goto delimiter
   b = width
   delimiter:
   drop slot, kind, width, pos
-  space(src, end, pos)?
+  space src end pos?
   drop(end)
   ch = src[pos]
   guard ch != 125 else close
   guard ch == 44
   at = pos + 1
   drop(pos)
-  space(.., pos) ?
+  space .. pos ?
   goto member
   close:
   at = pos + 1
   drop(pos)
-  space(.., pos) ?
+  space .. pos ?
   guard pos == src.len
   return a, b
 
@@ -150,15 +150,15 @@ namespace
 fn natural_json_command(bind doc src:bytes, edit work out:mutbytes) -> used
   let a b copied
   guard src.len <= 4096
-  invoke valid_utf8(src) ?
+  invoke valid_utf8 src ?
   bind_len = bind.len
   guard bind[0] + 1 == bind_len
   guard bind.u16be[1] == 0x0111
   n = bind_len - 3
   invoke natural_mapping_valid(bind[3,n]) ?
-  json_members(src, bind[3,n], work, a, b)?
-  select.eq(count, a, 0, 0, 1)
-  select.eq(flag, b, 0, 0, 1)
+  json_members src bind[3,n] work a b?
+  select.eq count a 0 0 1
+  select.eq flag b 0 0 1
   count += flag
   out[3] = count
   doc_len = doc.len
@@ -168,7 +168,7 @@ fn natural_json_command(bind doc src:bytes, edit work out:mutbytes) -> used
     goto emit
   guard doc_len == 40
   out.u16be[1] = 0x0118
-  byte_copy(doc, out[4,40], copied)?
+  byte_copy doc out[4,40] copied?
   at = 44
   emit:
   after = json_emit_field(work, 0, a, edit out, at)?

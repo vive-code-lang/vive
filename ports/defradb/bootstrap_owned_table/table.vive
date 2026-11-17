@@ -5,19 +5,19 @@ places: word
 
 fn table_create() -> table:Table
   let rows:slots<Document>
-  slots.init(rows, 2) ?
-  pack(table, rows)
+  slots.init rows 2 ?
+  pack table rows
 
 private fn copy_document(edit input:owner) -> doc:Document
   let fields:owner, value
   size = input.len
-  owner.new(fields, size) else refused
+  owner.new fields size else refused
   i = 0
   while i < size
-    owner.load(value, input, i) else discard
-    owner.store(fields, i, value) else discard
+    owner.load value input i else discard
+    owner.store fields i value else discard
     i +%= 1
-  pack(doc, fields)
+  pack doc fields
   return
   discard:
   drop(fields)
@@ -30,24 +30,24 @@ namespace table
 fn insert: table_signature
   let rows:slots<Document>, doc:Document
   if try copy_document(..)
-    unpack(table, rows)
+    unpack table rows
     if try slots.put(rows, handle, doc)
-      pack(table, rows)
+      pack table rows
       return
-    pack(table, rows)
+    pack table rows
     drop(doc)
   fail
 
 fn update: table_signature
   let old replacement:Document
   with edit table as ..
-    slots.has(rows, handle) else refused
-    copy_document(input, replacement) else refused
-    slots.take(rows, handle, old) else discard
+    slots.has rows handle else refused
+    copy_document input replacement else refused
+    slots.take rows handle old else discard
     if try slots.put(rows, handle, replacement)
       drop(old)
       return
-    slots.put(rows, handle, old) else discard_old
+    slots.put rows handle old else discard_old
     goto discard
     discard_old:
     drop(old)
@@ -59,7 +59,7 @@ fn update: table_signature
 fn delete(edit table:Table, edit handle)
   let doc:Document
   with edit table as ..
-    slots.take(rows, handle, doc) ?
+    slots.take rows handle doc ?
     drop(doc)
 
 fn get(edit table:ref<Table>, handle field) -> value
@@ -81,7 +81,7 @@ fn next(edit table:ref<Table>, start field filtered filter_field expected) -> ha
   i = start +% 0
   scan:
   guard i < capacity else exhausted
-  slots.borrow(doc, rows, i) else advance
+  slots.borrow doc rows i else advance
   fields = &doc.fields
   guard filtered == 0 else compare
   project:
@@ -93,7 +93,7 @@ fn next(edit table:ref<Table>, start field filtered filter_field expected) -> ha
   drop doc
   return
   compare:
-  ref.load(actual, fields, filter_field) else skip
+  ref.load actual fields filter_field else skip
   guard actual == expected else mismatch
   drop(actual)
   goto project

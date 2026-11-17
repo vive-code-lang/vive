@@ -8,10 +8,10 @@ places: word
 fn ordering_host(val order:Order, val index:Index) -> result ! result
   let conditions:slice.Condition, fields:slice.IndexField, n, m, condition:Condition, field:IndexField, path:slice.str, name:str, indexed:str, polarity:bool, delta:bool, a:bool, b:bool
   result = 0
-  field(conditions, order, Order.conditions)
-  field(fields, index, Index.fields)
-  len(n, conditions)
-  len(m, fields)
+  field conditions order Order.conditions
+  field fields index Index.fields
+  len n conditions
+  len m fields
   pathlen = i = 0
   static for source in [polarity, delta, a, b]
     bool-set(source, false)
@@ -21,20 +21,20 @@ fn ordering_host(val order:Order, val index:Index) -> result ! result
   too_long:
   return
   loop:
-  get(condition, conditions, i) else invalid_order
-  get(field, fields, i) else invalid_index
-  field(path, condition, Condition.fields)
-  len(pathlen, path)
+  get condition conditions i else invalid_order
+  get field fields i else invalid_index
+  field path condition Condition.fields
+  len pathlen path
   if pathlen != 1
     return
-  get(name, path, 0) else invalid_name
-  field(indexed, field, IndexField.name)
+  get name path 0 else invalid_name
+  field indexed field IndexField.name
   str-eq(name, indexed) -> directions, bad_name
   bad_name:
   return
   directions:
-  field(a, condition, Condition.desc)
-  field(b, field, IndexField.desc)
+  field a condition Condition.desc
+  field b field IndexField.desc
   bool-xor(delta, a, b)
   if i == 0
     bool-xor(polarity, polarity, delta)

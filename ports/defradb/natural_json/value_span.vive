@@ -38,18 +38,18 @@ fn number(src, at) -> next integer_end
     pos += 1
     goto fraction
   guard (ch - 49) < 9
-  digits(src, pos, end)?
+  digits src pos end?
   pos = end
   drop(end)
   fraction:
   integral = pos
-  bytes.load(ch, src, pos) else done
+  bytes.load ch src pos else done
   if ch == 46
     pos += 1
-    digits(src, pos, end)?
+    digits src pos end?
     pos = end
     drop(end)
-    bytes.load(ch, src, pos) else done
+    bytes.load ch src pos else done
   ch |= 32
   guard ch == 101 else done
   pos += 1
@@ -58,7 +58,7 @@ fn number(src, at) -> next integer_end
     guard ch == 45 else digits
   pos += 1
   digits:
-  digits(src, pos, end)?
+  digits src pos end?
   pos = end
   done:
   return pos, integral
@@ -118,17 +118,17 @@ fn span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind nesting
   cap = scratch.len
   pos, depth, root = first, 0, 0
   value:
-  bytes.load(ch, src, pos) else empty_value
+  bytes.load ch src pos else empty_value
   if diagnostic != 0
     guard depth < 300
   room = cap - depth
-  span_token(src, pos, scratch[depth,room], end, token) else bad_token
+  span_token src pos scratch[depth,room] end token else bad_token
   pos = end
   drop(end)
   guard diagnostic != 0, token == 4 else recorded
   # fastjson consumes an entire run of number bytes even for spellings such as
   # 01 and 1-2. A strict prefix must never become a false structural error.
-  bytes.load(ch, src, pos) else recorded
+  bytes.load ch src pos else recorded
   width = ch - 48
   guard 10 <= width
   drop(width)
@@ -146,42 +146,42 @@ fn span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind nesting
   write scratch[edit depth] u8(token)
   parent = token
   drop(token)
-  span_space(src, pos, end)?
+  span_space src pos end?
   pos = end
   drop(end)
-  bytes.load(ch, src, pos) else open_eof
+  bytes.load ch src pos else open_eof
   if parent == 6
     guard ch == 125 -> close, key
   guard ch == 93 -> close, value
   key:
-  bytes.load(ch, src, pos) else missing_key
+  bytes.load ch src pos else missing_key
   guard ch == 34 else missing_key
   room = cap - depth
-  string(src, pos, scratch[depth,room], end, width)?
+  string src pos scratch[depth,room] end width?
   pos = end
   drop end, width
-  span_space(src, pos, end)?
+  span_space src pos end?
   pos = end
   drop(end)
-  bytes.load(ch, src, pos) else missing_colon
+  bytes.load ch src pos else missing_colon
   guard ch == 58 else missing_colon
   pos += 1
   skip_value:
-  span_space(src, pos, end)?
+  span_space src pos end?
   pos = end
   drop(end)
   goto value
   completed:
   if depth != 0
-    span_space(src, pos, end)?
+    span_space src pos end?
     pos = end
     drop(end)
-    bytes.load(ch, src, pos) else value_eof
+    bytes.load ch src pos else value_eof
     if scratch[depth - 1] == 6
       guard ch != 125 else close
       guard ch == 44 else missing_comma
       pos += 1
-      span_space(src, pos, end)?
+      span_space src pos end?
       pos = end
       drop(end)
       goto key
@@ -227,12 +227,12 @@ fn span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind nesting
 fn value_span(src, at, edit scratch:mutbytes) -> next kind
   let pos root depth issue
   guard src.len <= 4096
-  span_space(.., first) ?
+  span_space .. first ?
   pos, root, depth, issue = span_walk(src, first, edit scratch, 0)?
   guard issue == 0
-  bytes.load(ch, src, pos) else finish
+  bytes.load ch src pos else finish
   guard !(ch in [44, 93, 125]) else finish
-  span_space(src, pos, end)?
+  span_space src pos end?
   guard pos < end
   finish:
   width = pos - first

@@ -6,18 +6,18 @@ places: word
 private fn seeded(initial, edit tied, peer) -> registry:Registry
   let input short:owner
   left, right, row0, row1 = 0, 1, 0, 1
-  registry_create(registry) else failed
-  collection_create(registry, left) else drop_registry
-  collection_create(registry, right) else drop_registry
-  owner.from(input, right, tied) else drop_registry
+  registry_create registry else failed
+  collection_create registry left else drop_registry
+  collection_create registry right else drop_registry
+  owner.from input right tied else drop_registry
   on fail goto drop_input
-  invoke collection_insert(registry, left, row1, input) ?
-  owner.store(input, 0, left) ?
-  owner.store(input, 1, initial) ?
-  invoke collection_insert(registry, left, row0, input) ?
-  owner.store(input, 1, peer) ?
-  invoke collection_insert(registry, right, row0, input) ?
-  owner.from(short, right) ?
+  invoke collection_insert registry left row1 input ?
+  owner.store input 0 left ?
+  owner.store input 1 initial ?
+  invoke collection_insert registry left row0 input ?
+  owner.store input 1 peer ?
+  invoke collection_insert registry right row0 input ?
+  owner.from short right ?
   if try invoke collection_insert(registry, right, row1, short)
     drop short, input
     return
@@ -33,39 +33,39 @@ private fn history(phase initial, edit tied, peer reuse) -> registry:Registry
   let input:owner
   left, right, row0, row1 = 0, 1, 0, 1
   if phase == 7
-    registry_create(registry) else failed
+    registry_create registry else failed
     return
-  seeded(..) else failed
+  seeded .. else failed
   if phase == 0
     return
-  owner.from(input, left, tied) else drop_registry
+  owner.from input left tied else drop_registry
   on fail goto drop_input
-  invoke collection_update(registry, left, row0, input) ?
+  invoke collection_update registry left row0 input ?
   guard phase == 1 else erase
   goto finish
   erase:
-  invoke collection_delete(registry, left, row0) ?
+  invoke collection_delete registry left row0 ?
   guard phase == 2 else replace
   goto finish
   replace:
-  owner.store(input, 1, reuse) ?
-  invoke collection_insert(registry, left, row0, input) ?
+  owner.store input 1 reuse ?
+  invoke collection_insert registry left row0 input ?
   guard phase == 3 else shorten
   goto finish
   shorten:
   drop(input)
-  owner.from(input, right) else drop_registry
-  invoke collection_update(registry, left, row1, input) ?
+  owner.from input right else drop_registry
+  invoke collection_update registry left row1 input ?
   guard phase == 4 else erase_peer
   goto finish
   erase_peer:
-  invoke collection_delete(registry, right, row0) ?
+  invoke collection_delete registry right row0 ?
   guard phase == 5 else empty_left
   goto finish
   empty_left:
   guard phase == 6
-  invoke collection_delete(registry, left, row0) ?
-  invoke collection_delete(registry, left, row1) ?
+  invoke collection_delete registry left row0 ?
+  invoke collection_delete registry left row1 ?
   finish:
   drop(input)
   return
@@ -98,7 +98,7 @@ fn scan_probe(phase selector start field filtered filter_field expected ordinal 
 # The CLI's reference entry exposes one scalar output at a time.
 fn observe(phase selector start field filtered filter_field expected ordinal initial, edit tied, peer reuse which) -> result
   let handle present value
-  scan_probe(..) ?
+  scan_probe .. ?
   if which == 0
     return handle + 0
   if which == 1
@@ -110,14 +110,14 @@ fn observe(phase selector start field filtered filter_field expected ordinal ini
 fn main() -> result
   let registry:Registry, view:ref<Registry>
   initial, tied, peer, left, start, field, key, on, off = 11, 29, 71, 0, 0, 1, 1, 1, 0
-  seeded(..) else failed
+  seeded .. else failed
   view = &registry
   on fail goto drop_view
-  collection_next(view, left, .., on, key, tied, handle, present, first) ?
+  collection_next view left .. on key tied handle present first ?
   drop view, handle, present
-  collection_delete(registry, left, start) else drop_registry
+  collection_delete registry left start else drop_registry
   view = &registry
-  collection_next(view, left, .., off, key, tied, handle, present, after) ?
+  collection_next view left .. off key tied handle present after ?
   guard handle == 1, after == tied
   result = first + 0
   drop view, registry

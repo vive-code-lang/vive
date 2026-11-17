@@ -56,13 +56,13 @@ namespace syntax
 
 private fn atom(token, out, at) -> next
   first = token
-  invoke syntax_offsets(first) ?
+  invoke syntax_offsets first ?
   stop = token + 1
-  invoke syntax_offsets(stop) ?
+  invoke syntax_offsets stop ?
   pos = at
   while first < stop
     octet = first
-    invoke syntax_octets(octet) ?
+    invoke syntax_octets octet ?
     out[pos] = octet
     first += 1
     pos += 1
@@ -75,7 +75,7 @@ private fn context(stack:bytes, depth issue, edit out, at) -> next
   again:
   guard i < depth else done
   frame = stack[i]
-  select.eq(token, frame, 6, 3, 4)
+  select.eq token frame 6 3 4
   end = atom(token, out, pos)?
   pos = end
   drop(end)
@@ -96,7 +96,7 @@ private fn reason(src, tail, stack:bytes, depth issue, edit out, at) -> next
     goto write
   if issue == 2
     pos = atom(8, out, at)?
-    quote(src[tail,1], out, pos, next)?
+    quote src[tail,1] out pos next?
     return
   if issue <= 5
     frame = stack[depth - 1]
@@ -114,7 +114,7 @@ private fn tail(src, start, edit work out:mutbytes, at) -> next
   size = src.len
   width = size - start
   if width <= 80
-    quote(src[start,width], ..) ?
+    quote src[start,width] .. ?
     return
   byte_copy(src[start,40], work[0,40], copied)?
   guard copied == 40
@@ -124,7 +124,7 @@ private fn tail(src, start, edit work out:mutbytes, at) -> next
   final = size - 40
   byte_copy(src[final,40], work[43,40], copied)?
   guard copied == 40
-  quote(work[0,83], ..) ?
+  quote work[0,83] .. ?
 
 # Return a complete ordinary REST JSON error entity, including the final LF.
 # A valid document, unsupported token error, or short output returns err.
@@ -134,10 +134,10 @@ fn natural_json_syntax_error(src, edit work out:mutbytes) -> written
   let tail kind depth issue
   size = src.len
   guard size <= 4096
-  span_space(src, 0, first)?
+  span_space src 0 first?
   tail, kind, depth, issue = json_span_walk(src, first, edit work, 1)?
   if issue == 0
-    span_space(src, tail, start)?
+    span_space src tail start?
     guard start < size
     pos = syntax_atom(0, out, 0)?
     end = syntax_atom(2, out, pos)?

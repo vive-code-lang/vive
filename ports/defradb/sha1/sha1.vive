@@ -32,7 +32,7 @@ fn update(edit context, input:bytes)
   pos += 1
   guard pos < 92 -> next, full
   full:
-  invoke compress(context) ?
+  invoke compress context ?
   pos = 28
   goto next
   done:
@@ -50,12 +50,12 @@ fn final(edit context, digest:mutbytes)
   context[pos] = 0x80
   pos = pos + 1
   if !(pos <= 84)
-    zero(.., 92) ?
-    invoke compress(context) ?
+    zero .. 92 ?
+    invoke compress context ?
     pos = 28
-  zero(.., 84) ?
+  zero .. 84 ?
   context.u64be[84] = count << 3
-  invoke compress(context) ?
+  invoke compress context ?
   pos = 0
   while pos < 20
     value = context.u32be[pos]

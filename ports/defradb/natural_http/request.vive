@@ -15,7 +15,7 @@ arithmetic wrapping
 namespace http
 
 private fn exact(text expected:bytes) -> same
-  bytes.equal(same, text, expected)
+  bytes.equal same text expected
 
 # Return the first byte of the body, or zero while the header is incomplete.
 private fn head_end(wire) -> end
@@ -90,13 +90,13 @@ private fn route(line collection, stock) -> method action id_at id_len show_dele
   name_start:
   name, width = sdl_name(line, pos)?
   guard name == pos
-  byte_equal(line[pos,width], collection, match)?
+  byte_equal line[pos,width] collection match?
   end = pos + width
   if metadata == 1
     selector_size = width
-    select.eq(code, match, 1, 6, 7)
+    select.eq code match 1 6 7
     goto no_id
-  select.eq(code, match, 1, op, 5)
+  select.eq code match 1 op 5
   guard op == 1 else with_id
   no_id:
   width = id = 0
@@ -210,7 +210,7 @@ private fn host(host:bytes)
   if pos != size
     guard host[pos] == 58
     pos += 1
-    ascii_uint_exact(host, pos, 65535, next, port)?
+    ascii_uint_exact host pos 65535 next port?
     guard next == size
 
 # Parse framing fields once the entire head is available. This profile
@@ -222,7 +222,7 @@ private fn body_length(header:bytes, start method) -> length
   lf = byte_find(header, at, 10)?
   width = (lf - 1) - at
   if width != 0
-    field(header[at,width], kind, val, count)?
+    field header[at,width] kind val count?
     if kind == 1
       guard host == 0
       pos = at + val
@@ -232,7 +232,7 @@ private fn body_length(header:bytes, start method) -> length
     if kind == 2
       guard has_length == 0
       pos = at + val
-      ascii_uint_exact(header[pos,count], 0, 4096, next, n)?
+      ascii_uint_exact header[pos,count] 0 4096 next n?
       guard next == count
       body, has_length = n, 1
       drop next, n
@@ -261,9 +261,9 @@ private fn decode(wire collection, stock) -> method id_at id_len body_at body_le
   guard head != 0 else pending
   lf = byte_find(wire, 0, 10)?
   cr = lf - 1
-  route(wire[0,cr], .., op, action, id, ids, visible, selector, width) ?
+  route wire[0,cr] .. op action id ids visible selector width ?
   start = lf + 1
-  body_length(wire[0,head], start, op, body)?
+  body_length wire[0,head] start op body?
   end = head + body
   guard size >= end else pending
   guard size == end
@@ -274,12 +274,12 @@ private fn decode(wire collection, stock) -> method id_at id_len body_at body_le
 namespace natural_http
 
 fn request(wire collection) -> method id_at id_len body_at body_len
-  http_decode(wire, collection, 0, .., visible, selector, width) ?
+  http_decode wire collection 0 .. visible selector width ?
 
 # This entry also accepts the stock Go client's v1 name lookup and point
 # requests. Visibility belongs to the point GET, including an update pre-read.
 fn stock_request(wire collection) -> method id_at id_len body_at body_len show_deleted selector_at selector_len
-  http_decode(wire, collection, 1, ..) ?
+  http_decode wire collection 1 .. ?
 
 namespace http
 
@@ -311,10 +311,10 @@ private fn query_octet(text, at) -> next value
     return
   pos = at + 1
   ch = text[pos]
-  hex(ch, high)?
+  hex ch high?
   pos += 1
   ch = text[pos]
-  hex(ch, low)?
+  hex ch low?
   high <<= 4
   value = high | low
   next = pos + 1
@@ -393,38 +393,38 @@ private fn catalog_options(line, start tail) -> code selector count inactive ver
   at = start + 1
   while at < tail
     width = tail - at
-    byte_find(line[at,width], 0, 38, pair)?
+    byte_find line[at,width] 0 38 pair?
     end = at + pair
-    byte_find(line[at,pair], 0, 61, key)?
+    byte_find line[at,pair] 0 61 key?
     value_at = at + key
     if value_at < end
       value_at += 1
     value_size = end - value_at
     http_query_valid(line[at,key]) else skip_pair
     http_query_valid(line[value_at,value_size]) else skip_pair
-    catalog_word(line[at,key], 0, 4, same)?
+    catalog_word line[at,key] 0 4 same?
     if same == 1
       guard found == 0 else advance
       found, length = value_at, value_size
       goto advance
     drop(same)
-    catalog_word(line[at,key], 4, 12, same)?
+    catalog_word line[at,key] 4 12 same?
     if same == 1
       guard have_flag == 0 else advance
-      catalog_bool(line[value_at,value_size], flag) else bad_bool
+      catalog_bool line[value_at,value_size] flag else bad_bool
       include, have_flag = flag, 1
       drop(flag)
       goto advance
       bad_bool:
       return 32, value_at, value_size, 0, 0, 0, 0, 0
     drop(same)
-    catalog_word(line[at,key], 16, 10, same)?
+    catalog_word line[at,key] 16 10 same?
     if same == 1
       guard version == 0 else advance
       version, version_size = value_at, value_size
       goto advance
     drop(same)
-    catalog_word(line[at,key], 26, 13, same)?
+    catalog_word line[at,key] 26 13 same?
     guard same == 1, collection == 0 else advance
     collection, collection_size = value_at, value_size
     advance:
@@ -494,7 +494,7 @@ private fn registry_route(line) -> method action id_at id_len show_deleted selec
     pos += 1
     name, width = sdl_name(line, pos)?
     guard name == pos
-    route(line, line[name,width], 1, ..) ?
+    route line line[name,width] 1 .. ?
     collection_at, collection_len = name, width
     return
   count = selector = 0
@@ -523,9 +523,9 @@ fn natural_http_dynamic_request(wire) -> method id_at id_len body_at body_len sh
   guard head != 0 else pending
   lf = byte_find(wire, 0, 10)?
   cr = lf - 1
-  http_registry_route(wire[0,cr], op, action, id, ids, visible, selector, width, name, name_len)?
+  http_registry_route wire[0,cr] op action id ids visible selector width name name_len?
   start = lf + 1
-  http_body_length(wire[0,head], start, op, body)?
+  http_body_length wire[0,head] start op body?
   end = head + body
   guard size >= end else pending
   guard size == end

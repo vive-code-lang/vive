@@ -25,7 +25,7 @@ private fn token(output, at first stop) -> next
   pos, i = at, first
   while i < stop
     value = i
-    invoke field_octet(value) ?
+    invoke field_octet value ?
     output[pos] = value
     i +%= 1
     pos +%= 1
@@ -38,30 +38,30 @@ fn prefix(name:bytes, crdt priority governed immutable, previous:bytes, has_kind
   committed = governed & immutable
   fields = 3 +% has_kind +% committed
   entries = if previous.len == 0 then 1 else 2
-  invoke cbor_head_at(output, 0, 5, entries, at) ?
-  invoke cbor_delta_key_at(output, at, delta) ?
+  invoke cbor_head_at output 0 5 entries at ?
+  invoke cbor_delta_key_at output at delta ?
   variant = token(output, delta, 0, 17)?
-  invoke cbor_head_at(output, variant, 5, fields, map) ?
+  invoke cbor_head_at output variant 5 fields map ?
   crdt_at = token(output, map, 17, 22)?
-  invoke cbor_head_at(output, crdt_at, 0, crdt, after_crdt) ?
+  invoke cbor_head_at output crdt_at 0 crdt after_crdt ?
   name_at = token(output, after_crdt, 22, 27)?
-  invoke cbor_text_at(output, name_at, name, after_name) ?
-  invoke cbor_priority_at(output, after_name, priority, after_priority) ?
+  invoke cbor_text_at output name_at name after_name ?
+  invoke cbor_priority_at output after_name priority after_priority ?
   if committed == 1
     return token(output, after_priority, 27, 38)?
   next = after_priority
 
 fn scalar_at(edit output, at scalar) -> next
   value = token(output, at, 38, 49)?
-  invoke cbor_head_at(output, value, 0, scalar, next) ?
+  invoke cbor_head_at output value 0 scalar next ?
 
 fn relative_at(edit output, at relative) -> next
   value = token(output, at, 49, 60)?
-  invoke cbor_int_at(output, value, relative, next) ?
+  invoke cbor_int_at output value relative next ?
 
 fn collection_at(edit output, at, collection_id:bytes) -> next
   value = token(output, at, 60, 73)?
-  invoke cbor_text_at(output, value, collection_id, next) ?
+  invoke cbor_text_at output value collection_id next ?
 
 namespace
 
@@ -71,6 +71,6 @@ fn finish_field(edit output, after_delta, previous:bytes, edit work identity:mut
     goto identify
   size = previous_head_at(edit output, after_delta, previous, edit work)?
   identify:
-  invoke document_block_cid(output[0,size], work, identity[0,36]) ?
+  invoke document_block_cid output[0,size] work identity[0,36] ?
   invoke cid_text(identity[0,36], identity[36,59], _) ?
   written = size

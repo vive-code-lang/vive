@@ -46,10 +46,10 @@ private fn merge(edit work:mutbytes, source target first middle stop)
 # the two index vectors alternate as the source and target of each pass.
 fn cid_order(frames:bytes, edit work:mutbytes) -> count index_at
   size = frames.len
-  divmod(n, rem, size, 36) ?
+  divmod n rem size 36 ?
   guard rem == 0
   cap = work.len
-  divmod(available, rem, cap, 75) ?
+  divmod available rem cap 75 ?
   guard n <= available
   at = 0
   while at < size
@@ -59,7 +59,7 @@ fn cid_order(frames:bytes, edit work:mutbytes) -> count index_at
   target = n * 67
   index, i, at, text_at = source, 0, 0, 0
   while i < n
-    cid_text(frames[at,36], work[text_at,59], _)?
+    cid_text frames[at,36] work[text_at,59] _?
     work.u64le[index] = i
     at += 36
     text_at += 59

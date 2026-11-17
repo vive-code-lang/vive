@@ -13,7 +13,7 @@ fn graphql_int32_literal(src:bytes, start, edit scratch:mutbytes) -> next bound 
   let first width integral used magnitude overflow
   ch = src[start]
   if ch == 34
-    invoke json_string(src, start, scratch, end, width) ?
+    invoke json_string src start scratch end width ?
     kind = 80
     goto invalid
   guard ch != 45 else number
@@ -26,7 +26,7 @@ fn graphql_int32_literal(src:bytes, start, edit scratch:mutbytes) -> next bound 
   kind = 0
   goto invalid
   number:
-  invoke span_number(src, start, end, integral) ?
+  invoke span_number src start end integral ?
   # Leading-zero forms cannot be split into two adjacent number tokens.
   if try bytes.load(ch, src, end)
     guard 10 <= ch - 48
@@ -51,14 +51,14 @@ fn graphql_int32_literal(src:bytes, start, edit scratch:mutbytes) -> next bound 
 # scalar parser, Go string quoting and GraphQL separators during preflight.
 private fn window_list(src:bytes, start, edit work out:mutbytes, print) -> next written
   let at after value kind added
-  invoke sdl_punct(src, start, 91, pos) ?
+  invoke sdl_punct src start 91 pos ?
   used = 0
   if print != 0
     out[0] = 91
     used = 1
   first = 1
   scan:
-  invoke sdl_skip(src, pos, at) ?
+  invoke sdl_skip src pos at ?
   if src[at] != 93
     after, value, kind = graphql_int32_literal(src, at, edit work)?
     guard print != 0 else advance
@@ -66,8 +66,8 @@ private fn window_list(src:bytes, start, edit work out:mutbytes, print) -> next 
       write out[edit used] u16be(0x2c20)
     if kind == 80
       drop(after)
-      invoke json_string(src, at, work, after, width) ?
-      syntax_quote(work[0,width], out, used, added)?
+      invoke json_string src at work after width ?
+      syntax_quote work[0,width] out used added?
       drop(width)
       used = added
       drop(added)
@@ -77,7 +77,7 @@ private fn window_list(src:bytes, start, edit work out:mutbytes, print) -> next 
       write out[edit used] u64be(0x5c75303033636e69) u32be(0x6c5c7530) u16be(0x3033) u8(101)
       goto advance
     width = after - at
-    invoke byte_copy(src[at,width], out[used,width], added) ?
+    invoke byte_copy src[at,width] out[used,width] added ?
     drop(width)
     used += added
     drop(added)
@@ -91,25 +91,25 @@ private fn window_list(src:bytes, start, edit work out:mutbytes, print) -> next 
   written = used
 
 fn point_window_list(literal:bytes, edit work out:mutbytes) -> written
-  window_list(literal, 0, .., 1, next, used) ?
+  window_list literal 0 .. 1 next used ?
   guard next == literal.len
   written = used
 
 # Event = argument, type/duplicate flags, source ordinal, u16 literal size, bytes.
 fn row_window_argument(src:bytes, colon argument ordinal duplicate, edit out:mutbytes, events) -> next bound end
   let start after kind copied
-  invoke sdl_skip(src, colon, start) ?
+  invoke sdl_skip src colon start ?
   cap = out.len
   first = events + 6
   guard first <= cap
   room = cap - first
   if src[start] == 91
     # The nonprinting path only needs scratch for decoding a string element.
-    window_list(.., out[first,room], out[0,0], 0, after, copied) ?
+    window_list .. out[first,room] out[0,0] 0 after copied ?
     drop(copied)
     value, mode = 0, 3
     goto source
-  graphql_int32_literal(.., out[first,room], after, value, kind) ?
+  graphql_int32_literal .. out[first,room] after value kind ?
   if kind != 4
     guard kind == 0 else invalid
     value = 0
@@ -118,13 +118,13 @@ fn row_window_argument(src:bytes, colon argument ordinal duplicate, edit out:mut
   invalid:
   if kind == 80
     drop(after)
-    invoke json_string(src, start, out[first,room], after, width) ?
+    invoke json_string src start out[first,room] after width ?
     mode = 2
     goto invalid_bound
   mode = 1
   source:
   width = after - start
-  invoke byte_copy(src[start,width], out[first,width], copied) ?
+  invoke byte_copy src[start,width] out[first,width] copied ?
   invalid_bound:
   value = 0
   event:

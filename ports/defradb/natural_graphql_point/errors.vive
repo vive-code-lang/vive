@@ -61,13 +61,13 @@ namespace point
 
 private fn literal(part, out, at) -> next
   first = part
-  invoke point_message_offsets(first) ?
+  invoke point_message_offsets first ?
   stop = part + 1
-  invoke point_message_offsets(stop) ?
+  invoke point_message_offsets stop ?
   pos = at
   while first < stop
     ch = first
-    invoke point_message_bytes(ch) ?
+    invoke point_message_bytes ch ?
     out[pos] = ch
     first += 1
     pos += 1
@@ -79,7 +79,7 @@ private fn name(name:bytes, quoted, edit out, at) -> next
   if quoted != 0
     out[pos] = 34
     pos += 1
-  byte_copy(name, out[pos,n], copied)?
+  byte_copy name out[pos,n] copied?
   pos += copied
   if quoted != 0
     out[pos] = 34
@@ -116,7 +116,7 @@ private fn distance(field candidate:bytes, row:mutbytes) -> distance
   read candidate[edit j] u8(candidate_byte)
   slot = j * 8
   above = row.u64le[slot]
-  select.eq(change, field_byte, candidate_byte, 0, 1)
+  select.eq change field_byte candidate_byte 0 1
   cell = diagonal + change
   next = left + 1
   guard next < cell else delete
@@ -158,9 +158,9 @@ private fn suggestions(field names:bytes, edit work) -> count
     threshold = n >> 1
     gap = n -% width
     threshold_ready:
-    select.eq(threshold, threshold, 0, 1, threshold)
+    select.eq threshold threshold 0 1 threshold
     if threshold >= gap
-      distance(field, names[start,width], work[192,room], distance)?
+      distance field names[start,width] work[192,room] distance?
       guard threshold >= distance else discard
       guard used < 12
       here = used *% 16
@@ -221,7 +221,7 @@ fn unknown(field parent names:bytes, edit work out) -> written
         drop(after)
       name_at = work.u64le[i * 16]
       read names[edit name_at] u16le(width)
-      name(names[name_at,width], 1, work, pos, after)?
+      name names[name_at,width] 1 work pos after?
       pos = after
       drop(after)
       i += 1
@@ -229,7 +229,7 @@ fn unknown(field parent names:bytes, edit work out) -> written
     after = literal(7, work, pos)?
     pos = after
   raw_size = pos - 192
-  message_object(work[192,raw_size], ..) ?
+  message_object work[192,raw_size] .. ?
 
 # The host has already found a shared response key with different source fields
 # or differing arguments on the same source field.
@@ -254,7 +254,7 @@ fn conflict(alias left right:bytes, edit work out) -> written
   finish:
   drop(pos)
   pos = literal(13, work, after)?
-  message_object(work[0,pos], ..) ?
+  message_object work[0,pos] .. ?
 
 # Argument 1 selects limit and 2 selects offset. A string token is decoded;
 # syntax_quote supplies the GraphQL printer's Go quotes inside the JSON message.
@@ -265,14 +265,14 @@ fn int_error(literal:bytes, argument kind, edit work out) -> written
     pos = literal(18, work, 0)?
     after = literal(name, work, pos)?
     size = literal(19, work, after)?
-    message_object(work[0,size], ..) ?
+    message_object work[0,size] .. ?
     return
   if kind == 1
     width = syntax_quote(literal, edit work, 0)?
     goto message
   guard kind == 0
   size = literal.len
-  byte_copy(literal, work[0,size], width)?
+  byte_copy literal work[0,size] width?
   message:
   pos = literal(14, out, 0)?
   after = literal(name, out, pos)?

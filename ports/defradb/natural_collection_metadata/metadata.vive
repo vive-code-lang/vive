@@ -15,7 +15,7 @@ namespace metadata
 private fn copy(text:bytes, edit out, at) -> next
   let copied
   size = text.len
-  invoke byte_copy(text, out[at,size], copied) ?
+  invoke byte_copy text out[at,size] copied ?
   next = at + copied
 
 # Each checked definition record is u16be body size, CID36, then its body.
@@ -33,32 +33,32 @@ private fn field_id(records, ordinal, edit out, at) -> next
 # Ordinal zero is the implicit ID. User ordinals follow SDL declaration order.
 private fn field(layout records, ordinal, edit out, at) -> next
   let name_at name_len tag
-  literal(4, .., pos) ?
+  literal 4 .. pos ?
   after = field_id(records, ordinal, edit out, pos)?
   drop(pos)
-  literal(5, out, after, pos)?
+  literal 5 out after pos?
   drop(after)
   if ordinal == 0
-    literal(6, out, pos, after)?
+    literal 6 out pos after?
     goto finish
   slot = ordinal - 1
-  invoke natural_mapping_field(layout, slot, tag, name_at, name_len) ?
-  copy(layout[name_at,name_len], out, pos, after)?
+  invoke natural_mapping_field layout slot tag name_at name_len ?
+  copy layout[name_at,name_len] out pos after?
   drop(pos)
-  select.eq(kind, tag, 2, 12, 8)
-  select.eq(kind, tag, 1, 7, kind)
+  select.eq kind tag 2 12 8
+  select.eq kind tag 1 7 kind
   pos = literal(kind, out, after)?
   after = pos
   finish:
-  literal(9, out, after, next)?
+  literal 9 out after next?
 
 private fn user_order(layout) -> first second
   let p0 p1 n0 n1 order
-  invoke natural_mapping_field(layout, 0, _, p0, n0) ?
-  invoke natural_mapping_field(layout, 1, _, p1, n1) ?
-  invoke byte_compare(layout[p0,n0], layout[p1,n1], order) ?
-  select.eq(first, order, 2, 2, 1)
-  select.eq(second, order, 2, 1, 2)
+  invoke natural_mapping_field layout 0 _ p0 n0 ?
+  invoke natural_mapping_field layout 1 _ p1 n1 ?
+  invoke byte_compare layout[p0,n0] layout[p1,n1] order ?
+  select.eq first order 2 2 1
+  select.eq second order 2 1 2
 
 private fn users(layout records, edit out, at) -> next
   let first second
@@ -66,7 +66,7 @@ private fn users(layout records, edit out, at) -> next
   out[at] = 44
   pos = at + 1
   if count == 1
-    field(.., 1, out, pos, next) ?
+    field .. 1 out pos next ?
     return
   first, second = user_order(layout)?
   after = field(layout, records, first, edit out, pos)?
@@ -75,20 +75,20 @@ private fn users(layout records, edit out, at) -> next
   next = field(layout, records, second, edit out, pos)?
 
 private fn collection(name layout records:bytes, edit out) -> written
-  literal(0, out, 0, pos)?
+  literal 0 out 0 pos?
   after = copy(name, edit out, pos)?
   static for index in [1, 2]
     drop(pos)
-    literal(index, out, after, pos)?
+    literal index out after pos?
     drop(after)
-    copy(layout[1,59], out, pos, after)?
+    copy layout[1,59] out pos after?
   drop(pos)
-  literal(3, out, after, pos)?
+  literal 3 out after pos?
   drop(after)
-  field(.., 0, out, pos, after) ?
+  field .. 0 out pos after ?
   drop(pos)
   pos = users(layout, records, edit out, after)?
-  literal(10, out, pos, written)?
+  literal 10 out pos written?
 
 # has_name distinguishes a missing selector from the present empty name.
 namespace
@@ -96,17 +96,17 @@ namespace
 fn natural_collection_metadata(sdl selector:bytes, has_name, edit out work:mutbytes) -> status written
   let bound record_len keyword width name_at name_len equal
   guard has_name <= 1
-  natural_schema_binding(sdl, work[0,129], work[129,1024], work[1153,465], bound, record_len)?
-  invoke sdl_name(sdl, 0, keyword, width) ?
+  natural_schema_binding sdl work[0,129] work[129,1024] work[1153,465] bound record_len?
+  invoke sdl_name sdl 0 keyword width ?
   at = keyword + width
-  invoke sdl_name(sdl, at, name_at, name_len) ?
+  invoke sdl_name sdl at name_at name_len ?
   guard has_name != 0 else selected
-  invoke byte_equal(sdl[name_at,name_len], selector, equal) ?
+  invoke byte_equal sdl[name_at,name_len] selector equal ?
   guard equal != 1 else selected
-  metadata_literal(11, out, 0, written)?
+  metadata_literal 11 out 0 written?
   status = 200
   return
   selected:
   layout_len = bound - 3
-  metadata_collection(sdl[name_at,name_len], work[3,layout_len], work[129,record_len], ..) ?
+  metadata_collection sdl[name_at,name_len] work[3,layout_len] work[129,record_len] .. ?
   status = 200

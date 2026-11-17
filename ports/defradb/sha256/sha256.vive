@@ -28,7 +28,7 @@ fn update(edit context, input:bytes)
   aligned:
   full_bytes = size - at & 0xffffffffffffffc0
   guard full_bytes != 0 else next
-  try_blocks(context, input[at,full_bytes]) else next
+  try_blocks context input[at,full_bytes] else next
   at += full_bytes
   next:
   guard at < size else done
@@ -71,4 +71,4 @@ fn final(edit context digest:mutbytes)
   guard 32 <= digest.len
   pad(edit context)?
   compress(edit context)?
-  copy_digest(context, digest)?
+  copy_digest context digest?

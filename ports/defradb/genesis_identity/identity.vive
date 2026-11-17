@@ -20,8 +20,8 @@ private fn docid_text(uuid:bytes, text:mutbytes)
     value = uuid[i]
     high = value >> 4
     low = value & 15
-    invoke hex_digit(high) ?
-    invoke hex_digit(low) ?
+    invoke hex_digit high ?
+    invoke hex_digit low ?
     static for field in [high, low]
       write text[edit at] u8(field)
     i +%= 1
@@ -31,8 +31,8 @@ fn genesis_identity(block:bytes, edit work output:mutbytes)
   let frame_len:word
   guard 136 <= work.len
   guard 151 <= output.len
-  invoke block_sha256(block, work[0,104], work[104,32]) ?
-  encode(1, 0x71, 0x12, work[104,32], output[0,36], frame_len)?
+  invoke block_sha256 block work[0,104] work[104,32] ?
+  encode 1 0x71 0x12 work[104,32] output[0,36] frame_len?
   cid_text(output[0,36], output[36,59], _)?
   # The SHA-256 digest is no longer needed. Use its space for the Defra namespace.
   write work[104] u64be(0xc94acbfadd5340d0, 0x97f329ce16c333fc)

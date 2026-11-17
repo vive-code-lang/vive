@@ -9,8 +9,8 @@ fn natural_json_batch_members(src:bytes, edit scratch:mutbytes, spans:mutbytes) 
   let end kind:word
   size = src.len
   guard size <= 4096
-  span_space(src, 0, pos)?
-  bytes.load(ch, src, pos) else other
+  span_space src 0 pos?
+  bytes.load ch src pos else other
   guard ch != 91 else open
   other:
   return 0, 0
@@ -18,7 +18,7 @@ fn natural_json_batch_members(src:bytes, edit scratch:mutbytes, spans:mutbytes) 
   used = members = 0
   at = pos + 1
   drop(pos)
-  span_space(.., pos) ?
+  span_space .. pos ?
   guard src[pos] != 93 else close
   member:
   end, kind = json_value_span(src, pos, edit scratch)?
@@ -30,18 +30,18 @@ fn natural_json_batch_members(src:bytes, edit scratch:mutbytes, spans:mutbytes) 
   used += 1
   members += 1
   drop(pos)
-  span_space(src, end, pos)?
+  span_space src end pos?
   drop(end)
   ch = src[pos]
   guard ch != 93 else close
   guard ch == 44
   at = pos + 1
   drop(pos)
-  span_space(.., pos) ?
+  span_space .. pos ?
   goto member
   close:
   at = pos + 1
   drop(pos)
-  span_space(.., pos) ?
+  span_space .. pos ?
   guard pos == size
   return 1, members

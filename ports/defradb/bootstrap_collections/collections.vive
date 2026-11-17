@@ -8,33 +8,33 @@ places registry:Registry
 
 fn registry_create() -> registry
   let tables:slots<Table>
-  slots.init(tables, 2) ?
-  pack(registry, tables)
+  slots.init tables 2 ?
+  pack registry tables
 
 fn collection_create(edit registry, edit selector)
   let tables:slots<Table>, table:Table
-  unpack(registry, tables)
+  unpack registry tables
   guard selector < tables.capacity else refused
-  slots.has(tables, selector) -> refused, vacant
+  slots.has tables selector -> refused, vacant
   vacant:
-  table_create(table) else refused
-  slots.put(tables, selector, table) else invalid
-  pack(registry, tables)
+  table_create table else refused
+  slots.put tables selector table else invalid
+  pack registry tables
   return
   refused:
-  pack(registry, tables)
+  pack registry tables
   fail
   invalid:
   fault()
 
 private fn take_collection(take registry, edit selector) -> tables:slots<Table>, table:Table ! registry
   with move registry as ..
-    slots.take(tables, selector, table) ?
+    slots.take tables selector table ?
 
 private fn finish_change(take tables:slots<Table>, edit selector, take table:Table, changed) -> registry ! registry
   # The slot came from take_collection. Restore it even if the row operation refused.
   if try slots.put(tables, selector, table)
-    pack(registry, tables)
+    pack registry tables
     if changed == 1
       return
     fail
@@ -44,7 +44,7 @@ signature collection_signature(edit registry, edit selector handle, edit input:o
 static for (kind, variant) in [(insert, inserted), (update, changed)]
   fn collection_{kind}: collection_signature
     let tables:slots<Table>, table:Table
-    take_collection(registry, selector, tables, table)?
+    take_collection registry selector tables table?
     invoke table_{kind}(table, handle, input) -> accepted, refused
     accepted:
     variant = 1
@@ -52,16 +52,16 @@ static for (kind, variant) in [(insert, inserted), (update, changed)]
     refused:
     variant = 0
     restore:
-    finish_change(tables, selector, table, variant, registry)?
+    finish_change tables selector table variant registry?
 
 fn collection_delete(edit registry, edit selector handle)
   let tables:slots<Table>, table:Table
-  take_collection(..) ?
+  take_collection .. ?
   if try table_delete(..)
     changed = 1
   else
     changed = 0
-  finish_change(..) ?
+  finish_change .. ?
 
 fn collection_get(edit registry:ref<Registry>, selector handle field) -> value
   let table:ref<Table>

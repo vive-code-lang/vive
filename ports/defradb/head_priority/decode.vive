@@ -2,7 +2,7 @@
 fn head_priority(input:bytes) -> value:word ! value
   chunk = octet = shift = i = value = 0
   next:
-  bytes.load(octet, input, i) else done
+  bytes.load octet input i else done
   if i < 10
     value +%= (octet & 127) <<% shift
     guard octet >= 128 else done

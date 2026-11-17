@@ -35,7 +35,7 @@ arithmetic wrapping
 
 private fn boolean(src, at) -> next value
   let first size
-  invoke graphql_name(src, at, first, size) ?
+  invoke graphql_name src at first size ?
   word = src.u32be[first]
   if size == 4
     guard word == 0x74727565
@@ -50,7 +50,7 @@ private fn boolean(src, at) -> next value
 # A zero window needs no bytes. Argument diagnostics precede the field records.
 private fn arguments(src, at, edit out, first) -> next flags field_at
   let pos key kind colon updated
-  invoke sdl_skip(src, at, current) ?
+  invoke sdl_skip src at current ?
   ch = src[current]
   cap = out.len
   event_start = first + 18
@@ -61,36 +61,36 @@ private fn arguments(src, at, edit out, first) -> next flags field_at
   guard ch == 40
   current += 1
   scan:
-  invoke sdl_skip(src, current, pos) ?
+  invoke sdl_skip src current pos ?
   if src[pos] != 41
-    invoke graphql_name(src, pos, key, width) ?
+    invoke graphql_name src pos key width ?
     argument(src[key,width], kind)?
     duplicate = seen & kind
     seen |= kind
     end = key + width
-    invoke sdl_punct(src, end, 58, colon) ?
+    invoke sdl_punct src end 58 colon ?
     if 4 > kind
       guard duplicate == 0
       if kind == 1
         room = cap - events
-        invoke graphql_document_id(src, colon, out[events,room], after, value) else null
-        invoke byte_move(out, events, 0, 40) ?
+        invoke graphql_document_id src colon out[events,room] after value else null
+        invoke byte_move out events 0 40 ?
         selected |= value
         goto more
         null:
-        invoke graphql_name(src, colon, after, value) ?
+        invoke graphql_name src colon after value ?
         guard value == 4
         value = src.u32be[after]
         guard value == 0x6e756c6c # null
         after += 4
-        invoke byte_fill(out, 0, 40, 0) ?
+        invoke byte_fill out 0 40 0 ?
         selected |= 8
         goto more
       after, value = boolean(src, colon)?
       value <<= 1
       selected |= value
       goto more
-    select.eq(tag, kind, 4, 1, 2)
+    select.eq tag kind 4 1 2
     after, value, updated = row_window_argument(src, colon, tag, ordinal, duplicate, edit out, events)?
     events = updated
     drop(updated)
@@ -107,7 +107,7 @@ private fn arguments(src, at, edit out, first) -> next flags field_at
   current = pos + 1
   guard seen & 1 != 1 else ready
   collection:
-  invoke byte_fill(out, 0, 40, 0) ?
+  invoke byte_fill out 0 40 0 ?
   selected |= 8
   ready:
   guard offset | limit == 0, events == event_start else window_data
@@ -134,7 +134,7 @@ private fn insert(key field:bytes, ordinal, edit out, first end) -> next
   guard pos < end else insert
   at = pos + 2
   read out[edit at] u16le(count)
-  invoke byte_compare(key, out[at,count], order) ?
+  invoke byte_compare key out[at,count] order ?
   guard order != 0 else insert
   at += count
   read out[edit at] u16le(count)
@@ -142,22 +142,22 @@ private fn insert(key field:bytes, ordinal, edit out, first end) -> next
   drop(order)
   goto scan
   insert:
-  invoke graphql_open_gap(out, pos, end, extent) ?
+  invoke graphql_open_gap out pos end extent ?
   out.u16le[pos] = ordinal
   at = pos + 2
-  invoke graphql_put_name(key, out, at, after_key) ?
-  invoke graphql_put_name(field, out, after_key, _) ?
+  invoke graphql_put_name key out at after_key ?
+  invoke graphql_put_name field out after_key _ ?
   next = end + extent
 
 private fn fields(src, at, edit out, first) -> next written
   let pos key width field size after end
   current, used, ordinal = at, first, 0
   scan:
-  invoke sdl_skip(src, current, pos) ?
+  invoke sdl_skip src current pos ?
   guard src[pos] != 125 else done
   field:
-  invoke graphql_selection(src, pos, key, width, field, size, after) ?
-  insert(src[key,width], src[field,size], .., used, end) ?
+  invoke graphql_selection src pos key width field size after ?
+  insert src[key,width] src[field,size] .. used end ?
   current, used = after, end
   ordinal += 1
   drop pos, key, width, field, size, after, end
@@ -169,22 +169,22 @@ private fn fields(src, at, edit out, first) -> next written
 
 private fn root(src, key width name size at, edit out) -> next written flags
   let paren selected open name_at first fields
-  invoke graphql_put_name(src[key,width], out, 40, name_at) ?
-  invoke graphql_put_name(src[name,size], out, name_at, first) ?
+  invoke graphql_put_name src[key,width] out 40 name_at ?
+  invoke graphql_put_name src[name,size] out name_at first ?
   paren, selected, fields = arguments(src, at, edit out, first)?
-  invoke sdl_punct(src, paren, 123, open) ?
+  invoke sdl_punct src paren 123 open ?
   next, written = fields(src, open, edit out, fields)?
   flags = selected
 
 private fn graphql(src, selector_width, edit out) -> written
   let open key width field size after following used flags
-  invoke graphql_operation(src, out[0,selector_width], open) ?
-  invoke graphql_selection(src, open, key, width, field, size, after) ?
+  invoke graphql_operation src out[0,selector_width] open ?
+  invoke graphql_selection src open key width field size after ?
   capacity = out.len
   guard 0 < capacity
   room = capacity - 1
-  root(.., field, size, after, out[1,room], following, used, flags) ?
-  invoke graphql_operation_end(src, following) ?
+  root .. field size after out[1,room] following used flags ?
+  invoke graphql_operation_end src following ?
   out[0] = flags
   written = used + 1
 
@@ -197,7 +197,7 @@ fn natural_graphql_point_request(json:bytes, edit work plan:mutbytes) -> written
   guard n <= work.len
   required = (n << 2) + 160
   guard required <= plan.len
-  invoke graphql_request_query(json, work, plan, width, selector_width, parsed) ?
+  invoke graphql_request_query json work plan width selector_width parsed ?
   if parsed != 0
     return 0, parsed
   if try point_graphql(work[0,width], selector_width, plan, result)

@@ -35,7 +35,7 @@ fn read_head(input, at) -> major argument next
   value = input.u64be[pos]
   width = 8
   shortest_head:
-  cbor_head_size(value, shortest)?
+  cbor_head_size value shortest?
   pos +%= width
   guard pos -% at == shortest
   finish:
@@ -95,7 +95,7 @@ fn map_value(input, at, key:bytes) -> result limit
   guard 0 < count
   major, size, start = read_head(input, pos)?
   guard major == 3
-  byte_compare(input[start,size], key, order)?
+  byte_compare input[start,size] key order?
   pos = start + size
   if order != 1
     nextpos = item_end(input, pos)?
@@ -139,6 +139,6 @@ fn link_frame(input, at) -> start length
   guard input[payload] == 0
   payload += 1
   size -= 1
-  decode(input[payload,size], .., digest, digest_len, consumed) ?
+  decode input[payload,size] .. digest digest_len consumed ?
   guard status == 0, consumed == size
   return payload, size

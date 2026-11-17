@@ -33,37 +33,37 @@ private fn generation_image(first:bytes, a, second:bytes, b, parent:bytes, h, ed
   m = second.len
   p = parent.len
   write image[0] u64be(a, b, h) u16be(n, m, p)
-  byte_copy(first, image[30,n], copied)?
+  byte_copy first image[30,n] copied?
   drop(copied)
   at = 30 + n
-  byte_copy(second, image[at,m], copied)?
+  byte_copy second image[at,m] copied?
   drop(copied)
   at += m
-  byte_copy(parent, image[at,p], copied)?
+  byte_copy parent image[at,p] copied?
   size = at + p
 
 private fn generation_pack(first:bytes, a, second:bytes, b, parent:bytes, h, edit image) -> value:PackedBytes
   n = generation_image(first, a, second, b, parent, h, edit image)?
-  packed_from(image, 0, n, value)?
+  packed_from image 0 n value?
 
 namespace natural
 
 fn genesis_image(first a b parent, work:bytes, edit image) -> size
-  select.eq(first_height, a, 0, 0, 1)
-  select.eq(second_height, b, 0, 0, 1)
+  select.eq first_height a 0 0 1
+  select.eq second_height b 0 0 1
   if !first
-    generation_image(work[80,a], first_height, work[400,b], second_height, work[720,parent], 1, ..) ?
+    generation_image work[80,a] first_height work[400,b] second_height work[720,parent] 1 .. ?
     return
-  generation_image(work[400,b], second_height, work[80,a], first_height, work[720,parent], 1, ..) ?
+  generation_image work[400,b] second_height work[80,a] first_height work[720,parent] 1 .. ?
 
 fn history_new(edit body:bytes, first a b parent, work:bytes, edit image) -> history:NaturalHistory
   let width, original current previous:PackedBytes
-  genesis_image(.., width) else unavailable
-  packed_from(image, 0, width, current) else unavailable
+  genesis_image .. width else unavailable
+  packed_from image 0 width current else unavailable
   n = body.len
   if try packed_from(body, 0, n, original)
     if try packed_from(body, 0, 0, previous)
-      pack(history, ..)
+      pack history ..
       return
     drop(original)
   drop(current)
@@ -71,15 +71,15 @@ fn history_new(edit body:bytes, first a b parent, work:bytes, edit image) -> his
   fail
 
 fn history_advance(edit history:NaturalHistory, take next:PackedBytes) ! next
-  unpack(history, ..)
+  unpack history ..
   drop(previous)
-  pack(history, original, next, current)
+  pack history original next current
 
 fn creation_request(edit history:ref<NaturalHistory>, edit out:mutbytes) -> size
   let original:ref<PackedBytes>
   original = &history.original
-  packed_len(original, n) else failed
-  packed_write(original, out, 0) else failed
+  packed_len original n else failed
+  packed_write original out 0 else failed
   return n
   failed:
   fail
@@ -91,8 +91,8 @@ fn generation(edit history:ref<NaturalHistory>, generation, edit image) -> lengt
   else
     guard generation == 1
     source = &history.previous
-  packed_len(source, n) else failed
-  packed_write(source, image, 0) else failed
+  packed_len source n else failed
+  packed_write source image 0 else failed
   return n
   failed:
   fail
@@ -104,22 +104,22 @@ fn generation(edit history:ref<NaturalHistory>, generation, edit image) -> lengt
 # advanced while this field was unchanged, or the field may never have existed.
 private fn field_bytes(version name:bytes, kind bits, text:bytes, slot, old, edit data fields hash frames previous:mutbytes, widths:mutbytes)
   let h pos old_size data_size field_size
-  invoke scalar_value(kind, bits, text, data, data_size) ?
+  invoke scalar_value kind bits text data data_size ?
   h, pos, old_size = generation_at(old, slot)?
   if old_size == 0
     frame_size = 0
     goto build
-  invoke document_block_cid(old[pos,old_size], hash, previous) ?
+  invoke document_block_cid old[pos,old_size] hash previous ?
   frame_size = 36
   build:
   field_at = slot * 320
-  updated_lww(.., data[0,data_size], previous[0,frame_size], h, fields[field_at,320], hash, field_size) ?
+  updated_lww .. data[0,data_size] previous[0,frame_size] h fields[field_at,320] hash field_size ?
   frame_at = slot * 36
-  invoke document_block_cid(fields[field_at,field_size], hash, frames[frame_at,36]) ?
+  invoke document_block_cid fields[field_at,field_size] hash frames[frame_at,36] ?
   widths.u16be[slot * 2] = field_size
 private fn updated_field(edit layout command:bytes, edit length at, edit old, edit work) -> slot name namesize next ! reason:word
   let s key key_len end kind bits text width
-  entry(layout, command, length, at, s, .., key, key_len, text, width, end, reason) else refused
+  entry layout command length at s .. key key_len text width end reason else refused
   if try field_bytes(layout[1,59], layout[key,key_len], .., command[text,width], s, old, work[0,80], work[80,640], work[1104,136], work[1240,72], work[1312,36], work[1348,4])
     slot, name, namesize, next = s, key, key_len, end
     return
@@ -144,10 +144,10 @@ private fn next_field(old, slot mask, edit work) -> height width
 private fn parent(version old:bytes, count, name_a:bytes, a, name_b:bytes, b, frames:bytes, edit previous parent hash:mutbytes) -> height size
   let h p old_size n
   h, p, old_size = generation_at(old, 2)?
-  invoke document_block_cid(old[p,old_size], hash, previous) ?
+  invoke document_block_cid old[p,old_size] hash previous ?
   frame_a = a * 36
   frame_b = b * 36
-  invoke updated_links(version, previous, h, count, name_a, frames[frame_a,36], name_b, frames[frame_b,36], parent, hash, n) ?
+  invoke updated_links version previous h count name_a frames[frame_a,36] name_b frames[frame_b,36] parent hash n ?
   height = h + 1
   size = n
 
@@ -156,23 +156,23 @@ fn successor(edit layout command:bytes, edit length count, edit old, edit work i
   on fail goto unavailable
   if count == 0
     guard length == 3 else malformed
-    composite_only(layout[1,59], old, 1, ..) ?
+    composite_only layout[1,59] old 1 .. ?
     return
-  updated_field(.., 3, old, work, a, name_a, len_a, next, reason) else refused
-  shl(mask, 1, a)
+  updated_field .. 3 old work a name_a len_a next reason else refused
+  shl mask 1 a
   if count != 2
     b, name_b, len_b, end = a, name_a, len_a, next
     goto composite
-  updated_field(.., next, old, work, b, name_b, len_b, end, reason) else refused
+  updated_field .. next old work b name_b len_b end reason else refused
   if a != b
-    shl(bit, 1, b)
+    shl bit 1 b
     mask |= bit
     composite:
     guard end == length else malformed
-    parent(layout[1,59], .., layout[name_a,len_a], a, layout[name_b,len_b], b, work[1240,72], work[1312,36], work[720,384], work[1104,136], next_h, parent) ?
-    next_field(old, 0, .., ah, aw) ?
-    next_field(old, 1, .., bh, bw) ?
-    generation_pack(work[80,aw], ah, work[400,bw], bh, work[720,parent], next_h, image, generation)?
+    parent layout[1,59] .. layout[name_a,len_a] a layout[name_b,len_b] b work[1240,72] work[1312,36] work[720,384] work[1104,136] next_h parent ?
+    next_field old 0 .. ah aw ?
+    next_field old 1 .. bh bw ?
+    generation_pack work[80,aw] ah work[400,bw] bh work[720,parent] next_h image generation?
     return
   reason = 4
   fail
@@ -191,8 +191,8 @@ fn composite_only(version old:bytes, status, edit work image) -> generation:Pack
   guard h < 0xffffffffffffffff
   invoke document_block_cid(old[previous,width], work[1104,136], work[1240,36]) ?
   next = h + 1
-  invoke composite_delta_block(2, version, next, status, work[720,384], cursor) ?
-  invoke cbor_single_head_at(work[720,384], cursor, work[1240,36], size) ?
+  invoke composite_delta_block 2 version next status work[720,384] cursor ?
+  invoke cbor_single_head_at work[720,384] cursor work[1240,36] size ?
   a, ap, aw = generation_at(old, 0)?
   b, bp, bw = generation_at(old, 1)?
-  generation_pack(old[ap,aw], a, old[bp,bw], b, work[720,size], next, image, generation)?
+  generation_pack old[ap,aw] a old[bp,bw] b work[720,size] next image generation?

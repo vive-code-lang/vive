@@ -36,12 +36,12 @@ private fn int_issue(src:bytes, start end) -> code tail
     pos += 1
     goto scan
     whole:
-    json_integer(src, start, stop, value) else range
+    json_integer src start stop value else range
     fail
   width = pos - start
   if width <= 18
     return 5, width
-  invoke ascii_uint_exact(src, digits, 0xffffffffffffffff, stop, value) else range
+  invoke ascii_uint_exact src digits 0xffffffffffffffff stop value else range
   return 7, 0
   range:
   return 6, 0
@@ -53,13 +53,13 @@ private fn int_issue(src:bytes, start end) -> code tail
 # and syntax diagnostics.
 fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbytes) -> expected actual field_width
   let pos end width slot kind numeric suffix copied
-  invoke natural_mapping_valid(layout) ?
+  invoke natural_mapping_valid layout ?
   n = src.len
-  json_space(src, 0, pos)?
+  json_space src 0 pos?
   if src[pos] != 123
     end, kind = json_value_span(src, pos, edit work)?
     drop(pos)
-    json_space(src, end, pos)?
+    json_space src end pos?
     guard pos == n
     guard batch_root != 0, kind == 7 else root_error
     fail
@@ -68,12 +68,12 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   last, got, key_at, detail_len = 8, 0, 0, 0
   at = pos + 1
   drop(pos)
-  json_space(.., pos) ?
+  json_space .. pos ?
   guard src[pos] != 125 else close
   member:
   member_at = pos
   end, width = json_string(src, pos, edit work)?
-  json_field_slot(layout, work[0,width], slot, tag) -> known, unknown
+  json_field_slot layout work[0,width] slot tag -> known, unknown
   unknown:
   tag = 0
   goto colon
@@ -81,43 +81,43 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   drop(slot)
   colon:
   drop(pos)
-  json_space(src, end, pos)?
+  json_space src end pos?
   guard src[pos] == 58
   at = pos + 1
   drop(pos)
-  json_space(.., pos) ?
+  json_space .. pos ?
   drop(end)
   end, kind = json_value_span(src, pos, edit work)?
   guard tag != 0 else remember
   guard tag == 1, kind == 4 else typed
-  int_issue(src, pos, end, numeric, suffix) else delimiter
+  int_issue src pos end numeric suffix else delimiter
   last, got, key_at = numeric, suffix, pos
   detail_len = end - pos
   drop numeric, suffix
   goto delimiter
   typed:
-  json_type_matches(tag, kind) -> delimiter, remember
+  json_type_matches tag kind -> delimiter, remember
   remember:
   last, got, key_at = tag, kind, member_at
   delimiter:
   drop(pos)
-  json_space(src, end, pos)?
+  json_space src end pos?
   drop(end)
   ch = src[pos]
   guard ch != 125 else close
   guard ch == 44
   at = pos + 1
   drop pos, width, tag, kind, member_at
-  json_space(.., pos) ?
+  json_space .. pos ?
   goto member
   close:
   at = pos + 1
   drop(pos)
-  json_space(.., pos) ?
+  json_space .. pos ?
   guard pos == n, last < 8
   if last
     guard 5 <= last else reason
-    invoke byte_copy(src[key_at,detail_len], field, copied) ?
+    invoke byte_copy src[key_at,detail_len] field copied ?
     field_width = copied
     goto done
   end, field_width = json_string(src, key_at, edit field)?

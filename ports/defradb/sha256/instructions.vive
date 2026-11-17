@@ -185,7 +185,7 @@ namespace sha256
 
 private fn instruction_blocks(edit context, data:bytes)
   invoke finish_wide_vectors() either
-  invoke sha256_rounds_isa(context, data) ?
+  invoke sha256_rounds_isa context data ?
 
 fn resident(edit context)
   invoke instruction_blocks(context[0,104], context[104,0]) ?
@@ -193,4 +193,4 @@ fn resident(edit context)
 fn blocks(edit context, data:bytes)
   n = data.len
   guard 0 < n, (n & 63) == 0
-  invoke instruction_blocks(context[0,104], data) ?
+  invoke instruction_blocks context[0,104] data ?

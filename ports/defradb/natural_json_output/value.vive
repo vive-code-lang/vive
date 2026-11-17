@@ -22,7 +22,7 @@ private fn escaped_code(value, out, at) -> next
   n, digits = value, 4
   repeat
     digit = n & 15
-    invoke hex_digit(digit) ?
+    invoke hex_digit digit ?
     pos -%= 1
     out[pos] = digit
     n >>= 4
@@ -44,7 +44,7 @@ fn string_content: string_signature
   read text[edit i] u8(ch)
   if ch < 32
     short = ch
-    invoke control_escape(short) ?
+    invoke control_escape short ?
     guard short == 0 -> hex, pair
   if ch != 34
     guard ch == 92 else html
@@ -101,7 +101,7 @@ fn integer(major argument, out, at) -> next
   begin:
   pos = start
   repeat
-    divmod(quotient, digit, magnitude, 10) ?
+    divmod quotient digit magnitude 10 ?
     digit += 48
     write out[edit pos] u8(digit)
     magnitude = quotient
@@ -142,7 +142,7 @@ fn scalar_value(declared, data:bytes, edit out, at) -> next
     argument -= 20
     return boolean(argument, out, at)?
   guard major == 3, argument <= 64, (payload + argument) == width
-  string(data[payload,argument], ..) ?
+  string data[payload,argument] .. ?
   return
   integer:
   guard declared == 1

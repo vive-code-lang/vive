@@ -141,5 +141,5 @@ end
 fn sha1_compress(edit context:mutbytes)
   invoke sha1_resident(context[0,92]) -> done, portable
   portable:
-  invoke sha1_compress_portable(context) ?
+  invoke sha1_compress_portable context ?
   done:

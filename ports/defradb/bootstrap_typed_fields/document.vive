@@ -8,12 +8,12 @@ places doc:TypedDocument
 
 fn document_new(capacity) -> doc
   let fields:slots<Field>
-  slots.init(fields, capacity) ?
-  pack(doc, fields)
+  slots.init fields capacity ?
+  pack doc fields
 
 fn document_put(edit doc, edit index, take field:Field) ! field
   with edit doc as ..
-    slots.put(fields, index, field) ?
+    slots.put fields index field ?
 
 fn document_get(edit doc:ref<TypedDocument>, index) -> field:ref<Field>@doc
   fields = &doc.fields
@@ -24,7 +24,7 @@ fn document_get(edit doc:ref<TypedDocument>, index) -> field:ref<Field>@doc
 fn document_clear(edit doc, edit index)
   let old:Field
   with edit doc as ..
-    slots.take(fields, index, old) ?
+    slots.take fields index old ?
     drop(old)
 
 # Fill only the draft's omitted fields. A refused copy discards the whole draft.
@@ -32,26 +32,26 @@ namespace document
 
 fn inherit(source:ref<TypedDocument>, edit scratch:mutbytes, take draft:TypedDocument) -> draft
   let fields:ref<slots<Field>>, owned:slots<Field>, original:ref<Field>, cloned:Field, capacity, next, pos
-  ref.field(fields, source, fields)
+  ref.field fields source fields
   capacity = fields.capacity
-  unpack(draft, owned)
+  unpack draft owned
   next = 0
   scan:
   guard next < capacity else complete
-  slots.find(pos, fields, next, capacity)
+  slots.find pos fields next capacity
   guard pos < capacity else complete
-  slots.has(owned, pos) -> advance, copy_field
+  slots.has owned pos -> advance, copy_field
   copy_field:
-  slots.borrow(original, fields, pos) else discard
-  field_copy(original, scratch, cloned) else copy_failed
+  slots.borrow original fields pos else discard
+  field_copy original scratch cloned else copy_failed
   drop(original)
-  slots.put(owned, pos, cloned) else put_failed
+  slots.put owned pos cloned else put_failed
   advance:
   next = pos +% 1
   goto scan
   complete:
   drop(fields)
-  pack(draft, owned)
+  pack draft owned
   return
   copy_failed:
   drop(original)
@@ -66,5 +66,5 @@ fn inherit(source:ref<TypedDocument>, edit scratch:mutbytes, take draft:TypedDoc
 fn copy(edit source:ref<TypedDocument>, edit scratch:mutbytes) -> copy:TypedDocument
   let fields:ref<slots<Field>>
   capacity = source.fields.capacity
-  new(capacity, copy)?
-  inherit(.., copy) ?
+  new capacity copy?
+  inherit .. copy ?
