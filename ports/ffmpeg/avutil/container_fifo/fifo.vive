@@ -1,0 +1,166 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+resource ContainerReference address:word
+resource PooledContainer entry:word
+places: word
+arithmetic wrapping
+namespace cf
+
+extern c new_shell config -> queue = ff_vive_cf_new
+extern c retain queue -> ref = ff_vive_cf_retain
+extern c release ref = ff_vive_cf_release
+extern c take_owner holder -> queue = ff_vive_cf_take
+extern c new_ring queue initial flags -> ring = ff_vive_cf_new_ring
+extern c new_pool queue -> pool = ff_vive_cf_new_pool
+extern c has_ring queue -> yes = ff_vive_cf_has_ring
+extern c close_ring queue = ff_vive_cf_close_ring
+extern c close_pool queue = ff_vive_cf_close_pool
+extern c ring_read queue -> entry code = ff_vive_cf_ring_read
+extern c ring_peek queue offset -> entry code = ff_vive_cf_ring_peek
+extern c ring_write queue entry -> code = ff_vive_cf_ring_write
+extern c ring_count queue -> count = ff_vive_cf_ring_count
+extern c pop_pool queue -> entry = ff_vive_cf_pool_get
+extern c drop_entry entry = ff_vive_cf_drop_entry
+extern c container entry -> object = ff_vive_cf_object
+extern c make_object queue -> object = ff_vive_cf_object_alloc
+extern c set_object entry object = ff_vive_cf_store_object
+extern c transfer_object queue dst src flags -> status = ff_vive_cf_transfer
+extern c no_memory -> status = ff_vive_cf_nomem
+extern c frame_ref dst src -> status = ff_vive_cf_frame_ref
+extern c frame_move dst src = ff_vive_cf_frame_move
+
+fn alloc config -> queue
+  raw = new_shell(config)?
+  if raw == 0 return 0
+  let owner:ContainerReference
+  pack owner raw
+  ptr = owner.address
+  invoke new_ring ptr 1 1 ring else abandon
+  if ring == 0
+    goto abandon
+  invoke new_pool ptr pool else abandon
+  if pool == 0
+    goto abandon
+  unpack owner transferred
+  return transferred
+  abandon:
+  unpack owner held
+  release held ?
+  return 0
+
+fn free holder -> result
+  raw = take_owner(holder)?
+  if raw != 0
+    release raw ?
+  return 0
+
+# Refstruct calls this only after both the public owner and all in-flight
+# callback operations have released the queue.
+fn destroy queue -> result
+  present = has_ring(queue)?
+  if present != 0
+    again:
+    entry, code = ring_read(queue)?
+    if code < 0x8000000000000000
+      drop_entry entry ?
+      goto again
+    close_ring queue ?
+  close_pool queue ?
+  return 0
+
+fn init_entry queue entry -> status
+  obj = make_object(queue)?
+  set_object entry obj ?
+  if obj != 0 return 0
+  status = no_memory()?
+
+fn used queue -> count
+  count = ring_count(queue)?
+
+fn peek queue offset -> object status
+  entry, code = ring_peek(queue, offset)?
+  if code >= 0x8000000000000000 return 0, code
+  value = container(entry)?
+  return value, 0
+
+private fn recycle take held:PooledContainer
+  unpack held raw
+  drop_entry raw ?
+
+private fn transfer queue object flags writing -> status
+  if writing == 0
+    raw, received = ring_read(queue)?
+    if received >= 0x8000000000000000 return received
+  else
+    raw = pop_pool(queue)?
+    if raw == 0
+      status = no_memory()?
+      return
+  let held:PooledContainer
+  let completed:word
+  pack held raw
+  entry = held.entry
+  invoke container entry value else trap
+  if writing == 0
+    invoke transfer_object queue object value flags completed else trap
+  else
+    invoke transfer_object queue value object flags completed else trap
+    if completed < 0x8000000000000000
+      invoke ring_write queue entry queued else trap
+      if queued < 0x8000000000000000
+        unpack held submitted
+        return 0
+      completed = queued
+  invoke recycle held ?
+  return completed
+  trap:
+  invoke recycle held ?
+  fail
+
+fn access queue object flags writing -> status
+  # User allocation, reset or transfer callbacks can release their queue.
+  # The ring and pool must survive until the borrowed entry is back.
+  raw = retain(queue)?
+  let operation:ContainerReference
+  pack operation raw
+  active = operation.address
+  invoke transfer active object flags writing code else trap
+  unpack operation ref
+  release ref ?
+  return code
+  trap:
+  unpack operation ref
+  release ref ?
+  fail
+
+# FFmpeg's public drain requires the initial count to be available. A reset
+# callback may perform its own drain before the next iteration.
+fn range available requested -> count
+  guard requested <= available
+  return requested
+
+private fn drain_entries queue count
+  for i in 0..count
+    entry, code = ring_read(queue)?
+    if code >= 0x8000000000000000 return
+    drop_entry entry ?
+
+fn drain queue count -> result
+  raw = retain(queue)?
+  let operation:ContainerReference
+  pack operation raw
+  active = operation.address
+  invoke drain_entries active count else trap
+  unpack operation ref
+  release ref ?
+  return 0
+  trap:
+  unpack operation ref
+  release ref ?
+  fail
+
+fn frame_transfer dst src flags -> status
+  if (flags & 1) != 0
+    status = frame_ref(dst, src)?
+    return
+  frame_move dst src ?
+  return 0
