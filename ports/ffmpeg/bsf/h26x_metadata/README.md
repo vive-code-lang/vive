@@ -14,9 +14,19 @@ The public API comparison on macOS arm64 captured every packet and side-data byt
 
 The cases include malformed packets, allocation refusal and recovery, odd crop offsets, incompatible fixed-frame timing, colour and level options, display matrices, in-band parameter sets and a VVC packet missing its picture header. The checked registration objects import four Surface entry points. [Public API client](client.c) · [Comparison cases](check.py)
 
+## HEVC access-unit delimiters
+
+The filter inserts an AUD only when it sees the first slice of a picture. Its temporal ID comes from that picture. A transport packet can begin with the previous picture’s suffix NALs, including EOS or EOB. The filter places the delimiter after those units and before the new picture’s first prefix or slice, including prefix parameter sets for another layer. Insertion and removal use the same position, so a second edit finds the existing delimiter. Metadata-only packets and continuation slices keep their NAL sequence, and the filter still applies requested parameter-set edits. [H.265 clauses 7.4.2.2, 7.4.2.4.4–5 and F.7.4.2.4.4](https://www.itu.int/rec/T-REC-H.265-202407-I/en)
+
+The pinned native filter rejects the final EOS/EOB-only packet in the DELTAQP conformance stream. In the NoOutPrior and RAP streams it inserts an AUD before EOS, changing random-access output. The [native correction](native-hevc-aud.patch) also applies the boundary rule to builds using the original C callback. To compare the original, corrected native and checked filters, run the focused public API and FATE checker with the conformance sample directory.
+
+```sh
+python3 ports/ffmpeg/bsf/h26x_metadata/check_hevc_aud.py "$original" "$corrected_native" "$checked" "$samples"
+```
+
 ## Replay
 
-Build static `libavcodec` and `libavutil` from the pinned FFmpeg source with `--enable-bsf=h264_metadata,hevc_metadata,vvc_metadata --enable-parser=h264,hevc,vvc`. In the checked build, apply `ffmpeg.patch`, add the headers and archive produced by `build.library` to the include and library paths, and enable `--enable-libvive-h26x-metadata`. The integrated media build discovers the same package. [Package](../../upstream/packages/bsf_h26x_metadata.py) · [Checked library](build.py)
+Build static `libavcodec` and `libavutil` from the pinned FFmpeg source with `--enable-bsf=h264_metadata,hevc_metadata,vvc_metadata --enable-parser=h264,hevc,vvc`. Apply `native-hevc-aud.patch` to both corrected builds. In the checked build, also apply `ffmpeg.patch`, add the headers and archive produced by `build.library` to the include and library paths, and enable `--enable-libvive-h26x-metadata`. The integrated media build discovers the same package. [Package](../../upstream/packages/bsf_h26x_metadata.py) · [Checked library](build.py)
 
 Use FFmpeg's FATE samples in `$samples` and the two configured build directories in `$stock` and `$checked`. The H.264 baseline, High Profile and field-coded inputs are in this repository. The command writes both binary traces and a JSON summary to `$out`.
 
