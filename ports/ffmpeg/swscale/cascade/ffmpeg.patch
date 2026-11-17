@@ -1,0 +1,132 @@
+--- a/configure
++++ b/configure
+@@ -302,4 +302,5 @@
+   --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
+   --enable-libwebp         enable WebP encoding via libwebp [no]
++  --enable-libvive-swscale-cascade construct scaler stages in Surface [no]
+   --enable-libx264         enable H.264 encoding via x264 [no]
+   --enable-libx265         enable HEVC encoding via x265 [no]
+@@ -2104,4 +2105,5 @@
+     libvvenc
+     libwebp
++    libvive_swscale_cascade
+     libxevd
+     libxevdb
+@@ -7434,4 +7436,6 @@
+ enabled libxavs           && require libxavs "stdint.h xavs.h" xavs_encoder_encode "-lxavs $pthreads_extralibs $libm_extralibs"
+ enabled libxavs2          && require_pkg_config libxavs2 "xavs2 >= 1.3.0" "stdint.h xavs2.h" xavs2_api_get
++enabled libvive_swscale_cascade && { require libvive_swscale_cascade vive_swscale_cascade.h vive_swk_opaque -lvive_swscale_cascade;
++                                     swscale_extralibs="$swscale_extralibs libvive_swscale_cascade_extralibs"; }
+ enabled libxevd           && require_pkg_config libxevd "xevd >= 0.4.1" "xevd.h" xevd_decode
+ enabled libxevdb          && require_pkg_config libxevdb "xevdb >= 0.4.1" "xevd.h" xevd_decode
+--- a/libswscale/utils.c
++++ b/libswscale/utils.c
+@@ -1045,4 +1045,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_SWSCALE_CASCADE
++#include <swscale_cascade_adapter.h>
++#else
+ static uint16_t * alloc_gamma_tbl(double e)
+ {
+@@ -1058,7 +1061,11 @@
+     return tbl;
+ }
++#endif
+ 
+ static enum AVPixelFormat alphaless_fmt(enum AVPixelFormat fmt)
+ {
++#if CONFIG_LIBVIVE_SWSCALE_CASCADE
++    return swk_opaque(fmt);
++#else
+     switch(fmt) {
+     case AV_PIX_FMT_ARGB:       return AV_PIX_FMT_RGB24;
+@@ -1118,4 +1125,5 @@
+     default: return AV_PIX_FMT_NONE;
+     }
++#endif
+ }
+ 
+@@ -1128,4 +1136,8 @@
+     SwsInternal *c        = sws_internal(sws);
+     SwsFilter dummyFilter = { NULL, NULL, NULL, NULL };
++#if CONFIG_LIBVIVE_SWSCALE_CASCADE
++    SwkRequest stages = { c, srcFilter, dstFilter };
++    uint64_t stage_result;
++#endif
+     int srcW              = sws->src_w;
+     int srcH              = sws->src_h;
+@@ -1138,5 +1150,7 @@
+     const AVPixFmtDescriptor *desc_dst;
+     int ret = 0;
++#if !CONFIG_LIBVIVE_SWSCALE_CASCADE
+     enum AVPixelFormat tmpFmt;
++#endif
+     static const float float_mult = 1.0f / 255.0f;
+ 
+@@ -1438,4 +1452,9 @@
+     // hardcoded for now
+     c->gamma_value = 2.2;
++#if CONFIG_LIBVIVE_SWSCALE_CASCADE
++    av_assert0(vive_swk_early((uintptr_t)&stages, unscaled, (uint32_t)AVERROR(ENOMEM), &stage_result));
++    if (stage_result != 1)
++        return (int)stage_result;
++#else
+     tmpFmt = AV_PIX_FMT_RGBA64LE;
+ 
+@@ -1526,4 +1545,5 @@
+         }
+     }
++#endif
+ 
+     if (unscaled && c->srcBpc == 8 && dstFormat == AV_PIX_FMT_GRAYF32){
+@@ -1543,4 +1563,10 @@
+         enum AVPixelFormat tmpFormat = alphaless_fmt(srcFormat);
+ 
++#if CONFIG_LIBVIVE_SWSCALE_CASCADE
++        av_assert0(vive_swk_blend((uintptr_t)&stages, (uint32_t)tmpFormat, unscaled,
++                                  usesHFilter || usesVFilter, (uint32_t)AVERROR(EINVAL), &stage_result));
++        if (stage_result != 1)
++            return (int)stage_result;
++#else
+         if (tmpFormat != AV_PIX_FMT_NONE && sws->alpha_blend != SWS_ALPHA_BLEND_NONE) {
+             if (!unscaled ||
+@@ -1580,6 +1606,14 @@
+             }
+         }
+-    }
+-
++#endif
++
++    }
++
++#if CONFIG_LIBVIVE_SWSCALE_CASCADE
++    av_assert0(vive_swk_direct((uintptr_t)&stages, unscaled, usesHFilter || usesVFilter,
++                               (uint32_t)flags, &stage_result));
++    if (stage_result != 1)
++        return (int)stage_result;
++#else
+     /* alpha blend special case, note this has been split via cascaded contexts if its scaled */
+     if (unscaled && !usesHFilter && !usesVFilter &&
+@@ -1613,4 +1647,5 @@
+         }
+     }
++#endif
+ 
+ #if HAVE_MMAP && HAVE_MPROTECT && defined(MAP_ANONYMOUS)
+@@ -1813,4 +1848,9 @@
+     ret = AVERROR(ENOMEM);
+ fail: // FIXME replace things by appropriate error codes
++#if CONFIG_LIBVIVE_SWSCALE_CASCADE
++    av_assert0(vive_swk_fallback((uintptr_t)&stages, (uint32_t)ret, (uint32_t)RETCODE_USE_CASCADE,
++                                 (uint32_t)AVERROR(EINVAL), (uint32_t)AVERROR(ENOMEM), &stage_result));
++    ret = (int)stage_result;
++#else
+     if (ret == RETCODE_USE_CASCADE)  {
+         int tmpW = sqrt(srcW * (int64_t)dstW);
+@@ -1844,4 +1884,5 @@
+         return 0;
+     }
++#endif
+     return ret;
+ }
