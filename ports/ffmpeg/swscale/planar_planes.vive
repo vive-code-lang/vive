@@ -1,3 +1,11 @@
+fragment PlaneExtents()
+  n = y.len
+  sws_plane_extent(n, ys, w, h, y0, ye)?
+  n = u.len
+  sws_plane_extent(n, us, cw, ch, u0, ue)?
+  n = v.len
+  sws_plane_extent(n, vs, cw, ch, v0, ve)?
+
 places: word
 
 arithmetic wrapping

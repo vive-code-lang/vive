@@ -16,9 +16,7 @@ namespace biquad
 
 fn normalize(edit a b:mutbytes, normalize big)
   let a0 a1 a2 b0 b1 b2 den num factor:f64
-  static for field in [a, b]
-    n = field.len
-    guard 24 <= n
+  expand RequireCoefficients()
   static for (source, target, value, field) in [(a, a0, a1, a2), (b, b0, b1, b2)]
     tap(source, 0, big, target)?
     tap(source, 8, big, value)?
@@ -43,9 +41,7 @@ fn normalize(edit a b:mutbytes, normalize big)
 # Convert the direct coefficients for FFmpeg's lattice or state-variable row.
 fn transform(edit a b:mutbytes, mode big)
   let a1 a2 b0 b1 b2 first second v0 v1 v2 tmp one:f64
-  static for field in [a, b]
-    n = field.len
-    guard 24 <= n
+  expand RequireCoefficients()
   static for (source, offset, target) in [(a, 8, a1), (a, 16, a2), (b, 0, b0), (b, 8, b1), (b, 16, b2)]
     tap(source, offset, big, target)?
   if mode == 4

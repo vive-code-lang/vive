@@ -7,9 +7,7 @@ places: word
 extern c shelf_sqrt(input) -> bits = vbi_square_root
 
 private fn pair_room(a b:bytes)
-  static for field in [a, b]
-    n = field.len
-    guard 24 <= n
+  expand RequireCoefficients()
 
 # Bass and treble calculate beta through this cancellation-sensitive identity.
 namespace biquad

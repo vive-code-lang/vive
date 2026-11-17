@@ -1,6 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import sample_io.vive
 
+fragment PassDenominator()
+  a0 = one + alpha
+  fp.from_bits(a1, 0xc000000000000000)
+  a1 *= trig
+  a2 = one - alpha
+
 places: word
 
 places a b:mutbytes
@@ -14,9 +20,7 @@ fn coefficients(edit dst:mutbytes, big, edit x y z:f64)
 # The native math library supplies exp(-w0) for one pole and cos(w0) for two.
 fn biquad_pass_coefficients(edit a b, high poles trig_bits alpha_bits big)
   let one zero two_bits trig alpha a0 a1 a2 b0 b1 b2:f64
-  static for field in [a, b]
-    n = field.len
-    guard 24 <= n
+  expand RequireCoefficients()
   guard high <= 1
   fp.from_bits(one, 0x3ff0000000000000)
   fp.from_bits(zero, 0)
@@ -40,10 +44,7 @@ fn biquad_pass_coefficients(edit a b, high poles trig_bits alpha_bits big)
     return
   guard poles == 2
   fp.from_bits(alpha, alpha_bits)
-  a0 = one + alpha
-  fp.from_bits(a1, 0xc000000000000000)
-  a1 *= trig
-  a2 = one - alpha
+  expand PassDenominator()
   b1 = if high != 1 then one - trig else one + trig
   b0 = b1 / two_bits
   if high == 1
@@ -57,18 +58,13 @@ fn biquad_pass_coefficients(edit a b, high poles trig_bits alpha_bits big)
 # Bandpass uses alpha at its peak or sin(w0)/2 for constant skirt gain.
 fn biquad_band_coefficients(edit a b, shape cosine sine alpha_bits big)
   let one zero alpha trig a0 a1 a2 b0 b2:f64
-  static for field in [a, b]
-    n = field.len
-    guard 24 <= n
+  expand RequireCoefficients()
   guard shape <= 2
   fp.from_bits(one, 0x3ff0000000000000)
   fp.from_bits(zero, 0)
   fp.from_bits(alpha, alpha_bits)
   fp.from_bits(trig, cosine)
-  a0 = one + alpha
-  fp.from_bits(a1, 0xc000000000000000)
-  a1 *= trig
-  a2 = one - alpha
+  expand PassDenominator()
   coefficients(edit a, big, edit a0, edit a1, edit a2)?
   if shape == 2
     coefficients(edit b, big, edit one, edit a1, edit one)?
@@ -89,9 +85,7 @@ fn biquad_band_coefficients(edit a b, shape cosine sine alpha_bits big)
 # The two-pole allpass numerator is the denominator in reverse order.
 fn biquad_allpass_coefficients(edit a b, order trig_bits alpha_bits big)
   let one zero trig alpha a0 a1 a2 den:f64
-  static for field in [a, b]
-    n = field.len
-    guard 24 <= n
+  expand RequireCoefficients()
   fp.from_bits(one, 0x3ff0000000000000)
   fp.from_bits(zero, 0)
   fp.from_bits(trig, trig_bits)
@@ -105,10 +99,7 @@ fn biquad_allpass_coefficients(edit a b, order trig_bits alpha_bits big)
     return
   guard order == 2
   fp.from_bits(alpha, alpha_bits)
-  a0 = one + alpha
-  fp.from_bits(a1, 0xc000000000000000)
-  a1 *= trig
-  a2 = one - alpha
+  expand PassDenominator()
   coefficients(edit a, big, edit a0, edit a1, edit a2)?
   coefficients(edit b, big, edit a2, edit a1, edit a0)?
 
@@ -128,9 +119,7 @@ namespace biquad
 
 fn equalizer_coefficients(edit a b, cosine alpha_bits gain_bits big)
   let one gain alpha trig feedback feedforward middle a0 a2 b0 b2:f64
-  static for field in [a, b]
-    n = field.len
-    guard 24 <= n
+  expand RequireCoefficients()
   fp.from_bits(one, 0x3ff0000000000000)
   fp.from_bits(gain, gain_bits)
   fp.from_bits(alpha, alpha_bits)

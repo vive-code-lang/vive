@@ -1,5 +1,11 @@
 import ../../core/std/bit_writer.vive
 
+fragment AdvanceDifferences()
+  b = a - h1
+  c = b - h2
+  d = c - h3
+  h0, h1, h2, h3 = x, a, b, c
+
 places: word
 
 places src:bytes
@@ -59,10 +65,7 @@ private fn sums(src, stride mode unit n) -> s0 s1 s2 s3 s4
   repeat
     sample(.., x) ?
     a = x - h0
-    b = a - h1
-    c = b - h2
-    d = c - h3
-    h0, h1, h2, h3 = x, a, b, c
+    expand AdvanceDifferences()
     invoke fold(x) ?
     z0 += x
     select.le(z0, x, 0xfffffffe, z0, 0x8000000000000000)
@@ -114,10 +117,7 @@ private fn consider(n width order total, edit best kind rice)
 # Compute the selected finite difference while advancing all four histories.
 private fn next(x order, edit h0 h1 h2 h3) -> z
   a = x - h0
-  b = a - h1
-  c = b - h2
-  d = c - h3
-  h0, h1, h2, h3 = x, a, b, c
+  expand AdvanceDifferences()
   static for (offset, source, target) in [(0, x, a), (2, b, z), (3, c, z), (4, d, z)]
     select.eq(z, order, offset, source, target)
   fold(z) else impossible

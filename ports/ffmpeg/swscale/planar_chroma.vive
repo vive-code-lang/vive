@@ -1,6 +1,12 @@
 import weights.vive
 import planar_color.vive
 
+fragment ClipChroma()
+  if su < 0x8000000000000000
+    select.le(su, su, 32767, su, 32767)
+  if sv < 0x8000000000000000
+    select.le(sv, sv, 32767, sv, 32767)
+
 places: word
 
 # A 256th-of-sample source position includes a half sample from the ideal edge.
@@ -50,10 +56,7 @@ private fn chroma_horizontal(u v:bytes, edit mid plan:owner, ch dw u0 v0 us vs p
         cell = cell + 1
       static for field in [su, sv]
         sar(field, field, 7, 64)
-      if su < 0x8000000000000000
-        select.le(su, su, 32767, su, 32767)
-      if sv < 0x8000000000000000
-        select.le(sv, sv, 32767, sv, 32767)
+      expand ClipChroma()
       su = su & 65535
       sv = sv & 65535
       sv <<= 16

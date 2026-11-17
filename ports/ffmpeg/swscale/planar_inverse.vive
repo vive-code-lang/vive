@@ -91,10 +91,7 @@ private fn inverse_horizontal(edit image mid plan:owner, iw cw h pitch taps, edi
         j = j +% 1
       static for field in [su, sv]
         sar(field, field, 13, 64)
-      if su < 0x8000000000000000
-        select.le(su, su, 32767, su, 32767)
-      if sv < 0x8000000000000000
-        select.le(sv, sv, 32767, sv, 32767)
+      expand ClipChroma()
       static for field in [su, sv]
         invoke sws_expand_range(field, range, one) ?
       su = su & 65535
@@ -202,12 +199,7 @@ fn sws_rgb_planar(edit src, edit y u v:mutbytes, edit sub layout matrix range lo
   select.eq(ch, sub, 0, ch, h)
   n = src.len
   sws_plane_extent(n, ss, .., s0, se) ?
-  n = y.len
-  sws_plane_extent(n, ys, w, h, y0, ye)?
-  n = u.len
-  sws_plane_extent(n, us, cw, ch, u0, ue)?
-  n = v.len
-  sws_plane_extent(n, vs, cw, ch, v0, ve)?
+  expand PlaneExtents()
   special = 0
   guard sub == 0, layout == 1 else filter
   guard range == 2 -> filter, width
