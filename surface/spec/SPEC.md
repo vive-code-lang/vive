@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.273 / contract 285.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `283d2808bda409c3a2c6d9516323dc6dea100801`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.274 / contract 286.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `8a244dfc3cbac3df68c10d1e8385cc3881533454`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -423,13 +423,15 @@ S0's required numeric family is declared bounded integers. Exact runtime integer
 
 Core admits `and`, `or` and `xor` on unsigned 64-bit words. Scalar-0 S-NUMERIC-003 uses these operations with explicit Source result guards and preserved operand evaluation. Core wrapping operations alone do not establish a valid Source result. [Core VC-001](../../core/spec/SPEC.md#vc-001)
 
-Core typed storage provides `f32`, `f64` and `fp.*` operations with a separate native floating-environment boundary. Logical frame expressions use these operations at their declared precision. The scalar-0 profile lowers bounded integers and Bool through word-only Core exports. See [Core VC-007](../../core/spec/SPEC.md#vc-007) and [VC-013](../../core/spec/SPEC.md#vc-013). A logical frame can call a private ambient operation when it needs the native caller’s rounding mode, sticky flags or contraction settings. For example, `private ambient dot f32.expr x0*x1 + x2*x3` declares a four-input binary32 dot product. Invoke it with `invoke dot a b c d result ?` and grant its declaring module for native export. [Ambient operations](../../core/spec/SPEC.md#vc-013) The same private Core boundary admits exact `bits` constants, conditional selection and checked native math names. `call_expr`/`native_expr` select private scalar calling policies; `region_expr` currently uses the native scalar fallback. These operations retain input occupancy and explicit module grants. They do not add scalar-0 floating domains, native owner ABI or region fusion. The later conditional RISC-V control adapter is a separate Core target path with local execution still unrun. Generated local includes restore enclosing compiler floating-point settings; reserved math C symbols refuse conflicting foreign export. [Finite local integration](../../docs/research/results/native-expression-integration-linux-20261117.json) remains separate from the earlier Surface ownership qualification.
+Core typed storage provides `f32`, `f64` and `fp.*` operations with a separate native floating-environment boundary. Logical frame expressions use these operations at their declared precision. The scalar-0 profile lowers bounded integers and Bool through word-only Core exports. See [Core VC-007](../../core/spec/SPEC.md#vc-007) and [VC-013](../../core/spec/SPEC.md#vc-013). A logical frame can call a private ambient operation when it needs the native caller’s rounding mode, sticky flags or contraction settings. For example, `private ambient dot f32.expr x0*x1 + x2*x3` declares a four-input binary32 dot product. Invoke it with `invoke dot a b c d result ?` and grant its declaring module for native export. [Ambient operations](../../core/spec/SPEC.md#vc-013) The same private Core boundary admits exact `bits` constants, conditional selection and checked native math names. `call_expr`/`native_expr` select private scalar calling policies; `region_expr` admits the bounded checked-loop route described in VC-013, with geometry preflight and original-worker fallback. These operations retain input occupancy and explicit module grants. They do not add scalar-0 floating domains, native owner ABI or unrestricted region fusion. The conditional RISC-V control adapter is a separate Core target path; its retained RV64D boundary receipt and the limits of local qualification are recorded in Core VC-013. Generated local includes restore enclosing compiler floating-point settings; reserved math C symbols refuse conflicting foreign export. [Finite local integration](../../docs/research/results/native-expression-integration-linux-20261117.json) remains separate from the earlier Surface ownership qualification.
 
 A logical frame can receive several typed results from one
 native expression. With `private ambient phase f32.native_expr [cos(x0), sin(x0)]`,
 write `invoke phase angle cosine sine ?`. Both values become live on success. A native expression may also return a predicate as a word, or combine it with a float result such as `[x0 < x1, x0*x1]`.
-The library procedures `ambient_f32_trunc_u64` and `ambient_f64_trunc_u64`
-return a full unsigned word when the input's integer part fits.
+The library procedures `ambient_f32_trunc_u32`, `ambient_f64_trunc_u32`,
+`ambient_f32_trunc_u64` and `ambient_f64_trunc_u64` return an unsigned word
+when the input's integer part fits the selected 32- or 64-bit range. Refusal
+precedes native conversion and leaves the result vacant and flags unchanged.
 [Core floating-point interface](../../core/spec/SPEC.md#vc-013)
 
 Core ambient formulas also accept typed positional conversions
@@ -440,7 +442,7 @@ extension. Mixed native helper parameters do not change the public word ABI.
 Core logical-frame headers share the `Source.Ambient` parser and may use an
 ordinary checked call such as `x = add(x,y)?` after declaring the private ambient
 operation. This is Core source convenience, not a new scalar-0 floating or
-resource admission; origins and module grants remain unchanged. See Core VC-013 for the native region and conditional RISC-V control profiles.
+resource admission; origins and module grants remain unchanged. See Core VC-013 for the native region and conditional RISC-V control profiles. Native `ldexp`/`scalbn` exponent inputs use canonical signed 32-bit word transport; this does not add implicit Source conversion or a scalar-0 floating family.
 
 <a id="s-numeric-001"></a>
 **S-NUMERIC-001 - Full-word bounded development arithmetic.** Ordinary scalar-0

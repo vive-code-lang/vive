@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.273 / contract 285.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `283d2808bda409c3a2c6d9516323dc6dea100801`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.274 / contract 286.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `8a244dfc3cbac3df68c10d1e8385cc3881533454`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -2103,9 +2103,15 @@ An export whose reachable graph performs Core floating arithmetic or numeric con
 
 A private ambient instruction observes the native calling thread’s floating-point environment. Declare it with `private ambient NAME OP`, using an `f32.` or `f64.` prefix for the precision. The operations `add`, `sub`, `mul`, `div`, `sqrt` and `rint` produce results in the active rounding mode. `fma` rounds the exact product and sum once. The comparisons `eq`, `ne`, `lt`, `le`, `gt` and `ge` apply the corresponding native comparison and return a word, zero or one. Successful arithmetic may set sticky flags. Enabled native exceptions may trap.
 
-`from_u32`, `from_i32`, `from_u64` and `from_i64` convert words. A signed input uses its sign-extended representation. A 32-bit conversion refuses an input outside its integer domain. `f32.from_f64` and `f64.from_f32` cast between floating precisions. `trunc_i32`, `trunc_i64` and `trunc_u64` round toward zero and return a word. Signed results use sign extension. The unsigned operation accepts every finite operand strictly between −1 and 2^64, including a negative fraction that truncates to zero. A nonfinite operand or an integer part outside the selected range refuses before native conversion, preserving the vacant result and floating exception flags. On success the target native cast determines any accrued flags. [Conversion differential](../tests/integration/ambient_f32/wide.c)
+`from_u32`, `from_i32`, `from_u64` and `from_i64` convert words. A signed input uses its sign-extended representation. A 32-bit conversion refuses an input outside its integer domain. `f32.from_f64` and `f64.from_f32` cast between floating precisions. `trunc_i32`, `trunc_i64`, `trunc_u32` and `trunc_u64` round toward zero and return a word. Signed results use sign extension. Each unsigned operation accepts every finite operand strictly between −1 and 2^32 or 2^64 for its selected width, including a negative fraction that truncates to zero. A nonfinite operand or an integer part outside the selected range refuses before native conversion, preserving the vacant result and floating exception flags. On success the target native cast determines any accrued flags. [Conversion differential](../tests/integration/ambient_f32/wide.c)
 
 `private ambient mix f64.expr x0*x1 + x2*x3` declares a private operation with four binary64 inputs and a fresh binary64 result. The operands `x0`, `x1`, … form a consecutive sequence and may repeat. Expressions support parentheses, unary minus and the four arithmetic operators with ordinary precedence and left associativity. `bits(N)` embeds the exact binary32/64 representation, with `0 <= N < 2^32` or `2^64` respectively; arithmetic retains the existing NaN-payload limitations. `select(left CMP right, yes, no)` accepts the six floating comparisons and evaluates only the selected result arm after the comparison. Positional inputs across the complete expression remain consecutive. The native compiler emits one expression and uses the target compiler’s contraction setting for that expression. `mul_add` names the expression `x0*x1+x2`. Separate arithmetic instructions round separately.
+
+The formula functions `ldexp` and `scalbn` take a floating first operand and a
+canonical sign-extended signed 32-bit exponent word. The exponent does not pass
+through floating conversion. Positional-kind conflicts and noncanonical exponent
+words refuse before native math. Target math-library range, flags and errno
+behavior remains trusted.
 
 A formula may declare the source kind of one positional input with
 `from_i32(xN)`, `from_u32(xN)`, `from_i64(xN)`, `from_u64(xN)`,
@@ -2194,6 +2200,9 @@ Banked/place-result/faulty frames and unsuitable control or operations retain th
 original worker path. The GNU/Clang route requires its endian helpers; unsupported
 compiler configurations retain fallback.
 
+Checked region loops retain the original worker fallback on unsupported geometry
+or preflight refusal; region policy is not blanket loop fusion permission.
+
 Before region arithmetic, a shape-only pass checks the complete dynamic access
 trace, index scaling, width limits and consistently advancing loop rank. This
 pass does not load sample payloads, perform floating arithmetic or publish stores.
@@ -2231,6 +2240,12 @@ Surface methods and the reserved-symbol admission comparison at `048d9780d`.
 Policy-specific fixture cases are binary64 and do not compare every driver-policy
 exception flag. These finite checks establish no general native theorem, FMA-
 independent embedding proof, full SDK, performance or new Surface floating family.
+
+The additive checked-conversion and signed-exponent Linux checks at
+`2512ebb27234f0275d9a13f6ee4121093a6e0f4b` both exit 0 with system CC.
+These are finite local checks, separate from the retained stdlib integrations and
+RV64D boundary receipt above. They establish no new RV32/RV64 execution, ILP32
+coverage, native theorem or Surface floating-domain admission.
 
 Export requires `--trust-foreign-module` for each declaring module. The reference executor and borrowed native binding reject reachable ambient instructions. [Binary32 library](../std/ambient_f32.vive) · [Binary64 library](../std/ambient_f64.vive) · [Native environment tests](../tests/integration/ambient_f32/check.py)
 
@@ -3493,6 +3508,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Surface/Resolve/Contracts.lean](../Vive/Surface/Resolve/Contracts.lean) |
 | [core/std/crc16.vive](../std/crc16.vive) |
 | [core/std/crc_msb.vive](../std/crc_msb.vive) |
+| [core/tests/integration/ambient_groups/scale_oracle.c](../tests/integration/ambient_groups/scale_oracle.c) |
 <!-- sources:end -->
 
 ## Qualification notes

@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.273",
+  "edition": "0.1-draft.274",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 285,
-  "core_reviewed_commit": "283d2808bda409c3a2c6d9516323dc6dea100801",
+  "contract_revision": 286,
+  "core_reviewed_commit": "8a244dfc3cbac3df68c10d1e8385cc3881533454",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -2143,6 +2143,31 @@
           "evidence": "core/tests/integration/ambient_f32/check.py",
           "local_qualification": "At 1cd60a03f8f2c80027c01a7afa76aa401e311ec4 all five tools build exit0/281.128563s; Linux GCC ambient integer rounding, grouped expressions and sixteen affected Source methods each exit0. Original logs retained with artifact group364.",
           "limits": "Finite Linux/GCC integration; no new full-suite, local ILP32 or cross-target execution, native theorem or Surface floating-family claim"
+        },
+        "checked_unsigned_conversions": {
+          "implementation_commit": "e65902430a374c8932751e4b90e5ba1dad05f341",
+          "operations": [
+            "f32.trunc_u32",
+            "f64.trunc_u32",
+            "f32.trunc_u64",
+            "f64.trunc_u64"
+          ],
+          "contract": "Round toward zero; accept finite operands strictly between -1 and 2^width. Refuse nonfinite/out-of-range inputs before native conversion, leaving the result vacant and exception flags unchanged. Native successful conversion determines accrued flags.",
+          "evidence": "core/tests/integration/ambient_f32/check.py"
+        },
+        "signed_exponents": {
+          "implementation_commit": "6676d2c9a5ffc0870f93b82e0c5be53ac02d0d55",
+          "operations": [
+            "ldexp",
+            "scalbn"
+          ],
+          "contract": "Formula exponent inputs use canonical sign-extended i32 word transport, not floating transport. Conflicting positional kinds and noncanonical exponent words refuse before native math.",
+          "evidence": "core/tests/integration/ambient_groups/check.py"
+        },
+        "conversion_exponent_qualification": {
+          "revision": "2512ebb27234f0275d9a13f6ee4121093a6e0f4b",
+          "local": "Saved Linux/system-CC ambient checked-conversion and grouped signed-exponent commands both exit 0; private-template Source regression command exit 0. This supplements, rather than replaces, earlier integration and stdlib receipts.",
+          "limits": "No new RV32/RV64, Clang, ILP32, native-proof, performance or Surface floating-domain qualification. Historical RV64D GCC13/Clang18/QEMU8.2.2 boundary results remain separately attributed; no RV32 execution is asserted."
         }
       }
     },

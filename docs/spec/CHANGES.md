@@ -1,5 +1,16 @@
 # Specification changes
 
+## Draft 274 / contract 286 — checked unsigned floating conversions
+
+VC-013 documents checked binary32/64 trunc_u32 alongside trunc_u64 and signed
+32-bit exponent transport for ldexp/scalbn. Invalid conversions refuse before
+native conversion; successful native flags remain target behavior. Checked region
+loops retain geometry preflight and original-worker fallback. Linux/system-CC
+conversion and grouped-exponent checks at 2512 both exit 0; existing stdlib and
+RV64D receipts remain separate. No new RV32/RV64 execution, native theorem,
+Surface floating family, Core instruction or public ABI is claimed. D273 integer
+rounding and all earlier histories remain unchanged.
+
 ## Draft 273 / contract 285 — typed native integer rounding
 
 VC-013 records integer-valued lrint/llrint expressions and direct native calls.
@@ -4878,3 +4889,5 @@ Interface review at `d0de5b37286ce69458e55a4a105a8dca83ef1f9c`: Review designate
 Interface review at `0fb5a2160c7e83031594cd8f9c2c2b94711b21e1`: Review closed private numeric template schemes, per-call constraints, guarded closed bodies, metadata, package lexical binders and encoded workers; preserve monomorphic and public ABI authority. Include canonical D271 grouped floating predicates and unsigned conversion source plus focused integration receipts.
 
 Interface review at `283d2808bda409c3a2c6d9516323dc6dea100801`: Reviewed b824 native integer-result typing, ambient parser and C word rendering; local Linux GCC conversion/grouped checks retained separately
+
+Interface review at `8a244dfc3cbac3df68c10d1e8385cc3881533454`: Reviewed e659 checked unsigned32 truncation,6676 signed native exponent inputs and existing i32 word guards; corrected Surface region fallback description, retained RV64D scope, added existing scale oracle to source review

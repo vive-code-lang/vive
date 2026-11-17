@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "283d2808bda409c3a2c6d9516323dc6dea100801",
+  "reviewed_commit": "8a244dfc3cbac3df68c10d1e8385cc3881533454",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2642,7 +2642,10 @@
     },
     {
       "path": "core/std/crc_msb.vive"
+    },
+    {
+      "path": "core/tests/integration/ambient_groups/scale_oracle.c"
     }
   ],
-  "review_reason": "Reviewed b824 native integer-result typing, ambient parser and C word rendering; local Linux GCC conversion/grouped checks retained separately"
+  "review_reason": "Reviewed e659 checked unsigned32 truncation,6676 signed native exponent inputs and existing i32 word guards; corrected Surface region fallback description, retained RV64D scope, added existing scale oracle to source review"
 }
