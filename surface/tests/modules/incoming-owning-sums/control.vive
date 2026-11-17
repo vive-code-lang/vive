@@ -1,0 +1,41 @@
+module client;
+import writer_contract as w;
+pub domain Guard = 0..1;
+domain Tiny = 0..0;
+pub domain Score = 0..63;
+
+settle(take dirty:w.Dirty,gate:Guard,post:Bool)->Result[w.DoneValue,w.Code] {
+  report := w.flush_outcome(dirty);
+  if !post { checked := Tiny(gate); }
+  match report {
+    Cleaned(clean) => {
+      if post { checked := Tiny(gate); }
+      return w.close_clean(clean);
+    }
+    DirtyLeft(dirty,cause) => {
+      if post { checked := Tiny(gate); }
+      return w.discard_dirty(dirty);
+    }
+    NoReceipt(unknown,cause) => {
+      if post { checked := Tiny(gate); }
+      return w.release_unknown(unknown);
+    }
+  }
+}
+
+pub run(a:w.Byte,b:w.Byte,post:Bool,gate:Guard)->Score {
+  match w.open_writer() {
+    Err(code) => { return Score(code); }
+    Ok(clean) => {
+      match w.queue(clean,a,b) {
+        Err(empty,code) => { done := w.close_clean(empty); return Score(code); }
+        Ok(dirty) => {
+          match settle(dirty,gate,post) {
+            Ok(_) => { return 0; }
+            Err(code) => { return Score(code); }
+          }
+        }
+      }
+    }
+  }
+}

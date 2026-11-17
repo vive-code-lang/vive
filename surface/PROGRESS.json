@@ -97,9 +97,9 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "a3a9ebe41c030c3e2ea17b1a2b1b8659c4584550",
+  "reviewed_core_revision": "d96abafca001df7fa86d5d8268cd07d9f7e5e464",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Integrate bounded private word header overlays at both Source.Module header passes, then qualify untouched EBML type-hole Source/package/runtime and complete costs.",
+  "next_milestone": "Finish focused integration/publication of private word headers, then implement and qualify private take inputs of stored owning named outcomes under#435.",
   "milestones": [
     {
       "id": "S0",
@@ -256,15 +256,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.252",
-    "contract_revision": 264,
+    "edition": "0.1-draft.253",
+    "contract_revision": 265,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "a3a9ebe41c030c3e2ea17b1a2b1b8659c4584550",
+    "reviewed_core_revision": "d96abafca001df7fa86d5d8268cd07d9f7e5e464",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -1045,7 +1045,7 @@
       "issue": 434,
       "packet": "surface/tests/inference/private-package/ebml/CONTRACT.md",
       "packet_revision": "1b3946f3613427f4fde4b39c1674d8b891965850",
-      "status": "Implementation prepared locally, not activated or qualified",
+      "status": "Qualified original runtime/cache/full/production gates; integrated runtime at dad055 and parameter-group cache/native source forms at 1e0dff also pass",
       "controls": {
         "source": "e65641ee24ba9116be1f190a6461870ffec123ad",
         "tools": "b10f7f36cff56e9c659539bd2e3553098742393e",
@@ -1065,7 +1065,43 @@
         },
         "limits": "Authored fixture context only, no whole-agent/minimum2x result"
       },
-      "next": "Use per-private-header solved named types in collector and body header; keep body defaults/public/modes/results/refusal policy explicit"
+      "next": "Private header profile is implemented; broader inference and complete task costs remain under #434",
+      "implementation_revision": "19f672263a59e06c211435d1b124bb18af5ebc8d",
+      "qualification": "docs/research/results/private-ebml-header-linux-20261117.json",
+      "full_suite": {
+        "revision": "49bfa9fc388f0205a1d3e225162ca6b451b6a052",
+        "tests": 2823,
+        "actual_exit": 0
+      },
+      "production": {
+        "revision": "47df03eb0eac7154c905f348fcf1e2851adcdc89",
+        "roots": 682,
+        "actual_exit": 0,
+        "conditions": "680 normal +2 maintained fixture setups"
+      },
+      "cache": {
+        "commands": 9,
+        "admissions": 6,
+        "semantic_refusals": 3,
+        "actual_exit": 0
+      },
+      "integration": {
+        "runtime_tools": "dad055b34391753fbb4df01b79552abfdfd6559f",
+        "reference": 24,
+        "native": 48,
+        "parameter_group_tools": "1e0dff852f85a3cb7200558b0ce1255370b786b9",
+        "cache_commands": 9,
+        "native_logical_call_forms": "passed",
+        "actual_exit": 0
+      }
+    },
+    "incoming_owning_sums": {
+      "issue": 435,
+      "packet": "surface/tests/modules/incoming-owning-sums/CONTRACT.md",
+      "packet_revision": "2ab9bd5d3a7968c3c43cb3d069296d6b7fab2bd5",
+      "state": "Frozen before implementation; current candidate/control admission unrun",
+      "scope": "Private explicit take of one exact stored named sum, one ordinary owner per case, scalar extras/return; preserve existing Result/product consumers and Source-only owner ABI",
+      "next": "Run current refusal and equally factored control, then extend counting and three Surface gates without changing Core representation"
     }
   },
   "history": {

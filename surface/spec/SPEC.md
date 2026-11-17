@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.252 / contract 264.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a3a9ebe41c030c3e2ea17b1a2b1b8659c4584550`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.253 / contract 265.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d96abafca001df7fa86d5d8268cd07d9f7e5e464`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -61,6 +61,18 @@ imported worker permissions use the existing checked scalar-effect boundary. Old
 compiled images without the mandatory metadata require rebuilding. Genuine
 logical writers must declare `edit`; this changes no physical argument layout.
 [Independent effect controls](../tests/readonly-effects/CONTRACT.md)
+
+In a plain Core-facing file, a private monomorphic call-free helper may omit
+word input types when explicitly typed physical caller places uniquely determine
+them. Strict positional calls supply equality constraints; literals, names and
+body constants do not choose a word default. Both header passes use the same
+solved types and original source sites. Public and foreign boundaries, modes,
+result types and ordinary exit occupancy remain explicit. Selected inferred
+helpers require a local file without imports/includes or foreign declarations;
+generic, inline, compound and nested calls require annotations. Existing typed,
+defaulted and inherited headers retain their prior path. Unknown/conflicting
+evidence MUST refuse. This bounded profile changes no native transport or
+resource policy. [Private header controls](../tests/inference/private-package/ebml/CONTRACT.md)
 
 `places: word` sets the type of subsequent unannotated logical parameters, results and locals in that module. An explicit annotation takes precedence, followed by a named place declaration, then the module default. A named frame such as `fn seq_init(%Deque.empty) -> %Deque` uses the existing ordered fields and private names of the Core frame. Each omitted exit preserves the incoming frame state. A trailing `cold` before the opening parenthesis retains the worker placement hint.
 

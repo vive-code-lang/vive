@@ -1,25 +1,27 @@
 # Surface recovery state
 
-The active checkpoint is [HANDOVER](../HANDOVER.md); the implementation sequence
-is [PLAN](PLAN.md), with machine-readable state in [PROGRESS](PROGRESS.json).
-Read both root and Surface AGENTS. Continue autonomously; no owner pause.
+[HANDOVER](../HANDOVER.md) is the active checkpoint; [PLAN](PLAN.md) and
+[PROGRESS](PROGRESS.json) retain the implementation sequence and machine state.
+Continue autonomously; no owner pause. Read root/Surface AGENTS.
 
-The readonly foundation and its generic empty-method-table correction pass the
-finite runtime, package, remap and 682-root gates at their recorded source/build
-pins. Preserve the original full 2,819-test run's two failures and the later14 focused
-support corrections as separate evidence. See the
-[readonly controls](tests/readonly-effects/CONTRACT.md).
+The bounded private word-header profile is implemented and qualified at its
+[recorded pins](../docs/research/results/private-ebml-header-linux-20261117.json):
+untouched candidate plus matched controls, full 2,823 tests, 682 production roots,
+four refusals and warm-cache invalidation. Exact same C for three observers
+establishes only finite emission identity. The declared-default comparison saves
+one declaration token; no significant or minimum 2x whole-agent result follows.
 
-Next is the bounded private header overlay under #434. The
-[EBML packet](tests/inference/private-package/ebml/CONTRACT.md) now has explicit/
-default control baselines, while type-hole admission remains unimplemented.
-Do not substitute explicit source for the type-hole lane or claim the small
-annotation saving establishes the minimum 2x whole-agent gate. Both Source.Module
-header passes must use the same solved types without changing body defaults,
-mutation modes, ordinary refusal publication or private/public identity.
+Integrated tools at `dad055b34` pass the candidate runtime/cache and native logical
+call forms; the direct-parameter-group intake rebuild at `1e0dff852` passes cache
+reuse/refusal and native logical call forms. Newer peer named-input forwarding is
+preserved in the combined draft 253 / contract 265; its qualification keeps the
+peer source pin. Keep older source/tool
+pins and the failed readonly full run distinct from this passing full suite.
 
-Completed milestone details, original next steps and evidence links remain in
-[the prior state](https://github.com/vive-code-lang/vive/blob/9a74408a178e1391d2cb8f78ac6207ff549016a8/surface/STATE.md).
-Keep the feature/resource ledgers and frozen qualifications intact. Current
-local compiler b10f is distinct from later merged peer source. No complete
-native refinement, full-language completion or full deployment parity claim.
+Next is #435: [private consuming stored-sum helpers](tests/modules/incoming-owning-sums/CONTRACT.md).
+The corrected frozen packet now has its baseline at `1e0dff852`: control API and
+both emission/Core checks pass; the candidate has the intended incoming-outcome
+refusal (wrapper exit 2). Preserve the original control nominal-conversion error. Do not
+recreate delivered Result/product consumers or broaden public/native owner ABI.
+Preserve exact selected settlement, trap ownership and defining-module authority.
+Broader resources/concurrency, compiler/task costs and deployment parity stay open.

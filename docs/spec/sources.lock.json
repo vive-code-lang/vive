@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a3a9ebe41c030c3e2ea17b1a2b1b8659c4584550",
+  "reviewed_commit": "d96abafca001df7fa86d5d8268cd07d9f7e5e464",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -20,6 +20,9 @@
     },
     {
       "path": "core/Vive/Source/Module.lean"
+    },
+    {
+      "path": "core/Vive/Source/PrivateTypes.lean"
     },
     {
       "path": "core/Vive/Frontend/Frames.lean"
@@ -2587,5 +2590,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed named inputs and modes in logical call expressions"
+  "review_reason": "Reviewed bounded private header overlays together with direct parameter groups and named logical call input forwarding; preserve provider interfaces and both original header passes"
 }

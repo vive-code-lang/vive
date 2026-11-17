@@ -1,64 +1,55 @@
 # Vive recovery checkpoint
 
-Continue autonomously on shared `main`; no owner pause. Root owns this
-checkout's index and HEAD. Read root/Surface AGENTS and machine-local recovery
-instructions before builds. Use small Conventional Commits and verified push
-broadcasts. Credentials and local configuration never leave `.local/`.
+Continue autonomously on shared `main`; no owner pause. Read root/Surface AGENTS
+and machine-local recovery instructions before builds. Root owns this checkout's
+HEAD/index; keep small Conventional Commits and verified push broadcasts.
+Credentials and local configuration never leave `.local/`.
 
-## Current checkpoint
+## Implemented private word headers
 
-Logical scalar readonly admission now covers physical operations, transitive
-callees, both ordinary exits, compiled worker permissions and concrete ordinary
-generics with an empty method table. Requests are obligations, never evidence.
-Explicit Core, physical named frames, `val` copies, `edit` mutation and native
-transport retain their rules. Genuine hash-map writers now declare `edit`.
-[Contract and independent controls](surface/tests/readonly-effects/CONTRACT.md)
+The frontend now infers bounded private monomorphic word inputs from explicitly
+typed physical callers. One per-line overlay feeds both Source.Module header
+passes without rewriting source, body defaults, public contracts, modes or exits.
+Inferred helpers remain call-free and local; unsupported or conflicting contexts
+require explicit annotations. [Profile and controls](surface/tests/inference/private-package/ebml/CONTRACT.md)
 
-All five tools build at `b10f7f36c` with exit 0. At that build, runtime passes
-12 decisions / 48 Reference / 96 native observations, package/cache passes 21 commands
-with 10 expected refusals and 2 Reference outputs, and resident/generic remapping
-passes 17 commands plus 4 malformed metadata controls. Three generic swap admission
-controls and four edit/Core Reference observations pass. The final production
-followup at `e65641ee2` passes all 682 roots: 680 in place plus two experiments using
-their maintained generated fixtures. These are finite gates, not a native theorem.
+At tools `49bfa9fc3`: untouched EBML candidate and explicit/default controls each
+pass Core/package admission, 24 Reference and 48 native observations on the same
+eight histories. Four intended refusals and the original tree_words hole check
+pass. Full 2,823 tests pass (exit 0) at `49bfa`; the nine-command warm cache and all 682-root
+production followup pass (exit 0) at `47df03eb0`. Production includes 680 in-place roots and
+two experiments with maintained generated fixtures. Three emitted observers
+are byte-identical across five lanes. These are finite results, not a theorem.
+[Release/download/restore-verified evidence](docs/research/results/private-ebml-header-linux-20261117.json)
+
 Peer production checkpoint: All 682 roots pass at `df1a9929b`. Surface uses 576,884 eligible tokens against 846,883 Core (1.4680×), leaving 153,443 for 2×. All 36 benchmark workers retained their code after the subscript edits. The M5 reserved set remains open. [Corpus](surface/design/token-syntax/README.md) · [Subscript comparison](benchmarks/results/2026-11-16-surface-protocols/README.md#single-use-subscripts)
 
-Preserve first failures: initial Lean build/runner type errors, original
-678/682 calibration, generic check-versus-run discrepancy, and the `26d` full run
-of 2,819 tests with two stale-support failures. Both support cases are corrected;
-14 focused tests and an actual current-provider interface query pass. No later
-full-suite pass is claimed. [Raw evidence](docs/research/results/readonly-effects-linux-20261117.json) is Release/download/restore verified.
+Declaration contexts cost 23 explicit / 16 default / 15 type-hole tokens on both retained
+tokenizers. Compiler/task costs and broader inference remain open under #434;
+do not present a meaningful or minimum 2x gain. Original missing-type refusal,
+failed readonly study receipts and their corrections remain separate.
 
-Latest intake `ea2bea726` preserves direct floating results alongside readonly
-admission. Paired draft 243 / contract 255
-retains both teams' clauses, including nested places, literal alternatives,
-complete calls, scalar tuples and typed floating expressions. The qualifying
-local tools remain `b10f`; later peer source retains its own evidence.
+Integrated tools at `dad055b34` pass the untouched EBML candidate (24 Reference /
+48 native observations), nine cache commands and native logical-call source forms.
+Latest intake `27f48e9d5` adds direct parameter groups and retains peer production
+work; paired draft 252 / contract 264 combines both independent draft-251 changes.
+Rebuild and focused checks follow this newer parser intake. Earlier broad receipts
+retain their exact pins. Readonly checks, package permissions and ordinary generic instances
+were published at `62f9ab057`. [Readonly evidence](docs/research/results/readonly-effects-linux-20261117.json)
 
 ## Next implementation
 
-Under [#434](https://github.com/vive-code-lang/vive/issues/434), the internal
-[tree_words experiment](surface/tests/inference/private-package/QUALIFIED.json)
-passes but saves only four fixture tokens. The separate
-[EBML packet](surface/tests/inference/private-package/ebml/CONTRACT.md) has eight
-frozen histories. Explicit and module-default controls each pass actual Core/
-package admission, 24 Reference and 48 native observations; the untouched type-hole
-baseline refuses as expected. Declaration context costs 23 explicit / 16 default /
-15 type-hole tokens on both retained tokenizers. This is no significant or
-whole-agent token-efficiency result.
+[#435](https://github.com/vive-code-lang/vive/issues/435) tracks private take
+inputs of already stored owning named sums. The independent
+[packet](surface/tests/modules/incoming-owning-sums/CONTRACT.md) freezes candidate,
+equally factored control and 13 complete literal contexts. No targets have run.
+Preserve existing product/Result consumers #431, original finalizer authority,
+exact nominal mappings and Source-only owning-entry restrictions. Validate the
+current refusal/control before changing the three Surface barriers; count the
+carrier in linear input limits rather than merely deleting checks.
 
-Next integrate a bounded per-header private word-type overlay from explicitly
-typed physical callers, using the existing solver at BOTH Source.Module header
-passes. Preserve private identity and source sites; keep body defaults, public
-interfaces, modes, result occupancy and refusal policy explicit. Initially keep
-inferred helpers call-free and exclude imports/foreign/generic/ambiguous cases.
-The prepared implementation remains unactivated; local recovery identifies its
-patches. Jeff has cleared Source.Module/parameter headers for this work.
-
-Broader resources, async cancellation, task graphs, native refinement, complete
-agent costs and feature-equivalent deployments remain open. Preserve SSH and
-all feature/resource ledgers. Earlier state is retained at
-[9a74408a1](https://github.com/vive-code-lang/vive/blob/9a74408a178e1391d2cb8f78ac6207ff549016a8/surface/STATE.md).
-Core cache (~2.6 GiB) is retained for continuing work; owned temporary native outputs
-are retired by their runners. No owned Rust outputs. Fable's second review is
-complete; no quota retry is pending.
+Broader resources, async cancellation, task graphs, complete agent costs, native
+refinement and full deployment parity remain open. Keep SSH and all ledgers.
+Earlier context remains in Git and compact qualifications. Active Core cache
+(~2.6 GiB) is retained for continuing work; temporary owned native outputs are
+retired by runners. No owned Rust outputs. Fable's second review is complete.

@@ -4,6 +4,7 @@ import Vive.Surface.Framed
 import Vive.Surface.Frame.Module
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Family
+import Vive.Source.PrivateTypes
 
 namespace Vive.Source
 
@@ -57,7 +58,14 @@ private def FrameInterface.includeProvider (env provider : FrameInterface) : Fra
    tables := provider.tables.fold (fun m n rows => m.insert n rows) env.tables,
    families := provider.families.fold (fun m n f => m.insert n f) env.families}
 
-private def frameHeaders (source : String) (file : Option String) (exportedOnly := false) : Except String FrameInterface := do
+private def privateDefaults (defaults : Surface.Frame.PlaceTypes)
+    (overlays : Std.HashMap Nat Surface.Frame.PlaceTypes) (line : Nat) : Surface.Frame.PlaceTypes :=
+  match overlays[line]? with
+  | none => defaults
+  | some inferred => {defaults with named := inferred.named.fold (fun m n ty => m.insert n ty) defaults.named}
+
+private def frameHeaders (source : String) (file : Option String) (exportedOnly := false)
+    (privateTypes : Std.HashMap Nat Surface.Frame.PlaceTypes := {}) : Except String FrameInterface := do
   let mut shapes := {}
   let mut tables := {}
   let mut calls := {}
@@ -90,7 +98,7 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
       let (n,sig) ← Surface.Frame.Logical.signature (file.getD "<source>") line slice.toString defaults
       signatures := signatures.insert n sig
     else if logicalHead slice then
-      let h ← Surface.Frame.Logical.header (file.getD "<source>") file line slice.toString signatures defaults qualifier
+      let h ← Surface.Frame.Logical.header (file.getD "<source>") file line slice.toString signatures (privateDefaults defaults privateTypes line) qualifier
       let p := h.declaration.procedure.get!
       let d ← Core.declaredProc p.name
       calls := calls.insert d.name ⟨d.params,p.frame,some ((h.inputs.filter (·.mode == "edit")).map (·.name)),(h.inputs.filter (·.mode == "take")).map (·.name),some (h.outputs.map (·.name))⟩
@@ -122,7 +130,9 @@ private def finishBlock (result : Module) (d : Declaration) : Except String Modu
 
 private def parseCoreBody (source : String) (file : Option String := none) (imports : FrameInterface := {}) : Except String Module := do
   let path := file.getD "<source>"
-  let interface ← if hasLogical source then imports.includeProvider <$> frameHeaders source file else pure imports
+  let privateTypes ← if hasHeader source (fun row => (row.dropPrefix? "private fn ".toSubstring).isSome) then
+    PrivateTypes.infer path source else pure {}
+  let interface ← if hasLogical source then imports.includeProvider <$> frameHeaders source file false privateTypes else pure imports
   let mut result : Module := { file }
   let mut shapes := imports.shapes
   let mut framePlaces : Std.HashMap String (List Formal) := {}
@@ -187,7 +197,7 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
       signatures := signatures.insert n sig
       continue
     if current.isNone && logicalHead slice then
-      let header ← Surface.Frame.Logical.header path file number slice.toString signatures defaults qualifier
+      let header ← Surface.Frame.Logical.header path file number slice.toString signatures (privateDefaults defaults privateTypes number) qualifier
       if header.declaration.words.head? == some "foreign" then
         result := {result with declarations := result.declarations.push {header.declaration with procedure := none}}
         continue

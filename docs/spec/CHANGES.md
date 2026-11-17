@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft 253 / contract 265 — bounded private word headers
+
+S-FRAME-001 resolves local monomorphic call-free private word-input holes from
+explicit physical caller places. The same per-line overlay feeds both header
+passes; original body defaults, modes, result occupancy, public interfaces and
+source bytes remain intact. Existing defaults/inherited contracts stay controls.
+Unsupported or conflicting evidence requires annotations. The Core companion
+continues checking resolved declarations without a new type, ABI or permission.
+Finite candidate/control, cache, full-suite and production admission gates pass
+at recorded source/tool revisions. No meaningful or whole-agent efficiency
+improvement is established by the small annotation comparison.
+
 ## Draft 252 / contract 264 — named input forwarding
 
 S-FRAME-001 admits a forwarded input range in value-producing logical calls. The signature supplies the place names and modes. Success values, refusal payloads and visible edits follow ordinary call elaboration.
@@ -4410,6 +4422,8 @@ Interface review at `ef4852be139198622b706dc971ff205f0f1d4eec`: Review floating 
 
 Interface review at `820a8547c4d8616c93e65c0ec84a8fb6312837ce`: Reviewed readonly and concrete generic admission integrated with floating returns, precision families and tuple publication; preserve both teams frames, evidence pins and catalog groups
 
+Interface review at `19f672263a59e06c211435d1b124bb18af5ebc8d`: Reviewed bounded private word-input equality inference at both Source.Module header passes, call-free local profile, explicit public/mode/result/exit policy and unchanged checked Core authority
+
 Interface review at `3b79ca631c6b15cad2031a3af117295479060fae`: Review qualified symbols in static families and collection resize calls alongside readonly effects
 
 Interface review at `b6fd3bc49316029cd0662464bfecf211abd35797`: S-FRAME-001 admits immutable table indexing and ordered iteration over declared rows with existing Core lookup and refusal behavior
@@ -4424,6 +4438,10 @@ Interface review at `9aa4c44f47062a647a9d7d027e6869d5246a6d83`: Reviewed S-FRAME
 
 Interface review at `206ecef573dd86fe04b448b4b9b5da53df6f8e89`: Reviewed S-FRAME-001 direct frame-place statements, native refusal payloads and production lowering
 
+Interface review at `2ab9bd5d3a7968c3c43cb3d069296d6b7fab2bd5`: Reviewed private header overlays together with namespace qualification, immutable table interfaces, imported declaration families and standalone frame operands; preserve both header passes and full peer interface
+
 Interface review at `237e804d3cabdb61035875ab4859f3dc6314d5bd`: Reviewed direct parameter groups, foreign signatures, named call frames and 648 migrated modules
 
 Interface review at `a3a9ebe41c030c3e2ea17b1a2b1b8659c4584550`: Reviewed named inputs and modes in logical call expressions
+
+Interface review at `d96abafca001df7fa86d5d8268cd07d9f7e5e464`: Reviewed bounded private header overlays together with direct parameter groups and named logical call input forwarding; preserve provider interfaces and both original header passes

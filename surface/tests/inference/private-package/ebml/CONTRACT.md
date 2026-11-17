@@ -1,9 +1,14 @@
 # Candidate private header inference: ebml_width
 
-This is an independent eight-history packet, not implemented production inference
-or fresh qualification. Keep the existing tree_words packet and QUALIFIED.json
-unchanged. Origins and exact source/blob pins are in ORIGINS.json. No new adapter,
-package admission, Reference or native execution has run for these files.
+The eight-history packet was frozen before implementation. Explicit and default
+controls now pass actual Core/package admission and 24 Reference / 48 native
+observations each at the recorded b10f tool baseline; untouched type holes
+refused. The bounded production overlay now passes the untouched candidate and matched
+controls through Core/package, Reference and native execution, plus four
+refusal controls, warm-cache invalidation, the full 2,823-test suite and all
+682 production roots at their recorded pins. Preserve the existing tree_words
+packet and QUALIFIED.json unchanged. Origins and exact source/blob pins are in
+ORIGINS.json; the original proposal below retains its pre-execution context.
 
 ## Frozen behavior
 
@@ -80,3 +85,24 @@ claim. Any future hook needs agent-reliability/exact-typing evidence plus measur
 cold and incremental cost; a small annotation saving alone does not justify a
 broad production inferencer. Root owns integration, builds, gates and a future
 Conventional Commit (for example `test(surface): freeze private header cases`).
+
+## Implemented overlay boundary
+
+`core/Vive/Source/PrivateTypes.lean`
+uses the existing lexer, header parser and equality solver. It supplies solved
+named types to the original header line in both Source.Module passes; it edits
+neither source bytes nor body defaults. Fully typed, defaulted and inherited
+headers keep their existing parser. Only local monomorphic word-input holes
+with strict positional physical callers enter the new path. Inferred helpers
+are call-free; imports/includes, foreign declarations, generic/compound/nested
+calls, inline bodies and missing result/custody types require explicit types.
+Unknown/conflicting evidence refuses rather than choosing a default. Checked
+Core still owns effects, occupancy, permissions and all execution admission.
+
+This bounded implementation is for exact private typing and agent reliability.
+The matched declaration contexts cost 23 explicit / 16 declared-default / 15
+type-hole tokens on both retained tokenizers. The full fixture counts include
+different explanatory comments and must not stand in for that stronger default
+control. No minimum 2x, runtime, size or compile-time gain follows.
+
+[Verified retained qualification](../../../../../docs/research/results/private-ebml-header-linux-20261117.json) preserves the original missing-type baseline and all later lanes separately.

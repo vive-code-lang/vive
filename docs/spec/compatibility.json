@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.252",
+  "edition": "0.1-draft.253",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 264,
-  "core_reviewed_commit": "a3a9ebe41c030c3e2ea17b1a2b1b8659c4584550",
+  "contract_revision": 265,
+  "core_reviewed_commit": "d96abafca001df7fa86d5d8268cd07d9f7e5e464",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -143,6 +143,13 @@
         "guide": "surface/tests/readonly-effects/CONTRACT.md",
         "scope": "Ordinary logical scalar inputs require existing checked readonly effects for direct and transitive operations on both exits. Requests never certify themselves. Core proc, physical named-frame and val/edit contracts unchanged.",
         "migration": "Rebuild older compiled images missing requiredReadOnly metadata; source compiler identity invalidates source memos. Annotate genuine logical writers edit, preserving physical frames."
+      },
+      "logical_private_word_inference": {
+        "rule": "S-FRAME-001",
+        "status": "implemented-finite-qualified-at-recorded-pins",
+        "guide": "surface/tests/inference/private-package/ebml/CONTRACT.md",
+        "scope": "Private local monomorphic call-free word-input holes from explicit positional physical caller constraints, same overlay at both headers; public/modes/results/exits and body defaults unchanged",
+        "limits": "No imports/foreign/generic or ambiguous selected helpers; no significant annotation, whole-agent or compiler-cost gain established"
       }
     },
     {
@@ -4994,6 +5001,65 @@
         "VC-002",
         "VC-005"
       ]
+    },
+    {
+      "id": "logical-private-word-type-holes",
+      "path": "surface/tests/inference/private-package/ebml/type-holes.vive",
+      "profile": "storage",
+      "kind": "positive",
+      "check": "check",
+      "contracts": [
+        "VC-002",
+        "VC-005"
+      ]
+    },
+    {
+      "id": "logical-private-word-conflicting-call",
+      "path": "surface/tests/inference/private-package/ebml/refused/conflicting-call.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-002",
+        "VC-005"
+      ],
+      "diagnostic": "incompatible contracts"
+    },
+    {
+      "id": "logical-private-word-underdetermined",
+      "path": "surface/tests/inference/private-package/ebml/refused/underdetermined.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-002",
+        "VC-005"
+      ],
+      "diagnostic": "unresolved private type hole"
+    },
+    {
+      "id": "logical-private-word-public-hole",
+      "path": "surface/tests/inference/private-package/ebml/refused/public-hole.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-002",
+        "VC-005"
+      ],
+      "diagnostic": "missing type"
+    },
+    {
+      "id": "logical-private-word-readonly-raw",
+      "path": "surface/tests/inference/private-package/ebml/refused/readonly-raw.vive",
+      "profile": "storage",
+      "kind": "negative",
+      "check": "check",
+      "contracts": [
+        "VC-002",
+        "VC-005"
+      ],
+      "diagnostic": "requires edit"
     }
   ],
   "surface_development_profile": {

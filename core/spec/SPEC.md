@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.252 / contract 264.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a3a9ebe41c030c3e2ea17b1a2b1b8659c4584550`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.253 / contract 265.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d96abafca001df7fa86d5d8268cd07d9f7e5e464`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -261,6 +261,13 @@ writeback semantics and native ABI remain unchanged. Compiled images preserve
 the required positions and reject older images lacking the mandatory field.
 The conservative effect rule can refuse identity writes and restoration; it is
 not a complete semantic noninterference decision procedure or a native theorem.
+
+A bounded Source header overlay may resolve omitted private word-input types
+from explicitly typed physical caller places before either header pass. Core
+receives the same concrete declaration and checks its original modes, custody,
+readonly obligations and both exits. This is frontend equality inference, not a
+new Core type, ABI, implicit copy or admission exemption. Public/foreign and
+resource contracts retain their explicit requirements; ambiguous inputs refuse.
 
 Surface S-MODULE-014 additionally admits a bounded authored helper that directly
 returns an existing checked stored owning outcome. One ordinary consumed input
@@ -2230,6 +2237,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/NativeMain.lean](../NativeMain.lean) |
 | [core/Vive/Frontend.lean](../Vive/Frontend.lean) |
 | [core/Vive/Source/Module.lean](../Vive/Source/Module.lean) |
+| [core/Vive/Source/PrivateTypes.lean](../Vive/Source/PrivateTypes.lean) |
 | [core/Vive/Frontend/Frames.lean](../Vive/Frontend/Frames.lean) |
 | [core/Vive/SourceSlots.lean](../Vive/SourceSlots.lean) |
 | [core/Vive/FrameSyntax.lean](../Vive/FrameSyntax.lean) |
