@@ -82,7 +82,14 @@ class IterationLocalOutcomes(unittest.TestCase):
                          ['record-payload','result-record','nested-outcome'])
         for kind in NEGATIVES['new_output_recipes']:
             with self.subTest(output=kind), self.assertRaises(Diagnostic) as caught:
-                with self.checked(sources.excluded_output_source(kind, repo=ROOT)):
+                source = sources.excluded_output_source(kind, repo=ROOT)
+                correction = json.loads((PACKET/'EXCLUSION-CORRECTIONS.json').read_text())
+                self.assertEqual(correction['parent_packet'], '60c8cdd4414224be45f11816b62b74755ee983fc')
+                if kind in correction['cases']:
+                    before, after = correction['replace']
+                    self.assertEqual(source.count(before), 1)
+                    source = source.replace(before, after, 1)
+                with self.checked(source):
                     pass
             self.assertIn(caught.exception.code,
                           ('S_RESOURCE','S_SCOPE','S_UNSUPPORTED','S_TYPE','S_SIGNATURE'))
