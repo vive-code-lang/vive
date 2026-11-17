@@ -1,0 +1,78 @@
+--- a/configure
++++ b/configure
+@@ -286,6 +286,7 @@
+   --enable-libtensorflow   enable TensorFlow as a DNN module backend
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-vvc-ctu enable checked VVC coding-tree partitioning [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+                            if openssl, gnutls or mbedtls is not used [no]
+@@ -2092,6 +2093,7 @@
+     libsvtjpegxs
+     libtensorflow
+     libtesseract
++    libvive_vvc_ctu
+     libtheora
+     libtls
+     libtorch
+@@ -7378,6 +7380,8 @@
+ enabled libsvtjpegxs      && require_pkg_config libsvtjpegxs "SvtJpegxs >= 0.10.0" SvtJpegxsEnc.h svt_jpeg_xs_encoder_init
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_vvc_ctu && { require libvive_vvc_ctu vive_vvc_ctu.h vive_vvc_ctu_channel_range -lvive_vvc_ctu;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_ctu_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+                              { enabled gpl && ! enabled nonfree && die "ERROR: LibreSSL is incompatible with the gpl"; }
+--- a/libavcodec/vvc/ctu.c
++++ b/libavcodec/vvc/ctu.c
+@@ -523,6 +523,7 @@
+ //6.4.1 Allowed quad split process
+ //6.4.2 Allowed binary split process
+ //6.4.3 Allowed ternary split process
++#if !CONFIG_LIBVIVE_VVC_CTU
+ static void can_split(const VVCLocalContext *lc, int x0, int y0,int cb_width, int cb_height,
+      int mtt_depth, int depth_offset, int part_idx, VVCSplitMode last_split_mode,
+      VVCTreeType tree_type, VVCModeType mode_type, VVCAllowedSplit* split)
+@@ -621,6 +622,8 @@
+     if (cb_width > 64 && cb_height <= 64)
+         *bth = 0;
+ }
++
++#endif
+ 
+ static int get_num_intra_subpartitions(enum IspType isp_split_type, int cb_width, int cb_height)
+ {
+@@ -2236,6 +2239,9 @@
+     return 0;
+ }
+ 
++#if CONFIG_LIBVIVE_VVC_CTU
++#include <partition_adapter.h>
++#else
+ static int derive_mode_type_condition(const VVCLocalContext *lc,
+     const VVCSplitMode split, const int cb_width, const int cb_height, const VVCModeType mode_type_curr)
+ {
+@@ -2545,6 +2551,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ #define SET_SAO(elem, value)                            \
+ do {                                                    \
+     if (!sao_merge_up_flag && !sao_merge_left_flag)     \
+@@ -2920,6 +2928,7 @@
+     }
+ }
+ 
++#if !CONFIG_LIBVIVE_VVC_CTU
+ void ff_vvc_channel_range(int *start, int *end, const VVCTreeType tree_type, const uint8_t chroma_format_idc)
+ {
+     const bool has_chroma = chroma_format_idc && tree_type != DUAL_TREE_LUMA;
+@@ -2928,3 +2937,4 @@
+     *start = has_luma   ? LUMA : CB;
+     *end   = has_chroma ? VVC_MAX_SAMPLE_ARRAYS : CB;
+ }
++#endif
