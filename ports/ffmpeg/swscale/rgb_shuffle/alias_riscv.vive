@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libswscale/riscv/rgb2rgb_rvv.S and libavutil/riscv/bswap_rvb.S.
+# Copyright 2022 Rémi Denis-Courmont.
+import alias_common.vive
+places: word
+places prefix suffix:bytes
+places dst:mutbytes
+arithmetic wrapping
+
+# A vector implementation may balance the last two strips. The VL selected
+# for this exact AVL determines which source words are read before a store.
+private asm proc rgb_strip_e32m8 in wanted:word count?:word ok = count err =
+  target __riscv __LP64__
+  clobber t0 t1
+  | .option push
+  | .option arch, +v
+  | csrr t0, vl
+  | csrr t1, vtype
+  | vsetvli %[count], %[wanted], e32, m8, ta, ma
+  | vsetvl zero, t0, t1
+  | .option pop
+end
+
+namespace sws_rgb_riscv
+
+# Clang's RVV baseline RGB32→RGB15/16 loops load two whole vector
+# registers, then store a register of narrowed words. FFmpeg's runtime CPU
+# flags do not replace these C rows.
+private asm proc rgb_vlenb in bytes?:word ok = bytes err =
+  target __riscv __LP64__ __riscv_vector
+  | csrr %[bytes], vlenb
+end
+
+private fn narrow prefix suffix edit dst, middle shared pixels output reverse
+  length = rgb_vlenb()?
+  lanes = length >> 1
+  at = 0
+  while pixels - at >= lanes
+    sws_rgb_group(prefix, suffix, edit dst, middle, shared, at << 2, at << 1, lanes, 32, output, reverse, 0, 0, 256)?
+    at += lanes
+  while at < pixels
+    sws_rgb_group(prefix, suffix, edit dst, middle, shared, at << 2, at << 1, 1, 32, output, reverse, 0, 0, 256)?
+    at += 1
+
+
+fn row prefix suffix edit dst, middle shared bytes input output reverse permutation profile
+  if profile == 3
+    narrow(prefix, suffix, edit dst, middle, shared, (bytes + 3) >> 2, output, reverse)?
+    return
+  remaining = bytes >> 2
+  at = 0
+  if profile == 1
+    # RV64 Zbb uses one 64-bit gather per two 32-bit words. An odd raw
+    # byte count has a single-word prologue when that word fits.
+    if (bytes & 1) != 0 && remaining != 0
+      sws_rgb_group(prefix, suffix, edit dst, middle, shared, 0, 0, 1, 32, 32, 0, 0, 0, permutation)?
+      at = 4
+      remaining -= 1
+    while remaining >= 2
+      sws_rgb_group(prefix, suffix, edit dst, middle, shared, at, at, 2, 32, 32, 0, 0, 0, permutation)?
+      at += 8
+      remaining -= 2
+    if remaining != 0
+      sws_rgb_group(prefix, suffix, edit dst, middle, shared, at, at, 1, 32, 32, 0, 0, 0, permutation)?
+    return
+  while remaining != 0
+    count = rgb_strip_e32m8(remaining)?
+    sws_rgb_group(prefix, suffix, edit dst, middle, shared, at, at, count, 32, 32, 0, 0, 0, permutation)?
+    at += count << 2
+    remaining -= count

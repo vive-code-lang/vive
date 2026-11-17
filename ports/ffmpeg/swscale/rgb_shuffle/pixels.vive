@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg rgb2rgb.c and rgb2rgb_template.c, copyright 2001-2011 Michael Niedermayer.
+places: word
+arithmetic wrapping
+namespace sws_rgb
+
+# The low byte of a storage word is always the first byte in memory.
+fn order16 raw big -> value
+  word = raw & 65535
+  if big == 0 return word
+  return ((word & 255) << 8) | (word >> 8)
+
+private fn order32 raw big -> value
+  if big == 0 return raw & 0xffffffff
+  lo = sws_rgb_order16(raw, 1)?
+  hi = sws_rgb_order16(raw >> 16, 1)?
+  return (lo << 16) | hi
+
+private fn widen v bits -> value
+  shift = 8 - bits
+  return (v << shift) | (v >> (bits - shift))
+
+private fn components raw depth big -> red green blue
+  if depth == 24
+    return raw & 255, (raw >> 8) & 255, (raw >> 16) & 255
+  if depth == 32
+    value = order32(raw, big)?
+    return (value >> 16) & 255, (value >> 8) & 255, value & 255
+  value = sws_rgb_order16(raw, big)?
+  if depth == 12
+    r = widen((value >> 8) & 15, 4)?
+    g = widen((value >> 4) & 15, 4)?
+    b = widen(value & 15, 4)?
+    return r, g, b
+  gbits = depth - 10
+  r = widen((value >> (5 + gbits)) & 31, 5)?
+  g = widen((value >> 5) & ((1 << gbits) - 1), gbits)?
+  b = widen(value & 31, 5)?
+  return r, g, b
+
+fn packed_pixel raw input output reverse big -> result
+  if output == 12
+    # The RGB444 swap also carries noncanonical input padding into the result.
+    value = sws_rgb_order16(raw, big)?
+    out = (value << 8 | (value & 240) | (value >> 8)) & 4095
+    return sws_rgb_order16(out, big)?
+  r, g, b = components(raw, input, big)?
+  if reverse != 0
+    other, r = r, b
+    b = other
+  if output == 24 return r | g << 8 | b << 16
+  if output == 32
+    return order32(0xff000000 | r << 16 | g << 8 | b, big)?
+  if output == 15
+    out = (r >> 3) << 10 | (g >> 3) << 5 | b >> 3
+  else
+    # RGB555 to RGB565 inserts a zero below the five green bits.
+    if input == 15
+      g &= 248
+    out = (r >> 3) << 11 | (g >> 2) << 5 | b >> 3
+  return sws_rgb_order16(out, big)?
+
+fn wide_pixel raw input output reverse swap big -> result
+  if input == 30
+    a, b, c = (raw >> 20) & 1023, (raw >> 10) & 1023, raw & 1023
+    static for component in [a, b, c]
+      component = (component << 6) | (component >> 4)
+    order = big ^ swap
+  else
+    a, b, c = raw & 65535, (raw >> 16) & 65535, (raw >> 32) & 65535
+    order = swap
+  if reverse != 0
+    other, a = a, c
+    c = other
+  static for component in [a, b, c]
+    component = sws_rgb_order16(component, order)?
+  value = a | b << 16 | c << 32
+  if output == 64
+    value |= 0xffff000000000000
+  return value
+
+fn shuffle_pixel value order -> result
+  result = 0
+  static for lane in [0, 1, 2, 3]
+    i = (order >> (2 * lane)) & 3
+    result |= ((value >> (i << 3)) & 255) << (lane << 3)
+
+fn convert_word value input output reverse swap big permutation -> result
+  if permutation < 256 return sws_rgb_shuffle_pixel(value, permutation)?
+  if input == 30 || input >= 48 return sws_rgb_wide_pixel(value, input, output, reverse, swap, big)?
+  return sws_rgb_packed_pixel(value, input, output, reverse, big)?
+
+fn load_storage src:bytes at n -> value
+  match n
+    2 =>
+      return src.u16le[at]?
+    3 =>
+      return src.u24le[at]?
+    4 =>
+      return src.u32le[at]?
+    6 =>
+      lo = src.u32le[at]
+      hi = src.u16le[at + 4]
+      return lo | hi << 32
+    _ =>
+      return src.u64le[at]?
+
+fn store_storage edit dst:mutbytes, at n value
+  match n
+    2 =>
+      dst.u16le[at] = value
+    3 =>
+      dst.u24le[at] = value
+    4 =>
+      dst.u32le[at] = value
+    6 =>
+      dst.u32le[at] = value & 0xffffffff
+      dst.u16le[at + 4] = value >> 32
+    _ =>
+      dst.u64le[at] = value
