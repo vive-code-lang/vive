@@ -5,7 +5,7 @@ places: word
 
 # A sequence header followed by a frame identifies the stream. Metadata and
 # padding may occur between them.
-private fn probe_kind(kind, edit sequence found)
+private fn probe_kind kind edit sequence found
   if kind == 1
     sequence = 1
     goto more
@@ -24,7 +24,7 @@ places input:bytes
 
 arithmetic wrapping
 
-private fn probe_sized_obu(input, at, edit end size kind)
+private fn probe_sized_obu input at edit end size kind
   room = input.len - at
   av1_sized_obu_header input[at,room] span body tag?
   end = at + span
@@ -46,14 +46,14 @@ fn av1_obu_probe(input)
 
 # Annex B has an outer, strictly terminated 32-bit length in addition to the
 # optional payload size inside the OBU.
-private fn annex_length(input, at, edit value next)
+private fn annex_length input at edit value next
   let length after
   length, after = av1_obu_payload_size(input, at)?
   guard length <= 0xffffffff
   guard input[after - 1] < 0x80
   value, next = length, after
 
-private fn annex_unit(input, edit kind size)
+private fn annex_unit input edit kind size
   let total start body tag temporal spatial
   total, start, body, tag, temporal, spatial = av1_obu_header(input)?
   kind, size = tag, body

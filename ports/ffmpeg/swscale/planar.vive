@@ -6,7 +6,7 @@ places: word
 
 # Direct 4:2:0/4:2:2 rows use one chroma pair for each pair of pixels.
 # Unsampled 4:4:4 uses the full-chroma matrix without allocating filter rows.
-private fn planar_direct(yplane uplane vplane:bytes, edit dst:mutbytes, edit layout matrix range kind sub w, h y0 u0 v0 d0 ys us vs ds bpp)
+private fn planar_direct yplane uplane vplane:bytes edit dst:mutbytes edit layout matrix range kind sub w, h y0 u0 v0 d0 ys us vs ds bpp
   let cy rv bu gu gv off rgb
   sws_yuv_matrix .. rv bu gu gv off ?
   written_w = w & 0xfffffffffffffffe
@@ -38,7 +38,7 @@ private fn planar_direct(yplane uplane vplane:bytes, edit dst:mutbytes, edit lay
       x +%= 1
     y +%= 1
 
-fn sws_planar_rgb(edit y u v:bytes, edit dst:mutbytes, edit sub layout matrix range location arithmetic w h ys us vs ds) -> written
+fn sws_planar_rgb edit y u v:bytes edit dst:mutbytes edit sub layout matrix range location arithmetic w h ys us vs ds -> written
   let y0 u0 v0 d0 ye ue ve de
   sws_planar_shape .. ?
   guard sub <= 2, layout <= 5, location <= 6, arithmetic <= 1

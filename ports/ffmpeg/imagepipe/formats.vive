@@ -4,11 +4,11 @@ import ../../../core/std/byte_io.vive
 places: word
 
 # Several formats return the extension score plus one for a four-byte signature.
-private fn imagepipe_signature(src:bytes, magic) -> score
+private fn imagepipe_signature src:bytes magic -> score
   found = src.u32be[0]? or return 0
   if found == magic then 51 else 0
 
-signature imagepipe_signatures(src:bytes, logical) -> score
+signature imagepipe_signatures src:bytes logical -> score
 
 static for (format, pattern, confidence) in [
   (cri, "\x01\x00\x00\x00\x04\x00\x00\x00DVCC", 99), # Cintel RAW, DVCC tag
@@ -92,7 +92,7 @@ fn pcx: imagepipe_signatures
     if src[i]? != 0 return 12
   51
 
-private fn qdraw_marker(src: bytes, base: word) -> yes: word
+private fn qdraw_marker src: bytes base: word -> yes: word
   on fail return 0
   guard src.u16be[base +% 6]? != 0
   v = src.u64be[base +% 8]?

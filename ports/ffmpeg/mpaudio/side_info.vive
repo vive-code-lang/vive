@@ -19,17 +19,15 @@ private fn put16(dst, edit at, val)
 # Both branches of window_switching occupy 22 bits. Keep this row in locals
 # until its Huffman bounds and block type are known. The first pass does only
 # the admission work, so an invalid final row cannot publish earlier rows.
-private fn side_row(src:bytes, edit pos, edit dst, row lsf rateIndex modeExt scfsi publish)
+private fn side_row src:bytes edit pos edit dst, row lsf rateIndex modeExt scfsi publish
   let prefix flags body tail
-  width = 29
-  invoke bits_read src pos width prefix ?
+  invoke bits_read src pos 29 prefix ?
   big = prefix >> 8 & 511
   guard big <= 288
   select.eq width lsf 0 5 10
   invoke bits_read src pos width flags ?
   split = flags & 1
-  width = 22
-  invoke bits_read src pos width body ?
+  invoke bits_read src pos 22 body ?
   select.eq width lsf 0 3 2
   invoke bits_read src pos width tail ?
   block = body >> 20
@@ -95,7 +93,7 @@ private fn side_row(src:bytes, edit pos, edit dst, row lsf rateIndex modeExt scf
 
 # Output rows are granule-major and channel-minor. Side information occupies
 # 17/32 bytes in MPEG-1 or 9/17 in MPEG-2/2.5, after header and optional CRC.
-fn side_info(src:bytes, edit dst) -> mainOffset backstep
+fn side_info src:bytes edit dst -> mainOffset backstep
   let layer rateIndex lsf channels modeExt crc
   let back
   raw = src.u32be[0]

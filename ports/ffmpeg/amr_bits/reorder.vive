@@ -5,16 +5,14 @@ import ../../../core/std/byte_ranges.vive
 
 places: word
 
-private fn map_entry(map:bytes, at width big) -> value
-  if width == 1
-    return map[at]
-  if !big
-    return map.u16le[at]
+private fn map_entry map:bytes at width big -> value
+  if width == 1 return map[at]
+  if !big return map.u16le[at]
   value = map.u16be[at]
 
 # The per-mode map stores a bit count, destination field offset and that
 # field's source-bit positions. Its zero bit count ends the map.
-fn amr_unpack(src map:bytes, edit frame:mutbytes, width big)
+fn amr_unpack src map:bytes edit frame:mutbytes width big
   size = frame.len
   invoke byte_fill frame 0 size 0 ?
   at = 0

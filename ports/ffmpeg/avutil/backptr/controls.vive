@@ -3,7 +3,7 @@ places: word
 arithmetic wrapping
 
 # Direct single-view control accepted by the parent compiler.
-fn av_backptr(buf:mutbytes, back count) -> written
+fn av_backptr buf:mutbytes back count -> written
   if back != 0
     size = buf.len
     guard back <= size, count <= (size - back)
@@ -17,7 +17,7 @@ fn av_backptr(buf:mutbytes, back count) -> written
     return count
   written = 0
 
-fn swap_adjacent(buf:mutbytes, width) -> exchanged
+fn swap_adjacent buf:mutbytes width -> exchanged
   size = buf.len
   guard width <= size, width <= (size - width)
   i = 0

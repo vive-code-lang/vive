@@ -9,7 +9,7 @@ arithmetic wrapping
 # RGBA in big-endian channel order; byte views need no alignment or padding.
 namespace qoi
 
-private fn be32(src, pos) -> value
+private fn be32 src pos -> value
   i, count, acc = pos, 0, 0
   repeat
     bytes.load byte src i ?
@@ -23,12 +23,12 @@ private fn be32(src, pos) -> value
 # Match FFmpeg's default image-size admission for an unknown pixel format:
 # eight bytes per pixel and 128 pixels of padding in each dimension must
 # fit below INT_MAX. Padded dimensions are multiplied only after bounding them.
-private fn extent(width height) -> pixels
+private fn extent width height -> pixels
   guard 0 < width, 0 < height, width <= 0x7fffffff, height <= 0x7fffffff
   guard (width + 128) * (height + 128) <= 0x0fffffff
   return width * height
 
-private fn parse(src) -> width height channels colorspace
+private fn parse src -> width height channels colorspace
   pos = 0
   be32 .. magic ?
   guard magic == 0x716f6966 # "qoif"
@@ -45,17 +45,17 @@ private fn parse(src) -> width height channels colorspace
   return w, h, ch, space
 
 # A header-only call needs 14 bytes; the decoder validates the complete packet.
-fn header(src) -> out
+fn header src -> out
   parse src w h _ _?
   out = (w << 32) + h
 
-fn info(src) -> out
+fn info src -> out
   parse src _ _ channels space?
   out = (channels << 8) + space
 
 # A plane is exposed as its lowest-addressed byte and a positive stride.
 # The reverse flag puts logical row zero at the high end for negative linesizes.
-private fn layout(w h components stride reverse cap) -> first
+private fn layout w h components stride reverse cap -> first
   if components != 3
     guard components == 4
   guard reverse <= 1, stride <= 0x80000000
@@ -67,25 +67,25 @@ private fn layout(w h components stride reverse cap) -> first
 
 namespace
 
-private fn qoi_pack(r g b a) -> px
+private fn qoi_pack r g b a -> px
   return (((r * 256 + g) * 256 + b) * 256) + a
 
 namespace qoi
 
-private fn hash(r g b a) -> slot
+private fn hash r g b a -> slot
   return (r * 3 + g * 5 + b * 7 + a * 11) & 63
 
 # The marker is never an operand. Advance the cursor only after a checked read.
-private fn next(src, edit pos, end, edit byte)
+private fn next src edit pos, end edit byte
   guard pos < end
   bytes.load byte src pos ?
   pos += 1
 
-private fn put(edit dst, edit pos, byte)
+private fn put edit dst edit pos, byte
   bytes.store dst pos byte ?
   pos += 1
 
-private fn marker(src, end)
+private fn marker src end
   i = end
   stop = i + 7
   repeat
@@ -100,7 +100,7 @@ arithmetic checked
 
 # Decode directly into the caller's scanlines. RGB-declared frames expand
 # to opaque RGBA; internal alpha always participates in decoding and hashing.
-private fn decode_rows(edit src, edit dst, width height ch stride components reverse) -> out
+private fn decode_rows edit src edit dst, width height ch stride components reverse -> out
   let slot px, table:owner
   size = src.len
   guard 23 <= size else failed
@@ -187,19 +187,19 @@ private fn decode_rows(edit src, edit dst, width height ch stride components rev
   failed:
   fail
 
-fn decode_frame(edit src, edit dst, stride components reverse) -> out
+fn decode_frame edit src edit dst, stride components reverse -> out
   parse src w h channels space?
   decode_rows src dst w h channels .. ?
 
 arithmetic wrapping
 
-fn decode(edit src, edit dst) -> out
+fn decode edit src edit dst -> out
   parse src w h channels space?
   components, reverse = 4, 0
   stride = w * components
   decode_rows src dst w h channels .. ?
 
-private fn write_be32(edit dst, edit pos, value)
+private fn write_be32 edit dst edit pos, value
   shift = 24
   write:
   byte = value >> shift & 0xff
@@ -208,7 +208,7 @@ private fn write_be32(edit dst, edit pos, value)
     shift -= 8
     goto write
 
-private fn flush(edit dst, edit pos run)
+private fn flush edit dst edit pos run
   if run != 0
     tag = run + 0xbf
     put .. tag ?
@@ -216,7 +216,7 @@ private fn flush(edit dst, edit pos run)
 
 # For a changed pixel choose INDEX, then a one- or two-byte difference,
 # then RGB(A). Adding the bias modulo 256 covers wraparound differences.
-private fn changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb pa)
+private fn changed edit dst edit pos edit table:owner px r g b a pr pg pb pa
   hash .. ?
   if table[slot]? == px
     put .. slot ?
@@ -259,7 +259,7 @@ private fn changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb pa)
     put .. a ?
 
 # Encode RGB24 or RGBA, keeping FFmpeg's row padding outside the stream.
-fn encode_frame(edit src, edit dst, width height stride components reverse space) -> out
+fn encode_frame edit src edit dst, width height stride components reverse space -> out
   let table:owner
   extent .. else failed
   size = src.len
@@ -322,7 +322,7 @@ fn encode_frame(edit src, edit dst, width height stride components reverse space
 
 
 # Convenience entry for one exactly sized, tightly packed RGBA frame.
-fn encode(edit src, edit dst, width height) -> out
+fn encode edit src edit dst, width height -> out
   extent .. px ?
   n = src.len
   components = 4

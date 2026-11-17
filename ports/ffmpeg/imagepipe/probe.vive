@@ -9,14 +9,14 @@ places src:bytes
 
 namespace imagepipe
 
-fn png(src) -> score
+fn png src -> score
   bytes.read magic src 0 u64be else no
   select.eq score magic 0x89504e470d0a1a0a 99 0
   return
   no:
   score = 0
 
-fn bmp(src) -> score
+fn bmp src -> score
   on fail goto no
   bytes.read value src 0 u16be ?
   guard value == 0x424d
@@ -32,7 +32,7 @@ arithmetic wrapping
 
 # PBM, PGM, PPM and their float/alpha variants differ in their two magic
 # letters. A run of CRs precedes LF, followed by a comment or a decimal width.
-fn pnm(src, first second) -> score
+fn pnm src first second -> score
   on fail goto no
   bytes.read x src 0 u8 ?
   guard x == 80
@@ -56,7 +56,7 @@ fn pnm(src, first second) -> score
 
 # Recognize the same SOI -> SOF -> SOS -> EOI transitions as the registered
 # MJPEG pipe. APP0/JFIF and APP1/Exif raise the score of an incomplete scan.
-fn jpeg(src, logical) -> score
+fn jpeg src logical -> score
   guard logical <= src.len
   bytes.read value src 0 u16be else no
   guard value == 0xffd8 else no
@@ -91,17 +91,15 @@ fn jpeg(src, logical) -> score
     advance:
     at += 1
     goto scan
-  if state == 0xd9
-    return 51
-  if state == 0xda
-    return 25 + tagged
+  if state == 0xd9 return 51
+  if state == 0xda return 25 + tagged
   return 7
   no:
   score = 0
 
 # APP, COM, LSE and DRI segments may precede the JPEG-LS frame marker.
 # Segment lengths include their two length bytes. Marker-like payload bytes are data.
-fn jpegls(src) -> score
+fn jpegls src -> score
   on fail goto no
   bytes.read tag src 0 u16be ?
   guard tag == 0xffd8
@@ -134,7 +132,7 @@ fn jpegls(src) -> score
 
 # PGM and PGMYUV share their wire magic. Only an exact final .pgmyuv
 # suffix (ASCII case-insensitive) selects the YUV interpretation.
-fn gray(src name:bytes, yuv) -> score
+fn gray src name:bytes yuv -> score
   length = name.len
   suffix = 0
   guard length >= 7 else choose

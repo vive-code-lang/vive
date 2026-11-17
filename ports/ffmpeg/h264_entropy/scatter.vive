@@ -3,7 +3,7 @@
 # FFmpeg supplies an H.264 scan and optional native-endian dequantizer table.
 # Check the complete view before writing, and touch only nonzero entropy
 # coefficients: an 8x8 transform is filled by four separate residual calls.
-fn h264_cavlc_apply(raw scan factors:bytes, plane:mutbytes, maximum wide big:word) -> total:word
+fn h264_cavlc_apply raw scan factors:bytes plane:mutbytes maximum wide big:word -> total:word
   guard 68 <= raw.len, maximum <= 16, 0 < maximum, wide <= 1, big <= 1
   count = raw.u32le[0]
   guard count <= maximum

@@ -6,13 +6,13 @@ places src:bytes
 
 namespace apng
 
-private fn sequence(src, data, edit sequence)
+private fn sequence src data edit sequence
   guard src.u32be[data] == sequence
   sequence +%= 1
 
 # Check the frame rectangle and operation bytes before reserving any image
 # storage. Only an fcTL attached to the default IDAT image must fill IHDR.
-fn control(src, data w h default_image)
+fn control src data w h default_image
   at = data +% 4
   static for field in [fw, fh, x]
     read src[edit at] u32be(field)
@@ -30,7 +30,7 @@ fn control(src, data w h default_image)
 # Validate the entire immutable datastream. All fcTL/fdAT records share one
 # gapless sequence. The IDAT image occurs exactly once, possibly as a poster
 # preceding the first animation frame. Only the frame controls count in acTL.
-fn plan(src) -> width height count plays first idat idat_end palette trans clear
+fn plan src -> width height count plays first idat idat_end palette trans clear
   let w h
   let kind n data next
   w, h = png_file_header(src)?
@@ -121,12 +121,12 @@ fn plan(src) -> width height count plays first idat idat_end palette trans clear
   publish:
   return w, h, frames, loops, control, default_at, default_end, pal, trns, alpha
 
-fn info(src) -> width height count plays
+fn info src -> width height count plays
   let first idat end pal trns clear
   width, height, count, plays, first, idat, end, pal, trns, clear = plan(src)?
 
 # Fixed fcTL fields shared by frame decoding and compressed packet selection.
-private fn frame_fields(src, pos) -> w h left top time flags
+private fn frame_fields src pos -> w h left top time flags
   at = pos +% 12
   static for field in [width, height, x, y, delay]
     read src[edit at] u32be(field)
@@ -136,7 +136,7 @@ private fn frame_fields(src, pos) -> w h left top time flags
 # After plan accepts the stream, one fcTL and its data end at the next fcTL
 # or IEND. The encoded delay is preserved as two 16-bit fields; the default
 # FFmpeg demux clock rounds to nearest at 100,000 ticks/second.
-fn frame(src, pos) -> next width height x y delay ops ticks
+fn frame src pos -> next width height x y delay ops ticks
   let w h left top time flags kind n data stop
   w, h, left, top, time, flags = frame_fields(src, pos)?
   num = time >> 16
@@ -159,7 +159,7 @@ fn frame(src, pos) -> next width height x y delay ops ticks
 
 # Plan a stream copy over the already indexed frame controls. Zero plays
 # means unlimited repeats; skip applies only to the first play.
-fn copy_range(src, offsets:span, width height plays limit nonkey) -> skip wanted
+fn copy_range src, offsets:span width height plays limit nonkey -> skip wanted
   let w h x y delay flags
   n = offsets.len
   i = 0

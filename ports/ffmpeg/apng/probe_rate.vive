@@ -14,7 +14,7 @@ places: word
 
 arithmetic wrapping
 
-private fn standard_rate(j) -> n d
+private fn standard_rate j -> n d
   if j < 360
     n = j + 1
     d = 12
@@ -32,7 +32,7 @@ private fn standard_rate(j) -> n d
   n = v * 1000
   d = 1001
 
-private fn rate_value(n d) -> rate:f64
+private fn rate_value n d -> rate:f64
   let a b:f64
   fp.of_word a n
   fp.of_word b d
@@ -40,7 +40,7 @@ private fn rate_value(n d) -> rate:f64
 
 # Above 2^52 every binary64 value is already integral. Below it, adding
 # and subtracting 2^52 rounds a nonnegative tick to nearest, ties to even.
-private fn phase_variance(pts:span, n, edit rate:f64, phase) -> value
+private fn phase_variance pts:span n edit rate:f64 phase -> value
   let bits, large clock half offset x nearest e sum squares tmp count:f64
   fp.from_bits large 0x4330000000000000
   fp.of_word clock 100000
@@ -77,7 +77,7 @@ private fn phase_variance(pts:span, n, edit rate:f64, phase) -> value
 
 # The fitted clock uses the average only to correct a high-rate estimate.
 # Find the closest standard rate within one percent when that decision needs it.
-private fn probe_average(n sum) -> num den
+private fn probe_average n sum -> num den
   let avg rate one err:f64, qn qd
   an = (n - 1) * 100000
   ad = sum
@@ -101,7 +101,7 @@ private fn probe_average(n sum) -> num den
 arithmetic checked
 
 # At most twenty packet intervals or half a second participate in the probe.
-fn apng_probe_rate(edit pts:span, duration:span) -> num den
+fn apng_probe_rate edit pts:span duration:span -> num den
   let divisor qn qd window extent bits an ad, rate tmp total clock ar br:f64
   size = pts.len
   guard size == duration.len

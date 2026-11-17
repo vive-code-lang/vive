@@ -3,7 +3,7 @@
 places: word
 
 # Read the least significant bit of each octet first. Refusals preserve pos.
-fn bits_read_le(src:bytes, edit pos, width) -> value
+fn bits_read_le src:bytes edit pos, width -> value
   guard width <= 64
   n = src.len
   guard n <= 0x1fffffffffffffff
@@ -11,8 +11,7 @@ fn bits_read_le(src:bytes, edit pos, width) -> value
   guard pos <= limit
   guard width <= limit -% pos
   end = pos +% width
-  if width == 0
-    return 0
+  if width == 0 return 0
   at = pos >> 3
   skip = pos & 7
   if width <= 8 -% skip
@@ -47,7 +46,7 @@ fn bits_read_le(src:bytes, edit pos, width) -> value
 
 # Consume a run of one bits and its terminating zero. A missing terminator
 # or a run longer than maximum preserves both the cursor and the output.
-fn bits_ones_le(src:bytes, edit pos, maximum) -> value
+fn bits_ones_le src:bytes edit pos, maximum -> value
   n = src.len
   guard n <= 0x1fffffffffffffff
   at = pos >> 3

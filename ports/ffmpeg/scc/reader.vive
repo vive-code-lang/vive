@@ -2,19 +2,19 @@
 import input.vive
 places: word
 
-extern c peek(job) -> value = ff_vive_scc_peek
-extern c take(job) = ff_vive_scc_take
-extern c prefix(job) -> score = ff_vive_scc_prefix
-extern c stream(job ticks) = ff_vive_scc_stream
-extern c line(job) -> pos length = ff_vive_scc_line
-extern c eof(job) -> flag = ff_vive_scc_eof
-extern c time(job length prior) -> valid stamp delta = ff_vive_scc_time
-extern c words(job length cursor) -> next bytes split = ff_vive_scc_words
-extern c insert(job pos stamp count) = ff_vive_scc_insert
-extern c duration(job span) = ff_vive_scc_duration
-extern c finalize(job) = ff_vive_scc_finalize
+extern c peek job -> value = ff_vive_scc_peek
+extern c take job = ff_vive_scc_take
+extern c prefix job -> score = ff_vive_scc_prefix
+extern c stream job ticks = ff_vive_scc_stream
+extern c line job -> pos length = ff_vive_scc_line
+extern c eof job -> flag = ff_vive_scc_eof
+extern c time job length prior -> valid stamp delta = ff_vive_scc_time
+extern c words job length cursor -> next bytes split = ff_vive_scc_words
+extern c insert job pos stamp count = ff_vive_scc_insert
+extern c duration job span = ff_vive_scc_duration
+extern c finalize job = ff_vive_scc_finalize
 
-fn scc_probe_reader(job) -> score
+fn scc_probe_reader job -> score
   let c hit
   poll:
   invoke peek job c ?

@@ -9,7 +9,7 @@ arithmetic wrapping
 
 # Both grids use sixths of a sample. Dividing sixths + 2 yields the integer
 # lag and the signed interpolation fraction biased by two.
-fn amrnb_pitch(mode subframe index previous) -> lag fraction_plus_two
+fn amrnb_pitch mode subframe index previous -> lag fraction_plus_two
   if subframe != 0
     guard subframe == 2, mode > 1 else relative
   if mode == 7

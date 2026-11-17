@@ -6,7 +6,7 @@ places: word
 
 arithmetic wrapping
 
-private fn rat_compare(an ad bn bd) -> out
+private fn rat_compare an ad bn bd -> out
   diff = an * bd - bn * ad
   if diff != 0
     diff = diff ^ ad ^ bd
@@ -27,13 +27,11 @@ private fn rat_compare(an ad bn bd) -> out
 
 namespace av
 
-fn nearer_q(n d an ad bn bd) -> near
+fn nearer_q n d an ad bn bd -> near
   top = an * bd + (bn * ad)
   bottom = ad * bd << 1
-  mode = 3
-  up = rescale_rnd(top, d, bottom, mode)?
-  mode = 2
-  down = rescale_rnd(top, d, bottom, mode)?
+  up = rescale_rnd(top, d, bottom, 3)?
+  down = rescale_rnd(top, d, bottom, 2)?
   y = down ^ 9223372036854775808
   key = n ^ 9223372036854775808
   direction = 0
@@ -46,7 +44,7 @@ fn nearer_q(n d an ad bn bd) -> near
 
 # The public ABI uses zero-denominator termination. Its adapter borrows the
 # preceding AVRational elements as bytes; each native-endian field is bounded.
-fn find_nearest_q_idx(n d, items:bytes, big) -> index
+fn find_nearest_q_idx n d, items:bytes big -> index
   length = items.len
   bestD = bestN = choice = off = i = 0
   while off != length

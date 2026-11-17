@@ -4,7 +4,7 @@
 
 places: word
 
-fn jpeg_probe_step(marker, edit state, repeated_scan, edit event)
+fn jpeg_probe_step marker edit state, repeated_scan edit event
   event = marker
   if marker < 0xc0
     guard marker <= 1 -> done, invalid

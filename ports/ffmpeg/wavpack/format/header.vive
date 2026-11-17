@@ -5,7 +5,7 @@ import ../rates.vive
 
 places: word
 
-private fn declared_block(data:bytes) -> size
+private fn declared_block data:bytes -> size
   guard data.u32le[0] == 0x6b707677
   bytes = data.u32le[4]
   guard bytes <= 1048576
@@ -13,7 +13,7 @@ private fn declared_block(data:bytes) -> size
 
 places data:bytes
 
-fn wv_file_probe(data) -> score
+fn wv_file_probe data -> score
   size = data.len
   on fail goto absent
   guard 32 < size
@@ -24,7 +24,7 @@ fn wv_file_probe(data) -> score
   absent:
   score = 0
 
-fn wv_file_block(data) -> payload version total pts samples flags
+fn wv_file_block data -> payload version total pts samples flags
   guard 32 <= data.len
   declared_block data p?
   v = data.u16le[8]
@@ -33,7 +33,7 @@ fn wv_file_block(data) -> payload version total pts samples flags
 
 # Inspect metadata from the held first block. Using its actual bytes also
 # permits a custom-rate or multi-block recording to arrive over a pipe.
-private fn read_metadata(data, start, edit rate factor count mask)
+private fn read_metadata data start edit rate factor count mask
   let id data_at size padded next status custom_rate channels speakers consumed known
   limit = data.len
   at = start
@@ -67,12 +67,12 @@ private fn read_metadata(data, start, edit rate factor count mask)
 # Only DSD, custom rates and unknown multi-block channel counts need a payload.
 namespace wv_file
 
-fn needs_metadata(flags prior_channels) -> needed
+fn needs_metadata flags prior_channels -> needed
   if (flags >> 31) != 0 || ((flags >> 23) & 15) == 15 return 1
   if (flags & 0x1800) != 0x1800 && prior_channels == 0 return 1
   return 0
 
-fn parameters(data, body first flags, edit prev_rate prev_count prev_mask prev_depth) -> hz channels speakers bits
+fn parameters data body first flags edit prev_rate prev_count prev_mask prev_depth -> hz channels speakers bits
   dsd = flags >> 31
   depth = (flags & 3) +% 1 <<% 3
   select.eq depth dsd 0 depth 0
@@ -103,5 +103,5 @@ fn parameters(data, body first flags, edit prev_rate prev_count prev_mask prev_d
   commit:
   return prev_rate, prev_count, prev_mask, prev_depth
 
-fn cookie(dst:mutbytes, version)
+fn cookie dst:mutbytes version
   dst.u16le[0] = version

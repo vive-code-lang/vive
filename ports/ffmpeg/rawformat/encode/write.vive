@@ -4,32 +4,31 @@
 # must be admitted before its offset and length reach the word-only I/O leaf.
 places: word
 
-extern c write_bytes(io offset count) = vive_rawenc_avio_write
+extern c write_bytes io offset count = vive_rawenc_avio_write
 
-private fn emit_raw_view(view:bytes, io offset)
+private fn emit_raw_view view:bytes io offset
   n = view.len
   write_bytes .. n ?
 
 namespace rawenc
 
-fn write_range(pkt:bytes, io offset count) -> written
+fn write_range pkt:bytes io offset count -> written
   emit_raw_view pkt[offset,count] .. ?
   written = count
 
 # A raw packet is one AVIO write, including on a zero-byte input. AVIO owns
 # buffering and its latched I/O error. The pinned packet callback returns zero.
-fn packet(pkt:bytes, io) -> written
+fn packet pkt:bytes io -> written
   n = pkt.len
-  offset = 0
-  written = write_range(pkt, io, offset, n)?
+  written = write_range(pkt, io, 0, n)?
 
-fn data_streams(count) -> accepted
+fn data_streams count -> accepted
   if count == 1 return 1
   return 0
 
 # AV1 requests a temporal delimiter on every stream. H.26x only asks for
 # MP4-to-Annex-B when a first packet of at least five bytes lacks a start code.
-fn filter(packet:bytes, always) -> install
+fn filter packet:bytes always -> install
   if always == 0
     guard packet.len >= 5 else passthrough
     code = packet.u32be[0]
@@ -44,10 +43,10 @@ fn filter(packet:bytes, always) -> install
 # its own position and latched I/O error at the ordinary libavformat boundary.
 namespace
 
-extern c seek(io at) = vive_rawenc_avio_seek
-extern c wb32(io value) = vive_rawenc_avio_wb32
+extern c seek io at = vive_rawenc_avio_seek
+extern c wb32 io value = vive_rawenc_avio_wb32
 
-fn rawenc_adx_trailer(io seekable size channels) -> patched
+fn rawenc_adx_trailer io seekable size channels -> patched
   guard seekable != 0 else skip
   count = size -% 36
   negative = count >> 63

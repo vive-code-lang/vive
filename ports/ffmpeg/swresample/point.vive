@@ -2,7 +2,7 @@
 # Copyright (c) 2004-2012 Michael Niedermayer. SPDX-License-Identifier: LGPL-2.1-or-later.
 # The Q32 selector uses FFmpeg's +1 bias. The clock is separately rational:
 # advancing it with the rounded selector would drift when the rate changes.
-fn swr_point(src:bytes, dst:mutbytes, frames limit width index fraction denom increment:word) -> produced used phase tail:word
+fn swr_point src:bytes dst:mutbytes frames limit width index fraction denom increment:word -> produced used phase tail:word
   static for field in [frames, limit, index, denom]
     guard field <= 0x7fffffff
   guard fraction < denom, 0 < increment, increment <= 0x7fffffff

@@ -17,20 +17,20 @@ places buf dst hybrid out tmp:mutbytes
 # of both operands, including any earlier modulo-32 doubling.
 namespace imdct
 
-private fn get(src, edit at, big)
+private fn get src edit at, big
   if !big
     at = src.u32le[at]
     return
   at = src.u32be[at]
 
-private fn put(dst, at big value)
+private fn put dst at big value
   bits = value & 0xffffffff
   if !big
     dst.u32le[at] = bits
     return
   dst.u32be[at] = bits
 
-private fn save(dst, value)
+private fn save dst value
   dst.u32le[0] = (value & 0xffffffff)
 
 arithmetic wrapping
@@ -42,7 +42,7 @@ private fn product(edit x, coeff shift)
 
 # The first nine-point transform reads words 0,2,...,16, and the second
 # reads 1,3,...,17 through a shifted view. Both produce interleaved rows.
-private fn nine(src, edit tmp, big)
+private fn nine src edit tmp, big
   hi, a, b, c, d, e, f, g, h, k = 32, 0, 8, 16, 24, 32, 40, 48, 56, 64
   static for field in [a, b, c, d, e, f, g, h, k]
     get(src, edit field, big)?
@@ -96,7 +96,7 @@ private fn nine(src, edit tmp, big)
   invoke save tmp[32,4] v ?
 
 # Both scans descend so each addition uses the original left neighbor.
-private fn prefix(edit src:mutbytes, big distance stop)
+private fn prefix edit src:mutbytes big distance stop
   at = 68
   next:
   x = at
@@ -111,7 +111,7 @@ private fn prefix(edit src:mutbytes, big distance stop)
 
 # The 18 windows address output samples 32 words apart. Previous and
 # next overlap share the same four-word-stride column.
-private fn overlap(edit buf out, win, sample current next big)
+private fn overlap edit buf out, win sample current next big
   hi = 32
   coeff = sample << 2
   get(win, edit coeff, big)?
@@ -140,7 +140,7 @@ end
 
 namespace
 
-private fn imdct36_band(edit hybrid buf out, win, edit tmp, big)
+private fn imdct36_band edit hybrid buf out, win edit tmp, big
   static for (offset, width) in [(4, 4), (8, 12)]
     distance, stop = offset, width
     imdct_prefix(edit hybrid, big, distance, stop)?
@@ -185,7 +185,7 @@ private fn imdct36_band(edit hybrid buf out, win, edit tmp, big)
 
 # One native S32 column at the real decoder's strides, with its chosen
 # padded 40-word window row. All caller-visible writes follow admission.
-fn mp3_imdct36_fixed(edit hybrid buf out, win, edit tmp, big) -> written
+fn mp3_imdct36_fixed edit hybrid buf out, win edit tmp, big -> written
   guard big <= 1
   static for (source, offset) in [(hybrid, 72), (buf, 276), (out, 2180), (win, 160), (tmp, 72)]
     n = source.len
@@ -198,7 +198,7 @@ private fn imdct_pair(edit dst, left right big value)
     imdct_put dst field big value?
 
 # One of three short windows. Its six input lines are three words apart.
-private fn imdct12_band(src, edit dst, big)
+private fn imdct12_band src edit dst, big
   hi, a, b, c, d, e, f = 32, 0, 12, 24, 36, 48, 60
   static for field in [a, b, c, d, e, f]
     imdct_get(src, edit field, big)?
@@ -250,7 +250,7 @@ private fn imdct12_band(src, edit dst, big)
   left, right = 24, 44
   imdct_pair(edit dst, left, right, big, value)?
 
-fn mp3_imdct12_fixed(hybrid:bytes, edit out, big) -> written
+fn mp3_imdct12_fixed hybrid:bytes edit out, big -> written
   guard big <= 1
   guard 64 <= hybrid.len
   guard 48 <= out.len
@@ -277,7 +277,7 @@ private fn drain(edit buf out, big count clear)
 # Each short transform advances six samples. The first two hops publish
 # their first half and save their second half in overlap. The third adds
 # its first half to the retained overlap and clears the last six slots.
-private fn short_hop(edit buf out, win tmp:bytes, big hop)
+private fn short_hop edit buf out, win tmp:bytes big hop
   hi, i, zero = 32, 0, 0
   select.eq readBase hop 0 96 192
   select.eq writeBase hop 0 192 0
@@ -313,7 +313,7 @@ private fn short_hop(edit buf out, win tmp:bytes, big hop)
   i += 1
   guard i >= 6 else next
 
-private fn short_band(hybrid:bytes, edit buf out, win, edit tmp, big)
+private fn short_band hybrid:bytes edit buf out, win edit tmp, big
   count, clear = 6, 0
   drain(edit buf, edit out, big, count, clear)?
   hop = 0
@@ -326,7 +326,7 @@ private fn short_band(hybrid:bytes, edit buf out, win, edit tmp, big)
 
 # The scalar decoder processes at least two bands. Above that floor the
 # last nonzero 32-bit spectral line determines the number of active bands.
-private fn limit(hybrid:bytes) -> count
+private fn limit hybrid:bytes -> count
   bands, at, base = 32, 2304, 2232
   scan:
   at -= 4
@@ -347,7 +347,7 @@ arithmetic checked
 # already folded into rows 4..7.
 namespace
 
-fn mp3_imdct_fixed(edit hybrid buf out, wins:bytes, edit tmp, block mixed big) -> active
+fn mp3_imdct_fixed edit hybrid buf out, wins:bytes edit tmp, block mixed big -> active
   guard block <= 3, mixed <= 1, big <= 1
   static for field in [hybrid, buf, out]
     n = field.len

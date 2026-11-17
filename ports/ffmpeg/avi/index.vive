@@ -7,7 +7,7 @@ places dst:mutbytes
 
 namespace avi
 
-fn idx1(src) -> tag offset size key
+fn idx1 src -> tag offset size key
   let st kind
   id = src.u32be[0]
   st, kind = stream_tag(id)?
@@ -15,11 +15,9 @@ fn idx1(src) -> tag offset size key
   key = (flags & 16) >> 4
   tag, offset, size = id, pos, n
 
-fn odml(src, extent) -> type count tag base
+fn odml src extent -> type count tag base
   let st k
-  width = src.u16le[0]
-  subtype = src[2]
-  kind = src[3]
+  read src[0] u16le(width) u8(subtype, kind)
   read src[4] u32le(n) u32be(id)
   st, k = stream_tag(id)?
   off = src.u64le[12]
@@ -34,7 +32,7 @@ fn odml(src, extent) -> type count tag base
   guard n *% size +% 24 <= extent
   return kind, n, id, off
 
-fn leaf(src, base) -> header size key
+fn leaf src base -> header size key
   read src[0] u32le(offset, len)
   pos = base +% offset
   guard base <= pos, 8 <= pos
@@ -42,19 +40,19 @@ fn leaf(src, base) -> header size key
   size = len & 0x7fffffff
   key = (len >> 31) ^ 1
 
-fn super(src) -> pos span duration
+fn super src -> pos span duration
   read src[0] u64le(at) u32le(len, n)
   guard 32 <= len, at <= 0x7fffffffffffffff
   return at, len, n
 
-fn write_chunk(dst, tag size) -> written
+fn write_chunk dst tag size -> written
   guard 8 <= dst.len, size <= 0xffffffff
   write dst[0] u32be(tag) u32le(size)
   written = 8
 
 arithmetic wrapping
 
-fn write_idx1(dst, tag key pos size) -> written
+fn write_idx1 dst tag key pos size -> written
   let track kind
   track, kind = stream_tag(tag)?
   guard key <= 1, pos <= 0xffffffff, size <= 0xffffffff
@@ -63,18 +61,18 @@ fn write_idx1(dst, tag key pos size) -> written
   write dst[0] u32be(tag) u32le(flag, pos, size)
   written = 16
 
-fn write_leaf(dst, offset size key) -> written
+fn write_leaf dst offset size key -> written
   guard 8 <= dst.len, offset <= 0xffffffff, size <= 0x7fffffff, key <= 1
   flags = ((key ^ 1) << 31) + size
   write dst[0] u32le(offset, flags)
   written = 8
 
-fn write_super(dst, offset span ticks) -> written
+fn write_super dst offset span ticks -> written
   guard 16 <= dst.len, offset <= 0x7fffffffffffffff, 32 <= span, span <= 0xffffffff, ticks <= 0xffffffff
   write dst[0] u64le(offset) u32le(span, ticks)
   written = 16
 
-fn write_odml(dst, type count tag base) -> written
+fn write_odml dst type count tag base -> written
   let st kind
   guard 24 <= dst.len
   st, kind = stream_tag(tag)?
@@ -85,21 +83,19 @@ fn write_odml(dst, type count tag base) -> written
   guard type == 0, base == 0
   width = 4
   emit:
-  dst.u16le[0] = width
-  dst[2] = 0
-  dst[3] = type
+  write dst[0] u16le(width) u8(0, type)
   write dst[4] u32le(count) u32be(tag) u64le(base) u32le(0)
   written = 24
 
 # Header counters and pipe placeholders for FFmpeg's registered AVI muxer.
-fn main_values(dst, bytes_per_second seekable frames) -> written
+fn main_values dst bytes_per_second seekable frames -> written
   guard 56 <= dst.len, bytes_per_second <= 0x7fffffff, frames <= 0xffffffff, seekable <= 1
   flags = (seekable << 4) + 0x900
   dst.u32le[4] = bytes_per_second
   write dst[12] u32le(flags, frames)
   written = 56
 
-fn stream_values(dst, kind seekable count largest) -> written
+fn stream_values dst kind seekable count largest -> written
   guard 56 <= dst.len, count <= 0xffffffff, largest <= 0x7fffffff
   if seekable == 1
     frames, suggested = count, largest
@@ -117,11 +113,10 @@ fn stream_values(dst, kind seekable count largest) -> written
 
 # avidec estimates a missing codec bitrate only when the index covers the file
 # and indexed packet lengths explain its occupied extent.
-fn index_coverage(file last total) -> covered
+fn index_coverage file last total -> covered
   let rounded lower upper
   guard file <= 0x7fffffffffffffff, last <= file, total <= file
-  near = 5
-  invoke av_rescale_rnd file 9 10 near rounded ?
+  invoke av_rescale_rnd file 9 10 5 rounded ?
   guard rounded <= last else no
   near = 0
   invoke av_rescale_rnd total 9 10 near upper ?
@@ -131,7 +126,7 @@ fn index_coverage(file last total) -> covered
   no:
   covered = 0
 
-fn index_bitrate(bytes first last scale rate) -> bitrate
+fn index_bitrate bytes first last scale rate -> bitrate
   let value
   guard first < last, 0 < scale, rate <= 0x7fffffff
   ticks = last - first
@@ -139,7 +134,6 @@ fn index_bitrate(bytes first last scale rate) -> bitrate
   guard ticks <= cap
   den = ticks * scale
   num = rate * 8
-  near = 5
-  invoke av_rescale_rnd bytes num den near value ?
+  invoke av_rescale_rnd bytes num den 5 value ?
   guard value <= 0x7fffffffffffffff
   bitrate = value

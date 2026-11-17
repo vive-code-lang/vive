@@ -2,7 +2,7 @@
 
 # Dot two complete signed-16 spans. Return the full word sum,
 # including for overlapping read-only spans. Zero selects little endian.
-fn dot_i16(a b:bytes, big:word) -> sum:word
+fn dot_i16 a b:bytes big:word -> sum:word
   n = a.len
   guard b.len == n
   guard n & 1 == 0, big <= 1

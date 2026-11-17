@@ -11,7 +11,7 @@ arithmetic wrapping
 # error detection, intra. Geometry comes from the container.
 namespace ffv3
 
-private fn config_shape(cfg:bytes, width height)
+private fn config_shape cfg:bytes width height
   v = cfg.u32le[0]
   guard v == 3
   v = cfg.u32le[4]
@@ -39,7 +39,7 @@ private fn config_shape(cfg:bytes, width height)
 places defs src:bytes
 places dst rc:mutbytes
 
-private fn transitions_io(src, edit dst rc, defs, edit state trans:mutbytes, write coder)
+private fn transitions_io src edit dst rc, defs edit state trans:mutbytes write coder
   if coder == 2
     i, signed, bank = 1, 1, 0
     while i != 256
@@ -53,7 +53,7 @@ private fn transitions_io(src, edit dst rc, defs, edit state trans:mutbytes, wri
 
 # The per-state probability banks used when coding nondefault initial states
 # begin at 64, one 32-byte bank per column of a context.
-private fn initial_io(src, edit dst rc, defs, edit state initial:mutbytes, write off size)
+private fn initial_io src edit dst rc, defs edit state initial:mutbytes write off size
   n = initial.len
   guard off <= n
   n -= off
@@ -71,8 +71,7 @@ private fn initial_io(src, edit dst rc, defs, edit state initial:mutbytes, write
   bank, kind = 0, 2
   invoke ffv3_io src dst rc defs state write kind bank flag ?
   if flag == 0
-    val = 128
-    invoke ffv3_fill initial off size val ?
+    invoke ffv3_fill initial off size 128 ?
     return
   at, kind = off, 1
   while at != end
@@ -85,7 +84,7 @@ private fn initial_io(src, edit dst rc, defs, edit state initial:mutbytes, write
     val = pred + diff & 255
     write initial[edit at] u8(val)
 
-fn config(src, edit dst rc, defs, edit trans state cfg qs initial:mutbytes, write width height) -> used
+fn config src edit dst rc, defs edit trans state cfg qs initial:mutbytes write width height -> used
   let stop
   guard write <= 1
   fill, size = 128, 1088

@@ -2,7 +2,7 @@
 
 # ff_get_line consumes through CR, LF or NUL, and retains at most one final
 # line delimiter in its bounded destination. Keep all other whitespace.
-fn subtitle_line_length(text:bytes, edit length:word)
+fn subtitle_line_length text:bytes edit length:word
   n = text.len
   length = n
   guard n != 0 else done

@@ -9,11 +9,11 @@ private fn rotate(edit value count)
   value = (value << count | (value >> (32 - count))) & 0xffffffff
 
 
-private fn schedule_at(ring:bytes, round, edit value)
+private fn schedule_at ring:bytes round edit value
   offset = (round & 15) << 2
   value = ring.u32be[offset]
 
-private fn schedule(edit ring:mutbytes, edit round value)
+private fn schedule edit ring:mutbytes edit round value
   part = w = 0
   schedule_at .. w ?
   if !(round < 16)
@@ -25,12 +25,12 @@ private fn schedule(edit ring:mutbytes, edit round value)
     ring.u32be[(round & 15) << 2] = w
   value = w
 
-private fn accumulate(context:mutbytes, offset, edit value)
+private fn accumulate context:mutbytes offset edit value
   value += context.u32be[offset]
   value &= 0xffffffff
   context.u32be[offset] = value
 
-private fn round(edit ring:mutbytes, edit round, a, edit b, c d, edit e)
+private fn round edit ring:mutbytes edit round, a edit b, c d edit e
   w = 0
   schedule .. w ?
   if !(round < 20)

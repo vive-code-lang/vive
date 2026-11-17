@@ -3,7 +3,7 @@
 # Go tests its wrapping endpoint once per Next call. Consuming the offset
 # happens inside that call, so only the first poll and polls after a yield
 # can stop at the endpoint.
-fn collection_window(limit offset consumed:word) -> action:word
+fn collection_window limit offset consumed:word -> action:word
   if limit != 0 && (consumed == 0 || offset < consumed) && limit +% offset <= consumed return 0
   if consumed +% 1 <= offset return 1
   2

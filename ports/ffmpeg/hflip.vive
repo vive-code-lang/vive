@@ -3,7 +3,7 @@ import ../../core/std/byte_io.vive
 private map reverse_octets reverse u8 u8 word_identity
 private map reverse_rgb reverse u24le u24le word_identity
 
-fn hflip_row(src:bytes, edit dst:mutbytes, pixels pixel_bytes:word) -> written:word
+fn hflip_row src:bytes edit dst:mutbytes pixels pixel_bytes:word -> written:word
   if pixel_bytes == 1
     invoke reverse_octets src[0,pixels] dst[0,pixels] written ?
     return

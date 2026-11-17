@@ -4,7 +4,7 @@ places: word
 
 namespace vp8
 
-private fn absdiff(a b) -> difference
+private fn absdiff a b -> difference
   high = max(a, b)
   low = min(a, b)
   difference = high -% low
@@ -17,7 +17,7 @@ private fn signed_clip(edit value)
 
 places img:mutbytes
 
-private fn adjust(img, at delta)
+private fn adjust img at delta
   v = img[at]
   v +%= delta
   max = 255
@@ -107,7 +107,7 @@ private fn filter_sample(edit img, edge step threshold interior hev simple outer
 
 arithmetic wrapping
 
-fn filter_edge(edit img, edit edge, normal along length threshold interior hev simple outer) -> written
+fn filter_edge edit img edit edge, normal along length threshold interior hev simple outer -> written
   i = 0
   while i != length
     filter_sample(edit img, edge, normal, threshold, interior, hev, simple, outer)?
@@ -144,7 +144,7 @@ private fn filter_plane(edit img, stride dim mx my level interior hev simple inn
 
 arithmetic checked
 
-fn filter_mb(cfg mb:bytes, edit yp up vp:mutbytes, mx my cols key) -> done
+fn filter_mb cfg mb:bytes edit yp up vp:mutbytes mx my cols key -> done
   v = cfg[0]
   level = cfg[4]
   if v != 0

@@ -3,7 +3,7 @@ import ascii.vive
 
 # Decode pairs into the destination prefix. On an invalid digit, previously
 # decoded bytes remain written. An odd length or a short destination writes none.
-fn hex_decode(text:bytes, dst:mutbytes) -> count:word
+fn hex_decode text:bytes dst:mutbytes -> count:word
   n = text.len
   guard (n & 1) == 0
   size = n >> 1

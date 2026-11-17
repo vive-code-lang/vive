@@ -15,20 +15,20 @@ places iter:VectorIntoIter<T>
 
 namespace vector_into
 
-fn iter<T>(take vec) -> iter ! vec
+fn iter<T> take vec -> iter ! vec
   let cursor:compact<T>
   compact.open cursor vec
   pack iter cursor
 
-fn next<T>(edit iter) -> item
+fn next<T> edit iter -> item
   with edit iter as ..
     compact.next cursor item ?
 
-fn next_back<T>(edit iter) -> item
+fn next_back<T> edit iter -> item
   with edit iter as ..
     compact.next_back cursor item ?
 
-fn len<T>(edit iter) -> n
+fn len<T> edit iter -> n
   with edit iter as ..
     n = cursor.len
 
@@ -37,16 +37,15 @@ fn slice<T>(edit iter:ref<VectorIntoIter<T>>) -> view:slice<T>@iter
   let n
   cursor = &iter.cursor
   n = cursor.len
-  if try slice.open(view, cursor, 0, n)
-    return
+  if try slice.open(view, cursor, 0, n) return
   fail
 
 # Recover the remaining owners in their original order and capacity.
-fn remaining<T>(take iter) -> vec ! vec
+fn remaining<T> take iter -> vec ! vec
   unpack iter cursor
   compact_finish cursor vec either
 
-fn release_empty<T>(take iter) ! iter
+fn release_empty<T> take iter ! iter
   let left vec
   with move iter as ..
     guard cursor.len == 0 else retained
@@ -64,7 +63,7 @@ resource VectorDrain<T> inner:VectorIntoIter<T>
 
 namespace vector
 
-fn drain<T>(take vec, first end) -> drain ! vec
+fn drain<T> take vec, first end -> drain ! vec
   let cursor:compact<T>, inner:VectorIntoIter<T>
   size = vec.len
   # [prefix, selected, tail] becomes [prefix, tail, selected].
@@ -81,27 +80,26 @@ fn drain_len<T>(edit drain:ref<VectorDrain<T>>) -> n
 
 fn drain_slice<T>(edit drain:ref<VectorDrain<T>>) -> view:slice<T>@drain
   inner = &drain.inner
-  if try into_slice(inner, view)
-    return
+  if try into_slice(inner, view) return
   fail
 
 namespace
 
 static for (operation, worker) in [(vector_drain_next, vector_into_next), (vector_drain_next_back, vector_into_next_back)]
-  fn operation<T>(edit drain) -> item
+  fn operation<T> edit drain -> item
     with edit drain as ..
       invoke worker inner item ?
 
 namespace vector_drain
 
-fn finish_empty<T>(take drain) -> vec ! drain
+fn finish_empty<T> take drain -> vec ! drain
   let count
   with move drain as ..
     vector_into_len inner count?
     guard count == 0
     vector_into_remaining inner vec either
 
-fn close<T>(take drain) -> vec ! drain
+fn close<T> take drain -> vec ! drain
   let item
   while try vector_drain_next(..)
     drop(item)

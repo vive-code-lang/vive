@@ -1,5 +1,5 @@
 # Pack rendered RGBA as BGRA, ARGB, ABGR or BGR24 for the rawvideo sink.
-fn webp_pack(src:bytes, dst:mutbytes, layout:word) -> written:word
+fn webp_pack src:bytes dst:mutbytes layout:word -> written:word
   if layout != 5
     guard 1 <= layout, layout <= 3
   size = src.len

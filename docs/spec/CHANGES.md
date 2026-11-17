@@ -1,6 +1,6 @@
 # Specification changes
 
-## Draft 251 / contract 263 — bounded private word headers
+## Draft 252 / contract 264 — bounded private word headers
 
 S-FRAME-001 resolves local monomorphic call-free private word-input holes from
 explicit physical caller places. The same per-line overlay feeds both header
@@ -11,6 +11,10 @@ continues checking resolved declarations without a new type, ABI or permission.
 Finite candidate/control, cache, full-suite and production admission gates pass
 at recorded source/tool revisions. No meaningful or whole-agent efficiency
 improvement is established by the small annotation comparison.
+
+## Draft 251 / contract 263 — direct parameter groups
+
+S-FRAME-001 admits direct parameter groups on logical procedures, providers and named signatures. Type and ownership information elaborate to the same Core frame.
 
 ## Draft 250 / contract 262 — standalone frame operands
 
@@ -4431,3 +4435,5 @@ Interface review at `9aa4c44f47062a647a9d7d027e6869d5246a6d83`: Reviewed S-FRAME
 Interface review at `206ecef573dd86fe04b448b4b9b5da53df6f8e89`: Reviewed S-FRAME-001 direct frame-place statements, native refusal payloads and production lowering
 
 Interface review at `2ab9bd5d3a7968c3c43cb3d069296d6b7fab2bd5`: Reviewed private header overlays together with namespace qualification, immutable table interfaces, imported declaration families and standalone frame operands; preserve both header passes and full peer interface
+
+Interface review at `237e804d3cabdb61035875ab4859f3dc6314d5bd`: Reviewed direct parameter groups, foreign signatures, named call frames and 648 migrated modules

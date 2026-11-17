@@ -6,7 +6,7 @@ places: word
 
 # The encoder clips its predictor weights to [-1024, 1024]. Positive values
 # get the same small correction as the publisher before rounding to eight bits.
-private fn store_weight(input) -> code
+private fn store_weight input -> code
   sext value input 32
   if (value >> 63) != 0
     n = 0 -% value
@@ -21,11 +21,11 @@ private fn store_weight(input) -> code
   sar value value 3 32
   code = value & 255
 
-private fn read_weight(passes:bytes, at big) -> code
+private fn read_weight passes:bytes at big -> code
   read_u32_order passes at .. ?
   code = store_weight(value)?
 
-private fn write_weight(dst:mutbytes, pos, edit passes:mutbytes, at big)
+private fn write_weight dst:mutbytes pos edit passes:mutbytes at big
   packed = read_weight(passes, at, big)?
   dst.u8[pos] = packed
   sext value packed 8
@@ -40,7 +40,7 @@ arithmetic wrapping
 # The first record names the passes in encode order. The following record
 # omits trailing zero weights. Restore every quantized weight before running
 # the compressor's predictor so its history agrees with the decoder.
-fn wv_term_weights(edit dst passes:mutbytes, count stride flags big) -> used
+fn wv_term_weights edit dst passes:mutbytes count stride flags big -> used
   let value delta
   guard count <= 16, 16 <= stride, stride <= 0xffffffff
   n = count * stride

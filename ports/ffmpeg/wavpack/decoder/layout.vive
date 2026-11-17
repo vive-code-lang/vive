@@ -6,20 +6,20 @@ resource WvBlockLayout job:word
 
 places: word
 
-extern c default_layout(job count) = ff_vive_wv_default_layout
-extern c mask_layout(job mask) -> count = ff_vive_wv_mask_layout
-extern c clear_layout(job) = ff_vive_wv_clear_layout
-extern c previous(job) -> channels rate different had_dsd = ff_vive_wv_previous_layout
-extern c install(job rate format precision) -> result = ff_vive_wv_install_layout
-extern c output(job samples) -> result = ff_vive_wv_frame_buffer
-extern c has_pool(context) -> present dsd = ff_vive_wv_has_pool
-extern c diagnose(job issue) = ff_vive_wv_setup_log
+extern c default_layout job count = ff_vive_wv_default_layout
+extern c mask_layout job mask -> count = ff_vive_wv_mask_layout
+extern c clear_layout job = ff_vive_wv_clear_layout
+extern c previous job -> channels rate different had_dsd = ff_vive_wv_previous_layout
+extern c install job rate format precision -> result = ff_vive_wv_install_layout
+extern c output job samples -> result = ff_vive_wv_frame_buffer
+extern c has_pool context -> present dsd = ff_vive_wv_has_pool
+extern c diagnose job issue = ff_vive_wv_setup_log
 
-private fn drop_layout(take layout:WvBlockLayout)
+private fn drop_layout take layout:WvBlockLayout
   unpack layout job
   clear_layout .. ?
 
-private fn commit_layout(take layout:WvBlockLayout, hz mode depth) -> code
+private fn commit_layout take layout:WvBlockLayout hz mode depth -> code
   let rc
   unpack layout job
   if try invoke install(job, hz, mode, depth, rc)
@@ -30,7 +30,7 @@ private fn commit_layout(take layout:WvBlockLayout, hz mode depth) -> code
 
 # A mask and a declared count must agree. Default layouts remain FFmpeg's
 # channel-layout operation, including its handling of unassigned speakers.
-private fn choose_layout(job multi stereo channels mask, ?layout:WvBlockLayout, ?selected, invalid, ?result) -> layout selected result
+private fn choose_layout job multi stereo channels mask ?layout:WvBlockLayout ?selected, invalid ?result -> layout selected result
   if multi == 0
     count = stereo +% 1
     goto unspecified
@@ -59,10 +59,9 @@ private fn choose_layout(job multi stereo channels mask, ?layout:WvBlockLayout, 
 # Only the first coded block receives an AVFrame. The output layout is
 # released on every exit, and the prior DSD history is reset before the
 # layout and sample rate are published to the AVCodecContext.
-fn wv_setup_frame(job context offset flags custom factor multi stereo channels mask dsd mode depth samples max_channels stride invalid nomem earlier) -> made result
+fn wv_setup_frame job context offset flags custom factor multi stereo channels mask dsd mode depth samples max_channels stride invalid nomem earlier -> made result
   let rate why selected rc prior old_rate different history reset pool actual_dsd epoch state, layout:WvBlockLayout
-  if offset != 0
-    return earlier, 0
+  if offset != 0 return earlier, 0
   rate, why = wv_block_rate(flags, custom, factor)?
   guard why == 0 else bad_rate
   choose_layout .. rc ?

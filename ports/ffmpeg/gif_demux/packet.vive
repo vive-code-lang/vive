@@ -5,25 +5,24 @@ resource GifPacket owner:word
 
 places: word
 
-extern c rewind(job) = ff_vive_gifd_rewind
-extern c advance(job iters) = ff_vive_gifd_advance
-extern c allocate(job capacity) = ff_vive_gifd_allocate
-extern c fill(job) -> size = ff_vive_gifd_fill
-extern c shrink(job size) = ff_vive_gifd_shrink
-extern c release(job) = ff_vive_gifd_release
+extern c rewind job = ff_vive_gifd_rewind
+extern c advance job iters = ff_vive_gifd_advance
+extern c allocate job capacity = ff_vive_gifd_allocate
+extern c fill job -> size = ff_vive_gifd_fill
+extern c shrink job size = ff_vive_gifd_shrink
+extern c release job = ff_vive_gifd_release
 
 places item:GifPacket
 
-private fn drop_packet(take item)
+private fn drop_packet take item
   unpack item job
   release .. ?
-private fn return_packet(take item, size)
+private fn return_packet take item, size
   unpack item job
-  if try invoke shrink(job, size)
-    return
+  if try invoke shrink(job, size) return
   release .. either
   fail
-private fn read_owned(job, take item)
+private fn read_owned job take item
   let size
   if try invoke fill(job, size)
     return_packet .. ?

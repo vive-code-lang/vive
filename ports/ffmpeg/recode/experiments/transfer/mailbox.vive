@@ -9,16 +9,16 @@ fn mailbox_new<T>() -> box
   slots.init cells count ?
   pack box cells
 
-fn try_send<T>(edit box, take item:T) ! item
+fn try_send<T> edit box take item:T ! item
   with edit box as ..
     i = 0
     slots.put cells i item ?
 
-fn try_receive<T>(edit box) -> item:T
+fn try_receive<T> edit box -> item:T
   with edit box as ..
     i = 0
     slots.take cells i item ?
 
-fn close_empty<T>(take box) ! box
+fn close_empty<T> take box ! box
   with move box as ..
     slots.release_empty cells ?

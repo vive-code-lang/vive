@@ -1,7 +1,7 @@
 import ../bootstrap_typed_fields/fields.vive
 
 # Return a field in the same type-and-payload format accepted on writes.
-fn emit_value(edit field:ref<Field>, edit out:mutbytes) -> size:word
+fn emit_value edit field:ref<Field> edit out:mutbytes -> size:word
   read_null field else integer
   bytes.store out 2 0 ?
   return 3

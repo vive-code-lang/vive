@@ -1,6 +1,6 @@
 # Lower and upper bounds use the same comparison limit on one contiguous run.
 family OrderedBound(operation, ring, read, storage)
-  private fn operation<T>(edit data, edit key:ref<T>, limit) -> pos
+  private fn operation<T> edit data edit key:ref<T> limit -> pos
     static if ring
       let head order, item:ref<T>
       cells = &data.cells

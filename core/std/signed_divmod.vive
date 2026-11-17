@@ -2,7 +2,7 @@
 
 # Divide two signed 64-bit words toward zero. The remainder follows the
 # dividend. INT64_MIN / -1 gives the word INT64_MIN and zero remainder.
-fn signed_divmod(a b:word) -> quotient remainder:word
+fn signed_divmod a b:word -> quotient remainder:word
   sar a_sign a 63 64
   sar b_sign b 63 64
   neg = 0 -% a

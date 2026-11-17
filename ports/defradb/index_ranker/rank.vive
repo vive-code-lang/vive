@@ -6,7 +6,7 @@ arithmetic wrapping
 
 # Each condition is (field identity: u64le, FilterOp tag: u8, wrapper tag: u8).
 # Tags mirror binding.rs. Zero denotes an absent wrapper; _any and _all are 19/20.
-private fn first_field_eligible(conditions:bytes, field) -> usable
+private fn first_field_eligible conditions:bytes field -> usable
   size = conditions.len
   at = 0
   loop:
@@ -28,7 +28,7 @@ private fn first_field_eligible(conditions:bytes, field) -> usable
 
 # All conditions for a covered field contribute to its shape, including those
 # that could not establish first-field eligibility on their own.
-private fn field_bonus(conditions:bytes, field) -> covered bonus
+private fn field_bonus conditions:bytes field -> covered bonus
   size = conditions.len
   range = membership = equality = seen = at = 0
   while at < size
@@ -54,7 +54,7 @@ private fn field_bonus(conditions:bytes, field) -> covered bonus
 # Rust computes the score in u32. Position eleven is the first possible
 # overflow, at 10 - position. The caller observes that subtraction under its
 # own overflow-check setting. The remaining score always follows wrapping u32.
-private fn index_shape(fields conditions:bytes, unique) -> score wide
+private fn index_shape fields conditions:bytes unique -> score wide
   let match_result bonus_result
   size = fields.len
   overflow = value = 0
@@ -87,7 +87,7 @@ private fn index_shape(fields conditions:bytes, unique) -> score wide
 # Index records retain input order. Flag bits encode unique, vector and estimate
 # presence. Each record carries its count and the byte length of its field IDs.
 # Zero selected means no index; otherwise it is the original ordinal plus one.
-fn rank_select(indexes conditions:bytes) -> selected wide
+fn rank_select indexes conditions:bytes -> selected wide
   let result_a result_b
   size = indexes.len
   count_ordinal = count_shape = count_best = missing = shape_ordinal = shape_best = saw_wide = ordinal = at = 0

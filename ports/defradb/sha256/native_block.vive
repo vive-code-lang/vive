@@ -5,7 +5,7 @@ import rounds.vive
 
 namespace sha256
 
-fn try_blocks(edit context:mutbytes, input:bytes)
+fn try_blocks edit context:mutbytes input:bytes
   blocks(edit context, input)?
 
 fn compress(edit context:mutbytes)

@@ -6,17 +6,17 @@ resource VectorPopIf<T> vec:Vector<T>
 places vec:Vector<T>
 places decision:VectorPopIf<T>
 
-fn vector_pop_if<T>(take vec) -> decision, tail:T ! vec
+fn vector_pop_if<T> take vec -> decision, tail:T ! vec
   buffer.take vec tail ?
   return VectorPopIf(move vec), tail
 
 # Taking the tail opened exactly one slot. Refill uses that existing capacity.
 namespace vector_pop_if
 
-fn keep<T>(take decision, take tail:T) -> vec ! vec
+fn keep<T> take decision take tail:T -> vec ! vec
   unpack decision vec
   retry
     buffer.put(vec, tail) or retry
 
-fn remove<T>(take decision) -> vec ! vec
+fn remove<T> take decision -> vec ! vec
   return move decision.vec

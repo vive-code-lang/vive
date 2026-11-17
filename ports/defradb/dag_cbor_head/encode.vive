@@ -1,4 +1,4 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import head.vive
 
-fn encode(major value:word, edit output:mutbytes) -> written:word = cbor_head(major, value, output)?
+fn encode major value:word edit output:mutbytes -> written:word = cbor_head(major, value, output)?

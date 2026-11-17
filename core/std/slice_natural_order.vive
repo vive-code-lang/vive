@@ -21,7 +21,7 @@ static for (operation, worker) in [(slice_sort, slice_sort_by), (slice_sort_unst
     drop(state)
     fail
 
-fn slice_select_nth_unstable<T:ord>(edit child, val rank:word)
+fn slice_select_nth_unstable<T:ord> edit child val rank:word
   let state:NaturalSliceOrder
   pack(state)
   policy = &state

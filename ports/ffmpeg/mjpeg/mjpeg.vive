@@ -14,7 +14,7 @@ arithmetic wrapping
 
 namespace jpeg
 
-private fn store_block(edit state block, dst, base bx by ac)
+private fn store_block edit state block, dst base bx by ac
   precision = state[11]?
   at = base + 8
   width = state[at]?
@@ -62,7 +62,7 @@ private fn store_block(edit state block, dst, base bx by ac)
   until row >= 8
   done:
 
-private fn unit(src, edit state block, edit dst, base bx by, edit pos byte left)
+private fn unit src edit state block edit dst, base bx by edit pos byte left
   let quant dc ac
   precision = state[11]?
   at = base + 3
@@ -75,7 +75,7 @@ private fn unit(src, edit state block, edit dst, base bx by, edit pos byte left)
   state[at] = pred
   store_block(edit state, edit block, dst, base, bx, by, nz)?
 
-private fn mcu(src, edit state block coeff, edit dst, mx my, edit pos byte left)
+private fn mcu src edit state block coeff edit dst, mx my edit pos byte left
   profile = state[8]?
   ns = state[67]?
   base = i = 0
@@ -116,7 +116,7 @@ private fn mcu(src, edit state block coeff, edit dst, mx my, edit pos byte left)
   invoke jpeg_lossless_color state coeff dst mx my ?
   done:
 
-private fn grid(edit state, edit cols rows)
+private fn grid edit state edit cols rows
   if state[67]? == 1
     index = state[356]?
     base = 0
@@ -140,7 +140,7 @@ private fn grid(edit state, edit cols rows)
   height = height + mv - 1
   divmod rows rem height mv ?
 
-private fn scan(src, edit state block coeff, edit dst, edit pos)
+private fn scan src edit state block coeff edit dst edit pos
   rows = cols = 0
   grid(edit state, edit cols, edit rows)?
   state[85] = 0
@@ -186,7 +186,7 @@ private fn scan(src, edit state block coeff, edit dst, edit pos)
 arithmetic checked
 
 # Progressive coefficients are dequantized exactly once, after the final scan.
-private fn render(src, edit state block coeff, edit dst)
+private fn render src edit state block coeff edit dst
   n = state[2]?
   start = base = i = 0
   repeat
@@ -227,7 +227,7 @@ private fn render(src, edit state block coeff, edit dst)
 
 namespace
 
-fn mjpeg_info(edit src) -> width height layout pixel_bytes
+fn mjpeg_info edit src -> width height layout pixel_bytes
   let state, w h mode size
   tag = src.u16be[0]
   guard tag == 0xffd8
@@ -249,7 +249,7 @@ fn mjpeg_info(edit src) -> width height layout pixel_bytes
 
 namespace jpeg
 
-private fn decode_method(edit src, edit dst, method) -> written consumed
+private fn decode_method edit src edit dst, method -> written consumed
   let state block coeff, count done size amount profile
   tag = src.u16be[0]
   guard tag == 0xffd8
@@ -295,7 +295,7 @@ namespace
 
 # The public command selects the pinned integer transform. The equation export
 # permits the same entropy/scan path to be checked against the mathematical IDCT.
-signature decode_signature(edit src, edit dst) -> written consumed
+signature decode_signature edit src edit dst -> written consumed
 static for (operation, value) in [(mjpeg_decode, 0), (mjpeg_decode_equation, 1)]
   fn operation: decode_signature
     method = value

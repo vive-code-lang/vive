@@ -8,12 +8,12 @@ places src:bytes
 places dst:mutbytes
 
 # Empty and already start-coded codec headers leave packets in pass-through mode.
-fn annexb_existing(src) -> existing = nal_start_coded(src)?
+fn annexb_existing src -> existing = nal_start_coded(src)?
 
 arithmetic wrapping
 
 # Each append advances the same cursor in the size and copy passes.
-private fn annexb_put(src, edit dst, edit at, prefix emit)
+private fn annexb_put src edit dst edit at, prefix emit
   let copied
   size = src.len
   padded = at + prefix
@@ -31,11 +31,11 @@ private fn annexb_put(src, edit dst, edit at, prefix emit)
 
 # FFmpeg grows the partially built header after each validated SPS/PPS.
 # A later malformed length and an earlier allocation failure have distinct results.
-extern c grow_config(job at size used) -> rc = ff_vive_annexb_grow
+extern c grow_config job at size used -> rc = ff_vive_annexb_grow
 
-fn annexb_config_unit(src, edit dst) -> used = nal_copy_start4(src, edit dst)?
+fn annexb_config_unit src edit dst -> used = nal_copy_start4(src, edit dst)?
 
-fn annexb_config(src, job) -> width split total status
+fn annexb_config src job -> width split total status
   let rc
   n = src.len
   guard 7 <= n
@@ -70,7 +70,7 @@ fn annexb_config(src, job) -> width split total status
   return 0, 0, 0, rc
 
 # The registry accepts all four AVC length widths, zero units and every header byte.
-private fn annexb_span(src, pos width, edit body size kind second)
+private fn annexb_span src pos width edit body size kind second
   nal_length_span(src, pos, width, edit body, edit size)?
   n = src.len
   second = kind = 0
@@ -82,13 +82,13 @@ private fn annexb_span(src, pos width, edit body size kind second)
   second = src[after]
   done:
 
-extern c save_set(job kind first at size) = ff_vive_annexb_save
-extern c warn(job kind) = ff_vive_annexb_warn
+extern c save_set job kind first at size = ff_vive_annexb_save
+extern c warn job kind = ff_vive_annexb_warn
 
 # In-band parameter sets and the first output NAL carry a four-byte start code.
 namespace annexb
 
-private fn prefix(kind at, edit prefix)
+private fn prefix kind at edit prefix
   if kind == 7 || kind == 8 || at == 0
     prefix = 4
     return
@@ -98,7 +98,7 @@ private fn prefix(kind at, edit prefix)
 # Scan and size together while no in-band parameter set has changed the
 # per-packet cache. When a group changes, finish caching it and request a
 # second size pass with the final SPS/PPS, including those later in the packet.
-fn plan(src, width job initial sps pps) -> changed total
+fn plan src width job initial sps pps -> changed total
   let next sets note
   n = src.len
   second = kind = size = body = pos = 0
@@ -133,7 +133,7 @@ fn plan(src, width job initial sps pps) -> changed total
 
 # State bits are new IDR, SPS seen and PPS seen. Insertion bits name the cached
 # groups to prepend. An IDR after an SPS can require the cached PPS repeatedly.
-fn decide(kind second state have_s have_p) -> next insert warning
+fn decide kind second state have_s have_p -> next insert warning
   idr = state & 1
   s = state & 2
   p = state & 4
@@ -183,7 +183,7 @@ fn decide(kind second state have_s have_p) -> next insert warning
   next = idr + s + p
   insert, warning = sets, note
 
-fn walk(src sps pps:bytes, edit dst, width initial emit job) -> total final
+fn walk src sps pps:bytes edit dst, width initial emit job -> total final
   let next sets note
   n = src.len
   s = sps.len

@@ -8,7 +8,7 @@ private fn average(edit a, b)
 
 # Modes 11..13 use all four channels for the select decision, or clamp the
 # full/half gradient independently for every channel.
-private fn gradient(mode left top corner) -> predicted
+private fn gradient mode left top corner -> predicted
   pixel = st = sl = shift = 0
   repeat
     l = left >>% shift & 255
@@ -49,9 +49,8 @@ private fn gradient(mode left top corner) -> predicted
     return
   predicted = pixel
 
-private fn prediction(mode left top corner right) -> pred
-  if mode == 0
-    return 0xff000000
+private fn prediction mode left top corner right -> pred
+  if mode == 0 return 0xff000000
   if mode <= 4
     select.eq a mode 1 left top
     select.eq a mode 3 right a
@@ -82,7 +81,7 @@ private fn prediction(mode left top corner right) -> pred
 
 arithmetic wrapping
 
-fn restore_predict(img:mutbytes, map:bytes, w h tile) -> written
+fn restore_predict img:mutbytes map:bytes w h tile -> written
   stride = w << 2
   across = (1 << tile) + w - 1 >> tile
   at = y = x = 0

@@ -14,7 +14,7 @@ places state:owner
 # Write backwards so the tightly packed coded plane remains available in place.
 namespace jpeg
 
-private fn adobe_widen(edit state, dst, index w h)
+private fn adobe_widen edit state, dst index w h
   base = 0
   component .. ?
   at = base +% 8
@@ -132,7 +132,7 @@ private fn stock_wide_alpha(edit state, dst)
 
 # The 8-bit FFmpeg Adobe output folds inverted K into three color planes
 # with its integer multiply-by-257 rule; output alpha is fully opaque.
-fn adobe_output(edit state, edit dst)
+fn adobe_output edit state edit dst
   if state[13] == 1
     stock_wide_alpha(edit state, dst)?
     return

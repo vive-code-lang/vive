@@ -6,7 +6,7 @@ places: word
 places dst:mutbytes
 
 # Advance the byte cursor only after the complete field is written.
-signature wav_signature(edit dst, edit cursor, value)
+signature wav_signature edit dst edit cursor, value
 namespace wav
 
 private fn append16: wav_signature
@@ -19,7 +19,7 @@ private fn append32: wav_signature
 
 # Write the 22-byte WAVEFORMATEXTENSIBLE extension.
 # The GUID is <format>-0000-0010-8000-00AA00389B71, in WAVE byte order.
-private fn extensible(edit dst, edit cursor, format, edit mask, bits)
+private fn extensible edit dst edit cursor, format edit mask, bits
   field = 22
   static for field in [field, bits]
     append16 .. field ?
@@ -41,18 +41,18 @@ table wav_default_mask u32
   0x4 0x3 0xb 0x107 0x37 0x3f 0x70f 0x63f
 end
 
-fn header(edit dst, format channels rate size) -> out
+fn header edit dst, format channels rate size -> out
   guard size <= 0xffffffff
   bits = if format == 1 then 16 else 8
   out = header_bits(edit dst, format, channels, rate, bits, size)?
 
-fn header_bits(edit dst, format channels rate bits size) -> out
+fn header_bits edit dst, format channels rate bits size -> out
   mask = wav_default_mask[channels -% 1]
   out = header_layout(edit dst, format, channels, rate, bits, edit mask, size)?
 
 # The data size excludes padding. The enclosing RIFF size includes it.
 # UINT64_MAX requests a nonseekable header, which omits a G.711 fact chunk.
-fn header_layout(edit dst, format channels rate bits, edit mask, size) -> out
+fn header_layout edit dst, format channels rate bits edit mask, size -> out
   let fmt_size
   guard 1 <= channels, channels <= 8, 1 <= rate, rate <= 2147483647, mask <= 0xffffffff
   if mask != 0

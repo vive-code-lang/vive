@@ -10,7 +10,7 @@ arithmetic wrapping
 # preserves the order of equal CIDs even when they meet in different runs.
 namespace field
 
-private fn merge(edit work:mutbytes, source target first middle stop)
+private fn merge edit work:mutbytes source target first middle stop
   let ordering
   left = first << 3
   out = target + left
@@ -44,7 +44,7 @@ private fn merge(edit work:mutbytes, source target first middle stop)
 
 # Store each canonical 59-byte CID text once. Its offsets stay fixed while
 # the two index vectors alternate as the source and target of each pass.
-fn cid_order(frames:bytes, edit work:mutbytes) -> count index_at
+fn cid_order frames:bytes edit work:mutbytes -> count index_at
   size = frames.len
   divmod n rem size 36 ?
   guard rem == 0

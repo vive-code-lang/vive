@@ -5,16 +5,16 @@ resource WvWorkPlane address:word capacity:word
 
 places: word
 
-extern c resize(slot bytes) -> address capacity = ff_vive_wv_slot_resize
-extern c install(slot address capacity) = ff_vive_wv_slot_install
-extern c take(slot) -> address capacity = ff_vive_wv_slot_take
-extern c free(address) = ff_vive_wv_original_free
+extern c resize slot bytes -> address capacity = ff_vive_wv_slot_resize
+extern c install slot address capacity = ff_vive_wv_slot_install
+extern c take slot -> address capacity = ff_vive_wv_slot_take
+extern c free address = ff_vive_wv_original_free
 
-private fn drop_work_plane(take plane:WvWorkPlane)
+private fn drop_work_plane take plane:WvWorkPlane
   unpack plane ..
   free .. ?
 
-fn wv_fit_work_plane(slot bytes invalid nomem) -> code
+fn wv_fit_work_plane slot bytes invalid nomem -> code
   let address capacity p n, plane:WvWorkPlane
   resize .. ?
   if address != 0

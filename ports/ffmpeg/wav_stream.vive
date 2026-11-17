@@ -6,7 +6,7 @@ arithmetic wrapping
 # An all-ones word denotes a stream whose boundary is physical EOF.
 namespace wav
 
-fn stream_start(src:bytes) -> remaining
+fn stream_start src:bytes -> remaining
   bytes.read tag src 0 u32le ?
   guard tag == 0x46464952
   bytes.read size src 4 u32le ?
@@ -21,7 +21,7 @@ fn stream_start(src:bytes) -> remaining
 # and 4 saves a finite out-of-order data chunk until its format arrives.
 # seen is a bitset in the same order. A finite RIFF must contain each
 # complete chunk, including its mandatory padding, before the next header.
-fn stream_chunk(src:bytes, left seen) -> action length pad next flags
+fn stream_chunk src:bytes left seen -> action length pad next flags
   if src.len == 0
     guard seen == 3
     if left != 0
@@ -67,7 +67,7 @@ fn eof_linear(tag)
   guard tag == 7
   accept:
 
-fn stream_extent(tag channels align length) -> frame
+fn stream_extent tag channels align length -> frame
   if length == 0xffffffffffffffff
     invoke eof_linear tag ?
     return align
@@ -79,7 +79,7 @@ fn stream_extent(tag channels align length) -> frame
 # Join an incomplete interleaved sample frame from the previous read to this
 # read. Return only complete frames, the retained suffix, and remaining bytes.
 # A zero-byte read finalizes a bounded payload or an EOF-delimited payload.
-fn stream_frames(align left held count) -> ready carry next
+fn stream_frames align left held count -> ready carry next
   guard 1 <= align, align <= 32, held < align
   if count == 0
     guard held == 0

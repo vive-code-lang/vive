@@ -5,7 +5,7 @@ places: word
 
 namespace utf16
 
-fn unit_from_word(val value) -> unit:Utf16Unit
+fn unit_from_word val value -> unit:Utf16Unit
   let low high:u8
   hi = value >> 8
   u8.from_word high hi ?
@@ -13,7 +13,7 @@ fn unit_from_word(val value) -> unit:Utf16Unit
   u8.from_word low lo ?
   pack unit ..
 
-fn unit_value(edit unit:Utf16Unit) -> value
+fn unit_value edit unit:Utf16Unit -> value
   view = &unit
   value = unit_read(edit view)?
 

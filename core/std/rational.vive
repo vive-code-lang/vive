@@ -4,14 +4,14 @@ places: word
 
 namespace word
 
-fn gcd(a b) -> result
+fn gcd a b -> result
   x, y = a, b
   while y
     remainder = x % y
     x, y = y, remainder
   return x
 
-fn fraction(num den) -> n d
+fn fraction num den -> n d
   guard 0 < den
   gcd num den divisor?
   quotient = num / divisor

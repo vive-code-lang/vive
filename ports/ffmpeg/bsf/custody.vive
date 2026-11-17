@@ -17,27 +17,27 @@ places: word
 
 namespace io
 
-extern c receive(kind) -> h size ! why = vbsf_receive_inline
+extern c receive kind -> h size ! why = vbsf_receive_inline
 extern c receive_heap() -> h size ! why = vbsf_receive_heap
-extern c transform(h) ! why = vbsf_transform
-extern c chomp(h) ! why = vbsf_chomp
-extern c movtext(h) ! why = vbsf_movtext
-extern c prefix(h frequency) -> prefix ! why = vbsf_prefix
-extern c allocate(h size) -> allocated ! why = vbsf_allocate
-extern c props(input out) ! why = vbsf_props
-extern c fill(input out) ! why = vbsf_fill
-extern c text_fill(input out) ! why = vbsf_text_fill
-extern c imx_fill(input out) ! why = vbsf_imx_fill
-extern c forward(h) = vbsf_forward
-extern c unref_input(h) = vbsf_unref_input
-extern c free_input(h) = vbsf_free_input
+extern c transform h ! why = vbsf_transform
+extern c chomp h ! why = vbsf_chomp
+extern c movtext h ! why = vbsf_movtext
+extern c prefix h frequency -> prefix ! why = vbsf_prefix
+extern c allocate h size -> allocated ! why = vbsf_allocate
+extern c props input out ! why = vbsf_props
+extern c fill input out ! why = vbsf_fill
+extern c text_fill input out ! why = vbsf_text_fill
+extern c imx_fill input out ! why = vbsf_imx_fill
+extern c forward h = vbsf_forward
+extern c unref_input h = vbsf_unref_input
+extern c free_input h = vbsf_free_input
 namespace
 
-extern c io_unref_output(h) = vbsf_unref_output
+extern c io_unref_output h = vbsf_unref_output
 
 places input:BsfInput
 
-private fn acquire_inline(edit kind) -> input, size ! why:word
+private fn acquire_inline edit kind -> input, size ! why:word
   io_receive .. ?
   pack input h
   return
@@ -47,15 +47,15 @@ private fn acquire_heap() -> input:BsfDetached, size ! why:word
   pack input h
   return
 
-private fn release_input(take input)
+private fn release_input take input
   unpack input h
   io_unref_input .. ?
 
-private fn free_input(take packet:BsfDetached)
+private fn free_input take packet:BsfDetached
   unpack packet h
   io_free_input .. ?
 
-private fn trim(take input, policy) ! input, why:word
+private fn trim take input, policy ! input, why:word
   unpack input h
   if policy != 0
     guard policy == 1 -> timed_text, transform
@@ -71,15 +71,15 @@ private fn trim(take input, policy) ! input, why:word
   pack input h
   fail
 
-private fn forward(take input)
+private fn forward take input
   unpack input h
   io_forward .. ?
 
-private fn allocate<Shell>(edit input:BsfPacket<Shell>, edit size) -> out:BsfAllocated ! why:word
+private fn allocate<Shell> edit input:BsfPacket<Shell> edit size -> out:BsfAllocated ! why:word
   io_allocate input.h .. ?
   pack out allocated
 
-private fn copy_props<Shell>(edit input:BsfPacket<Shell>, take out:BsfAllocated) -> copied:BsfWithProperties ! out, why:word
+private fn copy_props<Shell> edit input:BsfPacket<Shell> take out:BsfAllocated -> copied:BsfWithProperties ! out, why:word
   let h
   with move out as ..
     if try invoke io_props(input.h, h, why)
@@ -88,7 +88,7 @@ private fn copy_props<Shell>(edit input:BsfPacket<Shell>, take out:BsfAllocated)
     fail
 
 # Successful fill publishes the output to the caller. On refusal both references stay live.
-private fn fill<Shell>(edit input:BsfPacket<Shell>, take copied:BsfWithProperties, policy) ! copied, why:word
+private fn fill<Shell> edit input:BsfPacket<Shell> take copied:BsfWithProperties policy ! copied, why:word
   let src
   set src input.h
   unpack copied dst
@@ -105,39 +105,35 @@ private fn release_output<Phase>(take out:BsfOutput<Phase>)
   unpack out h
   io_unref_output .. ?
 
-private fn slice_packet(policy) -> status
+private fn slice_packet policy -> status
   let input
   kind = 0
   acquire_inline .. status else done
-  if try trim(.., status)
-    return 0
+  if try trim(.., status) return 0
   release_input input -> done, done
   done:
 
-private fn rewrite_packet<Shell>(edit input:BsfPacket<Shell>, edit size policy) ! status:word
+private fn rewrite_packet<Shell> edit input:BsfPacket<Shell> edit size policy ! status:word
   let out:BsfAllocated, copied:BsfWithProperties
   allocate .. status else failed
   if try copy_props(.., status)
-    if try fill(.., status)
-      return
+    if try fill(.., status) return
     release_output copied -> failed, failed
   release_output out -> failed, failed
   failed:
   fail
 
 # FFmpeg returns error magnitudes to these entries, including EOF and EAGAIN.
-signature filter_signature(option) -> status
+signature filter_signature option -> status
 namespace bsf_filter
 
 fn chomp: filter_signature
-  policy = 0
-  status = slice_packet(policy)?
+  status = slice_packet(0)?
 
 fn mov2text: filter_signature
-  policy = 1
-  status = slice_packet(policy)?
+  status = slice_packet(1)?
 
-fn dump(frequency) -> status
+fn dump frequency -> status
   let input
   kind = 1
   acquire_inline .. status else done
@@ -156,8 +152,7 @@ fn dump(frequency) -> status
 
 # An in-place transform retains the caller-owned shell and releases the payload on error.
 fn transform: filter_signature
-  policy = 2
-  status = slice_packet(policy)?
+  status = slice_packet(2)?
 
 fn text2mov: filter_signature
   let input:BsfDetached

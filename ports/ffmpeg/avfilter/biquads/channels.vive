@@ -4,19 +4,19 @@ import ../../../../core/std/byte_ranges.vive
 # Plane indices identify input, output and the three original block AVFrames.
 places: word
 
-extern c copy_plane(job src dst from to count) = vbi_copy_plane
-extern c pad_plane(job from count) = vbi_pad_plane
-extern c slide_plane(job block) = vbi_slide_plane
-extern c copy_cache(job) = vbi_copy_cache
-extern c clear_cache(job) = vbi_clear_cache
-extern c reverse_plane(job src dst count) = vbi_reverse_plane
-extern c filter_row(job src dst offset count which) = vbi_filter_row
+extern c copy_plane job src dst from to count = vbi_copy_plane
+extern c pad_plane job from count = vbi_pad_plane
+extern c slide_plane job block = vbi_slide_plane
+extern c copy_cache job = vbi_copy_cache
+extern c clear_cache job = vbi_clear_cache
+extern c reverse_plane job src dst count = vbi_reverse_plane
+extern c filter_row job src dst offset count which = vbi_filter_row
 
 places dst:mutbytes
 
 namespace biquad
 
-fn plane_copy(src:bytes, edit dst, from to count)
+fn plane_copy src:bytes edit dst, from to count
   let copied
   invoke byte_copy src[from,count] dst[to,count] copied ?
 
@@ -28,7 +28,7 @@ fn plane_slide(edit dst, from count)
 
 # Preserve the native forward pass, the all-channel cache snapshot, the
 # second forward pass and the reverse pass, including the one-block delay.
-fn channel(job selected same block eof, edit samples, delayed)
+fn channel job selected same block eof edit samples, delayed
   if selected == 0
     guard same == 0 else done
     invoke copy_plane job 0 1 0 0 samples ?

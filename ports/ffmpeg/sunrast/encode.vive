@@ -3,16 +3,16 @@ import header.vive
 resource RasterPacket read context:word
 places: word
 
-extern c input(job width height palette) = ff_sun_input
-extern c acquire(job capacity) ! reason = ff_sun_packet_get
-extern c header(job w h depth kind) = ff_sun_packet_header
-extern c row(job y at value run rle) -> next saved held = ff_sun_write_row
-extern c flush(job at value run) -> next = ff_sun_write_token
-extern c finish(job start end) = ff_sun_packet_finish
-extern c publish(job size) = ff_sun_packet_publish
-extern c discard(job) = ff_sun_packet_drop
+extern c input job width height palette = ff_sun_input
+extern c acquire job capacity ! reason = ff_sun_packet_get
+extern c header job w h depth kind = ff_sun_packet_header
+extern c row job y at value run rle -> next saved held = ff_sun_write_row
+extern c flush job at value run -> next = ff_sun_write_token
+extern c finish job start end = ff_sun_packet_finish
+extern c publish job size = ff_sun_packet_publish
+extern c discard job = ff_sun_packet_drop
 
-fn sun_encode_frame(job w h mode rle invalid) -> code
+fn sun_encode_frame job w h mode rle invalid -> code
   let len pitch raw next saved held, packet:RasterPacket
   on fail goto bad
   guard 0 < w, 0 < h, 0 < mode, mode <= 4

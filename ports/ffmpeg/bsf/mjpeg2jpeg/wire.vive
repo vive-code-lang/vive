@@ -6,7 +6,7 @@ import ../../../../core/std/byte_copy.vive
 
 places: word
 
-fn jfif_shape(src:bytes) -> skip size reason
+fn jfif_shape src:bytes -> skip size reason
   n = src.len
   guard n >= 12 else truncated
   if src.u16be[0] == 0xffd8
@@ -28,7 +28,7 @@ fn jfif_shape(src:bytes) -> skip size reason
 
 places dst:mutbytes
 
-private fn jpeg_huffman(edit dst, counts codes:bytes, id)
+private fn jpeg_huffman edit dst, counts codes:bytes id
   n = codes.len
   dst[0] = id
   byte_copy counts dst[1,16] written?
@@ -42,7 +42,7 @@ fn jfif_header(edit dst, dc_y dc_c dc_codes ac_y ac_y_codes ac_c ac_c_codes:byte
   invoke jpeg_huffman dst[82,179] ac_y ac_y_codes 16 ?
   invoke jpeg_huffman dst[261,179] ac_c ac_c_codes 17 ?
 
-fn jfif_write(src header:bytes, edit dst, skip)
+fn jfif_write src header:bytes edit dst, skip
   byte_copy(header[0,440], dst[0,440], written)?
   drop(written)
   tail = src.len -% skip

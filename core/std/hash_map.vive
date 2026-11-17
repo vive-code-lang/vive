@@ -40,7 +40,7 @@ fn with_capacity(%Map.capacity) -> %Map
 
 places data:owner
 
-private fn hash(key, edit hash tmp)
+private fn hash key edit hash tmp
   tmp = key >> 30
   hash = key ^ tmp
   static for (offset, width) in [(13787848793156543929, 27), (10723151780598845931, 31)]
@@ -48,7 +48,7 @@ private fn hash(key, edit hash tmp)
     tmp = hash >> width
     hash ^= tmp
 
-private fn address(mask group, edit pos, shift, edit tmp)
+private fn address mask group edit pos, shift edit tmp
   # shift is eight times the lane number. Each pair occupies two words.
   pos = (mask +% 1) *% 2
   tmp = group *% 16
@@ -56,7 +56,7 @@ private fn address(mask group, edit pos, shift, edit tmp)
   tmp = shift >> 2
   pos +%= tmp
 
-signature map_signature(edit data, key value mask, edit hash group pos shift tag bits tmp ctrl)
+signature map_signature edit data, key value mask edit hash group pos shift tag bits tmp ctrl
 private fn seek: map_signature
   hash .. ?
   tag = (hash >> 57) +% 128

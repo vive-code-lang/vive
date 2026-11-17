@@ -3,7 +3,7 @@ arithmetic wrapping
 # FFmpeg's ordinary S16 matrix for a raw output locked to its first channel
 # layout. A mono center sent to both speakers is scaled by sqrt(1/2) in Q15;
 # a stereo pair sent to mono uses two half-weighted terms with one rounding.
-fn mp3_pcm_channels(src:bytes, dst:mutbytes, samples sourceChannels targetChannels:word) -> written:word
+fn mp3_pcm_channels src:bytes dst:mutbytes samples sourceChannels targetChannels:word -> written:word
   static for field in [sourceChannels, targetChannels]
     guard 1 <= field, field <= 2
   guard samples <= 1152

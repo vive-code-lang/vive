@@ -5,16 +5,16 @@ import plane.vive
 # field. Each resize or drop settles that field before projecting another one.
 places: word
 
-extern c pool_slot(job kind row channel) -> slot = ff_vive_wv_pool_slot
+extern c pool_slot job kind row channel -> slot = ff_vive_wv_pool_slot
 
 # Native takes these selectors by value. The explicit copies keep its ABI
 # from writing back into a caller's literal or the active loop counters.
-private fn project_slot(job kind row channel) -> slot
+private fn project_slot job kind row channel -> slot
   field, index, lane = kind, row, channel
   invoke pool_slot job field index lane slot ?
 
 
-private fn fit_pool_slot(job kind row channel bytes invalid nomem) -> code
+private fn fit_pool_slot job kind row channel bytes invalid nomem -> code
   slot = project_slot(job, kind, row, channel)?
   code = wv_fit_work_plane(slot, bytes, invalid, nomem)?
 
@@ -22,7 +22,7 @@ arithmetic wrapping
 
 # Each predictor term needs an input plane. Two more hold the original and
 # best result for the trial. Mono and false stereo share a single active lane.
-fn wv_term_planes(job terms flags samples invalid nomem) -> code
+fn wv_term_planes job terms flags samples invalid nomem -> code
   let status
   guard terms <= 16, samples <= 0x1fffffff else bad
   rows = terms + 2
@@ -46,7 +46,7 @@ fn wv_term_planes(job terms flags samples invalid nomem) -> code
 
 # Each pass moves between two temporary rows, sharing the best buffer for
 # its channel. Preserve FFmpeg's resize order when the allocator refuses.
-fn wv_search_planes(job flags samples invalid nomem) -> code
+fn wv_search_planes job flags samples invalid nomem -> code
   let status
   if samples <= 0x1fffffff
     bytes = samples << 2

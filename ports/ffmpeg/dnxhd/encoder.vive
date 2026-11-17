@@ -10,7 +10,7 @@ places: word
 # Taller DNxHR pictures need four scan-index bytes per macroblock row.
 namespace dnxhd
 
-fn encoder_layout(cid width height rows) -> frame unit header
+fn encoder_layout cid width height rows -> frame unit header
   size = frame_size(cid, width, height)?
   frame = size
   if (cid -% 1241) > 3
@@ -26,7 +26,7 @@ arithmetic wrapping
 
 # The caller lends exactly one header. Fields outside the visible header
 # are never touched, including the encoded block data that immediately follows.
-fn write_header(edit dst:mutbytes, cid width height rows interlaced field depth chroma444 yuv444)
+fn write_header edit dst:mutbytes cid width height rows interlaced field depth chroma444 yuv444
   n = dst.len
   le Vc3Picture.extent n ?
   invoke byte_fill dst 0 n 0 ?

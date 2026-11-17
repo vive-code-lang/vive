@@ -1,7 +1,7 @@
 import ../sha1/sha1.vive
 
 # UUIDv5 uses the first 16 digest bytes with the RFC version and variant bits.
-fn docid_v5(edit namespace name:bytes, edit state digest:mutbytes)
+fn docid_v5 edit namespace name:bytes edit state digest:mutbytes
   guard namespace.len == 16
   invoke sha1_start state ?
   invoke sha1_update state namespace ?

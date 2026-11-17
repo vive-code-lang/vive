@@ -6,7 +6,7 @@ places dst:mutbytes
 
 namespace mkv
 
-private fn document(edit dst, edit cursor)
+private fn document edit dst edit cursor
   id = 0x1a45dfa3 # EBML
   width, mark = 1, 0
   ebml_begin(edit dst, edit cursor, id, width, edit mark)?
@@ -32,7 +32,7 @@ private fn document(edit dst, edit cursor)
   ebml_put_uint(edit dst, edit cursor, id, field)?
   ebml_end(edit dst, cursor, width, mark)?
 
-private fn info(edit dst, edit cursor, uid:bytes, known ticks seekable, edit patch)
+private fn info edit dst edit cursor, uid:bytes known ticks seekable edit patch
   id = 0x1549a966 # Info
   width, mark, spare = 1, 0, 0
   ebml_begin(edit dst, edit cursor, id, width, edit mark)?
@@ -70,7 +70,7 @@ private fn info(edit dst, edit cursor, uid:bytes, known ticks seekable, edit pat
   width = 1
   ebml_end(edit dst, cursor, width, mark)?
 
-private fn track_common(edit dst, edit cursor, number kind lacing)
+private fn track_common edit dst edit cursor, number kind lacing
   spare = 0
   id = 0xd7 # TrackNumber
   ebml_put_uint(edit dst, edit cursor, id, number)?
@@ -87,7 +87,7 @@ private fn track_common(edit dst, edit cursor, number kind lacing)
   id = 0x83 # TrackType
   ebml_put_uint(edit dst, edit cursor, id, kind)?
 
-private fn video_track(edit dst, edit cursor, width height fps_num fps_den, codec_private:bytes)
+private fn video_track edit dst edit cursor, width height fps_num fps_den, codec_private:bytes
   id = 0xae # TrackEntry
   extent, mark = 8, 0
   ebml_begin(edit dst, edit cursor, id, extent, edit mark)?
@@ -129,7 +129,7 @@ private fn video_track(edit dst, edit cursor, width height fps_num fps_den, code
   extent = 8
   ebml_end(edit dst, cursor, extent, mark)?
 
-private fn pcm_track(edit dst, edit cursor, lacing)
+private fn pcm_track edit dst edit cursor, lacing
   id, extent, mark = 0xae, 1, 0
   ebml_begin(edit dst, edit cursor, id, extent, edit mark)?
   m = n = 2
@@ -151,7 +151,7 @@ private fn pcm_track(edit dst, edit cursor, lacing)
 
 # The host publishes the staging span only on success. The returned offsets
 # identify the Segment size field, Duration reservation and indexed elements.
-fn header(edit dst, uid codec_private:bytes, width height fps_num fps_den known ticks seekable lacing) -> written segment_size duration_pos seek_pos info_pos tracks_pos
+fn header edit dst, uid codec_private:bytes width height fps_num fps_den known ticks seekable lacing -> written segment_size duration_pos seek_pos info_pos tracks_pos
   static for field in [width, height, fps_num, fps_den]
     guard 1 <= field, field <= 2147483647
   static for field in [known, seekable, lacing]

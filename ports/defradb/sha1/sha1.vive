@@ -37,7 +37,7 @@ fn update(edit context, input:bytes)
   goto next
   done:
 
-private fn zero(context, edit pos, limit)
+private fn zero context edit pos, limit
   while pos < limit
     write context[edit pos] u8(0)
 

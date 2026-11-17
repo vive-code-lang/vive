@@ -5,7 +5,7 @@ places: word
 places input:RemuxInput
 
 # Audio mode: 0 omit, 1 optional, 2 required. Keep the first input index of each type.
-private fn select_streams(edit input, mode) -> video audio
+private fn select_streams edit input, mode -> video audio
   guard mode <= 2
   count = remux_count(edit input)?
   position, v, a = 0, 0xffffffffffffffff, 0xffffffffffffffff
@@ -26,7 +26,7 @@ private fn select_streams(edit input, mode) -> video audio
   return v, a
 
 # Output stream order follows the mapping request, even if audio appears first in the input.
-private fn configure(edit input, video audio) -> config:RemuxConfig, video_out audio_out
+private fn configure edit input, video audio -> config:RemuxConfig, video_out audio_out
   let setup:RemuxConfig
   remux_new setup?
   remux_add input setup video v else cleanup
@@ -42,7 +42,7 @@ private fn configure(edit input, video audio) -> config:RemuxConfig, video_out a
   remux_abort_setup setup either
   fail
 
-private fn copy_packets(edit input, edit writer:RemuxWriter, video audio video_out audio_out copyinkf) -> count
+private fn copy_packets edit input edit writer:RemuxWriter video audio video_out audio_out copyinkf -> count
   let shell:RemuxShell, pending:RemuxPending, mapped:RemuxMapped
   remux_packet(shell)?
   n = 0
@@ -99,7 +99,7 @@ private fn copy_packets(edit input, edit writer:RemuxWriter, video audio video_o
 
 # Try the trailer once after a successful header, including read/write errors,
 # then close both owners. Publish the count only if all stages succeeded.
-fn remux(audio_mode copyinkf) -> packets
+fn remux audio_mode copyinkf -> packets
   let input, config:RemuxConfig, writer:RemuxWriter, ended:RemuxEnded, video audio video_out audio_out
   guard audio_mode <= 2, copyinkf <= 1
   remux_open(input)?

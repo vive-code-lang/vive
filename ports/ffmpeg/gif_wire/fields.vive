@@ -21,7 +21,7 @@ fn signature(data)
   if edition != 0x3761
     guard edition == 0x3961
 
-fn color_table_bytes(packed) -> length
+fn color_table_bytes packed -> length
   if !(packed & 128) return 0
   return 6 << (packed & 7)
 
@@ -34,7 +34,7 @@ fn netscape_id(data)
   guard word3 == 0x322e30
 
 # Return the first byte after a complete length-prefixed sub-block chain.
-fn subblocks_end(data, start) -> after
+fn subblocks_end data start -> after
   n = data.len
   at = start
   next:

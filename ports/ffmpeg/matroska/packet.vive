@@ -8,7 +8,7 @@ places: word
 # picture, independently of where the reference sits in the group.
 namespace mkv
 
-private fn group(src:bytes, start end, edit block stop key duration padding)
+private fn group src:bytes start end edit block stop key duration padding
   p = start
   block = open = b = a = tag = 0
   key, havePadding, padding, duration = 1, 0, 0, 0xffffffffffffffff
@@ -42,7 +42,7 @@ private fn group(src:bytes, start end, edit block stop key duration padding)
   guard 0 < block
 
 # Only a Cluster of unknown size is terminated by a new level-one element.
-fn level_one(tag, edit out)
+fn level_one tag edit out
   if tag == 0x1f43b675 || tag == 0x114d9b74 || tag == 0x1549a966 || tag == 0x1654ae6b || tag == 0x1c53bb6b || tag == 0x1254c367 || tag == 0x1941a469 || tag == 0x1043a770
     out = 1
     return
@@ -51,7 +51,7 @@ fn level_one(tag, edit out)
 
 # All returned offsets index this immutable element body. A missing Cluster
 # timestamp is checked after track selection, as in the full source reader.
-fn block_detail(src:bytes, start end simple clusterTime) -> track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs
+fn block_detail src:bytes start end simple clusterTime -> track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs
   pad, block, stop, keyval, dt, tn, w, ones, max = 0, start, end, 0, 0xffffffffffffffff, 0, 0, 0, 8
   if simple != 1
     guard simple == 0
@@ -84,7 +84,7 @@ fn block_detail(src:bytes, start end simple clusterTime) -> track pts key blockA
   discardNs = pad
 
 # Skip a valid unselected track; malformed track references always refuse.
-fn pick(src:bytes, start end track video audio allTracks stamp) -> emit
+fn pick src:bytes start end track video audio allTracks stamp -> emit
   guard track != video, track != audio else selected
   found = 0
   known(src, start, end, track, edit found)?
@@ -98,7 +98,7 @@ fn pick(src:bytes, start end track video audio allTracks stamp) -> emit
 
 # State is (cursor, clusterEnd, clusterTime), starting at (mediaStart, 0, 0).
 # EOF succeeds with track zero. Ticks are in Segment.TimestampScale units.
-fn packet_detail(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, video audio tracksStart tracksEnd allTracks) -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs
+fn packet_detail src:bytes segmentEnd edit cursor clusterEnd clusterTime, video audio tracksStart tracksEnd allTracks -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs
   let tn stamp keyval blk at stop dt mode pad
   guard segmentEnd <= src.len, cursor <= segmentEnd, allTracks <= 1, video != audio
   top = open = b = a = tag = 0
@@ -156,10 +156,10 @@ fn packet_detail(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, vide
   eof:
   return segmentEnd, 0, 0, 0, 0, 0, 0, 0, 0, 0xffffffffffffffff, 0, 0
 
-fn block(src:bytes, start end simple clusterTime) -> track pts key blockAt payloadAt payloadEnd blockDuration laceMode
+fn block src:bytes start end simple clusterTime -> track pts key blockAt payloadAt payloadEnd blockDuration laceMode
   let pad
   track, pts, key, blockAt, payloadAt, payloadEnd, blockDuration, laceMode, pad = block_detail(src, start, end, simple, clusterTime)?
 
-fn packet(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, video audio tracksStart tracksEnd allTracks) -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode
+fn packet src:bytes segmentEnd edit cursor clusterEnd clusterTime, video audio tracksStart tracksEnd allTracks -> next bound base track pts key blockAt payloadAt payloadEnd blockDuration laceMode
   let pad
   next, bound, base, track, pts, key, blockAt, payloadAt, payloadEnd, blockDuration, laceMode, pad = packet_detail(src, segmentEnd, edit cursor, edit clusterEnd, edit clusterTime, video, audio, tracksStart, tracksEnd, allTracks)?

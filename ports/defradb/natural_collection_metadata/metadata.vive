@@ -12,14 +12,14 @@ arithmetic wrapping
 
 namespace metadata
 
-private fn copy(text:bytes, edit out, at) -> next
+private fn copy text:bytes edit out, at -> next
   let copied
   size = text.len
   invoke byte_copy text out[at,size] copied ?
   next = at + copied
 
 # Each checked definition record is u16be body size, CID36, then its body.
-private fn field_id(records, ordinal, edit out, at) -> next
+private fn field_id records ordinal edit out, at -> next
   let width
   index = pos = 0
   while index < ordinal
@@ -31,7 +31,7 @@ private fn field_id(records, ordinal, edit out, at) -> next
   next = at + width
 
 # Ordinal zero is the implicit ID. User ordinals follow SDL declaration order.
-private fn field(layout records, ordinal, edit out, at) -> next
+private fn field layout records ordinal edit out, at -> next
   let name_at name_len tag
   literal 4 .. pos ?
   after = field_id(records, ordinal, edit out, pos)?
@@ -52,7 +52,7 @@ private fn field(layout records, ordinal, edit out, at) -> next
   finish:
   literal 9 out after next?
 
-private fn user_order(layout) -> first second
+private fn user_order layout -> first second
   let p0 p1 n0 n1 order
   invoke natural_mapping_field layout 0 _ p0 n0 ?
   invoke natural_mapping_field layout 1 _ p1 n1 ?
@@ -60,7 +60,7 @@ private fn user_order(layout) -> first second
   select.eq first order 2 2 1
   select.eq second order 2 1 2
 
-private fn users(layout records, edit out, at) -> next
+private fn users layout records edit out, at -> next
   let first second
   count = layout[0]
   out[at] = 44
@@ -74,7 +74,7 @@ private fn users(layout records, edit out, at) -> next
   pos = after + 1
   next = field(layout, records, second, edit out, pos)?
 
-private fn collection(name layout records:bytes, edit out) -> written
+private fn collection name layout records:bytes edit out -> written
   literal 0 out 0 pos?
   after = copy(name, edit out, pos)?
   static for index in [1, 2]
@@ -93,7 +93,7 @@ private fn collection(name layout records:bytes, edit out) -> written
 # has_name distinguishes a missing selector from the present empty name.
 namespace
 
-fn natural_collection_metadata(sdl selector:bytes, has_name, edit out work:mutbytes) -> status written
+fn natural_collection_metadata sdl selector:bytes has_name edit out work:mutbytes -> status written
   let bound record_len keyword width name_at name_len equal
   guard has_name <= 1
   natural_schema_binding sdl work[0,129] work[129,1024] work[1153,465] bound record_len?

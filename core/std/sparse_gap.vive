@@ -1,7 +1,7 @@
 # Grow first, then move the suffix backward into the added vacant cells.
 # A failed move denotes an empty source: every destination is vacant because
 # higher cells have already moved and reserve initialized the added tail.
-fn reserve_gap<T>(edit cells:slots<T>, edit count:word, cut:word)
+fn reserve_gap<T> edit cells:slots<T> edit count:word cut:word
   cap = cells.capacity
   guard cut <= cap
   guard count > cap else done

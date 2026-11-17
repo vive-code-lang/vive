@@ -1,5 +1,5 @@
 # CIDv1's bounded binary frame becomes 'b' and unpadded lowercase base32.
-fn cid_text(frame:bytes, text:mutbytes) -> written:word
+fn cid_text frame:bytes text:mutbytes -> written:word
   n = frame.len
   guard n <= 86
   cap = text.len

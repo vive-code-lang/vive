@@ -10,11 +10,10 @@ places src:bytes
 # returns a four-bit count1 presence mask. pos is committed only at the leaf.
 namespace mp3
 
-private fn huff_tree(src, edit pos, limit book) -> symbol
+private fn huff_tree src edit pos, limit book -> symbol
   at, node = pos, book
   invoke mp3_huff_root node ?
-  width = 0
-  bit = bits_read_bounded(src, edit at, limit, width)?
+  bit = bits_read_bounded(src, edit at, limit, 0)?
   drop(bit)
   width = 1
   while node < 32768
@@ -27,28 +26,27 @@ private fn huff_tree(src, edit pos, limit book) -> symbol
   symbol = node -% 32768
 
 # Registered GetBitContext adapters advance only after receiving both outputs.
-fn huff_code(src, start limit book) -> next symbol
+fn huff_code src start limit book -> next symbol
   pos = start
   raw = huff_tree(src, edit pos, limit, book)?
   return pos, raw
 
 # An escaped magnitude adds linbits *before* that value's sign bit. Zeroes
 # have no sign, and the maximum magnitude of 8206 fits a signed 16-bit sample.
-private fn signed_magnitude(src, edit pos, limit linbits, edit magnitude) -> signed
+private fn signed_magnitude src edit pos, limit linbits edit magnitude -> signed
   at = pos
   if magnitude == 15
     extra = bits_read_bounded(src, edit at, limit, linbits)?
     magnitude +%= extra
   guard magnitude != 0 else done
-  width = 1
-  sign = bits_read_bounded(src, edit at, limit, width)?
+  sign = bits_read_bounded(src, edit at, limit, 1)?
   guard sign != 0 else done
   magnitude = 0 -% magnitude
   done:
   pos, signed = at, magnitude
 
 # Decode the complete pair, preserving all public scalar outputs on refusal.
-fn huff_pair(src, start limit book) -> next x y
+fn huff_pair src start limit book -> next x y
   let sx sy
   guard book < 32
   pos = start
@@ -63,7 +61,7 @@ fn huff_pair(src, start limit book) -> next x y
 
 # Count1 encodes four {0,+1,-1} values. Pack them as four signed bytes, first
 # frequency in the low byte, only after every required sign bit has arrived.
-fn huff_quad(src, start limit book) -> next values
+fn huff_quad src start limit book -> next values
   guard book < 2
   table = book +% 32
   pos = start

@@ -8,13 +8,13 @@ places extra packet:bytes
 
 namespace bsf
 
-fn chomp(packet) -> used = byte_trim_end(packet, 0)?
+fn chomp packet -> used = byte_trim_end(packet, 0)?
 
 arithmetic wrapping
 
 # Decide whether extradata needs to precede a packet. Slice offsets also
 # allow the Matroska reader to use this policy without copying either input.
-private fn prefix_views(packet extra, frequency flags) -> prefix
+private fn prefix_views packet extra frequency flags -> prefix
   if frequency != 1
     guard frequency == 0, (flags & 1) != 0 else unchanged
   length = extra.len
@@ -33,10 +33,10 @@ private fn prefix_views(packet extra, frequency flags) -> prefix
   unchanged:
   prefix = 0
 
-fn prefix(packet, at size, extra, start length frequency flags) -> prefix
+fn prefix packet at size extra start length frequency flags -> prefix
   prefix_views packet[at,size] extra[start,length] .. ?
 
-private fn copy(src:bytes, dst:mutbytes)
+private fn copy src:bytes dst:mutbytes
   size = src.len
   i = 0
   if size != 0
@@ -45,7 +45,7 @@ private fn copy(src:bytes, dst:mutbytes)
       write dst[edit i] u8(value)
     until i >= size
 
-fn prepend(extra packet, edit dst:mutbytes) -> used
+fn prepend extra packet edit dst:mutbytes -> used
   cap = dst.len
   length = extra.len
   size = packet.len

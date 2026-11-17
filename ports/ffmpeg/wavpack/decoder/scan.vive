@@ -11,19 +11,19 @@ import ../rates.vive
 # statuses and the choice of diagnostics remain here.
 places: word
 
-extern c trace(job event arg other) = ff_vive_wv_field_log
-extern c int_state(job bits shift mask_and mask_or) = ff_vive_wv_int_state
-extern c float_state(job flags shift max_exp) = ff_vive_wv_float_state
-extern c terms_state(job terms) = ff_vive_wv_term_count
-extern c pcm_plane(job at size capacity) -> code = ff_vive_wv_primary_plane
-extern c correction_plane(job at size) -> code = ff_vive_wv_correction_plane
-extern c install_correction(job capacity crc) = ff_vive_wv_install_correction
-extern c dsd_plane(job at size) = ff_vive_wv_dsd_plane
-extern c keep_extra(job has) = ff_vive_wv_extra_state
+extern c trace job event arg other = ff_vive_wv_field_log
+extern c int_state job bits shift mask_and mask_or = ff_vive_wv_int_state
+extern c float_state job flags shift max_exp = ff_vive_wv_float_state
+extern c terms_state job terms = ff_vive_wv_term_count
+extern c pcm_plane job at size capacity -> code = ff_vive_wv_primary_plane
+extern c correction_plane job at size -> code = ff_vive_wv_correction_plane
+extern c install_correction job capacity crc = ff_vive_wv_install_correction
+extern c dsd_plane job at size = ff_vive_wv_dsd_plane
+extern c keep_extra job has = ff_vive_wv_extra_state
 
 places data:bytes
 
-private fn term_list(job, data, edit pred:mutbytes, edit terms present)
+private fn term_list job data edit pred:mutbytes edit terms present
   wv_term_fields data pred count else invalid
   terms, present = count, 1
   goto store
@@ -33,7 +33,7 @@ private fn term_list(job, data, edit pred:mutbytes, edit terms present)
   store:
   terms_state .. ?
 
-signature weight_list_signature(job, data, edit pred:mutbytes, terms stereo got_terms, edit ready)
+signature weight_list_signature job data edit pred:mutbytes terms stereo got_terms edit ready
 static for (kind, value) in [(weight, 5), (history, 6)]
   private fn {kind}_list: weight_list_signature
     guard got_terms == 0 else decode
@@ -46,7 +46,7 @@ static for (kind, value) in [(weight, 5), (history, 6)]
     ready = 0
     invoke trace job value 0 0 ?
 
-private fn integer_record(job, data, edit bits shift mask_and mask_or)
+private fn integer_record job data edit bits shift mask_and mask_or
   let b s a o why detail
   b, s, a, o, why, detail = wv_integer_fields(data, bits, shift, mask_and, mask_or)?
   bits, shift, mask_and, mask_or = b, s, a, o
@@ -55,7 +55,7 @@ private fn integer_record(job, data, edit bits shift mask_and mask_or)
     event = why +% 8
     trace .. detail 0 ?
 
-private fn float_record(job, data, edit flags shift max_exp ready)
+private fn float_record job data edit flags shift max_exp ready
   let f s m r why detail
   f, s, m, r, why, detail = wv_float_fields(data, flags, shift, max_exp, ready)?
   flags, shift, max_exp, ready = f, s, m, r
@@ -64,7 +64,7 @@ private fn float_record(job, data, edit flags shift max_exp ready)
     event = why +% 11
     trace .. detail 0 ?
 
-private fn physical_extent(available at size padding) -> capacity
+private fn physical_extent available at size padding -> capacity
   room = available - at
   guard size <= room
   return min(size +% padding, room)
@@ -74,7 +74,7 @@ arithmetic wrapping
 # The primary, correction and DSD fields can recur. Installing each valid
 # field at its own cursor preserves the last such record, and a damaged
 # optional field can no longer consume its successor.
-fn wv_scan_fields(job, data, edit pred entropy:mutbytes, logical stereo hybrid bitrate pcm_mode modulation samples, edit float_flags float_shift float_max, padding invalid) -> channels mask custom factor mode dsd status
+fn wv_scan_fields job data edit pred entropy:mutbytes logical stereo hybrid bitrate pcm_mode modulation samples edit float_flags float_shift float_max, padding invalid -> channels mask custom factor mode dsd status
   let raw begin size padded next code extent crc c flag why detail kept short_side
   available = data.len
   guard logical <= available, 12 <= logical

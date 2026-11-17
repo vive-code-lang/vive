@@ -4,29 +4,29 @@ resource LowpassFrame shell:word
 
 places: word
 
-extern c bypass(link) -> flag = vbi_bypass
-extern c prepare_layout(link) ! why = vbi_layout
-extern c geometry(link input) -> writable block = vbi_geometry
-extern c output_new(link input count) -> out ! why = vbi_output_new
-extern c shell_release(frame) = vbi_release
-extern c shell_forward(link raw) -> why = vbi_forward
-extern c channels(link input output eof) -> empty = vbi_channels
-extern c timestamp(link input output) = vbi_timestamp
-extern c ready(link) = vbi_ready
+extern c bypass link -> flag = vbi_bypass
+extern c prepare_layout link ! why = vbi_layout
+extern c geometry link input -> writable block = vbi_geometry
+extern c output_new link input count -> out ! why = vbi_output_new
+extern c shell_release frame = vbi_release
+extern c shell_forward link raw -> why = vbi_forward
+extern c channels link input output eof -> empty = vbi_channels
+extern c timestamp link input output = vbi_timestamp
+extern c ready link = vbi_ready
 
 places frame:LowpassFrame
 
-private fn release(take frame)
+private fn release take frame
   unpack frame raw
   shell_release raw either
 
-private fn forward(link, take frame) -> why
+private fn forward link take frame -> why
   unpack frame raw
   shell_forward .. ?
 
 # A kept source always owns its original shell. Block mode allocates a
 # distinct destination, even when the incoming AVFrame is writable.
-fn biquad_frame(link input eof) -> status
+fn biquad_frame link input eof -> status
   let original replacement:LowpassFrame, out flagged writable block empty why
   raw = input
   pack original raw
@@ -65,23 +65,23 @@ fn biquad_frame(link input eof) -> status
   release original either
   fail
 
-extern c output_status(link) -> code = vbi_output_status
-extern c stop_input(link code) = vbi_stop_input
-extern c take_input(link block) -> raw ! why = vbi_take_input
-extern c queued(link) -> samples = vbi_queued
-extern c input_status(link) -> code pts = vbi_input_status
-extern c drain_input(link block) -> raw ! why = vbi_drain_input
-extern c publish_status(link code pts) = vbi_publish_status
-extern c output_wanted(link) = vbi_output_wanted
-extern c request_input(link) = vbi_request_input
+extern c output_status link -> code = vbi_output_status
+extern c stop_input link code = vbi_stop_input
+extern c take_input link block -> raw ! why = vbi_take_input
+extern c queued link -> samples = vbi_queued
+extern c input_status link -> code pts = vbi_input_status
+extern c drain_input link block -> raw ! why = vbi_drain_input
+extern c publish_status link code pts = vbi_publish_status
+extern c output_wanted link = vbi_output_wanted
+extern c request_input link = vbi_request_input
 
-private fn run_frame(link, take frame, eof) -> why
+private fn run_frame link take frame, eof -> why
   unpack frame raw
   why = biquad_frame(link, raw, eof)?
 
 # Consume an input shell once. A block filter drains one final zero-filled
 # shell before publishing the link status, including a pending EOF timestamp.
-fn biquad_activate(link block not_ready) -> why
+fn biquad_activate link block not_ready -> why
   let raw code pts samples, frame
   output_status .. ?
   if code != 0
@@ -120,20 +120,20 @@ fn biquad_activate(link block not_ready) -> why
   failed:
   why = result
 
-extern c ensure_frame(link slot samples) = vbi_ensure_frame
-extern c ensure_clips(link) = vbi_ensure_clips
-extern c silence(link slot) = vbi_silence
+extern c ensure_frame link slot samples = vbi_ensure_frame
+extern c ensure_clips link = vbi_ensure_clips
+extern c silence link slot = vbi_silence
 namespace drop
 
-extern c slot(ctx slot) = vbi_drop_slot
-extern c clips(ctx) = vbi_drop_clips
-extern c layout(ctx) = vbi_drop_layout
+extern c slot ctx slot = vbi_drop_slot
+extern c clips ctx = vbi_drop_clips
+extern c layout ctx = vbi_drop_layout
 
 # FFmpeg tries both ordinary cache and clipping storage before returning
 # ENOMEM. Reset clears each reused plane; a command update preserves history.
 namespace biquad
 
-fn storage(link reset block history no_mem) -> why
+fn storage link reset block history no_mem -> why
   slot = 0
   if try invoke ensure_frame(link, slot, history)
     ok_cache = 1

@@ -6,7 +6,7 @@ places src:bytes
 
 namespace mov
 
-fn tfhd(src, default_duration default_size default_flags) -> track base_kind base duration size flags
+fn tfhd src default_duration default_size default_flags -> track base_kind base duration size flags
   mask = src.u32be[0]
   guard mask & 0xfffcffc4 == 0
   id = src.u32be[4]
@@ -33,18 +33,15 @@ fn tfhd(src, default_duration default_size default_flags) -> track base_kind bas
   guard pos == src.len
   return id, mode, off, d, n, f
 
-fn tfdt(src) -> base
+fn tfdt src -> base
   version = Word(src.u32be[0])
-  if version == 0
-    return Word(src.u32be[4])
-  if version != 0x01000000
-    fail
+  if version == 0 return Word(src.u32be[4])
+  if version != 0x01000000 fail
   computed = Word(src.u64be[4])
-  if computed > 0x7fffffffffffffff
-    fail
+  if computed > 0x7fffffffffffffff fail
   return computed
 
-fn trun(src) -> mask count offset first_flags start width
+fn trun src -> mask count offset first_flags start width
   f = src.u32be[0]
   guard f & 0xfefff0fa == 0
   n = src.u32be[4]
@@ -66,7 +63,7 @@ fn trun(src) -> mask count offset first_flags start width
   guard need == src.len
   return f, n, delta, first, pos, stride
 
-fn fragment_sample(src, mask pos default_duration default_size default_flags) -> duration size flags cts
+fn fragment_sample src mask pos default_duration default_size default_flags -> duration size flags cts
   at, d, n, f, t = pos, default_duration, default_size, default_flags, 0
   if mask & 0x100 != 0
     read src[edit at] u32be(d)
@@ -82,7 +79,7 @@ fn fragment_sample(src, mask pos default_duration default_size default_flags) ->
   done:
   return d, n, f, t
 
-fn adts(dst:mutbytes, hz_index channels payload) -> written
+fn adts dst:mutbytes hz_index channels payload -> written
   guard 7 <= dst.len, hz_index <= 12, 0 < channels, channels <= 7, payload <= 8184
   len = payload +% 7
   dst.u16be[0] = 0xfff1
@@ -101,10 +98,9 @@ fn adts(dst:mutbytes, hz_index channels payload) -> written
   written = 7
 
 # trun data_offset is signed relative to a nonnegative file position.
-fn data_offset(base delta) -> result
+fn data_offset base delta -> result
   guard base <= 0x7fffffffffffffff
-  if delta >= 0x8000000000000000
-    return base - (0 -% delta)
+  if delta >= 0x8000000000000000 return base - (0 -% delta)
   guard delta <= 0x7fffffffffffffff -% base
   return base +% delta
 
@@ -112,7 +108,7 @@ arithmetic wrapping
 
 # The next sample inherits these clocks and the position immediately after the
 # current compressed packet. A negative composition offset may precede tick 0.
-fn fragment_step(position size dts duration cts flags) -> next_pos next_dts pts key
+fn fragment_step position size dts duration cts flags -> next_pos next_dts pts key
   guard size in 1..0x80000000
   static for (source, target) in [(size, position), (duration, dts)]
     room = 0x7fffffffffffffff - source

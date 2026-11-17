@@ -7,9 +7,9 @@ fn word_identity(element)
 places src:bytes
 places dst:mutbytes
 
-fn read_le16(src, offset) -> value = src.u16le[offset]?
+fn read_le16 src offset -> value = src.u16le[offset]?
 
-fn read_le32(src, offset) -> value = src.u32le[offset]?
+fn read_le32 src offset -> value = src.u32le[offset]?
 
 fn write_le16(edit dst, offset value)
   bytes.write dst offset u16le value ?
@@ -18,22 +18,22 @@ fn write_le32(edit dst, offset value)
   dst.u32le[offset]? = value
 
 # A zero order selects little endian and a nonzero order selects big endian.
-fn read_u16_order(src, offset big) -> value = src.u16(big)[offset]?
+fn read_u16_order src offset big -> value = src.u16(big)[offset]?
 
 # Read or write one 32-bit word at a byte offset. A zero order selects
 # little endian and a nonzero order selects big endian.
-fn read_u32_order(src, offset big) -> value = src.u32(big)[offset]?
+fn read_u32_order src offset big -> value = src.u32(big)[offset]?
 
-fn write_u32_order(dst, offset big value)
+fn write_u32_order dst offset big value
   dst.u32(big)[offset] = value
 
 # A signed halfword is represented as a sign-extended word. Reject a write
 # outside [-32768, 32767] before touching the destination.
-fn read_i16_order(src, offset big) -> value
+fn read_i16_order src offset big -> value
   read_u16_order .. bits ?
   sext value bits 16
 
-fn write_i16_order(dst, offset value big)
+fn write_i16_order dst offset value big
   sext bits value 16
   guard bits == value
   bits &= 65535
@@ -41,7 +41,7 @@ fn write_i16_order(dst, offset value big)
 
 
 # A checked byte-pattern match at an unaligned offset. A short view is a miss.
-fn bytes_at(src, offset, pattern:bytes) -> yes
+fn bytes_at src offset, pattern:bytes -> yes
   if offset > src.len return 0
   if pattern.len > src.len -% offset return 0
   for i in 0..pattern.len

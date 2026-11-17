@@ -6,13 +6,12 @@ places: word
 
 places src:bytes
 
-fn vvc_annexb_existing(src) -> pass
-  if src.len < 23
-    return 1
+fn vvc_annexb_existing src -> pass
+  if src.len < 23 return 1
   pass = nal_start_coded(src)?
 
 # FFmpeg's bytestream2 integer reads return zero and consume a short tail.
-private fn octet(src, edit pos value)
+private fn octet src edit pos value
   bytes.load value src pos else short
   pos +%= 1
   return
@@ -20,7 +19,7 @@ private fn octet(src, edit pos value)
   pos = src.len
   value = 0
 
-private fn u16(src, edit pos value)
+private fn u16 src edit pos value
   bytes.read value src pos u16be else short
   pos +%= 2
   return
@@ -28,18 +27,18 @@ private fn u16(src, edit pos value)
   pos = src.len
   value = 0
 
-private fn skip(src, edit pos, size)
+private fn skip src edit pos, size
   n = src.len
   pos +%= size
   if pos > n
     pos = n
 
-extern c log_ptl(job format depth constraints profile level flags width height rate) = ff_vive_vvc_ptl
-extern c log_array(job kind count) = ff_vive_vvc_array
-extern c bad_type(job kind) = ff_vive_vvc_bad_type
-extern c grow_header(job at size used) ! failure = ff_vive_vvc_grow_header
+extern c log_ptl job format depth constraints profile level flags width height rate = ff_vive_vvc_ptl
+extern c log_array job kind count = ff_vive_vvc_array
+extern c bad_type job kind = ff_vive_vvc_bad_type
+extern c grow_header job at size used ! failure = ff_vive_vvc_grow_header
 
-private fn vvc_ptl(src, edit pos, job)
+private fn vvc_ptl src edit pos, job
   profiles = rate = height = width = flags = level = profile = constraints = depth = format = 0
   u16(src, edit pos, edit format)?
   static for field in [depth, constraints]
@@ -69,7 +68,7 @@ private fn allowed(kind)
 
 namespace vvc
 
-fn annexb_config(src, job) -> width total status
+fn annexb_config src job -> width total status
   let rc
   n = src.len
   header = src[0]
@@ -111,7 +110,7 @@ fn annexb_config(src, job) -> width total status
   failed:
   return 0, 0, rc
 
-private fn span(src, pos width, edit body size kind)
+private fn span src pos width edit body size kind
   nal_length_span(src, pos, width, edit body, edit size)?
   guard 2 <= size
   kind = src[body +% 1]
@@ -121,7 +120,7 @@ arithmetic wrapping
 
 namespace
 
-private fn has_irap(src, width) -> found
+private fn has_irap src width -> found
   n = src.len
   kind = size = body = pos = 0
   unit:
@@ -135,13 +134,13 @@ private fn has_irap(src, width) -> found
     return 1
   found = 0
 
-extern c grow_packet(job at size extra) ! failure = ff_vive_vvc_grow_packet
+extern c grow_packet job at size extra ! failure = ff_vive_vvc_grow_packet
 
 # When any IRAP occurs, insert before the first non-AUD, including a picture
 # header or SEI that precedes the IRAP itself. Leave all leading AUDs in place.
 namespace vvc
 
-fn annexb_packet(src, width extra_size job) -> status
+fn annexb_packet src width extra_size job -> status
   let rc
   inject = has_irap(src, width)?
   n = src.len
@@ -159,7 +158,7 @@ fn annexb_packet(src, width extra_size job) -> status
   failed:
   status = rc
 
-fn annexb_emit(src extra:bytes, edit dst:mutbytes) -> used
+fn annexb_emit src extra:bytes edit dst:mutbytes -> used
   let copied written
   prefix = extra.len
   n = src.len + 4

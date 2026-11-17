@@ -4,7 +4,7 @@ import ../../../core/std/byte_copy.vive
 arithmetic wrapping
 
 # Render the ordered IDs returned by one completed bulk creation.
-fn rest_batch_ids(ids:bytes, edit out:mutbytes) -> written:word
+fn rest_batch_ids ids:bytes edit out:mutbytes -> written:word
   let copied:word
   size = ids.len
   start, at = 0, 1

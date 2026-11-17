@@ -3,7 +3,7 @@ import byte_copy.vive
 
 # Append whole source bytes at an MSB-first bit cursor. Preserve adjacent
 # bits and reject an undersized destination before writing into it.
-fn bits_copy_bytes(src:bytes, edit dst:mutbytes, edit pos:word)
+fn bits_copy_bytes src:bytes edit dst:mutbytes edit pos:word
   n = src.len
   cap = dst.len
   at = pos >> 3

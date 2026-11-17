@@ -10,7 +10,7 @@ arithmetic wrapping
 # pos is the first byte of a candidate 00 00 xx. Mode 0 finds 01/03;
 # once unescaping starts, mode 1 also treats 02 as a boundary. Mode 2
 # finds only Annex B start codes. No read extends beyond the logical view.
-private fn nal_event(src, edit pos, mode) -> kind
+private fn nal_event src edit pos, mode -> kind
   n = src.len
   guard 3 <= n else end_of_input
   limit = n - 3
@@ -43,7 +43,7 @@ private fn nal_event(src, edit pos, mode) -> kind
   return 0
 
 # Return the position after the first 00 00 01, or the view length if none.
-fn h264_nal_next(src) -> out
+fn h264_nal_next src -> out
   pos, mode = 0, 2
   nal_event .. ?
   if kind != 0
@@ -52,7 +52,7 @@ fn h264_nal_next(src) -> out
 
 # Low 32 bits = consumed raw bytes; high 32 = RBSP bytes. Equal sizes allow
 # the host to borrow the input. FFmpeg's packet lengths are signed 32-bit.
-fn h264_nal_plan(src) -> out
+fn h264_nal_plan src -> out
   guard src.len <= 0x7fffffff
   removed = mode = pos = 0
   next:
@@ -65,7 +65,7 @@ fn h264_nal_plan(src) -> out
     goto next
   return (pos - removed << 32) + pos
 
-private fn nal_copy_run(src, from stop, edit dst:mutbytes, edit di)
+private fn nal_copy_run src from stop edit dst:mutbytes edit di
   n = src.len
   guard from <= stop, stop <= n
   count = stop - from
@@ -86,7 +86,7 @@ private fn nal_copy_run(src, from stop, edit dst:mutbytes, edit di)
 # the zero run, so 00 00 03 03 retains the second 03.
 namespace h264
 
-fn nal_unpack(src, edit dst positions:mutbytes, track) -> out
+fn nal_unpack src edit dst positions:mutbytes track -> out
   n = src.len
   guard n <= 0x7fffffff
   mode = at = di = from = pos = 0
@@ -111,7 +111,7 @@ arithmetic checked
 # FFmpeg omits the stop bit and its trailing zero bits unless all remaining
 # data belongs to the codec header. An all-zero/truncated payload can carry
 # no stop bit; keep that observable behavior, including skip=0 for MPEG-PS.
-fn nal_bits(src, minimum skip) -> out
+fn nal_bits src minimum skip -> out
   n = src.len
   size = n
   guard skip != 0 else extent

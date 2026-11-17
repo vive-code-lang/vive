@@ -2,7 +2,7 @@ places: word
 
 # FFmpeg 8.1.1 uses a rounded 16.16 increment. The same-size neighborhood
 # of nine fixed-point units builds an unscaled filter.
-fn sws_resize_step(src dst) -> step
+fn sws_resize_step src dst -> step
   value = (src *% 65536 +% (dst >> 1)) / dst
   guard 10 <= value, value <= 0x7fffffff
   if value in 65527..65546 return 65536
@@ -16,7 +16,7 @@ private fn abs(edit v)
   v ^= sign
   v -%= sign
 
-private fn div(v den) -> result
+private fn div v den -> result
   sign = v ^ den
   sar sign sign 63 64
   n, d = v, den
@@ -27,7 +27,7 @@ private fn div(v den) -> result
   result = q -% sign
 
 # Default FFmpeg cubic parameters B=0 and C=0.6 truncated to 24 fractional bits.
-private fn kernel(distance mode fone, edit scale) -> out
+private fn kernel distance mode fone edit scale -> out
   let result
   if mode == 1
     guard distance < 0x40000000 else zero
@@ -53,7 +53,7 @@ private fn kernel(distance mode fone, edit scale) -> out
 # The table stores a source position and up to a four-word-aligned support per destination.
 namespace
 
-private fn sws_weight_shape(edit src dst step, mode) -> fs pitch
+private fn sws_weight_shape edit src dst step, mode -> fs pitch
   if mode == 0
     fs, pitch = 1, 5
     return
@@ -84,7 +84,7 @@ arithmetic wrapping
 # from right to left because the next row limits how far a position may move.
 namespace weight
 
-private fn raw(edit table:owner, edit src, dst step, edit mode, fs pitch phase i, edit fone scale, cutoff) -> used
+private fn raw edit table:owner edit src, dst step edit mode, fs pitch phase i edit fone scale, cutoff -> used
   let coef unused
   base = i * pitch
   center = i * step
@@ -172,7 +172,7 @@ arithmetic checked
 
 # Collapse coefficients that select a sample beyond either image border before
 # quantization. Carry quantization error to the next tap as libswscale does.
-private fn normalize(edit table work:owner, edit src taps base one)
+private fn normalize edit table work:owner edit src taps base one
   let q
   orig = table[base]?
   maxpos = src -% taps
@@ -218,7 +218,7 @@ private fn normalize(edit table work:owner, edit src taps base one)
 
 namespace sws
 
-private fn weights(edit table:owner, edit src dst step mode fs pitch one phase) -> taps
+private fn weights edit table:owner edit src dst step mode fs pitch one phase -> taps
   let j, rem, count, work:owner
   guard step == 65536 else choose
   guard phase == 0 -> point, choose
@@ -251,8 +251,7 @@ private fn weights(edit table:owner, edit src dst step mode fs pitch one phase) 
   scale = tmp
   goto scale_loop
   scaled:
-  tmp = 0x40000000000000
-  divmod fone rem tmp scale ?
+  divmod fone rem 0x40000000000000 scale ?
   divmod cutoff rem fone 500 ?
   largest, i = 1, dst
   while i
@@ -286,7 +285,7 @@ private fn weights(edit table:owner, edit src dst step mode fs pitch one phase) 
 
 # An axis owns its coefficient table. Allocation or construction refuses
 # before publishing either the table or its dimensions.
-fn axis_phase(edit src dst step mode unit phase) -> plan:owner, pitch taps
+fn axis_phase edit src dst step mode unit phase -> plan:owner, pitch taps
   let fs, row, count, working:owner
   weight_shape .. row ?
   n = dst *% row
@@ -298,6 +297,6 @@ fn axis_phase(edit src dst step mode unit phase) -> plan:owner, pitch taps
   drop(working)
   fail
 # Centered pixel coordinates, used by the ordinary packed resize.
-fn axis(edit src dst step mode unit) -> plan:owner, pitch taps
+fn axis edit src dst step mode unit -> plan:owner, pitch taps
   phase = step -% 65536
   axis_phase .. ?

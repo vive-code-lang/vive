@@ -15,7 +15,7 @@ arithmetic wrapping
 # belongs to the prefix. A final FF is itself the last candidate tag.
 namespace jpeg
 
-private fn scan_tag(src, edit pos byte)
+private fn scan_tag src edit pos byte
   n = src.len
   repeat
     read src[edit pos] u8(byte)
@@ -25,7 +25,7 @@ private fn scan_tag(src, edit pos byte)
 
 # MJPEG and MXPEG both call this on the remaining packet. An absent marker
 # consumes the whole view; stuffed zeroes and non-marker codes are skipped.
-fn find_marker(src) -> used marker
+fn find_marker src -> used marker
   n = src.len
   tag = start = 0
   search:
@@ -45,7 +45,7 @@ fn find_marker(src) -> used marker
 
 # A stuffed FF00 emits one FF. A restart marker is consumed, while the
 # following ordinary marker is left for the outer frame parser.
-signature unescape_signature(src, edit dst:mutbytes, padding) -> used written
+signature unescape_signature src edit dst:mutbytes padding -> used written
 fn unescape: unescape_signature
   let copied
   n = src.len

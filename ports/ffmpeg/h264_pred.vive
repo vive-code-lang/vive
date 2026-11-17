@@ -6,7 +6,7 @@ places: word
 
 places plane:mutbytes
 
-private fn pred_read(plane:bytes, at unit) -> val
+private fn pred_read plane:bytes at unit -> val
   if unit == 1 return Word(plane[at])
   return Word(plane.u16le[at])
 
@@ -21,7 +21,7 @@ arithmetic wrapping
 # Admit rows of width bytes without first forming (rows-1)*abs(stride).
 namespace pred
 
-private fn rows(plane:bytes, start stride rows width)
+private fn rows plane:bytes start stride rows width
   n = plane.len
   guard n >= width
   n -= width
@@ -34,7 +34,7 @@ private fn rows(plane:bytes, start stride rows width)
     select.lt pitch stride 0x8000000000000000 stride pitch
     guard (room / last) >= pitch
 
-private fn sum(plane:bytes, start step side unit) -> sum
+private fn sum plane:bytes start step side unit -> sum
   let v
   total, i, at = 0, 0, start
   repeat
@@ -48,7 +48,7 @@ private fn sum(plane:bytes, start step side unit) -> sum
 
 # Fill or copy one predicted row. A four-byte row uses one u32; all longer
 # rows are whole u64 elements. Packed accesses allow unaligned addresses.
-private fn row(plane, dest top width pattern copy)
+private fn row plane dest top width pattern copy
   pos, src = dest, top
   if width == 4
     v = if copy == 1 then plane.u32le[src] else pattern & 0xffffffff
@@ -63,7 +63,7 @@ private fn row(plane, dest top width pattern copy)
       field += 8
   until off >= width
 
-private fn gradient(plane:bytes, center step unit radius) -> slope
+private fn gradient plane:bytes center step unit radius -> slope
   let lo
   total, k = 0, 1
   repeat
@@ -130,7 +130,7 @@ end
 
 arithmetic wrapping
 
-private fn layout_grid(plane:bytes, origin stride depth cols rows edges) -> u t l
+private fn layout_grid plane:bytes origin stride depth cols rows edges -> u t l
   guard 14 >= depth
   bit = 1 << depth & 0x5700
   guard bit != 0
@@ -161,7 +161,7 @@ private fn layout_grid(plane:bytes, origin stride depth cols rows edges) -> u t 
     rows plane left stride rows unit?
   return unit, top, left
 
-private fn layout(plane:bytes, origin stride depth side edges) -> u t l
+private fn layout plane:bytes origin stride depth side edges -> u t l
   rows = side
   u, t, l = layout_grid(plane, origin, stride, depth, side, rows, edges)?
 
@@ -171,7 +171,7 @@ arithmetic checked
 # origin is the offset of the first destination sample in the admitted plane.
 namespace
 
-fn h264_pred_square(edit plane, origin stride depth side mode) -> out
+fn h264_pred_square edit plane, origin stride depth side mode -> out
   let unit top
   if side != 16
     guard side == 4, mode != 3
@@ -194,8 +194,7 @@ fn h264_pred_square(edit plane, origin stride depth side mode) -> out
     a = pred_sum(plane, left, stride, side, unit)?
     guard mode != 4 else single
   drop(b)
-  pixel_step = unit
-  b = pred_sum(plane, top, pixel_step, side, unit)?
+  b = pred_sum(plane, top, unit, side, unit)?
   guard mode == 2 else single
   value = a +% b +% side
   select.eq shift side 4 3 5
@@ -261,13 +260,12 @@ private table dir4_taps u8
   24 8 25 9
 end
 
-private fn edge4(primary secondary extra corner index bits mask) -> value
+private fn edge4 primary secondary extra corner index bits mask -> value
   if index < 4
     packed = secondary
     lane = 3 -% index
     goto extract
-  if index == 4
-    return corner
+  if index == 4 return corner
   if index < 9
     packed = primary
     lane = index -% 5
@@ -279,7 +277,7 @@ private fn edge4(primary secondary extra corner index bits mask) -> value
   value = packed >>% (lane *% bits)
   value &= mask
 
-private fn directional_pixel(edit primary secondary extra corner, recipe, edit bits mask) -> val
+private fn directional_pixel edit primary secondary extra corner, recipe edit bits mask -> val
   index = recipe & 15
   edge4 .. a ?
   index = index +% 1
@@ -300,7 +298,7 @@ arithmetic wrapping
 
 # FFmpeg may point right at the picture or at a four-sample fallback.
 # Its fixed native-endian representation is passed by value after copying.
-fn h264_pred_direction4(edit plane, origin stride depth mode right) -> out
+fn h264_pred_direction4 edit plane, origin stride depth mode right -> out
   let unit top left edges recipe
   guard mode >= 7, 12 >= mode
   side = 4
@@ -370,10 +368,9 @@ private table chroma_left_bands u8
   0 15 15 15 15 0 0 1 14 13 14
 end
 
-private fn chroma_band_sum(plane:bytes, origin stride unit band flags) -> result
+private fn chroma_band_sum plane:bytes origin stride unit band flags -> result
   bit = 1 << band & flags
-  if bit == 0
-    return 0
+  if bit == 0 return 0
   pos = band * 4 * stride + origin
   if pos >= unit
     pos -= unit
@@ -384,7 +381,7 @@ private fn chroma_band_sum(plane:bytes, origin stride unit band flags) -> result
 
 arithmetic checked
 
-private fn chroma_dc_values(band mode midpoint left top0 top1) -> a b
+private fn chroma_dc_values band mode midpoint left top0 top1 -> a b
   t0 = top0 +% 2 >> 2
   t1 = top1 +% 2 >> 2
   l = left +% 2 >> 2
@@ -414,7 +411,7 @@ private fn chroma_dc_values(band mode midpoint left top0 top1) -> a b
 
 arithmetic wrapping
 
-fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
+fn h264_pred_chroma edit plane, origin stride depth height mode -> out
   let edges unit top
   if height != 8
     guard height == 16
@@ -455,17 +452,13 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
   split_halves:
   tight = 1
   initial_band:
-  band = 0
-  l0 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
-  band = 1
-  l1 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
+  l0 = chroma_band_sum(plane, origin, stride, unit, 0, flags)?
+  l1 = chroma_band_sum(plane, origin, stride, unit, 1, flags)?
   l3 = l2 = 0
   if height != 8
     drop l2, l3
-    band = 2
-    l2 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
-    band = 3
-    l3 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
+    l2 = chroma_band_sum(plane, origin, stride, unit, 2, flags)?
+    l3 = chroma_band_sum(plane, origin, stride, unit, 3, flags)?
   top1 = top0 = 0
   if edges & 1
     drop top0, top1
@@ -496,8 +489,7 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
     guard tight == 1, band == 2 else stripe_start
     drop l2, l3
     l2 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
-    which = 3
-    l3 = chroma_band_sum(plane, origin, stride, unit, which, flags)?
+    l3 = chroma_band_sum(plane, origin, stride, unit, 3, flags)?
     goto stripe_start
   if mode != effective
     dest = origin + stride * four
@@ -511,8 +503,7 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
   # L0T fills from top first, then recomputes the top-left 4x4 using
   # both neighbors. This preserves FFmpeg's order for touching row edges.
   guard mode == 7 else done
-  which = 2
-  count = h264_pred_square(edit plane, origin, stride, depth, four, which)?
+  count = h264_pred_square(edit plane, origin, stride, depth, four, 2)?
   done:
   return cols * height
 
@@ -520,7 +511,7 @@ arithmetic checked
 
 # Filtered 8x8 luma uses 25 unsigned halfwords of scratch. Store the left edge
 # in reverse order, then the corner, then the top edge and its extension.
-private fn pred8_filter_edge(plane:bytes, taps:mutbytes, start step unit first direction count last corner has_corner) -> total
+private fn pred8_filter_edge plane:bytes taps:mutbytes start step unit first direction count last corner has_corner -> total
   let b c
   i, slot, sum = 0, first, 0
   repeat
@@ -554,7 +545,7 @@ private fn pred8_filter_edge(plane:bytes, taps:mutbytes, start step unit first d
 # Select neighboring prefiltered samples for the six directional modes.
 # A two-tap interpolation rounds the mean; a three-tap interpolation rounds
 # (a + 2*b + c)/4. The horizontal modes reflect indices about the corner.
-private fn pred8_direction(taps:bytes, x y mode) -> value
+private fn pred8_direction taps:bytes x y mode -> value
   two = mirror = 0
   if mode == 7
     first = x +% y +% 9
@@ -594,8 +585,7 @@ private fn pred8_direction(taps:bytes, x y mode) -> value
   a = taps.u16le[at]
   at = second *% 2
   b = taps.u16le[at]
-  if two != 0
-    return a +% b +% 1 >> 1
+  if two != 0 return a +% b +% 1 >> 1
   at = third *% 2
   c = taps.u16le[at]
   b *%= 2
@@ -603,7 +593,7 @@ private fn pred8_direction(taps:bytes, x y mode) -> value
   value = a >> 2
 
 # tl and tr carry FFmpeg's neighbor availability masks; any nonzero value is true.
-fn h264_pred_luma8(edit plane taps:mutbytes, origin stride depth mode tl tr) -> out
+fn h264_pred_luma8 edit plane taps:mutbytes origin stride depth mode tl tr -> out
   let mask top left unit cz a b
   guard taps.len >= 50, mode != 3
   mask = pred_edges[mode]
@@ -697,7 +687,7 @@ arithmetic wrapping
 
 # Lossless vertical/horizontal residuals accumulate along a column/row. The
 # implicit conversion to FFmpeg's pixel type wraps at 8 or 16 storage bits.
-private fn pred_add_pixels(edit plane, block:mutbytes, origin stride unit side mode filtered)
+private fn pred_add_pixels edit plane, block:mutbytes origin stride unit side mode filtered
   cb = unit * 2
   select.eq mask unit 1 255 65535
   select.eq inner mode 0 stride unit
@@ -734,7 +724,7 @@ private fn pred_add_pixels(edit plane, block:mutbytes, origin stride unit side m
 
 # When the filter is enabled, h264_pred_luma8 snapshots all boundary samples.
 # The first pixel of each resulting row/column supplies its lossless seed.
-fn h264_pred_add(edit plane block scratch:mutbytes, origin stride depth side mode filtered tl tr) -> out
+fn h264_pred_add edit plane block scratch:mutbytes origin stride depth side mode filtered tl tr -> out
   let unit top left
   guard 1 >= mode else failed
   if side == 4
@@ -755,7 +745,7 @@ fn h264_pred_add(edit plane block scratch:mutbytes, origin stride depth side mod
 
 # FFmpeg's offsets are signed native 32-bit byte displacements from a plane
 # origin. Its 4:2:2 form skips four offsets between the two chroma halves.
-private fn pred_add_offset(offsets plane:bytes, origin index count) -> start
+private fn pred_add_offset offsets plane:bytes origin index count -> start
   i = index
   guard count == 8, i >= 4 else coordinate
   i += 4
@@ -774,7 +764,7 @@ private fn pred_add_offset(offsets plane:bytes, origin index count) -> start
 
 # Validate the entire group before updating any tile. Groups of 4/8 chroma
 # or 16 luma coefficients are applied in the reference's dependency order.
-fn h264_pred_add_group(edit plane block:mutbytes, offsets:bytes, origin stride depth count mode) -> out
+fn h264_pred_add_group edit plane block:mutbytes offsets:bytes origin stride depth count mode -> out
   let top left
   guard 1 >= mode
   guard plane.len >= origin

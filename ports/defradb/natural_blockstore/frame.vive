@@ -11,13 +11,13 @@ arithmetic wrapping
 
 # [ordinal:u16, command length:u8, command:255, DocID:40, previous:36,
 #  field0:{CID:36,length:u16,body:320}, field1:{...}, root:{...,body:384}, crc:u32].
-private fn slot_layout(slot) -> cid start cap
+private fn slot_layout slot -> cid start cap
   guard slot <= 2
   cid = slot * 358 + 334
   start = cid + 38
   select.eq cap slot 2 384 320
 
-fn block_slot(row, slot) -> cid start width
+fn block_slot row slot -> cid start width
   let c body cap
   c, body, cap = slot_layout(slot)?
   n = row.u16be[body - 2]
@@ -27,7 +27,7 @@ fn block_slot(row, slot) -> cid start width
 # The host supplies a zeroed row. Optional fields use empty views.
 namespace store
 
-fn block(edit row:mutbytes, slot, key body:bytes)
+fn block edit row:mutbytes slot, key body:bytes
   let cid start cap
   cid, start, cap = slot_layout(slot)?
   keys = key.len
@@ -40,7 +40,7 @@ fn block(edit row:mutbytes, slot, key body:bytes)
   row.u16be[start - 2] = size
   invoke byte_copy_into body row[start,size] ?
 
-fn header(edit row:mutbytes, command docid previous:bytes)
+fn header edit row:mutbytes command docid previous:bytes
   n = command.len
   guard n <= 255
   row.u8[2] = n
@@ -48,7 +48,7 @@ fn header(edit row:mutbytes, command docid previous:bytes)
   invoke byte_copy_into docid row[258,40] ?
   invoke byte_copy_into previous row[298,36] ?
 
-fn pn_header(edit row:mutbytes, kind, docid version name:bytes)
+fn pn_header edit row:mutbytes kind, docid version name:bytes
   if kind == 1
     guard version.len == 59
     n = name.len
@@ -63,7 +63,7 @@ fn pn_header(edit row:mutbytes, kind, docid version name:bytes)
   write row[2] u8(246, 2, kind)
   invoke byte_copy_into docid row[258,40] ?
 
-private fn size(past, count)
+private fn size past count
   guard count <= 4096
   guard past.len == (count * 1476)
 
@@ -76,7 +76,7 @@ fn zero(span:bytes)
 
 namespace
 
-fn record_envelope(edit row:mutbytes, position replay)
+fn record_envelope edit row:mutbytes position replay
   guard row.len == 1476
   if replay == 0
     row.u16be[0] = position
@@ -94,7 +94,7 @@ fn record_envelope(edit row:mutbytes, position replay)
 # Locate any historic body. Zero width means absent; body starts are absolute.
 namespace store
 
-fn body(past, count, key:bytes) -> at width
+fn body past count, key:bytes -> at width
   let start size same
   size past count?
   guard key.len == 36
@@ -122,7 +122,7 @@ fn body(past, count, key:bytes) -> at width
 
 # Return the latest written body of a document's slot, its own local clock,
 # and its journal ordinal. Looking up slot 2 selects the document head.
-fn latest(past, count, doc:bytes, slot) -> base_out at width height
+fn latest past count, doc:bytes slot -> base_out at width height
   let same cid start size
   size past count?
   guard doc.len == 40, slot <= 2
@@ -146,7 +146,7 @@ fn latest(past, count, doc:bytes, slot) -> base_out at width height
 
 # Retry identity is the complete normalized accepted batch, independently of
 # the current document head. Position and CRC are assigned by the journal.
-fn retry(past, count, row) -> position
+fn retry past count row -> position
   size past count?
   i = 0
   next:
@@ -162,7 +162,7 @@ fn retry(past, count, row) -> position
 
 # Global journal ordinals include both record families. A zero-length document
 # selects by type alone (used for the single LWW binding).
-fn find_record(past, count family kind, doc:bytes) -> first last
+fn find_record past count family kind, doc:bytes -> first last
   let same
   size past count?
   n = doc.len
@@ -187,7 +187,7 @@ fn find_record(past, count family kind, doc:bytes) -> first last
   return a, b
 
 # Offsets borrow storage in an admitted record. Zero marks an absent identity.
-fn record_header(row) -> command width doc previous
+fn record_header row -> command width doc previous
   guard row.u8[3] == 1
   opcode = row.u8[4]
   n = row.u8[2]
@@ -198,7 +198,7 @@ fn record_header(row) -> command width doc previous
     return
   previous = 0
 
-fn counter_fields(row) -> kind doc version name width
+fn counter_fields row -> kind doc version name width
   guard row.u8[3] == 2
   read row[4] u8(k, n)
   return k, 258, 6, 65, n

@@ -8,7 +8,7 @@ places: word
 # Modes 3 and 4 select canonical replay and canonical input.
 # Only the checked program decides whether a response represents an accepted
 # mutation. A replayed read or refused operation invalidates the journal.
-private fn record_action(mode op, response:bytes) -> action
+private fn record_action mode op, response:bytes -> action
   guard !(mode in [0, 4]) else answer
   bytes.read reason response 0 u16be else failed
   guard reason == 0 else not_mutation
@@ -29,7 +29,7 @@ private fn record_action(mode op, response:bytes) -> action
   answer:
   action = 1
 
-private fn dispatch(mode, edit registry:TypedRegistry, edit receipts:slots<PackedBytes>, edit natural:slots<NaturalCollection>, edit body:bytes, edit scratch out:mutbytes) -> size effective
+private fn dispatch mode edit registry:TypedRegistry edit receipts:slots<PackedBytes> edit natural:slots<NaturalCollection> edit body:bytes edit scratch out:mutbytes -> size effective
   let ignored
   bytes.load version body 0 else other
   guard version == 1 else other
@@ -70,7 +70,7 @@ private fn dispatch(mode, edit registry:TypedRegistry, edit receipts:slots<Packe
 # frame boundaries, including replay and switches between document projections.
 private record ClientState registry:TypedRegistry receipts:slots<PackedBytes> natural:slots<NaturalCollection>
 
-fn session_apply(edit state:slots<ClientState>, mode, edit body:bytes, edit scratch out:mutbytes) -> size action
+fn session_apply edit state:slots<ClientState> mode edit body:bytes edit scratch out:mutbytes -> size action
   let client:ClientState, registry:TypedRegistry, receipts:slots<PackedBytes>, natural:slots<NaturalCollection>, effective
   if try slots.take(state, 0, client)
     unpack client ..
@@ -96,7 +96,7 @@ fn session_apply(edit state:slots<ClientState>, mode, edit body:bytes, edit scra
   fault()
 
 # Framed clients use reason 7 for both absent and deleted point mutations.
-private fn frame_point_status(body:bytes, out:mutbytes)
+private fn frame_point_status body:bytes out:mutbytes
   bytes.read command body 0 u16be else done
   guard !(command in [0x0114, 0x0118]) else retired
   guard command == 0x0119 else done
@@ -105,7 +105,7 @@ private fn frame_point_status(body:bytes, out:mutbytes)
   out.u16be[0] = 7
   done:
 
-fn session(edit input scratch out:mutbytes) -> replies
+fn session edit input scratch out:mutbytes -> replies
   let state:slots<ClientState>, length byte mode action
   count = 0
   slots.init state 0 else failed

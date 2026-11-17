@@ -7,12 +7,12 @@ places src:bytes
 # unreflected 0x04c11db7 polynomial's register in network order.
 namespace ffv1
 
-private fn swap32(v) -> out
+private fn swap32 v -> out
   a = (v & 255) <<% 24
   b = (v & 0xff00) <<% 8
   out = a +% b +% (v >> 8 & 0xff00) +% (v >> 24)
 
-fn slice_crc(src, size ref) -> out
+fn slice_crc src size ref -> out
   guard size <= src.len, ref <= 0xffffffff
   crc = swap32(ref)?
   pos = 0
@@ -24,7 +24,7 @@ fn slice_crc(src, size ref) -> out
     pos +%= 1
   out = swap32(crc)?
 
-private fn footer_words(index version ec) -> tag checksum
+private fn footer_words index version ec -> tag checksum
   guard version <= 4, ec <= 2
   select.eq checksum ec 0 0 5
   if 2 >= version
@@ -36,7 +36,7 @@ arithmetic wrapping
 
 # End is the end of the still-unparsed prefix. The first slice must cover
 # the whole remaining prefix. No trailing status, CRC, or length is payload.
-fn slice_tail(src, end index version ec) -> start total payload
+fn slice_tail src end index version ec -> start total payload
   let tag checksum
   guard end <= src.len
   tag, checksum = footer_words(index, version, ec)?
@@ -51,7 +51,7 @@ fn slice_tail(src, end index version ec) -> start total payload
     guard first == 0
   return first, span, n
 
-fn slice_seal(edit dst:mutbytes, payload index version ec ref) -> used
+fn slice_seal edit dst:mutbytes payload index version ec ref -> used
   let tag checksum
   size = dst.len
   guard payload <= size, ref <= 0xffffffff
@@ -69,7 +69,7 @@ fn slice_seal(edit dst:mutbytes, payload index version ec ref) -> used
   used = at
 
 # Versions 3 and 4 locate every slice backwards, including slice zero.
-fn slice_count(src, version ec limit) -> out
+fn slice_count src version ec limit -> out
   let start size payload
   guard 2 < version
   end = src.len

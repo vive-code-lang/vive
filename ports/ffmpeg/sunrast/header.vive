@@ -7,12 +7,12 @@ places: word
 
 namespace sun
 
-fn layout(w depth) -> row pitch
+fn layout w depth -> row pitch
   guard w <= 0x7fffffff
   row = w *% depth +% 7 >> 3
   pitch = (row & 1) +% row
 
-fn header(edit src:bytes, invalid unsupported) -> w h depth mode kind colors start ! reason:word
+fn header edit src:bytes invalid unsupported -> w h depth mode kind colors start ! reason:word
   let spare
   stage(results)
   size = src.len
@@ -63,7 +63,7 @@ fn header(edit src:bytes, invalid unsupported) -> w h depth mode kind colors sta
   bad:
   fail
 
-fn read_palette(src:bytes, edit dest:mutbytes, colors big)
+fn read_palette src:bytes edit dest:mutbytes colors big
   i = 0
   while i != colors
     r = src[i]
@@ -85,7 +85,7 @@ fn read_palette(src:bytes, edit dest:mutbytes, colors big)
   value = 1024 -% pos
   invoke byte_fill dest pos value 0 ?
 
-fn write_header(edit dst:mutbytes, palette:bytes, w h depth kind big)
+fn write_header edit dst:mutbytes palette:bytes w h depth kind big
   n = palette.len
   if n == 0
     colors = map = 0
@@ -111,6 +111,6 @@ fn write_header(edit dst:mutbytes, palette:bytes, w h depth kind big)
   until i >= 256
   done:
 
-fn finish(edit dst:mutbytes, start, edit end)
+fn finish edit dst:mutbytes start edit end
   end -%= start
   bytes.write dst RasterHeader.length end ?

@@ -2,7 +2,7 @@ import demux.vive
 
 places: word
 
-private fn select_row(selected count, take row:PacketRow) -> next
+private fn select_row selected count take row:PacketRow -> next
   let stream pts dts duration size flags
   unpack row ..
   if selected != 0xffffffffffffffff
@@ -12,7 +12,7 @@ private fn select_row(selected count, take row:PacketRow) -> next
   skipped:
   return count
 
-fn show_packets(selected limit) -> count
+fn show_packets selected limit -> count
   let demux:Demux, empty:EmptyPacket, packet:Packet, row:PacketRow, error next
   demux_open demux else refused
   demux_info demux else close_error

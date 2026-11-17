@@ -7,7 +7,7 @@ places: word
 # seekable=1. A pipe has no known size. Return 0 bytes to skip for ordinary audio.
 namespace mp3
 
-fn stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
+fn stream_tag src:bytes seekable remaining, info:mutbytes -> skip
   let layer index lsf channels modeExt crc
   guard seekable <= 1
   guard 48 <= info.len
@@ -94,7 +94,7 @@ arithmetic wrapping
 # Intersect a decoded frame with the presentation interval. FFmpeg can skip
 # more than a complete 576-sample MPEG-2 frame at the start. The last tag
 # frame count only trims packets that overlap the declared stream's end.
-fn present(sample count leading firstDiscard lastDiscard) -> offset keep
+fn present sample count leading firstDiscard lastDiscard -> offset keep
   guard count <= (0xffffffffffffffff - sample)
   end = sample + count
   start = max(sample, leading)
@@ -108,7 +108,7 @@ fn present(sample count leading firstDiscard lastDiscard) -> offset keep
 
 # Raw MP3 demux timestamps are measured in 1/14,112,000 seconds. Every
 # accepted MPEG sample rate divides that clock exactly, including 11,025 Hz.
-fn clock(samples rate) -> ticks
+fn clock samples rate -> ticks
   divmod ratio remainder 14112000 rate ?
   guard remainder == 0, 0 < ratio
   divmod maximum remainder 0xffffffffffffffff ratio ?
@@ -118,7 +118,7 @@ fn clock(samples rate) -> ticks
 # The raw MPEG parser keeps its last public packet duration during a rate or
 # version transition. The fourth consecutive new header confirms the change.
 # PCM still carries its actual current rate. No packet payload is inspected.
-fn parser_clock(packet:bytes, samples rate prior waiting duration tick) -> shape nextWait active following
+fn parser_clock packet:bytes samples rate prior waiting duration tick -> shape nextWait active following
   guard waiting <= 3
   header = (packet.u32be[0]) & 0xfffe0c00
   wait, frame = waiting, duration

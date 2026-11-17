@@ -20,7 +20,7 @@ static for (kind, width) in [(small, 32), (wide, 64)]
 private map narrow inplace u16le scale_small with word
 private map wide inplace u16le scale_wide with word
 
-fn volume_s16le(edit plane:mutbytes, gain) -> out
+fn volume_s16le edit plane:mutbytes gain -> out
   guard gain <= 0x7fffffff
   if gain < 65536
     invoke narrow plane gain out ?

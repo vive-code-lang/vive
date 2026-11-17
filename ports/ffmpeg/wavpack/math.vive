@@ -43,7 +43,7 @@ places: word
 
 namespace wv
 
-fn exp2(input) -> value
+fn exp2 input -> value
   sext mag input 16
   sign = mag >> 63
   if sign != 0
@@ -68,13 +68,13 @@ fn exp2(input) -> value
 # A WavPack logarithm combines an integer bit count with one table byte.
 # The entropy code counts bits after rounding. The encoder's search heuristic
 # counts them before rounding, so it supplies its own bit count.
-fn log2_scaled(x bits) -> value
+fn log2_scaled x bits -> value
   idx = if bits < 9 then x <<% 9 -% bits else x >>% bits -% 9
   idx &= 255
   invoke wv_log2_table idx ?
   value = (bits <<% 8) +% idx
 
-fn log2(input) -> value
+fn log2 input -> value
   x = input & 0xffffffff
   if x
     guard x != 1 else unit

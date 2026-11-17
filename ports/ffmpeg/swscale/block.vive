@@ -13,7 +13,7 @@ private fn remove_pair(edit v)
   hi = (v >> 32 & 0xffffff) <<% 24
   v = (v & 0xffffff) +% hi
 
-fn rgb_rgba(src:bytes, edit dst:mutbytes, w)
+fn rgb_rgba src:bytes edit dst:mutbytes w
   let n
   divmod groups tail w 4 ?
   o = i = 0
@@ -32,7 +32,7 @@ fn rgb_rgba(src:bytes, edit dst:mutbytes, w)
     so = tail <<% 2
     invoke sws_rgb24_rgba src[i,si] dst[o,so] n ?
 
-fn rgba_rgb(src:bytes, edit dst:mutbytes, w)
+fn rgba_rgb src:bytes edit dst:mutbytes w
   let n
   divmod groups tail w 4 ?
   o = i = 0

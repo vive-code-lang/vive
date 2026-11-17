@@ -8,49 +8,49 @@ resource MkvQueuedPacket writer:MkvWriter handle:word
 
 places: word
 
-extern c io_claim(ticket) -> h = vive_mkv_io_claim
-extern c io_release(h terminal) = vive_mkv_io_release
-extern c io_heads(job) -> hv ha vd ad vlast alast = vive_mkv_io_heads
-extern c io_take(job track) -> h pts size key duration = vive_mkv_io_take
-extern c io_state(job track) -> active base bytes seekable prior prior_track = vive_mkv_io_state
-extern c io_cluster(job base) = vive_mkv_io_cluster
-extern c io_block(job h track pts base key size) -> block_at = vive_mkv_io_block
-extern c io_drop(h) = vive_mkv_io_drop
+extern c io_claim ticket -> h = vive_mkv_io_claim
+extern c io_release h terminal = vive_mkv_io_release
+extern c io_heads job -> hv ha vd ad vlast alast = vive_mkv_io_heads
+extern c io_take job track -> h pts size key duration = vive_mkv_io_take
+extern c io_state job track -> active base bytes seekable prior prior_track = vive_mkv_io_state
+extern c io_cluster job base = vive_mkv_io_cluster
+extern c io_block job h track pts base key size -> block_at = vive_mkv_io_block
+extern c io_drop h = vive_mkv_io_drop
 namespace io
 
-extern c duration(job track track_ticks ticks) = vive_mkv_io_duration
+extern c duration job track track_ticks ticks = vive_mkv_io_duration
 
-extern c extent(job) -> seek endpos segment duration ticks cluster = vive_mkv_io_extent
-extern c patch_size(job pos size) = vive_mkv_io_patch_size
-extern c patch_duration(job pos ticks) = vive_mkv_io_patch_duration
-extern c track_duration(job track) = vive_mkv_io_track_duration
-extern c position(job pos) = vive_mkv_io_position
-extern c append_cue(job track pts block_at) = vive_mkv_io_append_cue
-extern c cue_size(job) -> size = vive_mkv_io_cue_size
-extern c write_cues(job size) = vive_mkv_io_write_cues
-extern c seekhead(job) = vive_mkv_io_seekhead
-extern c tell(job) -> endpos = vive_mkv_io_tell
+extern c extent job -> seek endpos segment duration ticks cluster = vive_mkv_io_extent
+extern c patch_size job pos size = vive_mkv_io_patch_size
+extern c patch_duration job pos ticks = vive_mkv_io_patch_duration
+extern c track_duration job track = vive_mkv_io_track_duration
+extern c position job pos = vive_mkv_io_position
+extern c append_cue job track pts block_at = vive_mkv_io_append_cue
+extern c cue_size job -> size = vive_mkv_io_cue_size
+extern c write_cues job size = vive_mkv_io_write_cues
+extern c seekhead job = vive_mkv_io_seekhead
+extern c tell job -> endpos = vive_mkv_io_tell
 
 
 places writer:MkvWriter
 
 namespace
 
-private fn mkv_claim(ticket) -> writer
+private fn mkv_claim ticket -> writer
   io_claim .. ?
   pack writer h
 
-private fn mkv_release(take writer, terminal)
+private fn mkv_release take writer, terminal
   unpack writer h
   io_release .. ?
 
 namespace mkv
 
-private fn heads(edit writer) -> hv ha vd ad vlast alast
+private fn heads edit writer -> hv ha vd ad vlast alast
   with edit writer as job
     io_heads .. ?
 
-private fn discard(take packet:MkvQueuedPacket) -> writer ! writer
+private fn discard take packet:MkvQueuedPacket -> writer ! writer
   unpack packet writer h
   io_drop .. ?
 
@@ -66,7 +66,7 @@ private fn close_cluster(job)
   invoke io_position job endpos ?
   done:
 
-private fn emit(take packet:MkvQueuedPacket, track pts base key size fresh seek track_ticks ticks) -> writer ! writer
+private fn emit take packet:MkvQueuedPacket track pts base key size fresh seek track_ticks ticks -> writer ! writer
   let block_at
   unpack packet writer h
   unpack writer job
@@ -111,7 +111,7 @@ private fn one(edit writer, track)
   failed:
   fail
 
-private fn drain_held(edit writer, video_done audio_done) -> completed
+private fn drain_held edit writer, video_done audio_done -> completed
   let hv ha vd ad vlast alast
   loop:
   hv, ha, vd, ad, vlast, alast = heads(edit writer)?
@@ -135,7 +135,7 @@ private fn drain_held(edit writer, video_done audio_done) -> completed
 
 # Synchronous native entry. An integer from a different call cannot acquire
 # the writer, even if the underlying allocator has reused its old address.
-fn drain(ticket video_done audio_done) -> completed
+fn drain ticket video_done audio_done -> completed
   let writer done
   terminal = 0
   claim .. ?
@@ -165,7 +165,7 @@ private fn patch(edit writer)
       io_seekhead .. ?
       invoke io_position job final ?
 
-fn finish(ticket) -> complete
+fn finish ticket -> complete
   let writer
   terminal = a_end = v_end = 1
   claim .. ?

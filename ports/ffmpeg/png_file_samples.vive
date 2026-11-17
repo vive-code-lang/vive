@@ -7,7 +7,7 @@ places: word
 
 namespace png_file
 
-fn bits(layout) -> bits
+fn bits layout -> bits
   depth = layout >> 8
   color = layout & 255
   channels = color
@@ -27,17 +27,16 @@ fn bits(layout) -> bits
 
 # Extract one grayscale or palette sample. Packed rows restart at bit zero
 # for every pass scanline; unused bits after the final sample are ignored.
-private fn sample(row:bytes, bit depth) -> sample
+private fn sample row:bytes bit depth -> sample
   at = bit >> 3
-  if depth == 16
-    return row.u16be[at]
+  if depth == 16 return row.u16be[at]
   raw = row[at]
   raw >>%= 8 -% ((bit & 7) +% depth)
   sample = raw & (1 <<% depth) -% 1
 
 # Both the RGB transparency key and the pixel are compared at source depth.
 # No legal gray or RGB key can collide with the sentinel.
-fn key(trans:bytes, layout ffmpeg) -> key
+fn key trans:bytes layout ffmpeg -> key
   guard trans.len != 0 else opaque
   color = layout & 255
   guard color != 3 else opaque
@@ -78,7 +77,7 @@ private fn clip_rgb(edit channel)
   channel = min(channel, 255)
   select.eq channel negative 0 channel 0
 
-private fn rgb16(row:bytes, edit at, color key) -> pixel
+private fn rgb16 row:bytes edit at, color key -> pixel
   static for field in [r, g]
     read row[edit at] u16be(field)
   b = row.u16be[at]
@@ -109,10 +108,9 @@ private fn rgb16(row:bytes, edit at, color key) -> pixel
   rs <<%= 8
   pixel = rs +% a
 
-fn pixel(row pal trans:bytes, bit layout key) -> pixel
+fn pixel row pal trans:bytes bit layout key -> pixel
   at = bit >> 3
-  if layout == 0x0806
-    return row.u32be[at]
+  if layout == 0x0806 return row.u32be[at]
   if layout == 0x0802
     rgb = row.u24be[at]
     select.eq alpha rgb key 0 255

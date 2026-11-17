@@ -7,24 +7,23 @@ arithmetic wrapping
 
 # The half-open address range covering rows in increasing address order.
 # A read may have overlapping rows. Empty views touch no address.
-fn byte_rows_end(base width rows pitch) -> end
+fn byte_rows_end base width rows pitch -> end
   guard rows != 0, width != 0 else empty
   guard pitch < 0x8000000000000000
-  limit = 0xffffffffffffffff
-  valid = byte_rows_within(base, limit, width, rows, pitch)?
+  valid = byte_rows_within(base, 0xffffffffffffffff, width, rows, pitch)?
   guard valid == 1
   return base + ((rows - 1) * pitch + width)
   empty:
   end = base
 
-private fn grid_end(base width rows pitch) -> end
+private fn grid_end base width rows pitch -> end
   if rows > 1
     guard width <= pitch
   end = byte_rows_end(base, width, rows, pitch)?
 
 # Return 0 for separate envelopes, 1 for disjoint active rows in overlapping
 # envelopes, or 2 for intersecting active bytes. Touching endpoints are disjoint.
-fn byte_rows_relation(left lwidth lrows lpitch right rwidth rrows rpitch) -> kind
+fn byte_rows_relation left lwidth lrows lpitch right rwidth rrows rpitch -> kind
   guard lwidth != 0, rwidth != 0, lrows != 0, rrows != 0 else separate
   lend = grid_end(left, lwidth, lrows, lpitch)?
   rend = grid_end(right, rwidth, rrows, rpitch)?

@@ -6,7 +6,7 @@ import ../../../core/std/signed_arithmetic.vive
 # Express lag in quarter samples. The quarter-resolution codebook rounds
 # a half sample down; the half-resolution one rounds it up.
 # The fractional result has a bias of two for the unsigned word ABI.
-fn amrwb_pitch(mode subframe index base:word) -> lag fraction_plus_two next_base:word
+fn amrwb_pitch mode subframe index base:word -> lag fraction_plus_two next_base:word
   if subframe != 0
     guard subframe == 2, mode != 0 else relative
   if mode <= 1

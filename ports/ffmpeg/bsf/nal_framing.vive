@@ -6,7 +6,7 @@ places: word
 
 places src:bytes
 
-fn nal_start_coded(src) -> existing
+fn nal_start_coded src -> existing
   n = src.len
   guard n != 0 else yes
   guard n >= 3 else no
@@ -21,7 +21,7 @@ fn nal_start_coded(src) -> existing
 
 arithmetic wrapping
 
-fn nal_length_span(src, pos width, edit body size)
+fn nal_length_span src pos width edit body size
   n = src.len
   if width == 4
     size = src.u32be[pos]
@@ -41,7 +41,7 @@ fn nal_length_span(src, pos width, edit body size)
   body = pos + width
   guard body <= n, size <= (n - body)
 
-fn nal_copy_start4(src, edit dst:mutbytes) -> used
+fn nal_copy_start4 src edit dst:mutbytes -> used
   size = src.len
   dst.u32be[0] = 1
   byte_copy src dst[4,size] moved?

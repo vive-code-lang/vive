@@ -3,18 +3,18 @@ import sample_io.vive
 
 places: word
 
-private fn tap(table:bytes, index big) -> value:f64
+private fn tap table:bytes index big -> value:f64
   read_u64_order table index big word?
   fp.from_bits value word
 
-private fn put_tap(edit table:mutbytes, index big, edit value:f64)
+private fn put_tap edit table:mutbytes index big edit value:f64
   let word
   word = value.bits
   write_u64_order table index big word?
 
 namespace biquad
 
-fn normalize(edit a b:mutbytes, normalize big)
+fn normalize edit a b:mutbytes normalize big
   let a0 a1 a2 b0 b1 b2 den num factor:f64
   expand RequireCoefficients()
   static for (source, target, value, field) in [(a, a0, a1, a2), (b, b0, b1, b2)]
@@ -39,7 +39,7 @@ fn normalize(edit a b:mutbytes, normalize big)
     invoke put_tap source offset big target ?
 
 # Convert the direct coefficients for FFmpeg's lattice or state-variable row.
-fn transform(edit a b:mutbytes, mode big)
+fn transform edit a b:mutbytes mode big
   let a1 a2 b0 b1 b2 first second v0 v1 v2 tmp one:f64
   expand RequireCoefficients()
   static for (source, offset, target) in [(a, 8, a1), (a, 16, a2), (b, 0, b0), (b, 8, b1), (b, 16, b2)]
@@ -72,7 +72,7 @@ fn transform(edit a b:mutbytes, mode big)
   static for (source, offset, target) in [(a, 8, first), (a, 16, second), (b, 0, v0), (b, 8, v1), (b, 16, v2)]
     invoke put_tap source offset big target ?
 
-fn taps_f32(src:bytes, edit dst:mutbytes, big)
+fn taps_f32 src:bytes edit dst:mutbytes big
   let bits, wide:f64, small:f32
   guard 24 <= src.len
   guard 12 <= dst.len

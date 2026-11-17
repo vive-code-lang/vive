@@ -5,7 +5,7 @@ arithmetic wrapping
 # Netpbm whitespace: space and the five ASCII controls TAB through CR.
 namespace pnm
 
-private fn space(byte, edit space)
+private fn space byte edit space
   if byte == 32 || (byte - 9) <= 4
     space = 1
     return
@@ -15,7 +15,7 @@ private fn space(byte, edit space)
 places src:bytes
 
 # The CR or LF ending a comment supplies one separator, including at raster start.
-private fn comment(src, at n, edit next)
+private fn comment src at n edit next
   next = at
   scan:
   next += 1
@@ -27,7 +27,7 @@ private fn comment(src, at n, edit next)
 
 # Return [start, stop). Consume at most the *one* separator after this token.
 # After the last header field, a space, newline or '#' may be an image sample.
-fn token(src, at, edit start stop next)
+fn token src at edit start stop next
   n = src.len
   start, space = at, 0
   skip:
@@ -57,7 +57,7 @@ fn token(src, at, edit start stop next)
   next = stop
 
 # Write the decimal digits back to front and leave at immediately after them.
-fn put_uint(dst:mutbytes, edit at, value)
+fn put_uint dst:mutbytes edit at, value
   n, pos = value, at
   repeat
     at += 1
@@ -71,7 +71,7 @@ fn put_uint(dst:mutbytes, edit at, value)
     dst[cursor] = digit
   until pos >= cursor
 
-fn uint(src, start stop, edit value)
+fn uint src start stop edit value
   guard start < stop
   pos, value = start, 0
   repeat

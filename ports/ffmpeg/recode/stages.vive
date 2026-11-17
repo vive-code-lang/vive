@@ -9,15 +9,14 @@ resource RecodeDraining d:Decoder
 
 places: word
 
-fn rec_submit_packet(take d:Decoder, take p:Packet, ?sent:SentPacket, ?pending:RecodePending, ?why) -> d sent ! pending why
-  if try packet_send(d, p, sent, why)
-    return
+fn rec_submit_packet take d:Decoder take p:Packet ?sent:SentPacket ?pending:RecodePending ?why -> d sent ! pending why
+  if try packet_send(d, p, sent, why) return
   pack pending ..
   fail
 
 places drain:RecodeDraining
 
-fn rec_pending_frame(take pending:RecodePending, take shell:FrameShell) -> retry:RecodeRetry, decoded:RecodePicture ! pending, shell, why:word
+fn rec_pending_frame take pending:RecodePending take shell:FrameShell -> retry:RecodeRetry, decoded:RecodePicture ! pending, shell, why:word
   unpack pending ..
   if try rec_decode_frame(d, shell, decoded, why)
     pack retry ..
@@ -25,7 +24,7 @@ fn rec_pending_frame(take pending:RecodePending, take shell:FrameShell) -> retry
   pack pending ..
   fail
 
-fn rec_retry_packet(take retry:RecodeRetry) -> d:Decoder, sent:SentPacket ! pending:RecodePending, why:word
+fn rec_retry_packet take retry:RecodeRetry -> d:Decoder, sent:SentPacket ! pending:RecodePending, why:word
   unpack retry ..
   rec_submit_packet .. ?
 
@@ -35,26 +34,25 @@ static for (kind, typeName) in [(pending, Pending), (retry, Retry)]
     unpack kind ..
     discard_packet p empty?
 
-fn rec_decoder_flush(take d:Decoder) -> drain ! d, why:word
+fn rec_decoder_flush take d:Decoder -> drain ! d, why:word
   decoder_flush d why?
   pack drain d
 
 namespace rec
 
-fn draining_frame(edit drain, take shell:FrameShell) -> decoded:RecodePicture ! shell, why:word
+fn draining_frame edit drain take shell:FrameShell -> decoded:RecodePicture ! shell, why:word
   let d:Decoder
   with edit drain as ..
-    if try decode_frame(d, shell, decoded, why)
-      return
+    if try decode_frame(d, shell, decoded, why) return
     fail
 
-fn close_draining(take drain)
+fn close_draining take drain
   unpack drain d
   invoke decoder_close d ?
 
 # Always return the decoder frame shell. Error 0 is a refused source picture;
 # error 1 means the encoder or sink failed and must not be flushed further.
-fn submit_frame(edit e:Mpeg4Encoder, edit w:EncodeWriter, edit slot:PacketShell, take decoded:RecodePicture, ?shell:FrameShell, edit accepted written, ?cause) -> shell ! shell cause
+fn submit_frame edit e:Mpeg4Encoder edit w:EncodeWriter edit slot:PacketShell take decoded:RecodePicture ?shell:FrameShell edit accepted written ?cause -> shell ! shell cause
   let ready:EncodeFrame, sent:SentFrame, retry:RetryFrame, packet:EncodedPacket, why
   prepare_frame e decoded accepted ready shell else incompatible
   send:
@@ -81,7 +79,7 @@ fn submit_frame(edit e:Mpeg4Encoder, edit w:EncodeWriter, edit slot:PacketShell,
 
 # Submit NULL to the still-active encoder, receive and write if it refuses
 # for space, then drain all delayed packets through EOF. Consume the encoder.
-fn finish_encoder(take e:Mpeg4Encoder, edit w:EncodeWriter, edit slot:PacketShell, edit written)
+fn finish_encoder take e:Mpeg4Encoder edit w:EncodeWriter edit slot:PacketShell edit written
   let drain:DrainingMpeg4, packet:EncodedPacket
   flush:
   enc_flush e drain why -> drain_packets, flush_refused

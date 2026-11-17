@@ -5,31 +5,27 @@ places: word
 
 namespace mkv_seek
 
-private fn pcm(src:bytes, tracks limit track)
+private fn pcm src:bytes tracks limit track
   let next a b pos start stop
   cursor, zero, audio, codec, number, delay = tracks, 0, 2, 0, 0, 0
   next_track:
-  id = 0xae
-  invoke mkv_child src cursor limit id next a b ?
+  invoke mkv_child src cursor limit 0xae next a b ?
   guard 0 < a
-  id = 0xd7
-  invoke ebml_field src a b id zero number ?
+  invoke ebml_field src a b 0xd7 zero number ?
   if number != track
     cursor = next
     drop next, a, b
     goto next_track
-  id = 0x56aa
-  invoke ebml_field src a b id zero delay ?
+  invoke ebml_field src a b 0x56aa zero delay ?
   guard delay == 0
-  id = 0x86
-  invoke mkv_child src a b id pos start stop ?
+  invoke mkv_child src a b 0x86 pos start stop ?
   invoke mkv_codec src start stop audio codec ?
   guard codec == 2
 
 # Return the first complete, unlaced packet of an indexed PCM track from
 # its cue. The caller lends the source bytes and receives a payload window.
 # Dynamic indexing and codec-delay adjustment belong to the registered path.
-fn packet(src seconds:bytes, track) -> position payload length timestamp
+fn packet src seconds:bytes track -> position payload length timestamp
   let limit tracks trackEnd scale media width bits
   let anchor floor dynamic
   let next stop clock tn pts key pos a b duration lace pad

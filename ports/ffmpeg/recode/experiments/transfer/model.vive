@@ -8,7 +8,7 @@ places picture:Picture
 
 namespace fixture
 
-fn picture(edit id) -> picture
+fn picture edit id -> picture
   let y u:owner
   v = id +% 100
   owner.from y id ?
@@ -18,7 +18,7 @@ fn picture(edit id) -> picture
   drop(y)
   fail
 
-fn inspect_retire(take picture) -> out
+fn inspect_retire take picture -> out
   let id buffered
   unpack picture ..
   owner.load id y 0 else failed
@@ -30,6 +30,6 @@ fn inspect_retire(take picture) -> out
   drop y, u
   fail
 
-fn cancel(take picture)
+fn cancel take picture
   let ignored
   inspect_retire picture ignored?

@@ -10,7 +10,7 @@ places iter:SliceIter<T>@data
 places item:ref<T>@data
 places data:slice<T>
 
-fn slice_iter<T>(edit data) -> iter
+fn slice_iter<T> edit data -> iter
   first = 0
   stop = data.len
   pack iter first stop
@@ -19,22 +19,22 @@ arithmetic wrapping
 
 namespace slice_iter
 
-fn len<T>(data, edit iter) -> n
+fn len<T> data edit iter -> n
   with edit iter as first stop
     n = stop - first
 
-fn as_slice<T>(edit data, edit iter) -> view:slice<T>@data
+fn as_slice<T> edit data edit iter -> view:slice<T>@data
   with edit iter as first stop
     left = stop - first
     slice.open view data first left ?
 
-fn clone<T>(data, edit iter) -> copy:SliceIter<T>@data
+fn clone<T> data edit iter -> copy:SliceIter<T>@data
   unpack iter first stop
   low, high = first, stop
   pack iter first stop
   pack copy low high
 
-private fn take<T>(edit data, edit iter, skip reverse) -> item
+private fn take<T> edit data edit iter, skip reverse -> item
   with edit iter as first stop
     guard skip < (stop - first) else exhausted
     if !reverse
@@ -55,9 +55,9 @@ private fn take<T>(edit data, edit iter, skip reverse) -> item
 namespace
 
 static for (operation, reverse) in [(slice_iter_nth, 0), (slice_iter_nth_back, 1)]
-  fn operation<T>(edit data, edit iter, skip) -> item
+  fn operation<T> edit data edit iter, skip -> item
     slice_iter_take .. reverse item ?
 
 static for (operation, worker) in [(slice_iter_next, slice_iter_nth), (slice_iter_next_back, slice_iter_nth_back)]
-  fn operation<T>(edit data, edit iter) -> item
+  fn operation<T> edit data edit iter -> item
     worker .. 0 item ?

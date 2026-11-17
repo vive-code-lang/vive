@@ -6,7 +6,7 @@ places data:span
 # Indices are relative to this sorted span, including when it is a subspan.
 # At each probe, pos + size is within the span. Advancing pos by half
 # while shrinking size by half preserves that bound on both outcomes.
-private fn search_bound(edit data, key limit) -> pos
+private fn search_bound edit data, key limit -> pos
   let order
   pos = 0
   size = data.len
@@ -29,20 +29,18 @@ private fn search_bound(edit data, key limit) -> pos
   broken:
   fault()
 
-fn lower_bound(edit data, key) -> pos
+fn lower_bound edit data, key -> pos
   limit = 1
-  if try search_bound(..)
-    return
+  if try search_bound(..) return
   fault()
 
-fn upper_bound(edit data, key) -> pos
+fn upper_bound edit data, key -> pos
   limit = 2
-  if try search_bound(..)
-    return
+  if try search_bound(..) return
   fault()
 
 # Success returns the first equal index. A miss returns the insertion index.
-fn binary_search(edit data, key) -> pos ! pos
+fn binary_search edit data, key -> pos ! pos
   lower_bound .. else broken
   span.load value data pos else missing
   guard value == key else missing

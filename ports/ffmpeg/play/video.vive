@@ -6,14 +6,14 @@ places: word
 # Anchor each SDL presentation to an absolute PTS to avoid interval rounding drift.
 namespace play_video
 
-fn stamp(edit frame fn fd) -> micros
+fn stamp edit frame fn fd -> micros
   guard 0 < fn, 0 < fd, frame <= 0x7fffffffffffffff
   million, rounding = 1000000, 5
   av_rescale_q_rnd frame fd fn 1 million rounding value?
   guard value <= 0x7fffffffffffffff
   micros = value
 
-fn seek_tick(edit micros fn fd) -> frame
+fn seek_tick edit micros fn fd -> frame
   guard 0 < fn, 0 < fd, micros <= 0x7fffffffffffffff
   million, rounding = 1000000, 5
   av_rescale_q_rnd micros 1 million fd fn rounding value?
@@ -23,15 +23,14 @@ fn seek_tick(edit micros fn fd) -> frame
 # FFplay keeps the original frame height when no window size was requested.
 # The display rectangle includes the sample aspect ratio and rounds width
 # down to an even pixel, with a minimum of one, just like its default window.
-fn window(width aspect_n aspect_d) -> display
+fn window width aspect_n aspect_d -> display
   guard width in 1..2147483648
   n, d = aspect_n, aspect_d
   if n != 0
     guard d == 0 else scaled
   d = n = 1
   scaled:
-  rnd = 5
-  result = av_rescale_rnd(width, n, d, rnd)?
+  result = av_rescale_rnd(width, n, d, 5)?
   guard result <= 2147483647
   result &= 0xfffffffffffffffe
   if result == 0

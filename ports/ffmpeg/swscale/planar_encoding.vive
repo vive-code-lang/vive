@@ -4,7 +4,7 @@ places: word
 # row is the corresponding inverse matrix quantized to FFmpeg's Q15 scale.
 namespace sws
 
-fn rgb_matrix(matrix) -> yy uu vv
+fn rgb_matrix matrix -> yy uu vv
   match matrix
     1 => 0x07f04e9f175f, 0x3838d4aaf31e, 0xfad8ccef3838
     2 | 5 | 6 => 0x0c88408720de, 0x3838dac8ecff, 0xf6e4d0e33838
@@ -13,7 +13,7 @@ fn rgb_matrix(matrix) -> yy uu vv
 
 places src:bytes
 
-fn read_rgb(src, layout pos) -> r g b
+fn read_rgb src layout pos -> r g b
   if layout <= 1
     rgb = src.u24be[pos]
     goto split
@@ -24,12 +24,11 @@ fn read_rgb(src, layout pos) -> r g b
   g = rgb >> 8
   g &= 255
   b = rgb & 255
-  if !(layout & 1)
-    return
+  if !(layout & 1) return
   tmp, r = r, b
   b = tmp
 
-fn rgb_dot(r g b, edit weights) -> value
+fn rgb_dot r g b edit weights -> value
   sext weight weights 16
   value = r *% weight
   static for (offset, source) in [(16, g), (32, b)]
@@ -42,7 +41,7 @@ arithmetic wrapping
 
 # Convert the signed 15-bit intermediate from limited to full range. These
 # integer factors map 16..235 luma or 16..240 chroma to 0..255.
-fn expand_range(edit value, range, edit uv)
+fn expand_range edit value, range edit uv
   guard range == 2 else done
   select.eq coeff uv 0 19078 18652
   select.eq offset uv 0 39084288 38207488
@@ -56,7 +55,7 @@ fn clamp_byte(edit value)
   select.lt value value 0x8000000000000000 value 0
   select.le value value 255 value 255
 
-fn luma_plane(edit src, dst:mutbytes, edit layout range, w h s0 y0 ss ys bpp, edit yy, special)
+fn luma_plane edit src, dst:mutbytes edit layout range, w h s0 y0 ss ys bpp edit yy, special
   let r g b
   y = zero = 0
   while y < h
@@ -89,7 +88,7 @@ fn luma_plane(edit src, dst:mutbytes, edit layout range, w h s0 y0 ss ys bpp, ed
 
 # Packed RGB reader's effective chroma grid. On even-width 4:2:x inputs the
 # horizontal pair is combined before the Q14 chroma sample is rounded.
-fn rgb_samples(edit src, edit image:owner, edit layout, iw h s0 ss bpp, edit half uu vv)
+fn rgb_samples edit src edit image:owner edit layout, iw h s0 ss bpp edit half uu vv
   let nr ng nb
   select.eq bias half 0 4194560 8389120
   select.eq shift half 0 9 10

@@ -6,7 +6,7 @@ places: word
 
 # Select the primary index. Name and version are also predicates on the
 # selected row; collection ID has an effect only when it selects the index.
-fn catalog_lookup_kind(name version collection inactive) -> kind
+fn catalog_lookup_kind name version collection inactive -> kind
   if name != 0
     guard inactive != 0 else use_name
   if version == 0
@@ -27,7 +27,7 @@ arithmetic wrapping
 
 # encoding/json emits an escaped replacement for each malformed input byte.
 # Valid text, including an actual U+FFFD, follows the usual JSON string rules.
-fn catalog_version_missing(id:bytes, edit out:mutbytes) -> written
+fn catalog_version_missing id:bytes edit out:mutbytes -> written
   let scalar width
   pos = 0
   while pos < 83

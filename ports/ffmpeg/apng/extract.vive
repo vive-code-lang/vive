@@ -9,7 +9,7 @@ places dst:mutbytes
 arithmetic wrapping
 
 # Copy into an independent buffer. Advance the output offset for the caller.
-fn apng_copy(src, at, dst, edit pos, size)
+fn apng_copy src at dst edit pos, size
   i = at
   end = at + size
   while 8 <= (end - i)
@@ -25,7 +25,7 @@ fn apng_copy(src, at, dst, edit pos, size)
     pos += 1
     goto tail
 
-private fn apng_copy_global(src, chunk, edit dst, edit pos)
+private fn apng_copy_global src chunk edit dst edit pos
   let next
   if chunk != 0
     invoke png_file_chunk src chunk _ _ _ next ?
@@ -35,7 +35,7 @@ private fn apng_copy_global(src, chunk, edit dst, edit pos)
 # The static decoder receives an ordinary PNG with this frame's dimensions,
 # the shared sample layout/palette, and the same compressed stream. A frame
 # can have any number of fdAT chunks, each contributing bytes after its seqno.
-fn apng_static(src, edit dst, start end w h pal trns) -> written
+fn apng_static src edit dst, start end w h pal trns -> written
   let next
   dst.u64be[0] = 0x89504e470d0a1a0a
   write dst[16] u32be(w, h)

@@ -4,20 +4,20 @@ resource WavPackFrame native:word
 
 places: word
 
-extern c begin(h samples) = ff_vive_wv_begin
-extern c modulation(h dsd) = ff_vive_wv_modulation
-extern c decode_block(h block offset extent) -> status = ff_vive_wv_block
-extern c state(h) -> coded channels pending = ff_vive_wv_state
-extern c wait_previous(h) = ff_vive_wv_await
-extern c translate(h channels lsb input_stride output_stride) = ff_vive_wv_translate
-extern c signal_current(h) = ff_vive_wv_signal
-extern c diagnostic(h event index value left) = ff_vive_wv_diagnostic
-extern c unref(h) = ff_vive_wv_unref
-extern c got(h) = ff_vive_wv_got
+extern c begin h samples = ff_vive_wv_begin
+extern c modulation h dsd = ff_vive_wv_modulation
+extern c decode_block h block offset extent -> status = ff_vive_wv_block
+extern c state h -> coded channels pending = ff_vive_wv_state
+extern c wait_previous h = ff_vive_wv_await
+extern c translate h channels lsb input_stride output_stride = ff_vive_wv_translate
+extern c signal_current h = ff_vive_wv_signal
+extern c diagnostic h event index value left = ff_vive_wv_diagnostic
+extern c unref h = ff_vive_wv_unref
+extern c got h = ff_vive_wv_got
 
 # The chunk size counts the bytes after its eight-byte marker and size. The
 # decoder receives the portion starting at the sample count, twenty bytes in.
-fn wv_block_extent(declared remaining) -> size valid
+fn wv_block_extent declared remaining -> size valid
   n = declared -% 12 & 0xffffffff
   size = n
   guard 32 < remaining else bad
@@ -28,11 +28,11 @@ fn wv_block_extent(declared remaining) -> size valid
   bad:
   valid = 0
 
-private fn release_frame(take item:WavPackFrame)
+private fn release_frame take item:WavPackFrame
   unpack item h
   unref .. ?
 
-private fn publish_frame(take item:WavPackFrame)
+private fn publish_frame take item:WavPackFrame
   unpack item h
   got .. else failed
   return
@@ -51,7 +51,7 @@ private fn failed_progress(h)
 
 namespace wv
 
-fn receive(job, packet:bytes, declared invalid external) -> result
+fn receive job, packet:bytes declared invalid external -> result
   let frame:WavPackFrame, extent valid rc coded channels pending
   total = packet.len
   if declared == total
@@ -128,7 +128,7 @@ fn plane_extent(samples width stereo left right)
 
 # Preserve the logical packet length separately from FFmpeg's physical
 # lookahead. A raw packet without an AVBufferRef has no promised padding.
-fn packet_view(declared data buffered offset capacity padding) -> logical physical
+fn packet_view declared data buffered offset capacity padding -> logical physical
   guard declared <= 0x7fffffff, data != 0 else empty
   size = declared
   extent = size

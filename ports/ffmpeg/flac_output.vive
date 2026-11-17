@@ -5,7 +5,7 @@ places: word
 
 # Raw U8 has its zero at 128. Raw S24BE carries the opposite byte order.
 # Normalize once in the host's block before frame coding or hashing.
-fn flac_output_pcm(pcm:mutbytes, bits) -> written
+fn flac_output_pcm pcm:mutbytes bits -> written
   n = pcm.len
   at = 0
   guard bits == 8 else check24
@@ -27,14 +27,13 @@ fn flac_output_pcm(pcm:mutbytes, bits) -> written
 
 # A zero result needs no comment. Raw input and WAVE with no speaker mask
 # use FFmpeg's ordinary default, which differs from FLAC for 3..6 channels.
-private fn output_layout(channels, edit requested) -> mask digits
+private fn output_layout channels edit requested -> mask digits
   codec = channels
   invoke flac_layout_default codec ?
   if requested == 0
     requested = channels -% 1
     invoke wav_default_mask requested ?
-  if requested == codec
-    return 0, 0
+  if requested == codec return 0, 0
   guard requested <= 0x3ffff
   work, count = requested, 0
   repeat
@@ -53,7 +52,7 @@ arithmetic wrapping
 
 # Last metadata block, a Vorbis comment with vendor "Vive" and one
 # WAVEFORMATEXTENSIBLE_CHANNEL_MASK=0x... item. Header preflights its extent.
-private fn output_comment(dst:mutbytes, mask, edit digits)
+private fn output_comment dst:mutbytes mask edit digits
   field = digits + 0x84000034
   write dst[42] u32be(field) u32le(4) u32be(0x56697665) u32le(1)
   dst.u32le[58] = digits + 36
@@ -81,7 +80,7 @@ private fn output_comment(dst:mutbytes, mask, edit digits)
 
 # RFC 9639 STREAMINFO. Fixed-block streams declare their intended block size
 # twice; the last frame may be shorter. Zero frame lengths/total mean unknown.
-fn flac_output_header(edit dst:mutbytes, digest:bytes, channels rate bits, edit layout, block minFrame maxFrame total) -> written
+fn flac_output_header edit dst:mutbytes digest:bytes channels rate bits edit layout, block minFrame maxFrame total -> written
   let mask digits
   guard 16 <= digest.len, 1 <= channels, channels <= 8, 1 <= rate, rate <= 0xfffff, 8 <= bits, bits <= 32
   guard bits & 7 == 0, 16 <= block, block <= 65535, minFrame <= maxFrame, maxFrame <= 0xffffff

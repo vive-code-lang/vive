@@ -8,15 +8,13 @@ places: word
 places data src:bytes
 
 # Horizontal intermediates keep their signed, unrounded value for the vertical pass.
-private fn sample(data, at unit) -> v
-  if unit == 1
-    return data[at]
-  if unit == 2
-    return data.u16le[at]
+private fn sample data at unit -> v
+  if unit == 1 return data[at]
+  if unit == 2 return data.u16le[at]
   v = data.u32le[at]
   sext v v 32
 
-private fn put(data:mutbytes, at unit v)
+private fn put data:mutbytes at unit v
   if unit == 1
     data[at] = v
     return
@@ -25,7 +23,7 @@ private fn put(data:mutbytes, at unit v)
 arithmetic wrapping
 
 # [1, -5, 20, 20, -5, 1], centered between the third and fourth samples.
-private fn six(data, at step unit) -> out
+private fn six data at step unit -> out
   j = at + step
   a = sample(data, at, unit)?
   b = sample(data, j, unit)?
@@ -46,24 +44,23 @@ private fn six(data, at step unit) -> out
   total += a
   out = total + b
 
-private fn clipped(edit v, shift maximum) -> out
+private fn clipped edit v, shift maximum -> out
   bias = shift - 1
   v += 1 << bias
   sar v v shift 32
   cap = min(v, maximum)
   select.lt out v 0x8000000000000000 cap 0
 
-private fn half(data, at step unit maximum) -> v
+private fn half data at step unit maximum -> v
   shift = 5
   raw = six(data, at, step, unit)?
   v = clipped(edit raw, shift, maximum)?
 
 arithmetic checked
 
-private fn axis(data, at step unit maximum phase) -> out
+private fn axis data at step unit maximum phase -> out
   a = half(data, at, step, unit, maximum)?
-  if phase == 2
-    return a
+  if phase == 2 return a
   near = at +% step
   select.eq near phase 3 near at
   b = sample(data, near, unit)?
@@ -72,14 +69,12 @@ private fn axis(data, at step unit maximum phase) -> out
 
 private fn diagonal_precision() -> shift = 10
 
-private fn interpolate(src sums:bytes, at mid stride row unit maximum x y) -> out
+private fn interpolate src sums:bytes at mid stride row unit maximum x y -> out
   column = unit
   if x == 0
-    if y == 0
-      return sample(src, at, unit)?
+    if y == 0 return sample(src, at, unit)?
     return axis(src, at, stride, unit, maximum, y)?
-  if y == 0
-    return axis(src, at, column, unit, maximum, x)?
+  if y == 0 return axis(src, at, column, unit, maximum, x)?
   sy = at +% stride
   select.eq sy y 3 sy at
   sx = at +% unit
@@ -94,8 +89,7 @@ private fn interpolate(src sums:bytes, at mid stride row unit maximum x y) -> ou
   total = six(sums, mid, row, temp_unit)?
   a = clipped(edit total, shift, maximum)?
   if x == 2
-    if y == 2
-      return a
+    if y == 2 return a
     b = half(src, sy, column, unit, maximum)?
     goto mean
   b = half(src, sx, stride, unit, maximum)?
@@ -107,7 +101,7 @@ arithmetic wrapping
 
 # Describe the active rectangle in a signed-stride view, without overflowing
 # a stride product before the extent is validated.
-private fn origin(plane:bytes, stride rows width_bytes, edit top, left) -> out
+private fn origin plane:bytes stride rows width_bytes edit top, left -> out
   size = plane.len
   guard size >= width_bytes
   room = size - width_bytes
@@ -120,7 +114,7 @@ private fn origin(plane:bytes, stride rows width_bytes, edit top, left) -> out
   select.lt top stride 0x8000000000000000 top last
   out = top * pitch + left
 
-private fn format(side depth) -> unit
+private fn format side depth -> unit
   guard 14 >= depth
   guard 1 << depth & 0x5700 != 0
   guard !(side in [4, 8]) else done
@@ -128,7 +122,7 @@ private fn format(side depth) -> unit
   done:
   select.eq unit depth 8 1 2
 
-private fn horizontal_sums(src, sums:mutbytes, at stride unit side)
+private fn horizontal_sums src, sums:mutbytes at stride unit side
   column = unit
   rows = side + 5
   cap = rows * side * 4
@@ -153,11 +147,11 @@ private fn horizontal_sums(src, sums:mutbytes, at stride unit side)
     return
   fail
 
-private fn load_chunk(data, at chunk) -> v
+private fn load_chunk data at chunk -> v
   if chunk == 4 return Word(data.u32le[at])
   return Word(data.u64le[at])
 
-private fn store_chunk(data:mutbytes, at chunk v)
+private fn store_chunk data:mutbytes at chunk v
   if chunk == 4
     data.u32le[at] = v
     return
@@ -167,7 +161,7 @@ arithmetic checked
 
 # A 4- or 8-byte chunk ends on a whole sample. The mask keeps the average
 # within each lane when shifting right, regardless of the neighboring sample.
-private fn transfer(src, edit dst:mutbytes, so doff ss ds side unit avg)
+private fn transfer src edit dst:mutbytes so doff ss ds side unit avg
   let b
   width = side *% unit
   chunk = min(width, 8)
@@ -199,7 +193,7 @@ private fn transfer(src, edit dst:mutbytes, so doff ss ds side unit avg)
 
 arithmetic wrapping
 
-fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) -> out
+fn h264_qpel_predict src edit prediction sums:mutbytes stride depth side x y -> out
   unit = format(side, depth)?
   guard 3 >= x, 3 >= y
   static for (source, offset, target) in [(cols, 5, rows), (left, 2, top)]
@@ -262,7 +256,7 @@ fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) 
 
 # Prediction and destination are separate borrows, including when fields
 # of one reference picture share a physical allocation.
-fn h264_qpel_write(prediction:bytes, edit dest:mutbytes, stride depth side avg) -> out
+fn h264_qpel_write prediction:bytes edit dest:mutbytes stride depth side avg -> out
   unit = format(side, depth)?
   guard 1 >= avg
   width = side * unit

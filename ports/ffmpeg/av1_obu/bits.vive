@@ -3,7 +3,7 @@ import ../../../core/std/byte_search.vive
 
 # Tile group (4), frame (6) and tile list (8) carry their whole payload.
 # Other OBUs end at the one bit preceding trailing zero padding.
-fn av1_obu_payload_bits(input:bytes, kind:word) -> bits:word
+fn av1_obu_payload_bits input:bytes kind:word -> bits:word
   guard !(kind in [4, 6]) else whole
   guard kind == 8 else trailing
   whole:

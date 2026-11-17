@@ -4,7 +4,7 @@ places: word
 
 namespace webp
 
-private fn packing(colors) -> shift
+private fn packing colors -> shift
   if colors <= 2 return 3
   if colors <= 4 return 2
   if colors <= 16 return 1
@@ -12,7 +12,7 @@ private fn packing(colors) -> shift
 
 # The optional RGBA table selects indexed input (one byte per pixel). Before
 # granting storage, check the whole index plane and the VP8L dimension fields.
-fn plan(src palette:bytes, w h) -> bound colors alpha
+fn plan src palette:bytes w h -> bound colors alpha
   guard 0 < w, 0 < h, w <= 16384, h <= 16384
   pixels = w *% h
   size = src.len
@@ -52,7 +52,7 @@ fn plan(src palette:bytes, w h) -> bound colors alpha
 # Return one RRGGBBAA word for any of the three entropy image roles. The
 # palette table encodes per-channel differences. The indexed image bundles
 # adjacent indexes into the green byte and restarts at each row boundary.
-private fn sample(src:bytes, i mode w packing) -> pixel
+private fn sample src:bytes i mode w packing -> pixel
   if mode != 2
     at = i <<% 2
     cur = src.u32be[at]
@@ -94,9 +94,8 @@ private fn sample(src:bytes, i mode w packing) -> pixel
 
 # Emit one entropy image. Variability is tracked separately for each color
 # component. A single-symbol tree consumes no bits for each following sample.
-private fn image(src:bytes, edit dst:mutbytes, edit pos, count mode w packing)
-  i = 0
-  first = sample(src, i, mode, w, packing)?
+private fn image src:bytes edit dst:mutbytes edit pos, count mode w packing
+  first = sample(src, 0, mode, w, packing)?
   i, variable = 1, 0
   while i < count
     pixel = sample(src, i, mode, w, packing)?
@@ -125,7 +124,7 @@ private fn image(src:bytes, edit dst:mutbytes, edit pos, count mode w packing)
   until i >= count
   done:
 
-fn encode(src palette:bytes, edit dst:mutbytes, w h) -> written
+fn encode src palette:bytes edit dst:mutbytes w h -> written
   let bound colors alpha
   bound, colors, alpha = plan(src, palette, w, h)?
   guard bound <= dst.len

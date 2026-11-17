@@ -7,7 +7,7 @@ places: word
 # The packed format IDs are shared with image.h. Bit-packed rows round up independently.
 namespace sws
 
-fn row_bytes(format width) -> out
+fn row_bytes format width -> out
   guard width in 1..0x80000000
   guard format <= 1 else byte
   out = width +% 7 >> 3
@@ -32,7 +32,7 @@ fn row_bytes(format width) -> out
   out = width <<% 1
 
 # Check the last active row by division before multiplying an external stride.
-private fn extent(length stride row height) -> out
+private fn extent length stride row height -> out
   guard row <= stride, row <= length
   room = length -% row
   last = height -% 1
@@ -51,7 +51,7 @@ end
 places src:bytes
 places dst:mutbytes
 
-private fn mono_row(src, dst, w y to lanes)
+private fn mono_row src dst w y to lanes
   edge = w
   guard lanes == 4 else ready
   edge = w +% 3 & 0xfffffffffffffffc
@@ -95,7 +95,7 @@ private fn mono_row(src, dst, w y to lanes)
     write dst[edit d] u8(byte)
 
 
-private fn expand_mono(src, dst, from w)
+private fn expand_mono src dst from w
   x = 0
   while x < w
     i = x >> 3
@@ -108,7 +108,7 @@ private fn expand_mono(src, dst, from w)
     dst.u32be[x <<% 2] = v *% 0xffffff00 +% 255
     x +%= 1
 
-private fn rgb48_rgba(src, dst, w)
+private fn rgb48_rgba src dst w
   x, wide = 0, 1
   while x < w
     i = x *% 6
@@ -122,7 +122,7 @@ private fn rgb48_rgba(src, dst, w)
     drop(p)
     x +%= 1
 
-private fn rgba_rgb48(src, dst, w)
+private fn rgba_rgb48 src dst w
   wide = x = 0
   while x < w
     raw = src.u32be[x <<% 2]
@@ -139,7 +139,7 @@ private fn rgba_rgb48(src, dst, w)
 
 # Fixed-width conversions use the checked byte-map loop. One map handles all
 # contiguous pixels, or a single active row when external strides include padding.
-private fn row(src, edit dst, from to w y lanes)
+private fn row src edit dst, from to w y lanes
   let n
   if from != 6
     guard from <= 1 else gray
@@ -198,7 +198,7 @@ private fn row(src, edit dst, from to w y lanes)
   to_ya16:
   invoke sws_rgba_ya16 src dst n ?
 
-fn image_lanes(src, edit dst, from to width height src_stride dst_stride lanes) -> written
+fn image_lanes src edit dst, from to width height src_stride dst_stride lanes -> written
   guard lanes == 1 else four_lanes
   goto dimensions
   four_lanes:
@@ -228,5 +228,5 @@ fn image_lanes(src, edit dst, from to width height src_stride dst_stride lanes) 
   done:
   written = end
 
-fn image(src, edit dst, from to width height src_stride dst_stride) -> written
+fn image src edit dst, from to width height src_stride dst_stride -> written
   image_lanes .. 1 written ?

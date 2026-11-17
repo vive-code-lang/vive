@@ -5,14 +5,14 @@ import ../../../../core/std/byte_copy.vive
 # passes the admitted frame planes to one existing numerical decoder.
 places: word
 
-extern c pcm(job coded_stereo) -> code = ff_vive_wv_render_pcm
-extern c dsd_raw(job coded_stereo) -> code = ff_vive_wv_render_raw
-extern c dsd_fast(job coded_stereo) -> code = ff_vive_wv_render_fast
-extern c dsd_high(job coded_stereo) -> code = ff_vive_wv_render_high
+extern c pcm job coded_stereo -> code = ff_vive_wv_render_pcm
+extern c dsd_raw job coded_stereo -> code = ff_vive_wv_render_raw
+extern c dsd_fast job coded_stereo -> code = ff_vive_wv_render_fast
+extern c dsd_high job coded_stereo -> code = ff_vive_wv_render_high
 
 # The root sees both true output planes even when one coded channel is
 # duplicated. Their disjoint check precedes the first compressed sample.
-fn wv_render_planes(job, edit left right:mutbytes, dsd mode coded stereo) -> result
+fn wv_render_planes job edit left right:mutbytes dsd mode coded stereo -> result
   let rc
   if dsd == 0
     invoke pcm job coded rc ?

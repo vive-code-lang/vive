@@ -4,8 +4,8 @@ import metadata.vive
 
 places: word
 
-extern c lookup(format which) -> value n = ff_vive_aiff_lookup
-extern c write_chunk(format tag value stored) = ff_vive_aiff_write_chunk
+extern c lookup format which -> value n = ff_vive_aiff_lookup
+extern c write_chunk format tag value stored = ff_vive_aiff_write_chunk
 
 private fn write_field(format which)
   let value n tag stored

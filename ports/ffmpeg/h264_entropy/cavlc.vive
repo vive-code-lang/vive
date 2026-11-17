@@ -9,7 +9,7 @@ places src:bytes
 # codeword. The reserved edge rejects a bit pattern with no VLC assignment.
 namespace cavlc
 
-private fn symbol(src, edit pos, limit group) -> symbol
+private fn symbol src edit pos, limit group -> symbol
   node = cavlc_root[group]
   width = 1
   repeat
@@ -23,7 +23,7 @@ private fn symbol(src, edit pos, limit group) -> symbol
   symbol = node -% 32768
 
 # nC selects columns of Table 9-5; the two chroma DC contexts are -1/-2.
-private fn group(nc maximum) -> group
+private fn group nc maximum -> group
   match maximum
     4 =>
       guard nc == 0xffffffffffffffff
@@ -40,9 +40,8 @@ private fn group(nc maximum) -> group
 
 # Decode one signed level. In escape mode the suffix width depends on the
 # unary prefix; the first nontrailing level skips the +/-1 codes when needed.
-private fn level(src, edit pos, limit, edit suffix, first) -> level
-  cap = 28
-  prefix = h264_prefix(src, edit pos, limit, cap)?
+private fn level src edit pos, limit edit suffix, first -> level
+  prefix = h264_prefix(src, edit pos, limit, 28)?
   width = suffix
   if prefix < 15
     if prefix == 14
@@ -73,7 +72,7 @@ private fn level(src, edit pos, limit, edit suffix, first) -> level
 arithmetic wrapping
 
 # A 4-bit scan position per nonzero coefficient fits in a single word.
-private fn positions(src, edit pos, limit maximum total) -> positions
+private fn positions src edit pos, limit maximum total -> positions
   zeros = 0
   if total != maximum
     group = total + 5
@@ -108,11 +107,10 @@ private fn positions(src, edit pos, limit maximum total) -> positions
 
 # At most sixteen calls hold one level apiece. No output becomes visible
 # before every level, total_zeros and run_before code has been checked.
-private fn levels(src, edit pos, limit maximum total ones i, edit suffix, edit block:mutbytes) -> positions
+private fn levels src edit pos, limit maximum total ones i edit suffix edit block:mutbytes -> positions
   if i != total
     if i < ones
-      width = 1
-      sign = h264_field(src, edit pos, limit, width)?
+      sign = h264_field(src, edit pos, limit, 1)?
       select.eq level sign 0 1 0xffffffffffffffff
       goto descend
     first = 0
@@ -137,7 +135,7 @@ arithmetic checked
 
 namespace
 
-fn h264_cavlc(src, start limit nc maximum, edit block:mutbytes) -> next
+fn h264_cavlc src start limit nc maximum edit block:mutbytes -> next
   h264_bit_window src start limit?
   guard 68 <= block.len
   group = cavlc_group(nc, maximum)?

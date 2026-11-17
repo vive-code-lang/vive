@@ -7,7 +7,7 @@ places: word
 # points always select one direction and keep input and output storage distinct.
 namespace ffv3
 
-fn io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, write kind at, edit value)
+fn io src:bytes edit dst rc:mutbytes table:bytes edit state:mutbytes write kind at edit value
   if kind != 2
     signed = kind
     if write == 0
@@ -22,7 +22,7 @@ fn io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, write k
     return
   put_bit(edit dst, edit rc, table, state, at, value)?
 
-fn field(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, record:mutbytes, write kind off)
+fn field src:bytes edit dst rc:mutbytes table:bytes edit state:mutbytes record:mutbytes write kind off
   at = 0
   value = record.u32le[off]
   io(src, edit dst, edit rc, table, edit state, write, kind, at, edit value)?

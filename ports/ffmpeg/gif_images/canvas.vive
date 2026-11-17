@@ -9,7 +9,7 @@ places: word
 
 namespace gif
 
-fn prepare_canvas(edit state canvas:mutbytes, first pitch width height, edit saved:mutbytes, left top w h, colors:bytes, alpha global key method)
+fn prepare_canvas edit state canvas:mutbytes first pitch width height edit saved:mutbytes left top w h, colors:bytes alpha global key method
   n = canvas.len
   if key != 0
     cell = 4
@@ -54,10 +54,9 @@ fn prepare_canvas(edit state canvas:mutbytes, first pitch width height, edit sav
     bytes.write state GifPrevious.source target ?
 
 # GIF interlace transmits the rows in four passes, even on very short images.
-private fn display_y(ordinal height interlace) -> row
+private fn display_y ordinal height interlace -> row
   guard ordinal < height
-  if interlace == 0
-    return ordinal
+  if interlace == 0 return ordinal
   count = height +% 7 >> 3
   if ordinal < count
     row = ordinal <<% 3
@@ -77,7 +76,7 @@ private fn display_y(ordinal height interlace) -> row
 
 arithmetic wrapping
 
-private fn expand_row(indices palette:bytes, alpha, dst:mutbytes)
+private fn expand_row indices palette:bytes alpha, dst:mutbytes
   n = indices.len
   guard palette.len == 1024
   size = dst.len
@@ -105,7 +104,7 @@ private fn expand_row(indices palette:bytes, alpha, dst:mutbytes)
   goto overlay
   done:
 
-fn paint_row(edit canvas:mutbytes, first pitch left top width height ordinal interlace, indices palette:bytes, alpha)
+fn paint_row edit canvas:mutbytes first pitch left top width height ordinal interlace, indices palette:bytes alpha
   y = display_y(ordinal, height, interlace)?
   absolute = top + y
   n = canvas.len

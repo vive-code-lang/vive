@@ -4,7 +4,7 @@ import sample_io.vive
 
 places: word
 
-extern c shelf_sqrt(input) -> bits = vbi_square_root
+extern c shelf_sqrt input -> bits = vbi_square_root
 
 private fn pair_room(a b:bytes)
   expand RequireCoefficients()
@@ -12,7 +12,7 @@ private fn pair_room(a b:bytes)
 # Bass and treble calculate beta through this cancellation-sensitive identity.
 namespace biquad
 
-fn shelf_beta(gain_bits) -> result
+fn shelf_beta gain_bits -> result
   let gain one left right:f64, raw
   fp.from_bits gain gain_bits
   fp.from_bits one 0x3ff0000000000000
@@ -25,7 +25,7 @@ fn shelf_beta(gain_bits) -> result
   invoke shelf_sqrt raw result ?
 
 # Low and high one-pole shelves differ in ro and the signs of their middle taps.
-fn shelf_one(edit a b:mutbytes, high gain_bits ro_bits big)
+fn shelf_one edit a b:mutbytes high gain_bits ro_bits big
   let one zero half gain ro plus minus alpha n temp root beta0 beta1 a0 a1 b0 b1:f64, raw
   pair_room a b?
   guard high <= 1, 0 < gain_bits, gain_bits < 0x7ff0000000000000
@@ -75,7 +75,7 @@ fn shelf_one(edit a b:mutbytes, high gain_bits ro_bits big)
   coefficients(edit a, big, edit a0, edit a1, edit zero)?
   coefficients(edit b, big, edit b0, edit b1, edit zero)?
 
-fn shelf_two(edit a b:mutbytes, high gain_bits cosine beta_bits alpha_bits big)
+fn shelf_two edit a b:mutbytes high gain_bits cosine beta_bits alpha_bits big
   let one two negtwo gain trig term negative_term alpha plus minus pc mc left right a0 a1 a2 b0 b1 b2 scale:f64
   pair_room a b?
   guard high <= 1
@@ -120,7 +120,7 @@ fn shelf_two(edit a b:mutbytes, high gain_bits cosine beta_bits alpha_bits big)
   coefficients(edit b, big, edit b0, edit b1, edit b2)?
 
 # The three output mixes are low shelf, high shelf and tilt shelf.
-fn shelf_zdf(edit a m:mutbytes, shape tangent sqrt_gain quality gain_bits big)
+fn shelf_zdf edit a m:mutbytes shape tangent sqrt_gain quality gain_bits big
   let g root q gain one k m0 m1 m2:f64
   pair_room a m?
   guard shape <= 2
@@ -153,7 +153,7 @@ fn shelf_zdf(edit a m:mutbytes, shape tangent sqrt_gain quality gain_bits big)
   zdf_taps(edit a, big, edit g, edit k)?
   coefficients(edit m, big, edit m0, edit m1, edit m2)?
 
-fn tilt_gain(edit b:mutbytes, gain_bits big)
+fn tilt_gain edit b:mutbytes gain_bits big
   let raw, gain b0 b1 b2:f64
   guard 24 <= b.len
   fp.from_bits gain gain_bits

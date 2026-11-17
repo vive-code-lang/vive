@@ -9,7 +9,7 @@ places: word
 # of bytes still needed, including the zero-byte carry at an exact boundary.
 namespace amr
 
-private fn frame_plan(src:bytes, wide channels start saved complete missing) -> next channel carry duration
+private fn frame_plan src:bytes wide channels start saved complete missing -> next channel carry duration
   n = src.len
   cursor, remaining = start, saved
   if complete != 0
@@ -54,7 +54,7 @@ private fn frame_plan(src:bytes, wide channels start saved complete missing) -> 
   next, channel, carry = offset, cursor, remaining
   select.eq duration wide 0 160 320
 
-private fn running_rate(size total count) -> sum blocks rate
+private fn running_rate size total count -> sum blocks rate
   guard total < (0xffffffffffffffff -% size)
   bytes = total +% size
   frames = count +% 1
@@ -63,7 +63,7 @@ private fn running_rate(size total count) -> sum blocks rate
 
 # The first three little-endian words return the offset, duration and bitrate.
 # The remaining four belong to Vive: channel, carry, accumulated bytes, frames.
-fn packet(src:bytes, wide channels complete missing, edit rate, state:mutbytes)
+fn packet src:bytes wide channels complete missing edit rate, state:mutbytes
   let next channel carry duration
   guard 56 <= state.len
   read state[24] u64le(cursor, saved)

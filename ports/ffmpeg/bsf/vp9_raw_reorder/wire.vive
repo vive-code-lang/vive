@@ -6,14 +6,13 @@ places: word
 
 arithmetic wrapping
 
-private fn reorder_prefix(src:bytes) -> bits
-  if try bytes.read(bits, src, 0, u64be)
-    return
+private fn reorder_prefix src:bytes -> bits
+  if try bytes.read(bits, src, 0, u64be) return
   pos = 0
   bsf_read_padded src pos 56 tail?
   bits = tail << 8
 
-private fn reorder_take(edit bits, width, edit target)
+private fn reorder_take edit bits, width edit target
   target = bits >> (64 - width)
   bits <<= width
 
@@ -21,7 +20,7 @@ private fn reorder_take(edit bits, width, edit target)
 # A short packet is zero-padded once, using only its declared bytes.
 namespace vp9_reorder
 
-fn header(src:bytes) -> profile existing slot inter shown refresh reason detail
+fn header src:bytes -> profile existing slot inter shown refresh reason detail
   guard src.len <= 268435391
   bits = reorder_prefix(src)?
   bad = why = flags = visible = kind = at = show_old = p = resilient = high = low = v = 0
@@ -79,7 +78,7 @@ fn header(src:bytes) -> profile existing slot inter shown refresh reason detail
   return p, show_old, at, kind, visible, flags, why, bad
 
 # Encode the two-byte show-existing frame for a previously retained slot.
-fn show(dst:mutbytes, profile slot)
+fn show dst:mutbytes profile slot
   guard profile <= 3, slot <= 7
   out = (profile & 1) << 13 | (profile & 2) << 11 | 0x8000
   bits = slot | 8
@@ -90,10 +89,9 @@ fn show(dst:mutbytes, profile slot)
 
 # A raw input packet may not carry a VP9 superframe marker. FFmpeg maps the
 # empty and superframe cases to its two distinct public errors before allocation.
-fn input(packet:bytes) -> kind
+fn input packet:bytes -> kind
   size = packet.len
-  if size == 0
-    return 1
+  if size == 0 return 1
   marker = packet[size - 1]
   marker &= 0xe0
   select.eq kind marker 0xc0 2 0

@@ -4,7 +4,7 @@ places: word
 
 # FFmpeg leaves a short trailing DQT fragment unread. A rejected descriptor
 # consumes its selector before stopping, including a truncated 16-bit table.
-fn jpeg_quant_header(src:bytes) -> action wide id
+fn jpeg_quant_header src:bytes -> action wide id
   n = src.len
   table = precision = code = 0
   guard n >= 65 else done
@@ -24,9 +24,9 @@ fn jpeg_quant_header(src:bytes) -> action wide id
   done:
   return code, precision, table
 
-extern c zero(job used explode) = ff_vive_jpeg_quant_zero
+extern c zero job used explode = ff_vive_jpeg_quant_zero
 
-fn jpeg_quant_values(src:bytes, dst:mutbytes, wide big explode job) -> used scale refused
+fn jpeg_quant_values src:bytes dst:mutbytes wide big explode job -> used scale refused
   i = best = pos = 0
   repeat
     if wide == 0

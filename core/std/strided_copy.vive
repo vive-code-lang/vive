@@ -52,7 +52,7 @@ places dst:mutbytes
 
 # Pack the active rows in display order. Validate both views before writing
 # any byte. The fast path copies all tightly packed rows in one operation.
-fn copy_rows(prefix suffix:bytes, edit dst, first pitch width rows suffix_at) -> copied
+fn copy_rows prefix suffix:bytes edit dst, first pitch width rows suffix_at -> copied
   let n
   if width != 0
     guard rows == 0 else views
@@ -102,7 +102,7 @@ fn copy_rows(prefix suffix:bytes, edit dst, first pitch width rows suffix_at) ->
 
 # Copy a rectangle between independently pitched byte views. Validate both
 # complete rectangles before writing; either first row can be the high row.
-fn blit_rows(src:bytes, edit dst, source sstride target dstride width rows)
+fn blit_rows src:bytes edit dst, source sstride target dstride width rows
   let fit copied
   guard width != 0, rows != 0 else done
   slen = src.len
@@ -134,7 +134,7 @@ fn blit_rows(src:bytes, edit dst, source sstride target dstride width rows)
 
 # Fill the first row with a repeating byte pattern, then copy that row to the
 # remaining disjoint rows. A zero-sized rectangle touches no byte.
-fn fill_rows(pattern:bytes, edit dst, start stride width rows)
+fn fill_rows pattern:bytes edit dst, start stride width rows
   let fits
   guard width != 0, rows != 0 else done
   step = pattern.len

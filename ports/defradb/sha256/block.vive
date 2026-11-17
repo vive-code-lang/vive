@@ -7,5 +7,5 @@ fn compress(edit context:mutbytes)
   compress_portable(edit context)?
 
 # The checked streaming loop performs its ordinary copy when this offer declines.
-fn try_blocks(context:mutbytes, input:bytes)
+fn try_blocks context:mutbytes input:bytes
   fail

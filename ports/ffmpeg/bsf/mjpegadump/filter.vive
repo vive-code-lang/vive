@@ -6,25 +6,25 @@ resource JpegOutput handle:word
 
 places: word
 
-extern c receive(job) -> raw length ! status = ff_vive_mja_receive
-extern c allocate(job size) -> raw = ff_vive_mja_allocate
-extern c properties(job) = ff_vive_mja_properties
-extern c plan(job) -> action quant huff frame scan data = ff_vive_mja_plan
-extern c render(job quant huff frame scan data) = ff_vive_mja_render
-extern c free_input(raw) = ff_vive_mja_free_input
-extern c unref_output(raw) = ff_vive_mja_unref_output
-extern c move_input(raw) = ff_vive_mja_move_input
-extern c notice(raw existing) = ff_vive_mja_notice
+extern c receive job -> raw length ! status = ff_vive_mja_receive
+extern c allocate job size -> raw = ff_vive_mja_allocate
+extern c properties job = ff_vive_mja_properties
+extern c plan job -> action quant huff frame scan data = ff_vive_mja_plan
+extern c render job quant huff frame scan data = ff_vive_mja_render
+extern c free_input raw = ff_vive_mja_free_input
+extern c unref_output raw = ff_vive_mja_unref_output
+extern c move_input raw = ff_vive_mja_move_input
+extern c notice raw existing = ff_vive_mja_notice
 
-private fn release_input(take item:JpegInput)
+private fn release_input take item:JpegInput
   unpack item raw
   free_input .. ?
 
-private fn release_output(take item:JpegOutput)
+private fn release_output take item:JpegOutput
   unpack item raw
   unref_output .. ?
 
-fn mjpega_filter(job) -> status
+fn mjpega_filter job -> status
   let input:JpegInput, output:JpegOutput, raw length
   receive .. else reported
   pack input raw

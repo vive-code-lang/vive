@@ -5,7 +5,7 @@ places: word
 arithmetic wrapping
 
 # Check all nonempty rows against one allocation. Stride is a signed word.
-fn byte_rows_within(offset capacity width count stride) -> valid
+fn byte_rows_within offset capacity width count stride -> valid
   guard count != 0, width != 0 else fits
   guard offset <= capacity else invalid
   room = capacity - offset
@@ -31,7 +31,7 @@ fn byte_rows_within(offset capacity width count stride) -> valid
 
 # Locate a single active row window. Stride and y are signed words.
 # A zero-width window can designate the one-past position.
-fn byte_row_offset(origin capacity stride y x width) -> offset
+fn byte_row_offset origin capacity stride y x width -> offset
   guard origin <= capacity, width <= capacity
   limit = capacity - width
   negative = stride ^ y

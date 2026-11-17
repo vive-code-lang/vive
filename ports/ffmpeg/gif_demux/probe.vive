@@ -22,7 +22,7 @@ fn application_id(data)
 
 # Describe one available AVIO window without consuming part of a split payload.
 # The caller can issue the original seek from the byte following its length.
-fn block_window(data) -> used pending ended:word
+fn block_window data -> used pending ended:word
   size = data.len
   pos = 0
   record:

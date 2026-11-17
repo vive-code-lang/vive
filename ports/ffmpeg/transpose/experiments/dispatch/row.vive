@@ -9,7 +9,7 @@ arithmetic wrapping
 
 # Copy exactly one opaque pixel or packed group. Reading and writing with the
 # same layout preserves every bit on either host byte order, including NaNs.
-private fn pixel(src, dst, from to unit)
+private fn pixel src dst from to unit
   if unit == 1
     value = src[from]
     dst[to] = value
@@ -51,7 +51,7 @@ private fn pixel(src, dst, from to unit)
   dst.u64le[to] = value
 
 # Copy one strided tile row. The packed layout is constant throughout the row.
-fn pack_row(src, edit dst, initialSrc initialDst n step unit)
+fn pack_row src edit dst, initialSrc initialDst n step unit
   at = initialSrc
   to = initialDst
   count = n

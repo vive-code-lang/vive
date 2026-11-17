@@ -8,7 +8,7 @@ places: word
 # to obtain its alpha, 4:4:4 and 12-bit flags.
 namespace prores
 
-private fn pixel(tag flags, edit alpha) -> pixel
+private fn pixel tag flags edit alpha -> pixel
   chroma = flags >> 6
   guard 2 <= chroma else unchanged
   alpha &= 15
@@ -24,23 +24,21 @@ private fn pixel(tag flags, edit alpha) -> pixel
   format:
   chroma = chroma -% 2 <<% 1
   depth +%= chroma
-  if alpha == 0
-    return depth +% 1
+  if alpha == 0 return depth +% 1
   return depth +% 2
   unchanged:
   pixel = 0
 
 # A recognized header always supplies geometry. An unrecognized pixel
 # format or interlace code preserves only that part of the previous frame.
-fn frame_fields(packet:bytes, tag) -> width height coded_width coded_height interlace pixel
+fn frame_fields packet:bytes tag -> width height coded_width coded_height interlace pixel
   stage(results)
   n = packet.len
   guard 28 <= n, n <= 0x7fffffff
   guard packet.u32be[0] == n
   guard packet.u32be[4] == 0x69637066
   guard 20 <= packet.u16be[8]
-  dimensions = packet.u32be[16]
-  flags = packet[20]
+  read packet[16] u32be(dimensions) u8(flags)
   alpha = packet[25]
   pixel = pixel(tag, flags, edit alpha)?
   width = dimensions >> 16

@@ -2,7 +2,7 @@
 import ../../../core/std/byte_copy.vive
 
 # MXF essence element key followed by the three-byte BER length and MPEG-2 payload.
-fn bsf_imx_write(packet:bytes, edit dst:mutbytes)
+fn bsf_imx_write packet:bytes edit dst:mutbytes
   size = packet.len
   room = dst.len
   guard 20 <= room

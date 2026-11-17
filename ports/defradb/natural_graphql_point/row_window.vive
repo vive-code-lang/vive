@@ -9,7 +9,7 @@ places: word
 arithmetic wrapping
 
 # Read a nullable signed Int and retain invalid scalar tokens for the GraphQL errors.
-fn graphql_int32_literal(src:bytes, start, edit scratch:mutbytes) -> next bound kind
+fn graphql_int32_literal src:bytes start edit scratch:mutbytes -> next bound kind
   let first width integral used magnitude overflow
   ch = src[start]
   if ch == 34
@@ -49,7 +49,7 @@ fn graphql_int32_literal(src:bytes, start, edit scratch:mutbytes) -> next bound 
 
 # An invalid list literal is stored as source. Printing reuses the same
 # scalar parser, Go string quoting and GraphQL separators during preflight.
-private fn window_list(src:bytes, start, edit work out:mutbytes, print) -> next written
+private fn window_list src:bytes start edit work out:mutbytes print -> next written
   let at after value kind added
   invoke sdl_punct src start 91 pos ?
   used = 0
@@ -90,13 +90,13 @@ private fn window_list(src:bytes, start, edit work out:mutbytes, print) -> next 
   next = at + 1
   written = used
 
-fn point_window_list(literal:bytes, edit work out:mutbytes) -> written
+fn point_window_list literal:bytes edit work out:mutbytes -> written
   window_list literal 0 .. 1 next used ?
   guard next == literal.len
   written = used
 
 # Event = argument, type/duplicate flags, source ordinal, u16 literal size, bytes.
-fn row_window_argument(src:bytes, colon argument ordinal duplicate, edit out:mutbytes, events) -> next bound end
+fn row_window_argument src:bytes colon argument ordinal duplicate edit out:mutbytes events -> next bound end
   let start after kind copied
   invoke sdl_skip src colon start ?
   cap = out.len

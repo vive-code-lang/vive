@@ -8,7 +8,7 @@ places dst:mutbytes
 arithmetic wrapping
 
 # The remaining widths are single opaque pixels split across two checked words.
-private fn copy_wide(src, dst, at to unit)
+private fn copy_wide src dst at to unit
   if unit == 6
     head = src.u32le[at]
     s = at + 4
@@ -30,7 +30,7 @@ private fn copy_wide(src, dst, at to unit)
   dst.u64le[d] = tail
 
 # Copy one strided tile row. The packed layout is constant throughout the row.
-fn transpose_pack_row(src, edit dst, initialSrc initialDst n step unit)
+fn transpose_pack_row src edit dst, initialSrc initialDst n step unit
   at = initialSrc
   to = initialDst
   count = n
@@ -60,7 +60,7 @@ fn transpose_pair(edit lo hi, shift mask)
 
 # For backwards columns, read the contiguous source row from its low address
 # and write its transposed columns in reverse destination-row order.
-fn transpose_tile_origin(s0 d0 colStep dstStep last) -> s d step
+fn transpose_tile_origin s0 d0 colStep dstStep last -> s d step
   if colStep <= 16
     return s0, d0, dstStep
   delta = last * colStep
@@ -70,7 +70,7 @@ fn transpose_tile_origin(s0 d0 colStep dstStep last) -> s d step
   step = 0 - dstStep
 
 # Read or write four eight-byte rows, advancing the local tile cursor.
-signature read_signature(src, edit at, step) -> a b c d
+signature read_signature src edit at, step -> a b c d
 fn transpose_read_four_words: read_signature
   static for field in [row0, row1, row2, d]
     field = src.u64le[at]
@@ -79,7 +79,7 @@ fn transpose_read_four_words: read_signature
   b = row1
   c = row2
 
-signature write_signature(dst, edit at, step a b c d)
+signature write_signature dst edit at, step a b c d
 private fn transpose_write_four_words: write_signature
   static for field in [a, b, c, d]
     dst.u64le[at] = field
@@ -102,7 +102,7 @@ fn transpose_read_rgb4: read_signature
   at +%= step
 
 # Word lanes transpose in three stages: adjacent bytes, pairs, then halves.
-signature square8_1_signature(src, edit dst, s0 d0 srcStep colStep dstStep)
+signature square8_1_signature src edit dst, s0 d0 srcStep colStep dstStep
 fn transpose_square8_1: square8_1_signature
   let r0 r1 r2 r3 r4 r5 r6 r7
   let s d step

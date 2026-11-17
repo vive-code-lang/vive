@@ -10,11 +10,11 @@ places src:bytes
 # closer to the packet’s actual boundary than a native bit-reader refill.
 namespace wv
 
-fn extra_checksum(src) -> checksum = Word(src.u32le[0])
+fn extra_checksum src -> checksum = Word(src.u32le[0])
 
 # FFmpeg's checked bit reader saturates its cursor eight bits beyond the
 # logical end. The immutable byte view includes only actually backed padding.
-private fn field(src, edit position, width cap) -> value
+private fn field src edit position, width cap -> value
   value = bits_read_le(src, edit position, width)?
   position = min(cap, position)
 
@@ -37,7 +37,7 @@ fn clip_shift(edit value, hybrid minimum maximum post)
   scale:
   value = value <<% post & 0xffffffff
 
-fn integer_sample(src, edit position, limit, edit sample, extra width mask_and mask_or, edit shift, hybrid, edit minimum maximum post, flags, edit checksum) -> value next crc
+fn integer_sample src edit position, limit edit sample, extra width mask_and mask_or edit shift, hybrid edit minimum maximum post, flags edit checksum -> value next crc
   sample &= 0xffffffff
   declared = flags >> 13 & 31
   align = post -% declared
@@ -72,7 +72,7 @@ fn integer_sample(src, edit position, limit, edit sample, extra width mask_and m
   value, next = v, position
   crc = checksum & 0xffffffff
 
-fn float_sample(src, edit position, limit cap padding, edit sample, extra flags scale max_exp, edit checksum) -> value next crc
+fn float_sample src edit position, limit cap padding edit sample, extra flags scale max_exp edit checksum -> value next crc
   let shifted bits
   start = position
   on fail goto missing

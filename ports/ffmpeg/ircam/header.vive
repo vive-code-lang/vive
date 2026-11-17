@@ -5,7 +5,7 @@ places: word
 
 # The first four bytes identify both the IRCAM variant and the word order.
 # "64 A3 vv 00" and "00 vv A3 64" use opposite parity conventions.
-private fn marker(magic) -> forward version
+private fn marker magic -> forward version
   stage(results)
   if magic & 0xff00ffff == 0x0000a364
     forward = 1
@@ -20,7 +20,7 @@ private fn marker(magic) -> forward version
 
 namespace ircam
 
-fn order(magic) -> little
+fn order magic -> little
   let forward version
   forward, version = marker(magic)?
   parity = version & 1
@@ -56,7 +56,7 @@ fn probe(data:bytes)
   goto loop
   found:
 
-fn put_header(edit dst:mutbytes, rate_bits channels tag)
+fn put_header edit dst:mutbytes rate_bits channels tag
   guard 0 < tag
   guard 1024 <= dst.len
   write dst[0] u32le(0x0001a364, rate_bits, channels, tag)

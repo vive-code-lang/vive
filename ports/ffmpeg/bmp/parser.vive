@@ -11,7 +11,7 @@ private fn reverse32(edit value)
 
 # before_join is published even when ff_combine_frame saves a partial packet.
 # after_join accounts for the bytes ff_combine_frame keeps on a negative split.
-fn parse_frame(src:bytes, index, edit state phase size left) -> saved_state before_join after_join file_size remaining boundary
+fn parse_frame src:bytes index edit state phase size left -> saved_state before_join after_join file_size remaining boundary
   n = src.len
   rolling, i, next = state, 0, 0xffffffffffffff9c
   restart:

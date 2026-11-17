@@ -8,9 +8,9 @@ places: word
 places src:bytes
 places dst:mutbytes
 
-signature read_signature(src, edit at, step) -> a b c d
+signature read_signature src edit at, step -> a b c d
 
-private fn write_rgb4(dst, edit at, step a b c d)
+private fn write_rgb4 dst edit at, step a b c d
   lo = b <<% 24 ^ a ^ (c <<% 48)
   hi = c >> 16
   hi ^= d <<% 8
@@ -21,19 +21,19 @@ private fn write_rgb4(dst, edit at, step a b c d)
 arithmetic wrapping
 
 # Four 32-bit pixels occupy two words per row.
-private fn read_pair(src, edit at, step) -> left right
+private fn read_pair src edit at, step -> left right
   first = src.u64le[at]
   right = src.u64le[at + 8]
   left = first
   at += step
 
-private fn write_pair(dst, edit at, step left right)
+private fn write_pair dst edit at, step left right
   dst.u64le[at] = left
   dst.u64le[at + 8] = right
   at += step
 
 # Word lanes transpose in three stages: adjacent bytes, pairs, then halves.
-signature square8_1_signature(src, edit dst, s0 d0 srcStep colStep dstStep)
+signature square8_1_signature src edit dst, s0 d0 srcStep colStep dstStep
 
 # Name the sixteen pixels by input row and column; emit one column per output row.
 instantiate Rgb24Tile(false)
@@ -56,5 +56,5 @@ private fn square4_4: square8_1_signature
 # The caller passes the input plane and only this job's output rows, each
 # starting at its lowest address. srcNeg/dstNeg describe the original logical
 # line strides. Validate both complete rectangles before the first store.
-fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch srcNeg dstNeg dir) -> written
+fn transpose_slice src edit dst, width height first end unit srcPitch dstPitch srcNeg dstNeg dir -> written
   expand TraverseTiles(true, true, false, tile, transpose_pack_row, square4_4)

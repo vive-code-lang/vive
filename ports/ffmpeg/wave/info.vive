@@ -15,7 +15,7 @@ arithmetic wrapping
 # chunk cannot invalidate audio already admitted by the demuxer.
 namespace wav_info
 
-fn next(src, edit pos, dataAt dataBytes) -> start end next
+fn next src edit pos, dataAt dataBytes -> start end next
   n = src.len
   magic = src.u32be[0]
   scan:
@@ -46,7 +46,7 @@ fn next(src, edit pos, dataAt dataBytes) -> start end next
 
 # Add the serialized LIST to the RIFF or ds64 file size. Data and fact
 # describe PCM only; their sizes are unchanged by ancillary metadata.
-fn header(header:mutbytes, extra) -> written
+fn header header:mutbytes extra -> written
   guard extra <= 0xffffffff
   id = header.u32be[0]
   if id != 0x52463634
@@ -65,7 +65,7 @@ fn header(header:mutbytes, extra) -> written
   done:
   written = extra
 
-private fn list(dst) -> start
+private fn list dst -> start
   n = dst.len
   guard 12 <= n
   length = n - 8
@@ -96,7 +96,7 @@ arithmetic checked
 
 # FFmpeg looks up input dictionary keys case-insensitively. Only its generic
 # metadata conversion table canonicalizes spelling for the case-sensitive muxer.
-private fn codes(edit id) -> raw mux
+private fn codes edit id -> raw mux
   original, raw, n = id, 0, 4
   repeat
     byte = id >> 24 & 255
@@ -129,7 +129,7 @@ private fn codes(edit id) -> raw mux
 arithmetic wrapping
 
 # Return the first matching physical entry. Missing is an ordinary lookup exit.
-private fn find(edit entries:ref<Vector<WaveInfoEntry>>, key byMux) -> index
+private fn find edit entries:ref<Vector<WaveInfoEntry>> key byMux -> index
   let item:ref<WaveInfoEntry>, field:ref<word>, code
   index = 0
   scan:
@@ -147,12 +147,11 @@ private fn find(edit entries:ref<Vector<WaveInfoEntry>>, key byMux) -> index
   drop(index)
   fail
 
-private fn put(edit entries:Vector<WaveInfoEntry>, edit src, edit id, at len)
+private fn put edit entries:Vector<WaveInfoEntry> edit src edit id, at len
   let raw mux, item:WaveInfoEntry, text:PackedBytes
   raw, mux = codes(edit id)?
-  zero = 0
   view = &entries
-  find view raw zero index else missing
+  find view raw 0 index else missing
   vector_swap_remove entries .. ?
   drop(item)
   goto append
@@ -160,8 +159,7 @@ private fn put(edit entries:Vector<WaveInfoEntry>, edit src, edit id, at len)
   append:
   packed_from src at len text?
   pack item ..
-  if try vector_push(entries, item)
-    return
+  if try vector_push(entries, item) return
   drop(item)
   fail
 
@@ -201,7 +199,7 @@ private fn info_read(edit entries:Vector<WaveInfoEntry>, edit src)
 # before the NUL. Empty recognized entries retain the LIST but emit no subchunk.
 namespace wav_info
 
-private fn field(dst, edit pos, key n) -> at next
+private fn field dst edit pos, key n -> at next
   guard n <= 0xfffffffe
   length = n + 1
   pad = length & 1
@@ -220,7 +218,7 @@ private fn field(dst, edit pos, key n) -> at next
     dst[end] = 0
   return start, after
 
-private fn write_value(edit dst, edit pos, key, edit item:ref<WaveInfoEntry>)
+private fn write_value edit dst edit pos, key edit item:ref<WaveInfoEntry>
   let value:ref<PackedBytes>, byte
   value = &item.text
   packed_len value n else release
@@ -240,7 +238,7 @@ private fn write_value(edit dst, edit pos, key, edit item:ref<WaveInfoEntry>)
   release:
   fail
 
-private fn identity(edit dst, edit pos, key)
+private fn identity edit dst edit pos, key
   let next
   n = 13
   at, next = field(dst, edit pos, key, n)?
@@ -249,7 +247,7 @@ private fn identity(edit dst, edit pos, key)
   dst[at] = 0x31
   pos = next
 
-private fn render(edit entries:ref<Vector<WaveInfoEntry>>, edit dst, exact pipe prefix) -> written
+private fn render edit entries:ref<Vector<WaveInfoEntry>> edit dst, exact pipe prefix -> written
   let item:ref<WaveInfoEntry>
   pos, i, mux, found = 12, 0, 1, 0
   keys:
@@ -284,7 +282,7 @@ private fn render(edit entries:ref<Vector<WaveInfoEntry>>, edit dst, exact pipe 
 
 arithmetic checked
 
-fn encode(edit src, edit dst, exact pipe prefix) -> written
+fn encode edit src edit dst, exact pipe prefix -> written
   let entries:Vector<WaveInfoEntry>, view:ref<Vector<WaveInfoEntry>>
   reserve = 4
   vector_init entries reserve?

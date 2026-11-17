@@ -5,7 +5,7 @@ places: word
 
 # Drain the outstanding item explicitly on cancellation. Final close is legal
 # only when the mailbox is empty. A kept second sender still owns its picture.
-fn cancel(take box:Mailbox<Picture>) ! box
+fn cancel take box:Mailbox<Picture> ! box
   let picture:Picture
   again:
   try_receive<Picture> box picture else empty
@@ -15,7 +15,7 @@ fn cancel(take box:Mailbox<Picture>) ! box
   empty:
   invoke close_empty<Picture> box ?
 
-fn exercise(cancel_flag) -> out
+fn exercise cancel_flag -> out
   let box:Mailbox<Picture>, first second recv:Picture, val got
   mailbox_new<Picture> box else failed
   x = 7

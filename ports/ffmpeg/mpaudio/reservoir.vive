@@ -10,7 +10,7 @@ arithmetic wrapping
 # or side information. Keep its last 511 bytes. If a stream begins inside
 # another frame's history, missing tells the caller how much precedes joined.
 # Distinct checked views prevent either output from aliasing the old history.
-fn mp3_join(previous frame:bytes, mainAt back, edit joined following:mutbytes) -> size kept missing
+fn mp3_join previous frame:bytes mainAt back edit joined following:mutbytes -> size kept missing
   let copy
   let result
   old = previous.len

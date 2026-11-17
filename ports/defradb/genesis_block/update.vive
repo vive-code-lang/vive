@@ -5,7 +5,7 @@ import linear.vive
 places: word
 
 # A mapped LWW field may be assigned for the first time in an existing document.
-fn updated_lww(version name data old_field:bytes, field_priority, edit field scratch:mutbytes) -> written
+fn updated_lww version name data old_field:bytes field_priority edit field scratch:mutbytes -> written
   let end
   if old_field.len == 0
     guard field_priority == 0
@@ -17,7 +17,7 @@ fn updated_lww(version name data old_field:bytes, field_priority, edit field scr
   written = previous_head_at(edit field, end, old_field, edit scratch)?
 
 # Append one changed LWW field and a composite linking only that new field.
-fn document_update(version name:bytes, kind number, text old_field:bytes, field_priority, old_parent:bytes, document_priority, edit data field parent work:mutbytes) -> field_size parent_size
+fn document_update version name:bytes kind number, text old_field:bytes field_priority, old_parent:bytes document_priority edit data field parent work:mutbytes -> field_size parent_size
   let value_size size total
   guard field_priority < 0xffffffffffffffff, document_priority < 0xffffffffffffffff
   guard 0 < old_field.len

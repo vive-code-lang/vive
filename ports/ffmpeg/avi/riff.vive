@@ -8,7 +8,7 @@ places src:bytes
 # Tags are written here as wire-order ASCII and little-endian lengths as words.
 namespace avi
 
-fn chunk(src, left) -> tag size span
+fn chunk src left -> tag size span
   read src[0] u32be(id) u32le(n)
   guard 8 <= left
   if n == 0xffffffff
@@ -22,7 +22,7 @@ fn chunk(src, left) -> tag size span
   done:
   return id, n, extent
 
-fn track(src) -> kind scale rate start unit
+fn track src -> kind scale rate start unit
   guard 56 <= src.len
   id = src.u32be[0]
   read src[20] u32le(a, b, c)
@@ -37,7 +37,7 @@ fn track(src) -> kind scale rate start unit
   done:
   return k, a, b, c, u
 
-fn video(src) -> codec_out width height private_len
+fn video src -> codec_out width height private_len
   n = src.len
   declared = src.u32le[0]
   guard 40 <= declared, declared <= n
@@ -57,7 +57,7 @@ fn video(src) -> codec_out width height private_len
   publish:
   return codec, w, h, extra
 
-fn pcm(src, unit) -> channels rate depth
+fn pcm src unit -> channels rate depth
   let tag ch hz align
   n = src.len
   at = 0
@@ -66,7 +66,7 @@ fn pcm(src, unit) -> channels rate depth
   bits = src.u16le[14]
   return ch, hz, bits
 
-fn stream_tag(tag) -> track kind
+fn stream_tag tag -> track kind
   a = tag >> 24
   b = tag >> 16 & 255
   static for field in [a, b]
@@ -86,7 +86,7 @@ fn stream_tag(tag) -> track kind
   return id, k
 
 # Match avidec's PCM splitting. A zero-byte video chunk advances one frame.
-fn packet(unit remaining clock) -> len duration next
+fn packet unit remaining clock -> len duration next
   n = remaining
   guard unit > 1 else length
   cap = if unit < 32 then unit *% 1024 else unit
@@ -104,12 +104,12 @@ fn packet(unit remaining clock) -> len duration next
   return n, step, end
 
 # The first FFV1 range-coded bit starts in state 128 with range 0xff00.
-private fn ffv1_key(src) -> key
+private fn ffv1_key src -> key
   if Word(src.u16be[0]) < 0x7f80 return 0
   return 1
 
 # Convert clocks across streams using libavutil's near-inf rounding rule.
-fn rescale(stamp source_scale source_rate dest_scale dest_rate) -> value
+fn rescale stamp source_scale source_rate dest_scale dest_rate -> value
   let result
   guard stamp <= 0x7fffffffffffffff
   static for field in [source_scale, source_rate, dest_scale, dest_rate]
@@ -120,13 +120,12 @@ fn rescale(stamp source_scale source_rate dest_scale dest_rate) -> value
   den = source_rate *% dest_scale
   static for field in [num, den]
     guard field <= 0x7fffffffffffffff
-  near = 5
-  invoke av_rescale_rnd stamp num den near result ?
+  invoke av_rescale_rnd stamp num den 5 result ?
   guard result <= 0x7fffffffffffffff
   value = result
 
 # MJPEG and I420 are intra-only. AVI carries complete raw planar pictures.
-fn video_packet(src, codec width height) -> key
+fn video_packet src codec width height -> key
   let result
   if codec == 0x46465631
     ffv1_key src result?

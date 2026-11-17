@@ -8,7 +8,7 @@ arithmetic wrapping
 # extended representation stores count minus one and a separate stream count.
 namespace wv_channel
 
-fn fields(data:bytes, base size previous) -> channels speakers consumed known
+fn fields data:bytes base size previous -> channels speakers consumed known
   available = data.len
   guard base <= available
   available -= base
@@ -43,6 +43,6 @@ fn fields(data:bytes, base size previous) -> channels speakers consumed known
   done:
   return count, mask, used, recognized
 
-fn info(data:bytes, previous) -> channels speakers consumed known
+fn info data:bytes previous -> channels speakers consumed known
   size = data.len
   channels, speakers, consumed, known = fields(data, 0, size, previous)?

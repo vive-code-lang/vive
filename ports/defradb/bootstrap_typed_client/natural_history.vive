@@ -13,7 +13,7 @@ places: word
 
 arithmetic wrapping
 
-fn generation_at(image:bytes, slot) -> height start width
+fn generation_at image:bytes slot -> height start width
   guard slot <= 2
   priority = image.u64be[slot * 8]
   n = image.u16be[slot * 2 + 24]
@@ -28,7 +28,7 @@ fn generation_at(image:bytes, slot) -> height start width
 places old:bytes
 places image work:mutbytes
 
-private fn generation_image(first:bytes, a, second:bytes, b, parent:bytes, h, edit image) -> size
+private fn generation_image first:bytes a, second:bytes b, parent:bytes h edit image -> size
   n = first.len
   m = second.len
   p = parent.len
@@ -42,13 +42,13 @@ private fn generation_image(first:bytes, a, second:bytes, b, parent:bytes, h, ed
   byte_copy parent image[at,p] copied?
   size = at + p
 
-private fn generation_pack(first:bytes, a, second:bytes, b, parent:bytes, h, edit image) -> value:PackedBytes
+private fn generation_pack first:bytes a, second:bytes b, parent:bytes h edit image -> value:PackedBytes
   n = generation_image(first, a, second, b, parent, h, edit image)?
   packed_from image 0 n value?
 
 namespace natural
 
-fn genesis_image(first a b parent, work:bytes, edit image) -> size
+fn genesis_image first a b parent, work:bytes edit image -> size
   select.eq first_height a 0 0 1
   select.eq second_height b 0 0 1
   if !first
@@ -56,7 +56,7 @@ fn genesis_image(first a b parent, work:bytes, edit image) -> size
     return
   generation_image work[400,b] second_height work[80,a] first_height work[720,parent] 1 .. ?
 
-fn history_new(edit body:bytes, first a b parent, work:bytes, edit image) -> history:NaturalHistory
+fn history_new edit body:bytes first a b parent, work:bytes edit image -> history:NaturalHistory
   let width, original current previous:PackedBytes
   genesis_image .. width else unavailable
   packed_from image 0 width current else unavailable
@@ -70,12 +70,12 @@ fn history_new(edit body:bytes, first a b parent, work:bytes, edit image) -> his
   unavailable:
   fail
 
-fn history_advance(edit history:NaturalHistory, take next:PackedBytes) ! next
+fn history_advance edit history:NaturalHistory take next:PackedBytes ! next
   unpack history ..
   drop(previous)
   pack history original next current
 
-fn creation_request(edit history:ref<NaturalHistory>, edit out:mutbytes) -> size
+fn creation_request edit history:ref<NaturalHistory> edit out:mutbytes -> size
   let original:ref<PackedBytes>
   original = &history.original
   packed_len original n else failed
@@ -84,7 +84,7 @@ fn creation_request(edit history:ref<NaturalHistory>, edit out:mutbytes) -> size
   failed:
   fail
 
-fn generation(edit history:ref<NaturalHistory>, generation, edit image) -> length
+fn generation edit history:ref<NaturalHistory> generation edit image -> length
   let source:ref<PackedBytes>
   if generation == 0
     source = &history.current
@@ -102,7 +102,7 @@ fn generation(edit history:ref<NaturalHistory>, generation, edit image) -> lengt
 # 36-byte frame holds the predecessor. The final four bytes hold the field sizes.
 # Emit one dirty field from its own predecessor. The composite may already have
 # advanced while this field was unchanged, or the field may never have existed.
-private fn field_bytes(version name:bytes, kind bits, text:bytes, slot, old, edit data fields hash frames previous:mutbytes, widths:mutbytes)
+private fn field_bytes version name:bytes kind bits, text:bytes slot old edit data fields hash frames previous:mutbytes widths:mutbytes
   let h pos old_size data_size field_size
   invoke scalar_value kind bits text data data_size ?
   h, pos, old_size = generation_at(old, slot)?
@@ -117,7 +117,7 @@ private fn field_bytes(version name:bytes, kind bits, text:bytes, slot, old, edi
   frame_at = slot * 36
   invoke document_block_cid fields[field_at,field_size] hash frames[frame_at,36] ?
   widths.u16be[slot * 2] = field_size
-private fn updated_field(edit layout command:bytes, edit length at, edit old, edit work) -> slot name namesize next ! reason:word
+private fn updated_field edit layout command:bytes edit length at edit old edit work -> slot name namesize next ! reason:word
   let s key key_len end kind bits text width
   entry layout command length at s .. key key_len text width end reason else refused
   if try field_bytes(layout[1,59], layout[key,key_len], .., command[text,width], s, old, work[0,80], work[80,640], work[1104,136], work[1240,72], work[1312,36], work[1348,4])
@@ -129,7 +129,7 @@ private fn updated_field(edit layout command:bytes, edit length at, edit old, ed
 
 # Keep the unchanged field byte-for-byte in the new row generation. Only the
 # explicitly supplied fields are named in the composite's new links.
-private fn next_field(old, slot mask, edit work) -> height width
+private fn next_field old slot mask edit work -> height width
   let prev pos n copied
   prev, pos, n = generation_at(old, slot)?
   if ((mask >> slot) & 1) == 1
@@ -141,7 +141,7 @@ private fn next_field(old, slot mask, edit work) -> height width
   byte_copy(old[pos,n], work[at,n], copied)?
   return prev, n
 
-private fn parent(version old:bytes, count, name_a:bytes, a, name_b:bytes, b, frames:bytes, edit previous parent hash:mutbytes) -> height size
+private fn parent version old:bytes count, name_a:bytes a, name_b:bytes b, frames:bytes edit previous parent hash:mutbytes -> height size
   let h p old_size n
   h, p, old_size = generation_at(old, 2)?
   invoke document_block_cid old[p,old_size] hash previous ?
@@ -151,7 +151,7 @@ private fn parent(version old:bytes, count, name_a:bytes, a, name_b:bytes, b, fr
   height = h + 1
   size = n
 
-fn successor(edit layout command:bytes, edit length count, edit old, edit work image) -> generation:PackedBytes ! reason:word
+fn successor edit layout command:bytes edit length count edit old edit work image -> generation:PackedBytes ! reason:word
   let a name_a len_a next bit parent next_h ah aw bh bw
   on fail goto unavailable
   if count == 0
@@ -185,7 +185,7 @@ fn successor(edit layout command:bytes, edit length count, edit old, edit work i
   fail
 
 # Empty patches and deletes advance only the composite and keep both field heads.
-fn composite_only(version old:bytes, status, edit work image) -> generation:PackedBytes
+fn composite_only version old:bytes status edit work image -> generation:PackedBytes
   let h previous width cursor size a ap aw b bp bw
   h, previous, width = generation_at(old, 2)?
   guard h < 0xffffffffffffffff

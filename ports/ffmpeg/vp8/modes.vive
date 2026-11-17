@@ -9,7 +9,7 @@ places: word
 
 namespace vp8
 
-private fn block_mode(src:bytes, edit state, top left) -> mode
+private fn block_mode src:bytes edit state, top left -> mode
   let bit
   base = (top *% 10 +% left) *% 9
   node = 0
@@ -23,7 +23,7 @@ private fn block_mode(src:bytes, edit state, top left) -> mode
   until node >= 128
   mode = node -% 128
 
-fn key_modes(src cfg:bytes, modes:mutbytes, start cols rows) -> next
+fn key_modes src cfg:bytes modes:mutbytes start cols rows -> next
   state, mx, my, mb = start, 0, 0, 0
   while my < rows
     column:
@@ -51,13 +51,11 @@ fn key_modes(src cfg:bytes, modes:mutbytes, start cols rows) -> next
       save_skip:
       modes[at +% 1] = b
       drop(b)
-      p = 145
-      invoke vp8_bit src state p a ?
+      invoke vp8_bit src state 145 a ?
       if a == 0
         mode = 10
         goto luma
-      p = 156
-      invoke vp8_bit src state p b ?
+      invoke vp8_bit src state 156 b ?
       select.eq p b 0 163 128
       drop(a)
       invoke vp8_bit src state p a ?
@@ -98,20 +96,17 @@ fn key_modes(src cfg:bytes, modes:mutbytes, start cols rows) -> next
         drop(k)
         i +%= 1
       until i >= 16
-      p = 142
-      invoke vp8_bit src state p a ?
+      invoke vp8_bit src state 142 a ?
       if a == 0
         uv = 0
         goto save_uv
-      p = 114
-      invoke vp8_bit src state p b ?
+      invoke vp8_bit src state 114 b ?
       if b == 0
         uv = 2
         drop(b)
         goto save_uv
-      p = 183
       drop(b)
-      invoke vp8_bit src state p b ?
+      invoke vp8_bit src state 183 b ?
       select.eq uv b 0 3 1
       drop(b)
       save_uv:

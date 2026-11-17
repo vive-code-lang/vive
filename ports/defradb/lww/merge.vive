@@ -1,6 +1,6 @@
 # Stage 0 begins an update, 1 supplies its priority, 2 supplies the tied
 # value, and 3 begins a create. Only a tied update needs to read its value.
-fn merge_action(val stage priority incoming_priority:word, current incoming:bytes) -> action:word ! action
+fn merge_action val stage priority incoming_priority:word current incoming:bytes -> action:word ! action
   b = a = i = 0
   on fail goto apply
   guard stage != 3

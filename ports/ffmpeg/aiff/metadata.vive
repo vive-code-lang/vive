@@ -4,6 +4,6 @@ table aiff_text_tag u32
   be"NAME" be"AUTH" be"(c) " be"ANNO"
 end
 
-fn aiff_metadata_fields(which n:word) -> tag stored:word
+fn aiff_metadata_fields which n:word -> tag stored:word
   tag = aiff_text_tag[which]
   stored = n +% (n & 1)

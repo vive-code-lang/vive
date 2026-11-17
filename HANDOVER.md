@@ -27,10 +27,12 @@ tokenizers. Compiler/task costs and broader inference remain open under #434;
 do not present a meaningful or minimum 2x gain. Original missing-type refusal,
 failed readonly study receipts and their corrections remain separate.
 
-Latest intake `f76e1321c` is integrated at `246834c61`; paired draft 251 / contract 263
-retains tables, imported families, namespaces and standalone frame operands.
-A focused rebuilt integration gate is next; earlier broad receipts retain their
-exact pins. Readonly checks, package permissions and ordinary generic instances
+Integrated tools at `dad055b34` pass the untouched EBML candidate (24 Reference /
+48 native observations), nine cache commands and native logical-call source forms.
+Latest intake `27f48e9d5` adds direct parameter groups and retains peer production
+work; paired draft 252 / contract 264 combines both independent draft-251 changes.
+Rebuild and focused checks follow this newer parser intake. Earlier broad receipts
+retain their exact pins. Readonly checks, package permissions and ordinary generic instances
 were published at `62f9ab057`. [Readonly evidence](docs/research/results/readonly-effects-linux-20261117.json)
 
 ## Next implementation

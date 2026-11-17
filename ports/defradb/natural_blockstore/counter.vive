@@ -13,7 +13,7 @@ arithmetic wrapping
 # CID/body slots keep their existing meanings: counter, other genesis LWW, root.
 namespace pn
 
-private fn part(row:bytes, slot) -> cid body width
+private fn part row:bytes slot -> cid body width
   let c at n
   c, at, n = block_slot(row, slot)?
   select.eq cap slot 2 384 320
@@ -27,7 +27,7 @@ private fn part(row:bytes, slot) -> cid body width
 # The seed constructor authenticates the mapped counter. If the genesis also
 # names an ordinary field, retain and authenticate its complete canonical LWW
 # body against that other named link. All genesis child links must be supplied.
-private fn seed_children(row version name:bytes, edit work:mutbytes)
+private fn seed_children row version name:bytes edit work:mutbytes
   let fc f fw ec e ew rc r rw total delta lww at end major width same data limit n
   part row 0 fc f fw?
   part row 1 ec e ew?
@@ -67,7 +67,7 @@ private fn seed_children(row version name:bytes, edit work:mutbytes)
     invoke pn_equal(row[selected,36], row[ec,36]) ?
   guard total == required
 
-private fn transfer(src:bytes, edit dst:mutbytes, replay)
+private fn transfer src:bytes edit dst:mutbytes replay
   let copied
   if replay == 1
     invoke pn_equal src dst ?
@@ -78,7 +78,7 @@ private fn transfer(src:bytes, edit dst:mutbytes, replay)
 # latest verified poststate. Seed metadata and its two CIDs are stored once.
 namespace
 
-private fn expand_pn(seed latest:bytes, edit out:mutbytes)
+private fn expand_pn seed latest:bytes edit out:mutbytes
   let copied
   invoke byte_copy latest[96,9] out[0,9] copied ?
   n = seed[5]
@@ -94,7 +94,7 @@ private fn expand_pn(seed latest:bytes, edit out:mutbytes)
 
 places past:bytes
 
-fn store_pn_state(past, count, doc:bytes, edit out:mutbytes) -> position
+fn store_pn_state past count, doc:bytes edit out:mutbytes -> position
   let first last
   guard out.len == 357
   first, last = store_find_record(past, count, 2, 0, doc)?
@@ -104,7 +104,7 @@ fn store_pn_state(past, count, doc:bytes, edit out:mutbytes) -> position
     invoke expand_pn past[seed,1476] past[latest,1476] out ?
   position = last
 
-private fn pn_original_receipt(past, count, row:bytes) -> ticket
+private fn pn_original_receipt past count, row:bytes -> ticket
   let same
   i = 0
   next:
@@ -132,7 +132,7 @@ private fn pn_original_receipt(past, count, row:bytes) -> ticket
 # current. A physically duplicated record on cold replay is corruption.
 namespace store
 
-fn pn_admit(past, count, edit row work post:mutbytes, replay) -> verdict position
+fn pn_admit past count edit row work post:mutbytes replay -> verdict position
   let fc f fw ec e ew rc r rw first last old old_last same
   guard 1947 <= work.len
   guard post.len == 357

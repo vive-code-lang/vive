@@ -50,7 +50,7 @@ places: word
 
 arithmetic wrapping
 
-private fn error_literal(token, out:mutbytes, at) -> next
+private fn error_literal token, out:mutbytes at -> next
   first = token
   invoke error_offsets first ?
   stop = token + 1
@@ -65,7 +65,7 @@ private fn error_literal(token, out:mutbytes, at) -> next
   next = pos
 
 # Escape the complete Go message, including any field name supplied in JSON.
-fn rest_scalar_error(expected actual, field:bytes, edit work out:mutbytes) -> written
+fn rest_scalar_error expected actual, field:bytes edit work out:mutbytes -> written
   let copied encoded
   if expected == 0
     at = error_literal(10, work, 0)?
@@ -118,8 +118,7 @@ fn rest_scalar_error(expected actual, field:bytes, edit work out:mutbytes) -> wr
   invoke error_actual_token token ?
   end = error_literal(token, work, at)?
   encode:
-  out.u64be[0] = 0x7b226572726f7222
-  out[8] = 58
+  write out[0] u64be(0x7b226572726f7222) u8(58)
   json_string work[0,end] out 9 encoded?
   out.u16be[encoded] = 0x7d0a
   written = encoded + 2

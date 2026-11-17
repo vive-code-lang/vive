@@ -4,7 +4,7 @@ places: word
 
 # A missing length byte contributes zero to the diagnostic. Consume only
 # the bytes in the marker view, including when the length is invalid.
-fn jpeg_marker_length(src:bytes) -> used declared payload valid
+fn jpeg_marker_length src:bytes -> used declared payload valid
   n = src.len
   accepted = body = cursor = length = 0
   if n < 2
@@ -22,7 +22,7 @@ fn jpeg_marker_length(src:bytes) -> used declared payload valid
   return cursor, length, body, accepted
 
 # A DRI segment contains exactly two bytes describing the restart interval.
-fn jpeg_restart(src:bytes) -> used interval valid
+fn jpeg_restart src:bytes -> used interval valid
   let parsed declared body accepted
   parsed, declared, body, accepted = jpeg_marker_length(src)?
   cursor, value, ready = parsed, 0, 0

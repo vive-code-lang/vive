@@ -6,24 +6,24 @@ resource JfifOutput handle:word
 
 places: word
 
-extern c fetch(job) -> raw ! error = ff_vive_jfif_fetch
-extern c shape(job) -> skip size reason = ff_vive_jfif_shape
-extern c reserve(job size) -> raw ! error = ff_vive_jfif_reserve
-extern c write(job skip) = ff_vive_jfif_write
-extern c copy_props(job) ! error = ff_vive_jfif_props
-extern c free_input(raw) = ff_vive_jfif_free
-extern c unref_output(raw) = ff_vive_jfif_unref
-extern c log_invalid(job reason) = ff_vive_jfif_log
+extern c fetch job -> raw ! error = ff_vive_jfif_fetch
+extern c shape job -> skip size reason = ff_vive_jfif_shape
+extern c reserve job size -> raw ! error = ff_vive_jfif_reserve
+extern c write job skip = ff_vive_jfif_write
+extern c copy_props job ! error = ff_vive_jfif_props
+extern c free_input raw = ff_vive_jfif_free
+extern c unref_output raw = ff_vive_jfif_unref
+extern c log_invalid job reason = ff_vive_jfif_log
 
-private fn free(take item:JfifInput)
+private fn free take item:JfifInput
   unpack item raw
   free_input .. ?
 
-private fn discard(take item:JfifOutput)
+private fn discard take item:JfifOutput
   unpack item raw
   unref_output .. ?
 
-fn jfif_filter(job) -> status
+fn jfif_filter job -> status
   let input:JfifInput, output:JfifOutput, raw
   fetch .. status else done
   pack input raw

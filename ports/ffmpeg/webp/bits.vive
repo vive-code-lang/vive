@@ -6,7 +6,7 @@ places dst:mutbytes
 # is an absolute bit index. Preserve existing low bits in a partially used byte.
 namespace webp
 
-fn put(dst, edit pos, value width)
+fn put dst edit pos, value width
   guard width <= 8
   if width != 0
     at = pos >> 3
@@ -36,7 +36,7 @@ private fn reverse_entry(edit value)
 
 arithmetic wrapping
 
-fn literal(edit dst, edit pos, pixel variable shift)
+fn literal edit dst edit pos, pixel variable shift
   if variable >> shift & 255
     ch = pixel >> shift & 255
     reverse_entry(edit ch)?
@@ -46,7 +46,7 @@ fn literal(edit dst, edit pos, pixel variable shift)
 # Constant channels are simple single-symbol trees (no pixel bits). A varying
 # channel has the full canonical 256-symbol, eight-bit literal alphabet. Its
 # code-length tree contains only symbol 8; it costs no bits per length.
-fn tree(edit dst, edit pos, first variable shift)
+fn tree edit dst edit pos, first variable shift
   active = variable >> shift & 255
   if !active
     ch = first >> shift & 255

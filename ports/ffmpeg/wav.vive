@@ -6,7 +6,7 @@ places: word
 # XXXXXXXX-0000-0010-8000-00aa00389b71. The first DWORD names the codec.
 namespace wav
 
-private fn subformat(src:bytes, base extra channels bits) -> tag speakers
+private fn subformat src:bytes base extra channels bits -> tag speakers
   let code g1 g2 g3
   guard 22 <= extra
   at = base +% 18
@@ -47,7 +47,7 @@ private fn subformat(src:bytes, base extra channels bits) -> tag speakers
 
 # A 4-bit Microsoft IMA block starts with one predictor per channel.
 # Each remaining four-byte channel group contributes eight more samples.
-private fn ima_block(src:bytes, base extra channels bits block)
+private fn ima_block src:bytes base extra channels bits block
   guard bits == 4, 2 <= extra, channels <= 2
   group = channels *% 4
   guard group <= block
@@ -60,7 +60,7 @@ private fn ima_block(src:bytes, base extra channels bits block)
   tail +%= 1
   guard samples == tail
 
-fn format_layout(src:bytes, base size) -> tag channels rate align speakers
+fn format_layout src:bytes base size -> tag channels rate align speakers
   layout = 0
   guard 14 <= size
   read_le16 src base code?
@@ -118,7 +118,7 @@ fn format_layout(src:bytes, base size) -> tag channels rate align speakers
   publish:
   return code, ch, hz, block, layout
 
-fn format(src:bytes, base size) -> tag channels rate align
+fn format src:bytes base size -> tag channels rate align
   let mask
   tag, channels, rate, align, mask = format_layout(src, base, size)?
 
@@ -128,7 +128,7 @@ arithmetic wrapping
 # data offset and data length. With 28 bytes, also publish the speaker mask
 # (zero when unspecified). No output is
 # written until the entire declared RIFF container and its format are valid.
-fn demux(src:bytes, edit info:mutbytes) -> written
+fn demux src:bytes edit info:mutbytes -> written
   let kind size
   capacity = info.len
   guard 24 <= capacity
@@ -186,7 +186,6 @@ fn demux(src:bytes, edit info:mutbytes) -> written
     at = offset
     invoke write_le32 info at source ?
   if 28 <= capacity
-    at = 24
-    invoke write_le32 info at mask ?
+    invoke write_le32 info 24 mask ?
     return 28
   return 24

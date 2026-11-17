@@ -9,7 +9,7 @@ arithmetic wrapping
 # a separate ALPH chunk before the VP8 picture, with an equal canvas size.
 namespace vp8
 
-fn webp_packet(src:bytes) -> offset count alpha alpha_count
+fn webp_packet src:bytes -> offset count alpha alpha_count
   let kind size data next key ver show iw ih body first
   cap = src.len
   guard src.u32be[0] == 0x52494646
@@ -72,7 +72,7 @@ fn webp_packet(src:bytes) -> offset count alpha alpha_count
 
 # Copy a padded plane into its crop only after computing its full source and
 # destination requirements. The public host commits all three planes together.
-fn crop(src:bytes, dst:mutbytes, stride w h) -> written
+fn crop src:bytes dst:mutbytes stride w h -> written
   guard 0 < w, 0 < h, w <= stride
   needed = (h - 1) * stride + w
   guard needed <= src.len

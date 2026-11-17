@@ -1,8 +1,8 @@
 # The caller updates the original resident from one borrowed source element.
-policy fn clone_resident_from<P,T>(policy:P, edit source:ref<T>, edit resident:T)
+policy fn clone_resident_from<P,T> policy:P edit source:ref<T> edit resident:T
   dup resident source
 
-private fn assign_clone<P,T>(edit resident:T, edit policy:P, edit source:ref<T>)
+private fn assign_clone<P,T> edit resident:T edit policy:P edit source:ref<T>
   clone_resident_from .. ?
 
 fn slice_clone_from_by<P,T>(edit child:mutslice<T>, edit source:slice<T>, edit policy:P)

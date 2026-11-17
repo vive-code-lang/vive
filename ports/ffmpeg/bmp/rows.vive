@@ -7,7 +7,7 @@ places: word
 
 namespace bmp_decode
 
-fn palette(src:bytes, edit dst:mutbytes, dib offset depth big) -> result
+fn palette src:bytes edit dst:mutbytes dib offset depth big -> result
   invoke byte_fill dst 0 1024 0 ?
   start = dib +% 14
   available = offset -% start
@@ -43,7 +43,7 @@ fn palette(src:bytes, edit dst:mutbytes, dib offset depth big) -> result
   done:
   result = reason
 
-private fn row(src:bytes, edit dst:mutbytes, bpp big)
+private fn row src:bytes edit dst:mutbytes bpp big
   let count
   output = dst.len
   if bpp != 1
@@ -76,7 +76,7 @@ private fn row(src:bytes, edit dst:mutbytes, bpp big)
 
 # Work in allocation offsets until the signed rows are proven readable. The
 # mutable windows exclude the decoder's packet even if it lies in a stride gap.
-fn rows(src:bytes, edit prefix suffix:mutbytes, origin, edit pitch, suffix_at width height signed_height bpp stride big)
+fn rows src:bytes edit prefix suffix:mutbytes origin edit pitch, suffix_at width height signed_height bpp stride big
   limit = src.len
   divmod count rem limit stride ?
   guard height <= count
@@ -128,7 +128,7 @@ arithmetic wrapping
 
 namespace bmp
 
-fn alpha_present(src:bytes, edit first, pitch width height) -> found
+fn alpha_present src:bytes edit first, pitch width height -> found
   let fits
   n = src.len
   size = width << 2
@@ -151,7 +151,7 @@ fn alpha_present(src:bytes, edit first, pitch width height) -> found
   absent:
   found = 0
 
-fn blank_rows(edit prefix suffix:mutbytes, edit first, pitch suffix_at height)
+fn blank_rows edit prefix suffix:mutbytes edit first, pitch suffix_at height
   left = prefix.len
   right = suffix.len
   span = pitch

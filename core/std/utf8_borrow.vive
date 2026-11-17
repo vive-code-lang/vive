@@ -10,7 +10,7 @@ places data:bytes
 
 namespace utf8
 
-fn from_bytes(edit data) -> view ! valid:word, error:word
+fn from_bytes edit data -> view ! valid:word, error:word
   validate data .. ?
   first = 0
   pack view first valid
@@ -18,24 +18,24 @@ fn from_bytes(edit data) -> view ! valid:word, error:word
 
 arithmetic wrapping
 
-fn borrow_len(data, edit view) -> size
+fn borrow_len data edit view -> size
   with edit view as ..
     size = stop - first
 
-fn borrow_is_empty(data, edit view) -> empty
+fn borrow_is_empty data edit view -> empty
   size = borrow_len(data, edit view)?
   empty = size == 0
 
 namespace
 
-private fn borrow_boundary(data, first stop pos) -> result
+private fn borrow_boundary data first stop pos -> result
   if pos == first || pos == stop return 1
   if (Word(data[pos]) & 192) == 128 return 0
   return 1
 
 namespace utf8_borrow
 
-fn is_char_boundary(data, edit view, index) -> result
+fn is_char_boundary data edit view, index -> result
   with edit view as ..
     if index <= (stop - first)
       pos = first + index
@@ -43,13 +43,13 @@ fn is_char_boundary(data, edit view, index) -> result
     else
       result = 0
 
-fn byte(data, edit view, index) -> byte
+fn byte data edit view, index -> byte
   with edit view as ..
     guard index < (stop - first)
     pos = first + index
     bytes.load byte data pos ?
 
-fn get(data, edit view, lo hi) -> part:BorrowedStr@data
+fn get data edit view, lo hi -> part:BorrowedStr@data
   let boundary
   with edit view as ..
     guard lo <= hi, hi <= (stop - first)
@@ -62,7 +62,7 @@ fn get(data, edit view, lo hi) -> part:BorrowedStr@data
     guard boundary == 1
     pack part start end
 
-fn split_at_checked(data, edit view, mid) -> left right:BorrowedStr@data
+fn split_at_checked data edit view, mid -> left right:BorrowedStr@data
   let boundary
   with edit view as ..
     guard mid <= (stop - first)

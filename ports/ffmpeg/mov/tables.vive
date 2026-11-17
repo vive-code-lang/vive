@@ -11,7 +11,7 @@ places src:bytes
 # ISO BMFF sizes include the header. A zero-size top-level mdat extends to EOF.
 namespace mov
 
-fn box(src, left) -> type header extent
+fn box src left -> type header extent
   read src[0] u32be(n, tag)
   h = 8
   if n == 1
@@ -24,7 +24,7 @@ fn box(src, left) -> type header extent
   guard h <= n, n <= left
   return tag, h, n
 
-fn media_header(src) -> scale duration
+fn media_header src -> scale duration
   let at
   version = src[0]
   if version == 0
@@ -36,7 +36,7 @@ fn media_header(src) -> scale duration
   guard hz in 1..0x80000000
   return hz, ticks
 
-fn track_id(src) -> track
+fn track_id src -> track
   version = src[0]
   if version == 0
     n = src.u32be[12]
@@ -47,14 +47,13 @@ fn track_id(src) -> track
   guard 0 < n
   track = n
 
-fn full_table(src, width) -> count
+fn full_table src width -> count
   computed = Word(src.u32be[4])
-  if width > 16 || 8 +% computed *% width != Word(src.len)
-    fail
+  if width > 16 || 8 +% computed *% width != Word(src.len) fail
   return computed
 
 # stsz, stz2 share the count but differ in their per-sample storage.
-fn sizes(src, compact) -> count fixed bits
+fn sizes src compact -> count fixed bits
   bytes = src.len
   n = src.u32be[8]
   if compact == 0
@@ -74,16 +73,14 @@ fn sizes(src, compact) -> count fixed bits
   done:
   return n, sample, depth
 
-fn sample_size(src, index count fixed bits) -> value
+fn sample_size src index count fixed bits -> value
   guard index < count
-  if fixed != 0
-    return fixed
-  start = 12
-  value = size_field(src, start, index, bits)?
+  if fixed != 0 return fixed
+  value = size_field(src, 12, index, bits)?
 
 arithmetic wrapping
 
-fn stsc(src, index) -> first samples
+fn stsc src index -> first samples
   at = index * 12 + 8
   static for field in [a, n]
     read src[edit at] u32be(field)
@@ -91,14 +88,14 @@ fn stsc(src, index) -> first samples
   guard 0 < a, 0 < n, desc == 1
   return a, n
 
-fn runs(src, index) -> count value
+fn runs src index -> count value
   at = index * 8 + 8
   read src[edit at] u32be(n)
   v = src.u32be[at]
   guard 0 < n
   return n, v
 
-fn offset(src, index wide) -> at
+fn offset src index wide -> at
   if wide == 1
     value = src.u64be[index * 8 + 8]
     guard value <= 0x7fffffffffffffff
@@ -109,7 +106,7 @@ fn offset(src, index wide) -> at
   at = value
 
 # Edits use the movie timescale for duration and the track timescale for media_time.
-fn edit(src, index) -> duration media_time
+fn edit src index -> duration media_time
   size = src.len
   version = src[0]
   n = src.u32be[4]
@@ -132,13 +129,13 @@ fn edit(src, index) -> duration media_time
   guard src.u32be[at] == 0x10000
   return d, t
 
-fn video_desc(src) -> width height
+fn video_desc src -> width height
   guard src.u16be[6] == 1
   read src[24] u16be(w, h)
   guard 0 < w, 0 < h
   return w, h
 
-fn avcc(src) -> length_size
+fn avcc src -> length_size
   n = src.len
   zero = 0
   mkv_avc_private src zero n?
@@ -147,7 +144,7 @@ fn avcc(src) -> length_size
   length_size = field + 1
 
 # ES descriptor lengths use 1–4 big-endian seven-bit groups.
-fn descriptor(src, at limit) -> tag body end
+fn descriptor src at limit -> tag body end
   guard at < limit
   kind = src[at]
   pos = at + 1
@@ -172,7 +169,7 @@ end
 
 arithmetic checked
 
-fn aac_config(src) -> hz channels rate_index layout
+fn aac_config src -> hz channels rate_index layout
   n = src.len
   word = src.u16be[0]
   idx = word >> 7 & 15

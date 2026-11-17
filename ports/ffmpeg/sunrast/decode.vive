@@ -3,17 +3,17 @@ import header.vive
 resource RasterFrame read context:word
 places: word
 
-extern c configure(job w h mode) ! reason = ff_sun_configure
-extern c acquire(job) ! reason = ff_sun_get
-extern c project(job plane active h) = ff_sun_frame_plane
-extern c writable(job count) ! reason = ff_sun_writable
-extern c colors(job count) = ff_sun_colors
-extern c raw(job start pitch) = ff_sun_raw
-extern c row(job y at held seed len pitch expand rle) -> next left value = ff_sun_read_row
-extern c publish(job) = ff_sun_frame_publish
-extern c discard(job) = ff_sun_frame_drop
+extern c configure job w h mode ! reason = ff_sun_configure
+extern c acquire job ! reason = ff_sun_get
+extern c project job plane active h = ff_sun_frame_plane
+extern c writable job count ! reason = ff_sun_writable
+extern c colors job count = ff_sun_colors
+extern c raw job start pitch = ff_sun_raw
+extern c row job y at held seed len pitch expand rle -> next left value = ff_sun_read_row
+extern c publish job = ff_sun_frame_publish
+extern c discard job = ff_sun_frame_drop
 
-fn sun_decode_frame(job, src:bytes, invalid unsupported) -> code
+fn sun_decode_frame job, src:bytes invalid unsupported -> code
   let w h depth mode kind n start len pitch next left value, frame:RasterFrame
   sun_header .. n start code else done
   configure .. code else done

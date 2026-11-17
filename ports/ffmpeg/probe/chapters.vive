@@ -11,12 +11,12 @@ places src:bytes
 
 namespace probe
 
-fn segment_section(src, edit cursor, media seekable wanted) -> next body end
+fn segment_section src edit cursor, media seekable wanted -> next body end
   invoke mkv_segment_section src cursor media seekable wanted next body end ?
 
 # Resolve one ChapterAtom. Return a zero UID for an unusable or out-of-order
 # atom. Matroska times are nanoseconds regardless of the Segment timestamp scale.
-fn chapter_atom(src, at limit, edit previous) -> id start stop high titleAt titleSize
+fn chapter_atom src at limit edit previous -> id start stop high titleAt titleSize
   let a b next
   zero, none, tag, uid = 0, 0x8000000000000000, 0x73c4, 0
   invoke ebml_field src at limit tag zero uid ?
@@ -50,7 +50,7 @@ arithmetic wrapping
 
 # An absent end is the earlier positive next start or the end of the entire
 # presentation. Without either bound, use the chapter's own starting time.
-fn chapter_end(start next, edit formatStart, duration rate) -> out
+fn chapter_end start next edit formatStart, duration rate -> out
   sign = 0x8000000000000000
   orderedStart = start ^ sign
   end = 0x7fffffffffffffff
@@ -81,7 +81,7 @@ fn chapter_end(start next, edit formatStart, duration rate) -> out
 # the payload. RF64 uses the wire extent from the checked outer WAVE parser.
 namespace probe_wave
 
-fn chapter_section(src, edit cursor, dataAt dataSize pipe, edit seen) -> next fmt action start stop
+fn chapter_section src edit cursor, dataAt dataSize pipe edit seen -> next fmt action start stop
   let kind bound pad
   n = src.len
   zero = 0
@@ -127,14 +127,14 @@ fn chapter_section(src, edit cursor, dataAt dataSize pipe, edit seen) -> next fm
   finish:
   return n, seen, 0, 0, 0
 
-fn cue(point:bytes) -> id stamp
+fn cue point:bytes -> id stamp
   uid = point.u32le[0]
   sample = point.u32le[20]
   return uid, sample
 
 # FFmpeg consumes consecutive labl chunks and publishes up to 511 bytes of
 # text for the matching previously encountered cue ID.
-fn label(src, edit cursor, limit) -> next id text length
+fn label src edit cursor, limit -> next id text length
   guard cursor <= limit
   guard limit - cursor >= 8 else done
   guard src.u32le[cursor] == 0x6c62616c else done

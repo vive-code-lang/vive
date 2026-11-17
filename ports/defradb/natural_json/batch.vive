@@ -5,7 +5,7 @@ arithmetic wrapping
 
 # Each record contains the big-endian u16 offset and length of one complete
 # array member followed by its JSON kind. Other roots use the ordinary route.
-fn natural_json_batch_members(src:bytes, edit scratch:mutbytes, spans:mutbytes) -> array count:word
+fn natural_json_batch_members src:bytes edit scratch:mutbytes spans:mutbytes -> array count:word
   let end kind:word
   size = src.len
   guard size <= 4096

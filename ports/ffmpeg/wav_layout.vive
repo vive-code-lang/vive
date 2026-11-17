@@ -2,21 +2,20 @@ places: word
 
 namespace wav
 
-fn fmt_size(format rate bits mask) -> size
+fn fmt_size format rate bits mask -> size
   if rate > 48000 || bits > 16 || (mask != 0 && mask != 3 && mask != 4) return 40
   if format == 1 return 16
   return 18
 
 # ff_end_tag writes the pad only while the stored data size fits below
 # the reserved 32-bit sentinel. Larger seekable stock files have no pad.
-fn ffmpeg_pad(size) -> pad
-  if size < 0xffffffff
-    return size & 1
+fn ffmpeg_pad size -> pad
+  if size < 0xffffffff return size & 1
   pad = 0
 
 # Normal RIFF chunks include a physical pad for odd sizes. Only the stock
 # RF64/BW64 data path can end on an odd unpadded size at or above UINT32_MAX.
-fn chunk_pad(kind strict id size) -> pad
+fn chunk_pad kind strict id size -> pad
   guard strict == 0, id == 0x61746164 else regular
   if kind != 1
     guard kind == 2 else regular

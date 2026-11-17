@@ -12,7 +12,7 @@ places left right table:mutbytes
 
 arithmetic wrapping
 
-private fn dsd_planes(left right, samples stereo)
+private fn dsd_planes left right samples stereo
   guard samples <= 150000
   bytes = samples << 2
   guard bytes <= left.len
@@ -21,7 +21,7 @@ private fn dsd_planes(left right, samples stereo)
 
 # Low bit is a fatal error. The other bits select a native diagnostic, even
 # when FFmpeg conceals the damaged block using the DSD silence pattern.
-private fn dsd_finish(edit left right, samples stereo, edit crc, expected extra extra_crc strict) -> result
+private fn dsd_finish edit left right, samples stereo edit crc, expected extra extra_crc strict -> result
   crc &= 0xffffffff
   if crc != expected
     code = 2
@@ -29,8 +29,7 @@ private fn dsd_finish(edit left right, samples stereo, edit crc, expected extra 
   guard extra != 0, extra_crc != 0 else clean
   code = 4
   damaged:
-  if strict
-    return code + 1
+  if strict return code + 1
   bytes = samples << 2
   invoke byte_fill left 0 bytes 0x69 ?
   if stereo
@@ -39,7 +38,7 @@ private fn dsd_finish(edit left right, samples stereo, edit crc, expected extra 
   clean:
   result = 0
 
-fn wv_dsd_copy(src, edit left right, samples stereo expected extra extra_crc strict) -> result
+fn wv_dsd_copy src edit left right, samples stereo expected extra extra_crc strict -> result
   dsd_planes left right samples stereo?
   n = (1 + stereo) * samples
   input = src.len
@@ -67,7 +66,7 @@ arithmetic checked
 
 namespace dsd
 
-private fn normalize(src, edit interval)
+private fn normalize src edit interval
   with edit interval as at ..
     length = src.len
     loop:
@@ -89,7 +88,7 @@ private fn normalize(src, edit interval)
 
 arithmetic wrapping
 
-private fn probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup:mutbytes, offsets:mutbytes, start bins maximum) -> next
+private fn probabilities src edit prob:mutbytes sums:mutbytes edit lookup:mutbytes offsets:mutbytes start bins maximum -> next
   stop = bins * 256
   guard stop <= prob.len
   n = stop << 1
@@ -141,7 +140,7 @@ private fn probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup:mut
     row += 1
   next = at
 
-private fn fast_code(src prob sums lookup offsets:bytes, edit interval, row) -> symbol
+private fn fast_code src prob sums lookup offsets:bytes edit interval, row -> symbol
   unpack interval at ..
   base = row << 8
   cell = base + 255
@@ -179,12 +178,12 @@ private fn fast_code(src prob sums lookup offsets:bytes, edit interval, row) -> 
   pack interval at ..
   fail
 
-private fn range_done(take interval)
+private fn range_done take interval
   unpack interval at ..
 
 namespace
 
-fn wv_dsd_fast(src, edit left right prob sums lookup offsets:mutbytes, samples stereo expected extra extra_crc strict) -> result
+fn wv_dsd_fast src edit left right prob sums lookup offsets:mutbytes samples stereo expected extra extra_crc strict -> result
   let area:WvDsdRange, symbol
   dsd_planes left right samples stereo?
   bytes.load hist src 0 else bad
@@ -232,7 +231,7 @@ resource WvDsdFilter first:word second:word third:word fourth:word fifth:word si
 
 namespace dsd
 
-private fn filter(src, start) -> filter
+private fn filter src start -> filter
   at = start
   static for field in [a, b, c, d, e]
     read src[edit at] u8(field)
@@ -245,7 +244,7 @@ private fn filter(src, start) -> filter
   byte = 0
   pack filter a b c d e f factor pred byte
 
-private fn filter_done(take filter)
+private fn filter_done take filter
   unpack filter a b c d e f factor pred byte
 
 private fn decay(edit value iterations)
@@ -257,7 +256,7 @@ private fn decay(edit value iterations)
 
 arithmetic checked
 
-private fn prob_table(table, initial rate_shift)
+private fn prob_table table initial rate_shift
   guard 1024 <= table.len
   value = 0x808000
   rate = initial <<% 8
@@ -277,7 +276,7 @@ private fn prob_table(table, initial rate_shift)
       decay(edit value, edit count)?
     i +%= 1
 
-private fn high_bit(src, edit table, edit range:WvDsdRange, edit filter)
+private fn high_bit src edit table edit range:WvDsdRange edit filter
   unpack range at ..
   unpack filter a b c d e f factor pred byte
   index = pred >> 8 & 255
@@ -338,7 +337,7 @@ private fn high_bit(src, edit table, edit range:WvDsdRange, edit filter)
 
 arithmetic wrapping
 
-private fn high_byte(edit filter) -> value
+private fn high_byte edit filter -> value
   with edit filter as a b c d e f factor pred byte
     n = factor + 512
     sar n n 10 32
@@ -350,15 +349,14 @@ private fn high_byte(edit filter) -> value
 
 namespace
 
-fn wv_dsd_high(src, edit left right table, samples stereo expected extra extra_crc strict) -> result
+fn wv_dsd_high src edit left right table, samples stereo expected extra extra_crc strict -> result
   let range:WvDsdRange, a b:WvDsdFilter, value
   dsd_planes left right samples stereo?
   n = src.len
   select.eq start stereo 0 9 16
   at = start + 4
   guard at <= n else bad
-  initial = src[0]
-  rate = src[1]
+  read src[0] u8(initial, rate)
   guard rate == 20 else bad
   dsd_prob_table table initial rate?
   code = src.u32be[start]

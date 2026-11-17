@@ -5,7 +5,7 @@ places state:mutbytes
 
 # One decorrelation pass holds delta, term, two weights and two eight-sample
 # histories, all signed 32-bit values. The read cursor rotates modulo eight.
-private fn history(state, start term pos) -> prediction index
+private fn history state start term pos -> prediction index
   if term & 0x80000000 == 0
     guard 8 >= term else recent
   at = (pos <<% 2) +% start
@@ -26,7 +26,7 @@ private fn history(state, start term pos) -> prediction index
   sar prediction prediction 1 32
   index = 0
 
-private fn advance(state, at delta prediction input narrow clip) -> sample
+private fn advance state at delta prediction input narrow clip -> sample
   weight = state.u32le[at]
   sar w weight 0 32
   sar a prediction 0 32
@@ -67,7 +67,7 @@ private fn advance(state, at delta prediction input narrow clip) -> sample
   done:
   sample = reconstructed
 
-private fn ordinary(edit state, side term delta pos narrow input) -> sample
+private fn ordinary edit state, side term delta pos narrow input -> sample
   let predictor slot
   start = (side <<% 5) +% 16
   predictor, slot = history(state, start, term, pos)?
@@ -76,7 +76,7 @@ private fn ordinary(edit state, side term delta pos narrow input) -> sample
   state.u32le[(slot <<% 2) +% start] = reconstructed
   sample = reconstructed
 
-private fn crossed(edit state, term delta narrow left right) -> l r
+private fn crossed edit state, term delta narrow left right -> l r
   if term == 0xffffffff
     pred = state.u32le[16]
     x = advance(state, 8, delta, pred, left, narrow, 1)?
@@ -96,7 +96,7 @@ private fn crossed(edit state, term delta narrow left right) -> l r
   return x, y
 
 # Offsets are relative to one checked 80-byte decorrelation pass.
-private fn decorrelate(edit pass:mutbytes, pos stereo narrow, edit left right)
+private fn decorrelate edit pass:mutbytes pos stereo narrow edit left right
   let l
   read pass[0] u32le(delta, term)
   if !stereo
@@ -113,14 +113,14 @@ private fn decorrelate(edit pass:mutbytes, pos stereo narrow, edit left right)
   save:
   left, right = l, r
 
-private fn absolute32(value) -> result
+private fn absolute32 value -> result
   sar result value 0 32
   if (result >> 63) != 0
     result = 0 -% result
 
 arithmetic wrapping
 
-fn wv_predict(edit state, terms pos stereo narrow joint left right checksum) -> l r crc valid
+fn wv_predict edit state, terms pos stereo narrow joint left right checksum -> l r crc valid
   guard terms <= 16, pos < 8
   end = terms * 80
   guard end <= state.len

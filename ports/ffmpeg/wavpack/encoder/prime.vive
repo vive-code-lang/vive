@@ -9,7 +9,7 @@ places: word
 # division truncates toward zero before storing a wrapped 32-bit word.
 namespace wv
 
-private fn prime_update(edit state:mutbytes, lane, edit raw, grow)
+private fn prime_update edit state:mutbytes lane edit raw, grow
   if raw < 0x7fffff00
     ignored = median_at(state, 0, lane, grow)?
     return
@@ -33,7 +33,7 @@ private fn prime_update(edit state:mutbytes, lane, edit raw, grow)
 
 # The encoder primes the same three medians that the lossless word reader
 # and writer update later. Its predictor examines the last sample first.
-fn prime_words(src:bytes, edit state:mutbytes, samples reverse big)
+fn prime_words src:bytes edit state:mutbytes samples reverse big
   let raw
   guard samples <= 0x1fffffff
   needed = samples <<% 2

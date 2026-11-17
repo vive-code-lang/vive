@@ -11,7 +11,7 @@ arithmetic wrapping
 # signed 16- or 32-bit elements. Quantization entries are signed 16-bit.
 namespace ffv1
 
-private fn sample(src, i cell big) -> value
+private fn sample src i cell big -> value
   off = i * cell
   if cell == 2
     raw = if !big then src.u16le[off] else src.u16be[off]
@@ -21,7 +21,7 @@ private fn sample(src, i cell big) -> value
   raw = if !big then src.u32le[off] else src.u32be[off]
   sext value raw 32
 
-private fn store_sample(dst, i cell big, edit v)
+private fn store_sample dst i cell big edit v
   off = i * cell
   if cell == 2
     v &= 65535
@@ -37,14 +37,13 @@ private fn store_sample(dst, i cell big, edit v)
     return
   dst.u32be[off] = v
 
-private fn quant(q, group a b big) -> v
-  two = 2
+private fn quant q group a b big -> v
   slot = a - b & 255
   slot += group << 8
-  v = sample(q, slot, two, big)?
+  v = sample(q, slot, 2, big)?
 
 # Stable signed order via flipping the high bit, for native int16/int32 rows.
-fn pixel(q, big left lt top rt ll tt) -> prediction context
+fn pixel q big left lt top rt ll tt -> prediction context
   zero, one, two, three, four, q3flag, q4flag = 0, 1, 2, 3, 4, 895, 1151
   a = left ^ 0x8000000000000000
   b = top ^ 0x8000000000000000
@@ -75,7 +74,7 @@ fn pixel(q, big left lt top rt ll tt) -> prediction context
   done:
   return mid, group
 
-private fn neighbors(row top:bytes, x cell big, q, tt) -> prediction ctx
+private fn neighbors row top:bytes x cell big q tt -> prediction ctx
   let ll left lt above rt
   i = x + 1
   j = x + 2
@@ -84,10 +83,9 @@ private fn neighbors(row top:bytes, x cell big, q, tt) -> prediction ctx
   prediction, ctx = pixel(q, big, left, lt, above, rt, ll, tt)?
 
 # In little-endian VlcState the four fields are already in the Rice ABI order.
-private fn ctx_get(bank:bytes, context big) -> value
+private fn ctx_get bank:bytes context big -> value
   off = context << 3
-  if !big
-    return bank.u64le[off]
+  if !big return bank.u64le[off]
   read bank[edit off] u32be(acc)
   d = bank.u16be[off]
   d <<= 32
@@ -104,7 +102,7 @@ private fn ctx_get(bank:bytes, context big) -> value
 
 arithmetic checked
 
-private fn ctx_set(bank, context big state)
+private fn ctx_set bank context big state
   off = context <<% 3
   if !big
     bank.u64le[off] = state
@@ -118,18 +116,15 @@ private fn ctx_set(bank, context big state)
   part = state >> 56
   bank[off] = part
 
-private fn run_log(index) -> log
-  if index > 40
-    fail
-  if index < 16
-    return index >> 2
-  if index < 24
-    return ((index - 16) >> 1) + 4
+private fn run_log index -> log
+  if index > 40 fail
+  if index < 16 return index >> 2
+  if index < 24 return ((index - 16) >> 1) + 4
   return index - 16
 
 # A new partial byte starts at zero. When appending to a partial byte keep
 # only its already-written high bits. This also zeroes final alignment padding.
-private fn write_bits(dst, pos value n) -> end
+private fn write_bits dst pos value n -> end
   left = n
   size = dst.len
   cursor = pos
@@ -152,7 +147,7 @@ private fn write_bits(dst, pos value n) -> end
     left -%= count
   end = cursor
 
-private fn read_bits(src, pos stop n) -> value end
+private fn read_bits src pos stop n -> value end
   left = n
   guard pos <= stop, left <= (stop -% pos)
   cursor, acc = pos, 0
@@ -168,7 +163,7 @@ private fn read_bits(src, pos stop n) -> value end
     cursor +%= count
   return acc, cursor
 
-private fn emit_run(edit dst, pos, edit index run, interrupted) -> end next
+private fn emit_run edit dst, pos edit index run, interrupted -> end next
   one, p = 1, pos
   again:
   log = run_log(index)?
@@ -190,7 +185,7 @@ private fn emit_run(edit dst, pos, edit index run, interrupted) -> end next
   return p, index
 
 # The immutable encoder rows start at sample[-2], top[-1], and older[0].
-fn line_put(row top older q:bytes, edit bank dst, w cell big bits start, edit run_index) -> end next symbols
+fn line_put row top older q:bytes edit bank dst, w cell big bits start edit run_index -> end next symbols
   let result1 result2
   zero, one, bound = 0, 1, 31
   guard bits <= 19
@@ -261,7 +256,7 @@ fn line_put(row top older q:bytes, edit bank dst, w cell big bits start, edit ru
 
 # The decoder reuses the outgoing row as its second previous row. Read its
 # current element before overwriting it. Mutability is represented only once.
-fn line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits start stop, edit run_index) -> end next symbols
+fn line_get edit row:mutbytes top q:bytes edit bank, src w cell big bits start stop edit run_index -> end next symbols
   let pred ctx flag diff updated n
   one, two = 1, 2
   guard bits <= 19

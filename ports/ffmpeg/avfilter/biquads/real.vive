@@ -4,7 +4,7 @@
 # use binary64. Each concrete row supplies a fixed precision.
 places: word
 
-signature biquad_signature(single a b) -> out
+signature biquad_signature single a b -> out
 static for kind in [add, sub, mul]
   fn biquad_{kind}: biquad_signature
     let x32 y32:f32, x64 y64:f64
@@ -19,7 +19,7 @@ static for kind in [add, sub, mul]
     fp.kind x32 x32 y32
     out = x32.bits
 
-fn biquad_product_sum(single x a y b) -> sum
+fn biquad_product_sum single x a y b -> sum
   left = biquad_mul(single, x, a)?
   right = biquad_mul(single, y, b)?
   sum = biquad_add(single, left, right)?

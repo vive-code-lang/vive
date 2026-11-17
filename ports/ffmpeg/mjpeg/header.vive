@@ -26,7 +26,7 @@ places: word
 # Lossless row buffers use 360/364/368. Component four starts at 380.
 namespace jpeg
 
-fn component(index, edit base)
+fn component index edit base
   if index == 3
     base = 380
     return
@@ -36,7 +36,7 @@ fn component(index, edit base)
 places src:bytes
 places state:owner
 
-signature jpeg_signature(src, edit state, edit pos, end)
+signature jpeg_signature src edit state edit pos, end
 private fn dqt: jpeg_signature
   repeat
     guard pos < end
@@ -256,7 +256,7 @@ private fn color_names(edit state, count profile)
 
 arithmetic checked
 
-private fn sof(src, edit state, edit pos, end tag)
+private fn sof src edit state edit pos, end tag
   guard state[8] == 0
   value = src[pos]
   if tag == 195
@@ -354,7 +354,7 @@ private fn progression(edit state, index ss se ah al)
     k +%= 1
   until k > se
 
-private fn huffman_offset(edit state, slot, edit offset)
+private fn huffman_offset edit state, slot edit offset
   offset = state[slot]?
   guard 0 < offset
   if offset <= 4
@@ -363,7 +363,7 @@ private fn huffman_offset(edit state, slot, edit offset)
 
 namespace
 
-private fn jpeg_select(src, edit state, profile index base spec ss ah)
+private fn jpeg_select src edit state, profile index base spec ss ah
   offset = 0
   guard profile != 195 else selectors
   at = base +% 3
@@ -516,7 +516,7 @@ private fn dct_color_layout(edit state, n)
   done:
 
 # Scan IDs are labels. RGB and CMYK use ASCII component names in many files.
-private fn scan_component(edit state, n id, edit index base)
+private fn scan_component edit state, n id edit index base
   index = 0
   search:
   component .. ?
@@ -544,7 +544,7 @@ private fn range_layout(edit state)
 
 arithmetic checked
 
-private fn sos(src, edit state, edit pos, end)
+private fn sos src edit state edit pos, end
   n = state[2]?
   tag = state[8]?
   ns = src[pos]
@@ -621,7 +621,7 @@ private fn sos(src, edit state, edit pos, end)
 
 arithmetic wrapping
 
-private fn adobe(src, edit state, pos end)
+private fn adobe src edit state, pos end
   n = end - pos
   guard n >= 5 else done
   guard src.u32be[pos] == 0x41646f62 else done
@@ -637,7 +637,7 @@ private fn adobe(src, edit state, pos end)
   state[9] = value
   done:
 
-private fn comment(src, edit state, pos end)
+private fn comment src edit state, pos end
   guard state[8] == 0 -> read, done # Stock chooses native color range at SOF.
   read:
   n = end - pos
@@ -656,7 +656,7 @@ private fn comment(src, edit state, pos end)
 
 # Enter at the next marker prefix. On SOS pos points to the entropy payload;
 # on EOI it points to the first byte of the next concatenated image.
-fn headers(src, edit state, edit pos tag)
+fn headers src edit state edit pos tag
   n = src.len
   marker:
   marker(src, edit pos, edit tag)?

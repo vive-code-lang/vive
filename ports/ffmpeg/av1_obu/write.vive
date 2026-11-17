@@ -6,7 +6,7 @@ places: word
 # Return the next sequence or metadata OBU, preserving their order.
 namespace av1
 
-fn config_next(input:bytes, seen) -> end begin payload_at payload_bytes sequence
+fn config_next input:bytes seen -> end begin payload_at payload_bytes sequence
   let kind
   select.eq forbidden seen 0 0 0x2
   end, begin, payload_at, payload_bytes, kind = select_config_obu(input, 0x22, forbidden)?
@@ -15,7 +15,7 @@ fn config_next(input:bytes, seen) -> end begin payload_at payload_bytes sequence
 arithmetic wrapping
 
 # Pack fields supplied by the checked sequence reader into an AV1CodecConfigurationRecord.
-fn config_header(profile level tier depth mono chroma_x chroma_y position) -> header
+fn config_header profile level tier depth mono chroma_x chroma_y position -> header
   syntax = (profile << 5 | level) << 16
   flags = tier << 7
   select.lt bit 8 depth 0x40 0

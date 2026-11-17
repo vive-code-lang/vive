@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.251 / contract 263.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2ab9bd5d3a7968c3c43cb3d069296d6b7fab2bd5`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.252 / contract 264.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `2ab9bd5d3a7968c3c43cb3d069296d6b7fab2bd5`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -44,6 +44,8 @@ A physical module can define an indented logical procedure using `fn`. A paramet
 `namespace lane` qualifies each subsequent logical procedure in the file. For example, `fn advance(x)` declares `lane_advance`. A short procedure call in this scope first resolves to a visible procedure in `lane`, then to its enclosing module. Existing fully qualified names address the same procedures, including from Core and importing modules. A bare `namespace` resumes unqualified declarations. Places, types, labels, record fields, and an external provider's C symbol retain their declared names. An imported module does not inherit the caller's namespace.
 
 A top-level `fragment Name(parameters)` defines a reusable sequence of source lines. An indented `expand Name(arguments)` inserts them at the call site before locals and control flow are elaborated. Parameters and arguments follow the declaration-family substitution rules. A fragment can use the caller's places, labels, arithmetic mode and refusal continuation. Each direct importer can expand it, and a fragment can expand another visible fragment. Recursive expansion is rejected at the recursive use. Within an assembly leaf, pipe-prefixed lines retain their assembler text exactly. Execution and native-library exports use the owning procedure's existing frame.
+
+A logical procedure or named signature can list parameters after its name without outer parentheses. In `fn grow edit cap val shift`, `cap` names the caller's edited place and `shift` names a detached value. In `fn open take tree:Tree index -> entry ! tree`, the type annotation ends the `tree` group. A mode starts a new group after at least one parameter. A comma explicitly ends a group, including when the next parameter resumes ordinary retention. Grouped names before a type annotation share that type. Procedures with empty frames can use `()`. Generic parameters, named signatures, ownership on both exits and the caller ABI use the same elaborator for both spellings.
 
 Ordinary concrete scalar inputs of a logical `fn` MUST satisfy the checked
 readonly effect contract. Explicit physical operations and calls obey the same
@@ -338,7 +340,8 @@ logical-procedure = [ "private" | "policy" ], "fn", frame-word, [ "cold" ],
                     ( "=", logical-value, NEWLINE | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 logical-provider = "extern", "c", [ "noescape" | "threadsafe" | "transfer" ], frame-word,
                    ( logical-signature | ":", CORE-NAME ), "=", CORE-NAME, NEWLINE ;
-logical-signature = "(", [ logical-group, { ",", logical-group } ], ")",
+logical-signature = ( "(", [ logical-group, { ",", logical-group } ], ")"
+                    | logical-group, { [ "," ], logical-group } ),
                     [ "->", logical-group, { ",", logical-group } ],
                     [ "!", logical-error, { [ "," ], logical-error } ] ;
 logical-error = CORE-NAME, [ ":", frame-word ] ;

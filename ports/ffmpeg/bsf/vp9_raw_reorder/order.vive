@@ -5,20 +5,20 @@ places: word
 # Visit retained frames in slot order. Equal timestamps keep the first frame.
 namespace vp9_reorder
 
-fn before(pending has_prior, edit candidate prior)
+fn before pending has_prior edit candidate prior
   guard 0 < pending
   if has_prior
     static for field in [candidate, prior]
       field ^= 0x8000000000000000
     guard candidate < prior
 
-fn decode_first(have_output have_display, edit sequence display_sequence)
+fn decode_first have_output have_display edit sequence display_sequence
   if have_display != 0
     before(have_output, 1, edit sequence, edit display_sequence)?
 
 # The chosen frame is decoded in order, decoded for later display, or
 # displayed using its lowest live reference slot.
-fn emit(output display same slots) -> action slot
+fn emit output display same slots -> action slot
   slot = 0
   if output != 0
     if display != 0
@@ -35,7 +35,7 @@ fn emit(output display same slots) -> action slot
   action = 4
 
 # Enumerating the set bits visits exactly the slots replaced by this frame.
-fn next(mask) -> slot remaining
+fn next mask -> slot remaining
   guard 0 < mask
   ctz slot mask
   remaining = mask -% 1 & mask

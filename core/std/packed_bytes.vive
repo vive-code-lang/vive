@@ -10,7 +10,7 @@ places src:bytes
 places key:ref<PackedBytes>
 
 # Read and zero-pad the final one to seven bytes in big-endian order.
-private fn packed_tail(src, at tail) -> value
+private fn packed_tail src at tail -> value
   value, pos, left = 0, at, tail
   while left
     bytes.load b src pos else invalid
@@ -25,7 +25,7 @@ private fn packed_tail(src, at tail) -> value
   drop(value)
   fail
 
-fn packed_from(edit src, offset count) -> out:PackedBytes
+fn packed_from edit src, offset count -> out:PackedBytes
   let part:bytes, data:owner, last
   bytes.window part src offset count ?
   full = count >> 3
@@ -51,10 +51,10 @@ fn packed_from(edit src, offset count) -> out:PackedBytes
   refused:
   fail
 
-fn packed_len(edit key) -> size
+fn packed_len edit key -> size
   set size key.size
 
-fn packed_get(edit key, index) -> byte
+fn packed_get edit key, index -> byte
   let data:ref<owner>, size value
   packed_len .. else absent
   guard index < size else absent
@@ -69,7 +69,7 @@ fn packed_get(edit key, index) -> byte
 
 # Write the entire packed key in byte order after checking the destination.
 # A partial final word contributes only its leading initialized bytes.
-signature packed_prefix_signature(edit key, edit out:mutbytes, offset size)
+signature packed_prefix_signature edit key edit out:mutbytes offset size
 private fn write_packed_prefix: packed_prefix_signature
   let dest:mutbytes
   bytes.window dest out offset size ?
@@ -90,7 +90,7 @@ private fn write_packed_prefix: packed_prefix_signature
       tail -%= 1
     until !tail
 
-fn packed_write(edit key, edit out:mutbytes, offset)
+fn packed_write edit key edit out:mutbytes offset
   size = packed_len(edit key)?
   write_packed_prefix(edit key, edit out, offset, size)?
 
@@ -101,12 +101,12 @@ fn write_prefix: packed_prefix_signature
   guard size <= limit
   write_packed_prefix(edit key, edit out, offset, size)?
 
-private fn extent(val size) -> words
+private fn extent val size -> words
   whole = size >> 3
   if !(size & 7) return whole
   return whole + 1
 
-fn zeroed(val size) -> key:PackedBytes
+fn zeroed val size -> key:PackedBytes
   let data:owner
   extent .. ?
   owner.new data words ?
@@ -115,7 +115,7 @@ fn zeroed(val size) -> key:PackedBytes
 
 # Extend a packed byte sequence with zeros. The final partial word was
 # already zero padded; owner.grow zeroes each newly added word.
-fn grow(edit key:PackedBytes, size)
+fn grow edit key:PackedBytes size
   let words
   with edit key as data old
     if old < size
@@ -127,7 +127,7 @@ fn grow(edit key:PackedBytes, size)
 # the word boundary, so an eight-byte fragment always starts at offset zero.
 namespace
 
-private fn replace_octets(edit data:owner, val slot offset count wire)
+private fn replace_octets edit data:owner val slot offset count wire
   if count == 8
     data[slot] = wire
     return
@@ -140,7 +140,7 @@ private fn replace_octets(edit data:owner, val slot offset count wire)
   old = data[slot]?
   data[slot] = old & mask | bits
 
-fn packed_store_prefix(edit key:PackedBytes, val index wire count)
+fn packed_store_prefix edit key:PackedBytes val index wire count
   with edit key as ..
     guard index <= size
     room = size -% index
@@ -158,7 +158,7 @@ fn packed_store_prefix(edit key:PackedBytes, val index wire count)
     replace_octets .. 0 rest tail ?
     done:
 
-fn packed_set(edit key:PackedBytes, index byte)
+fn packed_set edit key:PackedBytes index byte
   guard byte <= 255
   wire = byte <<% 56
   packed_store_prefix(edit key, index, wire, 1)?
@@ -167,7 +167,7 @@ fn packed_set(edit key:PackedBytes, index byte)
 # Ignore every byte after the caller's logical limit, including spare space.
 namespace packed
 
-fn prefix_word(edit key, index limit) -> window
+fn prefix_word edit key, index limit -> window
   capacity = len(edit key)?
   guard index < limit, limit <= capacity else refused
   data = &key.data
@@ -195,7 +195,7 @@ fn prefix_word(edit key, index limit) -> window
 # Each end fragment occupies a single destination word. In the middle,
 # aligned sources copy whole words; a shifted source needs just one new
 # word per iteration after loading the carry.
-fn copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at start count)
+fn copy_range edit dest:PackedBytes edit source:ref<PackedBytes> val at start count
   let source_size next, src:ref<owner>
   source_size = len(edit source)?
   guard start <= source_size else invalid
@@ -266,7 +266,7 @@ fn copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at start 
 
 # Scan high bits a packed word at a time. At most the caller's logical
 # prefix is counted when its last word also contains unused capacity.
-fn ascii_end(edit key, start limit) -> next
+fn ascii_end edit key, start limit -> next
   let other
   capacity = len(edit key)?
   guard start <= limit, limit <= capacity else refused
@@ -348,7 +348,7 @@ fn starts_with(edit key prefix:ref<PackedBytes>) -> found
 
 # Fold the same stream as PackedBytes: owner length, packed words, byte length.
 # Callers can pass src[offset,count] to borrow an interior window.
-fn bytes_hash(src) -> hash
+fn bytes_hash src -> hash
   let last
   n = src.len
   full = n >> 3
@@ -375,7 +375,7 @@ fn bytes_hash(src) -> hash
   drop(hash)
   fail
 
-fn eq_bytes(edit key, edit src) -> equal
+fn eq_bytes edit key edit src -> equal
   let data:ref<owner>, size last resident
   n = src.len
   len .. else invalid

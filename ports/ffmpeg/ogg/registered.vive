@@ -9,16 +9,15 @@ places packet:bytes
 # The Opus decoder interprets any multichannel mapping in the extradata.
 namespace ogg_opus
 
-fn ident(packet) -> channels pre
+fn ident packet -> channels pre
   guard 19 <= packet.len
   guard packet[8] < 16
-  ch = packet[9]
-  skip = packet.u16le[10]
+  read packet[9] u8(ch) u16le(skip)
   return ch, skip
 
 # BOS carries the identification header. Exactly one comment header follows
 # it, including an eight-byte empty OpusTags marker accepted by libavformat.
-fn header(packet, bos pending) -> kind
+fn header packet bos pending -> kind
   if bos == 0
     guard pending != 0 else audio
     guard packet.u64be[0] == 0x4f70757354616773
@@ -28,7 +27,7 @@ fn header(packet, bos pending) -> kind
   kind = 0
 
 # 0 audio, 1 new identification, 2 new comments, 3 empty, 4 bad granule.
-fn kind(packet, granule) -> kind
+fn kind packet granule -> kind
   size = packet.len
   if size != 0
     guard granule <= 0x4000000000000000 else huge
@@ -51,7 +50,7 @@ arithmetic wrapping
 # A bad current TOC marks the packet corrupt on that path. Bad later TOCs
 # make no contribution to the page duration. A partial packet belongs to
 # the page on which it finishes.
-fn anchor(data:bytes, size, laces:bytes, granule last eos) -> coded anchor corrupt
+fn anchor data:bytes size, laces:bytes granule last eos -> coded anchor corrupt
   let samples extra
   scan = start = 0
   guard eos == 0 else duration
@@ -87,7 +86,7 @@ fn anchor(data:bytes, size, laces:bytes, granule last eos) -> coded anchor corru
 # All clocks are signed 64-bit sample counts carried in words. START and
 # LAST can each be AV_NOPTS_VALUE. The demuxer keeps the coded cursor even
 # when the last published packet is shortened.
-fn clock(anchor current coded granule eos pre start) -> pts next visible trim origin
+fn clock anchor current coded granule eos pre start -> pts next visible trim origin
   origin, pts, cursor = start, anchor, current
   if anchor != 0x8000000000000000
     if start == 0x8000000000000000

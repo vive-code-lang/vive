@@ -8,7 +8,7 @@ arithmetic wrapping
 # and ds64 may declare sample duration even when stdin cannot tell its size.
 namespace probe_wave
 
-fn meta(src:bytes, dataAt) -> declared listStart listEnd
+fn meta src:bytes dataAt -> declared listStart listEnd
   n = src.len
   guard 8 <= dataAt, dataAt <= n
   limit = dataAt - 8
@@ -47,7 +47,7 @@ fn meta(src:bytes, dataAt) -> declared listStart listEnd
 
 # Return one INFO pair. Only the writer interprets the public FourCC as
 # a field name. The returned value excludes its terminator and RIFF padding.
-fn tag(src:bytes, pos limit) -> next valueAt valueLen
+fn tag src:bytes pos limit -> next valueAt valueLen
   guard limit <= src.len, pos <= limit
   guard 8 <= limit - pos
   at = pos + 4
@@ -71,7 +71,7 @@ fn tag(src:bytes, pos limit) -> next valueAt valueLen
 # A declared sample count survives on pipes only when the coded size supports
 # it. Some encoders store the count across channels. Files with exact-size
 # integer samples instead publish the physical whole-frame count.
-fn duration(size, edit frames, align channels bits pipe) -> out
+fn duration size edit frames, align channels bits pipe -> out
   guard size <= 0x1fffffffffffffff
   totalBits = size << 3
   guard pipe == 0, size != 0 else reported

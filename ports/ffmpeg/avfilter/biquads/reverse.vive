@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
-private fn reverse_sample(src:bytes, dst:mutbytes, from to width:word)
+private fn reverse_sample src:bytes dst:mutbytes from to width:word
   if width == 2
     bits = src.u16le[from]
     dst.u16le[to] = bits
@@ -16,7 +16,7 @@ arithmetic wrapping
 
 # Reverse complete samples between distinct AVFrame planes. Source and
 # destination offsets count samples and every extent is proved before writing.
-fn biquad_reverse(src:bytes, edit dst:mutbytes, width input output count:word)
+fn biquad_reverse src:bytes edit dst:mutbytes width input output count:word
   if width == 2
     shift = 1
     goto range

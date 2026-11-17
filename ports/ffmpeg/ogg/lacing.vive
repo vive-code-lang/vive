@@ -6,7 +6,7 @@ places: word
 # including the zero lace after a packet with length divisible by 255.
 namespace ogg
 
-fn lace_table(laces:bytes) -> size last
+fn lace_table laces:bytes -> size last
   n = laces.len
   guard n <= 255
   i = terminator = total = 0
@@ -22,7 +22,7 @@ fn lace_table(laces:bytes) -> size last
 
 # Return the first packet piece at index, including all remaining laces
 # when the packet continues onto another page. At the end there is no piece.
-fn lace_span(laces:bytes, index) -> next size complete
+fn lace_span laces:bytes index -> next size complete
   n = laces.len
   guard n <= 255, index <= n
   i, total = index, 0

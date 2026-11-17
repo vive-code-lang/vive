@@ -6,7 +6,7 @@ arithmetic wrapping
 
 # A unit is one packed RGB/ARGB pixel, or four GRAY8 samples. The scratch
 # entry has a 32-bit suffix cost and a two-byte (wire opcode, run length) pair.
-private fn qtre_layout(width height depth) -> groups unit work bound
+private fn qtre_layout width height depth -> groups unit work bound
   static for field in [width, height]
     guard field in 1..0x80000000
   g = width
@@ -35,21 +35,21 @@ private fn qtre_layout(width height depth) -> groups unit work bound
   guard limit <= 0x7fffffff
   return g, u, scratch, limit
 
-fn qtrle_encode_sizes(width height depth) -> work bound
+fn qtrle_encode_sizes width height depth -> work bound
   let groups unit
   groups, unit, work, bound = qtre_layout(width, height, depth)?
 
 namespace qtre
 
-private fn plane(src, height row pitch flipped)
+private fn plane src height row pitch flipped
   guard flipped <= 1, row <= pitch, pitch <= 0x80000000
   extent = (height - 1) * pitch + row
   guard extent <= src.len
 
-private fn offset(y height pitch flipped) -> at
+private fn offset y height pitch flipped -> at
   return (if flipped == 0 then y * pitch else (height - y - 1) * pitch)
 
-private fn equal(src prev, a b count) -> equal
+private fn equal src prev a b count -> equal
   left, cur, old = count, a, b
   while left >= 8
     x = src.u64le[cur]
@@ -69,12 +69,12 @@ private fn equal(src prev, a b count) -> equal
   different:
   equal = 0
 
-private fn matching_row(src prev, row y height pitch flipped oldPitch oldFlip) -> equal
+private fn matching_row src prev row y height pitch flipped oldPitch oldFlip -> equal
   offset .. a ?
   offset .. oldPitch oldFlip b ?
   equal = equal(src, prev, a, b, row)?
 
-private fn pixel(src, at unit) -> value
+private fn pixel src at unit -> value
   if unit == 2 return Word(src.u16be[at])
   if unit == 3 return Word(src.u24be[at])
   return Word(src.u32be[at])
@@ -82,7 +82,7 @@ private fn pixel(src, at unit) -> value
 # Work right to left, just as the wire format charges for commands. A leading
 # skip uses one byte. Interior skips use two. On a cost tie a skip beats a
 # repeat, and a newly found literal suffix beats an equally cheap older one.
-private fn plan(src prev, work:mutbytes, base previous width unit key)
+private fn plan src prev, work:mutbytes base previous width unit key
   let here other
   i = width
   work.u32le[i * 8] = 0
@@ -164,7 +164,7 @@ private fn plan(src prev, work:mutbytes, base previous width unit key)
 
 arithmetic checked
 
-private fn emit(src work:bytes, dst:mutbytes, base width unit depth, edit pos) -> out
+private fn emit src work:bytes dst:mutbytes base width unit depth edit pos -> out
   i = 0
   choice = work.u16be[4]
   if choice < 256
@@ -216,7 +216,7 @@ arithmetic wrapping
 # publishes it or replaces the previous AVFrame reference.
 namespace
 
-fn qtrle_encode(src prev, edit work dst:mutbytes, width height pitch flipped oldPitch oldFlip depth ordinal gop) -> size key
+fn qtrle_encode src prev edit work dst:mutbytes width height pitch flipped oldPitch oldFlip depth ordinal gop -> size key
   let groups unit scratch bound a
   groups, unit, scratch, bound = qtre_layout(width, height, depth)?
   guard scratch <= work.len

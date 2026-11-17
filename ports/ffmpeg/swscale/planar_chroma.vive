@@ -11,7 +11,7 @@ places: word
 
 # A 256th-of-sample source position includes a half sample from the ideal edge.
 # FFmpeg defaults an unspecified location to centered in both dimensions.
-fn sws_chroma_position(location sub horizontal) -> position
+fn sws_chroma_position location sub horizontal -> position
   guard sub == 0 else axes
   centered:
   return 128
@@ -29,7 +29,7 @@ arithmetic wrapping
 
 # Keep U and V together in one word, with the signed 15-bit intermediate
 # used by stock's horizontal pass. Zero border taps need no source access.
-private fn chroma_horizontal(u v:bytes, edit mid plan:owner, ch dw u0 v0 us vs pitch taps)
+private fn chroma_horizontal u v:bytes edit mid plan:owner ch dw u0 v0 us vs pitch taps
   y = idx = 0
   while y < ch
     ru = y * us
@@ -67,7 +67,7 @@ private fn chroma_horizontal(u v:bytes, edit mid plan:owner, ch dw u0 v0 us vs p
 
 arithmetic checked
 
-private fn chroma_vertical(yplane:bytes, edit dst:mutbytes, edit mid plan:owner, edit layout kind, width height cw y0 d0 ys ds pitch, edit taps, bpp, edit cy rv bu gu gv off)
+private fn chroma_vertical yplane:bytes edit dst:mutbytes edit mid plan:owner edit layout kind, width height cw y0 d0 ys ds pitch edit taps, bpp edit cy rv bu gu gv off
   let rgb
   y = 0
   while y < height
@@ -143,7 +143,7 @@ arithmetic wrapping
 # its physical source phase, including a shifted axis with equal dimensions.
 namespace sws
 
-fn chroma_rgb(edit y u v:bytes, edit dst:mutbytes, edit layout matrix range location sub w h cw ch y0 u0 v0 d0 ys us vs ds bpp)
+fn chroma_rgb edit y u v:bytes edit dst:mutbytes edit layout matrix range location sub w h cw ch y0 u0 v0 d0 ys us vs ds bpp
   let xp, yp, xs, vstep, px, nx, py, ny, cy, rv, bu, gu, gv, off, xplan:owner, yplan:owner, mid:owner
   n = w & 1
   select.eq dw n 0 cw w

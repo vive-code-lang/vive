@@ -24,15 +24,14 @@ arithmetic wrapping
 # Nodes 3..10 choose values 2, 3, 4, or one of six extended categories.
 namespace vp8
 
-private fn magnitude(src cfg:bytes, edit state, node) -> value
+private fn magnitude src cfg:bytes edit state, node -> value
   p = cfg[node + 3]
   bit = bit(src, edit state, p)?
   if bit == 0
     p = cfg[node + 4]
     drop(bit)
     bit = bit(src, edit state, p)?
-    if bit == 0
-      return 2
+    if bit == 0 return 2
     p = cfg[node + 5]
     drop(bit)
     bit = bit(src, edit state, p)?
@@ -64,7 +63,7 @@ private fn magnitude(src cfg:bytes, edit state, node) -> value
   until at >= end
   value = vp8_category_base[cat] + acc
 
-private fn coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type context first quant) -> nz
+private fn coeff_block src cfg:bytes coeff:mutbytes edit state, type context first quant -> nz
   n, ctx = first, context
   typebase = type * 264 + 128
   nonzero, test_eob = 0, 1
@@ -119,7 +118,7 @@ arithmetic checked
 
 # Nine top/left context slots: four Y, two U, two V, and a second-order DC
 # slot. An I4 macroblock deliberately preserves its unused Y2 context.
-fn residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start mx cols) -> next inner
+fn residual src cfg mb:bytes context:mutbytes edit coeff:mutbytes start mx cols -> next inner
   let q nz
   at = 0
   repeat

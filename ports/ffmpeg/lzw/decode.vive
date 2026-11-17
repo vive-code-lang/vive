@@ -33,7 +33,7 @@ fn decode_init(edit state, minimum mode)
 
 # The low bytes of a chunk are its string in forward order. Two writes can
 # overlap within a short string. Neither extends beyond the string.
-private fn write_chunk(dst, at data count)
+private fn write_chunk dst at data count
   if count == 8
     dst.u64le[at] = data
     return
@@ -57,7 +57,7 @@ private fn write_chunk(dst, at data count)
 # gives the complete length, first byte, and the preceding full chunk. A word
 # that fits the row writes directly to the caller, walking backward by eight.
 # Only a word split across caller buffers needs the reverse stack.
-private fn decode_rows(edit state, table stack:mutbytes, src, edit dst) -> produced
+private fn decode_rows edit state, table stack:mutbytes src edit dst -> produced
   bytes.read finished state LzwRead.finished ?
   capacity = dst.len
   output = 0
@@ -217,7 +217,7 @@ private fn decode_rows(edit state, table stack:mutbytes, src, edit dst) -> produ
   done:
   produced = output
 
-fn decode_tail(edit state, src) -> consumed
+fn decode_tail edit state, src -> consumed
   static for field in [pos, block, mode]
     bytes.read field state LzwRead.field ?
   n = src.len
@@ -239,5 +239,5 @@ fn decode_tail(edit state, src) -> consumed
 
 # Keep the persisted control fields, 4,096 dictionary entries and reverse
 # stack in one owner. The checker verifies their three fixed, disjoint views.
-fn decode(edit state, src, edit dst) -> produced
+fn decode edit state, src edit dst -> produced
   decode_rows state[0,24] state[32,49152] state[49184,4096] .. ?

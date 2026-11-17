@@ -10,7 +10,7 @@ places data:slice<T>
 # The caller owns its comparison state. The empty slice is already finished.
 namespace slice
 
-fn binary_search_by<T>(edit data) -> scan
+fn binary_search_by<T> edit data -> scan
   base = 0
   size = data.len
   found = 0
@@ -18,7 +18,7 @@ fn binary_search_by<T>(edit data) -> scan
 
 # Each successful probe returns the original resident. Its pending decision
 # belongs to this same slice, including when the last comparison repeats a slot.
-fn search_probe<T>(edit data, take scan) -> pending, item:ref<T>@data ! scan
+fn search_probe<T> edit data take scan -> pending, item:ref<T>@data ! scan
   with move scan as base size ..
     guard size != 0
     half = size >> 1
@@ -30,7 +30,7 @@ fn search_probe<T>(edit data, take scan) -> pending, item:ref<T>@data ! scan
 
 # The ordering uses the same less/equal/greater words as ref.cmp. An invalid
 # word leaves the pending decision available for correction.
-fn search_answer<T>(data, take pending, order) -> scan ! pending
+fn search_answer<T> data take pending, order -> scan ! pending
   guard order <= 2
   unpack pending ..
   if remaining != 0
@@ -43,17 +43,16 @@ fn search_answer<T>(data, take pending, order) -> scan ! pending
   ready:
   pack scan ..
 
-fn search_key_answer<T,K>(edit data, take pending, edit projected target:ref<K>) -> scan ! pending
+fn search_key_answer<T,K> edit data take pending edit projected target:ref<K> -> scan ! pending
   let order
   ref.cmp order projected target
   search_answer .. ?
 
-fn partition_answer<T>(edit data, take pending, before) -> scan ! pending
+fn partition_answer<T> edit data take pending, before -> scan ! pending
   select.eq order before 0 2 0
   search_answer .. ?
 
 # A miss returns its insertion position. A hit returns a matching position.
-fn search_result<T>(data, take scan) -> pos found ! scan
+fn search_result<T> data take scan -> pos found ! scan
   with move scan as pos ..
-    if remaining != 0
-      fail
+    if remaining != 0 fail

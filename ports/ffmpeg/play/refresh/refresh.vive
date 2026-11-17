@@ -10,7 +10,7 @@ private fn refresh_finite(bits)
 # State 0 waits, 1 advances, and 2 advances and rebases a lagging timer.
 namespace play
 
-fn refresh_schedule(timer delay now remaining) -> next_timer next_remaining state
+fn refresh_schedule timer delay now remaining -> next_timer next_remaining state
   let base step time deadline difference:f64, due elapsed
   static for item in [timer, delay, now]
     refresh_finite(item)?
@@ -45,7 +45,7 @@ fn refresh_schedule(timer delay now remaining) -> next_timer next_remaining stat
 
 # A single step always presents. A negative framedrop policy permits a late
 # discard only when video is following another master.
-fn refresh_drop(step policy video_master now timer duration) -> drop
+fn refresh_drop step policy video_master now timer duration -> drop
   let base span deadline:f64, expiry
   guard step == 0, policy != 0 else keep
   if policy >= 0x8000000000000000

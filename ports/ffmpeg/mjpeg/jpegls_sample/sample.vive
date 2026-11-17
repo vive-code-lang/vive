@@ -4,21 +4,21 @@
 # the line-interleaved decoder. The checked row owns all image accesses.
 places: word
 
-extern c entropy_bits(job width) -> value = ff_vive_jls_bits
-extern c regular_error(job context) -> bias errval = ff_vive_jls_regular
-extern c interruption_error(job exponent) -> errval = ff_vive_jls_interrupt
+extern c entropy_bits job width -> value = ff_vive_jls_bits
+extern c regular_error job context -> bias errval = ff_vive_jls_regular
+extern c interruption_error job exponent -> errval = ff_vive_jls_interrupt
 
 arithmetic wrapping
 
 namespace jls
 
-fn sample_layout(channels bits width stride) -> size
+fn sample_layout channels bits width stride -> size
   guard channels == 3, 2 <= bits, bits <= 8, 0 < width, width <= 0x5555555555555555
   n = width * 3
   guard n <= stride
   size = n
 
-private fn gradient(a b near t1 t2 t3) -> value
+private fn gradient a b near t1 t2 t3 -> value
   if a < b
     distance = b - a
     negative = 1
@@ -33,7 +33,7 @@ private fn gradient(a b near t1 t2 t3) -> value
     return (if !negative then level else 0 - level)
   value = 0
 
-private fn color_context(left above diagonal right shift near t1 t2 t3) -> ctx pred
+private fn color_context left above diagonal right shift near t1 t2 t3 -> ctx pred
   let q0 q1 q2
   a = left >> shift & 255
   b = above >> shift & 255
@@ -56,12 +56,12 @@ private fn color_context(left above diagonal right shift near t1 t2 t3) -> ctx p
   pred = a + b - c
 
 
-private fn clip(value maxval) -> out
+private fn clip value maxval -> out
   if value >= 0x8000000000000000 return 0
   if value > maxval return maxval
   return value
 
-private fn reconstruct(pred error near maxval span) -> out
+private fn reconstruct pred error near maxval span -> out
   value = pred + error
   if value + near >= 0x8000000000000000
     value += span
@@ -74,7 +74,7 @@ private fn reconstruct(pred error near maxval span) -> out
   clip:
   clip .. ?
 
-private fn regular_sample(job ctx pred near maxval span) -> out
+private fn regular_sample job ctx pred near maxval span -> out
   if ctx < 0x8000000000000000
     q, sign = ctx, 0
     goto read
@@ -94,16 +94,14 @@ private fn regular_sample(job ctx pred near maxval span) -> out
 
 arithmetic checked
 
-private fn run_exponent(index) -> exponent
-  if index < 16
-    return index >> 2
-  if index < 24
-    return ((index - 16) >> 1) + 4
+private fn run_exponent index -> exponent
+  if index < 16 return index >> 2
+  if index < 24 return ((index - 16) >> 1) + 4
   return index - 16
 
 arithmetic wrapping
 
-private fn run_length(job room, edit index) -> count
+private fn run_length job room edit index -> count
   let exponent bit tail
   done = 0
   symbol:
@@ -127,7 +125,7 @@ private fn run_length(job room, edit index) -> count
   finish:
   count = done
 
-private fn interrupt_sample(job left above shift exponent near maxval span) -> out
+private fn interrupt_sample job left above shift exponent near maxval span -> out
   a = left >> shift & 255
   b = above >> shift & 255
   interruption_error .. decoded ?
@@ -136,7 +134,7 @@ private fn interrupt_sample(job left above shift exponent near maxval span) -> o
 
 # In sample interleave all three gradients must be zero before entering a
 # run. Its interruption always uses run context zero, once per component.
-fn sample_line(last:bytes, dst:mutbytes, job edge near t1 t2 t3 maxval span prior_index) -> next_index
+fn sample_line last:bytes dst:mutbytes job edge near t1 t2 t3 maxval span prior_index -> next_index
   let q0 q1 q2 p0 p1 p2 x y z exponent
   n = dst.len
   index, at = prior_index, 0

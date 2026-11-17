@@ -2,7 +2,7 @@ arithmetic wrapping
 
 # Match unsigned-varint 0.8's read_u64: a nonzero terminating tenth byte is
 # shifted at bit 63 with u64 arithmetic. A continued tenth byte refuses.
-private fn read_varint(input:bytes, edit pos value reason:word)
+private fn read_varint input:bytes edit pos value reason:word
   size = input.len
   reason = shift = value = 0
   next:
@@ -22,7 +22,7 @@ private fn read_varint(input:bytes, edit pos value reason:word)
   done:
 
 # Return a borrowed digest range inside the first complete CID.
-fn decode(input:bytes) -> status version codec hash offset length consumed:word
+fn decode input:bytes -> status version codec hash offset length consumed:word
   why = size = h = c = v = pos = 0
   read_varint(input, edit pos, edit v, edit why)?
   guard why == 0 else failed

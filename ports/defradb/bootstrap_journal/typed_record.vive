@@ -1,7 +1,7 @@
 places: word
 
 # Reflected IEEE CRC-32 over the complete supplied byte slice.
-fn crc32(data:bytes) -> value
+fn crc32 data:bytes -> value
   length = data.len
   crc, pos = 0xffffffff, 0
   while pos < length
@@ -19,7 +19,7 @@ fn crc32(data:bytes) -> value
 
 # V2 stores the position, the complete V1 payload, then its big-endian checksum.
 # Status 1 means a misplaced record. Status 2 means its checksum does not match.
-fn typed_record(edit data:mutbytes, position writing) -> status
+fn typed_record edit data:mutbytes position writing -> status
   guard data.len == 262, position <= 65535
   if writing != 0
     data.u16be[0] = position

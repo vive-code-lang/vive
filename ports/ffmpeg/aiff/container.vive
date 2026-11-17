@@ -13,7 +13,7 @@ places: word
 
 namespace aiff
 
-fn pcm(codec channels) -> bits align tag
+fn pcm codec channels -> bits align tag
   let t
   guard 1 <= channels, channels <= 8, 1 <= codec
   i = codec -% 1
@@ -28,7 +28,7 @@ places src:bytes
 
 arithmetic wrapping
 
-fn form(src) -> kind left
+fn form src -> kind left
   bytes.read magic src AiffForm.id ?
   guard magic == 0x464f524d
   bytes.read size src AiffForm.size ?
@@ -43,7 +43,7 @@ fn form(src) -> kind left
   left = size - 4
 
 # One declared chunk, including its mandatory even-byte alignment, fits FORM.
-fn chunk(src, left) -> action size pad next
+fn chunk src left -> action size pad next
   read src[0] u32be(id, n)
   padding = n & 1
   span = n + padding + 8
@@ -79,12 +79,11 @@ fn chunk(src, left) -> action size pad next
 
 # Round the 80-bit rate like FFmpeg. Its unsigned rounding addition wraps to
 # a zero rate at the top of the significand range, which it refuses.
-private fn rate(src) -> rate
+private fn rate src -> rate
   read src[8] u16be(exponent) u64be(mantissa)
   guard 16383 <= exponent, exponent <= 16413, 0x8000000000000000 <= mantissa
   shift = 16446 - exponent
-  value = 1
-  mantissa += value << shift - 1
+  mantissa += 1 << shift - 1
   value = mantissa >> shift
   guard 1 <= value, value <= 0x7fffffff
   rate = value
@@ -93,7 +92,7 @@ arithmetic checked
 
 # The first 22 bytes of COMM suffice; its optional compression-name string
 # belongs to the enclosing chunk. For NONE/twos FFmpeg rounds up to a PCM width.
-fn comm(src, kind size) -> codec channels rate frames tag
+fn comm src kind size -> codec channels rate frames tag
   let rounded align default_tag
   read src[0] u16be(ch) u32be(n) u16be(depth)
   hz = rate(src)?
@@ -136,7 +135,7 @@ fn comm(src, kind size) -> codec channels rate frames tag
 
 arithmetic wrapping
 
-fn sound(src, size) -> skip length
+fn sound src size -> skip length
   read src[0] u32be(offset, block)
   guard 8 <= size
   available = size - 8
@@ -145,12 +144,12 @@ fn sound(src, size) -> skip length
   length = available - offset
 
 # PTS/DTS and duration come from immutable PCM byte positions, in 1/rate.
-fn extent(bytes align frames) -> duration
+fn extent bytes align frames -> duration
   divmod count tail bytes align ?
   guard tail == 0, count == frames
   duration = count
 
-fn packet(extent offset align) -> bytes pts duration
+fn packet extent offset align -> bytes pts duration
   guard offset < extent
   divmod sample tail offset align ?
   guard tail == 0
@@ -164,10 +163,9 @@ fn packet(extent offset align) -> bytes pts duration
   bytes = count * align
   pts, duration = sample, count
 
-fn version(src) -> version
+fn version src -> version
   computed = Word(src.u32be[0])
-  if computed != 0xa2805140
-    fail
+  if computed != 0xa2805140 fail
   return computed
 
 # FFmpeg's native layouts for three through eight raw input channels.
@@ -178,7 +176,7 @@ table aiff_layout_mask u32
   0 0 0 0 0x70f 0
 end
 
-fn channel(src) -> channels
+fn channel src -> channels
   let code bits
   read src[0] u32be(tag, mask, descriptions)
   guard descriptions == 0

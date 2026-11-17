@@ -8,7 +8,7 @@ places: word
 
 # C's signed quotient rounds towards zero. A word retains the magnitude of
 # INT64_MIN without invoking a signed negation in the native adapter.
-private fn rat_divmod(a b) -> q r
+private fn rat_divmod a b -> q r
   sar am a 63 64
   sar bm b 63 64
   n = (a ^ am) -% am
@@ -21,7 +21,7 @@ private fn rat_divmod(a b) -> q r
   r -%= am
 
 # FFmpeg's zero-operand cases return the other signed operand unchanged.
-private fn rat_gcd(a b) -> g
+private fn rat_gcd a b -> g
   if a != 0
     if b != 0
       sar sign a 63 64
@@ -35,7 +35,7 @@ private fn rat_gcd(a b) -> g
 
 # Build continued-fraction convergents until either term reaches the limit.
 # The previous convergent wins an exact tie with the bounded final candidate.
-fn av_reduce(num den max) -> rn rd exact
+fn av_reduce num den max -> rn rd exact
   let quo residue
   limitKey = max ^ 9223372036854775808
   s = (num ^ den) >> 63
@@ -102,7 +102,7 @@ fn av_reduce(num den max) -> rn rd exact
   if s != 0
     rn = 0 -% rn
 
-fn av_gcd_q(an ad bn bd max defN defD) -> n d
+fn av_gcd_q an ad bn bd max defN defD -> n d
   let q rem
   g = rat_gcd(ad, bd)?
   guard g != 0 else fallback

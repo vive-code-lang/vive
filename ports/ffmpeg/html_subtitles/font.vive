@@ -3,11 +3,11 @@ import ../subtitles/scan.vive
 
 places: word
 
-extern c scan_state(status) = ff_vive_html_scan_state
+extern c scan_state status = ff_vive_html_scan_state
 
 # Return the next font attribute and its bounded value. FFmpeg owns the shared
 # color-name table and the output buffer.
-fn html_attr(text:bytes, max) -> next kind offset width number
+fn html_attr text:bytes max -> next kind offset width number
   n = text.len
   guard 0 < n
   scan = value = count = start = code = p = 0
@@ -85,7 +85,7 @@ fn html_attr(text:bytes, max) -> next kind offset width number
   return scan, code, start, count, value
 
 # Closing a nested font restores only fields that changed since it opened.
-fn html_restore(face last:bytes, size prior_size color prior_color) -> action
+fn html_restore face last:bytes size prior_size color prior_color -> action
   flags = 0
   guard size != 0 else colors
   if prior_size == 0

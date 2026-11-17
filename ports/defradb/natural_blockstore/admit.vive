@@ -14,7 +14,7 @@ private fn same_bytes(a b:bytes)
 places cmd layout past row:bytes
 places work:mutbytes
 
-private fn match_body(row, slot, expected:bytes)
+private fn match_body row slot, expected:bytes
   let cid start size
   cid, start, size = block_slot(row, slot)?
   invoke same_bytes row[start,size] expected ?
@@ -23,7 +23,7 @@ arithmetic wrapping
 
 # Every claimed CID must digest the complete submitted body. The checked edge
 # decoder rejects malformed or trailing CBOR, including malformed later links.
-private fn check_block(row, slot, edit work)
+private fn check_block row slot edit work
   let cid start n
   cid, start, n = block_slot(row, slot)?
   select.eq cap slot 2 384 320
@@ -39,7 +39,7 @@ private fn check_block(row, slot, edit work)
 
 # Rebuild the old complete generation from the last write to each slot.
 # Its 30-byte header is the native producer's existing generation_at layout.
-private fn prior_generation(past, count, doc:bytes, edit old:mutbytes)
+private fn prior_generation past count, doc:bytes edit old:mutbytes
   let base start width height copied
   slot, pos = 0, 30
   repeat
@@ -52,7 +52,7 @@ private fn prior_generation(past, count, doc:bytes, edit old:mutbytes)
     slot += 1
   until slot >= 3
 
-private fn matches_create(layout cmd row, edit work)
+private fn matches_create layout cmd row edit work
   let first a b p reason
   invoke natural_genesis layout cmd work first a b p reason else invalid
   other = first ^ 1
@@ -64,7 +64,7 @@ private fn matches_create(layout cmd row, edit work)
   invalid:
   fail
 
-private fn match_changed_field(row, slot, old new:bytes)
+private fn match_changed_field row slot, old new:bytes
   let prev pos n height start width
   prev, pos, n = generation_at(old, slot)?
   height, start, width = generation_at(new, slot)?
@@ -73,7 +73,7 @@ private fn match_changed_field(row, slot, old new:bytes)
     return
   match_body .. new[start,width] ?
 
-private fn matches_patch(layout cmd row old:bytes, edit work image command:mutbytes)
+private fn matches_patch layout cmd row old:bytes edit work image command:mutbytes
   let copied reason h pos size, generation:PackedBytes
   n = cmd.len
   guard 43 <= n
@@ -107,7 +107,7 @@ private fn matches_patch(layout cmd row old:bytes, edit work image command:mutby
   invalid:
   fail
 
-private fn matches_delete(layout cmd row old:bytes, edit work)
+private fn matches_delete layout cmd row old:bytes edit work
   let h pos width size
   guard cmd.len == 42
   invoke same_bytes(cmd[2,40], row[258,40]) ?
@@ -119,7 +119,7 @@ private fn matches_delete(layout cmd row old:bytes, edit work)
 
 # An absent dependency must not be hidden by another submitted field. The
 # subsequent canonical reconstruction binds every dependency to its own role.
-private fn known_edges(past, count, row, slot, edit work)
+private fn known_edges past count row slot edit work
   let c start n total pos width same size begin cid
   c, start, n = block_slot(row, slot)?
   guard n != 0 else done
@@ -147,7 +147,7 @@ private fn known_edges(past, count, row, slot, edit work)
 
 # 0 append, 1 exact retry, 2 invalid batch, 3 bad block, 4 missing predecessor,
 # 5 conflicting head/binding, 6 capacity. Only append can publish a new row.
-fn store_admit(past, count, edit row scratch:mutbytes, replay) -> decision position
+fn store_admit past count edit row scratch:mutbytes replay -> decision position
   let repeat binding last_bind pn last_pn base at width height same known known_width
   guard 3855 <= scratch.len, count <= 4096
   ticket = count

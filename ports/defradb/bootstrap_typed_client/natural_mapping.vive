@@ -52,7 +52,7 @@ private fn name(name:bytes)
 places layout:bytes
 
 # Layout is COUNT VERSION59 (TAG NAME_WIDTH NAME)*, indexed in declaration order.
-fn mapping_field(layout, slot) -> tag start width
+fn mapping_field layout slot -> tag start width
   guard slot < layout[0]
   at = 60
   if slot != 0
@@ -66,7 +66,7 @@ fn mapping_field(layout, slot) -> tag start width
   guard end <= layout.len
   return t, pos, len
 
-private fn mapping_item(layout, slot) -> at width
+private fn mapping_item layout slot -> at width
   let tag pos len
   tag, pos, len = mapping_field(layout, slot)?
   guard 1 <= tag, tag <= 3
@@ -91,7 +91,7 @@ fn mapping_valid(layout)
   guard end == n
 
 # Decode one mapped public field without allocating an owned row.
-fn scalar(edit layout, edit slot, edit frame:bytes, edit offset, size) -> kind bits name_at name_size ! reason:word
+fn scalar edit layout edit slot edit frame:bytes edit offset, size -> kind bits name_at name_size ! reason:word
   mapping_field .. declared pos len else outside
   guard size <= 65 else wide
   on fail goto malformed

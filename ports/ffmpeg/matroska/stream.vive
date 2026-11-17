@@ -9,7 +9,7 @@ places: word
 # drain body (4), read time (5), borrow SimpleBlock (6), borrow BlockGroup (7).
 namespace mkv
 
-fn stream_plan(edit phase, pos, edit segmentEnd clusterEnd stamp, tag width size unknown) -> op nextPhase nextSegment nextCluster nextStamp
+fn stream_plan edit phase, pos edit segmentEnd clusterEnd stamp, tag width size unknown -> op nextPhase nextSegment nextCluster nextStamp
   guard pos <= 0x7fffffffffffffff
   guard width <= 0x7fffffffffffffff -% pos
   data = pos +% width
@@ -68,7 +68,7 @@ fn stream_plan(edit phase, pos, edit segmentEnd clusterEnd stamp, tag width size
   invalid:
   fail
 
-fn stream_time(src:bytes) -> value
+fn stream_time src:bytes -> value
   n = src.len
   stamp = 0
   invoke ebml_uint src 0 n stamp ?
@@ -76,7 +76,7 @@ fn stream_time(src:bytes) -> value
   value = stamp
 
 # An exact EOF, after complete initialized metadata and fully closed parents.
-fn stream_end(phase pos segmentEnd clusterEnd stamp) -> complete
+fn stream_end phase pos segmentEnd clusterEnd stamp -> complete
   guard 2 <= phase, phase <= 3
   if segmentEnd != 0xffffffffffffffff
     guard pos == segmentEnd

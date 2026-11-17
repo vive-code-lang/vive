@@ -3,7 +3,7 @@ import byte_io.vive
 map byte_copy_bulk u8 u8 word_identity
 
 # Copy into the destination prefix. A short destination keeps every byte.
-fn byte_copy(src:bytes, edit dst:mutbytes) -> count:word
+fn byte_copy src:bytes edit dst:mutbytes -> count:word
   size = src.len
   if size != 8
     guard size == 4 -> half, bulk
@@ -18,5 +18,5 @@ fn byte_copy(src:bytes, edit dst:mutbytes) -> count:word
   invoke byte_copy_bulk src dst count ?
 
 # Copy the same prefix when the caller only needs success or refusal.
-fn byte_copy_into(src:bytes, edit dst:mutbytes)
+fn byte_copy_into src:bytes edit dst:mutbytes
   copied = byte_copy(src, edit dst)?

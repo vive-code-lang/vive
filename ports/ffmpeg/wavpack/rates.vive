@@ -12,7 +12,7 @@ fn wv_standard_rate(edit rate)
 
 # The file demuxer reads the leading three bytes. The codec requires this
 # metadata record to contain exactly one unsigned 24-bit sample rate.
-fn wv_custom_rate(data:bytes, exact) -> hz
+fn wv_custom_rate data:bytes exact -> hz
   size = data.len
   guard 3 <= size
   if exact

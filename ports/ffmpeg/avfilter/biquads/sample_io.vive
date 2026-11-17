@@ -8,11 +8,11 @@ fragment RequireCoefficients()
 
 places: word
 
-fn read_u64_order(src:bytes, offset big) -> value
+fn read_u64_order src:bytes offset big -> value
   if !big return Word(src.u64le[offset])
   return Word(src.u64be[offset])
 
-fn write_u64_order(dst:mutbytes, offset big value)
+fn write_u64_order dst:mutbytes offset big value
   if !big
     dst.u64le[offset] = value
     return

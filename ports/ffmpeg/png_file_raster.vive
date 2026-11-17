@@ -11,7 +11,7 @@ places: word
 
 namespace png_file
 
-private fn pass(w h pass) -> x y dx dy cols rows
+private fn pass w h pass -> x y dx dy cols rows
   grid = pass
   invoke png_file_grid grid ?
   x = grid >> 12
@@ -27,12 +27,12 @@ private fn pass(w h pass) -> x y dx dy cols rows
 
 # Each pass row is packed and padded separately, including a partial byte
 # at its right edge. Empty passes contribute no bytes.
-fn row_bytes(cols bits) -> n
+fn row_bytes cols bits -> n
   return (cols *% bits +% 7) >> 3
 
 arithmetic wrapping
 
-private fn pass_size(w h bits pass, edit size)
+private fn pass_size w h bits pass edit size
   let x y dx dy cols rows
   x, y, dx, dy, cols, rows = pass(w, h, pass)?
   if cols != 0
@@ -41,7 +41,7 @@ private fn pass_size(w h bits pass, edit size)
     n *= rows
     size += n
 
-fn extent(w h bits interlace) -> filtered
+fn extent w h bits interlace -> filtered
   guard 0 < w, 0 < h
   static for field in [w, h]
     guard field <= 0x4000000
@@ -54,7 +54,7 @@ fn extent(w h bits interlace) -> filtered
   until pass > last
   filtered = size
 
-private fn scatter(row:bytes, out:mutbytes, pal trans:bytes, cols layout bits key, edit at, stride)
+private fn scatter row:bytes out:mutbytes pal trans:bytes cols layout bits key edit at, stride
   remaining, bit = cols, 0
   repeat
     pixel = pixel(row, pal, trans, bit, layout, key)?
@@ -67,7 +67,7 @@ private fn scatter(row:bytes, out:mutbytes, pal trans:bytes, cols layout bits ke
 
 arithmetic checked
 
-private fn render_pass(filtered:bytes, edit row out:mutbytes, pal trans:bytes, w h layout bits key pass, edit pos)
+private fn render_pass filtered:bytes edit row out:mutbytes pal trans:bytes w h layout bits key pass edit pos
   let x dx dy cols count
   x, y, dx, dy, cols, rows = pass(w, h, pass)?
   guard cols != 0, rows != 0 else done
@@ -94,12 +94,11 @@ arithmetic wrapping
 
 # A zero offset denotes an absent optional chunk. Otherwise the checked
 # plan supplies its payload offset in the same immutable file.
-private fn chunk_size(src:bytes, data) -> size
-  if data != 0
-    return src.u32be[data - 8]
+private fn chunk_size src:bytes data -> size
+  if data != 0 return src.u32be[data - 8]
   size = 0
 
-fn render(src filtered:bytes, edit row out:mutbytes, w h layout interlace pal trns ffmpeg) -> written
+fn render src filtered:bytes edit row out:mutbytes w h layout interlace pal trns ffmpeg -> written
   bits = bits(layout)?
   size = extent(w, h, bits, interlace)?
   guard filtered.len == size

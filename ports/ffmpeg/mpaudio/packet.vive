@@ -9,16 +9,13 @@ arithmetic wrapping
 # extent counts bytes from the current boundary, including the header.
 namespace mpa
 
-fn prefix(src:bytes, edit info:mutbytes) -> kind extent
+fn prefix src:bytes edit info:mutbytes -> kind extent
   n = src.len
-  if n < 3
-    return 0, 3
+  if n < 3 return 0, 3
   marker = src.u24be[0]
   if marker != 0x494433
-    if marker == 0x544147
-      return 3, 128
-    if n < 4
-      return 0, 4
+    if marker == 0x544147 return 3, 128
+    if n < 4 return 0, 4
     # A free-format header has no physical packet size. Do not guess a boundary
     # from sync-looking payload bytes; FFmpeg's ordinary MP3 decoder refuses it.
     code = src[2]
@@ -26,8 +23,7 @@ fn prefix(src:bytes, edit info:mutbytes) -> kind extent
     guard 0 < code
     frame = header(src, info)?
     return 1, frame
-  if n < 10
-    return 0, 10
+  if n < 10 return 0, 10
   major = src[3]
   guard 2 <= major, major <= 4
   guard src[4] < 255
@@ -52,7 +48,7 @@ fn prefix(src:bytes, edit info:mutbytes) -> kind extent
   extent = size
 
 # Compare a v2.4 footer to the first tag header (marker is reversed).
-fn footer(head foot:bytes) -> length
+fn footer head foot:bytes -> length
   guard foot.u24be[0] == 0x334449
   guard foot[3] == 4
   fields = head.u24be[3]

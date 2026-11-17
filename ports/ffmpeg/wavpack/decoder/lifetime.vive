@@ -9,35 +9,35 @@ resource WvBlockContext native:word
 
 places: word
 
-extern c take_ref(ctx slot) -> value = ff_vive_wv_take_ref
-extern c store_ref(ctx slot value) = ff_vive_wv_store_ref
-extern c peek_ref(ctx slot) -> value = ff_vive_wv_peek_ref
-extern c ref(value) -> copy = ff_vive_wv_ref
-extern c unref(value) = ff_vive_wv_unref_object
-extern c set_channels(ctx channels) = ff_vive_wv_dsd_count
-extern c new_dsd(size) -> value = ff_vive_wv_new_dsd
-extern c seed_channel(data index seed) = ff_vive_wv_seed_channel
-extern c dsd_table(ctx) = ff_vive_wv_dsd_table
-extern c get_epoch(ctx) -> value = ff_vive_wv_new_epoch
-extern c finish_thread(ctx) = ff_vive_wv_finish_thread
-extern c open_context(ctx av count) -> first = ff_vive_wv_open_context
-extern c new_pool(ctx) -> value = ff_vive_wv_new_pool
-extern c store_pool(ctx value) = ff_vive_wv_store_pool
-extern c take_pool(ctx) -> value = ff_vive_wv_take_pool
-extern c end_pool(value) = ff_vive_wv_end_pool
-extern c frame_array(ctx count) -> allocated = ff_vive_wv_frame_array
-extern c new_block(ctx) -> value = ff_vive_wv_new_block
-extern c store_block(ctx index count value) = ff_vive_wv_store_block
-extern c take_block(ctx index) -> value = ff_vive_wv_take_block
-extern c free_block(value) = ff_vive_wv_free_block
-extern c end_blocks(ctx) = ff_vive_wv_end_blocks
+extern c take_ref ctx slot -> value = ff_vive_wv_take_ref
+extern c store_ref ctx slot value = ff_vive_wv_store_ref
+extern c peek_ref ctx slot -> value = ff_vive_wv_peek_ref
+extern c ref value -> copy = ff_vive_wv_ref
+extern c unref value = ff_vive_wv_unref_object
+extern c set_channels ctx channels = ff_vive_wv_dsd_count
+extern c new_dsd size -> value = ff_vive_wv_new_dsd
+extern c seed_channel data index seed = ff_vive_wv_seed_channel
+extern c dsd_table ctx = ff_vive_wv_dsd_table
+extern c get_epoch ctx -> value = ff_vive_wv_new_epoch
+extern c finish_thread ctx = ff_vive_wv_finish_thread
+extern c open_context ctx av count -> first = ff_vive_wv_open_context
+extern c new_pool ctx -> value = ff_vive_wv_new_pool
+extern c store_pool ctx value = ff_vive_wv_store_pool
+extern c take_pool ctx -> value = ff_vive_wv_take_pool
+extern c end_pool value = ff_vive_wv_end_pool
+extern c frame_array ctx count -> allocated = ff_vive_wv_frame_array
+extern c new_block ctx -> value = ff_vive_wv_new_block
+extern c store_block ctx index count value = ff_vive_wv_store_block
+extern c take_block ctx index -> value = ff_vive_wv_take_block
+extern c free_block value = ff_vive_wv_free_block
+extern c end_blocks ctx = ff_vive_wv_end_blocks
 
-private fn release_ref(take item:WvReference)
+private fn release_ref take item:WvReference
   unpack item value
   unref .. ?
 
 
-private fn publish_ref(take item:WvReference, ctx slot)
+private fn publish_ref take item:WvReference ctx slot
   unpack item value
   store_ref .. -> done, undo
   undo:
@@ -51,7 +51,7 @@ private fn clear_ref(ctx slot)
   pack owner raw
   invoke release_ref owner ?
 
-private fn initialize_history(take item:WvReference, count) -> item
+private fn initialize_history take item:WvReference count -> item
   unpack item address
   index = 0
   while index < count
@@ -73,7 +73,7 @@ fn wv_flush_state(ctx)
 
 # Slot 0 is DSD history, 1 is the current thread epoch and 2 is its predecessor.
 # A failed reset also leaves every prior slot empty, as does a zero-channel flush.
-fn wv_reset_refs(ctx channels max_channels stride invalid nomem) -> code
+fn wv_reset_refs ctx channels max_channels stride invalid nomem -> code
   let raw, owner:WvReference
   wv_flush_state(ctx)?
   if channels != 0
@@ -116,7 +116,7 @@ fn wv_copy_thread(dst src channels)
 # A fresh pool entry becomes current only after its predecessor is released.
 # Current is then moved into the previous slot. PCM frame threads need only
 # the FFmpeg setup notification.
-fn wv_finish_thread(ctx pool dsd nomem) -> made code
+fn wv_finish_thread ctx pool dsd nomem -> made code
   let raw, epoch previous:WvReference
   state = 0
   if pool != 0
@@ -141,11 +141,11 @@ fn wv_finish_thread(ctx pool dsd nomem) -> made code
   release_ref epoch either
   fail
 
-private fn release_pool(take item:WvProgressPool)
+private fn release_pool take item:WvProgressPool
   unpack item raw
   invoke end_pool raw ?
 
-private fn publish_pool(take item:WvProgressPool, ctx)
+private fn publish_pool take item:WvProgressPool ctx
   unpack item value
   store_pool .. -> done, undo
   undo:
@@ -154,7 +154,7 @@ private fn publish_pool(take item:WvProgressPool, ctx)
   fail
   done:
 
-fn wv_open_pool(ctx av nomem) -> code
+fn wv_open_pool ctx av nomem -> code
   let raw first, pool:WvProgressPool
   open_context .. 0 first ?
   if first
@@ -166,11 +166,11 @@ fn wv_open_pool(ctx av nomem) -> code
   failed:
   code = nomem
 
-private fn release_block(take item:WvBlockContext)
+private fn release_block take item:WvBlockContext
   unpack item raw
   invoke free_block raw ?
 
-private fn publish_block(take item:WvBlockContext, ctx index count)
+private fn publish_block take item:WvBlockContext ctx index count
   unpack item value
   store_block .. -> done, undo
   undo:
@@ -181,7 +181,7 @@ private fn publish_block(take item:WvBlockContext, ctx index count)
 
 namespace wv
 
-fn add_block(ctx count error) -> code
+fn add_block ctx count error -> code
   let grew raw, owner:WvBlockContext
   next = count +% 1
   invoke frame_array ctx next grew ?

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
 # Both sources enumerate all 24-bit colours in a fixed 4096 by 4096 image.
-fn allrgb_row(dst:mutbytes, y:word)
+fn allrgb_row dst:mutbytes y:word
   guard y < 4096
   g = y & 255
   bank = y >> 8 <<% 4
@@ -13,7 +13,7 @@ fn allrgb_row(dst:mutbytes, y:word)
       write dst[edit pos] u8(field)
     x +%= 1
 
-fn allyuv_row(luma u v:mutbytes, y:word)
+fn allyuv_row luma u v:mutbytes y:word
   guard y < 4096
   x = 0
   while x < 2048

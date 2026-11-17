@@ -9,7 +9,7 @@ places policy:ref<P>
 
 namespace child
 
-private fn sift<P,T>(edit child, edit policy, val base start stop)
+private fn sift<P,T> edit child edit policy val base start stop
   let order
   at = start
   parents = stop >> 1
@@ -35,7 +35,7 @@ private fn sift<P,T>(edit child, edit policy, val base start stop)
   goto next
   done:
 
-private fn heap<P,T>(edit child, edit policy, val base end)
+private fn heap<P,T> edit child edit policy val base end
   n = end -% base
   i = n >> 1
   zero = 0
@@ -53,7 +53,7 @@ arithmetic wrapping
 
 # Full insertion finishes the range. The adaptive probe stops when observed
 # exchanges exceed the allowance earned by scanning the range.
-private fn insertion<P,T>(edit child, edit policy, val base end probing) -> complete
+private fn insertion<P,T> edit child edit policy val base end probing -> complete
   i, moved = base, 0
   next:
   i += 1
@@ -82,7 +82,7 @@ private fn insertion<P,T>(edit child, edit policy, val base end probing) -> comp
   complete = 0
 
 # Choose among three original residents without moving any of them.
-private fn pivot<P,T>(edit child, edit policy, val first mid last) -> pivot
+private fn pivot<P,T> edit child edit policy val first mid last -> pivot
   slice_order_code_at .. first mid order ?
   if order != 2
     smaller, larger = first, mid
@@ -91,20 +91,19 @@ private fn pivot<P,T>(edit child, edit policy, val first mid last) -> pivot
   check_larger:
   drop(order)
   slice_order_code_at .. larger last order ?
-  if order != 2
-    return larger
+  if order != 2 return larger
   drop(order)
   slice_order_code_at .. smaller last order ?
   select.eq pivot order 2 smaller last
 
 # Keep the chosen pivot in the last slot. Neither remaining range contains
 # a member of the equal band.
-private fn partition_at<P,T>(edit child, edit policy, val base end pivot) -> low high
+private fn partition_at<P,T> edit child edit policy val base end pivot -> low high
   expand Partition(child, slice.swap, base, left, equal, true)
 
 arithmetic checked
 
-private fn partition<P,T>(edit child, edit policy, val base end) -> low high
+private fn partition<P,T> edit child edit policy val base end -> low high
   let pivot
   last = end -% 1
   mid = end -% base >> 1
@@ -116,7 +115,7 @@ arithmetic wrapping
 
 # Recurse only on the shorter partition. After two levels per bit of the
 # original length, heapsort bounds the work on the remaining range.
-private fn quick<P,T>(edit child, edit policy, val base end limit)
+private fn quick<P,T> edit child edit policy val base end limit
   let left right complete
   lo, hi, depth = base, end, limit
   next:
@@ -146,7 +145,7 @@ private fn quick<P,T>(edit child, edit policy, val base end limit)
 
 # Equal neighbors leave the direction undecided. Once a pair differs,
 # only the opposite ordering can end the run.
-private fn direction<P,T>(edit data:slice<T>, edit policy, val n) -> direction
+private fn direction<P,T> edit data:slice<T> edit policy val n -> direction
   i = 1
   prefix:
   guard i < n else ordered
@@ -182,7 +181,7 @@ arithmetic checked
 
 # A nearly reversed range can be repaired just as cheaply as a nearly
 # ordered one. Sample its orientation before exchanging the whole child.
-private fn reverse_candidate<P,T>(edit child, edit policy, val n) -> reverse
+private fn reverse_candidate<P,T> edit child edit policy val n -> reverse
   guard n >= 32 else keep
   last = n -% 1
   stride = last >> 3
@@ -206,7 +205,7 @@ private fn reverse_candidate<P,T>(edit child, edit policy, val n) -> reverse
 # every original resident and may leave the selected child partially ordered.
 namespace
 
-fn slice_sort_unstable_by<P,T>(edit child, edit policy)
+fn slice_sort_unstable_by<P,T> edit child edit policy
   let data:slice<T>, direction complete reverse_first
   n = child.len
   slice.view data child ?
@@ -237,7 +236,7 @@ fn slice_sort_unstable_by<P,T>(edit child, edit policy)
 # Every exchange stays within the original child.
 namespace child
 
-private fn group_medians<P,T>(edit child, edit policy, val base end) -> prefix_end
+private fn group_medians<P,T> edit child edit policy val base end -> prefix_end
   let complete
   prefix = pos = base
   while pos < end
@@ -254,7 +253,7 @@ private fn group_medians<P,T>(edit child, edit policy, val base end) -> prefix_e
 
 # Charge each cheap partition against a linear budget. After exhausting it,
 # select the median of the group medians, including during recursive pivot selection.
-private fn select_range<P,T>(edit child, edit policy, val base end rank credit)
+private fn select_range<P,T> edit child edit policy val base end rank credit
   let left right prefix complete
   lo, hi, budget, zero = base, end, credit, 0
   next:
@@ -286,7 +285,7 @@ private fn select_range<P,T>(edit child, edit policy, val base end rank credit)
   done:
 
 # Selecting an endpoint needs one read-only scan and at most one swap.
-private fn extreme<P,T>(edit data:slice<T>, edit policy, val n wanted) -> position
+private fn extreme<P,T> edit data:slice<T> edit policy val n wanted -> position
   let candidate current:ref<T>, compared:Ordering, tag
   best, i = 0, 1
   while i < n
@@ -309,7 +308,7 @@ private fn extreme<P,T>(edit data:slice<T>, edit policy, val n wanted) -> positi
 # smaller or equal elements before it and larger or equal elements after it.
 namespace
 
-fn slice_select_nth_unstable_by<P,T>(edit child, edit policy, val rank)
+fn slice_select_nth_unstable_by<P,T> edit child edit policy val rank
   let candidate, view:slice<T>
   n = child.len
   guard rank < n else refused

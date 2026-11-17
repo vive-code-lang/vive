@@ -3,7 +3,7 @@ import table.vive
 places: word
 
 # Both inserts borrow the contents of one reusable owner. Drop it before reads.
-private fn populated(edit a b, c d) -> table:Table
+private fn populated edit a b, c d -> table:Table
   let input:owner
   table_create table else refused
   owner.from input a b else drop_table
@@ -24,7 +24,7 @@ private fn populated(edit a b, c d) -> table:Table
   refused:
   fail
 
-fn observe(edit a b, c d handle field) -> result
+fn observe edit a b, c d handle field -> result
   let table:Table, view:ref<Table>
   if try populated(..)
     view = &table
@@ -34,14 +34,14 @@ fn observe(edit a b, c d handle field) -> result
     drop table
   fail
 
-private fn agrees(edit view:ref<Table>, handle field expected) -> bit
+private fn agrees edit view:ref<Table> handle field expected -> bit
   table_get view .. ?
   return (if value == expected then 1 else 0)
 
 arithmetic wrapping
 
 # Four independent equalities from one live table; bit 0 corresponds to 0.0.
-fn observe_all(edit a b, c d) -> result
+fn observe_all edit a b, c d -> result
   let table:Table, view:ref<Table>
   populated .. else refused
   view = &table

@@ -8,7 +8,7 @@ private table hex_digit u8
   "0123456789abcdef"
 end
 
-private fn docid_text(uuid:bytes, text:mutbytes)
+private fn docid_text uuid:bytes text:mutbytes
   text.u32be[0] = 0x6261652d
   i, at = 0, 4
   while i < 16
@@ -27,7 +27,7 @@ private fn docid_text(uuid:bytes, text:mutbytes)
     i +%= 1
 
 # Output is CID bytes, CID text, UUID bytes, and versioned DocID text, in order.
-fn genesis_identity(block:bytes, edit work output:mutbytes)
+fn genesis_identity block:bytes edit work output:mutbytes
   let frame_len:word
   guard 136 <= work.len
   guard 151 <= output.len

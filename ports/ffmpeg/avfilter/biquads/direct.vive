@@ -5,15 +5,15 @@ import finite.vive
 
 places: word
 
-private fn di_sum(edit x bx y by z bz u au v av:f64) -> result:f64 = x * bx + y * by + z * bz + u * au + v * av
+private fn di_sum edit x bx y by z bz u au v av:f64 -> result:f64 = x * bx + y * by + z * bz + u * au + v * av
 
-private fn di_read(src dst:bytes, separate at big) -> raw
+private fn di_read src dst:bytes separate at big -> raw
   if separate == 0
     read_u64_order dst at big raw?
     return
   read_u64_order src at big raw?
 
-private fn di_output(edit dst:mutbytes, at big disabled raw, edit x y wet dry:f64)
+private fn di_output edit dst:mutbytes at big disabled raw edit x y wet dry:f64
   let result term:f64
   result = y * wet
   term = x * dry
@@ -24,7 +24,7 @@ private fn di_output(edit dst:mutbytes, at big disabled raw, edit x y wet dry:f6
 
 # An empty source selects an in-place plane. A separate source and destination
 # must cover the same complete samples. These checks precede every store.
-fn biquad_di_f64(src:bytes, edit dst cache:mutbytes, a1bits a2bits b0bits b1bits b2bits mix disabled big)
+fn biquad_di_f64 src:bytes edit dst cache:mutbytes a1bits a2bits b0bits b1bits b2bits mix disabled big
   let bits, a1 a2 b0 b1 b2 wet dry i1 i2 o1 o2 x y:f64
   n = dst.len
   guard n & 7 == 0

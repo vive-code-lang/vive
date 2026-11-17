@@ -11,7 +11,7 @@ places bank dst older q row top:mutbytes
 # encoder in the oracle. Geometry always comes from the container.
 namespace ffv1_gray
 
-private fn header(dst, key) -> bits
+private fn header dst key -> bits
   n = dst.len
   if key != 0
     guard key == 1, 18 <= n
@@ -20,7 +20,7 @@ private fn header(dst, key) -> bits
   dst[0] = 0
   bits = 8
 
-fn kind(src) -> key bits
+fn kind src -> key bits
   if src[0] != 0
     guard src.u64be[0] == 0xf2fc16c606e5c3a2
     guard src.u64be[8] == 0x2afa57dd82667c34
@@ -28,7 +28,7 @@ fn kind(src) -> key bits
     return 1, 144
   return 0, 8
 
-private fn init(q bank row top older, w key)
+private fn init q bank row top older w key
   let cell
   guard 2560 <= q.len
   guard 5328 <= bank.len
@@ -72,21 +72,21 @@ private fn init(q bank row top older, w key)
     write bank[edit i] u64le(0x0100000000000004)
   done:
 
-private fn edges(row top, w)
+private fn edges row top w
   v = top.u16le[2]
   row.u16le[2] = v
   off = w <<% 1
   read top[edit off] u16le(v)
   top.u16le[off] = v
 
-private fn top(row:bytes, top, w)
+private fn top row:bytes top w
   off = 0
   end = w +% 1 <<% 1
   while off != end
     v = row.u16le[off +% 2]
     write top[edit off] u16le(v)
 
-fn encode(src, edit dst row top older q bank, w h key) -> used
+fn encode src edit dst row top older q bank, w h key -> used
   let end next symbols
   guard 0 < w, 0 < h
   static for field in [w, h]
@@ -117,7 +117,7 @@ fn encode(src, edit dst row top older q bank, w h key) -> used
 
 arithmetic wrapping
 
-fn decode(src, dst, edit row top older q bank, w h has_previous) -> key
+fn decode src dst edit row top older q bank, w h has_previous -> key
   let kind end next symbols
   guard 0 < w, 0 < h
   static for field in [w, h]

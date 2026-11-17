@@ -10,7 +10,7 @@ places: word
 # With one genesis and at most two sibling updates, applied fields are also tips.
 namespace pn
 
-fn seed(version name root_cid root field_cid field:bytes, edit scratch output:mutbytes) -> verdict
+fn seed version name root_cid root field_cid field:bytes edit scratch output:mutbytes -> verdict
   let linked link_width nonce data_size field_size copied
   guard output.len == 357
   guard 1590 <= scratch.len
@@ -62,7 +62,7 @@ fn seed(version name root_cid root field_cid field:bytes, edit scratch output:mu
   bad_link:
   verdict = 6
 
-private fn seen(tips:bytes, count, cid:bytes) -> found
+private fn seen tips:bytes count, cid:bytes -> found
   let same
   guard count != 0 else absent
   invoke byte_equal tips[0,36] cid same ?
@@ -75,7 +75,7 @@ private fn seen(tips:bytes, count, cid:bytes) -> found
   absent:
   found = 0
 
-private fn add_tip(old:bytes, count, cid:bytes, edit work next:mutbytes)
+private fn add_tip old:bytes count, cid:bytes edit work next:mutbytes
   let order copied
   if count == 0
     invoke byte_copy cid next[0,36] copied ?
@@ -91,7 +91,7 @@ private fn add_tip(old:bytes, count, cid:bytes, edit work next:mutbytes)
 
 # Both claims and the full canonical field/root relationship are checked before
 # idempotence or capacity. Refusals never publish a new output image.
-fn receive(old field_cid field root_cid root:bytes, edit scratch output:mutbytes) -> verdict
+fn receive old field_cid field root_cid root:bytes edit scratch output:mutbytes -> verdict
   let delta nonce f r known copied
   guard output.len == 357
   guard 1590 <= scratch.len

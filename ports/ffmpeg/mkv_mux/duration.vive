@@ -8,13 +8,13 @@ places text:bytes
 # Keep its end position so a clock separator, fraction or unit can follow.
 namespace mkv
 
-private fn decimal(text, start) -> finish value
+private fn decimal text start -> finish value
   ascii_uint_exact text start 0x8000000000000000 finish value?
 
 arithmetic wrapping
 
 # The first colon determines whether two or three clock fields were supplied.
-private fn clock_fields(text, start first colon) -> finish seconds
+private fn clock_fields text start first colon -> finish seconds
   let middle b third c
   size = text.len
   i = colon + 1
@@ -35,7 +35,7 @@ private fn clock_fields(text, start first colon) -> finish seconds
   finish = third
 
 # Fractional digits beyond six are consumed without affecting microseconds.
-private fn duration_unit(text, start) -> scale fraction
+private fn duration_unit text start -> scale fraction
   size = text.len
   i, n = start, 0
   guard i < size else seconds
@@ -69,7 +69,7 @@ private fn duration_unit(text, start) -> scale fraction
 
 # The leading '-' negates the complete duration. A second sign in the scalar
 # seconds form belongs to the signed integer, before the fraction is added.
-private fn duration_positive(text) -> us
+private fn duration_positive text -> us
   let first next scale fraction
   size = text.len
   ch = text[0]
@@ -103,22 +103,19 @@ private fn duration_positive(text) -> us
   scale, fraction = duration_unit(text, finish)?
   guard whole != 0, inner == 1 else nonnegative
   guard outer == 1
-  bound = 0x8000000000000000
-  limit = bound / scale
+  limit = 0x8000000000000000 / scale
   guard whole <= limit
   n = whole * scale - fraction
   guard n <= 0x7fffffffffffffff
   return n
   nonnegative:
   guard outer == 0
-  bound = 0x7fffffffffffffff
-  limit = (bound - fraction) / scale
+  limit = (0x7fffffffffffffff - fraction) / scale
   guard whole <= limit
   us = whole * scale + fraction
 
 # AV metadata supplies a NUL-terminated string as a borrowed byte prefix.
 # Invalid, absent and nonpositive entries all contribute a zero duration hint.
-fn tag_microseconds(text) -> us
-  if try duration_positive(..)
-    return
+fn tag_microseconds text -> us
+  if try duration_positive(..) return
   us = 0

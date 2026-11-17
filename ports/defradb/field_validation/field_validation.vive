@@ -4,7 +4,7 @@ places: word
 
 # Field.presence is missing (0), null (1), or present (2). Ask for compatibility
 # only after the name and presence checks. A length of u64::MAX means uncounted.
-fn field_validation(val name:str, val doc_id:str, val field:Field) -> action ! action
+fn field_validation val name:str val doc_id:str val field:Field -> action ! action
   rule = fact = 0
   str-eq(name, doc_id) -> accept, lookup
   lookup:

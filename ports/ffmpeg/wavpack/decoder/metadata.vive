@@ -8,7 +8,7 @@ places data:bytes
 # replace the shift while retaining the mask set by the earlier forms.
 namespace wv
 
-fn integer_fields(data, prior_extra prior_shift prior_and prior_or) -> extra shift mask_and mask_or code detail
+fn integer_fields data prior_extra prior_shift prior_and prior_or -> extra shift mask_and mask_or code detail
   bits, move, a, o = prior_extra, prior_shift, prior_and, prior_or
   size = data.len
   guard size == 4 else bad_size
@@ -37,23 +37,20 @@ fn integer_fields(data, prior_extra prior_shift prior_and prior_or) -> extra shi
   done:
   return bits, move, a, o, why, note
 
-fn float_fields(data, prior_flags prior_shift prior_max prior_ready) -> flags shift max_exp ready code detail
+fn float_fields data prior_flags prior_shift prior_max prior_ready -> flags shift max_exp ready code detail
   f, s, m, valid = prior_flags, prior_shift, prior_max, prior_ready
   size = data.len
-  guard size == 4 else bad_size
+  if size != 4 return f, s, m, valid, 1, size
   read data[0] u8(f, s, m)
   guard s <= 31 else bad_shift
   valid, why, note = 1, 0, 0
-  goto done
-  bad_size:
-  why, note = 1, size
   goto done
   bad_shift:
   note, s, why = s, 0, 2
   done:
   return f, s, m, valid, why, note
 
-fn dsd_fields(data) -> factor mode code
+fn dsd_fields data -> factor mode code
   kind = scale = 0
   guard 2 <= data.len else short
   exponent = data.u8[0]
@@ -78,17 +75,17 @@ fn dsd_fields(data) -> factor mode code
 # PCM requires its corresponding predictor, entropy and sample properties.
 # An insufficient integer correction plane can be ignored while retaining
 # the primary samples. Mixed PCM and DSD blocks invalidate the packet.
-fn metadata_finish(terms weights history entropy hybrid_fields float_fields pcm dsd hybrid floating modulation extra left samples extra_width stereo) -> kept short_extra code
+fn metadata_finish terms weights history entropy hybrid_fields float_fields pcm dsd hybrid floating modulation extra left samples extra_width stereo -> kept short_extra code
   usable, warning, why = extra, 0, 0
   guard pcm != 0 else packed
   guard 0 < terms else no_terms
-  guard 0 < weights else no_weights
-  guard 0 < history else no_history
-  guard 0 < entropy else no_entropy
+  if 0 >= weights return usable, warning, 2
+  if 0 >= history return usable, warning, 3
+  if 0 >= entropy return usable, warning, 4
   if hybrid != 0
-    guard 0 < hybrid_fields else no_hybrid
+    if 0 >= hybrid_fields return usable, warning, 5
   if floating
-    guard 0 < float_fields else no_float
+    if 0 >= float_fields return usable, warning, 6
     goto packed
   guard usable != 0 else packed
   want = samples *% extra_width <<% stereo
@@ -96,31 +93,13 @@ fn metadata_finish(terms weights history entropy hybrid_fields float_fields pcm 
     guard want > left else packed
   usable, warning = 0, 1
   packed:
-  guard 0 < pcm | dsd else no_samples
+  if 0 >= pcm | dsd return usable, warning, 7
   if pcm != 0
     guard modulation == 0 else mixed
   guard dsd != 0 else done
   guard modulation == 1 -> done, mixed
   no_terms:
   why = 1
-  goto done
-  no_weights:
-  why = 2
-  goto done
-  no_history:
-  why = 3
-  goto done
-  no_entropy:
-  why = 4
-  goto done
-  no_hybrid:
-  why = 5
-  goto done
-  no_float:
-  why = 6
-  goto done
-  no_samples:
-  why = 7
   goto done
   mixed:
   why = 8

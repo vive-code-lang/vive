@@ -4,7 +4,7 @@ places: word
 
 # Metadata lengths count 16-bit units. The odd flag excludes one padding
 # byte from the logical payload, while the following record stays aligned.
-fn wv_record(src:bytes, pos) -> id start size padded next status
+fn wv_record src:bytes pos -> id start size padded next status
   count = bytes = units = tag = 0
   end = at = pos
   limit = src.len
@@ -37,7 +37,7 @@ fn wv_record(src:bytes, pos) -> id start size padded next status
   return tag, at, count, bytes, end, code
 
 # A short metadata header stores its length in padded 16-bit words.
-fn wv_short_record(dst:mutbytes, at kind bytes)
+fn wv_short_record dst:mutbytes at kind bytes
   odd = (bytes & 1) <<% 6
   header = (bytes +% 1 >> 1) <<% 8
   dst.u16le[at] = header | kind | odd

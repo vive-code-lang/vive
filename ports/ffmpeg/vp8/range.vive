@@ -6,9 +6,9 @@ places src:bytes
 # value in one word. Normalization occurs when the next symbol is requested.
 namespace vp8
 
-fn start(src) -> state = 0x8ff00 + Word(src[0])
+fn start src -> state = 0x8ff00 + Word(src[0])
 
-fn bit(src, edit state, prob) -> bit
+fn bit src edit state, prob -> bit
   pos = state >> 16
   range = state >> 8 & 255
   value = state & 255
@@ -43,7 +43,7 @@ fn bit(src, edit state, prob) -> bit
   range <<%= 8
   state = state +% range +% value
 
-signature vp8_signature(src, edit state, width) -> value
+signature vp8_signature src edit state, width -> value
 fn literal: vp8_signature
   v, n, p = 0, width, 128
   while n
@@ -58,8 +58,7 @@ fn literal: vp8_signature
 fn optional_signed: vp8_signature
   prob = 128
   present = bit(src, edit state, prob)?
-  if !present
-    return 0
+  if !present return 0
   mag = literal(src, edit state, width)?
   sign = bit(src, edit state, prob)?
   neg = 0 -% mag

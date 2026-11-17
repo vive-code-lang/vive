@@ -9,7 +9,7 @@ places src:bytes
 # need to be retained for WAVE speaker layout.
 namespace flac
 
-fn stream_start(src) -> channels rate bps maxBlock declared mask last
+fn stream_start src -> channels rate bps maxBlock declared mask last
   let ch hz bits block header
   ch, hz, bits, block, header = stream_fields(src)?
   samples = total_samples(src)?
@@ -18,7 +18,7 @@ fn stream_start(src) -> channels rate bps maxBlock declared mask last
   channels, rate, bps, maxBlock, declared, mask = ch, hz, bits, block, samples, layout
   last = header >> 7
 
-fn stream_block(src) -> kind length last
+fn stream_block src -> kind length last
   header = src[0]
   tag = header & 127
   guard 0 < tag, tag < 127
@@ -30,7 +30,7 @@ fn stream_block(src) -> kind length last
 # state to zero for each new frame. An incomplete frame commits its cursor
 # and gives a safe absolute lower bound for the next read. A complete frame
 # publishes its exact extent only after validating padding and the CRC.
-fn stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> used needed
+fn stream_packet src edit state:mutbytes channels rate bps maxBlock -> used needed
   let value ready
   let strategy number first firstBlock firstMode
   guard 128 <= state.len

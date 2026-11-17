@@ -9,7 +9,7 @@ arithmetic wrapping
 # Equal positions mean the entire remaining input can be skipped.
 namespace av1_obu
 
-fn filter_next(input:bytes) -> total start
+fn filter_next input:bytes -> total start
   let width kind
   n = input.len
   pos = 0
@@ -27,7 +27,7 @@ fn filter_next(input:bytes) -> total start
   total = start = n
 
 # MOV borrows when all retained units occupy one contiguous region.
-fn filter_plan(input:bytes) -> size offset fragmented
+fn filter_plan input:bytes -> size offset fragmented
   let end lead
   n = input.len
   gap_seen = first_at = length = pos = 0

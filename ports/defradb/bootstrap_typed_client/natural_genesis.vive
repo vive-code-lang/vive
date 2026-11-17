@@ -7,7 +7,7 @@ arithmetic wrapping
 
 namespace natural
 
-fn entry(edit layout body:bytes, limit, edit at) -> slot kind bits name_at name_size text_at text_size next ! reason:word
+fn entry edit layout body:bytes limit edit at -> slot kind bits name_at name_size text_at text_size next ! reason:word
   let pos len
   end = at + 2
   on fail goto malformed
@@ -42,7 +42,7 @@ fn entry(edit layout body:bytes, limit, edit at) -> slot kind bits name_at name_
 # Work windows hold scalar CBOR at 0, the field bodies at 80 and 400, and the
 # composite at 720. Hash scratch starts at 1104. The 151-byte identity at 1312
 # contains the CID frame, its 59-byte text, the UUID and its 40-byte DocID.
-fn genesis(edit layout body:bytes, edit work:mutbytes) -> first_slot a_size b_size parent_size ! reason:word
+fn genesis edit layout body:bytes edit work:mutbytes -> first_slot a_size b_size parent_size ! reason:word
   let slot_a kind_a bits_a name_a length_a text_a width_a kind_b bits_b name_b length_b text_b width_b
   n = body.len
   bytes.load count body 2 else malformed

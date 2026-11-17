@@ -14,7 +14,7 @@ places vec:Vector<T>
 # There is no open hole between visits. Closing keeps the untouched suffix.
 namespace slice_fill
 
-fn with<T>(take vec, edit first, stop) -> scan ! vec
+fn with<T> take vec edit first, stop -> scan ! vec
   let cursor:compact<T>
   size = vec.len
   guard first <= stop, stop <= size
@@ -26,27 +26,27 @@ fn remaining<T>(edit scan:ref<SliceFill<T>>) -> left
   left = scan.left
 
 # Only a visit can own both the vacancy and the original destination value.
-fn visit<T>(take scan) -> visit:SliceFillVisit<T>, item ! scan
+fn visit<T> take scan -> visit:SliceFillVisit<T>, item ! scan
   with move scan as ..
     guard left != 0
     compact.next cursor item ?
     left -%= 1
     pack visit ..
 
-fn put<T>(take visit:SliceFillVisit<T>, take item) -> scan ! visit item
+fn put<T> take visit:SliceFillVisit<T> take item -> scan ! visit item
   with move visit as ..
     compact.keep cursor item ?
     pack scan ..
 
 # The producer supplies the replacement before the old element leaves its slot.
-fn replace<T>(edit scan, edit item)
+fn replace<T> edit scan edit item
   let visit:SliceFillVisit<T>, old:T
   visit .. old ?
   put:
   put .. else put
   move old item
 
-fn finish<T>(take scan) -> vec ! vec
+fn finish<T> take scan -> vec ! vec
   unpack scan ..
   compact_finish cursor vec either
 
@@ -56,7 +56,7 @@ resource SliceFillCloneVisit<T> visit:SliceFillVisit<T> seed:T
 # The seed stays inside the clone cursor until the final assignment or cancellation.
 namespace slice
 
-fn fill<T>(take vec, edit first stop, take seed:T) -> edit ! vec, seed
+fn fill<T> take vec edit first stop take seed:T -> edit ! vec, seed
   let scan
   fill_with .. ?
   pack edit ..
@@ -82,7 +82,7 @@ fn clone_next<T>(take edit) -> visit:SliceFillCloneVisit<T>, old:T ! edit
 
 fn seed<T>(edit visit:ref<SliceFillCloneVisit<T>>) -> seed:ref<T>@visit = &visit.seed
 
-fn clone_put<T>(take visit:SliceFillCloneVisit<T>, take old:T) -> edit ! visit, old
+fn clone_put<T> take visit:SliceFillCloneVisit<T> take old:T -> edit ! visit, old
   let current:SliceFillVisit<T>, scan, seed:T
   with move visit as current ..
     if try put(current, old, scan)

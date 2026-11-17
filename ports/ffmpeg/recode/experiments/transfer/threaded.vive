@@ -2,7 +2,7 @@ import fixture.vive
 
 places: word
 
-fn producer(mode) -> sent
+fn producer mode -> sent
   let tx:TxFixture, first second:RecodePicture
   invoke claim_tx tx ?
   id, wait = 7, 0
@@ -29,7 +29,7 @@ fn producer(mode) -> sent
   invoke close_t tx either
   fail
 
-fn consumer(mode) -> received
+fn consumer mode -> received
   let rx:RxFixture, p:RecodePicture, n
   invoke claim_rx rx ?
   if mode != 2

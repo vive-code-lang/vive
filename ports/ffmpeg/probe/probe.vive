@@ -9,7 +9,7 @@ places: word
 # Identify only the checked container families supported by this frontend.
 namespace probe
 
-fn format(src:bytes) -> format score
+fn format src:bytes -> format score
   let kind bytes
   magic = src.u32be[0]
   if magic != 0x1a45dfa3
@@ -28,7 +28,7 @@ arithmetic wrapping
 
 # Codec IDs here are local to the probe. 1..4 select unsigned U8 or signed
 # 16/24/32-bit PCM, 5/6 companded A-law/mu-law, 7..9 big-endian S16/24/32.
-fn wave_stream(tag channels rate align big) -> codec bits batch
+fn wave_stream tag channels rate align big -> codec bits batch
   static for field in [rate, channels, align]
     guard 0 < field
   divmod width tail align channels ?
@@ -63,7 +63,7 @@ fn wave_stream(tag channels rate align big) -> codec bits batch
 
 # Consume one physical packet from an admitted WAVE data extent. The final
 # packet may contain a pad octet; only complete interleaved frames have time.
-fn wave_packet(src:bytes, origin size used batch align) -> pos length pts duration
+fn wave_packet src:bytes origin size used batch align -> pos length pts duration
   total = src.len
   guard origin <= total
   guard size <= total - origin, used < size, 0 < batch
@@ -77,7 +77,7 @@ fn wave_packet(src:bytes, origin size used batch align) -> pos length pts durati
 # Libavformat uses picture reorder for MPEG-4 with B pictures. The initial
 # reference picture has no preceding reference PTS; use one packet duration.
 # INT64_MIN is AV_NOPTS_VALUE. All arithmetic on timestamps uses signed bits.
-fn mkv_clock(video picture reorder anchors pts previous dt size rate channels scale) -> dts duration reference
+fn mkv_clock video picture reorder anchors pts previous dt size rate channels scale -> dts duration reference
   clock, span, last = pts, dt, previous
   if video != 1
     guard dt == 0 else done
@@ -107,7 +107,7 @@ fn mkv_clock(video picture reorder anchors pts previous dt size rate channels sc
 
 # Matroska's ffprobe frame-rate limit is 30000 for both terms. Oversized
 # periods round to zero; an absent period denotes an unknown rate.
-fn video_rate(nanos) -> num den
+fn video_rate nanos -> num den
   if nanos != 0
     guard 60000000000000 >= nanos else zero
     second, bound = 1000000000, 30000
@@ -120,7 +120,7 @@ fn video_rate(nanos) -> num den
 # Sample clocks with no physical duration may gain the first known duration
 # when FFmpeg finishes collecting stream information. Later untimed samples
 # only gain a timestamp if their own duration can advance the audio clock.
-fn audio_fill(edit stamp dt, initial leading, edit clock) -> pts duration next
+fn audio_fill edit stamp dt, initial leading edit clock -> pts duration next
   if dt == 0
     guard leading != 0 else publish
     dt = initial
@@ -134,9 +134,8 @@ fn audio_fill(edit stamp dt, initial leading, edit clock) -> pts duration next
 
 # Positive container sizes and sample timestamps must fit signed presentation
 # time. Share the checked libavutil rounding used by the native CLI.
-fn rescale(value factor divisor) -> out
+fn rescale value factor divisor -> out
   guard value <= 0x7fffffffffffffff
-  nearest = 5
-  scaled = av_rescale_rnd(value, factor, divisor, nearest)?
+  scaled = av_rescale_rnd(value, factor, divisor, 5)?
   guard scaled <= 0x7fffffffffffffff
   out = scaled

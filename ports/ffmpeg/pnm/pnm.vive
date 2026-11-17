@@ -6,7 +6,7 @@ places: word
 # The packed external pixel view uses most-significant-bit first and big-endian words.
 namespace pnm
 
-fn layout(kind width height limit, edit size)
+fn layout kind width height limit edit size
   guard 0 < width, 0 < height, width <= 2147483647, height <= 2147483647
   if kind != 1
     guard kind == 4 else color
@@ -33,19 +33,18 @@ fn layout(kind width height limit, edit size)
 places src:bytes
 places dst:mutbytes
 
-private fn number(src, edit pos value)
+private fn number src edit pos value
   next = stop = start = 0
   token(src, pos, edit start, edit stop, edit next)?
   uint(src, start, stop, edit value)?
   pos = next
 
-fn info(src) -> kind width height maxval raster pixel_bytes
+fn info src -> kind width height maxval raster pixel_bytes
   next = stop = start = pos = 0
   guard src[pos] == 80
   token(src, pos, edit start, edit stop, edit next)?
   guard stop == 2
-  pos = 1
-  k = src[pos]
+  k = src[1]
   guard 49 <= k, k <= 54
   k -%= 48
   pos, w, h = next, 0, 0
@@ -69,7 +68,7 @@ fn info(src) -> kind width height maxval raster pixel_bytes
   guard minimum <= span
   return k, w, h, limit, pos, size
 
-fn copy(src, edit pos, dst, edit out, n)
+fn copy src edit pos, dst edit out, n
   i = 0
   while i < n
     byte = src[pos]
@@ -78,7 +77,7 @@ fn copy(src, edit pos, dst, edit out, n)
       field +%= 1
 
 # Plain PBM permits adjacent digits. Its final byte on every row has zero padding.
-private fn plain_bitmap(src, pos, dst, width height)
+private fn plain_bitmap src pos dst width height
   following_next = following = stop = start = pos
   out = y = 0
   while y < height
@@ -105,7 +104,7 @@ private fn plain_bitmap(src, pos, dst, width height)
 
 # Plain PGM/PPM normalize by the exact ratio. For raw samples FFmpeg uses a
 # rounded fixed-point factor. Keeping the two rules distinguishes midpoints.
-fn samples(src, edit pos, dst, kind limit size check_binary)
+fn samples src edit pos, dst kind limit size check_binary
   out, peak, shift = 0, 255, 7
   if limit > 255
     peak, shift = 65535, 15
@@ -149,7 +148,7 @@ fn samples(src, edit pos, dst, kind limit size check_binary)
     out +%= precision
     goto next
 
-fn decode(src, edit dst) -> written
+fn decode src edit dst -> written
   let kind width height limit raster size
   kind, width, height, limit, raster, size = info(src)?
   guard size <= dst.len
@@ -166,7 +165,7 @@ fn decode(src, edit dst) -> written
   written = size
 
 # The stock encoders emit P4, P5 or P6, at the full native sample precision.
-fn encode(src, edit dst, kind width height bits) -> written
+fn encode src edit dst, kind width height bits -> written
   if kind == 4
     guard bits == 1
     limit = 1
