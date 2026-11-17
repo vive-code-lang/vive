@@ -66,7 +66,7 @@ def main (args : List String) : IO UInt32 := do
     let programs := [ordinary,editable,generic]
     IO.println ((Json.mkObj [("status",toJson "passed"),("adapter_controls",toJson (4 : Nat)),
       ("programs",toJson programs)]).compress)
-    return 0
+    return (0 : UInt32)
   catch error =>
     IO.eprintln s!"{error}"
-    return 1
+    return (1 : UInt32)
