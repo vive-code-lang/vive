@@ -258,8 +258,7 @@ private fn imdct12_band(src, edit dst, big)
   sar(value, e, 1, 32)
   a += value
   e = a + c
-  value = b << 1
-  f += value
+  f += b << 1
   b = f + d
   coeff = 0x4241f706
   imdct_product(edit b, coeff, hi)?

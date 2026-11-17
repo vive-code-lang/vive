@@ -119,10 +119,9 @@ fn ebml_put_uint: put_signature
 # Known-size masters are assembled once in a caller-owned staging span.
 # Keep the reserved size width when closing, which EBML explicitly permits.
 fn ebml_begin(edit dst, edit cursor, id width, edit mark)
-  zero = 0
   ebml_put_id(edit dst, edit cursor, id)?
   mark = cursor
-  ebml_put_vint(edit dst, edit cursor, width, zero)?
+  ebml_put_vint(edit dst, edit cursor, width, 0)?
 
 arithmetic wrapping
 

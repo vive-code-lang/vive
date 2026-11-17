@@ -8,10 +8,9 @@ places: word
 # byte sizes to the track total, with the same signed-64 upper bound.
 fn mov_unpack_sizes(src:bytes, dst:mutbytes, count bits big previous) -> total
   i = 0
-  zero = 0
   sum = previous
   while i != count
-    value = mov_size_field(src, zero, i, bits)?
+    value = mov_size_field(src, 0, i, bits)?
     guard sum <= (0x7fffffffffffffff -% value)
     sum +%= value
     at = i <<% 2

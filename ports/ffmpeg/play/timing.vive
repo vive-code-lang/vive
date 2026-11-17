@@ -65,9 +65,8 @@ fn play_event_range(edit tick fn fd, start duration) -> decision
   bounded:
   guard duration <= (0x7fffffffffffffff - start)
   end = start + duration
-  one = 1
   million = 1000000
-  invoke av_compare_ts(tick, fd, fn, end, one, million, comparison) ?
+  invoke av_compare_ts(tick, fd, fn, end, 1, million, comparison) ?
   if comparison != 1
     guard comparison == 0 else inside
     decision = 2

@@ -10,8 +10,7 @@ private fn wv_integer_sample(sample wide, edit mag any every unlike crc)
   mag |= (sample ^ sign) & 0xffffffff
   any |= sample
   every &= sample
-  bit = sample & 1
-  unlike |= (sample ^ 0 -% bit) & 0xffffffff
+  unlike |= (sample ^ 0 -% (sample & 1)) & 0xffffffff
   if wide != 0
     low = sample & 65535
     high = sample >> 16

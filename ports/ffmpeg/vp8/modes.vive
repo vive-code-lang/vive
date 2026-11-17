@@ -90,8 +90,7 @@ fn vp8_key_modes(src cfg:bytes, modes:mutbytes, start cols rows) -> next
         if my == 0
           t = 0
           goto left_side
-        neighbor = cols <<% 5
-        t = modes[at -% neighbor +% 16 +% x]
+        t = modes[at -% (cols <<% 5) +% 16 +% x]
         left_side:
         if x != 0
           l = modes[at +% i +% 3]

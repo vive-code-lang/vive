@@ -193,8 +193,7 @@ fn ffv3_finish(edit dst rc, termination) -> end
   guard termination <= 1
   if termination != 0
     p = 129
-    zero = 0
-    ffv3_put_prob(edit dst, edit rc, p, zero)?
+    ffv3_put_prob(edit dst, edit rc, p, 0)?
   low = rc.u32le[0]
   low +%= 255
   range = 255

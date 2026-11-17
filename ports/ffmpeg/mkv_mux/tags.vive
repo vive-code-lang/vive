@@ -72,15 +72,14 @@ private fn mkv_encoder_tag(edit dst, edit cursor, text:bytes)
   id = 0x45a3
   n = 7
   value = 0x454e434f444552 # ENCODER
-  zero = 0
   spare = 0
-  ebml_put_text(edit dst, edit cursor, id, n, value, zero, spare)?
+  ebml_put_text(edit dst, edit cursor, id, n, value, 0, spare)?
   id = 0x4487
   n = text.len
   if n == 0
     n = 4
     value = 0x56697665 # Vive
-    ebml_put_text(edit dst, edit cursor, id, n, value, zero, spare)?
+    ebml_put_text(edit dst, edit cursor, id, n, value, 0, spare)?
     goto close
   ebml_put_blob(edit dst, edit cursor, id, text)?
   close:

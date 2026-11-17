@@ -37,13 +37,11 @@ fn vp8_alpha_image(src, dst:mutbytes, w h) -> written
   dst[20] = 0x2f
   field = h - 1
   field <<= 14
-  v = w - 1
-  field += v
+  field += w - 1
   dst.u32le[21] = field
   i = 0
   repeat
-    at = i + 1
-    v = src[at]
+    v = src[i + 1]
     at = i + 25
     dst[at] = v
     i += 1
@@ -80,8 +78,7 @@ fn vp8_alpha_restore(src, dst:mutbytes, w h method filter) -> written
         guard y == 0 -> write, vertical
       guard y != 0, filter != 1 else horizontal
       guard filter != 2 else vertical
-      offset = at - 1
-      left = dst[offset]
+      left = dst[at - 1]
       offset = at - w
       top = dst[offset]
       offset -= 1
@@ -90,12 +87,10 @@ fn vp8_alpha_restore(src, dst:mutbytes, w h method filter) -> written
       vp8_clip(edit p, max)?
       goto add
       horizontal:
-      offset = at - 1
-      p = dst[offset]
+      p = dst[at - 1]
       goto add
       vertical:
-      offset = at - w
-      p = dst[offset]
+      p = dst[at - w]
       add:
       val = val + p & 255
       write:

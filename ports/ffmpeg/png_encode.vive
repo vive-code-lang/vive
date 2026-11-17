@@ -158,8 +158,7 @@ private fn png_encode_gather(frame, row, base, edit x, dx cols bits)
   mono_pixel:
   at = x >> 3
   value = frame[base +% at]
-  shift = x & 7
-  value >>%= 7 -% shift
+  value >>%= 7 -% (x & 7)
   value &= 1
   value <<%= 7 -% bit
   packed ^= value

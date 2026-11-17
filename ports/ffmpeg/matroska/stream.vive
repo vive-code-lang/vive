@@ -74,9 +74,8 @@ fn mkv_stream_plan(edit phase, pos, edit segmentEnd clusterEnd stamp, tag width 
 
 fn mkv_stream_time(src:bytes) -> value
   n = src.len
-  zero = 0
   stamp = 0
-  invoke ebml_uint(src, zero, n, stamp) ?
+  invoke ebml_uint(src, 0, n, stamp) ?
   guard stamp <= 0x1fffffffffffff
   value = stamp
 

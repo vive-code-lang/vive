@@ -114,9 +114,8 @@ fn webp_restore_predict(img:mutbytes, map:bytes, w h tile) -> written
       prior = at - stride
       top = img.u32be[prior]
       corner = img.u32be[prior - 4]
-      offset = prior + 4
       # At the right edge this is the first reconstructed pixel of the current row.
-      right = img.u32be[offset]
+      right = img.u32be[prior + 4]
       pred = webp_prediction(mode, left, top, corner, right)?
       active = pred
       drop(pred)

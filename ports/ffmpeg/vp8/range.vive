@@ -22,8 +22,7 @@ fn vp8_bit(src, edit state, prob) -> bit
       next = 0
       goto append
     next = src[at]
-    shift = pos & 7
-    next >>%= 7 -% shift
+    next >>%= 7 -% (pos & 7)
     next &= 1
     append:
     pos +%= 1

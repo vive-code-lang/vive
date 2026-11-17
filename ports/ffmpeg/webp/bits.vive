@@ -29,9 +29,8 @@ private fn webp_reverse_entry(edit value)
   value = 0
   n = 8
   repeat
-    bit = v & 1
     value <<%= 1
-    value +%= bit
+    value +%= v & 1
     v >>= 1
     n -%= 1
   until 0 >= n

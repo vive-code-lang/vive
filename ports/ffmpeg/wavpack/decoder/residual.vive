@@ -47,8 +47,7 @@ private fn wv_tail(data, edit pos, maximum) -> value
     cut &= 0xffffffff
     if v >= cut
       invoke bits_read_le(data, pos, 1, bit) ?
-      n = v << 1
-      return n - cut + bit & 0xffffffff
+      return (v << 1) - cut + bit & 0xffffffff
     return v
   value = 0
 

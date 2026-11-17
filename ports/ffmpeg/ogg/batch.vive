@@ -44,8 +44,7 @@ private fn ogg_page_due(start end rate span) -> due
   guard span != 0, end != 0xffffffffffffffff else no
   invoke ogg_sample_time(end, rate, b) ?
   if start == 0xffffffffffffffff
-    one = 1
-    invoke ogg_sample_time(one, rate, a) ?
+    invoke ogg_sample_time(1, rate, a) ?
     elapsed = b + a
     goto compare
   invoke ogg_sample_time(start, rate, a) ?

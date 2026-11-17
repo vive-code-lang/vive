@@ -210,7 +210,6 @@ fn mkv_known(src, start limit number, edit found)
   static for field in [tag, a, b, open]
     field = 0
   id = 0xd7
-  zero = 0
   num = 0
   found = 0
   next:
@@ -219,7 +218,7 @@ fn mkv_known(src, start limit number, edit found)
     guard open == 0
     p = b
     guard tag == 0xae else next
-    invoke ebml_field(src, a, b, id, zero, num) ?
+    invoke ebml_field(src, a, b, id, 0, num) ?
     guard num == number else next
     found = 1
 

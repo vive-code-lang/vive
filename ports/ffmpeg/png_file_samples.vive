@@ -30,8 +30,7 @@ private fn png_file_sample(row:bytes, bit depth) -> sample
   if depth == 16
     return row.u16be[at]
   raw = row[at]
-  shift = (bit & 7) +% depth
-  raw >>%= 8 -% shift
+  raw >>%= 8 -% ((bit & 7) +% depth)
   mask = 1 <<% depth
   mask -%= 1
   sample = raw & mask

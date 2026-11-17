@@ -21,7 +21,6 @@ fn ffv3_tables(edit defs trans:mutbytes, custom) -> ready
 
 fn ffv3_open(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, cfg:bytes, edit header:mutbytes, write first key width height payload) -> actual pos
   let crc
-  zero = 0
   if write == 0
     n = src.len
     if cfg.u32le[80] != 0
@@ -31,10 +30,10 @@ fn ffv3_open(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, 
       ref = 0
       invoke ffv1_slice_crc(src, n, ref, crc) ?
       guard crc == ref
-    invoke ffv3_decoder_start(src, rc, zero, n) ?
+    invoke ffv3_decoder_start(src, rc, 0, n) ?
     goto keyflag
   n = dst.len
-  invoke ffv3_encoder_start(dst, rc, zero, n) ?
+  invoke ffv3_encoder_start(dst, rc, 0, n) ?
   keyflag:
   if first == 1
     frame_key = ffv3_key(src, edit dst, edit rc, write, key)?

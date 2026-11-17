@@ -26,7 +26,6 @@ fn bsf_textmov_write(packet:bytes, edit dst:mutbytes) -> written
   bsf_textmov_size(..) ?
   cap = dst.len
   guard total <= cap
-  zero = 0
   invoke bsf_copy_text(packet, dst[2,size], copied) ?
-  dst.u16be[zero] = size
+  dst.u16be[0] = size
   written = total
