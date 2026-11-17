@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+proc keep in value:word flag:word out?:word ok = out err = out
+  set out value
+  eq flag 0 -> accepted refused
+accepted:
+  return ok
+refused:
+  return err
+end
+
+fn probe(value:word, flag:word) -> out:word ! out
+  invoke keep(value, flag, out) else refused
+  return
+  refused:
+  fail

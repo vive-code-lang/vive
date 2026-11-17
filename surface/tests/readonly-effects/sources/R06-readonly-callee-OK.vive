@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+proc bump_ok in value:word ok = err =
+  add value value 1
+  return ok
+end
+
+fn probe(value:word) -> out:word
+  invoke bump_ok(value) ?
+  return value

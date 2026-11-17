@@ -1,0 +1,9 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+proc cancel in left:word right:word out?:word ok = out err =
+  xor out left right
+  return ok
+end
+
+fn probe(value:word) -> cancelled original:word
+  invoke cancel(value, value, cancelled) ?
+  return cancelled, value

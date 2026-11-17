@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+proc probe in value:word out?:word ok = out err =
+  add value value 1
+  set out value
+  return ok
+end

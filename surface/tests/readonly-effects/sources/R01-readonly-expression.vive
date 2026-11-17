@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+fn probe(value:word) -> out:word
+  value = value +% 1
+  return value

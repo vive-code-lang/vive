@@ -1,0 +1,17 @@
+{
+  "status": "Source decision before effect-check implementation/runtime qualification",
+  "basis": "Explicit operations follow the same edit rule as expression assignment; use the existing conservative ScalarInputs.acceptsReadOnly certificate, not final-value equality.",
+  "cases": [
+    {
+      "id": "Q11",
+      "expect": "refuse",
+      "reason": "A physical self-write still requires edit, consistently with expression assignment."
+    },
+    {
+      "id": "Q12",
+      "expect": "refuse",
+      "reason": "Transient mutation followed by restoration does not bypass the required readonly effect certificate."
+    }
+  ],
+  "limits": "No new theorem or exact diagnostic code. Existing plain Core proc behavior and val transport remain unchanged."
+}

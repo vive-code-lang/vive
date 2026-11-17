@@ -1,0 +1,5 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+fn probe(value:word) -> changed original:word
+  copy = value
+  add(copy, copy, 1)
+  return copy, value
