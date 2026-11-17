@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg v360, Copyright (c) 2019 Eugene Lyapustin.
+import layout.vive
+import fov.vive
+import kernel.vive
+places: word
+arithmetic wrapping
+
+extern c initialize host depth size maximum elements = ff_v360_initialize
+extern c rotation_order host = ff_v360_rotation_order
+extern c set_input_dimensions host w h = ff_v360_input_dimensions
+extern c set_output_dimensions host w h = ff_v360_output_dimensions
+extern c geometry host kind w h cw ch = ff_v360_geometry
+extern c field_of_view host input -> horizontal vertical diagonal = ff_v360_read_fov
+extern c apply_fov host input h v range_h range_v = ff_v360_apply_fov
+extern c install host input family = ff_v360_install_projection
+extern c cube_options host input eac -> result = ff_v360_prepare_cube
+extern c diagnostic host kind = ff_v360_config_diagnostic
+extern c frame_layout host w h workers planes tables stride chroma_stride = ff_v360_frame_layout
+extern c reserve_workers host workers -> ok = ff_v360_reserve_workers
+extern c reserve_plane host worker plane field count size -> ok = ff_v360_reserve_plane
+extern c apply_rotation host = ff_v360_apply_rotation
+extern c build_maps host hflip vflip dflip = ff_v360_build_maps
+
+private fn dimensions host tag w h sx sy
+  cw = (w + (1 << sx) - 1) >> sx
+  ch = (h + (1 << sy) - 1) >> sy
+  invoke geometry host tag w h cw ch ?
+
+private fn prepare host input kind -> status
+  if kind == 1 || kind == 2 || kind == 3 || kind == 7
+    invoke install host input 1 ?
+    eac = kind == 3
+    status = cube_options(host,input,eac)?
+    return
+  if kind == 5 || kind == 6 || kind == 18 || kind == 19
+    invoke install host input 2 ?
+  else
+    invoke install host input 0 ?
+  return 0
+
+private fn prepare_fov host input kind w h
+  x,y,d = field_of_view(host,input)?
+  x,y,a,b = v360_fov(kind,input,x,y,d,w,h)?
+  invoke apply_fov host input x y a b ?
+
+fn v360_config host src dst method in_stereo out_stereo in_trans out_trans link_w link_h request_w request_h sx sy depth planes has_alpha alpha threads flips invalid oom -> rc
+  size = (depth + 7) >> 3
+  maximum = (1 << depth) - 1
+  side,elements,weight_bytes = v360_interpolation(method)?
+  invoke initialize host depth size maximum elements ?
+  invoke rotation_order host ?
+  in_w,in_h,shift_x,shift_y = link_w,link_h,0,0
+  if in_stereo == 1
+    in_w = link_w / 2
+    shift_x = in_w
+  else if in_stereo == 2
+    in_h = link_h / 2
+    shift_y = in_h
+  invoke dimensions host 0 in_w in_h sx sy ?
+  invoke dimensions host 1 shift_x shift_y sx sy ?
+  if in_trans
+    invoke set_input_dimensions host in_h in_w ?
+  else
+    invoke set_input_dimensions host in_w in_h ?
+  invoke prepare_fov host 1 src in_w in_h ?
+  if src == 16
+    invoke diagnostic host 0 ?
+    return invalid
+  err = prepare(host,1,src)?
+  if err return err
+  w,h = v360_output_extent(src,dst,in_w,in_h)?
+  if request_w && request_h
+    w,h = request_w,request_h
+  else if request_w || request_h
+    fx,fy,diag = field_of_view(host,0)?
+    if dst != 4 || !(fx & 0x7fffffff) || !(fy & 0x7fffffff) || (diag & 0x7fffffff)
+      invoke diagnostic host 1 ?
+      return invalid
+    if request_w
+      w = request_w
+      h = v360_flat_dimension(w,fx,fy)?
+    else
+      h = request_h
+      w = v360_flat_dimension(h,fy,fx)?
+  else if in_trans != out_trans
+    w,h = h,w
+  invoke set_output_dimensions host w h ?
+  invoke prepare_fov host 0 dst w h ?
+  err = prepare(host,0,dst)?
+  if err return err
+  invoke dimensions host 2 w h sx sy ?
+  out_w,out_h,shift_x,shift_y = w,h,0,0
+  if out_stereo == 1
+    shift_x,out_w = w,w * 2
+  else if out_stereo == 2
+    shift_y,out_h = h,h * 2
+  invoke dimensions host 3 shift_x shift_y sx sy ?
+  invoke dimensions host 4 out_w out_h sx sy ?
+  workers = threads
+  if out_h < workers
+    workers = out_h
+  tables = 1
+  if sx || sy
+    tables = 2
+  cw = (w + (1 << sx) - 1) >> sx
+  ch = (h + (1 << sy) - 1) >> sy
+  stride = (w + 7) & 0xfffffffffffffff8
+  cstride = (cw + 7) & 0xfffffffffffffff8
+  invoke frame_layout host out_w out_h workers planes tables stride cstride ?
+  ready = reserve_workers(host,workers)?
+  if !ready return oom
+  for plane in 0..tables
+    rows,pitch = h,stride
+    if plane
+      rows,pitch = ch,cstride
+    for worker in 0..workers
+      first = rows * worker / workers
+      last = rows * (worker + 1) / workers
+      count = pitch * (last - first)
+      a = reserve_plane(host,worker,plane,0,count,2 * elements)?
+      b = reserve_plane(host,worker,plane,1,count,2 * elements)?
+      if !a || !b return oom
+      if weight_bytes
+        b = reserve_plane(host,worker,plane,2,count,weight_bytes)?
+        if !b return oom
+      if !plane && has_alpha && alpha
+        b = reserve_plane(host,worker,plane,3,w * (last - first),size)?
+        if !b return oom
+  invoke apply_rotation host ?
+  flip_h = 0x3f800000 ^ ((flips & 1) << 31)
+  flip_v = 0x3f800000 ^ ((flips & 2) << 30)
+  flip_d = 0x3f800000 ^ ((flips & 4) << 29)
+  invoke build_maps host flip_h flip_v flip_d ?
+  return 0
