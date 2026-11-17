@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+places: word
+
 places src:bytes
 places dst:mutbytes
 
 # Copy exactly one opaque pixel or packed group. Reading and writing with the
 # same layout preserves every bit on either host byte order, including NaNs.
-private fn pixel(src, dst, from to unit:word)
+private fn pixel(src, dst, from to unit)
   if unit == 1
     value = src[from]
     dst[to] = value
@@ -47,59 +49,19 @@ private fn pixel(src, dst, from to unit:word)
   dst.u64le[to] = value
 
 # Copy one strided tile row. The packed layout is constant throughout the row.
-private fn pack_row(src, edit dst, initialSrc initialDst n step unit:word)
+private fn pack_row(src, edit dst, initialSrc initialDst n step unit)
   at = initialSrc
   to = initialDst
   count = n
-  guard unit == 1 else test2
-  loop1:
-  guard count != 0 else done
-  v = src[at]
-  dst[to] = v
-  count -%= 1
-  at +%= step
-  to +%= 1
-  goto loop1
-  test2:
-  guard unit == 2 else test3
-  loop2:
-  guard count != 0 else done
-  v = src.u16le[at]
-  dst.u16le[to] = v
-  count -%= 1
-  at +%= step
-  to +%= 2
-  goto loop2
-  test3:
-  guard unit == 3 else test4
-  loop3:
-  guard count != 0 else done
-  v = src.u24le[at]
-  dst.u24le[to] = v
-  count -%= 1
-  at +%= step
-  to +%= 3
-  goto loop3
-  test4:
-  guard unit == 4 else test8
-  loop4:
-  guard count != 0 else done
-  v = src.u32le[at]
-  dst.u32le[to] = v
-  count -%= 1
-  at +%= step
-  to +%= 4
-  goto loop4
-  test8:
-  guard unit == 8 else generic
-  loop8:
-  guard count != 0 else done
-  v = src.u64le[at]
-  dst.u64le[to] = v
-  count -%= 1
-  at +%= step
-  to +%= 8
-  goto loop8
+  static for (width, layout) in [(1,u8), (2,u16le), (3,u24le), (4,u32le), (8,u64le)]
+    if unit == width
+      while count != 0
+        v = src.layout[at]
+        dst.layout[to] = v
+        count -%= 1
+        at +%= step
+        to +%= width
+      return
   generic:
   guard count != 0 else done
   pixel(src, dst, at, to, unit)?
@@ -112,7 +74,7 @@ private fn pack_row(src, edit dst, initialSrc initialDst n step unit:word)
 # The caller passes the input plane and only this job's output rows, each
 # starting at its lowest address. srcNeg/dstNeg describe the original logical
 # line strides. Validate both complete rectangles before the first store.
-fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch srcNeg dstNeg dir:word) -> written:word
+fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch srcNeg dstNeg dir) -> written
   guard 0 < width
   guard 0 < height
   static for field in [width, height]
