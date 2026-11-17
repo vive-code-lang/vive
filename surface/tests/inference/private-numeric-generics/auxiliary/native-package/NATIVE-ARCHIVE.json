@@ -1,0 +1,97 @@
+{
+  "schema": "private-template-auxiliary-native-archive-1",
+  "status": "independent frozen expectations; targets unrun",
+  "original_source_revision": "56f6bb86b9cadd00b1ef9f02898e35e3f9230405",
+  "profile": "release",
+  "histories": [
+    {
+      "id": "count-false",
+      "entry": "pick_count",
+      "inputs": [
+        0
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          2
+        ],
+        "raw_words": [
+          2
+        ]
+      }
+    },
+    {
+      "id": "count-true",
+      "entry": "pick_count",
+      "inputs": [
+        1
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          1
+        ],
+        "raw_words": [
+          1
+        ]
+      }
+    },
+    {
+      "id": "adjust",
+      "entry": "adjusted",
+      "inputs": [
+        17,
+        2
+      ],
+      "expected": {
+        "ok": true,
+        "words": [
+          19
+        ],
+        "raw_words": [
+          19
+        ]
+      }
+    },
+    {
+      "id": "adjust-trap",
+      "entry": "adjusted",
+      "inputs": [
+        254,
+        2
+      ],
+      "expected": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          "18446744073709551614"
+        ]
+      }
+    }
+  ],
+  "phases": [
+    "source-release",
+    "archive-cold",
+    "archive-reuse"
+  ],
+  "expected": {
+    "commands": 20,
+    "exit0": 20,
+    "native_observations": 12,
+    "reused_histories": 4,
+    "true_observations": 9,
+    "false_observations": 3,
+    "library_paths": 2,
+    "host_executables": 4
+  },
+  "archive_condition": "Freeze exact archive bytes/hash after pack. Original provider path absent during both consumer builds; same artifact and consumer cache reused. Restore exact provider source afterward.",
+  "native_abi": "Before each host compilation, inspect actual bool symbol(uint64_t[,uint64_t],uint64_t*) definition. Reuse exact arithmetic/host.c, arity1/2 and symbol macro, full word/sentinel and adjacent canaries.",
+  "limits": [
+    "Four frozen auxiliary histories repeated across three contexts; twelve observations are not twelve histories.",
+    "Release/O3 workers and O2 observation hosts only; no dev/O0 comparison.",
+    "Only two concrete public exports; no public generic archive ABI or template re-instantiation in consumer source.",
+    "Cache summaries and archive metadata are observational; no hit-count/schema/corruption/reader-adversary qualification.",
+    "No performance, complete deployment size, allocator, native theorem or agent-cost claim.",
+    "Retire only owned two libraries/four hosts/archive/caches after last consumers; retain raw reports/C/source and all first failures."
+  ]
+}

@@ -1,0 +1,11 @@
+[package]
+name = "auxiliary_templates"
+version = "1"
+
+[[module]]
+name = "template_auxiliary"
+surface = ["source.vive"]
+
+[exports]
+"template_auxiliary.pick_count" = "vive_auxiliary_pick"
+"template_auxiliary.adjusted" = "vive_auxiliary_adjust"
