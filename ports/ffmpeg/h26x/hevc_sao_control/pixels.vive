@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# HEVC coding-tree block cache and bypass restoration from FFmpeg.
+# Copyright 2012–2013 Guillaume Martres.
+import ../../../../core/std/strided_copy.vive
+
+places: word
+arithmetic wrapping
+
+# The aligned FFmpeg copy writes whole 16-byte chunks into a padded row.
+# Other block, line and pixel copies stop at the requested last byte.
+fn hevc_sao_copy_width width alignment -> bytes
+  if (alignment & 15) == 0
+    return (width + 15) & 0xfffffffffffffff0
+  return width
+
+fn hevc_sao_blit src:bytes edit dst:mutbytes source ss target ds width height
+  byte_blit_rows(src, edit dst, source, ss, target, ds, width, height)?
+
+# Save the four unfiltered sides for coding-tree blocks not yet visited.
+# Each block row/column owns two cache lines within its component plane.
+fn hevc_sao_cache src:bytes edit horizontal vertical:mutbytes source stride x y width height plane_w plane_h cx cy shift
+  guard width != 0 && height != 0 else done
+  unit = 1 << shift
+  row = width << shift
+  top = (cy * 2 * plane_w + x) << shift
+  bottom = top + (plane_w << shift)
+  last_row = source + (height - 1) * stride
+  byte_blit_rows(src, edit horizontal, source, stride, top, row, row, 1)?
+  byte_blit_rows(src, edit horizontal, last_row, stride, bottom, row, row, 1)?
+  left = (cx * 2 * plane_h + y) << shift
+  right = left + (plane_h << shift)
+  last_col = source + row - unit
+  byte_blit_rows(src, edit vertical, source, stride, left, unit, unit, height)?
+  byte_blit_rows(src, edit vertical, last_col, stride, right, unit, unit, height)?
+  done:
+
+# The bypass map is indexed in luma prediction units. Its true entries
+# restore the corresponding rectangle at this component's subsampling.
+fn hevc_sao_restore_pcm src:bytes edit dst:mutbytes pcm:bytes source ss target ds x0 y0 width height pu_log map_width hshift vshift shift bypass pcm_enabled pcm_disabled
+  guard bypass != 0 || (pcm_enabled != 0 && pcm_disabled != 0) else done
+  size = 1 << pu_log
+  row = (size >> hshift) << shift
+  rows = size >> vshift
+  xmin = x0 >> pu_log
+  xmax = (x0 + width) >> pu_log
+  y = y0 >> pu_log
+  ymax = (y0 + height) >> pu_log
+  while y < ymax
+    x = xmin
+    while x < xmax
+      selected = pcm[y * map_width + x]
+      if selected != 0
+        dy = ((y << pu_log) - y0) >> vshift
+        dx = (((x << pu_log) - x0) >> hshift) << shift
+        s = source + dy * ss + dx
+        d = target + dy * ds + dx
+        byte_blit_rows(src, edit dst, s, ss, d, ds, row, rows)?
+      x += 1
+    y += 1
+  done:
