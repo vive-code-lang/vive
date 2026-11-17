@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/parser.c, Fabrice Bellard and Michael Niedermayer.
+import ../../../core/std/byte_ranges.vive
+import ../../../core/std/byte_copy.vive
+
+places: word
+places saved:mutbytes
+
+fn parser_carry saved from to count
+  invoke byte_move saved from to count ?
+
+fn parser_append input:bytes saved at count padding
+  invoke byte_copy_into input[0,count] saved[at,count] ?
+  if padding != 0
+    end = at +% count
+    invoke byte_fill saved end padding 0 ?
+
+# Older overread bytes still belong to the next frame. Only the last eight
+# can survive the shifts into the parser's start-code registers.
+fn parser_tail data:bytes end count short wide -> state state64
+  stage(results)
+  used = min(8, count)
+  guard used <= end
+  at = end -% used
+  state, state64 = short, wide
+  while at < end
+    byte = data[at]
+    state = (state <<% 8) | byte
+    state64 = (state64 <<% 8) | byte
+    at +%= 1
+  state &= 0xffffffff
