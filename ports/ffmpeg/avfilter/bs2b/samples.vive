@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: MIT
+# Bauer stereo crossfeed, copyright 2005 Boris Mikhaylov. See COPYING.libbs2b.
+import ../../../../core/std/int_float.vive
+places: word
+
+private ambient lowpass f64.expr x0 * x1 + x2 * x3
+private ambient highboost f64.expr x0 * x1 + x2 * x3 + x4 * x5
+private ambient truncate f64.trunc_i32
+
+private fn decode data:bytes at kind big -> value:f64
+  let signed
+  if kind == 0
+    raw = data[at]? ^ 128
+    sext signed raw 8
+    goto integer
+  if kind == 1
+    raw = data.u16(big)[at]?
+    sext signed raw 16
+    goto integer
+  if kind == 4
+    raw = data.u64(big)[at]?
+    fp.from_bits value raw
+    return
+  raw = data.u32(big)[at]?
+  if kind == 3
+    let single:f32
+    fp.from_bits single raw ?
+    fp.convert value single
+    return
+  sext signed raw 32
+  integer:
+  value = i64_to_f64(signed)?
+
+private fn limits kind -> high low
+  match kind
+    0 => 0x405fc00000000000, 0xc060000000000000
+    1 => 0x40dfffc000000000, 0xc0e0000000000000
+    2 => 0x41dfffffffc00000, 0xc1e0000000000000
+    _ => 0x3ff0000000000000, 0xbff0000000000000
+
+# Two ordered comparisons preserve NaNs while clipping infinities and
+# finite values to the range of the negotiated sample format.
+private fn clamp bits high low -> clipped
+  magnitude = bits & 0x7fffffffffffffff
+  if magnitude > 0x7ff0000000000000 return bits
+  if bits >> 63
+    if magnitude > (low & 0x7fffffffffffffff) return low
+    return bits
+  if bits > high return high
+  clipped = bits
+
+private fn store data:mutbytes at kind big high low sample_bits
+  raw = clamp(sample_bits, high, low)?
+  if kind == 4
+    data.u64(big)[at] = raw
+    return
+  let wide:f64
+  fp.from_bits wide raw
+  if kind == 3
+    let single:f32
+    fp.convert single wide
+    data.u32(big)[at] = single.bits
+    return
+  let n
+  invoke truncate wide n ?
+  if kind == 0
+    data[at] = n & 255 ^ 128
+    return
+  if kind == 1
+    data.u16(big)[at] = n & 65535
+    return
+  data.u32(big)[at] = n & 0xffffffff
+
+private fn pair data:bytes at width kind big -> left right:f64
+  let l r:f64
+  decode data at kind big l ?
+  next = at +% width
+  decode data next kind big r ?
+  left, right = l, r
+
+fn bauer_pcm src coefficients:bytes dst history:mutbytes kind big
+  let al bl ah ah1 bh gain last_l last_r lo_l lo_r hi_l hi_r:f64
+  let l r next_lo_l next_lo_r next_hi_l next_hi_r sum_l sum_r:f64
+  guard kind <= 4, src.len == 0 || src.len == dst.len
+  width = 4
+  if kind < 2
+    width = 1 <<% kind
+  if kind == 4
+    width = 8
+  stride = width <<% 1
+  guard dst.len & (stride -% 1) == 0
+  static for (v, offset) in [(al,0),(bl,8),(ah,16),(ah1,24),(bh,32),(gain,40)]
+    bits = coefficients.u64(big)[offset]?
+    fp.from_bits v bits
+  static for (v, offset) in [(last_l,0),(last_r,8),(lo_l,16),(lo_r,24),(hi_l,32),(hi_r,40)]
+    bits = history.u64(big)[offset]?
+    fp.from_bits v bits
+  let high low
+  limits kind high low ?
+  at = 0
+  while at < dst.len
+    if src.len == 0
+      pair dst at width kind big l r ?
+      goto filter
+    pair src at width kind big l r ?
+    filter:
+    invoke lowpass al l bl lo_l next_lo_l ?
+    invoke lowpass al r bl lo_r next_lo_r ?
+    invoke highboost ah l ah1 last_l bh hi_l next_hi_l ?
+    invoke highboost ah r ah1 last_r bh hi_r next_hi_r ?
+    sum_l = (next_lo_r + next_hi_l) * gain
+    # The native binary64 entry mixes the right channel directly in the input
+    # frame. The converted formats mix a temporary pair. Operand order is
+    # observable when the channels contain distinct NaN payloads.
+    if kind == 4
+      sum_r = (next_hi_r + next_lo_l) * gain
+    else
+      sum_r = (next_lo_l + next_hi_r) * gain
+    lo_l, lo_r = next_lo_l, next_lo_r
+    hi_l, hi_r = next_hi_l, next_hi_r
+    last_l, last_r = l, r
+    a = sum_l.bits
+    b = sum_r.bits
+    store dst at kind big high low a ?
+    next = at +% width
+    store dst next kind big high low b ?
+    drop l, r, next_lo_l, next_lo_r, next_hi_l, next_hi_r
+    at +%= stride
+  static for (v, offset) in [(last_l,0),(last_r,8),(lo_l,16),(lo_r,24),(hi_l,32),(hi_r,40)]
+    history.u64(big)[offset] = v.bits
