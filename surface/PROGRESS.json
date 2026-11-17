@@ -99,7 +99,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "0999ace92e40e8c7dd899fab5d49232480e05242",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Freeze and qualify explicit returning match arms through existing statement/return lowering; broader match expressions remain separate.",
+  "next_milestone": "Finish stable broad regression and retention for explicit return arms, then inspect public Source-only stored-sum policy reuse.",
   "milestones": [
     {
       "id": "S0",
@@ -1110,6 +1110,30 @@
       "actual_exit": 0,
       "limits": "Private exact one take stored nominal; scalar extras/result; selected finalizer authority unchanged; no public/native ABI, inference or task-cost gain.",
       "evidence": "docs/research/results/incoming-owning-sums-linux-20261117.json"
+    },
+    "explicit_return_arms": {
+      "issue": 436,
+      "rule": "S-OUTCOME-014",
+      "status": "Finite scalar/owner composition qualified; broad checkpoint and retention pending",
+      "qualified_source": "0999ace92e40e8c7dd899fab5d49232480e05242",
+      "tools_source": "e6ffd9486a7e6c613fb46f95221d4d64127ea114",
+      "qualification": "surface/tests/match-return-arms/QUALIFIED.json",
+      "focused_methods": 37,
+      "scalar": {
+        "reference": 36,
+        "native": 72,
+        "contexts": 9,
+        "commands": 24,
+        "actual_exit": 0
+      },
+      "owning_composition": {
+        "reference": 52,
+        "native": 104,
+        "contexts": 13,
+        "commands": 288,
+        "actual_exit": 0
+      },
+      "limits": "Explicit return only; no match expressions, ABI/grant change or whole-agent/performance claim."
     }
   },
   "history": {

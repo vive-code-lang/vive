@@ -7,39 +7,38 @@ Credentials and local configuration never leave `.local/`.
 
 ## Current checkpoint
 
-Private stored named owning-sum consumers (#435 / S-MODULE-015) are implemented
-at `f4719f0f7`. Exactly one explicit private take input, one finalized owner per
-arm, scalar extras/output and the existing checked provider mapping are required.
-Existing transfer, destructive matching and selected cleanup remain authoritative;
-no Core instruction, native owning ABI or new finalizer authority was added.
-[Profile and literal cases](surface/tests/modules/incoming-owning-sums/CONTRACT.md)
+S-OUTCOME-014 explicit returning match arms are implemented at `e6ffd9486`, with
+frozen fixtures at `a147e428e`. `Tag(x) => return value;` uses the existing return
+statement and preserves arm scope/depth, spawn budget and authored source sites.
+`return;` still refuses. Bare expressions/implicit return are outside this slice.
+[Qualification](surface/tests/match-return-arms/QUALIFIED.json)
 
-At source `c1db61819` / tools `7e9e230ad`, the runner and supervisor exit 0:
-52 Reference / 104 full native observations over 13 reused/additive contexts,
-288 expected statuses (284 zero / four missing-grant refusals). Both call modes
-and native O0/O2 pass. The 65-test focused ownership/contract/#431 suite separately
-passes. Eight owned native executables were retired after consumers. Preserve
-first Code/Score fixture refusal, obsolete-exclusion assertion and wrong-pin
-launch failure separately. Release/download/restore-verified evidence is in
-[the retained summary](docs/research/results/incoming-owning-sums-linux-20261117.json).
+At source `0999ace92` / tools `e6ffd9486`, 37 focused methods pass; scalar runtime
+passes 24 commands / 36 Reference / 72 native observations over nine histories.
+The separate child-take owner composition passes 288 expected statuses /
+52 Reference / 104 native observations over 13 reused contexts. Both call modes
+and O0/O2 pass; all 16 owned native products were retired. Matched source pairs
+save six tokens each, not a whole-agent 2x result. Preserve the preparation count,
+baseline observer-message and first constructor-diagnostic test failures.
 
-The earlier private word-header inference is published at `9f2102193`, with
-[verified evidence](docs/research/results/private-ebml-header-linux-20261117.json).
-Original full 2,823 tests / 682 production roots and later integrated runtime,
-cache and native logical-call checks retain their source/tool pins. Declaration
-costs 23 explicit / 16 default / 15 inferred tokens establish no whole-agent gain.
-Paired draft 254 / contract 266 documents incoming sums; pending peer intake must
-preserve latest production changes and all catalog groups.
+Paired D255/C267 is committed at `8335117ec`. Latest peer `dc0dc8a5c` is integrated
+without compiler/runtime-source changes after the qualified tools. A broad Surface
+regression checkpoint is next at this stable combined source; no full pass is
+claimed until its actual exit/report is inspected. Immutable retention is being
+prepared. Read .local instructions for the active guard before advancing HEAD.
 
-Peer production checkpoint: At `4bd14ac37`, all 682 production modules pass. Surface uses 575,892 eligible tokens against 846,883 Core (1.4706×), leaving 152,451 for 2×. B-tree retain, split and append now reproduce the original native worker code on both machines. WavPack record dispatch passed 12,662 callback histories per host. [Corpus](surface/design/token-syntax/README.md) · [Native and compiler clocks](benchmarks/results/2026-11-16-surface-protocols/README.md#b-tree-traversal-and-wavpack-record-dispatch)
+The earlier private word-header and S-MODULE-015 stored-sum consumers are published
+with verified immutable evidence. Their original full-suite/682-root receipts
+retain exact pins. #435 is closed for its bounded private profile; #436 tracks
+explicit returning arms. [Stored-sum evidence](docs/research/results/incoming-owning-sums-linux-20261117.json)
 
 ## Next implementation
 
-Finish retention, reconcile upstream and publish the small #435 commits. Then
-inspect bounded expression-arm authoring through the existing statement parser
-and return/cleanup lowering. Freeze independent evaluation-order, selected owner,
-type and origin cases before grammar changes. No new syntax has been chosen yet.
-Complete normal edit/freshness and whole-agent costs remain separate gates.
+Finish the stable full regression/retention and publish small #436 commits. Then
+consider public Source-only stored-sum policy consumers for cross-module reuse,
+subject to the actual API/authority/import checks and independent two-client
+cases. No public-profile implementation, new rule, ABI or default is selected yet.
+Broader match expressions and complete normal edit/task costs remain separate.
 
 Broader resources, async cancellation, task graphs, complete agent costs, native
 refinement and full deployment parity remain open. Keep SSH and all ledgers.

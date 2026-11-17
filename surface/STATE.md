@@ -1,20 +1,17 @@
 # Surface recovery state
 
-[HANDOVER](../HANDOVER.md), [PLAN](PLAN.md) and [PROGRESS](PROGRESS.json) are the
-active checkpoint. Continue autonomously; no owner pause.
+Continue autonomously; read [HANDOVER](../HANDOVER.md) and machine-local guard.
 
-S-MODULE-015 private stored owning-sum consumers now qualify at `c1db61819`, tools
-`7e9e230ad`: 65 focused tests, 288 expected command statuses, 52 Reference and
-104 native observations over 13 frozen reused/additive contexts. Both call modes
-and O0/O2 pass. Exact one take stored nominal, selected finalizer authority and
-native S_ENTRY remain intact. [Contract](tests/modules/incoming-owning-sums/CONTRACT.md)
+S-OUTCOME-014 explicit returning arms qualify at `0999ace92` / tools `e6ffd9486`:
+37 focused tests, 36 Reference / 72 native scalar observations over nine histories,
+and separately 52 Reference / 104 native child-owner composition observations over
+13 reused contexts. Both call modes and O0/O2 pass. Six source tokens saved per
+matched pair establish no whole-agent gain. [Qualification](tests/match-return-arms/QUALIFIED.json)
 
-Preserve original control nominal-conversion, obsolete-refusal assertion and
-wrong-revision launch failures. Release retention is verified. Private header inference
-was published at `9f2102193`; its full-suite/682-root and runtime/cache evidence
-keeps earlier exact pins. No general inference or whole-agent 2x claim follows.
+Paired D255/C267 and peer `dc0dc8a5c` are integrated. Next run the stable broad
+Surface checkpoint, preserve real failures, complete retention and publish.
+S-MODULE-015/private-header work and verified evidence are already published.
+No broader incoming/public/native owner ABI or match-expression claim follows.
 
-Paired D254/C266 and the implementation are published at `14311b4ae`.
-Next: qualify the bounded explicit-return arm candidate, preserving peer changes. Then freeze a bounded expression-arm candidate through the
-existing statement lowering; no new spelling is selected yet. Broader resources,
-concurrency, edit/task costs and deployment parity remain open.
+Public Source-only stored-sum policy reuse is a possible next profile; a read-only
+intake is pending. Do not implement from speculation or bypass nominal authority.
