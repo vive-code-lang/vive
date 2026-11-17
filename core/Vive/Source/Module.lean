@@ -5,6 +5,7 @@ import Vive.Surface.Frame.Module
 import Vive.Surface.Frame.Logical
 import Vive.Surface.Frame.Family
 import Vive.Source.PrivateTypes
+import Vive.Source.Ambient
 
 namespace Vive.Source
 
@@ -102,6 +103,11 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
       let p := h.declaration.procedure.get!
       let d ← Core.declaredProc p.name
       calls := calls.insert d.name ⟨d.params,p.frame,some ((h.inputs.filter (·.mode == "edit")).map (·.name)),(h.inputs.filter (·.mode == "take")).map (·.name),some (h.outputs.map (·.name))⟩
+    else if (slice.dropPrefix? "private ambient ".toSubstring).isSome then
+      let "private" :: "ambient" :: name :: spelling :: expr := lineTokens slice | continue
+      let op ← (Ambient.operation spelling expr).mapError fun msg => s!"{file.getD "<source>"}:{line}: {msg}"
+      let frame ← Signature.parse (Ambient.signature op)
+      calls := calls.insert name ⟨[],frame,some [],[],some ["result"]⟩
     else if ["proc ","private proc ","policy proc "].any (fun k => (slice.dropPrefix? k.toSubstring).isSome) then
       let raw := lineTokens slice
       let "proc" :: n :: args := (if raw.head? == some "proc" then raw else raw.drop 1) | continue

@@ -8,6 +8,7 @@ private ambient subtract_product f64.expr x0 - x1 * (x2 + -x3)
 private ambient fused f64.fma
 private ambient compare f64.le
 private ambient square_root f64.sqrt
+private ambient add_values f64.add
 
 fn evaluate64 op a b c d -> out
   let w x y z result:f64
@@ -53,6 +54,6 @@ fn evaluate64 op a b c d -> out
     invoke ambient_f64_trunc_i32 w out ?
     return
   if op == 18
-    invoke ambient_f64_add w w result ?
-    return result.bits
+    w = add_values(w,w)?
+    return w.bits
   invoke ambient_f64_trunc_i64 w out ?
