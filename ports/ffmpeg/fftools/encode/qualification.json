@@ -1,0 +1,640 @@
+{
+  "upstream": "FFmpeg n8.1.1",
+  "upstream_commit": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
+  "platform": "Darwin arm64",
+  "hardware": "controlled configuration/device lookup, native AVBufferRef; physical encoding unrun",
+  "checks": [
+    {
+      "name": "video-build",
+      "exit_code": 0
+    },
+    {
+      "name": "default-build",
+      "exit_code": 0
+    },
+    {
+      "name": "paired-build",
+      "exit_code": 0
+    },
+    {
+      "name": "video",
+      "exit_code": 0,
+      "cases": [
+        {
+          "case": "raw",
+          "exit_code": 0,
+          "bytes": [
+            19584
+          ]
+        },
+        {
+          "case": "recording-time",
+          "exit_code": 0,
+          "bytes": [
+            4608
+          ]
+        },
+        {
+          "case": "frame-limit",
+          "exit_code": 0,
+          "bytes": [
+            3456
+          ]
+        },
+        {
+          "case": "delayed-frames",
+          "exit_code": 0,
+          "bytes": [
+            7256,
+            488,
+            904
+          ],
+          "packets": 17,
+          "keyframe_packet_positions": [
+            0
+          ]
+        },
+        {
+          "case": "vstats",
+          "exit_code": 0,
+          "bytes": [
+            9283,
+            2465
+          ]
+        },
+        {
+          "case": "loopback",
+          "exit_code": 0,
+          "bytes": [
+            7256,
+            97920
+          ]
+        },
+        {
+          "case": "open-error",
+          "exit_code": 234,
+          "bytes": []
+        },
+        {
+          "case": "stats-open-error",
+          "exit_code": 254,
+          "bytes": []
+        },
+        {
+          "case": "timestamps",
+          "exit_code": 0,
+          "bytes": [
+            10213,
+            903
+          ],
+          "packets": 17,
+          "keyframe_packet_positions": [
+            0,
+            3,
+            8
+          ]
+        },
+        {
+          "case": "expression",
+          "exit_code": 0,
+          "bytes": [
+            11222,
+            906
+          ],
+          "packets": 17,
+          "keyframe_packet_positions": [
+            0,
+            4,
+            8,
+            12,
+            16
+          ]
+        },
+        {
+          "case": "source",
+          "exit_code": 0,
+          "bytes": [
+            16904,
+            910
+          ],
+          "packets": 17,
+          "keyframe_packet_positions": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16
+          ]
+        },
+        {
+          "case": "scene-metadata",
+          "exit_code": 0,
+          "bytes": [
+            9283,
+            904
+          ],
+          "packets": 17,
+          "keyframe_packet_positions": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "name": "default-media",
+      "exit_code": 0,
+      "cases": [
+        {
+          "case": "pcm-stereo",
+          "exit_code": 0,
+          "bytes": [
+            19012,
+            39,
+            66
+          ],
+          "samples_per_frame": [
+            4096,
+            657
+          ]
+        },
+        {
+          "case": "fixed-aac",
+          "exit_code": 0,
+          "bytes": [
+            1760,
+            116,
+            178
+          ],
+          "samples_per_frame": [
+            1024,
+            1024,
+            1024,
+            1024,
+            657
+          ]
+        },
+        {
+          "case": "subtitle-ass",
+          "exit_code": 0,
+          "bytes": [
+            695
+          ]
+        },
+        {
+          "case": "subtitle-seek",
+          "exit_code": 0,
+          "bytes": [
+            634
+          ]
+        },
+        {
+          "case": "scene-key",
+          "exit_code": 0,
+          "bytes": [
+            10411,
+            75
+          ],
+          "keyframes": [
+            0,
+            3,
+            9
+          ]
+        }
+      ]
+    },
+    {
+      "name": "native",
+      "exit_code": 0,
+      "cases": [
+        {
+          "case": "encoding-stats",
+          "binary": "stock",
+          "exit_code": 0,
+          "bytes": 610,
+          "stderr_bytes": 0
+        },
+        {
+          "case": "video-stats",
+          "binary": "stock",
+          "exit_code": 0,
+          "bytes": 1079,
+          "stderr_bytes": 33
+        },
+        {
+          "case": "ass-rectangles",
+          "binary": "stock",
+          "exit_code": 0,
+          "bytes": 141
+        },
+        {
+          "case": "dvb-draw-clear",
+          "binary": "stock",
+          "exit_code": 0,
+          "bytes": 240
+        },
+        {
+          "case": "packet-timestamps",
+          "binary": "stock",
+          "exit_code": 0,
+          "bytes": 12672,
+          "ordered_packets": 11
+        },
+        {
+          "case": "hardware-context-selection",
+          "binary": "stock",
+          "exit_code": 0,
+          "observations": [
+            "0 frames=1 device=0 visited=2 lookups=1 refs=2,1",
+            "1 frames=0 device=1 visited=4 lookups=2 refs=1,2",
+            "2 frames=0 device=1 visited=4 lookups=2 refs=1,2",
+            "3 frames=0 device=0 visited=2 lookups=1 refs=1,1"
+          ]
+        },
+        {
+          "case": "encoding-stats",
+          "binary": "candidate",
+          "exit_code": 0,
+          "bytes": 610,
+          "stderr_bytes": 0
+        },
+        {
+          "case": "video-stats",
+          "binary": "candidate",
+          "exit_code": 0,
+          "bytes": 1079,
+          "stderr_bytes": 33
+        },
+        {
+          "case": "ass-rectangles",
+          "binary": "candidate",
+          "exit_code": 0,
+          "bytes": 141
+        },
+        {
+          "case": "dvb-draw-clear",
+          "binary": "candidate",
+          "exit_code": 0,
+          "bytes": 240
+        },
+        {
+          "case": "packet-timestamps",
+          "binary": "candidate",
+          "exit_code": 0,
+          "bytes": 12672,
+          "ordered_packets": 11
+        },
+        {
+          "case": "hardware-context-selection",
+          "binary": "candidate",
+          "exit_code": 0,
+          "observations": [
+            "0 frames=1 device=0 visited=2 lookups=1 refs=2,1",
+            "1 frames=0 device=1 visited=4 lookups=2 refs=1,2",
+            "2 frames=0 device=1 visited=4 lookups=2 refs=1,2",
+            "3 frames=0 device=0 visited=2 lookups=1 refs=1,1"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "paired-video",
+      "exit_code": 0,
+      "cases": [
+        {
+          "case": "raw",
+          "exit_code": 0,
+          "bytes": [
+            19584
+          ]
+        },
+        {
+          "case": "recording-time",
+          "exit_code": 0,
+          "bytes": [
+            4608
+          ]
+        },
+        {
+          "case": "frame-limit",
+          "exit_code": 0,
+          "bytes": [
+            3456
+          ]
+        },
+        {
+          "case": "delayed-frames",
+          "exit_code": 0,
+          "bytes": [
+            7256,
+            488,
+            904
+          ],
+          "packets": 17,
+          "keyframe_packet_positions": [
+            0
+          ]
+        },
+        {
+          "case": "vstats",
+          "exit_code": 0,
+          "bytes": [
+            9283,
+            2465
+          ]
+        },
+        {
+          "case": "loopback",
+          "exit_code": 0,
+          "bytes": [
+            7256,
+            97920
+          ]
+        },
+        {
+          "case": "open-error",
+          "exit_code": 234,
+          "bytes": []
+        },
+        {
+          "case": "stats-open-error",
+          "exit_code": 254,
+          "bytes": []
+        },
+        {
+          "case": "timestamps",
+          "exit_code": 0,
+          "bytes": [
+            10213,
+            903
+          ],
+          "packets": 17,
+          "keyframe_packet_positions": [
+            0,
+            3,
+            8
+          ]
+        },
+        {
+          "case": "expression",
+          "exit_code": 0,
+          "bytes": [
+            11222,
+            906
+          ],
+          "packets": 17,
+          "keyframe_packet_positions": [
+            0,
+            4,
+            8,
+            12,
+            16
+          ]
+        },
+        {
+          "case": "source",
+          "exit_code": 0,
+          "bytes": [
+            16904,
+            910
+          ],
+          "packets": 17,
+          "keyframe_packet_positions": [
+            0,
+            1,
+            2,
+            3,
+            4,
+            5,
+            6,
+            7,
+            8,
+            9,
+            10,
+            11,
+            12,
+            13,
+            14,
+            15,
+            16
+          ]
+        },
+        {
+          "case": "scene-metadata",
+          "exit_code": 0,
+          "bytes": [
+            9283,
+            904
+          ],
+          "packets": 17,
+          "keyframe_packet_positions": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "name": "paired-media",
+      "exit_code": 0,
+      "cases": [
+        {
+          "case": "pcm-stereo",
+          "exit_code": 0,
+          "bytes": [
+            19012,
+            39,
+            66
+          ],
+          "samples_per_frame": [
+            4096,
+            657
+          ]
+        },
+        {
+          "case": "fixed-aac",
+          "exit_code": 0,
+          "bytes": [
+            1760,
+            116,
+            178
+          ],
+          "samples_per_frame": [
+            1024,
+            1024,
+            1024,
+            1024,
+            657
+          ]
+        },
+        {
+          "case": "subtitle-ass",
+          "exit_code": 0,
+          "bytes": [
+            695
+          ]
+        },
+        {
+          "case": "subtitle-seek",
+          "exit_code": 0,
+          "bytes": [
+            634
+          ]
+        },
+        {
+          "case": "scene-key",
+          "exit_code": 0,
+          "bytes": [
+            10411,
+            75
+          ],
+          "keyframes": [
+            0,
+            3,
+            9
+          ]
+        }
+      ]
+    },
+    {
+      "name": "paired-native",
+      "exit_code": 0,
+      "cases": [
+        {
+          "case": "encoding-stats",
+          "binary": "stock",
+          "exit_code": 0,
+          "bytes": 610,
+          "stderr_bytes": 0
+        },
+        {
+          "case": "video-stats",
+          "binary": "stock",
+          "exit_code": 0,
+          "bytes": 1079,
+          "stderr_bytes": 33
+        },
+        {
+          "case": "ass-rectangles",
+          "binary": "stock",
+          "exit_code": 0,
+          "bytes": 141
+        },
+        {
+          "case": "dvb-draw-clear",
+          "binary": "stock",
+          "exit_code": 0,
+          "bytes": 240
+        },
+        {
+          "case": "packet-timestamps",
+          "binary": "stock",
+          "exit_code": 0,
+          "bytes": 12672,
+          "ordered_packets": 11
+        },
+        {
+          "case": "hardware-context-selection",
+          "binary": "stock",
+          "exit_code": 0,
+          "observations": [
+            "0 frames=1 device=0 visited=2 lookups=1 refs=2,1",
+            "1 frames=0 device=1 visited=4 lookups=2 refs=1,2",
+            "2 frames=0 device=1 visited=4 lookups=2 refs=1,2",
+            "3 frames=0 device=0 visited=2 lookups=1 refs=1,1"
+          ]
+        },
+        {
+          "case": "encoding-stats",
+          "binary": "candidate",
+          "exit_code": 0,
+          "bytes": 610,
+          "stderr_bytes": 0
+        },
+        {
+          "case": "video-stats",
+          "binary": "candidate",
+          "exit_code": 0,
+          "bytes": 1079,
+          "stderr_bytes": 33
+        },
+        {
+          "case": "ass-rectangles",
+          "binary": "candidate",
+          "exit_code": 0,
+          "bytes": 141
+        },
+        {
+          "case": "dvb-draw-clear",
+          "binary": "candidate",
+          "exit_code": 0,
+          "bytes": 240
+        },
+        {
+          "case": "packet-timestamps",
+          "binary": "candidate",
+          "exit_code": 0,
+          "bytes": 12672,
+          "ordered_packets": 11
+        },
+        {
+          "case": "hardware-context-selection",
+          "binary": "candidate",
+          "exit_code": 0,
+          "observations": [
+            "0 frames=1 device=0 visited=2 lookups=1 refs=2,1",
+            "1 frames=0 device=1 visited=4 lookups=2 refs=1,2",
+            "2 frames=0 device=1 visited=4 lookups=2 refs=1,2",
+            "3 frames=0 device=0 visited=2 lookups=1 refs=1,1"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "real-caller-roots",
+      "exit_code": 0,
+      "registered": 13,
+      "referenced": 13,
+      "missing": [],
+      "unexpected": []
+    },
+    {
+      "name": "sensitivity",
+      "exit_code": 0,
+      "cases": [
+        {
+          "case": "first-packet-parameters",
+          "stock_exit": 0,
+          "candidate_exit": 0,
+          "mutant_exit": 190,
+          "stock_candidate_bytes": 97920,
+          "mutant_bytes": 0
+        },
+        {
+          "case": "forced-keyframe-threshold",
+          "stock_exit": 0,
+          "candidate_exit": 0,
+          "mutant_exit": 0,
+          "stock_candidate_keyframes": [
+            0,
+            3,
+            8
+          ],
+          "mutant_keyframes": [
+            0
+          ]
+        }
+      ]
+    }
+  ]
+}
