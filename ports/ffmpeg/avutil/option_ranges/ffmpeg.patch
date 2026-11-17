@@ -26,7 +26,7 @@
  
 +#include "config.h"
 +#if CONFIG_LIBVIVE_OPT_RANGES
-+#include <ranges_adapter.h>
++#include <option_ranges_adapter.h>
 +#endif
 +
  int av_opt_query_ranges(AVOptionRanges **ranges_arg, void *obj, const char *key, int flags)
