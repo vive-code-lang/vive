@@ -21,7 +21,7 @@ passes 17 commands plus 4 malformed metadata controls. Three generic swap admiss
 controls and four edit/Core Reference observations pass. The final production
 followup at `e65641ee2` passes all 682 roots: 680 in place plus two experiments using
 their maintained generated fixtures. These are finite gates, not a native theorem.
-Peer production checkpoint: All 682 roots pass at `58b4d6403`. The entire eligible corpus uses 594,308 Surface tokens against 846,883 Core (1.4250×), 170,867 above 2×. All 117 workloads passed both hosts at `206ecef57`, with median Surface/Core runtime 0.9996 M5 and 0.9998 Xeon. The current 36 workers reproduce that C. Repeated M5 reserved-map and reserved-set medians were 1.0215× and 1.0113×; the alternative probe loops did not improve all lifecycles. [Corpus](surface/design/token-syntax/README.md) · [Per-workload follow-up](benchmarks/results/2026-11-16-surface-protocols/README.md#full-native-comparison-after-the-call-migration)
+Peer production checkpoint: All 682 roots pass at `237e804d3`. Surface uses 587,068 eligible tokens against 846,883 Core (1.4426×), leaving 163,627 for 2×. All 648 signature migrations reproduced their declarations. The 36 suite workers retain the C or both host objects from the timed cohort. The M5 reserved-container follow-up remains open. [Corpus](surface/design/token-syntax/README.md) · [Parameter-group costs](benchmarks/results/2026-11-16-surface-protocols/README.md#direct-parameter-groups)
 
 Preserve first failures: initial Lean build/runner type errors, original
 678/682 calibration, generic check-versus-run discrepancy, and the `26d` full run

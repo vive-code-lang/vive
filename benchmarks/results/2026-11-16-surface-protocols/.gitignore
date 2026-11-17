@@ -1537,3 +1537,27 @@
 /runtime-206ecef57/xeon/verification.json
 /runtime-206ecef57/xeon/xeon-wrap-words-head-half-crossover.json
 # end
+
+# evidence-2026-11-05/logical-surface-parameter-groups-20261117.tar.gz
+/parameter-groups/caller.txt
+/parameter-groups/conformance.txt
+/parameter-groups/copies/CopyUses.lean
+/parameter-groups/copies/edits.json
+/parameter-groups/copies/held.json
+/parameter-groups/copies/kept.json
+/parameter-groups/copies/report.json
+/parameter-groups/copies/results-arm64.json
+/parameter-groups/copies/results-x86_64.json
+/parameter-groups/copies/suite-check/objects-arm64.json
+/parameter-groups/copies/suite-check/objects-x86_64.json
+/parameter-groups/count.txt
+/parameter-groups/declarations.json
+/parameter-groups/final-cost.txt
+/parameter-groups/groups.json
+/parameter-groups/package.json
+/parameter-groups/package.py
+/parameter-groups/package.txt
+/parameter-groups/qualified-suite.json
+/parameter-groups/roots.txt
+/parameter-groups/transfer.txt
+# end

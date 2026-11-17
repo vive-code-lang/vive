@@ -6,15 +6,15 @@ The target is **at most 423,441 authored tokens** across the 682 physical produc
 
 ## Production measurements
 
-At the [production revision](https://github.com/vive-code-lang/vive/tree/58b4d6403bdc4abaa0796fd2852b26ae15049cee), the eligible corpus uses **594,308 tokens**, or **1.4250×** as compact as Core. Reaching 2× requires removing **170,867 more tokens**. All 682 roots pass admission. Every paired procedure uses a logical Surface declaration. The 16 design-sample modules take 3,833 tokens against 7,962 in Core, or 2.08×.
+At the [production revision](https://github.com/vive-code-lang/vive/tree/237e804d3cabdb61035875ab4859f3dc6314d5bd), the eligible corpus uses **587,068 tokens**, or **1.4426×** as compact as Core. Reaching 2× requires removing **163,627 more tokens**. All 682 roots pass admission. Every paired procedure uses a logical Surface declaration. The 16 design-sample modules take 3,798 tokens against 7,962 in Core, or 2.10×.
 
 | Production files | Files | Core tokens | Surface tokens |
 | --- | ---: | ---: | ---: |
-| Stdlib | 136 | 194,810 | 130,560 |
-| DefraDB | 139 | 125,247 | 89,872 |
-| FFmpeg | 407 | 526,826 | 373,876 |
+| Stdlib | 136 | 194,810 | 128,805 |
+| DefraDB | 139 | 125,247 | 88,793 |
+| FFmpeg | 407 | 526,826 | 369,470 |
 
-Run `python3 surface/design/token-syntax/count.py --working-tree` to reproduce the count. It charges all eight shared implementation modules once across their importers, including their 4,606 eligible tokens. Direct calls now introduce typed result places. The 1,024-call compiler workload took 69.07 ms with inferred destinations and 71.31 ms with explicit local bindings. Scoped record bindings reproduced their explicit Core instructions in all 56 migrated modules. G.711, CRC and retained FFV1 row exports reproduced native objects on both targets. The 21-name schema registry matched 31,755 observations per host and improved all 18 timed comparisons on both hosts. The three HTTP parsers ran 24 paired blocks for complete, rejected and mixed requests per host. [Runtime, compile time and rebuild time](../../../benchmarks/results/2026-11-16-surface-protocols/README.md)
+Run `python3 surface/design/token-syntax/count.py --working-tree` to reproduce the count. It charges all eight shared implementation modules once across their importers, including their 4,574 eligible tokens. Direct calls now introduce typed result places. The 1,024-call compiler workload took 69.07 ms with inferred destinations and 71.31 ms with explicit local bindings. Scoped record bindings reproduced their explicit Core instructions in all 56 migrated modules. G.711, CRC and retained FFV1 row exports reproduced native objects on both targets. The 21-name schema registry matched 31,755 observations per host and improved all 18 timed comparisons on both hosts. The three HTTP parsers ran 24 paired blocks for complete, rejected and mixed requests per host. [Runtime, compile time and rebuild time](../../../benchmarks/results/2026-11-16-surface-protocols/README.md)
 
 ## Count the work the author owns
 

@@ -3627,5 +3627,14 @@
       "bytes": 2138330,
       "source_revision": "58b4d6403bdc4abaa0796fd2852b26ae15049cee"
     }
+  ],
+  "logical-surface-parameter-groups-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-parameter-groups-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 104039,
+      "source_revision": "237e804d3cabdb61035875ab4859f3dc6314d5bd"
+    }
   ]
 }
