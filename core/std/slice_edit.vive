@@ -26,19 +26,13 @@ fn slice_last_mut<P,T>(edit child, edit state)
 fn slice_iter_mut<P,T>(edit child, edit state)
   slice.len(n, child)
   i = 0
-  next:
-  guard i < n else done
-  edit.call(edit_resident<P,T>, child, i, state) ?
-  i +%= 1
-  goto next
-  done:
+  while i < n
+    edit.call(edit_resident<P,T>, child, i, state) ?
+    i +%= 1
 
 fn slice_iter_mut_rev<P,T>(edit child, edit state)
   slice.len(i, child)
-  next:
-  guard i != 0 else done
-  edit:
-  i -%= 1
-  edit.call(edit_resident<P,T>, child, i, state) ?
-  goto next
-  done:
+  while i != 0
+    edit:
+    i -%= 1
+    edit.call(edit_resident<P,T>, child, i, state) ?

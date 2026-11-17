@@ -111,19 +111,17 @@ fn slice_join_words(edit rows:slice<Vector<word>>, edit sep:slice<word>) -> dest
     row -%= 1
     goto gaps
   row = 0
-  next:
-  guard row < count else done
-  guard row != 0 else open
-  buffer.extend_from_slice(dest, sep) else discard
-  open:
-  slice.get(inner, rows, row) else discard
-  buffer.len(length, inner)
-  slice.open(contents, inner, 0, length) else bad_inner
-  buffer.extend_from_slice(dest, contents) else bad_contents
-  drop(contents)
-  drop(inner)
-  row +%= 1
-  goto next
+  while row < count
+    guard row != 0 else open
+    buffer.extend_from_slice(dest, sep) else discard
+    open:
+    slice.get(inner, rows, row) else discard
+    buffer.len(length, inner)
+    slice.open(contents, inner, 0, length) else bad_inner
+    buffer.extend_from_slice(dest, contents) else bad_contents
+    drop(contents)
+    drop(inner)
+    row +%= 1
   done:
   return
   bad_contents:

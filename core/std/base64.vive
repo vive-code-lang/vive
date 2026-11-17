@@ -226,16 +226,13 @@ fn base64_decode_prefix(src, edit dst, table) -> consumed written
   word = 0
   read = 0
   shift = 24
-  fill:
-  guard read < left else convert
-  idx = pos +% read
-  c = src[idx]
-  c <<%= shift
-  word |= c
-  shift -%= 8
-  read +%= 1
-  goto fill
-  convert:
+  while read < left
+    idx = pos +% read
+    c = src[idx]
+    c <<%= shift
+    word |= c
+    shift -%= 8
+    read +%= 1
   base64_read_quad(table, word, edit value, edit count)?
   select.lt(count, left, count, left, count)
   base64_store_prefix(dst, edit out, value, count)?

@@ -63,26 +63,24 @@ private fn policy_rehash<K,V>(edit cells:slots<PolicyCell<K,V>>, edit meta:owner
     out = 0
     bucket = 0
     guard top != 0 else install
-    next_bucket:
-    guard bucket < old_dirs else install
-    owner.load(cursor, meta, bucket) else broken
-    while cursor != 0
-      i = cursor -% 1
-      at = old_dirs +% i
-      owner.load(cursor, meta, at) else broken
-      slots.take(cells, i, key) else broken
-      node = &key
-      hash = node.hash
-      slots.put(fresh, out, key) else broken_key
-      head = hash & newmask
-      owner.load(prev, nextmeta, head) else broken
-      link = out +% 1
-      owner.store(nextmeta, head, link) else broken
-      at = dirs +% out
-      owner.store(nextmeta, at, prev) else broken
-      out +%= 1
-    bucket +%= 1
-    goto next_bucket
+    while bucket < old_dirs
+      owner.load(cursor, meta, bucket) else broken
+      while cursor != 0
+        i = cursor -% 1
+        at = old_dirs +% i
+        owner.load(cursor, meta, at) else broken
+        slots.take(cells, i, key) else broken
+        node = &key
+        hash = node.hash
+        slots.put(fresh, out, key) else broken_key
+        head = hash & newmask
+        owner.load(prev, nextmeta, head) else broken
+        link = out +% 1
+        owner.store(nextmeta, head, link) else broken
+        at = dirs +% out
+        owner.store(nextmeta, at, prev) else broken
+        out +%= 1
+      bucket +%= 1
     install:
     slots.release_empty(cells) else broken
     drop(meta)

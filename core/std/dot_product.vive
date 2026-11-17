@@ -13,19 +13,17 @@ fn dot_i16(a b:bytes, big:word) -> sum:word
   at = 0
   guard n >= 2 else done
   last = n -% 2
-  loop:
-  guard at <= last else done
-  if big == 0
-    x = a.u16le[at]
-    y = b.u16le[at]
-    goto accumulate
-  x = a.u16be[at]
-  y = b.u16be[at]
-  accumulate:
-  sext(x, x, 16)
-  sext(y, y, 16)
-  total +%= x *% y
-  at +%= 2
-  goto loop
+  while at <= last
+    if big == 0
+      x = a.u16le[at]
+      y = b.u16le[at]
+      goto accumulate
+    x = a.u16be[at]
+    y = b.u16be[at]
+    accumulate:
+    sext(x, x, 16)
+    sext(y, y, 16)
+    total +%= x *% y
+    at +%= 2
   done:
   sum = total

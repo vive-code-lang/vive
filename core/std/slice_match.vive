@@ -31,18 +31,15 @@ private fn slice_edge_match<T>(edit data pattern:slice<T>, back) -> same
   first = n -% k
   select.eq(first, back, 0, 0, first)
   i = 0
-  next:
-  guard i < k else matches
-  at = first +% i
-  slice.get(a, data, at) else invalid
-  slice.get(b, pattern, i) else release
-  ref.eq(equal, a, b)
-  drop(a)
-  drop(b)
-  guard equal != 0 else absent
-  i +%= 1
-  goto next
-  matches:
+  while i < k
+    at = first +% i
+    slice.get(a, data, at) else invalid
+    slice.get(b, pattern, i) else release
+    ref.eq(equal, a, b)
+    drop(a)
+    drop(b)
+    guard equal != 0 else absent
+    i +%= 1
   return 1
   absent:
   return 0

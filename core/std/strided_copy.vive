@@ -85,27 +85,25 @@ fn byte_copy_rows(prefix suffix:bytes, edit dst, first pitch width rows suffix_a
     goto single_row
   at = first
   pos = 0
-  row:
-  guard pos < total else done
-  if at < left
-    room = left -% at
-    if width <= room
-      invoke byte_copy_bulk(prefix[at,width], dst[pos,width], n) ?
+  while pos < total
+    if at < left
+      room = left -% at
+      if width <= room
+        invoke byte_copy_bulk(prefix[at,width], dst[pos,width], n) ?
+        goto next
+        # An empty gap can put the boundary between the two reads inside a row.
+      invoke byte_copy_bulk(prefix[at,room], dst[pos,room], n) ?
+      rem = width -% room
+      start = pos +% room
+      drop(n)
+      invoke byte_copy_bulk(suffix[0,rem], dst[start,rem], n) ?
       goto next
-      # An empty gap can put the boundary between the two reads inside a row.
-    invoke byte_copy_bulk(prefix[at,room], dst[pos,room], n) ?
-    rem = width -% room
-    start = pos +% room
+    start = at -% suffix_at
+    invoke byte_copy_bulk(suffix[start,width], dst[pos,width], n) ?
+    next:
     drop(n)
-    invoke byte_copy_bulk(suffix[0,rem], dst[start,rem], n) ?
-    goto next
-  start = at -% suffix_at
-  invoke byte_copy_bulk(suffix[start,width], dst[pos,width], n) ?
-  next:
-  drop(n)
-  pos +%= width
-  at +%= pitch
-  goto row
+    pos +%= width
+    at +%= pitch
   done:
   copied = pos
 

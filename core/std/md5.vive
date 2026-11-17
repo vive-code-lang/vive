@@ -35,49 +35,49 @@ private fn md5_block(src, pos, edit a b c d)
   cc = c
   dd = d
   i = 0
-  step:
-  if i < 16
-    # F(b,c,d) = d xor (b and (c xor d)).
-    f = c ^ d
-    f = b & f
-    f = d ^ f
-    g = i
-    goto rotate
-  if i < 32
-    # G(b,c,d) = c xor (d and (b xor c)).
-    f = b ^ c
-    f = d & f
-    f = c ^ f
-    g = i *% 5 +% 1
-    goto rotate
-  if i < 48
-    f = b ^ c ^ d
-    g = i *% 3 +% 5
-    goto rotate
-  # I(b,c,d) = c xor not((not b) and d), with a 32-bit complement.
-  f = (b ^ 0xffffffff) & d ^ 0xffffffff ^ c
-  g = i *% 7
-  rotate:
-  g &= 15
-  g <<%= 2
-  g = pos +% g
-  bytes.read(m, src, g, u32le) ?
-  invoke md5_constant(i, =>, k) ?
-  x = a +% f +% k +% m & 0xffffffff
-  s = (i & 0x30) >> 2
-  tmp = i & 3
-  s +%= tmp
-  invoke md5_rotation(s) ?
-  tmp = 32 -% s
-  turn = x >>% tmp
-  x <<%= s
-  x = x +% turn +% b
-  a = d
-  d = c
-  c = b
-  b = x & 0xffffffff
-  i +%= 1
-  guard i >= 64 else step
+  repeat
+    if i < 16
+      # F(b,c,d) = d xor (b and (c xor d)).
+      f = c ^ d
+      f = b & f
+      f = d ^ f
+      g = i
+      goto rotate
+    if i < 32
+      # G(b,c,d) = c xor (d and (b xor c)).
+      f = b ^ c
+      f = d & f
+      f = c ^ f
+      g = i *% 5 +% 1
+      goto rotate
+    if i < 48
+      f = b ^ c ^ d
+      g = i *% 3 +% 5
+      goto rotate
+    # I(b,c,d) = c xor not((not b) and d), with a 32-bit complement.
+    f = (b ^ 0xffffffff) & d ^ 0xffffffff ^ c
+    g = i *% 7
+    rotate:
+    g &= 15
+    g <<%= 2
+    g = pos +% g
+    bytes.read(m, src, g, u32le) ?
+    invoke md5_constant(i, =>, k) ?
+    x = a +% f +% k +% m & 0xffffffff
+    s = (i & 0x30) >> 2
+    tmp = i & 3
+    s +%= tmp
+    invoke md5_rotation(s) ?
+    tmp = 32 -% s
+    turn = x >>% tmp
+    x <<%= s
+    x = x +% turn +% b
+    a = d
+    d = c
+    c = b
+    b = x & 0xffffffff
+    i +%= 1
+  until i >= 64
   a = a +% aa & 0xffffffff
   b = b +% bb & 0xffffffff
   c = c +% cc & 0xffffffff

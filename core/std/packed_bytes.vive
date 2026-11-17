@@ -38,14 +38,11 @@ fn packed_from(edit src, offset count) -> out:PackedBytes
   owner.new(data, words) else refused
   i = 0
   at = 0
-  blocks:
-  guard i < full else remainder
-  bytes.read(value, part, at, u64be) else invalid
-  owner.store(data, i, value) else invalid
-  at +%= 8
-  i +%= 1
-  goto blocks
-  remainder:
+  while i < full
+    bytes.read(value, part, at, u64be) else invalid
+    owner.store(data, i, value) else invalid
+    at +%= 8
+    i +%= 1
   if tail != 0
     invoke packed_tail(part, .., last) else invalid
     owner.store(data, i, last) else invalid
@@ -89,23 +86,20 @@ private fn write_packed_prefix: packed_prefix_signature
   full = size >> 3
   i = 0
   pos = 0
-  blocks:
-  guard i < full else remainder
-  ref.load(value, data, i) ?
-  dest.u64be[pos] = value
-  pos +%= 8
-  i +%= 1
-  goto blocks
-  remainder:
+  while i < full
+    ref.load(value, data, i) ?
+    dest.u64be[pos] = value
+    pos +%= 8
+    i +%= 1
   tail = size & 7
   guard tail != 0 else done
   ref.load(value, data, i) ?
-  last:
-  dest[pos] = (value >> 56)
-  value <<%= 8
-  pos +%= 1
-  tail -%= 1
-  guard tail == 0 else last
+  repeat
+    dest[pos] = (value >> 56)
+    value <<%= 8
+    pos +%= 1
+    tail -%= 1
+  until tail == 0
   done:
 
 fn packed_write(edit key, edit out:mutbytes, offset)
@@ -268,17 +262,17 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
     shift = offset <<% 3
     right = 64 -% shift
     ref.load(carry, src, read_slot) else held
-    joined:
-    read_slot +%= 1
-    ref.load(next, src, read_slot) else held
-    wire = carry <<% shift
-    wire |= next >>% right
-    owner.store(data, write_slot, wire) else held
-    drop(wire)
-    carry = next
-    write_slot +%= 1
-    words -%= 1
-    guard words == 0 else joined
+    repeat
+      read_slot +%= 1
+      ref.load(next, src, read_slot) else held
+      wire = carry <<% shift
+      wire |= next >>% right
+      owner.store(data, write_slot, wire) else held
+      drop(wire)
+      carry = next
+      write_slot +%= 1
+      words -%= 1
+    until words == 0
     release:
     drop(src)
     left &= 7
@@ -357,14 +351,11 @@ fn packed_starts_with(edit key prefix:ref<PackedBytes>) -> found
   full = n >> 3
   tail = n & 7
   i = 0
-  blocks:
-  guard i < full else partial
-  ref.load(x, a, i) else invalid
-  ref.load(y, b, i) else invalid
-  guard x == y else different
-  i +%= 1
-  goto blocks
-  partial:
+  while i < full
+    ref.load(x, a, i) else invalid
+    ref.load(y, b, i) else invalid
+    guard x == y else different
+    i +%= 1
   guard tail != 0 else equal
   ref.load(x, a, i) else invalid
   ref.load(y, b, i) else invalid
@@ -405,14 +396,11 @@ fn packed_bytes_hash(src) -> hash
   invoke fold_word(words, hash) else invalid
   i = 0
   at = 0
-  blocks:
-  guard i < full else remainder
-  bytes.read(w, src, at, u64be) else invalid
-  invoke fold_word(w, hash) else invalid
-  at +%= 8
-  i +%= 1
-  goto blocks
-  remainder:
+  while i < full
+    bytes.read(w, src, at, u64be) else invalid
+    invoke fold_word(w, hash) else invalid
+    at +%= 8
+    i +%= 1
   if tail != 0
     invoke packed_tail(.., last) else invalid
     invoke fold_word(last, hash) else invalid
@@ -433,15 +421,12 @@ fn packed_eq_bytes(edit key, edit src) -> equal
   data = &key.data
   i = 0
   at = 0
-  blocks:
-  guard i < full else remainder
-  bytes.read(w, src, at, u64be) else release
-  ref.load(resident, data, i) else release
-  guard resident == w else unequal
-  at +%= 8
-  i +%= 1
-  goto blocks
-  remainder:
+  while i < full
+    bytes.read(w, src, at, u64be) else release
+    ref.load(resident, data, i) else release
+    guard resident == w else unequal
+    at +%= 8
+    i +%= 1
   if tail != 0
     invoke packed_tail(.., last) else release
     ref.load(resident, data, i) else release

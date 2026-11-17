@@ -61,14 +61,12 @@ fn byte_move(edit data, src dst count)
   backward:
   a = src +% count
   b = dst +% count
-  back:
-  guard left != 0 else done
-  a -%= 1
-  b -%= 1
-  value = data[a]
-  data[b] = value
-  left -%= 1
-  goto back
+  while left != 0
+    a -%= 1
+    b -%= 1
+    value = data[a]
+    data[b] = value
+    left -%= 1
   done:
 
 private fn byte_fill_view(data, value)
@@ -77,12 +75,9 @@ private fn byte_fill_view(data, value)
     data.u64le[0] = (value *% 0x0101010101010101)
     return
   i = 0
-  loop:
-  guard i < n else done
-  data[i] = value
-  i +%= 1
-  goto loop
-  done:
+  while i < n
+    data[i] = value
+    i +%= 1
 
 # Fill a checked subwindow with one byte. A bad value or range leaves all
 # bytes untouched. The implementation does not read the existing contents.
@@ -97,12 +92,10 @@ fn byte_repeat_prefix(edit data, prefix)
   guard size != 0 else done
   guard 0 < prefix
   filled = prefix
-  loop:
-  guard filled < size else done
-  count = size -% filled
-  if count > filled
-    count = filled
-  invoke byte_move(data, 0, filled, count) ?
-  filled +%= count
-  goto loop
+  while filled < size
+    count = size -% filled
+    if count > filled
+      count = filled
+    invoke byte_move(data, 0, filled, count) ?
+    filled +%= count
   done:

@@ -8,17 +8,14 @@ private fn slice_bound<T>(edit data:slice<T>, edit key:ref<T>, limit) -> pos
   slice.len(size, data)
   pos = 0
   guard size != 0 else done
-  narrow:
-  guard 1 < size else last
-  half = size >> 1
-  mid = pos +% half
-  slice.get(item, data, mid) else refused
-  ref.cmp(order, item, key)
-  drop(item)
-  select.lt(pos, order, limit, mid, pos)
-  size -%= half
-  goto narrow
-  last:
+  while 1 < size
+    half = size >> 1
+    mid = pos +% half
+    slice.get(item, data, mid) else refused
+    ref.cmp(order, item, key)
+    drop(item)
+    select.lt(pos, order, limit, mid, pos)
+    size -%= half
   slice.get(item, data, pos) else refused
   ref.cmp(order, item, key)
   drop(item)

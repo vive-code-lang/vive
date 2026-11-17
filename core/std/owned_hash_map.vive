@@ -120,20 +120,17 @@ private fn hm_rehash<K,V>(edit cells, edit mask, next_cap)
     next_mask = next_cap -% 1
     scan_start:
     i = 0
-    scan:
-    guard i < cap else finish
-    slots.borrow(bucket, cells, i) else advance
-    hash = bucket.hash
-    dest = hash & next_mask
-    probe:
-    slots.move(cells, i, next, dest) -> advance, occupied
-    occupied:
-    dest = dest +% 1 & next_mask
-    goto probe
-    advance:
-    i +%= 1
-    goto scan
-    finish:
+    while i < cap
+      slots.borrow(bucket, cells, i) else advance
+      hash = bucket.hash
+      dest = hash & next_mask
+      probe:
+      slots.move(cells, i, next, dest) -> advance, occupied
+      occupied:
+      dest = dest +% 1 & next_mask
+      goto probe
+      advance:
+      i +%= 1
     slots.release_empty(cells) else scan_start
     move(next, cells)
     mask = next_mask
@@ -751,31 +748,28 @@ private fn hm_disjoint_plan<K,V>(edit cells:ref<slots<HmBucket<K,V>>>, mask, edi
   let query, bucket:ref<HmBucket<K,V>>, hash pos earlier
   slice.len(n, queries)
   i = 0
-  next:
-  guard i < n else done
-  slice.get(query, queries, i) ?
-  ref.hash(hash, query)
-  invoke hm_find(..) -> found, absent
-  found:
-  drop(hash)
-  marker = pos +% 1
-  drop(pos)
-  j = 0
-  distinct:
-  guard j < i else save
-  earlier = positions[j]?
-  guard earlier != marker
-  j +%= 1
-  goto distinct
-  absent:
-  drop(hash)
-  drop(pos)
-  marker = 0
-  save:
-  positions[i] = marker
-  i +%= 1
-  goto next
-  done:
+  while i < n
+    slice.get(query, queries, i) ?
+    ref.hash(hash, query)
+    invoke hm_find(..) -> found, absent
+    found:
+    drop(hash)
+    marker = pos +% 1
+    drop(pos)
+    j = 0
+    distinct:
+    guard j < i else save
+    earlier = positions[j]?
+    guard earlier != marker
+    j +%= 1
+    goto distinct
+    absent:
+    drop(hash)
+    drop(pos)
+    marker = 0
+    save:
+    positions[i] = marker
+    i +%= 1
 
 # Resolve every query and reserve both result stores before vacating a bucket.
 fn map_get_disjoint_mut<K,V>(take map, edit queries:slice<K>) -> held:MapDisjoint<K,V>, values:slots<V> ! map
@@ -788,23 +782,20 @@ fn map_get_disjoint_mut<K,V>(take map, edit queries:slice<K>) -> held:MapDisjoin
   slots.init(keys, n) else recover
   slots.init(values, n) else empty_keys
   i = 0
-  next:
-  guard i < n else opened
-  position:
-  owner.load(pos, positions, i) else position
-  if pos != 0
-    pos -%= 1
-    take:
-    slots.take(cells, pos, original) else take
-    unpack(original, tag, ..)
-    pack(ticket, pos, tag, key)
-    save_key:
-    slots.put(keys, i, ticket) else save_key
-    save_value:
-    slots.put(values, i, value) else save_value
-  i +%= 1
-  goto next
-  opened:
+  while i < n
+    position:
+    owner.load(pos, positions, i) else position
+    if pos != 0
+      pos -%= 1
+      take:
+      slots.take(cells, pos, original) else take
+      unpack(original, tag, ..)
+      pack(ticket, pos, tag, key)
+      save_key:
+      slots.put(keys, i, ticket) else save_key
+      save_value:
+      slots.put(values, i, value) else save_value
+    i +%= 1
   drop(positions)
   pack(map, ..)
   pack(held, .., n)
@@ -829,29 +820,24 @@ fn map_disjoint_close<K,V>(take held:MapDisjoint<K,V>, take values:slots<V>) -> 
     slots.len(returned, values)
     guard present == returned
     i = 0
-    check:
-    guard i < n else restore
-    slots.has(keys, i) -> selected, advance_check
-    selected:
-    slots.has(values, i) ?
-    advance_check:
-    i +%= 1
-    goto check
-    restore:
+    while i < n
+      slots.has(keys, i) -> selected, advance_check
+      selected:
+      slots.has(values, i) ?
+      advance_check:
+      i +%= 1
     unpack(map, ..)
     i = 0
-    next:
-    guard i < n else empty_keys
-    slots.take(keys, i, ticket) else advance
-    take:
-    slots.take(values, i, value) else take
-    unpack(ticket, pos, tag, key)
-    pack(original, tag, ..)
-    put:
-    slots.put(cells, pos, original) else put
-    advance:
-    i +%= 1
-    goto next
+    while i < n
+      slots.take(keys, i, ticket) else advance
+      take:
+      slots.take(values, i, value) else take
+      unpack(ticket, pos, tag, key)
+      pack(original, tag, ..)
+      put:
+      slots.put(cells, pos, original) else put
+      advance:
+      i +%= 1
     empty_keys:
     slots.release_empty(keys) else empty_keys
     empty_values:

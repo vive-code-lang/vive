@@ -108,17 +108,17 @@ fn slice_repeat_word(edit data:slice<word>, copies) -> vec:Vector<word>
   buffer.init(vec, total) else refused
   guard total != 0 else done
   round = 0
-  repeat:
-  at = 0
-  copy:
-  slice.get(item, data, at) else discard
-  ref.word(value, item)
-  drop(item)
-  buffer.put(vec, value) else discard
-  at +%= 1
-  guard at >= width else copy
-  round +%= 1
-  guard round >= copies else repeat
+  repeat
+    at = 0
+    repeat
+      slice.get(item, data, at) else discard
+      ref.word(value, item)
+      drop(item)
+      buffer.put(vec, value) else discard
+      at +%= 1
+    until at >= width
+    round +%= 1
+  until round >= copies
   done:
   return
   discard:

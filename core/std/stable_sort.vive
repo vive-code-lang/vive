@@ -57,22 +57,19 @@ private fn sort_merge<K,V>(edit vec, edit src dst:owner, first middle end)
 private fn sort_permute<K,V>(edit vec, edit p:owner, n)
   let source
   first = 0
-  next:
-  guard first < n else done
-  at = first
-  cycle:
-  source = p[at]?
-  guard source != first else closed
-  swap:
-  buffer.swap(vec, at, source) ?
-  p[at] = at
-  at = source
-  goto cycle
-  closed:
-  p[at] = at
-  first +%= 1
-  goto next
-  done:
+  while first < n
+    at = first
+    cycle:
+    source = p[at]?
+    guard source != first else closed
+    swap:
+    buffer.swap(vec, at, source) ?
+    p[at] = at
+    at = source
+    goto cycle
+    closed:
+    p[at] = at
+    first +%= 1
 
 # Return 0 for nondecreasing keys, 1 for strictly decreasing keys, and 2
 # for other input. Only strictly decreasing keys can be reversed stably.
@@ -110,29 +107,23 @@ fn vector_key_permutation<K,V>(edit vec) -> p:owner
   buffer.len(n, vec)
   owner.new(p, n) ?
   i = 0
-  indices:
-  guard i < n else scratch
-  owner.store(p, i, i) else release_p
-  i +%= 1
-  goto indices
-  scratch:
+  while i < n
+    owner.store(p, i, i) else release_p
+    i +%= 1
   if n > 1
     owner.new(q, n) else release_p
     width = 1
     pass:
     first = 0
-    pair:
-    guard first < n else rotate
-    room = n -% first
-    select.lt(middle, width, room, width, room)
-    middle = first +% middle
-    room = n -% middle
-    select.lt(end, width, room, width, room)
-    end = middle +% end
-    invoke sort_merge(vec, p, q, ..) else release_both
-    first = end
-    goto pair
-    rotate:
+    while first < n
+      room = n -% first
+      select.lt(middle, width, room, width, room)
+      middle = first +% middle
+      room = n -% middle
+      select.lt(end, width, room, width, room)
+      end = middle +% end
+      invoke sort_merge(vec, p, q, ..) else release_both
+      first = end
     move(p, tmp)
     move(q, p)
     move(tmp, q)
