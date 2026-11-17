@@ -299,9 +299,12 @@ fn map_vacant_close<K,V>(take entry:MapVacant<K,V>) -> map, key ! entry
   unpack(entry, ..)
 
 fn map_vacant_insert<K,V>(take entry:MapVacant<K,V>, take value) -> map ! entry value
+  let cells mask
   with move entry as map pos hash key
     with edit map as cells mask
-      hm_insert_at(..) ?
+      if try hm_insert_at(..)
+        return
+      fail
 
 # The occupied value is already with the caller. Remove the resident key and
 # close the hole in its probe chain before returning the map.
