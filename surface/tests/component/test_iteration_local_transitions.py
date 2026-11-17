@@ -16,14 +16,20 @@ sources = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(sources)
 
 
+split_spec = importlib.util.spec_from_file_location('iteration_split_discriminator', PACKET/'split_discriminator.py')
+split = importlib.util.module_from_spec(split_spec)
+split_spec.loader.exec_module(split)
+
+
 class IterationLocalTransitions(unittest.TestCase):
     @contextmanager
-    def checked(self, text, *, legacy=False):
+    def checked(self, text, *, legacy=False, provider_source=None):
         with tempfile.TemporaryDirectory() as directory:
             graph = Path(directory)
             provider_path = graph/'provider.vive'
-            provider_path.write_text((ROOT/'surface/tests/resources/count-iteration/preserved/provider.vive').read_text()
-                                     if legacy else sources.native_provider(ROOT))
+            provider_path.write_text(provider_source if provider_source is not None else
+                ((ROOT/'surface/tests/resources/count-iteration/preserved/provider.vive').read_text()
+                 if legacy else sources.native_provider(ROOT)))
             snapshot = subprocess.run([
                 ROOT/'core/.lake/build/bin/declarations', '--snapshot', provider_path],
                 capture_output=True, text=True, timeout=120)
@@ -97,6 +103,35 @@ class IterationLocalTransitions(unittest.TestCase):
         with self.checked(text, legacy=True) as (checked, graph):
             self.assertEqual(checked.api('run')['functions']['run']['result'], 'Report')
             self.core_admits(checked, graph)
+
+
+    def test_split_provider_shape_does_not_supply_stored_transition_authority(self):
+        packet = json.loads((PACKET/'SPLIT-DISCRIMINATOR.json').read_text())
+        provider = split.provider(repo=ROOT)
+        # Positive first: validate actual binding and Core on the same split
+        # provider before crediting a loop-only authority refusal.
+        with self.checked(split.source('unrolled', repo=ROOT), provider_source=provider) as (checked, graph):
+            actual = checked.observation['providers']['step_reader']
+            expected = packet['physical_provider']
+            self.assertEqual(actual['callee'], expected['callee'])
+            self.assertIsNone(actual['stored'])
+            for name in expected['owner_types_absent']:
+                self.assertNotIn(name, checked.observation['owner_types'])
+            self.assertEqual([{key:formal[key] for key in ('name','type','entry','ok','err')}
+                              for formal in actual['formals']], expected['formals'])
+            self.assertEqual(checked.functions['step_reader']['access'], {'reader':'take'})
+            self.assertEqual(checked.functions['step_reader']['result'], 'Step')
+            self.assertEqual(checked.api('run')['functions']['run'], {
+                'parameters':[['limit','Count'],['mode','Mode']],
+                'result':{'Result':['Total','Code']}})
+            self.core_admits(checked, graph)
+        for treatment in ('count','while'):
+            with self.subTest(treatment=treatment), self.assertRaises(Diagnostic) as caught:
+                with self.checked(split.source(treatment, repo=ROOT), provider_source=provider):
+                    pass
+            expected = packet['expectations'][treatment]
+            self.assertEqual(caught.exception.code, expected['code'])
+            self.assertIn(expected['message_contains'], str(caught.exception))
 
 
 if __name__ == '__main__':

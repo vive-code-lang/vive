@@ -1,0 +1,26 @@
+{
+  "schema": "iteration-split-provider-discriminator-1",
+  "status": "Independent Source/Core expectations frozen before discriminator targets; no runtime claim",
+  "purpose": "Private owner-first same-family lexical sum shape does not grant an actual checked stored-provider identity",
+  "recipe": "split_discriminator.source(treatment); split_discriminator.provider()",
+  "source_sum": {"name":"Step","arms":[["Ok",["Reader","Byte"]],["Err",["Reader","Code"]]]},
+  "source_transition": {"name":"step_reader","access":{"reader":"take"},"result":"Step"},
+  "physical_provider": {
+    "callee":"iteration_split",
+    "formals":[{"name":"reader","type":"Reader","entry":true,"ok":true,"err":true},{"name":"kind","type":"word","entry":true,"ok":true,"err":true},{"name":"data","type":"word","entry":false,"ok":true,"err":true}],
+    "stored":null,
+    "owner_types_absent":["Step"],
+    "policy":"Call existing iteration_read; return its ordinary success/refusal with Reader, kind and data live. No new callback/actor or EOF/End policy."
+  },
+  "expectations": {
+    "unrolled":{"Source":"admit","API":"unchanged scalar run ABI","Core":["inline admit","shared admit"],"metadata":"real provider stored=null and no owner_types.Step"},
+    "count":{"Source":"refuse","code":"S_RESOURCE","message_contains":"acquisition inside a loop requires a separate profile"},
+    "while":{"Source":"refuse","code":"S_RESOURCE","message_contains":"acquisition inside a loop requires a separate profile"}
+  },
+  "limits": [
+    "The unrolled positive is required: an unrelated mapping/parser refusal must not qualify the count/while negatives.",
+    "Original eight negatives, stored-provider packet, input/actor/publication literals and historical receipts stay unchanged.",
+    "This is a new Source/Core authority discriminator, not new runtime histories, native fault stimuli, lifecycle observations or performance/theorem evidence.",
+    "Actual first checked attempts and diagnostics must be saved by the integrating runner; all target expectations are unrun at authoring."
+  ]
+}
