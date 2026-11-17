@@ -31,18 +31,14 @@ fn heap_drop<T>(take heap)
   drop(heap)
 
 fn heap_len_ref<T>(edit heap:ref<BinaryHeap<T>>) -> n
-  cells = &heap.cells
-  n = cells.len
-  drop(cells)
+  n = heap.cells.len
 
 fn heap_is_empty<T>(edit heap:ref<BinaryHeap<T>>) -> empty
   heap_len_ref(..) ?
   empty = n == 0
 
 fn heap_capacity_ref<T>(edit heap:ref<BinaryHeap<T>>) -> count
-  cells = &heap.cells
-  count = cells.capacity
-  drop(cells)
+  count = heap.cells.capacity
 
 # Heap order is the initialized vector order. The shared slice is anchored
 # to the heap, including when the range is empty.
@@ -255,9 +251,7 @@ fn heap_retain<T>(take heap) -> scan ! heap
 
 fn heap_retain_item<T>(edit scan:ref<HeapRetain<T>>) -> item:ref<T>@scan
   let cells:ref<Vector<T>>, pos
-  remaining = &scan.left
-  ref.word(pos, remaining)
-  drop(remaining)
+  pos = scan.left
   if pos != 0
     pos -%= 1
     cells = &scan.cells

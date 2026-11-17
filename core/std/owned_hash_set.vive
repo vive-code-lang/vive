@@ -36,15 +36,11 @@ fn set_len<K>(edit set) -> n
     n = cells.len
 
 fn set_is_empty<K>(edit set:ref<HashSet<K>>) -> empty
-  cells = &set.cells
-  count = cells.len
-  drop(cells)
+  count = set.cells.len
   empty = count == 0
 
 fn set_capacity_ref<K>(edit set:ref<HashSet<K>>) -> count
-  cells = &set.cells
-  count = cells.capacity
-  drop(cells)
+  count = set.cells.capacity
 
 arithmetic wrapping
 
@@ -384,9 +380,7 @@ fn set_filter_item<K>(edit probe:ref<HashSetProbe<K>>) -> item:ref<K>@probe
   scan = &probe.scan
   set = &scan.set
   cells = &set.cells
-  index = &probe.slot
-  ref.word(at, index)
-  drop(index)
+  at = probe.slot
   if try slots.borrow(item, cells, at)
     drop cells, set, scan
     return
@@ -590,9 +584,7 @@ fn set_erase_bytes(edit set:HashSet<PackedBytes>, edit query:bytes)
 fn set_scan_next<K>(edit set:ref<HashSet<K>>, edit next) -> key:ref<K>@set
   let top
   cells = &set.cells
-  bound = &set.top
-  ref.word(top, bound)
-  drop(bound)
+  top = set.top
   scan:
   if next < top
     at = next
@@ -607,9 +599,7 @@ fn set_scan_next<K>(edit set:ref<HashSet<K>>, edit next) -> key:ref<K>@set
 private record HashSetIter<K> anchored HashSet<K> next:word left:word
 
 fn set_iter<K>(edit set:ref<HashSet<K>>) -> iter:HashSetIter<K>@set
-  cells = &set.cells
-  left = cells.len
-  drop(cells)
+  left = set.cells.len
   next = 0
   pack(iter, ..)
 

@@ -24,9 +24,7 @@ places table:ref<RowVector<W,T>>
 
 fn fixed_width<W>(edit shape:ref<FixedWidth<W>>) -> n
   let field:ref<word>
-  field = &shape.value
-  ref.word(n, field)
-  drop(field)
+  n = shape.value
 
 private fn next_width<W>(edit width, val bit) -> n
   invoke fixed_width(width, old) ?
@@ -66,9 +64,7 @@ fn row_vector_with_capacity<W,T>(take width:FixedWidth<W>, val capacity) -> tabl
   fail
 
 fn row_vector_len<W,T>(edit table) -> n
-  rows = &table.rows
-  ref.word(n, rows)
-  drop(rows)
+  n = table.rows
 
 fn row_vector_width<W,T>(edit table) -> width:ref<FixedWidth<W>>@table = &table.width
 
@@ -95,9 +91,7 @@ fn row_vector_capacity<W,T>(edit table) -> n
   if try fixed_width(width, size)
     drop(width)
     if size != 0
-      storage = &table.storage
-      cap = storage.capacity
-      drop(storage)
+      cap = table.storage.capacity
       n = cap / size
       return
     return 18446744073709551615

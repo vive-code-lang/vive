@@ -245,27 +245,21 @@ fn deque_release_empty<T>(take deq) ! deq
     slots.release_empty(cells) ?
 
 fn deque_len_ref<T>(edit deq:ref<Deque<T>>) -> len
-  cells = &deq.cells
-  len = cells.len
-  drop(cells)
+  len = deq.cells.len
 
 fn deque_is_empty<T>(edit deq:ref<Deque<T>>) -> empty
   invoke deque_len_ref(deq, n) ?
   empty = n == 0
 
 fn deque_capacity_ref<T>(edit deq:ref<Deque<T>>) -> cap
-  cells = &deq.cells
-  cap = cells.capacity
-  drop(cells)
+  cap = deq.cells.capacity
 
 fn deque_get<T>(edit deq:ref<Deque<T>>, index) -> item:ref<T>@deq
   cells = &deq.cells
   len = cells.len
   guard index < len else missing
   cap = cells.capacity
-  head_view = &deq.head
-  ref.word(bucket, head_view)
-  drop(head_view)
+  bucket = deq.head
   bucket += index
   deque_wrap(bucket, cap) either
   slots.borrow(item, cells, bucket) else missing
@@ -383,9 +377,7 @@ fn deque_runs<T>(edit deq:ref<Deque<T>>) -> first second:DequeRun<T>@deq
   len = cells.len
   cap = cells.capacity
   drop(cells)
-  head = &deq.head
-  ref.word(start, head)
-  drop(head)
+  start = deq.head
   a = cap -% start
   a = min(len, a)
   b = len -% a
@@ -416,9 +408,7 @@ private fn deque_bound<T>(edit data, edit key:ref<T>, limit) -> pos
   cells = &data.cells
   len = cells.len
   cap = cells.capacity
-  front = &data.head
-  ref.word(head, front)
-  drop(front)
+  head = data.head
   first = cap -% head
   first = min(len, first)
   guard first != len else left
@@ -475,9 +465,7 @@ fn deque_iter<T>(edit deq:ref<Deque<T>>) -> iter
   left = cells.len
   cap = cells.capacity
   drop(cells)
-  head = &deq.head
-  ref.word(front, head)
-  drop(head)
+  front = deq.head
   pack(iter, ..)
 
 # A checked half-open logical range uses the same borrowed position as the
@@ -846,9 +834,7 @@ fn deque_drain<T>(take deq, first stop) -> drain ! deq
 fn deque_drain_len<T>(edit drain:ref<DequeDrain<T>>) -> size
   let field:ref<word>, front back
   static for item in [front, back]
-    field = &drain.item
-    ref.word(item, field)
-    drop(field)
+    item = drain.item
   size = back - front
 
 private fn deque_drain_end<T>(edit drain, ?item, reverse) -> item
@@ -934,9 +920,7 @@ fn deque_binary_search_by<T>(edit data) -> scan:DequeSearch<T>@data
   len = cells.len
   cap = cells.capacity
   drop(cells)
-  head = &data.head
-  ref.word(start, head)
-  drop(head)
+  start = data.head
   size = cap - start
   size = min(len, size)
   back = len - size

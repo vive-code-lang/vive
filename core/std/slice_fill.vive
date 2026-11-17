@@ -21,9 +21,7 @@ fn slice_fill_with<T>(take vec, edit first, stop) -> scan ! vec
   pack(scan, ..)
 
 fn slice_fill_remaining<T>(edit scan:ref<SliceFill<T>>) -> left
-  field = &scan.left
-  ref.word(left, field)
-  drop(field)
+  left = scan.left
 
 # Only a visit can own both the vacancy and the original destination value.
 fn slice_fill_visit<T>(take scan) -> visit:SliceFillVisit<T>, item ! scan

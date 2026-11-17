@@ -404,9 +404,7 @@ fn list_contains<K:key>(edit list:LinkedList<K>, edit query:K) -> found
     fail
 
 fn list_len_ref<T>(edit list:ref<LinkedList<T>>) -> len
-  entries = &list.entries
-  len = entries.len
-  drop(entries)
+  len = list.entries.len
 
 fn list_is_empty<T>(edit list:ref<LinkedList<T>>) -> empty
   invoke list_len_ref(list, count) ?
@@ -434,9 +432,7 @@ static for (kind, variant) in [(front, first), (back, last)]
 fn list_cursor_current<T>(edit cur:ref<ListCursor<T>>) -> item:ref<T>@cur
   let node
   list = &cur.list
-  field = &cur.node
-  ref.word(node, field)
-  drop(field)
+  node = cur.node
   if try list_read_node(..)
     drop(list)
     return
@@ -502,9 +498,7 @@ fn list_iter_mut<T>(take list) -> iter ! list
   pack(iter, ..)
 
 fn list_iter_mut_len<T>(edit iter:ref<ListIterMut<T>>) -> n
-  field = &iter.left
-  ref.word(n, field)
-  drop(field)
+  n = iter.left
 
 private fn list_iter_mut_step<T>(take iter, reverse) -> held, item ! iter
   let visit, entries, links, first last top free

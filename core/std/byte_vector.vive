@@ -43,14 +43,10 @@ fn byte_vector_from_bytes(edit src:bytes) -> vec
   fail
 
 fn byte_vector_len(edit vec:ref<ByteVector>) -> size
-  data = &vec.data
-  size = data.len
-  drop(data)
+  size = vec.data.len
 
 fn byte_vector_capacity(edit vec:ref<ByteVector>) -> capacity
-  cap = &vec.capacity
-  ref.word(capacity, cap)
-  drop(cap)
+  capacity = vec.capacity
 
 fn byte_vector_slice(edit vec:ref<ByteVector>, val first count) -> part:slice<u8>@vec
   data = &vec.data

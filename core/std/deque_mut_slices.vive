@@ -27,9 +27,7 @@ fn deque_as_mut_slices<T>(take deq:Deque<T>) -> pair ! deq
 fn deque_mut_slices_lengths<T>(edit pair:ref<DequeMutSlices<T>>) -> first second
   let field:ref<word>
   static for item in [first, second]
-    field = &pair.item
-    ref.word(item, field)
-    drop(field)
+    item = pair.item
 
 private fn deque_mut_slice_open<T>(take pair, val side, val index) -> held:DequeMutSliceVisit<T>, item:T ! pair
   let pos, entry:DequeEntry<T>

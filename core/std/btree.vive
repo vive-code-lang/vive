@@ -122,12 +122,12 @@ private fn tree_find<K,V>(edit nodes, edit entries, edit needle, root, edit node
 
 fn btree_contains<K,V>(edit tree:BTreeMap<K,V>, edit query:K) -> found
   let needle
-  with edit tree
+  with edit tree as ..
     node = 0
     pos = 0
     slot = 0
     needle = &query
-    if try tree_find(tree.nodes, tree.entries, needle, tree.root, .., slot)
+    if try tree_find(.., slot)
       found = 1
     else
       found = 0
@@ -263,26 +263,26 @@ private fn tree_leaf_put<K,V>(edit nodes links, edit entries, node pos, edit top
 
 # On duplicate or refused growth, the caller retains both incoming values.
 fn btree_try_insert<K,V>(edit tree:BTreeMap<K,V>, take key, take value) ! key value
-  with edit tree
+  with edit tree as ..
     let needle, node:word = 0, pos:word = 0, slot:word = 0, cap
     needle = &key
     # Only probe separately when a new element would require allocation.
     # At capacity, detect a duplicate before requesting any storage.
-    guard tree.free == 0 else locate
+    guard free == 0 else locate
     capacity:
-    cap = tree.entries.capacity
-    guard tree.top >= cap else locate
-    guard tree.root != 0 else grow
-    tree_find(tree.nodes, tree.entries, needle, tree.root, .., slot) -> refused_loan, grow
+    cap = entries.capacity
+    guard top >= cap else locate
+    guard root != 0 else grow
+    tree_find(.., slot) -> refused_loan, grow
     grow:
-    tree_grow(tree.nodes, tree.links, tree.entries, cap) else refused_loan
-    guard tree.root == 0 else locate
-    tree.root = 20
-    tree.top_node = 40
+    tree_grow(..) else refused_loan
+    guard root == 0 else locate
+    root = 20
+    top_node = 40
     locate:
-    tree_leaf(tree.nodes, tree.entries, needle, tree.root, tree.top_node, tree.free_node, ..) else refused_loan
+    tree_leaf(..) else refused_loan
     drop(needle)
-    tree_leaf_put(tree.nodes, tree.links, tree.entries, .., tree.top, tree.free, key, value) ?
+    tree_leaf_put(..) ?
     return
     refused_loan:
     drop(needle)
@@ -510,18 +510,18 @@ private fn tree_shrink_root(edit nodes, edit root free_node)
   done:
 
 fn btree_remove_entry<K,V>(edit tree:BTreeMap<K,V>, edit query) -> item
-  with edit tree
+  with edit tree as ..
     slot = 0
-    if try tree_delete(tree.nodes, tree.entries, query, tree.root, tree.free_node, slot)
+    if try tree_delete(nodes, entries, query, root, free_node, slot)
       found = 1
     else
       found = 0
-    invoke tree_shrink_root(tree.nodes, tree.root, tree.free_node) ?
+    invoke tree_shrink_root(..) ?
     guard found != 0
     take:
-    owner.store(tree.links, slot, tree.free) ?
-    tree.free = slot + 1
-    slots.take(tree.entries, slot, item) ?
+    owner.store(links, slot, free) ?
+    free = slot + 1
+    slots.take(entries, slot, item) ?
 
 fn btree_remove<K,V>(edit tree:BTreeMap<K,V>, edit query) -> value
   let pair:KeyValue<K,V>, key
@@ -539,15 +539,15 @@ fn btree_release_empty<K,V>(take tree:BTreeMap<K,V>) ! tree
     drop links, nodes
 
 private fn btree_pop_end<K,V>(edit tree:BTreeMap<K,V>, last) -> item
-  with edit tree
-    n = tree.entries.len
+  with edit tree as ..
+    n = entries.len
     guard n != 0
     slot = 0
-    invoke tree_extreme(tree.nodes, tree.root, last, tree.free_node, slot) ?
-    invoke tree_shrink_root(tree.nodes, tree.root, tree.free_node) ?
-    owner.store(tree.links, slot, tree.free) ?
-    tree.free = slot + 1
-    slots.take(tree.entries, slot, item) ?
+    invoke tree_extreme(nodes, root, last, free_node, slot) ?
+    invoke tree_shrink_root(..) ?
+    owner.store(links, slot, free) ?
+    free = slot + 1
+    slots.take(entries, slot, item) ?
 
 arithmetic checked
 
@@ -1021,9 +1021,7 @@ private fn tree_side_next(edit nodes:ref<owner>, edit side, reverse, edit handle
 
 private fn tree_nodes<K,V>(edit tree) -> nodes:ref<owner>@tree, root
   nodes = &tree.nodes
-  at = &tree.root
-  ref.word(root, at)
-  drop(at)
+  root = tree.root
 
 private fn tree_side_end<K,V>(edit tree, reverse) -> side, handle
   let nodes:ref<owner>, root, path
@@ -1428,9 +1426,7 @@ fn btree_range_mut<K,V>(take tree:BTreeMap<K,V>, edit lower, lower_strict, edit 
   fail
 
 fn btree_iter_mut_len<K,V,M>(edit iter:ref<BTreeIterMut<K,V,M,BTreeFull>>) -> left
-  field = &iter.left
-  ref.word(left, field)
-  drop(field)
+  left = iter.left
 
 private fn tree_mut_step<K,V,M,S>(take iter:BTreeIterMut<K,V,M,S>, reverse) -> entry, value ! iter
   let tree:BTreeMap<K,V>, position:TreeMutPosition, left first last root top_node free_node top free, front back:TreeSide, nodes links, entries, pair:KeyValue<K,V>, key
@@ -1550,9 +1546,7 @@ fn btree_into_iter<K,V>(take tree:BTreeMap<K,V>) -> iter ! tree
   pack(iter, ..)
 
 fn btree_into_len<K,V>(edit iter:ref<BTreeIntoIter<K,V>>) -> left
-  entries = &iter.entries
-  left = entries.len
-  drop(entries)
+  left = iter.entries.len
 
 private fn tree_into_step<K,V>(edit iter, reverse) -> pair:KeyValue<K,V>
   let view:ref<owner>
@@ -1896,9 +1890,7 @@ arithmetic checked
 
 fn btree_retain_read_key<K,V>(edit visit:ref<BTreeReadVisit<K,V>>) -> key:ref<K>@visit
   let item:ref<KeyValue<K,V>>, slot
-  at = &visit.slot
-  ref.word(slot, at)
-  drop(at)
+  slot = visit.slot
   scan = &visit.scan
   cur = &scan.cursor
   tree = &cur.tree

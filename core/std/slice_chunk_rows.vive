@@ -20,16 +20,12 @@ places data:slice<T>
 places rest:slice<T>@data
 
 fn chunk_row_count(edit shape) -> n
-  count = &shape.count
-  ref.word(n, count)
-  drop(count)
+  n = shape.count
 
 private fn row_offset(edit shape, val index) -> start width
   count = chunk_row_count(edit shape)?
   guard index < count
-  size = &shape.width
-  ref.word(width, size)
-  drop(size)
+  width = shape.width
   start = index *% width
 
 private fn shared_rows<T>(edit data, val width reverse) -> rows, rest

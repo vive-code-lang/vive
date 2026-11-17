@@ -115,8 +115,7 @@ fn policy_map_reserve<K,V,P>(edit map, extra)
   fail
 
 fn policy_map_capacity<K,V,P>(edit map:ref<PolicyMap<K,V,P>>) -> cap
-  cells = &map.cells
-  cap = cells.capacity
+  cap = map.cells.capacity
 
 # pred names the word linking to the matched cell, or to zero at the chain end.
 private fn policy_find<K,V,P>(edit map:ref<PolicyMap<K,V,P>>, edit query, hash) -> pred i, cell:ref<PolicyCell<K,V>>@map ! pred
