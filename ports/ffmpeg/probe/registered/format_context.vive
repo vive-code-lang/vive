@@ -1,0 +1,177 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Shared by FFprobe's reports and FFmpeg's execution graphs. The context
+# becomes visible to its caller only after every initialization step succeeds.
+places: word
+arithmetic wrapping
+namespace ffprobe_format_context
+
+extern c prefix table index spelling -> descriptor following = ff_vive_format_prefix
+extern c allocate io -> ok = ff_vive_format_allocate
+extern c private_storage io -> ok = ff_vive_format_private_storage
+extern c requested io -> size options init = ff_vive_format_requested
+extern c owned io -> live uninit options = ff_vive_format_owned
+extern c buffer_init io index = ff_vive_format_buffer_init
+extern c buffer_done io index = ff_vive_format_buffer_done
+extern c format_defaults io = ff_vive_format_defaults
+extern c format_options io = ff_vive_format_options
+extern c bind_format io = ff_vive_format_bind
+extern c bind_writer io = ff_vive_format_bind_writer
+extern c writer_defaults io = ff_vive_format_writer_defaults
+extern c private_defaults io = ff_vive_format_private_defaults
+extern c init io -> status = ff_vive_format_init
+extern c uninit io -> status = ff_vive_format_uninit
+extern c hash_free io = ff_vive_format_hash_free
+extern c free_private_options io = ff_vive_format_free_private_options
+extern c free_private io = ff_vive_format_free_private
+extern c free_format_options io = ff_vive_format_free_options
+extern c free_object io = ff_vive_format_free
+extern c publish io = ff_vive_format_publish
+extern c excessive_sections io maximum = ff_vive_format_excessive_sections
+extern c parse io -> status = ff_vive_format_parse
+extern c malformed io = ff_vive_format_malformed
+extern c next_option io previous -> next = ff_vive_format_next_option
+extern c set_option io entry -> status = ff_vive_format_set_option
+extern c invalid_option io entry = ff_vive_format_invalid_option
+extern c free_dictionary io = ff_vive_format_free_dictionary
+extern c allocate_hash io -> status = ff_vive_format_allocate_hash
+extern c unknown_hash io = ff_vive_format_unknown_hash
+extern c hash_name index -> name = ff_vive_format_hash_name
+extern c list_hash name = ff_vive_format_list_hash
+extern c finish_list() = ff_vive_format_finish_list
+extern c validate_replacement io -> status = ff_vive_format_validate
+
+# Graph clients may pass name=options directly. Descriptor names are taken
+# from the registered FFmpeg objects, including mermaid and mermaidhtml.
+fn lookup table count spelling -> found
+  i = 0
+  while i < count
+    match_ptr, following = prefix(table, i, spelling)?
+    if match_ptr && (following in [0, 61]) return match_ptr
+    i += 1
+  return 0
+
+# Open failures release only what has been attached so far. A formatter
+# owns one print buffer per nesting level; both kinds own their private state.
+private fn release io writer depth invalid -> status
+  live, cleanup, options = owned(io)?
+  if !live return invalid
+  if !writer
+    hash_free(io)?
+  rc = 0
+  if cleanup
+    rc = uninit(io)?
+  if options
+    free_private_options(io)?
+  i = 0
+  while i < depth
+    buffer_done(io, i)?
+    i += 1
+  free_private(io)?
+  if !writer
+    free_format_options(io)?
+  free_object(io)?
+  return rc
+
+fn close io writer depth invalid -> status
+  rc = release(io, writer, depth, invalid)?
+  publish(io)?
+  return rc
+
+private fn apply_options io -> status
+  rc = parse(io)?
+  if rc >> 63
+    malformed(io)?
+  else
+    entry = 0
+    while 1
+      entry = next_option(io, entry)?
+      if !entry
+        goto done
+      rc = set_option(io, entry)?
+      if rc >> 63
+        invalid_option(io, entry)?
+        goto done
+  done:
+  free_dictionary(io)?
+  return rc
+
+private fn hashing io invalid -> status
+  rc = allocate_hash(io)?
+  if rc == invalid
+    unknown_hash(io)?
+    i = 0
+    while 1
+      name = hash_name(i)?
+      if !name
+        goto end_list
+      list_hash(name)?
+      i += 1
+    end_list:
+    finish_list()?
+  return rc
+
+fn open io count maximum depth has_args has_hash nomem invalid -> status
+  ok = allocate(io)?
+  if !ok return nomem
+  i = 0
+  while i < depth
+    buffer_init(io, i)?
+    i += 1
+  format_defaults(io)?
+  ok = private_storage(io)?
+  rc = nomem
+  if !ok
+    goto cleanup
+  format_options(io)?
+  if maximum < count && !(count >> 63)
+    excessive_sections(io, maximum)?
+    rc = invalid
+    goto cleanup
+  bind_format(io)?
+  size, options, callback = requested(io)?
+  if options
+    private_defaults(io)?
+  if has_args
+    rc = apply_options(io)?
+    if rc >> 63
+      goto cleanup
+  if has_hash
+    rc = hashing(io, invalid)?
+    if rc >> 63
+      goto cleanup
+  rc = validate_replacement(io)?
+  if rc >> 63
+    goto cleanup
+  if callback
+    rc = init(io)?
+    if rc >> 63
+      goto cleanup
+  publish(io)?
+  return 0
+  cleanup:
+  ignored = release(io, 0, depth, invalid)?
+  return rc
+
+fn writer io out driver nomem invalid -> status
+  if !out || !driver return invalid
+  ok = allocate(io)?
+  if !ok return nomem
+  size, options, callback = requested(io)?
+  rc = nomem
+  if size
+    ok = private_storage(io)?
+    if !ok
+      goto cleanup
+  if options
+    private_defaults(io)?
+  bind_writer(io)?
+  writer_defaults(io)?
+  if callback
+    rc = init(io)?
+    if rc >> 63
+      goto cleanup
+  publish(io)?
+  return 0
+  cleanup:
+  ignored = release(io, 1, 0, invalid)?
+  return rc

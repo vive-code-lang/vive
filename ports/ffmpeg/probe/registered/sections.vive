@@ -75,3 +75,8 @@ fn ffprobe_media_section packets frames mixed -> section
   if frames return 2
   if packets return 1
   return 0
+
+extern c dictionary_has dict key -> present = ff_vive_probe_dictionary_has
+fn ffprobe_wants_key all dict key -> yes
+  if all return 1
+  return dictionary_has(dict, key)?

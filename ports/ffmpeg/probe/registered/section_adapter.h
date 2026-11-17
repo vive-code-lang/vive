@@ -23,3 +23,9 @@ bool ff_vive_probe_direct_selection(uint64_t node, uint64_t *enabled)
     *enabled = row->show_all_entries || row->entries_to_show;
     return true;
 }
+
+bool ff_vive_probe_dictionary_has(uint64_t dict, uint64_t key, uint64_t *found)
+{
+    *found=av_dict_get((const AVDictionary *)(uintptr_t)dict, (const char *)(uintptr_t)key, NULL, 0) != NULL;
+    return true;
+}

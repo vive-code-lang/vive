@@ -1,0 +1,229 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFprobe 8.1.1 input ownership, discovery, decoder selection and AVOption binding.
+places: word
+arithmetic wrapping
+namespace ffprobe_input
+
+extern c allocate io -> ok = ff_vive_input_alloc
+extern c abandon io = ff_vive_input_abandon
+extern c forced_name media -> name = ff_vive_input_decoder_name
+extern c by_name name -> codec = ff_vive_input_by_name
+extern c set_codec io media codec = ff_vive_input_set_codec
+extern c forced io media -> codec = ff_vive_input_forced
+extern c missing_name name = ff_vive_input_missing_name
+extern c by_id id -> codec = ff_vive_input_by_id
+extern c missing_probe index = ff_vive_input_missing_probe
+extern c unsupported id index = ff_vive_input_unsupported
+extern c dictionaries io -> format global local = ff_vive_input_dictionaries
+extern c noescape present slot, key:bytes -> yes = ff_vive_input_present
+extern c noescape default_value slot, key value:bytes = ff_vive_input_default
+extern c noescape replace slot, key value:bytes = ff_vive_input_replace
+extern c noescape multi slot, key value:bytes = ff_vive_input_multi
+extern c noescape remove slot, key:bytes = ff_vive_input_remove
+extern c next slot cursor -> entry key value = ff_vive_input_next
+extern c copy slot key value = ff_vive_input_copy
+extern c free_dict slot = ff_vive_input_free_dict
+extern c delimiter key -> pos = ff_vive_input_delimiter
+extern c set_byte pos value = ff_vive_input_set_byte
+extern c first_byte key -> byte = ff_vive_input_first_byte
+extern c specifier io index spec -> status = ff_vive_input_specifier
+extern c option_flags io -> base video audio subtitle = ff_vive_input_option_flags
+extern c classes codec -> public private = ff_vive_input_classes
+extern c option class key flags -> yes = ff_vive_input_option
+extern c open_format io -> status = ff_vive_input_open_format
+extern c error io status = ff_vive_input_error
+extern c rename io = ff_vive_input_rename
+extern c publish io = ff_vive_input_publish
+extern c skipped key = ff_vive_input_skipped
+extern c count io -> streams = ff_vive_input_count
+extern c discovery_slots io n -> ok = ff_vive_input_discovery_slots
+extern c discovery_slot io i -> slot = ff_vive_input_discovery_slot
+extern c free_discovery io = ff_vive_input_free_discovery
+extern c discover io -> status = ff_vive_input_discover
+extern c dump io = ff_vive_input_dump
+extern c allocate_streams io n -> ok = ff_vive_input_allocate_streams
+extern c bind_stream io i = ff_vive_input_bind_stream
+extern c describe io i -> media id index probing = ff_vive_input_describe
+extern c allocate_decoder io i codec -> ok = ff_vive_input_allocate_decoder
+extern c parameters io i -> status = ff_vive_input_parameters
+extern c packet_time_base io i = ff_vive_input_packet_time_base
+extern c open_decoder io i codec -> status = ff_vive_input_open_decoder
+extern c cannot_open index = ff_vive_input_cannot_open
+extern c unused key index = ff_vive_input_unused
+extern c free_decoder file i = ff_vive_input_free_decoder
+extern c free_streams file = ff_vive_input_free_streams
+extern c close_format file = ff_vive_input_close_format
+
+private fn force_decoders io invalid -> status
+  # This is FFprobe's error-reporting order, independent of stream discovery.
+  static for media in [1, 2, 3, 0]
+    name = forced_name(media)?
+    if name
+      codec = by_name(name)?
+      set_codec(io, media, codec)?
+      if !codec
+        missing_name(name)?
+        return invalid
+  return 0
+
+private fn decoder io media id index probing -> selected
+  if media <= 3
+    explicit = forced(io, media)?
+    if explicit return explicit
+  if probing
+    missing_probe(index)?
+    return 0
+  codec = by_id(id)?
+  if !codec
+    unsupported(id, index)?
+  return codec
+
+# Scope a global codec dictionary to one stream. A colon marks a stream
+# specifier; AVOption lookups see the unqualified key. Legacy v/a/s prefixes
+# are stripped only when the corresponding unprefixed public option exists.
+private fn filter io index media codec source dest -> status
+  flags, video, audio, subtitle = option_flags(io)?
+  prefix = 0
+  if !media
+    prefix = 118
+    flags |= video
+  if media == 1
+    prefix = 97
+    flags |= audio
+  if media == 3
+    prefix = 115
+    flags |= subtitle
+  public, private = classes(codec)?
+  cursor = 0
+  while 1
+    cursor, key, value = next(source, cursor)?
+    if !cursor return 0
+    colon = delimiter(key)?
+    if colon
+      result = specifier(io, index, colon + 1)?
+      if result >> 63
+        free_dict(dest)?
+        return result
+      if !result
+        goto advance
+      set_byte(colon, 0)?
+    found = option(public, key, flags)?
+    if !found
+      if !codec
+        found = 1
+      else
+        if private
+          found = option(private, key, flags)?
+    if found
+      copy(dest, key, value)?
+    else
+      initial = first_byte(key)?
+      if initial == prefix
+        name = key + 1
+        stripped = option(public, name, flags)?
+        if stripped
+          copy(dest, name, value)?
+    if colon
+      set_byte(colon, 58)?
+    advance:
+  return 0
+
+private fn release_discovery io size
+  i = 0
+  while i < size
+    slot = discovery_slot(io, i)?
+    free_dict(slot)?
+    i += 1
+  free_discovery(io)?
+
+private fn stream_info io source nomem -> status
+  size = count(io)?
+  if size
+    ok = discovery_slots(io, size)?
+    if !ok return nomem
+    i = 0
+    while i < size
+      media, id, index, probing = describe(io, i)?
+      slot = discovery_slot(io, i)?
+      rc = filter(io, i, media, 0, source, slot)?
+      if rc >> 63
+        release_discovery(io, size)?
+        return rc
+      i += 1
+  rc = discover(io)?
+  release_discovery(io, size)?
+  if rc >> 63
+    error(io, rc)?
+  return rc
+
+fn open io has_alias find_info show_log nomem invalid not_found -> status fatal
+  ok = allocate(io)?
+  if !ok return nomem, 0
+  rc = force_decoders(io, invalid)?
+  if rc >> 63
+    abandon(io)?
+    return rc, 0
+  format, global, local = dictionaries(io)?
+  let supplied
+  invoke present(format, "scan_all_pmts\x00", supplied) ?
+  if !supplied
+    invoke default_value(format, "scan_all_pmts\x00", "1\x00") ?
+  rc = open_format(io)?
+  if rc >> 63
+    error(io, rc)?
+    return rc, 0
+  if has_alias
+    rename(io)?
+  publish(io)?
+  if !supplied
+    invoke remove(format, "scan_all_pmts\x00") ?
+  cursor = 0
+  while 1
+    cursor, key, value = next(format, cursor)?
+    if !cursor
+      goto discovery
+    skipped(key)?
+  discovery:
+  if find_info
+    rc = stream_info(io, global, nomem)?
+    if rc >> 63 return rc, 0
+  dump(io)?
+  n = count(io)?
+  ok = allocate_streams(io, n)?
+  if !ok return nomem, 1
+  i = 0
+  while i < n
+    bind_stream(io, i)?
+    media, id, index, probing = describe(io, i)?
+    codec = decoder(io, media, id, index, probing)?
+    if codec
+      rc = filter(io, i, media, codec, global, local)?
+      if rc >> 63 return rc, 1
+      ok = allocate_decoder(io, i, codec)?
+      if !ok return nomem, 1
+      rc = parameters(io, i)?
+      if rc >> 63 return rc, 1
+      if show_log
+        # FFprobe sets the global option after filtering this stream.
+        invoke replace(global, "threads\x00", "1\x00") ?
+      invoke multi(local, "flags\x00", "+copy_opaque\x00") ?
+      packet_time_base(io, i)?
+      rc = open_decoder(io, i, codec)?
+      if rc >> 63
+        cannot_open(index)?
+        return rc, 1
+      entry, key, value = next(local, 0)?
+      if entry
+        unused(key, index)?
+        return not_found, 0
+      free_dict(local)?
+    i += 1
+  return 0, 0
+
+fn close file n
+  i = 0
+  while i < n
+    free_decoder(file, i)?
+    i += 1
+  free_streams(file)?
+  close_format(file)?
