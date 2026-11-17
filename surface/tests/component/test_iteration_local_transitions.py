@@ -18,11 +18,12 @@ spec.loader.exec_module(sources)
 
 class IterationLocalTransitions(unittest.TestCase):
     @contextmanager
-    def checked(self, text):
+    def checked(self, text, *, legacy=False):
         with tempfile.TemporaryDirectory() as directory:
             graph = Path(directory)
             provider_path = graph/'provider.vive'
-            provider_path.write_text(sources.native_provider(ROOT))
+            provider_path.write_text((ROOT/'surface/tests/resources/count-iteration/preserved/provider.vive').read_text()
+                                     if legacy else sources.native_provider(ROOT))
             snapshot = subprocess.run([
                 ROOT/'core/.lake/build/bin/declarations', '--snapshot', provider_path],
                 capture_output=True, text=True, timeout=120)
@@ -86,6 +87,16 @@ class IterationLocalTransitions(unittest.TestCase):
                     with self.checked(source):
                         pass
                 self.assertEqual(caught.exception.code, 'S_RESOURCE')
+
+    def test_unused_historical_owner_sum_has_separate_source_core_admission(self):
+        adoption = json.loads((PACKET/'ADOPTION.json').read_text())
+        rows = json.loads((ROOT/adoption['historical_path']).read_text())['cases']
+        row = next(row for row in rows if row['id'] == adoption['id'])
+        self.assertEqual(row['intended_R1'], adoption['historical'])
+        text, = row['files'].values()
+        with self.checked(text, legacy=True) as (checked, graph):
+            self.assertEqual(checked.api('run')['functions']['run']['result'], 'Report')
+            self.core_admits(checked, graph)
 
 
 if __name__ == '__main__':

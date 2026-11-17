@@ -1,0 +1,10 @@
+{
+  "schema": "same-family-loop-declaration-adoption-1",
+  "historical_path": "surface/tests/resources/count-iteration/rejections/cases.json",
+  "id": "owning-sum",
+  "original_packet_revision": "5aea28fa3f8ffd33d186d213790f4dc7e217db1b",
+  "historical": {"status": "rejected", "code": "S_RESOURCE"},
+  "disposition": "Exact old Source now admits its unused private Carried sum with same-Reader-first scalar-tail alternatives. Preliminary shape recognition grants no provider identity or loop call; direct match eligibility independently requires the actual checked stored provider and original take duty.",
+  "first_observation": "First 87-method run at 46f96b69b exits 1 solely on this old refusal assertion. All new transition positives, actual Core modes, eight semantic negatives and Source-relay noninheritance pass.",
+  "preservation": "Original JSON, Source, R1 forecast and old receipts remain unchanged. Separate actual Source/API/both-Core adoption; no new runtime history, native result, compiler correction or implicit skip."
+}
