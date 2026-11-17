@@ -1,0 +1,9 @@
+{
+  "schema":"same-reader-loop-transition-refusals-1",
+  "status":"Semantic refusal expectations before targets; actual code/origin preserved, no diagnostic-priority guesses",
+  "recipe":"sources.negative_source(id)",
+  "ids":["old-name-after-transition","missing-selected-settlement","wrong-value-mode","wrong-edit-mode","scalar-first","owner-free-arm","stored-binding","nested-body"],
+  "retained":"All initial iteration-local owner mode/header/acquiring-helper/using/pending/incoming/secondowner and imported/public count refusals remain. New match descriptor grants no binding/unpack/operand/helper capability.",
+  "typed_requirements":["Exactly the single currently live nonretained Reader actual, named and take; no additionalowner, loan or retained incomingowner.","Every selected result arm carries exactly same SourceReader FIRST plus atmostone scalar; no empty/othernominal/scalarfirst/nestedowning record.","Existing actual checked stored provider mapping and procedure/signature evidence, not Corelayout resemblance or lexical shape alone.","Old input name cannot be used after consuming transition; every selected new Reader settles before ordinary loopedge."],
+  "limits":"Some shape/mode neighbors can fail preflight/provider mapping before exact typed transition selection. Preserve actual first failure; do not count an unrelated malformed Source/S_SYNTAX failure as semantic enforcement."
+}
