@@ -3618,5 +3618,15 @@
       "bytes": 67096,
       "source_revision": "206ecef573dd86fe04b448b4b9b5da53df6f8e89"
     }
+  ],
+  "private-ebml-header-linux-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "private-ebml-header-linux-20261117.tar.gz",
+      "bytes": 1586265,
+      "directory": ".research-cache/evidence/pattern-in-scope/private-ebml-header-linux-20261117",
+      "inventory": "docs/artifacts/inventories/private-ebml-header-linux-20261117.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
