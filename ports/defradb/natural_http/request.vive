@@ -162,7 +162,7 @@ private fn http_token_byte(ch)
   guard ((ch | 32) - 97) >= 26, (ch - 48) >= 10, ch != 33 else yes
   if 35 <= ch
     guard ch > 39 else yes
-  guard ch != 42, ch != 43, ch != 45, ch != 46 else yes
+  guard !(ch in [42, 43, 45, 46]) else yes
   if 94 <= ch
     guard ch > 96 else yes
   guard ch != 124 else yes
@@ -350,7 +350,7 @@ private fn http_query_octet(text, at) -> next value
       ch = 32
       goto plain
     guard 32 < ch
-    guard ch != 127, ch != 38 else invalid
+    guard !(ch in [127, 38]) else invalid
     guard ch == 59 else plain
     invalid:
     fail
@@ -416,11 +416,11 @@ private fn catalog_bool(text) -> value
     guard bits == 102
     goto no
   if used == 4
-    guard bits != 0x74727565, bits != 0x54727565 else yes
+    guard !(bits in [0x74727565, 0x54727565]) else yes
     guard bits == 0x54525545
     goto yes
   guard used == 5
-  guard bits != 0x66616c7365, bits != 0x46616c7365 else no
+  guard !(bits in [0x66616c7365, 0x46616c7365]) else no
   guard bits == 0x46414c5345
   no:
   return 0

@@ -328,10 +328,10 @@ private fn natural_point(mode, edit rows, edit histories, edit layout, op, edit 
   drop(view)
   guard handle < 2 else missing_row
   if op != 21
-    guard op != 22, op != 23 else read_generation
+    guard !(op in [22, 23]) else read_generation
     if op != 26
       guard deleted == 0 else retired_row
-      guard op != 25, op != 24 else mutate
+      guard !(op in [25, 24]) else mutate
     count = layout[0]
     guard slot < count else missing_field
     guard op != 20 else mutate
@@ -365,7 +365,7 @@ private fn natural_point(mode, edit rows, edit histories, edit layout, op, edit 
   drop(view)
   fail
   retired_row:
-  guard op != 20, op != 24 else retired
+  guard !(op in [20, 24]) else retired
   guard op == 25 else missing_row
   retired:
   reason = 20

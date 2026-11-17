@@ -13,7 +13,7 @@ private fn docid_text(uuid:bytes, text:mutbytes)
   i = 0
   at = 4
   while i < 16
-    guard i != 4, i != 6, i != 8 else hyphen
+    guard !(i in [4, 6, 8]) else hyphen
     guard i == 10 else digits
     hyphen:
     text[at] = 45

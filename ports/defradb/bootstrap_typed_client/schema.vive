@@ -34,7 +34,7 @@ fn declare_schema(current, edit body:bytes, count) -> schema ! reason:word
 
 # put_frame has already accepted this slot and its complete field encoding.
 fn schema_accepts(schema slot, frame:bytes)
-  guard schema != 0, schema != 256 else accepted
+  guard !(schema in [0, 256]) else accepted
   bytes.load(tag, frame, 0) ?
   guard tag != 0 else accepted
   declared = schema >>% (slot <<% 1)

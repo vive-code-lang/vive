@@ -177,7 +177,7 @@ fn canonical_stage_create(layout request:bytes, edit work image transfer out:mut
   n = natural_genesis_image(first, a, b, parent, work, edit image)?
   canonical_event(32, work[1423,40], request[0,0], image[0,n], transfer, work[0,136], ..) ?
   out.u16be[0] = reason
-  guard reason != 0, reason != 8 else identity
+  guard !(reason in [0, 8]) else identity
   guard reason == 20 else short
   identity:
   invoke byte_copy(work[1423,40], out[2,40], copied) ?

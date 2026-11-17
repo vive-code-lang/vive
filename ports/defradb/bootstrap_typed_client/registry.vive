@@ -216,7 +216,7 @@ fn apply_registry(edit registry, edit body, edit scratch out) -> size effective
   bytes.load(version, body, 0) else implicit
   guard version == 1 else implicit
   bytes.load(op, body, 1) else implicit
-  guard op != 9, op != 11 else lifecycle
+  guard !(op in [9, 11]) else lifecycle
   if op == 12
     count = body[2]
     code = cross_batch(edit registry, edit body, edit count, edit scratch)?

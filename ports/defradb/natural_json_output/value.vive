@@ -57,7 +57,7 @@ fn json_string_content: string_signature
   pos += 2
   goto again
   html:
-  guard ch != 38, ch != 60 else hex
+  guard !(ch in [38, 60]) else hex
   guard ch == 62 else separator
   hex:
   after = escaped_code(ch, out, pos)?

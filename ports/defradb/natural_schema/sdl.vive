@@ -15,7 +15,7 @@ fn sdl_skip(text, at) -> next
   scan:
   guard pos < size else finish
   ch = text[pos]
-  guard ch != 32, ch != 9, ch != 10, ch != 13, ch != 44 else advance
+  guard !(ch in [32, 9, 10, 13, 44]) else advance
   guard ch != 35 else comment
   guard ch == 239 else finish
   pair = text.u16be[pos + 1]

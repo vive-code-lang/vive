@@ -18,7 +18,7 @@ private fn first_field_eligible(conditions:bytes, field) -> usable
   guard 0 < op, op < 13 else next
   tag_at += 1
   wrapper = conditions[tag_at]
-  guard wrapper != 0, wrapper != 19, wrapper != 20 else found
+  guard !(wrapper in [0, 19, 20]) else found
   next:
   at += 10
   goto loop

@@ -137,7 +137,7 @@ fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind ne
   width = ch - 48
   guard 10 <= width
   drop(width)
-  guard ch != 46, ch != 45, ch != 43 else unsupported
+  guard !(ch in [46, 45, 43]) else unsupported
   ch |= 32
   guard ch == 101 else recorded
   unsupported:
@@ -239,7 +239,7 @@ fn json_value_span(src, at, edit scratch:mutbytes) -> next kind
   pos, root, depth, issue = json_span_walk(src, first, edit scratch, 0)?
   guard issue == 0
   bytes.load(ch, src, pos) else finish
-  guard ch != 44, ch != 93, ch != 125 else finish
+  guard !(ch in [44, 93, 125]) else finish
   invoke span_space(src, pos, end) ?
   guard pos < end
   finish:
