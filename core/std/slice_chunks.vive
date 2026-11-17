@@ -61,7 +61,7 @@ fn slice_chunks_exact_remainder<T>(edit data, edit iter) -> view
 
 static for (kind, value) in [(chunks, 0), (rchunks, 1)]
   fn slice_{kind}<T>(edit data, width) -> iter:SliceChunks<T>@data
-    invoke chunks_new(data, width, value, iter) ?
+    chunks_new(data, width, value, iter)?
 
 fn slice_chunks_len<T>(data, edit iter:SliceChunks<T>@data) -> n
   with edit iter as .. count reverse
@@ -80,7 +80,7 @@ static for (operation, reverse) in [(slice_chunks_next, 0), (slice_chunks_next_b
 
 static for (kind, value) in [(chunks, 0), (rchunks, 1)]
   fn slice_{kind}_exact<T>(edit data, width) -> iter
-    invoke chunks_exact_new(data, width, value, iter) ?
+    chunks_exact_new(data, width, value, iter)?
 
 fn slice_chunks_exact_len<T>(data, edit iter) -> n
   with edit iter as .. count reverse

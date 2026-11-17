@@ -48,11 +48,11 @@ private fn chunks_exact_mut_new<T>(take data, width reverse) -> iter ! data
 
 static for (kind, value) in [(chunks, 0), (rchunks, 1)]
   fn slice_{kind}_mut<T>(take data, val width) -> iter:SliceChunksMut<T> ! data
-    invoke chunks_mut_new(data, width, value, iter) ?
+    chunks_mut_new(data, width, value, iter)?
 
 static for (kind, value) in [(chunks, 0), (rchunks, 1)]
   fn slice_{kind}_exact_mut<T>(take data, val width) -> iter ! data
-    invoke chunks_exact_mut_new(data, width, value, iter) ?
+    chunks_exact_mut_new(data, width, value, iter)?
 
 private fn next_chunk(edit bounds:ChunkBounds, back) -> start size
   with edit bounds as .. count reverse
@@ -125,7 +125,7 @@ fn slice_chunks_mut_close<T>(take iter:SliceChunksMut<T>) -> data ! iter
 
 fn slice_chunks_exact_mut_close<T>(take iter) -> data ! iter
   with move iter as chunks start size
-    invoke slice_chunks_mut_close(chunks, data) ?
+    slice_chunks_mut_close(chunks, data)?
 
 # Taking the remainder consumes the iterator even if its visitor refuses.
 # Both exits return the original storage, including edits already made.

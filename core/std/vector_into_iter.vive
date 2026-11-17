@@ -95,7 +95,7 @@ static for (operation, worker) in [(vector_drain_next, vector_into_next), (vecto
 fn vector_drain_finish_empty<T>(take drain) -> vec ! drain
   let count
   with move drain as ..
-    invoke vector_into_len(inner, count) ?
+    vector_into_len(inner, count)?
     guard count == 0
     vector_into_remaining(inner, vec) either
 

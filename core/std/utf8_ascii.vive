@@ -38,8 +38,8 @@ private fn equal_ascii_bytes(edit left right:slice<u8>) -> equal
     width = 1
     compare:
     if a != b
-      invoke fold_ascii_word(a, first) ?
-      invoke fold_ascii_word(b, second) ?
+      fold_ascii_word(a, first)?
+      fold_ascii_word(b, second)?
       guard first == second else different
       drop first, second
     drop a, b
@@ -51,7 +51,7 @@ private fn equal_ascii_bytes(edit left right:slice<u8>) -> equal
 
 fn utf8_str_eq_ignore_ascii_case(edit left:ref<Utf8String>, edit a:Utf8Str@left, edit right:ref<Utf8String>, edit b:Utf8Str@right) -> equal
   let x y:slice<u8>
-  invoke utf8_str_as_bytes(left, a, x) ?
+  utf8_str_as_bytes(left, a, x)?
   utf8_str_as_bytes(right, b, y) else held_left
   equal_ascii_bytes(x, y, equal) else held_both
   drop y, x

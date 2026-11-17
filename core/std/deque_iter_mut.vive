@@ -8,7 +8,7 @@ places: word
 
 fn deque_range_mut<T>(take deq:Deque<T>, val start, val stop) -> iter:DequeIterMut<T> ! deq
   guard start <= stop
-  invoke deque_len(deq, n) ?
+  deque_len(deq, n)?
   guard stop <= n
   first = start
   end = stop
@@ -20,7 +20,7 @@ places held:DequeIterMutVisit<T>
 places item:T
 
 fn deque_iter_mut<T>(take deq:Deque<T>) -> iter ! deq
-  invoke deque_len(deq, end) ?
+  deque_len(deq, end)?
   first = 0
   pack(iter, ..)
 

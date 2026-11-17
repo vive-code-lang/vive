@@ -131,7 +131,7 @@ private fn deque_pop_end<T>(edit deq, ?item, front) -> item
 static for (kind, value) in [(front, 1), (back, 0)]
   fn deque_pop_{kind}<T>(edit deq) -> item
     front = value
-    invoke deque_pop_end(deq, item, front) ?
+    deque_pop_end(deq, item, front)?
 
 arithmetic wrapping
 
@@ -248,7 +248,7 @@ fn deque_len_ref<T>(edit deq:ref<Deque<T>>) -> len
   len = deq.cells.len
 
 fn deque_is_empty<T>(edit deq:ref<Deque<T>>) -> empty
-  invoke deque_len_ref(deq, n) ?
+  deque_len_ref(deq, n)?
   empty = n == 0
 
 fn deque_capacity_ref<T>(edit deq:ref<Deque<T>>) -> cap
@@ -274,7 +274,7 @@ fn deque_front<T>(edit deq:ref<Deque<T>>) -> item:ref<T>@deq
   deque_get(..) ?
 
 fn deque_back<T>(edit deq:ref<Deque<T>>) -> item:ref<T>@deq
-  invoke deque_len_ref(deq, index) ?
+  deque_len_ref(deq, index)?
   guard index != 0
   index -= 1
   deque_get(..) ?
@@ -453,7 +453,7 @@ private fn deque_bound<T>(edit data, edit key:ref<T>, limit) -> pos
 static for (kind, value) in [(lower, 1), (upper, 2)]
   fn deque_{kind}_bound<T>(edit data, edit key:ref<T>) -> pos
     limit = value
-    invoke deque_bound(data, key, limit, pos) ?
+    deque_bound(data, key, limit, pos)?
 
 # The physical front and remaining count describe a half-open logical interval
 # in the ring. The fixed view prevents growth or rotation during the scan.
@@ -473,7 +473,7 @@ fn deque_iter<T>(edit deq:ref<Deque<T>>) -> iter
 fn deque_range<T>(edit deq:ref<Deque<T>>, start stop) -> iter
   let all:DequeIter<T>@deq
   guard start <= stop
-  invoke deque_iter(deq, all) ?
+  deque_iter(deq, all)?
   unpack(all, ..)
   guard stop <= left
   front +%= start
@@ -532,7 +532,7 @@ private fn deque_contains_run<T>(edit cells:ref<slots<T>>, edit needle:ref<T>, v
 
 fn deque_contains<T>(edit deq:ref<Deque<T>>, edit needle:ref<T>) -> found
   let front back:DequeRun<T>@deq, seen
-  invoke deque_runs(deq, front, back) ?
+  deque_runs(deq, front, back)?
   cells = &deq.cells
   unpack(front, first, width)
   deque_contains_run(.., seen) else refused
@@ -644,7 +644,7 @@ arithmetic checked
 
 static for (kind, value) in [(front, 1), (back, 0)]
   fn deque_swap_remove_{kind}<T>(edit deq, index) -> item
-    invoke deque_swap_remove_end(deq, index, value, item) ?
+    deque_swap_remove_end(deq, index, value, item)?
 
 arithmetic wrapping
 

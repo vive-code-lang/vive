@@ -33,11 +33,11 @@ private fn utf8_complete_window(val window)
   x |= y
   guard x == 0
   # Leads C0, C1 and F5..FF cannot encode a Unicode scalar.
-  invoke word_byte_at_least_lanes(window, 0xc2c2c2c2c2c2c2c2, allowed) ?
+  word_byte_at_least_lanes(window, 0xc2c2c2c2c2c2c2c2, allowed)?
   x = allowed & lead
   guard x == lead
   guard wide != 0 else accept
-  invoke word_byte_at_least_lanes(window, 0xf5f5f5f5f5f5f5f5, exceptional) ?
+  word_byte_at_least_lanes(window, 0xf5f5f5f5f5f5f5f5, exceptional)?
   guard exceptional == 0
   static for (offset, source) in [(0xe0e0e0e0e0e0e0e0, at_e0), (0xedededededededed, at_ed), (0xf0f0f0f0f0f0f0f0, at_f0), (0xf4f4f4f4f4f4f4f4, at_f4)]
     invoke word_byte_equal_lanes(window, offset, source) ?
@@ -190,11 +190,11 @@ private record Utf8String encoded:ByteVector
 
 fn utf8_string_with_capacity(val capacity) -> text
   let encoded:ByteVector
-  invoke byte_vector_with_capacity(capacity, encoded) ?
+  byte_vector_with_capacity(capacity, encoded)?
   pack(text, encoded)
 
 fn utf8_string_new() -> text
-  invoke utf8_string_with_capacity(0, text) ?
+  utf8_string_with_capacity(0, text)?
 
 fn utf8_string_from_bytes(edit src) -> text
   let size error, encoded:ByteVector
@@ -529,7 +529,7 @@ fn utf8_string_bytes_range(edit text:ref<Utf8String>, val first count) -> part:s
 
 fn utf8_string_as_bytes(edit text:ref<Utf8String>) -> part:slice<u8>@text
   size = utf8_string_len(edit text)?
-  invoke utf8_string_bytes_range(text, 0, size, part) ?
+  utf8_string_bytes_range(text, 0, size, part)?
 
 # A checked mutable range holds the original string exclusively until finish.
 resource Utf8StrMut text:Utf8String first:word stop:word

@@ -24,7 +24,7 @@ fn vector_splice<T>(take vec:Vector<T>, val first, val stop, take replacement:Ve
   original:
   cut = first
   end = stop
-  invoke vector_drain(vec, cut, end, drain) ?
+  vector_drain(vec, cut, end, drain)?
   mode = 1
   pack(splice, drain, replacement, cut, mode)
   return
@@ -74,7 +74,7 @@ static for (operation, worker) in [(vector_splice_next, vector_drain_next), (vec
 fn vector_splice_finish_empty<T>(take splice) -> vec:Vector<T> ! splice
   let recovered:Vector<T>
   with move splice as drain .. mode
-    invoke vector_drain_finish_empty(drain, recovered) ?
+    vector_drain_finish_empty(drain, recovered)?
     if mode == 0
       move(other, vec)
       move(recovered, other)

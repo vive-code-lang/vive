@@ -19,7 +19,7 @@ fn order_refs<T>(edit left right:ref<T>) -> result
 
 static for (operation, value, flag) in [(order_less, 0, 1), (order_equal, 0, 0), (order_greater, 1, 0)]
   fn operation() -> result
-    invoke order_words(value, flag, result) ?
+    order_words(value, flag, result)?
 
 fn order_code(take result) -> tag
   unpack(result, tag)

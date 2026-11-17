@@ -68,7 +68,7 @@ fn byte_copy_rows(prefix suffix:bytes, edit dst, first pitch width rows suffix_a
   total = width * rows
   if right == 0
     if pitch == width
-      invoke byte_copy(prefix[first,total], dst[0,total], copied) ?
+      byte_copy(prefix[first,total], dst[0,total], copied)?
       return
     at = first
     pos = 0
@@ -154,7 +154,7 @@ fn byte_fill_rows(pattern:bytes, edit dst, start stride width rows)
   first = step
   if step > width
     first = width
-  invoke byte_copy(pattern[0,first], dst[start,first], _) ?
+  byte_copy(pattern[0,first], dst[start,first], _)?
   invoke byte_repeat_prefix(dst[start,width], first) ?
   left = rows
   pos = start

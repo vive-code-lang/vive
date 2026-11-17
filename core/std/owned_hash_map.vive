@@ -502,19 +502,19 @@ fn map_into_release_empty<K,V>(take iter:HashMapIntoIter<K,V>) ! iter
 private record HashMapIntoProjection<K,V,M> inner:HashMapIntoIter<K,V>
 
 fn map_into_keys<K,V>(take table:HashMap<K,V>) -> iter:HashMapIntoProjection<K,V,MapOnlyKeys> ! table
-  invoke map_into_iter(table, iter.inner) ?
+  map_into_iter(table, iter.inner)?
 
 fn map_into_keys_next<K,V>(edit iter:HashMapIntoProjection<K,V,MapOnlyKeys>) -> item:K
   let other:V
-  invoke map_into_next(iter.inner, item, other) ?
+  map_into_next(iter.inner, item, other)?
   drop(other)
 
 fn map_into_values<K,V>(take table:HashMap<K,V>) -> iter:HashMapIntoProjection<K,V,MapOnlyValues> ! table
-  invoke map_into_iter(table, iter.inner) ?
+  map_into_iter(table, iter.inner)?
 
 fn map_into_values_next<K,V>(edit iter:HashMapIntoProjection<K,V,MapOnlyValues>) -> item:V
   let other:K
-  invoke map_into_next(iter.inner, other, item) ?
+  map_into_next(iter.inner, other, item)?
   drop(other)
 
 fn map_into_projection_len<K,V,M>(edit iter:ref<HashMapIntoProjection<K,V,M>>) -> n
@@ -533,7 +533,7 @@ resource HashMapDrain<K,V> entries:HashMapIntoIter<K,V>
 
 fn map_drain<K,V>(take map) -> drain ! map
   let entries:HashMapIntoIter<K,V>
-  invoke map_into_iter(map, entries) ?
+  map_into_iter(map, entries)?
   pack(drain, entries)
 
 fn map_drain_len<K,V>(edit drain:ref<HashMapDrain<K,V>>) -> count
@@ -640,7 +640,7 @@ private fn hm_iter_mut<K,V,M>(take map) -> iter:HashMapIterMut<K,V,M> ! map
 
 static for (kind, typeName) in [(iter, Key), (values, Only)]
   fn map_{kind}_mut<K,V>(take map) -> iter:HashMapIterMut<K,V,Map{typeName}Values> ! map
-    invoke hm_iter_mut(map, iter) ?
+    hm_iter_mut(map, iter)?
 
 fn map_iter_mut_len<K,V,M>(edit iter:ref<HashMapIterMut<K,V,M>>) -> size
   size = iter.state.left

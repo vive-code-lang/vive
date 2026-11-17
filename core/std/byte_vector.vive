@@ -17,7 +17,7 @@ places part:slice<u8>
 
 fn byte_vector_with_capacity(val capacity) -> vec
   let data:buffer<u8>
-  invoke rounded_capacity(capacity, rounded) ?
+  rounded_capacity(capacity, rounded)?
   buffer.init(data, rounded) ?
   cap = capacity
   pack(vec, data, cap)
@@ -27,7 +27,7 @@ arithmetic wrapping
 fn byte_vector_from_bytes(edit src:bytes) -> vec
   let data:buffer<u8>, physical, byte:u8
   size = src.len
-  invoke rounded_capacity(size, physical) ?
+  rounded_capacity(size, physical)?
   buffer.init(data, physical) ?
   i = 0
   while i < size
@@ -79,7 +79,7 @@ fn byte_vector_prefix_word(edit vec:ref<ByteVector>, index) -> window
   guard index < size else refused
   width = size - index
   width = min(width, 8)
-  invoke byte_vector_slice(vec, index, width, part) ?
+  byte_vector_slice(vec, index, width, part)?
   if width == 8
     slice.read(window, part, 0, u64be) else held
     drop(part)
@@ -274,7 +274,7 @@ fn byte_vector_write(edit vec:ref<ByteVector>, edit out:mutbytes, offset)
   size = byte_vector_len(edit vec)?
   cap = out.len
   guard offset <= cap, size <= (cap - offset) else refused
-  invoke byte_vector_slice(vec, 0, size, part) ?
+  byte_vector_slice(vec, 0, size, part)?
   whole = size & 0xfffffffffffffff8
   i = 0
   pos = offset
@@ -324,7 +324,7 @@ private fn reserve_bytes(edit vec, val additional exact)
       next = max(next, needed)
       next = max(next, 8)
       grow:
-      invoke rounded_capacity(next, rounded) ?
+      rounded_capacity(next, rounded)?
       buffer.reserve(data, rounded) ?
       cap = next
 
@@ -340,7 +340,7 @@ fn byte_vector_shrink_to(edit vec, val minimum)
     size = data.len
     target = max(size, minimum)
     if target < cap
-      invoke rounded_capacity(target, physical) ?
+      rounded_capacity(target, physical)?
       buffer.shrink_to(data, physical) ?
       cap = target
 
@@ -512,7 +512,7 @@ fn byte_vector_extend_range(edit vec, edit source:ref<ByteVector>, val start cou
 
 fn byte_vector_equal_range(edit left:ref<ByteVector>, val start, edit right:ref<ByteVector>, val from count) -> equal
   let a b:slice<u8>, x y
-  invoke byte_vector_slice(left, start, count, a) ?
+  byte_vector_slice(left, start, count, a)?
   byte_vector_slice(right, from, count, b) else held_left
   i = 0
   next:

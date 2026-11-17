@@ -197,7 +197,7 @@ fn policy_map_try_insert<K,V,P>(edit map, take key, take value:V) ! key, value, 
 
 fn policy_map_get_key_value<K,V,P>(edit map:ref<PolicyMap<K,V,P>>, edit query) -> key:ref<K>@map, value:ref<V>@map
   let hash pred i, cell:ref<PolicyCell<K,V>>
-  invoke policy_digest(map, query, hash) ?
+  policy_digest(map, query, hash)?
   policy_find(..) ?
   key = &cell.key
   value = &cell.value

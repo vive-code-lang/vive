@@ -161,7 +161,7 @@ fn base64_full_from_bytes(src table) -> value
 fn base64_decode_four(src, dst, table)
   let a b c d
   static for (offset, source) in [(0, a), (4, b), (8, c), (12, d)]
-    invoke base64_full_from_bytes(src[offset,4], table, source) ?
+    base64_full_from_bytes(src[offset,4], table, source)?
   word = a <<% 40
   bits = b <<% 16
   word |= bits

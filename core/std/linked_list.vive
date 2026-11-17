@@ -154,7 +154,7 @@ private fn list_pop_end<T>(edit list, front) -> item
 static for (kind, value) in [(front, 1), (back, 0)]
   fn list_pop_{kind}<T>(edit list) -> item
     front = value
-    invoke list_pop_end(list, front, item) ?
+    list_pop_end(list, front, item)?
 
 private record ListCursor<T> list:LinkedList<T> node:word
 private record ListVisit<T> list:LinkedList<T> node:word
@@ -260,7 +260,7 @@ private record ListExtractIf<T> cursor:ListCursor<T>
 
 fn list_extract_if<T>(take list) -> scan ! list
   let cur
-  invoke list_cursor(list, 0, cur) ?
+  list_cursor(list, 0, cur)?
   pack(scan, cur)
 
 fn list_extract_next<T>(take scan) -> visit, item ! scan
@@ -311,14 +311,14 @@ private fn list_swap<T>(edit a b:LinkedList<T>)
 private fn list_transfer_one<T>(edit src dst:LinkedList<T>, reverse)
   let item
   if !reverse
-    invoke list_pop_front(src, item) else absent
-    invoke list_push_back(dst, item) -> done, restore_front
+    list_pop_front(src, item) else absent
+    list_push_back(dst, item) -> done, restore_front
     restore_front:
-    invoke list_push_front(src, item) -> absent, restore_front
-  invoke list_pop_back(src, item) else absent
-  invoke list_push_front(dst, item) -> done, restore_back
+    list_push_front(src, item) -> absent, restore_front
+  list_pop_back(src, item) else absent
+  list_push_front(dst, item) -> done, restore_back
   restore_back:
-  invoke list_push_back(src, item) -> absent, restore_back
+  list_push_back(src, item) -> absent, restore_back
   done:
   return
   absent:
@@ -334,9 +334,9 @@ private fn list_transfer<T>(edit src dst:LinkedList<T>, count reverse)
 # prepends it to the donor, after which exchanging roots restores both roles.
 fn list_append<T>(edit list donor:LinkedList<T>)
   let n
-  invoke list_len(donor, m) ?
+  list_len(donor, m)?
   if m != 0
-    invoke list_len(list, n) ?
+    list_len(list, n)?
     if n != 0
       cap = m +% n
       guard m <= cap
@@ -407,7 +407,7 @@ fn list_len_ref<T>(edit list:ref<LinkedList<T>>) -> len
   len = list.entries.len
 
 fn list_is_empty<T>(edit list:ref<LinkedList<T>>) -> empty
-  invoke list_len_ref(list, count) ?
+  list_len_ref(list, count)?
   empty = count == 0
 
 private fn list_read_node<T>(edit list:ref<LinkedList<T>>, node) -> item:ref<T>@list
@@ -427,7 +427,7 @@ static for (kind, variant) in [(front, first), (back, last)]
     ref.field(field, list, variant)
     ref.word(node, field)
     drop(field)
-    invoke list_read_node(list, node, item) ?
+    list_read_node(list, node, item)?
 
 fn list_cursor_current<T>(edit cur:ref<ListCursor<T>>) -> item:ref<T>@cur
   let node
@@ -450,7 +450,7 @@ fn list_iter<T>(edit list:ref<LinkedList<T>>) -> iter:ListIter<T>@list
   field = &list.last
   ref.word(back, field)
   drop(field)
-  invoke list_len_ref(list, left) ?
+  list_len_ref(list, left)?
   pack(iter, ..)
 
 fn list_iter_len<T>(list:ref<LinkedList<T>>, edit iter:ListIter<T>@list) -> n

@@ -26,7 +26,7 @@ fn slice_take_mut_range<T>(take data, val first end) -> cursor ! data
 
 fn slice_take_mut<T>(take data) -> cursor ! data
   n = data.len
-  invoke slice_take_mut_range(data, 0, n, cursor) ?
+  slice_take_mut_range(data, 0, n, cursor)?
 
 fn slice_take_mut_len<T>(edit cursor) -> len
   sub(len, cursor.bounds.end, cursor.bounds.first)

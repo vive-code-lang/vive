@@ -29,7 +29,7 @@ static for (kind, value) in [(split, 0), (rsplit, 1)]
     live = 1
     reverse = value
     capped = 0
-    invoke split_open(data, live, reverse, capped, it) ?
+    split_open(data, live, reverse, capped, it)?
 
 fn slice_splitn<T>(edit data, limit) -> it:SliceSplit<T,SplitAtMost>@data
   yes = 1

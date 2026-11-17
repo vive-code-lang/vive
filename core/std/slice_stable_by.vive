@@ -309,9 +309,9 @@ private fn cache_project_all<P,T,K:ord>(edit data, edit policy, edit keys:Vector
 # and carries no backing allocation.
 private fn cached_order_plan<K>(edit keys:Vector<KeyValue<K,CacheUnit>>) -> plan
   let direction, indices:owner
-  invoke vector_key_run_direction<K,CacheUnit>(keys, direction) ?
+  vector_key_run_direction<K,CacheUnit>(keys, direction)?
   if direction == 2
-    invoke vector_key_permutation<K,CacheUnit>(keys, indices) ?
+    vector_key_permutation<K,CacheUnit>(keys, indices)?
     goto ready
   owner.new(indices, 0) ?
   ready:
@@ -473,7 +473,7 @@ private fn cached_word_indices(edit keys) -> p
       while i < n
         at = src + i
         owner.load(index, p, at) ?
-        invoke cached_word_at(keys, index, key) ?
+        cached_word_at(keys, index, key)?
         digit = key >> shift
         drop(key)
         digit &= 255
@@ -570,7 +570,7 @@ private fn cached_merge_word_runs(edit keys, val middle n left_reverse right_rev
 
 private fn cached_word_plan(edit keys) -> plan
   let middle stop direction left_reverse right_reverse, indices:owner
-  invoke vector_key_run_direction<word,CacheUnit>(keys, direction) ?
+  vector_key_run_direction<word,CacheUnit>(keys, direction)?
   if direction == 2
     n = keys.len
     middle, left_reverse = cached_word_run(edit keys, 0, n)?
@@ -578,7 +578,7 @@ private fn cached_word_plan(edit keys) -> plan
     if stop == n
       cached_merge_word_runs(.., indices) ?
       goto ready
-    invoke cached_word_indices(keys, indices) ?
+    cached_word_indices(keys, indices)?
     goto ready
   owner.new(indices, 0) ?
   ready:

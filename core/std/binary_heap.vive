@@ -137,7 +137,7 @@ fn heap_drain<T>(take heap) -> drain ! heap
   with move heap as ..
     count = cells.len
     zero = 0
-    invoke vector_drain(cells, zero, count, inner) ?
+    vector_drain(cells, zero, count, inner)?
     pack(drain, inner)
 
 fn heap_drain_len<T>(edit drain:ref<HeapDrain<T>>) -> count

@@ -14,7 +14,7 @@ fn set_init<K>(?set:HashSet<K>, reserve) -> set
   let cells:slots<K>, meta:owner, cap, mask, top, free
   cap = 0
   invoke chained_capacity_for(cap, reserve) ?
-  invoke chained_storage(cells, meta, cap, mask) ?
+  chained_storage(cells, meta, cap, mask)?
   top = 0
   free = 0
   pack(set, ..)
@@ -289,7 +289,7 @@ private fn set_take_at<K>(edit set, pred, edit slot) -> stored
 
 fn set_take<K>(edit set, edit query:K) -> stored
   needle = &query
-  invoke set_take_ref(set, needle, stored) ?
+  set_take_ref(set, needle, stored)?
 
 fn set_erase<K>(edit set, edit query:K)
   needle = &query
@@ -411,14 +411,14 @@ private record HashSetAlgebraVisit<K> read item:HashSetVisit<K> other:HashSet<K>
 
 private fn set_algebra_open<K>(take left right, mode) -> iter ! left right
   let cur:HashSetCursor<K>
-  invoke set_cursor(left, cur) ?
+  set_cursor(left, cur)?
   copy = mode
   phase = 0
   pack(iter, cur, right, copy, phase)
 
 private fn set_visit_in<K>(edit item:HashSetVisit<K>, edit other:HashSet<K>) -> found
   with edit item as cur pos ..
-    invoke set_contains(other, key, found) ?
+    set_contains(other, key, found)?
 
 fn set_algebra_next<K>(take iter) -> visit:HashSetAlgebraVisit<K> ! iter
   let first:HashSet<K>, found, item:HashSetVisit<K>
@@ -459,16 +459,16 @@ fn set_algebra_next<K>(take iter) -> visit:HashSetAlgebraVisit<K> ! iter
 fn set_algebra_visit_close<K>(take visit:HashSetAlgebraVisit<K>) -> iter ! visit
   let cur:HashSetCursor<K>
   with move visit as ..
-    invoke set_visit_close(item, cur) ?
+    set_visit_close(item, cur)?
     pack(iter, cur, ..)
 
 fn set_algebra_close<K>(take iter) -> left right ! iter
   with move iter as cur ..
     if phase == 0
-      invoke set_cursor_close(cur, left) ?
+      set_cursor_close(cur, left)?
       move(other, right)
       return
-    invoke set_cursor_close(cur, right) ?
+    set_cursor_close(cur, right)?
     move(other, left)
 
 arithmetic checked
@@ -476,7 +476,7 @@ arithmetic checked
 static for (kind, value) in [(set_union, 0), (set_intersection, 1), (set_difference, 2), (set_symmetric_difference, 3)]
   fn kind<K>(take left right) -> iter ! left right
     mode = value
-    invoke set_algebra_open(left, right, mode, iter) ?
+    set_algebra_open(left, right, mode, iter)?
 
 # Difference is empty for a subset, and intersection is empty for disjoint sets.
 private fn set_empty_relation<K>(edit left right, mode) -> result
@@ -497,8 +497,8 @@ private fn set_empty_relation<K>(edit left right, mode) -> result
 
 fn set_is_subset<K>(edit left right) -> result
   let a b
-  invoke set_len(left, a) ?
-  invoke set_len(right, b) ?
+  set_len(left, a)?
+  set_len(right, b)?
   if a <= b
     mode = 2
     set_empty_relation(..) ?
@@ -506,12 +506,12 @@ fn set_is_subset<K>(edit left right) -> result
   return 0
 
 fn set_is_superset<K>(edit left right) -> result
-  invoke set_is_subset(right, left, result) ?
+  set_is_subset(right, left, result)?
 
 fn set_is_disjoint<K>(edit left right) -> result
   let a b
-  invoke set_len(left, a) ?
-  invoke set_len(right, b) ?
+  set_len(left, a)?
+  set_len(right, b)?
   mode = 1
   if a <= b
     set_empty_relation(..) ?
@@ -659,7 +659,7 @@ fn set_drain_len<K>(edit drain:ref<HashSetDrain<K>>) -> count
 
 fn set_drain_next<K>(edit drain) -> key
   with edit drain as ..
-    invoke set_into_next(entries, key) ?
+    set_into_next(entries, key)?
 
 fn set_drain_finish_empty<K>(take drain) -> set ! drain
   let next cells

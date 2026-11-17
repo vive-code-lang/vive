@@ -60,7 +60,7 @@ fn byte_compare(left right:bytes) -> order
   n = left.len
   m = right.len
   common = min(n, m)
-  invoke byte_compare_prefix(left[0,common], right[0,common], relation) ?
+  byte_compare_prefix(left[0,common], right[0,common], relation)?
   if relation != 1
     order = relation
     return

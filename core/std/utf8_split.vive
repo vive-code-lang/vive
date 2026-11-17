@@ -37,16 +37,16 @@ private fn open_split(edit text, edit view, edit pat, edit needle, val backward 
 signature str_signature(edit text, edit view, edit pat, edit needle) -> iter
 static for (kind, value) in [(split, 0), (rsplit, 1)]
   fn utf8_str_{kind}: str_signature
-    invoke open_split(text, view, pat, needle, value, 0, 18446744073709551615, iter) ?
+    open_split(text, view, pat, needle, value, 0, 18446744073709551615, iter)?
 
 signature str_signatures(edit text, edit view, edit pat, edit needle, val limit) -> iter
 static for (kind, value) in [(splitn, 0), (rsplitn, 1)]
   fn utf8_str_{kind}: str_signatures
-    invoke open_split(text, view, pat, needle, value, 0, limit, iter) ?
+    open_split(text, view, pat, needle, value, 0, limit, iter)?
 
 static for (kind, value) in [(split, 0), (rsplit, 1)]
   fn utf8_str_{kind}_terminator: str_signature
-    invoke open_split(text, view, pat, needle, value, 1, 18446744073709551615, iter) ?
+    open_split(text, view, pat, needle, value, 1, 18446744073709551615, iter)?
 
 fn utf8_str_split_inclusive: str_signature
   open_split(.., 0, 2, 18446744073709551615, iter) ?
@@ -104,8 +104,8 @@ fn utf8_split_next(edit text pat, edit iter) -> item:Utf8Str@text
     utf8_str_short_edge(text, hay, .., at) -> matched, literal
     literal:
     if !reverse
-      invoke utf8_str_find(text, hay, pat, pattern, at) -> matched, tail
-    invoke utf8_str_rfind(text, hay, pat, pattern, at) -> matched, tail
+      utf8_str_find(text, hay, pat, pattern, at) -> matched, tail
+    utf8_str_rfind(text, hay, pat, pattern, at) -> matched, tail
     matched:
     after = at +% width
     invoke utf8_str_take_split(text, hay, at, after, reverse, kind, item) ?

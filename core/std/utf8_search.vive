@@ -271,7 +271,7 @@ static for (kind, value) in [(find, 0), (rfind, 1)]
     at = literal_search(edit text, edit view, edit pattern, edit needle, value)?
 
 fn utf8_str_contains(edit text, edit view, edit pattern, edit needle) -> found
-  invoke utf8_str_find(..) else absent
+  utf8_str_find(..) else absent
   return 1
   absent:
   found = 0
@@ -290,4 +290,4 @@ private fn split_literal_once(edit text, edit view, edit pattern, edit needle, v
 signature str_signatures(edit text, edit view, edit pattern, edit needle) -> left right:Utf8Str@text
 static for (kind, value) in [(split, 0), (rsplit, 1)]
   fn utf8_str_{kind}_once: str_signatures
-    invoke split_literal_once(text, view, pattern, needle, value, left, right) ?
+    split_literal_once(text, view, pattern, needle, value, left, right)?
