@@ -1,0 +1,62 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-vvc-scaled-filters use Surface VVC scaled motion filters [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_vvc_scaled_filters
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_vvc_scaled_filters && { require libvive_vvc_scaled_filters vive_vvc_scaled_filters.h vive_vvc_scaled_predict -lvive_vvc_scaled_filters;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_scaled_filters_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/vvc/inter_template.c
++++ b/libavcodec/vvc/inter_template.c
+@@ -24,4 +24,8 @@
+ #include "libavutil/imgutils.h"
+ 
++#if CONFIG_LIBVIVE_VVC_SCALED_FILTERS
++#include <vvc_scaled_adapter.h>
++#endif
++
+ #define TMP_STRIDE EDGE_EMU_BUFFER_STRIDE
+ static void av_always_inline FUNC(put_scaled)(uint8_t *_dst, const ptrdiff_t _dst_stride,
+@@ -30,4 +34,8 @@
+     const int height, const int8_t *hf, const int8_t *vf, const int width, const int is_uni, const int is_chroma)
+ {
++#if CONFIG_LIBVIVE_VVC_SCALED_FILTERS
++    ff_vive_scaled_predict(_dst, (is_uni ? _dst_stride : 2 * MAX_PB_SIZE), _src, _src_stride, src_height,
++        _x, _y, dx, dy, width, height, hf, vf, is_chroma, BIT_DEPTH, is_uni, 0, 1, 0);
++#else
+     int16_t tmp_array[TMP_STRIDE * MAX_PB_SIZE];
+     int16_t *tmp                 = tmp_array;
+@@ -80,4 +88,5 @@
+             dst16 += dst_stride;
+     }
++#endif
+ }
+ 
+@@ -119,4 +128,8 @@
+     const int height, const int8_t *hf, const int8_t *vf, const int width, const int is_chroma)
+ {
++#if CONFIG_LIBVIVE_VVC_SCALED_FILTERS
++    ff_vive_scaled_predict(_dst, _dst_stride, _src, _src_stride, src_height,
++        _x, _y, dx, dy, width, height, hf, vf, is_chroma, BIT_DEPTH, 1, denom, wx, _ox);
++#else
+     int16_t tmp_array[TMP_STRIDE * MAX_PB_SIZE];
+     int16_t *tmp                 = tmp_array;
+@@ -163,4 +176,5 @@
+         dst += dst_stride;
+     }
++#endif
+ }
+ 
