@@ -1,0 +1,96 @@
+--- a/configure
++++ b/configure
+@@ -270,8 +270,9 @@
+   --enable-librabbitmq     enable RabbitMQ library [no]
+   --enable-librav1e        enable AV1 encoding via rav1e [no]
+   --enable-librist         enable RIST via librist [no]
+   --enable-librsvg         enable SVG rasterization via librsvg [no]
++  --enable-libvive-mjpeg-dct-scan drive sequential and progressive JPEG scans in checked Vive [no]
+   --enable-librubberband   enable rubberband needed for rubberband filter [no]
+   --enable-librtmp         enable RTMP[E] support via librtmp [no]
+   --enable-libshaderc      enable runtime GLSL->SPIRV compilation via libshaderc [no]
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+@@ -2078,8 +2079,9 @@
+     librabbitmq
+     librav1e
+     librist
+     librsvg
++    libvive_mjpeg_dct_scan
+     librtmp
+     libshaderc
+     libshine
+     libsmbclient
+@@ -4291,8 +4293,9 @@
+ cpu_init_extralibs="pthreads_extralibs"
+ cws2fws_extralibs="zlib_extralibs"
+ 
+ # libraries, in any order
++libvive_mjpeg_dct_scan_deps="libvive_mjpeg_coefficients"
+ avcodec_deps="avutil"
+ avcodec_suggest="libm stdatomic zlib"
+ avdevice_deps="avformat avcodec avutil"
+ avdevice_suggest="libm stdatomic"
+@@ -7361,8 +7364,10 @@
+ enabled libquirc          && require libquirc quirc.h quirc_decode -lquirc
+ enabled librabbitmq       && require_pkg_config librabbitmq "librabbitmq >= 0.7.1" amqp.h amqp_new_connection
+ enabled librav1e          && require_pkg_config librav1e "rav1e >= 0.5.0" rav1e.h rav1e_context_new
+ enabled librist           && require_pkg_config librist "librist >= 0.2.7" librist/librist.h rist_receiver_create
++enabled libvive_mjpeg_dct_scan && { require libvive_mjpeg_dct_scan jpeg_restart.h vive_mjpeg_dct_restart_tick -lvive_mjpeg_dct_scan;
++                                  avcodec_extralibs="$avcodec_extralibs libvive_mjpeg_dct_scan_extralibs"; }
+ enabled librsvg           && require_pkg_config librsvg librsvg-2.0 librsvg-2.0/librsvg/rsvg.h rsvg_handle_new_from_data
+ enabled librtmp           && require_pkg_config librtmp librtmp librtmp/rtmp.h RTMP_Socket
+ enabled librubberband     && require_pkg_config librubberband "rubberband >= 1.8.1" rubberband/rubberband-c.h rubberband_new -lstdc++ && append librubberband_extralibs "-lstdc++"
+ enabled libshaderc        && require_pkg_config spirv_library "shaderc >= 2019.1" shaderc/shaderc.h shaderc_compiler_initialize
+--- a/libavcodec/mjpegdec.h
++++ b/libavcodec/mjpegdec.h
+@@ -192,10 +192,17 @@
+ int ff_mjpeg_decode_sos(MJpegDecodeContext *s);
+ int ff_mjpeg_find_marker(const uint8_t **buf_ptr, const uint8_t *buf_end);
+ int ff_mjpeg_unescape_sos(MJpegDecodeContext *s);
+ 
++#if CONFIG_LIBVIVE_MJPEG_DCT_SCAN
++int ff_mjpeg_restart_step(MJpegDecodeContext *s);
++#endif
++
+ static inline int ff_mjpeg_should_restart(MJpegDecodeContext *s)
+ {
++#if CONFIG_LIBVIVE_MJPEG_DCT_SCAN
++    return ff_mjpeg_restart_step(s);
++#else
+     int restart = 0;
+     if (s->restart_interval) {
+         if (s->restart_count <= 0) {
+             s->restart_count = s->restart_interval;
+@@ -208,8 +215,9 @@
+             restart = 1;
+         }
+     }
+     return restart;
++#endif
+ }
+ 
+ static inline int ff_mjpeg_handle_restart(MJpegDecodeContext *s, int *restart)
+ {
+--- a/libavcodec/mjpegdec.c
++++ b/libavcodec/mjpegdec.c
+@@ -1411,5 +1411,9 @@
+ 
++#if CONFIG_LIBVIVE_MJPEG_DCT_SCAN
++#include "dct_scan_adapter.h"
++#include "ac_adapter.h"
++#else
+ static av_always_inline void mjpeg_copy_block(MJpegDecodeContext *s,
+                                               uint8_t *dst, const uint8_t *src,
+                                               int linesize, int lowres)
+ {
+@@ -1685,8 +1689,10 @@
+             }
+         }
+     }
+ }
++
++#endif
+ 
+ int ff_mjpeg_decode_sos(MJpegDecodeContext *s)
+ {
+     int len, i, h, v;

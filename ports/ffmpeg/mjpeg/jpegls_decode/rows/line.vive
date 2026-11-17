@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from the FFmpeg JPEG-LS decoder.
+# Copyright (c) 2003 Michael Niedermayer and 2006 Konstantin Shishkov.
+import prediction.vive
+import pixels.vive
+
+places: word
+arithmetic wrapping
+
+extern c row_left job -> available = ff_vive_jls_row_left
+extern c row_bits job width -> value = ff_vive_jls_row_bits
+extern c row_regular job context -> bias delta = ff_vive_jls_row_regular
+extern c row_interrupt job kind exponent -> delta = ff_vive_jls_row_interrupt
+
+namespace jls
+
+# Lossless line decoding truncates to MAXVAL. For near-lossless decoding,
+# first wrap by the quantized range and clamp to the legal sample interval.
+private fn line_sample value near maxval span -> out
+  corrected = value
+  if near != 0
+    if corrected + near >= 0x8000000000000000
+      corrected += span
+      goto bounded
+    if corrected < 0x8000000000000000
+      if corrected > maxval + near
+        corrected -= span
+    bounded:
+    out = clip(corrected, maxval)?
+    out &= maxval
+    return
+  out = corrected & maxval
+
+# Each view starts at the selected component of the row. Count is in samples
+# and step is the byte distance between two samples of that component.
+fn decode_line last:bytes dst:mutbytes job count step wide big edge near t1 t2 t3 maxval span initial -> next_index status
+  index, x = initial, 0
+  # Negative gradients in T.87 are classified at T1 before the near band.
+  # Explicit marker thresholds can overlap that band even after FFmpeg admission.
+  negative_near = min(near, t1 - 1)
+  loop:
+  guard x < count else done
+  available = row_left(job)?
+  guard available != 0 else exhausted
+  at = x * step
+  b = pixel(last, at, wide, big)?
+  if x == 0
+    a, c = b, edge
+    goto lookahead
+  prev = at - step
+  a = pixel(dst, prev, wide, big)?
+  c = pixel(last, prev, wide, big)?
+  lookahead:
+  if x + 1 < count
+    d = pixel(last, at + step, wide, big)?
+    goto context
+  d = b
+  context:
+  close = flat(a, b, c, d, near)?
+  guard close != 0 else regular
+  run:
+  bit = row_bits(job, 1)?
+  exp = run_exponent(index)?
+  room = count - x
+  if bit != 0
+    length = 1 << exp
+    take = min(length, room)
+    full = 1
+    goto fill
+  length = row_bits(job, exp)?
+  take = min(length, room)
+  full = 0
+  fill:
+  until = x + take
+  while x < until
+    put_pixel(dst, x * step, wide, big, a)?
+    x += 1
+  if full != 0
+    guard length <= room else done
+    if index < 31
+      index += 1
+    guard x < count else done
+    goto run
+  guard x < count else overflow
+  at = x * step
+  b = pixel(last, at, wide, big)?
+  kind = within(a, b, near)?
+  delta = row_interrupt(job, kind, exp)?
+  if index != 0
+    index -= 1
+  if near != 0
+    if kind != 0
+      value = a + delta
+      goto store
+  value = if b < a then b - delta else b + delta
+  goto store
+  regular:
+  ctx, pred = pixel_context(a, b, c, d, near, negative_near, t1, t2, t3)?
+  if ctx >= 0x8000000000000000
+    q = 0 - ctx
+    bias, delta = row_regular(job, q)?
+    baseline = clip(pred - bias, maxval)?
+    value = baseline - delta
+    goto store
+  bias, delta = row_regular(job, ctx)?
+  baseline = clip(pred + bias, maxval)?
+  value = baseline + delta
+  store:
+  output = line_sample(value, near, maxval, span)?
+  put_pixel dst at wide big output ?
+  x += 1
+  goto loop
+  exhausted:
+  return index, 1
+  overflow:
+  return index, 2
+  done:
+  return index, 0

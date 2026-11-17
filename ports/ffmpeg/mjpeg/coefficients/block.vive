@@ -1,0 +1,200 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Based on FFmpeg MJPEG decoding, Copyright (c) 2000–2001 Fabrice Bellard,
+# 2003 Alex Beregszaszi and 2003–2004 Michael Niedermayer.
+# FFmpeg stores dequantized signed 16-bit coefficients in its IDCT permutation.
+import ../amplitude.vive
+import ../../../../core/std/byte_ranges.vive
+places: word
+places block:mutbytes
+places order quant:bytes
+arithmetic wrapping
+
+extern c symbol job table -> raw = ff_vive_jdct_symbol
+extern c tail job width -> bits = ff_vive_jdct_tail
+extern c read_bits job width -> bits = ff_vive_jdct_bits
+extern c publish job = ff_vive_jdct_publish
+extern c set_predictor job value = ff_vive_jdct_set_predictor
+extern c report job kind index = ff_vive_jdct_report
+
+namespace mjpeg_dct
+
+private fn get16 src:bytes index big -> value
+  at = index << 1
+  if big == 0
+    value = src.u16le[at]
+    return
+  value = src.u16be[at]
+
+private fn put16 block index big value
+  at = index << 1
+  stored = value & 0xffff
+  if big == 0
+    block.u16le[at] = stored
+    return
+  block.u16be[at] = stored
+
+private fn put_level block order quant big i shift level
+  q = get16(quant, i, big)?
+  index = order[i]
+  value = level * (q << shift)
+  put16(block, index, big, value)?
+
+# DC decoding publishes its cursor immediately, including a rejected category.
+# A rejected AC symbol retains that cursor and leaves earlier coefficient stores visible.
+fn dc job -> delta
+  width = symbol(job, 0)?
+  if 16 < width
+    publish(job)?
+    report(job, 0, 0)?
+    fail
+  bits = 0
+  if width != 0
+    bits = read_bits(job, width)?
+  publish(job)?
+  delta = jpeg_amplitude(bits, width)?
+
+private fn start_dc job block quant big prior shift clip
+  delta = dc(job)?
+  q = get16(quant, 0, big)?
+  val = (prior + ((delta * q) << shift)) & 0xffffffff
+  set_predictor(job, val)?
+  if clip != 0
+    if val < 0x80000000
+      val = min(val, 0x7fff)
+    else
+      val = max(val, 0xffff8000)
+  put16(block, 0, big, val)?
+
+fn initial_dc job block quant big prior shift
+  invoke byte_fill block 0 128 0 ?
+  start_dc(job, block, quant, big, prior, shift, 0)?
+
+fn sequential job block order quant big prior
+  start_dc(job, block, quant, big, prior, 0, 1)?
+  i = 0
+  loop:
+  raw = symbol(job, 1)?
+  i += raw >> 4
+  width = raw & 15
+  if width
+    bits = tail(job, width)?
+    if 63 < i
+      report(job, 1, i)?
+      fail
+    level = jpeg_amplitude(bits, width)?
+    put_level(block, order, quant, big, i, 0, level)?
+    drop bits, level
+  if i < 63
+    drop raw
+    goto loop
+  publish(job)?
+
+private fn read_eob job run -> pending
+  bits = 0
+  if run
+    bits = tail(job, run)?
+  pending = jpeg_eob_remaining(bits, run)?
+
+fn first_ac job block order quant big first last shift previous pending -> nonzero next
+  if pending return previous, pending - 1
+  i, left = first, 0
+  loop:
+  raw = symbol(job, 2)?
+  width, run = raw & 15, raw >> 4
+  if width
+    i += run
+    bits = tail(job, width)?
+    if i > last
+      report(job, 1, i)?
+      fail
+    level = jpeg_amplitude(bits, width)?
+    put_level(block, order, quant, big, i, shift, level)?
+    guard i != last else finish
+    drop bits, level
+    goto advance
+  if run == 15
+    i += 15
+    if i >= last
+      report(job, 2, i)?
+      fail
+    goto advance
+  left = read_eob(job, run)?
+  goto finish
+  advance:
+  i += 1
+  drop raw
+  goto loop
+  finish:
+  publish(job)?
+  return max(i, previous), left
+
+private fn refine_one job block quant big i index value shift
+  bit = read_bits(job, 1)?
+  if bit == 0 return
+  q = get16(quant, i, big)?
+  step = q << shift
+  if value & 0x8000
+    step = 0 - step
+  put16(block, index, big, value + step)?
+
+# The run counts only zero coefficients. Every existing coefficient that is
+# crossed consumes a refinement bit, including coefficients after an EOB.
+private fn zero_run job block order quant big first known last shift remaining -> found
+  i, run = first, remaining
+  loop:
+  if known < i
+    i += run
+    if i > last
+      report(job, 1, i)?
+      fail
+    return i
+  index = order[i]
+  value = get16(block, index, big)?
+  if value
+    refine_one(job, block, quant, big, i, index, value, shift)?
+  else
+    if run == 0 return i
+    run -= 1
+  i += 1
+  drop value
+  goto loop
+
+fn refine_ac job block order quant big first last shift previous pending -> nonzero next
+  i, last_written = first, previous
+  known = min(last, previous)
+  if pending
+    left = pending - 1
+    goto remainder
+  loop:
+  raw = symbol(job, 2)?
+  run = raw >> 4
+  if raw & 15
+    sign = tail(job, 1)?
+    i = zero_run(job, block, order, quant, big, i, known, last, shift, run)?
+    level = if sign then 1 else 0xffffffffffffffff
+    put_level(block, order, quant, big, i, shift, level)?
+    if i == last
+      publish(job)?
+      return max(i, previous), 0
+    drop sign
+    goto advance
+  if run == 15
+    i = zero_run(job, block, order, quant, big, i, known, last, shift, run)?
+    goto advance
+  left = read_eob(job, run)?
+  last_written = max(i, previous)
+  goto remainder
+  advance:
+  i += 1
+  drop raw
+  goto loop
+  remainder:
+  while i <= known
+    index = order[i]
+    value = get16(block, index, big)?
+    if value
+      refine_one(job, block, quant, big, i, index, value, shift)?
+    i += 1
+    drop value
+  publish(job)?
+  return last_written, left

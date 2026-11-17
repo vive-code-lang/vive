@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+namespace jpeg_marker
+
+fn adobe_name src:bytes -> yes
+  if src.len < 5 return 0
+  return src.u32be[0] == 0x41646f62 && src[4] == 101
+
+private fn terminated src:bytes width -> yes
+  n = src.len
+  if n == width return 1
+  next = src[width]
+  return next == 0 || (n == (width + 1) && next == 10)
+
+fn limited_range src:bytes -> yes
+  if src.len < 9 return 0
+  if src.u64be[0] != 0x43533d4954553630 || src[8] != 49 return 0
+  yes = terminated(src, 9)?
+
+static for (name, length, text) in [
+  (intel, 32, "Intel(R) JPEG Library, version 1"),
+  (metasoft, 20, "Metasoft MJPEG Codec"),
+  (multiscope, 13, "MULTISCOPE II")
+]
+  private table jpeg_text_{name} u8
+    text
+  end
+  fn {name} src:bytes -> yes
+    if src.len < length return 0
+    i = 0
+    while i < length
+      if src[i] != jpeg_text_{name}[i] return 0
+      i += 1
+    return 1
+
+fn multiscope_comment src:bytes -> yes
+  match_name = multiscope(src)?
+  if !match_name return 0
+  yes = terminated(src, 13)?

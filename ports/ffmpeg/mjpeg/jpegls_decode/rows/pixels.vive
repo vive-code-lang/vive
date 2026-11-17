@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# FFmpeg stores 16-bit JPEG-LS samples in native byte order.
+places: word
+arithmetic wrapping
+namespace jls
+
+fn pixel data:bytes at wide big -> value
+  if wide == 0 return data[at]
+  if big == 0 return data.u16le[at]
+  return data.u16be[at]
+
+fn put_pixel row:mutbytes at wide big value
+  if wide == 0
+    row[at] = value
+    return
+  if big == 0
+    row.u16le[at] = value
+    return
+  row.u16be[at] = value

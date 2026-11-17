@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The JPEG precision, rather than the machine word width, limits each predictor.
+import prediction.vive
+import packed.vive
+places: word
+places ring:mutbytes
+arithmetic wrapping
+
+extern c restart job -> code changed = ff_vive_jpeg_lossless_rgb_restart
+extern c bits_left job -> remaining = ff_vive_jpeg_lossless_rgb_bits_left
+extern c exhausted job = ff_vive_jpeg_lossless_rgb_exhausted
+extern c huffman_delta job component -> code delta = ff_vive_jpeg_lossless_rgb_delta
+extern c noescape publish job y width count mapping, src:bytes -> code = ff_vive_jpeg_lossless_rgb_publish
+
+namespace jpeg_lossless
+
+fn rgb_layout total count bayer rct pegasus hmax vmax lossless width -> columns
+  guard total >= 1, total <= 4, count >= 1, count <= 4, hmax == 1, vmax == 1, lossless != 0
+  if bayer != 0
+    guard total <= 2, rct == 0, pegasus == 0
+    return width / count
+  guard total >= 3
+  return width
+
+private fn replace group shift value -> out
+  mask = 65535 << shift
+  return (group & (0xffffffffffffffff ^ mask)) | ((value & 65535) << shift)
+
+fn rgb_scan edit ring, job width height bits point mode count bayer mapping big -> status
+  guard width <= (ring.len >> 3), ring.len >= 8
+  mid = 1 << (bits - 1)
+  start = mid * 0x0001000100010001
+  ring.u64le[0] = lanes(start, big)?
+  mask = ((1 << bits) - 1) << point
+  vertical = start
+  rx = ry = y = 0
+  while y < height
+    above = lanes(Word(ring.u64le[0]), big)?
+    left = above
+    x = 0
+    while x < width
+      rc, reset = restart(job)?
+      if rc >= 0x8000000000000000 return rc
+      if reset != 0
+        rx, ry, left, above = x, y, start, start
+      remaining = bits_left(job)?
+      guard remaining != 0, remaining < 0x8000000000000000 else eof
+      predictor_mode = mode
+      if y == ry
+        predictor_mode = 1
+      if y == ry + 1
+        if x < rx
+          predictor_mode = 1
+      if x == 0
+        predictor_mode = 1
+      at = x << 3
+      diagonal = above
+      above = lanes(Word(ring.u64le[at]), big)?
+      stored = above
+      component = 0
+      while component < count
+        rc, dc = huffman_delta(job, component)?
+        if rc >= 0x8000000000000000 return rc
+        shift = component << 4
+        a = (left >> shift) & 65535
+        if bayer != 0
+          if x == 0
+            a = (vertical >> shift) & 65535
+            vertical = replace(vertical, shift, a + dc)?
+        b = (above >> shift) & 65535
+        c = (diagonal >> shift) & 65535
+        value = predictor(predictor_mode, a, b, c)?
+        value = (value + (dc << point)) & mask
+        left = replace(left, shift, value)?
+        stored = replace(stored, shift, value)?
+        ring.u64le[at] = lanes(stored, big)?
+        component += 1
+      x += 1
+    rc = publish(job, y, width, count, mapping, ring)?
+    if rc >= 0x8000000000000000 return rc
+    y += 1
+  return 0
+  eof:
+  invoke exhausted job ?
+  return 0 - 1094995529

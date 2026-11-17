@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+table mxpeg_state_got_sof u8
+  0
+end
+table mxpeg_state_got_mask u8
+  1
+end
+table mxpeg_state_complete u8
+  2
+end
+table mxpeg_state_mask_size u8
+  3
+end
+table mxpeg_state_mb_width u8
+  4
+end
+table mxpeg_state_mb_height u8
+  5
+end
+table mxpeg_state_picture_index u8
+  6
+end
+table mxpeg_state_picture u8
+  7
+end
+table mxpeg_state_first u8
+  8
+end
+table mxpeg_state_interlaced u8
+  9
+end
+table mxpeg_state_width u8
+  10
+end
+table mxpeg_state_height u8
+  11
+end
+table mxpeg_state_explode u8
+  12
+end
+table mxpeg_state_discard u8
+  13
+end

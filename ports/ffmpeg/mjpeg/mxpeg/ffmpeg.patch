@@ -1,0 +1,36 @@
+--- a/configure
++++ b/configure
+@@ -245,2 +245,3 @@
+   --enable-libjack         enable JACK audio sound server [no]
++  --enable-libvive-mxpeg   decode Mobotix MxPEG packets in checked Vive [no]
+   --enable-libjxl          enable JPEG XL de/encoding via libjxl [no]
+@@ -2057,2 +2058,3 @@
+     libjack
++    libvive_mxpeg
+     libjxl
+@@ -7463,2 +7465,4 @@
+                                die "ERROR: missing native_media libs"; }
++enabled libvive_mxpeg && { require libvive_mxpeg mxpeg_vive.h vive_mxpeg_accumulate -lvive_mxpeg;
++                           avcodec_extralibs="$avcodec_extralibs libvive_mxpeg_extralibs"; }
+ enabled openal            && { check_pkg_config openal "openal >= 1.1" "AL/al.h" alGetError ||
+--- a/libavcodec/mxpegdec.c
++++ b/libavcodec/mxpegdec.c
+@@ -45,6 +45,9 @@
+     unsigned mb_width, mb_height; /* size of picture in MB's from MXM header */
+ } MXpegDecodeContext;
+ 
++#if CONFIG_LIBVIVE_MXPEG
++#include "mxpeg_adapter.h"
++#else
+ static av_cold int mxpeg_decode_end(AVCodecContext *avctx)
+ {
+     MXpegDecodeContext *s = avctx->priv_data;
+@@ -352,6 +355,8 @@
+     return buf_ptr - buf;
+ }
+ 
++#endif
++
+ const FFCodec ff_mxpeg_decoder = {
+     .p.name         = "mxpeg",
+     CODEC_LONG_NAME("Mobotix MxPEG video"),

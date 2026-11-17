@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg MJPEG, Copyright (c) 2000–2001 Fabrice Bellard.
+import ../../../../core/std/byte_copy.vive
+places: word
+namespace mjpeg_life
+
+# Each histogram byte counts consecutive symbols of one length.
+fn code_lengths counts:bytes edit lengths:mutbytes -> used
+  at, size = 0, 1
+  while size <= 16
+    end = at + counts[size]
+    while at < end
+      lengths[at] = size
+      at += 1
+    size += 1
+  return at
+
+# The generic VLC constructor consumes native-endian symbols. The AC reader
+# reserves 0x1000 for EOB and biases nonzero symbols by one run-length unit.
+fn vlc_symbols values:bytes edit symbols:mutbytes ac big
+  i = 0
+  while i < values.len
+    symbol = values[i]
+    if ac
+      if symbol == 0
+        symbol = 4096
+      else
+        symbol += 16
+    if big
+      symbols.u16be[i * 2] = symbol
+    else
+      symbols.u16le[i * 2] = symbol
+    i += 1
+
+fn store_table table:bytes edit lengths:mutbytes values:mutbytes
+  n = table.len - 16
+  invoke byte_copy_into table[0,16] lengths[0,16] ?
+  invoke byte_copy_into table[16,n] values[0,n] ?

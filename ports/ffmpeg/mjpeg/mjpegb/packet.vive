@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Based on the FFmpeg Apple MJPEG-B decoder, Copyright (c) 2002 Alex Beregszaszi.
+import words.vive
+places: word
+arithmetic wrapping
+extern c begin_packet job size got adobe = ff_vive_mjpb_begin
+extern c begin_field job at length restart skip -> status = ff_vive_mjpb_field
+extern c bad_tag job = ff_vive_mjpb_bad_tag
+extern c field_size job size = ff_vive_mjpb_field_size
+extern c report_offset job id raw size value invalid = ff_vive_mjpb_offset
+extern c bind job at length = ff_vive_mjpb_bind
+extern c marker job id -> status = ff_vive_mjpb_marker
+extern c flags job -> bits = ff_vive_mjpb_flags
+extern c set_skip job bytes = ff_vive_mjpb_set_skip
+extern c drain job = ff_vive_mjpb_drain
+extern c picture job -> interlaced bottom polarity got lossless = ff_vive_mjpb_picture
+extern c set_bottom job bottom = ff_vive_mjpb_bottom
+extern c no_picture job = ff_vive_mjpb_no_picture
+extern c move_frame job = ff_vive_mjpb_move
+extern c deliver job = ff_vive_mjpb_deliver
+extern c qscale job -> a b c = ff_vive_mjpb_qscale
+extern c note_qp job qp = ff_vive_mjpb_note_qp
+
+namespace mjpegb
+
+# After the two field-size words, offsets appear in this order: second field,
+# DQT, DHT, SOF, SOS and scan data. The second field uses the packet origin.
+private fn offset src:bytes job field size id -> result
+  at = field + 16 + id * 4
+  raw = word(src, at)?
+  value = raw
+  invalid = raw >= size
+  if invalid
+    value = 0
+  report_offset(job, id, raw, size, value, invalid)?
+  return value
+
+fn frame src:bytes job invalid -> result
+  size = src.len
+  begin_packet(job, size, 0, 0xffffffffffffffff)?
+  field = 0
+  next_field:
+  left = size - field
+  rc = begin_field(job, field, left, 0, 0)?
+  if rc >= 0x8000000000000000 return rc
+  tag = word(src, field + 4)?
+  if tag != 0x6d6a7067
+    bad_tag(job)?
+    return invalid
+  bound = word(src, field + 8)?
+  field_size(job, bound)?
+  second = offset(src, job, field, left, 0)?
+  id = 1
+  while id <= 3
+    start = offset(src, job, field, left, id)?
+    if start != 0
+      bind(job, field + start, left - start)?
+      code = marker(job, id)?
+      if code >= 0x8000000000000000
+        if id == 3 return code
+        if id == 1
+          mode = flags(job)?
+          if mode & 1 return code
+    id += 1
+  scan = offset(src, job, field, left, 4)?
+  data = offset(src, job, field, left, 5)?
+  if scan != 0
+    length = left - scan
+    if bound < length
+      length = bound
+    pos = field + scan
+    bind(job, pos, length)?
+    header = 0
+    if length >= 2
+      header = src.u16be[pos]
+    set_skip(job, (data - scan - header) & 0xffffffff)?
+    mode = flags(job)?
+    if mode & 2
+      drain(job)?
+    else
+      code = marker(job, 4)?
+      if code >= 0x8000000000000000
+        mode = flags(job)?
+        if mode & 1 return code
+  interlaced, bottom, polarity, got, lossless = picture(job)?
+  if interlaced
+    bottom ^= 1
+    set_bottom(job, bottom)?
+    if bottom != polarity && second != 0
+      field = second
+      goto next_field
+  if !got
+    no_picture(job)?
+    return size
+  move_frame(job)?
+  mode = flags(job)?
+  if mode & 2 return size
+  deliver(job)?
+  if !lossless && (mode & 4)
+    a, b, c = qscale(job)?
+    if (b ^ 0x8000000000000000) > (a ^ 0x8000000000000000)
+      a = b
+    if (c ^ 0x8000000000000000) > (a ^ 0x8000000000000000)
+      a = c
+    note_qp(job, a)?
+  return size

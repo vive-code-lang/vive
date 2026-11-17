@@ -1,0 +1,168 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg MJPEG encoder, Copyright (c) 2000, 2001 Fabrice Bellard,
+# 2003 Alex Beregszaszi and 2003–2004 Michael Niedermayer.
+import ../amplitude.vive
+import ../../../../core/std/byte_ranges.vive
+
+places: word
+arithmetic wrapping
+
+extern c table_entry job table symbol -> length code = ff_vive_jdct_entry
+extern c write_bits job length value = ff_vive_jdct_put
+extern c write_dc job table delta = ff_vive_jdct_dc
+extern c send_block job index channel table record = ff_vive_jdct_block
+
+namespace jpeg_dct
+
+private fn dispatch job index record
+  channel = table = 0
+  if 3 < index
+    channel = 1 + (index & 1)
+    table = 1
+  invoke send_block .. ?
+
+# FFmpeg's MPEG encoder presents luma and chroma blocks in separate groups.
+fn macroblock job format width mx record
+  if format == 2
+    static for n in [0, 2, 4, 8, 5, 9]
+      dispatch job n record ?
+    if mx * 16 + 8 < width
+      static for n in [1, 3, 6, 10, 7, 11]
+        dispatch job n record ?
+    return
+  static for n in [0, 1, 2, 3, 4]
+    dispatch job n record ?
+  if format == 0
+    dispatch job 5 record ?
+    return
+  static for n in [6, 5, 7]
+    dispatch job n record ?
+
+# Stored records hold native uint16_t amplitudes. EOB and zero runs have
+# no amplitude and leave the corresponding storage untouched.
+private fn symbol dst:mutbytes edit at, job table tag amplitude record big
+  n = tag & 15
+  if record
+    dst[at] = table
+    dst[at + 1] = tag
+    if n
+      if big
+        dst.u16be[at + 2] = amplitude & 65535
+        goto recorded
+      dst.u16le[at + 2] = amplitude & 65535
+    recorded:
+    at += 4
+    return
+  invoke table_entry job table tag length bits ?
+  invoke write_bits job length bits ?
+  if n
+    masked = amplitude & ((1 << n) - 1)
+    invoke write_bits job n masked ?
+
+private fn coefficient block:bytes index big -> value
+  offset = index << 1
+  if big
+    raw = block.u16be[offset]
+    goto signed
+  raw = block.u16le[offset]
+  signed:
+  sext value raw 16
+
+private fn emit_coefficient dst:mutbytes edit at, job table run value record big
+  width, amplitude = jpeg_amplitude_bits(value)?
+  # The retained FFmpeg record keeps all sixteen bits of the signed mantissa.
+  if record
+    amplitude = value - (value >> 63)
+  tag = (run << 4) | width
+  symbol(dst, edit at, job, table, tag, amplitude, record, big)?
+
+fn block block scan:bytes edit dst:mutbytes, job table prior last record big -> next_dc written
+  dc = coefficient(block, 0, big)?
+  delta = dc - prior
+  at = 0
+  if record
+    emit_coefficient(dst, edit at, job, table, 0, delta, record, big)?
+    goto ac
+  invoke write_dc job table delta ?
+  ac:
+  ac_table = table | 2
+  run = 0
+  i = 1
+  limit = last + 1
+  while i < limit
+    index = scan[i]
+    value = coefficient(..)?
+    if value == 0
+      run += 1
+      goto next
+    while 15 < run
+      symbol(dst, edit at, job, ac_table, 240, 0, record, big)?
+      run -= 16
+    emit_coefficient(dst, edit at, job, ac_table, run, value, record, big)?
+    run = 0
+    next:
+    i += 1
+  guard limit >= 64, run == 0 else eob
+  return dc, at >> 2
+  eob:
+  symbol(dst, edit at, job, ac_table, 0, 0, record, big)?
+  return dc, at >> 2
+
+# Trellis asks for the cost of a coded level after a zero run. EOB is constant.
+fn trellis sizes:bytes edit costs:mutbytes
+  level = 0
+  while level < 128
+    guard level != 64 else next
+    magnitude = if level < 64 then 64 - level else level - 64
+    clz leading magnitude
+    width = 64 - leading
+    zrl = sizes[240]
+    run = 0
+    while run < 64
+      tag = ((run & 15) << 4) | width
+      k = sizes[tag]
+      costs[(run << 7) + level] = ((run >> 4) * zrl + k + width) & 255
+      run += 1
+    next:
+    level += 1
+
+# Each frequency bin is an FFmpeg native uint32_t. Four adjacent histograms
+# correspond to luminance/chroma DC followed by luminance/chroma AC.
+fn histogram records:bytes edit counts:mutbytes, big
+  size = counts.len
+  invoke byte_fill counts 0 size 0 ?
+  at = 0
+  while at < records.len
+    table = records[at]
+    tag = records[at + 1]
+    cell = (table * 256 + tag) * 4
+    if big
+      n = counts.u32be[cell]
+      counts.u32be[cell] = (n + 1) & 0xffffffff
+      goto advance
+    n = counts.u32le[cell]
+    counts.u32le[cell] = (n + 1) & 0xffffffff
+    advance:
+    at += 4
+
+fn replay records:bytes job write big -> space
+  total = at = 0
+  while at < records.len
+    table = records[at]
+    tag = records[at + 1]
+    invoke table_entry job table tag length code ?
+    n = tag & 15
+    total += length + n
+    if write
+      invoke write_bits job length code ?
+      if n
+        if big
+          mant = records.u16be[at + 2]
+          goto output
+        mant = records.u16le[at + 2]
+        output:
+        mant &= (1 << n) - 1
+        invoke write_bits job n mant ?
+    drop length, code
+    at += 4
+  return (total + 7) >> 3

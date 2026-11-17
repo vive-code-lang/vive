@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Planar lossless reconstruction from FFmpeg's MJPEG decoder.
+# Copyright (c) 2000, 2001 Fabrice Bellard
+# Copyright (c) 2003 Alex Beregszaszi
+# Copyright (c) 2003-2004 Michael Niedermayer
+import ../prediction.vive
+
+places: word
+arithmetic wrapping
+
+extern c restart_mcu job -> restart available = ff_vive_ljp_planar_restart
+extern c bind_component job component mx my top left storage shift mask = ff_vive_ljp_planar_bind
+extern c decode_residual job table -> error = ff_vive_ljp_planar_residual
+extern c end_of_scan job = ff_vive_ljp_planar_eof
+
+namespace jpeg_lossless_planar
+
+fn scan job columns rows components precision point
+  storage = (precision + 7) & 0xfffffffffffffff8
+  shift = point + storage - precision
+  mask = ((1 <<% precision) - 1) <<% shift
+  mx = my = restart_x = restart_y = 0
+  while my < rows
+    mx = 0
+    while mx < columns
+      invoke restart_mcu job restart available ?
+      if restart
+        restart_x = mx
+        restart_y = my
+      guard available else empty
+      drop restart, available
+      top = 0
+      if my == restart_y
+        top = 1
+      if my == restart_y + 1
+        if mx < restart_x
+          top = 1
+      left = 0
+      if mx == 0
+        left = 1
+      if my == restart_y
+        if mx == restart_x
+          left = 1
+      component = 0
+      while component < components
+        invoke bind_component .. ?
+        component += 1
+      mx += 1
+    my += 1
+  return
+  empty:
+  invoke end_of_scan job ?
+
+private fn neighbor plane:mutbytes at storage big -> value
+  if storage == 8
+    value = plane[at]
+    return
+  if big
+    value = plane.u16be[at]
+    return
+  value = plane.u16le[at]
+
+fn component edit plane:mutbytes, job origin pitch width height h v blocks table mx my top left storage shift mask mode big bottom
+  step = 1
+  row_pitch = pitch
+  field_offset = 0
+  if storage != 8
+    step = 2
+    # The AVFrame stride is in bytes and the original wide row stride in samples.
+    if row_pitch >= 0x8000000000000000
+      row_pitch += 1
+    sar row_pitch row_pitch 1 64
+  if bottom
+    sar half row_pitch 1 64
+    field_offset = half * step
+  row_pitch *= step
+  first_x = h * mx
+  first_y = v * my
+  x = y = seen = 0
+  while seen < blocks
+    # Coded padding contributes a residual even when the sample is invisible.
+    invoke decode_residual job table residual ?
+    col = first_x + x
+    row = first_y + y
+    guard col < width, row < height else next
+    at = origin + row_pitch * row + step * col
+    if top
+      if y == 0
+        if left
+          if x == 0
+            pred = 1 <<% (storage - 1)
+            goto store
+        pred = neighbor(plane, at - step, storage, big)?
+        goto store
+    if left
+      if x == 0
+        pred = neighbor(plane, at - row_pitch, storage, big)?
+        goto store
+    a = neighbor(plane, at - step, storage, big)?
+    b = neighbor(plane, at - row_pitch, storage, big)?
+    c = neighbor(plane, at - row_pitch - step, storage, big)?
+    pred = jpeg_lossless_predictor(mode, a, b, c)?
+    store:
+    value = (pred & mask) + (residual <<% shift)
+    at += field_offset
+    if storage == 8
+      plane[at] = value & 255
+      goto next
+    if big
+      plane.u16be[at] = value & 65535
+      goto next
+    plane.u16le[at] = value & 65535
+    next:
+    drop residual
+    seen += 1
+    x += 1
+    if x == h
+      x = 0
+      y += 1

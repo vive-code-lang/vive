@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../amplitude.vive
+import ../lossless_scan/prediction.vive
+import ../../avcodec/put_bits.vive
+
+places: word
+arithmetic wrapping
+namespace ljpeg_enc
+
+fn room capacity offset unit free required -> fits
+  used = offset + ((unit - free) >> 3)
+  if used > capacity return 0
+  return required <= capacity - used
+
+# Two consecutive tables of twelve categories. Sizes are bytes; FFmpeg
+# supplies the canonical Huffman codes in native 16-bit integers.
+fn dc dst:mutbytes widths codes:bytes chroma difference unit big edit offset cache free lost
+  width, bits = jpeg_amplitude_bits(difference)?
+  index = chroma * 12 + width
+  count = widths[index]
+  at = index << 1
+  if big == 0
+    prefix = Word(codes.u16le[at])
+  else
+    prefix = Word(codes.u16be[at])
+  ff_put_bits_append dst unit count prefix .. ?
+  if width != 0
+    ff_put_bits_append dst unit width bits .. ?

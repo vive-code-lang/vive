@@ -1,0 +1,277 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from FFmpeg's MJPEG decoder, Copyright (c) 2000–2001 Fabrice Bellard,
+# 2003 Alex Beregszaszi and 2003–2004 Michael Niedermayer.
+import formats.vive
+import diagnostics.vive
+import ../component_ids.vive
+
+places: word
+arithmetic wrapping
+
+extern c clear_header job = ff_vive_sof_reset
+extern c marker_size job -> result size = ff_vive_sof_length
+extern c cursor job at = ff_vive_sof_cursor
+extern c profile job -> raw pegasus lossless progressive ls bayer lowres = ff_vive_sof_profile
+extern c geometry job -> width height bits original first multiscope num den = ff_vive_sof_geometry
+extern c fields job -> interlaced bottom polarity got components = ff_vive_sof_fields
+extern c stream job -> smv tag frames packet_size = ff_vive_sof_stream
+extern c prior_factor job index -> h v = ff_vive_sof_factor
+extern c color job -> rgb adobe itu forced palette = ff_vive_sof_color
+extern c formats job -> saved palette discard hardware = ff_vive_sof_formats
+extern c enable_rct job = ff_vive_sof_rct
+extern c precision job bits known = ff_vive_sof_precision
+extern c image_size job width height -> status = ff_vive_sof_image_size
+extern c start_components job count = ff_vive_sof_start_components
+extern c put_component job i id table hmax vmax at = ff_vive_sof_put_component
+extern c note_component job i h v = ff_vive_sof_note_component
+extern c cmyk job = ff_vive_sof_cmyk
+extern c resize job width height bits shape = ff_vive_sof_resize
+extern c new_field job polarity top = ff_vive_sof_new_field
+extern c dimensions job width height -> status = ff_vive_sof_dimensions
+extern c display_height job height = ff_vive_sof_display_height
+extern c coded_height job -> height = ff_vive_sof_coded_height
+extern c end_resize job = ff_vive_sof_end_resize
+extern c note_format job rgb shape = ff_vive_sof_note_format
+extern c set_format job pixel range horizontal vertical = ff_vive_sof_set_format
+extern c descriptor job -> present = ff_vive_sof_descriptor
+extern c negotiate job -> status = ff_vive_sof_negotiate
+extern c use_hardware_format job = ff_vive_sof_use_format
+extern c allocate_frame job -> status = ff_vive_sof_allocate_frame
+extern c ready job = ff_vive_sof_ready
+extern c clear_palette job = ff_vive_sof_clear_palette
+extern c note_frame job = ff_vive_sof_note_frame
+extern c frame_stride job i -> stride = ff_vive_sof_frame_stride
+extern c put_stride job i stride = ff_vive_sof_put_stride
+extern c allocate_blocks job i size stride -> status = ff_vive_sof_allocate_blocks
+extern c blank_bands job = ff_vive_sof_blank_bands
+extern c hardware_storage job -> status = ff_vive_sof_hw_storage
+extern c hardware_start job -> status = ff_vive_sof_hw_start
+extern c reject job kind a b detail -> status = ff_vive_sof_reject
+
+namespace mjpeg_sof
+
+private fn picture_format job shape bits count named lossless ls bayer lowres hm vm changed -> result stop
+  invoke color job rgb adobe itu forced palette ?
+  if hm == 1 && vm == 1 && lossless == 1 && (count == 3 || count == 4)
+    rgb = 1
+  else
+    if lossless == 0
+      rgb = 0
+  note_format(job, rgb, shape)?
+  invoke format shape bits rgb named adobe itu bayer forced pixel range h v admitted id ?
+  set_format(job, pixel, range, h, v)?
+  if admitted == 0
+    rc = reject(job, sof_pixel_layout[0], id, bits, 0)?
+    return rc, 1
+  if (h | v) && lowres
+    rc = reject(job, sof_lowres_sampling[0], 0, 0, 0)?
+    return rc, 1
+  if ls
+    format_key = 0
+    if count == 3
+      format_key = mjpeg_fmt_rgb24[0]
+    else
+      if count == 1
+        if bits > 8
+          format_key = mjpeg_fmt_gray16[0]
+        else
+          if palette || forced
+            format_key = mjpeg_fmt_pal8[0]
+          else
+            format_key = mjpeg_fmt_gray8[0]
+    set_format(job, format_key, 0, 0, 0)?
+    if format_key == 0
+      rc = reject(job, sof_ls_components[0], count, 0, 0)?
+      return rc, 1
+  present = descriptor(job)?
+  if present == 0
+    rc = reject(job, sof_descriptor[0], 0, 0, 0)?
+    return rc, 1
+  invoke formats job saved pal saved_discard hardware ?
+  if changed || !saved
+    host = negotiate(job)?
+    if host >= 0x8000000000000000
+      rc = reject(job, sof_negotiation[0], 0, 0, 0)?
+      return rc, 1
+  use_hardware_format(job)?
+  invoke formats job reused chosen_pal discard chosen_hw ?
+  if discard
+    ready(job)?
+    return 0, 1
+  rc = allocate_frame(job)?
+  if rc >= 0x8000000000000000 return rc, 1
+  ready(job)?
+  # The negotiated pixel format can differ from the software format.
+  invoke formats job was_saved final_pal skip has_hw ?
+  if final_pal
+    clear_palette(job)?
+  invoke fields job interlace bottom polarity got previous_count ?
+  i = 0
+  while i < 4
+    stride = frame_stride(job, i)?
+    put_stride(job, i, stride << interlace)?
+    drop stride
+    i += 1
+  note_frame(job)?
+  return 0, 0
+
+private fn buffers job width height count shape hm vm progressive ls lossless -> status
+  invoke color job rgb adobe itu forced palette ?
+  invoke formats job saved pal discard hardware ?
+  if (rgb && !lossless && !ls) || (!rgb && ls && count > 1) || (pal && !ls)
+    rc = reject(job, sof_coding_format[0], 0, 0, 0)?
+    return rc
+  if progressive
+    bw = (width + hm * 8 - 1) / (hm * 8)
+    bh = (height + vm * 8 - 1) / (vm * 8)
+    i = 0
+    while i < count
+      unit = (shape >> ((3 - i) * 8)) & 255
+      stride = bw * (unit >> 4)
+      size = stride * bh * (unit & 15)
+      rc = allocate_blocks(job, i, size, stride)?
+      if rc >= 0x8000000000000000 return rc
+      drop rc
+      i += 1
+    blank_bands(job)?
+  if hardware
+    rc = hardware_storage(job)?
+    if rc >= 0x8000000000000000 return rc
+    start = hardware_start(job)?
+    if start >= 0x8000000000000000 return start
+  return 0
+
+fn header src:bytes job -> status
+  clear_header(job)?
+  invoke marker_size job length_status length ?
+  if length_status >= 0x8000000000000000 return length_status
+  if length < 6
+    rc = reject(job, sof_invalid[0], 0, 0, 0)?
+    return rc
+  depth = src[2]
+  cursor(job, 3)?
+  guard depth in 1..17 else bad_precision
+  invoke profile job raw pegasus lossless progressive ls bayer lowres ?
+  if raw != depth
+    precision(job, depth, raw != 0 && raw < 0x8000000000000000)?
+  bits = if pegasus then 9 else depth
+  if bits == 9 && !pegasus
+    enable_rct(job)?
+  if lossless && lowres
+    rc = reject(job, sof_lowres_lossless[0], 0, 0, 0)?
+    return rc
+  height = src.u16be[3]
+  width = src.u16be[5]
+  cursor(job, 7)?
+  invoke geometry job old_w old_h old_bits original initial multi numerator denominator ?
+  invoke fields job interlaced bottom polarity got previous ?
+  if interlaced && old_w == width && old_h == height + 1
+    height = old_h
+  valid_size = image_size(job, width, height)?
+  invoke stream job smv tag frames packet_size ?
+  if valid_size >= 0x8000000000000000
+    rc = reject(job, sof_invalid[0], 0, 0, 0)?
+    return rc
+  if !progressive && !ls && packet_size != 0
+    blocks = ((width + 7) >> 3) * ((height + 7) >> 3)
+    if blocks > packet_size * 4
+      rc = reject(job, sof_invalid[0], 0, 0, 0)?
+      return rc
+  count = src[7]
+  cursor(job, 8)?
+  guard count in 1..5 else invalid
+  if interlaced && bottom == !polarity && count != previous
+    rc = reject(job, sof_field_components[0], 0, 0, 0)?
+    return rc
+  if ls && bits > 8 && count != 1
+    rc = reject(job, sof_ls_depth[0], 0, 0, 0)?
+    return rc
+  remaining = length - 6
+  if remaining != 3 * count
+    rc = reject(job, sof_component_length[0], remaining, count, 0)?
+    return rc
+  start_components(job, count)?
+  hm = vm = 1
+  i = shape = changed = 0
+  named = count >= 3
+  exact_cmyk = count == 4
+  while i < 4
+    h = v = 0
+    if i < count
+      at = 8 + i * 3
+      id = src[at]
+      unit = src[at + 1]
+      table = src[at + 2]
+      h, v = unit >> 4, unit & 15
+      hm, vm = max(hm, h), max(vm, v)
+      put_component(job, i, id, table, hm, vm, at + 3)?
+      if table >= 4
+        rc = reject(job, sof_quantizer[0], 0, 0, 0)?
+        return rc
+      if h == 0 || v == 0
+        rc = reject(job, sof_sampling[0], i, h, v)?
+        return rc
+      note_component(job, i, h, v)?
+      if i < 3
+        want = jpeg_expected_component(3, i)?
+        if want != id
+          named = 0
+        drop want
+      if exact_cmyk
+        want = jpeg_expected_component(4, i)?
+        if want != id
+          exact_cmyk = 0
+        drop want
+      shape |= unit << (8 * (3 - i))
+    invoke prior_factor job i prior_h prior_v ?
+    if prior_h != h || prior_v != v
+      changed = 1
+    drop prior_h, prior_v
+    i += 1
+  if exact_cmyk
+    cmyk(job)?
+  if ls && (hm > 1 || vm > 1)
+    rc = reject(job, sof_ls_sampling[0], 0, 0, 0)?
+    return rc
+  if bayer && count == 2
+    width *= 2
+  if width != old_w || height != old_h || bits != old_bits
+    changed = 1
+  if changed
+    resize(job, width, height, bits, shape)?
+    scaled = numerator * 25
+    sext rate scaled 32
+    if initial && (multi != 2 || (denominator ^ 0x8000000000000000) >= (rate ^ 0x8000000000000000)) && original != 0 && height < (original * 3) / 4
+      new_field(job, polarity, !polarity)?
+      height *= 2
+    rc = dimensions(job, width, height)?
+    if rc >= 0x8000000000000000 return rc
+    # AVRn and AVDJ retain the container's smaller display height.
+    if !smv && (tag == 0x6e525641 || tag == 0x4a445641) && original < height
+      display_height(job, (original + (1 << lowres) - 1) >> lowres)?
+    end_resize(job)?
+  if smv
+    coded = coded_height(job)?
+    shown = coded / frames
+    display_height(job, shown)?
+    if shown == 0
+      rc = reject(job, sof_invalid[0], 0, 0, 0)?
+      return rc
+  if bayer && progressive
+    rc = reject(job, sof_bayer_progressive[0], 0, 0, 0)?
+    return rc
+  if !changed && got && interlaced && bottom == !polarity
+    if progressive
+      rc = reject(job, sof_field_progressive[0], 0, 0, 0)?
+      return rc
+  else
+    invoke picture_format job shape bits count named lossless ls bayer lowres hm vm changed frame_status stop ?
+    if stop return frame_status
+  code = buffers(job, width, height, count, shape, hm, vm, progressive, ls, lossless)?
+  return code
+  invalid:
+  rc = reject(job, sof_invalid[0], 0, 0, 0)?
+  return rc
+  bad_precision:
+  rc = reject(job, sof_depth[0], depth, 0, 0)?
+  return rc

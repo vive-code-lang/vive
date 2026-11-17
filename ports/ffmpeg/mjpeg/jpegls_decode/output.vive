@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import rows/prediction.vive
+
+places: word
+places pixels:mutbytes
+arithmetic wrapping
+
+namespace jls
+
+# Inverse JPEG-LS color transforms, including lossless HP1, HP2 and HP3.
+fn color_row edit pixels, width mode offset
+  guard width <= pixels.len
+  at = offset
+  while at < width
+    guard width - at >= 3 else done
+    a = pixels[at]
+    b = pixels[at + 1]
+    c = pixels[at + 2]
+    if mode == 1
+      a += b + 128
+      c += b + 128
+      goto store
+    if mode == 2
+      a = (a + b + 128) & 255
+      c += ((a + b) >> 1) + 128
+      goto store
+    if mode == 3
+      green = a - ((c + b) >> 2) + 64
+      a = c + green + 128
+      c = b + green + 128
+      b = green
+      goto store
+    guard mode == 4 else done
+    cb = b - 128
+    cr = c - 128
+    red = cr * 359 + 490
+    sar red red 8 64
+    green = cb * 88 - (cr * 183) + 30
+    sar green green 8 64
+    blue = cb * 454 + 574
+    sar blue blue 8 64
+    b = clip(a - green, 255)?
+    c = clip(a + blue, 255)?
+    a = clip(a - red, 255)?
+    store:
+    write pixels[at] u8((a & 255), (b & 255), (c & 255))
+    at += 3
+  done:
+
+# Point transforms apply to the selected component for 8-bit scans and to
+# every native-endian sample in a high-depth scan.
+fn normalize_row edit pixels, width bits offset step shift big
+  if bits <= 8
+    guard width <= pixels.len
+    at = offset
+    while at < width
+      value = pixels[at]
+      pixels[at] = (value << shift) & 255
+      at += step
+    return
+  guard width <= (pixels.len >> 1)
+  limit = width * 2
+  at = 0
+  while at < limit
+    if big == 0
+      value = Word(pixels.u16le[at])
+      pixels.u16le[at] = (value << shift) & 65535
+    else
+      value = Word(pixels.u16be[at])
+      pixels.u16be[at] = (value << shift) & 65535
+    at += 2

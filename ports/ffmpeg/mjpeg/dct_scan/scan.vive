@@ -1,0 +1,145 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+places descriptors:bytes
+arithmetic wrapping
+
+extern c init_mask job bits = ff_vive_mjpeg_mask_init
+extern c read_mask job -> bit = ff_vive_mjpeg_mask_bit
+extern c mark_dc job plane = ff_vive_mjpeg_mark_dc
+extern c field job -> bottom = ff_vive_mjpeg_start_field
+extern c tick job -> changed = ff_vive_mjpeg_advance_restart
+extern c unescape job -> code = ff_vive_mjpeg_unescape
+extern c align_stream job = ff_vive_mjpeg_align
+extern c reset_dc job index value = ff_vive_mjpeg_reset_dc
+extern c remaining_bits job -> bits = ff_vive_mjpeg_remaining
+extern c copy_block job plane offset = ff_vive_mjpeg_copy
+extern c read_block job component -> code = ff_vive_mjpeg_block
+extern c put_block job plane offset = ff_vive_mjpeg_put_block
+extern c shift_block_at job plane offset = ff_vive_mjpeg_shift_at
+extern c read_dc job component plane index low -> code = ff_vive_mjpeg_dc
+extern c refine_dc job component plane index low = ff_vive_mjpeg_refine_dc
+extern c bad_block job y x = ff_vive_mjpeg_bad_block
+extern c bad_mask job = ff_vive_mjpeg_bad_mask
+extern c overread job amount = ff_vive_mjpeg_overread
+extern c trace_block job y x dy dx plane bottom by bx = ff_vive_mjpeg_trace_block
+extern c cursor job -> left used = ff_vive_mjpeg_cursor
+extern c previous_marker job -> marker = ff_vive_mjpeg_previous
+extern c flip_field job = ff_vive_mjpeg_flip
+
+namespace mjpeg_dct
+
+fn scan descriptors job count cols rows width height chroma_h chroma_v lowres bits progressive high low interlaced thp has_mask mask_size debug -> status
+  if has_mask != 0
+    area = cols * rows
+    if mask_size != ((area + 7) >> 3)
+      invoke bad_mask job ?
+      return 0 - 1094995529
+    invoke init_mask job area ?
+  chroma_width = (width + (1 << chroma_h) - 1) >> chroma_h
+  chroma_height = (height + (1 << chroma_v) - 1) >> chroma_v
+  select.lt unit 8 bits 2 1
+  dc_start = 4 << bits
+  component = 0
+  while component < count
+    plane = descriptors[component * 16]
+    invoke mark_dc job plane ?
+    component += 1
+
+  next_field:
+  bottom = field(job)?
+  field_offset = if interlaced == 0 then 0 else bottom
+  y = 0
+  while y < rows
+    x = 0
+    while x < cols
+      coded = 1
+      if has_mask != 0
+        coded = read_mask(job)?
+      if thp != 0
+        if (x | y) == 0
+          rc = unescape(job)?
+          if rc >= 0x8000000000000000 return rc
+      restart = tick(job)?
+      if restart != 0
+        if thp == 0
+          rc = unescape(job)?
+          if rc >= 0x8000000000000000 return rc
+        else
+          invoke align_stream job ?
+        component = 0
+        while component < count
+          invoke reset_dc job component dc_start ?
+          component += 1
+      left = remaining_bits(job)?
+      if left >= 0x8000000000000000
+        amount = 0 - left
+        invoke overread job amount ?
+        return 0 - 1094995529
+      component = 0
+      while component < count
+        pos = component * 16
+        plane = descriptors[pos]
+        h = descriptors[pos + 1]
+        v = descriptors[pos + 2]
+        blocks = descriptors[pos + 3]
+        line = Word(descriptors.u64le[pos + 4])
+        block_stride = Word(descriptors.u32le[pos + 12])
+        extent_x, extent_y = width, height
+        if plane - 1 <= 1
+          extent_x, extent_y = chroma_width, chroma_height
+        dx = dy = j = 0
+        while j < blocks
+          bx, by = h * x + dx, v * y + dy
+          if progressive != 0
+            index = by * block_stride + bx
+            if high != 0
+              invoke refine_dc job component plane index low ?
+            else
+              rc = read_dc(job, component, plane, index, low)?
+              if rc >= 0x8000000000000000
+                goto invalid
+            goto processed
+          visible = 0
+          if (bx << 3) < extent_x
+            if (by << 3) < extent_y
+              visible = 1
+          offset = (line * by + bx * unit) << 3
+          sar offset offset lowres 64
+          if field_offset != 0
+            sar half line 1 64
+            offset += half
+          if coded == 0
+            if visible != 0
+              invoke copy_block job plane offset ?
+          else
+            rc = read_block(job, component)?
+            if rc >= 0x8000000000000000
+              goto invalid
+            if visible != 0
+              if line != 0
+                invoke put_block job plane offset ?
+                if (bits & 7) != 0
+                  invoke shift_block_at job plane offset ?
+          processed:
+          if debug != 0
+            invoke trace_block job y x dy dx plane bottom by bx ?
+          dx += 1
+          if dx == h
+            dx = 0
+            dy += 1
+          j += 1
+        component += 1
+      x += 1
+    y += 1
+  if interlaced != 0
+    available, used = cursor(job)?
+    if min(available, used) > 2
+      marker = previous_marker(job)?
+      if marker == 0xffd1
+        invoke flip_field job ?
+        goto next_field
+  return 0
+
+  invalid:
+  invoke bad_block job y x ?
+  return 0 - 1094995529

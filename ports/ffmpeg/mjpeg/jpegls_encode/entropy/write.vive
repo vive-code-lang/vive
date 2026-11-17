@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../avcodec/put_bits.vive
+import ../../jpegls_golomb/golomb.vive
+import ../../jpegls_decode/entropy/context.vive
+import ../../jpegls_decode/rows/prediction.vive
+
+places: word
+arithmetic wrapping
+
+namespace jls_write
+
+# Emit a limited Golomb code. Long unary prefixes are split at the host bit
+# writer's single-call width. The escape suffix stores the mapped value minus one.
+private fn code dst:mutbytes unit mapped k limit escape edit offset cache free lost
+  prefix = (mapped >> k) + 1
+  if prefix < limit
+    width, value = k, mapped & ((1 << k) - 1)
+  else
+    prefix = limit
+    width, value = escape, mapped - 1
+  while prefix > 31
+    ff_put_bits_append dst unit 31 0 .. ?
+    prefix -= 31
+  ff_put_bits_append dst unit prefix 1 .. ?
+  if width != 0
+    ff_put_bits_append dst unit width value .. ?
+
+fn regular dst:mutbytes unit initial_cache initial_free a b c n reset step range near limit escape residual -> advanced pending space missing sum bias correction count
+  offset, cache, free, lost = 0, initial_cache, initial_free, 0
+  k = jls_golomb_k(n, a, 0)?
+  error, mapped = jls_regular_encode(residual, range, n, b, near, k)?
+  code(..)?
+  invoke jls_regular_adapt a b c n reset step error sum bias correction count delta ?
+  advanced, pending, space, missing = offset, cache, free, lost
+
+fn interrupt dst:mutbytes unit initial_cache initial_free a b n reset kind exponent limit escape residual -> advanced pending space missing sum bias count
+  offset, cache, free, lost = 0, initial_cache, initial_free, 0
+  k = jls_golomb_k(n, a, kind)?
+  sext error residual 32
+  map = 0
+  if k == 0
+    if error != 0
+      if b * 2 < n
+        map = 1
+  if error >= 0x8000000000000000
+    mapped = (0 - error) * 2 - 1 - kind + map
+    negative = 1
+  else
+    negative = 0
+    mapped = error * 2 - kind - map
+  limited = limit - exponent - 1
+  code dst unit mapped k limited escape .. ?
+  bias = b + negative
+  sum = a + ((mapped + 1 - kind) >> 1)
+  count = n
+  jls_downscale .. ?
+  advanced, pending, space, missing = offset, cache, free, lost
+
+fn run dst:mutbytes unit initial_cache initial_free length index trail -> advanced pending space missing next
+  offset, cache, free, lost = 0, initial_cache, initial_free, 0
+  at, remain = index, length
+  full:
+  width = jls_run_exponent(at)?
+  span = 1 << width
+  if remain >= span
+    ff_put_bits_append dst unit 1 1 .. ?
+    remain -= span
+    if at < 31
+      at += 1
+    goto full
+  if trail != 0
+    ff_put_bits_append dst unit 1 0 .. ?
+    if width != 0
+      ff_put_bits_append dst unit width remain .. ?
+  else
+    if remain != 0
+      ff_put_bits_append dst unit 1 1 .. ?
+  advanced, pending, space, missing, next = offset, cache, free, lost, at
+
+# The JPEG-LS packet ABI publishes the flushed byte count.
+fn finish dst:mutbytes unit cache free -> written
+  ff_put_bits_finish dst unit cache free written ?
