@@ -564,8 +564,7 @@ fn byte_vector_make_ascii_case_range(edit vec, val first stop upper)
       u8.to_word(raw, byte)
       drop(byte)
       distance = raw - low & 255
-      select.lt(toggle, distance, 26, 32, 0)
-      raw ^= toggle
+      raw ^= if distance < 26 then 32 else 0
       u8.from_word(byte, raw) else refused
       buffer.exchange(data, i, byte) else unplaced
       drop byte, raw
