@@ -26,7 +26,7 @@ extern c exact ctx = vdec_setup_exact
 extern c open_codec dp ctx opts -> code = vdec_setup_open_codec
 extern c hw_buffers ctx -> hw extra = vdec_setup_hw_buffers
 extern c set_extra ctx extra = vdec_setup_set_extra
-extern c subtitle_header dp ctx = vdec_setup_subtitle_header
+extern c subtitle_header dp -> code = vdec_setup_subtitle_header
 extern c audio_layout ctx frame -> code = vdec_setup_audio_layout
 extern c video_params ctx frame = vdec_setup_video_params
 extern c side_data ctx frame -> code = vdec_setup_side_data
@@ -123,7 +123,8 @@ fn ffmpeg_dec_open dp dict opts frame nomem prev_count queued -> result
     if (extra >> 63) == 0
       n += extra
     set_extra(ctx, n)?
-  subtitle_header(dp, ctx)?
+  code = subtitle_header(dp)?
+  if code >> 63 return code
   if frame
     media = ctx_type(ctx)?
     if media == 1

@@ -59,7 +59,7 @@ bool vdec_setup_exact(uint64_t ctx);
 bool vdec_setup_open_codec(uint64_t dp, uint64_t ctx, uint64_t opts, uint64_t *code);
 bool vdec_setup_hw_buffers(uint64_t ctx, uint64_t *hw, uint64_t *extra);
 bool vdec_setup_set_extra(uint64_t ctx, uint64_t extra);
-bool vdec_setup_subtitle_header(uint64_t dp, uint64_t ctx);
+bool vdec_setup_subtitle_header(uint64_t dp, uint64_t *code);
 bool vdec_setup_audio_layout(uint64_t ctx, uint64_t frame, uint64_t *code);
 bool vdec_setup_video_params(uint64_t ctx, uint64_t frame);
 bool vdec_setup_side_data(uint64_t ctx, uint64_t frame, uint64_t *code);

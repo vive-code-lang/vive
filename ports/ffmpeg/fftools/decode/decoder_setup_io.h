@@ -48,8 +48,7 @@ bool vdec_setup_attach_scheduler(uint64_t dp, uint64_t sch, uint64_t idx)
 bool vdec_setup_release_fixed(uint64_t dp)
 {
     DecoderPriv *p = (DecoderPriv *)(uintptr_t)dp;
-    avcodec_free_context(&p->dec_ctx);
-    av_frame_free(&p->frame);
+    dec_release_context(p);
     av_frame_free(&p->frame_tmp_ref);
     av_packet_free(&p->pkt);
     av_dict_free(&p->standalone_init.opts);
@@ -200,12 +199,9 @@ bool vdec_setup_set_extra(uint64_t ctx, uint64_t extra)
     return true;
 }
 
-bool vdec_setup_subtitle_header(uint64_t dp, uint64_t ctx)
+bool vdec_setup_subtitle_header(uint64_t dp, uint64_t *code)
 {
-    DecoderPriv *p = (DecoderPriv *)(uintptr_t)dp;
-    AVCodecContext *c = (AVCodecContext *)(uintptr_t)ctx;
-    p->dec.subtitle_header = c->subtitle_header;
-    p->dec.subtitle_header_size = c->subtitle_header_size;
+    *code = dec_store_subtitle_header((DecoderPriv *)(uintptr_t)dp);
     return true;
 }
 
