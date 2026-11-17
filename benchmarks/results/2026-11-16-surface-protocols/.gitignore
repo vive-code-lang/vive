@@ -1685,3 +1685,13 @@
 /native-2e92aa1f4/xeon/results.json
 /native-2e92aa1f4/xeon/verification.json
 # end
+
+# evidence-2026-11-05/logical-surface-owning-projections-20261117.tar.gz
+/owning-projections/final-count.txt
+/owning-projections/btree.json
+/owning-projections/declarations.json
+/owning-projections/roots.txt
+/owning-projections/workers.json
+/owning-projections/ownership-final.txt
+/owning-projections/map-iteration.txt
+# end

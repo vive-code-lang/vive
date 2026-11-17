@@ -30,7 +30,7 @@ costs 23 explicit / 16 default / 15 inferred tokens establish no whole-agent gai
 Paired draft 254 / contract 266 documents incoming sums; pending peer intake must
 preserve latest production changes and all catalog groups.
 
-Peer production checkpoint: Surface uses 576,886 eligible tokens against 846,883 Core (1.4680×) at `2e92aa1f4`. All 117 native cases passed correctness on M5 and Xeon. Reserved-set reruns now measure 0.9867×/0.9983×. The Xeon half-retained B-tree remains under investigation. [Corpus](surface/design/token-syntax/README.md) · [Fresh native runtime](benchmarks/results/2026-11-16-surface-protocols/README.md#native-runtime-after-hash-set-lookup-changes)
+Peer production checkpoint: All 682 roots pass at `f597864ae`. Surface uses 576,771 eligible tokens against 846,883 Core (1.4683×), leaving 153,330 for 2×. B-tree and hash-map ownership projections retained all 302 declarations and all 36 benchmark worker images at the C boundary. [Corpus](surface/design/token-syntax/README.md) · [Owning projections](benchmarks/results/2026-11-16-surface-protocols/README.md#owning-key-and-value-projections) · [Native clocks](benchmarks/results/2026-11-16-surface-protocols/README.md#native-runtime-after-hash-set-lookup-changes)
 
 ## Next implementation
 

@@ -520,21 +520,14 @@ fn release_empty<K,V>(take iter:HashMapIntoIter<K,V>) ! iter
 # The projection owns the pair iterator, including every unread resident.
 private record HashMapIntoProjection<K,V,M> inner:HashMapIntoIter<K,V>
 
-fn keys<K,V>(take table:HashMap<K,V>) -> iter:HashMapIntoProjection<K,V,MapOnlyKeys> ! table
-  iter table iter.inner?
+static for (kind, Mode, Item, Other, left, right) in [(keys, MapOnlyKeys, K, V, item, other), (values, MapOnlyValues, V, K, other, item)]
+  fn kind<K,V>(take table:HashMap<K,V>) -> iter:HashMapIntoProjection<K,V,Mode> ! table
+    iter table iter.inner?
 
-fn keys_next<K,V>(edit iter:HashMapIntoProjection<K,V,MapOnlyKeys>) -> item:K
-  let other:V
-  next iter.inner item other?
-  drop(other)
-
-fn values<K,V>(take table:HashMap<K,V>) -> iter:HashMapIntoProjection<K,V,MapOnlyValues> ! table
-  iter table iter.inner?
-
-fn values_next<K,V>(edit iter:HashMapIntoProjection<K,V,MapOnlyValues>) -> item:V
-  let other:K
-  next iter.inner other item?
-  drop(other)
+  fn {kind}_next<K,V>(edit iter:HashMapIntoProjection<K,V,Mode>) -> item:Item
+    let other:Other
+    next iter.inner left right?
+    drop(other)
 
 fn projection_len<K,V,M>(edit iter:ref<HashMapIntoProjection<K,V,M>>) -> n
   n = iter.inner.cells.len
