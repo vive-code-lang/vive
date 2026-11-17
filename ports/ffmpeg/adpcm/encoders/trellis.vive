@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from FFmpeg's libavcodec/adpcmenc.c, copyright 2001–2003 the FFmpeg project.
+import ../ima_blocks/common.vive
+import ../voice/ms_math.vive
+import ../yamaha.vive
+
+places: word
+arithmetic wrapping
+
+namespace enc
+
+private fn clear_generations seen:mutbytes
+  at = 0
+  while at < 65536
+    seen.u64le[at] = 0xffffffffffffffff
+    at += 8
+
+# Nodes occupy 16 bytes: u32 squared error, u32 path index, two biased
+# s16 samples, and u32 step. Moving the whole record in the heap preserves
+# FFmpeg's visitation order and the path slot attached to a replaced leaf.
+private fn insert(edit nodes paths:mutbytes, edit used path_count, base frontier cost parent_path code first second step)
+  if used < frontier
+    pos = used
+    path = path_count
+    path_count += 1
+  else
+    half = frontier >> 1
+    pos = half + (used & (half - 1))
+    at = base + (pos << 4)
+    if cost > nodes.u32le[at] return
+    path = nodes.u32le[at + 4]
+  used += 1
+  paths.u32le[path << 2] = parent_path << 4 | code
+  at = base + (pos << 4)
+  while pos != 0
+    parent = (pos - 1) >> 1
+    up = base + (parent << 4)
+    if nodes.u32le[up] <= cost
+      break
+    key = nodes.u64le[up]
+    state = nodes.u64le[up + 8]
+    nodes.u64le[at] = key
+    nodes.u64le[at + 8] = state
+    pos, at = parent, up
+  nodes.u64le[at] = cost | (path << 32)
+  nodes.u64le[at + 8] = first | (second << 16) | (step << 32)
+
+# The search tests the nearest code and, for the first half of the heap,
+# its neighbours. Bias the signed candidate by 32 to compare the interval
+# endpoints with word arithmetic. IMA and Yamaha distinguish +0 from -0.
+private fn candidates mode sample first step spread -> low high
+  distance = max(sample, first) - min(sample, first)
+  unit = step
+  if mode == 0
+    unit = ima_step_size(step)?
+  if mode != 1
+    distance <<= 2
+  delta = min(16, distance / unit)
+  center = if sample < first then 32 - delta else 32 + delta
+  if mode == 1
+    low = max(24, min(38, center - spread))
+    high = max(25, min(39, center + spread))
+  else
+    low = max(25, min(38, center - spread))
+    high = max(26, min(39, center + spread))
+    if low <= 32
+      low -= 1
+    if high < 32
+      high -= 1
+
+private fn advance(edit first step, mode candidate) -> code
+  if mode == 1
+    value = (candidate - 32) & 15
+    if candidate < 32
+      first -= min(first, (32 - candidate) * step)
+    else
+      first = min(65535, first + (candidate - 32) * step)
+    step = ms_scale(value, step)?
+  else
+    value = if candidate < 32 then 39 - candidate else candidate - 32
+    if mode == 0
+      ima_multiply(edit first, edit step, value, 3)?
+    else
+      yamaha_advance(edit first, edit step, value)?
+  return value
+
+private fn trace(paths:mutbytes, edit codes:mutbytes, path first end)
+  i = end
+  p = path
+  while i > first
+    i -= 1
+    link = paths.u32le[p << 2]
+    codes[i] = link & 15
+    p = link >> 4
+
+fn trellis src:bytes edit codes paths nodes hash:mutbytes, mode frontier big offset stride count first second step -> last previous next_step
+  enc_clear_generations(hash)?
+  half_bytes = frontier << 4
+  current, fresh = 0, half_bytes
+  nodes.u64le[current] = 0
+  nodes.u64le[current + 8] = first | (second << 16) | (step << 32)
+  active, path_count, frozen, generation = 1, 0, 0, 0
+  source = offset
+  for i in 0..count
+    sample = src.u16(big)[source] ^ 32768
+    source += stride
+    used = 0
+    for j in 0..active
+      at = current + (j << 4)
+      cost = nodes.u32le[at]
+      parent_path = nodes.u32le[at + 4]
+      predictor = nodes.u16le[at + 8]
+      node_step = nodes.u32le[at + 12]
+      spread = if j < (frontier >> 1) then 1 else 0
+      low, high = enc_candidates(mode, sample, predictor, node_step, spread)?
+      candidate = low
+      while candidate <= high
+        decoded, new_step = predictor, node_step
+        code = enc_advance(edit decoded, edit new_step, mode, candidate)?
+        delta = sample - decoded
+        total = cost + delta * delta
+        if total <= 0xffffffff && hash[decoded] != generation
+          before = used
+          enc_insert(edit nodes, edit paths, edit used, edit path_count, fresh, frontier, total, parent_path, code, decoded, predictor, new_step)?
+          if used != before
+            hash[decoded] = generation
+        candidate += 1
+    # A full-scale jump can overflow the squared error on every path.
+    guard used != 0
+    spare = current
+    current, fresh = fresh, spare
+    active = min(used, frontier)
+    generation += 1
+    if generation == 255
+      enc_clear_generations(hash)?
+      generation = 0
+    best = nodes.u32le[current]
+    if best > 0x10000000
+      for k in 0..active
+        at = current + (k << 4)
+        nodes.u32le[at] = nodes.u32le[at] - best
+    if i + 1 == frozen + 128
+      path = nodes.u32le[current + 4]
+      enc_trace(paths, edit codes, path, frozen, i + 1)?
+      frozen = i + 1
+      path_count, active = 0, 1
+  path = nodes.u32le[current + 4]
+  enc_trace(paths, edit codes, path, frozen, count)?
+  return nodes.u16le[current + 8], nodes.u16le[current + 10], nodes.u32le[current + 12]
