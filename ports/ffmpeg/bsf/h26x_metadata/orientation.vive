@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c orientation_next job last -> found message rotation horizontal vertical = ff_meta_h264_next_orientation
+extern c attach_matrix job degrees horizontal vertical = ff_meta_h264_attach_matrix
+extern c remove_orientation job = ff_meta_h264_remove_orientation
+extern c matrix_entries job -> present x y horizontal vertical projective = ff_meta_h264_matrix
+extern c matrix_warning job = ff_meta_h264_matrix_warning
+extern c angle_of y x -> angle = ff_meta_h264_atan2
+extern c length_of x y -> length = ff_meta_h264_hypot
+extern c nearest_word bits -> result = ff_meta_h264_rint
+extern c orientation_options job -> degrees flips = ff_meta_h264_orientation_options
+extern c orientation_payload job -> h v rot = ff_meta_h264_payload
+extern c insert_orientation job h v rot = ff_meta_h264_insert_orientation
+
+private fn matrix_coordinate raw -> result:f64
+  let v shift divisor:f64
+  fp.of_word v raw
+  if raw >= 0x80000000
+    fp.of_word shift 0x100000000
+    v = v - shift
+  fp.of_word divisor 65536
+  result = v / divisor
+
+private fn rotation_units bits period_bits factor divisor_bits -> value
+  let angle period multiplier divisor scaled:f64
+  fp.from_bits angle bits
+  fp.from_bits period period_bits
+  if bits > 0x8000000000000000
+    angle = angle + period
+  fp.of_word multiplier factor
+  fp.from_bits divisor divisor_bits
+  scaled = angle * multiplier
+  scaled = scaled / divisor
+  raw = scaled.bits
+  rounded = nearest_word(raw)?
+  return rounded & 0xffff
+
+private fn matrix_degrees rotation h v -> degrees
+  let a b scale:f64
+  fp.of_word a rotation
+  fp.of_word b 180
+  fp.of_word scale 65536
+  a = a * b
+  a = a / scale
+  sign = (1 ^ h ^ v) << 63
+  degrees = a.bits ^ sign
+
+fn metadata_orientation job mode seek
+  last = 0
+  read:
+  found, msg, rot, h, v = orientation_next(job, last)?
+  if found == 0
+    goto edit_messages
+  degrees = matrix_degrees(rot, h, v)?
+  attach_matrix job degrees h v ?
+  last = msg
+  goto read
+  edit_messages:
+  if mode == 3 return
+  remove_orientation job ?
+  if mode != 1 return
+  h, v, rot = orientation_payload(job)?
+  write = 0
+  present, x0, y0, xsign, ysign, projective = matrix_entries(job)?
+  if present != 0
+    let x y scale:f64
+    x = matrix_coordinate(x0)?
+    y = matrix_coordinate(y0)?
+    xb = x.bits
+    yb = y.bits
+    norm = length_of(xb, yb)?
+    scale_bits = norm ^ (xsign << 63)
+    fp.from_bits scale scale_bits
+    x = x / scale
+    y = y / scale
+    xb = x.bits
+    yb = y.bits
+    raw = angle_of(yb, xb)?
+    mag = raw & 0x7fffffffffffffff
+    if mag > 0x400921fb54442d18
+      goto warn_matrix
+    if projective != 0
+      goto warn_matrix
+    # (angle mod 2*pi) * 32768 / pi, in FFmpeg's binary64 operation order.
+    value = rotation_units(raw, 0x401921fb54442d18, 32768, 0x400921fb54442d18)?
+    h, v, rot, write = xsign, ysign, value, 1
+  goto overrides
+  warn_matrix:
+  matrix_warning job ?
+  overrides:
+  if seek != 0
+    raw, flips = orientation_options(job)?
+    magnitude = raw & 0x7fffffffffffffff
+    if magnitude <= 0x7ff0000000000000
+      rot = rotation_units(raw, 0x4076800000000000, 65536, 0x4076800000000000)?
+      write = 1
+    if flips != 0
+      h, v, write = flips & 1, (flips >> 1) & 1, 1
+  if write != 0
+    insert_orientation job h v rot ?
