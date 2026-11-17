@@ -1,0 +1,48 @@
+--- a/configure
++++ b/configure
+@@ -255,6 +255,7 @@
+   --enable-liboapv         enable APV encoding via liboapv [no]
+   --enable-libopencore-amrnb enable AMR-NB de/encoding via libopencore-amrnb [no]
+   --enable-libopencore-amrwb enable AMR-WB decoding via libopencore-amrwb [no]
++  --enable-libvive-latm-mux enable the Surface LATM/LOAS muxer [no]
+   --enable-libopencv       enable video filtering via libopencv [no]
+   --enable-libopenh264     enable H.264 encoding via OpenH264 [no]
+   --enable-libopenjpeg     enable JPEG 2000 encoding via OpenJPEG [no]
+@@ -2014,6 +2015,7 @@
+     libopencore_amrnb
+     libopencore_amrwb
+     libvo_amrwbenc
++    libvive_latm_mux
+     mbedtls
+     rkmpp
+ "
+@@ -7356,6 +7358,8 @@
+     }
+ }
+ enabled libplacebo        && require_pkg_config libplacebo "libplacebo >= 5.229.0" libplacebo/vulkan.h pl_vulkan_create
++enabled libvive_latm_mux   && { require libvive_latm_mux vive_latm_mux.h vive_latm_mux_filter -lvive_latm_mux;
++                                 avformat_extralibs="$avformat_extralibs libvive_latm_mux_extralibs"; }
+ enabled libpulse          && require_pkg_config libpulse libpulse pulse/pulseaudio.h pa_context_new
+ enabled libqrencode       && require_pkg_config libqrencode libqrencode qrencode.h QRcode_encodeString
+ enabled libquirc          && require libquirc quirc.h quirc_decode -lquirc
+--- a/libavformat/latmenc.c
++++ b/libavformat/latmenc.c
+@@ -57,6 +57,9 @@
+     .version    = LIBAVUTIL_VERSION_INT,
+ };
+ 
++#if CONFIG_LIBVIVE_LATM_MUX
++#include <latm_mux_adapter.h>
++#else
+ static int latm_decode_extradata(AVFormatContext *s, uint8_t *buf, int size)
+ {
+     LATMContext *ctx = s->priv_data;
+@@ -259,6 +262,8 @@
+ 
+     return ret;
+ }
++
++#endif
+ 
+ const FFOutputFormat ff_latm_muxer = {
+     .p.name         = "latm",

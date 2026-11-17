@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../asc.vive
+import ../../header.vive
+import ../../pce.vive
+import ../../latm/header.vive
+import ../../../bsf/padded_bits.vive
+import ../../../../../core/std/bit_copy.vive
+import ../../../../../core/std/bit_writer.vive
+
+places: word
+places packet asc:bytes
+places dst:mutbytes
+arithmetic wrapping
+
+extern c offset job position parsed = ff_latm_mux_offset
+extern c remember job object channels = ff_latm_mux_remember
+extern c retain_extra job = ff_latm_mux_retain
+extern c set_counter job counter = ff_latm_mux_counter
+extern c raw_packet job = ff_latm_mux_raw
+extern c emit job length = ff_latm_mux_emit
+extern c report job reason detail = ff_latm_mux_error
+
+private fn configuration job edit asc -> object channels position
+  if asc.len > 1024
+    report job 4 0 ?
+    fail
+  why, detail, kind, _, chan, start = aac_specific_config(edit asc)?
+  if why
+    offset job 0 0 ?
+    report job why detail ?
+    fail
+  offset job start 1 ?
+  if kind == 36
+    if start & 7
+      report job 5 0 ?
+      fail
+    chan = 0
+  else
+    if kind > 5
+      report job 6 kind ?
+      fail
+  remember job kind chan ?
+  return kind, chan, start
+
+# Codec kind 1 is a complete LOAS stream, 2 is raw AAC or ALS.
+fn latm_mux_header job edit asc, kind
+  if kind == 1
+    return
+  if kind == 0
+    report job 7 0 ?
+    fail
+  if asc.len
+    object, channels, position = configuration(job, edit asc)?
+
+fn latm_mux_filter packet aac -> needed
+  if aac
+    if packet.len > 2
+      prefix = packet.u16be[0]
+      return aac_adts_sync(prefix)?
+  return 0
+
+private fn copy_config edit asc edit dst edit pos, count
+  read = 0
+  while read < count
+    width = min(32, count - read)
+    value = bsf_read_padded(asc, edit read, width)?
+    bits_write(edit dst, edit pos, width, value)?
+
+private fn stream_mux_config edit asc edit dst edit pos, object channels position
+  # useSameStreamMux=0, audioMuxVersion=0, allStreamsSameTimeFraming=1,
+  # one subframe, one program and one layer.
+  bits_write(edit dst, edit pos, 16, 0x2000)?
+  if object == 36
+    bits_copy_bytes(asc, edit dst, edit pos)?
+  else
+    count = position + 3
+    copy_config(edit asc, edit dst, edit pos, count)?
+    if channels == 0
+      # ASC and LATM align independently before the PCE comment.
+      padded = 1
+      consumed, used = aac_copy_pce(edit asc, count, edit dst, edit pos, edit padded)?
+  # frameLengthType=0, latmBufferFullness=255, no other data or CRC.
+  bits_write(edit dst, edit pos, 13, 0x3fc)?
+
+private fn payload packet edit dst edit pos, object
+  left = packet.len
+  while 255 <= left
+    bits_write(edit dst, edit pos, 8, 255)?
+    left -= 255
+  bits_write(edit dst, edit pos, 8, left)?
+  if packet.len
+    first = packet[0]
+    if object != 36 && (first & 0xe1) == 0x81
+      # The input DSE starts on a byte boundary; its output may not.
+      value = first & 0xfe
+      bits_write(edit dst, edit pos, 8, value)?
+      rest = packet.len - 1
+      invoke bits_copy_bytes packet[1,rest] dst pos ?
+      return
+    bits_copy_bytes(packet, edit dst, edit pos)?
+
+fn latm_mux_packet job packet edit asc edit dst, raw configured object channels position counter interval
+  if raw
+    raw_packet job ?
+    return
+  kind, chan, start = object, channels, position
+  if configured == 0
+    if packet.len >= 3
+      header = packet.u24be[0]
+      framed = loas_length(header)?
+      if framed == packet.len
+        raw_packet job ?
+        return
+    guard asc.len != 0
+    kind, chan, start = configuration(job, edit asc)?
+    retain_extra job ?
+  if packet.len > 0x1fff
+    report job 8 0 ?
+    fail
+  pos = 24
+  if counter == 0
+    stream_mux_config(edit asc, edit dst, edit pos, kind, chan, start)?
+  else
+    bits_write(edit dst, edit pos, 1, 1)?
+  next = (counter + 1) % interval
+  set_counter job next ?
+  payload(packet, edit dst, edit pos, kind)?
+  padding = (0 - pos) & 7
+  bits_write(edit dst, edit pos, padding, 0)?
+  length = (pos >> 3) - 3
+  if length > 0x1fff
+    report job 8 0 ?
+    fail
+  dst.u24be[0] = 0x56e000 | length
+  emit job length ?
