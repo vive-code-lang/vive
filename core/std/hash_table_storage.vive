@@ -22,7 +22,7 @@ fn chained_storage<T>(?cells:slots<T>, ?meta:owner, cap, ?mask) -> cells meta ma
 # a shift of two buys more room before the next whole-table relocation.
 # Each limit is derived from the three metadata words per resident.
 fn chained_capacity_grow(edit cap, val shift)
-  divmod(max_slots, remainder, 0xffffffffffffffff, 3) ?
+  max_slots = 0xffffffffffffffff / 3
   guard cap <= (max_slots >> shift)
   cap <<= shift
   cap = max(cap, 4)

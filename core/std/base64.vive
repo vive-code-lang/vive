@@ -43,7 +43,7 @@ fn base64_encode(src, edit dst, alphabet) -> used
   divmod(groups, rest, n, 3) ?
   if rest != 0
     groups +%= 1
-  divmod(fit, divrem, cap, 4) ?
+  fit = cap / 4
   guard groups <= fit
   pos = 0
   out = 0
