@@ -171,6 +171,10 @@ bool ff_vive_mkv_p_binary(uint64_t io, uint64_t size, uint64_t pos, uint64_t des
     return true;
 }
 
+#if CONFIG_LIBVIVE_MKVSEEK
+#include "mkv_cue_adapter.h"
+#endif
+
 bool ff_vive_mkv_p_cue(uint64_t context, uint64_t pos, uint64_t size, uint64_t dest, uint64_t *consumed)
 {
 #if CONFIG_LIBVIVE_MKVSEEK
