@@ -1,0 +1,329 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+places: word
+arithmetic wrapping
+
+extern c ctu_get job axis index -> value = ff_vpq_ctu_get
+extern c ctu_set job axis index value = ff_vpq_ctu_set
+
+fn picture_dimensions job current sps min_cb_size_y ctb_size_y
+  bits_pps_mixed_nalu_types_in_pic_flag(job, current, 1)?
+  max_width = get_sps_pic_width_max_in_luma_samples(job, sps)?
+  max_height = get_sps_pic_height_max_in_luma_samples(job, sps)?
+  ue_pps_pic_width_in_luma_samples(job, current, 1, max_width)?
+  ue_pps_pic_height_in_luma_samples(job, current, 1, max_height)?
+  width = get_pps_pic_width_in_luma_samples(job, current)?
+  height = get_pps_pic_height_in_luma_samples(job, current)?
+  same_size = width == max_width && height == max_height
+  divisor = max(min_cb_size_y, 8)
+  if (width % divisor) || (height % divisor)
+    report_bad_alignment(job, width, height, divisor, min_cb_size_y)?
+    fail
+  if (get_sps_res_change_in_clvs_allowed_flag(job, sps)? == 0) && (same_size == 0)
+    report_resolution_change(job, max_width, max_height, width, height)?
+    fail
+  if get_sps_ref_wraparound_enabled_flag(job, sps)?
+    if ((width / min_cb_size_y) - 1) < ((ctb_size_y / min_cb_size_y) + 1)
+      report_wrap_width(job, width, ctb_size_y, min_cb_size_y)?
+      fail
+  bits_pps_conformance_window_flag(job, current, 1)?
+  if same_size && get_pps_conformance_window_flag(job, current)?
+    report_conf_at_max(job)?
+    fail
+  chroma = get_sps_chroma_format_idc(job, sps)?
+  sub_width_c = chroma_width(chroma)?
+  sub_height_c = chroma_height(chroma)?
+  if get_pps_conformance_window_flag(job, current)?
+    ue_pps_conf_win_left_offset(job, current, 0, width)?
+    ue_pps_conf_win_right_offset(job, current, 0, width)?
+    ue_pps_conf_win_top_offset(job, current, 0, height)?
+    ue_pps_conf_win_bottom_offset(job, current, 0, height)?
+    left = get_pps_conf_win_left_offset(job, current)?
+    right = get_pps_conf_win_right_offset(job, current)?
+    top = get_pps_conf_win_top_offset(job, current)?
+    bottom = get_pps_conf_win_bottom_offset(job, current)?
+    if width <= sub_width_c * (left + right) || height <= sub_height_c * (top + bottom)
+      report_bad_crop(job, left, right, top, bottom, width, height, sub_width_c, sub_height_c)?
+      fail
+  else
+    if same_size
+      infer_pps_conf_win_left_offset(job, current, get_sps_conf_win_left_offset(job, sps)?)?
+      infer_pps_conf_win_right_offset(job, current, get_sps_conf_win_right_offset(job, sps)?)?
+      infer_pps_conf_win_top_offset(job, current, get_sps_conf_win_top_offset(job, sps)?)?
+      infer_pps_conf_win_bottom_offset(job, current, get_sps_conf_win_bottom_offset(job, sps)?)?
+    else
+      infer_pps_conf_win_left_offset(job, current, 0)?
+      infer_pps_conf_win_right_offset(job, current, 0)?
+      infer_pps_conf_win_top_offset(job, current, 0)?
+      infer_pps_conf_win_bottom_offset(job, current, 0)?
+  bits_pps_scaling_window_explicit_signalling_flag(job, current, 1)?
+  if (get_sps_ref_pic_resampling_enabled_flag(job, sps)? == 0) && get_pps_scaling_window_explicit_signalling_flag(job, current)?
+    report_disabled_resampling(job)?
+    fail
+  if get_pps_scaling_window_explicit_signalling_flag(job, current)?
+    se_pps_scaling_win_left_offset(job, current, (0 - (width * 15 / sub_width_c)), (width / sub_width_c))?
+    se_pps_scaling_win_right_offset(job, current, (0 - (width * 15 / sub_width_c)), (width / sub_width_c))?
+    se_pps_scaling_win_top_offset(job, current, (0 - (height * 15 / sub_height_c)), (height / sub_height_c))?
+    se_pps_scaling_win_bottom_offset(job, current, (0 - (height * 15 / sub_height_c)), (height / sub_height_c))?
+  else
+    infer_pps_scaling_win_left_offset(job, current, get_pps_conf_win_left_offset(job, current)?)?
+    infer_pps_scaling_win_right_offset(job, current, get_pps_conf_win_right_offset(job, current)?)?
+    infer_pps_scaling_win_top_offset(job, current, get_pps_conf_win_top_offset(job, current)?)?
+    infer_pps_scaling_win_bottom_offset(job, current, get_pps_conf_win_bottom_offset(job, current)?)?
+
+fn subpicture_map job current sps
+  bits_pps_output_flag_present_flag(job, current, 1)?
+  bits_pps_no_pic_partition_flag(job, current, 1)?
+  bits_pps_subpic_id_mapping_present_flag(job, current, 1)?
+  if get_pps_subpic_id_mapping_present_flag(job, current)?
+    if get_pps_no_pic_partition_flag(job, current)? == 0
+      ue_pps_num_subpics_minus1(job, current, get_sps_num_subpics_minus1(job, sps)?, get_sps_num_subpics_minus1(job, sps)?)?
+    else
+      infer_pps_num_subpics_minus1(job, current, 0)?
+    ue_pps_subpic_id_len_minus1(job, current, get_sps_subpic_id_len_minus1(job, sps)?, get_sps_subpic_id_len_minus1(job, sps)?)?
+    i = 0
+    while i <= get_pps_num_subpics_minus1(job, current)?
+      indexed_pps_subpic_id(job, current, i, (get_sps_subpic_id_len_minus1(job, sps)? + 1))?
+      i += 1
+  i = 0
+  while i <= get_sps_num_subpics_minus1(job, sps)?
+    if get_sps_subpic_id_mapping_explicitly_signalled_flag(job, sps)?
+      set_sub_pic_id_val(job, current, i, (if get_pps_subpic_id_mapping_present_flag(job, current)? then get_pps_subpic_id(job, current, i)? else get_sps_subpic_id(job, sps, i)?))?
+    else
+      set_sub_pic_id_val(job, current, i, i)?
+    i += 1
+
+static for (axis, entries, measure, cells, total, limit, excess, exhausted) in [
+  (columns, pps_num_exp_tile_columns_minus1, pps_tile_column_width_minus1, col_width_val, num_tile_columns, 30, tile_column_width, tile_columns_exhausted),
+  (rows, pps_num_exp_tile_rows_minus1, pps_tile_row_height_minus1, row_height_val, num_tile_rows, 990, tile_row_height, tile_rows_exhausted)
+]
+  fn explicit_{axis} job current extent
+    last = get_{entries}(job, current)?
+    i = used = 0
+    while i <= last
+      ue_{measure}(job, current, i, 0, extent - used - 1)?
+      used += get_{measure}(job, current, i)? + 1
+      i += 1
+
+  fn derive_{axis} job current extent
+    last = get_{entries}(job, current)?
+    i = 0
+    remaining = extent
+    while i <= last
+      size = get_{measure}(job, current, i)? + 1
+      if remaining < size
+        report_{excess}(job, i)?
+        fail
+      set_{cells}(job, current, i, size)?
+      remaining -= size
+      i += 1
+    size = get_{measure}(job, current, last)? + 1
+    while remaining != 0
+      if i == {limit}
+        report_{exhausted}(job, {limit}, remaining)?
+        fail
+      size = min(size, remaining)
+      set_{cells}(job, current, i, size)?
+      remaining -= size
+      i += 1
+    set_{total}(job, current, i)?
+
+private fn tile_origin job current tile_x tile_y -> x y
+  left = top = i = 0
+  while i < tile_x
+    left += get_col_width_val(job, current, i)?
+    i += 1
+  i = 0
+  while i < tile_y
+    top += get_row_height_val(job, current, i)?
+    i += 1
+  return left, top
+
+private fn count_subpicture_slices job current sps last
+  num_slices = i = 0
+  while i <= get_sps_num_subpics_minus1(job, sps)?
+    left = get_sps_subpic_ctu_top_left_x(job, sps, i)?
+    right = left + get_sps_subpic_width_minus1(job, sps, i)? + 1
+    top = get_sps_subpic_ctu_top_left_y(job, sps, i)?
+    bottom = top + get_sps_subpic_height_minus1(job, sps, i)? + 1
+    count = j = 0
+    while j <= last
+      x = ctu_get(job, 0, j)?
+      y = ctu_get(job, 1, j)?
+      if left <= x && x < right && top <= y && y < bottom
+        count += 1
+      j += 1
+    set_num_slices_in_subpic(job, current, i, count)?
+    num_slices += count
+    i += 1
+  if last + 1 != num_slices
+    fail
+
+private fn rectangular_slices job current sps
+  tile_idx = 0
+  ue_pps_num_slices_in_pic_minus1(job, current, 0, (1000 - 1))?
+  last = get_pps_num_slices_in_pic_minus1(job, current)?
+  columns = get_num_tile_columns(job, current)?
+  rows = get_num_tile_rows(job, current)?
+  if 1 < last
+    bits_pps_tile_idx_delta_present_flag(job, current, 1)?
+  else
+    infer_pps_tile_idx_delta_present_flag(job, current, 0)?
+  i = 0
+  while i < last
+    set_slice_top_left_tile_idx(job, current, i, tile_idx)?
+    tile_x = tile_idx % columns
+    tile_y = tile_idx / columns
+    if rows <= tile_y
+      fail
+    if tile_x != (columns - 1)
+      ue_pps_slice_width_in_tiles_minus1(job, current, i, 0, ((columns - 1) - tile_x))?
+    else
+      infer_pps_slice_width_in_tiles_minus1(job, current, i, 0)?
+    if (tile_y != (rows - 1)) && (get_pps_tile_idx_delta_present_flag(job, current)? || (tile_x == 0))
+      ue_pps_slice_height_in_tiles_minus1(job, current, i, 0, ((rows - 1) - tile_y))?
+    else
+      if tile_y == (rows - 1)
+        infer_pps_slice_height_in_tiles_minus1(job, current, i, 0)?
+      else
+        infer_pps_slice_height_in_tiles_minus1(job, current, i, get_pps_slice_height_in_tiles_minus1(job, current, (i - 1))?)?
+    ctu_x, ctu_y = tile_origin(job, current, tile_x, tile_y)?
+    if ((get_pps_slice_width_in_tiles_minus1(job, current, i)? == 0) && (get_pps_slice_height_in_tiles_minus1(job, current, i)? == 0)) && (1 < get_row_height_val(job, current, tile_y)?)
+      remaining_height_in_ctbs_y = get_row_height_val(job, current, tile_y)?
+      ue_pps_num_exp_slices_in_tile(job, current, i, 0, (get_row_height_val(job, current, tile_y)? - 1))?
+      if get_pps_num_exp_slices_in_tile(job, current, i)? == 0
+        set_num_slices_in_tile(job, current, i, 1)?
+        set_slice_height_in_ctus(job, current, i, get_row_height_val(job, current, tile_y)?)?
+        ctu_set(job, 0, i, ctu_x)?
+        ctu_set(job, 1, i, ctu_y)?
+      else
+        if (last + 1) < (i + get_pps_num_exp_slices_in_tile(job, current, i)?)
+          fail
+        j = 0
+        while j < get_pps_num_exp_slices_in_tile(job, current, i)?
+          ue_pps_exp_slice_height_in_ctus_minus1(job, current, i, j, 0, (remaining_height_in_ctbs_y - 1))?
+          slice_height_in_ctus = get_pps_exp_slice_height_in_ctus_minus1(job, current, i, j)? + 1
+          set_slice_height_in_ctus(job, current, (i + j), slice_height_in_ctus)?
+          ctu_set(job, 0, (i + j), ctu_x)?
+          ctu_set(job, 1, (i + j), ctu_y)?
+          ctu_y += slice_height_in_ctus
+          remaining_height_in_ctbs_y -= slice_height_in_ctus
+          j += 1
+        uniform_slice_height = get_pps_exp_slice_height_in_ctus_minus1(job, current, i, j - 1)? + 1
+        num_uniform_slices = ((remaining_height_in_ctbs_y + uniform_slice_height) - 1) / uniform_slice_height
+        if (last + 1) < ((i + get_pps_num_exp_slices_in_tile(job, current, i)?) + num_uniform_slices)
+          fail
+        while uniform_slice_height < remaining_height_in_ctbs_y
+          set_slice_height_in_ctus(job, current, (i + j), uniform_slice_height)?
+          ctu_set(job, 0, (i + j), ctu_x)?
+          ctu_set(job, 1, (i + j), ctu_y)?
+          ctu_y += uniform_slice_height
+          remaining_height_in_ctbs_y -= uniform_slice_height
+          j += 1
+        if remaining_height_in_ctbs_y != 0
+          set_slice_height_in_ctus(job, current, (i + j), remaining_height_in_ctbs_y)?
+          ctu_set(job, 0, (i + j), ctu_x)?
+          ctu_set(job, 1, (i + j), ctu_y)?
+          j += 1
+        set_num_slices_in_tile(job, current, i, j)?
+      k = 0
+      while k < get_num_slices_in_tile(job, current, i)?
+        set_slice_top_left_tile_idx(job, current, (i + k), tile_idx)?
+        k += 1
+      i += get_num_slices_in_tile(job, current, i)? - 1
+    else
+      height = 0
+      infer_pps_num_exp_slices_in_tile(job, current, i, 0)?
+      if (get_pps_slice_width_in_tiles_minus1(job, current, i)? == 0) && (get_pps_slice_height_in_tiles_minus1(job, current, i)? == 0)
+        set_num_slices_in_tile(job, current, i, 1)?
+      j = 0
+      while j <= get_pps_slice_height_in_tiles_minus1(job, current, i)?
+        height += get_row_height_val(job, current, (tile_y + j))?
+        j += 1
+      set_slice_height_in_ctus(job, current, i, height)?
+      ctu_set(job, 0, i, ctu_x)?
+      ctu_set(job, 1, i, ctu_y)?
+    if i < last
+      if get_pps_tile_idx_delta_present_flag(job, current)?
+        se_pps_tile_idx_delta_val(job, current, i, (0 - tile_idx), ((get_num_tiles_in_pic(job, current)? - 1) - tile_idx))?
+        delta = get_pps_tile_idx_delta_val(job, current, i)?
+        if delta == 0
+          report_zero_tile_delta(job)?
+          fail
+        tile_idx += delta
+      else
+        infer_pps_tile_idx_delta_val(job, current, i, 0)?
+        tile_idx += get_pps_slice_width_in_tiles_minus1(job, current, i)? + 1
+        if (tile_idx % columns) == 0
+          tile_idx += get_pps_slice_height_in_tiles_minus1(job, current, i)? * columns
+    i += 1
+  if i == last
+    height = 0
+    set_slice_top_left_tile_idx(job, current, i, tile_idx)?
+    set_num_slices_in_tile(job, current, i, 1)?
+    tile_x = tile_idx % columns
+    tile_y = tile_idx / columns
+    if rows <= tile_y
+      fail
+    ctu_x, ctu_y = tile_origin(job, current, tile_x, tile_y)?
+    ctu_set(job, 0, i, ctu_x)?
+    ctu_set(job, 1, i, ctu_y)?
+    set_pps_slice_width_in_tiles_minus1(job, current, i, ((columns - tile_x) - 1))?
+    set_pps_slice_height_in_tiles_minus1(job, current, i, ((rows - tile_y) - 1))?
+    j = 0
+    while j <= get_pps_slice_height_in_tiles_minus1(job, current, i)?
+      height += get_row_height_val(job, current, (tile_y + j))?
+      j += 1
+    set_slice_height_in_ctus(job, current, i, height)?
+    infer_pps_num_exp_slices_in_tile(job, current, i, 0)?
+  count_subpicture_slices(job, current, sps, last)?
+
+fn picture_partitions job current sps
+  pic_width_in_ctbs_y = vvc_ctu_extent(get_pps_pic_width_in_luma_samples(job, current)?, (get_sps_log2_ctu_size_minus5(job, sps)? + 5))?
+  pic_height_in_ctbs_y = vvc_ctu_extent(get_pps_pic_height_in_luma_samples(job, current)?, (get_sps_log2_ctu_size_minus5(job, sps)? + 5))?
+  if get_pps_no_pic_partition_flag(job, current)? == 0
+    u_pps_log2_ctu_size_minus5(job, current, 2, get_sps_log2_ctu_size_minus5(job, sps)?, get_sps_log2_ctu_size_minus5(job, sps)?)?
+    ue_pps_num_exp_tile_columns_minus1(job, current, 0, min(pic_width_in_ctbs_y - 1, 29))?
+    ue_pps_num_exp_tile_rows_minus1(job, current, 0, min(pic_height_in_ctbs_y - 1, 989))?
+    explicit_columns(job, current, pic_width_in_ctbs_y)?
+    explicit_rows(job, current, pic_height_in_ctbs_y)?
+    derive_columns(job, current, pic_width_in_ctbs_y)?
+    derive_rows(job, current, pic_height_in_ctbs_y)?
+    set_num_tiles_in_pic(job, current, (get_num_tile_columns(job, current)? * get_num_tile_rows(job, current)?))?
+    if 990 < get_num_tiles_in_pic(job, current)?
+      report_tile_grid_size(job, get_num_tiles_in_pic(job, current)?, 990)?
+      fail
+    if 1 < get_num_tiles_in_pic(job, current)?
+      bits_pps_loop_filter_across_tiles_enabled_flag(job, current, 1)?
+      bits_pps_rect_slice_flag(job, current, 1)?
+    else
+      infer_pps_loop_filter_across_tiles_enabled_flag(job, current, 0)?
+      infer_pps_rect_slice_flag(job, current, 1)?
+    if get_pps_rect_slice_flag(job, current)?
+      bits_pps_single_slice_per_subpic_flag(job, current, 1)?
+    else
+      infer_pps_single_slice_per_subpic_flag(job, current, 1)?
+    if get_pps_rect_slice_flag(job, current)? && (get_pps_single_slice_per_subpic_flag(job, current)? == 0)
+      rectangular_slices(job, current, sps)?
+    else
+      if get_pps_single_slice_per_subpic_flag(job, current)?
+        last = get_sps_num_subpics_minus1(job, sps)?
+        i = 0
+        while i <= last
+          set_num_slices_in_subpic(job, current, i, 1)?
+          i += 1
+        infer_pps_num_slices_in_pic_minus1(job, current, last)?
+    if ((get_pps_rect_slice_flag(job, current)? == 0) || get_pps_single_slice_per_subpic_flag(job, current)?) || (get_pps_num_slices_in_pic_minus1(job, current)? != 0)
+      bits_pps_loop_filter_across_slices_enabled_flag(job, current, 1)?
+    else
+      infer_pps_loop_filter_across_slices_enabled_flag(job, current, 0)?
+  else
+    infer_pps_num_exp_tile_columns_minus1(job, current, 0)?
+    infer_pps_tile_column_width_minus1_2(job, current, 0, (pic_width_in_ctbs_y - 1))?
+    infer_pps_num_exp_tile_rows_minus1(job, current, 0)?
+    infer_pps_tile_row_height_minus1_2(job, current, 0, (pic_height_in_ctbs_y - 1))?
+    set_col_width_val(job, current, 0, pic_width_in_ctbs_y)?
+    set_row_height_val(job, current, 0, pic_height_in_ctbs_y)?
+    set_num_tile_columns(job, current, 1)?
+    set_num_tile_rows(job, current, 1)?
+    set_num_tiles_in_pic(job, current, 1)?

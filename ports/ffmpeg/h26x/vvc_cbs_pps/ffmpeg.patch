@@ -1,0 +1,44 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-vvc-cbs-pps use Surface VVC picture parameter sets [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_vvc_cbs_pps
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_vvc_cbs_pps && { require libvive_vvc_cbs_pps vive_vvc_cbs_pps.h vive_vvc_ctu_extent -lvive_vvc_cbs_pps;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_cbs_pps_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/cbs_h266_syntax_template.c
++++ b/libavcodec/cbs_h266_syntax_template.c
+@@ -1672,7 +1672,14 @@
+ }
+ 
++#if CONFIG_LIBVIVE_VVC_CBS_PPS
++#include <vvc_pps_adapter.h>
++#endif
+ static int FUNC(pps) (CodedBitstreamContext *ctx, RWContext *rw,
+                       H266RawPPS *current)
+ {
++#if CONFIG_LIBVIVE_VVC_CBS_PPS
++    VPQJob job = { .io = FFV_CBS_CURSOR(ctx, rw) };
++    return vive_vv_pps((uintptr_t)&job, (uintptr_t)current) ? 0 : (job.io.error < 0 ? job.io.error : AVERROR_INVALIDDATA);
++#else
+     CodedBitstreamH266Context *h266 = ctx->priv_data;
+     const H266RawSPS *sps;
+@@ -2306,4 +2313,5 @@
+     CHECK(FUNC(rbsp_trailing_bits) (ctx, rw));
+     return 0;
++#endif
+ }
+ 

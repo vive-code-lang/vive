@@ -1,0 +1,8 @@
+--- a/libavcodec/cbs_h266_syntax_template.c
++++ b/libavcodec/cbs_h266_syntax_template.c
+@@ -2098,4 +2098,5 @@
+                             av_log(ctx->log_ctx, AV_LOG_ERROR,
+                                    "pps_tile_idx_delta_val[i] shall not be equal to 0.\n");
++                            return AVERROR_INVALIDDATA;
+                         }
+                         tile_idx += current->pps_tile_idx_delta_val[i];
