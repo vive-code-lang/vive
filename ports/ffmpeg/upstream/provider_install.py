@@ -27,17 +27,16 @@ def entry_headers(package, port):
     return names
 
 
-def bind_includes(header, source):
-    """Resolve installed siblings before the public and FFmpeg include paths."""
+def bind_includes(header, *search):
+    """Bind private includes before the compiler searches other providers."""
     text = header.read_text()
 
     def replace(match):
         name = match[2]
-        if (header.parent / name).is_file():
-            return f'{match[1]}"{name}"'
-        if (source / name).is_file():
-            relative = os.path.relpath(source / name, header.parent)
-            return f'{match[1]}"{relative}"'
+        for directory in (header.parent, *search):
+            target = directory / name
+            if target.is_file():
+                return f'{match[1]}"{os.path.relpath(target, header.parent)}"'
         return match[0]
 
     bound = INCLUDE.sub(replace, text)
@@ -64,8 +63,6 @@ def install(packages, port, link, compiler, cc, runtime, jobs=1):
         interface = {h.name: h for h in directory.glob("*.h")}
         include = directory / "include"
         interface.update({h.relative_to(include).as_posix(): h for h in include.rglob("*.h")})
-        for header in interface.values():
-            bind_includes(header, source)
         exported_dirs = {}
         for name in entries:
             prefix, sep, _ = name.partition("/")
@@ -74,6 +71,11 @@ def install(packages, port, link, compiler, cc, runtime, jobs=1):
                     if (base / name).is_file():
                         exported_dirs[prefix] = base / prefix
                         break
+        private = set(interface.values())
+        for namespace in exported_dirs.values():
+            private.update(namespace.rglob("*.h"))
+        for header in private:
+            bind_includes(header, include, directory, source)
         return source, entries, interface, exported_dirs, [*directory.glob("*.a"), *(directory / "lib").glob("*.a")]
 
     failures = []
