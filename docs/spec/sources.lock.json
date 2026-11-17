@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "d0de5b37286ce69458e55a4a105a8dca83ef1f9c",
+  "reviewed_commit": "9a38dde1641c914678e962e9a6b11db207a1a7dc",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2608,5 +2608,5 @@
       "path": "core/std/crc_msb.vive"
     }
   ],
-  "review_reason": "Review designated using finalizer complete Result linearity at 40b77: early Source refusal on either owning arm, explicit transfer and copyable payload controls, unchanged Core IR ABI and phase classifier"
+  "review_reason": "Reviewed VC-013 grouped floating and predicate results with declaration-order fresh outputs, original scalar package representation, and checked full-word unsigned truncation with native exception behavior."
 }

@@ -1,5 +1,21 @@
 # Specification changes
 
+## Draft 271 / contract 283 — grouped floating results and unsigned truncation
+
+VC-013 lets a private native expression produce several floating or predicate values
+from one call. A checked caller can keep the source call boundary for related
+functions such as sine and cosine. A predicate produces zero or one; a group may return it alongside a float. Existing scalar calls retain their ABI and package image.
+`trunc_u64` converts the entire representable unsigned range at either floating
+precision and refuses before conversion for other inputs. At the reviewed `9a38dde16` source, the M5 built all five compiler tools and
+passed the scalar, grouped-result, native-region and complete package suites.
+The package reader also opened an archive produced before grouped results.
+The grouped differential covers 4,097 angle pairs, mixed result tuples and
+72 predicate observations per compiler configuration. The conversion tests
+compare words, refused outputs and exception flags in all four rounding modes.
+Separate Clang 18 and GCC 13 runs on Xeon exercised the native operations.
+[Grouped native results](../../core/tests/integration/ambient_groups/check.py)
+· [Checked conversions](../../core/tests/integration/ambient_f32/check.py)
+
 ## Draft 270 / contract 282 — designated finalizers cannot return owners
 
 S-OWNER-001 clarifies global terminal designation: after exact take-input and
