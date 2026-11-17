@@ -112,29 +112,23 @@ fn imagepipe_qdraw: imagepipe_signatures
 # GEM version/dimensions/plane count admit the header. Extended tags STTT, TIMG or XIMG raise its score.
 fn imagepipe_gem: imagepipe_signatures
   on fail goto miss
-  bytes.read(v, src, 0, u16be) ?
+  v = src.u16be[0]
   guard 0 < v, v <= 3
-  bytes.read(v, src, 2, u16be) ?
+  v = src.u16be[2]
   guard 8 <= v, v <= 779
-  bytes.read(v, src, 4, u16be) ?
+  v = src.u16be[4]
   guard 0 < v, v <= 32
-  bytes.read(v, src, 6, u16be) ?
+  v = src.u16be[6]
   guard 0 < v, v <= 8
-  bytes.read(v, src, 8, u16be) ?
-  guard 0 < v
-  bytes.read(v, src, 10, u16be) ?
-  guard 0 < v
-  bytes.read(v, src, 12, u16be) ?
-  guard 0 < v
-  bytes.read(v, src, 14, u16be) ?
-  guard 0 < v
+  static for offset in [8, 10, 12, 14]
+    guard 0 < src.u16be[offset]
   if try bytes.read(v, src, 16, u32be)
     guard !(v in [0x53545454, 0x54494d47, 0x58494d47]) else hit
   return 12
   hit:
   return 51
   miss:
-  score = 0
+  return 0
 
 # SVG admits a direct tag or one at the start of a line following an XML declaration or comment.
 fn imagepipe_svg: imagepipe_signatures
@@ -168,45 +162,29 @@ fn imagepipe_svg: imagepipe_signatures
   51
 
 private fn imagepipe_xwd_unit(value)
-  guard !(value in [8, 16]) else done
-  guard value == 32
-  done:
+  guard value in [8, 16, 32]
 
 # Use the full-width padded scanline size so a forged width cannot wrap to zero.
 fn imagepipe_xwd: imagepipe_signatures
   on fail goto miss
-  guard 100 <= logical
-  bytes.read(v, src, 0, u32be) ?
-  guard 100 <= v
-  bytes.read(v, src, 4, u32be) ?
-  guard v == 7
-  bytes.read(v, src, 8, u32be) ?
-  guard v == 2
-  bytes.read(v, src, 12, u32be) ?
+  guard logical >= 100, src.u32be[0] >= 100, src.u32be[4] == 7, src.u32be[8] == 2
+  v = src.u32be[12]
   guard 0 < v, v <= 32
-  bytes.read(width, src, 16, u32be) ?
-  guard 0 < width
-  bytes.read(v, src, 20, u32be) ?
-  guard 0 < v
-  bytes.read(v, src, 28, u32be) ?
-  guard v <= 1
-  bytes.read(v, src, 32, u32be) ?
+  width = src.u32be[16]
+  guard 0 < width, 0 < src.u32be[20], src.u32be[28] <= 1
+  v = src.u32be[32]
   invoke imagepipe_xwd_unit(v) ?
-  bytes.read(v, src, 36, u32be) ?
-  guard v <= 1
-  bytes.read(pad, src, 40, u32be) ?
+  guard src.u32be[36] <= 1
+  pad = src.u32be[40]
   invoke imagepipe_xwd_unit(pad) ?
-  bytes.read(bpp, src, 44, u32be) ?
-  guard 0 < bpp, bpp <= 32
-  bytes.read(v, src, 68, u32be) ?
-  guard v <= 256
-  bytes.read(line, src, 48, u32be) ?
+  bpp = src.u32be[44]
+  guard 0 < bpp, bpp <= 32, src.u32be[68] <= 256
+  line = src.u32be[48]
   bits = width *% bpp +% pad -% 1
-  bits = (bits & (0 -% pad)) >> 3
-  guard bits <= line
-  return 51
+  guard ((bits & (0 -% pad)) >> 3) <= line
+  51
   miss:
-  score = 0
+  return 0
 
 # WebP is a RIFF container with the WEBP type at byte eight.
 fn imagepipe_webp: imagepipe_signatures
