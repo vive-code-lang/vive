@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import probabilities.vive
+places: word
+arithmetic wrapping
+
+extern c restart_stream job -> valid = ff_vcb_restart
+extern c reset_rice job = ff_vcb_reset_rice
+
+fn vcb_model init rates qp -> fast slow fast_rate slow_rate
+  m = (init >> 3) - 4
+  n = (init & 7) * 18 + 1
+  slope = m * (qp - 16)
+  sar half slope 1 64
+  pre = half + n
+  if pre >> 63
+    pre = 1
+  else
+    pre = max(1, min(pre, 127))
+  fast = pre << 3
+  slow = pre << 7
+  fast_rate = (rates >> 2) + 2
+  slow_rate = (rates & 3) + 3 + fast_rate
+
+fn vcb_init job edit states:mutbytes stride state_at shift_at big ctu x y tile_x tile_y eps slice_type change qp -> status
+  if ctu && (x != tile_x || y != tile_y)
+    return 0
+  if ctu && eps == 1
+    if restart_stream(job)? == 0
+      return 0 - 1094995529
+  reset_rice(job)?
+  typ = 2 - slice_type
+  if change && slice_type != 2
+    typ ^= 3
+  q = if qp >> 63 then 0 else min(qp, 63)
+  n = vcb_ctx_syntax_element_last()?
+  i = at = 0
+  while i < n
+    init = vcb_initial(typ, i)?
+    rates = vcb_initial(3, i)?
+    fast, slow, a, b = vcb_model(init, rates, q)?
+    states.u16(big)[at + state_at] = fast
+    states.u16(big)[at + state_at + 2] = slow
+    states[at + shift_at] = a
+    states[at + shift_at + 1] = b
+    at += stride
+    i += 1
+  return 0
