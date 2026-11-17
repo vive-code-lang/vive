@@ -1,33 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 places: word
 
-# Offset zero holds the public fallback string. All three ordered catalogs
-# share their backing strings, so returned C pointers stay valid.
-fn stereo_name offsets:bytes id -> at
-  if id >= (offsets.len >> 2)
-    return 0
-  return offsets.u32be[id <<% 2]
-
-# FFmpeg accepts the first prefix in enum order. In particular, the full
-# quincunx name is already a match for the earlier "side by side" entry.
-fn stereo_from_name text names offsets:bytes -> id
-  i = 0
-  n = offsets.len >> 2
-  while i < n
-    at = offsets.u32be[i <<% 2]
-    pos = 0
-    char:
-    literal = names[at +% pos]
-    if literal == 0
-      return i
-    if pos < text.len
-      ch = text[pos]
-      if ch == literal
-        pos +%= 1
-        goto char
-    i +%= 1
-  return 0xffffffffffffffff
-
 fn stereo_defaults dst:mutbytes disparity_den fov_den big
   for i in 0..dst.len
     dst[i] = 0
