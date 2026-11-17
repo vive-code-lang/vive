@@ -1,5 +1,6 @@
 """Install co-compiled checked roots beside a provider's private FFmpeg adapter."""
 import argparse
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 import os
 from pathlib import Path
@@ -13,10 +14,11 @@ from native_exports import export_arguments, export_sources
 
 def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, header: str,
                     library: str, groups, flags=(), *, procedures=None, value_roots=(), asm_modules=None,
-                    root_flags=None):
+                    root_flags=None, jobs=1):
     """Build the external roots using exactly the declaring modules granted by each group."""
-    objects = []
-    for source, names, grants in groups:
+    def compile_group(group):
+        source, names, grants = group
+        objects = []
         trust = [word for module in grants for word in ('--trust-foreign-module', module)]
         for module in (asm_modules or {}).get(source, ()):
             trust.extend(('--trust-asm-module', module))
@@ -27,6 +29,14 @@ def archive_exports(directory: Path, native: Path, runtime: Path, cc: str, heade
                             '-I', runtime, '-include',
                             directory / header, '-c', c, '-o', obj], check=True)
             objects.append(obj)
+        return objects
+
+    if jobs == 1:
+        batches = map(compile_group, groups)
+    else:
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            batches = pool.map(compile_group, groups)
+    objects = [obj for batch in batches for obj in batch]
     archive = directory / library
     with tempfile.TemporaryDirectory(dir=directory) as staging:
         fresh = Path(staging) / library
