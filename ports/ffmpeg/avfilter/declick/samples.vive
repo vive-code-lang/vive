@@ -1,0 +1,161 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Window detection and overlap synthesis, from FFmpeg af_adeclick.c.
+import ../../../../core/std/ambient_f64.vive
+places: word
+arithmetic wrapping
+
+fn dc_read src:bytes i big -> bits
+  if big return Word(src.u64be[i * 8])
+  return Word(src.u64le[i * 8])
+
+fn dc_write dst:mutbytes i big bits
+  if big
+    dst.u64be[i * 8] = bits
+    return
+  dst.u64le[i * 8] = bits
+
+private fn number bits -> x:f64
+  fp.from_bits x bits
+
+private ambient accumulate f64.native_expr x0 + x1 * x2
+private ambient scaled f64.native_expr x0 * from_u32(x1)
+private ambient ratio f64.native_expr from_u32(x0) / from_u32(x1)
+
+private fn limit_bin mag last -> bin
+  let x result:f64
+  # fmin(fabs(sample), 1) maps a NaN or infinity into the top bin.
+  m = min(mag, 0x3ff0000000000000)
+  fp.from_bits x m
+  scaled x last result ?
+  ambient_f64_trunc_u32 result bin ?
+
+private fn quotient a b -> bits
+  let value:f64
+  ratio a b value ?
+  return value.bits
+
+private fn collect_indices flags:bytes indices:mutbytes order size -> count
+  found = 0
+  for i in order..(size - order)
+    if flags.u8[i]
+      indices.u32le[found * 4] = i
+      found += 1
+  return found
+
+fn dc_clips src:bytes dst flags indices hist:mutbytes, order size bins threshold big -> count
+  for b in 0..bins
+    hist.u32le[b * 4] = 0
+  for i in 0..size
+    sample = dc_read(src, i, big)?
+    dc_write dst i big sample ?
+    mag = sample & 0x7fffffffffffffff
+    bin = limit_bin(mag, bins - 1)?
+    n = hist.u32le[bin * 4]?
+    hist.u32le[bin * 4] = n + 1
+  b = bins - 1
+  while b > 1
+    n = hist.u32le[b * 4]?
+    if n
+      prior = hist.u32le[(b - 1) * 4]?
+      observed = quotient(n, max(prior, 1))?
+      if observed <= threshold return 0
+      cutoff = quotient(b, bins)?
+      for i in 0..size
+        sample = dc_read(src, i, big)?
+        mag = sample & 0x7fffffffffffffff
+        flags.u8[i] = mag >= cutoff && mag <= 0x7ff0000000000000
+      return collect_indices(flags, indices, order, size)?
+    b -= 1
+  return 0
+
+private ambient prediction_term f64.region_expr x0 + x1 * x2
+
+static for (endian,field) in [(le,u64le),(be,u64be)]
+  private fn prediction_error_{endian} src coefficients:bytes pos order -> bits
+    let sum coefficient sample next:f64
+    fp.from_bits sum 0
+    for j in 0..(order + 1)
+      c = coefficients.u64le[j * 8]?
+      x = src.field[(pos - j) * 8]?
+      fp.from_bits coefficient c
+      fp.from_bits sample x
+      invoke prediction_term sum coefficient sample next ?
+      sum = next
+      drop coefficient, sample, next
+    bits = sum.bits
+
+fn dc_clicks src coefficients:bytes dst flags indices:mutbytes, order size sigma threshold burst big -> count
+  let deviation sensitivity cutoff:f64
+  fp.from_bits deviation sigma
+  fp.from_bits sensitivity threshold
+  cutoff = ambient_f64_mul(deviation, sensitivity)?
+  limit = cutoff.bits & 0x7fffffffffffffff
+  for i in 0..size
+    sample = dc_read(src, i, big)?
+    dc_write dst i big sample ?
+    flags.u8[i] = 0
+  previous = size
+  for i in order..size
+    err = 0
+    if big
+      err = prediction_error_be(src, coefficients, i, order)?
+    else
+      err = prediction_error_le(src, coefficients, i, order)?
+    mag = err & 0x7fffffffffffffff
+    if mag > limit && mag <= 0x7ff0000000000000
+      flags.u8[i] = 1
+      if previous != size && i <= previous + burst
+        for j in (previous + 1)..i
+          flags.u8[j] = 1
+      previous = i
+  return collect_indices(flags, indices, order, size)?
+
+fn dc_apply indices values enabled:bytes, dst marks:mutbytes, n big
+  for j in 0..n
+    i = indices.u32le[j * 4]?
+    live = dc_read(enabled, i, big)?
+    if live & 0x7fffffffffffffff
+      repaired = values.u64le[j * 8]?
+      dc_write dst i big repaired ?
+      dc_write marks i big 0x3ff0000000000000 ?
+
+private fn shift plane:mutbytes length hop big
+  kept = length - hop
+  for i in 0..kept
+    next = dc_read(plane, i + hop, big)?
+    dc_write plane i big next ?
+  for i in kept..length
+    dc_write plane i big 0 ?
+
+fn dc_overlap repaired taper:bytes, buffer marks out:mutbytes, size hop skip save big
+  if save
+    for i in 0..hop
+      word = dc_read(repaired, i + skip, big)?
+      dc_write buffer i big word ?
+  else
+    let sum x w result:f64
+    for i in 0..size
+      sum = number(dc_read(buffer, i, big)?)?
+      x = number(dc_read(repaired, i, big)?)?
+      w = number(dc_read(taper, i, big)?)?
+      result = accumulate(sum, x, w)?
+      dc_write buffer i big result.bits ?
+  for i in 0..hop
+    value = dc_read(buffer, i, big)?
+    dc_write out i big value ?
+  length = size * 2
+  shift buffer length hop big ?
+  shift marks size hop big ?
+
+fn dc_repairs marks:bytes hop big -> count
+  found = 0
+  for i in 0..hop
+    sample = dc_read(marks, i, big)?
+    if sample & 0x7fffffffffffffff
+      found += 1
+  return found
+
+fn dc_enabled plane:mutbytes count active big
+  bits = if active then 0x3ff0000000000000 else 0
+  for i in 0..count
+    dc_write plane i big bits ?
