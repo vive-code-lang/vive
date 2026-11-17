@@ -156,8 +156,7 @@ private fn wav_info_put(edit entries:Vector<WaveInfoEntry>, edit src, edit id, a
   raw, mux = wav_info_codes(edit id)?
   zero = 0
   view = &entries
-  wav_info_find(view, raw, zero, index) -> present, missing
-  present:
+  wav_info_find(view, raw, zero, index) else missing
   drop(view)
   vector_swap_remove(entries, ..) ?
   drop(item)

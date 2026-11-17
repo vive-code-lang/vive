@@ -54,8 +54,7 @@ places packet:ImagePacket
 private fn read_packet(edit packet, size) -> count
   let got
   with edit packet as job
-    invoke read_bytes(job, size, got) -> read, failed
-    read:
+    invoke read_bytes(job, size, got) else failed
     return got
     failed:
     fail

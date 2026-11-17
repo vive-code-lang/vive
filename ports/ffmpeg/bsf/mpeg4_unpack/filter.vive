@@ -43,22 +43,19 @@ private fn discard(take item)
 
 fn unpack_flush(job)
   let item
-  pull(..) -> stored, empty
-  stored:
+  pull(..) else empty
   discard(item) -> empty, empty
   empty:
 
 fn unpack_packet(job size marker count second) -> status
   let item, raw incoming length
   if second < size
-    pull(..) -> replace, new_tail
-    replace:
+    pull(..) else new_tail
     event = 0
     invoke notice(job, event, count) either
     discard(item) -> new_tail, new_tail
     new_tail:
-    invoke tail(job, second, raw, status) -> acquired, failed
-    acquired:
+    invoke tail(job, second, raw, status) else failed
     pack(item, raw)
     save(..) ?
     guard 2 < count else split
@@ -69,8 +66,7 @@ fn unpack_packet(job size marker count second) -> status
     goto done
 
   guard count == 1 else marker_check
-  pull(..) -> handoff, marker_check
-  handoff:
+  pull(..) else marker_check
   unpack(item, raw)
   invoke exchange(job, raw, incoming, length) ?
   pack(item, incoming)

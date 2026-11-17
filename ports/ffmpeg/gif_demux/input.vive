@@ -85,8 +85,7 @@ private fn comment(job)
 private fn graphic_control(job default_delay) -> elapsed
   let n data
   invoke read(job, 1, n, _) ?
-  eq(n, GifControlBody.extent) -> control, other
-  control:
+  eq(n, GifControlBody.extent) else other
   invoke read(job, 4, data, _) ?
   delay = data >> 8 & 65535
   select.eq(delay, delay, 0, default_delay, delay)
@@ -110,8 +109,7 @@ private fn application(job) -> stop
   goto tail
   identifier:
   invoke app_id(job, recognized, got) ?
-  eq(got, GifAppId.extent) -> known, end_record
-  known:
+  eq(got, GifAppId.extent) else end_record
   guard recognized == 1 else tail
   drop(n)
   invoke read(job, 1, n, _) ?

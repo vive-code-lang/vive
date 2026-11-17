@@ -42,12 +42,9 @@ private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status
   let a b c role matched neg
   invoke read_token(host, i, a, b, c) else invalid
   next = i + 1
-  guard a == 45 -> dash, output
-  dash:
-  guard b == 45 -> double, ordinary
-  double:
-  guard c == 0 -> marker, ordinary
-  marker:
+  guard a == 45 else output
+  guard b == 45 else ordinary
+  guard c == 0 else ordinary
   literal = 1
   out = next
   return
@@ -63,8 +60,7 @@ private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status
   invoke lookup(host, i, role) else invalid
   if role != 0
     if role == 1
-      guard next < argc -> group, missing
-      group:
+      guard next < argc else missing
       flag = 1
       invoke close_group(host, next, flag, status) else failed
       goto two
@@ -72,22 +68,18 @@ private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status
       flag = 1
       invoke add_option(host, i, flag, status) else failed
       goto one
-    guard role == 3 -> need_arg, arg
-    need_arg:
+    guard role == 3 else arg
     guard next < argc -> arg, missing
     arg:
     flag = 2
     invoke add_option(host, i, flag, status) else failed
     goto two
-  guard next < argc -> av, negative
-  av:
+  guard next < argc else negative
   invoke av_option(host, i, matched, status) else failed
   guard matched == 1 -> two, negative
   negative:
-  guard b == 110 -> maybe_no, unknown
-  maybe_no:
-  guard c == 111 -> negated, unknown
-  negated:
+  guard b == 110 else unknown
+  guard c == 111 else unknown
   invoke lookup_negative(host, i, neg) else invalid
   guard neg == 0 -> unknown, disable
   disable:

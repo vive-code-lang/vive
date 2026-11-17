@@ -20,8 +20,7 @@ places: word
 
 fn pcm_codec_kind(id) -> kind
   value = id
-  invoke pcm_layout(value) -> found, unknown
-  found:
+  invoke pcm_layout(value) else unknown
   return value
   unknown:
   kind = 0
@@ -135,8 +134,7 @@ places item:BuiltPcm
 private fn copy_plane(edit item, index offset wire native kind) -> code
   let result
   with edit item as handle
-    invoke transfer(handle, index, offset, wire, native, kind, result) -> transferred, refused
-    transferred:
+    invoke transfer(handle, index, offset, wire, native, kind, result) else refused
     return result
     refused:
     fail

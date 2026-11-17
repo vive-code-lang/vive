@@ -117,8 +117,7 @@ private fn png_add_plane(edit src, edit dst, n)
   limit = n -% (n & 7)
   i = 0
   group:
-  guard i < limit -> full, tail_test
-  full:
+  guard i < limit else tail_test
   bytes.read(a, src, i, u64le) ?
   bytes.read(b, dst, i, u64le) ?
   png_add8(.., out) ?
@@ -148,8 +147,7 @@ private fn png_sub(edit src, edit dst, n, edit bpp)
   carry = 0
   i = 0
   group:
-  guard i < limit -> full, tail_test
-  full:
+  guard i < limit else tail_test
   bytes.read(a, src, i, u64le) ?
   invoke png_add8(a, carry, x) ?
   drop(a)
@@ -192,8 +190,7 @@ fn png_unfilter(edit src previous:bytes, edit dst, edit kind bpp) -> written
   guard kind == 1 -> sub, other_prior
   other_prior:
   if kind != 2
-    guard kind == 4 -> paeth, predict
-    paeth:
+    guard kind == 4 else predict
     guard prev == 0 -> sub, predict
     predict:
     guard prev == n else fallback

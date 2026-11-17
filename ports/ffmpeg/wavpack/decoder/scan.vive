@@ -25,8 +25,7 @@ places data:bytes
 
 private fn term_list(job, data, edit pred:mutbytes, edit terms present)
   let count
-  wv_term_fields(data, pred, count) -> supplied, invalid
-  supplied:
+  wv_term_fields(data, pred, count) else invalid
   terms = count
   present = 1
   goto store
@@ -116,8 +115,7 @@ fn wv_scan_fields(job, data, edit pred entropy:mutbytes, logical stereo hybrid b
     invoke history_list(job, data[begin,size], .., got_history) ?
     goto advance
     medians:
-    wv_median_fields(data[begin,size], entropy, stereo) -> med_ok, med_bad
-    med_ok:
+    wv_median_fields(data[begin,size], entropy, stereo) else med_bad
     got_entropy = 1
     goto advance
     med_bad:
@@ -127,8 +125,7 @@ fn wv_scan_fields(job, data, edit pred entropy:mutbytes, logical stereo hybrid b
     invoke trace(job, 7, expected, size) ?
     goto advance
     hybrid_profile:
-    wv_hybrid_fields(data[begin,size], entropy, ..) -> hybrid_ok, hybrid_bad
-    hybrid_ok:
+    wv_hybrid_fields(data[begin,size], entropy, ..) else hybrid_bad
     got_hybrid = 1
     goto advance
     hybrid_bad:

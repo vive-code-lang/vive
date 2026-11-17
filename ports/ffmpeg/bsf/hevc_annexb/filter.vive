@@ -28,8 +28,7 @@ fn hevc_annexb_install(job) -> status
   let header:Header, width size
   h = job
   pack(header, h)
-  invoke parse(job, width, size, status) -> accept, refuse
-  accept:
+  invoke parse(job, width, size, status) else refuse
   accept_header(..) ?
   return 0
   refuse:
@@ -63,10 +62,8 @@ private fn release_output(take out:Staged)
 private fn finish(take out:Staged) ! out, rc:word
   let h
   unpack(out, h)
-  invoke rewrite(h, rc) -> props, retained
-  props:
-  invoke properties(h, rc) -> done, retained
-  done:
+  invoke rewrite(h, rc) else retained
+  invoke properties(h, rc) else retained
   return
   retained:
   pack(out, h)
@@ -74,8 +71,7 @@ private fn finish(take out:Staged) ! out, rc:word
 
 fn hevc_annexb_filter(job parsed) -> status
   let input:Detached, out:Staged
-  invoke receive(job, status) -> owner, refused
-  owner:
+  invoke receive(job, status) else refused
   h = job
   pack(input, h)
   if parsed == 0
@@ -83,8 +79,7 @@ fn hevc_annexb_filter(job parsed) -> status
     return 0
   h = job
   pack(out, h)
-  finish(out, status) -> publish, failed
-  publish:
+  finish(out, status) else failed
   invoke release_input(input) ?
   return 0
   failed:

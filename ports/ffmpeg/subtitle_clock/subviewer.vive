@@ -194,8 +194,7 @@ fn subviewer_header(job invalid nomem) -> result
     invoke begin(job, 1000) ?
     handle = job
     pack(buffer, handle)
-    lines(..) -> complete, failed
-    complete:
+    lines(..) else failed
     code = status
     invoke close(buffer) ?
   return code

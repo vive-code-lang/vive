@@ -55,8 +55,7 @@ private fn copy_packets(edit input, edit writer:RemuxWriter, video audio video_o
   static for field in [video_next, audio_next, video_last, audio_last]
     field = 0x8000000000000000
   read:
-  remux_read(..) -> packet, stopped
-  packet:
+  remux_read(..) else stopped
   if index != video
     guard audio != 0xffffffffffffffff else skip
     guard index == audio -> audio_packet, skip
@@ -112,8 +111,7 @@ fn remux(audio_mode copyinkf) -> packets
   select_streams(input, audio_mode, ..) else close_input
   configure(..) else close_input
   remux_header(..) else close_config
-  copy_packets(.., n) -> copied, interrupted
-  copied:
+  copy_packets(.., n) else interrupted
   success = 1
   goto trailer
   interrupted:

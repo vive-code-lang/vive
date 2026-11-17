@@ -38,8 +38,7 @@ fn wv_prepare_joint(job left right samples invalid nomem) -> code
   status = wv_fit_work_plane(right, bytes, invalid, nomem)?
   guard status == 0 else failure
   drop(status)
-  invoke transform(job, samples) -> ok, refused
-  ok:
+  invoke transform(job, samples) else refused
   return 0
   failure:
   return status

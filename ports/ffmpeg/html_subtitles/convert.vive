@@ -66,8 +66,7 @@ private fn open_font(job, edit stack:mutbytes, depth, params:bytes, n max)
       goto advance
     if kind == 2
       at = n - off + 1
-      invoke color(job, params[off,at], count, rgb) -> set_color, advance
-      set_color:
+      invoke color(job, params[off,at], count, rgb) else advance
       at = dst + 132
       c = rgb | 0xff000000
       stack.u32le[at] = c
@@ -295,8 +294,7 @@ fn html_convert(job, edit tagbuf fonts:mutbytes, max)
   guard c != 13 else step
   if c == 10
     guard line != 1 else done
-    invoke available(job, used) -> spaces, write_break
-    spaces:
+    invoke available(job, used) else write_break
     trim_spaces(job, edit used)?
     drop(used)
     write_break:

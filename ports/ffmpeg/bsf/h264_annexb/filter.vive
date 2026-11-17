@@ -32,20 +32,17 @@ fn annexb_install(job) -> status
   let width split size rc, item:AnnexConfig
   raw = job
   pack(item, raw)
-  invoke parse_config(job, width, split, size, rc) -> parsed, broken
-  parsed:
+  invoke parse_config(job, width, split, size, rc) else broken
   guard rc < 0x8000000000000000 else abandon
   part = 0
   zero = 0
   drop(rc)
-  invoke config_set(job, part, zero, split, rc) -> sps_copied, broken
-  sps_copied:
+  invoke config_set(job, part, zero, split, rc) else broken
   guard rc < 0x8000000000000000 else abandon
   part = 1
   tail = size -% split
   drop(rc)
-  invoke config_set(job, part, split, tail, rc) -> pps_copied, broken
-  pps_copied:
+  invoke config_set(job, part, split, tail, rc) else broken
   guard rc < 0x8000000000000000 else abandon
   publish_config(..) ?
   return 0
@@ -88,12 +85,10 @@ private fn release_output(take out:AnnexOutput)
 private fn finish_output(take out:AnnexOutput) -> rc ! out rc
   let h wire
   unpack(out, h)
-  invoke render(h, wire) -> test_render, broken
-  test_render:
+  invoke render(h, wire) else broken
   guard wire < 0x8000000000000000 else retained
   drop(wire)
-  invoke copy_props(h, wire) -> test_props, broken
-  test_props:
+  invoke copy_props(h, wire) else broken
   guard wire < 0x8000000000000000 else retained
   return 0
   retained:
@@ -112,25 +107,21 @@ fn annexb_filter(job) -> status
   h = job
   pack(input, h)
   drop(rc)
-  invoke prepare(job, parsed, rc) -> prepared, broken
-  prepared:
+  invoke prepare(job, parsed, rc) else broken
   guard rc < 0x8000000000000000 else discard
   if parsed == 0
     invoke move_input(input) ?
     return 0
   drop(rc)
-  invoke measure(job, size, rc) -> planned, broken
-  planned:
+  invoke measure(job, size, rc) else broken
   guard rc < 0x8000000000000000 else discard
   drop(rc)
-  invoke allocate(job, size, rc) -> allocated, broken
-  allocated:
+  invoke allocate(job, size, rc) else broken
   guard rc < 0x8000000000000000 else discard
   h = job
   pack(out, h)
   drop(rc)
-  finish_output(..) -> publish, release
-  publish:
+  finish_output(..) else release
   invoke release_input(input) ?
   return 0
   release:

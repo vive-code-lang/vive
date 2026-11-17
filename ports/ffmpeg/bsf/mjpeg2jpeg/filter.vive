@@ -27,21 +27,17 @@ private fn discard(take item:JfifOutput)
 
 fn jfif_filter(job) -> status
   let input:JfifInput, output:JfifOutput, raw skip size reason
-  invoke fetch(job, raw, status) -> received, done
-  received:
+  invoke fetch(job, raw, status) else done
   pack(input, raw)
-  invoke shape(job, skip, size, reason) -> valid, invalid
-  valid:
+  invoke shape(job, skip, size, reason) else invalid
   if reason != 0
     invoke log_invalid(job, reason) -> invalid, invalid
     invalid:
     status = 0 -% 1094995529
     invoke unref_output(job) -> release, release
-  invoke reserve(job, size, raw, status) -> reserved, release
-  reserved:
+  invoke reserve(job, size, raw, status) else release
   pack(output, raw)
-  invoke write(job, skip) -> copy, inconsistent
-  copy:
+  invoke write(job, skip) else inconsistent
   invoke copy_props(job, status) -> publish, failed
   inconsistent:
   status = 0 -% 1094995529

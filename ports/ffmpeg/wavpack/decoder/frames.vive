@@ -36,8 +36,7 @@ private fn release_frame(take item:WavPackFrame)
 private fn publish_frame(take item:WavPackFrame)
   let h
   unpack(item, h)
-  invoke got(h) -> sent, failed
-  sent:
+  invoke got(h) else failed
   return
   failed:
   invoke unref(h) either

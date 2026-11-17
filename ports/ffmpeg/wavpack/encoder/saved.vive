@@ -23,8 +23,7 @@ private fn discard_original(take plane:WvOriginalPlane)
 private fn fill_original(take plane:WvOriginalPlane, ctx channel bytes) -> plane
   let address capacity
   unpack(plane, ..)
-  invoke copy_original(ctx, channel, address, capacity, bytes) -> filled, fail
-  filled:
+  invoke copy_original(ctx, channel, address, capacity, bytes) else fail
   pack(plane, ..)
   return
   fail:
@@ -36,8 +35,7 @@ private fn fill_original(take plane:WvOriginalPlane, ctx channel bytes) -> plane
 private fn retain_original(take plane:WvOriginalPlane, ctx channel)
   let address capacity
   unpack(plane, ..)
-  invoke keep_original(ctx, channel, address, capacity) -> retained, fail
-  retained:
+  invoke keep_original(ctx, channel, address, capacity) else fail
   return
   fail:
   pack(plane, ..)

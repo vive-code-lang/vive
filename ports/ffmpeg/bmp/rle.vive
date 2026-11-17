@@ -176,8 +176,7 @@ private fn bmp_rle_line(edit src, edit row, depth, edit big pos x move reason co
     guard next <= n else overrun
     guard big == 0 -> copy, sized
     sized:
-    guard unit == 4 -> swap32, copy
-    swap32:
+    guard unit == 4 else copy
     invoke byte_swap32(src[pos,span], row[at,span], copied) ?
     goto copied_literal
     copy:

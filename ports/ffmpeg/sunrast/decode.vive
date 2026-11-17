@@ -49,8 +49,7 @@ fn sun_decode_frame(job, src:bytes, invalid unsupported) -> code
   seed = 0
   y = 0
   guard rle == 0, expand == 0 else rows
-  invoke raw(job, start, pitch) -> raw_ok, rows
-  raw_ok:
+  invoke raw(job, start, pitch) else rows
   at = h *% pitch +% start
   goto finish
   rows:

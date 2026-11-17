@@ -58,8 +58,7 @@ fn hevc_annexb_config(src, job) -> width total status
       guard size <= room
       room = 0xffffffffffffffff - used
       guard (size + 68) <= room
-      invoke grow_header(job, pos, size, used, rc) -> append, failed
-      append:
+      invoke grow_header(job, pos, size, used, rc) else failed
       pos += size
       used += size
       used += 4
@@ -97,8 +96,7 @@ private fn hevc_irap_ps(src, width) -> seen
     hevc_span(src, pos, width, edit body, edit size, edit kind)?
     irap(kind) -> found, check_ps
     check_ps:
-    ps(kind) -> note, next
-    note:
+    ps(kind) else next
     prior = 1
     next:
     pos = body + size
@@ -128,8 +126,7 @@ fn hevc_annexb_packet(src, width extra_size job) -> status
     injected = 1
     grow:
     guard (size + 4 + extra) <= 0x7fffffff
-    invoke grow_packet(job, body, size, extra, rc) -> next, failed
-    next:
+    invoke grow_packet(job, body, size, extra, rc) else failed
     pos = body + size
   return 0
   failed:

@@ -28,21 +28,15 @@ private fn release_output(take item:JpegOutput)
 
 fn mjpega_filter(job) -> status
   let input:JpegInput, output:JpegOutput, raw length size action quant huff frame scan data
-  invoke receive(job, raw, length, status) -> received, reported
-  received:
+  invoke receive(job, raw, length, status) else reported
   pack(input, raw)
-  mjpega_size(length, size) -> sized, input_only
-  sized:
-  invoke allocate(job, size, raw) -> reserved, input_only
-  reserved:
+  mjpega_size(length, size) else input_only
+  invoke allocate(job, size, raw) else input_only
   pack(output, raw)
-  invoke properties(job) -> inspect, discard
-  inspect:
-  invoke plan(job, action, quant, huff, frame, scan, data) -> select, discard
-  select:
+  invoke properties(job) else discard
+  invoke plan(job, action, quant, huff, frame, scan, data) else discard
   if action == 1
-    invoke render(job, quant, huff, frame, scan, data) -> publish, discard
-    publish:
+    invoke render(job, quant, huff, frame, scan, data) else discard
     unpack(output, raw)
     drop(raw)
     release_input(input) -> success, success

@@ -32,8 +32,7 @@ private fn discard(take item)
 private fn copy_properties(edit item, edit job) ! status:word
   let raw
   unpack(item, raw)
-  invoke properties(job, raw, status) -> acquired, refused
-  acquired:
+  invoke properties(job, raw, status) else refused
   pack(item, raw)
   return
   refused:
@@ -52,11 +51,9 @@ private fn commit(take item)
 # A newly allocated chunk must either acquire its packet properties or be unreferenced.
 private fn begin_chunk(job size) -> status
   let raw rc, item
-  invoke allocate(job, size, raw, rc) -> owner, report
-  owner:
+  invoke allocate(job, size, raw, rc) else report
   pack(item, raw)
-  copy_properties(.., rc) -> accept, abandon
-  accept:
+  copy_properties(.., rc) else abandon
   invoke commit(item) ?
   return 0
   abandon:
@@ -99,8 +96,7 @@ fn rechunk_filter(job samples width pad silence_class eof) -> status
   guard (staged +% count) == target -> send_staged, fetch_input
 
   split:
-  invoke reference(job, target, rc) -> drain_split, failed
-  drain_split:
+  invoke reference(job, target, rc) else failed
   invoke drain(job, target, samples) ?
   goto emit
   whole:

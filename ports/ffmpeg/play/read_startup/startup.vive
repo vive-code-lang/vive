@@ -61,15 +61,12 @@ fn play_read_presentation(frame)
   let address value, owner:PendingTitle
   invoke have_title(frame) -> seek, lookup
   lookup:
-  invoke find_title(frame) -> format, seek
-  format:
-  invoke format_title(frame, address) -> own, seek
-  own:
+  invoke find_title(frame) else seek
+  invoke format_title(frame, address) else seek
   pack(owner, address)
   install(owner) -> seek, seek
   seek:
-  invoke seek_target(frame, value) -> apply, classify
-  apply:
+  invoke seek_target(frame, value) else classify
   invoke seek_input(frame, value) -> classify, failed
   failed:
   invoke warn(frame, value) -> classify, classify
@@ -84,7 +81,6 @@ fn play_read_presentation(frame)
   live = 0
   publish:
   invoke set_realtime(frame, live) either
-  invoke show_status(frame) -> dump, done
-  dump:
+  invoke show_status(frame) else done
   invoke dump_format(frame) -> done, done
   done:

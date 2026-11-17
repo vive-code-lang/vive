@@ -38,8 +38,7 @@ fn ogg_flac_select(edit page:bytes, serial flags ordinal wanted selected) -> tak
   pick = selected
   if selected != 0xffffffffffffffff
     guard selected == serial -> select, output
-  guard (flags & 2) == 2 -> first, output
-  first:
+  guard (flags & 2) == 2 else output
   n = page[26]
   guard n == 0 -> output, packet
   packet:
@@ -48,19 +47,14 @@ fn ogg_flac_select(edit page:bytes, serial flags ordinal wanted selected) -> tak
   last = 0
   stamp = 0
   invoke ogg_piece(page, index, start, last, stamp, next, len, done, gp) ?
-  guard done == 1 -> size, output
-  size:
-  guard 5 <= len -> signature, output
-  signature:
+  guard done == 1 else output
+  guard 5 <= len else output
   magic = page.u32be[start]
-  guard magic == 0x7f464c41 -> tail, output
-  tail:
+  guard magic == 0x7f464c41 else output
   magic = page[start + 4]
-  guard magic == 0x43 -> match, output
-  match:
+  guard magic == 0x43 else output
   count = ordinal + 1
-  guard ordinal == wanted -> choose, output
-  choose:
+  guard ordinal == wanted else output
   pick = serial
   select:
   choice = 1

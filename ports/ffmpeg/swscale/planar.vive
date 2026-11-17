@@ -67,8 +67,7 @@ fn sws_planar_rgb(edit y u v:bytes, edit dst:mutbytes, edit sub layout matrix ra
   invoke sws_plane_extent(n, vs, cw, ch, v0, ve) ?
   n = dst.len
   sws_plane_extent(n, ds, .., d0, de) ?
-  guard sub == 2 -> full, select
-  full:
+  guard sub == 2 else select
   kind = 2
   goto direct
   select:

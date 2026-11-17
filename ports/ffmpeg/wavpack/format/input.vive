@@ -82,8 +82,7 @@ private fn drop_packet(take item)
 private fn return_partial(take item)
   let h
   unpack(item, h)
-  invoke back(h) -> sent, refused
-  sent:
+  invoke back(h) else refused
   return
   refused:
   invoke release(h) either
@@ -92,8 +91,7 @@ private fn return_partial(take item)
 private fn save_first(take item, end firstdata kind)
   let h
   unpack(item, h)
-  invoke park(h, end, firstdata, kind) -> sent, refused
-  sent:
+  invoke park(h, end, firstdata, kind) else refused
   return
   refused:
   invoke release(h) either
@@ -106,8 +104,7 @@ private fn put_packet(take item, pos pts samples)
   if samples > 0x7fffffff
     invoke diagnostic(h, 2, samples) else refused
     duration = 0
-  invoke publish(h, pos, pts, duration, 0) -> sent, refused
-  sent:
+  invoke publish(h, pos, pts, duration, 0) else refused
   return
   refused:
   invoke release(h) either

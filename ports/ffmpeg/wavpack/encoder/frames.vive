@@ -66,8 +66,7 @@ private fn append_block(edit packet, flags external) -> code
   let job capacity bytes status
   unpack(packet, job, capacity, used)
   left = capacity - used
-  invoke encode_block(job, flags, used, left, bytes, status) -> result, fail
-  result:
+  invoke encode_block(job, flags, used, left, bytes, status) else fail
   if status == 0
     guard bytes <= left else fail
     used += bytes
@@ -85,8 +84,7 @@ private fn discard_packet(take packet)
 private fn finish_packet(take packet, index) -> code
   let job capacity used
   unpack(packet, job, capacity, used)
-  invoke publish(job, used, index) -> done, fail
-  done:
+  invoke publish(job, used, index) else fail
   return 0
   fail:
   pack(packet, job, capacity, used)
@@ -138,8 +136,7 @@ fn wv_encoder_frame(job channels samples fmt depth hz, edit index, padding inval
       channel = next
       drop next, flags
     index = index + samples & 0xffffffff
-    finish_packet(..) -> published, host_error
-    published:
+    finish_packet(..) else host_error
     return code
     malformed:
     failure = external

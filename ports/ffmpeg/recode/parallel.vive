@@ -257,8 +257,7 @@ private fn par_consume(take rx, edit e, edit w:EncodeWriter, edit slot:PacketShe
     invoke enc_write_audio(audio, w, slot) else cancelled
     goto next
   if why != 0
-    guard why == 2 -> upstream_error, cancelled
-    upstream_error:
+    guard why == 2 else cancelled
     issue = 0
     goto refused
     cancelled:
@@ -317,8 +316,7 @@ private fn par_encode_output(take rx, take e) -> frames packets
   let setup:EncodeSetup, w:EncodeWriter, ended:EncodeEnded
   invoke enc_output(setup) else abort_encoder
   invoke enc_header(e, setup, w) else abort_setup
-  par_encode_slots(.., n, m) -> encoded, interrupted
-  encoded:
+  par_encode_slots(.., n, m) else interrupted
   success = 1
   goto trailer
   interrupted:

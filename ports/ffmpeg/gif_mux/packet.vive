@@ -21,8 +21,7 @@ fn gif_delay_position(src:bytes, at) -> offset
   tag = src[pos]
   pos += 1
   if tag != 0xf9
-    gif_subblocks_end(src, pos, after) -> resumed, missing
-    resumed:
+    gif_subblocks_end(src, pos, after) else missing
     pos = after
     drop(after)
     goto extension
@@ -46,8 +45,7 @@ fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
     tag = src[pos]
     tail = tag == 0x3b
   guard first != 0 else scan
-  le(GifScreen.extent, n) -> table, invalid
-  table:
+  le(GifScreen.extent, n) else invalid
   bytes.read(flags, src, GifScreen.packed) ?
   invoke gif_color_table_bytes(flags, extra) ?
   add(start, GifScreen.extent, extra)
@@ -59,15 +57,12 @@ fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
   pos = start + 2
   guard pos < n else invalid
   tag = src[pos]
-  eq(tag, GifAppId.extent) -> identify, scan
-  identify:
+  eq(tag, GifAppId.extent) else scan
   pos += 1
   left = n - pos
-  le(GifAppId.extent, left) -> app_name, invalid
-  app_name:
+  le(GifAppId.extent, left) else invalid
   set(left, GifAppId.extent)
-  gif_loop_application_id(src[pos,left]) -> repeat_block, scan
-  repeat_block:
+  gif_loop_application_id(src[pos,left]) else scan
   left = n - start
   guard 19 <= left else invalid
   pos = start + 14

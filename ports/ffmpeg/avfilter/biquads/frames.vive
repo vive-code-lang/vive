@@ -46,8 +46,7 @@ fn biquad_frame(link input eof) -> status
   invoke forward(link, original, status) ?
   return
   allocate:
-  invoke output_new(link, input, block, out, why) -> allocated, layout_failed
-  allocated:
+  invoke output_new(link, input, block, out, why) else layout_failed
   raw = out
   pack(replacement, raw)
   invoke channels(link, input, out, eof, empty) else abort_both
@@ -91,8 +90,7 @@ fn biquad_activate(link block not_ready) -> why
   if code != 0
     invoke stop_input(link, code) ?
     return 0
-  invoke take_input(link, block, raw, result) -> consumed, failed
-  consumed:
+  invoke take_input(link, block, raw, result) else failed
   if raw != 0
     pack(frame, raw)
     flag = 0
@@ -105,13 +103,11 @@ fn biquad_activate(link block not_ready) -> why
   return 0
   acknowledge:
   drop raw, code
-  invoke input_status(link, code, pts) -> at_end, wanted
-  at_end:
+  invoke input_status(link, code, pts) else wanted
   if block == 0
     result = 0
     goto finish
-  invoke drain_input(link, block, raw, result) -> flush, failed
-  flush:
+  invoke drain_input(link, block, raw, result) else failed
   pack(frame, raw)
   flag = 1
   run_frame(.., flag, result) ?
@@ -119,8 +115,7 @@ fn biquad_activate(link block not_ready) -> why
   invoke publish_status(link, code, pts) ?
   return result
   wanted:
-  invoke output_wanted(link) -> request, stall
-  request:
+  invoke output_wanted(link) else stall
   invoke request_input(link) ?
   return 0
   stall:

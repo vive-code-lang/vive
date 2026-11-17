@@ -30,14 +30,12 @@ private foreign trusted nounwind proc delay c vive_ffplay_pause_delay in frame:w
 fn play_read_pause(frame current previous) -> defer
   guard current != previous else wait_policy
   invoke remember(frame) either
-  invoke paused(frame) -> stop, resume
-  stop:
+  invoke paused(frame) else resume
   invoke pause(frame) -> wait_policy, wait_policy
   resume:
   invoke play(frame) -> wait_policy, wait_policy
   wait_policy:
-  invoke can_wait(frame) -> demuxer, read
-  demuxer:
+  invoke can_wait(frame) else read
   invoke rtsp(frame) -> sleep, url
   url:
   invoke mmsh(frame) -> sleep, read

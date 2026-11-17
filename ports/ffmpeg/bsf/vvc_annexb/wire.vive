@@ -14,8 +14,7 @@ fn vvc_annexb_existing(src) -> pass
 
 # FFmpeg's bytestream2 integer reads return zero and consume a short tail.
 private fn octet(src, edit pos value)
-  bytes.load(value, src, pos) -> have, short
-  have:
+  bytes.load(value, src, pos) else short
   pos +%= 1
   return
   short:
@@ -23,8 +22,7 @@ private fn octet(src, edit pos value)
   value = 0
 
 private fn u16(src, edit pos value)
-  bytes.read(value, src, pos, u16be) -> have, short
-  have:
+  bytes.read(value, src, pos, u16be) else short
   pos +%= 2
   return
   short:
@@ -107,8 +105,7 @@ fn vvc_annexb_config(src, job) -> width total status
       guard size <= room
       room = 0xffffffffffffffff -% used
       guard (size +% 68) <= room
-      invoke grow_header(job, pos, size, used, rc) -> append, failed
-      append:
+      invoke grow_header(job, pos, size, used, rc) else failed
       pos +%= size
       used = used +% size +% 4
       count -%= 1
@@ -159,8 +156,7 @@ fn vvc_annexb_packet(src, width extra_size job) -> status
     inject = 0
     grow:
     guard (size + 4 + extra) <= 0x7fffffff
-    invoke grow_packet(job, body, size, extra, rc) -> next, failed
-    next:
+    invoke grow_packet(job, body, size, extra, rc) else failed
     pos = body + size
   return 0
   failed:

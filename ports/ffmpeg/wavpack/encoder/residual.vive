@@ -77,8 +77,7 @@ private fn wv_flush_words(edit dst, edit writer, edit state)
   mask = 1 <<% ones
   mask -%= 1
   prefix = data | mask
-  bits_le_append(.., prefix) -> accepted, slow
-  accepted:
+  bits_le_append(.., prefix) else slow
   static for index in [8, 16]
     state.u32le[index] = 0
   guard count != 0 else done

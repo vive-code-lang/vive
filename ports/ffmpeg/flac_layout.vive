@@ -112,8 +112,7 @@ private fn flac_comment_layout(src, edit pos, stop channels, edit mask)
   next:
   guard count != 0 else done
   item = flac_string(src, edit pos, stop)?
-  flac_mask_comment(src, item, pos, channels, candidate) -> recognized, skip
-  recognized:
+  flac_mask_comment(src, item, pos, channels, candidate) else skip
   # FFmpeg joins duplicate comment values with a semicolon; its integer
   # parser therefore sees only the first nonempty mask value.
   guard candidate != 0 else done

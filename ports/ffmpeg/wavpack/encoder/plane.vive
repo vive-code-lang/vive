@@ -22,8 +22,7 @@ fn wv_fit_work_plane(slot bytes invalid nomem) -> code
     pack(plane, ..)
     unpack(plane, p, n)
     guard bytes <= n else short
-    invoke install(slot, p, n) -> kept, short
-    kept:
+    invoke install(slot, p, n) else short
     return 0
     short:
     pack(plane, p, n)

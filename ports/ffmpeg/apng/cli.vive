@@ -119,8 +119,7 @@ fn apng_schedule(pts duration next, edit fn, fd mode) -> count previous start
     delta = end - base
     scale = delta * 10
     threshold = unit * 6
-    guard threshold < scale -> clipped, done
-    clipped:
+    guard threshold < scale else done
     guard p < base -> done, stamp
   if end <= base
     delta = base - end
@@ -136,8 +135,7 @@ fn apng_schedule(pts duration next, edit fn, fd mode) -> count previous start
   scale = scale + unit
   shl(threshold, unit, 1)
   frames = scale / threshold
-  guard base < p -> prior_lead, done
-  prior_lead:
+  guard base < p else done
   delta = p - base
   scale = delta * 10
   threshold = unit * 11

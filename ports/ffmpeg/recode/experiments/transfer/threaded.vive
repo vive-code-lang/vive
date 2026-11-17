@@ -14,8 +14,7 @@ fn producer(mode) -> sent
   invoke send_t(tx, second, wait) -> unexpected, full
   full:
   wait = 1
-  invoke send_t(tx, second, wait) -> both, cancelled
-  both:
+  invoke send_t(tx, second, wait) else cancelled
   n = 2
   goto finish
   cancelled:
