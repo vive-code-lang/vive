@@ -51,14 +51,14 @@ private fn definition_delta previous members edit output -> delta
 private fn finish_definition previous members edit output, after_delta edit work identity -> written
   let count next
   if previous.len != 0
-    after_head = previous_head_at(edit output, after_delta, previous, edit work)?
+    after_head = previous_head_at(.., after_delta, previous, edit work)?
     goto links
   after_head = after_delta
   links:
   if members.len == 0
     size = after_head
     goto identify
-  count, index_at = field_cid_order(members, edit work)?
+  count, index_at = field_cid_order(members, ..)?
   invoke cbor_links_at output after_head count size ?
   i = 0
   while i < count
@@ -76,7 +76,7 @@ private fn finish_definition previous members edit output, after_delta edit work
 fn collection_definition has_name, name:bytes priority, previous fields:bytes edit output work identity -> written
   let item after_priority
   guard has_name <= 1
-  delta = definition_delta(previous, fields, edit output)?
+  delta = definition_delta(previous, fields, ..)?
   variant = collection_token(output, delta, 0, 22)?
   properties = has_name + 1
   invoke cbor_head_at output variant 5 properties item ?
@@ -87,12 +87,12 @@ fn collection_definition has_name, name:bytes priority, previous fields:bytes ed
   priority_at = item
   priority_key:
   invoke cbor_priority_at output priority_at priority after_priority ?
-  written = finish_definition(previous, fields, edit output, after_priority, edit work, edit identity)?
+  written = finish_definition(previous, fields, edit output, after_priority, ..)?
 
 # A circular schema group is identified by its collection-version CIDs.
 fn collection_set priority previous members edit output work identity -> written
   let after_priority
-  delta = definition_delta(previous, members, edit output)?
+  delta = definition_delta(..)?
   priority_at = collection_token(output, delta, 27, 43)?
   invoke cbor_priority_at output priority_at priority after_priority ?
-  written = finish_definition(previous, members, edit output, after_priority, edit work, edit identity)?
+  written = finish_definition(.., after_priority, edit work, edit identity)?

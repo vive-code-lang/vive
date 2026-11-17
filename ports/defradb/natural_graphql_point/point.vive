@@ -42,7 +42,7 @@ fn point_field layout name:bytes -> selection
   count = layout[0]
   slot = 0
   again:
-  tag, start, width = natural_mapping_field(layout, slot)?
+  tag, start, width = natural_mapping_field(..)?
   byte_equal layout[start,width] name same?
   if same != 1
     drop tag, start, width, same
@@ -71,15 +71,15 @@ fn point_value layout collection doc row:bytes selection edit out:mutbytes at ->
   if count == 1
     guard b_width == 0
   if selection != 0
-    if selection == 4 return json_boolean(deleted, out, at)?
+    if selection == 4 return json_boolean(deleted, ..)?
     guard selection == 5 else scalar
     guard 0 < collection.len
-    return json_string(collection, edit out, at)?
-  return json_string(doc, edit out, at)?
+    return json_string(collection, ..)?
+  return json_string(doc, ..)?
   scalar:
   guard selection <= count
   slot = selection - 1
-  declared, name, name_width = natural_mapping_field(layout, slot)?
+  declared, name, name_width = natural_mapping_field(..)?
   select.eq start slot 0 10 b
   select.eq width slot 0 a_width b_width
   json_scalar_present(row[start,width], present)?

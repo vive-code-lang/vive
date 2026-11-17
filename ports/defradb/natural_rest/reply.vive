@@ -46,7 +46,7 @@ private fn reply_text first stop out at -> next
 
 private fn id_entity first stop tail tail_end, id:bytes edit out -> written
   guard id.len == 40
-  at = reply_text(first, stop, out, 0)?
+  at = reply_text(.., 0)?
   byte_copy id out[at,40] copied?
   end = at + copied
   written = reply_text(tail, tail_end, out, end)?
@@ -135,7 +135,7 @@ fn rest_mutation_reply method, binding command ack doc:bytes edit work out:mutby
       return
     if reason != 8
       guard reason == 20 else internal
-    status, written = duplicate_entity(reason, binding, command, edit work, edit out)?
+    status, written = duplicate_entity(..)?
     return
   if method != 3
     guard method == 4

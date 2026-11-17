@@ -43,7 +43,7 @@ private fn generation_image first:bytes a, second:bytes b, parent:bytes h edit i
   size = at + p
 
 private fn generation_pack first:bytes a, second:bytes b, parent:bytes h edit image -> value:PackedBytes
-  n = generation_image(first, a, second, b, parent, h, edit image)?
+  n = generation_image(..)?
   packed_from image 0 n value?
 
 namespace natural

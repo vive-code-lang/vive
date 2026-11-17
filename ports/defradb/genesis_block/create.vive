@@ -13,7 +13,7 @@ private fn field_block version name:bytes kind number, text:bytes edit data body
     invoke cbor_int_at data 0 number value_size ?
     counter_delta_block 1 name version data[0,value_size] 0 1 body body_size?
     goto hash
-  value_size = scalar_value(kind, number, text, edit data)?
+  value_size = scalar_value(..)?
   genesis_lww name version data[0,value_size] 1 body body_size?
   hash:
   document_block_cid body[0,body_size] .. ?

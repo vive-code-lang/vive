@@ -66,7 +66,7 @@ private fn write_matches edit collection edit cursor:TypedScan project inclusive
   next_row:
   if try typed_scan_next_visible(..)
     if found
-      next = append_match(edit collection, edit handle, project, inclusive, edit out, at)?
+      next = append_match(edit collection, edit handle, project, ..)?
       at = next
       drop next, handle, found
       count += 1
@@ -141,4 +141,4 @@ fn apply_query_with_schema edit collection, layout edit body:bytes start edit ou
 
 fn apply_query edit collection edit body:bytes start edit out -> code size
   open = 0
-  code, size = apply_query_with_schema(edit collection, open, edit body, start, edit out)?
+  code, size = apply_query_with_schema(edit collection, open, ..)?

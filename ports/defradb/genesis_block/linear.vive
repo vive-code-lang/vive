@@ -23,8 +23,8 @@ fn updated_links version old_parent:bytes document_priority count, name_a frame_
   guard document_priority < 0xffffffffffffffff
   next = document_priority +% 1
   composite_delta_block 3 version next 1 parent delta_end?
-  links = previous_head_at(edit parent, delta_end, old_parent, edit scratch)?
-  written = composite_links(edit parent, links, count, name_a, frame_a, name_b, frame_b, edit scratch)?
+  links = previous_head_at(edit parent, delta_end, old_parent, ..)?
+  written = composite_links(edit parent, links, .., edit scratch)?
 
 # Finish a linear update by hashing the field and linking it in the next composite.
 fn update_composite version name field old_parent:bytes document_priority edit parent work:mutbytes -> written

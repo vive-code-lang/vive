@@ -18,7 +18,7 @@ private fn submit_receipt edit registry:TypedRegistry edit receipts:slots<Packed
   packed_eq_bytes previous batch equal else unreadable
   drop(previous)
   if equal == 1
-    size = receipt_ack(out, key)?
+    size = receipt_ack(..)?
     effective = 0
     return
   reason = 18
@@ -41,7 +41,7 @@ private fn submit_receipt edit registry:TypedRegistry edit receipts:slots<Packed
         if reason == 0
           slots.put receipts key copy else impossible
           drop(size)
-          size = receipt_ack(out, key)?
+          size = receipt_ack(..)?
           effective = 15
           return
         drop(copy)
@@ -61,7 +61,7 @@ private fn submit_receipt edit registry:TypedRegistry edit receipts:slots<Packed
   unsupported:
   reason = 6
   refuse:
-  size = receipt_status(out, reason)?
+  size = receipt_status(..)?
   effective = 0
   return
   broken:
@@ -78,7 +78,7 @@ fn apply_client edit registry:TypedRegistry edit receipts:slots<PackedBytes> edi
   bytes.load op body 1 else ordinary
   guard !(op in [15, 16]) else named
   ordinary:
-  size, effective = apply_registry(edit registry, edit body, edit scratch, edit out)?
+  size, effective = apply_registry(..)?
   return
   named:
   n = body.len
@@ -103,5 +103,5 @@ fn apply_client edit registry:TypedRegistry edit receipts:slots<PackedBytes> edi
   outside:
   reason = 17
   refuse:
-  size = receipt_status(out, reason)?
+  size = receipt_status(..)?
   effective = 0

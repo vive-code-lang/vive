@@ -68,7 +68,7 @@ fn mapping_field layout slot -> tag start width
 
 private fn mapping_item layout slot -> at width
   let tag pos len
-  tag, pos, len = mapping_field(layout, slot)?
+  tag, pos, len = mapping_field(..)?
   guard 1 <= tag, tag <= 3
   invoke name(layout[pos,len]) ?
   return pos, len

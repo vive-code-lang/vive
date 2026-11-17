@@ -33,7 +33,7 @@ private fn bind mode edit store:slots<NaturalCollection> edit layout edit out ->
     pack entry ..
     slots.put store 0 entry else impossible
     base = status(out, 0)?
-    return canonical_ack(mode, out, base, ordinal)?
+    return canonical_ack(..)?
   drop histories, rows, mapping
   goto finish
   failed:
@@ -54,7 +54,7 @@ private fn bind mode edit store:slots<NaturalCollection> edit layout edit out ->
   unavailable:
   code = 3
   finish:
-  return status(out, code)?
+  return status(..)?
   impossible:
   fault()
 
@@ -123,7 +123,7 @@ private fn insert mode edit rows edit histories edit layout body edit temp comma
     write_row .. command[0,end] temp 18 work[1423,40] body[0,0] image transfer work[0,136] reason ordinal else discard
     if reason == 0
       slots.put histories vacant origin else impossible
-      return canonical_ack(mode, out, 101, ordinal)?
+      return canonical_ack(.., 101, ordinal)?
     drop(origin)
     goto refused
     discard:
@@ -187,7 +187,7 @@ private fn mutate mode edit rows edit histories edit layout, op edit handle, slo
     invoke natural_history_advance resident next else invalid_history
     slots.put histories handle resident else occupied_history
     base = status(out, 0)?
-    return canonical_ack(mode, out, base, ordinal)?
+    return canonical_ack(..)?
   drop(next)
   goto refused
   failed:
@@ -332,7 +332,7 @@ private fn point mode edit rows edit histories edit layout, op edit body edit te
       out[2] = deleted
     return width +% prefix
     mutate:
-    return mutate(mode, edit rows, edit histories, edit layout, op, edit handle, slot, edit body, edit temp, edit command, edit work, edit old, edit image, edit transfer, edit out)?
+    return mutate(..)?
   source = &histories
   preimage source handle layout slot .. else invalid_origin
   drop(source)

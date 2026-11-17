@@ -60,13 +60,13 @@ private fn index_shape fields conditions:bytes unique -> score wide
   overflow = value = 0
   guard size != 0 else done
   name = fields.u64le[0]
-  eligible = first_field_eligible(conditions, name)?
+  eligible = first_field_eligible(.., name)?
   guard eligible != 0 else done
   position = at = 0
   loop:
   guard at < size else unique_bonus
   name = fields.u64le[at]
-  match_result, bonus_result = field_bonus(conditions, name)?
+  match_result, bonus_result = field_bonus(.., name)?
   covered = match_result
   drop(match_result)
   bonus = bonus_result

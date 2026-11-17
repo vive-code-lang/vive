@@ -15,7 +15,7 @@ namespace pn
 
 private fn part row:bytes slot -> cid body width
   let c at n
-  c, at, n = block_slot(row, slot)?
+  c, at, n = block_slot(..)?
   select.eq cap slot 2 384 320
   pad = at + n
   rest = cap - n
@@ -97,7 +97,7 @@ places past:bytes
 fn store_pn_state past count, doc:bytes edit out:mutbytes -> position
   let first last
   guard out.len == 357
-  first, last = store_find_record(past, count, 2, 0, doc)?
+  first, last = store_find_record(.., 2, 0, doc)?
   if first != count
     seed = first * 1476
     latest = last * 1476

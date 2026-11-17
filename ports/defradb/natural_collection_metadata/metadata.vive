@@ -34,7 +34,7 @@ private fn field_id records ordinal edit out, at -> next
 private fn field layout records ordinal edit out, at -> next
   let name_at name_len tag
   literal 4 .. pos ?
-  after = field_id(records, ordinal, edit out, pos)?
+  after = field_id(.., pos)?
   drop(pos)
   literal 5 out after pos?
   drop(after)
@@ -69,14 +69,14 @@ private fn users layout records edit out, at -> next
     field .. 1 out pos next ?
     return
   first, second = user_order(layout)?
-  after = field(layout, records, first, edit out, pos)?
+  after = field(.., first, edit out, pos)?
   out[after] = 44
   pos = after + 1
-  next = field(layout, records, second, edit out, pos)?
+  next = field(.., second, edit out, pos)?
 
 private fn collection name layout records:bytes edit out -> written
   literal 0 out 0 pos?
-  after = copy(name, edit out, pos)?
+  after = copy(name, .., pos)?
   static for index in [1, 2]
     drop(pos)
     literal index out after pos?
@@ -87,7 +87,7 @@ private fn collection name layout records:bytes edit out -> written
   drop(after)
   field .. 0 out pos after ?
   drop(pos)
-  pos = users(layout, records, edit out, after)?
+  pos = users(.., after)?
   literal 10 out pos written?
 
 # has_name distinguishes a missing selector from the present empty name.

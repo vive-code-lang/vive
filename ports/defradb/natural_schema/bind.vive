@@ -26,7 +26,7 @@ private fn schema_field name:bytes crdt scalar edit records, at edit scratch ide
   space = cap - body
   scalar_field_definition .. 1 0 0 name[0,0] records[body,space] scratch identity size ?
   byte_copy identity[0,36] member copied?
-  next = schema_record(edit records, at, size, identity)?
+  next = schema_record(..)?
 
 # Parse one declaration, emit its field block and append the matching slot.
 private fn mapped_field sdl at edit bind:mutbytes binding_at edit records, record_at edit scratch identity member:mutbytes -> next bound stored
@@ -73,7 +73,7 @@ private fn bind_collection sdl edit bind records scratch identity member_cids:mu
   guard body <= cap
   space = cap - body
   collection_definition 1 sdl[collection_at,collection_width] 1 sdl[0,0] member_cids[0,member_at] records[body,space] scratch identity size?
-  packed_size = schema_record(edit records, record_at, size, identity)?
+  packed_size = schema_record(edit records, record_at, ..)?
   bind[3] = count
   byte_copy(identity[36,59], bind[4,59], copied)?
   layout_size = binding_at - 3

@@ -180,12 +180,12 @@ fn registry edit registry edit body edit scratch out -> size effective
   guard !(op in [9, 11]) else lifecycle
   if op == 12
     count = body[2]
-    code = cross_batch(edit registry, edit body, edit count, edit scratch)?
+    code = cross_batch(..)?
     goto reply
   guard op != 10 else scoped
   implicit:
   scope = 0
-  size, effective = to(edit registry, edit scope, edit body, edit scratch, edit out)?
+  size, effective = to(..)?
   return
   scoped:
   scope = body[2]
@@ -196,12 +196,12 @@ fn registry edit registry edit body edit scratch out -> size effective
   guard n == 3 else malformed
   scope = body[2]
   if op == 9
-    code = create_collection(edit registry, edit scope)?
+    code = create_collection(..)?
     goto reply
-  code = drop_collection(edit registry, edit scope)?
+  code = drop_collection(..)?
   goto reply
   malformed:
   code = 1
   reply:
-  size = status_reply(out, code)?
+  size = status_reply(..)?
   effective = op

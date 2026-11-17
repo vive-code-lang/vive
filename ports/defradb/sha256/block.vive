@@ -4,7 +4,7 @@ import rounds.vive
 namespace sha256
 
 fn compress(edit context:mutbytes)
-  compress_portable(edit context)?
+  compress_portable(..)?
 
 # The checked streaming loop performs its ordinary copy when this offer declines.
 fn try_blocks context:mutbytes input:bytes

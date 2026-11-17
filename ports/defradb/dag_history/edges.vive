@@ -20,7 +20,7 @@ namespace history
 
 private fn key input at -> token value_at
   let major size text
-  major, size, text = read_head(input, at)?
+  major, size, text = read_head(..)?
   guard major == 3
   value_pos = text + size
   entry, code = 0, 1
@@ -47,14 +47,14 @@ private fn key input at -> token value_at
 
 private fn major input at wanted
   let major arg next
-  major, arg, next = read_head(input, at)?
+  major, arg, next = read_head(..)?
   guard major == wanted
 
 # The existing typed caller owns schema and UTF-8 admission. This projection
 # needs the delta variant and its unsigned priority; data items stay opaque.
 private fn delta input at
   let major pos variant payload token value
-  major, count, pos = read_head(input, at)?
+  major, count, pos = read_head(..)?
   guard major == 5, count == 1
   variant, payload = key(input, pos)?
   guard 4 <= variant, variant <= 6
@@ -109,7 +109,7 @@ private fn groups input -> heads links
 signature history_frame_signature input at -> frame endpos
 private fn frame: history_frame_signature
   let length start
-  start, length = link_frame(input, at)?
+  start, length = link_frame(..)?
   guard length == 36
   guard input.u32be[start] == 0x01711220
   frame = start
@@ -119,7 +119,7 @@ namespace
 
 private fn named_history_frame: history_frame_signature
   let major token val start
-  major, count, pos = read_head(input, at)?
+  major, count, pos = read_head(..)?
   guard major == 5, count == 2
   found = 0
   while count
@@ -144,7 +144,7 @@ private fn history_array input at named, output:mutbytes writing cursor -> next
   let major frame after
   written = cursor
   guard at != 0 else done
-  major, count, pos = read_head(input, at)?
+  major, count, pos = read_head(..)?
   guard major == 4
   while count
     if named == 0

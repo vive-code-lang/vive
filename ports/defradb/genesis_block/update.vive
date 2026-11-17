@@ -14,7 +14,7 @@ fn updated_lww version name data old_field:bytes field_priority edit field scrat
   guard field_priority < 0xffffffffffffffff
   next = field_priority +% 1
   lww_delta_block 2 name .. next field end ?
-  written = previous_head_at(edit field, end, old_field, edit scratch)?
+  written = previous_head_at(edit field, end, old_field, ..)?
 
 # Append one changed LWW field and a composite linking only that new field.
 fn document_update version name:bytes kind number, text old_field:bytes field_priority, old_parent:bytes document_priority edit data field parent work:mutbytes -> field_size parent_size

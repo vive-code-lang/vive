@@ -36,7 +36,7 @@ private fn emit_field name:bytes declared, data:bytes edit out, at -> next
   let present copied
   json_scalar_present .. ?
   if !present return at
-  pos = delimiter(out, at)?
+  pos = delimiter(..)?
   out[pos] = 34
   key = pos + 1
   key_size = name.len
@@ -44,7 +44,7 @@ private fn emit_field name:bytes declared, data:bytes edit out, at -> next
   pos = key + copied
   out.u16be[pos] = 0x223a
   value = pos + 2
-  next = json_scalar_value(declared, data, edit out, value)?
+  next = json_scalar_value(.., value)?
 
 private fn first_slot layout count -> first
   let a aw b bw tag order
@@ -61,7 +61,7 @@ private fn fields layout count first upper row aw b bw edit out, at -> next
   let kind name n end
   i, slot, start = 0, first, at
   repeat
-    kind, name, n = natural_mapping_field(layout, slot)?
+    kind, name, n = natural_mapping_field(..)?
     if layout[name] < 95
       guard upper == 1 -> include, advance
     guard upper == 0 else advance
@@ -103,20 +103,20 @@ fn rest_document_with_visibility layout doc row:bytes show_deleted edit out -> s
   status = 404
   return
   document:
-  first = first_slot(layout, count)?
+  first = first_slot(..)?
   out[0] = 123
-  pos = fields(layout, count, first, 1, row, aw, b, bw, edit out, 1)?
+  pos = fields(layout, count, first, 1, .., 1)?
   key = delimiter(out, pos)?
   drop(pos)
   out.u64be[key] = 0x225f646f63494422
   start = key + 8
   write out[edit start] u8(58)
-  value = json_string(doc, edit out, start)?
-  pos = fields(layout, count, first, 0, row, aw, b, bw, edit out, value)?
+  value = json_string(doc, .., start)?
+  pos = fields(layout, count, first, 0, .., value)?
   out.u16be[pos] = 0x7d0a
   size = pos + 2
   status = 200
 
 # Preserve the original ordinary GET entry for static and direct Vive callers.
 fn rest_document layout doc row:bytes edit out -> status size
-  status, size = rest_document_with_visibility(layout, doc, row, 0, edit out)?
+  status, size = rest_document_with_visibility(.., 0, edit out)?

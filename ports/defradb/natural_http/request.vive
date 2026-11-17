@@ -257,7 +257,7 @@ private fn decode wire collection stock -> method id_at id_len body_at body_len 
   let op action id ids visible selector width body
   size = wire.len
   guard size <= 12288
-  head = head_end(wire)?
+  head = head_end(..)?
   guard head != 0 else pending
   lf = byte_find(wire, 0, 10)?
   cr = lf - 1
@@ -517,7 +517,7 @@ fn natural_http_dynamic_request wire -> method id_at id_len body_at body_len sho
   let op action id ids visible selector width name name_len body
   size = wire.len
   guard size <= 12288
-  head = http_head_end(wire)?
+  head = http_head_end(..)?
   guard head != 0 else pending
   lf = byte_find(wire, 0, 10)?
   cr = lf - 1

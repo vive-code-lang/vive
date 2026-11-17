@@ -67,4 +67,4 @@ fn observe_all edit a b, c d -> result
 
 fn main() -> result
   a, b, c, d = 11, 13, 29, 31
-  result = observe_all(edit a, edit b, c, d)?
+  result = observe_all(..)?

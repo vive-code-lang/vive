@@ -18,7 +18,7 @@ private fn seeded initial edit tied, peer -> registry:Registry
   owner.store input 1 peer ?
   invoke collection_insert registry right row0 input ?
   owner.from short right ?
-  if try invoke collection_insert(registry, right, row1, short)
+  if try invoke collection_insert(.., right, row1, short)
     drop short, input
     return
   drop(short)

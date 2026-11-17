@@ -93,4 +93,4 @@ fn point edit target, which field phase edit first, kept edit next tail, reuse -
 
 fn main() -> result
   target, which, field, phase, first, kept, next, tail, reuse = 0, 0, 0, 5, 11, 29, 71, 73, 89
-  result = point(edit target, which, field, phase, edit first, kept, edit next, edit tail, reuse)?
+  result = point(..)?

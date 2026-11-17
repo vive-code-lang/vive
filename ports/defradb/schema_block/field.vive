@@ -51,15 +51,15 @@ fn prefix name:bytes crdt priority governed immutable, previous:bytes has_kind e
   next = after_priority
 
 fn scalar_at edit output, at scalar -> next
-  value = token(output, at, 38, 49)?
+  value = token(.., 38, 49)?
   invoke cbor_head_at output value 0 scalar next ?
 
 fn relative_at edit output, at relative -> next
-  value = token(output, at, 49, 60)?
+  value = token(.., 49, 60)?
   invoke cbor_int_at output value relative next ?
 
 fn collection_at edit output, at, collection_id:bytes -> next
-  value = token(output, at, 60, 73)?
+  value = token(.., 60, 73)?
   invoke cbor_text_at output value collection_id next ?
 
 namespace
@@ -68,7 +68,7 @@ fn finish_field edit output, after_delta, previous:bytes edit work identity:mutb
   if previous.len == 0
     size = after_delta
     goto identify
-  size = previous_head_at(edit output, after_delta, previous, edit work)?
+  size = previous_head_at(.., after_delta, previous, edit work)?
   identify:
   invoke document_block_cid output[0,size] work identity[0,36] ?
   invoke cid_text(identity[0,36], identity[36,59], _) ?
