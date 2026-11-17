@@ -22,7 +22,7 @@ typedef struct Trace {
 
 static void diagnostic(void *ctx, int level, const char *format, va_list args)
 {
-    if (level <= AV_LOG_WARNING) {
+    if (level <= AV_LOG_DEBUG) {
         fprintf(stderr, "%d ", level);
         vfprintf(stderr, format, args);
     }
