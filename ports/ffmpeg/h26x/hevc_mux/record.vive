@@ -1,0 +1,191 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# ISO/IEC 14496-15 HEVC/L-HEVC configuration and Annex B sample packaging.
+import ../mux_nal.vive
+
+places: word
+arithmetic wrapping
+
+extern c init_record job version width compatibility constraints segment = ff_vive_hmux_init
+extern c profile job space tier id compatibility constraints level = ff_vive_hmux_profile
+extern c layout job segment parallel chroma luma depth rate constant layers nested width = ff_vive_hmux_layout
+extern c open_bits job -> status = ff_vive_hmux_bits
+extern c take_bits job width -> value = ff_vive_hmux_take
+extern c cursor job -> at signed_remaining = ff_vive_hmux_cursor
+extern c advance job bytes = ff_vive_hmux_advance
+
+extern c source_unit job pos length -> status type layer = ff_vive_hmux_open_unit
+extern c release_unit job = ff_vive_hmux_release_unit
+extern c alpha job -> layer = ff_vive_hmux_alpha
+extern c reserve job slot -> status at = ff_vive_hmux_reserve
+extern c store_unit job group at index size layer = ff_vive_hmux_store
+extern c install_group job group kind complete = ff_vive_hmux_install
+extern c parse_vps job group at -> status = ff_vive_hmux_vps
+extern c parse_sps job group at -> status = ff_vive_hmux_sps
+extern c parse_pps job group at -> status = ff_vive_hmux_pps
+extern c release_group job group = ff_vive_hmux_release_group
+extern c finish_record job flags -> status = ff_vive_hmux_write
+
+extern c normalize_units job -> status = ff_vive_hmux_normalize
+extern c visit_converted job flags collect -> status count = ff_vive_hmux_visit
+extern c release_input job = ff_vive_hmux_release_input
+extern c passthrough job -> status = ff_vive_hmux_passthrough
+extern c write_unit job index size = ff_vive_hmux_write_unit
+extern c dynamic_open job -> status = ff_vive_hmux_dyn_open
+extern c package_sample job filter -> status = ff_vive_hmux_package
+extern c dynamic_abort job = ff_vive_hmux_dyn_abort
+extern c dynamic_close job = ff_vive_hmux_dyn_close
+extern c invalid_record -> status = ff_vive_hmux_invalid
+
+# Arrays are named by the input configuration record. Each NAL's own header
+# supplies its type and layer; the two can disagree on malformed records.
+fn hevc_mux_group declared -> group
+  if declared >= 32 && declared <= 34
+    return declared - 32
+  if declared == 39 || declared == 40
+    return declared - 36
+  return 5
+
+private fn add_unit job declared pos size flags -> status
+  group = hevc_mux_group(declared)?
+  if group == 5
+    return 0
+  ret, kind, layer = source_unit(job, pos, size)?
+  guard ret < 0x80000000 else release
+  if (flags & 4) == 0 && layer != 0
+    alpha_layer = alpha(job)?
+    guard layer == alpha_layer else release
+  ret, at = reserve(job, group)?
+  guard ret < 0x80000000 else release
+  store_unit job group at pos size layer ?
+  if at == 0
+    complete = 0
+    if kind >= 32 && kind <= 34
+      complete = flags & 1
+    install_group job group kind complete ?
+  if (flags & 2) == 0
+    if kind == 32
+      ret = parse_vps(job, group, at)?
+    else if kind == 33
+      ret = parse_sps(job, group, at)?
+    else if kind == 34
+      ret = parse_pps(job, group, at)?
+  release:
+  release_unit job ?
+  return ret
+
+# The generic Annex B splitter produces four-byte length prefixes for all
+# container muxers. Walk that working buffer for either extradata or a sample.
+fn hevc_mux_units src:bytes job flags collect -> status filtered
+  pos = 0
+  written = 0
+  count = 0
+  end = src.len
+  while (end - pos) > 4
+    pos, n, kind = mux_nal_span(src, pos, 0, 1, 63)?
+    if collect != 0
+      ret = add_unit(job, kind, pos, n, flags)?
+      if ret >= 0x80000000
+        return ret, count
+    else if kind >= 32 && kind <= 34
+      count += 1
+    else
+      write_unit job pos n ?
+      written += 4 + n
+    pos += n
+  return written, count
+
+private fn read_header src:bytes job -> arrays
+  first = src[1]
+  compat = src.u32be[2]
+  high = src.u32be[6]
+  low = src.u16be[10]
+  level = src[12]
+  profile(job, first >> 6, (first >> 5) & 1, first & 31, compat, (high << 16) | low, level)?
+  segment = src.u16be[13]
+  parallel = src[15]
+  chroma = src[16]
+  luma = src[17]
+  depth = src[18]
+  rate = src.u16be[19]
+  temporal = src[21]
+  layout(job, segment & 4095, parallel & 3, chroma & 3, luma & 7, depth & 7, rate, temporal >> 6, (temporal >> 3) & 7, (temporal >> 2) & 1, temporal & 3)?
+  n = src[22]
+  return n
+
+private fn read_arrays src:bytes job flags -> status
+  ret = open_bits(job)?
+  guard ret < 0x80000000 else done
+  arrays = read_header(src, job)?
+  i = 0
+  while i < arrays
+    first = take_bits(job, 8)?
+    count = take_bits(job, 16)?
+    j = 0
+    while j < count
+      size = take_bits(job, 16)?
+      at, remaining = cursor(job)?
+      # FFmpeg returns the preceding result without serializing the record
+      # when a declared payload extends past the padded bit reader.
+      guard remaining < 0x80000000, size <= remaining else done
+      ret = add_unit(job, first & 63, at, size, flags | 2)?
+      guard ret < 0x80000000 else done
+      advance job size ?
+      j += 1
+    i += 1
+  ret = finish_record(job, flags | 2)?
+  done:
+  return ret
+
+fn hevc_mux_configuration src:bytes job flags -> status
+  end = src.len
+  if end < 6
+    goto invalid
+  first = src[0]
+  if first != 1
+    prefix = mux_annexb_prefix(src)?
+    if prefix == 0
+      goto invalid
+    ret = normalize_units(job)?
+    guard ret < 0x80000000 else early
+  else if end < 23
+    goto invalid
+  init_record job 1 3 0xffffffff 0xffffffffffff 4097 ?
+  if first == 1
+    ret = read_arrays(src, job, flags)?
+  else
+    ret, count = visit_converted(job, flags, 1)?
+    if ret < 0x80000000
+      ret = finish_record(job, flags)?
+  group = 0
+  while group < 5
+    release_group job group ?
+    group += 1
+  release_input job ?
+  early:
+  return ret
+  invalid:
+  ret = invalid_record()?
+  return ret
+
+fn hevc_mux_sample job filter -> status filtered
+  count = 0
+  if filter == 0
+    ret = passthrough(job)?
+  else
+    ret = normalize_units(job)?
+    if ret < 0x80000000
+      ret, count = visit_converted(job, 0, 0)?
+  release_input job ?
+  return ret, count
+
+fn hevc_mux_sample_buffer job filter -> status
+  ret = dynamic_open(job)?
+  guard ret < 0x80000000 else done
+  ret = package_sample(job, filter)?
+  if ret >= 0x80000000
+    dynamic_abort job ?
+    return ret
+  dynamic_close job ?
+  return 0
+  done:
+  return ret
