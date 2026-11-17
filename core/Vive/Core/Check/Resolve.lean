@@ -217,8 +217,9 @@ private def resolveOp (p : Program) (d : OperandScope) (words : List String) : R
     let src ← i b
     unless ((d.slot src).ty matches .slice _) do throw "slice.len requires a slice"
     return .len (← dst a) src
+  | ["bytes.equal", out, a, b] => return .equalViews (← dst out) (← byteView a) (← byteView b)
   | ["slice.eq_words", out, a, b] =>
-    return .equalWordSlices (← dst out) (← d.typed a (.slice .word)) (← d.typed b (.slice .word))
+    return .equalViews (← dst out) (← d.typed a (.slice .word)) (← d.typed b (.slice .word))
   | ["slice.get", a, b, index] =>
     let src ← i b
     let .slice elem := (d.slot src).ty | throw "slice.get requires a slice"

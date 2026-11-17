@@ -79,7 +79,7 @@ namespace Vive.Core
   | .byteStore a i v l => return .byteStore (← s .update a) (← w i) (← w v) l
   | .openSpan d a i n => return .openSpan (← s .write d) (← s .read a) (← w i) (← w n)
   | .openSlice d a i n => return .openSlice (← s .write d) (← s .read a) (← w i) (← w n)
-  | .equalWordSlices d a b => return .equalWordSlices (← s .write d) (← s .read a) (← s .read b)
+  | .equalViews d a b => return .equalViews (← s .write d) (← s .read a) (← s .read b)
   | .borrow d a path => return .borrow (← s .write d) (← s (if path.indirect then .read else .address) a) path
   | .borrowCell d a i => return .borrowCell (← s .write d) (← s .read a) (← w i)
   | .relateRefs f d a b => return .relateRefs f (← s .write d) (← s .read a) (← s .read b)

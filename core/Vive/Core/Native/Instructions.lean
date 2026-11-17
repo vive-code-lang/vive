@@ -376,7 +376,12 @@ def Instructions.emitOp (e : Emitter) (plans : List (List Nat)) (pc : Nat) (op :
       | .compact _ | .ref (.compact _) => pure ("vv_compact_slice_open(&" ++ r dst ++ ", &" ++ store)
       | _ => pure ("vv_slice_open(&" ++ r dst ++ ", " ++ store ++ ".data, " ++ store ++ ".len")
     return cond (source ++ ", " ++ a start ++ ", " ++ a count ++ ", sizeof(" ++ elem ++ "))") yes no
-  | .equalWordSlices dst left right =>
+  | .equalViews dst left right =>
+    if left == right then return success (s!"{r dst} = 1;")
+    if (← e.typeAt left).isByteView then
+      let x := r left
+      let y := r right
+      return success (s!"{r dst} = {x}.len == {y}.len && (!{x}.len || memcmp({x}.data, {y}.data, {x}.len) == 0);")
     return success (s!"{r dst} = vv_word_slices_equal(&{r left}, &{r right});")
   | .borrow dst src path => return success (r dst ++ " = &" ++ placeExpression (r src) path ++ ";")
   | .borrowCell dst i idx =>

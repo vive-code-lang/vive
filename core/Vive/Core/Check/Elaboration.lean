@@ -119,16 +119,16 @@ def Body.callAt (body : Body) (pc : Nat) :=
 
 /-- Byte literals are read-only views. Value operands of byte operations
     use the same interned descriptor as call arguments. -/
-private def byteOperand (line : Line) : Option Nat := do
-  let i ← match line.words.head? with
-    | some "bytes.len" | some "bytes.load" | some "bytes.read" | some "bytes.window" => some 2
-    | _ => none
-  guard ((← line.words[i]?).startsWith "\"")
-  return i
+private def byteLiteralOperands (line : Line) : List Nat :=
+  let views := match line.words.head? with
+    | some "bytes.len" | some "bytes.load" | some "bytes.read" | some "bytes.window" => [2]
+    | some "bytes.equal" => [2,3]
+    | _ => []
+  views.filter fun i => line.words[i]?.any (·.startsWith "\"")
 
 def prepare (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : Proc)
     (matchResults : Std.HashSet String) : Result Body := do
-  unless d.body.any (fun l => l.words.head? == some "call" || PlaceOperands.relevant d l || (byteOperand l).isSome) do return {decl := d}
+  unless d.body.any (fun l => l.words.head? == some "call" || PlaceOperands.relevant d l || !(byteLiteralOperands l).isEmpty) do return {decl := d}
   let visible := ValueInputs.bodyScope d
   let slots := visible.slots.toArray
   let mut b : Builder := {slots, originalArity := slots.size}
@@ -139,11 +139,13 @@ def prepare (p : Program) (scope : ProcedureScope) (methods : MethodTable) (d : 
     b ← problemAt line.location do
       if let "call" :: spec :: rest := line.words then
         return ← call p scope methods d visible b line pc spec rest matchResults
-      let (b,line) ← if let some i := byteOperand line then do
-        let (b,name) ← b.literal d line line.words[i]!
-        pure (b,{line with words := line.words.set i name})
-        else pure (b,line)
-      let (places,line) ← PlaceOperands.operation p.records d line b.toBuilder
+      let mut b := b
+      let mut resolved := line
+      for i in byteLiteralOperands line do
+        let (updated,name) ← b.literal d line line.words[i]!
+        b := updated
+        resolved := {resolved with words := resolved.words.set i name}
+      let (places,line) ← PlaceOperands.operation p.records d resolved b.toBuilder
       return ({b with toBuilder := places} : Builder).addLine line
   let reserved := fun (test : String → Bool) =>
     d.slots.any (test ·.name) || d.body.any (fun l => l.words.any test)

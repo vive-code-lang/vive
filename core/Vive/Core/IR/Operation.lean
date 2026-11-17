@@ -113,7 +113,7 @@ inductive Operation (Slot Word : Type) where
   | openWindow (dst source : Slot) (start count : Word)
   | openSpan (dst source : Slot) (start count : Word)
   | openSlice (dst source : Slot) (start count : Word)
-  | equalWordSlices (dst left right : Slot)
+  | equalViews (dst left right : Slot)
   | borrow (dst source : Slot) (path : PlacePath)
   | borrowCell (dst store : Slot) (index : Word)
   | relateRefs (relation : RefRelation) (dst a b : Slot)
@@ -149,7 +149,7 @@ inductive Operation (Slot Word : Type) where
 abbrev Op := Operation Nat Arg
 
 namespace Op
-export Operation (joinStart boolEq host protocol bank clear endLoans choice scalar set countZeros bin divmod cmp select lookup move drop pack unpack inject caseOf openWindow alloc fromWords store load byteLoad octetLoad octetFind byteStore openSpan openSlice equalWordSlices borrow borrowCell relateRefs init reserve shrinkTo len capacity put take exchange swap copyWithin extendWithin reverseRange copyFromSlice appendSlice compactOpen compactClose compactNext compactNextBack compactKeep compactLast releaseEmpty sinit slen scap smask sfind shas sput stake smove smoveWithin srotate hash hashRef equal compareKeys call)
+export Operation (joinStart boolEq host protocol bank clear endLoans choice scalar set countZeros bin divmod cmp select lookup move drop pack unpack inject caseOf openWindow alloc fromWords store load byteLoad octetLoad octetFind byteStore openSpan openSlice equalViews borrow borrowCell relateRefs init reserve shrinkTo len capacity put take exchange swap copyWithin extendWithin reverseRange copyFromSlice appendSlice compactOpen compactClose compactNext compactNextBack compactKeep compactLast releaseEmpty sinit slen scap smask sfind shas sput stake smove smoveWithin srotate hash hashRef equal compareKeys call)
 end Op
 
 /-- Read a value from its typed place. A direct word keeps its SSA assignment. -/

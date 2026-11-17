@@ -277,7 +277,7 @@ def Check.transfer (p : Program) (d : Proc) (slot : Nat → Slot) (held : Nat �
     fresh dst; read src; pure (s.set! dst (← borrowState d s dst src))
   | .borrowCell dst src idx => unchanged do
     fresh dst; read src; word idx; pure (s.set! dst (← borrowState d s dst src))
-  | .relateRefs _ dst a b | .equalWordSlices dst a b | .octetFind dst a b _ => unchanged do
+  | .relateRefs _ dst a b | .equalViews dst a b | .octetFind dst a b _ => unchanged do
     fresh dst; read a; read b; pure (mark s dst true)
   | .reserve buf n | .shrinkTo buf n => unchanged do need buf; word n; pure s
   | .smask dst buf start => unchanged do

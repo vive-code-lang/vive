@@ -214,6 +214,18 @@ def ByteView.wordAt (view : ByteView) (mem : Memory) (i : Nat) (layout : ByteLay
     value := value ||| (data[start+lane]!.toUInt64 <<< (layout.shiftAt lane).toUInt64)
   return value
 
+private def equalViewValues (slots : Slots) (mem : Memory) (a b : Nat) : Result Bool := do
+  match ← liveAt slots a with
+  | .byteView x =>
+    let y ← readByteView slots b
+    if x.length != y.length then return false
+    let xs := mem.regions[x.region]!
+    let ys := mem.regions[y.region]!
+    for i in [:x.length] do
+      if xs[x.start+i]! != ys[y.start+i]! then return false
+    return true
+  | _ => return (← wordSliceValues slots a) == (← wordSliceValues slots b)
+
 private def readFloat (slots : Slots) (p : IEEE.Precision) (i : Nat) : Result (IEEE.Raw p) := do
   let .fp q bits ← liveAt slots i | throw s!"reference: expected {p.spelling} at slot {i}"
   if same : q = p then return same ▸ bits
@@ -468,10 +480,9 @@ def runOp (policy : RunPolicy) (slots : Slots) (mem : Memory) : Op → Result Ef
     let (_, c) ← readCompact slots cursor
     let some last := c.kept.back? | return ⟨false, slots, mem⟩
     return ⟨true, slots.set! dst (some (.reference last)), mem⟩
-  | .equalWordSlices dst a b => do
-    let left ← wordSliceValues slots a
-    let right ← wordSliceValues slots b
-    return ⟨true, slots.set! dst (some (.word (if left == right then 1 else 0))), mem⟩
+  | .equalViews dst a b => do
+    let same ← equalViewValues slots mem a b
+    return ⟨true, slots.set! dst (some (.word (if same then 1 else 0))), mem⟩
   | .borrowCell dst store index => do
     let i := (← readArg slots index).toNat
     let value ← match ← liveAt slots store with

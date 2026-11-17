@@ -4,23 +4,21 @@ import Vive.Core.RangeReference
 
 open Vive.Core
 
-private theorem sharedReads {left right : Result (Array UInt64)}
-    {write : Array UInt64 → Array UInt64 → Reference.Slots}
+private theorem readsOnly {comparison : Result Bool} {write : Bool → Reference.Slots}
     (raw : (do
-      let x ← left
-      let y ← right
-      return ⟨true, write x y, mem⟩ : Result Reference.Effect) = .ok out) :
+      let same ← comparison
+      return ⟨true, write same, mem⟩ : Result Reference.Effect) = .ok out) :
     out.ok = true ∧ out.mem = mem := by
-  cases left <;> cases right <;> cases raw
+  cases comparison <;> cases raw
   exact ⟨rfl, rfl⟩
 
 /-- A completed comparison preserves allocator memory and every slot other than
     its result, including both input descriptors and their owners. -/
 theorem word_comparison_frame
-    (raw : Reference.runOp policy slots mem (.equalWordSlices dst a b) = .ok out) :
+    (raw : Reference.runOp policy slots mem (.equalViews dst a b) = .ok out) :
     (out.ok = true ∧ out.mem = mem) ∧
       ∀ i, i ≠ dst → out.slots[i]? = slots[i]? := by
-  refine ⟨sharedReads raw, ?_⟩
+  refine ⟨readsOnly raw, ?_⟩
   intro i other
   apply Range.reference_writes raw (changed := [dst]) rfl
   simpa using other
