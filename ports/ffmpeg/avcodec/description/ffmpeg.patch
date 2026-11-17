@@ -1,0 +1,33 @@
+--- a/configure
++++ b/configure
+@@ -237,2 +237,3 @@
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
++  --enable-libvive-codec-description  use checked codec descriptions [no]
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+@@ -2049,2 +2050,3 @@
+     libfreetype
++    libvive_codec_description
+     libfribidi
+@@ -7264,2 +7266,6 @@
+ enabled libfreetype       && require_pkg_config libfreetype freetype2 "ft2build.h FT_FREETYPE_H" FT_Init_FreeType
++enabled libvive_codec_description && { require_headers vive_codec_description.h;
++    test_ldflags -lvive_codec_description || die "ERROR: libvive_codec_description not found";
++    libvive_codec_description_extralibs="-lvive_codec_description";
++    avcodec_extralibs="$avcodec_extralibs libvive_codec_description_extralibs"; }
+ enabled libfribidi        && require_pkg_config libfribidi fribidi fribidi.h fribidi_version_info
+--- a/libavcodec/avcodec.c
++++ b/libavcodec/avcodec.c
+@@ -500,2 +500,5 @@
+ 
++#if CONFIG_LIBVIVE_CODEC_DESCRIPTION
++#include <codec_description_api.h>
++#else
+ static const char *unknown_if_null(const char *str)
+@@ -699,6 +702,7 @@
+         av_bprintf(&bprint, ", %"PRId64" kb/s", bitrate / 1000);
+     } else if (enc->rc_max_rate > 0) {
+         av_bprintf(&bprint, ", max. %"PRId64" kb/s", enc->rc_max_rate / 1000);
+     }
+ }
++#endif
+ 
