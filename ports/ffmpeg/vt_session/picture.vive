@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# One VTHWFrame owns the pixels delivered asynchronously by the session and
+# the matching AVHWFramesContext. The latter can change on a size/depth switch.
+places: word
+extern c decode_data frame -> status = ff_vive_vts_decode_data
+extern c new_storage -> storage = ff_vive_vts_new_storage
+extern c wrap_storage storage -> buffer = ff_vive_vts_wrap_storage
+extern c free_storage storage = ff_vive_vts_free_storage
+extern c set_storage codec frame buffer = ff_vive_vts_set_storage
+extern c storage_of frame -> storage = ff_vive_vts_storage
+extern c output_pixel storage -> pixel = ff_vive_vts_output_pixel
+extern c output_frames storage -> frames = ff_vive_vts_output_frames
+extern c clear_crop frame = ff_vive_vts_clear_crop
+extern c attach_pixel codec pixel frame -> status = ff_vive_vts_attach_pixel
+extern c publish_pixel frame pixel = ff_vive_vts_publish_pixel
+extern c use_frames frame frames -> found = ff_vive_vts_use_frames
+extern c discard codec frame reason = ff_vive_vts_discard
+extern c receive_info codec frame -> valid filled pixel cached = ff_vive_vts_receive_info
+extern c dimensions pixel -> format width height = ff_vive_vts_dimensions
+extern c transfer_pixel codec storage = ff_vive_vts_transfer_pixel
+extern c cache_info cached -> format width height = ff_vive_vts_cache_info
+extern c alloc_context cached -> frames = ff_vive_vts_alloc_context
+extern c layout codec frames cached format width height = ff_vive_vts_layout
+extern c init_context frames -> status = ff_vive_vts_init_context
+extern c free_context frames = ff_vive_vts_free_context
+extern c replace_cache codec frames = ff_vive_vts_replace_cache
+extern c reference_context storage frames -> found = ff_vive_vts_reference_context
+extern c forget_output_frames storage = ff_vive_vts_forget_output_frames
+extern c unref_pixel pixel = ff_vive_vts_unref_pixel
+
+fn vt_picture_alloc codec frame no_mem -> status
+  rc = decode_data(frame)?
+  if (rc >> 63) != 0 return rc
+  storage = new_storage()?
+  if storage == 0 return no_mem
+  buffer = wrap_storage(storage)?
+  if buffer == 0
+    free_storage .. ?
+    return no_mem
+  set_storage .. ?
+  return 0
+
+fn vt_picture_release storage
+  forget_output_frames .. ?
+  pixel = output_pixel(storage)?
+  unref_pixel .. ?
+  free_storage .. ?
+
+fn vt_picture_uncrop frame
+  clear_crop .. ?
+
+fn vt_picture_post codec frame external no_mem -> status
+  storage = storage_of(frame)?
+  pixel = output_pixel(storage)?
+  if pixel == 0
+    invoke discard codec frame 0 ?
+    return external
+  vt_picture_uncrop .. ?
+  rc = attach_pixel(codec, pixel, frame)?
+  if (rc >> 63) != 0 return rc
+  publish_pixel .. ?
+  frames = output_frames(storage)?
+  if frames != 0
+    found = use_frames(frame, frames)?
+    if found == 0 return no_mem
+  return 0
+
+fn vt_picture_bind codec frame external no_mem -> status
+  let valid filled pixel cached format width height
+  receive_info .. ?
+  dimensions .. ?
+  if valid == 0 || filled != 0
+    invoke discard codec frame 1 ?
+    return external
+  storage = storage_of(frame)?
+  old = output_pixel(storage)?
+  if old != 0
+    invoke unref_pixel old ?
+  transfer_pixel .. ?
+  if cached == 0 return 0
+  let previous cw ch
+  invoke cache_info cached previous cw ch ?
+  if format != previous || width != cw || height != ch
+    fresh = alloc_context(cached)?
+    if fresh == 0 return no_mem
+    invoke layout codec fresh cached format width height ?
+    rc = init_context(fresh)?
+    if (rc >> 63) != 0
+      invoke free_context fresh ?
+      return rc
+    invoke replace_cache codec fresh ?
+    cached = fresh
+  found = reference_context(storage, cached)?
+  if found == 0 return no_mem
+  return 0
