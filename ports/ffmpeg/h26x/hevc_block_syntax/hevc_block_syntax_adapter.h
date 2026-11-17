@@ -29,8 +29,9 @@ static void ff_vive_hsao_params(HEVCLocalContext *lc, const HEVCLayerContext *l,
                                const HEVCPPS *pps, const HEVCSPS *sps, int rx, int ry)
 {
     SAOParams *dst = l->sao + ry * sps->ctb_width + rx;
-    SAOParams *left = rx && lc->ctb_left_flag ? dst - 1 : NULL;
-    SAOParams *up = ry && lc->ctb_up_flag ? dst - sps->ctb_width : NULL;
+    /* The row decoder has already applied the picture, slice and tile boundaries. */
+    SAOParams *left = lc->ctb_left_flag ? dst - 1 : NULL;
+    SAOParams *up = lc->ctb_up_flag ? dst - sps->ctb_width : NULL;
     const uint8_t *flags = lc->parent->sh.slice_sample_adaptive_offset_flag;
     av_assert0(vive_hevc_sao_params((uintptr_t)lc, (uint8_t *)dst, sizeof(*dst),
                (const uint8_t *)left, left ? sizeof(*left) : 0,
