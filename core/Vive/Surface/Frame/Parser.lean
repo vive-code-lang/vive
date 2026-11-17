@@ -25,11 +25,21 @@ structure Callable where
   frame : Source.Signature
   edits : Option (List String)
   consumed : List String := []
+  outputs : Option (List String) := none
   deriving Inhabited
 
 def Callable.freshOn (c : Callable) (exit_ : Source.Exit) :=
   let live := c.frame.exitFields exit_ |>.map fun field => (field.splitOn ":").head!
   c.frame.formals.filter fun f => !f.live && live.contains f.name
+
+/-- Source result order is independent of where the caller ABI stores the
+    results. Physical declarations keep their established vacant-place order. -/
+def Callable.successResults (c : Callable) : List Source.Formal :=
+  match c.outputs with
+  | none => c.freshOn c.frame.ok
+  | some names =>
+    let formals := Std.HashMap.ofList (c.frame.formals.map fun f => (f.name,f))
+    names.filterMap (fun n => formals[n]?)
 
 abbrev Callables := Std.HashMap String Callable
 
@@ -41,7 +51,15 @@ structure OpenRecord where
 
 def OpenRecord.pack (r : OpenRecord) := ["pack",r.root] ++ r.parts
 
+structure PlaceTypes where
+  named : Std.HashMap String String := {}
+  defaultType : Option String := none
+  deriving Inhabited
+
+def PlaceTypes.lookup (p : PlaceTypes) (name : String) := p.named[name]? <|> p.defaultType
+
 structure State where
+  placeTypes : PlaceTypes := {}
   calls : Callables := {}
   matchStack : List MatchContext := []
   logical : Option LogicalExits := none

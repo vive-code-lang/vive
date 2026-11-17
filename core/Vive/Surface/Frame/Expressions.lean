@@ -377,6 +377,8 @@ mutual
         else pure v
       names := names.insert f.name value
       i := i+1
+    let success := callee.successResults
+    let positions := Std.HashMap.ofList (success.zipIdx.map fun (f,i) => (f.name,i))
     for f in formals do
       if f.live then actuals := actuals.push (names.get! f.name)
       else
@@ -391,15 +393,14 @@ mutual
             String.intercalate "|" ((group.splitOn "|").map subst))
           return head ++ "@" ++ roots
           else spelling
-        let success := callee.freshOn callee.frame.ok
-        let dst := (success.findIdx? (·.name == f.name)).bind fun idx => refusal[idx]?
+        let dst := positions[f.name]?.bind fun idx => refusal[idx]?
         let borrowed := ty.startsWith "ref<" || ty.startsWith "slice<" || ["bytes","mutbytes","span"].contains ty
         let tmp ← if borrowed && dst.isSome then pure dst.get! else freshSlot ty
+        names := names.insert f.name tmp
         fresh := fresh.push (f,tmp)
         actuals := actuals.push tmp
-    let success := (callee.freshOn callee.frame.ok).map (·.name)
-    let failure := (callee.freshOn callee.frame.err).map (·.name)
-    let results := fresh.filter (fun (f,_) => success.contains f.name) |>.map (·.2)
+    let failure := Std.HashSet.ofList ((callee.freshOn callee.frame.err).map (·.name))
+    let results := success.toArray.map fun f => names.get! f.name
     let refused := fresh.filter fun (f,_) => failure.contains f.name
     if refused.isEmpty then emit t.toSite (["call",t.text] ++ actuals.toList ++ ["?"])
     else
@@ -408,14 +409,21 @@ mutual
       emit t.toSite (["call",t.text] ++ actuals.toList ++ ["->",ok,err])
       mark t.toSite err
       for (f,tmp) in refused do
-        let outputIndex := results.toList.idxOf tmp
-        if let some dst := refusal[outputIndex]? then
+        if let some dst := positions[f.name]?.bind (fun i => refusal[i]?) then
           if dst == tmp then continue
           emit t.toSite (if f.type == some "word" then ["set",dst,tmp] else ["move",tmp,dst])
         else emit t.toSite ["drop",tmp]
       emitFailure t.toSite
       mark t.toSite ok
-    return results
+    -- A taken input returned on success still occupies the caller's original
+    -- place. Stage it before tuple assignments can overwrite another result.
+    let mut published := results
+    for (f,pos) in success.zipIdx do
+      if f.live then
+        let dst ← freshSlot ((← placeType results[pos]!).getD (f.type.getD "word"))
+        emit t.toSite ["move",results[pos]!,dst]
+        published := published.set! pos dst
+    return published
 
   private partial def branch (e : Expr) (yes no : String) : Compile Unit := do
     match e with

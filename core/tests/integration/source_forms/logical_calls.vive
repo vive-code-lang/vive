@@ -1,7 +1,7 @@
 # Both outputs are published on refusal; the caller binds them to other names.
-places x low high first second marker:word
+places: word
 
-fn pair(val x) -> low high ! low high
+fn pair(?low, val x, ?high) -> low high ! low high
   low = x
   high = x +% 1
   guard x < 8
@@ -32,3 +32,12 @@ fn recover_owned(val x:word) -> result:word
   ref.word(a, field)
   drop field, view, pair
   return (a <<% 4) | marker
+
+fn exchange(take left right:word) -> right left
+  return
+
+fn observe_exchange(val x:word) -> action:word
+  left = x
+  right = 3
+  left, right = exchange(move left, move right)?
+  return left *% 10 +% right

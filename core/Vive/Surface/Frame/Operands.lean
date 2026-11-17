@@ -32,6 +32,15 @@ def parseWord (stops : List String) : Parse String := do
   if parts.isEmpty then Surface.syntaxError start "expected an operand"
   return String.join parts.toList
 
+/-- The placement hint follows the procedure name. The name itself may be
+    `cold`, including when it introduces type parameters. -/
+def procedureName : Parse (String × Bool) := do
+  let n ← if ← Surface.accept "cold" then do
+    let generic ← if (← Surface.peek).text == "<" then parseWord ["cold","("] else pure ""
+    pure ("cold" ++ generic)
+    else parseWord ["cold","("]
+  return (n,← Surface.accept "cold")
+
 /-- Parenthesized comma-separated operation operands. A group is one nested
     operand sequence in the underlying operation grammar. -/
 partial def parseArguments : Parse (List String) := do

@@ -64,13 +64,15 @@ end
         fn = export(Path(directory), f"""import {os.path.relpath(Path(__file__).with_suffix('.vive').resolve(), Path(directory).resolve())}
 proc caller in val x:word value?:word unused?:word accepted?:word ok = value unused accepted err =
   call recover_owned x value ?
-  set unused 0
+  call observe_exchange x unused else refused
   set accepted 1
   return ok
+refused: clear value
+  return err
 end
 """, [WORD])
         for x in (0, 2, 3):
-            assert observe(fn, x) == (((x+1) << 4) | (3 if x<3 else 7), 0, 1)
+            assert observe(fn, x) == (((x+1) << 4) | (3 if x<3 else 7), 30+x, 1)
     print("Core callers observed both tuple outputs and partial decoder results on refusal.")
 
 
