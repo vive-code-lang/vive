@@ -4,6 +4,7 @@
 #else
 #include "snow_decoder.h"
 #endif
+#include <snow_picture.h>
 #include "entropy_adapter.h"
 #include "header_adapter.h"
 #include "coefficients_adapter.h"

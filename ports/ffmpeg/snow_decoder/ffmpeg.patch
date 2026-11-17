@@ -12,6 +12,11 @@
 +    libvive_snow_decoder
      libmysofa
      liboapv
+@@ -3799,3 +3801,4 @@
+ libopenh264_decoder_select="h264_mp4toannexb_bsf"
+ libopenh264_encoder_deps="libopenh264"
++libvive_snow_decoder_select="libvive_snow_motion"
+ libopenjpeg_encoder_deps="libopenjpeg"
 @@ -7325,4 +7327,6 @@
  enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
  enabled libmpeghdec       && require_pkg_config libmpeghdec "mpeghdec >= 3.0.0" mpeghdec/mpeghdecoder.h mpeghdecoder_init
@@ -21,10 +26,11 @@
                                 require libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine -lmysofa $zlib_extralibs; }
 --- a/libavcodec/snowdec.c
 +++ b/libavcodec/snowdec.c
-@@ -32,4 +32,7 @@
+@@ -32,4 +32,8 @@
  #include "mathops.h"
  
 +#if CONFIG_LIBVIVE_SNOW_DECODER
++#include <snow_picture.h>
 +#include <snow_decoder_adapter.h>
 +#else
  static inline int get_symbol(RangeCoder *c, uint8_t *state, int is_signed)

@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Adapted from FFmpeg snowdec.c, copyright 2004 Michael Niedermayer.
 # Snow packet reconstruction and progressive subband scheduling.
+import ../snow_context/samples.vive
 places: word
 arithmetic wrapping
 
@@ -44,16 +45,6 @@ extern c frame_reference job preview -> result count = vsdf_transfer
 extern c attach_vectors job count -> present = vsdf_attach
 extern c output_ready job -> count = vsdf_ready
 extern c close_shared ctx = vsdf_close
-
-fn snow_scale_residual edit data:mutbytes width big
-  for x in 0..width
-    value = data.u16(big)[2 * x]
-    data.u16(big)[2 * x] = (value << 4) & 65535
-
-fn snow_copy_samples src:bytes edit dst:mutbytes source source_pitch target target_pitch width height
-  for y in 0..height
-    for x in 0..width
-      dst[target + y * target_pitch + x] = src[source + y * source_pitch + x]
 
 private fn subbands job ctx plane y block_height levels overlap
   for level in 0..levels

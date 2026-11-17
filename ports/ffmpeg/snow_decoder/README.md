@@ -13,7 +13,7 @@ returns the frame reference.
   sampling, reference counts, filter coefficients and per-band quantization.
 - [Coefficients](coefficients.vive) use neighboring samples and the coarser
   parent band to decode sparse runs, expand rows and reconstruct coefficient values.
-- [Blocks](blocks.vive) and [prediction](prediction.vive) decode motion trees,
+- [Blocks](blocks.vive) and [prediction](../snow_motion/picture.vive) decode motion trees,
   overlapping block windows, debug pictures and motion-vector side data.
 
 FFmpeg provides frame allocation and side-data storage. The decoder shares
@@ -34,8 +34,7 @@ python3 "$port/check.py" "$OUT/stock" "$OUT/vive" "$OUT/link/libvive_snow_decode
 
 The [packet check](packet_check.c) injects damage after demuxing. On Apple M5
 Max and Intel Xeon Platinum 8573C, 85 sequences matched stock across 824
-decoded frames, 186 packet errors
-and 31,076 motion vectors. The CLI matched 120 clean file and pipe frames in
+decoded frames, 186 packet errors and 31,076 motion vectors. The CLI matched 120 clean file and pipe frames in
 grayscale, 4:1:0, 4:2:0 and 4:4:4, including exact lossless recovery.
 The [direct comparisons](check.py) cover 122,880 range-coder events, 1,536
 picture headers, 3,072 sparse bands, 1,536 block trees and 768 pictures.
