@@ -23,10 +23,7 @@ private fn vp8_block_mode(src:bytes, edit state, top left) -> mode
   mode = node -% 128
 
 fn vp8_key_modes(src cfg:bytes, modes:mutbytes, start cols rows) -> next
-  state = start
-  mx = 0
-  my = 0
-  mb = 0
+  state, mx, my, mb = start, 0, 0, 0
   while my < rows
     column:
     if mx < cols

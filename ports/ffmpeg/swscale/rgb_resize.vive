@@ -85,8 +85,7 @@ private fn rgb_uv(p next fmt half) -> u v
     g >>= 1
     b >>= 1
     goto full
-  bias = 8389120
-  shift = 10
+  bias, shift = 8389120, 10
   goto uv
   full:
   select.eq(bias, fmt, 5, 1073758208, 4194560)
@@ -119,8 +118,7 @@ private fn rgb_input(src, edit image:owner, fmt sw sh stride half bpp)
       drop(next)
       goto save
       luma:
-      u = 0
-      v = 0
+      u, v = 0, 0
       save:
       p = yy << 48
       u <<= 32
@@ -141,8 +139,7 @@ private fn rgb_horizontal(edit image mid plan:owner, dw sw sh pitch taps step la
     while x < dw
       base = x * pitch
       first = plan[base]?
-      j = 0
-      sum = 0
+      j, sum = 0, 0
       while j < taps
         cell = base + j + 1
         weight = plan[cell]?
@@ -176,8 +173,7 @@ private fn rgb_store(dst, fmt, edit pos yy u v a, bias)
     static for field in [u, v]
       sar(field, field, 14, 64)
     yy = (yy - 8192) * 9539 + 8192
-    shift = 14
-    limit = 65535
+    shift, limit = 14, 65535
     goto inverse
   yy += bias
   sar(yy, yy, 10, 64)
@@ -188,8 +184,7 @@ private fn rgb_store(dst, fmt, edit pos yy u v a, bias)
   v -= 67108864
   static for field in [u, v]
     sar(field, field, 10, 64)
-  shift = 22
-  limit = 255
+  shift, limit = 22, 255
   inverse:
   r = v * 13075 + yy
   g = u * 3209
@@ -226,8 +221,7 @@ private fn rgb_point(src, edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp)
   lastc = cw -% 1
   lasty = sh -% 1
   select.eq(shift, fmt, 5, 15, 13)
-  zero = 0
-  y = 0
+  zero, y = 0, 0
   ypos = ys >> 1
   while y < dh
     row = ypos >> 16
@@ -243,8 +237,7 @@ private fn rgb_point(src, edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp)
       p = rgb_source(src, fmt, pos)?
       yy, a = rgb_luma(p, fmt)?
       if half == 0
-        c = p
-        d = 0
+        c, d = p, 0
         goto chroma
       index = cpos >> 16
       select.le(index, index, lastc, index, lastc)
@@ -320,16 +313,12 @@ arithmetic checked
 
 fn sws_rgb_resize(edit src, edit dst, fmt mode sw sh dw dh ss ds xs ys)
   let xplan chroma yplan image mid:owner
-  half = 0
-  step = 1
-  cw = sw
+  half, step, cw = 0, 1, sw
   n = sw & 1
   guard n == 0 else plan
   n = sw >> 1
   guard dw <= n else plan
-  half = 1
-  step = 2
-  cw = n
+  half, step, cw = 1, 2, n
   plan:
   sws_resize_step(cw, dw, cx)?
   select.eq(bpp, fmt, 4, 3, 4)
@@ -347,8 +336,7 @@ fn sws_rgb_resize(edit src, edit dst, fmt mode sw sh dw dh ss ds xs ys)
   rgb_input(.., ss, half, bpp) else drop_image
   n = dw *% sh <<% 2
   owner.new(mid, n) else drop_image
-  lane = 0
-  unit = 1
+  lane, unit = 0, 1
   on fail goto drop_mid
   rgb_horizontal(image, mid, xplan, .., px, nx, unit, lane, fmt) ?
   lane = 1

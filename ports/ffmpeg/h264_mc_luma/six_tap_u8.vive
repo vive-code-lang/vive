@@ -44,8 +44,7 @@ private fn horizontal_u8(src, at) -> raw a b
   cb = left >> 48
   cb |= right <<% 16
   biased_u8_six(far, near, ca, cb, raw)?
-  a = ca
-  b = cb
+  a, b = ca, cb
 
 # The rounded lanes still contain the bias 128. Bit 15 of the two sums
 # selects values at least 0 and 256 independently in each lane.
@@ -75,16 +74,13 @@ private fn vertical_u8(src, at stride) -> raw a b
   outer += far
   inner += near
   biased_u8_six(.., ca, cb, raw) ?
-  a = ca
-  b = cb
+  a, b = ca, cb
 
 fn qpel_u8_axis(src, dst, val at, stride side phase step)
   let raw b value
-  y = 0
-  di = 0
+  y, di = 0, 0
   repeat
-    x = 0
-    pos = at
+    x, pos = 0, at
     repeat
       if step == 1
         raw, a, b = horizontal_u8(src, pos)?
@@ -117,12 +113,9 @@ fn qpel_u8_corners(src, dst, at stride side x y)
   select.eq(hy, y, 3, hy, at)
   vx = at + 1
   select.eq(vx, x, 3, vx, at)
-  i = 0
-  di = 0
+  i, di = 0, 0
   repeat
-    j = 0
-    h = hy
-    v = vx
+    j, h, v = 0, hy, vx
     repeat
       t, a, b = horizontal_u8(src, h)?
       hp = half_u8(t)?
@@ -157,11 +150,9 @@ fn qpel_u8_sums(src, sums:mutbytes, val at, stride side)
   size = sums.len
   guard cap <= size
   at = at -% stride -% stride
-  i = 0
-  dst = 0
+  i, dst = 0, 0
   repeat
-    j = 0
-    pos = at
+    j, pos = 0, at
     repeat
       raw, a, b = horizontal_u8(src, pos)?
       signed_u32_pair(raw, pair)?
@@ -212,8 +203,7 @@ private fn diagonal_pair(sums:bytes, mid row shift rounding limit wrap) -> diag 
   static for field in [min, max]
     field = (field >> 31 & 0x0000000100000001) *% 255
   diag = t +% wrap & 0x000000ff000000ff & min | max
-  a = lo
-  b = hi
+  a, b = lo, hi
 
 arithmetic wrapping
 
@@ -228,11 +218,9 @@ fn qpel_u8_centers(src, dst, sums:bytes, at stride side x y shift)
   mid = row * 2
   tmp = at + 1
   select.eq(first, x, 3, tmp, at)
-  i = 0
-  di = 0
+  i, di = 0, 0
   repeat
-    j = 0
-    pos = first
+    j, pos = 0, first
     repeat
       da, la, ha = diagonal_pair(sums, mid, row, shift, rounding, limit, wrap)?
       second = mid + 8

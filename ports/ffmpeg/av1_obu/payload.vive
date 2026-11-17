@@ -40,22 +40,18 @@ private fn av1_color(src, edit pos, cap profile) -> depth mono chroma_x chroma_y
     static for item in [parsed_primaries, parsed_transfer, parsed_matrix]
       av1_field(.., 8, item) ?
     goto layout
-  parsed_primaries = 2
-  parsed_transfer = 2
-  parsed_matrix = 2
+  parsed_primaries, parsed_transfer, parsed_matrix = 2, 2, 2
   layout:
   if parsed_mono == 1
     av1_field(.., 1, parsed_range) ?
-    parsed_chroma_x = 1
-    parsed_chroma_y = 1
+    parsed_chroma_x, parsed_chroma_y = 1, 1
     goto done
   guard parsed_primaries == 1, parsed_transfer == 13 else color_range
   guard parsed_matrix != 0 else uv_delta
   color_range:
   av1_field(.., 1, parsed_range) ?
   if profile == 0
-    parsed_chroma_x = 1
-    parsed_chroma_y = 1
+    parsed_chroma_x, parsed_chroma_y = 1, 1
     goto chroma_position
   guard profile != 1 else uv_delta
   if twelve == 0
@@ -73,8 +69,7 @@ private fn av1_color(src, edit pos, cap profile) -> depth mono chroma_x chroma_y
   return parsed_depth, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_description, parsed_primaries, parsed_transfer, parsed_matrix, parsed_range
 
 private fn av1_uvlc(src, edit pos, limit cap)
-  bit = 0
-  zeros = 0
+  bit, zeros = 0, 0
   repeat
     guard pos != limit else suffix
     before = pos
@@ -122,13 +117,11 @@ private fn av1_operating_points(src, edit pos, limit cap, edit level tier)
   av1_advance(.., 4) ?
   keep:
   if i == 0
-    parsed_level = op_level
-    parsed_tier = op_tier
+    parsed_level, parsed_tier = op_level, op_tier
   if i != last
     i += 1
     goto point
-  level = parsed_level
-  tier = parsed_tier
+  level, tier = parsed_level, parsed_tier
 
 private fn av1_sequence_tools(src, edit pos, cap reduced)
   static for field in [flag, height, order_hint, screen, width]

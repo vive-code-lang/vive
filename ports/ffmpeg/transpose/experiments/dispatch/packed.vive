@@ -22,9 +22,7 @@ signature square8_1_signature(src, dst, s0 d0 srcStep colStep dstStep)
 private fn square8_1: square8_1_signature
   let u v a b
   if colStep == 1
-    s = s0
-    d = d0
-    step = dstStep
+    s, d, step = s0, d0, dstStep
     goto unpack
   s = s0 - 7
   d = d0 + dstStep * 7
@@ -34,16 +32,13 @@ private fn square8_1: square8_1_signature
     field = src.u64le[s]
     s += srcStep
   g7_0 = src.u64le[s]
-  transShift = 8
-  transMask = 0xff00ff00ff00ff
+  transShift, transMask = 8, 0xff00ff00ff00ff
   static for (source, target) in [(g0_0, g1_0), (g2_0, g3_0), (g4_0, g5_0), (g6_0, g7_0)]
     transpose_pair(edit source, edit target, transShift, transMask)?
-  transShift = 16
-  transMask = 0xffff0000ffff
+  transShift, transMask = 16, 0xffff0000ffff
   static for (source, target) in [(g0_0, g2_0), (g1_0, g3_0), (g4_0, g6_0), (g5_0, g7_0)]
     transpose_pair(edit source, edit target, transShift, transMask)?
-  transShift = 32
-  transMask = 0xffffffff
+  transShift, transMask = 32, 0xffffffff
   static for (source, target) in [(g0_0, g4_0), (g1_0, g5_0), (g2_0, g6_0), (g3_0, g7_0)]
     transpose_pair(edit source, edit target, transShift, transMask)?
   static for field in [g0_0, g1_0, g2_0, g3_0, g4_0, g5_0, g6_0]
@@ -54,9 +49,7 @@ private fn square8_1: square8_1_signature
 private fn square4_2: square8_1_signature
   let u v a b
   if colStep == 2
-    s = s0
-    d = d0
-    step = dstStep
+    s, d, step = s0, d0, dstStep
     goto unpack
   s = s0 - 6
   d = d0 + dstStep * 3
@@ -67,8 +60,7 @@ private fn square4_2: square8_1_signature
     s += srcStep
   g3_0 = src.u64le[s]
   static for (offset, width, source, target) in [(16, 0xffff0000ffff, g1_0, g2_0), (32, 0xffffffff, g2_0, g1_0)]
-    transShift = offset
-    transMask = width
+    transShift, transMask = offset, width
     transpose_pair(edit g0_0, edit source, transShift, transMask)?
     transpose_pair(edit target, edit g3_0, transShift, transMask)?
   static for field in [g0_0, g1_0, g2_0]
@@ -81,9 +73,7 @@ arithmetic checked
 private fn square4_3: square8_1_signature
   let u v transShift transMask
   if colStep == 3
-    s = s0
-    d = d0
-    step = dstStep
+    s, d, step = s0, d0, dstStep
     goto unpack
   s = s0 -% 9
   d = d0 +% dstStep *% 3
@@ -154,9 +144,7 @@ arithmetic wrapping
 private fn square4_4: square8_1_signature
   let u v a b
   if colStep == 4
-    s = s0
-    d = d0
-    step = dstStep
+    s, d, step = s0, d0, dstStep
     goto unpack
   s = s0 - 12
   d = d0 + dstStep * 3
@@ -174,8 +162,7 @@ private fn square4_4: square8_1_signature
   g3_0 = src.u64le[s]
   g3_1 = src.u64le[s + 8]
   static for (source, target) in [(g0_0, g1_0), (g0_1, g1_1), (g2_0, g3_0), (g2_1, g3_1)]
-    transShift = 32
-    transMask = 0xffffffff
+    transShift, transMask = 32, 0xffffffff
     transpose_pair(edit source, edit target, transShift, transMask)?
   static for (source, target) in [(g0_0, g2_0), (g1_0, g3_0), (g0_1, g2_1)]
     dst.u64le[d] = source
@@ -212,8 +199,7 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   targetLen = dst.len
   guard span <= targetLen
   if dir & 1 ^ srcNeg == 0
-    srcBase = 0
-    srcStep = srcPitch
+    srcBase, srcStep = 0, srcPitch
     goto columns
   srcBase = (height - 1) * srcPitch
   srcStep = 0 - srcPitch
@@ -226,8 +212,7 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   colStep = 0 - unit
   output:
   if dstNeg == 0
-    dstBase = 0
-    dstStep = dstPitch
+    dstBase, dstStep = 0, dstPitch
     goto begin
   dstBase = (count - 1) * dstPitch
   dstStep = 0 - dstPitch

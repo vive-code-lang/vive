@@ -17,8 +17,7 @@ private fn weight_abs(edit v)
 private fn weight_div(v den) -> result
   sign = v ^ den
   sar(sign, sign, 63, 64)
-  n = v
-  d = den
+  n, d = v, den
   invoke weight_abs(n) ?
   invoke weight_abs(d) ?
   q = n / d
@@ -61,8 +60,7 @@ private fn weight_kernel(distance mode fone, edit scale) -> out
 # The table stores a source position and up to a four-word-aligned support per destination.
 private fn sws_weight_shape(edit src dst step, mode) -> fs pitch
   if mode == 0
-    fs = 1
-    pitch = 5
+    fs, pitch = 1, 5
     return
   if mode == 1
     factor = 2
@@ -126,8 +124,7 @@ private fn weight_raw(edit table:owner, edit src, dst step, edit mode, fs pitch 
     maxpos = table[cell]?
   else
     maxpos = 0x7fffffffffffffff
-  lo = 0
-  accumulated = 0
+  lo, accumulated = 0, 0
   trim_left:
   guard lo < fs else left_done
   cell = base + lo
@@ -163,8 +160,7 @@ private fn weight_raw(edit table:owner, edit src, dst step, edit mode, fs pitch 
   j = j + 1
   goto shift
   trim_right:
-  tail = fs
-  accumulated = 0
+  tail, accumulated = fs, 0
   count:
   guard 1 < tail else done
   cell = base + tail
@@ -192,8 +188,7 @@ private fn weight_normalize(edit table work:owner, edit src taps base one)
   while j < taps
     work[j] = 0
     j = j +% 1
-  j = 0
-  sum = 0
+  j, sum = 0, 0
   while j < taps
     pos = orig +% j
     select.lt(pos, pos, 0x8000000000000000, pos, 0)
@@ -213,8 +208,7 @@ private fn weight_normalize(edit table work:owner, edit src taps base one)
   weight_div(sum, one, den)?
   select.eq(den, den, 0, 1, den)
   table[base] = start
-  j = 0
-  error = 0
+  j, error = 0, 0
   sar(half, den, 1, 64)
   while j < taps
     v = work[j]?
@@ -267,8 +261,7 @@ private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one pha
   tmp = 0x40000000000000
   divmod(fone, rem, tmp, scale) ?
   divmod(cutoff, rem, fone, 500) ?
-  largest = 1
-  i = dst
+  largest, i = 1, dst
   while i
     i = i -% 1
     weight_raw(.., count) ?
@@ -307,8 +300,7 @@ fn sws_axis_phase(edit src dst step mode unit phase) -> plan:owner, pitch taps
   owner.new(working, n) ?
   if try sws_weights(working, .., row, unit, phase, count)
     move(working, plan)
-    pitch = row
-    taps = count
+    pitch, taps = row, count
     return
   drop(working)
   fail

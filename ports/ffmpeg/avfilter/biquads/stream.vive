@@ -47,8 +47,7 @@ private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabl
   b2 = section_read(b, tmp, big, s)?
   section_read(cache, 0, big, s, w0)?
   w1 = section_read(cache, width, big, s)?
-  w2 = 0
-  w3 = 0
+  w2, w3 = 0, 0
   if mode == 2
     drop(w2)
     w2 = section_read(cache, tmp, big, s)?

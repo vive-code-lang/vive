@@ -182,11 +182,9 @@ private fn reconstruct_block(edit pixels block, stride depth side mode paired) -
   select.lt(origin, stride, 0x8000000000000000, 0, origin)
   mask = (1 << depth) - 1
   if mode == 2
-    row = 0
-    pos = 0
+    row, pos = 0, 0
     bypass_row:
-    col = 0
-    at = origin
+    col, at = 0, origin
     repeat
       coeff(block, ..) ?
       add_bypass(pixels, at, unit, val)?
@@ -206,8 +204,7 @@ private fn reconstruct_block(edit pixels block, stride depth side mode paired) -
     invoke put_coeff(block, at, unit, rem) ?
     row = 0
     dc_row:
-    col = 0
-    at = origin
+    col, at = 0, origin
     repeat
       add_sample(pixels, at, unit, mask, val)?
       at += unit
@@ -217,10 +214,7 @@ private fn reconstruct_block(edit pixels block, stride depth side mode paired) -
     row += 1
     guard row < side -> dc_row, done
   put_coeff(block, at, ..) ?
-  pass = 0
-  col = 0
-  instep = coefficient_row
-  outstep = coefficient_row
+  pass, col, instep, outstep = 0, 0, coefficient_row, coefficient_row
   line:
   if pass == 0
     pos = col * coefsize
@@ -241,9 +235,7 @@ private fn reconstruct_block(edit pixels block, stride depth side mode paired) -
   # The paired 8-bit transform shifts signed 16-bit results. Rounding at the
   # DC input is equivalent modulo 2^16 since the second pass never halves x0.
   pass = paired + 1
-  instep = coefsize
-  outstep = stride
-  col = 0
+  instep, outstep, col = coefsize, stride, 0
   goto line
   clear:
   at = 0
@@ -316,9 +308,7 @@ fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind
   span = (side - 1) * pitch
   span += side * unit
   limit = n - span
-  total = 0
-  pass = 0
-  i = 0
+  total, pass, i = 0, 0, 0
   scan_slot:
   index = i
   guard kind == 4, i >= 4 else positioned
@@ -361,8 +351,7 @@ fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind
   i += inc
   guard i >= slots else scan_slot
   if pass == 0
-    pass = 1
-    i = 0
+    pass, i = 1, 0
     goto scan_slot
   return total
 
@@ -394,8 +383,7 @@ private fn dc_column(edit dst, base step half unit qmul a b c d)
   z1 = a - c
   z2 = b - d
   z3 = b + d
-  bias = 128
-  shift = 8
+  bias, shift = 128, 8
   val = z0 + z3
   quantized_dc(dst, base, ..) ?
   at = base + step
@@ -457,8 +445,7 @@ fn h264_idct_chroma_dc(edit block, depth rows qmul) -> out
   u0, v0 = dc_pair(block, zero, step, unit)?
   u1, v1 = dc_pair(block, pitch, step, unit)?
   if rows == 2
-    bias = 0
-    shift = 7
+    bias, shift = 0, 7
     val = u0 + u1
     quantized_dc(block, zero, ..) ?
     val = v0 + v1

@@ -67,9 +67,7 @@ private fn bgr_420(edit src, uplane vplane:mutbytes, w h s0 u0 v0 ss us vs, edit
     y = y +% 2
 
 private fn inverse_horizontal(edit image mid plan:owner, iw cw h pitch taps, edit range)
-  one = 1
-  ix = 0
-  y = 0
+  one, ix, y = 1, 0, 0
   while y < h
     row = y *% iw
     x = 0
@@ -78,9 +76,7 @@ private fn inverse_horizontal(edit image mid plan:owner, iw cw h pitch taps, edi
       first = plan[base]?
       first = first +% row
       cell = base +% 1
-      j = 0
-      su = 0
-      sv = 0
+      j, su, sv = 0, 0, 0
       while j < taps
         w = plan[cell]?
         if w != 0
@@ -122,9 +118,7 @@ private fn inverse_vertical(u v:mutbytes, edit mid plan:owner, cw ch u0 v0 us vs
     first = plan[base]?
     x = 0
     while x < cw
-      su = 262144
-      sv = 262144
-      j = 0
+      su, sv, j = 262144, 262144, 0
       cell = base +% 1
       while j < taps
         weight = plan[cell]?
@@ -154,18 +148,15 @@ private fn inverse_vertical(u v:mutbytes, edit mid plan:owner, cw ch u0 v0 us vs
 
 private fn inverse_chroma(edit src, edit u v:mutbytes, edit layout range location sub, w, edit h cw ch s0 u0 v0 ss us vs bpp uu vv)
   let target, step, px, py, nx, ny, xp:owner, yp:owner, image:owner, mid:owner
-  iw = w
-  half = 0
+  iw, half = w, 0
   guard sub == 2 -> axes, maybe
   maybe:
   guard w & 1 == 0 else axes
-  half = 1
-  iw = cw
+  half, iw = 1, cw
   axes:
   select.eq(hs, sub, 2, 0, 1)
   vsamp = sub == 0
-  mode = 2
-  dir = 1
+  mode, dir = 2, 1
   sws_chroma_position(location, hs, dir, target)?
   sws_resize_step(iw, cw, step)?
   phase = target *% step

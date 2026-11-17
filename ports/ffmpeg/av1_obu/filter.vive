@@ -23,8 +23,7 @@ fn av1_obu_filter_next(input:bytes) -> total start
     start = pos
     total = pos + width
     return
-  start = n
-  total = n
+  start, total = n, n
 
 # MOV borrows when all retained units occupy one contiguous region.
 fn av1_obu_filter_plan(input:bytes) -> size offset fragmented

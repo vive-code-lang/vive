@@ -7,13 +7,11 @@ private fn rice_context(state bits) -> k drift bias count
   n = state >> 56
   guard n in 1..129
   error = state & 0xffffffff
-  magnitude = n
-  shift = 0
+  magnitude, shift = n, 0
   while error > magnitude
     magnitude <<%= 1
     shift +%= 1
-  k = shift
-  count = n
+  k, count = shift, n
   drift = state >> 32
   sext(drift, drift, 16)
   bias = state >> 48
@@ -37,8 +35,7 @@ private fn rice_update(state value drift bias count) -> out
   sar(sign, value, 63, 64)
   error = error +% ((value ^ sign) -% sign) & 0xffffffff
   d = drift +% value
-  n = count
-  b = bias
+  n, b = count, bias
   if n == 128
     n >>= 1
     sar(d, d, 1, 64)
@@ -102,9 +99,7 @@ arithmetic checked
 private fn rice_suffix(src:bytes, start stop width) -> value
   avail = stop -% start
   guard width <= avail
-  pos = start
-  left = width
-  acc = 0
+  pos, left, acc = start, width, 0
   while left
     byte = src[pos >> 3]
     avail = pos & 7
@@ -130,8 +125,7 @@ fn ffv1_rice_get(src:bytes, start stop bits state) -> value consumed next
   need +%= extra
   guard need <= physical
   select.le(k, k, bits, k, bits)
-  zeros = 0
-  pos = start
+  zeros, pos = 0, start
   prefix:
   if zeros != 12
     guard pos < stop
@@ -147,8 +141,7 @@ fn ffv1_rice_get(src:bytes, start stop bits state) -> value consumed next
     n = k
     mapped = zeros <<% k
     goto suffix_bits
-  n = bits
-  mapped = 11
+  n, mapped = bits, 11
   suffix_bits:
   suffix = rice_suffix(src, pos, stop, n)?
   mapped +%= suffix

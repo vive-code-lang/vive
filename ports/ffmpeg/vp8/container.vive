@@ -20,18 +20,11 @@ fn vp8_header(src:bytes) -> key version display width height control size
     guard 0 < w, 0 < h
     at = 10
     goto extent
-  w = 0
-  h = 0
-  at = 3
+  w, h, at = 0, 0, 3
   extent:
   guard (at +% part) < cap
   key = type ^ 1
-  version = ver
-  display = show
-  width = w
-  height = h
-  control = at
-  size = part
+  version, display, width, height, control, size = ver, show, w, h, at, part
 
 arithmetic wrapping
 
@@ -45,9 +38,7 @@ fn vp8_partitions(src:bytes, dst:mutbytes, start count) -> wrote
   n *= 3
   data = start + n
   guard data <= cap
-  at = start
-  i = 0
-  out = 0
+  at, i, out = start, 0, 0
   repeat
     left = cap - data
     i += 1

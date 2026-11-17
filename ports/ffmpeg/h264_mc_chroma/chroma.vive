@@ -121,9 +121,7 @@ private fn mc_integer(source, edit target, edit so doff, stride width height uni
   select.eq(mask, unit, 1, 0x7f7f7f7f7f7f7f7f, 0x7fff7fff7fff7fff)
   y = 0
   repeat
-    x = 0
-    si = so
-    di = doff
+    x, si, di = 0, so, doff
     repeat
       mc_pack_load(source, si, length, a)?
       if avg != 0
@@ -159,13 +157,9 @@ fn h264_mc_chroma(source, edit target, edit so doff, stride depth width height x
     mc_integer(source, edit target, edit so, edit doff, stride, width, height, unit, avg)?
     goto done
   a, b, c, d = mc_weights(x, y)?
-  sr = so
-  dr = doff
-  i = 0
+  sr, dr, i = so, doff, 0
   repeat
-    si = sr
-    di = dr
-    j = 0
+    si, di, j = sr, dr, 0
     repeat
       value = mc_filter(source, si, sx, sy, unit, a, b, c, d)?
       mc_write(edit target, di, unit, avg, edit value)?
@@ -190,13 +184,9 @@ fn h264_mc_chroma_shared(edit plane:mutbytes, so doff stride depth width height 
   mc_span(plane, doff, stride, height, width, unit)?
   if height != 0
     a, b, c, d = mc_weights(x, y)?
-    sr = so
-    dr = doff
-    i = 0
+    sr, dr, i = so, doff, 0
     repeat
-      si = sr
-      di = dr
-      j = 0
+      si, di, j = sr, dr, 0
       repeat
         value = mc_filter(plane, si, sx, sy, unit, a, b, c, d)?
         mc_write(edit plane, di, unit, avg, edit value)?

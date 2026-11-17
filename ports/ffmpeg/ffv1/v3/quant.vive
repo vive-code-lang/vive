@@ -40,9 +40,7 @@ private fn ffv3_quant_level(depth shape input) -> value
 fn ffv3_quant_defaults(q:mutbytes, depth model)
   guard model <= 1
   select.eq(levels, depth, 8, 11, 9)
-  group = 0
-  at = 0
-  scale = 1
+  group, at, scale = 0, 0, 1
   while group != 5
     shape = 1
     guard group >= 2 else start
@@ -70,16 +68,12 @@ fn ffv3_quant_defaults(q:mutbytes, depth model)
 # The per-group bank occupies [32,64). Quantizer tables for all models are
 # contiguous, but no bitstream-provided length can overwrite the next group.
 fn ffv3_quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, qs:mutbytes, write model) -> contexts
-  scale = 1
-  group = 0
+  scale, group = 1, 0
   gbase = model *% 2560
-  bank = 32
-  size = 32
-  fill = 128
+  bank, size, fill = 32, 32, 128
   while group != 5
     invoke ffv3_fill(state, bank, size, fill) ?
-    groups = 0
-    pos = 0
+    groups, pos = 0, 0
     while pos != 128
       if write == 0
         encoded = 0

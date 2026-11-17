@@ -87,8 +87,7 @@ private fn cavlc_positions(src, edit pos, limit maximum total) -> positions
     index = maximum - total
     guard zeros <= index
   index = total + zeros - 1
-  i = 0
-  packed = 0
+  i, packed = 0, 0
   place:
   shift = i << 2
   packed += index << shift
@@ -146,8 +145,7 @@ fn h264_cavlc(src, start limit nc maximum, edit block:mutbytes) -> next
   ones = token & 3
   guard total <= maximum
   if total != 0
-    i = 0
-    suffix = 0
+    i, suffix = 0, 0
     if 10 < total
       suffix = ones < 3
     positions = cavlc_levels(src, edit pos, limit, maximum, total, ones, i, edit suffix, edit block)?

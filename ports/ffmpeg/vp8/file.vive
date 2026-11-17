@@ -38,8 +38,7 @@ fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count
       guard vp == 0
       vp8_header(src[data,size], key, ver, show, iw, ih, body, first)?
       guard key == 1, show == 1
-      vp = data
-      vn = size
+      vp, vn = data, size
       if ext != 0
         guard iw == w, ih == h
       drop key, ver, show, iw, ih, body, first
@@ -47,8 +46,7 @@ fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count
     if kind == 0x414c5048
       guard vp == 0, ap == 0, 0 < size
       guard flags & 16 == 16
-      ap = data
-      an = size
+      ap, an = data, size
       goto advance
     if kind == 0x49434350
       guard vp == 0, profile == 0
@@ -84,8 +82,7 @@ fn vp8_crop(src:bytes, dst:mutbytes, stride w h) -> written
   size = w * h
   cap = dst.len
   guard size <= cap
-  y = 0
-  di = 0
+  y, di = 0, 0
   repeat
     si = y * stride
     x = 0

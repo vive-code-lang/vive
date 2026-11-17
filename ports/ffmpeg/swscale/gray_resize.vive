@@ -15,8 +15,7 @@ private fn gray_horizontal(src:bytes, edit mid plan:owner, sh dw ss pitch taps b
     while x < dw
       base = x *% pitch
       first = plan[base]?
-      sum = 0
-      j = 0
+      sum, j = 0, 0
       while j < taps
         cell = base +% j +% 1
         w = plan[cell]?
@@ -95,8 +94,7 @@ private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps 
     invoke geometry_dither_y(ry) ?
     x = 0
     while x < dw
-      j = 0
-      sum = rounded
+      j, sum = 0, rounded
       while j < taps
         cell = base +% j +% 1
         coeff = plan[cell]?
@@ -172,11 +170,9 @@ private fn gray8_pack(edit plan:owner, dw pitch groups)
   x = 0
   while x < dw
     i = (x * pitch) + 1
-    target = i
-    g = 0
+    target, g = i, 0
     while g < groups
-      k = 0
-      combined = 0
+      k, combined = 0, 0
       while k < 4
         c = plan[i]?
         c &= 65535
@@ -218,8 +214,7 @@ private fn gray8_dot4(edit samples weights sum)
 arithmetic wrapping
 
 private fn gray8_horizontal(src:bytes, edit mid packed:owner, sh dw ss pitch groups)
-  target = 0
-  y = 0
+  target, y = 0, 0
   while y < sh
     row = y * ss
     x = 0
@@ -228,8 +223,7 @@ private fn gray8_horizontal(src:bytes, edit mid packed:owner, sh dw ss pitch gro
       first = packed[base]?
       pos = row + first
       cell = base + 1
-      sum = 0
-      j = 0
+      sum, j = 0, 0
       while j < groups
         w = packed[cell]?
         samples = src.u32le[pos]

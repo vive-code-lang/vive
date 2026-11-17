@@ -89,8 +89,7 @@ fn vp8_residual_add(image:mutbytes, edit coeff:mutbytes, pos stride dc_only) -> 
   vp8_transform(coeff, type)?
   delta = 0
   start:
-  n = 0
-  max = 255
+  n, max = 0, 255
   repeat
     if dc_only == 0
       at = n <<% 1
@@ -158,9 +157,7 @@ fn vp8_intra_reconstruct(edit yplane uplane vplane coeff edge:mutbytes, mb:bytes
     dim = 16
     vp8_prediction(edit yplane, edit edge, stride, x, y, dim, luma)?
     vp8_luma_dc(edit coeff)?
-  k = 0
-  dim = 4
-  count = 32
+  k, dim, count = 0, 4, 32
   repeat
     bx = k & 3
     by = k >> 2

@@ -56,8 +56,7 @@ private fn square4_4: square8_1_signature
   s, d, step = transpose_tile_origin(s0, d0, colStep, dstStep, last)?
   static for (source, target) in [(a0, a1), (b0, b1), (c0, c1), (e0, e1)]
     source, target = read_pair(src, edit s, srcStep)?
-  shift = 32
-  mask = 0xffffffff
+  shift, mask = 32, 0xffffffff
   static for (source, target) in [(a0, b0), (a1, b1), (c0, e0), (c1, e1)]
     transpose_pair(edit source, edit target, shift, mask)?
   static for (source, target) in [(a0, c0), (b0, e0), (a1, c1), (b1, e1)]
@@ -89,8 +88,7 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   targetLen = dst.len
   guard span <= targetLen
   if dir & 1 ^ srcNeg == 0
-    srcBase = 0
-    srcStep = srcPitch
+    srcBase, srcStep = 0, srcPitch
     goto columns
   srcBase = (height - 1) * srcPitch
   srcStep = 0 - srcPitch
@@ -103,8 +101,7 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   colStep = 0 - unit
   output:
   if dstNeg == 0
-    dstBase = 0
-    dstStep = dstPitch
+    dstBase, dstStep = 0, dstPitch
     goto begin
   dstBase = (count - 1) * dstPitch
   dstStep = 0 - dstPitch

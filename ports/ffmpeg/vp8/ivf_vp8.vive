@@ -32,9 +32,7 @@ fn vp8_ivf_packet(src, pos) -> timestamp data size next
   left -%= 12
   guard n <= left
   at = pos +% 12
-  timestamp = pts
-  data = at
-  size = n
+  timestamp, data, size = pts, at, n
   next = at +% n
 
 # Inspect all packet headers before exposing any output. Coded dimensions

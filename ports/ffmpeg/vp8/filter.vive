@@ -40,10 +40,7 @@ private fn vp8_filter_sample(edit img, edge step threshold interior hev simple o
   drop dp, dq
   flat = 1
   if simple != 1
-    pp = p0
-    qq = q0
-    i = 1
-    flat = 1
+    pp, qq, i, flat = p0, q0, 1, 1
     repeat
       off = i *% step
       at = edge -% off -% step

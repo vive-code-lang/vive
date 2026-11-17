@@ -67,11 +67,9 @@ private fn vp8_magnitude(src cfg:bytes, edit state, node) -> value
   value = cat + acc
 
 private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type context first quant) -> nz
-  n = first
-  ctx = context
+  n, ctx = first, context
   typebase = type * 264 + 128
-  nonzero = 0
-  test_eob = 1
+  nonzero, test_eob = 0, 1
   position:
   guard n < 16 else done
   band = n
@@ -86,8 +84,7 @@ private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type conte
   p = cfg[node + 1]
   bit = vp8_bit(src, edit state, p)?
   if bit == 0
-    ctx = 0
-    test_eob = 0
+    ctx, test_eob = 0, 0
     drop(bit)
     n += 1
     goto position
@@ -95,8 +92,7 @@ private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type conte
   drop(bit)
   bit = vp8_bit(src, edit state, p)?
   if bit == 0
-    magnitude = 1
-    ctx = 1
+    magnitude, ctx = 1, 1
     goto sign
   magnitude = vp8_magnitude(src, cfg, edit state, node)?
   ctx = 2
@@ -115,8 +111,7 @@ private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type conte
   invoke vp8_zigzag(at) ?
   at <<= 1
   coeff.u16le[at] = magnitude
-  nonzero = 1
-  test_eob = 1
+  nonzero, test_eob = 1, 1
   drop bit, magnitude
   n += 1
   goto position
@@ -143,8 +138,7 @@ fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start m
   segment = mb[0]
   skip = mb[1]
   base = segment *% 12 +% 64
-  state = start
-  any = 0
+  state, any = start, 0
   if skip
     static for field in [top, left]
       context.u64le[field] = 0
@@ -163,8 +157,7 @@ fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start m
     a = context[ta]
     b = context[la]
     sum = a +% b
-    type = 1
-    first = 0
+    type, first = 1, 0
     quant = base +% 4
     vp8_coeff_block(src, cfg, coeff[768,32], state, type, sum, ..) ?
     context[ta] = nz
@@ -186,8 +179,7 @@ fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start m
     b = k >> 1 & 1
     a +%= n
     b +%= n
-    type = 2
-    first = 0
+    type, first = 2, 0
     quant = base +% 8
     contexts:
     ta = top +% a

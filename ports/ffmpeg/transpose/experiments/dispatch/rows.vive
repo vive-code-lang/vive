@@ -35,8 +35,7 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   targetLen = dst.len
   guard span <= targetLen
   if dir & 1 ^ srcNeg == 0
-    srcBase = 0
-    srcStep = srcPitch
+    srcBase, srcStep = 0, srcPitch
     goto columns
   srcBase = (height - 1) * srcPitch
   srcStep = 0 - srcPitch
@@ -49,8 +48,7 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   colStep = 0 - unit
   output:
   if dstNeg == 0
-    dstBase = 0
-    dstStep = dstPitch
+    dstBase, dstStep = 0, dstPitch
     goto begin
   dstBase = (count - 1) * dstPitch
   dstStep = 0 - dstPitch

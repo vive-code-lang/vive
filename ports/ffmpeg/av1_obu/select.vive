@@ -24,8 +24,7 @@ fn av1_select_config_obu(input:bytes, kinds forbidden) -> end begin payload_at p
     begin = pos
     end = pos + width
     payload_at = pos + lead
-    payload_bytes = body
-    tag = kind
+    payload_bytes, tag = body, kind
     return
   return n, n, n, 0, 0
 

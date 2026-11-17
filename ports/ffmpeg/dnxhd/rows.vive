@@ -14,8 +14,7 @@ fn dnxhd_decode_rows(src:bytes, prefix width height interlaced capacity) -> colu
   mbh = height +% 15 >> 4
   if mbh == count
     pixels <<%= interlaced
-  failure_row = 0
-  failure_offset = 0
+  failure_row, failure_offset = 0, 0
   invoke dnxhd_data_offset(count, start) ?
   guard count > 68 else check_height
   dnxhd_hr_prefix(prefix) -> check_height, classic_height
@@ -47,16 +46,10 @@ fn dnxhd_decode_rows(src:bytes, prefix width height interlaced capacity) -> colu
   reason = 3
   goto publish
   bad_entry:
-  failure_row = i
-  failure_offset = value
-  reason = 4
+  failure_row, failure_offset, reason = i, value, 4
   publish:
   columns = width +% 15 >> 4
-  rows = count
-  picture_height = pixels
-  data_at = start
-  bad_row = failure_row
-  bad_offset = failure_offset
+  rows, picture_height, data_at, bad_row, bad_offset = count, pixels, start, failure_row, failure_offset
 
 # A row worker borrows the already validated header for its single offset.
 fn dnxhd_row_offset(header:bytes, row) -> offset

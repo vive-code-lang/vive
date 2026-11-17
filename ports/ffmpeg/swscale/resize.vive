@@ -77,8 +77,7 @@ private fn resize_mono_row(src, dst, fmt sw dw xs y)
   col +%= 1
   guard col == 8 else next
   write dst[edit i] u8(packed)
-  col = 0
-  packed = 0
+  col, packed = 0, 0
   goto next
   tail:
   if col == 0
