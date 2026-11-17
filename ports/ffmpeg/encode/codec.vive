@@ -151,10 +151,8 @@ fn enc_cancel_send take retry:RetryFrame -> encoder, empty:FrameShell ! encoder 
 fn enc_flush take encoder -> draining:DrainingMpeg4 ! encoder, why:word
   let e
   with move encoder as e
-    if try invoke raw_flush(e, why)
-      pack draining e
-      return
-    fail
+    invoke raw_flush e why ?
+    pack draining e
 
 static for (operation, Input, Output, result, settle) in [
   (enc_release_sent, SentFrame, FrameShell, empty, raw_frame_unref),
@@ -222,10 +220,8 @@ fn gate_open access:RecodeAccess input stream:word -> encoder
 fn gate_receive access:RecodeAccess edit d take shell -> picture ! shell, why:word
   let f
   with move shell as f
-    if try invoke raw_receive(d, f, why)
-      pack picture f
-      return
-    fail
+    invoke raw_receive d f why ?
+    pack picture f
 
 fn prepare_frame edit encoder take decoded:RecodePicture edit index -> frame ! shell:FrameShell
   unpack encoder e
@@ -293,10 +289,8 @@ fn gate_offer access job take picture -> shell ! picture
 fn gate_take access edit job take shell -> picture ! shell, why:word
   let spare full
   with move shell as spare
-    if try invoke raw_take(job, spare, full, why)
-      pack picture full
-      return
-    fail
+    invoke raw_take job spare full why ?
+    pack picture full
 
 fn drop_picture take picture -> shell ! shell
   unpack picture f

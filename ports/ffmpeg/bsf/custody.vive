@@ -82,10 +82,8 @@ private fn allocate<Shell> edit input:BsfPacket<Shell> edit size -> out:BsfAlloc
 private fn copy_props<Shell> edit input:BsfPacket<Shell> take out:BsfAllocated -> copied:BsfWithProperties ! out, why:word
   let h
   with move out as ..
-    if try invoke io_props(input.h, h, why)
-      pack copied h
-      return
-    fail
+    invoke io_props input.h h why ?
+    pack copied h
 
 # Successful fill publishes the output to the caller. On refusal both references stay live.
 private fn fill<Shell> edit input:BsfPacket<Shell> take copied:BsfWithProperties policy ! copied, why:word

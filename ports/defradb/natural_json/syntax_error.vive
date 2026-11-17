@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../message_row.vive
 import value_span.vive
 import syntax_quote.vive
 import ../../../core/std/byte_copy.vive
@@ -55,18 +56,7 @@ arithmetic wrapping
 namespace syntax
 
 private fn atom token out at -> next
-  first = token
-  invoke syntax_offsets first ?
-  stop = token + 1
-  invoke syntax_offsets stop ?
-  pos = at
-  while first < stop
-    octet = first
-    invoke syntax_octets octet ?
-    out[pos] = octet
-    first += 1
-    pos += 1
-  next = pos
+  expand WriteMessage(token, syntax_offsets, syntax_octets, octet)
 
 # Each ancestor wraps its parseObject/parseArray failure and the failed child.
 # A missing delimiter in the innermost container has no child-value wrapper.

@@ -708,20 +708,16 @@ private record SetRetainVisit<K> pos:BTreeReadVisit<K,word>
 fn retain<K>(take set:BTreeSet<K>) -> scan ! set
   let tree:BTreeMap<K,word>, inner:BTreeRetain<K,word>
   with move set as tree
-    if try btree_retain(tree, inner)
-      pack scan inner
-      return
-    fail
+    invoke btree_retain tree inner ?
+    pack scan inner
 
 namespace btree_set_retain
 
 fn next<K> take scan -> visit ! scan
   let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>
   with move scan as inner
-    if try btree_retain_read_next(inner, pos)
-      pack visit pos
-      return
-    fail
+    invoke btree_retain_read_next inner pos ?
+    pack visit pos
 
 fn key<K>(edit visit:ref<SetRetainVisit<K>>) -> key:ref<K>@visit
   pos = &visit.pos
@@ -730,30 +726,24 @@ fn key<K>(edit visit:ref<SetRetainVisit<K>>) -> key:ref<K>@visit
 fn keep<K> take visit -> scan ! visit
   let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>
   with move visit as ..
-    if try btree_retain_read_keep(pos, inner)
-      pack scan inner
-      return
-    fail
+    invoke btree_retain_read_keep pos inner ?
+    pack scan inner
 
 fn remove<K> take visit -> key:K, scan ! visit
   let inner:BTreeRetain<K,word>, pos:BTreeReadVisit<K,word>, pair:KeyValue<K,word>, unit
   with move visit as ..
-    if try btree_retain_read_take(pos, pair, inner)
-      unpack pair key unit
-      drop(unit)
-      pack scan inner
-      return
-    fail
+    invoke btree_retain_read_take pos pair inner ?
+    unpack pair key unit
+    drop(unit)
+    pack scan inner
 
 namespace btree
 
 fn set_retain_finish<K> take scan -> set:BTreeSet<K> ! scan
   let inner:BTreeRetain<K,word>, tree:BTreeMap<K,word>
   with move scan as inner
-    if try retain_finish(inner, tree)
-      pack set tree
-      return
-    fail
+    invoke retain_finish inner tree ?
+    pack set tree
 
 fn set_split_off<K>(edit set:BTreeSet<K>, edit query:ref<K>) -> upper:BTreeSet<K>
   let high:BTreeMap<K,word>

@@ -36,6 +36,31 @@ def observe(fn, *inputs):
 
 def main():
     with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
+fn caller(x, pattern) -> selected visits dynamic
+  visits = 0
+  match x
+    1000 | 1003 => selected = 1
+    1003 | 1011 | 1063 => selected = 2
+    1042 => selected = 3
+    1008 => selected = 4
+    1024 => selected = 5
+    1032 => selected = 6
+    _ => selected = 0
+  match x
+    1000 => dynamic = 1
+    pattern =>
+      visits +%= 1
+      dynamic = 2
+    1011 | 1012 | 1013 | 1014 | 1015 => dynamic = 3
+    _ => dynamic = 0
+""", [WORD, WORD])
+        for value, selected in [(999, 0), (1000, 1), (1002, 0), (1003, 1),
+                                (1042, 3), (1063, 2), (1064, 0), (1127, 0), (2**64 - 1, 0)]:
+            assert observe(fn, value, value) == (selected, int(value != 1000), 1 if value == 1000 else 2)
+        assert observe(fn, 1011, 99) == (2, 0, 3)
+
+    with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         fn = export(work, """places: word
 signature update edit acc, x

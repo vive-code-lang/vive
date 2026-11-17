@@ -46,70 +46,9 @@ static for (muxer, audio, video, streams) in [
     audio video 0 0x80 streams
   end
 
-table ac3_title u8
-  "raw AC-3"
-end
-
-table ac3_extensions u8
-  "ac3"
-end
-
-table ac3_mime u8
-  "audio/x-ac3"
-end
-
-static for (muxer, title, extensions) in [
-  (adx, "CRI ADX", "adx"),
-  (aptx, "raw aptX (Audio Processing Technology for Bluetooth)", "aptx"),
-  (aptx_hd, "raw aptX HD (Audio Processing Technology for Bluetooth)", "aptxhd"),
-  (avs2, "raw AVS2-P2/IEEE1857.4 video", "avs,avs2"),
-  (avs3, "AVS3-P2/IEEE1857.10", "avs3"),
-  (cavsvideo, "raw Chinese AVS (Audio Video Standard) video", "cavs")
-]
-  table {muxer}_title u8
-    title
-  end
-  table {muxer}_extensions u8
-    extensions
-  end
-
 static for (muxer, title) in [
   (codec2raw, "raw codec2 muxer"),
-  (data, "raw data")
-]
-  table {muxer}_title u8
-    title
-  end
-
-static for (muxer, title, extensions) in [
-  (dfpwm, "raw DFPWM1a", "dfpwm"),
-  (dirac, "raw Dirac", "drc,vc2"),
-  (dnxhd, "raw DNxHD (SMPTE VC-3)", "dnxhd,dnxhr")
-]
-  table {muxer}_title u8
-    title
-  end
-  table {muxer}_extensions u8
-    extensions
-  end
-
-static for (muxer, title, extensions, mime) in [
-  (dts, "raw DTS", "dts", "audio/x-dca"),
-  (eac3, "raw E-AC-3", "eac3,ec3", "audio/x-eac3"),
-  (g722, "raw G.722", "g722", "audio/G722"),
-  (g723_1, "raw G.723.1", "tco,rco", "audio/g723")
-]
-  table {muxer}_title u8
-    title
-  end
-  table {muxer}_extensions u8
-    extensions
-  end
-  table {muxer}_mime u8
-    mime
-  end
-
-static for (muxer, title) in [
+  (data, "raw data"),
   (g726, "raw big-endian G.726 (\"left-justified\")"),
   (g726le, "raw little-endian G.726 (\"right-justified\")")
 ]
@@ -117,94 +56,25 @@ static for (muxer, title) in [
     title
   end
 
-static for (muxer, title, extensions, mime) in [
-  (gsm, "raw GSM", "gsm", "audio/x-gsm"),
-  (h261, "raw H.261", "h261", "video/x-h261"),
-  (h263, "raw H.263", "h263", "video/x-h263")
-]
-  table {muxer}_title u8
-    title
-  end
-  table {muxer}_extensions u8
-    extensions
-  end
-  table {muxer}_mime u8
-    mime
-  end
-
 static for (muxer, title, extensions) in [
+  (adx, "CRI ADX", "adx"),
+  (aptx, "raw aptX (Audio Processing Technology for Bluetooth)", "aptx"),
+  (aptx_hd, "raw aptX HD (Audio Processing Technology for Bluetooth)", "aptxhd"),
+  (avs2, "raw AVS2-P2/IEEE1857.4 video", "avs,avs2"),
+  (avs3, "AVS3-P2/IEEE1857.10", "avs3"),
+  (cavsvideo, "raw Chinese AVS (Audio Video Standard) video", "cavs"),
+  (dfpwm, "raw DFPWM1a", "dfpwm"),
+  (dirac, "raw Dirac", "drc,vc2"),
+  (dnxhd, "raw DNxHD (SMPTE VC-3)", "dnxhd,dnxhr"),
   (h264, "raw H.264 video", "h264,264"),
   (vvc, "raw H.266/VVC video", "vvc,h266,266"),
   (hevc, "raw HEVC video", "hevc,h265,265"),
   (evc, "raw EVC video", "evc"),
-  (m4v, "raw MPEG-4 video", "m4v")
-]
-  table {muxer}_title u8
-    title
-  end
-  table {muxer}_extensions u8
-    extensions
-  end
-
-table mjpeg_title u8
-  "raw MJPEG video"
-end
-
-table mjpeg_extensions u8
-  "mjpg,mjpeg"
-end
-
-table mjpeg_mime u8
-  "video/x-mjpeg"
-end
-
-table mlp_title u8
-  "raw MLP"
-end
-
-table mlp_extensions u8
-  "mlp"
-end
-
-static for (muxer, title, extensions, mime) in [
-  (mp2, "MP2 (MPEG audio layer 2)", "mp2,m2a,mpa", "audio/mpeg"),
-  (mpeg1video, "raw MPEG-1 video", "mpg,mpeg,m1v", "video/mpeg")
-]
-  table {muxer}_title u8
-    title
-  end
-  table {muxer}_extensions u8
-    extensions
-  end
-  table {muxer}_mime u8
-    mime
-  end
-
-static for (muxer, title, extensions) in [
+  (m4v, "raw MPEG-4 video", "m4v"),
+  (mlp, "raw MLP", "mlp"),
   (mpeg2video, "raw MPEG-2 video", "m2v"),
   (obu, "AV1 low overhead OBU", "obu"),
-  (rawvideo, "raw video", "yuv,rgb")
-]
-  table {muxer}_title u8
-    title
-  end
-  table {muxer}_extensions u8
-    extensions
-  end
-
-table sbc_title u8
-  "raw SBC"
-end
-
-table sbc_extensions u8
-  "sbc,msbc"
-end
-
-table sbc_mime u8
-  "audio/x-sbc"
-end
-
-static for (muxer, title, extensions) in [
+  (rawvideo, "raw video", "yuv,rgb"),
   (truehd, "raw TrueHD", "thd"),
   (vc1, "raw VC-1 video", "vc1")
 ]
@@ -213,6 +83,30 @@ static for (muxer, title, extensions) in [
   end
   table {muxer}_extensions u8
     extensions
+  end
+
+static for (muxer, title, extensions, mime) in [
+  (ac3, "raw AC-3", "ac3", "audio/x-ac3"),
+  (dts, "raw DTS", "dts", "audio/x-dca"),
+  (eac3, "raw E-AC-3", "eac3,ec3", "audio/x-eac3"),
+  (g722, "raw G.722", "g722", "audio/G722"),
+  (g723_1, "raw G.723.1", "tco,rco", "audio/g723"),
+  (gsm, "raw GSM", "gsm", "audio/x-gsm"),
+  (h261, "raw H.261", "h261", "video/x-h261"),
+  (h263, "raw H.263", "h263", "video/x-h263"),
+  (mjpeg, "raw MJPEG video", "mjpg,mjpeg", "video/x-mjpeg"),
+  (mp2, "MP2 (MPEG audio layer 2)", "mp2,m2a,mpa", "audio/mpeg"),
+  (mpeg1video, "raw MPEG-1 video", "mpg,mpeg,m1v", "video/mpeg"),
+  (sbc, "raw SBC", "sbc,msbc", "audio/x-sbc")
+]
+  table {muxer}_title u8
+    title
+  end
+  table {muxer}_extensions u8
+    extensions
+  end
+  table {muxer}_mime u8
+    mime
   end
 
 # The DATA initializer's failed stream count selects a host-mapped error and diagnostic.

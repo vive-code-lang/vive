@@ -271,9 +271,9 @@ fn try_insert<K,V> edit tree:BTreeMap<K,V> take key take value ! key value
     # Only probe separately when a new element would require allocation.
     # At capacity, detect a duplicate before requesting any storage.
     guard free == 0 else locate
-    capacity:
     cap = entries.capacity
-    guard top >= cap else locate
+    if top < cap
+      goto locate
     guard root != 0 else grow
     tree_find .. slot -> refused_loan, grow
     grow:
@@ -669,13 +669,15 @@ fn seek_back<K,V> take tree:BTreeMap<K,V> edit query:K exclusive -> cur ! tree
 namespace tree
 
 private fn advance edit nodes:ref<owner> edit path edit depth, reverse edit slot
-  let node pos count child
+  let at node pos edge count child
+  on fail goto empty
   guard depth != 0
   depth -= 2
   node = path[depth]?
   at = depth + 1
   pos = path[at]?
-  at = node + 1 + pos
+  at = node + 1
+  at += pos
   ref.load slot nodes at ?
   if !reverse
     pos += 1
@@ -694,6 +696,9 @@ private fn advance edit nodes:ref<owner> edit path edit depth, reverse edit slot
     at += edge
     ref.load child nodes at ?
     spine .. child reverse ?
+  return
+  empty:
+  fail
 
 namespace btree
 
@@ -1684,9 +1689,11 @@ private fn tree_repack edit nodes links edit head, count edit root top
   unit = 1
   height:
   next = unit * 10
-  if count >= next
-    unit = next
-    goto height
+  if count < next
+    goto start
+  unit = next
+  goto height
+  start:
   root, top = 20, 40
   node, n, after = root, count, 0
   visit:
@@ -2021,7 +2028,17 @@ private fn chain_handles edit nodes:ref<owner> edit path edit depth edit links v
 # allocation can split the transaction. Each moved pair records its exact
 # old slot until all transfers succeed.
 private fn bulk_split<K,V>(edit tree small:BTreeMap<K,V>, val count high total)
-  let nodes links other_nodes other_links:owner, entries other_entries:slots<KeyValue<K,V>>, root top_node top other_root other_node_top other_free_node other_free next, pair:KeyValue<K,V>
+  let nodes:owner
+  let entries:slots<KeyValue<K,V>>
+  let links:owner
+  let root top_node free_node top free:word
+  let other_nodes:owner
+  let other_entries:slots<KeyValue<K,V>>
+  let other_links:owner
+  let other_root other_node_top other_free_node other_top other_free:word
+  let view:ref<owner>
+  let depth forward kept low upper lo_head hi_head moving staying next saved src dst head:word
+  let pair:KeyValue<K,V>
   unpack tree ..
   unpack small other_nodes other_entries other_links other_root other_node_top other_free_node other_top other_free
   kept = total -% count
@@ -2145,7 +2162,24 @@ private fn append_put<K,V> edit entries edit links edit next take pair:KeyValue<
 namespace
 
 fn btree_append<K,V>(edit tree other:BTreeMap<K,V>)
-  let left right:BTreeIntoIter<K,V>, result:BTreeMap<K,V>, a b:KeyValue<K,V>, pa pb:ref<KeyValue<K,V>>, ka kb:ref<K>, nodes links left_nodes left_path right_nodes right_path:owner, entries left_entries right_entries:slots<KeyValue<K,V>>, root top_node free_node free n m left_root left_split left_depth left_back right_root right_split right_depth right_back, left_view right_view:ref<owner>
+  let left right:BTreeIntoIter<K,V>
+  let result:BTreeMap<K,V>
+  let a b:KeyValue<K,V>
+  let pa pb:ref<KeyValue<K,V>>
+  let ka kb:ref<K>
+  let nodes:owner
+  let entries:slots<KeyValue<K,V>>
+  let links:owner
+  let root top_node free_node top free n m cap next head order:word
+  let left_nodes:owner
+  let left_entries:slots<KeyValue<K,V>>
+  let left_path:owner
+  let left_root left_split left_depth left_back:word
+  let right_nodes:owner
+  let right_entries:slots<KeyValue<K,V>>
+  let right_path:owner
+  let right_root right_split right_depth right_back:word
+  let left_view right_view:ref<owner>
   btree_len other m?
   if m != 0
     btree_len tree n?
@@ -2155,7 +2189,7 @@ fn btree_append<K,V>(edit tree other:BTreeMap<K,V>)
       move result other
       return
     cap = n +% m
-    guard cap >= n
+    if cap < n fail
     btree_init result cap?
     left_iter:
     btree_into_iter tree left -> right_iter, left_iter
