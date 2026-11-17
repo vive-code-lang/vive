@@ -236,8 +236,7 @@ fn probe_avc_info src edit rbsp positions:mutbytes -> profile constraint level l
   count &= 31
   guard count == 1
   size = src.u16be[6]
-  pos = size + 8
-  guard src[pos] == 1
+  guard src[size + 8] == 1
   pos, track = 8, 0
   h264_nal_unpack src[pos,size] rbsp .. used ?
   byte = rbsp[0]

@@ -74,8 +74,7 @@ fn restore_color img:mutbytes map:bytes w h tile -> written
     divmod y x i w ?
     y >>%= tile
     x >>%= tile
-    index = y *% across +% x <<% 2
-    coeff = map.u32be[index]
+    coeff = map.u32be[y *% across +% x <<% 2]
     factor = coeff
     delta factor g dr?
     r = r +% dr & 255

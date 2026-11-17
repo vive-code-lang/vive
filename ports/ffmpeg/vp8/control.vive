@@ -80,8 +80,7 @@ private fn quantizers: vp8_signature
   absolute = cfg[2]
   s = 0
   repeat
-    at = (s << 1) + 16
-    q = cfg.u16le[at]
+    q = cfg.u16le[(s << 1) + 16]
     sext q q 16
     select.eq index absolute 0 base 0
     q += index

@@ -116,8 +116,7 @@ private fn inverse_vertical u v:mutbytes edit mid plan:owner cw ch u0 v0 us vs p
       while j < taps
         weight = plan[cell]?
         if weight != 0
-          pos = (first +% j) *% cw +% x
-          both = mid[pos]?
+          both = mid[(first +% j) *% cw +% x]?
           sext a both 16
           b = both >> 16
           sext b b 16

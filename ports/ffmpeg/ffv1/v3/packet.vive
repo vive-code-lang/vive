@@ -26,8 +26,7 @@ fn open src:bytes edit dst rc:mutbytes table:bytes edit state:mutbytes cfg:bytes
   if write == 0
     n = src.len
     if cfg.u32le[80] != 0
-      error = payload +% 3
-      guard src[error] == 0
+      guard src[payload +% 3] == 0
       ref = 0
       invoke ffv1_slice_crc src n ref crc ?
       guard crc == ref

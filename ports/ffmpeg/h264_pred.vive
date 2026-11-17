@@ -581,13 +581,10 @@ private fn pred8_direction taps:bytes x y mode -> value
     goto read
   third = min(24, third)
   read:
-  at = first *% 2
-  a = taps.u16le[at]
-  at = second *% 2
-  b = taps.u16le[at]
+  a = taps.u16le[first *% 2]
+  b = taps.u16le[second *% 2]
   if two != 0 return a +% b +% 1 >> 1
-  at = third *% 2
-  c = taps.u16le[at]
+  c = taps.u16le[third *% 2]
   b *%= 2
   a = a +% b +% c +% 2
   value = a >> 2
@@ -661,12 +658,10 @@ fn h264_pred_luma8 edit plane taps:mutbytes origin stride depth mode tl tr -> ou
     x, at = 0, row
     repeat
       if mode == 0
-        tmp = (x +% 9) *% 2
-        val = taps.u16le[tmp]
+        val = taps.u16le[(x +% 9) *% 2]
         goto write
       if mode == 1
-        tmp = (7 -% y) *% 2
-        val = taps.u16le[tmp]
+        val = taps.u16le[(7 -% y) *% 2]
         goto write
       if 6 < mode
         val = pred8_direction(..)?

@@ -122,8 +122,7 @@ fn config src edit dst rc, defs edit trans state cfg qs initial:mutbytes write w
     model += 1
   model = init_at = 0
   while model != count
-    pos = (model << 2) + 48
-    size = cfg.u32le[pos]
+    size = cfg.u32le[(model << 2) + 48]
     size <<= 5
     initial_io(.., init_at, size)?
     init_at += size

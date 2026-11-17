@@ -12,10 +12,8 @@ arithmetic wrapping
 namespace jpeg
 
 fn block_address edit state, index bx by edit start
-  at = index + 348
-  stride = state[at]?
-  at = index + 344
-  base = state[at]?
+  stride = state[index + 348]?
+  base = state[index + 344]?
   start = (by * stride + bx << 6) + base
 
 private fn eob src shift edit pos byte left extra
@@ -35,8 +33,7 @@ private fn progress_dc src edit state coeff, base start edit pos byte left
   al = state[80]?
   sample = 0
   if ah == 0
-    at = base + 4
-    table = state[at]?
+    table = state[base + 4]?
     size = 0
     huff(.., edit size)?
     guard size <= precision

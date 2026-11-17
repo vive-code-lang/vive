@@ -142,10 +142,8 @@ private fn geometry(edit state)
   base = offset = i = 0
   repeat
     invoke component i base ?
-    at = base + 1
-    ph = state[at]?
-    at = base + 2
-    pv = state[at]?
+    ph = state[base + 1]?
+    pv = state[base + 2]?
     guard layout >= 8, layout <= 11 else dimensions
     guard ph == 1, pv == 1
     dimensions:
@@ -178,10 +176,8 @@ private fn lossless_sizes(edit state)
   i = base = total = 0
   repeat
     invoke component i base ?
-    at = base + 1
-    hf = state[at]?
-    at = base + 2
-    vf = state[at]?
+    hf = state[base + 1]?
+    vf = state[base + 2]?
     cols = nx * hf
     ring_rows = vf + 1
     static for (offset, source) in [(360, total), (364, cols), (368, ring_rows)]
@@ -207,10 +203,8 @@ private fn progressive_sizes(edit state)
   total = i = base = 0
   repeat
     invoke component i base ?
-    at = base + 1
-    hf = state[at]?
-    at = base + 2
-    vf = state[at]?
+    hf = state[base + 1]?
+    vf = state[base + 2]?
     cols = nx * hf
     state[i + 348] = cols
     state[i + 344] = total
@@ -371,8 +365,7 @@ private fn jpeg_select src edit state, profile index base spec ss ah
   quant = state[at]?
   guard 0 < quant
   if profile == 192
-    at = quant -% 1
-    guard src[at] < 16
+    guard src[quant -% 1] < 16
   at = index +% 352
   offset = state[at]?
   guard offset == 0 else selectors
@@ -500,10 +493,8 @@ private fn dct_color_layout(edit state, n)
   i = base = 0
   repeat
     invoke component i base ?
-    at = base + 1
-    hf = state[at]?
-    at = base + 2
-    vf = state[at]?
+    hf = state[base + 1]?
+    vf = state[base + 2]?
     if hf != mh
       guard hf << 1 == mh
     if vf != mv
@@ -625,11 +616,9 @@ private fn adobe src edit state, pos end
   n = end - pos
   guard n >= 5 else done
   guard src.u32be[pos] == 0x41646f62 else done
-  at = pos + 4
-  guard src[at] == 101 else done
+  guard src[pos + 4] == 101 else done
   guard 12 <= n
-  at = pos + 11
-  value = src[at]
+  value = src[pos + 11]
   value += 1
   if state[86] != 0
     guard state[9] == value

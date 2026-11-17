@@ -16,10 +16,8 @@ namespace jpeg
 
 private fn store_block edit state block, dst base bx by ac
   precision = state[11]?
-  at = base + 8
-  width = state[at]?
-  at = base + 9
-  height = state[at]?
+  width = state[base + 8]?
+  height = state[base + 9]?
   guard base == 380 else regular
   guard state[13] == 1 else regular
   # The stock resizer can expose storage from the full last decoded DCT block.
@@ -35,15 +33,13 @@ private fn store_block edit state block, dst base bx by ac
     goto copy
   idct_equation(..)?
   copy:
-  at = base + 7
-  offset = state[at]?
+  offset = state[base + 7]?
   row, y = 0, y0
   repeat
     to = y * width + x0 + offset
     x, col = x0, 0
     repeat
-      i = (row << 3) + col
-      value = block[i]?
+      value = block[(row << 3) + col]?
       if precision == 8
         dst[to] = value
         goto advance_pixel
@@ -85,10 +81,8 @@ private fn mcu src edit state block coeff edit dst, mx my edit pos byte left
     if ns == 1
       vf = hf = 1
       goto start
-    at = base + 1
-    hf = state[at]?
-    at = base + 2
-    vf = state[at]?
+    hf = state[base + 1]?
+    vf = state[base + 2]?
     start:
     y = 0
     repeat
@@ -121,10 +115,8 @@ private fn grid edit state edit cols rows
     index = state[356]?
     base = 0
     component .. ?
-    at = base + 8
-    width = state[at]?
-    at = base + 9
-    height = state[at]?
+    width = state[base + 8]?
+    height = state[base + 9]?
     mv = mh = 1
     goto grid
   width = state[0]?
@@ -190,16 +182,12 @@ private fn render src edit state block coeff edit dst
   n = state[2]?
   start = base = i = 0
   repeat
-    at = (i <<% 6) +% 88
-    value = state[at]?
+    value = state[(i <<% 6) +% 88]?
     guard 0 < value # Every component must have supplied its initial DC scan.
     invoke component i base ?
-    at = i +% 352
-    quant = state[at]?
-    at = base +% 8
-    width = state[at]?
-    at = base +% 9
-    height = state[at]?
+    quant = state[i +% 352]?
+    width = state[base +% 8]?
+    height = state[base +% 9]?
     nx = width +% 7 >> 3
     ny = height +% 7 >> 3
     by = 0
@@ -209,8 +197,7 @@ private fn render src edit state block coeff edit dst
         block_address(edit state, i, ..)?
         k = ac = 0
         repeat
-          at = start +% k
-          value = coeff[at]?
+          value = coeff[start +% k]?
           guard k != 0, value != 0 else dequant
           ac = 1
           dequant:

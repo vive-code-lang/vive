@@ -96,8 +96,7 @@ private fn expand_row indices palette:bytes alpha, dst:mutbytes
   guard x < n else done
   index = indices[x]
   if index != alpha
-    pos = index << 2
-    color = palette.u32le[pos]
+    color = palette.u32le[index << 2]
     dst.u32le[at] = color
   x += 1
   at += 4

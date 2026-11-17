@@ -88,8 +88,7 @@ private fn joint side:bytes at, rightSF:bytes edit left right:mutbytes rate lsf 
   i = at + 8
   read side[edit i] u8(block)
   mixed = side[i]
-  i = at + 6
-  compression = side.u16le[i]
+  compression = side.u16le[at + 6]
   count = stereo_fixed(edit left, edit right, rightSF, .., compression, ext, big)?
 
 # Fixed FFmpeg carries one shared dither residual across a complete channel

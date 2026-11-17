@@ -21,8 +21,7 @@ private fn subpixel plane:bytes pos step phase linear -> sample
   if phase == 0 return plane[pos]
   if linear != 0
     v = plane[pos]
-    at = pos +% step
-    b = plane[at]
+    b = plane[pos +% step]
     v *%= 8 -% phase
     b *%= phase
     return v +% b +% 4 >> 3

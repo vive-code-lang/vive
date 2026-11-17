@@ -96,10 +96,8 @@ private fn stock_wide_alpha(edit state, dst)
       right = x +% 1 >> 1
       if right >= cw
         right = left
-      at = row +% (left <<% 1)
-      a = dst.u16le[at]
-      at = row +% (right <<% 1)
-      b = dst.u16le[at]
+      a = dst.u16le[row +% (left <<% 1)]
+      b = dst.u16le[row +% (right <<% 1)]
       value = a +% b >> 1
       at = x <<% 1
       dst.u16le[row +% at] = value
@@ -119,8 +117,7 @@ private fn stock_wide_alpha(edit state, dst)
     row = y *% stride +% offset
     x = 0
     repeat
-      at = left +% x
-      a = dst[at]
+      a = dst[left +% x]
       b = dst[right +% x]
       value = a +% b >> 1
       dst[row +% x] = value

@@ -138,8 +138,7 @@ fn label src edit cursor, limit -> next id text length
   guard cursor <= limit
   guard limit - cursor >= 8 else done
   guard src.u32le[cursor] == 0x6c62616c else done
-  at = cursor + 4
-  size = src.u32le[at]
+  size = src.u32le[cursor + 4]
   at = cursor + 8
   guard size >= 5 else done
   end = src.len

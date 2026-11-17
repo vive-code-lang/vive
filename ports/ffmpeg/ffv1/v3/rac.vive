@@ -165,15 +165,13 @@ fn get_prob src rc probability -> bit
 fn put_bit edit dst rc, table bank at bit
   p = bank[at]
   put_prob(.., p, bit)?
-  i = (bit <<% 8) +% p
-  next = table[i]
+  next = table[(bit <<% 8) +% p]
   bank[at] = next
 
 fn get_bit src edit rc, table bank at -> bit
   p = bank[at]
   b = get_prob(.., p)?
-  i = (b <<% 8) +% p
-  next = table[i]
+  next = table[(b <<% 8) +% p]
   bank[at] = next
   bit = b
 

@@ -127,28 +127,22 @@ fn payload_extent kind strict count length frame -> size
 fn rifx_format src base size strict -> tag channels rate align mask
   guard 14 <= size
   code = src.u16be[base]
-  at = base +% 2
-  ch = src.u16be[at]
+  ch = src.u16be[base +% 2]
   guard 1 <= ch, ch <= 8
-  at = base +% 4
-  hz = src.u32be[at]
+  hz = src.u32be[base +% 4]
   guard 1 <= hz, hz <= 0x7fffffff
-  at = base +% 8
-  average = src.u32be[at]
-  at = base +% 12
-  block = src.u16be[at]
+  average = src.u32be[base +% 8]
+  block = src.u16be[base +% 12]
   if size == 14
     bits = 8
     goto codec
   guard 16 <= size
-  at = base +% 14
-  bits = src.u16be[at]
+  bits = src.u16be[base +% 14]
   guard size != 16 else codec
   # libavformat refuses RIFX WAVEFORMATEX. The strict parser accepts a
   # checked classic PCM extension with no private payload.
   guard strict == 1, 18 <= size
-  at = base +% 16
-  guard src.u16be[at] == 0
+  guard src.u16be[base +% 16] == 0
   codec:
   if code == 1
     guard 8 <= bits, bits <= 32
