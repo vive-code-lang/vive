@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../hardware_fields.vive
+
+places: word
+arithmetic wrapping
+
+extern c allocate_frame job slot -> status = VA_AV1_ALLOC
+extern c free_frame job slot = VA_AV1_FREE
+extern c free_slices job = VA_AV1_FREE_SLICES
+extern c initialize job -> status = VA_AV1_INIT
+extern c uninitialize job -> status = VA_AV1_UNINIT
+extern c issue job -> status = VA_AV1_ISSUE
+extern c held job slot -> present = VA_AV1_HELD
+extern c release job slot = VA_AV1_UNREF
+extern c retain job slot -> status = VA_AV1_REF_GRAIN
+extern c mark job slot valid = VA_AV1_MARK
+extern c grow job count -> status = VA_AV1_GROW
+extern c tile job dest source first last = VA_AV1_SLICE_PARAM
+extern c submit job count -> status = VA_AV1_SLICE_BUFFER
+extern c cancel job = VA_AV1_CANCEL
+
+fn av1_va_open job -> status
+  rc = allocate_frame(job, 8)?
+  if rc >> 63 != 0 return rc
+  for slot in 0..8
+    rc = allocate_frame(job, slot)?
+    if rc >> 63 != 0 return rc
+    mark(job, slot, 0)?
+  return initialize(job)?
+
+fn av1_va_close job -> status
+  free_frame(job, 8)?
+  for slot in 0..8
+    free_frame(job, slot)?
+  free_slices(..)?
+  return uninitialize(job)?
+
+# The display surface may contain grain. Only the corresponding ungrained
+# surface can become a prediction reference for a future frame.
+fn av1_va_end job external requested refresh -> status
+  rc = issue(job)?
+  if rc >> 63 != 0 return rc
+  grain = av1_hw_grain(external, requested)?
+  for slot in 0..8
+    if ((refresh >> slot) & 1) != 0
+      existing = held(job, slot)?
+      if existing
+        release(job, slot)?
+      if grain
+        rc = retain(job, slot)?
+        if rc >> 63 != 0 return rc
+      mark(job, slot, grain)?
+  return 0
+
+fn av1_va_slice job first last capacity -> status
+  count = last - first + 1
+  if capacity < count
+    rc = grow(job, count)?
+    if rc >> 63 != 0
+      cancel(..)?
+      return rc
+  for i in 0..count
+    tile(job, i, first + i, first, last)?
+  rc = submit(job, count)?
+  if rc != 0
+    cancel(..)?
+  return rc
