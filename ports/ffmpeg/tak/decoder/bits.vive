@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The low word is the consumed bit position. The high word is the end of the
+# current FFmpeg refill window. An uncached reader uses 0xffffffff instead.
+import ../../../../core/std/bit_reader_le.vive
+
+places: word
+places src:bytes
+arithmetic wrapping
+
+private fn read_window src edit cursor, limit width refill -> value
+  at = cursor & 0xffffffff
+  end = cursor >> 32
+  if end == 0xffffffff
+    next = min(at + width, limit + 8)
+    take = width
+  else
+    if width > end - at && end < limit
+      end += refill
+    take = min(width, end - at)
+    next = at + take
+  if !take return 0
+  position = at
+  if at + take <= src.len << 3
+    raw = bits_read_le(src, edit position, take)?
+  else
+    # AVPacket permits zero padding beyond the declared sample data.
+    count = src.len << 3
+    if at < count
+      raw = bits_read_le(src, edit position, count - at)?
+    else
+      raw = 0
+  cursor = (end << 32) | next
+  return raw
+
+fn tak_bits src edit cursor, limit width -> value
+  return read_window(src, edit cursor, limit, width, 32)?
+
+fn tak_bit src edit cursor, limit -> value
+  return read_window(src, edit cursor, limit, 1, 64)?
+
+fn tak_signed src edit cursor, limit width -> value
+  raw = tak_bits(src, edit cursor, limit, width)?
+  sign = 1 << (width - 1)
+  return (raw ^ sign) - sign
+
+fn tak_escape4 src edit cursor, limit -> value
+  present = tak_bit(src, edit cursor, limit)?
+  if !present return 0
+  raw = tak_bits(src, edit cursor, limit, 4)?
+  return raw + 1
+
+fn tak_unary src edit cursor, limit max_run -> value
+  for i in 0..max_run
+    stop = tak_bit(src, edit cursor, limit)?
+    if stop return i
+  return max_run
+
+fn tak_trailer cursor limit -> position
+  at = cursor & 0xffffffff
+  end = cursor >> 32
+  aligned = (at + 7) & 0xfffffff8
+  if end == 0xffffffff
+    return min(aligned + 24, limit + 8)
+  # align_get_bits and skip_bits both consume their entire count even if
+  # the final refill hits EOF.
+  return aligned + 24

@@ -5,7 +5,6 @@
 #include <stddef.h>
 #include <stdint.h>
 
-bool vss_fmod(uint64_t, uint64_t, uint64_t *);
 bool vss_entropy(uint64_t *);
 bool vss_sample_format(uint64_t, uint64_t, uint64_t *);
 bool vss_sample_rate(uint64_t, uint64_t *);

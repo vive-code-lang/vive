@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+import bitmap.vive
+import color_mode.vive
+import retire.vive
+import ../../../../core/std/ambient_f64.vive
+
+places: word
+private ambient coordinate f64.native_expr x0 + x1 * x2
+
+extern c begin image = vive_ffplay_image_begin
+extern c layout image = vive_ffplay_image_layout
+extern c vulkan() = vive_ffplay_image_vulkan
+extern c render_vulkan image = vive_ffplay_image_render_vulkan
+extern c subtitles image = vive_ffplay_image_subtitles
+extern c cue image -> video_pts subtitle_pts start = vive_ffplay_image_cue
+extern c bitmap image -> upload done width height video_width video_height = vive_ffplay_image_bitmap
+extern c color image -> display uploaded = vive_ffplay_image_color
+extern c overlay_mode image -> state onepass = vive_ffplay_image_overlay_mode
+extern c geometry image -> x y width height source_width source_height count = vive_ffplay_image_geometry
+extern c rectangle image index -> x y width height = vive_ffplay_image_rectangle
+extern c render_rect image index x y width height = vive_ffplay_image_render_rect
+
+# A texture or conversion allocation refusal abandons the current presentation.
+# A subtitle that has yet to reach its start time keeps the video visible.
+private fn prepare_subtitle image -> shown
+  subtitles(image) else absent
+  let pts base start
+  invoke cue image pts base start else absent
+  visible = play_subtitle_visible(pts, base, start)?
+  if visible == 0 return 0
+  upload, done, width, height, vw, vh = bitmap(image)?
+  play_bitmap_stage(upload, done, width, height, vw, vh)?
+  return 1
+  absent:
+  return 0
+
+private fn scale extent source -> ratio:f64
+  let destination original:f64
+  ambient_f64_from_i32 extent destination ?
+  ambient_f64_from_i32 source original ?
+  ambient_f64_div destination original ratio ?
+
+private fn axis start extent origin, ratio:f64 -> at size
+  let position length offset translated scaled:f64
+  ambient_f64_from_i32 start position ?
+  ambient_f64_from_i32 extent length ?
+  ambient_f64_from_i32 origin offset ?
+  invoke coordinate offset position ratio translated ?
+  ambient_f64_mul length ratio scaled ?
+  let first count
+  ambient_f64_trunc_i32 translated first ?
+  ambient_f64_trunc_i32 scaled count ?
+  return first, count
+
+private fn overlay image
+  state, onepass = overlay_mode(image)?
+  if onepass != 0
+    play_bitmap_overlay(state, 1)?
+    return
+  x, y, w, h, sw, sh, count = geometry(image)?
+  let horizontal vertical:f64
+  invoke scale w sw horizontal ?
+  invoke scale h sh vertical ?
+  index = 0
+  while index < count
+    sx, sy, width, height = rectangle(image, index)?
+    dx, dw = axis(sx, width, x, horizontal)?
+    dy, dh = axis(sy, height, y, vertical)?
+    render_rect(image, index, dx, dy, dw, dh)?
+    index +%= 1
+
+fn play_image image
+  begin(image)?
+  layout(image)?
+  vulkan() else sdl
+  render_vulkan(image)?
+  return
+  sdl:
+  let shown
+  invoke prepare_subtitle image shown else done
+  display, uploaded = color(image)?
+  play_yuv_present(display, uploaded) else done
+  if shown != 0
+    overlay(image)?
+  done:

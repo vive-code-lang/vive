@@ -1,0 +1,93 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-sphere-mux enable the Surface MOV and Matroska projection writers [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_sphere_mux
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_sphere_mux && { require libvive_sphere_mux vive_sphere_mux.h "" -lvive_sphere_mux;
++    avformat_extralibs="$avformat_extralibs libvive_sphere_mux_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/movenc.c
++++ b/libavformat/movenc.c
+@@ -2297,4 +2297,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_SPHERE_MUX
++#include <sphere_mux/mov_adapter.h>
++#else
+ static int mov_write_sv3d_tag(AVFormatContext *s, AVIOContext *pb, AVSphericalMapping *spherical_mapping)
+ {
+@@ -2354,4 +2357,5 @@
+     return update_size(pb, sv3d_pos);
+ }
++#endif
+ 
+ static inline int64_t rescale_rational(AVRational q, int b)
+@@ -2371,4 +2375,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_SPHERE_MUX
+ static void mov_write_vexu_proj_tag(AVFormatContext *s, AVIOContext *pb,
+                                     const AVSphericalMapping *spherical_mapping)
+@@ -2397,4 +2402,5 @@
+     }
+ }
++#endif
+ 
+ static int mov_write_eyes_tag(AVFormatContext *s, AVIOContext *pb,
+@@ -2462,4 +2468,8 @@
+     int64_t pos;
+ 
++#if CONFIG_LIBVIVE_SPHERE_MUX
++    const uint64_t projection_tag = spherical_mapping ? mov_vive_projection_tag(spherical_mapping->projection) : 0;
++    if (spherical_mapping && !projection_tag) {
++#else
+     if (spherical_mapping &&
+         spherical_mapping->projection != AV_SPHERICAL_RECTILINEAR &&
+@@ -2467,4 +2477,5 @@
+         spherical_mapping->projection != AV_SPHERICAL_HALF_EQUIRECTANGULAR &&
+         spherical_mapping->projection != AV_SPHERICAL_FISHEYE) {
++#endif
+         av_log(s, AV_LOG_WARNING, "Unsupported projection %d. proj not written.\n",
+                spherical_mapping->projection);
+@@ -2489,6 +2500,11 @@
+     ffio_wfourcc(pb, "vexu");
+ 
++#if CONFIG_LIBVIVE_SPHERE_MUX
++    if (projection_tag)
++        vive_mov_mux_vexu((uintptr_t)pb, projection_tag);
++#else
+     if (spherical_mapping)
+         mov_write_vexu_proj_tag(s, pb, spherical_mapping);
++#endif
+ 
+     if (stereo3d)
+--- a/libavformat/matroskaenc.c
++++ b/libavformat/matroskaenc.c
+@@ -1453,4 +1453,7 @@
+ 
+ #define MAX_VIDEO_PROJECTION_ELEMS 6
++#if CONFIG_LIBVIVE_SPHERE_MUX
++#include <sphere_mux/mkv_adapter.h>
++#else
+ static void mkv_handle_rotation(void *logctx, const AVCodecParameters *par,
+                                 double *yaw, double *roll)
+@@ -1590,4 +1593,6 @@
+     ebml_writer_close_or_discard_master(wr);
+ }
++#endif
++
+ 
+ #define MAX_FIELD_ORDER_ELEMS 2

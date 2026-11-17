@@ -26,4 +26,5 @@ def library(out, native, cc, runtime):
 
 
 package = Package("raw-demux", "rawformat/demux/ffmpeg.patch", "libavformat/rawdec",
-                  tuple(root for _, root in MODULES), library, ("--enable-demuxer=" + DEMUXERS,))
+                  ("raw_stream_header", "raw_partial_packet"), library, ("--enable-demuxer=" + DEMUXERS,),
+                  configured_roots=(("CONFIG_MJPEG_DEMUXER", "raw_mjpeg_probe"),))

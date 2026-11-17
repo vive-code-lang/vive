@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+
+# A missing subtitle axis makes the video frame supply both canvas axes.
+places: word
+
+extern c set_canvas state width height = vive_ffplay_bitmap_canvas
+extern c allocate state = vive_ffplay_bitmap_alloc
+extern c count state -> size = vive_ffplay_bitmap_count
+extern c clip state index = vive_ffplay_bitmap_clip
+extern c conversion state = vive_ffplay_bitmap_cache
+extern c log_failure() = vive_ffplay_bitmap_error
+extern c lock state = vive_ffplay_bitmap_lock
+extern c scale state = vive_ffplay_bitmap_scale
+extern c unlock state = vive_ffplay_bitmap_unlock
+extern c publish state = vive_ffplay_bitmap_uploaded
+extern c copy state = vive_ffplay_bitmap_copy
+
+# Failure to allocate or obtain a converter leaves the frame eligible for a
+# later retry. A refused SDL lock skips only that rectangle.
+fn play_bitmap_stage state uploaded width height video_width video_height
+  if uploaded != 0 return
+  missing = (width == 0) | (height == 0)
+  if missing != 0
+    set_canvas(state, video_width, video_height)?
+  allocate(state)?
+  index = 0
+  let size
+  next:
+  invoke count(state, size) ?
+  if index >= size
+    publish(state)?
+    return
+  drop size
+  clip(state, index)?
+  conversion(state) else failed
+  lock(state) else advance
+  scale(state)?
+  unlock(state)?
+  advance:
+  index +%= 1
+  goto next
+  failed:
+  log_failure()?
+  fail
+
+fn play_bitmap_overlay state has_subtitle
+  if has_subtitle != 0
+    copy(state)?

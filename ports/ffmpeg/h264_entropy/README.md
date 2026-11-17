@@ -1,12 +1,12 @@
 # H.264 CAVLC entropy decoding
 
-Enable `--enable-libvive-h264-cavlc` to replace the registered H.264 decoder's CAVLC residual decoder. Vive decodes the entropy syntax, places signed coefficients using FFmpeg's scan and quantizer, and checks input and output bounds. When disabled, FFmpeg compiles its stock residual body and initializes its original VLC tables. When enabled, Vive's immutable tables require no initialization; a refusal returns `AVERROR_INVALIDDATA`, with no stock residual retry.
+Enable `--enable-libvive-h264-cavlc` to use Surface in FFmpeg’s registered H.264 decoder. The macroblock decoder supplies a coefficient destination, a scan table, and optional quantizers. Surface selects the VLC context from neighboring blocks, decodes the token, levels and runs, and writes native-endian 16- or 32-bit coefficients. The same worker handles 4-, 8-, 15- and 16-coefficient blocks, including the four lists that share an 8×8 destination. [Surface block decoder](registered_block.vive) · [FFmpeg adapter](vive_h264_entropy_adapter.h) · [Registered patch](ffmpeg.patch)
 
-[bits.vive](bits.vive) implements unsigned and signed Exp-Golomb using Core's [MSB-first bit reader](../../../core/std/bit_reader.vive). [cavlc.vive](cavlc.vive) implements `coeff_token`, trailing-one signs, adaptive levels and level escape codes, `total_zeros`, `run_before`, and coefficient placement in scan order. It covers 16-coefficient blocks, 15-coefficient AC blocks, and 4:2:0 / 4:2:2 chroma DC blocks. Up to sixteen bounded calls each retain one decoded level until every bit has been validated; there is no heap allocation. [scatter.vive](scatter.vive) applies the supplied scan and optional dequantizer, writing only nonzero-coded positions so successive CAVLC residual calls can share an 8×8 destination.
+Bit consumption and partial updates matter on damaged input. Surface reads the available padded RBSP storage, publishes the token’s nonzero count immediately, and scatters each decoded run in order. FFmpeg therefore sees the original count, cursor, writes and diagnostic when a later run fails. The adapter gives Surface the complete scan array, including the preceding DC entry of an AC list and the neighboring lists of an 8×8 transform. If a malformed run would leave the actual backing array, the worker stops at that access.
 
-FFmpeg still parses the slice and macroblock, computes `nC` from its neighboring block counts, chooses the scan/quantizer and owns their backing storage. The [adapter](vive_h264_entropy_adapter.h) gives Vive the actual capacity at all six residual call sites, then commits FFmpeg's cursor and neighbor-count cache on success. CABAC, motion prediction, inverse transforms, deblocking and scheduling stay upstream in this configuration. The standalone Exp-Golomb exports are exercised separately; the patch does not replace FFmpeg's other Golomb call sites. [Registered patch](ffmpeg.patch) · [Results](results.json)
+## Standalone APIs
 
-The public Core boundary is:
+Callers that need an all-or-nothing result can decode a bounded bit view into a 68-byte coefficient record and scatter it in a separate step. These exports share the registered decoder’s immutable VLC tables. [Bounded entropy decoding](cavlc.vive) · [Scatter](scatter.vive) · [Exp-Golomb decoding](bits.vive)
 
 | Export | Inputs | Success |
 | --- | --- | --- |
@@ -14,15 +14,13 @@ The public Core boundary is:
 | `h264_cavlc` | RBSP byte view, starting bit, exclusive bit limit, `nC`, `max_coeff`, 68-byte output | Returns the first unread bit. Output is a little-endian `u32 TotalCoeff` followed by 16 signed `i32` coefficients in increasing scan index, before inverse quantization. Failure leaves the entire output and next-bit result unchanged. |
 | `h264_cavlc_apply` | Previous residual output; FFmpeg's scan, optional native-endian quantizers, destination view, block length, sample width and byte order | Checks each addressed scan index before any store, applies FFmpeg's 32-bit multiplication/rounding rule if requested, writes native-endian 16- or 32-bit coefficients, and returns `TotalCoeff`. |
 
-Use `nC = 0…16` with `max_coeff = 15` or `16`; `nC = -1` with `4` and `nC = -2` with `8` name the chroma DC tables. Negative contexts are transported as unsigned 64-bit two's-complement values. The level prefix ceiling of 28 follows this pinned FFmpeg. For example, `01 | 1 | 010` at `nC=0` means one trailing one, negative sign, two preceding zeros: the result has `−1` at index 2 and consumes six bits. A shorter logical view refuses even when the backing byte contains the missing bits.
+The registered block check compares FFmpeg’s original C leaf directly with Surface, including diagnostics while the cursor and nonzero cache are visible. On arm64 macOS it matched 96,000 blocks, including 19,594 refusals. All 227 negative-zero-count cases preserved the writes that stock had already made. The fixture supplies guard storage for both implementations so malformed runs can cross a logical scan boundary while remaining within a real allocation. [Differential test](registered_block_check.c)
 
-The registered build and pristine stock binary produced identical pixels for **324 frames (22,533,120 bytes)** over twelve streams. Private trace relinks matched **235,201 complete residual records** in order: input bit, output bit, predicted `nC`, maximum, total, and every unscaled coefficient. The interlaced 10-bit 4:2:2 clip exercised 12,284 residuals, including 1,466 chroma DC calls. Two CABAC streams matched pixels without invoking CAVLC. Refusing only call 60,000 in the real Baseline transcode made FFmpeg exit with status 183 after writing 2,211,840 of the expected 4,423,680 bytes. This refusal was injected after stream discovery; FFmpeg can retry a speculative stream probe without affecting the later decode.
-
-Separate tests matched FFmpeg's original `decode_residual` on 419 authored coefficient blocks across all six VLC contexts, including an absolute level of 16,777,400. The checked implementation passed 420 authored outputs and 4,950 truncated logical views; ASan/UBSan also exercised 48,984 truncated inputs with physical storage ending at the last available byte. Native-endian scatter checks exercised both byte orders and widths on arm64 macOS; no big-endian machine or speed comparison was tested. The results establish the tested registered paths, not general H.264 conformance.
+The stored qualification at `fc5d5d530` covers the previous registered path and the standalone APIs, including 235,201 stream observations, bounded input truncation, and scatter tests for both byte orders. [Historical results](results.json)
 
 ## Reproduce
 
-Use the [pinned FFmpeg tarball/build workflow](../upstream/build.py). Set `CORE` to a built checkout of Core at `fc5d5d5307b5efda65744ae73528238c06740a34`. The scripts compile against that snapshot's standard library and runtime, even while the live checkout changes. Set `STOCK` to a stock build of FFmpeg `239f2c733de417201d7ad3b3b8b0d9b63285b2b1` configured for H.264 decoding and rawvideo output; the existing [H.264 build helper](../upstream/h264_idct_build.py) can build it. Run from the Vive repository root:
+Set `CORE` to this checkout’s built `core/` directory and `STOCK` to a pristine FFmpeg 8.1.1 build with H.264 decoding and rawvideo output. The production build selects the standard library belonging to the chosen runtime. The pinned upstream revision is `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`. [FFmpeg build workflow](../upstream/build.py) · [H.264 stock build](../upstream/h264_idct_build.py)
 
 ```sh
 PORT=ports/ffmpeg/h264_entropy
@@ -33,6 +31,8 @@ python3 "$PORT/stock_check.py" --native "$CORE/.lake/build/bin/nativeC" --runtim
   --stock-build "$STOCK" --out "$WORK/observer"
 python3 "$PORT/build.py" --native "$CORE/.lake/build/bin/nativeC" --runtime "$CORE/runtime" \
   --archive .research-cache/ffmpeg/n8.1.1.tar.gz --out "$WORK/registered"
+python3 "$PORT/check_registered_block.py" --stock-build "$STOCK" \
+  --native-archive "$WORK/registered/link/libvive_h264_cavlc.a" --out "$WORK/blocks"
 python3 "$PORT/registered_check.py" --native "$CORE/.lake/build/bin/nativeC" --runtime "$CORE/runtime" \
   --stock-build "$STOCK" --registered-build "$WORK/registered/vive" --out "$WORK/qualification"
 ```

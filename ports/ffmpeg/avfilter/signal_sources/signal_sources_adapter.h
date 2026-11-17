@@ -64,12 +64,6 @@ static ViveSourceLink *vss_link(uint64_t handle)
     return (ViveSourceLink *)(uintptr_t)handle;
 }
 
-bool vss_fmod(uint64_t bits, uint64_t divisor, uint64_t *out)
-{
-    *out = av_double2int(fmod(av_int2double(bits), av_int2double(divisor)));
-    return true;
-}
-
 bool vss_invalid_request(uint64_t handle, uint64_t value)
 {
     av_log(vss_link(handle)->out->src, AV_LOG_WARNING,

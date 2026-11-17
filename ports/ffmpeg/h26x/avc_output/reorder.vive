@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVC display reordering and recovery, FFmpeg 8.1.1.
+# Copyright (c) 2003 Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+extern c stream_state job -> current reset bframe strict restricted promised reorder next recovered visible capacity = vvafo_stream
+extern c stamp_reset job picture reset = vvafo_reset
+extern c set_reset picture reset = vvafo_picture_reset
+extern c history job i -> poc = vvafo_history
+extern c put_history job i poc = vvafo_put_history
+extern c change_reorder job order = vvafo_set_reorder
+extern c note job kind value extra = vvafo_note
+extern c delayed job i -> picture = vvafo_delayed
+extern c put_delayed job i picture = vvafo_put_delayed
+extern c picture_info picture -> poc marker ref recovered = vvafo_picture
+extern c delay_ref picture value = vvafo_delay_ref
+extern c set_next_poc job poc = vvafo_next_poc
+extern c show_picture job picture = vvafo_show
+extern c restore_recovery job picture flags recovered = vvafo_recovery
+extern c mark_corrupt picture = vvafo_corrupt
+
+private fn earlier a b -> yes
+  return (a ^ 0x8000000000000000) < (b ^ 0x8000000000000000)
+
+# Insert into the bounded POC window. Its insertion rank is the observed
+# display delay. A B picture or a gap at the top implies one frame of delay.
+private fn rank job poc capacity bframe -> order
+  i = 0
+  while i < capacity
+    old = history(job, i)?
+    before = earlier(poc, old)?
+    guard !before else inserted
+    if i
+      pos = i - 1
+      put_history job pos old ?
+    i += 1
+  inserted:
+  if i
+    pos = i - 1
+    put_history job pos poc ?
+  distance = capacity - i
+  if !distance
+    if bframe return 1
+    a = history(job, capacity - 2)?
+    b = history(job, capacity - 1)?
+    if a != 0xffffffff80000000
+      if (b - a) < 0x8000000000000000 && (b - a) > 2 return 1
+  return distance
+
+fn avc_frame_select job -> status
+  cur, reset, bframe, strict, restricted, promised, reorder, next, recovered, visible, cap = stream_state(job)?
+  stamp_reset job cur reset ?
+  raise = earlier(reorder, promised)?
+  if (restricted || strict) && raise
+    reorder = promised
+    change_reorder job reorder ?
+  poc, unused, reference, unused2 = picture_info(cur)?
+  order = rank(job, poc, cap, bframe)?
+  minimum = 0xffffffff80000000
+  raise = earlier(reorder, order)?
+  if order == cap
+    previous = history(job, 0)?
+    note job 0 poc previous ?
+    i = 1
+    while i < cap
+      put_history job i minimum ?
+      i += 1
+    put_history job 0 poc ?
+    set_reset cur 1 ?
+  else if !restricted && raise
+    note job 1 order 0 ?
+    reorder = order
+    change_reorder job reorder ?
+  n = 0
+  queue:
+  p = delayed(job, n)?
+  if p
+    n += 1
+    goto queue
+  guard n <= cap else invalid
+  put_delayed job n cur ?
+  pics = n + 1
+  if !reference
+    delay_ref cur 1 ?
+  out = delayed(job, 0)?
+  out_poc, first_marker, tmp, out_recovered = picture_info(out)?
+  index, i = 0, 1
+  while i < pics
+    p = delayed(job, i)?
+    candidate, marker, ref, recovery = picture_info(p)?
+    guard !marker else selected
+    before = earlier(candidate, out_poc)?
+    if before
+      index, out, out_poc, out_recovered = i, p, candidate, recovery
+    i += 1
+  selected:
+  if !reorder && first_marker
+    next = minimum
+    set_next_poc job next ?
+  late = earlier(out_poc, next)?
+  ready = earlier(reorder, pics)?
+  if late || ready
+    delay_ref out 0 ?
+    i = index
+    while i < pics
+      p = delayed(job, i + 1)?
+      put_delayed job i p ?
+      i += 1
+  if late || !ready
+    note job 2 late 0 ?
+    return 0
+  show_picture job out ?
+  next = out_poc
+  if !index
+    head = delayed(job, 0)?
+    if head
+      poc2, marker, drop, drop2 = picture_info(head)?
+      if marker
+        next = minimum
+  set_next_poc job next ?
+  recovered |= out_recovered
+  out_recovered |= recovered & 2
+  restore_recovery job out recovered out_recovered ?
+  if !out_recovered
+    if visible
+      mark_corrupt out ?
+    else
+      show_picture job 0 ?
+  return 0
+  invalid:
+  fail

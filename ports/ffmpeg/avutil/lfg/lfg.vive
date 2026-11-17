@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavutil/lfg.c and lfg.h, Michael Niedermayer.
+import ../../../../core/std/md5.vive
+import ../../../../core/std/byte_ranges.vive
+import ../../../../core/std/crc32_step.vive
+import ../overlap_view.vive
+places: word
+arithmetic wrapping
+
+# The first eight state words stay untouched until the generator reaches them.
+# The MD5 message is always sixteen bytes and fits one padded block.
+fn lfg_seed state block:mutbytes seed big
+  byte_fill(edit block, 0, 64, 0)?
+  block[16] = 128
+  block.u64le[56] = 128
+  i = 8
+  while i < 64
+    block.u32le[0] = seed
+    block[4] = i
+    a, b, c, d = md5_seed()?
+    md5_block(block, 0, edit a, edit b, edit c, edit d)?
+    static for (j, value) in [(0, a), (1, b), (2, c), (3, d)]
+      block.u32le[j * 4] = value
+      state.u32(big)[(i + j) * 4] = value
+    i += 4
+  state.u32(big)[256] = 0
+
+private fn lfg_swap32 x -> swapped
+  half = ((x & 0xff00ff) << 8) | ((x >> 8) & 0xff00ff)
+  return ((half << 16) & 0xffffffff) | (half >> 16)
+
+fn lfg_seed_bytes prefix suffix:bytes state:mutbytes middle shared big
+  size = prefix.len + shared + suffix.len
+  state.u32(big)[256] = 0
+  crc = 0x01000000
+  p = 0
+  for i in 0..64
+    end = ((i + 1) * size) >> 6
+    while p < end
+      octet = ff_overlap_byte(prefix, suffix, state, middle, shared, p)?
+      entry = (crc >> 24) ^ octet
+      crc32_ieee_msb_entry(edit entry)?
+      crc = ((crc << 8) & 0xffffffff) ^ entry
+      p += 1
+    value = lfg_swap32(crc)?
+    state.u32(big)[i * 4] = value
+
+# The two public recurrences share the same 55- and 24-word lags.
+fn lfg_draw_at state:mutbytes i big multiply -> sample
+  a = Word(state.u32(big)[((i - 55) & 63) * 4])
+  b = Word(state.u32(big)[((i - 24) & 63) * 4])
+  value = a + b
+  if multiply != 0
+    value += 2 * a * b
+  value &= 0xffffffff
+  state.u32(big)[(i & 63) * 4] = value
+  return value
+
+fn lfg_draw state:mutbytes big multiply -> sample
+  i = Word(state.u32(big)[256])
+  value = lfg_draw_at(state, i, big, multiply)?
+  state.u32(big)[256] = i + 1
+  return value

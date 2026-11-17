@@ -1,0 +1,28 @@
+--- a/configure
++++ b/configure
+@@ -237,2 +237,3 @@
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
++  --enable-libvive-codecpar  use checked AVCodecParameters transfers [no]
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+@@ -2049,2 +2050,3 @@
+     libfreetype
++    libvive_codecpar
+     libfribidi
+@@ -7264,2 +7266,4 @@
+ enabled libfreetype       && require_pkg_config libfreetype freetype2 "ft2build.h FT_FREETYPE_H" FT_Init_FreeType
++enabled libvive_codecpar && { require libvive_codecpar vive_codecpar.h vive_codecpar_bytes -lvive_codecpar;
++                          avcodec_extralibs="$avcodec_extralibs libvive_codecpar_extralibs"; }
+ enabled libfribidi        && require_pkg_config libfribidi fribidi fribidi.h fribidi_version_info
+--- a/libavcodec/codec_par.c
++++ b/libavcodec/codec_par.c
+@@ -31,2 +31,7 @@
+ 
++#include "config.h"
++
++#if CONFIG_LIBVIVE_CODECPAR
++#include <codecpar_api.h>
++#else
+ static void codec_parameters_reset(AVCodecParameters *par)
+@@ -272 +277,2 @@
+ }
++#endif

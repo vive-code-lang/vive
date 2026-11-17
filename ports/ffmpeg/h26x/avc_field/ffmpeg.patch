@@ -1,0 +1,43 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-avc-field enable the Surface AVC field pairing and gap recovery [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_avc_field
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_avc_field && { require libvive_avc_field vive_avc_field.h vive_avc_field_fill -lvive_avc_field;
++    avcodec_extralibs="$avcodec_extralibs libvive_avc_field_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/h264_slice.c
++++ b/libavcodec/h264_slice.c
+@@ -1394,7 +1394,13 @@
+  * or a second field in a pair and does the necessary setup.
+  */
++#if CONFIG_LIBVIVE_AVC_FIELD
++#include <avc_field_adapter.h>
++#endif
+ static int h264_field_start(H264Context *h, const H264SliceContext *sl,
+                             const H2645NAL *nal, int first_slice)
+ {
++#if CONFIG_LIBVIVE_AVC_FIELD
++    return avc_field_decode(h, sl, nal, first_slice);
++#else
+     int i;
+     const SPS *sps;
+@@ -1691,4 +1697,5 @@
+ 
+     return 0;
++#endif
+ }
+ 

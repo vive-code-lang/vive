@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../config_bits.vive
+import ../dsp_words.vive
+
+# MPEG-4 LTP's eight binary32 gains, in bitstream index order.
+table aac_ltp_coefficient u32
+  0x3f1221d9 0x3f32556d 0x3f502108 0x3f694b38 0x3f7c2268 0x3f88b0c0 0x3f98e8b0 0x3faf4cdb
+end
+
+# The original leaves the tail of used[] in caller custody. A configuration
+# without either coefficient reader also leaves those three source bits unread.
+fn aac_ltp_read(edit src:bytes, start:word, edit cap:word, max_sfb number:word, used:mutbytes) -> cursor:word, lag:word, coefficient:word
+  let pos width delay code fp value fraction n i selected:word
+  pos = start
+  width = 11
+  invoke m4a_read(src, pos, cap, width, delay) ?
+  guard number == 0 -> no_coefficient, read_coefficient
+  no_coefficient:
+  value = 0
+  goto bands
+  read_coefficient:
+  width = 3
+  invoke m4a_read(src, pos, cap, width, code) ?
+  fp = code
+  invoke aac_ltp_coefficient(fp) ?
+  guard number == 2 -> fixed, floating
+  fixed:
+  fraction = 30
+  invoke aac_table_qcoef(fp, fraction, value) ?
+  goto bands
+  floating:
+  value = fp
+  bands:
+  select.lt(n, max_sfb, 40, max_sfb, 40)
+  i = 0
+  width = 1
+  loop:
+  guard i < n else done
+  invoke m4a_read(src, pos, cap, width, selected) ?
+  used[i] = selected
+  i = i +% 1
+  drop(selected)
+  goto loop
+  done:
+  lag = delay
+  coefficient = value
+  cursor = pos
+  return

@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+extern c pa_init packet stamp pos denominator = ff_vive_pa_init
+extern c pa_clear packet = ff_vive_pa_clear
+
+# Addresses identify objects governed by FFmpeg's public C ABI. Buffer and
+# dictionary services preserve their own reference counts and finalizers.
+
+fn packet_defaults pkt preserve -> result
+  if preserve == 0
+    pa_clear(pkt)?
+  pa_init(pkt, 0x8000000000000000, 0xffffffffffffffff, 1)?
+  return 0
+
+extern c raw_pa_limits -> padding maximum = ff_vive_pa_limits
+fn pa_limits -> padding maximum
+  invoke raw_pa_limits padding maximum ?
+
+extern c raw_pa_error kind -> status = ff_vive_pa_error
+fn pa_error kind -> status
+  invoke raw_pa_error kind status ?
+
+extern c raw_pa_transfer dst src = ff_vive_pa_transfer
+fn pa_transfer dst src
+  invoke raw_pa_transfer dst src ?
+
+extern c raw_pa_byte_copy dst src size = ff_vive_pa_byte_copy
+fn pa_byte_copy dst src size
+  invoke raw_pa_byte_copy dst src size ?
+
+extern c raw_pa_zero data size = ff_vive_pa_zero
+fn pa_zero data size
+  invoke raw_pa_zero data size ?
+
+extern c raw_pa_alloc size -> data = ff_vive_pa_alloc
+fn pa_alloc size -> data
+  invoke raw_pa_alloc size data ?
+
+extern c raw_pa_dispose ptr = ff_vive_pa_dispose
+fn pa_dispose ptr
+  invoke raw_pa_dispose ptr ?
+
+extern c raw_pa_take_ptr slot -> ptr = ff_vive_pa_take_ptr
+fn pa_take_ptr slot -> ptr
+  invoke raw_pa_take_ptr slot ptr ?
+
+extern c raw_pa_side_slots packet -> slots count = ff_vive_pa_side_slots
+fn pa_side_slots packet -> slots count
+  invoke raw_pa_side_slots packet slots count ?

@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/pixdesc.c defines how to rank information loss.
+import geometry.vive
+places: word
+arithmetic wrapping
+
+# The order of these classifications matters for gray+alpha, palette and XYZ.
+fn pd_family rows names:bytes at -> kind
+  low = rows[at + 11]
+  if (low & 2) != 0 return 0
+  n = rows[at + 8]
+  if n == 1 || n == 2 return 1
+  start = rows.u32be[at]
+  if names.u32be[start] == 0x7975766a return 3
+  if (low & 32) != 0 return 0
+  if (rows[at + 12] & 4) != 0 return 4
+  if n == 0 return 0xffffffffffffffff
+  return 2
+
+private fn pd_color_loss src dst -> loss
+  if src == dst return 0
+  if dst == 0 && src == 1 return 0
+  if dst == 3
+    if src == 1 || src == 2 return 0
+  return 4
+
+# Return a signed score separately from the bitset. Hardware formats and
+# unknown IDs have observable error scores even when no loss mask is requested.
+private fn pd_score rows names:bytes dst src mask -> score loss
+  limit = rows.len / 33
+  if src >= limit || dst >= limit return 0xfffffffffffffffc, 0
+  s = src * 33
+  d = dst * 33
+  sf = rows[s + 11]
+  df = rows[d + 11]
+  if ((sf | df) & 8) != 0
+    if src == dst return 0xffffffffffffffff, 0
+    return 0xfffffffffffffffe, 0
+  if src == dst return 0x7fffffff, 0
+  ns = rows[s + 8]
+  nd = rows[d + 8]
+  if ns == 0 || nd == 0 return 0xfffffffffffffffd, 0
+  palette = df & 2
+  count = min(ns, nd)
+  if palette != 0
+    count = min(ns, 4)
+  losses = 0
+  rank = 0x7ffffffe
+  i = 0
+  while i < count
+    srcdepth = rows[s + 17 + i * 5] - 1
+    dstdepth = rows[d + 17 + i * 5] - 1
+    if palette != 0
+      dstdepth = 7 / count
+    if srcdepth > dstdepth && (mask & 2) != 0
+      losses |= 2
+      rank -= 65536 >> dstdepth
+    if srcdepth < dstdepth && (mask & 128) != 0
+      losses |= 128
+      rank -= dstdepth - srcdepth
+    i += 1
+  sw = rows[s + 9]
+  sh = rows[s + 10]
+  dw = rows[d + 9]
+  dh = rows[d + 10]
+  if (mask & 1) != 0
+    if dw > sw
+      losses |= 1
+      rank -= 256 << dw
+    if dh > sh
+      losses |= 1
+      rank -= 256 << dh
+    if dw == 1 && sw == 0 && dh == 1 && sh == 0
+      rank += 512
+  if (mask & 64) != 0
+    if dw < sw
+      losses |= 64
+      rank -= 1 << (sw - dw)
+    if dh < sh
+      losses |= 64
+      rank -= 1 << (sh - dh)
+    if dw == 1 && sw == 2 && dh == 1 && sh == 2
+      rank += 4
+  sc = pd_family(rows, names, s)?
+  dc = pd_family(rows, names, d)?
+  if (mask & 4) != 0
+    if pd_color_loss(sc, dc)? != 0
+      losses |= 4
+      shallow = min(rows[s + 17], rows[d + 17]) - 1
+      rank -= (count * 65536) >> shallow
+  if dc == 1 && sc != 1 && (mask & 32) != 0
+    losses |= 32
+    rank -= 131072
+  alpha = (sf & 128) * (mask & 8)
+  if (df & 128) == 0 && alpha != 0
+    losses |= 8
+    rank -= 65536
+  if palette != 0 && (mask & 16) != 0
+    if sc != 1 || alpha != 0
+      losses |= 16
+      rank -= 65536
+  return rank, losses
+
+fn pd_loss rows names:bytes dst src alpha -> result
+  mask = 255
+  if alpha == 0
+    mask = 247
+  rank, lost = pd_score(rows, names, dst, src, mask)?
+  if rank > 0x7fffffff return rank
+  return lost
+
+fn pd_best rows names:bytes first second src alpha prior -> dst
+  limit = rows.len / 33
+  if first >= limit return second
+  if second >= limit return first
+  mask = prior ^ 255
+  if alpha == 0
+    mask &= 247
+  a, unused = pd_score(rows, names, first, src, mask)?
+  b, unused = pd_score(rows, names, second, src, mask)?
+  if a == b
+    bits, p1, planes = pd_known_geometry(rows, first)?
+    bits, p2, planes = pd_known_geometry(rows, second)?
+    if p1 != p2
+      if p2 < p1 return second
+      return first
+    if rows[second * 33 + 8] < rows[first * 33 + 8] return second
+    return first
+  if (a ^ 0x8000000000000000) < (b ^ 0x8000000000000000) return second
+  return first

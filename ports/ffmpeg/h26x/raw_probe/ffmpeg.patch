@@ -1,0 +1,95 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-raw-probe enable checked AVC, HEVC and VVC format detection [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_raw_probe
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_raw_probe && { require libvive_raw_probe vive_h26x_raw_probe.h vive_h26x_wide_raw_probe -lvive_raw_probe;
++    avformat_extralibs="$avformat_extralibs libvive_raw_probe_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/h264dec.c
++++ b/libavformat/h264dec.c
+@@ -28,4 +28,19 @@
+ #define MAX_PPS_COUNT         256
+ 
++#if CONFIG_LIBVIVE_RAW_PROBE
++#include <vive_h26x_raw_probe.h>
++static int h264_probe(const AVProbeData *p)
++{
++    uint8_t ids[33] = {0};
++    uint64_t score, sps, pps, idr, slices, reserved;
++    size_t size = FFMAX(p->buf_size, 0);
++    if (!vive_avc_raw_probe(p->buf, p->buf ? size + AVPROBE_PADDING_SIZE : 0, ids, sizeof(ids),
++                            size, AVPROBE_SCORE_EXTENSION, &score, &sps, &pps, &idr, &slices, &reserved))
++        return 0;
++    ff_tlog(NULL, "sps:%d pps:%d idr:%d sli:%d res:%d\n",
++            (int)sps, (int)pps, (int)idr, (int)slices, (int)reserved);
++    return score;
++}
++#else
+ static int h264_probe(const AVProbeData *p)
+ {
+@@ -117,3 +132,5 @@
+ }
+ 
++#endif
++
+ FF_DEF_RAWVIDEO_DEMUXER(h264, "raw H.264 video", h264_probe, "h26l,h264,264,avc", AV_CODEC_ID_H264)
+--- a/libavformat/hevcdec.c
++++ b/libavformat/hevcdec.c
+@@ -25,4 +25,14 @@
+ #include "rawdec.h"
+ 
++#if CONFIG_LIBVIVE_RAW_PROBE
++#include <vive_h26x_raw_probe.h>
++static int hevc_probe(const AVProbeData *p)
++{
++    uint64_t score;
++    size_t size = FFMAX(p->buf_size, 0);
++    return vive_h26x_wide_raw_probe(p->buf, size, size, AVPROBE_SCORE_EXTENSION, 0, &score)
++           ? (int)score : 0;
++}
++#else
+ static int hevc_probe(const AVProbeData *p)
+ {
+@@ -62,3 +72,5 @@
+ }
+ 
++#endif
++
+ FF_DEF_RAWVIDEO_DEMUXER(hevc, "raw HEVC video", hevc_probe, "hevc,h265,265", AV_CODEC_ID_HEVC)
+--- a/libavformat/vvcdec.c
++++ b/libavformat/vvcdec.c
+@@ -25,4 +25,14 @@
+ #include "rawdec.h"
+ 
++#if CONFIG_LIBVIVE_RAW_PROBE
++#include <vive_h26x_raw_probe.h>
++static int vvc_probe(const AVProbeData *p)
++{
++    uint64_t score;
++    size_t size = FFMAX(p->buf_size, 0);
++    return vive_h26x_wide_raw_probe(p->buf, size, size, AVPROBE_SCORE_EXTENSION, 1, &score)
++           ? (int)score : 0;
++}
++#else
+ static int check_temporal_id(uint8_t nuh_temporal_id_plus1, int type)
+ {
+@@ -88,3 +98,5 @@
+ }
+ 
++#endif
++
+ FF_DEF_RAWVIDEO_DEMUXER(vvc, "raw H.266/VVC video", vvc_probe, "h266,266,vvc", AV_CODEC_ID_VVC)

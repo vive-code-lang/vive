@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffmpeg_mux.c.
+places: word
+
+extern c rescale job value -> result = ffmts_rescale
+
+# Convert a microsecond demux estimate to the packet time base only when PTS/DTS
+# selection needs it. Preserve the audio packet's original DTS as its known PTS.
+fn ffmpeg_copy_packet job fileStart recording estimated timeStart pts dts prior started key initial audio -> status outPts outDts
+  missing = 0x8000000000000000
+  start = if fileStart == missing then 0 else fileStart
+  if recording != 0x7fffffffffffffff
+    end = recording +% start
+    if (estimated ^ missing) >= (end ^ missing) return 2, pts, dts
+  if !started
+    if !key && !initial return 1, pts, dts
+    if !prior
+      if pts == missing
+        if (estimated ^ missing) < (timeStart ^ missing) return 1, pts, dts
+      else
+        rescale job timeStart scaled?
+        if (pts ^ missing) < (scaled ^ missing) return 1, pts, dts
+    if fileStart != missing && (estimated ^ missing) < (fileStart ^ missing) return 1, pts, dts
+  rescale job start offset?
+  p, d = pts, dts
+  if p != missing
+    p -%= offset
+  if d == missing
+    rescale job estimated scaled?
+    d = scaled
+  else
+    if audio
+      p = d -% offset
+  return 0, p, d -% offset
+
+# For invalid DTS>PTS the three-point median is FFmpeg's original guess.
+# Flip the sign bit to compare signed timestamps in the unsigned word domain.
+fn ffmpeg_mux_order pts dts previous kind noTime lax strict -> outPts outDts guess fromDts action
+  sign = 0x8000000000000000
+  p, d, guessed = pts, dts, 0
+  if noTime return p, d, 0, 0, 0
+  if d != sign && p != sign && (d ^ sign) > (p ^ sign)
+    last = previous +% 1
+    low = min(min(p ^ sign, d ^ sign), last ^ sign) ^ sign
+    high = max(max(p ^ sign, d ^ sign), last ^ sign) ^ sign
+    p = p +% d +% last -% low -% high
+    d, guessed = p, 1
+  if d == sign || previous == sign return p, d, guessed, 0, 0
+  if kind != 0 && kind != 1 && kind != 3 return p, d, guessed, 0, 0
+  edge = previous +% !lax
+  if (d ^ sign) >= (edge ^ sign) return p, d, guessed, 0, 0
+  if strict return p, d, guessed, d, 3
+  level = if kind == 0 || ((edge -% d) ^ sign) > (2 ^ sign) then 2 else 1
+  if (p ^ sign) >= (d ^ sign)
+    p = max(p ^ sign, edge ^ sign) ^ sign
+  return p, edge, guessed, d, level

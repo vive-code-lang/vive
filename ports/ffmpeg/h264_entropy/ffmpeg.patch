@@ -36,19 +36,12 @@
  static const uint8_t chroma_dc_coeff_token_len[4*5]={
   2, 0, 0, 0,
   6, 1, 0, 0,
-@@ -268,6 +269,8 @@
-                                  + (7  << CHROMA422_DC_TOTAL_ZEROS_VLC_BITS)
-                                  + (520 + 332 + 280 + 256) /* coeff token */];
- 
-+#endif
-+
- /**
-  * Get the predicted number of non-zero coefficients.
-  * @param n block index
-@@ -286,6 +289,12 @@
+@@ -286,6 +287,14 @@
      return i&31;
  }
  
++#endif
++
 +#if CONFIG_LIBVIVE_H264_CAVLC
 +#include "vive_h264_entropy_adapter.h"
 +

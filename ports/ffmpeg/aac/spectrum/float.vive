@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import spectral.vive
+
+private fn spectral_mul(raw factor:word) -> result:word
+  let value scale product:f32
+  fp.from_bits(value, raw) ?
+  fp.from_bits(scale, factor) ?
+  fp.mul(product, value, scale)
+  fp.bits(result, product)
+  return
+
+fn spectral_value(edit out:mutbytes, edit at:word, edit vectors:bytes, index center neg scale:word, edit big:word)
+  let idx value sign factor result:word
+  shl(idx, index, 2)
+  invoke aac_dsp_load32(vectors, idx, big, value) ?
+  shl(sign, neg, 31)
+  factor = scale ^ sign
+  invoke spectral_mul(value, factor, result) ?
+  invoke aac_dsp_store32(out, at, big, result) ?
+  return
+
+fn spectral_raw(edit out:mutbytes, edit at:word, edit vectors cubes:bytes, index neg escaped:word, edit big:word)
+  let idx raw sign:word
+  shl(idx, index, 2)
+  guard escaped == 0 -> vector, cube
+  vector:
+  invoke aac_dsp_load32(vectors, idx, big, raw) ?
+  goto store
+  cube:
+  invoke aac_dsp_load32(cubes, idx, big, raw) ?
+  store:
+  shl(sign, neg, 31)
+  raw = raw | sign
+  invoke aac_dsp_store32(out, at, big, raw) ?
+  return
+
+fn spectral_finish_window(edit out:mutbytes, base length:word, edit scale big:word)
+  let at n raw result:word
+  at = base
+  shl(n, length, 2)
+  n = n +% base
+  loop:
+  guard at < n else done
+  invoke aac_dsp_load32(out, at, big, raw) ?
+  invoke spectral_mul(raw, scale, result) ?
+  invoke aac_dsp_store32(out, at, big, result) ?
+  at = at +% 4
+  drop(raw)
+  drop(result)
+  goto loop
+  done:
+  return

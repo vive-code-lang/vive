@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../dsp_words.vive
+
+# Independent coupling covers the complete channel after IMDCT. Dependent
+# coupling walks only transmitted nonzero bands, before or after TNS.
+fn aac_cce_dependent(dst:mutbytes, src:bytes, edit offsets:bytes, lengths:bytes, edit books gains:bytes, groups bands:word, edit width big fused:word)
+  let g band win group_base count idx book gain lo hi size at:word
+  g = 0
+  group_base = 0
+  idx = 0
+  groups_loop:
+  guard g < groups else done
+  count = lengths[g]
+  band = 0
+  bands_loop:
+  guard band < bands else next_group
+  invoke aac_band_load(books, idx, width, big, book) ?
+  guard book == 0 -> next_band, bounds
+  bounds:
+  invoke aac_swb_offset(offsets, band, big, lo) ?
+  at = band +% 1
+  invoke aac_swb_offset(offsets, at, big, hi) ?
+  size = hi -% lo
+  shl(size, size, 2)
+  shl(at, idx, 2)
+  invoke aac_dsp_load32(gains, at, big, gain) ?
+  win = 0
+  windows:
+  guard win < count else finished_band
+  at = group_base +% win
+  shl(at, at, 7)
+  at = at +% lo
+  shl(at, at, 2)
+  invoke aac_cce_span(dst[at,size], src[at,size], gain, big, fused, 0) ?
+  win = win +% 1
+  goto windows
+  finished_band:
+  drop(lo)
+  drop(hi)
+  drop(gain)
+  next_band:
+  drop(book)
+  idx = idx +% 1
+  band = band +% 1
+  goto bands_loop
+  next_group:
+  group_base = group_base +% count
+  g = g +% 1
+  goto groups_loop
+  done:
+  return

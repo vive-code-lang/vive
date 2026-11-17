@@ -1,0 +1,215 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.264 decoder initialization and resource lifetime. FFmpeg, copyright 2003 Michael Niedermayer.
+places: word
+places blocks rows indices dc cache pocs:mutbytes
+arithmetic wrapping
+
+extern c allocate h field count = vdcl_alloc
+extern c release h field = vdcl_free
+extern c pool_drop h field = vdcl_pool_drop
+extern c slice_address h index -> sl = vdcl_slice
+extern c release_scratch sl field = vdcl_free_scratch
+extern c reset_scratch sl = vdcl_reset_scratch
+extern c detach_slice_table h = vdcl_detach_table
+extern c attach_tables h count byte offset = vdcl_attach_tables
+extern c write_maps h count width height stride bstride fmo = vdcl_maps
+extern c set_er h mb width height stride b8 quarter = vdcl_er
+extern c set_dc h a b c = vdcl_dc
+extern c write_er_maps h mb count width height stride = vdcl_er_maps
+extern c init_er h -> status = vdcl_init_er
+extern c attach_er h sl = vdcl_attach_er
+
+extern c seed_context h avctx none initial recovered next = vdcl_seed
+extern c release_sei h = vdcl_sei
+extern c create_error_pool h = vdcl_error_pool
+extern c set_slices h count = vdcl_slice_count
+extern c allocate_slices h count = vdcl_slices
+extern c attach_decoder sl h = vdcl_attach_decoder
+extern c picture h kind index -> pic = vdcl_picture
+extern c new_frame pic grain = vdcl_new_frame
+extern c unref_picture pic = vdcl_unref
+extern c free_frame pic grain = vdcl_free_frame
+extern c once -> status = vdcl_vlc_once
+extern c log_failure avctx kind = vdcl_log
+extern c extra_info avctx -> copy size data explode = vdcl_extra_info
+extern c decode_extra avctx h -> status = vdcl_extra
+extern c reorder_info h -> restrict current needed = vdcl_reorder
+extern c reorder_count avctx needed = vdcl_set_reorder
+extern c flush_change h = vdcl_flush
+extern c error_policy h -> mode = vdcl_er_policy
+extern c error_mode h mode = vdcl_er_mode
+extern c drop_refs h = vdcl_refs
+extern c forget_queue h = vdcl_queue
+extern c release_slices h = vdcl_free_slices
+extern c release_ps h = vdcl_ps
+extern c release_packet h = vdcl_packet
+
+# Arrays are views of the actual allocated tables. Unused padding stays zero.
+fn avc_decoder_mb_maps blocks rows width height stride bstride fmo big
+  y = 0
+  while y < height
+    x = 0
+    while x < width
+      mb = y * stride + x
+      at = mb * 4
+      blocks.u32(big)[at] = 4 * (x + y * bstride)
+      row = mb
+      if !fmo
+        row = (y & 1) * stride + x
+      rows.u32(big)[at] = row * 8
+      x += 1
+    y += 1
+
+fn avc_decoder_er_maps indices dc width height stride big
+  y = 0
+  while y < height
+    x = 0
+    while x < width
+      at = (x + y * width) * 4
+      indices.u32(big)[at] = x + y * stride
+      x += 1
+    y += 1
+  indices.u32(big)[height * width * 4] = (height - 1) * stride + width
+  i = 0
+  while i < dc.len
+    dc.u16(big)[i] = 1024
+    i += 2
+
+fn avc_decoder_alloc_tables h width height stride bstride mb slices er fmo enomem -> result
+  count = stride * (height + 1)
+  parallel = max(slices, 1)
+  row_items = 2 * stride * parallel * 8
+  st = count + stride
+  direct = count * 4
+  static for (field, amount) in [(0,row_items), (1,count), (2,st), (3,count), (4,count), (5,row_items), (6,row_items), (7,direct), (8,count), (9,count), (10,count)]
+    allocate h field amount else no_memory
+  attach_tables(h, st, 255, 2 * stride + 1)?
+  write_maps h count width height stride bstride fmo ?
+  if er
+    b8 = 2 * width + 1
+    luma = b8 * (2 * height + 1)
+    all = luma + 2 * count
+    set_er h mb width height stride b8 1 ?
+    index_count = mb + 1
+    allocate h 11 index_count else no_memory
+    allocate h 12 all else no_memory
+    c = luma + stride + 1
+    set_dc(h, b8 + 1, c, c + count)?
+    write_er_maps h mb all width height stride ?
+    result = init_er(h)?
+    return
+  return 0
+  no_memory:
+  return enomem
+
+fn avc_decoder_free_tables h slices er
+  static for field in [0, 4, 3, 5, 6, 7, 1, 2]
+    release h field ?
+  detach_slice_table h ?
+  static for field in [8, 9, 10]
+    release h field ?
+  static for field in [0, 1, 2, 3]
+    pool_drop h field ?
+  if er
+    static for field in [11, 13, 14, 12]
+      release h field ?
+  i = 0
+  while i < slices
+    sl = slice_address(h, i)?
+    static for field in [0, 1, 2, 3]
+      release_scratch sl field ?
+    reset_scratch sl ?
+    i += 1
+
+fn avc_decoder_slice_context h sl cache
+  # Four macroblocks across each cache row, with its left border at index 4.
+  static for index in [16, 24, 32, 56, 64, 72]
+    cache[index] = 254
+  attach_er h sl ?
+
+private fn acquire_picture h kind index
+  pic = picture(h, kind, index)?
+  new_frame pic 0 ?
+  new_frame pic 1 ?
+
+private fn release_picture h kind index
+  pic = picture(h, kind, index)?
+  unref_picture pic ?
+  free_frame pic 0 ?
+  free_frame pic 1 ?
+
+fn avc_decoder_init h avctx pocs big frame_threads slice_threads threads pictures enomem unknown -> result
+  seed_context h avctx 0xffffffff 65536 0 0x80000000 ?
+  i = 0
+  while i < pocs.len
+    pocs.u32(big)[i] = 0x80000000
+    i += 4
+  release_sei h ?
+  if frame_threads
+    create_error_pool h else no_memory
+  n = 1
+  if slice_threads
+    n = threads
+  set_slices h n ?
+  allocate_slices h n else no_slices
+  i = 0
+  while i < pictures
+    acquire_picture h 0 i else no_memory
+    i += 1
+  acquire_picture h 1 0 else no_memory
+  acquire_picture h 2 0 else no_memory
+  i = 0
+  while i < n
+    sl = slice_address(h, i)?
+    attach_decoder sl h ?
+    i += 1
+
+  code = once()?
+  if code
+    log_failure avctx 0 ?
+    return unknown
+  copy, size, data, explode = extra_info(avctx)?
+  if !copy
+    if size < 0x80000000
+      if size
+        if data
+          code = decode_extra(avctx, h)?
+          if code & 0x80000000
+            if explode
+              log_failure avctx 1 ?
+              return code
+            log_failure avctx 2 ?
+  restrict, current, needed = reorder_info(h)?
+  if restrict
+    if (current ^ 0x80000000) < (needed ^ 0x80000000)
+      reorder_count avctx needed ?
+  flush_change h ?
+  if slice_threads
+    mode = error_policy(h)?
+    if mode & 0x80000000
+      error_mode h 0 ?
+    else
+      if mode
+        log_failure avctx 3 ?
+  return 0
+  no_slices:
+  set_slices h 0 ?
+  no_memory:
+  return enomem
+
+fn avc_decoder_end h pictures slices er
+  drop_refs h ?
+  avc_decoder_free_tables h slices er ?
+  i = 0
+  while i < pictures
+    release_picture h 0 i ?
+    i += 1
+  forget_queue h ?
+  pool_drop h 4 ?
+  release_slices h ?
+  set_slices h 0 ?
+  release_sei h ?
+  release_ps h ?
+  release_packet h ?
+  release_picture h 1 0 ?
+  release_picture h 2 0 ?

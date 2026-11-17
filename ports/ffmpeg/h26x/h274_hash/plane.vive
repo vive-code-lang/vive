@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# VVC decoded-picture hash, as defined by H.274 and FFmpeg's h274.c.
+import ../../../../core/std/byte_swap.vive
+places: word
+arithmetic wrapping
+
+# Advance the 0x1021 register by one byte using its polynomial identity.
+private fn crc_row src:bytes edit crc
+  i = 0
+  while i < src.len
+    x = (crc >> 8) ^ src[i]
+    x ^= x >> 4
+    crc = ((crc << 8) ^ (x << 12) ^ (x << 5) ^ x) & 65535
+    i += 1
+
+fn h274_plane_crc src:bytes edit scratch:mutbytes first stride width height shift big -> result
+  # 0x1d0f is the augmented CCITT initial register.
+  crc, y, row = 0x1d0f, 0, first
+  n = width << shift
+  while y < height
+    if big != 0 && shift != 0
+      aligned = width << 1
+      let copied
+      invoke byte_swap16(src[row,aligned], scratch[0,aligned], copied) ?
+      drop copied
+      invoke crc_row scratch[0,n] crc ?
+    else
+      invoke crc_row src[row,n] crc ?
+    row += stride
+    y += 1
+  return crc
+
+# H.274 masks each sample byte with its coded-plane coordinates. The
+# checksum has 32-bit wrapping semantics, including on very wide images.
+fn h274_plane_sum src:bytes first stride width height shift -> result
+  total, y, row = 0, 0, first
+  while y < height
+    x = 0
+    row_mask = (y & 255) ^ (y >> 8)
+    while x < width
+      mask = (x & 255) ^ (x >> 8) ^ row_mask
+      at = row + (x << shift)
+      total += src[at] ^ mask
+      if shift != 0
+        total += src[at + 1] ^ mask
+      x += 1
+    row += stride
+    y += 1
+  return total & 0xffffffff

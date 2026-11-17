@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+# Each fixed record owns a 320-byte summary and 8192 entropy counts. Its
+# history and sliding maxima occupy two independently allocated rings.
+# The storage is private to Surface. Numerical fields use binary64 encodings.
+static for (field, slot) in [
+  (last,0), (last_non_zero,1), (min_non_zero,2),
+  (sigma_x,3), (sigma_x2,4), (avg_sigma_x2,5), (min_sigma_x2,6), (max_sigma_x2,7),
+  (min,8), (max,9), (nmin,10), (nmax,11),
+  (min_run,12), (max_run,13), (min_runs,14), (max_runs,15),
+  (min_diff,16), (max_diff,17), (diff1_sum,18), (diff1_sum_x2,19), (abs_peak,20),
+  (mask0,21), (mask1,22), (mask2,23), (mask3,24),
+  (min_count,25), (max_count,26), (abs_peak_count,27), (noise_floor_count,28),
+  (zero_runs,29), (nb_samples,30), (nb_nans,31), (nb_infs,32), (nb_denormals,33),
+  (lasti,34), (sorted_front,35), (sorted_back,36), (win_pos,37), (noise_floor,38), (entropy,39)
+]
+  fn get_{field} state:bytes, base -> value = state.u64le[base + slot * 8]?
+  fn put_{field} state:mutbytes, base value
+    state.u64le[base + slot * 8] = value
+
+fn get_bucket state:bytes, base index -> count = state.u64le[base + 320 + index * 8]?
+fn put_bucket state:mutbytes, base index count
+  state.u64le[base + 320 + index * 8] = count
+
+fn astats_record_size() -> size:word = 65856
+
+fn astats_reset state history maxima:mutbytes, window
+  # Upstream keeps the sign of the previous nonzero sample across resets.
+  kept = get_last_non_zero(state,0)?
+  for i in 0..8232
+    state.u64le[i * 8] = 0
+  put_last_non_zero state 0 kept ?
+  static for store in [put_min,put_nmin,put_min_sigma_x2,put_min_non_zero,put_min_diff]
+    store state 0 0x7fefffffffffffff ?
+  static for store in [put_max,put_nmax,put_max_sigma_x2]
+    store state 0 0xffefffffffffffff ?
+  put_mask2 state 0 0xffffffffffffffff ?
+  put_last state 0 0x7ff8000000000000 ?
+  put_noise_floor state 0 0x7ff8000000000000 ?
+  for i in 0..window
+    history.u64le[i * 8] = 0
+    maxima.u64le[i * 8] = 0xbff0000000000000

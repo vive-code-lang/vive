@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+
+import ../../../../core/std/ambient_f64.vive
+import time.vive
+
+places: word
+private ambient absolute f64.fabs
+private ambient greater f64.gt
+
+extern c source_frame pump -> status = vive_ffplay_pump_source
+extern c sink_frame pump -> status = vive_ffplay_pump_sink
+extern c ticks() -> micros = vive_ffplay_pump_ticks
+extern c start_clock pump seconds = vive_ffplay_pump_start_clock
+extern c previous_clock pump -> bits = vive_ffplay_pump_previous_clock
+extern c write_delay pump seconds = vive_ffplay_pump_write_delay
+extern c finish_serial pump = vive_ffplay_pump_finish_serial
+extern c clear_status pump = vive_ffplay_pump_clear_status
+
+fn play_pump_audio_again status again eof
+  if status < 0x8000000000000000 return
+  if status == again return
+  guard status == eof
+
+fn play_pump_submit pump
+  status = source_frame(pump)?
+  guard status < 0x8000000000000000
+
+# A failed video queue operation survives to the producer. A negative sink
+# result stays in the audio decoder but is cleared by the video decoder.
+fn play_pump_pull pump video previous eof
+  if video != 0
+    guard previous < 0x8000000000000000
+    micros = ticks()?
+    let start:f64
+    invoke play_time_seconds micros start ?
+    start_clock(pump, start.bits)?
+  status = sink_frame(pump)?
+  if status < 0x8000000000000000 return
+  if status == eof
+    finish_serial(pump)?
+  if video != 0
+    clear_status(pump)?
+  fail
+
+fn play_pump_delay pump
+  micros = ticks()?
+  let now previous delay magnitude threshold:f64
+  invoke play_time_seconds micros now ?
+  bits = previous_clock(pump)?
+  fp.from_bits previous bits
+  ambient_f64_sub now previous delay ?
+  write_delay(pump, delay.bits)?
+  invoke absolute delay magnitude ?
+  # One tenth of FFplay's ten-second AV_NOSYNC_THRESHOLD.
+  fp.from_bits threshold 0x3ff0000000000000
+  let too_long
+  invoke greater magnitude threshold too_long ?
+  if too_long != 0
+    write_delay(pump, 0)?

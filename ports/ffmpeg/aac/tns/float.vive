@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import kernel.vive
+
+# IEEE binary32 follows the contraction policy of the original AAC object.
+fn tns_reflect(coefficient:word) -> out:word
+  let x:f32
+  fp.from_bits(x, coefficient) ?
+  fp.neg(x, x)
+  fp.bits(out, x)
+  return
+
+fn tns_accumulate(acc x y subtract fused:word) -> out:word
+  let sum a b term result:f32, exponent raw:word
+  fp.from_bits(sum, acc) ?
+  fp.from_bits(a, x) ?
+  fp.from_bits(b, y) ?
+  guard fused == 0 -> split, contract
+  contract:
+  guard subtract == 0 -> fma, negative_fma
+  negative_fma:
+  fp.neg(a, a)
+  fma:
+  fp.fma(result, a, b, sum)
+  goto finish
+  split:
+  fp.mul(term, a, b)
+  guard subtract == 0 -> add_f, sub_f
+  sub_f:
+  fp.sub(result, sum, term)
+  goto finish
+  add_f:
+  fp.add(result, sum, term)
+  finish:
+  fp.bits(raw, result)
+  # Native compilers can select different quiet NaN payloads when several
+  # operands compete. Preserve that selection before publishing the band.
+  exponent = raw & 0x7f800000
+  guard exponent == 0x7f800000 -> exceptional, finite
+  finite:
+  out = raw
+  return
+  exceptional:
+  fail

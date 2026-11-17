@@ -21,7 +21,7 @@ fn ff_lpc_fit samples:bytes coefs shifts work window:mutbytes count lo hi precis
   levinson:
   invoke ff_lpc_autocorr(samples, window, work[8448,264], count, hi, big, arithmetic) ?
   group = arithmetic >> 16
-  ff_lpc_levinson work hi fused group ?
+  ff_lpc_levinson work hi group ?
   if kind == 2
     goto quantize
   cholesky:
@@ -32,7 +32,7 @@ fn ff_lpc_fit samples:bytes coefs shifts work window:mutbytes count lo hi precis
       lls |= 2
   ff_lpc_cholesky samples work count hi trips big lls ?
   quantize:
-  ff_lpc_quantize work coefs shifts lo hi precision method min_shift max_shift zero_shift big fused order ?
+  ff_lpc_quantize work coefs shifts lo hi precision method min_shift max_shift zero_shift big order ?
 
 # Surface callers can supply one reusable workspace for a complete audio block.
 fn ff_lpc_coefficients samples:bytes coefs shifts scratch:mutbytes count lo hi precision kind passes method min_shift max_shift zero_shift big arithmetic -> order

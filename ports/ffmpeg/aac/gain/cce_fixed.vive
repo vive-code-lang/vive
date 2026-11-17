@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import coupling.vive
+
+fn cce_gain(scale gain sign:word) -> value:word, range:word
+  let result magnitude negative leading exponent mantissa shift raw:word
+  shl(result, gain, scale)
+  # GET_GAIN(scale, gain) expands to a sum without outer parentheses. The
+  # per-band sign multiplies its 1024 term before the signed delta is added.
+  guard sign == 0xffffffffffffffff -> invert, normal
+  invert:
+  result = 0xfffffffffffffc00 -% result
+  goto check
+  normal:
+  result = 1024 -% result
+  check:
+  shr(negative, result, 63)
+  guard negative == 0 -> positive, absolute
+  absolute:
+  magnitude = 0 -% result
+  goto limit
+  positive:
+  magnitude = result
+  limit:
+  guard 1271 < magnitude -> outside, admitted
+  outside:
+  value = 0
+  range = 1
+  return
+  admitted:
+  raw = 0
+  guard magnitude == 0 -> bits, encode
+  encode:
+  # ChannelCoupling.gain is the float member even in the fixed template.
+  # All admitted integers are small enough for its exact binary32 conversion.
+  clz(leading, magnitude)
+  exponent = 63 -% leading
+  shift = 23 -% exponent
+  shl(mantissa, magnitude, shift)
+  mantissa = mantissa & 0x7fffff
+  exponent = exponent +% 127
+  shl(exponent, exponent, 23)
+  shl(raw, negative, 31)
+  raw = raw | exponent
+  raw = raw | mantissa
+  bits:
+  value = raw
+  range = 0
+  return

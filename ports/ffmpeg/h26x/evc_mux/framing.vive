@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The EVC muxer and raw demuxer advance across the same four-byte NAL lengths.
+places: word
+arithmetic wrapping
+
+fn evc_container_unit src:bytes offset end -> size kind
+  if (end - offset) <= 4
+    return 0, 63
+  n = src.u32be[offset]
+  start = offset + 4
+  remaining = end - start
+  if n == 0 || n > remaining
+    return 0, 63
+  if remaining < 2
+    return n, 63
+  first = src[start]
+  if first < 2 || first >= 128
+    return n, 63
+  return n, (first >> 1) - 1

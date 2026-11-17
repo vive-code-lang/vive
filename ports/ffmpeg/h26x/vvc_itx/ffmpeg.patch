@@ -1,0 +1,51 @@
+--- a/configure
++++ b/configure
+@@ -240,2 +240,3 @@
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-vvc-itx enable Surface VVC inverse transforms [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+@@ -2052,2 +2053,3 @@
+     libglslang
++    libvive_vvc_itx
+     libgme
+@@ -7276,2 +7278,4 @@
+ fi
++enabled libvive_vvc_itx && { require libvive_vvc_itx vvc_itx.h vive_vvc_inverse_line -lvive_vvc_itx;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_itx_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+--- a/libavcodec/vvc/itx_1d.c
++++ b/libavcodec/vvc/itx_1d.c
+@@ -63,2 +63,8 @@
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_VVC_ITX
++#include "dsp.h"
++#include <vvc_itx_adapter.h>
++#include <lines.h>
++#else
+ #define G2(m)  ((nz >  2) ? (m) : 0)
+@@ -708 +714,3 @@
+ }
++
++#endif
+--- a/libavcodec/vvc/dsp.c
++++ b/libavcodec/vvc/dsp.c
+@@ -85,3 +85,8 @@
+ 
++#if CONFIG_LIBVIVE_VVC_ITX
++#include <vvc_itx_adapter.h>
++static void ff_vvc_platform_dsp_init(VVCDSPContext *vvcdsp, int bit_depth)
++#else
+ void ff_vvc_dsp_init(VVCDSPContext *vvcdsp, int bit_depth)
++#endif
+ {
+@@ -119 +124,9 @@
+ }
++
++#if CONFIG_LIBVIVE_VVC_ITX
++void ff_vvc_dsp_init(VVCDSPContext *vvcdsp, int bit_depth)
++{
++    ff_vvc_platform_dsp_init(vvcdsp, bit_depth);
++    ff_vive_vvc_itx_init(&vvcdsp->itx, bit_depth);
++}
++#endif

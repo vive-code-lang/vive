@@ -22,12 +22,15 @@ PIN = "239f2c733de417201d7ad3b3b8b0d9b63285b2b1"
 
 def guard(tmp, stock, build, runtime, cc):
     flags = ["-std=c11", "-O1", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all",
-             "-DHAVE_AV_CONFIG_H", "-I", stock, "-I", stock / "src", "-I", HERE, "-I", runtime]
+             "-DHAVE_AV_CONFIG_H", "-I", HERE, "-I", runtime]
+    qpel = Path("src/libavcodec/h264qpel.c")
+    sources = [(HERE / "guard.c", stock, []), (stock / qpel, stock, ["-Dff_h264qpel_init=stock_qpel_init"]),
+               (build / qpel, build, [])]
+    sources.extend((build.parent / "link" / (name + ".c"), stock, []) for name in NAMES)
     objects = []
-    for source in [HERE / "guard.c", stock / "src/libavcodec/h264qpel.c",
-                   *(build.parent / "link" / (n + ".c") for n in NAMES)]:
-        obj = tmp / (source.stem + ".o")
-        run(cc, *flags, "-c", source, "-o", obj)
+    for i, (source, configured, defines) in enumerate(sources):
+        obj = tmp / f"guard-{i}.o"
+        run(cc, *flags, "-I", configured, "-I", configured / "src", *defines, "-c", source, "-o", obj)
         objects.append(obj)
     args = [arg for arg in link_line(stock) if arg != "-Qunused-arguments" and
             not (arg.startswith("fftools/") and arg.endswith(".o"))]
@@ -77,9 +80,9 @@ def observed(tmp, build, runtime, cc):
 def mutation(tmp, build, native, runtime, cc):
     path = tmp / "mutation.vive"
     source = (HERE / "qpel.vive").read_text()
-    marker = "set shift 10"
+    marker = "fn diagonal_precision() -> shift = 10"
     assert source.count(marker) == 1
-    path.write_text(source.replace(marker, "set shift 9"))
+    path.write_text(source.replace(marker, "fn diagonal_precision() -> shift = 9"))
     (tmp / "six_tap_u8.vive").write_bytes((HERE / "six_tap_u8.vive").read_bytes())
     archive = library(tmp / "mutation-link", native, cc, runtime, path)
     return relink(build, archive, tmp / "mutated-ffmpeg")
@@ -112,10 +115,50 @@ def compare(tmp, stock, release, observer, path, fmt, frames, size):
                     "phase_masks": {key: f"{value:04x}" for key, value in masks.items()}}
 
 
+def shared_consumers(tmp, stock, release, observer, samples):
+    raw = tmp / "moving.yuv"
+    width, height = 96, 64
+    with raw.open("wb") as out:
+        for t in range(12):
+            out.write(bytes((((x + t) * 19 ^ (y + t // 2) * 13) + x * y) & 255
+                            for y in range(height) for x in range(width)))
+            for plane in (1, 2):
+                out.write(bytes((((x + t) * 29 ^ (y + 2 * t) * 11) + x * y + plane * 97) & 255
+                                for y in range(height // 4) for x in range(width // 4)))
+    cases = {codec: ["-i", samples / "real" / filename, "-an", "-frames:v", "12", "-c:v", "rawvideo"]
+             for codec, filename in (("rv30", "rv30.rm"), ("rv40", "spygames-2MB.rmvb"))}
+    # Four motion vectors and 4:1:0 chroma select the 2x2 quarter-pixel table.
+    cases["snow-encode"] = ["-f", "rawvideo", "-pix_fmt", "yuv410p", "-s", f"{width}x{height}",
+                            "-i", raw, "-c:v", "snow", "-qscale:v", "2", "-flags", "+qpel+mv4+bitexact",
+                            "-motion_est", "iter", "-dia_size", "2", "-cmp", "12", "-subcmp", "12"]
+    common = ["-v", "fatal", "-bitexact", "-threads", "1"]
+    stream = tmp / "snow.nut"
+    run(stock / "ffmpeg", *common, *cases["snow-encode"], "-threads", "1", "-f", "nut", stream)
+    cases["snow-decode"] = ["-i", stream, "-c:v", "rawvideo"]
+    result = {}
+    for name, args in cases.items():
+        trace = tmp / "shared.trace"
+        trace.write_bytes(b"")
+        outputs = [subprocess.check_output([exe, *common, *args,
+                                            "-threads", "1", "-f", "framecrc", "-"], env=env)
+                   for exe, env in ((stock / "ffmpeg", None), (release / "ffmpeg", None),
+                                    (observer, os.environ | {"VIVE_H264_QPEL_TRACE": str(trace)}))]
+        frames = sum(line.startswith(b"0,") for line in outputs[0].splitlines())
+        records = list(struct.iter_unpack("10B", trace.read_bytes()))
+        assert frames and outputs[0] == outputs[1] == outputs[2] and records, name
+        widths = Counter(row[1] for row in records)
+        if name.startswith("snow-"):
+            assert widths[2] > 0, name
+        result[name] = {"frames": frames, "checked_calls": len(records), "calls_by_width": dict(widths),
+                        "phases": sorted({row[2] for row in records})}
+    return result
+
+
 def main():
     p = argparse.ArgumentParser(description=__doc__)
     p.add_argument("--stock", required=True, type=Path)
     p.add_argument("--vive", required=True, type=Path)
+    p.add_argument("--shared-samples", type=Path, help="FATE sample root for RealVideo and Snow dispatch")
     p.add_argument("--extended", type=Path, help="retained 20-stream reconstruction corpus")
     p.add_argument("--native-c", type=Path, default=ROOT / "core/.lake/build/bin/nativeC")
     p.add_argument("--runtime", type=Path, default=ROOT / "core/runtime")
@@ -166,6 +209,8 @@ def main():
             row["independent_samples"] = fixtures.check_field_pixels(raw, depth, chroma)
             assert row["references"]["same_picture"] == row["calls"] > 0
             result["streams"][path.stem] = row
+        if args.shared_samples:
+            result["shared_consumers"] = shared_consumers(tmp, stock, build, trace, args.shared_samples.resolve())
         args.report.write_text(json.dumps(result, indent=2) + "\n")
         print("Matched", len(result["streams"]), "streams and", sum(r["calls"] for r in result["streams"].values()), "calls")
 

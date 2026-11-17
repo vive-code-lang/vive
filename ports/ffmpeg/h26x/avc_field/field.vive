@@ -1,0 +1,236 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVC complementary fields, lost frames and recovery, FFmpeg 8.1.1.
+# Copyright (c) 2003 Michael Niedermayer.
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+extern c parameters job first -> rc = vvaf_parameters
+extern c field_inputs job -> restricted reorder signalled old_drop old_structure ref structure idr intra idr_id = vvaf_inputs
+extern c publish_reorder job count = vvaf_reorder
+extern c field_mode job structure drop = vvaf_mode
+extern c field_picture job -> field = vvaf_is_field
+extern c slice_poc job = vvaf_slice_poc
+extern c poc_offset job offset = vvaf_offset
+extern c frames job -> frame previous log count first allow explode = vvaf_frames
+extern c previous_frame job previous = vvaf_previous
+extern c current_field job half -> picture number delayed owned = vvaf_current_field
+extern c progress picture field = vvaf_progress
+extern c mode_error job reason old current -> code = vvaf_mode_error
+extern c first_field job first = vvaf_first
+extern c short_ref job -> picture = vvaf_short
+extern c gap_notice job current previous = vvaf_gap_notice
+extern c history_count job -> size = vvaf_history_count
+extern c history_at job index value = vvaf_history_at
+extern c new_picture job -> status = vvaf_new_picture
+extern c gap_picture job number invalid -> picture = vvaf_gap_picture
+extern c marking job -> status = vvaf_marking
+extern c picture_shape picture -> w h format field poc gray = vvaf_shape
+extern c await_picture picture field = vvaf_await
+extern c share_picture dest src -> status = vvaf_share_picture
+extern c set_poc_gray picture poc gray = vvaf_poc_gray
+extern c conceal_state job -> recovered hardware luma chroma = vvaf_conceal_state
+extern c color_picture picture y uv = vvaf_color
+extern c gray_picture picture = vvaf_gray
+extern c picture_number picture number = vvaf_number
+extern c pair_status job -> first missing current = vvaf_pair_status
+extern c missing_fields job count = vvaf_missing
+extern c drop_current job = vvaf_drop_current
+extern c continue_field job half = vvaf_continue
+extern c map_inputs job -> height stride = vvaf_map_inputs
+extern c clear_map job start count = vvaf_clear_map
+extern c finish_poc job -> rc = vvaf_finish_poc
+extern c commit_marking job idr = vvaf_commit_marking
+extern c recovery_inputs job -> frame log valid count intra previous picture stream = vvaf_recovery_in
+extern c recovery job valid next picture stream idr = vvaf_recovery
+extern c export_frame job -> rc = vvaf_export
+extern c select_output job -> rc = vvaf_select
+
+fn avc_field_fill edit data:mutbytes
+  i = 0
+  while i < data.len
+    data[i] = 255
+    i += 1
+
+fn avc_field_copy src:bytes edit dest:mutbytes
+  byte_copy_into(src, edit dest)?
+
+private fn shorten_gap frame previous maximum refs -> corrected
+  if frame == previous return previous
+  unwrapped = previous
+  if (previous ^ 0x8000000000000000) > (frame ^ 0x8000000000000000)
+    unwrapped -= maximum
+  difference = frame - unwrapped
+  if (difference ^ 0x8000000000000000) <= (refs ^ 0x8000000000000000) return previous
+  result = frame - refs - 1
+  if result >= 0x8000000000000000
+    result += maximum
+  return result
+
+private fn finish_previous job frame field structure old drop old_drop -> status
+  bottom = old == 2
+  p, number, delayed, owner = current_field(job, bottom)?
+  if owner
+    progress p bottom ?
+  if !field || structure == old || number != frame
+    if old != 3
+      other = old == 1
+      progress p other ?
+    return 0
+  if !((old == 1 && structure == 2) || (old == 2 && structure == 1))
+    rc = mode_error(job, 0, old, structure)?
+    field_mode job old old_drop ?
+    return rc
+  if drop != old_drop
+    rc = mode_error(job, 1, old, structure)?
+    field_mode job old old_drop ?
+    return rc
+  return 0
+
+private fn conceal job dest prev -> status
+  if prev
+    sw, sh, sf, interlaced, poc, gray = picture_shape(prev)?
+    dw, dh, df, output_field, dp, dg = picture_shape(dest)?
+    if sw == dw && sh == dh && sf == df
+      await_picture prev 0 ?
+      if interlaced
+        await_picture prev 1 ?
+      rc = share_picture(dest, prev)?
+      if rc >= 0x8000000000000000 return rc
+      position = (poc + 2) & 0xffffffff
+      set_poc_gray dest position gray ?
+      progress dest 0 ?
+      if output_field
+        progress dest 1 ?
+      return 0
+  recovered, hardware, luma, chroma = conceal_state(job)?
+  if !recovered
+    if !hardware
+      y, uv = 1 << (luma - 1), 1 << (chroma - 1)
+      color_picture dest y uv ?
+    gray_picture dest ?
+  return 0
+
+private fn fill_gaps job frame previous maximum allowed explode -> status
+  last = previous
+  mask = maximum - 1
+  while frame != last && frame != ((last + 1) & mask)
+    prev = short_ref(job)?
+    gap_notice job frame last ?
+    if !allowed
+      size = history_count(job)?
+      i = 0
+      while i < size
+        history_at job i 0xffffffff80000000 ?
+        i += 1
+    rc = new_picture(job)?
+    if rc >= 0x8000000000000000
+      first_field job 0 ?
+      return rc
+    last = (last + 1) & mask
+    previous_frame job last ?
+    picture = gap_picture(job, last, !allowed)?
+    progress picture 0 ?
+    progress picture 1 ?
+    rc = marking(job)?
+    if rc >= 0x8000000000000000 && explode return rc
+    current = short_ref(job)?
+    if current
+      rc = conceal(job, current, prev)?
+      if rc >= 0x8000000000000000 return rc
+      picture_number current last ?
+  return 0
+
+private fn begin_pair job field structure old frame -> status
+  first, missing, current = pair_status(job)?
+  bottom = structure == 2
+  new_first = field
+  if first
+    p, number, delayed, owner = current_field(job, bottom)?
+    if !field || structure == old
+      missing += 1
+      missing_fields job missing ?
+      drop_current job ?
+    else
+      missing_fields job 0 ?
+      if number != frame
+        progress p bottom ?
+        drop_current job ?
+        new_first = 1
+      else if delayed
+        drop_current job ?
+        new_first = 1
+      else
+        new_first = 0
+  first_field job new_first ?
+  if field && !new_first
+    continue_field job bottom ?
+    return 0
+  rc = new_picture(job)?
+  if rc >= 0x8000000000000000
+    first_field job 0 ?
+    return 0xffffffffbebbb1b7
+  return 0
+
+private fn recover job idr ref
+  frame, log, valid, count, intra, next, picture, stream = recovery_inputs(job)?
+  if count < 0x8000000000000000
+    if frame != count || !intra
+      valid = 1
+    mask = (1 << log) - 1
+    if next >= 0x8000000000000000 || ((next - frame) & mask) > count
+      next = (frame + count) & mask
+      if !valid
+        next = frame
+  if idr
+    picture |= 1
+    stream |= 1
+  if frame == next && ref
+    next = 0xffffffffffffffff
+    picture |= 2
+  picture |= stream
+  recovery job valid next picture stream idr ?
+
+fn avc_field_start job first_slice -> status
+  rc = parameters(job, first_slice)?
+  if rc >= 0x8000000000000000 return rc
+  restricted, reorder, promised, old_drop, old, ref, structure, idr, intra, id = field_inputs(job)?
+  if restricted && (reorder ^ 0x8000000000000000) < (promised ^ 0x8000000000000000)
+    publish_reorder job promised ?
+  drop = !ref
+  field_mode job structure drop ?
+  slice_poc job ?
+  if idr
+    poc_offset job id ?
+  else if intra
+    poc_offset job 0 ?
+  frame, previous, log, refs, first, allowed, explode = frames(job)?
+  maximum = 1 << log
+  corrected = shorten_gap(frame, previous, maximum, refs)?
+  if corrected != previous
+    previous_frame job corrected ?
+  field = field_picture(job)?
+  if first
+    rc = finish_previous(job, frame, field, structure, old, drop, old_drop)?
+  else
+    rc = fill_gaps(job, frame, corrected, maximum, allowed, explode)?
+  if rc >= 0x8000000000000000 return rc
+  rc = begin_pair(job, field, structure, old, frame)?
+  if rc >= 0x8000000000000000 return rc
+  height, stride = map_inputs(job)?
+  first_row = if field && structure == 2 then 1 else 0
+  if first_row < height
+    start = first_row * stride
+    count = (height - first_row) * stride - 1
+    clear_map job start count ?
+  rc = finish_poc(job)?
+  if rc >= 0x8000000000000000 return rc
+  commit_marking job idr ?
+  recover job idr ref ?
+  first, missing, current = pair_status(job)?
+  if !field || !first || missing > 1
+    rc = export_frame(job)?
+    if rc >= 0x8000000000000000 return rc
+    rc = select_output(job)?
+    if rc >= 0x8000000000000000 return rc
+  return 0

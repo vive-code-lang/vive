@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../config_bits.vive
+
+# Return at the original diagnostic boundary. Reserved-bit handling can
+# change the caller state before the following window fields are read.
+fn aac_ics_window(edit src:bytes, start:word, edit cap:word, aot short_frame old_sequence old_shape previous_groups:word, lengths:mutbytes, resumed:word) -> cursor:word, action:word, sequence:word, shape:word, prior_groups:word, groups:word, bands:word, windows:word, table:word
+  let pos state seq kb prev count max_sfb nw family value i at:word
+  pos = start
+  state = 0
+  seq = old_sequence
+  kb = old_shape
+  prev = 0
+  count = 0
+  max_sfb = 0
+  nw = 0
+  family = 0
+  guard aot == 39 -> geometry, prefix
+  prefix:
+  guard resumed == 0 -> reserved, read_sequence
+  reserved:
+  invoke m4a_read(src, pos, cap, 1, value) ?
+  guard value == 0 -> read_sequence, report_reserved
+  report_reserved:
+  state = 1
+  goto finish
+  read_sequence:
+  drop(seq)
+  invoke m4a_read(src, pos, cap, 2, seq) ?
+  guard aot == 23 -> low_delay, read_shape
+  low_delay:
+  guard seq == 0 -> read_shape, bad_sequence
+  bad_sequence:
+  state = 2
+  goto finish
+  read_shape:
+  drop(kb)
+  invoke m4a_read(src, pos, cap, 1, kb) ?
+  geometry:
+  sext(prev, previous_groups, 32)
+  shr(value, prev, 63)
+  guard value == 0 -> nonnegative, one
+  nonnegative:
+  guard prev == 0 -> one, initialize
+  one:
+  prev = 1
+  initialize:
+  drop(value)
+  count = 1
+  lengths[0] = 1
+  guard seq == 2 -> eight, one_window
+  eight:
+  drop(max_sfb)
+  invoke m4a_read(src, pos, cap, 4, max_sfb) ?
+  nw = 8
+  family = 1
+  guard short_frame == 0 -> grouping, short_120
+  short_120:
+  family = 3
+  grouping:
+  i = 0
+  group_bit:
+  guard i < 7 else finish
+  invoke m4a_read(src, pos, cap, 1, value) ?
+  guard value == 0 -> next_group, same_group
+  same_group:
+  at = count -% 1
+  value = lengths[at]
+  value = value +% 1
+  lengths[at] = value
+  goto next_bit
+  next_group:
+  lengths[count] = 1
+  count = count +% 1
+  next_bit:
+  drop(value)
+  i = i +% 1
+  goto group_bit
+  one_window:
+  drop(max_sfb)
+  invoke m4a_read(src, pos, cap, 6, max_sfb) ?
+  nw = 1
+  guard aot == 23 -> ld_table, check_eld
+  check_eld:
+  guard aot == 39 -> ld_table, regular_table
+  regular_table:
+  guard short_frame == 0 -> finish, long_960
+  long_960:
+  family = 2
+  goto finish
+  ld_table:
+  family = 4
+  guard short_frame == 0 -> finish, ld_480
+  ld_480:
+  family = 5
+  finish:
+  cursor = pos
+  action = state
+  sequence = seq
+  shape = kb
+  prior_groups = prev
+  groups = count
+  bands = max_sfb
+  windows = nw
+  table = family
+  return

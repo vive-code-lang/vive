@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import header.vive
+
+places: word
+arithmetic wrapping
+
+resource ALACCookie handle:word
+resource ALACAnalysis handle:word
+resource ALACOutput handle:word
+extern c configure job depth level capacity frames warn = ff_vive_alac_enc_config
+extern c cookie_alloc job bytes -> code = ff_vive_alac_enc_cookie_alloc
+extern c cookie_fill job channels depth level capacity rate size = ff_vive_alac_enc_cookie_fill
+extern c cookie_attach job size = ff_vive_alac_enc_cookie_attach
+extern c cookie_free job = ff_vive_alac_enc_cookie_free
+extern c order_error job = ff_vive_alac_enc_order_error
+extern c analysis_open job n maximum -> code = ff_vive_alac_enc_analysis_open
+extern c analysis_keep job = ff_vive_alac_enc_analysis_keep
+extern c analysis_end job = ff_vive_alac_enc_analysis_end
+extern c packet_alloc job size -> code = ff_vive_alac_enc_packet_alloc
+extern c packet_write job raw capacity -> size code = ff_vive_alac_enc_packet_write
+extern c packet_publish job size = ff_vive_alac_enc_packet_publish
+extern c packet_free job = ff_vive_alac_enc_packet_free
+
+private fn fill edit item:ALACCookie, channels depth level cap rate size
+  with edit item as handle
+    cookie_fill handle channels depth level cap rate size ?
+
+private fn attach take item:ALACCookie size
+  unpack item handle
+  cookie_attach handle size either
+
+private fn release_cookie take item:ALACCookie
+  unpack item handle
+  cookie_free handle either
+
+private fn keep_analysis take item:ALACAnalysis
+  unpack item handle
+  analysis_keep handle either
+
+private fn release_analysis take item:ALACAnalysis
+  unpack item handle
+  analysis_end handle either
+
+fn alac_encoder_init job wide requested_depth requested_level channels rate minimum maximum padding invalid external -> status
+  let cookie:ALACCookie, analysis:ALACAnalysis
+  depth, level, warning, cap = alac_encode_profile(wide, requested_depth, requested_level, channels)?
+  configure job depth level cap 4096 warning ?
+  size = padding + 36
+  code = cookie_alloc(job, size)?
+  if code return code
+  handle = job
+  pack cookie handle
+  fill cookie channels depth level cap rate 36 else discard
+  attach cookie 36 either
+  if minimum > maximum
+    order_error job ?
+    return invalid
+  code = analysis_open(job, 4096, maximum)?
+  if code return code
+  handle = job
+  pack analysis handle
+  keep_analysis analysis either
+  return 0
+  discard:
+  release_cookie cookie either
+  return external
+
+fn alac_encoder_close job
+  let analysis:ALACAnalysis
+  handle = job
+  pack analysis handle
+  release_analysis analysis either
+
+private fn write_packet edit item:ALACOutput, raw cap -> used code
+  with edit item as handle
+    used, code = packet_write(handle, raw, cap)?
+
+private fn publish take item:ALACOutput size
+  unpack item handle
+  packet_publish handle size either
+
+private fn abandon take item:ALACOutput
+  unpack item handle
+  packet_free handle either
+
+fn alac_encoder_send job count channels depth level maximum invalid external -> status
+  let item:ALACOutput
+  guard count <= 4096 else invalid_count
+  cap = maximum
+  if count < 4096
+    cap = alac_packet_capacity(count, channels, depth)?
+  allocation = cap << 2
+  if !count
+    if channels >= 7
+      allocation = 35
+  allocation_error = packet_alloc(job, allocation)?
+  if allocation_error return allocation_error
+  handle = job
+  pack item handle
+  select.eq raw level 0 1 0
+  write_packet item raw cap used code else lost
+  guard code != 1 else retry
+  guard code == 0 else failed
+  guard used <= cap -> deliver, retry
+  retry:
+  drop used, code
+  write_packet item 1 cap used code else lost
+  guard code == 0 else failed
+  deliver:
+  publish item used either
+  return 0
+  lost:
+  code = external
+  failed:
+  abandon item either
+  return code
+  invalid_count:
+  return invalid

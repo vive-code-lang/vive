@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../dsp_words.vive
+
+# The next window and the next channel inherit the last emitted seed.
+fn aac_noise_generate(edit out:mutbytes, seed:word, edit big:word) -> next_seed:word
+  let n at state sample:word
+  n = out.len
+  state = seed
+  at = 0
+  next:
+  guard at < n else done
+  state = state *% 1664525
+  state = state +% 1013904223
+  state = state & 0xffffffff
+  invoke noise_sample(state, sample) ?
+  invoke aac_dsp_store32(out, at, big, sample) ?
+  at = at +% 4
+  drop(sample)
+  goto next
+  done:
+  next_seed = state
+  return

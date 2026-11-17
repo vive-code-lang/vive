@@ -1,0 +1,68 @@
+--- a/configure
++++ b/configure
+@@ -277,4 +277,5 @@
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
++  --enable-libvive-mkv-schema walk Matroska EBML schemas in checked Vive [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+@@ -2009,4 +2010,5 @@
+ 
+ EXTERNAL_LIBRARY_VERSION3_LIST="
++    libvive_mkv_schema
+     gmp
+     libaribb24
+@@ -7370,4 +7372,6 @@
+ enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
++enabled libvive_mkv_schema  && { require libvive_mkv_schema mkv_schema.h vive_mkv_schema_id_width -lvive_mkv_schema;
++                                avformat_extralibs="$avformat_extralibs libvive_mkv_schema_extralibs"; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+--- a/libavformat/matroskadec.c
++++ b/libavformat/matroskadec.c
+@@ -1153,4 +1153,7 @@
+                       EbmlSyntax *syntax, void *data);
+ 
++#if CONFIG_LIBVIVE_MKV_SCHEMA
++#include "mkv_schema_adapter.h"
++#else
+ static EbmlSyntax *ebml_parse_id(EbmlSyntax *syntax, uint32_t id)
+ {
+@@ -1217,4 +1220,5 @@
+     return id && (bits + 7) / 8 ==  (8 - bits % 8);
+ }
++#endif
+ 
+ /*
+@@ -1225,6 +1229,9 @@
+                                                         uint32_t id, int64_t pos)
+ {
++    MatroskaLevel1Element *elem;
++#if CONFIG_LIBVIVE_MKV_SCHEMA
++    elem = mkv_schema_level1(matroska, id, pos);
++#else
+     int i;
+-    MatroskaLevel1Element *elem;
+ 
+     if (!is_ebml_id_valid(id))
+@@ -1252,4 +1259,5 @@
+     elem = &matroska->level1_elems[matroska->num_level1_elems++];
+     *elem = (MatroskaLevel1Element){.id = id};
++#endif
+ 
+     return elem;
+@@ -1579,4 +1587,7 @@
+ static void ebml_free(EbmlSyntax *syntax, void *data)
+ {
++#if CONFIG_LIBVIVE_MKV_SCHEMA
++    vive_mkv_schema_release((uintptr_t)syntax, (uintptr_t)data);
++#else
+     int i, j;
+     for (i = 0; syntax[i].id; i++) {
+@@ -1607,4 +1618,5 @@
+         }
+     }
++#endif
+ }
+ 

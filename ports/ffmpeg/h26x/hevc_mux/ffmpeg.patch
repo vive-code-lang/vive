@@ -1,0 +1,41 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-hevc-mux use Surface HEVC container records and samples [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_hevc_mux
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_hevc_mux && { require libvive_hevc_mux vive_hevc_mux.h vive_hevc_mux_group -lvive_hevc_mux;
++    avformat_extralibs="$avformat_extralibs libvive_hevc_mux_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/hevc.c
++++ b/libavformat/hevc.c
+@@ -19,4 +19,5 @@
+  */
+ 
++#include "config.h"
+ #include "libavcodec/get_bits.h"
+ #include "libavcodec/golomb.h"
+@@ -96,4 +97,7 @@
+ } HVCCProfileTierLevel;
+ 
++#if CONFIG_LIBVIVE_HEVC_MUX
++#include <hevc_mux_adapter.h>
++#else
+ static void hvcc_update_ptl(HEVCDecoderConfigurationRecord *hvcc,
+                             HVCCProfileTierLevel *ptl)
+@@ -1409,2 +1413,3 @@
+                                       (!!ps_array_completeness * FLAG_ARRAY_COMPLETENESS) | FLAG_IS_LHVC);
+ }
++#endif

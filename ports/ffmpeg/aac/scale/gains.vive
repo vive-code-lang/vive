@@ -1,0 +1,103 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import vlc.vive
+
+# FFmpeg emits a clipping diagnostic before publishing the current band. A log
+# callback can inspect that channel and the physical input cursor synchronously.
+private foreign trusted nounwind proc scale_log c ff_vive_aac_scale_clip in context:word reader:word pos:word book:word raw:word clipped:word resume?:word ok = resume err =
+
+# Noise and intensity each clip to a 256-value interval. Keep their true
+# differential accumulators for the next band and report the clipped value.
+private fn scale_clip(value bias:word) -> out:word
+  let shifted negative:word
+  shifted = value +% bias
+  guard shifted < 256 -> exact, outside
+  exact:
+  out = value
+  return
+  outside:
+  shr(negative, shifted, 63)
+  guard negative == 0 -> high, low
+  high:
+  out = 255 -% bias
+  return
+  low:
+  out = 0 -% bias
+  return
+
+fn aac_scalefactors(edit data:bytes, start:word, edit cap:word, edit table types:bytes, edit sfo:mutbytes, edit context reader:word, count:word, edit type_width big:word, global_gain:word) -> end_pos:word, invalid:word, invalid_gain:word
+  let pos spectral noise intensity first i book symbol width raw clipped result at resume why bad:word
+  pos = start
+  spectral = global_gain
+  noise = global_gain -% 90
+  intensity = 0
+  first = 1
+  i = 0
+  why = 0
+  bad = 0
+  loop:
+  guard i < count else done
+  invoke aac_band_load(types, i, type_width, big, book) ?
+  guard book == 0 -> zero, noise_book
+  zero:
+  result = 0
+  goto store
+  noise_book:
+  guard book == 13 else symbol_value
+  guard first == 0 -> symbol_value, first_noise
+  first_noise:
+  first = 0
+  width = 9
+  invoke m4a_read(data, pos, cap, width, symbol) ?
+  symbol = symbol -% 256
+  goto add_noise
+  symbol_value:
+  invoke aac_scale_vlc(data, pos, cap, table, big, symbol) ?
+  symbol = symbol -% 60
+  guard book == 13 -> add_noise, intensity_book
+  add_noise:
+  noise = noise +% symbol
+  raw = noise
+  width = 100
+  invoke scale_clip(raw, width, clipped) ?
+  result = clipped
+  goto check_clip
+  intensity_book:
+  guard book == 14 -> add_intensity, intensity_two
+  intensity_two:
+  guard book == 15 -> add_intensity, normal
+  add_intensity:
+  intensity = intensity +% symbol
+  raw = intensity
+  width = 155
+  invoke scale_clip(raw, width, clipped) ?
+  result = clipped -% 100
+  check_clip:
+  guard clipped == raw -> clipped_done, warn
+  warn:
+  invoke scale_log(context, reader, pos, book, raw, clipped, resume) ?
+  pos = resume
+  drop(resume)
+  clipped_done:
+  drop(clipped)
+  goto symbol_done
+  normal:
+  spectral = spectral +% symbol
+  guard spectral < 256 else invalid_offset
+  result = spectral -% 100
+  symbol_done:
+  drop(symbol)
+  store:
+  shl(at, i, 2)
+  result = result & 0xffffffff
+  invoke aac_dsp_store32(sfo, at, big, result) ?
+  i = i +% 1
+  drop(book)
+  goto loop
+  invalid_offset:
+  why = 1
+  bad = spectral
+  done:
+  end_pos = pos
+  invalid = why
+  invalid_gain = bad
+  return

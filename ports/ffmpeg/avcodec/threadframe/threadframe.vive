@@ -1,0 +1,200 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Shared FFmpeg ThreadFrame ownership and non-threaded buffer handoff.
+places: word
+
+extern c copy_owners target source = ff_tf_copy_owners
+extern c bind_owner target ctx = ff_tf_bind_owner
+extern c raw_frame target -> frame = ff_tf_raw_frame
+extern c retain_frame target source -> rc = ff_tf_retain_frame
+extern c replace_frame target source -> rc = ff_tf_replace_frame
+extern c source_progress target source -> present = ff_tf_source_progress
+extern c retain_progress target source = ff_tf_retain_progress
+extern c replace_progress target source = ff_tf_replace_progress
+extern c drop_progress target = ff_tf_drop_progress
+extern c release_frame frame = ff_tf_release_frame
+extern c raw_buffer ctx frame flags -> rc = ff_tf_raw_buffer
+
+fn thread_frame_transfer target source replace -> status
+  copy_owners target source ?
+  if replace
+    rc = replace_frame(target, source)?
+    if rc >= 0x80000000
+      return rc
+    replace_progress target source ?
+  else
+    rc = retain_frame(target, source)?
+    if rc >= 0x80000000
+      return rc
+    present = source_progress(target, source)?
+    if present
+      retain_progress target source ?
+  return 0
+
+fn thread_frame_release target threaded
+  if threaded
+    drop_progress target ?
+  bind_owner target 0 ?
+  frame = raw_frame(target)?
+  if frame
+    release_frame frame ?
+
+fn thread_frame_direct ctx target flags extended -> status
+  frame = target
+  if extended
+    bind_owner target ctx ?
+    frame = raw_frame(target)?
+  return raw_buffer(ctx, frame, flags)?
+extern c active ctx -> enabled = ff_tf_active
+extern c context_hook ctx -> present = ff_tf_context_hook
+extern c worker ctx -> thread = ff_tf_worker
+extern c setting_up thread -> setup = ff_tf_setting_up
+extern c lock mutex = ff_tf_lock
+extern c unlock mutex = ff_tf_unlock
+extern c wait cond mutex = ff_tf_wait
+extern c broadcast cond = ff_tf_broadcast
+extern c buffer_mutex thread -> mutex = ff_tf_buffer_mutex
+extern c progress_sync thread -> mutex cond = ff_tf_progress_sync
+extern c progress_ptr target -> ptr = ff_tf_progress_ptr
+extern c progress_load ptr field acquire -> value = ff_tf_progress_load
+extern c progress_store ptr field value = ff_tf_progress_store
+extern c owning_worker target field -> thread = ff_tf_owning_worker
+extern c debug_thread thread -> enabled = ff_tf_debug_thread
+extern c trace_progress target ptr field target_value waiting = ff_tf_trace
+extern c make_progress target -> present = ff_tf_make_progress
+extern c init_progress target field value = ff_tf_init_progress
+extern c buffer_log ctx late = ff_tf_buffer_log
+
+fn thread_frame_startable ctx -> allowed
+  enabled = active(ctx)?
+  if enabled
+    hook = context_hook(ctx)?
+    if hook
+      thread = worker(ctx)?
+      return setting_up(thread)?
+  return 1
+
+fn thread_frame_get ctx frame flags -> status
+  enabled = active(ctx)?
+  if !enabled
+    rc = raw_buffer(ctx, frame, flags)?
+    goto done
+  thread = worker(ctx)?
+  setup = setting_up(thread)?
+  if !setup
+    hook = context_hook(ctx)?
+    if hook
+      buffer_log ctx 1 ?
+      rc = 0xffffffff
+      goto done
+  m = buffer_mutex(thread)?
+  lock m ?
+  rc = raw_buffer(ctx, frame, flags)?
+  unlock m ?
+  done:
+  if rc >= 0x80000000
+    buffer_log ctx 0 ?
+  return rc
+
+fn thread_frame_get_ext ctx target flags oom -> status
+  bind_owner target ctx ?
+  frame = raw_frame(target)?
+  enabled = active(ctx)?
+  if !enabled
+    return raw_buffer(ctx, frame, flags)?
+  present = make_progress(target)?
+  guard present else no_memory
+  init_progress target 0 0xffffffff ?
+  init_progress target 1 0xffffffff ?
+  rc = thread_frame_get(ctx, frame, flags)?
+  if rc
+    drop_progress target ?
+  return rc
+  no_memory:
+  return oom
+
+fn thread_frame_progress target n field waiting
+  ptr = progress_ptr(target)?
+  guard ptr else done
+  value = progress_load(ptr, field, waiting)?
+  target_key = n ^ 0x80000000
+  guard (value ^ 0x80000000) < target_key else done
+  thread = owning_worker(target, field)?
+  debug = debug_thread(thread)?
+  if debug
+    trace_progress target ptr field n waiting ?
+  m, cond = progress_sync(thread)?
+  lock m ?
+  if waiting
+    again:
+    value = progress_load(ptr, field, 0)?
+    if (value ^ 0x80000000) < target_key
+      wait cond m ?
+      goto again
+  else
+    progress_store ptr field n ?
+    broadcast cond ?
+  unlock m ?
+  done:
+
+extern c worker_parent thread -> parent = ff_tf_parent
+extern c async_sync parent -> mutex cond = ff_tf_async_sync
+extern c async_busy parent -> busy = ff_tf_async_busy
+extern c async_state parent held = ff_tf_async_state
+extern c check_async parent = ff_tf_check_async
+extern c hardware ctx -> present threadsafe asyncsafe = ff_tf_hardware
+extern c set_threadsafe thread safe = ff_tf_set_threadsafe
+extern c serializing thread -> busy = ff_tf_serializing
+extern c hw_mutex parent -> mutex = ff_tf_hw_mutex
+extern c set_serializing thread = ff_tf_set_serializing
+extern c set_async thread = ff_tf_set_async
+extern c check_stash parent = ff_tf_check_stash
+extern c stash ctx parent = ff_tf_stash
+extern c already_finished thread -> finished = ff_tf_finished
+extern c warn_finished ctx = ff_tf_warn_finished
+extern c setup_finished thread = ff_tf_setup_finished
+
+fn thread_frame_async parent acquire
+  m, cond = async_sync(parent)?
+  lock m ?
+  if acquire
+    again:
+    busy = async_busy(parent)?
+    if busy
+      wait cond m ?
+      goto again
+    async_state parent 1 ?
+  else
+    check_async parent ?
+    async_state parent 0 ?
+    broadcast cond ?
+  unlock m ?
+
+fn thread_frame_finish ctx
+  enabled = active(ctx)?
+  guard enabled else done
+  thread = worker(ctx)?
+  parent = worker_parent(thread)?
+  hw, threadsafe, asyncsafe = hardware(ctx)?
+  set_threadsafe thread threadsafe ?
+  serial = hw && !threadsafe
+  if serial
+    busy = serializing(thread)?
+    if !busy
+      hwlock = hw_mutex(parent)?
+      lock hwlock ?
+      set_serializing thread ?
+  if hw && !asyncsafe
+    set_async thread ?
+    thread_frame_async parent 1 ?
+  check_stash parent ?
+  if serial
+    stash ctx parent ?
+  m, cond = progress_sync(thread)?
+  lock m ?
+  finished = already_finished(thread)?
+  if finished
+    warn_finished ctx ?
+  setup_finished thread ?
+  broadcast cond ?
+  unlock m ?
+  done:

@@ -1,0 +1,43 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-hevc-qsv-header enable the checked QSV fallback header [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_hevc_qsv_header
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_hevc_qsv_header && { require libvive_hevc_qsv_header vive_hevc_qsv_header.h "" -lvive_hevc_qsv_header;
++    avcodec_extralibs="$avcodec_extralibs libvive_hevc_qsv_header_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/qsvenc_hevc.c
++++ b/libavcodec/qsvenc_hevc.c
+@@ -53,6 +53,13 @@
+ } QSVHEVCEncContext;
+ 
++#if CONFIG_LIBVIVE_HEVC_QSV_HEADER
++#include <qsv_header_adapter.h>
++#endif
++
+ static int generate_fake_vps(QSVEncContext *q, AVCodecContext *avctx)
+ {
++#if CONFIG_LIBVIVE_HEVC_QSV_HEADER
++    return ff_vive_qsv_header(avctx);
++#else
+     GetByteContext gbc;
+     PutByteContext pbc;
+@@ -162,4 +169,5 @@
+ 
+     return 0;
++#endif
+ }
+ 

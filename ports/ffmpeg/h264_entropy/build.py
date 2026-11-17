@@ -19,10 +19,13 @@ def archive(native,runtime,cc,out):
     out.mkdir(parents=True,exist_ok=True)
     objects=[]
     with checked_sources(runtime,out) as port:
-        for file,name in (("cavlc","h264_cavlc"),("scatter","h264_cavlc_apply")):
+        for file,name in (("cavlc","h264_cavlc"),("scatter","h264_cavlc_apply"),
+                          ("registered_block","h264_registered_coefficients")):
             c=out/(name+".c"); o=c.with_suffix(".o")
             with c.open("w") as dest:
-                subprocess.run([native,"export",port/(file+".vive"),name,"vive_"+name],check=True,stdout=dest)
+                source = port / (file + ".vive")
+                foreign = ["--trust-foreign-module", source] if file == "registered_block" else []
+                subprocess.run([native,"export",source,name,"vive_"+name,*foreign],check=True,stdout=dest)
             subprocess.run([cc,"-std=c11","-O3","-fPIC","-I",runtime,"-c",c,"-o",o],check=True)
             objects.append(o)
     lib=out/"libvive_h264_cavlc.a"

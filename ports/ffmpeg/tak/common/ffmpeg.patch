@@ -1,0 +1,35 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-tak-common    enable checked TAK stream headers [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_tak_common
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_tak_common      && { require libvive_tak_common tak_common.h vive_tak_frame_header -lvive_tak_common;
++    avcodec_extralibs="$avcodec_extralibs libvive_tak_common_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/tak.c
++++ b/libavcodec/tak.c
+@@ -28,4 +28,7 @@
+ #include "tak.h"
+ 
++#if CONFIG_LIBVIVE_TAK_COMMON
++#include <tak_adapter.h>
++#else
+ static const int64_t tak_channel_layouts[] = {
+     0,
+@@ -183,2 +186,3 @@
+     return 0;
+ }
++#endif

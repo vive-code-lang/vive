@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Both configuration record formats share the same input parameter arrays.
+places: word
+arithmetic wrapping
+
+extern c profile_fields job -> space tier profile compat constraints level = ff_vive_hmux_get_profile
+extern c layout_fields job -> segment parallel chroma luma depth layers nested width = ff_vive_hmux_get_layout
+extern c normalize_fields job version segment parallel rate constant = ff_vive_hmux_set_writer
+extern c group_size job group -> size = ff_vive_hmux_group_size
+extern c group_fields job group -> complete kind = ff_vive_hmux_group_fields
+extern c unit_fields job group index -> layer size = ff_vive_hmux_unit_fields
+extern c save_count job group n = ff_vive_hmux_save_count
+extern c count_group job group -> n = ff_vive_hmux_count
+extern c diagnostic job layered groups = ff_vive_hmux_trace
+extern c trace_group job group order n = ff_vive_hmux_trace_group
+extern c trace_unit job group order index = ff_vive_hmux_trace_unit
+extern c byte_out job value = ff_vive_hmux_w8
+extern c word_out job value = ff_vive_hmux_w16
+extern c long_out job value = ff_vive_hmux_w32
+extern c payload job group index = ff_vive_hmux_payload
+extern c invalid_writer -> status = ff_vive_hmux_invalid
+
+# The base-layer parameter sets are needed to interpret their dependent
+# layers even though only dependent NALs appear in an L-HEVC record.
+private fn selected job group layered -> included
+  bound = group_size(job, group)?
+  if layered == 0
+    return bound
+  n = 0
+  i = 0
+  while i < bound
+    layer, size = unit_fields(job, group, i)?
+    if layer != 0
+      n += 1
+    i += 1
+  return n
+
+private fn group_entries job group layered order n trace
+  if trace != 0
+    trace_group job group order n ?
+  else
+    complete, kind = group_fields(job, group)?
+    byte_out(job, (complete << 7) | (kind & 63))?
+    word_out job n ?
+  total = group_size(job, group)?
+  i = 0
+  while i < total
+    layer, size = unit_fields(job, group, i)?
+    if layered == 0 || layer != 0
+      if trace != 0
+        trace_unit job group order i ?
+      else
+        word_out job size ?
+        payload job group i ?
+    i += 1
+  return
+
+private fn arrays job layered trace
+  order = 0
+  group = 0
+  while group < 5
+    n = count_group(job, group)?
+    if n != 0
+      group_entries job group layered order n trace ?
+      order += 1
+    group += 1
+  return
+
+fn hevc_mux_write job flags -> status
+  layered = (flags >> 2) & 1
+  segment, parallel, chroma, luma, depth, layers, nested, width = layout_fields(job)?
+  if segment > 4096
+    segment = 0
+  if segment == 0
+    parallel = 0
+  constant = layered * 3
+  normalize_fields job 1 segment parallel 0 constant ?
+  group = 0
+  groups = 0
+  while group < 5
+    n = selected(job, group, layered)?
+    save_count job group n ?
+    if n != 0
+      groups += 1
+    group += 1
+  diagnostic job layered groups ?
+  arrays job layered 1 ?
+  if (flags & 1) != 0
+    sequences = count_group(job, 1)?
+    pictures = count_group(job, 2)?
+    if sequences == 0 || sequences > 16 || pictures == 0 || pictures > 64
+      goto invalid
+    if layered == 0
+      videos = count_group(job, 0)?
+      if videos == 0 || videos > 16
+        goto invalid
+  byte_out job 1 ?
+  if layered == 0
+    space, tier, profile, compat, constraints, level = profile_fields(job)?
+    byte_out(job, (space << 6) | (tier << 5) | profile)?
+    long_out job compat ?
+    long_out(job, constraints >> 16)?
+    word_out job constraints ?
+    byte_out job level ?
+  word_out(job, segment | 0xf000)?
+  byte_out(job, parallel | 0xfc)?
+  if layered == 0
+    byte_out(job, chroma | 0xfc)?
+    byte_out(job, luma | 0xf8)?
+    byte_out(job, depth | 0xf8)?
+    word_out job 0 ?
+  byte_out(job, (constant << 6) | (layers << 3) | (nested << 2) | width)?
+  byte_out job groups ?
+  arrays job layered 0 ?
+  return 0
+  invalid:
+  ret = invalid_writer()?
+  return ret

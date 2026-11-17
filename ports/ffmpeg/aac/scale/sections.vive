@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../config_bits.vive
+import ../dsp_words.vive
+
+# Each completed run writes its codebook into FFmpeg's existing channel.
+# If the next section fails, the completed prefix remains published.
+fn aac_sections(edit data:bytes, start limit:word, edit cap:word, short groups bands:word, edit types:mutbytes, edit type_width big:word) -> end_pos:word, reason:word, end_band:word
+  let pos width escape g k stop idx field book incr why:word
+  pos = start
+  why = 0
+  stop = 0
+  width = 5
+  guard short == 0 -> begin, short_width
+  short_width:
+  width = 3
+  begin:
+  shl(escape, 1, width)
+  escape = escape -% 1
+  g = 0
+  group:
+  guard g < groups else done
+  k = 0
+  section:
+  guard k < bands else next_group
+  field = 4
+  invoke m4a_read(data, pos, cap, field, book) ?
+  guard book == 12 -> reserved, length
+  length:
+  stop = k
+  increment:
+  invoke m4a_read(data, pos, cap, width, incr) ?
+  stop = stop +% incr
+  stop = stop & 255
+  guard limit < pos -> overread, check_limit
+  check_limit:
+  guard bands < stop -> exceeds, extend
+  extend:
+  guard incr == escape -> again, write
+  again:
+  drop(incr)
+  goto increment
+  write:
+  guard k < stop else next_section
+  idx = g *% bands
+  idx = idx +% k
+  invoke aac_band_store(types, idx, type_width, big, book) ?
+  k = k +% 1
+  goto write
+  next_section:
+  drop(book)
+  drop(incr)
+  goto section
+  next_group:
+  g = g +% 1
+  goto group
+  reserved:
+  why = 1
+  goto done
+  overread:
+  why = 2
+  goto done
+  exceeds:
+  why = 3
+  done:
+  end_pos = pos
+  reason = why
+  end_band = stop
+  return

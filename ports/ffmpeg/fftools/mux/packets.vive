@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffmpeg_mux.c.
+places: word
+
+extern c has_encoder job -> enabled = ffmo_encoded
+extern c stream_copy job -> status = ffmo_streamcopy
+extern c drop_input job = ffmo_drop_input
+extern c is_key job -> enabled = ffmo_key
+extern c send_heartbeat job -> status = ffmo_heartbeat
+extern c has_filter job -> enabled = ffmo_filtered
+extern c rescale_input job = ffmo_rescale
+extern c submit_filter job have -> status = ffmo_push
+extern c receive_filter job -> status = ffmo_pull
+extern c filter_timebase job = ffmo_timebase
+extern c report_error job stage status -> strict = ffmo_error
+extern c has_queue job -> enabled = ffmo_queued
+extern c queue_send job source -> status = ffmo_queue_send
+extern c queue_receive job -> code = ffmo_queue_receive
+extern c publish_packet job stream source -> status = ffmo_write
+
+# Source 0 is EOF, 1 is the incoming packet, 2 is a BSF result. Queue
+# reception returns its selected stream index and writes into the queue's slot.
+private fn submit_mux job source again eof -> status ended
+  has_queue job queued?
+  if !queued
+    if source
+      publish_packet job 0 source code?
+      return code, 0
+    return 0, 0
+  queue_send job source pushed?
+  if pushed >> 63 return pushed, pushed == eof
+  next:
+  queue_receive job stream?
+  if stream == again return 0, 0
+  if stream >> 63 return stream, 0
+  publish_packet job stream 3 wrote?
+  if wrote >> 63 return wrote, 0
+  drop stream, wrote
+  goto next
+
+private fn filtered_packets job have again eof marked -> status ended
+  if have
+    rescale_input job?
+  submit_filter job have sent?
+  if sent >> 63
+    if sent != eof
+      report_error job 0 sent _?
+    return sent, marked
+  next:
+  receive_filter job item?
+  if item == again return 0, marked
+  if item != eof && item >> 63
+    report_error job 1 item strict?
+    if strict return item, marked
+    drop(strict)
+    goto advance
+  source = 0
+  if item != eof
+    filter_timebase job?
+    source = 2
+  submit_mux job source again eof outCode outEnd?
+  if outCode >> 63
+    if outCode != eof
+      report_error job 2 outCode _?
+    return outCode, marked | outEnd
+  if item == eof return eof, 1
+  drop outCode, outEnd
+  advance:
+  drop(item)
+  goto next
+
+fn ffmpeg_mux_filter job hasPacket again eof -> status ended
+  have, marked = hasPacket, 0
+  if have
+    has_encoder job encoded?
+    if !encoded
+      stream_copy job copied?
+      if copied == again return 0, 0
+      if copied == eof
+        drop_input job?
+        have, marked = 0, 1
+      else
+        if copied >> 63
+          report_error job 3 copied _?
+          return copied, 0
+  if have
+    is_key job key?
+    if key
+      send_heartbeat job sent?
+      if sent >> 63
+        if sent != eof
+          report_error job 4 sent _?
+        return sent, marked
+  has_filter job filtered?
+  if filtered
+    filtered_packets job have again eof marked answer finished?
+    return answer, finished
+  submit_mux job have again eof code closed?
+  if code >> 63
+    if code != eof
+      report_error job 2 code _?
+    return code, marked | closed
+  if marked return eof, 1
+  return 0, 0

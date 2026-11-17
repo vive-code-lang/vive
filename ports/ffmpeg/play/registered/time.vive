@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+import ../../../../core/std/ambient_f64.vive
+
+places: word
+
+# The player converts signed av_gettime_relative() microseconds under the
+# current rounding mode before combining them with presentation timestamps.
+fn play_time_seconds micros -> seconds:f64
+  let ticks million:f64
+  ambient_f64_from_i64 micros ticks ?
+  fp.from_bits million 0x412e848000000000
+  ambient_f64_div ticks million seconds ?

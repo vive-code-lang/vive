@@ -11,11 +11,12 @@ ROOT = HERE.parents[2]
 sys.path.insert(0,str(ROOT))
 from ports.ffmpeg.upstream.build import CACHE, prepare
 from ports.ffmpeg.mpaudio.float.build import REGISTERED as FLOAT_DSP, append as add_float_dsp
+from ports.ffmpeg.mpaudio.layers.build import objects as layer_objects
 from ports.ffmpeg.mpaudio.adu.build import ENTRIES as ADU, objects as adu_objects
 
 OUT = CACHE/"mpaudio-registered/full-fixed"
 COMMON = {
-    "mpa_header": "frame", "mp3_side_fields": "side_info", "mp3_reorder": "spectral",
+    "mpa_packet_regular": "packet/regular", "mp3_side_fields": "side_info", "mp3_reorder": "spectral",
     "mp3_scalefactor_bits": "scalefactors", "mp3_scalefactors": "scalefactors",
     "mp3_huff_try": "huffman_try", "mp3_exponents": "exponents",
 }
@@ -24,11 +25,12 @@ FIXED_DSP = {
     "mp3_stereo_fixed": "stereo", "mp3_imdct_fixed": "imdct", "mp3_synth_fixed": "synthesis",
 }
 HEADER = {"mpa_header_fields": "frame", "mpa_valid_header": "frame"}
-EXPORTS = COMMON | FIXED_DSP | HEADER | {"mp3_side_info": "side_info"}
+EXPORTS = COMMON | FIXED_DSP | HEADER | {"mpa_header": "frame", "mp3_side_info": "side_info"}
 
+LAYERS = ("mpa_layer_plan", "mpa_layer_samples", "mpa_layer_factors")
 MPEG_REGISTERED_CALLERS = {
-    "libavcodec/mpegaudiodec_fixed": (*COMMON, *FIXED_DSP, *ADU),
-    "libavcodec/mpegaudiodec_float": (*COMMON, *FLOAT_DSP, *ADU),
+    "libavcodec/mpegaudiodec_fixed": (*COMMON, *FIXED_DSP, *ADU, *LAYERS),
+    "libavcodec/mpegaudiodec_float": (*COMMON, *FLOAT_DSP, *ADU, *LAYERS),
     "libavcodec/mpegaudiodecheader": ("mpa_header_fields",),
     "libavformat/mov": ("mpa_valid_header",),
 }
@@ -42,15 +44,19 @@ def library(out, native, cc, runtime=None, *, float_core=None):
     shutil.copyfile(HERE/"adapter.h", inc/"vive_mpaudio_adapter.h")
     shutil.copyfile(HERE/"header/api.h", inc/"vive_mpa_header_api.h")
     shutil.copyfile(HERE/"header/fields.h", inc/"vive_mpa_header_fields.h")
+    shutil.copyfile(HERE/"packet/regular.h", inc/"vive_mpa_regular.h")
     objects = []
     for name, module in EXPORTS.items():
         source, obj = out/(name+".c"), out/(name+".o")
+        program = HERE / (module + ".vive")
+        grants = ["--trust-foreign-module", program] if module == "packet/regular" else []
         with source.open("w") as dest:
-            subprocess.run([native, "export", HERE/(module+".vive"), name, "vive_"+name],
+            subprocess.run([native, "export", program, name, "vive_"+name, *grants],
                            cwd=ROOT/"core", stdout=dest, check=True)
         subprocess.run([cc,"-std=c11","-O3","-fPIC","-I",runtime,"-include",inc/"vive_mpaudio.h",
                         "-c",source,"-o",obj],check=True)
         objects.append(obj)
+    objects.extend(layer_objects(out, native, ROOT / "core", cc, runtime=runtime))
     objects.extend(adu_objects(out, native, cc, runtime))
     archive = out / "libvive_mpaudio.a"
     subprocess.run(["ar", "rcs", archive, *objects], check=True)

@@ -1,0 +1,168 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg fftools/ffplay.c, Copyright (c) 2003 Fabrice Bellard.
+import cycle.vive
+import control.vive
+import seek.vive
+import ../../registered/filters.vive
+import ../../../../../core/std/ambient_f64.vive
+import ../../../../../core/std/native/float_to_int.vive
+
+places: word
+arithmetic wrapping
+extern c pump() = ffplay_ev_pump
+extern c peep event -> ready = ffplay_ev_peep
+extern c fields event -> kind code x y = ffplay_ev_fields
+extern c now() -> micros = ffplay_ev_time_now
+extern c cursor() -> hidden last = ffplay_ev_cursor
+extern c show_cursor visible = ffplay_ev_show_cursor
+extern c cursor_time stamp = ffplay_ev_cursor_time
+extern c sleep micros = ffplay_ev_sleep
+extern c refresh_state state -> mode paused force = ffplay_ev_refresh_state
+extern c present state remaining -> next = ffplay_ev_present
+extern c settings state -> width key_exit mouse_exit = ffplay_ev_interface
+extern c redraw state = ffplay_ev_force_refresh
+extern c filter_info state -> mode current count = ffplay_ev_filters
+extern c set_filter state index = ffplay_ev_set_filter
+extern c resize state width height -> texture renderer = ffplay_ev_resize
+extern c release_texture state = ffplay_ev_release_texture
+extern c resize_vulkan width height = ffplay_ev_resize_vulkan
+private ambient below f64.lt
+
+fn play_event_recent stamp last window -> yes
+  return ((stamp - last) ^ 0x8000000000000000) <= (window ^ 0x8000000000000000)
+
+# SDL's main-thread pump remains responsive while no event is waiting. The
+# renderer chooses the next wake time and can shorten the default 10 ms delay.
+fn play_event_wait state event
+  remaining = 0
+  pump()?
+  poll:
+  ready = peep(event)?
+  if ready != 0
+    return
+  hidden, last = cursor()?
+  if hidden == 0
+    stamp = now()?
+    recent = play_event_recent(stamp, last, 1000000)?
+    if recent == 0
+      show_cursor(0)?
+  let zero delay scale:f64
+  fp.from_bits zero 0
+  fp.from_bits delay remaining
+  positive = below(zero, delay)?
+  if positive != 0
+    fp.from_bits scale 0x412e848000000000
+    delay = ambient_f64_mul(delay, scale)?
+    micros = native_f64_trunc_i64(delay)?
+    sleep(micros)?
+  remaining = 0x3f847ae147ae147b
+  mode, paused, force = refresh_state(state)?
+  if mode != 0xffffffffffffffff && (paused == 0 || force != 0)
+    remaining = present(state, remaining)?
+  pump()?
+  goto poll
+
+private fn fullscreen state
+  play_event_fullscreen()?
+  redraw(state)?
+
+private fn filter state
+  mode, current, count = filter_info(state)?
+  video = mode == 0
+  index, toggle = play_filter_next(video, current, count)?
+  set_filter(state, index)?
+  if toggle != 0
+    play_event_display(state)?
+
+# Letter keys use SDL's ASCII keycodes. Navigation and keypad keys use SDL's
+# stable scancode bit; the host adapter only unpacks the event union.
+private fn key state code
+  match code
+    102 =>
+      fullscreen(state)?  # f
+    112 | 32 =>
+      play_event_pause(state)?  # p, space
+    109 =>
+      play_event_mute(state)?  # m
+    48 | 0x40000055 =>
+      play_event_volume(state, 1, 0x3fe8000000000000)?
+    57 | 0x40000054 =>
+      play_event_volume(state, 0xffffffffffffffff, 0x3fe8000000000000)?
+    115 =>
+      play_event_step(state)?  # s
+    97 =>
+      play_event_cycle(state, 1)?  # a
+    118 =>
+      play_event_cycle(state, 0)?  # v
+    116 =>
+      play_event_cycle(state, 3)?  # t
+    99 =>
+      static for media in [0, 1, 3]
+        play_event_cycle(state, media)?
+    119 =>
+      filter(state)?  # w
+    0x40000050 =>
+      play_event_relative(state, 0)?
+    0x4000004f =>
+      play_event_relative(state, 1)?
+    0x40000052 =>
+      play_event_relative(state, 2)?
+    0x40000051 =>
+      play_event_relative(state, 3)?
+    0x4000004b =>
+      play_event_relative(state, 4)?
+    0x4000004e =>
+      play_event_relative(state, 5)?
+    _ =>
+      return
+
+fn play_event_run state event
+  last_click = 0
+  loop:
+  play_event_wait(state, event)?
+  kind, code, x, y = fields(event)?
+  width, key_exit, mouse_exit = settings(state)?
+  match kind
+    0x100 | 0x8002 =>
+      return  # SDL_QUIT, FF_QUIT_EVENT
+    0x300 =>
+      # SDL_KEYDOWN
+      if key_exit != 0 || code == 27 || code == 113
+        return
+      if width != 0
+        key(state, code)?
+    0x400 | 0x401 =>
+      # SDL_MOUSEMOTION, SDL_MOUSEBUTTONDOWN
+      if kind == 0x401
+        if mouse_exit != 0
+          return
+        if code == 1
+          stamp = now()?
+          recent = play_event_recent(stamp, last_click, 500000)?
+          if recent != 0
+            fullscreen(state)?
+            last_click = 0
+          else
+            last_click = now()?
+      hidden, old = cursor()?
+      if hidden != 0
+        show_cursor(1)?
+      stamp = now()?
+      cursor_time(stamp)?
+      if kind == 0x401 && code == 3
+        play_event_pointer(state, x)?
+      if kind == 0x400 && (code & 4) != 0
+        play_event_pointer(state, x)?
+    0x200 =>
+      # SDL_WINDOWEVENT
+      if code == 6
+        texture, renderer = resize(state, x, y)?
+        if texture != 0
+          release_texture(state)?
+        if renderer != 0
+          resize_vulkan(x, y)?
+      if code == 3 || code == 6
+        redraw(state)?
+    _ =>
+      goto loop
+  goto loop

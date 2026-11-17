@@ -42,7 +42,9 @@ def build(out, archive, native, cc, jobs, runtime=None):
                       env=env, capture_output=True).returncode:
         subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
     library(link, native, cc, runtime=runtime)
-    subprocess.run([src / "configure", *FLAGS, "--cc=" + cc, "--enable-version3",
+    shared = ("--enable-decoder=rv30,rv40,snow,rawvideo", "--enable-encoder=snow", "--enable-parser=rv34",
+              "--enable-demuxer=rm,nut,rawvideo", "--enable-muxer=framecrc,framemd5,nut")
+    subprocess.run([src / "configure", *FLAGS, *shared, "--cc=" + cc, "--enable-version3",
                     "--enable-libvive-h264-mc-luma", f"--extra-cflags=-I{HERE}",
                     f"--extra-ldflags=-L{link}"], cwd=target, env=env, check=True)
     subprocess.run(["make", f"-j{jobs}", "ffmpeg"], cwd=target, env=env, check=True)

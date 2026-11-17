@@ -1,0 +1,65 @@
+--- a/configure
++++ b/configure
+@@ -237,4 +237,5 @@
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
++  --enable-libvive-ffplay-filtergraph  use checked FFplay graph setup and video filtering [no]
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
+@@ -2056,4 +2057,5 @@
+     libilbc
+     libjack
++    libvive_ffplay_filtergraph
+     libjxl
+     libklvanc
+@@ -7254,4 +7256,6 @@
+ enabled libdrm            && check_pkg_config libdrm libdrm xf86drm.h drmGetVersion
+ enabled libdvdnav         && require_pkg_config libdvdnav "dvdnav >= 6.1.0" dvdnav/dvdnav.h dvdnav_open2
++enabled libvive_ffplay_filtergraph && { require libvive_ffplay_filtergraph vive_ffplay_filtergraph.h vive_ffplay_vfilters_rotation -lvive_ffplay_filtergraph;
++                                       ffplay_extralibs="$ffplay_extralibs libvive_ffplay_filtergraph_extralibs"; }
+ enabled libdvdread        && require_pkg_config libdvdread "dvdread >= 6.1.1" dvdread/dvd_reader.h DVDOpen2
+ enabled libfdk_aac        && { check_pkg_config libfdk_aac fdk-aac "fdk-aac/aacenc_lib.h" aacEncOpen ||
+--- a/fftools/ffplay.c
++++ b/fftools/ffplay.c
+@@ -1858,7 +1858,17 @@
+ }
+ 
++#if CONFIG_LIBVIVE_FFPLAY_FILTERGRAPH
++#include "ffplay_filtergraph_vive.h"
++#endif
++
+ static int configure_filtergraph(AVFilterGraph *graph, const char *filtergraph,
+                                  AVFilterContext *source_ctx, AVFilterContext *sink_ctx)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_FILTERGRAPH
++    uint64_t result;
++    if (!vive_ffplay_filtergraph((uintptr_t)graph, (uintptr_t)filtergraph, (uintptr_t)source_ctx,
++                                (uintptr_t)sink_ctx, AVERROR(ENOMEM), &result)) return -1;
++    return (int)(int64_t)result;
++#else
+     int ret, i;
+     int nb_filters = graph->nb_filters;
+@@ -1899,8 +1909,17 @@
+     avfilter_inout_free(&inputs);
+     return ret;
++#endif
+ }
+ 
+ static int configure_video_filters(AVFilterGraph *graph, VideoState *is, const char *vfilters, AVFrame *frame)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_FILTERGRAPH
++    FFPlayVideoFilter job = {.graph=graph, .state=is, .frame=frame, .codec=is->video_st->codecpar,
++                             .rate=av_guess_frame_rate(is->ic, is->video_st, NULL)};
++    uint64_t result;
++    if (!vive_ffplay_vfilters_configure((uintptr_t)&job, (uintptr_t)graph, (uintptr_t)vfilters,
++                                       AVERROR(ENOMEM), &result)) return -1;
++    return (int)(int64_t)result;
++#else
+     enum AVPixelFormat pix_fmts[FF_ARRAY_ELEMS(sdl_texture_format_map)];
+     char sws_flags_str[512] = "";
+@@ -2051,4 +2070,5 @@
+     av_freep(&par);
+     return ret;
++#endif
+ }
+ 

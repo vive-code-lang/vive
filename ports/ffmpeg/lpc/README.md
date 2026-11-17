@@ -14,7 +14,11 @@ With Core's `nativeC` built, run these commands from the repository root. Set `F
 python3 ports/ffmpeg/lpc/build.py stock --archive "$FFMPEG_ARCHIVE" --out /tmp/vive-lpc
 python3 ports/ffmpeg/lpc/build.py vive --archive "$FFMPEG_ARCHIVE" --out /tmp/vive-lpc
 python3 ports/ffmpeg/lpc/registered_check.py --stock /tmp/vive-lpc/stock/ffmpeg --candidate /tmp/vive-lpc/vive/ffmpeg
+make -C /tmp/vive-lpc/vive fate-checkasm-lpc
+python3 ports/ffmpeg/lpc/dsp_check.py --stock /tmp/vive-lpc/stock --candidate /tmp/vive-lpc/vive
 python3 ports/ffmpeg/lpc/lpc_check.py --stock /tmp/vive-lpc/stock --out /tmp/vive-lpc/coefficients --roundings nearest down up zero
 ```
+
+The private DSP callbacks retain the CPU selection made at context initialization. Their differential includes aligned and unaligned caller buffers, nonzero prefix and suffix samples, and the floating environment for both the Welch window and autocorrelation.
 
 The command comparison checks packet timing, boundaries and encoded payloads. The coefficient comparison drives the original configured library and records the selected order, every output word, untouched rows and floating exception flags. The [weighted-fit oracle](lpc_cholesky_check.py) can isolate a difference before quantization.

@@ -1,0 +1,65 @@
+--- a/configure
++++ b/configure
+@@ -292,6 +292,7 @@
+   --enable-libtorch        enable Torch as one DNN backend [no]
+   --enable-libtwolame      enable MP2 encoding via libtwolame [no]
+   --enable-libuavs3d       enable AVS3 decoding via libuavs3d [no]
++  --enable-libvive-tak-decode enable the Vive TAK decoder and stereo DSP [no]
+   --enable-libv4l2         enable libv4l2/v4l-utils [no]
+   --enable-libvidstab      enable video stabilization using vid.stab [no]
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+@@ -2097,6 +2098,7 @@
+     libtorch
+     libtwolame
+     libuavs3d
++    libvive_tak_decode
+     libv4l2
+     libvmaf
+     libvorbis
+@@ -7386,6 +7388,8 @@
+                              { check_lib libtwolame twolame.h twolame_encode_buffer_float32_interleaved -ltwolame ||
+                                die "ERROR: libtwolame must be installed and version must be >= 0.3.10"; }
+ enabled libuavs3d         && require_pkg_config libuavs3d "uavs3d >= 1.1.41" uavs3d.h uavs3d_decode
++enabled libvive_tak_decode && { require libvive_tak_decode tak_decode_exports.h vive_tak_stereo -lvive_tak_decode;
++                                avcodec_extralibs="$avcodec_extralibs libvive_tak_decode_extralibs"; }
+ enabled libv4l2           && require_pkg_config libv4l2 libv4l2 libv4l2.h v4l2_ioctl
+ enabled libvidstab        && require_pkg_config libvidstab "vidstab >= 0.98" vid.stab/libvidstab.h vsMotionDetectInit
+ enabled libvmaf           && require_pkg_config libvmaf "libvmaf >= 2.0.0" libvmaf.h vmaf_init
+--- a/libavcodec/takdec.c
++++ b/libavcodec/takdec.c
+@@ -40,6 +40,9 @@
+ #include "tak.h"
+ #include "takdsp.h"
+ 
++#if CONFIG_LIBVIVE_TAK_DECODE
++#include "tak_decode_registered.h"
++#else
+ #define MAX_SUBFRAMES     8                         ///< max number of subframes per channel
+ #define MAX_PREDICTORS  256
+ 
+@@ -942,6 +945,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ const FFCodec ff_tak_decoder = {
+     .p.name           = "tak",
+     CODEC_LONG_NAME("TAK (Tom's lossless Audio Kompressor)"),
+--- a/libavcodec/takdsp.c
++++ b/libavcodec/takdsp.c
+@@ -23,6 +23,9 @@
+ #include "takdsp.h"
+ #include "config.h"
+ 
++#if CONFIG_LIBVIVE_TAK_DECODE
++#include "tak_decode_dsp.h"
++#else
+ static void decorrelate_ls(const int32_t *p1, int32_t *p2, int length)
+ {
+     int i;
+@@ -83,3 +86,4 @@
+     ff_takdsp_init_x86(c);
+ #endif
+ }
++#endif

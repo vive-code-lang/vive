@@ -6,7 +6,7 @@ places: word
 
 # Each row predicts one more sample. The diagonal is its reflection
 # coefficient. Keep earlier rows because order search can select any of them.
-fn ff_lpc_levinson work:mutbytes count fused group
+fn ff_lpc_levinson work:mutbytes count group
   error = work.u64le[8448]
   i = 0
   while i < count
@@ -19,38 +19,27 @@ fn ff_lpc_levinson work:mutbytes count fused group
       separate = i - (i % group)
     j = 0
     while j < i
-      contract = fused
-      if j < separate
-        contract = 0
       coef = work.u64le[previous +% (j <<% 3)]
       lag = work.u64le[8448 + ((i - j) <<% 3)]
-      if fused
-        reflection = lpc_fmad(coef ^ 0x8000000000000000, lag, reflection, contract)?
+      if j < separate
+        reflection = lpc_fmad(coef ^ 0x8000000000000000, lag, reflection, 0)?
       else
-        product = lpc_fmul(coef, lag)?
-        reflection = lpc_fsub(reflection, product)?
+        reflection = lpc_sub_product(reflection, coef, lag)?
       j += 1
     reflection = lpc_normalize(reflection, error)?
-    if fused
-      factor = lpc_ffma(reflection, reflection, 0xbff0000000000000)?
-      error = lpc_fmul(error, factor)?
-      error ^= 0x8000000000000000
-    else
-      square = lpc_fmul(reflection, reflection)?
-      factor = lpc_fsub(0x3ff0000000000000, square)?
-      error = lpc_fmul(error, factor)?
+    error = lpc_next_error(error, reflection)?
     work.u64le[row + (i <<% 3)] = reflection
     work.u64le[8192 + (i <<% 3)] = reflection & 0x7fffffffffffffff
     j = 0
     while j < i
       front = work.u64le[previous + (j <<% 3)]
       rear = work.u64le[previous + ((i - 1 - j) <<% 3)]
-      updated = lpc_fmad(reflection, rear, front, fused)?
+      updated = lpc_add_product(front, reflection, rear)?
       work.u64le[row + (j <<% 3)] = updated
       j += 1
     i += 1
 
-private fn quantize work coefs shifts:mutbytes index precision min_shift max_shift zero_shift big fused
+private fn quantize work coefs shifts:mutbytes index precision min_shift max_shift zero_shift big
   row = index <<% 8
   max_q = (1 <<% (precision - 1)) - 1
   max_f = lpc_ffrom_u(max_q)?
@@ -87,7 +76,7 @@ private fn quantize work coefs shifts:mutbytes index precision min_shift max_shi
     v = work.u64le[row + (j <<% 3)]
     if scale != 0x3ff0000000000000
       v = lpc_fmul(v, scale)?
-    error = lpc_fmad(v ^ 0x8000000000000000, power, error, fused)?
+    error = lpc_sub_product(error, v, power)?
     signed = lpc_quant_integer(error)?
     # av_clip accepts a signed int. Reuse the narrowing when converting
     # the quantized coefficient back to binary64 for error feedback.
@@ -102,7 +91,7 @@ private fn quantize work coefs shifts:mutbytes index precision min_shift max_shi
     j += 1
   shifts.u32(big)[index <<% 2] = sh
 
-fn ff_lpc_quantize work coefs shifts:mutbytes lo hi precision method min_shift max_shift zero_shift big fused -> order
+fn ff_lpc_quantize work coefs shifts:mutbytes lo hi precision method min_shift max_shift zero_shift big -> order
   choice = hi
   if method == 0
     while lo < choice
@@ -113,11 +102,11 @@ fn ff_lpc_quantize work coefs shifts:mutbytes lo hi precision method min_shift m
     selected:
     if choice == 0 return 0
     index = choice - 1
-    quantize work coefs shifts index precision min_shift max_shift zero_shift big fused ?
+    quantize work coefs shifts index precision min_shift max_shift zero_shift big ?
     return choice
   count = max(lo, 1)
   while count <= hi
     index = count - 1
-    quantize work coefs shifts index precision min_shift max_shift zero_shift big fused ?
+    quantize work coefs shifts index precision min_shift max_shift zero_shift big ?
     count += 1
   return choice

@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's cached and indexed little-endian GetBitContext policies.
+import ../../../core/std/bit_reader_le.vive
+
+places: word
+places src:bytes
+places state:mutbytes
+arithmetic wrapping
+namespace av_lsb
+
+# The 24-byte state contains the cache, next refill byte (or uncached bit
+# position), valid cache bits, logical bit extent, and cached/unchecked bits.
+# The source includes FFmpeg's required input padding.
+private fn refill src edit state, narrow -> fetched
+  ptr = state.u32le[8]
+  limit = state.u32le[16]
+  mode = state[20]
+  if !(mode & 2) && ptr >= ((limit + 7) >> 3) return 0
+  if narrow != 0
+    add = src.u32le[ptr]
+    cache = state.u64le[0]
+    valid = state.u32le[12]
+    state.u64le[0] = cache | (add << valid)
+    state.u32le[8] = ptr + 4
+    state.u32le[12] = (valid + 32) & 0xffffffff
+  else
+    word = src.u64le[ptr]
+    state.u64le[0] = word
+    state.u32le[8] = ptr + 8
+    state.u32le[12] = 64
+  return 1
+
+private fn pop edit state, width -> value
+  cache = state.u64le[0]
+  valid = state.u32le[12]
+  state.u64le[0] = cache >> width
+  state.u32le[12] = (valid - width) & 0xffffffff
+  return cache & ((1 << width) - 1)
+
+private fn indexed src edit state, width -> value
+  at = state.u32le[8]
+  raw = bits_read_le(src, edit at, width)?
+  if !(state[20] & 2)
+    limit = state.u32le[16]
+    at = min(at, limit + 8)
+  state.u32le[8] = at
+  return raw
+
+fn get src edit state, width -> value
+  if !(state[20] & 1) return indexed(src, edit state, width)?
+  available = state.u32le[12]
+  if width > available
+    got = refill(src, edit state, 1)?
+    if !got
+      state.u32le[12] = width
+  return pop(edit state, width)?
+
+fn bit src edit state -> value
+  if !(state[20] & 1) return indexed(src, edit state, 1)?
+  if !state.u32le[12]
+    got = refill(src, edit state, 0)?
+    if !got return 0
+  return pop(edit state, 1)?
+
+private fn indexed_word src edit state, width -> value
+  if width <= 25 || !(state[20] & 4) return indexed(src, edit state, width)?
+  lower = indexed(src, edit state, 16)?
+  upper = indexed(src, edit state, width - 16)?
+  return lower | (upper << 16)
+
+# Wide cached reads drain the low portion before a 64-bit refill. The indexed
+# reader uses its normal word reads, each of which commits its cursor.
+private fn wide_chunk src edit state, width -> value
+  if !width return 0
+  if !(state[20] & 1)
+    if width <= 32 return indexed_word(src, edit state, width)?
+    a = indexed_word(src, edit state, 32)?
+    b = indexed_word(src, edit state, width - 32)?
+    return a | (b << 32)
+  available = state.u32le[12]
+  if available >= width return pop(edit state, width)?
+  low = 0
+  if available != 0
+    low = pop(edit state, available)?
+  left = width - available
+  got = refill(src, edit state, 0)?
+  if !got
+    state.u32le[12] = left
+  high = pop(edit state, left)?
+  return low | (high << available)
+
+fn wide src edit state, width -> value
+  if width < 64 return wide_chunk(src, edit state, width)?
+  lower = wide_chunk(src, edit state, 63)?
+  upper = bit(src, edit state)?
+  return lower | (upper << 63)
+
+fn skip src edit state, width
+  ptr = state.u32le[8]
+  mode = state[20]
+  if !(mode & 1)
+    ptr += width
+    if !(mode & 2)
+      limit = state.u32le[16]
+      ptr = min(ptr, limit + 8)
+    state.u32le[8] = ptr
+    return
+  available = state.u32le[12]
+  if width < available
+    ignored = pop(edit state, width)?
+    return
+  rest = width - available
+  state.u64le[0] = 0
+  state.u32le[12] = 0
+  if rest >= 64
+    ptr += rest >> 3
+    state.u32le[8] = ptr
+    rest &= 7
+  filled = refill(src, edit state, 0)?
+  if rest != 0
+    ignored = pop(edit state, rest)?
+
+fn tell state -> position
+  ptr = state.u32le[8]
+  if !(state[20] & 1) return ptr
+  valid = state.u32le[12]
+  return ((ptr << 3) - valid) & 0xffffffff

@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include <fenv.h>
 #include <stdio.h>
+#include <string.h>
 #include "libavcodec/lpc.h"
 #include "lpc_arithmetic.h"
 #include "vive_lpc.h"
@@ -16,7 +17,7 @@ static int compare(int n, int order, int pattern, int rounding, unsigned *cases)
     LPCContext ctx = {0};
     int32_t samples[512];
     float floating[512];
-    double expected[32], actual[32], window[512], scratch[1100];
+    double expected[32], actual[32], window[32 + 512 + 2] = {0}, scratch[1100];
     unsigned mode = vive_lpc_arithmetic(order);
     uint32_t state = 1789;
     for (int i = 0; i < n; ++i) {
@@ -37,11 +38,11 @@ static int compare(int n, int order, int pattern, int rounding, unsigned *cases)
             memcpy(&signal, &value, sizeof(signal));
             ok = vive_ff_lpc_ref_f32((const uint8_t *)floating, n * sizeof(*floating),
                 (uint8_t *)actual, sizeof(actual), (uint8_t *)window, sizeof(window),
-                (uint8_t *)scratch, sizeof(scratch), n, order, HAVE_BIGENDIAN, mode, &ratio);
+                (uint8_t *)scratch, sizeof(scratch), n, order, 32, HAVE_BIGENDIAN, mode, &ratio);
         } else {
             signal = (uint64_t)ff_lpc_calc_ref_coefs(&ctx, samples, order, expected);
             ok = vive_ff_lpc_ref_i32((const uint8_t *)samples, n * sizeof(*samples),
-                (uint8_t *)actual, sizeof(actual), (uint8_t *)window, sizeof(window),
+                (uint8_t *)actual, sizeof(actual), (uint8_t *)(window + 32), sizeof(window) - 32 * sizeof(double),
                 (uint8_t *)scratch, sizeof(scratch), n, order, HAVE_BIGENDIAN, mode);
             ratio = (uint64_t)order;
         }

@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg MD5 URL protocol. The public digest, allocator and nested URL
+# functions are accessed through the FFmpeg library interface.
+
+places: word
+arithmetic wrapping
+
+extern c alloc_digest job = ff_vive_url_md5_alloc
+extern c start_digest job = ff_vive_url_md5_start
+extern c put_digest job = ff_vive_url_md5_update
+extern c dispose_digest job = ff_vive_url_md5_release
+extern c output_open job skip -> status = ff_vive_url_md5_open
+extern c output_write job -> status = ff_vive_url_md5_write
+extern c output_close job = ff_vive_url_md5_close
+extern c stdout_write job -> status = ff_vive_url_md5_stdout
+
+fn url_md5_open job writing invalid no_mem -> status
+  if writing == 0 return invalid
+  alloc_digest job else failed
+  start_digest job ?
+  return 0
+  failed:
+  return no_mem
+
+fn url_md5_write job size -> status
+  put_digest job ?
+  return size
+
+private table lowercase_hex u8
+  "0123456789abcdef"
+end
+
+fn url_md5_close job, name:bytes digest:bytes edit text:mutbytes -> status
+  guard digest.len == 16, text.len >= 33
+  i, out = 0, 0
+  while i < digest.len
+    value = digest[i]
+    a = lowercase_hex[value >> 4]
+    b = lowercase_hex[value & 15]
+    write text[edit out] u8(a, b)
+    i += 1
+  text[out] = 10
+  dispose_digest job ?
+  skip = 0
+  if name.len >= 4
+    if name.u32be[0] == 0x6d64353a
+      skip = 4
+  if skip == name.len return stdout_write(job)?
+  opened = output_open(..)?
+  if opened != 0 return opened
+  written = output_write(job)?
+  output_close job ?
+  return written

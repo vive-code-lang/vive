@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg H.264 decoder, copyright 2003 Michael Niedermayer.
+places: word
+places pocs:mutbytes
+arithmetic wrapping
+
+extern c remove_refs h = vdcf_drop_refs
+extern c reset_order h frame offset msb lsb = vdcf_order
+extern c seek_order h next_poc interlaced = vdcf_seek_order
+extern c previous_frame h frame = vdcf_previous
+extern c current h -> pic = vdcf_current
+extern c clear_picture_ref pic = vdcf_clear_ref
+extern c delayed h index -> pic = vdcf_delayed
+extern c store_delayed h index pic = vdcf_store_delayed
+extern c release_ec h = vdcf_release_ec
+extern c seek_state h first recovery recovered slice reset = vdcf_seek_state
+extern c forget_sei h = vdcf_forget_sei
+extern c release_dpb h index = vdcf_release_dpb
+extern c release_current h = vdcf_release_current
+extern c flush_state h y gray = vdcf_flush_state
+extern c free_tables h = vdcf_free_tables
+extern c initialized h state = vdcf_initialized
+extern c hardware_flush h = vdcf_hw_flush
+
+fn avc_decoder_idr h pocs big
+  remove_refs h ?
+  reset_order h 0 0 65536 0xffffffff ?
+  i = 0
+  while i < pocs.len
+    pocs.u32(big)[i] = 0x80000000
+    i += 4
+
+fn avc_decoder_seek h pocs big
+  seek_order h 0x80000000 1 ?
+  avc_decoder_idr h pocs big ?
+  previous_frame h 0xffffffff ?
+  cur = current(h)?
+  if cur
+    clear_picture_ref cur ?
+    i = out = 0
+    next:
+    pic = delayed(h, i)?
+    guard pic != 0 else compacted
+    if pic != cur
+      store_delayed h out pic ?
+      out += 1
+    i += 1
+    goto next
+    compacted:
+    store_delayed h out 0 ?
+  release_ec h ?
+  seek_state h 0 0xffffffff 0 0 1 ?
+
+fn avc_decoder_flush h pocs big queue_size pictures has_hw_flush
+  i = 0
+  while i < queue_size
+    store_delayed h i 0 ?
+    i += 1
+  avc_decoder_seek h pocs big ?
+  forget_sei h ?
+  i = 0
+  while i < pictures
+    release_dpb h i ?
+    i += 1
+  release_current h ?
+  flush_state h 0 0 ?
+  free_tables h ?
+  initialized h 0 ?
+  if has_hw_flush
+    hardware_flush h ?

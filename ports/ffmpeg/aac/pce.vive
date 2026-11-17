@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import config_bits.vive
+import ../../../core/std/bit_reader.vive
+import ../../../core/std/bit_writer.vive
+
+# ASC parsing uses FFmpeg's zero-padded model. Raw access units use the
+# strict BSF packet view. Both paths copy the same element syntax.
+private fn pce_read(edit data:bytes, edit pos width:word, padded:word, edit cap:word) -> value:word
+  guard padded == 0 -> strict, extend
+  strict:
+  invoke bits_read(data, pos, width, value) ?
+  return
+  extend:
+  invoke m4a_read(data, pos, cap, width, value) ?
+  return
+
+# The three mixdown fields of an AAC program configuration element each
+# start with a presence bit. Their optional values have widths 4, 4 and 3.
+private fn pce_mix(edit packet:bytes, edit pos:word, width:word, edit padded cap:word)
+  let one flag:word
+  one = 1
+  invoke pce_read(packet, pos, one, padded, cap, flag) ?
+  guard flag == 0 -> done, present
+  present:
+  pos = pos +% width
+  select.lt(pos, pos, cap, pos, cap)
+  done:
+  return
+
+# The bitstream filter and AAC decoder read the same element counts and
+# mixdown switches. Decoder subwindows cap each advancing get_bits call.
+fn aac_pce_counts(edit packet:bytes, edit pos padded cap:word) -> front:word, side:word, back:word, lfe:word, assoc:word, cc:word
+  let width front_count side_count back_count lfe_count assoc_count cc_count:word
+  width = 4
+  invoke pce_read(packet, pos, width, padded, cap, front_count) ?
+  invoke pce_read(packet, pos, width, padded, cap, side_count) ?
+  invoke pce_read(packet, pos, width, padded, cap, back_count) ?
+  width = 2
+  invoke pce_read(packet, pos, width, padded, cap, lfe_count) ?
+  width = 3
+  invoke pce_read(packet, pos, width, padded, cap, assoc_count) ?
+  width = 4
+  invoke pce_read(packet, pos, width, padded, cap, cc_count) ?
+  invoke pce_mix(packet, pos, width, padded, cap) ?
+  invoke pce_mix(packet, pos, width, padded, cap) ?
+  width = 3
+  invoke pce_mix(packet, pos, width, padded, cap) ?
+  front = front_count
+  side = side_count
+  back = back_count
+  lfe = lfe_count
+  assoc = assoc_count
+  cc = cc_count
+  return
+
+private fn pce_copy(edit packet:bytes, edit pos:word, edit dst:mutbytes, edit out width padded:word)
+  let value cap:word
+  cap = 0xffffffffffffffff
+  invoke pce_read(packet, pos, width, padded, cap, value) ?
+  invoke bits_write(dst, out, width, value) ?
+  return
+
+# Copy the PCE without its 3-bit syntax-element ID. The original and the
+# AudioSpecificConfig align independently before the byte-counted comment.
+fn aac_copy_pce(edit packet:bytes, body:word, edit dst:mutbytes, edit out padded:word) -> consumed:word, side:word
+  let pos width cap front sides back lfe assoc cc five four endpos left padding comment zero:word
+  pos = body +% 10
+  cap = 0xffffffffffffffff
+  invoke aac_pce_counts(packet, pos, padded, cap, front, sides, back, lfe, assoc, cc) ?
+  five = front +% sides
+  five = five +% back
+  five = five +% cc
+  four = lfe +% assoc
+  five = five *% 5
+  four = four *% 4
+  endpos = pos +% five
+  endpos = endpos +% four
+  pos = body
+  body_bits:
+  left = endpos -% pos
+  guard left == 0 -> align, field
+  field:
+  select.lt(width, left, 32, left, 32)
+  invoke pce_copy(packet, pos, dst, out, width, padded) ?
+  goto body_bits
+  align:
+  pos = pos +% 7
+  pos = pos & 0xfffffffffffffff8
+  padding = 0 -% out
+  padding = padding & 7
+  zero = 0
+  invoke bits_write(dst, out, padding, zero) ?
+  width = 8
+  invoke pce_read(packet, pos, width, padded, cap, comment) ?
+  invoke bits_write(dst, out, width, comment) ?
+  comments:
+  guard comment == 0 -> done, octet
+  octet:
+  invoke pce_copy(packet, pos, dst, out, width, padded) ?
+  comment = comment -% 1
+  goto comments
+  done:
+  shr(consumed, pos, 3)
+  shr(side, out, 3)
+  return
+

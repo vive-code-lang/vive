@@ -1,0 +1,183 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# ITU-T H.266 8.8.2.2 inverse mapping and 8.7.5.3 chroma residual scaling.
+# Adapted from FFmpeg's VVC decoder, copyright 2023 Nuo Mi and contributors.
+places: word
+arithmetic wrapping
+
+private fn lut_value sample out_pivot in_pivot scale maxval -> value
+  diff = sample - in_pivot
+  v = scale * diff + 1024
+  sar v v 11 32
+  v += out_pivot
+  if v >= 0x8000000000000000
+    return 0
+  return min(v, maxval)
+
+fn vvc_lmcs_tables cw_abs cw_sign:bytes edit result temp:mutbytes bits present first last_delta cr_abs cr_sign big min_at max_at pivot_at coeff_at forward_at inverse_at invalid unsupported -> status
+  if bits > 12
+    return unsupported
+  if present == 0
+    return invalid
+  last = 15 - last_delta
+  result[min_at] = first
+  result[max_at] = last
+  shift = bits - 4
+  unit = 1 << shift
+  half = unit >> 1
+  top = (1 << bits) - 1
+  sum = i = 0
+  while i < 16
+    cw = 0
+    if first <= i
+      if i <= last
+        abs = Word(cw_abs.u16(big)[i * 2])
+        neg = Word(cw_sign[i])
+        cw = unit + (1 - 2 * neg) * abs
+        sum += cw
+    temp.u32le[i * 4] = cw & 0xffffffff
+    i += 1
+  if sum < 0x8000000000000000
+    if sum > top
+      return invalid
+  cr = (1 - 2 * cr_sign) * cr_abs
+  result.u16(big)[pivot_at] = 0
+  i = 0
+  while i < 16
+    raw = Word(temp.u32le[i * 4])
+    sext cw raw 32
+    p = Word(result.u16(big)[pivot_at + i * 2])
+    n = (p + cw) & 65535
+    result.u16(big)[pivot_at + i * 2 + 2] = n
+    if first <= i
+      if i <= last
+        bin = bits - 5
+        if (p & ((1 << bin) - 1)) != 0
+          if (p >> bin) == (n >> bin)
+            return invalid
+    raw = cw * 2048 + half
+    sar scale raw shift 32
+    temp.u16le[64 + i * 2] = scale & 65535
+    if cw == 0
+      inv = 0
+      chroma = 2048
+    else
+      adjusted = cr + cw
+      if adjusted < (unit >> 3) || adjusted >= (unit << 3)
+        return invalid
+      if cw < 0x8000000000000000
+        inv = (unit << 11) / cw
+      else
+        inv = 0 - ((unit << 11) / (0 - cw))
+      chroma = (unit << 11) / adjusted
+    temp.u16le[96 + i * 2] = inv & 65535
+    result.u16(big)[coeff_at + i * 2] = chroma & 65535
+    i += 1
+  sample = 0
+  rev_bin = first
+  while sample <= top
+    fbin = sample >> shift
+    pivot = Word(result.u16(big)[pivot_at + fbin * 2])
+    coeff = Word(temp.u16le[64 + fbin * 2])
+    f = lut_value(sample, pivot, fbin * unit, coeff, top)?
+    while rev_bin <= last
+      n = Word(result.u16(big)[pivot_at + (rev_bin + 1) * 2])
+      if sample < n
+        goto found
+      rev_bin += 1
+    found:
+    rev_bin = min(rev_bin, 15)
+    pivot = Word(result.u16(big)[pivot_at + rev_bin * 2])
+    coeff = Word(temp.u16le[96 + rev_bin * 2])
+    v = lut_value(sample, rev_bin * unit, pivot, coeff, top)?
+    if bits > 8
+      result.u16(big)[forward_at + sample * 2] = f
+      result.u16(big)[inverse_at + sample * 2] = v
+    else
+      result[forward_at + sample] = f
+      result[inverse_at + sample] = v
+    sample += 1
+  return 0
+
+fn vvc_lmcs_luma edit samples:mutbytes lut:bytes origin stride w h depth big
+  y = 0
+  while y < h
+    x = 0
+    while x < w
+      at = origin + y * stride
+      if depth == 8
+        v = Word(samples[at + x])
+        samples[at + x] = Word(lut[v])
+      else
+        at += x * 2
+        v = Word(samples.u16(big)[at])
+        samples.u16(big)[at] = Word(lut.u16(big)[v * 2])
+      x += 1
+    y += 1
+
+extern c neighbours job x y -> up left = ff_vive_lmcs_neighbours
+
+private fn line_samples plane:bytes at step room size depth big -> sum
+  n = min(room, size)
+  index = total = tail = 0
+  while index < n
+    p = at + index * step
+    if depth == 8
+      tail = Word(plane[p])
+    else
+      tail = Word(plane.u16(big)[p])
+    total += tail
+    index += 1
+  return total + tail * (size - n)
+
+fn vvc_lmcs_chroma job:word plane pivot chroma:bytes edit coefficients:mutbytes origin stride width height ctb x0 y0 prev_x prev_y old first last depth big -> cached x y
+  size = min(ctb, 64)
+  mask = 0 - size
+  px = x0 & mask
+  py = y0 & mask
+  unit = 1
+  if depth > 8
+    unit = 2
+  scale = old
+  if px != prev_x || py != prev_y
+    above, left = neighbours(job, px, py)?
+    at = origin + py * stride + px * unit
+    count = total = 0
+    if left != 0
+      total = line_samples(plane, at - unit, stride, height - py, size, depth, big)?
+      count = size
+    if above != 0
+      v = line_samples(plane, at - stride, unit, width - px, size, depth, big)?
+      total += v
+      count += size
+    if count == 0
+      luma = 1 << (depth - 1)
+    else
+      luma = (total + (count >> 1)) / count
+    bin = first
+    while bin <= last
+      next = Word(pivot.u16(big)[(bin + 1) * 2])
+      if luma < next
+        goto selected
+      bin += 1
+    selected:
+    bin = min(bin, 15)
+    scale = Word(chroma.u16(big)[bin * 2])
+  hi = (1 << depth) - 1
+  i = 0
+  while i < coefficients.len
+    raw = Word(coefficients.u32(big)[i])
+    sext c raw 32
+    if c < 0x8000000000000000
+      v = (min(c, hi) * scale + 1024) >> 11
+    else
+      mag = min(0 - c, hi + 1)
+      v = 0 - ((mag * scale + 1024) >> 11)
+    coefficients.u32(big)[i] = v & 0xffffffff
+    i += 4
+  return scale, px, py
+
+extern c filter_block job x y w h = ff_vive_lmcs_filter_block
+
+fn vvc_lmcs_filter_ctu job enabled x y width height ctb
+  if enabled != 0
+    filter_block(job, x, y, min(width - x, ctb), min(height - y, ctb))?

@@ -1,0 +1,172 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../dsp_words.vive
+import channel.vive
+
+fn main_stride() -> out:word
+  out = 32
+  return
+
+fn main_load(edit state:bytes, field:word, edit big:word) -> out:word
+  let at:word
+  shl(at, field, 2)
+  invoke aac_dsp_load32(state, at, big, out) ?
+  return
+
+fn main_store(edit state:mutbytes, field:word, edit big value:word)
+  let at:word
+  shl(at, field, 2)
+  invoke aac_dsp_store32(state, at, big, value) ?
+  return
+
+fn main_constants() -> a:word, alpha:word, one:word
+  a = 0x3f740000
+  alpha = 0x3f680000
+  one = 0x3f800000
+  return
+
+private fn main_finite(raw:word)
+  let exponent:word
+  exponent = raw & 0x7f800000
+  guard exponent == 0x7f800000 -> reject, finite
+  finite:
+  return
+  reject:
+  fail
+
+private fn main_result(value:f32) -> out:word
+  let raw:word
+  fp.bits(raw, value)
+  invoke main_finite(raw) ?
+  out = raw
+  return
+
+# Only the fixed implementation can elide an unused prediction without
+# changing the floating exception flags of the original expression.
+fn main_need_prediction(enabled:word) -> needed:word
+  needed = 1
+  return
+
+fn main_gain(cor:word, edit variance:word, gain:word) -> out:word
+  let sign:word, a v c q:f32, reciprocal even bit:word, n:f32
+  invoke main_finite(variance) ?
+  shr(sign, variance, 31)
+  guard sign == 0 -> compare, zero
+  compare:
+  guard 0x3f800000 < variance else zero
+  fp.from_bits(a, gain) ?
+  fp.from_bits(v, variance) ?
+  fp.div(q, a, v)
+  invoke main_result(q, reciprocal) ?
+  bit = reciprocal & 1
+  even = reciprocal +% 0x7fff
+  even = even +% bit
+  even = even & 0xffff0000
+  fp.from_bits(q, even) ?
+  fp.from_bits(c, cor) ?
+  fp.mul(n, c, q)
+  invoke main_result(n, out) ?
+  return
+  zero:
+  out = 0
+  return
+
+fn main_dot(x y u v profile side:word) -> out:word
+  let a b c d p q z:f32
+  fp.from_bits(a, x) ?
+  fp.from_bits(b, y) ?
+  fp.from_bits(c, u) ?
+  fp.from_bits(d, v) ?
+  guard profile == 0 -> split, fused
+  fused:
+  guard side == 0 -> left, right
+  left:
+  fp.mul(q, c, d)
+  fp.fma(z, a, b, q)
+  goto result
+  right:
+  fp.mul(p, a, b)
+  fp.fma(z, c, d, p)
+  goto result
+  split:
+  fp.mul(p, a, b)
+  fp.mul(q, c, d)
+  fp.add(z, p, q)
+  result:
+  invoke main_result(z, out) ?
+  return
+
+fn main_submul(x u v profile:word) -> out:word
+  let a b c p q:f32
+  fp.from_bits(a, x) ?
+  fp.from_bits(b, u) ?
+  fp.from_bits(c, v) ?
+  guard profile == 0 -> split, fused
+  fused:
+  fp.neg(b, b)
+  fp.fma(q, b, c, a)
+  goto result
+  split:
+  fp.mul(p, b, c)
+  fp.sub(q, a, p)
+  result:
+  invoke main_result(q, out) ?
+  return
+
+fn main_var(alpha variance r e profile:word) -> out:word
+  let a v x y half:f32, scale:word, p q z:f32
+  fp.from_bits(a, alpha) ?
+  fp.from_bits(v, variance) ?
+  fp.from_bits(x, r) ?
+  fp.from_bits(y, e) ?
+  scale = 0x3f000000
+  fp.from_bits(half, scale) ?
+  guard profile == 0 -> split, fused
+  fused:
+  fp.mul(q, y, y)
+  fp.fma(z, x, x, q)
+  fp.mul(z, half, z)
+  fp.fma(q, a, v, z)
+  goto result
+  split:
+  fp.mul(p, x, x)
+  fp.mul(q, y, y)
+  fp.add(z, p, q)
+  fp.mul(z, half, z)
+  fp.mul(p, a, v)
+  fp.add(q, p, z)
+  result:
+  invoke main_result(q, out) ?
+  return
+
+fn main_quant(value round:word) -> out:word
+  let bits:word
+  bits = value
+  guard round == 0 -> trunc, nearest
+  nearest:
+  bits = bits +% 0x8000
+  trunc:
+  bits = bits & 0xffff0000
+  invoke main_finite(bits) ?
+  out = bits
+  return
+
+fn main_mul(a b:word) -> out:word
+  let x y z:f32
+  fp.from_bits(x, a) ?
+  fp.from_bits(y, b) ?
+  fp.mul(z, x, y)
+  invoke main_result(z, out) ?
+  return
+
+fn main_coef(edit raw:word) -> out:word
+  invoke main_finite(raw) ?
+  out = raw
+  return
+
+fn main_add_output(raw predicted:word) -> out:word
+  let a b v:f32
+  fp.from_bits(a, raw) ?
+  fp.from_bits(b, predicted) ?
+  fp.add(v, a, b)
+  invoke main_result(v, out) ?
+  return

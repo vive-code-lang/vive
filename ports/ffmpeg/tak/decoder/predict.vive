@@ -1,0 +1,173 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# TAK lossless audio decoding, derived from FFmpeg, Copyright (c) 2012 Paul B Mahol.
+import bits.vive
+import residual.vive
+import ../../../../core/std/dot_product.vive
+
+places: word
+places src:bytes
+places pcm scratch filter taps history modes:mutbytes
+arithmetic wrapping
+
+private table tak_orders u16
+  4 8 12 16 24 32 48 64 80 96 128 160 192 224 256 0
+end
+
+# The first 'mode' deltas seed successive integrations, each a wrapping i32.
+fn tak_lpc pcm mode
+  if !mode return
+  count = pcm.len >> 2
+  first = second = third = 0
+  for i in 0..count
+    val = pcm.u32le[i << 2]
+    if mode == 3 && i >= 2
+      third += val
+      val = third
+    if mode >= 2 && i >= 1
+      second += val
+      val = second
+    first += val
+    pcm.u32le[i << 2] = first & 0xffffffff
+
+fn tak_scaled_prediction sum quant shift -> value
+  sar predicted sum quant 32
+  biased = predicted + 8192
+  if biased > 16383
+    if predicted >> 63 return 0xffffffffffffe000 << shift
+    return 8191 << shift
+  return predicted << shift
+
+private fn coefficients src filter taps edit cursor, limit order size quant
+  base = size
+  precision = size
+  scale = 10 - size
+  for i in 0..max(4, order)
+    if i < 2
+      k = tak_signed(src, edit cursor, limit, 10)?
+    else
+      if i == 4
+        cut = tak_bit(src, edit cursor, limit)?
+        base = size - cut
+      if i >= 4 && (i & 3) == 0
+        cut = tak_bits(src, edit cursor, limit, 2)?
+        precision = base - cut
+      k = tak_signed(src, edit cursor, limit, precision)?
+      k <<= scale
+    if i < order
+      pairs = (i + 1) >> 1
+      for j in 0..pairs
+        a = j << 2
+        b = (i - 1 - j) << 2
+        left = taps.u32le[a]
+        right = taps.u32le[b]
+        inc_left = k * right + 256
+        inc_right = k * left + 256
+        sar inc_left inc_left 9 32
+        sar inc_right inc_right 9 32
+        taps.u32le[b] = (right + inc_right) & 0xffffffff
+        taps.u32le[a] = (left + inc_left) & 0xffffffff
+      taps.u32le[i << 2] = (k << 6) & 0xffffffff
+  down = 15 - quant
+  round = 1 << (down - 1)
+  for i in 0..order
+    v = taps.u32le[i << 2]
+    v += round
+    sar coefficient v down 32
+    filter.u16le[(order - 1 - i) << 1] = (0 - coefficient) & 65535
+
+private fn apply_filter pcm filter history order quant shift
+  count = pcm.len >> 2
+  for i in 0..order
+    v = pcm.u32le[i << 2]
+    sar h v shift 32
+    history.u16le[i << 1] = h & 65535
+  start = order
+  bytes = order << 1
+  while start < count
+    block = min(544 - order, count - start)
+    for j in 0..block
+      at = j << 1
+      invoke dot_i16 history[at,bytes] filter[0,bytes] 0 dot ?
+      prediction = tak_scaled_prediction(dot + (1 << (quant - 1)), quant, shift)?
+      drop dot
+      index = (start + j) << 2
+      residual = pcm.u32le[index]
+      v = prediction - residual
+      pcm.u32le[index] = v & 0xffffffff
+      sar h v shift 32
+      history.u16le[(order + j) << 1] = h & 65535
+    start += block
+    if start < count
+      for j in 0..order
+        v = history.u16le[(block + j) << 1]
+        history.u16le[j << 1] = v
+
+private fn subframe src pcm modes filter taps history edit cursor, limit first count previous samples unit
+  begin, length = first, count
+  coded = tak_bit(src, edit cursor, limit)?
+  if !coded
+    offset, size = begin << 2, length << 2
+    invoke tak_residues src pcm[offset,size] modes cursor limit samples unit ?
+    return
+  code = tak_bits(src, edit cursor, limit, 4)?
+  order = tak_orders[code]
+  reuse = 0
+  if previous
+    reuse = tak_bit(src, edit cursor, limit)?
+  if reuse
+    guard order <= previous
+    begin -= order
+    length += order
+  else
+    guard order <= length
+    lpc = tak_bits(src, edit cursor, limit, 2)?
+    guard lpc <= 2
+    offset, size = begin << 2, order << 2
+    invoke tak_residues src pcm[offset,size] modes cursor limit samples unit ?
+    invoke tak_lpc pcm[offset,size] lpc ?
+  shift = tak_escape4(src, edit cursor, limit)?
+  size = tak_bit(src, edit cursor, limit)?
+  size += 6
+  quant = 10
+  explicit = tak_bit(src, edit cursor, limit)?
+  if explicit
+    q = tak_bits(src, edit cursor, limit, 3)?
+    quant -= q + 1
+    guard quant >= 3
+  guard (cursor & 0xffffffff) + 20 + size * 2 <= limit
+  coefficients(src, filter, taps, edit cursor, limit, order, size, quant)?
+  at, n = (begin + order) << 2, (length - order) << 2
+  invoke tak_residues src pcm[at,n] modes cursor limit samples unit ?
+  at, n = begin << 2, length << 2
+  invoke apply_filter pcm[at,n] filter history order quant shift ?
+
+# The channel uses eight subframe lengths, 128 entropy selectors, 256 filter
+# coefficients, 256 construction taps and 544 halfwords of sliding history.
+fn tak_channel src pcm scratch start_pos limit samples depth unit scale -> next lpc shift
+  cursor = start_pos
+  amount = tak_escape4(src, edit cursor, limit)?
+  guard amount < depth
+  first = tak_signed(src, edit cursor, limit, depth - amount)?
+  pcm.u32le[0] = first & 0xffffffff
+  mode = tak_bits(src, edit cursor, limit, 2)?
+  n = tak_bits(src, edit cursor, limit, 3)?
+  n += 1
+  guard (cursor & 0xffffffff) + (n - 1) * 6 <= limit
+  left = samples - 1
+  previous = 0
+  for i in 0..(n - 1)
+    point = tak_bits(src, edit cursor, limit, 6)?
+    length = ((point - previous) * scale) & 65535
+    guard length > 0, length <= 32767
+    scratch.u16le[i << 1] = length
+    left -= length
+    previous = point
+  guard left >= 1, left <= 32767
+  scratch.u16le[(n - 1) << 1] = left
+  start, previous = 1, 0
+  for i in 0..n
+    length = scratch.u16le[i << 1]
+    invoke subframe src pcm scratch[16,128] scratch[144,512] scratch[656,1024] scratch[1680,1088] cursor limit start length previous samples unit ?
+    start += length
+    previous = length
+  return cursor, mode, amount

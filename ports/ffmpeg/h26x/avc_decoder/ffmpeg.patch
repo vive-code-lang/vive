@@ -1,0 +1,40 @@
+--- a/configure
++++ b/configure
+@@ -272,4 +272,5 @@
+   --enable-librist         enable RIST via librist [no]
+   --enable-librsvg         enable SVG rasterization via librsvg [no]
++  --enable-libvive-avc-decoder use the Surface H.264 decoder entry, lifetime and output [no]
+   --enable-librubberband   enable rubberband needed for rubberband filter [no]
+   --enable-librtmp         enable RTMP[E] support via librtmp [no]
+@@ -2084,4 +2085,5 @@
+     libshine
+     libsmbclient
++    libvive_avc_decoder
+     libsnappy
+     libsoxr
+@@ -7365,4 +7367,8 @@
+ enabled librsvg           && require_pkg_config librsvg librsvg-2.0 librsvg-2.0/librsvg/rsvg.h rsvg_handle_new_from_data
+ enabled librtmp           && require_pkg_config librtmp librtmp librtmp/rtmp.h RTMP_Socket
++enabled libvive_avc_decoder && { require_headers vive_avc_decoder.h;
++    test_ldflags -lvive_avc_decoder || die "ERROR: libvive_avc_decoder not found";
++    libvive_avc_decoder_extralibs="-lvive_avc_decoder"
++    avcodec_extralibs="$avcodec_extralibs libvive_avc_decoder_extralibs"; }
+ enabled librubberband     && require_pkg_config librubberband "rubberband >= 1.8.1" rubberband/rubberband-c.h rubberband_new -lstdc++ && append librubberband_extralibs "-lstdc++"
+ enabled libshaderc        && require_pkg_config spirv_library "shaderc >= 2019.1" shaderc/shaderc.h shaderc_compiler_initialize
+--- a/libavcodec/h264dec.c
++++ b/libavcodec/h264dec.c
+@@ -60,4 +60,7 @@
+ const uint16_t ff_h264_mb_sizes[4] = { 256, 384, 512, 768 };
+ 
++#if CONFIG_LIBVIVE_AVC_DECODER
++#include <avc_decoder_adapter.h>
++#else
+ int avpriv_h264_has_num_reorder_frames(AVCodecContext *avctx)
+ {
+@@ -1085,4 +1088,6 @@
+     return buf_size;
+ }
++
++#endif
+ 
+ #define OFFSET(x) offsetof(H264Context, x)

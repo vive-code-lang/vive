@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/int_float.vive
+places: word
+
+private ambient channel_index f64.trunc_i32
+extern c capture host index channel = vae_capture
+extern c evaluate host index channel filter = vae_evaluate
+
+fn expression_value samples:bytes raw count big -> value
+  let x:f64, i
+  fp.from_bits x raw
+  invoke channel_index x i ?
+  guard count != 0, !(i >> 63), !(i & 0x80000000)
+  if i >= count
+    i = count -% 1
+  return Word(samples.u64(big)[i <<% 3])
+
+fn expression_state vars:mutbytes rate input output filter big
+  let v:f64
+  fp.of_word v rate
+  vars.u64(big)[40] = v.bits
+  fp.of_word v output
+  vars.u64(big)[24] = v.bits
+  if filter
+    fp.of_word v input
+    vars.u64(big)[16] = v.bits
+    vars.u64(big)[32] = 0x7ff8000000000000
+  else
+    vars.u64(big)[16] = 0x7ff8000000000000
+
+# Inputs are all captured before evaluation starts on an output channel.
+# AVExpr's state belongs to the channel and persists across successive frames.
+fn expression_samples vars:mutbytes host origin length rate inputs outputs filter pts num den big
+  let sample_rate counter time base scale step channel:f64
+  fp.of_word sample_rate rate
+  if pts == 0x8000000000000000
+    fp.from_bits base 0x7ff8000000000000
+    goto samples
+  invoke i64_to_f64 pts base ?
+  fp.of_word scale num
+  fp.of_word step den
+  scale /= step
+  base *= scale
+  samples:
+  for i in 0..length
+    n = origin +% i
+    fp.of_word counter n
+    vars.u64(big)[8] = counter.bits
+    if filter
+      fp.of_word time i
+      time /= sample_rate
+      time += base
+      for ch in 0..inputs
+        invoke capture host i ch ?
+    else
+      time = counter / sample_rate
+    vars.u64(big)[32] = time.bits
+    for ch in 0..outputs
+      if filter
+        fp.of_word channel ch
+        vars.u64(big)[0] = channel.bits
+      invoke evaluate host i ch filter ?

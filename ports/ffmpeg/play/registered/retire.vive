@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+
+# Only a previously uploaded subtitle owns pixels to erase from the texture.
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+private ambient at_or_after f64.ge
+private ambient later f64.gt
+import ../../../../core/std/byte_ranges.vive
+
+places: word
+
+extern c current state -> uploaded rectangles = vive_ffplay_retire_current
+extern c lock state index = vive_ffplay_retire_lock
+extern c erase state = vive_ffplay_retire_erase
+extern c unlock state = vive_ffplay_retire_unlock
+extern c advance state = vive_ffplay_retire_advance
+
+# A refused texture lock skips that rectangle. The queue still releases the
+# expired subtitle after its remaining rectangles have been examined.
+private fn erase_rectangles state count
+  index = 0
+  while index < count
+    lock(state, index) else next
+    erase(state)?
+    unlock(state)?
+    next:
+    index +%= 1
+
+fn play_retire_subtitles state
+  let uploaded rectangles
+  head:
+  invoke current(state, uploaded, rectangles) else done
+  if uploaded != 0
+    erase_rectangles(state, rectangles)?
+  drop uploaded
+  drop rectangles
+  advance(state)?
+  goto head
+  done:
+
+# FFplay rounds the integer millisecond offset to binary32 before widening the
+# offset and adding it to the picture's binary64 timestamp.
+private fn subtitle_deadline pts milliseconds -> deadline:f64
+  let value thousand offset:f32, wide base:f64
+  ambient_f32_from_u32 milliseconds value ?
+  fp.from_bits thousand 0x447a0000 ?
+  ambient_f32_div value thousand offset ?
+  ambient_f64_from_f32 offset wide ?
+  fp.from_bits base pts
+  ambient_f64_add base wide deadline ?
+
+fn play_subtitle_visible now pts milliseconds -> visible
+  let clock deadline:f64
+  fp.from_bits clock now
+  subtitle_deadline pts milliseconds deadline ?
+  invoke at_or_after clock deadline visible ?
+
+private fn subtitle_passed now pts milliseconds -> passed
+  let clock deadline:f64
+  fp.from_bits clock now
+  subtitle_deadline pts milliseconds deadline ?
+  invoke later clock deadline passed ?
+
+fn play_subtitle_expired serial current now pts end_ms has_next next_pts start_ms -> expired
+  if serial != current return 1
+  passed = subtitle_passed(now, pts, end_ms)?
+  if passed != 0 return 1
+  if has_next == 0 return 0
+  expired = subtitle_passed(now, next_pts, start_ms)?
+
+# av_clip applies the lower bound first. Each extent is clipped after its origin.
+private fn clip_axis coordinate extent -> bounded
+  if coordinate >= 0x8000000000000000 return 0
+  if extent >= 0x8000000000000000 return extent
+  bounded = min(coordinate, extent)
+
+fn play_subtitle_clip x y width height canvas_w canvas_h -> left top w h
+  left = clip_axis(x, canvas_w)?
+  top = clip_axis(y, canvas_h)?
+  w = clip_axis(width, canvas_w -% left)?
+  h = clip_axis(height, canvas_h -% top)?
+
+fn play_subtitle_clear edit data:mutbytes, first stride width rows
+  at = first
+  index = 0
+  while index < rows
+    invoke byte_fill(data, at, width, 0) ?
+    at +%= stride
+    index +%= 1

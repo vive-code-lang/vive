@@ -4,7 +4,10 @@
 #include "libavutil/avassert.h"
 #include "libavutil/common.h"
 #include "libavutil/cpu.h"
+#define VIVE_SNOW_QPEL2
 #include "h264_mc_luma_adapter.h"
+
+void stock_qpel_init(H264QpelContext *, int);
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -18,9 +21,12 @@ static void fill(uint8_t *data, size_t bytes, unsigned depth, unsigned pattern)
         state ^= state >> 17;
         state ^= state << 5;
         unsigned v = pattern ? (state & 1 ? mask : 0) : (state & mask);
-        data[i] = v;
-        if (unit == 2)
-            data[i+1] = v >> 8;
+        if (unit == 2) {
+            uint16_t native = v;
+            memcpy(data + i, &native, sizeof(native));
+        } else {
+            data[i] = v;
+        }
     }
 }
 
@@ -53,6 +59,35 @@ static void compare(const H264QpelContext *stock, const H264QpelContext *vive,
     free(src); free(original); free(dst); free(actual);
 }
 
+/* Snow's 2x2 put block evaluates the same filter as the top-left corner of a
+ * 4x4 AVC block. Retain the rest of the destination to catch wider stores. */
+static unsigned snow_blocks(void)
+{
+    H264QpelContext stock;
+    stock_qpel_init(&stock, 8);
+    unsigned count = 0;
+    for (int phase = 0; phase < 16; phase++) {
+        for (int stride = -32; stride <= 32; stride += 64) {
+            for (int pattern = 0; pattern < 2; pattern++) {
+                uint8_t src[32 * 16], ref[32 * 8], expected[sizeof(ref)], actual[sizeof(ref)];
+                const int at = (stride > 0 ? 1 : 5) * 32 + 8;
+                uint8_t *from = src + (stride > 0 ? 4 : 10) * 32 + 4;
+                fill(src, sizeof(src), 8, pattern);
+                fill(ref, sizeof(ref), 8, pattern);
+                memcpy(expected, ref, sizeof(ref));
+                memcpy(actual, ref, sizeof(ref));
+                stock.put_h264_qpel_pixels_tab[2][phase](ref + at, from, stride);
+                memcpy(expected + at, ref + at, 2);
+                memcpy(expected + at + stride, ref + at + stride, 2);
+                vive_snow_qpel2[phase](actual + at, from, stride);
+                av_assert0(!memcmp(actual, expected, sizeof(ref)));
+                count++;
+            }
+        }
+    }
+    return count;
+}
+
 static void refusals(void)
 {
     uint8_t src[81], predicted[16], work[144], dest[16], initial[16];
@@ -61,37 +96,38 @@ static void refusals(void)
     memset(predicted, 215, sizeof(predicted));
     memcpy(initial, predicted, sizeof(initial));
     /* The diagonal needs a 9x9 source and 9x4 unrounded 32-bit intermediates. */
-    av_assert0(!vive_h264_qpel_predict(src, 80, predicted, 16, work, 144, 9, 8, 4, 2, 2, &pixels));
-    av_assert0(!vive_h264_qpel_predict(src, 81, predicted, 16, work, 143, 9, 8, 4, 2, 2, &pixels));
-    av_assert0(!vive_h264_qpel_predict(src, 81, predicted, 15, work, 144, -9, 8, 4, 2, 2, &pixels));
+    av_assert0(!vive_h264_qpel_predict(src, 80, predicted, 16, work, 144, 9, 8, 4, 2, 2, HAVE_BIGENDIAN, &pixels));
+    av_assert0(!vive_h264_qpel_predict(src, 81, predicted, 16, work, 143, 9, 8, 4, 2, 2, HAVE_BIGENDIAN, &pixels));
+    av_assert0(!vive_h264_qpel_predict(src, 81, predicted, 15, work, 144, -9, 8, 4, 2, 2, HAVE_BIGENDIAN, &pixels));
     av_assert0(pixels == 999 && !memcmp(predicted, initial, sizeof(initial)));
-    av_assert0(vive_h264_qpel_predict(src, 81, predicted, 16, work, 144, -9, 8, 4, 2, 2, &pixels));
+    av_assert0(vive_h264_qpel_predict(src, 81, predicted, 16, work, 144, -9, 8, 4, 2, 2, HAVE_BIGENDIAN, &pixels));
     av_assert0(pixels == 16 && predicted[15] == 72);
     memset(dest, 215, sizeof(dest));
     pixels = 999;
-    av_assert0(!vive_h264_qpel_write(predicted, 16, dest, 15, -4, 8, 4, 1, &pixels));
+    av_assert0(!vive_h264_qpel_write(predicted, 16, dest, 15, -4, 8, 4, 1, HAVE_BIGENDIAN, &pixels));
     av_assert0(pixels == 999 && !memcmp(dest, initial, sizeof(initial)));
 }
 
 int main(void)
 {
-    const int depths[] = { 8, 9, 10, 12, 14 };
+    const int depths[] = { 8, 9, 10, 12, 14, 0, 11, 16 };
     int count = 0;
     av_force_cpu_flags(0);
     for (unsigned d = 0; d < sizeof(depths) / sizeof(*depths); d++) {
         H264QpelContext ref, candidate;
-        ff_h264qpel_init(&ref, depths[d]);
-        vive_qpel_init(&candidate, depths[d]);
+        stock_qpel_init(&ref, depths[d]);
+        ff_h264qpel_init(&candidate, depths[d]);
+        const int depth = d < 5 ? depths[d] : 8;
         for (int side = 0; side < 3; side++)
             for (int phase = 0; phase < 16; phase++)
                 for (int avg = 0; avg < 2; avg++)
                     for (int sign = -1; sign <= 1; sign += 2)
                         for (int sample = 0; sample < 4; sample++) {
-                            compare(&ref, &candidate, depths[d], side, phase, avg, sign, sample & 1);
+                            compare(&ref, &candidate, depth, side, phase, avg, sign, sample & 1);
                             count++;
                         }
     }
     refusals();
-    printf("%d portable callback comparisons, four short-view refusals\n", count);
+    printf("%d portable callback comparisons, %u Snow 2x2 blocks, four short-view refusals\n", count, snow_blocks());
     return 0;
 }

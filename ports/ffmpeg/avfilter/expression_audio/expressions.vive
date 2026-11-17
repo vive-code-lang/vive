@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg channel expression lifecycle, after Stefano Sabatini.
+places: word
+
+extern c free_expression ctx index = vae_free_expression
+extern c free_array ctx = vae_free_array
+extern c free_state ctx = vae_free_state
+extern c grow ctx -> code = vae_grow
+extern c parse_one host offset -> code = vae_parse_one
+extern c diagnostic ctx kind first second = vae_message
+
+private fn clear_expressions ctx count
+  for index in 0..count
+    free_expression .. ?
+  free_array .. ?
+
+fn expression_cleanup ctx count
+  invoke clear_expressions ctx count ?
+  free_state .. ?
+
+private fn append ctx host offset -> code
+  result = grow(ctx)?
+  if result >> 63 return result
+  parse_one .. ?
+
+# Split the duplicated option in place. Repeated delimiters are ignored.
+# Every channel gets its own parsed expression, even when it repeats the last.
+fn expression_list work:mutbytes host ctx old expected invalid -> status
+  if !work.len
+    invoke diagnostic ctx 0 0 0 ?
+    return invalid
+  invoke clear_expressions ctx old ?
+  at = 0
+  count = 0
+  last = 0xffffffffffffffff
+  while at < work.len
+    if work[at]? == 124
+      at +%= 1
+      goto next
+    last = at
+    while at < work.len
+      if work[at]? == 124
+        work[at] = 0
+        at +%= 1
+        goto add
+      at +%= 1
+    add:
+    code = append(ctx, host, last)?
+    if code >> 63 return code
+    count +%= 1
+    next:
+  if expected >> 63 return 0
+  if !expected return 0
+  if !count
+    invoke diagnostic ctx 0 0 0 ?
+    return invalid
+  while count < expected
+    code = append(ctx, host, last)?
+    if code >> 63 return code
+    count +%= 1
+  if count != expected
+    invoke diagnostic ctx 1 count expected ?
+    return invalid
+  return 0
+
+extern c configure_layout ctx -> channels code = vae_parse_layout
+extern c use_same_layout ctx = vae_use_input_layout
+extern c expressions ctx expected filter -> code = vae_expressions
+extern c default_layout ctx -> channels = vae_default_layout
+extern c parse_rate ctx -> code = vae_parse_rate
+extern c reset_index ctx = vae_reset_index
+
+fn expression_init ctx has_layout same filter has_rate invalid -> status
+  let channels
+  if has_layout
+    if same && filter
+      use_same_layout .. ?
+      goto rate
+    let why
+    invoke configure_layout ctx channels why ?
+    if why >> 63 return why
+    code = expressions(ctx, channels, filter)?
+    if code >> 63 return code
+    goto rate
+  code = expressions(ctx, 0xffffffffffffffff, filter)?
+  if code >> 63 return code
+  default_layout .. ?
+  if !channels
+    invoke diagnostic ctx 2 channels 0 ?
+    return invalid
+  rate:
+  if has_rate
+    result = parse_rate(ctx)?
+    if result return result
+  reset_index .. ?
+  return 0
+
+extern c copy_layout ctx -> code = vae_copy_layout
+extern c input_count ctx -> channels = vae_input_count
+extern c configure_input ctx -> code = vae_configure_input
+
+fn expression_input ctx same -> status
+  if same
+    code = copy_layout(ctx)?
+    if code >> 63 return code
+    count = input_count(ctx)?
+    result = expressions(ctx, count, 1)?
+    if result >> 63 return result
+  reset_index .. ?
+  configure_input ctx status ?
+
+extern c all_inputs query -> code = vae_all_inputs
+extern c output_layout query -> code = vae_output_layout
+extern c sample_format query -> code = vae_sample_format
+extern c declared_layout query -> code = vae_declared_layout
+extern c sample_rate query -> code = vae_sample_rate
+
+fn expression_formats query filter same -> status
+  if filter
+    result = all_inputs(query)?
+    if result >> 63 return result
+    if !same
+      code = output_layout(query)?
+      if code >> 63 return code
+    sample_format query status ?
+    return
+  result = sample_format(query)?
+  if result >> 63 return result
+  code = declared_layout(query)?
+  if code >> 63 return code
+  sample_rate query status ?

@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's Quick Sync encoder can return an SPS/PPS without a VPS.
+import ../../../../core/std/byte_copy.vive
+
+places: word
+arithmetic wrapping
+
+extern c reserve_rbsp job size -> allocated = ff_vive_qsv_reserve_rbsp
+extern c extract_rbsp job offset size -> result = ff_vive_qsv_extract_rbsp
+extern c sps_cursor job -> result header = ff_vive_qsv_sps_cursor
+extern c parse_sps job -> result = ff_vive_qsv_parse_sps
+extern c release_rbsp job = ff_vive_qsv_release_rbsp
+extern c sps_layers job -> layers nested entries = ff_vive_qsv_sps_layers
+extern c vps_layers job layers sublayers nested all sets = ff_vive_qsv_vps_layers
+extern c copy_ptl job = ff_vive_qsv_copy_ptl
+extern c sps_layer job index -> buffering reorders latency = ff_vive_qsv_sps_layer
+extern c vps_layer job index buffering reorders latency = ff_vive_qsv_vps_layer
+extern c sps_time job -> enabled units scale proportional ticks_minus1 = ff_vive_qsv_sps_time
+extern c vps_time job enabled units scale proportional ticks hrd = ff_vive_qsv_vps_time
+extern c noescape write_vps job edit dst:mutbytes -> result = ff_vive_qsv_write_vps
+
+# FFmpeg's bounded byte writer stops after the first write that will not fit.
+# In particular, the three-byte escape is either written whole or omitted.
+fn hevc_qsv_nal src:bytes edit dst:mutbytes -> written
+  cap = dst.len
+  if cap < 4 return 0
+  dst.u32be[0] = 1
+  if cap == 4 return 4
+  dst[4] = 64
+  if cap == 5 return 5
+  dst[5] = 1
+  at = 6
+  i = 0
+  while i < src.len
+    if at == cap return at
+    if 3 <= src.len - i
+      word = src.u24be[i]
+      if word <= 3
+        if cap - at < 3 return at
+        dst.u24be[at] = 3
+        at += 3
+        i += 2
+        goto next
+    byte = src[i]
+    dst[at] = byte
+    at += 1
+    i += 1
+    next:
+  return at
+
+private fn project_sps job
+  layers, nested, entries = sps_layers(job)?
+  vps_layers job 1 layers nested 1 1 ?
+  copy_ptl job ?
+  i = 0
+  while i < entries
+    buffering, reorders, latency = sps_layer(job, i)?
+    vps_layer job i buffering reorders latency ?
+    i += 1
+  enabled, units, scale, proportional, minus = sps_time(job)?
+  ticks = (minus + 1) & 0xffffffff
+  vps_time job enabled units scale proportional ticks 0 ?
+
+# On success detail is the prefix length. Failure results preserve the SDK
+# extradata and identify the FFmpeg diagnostic and return value.
+fn hevc_qsv_header job size edit rbsp nal:mutbytes -> outcome detail
+  if size == 0 return 1, 0
+  allocated = reserve_rbsp(job, size)?
+  if allocated == 0 return 2, 0
+  result = extract_rbsp(job, 4, size - 4)?
+  if (result >> 63) != 0
+    release_rbsp job ?
+    return 3, result
+  result, header = sps_cursor(job)?
+  if (result >> 63) != 0
+    release_rbsp job ?
+    return 4, result
+  kind = (header >> 9) & 63
+  if kind != 33
+    release_rbsp job ?
+    return 5, kind
+  result = parse_sps(job)?
+  release_rbsp job ?
+  if (result >> 63) != 0 return 6, result
+  project_sps job ?
+  count = write_vps(job, edit rbsp)?
+  if (count >> 63) != 0 return 7, count
+  invoke hevc_qsv_nal(rbsp[0,count], nal, written) ?
+  return 0, written
+
+fn hevc_qsv_prepend prefix original:bytes edit dst:mutbytes
+  n = prefix.len
+  m = original.len
+  invoke byte_copy_into(prefix, dst[0,n]) ?
+  invoke byte_copy_into(original, dst[n,m]) ?

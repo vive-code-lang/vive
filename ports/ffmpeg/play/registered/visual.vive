@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+import ../../../../core/std/ambient_f64.vive
+import time.vive
+private ambient less f64.lt
+
+places: word
+extern c clock_fields frame -> usecs previous interval forced = vive_ffplay_vis_clock
+extern c display_fields frame draw now -> current interval remaining = vive_ffplay_vis_display
+
+# Rendering can change the interval. Sample the next deadline after display.
+fn play_visual_refresh frame disabled video audio -> published remainder
+  if disabled != 0 return 0, 0
+  if video != 0 return 0, 0
+  if audio == 0 return 0, 0
+  usecs, previous, interval, forced = clock_fields(frame)?
+  let now last speed due wait earlier:f64
+  invoke play_time_seconds usecs now ?
+  draw = 1
+  if forced == 0
+    let first gap deadline:f64
+    fp.from_bits first previous
+    fp.from_bits gap interval
+    ambient_f64_add first gap deadline ?
+    let decision
+    invoke less(deadline, now, decision) ?
+    draw = decision
+  now_bits = now.bits
+  current, cadence, remaining = display_fields(frame, draw, now_bits)?
+  fp.from_bits last current
+  fp.from_bits speed cadence
+  fp.from_bits earlier remaining
+  ambient_f64_add last speed due ?
+  ambient_f64_sub due now wait ?
+  let shorter
+  invoke less(wait, earlier, shorter) ?
+  if shorter != 0 return 1, wait.bits
+  return 1, remaining

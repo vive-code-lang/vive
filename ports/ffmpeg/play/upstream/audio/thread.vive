@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg fftools/ffplay.c, copyright 2003 Fabrice Bellard.
+import format.vive
+import ../../registered/pump.vive
+import ../../../../../core/std/ambient_f64.vive
+places: word
+arithmetic wrapping
+
+extern c frame_new job = ffplay_at_frame_new
+extern c decode_frame job -> result = ffplay_at_decode
+extern c format_fields job -> oldfmt oldch fmt channels oldrate rate sequence = ffplay_at_formats
+extern c layout_changed job = ffplay_at_layout_changed
+extern c log_change job previous = ffplay_at_log_change
+extern c set_format job fmt = ffplay_at_set_format
+extern c copy_source_layout job -> result = ffplay_at_copy_layout
+extern c set_rate job rate = ffplay_at_set_rate
+extern c configure job -> result = ffplay_at_configure
+extern c bind_pump job -> pump = ffplay_at_bind_pump
+extern c pump_status job -> result = ffplay_at_status
+extern c time_base job -> numerator denominator = ffplay_at_time_base
+extern c writable job = ffplay_at_writable
+extern c timing job -> stamp has_position position sequence samples rate = ffplay_at_timing
+extern c label_frame job pts position sequence duration = ffplay_at_label
+extern c move_frame job = ffplay_at_move
+extern c push_frame job = ffplay_at_push
+extern c serial_changed job = ffplay_at_serial_changed
+extern c release_graph job = ffplay_at_release_graph
+extern c frame_free job = ffplay_at_frame_free
+
+namespace ffplay_audio
+
+private fn seconds numerator denominator -> value:f64
+  let a b:f64
+  a = ambient_f64_from_i32(numerator)?
+  b = ambient_f64_from_i32(denominator)?
+  return ambient_f64_div(a, b)?
+
+private fn publish job num den
+  stamp, has_pos, pos, sequence, samples, rate = timing(job)?
+  pts = 0x7ff8000000000000
+  if stamp != 0x8000000000000000
+    let ticks time_base scaled:f64
+    ticks = ambient_f64_from_i64(stamp)?
+    time_base = seconds(num, den)?
+    scaled = ambient_f64_mul(ticks, time_base)?
+    pts = scaled.bits
+  if has_pos == 0
+    pos = 0xffffffffffffffff
+  let duration:f64
+  duration = seconds(samples, rate)?
+  label_frame(job, pts, pos, sequence, duration.bits)?
+  move_frame(job)?
+  push_frame(job)?
+
+# A decoder error ends the thread with the last filter status. On a seek the
+# queue's serial can change while a sink frame waits for a free queue slot.
+fn thread job again eof nomem -> result
+  frame_new job else no_frame
+  previous = 0xffffffffffffffff
+  status = 0
+  next_frame:
+  got = decode_frame(job)?
+  if got >> 63
+    goto done
+  if got == 0
+    goto repeat
+  oldfmt, oldch, fmt, channels, oldrate, rate, sequence = format_fields(job)?
+  changed = different(oldfmt, oldch, fmt, channels)?
+  if changed != 0
+    goto rebuild
+  layout_changed job -> rebuild, remaining
+  remaining:
+  if oldrate == rate && sequence == previous
+    goto submit
+  rebuild:
+  log_change(job, previous)?
+  set_format(job, fmt)?
+  status = copy_source_layout(job)?
+  if status >> 63
+    goto done
+  set_rate(job, rate)?
+  previous = sequence
+  status = configure(job)?
+  if status >> 63
+    goto done
+  submit:
+  pump = bind_pump(job)?
+  play_pump_submit pump else pump_failed
+  pull:
+  play_pump_pull pump 0 0 eof else pulled
+  num, den = time_base(job)?
+  writable job else pump_failed
+  publish(job, num, den)?
+  serial_changed job -> pulled, pull
+  pulled:
+  status = pump_status(job)?
+  repeat:
+  play_pump_audio_again status again eof else done
+  goto next_frame
+  pump_failed:
+  status = pump_status(job)?
+  done:
+  release_graph(job)?
+  frame_free(job)?
+  return status
+  no_frame:
+  return nomem

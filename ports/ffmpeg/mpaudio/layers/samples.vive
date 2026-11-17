@@ -1,0 +1,149 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Layer I/II subband sample reconstruction from FFmpeg 8.1.1,
+# libavcodec/mpegaudiodec_template.c. Copyright (c) 2001, 2002 Fabrice
+# Bellard and FFmpeg contributors. See ../../upstream/licenses/COPYING.LGPLv2.1.
+import header.vive
+import ../../../../core/std/ambient_f32.vive
+
+private table mpa_group_gain u32
+  0xaaaaab 0x87754e 0x6b8365 0x666666 0x514662 0x40820a 0x38e38e 0x2d271a 0x23d677
+end
+private table mpa_fixed_gain u32
+  0x1000000 0xcb2ff5 0xa14518
+end
+private table mpa_float_gain u32
+  0x40000000 0x3fcb2ff5 0x3fa14518
+end
+
+places: word
+arithmetic wrapping
+
+namespace mpa_layer
+
+private fn native_word src:bytes at big -> result
+  if big != 0 return Word(src.u32be[at])
+  return Word(src.u32le[at])
+
+private fn store dst:mutbytes at big value
+  bits = value & 0xffffffff
+  if big != 0
+    dst.u32be[at] = bits
+    return
+  dst.u32le[at] = bits
+
+# The first-use table belongs to the decoder instance's numeric profile.
+# Integer decoding rounds Q23 coefficients. The float decoder converts
+# the integer normalization, multiplies in binary32, then truncates to i32.
+fn factors dst:mutbytes floating big
+  guard dst.len >= 180
+  n = 1
+  while n < 16
+    level = 1 << (n + 1)
+    norm = (level << 23) / (level - 1)
+    mod = 0
+    repeat
+      if floating != 0
+        let x gain product:f32
+        x = ambient_f32_from_i32(norm)?
+        gain_bits = mpa_float_gain[mod]
+        fp.from_bits gain gain_bits ?
+        product = ambient_f32_mul(x, gain)?
+        value = ambient_f32_trunc_i32(product)?
+        drop x, gain, product
+      else
+        gain_word = mpa_fixed_gain[mod]
+        value = (norm * gain_word) >> 23
+      at = ((n - 1) * 3 + mod) << 2
+      store dst at big value?
+      drop value
+      mod += 1
+    until mod == 3
+    n += 1
+
+private fn scaled factors:bytes quant mant sf big -> value
+  if quant == 0 return 0
+  divmod shift mod sf 3 ?
+  if quant >= 128
+    radix = quant & 15
+    gain = mpa_group_gain[(radix >> 2) * 3 + mod]
+    v = (mant - (radix >> 1)) * gain
+  else
+    n = quant - 1
+    at = ((n - 1) * 3 + mod) << 2
+    gain = native_word(factors, at, big)?
+    v = (mant + 1 - (1 << n)) * gain
+    shift += n
+  if shift != 0
+    v += 1 << (shift - 1)
+    sar v v shift 64
+  return v
+
+# An allocated Layer II band codes three samples. A grouped codeword uses
+# its least-significant radix digit first; FFmpeg also decodes the unused
+# high codewords, so the third digit is the full remaining quotient.
+private fn codeword src:bytes edit pos, limit quant stride -> first second third
+  if quant == 0 return 0, 0, 0
+  if quant >= 128
+    radix = quant & 15
+    width = if radix == 3 then 5 else (if radix == 5 then 7 else 10)
+    code = field(src, edit pos, limit, width)?
+    divmod rest a code radix ?
+    divmod c b rest radix ?
+    return a, b, c
+  a = field(src, edit pos, limit, quant)?
+  if stride == 1 return a, 0, 0
+  b = field(src, edit pos, limit, quant)?
+  c = field(src, edit pos, limit, quant)?
+  return a, b, c
+
+private fn publish dst:mutbytes factors:bytes at big floating quant sf stride a b c
+  static for (mant, offset) in [(a, 0), (b, 128), (c, 256)]
+    value = scaled(factors, quant, mant, sf, big)?
+    if floating != 0
+      let converted:f32
+      converted = ambient_f32_from_i32(value)?
+      value = converted.bits
+      drop converted
+    store(dst, at + offset, big, value)?
+    drop value
+    if stride == 1 return
+
+fn samples src:bytes entries:mutbytes factors:bytes dst:mutbytes start limit layer channels bands bound floating big -> next frames
+  guard channels in 1..3, bands <= 32, bound <= bands, entries.len >= 256, factors.len >= 180
+  slots = if layer == 1 then 12 else 36
+  stride = if layer == 1 then 1 else 3
+  guard dst.len >= (((channels - 1) * 36 + slots) << 7)
+  pos = start
+  scales(src, entries, edit pos, limit, layer, channels, bands, bound)?
+  slot = 0
+  repeat
+    part = slot / 12
+    band = 0
+    repeat
+      streams = if band < bound then channels else 1
+      stream = 0
+      repeat
+        quant = 0
+        entry = band * 8 + stream * 4
+        if band < bands
+          quant = entries[entry]
+        let a b c
+        invoke codeword src pos limit quant stride a b c ?
+        channel = stream
+        repeat
+          sf = 0
+          if quant != 0
+            index = band * 8 + channel * 4 + part + 1
+            sf = entries[index]
+          at = ((channel * 36 + slot) * 32 + band) << 2
+          publish(dst, factors, at, big, floating, quant, sf, stride, a, b, c)?
+          channel += streams
+        until channel >= channels
+        drop a, b, c
+        stream += 1
+      until stream == streams
+      band += 1
+    until band == 32
+    slot += stride
+  until slot == slots
+  return pos, slots

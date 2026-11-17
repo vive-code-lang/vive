@@ -1,0 +1,89 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../scale/vlc.vive
+
+# A CCE sends either one common gain or gain deltas in its active bands.
+# Each changed gain and the input cursor are published at their original point.
+fn aac_coupling_gains(edit data:bytes, start:word, edit cap:word, edit table types:bytes, edit gains:mutbytes, num bands stride:word, edit width big:word, unit after sign_flag:word, edit scale:word) -> end_pos:word, range:word
+  let pos c i common gain cache field symbol signed_gain sign parity at book bad:word
+  pos = start
+  c = 0
+  bad = 0
+  element:
+  guard c < num else done
+  common = 1
+  gain = 0
+  cache = unit
+  first:
+  guard c == 0 -> begin, choose_common
+  choose_common:
+  guard after == 0 -> read_common, common_gain
+  read_common:
+  field = 1
+  drop(common)
+  invoke m4a_read(data, pos, cap, field, common) ?
+  common_gain:
+  guard common == 0 -> initial_cache, initial_delta
+  initial_delta:
+  invoke aac_scale_vlc(data, pos, cap, table, big, symbol) ?
+  gain = symbol -% 60
+  drop(symbol)
+  initial_cache:
+  sign = 0
+  drop(cache)
+  drop(bad)
+  invoke cce_gain(scale, gain, sign, cache, bad) ?
+  guard bad == 0 else done
+  begin:
+  i = 0
+  guard after == 0 -> band, after_store
+  after_store:
+  at = c *% stride
+  shl(at, at, 2)
+  invoke aac_dsp_store32(gains, at, big, cache) ?
+  goto next_element
+  band:
+  guard i < bands else next_element
+  invoke aac_band_load(types, i, width, big, book) ?
+  guard book == 0 -> next_band, active
+  active:
+  guard common == 0 -> band_delta, store
+  band_delta:
+  invoke aac_scale_vlc(data, pos, cap, table, big, symbol) ?
+  symbol = symbol -% 60
+  guard symbol == 0 -> unchanged, apply_delta
+  unchanged:
+  drop(symbol)
+  goto store
+  apply_delta:
+  gain = gain +% symbol
+  drop(symbol)
+  signed_gain = gain
+  sign = 1
+  guard sign_flag == 0 -> new_gain, signed_delta
+  signed_delta:
+  parity = gain & 1
+  shl(parity, parity, 1)
+  sign = 1 -% parity
+  sar(signed_gain, gain, 1, 32)
+  sext(signed_gain, signed_gain, 32)
+  new_gain:
+  drop(cache)
+  drop(bad)
+  invoke cce_gain(scale, signed_gain, sign, cache, bad) ?
+  guard bad == 0 else done
+  store:
+  at = c *% stride
+  at = at +% i
+  shl(at, at, 2)
+  invoke aac_dsp_store32(gains, at, big, cache) ?
+  next_band:
+  i = i +% 1
+  drop(book)
+  goto band
+  next_element:
+  c = c +% 1
+  goto element
+  done:
+  end_pos = pos
+  range = bad
+  return

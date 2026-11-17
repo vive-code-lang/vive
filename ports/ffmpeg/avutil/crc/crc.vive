@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/crc.c and x86/crc.h, Michael Niedermayer and contributors.
+import ../../../../core/std/native/crc32.vive
+
+places: word
+arithmetic wrapping
+
+private fn read_word table:bytes, index big -> value
+  at = index << 2
+  if big != 0 return table.u32be[at]
+  return table.u32le[at]
+
+private fn put_word table:mutbytes, index value big
+  at = index << 2
+  if big != 0
+    table.u32be[at] = value
+    return
+  table.u32le[at] = value
+
+private fn swap32 x -> y
+  a = ((x & 0xff00ff) << 8) | ((x >> 8) & 0xff00ff)
+  return ((a << 16) & 0xffffffff) | (a >> 16)
+
+private fn step x poly reflected -> value
+  c = x
+  repeat 8
+    if reflected != 0
+      c = (c >> 1) ^ (poly & (0 - (c & 1)))
+    else
+      c = ((c << 1) & 0xffffffff) ^ (poly & (0 - (c >> 31)))
+  return c
+
+private fn reverse_bits x width -> result
+  value = x
+  result = 0
+  repeat width
+    result = (result << 1) | (value & 1)
+    value >>= 1
+
+# Divide x^n by the monic polynomial x^32 + poly in GF(2). Both the
+# remainder used to fold a block and the quotient used for Barrett reduction
+# are part of FFmpeg's public caller-initialized table image on x86.
+private fn power n poly reflected -> residue quotient
+  residue, quotient = poly, 1
+  repeat n - 32
+    high = (residue >> 31) & 1
+    quotient = (quotient << 1) | high
+    residue = (residue << 1) ^ (poly & (0 - high))
+  residue &= 0xffffffff
+  if reflected != 0
+    r = reverse_bits(residue, 32)?
+    q = reverse_bits(quotient, 32)?
+    residue, quotient = r << 1, q << 1
+
+private fn folding_table table:mutbytes, reflected bits polynomial
+  poly = polynomial
+  if reflected != 0
+    rev = reverse_bits(poly, bits + 1)?
+    poly = rev >> 1
+  poly <<= 32 - bits
+  a, b, c, d, e, f = 576, 512, 192, 128, 64, 96
+  if reflected != 0
+    a, b, c, d, e, f = 480, 544, 96, 160, 96, 64
+  ra, qa = power(a, poly, reflected)?
+  rb, qb = power(b, poly, reflected)?
+  rc, qc = power(c, poly, reflected)?
+  rd, qd = power(d, poly, reflected)?
+  re, qe = power(e, poly, reflected)?
+  rf, qf = power(f, poly, reflected)?
+  quotient = qe
+  generator = 0x100000000 | poly
+  tag = 1
+  if reflected != 0
+    tag = 2
+    quotient = qf
+    generator = reverse_bits(generator, 33)?
+  table.u32le[0] = tag
+  table.u64le[4] = ra
+  table.u64le[12] = rb
+  table.u64le[20] = rc
+  table.u64le[28] = rd
+  table.u64le[36] = re
+  table.u64le[44] = rf
+  table.u64le[52] = quotient
+  table.u64le[60] = generator
+
+private table presets u32
+  # reflected, width, generator in public AVCRCId order
+  0 8 0x07
+  0 16 0x8005
+  0 16 0x1021
+  0 32 0x04c11db7
+  1 32 0xedb88320
+  1 16 0xa001
+  0 24 0x864cfb
+  0 8 0x1d
+end
+
+namespace crc
+
+fn init table:mutbytes, reflected bits poly machine small big
+  guard bits >= 8
+  guard bits <= 32
+  guard poly < (1 << bits)
+  size = table.len
+  if size != 1028
+    guard size == 4096
+  if machine == 2
+    folding_table(table, reflected, bits, poly)?
+    return
+  shifted = poly << (32 - bits)
+  for i in 0..256
+    if reflected != 0
+      entry = step(i, poly, 1)?
+      put_word(table, i, entry, big)?
+    else
+      value = step(i << 24, shifted, 0)?
+      entry = swap32(value)?
+      put_word(table, i, entry, big)?
+  put_word(table, 256, 1, big)?
+  if small != 0 return
+  if size == 1028 return
+  for i in 256..1024
+    previous = read_word(table, i - 256, big)?
+    octet = read_word(table, previous & 255, big)?
+    put_word(table, i, (previous >> 8) ^ octet, big)?
+
+fn init_builtin table:mutbytes, id machine small big
+  at = id * 3
+  reflected = presets[at]
+  bits = presets[at + 1]
+  poly = presets[at + 2]
+  init(table, reflected, bits, poly, machine, small, big)?
+
+# Return the storage class for this public AVCRCId. The host provides only
+# hardware capability and the address/lifetime of the selected static table.
+fn lookup id machine -> storage
+  if id >= 8 return 0
+  if machine == 2 return 2
+  if machine == 3
+    if id == 4 return 3
+  return 1
+
+private fn octet table:bytes, value byte big -> next
+  entry = read_word(table, (value ^ byte) & 255, big)?
+  return (value >> 8) ^ entry
+
+private fn folded table src:bytes, seed tag -> out
+  generator = table.u64le[60]
+  crc = seed
+  if tag == 2
+    poly = generator >> 1
+    for byte in src
+      crc = step(crc ^ byte, poly, 1)?
+    return crc
+  poly = generator & 0xffffffff
+  crc = swap32(seed)?
+  for byte in src
+    crc = step(crc ^ (byte << 24), poly, 0)?
+  return swap32(crc)?
+
+fn update table src:bytes, seed alignment big -> out
+  n = src.len
+  if n == 0 return seed
+  tag = read_word(table, 0, big)?
+  if tag == 5
+    crc = seed
+    invoke crc32_ieee_update src crc ?
+    return crc
+  if tag != 0 return folded(table, src, seed, tag)?
+  crc, at = seed, 0
+  if table.len == 4096
+    prefix = min((0 - alignment) & 3, n)
+    while at < prefix
+      crc = octet(table, crc, src[at], big)?
+      at += 1
+    while n - at >= 4
+      combined = crc ^ src.u32le[at]
+      a = read_word(table, 768 + (combined & 255), big)?
+      b = read_word(table, 512 + ((combined >> 8) & 255), big)?
+      c = read_word(table, 256 + ((combined >> 16) & 255), big)?
+      d = read_word(table, combined >> 24, big)?
+      crc = a ^ b ^ c ^ d
+      at += 4
+  while at < n
+    crc = octet(table, crc, src[at], big)?
+    at += 1
+  return crc

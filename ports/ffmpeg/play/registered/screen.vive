@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+
+# Each explicit dimension overrides its own default, independently of the other.
+places: word
+
+extern c default_title() = vive_ffplay_screen_default_title
+extern c title() = vive_ffplay_screen_title
+extern c resize width height = vive_ffplay_screen_size
+extern c position() = vive_ffplay_screen_position
+extern c fullscreen() = vive_ffplay_screen_full
+extern c enter_fullscreen() = vive_ffplay_screen_enter_full
+extern c show() = vive_ffplay_screen_show
+extern c publish state width height = vive_ffplay_screen_publish
+
+fn play_screen_open state width height default_width default_height has_title
+  select.eq w width 0 default_width width
+  select.eq h height 0 default_height height
+  if has_title == 0
+    default_title()?
+  title()?
+  resize(w, h)?
+  position()?
+  fullscreen() else visible
+  enter_fullscreen()?
+  visible:
+  show()?
+  publish(state, w, h)?
+
+extern c open_screen state = vive_ffplay_screen_open
+extern c clear() = vive_ffplay_screen_clear
+extern c has_audio state = vive_ffplay_screen_has_audio
+extern c video_mode state = vive_ffplay_screen_video_mode
+extern c has_video state = vive_ffplay_screen_has_video
+extern c audio state = vive_ffplay_screen_audio
+extern c image state = vive_ffplay_screen_image
+extern c present() = vive_ffplay_screen_present
+
+fn play_screen_display state width
+  if width == 0
+    open_screen(state)?
+  clear()?
+  has_audio(state) else picture
+  video_mode(state) -> picture, sound
+  sound:
+  audio(state)?
+  goto done
+  picture:
+  has_video(state) else done
+  image(state)?
+  done:
+  present()?

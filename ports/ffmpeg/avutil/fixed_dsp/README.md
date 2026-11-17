@@ -22,11 +22,13 @@ python3 ports/ffmpeg/avutil/fixed_dsp/check.py --source "$ffmpeg" --build "$stoc
 python3 ports/ffmpeg/avutil/fixed_dsp/check.py --source "$ffmpeg" --build "$stock_build" --local-exports
 ```
 
-On Apple M5 Max, each delivery matched 1,077 calls through the original
-allocator's function table, covering CPU dispatch, signed arithmetic,
-saturation, both window widths and overlapping buffers. A co-compiled FFmpeg
-binary also decoded the FATE 7.1 DTS-HD MA sample to the same 19,202,048
-PCM bytes as stock with default and bitexact flags.
+Each delivery matched 1,077 calls through the original allocator's function
+table on Apple M5 Max and Intel Xeon Platinum 8573C. The Xeon compiled the
+M5 Surface exports against an assembly-enabled stock build. The comparisons
+cover CPU dispatch, signed arithmetic, saturation, both window widths and
+overlapping buffers. On M5, a co-compiled FFmpeg binary also decoded the FATE
+7.1 DTS-HD MA sample to the same 19,202,048 PCM bytes as stock with default
+and bitexact flags.
 
 An FFmpeg build configured with `--enable-libvive-fixed-dsp` matched the
 pinned C implementation when encoding and decoding stereo AC-3 Fixed at

@@ -4,16 +4,14 @@ from pathlib import Path
 import subprocess
 import tempfile
 
+from upstream.api_client import build_test_client
 from . import silence_check, volume_check
 
 HERE = Path(__file__).resolve().parent
 
 
 def observations(build, source, target):
-    rules = ("$(out): $(source) $(FF_DEP_LIBS)\n"
-             "\t$(CC) $(CCFLAGS) $(LDFLAGS) $(LDEXEFLAGS) -o $@ $(source) $(FF_DEP_LIBS) $(FF_EXTRALIBS)\n")
-    subprocess.run(["make", "-s", "-C", build, "-f", "Makefile", "-f", "-",
-                    f"out={target}", f"source={source}", target], input=rules, text=True, check=True)
+    build_test_client(build, source, target)
     result = subprocess.run([target], check=True, capture_output=True)
     return result.stdout, silence_check.EVENT.findall(result.stderr)
 

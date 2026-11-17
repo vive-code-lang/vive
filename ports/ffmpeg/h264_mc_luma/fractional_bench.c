@@ -35,9 +35,12 @@ static void fill(uint8_t *buf, size_t count, unsigned depth, uint32_t seed)
     const unsigned unit = 1 + (depth > 8), mask = (1u << depth) - 1;
     for (size_t i = 0; i < count; i += unit) {
         unsigned v = random_word(&seed) & mask;
-        buf[i] = v;
-        if (unit == 2)
-            buf[i + 1] = v >> 8;
+        if (unit == 2) {
+            uint16_t sample = v;
+            memcpy(buf + i, &sample, sizeof(sample));
+        } else {
+            buf[i] = v;
+        }
     }
 }
 

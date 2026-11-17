@@ -6,15 +6,6 @@
 
 #include "vive_mpa_header_fields.h"
 
-static int vive_mpa_packet_header(MPADecodeContext *s, const uint8_t *packet, int size)
-{
-    ViveMpaFields info;
-    uint64_t bytes;
-    if (!vive_mpa_header(packet, size, (uint8_t *)&info, sizeof(info), &bytes))
-        return AVERROR_INVALIDDATA;
-    return vive_mpa_assign_header((MPADecodeHeader *)s, &info, bytes);
-}
-
 static int vive_mp3_side_bytes(const MPADecodeContext *s)
 {
     return s->lsf ? (s->nb_channels == 1 ? 9 : 17) : (s->nb_channels == 1 ? 17 : 32);

@@ -5,6 +5,7 @@ from pathlib import Path
 import random
 import struct
 import subprocess
+from typing import NamedTuple
 
 
 def samples(channels):
@@ -20,29 +21,39 @@ def samples(channels):
     return bytes(payload)
 
 
+class Encoding(NamedTuple):
+    codec: str
+    rate: int
+    channels: int
+    options: tuple[str, ...] = ()
+    sample_count: int = 24631
+
+
 CASES = (
-    ("flac", 48000, 2, ()),
-    ("flac", 48000, 1, ("-lpc_type", "cholesky", "-lpc_passes", "3")),
-    ("alac", 44100, 2, ("-compression_level", "2")),
-    ("alac", 44100, 2, ("-compression_level", "1", "-min_prediction_order", "1", "-max_prediction_order", "30")),
-    ("mlp", 48000, 2, ()),
-    ("truehd", 48000, 2, ()),
-    ("real_144", 8000, 1, ()),
-    ("comfortnoise", 8000, 1, ()),
-    ("aac", 48000, 2, ("-aac_tns", "1")),
+    Encoding("flac", 48000, 2, ()),
+    Encoding("flac", 48000, 1, ("-lpc_type", "cholesky", "-lpc_passes", "3")),
+    Encoding("alac", 44100, 2, ("-compression_level", "2")),
+    Encoding("alac", 44100, 2, ("-compression_level", "1", "-min_prediction_order", "1", "-max_prediction_order", "30")),
+    Encoding("mlp", 48000, 2, ()),
+    Encoding("truehd", 48000, 2, ()),
+    Encoding("real_144", 8000, 1, ()),
+    Encoding("comfortnoise", 8000, 1, ()),
+    Encoding("aac", 48000, 2, ("-aac_tns", "1")),
+    Encoding("alac", 44100, 2, ("-min_prediction_order", "4", "-max_prediction_order", "6"), 1),
 )
 
 
 def compare(stock, candidate):
     inputs = {channels: samples(channels) for channels in (1, 2)}
     results = []
-    for codec, rate, channels, options in CASES:
+    for codec, rate, channels, options, sample_count in CASES:
+        pcm = inputs[channels][:2 * channels * sample_count]
         arguments = ["-v", "error", "-fflags", "+bitexact", "-f", "s16le", "-ar", str(rate),
                      "-ac", str(channels), "-i", "pipe:0", "-map", "0:a:0",
                      "-c:a", codec, "-threads", "1", "-strict", "-2",
                      *options, "-flags", "+bitexact", "-f", "framecrc", "pipe:1"]
         def encode(program, muxer):
-            return subprocess.run([program, *arguments[:-2], muxer, "pipe:1"], input=inputs[channels],
+            return subprocess.run([program, *arguments[:-2], muxer, "pipe:1"], input=pcm,
                                   stdout=subprocess.PIPE, check=True).stdout
         expected = encode(stock, "framecrc")
         actual = encode(candidate, "framecrc")
@@ -52,7 +63,7 @@ def compare(stock, candidate):
         payload = encode(stock, "data")
         if not payload or encode(candidate, "data") != payload:
             raise ValueError((codec, options, "encoded payload mismatch"))
-        results.append({"codec": codec, "options": list(options), "packets": len(records),
+        results.append({"codec": codec, "options": list(options), "samples": sample_count, "packets": len(records),
                         "encoded_bytes": len(payload)})
     return results
 

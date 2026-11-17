@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../scale/vlc.vive
+
+# The first USAC band uses the element's global gain. Every subsequent band
+# shares AAC's scalefactor VLC and its physical bitcursor.
+fn aac_usac_offsets(edit data:bytes, start:word, edit cap:word, edit table:bytes, edit sfo:mutbytes, count:word, edit big:word, global_gain:word) -> end_pos:word, invalid:word, invalid_gain:word
+  let pos i gain symbol at value bad:word
+  pos = start
+  i = 0
+  gain = global_gain
+  bad = 0
+  next:
+  guard i < count else done
+  guard i == 0 -> save, differential
+  differential:
+  invoke aac_scale_vlc(data, pos, cap, table, big, symbol) ?
+  symbol = symbol -% 60
+  gain = gain +% symbol
+  drop(symbol)
+  save:
+  guard gain < 256 else range
+  shl(at, i, 2)
+  value = gain -% 100
+  value = value & 0xffffffff
+  invoke aac_dsp_store32(sfo, at, big, value) ?
+  i = i +% 1
+  goto next
+  range:
+  bad = 1
+  done:
+  end_pos = pos
+  invalid = bad
+  invalid_gain = gain
+  return

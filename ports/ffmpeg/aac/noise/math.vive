@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# The registered object keeps this platform's sqrtf and cbrtf implementations.
+private foreign trusted nounwind proc noise_libm c ff_vive_aac_noise_root in op:word raw:word result?:word ok = result err =
+
+fn noise_root(edit op raw:word) -> result:word
+  invoke noise_libm(op, raw, result) ?
+  return

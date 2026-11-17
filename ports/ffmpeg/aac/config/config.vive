@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../config_bits.vive
+
+# Search only while the logical bit window has more than 15 bits left.
+# Return precisely the cursor at which native AAC resumes, even if the
+# 11-bit PS marker was read and did not match.
+private fn m4a_sync(edit data:bytes, edit pos:word, limit:word, edit cap:word, base_rate:word, edit ext index rate sbr ps written:word)
+  let peek width mark left next_ext next_index next_rate next_sbr next_ps:word
+  scan:
+  guard pos < limit else done
+  left = limit -% pos
+  guard 15 < left else done
+  peek = pos
+  width = 11
+  invoke m4a_read(data, peek, cap, width, mark) ?
+  guard mark == 0x2b7 -> object, next
+  next:
+  pos = pos +% 1
+  drop(peek)
+  drop(width)
+  drop(mark)
+  drop(left)
+  goto scan
+  object:
+  pos = peek
+  invoke m4a_object(data, pos, cap, next_ext) ?
+  ext = next_ext
+  guard ext == 5 -> presence, ps_marker
+  presence:
+  width = 1
+  invoke m4a_read(data, pos, cap, width, next_sbr) ?
+  sbr = next_sbr
+  guard sbr == 1 -> frequency, ps_marker
+  frequency:
+  invoke m4a_rate(data, pos, cap, next_index, next_rate) ?
+  index = next_index
+  rate = next_rate
+  written = written +% 64
+  select.eq(sbr, rate, base_rate, 0xffffffff, 1)
+  ps_marker:
+  guard pos < limit else done
+  left = limit -% pos
+  guard 11 < left else done
+  width = 11
+  drop(mark)
+  invoke m4a_read(data, pos, cap, width, mark) ?
+  guard mark == 0x548 else done
+  width = 1
+  invoke m4a_read(data, pos, cap, width, next_ps) ?
+  ps = next_ps
+  done:
+  return
+
+# Output fields use the MPEG4AudioConfig declaration order. 'written' records
+# which fields FFmpeg changes, including on an early return. The caller can
+# preserve the other fields without reading their original contents.
+fn m4a_config(edit data:bytes, channel_table:bytes, start:word, edit limit cap:word, sync:word, fields:mutbytes) -> cursor:word, specific:word, reason:word, written:word
+  let pos saved why mask object index rate chan channels sbr ps ext ext_index ext_rate ext_chan width found als_rate als_channels updated table_size:word
+  pos = start
+  saved = start
+  why = 0
+  # The first four fields survive an invalid channel code.
+  mask = 0x00f
+  channels = 0
+  sbr = 0xffffffff
+  ps = 0xffffffff
+  ext = 0
+  ext_index = 0
+  ext_rate = 0
+  ext_chan = 0
+  invoke m4a_object(data, pos, cap, object) ?
+  invoke m4a_rate(data, pos, cap, index, rate) ?
+  width = 4
+  invoke m4a_read(data, pos, cap, width, chan) ?
+  table_size = channel_table.len
+  guard chan < table_size -> admitted, bad_channels
+  bad_channels:
+  why = 2
+  goto done
+  admitted:
+  drop(channels)
+  channels = channel_table[chan]
+  # Base fields, SBR/PS defaults, extension object/rate and channel count.
+  mask = 0x6bf
+  invoke m4a_sbr(data, pos, cap, object, found) ?
+  guard found == 0 -> specific_start, explicit_sbr
+  explicit_sbr:
+  select.eq(ps, object, 29, 1, ps)
+  ext = 5
+  sbr = 1
+  drop(ext_index)
+  drop(ext_rate)
+  invoke m4a_rate(data, pos, cap, ext_index, ext_rate) ?
+  mask = mask +% 64
+  drop(object)
+  invoke m4a_object(data, pos, cap, object) ?
+  guard object == 22 -> ext_channels, specific_start
+  ext_channels:
+  drop(ext_chan)
+  invoke m4a_read(data, pos, cap, width, ext_chan) ?
+  mask = mask +% 256
+  specific_start:
+  saved = pos
+  guard object == 36 -> als, check_sync
+  als:
+  drop(saved)
+  drop(why)
+  invoke m4a_als(data, pos, limit, cap, saved, why, als_rate, als_channels, updated) ?
+  guard updated == 0 -> als_status, als_sample_rate
+  als_sample_rate:
+  rate = als_rate
+  guard updated == 2 -> als_layout, als_status
+  als_layout:
+  chan = 0
+  channels = als_channels
+  als_status:
+  guard why == 0 else done
+  check_sync:
+  guard ext == 5 -> profile, sync_enabled
+  sync_enabled:
+  guard sync == 0 -> profile, scan
+  scan:
+  invoke m4a_sync(data, pos, limit, cap, rate, ext, ext_index, ext_rate, sbr, ps, mask) ?
+  profile:
+  guard sbr == 0 -> no_ps, implicit_ps
+  implicit_ps:
+  guard ps == 0xffffffff -> implicit_type, channel_limit
+  implicit_type:
+  guard object == 2 else no_ps
+  channel_limit:
+  guard channels < 2 -> done, no_ps
+  no_ps:
+  ps = 0
+  done:
+  fields.u32le[0] = object
+  fields.u32le[4] = index
+  fields.u32le[8] = rate
+  fields.u32le[12] = chan
+  fields.u32le[16] = sbr
+  fields.u32le[20] = ext
+  fields.u32le[24] = ext_index
+  fields.u32le[28] = ext_rate
+  fields.u32le[32] = ext_chan
+  fields.u32le[36] = channels
+  fields.u32le[40] = ps
+  cursor = pos
+  specific = saved -% start
+  reason = why
+  written = mask
+  return

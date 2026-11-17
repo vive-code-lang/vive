@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import packet.vive
+import abi.vive
+places: word
+arithmetic wrapping
+
+extern c pa_list_state list -> head tail = ff_vive_pa_list_state
+extern c pa_head list entry = ff_vive_pa_head
+extern c pa_tail list entry = ff_vive_pa_tail
+extern c pa_entry_new -> entry = ff_vive_pa_entry_new
+extern c pa_entry_parts entry -> next packet = ff_vive_pa_entry_parts
+extern c pa_link entry next = ff_vive_pa_link
+extern c pa_call_copy callback dst src -> status = ff_vive_pa_call_copy
+
+fn packet_list_put list pkt cb flags -> status
+  entry = pa_entry_new()?
+  if entry == 0
+    status = pa_error(0)?
+    return
+  pa_link(entry, 0)?
+  next, dst = pa_entry_parts(entry)?
+  if cb != 0
+    ignored = packet_defaults(dst, 0)?
+    code = pa_call_copy(cb, dst, pkt)?
+    if code >= 0x8000000000000000
+      ignored = packet_unref(dst)?
+      goto refused
+  else
+    code = packet_own(pkt, 0)?
+    if code != 0
+      goto refused
+    ignored = packet_move(dst, pkt)?
+  head, tail = pa_list_state(list)?
+  if head == 0
+    pa_head(list, entry)?
+  else
+    if (flags & 1) != 0
+      pa_link(entry, head)?
+      pa_head(list, entry)?
+      return 0
+    pa_link(tail, entry)?
+  pa_tail(list, entry)?
+  return 0
+  refused:
+  pa_dispose(entry)?
+  return code
+
+# Unlink before calling any user-owned buffer destructor. A destructor can
+# drain or append to the same packet list synchronously.
+private fn pop_entry list -> entry packet
+  head, tail = pa_list_state(list)?
+  if head == 0 return 0, 0
+  next, pkt = pa_entry_parts(head)?
+  pa_head(list, next)?
+  if next == 0
+    pa_tail(list, 0)?
+  return head, pkt
+
+fn packet_list_get list dst -> status
+  head, pkt = pop_entry(list)?
+  if head == 0
+    status = pa_error(4)?
+    return
+  pa_transfer(dst, pkt)?
+  pa_dispose(head)?
+  return 0
+
+fn packet_list_free list -> result
+  again:
+  head, pkt = pop_entry(list)?
+  if head == 0 return 0
+  ignored = packet_unref(pkt)?
+  pa_dispose(head)?
+  goto again
+
+fn packet_fifo_transfer dst src flags -> status
+  if (flags & 1) != 0
+    status = packet_ref(dst, src)?
+    return
+  status = packet_move(dst, src)?

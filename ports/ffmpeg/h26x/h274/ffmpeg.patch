@@ -1,0 +1,67 @@
+--- a/configure
++++ b/configure
+@@ -296,4 +296,5 @@
+   --enable-libvidstab      enable video stabilization using vid.stab [no]
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
++  --enable-libvive-h274    use Surface for H.274 film-grain synthesis [no]
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
+   --enable-libvorbis       enable Vorbis en/decoding via libvorbis,
+@@ -2070,4 +2071,5 @@
+     libopenjpeg
+     libopenmpt
++    libvive_h274
+     libopenvino
+     libopus
+@@ -7391,4 +7393,6 @@
+ enabled libvmaf           && require_pkg_config libvmaf "libvmaf >= 2.0.0" libvmaf.h vmaf_init
+ enabled libvmaf           && check_pkg_config libvmaf_cuda "libvmaf >= 2.0.0" libvmaf_cuda.h vmaf_cuda_state_init
++enabled libvive_h274 && { require libvive_h274 vive_h274.h vive_h274_supported -lvive_h274;
++    avcodec_extralibs="$avcodec_extralibs libvive_h274_extralibs"; }
+ enabled libvo_amrwbenc    && { check_pkg_config libvo_amrwbenc vo-amrwbenc vo-amrwbenc/enc_if.h E_IF_init ||
+                                require libvo_amrwbenc vo-amrwbenc/enc_if.h E_IF_init -lvo-amrwbenc; }
+--- a/libavcodec/h274.c
++++ b/libavcodec/h274.c
+@@ -45,5 +45,7 @@
+ } H274FilmGrainDatabase;
+ 
++#if !CONFIG_LIBVIVE_H274
+ static H274FilmGrainDatabase film_grain_db;
++#endif
+ 
+ static const int8_t Gaussian_LUT[2048+4];
+@@ -51,4 +53,7 @@
+ static const int8_t R64T[64][64];
+ 
++#if CONFIG_LIBVIVE_H274
++#include <h274_adapter.h>
++#else
+ static void prng_shift(uint32_t *state)
+ {
+@@ -315,4 +320,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ // These tables are all taken from the SMPTE RDD 5-2006 specification
+--- a/libavcodec/h274.h
++++ b/libavcodec/h274.h
+@@ -29,4 +29,5 @@
+ #define AVCODEC_H274_H
+ 
++#include "config.h"
+ #include "libavutil/film_grain_params.h"
+ 
+@@ -37,8 +38,12 @@
+  * @param pix_fmt  pixel format of the frames to be supplied
+  */
++#if CONFIG_LIBVIVE_H274
++int ff_h274_film_grain_params_supported(int model_id, enum AVPixelFormat pix_fmt);
++#else
+ static inline int ff_h274_film_grain_params_supported(int model_id, enum AVPixelFormat pix_fmt)
+ {
+     return model_id == 0 && pix_fmt == AV_PIX_FMT_YUV420P;
+ }
++#endif
+ 
+ // Synthesizes film grain on top of `in` and stores the result to `out`. `out`

@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import apply.vive
+
+# The caller publishes only a completed span. Competing NaNs retain the
+# selected native vector routine's NaN payload and floating exception flags.
+fn aac_cce_span(edit dst:mutbytes, edit src:bytes, gain:word, edit big:word, fused independent:word)
+  let i n x y exponent raw:word, a b mul term sum:f32
+  exponent = gain & 0x7f800000
+  guard exponent == 0x7f800000 -> exceptional, begin
+  begin:
+  fp.from_bits(mul, gain) ?
+  i = 0
+  n = dst.len
+  loop:
+  guard i < n else done
+  invoke aac_dsp_load32(dst, i, big, x) ?
+  invoke aac_dsp_load32(src, i, big, y) ?
+  exponent = x & 0x7f800000
+  guard exponent == 0x7f800000 -> exceptional, source
+  source:
+  exponent = y & 0x7f800000
+  guard exponent == 0x7f800000 -> exceptional, arithmetic
+  arithmetic:
+  fp.from_bits(a, x) ?
+  fp.from_bits(b, y) ?
+  guard fused == 0 -> split, contracted
+  split:
+  fp.mul(term, mul, b)
+  fp.add(sum, a, term)
+  goto write
+  contracted:
+  fp.fma(sum, mul, b, a)
+  write:
+  fp.bits(raw, sum)
+  invoke aac_dsp_store32(dst, i, big, raw) ?
+  i = i +% 4
+  drop(x)
+  drop(y)
+  goto loop
+  done:
+  return
+  exceptional:
+  fail

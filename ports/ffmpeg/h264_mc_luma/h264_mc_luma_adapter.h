@@ -1,4 +1,7 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
+#include "config.h"
+#include "libavutil/avassert.h"
+#include "libavutil/common.h"
 #include "h264_mc_luma.h"
 
 /* FFmpeg supplies a valid allocation for each active rectangle. Prediction
@@ -18,9 +21,9 @@ static void vive_qpel(uint8_t *dst, const uint8_t *src, ptrdiff_t stride,
     const size_t out_size = FFMAX(0, bottom) - FFMIN(0, bottom) + side * unit;
     uint64_t pixels;
     av_assert0(vive_h264_qpel_predict(ref, ref_size, prediction, sizeof(prediction),
-                                      sums, sizeof(sums), stride, depth, side, x, y, &pixels));
+                                      sums, sizeof(sums), stride, depth, side, x, y, HAVE_BIGENDIAN, &pixels));
     av_assert0(vive_h264_qpel_write(prediction, sizeof(prediction), out, out_size,
-                                    stride, depth, side, avg, &pixels));
+                                    stride, depth, side, avg, HAVE_BIGENDIAN, &pixels));
 }
 
 /* Qpel callbacks carry no context. Bind the table's depth, role, width and
@@ -36,13 +39,18 @@ static void vive_qpel(uint8_t *dst, const uint8_t *src, ptrdiff_t stride,
 static void vive_qpel_ ## D ## _ ## W ## _ ## A ## _ ## P( \
     uint8_t *dst, const uint8_t *src, ptrdiff_t stride) \
 { vive_qpel(dst, src, stride, D, W, P, A); }
+#define QPEL_ENTRY(D,W,A,P) vive_qpel_ ## D ## _ ## W ## _ ## A ## _ ## P,
+
+#ifdef VIVE_SNOW_QPEL2
+QPEL_PHASES(QPEL_DECLARE,8,2,0)
+static const qpel_mc_func vive_snow_qpel2[16] = {QPEL_PHASES(QPEL_ENTRY,8,2,0)};
+#else
 QPEL_DEPTH(QPEL_DECLARE,8)
 QPEL_DEPTH(QPEL_DECLARE,9)
 QPEL_DEPTH(QPEL_DECLARE,10)
 QPEL_DEPTH(QPEL_DECLARE,12)
 QPEL_DEPTH(QPEL_DECLARE,14)
 
-#define QPEL_ENTRY(D,W,A,P) vive_qpel_ ## D ## _ ## W ## _ ## A ## _ ## P,
 #define QPEL_TABLE(D,A) { { QPEL_PHASES(QPEL_ENTRY,D,16,A) }, \
                           { QPEL_PHASES(QPEL_ENTRY,D,8,A) }, { QPEL_PHASES(QPEL_ENTRY,D,4,A) } }
 static void vive_qpel_init(H264QpelContext *c, int depth)
@@ -51,11 +59,13 @@ static void vive_qpel_init(H264QpelContext *c, int depth)
     static const H264QpelContext tables = { QPEL_TABLE(D,0), QPEL_TABLE(D,1) }; \
     *c = tables; break; }
     switch (depth) {
+    default:
     QPEL_INSTALL(8) QPEL_INSTALL(9) QPEL_INSTALL(10) QPEL_INSTALL(12) QPEL_INSTALL(14)
     }
 #undef QPEL_INSTALL
 }
 #undef QPEL_TABLE
+#endif
 #undef QPEL_ENTRY
 #undef QPEL_DECLARE
 #undef QPEL_DEPTH

@@ -1,0 +1,228 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/byte_copy.vive
+import ../../../../core/std/signed_divmod.vive
+import ../../../../core/std/signed_arithmetic.vive
+import column.vive
+
+places: word
+private ambient window_weight f64.native_expr x0 * (bits(0x3ff0000000000000) - x1 * x1)
+
+extern c clock_state view -> pending callback = vive_ffplay_vis_clock_state
+extern c elapsed view -> now callback rate = vive_ffplay_vis_elapsed
+extern c sample_index view -> index = vive_ffplay_vis_index
+extern c write_index cursor index = vive_ffplay_vis_write_index
+extern c remember view index = vive_ffplay_vis_remember
+extern c color r g b a = vive_ffplay_bg_color
+extern c rectangle x y w h = vive_ffplay_bg_fill
+
+extern c texture view = vive_ffplay_vis_texture
+extern c settings view -> bits x = vive_ffplay_vis_settings
+extern c set_x view x = vive_ffplay_vis_set_x
+extern c drop_transform view = vive_ffplay_vis_drop_transform
+extern c drop_input view = vive_ffplay_vis_drop_input
+extern c drop_output view = vive_ffplay_vis_drop_output
+extern c set_bits view bits = vive_ffplay_vis_set_bits
+extern c allocate_input view bins width = vive_ffplay_vis_allocate_input
+extern c allocate_output view bins width = vive_ffplay_vis_allocate_output
+extern c init_transform view samples = vive_ffplay_vis_init_transform
+extern c has_buffers view = vive_ffplay_vis_has_buffers
+extern c show_waves view = vive_ffplay_vis_show_waves
+extern c window_into view channel start channels frequencies big = vive_ffplay_vis_window_into
+extern c transform view channel frequencies = vive_ffplay_vis_transform
+extern c column_planes view frequencies channels right = vive_ffplay_vis_column_planes
+
+private fn read_sample ring:bytes, index big -> sample
+  at = index *% 2
+  if big == 0 return ring.u16le[at]
+  return ring.u16be[at]
+
+# FFplay searches back at most 1,000 interleaved samples for a steep zero
+# crossing. A tie keeps the most recent candidate.
+private fn wave_origin ring:bytes, start channels big -> selected
+  slots = ring.len / 2
+  index = start % slots
+  best_index = start
+  score = distance = 0
+  while distance < 1000
+    a = read_sample(ring, index, big)?
+    b = read_sample(ring, (index +% 4 *% channels) % slots, big)?
+    c = read_sample(ring, (index +% 5 *% channels) % slots, big)?
+    d = read_sample(ring, (index +% 9 *% channels) % slots, big)?
+    # Signed int16 values shifted into unsigned order keep the exact difference.
+    candidate = (a ^ 0x8000) +% 65536 -% (d ^ 0x8000)
+    if candidate > score
+      if ((b ^ c) & 0x8000) != 0
+        score = candidate
+        best_index = index
+    distance +%= channels
+    index = (index +% slots -% channels) % slots
+  selected = best_index
+
+private fn display_origin view, ring:bytes, used channels waves big -> selected
+  pending, stamp = clock_state(view)?
+  delay, _ = signed_divmod(pending, channels *% 2)?
+  if stamp != 0
+    now, reference, rate = elapsed(view)?
+    micros = now -% reference
+    played, _ = signed_divmod(micros *% rate, 1000000)?
+    delay -%= played
+  narrow = word_sign_extend(delay +% used *% 2, 32)?
+  delay = narrow
+  if (delay ^ 0x8000000000000000) < (used ^ 0x8000000000000000)
+    delay = used
+  head = sample_index(view)?
+  delta = (head -% delay *% channels) & 0xffffffff
+  slots = ring.len / 2
+  start = delta % slots
+  if delta >= 0x80000000
+    magnitude = (0 -% delta) & 0xffffffff
+    # FFplay stores slots for an exact negative multiple. Sample reads
+    # still wrap onto the ring.
+    start = slots -% (magnitude % slots)
+  if waves != 0
+    aligned = wave_origin(ring, start, channels, big)?
+    start = aligned
+  remember(view, start)?
+  selected = start
+
+private fn waves ring:bytes, start xleft ytop width height channels big
+  slots = ring.len / 2
+  lane, _ = signed_divmod(height, channels)?
+  product = word_sign_extend(lane *% 9, 32)?
+  amplitude, _ = signed_divmod(product, 20)?
+  half, _ = signed_divmod(lane, 2)?
+  color(255, 255, 255, 255)?
+  ch = 0
+  while ch < channels
+    index = (start +% ch) % slots
+    center = ytop +% ch *% lane +% half
+    x = 0
+    while (x ^ 0x8000000000000000) < (width ^ 0x8000000000000000)
+      sample = read_sample(ring, index, big)?
+      signed = word_sign_extend(sample, 16)?
+      scaled = signed *% amplitude
+      let level
+      sar level scaled 15 32
+      size = level
+      y = center
+      if (level & 0x80000000) != 0
+        size = (0 -% level) & 0xffffffff
+        y -%= size
+      rectangle(xleft +% x, y, 1, size)?
+      x +%= 1
+      index = (index +% channels) % slots
+    ch +%= 1
+  color(0, 0, 255, 255)?
+  ch = 1
+  while ch < channels
+    rectangle(xleft, ytop +% ch *% lane, width, 1)?
+    ch +%= 1
+
+private fn weighted_sample sample distance, reciprocal:f64 -> bits
+  let value x w result:f64, narrowed:f32
+  ambient_f64_from_i32 sample value ?
+  ambient_f64_from_i32 distance x ?
+  ambient_f64_mul x reciprocal w ?
+  invoke window_weight value w result ?
+  ambient_f32_from_f64 result narrowed ?
+  bits = narrowed.bits
+
+# FFmpeg's forward AVTX consumes one plane of windowed binary32 samples.
+fn play_visualizer_window ring:bytes edit dst:mutbytes, start channels frequencies big
+  slots = ring.len / 2
+  count = frequencies *% 2
+  let bins one reciprocal:f64
+  ambient_f64_from_i32 frequencies bins ?
+  fp.from_bits one 0x3ff0000000000000
+  ambient_f64_div one bins reciprocal ?
+  index = start % slots
+  x = 0
+  while x < count
+    raw = read_sample(ring, index, big)?
+    sample = word_sign_extend(raw, 16)?
+    bits = weighted_sample(sample, x -% frequencies, reciprocal)?
+    at = x *% 4
+    if big == 0
+      dst.u32le[at] = bits
+    else
+      dst.u32be[at] = bits
+    index = (index +% channels) % slots
+    x +%= 1
+
+# AVTX stores the Nyquist coefficient after the final display bin. FFplay
+# moves its real word into the imaginary part of DC before the next channel.
+fn play_visualizer_nyquist edit bins:mutbytes, frequencies
+  at = frequencies *% 8
+  bits = bins.u32le[at]
+  bins.u32le[4] = bits
+  bins.u32le[at] = 0
+
+private fn release_plan view
+  drop_transform(view)?
+  drop_input(view)?
+  drop_output(view)?
+
+private fn spectrum view start width channels bits frequencies big
+  texture(view)?
+  old, x = settings(view)?
+  if (x ^ 0x8000000000000000) >= (width ^ 0x8000000000000000)
+    set_x(view, 0)?
+  active = min(channels, 2)
+  if bits != old
+    release_plan(view)?
+    set_bits(view, bits)?
+    allocate_input(view, frequencies, 4)?
+    allocate_output(view, frequencies +% 1, 2)?
+    count = frequencies *% 2
+    init_transform(view, count) else failed
+  has_buffers(view) else failed
+  channel = 0
+  while channel < active
+    window_into(view, channel, start +% channel, channels, frequencies, big)?
+    transform(view, channel, frequencies)?
+    channel +%= 1
+  right = 0
+  if active == 2
+    right = frequencies
+  column_planes(view, frequencies, active, right)?
+  play_spectrum_render(view, 1)?
+  return
+  failed:
+  release_plan(view)?
+  show_waves(view)?
+  play_spectrum_render(view, 0)?
+
+fn play_visualizer view, ring:bytes, width height xleft ytop channels wave_mode paused last big
+  bits = frequencies = 1
+  while (frequencies ^ 0x8000000000000000) < (height ^ 0x8000000000000000)
+    frequencies *%= 2
+    bits +%= 1
+  start = last
+  if paused == 0
+    used = width
+    if wave_mode == 0
+      used = frequencies *% 2
+    picked = display_origin(view, ring, used, channels, wave_mode, big)?
+    start = picked
+  if wave_mode != 0
+    waves(ring, start, xleft, ytop, width, height, channels, big)?
+    return
+  spectrum(view, start, width, channels, bits, frequencies, big)?
+
+# The audio decoder appends whole native int16 samples to the playback ring.
+fn play_visualizer_store src:bytes edit ring:mutbytes, cursor index
+  size = src.len & 0xfffffffffffffffe
+  capacity = ring.len
+  at = index *% 2
+  taken = 0
+  while taken < size
+    count = min(size -% taken, capacity -% at)
+    invoke byte_copy_into(src[taken,count], ring[at,count]) ?
+    taken +%= count
+    at +%= count
+    if at == capacity
+      at = 0
+    write_index(cursor, at / 2)?

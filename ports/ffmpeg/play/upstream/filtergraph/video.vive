@@ -1,0 +1,181 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c, Copyright (c) 2003 Fabrice Bellard.
+import graph.vive
+import ../../../../../core/std/ambient_f64.vive
+
+places: word
+arithmetic wrapping
+extern c parameters_new() -> handle = ffplay_filter_parameters_new
+extern c parameters_free handle = ffplay_filter_parameters_free
+extern c format_counts() -> renderer map = ffplay_filter_format_counts
+extern c renderer_format i -> texture = ffplay_filter_renderer_format
+extern c map_format i -> texture codec = ffplay_filter_map_format
+extern c add_format job i codec = ffplay_filter_add_format
+extern c scale_option previous -> entry = ffplay_filter_scale_option
+extern c noescape match_key entry, text:bytes -> flag = ffplay_filter_match_key
+extern c append_option job entry = ffplay_filter_append_option
+extern c noescape append_named job entry, text:bytes = ffplay_filter_append_named
+extern c options_length job -> size = ffplay_filter_options_length
+extern c terminate_options job at = ffplay_filter_terminate_options
+extern c store_options job = ffplay_filter_store_options
+extern c graph_filter job sink -> filter = ffplay_filter_alloc
+extern c input_parameters job parameters filter -> status = ffplay_filter_input_parameters
+extern c initialize filter -> status = ffplay_filter_init
+extern c sink_formats job filter count -> status = ffplay_filter_formats
+extern c vulkan_enabled() -> flag = ffplay_filter_vulkan
+extern c sink_colors filter -> status = ffplay_filter_colors
+extern c sink_alpha filter -> status = ffplay_filter_alpha
+extern c autorotate_enabled() -> flag = ffplay_filter_auto
+extern c frame_matrix job -> matrix = ffplay_filter_frame_matrix
+extern c stream_matrix job -> matrix = ffplay_filter_stream_matrix
+extern c matrix_value matrix index -> value = ffplay_filter_matrix_value
+extern c matrix_rotation matrix -> angle = ffplay_filter_rotation
+extern c create_transform job kind arg theta -> status filter = ffplay_filter_create_transform
+extern c publish job source sink = ffplay_filter_publish
+
+namespace ffplay_vfilters
+
+private fn lookup wanted map -> matched result
+  for i in 0..map
+    texture, codec = map_format(i)?
+    if texture == wanted return 1, codec
+  return 0, 0
+
+private fn formats job -> count
+  renderer, map = format_counts()?
+  found = 0
+  for i in 0..renderer
+    wanted = renderer_format(i)?
+    matched, codec = lookup(wanted, map)?
+    if matched != 0
+      add_format(job, found, codec)?
+      found += 1
+  return found
+
+private fn options job
+  previous = 0
+  read:
+  entry = scale_option(previous)?
+  if entry != 0
+    rename = match_key(entry, "sws_flags")?
+    if rename != 0
+      append_named(job, entry, "flags")?
+    else
+      append_option(job, entry)?
+    previous = entry
+    goto read
+  size = options_length(job)?
+  if size != 0
+    terminate_options(job, size - 1)?
+  store_options(job)?
+
+# get_rotation supplies binary64 degrees. Apply FFplay's strict one-degree
+# intervals to choose transforms, retaining its angle for an arbitrary rotate.
+fn rotation bits -> turn
+  let angle right straight left delta:f64
+  fp.from_bits angle bits
+  fp.from_bits right 0x4056800000000000
+  fp.from_bits straight 0x4066800000000000
+  fp.from_bits left 0x4070e00000000000
+  delta = ambient_f64_sub(angle, right)?
+  distance = delta.bits
+  if (distance & 0x7fffffffffffffff) < 0x3ff0000000000000 return 1
+  delta = ambient_f64_sub(angle, straight)?
+  distance = delta.bits
+  if (distance & 0x7fffffffffffffff) < 0x3ff0000000000000 return 2
+  delta = ambient_f64_sub(angle, left)?
+  distance = delta.bits
+  if (distance & 0x7fffffffffffffff) < 0x3ff0000000000000 return 3
+  magnitude = bits & 0x7fffffffffffffff
+  if magnitude > 0x3ff0000000000000 && magnitude <= 0x7ff0000000000000 return 4
+  return 0
+
+private fn insert_filter job previous kind arg theta -> status head
+  created, next = create_transform(job, kind, arg, theta)?
+  if created >> 63 return created, previous
+  linked = ffplay_filter_connect(next, previous)?
+  if linked >> 63 return linked, previous
+  return linked, next
+
+private fn transform job sink -> code head
+  matrix = frame_matrix(job)?
+  if matrix == 0
+    matrix = stream_matrix(job)?
+  theta = matrix_rotation(matrix)?
+  turn = rotation(theta)?
+  last = sink
+  if turn == 1 || turn == 3
+    m3 = matrix_value(matrix, 3)?
+    if turn == 1
+      arg = if m3 != 0 && !(m3 >> 63) then 1 else 0
+    else
+      arg = if m3 >> 63 then 3 else 2
+    rc, final = insert_filter(job, last, 0, arg, theta)?
+    return rc, final
+  if turn == 4
+    rc, final = insert_filter(job, last, 3, 0, theta)?
+    return rc, final
+  if turn == 2
+    m0 = matrix_value(matrix, 0)?
+    if m0 >> 63
+      rc, last = insert_filter(job, last, 1, 0, theta)?
+      if rc >> 63 return rc, last
+  if matrix != 0
+    m4 = matrix_value(matrix, 4)?
+    if m4 >> 63
+      rc, final = insert_filter(job, last, 2, 0, theta)?
+      return rc, final
+  return 0, last
+
+private fn connect job graph text par nomem -> result
+  count = formats(job)?
+  options(job)?
+  input = graph_filter(job, 0)?
+  rc = nomem
+  if input == 0
+    goto free
+  rc = input_parameters(job, par, input)?
+  if rc >> 63
+    goto free
+  rc = initialize(input)?
+  if rc >> 63
+    goto free
+  output = graph_filter(job, 1)?
+  if output == 0
+    rc = nomem
+    goto free
+  rc = sink_formats(job, output, count)?
+  if rc >> 63
+    goto free
+  vk = vulkan_enabled()?
+  if vk == 0
+    rc = sink_colors(output)?
+    if rc >> 63
+      goto free
+  rc = sink_alpha(output)?
+  if rc >> 63
+    goto free
+  rc = initialize(output)?
+  if rc >> 63
+    goto free
+  last = output
+  auto = autorotate_enabled()?
+  if auto != 0
+    rc, last = transform(job, last)?
+    if rc >> 63
+      goto free
+  rc = ffplay_filtergraph(graph, text, input, last, nomem)?
+  if !(rc >> 63)
+    publish(job, input, output)?
+  free:
+  return rc
+
+fn configure job graph text nomem -> result
+  par = parameters_new()?
+  if par == 0 return nomem
+  connect job graph text par nomem status else refused
+  parameters_free(par)?
+  return status
+  refused:
+  parameters_free(par)?
+  fail

@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import predict.vive
+
+# Leave nonfinite arithmetic to the original instruction's NaN payload choice.
+private fn ltp_result(x:f32) -> out:word
+  let raw exponent:word
+  fp.bits(raw, x)
+  exponent = raw & 0x7f800000
+  guard exponent == 0x7f800000 -> refused, finite
+  finite:
+  out = raw
+  return
+  refused:
+  fail
+
+fn ltp_product(x y fraction:word) -> out:word
+  let a b value:f32
+  fp.from_bits(a, x) ?
+  fp.from_bits(b, y) ?
+  fp.mul(value, a, b)
+  invoke ltp_result(value, out) ?
+  return
+
+fn ltp_sum(x y:word) -> out:word
+  let a b value:f32
+  fp.from_bits(a, x) ?
+  fp.from_bits(b, y) ?
+  fp.add(value, a, b)
+  invoke ltp_result(value, out) ?
+  return

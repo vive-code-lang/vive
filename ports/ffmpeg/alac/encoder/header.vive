@@ -1,0 +1,54 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/bit_writer.vive
+import ../../../../core/std/byte_ranges.vive
+
+places: word
+places dst:mutbytes
+arithmetic wrapping
+
+fn alac_packet_capacity count channels depth -> bytes
+  select.lt prefix count 4096 55 23
+  return (count * channels * depth + prefix + 10) >> 3
+
+fn alac_encode_profile wide requested_depth requested_level channels -> depth level warn capacity
+  select.eq depth wide 0 16 24
+  warn = 0
+  if wide
+    select.eq warn requested_depth 24 0 1
+  level = min(requested_level, 2)
+  if requested_level >> 63
+    select.eq level requested_level 0xffffffffffffffff 2 0
+  capacity = alac_packet_capacity(4096, channels, depth)?
+
+fn alac_encode_cookie edit dst, channels depth level capacity rate
+  byte_fill(edit dst, 0, 36, 0)?
+  dst.u32be[0] = 36
+  dst.u32be[4] = 0x616c6163
+  dst.u32be[12] = 4096
+  dst[17] = depth
+  dst[21] = channels
+  dst.u32be[24] = capacity
+  dst.u32be[28] = (rate * channels * depth) & 0xffffffff
+  dst.u32be[32] = rate
+  if level
+    write dst[18] u8(40, 10, 14)
+
+fn alac_element_header edit dst pos, tag instance samples extra plain -> next
+  select.lt short samples 4096 1 0
+  value = (tag << 4 | instance) << 13 | short
+  value = (value << 2 | (extra >> 3)) << 1 | plain
+  bits_write(edit dst, edit pos, 23, value)?
+  if short
+    bits_write(edit dst, edit pos, 32, samples)?
+  return pos
+
+fn alac_end_packet edit dst pos -> used
+  bits_write(edit dst, edit pos, 3, 7)?
+  pad = (0 - pos) & 7
+  bits_write(edit dst, edit pos, pad, 0)?
+  return pos >> 3
+
+fn alac_stereo_header edit dst pos, shift weight -> next
+  value = shift << 8 | weight
+  bits_write(edit dst, edit pos, 16, value)?
+  return pos

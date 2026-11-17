@@ -1,0 +1,199 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+import ../../../../../core/std/ambient_f64.vive
+import ../../../../../core/std/native/float_to_int.vive
+import ../../../avutil/time/time.vive
+
+places: word
+arithmetic wrapping
+
+extern c request_state state -> pending flags = ffplay_event_seek_request_state
+extern c publish state pos rel flags = ffplay_event_seek_publish
+extern c wake_reader state = ffplay_event_seek_wake
+extern c byte_mode() -> enabled = ffplay_event_seek_byte_mode
+extern c interval() -> bits = ffplay_event_seek_interval
+extern c tracks state -> video audio = ffplay_event_seek_tracks
+extern c queue_position state audio -> pos = ffplay_event_seek_queue_position
+extern c file_position state -> pos = ffplay_event_seek_tell
+extern c bit_rate state -> rate = ffplay_event_seek_bit_rate
+extern c clock_bits state -> bits = ffplay_event_seek_clock
+extern c previous_position state -> pos = ffplay_event_seek_previous
+extern c stream_start state -> start = ffplay_event_seek_start
+extern c chapter_count state -> count = ffplay_event_seek_chapter_count
+extern c chapter state index -> start num den = ffplay_event_seek_chapter
+extern c report_chapter index = ffplay_event_seek_report_chapter
+extern c geometry state -> width duration = ffplay_event_seek_geometry
+extern c file_size state -> size = ffplay_event_seek_size
+extern c report_pointer percent hh mm ss th tm ts = ffplay_event_seek_report_pointer
+private ambient greater f64.gt
+
+fn play_event_seek state pos rel bybytes
+  pending, flags = request_state(state)?
+  if pending != 0 return
+  flags &= 0xfffffffd
+  if bybytes != 0
+    flags |= 2
+  publish(state, pos, rel, flags)?
+  wake_reader(state)?
+
+# Read queues in playback order. Looking up a queue position acquires its lock.
+private fn byte_position state -> pos
+  video, audio = tracks(state)?
+  if video >> 63 == 0
+    at = queue_position(state, 0)?
+    if at >> 63 == 0 return at
+  if audio >> 63 == 0
+    at = queue_position(state, 1)?
+    if at >> 63 == 0 return at
+  pos = file_position(state)?
+
+private fn seconds micros -> result:f64
+  let us scale:f64
+  us = ambient_f64_from_i64(micros)?
+  fp.from_bits scale 0x412e848000000000
+  result = ambient_f64_div(us, scale)?
+
+private fn micros value:f64 -> result
+  let scale product:f64
+  fp.from_bits scale 0x412e848000000000
+  product = ambient_f64_mul(value, scale)?
+  result = native_f64_trunc_i64(product)?
+
+private fn relative_time state:word delta:f64
+  let clock lower:f64, below
+  bits = clock_bits(state)?
+  if (bits & 0x7fffffffffffffff) > 0x7ff0000000000000
+    prev = previous_position(state)?
+    clock = seconds(prev)?
+  else
+    fp.from_bits clock bits
+  clock = ambient_f64_add(clock, delta)?
+  start = stream_start(state)?
+  if start != 0x8000000000000000
+    lower = seconds(start)?
+    invoke greater lower clock below ?
+    if below != 0
+      clock = lower
+  pos = micros(clock)?
+  rel = micros(delta)?
+  play_event_seek(state, pos, rel, 0)?
+
+private fn relative_bytes state:word delta:f64
+  let scale eight r clock distance:f64
+  at = byte_position(state)?
+  rate = bit_rate(state)?
+  if rate != 0
+    r = ambient_f64_from_i64(rate)?
+    fp.from_bits eight 0x4020000000000000
+    scale = ambient_f64_div(r, eight)?
+  else
+    fp.from_bits scale 0x4105f90000000000
+  distance = ambient_f64_mul(delta, scale)?
+  clock = ambient_f64_from_i64(at)?
+  clock = ambient_f64_add(clock, distance)?
+  pos = native_f64_trunc_i64(clock)?
+  rel = native_f64_trunc_i64(distance)?
+  play_event_seek(state, pos, rel, 1)?
+
+private fn chapter_seek state direction count
+  let clock:f64
+  bits = clock_bits(state)?
+  fp.from_bits clock bits
+  at = micros(clock)?
+  index = 0
+  while index < count
+    start, num, den = chapter(state, index)?
+    cmp = av_compare_ts(at, 1, 1000000, start, num, den)?
+    if cmp >> 63
+      index -= 1
+      goto move_chapter
+    index += 1
+  move_chapter:
+  if direction == 4
+    index += 1
+  else
+    index -= 1
+  if index >> 63
+    index = 0
+  if index >= count return
+  start, num, den = chapter(state, index)?
+  report_chapter(index)?
+  pos = av_rescale_q_rnd(start, num, den, 1, 1000000, 5)?
+  play_event_seek(state, pos, 0, 0)?
+
+# Directions are left, right, up, down, page up and page down.
+fn play_event_relative state direction
+  let delta:f64
+  if direction >= 4
+    count = chapter_count(state)?
+    if count > 1
+      chapter_seek(state, direction, count)?
+      return
+    fp.from_bits delta 0x4082c00000000000
+  else if direction >= 2
+    fp.from_bits delta 0x404e000000000000
+  else
+    let single:f32
+    bits = interval()?
+    if (bits & 0x7fffffff) == 0
+      fp.from_bits delta 0x4024000000000000
+    else
+      fp.from_bits single bits ?
+      delta = ambient_f64_from_f32(single)?
+  if direction == 0 || direction == 3 || direction == 5
+    negative = delta.bits ^ 0x8000000000000000
+    fp.from_bits delta negative
+  enabled = byte_mode()?
+  if enabled != 0
+    relative_bytes(state, delta)?
+  else
+    relative_time(state, delta)?
+
+private fn hms raw -> hh mm ss
+  sext value raw 32
+  positive = value
+  if value >> 63
+    positive = 0 - value
+  hours = positive / 3600
+  left = positive % 3600
+  minutes = left / 60
+  seconds = left % 60
+  if value >> 63
+    hours = 0 - hours
+    minutes = 0 - minutes
+    seconds = 0 - seconds
+  return hours, minutes, seconds
+
+fn play_event_pointer state x
+  let mouse pixels span fraction value:f64
+  width, duration = geometry(state)?
+  mouse = ambient_f64_from_i32(x)?
+  pixels = ambient_f64_from_i32(width)?
+  enabled = byte_mode()?
+  if enabled != 0 || duration == 0 || duration >> 63
+    size = file_size(state)?
+    span = ambient_f64_from_u64(size)?
+    value = ambient_f64_mul(span, mouse)?
+    value = ambient_f64_div(value, pixels)?
+    pos = native_f64_trunc_i64(value)?
+    play_event_seek(state, pos, 0, 1)?
+    return
+  fraction = ambient_f64_div(mouse, pixels)?
+  whole = duration / 1000000
+  sext total whole 32
+  span = ambient_f64_from_i32(total)?
+  value = ambient_f64_mul(fraction, span)?
+  now = native_f64_trunc_i32(value)?
+  hh, mm, ss = hms(now)?
+  th, tm, ts = hms(total)?
+  fp.from_bits value 0x4059000000000000
+  value = ambient_f64_mul(fraction, value)?
+  percent = value.bits
+  report_pointer(percent, hh, mm, ss, th, tm, ts)?
+  span = ambient_f64_from_i64(duration)?
+  value = ambient_f64_mul(fraction, span)?
+  pos = native_f64_trunc_i64(value)?
+  start = stream_start(state)?
+  if start != 0x8000000000000000
+    pos += start
+  play_event_seek(state, pos, 0, 0)?

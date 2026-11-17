@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../config_bits.vive
+import ../dsp_words.vive
+
+# CCE target descriptors precede the native individual-channel stream. The
+# first point bit does not suppress the later bit read, including at the cap.
+fn aac_cce_header(edit data:bytes, start:word, edit cap:word, edit types ids selectors:mutbytes, edit width big:word) -> end_pos:word, point:word, count:word, gain_count:word, signed_gain:word, scale:word
+  let pos first num entries i typ tag select gains at last sign factor:word
+  pos = start
+  invoke m4a_read(data, pos, cap, 1, first) ?
+  invoke m4a_read(data, pos, cap, 3, num) ?
+  entries = num +% 1
+  i = 0
+  gains = 0
+  targets:
+  guard i < entries else timing
+  invoke m4a_read(data, pos, cap, 1, typ) ?
+  invoke aac_band_store(types, i, width, big, typ) ?
+  invoke m4a_read(data, pos, cap, 4, tag) ?
+  shl(at, i, 2)
+  invoke aac_dsp_store32(ids, at, big, tag) ?
+  guard typ == 0 -> single, pair
+  single:
+  select = 2
+  goto store
+  pair:
+  invoke m4a_read(data, pos, cap, 2, select) ?
+  guard select == 3 -> separate, store
+  separate:
+  gains = gains +% 1
+  store:
+  invoke aac_dsp_store32(selectors, at, big, select) ?
+  gains = gains +% 1
+  i = i +% 1
+  drop(typ)
+  drop(tag)
+  drop(select)
+  goto targets
+  timing:
+  invoke m4a_read(data, pos, cap, 1, last) ?
+  invoke m4a_read(data, pos, cap, 1, sign) ?
+  invoke m4a_read(data, pos, cap, 2, factor) ?
+  guard first == 0 -> dependent, independent
+  dependent:
+  point = last
+  goto finish
+  independent:
+  point = 3
+  finish:
+  end_pos = pos
+  count = num
+  gain_count = gains
+  signed_gain = sign
+  scale = factor
+  return

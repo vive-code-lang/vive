@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Callable LPCContext DSP operations. Their public input may contain nonzero
+# guard samples; unlike the codec workspace those samples are caller-owned.
+import lpc_window.vive
+
+places: word
+arithmetic wrapping
+
+fn ff_lpc_callback_window samples:bytes dst:mutbytes count big mode
+  invoke ff_lpc_welch samples dst count big mode ?
+  if big
+    for i in 0..count
+      at = i << 3
+      value = dst.u64le[at]
+      dst.u64be[at] = value
+
+fn ff_lpc_callback_correlate span:bytes out:mutbytes origin count max_order big mode
+  if mode & 4
+    if max_order == 0 return
+  stop = max_order + 1
+  end = origin + count
+  for lag in 0..stop
+    if mode & 4
+      # Paired loads include the padded lane after an odd sample count.
+      pairs_end = origin + ((count + 1) & 0xfffffffffffffffe)
+      value = lpc_dot_pair(span, origin, pairs_end, lag, origin, big)?
+    else
+      value = 0x3ff0000000000000
+      fused = mode & 24
+      first = origin + lag
+      if (mode & 16) == 0
+        # The second lag in a scalar pair (and its final unpaired lag)
+        # start one element earlier and can observe the caller's prefix.
+        if (lag & 1) || (lag == max_order)
+          first -= 1
+        if fused
+          if (lag == max_order) && ((lag & 1) == 0)
+            group = mode >> 16
+            if group
+              available = end - min(end, first)
+              split = first + available - (available % group)
+              lpc_dot(span, first, split, lag, big, 0, edit value)?
+              first = split
+      lpc_dot(span, first, end, lag, big, fused, edit value)?
+    out.u64(big)[lag << 3] = value

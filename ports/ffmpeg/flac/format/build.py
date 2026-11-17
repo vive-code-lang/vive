@@ -9,7 +9,7 @@ import sys
 HERE = Path(__file__).resolve().parent
 PORT = HERE.parents[1]
 sys.path.insert(0, str(PORT))
-from avutil.backptr.build import recipe
+from upstream.native_probe import recipe
 from avutil.local_exports import archive_exports
 
 MUX = tuple("flac_format_mux_" + name for name in ("init", "header", "packet", "trailer", "close"))

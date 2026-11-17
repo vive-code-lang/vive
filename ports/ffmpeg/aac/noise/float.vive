@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import apply.vive
+import seed.vive
+import dot.vive
+import math.vive
+
+fn noise_sample(state:word) -> sample:word
+  let sign mag:word, value:f32
+  shr(sign, state, 31)
+  guard sign == 0 -> positive, negative
+  positive:
+  fp.of_word(value, state)
+  goto done
+  negative:
+  mag = 0 -% state
+  mag = mag & 0xffffffff
+  fp.of_word(value, mag)
+  fp.neg(value, value)
+  done:
+  fp.bits(sample, value)
+  return
+
+fn pulse_nonzero(raw:word) -> value:word
+  value = raw & 0x7fffffff
+  return
+
+fn pulse_value(current scale amp:word) -> value:word
+  let magnitude op bits root cube exponent sign:word, ico x sf den term result:f32
+  magnitude = current & 0x7fffffff
+  exponent = current & 0x7f800000
+  guard exponent == 0x7f800000 -> native, valid
+  valid:
+  exponent = scale & 0x7f800000
+  guard exponent == 0x7f800000 -> native, number
+  number:
+  fp.from_bits(sf, scale) ?
+  fp.of_word(ico, amp)
+  guard amp == 0 -> initial, negate
+  negate:
+  fp.neg(ico, ico)
+  initial:
+  guard magnitude == 0 -> inverse, previous
+  previous:
+  fp.from_bits(x, current) ?
+  fp.div(x, x, sf)
+  fp.bits(bits, x)
+  exponent = bits & 0x7f800000
+  guard exponent == 0x7f800000 -> native, normalized
+  normalized:
+  magnitude = bits & 0x7fffffff
+  guard magnitude == 0 -> native, roots
+  roots:
+  op = 0
+  invoke noise_root(op, magnitude, root) ?
+  drop(magnitude)
+  invoke noise_root(op, root, magnitude) ?
+  fp.from_bits(den, magnitude) ?
+  fp.div(term, x, den)
+  shr(sign, bits, 31)
+  guard sign == 0 -> check_positive, sum
+  check_positive:
+  guard bits == 0 -> sum, reverse
+  reverse:
+  fp.neg(ico, ico)
+  sum:
+  fp.add(ico, term, ico)
+  inverse:
+  fp.bits(bits, ico)
+  magnitude = bits & 0x7fffffff
+  op = 1
+  invoke noise_root(op, magnitude, cube) ?
+  fp.from_bits(den, cube) ?
+  fp.mul(result, den, ico)
+  fp.mul(result, result, sf)
+  fp.bits(bits, result)
+  exponent = bits & 0x7f800000
+  guard exponent == 0x7f800000 -> native, finite
+  finite:
+  value = bits
+  return
+  native:
+  fail
+
+fn aac_noise_float(edit out:mutbytes, edit seed:word, gain:word, edit big profile:word) -> next_seed:word, power:word, energy:word
+  let state dot root op n at bits:word, scale den sample product:f32
+  invoke aac_noise_generate(out, seed, big, state) ?
+  invoke aac_noise_dot(out, big, profile, dot) ?
+  op = 0
+  invoke noise_root(op, dot, root) ?
+  fp.from_bits(scale, gain) ?
+  fp.from_bits(den, root) ?
+  fp.div(scale, scale, den)
+  n = out.len
+  at = 0
+  next:
+  guard at < n else done
+  invoke aac_dsp_load32(out, at, big, bits) ?
+  fp.from_bits(sample, bits) ?
+  fp.mul(product, sample, scale)
+  fp.bits(bits, product)
+  invoke aac_dsp_store32(out, at, big, bits) ?
+  at = at +% 4
+  drop(bits)
+  goto next
+  done:
+  next_seed = state
+  power = dot
+  energy = root
+  return

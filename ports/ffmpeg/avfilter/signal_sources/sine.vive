@@ -6,7 +6,7 @@ places: word
 places lut phase dst:mutbytes
 arithmetic wrapping
 
-extern c remainder bits divisor -> result = vss_fmod
+private ambient remainder f64.native_expr fmod(x0, x1)
 
 # Positive binary64 to integer, either truncating or rounding exact halves up.
 # Phase increments and their fractional numerators both fit in 32 bits.
@@ -21,17 +21,18 @@ private fn phase_word bits nearest -> value
   value = significand >> shift
 
 private fn configure_phase phase offset frequency rate
-  let hz sample_rate scale steps whole fractional denominator:f64, num den
+  let input hz one tail sample_rate scale steps whole fractional denominator:f64, num den
+  fp.from_bits input frequency
   fp.of_word sample_rate rate
-  rate_bits = sample_rate.bits
-  reduced = remainder(frequency, rate_bits)?
-  tail = remainder(reduced, 0x3ff0000000000000)?
+  fp.from_bits one 0x3ff0000000000000
+  invoke remainder input sample_rate hz ?
+  invoke remainder hz one tail ?
   limit = 2147483647 / rate
-  av_d2q tail limit num den ?
+  fraction_bits = tail.bits
+  av_d2q fraction_bits limit num den ?
   if den > limit
     den = limit
   den *= rate
-  fp.from_bits hz reduced
   fp.from_bits scale 0x41f0000000000000
   steps = hz * scale
   steps /= sample_rate

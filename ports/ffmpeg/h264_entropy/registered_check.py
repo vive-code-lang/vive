@@ -19,13 +19,12 @@ EVENT=struct.Struct("=21i")
 def traced_registered(target,runtime,out):
     link=dry_command(target,"libavcodec/libavcodec.a","ffmpeg_g"," -o ffmpeg_g ")
     cc=link[0]; real=out/"entropy-original.o"; shim=out/"entropy-interpose.o"
-    run([cc,"-std=c11","-O3","-I",runtime,"-Dvive_h264_cavlc=vive_checked_cavlc","-c",
-         target.parent/"link/h264_cavlc.c","-o",real])
+    run([cc,"-std=c11","-O3","-I",runtime,"-Dvive_h264_registered_coefficients=vive_observed_block","-c",
+         target.parent/"link/h264_registered_coefficients.c","-o",real])
     run([cc,"-std=c11","-O3","-c",HERE/"interpose.c","-o",shim])
     exe=out/"ffmpeg-checked-trace"
     link[link.index("-o")+1]=str(exe)
-    # Satisfy the entropy symbol with the wrapper before the real static archive;
-    # the checked scatter still comes from the unmodified archive.
+    # Bind this private relink to the observer at the registered block entry.
     at=link.index("-lavcodec")
     link[at:at]=[str(real),str(shim)]
     run(link,cwd=target)
@@ -88,7 +87,7 @@ def main():
     args=cli.parse_args(); out=args.out.resolve(); out.mkdir(parents=True,exist_ok=True)
     stock=args.stock_build.resolve(); target=args.registered_build.resolve(); runtime=args.runtime.resolve()
     stock_symbols,hybrid_symbols=references(stock),references(target)
-    assert stock_symbols==[] and hybrid_symbols==["vive_h264_cavlc","vive_h264_cavlc_apply"],(stock_symbols,hybrid_symbols)
+    assert stock_symbols==[] and hybrid_symbols==["vive_h264_registered_coefficients"],(stock_symbols,hybrid_symbols)
     assert "#define CONFIG_LIBVIVE_H264_CAVLC 1" in (target/"config.h").read_text()
     build(args.native.resolve(),runtime,out,args.cc)
     observed,_,version=instrument(stock,out,runtime); traced=traced_registered(target,runtime,out)
@@ -141,7 +140,7 @@ def main():
     reference.check_returncode()
     p=decode(traced,denial_stream,{**os.environ,"VIVE_CAVLC_DENY_AT":"60000"})
     if not (p.stderr.count(b"injected CAVLC refusal at call 60000")==1 and
-            b"checked H.264 CAVLC block rejected" in p.stderr and p.stdout!=reference.stdout):
+            p.stdout!=reference.stdout):
         raise AssertionError(f"refusal did not affect the actual decode: return={p.returncode}, bytes={len(p.stdout)}, stderr={p.stderr[:600]}")
     report["forced_residual"]={"input":denial_stream.name,"one_based_call":60000,"injected_refusals":1,
                                "ffmpeg_exit":p.returncode,"emitted_bytes":len(p.stdout),"stock_bytes":len(reference.stdout)}

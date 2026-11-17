@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c read_config job -> status = ff_vive_hvcc_context_read
+extern c sequence_slots job -> count = ff_vive_hvcc_context_slots
+extern c sequence job i -> present = ff_vive_hvcc_context_sequence
+extern c stream job i = ff_vive_hvcc_context_stream
+extern c views job i -> status = ff_vive_hvcc_context_views
+extern c stream_sei job -> status = ff_vive_hvcc_context_sei
+
+# Only the first configuration exports dimensions and views from the first
+# SPS. Reloads still refresh metadata from SEI.
+fn hevc_apply_configuration job first -> status
+  ret = read_config(job)?
+  guard ret < 0x80000000 else failed
+  if first != 0
+    i = 0
+    count = sequence_slots(job)?
+    while i < count
+      present = sequence(job, i)?
+      if present != 0
+        stream job i ?
+        ret = views(job, i)?
+        guard ret < 0x80000000 else failed
+        goto metadata
+      i +%= 1
+  metadata:
+  ret = stream_sei(job)?
+  guard ret < 0x80000000 else failed
+  return 0
+  failed:
+  return ret
