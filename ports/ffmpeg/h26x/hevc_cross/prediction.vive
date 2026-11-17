@@ -4,38 +4,59 @@ import ../../../../core/std/byte_io.vive
 places: word
 arithmetic wrapping
 
-extern c magnitude_bit job index bin -> bit = ff_vive_hevc_cross_magnitude
-extern c sign_bit job index -> bit = ff_vive_hevc_cross_sign
+extern c context_offsets -> magnitude sign = ff_vive_hevc_cross_contexts
+extern c context_bit job slot -> bit = ff_vive_hevc_cross_bit
+extern c commit_scale job scale = ff_vive_hevc_cross_scale
 
-# Chroma components have independent CABAC contexts. The sign is coded only
-# when the unary magnitude is nonzero; magnitude four has no terminator.
-fn hevc_cross_begin job index permitted coded inter chroma_mode -> active scale
-  if permitted == 0 || coded == 0 || (inter == 0 && chroma_mode != 4)
-    return 0, 0
+# A disabled cross prediction leaves the preceding transform's scale in
+# storage. The magnitude has no terminating zero after its fourth one.
+fn hevc_cross_begin job plane permitted coded prediction inter_tag chroma_mode -> active
+  if permitted == 0 || coded == 0 || (prediction != inter_tag && chroma_mode != 4)
+    return 0
+  magnitude, sign = context_offsets()?
+  component = plane - 1
+  base = magnitude + 4*component
   length = 0
   while length < 4
-    bit = magnitude_bit(job, index, length)?
-    guard bit != 0 else sign
+    bit = context_bit(job,base+length)?
+    guard bit != 0 else signed_scale
     length += 1
-  sign:
-  if length == 0
-    return 1, 0
-  negative = sign_bit(job, index)?
-  factor = 1 << (length - 1)
-  if negative != 0
-    factor = 0 - factor
-  return 1, factor
+  signed_scale:
+  factor = 0
+  if length != 0
+    negative = context_bit(job,sign+component)?
+    factor = 1 << (length-1)
+    if negative != 0
+      factor = 0-factor
+  commit_scale(job,factor)?
+  return 1
+
+# The coefficient rectangle is square. Frame strides are signed byte strides;
+# the view and index passed to the DSP are in native plane coordinates.
+fn hevc_coefficient_layout log_size x y stride hs vs pixel_shift -> cells offset worker
+  side = 1 << log_size
+  return side*side, (y>>vs)*stride + ((x>>hs)<<pixel_shift), log_size-2
 
 # The coded chroma block receives the prediction additively. An uncoded
 # chroma block receives the same prediction as its complete residual.
-fn hevc_cross_apply luma:bytes edit chroma:mutbytes scale add big
+fn hevc_cross_samples luma:bytes edit chroma:mutbytes scale add big same
+  end = if same != 0 then chroma.len else luma.len
   at = 0
-  while at < luma.len
-    y = read_i16_order(luma, at, big)?
-    product = y * scale
+  while at < end
+    if same != 0
+      y = read_i16_order(chroma,at,big)?
+    else
+      y = read_i16_order(luma,at,big)?
+    product = y*scale
     sar delta product 3 64
     if add != 0
-      c = read_i16_order(chroma, at, big)?
+      c = read_i16_order(chroma,at,big)?
       delta += c
     chroma.u16(big)[at] = delta & 65535
     at += 2
+
+fn hevc_cross_apply edit luma:mutbytes edit chroma:mutbytes scale add big component
+  if component == 0
+    hevc_cross_samples(chroma,edit luma,scale,add,big,1)?
+  else
+    hevc_cross_samples(luma,edit chroma,scale,add,big,0)?
