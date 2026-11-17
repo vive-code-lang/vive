@@ -7,7 +7,7 @@ places: word
 # requantizes its signed Huffman integers into the fixed hybrid filterbank.
 fn mp3_fixed_granule(quant row factors:bytes, rate, edit exps:mutbytes, small shifts mantissas:bytes, edit work hybrid:mutbytes, big) -> written
   read row[2] u16le(pairs, gain)
-  sext(gain, gain, 16)
+  sext gain gain 16
   block = row[8]
   mixed = row[9]
   g0 = row[13]

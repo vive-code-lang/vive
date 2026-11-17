@@ -47,7 +47,7 @@ fn page_need(src) -> need size
   head = count +% 27
   if head > n
     return head, 0
-  lace_table(src[27,count], body, _)?
+  lace_table src[27,count] body _?
   total = head +% body
   need = total
   if total > n
@@ -92,7 +92,7 @@ fn page_step(src, strict scanned) -> skip need size serial seq flags gp segments
   if extent == 0
     examined, skip, need = scanned, 0, required
     goto empty
-  page_info(.., seq, flags, gp, segments, last, size) else corrupt
+  page_info .. seq flags gp segments last size else corrupt
   examined, skip, need = 0, 0, size
   body = segments +% 27
   return
@@ -110,7 +110,7 @@ fn piece(src, idx pos last gp) -> next bytes complete stamp
   cap = src.len
   guard pos <= cap
   room = cap -% pos
-  lace_span(src[27,n], idx, i, count, done)?
+  lace_span src[27,n] idx i count done?
   reported = 0xffffffffffffffff
   guard done != 0, i == last else output
   reported = gp
@@ -155,7 +155,7 @@ fn mux_page(src, edit dst:mutbytes, pos serial seq bos eos granule) -> next comp
   if left >= 65025
     count, tail, payload, g, done = 255, 255, 65025, 0xffffffffffffffff, 0
     goto flags
-  divmod(count, tail, left, 255) ?
+  divmod count tail left 255 ?
   count += 1
   payload, g, done = left, granule, 1
   flags:

@@ -29,25 +29,25 @@ fn wv_block_extent(declared remaining) -> size valid
   valid = 0
 
 private fn release_frame(take item:WavPackFrame)
-  unpack(item, h)
-  unref(..) ?
+  unpack item h
+  unref .. ?
 
 private fn publish_frame(take item:WavPackFrame)
-  unpack(item, h)
-  got(..) else failed
+  unpack item h
+  got .. else failed
   return
   failed:
-  unref(..) either
+  unref .. either
   fail
 
 # DSD frame workers must release the new progress epoch even when an error
 # follows its allocation. PCM packets and already-completed epochs skip it.
 private fn failed_progress(h)
-  state(.., flags) ?
+  state .. flags ?
   if flags & 8
     if flags & 1
-      wait_previous(..) ?
-    signal_current(..) ?
+      wait_previous .. ?
+    signal_current .. ?
 
 namespace wv
 
@@ -59,22 +59,22 @@ fn receive(job, packet:bytes, declared invalid external) -> result
   return invalid
   header:
   samples = packet.u32le[20]
-  invoke begin(job, samples) ?
+  invoke begin job samples ?
   guard samples in 1..150001 else bad_samples
   dsd = (packet.u32le[24]) >> 31
-  invoke modulation(job, dsd) ?
+  invoke modulation job dsd ?
   owner = job
-  pack(frame, owner)
+  pack frame owner
   block = pos = 0
   blocks:
   left = total -% pos
   guard 32 < left else finish
   offset = pos +% 4
-  bytes.read(field, packet, offset, u32le) else aborted
-  block_extent(field, left, extent, valid) else aborted
+  bytes.read field packet offset u32le else aborted
+  block_extent field left extent valid else aborted
   offset = pos +% 20
   guard valid == 1 else bad_size
-  decode_block(job, .., rc) else aborted
+  decode_block job .. rc else aborted
   guard rc < 0x8000000000000000 else block_failed
   pos = offset +% extent
   drop rc, extent, valid
@@ -82,37 +82,37 @@ fn receive(job, packet:bytes, declared invalid external) -> result
   goto blocks
   bad_size:
   left -%= 20
-  diagnostic(job, 1, block, extent, left) else aborted
+  diagnostic job 1 block extent left else aborted
   goto invalid_packet
   finish:
-  state(job, ..) else aborted
+  state job .. else aborted
   guard coded == channels else missing
   guard pending & 4 != 0 else publish
   if pending & 1
-    wait_previous(job) else aborted
-  translate(job, channels, 0, 4, 1) else aborted
+    wait_previous job else aborted
+  translate job channels 0 4 1 else aborted
   guard pending & 2 != 0 else publish
-  signal_current(job) else aborted
+  signal_current job else aborted
   publish:
-  publish_frame(frame) else external_result
+  publish_frame frame else external_result
   return total
   missing:
-  diagnostic(job, 2, 0, 0, 0) else aborted
+  diagnostic job 2 0 0 0 else aborted
   invalid_packet:
   status = invalid
   goto cancel
   block_failed:
   status = rc
   cancel:
-  failed_progress(job) else aborted
-  release_frame(frame) else external_result
+  failed_progress job else aborted
+  release_frame frame else external_result
   return status
   aborted:
-  release_frame(frame) -> external_result, external_result
+  release_frame frame -> external_result, external_result
   external_result:
   return external
   bad_samples:
-  invoke diagnostic(job, 0, 0, samples, 0) ?
+  invoke diagnostic job 0 0 samples 0 ?
   result = invalid
 
 # Each channel is planar. The block can contain one or two coded planes, and

@@ -29,11 +29,11 @@ places src:bytes
 arithmetic wrapping
 
 fn form(src) -> kind left
-  bytes.read(magic, src, AiffForm.id) ?
+  bytes.read magic src AiffForm.id ?
   guard magic == 0x464f524d
-  bytes.read(size, src, AiffForm.size) ?
+  bytes.read size src AiffForm.size ?
   guard 4 <= size
-  bytes.read(tag, src, AiffForm.kind) ?
+  bytes.read tag src AiffForm.kind ?
   if tag == 0x41494646
     kind = 0
     goto done
@@ -146,18 +146,18 @@ fn sound(src, size) -> skip length
 
 # PTS/DTS and duration come from immutable PCM byte positions, in 1/rate.
 fn extent(bytes align frames) -> duration
-  divmod(count, tail, bytes, align) ?
+  divmod count tail bytes align ?
   guard tail == 0, count == frames
   duration = count
 
 fn packet(extent offset align) -> bytes pts duration
   guard offset < extent
-  divmod(sample, tail, offset, align) ?
+  divmod sample tail offset align ?
   guard tail == 0
   left = extent - offset
-  divmod(count, tail, left, align) ?
+  divmod count tail left align ?
   guard tail == 0
-  divmod(max, tail, 4096, align) ?
+  divmod max tail 4096 align ?
   guard 0 < max
   if count > max
     count = max

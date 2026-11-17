@@ -33,7 +33,7 @@ fn wav_pcm_bytes(size block channels) -> out
   mask = header -% 1
   static for field in [block, size]
     guard (field & mask) == 0
-  divmod(blocks, rest, size, block) ?
+  divmod blocks rest size block ?
   if rest != 0
     blocks +%= 1
   packed = size -% blocks *% header
@@ -46,7 +46,7 @@ fn wav_pcm_bytes(size block channels) -> out
 # unsigned clipping to [0,65535]. The three shifts round independently.
 private fn nibble(edit predictor index, code)
   step = index
-  invoke ima_step(step) ?
+  invoke ima_step step ?
   delta = step >> 3
   flag = code & 1
   static for (offset, width) in [(2, 1), (1, 2)]
@@ -76,11 +76,11 @@ private fn nibble(edit predictor index, code)
 
 private fn channel(src, edit dst, channel channels n offset stride)
   header = channel <<% 2
-  read_le16(src, header, predictor)?
+  read_le16 src header predictor?
   index_at = header +% 2
-  bytes.load(index, src, index_at) ?
+  bytes.load index src index_at ?
   write_at = offset
-  invoke write_le16(dst, write_at, predictor) ?
+  invoke write_le16 dst write_at predictor ?
   predictor ^= 0x8000
   period = channels <<% 2
   skip = period -% 4
@@ -89,16 +89,16 @@ private fn channel(src, edit dst, channel channels n offset stride)
   while pos < n
     group_end = pos +% 4
     repeat
-      bytes.load(octet, src, pos) ?
+      bytes.load octet src pos ?
       code = octet & 15
-      nibble(..) ?
+      nibble .. ?
       pcm = predictor ^ 0x8000
-      invoke write_le16(dst, write_at, pcm) ?
+      invoke write_le16 dst write_at pcm ?
       write_at +%= stride
       code = octet >> 4
-      nibble(..) ?
+      nibble .. ?
       pcm = predictor ^ 0x8000
-      invoke write_le16(dst, write_at, pcm) ?
+      invoke write_le16 dst write_at pcm ?
       write_at +%= stride
       pos +%= 1
     until pos >= group_end
@@ -116,7 +116,7 @@ private fn block_layout(src, channels) -> size data
   guard (packed & header -% 1) == 0
   at = 2
   repeat
-    bytes.load(index, src, at) ?
+    bytes.load index src at ?
     guard index <= 88
     at +%= 4
   until at >= header
@@ -135,14 +135,14 @@ arithmetic wrapping
 namespace decode_ima
 
 fn wav_block(src, edit dst, channels) -> out
-  ima_block_layout(.., n, packed) ?
+  ima_block_layout .. n packed ?
   capacity = dst.len
   frame = channels << 1
-  ima_required(capacity, frame, ..) ?
+  ima_required capacity frame .. ?
   c = 0
   repeat
     at = c << 1
-    ima_channel(.., c, channels, n, at, frame) ?
+    ima_channel .. c channels n at frame ?
     c += 1
   until c >= channels
   return required
@@ -151,11 +151,11 @@ fn wav_block(src, edit dst, channels) -> out
 # plane, without writing a temporary interleaved block or touching its peer.
 fn wav_plane(src, edit dst, channels channel) -> out
   guard channel < channels
-  ima_block_layout(.., n, packed) ?
+  ima_block_layout .. n packed ?
   own = packed >> (channels - 1)
   capacity = dst.len
   first = 2
-  ima_required(capacity, first, own, required)?
+  ima_required capacity first own required?
   at = 0
-  ima_channel(.., at, first) ?
+  ima_channel .. at first ?
   return required

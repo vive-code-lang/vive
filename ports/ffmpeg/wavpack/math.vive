@@ -44,12 +44,12 @@ places: word
 namespace wv
 
 fn exp2(input) -> value
-  sext(mag, input, 16)
+  sext mag input 16
   sign = mag >> 63
   if sign != 0
     mag = 0 -% mag
   part = mag & 255
-  invoke wv_exp2_table(part) ?
+  invoke wv_exp2_table part ?
   number = part | 256
   shift = mag >> 8
   guard shift <= 31 else range
@@ -71,7 +71,7 @@ fn exp2(input) -> value
 fn log2_scaled(x bits) -> value
   idx = if bits < 9 then x <<% 9 -% bits else x >>% bits -% 9
   idx &= 255
-  invoke wv_log2_table(idx) ?
+  invoke wv_log2_table idx ?
   value = (bits <<% 8) +% idx
 
 fn log2(input) -> value
@@ -80,9 +80,9 @@ fn log2(input) -> value
     guard x != 1 else unit
     top = x >> 9
     x = x +% top & 0xffffffff
-    clz(top, x)
+    clz top x
     bits = 64 -% top
-    select.eq(bits, x, 0, 1, bits)
+    select.eq bits x 0 1 bits
     return log2_scaled(x, bits)?
   return 0
   unit:

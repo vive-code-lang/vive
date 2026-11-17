@@ -25,7 +25,7 @@ fn pcm_packet_size(align bits rate channels declared) -> size
     guard count >= 1 else one
     if max_samples < count
       count = max_samples
-    clz(zeros, count)
+    clz zeros count
     count = 1 << (63 - zeros)
     goto done
   count = 4096 / align
@@ -43,7 +43,7 @@ fn pcm_seek_position(align bits channels bitrate rate num den timestamp backward
   if bitrate == 0
     bytes = block *% rate
     goto limits
-  sar(bytes, bitrate, 3, 64)
+  sar bytes bitrate 3 64
   limits:
   guard bytes in 1..0x8000000000000000
   ceiling = 0x7fffffffffffffff / bytes

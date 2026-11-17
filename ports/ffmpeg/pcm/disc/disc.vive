@@ -36,7 +36,7 @@ private fn s16(src, edit dst, big encode) -> size
       dst.u16be[at] = sample
       goto advance
     sample = src.u16be[at]
-    frame_store(dst, at, bits, big, sample)?
+    frame_store dst at bits big sample?
     advance:
     drop(sample)
     at +%= 2
@@ -63,9 +63,9 @@ fn decode: dvd_signature
   lanes, wire, native = group(channels, bits)?
   n = src.len
   room = dst.len
-  divmod(groups, tail, n, wire) ?
+  divmod groups tail n wire ?
   guard tail == 0
-  divmod(slots, tail, room, native) ?
+  divmod slots tail room native ?
   guard groups <= slots
   to = from = 0
   while from != n
@@ -91,7 +91,7 @@ fn decode: dvd_signature
       low += 1
       store:
       sample += extra
-      frame_store(dst, to, bits, big, sample)?
+      frame_store dst to bits big sample?
       high += 2
       to += 4
       lane += 1
@@ -109,9 +109,9 @@ fn encode: dvd_signature
   lanes, wire, native = group(channels, bits)?
   n = src.len
   room = dst.len
-  divmod(groups, tail, n, native) ?
+  divmod groups tail n native ?
   guard tail == 0
-  divmod(slots, tail, room, wire) ?
+  divmod slots tail room wire ?
   guard groups <= slots
   pos = from = 0
   while from != n
@@ -140,19 +140,19 @@ namespace bluray
 private fn lane(layout slot) -> lane
   guard slot >= 3 else same
   if layout == 9
-    select.eq(lane, slot, 5, 3, slot)
-    select.eq(lane, slot, 3, 4, lane)
-    select.eq(lane, slot, 4, 5, lane)
+    select.eq lane slot 5 3 slot
+    select.eq lane slot 3 4 lane
+    select.eq lane slot 4 5 lane
     return
   if layout == 10
-    select.eq(lane, slot, 3, 5, slot)
-    select.eq(lane, slot, 4, 3, lane)
-    select.eq(lane, slot, 5, 4, lane)
+    select.eq lane slot 3 5 slot
+    select.eq lane slot 4 3 lane
+    select.eq lane slot 5 4 lane
     return
   guard layout == 11 else same
-  select.eq(lane, slot, 3, 6, slot)
-  select.eq(lane, slot, 6, 7, lane)
-  select.eq(lane, slot, 7, 3, lane)
+  select.eq lane slot 3 6 slot
+  select.eq lane slot 6 7 lane
+  select.eq lane slot 7 3 lane
   return
   same:
   lane = slot
@@ -168,13 +168,13 @@ private fn transfer(src, edit dst, bits channels layout big encode) -> written
   physical = channels +% (channels & 1)
   wireStride = physical *% wireWidth
   frameStride = channels *% frameWidth
-  select.eq(srcStride, encode, 1, frameStride, wireStride)
-  select.eq(dstStride, encode, 1, wireStride, frameStride)
+  select.eq srcStride encode 1 frameStride wireStride
+  select.eq dstStride encode 1 wireStride frameStride
   n = src.len
   room = dst.len
-  divmod(frames, tail, n, srcStride) ?
+  divmod frames tail n srcStride ?
   guard tail == 0
-  divmod(slots, tail, room, dstStride) ?
+  divmod slots tail room dstStride ?
   guard frames <= slots
   wire = base = 0
   while frames
@@ -208,7 +208,7 @@ private fn transfer(src, edit dst, bits channels layout big encode) -> written
       sample = src.u24be[wire]
       sample <<%= 8
       store:
-      frame_store(dst, at, bits, big, sample)?
+      frame_store dst at bits big sample?
       released:
       drop(sample)
       next:
@@ -216,7 +216,7 @@ private fn transfer(src, edit dst, bits channels layout big encode) -> written
       wire +%= wireWidth
     base +%= frameStride
     frames -%= 1
-  select.eq(written, encode, 1, wire, base)
+  select.eq written encode 1 wire base
 
 namespace
 

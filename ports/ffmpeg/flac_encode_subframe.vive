@@ -19,19 +19,19 @@ namespace enc
 private fn pcm_at(src, at unit) -> value
   if unit == 1
     value = src[at]
-    sext(value, value, 8)
+    sext value value 8
     return
   if unit == 2
-    bytes.read(value, src, at, u16le) ?
-    sext(value, value, 16)
+    bytes.read value src at u16le ?
+    sext value value 16
     return
   if unit == 3
-    bytes.read(value, src, at, u24le) ?
+    bytes.read value src at u24le ?
     value ^= 0x800000
     value -= 0x800000
     return
-  bytes.read(value, src, at, u32le) ?
-  sext(value, value, 32)
+  bytes.read value src at u32le ?
+  sext value value 32
 
 private fn sample(src, at mode unit) -> value
   let right
@@ -46,13 +46,13 @@ private fn sample(src, at mode unit) -> value
       value -= right
       return
     value += right
-    sar(value, value, 1, 64)
+    sar value value 1 64
     return
   drop(value)
   fail
 
 private fn fold(edit value)
-  sar(sign, value, 63, 64)
+  sar sign value 63 64
   value = value << 1 ^ sign
 
 # Unsigned Rice totals for the five fixed predictors. Differences of order k
@@ -63,29 +63,29 @@ private fn sums(src, stride mode unit n) -> s0 s1 s2 s3 s4
   let x
   z4 = z3 = z2 = z1 = z0 = h3 = h2 = h1 = h0 = at = i = 0
   repeat
-    sample(.., x) ?
+    sample .. x ?
     a = x - h0
     expand AdvanceDifferences()
-    invoke fold(x) ?
+    invoke fold x ?
     z0 += x
-    select.le(z0, x, 0xfffffffe, z0, 0x8000000000000000)
+    select.le z0 x 0xfffffffe z0 0x8000000000000000
     drop(x)
     guard i >= 1 else advance
-    invoke fold(a) ?
+    invoke fold a ?
     z1 += a
-    select.le(z1, a, 0xfffffffe, z1, 0x8000000000000000)
+    select.le z1 a 0xfffffffe z1 0x8000000000000000
     guard i >= 2 else advance
-    invoke fold(b) ?
+    invoke fold b ?
     z2 += b
-    select.le(z2, b, 0xfffffffe, z2, 0x8000000000000000)
+    select.le z2 b 0xfffffffe z2 0x8000000000000000
     guard i >= 3 else advance
-    invoke fold(c) ?
+    invoke fold c ?
     z3 += c
-    select.le(z3, c, 0xfffffffe, z3, 0x8000000000000000)
+    select.le z3 c 0xfffffffe z3 0x8000000000000000
     guard i >= 4 else advance
-    invoke fold(d) ?
+    invoke fold d ?
     z4 += d
-    select.le(z4, d, 0xfffffffe, z4, 0x8000000000000000)
+    select.le z4 d 0xfffffffe z4 0x8000000000000000
     advance:
     at += stride
     i += 1
@@ -99,11 +99,11 @@ private fn consider(n width order total, edit best kind rice)
   guard total < 0x8000000000000000, order < n else done
   count = n - order
   fixed = order * width + 18
-  select.le(maxRice, width, 17, 14, 30)
+  select.le maxRice width 17 14 30
   param = 0
   repeat
     cost = (param + 1) * count + fixed
-    select.le(extra, param, 14, 0, 1)
+    select.le extra param 14 0 1
     cost += extra
     cost += total >> param
     if cost < best
@@ -119,8 +119,8 @@ private fn next(x order, edit h0 h1 h2 h3) -> z
   a = x - h0
   expand AdvanceDifferences()
   static for (offset, source, target) in [(0, x, a), (2, b, z), (3, c, z), (4, d, z)]
-    select.eq(z, order, offset, source, target)
-  fold(z) else impossible
+    select.eq z order offset source target
+  fold z else impossible
   return
   impossible:
   drop(z)
@@ -133,12 +133,12 @@ private fn exact(src, stride mode unit n width order rice) -> bits
   cost *= payload
   payload = order * width
   cost = cost + payload + 18
-  select.le(payload, rice, 14, 0, 1)
+  select.le payload rice 14 0 1
   cost += payload
   at = i = h3 = h2 = h1 = h0 = 0
   repeat
-    sample(.., x) ?
-    next(..) ?
+    sample .. x ?
+    next .. ?
     drop(x)
     if i >= order
       z >>= rice
@@ -153,7 +153,7 @@ private fn exact(src, stride mode unit n width order rice) -> bits
 namespace flac_encode
 
 fn plan(src, stride mode unit n width) -> kind rice lower bits
-  enc_sums(..) ?
+  enc_sums .. ?
   if s1 == 0
     rice = kind = 0
     bits = width + 8
@@ -163,7 +163,7 @@ fn plan(src, stride mode unit n width) -> kind rice lower bits
   choice, k = 1, 0
   static for (offset, source) in [(0, s0), (1, s1), (2, s2), (3, s3), (4, s4)]
     order = offset
-    enc_consider(.., source, best, choice, k) ?
+    enc_consider .. source best choice k ?
   kind, rice, bits, lower = choice, k, best, best
   guard choice >= 8, k != 0 else done
   # The quotient of the sum overestimates the sum of the quotients by 0..(N-1).
@@ -176,7 +176,7 @@ fn resolve(src, stride mode unit n width kind rice, edit lower bits)
   let actual
   if lower != bits
     order = kind - 8
-    enc_exact(.., actual) ?
+    enc_exact .. actual ?
     bits = lower = actual
 
 fn subframe(src, edit dst:mutbytes, edit pos, stride mode unit n width kind rice)
@@ -184,15 +184,15 @@ fn subframe(src, edit dst:mutbytes, edit pos, stride mode unit n width kind rice
   header = kind << 1
   field = 8
   on fail goto failed
-  bits_write(.., field, header) ?
+  bits_write .. field header ?
   at = i = 0
   if kind == 0
-    enc_sample(.., x) ?
-    bits_write(.., x) -> done, failed
+    enc_sample .. x ?
+    bits_write .. x -> done, failed
   guard kind == 1 else fixed
   literal:
-  enc_sample(.., x) ?
-  bits_write(.., x) ?
+  enc_sample .. x ?
+  bits_write .. x ?
   drop(x)
   i += 1
   at += stride
@@ -201,9 +201,9 @@ fn subframe(src, edit dst:mutbytes, edit pos, stride mode unit n width kind rice
   order = kind - 8
   h3 = h2 = h1 = h0 = 0
   while i < order
-    enc_sample(.., x) ?
-    enc_next(..) ?
-    bits_write(.., x) ?
+    enc_sample .. x ?
+    enc_next .. ?
+    bits_write .. x ?
     drop x, z
     i += 1
     at += stride
@@ -214,14 +214,14 @@ fn subframe(src, edit dst:mutbytes, edit pos, stride mode unit n width kind rice
   field = 11
   header = rice + 512
   emit_rice:
-  bits_write(.., field, header) ?
+  bits_write .. field header ?
   repeat
-    enc_sample(.., x) ?
-    enc_next(..) ?
+    enc_sample .. x ?
+    enc_next .. ?
     drop(x)
     q = z >> rice
-    bits_write_unary(.., q) ?
-    bits_write(.., rice, z) ?
+    bits_write_unary .. q ?
+    bits_write .. rice z ?
     drop(z)
     i += 1
     at += stride

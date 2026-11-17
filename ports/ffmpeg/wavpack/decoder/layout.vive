@@ -16,16 +16,16 @@ extern c has_pool(context) -> present dsd = ff_vive_wv_has_pool
 extern c diagnose(job issue) = ff_vive_wv_setup_log
 
 private fn drop_layout(take layout:WvBlockLayout)
-  unpack(layout, job)
-  clear_layout(..) ?
+  unpack layout job
+  clear_layout .. ?
 
 private fn commit_layout(take layout:WvBlockLayout, hz mode depth) -> code
   let rc
-  unpack(layout, job)
+  unpack layout job
   if try invoke install(job, hz, mode, depth, rc)
-    clear_layout(..) ?
+    clear_layout .. ?
     return rc
-  clear_layout(..) either
+  clear_layout .. either
   fail
 
 # A mask and a declared count must agree. Default layouts remain FFmpeg's
@@ -37,22 +37,22 @@ private fn choose_layout(job multi stereo channels mask, ?layout:WvBlockLayout, 
   if mask == 0
     count = channels
     unspecified:
-    default_layout(..) ?
+    default_layout .. ?
     goto ready
-  mask_layout(.., n) ?
+  mask_layout .. n ?
   count = n
   guard channels == 0 -> ready, check
   check:
   guard count == channels -> ready, mismatch
   mismatch:
-  invoke diagnose(job, 1) ?
+  invoke diagnose job 1 ?
   result = invalid
   goto deliver
   ready:
   result = 0
   deliver:
   raw = job
-  pack(layout, raw)
+  pack layout raw
   selected = count
   return
 
@@ -65,10 +65,10 @@ fn wv_setup_frame(job context offset flags custom factor multi stereo channels m
     return earlier, 0
   rate, why = wv_block_rate(flags, custom, factor)?
   guard why == 0 else bad_rate
-  choose_layout(.., rc) ?
+  choose_layout .. rc ?
   guard rc == 0 else bad_layout
   drop(rc)
-  previous(job, prior, old_rate, different, history) else lost
+  previous job prior old_rate different history else lost
   if dsd == 0
     guard history != 0 else publish
     target = 0
@@ -78,38 +78,38 @@ fn wv_setup_frame(job context offset flags custom factor multi stereo channels m
   initialize:
   target = selected
   resize:
-  wv_reset_refs(context, target, .., reset) else lost
+  wv_reset_refs context target .. reset else lost
   guard reset == 0 else bad_history
   publish:
-  commit_layout(layout, rate, .., rc) ?
+  commit_layout layout rate .. rc ?
   guard rc == 0 else copied_error
   drop(rc)
-  output(.., rc) ?
+  output .. rc ?
   guard rc == 0 else copied_error
   drop(rc)
-  invoke has_pool(context, pool, actual_dsd) ?
+  invoke has_pool context pool actual_dsd ?
   epoch, state = wv_finish_thread(context, pool, actual_dsd, nomem)?
   made = earlier | epoch
   result = state
   return
   bad_rate:
   if why == 1
-    invoke diagnose(job, 0) ?
+    invoke diagnose job 0 ?
   status = invalid
   goto failure
   bad_layout:
   status = rc
   goto discard
   bad_history:
-  diagnose(job, 2) else lost
+  diagnose job 2 else lost
   status = reset
   discard:
-  invoke drop_layout(layout) ?
+  invoke drop_layout layout ?
   goto failure
   copied_error:
   status = rc
   failure:
   return 0, status
   lost:
-  drop_layout(layout) either
+  drop_layout layout either
   fail

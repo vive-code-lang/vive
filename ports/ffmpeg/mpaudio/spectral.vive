@@ -50,7 +50,7 @@ fn reorder(edit hybrid scratch:mutbytes, rate block mixed) -> bands
     pos = band = 0
     if mixed != 0
       band = 3
-      select.eq(pos, rate, 8, 288, 144)
+      select.eq pos rate 8 288 144
     count = 13 - band
     row = rate * 13
     repeat
@@ -78,7 +78,7 @@ arithmetic checked
 # bits and returns the high word. In particular, the sum can wrap before MULH.
 private fn mulh(edit x coefficient) -> product
   static for field in [x, coefficient]
-    sar(field, field, 0, 32)
+    sar field field 0 32
   x *%= coefficient
   product = x >> 32
 
@@ -111,8 +111,8 @@ fn antialias_fixed(edit hybrid:mutbytes, block mixed big) -> boundaries
     left = base - 4
     right, j, i = base, 0, 0
     repeat
-      native_read(hybrid, left, ..) ?
-      native_read(hybrid, right, big, y)?
+      native_read hybrid left .. ?
+      native_read hybrid right big y?
       sum = x + y
       coeff = mp3_csa_fixed[i]
       mid = mulh(edit sum, edit coeff)?

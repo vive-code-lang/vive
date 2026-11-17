@@ -26,7 +26,7 @@ signature weight_signature(data, edit pos, state, dest)
 private fn weight: weight_signature
   value = data.u8[pos]
   pos +%= 1
-  sext(value, value, 8)
+  sext value value 8
   value <<%= 3
   if (value >> 63) == 0
     value +%= value +% 64 >> 7

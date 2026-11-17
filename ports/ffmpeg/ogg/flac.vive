@@ -21,7 +21,7 @@ fn flac_ident(src, strict) -> channels rate bits bound following
     guard n == 51
     guard src[6] == 0
   rem = src.u16be[7]
-  invoke flac_stream_fields(src[9,42], ch, hz, bps, block, header) ?
+  invoke flac_stream_fields src[9,42] ch hz bps block header ?
   guard header == 0
   return ch, hz, bps, block, rem
 
@@ -40,7 +40,7 @@ fn flac_select(edit page:bytes, serial flags ordinal wanted selected) -> take ne
   packet:
   start = n + 27
   stamp = last = index = 0
-  invoke ogg_piece(page, index, start, last, stamp, next, len, done, gp) ?
+  invoke ogg_piece page index start last stamp next len done gp ?
   guard done == 1 else output
   guard 5 <= len else output
   guard page.u32be[start] == 0x7f464c41 else output
@@ -74,9 +74,9 @@ fn flac_chain(page:bytes, state:mutbytes, strict selected serial flags group sta
   until selected != serial
   head = page[26] + 27
   stamp = last = ix = 0
-  invoke ogg_piece(page, ix, head, last, stamp, next, len, complete, gp) ?
+  invoke ogg_piece page ix head last stamp next len complete gp ?
   guard complete == 1
-  flac_ident(page[head,len], strict, ch, .., block, headers) ?
+  flac_ident page[head,len] strict ch .. block headers ?
   guard state.u64le[0] == 2
   static for (offset, source) in [(8, ch), (16, rate), (24, bits)]
     old = state.u64le[offset]
@@ -95,10 +95,10 @@ fn flac_range(packet:bytes, channels rate bits bound verify) -> pts duration end
   guard 2 <= n
   footer = n - 2
   zero = 0
-  invoke flac_parse_frame_header(packet, zero, channels, rate, bits, bound, samples, assignment, strategy, number, first) ?
+  invoke flac_parse_frame_header packet zero channels rate bits bound samples assignment strategy number first ?
   guard first <= footer
   if verify != 0
-    invoke flac_frame_footer(packet, zero, footer, stop) ?
+    invoke flac_frame_footer packet zero footer stop ?
   start = if strategy == 0 then number * bound else number
   pts, duration = start, samples
   end = start + samples
@@ -107,8 +107,8 @@ fn flac_range(packet:bytes, channels rate bits bound verify) -> pts duration end
 # does. Two equal times and an unfinished page preserve insertion order.
 fn flac_earlier(a rate_a b rate_b) -> earlier
   guard a != 0xffffffffffffffff, b != 0xffffffffffffffff else no
-  sample_time(a, rate_a, left)?
-  sample_time(b, rate_b, right)?
+  sample_time a rate_a left?
+  sample_time b rate_b right?
   guard left < right else no
   return 1
   no:
@@ -207,7 +207,7 @@ fn pcm_footer(edit packet:mutbytes, strict) -> changed
   guard 2 <= n
   at = n - 2
   seed = start = 0
-  invoke flac_crc16(packet, start, at, seed, crc) ?
+  invoke flac_crc16 packet start at seed crc ?
   guard crc != packet.u16be[at] else unchanged
   packet.u16be[at] = crc
   return 1
@@ -236,7 +236,7 @@ fn shape(state:bytes) -> channels rate bits block capacity
 # Ogg identification prefix declares the required Vorbis-comment packet.
 fn write_ident(native, dst) -> written
   let ch hz bits bound h
-  invoke flac_stream_fields(native, ch, hz, bits, bound, h) ?
+  invoke flac_stream_fields native ch hz bits bound h ?
   guard 51 <= dst.len
   write dst[0] u32be(0x7f464c41, 0x43010000)
   dst[8] = 1
@@ -268,7 +268,7 @@ private fn layout_key(src, at end) -> yes
     char += 32
     match:
     want = i
-    invoke flac_mask_tag(want) ?
+    invoke flac_mask_tag want ?
     guard want == char else no
     i += 1
   until i >= 34
@@ -299,7 +299,7 @@ fn flac_comment_plan(src, channels) -> first entries layout kept size
     guard tag == 4, n == (len + 4)
     zero = 0
     drop(mask)
-    invoke flac_stream_layout(src[4,len], channels, zero, mask) ?
+    invoke flac_stream_layout src[4,len] channels zero mask ?
     pos = 4
     at, end = string(src, pos)?
     count = src.u32le[end]
@@ -346,7 +346,7 @@ fn flac_comment_mode(native, edit dst, channels exact) -> written
   if !exact
     dst.u32le[4] = 13
     out = 8
-    vendor(dst, out)?
+    vendor dst out?
     dst.u32le[21] = kept
     out = 25
     goto entry
@@ -375,7 +375,7 @@ fn flac_comment_mode(native, edit dst, channels exact) -> written
     goto entry
   if !exact
     write dst[edit out] u32le(21) u64be(0x656e636f6465723d)
-    vendor(dst, out)?
+    vendor dst out?
     out += 13
   written = out
 

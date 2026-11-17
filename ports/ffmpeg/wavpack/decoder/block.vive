@@ -9,10 +9,10 @@ namespace wv_block
 
 fn header(data:bytes, expected) -> samples flags crc code
   n = 0
-  bytes.read(n, data, 0, u32le) else short
+  bytes.read n data 0 u32le else short
   guard n == expected else mismatch
-  bytes.read(mode, data, 4, u32le) else short
-  bytes.read(checksum, data, 8, u32le) else short
+  bytes.read mode data 4 u32le else short
+  bytes.read checksum data 8 u32le else short
   return n, mode, checksum, 0
   short:
   code = 1
@@ -39,11 +39,11 @@ fn mode(flags later previous s16 s32 flt) -> format bytes depth multi stereo ste
   guard shift <= 31
   mode, format, bytes, depth, post = storage, fmt, bpp, bits, shift
   field = flags & 0x1800
-  select.eq(multi, field, 0x1800, 0, 1)
+  select.eq multi field 0x1800 0 1
   st = flags & 4 == 0
   stereo = st
   field = flags & 0x40000000
-  select.eq(stereo_in, field, 0, st, 0)
+  select.eq stereo_in field 0 st 0
   joint = flags & 16
   hybrid = flags & 8
   bitrate = flags & 0x200

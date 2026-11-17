@@ -36,8 +36,8 @@ private fn save(dst, value)
 arithmetic wrapping
 
 private fn product(edit x, coeff shift)
-  sar(x, x, 0, 32)
-  sar(c, coeff, 0, 32)
+  sar x x 0 32
+  sar c coeff 0 32
   x = x * c >> shift & 0xffffffff
 
 # The first nine-point transform reads words 0,2,...,16, and the second
@@ -47,14 +47,14 @@ private fn nine(src, edit tmp, big)
   static for field in [a, b, c, d, e, f, g, h, k]
     get(src, edit field, big)?
   t2 = e + k - c
-  sar(t3, g, 1, 32)
+  sar t3 g 1 32
   t3 = a + t3
   t1 = a - g
-  sar(v, t2, 1, 32)
+  sar v t2 1 32
   v = t1 - v
-  invoke save(tmp[24,4], v) ?
+  invoke save tmp[24,4] v ?
   v = t1 + t2
-  invoke save(tmp[64,4], v) ?
+  invoke save tmp[64,4] v ?
 
   t0 = c + e << 1
   coeff = 0x7847d909
@@ -66,16 +66,16 @@ private fn nine(src, edit tmp, big)
   coeff = 0x9df24175
   product(edit t2, coeff, hi)?
   v = t3 - t0 - t2
-  invoke save(tmp[40,4], v) ?
+  invoke save tmp[40,4] v ?
   v = t3 + t0 + t1
-  invoke save(tmp[8,4], v) ?
+  invoke save tmp[8,4] v ?
   v = t3 + t2 - t1
-  invoke save(tmp[56,4], v) ?
+  invoke save tmp[56,4] v ?
 
   v = f + h - b << 1
   coeff = 0x9126145f
   product(edit v, coeff, hi)?
-  invoke save(tmp[16,4], v) ?
+  invoke save tmp[16,4] v ?
   t2 = b + f << 1
   coeff = 0x7e0e2e32
   product(edit t2, coeff, hi)?
@@ -89,11 +89,11 @@ private fn nine(src, edit tmp, big)
   coeff = 0xadb922b7
   product(edit t1, coeff, hi)?
   v = t2 + t3 + t0
-  invoke save(tmp[0,4], v) ?
+  invoke save tmp[0,4] v ?
   v = t2 + t1 - t0
-  invoke save(tmp[48,4], v) ?
+  invoke save tmp[48,4] v ?
   v = t3 - t1 - t0
-  invoke save(tmp[32,4], v) ?
+  invoke save tmp[32,4] v ?
 
 # Both scans descend so each addition uses the original left neighbor.
 private fn prefix(edit src:mutbytes, big distance stop)
@@ -104,7 +104,7 @@ private fn prefix(edit src:mutbytes, big distance stop)
   y = at - distance
   get(src, edit y, big)?
   x += y
-  put(src, at, big, x)?
+  put src at big x?
   if at != stop
     at -= distance
     goto next
@@ -122,13 +122,13 @@ private fn overlap(edit buf out, win, sample current next big)
   get(buf, edit prior, big)?
   y += prior
   at = sample << 7
-  put(out, at, big, y)?
+  put out at big y?
   coeff = (sample << 2) + 80
   get(win, edit coeff, big)?
   y = next
   product(edit y, coeff, hi)?
   at = sample << 4
-  put(buf, at, big, y)?
+  put buf at big y?
 
 # icos36h[j] and icos36[8-j], in the order used by the fixed window pass.
 private table imdct_cos_high u32
@@ -145,7 +145,7 @@ private fn imdct36_band(edit hybrid buf out, win, edit tmp, big)
     distance, stop = offset, width
     imdct_prefix(edit hybrid, big, distance, stop)?
   static for index in [0, 4]
-    invoke imdct_nine(hybrid[index,68], tmp[index,68], big) ?
+    invoke imdct_nine hybrid[index,68] tmp[index,68] big ?
   j, hi, frac, s2, s3 = 0, 32, 23, 0, 0
   butterfly:
   at = j << 4
@@ -195,7 +195,7 @@ fn mp3_imdct36_fixed(edit hybrid buf out, win, edit tmp, big) -> written
 
 private fn imdct_pair(edit dst, left right big value)
   static for field in [left, right]
-    imdct_put(dst, field, big, value)?
+    imdct_put dst field big value?
 
 # One of three short windows. Its six input lines are three words apart.
 private fn imdct12_band(src, edit dst, big)
@@ -225,7 +225,7 @@ private fn imdct12_band(src, edit dst, big)
   left, right = 4, 16
   imdct_pair(edit dst, left, right, big, value)?
 
-  sar(value, e, 1, 32)
+  sar value e 1 32
   a += value
   e = a + c
   f += b << 1
@@ -268,9 +268,9 @@ private fn drain(edit buf out, big count clear)
     value = source
     get(buf, edit value, big)?
     dest = i << 7
-    put(out, dest, big, value)?
+    put out dest big value?
     if clear != 0
-      put(buf, source, big, zero)?
+      put buf source big zero?
     i += 1
   until i >= count
 
@@ -279,9 +279,9 @@ private fn drain(edit buf out, big count clear)
 # its first half to the retained overlap and clears the last six slots.
 private fn short_hop(edit buf out, win tmp:bytes, big hop)
   hi, i, zero = 32, 0, 0
-  select.eq(readBase, hop, 0, 96, 192)
-  select.eq(writeBase, hop, 0, 192, 0)
-  select.eq(outBase, hop, 0, 768, 1536)
+  select.eq readBase hop 0 96 192
+  select.eq writeBase hop 0 192 0
+  select.eq outBase hop 0 768 1536
   guard hop == 2 else next
   readBase, writeBase = 0, 96
   next:
@@ -296,12 +296,12 @@ private fn short_hop(edit buf out, win tmp:bytes, big hop)
   get(buf, edit prior, big)?
   value += prior
   if hop == 2
-    put(buf, at, big, value)?
+    put buf at big value?
     at = offset + 192
-    put(buf, at, big, zero)?
+    put buf at big zero?
     goto second_half
   at = (i << 7) + outBase
-  put(out, at, big, value)?
+  put out at big value?
   second_half:
   at = (i << 2) + 24
   coeff = value = at
@@ -309,7 +309,7 @@ private fn short_hop(edit buf out, win tmp:bytes, big hop)
   get(win, edit coeff, big)?
   product(edit value, coeff, hi)?
   at = offset + writeBase
-  put(buf, at, big, value)?
+  put buf at big value?
   i += 1
   guard i >= 6 else next
 
@@ -319,7 +319,7 @@ private fn short_band(hybrid:bytes, edit buf out, win, edit tmp, big)
   hop = 0
   repeat
     at = hop << 2
-    invoke imdct12_band(hybrid[at,64], tmp, big) ?
+    invoke imdct12_band hybrid[at,64] tmp big ?
     short_hop(edit buf, edit out, win, tmp, big, hop)?
     hop += 1
   until hop >= 3
@@ -369,17 +369,17 @@ fn mp3_imdct_fixed(edit hybrid buf out, wins:bytes, edit tmp, block mixed big) -
       if band < longEnd
         at = block
         if mixed != 0
-          select.le(at, band, 1, 0, block)
+          select.le at band 1 0 block
         row +%= at
         w = row *% 160
-        imdct36_band(hybrid[h,72], buf[b,276], out[o,2180], wins[w,160], ..) ?
+        imdct36_band hybrid[h,72] buf[b,276] out[o,2180] wins[w,160] .. ?
         goto advance
       row +%= 2
       w = row *% 160
-      imdct_short_band(hybrid[h,72], buf[b,276], out[o,2180], wins[w,160], ..) ?
+      imdct_short_band hybrid[h,72] buf[b,276] out[o,2180] wins[w,160] .. ?
       goto advance
     count, clear = 18, 1
-    imdct_drain(buf[b,276], out[o,2180], ..) ?
+    imdct_drain buf[b,276] out[o,2180] .. ?
     advance:
     band +%= 1
   until band >= 32

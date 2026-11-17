@@ -32,7 +32,7 @@ places dst:mutbytes
 
 private fn float_peak(plane:bytes, at big, edit maximum crc)
   let bits
-  invoke read_u32_order(plane, at, big, bits) ?
+  invoke read_u32_order plane at big bits ?
   mant = bits & 0x7fffff
   exp = bits >> 23 & 255
   sign = bits >> 31
@@ -45,7 +45,7 @@ private fn float_peak(plane:bytes, at big, edit maximum crc)
 # The format flags separately record exceptions and encoded zeroes.
 private fn float_normalize(edit plane:mutbytes, at big maximum, edit seen marks magnitude)
   let bits value shift
-  invoke read_u32_order(plane, at, big, bits) ?
+  invoke read_u32_order plane at big bits ?
   mant = bits & 0x7fffff
   exp = bits >> 23 & 255
   sign = bits >> 31
@@ -72,9 +72,9 @@ private fn float_normalize(edit plane:mutbytes, at big maximum, edit seen marks 
   store:
   magnitude |= value
   encoded = 0 -% value
-  select.eq(encoded, sign, 0, value, encoded)
+  select.eq encoded sign 0 value encoded
   encoded &= 0xffffffff
-  invoke write_u32_order(plane, at, big, encoded) ?
+  invoke write_u32_order plane at big encoded ?
 
 arithmetic wrapping
 
@@ -108,14 +108,14 @@ fn scan_float(edit left right:mutbytes, samples flags big) -> header checksum fi
     goto header_bits
   guard mag != 0 else header_bits
   guard mag & 1 == 0 else header_bits
-  ctz(shift, mag)
+  ctz shift mag
   mag >>= shift
   shift_plane(edit left, size, shift, big)?
   guard mono == 0 else header_bits
   shift_plane(edit right, size, shift, big)?
   header_bits:
   result = flags & 0xff83ffff
-  clz(n, mag)
+  clz n mag
   result |= 64 - n << 18
   packed = shift << 8 | (maximum << 16) | marks
   header, checksum, fields = result, crc, packed
@@ -134,36 +134,36 @@ arithmetic checked
 
 private fn bits(src:bytes, at big mode maximum, edit dst, edit writer, measure, edit total)
   let bits value shift
-  invoke read_u32_order(src, at, big, bits) ?
+  invoke read_u32_order src at big bits ?
   mant = bits & 0x7fffff
   exp = bits >> 23 & 255
   sign = bits >> 31
   value, shift = value(mant, exp, maximum)?
   if exp == 255
     if !mant
-      field(.., 1, 0, total) ?
+      field .. 1 0 total ?
       return
-    field(.., 1, 1, total) ?
-    field(.., 23, mant, total) ?
+    field .. 1 1 total ?
+    field .. 23 mant total ?
     return
   if value == 0
     guard mode & 8 != 0 else done
     if exp | mant == 0
-      field(.., 1, 0, total) ?
+      field .. 1 0 total ?
       guard mode & 16 == 0 -> done, sign_field
-    field(.., 1, 1, total) ?
-    field(.., 23, mant, total) ?
+    field .. 1 1 total ?
+    field .. 23 mant total ?
     guard 25 <= maximum else sign_field
-    field(.., 8, exp, total) ?
+    field .. 8 exp total ?
     sign_field:
-    field(.., 1, sign, total) ?
+    field .. 1 sign total ?
     return
   guard shift != 0 else done
   if mode & 4 != 0
     field(edit dst, edit writer, measure, shift, mant, edit total)?
     return
   guard mode & 2 != 0 else done
-  field(.., 1, mant, total) ?
+  field .. 1 mant total ?
   done:
 
 private fn bit_rows(left right:bytes, size mono big mode maximum, edit dst, edit writer, measure, edit total)
@@ -182,22 +182,22 @@ fn pack_extra_float(left right:bytes, edit dst, samples flags mode maximum big) 
   size = samples <<% 2
   guard size <= left.len
   mono = flags & 0x40000004
-  select.eq(channels, mono, 0, 2, 1)
+  select.eq channels mono 0 2 1
   if !mono
     guard size <= right.len
   len = dst.len
   worst = samples *% channels *% 33 +% 7 >> 3
   total = 0
-  bits_le_begin(0, writer)?
+  bits_le_begin 0 writer?
   on fail goto cancel
   if worst > len
-    float_bit_rows(.., 1, total) ?
+    float_bit_rows .. 1 total ?
     total = total +% 7 >> 3
     guard total <= len
     total = 0
-  float_bit_rows(.., 0, total) ?
-  bits_le_finish(.., extent) ?
+  float_bit_rows .. 0 total ?
+  bits_le_finish .. extent ?
   return extent
   cancel:
-  bits_le_cancel(writer) either
+  bits_le_cancel writer either
   fail

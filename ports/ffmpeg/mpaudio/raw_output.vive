@@ -22,17 +22,17 @@ fn mp3_pcm_channels(src:bytes, dst:mutbytes, samples sourceChannels targetChanne
       right = src.u16le[pos + 2]
       dst.u16le[at + 2] = right
       goto advance
-    sext(left, left, 16)
+    sext left left 16
     if sourceChannels == 2
       right = src.u16le[pos + 2]
-      sext(right, right, 16)
+      sext right right 16
       value = left + right + 1
-      sar(value, value, 1, 64)
+      sar value value 1 64
       value &= 65535
       dst.u16le[at] = value
       goto advance
     value = left * 23170 + 16384
-    sar(value, value, 15, 64)
+    sar value value 15 64
     value &= 65535
     dst.u16le[at] = value
     dst.u16le[at + 2] = value

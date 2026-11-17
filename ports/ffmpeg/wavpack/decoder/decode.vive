@@ -23,8 +23,8 @@ fn require_block(context index count invalid) -> code
 fn reset_buffers(frame, edit prediction entropy:mutbytes)
   static for field in [prediction, entropy]
     size = field.len
-    invoke byte_fill(field, 0, size, 0) ?
-  invoke clear_fields(frame, 0) ?
+    invoke byte_fill field 0 size 0 ?
+  invoke clear_fields frame 0 ?
 
 # PCM status contains independent diagnostic bits. DSD encodes one checksum
 # diagnostic above the same refusal bit. The logger retains AVCodecContext
@@ -33,19 +33,19 @@ fn decode_status(context dsd bits remaining first second invalid) -> result
   if dsd != 0
     bit = bits >> 1
     if bit == 1
-      invoke report(context, 1, 0, 0) ?
+      invoke report context 1 0 0 ?
       goto finish
     guard bit == 2 else finish
-    invoke report(context, 2, 0, 0) ?
+    invoke report context 2 0 0 ?
     goto finish
   if bits & 2
-    invoke report(context, 0, remaining, 0) ?
+    invoke report context 0 remaining 0 ?
   if bits & 4
-    invoke report(context, 1, 0, 0) ?
+    invoke report context 1 0 0 ?
   if bits & 8
-    invoke report(context, 2, 0, 0) ?
+    invoke report context 2 0 0 ?
   guard bits & 16 != 0 else finish
-  report(context, 3, ..) ?
+  report context 3 .. ?
   finish:
   bit = bits & 1
-  select.eq(result, bit, 0, 0, invalid)
+  select.eq result bit 0 0 invalid

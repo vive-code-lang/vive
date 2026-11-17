@@ -18,7 +18,7 @@ private fn chunk(src, pos) -> action body size available next
   guard pos <= total
   guard 8 <= total - pos
   header, limit = 8, 0x100000010
-  aiff_chunk(src[pos,header], limit, .., rest) ?
+  aiff_chunk src[pos,header] limit .. rest ?
   body = pos + 8
   room = total - body
   available = min(room, size)
@@ -45,14 +45,14 @@ fn header(src, pipe) -> codec channels rate frames tag bits align layout origin 
   cursor = after
   if action == 1
     drop fmt, ch, hz, declared, fourcc
-    aiff_comm(src[at,count], kind, logical, fmt, ch, hz, declared, fourcc)?
+    aiff_comm src[at,count] kind logical fmt ch hz declared fourcc?
     guard declared <= 0x7fffffff
     drop depth, stride
     depth, stride, frameBytes = aiff_pcm(fmt, ch)?
     drop(frameBytes)
     guard sound == 0 -> advance, close
   if action == 2
-    aiff_sound(src[at,count], logical, skip, n)?
+    aiff_sound src[at,count] logical skip n?
     guard skip <= count - 8
     sound = at + 8 + skip
     room = total - sound
@@ -111,10 +111,10 @@ fn text(src, edit cursor, limit) -> next key at length
 # visible in the physical packet, without adding a frame to its duration.
 fn packet(extent used align) -> length pts duration
   guard used < extent
-  divmod(frames, tail, extent, align) ?
+  divmod frames tail extent align ?
   bounded = extent - tail
   if used < bounded
-    divmod(max, rem, 4096, align) ?
+    divmod max rem 4096 align ?
     max *= align
     length, pts, duration = aiff_packet(bounded, used, align)?
     guard (used + length) == bounded, length < max else done

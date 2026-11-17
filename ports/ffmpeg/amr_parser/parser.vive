@@ -23,14 +23,14 @@ private fn frame_plan(src:bytes, wide channels start saved complete missing) -> 
     width = remaining -% 1
     goto block
   # The public parser supplies zero padding even for an empty input at EOF.
-  bytes.load(toc, src, at) else padding
+  bytes.load toc src at else padding
   goto mode
   padding:
   toc = 0
   mode:
   mode = toc >> 3 & 15
   width = base +% mode
-  invoke amr_frame_bytes(width) ?
+  invoke amr_frame_bytes width ?
   block:
   at +%= width
   guard at < n else partial
@@ -43,16 +43,16 @@ private fn frame_plan(src:bytes, wide channels start saved complete missing) -> 
   goto done
   frame:
   # A smaller channel layout can skip the loop while a fragment is pending.
-  select.eq(offset, remaining, 0, at, missing)
+  select.eq offset remaining 0 at missing
   guard cursor == channels else layout_changed
   wrap:
   cursor = 0
   goto done
   layout_changed:
-  divmod(quotient, cursor, cursor, channels) else wrap
+  divmod quotient cursor cursor channels else wrap
   done:
   next, channel, carry = offset, cursor, remaining
-  select.eq(duration, wide, 0, 160, 320)
+  select.eq duration wide 0 160 320
 
 private fn running_rate(size total count) -> sum blocks rate
   guard total < (0xffffffffffffffff -% size)
@@ -70,7 +70,7 @@ fn packet(src:bytes, wide channels complete missing, edit rate, state:mutbytes)
   next, channel, carry, duration = frame_plan(src, wide, channels, cursor, saved, complete, missing)?
   guard complete == 0, next != missing else write
   read state[40] u64le(total, count)
-  running_rate(next, .., updated) else write
+  running_rate next .. updated else write
   rate = updated
   write state[40] u64le(sum, blocks)
   write:

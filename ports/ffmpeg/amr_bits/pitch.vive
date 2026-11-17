@@ -32,7 +32,7 @@ fn amrwb_pitch(mode subframe index base:word) -> lag fraction_plus_two next_base
   rounding = 2
   window:
   delta = (quarters >> 2) -% 8
-  i64_clamp(delta, 34, 216, next_base)?
+  i64_clamp delta 34 216 next_base?
   goto finish
   relative:
   next_base = base

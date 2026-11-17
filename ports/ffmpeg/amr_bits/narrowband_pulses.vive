@@ -26,22 +26,22 @@ fn sparse_low(mode subframe index, edit signs) -> packed
   track = index >> 3 & 8
   track +%= subframe <<% 1
   tmp = track
-  invoke amrnb_track(tmp) ?
-  track_pulse(index, tmp, a)?
+  invoke amrnb_track tmp ?
+  track_pulse index tmp a?
   track +%= 1
-  invoke amrnb_track(track) ?
+  invoke amrnb_track track ?
   tmp = index >> 3
-  track_pulse(tmp, track, b)?
+  track_pulse tmp track b?
   goto pair
   two_pulses:
   track = ((index & 1) <<% 1) +% 1
   tmp = index >> 1
-  track_pulse(tmp, track, a)?
+  track_pulse tmp track a?
   track = index >> 4 & 3
   if track == 3
     track = 4
   tmp = index >> 6
-  track_pulse(tmp, track, b)?
+  track_pulse tmp track b?
   guard a == b else pair
   count = 1
   goto two_done
@@ -52,24 +52,24 @@ fn sparse_low(mode subframe index, edit signs) -> packed
   goto pack
   three_pulses:
   track = 0
-  track_pulse(index, track, a)?
+  track_pulse index track a?
   static for (offset, width, bits, source) in [(2, 1, 4, b), (6, 2, 8, c)]
     track = (index >> offset & 2) +% width
     tmp = index >> bits
-    track_pulse(tmp, track, source)?
+    track_pulse tmp track source?
   d, count = 0, 3
   goto pack
   four_pulses:
   a = index & 7
-  invoke amrnb_gray(a) ?
+  invoke amrnb_gray a ?
   b = index >> 3 & 7
-  invoke amrnb_gray(b) ?
+  invoke amrnb_gray b ?
   b +%= 1
   c = index >> 6 & 7
-  invoke amrnb_gray(c) ?
+  invoke amrnb_gray c ?
   c +%= 2
   d = index >> 10 & 7
-  invoke amrnb_gray(d) ?
+  invoke amrnb_gray d ?
   track = index >> 9 & 1
   d = d +% track +% 3
   count = 4

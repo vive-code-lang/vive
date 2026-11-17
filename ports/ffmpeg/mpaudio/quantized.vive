@@ -33,7 +33,7 @@ fn quantized(src row:bytes, start limit, edit work out:mutbytes) -> terms coded
     guard 1152 <= n
   guard start <= limit
   pos, width = limit, 0
-  invoke bits_read_bounded(src, pos, limit, width, _) ?
+  invoke bits_read_bounded src pos limit width _ ?
   big = row.u16le[2]
   guard big <= 288
   b0 = row[10]
@@ -48,12 +48,12 @@ fn quantized(src row:bytes, start limit, edit work out:mutbytes) -> terms coded
     pairs(src, edit pos, limit, source, edit target, work, edit at)?
   quads:
   guard at <= 1144, pos < limit else tail
-  huff_quad(src, pos, limit, q, next, packed) else tail
+  huff_quad src pos limit q next packed else tail
   pos = next
   drop(next)
   count = 4
   repeat
-    sext(value, packed, 8)
+    sext value packed 8
     value &= 65535
     write work[edit at] u16le(value)
     packed >>= 8
@@ -65,5 +65,5 @@ fn quantized(src row:bytes, start limit, edit work out:mutbytes) -> terms coded
   used = at >> 1
   while at < 1152
     write work[edit at] u16le(0)
-  invoke mp3_publish_samples(work[0,1152], out[0,1152], published) ?
+  invoke mp3_publish_samples work[0,1152] out[0,1152] published ?
   return used, pos

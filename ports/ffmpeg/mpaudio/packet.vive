@@ -32,8 +32,8 @@ fn prefix(src:bytes, edit info:mutbytes) -> kind extent
   guard 2 <= major, major <= 4
   guard src[4] < 255
   flags = src[5]
-  select.eq(valid, major, 2, 0xc0, 0xe0)
-  select.eq(valid, major, 4, 0xf0, valid)
+  select.eq valid major 2 0xc0 0xe0
+  select.eq valid major 4 0xf0 valid
   guard flags & valid == flags
   mask = (src.u32be[6]) & 0x80808080
   guard mask == 0
@@ -46,9 +46,9 @@ fn prefix(src:bytes, edit info:mutbytes) -> kind extent
   until pos >= 10
   size += 10
   flags &= 16
-  select.eq(part, flags, 0, 0, 10)
+  select.eq part flags 0 0 10
   size += part
-  select.eq(kind, flags, 0, 2, 4)
+  select.eq kind flags 0 2 4
   extent = size
 
 # Compare a v2.4 footer to the first tag header (marker is reversed).

@@ -58,4 +58,4 @@ fn amrnb_pitch(mode subframe index previous) -> lag fraction_plus_two
   sixths += delta
   finish:
   sixths += 2
-  divmod(lag, fraction_plus_two, sixths, 6) ?
+  divmod lag fraction_plus_two sixths 6 ?

@@ -47,68 +47,68 @@ places item:WvFilePacket
 # APE tag marks the end of audio even when the underlying I/O can still read.
 private fn next_header(h eof invalid unsupported) -> status
   let pos tag scan, row:WvFileFetch
-  position(..) ?
+  position .. ?
   if tag != 0
     guard pos < tag else end
-  fetch(..) ?
-  unpack(row, read, ..)
+  fetch .. ?
+  unpack row read ..
   if read != 32
     guard read >= 0x8000000000000000 else end
     return read
   guard valid == 1 else bad
   guard 0x402 <= version, version <= 0x410 else newer
   guard seekable == 0, samples != 0 else accepted
-  wv_file_needs_metadata(flags, channels, scan)?
+  wv_file_needs_metadata flags channels scan?
   guard scan != 0 else accepted
-  invoke diagnostic(h, 4, 0) ?
+  invoke diagnostic h 4 0 ?
   return invalid
   accepted:
   return 0
   newer:
-  invoke diagnostic(h, 1, version) ?
+  invoke diagnostic h 1 version ?
   return unsupported
   bad:
-  invoke diagnostic(h, 0, 0) ?
+  invoke diagnostic h 0 0 ?
   return invalid
   end:
   status = eof
 
 private fn drop_packet(take item)
-  unpack(item, h)
-  release(..) ?
+  unpack item h
+  release .. ?
 
 private fn return_partial(take item)
-  unpack(item, h)
-  back(..) else refused
+  unpack item h
+  back .. else refused
   return
   refused:
-  release(..) either
+  release .. either
   fail
 
 private fn save_first(take item, end firstdata kind)
-  unpack(item, h)
-  park(h, end, ..) else refused
+  unpack item h
+  park h end .. else refused
   return
   refused:
-  release(..) either
+  release .. either
   fail
 
 private fn put_packet(take item, pos pts samples)
-  unpack(item, h)
+  unpack item h
   duration = samples
   if samples > 0x7fffffff
-    diagnostic(h, 2, samples) else refused
+    diagnostic h 2 samples else refused
     duration = 0
-  publish(.., 0) else refused
+  publish .. 0 else refused
   return
   refused:
-  release(..) either
+  release .. either
   fail
 
 # Initial short reads follow ffio_read_size. Secondary short reads in a multi-
 # block packet follow avio_read and return EOF. Both keep actual I/O errors.
 private fn read_payload(h offset size first eof invalid) -> status
-  payload(..) ?
+  payload .. ?
   if rc != size
     if rc >= 0x8000000000000000
       if first
@@ -124,11 +124,11 @@ private fn inspect(h offset first samples invalid) -> status
   let valid
   if samples != 0
     body = offset + 32
-    parameters(..) ?
+    parameters .. ?
     guard valid == 1 else bad
   return 0
   bad:
-  invoke diagnostic(h, 3, 0) ?
+  invoke diagnostic h 3 0 ?
   status = invalid
 
 namespace wv
@@ -138,131 +138,131 @@ fn file_open(h eof invalid unsupported external unknown) -> status
   headers:
   rc = next_header(h, eof, invalid, unsupported)?
   guard rc == 0 else failed
-  fields(..) ?
+  fields .. ?
   if samples == 0
-    invoke skip(h, size) ?
+    invoke skip h size ?
     drop rc, pos, size, samples, flags, pts, total, version
     goto headers
   identity = h
-  pack(item, identity)
+  pack item identity
   drop(rc)
   on fail goto abandoned
-  file_needs_metadata(flags, 0, scan)?
+  file_needs_metadata flags 0 scan?
   if scan == 0
     kind, off = 2, 0
     goto stream_parameters
   kind = 1
   amount = size + 32
-  invoke reserve(h, amount, 0, off, rc) ?
+  invoke reserve h amount 0 off rc ?
   guard rc == 0 else rejected
   drop(rc)
-  read_payload(h, off, size, 1, .., rc) ?
+  read_payload h off size 1 .. rc ?
   guard rc == 0 else rejected
   drop(rc)
   stream_parameters:
   primary = 1
-  inspect(h, off, primary, .., rc) ?
+  inspect h off primary .. rc ?
   guard rc == 0 else rejected
-  select.eq(duration, total, 0xffffffff, unknown, total)
+  select.eq duration total 0xffffffff unknown total
   drop(rc)
-  declare(.., 2, 64, 0, 1, rc) ?
+  declare .. 2 64 0 1 rc ?
   guard rc == 0 else rejected
-  layout(..) ?
+  layout .. ?
   if mask == 0
-    invoke assign_channels(h, channels) ?
+    invoke assign_channels h channels ?
     goto after_layout
-  assign_speakers(..) ?
+  assign_speakers .. ?
   after_layout:
-  invoke position(h, end, tag) ?
-  saved(.., mark, seekable) ?
+  invoke position h end tag ?
+  saved .. mark seekable ?
   guard seekable != 0 else finish
   tags:
-  tags(..) ?
+  tags .. ?
   if count == 0
-    id3(..) ?
-  invoke restore(h, end) ?
+    id3 .. ?
+  invoke restore h end ?
   finish:
   firstdata = pos + 32
-  save_first(..) else external_result
+  save_first .. else external_result
   return 0
   rejected:
-  drop_packet(item) else external_result
+  drop_packet item else external_result
   failed:
   return rc
   abandoned:
-  drop_packet(item) -> external_result, external_result
+  drop_packet item -> external_result, external_result
   external_result:
   status = external
 
 fn file_read(h eof invalid unsupported external) -> status
   let item, pos size samples flags pts total version off now tag
-  saved(..) ?
+  saved .. ?
   guard present != 0 else first
-  invoke position(h, now, tag) ?
+  invoke position h now tag ?
   if now != end
-    discard_saved(..) ?
+    discard_saved .. ?
     goto first
-  recover(..) ?
+  recover .. ?
   if present != 2
     identity = h
-    pack(item, identity)
-    fields(..) else abandoned
+    pack item identity
+    fields .. else abandoned
     start = pos
     goto tail
     first:
     rc = next_header(h, eof, invalid, unsupported)?
     guard rc == 0 else failed
     drop(rc)
-  fields(..) ?
+  fields .. ?
   start = pos
   amount = size + 32
-  invoke reserve(h, amount, 0, off, rc) ?
+  invoke reserve h amount 0 off rc ?
   identity = h
-  pack(item, identity)
+  pack item identity
   guard rc == 0 else rejected
   drop(rc)
-  read_payload(h, off, size, 1, .., rc) else abandoned
+  read_payload h off size 1 .. rc else abandoned
   guard rc == 0 else rejected
   drop(rc)
   primary = 0
-  inspect(h, off, primary, .., rc) else abandoned
+  inspect h off primary .. rc else abandoned
   guard rc == 0 else rejected
   drop rc, off
   tail:
   if 0 >= (flags & 0x1000)
     drop pos, size, samples, flags, pts, total, version
-    next_header(.., rc) else abandoned
+    next_header .. rc else abandoned
     guard rc == 0 else rejected
-    fields(..) else abandoned
+    fields .. else abandoned
     amount = size + 32
     drop(rc)
-    reserve(h, amount, 1, off, rc) else abandoned
+    reserve h amount 1 off rc else abandoned
     guard rc == 0 else rejected
     drop(rc)
-    read_payload(h, off, size, 0, .., rc) else abandoned
+    read_payload h off size 0 .. rc else abandoned
     guard rc == 0 else rejected
     drop(rc)
     primary = 0
-    inspect(h, off, primary, .., rc) else abandoned
+    inspect h off primary .. rc else abandoned
     guard rc == 0 else rejected
     drop rc, off
     goto tail
-  put_packet(item, start, ..) else external_result
+  put_packet item start .. else external_result
   return 0
   rejected:
-  return_partial(item) else external_result
+  return_partial item else external_result
   failed:
   return rc
   abandoned:
-  drop_packet(item) -> external_result, external_result
+  drop_packet item -> external_result, external_result
   external_result:
   status = external
 
 fn file_close(h)
   let present end seekable, item
-  saved(..) ?
+  saved .. ?
   if present
-    recover(..) ?
+    recover .. ?
     identity = h
-    pack(item, identity)
-    invoke drop_packet(item) ?
+    pack item identity
+    invoke drop_packet item ?

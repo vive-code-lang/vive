@@ -53,19 +53,19 @@ fn exponents(sf:bytes, edit dst:mutbytes, rate block mixed, edit gain scale, pre
   if block == 2
     shortStart = longEnd = 0
     guard mixed != 0 else short_row
-    select.le(longEnd, rate, 2, 8, 6)
+    select.le longEnd rate 2 8 6
     shortStart = 3
   row = rate * 23
   while band != longEnd
     val = sf[idx]
     if pre != 0
       emphasis = band
-      invoke mp3_preemphasis(emphasis) ?
+      invoke mp3_preemphasis emphasis ?
       val += emphasis
     val <<= scale
     exponent = gain - val
     stop = row + band + 1
-    invoke mp3_long_bands(stop) ?
+    invoke mp3_long_bands stop ?
     width = stop - last
     width <<= 1
     last = stop
@@ -77,11 +77,11 @@ fn exponents(sf:bytes, edit dst:mutbytes, rate block mixed, edit gain scale, pre
   row = rate * 13
   while band != 13
     width = row + band
-    invoke mp3_short_band(width) ?
+    invoke mp3_short_band width ?
     window = 0
     repeat
-      select.eq(subgain, window, 0, g0, g1)
-      select.eq(subgain, window, 2, g2, subgain)
+      select.eq subgain window 0 g0 g1
+      select.eq subgain window 2 g2 subgain
       subgain <<= 3
       val = sf[idx]
       val <<= scale

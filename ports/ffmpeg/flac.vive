@@ -10,7 +10,7 @@ private fn flac_end(src:bytes, edit pos) -> consumed
   let padding
   gap = 0 -% pos & 7
   if gap
-    invoke bits_read(src, pos, gap, padding) ?
+    invoke bits_read src pos gap padding ?
     guard padding == 0
   footer = pos >> 3
   start = 0
@@ -39,7 +39,7 @@ private fn stereo(edit a b:owner, count assignment bps)
     guard assignment == 10
     # left = mid + ceil(side / 2), including negative odd side values.
     half = right +% 1
-    sar(half, half, 1, 64)
+    sar half half 1 64
     left +%= half
     right = left -% right
     range:
@@ -108,17 +108,17 @@ private fn collect_plane(edit plane packed:owner, count channel channels)
 private fn surround(edit src:bytes, edit dst:mutbytes, edit pos block, channels bps target) -> consumed
   let used, plane packed:owner
   total = block * channels
-  owner.new(plane, block) ?
-  owner.new(packed, total) else drop_plane
+  owner.new plane block ?
+  owner.new packed total else drop_plane
   channel = 0
   on fail goto drop_packed
   repeat
-    subframe(.., block, bps, plane) ?
-    collect_plane(.., block, channel, channels) ?
+    subframe .. block bps plane ?
+    collect_plane .. block channel channels ?
     channel += 1
   until channel >= channels
-  flac_end(.., used) ?
-  write_plane(dst, packed, total, ..) ?
+  flac_end .. used ?
+  write_plane dst packed total .. ?
   drop packed, plane
   return used
   drop_packed:
@@ -152,18 +152,18 @@ fn frame(edit src:bytes, edit dst:mutbytes, channels rate bps maxBlock) -> pcmBy
   guard assignment >= 8 else allocate
   widthB += 1
   allocate:
-  owner.new(a, block) ?
+  owner.new a block ?
   on fail goto drop_a
-  subframe(.., block, widthA, a) ?
+  subframe .. block widthA a ?
   if channels == 1
-    flac_end(..) ?
-    write_plane(dst, a, block, ..) ?
+    flac_end .. ?
+    write_plane dst a block .. ?
     goto finish
-  owner.new(b, block) ?
-  subframe(.., block, widthB, b) else drop_b
-  flac_end(..) else drop_b
-  stereo(a, b, block, ..) else drop_b
-  write_stereo(.., block, bps, target) else drop_b
+  owner.new b block ?
+  subframe .. block widthB b else drop_b
+  flac_end .. else drop_b
+  stereo a b block .. else drop_b
+  write_stereo .. block bps target else drop_b
   drop(b)
   finish:
   drop(a)

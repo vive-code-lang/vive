@@ -33,13 +33,13 @@ places: word
 namespace mp3_lsf
 
 private fn widths(edit sf class) -> packed
-  invoke mp3_lsf_radices(class) ?
+  invoke mp3_lsf_radices class ?
   widths, steps = 0, 3
   repeat
     radix = class & 15
     digit = 0
     if radix
-      divmod(q, digit, sf, radix) ?
+      divmod q digit sf radix ?
       sf = q
     widths <<%= 4
     widths +%= digit
@@ -78,7 +78,7 @@ private fn plan(edit sf, intensity block mixed) -> counts widths pre
   row = class *% 3
   if block == 2
     row = row +% 1 +% mixed
-  invoke mp3_lsf_counts(row) ?
+  invoke mp3_lsf_counts row ?
   groups = row
   slen = widths(edit sf, edit class)?
   return groups, slen, flag
@@ -86,7 +86,7 @@ private fn plan(edit sf, intensity block mixed) -> counts widths pre
 namespace mp3
 
 private fn mpeg1_plan(edit sf, block mixed) -> counts widths span
-  invoke mp3_slen_pair(sf) ?
+  invoke mp3_slen_pair sf ?
   if block == 2
     counts = 0x1212 -% mixed
     widths = sf

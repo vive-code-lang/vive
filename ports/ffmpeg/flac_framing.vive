@@ -98,9 +98,9 @@ private fn remainder(edit state, top mask polynomial)
   until !count
 
 private fn crc8_entry(edit value)
-  tabulate(u8, 256)
+  tabulate u8 256
   top, mask, polynomial = 128, 255, 0x07
-  remainder(value, ..) else failed
+  remainder value .. else failed
   return
   failed:
   fail
@@ -121,7 +121,7 @@ arithmetic checked
 # The high bits select how many more zero bytes follow after this byte.
 # One checked table covers all eight positions in a slicing-by-eight update.
 private fn crc16_slice(edit value)
-  tabulate(u16, 2048)
+  tabulate u16 2048
   count = value >> 8
   value &= 255
   value <<%= 8
@@ -246,7 +246,7 @@ private fn check_rate(src, edit pos, code rate)
   if code != 0
     if code < 12
       actual = code
-      invoke flac_rate_code(actual) ?
+      invoke flac_rate_code actual ?
       goto match
     if code == 12
       width, scale = 1, 1000
@@ -286,7 +286,7 @@ fn parse_frame_header(src, start channels rate bps maxBlock) -> block assignment
   guard depth & 1 == 0
   if depth
     depth >>= 1
-    invoke flac_depth_code(depth) ?
+    invoke flac_depth_code depth ?
     guard depth == bps
   mode = raw >> 4
   if mode < 8

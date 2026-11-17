@@ -48,7 +48,7 @@ fn prime_words(src:bytes, edit state:mutbytes, samples reverse big)
   count:
   i = 0
   repeat
-    read_u32_order(src, at, big, raw)?
+    read_u32_order src at big raw?
     value = raw
     drop(raw)
     n = value >> 31
@@ -57,10 +57,10 @@ fn prime_words(src:bytes, edit state:mutbytes, samples reverse big)
     lane = begin = 0
     median:
     current = state.u32le[lane <<% 2]
-    sar(width, current, 4, 32)
+    sar width current 4 32
     width = width +% 1 & 0xffffffff
     remain = value -% begin & 0xffffffff
-    select.lt(grow, remain, width, 0, 1)
+    select.lt grow remain width 0 1
     prime_update(edit state, lane, edit current, grow)?
     guard grow != 0, lane != 2 else advance
     begin = begin +% width & 0xffffffff

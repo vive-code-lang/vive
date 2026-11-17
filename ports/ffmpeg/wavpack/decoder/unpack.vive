@@ -24,7 +24,7 @@ private fn store_sample(edit dst:mutbytes, at mode big value)
       return
     dst.u16be[at] = store
     return
-  write_u32_order(dst, at, big, value)?
+  write_u32_order dst at big value?
 
 private fn emit_sample(side:bytes, edit dst:mutbytes, at mode extension big, edit cursor, limit cap padding, edit sample, extra width mask_and mask_or shift hybrid minimum maximum post flags float_flags scale exponent, edit checksum)
   let after crc
@@ -48,7 +48,7 @@ private fn emit_sample(side:bytes, edit dst:mutbytes, at mode extension big, edi
 fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, samples stereo mode big terms flags primary_limit primary_cap side_limit side_cap padding extra extra_width mask_and mask_or shift minimum maximum post float_flags scale exponent expected expected_extra check_crc explode) -> result remaining detail_l detail_r
   let a last l r next_crc valid
   guard samples <= 150000, mode <= 2, stereo <= 1
-  select.eq(bytes, mode, 0, 2, 4)
+  select.eq bytes mode 0 2 4
   narrow = mode == 0
   total = samples *% bytes
   size = left.len
@@ -61,24 +61,24 @@ fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, s
   joint = flags & 16
   extension = extra | extra_width | shift
   reconstruct = extension | post | hybrid
-  select.eq(reconstruct, mode, 2, 1, reconstruct)
+  select.eq reconstruct mode 2 1 reconstruct
   lower, upper = minimum, maximum
   if extension == 0
     declared = flags >> 13 & 31
     wv_shift_bounds(edit lower, edit upper, declared)?
   primary = 0
-  select.eq(secondary, extra, 0, 0, 32)
+  select.eq secondary extra 0 0 32
   crc2 = crc = 0xffffffff
   other = first = rem = code = pos = offset = count = 0
   loop:
   guard count < samples else verify
-  residual_value(data, entropy, primary, primary_limit, primary_cap, 0, .., a, last) ?
+  residual_value data entropy primary primary_limit primary_cap 0 .. a last ?
   guard last == 0 else terminal
   drop(last)
   if !stereo
     b = 0
     goto predict
-  residual_value(data, entropy, primary, primary_limit, primary_cap, 1, .., b, last) ?
+  residual_value data entropy primary primary_limit primary_cap 1 .. b last ?
   guard last == 0 else terminal
   drop(last)
   predict:
@@ -93,10 +93,10 @@ fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, s
     guard stereo != 0 else advance
     store_sample(edit right, offset, mode, big, r)?
     goto advance
-  emit_sample(side, left, offset, mode, extension, big, secondary, side_limit, side_cap, padding, l, extra, extra_width, mask_and, mask_or, shift, hybrid, lower, upper, .., crc2) else invalid
+  emit_sample side left offset mode extension big secondary side_limit side_cap padding l extra extra_width mask_and mask_or shift hybrid lower upper .. crc2 else invalid
   drop(l)
   guard stereo != 0 else advance
-  emit_sample(side, right, offset, mode, extension, big, secondary, side_limit, side_cap, padding, r, extra, extra_width, mask_and, mask_or, shift, hybrid, lower, upper, .., crc2) else invalid
+  emit_sample side right offset mode extension big secondary side_limit side_cap padding r extra extra_width mask_and mask_or shift hybrid lower upper .. crc2 else invalid
   advance:
   drop(r)
   pos = pos +% 1 & 7
@@ -108,9 +108,9 @@ fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, s
     code |= 2
     rem = primary_limit -% primary
   size = total -% offset
-  invoke byte_fill(left, offset, size, 0) ?
+  invoke byte_fill left offset size 0 ?
   guard stereo != 0 else verify
-  invoke byte_fill(right, offset, size, 0) ?
+  invoke byte_fill right offset size 0 ?
   verify:
   guard check_crc != 0 else done
   if crc != expected

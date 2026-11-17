@@ -26,7 +26,7 @@ fn packet(context packet, data:bytes, declared running invalid) -> status
   let samples
   if try samples(.., samples)
     next = running +% samples
-    invoke set_count(context, next) ?
+    invoke set_count context next ?
     write(..) ?
     return 0
   status = invalid
@@ -39,10 +39,10 @@ fn trailer(context seekable samples, prefix:mutbytes)
   if (samples >> 63) != 1
     guard samples < 0xffffffff else finish
   prefix.u32le[0] = (samples & 0xffffffff)
-  invoke tell(context, pos) ?
-  invoke seek(context, 12) ?
+  invoke tell context pos ?
+  invoke seek context 12 ?
   read prefix[0] u8(a, b, c0, d)
-  patch_bytes(..) ?
-  invoke seek(context, pos) ?
+  patch_bytes .. ?
+  invoke seek context pos ?
   finish:
-  tags(..) ?
+  tags .. ?

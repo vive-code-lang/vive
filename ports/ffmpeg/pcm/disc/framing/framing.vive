@@ -24,7 +24,7 @@ private fn geometry(bits channels) -> block spb
     goto count
   samples = channels <<% 2
   count:
-  divmod(spb, tail, samples, channels) ?
+  divmod spb tail samples channels ?
   block = samples *% bits >> 3
 
 places src:bytes
@@ -71,11 +71,11 @@ fn config(header:mutbytes, bits channels rate requested) -> allowed align bitrat
   br = bytes *% rate <<% 3
   if br <= 9800000
     b, s = geometry(bits, channels)?
-    divmod(f, tail, 2008, b) ?
+    divmod f tail 2008 b ?
     f +%= s -% 1
-    divmod(f, tail, f, s) ?
+    divmod f tail f s ?
     f *%= s
-    select.eq(f, requested, 0, f, requested)
+    select.eq f requested 0 f requested
     tag = channels -% 1 +% quant +% freq
     header[0] = 12
     header[1] = tag
@@ -89,7 +89,7 @@ fn config(header:mutbytes, bits channels rate requested) -> allowed align bitrat
 arithmetic wrapping
 
 fn send(samples spb block) -> blocks packet
-  divmod(count, tail, samples, spb) ?
+  divmod count tail samples spb ?
   packet = count * block + 3
   blocks = count
 
@@ -101,7 +101,7 @@ fn receive(bytes carry block spb) -> samples prefix joined direct tail_at tail_s
   count = (bytes + carry) / block
   want = block - carry
   head = min(bytes, want)
-  select.eq(head, carry, 0, 0, head)
+  select.eq head carry 0 0 head
   assembled = head == want
   whole = count - assembled
   at = whole * block + head
@@ -155,7 +155,7 @@ fn header(src, big) -> stage bits rate mask bitrate assignment samples payload c
   width = ch *% d
   br = width *% r
   width >>= 3
-  divmod(frames, tail, body, width) ?
+  divmod frames tail body width ?
   used = frames *% width
   eaten, level = used, 3
   guard frames != 0, big != 0, d == 16 else done
@@ -186,7 +186,7 @@ fn config(bits rate mask) -> tag frame
   scan:
   guard layout <= 11
   seen = layout
-  invoke bd_mask(seen) ?
+  invoke bd_mask seen ?
   if seen != 0
     guard seen != mask else found
   layout +%= 1

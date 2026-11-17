@@ -35,7 +35,7 @@ private fn registered_codec(src:bytes) -> kind channels rate bits
   guard src.u64be[0] == 0x4f70757348656164 else output
   zero = 0
   drop ch, hz
-  opus_head(src, zero, n, ch, skip, hz, gain) -> opus_ok, unknown_opus
+  opus_head src zero n ch skip hz gain -> opus_ok, unknown_opus
   unknown_opus:
   # The Ogg demuxer registers all minor versions/mapping families. Its
   # declared channel count still determines automatic stream selection.
@@ -82,7 +82,7 @@ arithmetic wrapping
 fn register(page:bytes, table:mutbytes, rows serial mode wanted best) -> next_rows choose score codec audio_index channels rate bits
   let next len complete stamp
   cap = table.len
-  divmod(slots, tail, cap, 16) ?
+  divmod slots tail cap 16 ?
   guard rows <= slots, mode <= 2
   i, index, take, new_score = 0, 0, 0, best
   scan:
@@ -102,9 +102,9 @@ fn register(page:bytes, table:mutbytes, rows serial mode wanted best) -> next_ro
   guard n != 0 else unidentified
   head = n + 27
   gp = last = idx = 0
-  invoke ogg_piece(page, idx, head, last, gp, next, len, complete, stamp) ?
+  invoke ogg_piece page idx head last gp next len complete stamp ?
   guard complete != 0 else unidentified
-  registered_codec(page[head,len], kind, ch, hz, bps)?
+  registered_codec page[head,len] kind ch hz bps?
   goto select
   unidentified:
   bps = hz = ch = kind = 0

@@ -12,7 +12,7 @@ namespace mp3
 
 private fn huff_tree(src, edit pos, limit book) -> symbol
   at, node = pos, book
-  invoke mp3_huff_root(node) ?
+  invoke mp3_huff_root node ?
   width = 0
   bit = bits_read_bounded(src, edit at, limit, width)?
   drop(bit)
@@ -22,7 +22,7 @@ private fn huff_tree(src, edit pos, limit book) -> symbol
     node <<%= 1
     node +%= bit
     drop(bit)
-    invoke mp3_huff_edge(node) ?
+    invoke mp3_huff_edge node ?
   pos = at
   symbol = node -% 32768
 
@@ -54,7 +54,7 @@ fn huff_pair(src, start limit book) -> next x y
   pos = start
   raw = huff_tree(src, edit pos, limit, book)?
   linbits = book
-  invoke mp3_huff_linbits(linbits) ?
+  invoke mp3_huff_linbits linbits ?
   a = raw >> 4
   b = raw & 15
   static for (source, target) in [(sx, a), (sy, b)]
@@ -72,7 +72,7 @@ fn huff_quad(src, start limit book) -> next values
   repeat
     if raw & mask != 0
       sign = bits_read_bounded(src, edit pos, limit, width)?
-      select.eq(value, sign, 0, 1, 255)
+      select.eq value sign 0 1 255
       drop(sign)
       value <<%= shift
       word +%= value

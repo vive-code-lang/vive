@@ -14,29 +14,29 @@ fn aptx_block_size(hd) -> size
 
 fn aptx_read_header(format codec hd nomem) -> status
   let stream block
-  new_stream(..) ?
+  new_stream .. ?
   if stream != 0
-    aptx_block_size(hd, block)?
+    aptx_block_size hd block?
     channels, start = 2, 0
-    describe(..) ?
+    describe .. ?
     return 0
   status = nomem
 
 # av_get_packet marks a positive short read corrupt. A short last packet is
 # still complete when it contains a whole number of aptX blocks.
 private fn finish(take item:PacketRead, edit block, corrupt) -> result
-  ff_packet_take(..) ?
+  ff_packet_take .. ?
   if status < 0x8000000000000000
-    divmod(full, remainder, status, block) ?
+    divmod full remainder status block ?
     if remainder == 0
       flags &= corrupt ^ 0xffffffffffffffff
-      set_flags(..) ?
+      set_flags .. ?
     return 0
   result = status
 
 fn aptx_read_packet(io packet hd corrupt) -> status
   let block, pending:PacketRead
-  aptx_block_size(hd, block)?
+  aptx_block_size hd block?
   size = block <<% 8
-  ff_packet_receive(.., pending) ?
-  finish(pending, .., status) ?
+  ff_packet_receive .. pending ?
+  finish pending .. status ?

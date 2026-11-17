@@ -8,7 +8,7 @@ places: word
 namespace wv
 
 private fn integer_sample(sample wide, edit mag any every unlike crc)
-  sar(sign, sample, 31, 32)
+  sar sign sample 31 32
   mag |= (sample ^ sign) & 0xffffffff
   any |= sample
   every &= sample
@@ -25,10 +25,10 @@ arithmetic wrapping
 fn shift_plane(edit plane:mutbytes, size shift big)
   at = 0
   while at < size
-    read_u32_order(plane, at, ..) ?
-    sar(value, value, shift, 32)
+    read_u32_order plane at .. ?
+    sar value value shift 32
     value &= 0xffffffff
-    write_u32_order(plane, at, big, value)?
+    write_u32_order plane at big value?
     drop(value)
     at += 4
 
@@ -47,11 +47,11 @@ fn scan_integer(edit left right:mutbytes, samples flags wide big previous_crc) -
     crc = 0xffffffff
   at, mag, any, every, unlike, result, packed = 0, 0, 0, 0xffffffff, 0, flags, 0
   while at < size
-    read_u32_order(left, at, big, sample)?
+    read_u32_order left at big sample?
     integer_sample(sample, wide, edit mag, edit any, edit every, edit unlike, edit crc)?
     drop(sample)
     if !mono
-      read_u32_order(right, at, big, sample)?
+      read_u32_order right at big sample?
       integer_sample(sample, wide, edit mag, edit any, edit every, edit unlike, edit crc)?
       drop(sample)
     guard wide == 0 else next
@@ -65,20 +65,20 @@ fn scan_integer(edit left right:mutbytes, samples flags wide big previous_crc) -
     guard wide != 0 else done
     result &= 0xfffffeff
     goto done
-  clz(width, mag)
+  clz width mag
   width = 64 - width
   shift = 0
   if any & 1 == 0
-    ctz(shift, any)
+    ctz shift any
     packed = shift << 8
     goto reduce
   if every & 1 != 0
     test = every ^ 0xffffffff
-    ctz(shift, test)
+    ctz shift test
     packed = shift << 16
     goto reduce
   guard unlike & 2 == 0 else reduce
-  ctz(shift, unlike)
+  ctz shift unlike
   shift -= 1
   packed = shift << 24
   reduce:

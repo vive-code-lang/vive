@@ -9,8 +9,8 @@ places dst:mutbytes
 namespace wv
 
 private fn extra_value(src:bytes, at big preshift width, edit dst, edit writer:LEBitWriter)
-  read_u32_order(src, at, ..) ?
-  sar(value, value, preshift, 32)
+  read_u32_order src at .. ?
+  sar value value preshift 32
   bits_le_append(edit dst, edit writer, width, value)?
 
 private fn extra_rows(left right:bytes, edit dst, edit writer:LEBitWriter, size mono width preshift big)
@@ -28,16 +28,16 @@ fn pack_extra_integer(left right:bytes, edit dst, samples flags width preshift b
     size = samples <<% 2
     guard size <= left.len
     mono = flags & 0x40000004
-    select.eq(channels, mono, 0, 2, 1)
+    select.eq channels mono 0 2 1
     if !mono
       guard size <= right.len
     amount = (samples *% width *% channels) +% 7 >> 3
     guard amount <= dst.len
-    bits_le_begin(0, writer)?
-    extra_rows(..) else cancel
-    bits_le_finish(.., total) else cancel
+    bits_le_begin 0 writer?
+    extra_rows .. else cancel
+    bits_le_finish .. total else cancel
     return total
   return 0
   cancel:
-  bits_le_cancel(writer) either
+  bits_le_cancel writer either
   fail

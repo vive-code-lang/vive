@@ -33,7 +33,7 @@ private fn copy(src:bytes, dst:mutbytes, n)
 # start granule of -1 after an entirely unfinished page.
 fn sample_time(samples rate) -> out
   guard rate <= 0xfffff
-  divmod(seconds, remaining, samples, rate) ?
+  divmod seconds remaining samples rate ?
   guard seconds <= 9223372036853
   return seconds *% 1000000 +% (remaining *% 1000000 +% (rate >> 1)) / rate
 
@@ -42,12 +42,12 @@ arithmetic wrapping
 private fn page_due(start end rate span) -> due
   let a
   guard span != 0, end != 0xffffffffffffffff else no
-  sample_time(end, rate, b)?
+  sample_time end rate b?
   if start == 0xffffffffffffffff
-    sample_time(1, rate, a)?
+    sample_time 1 rate a?
     elapsed = b + a
     goto compare
-  sample_time(start, rate, a)?
+  sample_time start rate a?
   guard a <= b else no
   elapsed = b - a
   compare:
@@ -73,7 +73,7 @@ fn batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next done
   guard pos == 0, used != 0, left > room else copying
   return pos, 0, 1
   copying:
-  divmod(q, tail, left, 255) ?
+  divmod q tail left 255 ?
   laces = q + 1
   free = 255 - count
   if laces <= free
@@ -100,7 +100,7 @@ fn batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next done
     goto lace
   state[at] = final
   to = used + 295
-  invoke copy(src[pos,bytes], state[to,bytes], bytes) ?
+  invoke copy src[pos,bytes] state[to,bytes] bytes ?
   count += put
   used += bytes
   write state[0] u64le(count, used)
@@ -126,8 +126,8 @@ fn batch_seal(edit state dst:mutbytes, serial seq eos) -> next written granule
   head = count + 27
   size = head + used
   guard size <= dst.len
-  invoke copy(state[40,count], dst[27,count], count) ?
-  invoke copy(state[295,used], dst[head,used], used) ?
+  invoke copy state[40,count] dst[27,count] count ?
+  invoke copy state[295,used] dst[head,used] used ?
   advance = seal_page(edit dst, size, serial, seq, flags, gp, count)?
   static for index in [0, 8]
     state.u64le[index] = 0

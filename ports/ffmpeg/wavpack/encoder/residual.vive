@@ -13,11 +13,11 @@ places dst state:mutbytes
 namespace wv
 
 private fn run_bits(edit dst, edit writer, count)
-  clz(width, count)
+  clz width count
   width = 64 -% width
   ones = (1 <<% width) -% 1
   bits_le_append(edit dst, edit writer, width, ones)?
-  bits_le_append(.., 1, 0) ?
+  bits_le_append .. 1 0 ?
   if width > 1
     n = width -% 1
     bits_le_append(edit dst, edit writer, n, count)?
@@ -32,7 +32,7 @@ private fn flush_parts(edit dst, edit writer, state)
   one = state.u32le[8]
   if one != 0
     if one >= 16
-      bits_le_append(.., 17, 65535) ?
+      bits_le_append .. 17 65535 ?
       one -%= 16
       run_bits(edit dst, edit writer, one)?
       state.u32le[16] = 0
@@ -42,13 +42,13 @@ private fn flush_parts(edit dst, edit writer, state)
     reset:
     state.u32le[8] = 0
   if state.u32le[16] != 0
-    bits_le_append(.., 1, 0) ?
+    bits_le_append .. 1 0 ?
     state.u32le[16] = 0
   count = state.u32le[20]
   if count != 0
     bits = state.u64le[0]
     if count > 32
-      bits_le_append(.., 32, bits) ?
+      bits_le_append .. 32 bits ?
       count -%= 32
       bits >>= 32
     bits_le_append(edit dst, edit writer, count, bits)?
@@ -73,7 +73,7 @@ private fn flush_words(edit dst, edit writer, edit state)
   data = state.u64le[0]
   data <<%= n
   prefix = data | (1 <<% ones) -% 1
-  bits_le_append(.., prefix) else slow
+  bits_le_append .. prefix else slow
   static for index in [8, 16]
     state.u32le[index] = 0
   guard count != 0 else done
@@ -89,31 +89,31 @@ private fn interval_step(edit state, channel index remaining) -> crossed delta
   off = (index <<% 2) +% channel
   width = (state.u32le[off]) >> 4
   width +%= 1
-  select.lt(grow, remaining, width, 0, 1)
+  select.lt grow remaining width 0 1
   delta = median_at(state, channel, index, grow)?
   crossed = grow
 
 private fn interval(edit state, channel sample) -> ones low high
   begin = 0
-  interval_step(.., 0, sample, crossed, delta) ?
+  interval_step .. 0 sample crossed delta ?
   if crossed == 0
     ones = 0
     goto result
   begin = delta
   drop delta, crossed
   remain = sample -% begin & 0xffffffff
-  interval_step(.., 1, remain, crossed, delta) ?
+  interval_step .. 1 remain crossed delta ?
   if crossed == 0
     ones = 1
     goto result
   begin = begin +% delta & 0xffffffff
   drop delta, crossed
   remain = sample -% begin & 0xffffffff
-  interval_step(.., 2, remain, crossed, delta) ?
+  interval_step .. 2 remain crossed delta ?
   if crossed == 0
     ones = 2
     goto result
-  divmod(count, rem, remain, delta) ?
+  divmod count rem remain delta ?
   ones = count +% 2
   count *%= delta
   begin = begin +% count & 0xffffffff
@@ -127,7 +127,7 @@ private fn residual_tail(state, sample, edit sign, low high)
   guard high != low else sign_bit
   maximum = high -% low & 0xffffffff
   code = sample -% low & 0xffffffff
-  clz(width, maximum)
+  clz width maximum
   width = 64 -% width
   extra = (1 <<% width) -% maximum -% 1 & 0xffffffff
   n = width -% 1
@@ -162,7 +162,7 @@ private fn emit_sample(edit dst, edit writer, edit state, channel, edit sample)
     state.u32le[12] = zero
     return
   if zero == 0
-    bits_le_append(.., 1, 0) ?
+    bits_le_append .. 1 0 ?
     goto value
   flush_words(edit dst, edit writer, edit state)?
   value:
@@ -193,12 +193,12 @@ private fn encode_rows(edit state dst, edit writer, left right:bytes, samples st
   i = 0
   while i != samples
     at = i <<% 2
-    read_u32_order(left, at, big, sample)?
-    emit_sample(.., 24, sample) ?
+    read_u32_order left at big sample?
+    emit_sample .. 24 sample ?
     drop(sample)
     if stereo
-      read_u32_order(right, at, big, sample)?
-      emit_sample(.., 36, sample) ?
+      read_u32_order right at big sample?
+      emit_sample .. 36 sample ?
       drop(sample)
     i +%= 1
   flush_words(edit dst, edit writer, edit state)?
@@ -206,10 +206,10 @@ private fn encode_rows(edit state dst, edit writer, left right:bytes, samples st
 fn encode_words(edit state dst, left right:bytes, samples stereo big) -> size
   let writer
   guard 48 <= state.len
-  bits_le_begin(0, writer)?
-  encode_rows(state[0,48], ..) else fail
-  bits_le_finish(.., amount) else fail
+  bits_le_begin 0 writer?
+  encode_rows state[0,48] .. else fail
+  bits_le_finish .. amount else fail
   return amount
   fail:
-  bits_le_cancel(writer) either
+  bits_le_cancel writer either
   fail

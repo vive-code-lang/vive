@@ -11,7 +11,7 @@ extern c pool_slot(job kind row channel) -> slot = ff_vive_wv_pool_slot
 # from writing back into a caller's literal or the active loop counters.
 private fn project_slot(job kind row channel) -> slot
   field, index, lane = kind, row, channel
-  invoke pool_slot(job, field, index, lane, slot) ?
+  invoke pool_slot job field index lane slot ?
 
 
 private fn fit_pool_slot(job kind row channel bytes invalid nomem) -> code
@@ -28,12 +28,12 @@ fn wv_term_planes(job terms flags samples invalid nomem) -> code
   rows = terms + 2
   bytes = samples << 2
   mono = flags & 0x40000004
-  select.eq(channels, mono, 0, 2, 1)
+  select.eq channels mono 0 2 1
   row = 0
   while row < rows
     channel = 0
     while channel < channels
-      fit_pool_slot(job, 0, .., status) ?
+      fit_pool_slot job 0 .. status ?
       guard status == 0 else refused
       drop(status)
       channel += 1
@@ -51,15 +51,15 @@ fn wv_search_planes(job flags samples invalid nomem) -> code
   if samples <= 0x1fffffff
     bytes = samples << 2
     mono = flags & 0x40000004
-    select.eq(channels, mono, 0, 2, 1)
+    select.eq channels mono 0 2 1
     row = 0
     while row < 2
       channel = 0
       while channel < channels
-        fit_pool_slot(job, 1, 0, .., status) ?
+        fit_pool_slot job 1 0 .. status ?
         guard status == 0 else refused
         drop(status)
-        fit_pool_slot(job, 2, .., status) ?
+        fit_pool_slot job 2 .. status ?
         guard status == 0 else refused
         drop(status)
         channel += 1
@@ -79,15 +79,15 @@ fn wv_close_work_planes(job)
   row = 0
   while row < 18
     static for index in [0, 1]
-      invoke drop_slot(job, 0, row, index) ?
+      invoke drop_slot job 0 row index ?
     row += 1
   channel = 0
   while channel < 2
     static for index in [3, 1]
-      invoke drop_slot(job, index, 0, channel) ?
+      invoke drop_slot job index 0 channel ?
     static for index in [0, 1]
-      invoke drop_slot(job, 2, channel, index) ?
+      invoke drop_slot job 2 channel index ?
     channel += 1
   static for index in [4, 5]
-    invoke drop_slot(job, index, 0, 0) ?
-    invoke drop_slot(job, index, 0, 1) ?
+    invoke drop_slot job index 0 0 ?
+    invoke drop_slot job index 0 1 ?

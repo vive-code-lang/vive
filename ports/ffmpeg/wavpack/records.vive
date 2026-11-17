@@ -8,12 +8,12 @@ fn wv_record(src:bytes, pos) -> id start size padded next status
   count = bytes = units = tag = 0
   end = at = pos
   limit = src.len
-  bytes.read(tag, src, at, u8) else short
+  bytes.read tag src at u8 else short
   at +%= 1
-  bytes.read(units, src, at, u8) else short
+  bytes.read units src at u8 else short
   at +%= 1
   if tag & 0x80
-    bytes.read(high, src, at, u16le) else short
+    bytes.read high src at u16le else short
     high <<%= 8
     units |= high
     at +%= 2

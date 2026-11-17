@@ -44,9 +44,9 @@ fn entropy_rows(packet main:bytes, edit side first second work staged out:mutbyt
   let layer rateIndex lsf channels modeExt crc
   let term pre words emitted
   raw = packet.u32be[0]
-  invoke mpa_codes(raw, layer, rateIndex, lsf, channels, modeExt, crc) ?
+  invoke mpa_codes raw layer rateIndex lsf channels modeExt crc ?
   guard layer == 3, missing <= 511
-  select.eq(groups, lsf, 0, 2, 1)
+  select.eq groups lsf 0 2 1
   count = groups * channels
   need = count * 32
   guard need <= side.len
@@ -78,11 +78,11 @@ fn entropy_rows(packet main:bytes, edit side first second work staged out:mutbyt
         guard zeroAt < zeroEnd -> zero_band, advance
       pos = bits - gap
       intensity = modeExt & 1
-      select.eq(intensity, ch, 1, intensity, 0)
+      select.eq intensity ch 1 intensity 0
       if grp == 0
-        read_granule(main, side[at,32], second[bank,40], first[bank,40], work, staged[dest,1152], pos, .., term, pre, words) ?
+        read_granule main side[at,32] second[bank,40] first[bank,40] work staged[dest,1152] pos .. term pre words ?
         goto remember
-      read_granule(main, side[at,32], first[bank,40], second[bank,40], work, staged[dest,1152], pos, .., term, pre, words) ?
+      read_granule main side[at,32] first[bank,40] second[bank,40] work staged[dest,1152] pos .. term pre words ?
       remember:
       side[at + 16] = pre
       drop pre, words, term
@@ -93,5 +93,5 @@ fn entropy_rows(packet main:bytes, edit side first second work staged out:mutbyt
     until ch >= channels
     grp += 1
   until grp >= groups
-  invoke mp3_emit_spectra(staged[0,need], out[0,need], emitted) ?
+  invoke mp3_emit_spectra staged[0,need] out[0,need] emitted ?
   return count, skipped

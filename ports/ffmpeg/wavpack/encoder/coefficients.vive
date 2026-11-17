@@ -7,7 +7,7 @@ places: word
 # The encoder clips its predictor weights to [-1024, 1024]. Positive values
 # get the same small correction as the publisher before rounding to eight bits.
 private fn store_weight(input) -> code
-  sext(value, input, 32)
+  sext value input 32
   if (value >> 63) != 0
     n = 0 -% value
     n = min(1024, n)
@@ -18,22 +18,22 @@ private fn store_weight(input) -> code
   value -%= n
   round:
   value +%= 4
-  sar(value, value, 3, 32)
+  sar value value 3 32
   code = value & 255
 
 private fn read_weight(passes:bytes, at big) -> code
-  read_u32_order(passes, at, ..) ?
+  read_u32_order passes at .. ?
   code = store_weight(value)?
 
 private fn write_weight(dst:mutbytes, pos, edit passes:mutbytes, at big)
   packed = read_weight(passes, at, big)?
   dst.u8[pos] = packed
-  sext(value, packed, 8)
+  sext value packed 8
   value <<%= 3
   if (value >> 63) == 0
     value +%= value +% 64 >> 7
   value &= 0xffffffff
-  write_u32_order(passes, at, big, value)?
+  write_u32_order passes at big value?
 
 arithmetic wrapping
 
@@ -46,7 +46,7 @@ fn wv_term_weights(edit dst passes:mutbytes, count stride flags big) -> used
   n = count * stride
   guard n <= passes.len
   mono = flags & 0x40000004
-  select.eq(channels, mono, 0, 2, 1)
+  select.eq channels mono 0 2 1
   last = count
   search:
   guard last != 0 else lengths
@@ -70,14 +70,14 @@ fn wv_term_weights(edit dst passes:mutbytes, count stride flags big) -> used
   weight = last * channels
   total = at + 2 + (weight + 1 & 0xfffffffe)
   guard total <= dst.len
-  wv_short_record(dst, 0, 2, count)?
-  wv_short_record(dst, at, 3, weight)?
+  wv_short_record dst 0 2 count?
+  wv_short_record dst at 3 weight?
   index, pos = 0, 2
   while index < count
     row = index * stride
-    read_u32_order(passes, row, big, delta)?
+    read_u32_order passes row big delta?
     addr = row + 4
-    read_u32_order(passes, addr, ..) ?
+    read_u32_order passes addr .. ?
     n = value + 5 & 31 | (delta << 5)
     dst.u8[pos] = n
     drop value, delta

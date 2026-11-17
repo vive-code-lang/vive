@@ -59,7 +59,7 @@ fn anchor(data:bytes, size, laces:bytes, granule last eos) -> coded anchor corru
     guard last == 0x8000000000000000 else duration
   scan = 1
   duration:
-  opus_toc(data, start, ..) else invalid
+  opus_toc data start .. else invalid
   if scan == 0
     anchor = last
     publish:

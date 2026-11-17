@@ -16,7 +16,7 @@ fn integer_fields(data, prior_extra prior_shift prior_and prior_or) -> extra shi
   guard v <= 30 else bad_extra
   bits = v
   v = data.u8[1]
-  select.eq(move, v, 0, move, v)
+  select.eq move v 0 move v
   v = data.u8[2]
   if v != 0
     a, o, move = 1, 1, v

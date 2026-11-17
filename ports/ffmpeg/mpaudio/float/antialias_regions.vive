@@ -12,12 +12,12 @@ fn arm_low: aa_signature
   let nca right:f32
   nca = -ca
   right = y * nca
-  fp.fma(out, x, cs, right)
+  fp.fma out x cs right
 
 fn arm_high: aa_signature
   let right:f32
   right = y * cs
-  fp.fma(out, x, ca, right)
+  fp.fma out x ca right
 
 # The two-rounding FFmpeg control compiles the original with FP_CONTRACT off.
 fn split_low: aa_signature = x * cs - y * ca

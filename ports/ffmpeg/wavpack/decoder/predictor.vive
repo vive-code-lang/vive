@@ -23,18 +23,18 @@ private fn history(state, start term pos) -> prediction index
     index = 0
     return
   prediction = one *% 3 -% two
-  sar(prediction, prediction, 1, 32)
+  sar prediction prediction 1 32
   index = 0
 
 private fn advance(state, at delta prediction input narrow clip) -> sample
   weight = state.u32le[at]
-  sar(w, weight, 0, 32)
-  sar(a, prediction, 0, 32)
+  sar w weight 0 32
+  sar a prediction 0 32
   prod = w *% a +% 512
   if narrow == 0
-    sar(prod, prod, 10, 64)
+    sar prod prod 10 64
     goto finish
-  sar(prod, prod, 10, 32)
+  sar prod prod 10 32
   finish:
   reconstructed = input +% prod & 0xffffffff
   a = prediction & 0xffffffff
@@ -44,7 +44,7 @@ private fn advance(state, at delta prediction input narrow clip) -> sample
   if (out ^ a) & 0x80000000 == 0
     weight +%= delta
     guard clip != 0 else store
-    sar(w, weight, 0, 32)
+    sar w weight 0 32
     sign = w >> 63
     guard sign == 0 else store
     guard w <= 1024 else highest
@@ -54,7 +54,7 @@ private fn advance(state, at delta prediction input narrow clip) -> sample
     goto store
   weight -%= delta
   guard clip != 0 else store
-  sar(w, weight, 0, 32)
+  sar w weight 0 32
   sign = w >> 63
   guard sign != 0 else store
   guard 0 -% w <= 1024 else lowest
@@ -100,13 +100,13 @@ private fn decorrelate(edit pass:mutbytes, pos stereo narrow, edit left right)
   let l
   read pass[0] u32le(delta, term)
   if !stereo
-    ordinary(pass, 0, .., left, l) ?
+    ordinary pass 0 .. left l ?
     left = l
     return
-  sar(sign, term, 31, 32)
+  sar sign term 31 32
   guard sign == 0, term != 0 else cross
-  ordinary(pass, 0, .., left, l) ?
-  ordinary(pass, 1, .., right, r) ?
+  ordinary pass 0 .. left l ?
+  ordinary pass 1 .. right r ?
   goto save
   cross:
   l, r = crossed(edit pass, term, delta, narrow, left, right)?
@@ -114,7 +114,7 @@ private fn decorrelate(edit pass:mutbytes, pos stereo narrow, edit left right)
   left, right = l, r
 
 private fn absolute32(value) -> result
-  sar(result, value, 0, 32)
+  sar result value 0 32
   if (result >> 63) != 0
     result = 0 -% result
 
@@ -129,7 +129,7 @@ fn wv_predict(edit state, terms pos stereo narrow joint left right checksum) -> 
   at = 0
   passes:
   if at < end
-    decorrelate(state[at,80], .., x, y) ?
+    decorrelate state[at,80] .. x y ?
     at += 80
     goto passes
   if !stereo
@@ -143,7 +143,7 @@ fn wv_predict(edit state, terms pos stereo narrow joint left right checksum) -> 
     b = absolute32(y)?
     guard (a + b) <= 524288 else too_large
   if joint != 0
-    sar(half, x, 1, 32)
+    sar half x 1 32
     y = y - half & 0xffffffff
     x = x + y & 0xffffffff
   sum_crc = (checksum * 3 + x) * 3 + y & 0xffffffff

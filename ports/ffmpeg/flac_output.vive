@@ -17,7 +17,7 @@ fn flac_output_pcm(pcm:mutbytes, bits) -> written
   goto u8
   check24:
   guard bits == 24
-  divmod(q, tail, n, 3) ?
+  divmod q tail n 3 ?
   guard tail == 0
   while at != n
     x = pcm.u24be[at]
@@ -29,10 +29,10 @@ fn flac_output_pcm(pcm:mutbytes, bits) -> written
 # use FFmpeg's ordinary default, which differs from FLAC for 3..6 channels.
 private fn output_layout(channels, edit requested) -> mask digits
   codec = channels
-  invoke flac_layout_default(codec) ?
+  invoke flac_layout_default codec ?
   if requested == 0
     requested = channels -% 1
-    invoke wav_default_mask(requested) ?
+    invoke wav_default_mask requested ?
   if requested == codec
     return 0, 0
   guard requested <= 0x3ffff
@@ -60,7 +60,7 @@ private fn output_comment(dst:mutbytes, mask, edit digits)
   index = 0
   repeat
     c = index
-    invoke flac_mask_tag(c) ?
+    invoke flac_mask_tag c ?
     if c >= 97
       c -= 32
     dst[index + 62] = c
@@ -92,15 +92,15 @@ fn flac_output_header(edit dst:mutbytes, digest:bytes, channels rate bits, edit 
     size = digits + 98
     marker = 0x22
   guard size <= dst.len
-  bytes.read(first, digest, 0, u64be) ?
-  bytes.read(second, digest, 8, u64be) ?
+  bytes.read first digest 0 u64be ?
+  bytes.read second digest 8 u64be ?
   fields = rate << 44 ^ (channels - 1 << 41) ^ bits - 1 << 36 ^ total
-  bytes.write(dst, 0, u32be, 0x664c6143) ?
-  bytes.write(dst, 4, u32be, marker) ?
+  bytes.write dst 0 u32be 0x664c6143 ?
+  bytes.write dst 4 u32be marker ?
   static for index in [8, 10]
-    bytes.write(dst, index, u16be, block) ?
+    bytes.write dst index u16be block ?
   static for (offset, source, target) in [(12, u24be, minFrame), (15, u24be, maxFrame), (18, u64be, fields), (26, u64be, first), (34, u64be, second)]
-    bytes.write(dst, offset, source, target) ?
+    bytes.write dst offset source target ?
   if mask != 0
     output_comment(dst, mask, edit digits)?
   return size

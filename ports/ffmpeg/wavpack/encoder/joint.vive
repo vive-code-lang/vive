@@ -21,13 +21,13 @@ fn joint_samples(left right:bytes, edit delta mid:mutbytes, samples big)
     guard size <= length
   at = 0
   while at < size
-    read_u32_order(left, at, big, l)?
-    read_u32_order(right, at, big, r)?
+    read_u32_order left at big l?
+    read_u32_order right at big r?
     difference = l - r & 0xffffffff
-    sar(half, difference, 1, 32)
+    sar half difference 1 32
     average = r + half & 0xffffffff
-    write_u32_order(delta, at, big, difference)?
-    write_u32_order(mid, at, big, average)?
+    write_u32_order delta at big difference?
+    write_u32_order mid at big average?
     drop l, r
     at += 4
 
@@ -40,7 +40,7 @@ fn prepare_joint(job left right samples invalid nomem) -> code
   status = fit_work_plane(right, bytes, invalid, nomem)?
   guard status == 0 else failure
   drop(status)
-  transform(..) else refused
+  transform .. else refused
   return 0
   failure:
   return status

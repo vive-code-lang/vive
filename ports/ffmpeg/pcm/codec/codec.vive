@@ -20,7 +20,7 @@ places: word
 
 fn pcm_codec_kind(id) -> kind
   value = id
-  invoke pcm_layout(value) else unknown
+  invoke pcm_layout value else unknown
   return value
   unknown:
   kind = 0
@@ -55,33 +55,33 @@ fn pcm_codec_bytes(src:bytes, edit dst:mutbytes, kind encode host_big) -> writte
     if !biased
       guard width != 1, swap != 0 else copy
       if width == 2
-        invoke byte_swap16(src, dst, written) ?
+        invoke byte_swap16 src dst written ?
         return
       if width == 4
-        invoke byte_swap32(src, dst, written) ?
+        invoke byte_swap32 src dst written ?
         return
-      invoke byte_swap64(src, dst, written) ?
+      invoke byte_swap64 src dst written ?
       return
     mask = if input_big != 0 then 0x80 else 1 <<% (width *% 8 -% 1)
     if width == 1
-      invoke pcm_u8(src, dst, mask, written) ?
+      invoke pcm_u8 src dst mask written ?
       return
     if width == 2
       if swap == 0
-        invoke pcm_16_ll(src, dst, mask, written) ?
+        invoke pcm_16_ll src dst mask written ?
         return
-      invoke pcm_16_lb(src, dst, mask, written) ?
+      invoke pcm_16_lb src dst mask written ?
       return
     if width == 4
       if swap == 0
-        invoke pcm_32_ll(src, dst, mask, written) ?
+        invoke pcm_32_ll src dst mask written ?
         return
-      invoke pcm_32_lb(src, dst, mask, written) ?
+      invoke pcm_32_lb src dst mask written ?
       return
     if swap == 0
-      invoke pcm_64_ll(src, dst, mask, written) ?
+      invoke pcm_64_ll src dst mask written ?
       return
-    invoke pcm_64_lb(src, dst, mask, written) ?
+    invoke pcm_64_lb src dst mask written ?
     return
     copy:
     return byte_copy(src, edit dst)?
@@ -90,25 +90,25 @@ fn pcm_codec_bytes(src:bytes, edit dst:mutbytes, kind encode host_big) -> writte
   if encode == 0
     if input_big == 0
       if output_big == 0
-        invoke pcm_unpack24_ll(src, dst, mask, written) ?
+        invoke pcm_unpack24_ll src dst mask written ?
         return
-      invoke pcm_unpack24_lb(src, dst, mask, written) ?
+      invoke pcm_unpack24_lb src dst mask written ?
       return
     if output_big == 0
-      invoke pcm_unpack24_bl(src, dst, mask, written) ?
+      invoke pcm_unpack24_bl src dst mask written ?
       return
-    invoke pcm_unpack24_bb(src, dst, mask, written) ?
+    invoke pcm_unpack24_bb src dst mask written ?
     return
   if input_big == 0
     if output_big == 0
-      invoke pcm_pack24_ll(src, dst, mask, written) ?
+      invoke pcm_pack24_ll src dst mask written ?
       return
-    invoke pcm_pack24_lb(src, dst, mask, written) ?
+    invoke pcm_pack24_lb src dst mask written ?
     return
   if output_big == 0
-    invoke pcm_pack24_bl(src, dst, mask, written) ?
+    invoke pcm_pack24_bl src dst mask written ?
     return
-  invoke pcm_pack24_bb(src, dst, mask, written) ?
+  invoke pcm_pack24_bb src dst mask written ?
 
 # The native codec owns a reusable output shell. Once FFmpeg allocates its
 # buffer, exactly one of publish or discard must consume this obligation.
@@ -124,18 +124,18 @@ places item:BuiltPcm
 private fn copy_plane(edit item, index offset wire native kind) -> code
   let result
   with edit item as ..
-    transfer(handle, .., result) else refused
+    transfer handle .. result else refused
     return result
     refused:
     fail
 
 private fn deliver(take item)
-  unpack(item, handle)
-  publish(handle) either
+  unpack item handle
+  publish handle either
 
 private fn release(take item)
-  unpack(item, handle)
-  discard(handle) either
+  unpack item handle
+  discard handle either
 
 arithmetic wrapping
 
@@ -149,7 +149,7 @@ fn pcm_codec_frame(job kind requested channels count encode) -> status
       frames = count
       bytes = frames * minimum
       guard bytes <= 0x7fffffff -> setup, too_large
-    divmod(frames, remainder, count, minimum) ?
+    divmod frames remainder count minimum ?
     if frames == 0
       guard count == 0 else short_packet
     bytes = count - remainder
@@ -166,28 +166,28 @@ fn pcm_codec_frame(job kind requested channels count encode) -> status
       goto reserve
     native_span = span
     reserve:
-    allocate(.., code) ?
+    allocate .. code ?
     guard code == 0 else failed
     handle = job
-    pack(item, handle)
+    pack item handle
     offset = i = 0
     copy:
     guard i < planes else complete
     drop(code)
-    copy_plane(item, i, offset, span, native_span, ..) else conversion_error
+    copy_plane item i offset span native_span .. else conversion_error
     if code == 0
       offset += span
       i += 1
       goto copy
       complete:
-      deliver(item) either
+      deliver item either
       if encode == 0
         return bytes
       return 0
       conversion_error:
-      release(item) either
+      release item either
       fail
-    release(item) -> failed, failed
+    release item -> failed, failed
     failed:
     return code
   reason = 1
@@ -201,5 +201,5 @@ fn pcm_codec_frame(job kind requested channels count encode) -> status
   too_large:
   reason = 4
   invalid:
-  refuse(..) ?
+  refuse .. ?
   status = code

@@ -21,7 +21,7 @@ private fn field(src, edit position, width cap) -> value
 # Shift the block limits into the signed 32-bit sample domain.
 fn shift_bounds(edit minimum maximum, declared)
   static for field in [minimum, maximum]
-    sar(field, field, declared, 32)
+    sar field field declared 32
   minimum &= 0xffffffff
   maximum &= 0xffffffff
 
@@ -33,7 +33,7 @@ fn clip_shift(edit value, hybrid minimum maximum post)
     value = minimum
     goto scale
   bound = maximum ^ 0x80000000
-  select.lt(value, bound, key, maximum, value)
+  select.lt value bound key maximum value
   scale:
   value = value <<% post & 0xffffffff
 
@@ -95,17 +95,17 @@ fn float_sample(src, edit position, limit cap padding, edit sample, extra flags 
         exp &= 255
         goto trim
       exp, v = 255, 0
-      field(.., 1, cap, bits) ?
+      field .. 1 cap bits ?
       guard bits != 0 else commit
       drop(bits)
-      field(.., 23, cap, bits) ?
+      field .. 23 cap bits ?
       v = bits
       goto commit
     exp = max_exp
     guard exp != 0 else trim
-    clz(n, v)
+    clz n v
     n = 63 -% n
-    select.eq(n, v, 0, 0, n)
+    select.eq n v 0 0 n
     shift = 23 -% n
     if exp <= shift
       exp -%= 1
@@ -116,11 +116,11 @@ fn float_sample(src, edit position, limit cap padding, edit sample, extra flags 
     guard 0 >= flags & 1 else ones
     guard extra != 0 else trim
     if flags & 2 != 0
-      field(.., 1, cap, bits) ?
+      field .. 1 cap bits ?
       guard bits == 0 else ones
       drop(bits)
     guard flags & 4 != 0 else trim
-    field(.., shift, cap, bits) ?
+    field .. shift cap bits ?
     v |= bits
     goto trim
     ones:
@@ -131,21 +131,21 @@ fn float_sample(src, edit position, limit cap padding, edit sample, extra flags 
   v = exp = sign = 0
   guard extra != 0 else commit
   guard flags & 8 != 0 else commit
-  field(.., 1, cap, bits) ?
+  field .. 1 cap bits ?
   if bits != 0
     drop(bits)
-    field(.., 23, cap, bits) ?
+    field .. 23 cap bits ?
     v = bits
     drop(bits)
     guard max_exp >= 25 else read_sign
-    field(.., 8, cap, bits) ?
+    field .. 8 cap bits ?
     exp = bits
     drop(bits)
     goto read_sign
   drop(bits)
   guard flags & 16 != 0 else commit
   read_sign:
-  field(.., 1, cap, bits) ?
+  field .. 1 cap bits ?
   sign = bits
   commit:
   checksum *%= 27

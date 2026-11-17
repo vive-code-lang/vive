@@ -1,7 +1,7 @@
 import ../../core/std/bit_reader.vive
 
 fragment RestoreResidual()
-  sar(sum, sum, shift, 64)
+  sar sum sum shift 64
   residual = samples[i]?
   sum += residual
   drop(residual)
@@ -73,7 +73,7 @@ private fn rice_partition(src, edit pos, param first stop, edit samples)
     word4 <<%= shift
     cache +%= word4
     held +%= 32
-  clz(q, cache)
+  clz q cache
   length = q +% 1 +% param
   if length <= held
     shift = 64 -% length
@@ -247,9 +247,9 @@ private fn short: lpc_signature
 
 private fn predict: lpc_signature
   if order == 1
-    order1(..) -> done, invalid
+    order1 .. -> done, invalid
   if order <= 8
-    short(..) -> done, invalid
+    short .. -> done, invalid
   i = order
   while i < count
     j, prev, sum = 0, i, 0
@@ -280,17 +280,17 @@ private fn lpc(edit src, edit pos, count, edit order, edit samples, bias span_si
   field = 5
   shift = bits_read(src, edit pos, field)?
   guard shift <= 15
-  owner.new(coeffs, order) ?
+  owner.new coeffs order ?
   i = 0
   on fail goto release
   repeat
-    bits_signed(.., prec, coeff) ?
-    owner.store(coeffs, i, coeff) ?
+    bits_signed .. prec coeff ?
+    owner.store coeffs i coeff ?
     drop(coeff)
     i += 1
   until i >= order
-  residual(..) ?
-  lpc_predict(..) ?
+  residual .. ?
+  lpc_predict .. ?
   drop(coeffs)
   return
   release:

@@ -8,7 +8,7 @@ end
 places: word
 
 fn wv_standard_rate(edit rate)
-  invoke sample_rates(rate) ?
+  invoke sample_rates rate ?
 
 # The file demuxer reads the leading three bytes. The codec requires this
 # metadata record to contain exactly one unsigned 24-bit sample rate.

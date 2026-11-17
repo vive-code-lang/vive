@@ -26,7 +26,7 @@ fn metadata(edit dst, which, src:bytes) -> written
   guard size <= dst.len
   write dst[0] u32be(tag, stored)
   at = 8
-  copy(dst, at, src)?
+  copy dst at src?
   if stored != n
     at += n
     dst[at] = 0
@@ -48,7 +48,7 @@ fn header(edit dst, tags:bytes, codec channels rate preferred source_layout payl
   tag = preferred
   valid_tag:
   guard 1 <= rate, rate <= 0x7fffffff, known <= 1, payload <= 0xfffffff7
-  divmod(frames, rem, payload, align) ?
+  divmod frames rem payload align ?
   guard rem == 0
   n = tags.len
   guard n <= 0xffffffb0
@@ -74,9 +74,9 @@ fn header(edit dst, tags:bytes, codec channels rate preferred source_layout payl
   sound = payload + 8
   if known != 1
     sound = frames = form = 0
-  bytes.write(dst, AiffForm.id, 0x464f524d) ?
-  bytes.write(dst, AiffForm.size, form) ?
-  bytes.write(dst, AiffForm.kind, version) ?
+  bytes.write dst AiffForm.id 0x464f524d ?
+  bytes.write dst AiffForm.size form ?
+  bytes.write dst AiffForm.kind version ?
   pos = 12
   if version != 0x41494646
     write dst[12] u32be(0x46564552, 4, 0xa2805140)
@@ -84,8 +84,8 @@ fn header(edit dst, tags:bytes, codec channels rate preferred source_layout payl
   if chan_chunk != 0
     layout = channels - 3
     mask = layout
-    invoke aiff_layout_tag(layout) ?
-    invoke aiff_layout_mask(mask) ?
+    invoke aiff_layout_tag layout ?
+    invoke aiff_layout_mask mask ?
     write dst[edit pos] u32be(0x4348414e)
     dst.u32be[pos] = 12
     static for field in [layout, mask]
@@ -93,7 +93,7 @@ fn header(edit dst, tags:bytes, codec channels rate preferred source_layout payl
       dst.u32be[pos] = field
     pos += 4
     write dst[edit pos] u32be(0)
-  copy(dst, pos, tags)?
+  copy dst pos tags?
   pos += n
   dst.u32be[pos] = 0x434f4d4d
   size = 18

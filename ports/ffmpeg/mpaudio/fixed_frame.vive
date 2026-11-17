@@ -37,7 +37,7 @@ fn hybrid_frame(packet quant side first second small shifts mantissas wins:bytes
   layer, rate, lsf, channels, ext, crc = mpa_codes(raw)?
   guard layer == 3
   mode = raw >> 6 & 3
-  select.eq(grs, lsf, 0, 2, 1)
+  select.eq grs lsf 0 2 1
   guard concealedRows <= (grs *% channels)
   gr = big = 0
   repeat
@@ -52,32 +52,32 @@ fn hybrid_frame(packet quant side first second small shifts mantissas wins:bytes
       silent_spectrum(right)?
       goto inverse
     if gr == 0
-      fixed_granule(quant[quantAt,1152], side[sideAt,32], first[0,40], .., deq, left, big, result) ?
+      fixed_granule quant[quantAt,1152] side[sideAt,32] first[0,40] .. deq left big result ?
       drop(result)
       guard channels != 1 else inverse
       sideAt +%= 32
       quantAt +%= 1152
-      fixed_granule(quant[quantAt,1152], side[sideAt,32], first[40,40], .., deq, right, big, result) ?
+      fixed_granule quant[quantAt,1152] side[sideAt,32] first[40,40] .. deq right big result ?
       drop(result)
       guard mode == 1 else right_done
-      joint(side, sideAt, first[40,40], ..) ?
+      joint side sideAt first[40,40] .. ?
       goto right_done
-    fixed_granule(quant[quantAt,1152], side[sideAt,32], second[0,40], .., deq, left, big, result) ?
+    fixed_granule quant[quantAt,1152] side[sideAt,32] second[0,40] .. deq left big result ?
     drop(result)
     guard channels != 1 else inverse
     sideAt +%= 32
     quantAt +%= 1152
-    fixed_granule(quant[quantAt,1152], side[sideAt,32], second[40,40], .., deq, right, big, result) ?
+    fixed_granule quant[quantAt,1152] side[sideAt,32] second[40,40] .. deq right big result ?
     drop(result)
     guard mode == 1 else right_done
-    joint(side, sideAt, second[40,40], ..) ?
+    joint side sideAt second[40,40] .. ?
     right_done:
     sideAt -%= 32
     inverse:
-    inverse(side[sideAt,32], left, overlapL, sbL[sbAt,2304], .., hidden, big) ?
+    inverse side[sideAt,32] left overlapL sbL[sbAt,2304] .. hidden big ?
     if channels != 1
       sideAt +%= 32
-      inverse(side[sideAt,32], right, overlapR, sbR[sbAt,2304], .., hidden, big) ?
+      inverse side[sideAt,32] right overlapR sbR[sbAt,2304] .. hidden big ?
     gr +%= 1
   until gr >= grs
   groups = grs
@@ -102,7 +102,7 @@ private fn synth_channel(bands:bytes, edit ring tmp pcm:mutbytes, slots channels
   repeat
     srcAt = slot << 7
     dstAt = (slot << 5) * channels + ch << 1
-    synth_fixed(bands[srcAt,128], ring, tmp, pcm[dstAt,span], offset, dither, channels, ..) ?
+    synth_fixed bands[srcAt,128] ring tmp pcm[dstAt,span] offset dither channels .. ?
     offset, dither = next, residual
     drop next, residual
     slot += 1

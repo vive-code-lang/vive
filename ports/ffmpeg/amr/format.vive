@@ -25,23 +25,23 @@ private fn raw_probe(src, wide) -> score
   mode = toc >> 3 & 15
   guard mode < limit else bad
   size = base +% mode
-  invoke amr_frame_bytes(size) ?
+  invoke amr_frame_bytes size ?
   next = pos +% size
   at = pos +% 1
   # The first byte beyond the probe is zero in AVProbeData, and a valid TOC
   # always has bit 2 set. A missing payload byte therefore differs from it.
   on fail goto count
-  bytes.load(current, src, at) ?
+  bytes.load current src at ?
   guard current == toc
   at +%= 1
   repeated = toc *% 0x0101010101010101
   while 8 <= (next -% at)
-    bytes.read(current, src, at, u64le) ?
+    bytes.read current src at u64le ?
     guard current == repeated
     at +%= 8
   tail:
   guard at < next else advance
-  bytes.load(current, src, at) ?
+  bytes.load current src at ?
   guard current == toc
   at +%= 1
   goto tail
@@ -69,9 +69,9 @@ fn amrwb_probe(src) -> score
 
 fn amr_stream_info(kind) -> wide rate tag mono
   wide = kind & 1
-  select.eq(rate, wide, 0, 8000, 16000)
+  select.eq rate wide 0 8000 16000
   # The tag bytes in stream order are "samr" or "sawb".
-  select.eq(tag, wide, 0, 0x726d6173, 0x62776173)
+  select.eq tag wide 0 0x726d6173 0x62776173
   mono = kind < 2
 
 # AVIO supplies a zero-initialized 19-byte window and its actual read count.
@@ -94,11 +94,11 @@ fn amr_header(src, read) -> kind channels back valid
   valid = channels = 1
   goto rewind
   nb_multi:
-  bytes.read(channels, src, 12, u32le) else unknown
+  bytes.read channels src 12 u32le else unknown
   kind, used = 2, 16
   goto count
   wb_multi:
-  bytes.read(channels, src, 15, u32le) else unknown
+  bytes.read channels src 15 u32le else unknown
   kind, used = 3, 19
   count:
   valid = 0
