@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../mkv_mux/ebml.vive
+places: word
+arithmetic checked
+
+extern c hdr_payload job -> status size = ff_vive_mkw_hdr_payload
+extern c add_more job kind id offset size = ff_vive_mkw_add_more
+
+# Construct the children of a BlockMore. The body follows verbatim from
+# AVPacket storage or the FFmpeg HDR10+ serializer.
+fn mkw_prefix edit dst:mutbytes kind id size -> written
+  cursor = 0
+  ebml_put_uint(edit dst, edit cursor, 0xee, id)?
+  width, provider = 0, 0
+  if kind == 1
+    width, provider = 6, 0xb5003c000104
+  if kind == 2
+    width, provider = 4, 0xb4005000
+  ebml_put_header(edit dst, edit cursor, 0xa5, size + width)?
+  if width
+    ebml_put_be(dst, edit cursor, width, provider)?
+  return cursor
+
+# One BlockAddID per BlockMore, even when both registered T.35 providers
+# supplied a payload for the same video packet.
+fn mkw_packet opaque:bytes job video lcevc -> status maximum
+  highest = 0
+  if opaque.len >= 8
+    if opaque.u64be[0] == 1
+      add_more(job, 0, 1, 8, opaque.len - 8)?
+      highest = 1
+  if video
+    rc, hdr = hdr_payload(job)?
+    if (rc >> 63) != 0 return rc, highest
+    if lcevc
+      add_more(job, 2, 4, 0, lcevc)?
+      highest = 4
+    if hdr
+      id = 4
+      if lcevc
+        id = 5
+      add_more(job, 1, id, 0, hdr)?
+      highest = id
+  return 0, highest
+
+private fn mkw_mapping edit dst:mutbytes edit cursor, id
+  ebml_put_header(edit dst, edit cursor, 0x41e4, 8)?
+  ebml_put_uint(edit dst, edit cursor, 0x41e7, 4)?
+  ebml_put_uint(edit dst, edit cursor, 0x41f0, id)?
+
+# FFmpeg's 11-byte placeholders use an eight-byte size VINT.
+private fn mkw_placeholder edit dst:mutbytes edit cursor
+  ebml_put_id(edit dst, edit cursor, 0xec)?
+  ebml_put_vint(edit dst, edit cursor, 8, 2)?
+  ebml_put_be(dst, edit cursor, 2, 0)?
+
+# Seekable Tracks reserve one 11-byte mapping per possible T.35 ID.
+# A live AV1 TrackEntry must declare its possible IDs before its packets.
+fn mkw_track edit dst:mutbytes seekable finish video av1 maximum -> written
+  cursor = 0
+  if finish
+    ebml_put_uint(edit dst, edit cursor, 0x55ee, maximum)?
+    if maximum >= 4
+      mkw_mapping(edit dst, edit cursor, 4)?
+    if maximum == 5
+      mkw_mapping(edit dst, edit cursor, 5)?
+  else
+    if seekable
+      ebml_put_uint(edit dst, edit cursor, 0x55ee, 0)?
+      if video
+        mkw_placeholder(edit dst, edit cursor)?
+      if av1
+        mkw_placeholder(edit dst, edit cursor)?
+    else
+      if av1
+        ebml_put_uint(edit dst, edit cursor, 0x55ee, 5)?
+        mkw_mapping(edit dst, edit cursor, 4)?
+        mkw_mapping(edit dst, edit cursor, 5)?
+  return cursor

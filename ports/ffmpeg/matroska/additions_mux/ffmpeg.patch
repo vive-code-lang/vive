@@ -1,0 +1,168 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-mkv-additions-mux use checked Matroska block additions on output [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_mkv_additions_mux
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_mkv_additions_mux && { require libvive_mkv_additions_mux vive_mkv_additions_mux.h vive_mkw_track -lvive_mkv_additions_mux;
++    avformat_extralibs="$avformat_extralibs libvive_mkv_additions_mux_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/matroskaenc.c
++++ b/libavformat/matroskaenc.c
+@@ -115,4 +115,7 @@
+     EBML_UTF8 = EBML_STR,
+     EBML_BIN,
++#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX
++    EBML_BIN_PREFIXED,
++#endif
+     EBML_BLOCK,   ///< pseudo-type for writing (Simple)Blocks
+     EBML_MASTER,
+@@ -131,4 +134,11 @@
+     int containing_master;         ///< -1 if no parent exists
+ } EbmlMaster;
++
++#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX
++typedef struct EbmlBinaryParts {
++    const uint8_t *prefix, *body;
++    unsigned prefix_size;
++} EbmlBinaryParts;
++#endif
+ 
+ typedef struct EbmlElement {
+@@ -143,4 +153,7 @@
+         const char    *str;
+         const uint8_t *bin;
++#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX
++        const EbmlBinaryParts *parts;
++#endif
+         struct MatroskaMuxContext *mkv; ///< used by EBML_BLOCK
+         EbmlMaster master;
+@@ -759,4 +772,18 @@
+             break;
+         }
++#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX
++        case EBML_BIN_PREFIXED: {
++            const uint8_t *body = elem->priv.parts->body;
++            uint64_t size = elem->size - elem->priv.parts->prefix_size;
++            avio_write(pb, elem->priv.parts->prefix, elem->priv.parts->prefix_size);
++            while (size > INT_MAX) {
++                avio_write(pb, body, INT_MAX);
++                body += INT_MAX;
++                size -= INT_MAX;
++            }
++            avio_write(pb, body, size);
++            break;
++        }
++#endif
+         case EBML_BLOCK:
+             ebml_writer_write_block(elem, pb);
+@@ -1732,4 +1759,20 @@
+ }
+ 
++#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX
++#include <vive_mkv_additions_mux.h>
++
++static void mkv_put_addition_mapping(AVIOContext *pb, int seekable, int finish,
++                                     const AVCodecParameters *par, uint64_t maximum)
++{
++    uint8_t buf[4 + 2 * 11];
++    uint64_t size;
++    if (vive_mkw_track(buf, sizeof(buf), seekable, finish, par->codec_type == AVMEDIA_TYPE_VIDEO,
++                       par->codec_id == AV_CODEC_ID_AV1, maximum, &size))
++        avio_write(pb, buf, size);
++    else if (!pb->error)
++        pb->error = AVERROR_BUG;
++}
++#endif
++
+ static void mkv_write_blockadditionmapping(AVFormatContext *s, const MatroskaMuxContext *mkv,
+                                            const AVCodecParameters *par, AVIOContext *pb,
+@@ -1740,4 +1783,9 @@
+     const AVPacketSideData *sd;
+ 
++#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX
++    if (IS_SEEKABLE(s->pb, mkv))
++        track->blockadditionmapping_offset = avio_tell(pb);
++    mkv_put_addition_mapping(pb, IS_SEEKABLE(s->pb, mkv), 0, par, 0);
++#else
+     if (IS_SEEKABLE(s->pb, mkv)) {
+         track->blockadditionmapping_offset = avio_tell(pb);
+@@ -1755,4 +1803,5 @@
+     }
+ 
++#endif
+     sd = av_packet_side_data_get(par->coded_side_data, par->nb_coded_side_data,
+                                  AV_PKT_DATA_DOVI_CONF);
+@@ -2832,4 +2881,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX
++#include <mkv_additions_mux.h>
++#else
+ static void mkv_write_blockadditional(EbmlWriter *writer, const uint8_t *buf,
+                                       size_t size, uint64_t additional_id)
+@@ -2841,4 +2893,5 @@
+ }
+ 
++#endif
+ static int mkv_write_block(void *logctx, MatroskaMuxContext *mkv,
+                            AVIOContext *pb, const AVStream *st,
+@@ -2848,10 +2901,15 @@
+ {
+     const AVCodecParameters *par  = st->codecpar;
++#if !CONFIG_LIBVIVE_MKV_ADDITIONS_MUX
+     uint8_t t35_buf[6 + AV_HDR_PLUS_MAX_PAYLOAD_SIZE];
++    uint64_t additional_id;
++#endif
+     uint8_t *side_data;
+     size_t side_data_size;
+-    uint64_t additional_id;
+     unsigned track_number = track->track_num;
+     EBML_WRITER(12);
++#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX
++    FFViveMkvAdditions additions = { .writer = &writer, .pkt = pkt };
++#endif
+     int ret;
+ 
+@@ -2906,4 +2964,9 @@
+ 
+     ebml_writer_open_master(&writer, MATROSKA_ID_BLOCKADDITIONS);
++#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX
++    ret = mkv_collect_additions(&additions, track, par, IS_WEBM(mkv));
++    if (ret < 0)
++        return ret;
++#else
+     side_data = av_packet_get_side_data(pkt,
+                                         AV_PKT_DATA_MATROSKA_BLOCKADDITIONAL,
+@@ -2942,4 +3005,5 @@
+     }
+ 
++#endif
+     ebml_writer_close_or_discard_master(&writer);
+ 
+@@ -3360,4 +3424,7 @@
+                 avio_seek(track_bc, track->blockadditionmapping_offset, SEEK_SET);
+ 
++#if CONFIG_LIBVIVE_MKV_ADDITIONS_MUX
++                mkv_put_addition_mapping(track_bc, 1, 1, s->streams[i]->codecpar, track->max_blockaddid);
++#else
+                 put_ebml_uint(track_bc, MATROSKA_ID_TRACKMAXBLKADDID,
+                               track->max_blockaddid);
+@@ -3370,4 +3437,5 @@
+                     end_ebml_master(track_bc, mapping_master);
+                 }
++#endif
+             }
+         }
