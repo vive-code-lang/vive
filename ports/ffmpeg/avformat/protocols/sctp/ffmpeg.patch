@@ -1,0 +1,65 @@
+--- a/configure
++++ b/configure
+@@ -342,6 +342,7 @@
+   --disable-sdl2           disable sdl2 [autodetect]
+   --disable-securetransport disable Secure Transport, needed for TLS support
+                            on OSX if openssl and gnutls are not used [autodetect]
++  --enable-libvive-url-sctp use checked SCTP URL handling [no]
+   --enable-vapoursynth     enable VapourSynth demuxer [no]
+   --enable-whisper         enable whisper filter [no]
+   --disable-xlib           disable xlib [autodetect]
+@@ -2115,6 +2116,7 @@
+     mediacodec
+     ohcodec
+     openal
++    libvive_url_sctp
+     opengl
+     openssl
+     pocketsphinx
+@@ -7467,6 +7469,8 @@
+                                die "ERROR: openal not found"; } &&
+                              { test_cpp_condition "AL/al.h" "defined(AL_VERSION_1_1)" ||
+                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
++enabled libvive_url_sctp && { require libvive_url_sctp vive_url_sctp.h vive_url_sctp_scheme -lvive_url_sctp;
++                              avformat_extralibs="$avformat_extralibs libvive_url_sctp_extralibs"; }
+ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
+                                check_lib opencl OpenCL/cl.h clEnqueueNDRangeKernel "-framework OpenCL" ||
+                                check_lib opencl CL/cl.h clEnqueueNDRangeKernel -lOpenCL ||
+--- a/libavformat/sctp.c
++++ b/libavformat/sctp.c
+@@ -71,6 +71,7 @@
+  *  Ryan Layer <rmlayer@us.ibm.com>
+  */
+ 
++#if !CONFIG_LIBVIVE_URL_SCTP
+ static int ff_sctp_recvmsg(int s, void *msg, size_t len, struct sockaddr *from,
+                            socklen_t *fromlen, struct sctp_sndrcvinfo *sinfo,
+                            int *msg_flags)
+@@ -146,6 +147,8 @@
+ 
+     return sendmsg(s, &outmsg, flags | MSG_NOSIGNAL);
+ }
++
++#endif
+ 
+ typedef struct SCTPContext {
+     const AVClass *class;
+@@ -175,6 +178,9 @@
+     .version    = LIBAVUTIL_VERSION_INT,
+ };
+ 
++#if CONFIG_LIBVIVE_URL_SCTP
++#include <sctp_protocol.h>
++#else
+ static int sctp_open(URLContext *h, const char *uri, int flags)
+ {
+     struct addrinfo *ai, *cur_ai;
+@@ -349,6 +355,8 @@
+     return ret < 0 ? ff_neterrno() : ret;
+ }
+ 
++#endif
++
+ static int sctp_close(URLContext *h)
+ {
+     SCTPContext *s = h->priv_data;
