@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_ranges.vive
+import ../overlap_view.vive
+places: word
+arithmetic wrapping
+namespace img
+
+# With the x86 streaming-load path, a sufficiently wide positive line is
+# copied through the next whole cache line. That includes observable padding.
+fn stream_width width src_pitch dst_pitch granule -> copied
+  if granule == 1 return width
+  if src_pitch >= 0x8000000000000000 return width
+  if dst_pitch >= 0x8000000000000000 return width
+  mask = granule - 1
+  rounded = (width + mask) & (0xffffffffffffffff ^ mask)
+  if rounded > src_pitch return width
+  if rounded > dst_pitch return width
+  return rounded
+
+# Place row zero inside the smallest byte view covering a plane. Its address
+# can be at the high end when the exporter receives a negative line stride.
+fn extent pitch width rows -> first size
+  magnitude = pitch
+  if pitch >= 0x8000000000000000
+    magnitude = 0 - pitch
+  guard width <= magnitude
+  if rows >= 0x8000000000000000 return 0, 0
+  if rows == 0 return 0, 0
+  if width == 0 return 0, 0
+  distance = (rows - 1) * magnitude
+  select.lt first pitch 0x8000000000000000 0 distance
+  size = distance + width
+
+# The middle of the input is already inside the writable destination. Move
+# that segment before publishing the independently borrowed prefix and suffix.
+private fn row prefix suffix:bytes edit dst:mutbytes, middle shared source dest width
+  before = prefix.len
+  boundary = before + shared
+  front = center = 0
+  if source < before
+    front = min(width, before - source)
+  start = source + front
+  if start < boundary
+    center = min(width - front, boundary - start)
+    if center != 0
+      from = middle + start - before
+      to = dest + front
+      byte_move(edit dst, from, to, center)?
+  if front != 0
+    invoke byte_copy_into prefix[source,front] dst[dest,front] ?
+  done = front + center
+  tail = width - done
+  if tail != 0
+    from = source + done - boundary
+    to = dest + done
+    invoke byte_copy_into suffix[from,tail] dst[to,tail] ?
+
+fn rows prefix suffix:bytes edit dst:mutbytes, middle shared first src_pitch start dst_pitch width count
+  from, to, left = first, start, count
+  if shared == 0
+    if src_pitch == width
+      if dst_pitch == width
+        total = width * count
+        invoke byte_copy_into prefix[from,total] dst[to,total] ?
+        return
+    while left != 0
+      invoke byte_copy_into prefix[from,width] dst[to,width] ?
+      from += src_pitch
+      to += dst_pitch
+      left -= 1
+    return
+  while left != 0
+    row(prefix, suffix, edit dst, middle, shared, from, to, width)?
+    from += src_pitch
+    to += dst_pitch
+    left -= 1
+
+# Palette entries are native uint32 in source planes and little-endian in the
+# linear interchange buffer. Earlier writes remain visible to aliased reads.
+fn pack_palette prefix suffix:bytes edit dst:mutbytes, middle shared big
+  at = 0
+  while at < 1024
+    color = ff_overlap_word(prefix, suffix, dst, middle, shared, at, 4, big)?
+    dst.u32le[at] = color
+    at += 4
