@@ -3700,5 +3700,15 @@
       "bytes": 3492,
       "source_revision": "f597864ae69a2275cdb52fe2d466c959861981a5"
     }
+  ],
+  "incoming-owning-sums-linux-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "incoming-owning-sums-linux-20261117.tar.gz",
+      "bytes": 785642,
+      "directory": ".research-cache/evidence/pattern-in-scope/incoming-owning-sums-linux-20261117",
+      "inventory": "docs/artifacts/inventories/incoming-owning-sums-linux-20261117.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
