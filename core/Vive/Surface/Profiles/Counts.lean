@@ -18,6 +18,23 @@ private def acquisition (g : Graph) (u : ModuleFacts) (f : FunctionFacts) : Bool
   let some (.result ok err) := f.fn.result | return false
   return f.external && (ownerOf g u ok.text).isSome && (ownerOf g u err.text).isNone
 
+/-- Only preliminary syntax: actual stored-provider authority, original taking
+    duty and call-site eligibility are checked later by Ownership. -/
+private def localTransitionSums (g : Graph) (u : ModuleFacts) : Bool := Id.run do
+  let some (resource,_) := u.resources[0]? | return false
+  let scalar := fun (t : TypeRef) => match t with
+    | .named name => name.text == "Bool" || u.source.declarations.any (fun d =>
+        d.name.text == name.text && (d.value matches .domain ..))
+    | _ => false
+  for d in u.source.declarations do
+    let .sum arms := d.value | continue
+    unless arms.any (fun (_,fields) => fields.any (mentionsOwner g u)) do continue
+    unless !d.isPublic && !arms.isEmpty && arms.all (fun (_,fields) =>
+        fields.size ≤ 2 && (fields[0]?.any fun t => match t with
+          | .named name => name.text == resource.name.text
+          | _ => false) && (fields.extract 1 fields.size).all scalar) do return false
+  return true
+
 private def opaqueOwners (g : Graph) (at_ : ModuleFacts × Site) : Except String Unit := do
   let (entry,s) := at_
   for group in g.units do
@@ -66,7 +83,8 @@ def counts (g : Graph) : Except String Unit := do
   let group := resources[0]!
   if g.units.size > 1 || !group.source.imports.isEmpty || group.resources.any (·.1.isPublic) then return ← opaqueOwners g site
   if group.resources.size != 1 then entry.fail s "S_RESOURCE" "owner/count composition requires one standalone parsed resource family"
-  if group.sums.any (mentionsOwner g group) then entry.fail s "S_RESOURCE" "owner/count composition excludes stored owning sums and transitions"
+  unless localTransitionSums g group do
+    entry.fail s "S_RESOURCE" "owner/count stored sums require private same-family owner-first scalar arms"
   for f in group.functions do
     let ownerRole := f.fn.result.any (mentionsOwner g group) || f.fn.params.any (fun p => p.type.any (mentionsOwner g group))
     if ownerRole && f.decl.isPublic then entry.fail s "S_RESOURCE" "owner/count boundaries exclude public owners"
