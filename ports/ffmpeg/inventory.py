@@ -13,13 +13,15 @@ from pathlib import Path
 
 PORT = Path(__file__).resolve().parent
 sys.path.insert(0, str(PORT))
+from inventory_coverage import current_claims
 from reference import CACHE, RELEASE, REVISION
 
 
 OUTPUT = PORT / "results/inventory.json"
 GUIDE = OUTPUT.with_suffix(".md")
 PORTING = PORT / "PORTING.md"
-VIVE_BASE = "127e50ccb34c74efd6cb1a29c4f5945ac1faf27b"
+HISTORICAL_BASE = "127e50ccb34c74efd6cb1a29c4f5945ac1faf27b"
+VIVE_BASE = "94d4da864ba10016b63108093d00daaaee185034"
 
 # FFmpeg configure obtains --list-* from these extern declarations.
 REGISTRIES = {
@@ -40,6 +42,7 @@ STATUS = {
     "source_owned": "The entire named component in this role is implemented in Vive and qualified. Independent public API, tool and equivalence gates still apply.",
     "partial_callback": "A registered upstream path calls a checked Vive payload, helper or supported profile. Remaining native work and fallback are described in its evidence.",
     "partial_standalone": "A separate checked implementation covers a selected comparable profile through its own command or caller. This card does not establish a replacement in the upstream registration.",
+    "registered_unqualified": "There is a checked implementation and a registered call site. This review has no matched, role-specific execution result for that registration.",
     "foreign_dispatch": "A documented Vive command delegates this work to native FFmpeg or the host. Exercising it contributes no source-owned implementation.",
     "unported": "No evidenced Vive port or specifically attributed dispatch for this role in this review. A stock or hybrid binary may still provide it.",
 }
@@ -479,22 +482,41 @@ LIBRARY_PROFILES = {
 
 TOOLS = {
     "ffmpeg": ("partial_callback",
-               "The actual opt-in ffmpeg groups command-line arguments with checked Vive. FFmpeg owns the "
-               "option tables, setters, graph and scheduler. The separate vive-ffmpeg runs selected image, "
+               "The opt-in ffmpeg groups arguments and applies option groups with checked Vive. FFmpeg owns "
+               "the option tables, setters, graph and scheduler. The separate vive-ffmpeg runs selected image, "
                "audio, container, remux and recode commands.",
-               ["fftools/results.json", "fftools/README.md", "README.md"]),
+               ["fftools/results.json", "fftools/group-results-linux.json", "fftools/README.md", "README.md"]),
     "ffprobe": ("partial_standalone",
                 "The independent probe reads selected WAVE, Matroska and AIFF inputs. It reports packets, "
                 "streams, chapters, formats and errors, with JSON, default, compact, CSV, flat and INI "
-                "writers. Native discovery still serves the separate linked probe; other inputs, fields "
-                "and writers remain open.",
-                ["probe/README.md", "probe/aiff-results.json", "probe/hierarchy-results.json", "probe/section-results.json"]),
-    "ffplay": ("partial_standalone",
+                "writers. The registered tool has a checked flat argument walker. Native discovery, other "
+                "inputs, fields and writers remain open.",
+                ["probe/README.md", "probe/aiff-results.json", "probe/hierarchy-results.json", "probe/section-results.json", "fftools/flat_check.py"]),
+    "ffplay": ("partial_callback",
                "The independent SDL2 player handles integer WAVE/FLAC audio or progressive 8-bit Y4M "
-               "video, with checked clocks, seeking, pause and drain. The recorded headless SDL audio "
-               "and video backends were exercised; general A/V sync, protocols, devices and the native "
-               "upstream program remain outside this profile.",
-               ["play/README.md", "play/results/qualification.json", "play/results/sanitize.json"]),
+               "video, with checked clocks, seeking, pause and drain on the SDL dummy backends. Registered "
+               "FFplay callback comparisons separately cover selected clock, read and presentation decisions. "
+               "Full A/V synchronization, protocols and physical devices remain open.",
+               ["play/README.md", "play/results/qualification.json", "play/results/sanitize.json",
+                "../../benchmarks/studies/ffmpeg/reservation_products/filters/ffplay-callbacks/qualification-linux.json"]),
+}
+
+
+CURRENT_AVUTIL_PROFILES = {
+    "rational": {
+        "status": "partial_callback",
+        "upstream_functions": ["av_reduce", "av_mul_q", "av_div_q", "av_add_q", "av_sub_q", "av_nearer_q",
+                               "av_find_nearest_q_idx", "av_gcd_q", "av_q2intfloat", "av_d2q"],
+        "scope": "Ten public functions on the tested ABI. The native adapter finds the array terminator, av_d2q retains a floating-environment fallback, and header-inline helpers remain upstream.",
+        "source": ["avutil/rational/rational.vive", "avutil/rational/ffmpeg.patch"],
+        "evidence": ["avutil/rational/linux-public.json", "avutil/rational/README.md"],
+    },
+    "backpointer_copy": {
+        "status": "partial_callback", "upstream_functions": ["av_memcpy_backptr"],
+        "scope": "Public API copy from overlapping output history. Both standalone memory checks and MSZH/G.723.1 decoders observed the implementation.",
+        "source": ["avutil/backptr/backptr.vive", "avutil/backptr/ffmpeg.patch"],
+        "evidence": ["avutil/backptr/README.md", "avutil/backptr/results/summary.json"],
+    },
 }
 
 
@@ -514,7 +536,7 @@ def declarations(text, kind, suffix):
     return re.findall(rf"^[^#\n]*?extern[^\n]*?\b{kind} +ff_(\w+)_{suffix};", text, re.MULTILINE)
 
 
-def registry_rows(source, configure, work):
+def registry_rows(source, configure, work, claims):
     families = sorted(shell_words(configure, "COMPONENT_LIST"))
     if families != sorted(REGISTRIES):
         raise ValueError(f"upstream component families changed: {families}")
@@ -526,7 +548,7 @@ def registry_rows(source, configure, work):
         if set(explicit) != set(names) or len(listed) != len(names):
             raise ValueError(f"configure list and source declarations differ for {family}: {set(explicit)^set(names)}")
         selected = {}
-        for label, profile in CLAIMS.items():
+        for label, profile in claims.items():
             for name in profile["roles"].get(family, []):
                 if name not in names:
                     raise ValueError(f"{label}: unknown {family}/{name}")
@@ -535,7 +557,7 @@ def registry_rows(source, configure, work):
         for name, labels in sorted(selected.items()):
             # One upstream role may have both a checked probe and a foreign consumer.
             # Keep both evidence cards and count the strongest source ownership once.
-            status = next(s for s in STATUS if any(CLAIMS[label]["status"] == s for label in labels))
+            status = next(s for s in STATUS if any(claims[label]["status"] == s for label in labels))
             covered[name] = {"status": status, "evidence": labels}
         rest = [name for name in names if name not in covered]
         counts = Counter(record["status"] for record in covered.values())
@@ -612,9 +634,12 @@ def libraries(source, configure):
         headers = sorted(make_words(make, "HEADERS"))
         if not headers or not all((path/h).is_file() for h in headers):
             raise ValueError(f"missing public headers for {name}")
+        profiles = LIBRARY_PROFILES.get(name, {})
+        if name == "avutil":
+            profiles = profiles | CURRENT_AVUTIL_PROFILES
         result["lib"+name] = dict(scope=LIBRARY_SCOPE[name], public_abi="upstream",
                                   headers=headers, generated_headers=sorted(make_words(make, "BUILT_HEADERS")),
-                                  checked_profiles=LIBRARY_PROFILES.get(name, {}))
+                                  checked_profiles=profiles)
     return result
 
 
@@ -657,8 +682,8 @@ def reference_tables(source, configure):
     }
 
 
-def pinned_receipt(path):
-    content = subprocess.check_output(["git", "-C", PORT, "show", f"{VIVE_BASE}:ports/ffmpeg/{path}"])
+def pinned_receipt(path, revision=HISTORICAL_BASE):
+    content = subprocess.check_output(["git", "-C", PORT, "show", f"{revision}:ports/ffmpeg/{path}"])
     return json.loads(content)
 
 
@@ -709,19 +734,30 @@ def inventory(source, work):
     if (source/"RELEASE").read_text().strip() != RELEASE:
         raise ValueError(f"expected FFmpeg {RELEASE}")
     config = (source/"configure").read_text()
-    files = set(subprocess.check_output(["git", "-C", PORT, "ls-tree", "-r", "--full-tree", "--name-only",
-                                         VIVE_BASE], text=True).splitlines())
+    additions = current_claims(claim, lambda path: pinned_receipt(path, VIVE_BASE))
+    claims = {**CLAIMS, **additions}
     profiles = [p for group in LIBRARY_PROFILES.values() for p in group.values()]
-    paths = [path for entry in [*CLAIMS.values(), *profiles] for path in entry["source"] + entry["evidence"]]
-    paths.extend(path for _, _, evidence in TOOLS.values() for path in evidence)
-    for path in paths:
-        if posixpath.normpath(posixpath.join("ports/ffmpeg", path)) not in files:
-            raise ValueError(f"claim file absent from Vive {VIVE_BASE}: {path}")
+    def files_at(revision):
+        return set(subprocess.check_output(["git", "-C", PORT, "ls-tree", "-r", "--full-tree", "--name-only",
+                                            revision], text=True).splitlines())
+
+    current_files = files_at(VIVE_BASE)
+    historical_files = files_at(HISTORICAL_BASE)
+    for revision, files, entries in [(HISTORICAL_BASE, historical_files, [*CLAIMS.values(), *profiles]),
+                                     (VIVE_BASE, current_files, [*additions.values(), *CURRENT_AVUTIL_PROFILES.values()])]:
+        for entry in entries:
+            for path in entry["source"] + entry["evidence"]:
+                if posixpath.normpath(posixpath.join("ports/ffmpeg", path)) not in files:
+                    raise ValueError(f"claim file absent from Vive {revision}: {path}")
+    for _, _, evidence in TOOLS.values():
+        for path in evidence:
+            if posixpath.normpath(posixpath.join("ports/ffmpeg", path)) not in current_files:
+                raise ValueError(f"tool evidence absent from Vive {VIVE_BASE}: {path}")
     revisions = {rev for entry in CLAIMS.values() for rev in entry.get("source_revisions", [])}
     revisions.update(profile["revision"] for profile in profiles)
     for rev in sorted(revisions):
-        subprocess.run(["git", "-C", PORT, "merge-base", "--is-ancestor", rev, VIVE_BASE], check=True)
-    rows = registry_rows(source, config, work)
+        subprocess.run(["git", "-C", PORT, "merge-base", "--is-ancestor", rev, HISTORICAL_BASE], check=True)
+    rows = registry_rows(source, config, work, claims)
     pcm = pinned_receipt("pcm/registry-framing.json")["registry"]
     pcm_coverage = {}
     for row in (r for r in rows if r["family"] in pcm):
@@ -740,7 +776,9 @@ def inventory(source, work):
     return dict(upstream=REVISION, release=RELEASE, vive_coverage_revision=VIVE_BASE, classification=STATUS,
                 counting="Each configurable (family, name) has exactly one status, the strongest evidenced in the order shown. All applicable evidence cards remain attached, including native dispatch in other commands. Unported names are the complement. Additional tables are separate denominators.",
                 configure_registered=sum(r["upstream_registered"] for r in rows), configure_by_status=totals,
-                rows=rows, claims=CLAIMS, combined_binary_profiles=binary_profiles(),
+                rows=rows, claims=claims,
+                evidence_editions={HISTORICAL_BASE: list(CLAIMS), VIVE_BASE: list(additions)},
+                combined_binary_profiles=binary_profiles(),
                 pcm_registry={"evidence": "pcm/registry-framing.json", "by_role": pcm_coverage},
                 complete_payload_claims=["g711", "pcm24", "linear_pcm", "qoi"],
                 programs=programs(source, config), frontend_tables=frontend_tables(source),
@@ -777,15 +815,15 @@ def replace_summary(path, body):
 def updated_guide(report):
     counts = report["configure_by_status"]
     lines = [
-        f"At Vive `{report['vive_coverage_revision'][:8]}`, **{counts['source_owned']:,} of the {report['configure_registered']:,} configurable upstream registry entries have a complete source-owned port**. "
-        f"Checked Vive code participates in {counts['partial_callback']:,} entries through a callback or shared helper. "
-        f"{counts['partial_standalone']:,} more have a selected standalone implementation, {counts['foreign_dispatch']:,} have documented native dispatch only, "
-        f"and {counts['unported']:,} have no evidenced implementation or specifically attributed dispatch in this review. "
-        "Each name, its implementation evidence and the unported complement appear in the [machine-readable inventory](inventory.json). "
+        f"At Vive `{report['vive_coverage_revision'][:8]}`, **{counts['source_owned']:,} of {report['configure_registered']:,} configurable FFmpeg roles have cleared full-source acceptance**. "
+        f"Matched executions reached checked code for {counts['partial_callback']:,} registered roles. "
+        f"Another {counts['partial_standalone']:,} have a qualified standalone profile and {counts['registered_unqualified']:,} have a registered implementation awaiting role-specific qualification. "
+        f"The review found native dispatch alone for {counts['foreign_dispatch']:,} and no attributed implementation for {counts['unported']:,}. "
+        "The inventory gives the source, scope and evidence for each covered name and lists every remaining name. [Machine-readable inventory](inventory.json) · "
         f"[Pinned FFmpeg source](https://github.com/FFmpeg/FFmpeg/tree/{REVISION})",
         "",
-        "| Upstream role | Configurable names | Source-owned | Partial callback | Partial standalone | Foreign dispatch only | Unported |",
-        "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+        "| Upstream role | Names | Source-owned | Qualified callback | Qualified standalone | Registered, unqualified | Native dispatch only | Unported |",
+        "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
     ]
     for row in report["rows"]:
         cells = [row["family"], f"{row['upstream_registered']:,}", *(f"{row['by_status'][s]:,}" for s in STATUS)]
@@ -799,8 +837,9 @@ def updated_porting(report):
     return replace_summary(
         PORTING, f"At Vive `{report['vive_coverage_revision'][:8]}`, {counts['source_owned']:,} of FFmpeg's "
         f"{report['configure_registered']:,} configurable role/name pairs have cleared full-source acceptance. "
-        f"Checked code runs in {counts['partial_callback']:,} registered entries. "
-        f"Another {counts['partial_standalone']:,} have standalone implementations of selected profiles, "
+        f"Matched executions reached checked code in {counts['partial_callback']:,} registered entries. "
+        f"Another {counts['partial_standalone']:,} have qualified standalone profiles, "
+        f"{counts['registered_unqualified']:,} have registered implementations awaiting role-specific qualification, "
         f"{counts['foreign_dispatch']:,} have only documented native dispatch, and {counts['unported']:,} remain unported. "
         "The three commands have partial coverage. All seven public library ABIs, four mandatory buffer filters and "
         "the full FATE matrix remain open. [Registry, tool, library and FATE inventory](results/inventory.md)"
@@ -818,16 +857,20 @@ def main():
     output.add_argument("--check", action="store_true", help="verify the checked-in JSON and generated documentation summaries")
     output.add_argument("--component", metavar="FAMILY:NAME", help="print the classification and evidence for one registry name")
     args = p.parse_args()
-    with tempfile.TemporaryDirectory() as tmp:
-        report = inventory(upstream_source(args, Path(tmp)), Path(tmp))
+    if args.component and not args.upstream and not args.archive:
+        report = json.loads(OUTPUT.read_text())
+    else:
+        with tempfile.TemporaryDirectory() as tmp:
+            report = inventory(upstream_source(args, Path(tmp)), Path(tmp))
     if args.component:
         family, sep, name = args.component.partition(":")
         row = next((r for r in report["rows"] if r["family"] == family), None)
         if not sep or not row or (name not in row["covered"] and name not in row["unported_names"]):
             p.error(f"unknown configure component {args.component!r}")
         item = row["covered"].get(name, {"status": "unported", "evidence": []})
+        revisions = {key: rev for rev, keys in report["evidence_editions"].items() for key in keys}
         print(json.dumps({"family": family, "name": name, "status": item["status"], "declaration": row["declaration"],
-                          "evidence": {k: report["claims"][k] for k in item["evidence"]}}, indent=2))
+                          "evidence": {k: dict(report["claims"][k], review_revision=revisions[k]) for k in item["evidence"]}}, indent=2))
         return
     body = json.dumps(report, indent=2) + "\n"
     if args.check:

@@ -1,11 +1,12 @@
 {
   "upstream": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1",
   "release": "8.1.1",
-  "vive_coverage_revision": "127e50ccb34c74efd6cb1a29c4f5945ac1faf27b",
+  "vive_coverage_revision": "94d4da864ba10016b63108093d00daaaee185034",
   "classification": {
     "source_owned": "The entire named component in this role is implemented in Vive and qualified. Independent public API, tool and equivalence gates still apply.",
     "partial_callback": "A registered upstream path calls a checked Vive payload, helper or supported profile. Remaining native work and fallback are described in its evidence.",
     "partial_standalone": "A separate checked implementation covers a selected comparable profile through its own command or caller. This card does not establish a replacement in the upstream registration.",
+    "registered_unqualified": "There is a checked implementation and a registered call site. This review has no matched, role-specific execution result for that registration.",
     "foreign_dispatch": "A documented Vive command delegates this work to native FFmpeg or the host. Exercising it contributes no source-owned implementation.",
     "unported": "No evidenced Vive port or specifically attributed dispatch for this role in this review. A stock or hybrid binary may still provide it."
   },
@@ -13,10 +14,11 @@
   "configure_registered": 2304,
   "configure_by_status": {
     "source_owned": 0,
-    "partial_callback": 94,
-    "partial_standalone": 37,
-    "foreign_dispatch": 6,
-    "unported": 2167
+    "partial_callback": 227,
+    "partial_standalone": 32,
+    "registered_unqualified": 51,
+    "foreign_dispatch": 5,
+    "unported": 1989
   },
   "rows": [
     {
@@ -25,10 +27,11 @@
       "upstream_registered": 607,
       "by_status": {
         "source_owned": 0,
-        "partial_callback": 47,
-        "partial_standalone": 6,
+        "partial_callback": 66,
+        "partial_standalone": 5,
+        "registered_unqualified": 3,
         "foreign_dispatch": 1,
-        "unported": 553
+        "unported": 532
       },
       "covered": {
         "adpcm_ima_wav": {
@@ -37,11 +40,53 @@
             "ima"
           ]
         },
+        "amrnb": {
+          "status": "partial_callback",
+          "evidence": [
+            "amr"
+          ]
+        },
+        "amrwb": {
+          "status": "partial_callback",
+          "evidence": [
+            "amr"
+          ]
+        },
         "apng": {
           "status": "partial_callback",
           "evidence": [
             "png_scanlines",
             "apng"
+          ]
+        },
+        "aura": {
+          "status": "partial_callback",
+          "evidence": [
+            "creative_yuv"
+          ]
+        },
+        "bmp": {
+          "status": "partial_callback",
+          "evidence": [
+            "bitmap"
+          ]
+        },
+        "cyuv": {
+          "status": "partial_callback",
+          "evidence": [
+            "creative_yuv"
+          ]
+        },
+        "dnxhd": {
+          "status": "partial_callback",
+          "evidence": [
+            "vc3_decode"
+          ]
+        },
+        "eightbps": {
+          "status": "partial_callback",
+          "evidence": [
+            "quicktime_8bps"
           ]
         },
         "ffv1": {
@@ -55,6 +100,19 @@
           "status": "partial_callback",
           "evidence": [
             "flac_decode"
+          ]
+        },
+        "g723_1": {
+          "status": "partial_callback",
+          "evidence": [
+            "backpointer"
+          ]
+        },
+        "gif": {
+          "status": "partial_callback",
+          "evidence": [
+            "gif_images",
+            "lzw"
           ]
         },
         "h264": {
@@ -73,10 +131,29 @@
             "nal"
           ]
         },
-        "mjpeg": {
-          "status": "partial_standalone",
+        "jpegls": {
+          "status": "partial_callback",
           "evidence": [
-            "jpeg"
+            "jpeg_markers"
+          ]
+        },
+        "mace3": {
+          "status": "partial_callback",
+          "evidence": [
+            "mace"
+          ]
+        },
+        "mace6": {
+          "status": "partial_callback",
+          "evidence": [
+            "mace"
+          ]
+        },
+        "mjpeg": {
+          "status": "partial_callback",
+          "evidence": [
+            "jpeg",
+            "jpeg_markers"
           ]
         },
         "mp3": {
@@ -96,6 +173,18 @@
           "status": "foreign_dispatch",
           "evidence": [
             "mpeg4"
+          ]
+        },
+        "mszh": {
+          "status": "partial_callback",
+          "evidence": [
+            "backpointer"
+          ]
+        },
+        "mxpeg": {
+          "status": "partial_callback",
+          "evidence": [
+            "jpeg_markers"
           ]
         },
         "pam": {
@@ -358,6 +447,48 @@
             "aes3"
           ]
         },
+        "sami": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "subtitle_readers"
+          ]
+        },
+        "srt": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "subtitle_readers"
+          ]
+        },
+        "subrip": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "subtitle_readers"
+          ]
+        },
+        "sunrast": {
+          "status": "partial_callback",
+          "evidence": [
+            "sunraster"
+          ]
+        },
+        "tiff": {
+          "status": "partial_callback",
+          "evidence": [
+            "lzw"
+          ]
+        },
+        "vp8": {
+          "status": "partial_callback",
+          "evidence": [
+            "vp8"
+          ]
+        },
+        "wavpack": {
+          "status": "partial_callback",
+          "evidence": [
+            "wavpack_codec"
+          ]
+        },
         "webp": {
           "status": "partial_standalone",
           "evidence": [
@@ -446,9 +577,7 @@
         "alias_pix",
         "als",
         "amr_nb_at",
-        "amrnb",
         "amrnb_mediacodec",
-        "amrwb",
         "amrwb_mediacodec",
         "amv",
         "anm",
@@ -470,7 +599,6 @@
         "atrac3p",
         "atrac3pal",
         "atrac9",
-        "aura",
         "aura2",
         "av1",
         "av1_amf",
@@ -488,7 +616,6 @@
         "binkaudio_rdft",
         "bintext",
         "bitpacked",
-        "bmp",
         "bmv_audio",
         "bmv_video",
         "bonk",
@@ -510,14 +637,12 @@
         "cpia",
         "cri",
         "cscd",
-        "cyuv",
         "dca",
         "dds",
         "derf_dpcm",
         "dfa",
         "dfpwm",
         "dirac",
-        "dnxhd",
         "dolby_e",
         "dpx",
         "dsd_lsbf",
@@ -542,7 +667,6 @@
         "eatgq",
         "eatgv",
         "eatqi",
-        "eightbps",
         "eightsvx_exp",
         "eightsvx_fib",
         "escape124",
@@ -564,12 +688,10 @@
         "frwu",
         "ftr",
         "g2m",
-        "g723_1",
         "g728",
         "g729",
         "gdv",
         "gem",
-        "gif",
         "gremlin_dpcm",
         "gsm",
         "gsm_ms",
@@ -622,7 +744,6 @@
         "ipu",
         "jacosub",
         "jpeg2000",
-        "jpegls",
         "jv",
         "kgv1",
         "kmvc",
@@ -659,8 +780,6 @@
         "loco",
         "lscr",
         "m101",
-        "mace3",
-        "mace6",
         "magicyuv",
         "mdec",
         "media100",
@@ -716,7 +835,6 @@
         "mss1",
         "mss2",
         "msvideo1",
-        "mszh",
         "mts2",
         "mv30",
         "mvc1",
@@ -724,7 +842,6 @@
         "mvdv",
         "mvha",
         "mwsc",
-        "mxpeg",
         "nellymoser",
         "notchlc",
         "nuv",
@@ -779,7 +896,6 @@
         "rv30",
         "rv40",
         "rv60",
-        "sami",
         "sanm",
         "sbc",
         "scpr",
@@ -804,13 +920,10 @@
         "speedhq",
         "speex",
         "srgc",
-        "srt",
         "ssa",
         "stl",
-        "subrip",
         "subviewer",
         "subviewer1",
-        "sunrast",
         "svq1",
         "svq3",
         "tak",
@@ -821,7 +934,6 @@
         "theora",
         "thp",
         "tiertexseqvideo",
-        "tiff",
         "tmv",
         "truehd",
         "truemotion1",
@@ -863,7 +975,6 @@
         "vp6a",
         "vp6f",
         "vp7",
-        "vp8",
         "vp8_cuvid",
         "vp8_mediacodec",
         "vp8_qsv",
@@ -883,7 +994,6 @@
         "vvc_qsv",
         "wady_dpcm",
         "wavarc",
-        "wavpack",
         "wbmp",
         "wcmv",
         "webvtt",
@@ -927,16 +1037,29 @@
       "upstream_registered": 275,
       "by_status": {
         "source_owned": 0,
-        "partial_callback": 36,
+        "partial_callback": 41,
         "partial_standalone": 8,
+        "registered_unqualified": 1,
         "foreign_dispatch": 1,
-        "unported": 230
+        "unported": 224
       },
       "covered": {
         "apng": {
           "status": "partial_standalone",
           "evidence": [
             "apng"
+          ]
+        },
+        "bmp": {
+          "status": "partial_callback",
+          "evidence": [
+            "bitmap"
+          ]
+        },
+        "dnxhd": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "vc3"
           ]
         },
         "ffv1": {
@@ -950,6 +1073,13 @@
           "status": "partial_callback",
           "evidence": [
             "flac_encode"
+          ]
+        },
+        "gif": {
+          "status": "partial_callback",
+          "evidence": [
+            "gif_images",
+            "lzw"
           ]
         },
         "libwebp": {
@@ -1205,6 +1335,24 @@
           "evidence": [
             "aes3"
           ]
+        },
+        "sunrast": {
+          "status": "partial_callback",
+          "evidence": [
+            "sunraster"
+          ]
+        },
+        "tiff": {
+          "status": "partial_callback",
+          "evidence": [
+            "lzw"
+          ]
+        },
+        "wavpack": {
+          "status": "partial_callback",
+          "evidence": [
+            "wavpack_codec"
+          ]
         }
       },
       "unported_names": [
@@ -1252,14 +1400,12 @@
         "avrp",
         "avui",
         "bitpacked",
-        "bmp",
         "cfhd",
         "cinepak",
         "cljr",
         "comfortnoise",
         "dca",
         "dfpwm",
-        "dnxhd",
         "dpx",
         "dvbsub",
         "dvdsub",
@@ -1274,7 +1420,6 @@
         "flashsv2",
         "flv",
         "g723_1",
-        "gif",
         "h261",
         "h263",
         "h263_v4l2m2m",
@@ -1399,11 +1544,9 @@
         "srt",
         "ssa",
         "subrip",
-        "sunrast",
         "svq1",
         "targa",
         "text",
-        "tiff",
         "truehd",
         "tta",
         "ttml",
@@ -1422,7 +1565,6 @@
         "vp9_mediacodec",
         "vp9_qsv",
         "vp9_vaapi",
-        "wavpack",
         "wbmp",
         "webvtt",
         "wmav1",
@@ -1448,6 +1590,7 @@
         "source_owned": 0,
         "partial_callback": 0,
         "partial_standalone": 0,
+        "registered_unqualified": 0,
         "foreign_dispatch": 0,
         "unported": 77
       },
@@ -1538,16 +1681,36 @@
       "upstream_registered": 366,
       "by_status": {
         "source_owned": 0,
-        "partial_callback": 1,
-        "partial_standalone": 11,
-        "foreign_dispatch": 1,
-        "unported": 353
+        "partial_callback": 50,
+        "partial_standalone": 8,
+        "registered_unqualified": 6,
+        "foreign_dispatch": 0,
+        "unported": 302
       },
       "covered": {
         "aiff": {
           "status": "partial_standalone",
           "evidence": [
-            "aiff"
+            "aiff",
+            "aiff_packets"
+          ]
+        },
+        "amr": {
+          "status": "partial_callback",
+          "evidence": [
+            "amr"
+          ]
+        },
+        "amrnb": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_amr"
+          ]
+        },
+        "amrwb": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_amr"
           ]
         },
         "apng": {
@@ -1556,16 +1719,46 @@
             "apng"
           ]
         },
+        "aptx": {
+          "status": "partial_callback",
+          "evidence": [
+            "aptx_formats"
+          ]
+        },
+        "aptx_hd": {
+          "status": "partial_callback",
+          "evidence": [
+            "aptx_formats"
+          ]
+        },
+        "av1": {
+          "status": "partial_callback",
+          "evidence": [
+            "av1_stream_probes"
+          ]
+        },
         "avi": {
           "status": "partial_standalone",
           "evidence": [
             "avi"
           ]
         },
+        "dnxhd": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "vc3"
+          ]
+        },
         "flac": {
           "status": "partial_standalone",
           "evidence": [
             "native_flac_files"
+          ]
+        },
+        "gif": {
+          "status": "partial_callback",
+          "evidence": [
+            "gif_demux"
           ]
         },
         "image2": {
@@ -1583,23 +1776,248 @@
             "webp_stills"
           ]
         },
-        "image_webp_pipe": {
-          "status": "partial_standalone",
+        "image_bmp_pipe": {
+          "status": "partial_callback",
           "evidence": [
-            "webp_stills"
+            "named_image_pipes"
+          ]
+        },
+        "image_cri_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_dds_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_dpx_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_exr_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_gem_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_gif_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_hdr_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_j2k_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_jpeg_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_jpegls_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_jpegxs_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_pam_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_pbm_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_pcx_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_pfm_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_pgm_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_pgmyuv_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_pgx_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_phm_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_photocd_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_pictor_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_png_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_ppm_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_psd_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_qdraw_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_qoi_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_sgi_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_sunrast_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_svg_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_tiff_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_vbn_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_webp_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "webp_stills",
+            "named_image_pipes"
+          ]
+        },
+        "image_xbm_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_xpm_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "image_xwd_pipe": {
+          "status": "partial_callback",
+          "evidence": [
+            "named_image_pipes"
+          ]
+        },
+        "ircam": {
+          "status": "partial_callback",
+          "evidence": [
+            "ircam_input"
+          ]
+        },
+        "ivf": {
+          "status": "partial_callback",
+          "evidence": [
+            "ivf"
           ]
         },
         "matroska": {
-          "status": "partial_standalone",
+          "status": "partial_callback",
           "evidence": [
             "matroska_probe",
-            "container_dispatch"
+            "container_dispatch",
+            "matroska_seek"
           ]
         },
         "mov": {
-          "status": "foreign_dispatch",
+          "status": "partial_callback",
           "evidence": [
-            "container_dispatch"
+            "container_dispatch",
+            "mov_sizes"
           ]
         },
         "mp3": {
@@ -1608,16 +2026,53 @@
             "mpeg_audio_packets"
           ]
         },
-        "ogg": {
-          "status": "partial_standalone",
+        "obu": {
+          "status": "partial_callback",
           "evidence": [
-            "ogg_flac"
+            "av1_stream_probes"
+          ]
+        },
+        "ogg": {
+          "status": "partial_callback",
+          "evidence": [
+            "ogg_flac",
+            "ogg_callbacks"
+          ]
+        },
+        "pcm_s16le": {
+          "status": "partial_callback",
+          "evidence": [
+            "pcm_format"
+          ]
+        },
+        "realtext": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "subtitle_readers"
+          ]
+        },
+        "scc": {
+          "status": "partial_callback",
+          "evidence": [
+            "scc"
+          ]
+        },
+        "subviewer": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "subtitle_readers"
           ]
         },
         "wav": {
           "status": "partial_standalone",
           "evidence": [
             "wave"
+          ]
+        },
+        "wv": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "wv_format"
           ]
         },
         "yuv4mpegpipe": {
@@ -1644,16 +2099,11 @@
         "afc",
         "aix",
         "alp",
-        "amr",
-        "amrnb",
-        "amrwb",
         "anm",
         "apac",
         "apc",
         "ape",
         "apm",
-        "aptx",
-        "aptx_hd",
         "apv",
         "aqtitle",
         "argo_asf",
@@ -1664,7 +2114,6 @@
         "ass",
         "ast",
         "au",
-        "av1",
         "avisynth",
         "avr",
         "avs",
@@ -1700,7 +2149,6 @@
         "dfpwm",
         "dhav",
         "dirac",
-        "dnxhd",
         "dsf",
         "dsicin",
         "dss",
@@ -1733,7 +2181,6 @@
         "g729",
         "gdv",
         "genh",
-        "gif",
         "gsm",
         "gxf",
         "h261",
@@ -1754,50 +2201,13 @@
         "ilbc",
         "image2_alias_pix",
         "image2_brender_pix",
-        "image_bmp_pipe",
-        "image_cri_pipe",
-        "image_dds_pipe",
-        "image_dpx_pipe",
-        "image_exr_pipe",
-        "image_gem_pipe",
-        "image_gif_pipe",
-        "image_hdr_pipe",
-        "image_j2k_pipe",
-        "image_jpeg_pipe",
-        "image_jpegls_pipe",
         "image_jpegxl_pipe",
-        "image_jpegxs_pipe",
-        "image_pam_pipe",
-        "image_pbm_pipe",
-        "image_pcx_pipe",
-        "image_pfm_pipe",
-        "image_pgm_pipe",
-        "image_pgmyuv_pipe",
-        "image_pgx_pipe",
-        "image_phm_pipe",
-        "image_photocd_pipe",
-        "image_pictor_pipe",
-        "image_png_pipe",
-        "image_ppm_pipe",
-        "image_psd_pipe",
-        "image_qdraw_pipe",
-        "image_qoi_pipe",
-        "image_sgi_pipe",
-        "image_sunrast_pipe",
-        "image_svg_pipe",
-        "image_tiff_pipe",
-        "image_vbn_pipe",
-        "image_xbm_pipe",
-        "image_xpm_pipe",
-        "image_xwd_pipe",
         "imf",
         "ingenient",
         "ipmovie",
         "ipu",
-        "ircam",
         "iss",
         "iv8",
-        "ivf",
         "ivr",
         "jacosub",
         "jpegxl_anim",
@@ -1854,7 +2264,6 @@
         "nsv",
         "nut",
         "nuv",
-        "obu",
         "oma",
         "osq",
         "paf",
@@ -1865,7 +2274,6 @@
         "pcm_f64le",
         "pcm_mulaw",
         "pcm_s16be",
-        "pcm_s16le",
         "pcm_s24be",
         "pcm_s24le",
         "pcm_s32be",
@@ -1890,7 +2298,6 @@
         "r3d",
         "rawvideo",
         "rcwt",
-        "realtext",
         "redspark",
         "rka",
         "rl2",
@@ -1906,7 +2313,6 @@
         "sap",
         "sbc",
         "sbg",
-        "scc",
         "scd",
         "sdns",
         "sdp",
@@ -1929,7 +2335,6 @@
         "srt",
         "stl",
         "str",
-        "subviewer",
         "subviewer1",
         "sup",
         "svag",
@@ -1972,7 +2377,6 @@
         "wsd",
         "wsvqa",
         "wtv",
-        "wv",
         "wve",
         "xa",
         "xbin",
@@ -1989,16 +2393,36 @@
       "upstream_registered": 184,
       "by_status": {
         "source_owned": 0,
-        "partial_callback": 1,
-        "partial_standalone": 8,
+        "partial_callback": 41,
+        "partial_standalone": 7,
+        "registered_unqualified": 26,
         "foreign_dispatch": 0,
-        "unported": 175
+        "unported": 110
       },
       "covered": {
-        "aiff": {
-          "status": "partial_standalone",
+        "ac3": {
+          "status": "registered_unqualified",
           "evidence": [
-            "aiff"
+            "raw_descriptors"
+          ]
+        },
+        "adx": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_descriptors"
+          ]
+        },
+        "aiff": {
+          "status": "partial_callback",
+          "evidence": [
+            "aiff",
+            "aiff_callbacks"
+          ]
+        },
+        "amr": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_amr"
           ]
         },
         "apng": {
@@ -2007,10 +2431,94 @@
             "apng"
           ]
         },
+        "aptx": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "aptx_hd": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
         "avi": {
           "status": "partial_standalone",
           "evidence": [
             "avi"
+          ]
+        },
+        "avif": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "av1_consumers"
+          ]
+        },
+        "avs2": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "avs3": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "cavsvideo": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "codec2raw": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "data": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_descriptors"
+          ]
+        },
+        "dfpwm": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "dirac": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "dnxhd": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "dts": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "eac3": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_descriptors"
+          ]
+        },
+        "evc": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
           ]
         },
         "flac": {
@@ -2019,17 +2527,300 @@
             "native_flac_files"
           ]
         },
+        "g722": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_descriptors"
+          ]
+        },
+        "g723_1": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "g726": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "g726le": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "gif": {
+          "status": "partial_callback",
+          "evidence": [
+            "gif_mux"
+          ]
+        },
+        "gsm": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "h261": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_descriptors"
+          ]
+        },
+        "h263": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_descriptors"
+          ]
+        },
+        "h264": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_descriptors"
+          ]
+        },
+        "hevc": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_descriptors"
+          ]
+        },
+        "ircam": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "ircam_output"
+          ]
+        },
+        "ivf": {
+          "status": "partial_callback",
+          "evidence": [
+            "ivf"
+          ]
+        },
+        "m4v": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_descriptors"
+          ]
+        },
         "matroska": {
           "status": "partial_standalone",
           "evidence": [
             "matroska_mux",
-            "container_dispatch"
+            "container_dispatch",
+            "av1_consumers"
+          ]
+        },
+        "mjpeg": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_descriptors"
+          ]
+        },
+        "mlp": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_descriptors"
+          ]
+        },
+        "mov": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "av1_consumers"
+          ]
+        },
+        "mp2": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_descriptors"
+          ]
+        },
+        "mp4": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "av1_consumers"
+          ]
+        },
+        "mpeg1video": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_descriptors"
+          ]
+        },
+        "mpeg2video": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_descriptors"
+          ]
+        },
+        "obu": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_descriptors"
           ]
         },
         "ogg": {
           "status": "partial_standalone",
           "evidence": [
             "ogg_flac"
+          ]
+        },
+        "pcm_alaw": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "pcm_f32be": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "pcm_f32le": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "pcm_f64be": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "pcm_f64le": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "pcm_s16be": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "pcm_s24be": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "pcm_s24le": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "pcm_s32be": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "pcm_s32le": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "pcm_s8": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "pcm_u16be": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "pcm_u16le": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "pcm_u24be": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "pcm_u24le": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "pcm_u32be": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "pcm_u32le": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "pcm_u8": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "pcm_vidc": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "rawvideo": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_descriptors"
+          ]
+        },
+        "sbc": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_descriptors"
+          ]
+        },
+        "scc": {
+          "status": "partial_callback",
+          "evidence": [
+            "scc"
+          ]
+        },
+        "srt": {
+          "status": "partial_callback",
+          "evidence": [
+            "subrip_writer"
+          ]
+        },
+        "truehd": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_descriptors"
+          ]
+        },
+        "vc1": {
+          "status": "partial_callback",
+          "evidence": [
+            "elementary_writers"
+          ]
+        },
+        "vvc": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "raw_descriptors"
           ]
         },
         "wav": {
@@ -2045,6 +2836,12 @@
             "webp_stills"
           ]
         },
+        "wv": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "wv_format"
+          ]
+        },
         "yuv4mpegpipe": {
           "status": "partial_callback",
           "evidence": [
@@ -2054,17 +2851,12 @@
       },
       "unported_names": [
         "a64",
-        "ac3",
         "ac4",
         "adts",
-        "adx",
         "aea",
         "alp",
-        "amr",
         "amv",
         "apm",
-        "aptx",
-        "aptx_hd",
         "apv",
         "argo_asf",
         "argo_cvg",
@@ -2073,27 +2865,15 @@
         "ass",
         "ast",
         "au",
-        "avif",
         "avm2",
-        "avs2",
-        "avs3",
         "bit",
         "caf",
-        "cavsvideo",
         "chromaprint",
         "codec2",
-        "codec2raw",
         "crc",
         "dash",
-        "data",
         "daud",
-        "dfpwm",
-        "dirac",
-        "dnxhd",
-        "dts",
         "dv",
-        "eac3",
-        "evc",
         "f4v",
         "ffmetadata",
         "fifo",
@@ -2103,19 +2883,9 @@
         "framecrc",
         "framehash",
         "framemd5",
-        "g722",
-        "g723_1",
-        "g726",
-        "g726le",
-        "gif",
-        "gsm",
         "gxf",
-        "h261",
-        "h263",
-        "h264",
         "hash",
         "hds",
-        "hevc",
         "hls",
         "iamf",
         "ico",
@@ -2123,33 +2893,23 @@
         "image2",
         "image2pipe",
         "ipod",
-        "ircam",
         "ismv",
-        "ivf",
         "jacosub",
         "kvag",
         "latm",
         "lc3",
         "lrc",
-        "m4v",
         "matroska_audio",
         "mcc",
         "md5",
         "microdvd",
-        "mjpeg",
         "mkvtimestamp_v2",
-        "mlp",
         "mmf",
-        "mov",
-        "mp2",
         "mp3",
-        "mp4",
         "mpeg1system",
         "mpeg1vcd",
-        "mpeg1video",
         "mpeg2dvd",
         "mpeg2svcd",
-        "mpeg2video",
         "mpeg2vob",
         "mpegts",
         "mpjpeg",
@@ -2158,34 +2918,13 @@
         "mxf_opatom",
         "null",
         "nut",
-        "obu",
         "oga",
         "ogv",
         "oma",
         "opus",
-        "pcm_alaw",
-        "pcm_f32be",
-        "pcm_f32le",
-        "pcm_f64be",
-        "pcm_f64le",
         "pcm_mulaw",
-        "pcm_s16be",
         "pcm_s16le",
-        "pcm_s24be",
-        "pcm_s24le",
-        "pcm_s32be",
-        "pcm_s32le",
-        "pcm_s8",
-        "pcm_u16be",
-        "pcm_u16le",
-        "pcm_u24be",
-        "pcm_u24le",
-        "pcm_u32be",
-        "pcm_u32le",
-        "pcm_u8",
-        "pcm_vidc",
         "psp",
-        "rawvideo",
         "rcwt",
         "rm",
         "roq",
@@ -2194,8 +2933,6 @@
         "rtp_mpegts",
         "rtsp",
         "sap",
-        "sbc",
-        "scc",
         "segafilm",
         "segment",
         "smjpeg",
@@ -2203,7 +2940,6 @@
         "sox",
         "spdif",
         "spx",
-        "srt",
         "stream_segment",
         "streamhash",
         "sup",
@@ -2211,14 +2947,11 @@
         "tee",
         "tg2",
         "tgp",
-        "truehd",
         "tta",
         "ttml",
         "uncodedframecrc",
-        "vc1",
         "vc1t",
         "voc",
-        "vvc",
         "w64",
         "webm",
         "webm_chunk",
@@ -2226,8 +2959,7 @@
         "webvtt",
         "whip",
         "wsaud",
-        "wtv",
-        "wv"
+        "wtv"
       ]
     },
     {
@@ -2236,16 +2968,71 @@
       "upstream_registered": 593,
       "by_status": {
         "source_owned": 0,
-        "partial_callback": 3,
+        "partial_callback": 8,
         "partial_standalone": 1,
+        "registered_unqualified": 11,
         "foreign_dispatch": 0,
-        "unported": 589
+        "unported": 573
       },
       "covered": {
+        "allpass": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "biquads"
+          ]
+        },
+        "allrgb": {
+          "status": "partial_callback",
+          "evidence": [
+            "color_sources"
+          ]
+        },
+        "allyuv": {
+          "status": "partial_callback",
+          "evidence": [
+            "color_sources"
+          ]
+        },
         "aresample": {
           "status": "partial_callback",
           "evidence": [
             "aresample"
+          ]
+        },
+        "asettb": {
+          "status": "partial_callback",
+          "evidence": [
+            "set_timebase"
+          ]
+        },
+        "bandpass": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "biquads"
+          ]
+        },
+        "bandreject": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "biquads"
+          ]
+        },
+        "bass": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "biquads"
+          ]
+        },
+        "biquad": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "biquads"
+          ]
+        },
+        "equalizer": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "biquads"
           ]
         },
         "hflip": {
@@ -2254,10 +3041,52 @@
             "hflip"
           ]
         },
+        "highpass": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "biquads"
+          ]
+        },
+        "highshelf": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "biquads"
+          ]
+        },
+        "lowpass": {
+          "status": "partial_callback",
+          "evidence": [
+            "lowpass"
+          ]
+        },
+        "lowshelf": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "biquads"
+          ]
+        },
+        "settb": {
+          "status": "partial_callback",
+          "evidence": [
+            "set_timebase"
+          ]
+        },
+        "tiltshelf": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "biquads"
+          ]
+        },
         "transpose": {
           "status": "partial_callback",
           "evidence": [
             "transpose"
+          ]
+        },
+        "treble": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "biquads"
           ]
         },
         "volume": {
@@ -2313,9 +3142,6 @@
         "ainterleave",
         "alatency",
         "alimiter",
-        "allpass",
-        "allrgb",
-        "allyuv",
         "aloop",
         "alphaextract",
         "alphamerge",
@@ -2353,7 +3179,6 @@
         "asetnsamples",
         "asetpts",
         "asetrate",
-        "asettb",
         "ashowinfo",
         "asidedata",
         "asisdr",
@@ -2381,14 +3206,10 @@
         "axcorrelate",
         "azmq",
         "backgroundkey",
-        "bandpass",
-        "bandreject",
-        "bass",
         "bbox",
         "bench",
         "bilateral",
         "bilateral_cuda",
-        "biquad",
         "bitplanenoise",
         "blackdetect",
         "blackdetect_vulkan",
@@ -2501,7 +3322,6 @@
         "entropy",
         "epx",
         "eq",
-        "equalizer",
         "erosion",
         "erosion_opencl",
         "estdif",
@@ -2550,8 +3370,6 @@
         "hdcd",
         "headphone",
         "hflip_vulkan",
-        "highpass",
-        "highshelf",
         "hilbert",
         "histeq",
         "histogram",
@@ -2595,8 +3413,6 @@
         "limiter",
         "loop",
         "loudnorm",
-        "lowpass",
-        "lowshelf",
         "lumakey",
         "lut",
         "lut1d",
@@ -2727,7 +3543,6 @@
         "setpts",
         "setrange",
         "setsar",
-        "settb",
         "sharpen_npp",
         "sharpness_vaapi",
         "shear",
@@ -2790,7 +3605,6 @@
         "thumbnail_cuda",
         "tile",
         "tiltandshift",
-        "tiltshelf",
         "tinterlace",
         "tlut2",
         "tmedian",
@@ -2805,7 +3619,6 @@
         "transpose_vaapi",
         "transpose_vt",
         "transpose_vulkan",
-        "treble",
         "tremolo",
         "trim",
         "unpremultiply",
@@ -2865,12 +3678,31 @@
       "upstream_registered": 68,
       "by_status": {
         "source_owned": 0,
-        "partial_callback": 2,
+        "partial_callback": 5,
         "partial_standalone": 3,
+        "registered_unqualified": 2,
         "foreign_dispatch": 0,
-        "unported": 63
+        "unported": 58
       },
       "covered": {
+        "amr": {
+          "status": "partial_callback",
+          "evidence": [
+            "amr"
+          ]
+        },
+        "bmp": {
+          "status": "partial_callback",
+          "evidence": [
+            "bitmap"
+          ]
+        },
+        "dnxhd": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "vc3"
+          ]
+        },
         "h264": {
           "status": "partial_callback",
           "evidence": [
@@ -2895,6 +3727,18 @@
             "netpbm_packets"
           ]
         },
+        "prores": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "prores_parser"
+          ]
+        },
+        "vp9": {
+          "status": "partial_callback",
+          "evidence": [
+            "vp9_packet_order"
+          ]
+        },
         "webp": {
           "status": "partial_standalone",
           "evidence": [
@@ -2908,18 +3752,15 @@
         "ac3",
         "adx",
         "ahx",
-        "amr",
         "apv",
         "av1",
         "avs2",
         "avs3",
-        "bmp",
         "cavsvideo",
         "cook",
         "cri",
         "dca",
         "dirac",
-        "dnxhd",
         "dnxuc",
         "dolby_e",
         "dpx",
@@ -2950,7 +3791,6 @@
         "mpegaudio",
         "mpegvideo",
         "png",
-        "prores",
         "prores_raw",
         "qoi",
         "rv34",
@@ -2961,7 +3801,6 @@
         "vorbis",
         "vp3",
         "vp8",
-        "vp9",
         "vvc",
         "xbm",
         "xma",
@@ -2974,16 +3813,29 @@
       "upstream_registered": 50,
       "by_status": {
         "source_owned": 0,
-        "partial_callback": 4,
+        "partial_callback": 16,
         "partial_standalone": 0,
+        "registered_unqualified": 2,
         "foreign_dispatch": 0,
-        "unported": 46
+        "unported": 32
       },
       "covered": {
+        "aac_adtstoasc": {
+          "status": "partial_callback",
+          "evidence": [
+            "audio_bsfs"
+          ]
+        },
         "chomp": {
           "status": "partial_callback",
           "evidence": [
             "packet_bsfs"
+          ]
+        },
+        "dca_core": {
+          "status": "partial_callback",
+          "evidence": [
+            "audio_bsfs"
           ]
         },
         "dump_extradata": {
@@ -2993,10 +3845,70 @@
             "packet_bsfs"
           ]
         },
+        "eac3_core": {
+          "status": "partial_callback",
+          "evidence": [
+            "audio_bsfs"
+          ]
+        },
+        "extract_extradata": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "av1_consumers"
+          ]
+        },
+        "h264_mp4toannexb": {
+          "status": "partial_callback",
+          "evidence": [
+            "annexb_bsfs"
+          ]
+        },
+        "hevc_mp4toannexb": {
+          "status": "partial_callback",
+          "evidence": [
+            "annexb_bsfs"
+          ]
+        },
+        "imx_dump_header": {
+          "status": "partial_callback",
+          "evidence": [
+            "imx_header"
+          ]
+        },
+        "mjpeg2jpeg": {
+          "status": "partial_callback",
+          "evidence": [
+            "video_bsfs"
+          ]
+        },
+        "mjpega_dump_header": {
+          "status": "partial_callback",
+          "evidence": [
+            "video_bsfs"
+          ]
+        },
         "mov2textsub": {
           "status": "partial_callback",
           "evidence": [
             "mov_subtitles"
+          ]
+        },
+        "mpeg4_unpack_bframes": {
+          "status": "partial_callback",
+          "evidence": [
+            "video_bsfs"
+          ]
+        },
+        "pcm_rechunk": {
+          "status": "partial_callback",
+          "evidence": [
+            "pcm_rechunk"
+          ]
+        },
+        "remove_extradata": {
+          "status": "registered_unqualified",
+          "evidence": [
+            "av1_consumers"
           ]
         },
         "text2movsub": {
@@ -3004,55 +3916,53 @@
           "evidence": [
             "mov_subtitles"
           ]
+        },
+        "vp9_raw_reorder": {
+          "status": "partial_callback",
+          "evidence": [
+            "vp9_packet_order"
+          ]
+        },
+        "vvc_mp4toannexb": {
+          "status": "partial_callback",
+          "evidence": [
+            "annexb_bsfs"
+          ]
         }
       },
       "unported_names": [
-        "aac_adtstoasc",
         "ahx_to_mp2",
         "apv_metadata",
         "av1_frame_merge",
         "av1_frame_split",
         "av1_metadata",
-        "dca_core",
         "dovi_rpu",
         "dts2pts",
         "dv_error_marker",
-        "eac3_core",
         "eia608_to_smpte436m",
         "evc_frame_merge",
-        "extract_extradata",
         "filter_units",
         "h264_metadata",
-        "h264_mp4toannexb",
         "h264_redundant_pps",
         "hapqa_extract",
         "hevc_metadata",
-        "hevc_mp4toannexb",
-        "imx_dump_header",
         "lcevc_metadata",
         "media100_to_mjpegb",
-        "mjpeg2jpeg",
-        "mjpega_dump_header",
         "mpeg2_metadata",
-        "mpeg4_unpack_bframes",
         "noise",
         "null",
         "opus_metadata",
-        "pcm_rechunk",
         "pgs_frame_merge",
         "prores_metadata",
-        "remove_extradata",
         "setts",
         "showinfo",
         "smpte436m_to_eia608",
         "trace_headers",
         "truehd_core",
         "vp9_metadata",
-        "vp9_raw_reorder",
         "vp9_superframe",
         "vp9_superframe_split",
-        "vvc_metadata",
-        "vvc_mp4toannexb"
+        "vvc_metadata"
       ]
     },
     {
@@ -3063,6 +3973,7 @@
         "source_owned": 0,
         "partial_callback": 0,
         "partial_standalone": 0,
+        "registered_unqualified": 0,
         "foreign_dispatch": 3,
         "unported": 51
       },
@@ -3148,6 +4059,7 @@
         "source_owned": 0,
         "partial_callback": 0,
         "partial_standalone": 0,
+        "registered_unqualified": 0,
         "foreign_dispatch": 0,
         "unported": 20
       },
@@ -3183,6 +4095,7 @@
         "source_owned": 0,
         "partial_callback": 0,
         "partial_standalone": 0,
+        "registered_unqualified": 0,
         "foreign_dispatch": 0,
         "unported": 10
       },
@@ -4485,7 +5398,1098 @@
         "packet_probe/README.md",
         "remux/README.md"
       ]
+    },
+    "named_image_pipes": {
+      "status": "partial_callback",
+      "roles": {
+        "demuxers": [
+          "image_png_pipe",
+          "image_jpeg_pipe",
+          "image_jpegls_pipe",
+          "image_bmp_pipe",
+          "image_pbm_pipe",
+          "image_pgm_pipe",
+          "image_pgmyuv_pipe",
+          "image_ppm_pipe",
+          "image_pam_pipe",
+          "image_pfm_pipe",
+          "image_phm_pipe",
+          "image_cri_pipe",
+          "image_exr_pipe",
+          "image_jpegxs_pipe",
+          "image_pictor_pipe",
+          "image_pgx_pipe",
+          "image_sunrast_pipe",
+          "image_hdr_pipe",
+          "image_xpm_pipe",
+          "image_vbn_pipe",
+          "image_dds_pipe",
+          "image_j2k_pipe",
+          "image_tiff_pipe",
+          "image_gif_pipe",
+          "image_qoi_pipe",
+          "image_sgi_pipe",
+          "image_dpx_pipe",
+          "image_photocd_pipe",
+          "image_xbm_pipe",
+          "image_pcx_pipe",
+          "image_psd_pipe",
+          "image_qdraw_pipe",
+          "image_gem_pipe",
+          "image_svg_pipe",
+          "image_xwd_pipe",
+          "image_webp_pipe"
+        ]
+      },
+      "scope": "Checked probes, stream setup and packet transactions for the named formats. FFmpeg owns common options, streams, packets and AVIO. The generic image2, image2pipe and JPEG XL are separate.",
+      "source": [
+        "imagepipe/formats.vive",
+        "imagepipe/header.vive",
+        "imagepipe/packet.vive",
+        "imagepipe/ffmpeg.patch"
+      ],
+      "evidence": [
+        "imagepipe/qualification.json"
+      ]
+    },
+    "elementary_writers": {
+      "status": "partial_callback",
+      "roles": {
+        "muxers": [
+          "aptx",
+          "aptx_hd",
+          "avs2",
+          "avs3",
+          "cavsvideo",
+          "codec2raw",
+          "dfpwm",
+          "dirac",
+          "dnxhd",
+          "dts",
+          "evc",
+          "g723_1",
+          "g726",
+          "g726le",
+          "gsm",
+          "pcm_alaw",
+          "pcm_f32be",
+          "pcm_f32le",
+          "pcm_f64be",
+          "pcm_f64le",
+          "pcm_s16be",
+          "pcm_s24be",
+          "pcm_s24le",
+          "pcm_s32be",
+          "pcm_s32le",
+          "pcm_s8",
+          "pcm_u16be",
+          "pcm_u16le",
+          "pcm_u24be",
+          "pcm_u24le",
+          "pcm_u32be",
+          "pcm_u32le",
+          "pcm_u8",
+          "pcm_vidc",
+          "vc1"
+        ]
+      },
+      "scope": "The 35 registered packet writers were exercised through public APIs and file and pipe commands. FFmpeg owns interleaving, packet storage and AVIO. The receipt uses configure names, including the pcm_ prefix.",
+      "source": [
+        "rawformat/encode/write.vive",
+        "rawformat/encode/registration.vive",
+        "rawformat/encode/ffmpeg.patch"
+      ],
+      "evidence": [
+        "rawformat/encode/results-linux.json"
+      ]
+    },
+    "raw_descriptors": {
+      "status": "registered_unqualified",
+      "roles": {
+        "muxers": [
+          "ac3",
+          "adx",
+          "data",
+          "eac3",
+          "g722",
+          "h261",
+          "h263",
+          "h264",
+          "hevc",
+          "m4v",
+          "mjpeg",
+          "mlp",
+          "mp2",
+          "mpeg1video",
+          "mpeg2video",
+          "obu",
+          "rawvideo",
+          "sbc",
+          "truehd",
+          "vvc"
+        ]
+      },
+      "scope": "The checked rawenc descriptor catalog supplies format names, flags and codec defaults. Some callbacks also select an automatic bitstream filter or patch an ADX trailer. The 35-writer result covers a different set of names.",
+      "source": [
+        "rawformat/encode/registration.vive",
+        "rawformat/encode/ffmpeg.patch"
+      ],
+      "evidence": [
+        "rawformat/encode/README.md"
+      ]
+    },
+    "set_timebase": {
+      "status": "partial_callback",
+      "roles": {
+        "filters": [
+          "settb",
+          "asettb"
+        ]
+      },
+      "scope": "Checked activation and timestamp rescaling. FFmpeg evaluates expressions and manages the graph.",
+      "source": [
+        "avfilter/settb/clock.vive",
+        "avfilter/settb/ffmpeg.patch"
+      ],
+      "evidence": [
+        "avfilter/settb/qualification-linux.json"
+      ]
+    },
+    "color_sources": {
+      "status": "partial_callback",
+      "roles": {
+        "filters": [
+          "allrgb",
+          "allyuv"
+        ]
+      },
+      "scope": "Checked allrgb setup, activation, pixels and teardown, and allyuv row generation. FFmpeg owns public options, graph negotiation and AVFrame services. The allyuv row falls back for overlapping planes.",
+      "source": [
+        "avfilter/testsrc/allrgb.vive",
+        "avfilter/testsrc/rows.vive",
+        "avfilter/testsrc/ffmpeg.patch"
+      ],
+      "evidence": [
+        "avfilter/testsrc/qualification-linux.json",
+        "avfilter/testsrc/allrgb-ownership.md"
+      ]
+    },
+    "mace": {
+      "status": "partial_callback",
+      "roles": {
+        "decoders": [
+          "mace3",
+          "mace6"
+        ]
+      },
+      "scope": "Checked reconstruction, packet grouping and predictor state. FFmpeg manages the public codec and frame allocation.",
+      "source": [
+        "mace/decode.vive",
+        "mace/ffmpeg.patch"
+      ],
+      "evidence": [
+        "mace/qualification.json"
+      ]
+    },
+    "creative_yuv": {
+      "status": "partial_callback",
+      "roles": {
+        "decoders": [
+          "cyuv",
+          "aura"
+        ]
+      },
+      "scope": "Checked planar row reconstruction and UYVY copying. FFmpeg allocates and owns the source packet and output frame.",
+      "source": [
+        "cyuv/cyuv.vive",
+        "cyuv/ffmpeg.patch"
+      ],
+      "evidence": [
+        "cyuv/qualification.json"
+      ]
+    },
+    "quicktime_8bps": {
+      "status": "partial_callback",
+      "roles": {
+        "decoders": [
+          "eightbps"
+        ]
+      },
+      "scope": "Checked QuickTime PackBits rows, including signed stride and overlapping storage. FFmpeg owns packets, frames and palettes.",
+      "source": [
+        "eightbps/decode.vive",
+        "eightbps/ffmpeg.patch"
+      ],
+      "evidence": [
+        "eightbps/qualification.json"
+      ]
+    },
+    "aptx_formats": {
+      "status": "partial_callback",
+      "roles": {
+        "demuxers": [
+          "aptx",
+          "aptx_hd"
+        ]
+      },
+      "scope": "Checked stream setup and elementary packet sizing. FFmpeg supplies the stream, packet, codecs and AVIO.",
+      "source": [
+        "aptx/demux.vive",
+        "aptx/ffmpeg.patch"
+      ],
+      "evidence": [
+        "aptx/qualification.json"
+      ]
+    },
+    "scc": {
+      "status": "partial_callback",
+      "roles": {
+        "demuxers": [
+          "scc"
+        ],
+        "muxers": [
+          "scc"
+        ]
+      },
+      "scope": "Checked Scenarist closed-caption parsing and writing. FFmpeg owns text decoding, packet storage, queuing and AVIO.",
+      "source": [
+        "scc/reader.vive",
+        "scc/writer.vive",
+        "scc/ffmpeg.patch"
+      ],
+      "evidence": [
+        "scc/qualification.json"
+      ]
+    },
+    "subrip_writer": {
+      "status": "partial_callback",
+      "roles": {
+        "muxers": [
+          "srt"
+        ]
+      },
+      "scope": "Checked ordering, timestamps and borrowed subtitle writes including reentrant AVIO. FFmpeg owns the muxer, context and output.",
+      "source": [
+        "srt/mux.vive",
+        "srt/ffmpeg.patch"
+      ],
+      "evidence": [
+        "srt/tests/reentry.json"
+      ]
+    },
+    "pcm_format": {
+      "status": "partial_callback",
+      "roles": {
+        "demuxers": [
+          "pcm_s16le"
+        ]
+      },
+      "scope": "Checked raw PCM packet geometry, reads and seeks. The measured FFprobe input is S16LE.",
+      "source": [
+        "pcm/format/read.vive",
+        "pcm/format/packet.vive",
+        "pcm/format/ffmpeg.patch"
+      ],
+      "evidence": [
+        "../../benchmarks/coverage/ffmpeg-raw-pcm-format.json"
+      ]
+    },
+    "aiff_callbacks": {
+      "status": "partial_callback",
+      "roles": {
+        "muxers": [
+          "aiff"
+        ]
+      },
+      "scope": "The registered writer handles metadata through the checked AVIO procedure. The cited implementation commit reports eight AVIO actors with 5,120 cases each. FFmpeg retains the rest of its muxer.",
+      "source": [
+        "aiff/write_metadata.vive",
+        "aiff/metadata.patch"
+      ],
+      "evidence": [
+        "upstream/packages/aiff_metadata.py"
+      ],
+      "source_revisions": [
+        "e35080e57a6ed4a8445b13e9efe4cb499694554c"
+      ]
+    },
+    "aiff_packets": {
+      "status": "registered_unqualified",
+      "roles": {
+        "demuxers": [
+          "aiff"
+        ]
+      },
+      "scope": "The registered AIFF input calls checked block-size and received-packet decisions. The standalone AIFF qualification covers a different entry.",
+      "source": [
+        "aiff/packet.vive",
+        "pcm/format/ffmpeg.patch"
+      ],
+      "evidence": [
+        "pcm/format/README.md"
+      ]
+    },
+    "gif_images": {
+      "status": "partial_callback",
+      "roles": {
+        "decoders": [
+          "gif"
+        ],
+        "encoders": [
+          "gif"
+        ]
+      },
+      "scope": "Checked image parsing, disposal, canvas updates and encoded rectangles. FFmpeg supplies frames, packets and public contexts.",
+      "source": [
+        "gif_images/canvas.vive",
+        "gif_images/crop.vive",
+        "gif_images/ffmpeg.patch"
+      ],
+      "evidence": [
+        "../../benchmarks/studies/ffmpeg/reservation_products/gif/images/qualification.json"
+      ]
+    },
+    "gif_demux": {
+      "status": "partial_callback",
+      "roles": {
+        "demuxers": [
+          "gif"
+        ]
+      },
+      "scope": "Checked header probe, metadata and packet custody. AVIO, packet payload storage and the downstream parser remain native.",
+      "source": [
+        "gif_demux/input.vive",
+        "gif_demux/packet.vive",
+        "gif_demux/ffmpeg.patch"
+      ],
+      "evidence": [
+        "../../benchmarks/studies/ffmpeg/reservation_products/gif/demux/qualification.json"
+      ]
+    },
+    "gif_mux": {
+      "status": "partial_callback",
+      "roles": {
+        "muxers": [
+          "gif"
+        ]
+      },
+      "scope": "Checked packet writes, delays and loop extensions. FFmpeg owns the queued packet and AVIO writes.",
+      "source": [
+        "gif_mux/packet.vive",
+        "gif_mux/ffmpeg.patch"
+      ],
+      "evidence": [
+        "../../benchmarks/studies/ffmpeg/reservation_products/gif/mux/qualification.json"
+      ]
+    },
+    "lzw": {
+      "status": "partial_callback",
+      "roles": {
+        "decoders": [
+          "gif",
+          "tiff"
+        ],
+        "encoders": [
+          "gif",
+          "tiff"
+        ]
+      },
+      "scope": "Checked resumable LZW dictionaries for GIF sub-blocks and TIFF strips. Other codec paths and TIFF compression methods remain native.",
+      "source": [
+        "lzw/decode.vive",
+        "lzw/encode.vive",
+        "lzw/ffmpeg.patch"
+      ],
+      "evidence": [
+        "../../benchmarks/studies/ffmpeg/reservation_products/gif/lzw/qualification.json"
+      ]
+    },
+    "bitmap": {
+      "status": "partial_callback",
+      "roles": {
+        "decoders": [
+          "bmp"
+        ],
+        "encoders": [
+          "bmp"
+        ],
+        "parsers": [
+          "bmp"
+        ]
+      },
+      "scope": "Checked BMP frame splitting, headers, palettes, RLE decoding and encoding. FFmpeg owns the public contexts and output buffers.",
+      "source": [
+        "bmp/parser.vive",
+        "bmp/decode_header.vive",
+        "bmp/encode.vive",
+        "bmp/ffmpeg.patch"
+      ],
+      "evidence": [
+        "../../benchmarks/results/2026-11-06-bmp-encoder/README.md",
+        "../../benchmarks/studies/ffmpeg/reservation_products/images/bmp/callback-qualification.json"
+      ]
+    },
+    "sunraster": {
+      "status": "partial_callback",
+      "roles": {
+        "decoders": [
+          "sunrast"
+        ],
+        "encoders": [
+          "sunrast"
+        ]
+      },
+      "scope": "Checked raster header, pixel layout, palette and byte runs. The registered codec uses upstream packet and frame services.",
+      "source": [
+        "sunrast/decode.vive",
+        "sunrast/encode.vive",
+        "sunrast/ffmpeg.patch"
+      ],
+      "evidence": [
+        "sunrast/README.md",
+        "../../benchmarks/studies/ffmpeg/reservation_products/images/sunrast/study.json"
+      ]
+    },
+    "wavpack_codec": {
+      "status": "partial_callback",
+      "roles": {
+        "decoders": [
+          "wavpack"
+        ],
+        "encoders": [
+          "wavpack"
+        ]
+      },
+      "scope": "Checked PCM/DSD reconstruction and block encoding. FFmpeg retains registration, frame and packet APIs.",
+      "source": [
+        "wavpack/decoder/decode.vive",
+        "wavpack/encoder/frames.vive",
+        "wavpack/decoder/registered.patch",
+        "wavpack/encoder/registered.patch"
+      ],
+      "evidence": [
+        "wavpack/README.md",
+        "../../benchmarks/coverage/ffmpeg-audio-products.json"
+      ]
+    },
+    "wv_format": {
+      "status": "registered_unqualified",
+      "roles": {
+        "demuxers": [
+          "wv"
+        ],
+        "muxers": [
+          "wv"
+        ]
+      },
+      "scope": "Checked WV headers, packet reads and block writes. FFmpeg provides AVIO and APE tags. A codec comparison alone cannot qualify the muxer and demuxer.",
+      "source": [
+        "wavpack/format/input.vive",
+        "wavpack/mux/write.vive",
+        "wavpack/format/registered.patch",
+        "wavpack/mux/registered.patch"
+      ],
+      "evidence": [
+        "wavpack/README.md",
+        "wavpack/format/check_stream_input.py"
+      ]
+    },
+    "amr": {
+      "status": "partial_callback",
+      "roles": {
+        "decoders": [
+          "amrnb",
+          "amrwb"
+        ],
+        "parsers": [
+          "amr"
+        ],
+        "demuxers": [
+          "amr"
+        ]
+      },
+      "scope": "Checked NB/WB unpacking, pitch and parser state. The command evidence includes AMR format detection, parsing and decoding. FFmpeg still owns synthesis and packet assembly.",
+      "source": [
+        "amr/format.vive",
+        "amr_parser/parser.vive",
+        "amr_bits/reorder.vive",
+        "amr_bits/ffmpeg.patch"
+      ],
+      "evidence": [
+        "../../benchmarks/coverage/ffmpeg-amr-decode.json",
+        "amr_bits/README.md"
+      ]
+    },
+    "raw_amr": {
+      "status": "registered_unqualified",
+      "roles": {
+        "demuxers": [
+          "amrnb",
+          "amrwb"
+        ],
+        "muxers": [
+          "amr"
+        ]
+      },
+      "scope": "Registered raw frame probes and AMR output stream header policy. The shared decoder and parser qualification supplies no per-format output evidence.",
+      "source": [
+        "amr/format.vive",
+        "amr/ffmpeg.patch"
+      ],
+      "evidence": [
+        "amr/README.md",
+        "amr/check.py"
+      ]
+    },
+    "ircam_input": {
+      "status": "partial_callback",
+      "roles": {
+        "demuxers": [
+          "ircam"
+        ]
+      },
+      "scope": "Checked probe and input header, compared through the registered callback and complete file/pipe decoding. FFmpeg supplies AVIO and the PCM streams.",
+      "source": [
+        "ircam/header.vive",
+        "ircam/demux.vive",
+        "ircam/ffmpeg.patch"
+      ],
+      "evidence": [
+        "ircam/README.md",
+        "../../benchmarks/coverage/ffmpeg-reservation-packet-audio.json"
+      ]
+    },
+    "ircam_output": {
+      "status": "registered_unqualified",
+      "roles": {
+        "muxers": [
+          "ircam"
+        ]
+      },
+      "scope": "The registered muxer uses the checked output header. The packet-reader comparisons exercise the input role.",
+      "source": [
+        "ircam/header.vive",
+        "ircam/ffmpeg.patch"
+      ],
+      "evidence": [
+        "ircam/README.md"
+      ]
+    },
+    "matroska_seek": {
+      "status": "partial_callback",
+      "roles": {
+        "demuxers": [
+          "matroska"
+        ]
+      },
+      "scope": "Checked cue index lookup with native fallback for discarded or non-key entries. FFmpeg owns parser, streams and physical I/O.",
+      "source": [
+        "matroska/seek/index.vive",
+        "matroska/seek/registered.patch"
+      ],
+      "evidence": [
+        "matroska/seek/results.json"
+      ]
+    },
+    "mov_sizes": {
+      "status": "partial_callback",
+      "roles": {
+        "demuxers": [
+          "mov"
+        ]
+      },
+      "scope": "Checked MOV sample-size table unpacking. The other tables and native demux callbacks remain upstream.",
+      "source": [
+        "mov/registered/sizes.vive",
+        "mov/registered/ffmpeg.patch"
+      ],
+      "evidence": [
+        "mov/registered/linux-results.json"
+      ]
+    },
+    "ogg_callbacks": {
+      "status": "partial_callback",
+      "roles": {
+        "demuxers": [
+          "ogg"
+        ]
+      },
+      "scope": "Checked Opus packet/header decisions and shared Ogg lacing. FFmpeg owns AVPackets, AVStreams and the other codec handlers.",
+      "source": [
+        "ogg/registered.vive",
+        "ogg/lacing.vive",
+        "ogg/registered.patch",
+        "ogg/lacing.patch"
+      ],
+      "evidence": [
+        "ogg/registered-results.json",
+        "ogg/lacing-results.json"
+      ]
+    },
+    "vp8": {
+      "status": "partial_callback",
+      "roles": {
+        "decoders": [
+          "vp8"
+        ]
+      },
+      "scope": "Checked VP8 motion prediction and loop filtering. The separate decoder handles keyframes. Stock supplies the remainder of the registered decoder.",
+      "source": [
+        "vp8/motion.vive",
+        "vp8/filter.vive",
+        "vp8/register.patch"
+      ],
+      "evidence": [
+        "vp8/README.md",
+        "vp8/registered_check.py"
+      ]
+    },
+    "ivf": {
+      "status": "partial_callback",
+      "roles": {
+        "demuxers": [
+          "ivf"
+        ],
+        "muxers": [
+          "ivf"
+        ]
+      },
+      "scope": "Checked IVF headers, packet sizing, codec selection, timestamps and trailer counts. FFmpeg keeps AVIO and the original registered container.",
+      "source": [
+        "vp8/ivf.vive",
+        "vp8/ivf.patch"
+      ],
+      "evidence": [
+        "vp8/ivf.md"
+      ]
+    },
+    "jpeg_markers": {
+      "status": "partial_callback",
+      "roles": {
+        "decoders": [
+          "mjpeg",
+          "jpegls",
+          "mxpeg"
+        ]
+      },
+      "scope": "Checked JPEG markers, scans and selected JPEG-LS sample paths. Public-source FFmpeg comparisons cover these software decoder families.",
+      "source": [
+        "mjpeg/mjpeg_tables/scan.vive",
+        "mjpeg/jpegls_sample/sample.vive",
+        "mjpeg/mjpeg_tables/ffmpeg.patch"
+      ],
+      "evidence": [
+        "mjpeg/mjpeg_tables/public-source-linux.json",
+        "mjpeg/jpegls_sample/public-linux.json"
+      ]
+    },
+    "backpointer": {
+      "status": "partial_callback",
+      "roles": {
+        "decoders": [
+          "mszh",
+          "g723_1"
+        ]
+      },
+      "scope": "The decoders call the checked public av_memcpy_backptr helper on MSZH frames and damaged G.723.1 packets. Other codec behavior stays upstream.",
+      "source": [
+        "avutil/backptr/backptr.vive",
+        "avutil/backptr/ffmpeg.patch"
+      ],
+      "evidence": [
+        "avutil/backptr/README.md",
+        "avutil/backptr/results/summary.json"
+      ]
+    },
+    "audio_bsfs": {
+      "status": "partial_callback",
+      "roles": {
+        "bsfs": [
+          "aac_adtstoasc",
+          "dca_core",
+          "eac3_core"
+        ]
+      },
+      "scope": "Checked header parsing, output ranges and packet custody. FFmpeg owns contexts, references and payload allocation.",
+      "source": [
+        "bsf/adts.vive",
+        "bsf/core_audio.vive",
+        "bsf/custody.vive",
+        "bsf/ffmpeg.patch"
+      ],
+      "evidence": [
+        "bsf/results/linux-x86_64/adts.json",
+        "bsf/results/linux-x86_64/core_audio.json"
+      ]
+    },
+    "annexb_bsfs": {
+      "status": "partial_callback",
+      "roles": {
+        "bsfs": [
+          "h264_mp4toannexb",
+          "hevc_mp4toannexb",
+          "vvc_mp4toannexb"
+        ]
+      },
+      "scope": "Checked codec header parsing, NAL conversion and packet decisions. FFmpeg provides public state, buffers and reference operations.",
+      "source": [
+        "bsf/h264_annexb/wire.vive",
+        "bsf/hevc_annexb/wire.vive",
+        "bsf/vvc_annexb/wire.vive",
+        "bsf/nal_framing.vive"
+      ],
+      "evidence": [
+        "bsf/h264_annexb/README.md",
+        "bsf/hevc_annexb/results.json",
+        "bsf/vvc_annexb/results.json"
+      ]
+    },
+    "video_bsfs": {
+      "status": "partial_callback",
+      "roles": {
+        "bsfs": [
+          "mjpeg2jpeg",
+          "mjpega_dump_header",
+          "mpeg4_unpack_bframes"
+        ]
+      },
+      "scope": "Checked packet marker parsing, writing and retained B-frame decisions. FFmpeg supplies packet services and logs. The public mjpegadump name corresponds to configure mjpega_dump_header.",
+      "source": [
+        "bsf/mjpeg2jpeg/filter.vive",
+        "bsf/mjpegadump/filter.vive",
+        "bsf/mpeg4_unpack/filter.vive"
+      ],
+      "evidence": [
+        "bsf/mjpeg2jpeg/public-prefix-linux.json",
+        "bsf/mjpegadump/public-source-linux.json",
+        "bsf/mpeg4_unpack/linux.json"
+      ]
+    },
+    "pcm_rechunk": {
+      "status": "partial_callback",
+      "roles": {
+        "bsfs": [
+          "pcm_rechunk"
+        ]
+      },
+      "scope": "Checked PCM chunk sizing, splitting, forwarding and padding. Native packet, copy and clock services remain.",
+      "source": [
+        "bsf/pcm_rechunk/filter.vive",
+        "bsf/pcm_rechunk/policy.vive"
+      ],
+      "evidence": [
+        "bsf/pcm_rechunk/README.md"
+      ]
+    },
+    "imx_header": {
+      "status": "partial_callback",
+      "roles": {
+        "bsfs": [
+          "imx_dump_header"
+        ]
+      },
+      "scope": "The registered bitstream filter emits the checked IMX packet header. FFmpeg manages packet buffers.",
+      "source": [
+        "bsf/imx.vive",
+        "bsf/ffmpeg.patch"
+      ],
+      "evidence": [
+        "../../benchmarks/coverage/ffmpeg-bsf-instructions.json"
+      ]
+    },
+    "av1_stream_probes": {
+      "status": "partial_callback",
+      "roles": {
+        "demuxers": [
+          "av1",
+          "obu"
+        ]
+      },
+      "scope": "Checked raw AV1 Annex B and OBU probes and OBU packet sizes. FFmpeg owns AVIO and packet assembly.",
+      "source": [
+        "av1_obu/probe.vive",
+        "av1_obu/header.vive",
+        "av1_obu/ffmpeg.patch"
+      ],
+      "evidence": [
+        "av1_obu/README.md",
+        "../../benchmarks/coverage/ffmpeg-reservation-formats.json"
+      ]
+    },
+    "av1_consumers": {
+      "status": "registered_unqualified",
+      "roles": {
+        "bsfs": [
+          "extract_extradata",
+          "remove_extradata"
+        ],
+        "muxers": [
+          "mov",
+          "mp4",
+          "matroska",
+          "avif"
+        ]
+      },
+      "scope": "The registered paths use checked AV1 readers and selection helpers. Stock retains packet storage, AVIO and the remaining container or filter behavior.",
+      "source": [
+        "av1_obu/filter.vive",
+        "av1_obu/sequence.vive",
+        "av1_obu/ffmpeg.patch"
+      ],
+      "evidence": [
+        "av1_obu/README.md"
+      ]
+    },
+    "vc3_decode": {
+      "status": "partial_callback",
+      "roles": {
+        "decoders": [
+          "dnxhd"
+        ]
+      },
+      "scope": "Checked row directories and dequantization weights participate in stock-matched VC-3 picture reconstruction. FFmpeg manages codec state and frame storage.",
+      "source": [
+        "dnxhd/rows.vive",
+        "dnxhd/quant.vive",
+        "dnxhd/ffmpeg.patch"
+      ],
+      "evidence": [
+        "../../benchmarks/studies/ffmpeg/reservation_products/video/vc3-weights/NATIVE.md"
+      ]
+    },
+    "vc3": {
+      "status": "registered_unqualified",
+      "roles": {
+        "encoders": [
+          "dnxhd"
+        ],
+        "parsers": [
+          "dnxhd"
+        ],
+        "demuxers": [
+          "dnxhd"
+        ]
+      },
+      "scope": "Checked raw probe, frame boundaries, header generation, rows and selected dequantization. FFmpeg owns packet assembly and the rest of the codec.",
+      "source": [
+        "dnxhd/parser.vive",
+        "dnxhd/encoder.vive",
+        "dnxhd/quant.vive",
+        "dnxhd/ffmpeg.patch"
+      ],
+      "evidence": [
+        "dnxhd/README.md"
+      ]
+    },
+    "vp9_packet_order": {
+      "status": "partial_callback",
+      "roles": {
+        "parsers": [
+          "vp9"
+        ],
+        "bsfs": [
+          "vp9_raw_reorder"
+        ]
+      },
+      "scope": "Checked picture classification, reference-slot decisions and show-existing headers. FFmpeg owns public parser state and packet references.",
+      "source": [
+        "vp9/parser/frame.vive",
+        "bsf/vp9_raw_reorder/order.vive",
+        "bsf/vp9_raw_reorder/wire.vive"
+      ],
+      "evidence": [
+        "../../benchmarks/studies/ffmpeg/reservation_products/formats/vp9-reorder-parser/README.md"
+      ]
+    },
+    "prores_parser": {
+      "status": "registered_unqualified",
+      "roles": {
+        "parsers": [
+          "prores"
+        ]
+      },
+      "scope": "Checked picture metadata. FFmpeg publishes recognized parser state and forwards the original packet.",
+      "source": [
+        "prores/parser/frame.vive",
+        "prores/parser/ffmpeg.patch"
+      ],
+      "evidence": [
+        "prores/parser/README.md"
+      ]
+    },
+    "subtitle_readers": {
+      "status": "registered_unqualified",
+      "roles": {
+        "demuxers": [
+          "realtext",
+          "subviewer"
+        ],
+        "decoders": [
+          "srt",
+          "subrip",
+          "sami"
+        ]
+      },
+      "scope": "RealText and SubViewer demuxers share checked clock/line readers. The subtitle decoders call the checked HTML-to-ASS converter. Packet queues and codec contexts remain native.",
+      "source": [
+        "subtitle_clock/ffmpeg.patch",
+        "html_subtitles/ffmpeg.patch",
+        "subtitle_clock/realtext.vive",
+        "html_subtitles/convert.vive"
+      ],
+      "evidence": [
+        "upstream/packages/subtitle_clock.py",
+        "upstream/packages/html_subtitles.py"
+      ]
+    },
+    "lowpass": {
+      "status": "partial_callback",
+      "roles": {
+        "filters": [
+          "lowpass"
+        ]
+      },
+      "scope": "Registered S16 and S32 lowpass graphs produced matching complete output under both host FTZ settings. Other sample paths and graph services stay in FFmpeg.",
+      "source": [
+        "avfilter/biquads/direct.vive",
+        "avfilter/biquads/stream.vive",
+        "avfilter/biquads/ffmpeg.patch"
+      ],
+      "evidence": [
+        "../../benchmarks/coverage/ffmpeg-reservation-biquad-signed.json"
+      ]
+    },
+    "biquads": {
+      "status": "registered_unqualified",
+      "roles": {
+        "filters": [
+          "highpass",
+          "bandpass",
+          "bandreject",
+          "allpass",
+          "equalizer",
+          "biquad",
+          "bass",
+          "lowshelf",
+          "tiltshelf",
+          "treble",
+          "highshelf"
+        ]
+      },
+      "scope": "The registered biquad family shares checked setup, sample transforms and frame processing. The shared implementation and signed-width study do not establish a separate run of every named filter.",
+      "source": [
+        "avfilter/biquads/ffmpeg.patch",
+        "avfilter/biquads/frames.vive",
+        "avfilter/biquads/direct.vive"
+      ],
+      "evidence": [
+        "upstream/packages/biquads.py",
+        "../../benchmarks/coverage/ffmpeg-reservation-biquad-signed.json"
+      ]
     }
+  },
+  "evidence_editions": {
+    "127e50ccb34c74efd6cb1a29c4f5945ac1faf27b": [
+      "linear_pcm",
+      "special_pcm",
+      "disc_pcm",
+      "aes3",
+      "g711",
+      "pcm24",
+      "qoi",
+      "ima",
+      "mpeg_audio",
+      "mp3_fixed_command",
+      "mpeg_audio_packets",
+      "ffv1_rice",
+      "ffv1_gray",
+      "flac_decode",
+      "flac_encode",
+      "qtrle",
+      "qtrle_encode",
+      "png_scanlines",
+      "png_static",
+      "png_encode",
+      "apng",
+      "netpbm",
+      "netpbm_packets",
+      "jpeg",
+      "webp_lossless",
+      "webp_stills",
+      "nal",
+      "idct",
+      "h264_prediction",
+      "h264_cavlc",
+      "h264_inter_chroma",
+      "y4m",
+      "volume",
+      "transpose",
+      "aresample",
+      "wave",
+      "aiff",
+      "native_flac_files",
+      "hflip",
+      "ogg_flac",
+      "opus_packet",
+      "avi",
+      "matroska_probe",
+      "matroska_mux",
+      "matroska_dump_extra",
+      "packet_bsfs",
+      "mov_subtitles",
+      "mpeg4",
+      "container_dispatch",
+      "protocol_dispatch"
+    ],
+    "94d4da864ba10016b63108093d00daaaee185034": [
+      "named_image_pipes",
+      "elementary_writers",
+      "raw_descriptors",
+      "set_timebase",
+      "color_sources",
+      "mace",
+      "creative_yuv",
+      "quicktime_8bps",
+      "aptx_formats",
+      "scc",
+      "subrip_writer",
+      "pcm_format",
+      "aiff_callbacks",
+      "aiff_packets",
+      "gif_images",
+      "gif_demux",
+      "gif_mux",
+      "lzw",
+      "bitmap",
+      "sunraster",
+      "wavpack_codec",
+      "wv_format",
+      "amr",
+      "raw_amr",
+      "ircam_input",
+      "ircam_output",
+      "matroska_seek",
+      "mov_sizes",
+      "ogg_callbacks",
+      "vp8",
+      "ivf",
+      "jpeg_markers",
+      "backpointer",
+      "audio_bsfs",
+      "annexb_bsfs",
+      "video_bsfs",
+      "pcm_rechunk",
+      "imx_header",
+      "av1_stream_probes",
+      "av1_consumers",
+      "vc3_decode",
+      "vc3",
+      "vp9_packet_order",
+      "prores_parser",
+      "subtitle_readers",
+      "lowpass",
+      "biquads"
+    ]
   },
   "combined_binary_profiles": {
     "checked": {
@@ -4594,8 +6598,8 @@
   ],
   "programs": {
     "ffplay": {
-      "status": "partial_standalone",
-      "scope": "The independent SDL2 player handles integer WAVE/FLAC audio or progressive 8-bit Y4M video, with checked clocks, seeking, pause and drain. The recorded headless SDL audio and video backends were exercised; general A/V sync, protocols, devices and the native upstream program remain outside this profile.",
+      "status": "partial_callback",
+      "scope": "The independent SDL2 player handles integer WAVE/FLAC audio or progressive 8-bit Y4M video, with checked clocks, seeking, pause and drain on the SDL dummy backends. Registered FFplay callback comparisons separately cover selected clock, read and presentation decisions. Full A/V synchronization, protocols and physical devices remain open.",
       "source_units": [
         "fftools/cmdutils.c",
         "fftools/ffplay.c",
@@ -4605,12 +6609,13 @@
       "evidence": [
         "play/README.md",
         "play/results/qualification.json",
-        "play/results/sanitize.json"
+        "play/results/sanitize.json",
+        "../../benchmarks/studies/ffmpeg/reservation_products/filters/ffplay-callbacks/qualification-linux.json"
       ]
     },
     "ffprobe": {
       "status": "partial_standalone",
-      "scope": "The independent probe reads selected WAVE, Matroska and AIFF inputs. It reports packets, streams, chapters, formats and errors, with JSON, default, compact, CSV, flat and INI writers. Native discovery still serves the separate linked probe; other inputs, fields and writers remain open.",
+      "scope": "The independent probe reads selected WAVE, Matroska and AIFF inputs. It reports packets, streams, chapters, formats and errors, with JSON, default, compact, CSV, flat and INI writers. The registered tool has a checked flat argument walker. Native discovery, other inputs, fields and writers remain open.",
       "source_units": [
         "fftools/cmdutils.c",
         "fftools/ffprobe.c",
@@ -4631,12 +6636,13 @@
         "probe/README.md",
         "probe/aiff-results.json",
         "probe/hierarchy-results.json",
-        "probe/section-results.json"
+        "probe/section-results.json",
+        "fftools/flat_check.py"
       ]
     },
     "ffmpeg": {
       "status": "partial_callback",
-      "scope": "The actual opt-in ffmpeg groups command-line arguments with checked Vive. FFmpeg owns the option tables, setters, graph and scheduler. The separate vive-ffmpeg runs selected image, audio, container, remux and recode commands.",
+      "scope": "The opt-in ffmpeg groups arguments and applies option groups with checked Vive. FFmpeg owns the option tables, setters, graph and scheduler. The separate vive-ffmpeg runs selected image, audio, container, remux and recode commands.",
       "source_units": [
         "fftools/cmdutils.c",
         "fftools/ffmpeg.c",
@@ -4668,6 +6674,7 @@
       ],
       "evidence": [
         "fftools/results.json",
+        "fftools/group-results-linux.json",
         "fftools/README.md",
         "README.md"
       ]
@@ -5356,6 +7363,45 @@
             "../../core/bench/md5/README.md",
             "flac_output.md",
             "results/flac-encode/flac_output.json"
+          ]
+        },
+        "rational": {
+          "status": "partial_callback",
+          "upstream_functions": [
+            "av_reduce",
+            "av_mul_q",
+            "av_div_q",
+            "av_add_q",
+            "av_sub_q",
+            "av_nearer_q",
+            "av_find_nearest_q_idx",
+            "av_gcd_q",
+            "av_q2intfloat",
+            "av_d2q"
+          ],
+          "scope": "Ten public functions on the tested ABI. The native adapter finds the array terminator, av_d2q retains a floating-environment fallback, and header-inline helpers remain upstream.",
+          "source": [
+            "avutil/rational/rational.vive",
+            "avutil/rational/ffmpeg.patch"
+          ],
+          "evidence": [
+            "avutil/rational/linux-public.json",
+            "avutil/rational/README.md"
+          ]
+        },
+        "backpointer_copy": {
+          "status": "partial_callback",
+          "upstream_functions": [
+            "av_memcpy_backptr"
+          ],
+          "scope": "Public API copy from overlapping output history. Both standalone memory checks and MSZH/G.723.1 decoders observed the implementation.",
+          "source": [
+            "avutil/backptr/backptr.vive",
+            "avutil/backptr/ffmpeg.patch"
+          ],
+          "evidence": [
+            "avutil/backptr/README.md",
+            "avutil/backptr/results/summary.json"
           ]
         }
       }
