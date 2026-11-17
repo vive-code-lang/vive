@@ -1,11 +1,28 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #include <assert.h>
 #include <fenv.h>
+#include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <string.h>
 
 extern bool vive_convert(uint64_t, uint64_t, uint64_t, uint64_t *);
+
+#if (defined(__riscv) && ((defined(__LP64__) && defined(__riscv_d)) || defined(__ILP32__))) || \
+    (defined(__powerpc64__) && defined(__POWER8_VECTOR__)) || \
+    (defined(__mips64) && defined(_MIPS_ARCH_MIPS64R2) && defined(__mips_hard_float)) || \
+    (defined(__arm__) && defined(__ARM_EABI__)) || (defined(__i386__) && defined(__SSE2__))
+/* These ABIs lower unsigned conversion through different instructions. Keep
+ * the arithmetic-time oracle separate from the checked Surface call. */
+static uint64_t abi_unsigned(double input) { return (uint64_t)input; }
+static uint64_t (*volatile abi_cast)(double) = abi_unsigned;
+#define COMPARE_ABI_UNSIGNED 1
+#if !defined(__arm__) || defined(__ARM_FP)
+static long long (*volatile abi_rintf)(float) = llrintf;
+static long long (*volatile abi_rint)(double) = llrint;
+#define COMPARE_ABI_ROUNDING 1
+#endif
+#endif
 
 static void expect(unsigned width, unsigned op, uint64_t bits, int64_t value, int raised)
 {
@@ -14,6 +31,25 @@ static void expect(unsigned width, unsigned op, uint64_t bits, int64_t value, in
     feclearexcept(FE_ALL_EXCEPT);
     feraiseexcept(FE_DIVBYZERO);
     bool ok = vive_convert(width, op, bits, &out);
+#if defined(COMPARE_ABI_ROUNDING) && !defined(VIVE_DISABLE_ASM)
+    if (op == 2) {
+        int flags = fetestexcept(FE_ALL_EXCEPT);
+        feclearexcept(FE_ALL_EXCEPT);
+        feraiseexcept(FE_DIVBYZERO);
+        if (width == 32) {
+            uint32_t low = (uint32_t)bits;
+            float input;
+            memcpy(&input, &low, sizeof(input));
+            value = abi_rintf(input);
+        } else {
+            double input;
+            memcpy(&input, &bits, sizeof(input));
+            value = abi_rint(input);
+        }
+        assert(ok && out == (uint64_t)value && flags == fetestexcept(FE_ALL_EXCEPT));
+        return;
+    }
+#endif
 #if defined(VIVE_DISABLE_ASM) || (!defined(__aarch64__) && !defined(__x86_64__))
     bool portable = true;
 #elif defined(__x86_64__)
@@ -33,16 +69,6 @@ static void expect(unsigned width, unsigned op, uint64_t bits, int64_t value, in
     assert(raised < 0 ? (flags & FE_DIVBYZERO) != 0 : flags == (raised | FE_DIVBYZERO));
 }
 
-#if (defined(__riscv) && ((defined(__LP64__) && defined(__riscv_d)) || defined(__ILP32__))) || \
-    (defined(__powerpc64__) && defined(__POWER8_VECTOR__)) || \
-    (defined(__mips64) && defined(_MIPS_ARCH_MIPS64R2) && defined(__mips_hard_float)) || \
-    (defined(__arm__) && defined(__ARM_EABI__)) || (defined(__i386__) && defined(__SSE2__))
-/* These ABIs lower unsigned conversion through different instructions. Keep
- * the arithmetic-time oracle separate from the checked Surface call. */
-static uint64_t abi_unsigned(double input) { return (uint64_t)input; }
-static uint64_t (*volatile abi_cast)(double) = abi_unsigned;
-#define COMPARE_ABI_UNSIGNED 1
-#endif
 
 static void unsigned_conversion(uint64_t bits, bool representable, uint64_t expected, int raised)
 {
@@ -105,6 +131,10 @@ int main(void)
             expect(width, 1, limit[i], overflow64, FE_INVALID);
             expect(width, 2, nan[i], invalid_nan, FE_INVALID);
         }
+        /* An already-integral input near INT64_MAX must not acquire inexact
+         * from an intermediate floating division on 32-bit ARM. */
+        expect(64, 2, UINT64_C(0x43dfffffffffffff), INT64_MAX - 1023, 0);
+        expect(32, 2, UINT32_C(0x5f000000), overflow64, FE_INVALID);
         expect(64, 3, minus_1_5[1], -2, floor_flags);
         expect(64, 3, limit[1], overflow64, FE_INVALID);
         assert(fegetround() == modes[j]);
