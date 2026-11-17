@@ -74,9 +74,7 @@ private fn copy_entry(edit source:ref<CollectionEntry>, edit scratch) -> entry:C
   data = &source.data
   if try invoke typed_collection_copy(data, scratch, copied)
     drop(data)
-    kind = &source.schema
-    ref.word(schema, kind)
-    drop(kind)
+    schema = source.schema
     pack(entry, schema, copied)
     return
   drop(data)

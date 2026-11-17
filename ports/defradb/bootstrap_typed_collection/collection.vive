@@ -23,9 +23,7 @@ fn typed_collection_copy(edit source:ref<TypedCollection>, edit scratch:mutbytes
     drop(handle)
   unpack(staged, ..)
   drop(retired)
-  mask = &source.retired
-  ref.word(retired, mask)
-  drop(mask)
+  retired = source.retired
   pack(staged, ..)
   return
   refused:
@@ -94,9 +92,7 @@ fn typed_collection_deleted(edit collection, edit handle) -> deleted
   rows = &collection.rows
   if try slots.has(rows, handle)
     drop(rows)
-    mask = &collection.retired
-    ref.word(value, mask)
-    drop(mask)
+    value = collection.retired
     deleted = value >>% handle
     deleted &= 1
     return

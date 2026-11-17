@@ -65,8 +65,6 @@ fn document_inherit(source:ref<TypedDocument>, edit scratch:mutbytes, take draft
 # An empty draft inherits every occupied field and retains the source capacity.
 fn document_copy(edit source:ref<TypedDocument>, edit scratch:mutbytes) -> copy:TypedDocument
   let fields:ref<slots<Field>>
-  fields = &source.fields
-  capacity = fields.capacity
-  drop(fields)
+  capacity = source.fields.capacity
   invoke document_new(capacity, copy) ?
   document_inherit(.., copy) ?
