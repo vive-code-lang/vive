@@ -34,6 +34,9 @@ bool vive_h26x_decision(const uint8_t *, size_t, uint64_t low, uint64_t range,
 bool vive_h26x_bypass_field(const uint8_t *, size_t, uint64_t low, uint64_t range,
                             uint64_t width, uint64_t end, uint64_t unchecked,
                             uint64_t *, uint64_t *, uint64_t *);
+bool vive_h26x_bypass_sign(const uint8_t *, size_t, uint64_t low, uint64_t range,
+                           uint64_t one_value, uint64_t end, uint64_t unchecked,
+                           uint64_t *, uint64_t *, uint64_t *);
 bool vive_h26x_bypass_unary(const uint8_t *, size_t, uint64_t low, uint64_t range,
                             uint64_t limit, uint64_t end, uint64_t unchecked,
                             uint64_t *, uint64_t *, uint64_t *);

@@ -67,8 +67,8 @@ fn arithmetic_bin src:bytes edit pos low range confidence, end unchecked -> bit
   lps = (range & 192) + prob
   invoke cabac_lps_range lps ?
   mps = confidence & 1
-  # A mode of 1 advances all readers; 2 advances only bypass and VVC.
-  advance = unchecked == 1
+  # Bit 0 allows advancement; bit 1 holds decision-bin refills at end.
+  advance = (unchecked & 3) == 1
   taken = interval(src, edit pos, edit low, edit range, lps, end, advance)?
   decoded = mps ^ taken
   if taken != 0
@@ -88,7 +88,7 @@ fn h26x_vvc_decision src:bytes initial size state0 state1 shift0 shift1 end unch
   mps = estimate >> 14
   weight = if mps == 0 then estimate else (32767 - estimate)
   lps = (((r >> 5) * (weight >> 9)) >> 1) + 4
-  taken = interval(src, edit p, edit l, edit r, lps, end, unchecked)?
+  taken = interval(src, edit p, edit l, edit r, lps, end, unchecked & 1)?
   decoded = mps ^ taken
   a = state0 - (state0 >> shift0) + ((1023 * decoded) >> shift0)
   b = state1 - (state1 >> shift1) + ((16383 * decoded) >> shift1)
@@ -106,15 +106,26 @@ fn h26x_skip low offset end count -> address restart
   guard (count ^ 0x8000000000000000) <= (room ^ 0x8000000000000000)
   return pos, pos + count
 
-fn arithmetic_bypass src:bytes edit pos low, range end unchecked -> bit
+private fn bypass_bin src:bytes edit pos low, range end advance -> bit
   low = (low << 1) & 0xffffffff
   if (low & 65535) == 0
-    refill(src, edit pos, edit low, end, unchecked, 0)?
+    refill(src, edit pos, edit low, end, advance, 0)?
   boundary = range << 17
   if low < boundary
     return 0
   low -= boundary
   return 1
+
+# The x86 ordinary-bypass instruction holds the cursor even where its signed
+# bypass instruction consumes padding. Both decode the same arithmetic bit.
+fn arithmetic_bypass src:bytes edit pos low, range end unchecked -> bit
+  advance = (unchecked & 5) == 1
+  return bypass_bin(src, edit pos, edit low, range, end, advance)?
+
+fn arithmetic_signed src:bytes edit pos low, range end unchecked magnitude -> value
+  bit = bypass_bin(src, edit pos, edit low, range, end, unchecked & 1)?
+  if bit != 0 return 0 - magnitude
+  return magnitude
 
 fn h26x_decision src:bytes initial size state end unchecked -> low range next adapted bit
   l, r, p, s = initial, size, 0, state
@@ -135,6 +146,12 @@ fn h26x_bypass_field src:bytes initial range width end unchecked -> low next val
   v = arithmetic_bits(src, edit p, edit l, range, width, end, unchecked)?
   return l, p, v
 
+# FFmpeg's get_cabac_bypass_sign takes the value for a one bin.
+fn h26x_bypass_sign src:bytes initial range one_value end unchecked -> low next value
+  l, p = initial, 0
+  signed_value = arithmetic_signed(src, edit p, edit l, range, end, unchecked, 0 - one_value)?
+  return l, p, signed_value
+
 fn h26x_bypass_unary src:bytes initial range limit end unchecked -> low next count
   l, p, i = initial, 0, 0
   while i < limit
@@ -152,7 +169,7 @@ fn h26x_terminate src:bytes initial size offset end unchecked -> low range next 
     l = (l << 1) & 0xffffffff
     r <<= 1
   if (l & 65535) == 0
-    refill(src, edit p, edit l, end, unchecked, 0)?
+    refill(src, edit p, edit l, end, unchecked & 1, 0)?
   return l, r, p, 0
 
 fn h26x_start src:bytes odd -> low used valid

@@ -44,7 +44,7 @@ static inline int ff_vive_terminate(CABACContext *c)
 
 static inline int ff_vive_signed(CABACContext *c, int value)
 {
-    return ff_vive_bypass(c, 1, vive_h26x_bypass_field) ? value : -(unsigned)value;
+    return ff_vive_bypass(c, value, vive_h26x_bypass_sign);
 }
 
 static inline const uint8_t *ff_vive_cabac_skip(CABACContext *c, int n)
