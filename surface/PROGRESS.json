@@ -602,7 +602,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Returned-match finite Source/Core/Reference/native gates pass; D277 static checks ready, verified371 metadata/publication pending. Broader regression459 remains incomplete.",
+    "status": "Returned-match finite gates, D277 static checks and verified evidence371 ready for publication. Broad incomplete regression459 remains open.",
     "current_Core": {
       "source_revision": "b87ba9fbe3809599b1ff6271ace79a821444c564",
       "build_exit": 0,
@@ -1780,7 +1780,9 @@
       "retired_allocated_bytes": 131072,
       "guide": "surface/tests/returned-match/QUALIFIED.md",
       "Source_cost": "surface/tests/returned-match/SOURCE-COST.json",
-      "limits": "Statement normalization only; no Expr.match/typejoin/IR/ABI/newowning/nativeproof/wholeagent gain. Distinct arrow return sites and original logical scopes retained."
+      "limits": "Statement normalization only; no Expr.match/typejoin/IR/ABI/newowning/nativeproof/wholeagent gain. Distinct arrow return sites and original logical scopes retained.",
+      "evidence": "docs/research/results/returned-match-linux-20261117.json",
+      "retention_group": 371
     }
   },
   "history": {

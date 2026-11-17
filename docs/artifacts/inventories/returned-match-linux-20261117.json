@@ -1,0 +1,14 @@
+{
+  "format": "vive-evidence-cache-inventory/1",
+  "files": [
+    {"path": "LICENSE", "bytes": 12433, "mode": "0644", "sha256": "646598d318eadfb0e876f84230d1a653dc4ca4a16ea9656980ac4e9ed87cc355"},
+    {"path": "NOTICE", "bytes": 859, "mode": "0644", "sha256": "843efcbeb2911b9b12bed8128f498160a6fcac7aaa9ca8020fc91634ace33bbb"},
+    {"path": "PROVENANCE.json", "bytes": 905, "mode": "0644", "sha256": "56255efea9bdbb82c8423ce15e017e2a4e40605d4ad2d4c0982f4f2a49d2f62e"},
+    {"path": "RAW-SNAPSHOT.json", "bytes": 71326, "mode": "0644", "sha256": "b8325802279e51e795fc901301486db737e8dd4e62a5b9a205d04baeb7efdb9d"},
+    {"path": "SANITIZATION.json", "bytes": 373, "mode": "0644", "sha256": "b9da0a63688c5389ff994b3214752d5e21f122a0d438d9f12ef09f163b54ce53"},
+    {"path": "SOURCE-SNAPSHOT.json", "bytes": 20782, "mode": "0644", "sha256": "edcc5626923ac37c06a58c473d891df4a3f8003854fbb8b0035a2cbf993bc677"},
+    {"path": "raw-captures.tar.gz", "bytes": 27214, "mode": "0644", "sha256": "88491a1b73d96d59901cfeb9e8a75ba8b7adb36842a2c8762fc47dc7c5b2fa5e"},
+    {"path": "review_saved.py", "bytes": 7532, "mode": "0644", "sha256": "f77f4b42f81b567f5a380ee5495eeeff55e6b11176aafa778f8d04682388ef62"},
+    {"path": "source-snapshot.tar.gz", "bytes": 69206, "mode": "0644", "sha256": "0702aac0faac563cca5d8fde842cda665baf6ccb7d6699385f36f8f85f1d2c22"}
+  ]
+}

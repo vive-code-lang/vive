@@ -44,3 +44,9 @@ with both cl100k_base and o200k_base under tiktoken0.12.0. This one-token saving
 small and is not a direct-Core or whole-agent efficiency result. Retained emitted
 C is byte-identical within each call mode (1,691 inline / 1,973 shared bytes).
 This fixture gives no execution-speed or binary-size improvement from the syntax.
+
+The [retained result](../../../docs/research/results/returned-match-linux-20261117.json)
+links verified private evidence group371 and exact restoration instructions.
+Upload, fresh download, every member, isolated restore and optimized saved-reader
+checks exit 0. These are saved-evidence inspections, not new target execution.
+The small Source-token comparison is a separate compact Git finding.

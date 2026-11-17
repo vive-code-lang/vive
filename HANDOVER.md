@@ -24,7 +24,7 @@ checks establish no temporal effect counter or new owning-return qualification.
 D277/C289 generated/static checks pass0/887reviewed paths/16grammar examples.
 The Source-only119/120-token comparison is a one-token change with byte-identical
 emitted C per mode, not a direct-Core or whole-agent gain. Verified evidence371
-metadata is ready for integration; do not call it committed until it lands.
+metadata is integrated, with original failed/fixed builds and exact runtime pins.
 
 ## Earlier checkpoint and open gate
 

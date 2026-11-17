@@ -708,7 +708,8 @@
         "qualification_revision": "3672021abd9cd9462dc85a94515b0b55ff763192",
         "tools_source": "b87ba9fbe3809599b1ff6271ace79a821444c564",
         "qualification": "surface/tests/returned-match/QUALIFIED.md",
-        "example": "surface/spec/examples/returned-match.vive"
+        "example": "surface/spec/examples/returned-match.vive",
+        "evidence": "docs/research/results/returned-match-linux-20261117.json"
       }
     },
     {
@@ -8272,7 +8273,8 @@
       "qualification_revision": "3672021abd9cd9462dc85a94515b0b55ff763192",
       "tools_source": "b87ba9fbe3809599b1ff6271ace79a821444c564",
       "qualification": "surface/tests/returned-match/QUALIFIED.md",
-      "example": "surface/spec/examples/returned-match.vive"
+      "example": "surface/spec/examples/returned-match.vive",
+      "evidence": "docs/research/results/returned-match-linux-20261117.json"
     }
   }
 }

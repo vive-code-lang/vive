@@ -14,7 +14,7 @@ owning-return profile. Existing S-OUTCOME-014 block/explicit-return arms and its
 bare-expression refusals remain. Both references, canonical Surface grammar and
 VC-003/profile mirrors record the bounded frontend form. Core instructions,
 frame syntax, representation, ABI, grants and theorem boundaries are unchanged.
-At b87, all-five build exit0/163.294033s and65focused methods exit0/1.960s. At3672021ab/toolsb87,76commands exit0/24Reference48native observations cover six frozen histories;8ELFs retire131072allocatedbytes. First748d build failure remains. No new full; incomplete regression459 stays open. [Qualification](../tests/returned-match/QUALIFIED.md).
+At b87, all-five build exit0/163.294033s and65focused methods exit0/1.960s. At3672021ab/toolsb87,76commands exit0/24Reference48native observations cover six frozen histories;8ELFs retire131072allocatedbytes. First748d build failure remains. No new full; incomplete regression459 stays open. [Qualification](../../surface/tests/returned-match/QUALIFIED.md).
 
 ## Draft 276 / contract 288 — public Source numeric schemes
 
