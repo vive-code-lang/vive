@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.253",
+  "edition": "0.1-draft.254",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 265,
-  "core_reviewed_commit": "d96abafca001df7fa86d5d8268cd07d9f7e5e464",
+  "contract_revision": 266,
+  "core_reviewed_commit": "c1db618195c75b2722138f6a0eb7bdeb60e0c4d0",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -325,7 +325,7 @@
         "rule": "S-MODULE-013",
         "guide": "surface/tests/modules/public-owning-contracts/CONTRACT.md",
         "source_tests": "surface/tests/component/test_public_owning_contracts.py",
-        "scope": "Same-module public ordinary resource/outcome contracts with explicit checked provider targets and private finalizers; one owner plus at most one numeric/Bool scalar per owning arm. Source-only public closure; no native owning ABI, incoming owning sums, authored/inferred/forwarded carrier returns, nested payloads or pending duties.",
+        "scope": "Same-module public ordinary resource/outcome contracts with explicit checked provider targets and private finalizers; one owner plus at most one numeric/Bool scalar per owning arm. Source-only public closure; no native owning ABI, general carrier returns, nested payloads or pending duties. Direct returns/eligible aliases use S-MODULE-014; private incoming stored sums use S-MODULE-015.",
         "core_compatibility": "Existing formal masks, typed calls, variants and explicit finalizers; unchanged Core semantics/ABI/grants. Owner authority includes named outcome payloads, including zero-input factories.",
         "evidence_limits": "Runtimef8c9:149expectedcommands,18Reference36native informed original/cleanup;6reusedfaults;separateCloseErr7 2Reference4scripted-native-score;one independent alternateclientpolicy on retainedstimulus adds2Reference4native. Followup0d7:actualfactory,original/stagedfreshness and21-commandordinaryeditflow pass;2additionalnative observations reusealternatepolicy. Failed full2805/25missing-tiktoken errors and targeted16-methodrepair0 retained separately; no fullrerun, complete agent gain or native theorem.",
         "qualification": "surface/tests/modules/public-owning-contracts/QUALIFIED.json"
@@ -335,11 +335,25 @@
         "rule": "S-MODULE-014",
         "guide": "surface/tests/modules/public-owning-returns/CONTRACT.md",
         "source_tests": "surface/tests/component/test_public_owning_returns.py",
-        "scope": "Explicit direct returned public provider outcome with existing checked stored nominal mapping; one ordinary take formal, scalar value extras, copyable bind/assign prework, exact result and formal origin. Public Source-only closure/native S_ENTRY preserved. Zero-binding aliases to immediate public explicit providers copy exact contracts; no bound arguments/helper chains or incoming owning sums.",
+        "scope": "Explicit direct returned public provider outcome with existing checked stored nominal mapping; one ordinary take formal, scalar value extras, copyable bind/assign prework, exact result and formal origin. Public Source-only closure/native S_ENTRY preserved. Zero-binding aliases to immediate public explicit providers copy exact contracts; no bound arguments/helper chains. Private incoming stored sums use separate S-MODULE-015.",
         "core_compatibility": "Existing calls, consumed input/success-only stored result, selected payload guards and finalizers. No Core operation, layout, ABI or grant change.",
         "evidence_limits": "Explicit helpers at6c68 pass246expectedcommands/40Reference80native and pre-integration full2813; later9055 helper-edit gate37expectedcommands/8native is separate. Aliases remain unqualified until their additive gate. No native proof, current full-suite or whole-agent claim.",
         "alias_qualification": "surface/tests/modules/public-owning-returns/ALIASES.json",
         "qualification": "docs/research/results/owning-returns-linux-20261116.json"
+      },
+      "incoming_owning_sums": {
+        "status": "finite-source-reference-native-pass",
+        "rule": "S-MODULE-015",
+        "guide": "surface/tests/modules/incoming-owning-sums/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_incoming_owning_sums.py",
+        "profile_cases": "surface/tests/modules/incoming-owning-sums/PROFILE-CASES.json",
+        "behavior_cases": "surface/tests/modules/incoming-owning-sums/EXPECTATIONS.json",
+        "implementation_revision": "f4719f0f73c7d5bcf62c3bcdacefc913628435ff",
+        "scope": "Private authored Source helper with exactly one explicitly typed take input of an existing checked stored named owning sum. Every arm contains one finalized ordinary resource and at most one numeric-domain/Bool scalar; explicit scalar value extras and scalar or scalar Result output. No public/native owning entry, inferred carrier inputs, additional owners, nested/borrowed/pending payloads or generated carrier convention.",
+        "core_compatibility": "Existing exact provider nominal mapping, typed calls, consumed-input exit masks, stored variants and selected finalizers. No Core instruction, layout, ABI, grant or proof change; Source visibility and finalizer authority remain unchanged.",
+        "evidence_limits": "65 focused methods pass. 288 commands have expected statuses (284 zero,4 missing-grant refusals);52 Reference and104 full native observations over13 reused/additive contexts, inline/shared and O0/O2. Preserve original nominal-conversion baseline, obsolete-refusal test and wrong revision launch failures separately. Code64 cleanup occurs before candidate helper entry. No complete edit/task-cost, new resource family or native theorem.",
+        "qualification_revision": "c1db618195c75b2722138f6a0eb7bdeb60e0c4d0",
+        "tools_source": "7e9e230ade5a6457d5539c509aa7cc00a584656a"
       }
     },
     {
@@ -1156,7 +1170,7 @@
         "rule": "S-MODULE-013",
         "guide": "surface/tests/modules/public-owning-contracts/CONTRACT.md",
         "source_tests": "surface/tests/component/test_public_owning_contracts.py",
-        "scope": "Same-module public ordinary resource/outcome contracts with explicit checked provider targets and private finalizers; one owner plus at most one numeric/Bool scalar per owning arm. Source-only public closure; no native owning ABI, incoming owning sums, authored/inferred/forwarded carrier returns, nested payloads or pending duties.",
+        "scope": "Same-module public ordinary resource/outcome contracts with explicit checked provider targets and private finalizers; one owner plus at most one numeric/Bool scalar per owning arm. Source-only public closure; no native owning ABI, general carrier returns, nested payloads or pending duties. Direct returns/eligible aliases use S-MODULE-014; private incoming stored sums use S-MODULE-015.",
         "core_compatibility": "Existing formal masks, typed calls, variants and explicit finalizers; unchanged Core semantics/ABI/grants. Owner authority includes named outcome payloads, including zero-input factories.",
         "evidence_limits": "Runtimef8c9:149expectedcommands,18Reference36native informed original/cleanup;6reusedfaults;separateCloseErr7 2Reference4scripted-native-score;one independent alternateclientpolicy on retainedstimulus adds2Reference4native. Followup0d7:actualfactory,original/stagedfreshness and21-commandordinaryeditflow pass;2additionalnative observations reusealternatepolicy. Failed full2805/25missing-tiktoken errors and targeted16-methodrepair0 retained separately; no fullrerun, complete agent gain or native theorem.",
         "qualification": "surface/tests/modules/public-owning-contracts/QUALIFIED.json"
@@ -1166,11 +1180,25 @@
         "rule": "S-MODULE-014",
         "guide": "surface/tests/modules/public-owning-returns/CONTRACT.md",
         "source_tests": "surface/tests/component/test_public_owning_returns.py",
-        "scope": "Explicit direct returned public provider outcome with existing checked stored nominal mapping; one ordinary take formal, scalar value extras, copyable bind/assign prework, exact result and formal origin. Public Source-only closure/native S_ENTRY preserved. Zero-binding aliases to immediate public explicit providers copy exact contracts; no bound arguments/helper chains or incoming owning sums.",
+        "scope": "Explicit direct returned public provider outcome with existing checked stored nominal mapping; one ordinary take formal, scalar value extras, copyable bind/assign prework, exact result and formal origin. Public Source-only closure/native S_ENTRY preserved. Zero-binding aliases to immediate public explicit providers copy exact contracts; no bound arguments/helper chains. Private incoming stored sums use separate S-MODULE-015.",
         "core_compatibility": "Existing calls, consumed input/success-only stored result, selected payload guards and finalizers. No Core operation, layout, ABI or grant change.",
         "evidence_limits": "Explicit helpers at6c68 pass246expectedcommands/40Reference80native and pre-integration full2813; later9055 helper-edit gate37expectedcommands/8native is separate. Aliases remain unqualified until their additive gate. No native proof, current full-suite or whole-agent claim.",
         "alias_qualification": "surface/tests/modules/public-owning-returns/ALIASES.json",
         "qualification": "docs/research/results/owning-returns-linux-20261116.json"
+      },
+      "incoming_owning_sums": {
+        "status": "finite-source-reference-native-pass",
+        "rule": "S-MODULE-015",
+        "guide": "surface/tests/modules/incoming-owning-sums/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_incoming_owning_sums.py",
+        "profile_cases": "surface/tests/modules/incoming-owning-sums/PROFILE-CASES.json",
+        "behavior_cases": "surface/tests/modules/incoming-owning-sums/EXPECTATIONS.json",
+        "implementation_revision": "f4719f0f73c7d5bcf62c3bcdacefc913628435ff",
+        "scope": "Private authored Source helper with exactly one explicitly typed take input of an existing checked stored named owning sum. Every arm contains one finalized ordinary resource and at most one numeric-domain/Bool scalar; explicit scalar value extras and scalar or scalar Result output. No public/native owning entry, inferred carrier inputs, additional owners, nested/borrowed/pending payloads or generated carrier convention.",
+        "core_compatibility": "Existing exact provider nominal mapping, typed calls, consumed-input exit masks, stored variants and selected finalizers. No Core instruction, layout, ABI, grant or proof change; Source visibility and finalizer authority remain unchanged.",
+        "evidence_limits": "65 focused methods pass. 288 commands have expected statuses (284 zero,4 missing-grant refusals);52 Reference and104 full native observations over13 reused/additive contexts, inline/shared and O0/O2. Preserve original nominal-conversion baseline, obsolete-refusal test and wrong revision launch failures separately. Code64 cleanup occurs before candidate helper entry. No complete edit/task-cost, new resource family or native theorem.",
+        "qualification_revision": "c1db618195c75b2722138f6a0eb7bdeb60e0c4d0",
+        "tools_source": "7e9e230ade5a6457d5539c509aa7cc00a584656a"
       }
     },
     {
@@ -6899,7 +6927,7 @@
       "rule": "S-MODULE-013",
       "guide": "surface/tests/modules/public-owning-contracts/CONTRACT.md",
       "source_tests": "surface/tests/component/test_public_owning_contracts.py",
-      "scope": "Same-module public ordinary resource/outcome contracts with explicit checked provider targets and private finalizers; one owner plus at most one numeric/Bool scalar per owning arm. Source-only public closure; no native owning ABI, incoming owning sums, authored/inferred/forwarded carrier returns, nested payloads or pending duties.",
+      "scope": "Same-module public ordinary resource/outcome contracts with explicit checked provider targets and private finalizers; one owner plus at most one numeric/Bool scalar per owning arm. Source-only public closure; no native owning ABI, general carrier returns, nested payloads or pending duties. Direct returns/eligible aliases use S-MODULE-014; private incoming stored sums use S-MODULE-015.",
       "core_compatibility": "Existing formal masks, typed calls, variants and explicit finalizers; unchanged Core semantics/ABI/grants. Owner authority includes named outcome payloads, including zero-input factories.",
       "evidence_limits": "Runtimef8c9:149expectedcommands,18Reference36native informed original/cleanup;6reusedfaults;separateCloseErr7 2Reference4scripted-native-score;one independent alternateclientpolicy on retainedstimulus adds2Reference4native. Followup0d7:actualfactory,original/stagedfreshness and21-commandordinaryeditflow pass;2additionalnative observations reusealternatepolicy. Failed full2805/25missing-tiktoken errors and targeted16-methodrepair0 retained separately; no fullrerun, complete agent gain or native theorem.",
       "qualification": "surface/tests/modules/public-owning-contracts/QUALIFIED.json"
@@ -6909,11 +6937,25 @@
       "rule": "S-MODULE-014",
       "guide": "surface/tests/modules/public-owning-returns/CONTRACT.md",
       "source_tests": "surface/tests/component/test_public_owning_returns.py",
-      "scope": "Explicit direct returned public provider outcome with existing checked stored nominal mapping; one ordinary take formal, scalar value extras, copyable bind/assign prework, exact result and formal origin. Public Source-only closure/native S_ENTRY preserved. Zero-binding aliases to immediate public explicit providers copy exact contracts; no bound arguments/helper chains or incoming owning sums.",
+      "scope": "Explicit direct returned public provider outcome with existing checked stored nominal mapping; one ordinary take formal, scalar value extras, copyable bind/assign prework, exact result and formal origin. Public Source-only closure/native S_ENTRY preserved. Zero-binding aliases to immediate public explicit providers copy exact contracts; no bound arguments/helper chains. Private incoming stored sums use separate S-MODULE-015.",
       "core_compatibility": "Existing calls, consumed input/success-only stored result, selected payload guards and finalizers. No Core operation, layout, ABI or grant change.",
       "evidence_limits": "Explicit helpers at6c68 pass246expectedcommands/40Reference80native and pre-integration full2813; later9055 helper-edit gate37expectedcommands/8native is separate. Aliases remain unqualified until their additive gate. No native proof, current full-suite or whole-agent claim.",
       "alias_qualification": "surface/tests/modules/public-owning-returns/ALIASES.json",
       "qualification": "docs/research/results/owning-returns-linux-20261116.json"
+    },
+    "incoming_owning_sums": {
+      "status": "finite-source-reference-native-pass",
+      "rule": "S-MODULE-015",
+      "guide": "surface/tests/modules/incoming-owning-sums/CONTRACT.md",
+      "source_tests": "surface/tests/component/test_incoming_owning_sums.py",
+      "profile_cases": "surface/tests/modules/incoming-owning-sums/PROFILE-CASES.json",
+      "behavior_cases": "surface/tests/modules/incoming-owning-sums/EXPECTATIONS.json",
+      "implementation_revision": "f4719f0f73c7d5bcf62c3bcdacefc913628435ff",
+      "scope": "Private authored Source helper with exactly one explicitly typed take input of an existing checked stored named owning sum. Every arm contains one finalized ordinary resource and at most one numeric-domain/Bool scalar; explicit scalar value extras and scalar or scalar Result output. No public/native owning entry, inferred carrier inputs, additional owners, nested/borrowed/pending payloads or generated carrier convention.",
+      "core_compatibility": "Existing exact provider nominal mapping, typed calls, consumed-input exit masks, stored variants and selected finalizers. No Core instruction, layout, ABI, grant or proof change; Source visibility and finalizer authority remain unchanged.",
+      "evidence_limits": "65 focused methods pass. 288 commands have expected statuses (284 zero,4 missing-grant refusals);52 Reference and104 full native observations over13 reused/additive contexts, inline/shared and O0/O2. Preserve original nominal-conversion baseline, obsolete-refusal test and wrong revision launch failures separately. Code64 cleanup occurs before candidate helper entry. No complete edit/task-cost, new resource family or native theorem.",
+      "qualification_revision": "c1db618195c75b2722138f6a0eb7bdeb60e0c4d0",
+      "tools_source": "7e9e230ade5a6457d5539c509aa7cc00a584656a"
     }
   }
 }

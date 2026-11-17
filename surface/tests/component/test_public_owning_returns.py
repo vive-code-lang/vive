@@ -102,15 +102,18 @@ class PublicOwningReturns(unittest.TestCase):
         self.assertEqual((caught.exception.code, caught.exception.message),
                          ('S_UNSUPPORTED', 'an explicit return contract is required'))
 
-    def test_incoming_sum_stays_excluded(self):
-        # The original forwarding refusal remains frozen in sources.EXCLUDED.
-        # Its exact zero-binding provider form now has separate additive coverage.
+    def test_private_incoming_sum_uses_its_separate_checked_profile(self):
+        # Keep the original exclusion fixture as historical source. S-MODULE-015
+        # now admits this exact private explicit consuming boundary.
         helper = sources.EXCLUDED['incoming-sum']
+        with self.checked(sources.contracts.client_source()+'\n'+helper) as checked:
+            self.assertEqual(checked.api('run')['functions']['run']['result'], 'client.Score')
+        # Public visibility does not inherit the private carrier convention.
+        public = helper.replace('drain(', 'pub drain(', 1)
         with self.assertRaises(Diagnostic) as caught:
-            with self.checked(sources.contracts.client_source()+'\n'+helper):
+            with self.checked(sources.contracts.client_source()+'\n'+public):
                 pass
-        self.assertEqual(caught.exception.code, 'S_UNSUPPORTED')
-        self.assertIn('separate Source carrier profile', caught.exception.message)
+        self.assertIn(caught.exception.code, ('S_UNSUPPORTED', 'S_VISIBILITY'))
 
     def test_zero_binding_alias_preserves_explicit_contract_and_custody(self):
         expected = dict(parameters=[['owner','writer_contract.Dirty']],

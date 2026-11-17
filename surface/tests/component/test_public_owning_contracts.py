@@ -132,7 +132,7 @@ class PublicOwningContracts(unittest.TestCase):
 thief(take owner:w.Dirty)->w.WriteState = flush_outcome;
 ''')
 
-    def test_incoming_sums_and_other_return_forms_stay_separate(self):
+    def test_incoming_sums_and_direct_returns_keep_explicit_contracts(self):
         # The prospective input helper settles every selected owner, so its
         # refusal cannot be justified by an intentionally missing cleanup.
         incoming = '''
@@ -153,11 +153,11 @@ delegate(take owner:w.Dirty) { return w.flush_outcome(owner); }
         forwarding = '\ndelegate = w.flush_outcome();\n'
         # The original first-profile forwarding refusal is retained in history;
         # its zero-binding direct provider form is now additive acceptance.
-        for helper in (incoming, inferred):
+        for helper in (inferred,):
             with self.subTest(helper=helper):
                 self.refuse('S_UNSUPPORTED', client=sources.client_source()+helper)
         # S-MODULE-014 separately admits this exact direct-return boundary.
-        for helper in (returning, forwarding):
+        for helper in (incoming, returning, forwarding):
             with self.subTest(admitted=helper), self.checked(client=sources.client_source()+helper):
                 pass
 

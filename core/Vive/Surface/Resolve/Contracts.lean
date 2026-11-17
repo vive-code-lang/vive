@@ -76,7 +76,11 @@ private def checkFunction (ds : Declarations) (s : Scope) (d : Decl) (f : Functi
   checkResultName ds s d f
   for p in f.params do
     if p.type.any (publicOwningOutcome ds) then
-      s.problem p.name "S_UNSUPPORTED" "owning outcome parameters require a separate Source carrier profile"
+      -- Defer only an explicit private Source take to the exact resolved gate.
+      -- The declaration shape is not a provider mapping or authority grant.
+      unless !d.isPublic && p.mode == .take && (f.body matches .statements _) &&
+          p.type.any (fun ty => ty matches .named _) do
+        s.problem p.name "S_UNSUPPORTED" "owning outcome parameters require a separate Source carrier profile"
   if (f.body matches .statements _) && f.result.any (publicOwningOutcome ds) then
     -- Defer exact types/modes to elaboration and the resolved owning-return gate.
     -- A source helper can call its owner's public provider, never rebind it.

@@ -1,0 +1,163 @@
+{
+  "schema": "incoming-owning-sum-profile-1",
+  "status": "Independent prospective profile decisions; target admission/emission unrun",
+  "base": "candidate.vive",
+  "rows": [
+    {
+      "id": "private-explicit",
+      "expected": "admit"
+    },
+    {
+      "id": "private-scalar-output",
+      "expected": "admit",
+      "append": "\nscore_report(take report:w.WriteState)->Score {\n  match report {\n    Cleaned(clean) => { done := w.close_clean(clean); return 0; }\n    DirtyLeft(dirty,cause) => { done := w.discard_dirty(dirty); return 0; }\n    NoReceipt(unknown,cause) => { done := w.release_unknown(unknown); return 0; }\n  }\n}\n"
+    },
+    {
+      "id": "single-rename-transfer",
+      "expected": "admit",
+      "append": "\nmove_once(take report:w.WriteState,gate:Guard,post:Bool)->Result[w.DoneValue,w.Code] {\n  moved := report;\n  return settle(moved,gate,post);\n}\n"
+    },
+    {
+      "id": "value-carrier",
+      "expected": "refuse",
+      "replace": [
+        "settle(take report:w.WriteState",
+        "settle(report:w.WriteState"
+      ],
+      "codes": [
+        "S_UNSUPPORTED",
+        "S_RESOURCE"
+      ]
+    },
+    {
+      "id": "edit-carrier",
+      "expected": "refuse",
+      "replace": [
+        "settle(take report:w.WriteState",
+        "settle(edit report:w.WriteState"
+      ],
+      "codes": [
+        "S_UNSUPPORTED",
+        "S_RESOURCE"
+      ]
+    },
+    {
+      "id": "view-carrier",
+      "expected": "refuse",
+      "replace": [
+        "settle(take report:w.WriteState",
+        "settle(view report:w.WriteState"
+      ],
+      "codes": [
+        "S_UNSUPPORTED",
+        "S_RESOURCE"
+      ]
+    },
+    {
+      "id": "inferred-carrier",
+      "expected": "refuse",
+      "replace": [
+        "settle(take report:w.WriteState",
+        "settle(take report"
+      ],
+      "codes": [
+        "S_RESOURCE",
+        "S_INFERENCE"
+      ]
+    },
+    {
+      "id": "two-carriers",
+      "expected": "refuse",
+      "append": "\ntwo(take first:w.WriteState,take second:w.WriteState)->Result[w.DoneValue,w.Code] { return Ok(0); }\n",
+      "codes": [
+        "S_RESOURCE"
+      ]
+    },
+    {
+      "id": "carrier-plus-owner",
+      "expected": "refuse",
+      "append": "\ntwo_kinds(take report:w.WriteState,take extra:w.Clean)->Result[w.DoneValue,w.Code] { return Ok(0); }\n",
+      "codes": [
+        "S_RESOURCE",
+        "S_UNSUPPORTED"
+      ]
+    },
+    {
+      "id": "public-carrier-helper",
+      "expected": "refuse",
+      "replace": [
+        "\nsettle(take report:",
+        "\npub settle(take report:"
+      ],
+      "codes": [
+        "S_UNSUPPORTED",
+        "S_VISIBILITY"
+      ]
+    },
+    {
+      "id": "reuse-old-name-after-rename",
+      "expected": "refuse",
+      "append": "\nold_name(take report:w.WriteState,gate:Guard,post:Bool)->Result[w.DoneValue,w.Code] { moved := report; first := settle(moved,gate,post); return settle(report,gate,post); }\n",
+      "codes": [
+        "S_RESOURCE"
+      ]
+    },
+    {
+      "id": "duplicate-take",
+      "expected": "refuse",
+      "append": "\ntwice(take report:w.WriteState,gate:Guard,post:Bool)->Result[w.DoneValue,w.Code] { first := settle(report,gate,post); return settle(report,gate,post); }\n",
+      "codes": [
+        "S_RESOURCE"
+      ]
+    },
+    {
+      "id": "missing-selected-clean",
+      "expected": "refuse",
+      "replace": [
+        "return w.close_clean(clean);",
+        "return Ok(0);"
+      ],
+      "codes": [
+        "S_RESOURCE"
+      ]
+    },
+    {
+      "id": "missing-selected-dirty",
+      "expected": "refuse",
+      "replace": [
+        "return w.discard_dirty(dirty);",
+        "return Ok(0);"
+      ],
+      "codes": [
+        "S_RESOURCE"
+      ]
+    },
+    {
+      "id": "missing-selected-unknown",
+      "expected": "refuse",
+      "replace": [
+        "return w.release_unknown(unknown);",
+        "return Ok(0);"
+      ],
+      "codes": [
+        "S_RESOURCE"
+      ]
+    },
+    {
+      "id": "split-exit-without-stored-nominal",
+      "expected": "refuse",
+      "append": "\nqueued_only(take report:w.Queued)->Result[w.DoneValue,w.Code] {\n  match report {\n    Ok(dirty) => { return w.discard_dirty(dirty); }\n    Err(clean,cause) => { return w.close_clean(clean); }\n  }\n}\n",
+      "codes": [
+        "S_UNSUPPORTED",
+        "S_RESOURCE"
+      ]
+    }
+  ],
+  "limits": [
+    "Existing #431 product/Result consumers remain a separate delivered profile.",
+    "Codes are existing-category forecasts for implementation review; no new stable code is allocated.",
+    "No incoming owner native ABI, incoming-carrier inference, generated carrier representation or finalizer authority.",
+    "Scalar-output positive intentionally discards terminal scalar codes after consuming the owner; it is admission-only, not the frozen runtime policy.",
+    "Earlier resolver/elaboration refusal categories may intercept negative neighbors; positive private stored-carrier admission must still succeed. No diagnostic-phase widening is required."
+  ]
+}

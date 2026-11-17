@@ -1,5 +1,26 @@
 # Specification changes
 
+## Draft 254 / contract 266 — private stored owning-sum consumers
+
+S-MODULE-015 admits one explicit private take parameter of an existing checked
+stored named owning sum. Every alternative has one finalized ordinary resource
+and at most one scalar; extra parameters and output remain explicit scalar
+contracts (or scalar Result output). Public helpers, inferred carriers, additional
+owners, nested/borrowed/pending payloads and native owning entries stay excluded.
+Nominal identity, provider binding authority and private finalizer origins remain
+unchanged. Destructive matching and existing duty checks govern settlement,
+transfers and trap cleanup; a move does not copy the carrier.
+
+Both references and VC-003/VC-012 mappings record the frontend admission change.
+Core retains its existing typed calls, masks, stored variants, instruction set,
+layout, foreign grants, native ABI and proof boundary. Implementation is recorded
+at `f4719f0f7`; the finite gate at `c1db61819` / tools `7e9e230ad` passes
+52 Reference / 104 native observations and 288 expected command statuses.
+The separate 65-method focused suite passes.
+Earlier control preparation failure and corrected pre-implementation refusal
+receipts are retained separately. No native theorem, current full-suite or agent
+cost improvement is claimed.
+
 ## Draft 253 / contract 265 — bounded private word headers
 
 S-FRAME-001 resolves local monomorphic call-free private word-input holes from
@@ -4445,3 +4466,5 @@ Interface review at `237e804d3cabdb61035875ab4859f3dc6314d5bd`: Reviewed direct 
 Interface review at `a3a9ebe41c030c3e2ea17b1a2b1b8659c4584550`: Reviewed named inputs and modes in logical call expressions
 
 Interface review at `d96abafca001df7fa86d5d8268cd07d9f7e5e464`: Reviewed bounded private header overlays together with direct parameter groups and named logical call input forwarding; preserve provider interfaces and both original header passes
+
+Interface review at `c1db618195c75b2722138f6a0eb7bdeb60e0c4d0`: Reviewed S-MODULE-015 exact stored nominal input admission, shape-versus-provider mapping, one-owner limits and existing transfer/selected cleanup without Core instruction or ABI changes

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.253 / contract 265.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `d96abafca001df7fa86d5d8268cd07d9f7e5e464`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.254 / contract 266.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c1db618195c75b2722138f6a0eb7bdeb60e0c4d0`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -1538,6 +1538,8 @@ On success, selected-arm guards use the returned owner and its exact finalizer.
 S-MODULE-012 separately admits private module-local consuming variants behind
 a closed value API. S-MODULE-013 admits bounded public Source-only contracts
 with same-module public owner payloads and explicit provider targets.
+S-MODULE-015 separately admits private consumers of an exact stored named owning
+sum; its selected-arm cleanup uses the same existing ownership machinery.
 This adds no public owning ABI or normal-exit implicit settlement.
 [Consuming-input contract and finite evidence](../tests/resources/buffered-writer/uncertainty/README.md)
 The [guarded runtime gate](../tests/resources/buffered-writer/uncertainty/QUALIFIED.json)
@@ -4467,9 +4469,11 @@ inferred from public visibility or physical equality.
 
 Clients MAY match these operation results, move stored outcomes once and settle
 the selected owner through the published operations. Retry, discard, resolution
-and error precedence remain authored policy. Incoming owning-sum parameters, inferred carrier results and forwarding aliases
-remain outside this first profile. Explicit direct Source-body returns require
-the separate S-MODULE-014 profile below. Nested
+and error precedence remain authored policy. Incoming owning-sum parameters
+require the separate private S-MODULE-015 profile below. Explicit direct
+Source-body returns and eligible zero-binding aliases require S-MODULE-014.
+Inferred carrier results and broader forwarding aliases remain outside these
+bounded profiles. Nested
 Result/sum/record payloads, borrowed owners and pending duties remain excluded.
 Direct-owner Source helpers retain their separately admitted access contracts.
 
@@ -4514,8 +4518,9 @@ escapes. An invalid payload selects that returned owner's finalizer, never the
 old input's finalizer. Retry, discard and application-error policy remain authored.
 
 Public helpers MUST satisfy the existing closed Source-only API rules; native
-owning entry export remains `S_ENTRY`. Incoming owning-sum parameters, inferred
-carrier results, bound/helper-chain forwarding aliases, stored-name/constructor/nested owning
+owning entry export remains `S_ENTRY`. Private incoming owning-sum parameters
+use the separate S-MODULE-015 profile. Inferred carrier results, bound/helper-chain
+forwarding aliases, stored-name/constructor/nested owning
 returns, multiple ordinary inputs, record/view extras and unmapped split-exit
 carriers remain outside this profile. Private finalizers retain defining-module
 origin and explicit provider binding authority is unchanged.
@@ -4533,6 +4538,61 @@ retains the earlier standalone refusal and independent transfer duties. Its
 existing-package baseline separately observes Reference/native behavior and a
 host counter that distinguishes helper entry from caller argument traps. That
 baseline does not substitute for the new standalone emitter qualification.
+
+<a id="s-module-015"></a>
+**S-MODULE-015 - Private consumers of stored owning sums.** A private authored
+Source helper MAY consume one already checked stored named owning sum. The
+carrier parameter MUST have an explicit exact nominal type and `take` access.
+Every alternative MUST contain exactly one ordinary resource with a checked
+finalizer and at most one numeric-domain or Bool scalar. The carrier MUST already
+have a checked provider mapping to a stored Core nominal. A generated lookalike,
+physical layout equality or split-exit projection alone does not select this
+convention. Existing public closure and defining-module authority still apply.
+
+There MUST be exactly one such carrier input and no additional owning input.
+Additional parameters MUST have explicit scalar value contracts. The declared
+result MUST be scalar or `Result` with scalar success and error contracts. The
+helper MUST have a private Source statement body; public helpers, provider
+bindings, incoming-carrier inference and native owning entries are excluded.
+Nested owning outcomes/products, borrowed or pending payloads and carrier returns
+are not admitted by this rule. Existing product/Result consumers retain their
+separate contract; this rule does not alter that profile.
+
+```vive
+finish(take report:w.WriteState)->Result[w.DoneValue,w.Code] {
+  match report {
+    Cleaned(clean) => { return w.close_clean(clean); }
+    DirtyLeft(dirty,cause) => { return w.discard_dirty(dirty); }
+    NoReceipt(unknown,cause) => { return w.release_unknown(unknown); }
+  }
+}
+```
+
+Arguments evaluate before transfer. A caller argument trap leaves the carrier
+in caller custody. On helper entry the carrier's selected owner becomes the
+helper's cleanup duty, including before scalar input/body guards. Destructive
+matching consumes the envelope and opens only the selected payload duty. Every
+normal arm MUST explicitly settle or transfer that duty. A trap selects the exact
+active owner's declared finalizer once; it MUST NOT finalize both the envelope
+and a payload already moved out. A terminal error still consumes its owner;
+application-error precedence remains authored policy. A stored carrier MAY move
+to one new binding; the old name cannot be reused, and no second consumption is
+permitted. Equal Core carriers do not convert distinct Source nominals.
+
+Private finalizers retain their defining-module origin and cannot be invoked by
+an importing client. This profile grants neither provider rebinding authority nor
+a native owning ABI; helper export remains `S_ENTRY`. If a provider-result payload
+guard fails while the caller is storing the carrier, its selected cleanup occurs
+before helper entry; that case is not evidence of helper-owned validation.
+
+The [frozen packet](../tests/modules/incoming-owning-sums/CONTRACT.md) separates
+pre-implementation control/refusal receipts from implemented admission. The
+finite gate at `c1db61819` (tools `7e9e230ad`) passes 52 Reference and 104 native
+observations over 13 frozen contexts, both call strategies and native O0/O2.
+All 288 commands have their expected statuses, including four missing-grant
+refusals. The 65-test focused ownership/contract suite passes separately. These
+are reused/additive contexts, not 156 independent histories; broader edit/task
+costs, resource families and native refinement remain open.
 
 <a id="s-module-006"></a>
 **S-MODULE-006 - Bounded read-only byte libraries.** The normal Bytes/count

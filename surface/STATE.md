@@ -1,27 +1,20 @@
 # Surface recovery state
 
-[HANDOVER](../HANDOVER.md) is the active checkpoint; [PLAN](PLAN.md) and
-[PROGRESS](PROGRESS.json) retain the implementation sequence and machine state.
-Continue autonomously; no owner pause. Read root/Surface AGENTS.
+[HANDOVER](../HANDOVER.md), [PLAN](PLAN.md) and [PROGRESS](PROGRESS.json) are the
+active checkpoint. Continue autonomously; no owner pause.
 
-The bounded private word-header profile is implemented and qualified at its
-[recorded pins](../docs/research/results/private-ebml-header-linux-20261117.json):
-untouched candidate plus matched controls, full 2,823 tests, 682 production roots,
-four refusals and warm-cache invalidation. Exact same C for three observers
-establishes only finite emission identity. The declared-default comparison saves
-one declaration token; no significant or minimum 2x whole-agent result follows.
+S-MODULE-015 private stored owning-sum consumers now qualify at `c1db61819`, tools
+`7e9e230ad`: 65 focused tests, 288 expected command statuses, 52 Reference and
+104 native observations over 13 frozen reused/additive contexts. Both call modes
+and O0/O2 pass. Exact one take stored nominal, selected finalizer authority and
+native S_ENTRY remain intact. [Contract](tests/modules/incoming-owning-sums/CONTRACT.md)
 
-Integrated tools at `dad055b34` pass the candidate runtime/cache and native logical
-call forms; the direct-parameter-group intake rebuild at `1e0dff852` passes cache
-reuse/refusal and native logical call forms. Newer peer named-input forwarding is
-preserved in the combined draft 253 / contract 265; its qualification keeps the
-peer source pin. Keep older source/tool
-pins and the failed readonly full run distinct from this passing full suite.
+Preserve original control nominal-conversion, obsolete-refusal assertion and
+wrong-revision launch failures. Retention is pending. Private header inference
+was published at `9f2102193`; its full-suite/682-root and runtime/cache evidence
+keeps earlier exact pins. No general inference or whole-agent 2x claim follows.
 
-Next is #435: [private consuming stored-sum helpers](tests/modules/incoming-owning-sums/CONTRACT.md).
-The corrected frozen packet now has its baseline at `1e0dff852`: control API and
-both emission/Core checks pass; the candidate has the intended incoming-outcome
-refusal (wrapper exit 2). Preserve the original control nominal-conversion error. Do not
-recreate delivered Result/product consumers or broaden public/native owner ABI.
-Preserve exact selected settlement, trap ownership and defining-module authority.
-Broader resources/concurrency, compiler/task costs and deployment parity stay open.
+Next: finish release retention and paired D254/C266 publication, preserving peer
+production changes. Then freeze a bounded expression-arm candidate through the
+existing statement lowering; no new spelling is selected yet. Broader resources,
+concurrency, edit/task costs and deployment parity remain open.
