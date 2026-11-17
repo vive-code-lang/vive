@@ -14,7 +14,7 @@ one-take-owner/scalar-extra and stored-nominal rules remain. Bound arguments,
 helper targets/chains, incoming owning sums and native owning entries stay
 excluded. [Contract and qualification](surface/tests/modules/public-owning-returns/ALIASES.json)
 
-Peer production checkpoint: All 682 roots admit at `ef4852be1`. The eligible production count is 638,327 Surface / 846,883 Core (1.3267×), with 214,886 tokens still needed for 2×. The sixteen examples use 3,911 / 7,962. Direct floating results in MP3 and biquad kernels retained the C or full objects for six specialized bodies on M5 and Xeon. All 36 suite workers retained their C. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#floating-return-expressions)
+Peer production checkpoint: All 682 roots passed at `f0a4af253`. The eligible production count is 636,656 Surface / 846,883 Core (1.3302×), leaving 213,215 tokens for 2×. The sixteen examples use 3,906 / 7,962. A fresh 117-case native comparison against original Core passed all controls on both hosts. Median per-case runtime ratios were 0.9980 on M5 and 0.9998 on Xeon. The Xeon empty hash-set repeat ratio was 1.0081. [Corpus](surface/design/token-syntax/README.md) · [Timing samples and held candidates](benchmarks/results/2026-11-16-surface-protocols/README.md#production-runtime-against-original-core)
 
 All five developer tools build at `fe3a44bec` (actual/supervisor0,185.264s).
 At that same source pin,64 focused methods pass normal and optimized Python;

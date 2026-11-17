@@ -1240,3 +1240,43 @@
 /float-results/spec.txt
 /float-results/suite.json
 # end
+
+# evidence-2026-11-05/logical-surface-production-runtime-20261117.tar.gz
+/production-runtime/Workers.lean
+/production-runtime/apply-kept.json
+/production-runtime/crossover.py
+/production-runtime/edits.json
+/production-runtime/empty-set-m5.json
+/production-runtime/empty-set-measure.py
+/production-runtime/empty-set-storage-m5.json
+/production-runtime/empty-set-storage-measure.py
+/production-runtime/empty-set-storage-try.py
+/production-runtime/empty-set-storage-xeon.json
+/production-runtime/empty-set-try.py
+/production-runtime/empty-set-xeon.json
+/production-runtime/final-count.txt
+/production-runtime/final-roots.txt
+/production-runtime/linker-check.txt
+/production-runtime/m5-btree-retain-region-set-half-crossover.json
+/production-runtime/m5-build.json
+/production-runtime/m5-objects.json
+/production-runtime/m5-results.json
+/production-runtime/m5-verification.json
+/production-runtime/names.json
+/production-runtime/objects.py
+/production-runtime/paired-manifest.json
+/production-runtime/report.json
+/production-runtime/results-arm64.json
+/production-runtime/results-x86_64.json
+/production-runtime/suite-objects-arm64.json
+/production-runtime/suite-objects-x86_64.json
+/production-runtime/suite.json
+/production-runtime/trial-held.json
+/production-runtime/xeon-btree-retain-region-set-keep-crossover.json
+/production-runtime/xeon-build.json
+/production-runtime/xeon-hash-set-owned-empty-crossover.json
+/production-runtime/xeon-objects.json
+/production-runtime/xeon-results.json
+/production-runtime/xeon-verification.json
+/production-runtime/xeon-wrap-words-phase-fill-crossover.json
+# end

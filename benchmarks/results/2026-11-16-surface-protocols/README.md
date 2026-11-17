@@ -368,3 +368,20 @@ At [ef4852be1](https://github.com/vive-code-lang/vive/tree/ef4852be139198622b706
 The two split MP3 antialias butterflies each use one expression with two rounded products. Both biquad precisions now use an explicitly ordered sum of products. For both antialias bodies, the two biquad sums and the two complete biquad entry workers, the C or complete native object matched on M5 Max and Xeon. All 682 roots admitted and the 117-case suite's 36 workers retained their C. A different experimental rewrite introduced precision-dispatch helpers in a biquad arithmetic family. It increased the complete module from 190 to 227 eligible tokens and was discarded.
 
 The complete production corpus uses **638,327 / 846,883 (1.3267×)**, with **214,886 tokens** still needed for 2×. The sixteen examples use 3,911 / 7,962 (2.04×). Restore the checked graphs and two-host comparisons with `python3 scripts/artifacts.py restore logical-surface-float-results-20261117 --from release`.
+
+## Production runtime against original Core
+
+At [f0a4af253](https://github.com/vive-code-lang/vive/tree/f0a4af2533da7c7fe3089d4f5e24bf900a29ceb9), 196 procedures in 125 modules compute 333 single-use word values directly at their use. The checked SSA graph identified each definition and its only consumer. Moving across another statement was allowed only for independent, total scalar computations. The retained 200 word and owning specializations reproduced their C or complete Clang objects on both hosts when tested together. Within this wave 25 of the 36 standard workers retained their C, and the remaining eleven retained their objects. All 682 roots passed. The eligible count is **636,656 / 846,883 tokens (1.3302×)**, **213,215** above the 2× budget. The sixteen examples use **3,906 / 7,962 (2.04×)**.
+
+The cumulative comparison uses the [original Core revision](https://github.com/vive-code-lang/vive/tree/5829dba0b02769b14998b22ce41e462879da5f14) and the published production revision above, with identical case definitions. Both hosts matched all four correctness controls on all 117 cases. Twelve interleaved timing blocks per case gave a median of the per-case current/original runtime ratios of **0.9980 on M5 Max** and **0.9998 on Xeon Platinum 8573C**. Lower is faster. Compiling both versions under the same input filename yielded identical complete worker objects for 18 of 36 on M5 and 21 of 36 on Xeon. The Linux run links Clang's compiler builtins when a Rust baseline incorporates C providers, which resolves the native CRC provider's CPU-feature symbol.
+
+Four cases with changed binaries had a slower first-run paired interval. Each was repeated in six cohorts of 32 blocks, crossing three seeds with both library orders. The table gives the median of those six per-run ratios, always oriented current/original.
+
+| Case | Host | Initial ratio | Repeat ratio |
+| --- | --- | ---: | ---: |
+| B-tree set retain half | M5 Max | 1.1235 | 1.0004 |
+| B-tree set retain all | Xeon | 1.0443 | 0.9947 |
+| Empty owning hash set | Xeon | 1.0635 | 1.0081 |
+| Word queue phase fill | Xeon | 1.0120 | 0.9990 |
+
+The empty-set repeat ratios span 0.992–1.024. Testing a size check before hashing made an empty lookup faster but slowed reserved-set workloads by 13.8% on M5 and 3.2% on Xeon compared with the shipping implementation. Inlining the backing initialization also slowed the Xeon empty case. Both candidates remain outside production. These measurements leave a small unresolved Xeon empty-set difference. Restore the raw timing blocks, correctness checks and held experiments with `python3 scripts/artifacts.py restore logical-surface-production-runtime-20261117 --from release`.

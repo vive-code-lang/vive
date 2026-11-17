@@ -3527,5 +3527,14 @@
       "bytes": 5733,
       "source_revision": "ef4852be139198622b706dc971ff205f0f1d4eec"
     }
+  ],
+  "logical-surface-production-runtime-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-production-runtime-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 2255023,
+      "source_revision": "f0a4af2533da7c7fe3089d4f5e24bf900a29ceb9"
+    }
   ]
 }
