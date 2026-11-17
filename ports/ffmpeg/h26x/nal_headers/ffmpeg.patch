@@ -1,0 +1,96 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-nal-headers parse AVC, HEVC, VVC and LCEVC NAL headers in Surface [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_nal_headers
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_nal_headers && { require libvive_nal_headers vive_nal_headers.h vive_h26x_header -lvive_nal_headers;
++    avcodec_extralibs="$avcodec_extralibs libvive_nal_headers_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/h2645_parse.c
++++ b/libavcodec/h2645_parse.c
+@@ -376,4 +376,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_NAL_HEADERS
++#include <nal_headers_adapter.h>
++#endif
++
+ /**
+  * @return AVERROR_INVALIDDATA if the packet is not a valid NAL unit,
+@@ -383,4 +387,9 @@
+ static int lcevc_parse_nal_header(H2645NAL *nal, void *logctx)
+ {
++#if CONFIG_LIBVIVE_NAL_HEADERS
++    int ret = vive_read_nal_header(nal, FF_VIVE_LCEVC);
++    if (ret < 0)
++        return ret;
++#else
+     GetBitContext *gb = &nal->gb;
+ 
+@@ -393,4 +402,5 @@
+     nal->type = get_bits(gb, 5);
+ 
++#endif
+     av_log(logctx, AV_LOG_DEBUG,
+            "nal_unit_type: %d(%s)\n",
+@@ -402,4 +412,9 @@
+ static int vvc_parse_nal_header(H2645NAL *nal, void *logctx)
+ {
++#if CONFIG_LIBVIVE_NAL_HEADERS
++    int ret = vive_read_nal_header(nal, FF_VIVE_VVC);
++    if (ret < 0)
++        return ret;
++#else
+     GetBitContext *gb = &nal->gb;
+ 
+@@ -418,4 +433,5 @@
+         return AVERROR_INVALIDDATA;
+ 
++#endif
+     av_log(logctx, AV_LOG_DEBUG,
+            "nal_unit_type: %d(%s), nuh_layer_id: %d, temporal_id: %d\n",
+@@ -427,4 +443,9 @@
+ static int hevc_parse_nal_header(H2645NAL *nal, void *logctx)
+ {
++#if CONFIG_LIBVIVE_NAL_HEADERS
++    int ret = vive_read_nal_header(nal, FF_VIVE_HEVC);
++    if (ret < 0)
++        return ret;
++#else
+     GetBitContext *gb = &nal->gb;
+ 
+@@ -439,4 +460,5 @@
+         return AVERROR_INVALIDDATA;
+ 
++#endif
+     av_log(logctx, AV_LOG_DEBUG,
+            "nal_unit_type: %d(%s), nuh_layer_id: %d, temporal_id: %d\n",
+@@ -448,4 +470,9 @@
+ static int h264_parse_nal_header(H2645NAL *nal, void *logctx)
+ {
++#if CONFIG_LIBVIVE_NAL_HEADERS
++    int ret = vive_read_nal_header(nal, FF_VIVE_AVC);
++    if (ret < 0)
++        return ret;
++#else
+     GetBitContext *gb = &nal->gb;
+ 
+@@ -456,4 +483,5 @@
+     nal->type    = get_bits(gb, 5);
+ 
++#endif
+     av_log(logctx, AV_LOG_DEBUG,
+            "nal_unit_type: %d(%s), nal_ref_idc: %d\n",
