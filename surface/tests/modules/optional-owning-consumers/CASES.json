@@ -1,0 +1,43 @@
+{
+  "schema": "prospective-optional-owner-inputs-1",
+  "status": "Frozen before implementation/execution; no stable new rule or error ID",
+  "entry": "receive",
+  "treatments": [
+    "control",
+    "candidate"
+  ],
+  "current_admission": {
+    "control": "hypothesis: admit",
+    "candidate": "hypothesis: refuse S_RESOURCE at owning outcome formal because namedOwnerShape requires owner in every arm; preserve actual first diagnostic"
+  },
+  "proposed_admission": "Private explicit take of exact already mapped Delivery; maximum one finalized ordinary owner per arm, at least one owning arm overall, existing scalar field bound, scalar extras/result; no synthetic carrier.",
+  "native_prototype": "bool vive_result(uint64_t, uint64_t, uint64_t*, uint64_t*)",
+  "native_output_initial": [
+    65261,
+    65261
+  ],
+  "observer_limits": [
+    "Result words/sentinels and Reference elements_held only; no independent native exact-finalizer-count or OS/file observer.",
+    "Semantic_obligation is a required custody policy, not a fabricated observed call count.",
+    "Original check.py packs Reference results into256*tag+value; new qualification should observe both words directly rather than call packing full payload coverage.",
+    "Do not call fourteen placement/refinement contexts fourteen new histories: four original inputs are reused, two no-owner traps and one narrow-domain control are additive.",
+    "Bad scalar uses unchanged provider Denied7 plus a separately narrower Source Value0..6; it also narrows source inputs/results, and uses number0 to avoid unrelated pre-guard failure.",
+    "No finalizer-count/once-close theorem, public owning ABI, resource-constructor inference, native refinement, performance or token claim."
+  ],
+  "rows": [
+    {"id":"before-empty","placement":"before","inputs":[0,10],"bad_scalar":false,"provenance":"retained original receive case","semantic_obligation":"no Ticket acquired; no terminal","expected_reference":{"ok":true,"words":[0,11],"elements_held":0},"expected_native":{"ok":true,"words":[0,11],"raw_words":[0,11]}},
+    {"id":"before-granted","placement":"before","inputs":[1,42],"bad_scalar":false,"provenance":"retained original receive case","semantic_obligation":"selected Ticket explicitly settled","expected_reference":{"ok":true,"words":[0,42],"elements_held":0},"expected_native":{"ok":true,"words":[0,42],"raw_words":[0,42]}},
+    {"id":"before-denied-seven","placement":"before","inputs":[2,29],"bad_scalar":false,"provenance":"retained original receive case","semantic_obligation":"no Ticket acquired; scalar payload checked","expected_reference":{"ok":true,"words":[0,7],"elements_held":0},"expected_native":{"ok":true,"words":[0,7],"raw_words":[0,7]}},
+    {"id":"before-granted-domain-trap","placement":"before","inputs":[1,255],"bad_scalar":false,"provenance":"retained original receive trap","semantic_obligation":"selected Ticket finalized on guard trap","expected_reference":{"ok":false,"words":[],"elements_held":0},"expected_native":{"ok":false,"words":[],"raw_words":[65261,65261]}},
+    {"id":"before-empty-domain-trap","placement":"before","inputs":[0,255],"bad_scalar":false,"provenance":"additive manual no-owner trap","semantic_obligation":"consume empty envelope; no invented terminal","expected_reference":{"ok":false,"words":[],"elements_held":0},"expected_native":{"ok":false,"words":[],"raw_words":[65261,65261]}},
+    {"id":"before-denied-domain-trap","placement":"before","inputs":[2,255],"bad_scalar":false,"provenance":"additive manual scalar-only trap","semantic_obligation":"consume scalar-only envelope; no invented terminal","expected_reference":{"ok":false,"words":[],"elements_held":0},"expected_native":{"ok":false,"words":[],"raw_words":[65261,65261]}},
+    {"id":"before-denied-malformed-scalar","placement":"before","inputs":[2,0],"bad_scalar":true,"provenance":"additive manual refinement control","semantic_obligation":"provider word7 violates separately declared Value0..6; no Ticket exists","expected_reference":{"ok":false,"words":[],"elements_held":0},"expected_native":{"ok":false,"words":[],"raw_words":[65261,65261]}},
+    {"id":"after-empty","placement":"after","inputs":[0,10],"bad_scalar":false,"provenance":"retained original receive case","semantic_obligation":"no Ticket acquired; no terminal","expected_reference":{"ok":true,"words":[0,11],"elements_held":0},"expected_native":{"ok":true,"words":[0,11],"raw_words":[0,11]}},
+    {"id":"after-granted","placement":"after","inputs":[1,42],"bad_scalar":false,"provenance":"retained original receive case","semantic_obligation":"selected Ticket explicitly settled","expected_reference":{"ok":true,"words":[0,42],"elements_held":0},"expected_native":{"ok":true,"words":[0,42],"raw_words":[0,42]}},
+    {"id":"after-denied-seven","placement":"after","inputs":[2,29],"bad_scalar":false,"provenance":"retained original receive case","semantic_obligation":"no Ticket acquired; scalar payload checked","expected_reference":{"ok":true,"words":[0,7],"elements_held":0},"expected_native":{"ok":true,"words":[0,7],"raw_words":[0,7]}},
+    {"id":"after-granted-domain-trap","placement":"after","inputs":[1,255],"bad_scalar":false,"provenance":"retained original receive trap","semantic_obligation":"selected Ticket finalized on guard trap","expected_reference":{"ok":false,"words":[],"elements_held":0},"expected_native":{"ok":false,"words":[],"raw_words":[65261,65261]}},
+    {"id":"after-empty-domain-trap","placement":"after","inputs":[0,255],"bad_scalar":false,"provenance":"additive manual no-owner trap","semantic_obligation":"consume empty envelope; no invented terminal","expected_reference":{"ok":false,"words":[],"elements_held":0},"expected_native":{"ok":false,"words":[],"raw_words":[65261,65261]}},
+    {"id":"after-denied-domain-trap","placement":"after","inputs":[2,255],"bad_scalar":false,"provenance":"additive manual scalar-only trap","semantic_obligation":"consume scalar-only envelope; no invented terminal","expected_reference":{"ok":false,"words":[],"elements_held":0},"expected_native":{"ok":false,"words":[],"raw_words":[65261,65261]}},
+    {"id":"after-denied-malformed-scalar","placement":"after","inputs":[2,0],"bad_scalar":true,"provenance":"additive manual refinement control","semantic_obligation":"provider word7 violates separately declared Value0..6; no Ticket exists","expected_reference":{"ok":false,"words":[],"elements_held":0},"expected_native":{"ok":false,"words":[],"raw_words":[65261,65261]}}
+  ]
+}

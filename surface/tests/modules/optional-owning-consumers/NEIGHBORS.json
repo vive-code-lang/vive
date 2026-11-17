@@ -1,0 +1,87 @@
+{
+  "status": "Prospective semantic forecasts; current outer formal refusal can mask deeper checks",
+  "base": "candidate/before",
+  "rows": [
+    {
+      "id": "value-mode",
+      "replace": [
+        "finish(take held:Delivery",
+        "finish(held:Delivery"
+      ],
+      "expected": "refuse; explicit take is mandatory"
+    },
+    {
+      "id": "edit-mode",
+      "replace": [
+        "finish(take held:Delivery",
+        "finish(edit held:Delivery"
+      ],
+      "expected": "refuse; no retained edit convention"
+    },
+    {
+      "id": "inferred-carrier",
+      "replace": [
+        "finish(take held:Delivery",
+        "finish(take held"
+      ],
+      "expected": "refuse; exact carrier contract must be explicit"
+    },
+    {
+      "id": "copy-old-name-reused",
+      "append": "\nold_name(take held:Delivery,number:Value)->Result[Value,Code] {\n moved := held;\n first := finish(moved,number);\n return finish(held,number);\n}\n",
+      "expected": "refuse old name after move; single rename alone is not a copy"
+    },
+    {
+      "id": "duplicate-take",
+      "append": "\ntwice(take held:Delivery,number:Value)->Result[Value,Code] {\n first := finish(held,number);\n return finish(held,number);\n}\n",
+      "expected": "refuse second envelope consumption even if actual input may select Empty"
+    },
+    {
+      "id": "single-move-positive",
+      "append": "\nmove_once(take held:Delivery,number:Value)->Result[Value,Code] {\n moved := held;\n return finish(moved,number);\n}\n",
+      "expected": "admit exact single move under the proposed bounded profile"
+    },
+    {
+      "id": "two-carriers",
+      "append": "\ntwo(take first:Delivery,take second:Delivery,number:Value)->Result[Value,Code] {\n one := finish(first,number);\n return finish(second,number);\n}\n",
+      "expected": "refuse additional potentially-owning carrier despite explicit settlements"
+    },
+    {
+      "id": "carrier-plus-owner",
+      "append": "\ntwo_kinds(take held:Delivery,take extra:Ticket,number:Value)->Result[Value,Code] {\n one := settle(extra);\n return finish(held,number);\n}\n",
+      "expected": "refuse additional ordinary owner"
+    },
+    {
+      "id": "missing-selected-terminal",
+      "replace": [
+        "return settle(ticket);",
+        "return Ok(number);"
+      ],
+      "expected": "refuse Granted resource escaping normal arm unsettled"
+    },
+    {
+      "id": "duplicate-selected-terminal",
+      "replace": [
+        "return settle(ticket);",
+        "first := settle(ticket); return settle(ticket);"
+      ],
+      "expected": "refuse second terminal on consumed selected Ticket"
+    },
+    {
+      "id": "unmapped-lookalike",
+      "append": "\nsum Unmapped { Empty, Granted(Ticket), Denied(Value) }\nunmapped(take held:Unmapped)->Result[Value,Code] { return Ok(0); }\n",
+      "expected": "refuse unmapped named carrier; equal arm shape cannot select physical representation"
+    },
+    {
+      "id": "native-helper-entry",
+      "entry": "finish",
+      "expected": "refuse S_ENTRY; private visibility can intercept, so this alone is not an isolated public owning ABI test"
+    },
+    {
+      "id": "all-scalar-value-positive",
+      "append": "\nsum Copyable { Empty, Denied(Value) }\ncopyable(held:Copyable)->Value {\n other := held;\n match other { Empty => { return 0; } Denied(value) => { return value; } }\n}\n",
+      "expected": "admit existing copyable value semantics; an all-zero-owner sum must not be captured by the owning-input shape"
+    }
+  ],
+  "limits": "No fresh rule/code allocation; no public contract, nested/pending/profile expansion. Native private-entry refusal is limited evidence. Entirely scalar sums must remain copyable value contracts, never captured by the generalized owner predicate."
+}

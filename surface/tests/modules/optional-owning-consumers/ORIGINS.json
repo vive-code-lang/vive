@@ -1,0 +1,18 @@
+{
+  "status": "Frozen input identity, not new qualification",
+  "revision": "25803d419ae57d1e4e72b47294207b915fd058f1",
+  "files": {
+    "surface/tests/libraries/variant-results/owners.vive": {
+      "git_blob": "7664e854bfd4befde5e3efae1c72c4bb8af1c46a",
+      "sha256": "445ba64b0f3518eabc6790d0f5788518eca317f59f9da62a16da7da5924360de"
+    },
+    "surface/tests/libraries/variant-results/provider.vive": {
+      "git_blob": "6dc8597f3465a4ec4ee2058cc32290952542d681",
+      "sha256": "96a72a26094ffa5b2f515589a1abcb2f279b176d0edb9b42915e23f4c05d8e3e"
+    },
+    "surface/tests/libraries/variant-results/check.py": {
+      "git_blob": "4b510036274fbc9878a3abf7a4ae0435ee9c31f6",
+      "sha256": "87694685a8bcb066ec377d7fc945f91a44c7073fc2076249c207e6e1eee4c1dd"
+    }
+  }
+}
