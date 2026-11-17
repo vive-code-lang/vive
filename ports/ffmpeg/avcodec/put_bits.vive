@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+namespace ff_put_bits
+
+# Unit is the word width from the host PutBitContext ABI. Cache holds the
+# pending MSB-first field in its low bits. A spill writes one whole word.
+fn append dst:mutbytes unit width value edit offset cache free lost
+  if width < free
+    cache = (cache << width) | value
+    free -= width
+    return
+  word = (cache << free) | (value >> (width - free))
+  if (unit >> 3) <= (dst.len - offset)
+    if unit == 64
+      write dst[edit offset] u64be(word)
+    else
+      write dst[edit offset] u32be((word & 0xffffffff))
+  else
+    # FFmpeg logs a short buffer on each refused spill, then resumes with
+    # the new pending field at the same position.
+    lost += 1
+  free += unit - width
+  cache = value
+
+# Flush MSB-first pending bits to complete bytes, padding the last byte with zeros.
+fn finish dst:mutbytes unit cache free -> written
+  at, held = 0, unit - free
+  guard ((held + 7) >> 3) <= dst.len
+  while held >= 8
+    held -= 8
+    octet = (cache >> held) & 255
+    write dst[edit at] u8(octet)
+  if held != 0
+    octet = (cache << (8 - held)) & 255
+    write dst[edit at] u8(octet)
+  written = at
