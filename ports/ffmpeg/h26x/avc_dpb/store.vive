@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg H.264 reference picture handling, copyright 2003 Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+extern c short_count owner -> count = vdps_short_count
+extern c short_at owner index -> pic = vdps_short_at
+extern c long_at owner index -> pic = vdps_long_at
+extern c delayed_at owner index -> pic = vdps_delayed_at
+extern c short_put owner index pic = vdps_short_put
+extern c set_count owner count = vdps_set_count
+extern c forget_long owner index pic = vdps_forget_long
+extern c frame_num pic -> value = vdps_frame_num
+extern c ref_mask pic -> mask = vdps_ref_mask
+extern c set_mask pic mask = vdps_set_mask
+extern c ec_present owner = vdps_ec_present
+extern c retain_ec owner pic = vdps_retain_ec
+extern c reset_defaults owner = vdps_reset_defaults
+extern c trace_label owner long = vdps_trace_label
+extern c trace_picture owner index pic = vdps_trace_picture
+extern c trace_match owner index pic = vdps_trace_match
+extern c trace_remove owner frame count = vdps_trace_remove
+
+fn avc_dpb_print owner long enabled count
+  guard enabled != 0 else done
+  trace_label owner long ?
+  i = 0
+  while i < count
+    pic = 0
+    if long
+      pic = long_at(owner, i)?
+    else
+      pic = short_at(owner, i)?
+    if pic
+      trace_picture owner i pic ?
+    i += 1
+  done:
+
+# Clearing the final field keeps a picture marked for delayed presentation
+# when the delayed-output queue still owns it.
+private fn avc_dpb_unref owner pic mask -> removed
+  prior = ref_mask(pic)?
+  keep = prior & mask
+  set_mask pic keep ?
+  if keep
+    return 0
+  i = 0
+  next:
+  pending = delayed_at(owner, i)?
+  guard pending != 0 else done
+  if pending == pic
+    set_mask pic 4 ?
+    goto done
+  i += 1
+  goto next
+  done:
+  return 1
+
+fn avc_dpb_find owner frame trace -> found index
+  n = short_count(owner)?
+  i = 0
+  while i < n
+    pic = short_at(owner, i)?
+    if trace
+      trace_match owner i pic ?
+    number = frame_num(pic)?
+    if number == frame
+      return pic, i
+    i += 1
+  return 0, 0
+
+fn avc_dpb_remove_at owner index
+  count = short_count(owner)?
+  last = count - 1
+  short_put owner index 0 ?
+  set_count owner last ?
+  i = index
+  while i < last
+    pic = short_at(owner, i + 1)?
+    short_put owner i pic ?
+    i += 1
+
+fn avc_dpb_remove_short owner frame mask trace -> found
+  if trace
+    count = short_count(owner)?
+    trace_remove owner frame count ?
+  pic, index = avc_dpb_find(owner, frame, trace)?
+  if pic
+    removed = avc_dpb_unref(owner, pic, mask)?
+    if removed
+      avc_dpb_remove_at owner index ?
+  return pic
+
+fn avc_dpb_remove_long owner index mask -> found
+  pic = long_at(owner, index)?
+  if pic
+    removed = avc_dpb_unref(owner, pic, mask)?
+    if removed
+      forget_long owner index pic ?
+  return pic
+
+fn avc_dpb_clear owner
+  i = 0
+  while i < 16
+    removed = avc_dpb_remove_long(owner, i, 0)?
+    drop(removed)
+    i += 1
+  count = short_count(owner)?
+  if count
+    ec_present owner else retain
+  goto clear_short
+  retain:
+  pic = short_at(owner, 0)?
+  retain_ec owner pic ?
+  clear_short:
+  i = 0
+  while i < count
+    pic = short_at(owner, i)?
+    released = avc_dpb_unref(owner, pic, 0)?
+    drop(released)
+    short_put owner i 0 ?
+    i += 1
+  set_count owner 0 ?
+  reset_defaults owner ?
