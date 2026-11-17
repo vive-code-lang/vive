@@ -3,6 +3,7 @@
 #define VIVE_SWSCALE_CONTEXT_H
 #include <stdbool.h>
 #include <stdint.h>
+#include "vive_swscale_single.h"
 #include <stddef.h>
 
 bool vive_swc_open(uint64_t previous, uint64_t request, const uint8_t *old, size_t nold,
@@ -18,7 +19,10 @@ bool vive_swc_set_colors(uint64_t ctx, uint64_t request, uint64_t sr, uint64_t d
                          uint64_t bright, uint64_t contrast, uint64_t sat, uint64_t *status);
 
 bool vive_swc_preflight(uint64_t ctx, uint64_t flags, uint64_t sw, uint64_t sh, uint64_t dw, uint64_t dh, uint64_t invalid, uint64_t *status);
-bool ff_vive_swc_allocate(uint64_t *out);
+bool vive_swc_construct(uint64_t request, uint64_t *handle);
+bool ff_vive_swc_storage(uint64_t *out);
+bool ff_vive_swc_option_defaults(uint64_t handle);
+bool ff_vive_swc_initialize_warnings(uint64_t handle);
 bool ff_vive_swc_release(uint64_t handle);
 bool ff_vive_swc_option_copy(uint64_t target, uint64_t source);
 bool ff_vive_swc_install(uint64_t handle, uint64_t request);

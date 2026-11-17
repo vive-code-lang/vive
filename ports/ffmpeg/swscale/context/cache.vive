@@ -4,7 +4,9 @@ places: word
 places old wanted:bytes
 arithmetic wrapping
 
-extern c allocate -> handle = ff_vive_swc_allocate
+extern c storage -> handle = ff_vive_swc_storage
+extern c option_defaults handle = ff_vive_swc_option_defaults
+extern c initialize_warnings handle = ff_vive_swc_initialize_warnings
 extern c release handle = ff_vive_swc_release
 extern c copy_options target source = ff_vive_swc_option_copy
 extern c install_options handle request = ff_vive_swc_install
@@ -33,6 +35,17 @@ private fn matches old wanted:bytes big
     b = wanted.u64(big)[at]
     equal_double a b ?
 
+# A bare public context has option defaults and fresh atomic warning state.
+# Private stages may install their request without starting the scaler.
+fn construct request -> handle
+  fresh = storage()?
+  if !fresh return 0
+  option_defaults fresh ?
+  initialize_warnings fresh ?
+  if request
+    install_options fresh request ?
+  return fresh
+
 # A replacement is allocated before its predecessor is retired. Even when
 # allocation fails, the incoming context is consumed by the cached API.
 fn open previous request old wanted big -> handle
@@ -40,7 +53,7 @@ fn open previous request old wanted big -> handle
     matches old wanted big else replace
     return previous
   replace:
-  fresh = allocate()?
+  fresh = construct(0)?
   if previous != 0
     if fresh != 0
       copy_options fresh previous ?

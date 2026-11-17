@@ -64,6 +64,22 @@ static void snapshot(const char *label, SwsContext *p)
     putchar('\n');
 }
 
+static void empty_context(void)
+{
+    av_max_alloc(1);
+    SwsContext *p = sws_alloc_context();
+    av_max_alloc(SIZE_MAX);
+    printf("refused bare allocation %d\n", !!p);
+    sws_free_context(&p);
+    p = sws_alloc_context();
+    if (!p) abort();
+    printf("bare defaults flags=%d threads=%d geometry=%dx%d/%dx%d params=%016" PRIx64 "/%016" PRIx64
+           " format=%d/%d dither=%d blend=%d\n", p->flags,p->threads,p->src_w,p->src_h,p->dst_w,p->dst_h,
+           av_double2int(p->scaler_params[0]),av_double2int(p->scaler_params[1]),
+           p->src_format,p->dst_format,p->dither,p->alpha_blend);
+    sws_free_context(&p);
+}
+
 static void cache_case(void)
 {
     double zero[] = { 0, 0 }, signed_zero[] = { -0.0, 0 }, nan[] = { NAN, 0 };
@@ -290,6 +306,7 @@ int main(int argc, char **argv)
     if (argc != 2) return 2;
     if (!atoi(argv[1])) av_force_cpu_flags(0);
     av_log_set_level(AV_LOG_QUIET);
+    empty_context();
     cache_case();
     active_frames();
     const int fmt[][2] = {
