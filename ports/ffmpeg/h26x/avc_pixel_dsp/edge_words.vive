@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVC 10-bit deblocking with FFmpeg's packed, signed-word arithmetic.
+# The host selects the same write policy as the registered native callback.
+import samples.vive
+places: word
+arithmetic wrapping
+
+private fn signed_half value -> n
+  return ((value & 65535) ^ 32768) - 32768
+
+private fn within a b bound signed_compare -> yes
+  diff = max(a, b) - min(a, b)
+  if signed_compare return ((diff - bound) >> 15) & 1
+  return diff < bound
+
+private fn bounded value tc -> delta
+  if value >> 63 return 0 - min(0 - value, tc)
+  return min(value, tc)
+
+private fn centers p1 p q q1 bound -> x y
+  raw = signed_half((q - p) * 4 + p1 - q1 + 4)?
+  sar raw raw 3 64
+  delta = bounded(raw, bound)?
+  return avc_pixel_clip(signed_half(p + delta)?, 10)?, avc_pixel_clip(signed_half(q - delta)?, 10)?
+
+private fn luma_side edit pixels:mutbytes at step big b1 b0 mean beta tc enabled -> secondary
+  b2 = avc_pixel_read(pixels, at + step, 10, big)?
+  side = within(b2, b0, beta, 1)?
+  if enabled && side && tc
+    sum = signed_half(b2 + mean)?
+    sar sum sum 1 64
+    change = signed_half(sum - b1)?
+    delta = bounded(change, tc)?
+    avc_pixel_put(edit pixels, at, 10, big, (b1 + delta) & 65535)?
+  return side
+
+private fn luma_words edit pixels:mutbytes origin across along alpha beta limits big
+  for i in 0..16
+    at = origin + i * along
+    p1 = avc_pixel_read(pixels, at - 2 * across, 10, big)?
+    p = avc_pixel_read(pixels, at - across, 10, big)?
+    q = avc_pixel_read(pixels, at, 10, big)?
+    q1 = avc_pixel_read(pixels, at + across, 10, big)?
+    mean = (p + q + 1) >> 1
+    code = (limits >> ((i >> 2) * 8)) & 255
+    tc = signed_half(code * 257)?
+    sar tc tc 6 64
+    ok = within(q, p, alpha, 1)? & within(p1, p, beta, 1)? & within(q1, q, beta, 1)?
+    enabled = ok && !(tc >> 63)
+    pside = luma_side(edit pixels, at - 2 * across, 0 - across, big, p1, p, mean, beta, tc, enabled)?
+    qside = luma_side(edit pixels, at + across, across, big, q1, q, mean, beta, tc, enabled)?
+    bound = if enabled then tc + pside + qside else 0
+    x, y = centers(p1, p, q, q1, bound)?
+    avc_pixel_put(edit pixels, at - across, 10, big, x)?
+    avc_pixel_put(edit pixels, at, 10, big, y)?
+
+private fn chroma_lane pixels:bytes at across threshold_a threshold_b tc big signed_compare -> mask x y
+  p1 = avc_pixel_read(pixels, at - across * 2, 10, big)?
+  p = avc_pixel_read(pixels, at - across, 10, big)?
+  q = avc_pixel_read(pixels, at, 10, big)?
+  q1 = avc_pixel_read(pixels, at + across, 10, big)?
+  active = within(q, p, threshold_a, signed_compare)? & within(p1, p, threshold_b, signed_compare)? & within(q1, q, threshold_b, signed_compare)?
+  bound = if active then tc else 0
+  x, y = centers(p1, p, q, q1, bound)?
+  return active, x, y
+
+# NEON checks a register-wide reduction before storing. In particular an edge
+# whose mask is entirely false preserves every bit of damaged samples. SSE2
+# and AVX store their packed/clipped centers even when no individual lane passes.
+fn avc_deblock_words edit pixels:mutbytes origin across along lanes alpha beta limits big conditional luma
+  if luma
+    luma_words(edit pixels, origin, across, along, alpha * 4, beta * 4, limits, big)?
+    return
+  if conditional
+    if alpha == 0 || beta == 0 || (limits & 0x80808080) == 0x80808080 return
+  parity = conditional && lanes == 4
+  step = if parity then 2 else 1
+  for batch in 0..(lanes >> 1)
+    start = if parity then batch else batch * 8
+    first_mask = second_mask = px0 = px1 = qx0 = qx1 = 0
+    for lane in 0..8
+      pos = start + step * lane
+      at = origin + pos * along
+      code = (limits >> ((pos / lanes) * 8)) & 255
+      if conditional
+        tc = if code == 0 then 0 else 4 * code - 3
+      else
+        t = signed_half(code * 257)?
+        sar t t 6 64
+        tc = if t < 3 || t >> 63 then 0 else t - 3
+      active, x, y = chroma_lane(pixels, at, across, alpha * 4, beta * 4, tc, big, !conditional)?
+      shift = (lane & 3) << 4
+      if lane < 4
+        px0 |= x << shift
+        qx0 |= y << shift
+        first_mask |= (active * 65535) << shift
+      else
+        px1 |= x << shift
+        qx1 |= y << shift
+        second_mask |= (active * 65535) << shift
+    if !conditional || first_mask + second_mask != 0
+      for lane in 0..8
+        at = origin + (start + step * lane) * along
+        shift = (lane & 3) << 4
+        x = if lane < 4 then px0 else px1
+        y = if lane < 4 then qx0 else qx1
+        avc_pixel_put(edit pixels, at - across, 10, big, (x >> shift) & 65535)?
+        avc_pixel_put(edit pixels, at, 10, big, (y >> shift) & 65535)?
