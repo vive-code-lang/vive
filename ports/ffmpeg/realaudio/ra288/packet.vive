@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/ra288.c. Histories and coefficients retain their binary32
+# values across packets. Each packet carries 32 five-sample excitation vectors.
+# The state holds speech and gain history (111 and 38 floats), LPC coefficients
+# (36 and 10), recursive correlations (37 and 11), five excitation samples,
+# and a 148-float workspace shared by the two backward filters.
+import block.vive
+import window.vive
+import ../../../../core/std/bit_reader_le.vive
+import ../../../../core/std/byte_copy.vive
+
+places: word
+arithmetic wrapping
+
+fn ra288_packet src:bytes edit state dst:mutbytes big schedule group invert
+  guard 38 <= src.len, 640 <= dst.len, 1584 <= state.len
+  pos = 0
+  for i in 0..32
+    gain = bits_read_le(src, edit pos, 3)?
+    code = bits_read_le(src, edit pos, 6 + (i & 1))?
+    invoke ra288_block(state[0,444], state[444,152], state[596,144], state[740,40], state[972,20], gain, code, big, schedule, group, invert) ?
+    at = i * 20
+    invoke byte_copy_into(state[424,20], dst[at,20]) ?
+    if (i & 7) == 3
+      invoke ra288_backward(state[0,444], state[780,148], state[596,144], state[992,592], 0, big, group) ?
+      invoke ra288_backward(state[444,152], state[928,44], state[740,40], state[992,592], 1, big, group) ?
