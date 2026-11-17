@@ -37,6 +37,25 @@ def observe(fn, *inputs):
 def main():
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
+private fn tick(edit calls, x) -> value
+  calls +%= 1
+  guard x != 7
+  return x
+fn caller(x) -> calls value accepted
+  calls = 0
+  value = 91
+  on fail goto refused
+  value = 10 +% (if x then (if x == 1 then tick(edit calls, 2)? else tick(edit calls, x)?) else 3)
+  if (if x then x == 1 else true) return calls, value, 1
+  return calls, value, 2
+  refused:
+  return calls, value, 0
+""", [WORD])
+        for x, expected in [(0, (0, 13, 1)), (1, (1, 12, 1)),
+                            (3, (1, 13, 2)), (7, (1, 91, 0))]:
+            assert observe(fn, x) == expected
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
 record Box<T> payload:T
 private fn open_box<T>(take box:Box<T>, x) -> result:T, next ! result
   unpack(box, result)

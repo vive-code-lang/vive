@@ -356,6 +356,14 @@ mutual
       discard take
       return .unary t (← expression 12 (depth+1))
     let first : Expr ← match spelling with
+      | "if" => do
+        unless c.logicalFrame do syntaxError t "expected an expression"
+        discard take
+        let test ← expression 1 (depth+1)
+        expect "then"
+        let yes ← expression 1 (depth+1)
+        expect "else"
+        pure (.call {t with text := "if word"} #[test,yes,← expression 1 (depth+1)])
       | "!" | "-" => do discard take; pure (.unary t (← expression 12 (depth+1)))
       | "await" => do discard take; pure (.awaitTask t (← expression 12 (depth+1)))
       | "spawn" => do discard take; let group ← identifier; pure (.spawn group (← block ((← get).blockDepth+1)))

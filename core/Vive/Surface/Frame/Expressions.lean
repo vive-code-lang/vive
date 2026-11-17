@@ -321,6 +321,33 @@ mutual
       | _ => problem (s.token "[") "expected a named view"
       return r
     | .call t args =>
+      if t.text == "if word" then
+        let #[test,yes,no] := args | problem t "expected two conditional values"
+        let result ← resultPlace dest
+        if let .literal _ _ := yes then
+          if let .literal _ _ := no then
+            let (op,left,right,reversed) ← match test with
+              | .binary comparison a b => do
+                if let some cmp := comparison? comparison.text then
+                  let (op,left,right) := cmp.operands (← word a) (← word b)
+                  pure (op,left,right,cmp.reversed)
+                else pure ("eq",← word test,"0",true)
+              | _ => pure ("eq",← word test,"0",true)
+            let a ← word yes
+            let b ← word no
+            emit t.toSite ["select." ++ op,result,left,right,if reversed then b else a,if reversed then a else b]
+            return result
+        let selected ← freshLabel
+        let other ← freshLabel
+        let done_ ← freshLabel
+        branch test selected other
+        mark t.toSite selected
+        discard <| word yes (some result)
+        jump t.toSite done_
+        mark t.toSite other
+        discard <| word no (some result)
+        mark t.toSite done_
+        return result
       if ["in []","in ..","in bytes"].contains t.text then
         let yes ← freshLabel
         let no ← freshLabel
