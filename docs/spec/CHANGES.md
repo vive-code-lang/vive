@@ -1,5 +1,40 @@
 # Specification changes
 
+## Draft 272 / contract 284 — bounded private numeric templates
+
+S-INFER-003 selects explicit private `[T]` numeric-domain schemes with fresh
+per-call inference and exact closed nominal instances. Every demanded body and
+pure scalar call closure is checked; unused/unknown/conflicting types refuse.
+Unmarked private inference stays monomorphic. Explicit ordinary callee headers,
+original acyclic/depth12 graph and 16/template, 64/graph, 16384 cloned-node, 4096-request
+budgets apply. Existing Core lowering/word ABI/grants/proofs stay unchanged.
+Inspection records origins; context retains one authored body. Original template
+entry/edit and package/cache freshness remain separate gates.
+
+Original forecasts, raw scalar Core-control S_LIBRARY refusal and additive Result
+control correction remain; phase A build exit 0/seven focused exit 0 covers parsing/failclosed
+only. First 2cc build exit 0/285.035348s and focused 17 fixture failure are preserved;
+corrected b427 build exit 0/69.056237s,60 focused exit 0 and two plus four budget methods exit 0 follow.
+First runtime stops after five child exit-0 commands before Reference/native on an
+incorrect full-module API equality assumption; private Code0 stays exposed and
+corrected fifteen selected-entry queries use independent projections. Runtime
+9d626/tools b427 passes 297 commands exit 0/48 Reference/96 native over eight literal histories
+repeated three treatments/modes/O0/O2; sixty executable ELFs retire 983040 allocated
+bytes. First full 2906 at 9d626 passes with exit 0/503.850 unittest/507.850423043 supervised seconds.
+Normal authored-template editor2 passes0 at 628909/tools a674: invalid 255 no
+publication, valid min edit, stale old revision and exact restore; no edited-min
+runtime credit. Original/generator API and original rich-context entry refusals
+remain. Private package definitions reuse the ordinary Pipeline, preserving
+lexical binders and public concrete boundaries; private physical worker names
+are Core-safe encoded. First dcab build exit 0/focused 19 two worker-identifier errors
+are retained; corrected d07 build exit 0/19 pass exit 0 follows. At e278/tools d07, package 22
+commands exit 0/10 Reference observations qualify cold/warm/body-min/caller-domain/
+shadow/restore in one candidate cache; source restored and two caches with 1695744
+allocated bytes retired. No package native/archive/corruption/performance or new
+full claim; standalone2906 stays9d626. No later-Core full, fresh SDK, native
+overflow/argument-order observer, generic native entry, unique machine body,
+size/speed or whole-agent ratio is claimed.
+
 ## Draft 271 / contract 283 — grouped floating results and unsigned truncation
 
 VC-013 lets a private native expression produce several floating or predicate values
@@ -4829,3 +4864,5 @@ Interface review at `21aaed9e78386811ede612034815d23f5b37c102`: Reviewed S016 ac
 Interface review at `773f6726cee0a7ff7923ada9784d5373d62e6f17`: Reviewed incoming shared std/crc16.vive and crc_msb.vive after ports-only773f merge; 4 actual library/consumer admissions0 on unchanged3555tools. No compiler/runtime/IR/ABI or language rule change; preserve D269/C281 and premerge3555 full2883/privatephase runtime pins, no new native/performance claim.
 
 Interface review at `d0de5b37286ce69458e55a4a105a8dca83ef1f9c`: Review designated using finalizer complete Result linearity at 40b77: early Source refusal on either owning arm, explicit transfer and copyable payload controls, unchanged Core IR ABI and phase classifier
+
+Interface review at `0fb5a2160c7e83031594cd8f9c2c2b94711b21e1`: Review closed private numeric template schemes, per-call constraints, guarded closed bodies, metadata, package lexical binders and encoded workers; preserve monomorphic and public ABI authority. Include canonical D271 grouped floating predicates and unsigned conversion source plus focused integration receipts.

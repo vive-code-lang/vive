@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.271 / contract 283.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9a38dde1641c914678e962e9a6b11db207a1a7dc`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.272 / contract 284.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0fb5a2160c7e83031594cd8f9c2c2b94711b21e1`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -120,7 +120,7 @@ Physical declarations use Core's existing carrier types, ownership and requireme
 
 ## Implemented scalar development profile
 
-**scalar-0** uses `./surface/vive` from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, static forwarding in S-MODULE-004 and opaque resource interfaces in S-MODULE-005, nonnegative nominal integer domains within `0..18446744073709551615`, `Bool`, explicit public contracts, monomorphic private-parameter inference, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, checked serial count iteration under S-ITER-001, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, `/`, `%`, numeric `&`, `|`, `^`, checked `<<`/`>>`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Possible physical carry and nonzero high products trap before the declared result guard; proven narrow operand bounds omit only these additional checks. Numeric operation literals beyond the admitted unsigned transport are unsupported. S-NUMERIC-005 separately admits a bounded pure-scalar signed slice. S-NUMERIC-001 and S-TOOL-001 define the unsigned range and exact public tool JSON.
+**scalar-0** uses `./surface/vive` from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, static forwarding in S-MODULE-004 and opaque resource interfaces in S-MODULE-005, nonnegative nominal integer domains within `0..18446744073709551615`, `Bool`, explicit public contracts, monomorphic private-parameter inference, explicit bounded private numeric templates under S-INFER-003, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, checked serial count iteration under S-ITER-001, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, `/`, `%`, numeric `&`, `|`, `^`, checked `<<`/`>>`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Possible physical carry and nonzero high products trap before the declared result guard; proven narrow operand bounds omit only these additional checks. Numeric operation literals beyond the admitted unsigned transport are unsupported. S-NUMERIC-005 separately admits a bounded pure-scalar signed slice. S-NUMERIC-001 and S-TOOL-001 define the unsigned range and exact public tool JSON.
 
 Calls use bounded inlining by default; recursion is unsupported. A standalone generated Core `main` binds the supplied inputs, checks domain contracts and uses Core's public executable admission. A private terminal `err` path transports a scalar trap; Surface has no recovery handler for it. The native development executable reports Core observation JSON, including `status: err` for a trap, and exits zero after a completed observation. The Surface `run` command maps this to `status: trap` and exit 1. Host transport errors, tool failures and timeouts are distinct from language traps.
 
@@ -2660,6 +2660,143 @@ scalar ABI nor private word transport and adds no runtime inference metadata.
 
 
 For example, `inc(n) -> Tiny { return n + 1; }` resolves `n` to `Tiny`. A helper `narrow(n) -> Tiny { return Tiny(n); }` can instead receive a distinct declared source domain when its calls establish that domain. A second incompatible caller is an error; the compiler does not silently instantiate another helper.
+
+<a id="s-infer-003"></a>
+**S-INFER-003 — Bounded private numeric templates.** A private Source function
+MAY explicitly declare one lexical numeric-domain binder with `[T]`. Every
+parameter MUST explicitly use that binder with value access; its result MUST
+be exactly the binder. The body MUST be ordinary pure scalar Source code.
+Templates MUST NOT be public, provider, framed or forwarding declarations and
+MUST NOT declare effects. Owning, host/view, outcome/record and broader generic
+boundaries receive no permission. Existing signed-domain/profile restrictions
+remain. An unmarked private helper retains S-INFER-001/S-INFER-002 monomorphic
+inference; two incompatible calls do not silently turn it into a template.
+
+```vive
+max[T](a:T,b:T)->T {
+  if a<b { return b; }
+  return a;
+}
+```
+
+The binder is lexical, even beside an unrelated domain named `T`; free names
+retain normal module resolution and visibility. Each call MUST allocate its own
+fresh inference variable, shared by that occurrence's arguments and result
+context. Only a closed declared NumericDomain satisfies it; Bool is not a numeric
+domain. Later ordinary context MAY determine the result. Unresolved calls refuse
+S_INFERENCE; incompatible nominals refuse S_TYPE even when bounds are equal.
+There is no implicit conversion, type choice from a body literal or first-call
+specialization. Actual arguments retain ordinary eager source-order evaluation.
+
+After caller constraints settle, intern each exact defining-declaration/closed-
+nominal key and check every demanded instance as an ordinary closed body before
+publication. One valid instance MUST NOT mask another invalid body. Repeated
+same-key requests reuse a checked instance but remain separate authored calls.
+This is finite closed instantiation, not a proof for every possible future
+domain. An unused template refuses because it has no checked closed instance.
+Direct ordinary callees MUST have explicit parameter contracts; instantiation
+MUST NOT retroactively choose a helper's monomorphic input signature. Reachable
+callees MUST be checked pure scalar Source bodies, with no external provider,
+framed, host, ownership or task effect authority. Empty inferred effects alone
+MUST NOT excuse an explicit nonempty effect annotation.
+
+The original resolved callable/template graph MUST be acyclic before expansion
+and satisfy existing depth 12. At most 16 instances per template and 64 across the
+checked graph, 16384 cumulative cloned syntax nodes and 4096 call requests are
+admitted. Charge each request before allocating its cell/evaluating nested
+actuals, and each instance before cloning/checking. Existing emission expansion,
+slot and instruction budgets remain. These are bounded safety policies, not
+measured optima or compile-time guarantees.
+
+Generated names MUST be unspellable as authored identifiers and MUST retain the
+original declaration, binder substitution and requesting function/logical-source-label/sites.
+Inspect adds `template_instance` only for generated closed functions. Structured
+context retains one authored template body under `templates[name]`, with separate
+closed signatures and request provenance; omitted-body selection remains.
+Ordinary syntax/inspect JSON keeps its existing shape. Public API fingerprints
+and native entry authority remain concrete; generated code is not authored
+source. The original template remains unavailable as a callable entry or direct rich-
+context entry. Normal authored-body editing and the bounded private package
+route follow the separate qualifications below; generated clones gain neither
+authored editing nor public generic entry authority. No new Core IR, ABI, generic native entry,
+provider grant, semantic cross-nominal code sharing or proof is introduced.
+
+The [independent packet](../tests/inference/private-numeric-generics/CONTRACT.md)
+and [selected decisions](../tests/inference/private-numeric-generics/DECISIONS.md)
+retain the original forecast. Count/Byte/Twin request three distinct nominal
+instances through six authored calls, four for Byte; this is provenance, not
+machine-call counting. Original Core scalar-provider control refuses S_LIBRARY
+because it lacks the required Result protocol. The [additive control correction](../tests/inference/private-numeric-generics/CORE-CONTROL-CORRECTION.json)
+retains all original files/oracles and adds explicit Result bindings/wrappers;
+no checker is weakened. PhaseA `dc74ca7`/`8ab10` build0/seven focused methods0
+qualify only parsing and deliberate execution refusal. That refusal is separately
+superseded by the complete instance mechanism, preserving its original history.
+
+The first all-five-tool build at `2ccfa9f4b` passes with exit 0 in 285.035348 seconds.
+First focused 17 fails on test-fixture punctuation/logical-source-label
+assumptions; corrected 60 at `fb4066f17` passes with exit 0 in 1.093 unittest seconds.
+Corrected tools `b4275df545fc8ec3cd4b06fa0b1bd64959610aba` build with exit 0 in 69.056237
+seconds. Two request-boundary methods at `1a3a76d22` pass with exit 0 in 0.145 seconds; four
+instance/clone-budget methods at `9d626d663` pass with exit 0 in 0.118 seconds. These finite
+API checks distinguish 16/17 instances per template, 64/65 per graph,
+16384/16416 cloned nodes and4096/4097 requests without emission-budget claims.
+
+The first runtime receiver records five successful child commands, then exits1
+before Reference/native because the corrected Core control's whole-module API
+includes its auxiliary private Code domain. That receipt is preserved. Full
+module APIs differ; the corrected receiver independently checks fifteen actual
+selected-entry contracts equal across the three treatments rather than hiding
+the protocol's extra Source/cost. At `9d626d663ecf0c79ea48c7e43152b4c418f16c2d`
+with tools `b4275df54`, the [qualified evidence](../../docs/research/results/private-numeric-templates-linux-20261117.json)
+passes all 297 commands, 48 Reference/96 native observations. Eight literal
+histories are repeated through three treatments, both call modes and O0/O2;
+these are not 48 new histories. Thirty native cells/sixty executable ELFs are
+retired and absent (941688 logical/983040 allocated bytes). The first new full
+regression passes 2906 methods at that same source revision (503.850 unittest/
+507.850423043 supervised seconds, process exit 0).
+
+Original-template context selection refuses E_ENTRY and callable API selection
+refuses S_ENTRY. The [normal authored-body editor](../tests/inference/private-numeric-generics/normal-tools/QUALIFIED.md)
+separately passes two Source-only methods at `628909f46` with tools `a6741efa`
+(0.118 seconds). Invalid255 fails validation without publication; a valid min
+body updates only authored Source, rejects an old revision, and restores exact
+original bytes/revision. Every demanded instance is revalidated. Generated names
+refuse inspect/apply E_ENTRY and remain non-public API entries. The original
+private template MAY be selected by normal edit.inspect/apply; rich context
+still selects a concrete public function and shows one authored template body.
+No edited-min Reference/native behavior is credited to this editor run.
+
+A scalar package implementation unit MAY contain the same private templates;
+interface declarations and public template signatures remain excluded. Its
+binder MUST remain lexical through headers, local annotations and conversion
+calls, including beside a global domain of the same spelling. Free names retain
+existing package resolution/privacy. The shared ordinary Pipeline checks each
+closed instance. Private physical workers use an injective Core-safe encoding
+of internal instance identities; this grants no authored identifier or generic
+ABI. Existing concrete public wrappers remain the only exported contracts.
+
+The [private package qualification](../tests/inference/private-numeric-generics/package/QUALIFIED.md)
+uses the additive packet `b513117bdc419025a4e7856d51776fb0524e2e19`.
+First code `dcab1931c` builds all five tools with exit 0 in 77.488262 seconds;
+first focused 19 fails on two invalid `$` physical-worker identifiers. Corrected
+`d07cf02f6065753a176f1b3c3cc90e6023780eca` builds with exit 0 in 10.147651 seconds,
+and corrected 19 passes in 1.179 seconds. Core's identifier policy is retained.
+At `e278385b2e2ddcb9c0ca6f17f56f6728e1724a4f` with tools `d07cf02f6`, the
+[package evidence](../../docs/research/results/private-template-packages-linux-20261117.json)
+passes all 22 commands and 10 Reference observations: cold/warm admission;
+max result 2/min result 0/body restore 2; caller Byte result 255; restored Count input 255 gives ordinary
+`err`/null, followed by valid result 2; global-T shadow gives Count 2/Byte 255; final
+restore result 2. One candidate cache is reused across these edits. Cache statistics
+and interfaces are observational, not a frozen hit-count/schema oracle. Source
+is exactly restored; two owned caches are retired and absent (1690664 logical/
+1695744 allocated bytes).
+
+This package slice qualifies Source/Core/Reference and bounded cache invalidation,
+not native packages, archives or corruption resistance. The standalone full 2906
+remains pinned to `9d626d663`, before these additions and later Core integration;
+there is no fresh full-suite claim. No argument-order/entry-timing observer,
+native overflow matrix, fresh SDK provenance, native refinement, binary-size/
+performance or complete agent-task token ratio is established.
 
 `view` grants read access without custody; `edit` grants exclusive mutation without an implicit ownership transfer; `take` transfers custody. An omitted mode is legal for copy values. A non-copy parameter requires a boundary mode. Ordinary call sites infer the declared mode and MUST NOT repeat a capture or state machine merely to restate a known signature.
 

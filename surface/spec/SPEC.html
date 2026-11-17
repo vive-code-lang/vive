@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.271 / contract 283<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/9a38dde1641c914678e962e9a6b11db207a1a7dc">9a38dde</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.272 / contract 284<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/0fb5a2160c7e83031594cd8f9c2c2b94711b21e1">0fb5a21</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -87,7 +87,7 @@ resource policy. <a href="../tests/inference/private-package/ebml/CONTRACT.md">P
 <p>Ordinary value modules may include a physical <code>proc</code> with live word or view inputs and one fresh word on success. It uses the ordinary expression call convention. Use a frame module for all other physical signatures. A frame module may import another physical file, including a file containing ordinary Surface source. A package can bind a frame module's definitions to its shared logical interface and checks the physical entry and exit sets against that interface.</p>
 <p>Physical declarations use Core's existing carrier types, ownership and requirement inference. Word expressions and structured control in a physical body lower to ordinary Core operations. The declared frame can carry several borrowed inputs, multiple results, or no value result. The caller still has to satisfy Core's aliasing, liveness and capability rules at each operation. Target-specific instructions and foreign calls retain their existing provider, target and trust boundaries. <a href="#vc-001">VC-001</a> · <a href="#vc-006">VC-006</a> · <a href="#vc-013">VC-013</a></p>
 </section><section class="chapter"><h2 id="implemented-scalar-development-profile">Implemented scalar development profile</h2>
-<p><strong>scalar-0</strong> uses <code>./surface/vive</code> from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, static forwarding in S-MODULE-004 and opaque resource interfaces in S-MODULE-005, nonnegative nominal integer domains within <code>0..18446744073709551615</code>, <code>Bool</code>, explicit public contracts, monomorphic private-parameter inference, domain-directed local inference, lexical bindings/shadowing, assignment, <code>if</code>/<code>else</code>, <code>while</code>, checked serial count iteration under S-ITER-001, <code>break</code>/<code>continue</code>, returns, acyclic calls, explicit domain conversion, <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code>, numeric <code>&amp;</code>, <code>|</code>, <code>^</code>, checked <code>&lt;&lt;</code>/<code>&gt;&gt;</code>, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Possible physical carry and nonzero high products trap before the declared result guard; proven narrow operand bounds omit only these additional checks. Numeric operation literals beyond the admitted unsigned transport are unsupported. S-NUMERIC-005 separately admits a bounded pure-scalar signed slice. S-NUMERIC-001 and S-TOOL-001 define the unsigned range and exact public tool JSON.</p>
+<p><strong>scalar-0</strong> uses <code>./surface/vive</code> from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, static forwarding in S-MODULE-004 and opaque resource interfaces in S-MODULE-005, nonnegative nominal integer domains within <code>0..18446744073709551615</code>, <code>Bool</code>, explicit public contracts, monomorphic private-parameter inference, explicit bounded private numeric templates under S-INFER-003, domain-directed local inference, lexical bindings/shadowing, assignment, <code>if</code>/<code>else</code>, <code>while</code>, checked serial count iteration under S-ITER-001, <code>break</code>/<code>continue</code>, returns, acyclic calls, explicit domain conversion, <code>+</code>, <code>-</code>, <code>*</code>, <code>/</code>, <code>%</code>, numeric <code>&amp;</code>, <code>|</code>, <code>^</code>, checked <code>&lt;&lt;</code>/<code>&gt;&gt;</code>, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Possible physical carry and nonzero high products trap before the declared result guard; proven narrow operand bounds omit only these additional checks. Numeric operation literals beyond the admitted unsigned transport are unsupported. S-NUMERIC-005 separately admits a bounded pure-scalar signed slice. S-NUMERIC-001 and S-TOOL-001 define the unsigned range and exact public tool JSON.</p>
 <p>Calls use bounded inlining by default; recursion is unsupported. A standalone generated Core <code>main</code> binds the supplied inputs, checks domain contracts and uses Core's public executable admission. A private terminal <code>err</code> path transports a scalar trap; Surface has no recovery handler for it. The native development executable reports Core observation JSON, including <code>status: err</code> for a trap, and exits zero after a completed observation. The Surface <code>run</code> command maps this to <code>status: trap</code> and exit 1. Host transport errors, tool failures and timeouts are distinct from language traps.</p>
 <p><code>check</code> performs Surface semantic checks; with <code>--core-library</code> it also queries and checks that Core dependency, without admitting the generated client; <code>emit-core</code> emits inspectable source and optional source maps. <code>run</code> and <code>build</code> require actual Core checking/admission. Native <code>build</code> uses the existing C renderer/runtime with observation support at <code>-O0</code> or <code>-O2</code>. These artifacts include diagnostic/runtime costs and are not production footprint measurements. The development frontend is compiled with the Lean toolchain in <code>core/lean-toolchain</code>. Native programs execute the generated Core workers.</p>
 <p>For scalar-only signatures, <code>emit-core-export</code> emits a typed-storage procedure named <code>surface_export</code> by default with runtime word parameters and one result. Copyable outcome boundaries use S-OUTCOME-006 and the result transport below. Core's <code>nativeC export</code> checks and emits the callable C entry. Its arguments follow Surface parameter order, followed by a valid, aligned, writable <code>uint64_t *result</code>. Success returns true and writes the scalar value; a trap returns false without changing the caller's result. A successful Bool false is true with result zero. The entry retains domain guards and uses no copied input buffer or result sentinel. It needs the Core runtime headers but no <code>runtime.c</code> linkage. This command emits source; native build automation and a generated Rust wrapper are not part of the command.</p>
@@ -2352,6 +2352,129 @@ be established before body assignments; replacing an otherwise unknown input
 with a record cannot invent its entry contract. This changes neither public
 scalar ABI nor private word transport and adds no runtime inference metadata.</p>
 <p>For example, <code>inc(n) -&gt; Tiny { return n + 1; }</code> resolves <code>n</code> to <code>Tiny</code>. A helper <code>narrow(n) -&gt; Tiny { return Tiny(n); }</code> can instead receive a distinct declared source domain when its calls establish that domain. A second incompatible caller is an error; the compiler does not silently instantiate another helper.</p>
+<p><a id="s-infer-003"></a>
+<strong>S-INFER-003 — Bounded private numeric templates.</strong> A private Source function
+MAY explicitly declare one lexical numeric-domain binder with <code>[T]</code>. Every
+parameter MUST explicitly use that binder with value access; its result MUST
+be exactly the binder. The body MUST be ordinary pure scalar Source code.
+Templates MUST NOT be public, provider, framed or forwarding declarations and
+MUST NOT declare effects. Owning, host/view, outcome/record and broader generic
+boundaries receive no permission. Existing signed-domain/profile restrictions
+remain. An unmarked private helper retains S-INFER-001/S-INFER-002 monomorphic
+inference; two incompatible calls do not silently turn it into a template.</p>
+<pre><code class="language-vive">max[T](a:T,b:T)-&gt;T {
+  if a&lt;b { return b; }
+  return a;
+}
+</code></pre>
+<p>The binder is lexical, even beside an unrelated domain named <code>T</code>; free names
+retain normal module resolution and visibility. Each call MUST allocate its own
+fresh inference variable, shared by that occurrence's arguments and result
+context. Only a closed declared NumericDomain satisfies it; Bool is not a numeric
+domain. Later ordinary context MAY determine the result. Unresolved calls refuse
+S_INFERENCE; incompatible nominals refuse S_TYPE even when bounds are equal.
+There is no implicit conversion, type choice from a body literal or first-call
+specialization. Actual arguments retain ordinary eager source-order evaluation.</p>
+<p>After caller constraints settle, intern each exact defining-declaration/closed-
+nominal key and check every demanded instance as an ordinary closed body before
+publication. One valid instance MUST NOT mask another invalid body. Repeated
+same-key requests reuse a checked instance but remain separate authored calls.
+This is finite closed instantiation, not a proof for every possible future
+domain. An unused template refuses because it has no checked closed instance.
+Direct ordinary callees MUST have explicit parameter contracts; instantiation
+MUST NOT retroactively choose a helper's monomorphic input signature. Reachable
+callees MUST be checked pure scalar Source bodies, with no external provider,
+framed, host, ownership or task effect authority. Empty inferred effects alone
+MUST NOT excuse an explicit nonempty effect annotation.</p>
+<p>The original resolved callable/template graph MUST be acyclic before expansion
+and satisfy existing depth 12. At most 16 instances per template and 64 across the
+checked graph, 16384 cumulative cloned syntax nodes and 4096 call requests are
+admitted. Charge each request before allocating its cell/evaluating nested
+actuals, and each instance before cloning/checking. Existing emission expansion,
+slot and instruction budgets remain. These are bounded safety policies, not
+measured optima or compile-time guarantees.</p>
+<p>Generated names MUST be unspellable as authored identifiers and MUST retain the
+original declaration, binder substitution and requesting function/logical-source-label/sites.
+Inspect adds <code>template_instance</code> only for generated closed functions. Structured
+context retains one authored template body under <code>templates[name]</code>, with separate
+closed signatures and request provenance; omitted-body selection remains.
+Ordinary syntax/inspect JSON keeps its existing shape. Public API fingerprints
+and native entry authority remain concrete; generated code is not authored
+source. The original template remains unavailable as a callable entry or direct rich-
+context entry. Normal authored-body editing and the bounded private package
+route follow the separate qualifications below; generated clones gain neither
+authored editing nor public generic entry authority. No new Core IR, ABI, generic native entry,
+provider grant, semantic cross-nominal code sharing or proof is introduced.</p>
+<p>The <a href="../tests/inference/private-numeric-generics/CONTRACT.md">independent packet</a>
+and <a href="../tests/inference/private-numeric-generics/DECISIONS.md">selected decisions</a>
+retain the original forecast. Count/Byte/Twin request three distinct nominal
+instances through six authored calls, four for Byte; this is provenance, not
+machine-call counting. Original Core scalar-provider control refuses S_LIBRARY
+because it lacks the required Result protocol. The <a href="../tests/inference/private-numeric-generics/CORE-CONTROL-CORRECTION.json">additive control correction</a>
+retains all original files/oracles and adds explicit Result bindings/wrappers;
+no checker is weakened. PhaseA <code>dc74ca7</code>/<code>8ab10</code> build0/seven focused methods0
+qualify only parsing and deliberate execution refusal. That refusal is separately
+superseded by the complete instance mechanism, preserving its original history.</p>
+<p>The first all-five-tool build at <code>2ccfa9f4b</code> passes with exit 0 in 285.035348 seconds.
+First focused 17 fails on test-fixture punctuation/logical-source-label
+assumptions; corrected 60 at <code>fb4066f17</code> passes with exit 0 in 1.093 unittest seconds.
+Corrected tools <code>b4275df545fc8ec3cd4b06fa0b1bd64959610aba</code> build with exit 0 in 69.056237
+seconds. Two request-boundary methods at <code>1a3a76d22</code> pass with exit 0 in 0.145 seconds; four
+instance/clone-budget methods at <code>9d626d663</code> pass with exit 0 in 0.118 seconds. These finite
+API checks distinguish 16/17 instances per template, 64/65 per graph,
+16384/16416 cloned nodes and4096/4097 requests without emission-budget claims.</p>
+<p>The first runtime receiver records five successful child commands, then exits1
+before Reference/native because the corrected Core control's whole-module API
+includes its auxiliary private Code domain. That receipt is preserved. Full
+module APIs differ; the corrected receiver independently checks fifteen actual
+selected-entry contracts equal across the three treatments rather than hiding
+the protocol's extra Source/cost. At <code>9d626d663ecf0c79ea48c7e43152b4c418f16c2d</code>
+with tools <code>b4275df54</code>, the <a href="../../docs/research/results/private-numeric-templates-linux-20261117.json">qualified evidence</a>
+passes all 297 commands, 48 Reference/96 native observations. Eight literal
+histories are repeated through three treatments, both call modes and O0/O2;
+these are not 48 new histories. Thirty native cells/sixty executable ELFs are
+retired and absent (941688 logical/983040 allocated bytes). The first new full
+regression passes 2906 methods at that same source revision (503.850 unittest/
+507.850423043 supervised seconds, process exit 0).</p>
+<p>Original-template context selection refuses E_ENTRY and callable API selection
+refuses S_ENTRY. The <a href="../tests/inference/private-numeric-generics/normal-tools/QUALIFIED.md">normal authored-body editor</a>
+separately passes two Source-only methods at <code>628909f46</code> with tools <code>a6741efa</code>
+(0.118 seconds). Invalid255 fails validation without publication; a valid min
+body updates only authored Source, rejects an old revision, and restores exact
+original bytes/revision. Every demanded instance is revalidated. Generated names
+refuse inspect/apply E_ENTRY and remain non-public API entries. The original
+private template MAY be selected by normal edit.inspect/apply; rich context
+still selects a concrete public function and shows one authored template body.
+No edited-min Reference/native behavior is credited to this editor run.</p>
+<p>A scalar package implementation unit MAY contain the same private templates;
+interface declarations and public template signatures remain excluded. Its
+binder MUST remain lexical through headers, local annotations and conversion
+calls, including beside a global domain of the same spelling. Free names retain
+existing package resolution/privacy. The shared ordinary Pipeline checks each
+closed instance. Private physical workers use an injective Core-safe encoding
+of internal instance identities; this grants no authored identifier or generic
+ABI. Existing concrete public wrappers remain the only exported contracts.</p>
+<p>The <a href="../tests/inference/private-numeric-generics/package/QUALIFIED.md">private package qualification</a>
+uses the additive packet <code>b513117bdc419025a4e7856d51776fb0524e2e19</code>.
+First code <code>dcab1931c</code> builds all five tools with exit 0 in 77.488262 seconds;
+first focused 19 fails on two invalid <code>$</code> physical-worker identifiers. Corrected
+<code>d07cf02f6065753a176f1b3c3cc90e6023780eca</code> builds with exit 0 in 10.147651 seconds,
+and corrected 19 passes in 1.179 seconds. Core's identifier policy is retained.
+At <code>e278385b2e2ddcb9c0ca6f17f56f6728e1724a4f</code> with tools <code>d07cf02f6</code>, the
+<a href="../../docs/research/results/private-template-packages-linux-20261117.json">package evidence</a>
+passes all 22 commands and 10 Reference observations: cold/warm admission;
+max result 2/min result 0/body restore 2; caller Byte result 255; restored Count input 255 gives ordinary
+<code>err</code>/null, followed by valid result 2; global-T shadow gives Count 2/Byte 255; final
+restore result 2. One candidate cache is reused across these edits. Cache statistics
+and interfaces are observational, not a frozen hit-count/schema oracle. Source
+is exactly restored; two owned caches are retired and absent (1690664 logical/
+1695744 allocated bytes).</p>
+<p>This package slice qualifies Source/Core/Reference and bounded cache invalidation,
+not native packages, archives or corruption resistance. The standalone full 2906
+remains pinned to <code>9d626d663</code>, before these additions and later Core integration;
+there is no fresh full-suite claim. No argument-order/entry-timing observer,
+native overflow matrix, fresh SDK provenance, native refinement, binary-size/
+performance or complete agent-task token ratio is established.</p>
 <p><code>view</code> grants read access without custody; <code>edit</code> grants exclusive mutation without an implicit ownership transfer; <code>take</code> transfers custody. An omitted mode is legal for copy values. A non-copy parameter requires a boundary mode. Ordinary call sites infer the declared mode and MUST NOT repeat a capture or state machine merely to restate a known signature.</p>
 <p>In a checked Core library procedure, <code>val name:word</code> lets the procedure change its own copy while the caller retains the original word on success or refusal. Surface calls continue to use the declared parameter modes and evaluate their arguments in source order. <a href="../../core/spec/SPEC.html#vc-007">Core word inputs</a></p>
 <p>Results may name a closed sum or spell a closed row of tagged alternatives:</p>
@@ -6581,5 +6704,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 9a38dde1641c914678e962e9a6b11db207a1a7dc -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 0fb5a2160c7e83031594cd8f9c2c2b94711b21e1 -->
 </body></html>

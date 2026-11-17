@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "9a38dde1641c914678e962e9a6b11db207a1a7dc",
+  "reviewed_commit": "0fb5a2160c7e83031594cd8f9c2c2b94711b21e1",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2500,6 +2500,42 @@
       "path": "core/Vive/Surface/Elaboration.lean"
     },
     {
+      "path": "core/Vive/Surface/Elaboration/Templates.lean"
+    },
+    {
+      "path": "core/Vive/Surface/Package/Resolve.lean"
+    },
+    {
+      "path": "core/Vive/IEEE/Format.lean"
+    },
+    {
+      "path": "core/std/native/float_to_int.vive"
+    },
+    {
+      "path": "core/std/primitives.md"
+    },
+    {
+      "path": "core/tests/integration/ambient_groups/check.c"
+    },
+    {
+      "path": "core/tests/integration/ambient_groups/check.py"
+    },
+    {
+      "path": "core/tests/integration/ambient_groups/groups.vive"
+    },
+    {
+      "path": "core/tests/integration/native_assembly/conversions.c"
+    },
+    {
+      "path": "core/tests/integration/native_assembly/conversions.vive"
+    },
+    {
+      "path": "core/tests/integration/packages/check.py"
+    },
+    {
+      "path": "core/tests/integration/packages/native-scalar-leaf.json"
+    },
+    {
       "path": "core/Vive/Surface/Profiles.lean"
     },
     {
@@ -2608,5 +2644,5 @@
       "path": "core/std/crc_msb.vive"
     }
   ],
-  "review_reason": "Reviewed VC-013 grouped floating and predicate results with declaration-order fresh outputs, original scalar package representation, and checked full-word unsigned truncation with native exception behavior."
+  "review_reason": "Review closed private numeric template schemes, per-call constraints, guarded closed bodies, metadata, package lexical binders and encoded workers; preserve monomorphic and public ABI authority. Include canonical D271 grouped floating predicates and unsigned conversion source plus focused integration receipts."
 }

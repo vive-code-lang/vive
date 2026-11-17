@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.271 / contract 283.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9a38dde1641c914678e962e9a6b11db207a1a7dc`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.272 / contract 284.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `0fb5a2160c7e83031594cd8f9c2c2b94711b21e1`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -3431,6 +3431,18 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Surface/Resolve.lean](../Vive/Surface/Resolve.lean) |
 | [core/Vive/Surface/Types.lean](../Vive/Surface/Types.lean) |
 | [core/Vive/Surface/Elaboration.lean](../Vive/Surface/Elaboration.lean) |
+| [core/Vive/Surface/Elaboration/Templates.lean](../Vive/Surface/Elaboration/Templates.lean) |
+| [core/Vive/Surface/Package/Resolve.lean](../Vive/Surface/Package/Resolve.lean) |
+| [core/Vive/IEEE/Format.lean](../Vive/IEEE/Format.lean) |
+| [core/std/native/float_to_int.vive](../std/native/float_to_int.vive) |
+| [core/std/primitives.md](../std/primitives.md) |
+| [core/tests/integration/ambient_groups/check.c](../tests/integration/ambient_groups/check.c) |
+| [core/tests/integration/ambient_groups/check.py](../tests/integration/ambient_groups/check.py) |
+| [core/tests/integration/ambient_groups/groups.vive](../tests/integration/ambient_groups/groups.vive) |
+| [core/tests/integration/native_assembly/conversions.c](../tests/integration/native_assembly/conversions.c) |
+| [core/tests/integration/native_assembly/conversions.vive](../tests/integration/native_assembly/conversions.vive) |
+| [core/tests/integration/packages/check.py](../tests/integration/packages/check.py) |
+| [core/tests/integration/packages/native-scalar-leaf.json](../tests/integration/packages/native-scalar-leaf.json) |
 | [core/Vive/Surface/Profiles.lean](../Vive/Surface/Profiles.lean) |
 | [core/Vive/Surface/Ownership.lean](../Vive/Surface/Ownership.lean) |
 | [core/Vive/Surface/Ownership/Iteration.lean](../Vive/Surface/Ownership/Iteration.lean) |
@@ -3554,6 +3566,48 @@ reuse remain distinct.
 No new theorem, performance, size or token claim follows.
 
 Surface's private scalar and exact copyable-outcome input inference resolve nominal source contracts before emission. Selective Surface API retrieval changes only the returned source-contract summary. Neither feature changes Core source types, admission, range-guard obligations, callable word ABI or theorem boundaries; no Core implementation change is required.
+
+Surface [S-INFER-003](../../surface/spec/SPEC.md#s-infer-003) separately
+instantiates explicit private numeric-domain templates into ordinary closed
+checked Source functions. Each occurrence has a fresh type cell; exact nominal
+identity survives equal bounds. The original call graph remains acyclic with depth 12,
+and every requested body is checked under its own closed domain. Explicit
+ordinary callee headers and reachable pure scalar Source authority remain
+required. Public APIs, guards, inline/shared workers and native word transport
+are unchanged; this adds no Core instruction, representation, ABI, generic
+native entry, grant or theorem. It is separate from Core physical generic word
+instances and does not infer cross-nominal body sharing.
+
+The initial budgets are 16 instances/template, 64/checked graph, 16384 cloned syntax
+nodes and 4096 requests, charged before the associated work. Inspection records
+closed-instance origins; context keeps one authored template body, not a source
+copy per clone. S-INFER-001/S-INFER-002 stay monomorphic. The original scalar Core
+provider-control S_LIBRARY refusal and additive Result-protocol correction,
+original generic forecasts and phaseA parsing/fail-closed qualification remain
+separate. First 2cc build exit 0/285.035348s and failed focused 17 fixture assumptions
+remain distinct from corrected b427 build exit 0/69.056237s and 60 methods exit 0 at fb406.
+Two request methods exit 0/0.145s and four other-budget methods exit 0/0.118s qualify finite API boundaries.
+At 9d626/tools b427, corrected runtime passes 297 commands, 15 selected API queries,
+48 Reference/96 native observations over eight literal histories repeated across
+three treatments/modes/O0/O2; 60 executables retire 983040 allocated bytes. Full 2906
+passes with exit 0 at the same source (503.850 unittest/507.850423043 supervised seconds).
+The first receiver's whole-module API assumption fails before Reference/native;
+Core control's auxiliary private Code and full-module differences remain exposed.
+Original-template callable/rich-context entry still refuses; the ordinary
+Source editor separately qualifies authored body validation/publication/stale
+revision/exact restore through two methods at 628909/tools a674, without edited-
+min runtime credit. Private package implementation definitions reuse the same
+closed-instance Pipeline and retain lexical binder/privacy; interface/public
+templates remain excluded. Source instance identity is encoded only for private
+physical Core worker names. The first dcab build exit 0/77.488262s and two physical-
+identifier failures in focused 19 remain separate from corrected d07 build exit 0/
+10.147651s and 19 pass exit 0/1.179s. At e278/tools d07, the package gate passes 22 commands/
+10 Reference observations across same-cache cold/warm/body/caller-domain/shadow/
+restore, then retires two caches with 1695744 allocated bytes. No native package,
+archive, cache-corruption or new full-suite claim follows. The full 2906 pin is
+standalone 9d626, not these package/editor/later-Core changes. No SDK/native proof,
+size/performance or whole-agent result follows. See the [standalone evidence](../../docs/research/results/private-numeric-templates-linux-20261117.json)
+and [package evidence](../../docs/research/results/private-template-packages-linux-20261117.json).
 
 Surface also offers explicit shared scalar-procedure emission for callable entries. It uses existing typed Core calls, distinct copied argument slots and checked success/failure continuations. The public word ABI and Core admission are unchanged. Sharing source bodies does not guarantee native sharing; [measurements](../../surface/CALL_SHARING.md) retain both improvements and regressions. No Core implementation or theorem changes are implied.
 
