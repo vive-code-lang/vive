@@ -38,9 +38,10 @@ def main():
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         fn = export(work, """places: word
-private fn fold(edit acc, x)
+signature update edit acc, x
+private fn fold: update
   acc +%= x
-private fn touch(x) -> y ! y
+private fn touch x: word -> y ! y
   y = 19
   guard x != 0
   y = x

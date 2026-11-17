@@ -66,6 +66,54 @@ private def frameStates : Parse (List String) := do
     unless ← Surface.accept "," do break
   return groups.toList
 
+/-- Direct signatures put default-typed parameters next to their modes.
+    A new mode or the end of a type annotation starts the next parameter group.
+    Commas can end a group explicitly. Normalize once so both source forms use
+    the same place, ownership and ABI elaboration. -/
+private def signaturePlaces (tokens : Array Token) : Array Token := Id.run do
+  let name := if ["private","policy"].contains tokens[0]!.text then 2 else 1
+  let mut i := name+1
+  if tokens[i]?.any (·.text == "<") then
+    let mut nesting := 0
+    while i+1 < tokens.size do
+      let t := tokens[i]!.text
+      if t == "<" then nesting := nesting+1
+      if t == ">" then nesting := nesting-1
+      if t == ">>" then nesting := nesting-2
+      i := i+1
+      if nesting == 0 then break
+  if tokens[i]?.any (·.text == "cold") then i := i+1
+  if tokens[i]?.any (fun t => ["(",":","<eof>"].contains t.text) then return tokens
+  let mut out := (tokens.extract 0 i).push (tokens[i]!.toSite.token "(")
+  let mut names := false
+  let mut annotation := false
+  let mut nest := 0
+  while i+1 < tokens.size do
+    let t := tokens[i]!
+    if nest == 0 && ["->","!","="].contains t.text then break
+    let prior := tokens[i-1]!
+    let spaced := t.column > prior.column + prior.text.length
+    let marker := ["edit","val","take","?"].contains t.text
+    if names && nest == 0 && spaced && prior.text != ":" &&
+        (marker || (annotation && Identifier.valid t.text)) then
+      out := out.push (t.toSite.token ",")
+      annotation := false
+      names := false
+    out := out.push t
+    if t.text == "<" then nest := nest+1
+    if t.text == ">" then nest := nest-1
+    if t.text == ">>" then nest := nest-2
+    if nest == 0 then
+      if t.text == ":" then annotation := true
+      else if t.text == "," then
+        annotation := false
+        names := false
+      else if !annotation && (names || !marker ||
+          (prior.text == "edit" || prior.text == "take" || prior.text == "val" || prior.text == "?")) then
+        names := true
+    i := i+1
+  return (out.push (tokens[i]!.toSite.token ")")) ++ tokens.extract i tokens.size
+
 private def parseHeader (file : Option String) (defaults : PlaceTypes) : Parse Header := do
   let site ← Surface.peek
   let vis ← if ← Surface.accept "private" then pure ["private"]
@@ -144,13 +192,13 @@ private def parseHeader (file : Option String) (defaults : PlaceTypes) : Parse H
 def signature (path : String) (line : Nat) (text : String) (defaults : PlaceTypes) : Except String (String × Array Token) := do
   let ts ← lexFrame path text line
   let name := ts[1]!
-  unless Surface.validName name.text && ts[2]!.text == "(" do
+  unless Surface.validName name.text do
     failAt path name.toSite "S_SIGNATURE" "expected a named procedure signature"
   let signature := ts.extract 2 (ts.size-1)
   if signature.any (·.text == "=") then failAt path name.toSite "S_SIGNATURE" "signature cannot have a body"
-  let tokens := #[name.toSite.token "fn",name] ++ signature ++ #[ts.back!]
+  let tokens := signaturePlaces (#[name.toSite.token "fn",name] ++ signature ++ #[ts.back!])
   discard <| Pass.finish (parseHeader none defaults) {path,tokens}
-  return (name.text,signature)
+  return (name.text,tokens.extract 2 (tokens.size-1))
 
 def header (path : String) (file : Option String) (line : Nat) (text : String)
     (signatures : Signatures := {}) (defaults : PlaceTypes := {}) (qualifier := "") : Except String Header := do
@@ -178,7 +226,7 @@ def header (path : String) (file : Option String) (line : Nat) (text : String)
   unless qualifier.isEmpty do
     let name := tokens[i-1]!
     tokens := tokens.set! (i-1) {name with text := qualifier ++ name.text}
-  let h := (← Pass.finish (parseHeader file defaults) {path,tokens}).1
+  let h := (← Pass.finish (parseHeader file defaults) {path,tokens := signaturePlaces tokens}).1
   let some (contract, externalName) := provider | return h
   let proc := h.declaration.procedure.get!
   if proc.cold || !h.expression.isEmpty then
