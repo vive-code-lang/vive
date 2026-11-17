@@ -1,0 +1,242 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Perceptual noise substitution in FFmpeg's AAC encoder (aaccoder.c).
+import ../bandwidth.vive
+import ../../dsp_words.vive
+import ../quant_state/metrics/scalar.vive
+places: word
+arithmetic wrapping
+private ambient count_float f32.from_u32
+private ambient sample_float f32.from_i32
+private ambient ordered_lt f32.lt
+
+extern c statistics job index -> energy threshold spread = ff_vive_aacpn_statistics
+extern c get_band job index -> book gain = ff_vive_aacpn_band
+extern c can_remove job gain index -> yes = ff_vive_aacpn_remove
+extern c set_energy job index energy = ff_vive_aacpn_energy
+extern c use_noise job index = ff_vive_aacpn_substitute
+extern c rounded_log gain -> index = ff_vive_aacpn_log
+extern c amplitude gain -> value = ff_vive_aacpn_amplitude
+extern c dot_noise job size -> value = ff_vive_aacpn_dot
+extern c scale_noise job size value = ff_vive_aacpn_scale
+extern c assess_band job offset index size weight -> value = ff_vive_aacpn_assess
+
+fn aacpn_cutoff bitrate rate -> frequency
+  return aac_bitrate_cutoff(bitrate, rate)?
+
+private fn group_statistics job index size -> en_sum thr_sum min_spread min_energy max_energy
+  let sum noise en thr:f32
+  fp.from_bits sum 0 ?
+  fp.from_bits noise 0 ?
+  spread, smallest, largest, i = 0x40000000, 0x7f800000, 0, 0
+  while i < size
+    item = index + i * 16
+    e, t, s = statistics(job, item)?
+    fp.from_bits en e ?
+    fp.from_bits thr t ?
+    fp.add sum sum en
+    fp.add noise noise thr
+    spread = min(spread, s)
+    smallest = min(smallest, e)
+    largest = max(largest, e)
+    i += 1
+  return sum.bits, noise.bits, spread, smallest, largest
+
+private fn noise_fill dest:mutbytes, size big seed -> next_seed
+  let value:f32
+  state = seed
+  i = 0
+  while i < size
+    state = aac_qmetric_lcg(state)?
+    signed = state
+    if signed & 0x80000000
+      signed |= 0xffffffff00000000
+    value = sample_float(signed)?
+    at = i * 4
+    aac_dsp_store32 dest at big value.bits ?
+    i += 1
+  return state
+
+private fn assess_group job index start group size big seed, dst:mutbytes, quality amplitude bias:f32 -> next_seed energy original replacement
+  let sum orig alt cost norm scaled w en spread threshold err:f32
+  fp.from_bits sum 0 ?
+  fp.from_bits orig 0 ?
+  fp.from_bits alt 0 ?
+  i, state = 0, seed
+  while i < group
+    j = index + i * 16
+    offset = start + i * 128
+    state = noise_fill(dst, size, big, state)?
+    raw = dot_noise(job, size)?
+    fp.from_bits norm raw ?
+    fp.sqrt scaled norm
+    fp.div scaled amplitude scaled
+    scale_noise job size scaled.bits ?
+    raw = dot_noise(job, size)?
+    fp.from_bits norm raw ?
+    fp.add sum sum norm
+    eb, tb, sb = statistics(job, j)?
+    fp.from_bits threshold tb ?
+    fp.div w quality threshold
+    raw = assess_band(job, offset, j, size, w.bits)?
+    fp.from_bits cost raw ?
+    fp.add orig orig cost
+    fp.from_bits en eb ?
+    fp.from_bits spread sb ?
+    fp.mul err spread spread
+    fp.div err en err
+    fp.mul err err quality
+    fp.mul err err bias
+    fp.div err err threshold
+    fp.add alt alt err
+    i += 1
+  return state, sum.bits, orig.bits, alt.bits
+
+fn aacpn_analyze job windows bands rate bitrate channels qscale cut lambda mark big seed, groups widths:bytes, zero eligible noise:mutbytes -> next_seed
+  let quality constant frequency step limit bias transient replace f n:f32
+  let total threshold spread lo hi energy barrier boost target amp ratio d1 d2 distortion:f32
+  fp.from_bits quality lambda ?
+  win_size = 1024 / windows
+  bandwidth = cut
+  if !bandwidth
+    budget = aac_reference_bits(bitrate, rate, channels, qscale, quality)?
+    bandwidth = aac_rate_bandwidth(bitrate, rate, channels, qscale, budget)?
+  last_bin = bandwidth * 2 * win_size / rate
+  step = count_float(rate)?
+  fp.from_bits constant 0x3f000000 ?
+  fp.mul step step constant
+  n = count_float(win_size)?
+  fp.div step step n
+  fp.from_bits constant 0x42c80000 ?
+  fp.div n quality constant
+  t = max(n.bits, 0x3f000000)
+  fp.from_bits f t ?
+  fp.from_bits constant 0x3f666666 ?
+  fp.mul f f constant
+  t = min(f.bits, 0x3f400000)
+  fp.from_bits limit t ?
+  # lambda / 140, limited to 0.7.
+  fp.from_bits constant 0x430c0000 ?
+  fp.div n quality constant
+  t = min(n.bits, 0x3f333333)
+  fp.from_bits transient t ?
+  fp.from_bits constant 0x43f00000 ?
+  fp.div n constant quality
+  t = max(0x3e800000, min(0x40800000, n.bits))
+  fp.from_bits bias t ?
+  fp.from_bits constant 0x42c80000 ?
+  fp.div n constant quality
+  fp.from_bits constant 0x3ff95810 ?
+  fp.mul replace constant n
+  state = seed
+  previous, gain, w = 0xfffffffffffffc18, 0xffffffffffffffff, 0
+  while w < windows
+    group = groups[w]
+    g = start = 0
+    while g < bands
+      index = w * 16 + g
+      size = widths[g]
+      n = count_float(start)?
+      fp.mul frequency n step
+      if frequency.bits < 0x457a0000 || start >= last_bin
+        if mark
+          eligible[index] = 0
+        else
+          if !zero[index]
+            unused, gain = get_band(job, index)?
+        goto next_band
+      eb, tb, sb, low, high = group_statistics(job, index, group)?
+      fp.from_bits total eb ?
+      fp.from_bits threshold tb ?
+      fp.from_bits spread sb ?
+      fp.from_bits lo low ?
+      fp.from_bits hi high ?
+      fp.mul barrier transient hi
+      uneven = ordered_lt(lo, barrier)?
+      low_spread = ordered_lt(spread, limit)?
+      fp.from_bits constant 0x3f6147ae ?
+      fp.mul boost constant frequency
+      fp.from_bits constant 0x457a0000 ?
+      fp.div boost boost constant
+      t = max(0x3f800000, boost.bits)
+      fp.from_bits boost t ?
+      if mark
+        fp.from_bits constant 0x3fc00000 ?
+        fp.div f constant boost
+        fp.sqrt f f
+        fp.mul barrier threshold f
+        too_quiet = ordered_lt(total, barrier)?
+        eligible[index] = 1
+        if too_quiet || low_spread || uneven
+          eligible[index] = 0
+        set_energy job index eb ?
+        goto next_band
+      book, current_gain = get_band(job, index)?
+      if !zero[index]
+        removable = can_remove(job, gain, index)?
+        if !removable
+          goto reject
+      if low_spread || uneven
+        goto reject
+      if zero[index] || !book
+        fp.from_bits constant 0x3f800000 ?
+        fp.div f constant boost
+        fp.sqrt f f
+        fp.mul barrier threshold f
+        if ordered_lt(total, barrier)?
+          goto reject
+      else
+        fp.mul barrier threshold replace
+        fp.mul barrier barrier boost
+        if ordered_lt(barrier, total)?
+          goto reject
+      fp.mul f spread spread
+      t = min(f.bits, 0x3f800000)
+      fp.from_bits f t ?
+      fp.mul target total f
+      noise_gain = rounded_log(target.bits)?
+      clamp_key = noise_gain ^ 0x8000000000000000
+      if clamp_key < 0x7fffffffffffff9c
+        noise_gain = 0xffffffffffffff9c
+      if clamp_key > 0x800000000000009b
+        noise_gain = 155
+      if previous != 0xfffffffffffffc18 && (noise_gain - previous + 60) > 120
+        goto preserve
+      t = amplitude(noise_gain)?
+      fp.from_bits amp t ?
+      fp.from_bits constant 0x461c4000 ?
+      fp.div f constant frequency
+      t = max(0x3f000000, min(0x40200000, f.bits))
+      fp.from_bits f t ?
+      fp.mul distortion f bias
+      pos = w * 128 + start
+      state, measured, direct, alternate = assess_group(job, index, pos, group, size, big, state, noise, quality, amp, distortion)?
+      fp.from_bits energy measured ?
+      fp.div ratio target energy
+      fp.mul energy ratio target
+      set_energy job index energy.bits ?
+      overhead = 0x41100000
+      if g
+        prev_book, unused = get_band(job, index - 1)?
+        if prev_book == 13
+          overhead = 0x40a00000
+      fp.from_bits d1 direct ?
+      fp.from_bits d2 alternate ?
+      fp.from_bits f overhead ?
+      fp.add d2 d2 f
+      better = ordered_lt(d2, d1)?
+      if zero[index] || !book || (ratio.bits > 0x3f59999a && ratio.bits < 0x3fa00000 && better)
+        use_noise job index ?
+        zero[index] = 0
+        previous = noise_gain
+        goto next_band
+      goto preserve
+      reject:
+      set_energy job index eb ?
+      preserve:
+      if !zero[index]
+        gain = current_gain
+      next_band:
+      start += size
+      g += 1
+    w += group
+  return state
