@@ -1,6 +1,7 @@
 """Build one FFmpeg with all checked media callbacks, and a matching stock control."""
 
 import argparse
+from collections.abc import Mapping
 import json
 import os
 from pathlib import Path
@@ -233,7 +234,7 @@ def libraries(out, compiler, cc, jobs=1):
     return link
 
 
-def symbols(target, mode, *, callers=None, patches=None):
+def symbols(target, mode, *, callers=None, patches=None, packages=None):
     found = {}
     added_units = set()
     if mode == "stock":
@@ -253,7 +254,7 @@ def symbols(target, mode, *, callers=None, patches=None):
     for unit, flags in MPEG_CALLER_CONDITIONS.items():
         conditions.setdefault(unit, []).append(flags)
     configured = {"libavcodec/adpcm": [("!CONFIG_LIBVIVE_ADPCM_FAMILY", "decode_ima_wav_plane")]}
-    for package in PACKAGES:
+    for package in (PACKAGES if packages is None else packages):
         configured.setdefault(package.caller, []).extend(package.configured_roots)
         for unit, flags in package.caller_conditions:
             conditions.setdefault(unit, []).append(flags)
@@ -261,8 +262,9 @@ def symbols(target, mode, *, callers=None, patches=None):
             configured.setdefault(unit, []).extend((flags, root) for root in roots)
     for unit, roots in (*SWR_CONFIGURED_ROOTS.items(), *MPEG_CONFIGURED_ROOTS.items()):
         configured.setdefault(unit, []).extend(roots)
-    for unit in CALLERS if callers is None else callers:
-        expected = CALLERS[unit]
+    expected_by_unit = callers if isinstance(callers, Mapping) else CALLERS
+    for unit in expected_by_unit if callers is None else callers:
+        expected = expected_by_unit[unit]
         if unit in added_units:
             continue
         if unit in conditions and not any(map(enabled_flag, conditions[unit])):
