@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Snow EPZS setup and intra cost, adapted from FFmpeg by Michael Niedermayer.
+import ../snow_motion/tree.vive
+places: word
+arithmetic wrapping
+
+extern c read_motion job at -> motion = vses_node
+extern c parameters job -> lambda lambda2 cmp subcmp mbcmp = vses_parameters
+extern c strides job -> pitch chroma ref_pitch ref_chroma hs vs = vses_strides
+extern c set_limits job xmin xmax ymin ymax penalty sub_penalty mb_penalty = vses_limits
+extern c predictors job left top right median center = vses_predictors
+extern c previous job current right bottom = vses_previous
+extern c reference_plane job ref plane src_offset ref_offset = vses_reference
+extern c epzs job scale level width -> x y score = vses_epzs
+extern c subpixel job x y score level width -> mx my = vses_subpel
+extern c mb_score job x y level width -> score = vses_score
+extern c store_ref job ref at x y score = vses_store
+extern c sample_plane job p at pitch width height squares -> sum norm = vses_samples
+
+fn snow_search_penalty lambda lambda2 cmp -> value
+  kind = cmp & 255
+  n,shift = lambda,7
+  if kind == 3
+    n,shift = 3*lambda,8
+  else if kind == 11
+    n = 4*lambda
+  else if kind == 12 || kind == 2 || kind == 14
+    n = 2*lambda
+  else if kind == 1 || kind == 4 || kind == 6 || kind == 10
+    n = lambda2
+  else if kind == 5
+    return 1
+  sar value n shift 32
+
+private fn signed_min a b -> result
+  sign = 0x8000000000000000
+  return min(a ^ sign,b ^ sign) ^ sign
+
+private fn signed_max a b -> result
+  sign = 0x8000000000000000
+  return max(a ^ sign,b ^ sign) ^ sign
+
+private fn median a b c -> result
+  return signed_max(signed_min(a,b)?,signed_min(signed_max(a,b)?,c)?)?
+
+private fn pack_mv x y -> result
+  return (x & 65535) | ((y & 65535) << 16)
+
+private fn setup job x y level cols rows depth shift limit bw -> slot weight
+  at,side,left,top,corner,right = snow_tree_location(x,y,level,cols,depth)?
+  missing = 0xffffffffffffffff
+  neighbor_x = if (x+1)*side < cols then at+1 else missing
+  neighbor_y = if (y+1)*side < rows then at+cols else missing
+  previous(job,read_motion(job,at)?,read_motion(job,neighbor_x)?,read_motion(job,neighbor_y)?)?
+  range = limit >> shift
+  step = 16 >> depth
+  xmin = signed_max(0-x*bw-13,0-range)?
+  ymin = signed_max(0-y*bw-13,0-range)?
+  xmax = signed_min(cols*step-(x+1)*bw+13,range)?
+  ymax = signed_min(rows*step-(y+1)*bw+13,range)?
+  lambda,lambda2,cmp,subcmp,mbcmp = parameters(job)?
+  penalty = snow_search_penalty(lambda,lambda2,cmp)?
+  sub_penalty = snow_search_penalty(lambda,lambda2,subcmp)?
+  mb_penalty = snow_search_penalty(lambda,lambda2,mbcmp)?
+  set_limits(job,xmin,xmax,ymin,ymax,penalty,sub_penalty,mb_penalty)?
+  lx,ly = snow_tree_axes(read_motion(job,left)?)?
+  tx,ty = snow_tree_axes(read_motion(job,top)?)?
+  rx,ry = snow_tree_axes(read_motion(job,right)?)?
+  xmax <<= shift
+  ymax <<= shift
+  lx,ly = signed_min(lx,xmax)?,signed_min(ly,ymax)?
+  tx,ty = signed_min(tx,xmax)?,signed_min(ty,ymax)?
+  rx,ry = signed_min(signed_max(rx,xmin << shift)?,xmax)?,signed_min(ry,ymax)?
+  l = pack_mv(lx,ly)?
+  m = pack_mv(median(lx,tx,rx)?,median(ly,ty,ry)?)?
+  predicted = if y then m else l
+  predictors(job,l,pack_mv(tx,ty)?,pack_mv(rx,ry)?,m,predicted)?
+  return at,penalty
+
+fn snow_search_motion job level x y cols rows depth qpel limit refs -> mx my best_ref score
+  shift,bw = 1+qpel,16 >> level
+  index,factor = setup(job,x,y,level,cols,rows,depth,shift,limit,bw)?
+  pitch,chroma,ref_pitch,ref_chroma,hs,vs = strides(job)?
+  px,py = x*bw,y*bw
+  luma = px+py*pitch
+  chroma_offset = (px >> hs) + ((py*chroma) >> vs)
+  ref_luma,ref_uv = px+py*ref_pitch,(px+py*ref_chroma) >> hs
+  vx,vy,best,cost = 0,0,0,0x7fffffff
+  for ref in 0..refs
+    reference_plane(job,ref,0,luma,ref_luma)?
+    reference_plane(job,ref,1,chroma_offset,ref_uv)?
+    reference_plane(job,ref,2,chroma_offset,ref_uv)?
+    ix,iy,rd = epzs(job,65536 >> shift,level,bw)?
+    cx,cy = subpixel(job,ix,iy,rd,level,bw)?
+    raw = mb_score(job,cx,cy,level,bw)? + 2*snow_tree_log(ref)?*factor
+    sext candidate raw 32
+    store_ref(job,ref,index,cx,cy,candidate)?
+    if (candidate ^ 0x8000000000000000) < (cost ^ 0x8000000000000000)
+      vx,vy,best,cost = cx,cy,ref,candidate
+  return vx,vy,best,cost
+
+fn snow_search_samples data:bytes pitch width height squares -> sum norm
+  total,power = 0,0
+  for y in 0..height
+    for x in 0..width
+      v = data[y*pitch+x]
+      total += v
+      if squares
+        power += v*v
+  return total,power
+
+fn snow_search_intra job level x y planes -> luma blue red cost
+  pitch,chroma,ref_pitch,ref_chroma,hs,vs = strides(job)?
+  bw = 16 >> level
+  px,py = x*bw,y*bw
+  area = bw*bw
+  sum,norm = sample_plane(job,0,px+py*pitch,pitch,bw,bw,1)?
+  l = (sum+(area >> 1))/area
+  score = norm-2*l*sum+l*l*area
+  cb,cr = 0,0
+  if planes > 2
+    cw,ch = bw >> hs,bw >> vs
+    samples = cw*ch
+    off = (px >> hs) + ((py*chroma) >> vs)
+    us,_ = sample_plane(job,1,off,chroma,cw,ch,0)?
+    vsum,_ = sample_plane(job,2,off,chroma,cw,ch,0)?
+    cb,cr = (us+(samples >> 1))/samples,(vsum+(samples >> 1))/samples
+  return l,cb,cr,score

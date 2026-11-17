@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Snow's zero-context run code and impulse-based subband weighting.
+places: word
+arithmetic wrapping
+
+extern c symbol ctx band state value logarithm = vsec_symbol
+extern c bit ctx band state value = vsec_bit
+extern c capacity ctx -> space = vsec_space
+extern c full ctx -> status = vsec_full
+extern c band_shape ctx plane level orientation -> first width height pitch = vsec_shape
+extern c noescape inverse ctx, data:mutbytes, width height = vsec_inverse
+extern c store_log plane level orientation value = vsec_weight
+private ambient energy_to_double f64.from_i64
+private ambient weight_value f64.native_expr bits(0x4040000000000000)*log2(bits(0x4115800000000000)/sqrt(x0))+bits(0x3fe0000000000000)
+private ambient as_integer f64.trunc_i32
+
+private fn coefficient source:bytes x y pitch big -> value
+  raw = source.u16(big)[2*(y*pitch+x)]
+  sext value raw 16
+
+private fn magnitude value -> abs
+  mask = 0-(value>>63)
+  return (value^mask)-mask
+
+private fn neighbors src:bytes parent:bytes x y w pitch pw ph big -> weight left_sign above_sign
+  left,top,diagonal,right,upper = 0,0,0,0,0
+  if x
+    left = coefficient(src,x-1,y,pitch,big)?
+  if y
+    top = coefficient(src,x,y-1,pitch,big)?
+    if x
+      diagonal = coefficient(src,x-1,y-1,pitch,big)?
+    if x+1 < w
+      right = coefficient(src,x+1,y-1,pitch,big)?
+  px,py = x>>1,y>>1
+  if px < pw && py < ph
+    upper = coefficient(parent,px,py,2*pitch,big)?
+  l,t = magnitude(left)?,magnitude(top)?
+  a,b,c = magnitude(diagonal)?,magnitude(right)?,magnitude(upper)?
+  return 3*l+2*t+a+b+c,2*l+(left>>63),2*t+(top>>63)
+
+fn snow_encode_subband src:bytes parent:bytes signs:bytes edit runs:mutbytes ctx band w h stride pw ph big -> status
+  zeros,count = 0,0
+  for y in 0..h
+    for x in 0..w
+      near,_,_ = neighbors(src,parent,x,y,w,stride,pw,ph,big)?
+      if near == 0
+        value = coefficient(src,x,y,stride,big)?
+        if value
+          runs.u32(big)[4*count] = zeros
+          count += 1
+          zeros = 0
+        else
+          zeros += 1
+  runs.u32(big)[4*count] = zeros
+  next = 1
+  zeros = runs.u32(big)[0]
+  symbol(ctx,band,30,count,0)?
+  if count
+    symbol(ctx,band,1,zeros,3)?
+  for y in 0..h
+    free = capacity(ctx)?
+    if free >> 63 || free < 40*w return full(ctx)?
+    for x in 0..w
+      value = coefficient(src,x,y,stride,big)?
+      near,l,t = neighbors(src,parent,x,y,w,stride,pw,ph,big)?
+      any = max(1,near)
+      clz leading any
+      context = 63-leading
+      if near
+        bit(ctx,band,context,value != 0)?
+      else if zeros == 0
+        zeros = runs.u32(big)[4*next]
+        next += 1
+        if next <= count
+          symbol(ctx,band,1,zeros,3)?
+      else
+        zeros -= 1
+      if value
+        v = magnitude(value)?
+        symbol(ctx,band,context+2,v-1,context-4)?
+        a,b = signs[l&255],signs[t&255]
+        sext lu a 8
+        sext tu b 8
+        bit(ctx,band,20+lu+3*tu,value>>63)?
+  return 0
+
+private fn visual_log energy -> q
+  let e weight:f64
+  invoke energy_to_double energy e ?
+  invoke weight_value e weight ?
+  invoke as_integer weight q ?
+
+fn snow_visual_weights edit plane_data:mutbytes ctx plane width height levels big
+  samples = width*height
+  for level in 0..levels
+    start = level != 0
+    energy,second = 0,0
+    for orientation in start..4
+      for i in 0..samples
+        plane_data.u16(big)[2*i] = 0
+      offset,bw,bh,pitch = band_shape(ctx,plane,level,orientation)?
+      center = offset+(bw>>1)+(bh>>1)*pitch
+      plane_data.u16(big)[2*center] = 4096
+      inverse(ctx,plane_data,width,height)?
+      for i in 0..samples
+        raw = plane_data.u16(big)[2*i]
+        sext d raw 16
+        d *= 16
+        energy += d*d
+      if orientation == 2
+        energy >>= 1
+      q = visual_log(energy)?
+      store_log(plane,level,orientation,q)?
+      if orientation == 2
+        second = q
+      if orientation != 1
+        energy = 0
+    store_log(plane,level,1,second)?
