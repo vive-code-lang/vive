@@ -1,0 +1,248 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay_renderer.c.
+import ../../../../../core/std/ambient_f32.vive
+import ../../../../../core/std/ambient_f64.vive
+places: word
+arithmetic wrapping
+
+extern c input_frame job -> hardware format vulkan cuda width height = ffplay_vk_input_frame
+extern c source_sw job -> format = ffplay_vk_source_sw
+extern c cached job -> width height format = ffplay_vk_cached
+extern c discard_cache job = ffplay_vk_discard_cache
+extern c have_constraints job = ffplay_vk_have_constraints
+extern c constraints job = ffplay_vk_constraints
+extern c limits job -> minw minh maxw maxh = ffplay_vk_limits
+extern c formats job transfer = ffplay_vk_formats
+extern c format_at job transfer index -> format = ffplay_vk_format_at
+extern c new_pool job -> ref = ffplay_vk_new_pool
+extern c specify_pool job ref sw width height = ffplay_vk_specify_pool
+extern c single_plane ref = ffplay_vk_single_plane
+extern c init_pool ref -> status = ffplay_vk_init_pool
+extern c pool_error job status = ffplay_vk_pool_error
+extern c drop_pool ref = ffplay_vk_drop_pool
+extern c publish_pool job ref = ffplay_vk_publish_pool
+extern c query_transfers job = ffplay_vk_query_transfers
+extern c have_pool job = ffplay_vk_have_pool
+extern c reset_output job = ffplay_vk_reset_output
+extern c attach_pool job = ffplay_vk_attach_pool
+extern c map_input job -> status = ffplay_vk_map_input
+extern c map_error status = ffplay_vk_map_error
+extern c request_buffer job = ffplay_vk_request_buffer
+extern c transfer_input job -> status = ffplay_vk_transfer_input
+extern c transfer_error status = ffplay_vk_transfer_error
+extern c properties job -> status = ffplay_vk_properties
+extern c release_input job = ffplay_vk_release_input
+extern c move_output job = ffplay_vk_move_output
+
+namespace play_vk
+
+private fn dimension value minimum maximum -> fits
+  v = value ^ 0x8000000000000000
+  if minimum != 0 && v < (minimum ^ 0x8000000000000000) return 0
+  if maximum != 0 && v > (maximum ^ 0x8000000000000000) return 0
+  return 1
+
+private fn listed job transfer format -> yes
+  i = 0
+  again:
+  candidate = format_at(job, transfer, i)?
+  if candidate == 0xffffffffffffffff return 0
+  if candidate == format return 1
+  i += 1
+  goto again
+
+# A pool and its transfer-format list describe the same source geometry.
+# Publish only initialized pools. Out-of-range geometry and unsupported
+# formats can still use the software mapping path.
+private fn prepare job format cuda width height nomem -> result
+  sw = source_sw(job)?
+  cached job w h old else constraints
+  if width == w && height == h && sw == old return 0
+  discard_cache(job)?
+  constraints:
+  have_constraints job -> inspect, allocate
+  allocate:
+  constraints job else exhausted
+  inspect:
+  minw, minh, maxw, maxh = limits(job)?
+  ok = dimension(width, minw, maxw)?
+  if ok == 0 return 0
+  ok = dimension(height, minh, maxh)?
+  if ok == 0 return 0
+  formats job 0 else make
+  ok = listed(job, 0, sw)?
+  if ok == 0 return 0
+  make:
+  ref = new_pool(job)?
+  if ref == 0 return nomem
+  specify_pool(job, ref, sw, width, height)?
+  if format == cuda
+    single_plane(ref)?
+  rc = init_pool(ref)?
+  if rc >> 63
+    pool_error(job, rc)?
+    drop_pool(ref)?
+    return rc
+  publish_pool(job, ref)?
+  query_transfers(job)?
+  return 0
+  exhausted:
+  return nomem
+
+private fn consume job -> code
+  rc = properties(job)?
+  if rc >> 63 return rc
+  release_input(job)?
+  move_output(job)?
+  return 0
+
+private fn map job hardware noimpl -> code
+  if hardware != 0
+    have_pool job else unsupported
+  reset_output(job)?
+  if hardware != 0
+    attach_pool(job)?
+  rc = map_input(job)?
+  if rc == 0
+    code = consume(job)?
+    return
+  if rc != noimpl
+    map_error(rc)?
+  return rc
+  unsupported:
+  return noimpl
+
+private fn transfer job hardware format noimpl -> code
+  if hardware != 0
+    have_pool job else unsupported
+    formats job 1 else unsupported
+    ok = listed(job, 1, format)?
+    if ok == 0 return noimpl
+  reset_output(job)?
+  if hardware != 0
+    request_buffer(job)?
+  rc = transfer_input(job)?
+  if rc == 0
+    code = consume(job)?
+    return
+  if rc != noimpl
+    transfer_error(rc)?
+  return rc
+  unsupported:
+  return noimpl
+
+fn convert job nomem noimpl -> result
+  hardware, format, vulkan, cuda, width, height = input_frame(job)?
+  if hardware == 0 || format == vulkan return 0
+  rc = prepare(job, format, cuda, width, height, nomem)?
+  if rc >> 63 return rc
+  # Only ENOSYS permits the next kind of transfer. A different errno must
+  # reach the caller even when a later CPU readback could succeed.
+  static for mode in [1, 0]
+    rc = map(job, mode, noimpl)?
+    if rc != noimpl return rc
+    rc = transfer(job, mode, format, noimpl)?
+    if rc != noimpl return rc
+  return rc
+
+extern c map_picture job = ffplay_vk_map_picture
+extern c failed_map_picture() = ffplay_vk_failed_map_picture
+extern c hint job = ffplay_vk_hint
+extern c start_swap job = ffplay_vk_start_swap
+extern c failed_swap() = ffplay_vk_failed_swap
+extern c target job = ffplay_vk_target
+extern c geometry job -> x y width height background size = ffplay_vk_geometry
+extern c crop job x0 y0 x1 y1 = ffplay_vk_crop
+extern c tiles job side = ffplay_vk_tiles
+extern c color job -> rgba = ffplay_vk_color
+extern c set_color job r g b a = ffplay_vk_set_color
+extern c no_alpha job = ffplay_vk_no_alpha
+extern c render job = ffplay_vk_render
+extern c failed_render() = ffplay_vk_failed_render
+extern c submit job = ffplay_vk_submit
+extern c failed_submit() = ffplay_vk_failed_submit
+extern c swap_buffers job = ffplay_vk_swap_buffers
+extern c unmap_picture job = ffplay_vk_unmap_picture
+extern c resize_swap renderer width height = ffplay_vk_resize_swap
+
+private fn coordinate integer -> bits
+  let v:f32
+  v = ambient_f32_from_i32(integer)?
+  bits = v.bits
+
+private fn color_channel byte -> bits
+  let n scale unit:f64, channel:f32
+  n = ambient_f64_from_u32(byte)?
+  scale = ambient_f64_from_u32(255)?
+  unit = ambient_f64_div(n, scale)?
+  channel = ambient_f32_from_f64(unit)?
+  bits = channel.bits
+
+private fn background job
+  x, y, width, height, kind, side = geometry(job)?
+  x0 = coordinate(x)?
+  y0 = coordinate(y)?
+  x1 = coordinate(x + width)?
+  y1 = coordinate(y + height)?
+  crop(job, x0, y0, x1, y1)?
+  if kind == 0
+    tiles(job, side * 2)?
+    return
+  if kind == 1
+    rgba = color(job)?
+    red = color_channel(rgba & 255)?
+    green = color_channel((rgba >> 8) & 255)?
+    blue = color_channel((rgba >> 16) & 255)?
+    alpha = color_channel(255 - ((rgba >> 24) & 255))?
+    set_color(job, red, green, blue, alpha)?
+    return
+  if kind == 2
+    no_alpha(job)?
+
+private fn draw job external -> result
+  hint(job)?
+  start_swap job else start_error
+  target(job)?
+  background(job)?
+  render job else image_error
+  submit job else submit_error
+  swap_buffers(job)?
+  return 0
+  start_error:
+  failed_swap()?
+  return external
+  image_error:
+  failed_render()?
+  return external
+  submit_error:
+  failed_submit()?
+  return external
+
+resource MappedImage address:word
+
+private fn release_image take mapped:MappedImage
+  unpack mapped job
+  unmap_picture(job)?
+
+fn display job nomem noimpl external -> status
+  rc = convert(job, nomem, noimpl)?
+  if rc >> 63 return rc
+  map_picture job else refused
+  let mapped:MappedImage
+  address = job
+  pack mapped address
+  draw job external rendered else unmap_refused
+  release_image(move mapped)?
+  return rendered
+  unmap_refused:
+  release_image(move mapped)?
+  fail
+  refused:
+  failed_map_picture()?
+  return external
+
+fn resize renderer width height external -> result
+  resize_swap renderer width height else refused
+  return 0
+  refused:
+  return external
