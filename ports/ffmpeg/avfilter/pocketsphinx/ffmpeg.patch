@@ -1,0 +1,40 @@
+--- a/configure
++++ b/configure
+@@ -336,4 +336,5 @@
+   --enable-openssl         enable openssl, needed for https support
+                            if gnutls, libtls or mbedtls is not used [no]
++  --enable-libvive-pocketsphinx-asr use the checked ASR filter with PocketSphinx [no]
+   --enable-pocketsphinx    enable PocketSphinx, needed for asr filter [no]
+   --disable-sndio          disable sndio support [autodetect]
+@@ -2118,4 +2119,5 @@
+     opengl
+     openssl
++    libvive_pocketsphinx_asr
+     pocketsphinx
+     vapoursynth
+@@ -7497,4 +7499,6 @@
+                                check_lib openssl openssl/ssl.h DTLS_get_data_mtu -lssl -lcrypto -lws2_32 -lgdi32 ||
+                                die "ERROR: openssl (>= 1.1.1) not found"; }
++enabled libvive_pocketsphinx_asr && { require libvive_pocketsphinx_asr pocketsphinx_asr.h vive_asr_rate_bits -lvive_pocketsphinx_asr;
++                                      avfilter_extralibs="$avfilter_extralibs libvive_pocketsphinx_asr_extralibs"; }
+ enabled pocketsphinx      && require_pkg_config pocketsphinx pocketsphinx pocketsphinx/pocketsphinx.h ps_init
+ enabled rkmpp             && { require_pkg_config rkmpp "rockchip_mpp >= 1.3.8" "rockchip/rk_mpi.h rockchip/mpp_buffer.h" "mpp_create mpp_buffer_sync_begin_f" &&
+--- a/libavfilter/af_asr.c
++++ b/libavfilter/af_asr.c
+@@ -62,4 +62,9 @@
+ AVFILTER_DEFINE_CLASS(asr);
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_POCKETSPHINX_ASR
++#include "libavutil/avassert.h"
++#include "pocketsphinx_adapter.h"
++#else
+ static int filter_frame(AVFilterLink *inlink, AVFrame *in)
+ {
+@@ -165,4 +170,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad asr_inputs[] = {
+     {
