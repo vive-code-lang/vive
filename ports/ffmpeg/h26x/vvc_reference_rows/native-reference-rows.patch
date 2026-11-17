@@ -9,10 +9,13 @@
  /**
 --- a/libavcodec/vvc/inter.c
 +++ b/libavcodec/vvc/inter.c
-@@ -403,2 +403,30 @@
- }
+@@ -27,2 +27,33 @@
+ #include "refs.h"
 +
 +#if !defined(CONFIG_LIBVIVE_VVC_REFERENCE_ROWS) || !CONFIG_LIBVIVE_VVC_REFERENCE_ROWS
++static void scaled_ref_pos_and_step(const VVCLocalContext *lc, const VVCRefPic *refp, const Mv *mv, const int x_off, const int y_off, const int c_idx,
++    int *x, int *y, int *dx, int *dy);
++
 +int ff_vvc_rpr_wait_row(const VVCLocalContext *lc, const VVCRefPic *entry, const Mv *mv,
 +                        int y0, int height, int dmvr)
 +{
