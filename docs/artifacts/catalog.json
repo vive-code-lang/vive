@@ -3319,5 +3319,14 @@
       "bytes": 2180,
       "source_revision": "9789c2d0edae185538fdbc4f323ad06bf5c378f8"
     }
+  ],
+  "logical-surface-adjacent-values-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-adjacent-values-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 56211,
+      "source_revision": "20fdfd8344d0c85d317b17a77584e988a0aeba21"
+    }
   ]
 }

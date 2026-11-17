@@ -735,3 +735,43 @@
 /resource-settlement/native-caller.txt
 /resource-settlement/roots.txt
 # end
+
+# evidence-2026-11-05/logical-surface-adjacent-values-20261117.tar.gz
+/adjacent-values/changed-modules.txt
+/adjacent-values/checked-differences.txt
+/adjacent-values/comparison.lean
+/adjacent-values/count.txt
+/adjacent-values/m5-check.json
+/adjacent-values/m5.json
+/adjacent-values/metadata/before.vive
+/adjacent-values/metadata/bulk-prefix-m5.json
+/adjacent-values/metadata/bulk-prefix-xeon.json
+/adjacent-values/metadata/bulk-prefix.vive
+/adjacent-values/metadata/check.c
+/adjacent-values/metadata/dispatched.vive
+/adjacent-values/metadata/expected.h
+/adjacent-values/metadata/library-copy.vive
+/adjacent-values/metadata/m5.json
+/adjacent-values/metadata/packed-m5.json
+/adjacent-values/metadata/packed-xeon.json
+/adjacent-values/metadata/split-window-m5.json
+/adjacent-values/metadata/split-window-xeon.json
+/adjacent-values/metadata/split-window.vive
+/adjacent-values/metadata/xeon.json
+/adjacent-values/recompiled-kernels.json
+/adjacent-values/roots.txt
+/adjacent-values/signed-division/bench.py
+/adjacent-values/signed-division/check.c
+/adjacent-values/signed-division/controls.c
+/adjacent-values/signed-division/controls.py
+/adjacent-values/signed-division/final-m5.json
+/adjacent-values/signed-division/final-xeon.json
+/adjacent-values/signed-division/m5.json
+/adjacent-values/signed-division/proto-rational-m5.json
+/adjacent-values/signed-division/proto-rational-xeon.json
+/adjacent-values/signed-division/prototype-m5.json
+/adjacent-values/signed-division/prototype-xeon.json
+/adjacent-values/signed-division/xeon.json
+/adjacent-values/xeon-check.json
+/adjacent-values/xeon.json
+# end
