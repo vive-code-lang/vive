@@ -302,13 +302,10 @@ private fn jpeg_decode_method(edit src, edit dst, method) -> written consumed
 # The public command selects the pinned integer transform. The equation export
 # permits the same entropy/scan path to be checked against the mathematical IDCT.
 signature decode_signature(edit src, edit dst) -> written consumed
-fn mjpeg_decode: decode_signature
-  method = 0
-  written, consumed = jpeg_decode_method(edit src, edit dst, method)?
-
-fn mjpeg_decode_equation: decode_signature
-  method = 1
-  written, consumed = jpeg_decode_method(edit src, edit dst, method)?
+static for (operation, value) in [(mjpeg_decode, 0), (mjpeg_decode_equation, 1)]
+  fn operation: decode_signature
+    method = value
+    written, consumed = jpeg_decode_method(edit src, edit dst, method)?
 
 # Compare the portable simple-IDCT separately from a platform's auto selection.
 fn mjpeg_decode_scalar: decode_signature

@@ -175,23 +175,15 @@ fn enc_drain(edit encoder:DrainingMpeg4, take empty) -> packet ! empty, why:word
   pack(empty, p)
   fail
 
-fn enc_release_sent(take held:SentFrame) -> empty:FrameShell ! empty
-  let h
-  unpack(held, h)
-  if try invoke raw_frame_unref(h)
+static for (operation, Kind) in [(enc_release_sent, SentFrame), (enc_drop_frame, EncodeFrame)]
+  fn operation(take held:Kind) -> empty:FrameShell ! empty
+    let h
+    unpack(held, h)
+    if try invoke raw_frame_unref(h)
+      pack(empty, h)
+      return
     pack(empty, h)
-    return
-  pack(empty, h)
-  fail
-
-fn enc_drop_frame(take held:EncodeFrame) -> empty:FrameShell ! empty
-  let h
-  unpack(held, h)
-  if try invoke raw_frame_unref(h)
-    pack(empty, h)
-    return
-  pack(empty, h)
-  fail
+    fail
 
 fn enc_drop_packet(take held:EncodedPacket) -> empty ! empty
   let h
@@ -237,20 +229,11 @@ static for (kind, typeName) in [(input, Y4MInput), (encoder, Mpeg4Encoder)]
     unpack(owned, h)
     invoke raw_{kind}_close(h) ?
 
-fn enc_close_draining(take owned:DrainingMpeg4)
-  let h
-  unpack(owned, h)
-  invoke raw_encoder_close(h) ?
-
-fn enc_abort_setup(take owned:EncodeSetup)
-  let h
-  unpack(owned, h)
-  invoke raw_output_close(h) ?
-
-fn enc_close_output(take owned:EncodeEnded)
-  let h
-  unpack(owned, h)
-  invoke raw_output_close(h) ?
+static for (operation, Kind, worker) in [(enc_close_draining, DrainingMpeg4, raw_encoder_close), (enc_abort_setup, EncodeSetup, raw_output_close), (enc_close_output, EncodeEnded, raw_output_close)]
+  fn operation(take owned:Kind)
+    let h
+    unpack(owned, h)
+    invoke worker(h) ?
 
 # Decoder and encoder work on one AVFrame shell. A picture is prepared once
 # before send so retries preserve its planes, time base and display timestamp.

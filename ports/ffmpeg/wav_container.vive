@@ -183,17 +183,12 @@ static for (kind, value) in [(demux, 1), (ffmpeg, 0)]
     pipe = 0
     tag, ch, rate, align, mask, offset, size, big = wav_scan_info(edit src, strict, pipe, audio)?
 
-fn wav_ffmpeg_pipe_info: wav_signature
-  strict = 0
-  audio = 0
-  pipe = 1
-  tag, ch, rate, align, mask, offset, size, big = wav_scan_info(edit src, strict, pipe, audio)?
-
-fn wav_ffmpeg_audio_info: wav_signature
-  strict = 0
-  audio = 1
-  pipe = 0
-  tag, ch, rate, align, mask, offset, size, big = wav_scan_info(edit src, strict, pipe, audio)?
+static for (operation, value, flag) in [(wav_ffmpeg_pipe_info, 0, 1), (wav_ffmpeg_audio_info, 1, 0)]
+  fn operation: wav_signature
+    strict = 0
+    audio = value
+    pipe = flag
+    tag, ch, rate, align, mask, offset, size, big = wav_scan_info(edit src, strict, pipe, audio)?
 
 private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate align mask offset size big
   let kind left id raw calculated_pad checked_count, used:owner
