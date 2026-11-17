@@ -7,7 +7,6 @@ import json
 import os
 from pathlib import Path
 import re
-import shlex
 import struct
 import subprocess
 import sys
@@ -16,6 +15,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[3]))
 from ports.ffmpeg.mpaudio.check import HERE, OUT, corpus, link_flags
 from ports.ffmpeg.mpaudio.reference import MINIMP3, MINIMP3_REV
 from ports.ffmpeg.mpaudio.registered_quantized import replace
+from ports.ffmpeg.mpaudio.spectral_registered_check import compile_command
 from ports.ffmpeg.upstream.build import PIN
 
 PROFILES = {"auto": (False,False), "scalar": (True,False), "auto-nofma": (False,True), "scalar-nofma":(True,True)}
@@ -44,10 +44,8 @@ def decoder(build, work, no_contract, observe, observer=instrument):
     name="mpegaudiodec_float"
     c,obj=work/(name+".c"),work/(name+".o")
     c.write_text(replace((src/(name+".c")).read_text(),'"mpegaudiodec_template.c"',f'"{template}"'))
-    original="src/libavcodec/"+name+".c"
     target="libavcodec/"+name+".o"
-    dry=subprocess.check_output(["make","-sn","-W",original,"V=1",target],cwd=build,text=True)
-    cmd=shlex.split(next(line for line in dry.splitlines() if line.endswith(original)))
+    cmd,original=compile_command(build, "libavcodec/"+name+".c")
     cmd=[str(obj) if x==target else str(c) if x==original else str(obj.with_suffix(".d")) if x.endswith(name+".d") else x for x in cmd]
     assert cmd[cmd.index("-o")+1]==str(obj)
     flags=["-ffp-contract=off"] if no_contract else []

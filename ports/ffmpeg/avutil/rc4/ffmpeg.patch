@@ -1,0 +1,52 @@
+--- a/configure
++++ b/configure
+@@ -238,6 +238,7 @@
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-rc4 enable Surface RC4 in libavutil [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
+@@ -2050,6 +2051,7 @@
+     libfribidi
+     libharfbuzz
+     libglslang
++    libvive_rc4
+     libgme
+     libgsm
+     libiec61883
+@@ -7274,6 +7276,8 @@
+                             -lglslang -lMachineIndependent -lOSDependent -lHLSL -lOGLCompiler -lGenericCodeGen \
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_rc4   && { require libvive_rc4 vive_rc4.h vive_av_rc4_key -lvive_rc4;
++    avutil_extralibs="$avutil_extralibs libvive_rc4_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+ enabled libgsm            && { for gsm_hdr in "gsm.h" "gsm/gsm.h"; do
+--- a/libavutil/rc4.c
++++ b/libavutil/rc4.c
+@@ -21,6 +21,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "error.h"
+ #include "macros.h"
+ #include "mem.h"
+@@ -31,6 +32,9 @@
+     return av_mallocz(sizeof(struct AVRC4));
+ }
+ 
++#if CONFIG_LIBVIVE_RC4
++#include <rc4_adapter.h>
++#else
+ int av_rc4_init(AVRC4 *r, const uint8_t *key, int key_bits, int decrypt) {
+     int i, j;
+     uint8_t y;
+@@ -64,3 +68,4 @@
+     }
+     r->x = x; r->y = y;
+ }
++#endif

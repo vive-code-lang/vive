@@ -1,0 +1,8 @@
+[
+  {"function":"av_rc4_init","name":"rc4_key","views":{"r":"ctx","key":"key"}},
+  {"function":"av_rc4_init","name":"rc4_key_inside","views":{"r":"arena@ctxAt","key":"arena@keyAt"}},
+  {"function":"av_rc4_crypt","name":"rc4_xor","views":{"r":"ctx","dst":"dst","src":"src","iv":null}},
+  {"function":"av_rc4_crypt","name":"rc4_stream","views":{"r":"ctx","dst":"dst","src":null,"iv":null}},
+  {"function":"av_rc4_crypt","name":"rc4_xor_inside","views":{"r":"ctx","dst":"arena@dstAt","src":"arena@srcAt","iv":null}},
+  {"function":"av_rc4_crypt","name":"rc4_all_inside","views":{"r":"arena@ctxAt","dst":"arena@dstAt","src":"arena@srcAt","iv":null}}
+]

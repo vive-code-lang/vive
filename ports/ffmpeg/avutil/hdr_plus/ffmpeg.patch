@@ -1,0 +1,54 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-hdr-plus enable Surface HDR10+ T.35 codec [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_hdr_plus
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_hdr_plus && { require libvive_hdr_plus hdr_plus/vive_hdrplus.h "" -lvive_hdr_plus;
++    avutil_extralibs="$avutil_extralibs libvive_hdr_plus_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavutil/hdr_dynamic_metadata.c
++++ b/libavutil/hdr_dynamic_metadata.c
+@@ -20,4 +20,5 @@
+ 
+ #include "avassert.h"
++#include "config.h"
+ #include "hdr_dynamic_metadata.h"
+ #include "mem.h"
+@@ -26,4 +27,5 @@
+ #include "libavcodec/put_bits.h"
+ 
++#if !CONFIG_LIBVIVE_HDR_PLUS
+ static const int64_t luminance_den = 1;
+ static const int32_t peak_luminance_den = 15;
+@@ -34,4 +36,6 @@
+ static const int32_t saturation_weight_den = 8;
+ 
++#endif
++
+ AVDynamicHDRPlus *av_dynamic_hdr_plus_alloc(size_t *size)
+ {
+@@ -59,4 +63,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_HDR_PLUS
++#include <hdr_plus/hdr_plus_adapter.h>
++#else
+ int av_dynamic_hdr_plus_from_t35(AVDynamicHDRPlus *s, const uint8_t *data,
+                                  size_t size)
+@@ -396,2 +403,3 @@
+     return 0;
+ }
++#endif

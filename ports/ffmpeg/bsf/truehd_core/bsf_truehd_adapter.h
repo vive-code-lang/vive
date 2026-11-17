@@ -54,12 +54,11 @@ static int truehd_core_filter(AVBSFContext *ctx, AVPacket *p)
 {
     TrueHDCoreContext *s = ctx->priv_data;
     TrueHDCall op = { .ctx = ctx, .packet = p, .error = AVERROR_INVALIDDATA };
-    const uint32_t *crc = ff_vive_truehd_crc_table();
     int ret = ff_bsf_get_packet_ref(ctx, p);
     if (ret < 0)
         return ret;
-    if (vive_bsf_truehd_filter((uintptr_t)&op, p->data, p->size, (const uint8_t *)crc,
-                               256 * sizeof(*crc), op.prefix, sizeof(op.prefix), HAVE_BIGENDIAN, s->streams))
+    if (vive_bsf_truehd_filter((uintptr_t)&op, p->data, p->size, op.prefix, sizeof(op.prefix),
+                               ff_vive_truehd_crc_ready(), s->streams))
         return 0;
     av_packet_unref(p);
     return op.error;

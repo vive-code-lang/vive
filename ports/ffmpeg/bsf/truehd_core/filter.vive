@@ -10,28 +10,43 @@ extern c major_error job reason = ff_vive_truehd_major_error
 extern c writable_slice job offset size = ff_vive_truehd_writable
 extern c publish_header job used = ff_vive_truehd_publish
 
-# MLP's CRC is seeded with zero. Its table belongs to the FFmpeg process:
-# the shared MLP parser or decoder initializes it, including for BSF callers.
-fn bsf_truehd_checksum source table:bytes big -> value
-  end = source.len - 2
-  i = crc = 0
-  while i < end
-    entry = ((crc ^ source[i]) & 255) * 4
-    crc = table.u32(big)[entry] ^ (crc >> 8)
+# MLP uses a non-reflected 16-bit CRC with polynomial 0x002d. av_crc
+# returns its two bytes in wire order for the little-endian checksum word.
+private fn mlp_remainder(edit entry)
+  tabulate u16 256
+  entry <<= 8
+  i = 0
+  while i < 8
+    top = entry >> 15
+    entry = (entry << 1) & 65535
+    if top
+      entry ^= 0x2d
     i += 1
-  return (crc ^ source.u16le[end]) & 65535
+
+fn bsf_truehd_checksum source:bytes ready -> value
+  end = source.len - 2
+  crc = 0
+  if ready
+    i = 0
+    while i < end
+      entry = (crc >> 8) ^ source[i]
+      mlp_remainder(edit entry)?
+      crc = ((crc << 8) & 65535) ^ entry
+      i += 1
+  wire = (crc >> 8) | ((crc & 255) << 8)
+  return wire ^ source.u16le[end]
 
 fn bsf_truehd_copy source:bytes edit destination:mutbytes
   invoke byte_copy_into source destination ?
 
-private fn major job, packet table:bytes, big -> size streams
+private fn major job, packet:bytes, ready -> size streams
   guard packet.len >= 32 else short
   n = 28
   if (packet[29] & 1) != 0
     n += 2 + (packet[30] >> 4) * 2
   guard packet.len >= 4 + n else short
   final = n - 2
-  bsf_truehd_checksum packet[4,final] table big checksum?
+  bsf_truehd_checksum packet[4,final] ready checksum?
   guard checksum == packet.u16le[4 + final] else bad_crc
   count = packet[20] >> 4
   store_stream_count job count ?
@@ -45,7 +60,7 @@ private fn major job, packet table:bytes, big -> size streams
 
 # The first three substreams are the core. Reuse their contiguous directory
 # from the source packet, including each optional 16-bit field.
-fn bsf_truehd_filter job, packet table:bytes edit scratch:mutbytes, big cached
+fn bsf_truehd_filter job, packet:bytes edit scratch:mutbytes, ready cached
   n = packet.len
   guard n >= 4, n - 4 <= 268435391
   declared = (packet.u16be[0] & 0xfff) * 2
@@ -54,7 +69,7 @@ fn bsf_truehd_filter job, packet table:bytes edit scratch:mutbytes, big cached
   count = cached
   if n >= 8
     if packet.u32be[4] == 0xf8726fba
-      length, count = major(job, packet, table, big)?
+      length, count = major(job, packet, ready)?
   guard count <= 4
   at = begin = 4 + length
   kept = last = i = 0
@@ -79,7 +94,7 @@ fn bsf_truehd_filter job, packet table:bytes edit scratch:mutbytes, big cached
     scratch[20] = (packet[20] & 12) | (min(count, 3) << 4)
     scratch[21] = packet[21] & 127
     scratch[29] = packet[29] & 254
-    bsf_truehd_checksum scratch[4,26] table big checksum?
+    bsf_truehd_checksum scratch[4,26] ready checksum?
     scratch.u16le[30] = checksum
   directory = 4 + fixed
   invoke byte_copy_into packet[begin,kept] scratch[directory,kept] ?

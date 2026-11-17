@@ -1,10 +1,8 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include <vive_hevc_sei.h>
+#include <h26x_bit_context.h>
 
 typedef struct HSEIMessage {
-    const uint8_t *base;
-    GetBitContext bits;
-    GetByteContext bytes;
     HEVCSEI *sei;
     const HEVCParamSets *ps;
     void *logctx;
@@ -15,36 +13,6 @@ static HSEIMessage *hsei_message(uint64_t job)
     return (HSEIMessage *)(uintptr_t)job;
 }
 
-bool ff_vive_hsei_begin(uint64_t job, uint64_t at, uint64_t size)
-{
-    HSEIMessage *m = hsei_message(job);
-    bytestream2_init(&m->bytes, m->base + at, size);
-    return init_get_bits8(&m->bits, m->base + at, size) >= 0;
-}
-
-bool ff_vive_hsei_bits(uint64_t job, uint64_t width, uint64_t *value)
-{
-    *value = get_bits_long(&hsei_message(job)->bits, width);
-    return true;
-}
-
-bool ff_vive_hsei_wide(uint64_t job, uint64_t width, uint64_t *value)
-{
-    *value = get_bits64(&hsei_message(job)->bits, width);
-    return true;
-}
-
-#define HSEI_READER(name, reader) \
-bool ff_vive_hsei_##name(uint64_t job, uint64_t *value) \
-{ \
-    *value = (int64_t)reader(&hsei_message(job)->bits); \
-    return true; \
-}
-HSEI_READER(ue, get_ue_golomb)
-HSEI_READER(ue_long, get_ue_golomb_long)
-HSEI_READER(se, get_se_golomb)
-#undef HSEI_READER
-
 bool ff_vive_hsei_sps(uint64_t job, uint64_t *present, uint64_t *timing)
 {
     HSEIMessage *m = hsei_message(job);
@@ -54,19 +22,25 @@ bool ff_vive_hsei_sps(uint64_t job, uint64_t *present, uint64_t *timing)
     return true;
 }
 
-bool ff_vive_hsei_hash(uint64_t job, uint64_t offset, uint64_t size)
+bool ff_vive_hsei_hash(const uint8_t *data, size_t size, uint64_t job)
 {
     HSEIMessage *m = hsei_message(job);
     m->sei->picture_hash.is_md5 = 1;
-    memcpy(m->sei->picture_hash.md5, m->base + offset, size);
+    memcpy(m->sei->picture_hash.md5, data, size);
     return true;
 }
 
-bool ff_vive_hsei_common(uint64_t job, uint64_t type, uint64_t *status)
+bool ff_vive_hsei_common(const uint8_t *data, size_t padded_size, uint64_t job,
+                         uint64_t type, uint64_t size, uint64_t *status)
 {
     HSEIMessage *m = hsei_message(job);
+    GetBitContext bits;
+    GetByteContext bytes;
+    bytestream2_init(&bytes, data, size);
+    if (init_get_bits8(&bits, data, size) < 0)
+        return false;
     *status = (int64_t)ff_h2645_sei_message_decode(&m->sei->common, type,
-                          AV_CODEC_ID_HEVC, &m->bits, &m->bytes, m->logctx);
+                          AV_CODEC_ID_HEVC, &bits, &bytes, m->logctx);
     return true;
 }
 
@@ -138,10 +112,14 @@ HSEI_SET(display_present, tdrdi.present)
 int ff_hevc_decode_nal_sei(GetBitContext *gb, void *logctx, HEVCSEI *sei,
                            const HEVCParamSets *ps, enum HEVCNALUnitType type)
 {
-    HSEIMessage m = { .base = gb->buffer + get_bits_count(gb)/8, .logctx = logctx, .ps = ps, .sei = sei };
+    FFViveH26xBits input = ff_vive_h26x_bits(gb);
+    size_t offset = input.pos / 8;
+    HSEIMessage m = { .logctx = logctx, .ps = ps, .sei = sei };
     uint64_t status;
     av_assert1(get_bits_count(gb) % 8 == 0);
-    if (!vive_hevc_sei_decode(m.base, get_bits_left(gb)/8, (uintptr_t)&m, type, &status))
+    if (!vive_hevc_sei_decode(input.data + offset, input.bytes - offset, get_bits_left(gb) / 8,
+                              AV_INPUT_BUFFER_PADDING_SIZE, UNCHECKED_BITSTREAM_READER,
+                              (uintptr_t)&m, type, &status))
         return AVERROR_INVALIDDATA;
     return (int)status;
 }

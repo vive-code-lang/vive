@@ -1,0 +1,53 @@
+--- a/configure
++++ b/configure
+@@ -233,6 +233,7 @@
+   --enable-libdvdread      enable libdvdread, needed for DVD demuxing [no]
+   --enable-libfdk-aac      enable AAC de/encoding via libfdk-aac [no]
+   --enable-libflite        enable flite (voice synthesis) support via libflite [no]
++  --enable-libvive-fixed-dsp use Surface portable fixed-point audio DSP in libavutil [no]
+   --enable-libfontconfig   enable libfontconfig, useful for drawtext filter [no]
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+@@ -2045,6 +2046,7 @@
+     libdav1d
+     libdc1394
+     libflite
++    libvive_fixed_dsp
+     libfontconfig
+     libfreetype
+     libfribidi
+@@ -7260,6 +7262,8 @@
+ flite_extralibs="-lflite_cmu_time_awb -lflite_cmu_us_awb -lflite_cmu_us_kal -lflite_cmu_us_kal16 -lflite_cmu_us_rms -lflite_cmu_us_slt -lflite_usenglish -lflite_cmulex -lflite"
+ enabled libflite          && require libflite "flite/flite.h" flite_init $flite_extralibs
+ enabled fontconfig        && enable libfontconfig
++enabled libvive_fixed_dsp && { require libvive_fixed_dsp vive_fixed_dsp.h vive_av_fixed_dot -lvive_fixed_dsp;
++    avutil_extralibs="$avutil_extralibs libvive_fixed_dsp_extralibs"; }
+ enabled libfontconfig     && require_pkg_config libfontconfig fontconfig "fontconfig/fontconfig.h" FcInit
+ enabled libfreetype       && require_pkg_config libfreetype freetype2 "ft2build.h FT_FREETYPE_H" FT_Init_FreeType
+ enabled libfribidi        && require_pkg_config libfribidi fribidi fribidi.h fribidi_version_info
+--- a/libavutil/fixed_dsp.c
++++ b/libavutil/fixed_dsp.c
+@@ -45,10 +45,14 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "common.h"
+ #include "fixed_dsp.h"
+ #include "mem.h"
+ 
++#if CONFIG_LIBVIVE_FIXED_DSP
++#include "fixed_dsp_adapter.h"
++#else
+ static void vector_fmul_add_c(int *dst, const int *src0, const int *src1, const int *src2, int len){
+     int i;
+     int64_t accu;
+@@ -148,6 +152,8 @@
+     }
+ }
+ 
++#endif
++
+ AVFixedDSPContext * avpriv_alloc_fixed_dsp(int bit_exact)
+ {
+     AVFixedDSPContext * fdsp = av_malloc(sizeof(AVFixedDSPContext));

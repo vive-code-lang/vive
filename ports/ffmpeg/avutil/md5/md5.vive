@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's opaque AVMD5 stores a native byte count, a pending 64-byte block,
+# and the four native chaining words in reverse digest order.
+import ../../../../core/std/md5.vive
+import ../overlap_view.vive
+
+places: word
+arithmetic wrapping
+
+private fn load ctx:bytes big -> count a b c d
+  if big
+    return Word(ctx.u64be[0]), Word(ctx.u32be[84]), Word(ctx.u32be[80]), Word(ctx.u32be[76]), Word(ctx.u32be[72])
+  return Word(ctx.u64le[0]), Word(ctx.u32le[84]), Word(ctx.u32le[80]), Word(ctx.u32le[76]), Word(ctx.u32le[72])
+
+private fn save ctx:mutbytes big count a b c d
+  if big
+    ctx.u64be[0] = count
+    write ctx[72] u32be(d, c, b, a)
+    return
+  ctx.u64le[0] = count
+  write ctx[72] u32le(d, c, b, a)
+
+fn av_md5_init ctx:mutbytes big
+  a, b, c, d = md5_seed()?
+  invoke save(ctx, big, 0, a, b, c, d) ?
+
+fn av_md5_update ctx:mutbytes src:bytes big alignment
+  if !src.len return
+  count, a, b, c, d = load(ctx, big)?
+  invoke md5_absorb(ctx[8,64], src, count, a, b, c, d) ?
+  # Targets requiring aligned loads stage full unaligned input blocks in
+  # AVMD5.block. Preserve its final bytes for copied or aliased contexts.
+  if alignment < 4
+    skip = (0 - count) & 63
+    if skip <= src.len
+      left = src.len - skip
+      if 64 <= left
+        if (alignment + skip) & 3
+          i = left & 63
+          last = src.len - i - 64
+          while i < 64
+            x = src[last + i]
+            ctx[8 + i] = x
+            i += 1
+  count += src.len
+  invoke save ctx big count a b c d ?
+
+fn av_md5_finish ctx:mutbytes big
+  count, a, b, c, d = load(ctx, big)?
+  invoke md5_pad(ctx[8,64], count, a, b, c, d) ?
+  # av_md5_final ends immediately after consuming a complete padded block.
+  count = (count + 72) & 0xffffffffffffffc0
+  invoke save ctx big count a b c d ?
+
+private fn gather tmp:mutbytes prefix:bytes middle:mutbytes suffix:bytes start shared pos length
+  i = 0
+  while i < length
+    b = ff_overlap_byte(prefix, suffix, middle, start, shared, pos + i)?
+    tmp[i] = b
+    i += 1
+
+private fn pending ctx:mutbytes tmp:bytes length used
+  i = 0
+  while i < length
+    b = tmp[i]
+    ctx[8 + used + i] = b
+    i += 1
+
+# Preserve the order in which av_md5_update publishes the new byte count,
+# fills its pending block and commits each group of four chaining words.
+fn av_md5_update_overlap ctx:mutbytes prefix suffix:bytes tmp:mutbytes start shared big alignment
+  count, a, b, c, d = load(ctx, big)?
+  size = prefix.len + shared + suffix.len
+  used = count & 63
+  count += size
+  invoke save ctx big count a b c d ?
+  pos = 0
+  if used
+    n = min(64 - used, size)
+    invoke gather tmp prefix ctx suffix start shared pos n ?
+    invoke pending ctx tmp n used ?
+    if (used + n) < 64 return
+    invoke md5_block(ctx, 8, a, b, c, d) ?
+    invoke save ctx big count a b c d ?
+    pos = n
+  while 64 <= (size - pos)
+    invoke gather(tmp, prefix, ctx, suffix, start, shared, pos, 64) ?
+    if alignment < 4
+      if (alignment + pos) & 3
+        invoke pending(ctx, tmp, 64, 0) ?
+    invoke md5_block(tmp, 0, a, b, c, d) ?
+    invoke save ctx big count a b c d ?
+    pos += 64
+  n = size - pos
+  invoke gather tmp prefix ctx suffix start shared pos n ?
+  invoke pending(ctx, tmp, n, 0) ?
+
+# The digest is little endian and reverses the four native words. One word
+# is read in full before writing it, including overlapping destinations.
+fn av_md5_digest prefix:bytes dst:mutbytes suffix:bytes start shared big
+  at = 0
+  while at < 16
+    p = 12 - at
+    a = ff_overlap_byte(prefix, suffix, dst, start, shared, p)?
+    b = ff_overlap_byte(prefix, suffix, dst, start, shared, p + 1)?
+    c = ff_overlap_byte(prefix, suffix, dst, start, shared, p + 2)?
+    d = ff_overlap_byte(prefix, suffix, dst, start, shared, p + 3)?
+    if big
+      write dst[edit at] u8(d, c, b, a)
+    else
+      write dst[edit at] u8(a, b, c, d)

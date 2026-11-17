@@ -1,15 +1,14 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # H.264 active reference counts and weighted prediction (FFmpeg h264_parse.c).
+import ../golomb.vive
+import ../reader.vive
+import ../../bsf/padded_bits.vive
+
 places: word
+places src:bytes
 places dst luma chroma:mutbytes
 arithmetic wrapping
 
-# These preserve the pinned GetBitContext's read position, including on
-# truncated Golomb codes. Read signed results as their 32-bit representation.
-extern c bit reader -> value = ff_vive_ref_bit
-extern c ue reader -> value = ff_vive_ref_ue
-extern c ue31 reader -> value = ff_vive_ref_ue31
-extern c se reader -> value = ff_vive_ref_se
 extern c overflow reader ignored first second maximum = ff_vive_ref_overflow
 extern c denominator reader plane value = ff_vive_weight_denominator
 extern c bad_denom reader plane value = ff_vive_weight_bad_denom
@@ -17,20 +16,21 @@ extern c clear_flags reader list = ff_vive_weight_clear_flags
 extern c flag reader list plane = ff_vive_weight_flag
 extern c finish reader use color = ff_vive_weight_finish
 
-fn avc_ref_counts reader kind frame first second -> lists l0 l1
+fn avc_ref_counts src reader start cap invalid kind frame first second -> next accepted lists l0 l1
+  pos = start
   if kind == 1
-    return 0, 0, 0
+    return pos, 1, 0, 0, 0
   n0, n1 = first, second
   count = 1
   if kind == 3
     count = 2
-  override = bit(reader)?
+  override = ff_read_capped(src, edit pos, cap, 1)?
   if override
-    value = ue(reader)?
+    value = h26x_ue(src, edit pos, cap, invalid)?
     n0 = (value + 1) & 0xffffffff
     n1 = 1
     if count == 2
-      value = ue(reader)?
+      value = h26x_ue(src, edit pos, cap, invalid)?
       n1 = (value + 1) & 0xffffffff
   maximum = 31
   if frame
@@ -42,24 +42,26 @@ fn avc_ref_counts reader kind frame first second -> lists l0 l1
     guard count == 1 else refused
     overflow reader 1 a b maximum ?
     n1 = 0
-  return count, n0, n1
+  return pos, 1, count, n0, n1
   refused:
   overflow reader 0 a b maximum ?
-  fail
+  return pos, 0, 0, 0, 0
 
-private fn default_weight reader plane -> weight
-  value = ue31(reader)?
+private fn default_weight src reader edit pos, cap plane -> weight
+  value = h26x_golomb31(src, edit pos, cap)?
   if value > 7
     bad_denom reader plane value ?
     value = 0
   denominator reader plane value ?
   return 1 << value
 
-private fn coefficient reader dst at big enabled plane base -> different valid
+private fn coefficient src edit pos, cap dst at big enabled plane base -> different valid
   a, b, good = base, 0, 1
   if enabled
-    a = se(reader)?
-    b = se(reader)?
+    a = h26x_se(src, edit pos, cap)?
+    b = h26x_se(src, edit pos, cap)?
+    a &= 0xffffffff
+    b &= 0xffffffff
     low_a = (a + 128) & 0xffffffff
     low_b = (b + 128) & 0xffffffff
     good = (low_a | low_b) <= 255
@@ -77,11 +79,12 @@ private fn mirror dst source first stride
   dst.u64le[first] = pair
   dst.u64le[first + stride] = pair
 
-fn avc_ref_weights reader luma chroma, first second kind frame color big
-  ybase = default_weight(reader, 0)?
+fn avc_ref_weights src reader luma chroma, start cap first second kind frame color big -> next accepted
+  pos = start
+  ybase = default_weight(src, reader, edit pos, cap, 0)?
   cbase = 0
   if color
-    cbase = default_weight(reader, 1)?
+    cbase = default_weight(src, reader, edit pos, cap, 1)?
   list = use_y = use_c = 0
   while list < 2
     clear_flags reader list ?
@@ -91,18 +94,18 @@ fn avc_ref_weights reader luma chroma, first second kind frame color big
     i = 0
     while i < count
       at = ((i << 1) + list) << 3
-      active = bit(reader)?
-      changed, good = coefficient(reader, luma, at, big, active, 0, ybase)?
+      active = ff_read_capped(src, edit pos, cap, 1)?
+      changed, good = coefficient(src, edit pos, cap, luma, at, big, active, 0, ybase)?
       guard good != 0 else refused
       if changed
         use_y = 1
         flag reader list 0 ?
       if color
-        active = bit(reader)?
+        active = ff_read_capped(src, edit pos, cap, 1)?
         component = 0
         while component < 2
           c = (at << 1) + (component << 3)
-          changed, good = coefficient(reader, chroma, c, big, active, 1, cbase)?
+          changed, good = coefficient(src, edit pos, cap, chroma, c, big, active, 1, cbase)?
           guard good != 0 else refused
           if changed
             use_c = 1
@@ -121,7 +124,7 @@ fn avc_ref_weights reader luma chroma, first second kind frame color big
     list += 1
   complete:
   finish(reader, use_y | use_c, use_c)?
-  return
+  return pos, 1
   refused:
   finish reader use_y use_c ?
-  fail
+  return pos, 0

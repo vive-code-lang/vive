@@ -5,10 +5,6 @@
 #include <stdint.h>
 #include <stddef.h>
 
-bool ff_vive_ref_bit(uint64_t, uint64_t *);
-bool ff_vive_ref_ue(uint64_t, uint64_t *);
-bool ff_vive_ref_ue31(uint64_t, uint64_t *);
-bool ff_vive_ref_se(uint64_t, uint64_t *);
 bool ff_vive_ref_overflow(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
 bool ff_vive_weight_denominator(uint64_t, uint64_t, uint64_t);
 bool ff_vive_weight_bad_denom(uint64_t, uint64_t, uint64_t);
@@ -17,9 +13,11 @@ bool ff_vive_weight_flag(uint64_t, uint64_t, uint64_t);
 bool ff_vive_weight_finish(uint64_t, uint64_t, uint64_t);
 
 #ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
-bool vive_avc_ref_counts(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+bool vive_avc_ref_counts(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                         uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *,
                          uint64_t *, uint64_t *, uint64_t *);
-bool vive_avc_ref_weights(uint64_t, uint8_t *, size_t, uint8_t *, size_t,
-                          uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t);
+bool vive_avc_ref_weights(const uint8_t *, size_t, uint64_t, uint8_t *, size_t, uint8_t *, size_t,
+                          uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                          uint64_t, uint64_t, uint64_t *, uint64_t *);
 #endif
 #endif

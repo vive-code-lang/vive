@@ -14,6 +14,10 @@ typedef struct ViveCBSJob {
     int error;
 } ViveCBSJob;
 
+ViveCBSJob ff_vive_cbs_begin(AVBSFContext *bsf, AVPacket *packet,
+                             CodedBitstreamContext **input, CodedBitstreamContext **output,
+                             CodedBitstreamFragment *fragment);
+
 static inline ViveCBSJob *vive_cbs_job(uint64_t ref)
 {
     return (ViveCBSJob *)(uintptr_t)ref;

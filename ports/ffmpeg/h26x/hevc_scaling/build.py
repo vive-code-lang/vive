@@ -13,6 +13,7 @@ def library(out, native, cc, runtime):
     header = "vive_hevc_scaling.h"
     for name in (header, "hevc_scaling_adapter.h"):
         copyfile(HERE / name, out / name)
+    copyfile(HERE.parent / "bit_context.h", out / "bit_context.h")
     source = HERE / "scaling.vive"
     return archive_exports(out, native, runtime, cc, header, "libvive_hevc_scaling.a",
-                           [(source, ROOTS, (source,))])
+                           [(source, ROOTS, ())])

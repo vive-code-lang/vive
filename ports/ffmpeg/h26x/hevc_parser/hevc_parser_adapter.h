@@ -7,6 +7,8 @@
 #include <vive_hevc_parser.h>
 #endif
 
+#include <h26x_bit_context.h>
+
 typedef struct HEVCParseJob {
     AVCodecParserContext *parser;
     AVCodecContext *codec;
@@ -175,22 +177,16 @@ bool ff_vive_hevc_parser_key(uint64_t job)
     return true;
 }
 
-bool ff_vive_hevc_parser_bits(uint64_t job, uint64_t width, uint64_t *value)
+bool ff_vive_hevc_parser_slice(uint64_t job, uint64_t kind, uint64_t temporal,
+                               uint64_t timing, uint64_t *outcome)
 {
     GetBitContext *gb = &hevc_job(job)->nal->gb;
-    *value = get_bitsz(gb, width);
-    return true;
-}
-
-bool ff_vive_hevc_parser_pps_id(uint64_t job, uint64_t *value)
-{
-    *value = (uint32_t)get_ue_golomb(&hevc_job(job)->nal->gb);
-    return true;
-}
-
-bool ff_vive_hevc_parser_slice_type(uint64_t job, uint64_t *value)
-{
-    *value = get_ue_golomb_31(&hevc_job(job)->nal->gb);
+    FFViveH26xBits input = ff_vive_h26x_bits(gb);
+    uint64_t pos = input.pos;
+    if (!vive_hevc_slice_syntax(input.data, input.bytes, job, kind, temporal, timing,
+                                input.limit, (uint32_t)AVERROR_INVALIDDATA, input.pos, &pos, outcome))
+        return false;
+    ff_vive_h26x_at(gb, pos);
     return true;
 }
 

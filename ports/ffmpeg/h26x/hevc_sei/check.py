@@ -101,6 +101,11 @@ def cases():
                                           (257, False, 1, 34, 512), (32, False, 1, 1, 10)):
         add(f"display/{width}/{distance}/{n}/{exp}", 176, displays(width, distance, n, exp, shift))
     add("display invalid count", 176, as_bytes(ue(1) + "0" + ue(32)))
+    # The high word reaches the local cursor limit before the low word starts.
+    # The following message makes a single contiguous 62-bit read differ.
+    truncated_width = displays(31, False, 1, 62, 0, truncate=True)
+    out.append(Case("wide mantissa at payload boundary",
+                    message(176, truncated_width) + message(600, bytes(range(1, 13)))))
     add("display invalid exponent", 176, displays(2, True, 1, 63, 0, truncate=True))
     for exp in (0, 1, 30, 31, 62, 63):
         add("distance exponent", 176, as_bytes(ue(30) + "1" + ue(31) + ue(0) + ue(1) + ue(2)

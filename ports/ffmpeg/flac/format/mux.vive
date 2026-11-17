@@ -1,0 +1,177 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavformat/flacenc.c, Copyright (c) 2009 Justin Ruggles.
+places: word
+arithmetic wrapping
+
+# AVFormatContext, AVStream and AVPacket remain opaque across these calls.
+extern c fm_options ctx -> count padding explode = ff_vive_flacf_options
+extern c fm_state ctx -> audio waiting header = ff_vive_flacf_state
+extern c fm_stream ctx i -> audio video flac gif attached = ff_vive_flacf_stream
+extern c fm_audio ctx index = ff_vive_flacf_audio
+extern c fm_waiting ctx count = ff_vive_flacf_waiting
+extern c fm_layout ctx index -> native mask tagged = ff_vive_flacf_layout
+extern c fm_set_mask ctx mask = ff_vive_flacf_set_mask
+extern c fm_diag ctx diagnostic index -> code = ff_vive_flacf_diag
+extern c fm_prefix ctx -> result = ff_vive_flacf_prefix
+extern c fm_saved_picture ctx index -> packet = ff_vive_flacf_saved_picture
+extern c fm_picture ctx packet -> result = ff_vive_flacf_picture
+extern c fm_unref packet = ff_vive_flacf_unref
+extern c fm_comments_length ctx -> size = ff_vive_flacf_comments_length
+extern c fm_comments_write ctx = ff_vive_flacf_comments_write
+extern c fm_wb32 ctx value = ff_vive_flacf_wb32
+extern c fm_zeros ctx length = ff_vive_flacf_zeros
+extern c fm_packet_parts packet -> extra length = ff_vive_flacf_packet_parts
+extern c fm_store_extra ctx packet = ff_vive_flacf_store_extra
+extern c fm_write_audio ctx packet = ff_vive_flacf_write_audio
+extern c fm_pop ctx -> packet = ff_vive_flacf_pop
+extern c fm_picture_status ctx packet -> index attached frames = ff_vive_flacf_picture_status
+extern c fm_enqueue ctx packet -> code = ff_vive_flacf_enqueue
+extern c fm_clone_picture ctx packet -> saved = ff_vive_flacf_clone_picture
+extern c fm_patch_state ctx -> updated seekable = ff_vive_flacf_patch_state
+extern c fm_tell ctx -> at = ff_vive_flacf_tell
+extern c fm_seek ctx at = ff_vive_flacf_seek
+extern c fm_write_info ctx = ff_vive_flacf_write_info
+extern c fm_clear_queue ctx = ff_vive_flacf_clear_queue
+extern c fm_free_picture ctx index = ff_vive_flacf_free_picture
+
+namespace flac_format
+
+# The raw FLAC muxer and Matroska call the same STREAMINFO and layout helpers.
+fn prefix dst:mutbytes size last
+  guard 34 <= size, size <= 0x7fffffff
+  header = 0x664c614300000022
+  if last != 0
+    header |= 0x80000000
+  dst.u64be[0] = header
+
+fn native_layout mask -> valid
+  static for standard in [4, 3, 7, 0x33, 0x607, 0x60f, 0x70f, 0x63f]
+    if mask == standard return 1
+  return 0
+
+fn mux_init ctx -> result
+  count, padding, explode = fm_options(ctx)?
+  initial, waiting, header = fm_state(ctx)?
+  audio_index = 0xffffffffffffffff
+  fm_audio(ctx, audio_index)?
+  for i in 0..count
+    audio, video, flac, gif, attached = fm_stream(ctx, i)?
+    if audio
+      if !flac return fm_diag(ctx, 0, i)?
+      if audio_index != 0xffffffffffffffff return fm_diag(ctx, 0, i)?
+      audio_index = i
+      fm_audio(ctx, i)?
+      goto next
+    if !video return fm_diag(ctx, 4, i)?
+    if !attached
+      fm_diag(ctx, 1, i, _)?
+      goto next
+    if gif return fm_diag(ctx, 2, i)?
+    if !header return fm_diag(ctx, 3, i)?
+    waiting += 1
+    fm_waiting(ctx, waiting)?
+    next:
+  if audio_index == 0xffffffffffffffff return fm_diag(ctx, 5, 0)?
+  native, mask, tagged = fm_layout(ctx, audio_index)?
+  if native
+    if mask <= 0x3ffff
+      canonical = native_layout(mask)?
+      if !canonical
+        if tagged return fm_diag(ctx, 6, 0)?
+        fm_set_mask(ctx, mask)?
+  return 0
+
+private fn finish_header ctx -> result
+  count, padding, explode = fm_options(ctx)?
+  if padding >> 63
+    padding = 8192
+  padding = min(padding, 0xffffff)
+  for i in 0..count
+    packet = fm_saved_picture(ctx, i)?
+    if packet
+      err = fm_picture(ctx, packet)?
+      fm_unref(packet)?
+      if explode
+        if err >> 63 return err
+  size = fm_comments_length(ctx)?
+  if size >> 63 return size
+  if size >= 0xfffffc return fm_diag(ctx, 7, 0)?
+  kind = if padding == 0 then 0x84 else 4
+  fm_wb32(ctx, (kind << 24) | size)?
+  fm_comments_write(ctx)?
+  if padding
+    fm_wb32(ctx, 0x81000000 | padding)?
+    fm_zeros(ctx, padding)?
+  return 0
+
+fn mux_header ctx -> result
+  audio, waiting, header = fm_state(ctx)?
+  if !header return 0
+  err = fm_prefix(ctx)?
+  if err >> 63 return err
+  if !waiting return finish_header(ctx)?
+  return err
+
+private fn audio_packet ctx packet
+  extra, length = fm_packet_parts(packet)?
+  if extra == 34
+    fm_store_extra(ctx, packet)?
+  if length
+    fm_write_audio(ctx, packet)?
+
+private fn flush_queue ctx -> result
+  # An invalid picture suppresses output, but all queued packets are released.
+  err = finish_header(ctx)?
+  draining:
+  packet = fm_pop(ctx)?
+  if !packet return err
+  if !(err >> 63)
+    audio_packet(ctx, packet)?
+  fm_unref(packet)?
+  goto draining
+
+fn mux_packet ctx packet -> result
+  audio, waiting, header = fm_state(ctx)?
+  index, attached, frames = fm_picture_status(ctx, packet)?
+  if index == audio
+    if waiting
+      code = fm_enqueue(ctx, packet)?
+      if !(code >> 63) return 0
+      fm_diag(ctx, 8, 0, _)?
+      fm_waiting(ctx, 0)?
+      err = flush_queue(ctx)?
+      if err >> 63 return err
+    audio_packet(ctx, packet)?
+    return 0
+  if !waiting return 0
+  if !attached return 0
+  if frames == 1
+    fm_diag(ctx, 9, index, _)?
+  if frames >= 1 return 0
+  saved = fm_clone_picture(ctx, packet)?
+  if !saved
+    fm_diag(ctx, 10, 0, _)?
+  waiting -= 1
+  fm_waiting(ctx, waiting)?
+  if !waiting return flush_queue(ctx)?
+  return 0
+
+fn mux_trailer ctx -> result
+  audio, waiting, header = fm_state(ctx)?
+  if waiting
+    fm_diag(ctx, 11, 0, _)?
+    flush_queue(ctx, _)?
+  updated, seekable = fm_patch_state(ctx)?
+  if header && updated
+    if !seekable return fm_diag(ctx, 12, 0)?
+    at = fm_tell(ctx)?
+    fm_seek(ctx, 8)?
+    fm_write_info(ctx)?
+    fm_seek(ctx, at)?
+  return 0
+
+fn mux_close ctx
+  fm_clear_queue(ctx)?
+  count, padding, explode = fm_options(ctx)?
+  for i in 0..count
+    fm_free_picture(ctx, i)?

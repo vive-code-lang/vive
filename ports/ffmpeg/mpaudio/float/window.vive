@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# FFmpeg 8.1.1 libavcodec/mpegaudiodsp_template.c and x86/mpegaudiodsp.c.
+# FFmpeg 8.1.1 libavcodec/mpegaudiodsp_template.c, x86/mpegaudiodsp.c and
+# aarch64/mpegaudiodsp_neon.S (Copyright (c) 2014 Janne Grunau).
 # Eight-tap synthesis window, Copyright (c) Fabrice Bellard and FFmpeg contributors.
 
 places: word
@@ -8,16 +9,37 @@ arithmetic wrapping
 
 # DCT32 replaces the first 32 samples in the current circular history segment.
 # Keep it separate until the whole output slot is accepted.
-private fn dot8 history dct win:bytes p w step subtract initial -> result
+private fn history_sample history dct:bytes pos -> sample:f32
+  at = pos << 2
+  bits = if pos < 32 then dct.u32le[at] else history.u32le[at]
+  fp.from_bits sample bits ?
+
+private fn coefficient win:bytes pos -> weight:f32
+  bits = win.u32le[pos << 2]
+  fp.from_bits weight bits ?
+
+# Initializing directly from the first product preserves its zero sign. For a
+# negative dot, the final operation can negate both the addend and product.
+private fn dot8 history dct win:bytes fused first_product negate_last p w step subtract initial -> result
   let x y prod sum:f32
   fp.from_bits sum initial ?
   pos, coeff, i = p, w, 0
   repeat
-    at = pos << 2
-    sample = if pos < 32 then dct.u32le[at] else history.u32le[at]
-    weight = win.u32le[coeff << 2]
-    fp.from_bits x sample ?
-    fp.from_bits y weight ?
+    x = history_sample(history, dct, pos)?
+    y = coefficient(win, coeff)?
+    if first_product != 0
+      if i == 0
+        sum = x * y
+        goto advance
+    if negate_last != 0
+      if i == 7
+        x = -x
+        sum = -sum
+    if fused != 0
+      if subtract != 0
+        x = -x
+      fp.fma sum x y sum
+      goto advance
     prod = x * y
     if subtract == 0
       sum += prod
@@ -33,18 +55,59 @@ private fn dot8 history dct win:bytes p w step subtract initial -> result
 private fn store_sample pcm:mutbytes sample word
   pcm.u32le[sample << 2] = word
 
-# path 0 uses the scalar FFmpeg accumulation order. The SSE callback uses
-# two independent partial sums. Paths 1 (planar) and 2 (interleaved) differ
-# in their treatment of signed zero on the first sample.
+# The paired window alternates the two history positions at each tap. Combining
+# the two partial dot products afterwards changes the binary32 rounding.
+private fn paired_window history dct win:bytes edit pcm:mutbytes
+  let a b x y weight:f32
+  i = 0
+  while i < 16
+    fp.from_bits a 0 ?
+    fp.from_bits b 0 ?
+    tap = 0
+    repeat
+      x = history_sample(history, dct, tap + 16 + i)?
+      y = history_sample(history, dct, tap + 48 - i)?
+      weight = coefficient(win, tap + i)?
+      fp.fma a x weight a
+      y = -y
+      weight = coefficient(win, tap + 32 + i)?
+      fp.fma a y weight a
+      if i != 0
+        x = -x
+        weight = coefficient(win, tap + 32 - i)?
+        fp.fma b x weight b
+        weight = coefficient(win, tap + 64 - i)?
+        fp.fma b y weight b
+      tap += 64
+    until tap == 512
+    store_sample(pcm, i, a.bits)?
+    if i != 0
+      store_sample(pcm, 32 - i, b.bits)?
+    i += 1
+  middle = dot8(history, dct, win, 1, 0, 0, 32, 48, 64, 1, 0)?
+  store_sample pcm 16 middle?
+
+# Scalar accumulation can contract products and can negate a dot product after
+# summing it. Paths 0, 3, 5 and 6 record the two independent choices. The SSE
+# window has distinct signed-zero rules for planar (1) and interleaved output
+# (2). The NEON window pairs products at each tap (4).
 fn mp3_float_window history dct win:bytes edit pcm:mutbytes path dither -> produced
   let left right out start:f32
   plus_flag, acc_empty, one, sixteen, middle_base, first_end, pitch = 0, 0, 1, 16, 32, 48, 64
-  guard path <= 2
+  guard path <= 6
   static for (source, offset) in [(history, 2048), (dct, 128), (win, 3072), (pcm, 128)]
     n = source.len
     guard offset <= n
   zero = 0
-  if path == 0
+  if path == 4
+    paired_window(history, dct, win, edit pcm)?
+    produced = 32
+    return
+  fused = if path == 6 then 1 else (if path == 3 then 1 else 0)
+  negative_dot = if path == 5 then 1 else (if path == 3 then 1 else 0)
+  scalar = if path == 0 then 1 else (if path >= 3 then 1 else 0)
+  first_product = negate_last = 0
+  if scalar != 0
     guard dither <= 0xffffffff
     if dither >= 0x80000000
       n = 0x100000000 - dither
@@ -74,15 +137,22 @@ fn mp3_float_window history dct win:bytes edit pcm:mutbytes path dither -> produ
   repeat
     p = 16 + i
     j = 16 - i
-    if path == 0
+    if scalar != 0
+      first_product = negative_dot
       a = dot8(.., i, pitch, plus_flag, acc_empty)?
       w = 32 - i
-      c = dot8(.., pitch, one, acc_empty)?
+      backward = if negative_dot != 0 then plus_flag else one
+      c = dot8(.., pitch, backward, acc_empty)?
       p = 48 - i
       w = 32 + i
+      first_product = 0
       b = dot8(.., pitch, one, a)?
       w = 64 - i
-      d = dot8(.., pitch, one, c)?
+      negate_last = negative_dot
+      d = dot8(.., pitch, backward, c)?
+      negate_last = 0
+      if negative_dot != 0
+        goto write_pair
       fp.from_bits left zero ?
       fp.from_bits right d ?
       out = left + right
@@ -111,6 +181,8 @@ fn mp3_float_window history dct win:bytes edit pcm:mutbytes path dither -> produ
     drop a, b, c, d
     i += 1
   until i >= 16
-  a = dot8(.., middle_base, first_end, pitch, one, acc_empty)?
+  first_product = negate_last = negative_dot
+  backward = if negative_dot != 0 then plus_flag else one
+  a = dot8(.., middle_base, first_end, pitch, backward, acc_empty)?
   store_sample pcm sixteen a?
   produced = 32

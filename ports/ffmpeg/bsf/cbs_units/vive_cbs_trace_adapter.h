@@ -48,13 +48,13 @@ bool ff_vive_cbs_log_packet(uint64_t ref, uint64_t fields)
 static int trace_headers_init(AVBSFContext *bsf)
 {
     TraceHeadersContext *s = bsf->priv_data;
-    ViveCBSJob j = { bsf, NULL, &s->cbc, &s->cbc, &s->fragment, AVERROR(EINVAL) };
+    ViveCBSJob j = ff_vive_cbs_begin(bsf, NULL, &s->cbc, &s->cbc, &s->fragment);
     return vive_cbs_trace_init((uintptr_t)&j, !!bsf->par_in->extradata) ? 0 : j.error;
 }
 
 static int trace_headers(AVBSFContext *bsf, AVPacket *pkt)
 {
     TraceHeadersContext *s = bsf->priv_data;
-    ViveCBSJob j = { bsf, pkt, &s->cbc, &s->cbc, &s->fragment, AVERROR(EINVAL) };
+    ViveCBSJob j = ff_vive_cbs_begin(bsf, pkt, &s->cbc, &s->cbc, &s->fragment);
     return vive_cbs_trace_packet((uintptr_t)&j) ? 0 : j.error;
 }

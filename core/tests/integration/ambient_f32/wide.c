@@ -41,6 +41,7 @@ static bool reference(unsigned op, uint64_t bits, double b, double c, double d, 
     case 13: r = sqrt(a); break;
     case 14: r = rint(a); break;
     case 15: *out = a <= b; return true;
+    case 18: r = a + a; break;
     default:
         /* isfinite/sign/range decisions must leave sticky flags intact even
            for signaling NaNs that will refuse before a native conversion. */
@@ -74,7 +75,7 @@ void check_wide(void) {
     const int modes[] = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
     for (unsigned m=0; m<sizeof(modes)/sizeof(*modes); ++m) {
         assert(fesetround(modes[m]) == 0);
-        for (unsigned op=0; op<18; ++op)
+        for (unsigned op=0; op<19; ++op)
             for (size_t i=0; i<sizeof(cases)/sizeof(*cases); ++i)
                 for (size_t j=0; j<sizeof(partners)/sizeof(*partners); ++j) {
                     double b=partners[j][0], c=partners[j][1], d=partners[j][2];

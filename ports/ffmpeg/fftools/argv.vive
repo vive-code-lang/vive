@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../../core/std/byte_search.vive
+
+places: word
+
+# A packed argv contains argv[1..], with a NUL after every field. At EOF
+# the cursor equals args.len. An empty field still advances by one byte.
+fn ff_argv_span args:bytes at -> size next
+  byte_find args at 0 stop?
+  guard stop < args.len
+  return stop -% at, stop +% 1

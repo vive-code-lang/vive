@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/avstring.c, Copyright (c) 2000–2002 Fabrice Bellard,
+# 2007 Mans Rullgard. The standard library supplies bounded prefix matching.
+import ../../../../core/std/ascii_prefix.vive
+import ../../../../core/std/byte_search.vive
+
+places: word
+places src pattern names list:bytes
+arithmetic wrapping
+
+private fn lower ch -> value
+  if 65 <= ch && ch <= 90 return ch + 32
+  return ch
+
+private fn compare_from src i pattern j limit -> delta
+  left, right = src.len - i, pattern.len - j
+  n = min(limit, min(left, right))
+  k = 0
+  while k < n
+    a = lower(src[i + k])?
+    b = lower(pattern[j + k])?
+    if a != b return a - b
+    k += 1
+  if k == limit || left == right return 0
+  if k < left
+    return lower(src[i + k])?
+  b = lower(pattern[j + k])?
+  return 0 - b
+
+fn ff_av_compare src pattern limit -> delta = compare_from(src, 0, pattern, 0, limit)?
+
+fn ff_av_prefix src pattern fold -> yes
+  matched = 0
+  invoke ascii_prefix src 0 pattern fold matched ?
+  return matched
+
+fn ff_av_search src pattern fold -> found
+  if pattern.len > src.len return 0xffffffffffffffff
+  stop, i, matched = src.len - pattern.len, 0, 0
+  while i <= stop
+    invoke ascii_prefix src i pattern fold matched ?
+    if matched return i
+    i += 1
+  return 0xffffffffffffffff
+
+fn ff_av_match_name src names -> yes
+  at = 0
+  while at < names.len
+    stop = byte_find(names, at, 44)?
+    negate = if names[at] == 45 then 1 else 0
+    first = at + negate
+    n = stop - first
+    width = max(src.len, n)
+    cmp = compare_from(src, 0, names, first, width)?
+    if cmp == 0 return 1 - negate
+    if n == 3
+      if names[first] == 65 && names[first + 1] == 76 && names[first + 2] == 76
+        return 1 - negate
+    at = stop + 1
+  return 0
+
+private fn at_or_zero src i -> ch
+  if i < src.len return src[i]
+  return 0
+
+fn ff_av_match_list names list separator -> found
+  p = 0
+  while p < names.len
+    q = 0
+    while q < list.len
+      k = 0
+      while 1
+        a = at_or_zero(names, p + k)?
+        b = at_or_zero(list, q + k)?
+        if a != b
+          if !(a == 0 && b == separator) && !(b == 0 && a == separator)
+            goto next
+        if k != 0 && (a == 0 || a == separator) return 1
+        k += 1
+      next:
+      sep = byte_find(list, q, separator)?
+      q = sep + 1
+    sep = byte_find(names, p, separator)?
+    p = sep + 1
+  return 0

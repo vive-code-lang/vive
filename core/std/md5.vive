@@ -28,7 +28,7 @@ places dst:mutbytes
 
 # Process an input block directly from its byte view. All four chaining
 # words are reduced to 32 bits; the rotate combines disjoint bit ranges.
-private fn md5_block src pos edit a b c d
+fn md5_block src pos edit a b c d
   let k
   aa, bb, cc, dd, i = a, b, c, d, 0
   repeat
@@ -95,11 +95,44 @@ private fn copy edit dst edit at, src edit pos count
     at += 1
     count -= 1
 
+# Streaming operations accept a 64-byte pending block and the four chaining
+# words. This lets callers keep their existing opaque state representation.
+fn seed() -> a b c d
+  return 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476
+
+fn absorb pending:mutbytes src total edit a b c d
+  let count
+  size = src.len
+  pos = 0
+  at = total & 63
+  if at
+    count = min(size, 64 - at)
+    invoke md5_copy pending at src pos count ?
+    if at < 64 return
+    invoke md5_block(pending, 0, a, b, c, d) ?
+  while 64 <= (size - pos)
+    invoke md5_block src pos a b c d ?
+    pos += 64
+  at = 0
+  count = size - pos
+  invoke md5_copy pending at src pos count ?
+
+fn pad pending:mutbytes total edit a b c d
+  at = total & 63
+  write pending[edit at] u8(128)
+  if at > 56
+    invoke md5_zero(pending, at, 64) ?
+    invoke md5_block(pending, 0, a, b, c, d) ?
+    at = 0
+  invoke md5_zero(pending, at, 56) ?
+  pending.u64le[56] = total << 3
+  invoke md5_block(pending, 0, a, b, c, d) ?
+
 # Opaque caller-owned state: four LE32 chaining words, the LE64 byte count,
 # and a 64-byte partial block. Start a new message by initializing 88 bytes.
 fn init edit ctx:mutbytes -> written
   guard 88 <= ctx.len
-  a, b, c, d = 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476
+  a, b, c, d = seed()?
   md5_store ctx .. ?
   bytes.write ctx 16 u64le 0 ?
   at, stop = 24, 88
@@ -113,28 +146,9 @@ fn update edit ctx:mutbytes src -> consumed
   if size != 0
     md5_load .. ?
     bytes.read total ctx 16 u64le ?
-    used = total & 63
-    total += size
-    pos, base = 0, 24
-    guard used != 0 else full
-    at = base + used
-    count = 64 - used
-    if count > size
-      count = size
-      copy ctx .. ?
-      goto save_count
-    copy ctx .. ?
-    block ctx base .. ?
-    full:
-    count = size - pos
-    if 64 <= count
-      block .. ?
-      pos += 64
-      goto full
-    at = 24
-    copy ctx .. ?
+    invoke absorb(ctx[24,64], src, total, a, b, c, d) ?
     md5_store ctx .. ?
-    save_count:
+    total += size
     bytes.write ctx 16 u64le total ?
   return size
 
@@ -145,20 +159,7 @@ fn final edit ctx digest:mutbytes -> written
   guard 16 <= digest.len
   md5_load .. ?
   bytes.read total ctx 16 u64le ?
-  base = 24
-  at = base + (total & 63)
-  bytes.store ctx at 128 ?
-  at += 1
-  if at > 80
-    stop = 88
-    zero ctx .. ?
-    block ctx base .. ?
-    at = 24
-  stop = 80
-  zero ctx .. ?
-  bits = total << 3
-  bytes.write ctx 80 u64le bits ?
-  block ctx base .. ?
+  invoke pad(ctx[24,64], total, a, b, c, d) ?
   static for field in [ctx, digest]
     md5_store field .. ?
   return 16

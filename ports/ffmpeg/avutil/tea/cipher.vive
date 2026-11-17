@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# TEA copyright 2015 Vesselin Bontchev. XTEA copyright 2012 Samuel Pitoiset.
+# Both derive from the designs of David Wheeler and Roger Needham.
+import ../overlap_view.vive
+
+places: word
+arithmetic wrapping
+
+private fn input_word prefix suffix:bytes arena:mutbytes middle shared at big -> out
+  value = 0
+  for i in 0..4
+    byte = ff_overlap_byte(prefix, suffix, arena, middle, shared, at + i)?
+    if big
+      value = (value << 8) | byte
+    else
+      value |= byte << (i << 3)
+  return value
+
+# Reading and installing each successive word preserves keys that point back
+# into the original context. The unused twelve schedule words stay untouched.
+fn av_tea_key ctx:mutbytes prefix suffix:bytes middle shared order native tea rounds
+  for i in 0..4
+    at = i << 2
+    word = input_word(prefix, suffix, ctx, middle, shared, at, order)?
+    ctx.u32(native)[at] = word
+  if tea
+    ctx.u32(native)[64] = rounds & 0xffffffff
+
+private fn tea_mix value first second sum -> out
+  return ((value << 4) + first) ^ (value + sum) ^ ((value >> 5) + second)
+
+private fn tea_rounds left right k0 k1 k2 k3 cycles decrypt -> low high
+  x, y = left, right
+  sum = 0
+  if decrypt
+    sum = (0x9e3779b9 * cycles) & 0xffffffff
+  for r in 0..cycles
+    if decrypt
+      term = tea_mix(x, k2, k3, sum)?
+      y = (y - term) & 0xffffffff
+      term = tea_mix(y, k0, k1, sum)?
+      x = (x - term) & 0xffffffff
+      sum = (sum - 0x9e3779b9) & 0xffffffff
+    else
+      sum = (sum + 0x9e3779b9) & 0xffffffff
+      term = tea_mix(y, k0, k1, sum)?
+      x = (x + term) & 0xffffffff
+      term = tea_mix(x, k2, k3, sum)?
+      y = (y + term) & 0xffffffff
+  return x, y
+
+private fn xtea_mix value sum index k0 k1 k2 k3 -> out
+  key = k0
+  if index == 1
+    key = k1
+  if index == 2
+    key = k2
+  if index == 3
+    key = k3
+  return (((value << 4) ^ (value >> 5)) + value) ^ (sum + key)
+
+private fn xtea_rounds left right k0 k1 k2 k3 decrypt -> low high
+  x, y = left, right
+  sum = 0
+  if decrypt
+    sum = 0xc6ef3720
+  for r in 0..32
+    if decrypt
+      term = xtea_mix(x, sum, (sum >> 11) & 3, k0, k1, k2, k3)?
+      y = (y - term) & 0xffffffff
+      sum = (sum - 0x9e3779b9) & 0xffffffff
+      term = xtea_mix(y, sum, sum & 3, k0, k1, k2, k3)?
+      x = (x - term) & 0xffffffff
+    else
+      term = xtea_mix(y, sum, sum & 3, k0, k1, k2, k3)?
+      x = (x + term) & 0xffffffff
+      sum = (sum + 0x9e3779b9) & 0xffffffff
+      term = xtea_mix(x, sum, (sum >> 11) & 3, k0, k1, k2, k3)?
+      y = (y + term) & 0xffffffff
+  return x, y
+
+private fn ctx_word ctx:bytes arena:mutbytes aliased offset at native -> out
+  if aliased return Word(arena.u32(native)[offset + at])
+  return Word(ctx.u32(native)[at])
+
+# In ordinary use dst and iv are distinct writable spans. When a key or IV
+# aliases input or output, their positions live in the same small arena.
+fn av_tea_blocks dst iv:mutbytes ctx prefix suffix:bytes src_at shared dst_at key_at iv_at aliased count cbc decrypt xtea order native
+  for block in 0..count
+    pos = block << 3
+    at = dst_at + pos
+    if cbc && !decrypt
+      # FFmpeg publishes the XOR one byte at a time before reading its key.
+      for i in 0..8
+        byte = ff_overlap_byte(prefix, suffix, dst, src_at, shared, pos + i)?
+        if aliased
+          byte ^= dst[iv_at + i]?
+        else
+          byte ^= iv[i]?
+        dst[at + i] = byte
+      left = dst.u32(order)[at]?
+      right = dst.u32(order)[at + 4]?
+    else
+      left = input_word(prefix, suffix, dst, src_at, shared, pos, order)?
+      right = input_word(prefix, suffix, dst, src_at, shared, pos + 4, order)?
+    k0 = ctx_word(ctx, dst, aliased, key_at, 0, native)?
+    k1 = ctx_word(ctx, dst, aliased, key_at, 4, native)?
+    k2 = ctx_word(ctx, dst, aliased, key_at, 8, native)?
+    k3 = ctx_word(ctx, dst, aliased, key_at, 12, native)?
+    if xtea
+      low, high = xtea_rounds(left, right, k0, k1, k2, k3, decrypt)?
+    else
+      rounds = ctx_word(ctx, dst, aliased, key_at, 64, native)?
+      cycles = 0
+      if rounds < 0x80000000
+        cycles = rounds >> 1
+      low, high = tea_rounds(left, right, k0, k1, k2, k3, cycles, decrypt)?
+    if cbc && decrypt
+      if aliased
+        low ^= dst.u32(order)[iv_at]?
+        high ^= dst.u32(order)[iv_at + 4]?
+        dst.u32(order)[iv_at] = left
+        dst.u32(order)[iv_at + 4] = right
+      else
+        low ^= iv.u32(order)[0]?
+        high ^= iv.u32(order)[4]?
+        iv.u32(order)[0] = left
+        iv.u32(order)[4] = right
+    dst.u32(order)[at] = low
+    dst.u32(order)[at + 4] = high
+    if cbc && !decrypt
+      if aliased
+        dst.u32(order)[iv_at] = low
+        dst.u32(order)[iv_at + 4] = high
+      else
+        iv.u32(order)[0] = low
+        iv.u32(order)[4] = high

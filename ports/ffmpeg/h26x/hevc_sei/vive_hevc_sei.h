@@ -5,18 +5,13 @@
 #include <stddef.h>
 #include <stdint.h>
 
-bool vive_hevc_sei_decode(const uint8_t *, size_t, uint64_t job, uint64_t nal, uint64_t *);
+bool vive_hevc_sei_decode(const uint8_t *, size_t, uint64_t logical, uint64_t padding,
+                          uint64_t unchecked, uint64_t job, uint64_t nal, uint64_t *);
 bool vive_hevc_sei_header(const uint8_t *, size_t, uint64_t offset,
                          uint64_t *type, uint64_t *begin, uint64_t *size);
-bool ff_vive_hsei_begin(uint64_t, uint64_t, uint64_t);
-bool ff_vive_hsei_bits(uint64_t, uint64_t, uint64_t *);
-bool ff_vive_hsei_wide(uint64_t, uint64_t, uint64_t *);
-bool ff_vive_hsei_ue(uint64_t, uint64_t *);
-bool ff_vive_hsei_ue_long(uint64_t, uint64_t *);
-bool ff_vive_hsei_se(uint64_t, uint64_t *);
 bool ff_vive_hsei_sps(uint64_t, uint64_t *, uint64_t *);
-bool ff_vive_hsei_hash(uint64_t, uint64_t, uint64_t);
-bool ff_vive_hsei_common(uint64_t, uint64_t, uint64_t *);
+bool ff_vive_hsei_hash(const uint8_t *, size_t, uint64_t);
+bool ff_vive_hsei_common(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *);
 bool ff_vive_hsei_log(uint64_t, uint64_t, uint64_t);
 bool ff_vive_hsei_picture(uint64_t, uint64_t);
 bool ff_vive_hsei_active(uint64_t, uint64_t);

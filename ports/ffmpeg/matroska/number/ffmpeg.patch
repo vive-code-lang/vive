@@ -1,0 +1,37 @@
+--- a/configure
++++ b/configure
+@@ -277,4 +277,5 @@
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
++  --enable-libvive-mkv-ebml read Matroska EBML numbers in checked Vive [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+@@ -2009,4 +2010,5 @@
+ 
+ EXTERNAL_LIBRARY_VERSION3_LIST="
++    libvive_mkv_ebml
+     gmp
+     libaribb24
+@@ -7370,4 +7372,6 @@
+ enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
++enabled libvive_mkv_ebml  && { require libvive_mkv_ebml mkv_ebml.h vive_mkv_vint_prefix -lvive_mkv_ebml;
++                                avformat_extralibs="$avformat_extralibs libvive_mkv_ebml_extralibs"; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+--- a/libavformat/matroskadec.c
++++ b/libavformat/matroskadec.c
+@@ -911,4 +911,7 @@
+  * Returns: number of bytes read, < 0 on error
+  */
++#if CONFIG_LIBVIVE_MKV_EBML
++#include "mkv_ebml_adapter.h"
++#else
+ static int ebml_read_num(MatroskaDemuxContext *matroska, AVIOContext *pb,
+                          int max_size, uint64_t *number, int eof_forbidden)
+@@ -970,4 +973,5 @@
+     return AVERROR_EOF;
+ }
++#endif
+ 
+ /**

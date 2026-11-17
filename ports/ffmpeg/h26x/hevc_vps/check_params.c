@@ -72,7 +72,14 @@ int main(void)
     while (fread(head, sizeof(head), 1, stdin) == 1) {
         unsigned mode = head[0], present = head[1], layers = head[2], seed = head[3];
         unsigned size = (head[5] + 7) / 8;
-        uint8_t *data = av_mallocz(size + AV_INPUT_BUFFER_PADDING_SIZE);
+        size_t padding = AV_INPUT_BUFFER_PADDING_SIZE;
+#if UNCHECKED_BITSTREAM_READER
+        /* A declared two-HRD input can end inside a CPB. Give the uncapped
+         * stock reader the zero-backed storage for the remaining syntax:
+         * two HRDs, two CPB arrays per layer, four long Golombs and one flag. */
+        padding += 2 * 2 * HEVC_MAX_SUB_LAYERS * HEVC_MAX_CPB_CNT * (4 * 64 + 1) / 8;
+#endif
+        uint8_t *data = av_mallocz(size + padding);
         GetBitContext gb;
         if (!data || fread(data, 1, size, stdin) != size || init_get_bits(&gb, data, head[5]) < 0)
             return 1;

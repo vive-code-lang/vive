@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's shared FLAC metadata picture parser, Copyright (c) 2001 Fabrice Bellard.
+places: word
+places data:mutbytes
+arithmetic wrapping
+
+extern c noescape mime row, name:bytes -> codec match = ff_vfp_mime
+extern c noescape unknown job, name:bytes = ff_vfp_unknown
+extern c report job issue a b = ff_vfp_report
+extern c fields job kind codec desc width height at length have = ff_vfp_fields
+extern c inspect job -> storage = ff_vfp_inspect
+extern c adopt job = ff_vfp_adopt
+extern c allocate job = ff_vfp_allocate
+extern c copy_payload job = ff_vfp_copy_payload
+extern c read_tail job = ff_vfp_read_tail
+extern c pad job -> signature = ff_vfp_pad
+extern c mark_png job = ff_vfp_mark_png
+extern c attach job = ff_vfp_attach
+
+private fn malformed job explode issue value -> storage
+  report(job, issue, value, 0)?
+  guard !explode
+  return 0
+
+# Parse within a single mutable loan. FFmpeg terminates the picture title
+# in-place at its width field, even if a later field rejects the picture.
+fn flac_demux_picture_layout job edit data, types explode repair -> storage
+  size = data.len
+  if size < 34 return malformed(job, explode, 0, 0)?
+  kind = data.u32be[0]
+  if kind >= types
+    report(job, 1, kind, 0)?
+    guard !explode
+    kind = 0
+  count = data.u32be[4]
+  if !count || count >= 64 return malformed(job, explode, 2, 0)?
+  if count + 32 > size return malformed(job, explode, 0, 0)?
+  chars = 0
+  while chars < count
+    if data[8 + chars] == 0
+      goto mime_types
+    chars += 1
+  mime_types:
+  row = 0
+  lookup:
+  invoke mime row data[8,chars] codec match ?
+  if !codec
+    invoke unknown job data[8,chars] ?
+    return 0
+  if !match
+    drop codec, match
+    row += 1
+    goto lookup
+
+  at = 8 + count
+  count = data.u32be[at]
+  at += 4
+  if count > size - at - 20 return malformed(job, explode, 0, 0)?
+  desc = if count != 0 then at else 0
+  at += count
+  width = data.u32be[at]
+  data[at] = 0
+  height = data.u32be[at + 4]
+  length = data.u32be[at + 16]
+  at += 20
+  left = size - at
+  if length == 0 || length > left
+    if length > 524288000 return malformed(job, explode, 4, length)?
+    if !repair || length <= left || (length & 0xffffff) != left return malformed(job, explode, 0, 0)?
+    report(job, 5, left, length)?
+    fields(job, kind, codec, desc, width, height, at, length, left)?
+    return 3
+  fields(job, kind, codec, desc, width, height, at, length, length)?
+  if length >= size - (size >> 4) return 1
+  return 2
+
+# End the layout loan before the AVBufferRef takes ownership of its allocation.
+fn flac_demux_picture job
+  storage = inspect(job)?
+  if !storage return
+  if storage == 1
+    adopt job ?
+  else
+    allocate job ?
+    copy_payload job ?
+    if storage == 3
+      read_tail job ?
+  signature = pad(job)?
+  if signature == 0x89504e470d0a1a0a
+    mark_png job ?
+  attach job ?

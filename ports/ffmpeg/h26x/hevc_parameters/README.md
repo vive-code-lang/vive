@@ -3,9 +3,10 @@
 FFmpeg calls `hevc_short_term_rps` when an HEVC sequence parameter set or a
 slice defines its short-term reference pictures. Surface decodes explicit and
 predicted sets, orders signed displacements, carries the used-picture mask and
-reports damaged syntax. The adapter passes through FFmpeg’s bitreader and
-references its existing parameter-set storage. The original caller observes
-the same reader position and partial updates when a field is invalid.
+reports damaged syntax. The worker borrows the padded input, reads its
+Exp-Golomb codes, and returns the exact bit position on every exit. It
+borrows a predecessor in a sequence parameter set or the reference bank
+in a slice. The adapter binds those views to FFmpeg’s existing storage.
 
 Build against the pinned FFmpeg archive from the repository root.
 

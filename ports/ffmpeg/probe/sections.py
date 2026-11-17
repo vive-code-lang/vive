@@ -59,14 +59,13 @@ def wave_chapters(work):
     return out
 
 
-def check_sections(run,app,stock,ffmpeg,work,original,reference,writers=("json","default","compact","csv")):
+def check_sections(run,app,stock,ffmpeg,work,original,reference,writers=("json","json=c=1","default","compact","csv","xml","xml=q=1")):
     def compare(args,path,pipe,writer):
         got,ref=(run(exe,args,path,pipe,writer) for exe in (app,stock))
         left,right=got.stdout,ref.stdout
-        if writer=="json": left,right=json.loads(left),json.loads(right)
         if got.returncode!=ref.returncode or left!=right:
             raise AssertionError((path.name,pipe,writer,args,got.returncode,ref.returncode,repr(left)[:1100],repr(right)[:1100],got.stderr[:180]))
-        return right
+        return json.loads(right) if writer=="json" else right
     sections=wave_chapters(work)+mkv_chapters(work,reference)
     meta=work/"chapters.ffmeta"; meta.write_text(";FFMETADATA1\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=0\nEND=52\ntitle=opening 雪\nartist=voice\n[CHAPTER]\nTIMEBASE=1/1000\nSTART=100\nEND=180\ntitle=closing\n")
     muxed=work/"muxed-chapters.mkv"

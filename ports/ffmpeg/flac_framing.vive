@@ -1,6 +1,7 @@
 import ../../core/std/bit_reader.vive
 import ../../core/std/byte_io.vive
 import flac_layout.vive
+import flac/tables.vive
 
 fragment UpdateCrcLane(tableOffset, lane)
   read src[edit p] u8(lane)
@@ -206,14 +207,6 @@ private fn number src edit pos -> value
   guard flac_number_min[limit] <= raw
   done:
   pos, value = cur, raw
-
-private table flac_block_code u16
-  0 192 576 1152 2304 4608 0 0 256 512 1024 2048 4096 8192 16384 32768
-end
-
-private table flac_rate_code u32
-  0 88200 176400 192000 8000 16000 22050 24000 32000 44100 48000 96000
-end
 
 private fn block_size src edit pos, code -> samples
   guard 0 < code

@@ -13,8 +13,7 @@ extern c packet_defaults call pict key structure unset = vv_avcp_defaults
 extern c packet_reserve call size = vv_avcp_reserve
 extern c packet_release call = vv_avcp_release
 extern c packet_extract call offset size -> consumed = vv_avcp_extract
-extern c packet_header call -> byte = vv_avcp_header
-extern c packet_tag call ref kind = vv_avcp_tag
+extern c packet_start_nal call ref kind = vv_avcp_start_nal
 extern c packet_sps call = vv_avcp_sps
 extern c packet_pps call = vv_avcp_pps
 extern c packet_sei call = vv_avcp_sei
@@ -60,11 +59,10 @@ fn avc_packet_nals src:bytes call avc width oom -> status
   packet_extract call cursor length consumed else exhausted
   cursor += consumed
   drop(consumed)
-  packet_header call byte else error
-  kind = byte & 31
-  ref = byte >> 5 & 3
-  drop(byte)
-  packet_tag call ref kind ?
+  # The first NAL octet is untouched by RBSP emulation-prevention removal.
+  kind = tag
+  ref = first >> 5 & 3
+  packet_start_nal call ref kind else error
   if kind == 7
     packet_sps call ?
   if kind == 8

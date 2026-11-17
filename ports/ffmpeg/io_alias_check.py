@@ -28,6 +28,19 @@ def campaign(stock, program, folder):
                                  "-threads", "1", "-f", "matroska", "pipe:1"],
                                 input=y4m, stdout=subprocess.PIPE, check=True).stdout
     rows = []
+    expected = subprocess.check_output([stock / "ffmpeg", "-v", "error", "-i", "pipe:0", "-frames:v", "1",
+                                        "-pix_fmt", "yuv420p", "-f", "rawvideo", "pipe:1"], input=compressed)
+    for spelling in ("-", "pipe:0"):
+        # Image autodetection inspects stdin before handing this stream to libavformat.
+        raw = subprocess.check_output([program, *arguments("decode", spelling, "pipe:1")], input=compressed)
+        assert raw == expected
+        rows.append({"profile": "decode", "input": spelling, "output": "anonymous-pipe",
+                     "status": 0, "decoded_bytes": len(raw)})
+    refused = subprocess.run([program, *arguments("decode", "-", "pipe:1")], input=b"unrecognized stream",
+                             capture_output=True)
+    assert refused.returncode == 1 and b"open input:" in refused.stderr and not refused.stdout
+    rows.append({"profile": "decode", "input": "malformed-pipe", "output": "anonymous-pipe",
+                 "status": refused.returncode, "decoded_bytes": 0})
     for profile in ("encode", "decode", "remux"):
         raw = y4m if profile == "encode" else compressed
         path = folder / "input"

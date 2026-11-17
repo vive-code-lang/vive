@@ -1,31 +1,6 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include <vive_hevc_vps.h>
-
-bool ff_vive_vps_read(uint64_t reader, uint64_t width, uint64_t *value)
-{
-    GetBitContext *gb = (GetBitContext *)(uintptr_t)reader;
-    *value = width == 1 ? get_bits1(gb) : get_bits64(gb, width);
-    return true;
-}
-
-bool ff_vive_vps_skip(uint64_t reader, uint64_t width)
-{
-    skip_bits_long((GetBitContext *)(uintptr_t)reader, width);
-    return true;
-}
-
-bool ff_vive_vps_left(uint64_t reader, uint64_t *value)
-{
-    int left = get_bits_left((GetBitContext *)(uintptr_t)reader);
-    *value = FFMAX(left, 0);
-    return true;
-}
-
-bool ff_vive_vps_ue(uint64_t reader, uint64_t *value)
-{
-    *value = get_ue_golomb_long((GetBitContext *)(uintptr_t)reader);
-    return true;
-}
+#include <h26x_bit_context.h>
 
 bool ff_vive_vps_log_profile(uint64_t context, uint64_t profile)
 {
@@ -47,13 +22,15 @@ _Static_assert(offsetof(HEVCHdrParams, cpb_cnt_minus1) == 16 &&
 static int parse_ptl(GetBitContext *gb, AVCodecContext *avctx, int present,
                      PTL *ptl, int max_num_sub_layers)
 {
-    uint64_t error, detail;
-    if (!vive_hevc_ptl((uintptr_t)gb, (uintptr_t)avctx, present, max_num_sub_layers,
+    FFViveH26xBits b = ff_vive_h26x_bits(gb);
+    uint64_t next, error, detail;
+    if (!vive_hevc_ptl(b.data, b.bytes, b.pos, b.end, b.limit, (uintptr_t)avctx, present, max_num_sub_layers,
                        (uint8_t *)ptl, offsetof(PTL, sub_layer_profile_present_flag),
                        ptl->sub_layer_profile_present_flag, sizeof(ptl->sub_layer_profile_present_flag),
                        ptl->sub_layer_level_present_flag, sizeof(ptl->sub_layer_level_present_flag),
-                       &error, &detail))
+                       &next, &error, &detail))
         return -1;
+    ff_vive_h26x_at(gb, next);
     switch (error) {
     case 0: return 0;
     case 1: av_log(avctx, AV_LOG_ERROR, "PTL information too short\n"); break;
@@ -65,14 +42,16 @@ static int parse_ptl(GetBitContext *gb, AVCodecContext *avctx, int present,
 
 static int decode_hrd(GetBitContext *gb, int common, HEVCHdrParams *hdr, int layers)
 {
-    uint64_t error, detail;
-    if (!vive_hevc_hrd((uintptr_t)gb, common, layers, HAVE_BIGENDIAN,
+    FFViveH26xBits b = ff_vive_h26x_bits(gb);
+    uint64_t next, error, detail;
+    if (!vive_hevc_hrd(b.data, b.bytes, b.pos, b.limit, common, layers, HAVE_BIGENDIAN,
                        (uint8_t *)hdr, offsetof(HEVCHdrParams, cpb_cnt_minus1),
                        hdr->cpb_cnt_minus1, sizeof(hdr->cpb_cnt_minus1),
                        (uint8_t *)hdr->elemental_duration_in_tc_minus1, sizeof(hdr->elemental_duration_in_tc_minus1),
                        (uint8_t *)hdr->nal_params, sizeof(hdr->nal_params),
-                       (uint8_t *)hdr->vcl_params, sizeof(hdr->vcl_params), &error, &detail))
+                       (uint8_t *)hdr->vcl_params, sizeof(hdr->vcl_params), &next, &error, &detail))
         return AVERROR_INVALIDDATA;
+    ff_vive_h26x_at(gb, next);
     if (error) {
         av_log(NULL, AV_LOG_ERROR, "nb_cpb %d invalid\n", (int)detail);
         return AVERROR_INVALIDDATA;

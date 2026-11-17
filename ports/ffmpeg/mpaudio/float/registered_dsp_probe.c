@@ -7,6 +7,7 @@
 #include <string.h>
 #include "libavcodec/mpegaudiodsp.h"
 #include "libavutil/cpu.h"
+#include <mp3_window_order.h>
 
 bool vive_mp3_float_window(const uint8_t *, size_t, const uint8_t *, size_t,
                            const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t *);
@@ -56,7 +57,8 @@ static void check_window(unsigned *count)
                 memset(stock, 0xa5, sizeof(stock));
                 assert(vive_mp3_float_window((uint8_t *)(history + pos), 2048,
                        (uint8_t *)dct, 128, (uint8_t *)ff_mpa_synth_window_float, 3072,
-                       (uint8_t *)checked, 128, scalar ? 0 : stride, (uint32_t)dither, &n) && n == 32);
+                       (uint8_t *)checked, 128, mp3_window_order(scalar, stride),
+                       (uint32_t)dither, &n) && n == 32);
                 s.apply_window_float(original + pos, ff_mpa_synth_window_float, &dither, stock, stride);
                 for (int i = 0; i < 32; i++) {
                     if (memcmp(checked + i, stock + i * stride, 4)) {
@@ -89,7 +91,7 @@ static void check_antialias(unsigned *count)
     uint64_t n;
     uint64_t lo, hi;
     assert(vive_mp3_aa_pair(0xc3c58000, 0x42095e6e, 0x3f7fff8d, 0xbb727b46, &lo, &hi));
-    assert(lo == 0xc3c56f63);
+    assert(lo == (MP3_SCALAR_CONTRACTION ? 0xc3c56f64 : 0xc3c56f63));
     assert(vive_test_fused_pair(0xc3c58000, 0x42095e6e, 0x3f7fff8d, 0xbb727b46, &lo, &hi));
     assert(lo == 0xc3c56f64);
     for (unsigned block = 0; block < 4; block++) for (unsigned mixed = 0; mixed < 2; mixed++)

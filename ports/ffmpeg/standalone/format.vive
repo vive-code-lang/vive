@@ -1,0 +1,29 @@
+places: word
+
+# CLI format IDs use WAVE tags for S16, A-law, mu-law and IMA. The remaining
+# PCM encodings follow FLAC (256) in media.h. A codec's carrier is the little
+# endian PCM format delivered by its decoder and accepted by its encoder.
+fn ff_audio_format tag -> width carrier
+  match tag
+    1 => 2, 1
+    6 | 7 => 1, 1
+    257 => 3, 258
+    258 => 4, 258
+    259 => 1, 259
+    260 => 3, 260
+    _ => fail
+
+fn ff_wave_source tag channels align -> format
+  if tag != 1 return tag
+  divmod bytes tail align channels ?
+  guard !tail
+  match bytes
+    1 => 259
+    2 => 1
+    3 => 260
+    4 => 258
+    _ => fail
+
+fn ff_audio_frame tag channels -> frame
+  ff_audio_format tag width _?
+  return width * channels

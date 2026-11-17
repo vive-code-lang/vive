@@ -31,7 +31,7 @@ theorem returned_input (retained : retainedInput d i = true) :
   cases slot : d.args[i]? with
   | none => simp [retainedInput,slot] at retained
   | some s =>
-    have facts : s.live = true ∧ s.ty == .word ∧ d.liveOnExit true s ∧ d.liveOnExit false s := by
+    have facts : s.live = true ∧ inputCarrier d s.ty ∧ d.liveOnExit true s ∧ d.liveOnExit false s := by
       simpa [retainedInput,slot,Bool.and_assoc] using (Bool.and_eq_true_iff.mp retained).2
     rw [returned_at slot]
     cases ok <;> simp [facts.1,facts.2.2.1,facts.2.2.2]

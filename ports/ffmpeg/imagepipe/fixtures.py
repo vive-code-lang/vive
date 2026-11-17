@@ -4,8 +4,10 @@ from pathlib import Path
 import shutil
 import struct
 import subprocess
+import sys
 
-from build import PIPES
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from imagepipe.build import PIPES
 
 # Paths are relative to the FFmpeg FATE sample collection.
 FATE = {

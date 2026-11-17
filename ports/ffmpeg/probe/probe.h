@@ -11,15 +11,16 @@
 enum Container { WAVE = 1, MATROSKA = 2, AIFF = 3 };
 enum Codec { U8 = 1, S16LE, S24LE, S32LE, ALAW, MULAW, S16BE, S24BE, S32BE, MPEG4, AVC, FLAC, S8, F32BE, F64BE };
 enum Section { PACKET, STREAM, CHAPTER, FORMAT, ERROR_SECTION, N_SECTIONS };
-enum Writer { DEFAULT_WRITER, JSON_WRITER, COMPACT_WRITER, FLAT_WRITER, INI_WRITER };
+enum Writer { DEFAULT_WRITER, JSON_WRITER, COMPACT_WRITER, FLAT_WRITER, INI_WRITER, XML_WRITER };
 enum Escape { RAW_ESCAPE, C_ESCAPE, CSV_ESCAPE };
 struct Options {
     enum Writer writer;
     enum Escape escape;
     char separator;
     int optional;
-    bool no_keys, no_wrappers, print_section, hierarchical;
-    const char *path, *entries[N_SECTIONS], *selector, *tag_entries[3], *disposition_entries;
+    uint64_t writer_flags;
+    uint64_t selector_kind,selector_ordinal;
+    const char *path, *entries[N_SECTIONS], *tag_entries[3], *disposition_entries;
     bool section[N_SECTIONS], extra[4], show_entries, count, data, pipe;
 };
 struct Text { const uint8_t *data; size_t len; };

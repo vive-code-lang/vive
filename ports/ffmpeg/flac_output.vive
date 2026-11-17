@@ -1,4 +1,5 @@
 import flac_layout.vive
+import flac/streaminfo.vive
 import wav_mux.vive
 
 places: word
@@ -91,15 +92,9 @@ fn flac_output_header edit dst:mutbytes digest:bytes channels rate bits edit lay
     size = digits + 98
     marker = 0x22
   guard size <= dst.len
-  bytes.read first digest 0 u64be ?
-  bytes.read second digest 8 u64be ?
-  fields = rate << 44 ^ (channels - 1 << 41) ^ bits - 1 << 36 ^ total
   bytes.write dst 0 u32be 0x664c6143 ?
   bytes.write dst 4 u32be marker ?
-  static for index in [8, 10]
-    bytes.write dst index u16be block ?
-  static for (offset, source, target) in [(12, u24be, minFrame), (15, u24be, maxFrame), (18, u64be, fields), (26, u64be, first), (34, u64be, second)]
-    bytes.write dst offset source target ?
+  invoke flac_enc_streaminfo(dst[8,34], digest, block, minFrame, maxFrame, rate, channels, bits, total) ?
   if mask != 0
     output_comment(..)?
   return size

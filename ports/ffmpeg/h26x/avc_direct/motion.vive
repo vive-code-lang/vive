@@ -1,0 +1,384 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVC B-slice direct motion prediction, FFmpeg libavcodec/h264_direct.c.
+# Copyright (c) 2003 Michael Niedermayer.
+places: word
+places refs mvs subs:mutbytes
+arithmetic wrapping
+
+extern c avd_layout job -> mx my xy mb_stride b_stride parity fieldoff direct8 = vv_avd_layout
+extern c avd_wait_info job -> enabled height field reference = vv_avd_wait_info
+extern c avd_wait job line field = vv_avd_wait
+extern c avd_macroblock job xy -> kind = vv_avd_macroblock
+extern c avd_col_ref job xy list offset -> value = vv_avd_col_ref
+extern c avd_col_mv job xy list offset -> x y = vv_avd_col_mv
+extern c avd_col_info job -> long cols_mbaff x264 = vv_avd_col_info
+extern c avd_map_load job bank list index -> mapped = vv_avd_map_load
+extern c avd_scale_load job bank index -> scale = vv_avd_scale_load
+
+private fn avd_await job row
+  let enabled height field reference
+  avd_wait_info .. ?
+  guard enabled else done
+  line = row << 4
+  maximum = height << 4
+  if field
+    sar line line 1 64
+    maximum >>= 1
+  maximum -= 1
+  if (line ^ 0x8000000000000000) > (maximum ^ 0x8000000000000000)
+    line = maximum
+  bottom = if field && reference != 1 then 1 else 0
+  avd_wait job line bottom ?
+  done:
+
+private fn avd_pack x y -> packed
+  return (x & 65535) | ((y & 65535) << 16)
+
+private fn avd_mv mvs list cell big -> packed
+  at = (list * 40 + cell) << 2
+  if big
+    xy = mvs.u32be[at]
+    return (xy >> 16) | ((xy & 65535) << 16)
+  return mvs.u32le[at]
+
+private fn avd_store_vectors mvs list cell side value big
+  raw = value
+  if big
+    raw = (value >> 16) | ((value & 65535) << 16)
+  y = 0
+  while y < side
+    x = 0
+    while x < side
+      at = (list * 40 + cell + y * 8 + x) << 2
+      if big
+        mvs.u32be[at] = raw
+      else
+        mvs.u32le[at] = raw
+      x += 1
+    y += 1
+
+private fn avd_store_refs refs list cell side ref
+  y = 0
+  while y < side
+    x = 0
+    while x < side
+      at = list * 40 + cell + y * 8 + x
+      refs[at] = ref & 255
+      x += 1
+    y += 1
+
+private fn avd_sub subs i big -> value
+  at = i << 1
+  if big return subs.u16be[at]
+  return subs.u16le[at]
+
+private fn avd_set_sub subs i value big
+  at = i << 1
+  if big
+    subs.u16be[at] = value
+  else
+    subs.u16le[at] = value
+
+private fn avd_fold kind -> result
+  # Remove 8x8/16x8/8x16 and second-partition references.
+  return (kind & 0xffff5f8f) | 0x108
+
+# H.264 uses the same colocated geometry in spatial and temporal prediction.
+# Four-byte MVs are indexed in 4x4 units. AVPicture refs are indexed in 8x8 units.
+private fn avd_geometry job before spatial base_sub -> kind subtype xy_out col0 col1 b8_out b4_out ref_bias mv_bias
+  let mx my xy mb_stride b_stride parity fieldoff direct8
+  avd_layout job mx my xy mb_stride b_stride parity fieldoff direct8 ?
+  ref = avd_macroblock(job, xy)?
+  row = my
+  b4 = b_stride
+  b8 = 2
+  k = before
+  b8input = before & 64
+  data = base_sub | 0x108
+  flags = if spatial then 0 else 0xf000
+  if ref & 128
+    if !(before & 128)
+      row = (my & 0xfffffffffffffffe) + parity
+      xy = mx + row * mb_stride
+      b8 = 0
+    else
+      row += fieldoff
+      xy += mb_stride * fieldoff
+    goto single
+  if !(before & 128)
+    goto single
+  row = my & 0xfffffffffffffffe
+  xy = mx + row * mb_stride
+  first = avd_macroblock(job, xy)?
+  second = avd_macroblock(job, xy + mb_stride)?
+  b8 = 2 + 4 * mb_stride
+  b4 *= 6
+  if (first ^ second) & 128
+    first &= 0xffffff7f
+    second &= 0xffffff7f
+  if (first & 15) && (second & 15) && !b8input
+    k |= 0x110 | flags
+  else
+    k |= 64 | flags
+  goto selected
+  single:
+  first = avd_macroblock(job, xy)?
+  second = first
+  if !b8input && (first & 15)
+    single_flags = if spatial then 0 else 0x5000
+    k |= 0x108 | single_flags
+  else
+    if !b8input && (first & 48)
+      k |= 256 | flags | (first & 48)
+    else
+      if !direct8
+        data += 56
+      k |= 64 | flags
+  selected:
+  avd_await job row ?
+  rb = mb = 0
+  if !b8 && (my & 1)
+    rb = 2
+    mb = 2 * b4
+  return k, data, xy, first, second, b8, b4, rb, mb
+
+private fn avd_median a b c -> median
+  # Bias the signed 16-bit components into unsigned order.
+  x = (a & 65535) ^ 32768
+  y = (b & 65535) ^ 32768
+  z = (c & 65535) ^ 32768
+  low = min(x, y)
+  high = max(x, y)
+  return min(high, max(low, z)) ^ 32768
+
+private fn avd_neighbors refs mvs list big -> reference value
+  base = list * 40
+  left = refs[base + 11]
+  top = refs[base + 4]
+  cpos = 8
+  diagonal = refs[base + cpos]
+  if diagonal == 254
+    cpos = 3
+    diagonal = refs[base + cpos]
+  r = min(left, min(top, diagonal))
+  if r >= 128 return 255, 0
+  a = avd_mv(mvs, list, 11, big)?
+  b = avd_mv(mvs, list, 4, big)?
+  c = avd_mv(mvs, list, cpos, big)?
+  votes = 0
+  if r == left
+    votes += 1
+    choice = a
+  else
+    choice = 0
+  if r == top
+    votes += 1
+    choice = b
+  if r == diagonal
+    votes += 1
+    choice = c
+  if votes > 1
+    x = avd_median(a, b, c)?
+    y = avd_median(a >> 16, b >> 16, c >> 16)?
+    choice = avd_pack(x, y)?
+  return r, choice
+
+# The source-list exception for old x264 encoders applies only to a
+# same-field colocated picture. A zero result here means no list qualifies.
+private fn avd_zero_list job xy off allow_l1 -> list_plus
+  r = avd_col_ref(job, xy, 0, off)?
+  if !r return 1
+  if r >= 0x8000000000000000 && allow_l1
+    b = avd_col_ref(job, xy, 1, off)?
+    if !b return 2
+  return 0
+
+private fn avd_near_zero job xy list index -> yes
+  let x y
+  avd_col_mv job xy list index x y ?
+  return if x + 1 <= 2 && y + 1 <= 2 then 1 else 0
+
+private fn avd_fills refs mvs cell side r0 r1 v0 v1 big
+  avd_store_refs refs 0 cell side r0 ?
+  avd_store_refs refs 1 cell side r1 ?
+  avd_store_vectors mvs 0 cell side v0 big ?
+  avd_store_vectors mvs 1 cell side v1 big ?
+
+private fn avd_spatial job refs mvs subs before big -> after
+  let r0 r1 v0 v1
+  avd_neighbors refs mvs 0 big r0 v0 ?
+  avd_neighbors refs mvs 1 big r1 v1 ?
+  b8input = before & 64
+  k = before
+  base = 0xf000
+  if r0 == 255
+    base &= 0xcfff
+    if !b8input
+      k &= 0xffffcfff
+  if r1 == 255
+    base &= 0x3fff
+    if !b8input
+      k &= 0xffff3fff
+  if r0 == 255 && r1 == 255
+    r0 = r1 = 0
+    base = 0xf000
+    if !b8input
+      k |= base
+  if !(b8input | v0 | v1)
+    avd_fills refs mvs 12 4 r0 r1 0 0 big ?
+    return avd_fold(k)?
+  let kind subtype xy col0 col1 b8 b4 rb mb
+  avd_geometry job k 1 base kind subtype xy col0 col1 b8 b4 rb mb ?
+  let long cols_mbaff x264
+  avd_col_info .. ?
+  mismatch = (kind ^ col0) & 128
+  whole = if !mismatch && (kind & 8) then 1 else 0
+  count = if whole then 1 else 4
+  hits = i = 0
+  while i < count
+    x8 = i & 1
+    y8 = i >> 1
+    cell = 12 + 2 * x8 + 16 * y8
+    side = if whole then 4 else 2
+    if !whole
+      old = avd_sub(subs, i, big)?
+      if b8input && !(old & 256)
+        goto next
+      avd_set_sub subs i subtype big ?
+    avd_fills refs mvs cell side r0 r1 v0 v1 big ?
+    colocated = if mismatch && y8 then col1 else col0
+    guard !(colocated & 7), !long else next
+    allow = if mismatch || x264 > 33 then 1 else 0
+    source_ref = if mismatch then (rb + x8 + y8 * b8) else (rb + i)
+    which = avd_zero_list(job, xy, source_ref, allow)?
+    guard which != 0 else next
+    list = which - 1
+    if whole || mismatch || (subtype & 8)
+      source = mb + x8 * 3
+      if mismatch
+        source += y8 * b4
+      else
+        source += y8 * 3 * b4
+      small = avd_near_zero(job, xy, list, source)?
+      if small
+        if !r0
+          avd_store_vectors mvs 0 cell side 0 big ?
+        if !r1
+          avd_store_vectors mvs 1 cell side 0 big ?
+        hits += if mismatch then 1 else 4
+    else
+      m = j = 0
+      while j < 4
+        sx = j & 1
+        sy = j >> 1
+        source = mb + x8 * 2 + sx + (y8 * 2 + sy) * b4
+        small = avd_near_zero(job, xy, list, source)?
+        if small
+          at = cell + sx + 8 * sy
+          if !r0
+            avd_store_vectors mvs 0 at 1 0 big ?
+          if !r1
+            avd_store_vectors mvs 1 at 1 0 big ?
+          m += 1
+        j += 1
+      if !(m & 3)
+        collapsed = subtype - 56
+        avd_set_sub subs i collapsed big ?
+      hits += m
+    next:
+    i += 1
+  group_mask = if mismatch then 3 else 15
+  if !whole && !b8input && !(hits & group_mask) return avd_fold(kind)?
+  return kind
+
+private fn avd_temporal_ref job xy index ref_offset bank -> list mapped scale
+  r = avd_col_ref(job, xy, 0, index)?
+  which = 0
+  if r >= 0x8000000000000000
+    which = 1
+    r = avd_col_ref(job, xy, 1, index)?
+  target = avd_map_load(job, bank, which, r + ref_offset)?
+  factor = avd_scale_load(job, bank, target)?
+  return which, target, factor
+
+private fn avd_scaled job xy list index factor mismatch field -> v0 v1
+  let vx vy
+  avd_col_mv job xy list index vx vy ?
+  if mismatch
+    if !field
+      vy <<= 2
+    if vy >= 0x8000000000000000
+      vy += 1
+    sar vy vy 1 64
+  dx = factor * vx + 128
+  dy = factor * vy + 128
+  sar dx dx 8 64
+  sar dy dy 8 64
+  a = avd_pack(dx, dy)?
+  b = avd_pack(dx - vx, dy - vy)?
+  return a, b
+
+private fn avd_temporal job refs mvs subs before big bank_seed -> after
+  let kind subtype xy col0 col1 b8 b4 rb mb
+  avd_geometry job before 0 0x5000 kind subtype xy col0 col1 b8 b4 rb mb ?
+  let long cols_mbaff x264
+  avd_col_info .. ?
+  field = kind & 128
+  ref_offset = (cols_mbaff << 4) & (col0 >> 3)
+  bank = if field then bank_seed else 2
+  mismatch = (kind ^ col0) & 128
+  whole = if !mismatch && (kind & 8) then 1 else 0
+  count = if whole then 1 else 4
+  i = 0
+  while i < count
+    x8 = i & 1
+    y8 = i >> 1
+    cell = 12 + 2 * x8 + 16 * y8
+    side = if whole then 4 else 2
+    if !whole
+      old = avd_sub(subs, i, big)?
+      if (before & 64) && !(old & 256)
+        goto next
+      avd_set_sub subs i subtype big ?
+    colocated = if mismatch && y8 then col1 else col0
+    if colocated & 7
+      avd_fills refs mvs cell side 0 0 0 0 big ?
+      goto next
+    source_ref = if mismatch then (rb + x8 + y8 * b8) else (rb + i)
+    let list mapped scale
+    list, mapped, scale = avd_temporal_ref(job, xy, source_ref, ref_offset, bank)?
+    avd_store_refs refs 0 cell side mapped ?
+    avd_store_refs refs 1 cell side 0 ?
+    cells = if whole || mismatch || (subtype & 8) then 1 else 4
+    j = 0
+    while j < cells
+      sx = j & 1
+      sy = j >> 1
+      at = cell + sx + 8 * sy
+      if cells == 4
+        source = mb + x8 * 2 + sx + (y8 * 2 + sy) * b4
+        extent = 1
+      else
+        source = mb + x8 * 3
+        if mismatch
+          source += y8 * b4
+        else
+          source += y8 * 3 * b4
+        extent = side
+      a, b = avd_scaled(job, xy, list, source, scale, mismatch, field)?
+      avd_store_vectors mvs 0 at extent a big ?
+      avd_store_vectors mvs 1 at extent b big ?
+      j += 1
+    next:
+    i += 1
+  return kind
+
+fn avc_direct_motion job edit refs mvs subs, kind spatial y mbaff big -> after
+  row = y
+  if kind & 128
+    row += 1
+  avd_await job row ?
+  if spatial
+    return avd_spatial(.., kind, big)?
+  bank = if mbaff then (y & 1) else 2
+  return avd_temporal(.., kind, big, bank)?

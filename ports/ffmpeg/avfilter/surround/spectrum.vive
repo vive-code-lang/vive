@@ -1,0 +1,209 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Per-bin analysis and synthesis, FFmpeg (c) 2017 Paul B Mahol.
+import geometry.vive
+places: word
+places fl fr p2 p3 p4 p5 samples:bytes
+places scene output history:mutbytes
+
+private fn complex_at samples off big -> real imag
+  a = samples.u32(big)[off]?
+  b = samples.u32(big)[off +% 4]?
+  real, imag = a, b
+
+private fn polar samples off big -> real imag magnitude phase
+  complex_at samples off big a b ?
+  m = sr_hypot_bits(a, b)?
+  p = sr_atan_bits(b, a)?
+  real, imag, magnitude, phase = a, b, m, p
+
+private fn combined_phase lr li rr ri -> phase
+  let a b c d:f32
+  fp.from_bits a lr ?
+  fp.from_bits b li ?
+  fp.from_bits c rr ?
+  fp.from_bits d ri ?
+  a += c
+  b += d
+  phase = sr_atan_bits(b.bits, a.bits)?
+
+private fn mean a b -> result
+  let x y half:f32
+  fp.from_bits x a ?
+  fp.from_bits y b ?
+  fp.from_bits half 0x3f000000 ?
+  x = (x + y) * half
+  result = x.bits
+
+private fn scale magnitude factor -> product
+  let mag weight:f32
+  fp.from_bits mag magnitude ?
+  fp.from_bits weight factor ?
+  mag *= weight
+  product = mag.bits
+
+private fn rectangular magnitude phase -> real imag
+  let mag c s:f32
+  fp.from_bits mag magnitude ?
+  sr_trig phase sb cb ?
+  fp.from_bits c cb ?
+  fp.from_bits s sb ?
+  c = mag * c
+  s = mag * s
+  real, imag = c.bits, s.bits
+
+# The direct 7.1 producer scales each phase component by its channel gain.
+# Operand order also preserves the FFT source's NaN payload in that speaker.
+private fn direct_complex magnitude phase -> real imag
+  sr_trig phase sb cb ?
+  re = scale(cb, magnitude)?
+  im = scale(sb, magnitude)?
+  real, imag = re, im
+
+# Stereo scene words: x, y, total/center/LFE magnitudes, L/R/center/LFE phases.
+private fn stereo_bin fl fr p2 scene off base n mode lfe subtract low high angle focus big
+  let cm cp lfem lfep total
+  polar fl off big lr li lm lp ?
+  polar fr off big rr ri rm rp ?
+  all = sr_hypot_bits(lm, rm)?
+  sr_coordinates lm rm lp rp 0 x0 y0 ?
+  sr_angle x0 y0 angle x1 y1 ?
+  sr_focus x1 y1 focus x y ?
+  if mode == 2
+    polar p2 off big cr ci cm cp ?
+  else
+    cm = mean(lm, rm)?
+    cp = combined_phase(lr, li, rr, ri)?
+  if mode == 1
+    polar p2 off big lr0 li0 lfem lfep ?
+    total = all
+  else
+    sr_low_band n lfe low high cm all subtract lfem total ?
+    lfep = cp
+  static for (field, offset) in [(x,0), (y,4), (total,8), (cm,12), (lfem,16), (lp,20), (rp,24), (cp,28), (lfep,32)]
+    scene.u32(big)[base +% offset] = field
+
+# One side of a 5.0/5.1 scene: stereo-position, total magnitude and phases
+# for the front, back and side speakers. The missing speaker uses their sum.
+private fn side_pair first other:bytes scene off base side back big
+  polar first off big ar ai am ap ?
+  polar other off big br bi bm bp ?
+  combined = combined_phase(ar, ai, br, bi)?
+  sr_coordinates am bm ap bp 1 x y ?
+  total = sr_hypot_bits(am, bm)?
+  xy = base +% (side <<% 3)
+  ch = base +% (side <<% 2)
+  scene.u32(big)[xy] = x
+  scene.u32(big)[xy +% 4] = y
+  scene.u32(big)[ch +% 16] = total
+  scene.u32(big)[ch +% 24] = ap
+  if back
+    scene.u32(big)[ch +% 32] = bp
+    scene.u32(big)[ch +% 40] = combined
+  else
+    scene.u32(big)[ch +% 32] = combined
+    scene.u32(big)[ch +% 40] = bp
+
+private fn multi_bin fl fr p2 p3 p4 p5 scene off base n mode lfe low high big
+  let lr li
+  complex_at p2 off big cr ci ?
+  scene.u32(big)[base +% 48] = cr
+  scene.u32(big)[base +% 52] = ci
+  if mode == 3
+    side_pair fl p3 scene off base 0 0 big ?
+    side_pair fr p4 scene off base 1 0 big ?
+    cm = sr_hypot_bits(cr, ci)?
+    cp = sr_atan_bits(ci, cr)?
+    # The 5.0 upmixer filters LFE from the center; each side keeps its own total.
+    sr_low_band n lfe low high cm 0 0 lb unused ?
+    direct_complex lb cp lr li ?
+  else
+    back = 0
+    if mode == 5
+      back = 1
+    side_pair fl p4 scene off base 0 back big ?
+    side_pair fr p5 scene off base 1 back big ?
+    complex_at p3 off big lr li ?
+  scene.u32(big)[base +% 56] = lr
+  scene.u32(big)[base +% 60] = li
+
+fn surround_analyze fl fr p2 p3 p4 p5 scene mode lfe subtract low high angle focus big
+  guard fl.len == fr.len, fl.len & 7 == 0, scene.len >> 3 == fl.len
+  off = base = n = 0
+  while off < fl.len
+    if mode < 3
+      stereo_bin fl fr p2 scene off base n mode lfe subtract low high angle focus big ?
+    else
+      multi_bin fl fr p2 p3 p4 p5 scene off base n mode lfe low high big ?
+    off +%= 8
+    base +%= 64
+    n +%= 1
+
+private fn synth_stereo bin:bytes history base at mode role spread_x spread_y smooth big -> real imag
+  phase_off = 28
+  mag_off = 8
+  if role == 2
+    mag_off = 12
+  if role == 3
+    mag_off = 16
+    if mode == 1
+      phase_off = 32
+  if role == 0 || role == 4 || role == 7
+    phase_off = 20
+  if role == 1 || role == 5 || role == 8
+    phase_off = 24
+  mag = bin.u32(big)[base +% mag_off]?
+  phase = bin.u32(big)[base +% phase_off]?
+  weight = 0x3f800000
+  if !(mode == 1 && role == 3) && !(mode == 2 && role == 2)
+    x = bin.u32(big)[base]?
+    y = bin.u32(big)[base +% 4]?
+    weight = sr_factors(x, y, role, 0, spread_x, spread_y)?
+  if smooth != 0 && smooth < 0x80000000
+    old = history.u32(big)[at]?
+    weight = sr_smooth(smooth, weight, old)?
+    history.u32(big)[at] = weight
+  magnitude = scale(mag, weight)?
+  rectangular magnitude phase real imag ?
+
+private fn synth_multi bin:bytes base role spread_x spread_y big -> real imag
+  if role == 2
+    start = base +% 48
+    complex_at bin start big real imag ?
+    return
+  if role == 3
+    start = base +% 56
+    complex_at bin start big real imag ?
+    return
+  side = 0
+  if role == 1 || role == 5 || role == 8
+    side = 1
+  xy = base +% (side <<% 3)
+  ch = base +% (side <<% 2)
+  x = bin.u32(big)[xy]?
+  y = bin.u32(big)[xy +% 4]?
+  total = bin.u32(big)[ch +% 16]?
+  angle_at = 24
+  if role == 4 || role == 5
+    angle_at = 32
+  if role == 7 || role == 8
+    angle_at = 40
+  phase = bin.u32(big)[ch +% angle_at]?
+  weight = sr_factors(x, y, role, 1, spread_x, spread_y)?
+  magnitude = scale(weight, total)?
+  direct_complex magnitude phase real imag ?
+
+fn surround_synthesize input:bytes output history mode role spread_x spread_y smooth big
+  guard output.len & 7 == 0, input.len >> 3 == output.len
+  base = off = 0
+  while off < output.len
+    let real imag
+    if mode < 3
+      at = off >> 1
+      synth_stereo input history base at mode role spread_x spread_y smooth big real imag ?
+    else
+      synth_multi input base role spread_x spread_y big real imag ?
+    output.u32(big)[off] = real
+    output.u32(big)[off +% 4] = imag
+    drop real, imag
+    base +%= 64
+    off +%= 8

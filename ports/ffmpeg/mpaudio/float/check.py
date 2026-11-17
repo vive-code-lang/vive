@@ -1,4 +1,4 @@
-"""Grade the registered x86-64 float DSP against the pinned stock FFmpeg."""
+"""Grade the registered Layer III float DSP against the pinned stock FFmpeg."""
 import argparse
 import json
 import os
@@ -13,7 +13,7 @@ MPA = HERE.parent
 sys.path.insert(0, str(MPA.parents[2]))
 from ports.ffmpeg.mpaudio import check as registration
 from ports.ffmpeg.mpaudio.float.antialias_check import oracle
-from ports.ffmpeg.mpaudio.float.build import objects
+from ports.ffmpeg.mpaudio.float.build import install_window_order, native_order, objects
 from ports.ffmpeg.mpaudio.float.spectrum import compare as compare_spectrum
 from ports.ffmpeg.mpaudio.scalefactors_check import intensity_fixture
 from ports.ffmpeg.mpaudio.spectral_registered_check import make_command
@@ -25,15 +25,21 @@ SAN = ["-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-fno-omit-f
 def client(build, output, cc, observed=False, instrumented=()):
     src = (build / "src").resolve()
     flags = ["-DVIVE_PROBE=" + str(int(observed)), "-I", build, "-I", src]
-    observe = [HERE / "observe.c", *(["-Wl,--wrap=" + symbol for symbol in SYMBOLS]
-                                     if observed else ["-DVIVE_FLOAT_CPU_ONLY"])]
+    objects = list(instrumented)
+    if observed:
+        mode = "sanitize" if instrumented else "observed"
+        redirect = ["-D" + symbol + "=__wrap_" + symbol for symbol in SYMBOLS]
+        objects.insert(0, registration.decoder_object(build, output.parent, "float", mode, redirect))
+        flags.extend("-D__real_" + symbol + "=" + symbol for symbol in SYMBOLS)
+    else:
+        flags.append("-DVIVE_FLOAT_CPU_ONLY")
     libs = [build / name / (name + ".a") for name in ("libavformat", "libavcodec", "libavutil")]
     link = build.parent / "link"
-    if link.is_dir():
-        libs.append(link / "libvive_mpaudio.a")
+    if (link / "libvive_mpaudio.a").is_file():
+        libs.extend(["-L" + str(link), link / "libvive_mpaudio.a"])
     sanitizer = SAN if instrumented else []
-    subprocess.run([cc, "-std=c11", "-O2", *sanitizer, *flags, MPA / "registered_api.c", *observe, *instrumented,
-                    *libs, "-pthread", "-lm", "-latomic", "-o", output], check=True)
+    subprocess.run([cc, "-std=c11", "-O2", *sanitizer, *flags, MPA / "registered_api.c",
+                    HERE / "observe.c", *objects, *libs, *registration.link_flags(build), "-o", output], check=True)
     return output
 
 
@@ -45,15 +51,16 @@ def direct(stock, work, core, cc):
     subprocess.run([cc, "-O3", "-fno-signed-zeros", "-fno-math-errno", "-DREF_NAME=ref_antialias",
                     "-c", reference, "-o", stock_obj], check=True)
     compiled = objects(work / "san", core, cc, sanitize=True)
+    install_window_order(work, cc)
     fused = work / "fused.c"
     with fused.open("w") as stream:
         subprocess.run([core / ".lake/build/bin/nativeC", "export", HERE / "butterfly.vive",
                         "mp3_aa_pair_fused", "vive_test_fused_pair"], stdout=stream, check=True)
     probe = work / "direct"
     subprocess.run([cc, "-O2", "-ffp-contract=off", "-frounding-math", *SAN, "-I", stock, "-I", src,
-                    "-I", core / "runtime", HERE / "registered_dsp_probe.c", fused,
+                    "-I", work, "-I", core / "runtime", HERE / "registered_dsp_probe.c", fused,
                     stock_obj, *compiled, stock / "libavcodec/libavcodec.a", stock / "libavutil/libavutil.a",
-                    "-pthread", "-lm", "-latomic", "-o", probe], check=True)
+                    *registration.link_flags(stock), "-o", probe], check=True)
     return subprocess.check_output([probe], text=True).strip(), compiled
 
 
@@ -106,8 +113,7 @@ def main():
     stock_api = client(stock, work / "stock-api", args.cc)
     checked_api = client(checked, work / "checked-api", args.cc)
     observed_api = client(checked, work / "observed-api", args.cc, observed=True)
-    decoder = registration.decoder_object(checked, work, "float", "sanitize")
-    san_api = client(checked, work / "san-api", args.cc, observed=True, instrumented=[decoder, *san_dsp])
+    san_api = client(checked, work / "san-api", args.cc, observed=True, instrumented=san_dsp)
     inputs = sorted(samples.glob("*.mp3")) + sorted((samples / "mp3-conformance").glob("*.bit"))
     vectors = (args.vectors or samples / "minimp3").resolve()
     external = [vectors / name for name in ("l3-he_mode.bit", "l3-test45.bit", "l3-test46.bit")]
@@ -160,9 +166,13 @@ def main():
     assert denied[0][:3] == denied[1][:3] == denied[2][:3] and denied[0][0] == 23 and not denied[0][2]
     stock_pcm = decode(stock / "ffmpeg", example, "mp3float")
     mutations = []
-    for source, before, after in ((HERE / "butterfly.vive", "(cs, ca, sub, low)", "(cs, ca, add, low)"),
-                                  (HERE / "window.vive", "fp.sub(sum, sum, prod)", "fp.add(sum, sum, prod)"),
-                                  (MPA / "requant.vive", "fp.of_word(sample, magnitude)", "fp.of_word(sample, magnitude)\n  fp.neg(sample, sample)")):
+    butterfly = ("term = -ca", "term = ca") if native_order(args.cc)[0] else (
+        "(cs, ca, sub, low)", "(cs, ca, add, low)")
+    for source, before, after in ((HERE / "butterfly.vive", *butterfly),
+                                  (HERE / "window.vive", "pcm.u32le[sample << 2] = word",
+                                   "pcm.u32le[sample << 2] = word ^ 0x100"),
+                                  (MPA / "requant.vive", "fp.of_word sample magnitude",
+                                   "fp.of_word sample magnitude\n  sample = -sample")):
         exe = mutant(checked, work, core, args.cc, source, before, after)
         changed = decode(exe, example, "mp3float")
         different = sum(x != y for x, y in zip(changed, stock_pcm))
@@ -171,7 +181,8 @@ def main():
     imports = {}
     for kind, build in (("stock", stock), ("checked", checked)):
         nm = subprocess.check_output(["nm", "-u", build / "libavcodec/mpegaudiodec_float.o"], text=True)
-        imports[kind] = [symbol for symbol in SYMBOLS if symbol in nm.split()]
+        undefined = {name.lstrip("_") for name in nm.split()}
+        imports[kind] = [symbol for symbol in SYMBOLS if symbol in undefined]
     assert imports == {"stock": [], "checked": list(SYMBOLS)}
     subprocess.run(["make", "-s", "SAMPLES=" + str(samples), "fate-mp3"], cwd=checked, check=True)
     fate = sorted(p.read_text().split(":", 2)[:2] for p in (checked / "tests/data/fate").glob("mp3-*.rep"))

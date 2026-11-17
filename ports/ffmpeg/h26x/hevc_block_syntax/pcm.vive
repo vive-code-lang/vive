@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# HEVC intra PCM block sizes, sample planes and bypass coverage.
+places: word
+arithmetic wrapping
+
+extern c mark_row job at count = ff_vive_hpcm_mark
+extern c take_bytes job count = ff_vive_hpcm_take
+extern c mark_boundary job = ff_vive_hpcm_boundary
+extern c open_bits job bits -> status = ff_vive_hpcm_open
+extern c put_plane job plane x y w h depth = ff_vive_hpcm_plane
+
+fn hevc_pcm_block job x y log_size chroma hx1 hy1 hx2 hy2 luma_depth chroma_depth disabled -> status
+  side = 1 << log_size
+  length = side * side * luma_depth
+  w1 = side >> hx1
+  h1 = side >> hy1
+  w2 = side >> hx2
+  h2 = side >> hy2
+  if chroma != 0
+    length += (w1 * h1 + w2 * h2) * chroma_depth
+  take_bytes(job, (length + 7) >> 3)?
+  if disabled == 0
+    mark_boundary(job)?
+  ret = open_bits(job, length)?
+  if ret != 0
+    return ret
+  put_plane(job, 0, x, y, side, side, luma_depth)?
+  if chroma != 0
+    put_plane(job, 1, x >> hx1, y >> hy1, w1, h1, chroma_depth)?
+    put_plane(job, 2, x >> hx2, y >> hy2, w2, h2, chroma_depth)?
+  return 0
+
+fn hevc_mark_bypass job stride x y log_size pu_log w h
+  side = 1 << log_size
+  right = min(x + side, w) >> pu_log
+  bottom = min(y + side, h) >> pu_log
+  left = x >> pu_log
+  row = y >> pu_log
+  while row < bottom
+    mark_row(job, row * stride + left, right - left)?
+    row += 1
+
+fn hevc_mark_span edit dst:mutbytes
+  i = 0
+  while i < dst.len
+    dst[i] = 2
+    i += 1

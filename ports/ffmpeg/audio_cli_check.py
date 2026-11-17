@@ -5,12 +5,13 @@ import os
 from pathlib import Path
 import random
 import select
+import struct
 import subprocess
 import sys
 import tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fixtures import command
+from fixtures import command, format_fields, riff
 
 WIDTH = {'u8': 1, 's16le': 2, 's24le': 3, 's24be': 3, 's32le': 4, 'alaw': 1, 'mulaw': 1}
 WAVE_PCM = ('u8', 's16le', 's24le', 's32le')
@@ -55,8 +56,32 @@ def chunks(file, open_size=False):
     return fields
 
 
+def option_cases(cli, temp):
+    samples = (-32768, -4, -2, -1, 0, 2, 3, 32767)
+    pcm = struct.pack('<8h', *samples)
+    source = riff([(b'fmt ', format_fields(tag=1, channels=1, rate=8000, bits=16)), (b'data', pcm)])
+    target = temp/'options.wav'
+    command = [cli, '-y', '-loglevel', 'error', '-f', 'wav', '-ar', 'invalid', '-ar', ' +8000',
+               '-i', 'pipe:0', '-f', 'wav', '-c:a', 'pcm_s16le', '-bitexact']
+    gains = [('volume=volume=0x1.8p-1:precision=fixed', 192),
+             ('volume=1.953125e-3:precision=fixed', 1),
+             ('volume=-0:precision=fixed', 0)]
+    for spelling, gain in gains:
+        run([*command, '-filter:a', spelling, target], source)
+        actual = chunks(target.read_bytes())[b'data']
+        assert actual == struct.pack('<8h', *((x * gain + 128) >> 8 for x in samples)), spelling
+    refusals = [('-af', 'volume=nan:precision=fixed'), ('-af', 'volume=-1:precision=fixed'),
+                ('-af', 'volume=1:precision=float'), ('-ac', '2'), ('-rf64', 'invalid')]
+    for option in refusals:
+        target.write_bytes(b'owned by caller')
+        result = subprocess.run([*command, *option, target], input=source, capture_output=True)
+        assert result.returncode == 2 and target.read_bytes() == b'owned by caller', option
+    return len(gains) + len(refusals)
+
+
 def check(cli, stock, temp, flac):
     counts = {k: 0 for k in ('raw', 'wave', 'flac', 'refusals')}
+    counts['options'] = option_cases(cli, temp)
     for src in WIDTH:
         for dst in WIDTH:
             channels = 2

@@ -43,14 +43,34 @@ int main(int argc, char **argv)
         *value++ = 0;
         av_dict_set(&options, key, value, 0);
     }
-    int flags = first < argc && !strcmp(argv[first], "write") ? AVIO_FLAG_WRITE : AVIO_FLAG_READ;
-    first += flags == AVIO_FLAG_WRITE;
+    int flags = AVIO_FLAG_READ;
+    if (first < argc && !strcmp(argv[first], "write")) { flags = AVIO_FLAG_WRITE; first++; }
+    else if (first < argc && !strcmp(argv[first], "both")) { flags = AVIO_FLAG_READ_WRITE; first++; }
+    if (first < argc && !strcmp(argv[first], "nonblock")) { flags |= AVIO_FLAG_NONBLOCK; first++; }
     int ret = ffurl_open_whitelist(&io, argv[1], flags, NULL, &options, NULL, NULL, NULL);
     av_dict_free(&options);
     printf("open %d\n", ret);
     if (ret < 0) return 0;
     printf("stream %d packet %d/%d\n", io->is_streamed, io->min_packet_size, io->max_packet_size);
     for (int i = first; i < argc; i++) {
+        if (!strcmp(argv[i], "accept")) {
+            URLContext *child = NULL;
+            int code = ffurl_accept(io, &child);
+            printf("accept %d\n", code);
+            if (code < 0) break;
+            ffurl_closep(&io);
+            io = child;
+            continue;
+        }
+        if (!strcmp(argv[i], "window")) {
+            int size = io->prot->url_get_short_seek(io);
+            printf("window %d\n", size > 0 ? 1 : size);
+            continue;
+        }
+        if (!strcmp(argv[i], "shutdown-write")) {
+            printf("shutdown %d\n", io->prot->url_shutdown(io, AVIO_FLAG_WRITE));
+            continue;
+        }
         char op = argv[i][0];
         char *arg = argv[i] + 1;
         int64_t n = strtoll(arg, NULL, 10);

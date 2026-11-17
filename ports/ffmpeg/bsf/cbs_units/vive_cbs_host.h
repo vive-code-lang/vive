@@ -1,6 +1,13 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include <vive_cbs_job.h>
 
+ViveCBSJob ff_vive_cbs_begin(AVBSFContext *bsf, AVPacket *packet,
+                             CodedBitstreamContext **input, CodedBitstreamContext **output,
+                             CodedBitstreamFragment *fragment)
+{
+    return (ViveCBSJob){ bsf, packet, input, output, fragment, AVERROR(EINVAL) };
+}
+
 bool ff_vive_cbs_open_input(uint64_t ref)
 {
     ViveCBSJob *j = vive_cbs_job(ref);

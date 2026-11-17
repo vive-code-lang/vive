@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg surround filter by Paul B Mahol.
+places: word
+
+extern c cutoff_error ctx = vsu_cutoff_error
+extern c layout_error ctx = vsu_layout_error
+extern c select_mode ctx mode = vsu_select_mode
+extern c window_new ctx size = vsu_window_new
+extern c window_generate ctx -> recommended = vsu_window_generate
+extern c scratch_new size -> handle = vsu_scratch_new
+extern c window_finish ctx handle recommended = vsu_window_finish
+extern c scratch_free handle = vsu_scratch_free
+extern c update_hop ctx = vsu_update_hop
+extern c apply_spread ctx = vsu_apply_spread
+extern c transform_bank ctx output count = vsu_transform_bank
+extern c transform_init ctx output index size -> code = vsu_transform_init
+extern c level_bank ctx output count = vsu_level_bank
+extern c apply_levels ctx output = vsu_apply_levels
+extern c plane_new ctx slot samples -> yes = vsu_plane_new
+extern c cutoffs ctx rate = vsu_cutoffs
+extern c scene_new ctx bins = vsu_scene_new
+extern c plane_free ctx slot = vsu_plane_free
+extern c transform_free ctx output index = vsu_transform_free
+extern c storage_free ctx slot = vsu_storage_free
+
+# Native channel order is ascending speaker bit. These are the output
+# layouts for which FFmpeg defines an upmix.
+private fn output_layout mask -> valid
+  static for supported in [0x4,0x3,0xb,0x103,0x603,0x7,0xf,0x33,0x107,0x10f,0x607,0x60f,0x37,0x3f,0x707,0x70f,0x637,0x63f,0x737]
+    if mask == supported return 1
+  return 0
+
+private fn layout_mode input output -> mode
+  valid = output_layout(output)?
+  guard valid != 0
+  if input == 0x3 return 0
+  if input == 0xb return 1
+  if input == 0x7 return 2
+  guard output == 0x63f
+  if input == 0x607 return 3
+  if input == 0x60f return 4
+  if input == 0x3f return 5
+  fail
+
+private fn broadcast values:mutbytes bits big
+  # Both zero encodings enable a broadcast. NaNs fail FFmpeg's >= 0.f test.
+  if bits > 0x7f800000 && bits != 0x80000000 return
+  offset = 0
+  while offset < values.len
+    values.u32(big)[offset] = bits
+    offset +%= 4
+
+fn surround_setup_spread x y:mutbytes all_x all_y big
+  broadcast x all_x big ?
+  broadcast y all_y big ?
+
+fn surround_setup_levels levels:mutbytes gains:bytes layout global big
+  broadcast levels global big ?
+  offset = 0
+  # Speaker options follow FL, FR, FC, LFE, BL, BR, BC, SL, SR.
+  static for (mask, at) in [(1,0),(2,4),(4,8),(8,12),(16,16),(32,20),(256,24),(512,28),(1024,32)]
+    if layout & mask
+      value = gains.u32(big)[at]?
+      levels.u32(big)[offset] = value
+      offset +%= 4
+
+fn surround_setup_init ctx input output low high size invalid oom -> status
+  if low >= high
+    cutoff_error ctx ?
+    return invalid
+  let mode
+  layout_mode input output mode else unsupported
+  select_mode ctx mode ?
+  window_new ctx size else nomem
+  recommended = window_generate(ctx)?
+  let handle
+  scratch_new size handle else nomem
+  window_finish ctx handle recommended else failed
+  scratch_free handle ?
+  apply_spread ctx ?
+  return 0
+  failed:
+  scratch_free handle either
+  fail
+  nomem:
+  return oom
+  unsupported:
+  layout_error ctx ?
+  return invalid
+
+# Frame slots are window, input staging, input spectrum, smoothed factors,
+# output staging, output spectrum, and overlap. Input allocation stops at
+# its first failure. Output allocation attempts the entire group.
+fn surround_setup_link ctx output count size rate oom -> status
+  transform_bank ctx output count else nomem
+  index = 0
+  while index < count
+    code = transform_init(ctx, output, index, size)?
+    if code >> 63 return code
+    index +%= 1
+  level_bank ctx output count else nomem
+  apply_levels ctx output ?
+  twice = size <<% 1
+  spectrum = size +% 2
+  if !output
+    static for (slot, samples) in [(0,twice),(1,twice),(2,spectrum)]
+      ok = plane_new(ctx, slot, samples)?
+      guard ok != 0 else nomem
+    cutoffs ctx rate ?
+    return 0
+  complete = 1
+  static for (slot, samples) in [(3,spectrum),(4,spectrum),(5,spectrum),(6,twice)]
+    ok = plane_new(ctx, slot, samples)?
+    complete &= ok
+  guard complete != 0 else nomem
+  bins = (size >> 1) +% 1
+  scene_new ctx bins else nomem
+  return 0
+  nomem:
+  return oom
+
+fn surround_setup_command ctx result -> status
+  if result >> 63 return result
+  update_hop ctx ?
+  apply_spread ctx ?
+  apply_levels ctx 0 ?
+  apply_levels ctx 1 ?
+  return 0
+
+fn surround_setup_uninit ctx inputs outputs
+  static for slot in [3,0,1,2,5,4,6]
+    plane_free ctx slot ?
+  static for (direction, count) in [(0,inputs),(1,outputs)]
+    index = 0
+    while index < count
+      transform_free ctx direction index ?
+      index +%= 1
+  static for slot in [0,1,2,3,4,5]
+    storage_free ctx slot ?

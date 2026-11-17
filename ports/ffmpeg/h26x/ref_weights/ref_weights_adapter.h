@@ -1,4 +1,5 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
+#include "bit_context.h"
 #ifdef VIVE_REF_WEIGHTS_LOCAL
 #include VIVE_REF_WEIGHTS_LOCAL
 #else
@@ -6,36 +7,11 @@
 #endif
 
 typedef struct AVCReferences {
-    GetBitContext *bits;
     H264PredWeightTable *table;
     void *logctx;
 } AVCReferences;
 
 static AVCReferences *avcrefs(uint64_t h) { return (AVCReferences *)(uintptr_t)h; }
-
-bool ff_vive_ref_bit(uint64_t h, uint64_t *value)
-{
-    *value = get_bits1(avcrefs(h)->bits);
-    return true;
-}
-
-bool ff_vive_ref_ue(uint64_t h, uint64_t *value)
-{
-    *value = (uint32_t)get_ue_golomb(avcrefs(h)->bits);
-    return true;
-}
-
-bool ff_vive_ref_ue31(uint64_t h, uint64_t *value)
-{
-    *value = get_ue_golomb_31(avcrefs(h)->bits);
-    return true;
-}
-
-bool ff_vive_ref_se(uint64_t h, uint64_t *value)
-{
-    *value = (uint32_t)get_se_golomb(avcrefs(h)->bits);
-    return true;
-}
 
 bool ff_vive_ref_overflow(uint64_t h, uint64_t ignored, uint64_t a, uint64_t b, uint64_t max)
 {
@@ -90,24 +66,34 @@ bool ff_vive_weight_finish(uint64_t h, uint64_t use, uint64_t color)
 static int avc_ref_counts(int *lists, int refs[2], GetBitContext *gb, const PPS *pps,
                           int kind, int structure, void *logctx)
 {
-    AVCReferences r = { .bits = gb, .logctx = logctx };
-    uint64_t n = 0, a = 0, b = 0;
-    bool ok = vive_avc_ref_counts((uintptr_t)&r, kind, structure == PICT_FRAME,
-                                  pps->ref_count[0], pps->ref_count[1], &n, &a, &b);
+    AVCReferences r = { .logctx = logctx };
+    FFViveH26xBits bits = ff_vive_h26x_bits(gb);
+    uint64_t next, accepted, n, a, b;
+    if (!vive_avc_ref_counts(bits.data, bits.bytes, (uintptr_t)&r, bits.pos, bits.limit,
+                             (uint32_t)AVERROR_INVALIDDATA, kind, structure == PICT_FRAME,
+                             pps->ref_count[0], pps->ref_count[1], &next, &accepted, &n, &a, &b))
+        return AVERROR_BUG;
+    ff_vive_h26x_at(gb, next);
     *lists = n;
     refs[0] = a;
     refs[1] = b;
-    return ok ? 0 : AVERROR_INVALIDDATA;
+    return accepted ? 0 : AVERROR_INVALIDDATA;
 }
 
 int ff_h264_pred_weight_table(GetBitContext *gb, const SPS *sps, const int *refs,
                               int kind, H264PredWeightTable *t, int structure, void *logctx)
 {
-    AVCReferences r = { .bits = gb, .logctx = logctx, .table = t };
-    if (vive_avc_ref_weights((uintptr_t)&r, (uint8_t *)t->luma_weight, sizeof(t->luma_weight),
-                             (uint8_t *)t->chroma_weight, sizeof(t->chroma_weight), refs[0],
-                             refs[1], kind, structure == PICT_FRAME, sps->chroma_format_idc,
-                             HAVE_BIGENDIAN))
+    AVCReferences r = { .logctx = logctx, .table = t };
+    FFViveH26xBits bits = ff_vive_h26x_bits(gb);
+    uint64_t next, accepted;
+    if (!vive_avc_ref_weights(bits.data, bits.bytes, (uintptr_t)&r,
+                              (uint8_t *)t->luma_weight, sizeof(t->luma_weight),
+                              (uint8_t *)t->chroma_weight, sizeof(t->chroma_weight),
+                              bits.pos, bits.limit, refs[0], refs[1], kind, structure == PICT_FRAME,
+                              sps->chroma_format_idc, HAVE_BIGENDIAN, &next, &accepted))
+        return AVERROR_BUG;
+    ff_vive_h26x_at(gb, next);
+    if (accepted)
         return 0;
     avpriv_request_sample(logctx, "Out of range weight");
     return AVERROR_INVALIDDATA;

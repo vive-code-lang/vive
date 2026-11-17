@@ -3,20 +3,17 @@
 #define VIVE_AVC_SLICE_API_H
 #include <stdbool.h>
 #include <stdint.h>
+#include <stddef.h>
 
 #ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
-bool vive_avc_parse_slice(uint64_t ctx, uint64_t idr, uint64_t ref, uint64_t recovery);
+bool vive_avc_parse_slice(const uint8_t *src, size_t span, uint64_t ctx, uint64_t start, uint64_t cap,
+                          uint64_t idr, uint64_t ref, uint64_t recovery, uint64_t invalid);
 #endif
 
-bool vaps_ue_long(uint64_t ctx, uint64_t *value);
-bool vaps_ue31(uint64_t ctx, uint64_t *value);
-bool vaps_ue(uint64_t ctx, uint64_t *value);
-bool vaps_se(uint64_t ctx, uint64_t *value);
 bool vaps_idr_reset(uint64_t ctx);
-bool vaps_bits(uint64_t ctx, uint64_t count, uint64_t *value);
 bool vaps_picture_type(uint64_t ctx, uint64_t kind, uint64_t key);
-bool vaps_pps_range_error(uint64_t ctx, uint64_t id);
-bool vaps_select_pps(uint64_t ctx, uint64_t id);
+bool vaps_pps_range_error(uint64_t ctx, uint64_t id, uint64_t position);
+bool vaps_select_pps(uint64_t ctx, uint64_t id, uint64_t position);
 bool vaps_coding(uint64_t ctx, uint64_t *mbw, uint64_t *mbh, uint64_t *left,
                  uint64_t *right, uint64_t *top, uint64_t *bottom, uint64_t *depth,
                  uint64_t *chroma, uint64_t *framebits, uint64_t *frameonly,
@@ -25,7 +22,7 @@ bool vaps_image(uint64_t ctx, uint64_t number, uint64_t cw, uint64_t ch, uint64_
                 uint64_t h, uint64_t fmt, uint64_t key);
 bool vaps_poc_inputs(uint64_t ctx, uint64_t *mode, uint64_t *width, uint64_t *present,
                      uint64_t *zero, uint64_t *lsb, uint64_t *lower, uint64_t *d0, uint64_t *d1);
-bool vaps_compute_poc(uint64_t ctx, uint64_t structure, uint64_t lsb, uint64_t lower,
+bool vaps_compute_poc(uint64_t ctx, uint64_t position, uint64_t structure, uint64_t lsb, uint64_t lower,
                       uint64_t d0, uint64_t d1, uint64_t *top, uint64_t *bottom,
                       uint64_t *msb, uint64_t *frameoffset);
 bool vaps_mmco(uint64_t ctx, uint64_t *reset);

@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg HEVC wavefront allocation and slice-worker selection.
+places: word
+arithmetic wrapping
+
+extern c slice_shape job -> slice entries columns rows workers allocated = ff_vive_hwpp_shape
+extern c row_error job reason -> status = ff_vive_hwpp_error
+extern c grow_locals job workers -> allocated = ff_vive_hwpp_grow_locals
+extern c init_local job index = ff_vive_hwpp_init_local
+extern c set_local_count job count = ff_vive_hwpp_local_count
+extern c prepare_offsets job -> valid = ff_vive_hwpp_offsets
+extern c set_data job = ff_vive_hwpp_set_data
+extern c reset_worker job index = ff_vive_hwpp_reset_worker
+extern c clear_error job = ff_vive_hwpp_clear_error
+extern c progress_count job -> count = ff_vive_hwpp_progress_count
+extern c grow_progress job count -> allocated = ff_vive_hwpp_grow_progress
+extern c init_progress job index -> status = ff_vive_hwpp_init_progress
+extern c store_progress_count job count = ff_vive_hwpp_store_progress_count
+extern c reset_progress job index = ff_vive_hwpp_reset_progress
+extern c results job count -> allocated = ff_vive_hwpp_results
+extern c execute_rows job count = ff_vive_hwpp_execute_rows
+extern c row_result job index -> status = ff_vive_hwpp_row_result
+extern c release_results job = ff_vive_hwpp_release_results
+
+private fn wavefront job sync -> status
+  slice, entries, columns, rows, workers, allocated = slice_shape(job)?
+  if slice + entries * columns >= columns * rows
+    error = row_error(job, 0)?
+    return error
+  if allocated < workers
+    ok = grow_locals(job, workers)?
+    guard ok != 0 else no_memory
+    k = allocated
+    while k < workers
+      init_local job k ?
+      k += 1
+    set_local_count job workers ?
+    allocated = workers
+  valid = prepare_offsets(job)?
+  if valid == 0
+    error = row_error(job, 1)?
+    return error
+  set_data job ?
+  k = 1
+  while k < allocated
+    reset_worker job k ?
+    k += 1
+  clear_error job ?
+  count = entries + 1
+  done = progress_count(job)?
+  if done < count
+    ok = grow_progress(job, count)?
+    guard ok != 0 else no_memory
+    while done < count
+      result = init_progress(job, done)?
+      if result >= 0x80000000
+        return result
+      done += 1
+      store_progress_count job done ?
+  k = 0
+  while k < count
+    reset_progress job k ?
+    k += 1
+  ok = results(job, count)?
+  guard ok != 0 else no_memory
+  if sync != 0
+    execute_rows job count ?
+  k = sum = 0
+  while k < count
+    value = row_result(job, k)?
+    sum = (sum + value) & 0xffffffff
+    k += 1
+  release_results job ?
+  return sum
+  no_memory:
+  error = row_error(job, 2)?
+  return error
+
+extern c slice_flags job -> first dependent type hardware scc = ff_vive_hentry_flags
+extern c increment_slice job = ff_vive_hentry_increment
+extern c reference_lists job -> status = ff_vive_hentry_lists
+extern c list_diagnostic job = ff_vive_hentry_list_error
+extern c mark_initialized job = ff_vive_hentry_initialized
+extern c hardware_slice job -> status = ff_vive_hentry_hardware
+extern c previous_slice job -> previous current = ff_vive_hentry_previous
+extern c slice_error job reason -> status = ff_vive_hentry_error
+extern c quantization job -> delta qp = ff_vive_hentry_quantization
+extern c first_group job first = ff_vive_hentry_first_group
+extern c set_qp job qp = ff_vive_hentry_set_qp
+extern c clear_offsets job = ff_vive_hentry_clear_offsets
+extern c execution_mode job -> threaded entries tile_rows tile_columns sync = ff_vive_hentry_mode
+extern c serial_decode job -> status = ff_vive_hentry_serial
+
+fn hevc_slice_entry job -> status
+  first, dependent, type, hardware, scc = slice_flags(job)?
+  if first == 0 && dependent == 0
+    increment_slice job ?
+  if dependent == 0 && type != 2
+    ret = reference_lists(job)?
+    if ret >= 0x80000000
+      list_diagnostic job ?
+      return ret
+  mark_initialized job ?
+  if hardware != 0
+    ret = hardware_slice(job)?
+    return ret
+  if scc != 0
+    ret = slice_error(job, 0)?
+    return ret
+  if dependent != 0
+    previous, current = previous_slice(job)?
+    if previous != current
+      ret = slice_error(job, 1)?
+      return ret
+  delta, qp = quantization(job)?
+  start = if dependent == 0 then 1 else 0
+  first_group job start ?
+  if delta == 0
+    set_qp job qp ?
+  clear_offsets job ?
+  threaded, entries, tile_rows, tile_columns, sync = execution_mode(job)?
+  if threaded != 0 && entries != 0 && tile_rows == 1 && tile_columns == 1
+    ret = wavefront(job, sync)?
+    return ret
+  ret = serial_decode(job)?
+  return ret

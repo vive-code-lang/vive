@@ -13,7 +13,8 @@ FLAGS = ("--enable-parser=h264", "--enable-decoder=h264", "--enable-demuxer=h264
 
 def library(out, core, native, cc, cflags=(), local_exports=False):
     return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports,
-                                ROOTS, "vive_ref_weights.h", "VIVE_REF_WEIGHTS_LOCAL")
+                                ROOTS, "vive_ref_weights.h", "VIVE_REF_WEIGHTS_LOCAL",
+                                extra_headers=(HERE.parent / "bit_context.h",))
 
 
 if __name__ == "__main__":

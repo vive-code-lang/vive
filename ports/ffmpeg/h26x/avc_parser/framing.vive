@@ -1,26 +1,18 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg H.264 parser, copyright (c) 2003 Michael Niedermayer.
+import ../golomb.vive
 places: word
 arithmetic wrapping
 
 # Read the first_mb_in_slice Exp-Golomb code. FFmpeg waits for one bit beyond
 # the codeword, or six collected octets, before committing a macroblock.
 private fn first_mb history:bytes count -> value ready
-  packed = i = 0
-  while i < count
-    packed = (packed << 8) | history[i]
-    i += 1
-  bits = count << 3
-  aligned = packed << (64 - bits)
-  clz zeros aligned
-  zeros = min(zeros, 31)
-  width = (zeros << 1) + 1
-  mask = (1 << (zeros + 1)) - 1
-  code = (aligned >> (64 - width)) & mask
-  value = (code - 1) & 0xffffffff
-  ready = 0
-  if width < bits || count == 6
-    ready = 1
+  pos = 0
+  mb = h26x_ue_long(history, edit pos, 0xffffffffffffffff)?
+  committed = 0
+  if pos < (count << 3) || count == 6
+    committed = 1
+  return mb, committed
 
 # data includes the AV_INPUT_BUFFER_PADDING_SIZE readable bytes supplied by
 # av_parser_parse2. Only an AVC length split at the very end consults padding.

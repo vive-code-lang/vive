@@ -3,16 +3,13 @@
 #define VIVE_HEVC_VPS_EXTENSION_H
 #include <stdbool.h>
 #include <stdint.h>
+#include <stddef.h>
 
-bool vive_hevc_vps_extension(uint64_t job, uint64_t included, uint64_t *status);
+bool vive_hevc_vps_extension(const uint8_t *src, size_t bytes, uint64_t pos,
+                             uint64_t limit, uint64_t invalid, uint64_t job,
+                             uint64_t included, uint64_t *status, uint64_t *next);
 bool ff_vive_vx_inputs(uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
-bool ff_vive_vx_bits(uint64_t, uint64_t, uint64_t *);
-bool ff_vive_vx_ue(uint64_t, uint64_t *);
-bool ff_vive_vx_ue31(uint64_t, uint64_t *);
-bool ff_vive_vx_ue_long(uint64_t, uint64_t *);
-bool ff_vive_vx_align(uint64_t);
-bool ff_vive_vx_skip(uint64_t, uint64_t);
-bool ff_vive_vx_profile(uint64_t, uint64_t, uint64_t *);
+bool ff_vive_vx_profile(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
 bool ff_vive_vx_notice(uint64_t, uint64_t, uint64_t, uint64_t);
 bool ff_vive_vx_layer_count(uint64_t, uint64_t);
 bool ff_vive_vx_scalability(uint64_t, uint64_t);

@@ -33,7 +33,8 @@ def metadata(entry, wav):
     src = C.create_string_buffer(wav)
     info = C.create_string_buffer(b"\xa5" * 32, 32)
     count = C.c_uint64(0xDEADBEEF)
-    ok = entry(src, len(wav), info, len(info), C.byref(count))
+    # Request the six-field layout. A 28-byte destination also receives the channel mask.
+    ok = entry(src, len(wav), info, 24, C.byref(count))
     if not ok:
         assert info.raw == b"\xa5" * 32 and count.value == 0xDEADBEEF
         return None

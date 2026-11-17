@@ -24,6 +24,14 @@ AVRational av_div_q(AVRational a, AVRational b) { return checked_rational(vive_a
 AVRational av_add_q(AVRational a, AVRational b) { return checked_rational(vive_av_add_q, a, b); }
 AVRational av_sub_q(AVRational a, AVRational b) { return checked_rational(vive_av_sub_q, a, b); }
 
+AVRational av_d2q(double value, int max)
+{
+    uint64_t bits, n, d;
+    memcpy(&bits, &value, sizeof(bits));
+    av_assert0(vive_av_d2q(bits, max, &n, &d));
+    return (AVRational){ (int)n, (int)d };
+}
+
 int av_nearer_q(AVRational q, AVRational q1, AVRational q2)
 {
     uint64_t result;

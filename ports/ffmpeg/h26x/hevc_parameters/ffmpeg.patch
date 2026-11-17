@@ -15,7 +15,7 @@
 @@ -7379,4 +7381,6 @@
  enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
  enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
-+enabled libvive_hevc_parameters && { require libvive_hevc_parameters vive_hevc_parameters.h "" -lvive_hevc_parameters;
++enabled libvive_hevc_parameters && { require libvive_hevc_parameters vive_hevc_parameters.h vive_hevc_short_term_rps -lvive_hevc_parameters;
 +    avcodec_extralibs="$avcodec_extralibs libvive_hevc_parameters_extralibs"; }
  enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
  enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
@@ -25,7 +25,7 @@
  }
  
 +#if CONFIG_LIBVIVE_HEVC_PARAMETERS
-+#include <rps_adapter.h>
++#include <hevc_short_term_rps_adapter.h>
 +#else
  int ff_hevc_decode_short_term_rps(GetBitContext *gb, AVCodecContext *avctx,
                                    ShortTermRPS *rps, const HEVCSPS *sps, int is_slice_header)

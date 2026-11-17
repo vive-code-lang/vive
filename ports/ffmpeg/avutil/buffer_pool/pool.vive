@@ -1,0 +1,175 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+resource PoolStorage handle:word
+resource PoolLock handle:word
+resource PoolReference handle:word
+resource PoolEntry handle:word
+
+places: word
+namespace pool
+
+extern c shell_new -> ptr = ff_vive_pool_shell_new
+extern c shell_abandon ptr = ff_vive_pool_shell_abandon
+extern c init_mutex pool = ff_vive_pool_init_mutex
+extern c configure pool size opaque simple contextual done = ff_vive_pool_configure
+extern c lock_native pool = ff_vive_pool_lock
+extern c unlock_native pool = ff_vive_pool_unlock
+extern c cache_head pool -> entry = ff_vive_pool_cache_head
+extern c cache_pop pool -> entry = ff_vive_pool_cache_pop
+extern c free_data entry = ff_vive_pool_free_data
+extern c free_entry entry = ff_vive_pool_free_entry
+extern c destroy_mutex pool = ff_vive_pool_destroy_mutex
+extern c finalize pool = ff_vive_pool_finalize
+extern c free_shell pool = ff_vive_pool_free_shell
+extern c count_down pool -> old = ff_vive_pool_count_down
+extern c count_up pool = ff_vive_pool_count_up
+extern c claim_slot slot -> pool = ff_vive_pool_claim_slot
+extern c entry_pool entry -> pool = ff_vive_pool_entry_pool
+extern c cache_push pool entry = ff_vive_pool_cache_push
+extern c allocator_kind pool -> contextual = ff_vive_pool_allocator_kind
+extern c alloc_simple pool -> ref = ff_vive_pool_alloc_simple
+extern c alloc_context pool -> ref = ff_vive_pool_alloc_context
+extern c entry_new -> entry = ff_vive_pool_entry_new
+extern c bind_entry pool entry ref = ff_vive_pool_bind_entry
+extern c discard_ref ref = ff_vive_pool_discard_ref
+extern c attach_cached pool entry -> ref = ff_vive_pool_attach_cached
+extern c commit_cached pool entry = ff_vive_pool_commit_cached
+extern c ref_entry ref -> entry = ff_vive_pool_ref_entry
+extern c user_data entry -> opaque = ff_vive_pool_user_data
+
+fn init size opaque simple contextual done -> result
+  let shell:PoolStorage
+  shell_new ptr else absent
+  address = ptr
+  pack shell ptr
+  init_mutex address else abandon
+  configure address size opaque simple contextual done -> publish, publish
+  publish:
+  unpack shell result
+  return
+  abandon:
+  unpack shell ptr
+  shell_abandon ptr -> absent, absent
+  absent:
+  return 0
+
+private fn acquire pool -> lock:PoolLock
+  lock_native pool ?
+  raw = pool
+  pack lock raw
+
+private fn release_lock take lock:PoolLock
+  unpack lock pool
+  unlock_native pool either
+
+private fn dispose_entry take entry:PoolEntry
+  unpack entry raw
+  free_data raw -> release, release
+  release:
+  free_entry raw either
+
+private fn flush pool
+  let entry:PoolEntry
+  again:
+  raw = cache_pop(pool)?
+  if raw == 0 return
+  pack entry raw
+  invoke dispose_entry entry -> again, again
+
+private fn destroy take shell:PoolStorage
+  unpack shell pool
+  flush pool -> destroy_lock, destroy_lock
+  destroy_lock:
+  destroy_mutex pool -> notify, notify
+  notify:
+  finalize pool -> release, release
+  release:
+  free_shell pool either
+
+fn last_release prior -> last
+  select.eq last prior 1 1 0
+
+private fn release_pool pool
+  prior = count_down(pool)?
+  last = last_release(prior)?
+  if last != 0
+    let shell:PoolStorage
+    raw = pool
+    pack shell raw
+    invoke destroy shell either
+
+fn uninit slot -> result
+  let lock:PoolLock
+  pool = claim_slot(slot)?
+  if pool == 0 return 0
+  acquire pool lock ?
+  flush pool -> unlock, unlock
+  unlock:
+  invoke release_lock lock -> release, release
+  release:
+  release_pool pool ?
+  return 0
+
+# Return the node to the cache before dropping its outstanding pool reference.
+# Dropping that last reference can immediately destroy the same node.
+fn return_entry entry -> result
+  let lock:PoolLock
+  pool = entry_pool(entry)?
+  acquire pool lock ?
+  cache_push pool entry -> unlock, unlock
+  unlock:
+  invoke release_lock lock -> release, release
+  release:
+  release_pool pool ?
+  return 0
+
+private fn new_reference pool -> held:PoolReference
+  contextual = allocator_kind(pool)?
+  if contextual == 0
+    raw = alloc_simple(pool)?
+  else
+    raw = alloc_context(pool)?
+  pack held raw
+
+private fn drop_ref take held:PoolReference
+  unpack held ptr
+  discard_ref ptr either
+
+private fn new_entry pool -> held:PoolReference
+  new_reference pool held ?
+  entry_new ptr else abandon
+  ref = held.handle
+  bind_entry pool ptr ref either
+  return
+  abandon:
+  invoke drop_ref held -> failed, failed
+  failed:
+  fail
+
+private fn get_locked pool -> held:PoolReference
+  entry = cache_head(pool)?
+  if entry == 0
+    new_entry pool held ?
+    return
+  raw = attach_cached(pool, entry)?
+  pack held raw
+  commit_cached pool entry either
+
+fn get pool -> result
+  let lock:PoolLock, held:PoolReference
+  acquire pool lock else absent
+  get_locked pool held else unlock_empty
+  invoke release_lock lock -> acquired, acquired
+  acquired:
+  count_up pool -> publish, publish
+  publish:
+  unpack held result
+  return
+  unlock_empty:
+  invoke release_lock lock -> absent, absent
+  absent:
+  return 0
+
+fn opaque ref -> result
+  entry = ref_entry(ref)?
+  guard entry != 0
+  result = user_data(entry)?

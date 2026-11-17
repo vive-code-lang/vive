@@ -4,32 +4,7 @@
  */
 #include <vive_hevc_scaling.h>
 
-typedef struct FFViveScalingReader {
-    GetBitContext *gb;
-    AVCodecContext *avctx;
-} FFViveScalingReader;
-
-bool ff_vive_hevc_scaling_bit(uint64_t job, uint64_t *out)
-{
-    *out = get_bits1(((FFViveScalingReader *)(uintptr_t)job)->gb);
-    return true;
-}
-bool ff_vive_hevc_scaling_ue(uint64_t job, uint64_t *out)
-{
-    *out = get_ue_golomb_long(((FFViveScalingReader *)(uintptr_t)job)->gb);
-    return true;
-}
-bool ff_vive_hevc_scaling_se(uint64_t job, uint64_t *out)
-{
-    *out = (int64_t)get_se_golomb(((FFViveScalingReader *)(uintptr_t)job)->gb);
-    return true;
-}
-bool ff_vive_hevc_scaling_delta(uint64_t job, uint64_t distance)
-{
-    av_log(((FFViveScalingReader *)(uintptr_t)job)->avctx, AV_LOG_ERROR,
-           "Invalid delta in scaling list data: %d.\n", (int)(uint32_t)distance);
-    return true;
-}
+#include <bit_context.h>
 
 static void set_default_scaling_list_data(ScalingList *sl)
 {
@@ -40,11 +15,17 @@ static void set_default_scaling_list_data(ScalingList *sl)
 static int scaling_list_data(GetBitContext *gb, AVCodecContext *avctx,
                              ScalingList *sl, const HEVCSPS *sps)
 {
-    FFViveScalingReader reader = { gb, avctx };
-    return vive_hevc_scaling_data((uintptr_t)&reader, (uint8_t *)&sl->sl,
-                                  sizeof(sl->sl), (uint8_t *)&sl->sl_dc,
-                                  sizeof(sl->sl_dc), sps->chroma_format_idc)
-           ? 0 : AVERROR_INVALIDDATA;
+    FFViveH26xBits reader = ff_vive_h26x_bits(gb);
+    uint64_t next, error, detail;
+    if (!vive_hevc_scaling_data(reader.data, reader.bytes, reader.pos, reader.limit,
+                                (uint8_t *)&sl->sl, sizeof(sl->sl),
+                                (uint8_t *)&sl->sl_dc, sizeof(sl->sl_dc),
+                                sps->chroma_format_idc, &next, &error, &detail))
+        return AVERROR_INVALIDDATA;
+    ff_vive_h26x_at(gb, next);
+    if (error == 1)
+        av_log(avctx, AV_LOG_ERROR, "Invalid delta in scaling list data: %d.\n", (int)(uint32_t)detail);
+    return error ? AVERROR_INVALIDDATA : 0;
 }
 
 static int map_pixel_format(AVCodecContext *avctx, HEVCSPS *sps)

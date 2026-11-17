@@ -1,0 +1,36 @@
+--- a/configure
++++ b/configure
+@@ -277,4 +277,5 @@
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
++  --enable-libvive-avc-dpb  use Surface H.264 reference picture management [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+@@ -2084,4 +2085,5 @@
+     libshine
+     libsmbclient
++    libvive_avc_dpb
+     libsnappy
+     libsoxr
+@@ -7370,4 +7372,6 @@
+ enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
++enabled libvive_avc_dpb && { require libvive_avc_dpb vive_avc_dpb.h vive_avc_pic_num -lvive_avc_dpb;
++    avcodec_extralibs="$avcodec_extralibs libvive_avc_dpb_extralibs"; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+--- a/libavcodec/h264_refs.c
++++ b/libavcodec/h264_refs.c
+@@ -36,4 +36,8 @@
+ 
+ #include <assert.h>
++
++#if CONFIG_LIBVIVE_AVC_DPB
++#include <avc_dpb_adapter.h>
++#else
+ 
+ static void pic_as_field(H264Ref *pic, const int parity)
+@@ -891,2 +895,3 @@
+     return 0;
+ }
++#endif

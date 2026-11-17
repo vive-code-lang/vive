@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+# Read the logical input assembled by ff_vive_overlap_view. Its middle bytes
+# live in the writable destination, so the caller observes earlier writes.
+fn ff_overlap_byte prefix suffix:bytes dst:mutbytes middle shared at -> value
+  if at < prefix.len
+    return prefix[at]?
+  i = at - prefix.len
+  if i < shared
+    return dst[middle + i]?
+  return suffix[i - shared]?
+
+# A word may straddle either side of the mutable region. All of its bytes
+# are read before the caller performs a store. Disjoint input uses one load.
+fn ff_overlap_word prefix suffix:bytes dst:mutbytes middle shared at width big -> value
+  if shared == 0
+    if width == 1
+      return prefix[at]?
+    if width == 2
+      return prefix.u16(big)[at]?
+    if width == 4
+      return prefix.u32(big)[at]?
+    return prefix.u64(big)[at]?
+  word = 0
+  for i in 0..width
+    byte = ff_overlap_byte(prefix, suffix, dst, middle, shared, at + i)?
+    shift = i
+    if big != 0
+      shift = width - i - 1
+    word |= byte << (shift << 3)
+  return word

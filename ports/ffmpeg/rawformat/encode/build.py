@@ -27,7 +27,7 @@ REGISTRATION_CONTROLS = {
 }
 
 
-def library(out, core, cc, source=None, registration=None):
+def library(out, core, cc, source=None, registration=None, *, native=None):
     out.mkdir(parents=True, exist_ok=True)
     for name in ("vive_rawenc.h", "rawenc_vive.h"):
         shutil.copyfile(HERE / name, out / name)
@@ -35,7 +35,7 @@ def library(out, core, cc, source=None, registration=None):
     names = ("rawenc_packet", "rawenc_write_range", "rawenc_data_streams",
              "rawenc_filter", "rawenc_adx_trailer")
     exports = [arg for name in names for arg in (name, "vive_" + name)]
-    native = core / ".lake/build/bin/nativeC"
+    native = native or core / ".lake/build/bin/nativeC"
     write_fields(out / "vive_raw_fields.h", native, registration or HERE / "registration.vive")
     subprocess.run([native, "export-many", module, out, *exports,
                     "--trust-foreign-module", module], check=True,
