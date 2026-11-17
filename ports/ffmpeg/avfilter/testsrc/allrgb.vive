@@ -1,30 +1,13 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import descriptor.vive
-import ../../avutil/time/time.vive
 
-resource AllRgbFrame address:word
 
 places: word
 
 extern c start ctx width height once num den pts count = ff_vive_allrgb_start
 extern c publish_config link width height = ff_vive_allrgb_configured
 extern c map_format link = ff_vive_allrgb_map
-extern c wanted ctx -> yes = ff_vive_allrgb_wanted
-extern c end_output ctx status pts = ff_vive_allrgb_end
-extern c drop_cache ctx = ff_vive_allrgb_drop_cache
-extern c drop_lut ctx = ff_vive_allrgb_drop_lut
-extern c reset_done ctx = ff_vive_allrgb_reset
-extern c new_frame ctx -> raw = ff_vive_allrgb_get_frame
-extern c store_cache ctx frame = ff_vive_allrgb_store_cache
-extern c clone_frame source -> raw = ff_vive_allrgb_clone
-extern c release_frame raw = ff_vive_allrgb_free
-extern c fill_frame ctx raw = ff_vive_allrgb_fill
 extern c write_row frame row bytes = ff_vive_allrgb_row_at
-extern c flags raw -> value = ff_vive_allrgb_flags
-extern c stamp ctx raw pts duration value picture = ff_vive_allrgb_stamp
-extern c advance ctx pts count = ff_vive_allrgb_advance
-extern c advance_limit ctx count = ff_vive_allrgb_advance_limit
-extern c send_frame ctx raw -> status = ff_vive_allrgb_send
 
 namespace allrgb
 
@@ -43,87 +26,3 @@ fn paint(frame)
   while row < side
     write_row .. ?
     row +%= 1
-
-places frame:AllRgbFrame
-
-fn uninit(ctx)
-  drop_cache .. ?
-  drop_lut .. ?
-
-namespace
-
-private fn cache take frame, ctx
-  unpack frame raw
-  invoke store_cache ctx raw ?
-
-private fn emit take frame, ctx -> result
-  unpack frame raw
-  send_frame .. result ?
-
-private fn discard take frame
-  unpack frame raw
-  release_frame .. either
-
-# Stamp before painting a fresh frame. Advance both counters before transferring it,
-# including when the downstream queue returns a negative AVERROR.
-private fn deliver take frame, raw ctx pts count once key_flag interlaced picture bug -> result
-  flags raw old else cleanup
-  value = old | key_flag
-  drop(old)
-  value &= interlaced ^ 0xffffffff
-  stamp .. 1 value picture else cleanup
-  if once == 0
-    fill_frame .. else cleanup
-  next_count = count +% 1 & 0xffffffff
-  if pts != 0x7fffffffffffffff
-    next_pts = pts +% 1
-    advance ctx next_pts next_count else cleanup
-    goto transfer
-  advance_limit ctx next_count else cleanup
-  transfer:
-  emit .. ?
-  return
-  cleanup:
-  discard frame either
-  result = bug
-
-fn allrgb_activate ctx pts count duration num den once reset cached idle nomem eof key_flag interlaced picture bug -> result
-  let want micros raw fresh, frame acquired:AllRgbFrame
-  invoke wanted ctx want ?
-  if want != 0
-    sign = duration >> 63
-    guard sign == 0 else choose
-    av_rescale_q_rnd pts num den 1 1000000 5 micros else choose
-    sign = micros >> 63
-    if sign == 0
-      guard duration > micros else eof_reached
-    drop(micros)
-    goto choose
-    eof_reached:
-    invoke end_output ctx eof pts ?
-    return 0
-    choose:
-    if once != 0
-      current = cached
-      if reset != 0
-        drop_cache .. ?
-        reset_done .. ?
-        current = 0
-      if current == 0
-        new_frame ctx fresh else exhausted
-        cache_token = current = fresh
-        pack acquired cache_token
-        invoke cache acquired ctx ?
-        drop(fresh)
-        invoke fill_frame ctx current ?
-      clone_frame current raw else exhausted
-      goto acquired_frame
-    new_frame .. else exhausted
-    acquired_frame:
-    token = raw
-    pack frame token
-    deliver .. ?
-    return
-  return idle
-  exhausted:
-  result = nomem

@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 moving zone plate.
+import ../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+private ambient from_int f64.from_u32
+private ambient from_count f32.from_u32
+private ambient angle f64.native_expr (bits(0x401921fb54442d18) * x0) / x1
+private ambient narrow f32.from_f64
+private ambient amplitude f32.native_expr x1 * (bits(0x3f000000) + bits(0x3f000000) * sin(x0))
+private ambient rounded f32.lrint
+
+fn zone_lut edit lut:mutbytes precision depth big
+  size = 1 << precision
+  maximum = (1 << depth) - 1
+  unit = (depth + 7) >> 3
+  let scale:f32, n:f64
+  invoke from_count maximum scale ?
+  invoke from_int size n ?
+  for i in 0..size
+    let pos radians:f64, sample value:f32
+    invoke from_int i pos ?
+    invoke angle pos n radians ?
+    invoke narrow radians sample ?
+    invoke amplitude sample scale value ?
+    raw = rounded(value)?
+    if unit == 1
+      lut[i] = raw
+    else
+      lut.u16(big)[i * 2] = raw
+    drop pos, radians, sample, value
+
+extern c row job y xreset skxy skx2 = ff_vive_zone_row
+
+fn zone_slice job width height ordinal jobs xo
+  first = height * ordinal / jobs
+  last = height * (ordinal + 1) / jobs
+  xreset = 0 - (width >> 1) - xo
+  skxy = 65535 / max(width >> 1, 1)
+  skx2 = 65535 / width
+  for y in first..last
+    row(job, y, xreset, skxy, skx2)?
+
+fn zone_samples lut:bytes edit luma u v:mutbytes width height row xreset skxy skx2 yo t precision depth big k0 kx ky kt kxt kyt kxy kx2 ky2 kt2 ku kv
+  unit = (depth + 7) >> 3
+  mask = (1 << precision) - 1
+  y = row - (height >> 1) - yo
+  dkxy = kxy * y * skxy
+  t2 = kt2 * t * t
+  sext t2 t2 32
+  quadratic = ky2 * y * y
+  sext quadratic quadratic 32
+  horiz, remainder = signed_divmod(quadratic, height)?
+  fixed = k0 + ky * (row + 1) + kt * t + kyt * t * (row + 1) + horiz + (t2 >> 1)
+  for i in 0..width
+    x = xreset + i
+    xy = dkxy * (x + 1)
+    xx = kx2 * x * x * skx2
+    sext xy xy 32
+    sext xx xx 32
+    phase = fixed + (kx + kxt * t) * (i + 1) + (xy >> 16) + (xx >> 16)
+    iy = phase & mask
+    iu = (phase + ku) & mask
+    iv = (phase + kv) & mask
+    if unit == 1
+      luma[i] = lut[iy]
+      u[i] = lut[iu]
+      v[i] = lut[iv]
+    else
+      offset = i * 2
+      luma.u16(big)[offset] = lut.u16(big)[iy * 2]
+      u.u16(big)[offset] = lut.u16(big)[iu * 2]
+      v.u16(big)[offset] = lut.u16(big)[iv * 2]
