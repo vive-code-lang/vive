@@ -1,0 +1,34 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Derived from FFmpeg libswscale/gamma.c, copyright 2015 Pedro Arthur.
+places: word
+arithmetic wrapping
+
+extern c noescape allocate table -> slot = ff_vive_sws_gamma_allocate
+extern c noescape install descriptor slice slot = ff_vive_sws_gamma_install
+extern c noescape lend_row descriptor index = ff_vive_sws_gamma_lend
+
+namespace sws_gamma
+
+fn init descriptor slice table nomem -> status
+  slot = allocate(table)?
+  if slot == 0
+    return nomem
+  install descriptor slice slot ?
+  return 0
+
+fn rows descriptor first count
+  for i in 0..count
+    index = first + i
+    lend_row descriptor index ?
+
+# The working format is RGBA64LE even on big-endian hosts. The coefficients
+# are native-endian uint16_t values. Alpha passes through unchanged.
+fn pixels table:bytes edit pixels:mutbytes, native_big
+  at = 0
+  while at < pixels.len
+    for lane in 0..3
+      offset = at + (lane << 1)
+      input = pixels.u16le[offset]
+      output = table.u16(native_big)[input << 1]
+      pixels.u16le[offset] = output
+    at += 8
