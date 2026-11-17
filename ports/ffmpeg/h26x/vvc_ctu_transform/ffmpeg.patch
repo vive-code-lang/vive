@@ -1,0 +1,63 @@
+--- a/configure
++++ b/configure
+@@ -286,6 +286,7 @@
+   --enable-libtensorflow   enable TensorFlow as a DNN module backend
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-vvc-ctu-transform enable checked VVC transform-unit syntax [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+                            if openssl, gnutls or mbedtls is not used [no]
+@@ -2092,6 +2093,7 @@
+     libsvtjpegxs
+     libtensorflow
+     libtesseract
++    libvive_vvc_ctu_transform
+     libtheora
+     libtls
+     libtorch
+@@ -7378,6 +7380,8 @@
+ enabled libsvtjpegxs      && require_pkg_config libsvtjpegxs "SvtJpegxs >= 0.10.0" SvtJpegxsEnc.h svt_jpeg_xs_encoder_init
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_vvc_ctu_transform && { require libvive_vvc_ctu_transform vive_vvc_ctu_transform.h vive_vvc_ctu_isp_parts -lvive_vvc_ctu_transform;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_ctu_transform_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+                              { enabled gpl && ! enabled nonfree && die "ERROR: LibreSSL is incompatible with the gpl"; }
+--- a/libavcodec/vvc/ctu.c
++++ b/libavcodec/vvc/ctu.c
+@@ -209,6 +209,9 @@
+     }
+ }
+ 
++#if CONFIG_LIBVIVE_VVC_CTU_TRANSFORM
++#include <vvc_ctu_transform_adapter.h>
++#else
+ static TransformUnit* alloc_tu(VVCFrameContext *fc, CodingUnit *cu)
+ {
+     TransformUnit *tu = av_refstruct_pool_get(fc->tu_pool);
+@@ -519,6 +522,7 @@
+ 
+     return 0;
+ }
++#endif
+ 
+ //6.4.1 Allowed quad split process
+ //6.4.2 Allowed binary split process
+@@ -624,11 +628,15 @@
+ 
+ static int get_num_intra_subpartitions(enum IspType isp_split_type, int cb_width, int cb_height)
+ {
++#if CONFIG_LIBVIVE_VVC_CTU_TRANSFORM
++    return vctt_isp_parts(isp_split_type, cb_width, cb_height);
++#else
+     if (isp_split_type == ISP_NO_SPLIT)
+         return 1;
+     if ((cb_width == 4 && cb_height == 8) || (cb_width == 8 && cb_height == 4))
+         return 2;
+     return 4;
++#endif
+ }
+ 
+ static int get_cclm_enabled(const VVCLocalContext *lc, const int x0, const int y0)
