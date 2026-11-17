@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Formatted output for FFmpeg's AVBPrint, Copyright (c) 2012 Nicolas George.
+import storage.vive
+
+places: word
+arithmetic wrapping
+
+extern c bp_vsnprintf job call room -> count = ff_vive_bp_vsnprintf
+extern c bp_time_into job call room -> count = ff_vive_bp_strftime
+extern c noescape bp_time_scratch call edit scratch:mutbytes -> count = ff_vive_bp_strftime_scratch
+
+table bp_time_truncated u8
+  "[truncated strftime output]"
+end
+
+fn bp_format job call
+  retry:
+  room = bp_room(job)?
+  count = bp_vsnprintf(job, call, room)?
+  if count == 0 || count >> 63 != 0
+    return
+  if count >= room
+    bp_alloc_held job count call else commit
+    goto retry
+  commit:
+  bp_grow job count ?
+
+fn bp_strftime job call format_len edit scratch:mutbytes
+  if format_len == 0
+    return
+  retry:
+  room = bp_room(job)?
+  if room != 0
+    count = bp_time_into(job, call, room)?
+    # strftime returns zero both for empty output and for insufficient space.
+    if count != 0 || room >> 8 > format_len
+      bp_grow job count ?
+      return
+  want = min(room * 2, 2147483647)
+  if room == 0
+    want = (format_len + 1) & 0xffffffff
+  bp_alloc_held job want call else limited
+  goto retry
+  limited:
+  available = bp_room(job)?
+  if available < scratch.len
+    size = bp_time_scratch(call, edit scratch)?
+    if size != 0
+      invoke bp_append_data(job, scratch[0,size]) ?
+      return
+  if available != 0
+    at = bp_length(job)?
+    bp_fill_at job at 33 available ?
+    n = min(available, 27)
+    i = 0
+    while i < n
+      byte = bp_time_truncated[i]
+      bp_store_byte(job, at + i, byte)?
+      i += 1
+    bp_grow job available ?

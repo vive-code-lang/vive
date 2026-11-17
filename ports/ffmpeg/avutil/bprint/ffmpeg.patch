@@ -1,0 +1,64 @@
+--- a/configure
++++ b/configure
+@@ -238,6 +238,7 @@
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-bprint  use Surface print buffers and escaping in libavutil [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
+@@ -2050,6 +2051,7 @@
+     libfribidi
+     libharfbuzz
+     libglslang
++    libvive_bprint
+     libgme
+     libgsm
+     libiec61883
+@@ -7274,6 +7276,8 @@
+                             -lglslang -lMachineIndependent -lOSDependent -lHLSL -lOGLCompiler -lGenericCodeGen \
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_bprint    && { require libvive_bprint vive_av_bprint.h vive_bp_fill_span -lvive_bprint;
++    avutil_extralibs="$avutil_extralibs libvive_bprint_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+ enabled libgsm            && { for gsm_hdr in "gsm.h" "gsm/gsm.h"; do
+--- a/libavutil/bprint.c
++++ b/libavutil/bprint.c
+@@ -30,6 +30,11 @@
+ #include "macros.h"
+ #include "mem.h"
+ 
++#include "config.h"
++
++#if CONFIG_LIBVIVE_BPRINT
++#include <bprint_adapter.h>
++#else
+ #define av_bprint_room(buf) ((buf)->size - FFMIN((buf)->len, (buf)->size))
+ #define av_bprint_is_allocated(buf) ((buf)->str != (buf)->reserved_internal_buffer)
+ 
+@@ -330,3 +335,4 @@
+         break;
+     }
+ }
++#endif
+--- a/libavutil/avstring.c
++++ b/libavutil/avstring.c
+@@ -326,5 +326,6 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_BPRINT
+ int av_escape(char **dst, const char *src, const char *special_chars,
+               enum AVEscapeMode mode, int flags)
+ {
+@@ -342,6 +343,8 @@
+         return ret;
+     return dstbuf.len;
+ }
++
++#endif
+ 
+ int av_match_name(const char *name, const char *names)
+ {
