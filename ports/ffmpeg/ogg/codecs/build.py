@@ -9,7 +9,7 @@ from .registration import write_registration
 HERE = Path(__file__).resolve().parent
 MODULES = {
     'celt': {'celt_controller': ('read',)},
-    'dirac': {'dirac': ('header', 'timebase', 'granule', 'old_header', 'old_granule')},
+    'dirac': {'dirac_controller': ('read', 'read_old', 'granule', 'old_granule')},
     'ogm': {'ogm': ('header', 'audio_tag', 'parser', 'clock', 'format', 'packet', 'dshow')},
     'skeleton': {'skeleton_controller': ('read',)},
     'speex': {'speex_controller': ('read', 'timing')},
