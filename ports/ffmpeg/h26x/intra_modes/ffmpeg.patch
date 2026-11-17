@@ -1,0 +1,60 @@
+--- a/configure
++++ b/configure
+@@ -278,4 +278,5 @@
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
++  --enable-libvive-intra-modes enable Surface H.264/SVQ3 intra mode selection [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+@@ -2085,4 +2086,5 @@
+     libsmbclient
+     libsnappy
++    libvive_intra_modes
+     libsoxr
+     libspeex
+@@ -7371,4 +7373,6 @@
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
++enabled libvive_intra_modes && { require libvive_intra_modes vive_intra_modes.h vive_avc_intra_mode -lvive_intra_modes;
++    avcodec_extralibs="$avcodec_extralibs libvive_intra_modes_extralibs"; }
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
+--- a/libavcodec/h264_parse.c
++++ b/libavcodec/h264_parse.c
+@@ -23,4 +23,7 @@
+ #include "h264.h"
+ #include "h264pred.h"
++#if CONFIG_LIBVIVE_INTRA_MODES
++#include <intra_modes_adapter.h>
++#endif
+ #include "h264_parse.h"
+ #include "h264_ps.h"
+@@ -135,4 +138,8 @@
+                                      int top_samples_available, int left_samples_available)
+ {
++#if CONFIG_LIBVIVE_INTRA_MODES
++    return avc_intra4_modes(pred_mode_cache + scan8[0], logctx, top_samples_available,
++                            left_samples_available);
++#else
+     static const int8_t top[12] = {
+         -1, 0, LEFT_DC_PRED, -1, -1, -1, -1, -1, 0
+@@ -174,4 +181,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -184,4 +192,7 @@
+                                   int mode, int is_chroma)
+ {
++#if CONFIG_LIBVIVE_INTRA_MODES
++    return avc_intra_mode(logctx, top_samples_available, left_samples_available, mode, is_chroma);
++#else
+     static const int8_t top[4]  = { LEFT_DC_PRED8x8, 1, -1, -1 };
+     static const int8_t left[5] = { TOP_DC_PRED8x8, -1,  2, -1, DC_128_PRED8x8 };
+@@ -218,4 +229,5 @@
+ 
+     return mode;
++#endif
+ }
+ 
