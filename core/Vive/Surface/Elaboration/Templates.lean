@@ -125,7 +125,11 @@ def checkPure (env : TypeEnv) (functions : Array CheckedFunction) (instances : S
     if seen.contains name then continue
     seen := seen.insert name
     let some f := index[name]? | throw s!"missing checked template callee {name}"
+    let annotatedEffects := match f.decl.value with
+      | .function fn => fn.effects.any (!·.isEmpty)
+      | _ => true
     unless f.effects.isEmpty && (f.decl.value matches .function {body := .statements _,..}) &&
+        !annotatedEffects &&
         env.isScalar f.result && f.params.all (fun p => env.isScalar p.2) &&
         f.exprs.fold (fun ok _ info => ok && env.isScalar info.type) true do
       failAt f.path f.decl.name.toSite "S_UNSUPPORTED" "numeric template bodies require pure scalar Source callees"

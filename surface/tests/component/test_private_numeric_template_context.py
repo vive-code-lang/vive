@@ -44,7 +44,7 @@ class PrivateNumericTemplateContext(unittest.TestCase):
             actual = []
             for request in origin['requests']:
                 self.assertEqual(set(request), {'function','source','line','column','ordinal'})
-                self.assertEqual(Path(request['source']).resolve(), (PACKET/'candidate.vive').resolve())
+                self.assertEqual(request['source'], 'candidate.vive')
                 self.assertEqual(request['ordinal'], 0)
                 actual.append((request['function'],request['line'],request['column']))
             self.assertEqual(sorted(actual), sorted(REQUESTS[origin['argument']]))
@@ -80,7 +80,7 @@ class PrivateNumericTemplateContext(unittest.TestCase):
         self.assertEqual(template['header'], 'max[T](a:T,b:T)->T ')
         self.assertEqual(template['body'], BODY)
         self.assertEqual(set(template['instances']), {name for name,_ in instances.values()})
-        self.assertEqual(Path(template['source']).resolve(), (PACKET/'candidate.vive').resolve())
+        self.assertEqual(template['source'], 'candidate.vive')
         for name,row in instances.values():
             self.assertEqual(row['body'], 'generated closed instance; authored body in templates.max')
             self.assertEqual(row['template_instance'], self.candidate.observation['functions'][name]['template_instance'])

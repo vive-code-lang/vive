@@ -72,8 +72,10 @@ class PrivateNumericTemplates(unittest.TestCase):
                      'S_UNSUPPORTED','recursive')
         self.refuses('module unused; pub domain N=0..9; f[T](a:T)->T{return a;} pub run(a:N)->N{return a;}',
                      'S_INFERENCE','unused numeric template')
-        self.refuses('module nonscalar; pub domain N=0..9; record R { item:N; }; f[T](a:T)->T { value:=R(N(0)); return a; } pub run(a:N)->N{return f(a);}',
+        self.refuses('module nonscalar; pub domain N=0..9; record R { item:N; } f[T](a:T)->T { value:=R(N(0)); return a; } pub run(a:N)->N{return f(a);}',
                      'S_UNSUPPORTED')
+        self.refuses('module declared_effect; pub domain N=0..9; helper(a:N)->N !{spawn}{return a;} f[T](a:T)->T{return helper(a);} pub run(a:N)->N !{spawn}{return f(a);}',
+                     'S_UNSUPPORTED','pure scalar Source')
 
     def test_instance_budget_is_checked_before_seventeenth_clone(self):
         def source(count):
