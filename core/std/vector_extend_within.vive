@@ -29,8 +29,7 @@ fn within_source<T>(edit edit:ref<VectorExtendWithin<T>>) -> item:ref<T>@edit
   ref.word stop field
   if pos < stop
     vec = &edit.vec
-    if try buffer.borrow(item, vec, pos)
-      return
+    if try buffer.borrow(item, vec, pos) return
   fail
 
 fn within_put<T>(edit edit, take clone:T) ! clone
@@ -47,8 +46,7 @@ fn within_put<T>(edit edit, take clone:T) ! clone
 fn within_finish<T>(take edit) -> vec ! edit
   let pos stop
   with move edit as vec pos ..
-    if pos == stop
-      return
+    if pos == stop return
     fail
 
 fn within_into_partial<T>(take edit) -> vec ! vec

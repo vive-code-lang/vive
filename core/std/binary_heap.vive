@@ -48,8 +48,7 @@ fn as_slice<T>(edit heap:ref<BinaryHeap<T>>) -> view:slice<T>@heap
   cells = &heap.cells
   len = cells.len
   zero = 0
-  if try slice.open(view, cells, zero, len)
-    return
+  if try slice.open(view, cells, zero, len) return
   fail
 
 # Iteration uses the backing vector's order and borrows the original heap.
@@ -140,8 +139,7 @@ fn heap_drain<T> take heap -> drain ! heap
 
 fn heap_drain_len<T>(edit drain:ref<HeapDrain<T>>) -> count
   inner = &drain.inner
-  if try vector_drain_len(inner, count)
-    return
+  if try vector_drain_len(inner, count) return
   fail
 
 static for (operation, worker) in [(heap_drain_next, vector_drain_next), (heap_drain_next_back, vector_drain_next_back)]
@@ -254,8 +252,7 @@ fn item<T>(edit scan:ref<HeapRetain<T>>) -> item:ref<T>@scan
   if pos != 0
     pos -%= 1
     cells = &scan.cells
-    if try buffer.borrow(item, cells, pos)
-      return
+    if try buffer.borrow(item, cells, pos) return
   fail
 
 fn keep<T>(edit scan)
@@ -397,8 +394,7 @@ fn into_sorted_vector<T> take heap -> vec ! heap
 fn peek<T>(edit heap:ref<BinaryHeap<T>>) -> item:ref<T>@heap
   cells = &heap.cells
   first = 0
-  if try invoke vector_get(cells, first, item)
-    return
+  if try invoke vector_get(cells, first, item) return
   fail
 
 # A peek guard owns the heap until it is released, popped or opened for an edit.
@@ -412,8 +408,7 @@ fn peek_mut<T> take heap -> guard ! heap
 
 fn peek_mut_get<T>(edit guard:ref<HeapPeekMut<T>>) -> item:ref<T>@guard
   heap = &guard.heap
-  if try peek(..)
-    return
+  if try peek(..) return
   fail
 
 fn peek_mut_release<T> take guard -> heap ! guard
@@ -467,7 +462,6 @@ fn edit_pop<T>(take edit) -> heap ! edit
   fill:
   compact.keep cursor last -> close, fill
   close:
-  if try close_root(..)
-    return
+  if try close_root(..) return
   pack edit cursor
   fail

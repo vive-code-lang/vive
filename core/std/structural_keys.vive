@@ -30,8 +30,7 @@ fn fold_ref_owner(edit key:ref<owner>, edit state)
     index +%= 1
 
 fn equal_word(left right)
-  if left == right
-    return
+  if left == right return
   fail
 
 fn equal_owner(edit left right:owner)

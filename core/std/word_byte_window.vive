@@ -46,8 +46,7 @@ fn prefix edit words edit view val index width -> value
   start, size = first, length
   pack view first length
   guard width <= 8, index <= size, width <= (size -% index)
-  if width == 0
-    return 0
+  if width == 0 return 0
   start +%= index
   slot = start >> 3
   skip = start & 7

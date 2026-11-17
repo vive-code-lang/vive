@@ -180,8 +180,7 @@ private fn insert_at<K,V> edit cells edit mask pos take hash take key take value
     drop(pos)
     gap .. else refused
   pack bucket ..
-  if try slots.put(cells, pos, bucket)
-    return
+  if try slots.put(cells, pos, bucket) return
   unpack bucket ..
   refused:
   fail
@@ -314,8 +313,7 @@ fn vacant_insert<K,V> take entry:MapVacant<K,V> take value -> map ! entry value
   let cells mask
   with move entry as ..
     with edit map as ..
-      if try hm_insert_at(..)
-        return
+      if try hm_insert_at(..) return
       fail
 
 # The occupied value is already with the caller. Remove the resident key and
@@ -331,8 +329,7 @@ fn close<K,V> take entry take value -> map ! entry value
   with move entry as .. tag resident
     with edit map as ..
       pack b tag resident value
-      if try slots.put(cells, pos, b)
-        return
+      if try slots.put(cells, pos, b) return
       unpack b tag resident value
       fail
 
@@ -346,8 +343,7 @@ private fn lookup<K,V> edit map:ref<HashMap<K,V>> edit query -> pos, bucket:ref<
   let cells:ref<slots<HmBucket<K,V>>>, mask hash
   parts .. ?
   ref.hash hash query
-  if try find(..)
-    return
+  if try find(..) return
   drop(pos)
   fail
 

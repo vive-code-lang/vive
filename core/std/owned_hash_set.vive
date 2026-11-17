@@ -272,8 +272,7 @@ fn replace<K> edit set take key ! returned:HashSetReturned<K>
   return
   insert:
   pack set ..
-  if try insert(set, key, inserted)
-    return
+  if try insert(set, key, inserted) return
   replaced = 0
   pack returned ..
   fail
@@ -284,8 +283,7 @@ fn replace<K> edit set take key ! returned:HashSetReturned<K>
 
 fn replace_result<K>(take returned:HashSetReturned<K>) -> key ! key
   unpack returned ..
-  if replaced != 0
-    return
+  if replaced != 0 return
   fail
 
 # A bucket or preceding slot points to this resident. Replace that link with
@@ -404,8 +402,7 @@ fn filter_item<K>(edit probe:ref<HashSetProbe<K>>) -> item:ref<K>@probe
   set = &scan.set
   cells = &set.cells
   at = probe.slot
-  if try slots.borrow(item, cells, at)
-    return
+  if try slots.borrow(item, cells, at) return
   fault()
 
 fn filter_keep<K> take probe -> scan ! scan
@@ -556,8 +553,7 @@ private fn set_lookup<K> edit set:ref<HashSet<K>> edit query -> pred idx, key:re
   let cells:ref<slots<K>>, meta:ref<owner>, hash
   set_parts .. ?
   ref.hash hash query
-  if try set_find_ref(.., key)
-    return
+  if try set_find_ref(.., key) return
   drop(pred)
   fail
 

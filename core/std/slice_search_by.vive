@@ -55,5 +55,4 @@ fn partition_answer<T> edit data take pending, before -> scan ! pending
 # A miss returns its insertion position. A hit returns a matching position.
 fn search_result<T> data take scan -> pos found ! scan
   with move scan as pos ..
-    if remaining != 0
-      fail
+    if remaining != 0 fail

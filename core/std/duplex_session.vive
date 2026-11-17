@@ -80,6 +80,5 @@ fn drain<Tag,Element,In>(take drain:DialogDrain<SessionNext<Tag,Element,In>>) ->
 fn close<In>(take drain:DialogDrain<In>) ! drain
   let rx:SessionReceiver<In>
   with move drain as rx
-    if try session_abort_receiver(rx)
-      return
+    if try session_abort_receiver(rx) return
     fail

@@ -28,30 +28,26 @@ fn channel<T>() -> tx, rx:BufferReceiver<T>
 fn send<T> edit tx take data:buffer<T> wait ! data
   let id
   with edit tx as ..
-    if try invoke channel_send_raw(id, data, wait)
-      return
+    if try invoke channel_send_raw(id, data, wait) return
     fail
 
 fn receive<T> edit rx:BufferReceiver<T> ?data:buffer<T> wait -> data
   let id
   with edit rx as ..
-    if try invoke channel_receive_raw(id, data, wait)
-      return
+    if try invoke channel_receive_raw(id, data, wait) return
     fail
 
 fn sender_close<T> take tx ! tx
   let id
   with move tx as ..
-    if try invoke channel_end_send_raw(id)
-      return
+    if try invoke channel_end_send_raw(id) return
     fail
 
 # A queued buffer must be received before the receiver can be retired.
 fn receiver_close<T>(take rx:BufferReceiver<T>) ! rx
   let id
   with move rx as ..
-    if try invoke channel_end_receive_raw(id)
-      return
+    if try invoke channel_end_receive_raw(id) return
     fail
 
 # A peer can advance past a message only by transferring the element type
@@ -119,13 +115,11 @@ fn wire_match<L,R>(take offered:WireOffered<L,R>) -> left:WireReceiver<L> ! righ
 fn wire_abort_sender<P>(take tx:WireSender<P>) ! tx
   let id
   with move tx as ..
-    if try invoke channel_end_send_raw(id)
-      return
+    if try invoke channel_end_send_raw(id) return
     fail
 
 fn wire_abort_receiver<P>(take rx:WireReceiver<P>) ! rx
   let id
   with move rx as ..
-    if try invoke channel_end_receive_raw(id)
-      return
+    if try invoke channel_end_receive_raw(id) return
     fail

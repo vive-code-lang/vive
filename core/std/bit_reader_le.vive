@@ -11,8 +11,7 @@ fn bits_read_le src:bytes edit pos, width -> value
   guard pos <= limit
   guard width <= limit -% pos
   end = pos +% width
-  if width == 0
-    return 0
+  if width == 0 return 0
   at = pos >> 3
   skip = pos & 7
   if width <= 8 -% skip

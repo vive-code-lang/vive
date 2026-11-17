@@ -8,8 +8,7 @@ private record ByteVector data:buffer<u8> capacity:word
 places: word
 
 private fn rounded_capacity val requested -> bytes
-  if requested > 0x7fffffffffffffff
-    fail
+  if requested > 0x7fffffffffffffff fail
   return (requested + 7) & 0xfffffffffffffff8
 
 places vec:ByteVector

@@ -110,8 +110,7 @@ namespace slice_chunks
 
 fn exact_mut_len<T>(edit iter:ref<SliceChunksExactMut<T>>) -> length
   chunks = &iter.chunks
-  if try mut_len(chunks, length)
-    return
+  if try mut_len(chunks, length) return
   fail
 
 fn mut_close<T>(take iter:SliceChunksMut<T>) -> data ! iter

@@ -9,8 +9,7 @@ namespace i64
 fn checked_add a b -> out
   total = a +% b
   sign = a >> 63
-  if sign == (b >> 63) && sign != (total >> 63)
-    fail
+  if sign == (b >> 63) && sign != (total >> 63) fail
   return total
 
 

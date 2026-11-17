@@ -126,8 +126,7 @@ fn str_find_edge_byte: str_find_signature
     index = size - 1
     select.eq index reverse 0 0 index
     value = str_byte(edit text, edit view, index)?
-    if value == wanted
-      return index
+    if value == wanted return index
     return str_find_byte(edit text, edit view, wanted, reverse)?
   fail
 
@@ -287,8 +286,7 @@ fn str_chars text edit view -> chars
 # The same cursor can yield either scalar values or (byte index, scalar) pairs.
 # The base is the start of the selected view, even after consuming either end.
 private fn lead byte -> code tails
-  if byte < 128
-    return byte, 0
+  if byte < 128 return byte, 0
   if byte < 224
     code = byte & 31
     tails = 1
@@ -451,8 +449,7 @@ fn pop edit text:Utf8String -> scalar
     if try utf8_str_chars(held, ..)
       if try utf8_char_indices_next_back(held, ..)
         drop chars, view
-        if try truncate(text, index)
-          return
+        if try truncate(text, index) return
         drop(scalar)
         fail
       drop(chars)
@@ -471,8 +468,7 @@ fn remove edit text:Utf8String val at -> scalar
   pack chars first front stop
   if try utf8_char_indices_next(held, ..)
     unpack chars first front stop
-    if try delete_range(text, at, front)
-      return
+    if try delete_range(text, at, front) return
     drop(scalar)
     fail
   drop(chars)

@@ -23,8 +23,7 @@ fn payload<Tag,Element> take message -> data:buffer<Element> ! message
 fn send<Tag,Element,Tail> take tx:SessionSender<SessionNext<Tag,Element,Tail>> take message, wait:word -> next:SessionSender<Tail> ! tx message
   let data:buffer<Element>
   with move message as ..
-    if try wire_send(..)
-      return
+    if try wire_send(..) return
     fail
 
 fn receive<Tag,Element,Tail> take rx:SessionReceiver<SessionNext<Tag,Element,Tail>> wait:word -> next:SessionReceiver<Tail>, message ! rx

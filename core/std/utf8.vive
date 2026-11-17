@@ -140,8 +140,7 @@ private fn utf8_window val window room -> used ! used, error:word
 arithmetic wrapping
 
 private fn borrowed_prefix src val pos end room -> window
-  if 8 <= room
-    return src.u64be[pos]
+  if 8 <= room return src.u64be[pos]
   i, shift, acc = pos, 56, 0
   next:
   byte = src[i]
@@ -472,8 +471,7 @@ fn split_off edit text val at -> tail:Utf8String
 # The logical prefix contains at most eight live bytes, left aligned.
 fn prefix_word edit text:ref<Utf8String> val from -> value
   bytes = &text.encoded
-  if try byte_vector_prefix_word(bytes, from, value)
-    return
+  if try byte_vector_prefix_word(bytes, from, value) return
   fail
 
 # Byte comparison can start inside a scalar without making a string view.

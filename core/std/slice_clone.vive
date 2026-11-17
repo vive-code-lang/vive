@@ -51,8 +51,7 @@ fn cancel<T> data take slot -> scan ! slot
 # own clone operation may recover all completed clones with into_partial.
 fn finish<T> data take scan -> vec ! scan
   with move scan as vec ..
-    if at == count
-      return
+    if at == count return
     fail
 
 fn into_partial<T> data take scan -> vec ! scan

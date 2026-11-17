@@ -401,8 +401,7 @@ fn deque_run_get<T> edit deq:ref<Deque<T>> edit run:DequeRun<T>@deq index -> ite
     if index < len
       pos = start +% index
       cells = &deq.cells
-      if try slots.borrow(item, cells, pos)
-        return
+      if try slots.borrow(item, cells, pos) return
     fail
 
 # Select a physical run once. The binary-search loop holds a shared view of
@@ -707,8 +706,7 @@ fn probe<T>(edit scan:ref<DequeFilter<T>>) -> item:ref<T>@scan
   field = &scan.read
   ref.word pos field
   cells = &scan.cells
-  if try slots.borrow(item, cells, pos)
-    return
+  if try slots.borrow(item, cells, pos) return
   exhausted:
   fail
 
@@ -933,6 +931,5 @@ fn partition_answer<T> edit data take pending, before -> scan:DequeSearch<T>@dat
 
 fn search_result<T> data take scan:DequeSearch<T>@data -> pos found ! scan
   with move scan as base remaining ..
-    if (remaining | back) != 0
-      fail
+    if (remaining | back) != 0 fail
     pos = base -% start +% offset

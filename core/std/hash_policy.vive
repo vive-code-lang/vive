@@ -40,8 +40,7 @@ fn map_with_capacity_and_hasher<K,V,P> cap take builder -> map ! builder
   pack map .. builder
   return
   release_cells:
-  if try slots.release_empty(cells)
-    fail
+  if try slots.release_empty(cells) fail
   fault()
 
 fn map_with_hasher<K,V,P> take builder -> map ! builder
@@ -226,8 +225,7 @@ fn set_with_hasher<K,P> take builder -> set ! builder
 
 fn set_hasher<K,P>(edit set:ref<PolicySet<K,P>>) -> builder:ref<P>@set
   map = &set.map
-  if try map_hasher(..)
-    return
+  if try map_hasher(..) return
   fault()
 
 fn set_capacity<K,P>(edit set:ref<PolicySet<K,P>>) -> cap

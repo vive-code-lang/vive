@@ -75,8 +75,7 @@ fn row<W,T> edit table val index -> view:slice<T>@table
       drop(width)
       offset = index *% size
       data = &table.storage
-      if try slice.open(view, data, offset, size)
-        return
+      if try slice.open(view, data, offset, size) return
       fail
     drop(width)
   fail

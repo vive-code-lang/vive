@@ -413,8 +413,7 @@ private fn list_read_node<T> edit list:ref<LinkedList<T>> node -> item:ref<T>@li
   if node != 0
     entries = &list.entries
     index = node -% 1
-    if try slots.borrow(item, entries, index)
-      return
+    if try slots.borrow(item, entries, index) return
   fail
 
 static for (kind, variant) in [(front, first), (back, last)]
@@ -431,8 +430,7 @@ fn cursor_current<T>(edit cur:ref<ListCursor<T>>) -> item:ref<T>@cur
   let node
   list = &cur.list
   node = cur.node
-  if try read_node(..)
-    return
+  if try read_node(..) return
   fail
 
 # A shared walk follows list links even when freed arena slots have been reused.

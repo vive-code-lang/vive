@@ -143,8 +143,7 @@ fn window_find_pair edit words edit view val first second reverse -> at
   value = window_prefix(edit words, edit view, start, 2)?
   value >>= 48
   a = first <<% 8 | second
-  if value == a
-    return start
+  if value == a return start
   drop a, value
   select.eq lead reverse 0 first second
   select.eq other reverse 0 second first

@@ -99,8 +99,7 @@ private fn first_possible edit text edit view edit pattern edit needle val size 
   at = utf8_str_find_byte(edit text, edit view, first, reverse)?
   rank = size - 1 - at
   select.eq rank reverse 0 at rank
-  if rank != 0
-    return rank
+  if rank != 0 return rank
   drop(at)
   index = n - 1
   distinct:
@@ -276,8 +275,7 @@ private fn split_literal_once edit text edit view edit pattern edit needle val r
   size = utf8_str_len(text, edit view)?
   after = at +% n
   utf8_str_get .. 0 at left ?
-  if try utf8_str_get(.., after, size, right)
-    return
+  if try utf8_str_get(.., after, size, right) return
   drop(left)
   fail
 

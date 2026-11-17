@@ -373,8 +373,7 @@ private fn settle_cache<P,K:ord>(take keys:Vector<KeyValue<K,CacheUnit>>, edit p
   goto next
   empty:
   buffer.release_empty keys else next
-  if accepted == 1
-    return
+  if accepted == 1 return
   fail
 
 # Projection, scratch or settlement refusal preserves the complete original

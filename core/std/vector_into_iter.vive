@@ -37,8 +37,7 @@ fn slice<T>(edit iter:ref<VectorIntoIter<T>>) -> view:slice<T>@iter
   let n
   cursor = &iter.cursor
   n = cursor.len
-  if try slice.open(view, cursor, 0, n)
-    return
+  if try slice.open(view, cursor, 0, n) return
   fail
 
 # Recover the remaining owners in their original order and capacity.
@@ -81,8 +80,7 @@ fn drain_len<T>(edit drain:ref<VectorDrain<T>>) -> n
 
 fn drain_slice<T>(edit drain:ref<VectorDrain<T>>) -> view:slice<T>@drain
   inner = &drain.inner
-  if try into_slice(inner, view)
-    return
+  if try into_slice(inner, view) return
   fail
 
 namespace

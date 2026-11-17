@@ -8,8 +8,7 @@ private fn leaf_scale() -> scale = 4
 
 fn small_partition(val width)
   scale = leaf_scale()?
-  if width <= (1 <<% scale)
-    return
+  if width <= (1 <<% scale) return
   fail
 
 # An unsuccessful adaptive probe spends at most half a leaf up front plus
