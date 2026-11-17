@@ -194,32 +194,22 @@ private fn ffv1_emit_run(edit dst, pos, edit index run, interrupted) -> end next
   one = 1
   p = pos
   again:
-  invoke ffv1_run_log(index, result0) ?
-  log = result0
-  drop(result0)
+  log = ffv1_run_log(index)?
   step = 1
   step <<%= log
   if step <= run
-    copy1 = one
-    result0 = ffv1_write_bits(dst, p, one, copy1)?
-    p = result0
-    drop(result0)
+    p = ffv1_write_bits(dst, p, 1, 1)?
     run -%= step
     index +%= 1
     goto again
   if interrupted != 0
     n = log +% 1
-    result0 = ffv1_write_bits(dst, p, run, n)?
-    p = result0
-    drop(result0)
+    p = ffv1_write_bits(dst, p, run, n)?
     guard index != 0 else done
     index -%= 1
     goto done
   guard run != 0 else done
-  copy1 = one
-  result0 = ffv1_write_bits(dst, p, one, copy1)?
-  p = result0
-  drop(result0)
+  p = ffv1_write_bits(dst, p, 1, 1)?
   done:
   return p, index
 
@@ -306,7 +296,7 @@ fn ffv1_line_put(row top older q:bytes, edit bank dst, w cell big bits start, ed
 # The decoder reuses the outgoing row as its second previous row. Read its
 # current element before overwriting it. Mutability is represented only once.
 fn ffv1_line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits start stop, edit run_index) -> end next symbols
-  let result1 result2
+  let pred ctx flag diff updated n
   one = 1
   two = 2
   guard bits <= 19
@@ -332,14 +322,8 @@ fn ffv1_line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits
     if bits == 0
       sample = 0
       goto store
-    result0 = ffv1_sample(row, i, cell, big)?
-    sample = result0
-    drop(result0)
-    result0, result1 = ffv1_neighbors(row, top, x, cell, big, q, sample)?
-    pred = result0
-    drop(result0)
-    ctx = result1
-    drop(result1)
+    sample = ffv1_sample(row, i, cell, big)?
+    pred, ctx = ffv1_neighbors(row, top, x, cell, big, q, sample)?
     sign = ctx >> 63
     if sign != 0
       ctx = 0 -% ctx
@@ -349,14 +333,8 @@ fn ffv1_line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits
     guard mode != 0 else residual
     guard run == 0 else length
     guard mode == 1 else interrupted
-    invoke ffv1_run_log(run_index, result0) ?
-    log = result0
-    drop(result0)
-    result0, result1 = ffv1_read_bits(src, pos, stop, one)?
-    flag = result0
-    drop(result0)
-    pos = result1
-    drop(result1)
+    log = ffv1_run_log(run_index)?
+    flag, pos = ffv1_read_bits(src, pos, stop, one)?
     if flag != 0
       run = 1
       run <<%= log
@@ -365,9 +343,7 @@ fn ffv1_line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits
       run_index +%= 1
       goto length
     drop(run)
-    run, result1 = ffv1_read_bits(src, pos, stop, log)?
-    pos = result1
-    drop(result1)
+    run, pos = ffv1_read_bits(src, pos, stop, log)?
     mode = 2
     guard run_index != 0 else length
     run_index -%= 1
@@ -383,14 +359,9 @@ fn ffv1_line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits
     residual:
     adjust = 0
     read_symbol:
-    result0 = ffv1_ctx_get(bank, ctx, big)?
-    state = result0
-    drop result0, n
-    result0, n, result2 = ffv1_rice_get(src, pos, stop, bits, state)?
-    diff = result0
-    drop(result0)
-    updated = result2
-    drop(result2)
+    state = ffv1_ctx_get(bank, ctx, big)?
+    drop(n)
+    diff, n, updated = ffv1_rice_get(src, pos, stop, bits, state)?
     ffv1_ctx_set(bank, ctx, big, updated)?
     pos +%= n
     count +%= 1
