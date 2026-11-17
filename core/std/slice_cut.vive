@@ -1,0 +1,8 @@
+fragment PublishCut()
+  select.eq(start, back, 0, first, cut)
+  select.eq(stop, back, 0, cut, end)
+  len = stop - start
+  slice.open(part, data, start, len) ?
+  select.eq(next_first, back, 0, cut, first)
+  select.eq(next_end, back, 0, end, cut)
+

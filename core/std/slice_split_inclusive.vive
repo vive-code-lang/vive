@@ -1,3 +1,5 @@
+import slice_cut.vive
+
 private record InclusiveSplit<T> anchored slice<T> first:word end:word
 private record InclusiveScan<T> anchored slice<T> first:word end:word cut:word back:word stopped:word
 private record InclusiveProbe<T> anchored slice<T> first:word end:word cut:word back:word
@@ -63,10 +65,5 @@ fn finish<T>(edit data, take scan) -> it, part:slice<T>@data ! scan
     if stopped == 0
       select.eq(limit, back, 0, end, first)
       guard cut == limit
-    select.eq(start, back, 0, first, cut)
-    select.eq(stop, back, 0, cut, end)
-    len = stop - start
-    slice.open(part, data, start, len) ?
-    select.eq(next_first, back, 0, cut, first)
-    select.eq(next_end, back, 0, end, cut)
+    expand PublishCut()
     pack(it, next_first, next_end)

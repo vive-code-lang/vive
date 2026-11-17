@@ -1,3 +1,5 @@
+import slice_cut.vive
+
 private record ChunkGroups<T> anchored slice<T> first:word end:word
 private record GroupScan<T> anchored slice<T> first:word end:word cut:word back:word stopped:word
 private record GroupProbe<T> anchored slice<T> first:word end:word cut:word back:word
@@ -68,10 +70,5 @@ fn finish<T>(edit data, take scan) -> groups, part:slice<T>@data ! scan
     if stopped != 1
       select.eq(edge, back, 0, end, first)
       guard cut == edge
-    select.eq(start, back, 0, first, cut)
-    select.eq(stop, back, 0, cut, end)
-    len = stop - start
-    slice.open(part, data, start, len) ?
-    select.eq(next_first, back, 0, cut, first)
-    select.eq(next_end, back, 0, end, cut)
+    expand PublishCut()
     pack(groups, next_first, next_end)
