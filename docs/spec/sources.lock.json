@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "223926a284c920b774468355e7977d194cefa700",
+  "reviewed_commit": "ab0b244bb357c9f950c5d6995668775f6507c7da",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "S-FRAME-001 evaluates a chained word assignment once and preserves every destination on refusal"
+  "review_reason": "Reviewed S-FRAME-001 lexical procedure namespaces, Core caller linkage and 383 production modules"
 }

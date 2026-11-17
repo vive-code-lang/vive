@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 248 / contract 260 — procedure namespaces
+
+S-FRAME-001 resolves short procedure names in the active namespace and publishes ordinary qualified Core symbols. Place and label lookup keep their own scopes.
+
 ## Draft 247 / contract 259 — shared scalar assignment
 
 S-FRAME-001 evaluates the expression in a chained word assignment once and publishes the resulting word to each named place on success. A refusal leaves the destinations at their values before publication.
@@ -4397,3 +4401,5 @@ Interface review at `b6fd3bc49316029cd0662464bfecf211abd35797`: S-FRAME-001 admi
 Interface review at `cde9d46ba4425bd73b2baa11eac9d14712505dd9`: S-FRAME-001 qualifies imported declaration families, nested static selection, FFmpeg host custody and exact tiled transposes
 
 Interface review at `223926a284c920b774468355e7977d194cefa700`: S-FRAME-001 evaluates a chained word assignment once and preserves every destination on refusal
+
+Interface review at `ab0b244bb357c9f950c5d6995668775f6507c7da`: Reviewed S-FRAME-001 lexical procedure namespaces, Core caller linkage and 383 production modules

@@ -1,7 +1,8 @@
 (* Surface S0: a reviewable source candidate, not a frozen production grammar. *)
 program = value-program | frame-module | logical-program ;
 logical-program = logical-declaration, { logical-declaration } ;
-logical-declaration = family-member
+logical-declaration = "namespace", [ CORE-NAME ], NEWLINE
+                    | family-member
                     | "family", CORE-NAME, "(", CORE-NAME, { ",", CORE-NAME }, ")", NEWLINE,
                       INDENT, family-member, { family-member }, DEDENT
                     | "instantiate", CORE-NAME, "(", family-constant, { ",", family-constant }, ")", NEWLINE
