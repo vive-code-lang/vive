@@ -1,43 +1,44 @@
 # Vive recovery checkpoint
 
 Continue autonomously on shared main; no owner pause. Read root/Surface AGENTS
-and .local/LOCAL_AGENTS.md for active guards. Root owns this checkout's HEAD/index;
-helpers prepare scoped /tmp patches. Credentials never leave .local.
+and .local/LOCAL_AGENTS.md for active guards. Root owns HEAD/index; helpers work
+under /tmp. Never publish local configuration or credentials.
 
 ## Current checkpoint
 
-S-MODULE-016 public Source-only stored-sum policy consumers are implemented at
-`876cc78d8`. One exact mapped take carrier, one finalized owner per arm, scalar
-extras/output and original finalizer/provider authority remain required. Public
-visibility adds no native owning ABI or inferred mode/alias convention.
+Shared public resource policies (S-MODULE-016, D256/C268) are published. Their
+separate normal editor integration now passes at `9e6d4027c`: 39 expected statuses,
+two stale E_STALE refusals with no source writes, fresh dependency bounds, exact
+client-A-only editing, Core admission and original bytes/APIs/revisions restored.
 
-At source `c4e3e97f0` / tools `876cc78d8`, 71 focused methods and the first full-flow
-run pass: 590 expected statuses (574 zero, eight trust exit 1, eight native-entry
-exit 2), 104 Reference / 208 full native observations over 13 reused contexts,
-two distinct clients, both call modes and O0/O2. Eight exact APIs and four checked
-provider-bound read contexts pass. All 16 owned native executables were retired.
-[Verified evidence](docs/research/results/public-owning-consumers-linux-20261117.json)
+Actual saved candidate phase replay at `35f39076e` / tools `876cc78d8` passes
+322 expected statuses, 40 Reference / 80 complete native observations, both call
+modes and O0/O2. Edited A produces normal 0/7, B remains a trap, restoration traps
+again. A fresh narrowed control is runtime-only and has a different pre-flush
+argument-failure trace. Oracles preserve their pre-target/post-normal timing;
+no independent helper-entry marker or generic editor/native proof follows.
+[Verified editor evidence](docs/research/results/public-policy-editor-linux-20261117.json)
+All 40 owned executables were retired after consumers.
 
-Paired D256/C268 is committed at `e654a720a`. No fresh full suite is claimed for
-this public extension. The preceding full 2,835-test pass belongs to `7b3c66b82`
-with tools `e6ffd9486`; private carrier and explicit-return arm evidence remains
-separate. #435/#436 are closed; #437 tracks this new bounded public feature.
+Earlier #437 public-policy admission/API/runtime evidence and #435/#436 remain
+separate. The preceding full 2,835-test pass belongs to `7b3c66b82` / `e6ffd9486`,
+not the later public profile. No new full suite, whole-agent cost or native ABI
+claim is made. Paired specs remain D256/C268: this editor follow-up changes no
+language/interface contract or source-review lock.
 
 ## Next work
 
-Publish the current small commits and verified evidence, preserving incoming
-peer changes. Then freeze and qualify a complete normal editor/freshness flow:
-inspect, dependency change, stale edit refusal, fresh context, valid edit and
-runtime output. A policy-domain change may leave the client public API unchanged;
-its source-graph revision must still change. Preserve pre-transfer argument guard
-cleanup and the different control/candidate flush positions rather than assuming
-all new guard-failure histories have equal effects. No complete edit/cost gate
-has yet passed, and no further language feature is selected by this note.
+Publish the editor checkpoint and finish #438. Then inspect the existing
+`surface/tests/libraries/variant-results/provider.vive` Delivery control:
+Empty / Granted(Ticket) / Denied(reason) already stores and matches outcomes.
+Only incoming optional-owner helpers are the next candidate. Require exact
+stored mapping, explicit one take, bounded fields, unchanged scalar copying,
+finalizer/closure authority and native S_ENTRY. Do not recreate existing storage,
+invent a new provider without evidence, or assume all gates are one predicate.
+A read-only intake and independent candidate are being prepared; no extension
+has been implemented or selected yet.
 
-Source-only public policies and explicit returning arms use existing Core typed
-calls, masks and selected cleanup. Broader resources/concurrency, async progress,
-full deployment parity, native refinement and minimum 2x whole-agent cost remain
-open. Keep SSH and every other resource profile. Fable's second review is complete.
-
-Active Core Lean cache (~2.6 GiB) is retained for continuing work; no owned Rust
-outputs. Runners retire owned native outputs after their final consumers.
+Broader resource/concurrency/async, application parity, native refinement and the
+minimum 2x whole-agent cost gate remain open. Preserve SSH and all resource ledgers.
+Active Core Lean cache (~2.6 GiB) is retained; no owned Rust outputs. Runners retire
+only their completed native outputs. Fable's second review is complete.

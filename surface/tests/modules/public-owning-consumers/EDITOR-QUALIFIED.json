@@ -45,5 +45,8 @@
     "No complete agent costs or general editor correctness claim",
     "No fresh full suite, captured-worker/facts basis, native theorem or new compiler semantics"
   ],
-  "retention": "In progress"
+  "retention": {
+    "status": "Verified private Release, fresh download, complete inventory, isolated restore and optimized saved reader",
+    "evidence": "docs/research/results/public-policy-editor-linux-20261117.json"
+  }
 }

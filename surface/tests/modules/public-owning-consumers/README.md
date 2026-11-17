@@ -33,6 +33,6 @@ cleanup follows its already-selected outcome. Full effects are compared against
 establish no independent helper-entry marker or caller/callee transfer proof.
 Candidate snapshots come from the editor, while control is a fresh runtime-only
 lane. Phase publication oracles explicitly froze after normal/Core admission and
-before native replay. Immutable retention is in progress. This bounded result
+before native replay. [Immutable editor evidence](../../../../docs/research/results/public-policy-editor-linux-20261117.json) is release/download/restore verified. This bounded result
 establishes no general editor correctness, captured-worker/facts-basis authority,
 whole-agent cost, current full suite or native theorem.

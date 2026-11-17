@@ -99,7 +99,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "c4e3e97f09fc295b24a2a580b814f2f22621fd59",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Retain and publish normal policy editor/snapshot qualification, then inspect optional zero-owner alternatives in already-stored named resource outcomes.",
+  "next_milestone": "Inspect and freeze bounded incoming stored resource outcomes with empty/scalar-only alternatives using the existing Delivery control, then baseline before implementation.",
   "milestones": [
     {
       "id": "S0",
@@ -1161,7 +1161,7 @@
     },
     "public_policy_editor": {
       "issue": 438,
-      "status": "Normal39 and actual-snapshot runtime322 expected statuses pass; retention pending",
+      "status": "Normal39 and actual-snapshot runtime322 expected statuses pass; immutable Release/download/restore verified",
       "normal_source": "9e6d4027cb37849cf9c3972ab651ebb3afd70da0",
       "runtime_source": "35f39076ef6e01a3acd86c253f1f31d25589ff91",
       "tools": "876cc78d8a1b357741a4f9e2c2f88d6abceb205d",
@@ -1169,7 +1169,8 @@
       "reference": 40,
       "native": 80,
       "actual_exit": 0,
-      "limits": "Actual candidate snapshots; fresh narrowedcontrol runtime-only,2reusedstimuli, no whole-agent/captured-basis/native theorem."
+      "limits": "Actual candidate snapshots; fresh narrowedcontrol runtime-only,2reusedstimuli, no whole-agent/captured-basis/native theorem.",
+      "evidence": "docs/research/results/public-policy-editor-linux-20261117.json"
     }
   },
   "history": {
