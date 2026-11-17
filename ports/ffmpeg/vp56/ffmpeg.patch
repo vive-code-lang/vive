@@ -1,0 +1,210 @@
+--- a/configure
++++ b/configure
+@@ -298,6 +298,7 @@
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
+   --enable-libvorbis       enable Vorbis en/decoding via libvorbis,
+                            native implementation exists [no]
++  --enable-libvive-vp56    use the checked VP5/VP6 frame and model lifecycle [no]
+   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
+   --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
+   --enable-libwebp         enable WebP encoding via libwebp [no]
+@@ -2068,6 +2069,7 @@
+     libopencolorio
+     libopenh264
+     libopenjpeg
++    libvive_vp56
+     libopenmpt
+     libopenvino
+     libopus
+@@ -7343,6 +7345,8 @@
+ enabled libopenh264       && require_pkg_config libopenh264 "openh264 >= 1.3.0" wels/codec_api.h WelsGetCodecVersion
+ enabled libopenjpeg       && { check_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version ||
+                                { require_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version -DOPJ_STATIC && add_cppflags -DOPJ_STATIC; } }
++enabled libvive_vp56 && { require libvive_vp56 vp56_vive.h vive_vp56_dequant -lvive_vp56;
++                          avcodec_extralibs="$avcodec_extralibs libvive_vp56_extralibs"; }
+ enabled libopenmpt        && require_pkg_config libopenmpt "libopenmpt >= 0.2.6557" libopenmpt/libopenmpt.h openmpt_module_create -lstdc++ && append libopenmpt_extralibs "-lstdc++"
+ enabled libopenvino       && { { check_pkg_config libopenvino openvino openvino/c/openvino.h ov_core_create && enable openvino2; } ||
+                                 { check_pkg_config libopenvino openvino c_api/ie_c_api.h ie_c_api_version ||
+--- a/libavcodec/vp56.c
++++ b/libavcodec/vp56.c
+@@ -23,6 +23,8 @@
+  * VP5 and VP6 compatible video decoder (common features)
+  */
+ 
++#include "config.h"
++#include "libavutil/avassert.h"
+ #include "libavutil/mem.h"
+ #include "avcodec.h"
+ #include "bytestream.h"
+@@ -32,19 +34,51 @@
+ #include "vp56data.h"
+ #include "vpx_rac.h"
+ 
++#if CONFIG_LIBVIVE_VP56
++#include "vp56_adapter.h"
++#endif
++
+ 
+ void ff_vp56_init_dequant(VP56Context *s, int quantizer)
+ {
++#if CONFIG_LIBVIVE_VP56
++    uint64_t dc, ac;
++    av_assert0(vive_vp56_dequant(quantizer, s->quantizer, (uint8_t *)s->bounding_values_array,
++                                 sizeof(s->bounding_values_array), ARCH_X86 ? 0x00020002 : 0x02020202,
++                                 ARCH_X86 ? 4 : 2, HAVE_BIGENDIAN, &dc, &ac));
++    s->quantizer = quantizer;
++    s->dequant_dc = dc;
++    s->dequant_ac = ac;
++#else
+     if (s->quantizer != quantizer)
+         ff_vp3dsp_set_bounding_values(s->bounding_values_array, ff_vp56_filter_threshold[quantizer]);
+     s->quantizer = quantizer;
+     s->dequant_dc = ff_vp56_dc_dequant[quantizer] << 2;
+     s->dequant_ac = ff_vp56_ac_dequant[quantizer] << 2;
++#endif
+ }
+ 
+ static int vp56_get_vectors_predictors(VP56Context *s, int row, int col,
+                                        VP56Frame ref_frame)
+ {
++#if CONFIG_LIBVIVE_VP56
++    const size_t stride = sizeof(*s->macroblocks);
++    const size_t owner_byte = HAVE_BIGENDIAN ? sizeof(VP56Frame) - 1 : 0;
++    const size_t owners_size = (VP56_MB_INTER_V2_GF + 1) * sizeof(VP56Frame);
++    uint64_t rank = s->vector_candidate_pos, context = 1;
++    vive_vp56_vector_predictors((const uint8_t *)s->macroblocks,
++                                (size_t)s->mb_width * s->mb_height * stride,
++                                (const uint8_t *)ff_vp56_candidate_predictor_pos,
++                                sizeof(ff_vp56_candidate_predictor_pos),
++                                (const uint8_t *)ff_vp56_reference_frame + owner_byte,
++                                owners_size - owner_byte, s->mb_width, s->mb_height,
++                                row, col, ref_frame, stride, offsetof(VP56Macroblock, type),
++                                offsetof(VP56Macroblock, mv), sizeof(VP56Frame), rank,
++                                (uint8_t *)s->vector_candidate, sizeof(s->vector_candidate),
++                                &rank, &context);
++    s->vector_candidate_pos = rank;
++    return context;
++#else
+     int nb_pred = 0;
+     VP56mv vect[2] = {{0,0}, {0,0}};
+     int pos, offset;
+@@ -78,10 +112,18 @@
+     s->vector_candidate[1] = vect[1];
+ 
+     return nb_pred+1;
++#endif
+ }
+ 
+ static void vp56_parse_mb_type_models(VP56Context *s)
+ {
++#if CONFIG_LIBVIVE_VP56
++    VP56Model *m = s->modelp;
++    av_assert0(vive_vp56_update_mb_types((uintptr_t)s, (const uint8_t *)ff_vp56_pre_def_mb_type_stats,
++                                         sizeof(ff_vp56_pre_def_mb_type_stats),
++                                         (uint8_t *)m->mb_types_stats, sizeof(m->mb_types_stats),
++                                         (uint8_t *)m->mb_type, sizeof(m->mb_type)));
++#else
+     VPXRangeCoder *c = &s->c;
+     VP56Model *model = s->modelp;
+     int i, ctx, type;
+@@ -149,8 +191,12 @@
+             p[type] = 100 * model->mb_types_stats[ctx][type][1];
+         }
+     }
+-}
+-
++#endif
++}
++
++#if CONFIG_LIBVIVE_VP56
++#include "vp56_motion.h"
++#else
+ static VP56mb vp56_parse_mb_type(VP56Context *s,
+                                  VP56mb prev_type, int ctx)
+ {
+@@ -320,7 +366,9 @@
+         s->block_coeff[b][idx] *= s->dequant_dc;
+     }
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_VP56
+ static void vp56_deblock_filter(VP56Context *s, uint8_t *yuv,
+                                 ptrdiff_t stride, int dx, int dy)
+ {
+@@ -558,7 +606,9 @@
+ 
+     return 0;
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_VP56
+ static int vp56_size_changed(VP56Context *s)
+ {
+     AVCodecContext *avctx = s->avctx;
+@@ -601,9 +651,13 @@
+ 
+     return 0;
+ }
++#endif
+ 
+ static int ff_vp56_decode_mbs(AVCodecContext *avctx, void *, int, int);
+ 
++#if CONFIG_LIBVIVE_VP56
++#include "vp56_frame.h"
++#else
+ int ff_vp56_decode_frame(AVCodecContext *avctx, AVFrame *rframe,
+                          int *got_frame, AVPacket *avpkt)
+ {
+@@ -694,7 +748,11 @@
+ 
+     return avpkt->size;
+ }
+-
++#endif
++
++#if CONFIG_LIBVIVE_VP56
++#include "vp56_worker.h"
++#else
+ static int ff_vp56_decode_mbs(AVCodecContext *avctx, void *data,
+                               int jobnr, int threadnr)
+ {
+@@ -815,7 +873,11 @@
+                       s->frames[VP56_FRAME_PREVIOUS]);
+     return 0;
+ }
+-
++#endif
++
++#if CONFIG_LIBVIVE_VP56
++#include "vp56_context.h"
++#else
+ av_cold int ff_vp56_init_context(AVCodecContext *avctx, VP56Context *s,
+                                   int flip, int has_alpha)
+ {
+@@ -880,3 +942,4 @@
+ 
+     return 0;
+ }
++#endif
+--- a/libavcodec/vp56.h
++++ b/libavcodec/vp56.h
+@@ -44,6 +44,7 @@
+     VP56_FRAME_CURRENT  = 0,
+     VP56_FRAME_PREVIOUS = 1,
+     VP56_FRAME_GOLDEN   = 2,
++    VP56_FRAME_PENDING  = 3,
+ } VP56Frame;
+ 
+ typedef enum {
+@@ -168,7 +169,7 @@
+     int filter_mode;
+     int max_vector_length;
+     int sample_variance_threshold;
+-    DECLARE_ALIGNED(8, int, bounding_values_array)[256];
++    DECLARE_ALIGNED(8, int, bounding_values_array)[256 + 4];
+ 
+     uint8_t coeff_ctx[4][64];              /* used in vp5 only */
+     uint8_t coeff_ctx_last[4];             /* used in vp5 only */

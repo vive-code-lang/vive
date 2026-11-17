@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg VP56, Copyright (C) 2006 Aurelien Jacobs <aurel@gnuage.org>.
+# Current, previous, published golden and pending golden occupy slots 0..3.
+places: word
+extern c stage_golden ctx -> status = ff_vp56_picture_stage
+extern c has_pending ctx -> pending = ff_vp56_picture_pending
+extern c unref ctx slot = ff_vp56_picture_unref
+extern c picture_swap ctx a b = ff_vp56_picture_swap
+
+fn picture_unref ctx slot
+  unref ctx slot ?
+
+fn vp56_stage_reference ctx key golden -> status
+  if key | golden return stage_golden(ctx)?
+  return 0
+
+private fn finish_plane ctx failed
+  if failed
+    invoke picture_unref ctx 3 ?
+    invoke picture_unref ctx 0 ?
+    return
+  pending = has_pending(ctx)?
+  if pending
+    invoke picture_swap ctx 3 2 ?
+    invoke picture_unref ctx 3 ?
+  invoke picture_unref ctx 1 ?
+  invoke picture_swap ctx 1 0 ?
+
+private fn picture_status dispatch color alpha discarded invalid -> status
+  if dispatch >> 63 return dispatch
+  if color >> 63 return color
+  if alpha >> 63 return alpha
+  if discarded return invalid
+  return 0
+
+fn vp56_publish_pictures primary alpha dispatch color_result alpha_result discarded invalid -> status
+  rc = picture_status(dispatch, color_result, alpha_result, discarded, invalid)?
+  failed = rc >> 63
+  finish_plane primary failed ?
+  if alpha
+    finish_plane alpha failed ?
+  return rc

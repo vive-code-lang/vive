@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg VP56, Copyright (C) 2006 Aurelien Jacobs <aurel@gnuage.org>.
+# AVFrame shells are owned by one native slot after publication.
+resource VP56Frame address:word
+places: word
+
+extern c frame_slot ctx index -> slot = ff_vp56_descriptor_slot
+extern c frame_new() -> address = ff_vp56_descriptor_new
+extern c frame_store slot address = ff_vp56_descriptor_store
+extern c frame_free slot = ff_vp56_descriptor_free
+
+private fn new_frame() -> frame:VP56Frame
+  address = frame_new()?
+  pack frame address
+
+private fn install slot take frame:VP56Frame
+  unpack frame address
+  frame_store slot address ?
+
+private fn acquire_one ctx index
+  slot = frame_slot(ctx, index)?
+  let frame:VP56Frame
+  new_frame frame else absent
+  install(slot, move frame)?
+  return
+  absent:
+  invoke frame_store slot 0 ?
+  fail
+
+fn vp56_frames_acquire ctx count nomem -> status
+  for i in 0..count
+    acquire_one ctx i else refused
+  return 0
+  refused:
+  return nomem
+
+fn vp56_frames_release ctx count
+  for i in 0..count
+    slot = frame_slot(ctx, i)?
+    frame_free slot ?

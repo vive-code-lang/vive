@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg VP56, Copyright (C) 2006 Aurelien Jacobs <aurel@gnuage.org>.
+# FFmpeg VP5/VP6 shared picture geometry and workspace allocation.
+places: word
+arithmetic wrapping
+
+extern c resize_shape ctx -> width height flip l0 l1 l2 l3 = ff_vp56_resize_shape
+extern c resize_store ctx width height half_w half_h cols rows s0 s1 s2 s3 = ff_vp56_resize_store
+extern c resize_reject ctx = ff_vp56_resize_reject
+extern c resize_above ctx count = ff_vp56_resize_above
+extern c resize_blocks ctx count = ff_vp56_resize_macroblocks
+extern c resize_edge ctx size = ff_vp56_resize_edge
+extern c resize_slots ctx -> above blocks edge alpha = ff_vp56_resize_slots
+extern c offset_edge ctx distance = ff_vp56_resize_offset
+
+private fn resize_one ctx invalid nomem -> next status
+  width, height, flip, l0, l1, l2, l3 = resize_shape(ctx)?
+  cols, rows = (width + 15) >> 4, (height + 15) >> 4
+  resize_store(ctx, width, height, width >> 1, height >> 1, cols, rows, l0 * flip, l1 * flip, l2 * flip, l3 * flip)?
+  if 1000 < max(cols, rows)
+    resize_reject ctx ?
+    return 0, invalid
+  # FFmpeg attempts all three allocations, then checks the resulting slots.
+  resize_above(ctx, cols * 4 + 6)?
+  resize_blocks(ctx, cols * rows)?
+  resize_edge(ctx, l0 * 32)?
+  above, blocks, edge, alpha = resize_slots(ctx)?
+  if above == 0 return 0, nomem
+  if blocks == 0 return 0, nomem
+  if edge == 0 return 0, nomem
+  if flip >> 63
+    offset_edge(ctx, l0 * 30)?
+  return alpha, 0
+
+fn vp56_resize first invalid nomem -> status
+  ctx = first
+  repeat:
+  next, current = resize_one(ctx, invalid, nomem)?
+  if next == 0 return current
+  ctx = next
+  goto repeat

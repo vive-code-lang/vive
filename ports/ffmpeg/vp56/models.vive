@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg VP56, Copyright (C) 2006 Aurelien Jacobs <aurel@gnuage.org>.
+places: word
+arithmetic wrapping
+
+extern c model_kind ctx key = ff_vp56_model_kind
+extern c model_defaults ctx = ff_vp56_model_defaults
+extern c model_types ctx = ff_vp56_model_types
+extern c model_vectors ctx = ff_vp56_model_vectors
+extern c model_previous ctx = ff_vp56_model_previous
+extern c model_coefficients ctx -> status = ff_vp56_models_coefficients
+
+fn vp56_prepare_models ctx key edit blocks:mutbytes, stride type_offset intra -> status
+  model_kind ctx key ?
+  if key
+    model_defaults ctx ?
+    at = type_offset
+    while at < blocks.len
+      blocks[at] = intra
+      at += stride
+  else
+    model_types ctx ?
+    model_vectors ctx ?
+    model_previous ctx ?
+  return model_coefficients(ctx)?
