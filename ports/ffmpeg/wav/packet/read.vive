@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Shared RIFF WAV and Sony Wave64 packet/seek callbacks, FFmpeg, Fabrice Bellard.
+import smv.vive
+import seek.vive
+import ../../avformat/packet/read.vive
+
+places: word
+arithmetic wrapping
+
+extern c tracks job -> burst offset given audio_end video_end = ff_vive_wav_tracks
+extern c clocks job -> audio an ad video vn vd = ff_vive_wav_clocks
+extern c smv_state job which value = ff_vive_wav_smv_state
+extern c video_shape job -> block size frames = ff_vive_wav_video_shape
+extern c burst_read job packet -> status = ff_vive_wav_burst
+extern c wave_state job -> end ignore wide unaligned limit align = ff_vive_wav_packet_state
+extern c position io -> offset = ff_vive_wav_packet_pos
+extern c at_end io -> finished = ff_vive_wav_packet_eof
+extern c guid io -> size is_data status = ff_vive_wav_next_guid
+extern c chunk job -> tag size = ff_vive_wav_next_riff
+extern c skip io count = ff_vive_wav_packet_skip
+extern c publish_end job value = ff_vive_wav_packet_end
+extern c geometry job -> video offset frames previous an ad vn vd = ff_vive_wav_geometry
+extern c set_block job block = ff_vive_wav_set_block
+extern c delegated job -> codec mp2 mp3 ac3 dts xma2 = ff_vive_wav_seek_ids
+extern c pcm_seek job time flags -> status = ff_vive_wav_pcm_seek
+
+# The Wave64 scanner rejects header-only chunks and considers the next
+# data packet after eight-byte padding. RIFF has an even-offset rule.
+private fn more_data job io wide unaligned eof -> size
+  loop:
+  stopped = at_end(io)?
+  if stopped return eof
+  if wide
+    count, data, read = guid(io)?
+    if read != 16 return eof
+    accepted = wav_registered_packet_check(count)?
+    if !accepted return eof
+    if data return count - 24
+    skip(io, ((count + 7) & 0xfffffffffffffff8) - 24)?
+  else
+    tag, count = chunk(job)?
+    if tag == 0x61746164 return count
+    skip(io, count + ((count + unaligned) & 1))?
+  goto loop
+
+fn wav_registered_packet_check size -> accepted
+  return if size > 24 && size <= 0x7ffffffffffffff7 then 1 else 0
+
+fn wav_registered_packet job io packet eof invalid -> status
+  let pick smv_result packet_result
+  burst, offset, given, audio_end, video_end = tracks(job)?
+  if burst == 1 return burst_read(job, packet)?
+  has_video = 0
+  if offset && offset < 0x8000000000000000
+    has_video = 1
+  retry:
+  if has_video
+    audio, an, ad, video, vn, vd = clocks(job)?
+    invoke wav_smv_next given audio_end video_end audio an ad video vn vd pick ?
+    given = 1
+    smv_state(job, 0, pick)?
+    if pick
+      block, width, frames = video_shape(job)?
+      invoke wav_smv_read job io packet offset block width frames eof smv_result ?
+      if smv_result != eof return smv_result
+      drop smv_result
+      video_end = 1
+      smv_state(job, 2, 1)?
+      drop pick
+      goto retry
+    drop pick
+  end, ignore, wide, unaligned, limit, align = wave_state(job)?
+  pos = position(io)?
+  left = end - pos
+  if ignore
+    left = 0x7fffffff
+  if !left || left >> 63
+    left = more_data(job, io, wide, unaligned, 0xffffffffffffffff)?
+    if left >= 0x8000000000000000
+      audio_end = 1
+      smv_state(job, 1, 1)?
+      if has_video && !video_end
+        goto retry
+      return eof
+    pos = position(io)?
+    if pos > 0x7fffffffffffffff || left > 0x7fffffffffffffff - pos return invalid
+    publish_end(job, pos + left)?
+  size = limit
+  if align > 1 && align <= 0x7fffffff
+    size = (max(size, align) / align) * align
+  size = min(size, left)
+  invoke ff_packet_read io packet size 0 packet_result ?
+  return packet_result
+
+fn wav_registered_seek job stream timestamp flags einval -> status
+  let valid clear target block indexed
+  video, offset, frames, prev, an, ad, vn, vd = geometry(job)?
+  invoke wav_seek_clock stream video offset frames prev timestamp an ad vn vd valid clear target block ?
+  smv_state(job, 1, clear)?
+  smv_state(job, 2, clear)?
+  set_block(job, block)?
+  if !valid return einval
+  codec, mp2, mp3, ac3, dts, xma2 = delegated(job)?
+  invoke wav_seek_index codec mp2 mp3 ac3 dts xma2 indexed ?
+  if indexed return 0xffffffffffffffff
+  return pcm_seek(job, target, flags)?

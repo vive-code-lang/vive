@@ -1,0 +1,55 @@
+--- a/configure
++++ b/configure
+@@ -281,4 +281,5 @@
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
++  --enable-libvive-wav-mux   use checked WAV mux callbacks [no]
+   --enable-libssh          enable SFTP protocol via libssh [no]
+   --enable-libsvtav1       enable AV1 encoding via SVT [no]
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_wav_mux
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_wav_mux && { require libvive_wav_mux wav_mux/abi.h "" -lvive_wav_mux;
++                               avformat_extralibs="$avformat_extralibs libvive_wav_mux_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/wavenc.c
++++ b/libavformat/wavenc.c
+@@ -29,4 +29,5 @@
+  */
+ 
++#include "config.h"
+ #include "config_components.h"
+ 
+@@ -92,4 +93,7 @@
+ 
+ #if CONFIG_WAV_MUXER
++#if CONFIG_LIBVIVE_WAV_MUX
++#include <wav_mux/host.h>
++#else
+ static inline void bwf_write_bext_string(AVFormatContext *s, const char *key, int maxlen)
+ {
+@@ -479,5 +483,9 @@
+     return ret;
+ }
+-
++#endif
++
++#if CONFIG_LIBVIVE_WAV_MUX
++#include <wav_mux/format.h>
++#else
+ #define OFFSET(x) offsetof(WAVMuxContext, x)
+ #define ENC AV_OPT_FLAG_ENCODING_PARAM
+@@ -523,4 +531,6 @@
+     .flags_internal    = FF_OFMT_FLAG_MAX_ONE_OF_EACH,
+ };
++#endif
++
+ #endif /* CONFIG_WAV_MUXER */
+ 
