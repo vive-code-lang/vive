@@ -47,7 +47,7 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
   let same op name match
   size = line.len
   stop = byte_find(line, 0, 32)?
-  invoke http_method(line[0,stop], op) ?
+  http_method(line[0,stop], op)?
   path = stop + 1
   guard 9 <= size
   tail = size - 9
@@ -92,7 +92,7 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
   name_start:
   name, width = sdl_name(line, pos)?
   guard name == pos
-  invoke byte_equal(line[pos,width], collection, match) ?
+  byte_equal(line[pos,width], collection, match)?
   end = pos + width
   if metadata == 1
     selector_size = width
@@ -224,7 +224,7 @@ private fn http_host(host:bytes)
     ch = host[pos]
     guard ch == 58
     pos += 1
-    invoke ascii_uint_exact(host, pos, 65535, next, port) ?
+    ascii_uint_exact(host, pos, 65535, next, port)?
     guard next == size
 
 # Parse framing fields once the entire head is available. This profile
@@ -239,7 +239,7 @@ private fn http_body_length(header:bytes, start method) -> length
   lf = byte_find(header, at, 10)?
   width = (lf - 1) - at
   if width != 0
-    invoke http_field(header[at,width], kind, val, count) ?
+    http_field(header[at,width], kind, val, count)?
     if kind == 1
       guard host == 0
       pos = at + val
@@ -249,7 +249,7 @@ private fn http_body_length(header:bytes, start method) -> length
     if kind == 2
       guard has_length == 0
       pos = at + val
-      invoke ascii_uint_exact(header[pos,count], 0, 4096, next, n) ?
+      ascii_uint_exact(header[pos,count], 0, 4096, next, n)?
       guard next == count
       body = n
       has_length = 1
@@ -281,7 +281,7 @@ private fn http_decode(wire collection, stock) -> method id_at id_len body_at bo
   cr = lf - 1
   http_route(wire[0,cr], .., op, action, id, ids, visible, selector, width) ?
   start = lf + 1
-  invoke http_body_length(wire[0,head], start, op, body) ?
+  http_body_length(wire[0,head], start, op, body)?
   end = head + body
   guard size >= end else pending
   guard size == end
@@ -326,10 +326,10 @@ private fn http_query_octet(text, at) -> next value
     return
   pos = at + 1
   ch = text[pos]
-  invoke http_hex(ch, high) ?
+  http_hex(ch, high)?
   pos += 1
   ch = text[pos]
-  invoke http_hex(ch, low) ?
+  http_hex(ch, low)?
   high <<= 4
   value = high | low
   next = pos + 1
@@ -413,23 +413,23 @@ private fn catalog_options(line, start tail) -> code selector count inactive ver
   at = start + 1
   while at < tail
     width = tail - at
-    invoke byte_find(line[at,width], 0, 38, pair) ?
+    byte_find(line[at,width], 0, 38, pair)?
     end = at + pair
-    invoke byte_find(line[at,pair], 0, 61, key) ?
+    byte_find(line[at,pair], 0, 61, key)?
     value_at = at + key
     if value_at < end
       value_at += 1
     value_size = end - value_at
     http_query_valid(line[at,key]) else skip_pair
     http_query_valid(line[value_at,value_size]) else skip_pair
-    invoke catalog_word(line[at,key], 0, 4, same) ?
+    catalog_word(line[at,key], 0, 4, same)?
     if same == 1
       guard found == 0 else advance
       found = value_at
       length = value_size
       goto advance
     drop(same)
-    invoke catalog_word(line[at,key], 4, 12, same) ?
+    catalog_word(line[at,key], 4, 12, same)?
     if same == 1
       guard have_flag == 0 else advance
       catalog_bool(line[value_at,value_size], flag) else bad_bool
@@ -440,14 +440,14 @@ private fn catalog_options(line, start tail) -> code selector count inactive ver
       bad_bool:
       return 32, value_at, value_size, 0, 0, 0, 0, 0
     drop(same)
-    invoke catalog_word(line[at,key], 16, 10, same) ?
+    catalog_word(line[at,key], 16, 10, same)?
     if same == 1
       guard version == 0 else advance
       version = value_at
       version_size = value_size
       goto advance
     drop(same)
-    invoke catalog_word(line[at,key], 26, 13, same) ?
+    catalog_word(line[at,key], 26, 13, same)?
     guard same == 1, collection == 0 else advance
     collection = value_at
     collection_size = value_size
@@ -483,7 +483,7 @@ fn natural_http_query_name(text, out:mutbytes) -> written
 private fn http_registry_route(line) -> method action id_at id_len show_deleted selector_at selector_len collection_at collection_len
   let op same name width
   space = byte_find(line, 0, 32)?
-  invoke http_method(line[0,space], op) ?
+  http_method(line[0,space], op)?
   path = space + 1
   size = line.len
   guard 9 <= size
@@ -552,9 +552,9 @@ fn natural_http_dynamic_request(wire) -> method id_at id_len body_at body_len sh
   guard head != 0 else pending
   lf = byte_find(wire, 0, 10)?
   cr = lf - 1
-  invoke http_registry_route(wire[0,cr], op, action, id, ids, visible, selector, width, name, name_len) ?
+  http_registry_route(wire[0,cr], op, action, id, ids, visible, selector, width, name, name_len)?
   start = lf + 1
-  invoke http_body_length(wire[0,head], start, op, body) ?
+  http_body_length(wire[0,head], start, op, body)?
   end = head + body
   guard size >= end else pending
   guard size == end

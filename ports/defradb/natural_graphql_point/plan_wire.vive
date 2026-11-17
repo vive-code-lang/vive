@@ -28,7 +28,7 @@ private fn plan_names(wire, at) -> response rsize source ssize
 
 fn point_plan_header(wire) -> flags response rsize source ssize offset limit errors esize fields
   f = wire.u8[0]
-  invoke plan_names(wire, 41, a, b, c, d) ?
+  plan_names(wire, 41, a, b, c, d)?
   at = c + d
   static for field in [o, l, e, z]
     field = 0
@@ -80,7 +80,7 @@ private fn same_field_name(wire, edit positions, i j source) -> yes
   let a b n m
   a, n = field_name(wire, positions, i, source)?
   b, m = field_name(wire, positions, j, source)?
-  invoke byte_equal(wire[a,n], wire[b,m], yes) ?
+  byte_equal(wire[a,n], wire[b,m], yes)?
 
 # Only the first member visits a group. Its stop is exclusive.
 fn point_alias_group(wire, edit positions, index) -> stop

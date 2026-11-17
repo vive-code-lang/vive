@@ -80,7 +80,7 @@ fn graphql_put_name(name:bytes, edit out, at) -> next
   size = name.len
   out.u16le[at] = size
   pos = at + 2
-  invoke byte_copy(name, out[pos,size], _) ?
+  byte_copy(name, out[pos,size], _)?
   next = pos + size
 
 fn graphql_open_gap(out, at end width)
@@ -98,7 +98,7 @@ fn graphql_operation(src selector:bytes) -> open
   ch = src[at]
   if ch != 123
     name, size = graphql_name(src, at)?
-    invoke graphql_word(src[name,size], keyword) ?
+    graphql_word(src[name,size], keyword)?
     guard keyword == 1
     after = name + size
     pos = sdl_skip(src, after)?
@@ -146,22 +146,22 @@ private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation s
   let span kind tail pos key_end key_width code value value_end value_kind child
   n = json.len
   json_value_span(json, 0, work, span, kind) else malformed
-  invoke span_space(json, span, tail) ?
+  span_space(json, span, tail)?
   guard tail == n, kind == 6 else malformed
-  invoke span_space(json, 0, start) ?
+  span_space(json, 0, start)?
   start += 1
   seen = 0
   query_at = 0
   operation_at = 0
   next:
-  invoke span_space(json, start, pos) ?
+  span_space(json, start, pos)?
   ch = json[pos]
   guard ch != 125 else done
   invoke json_string(json, pos, work, key_end, key_width) ?
-  invoke graphql_word(work[0,key_width], code) ?
-  invoke span_space(json, key_end, colon) ?
+  graphql_word(work[0,key_width], code)?
+  span_space(json, key_end, colon)?
   colon += 1
-  invoke span_space(json, colon, value) ?
+  span_space(json, colon, value)?
   value_end, value_kind = json_value_span(json, value, edit work)?
   if code != 1
     if code != 2
@@ -170,7 +170,7 @@ private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation s
       guard value_kind != 1 else recorded
       guard value_kind == 6 else unsupported
       member = value + 1
-      invoke span_space(json, member, child) ?
+      span_space(json, member, child)?
       guard json[child] == 125 else unsupported
       drop child, member
       goto recorded
@@ -185,7 +185,7 @@ private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation s
   recorded:
   guard seen & flag == 0 else unsupported
   seen |= flag
-  invoke span_space(json, value_end, member) ?
+  span_space(json, value_end, member)?
   ch = json[member]
   guard ch != 125 else done
   start = member + 1

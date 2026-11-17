@@ -23,7 +23,7 @@ fn previous_head_at(edit output:mutbytes, cursor, input:bytes, edit scratch:mutb
 fn updated_links(version old_parent:bytes, document_priority count, name_a frame_a name_b frame_b:bytes, edit parent scratch:mutbytes) -> written
   guard document_priority < 0xffffffffffffffff
   next = document_priority +% 1
-  invoke composite_delta_block(3, version, next, 1, parent, delta_end) ?
+  composite_delta_block(3, version, next, 1, parent, delta_end)?
   links = previous_head_at(edit parent, delta_end, old_parent, edit scratch)?
   written = composite_links(edit parent, links, count, name_a, frame_a, name_b, frame_b, edit scratch)?
 

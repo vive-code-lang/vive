@@ -26,7 +26,7 @@ private fn field_merge(edit work:mutbytes, source target first middle stop)
       b = work.u64le[right]
       key_a = a * 59
       key_b = b * 59
-      invoke byte_compare(work[key_a,59], work[key_b,59], ordering) ?
+      byte_compare(work[key_a,59], work[key_b,59], ordering)?
       chosen = ordering
       drop(ordering)
       guard chosen < 2 -> take_left, take_right
@@ -61,7 +61,7 @@ fn field_cid_order(frames:bytes, edit work:mutbytes) -> count index_at
   at = 0
   text_at = 0
   while i < n
-    invoke cid_text(frames[at,36], work[text_at,59], _) ?
+    cid_text(frames[at,36], work[text_at,59], _)?
     work.u64le[index] = i
     at += 36
     text_at += 59

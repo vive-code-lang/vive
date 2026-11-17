@@ -28,7 +28,7 @@ fn typed_record(edit data:mutbytes, position writing) -> status
   stored = data.u16be[0]
   guard stored == position else misplaced
   calculate:
-  invoke crc32(data[0,258], checksum) ?
+  crc32(data[0,258], checksum)?
   if writing != 0
     data.u32be[258] = checksum
     goto valid

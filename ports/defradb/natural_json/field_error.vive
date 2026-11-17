@@ -55,12 +55,12 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   let pos end width slot kind numeric suffix copied
   invoke natural_mapping_valid(layout) ?
   n = src.len
-  invoke json_space(src, 0, pos) ?
+  json_space(src, 0, pos)?
   ch = src[pos]
   if ch != 123
     end, kind = json_value_span(src, pos, edit work)?
     drop(pos)
-    invoke json_space(src, end, pos) ?
+    json_space(src, end, pos)?
     guard pos == n
     guard batch_root != 0, kind == 7 else root_error
     fail
@@ -86,7 +86,7 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   drop(slot)
   colon:
   drop(pos)
-  invoke json_space(src, end, pos) ?
+  json_space(src, end, pos)?
   ch = src[pos]
   guard ch == 58
   at = pos + 1
@@ -111,7 +111,7 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   key_at = member_at
   delimiter:
   drop(pos)
-  invoke json_space(src, end, pos) ?
+  json_space(src, end, pos)?
   drop(end)
   ch = src[pos]
   guard ch != 125 else close

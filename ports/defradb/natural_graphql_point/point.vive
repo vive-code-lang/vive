@@ -48,7 +48,7 @@ fn point_field(layout name:bytes) -> selection
   slot = 0
   again:
   tag, start, width = natural_mapping_field(layout, slot)?
-  invoke byte_equal(layout[start,width], name, same) ?
+  byte_equal(layout[start,width], name, same)?
   if same != 1
     drop tag, start, width, same
     slot += 1
@@ -90,7 +90,7 @@ fn point_value(layout collection doc row:bytes, selection, edit out:mutbytes, at
   declared, name, name_width = natural_mapping_field(layout, slot)?
   select.eq(start, slot, 0, 10, b)
   select.eq(width, slot, 0, a_width, b_width)
-  invoke json_scalar_present(row[start,width], present) ?
+  json_scalar_present(row[start,width], present)?
   if !present
     out.u32be[at] = 0x6e756c6c
     return at + 4

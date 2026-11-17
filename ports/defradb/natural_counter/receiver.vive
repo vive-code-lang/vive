@@ -116,7 +116,7 @@ fn pn_receive(old field_cid field root_cid root:bytes, edit scratch output:mutby
   invoke document_counter_increment(old[11,59], old[70,name_width], delta, nonce, old[137,field_width], base, old[101,36], 1, scratch[321,320], scratch[641,384], scratch[1025,208], f, r) else bad_field
   pn_equal(field, scratch[321,f]) else bad_field
   pn_equal(root, scratch[641,r]) else bad_link
-  invoke pn_seen(old[213,72], count, field_cid, known) ?
+  pn_seen(old[213,72], count, field_cid, known)?
   if known != 1
     guard count < 2 else full
     invoke byte_copy(old, scratch[1233,357], copied) ?

@@ -36,7 +36,7 @@ fn span_number(src, at) -> next integer_end
     pos += 1
     goto fraction
   guard (ch - 49) < 9
-  invoke span_digits(src, pos, end) ?
+  span_digits(src, pos, end)?
   pos = end
   drop(end)
   fraction:
@@ -44,7 +44,7 @@ fn span_number(src, at) -> next integer_end
   bytes.load(ch, src, pos) else done
   if ch == 46
     pos += 1
-    invoke span_digits(src, pos, end) ?
+    span_digits(src, pos, end)?
     pos = end
     drop(end)
     bytes.load(ch, src, pos) else done
@@ -56,7 +56,7 @@ fn span_number(src, at) -> next integer_end
     guard ch == 45 else digits
   pos += 1
   digits:
-  invoke span_digits(src, pos, end) ?
+  span_digits(src, pos, end)?
   pos = end
   done:
   return pos, integral
@@ -148,7 +148,7 @@ fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind ne
   write scratch[edit depth] u8(token)
   parent = token
   drop(token)
-  invoke span_space(src, pos, end) ?
+  span_space(src, pos, end)?
   pos = end
   drop(end)
   bytes.load(ch, src, pos) else open_eof
@@ -159,23 +159,23 @@ fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind ne
   bytes.load(ch, src, pos) else missing_key
   guard ch == 34 else missing_key
   room = cap - depth
-  invoke json_string(src, pos, scratch[depth,room], end, width) ?
+  json_string(src, pos, scratch[depth,room], end, width)?
   pos = end
   drop end, width
-  invoke span_space(src, pos, end) ?
+  span_space(src, pos, end)?
   pos = end
   drop(end)
   bytes.load(ch, src, pos) else missing_colon
   guard ch == 58 else missing_colon
   pos += 1
   skip_value:
-  invoke span_space(src, pos, end) ?
+  span_space(src, pos, end)?
   pos = end
   drop(end)
   goto value
   completed:
   if depth != 0
-    invoke span_space(src, pos, end) ?
+    span_space(src, pos, end)?
     pos = end
     drop(end)
     bytes.load(ch, src, pos) else value_eof
@@ -184,7 +184,7 @@ fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind ne
       guard ch != 125 else close
       guard ch == 44 else missing_comma
       pos += 1
-      invoke span_space(src, pos, end) ?
+      span_space(src, pos, end)?
       pos = end
       drop(end)
       goto key
@@ -236,7 +236,7 @@ fn json_value_span(src, at, edit scratch:mutbytes) -> next kind
   guard issue == 0
   bytes.load(ch, src, pos) else finish
   guard !(ch in [44, 93, 125]) else finish
-  invoke span_space(src, pos, end) ?
+  span_space(src, pos, end)?
   guard pos < end
   finish:
   width = pos - first

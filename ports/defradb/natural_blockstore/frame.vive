@@ -101,10 +101,10 @@ fn store_body(past, count, key:bytes) -> at width
     base = i * 1476
     slot = 0
     repeat
-      invoke block_slot(past[base,1476], slot, c, start, size) ?
+      block_slot(past[base,1476], slot, c, start, size)?
       guard size != 0 else advance
       c += base
-      invoke byte_equal(past[c,36], key, same) ?
+      byte_equal(past[c,36], key, same)?
       if same != 1
         drop(same)
         goto advance
@@ -130,7 +130,7 @@ fn store_latest(past, count, doc:bytes, slot) -> base_out at width height
     base = i * 1476
     if past[base + 3] == 1
       pos = base + 258
-      invoke byte_equal(past[pos,40], doc, same) ?
+      byte_equal(past[pos,40], doc, same)?
       if same
         block_slot(past[base,1476], .., size) ?
         if size != 0
@@ -151,7 +151,7 @@ fn store_retry(past, count, row) -> position
   next:
   guard i != count else done
   offset = (i * 1476) + 2
-  invoke byte_equal(past[offset,1470], row[2,1470], same) ?
+  byte_equal(past[offset,1470], row[2,1470], same)?
   guard same != 1 else done
   drop(same)
   i += 1
@@ -175,7 +175,7 @@ fn store_find_record(past, count family kind, doc:bytes) -> first last
       guard past[base + 4] == kind else advance
     if n != 0
       pos = base + 258
-      invoke byte_equal(past[pos,40], doc, same) ?
+      byte_equal(past[pos,40], doc, same)?
       if same != 1
         drop(same)
         goto advance

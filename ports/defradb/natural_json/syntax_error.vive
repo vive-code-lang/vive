@@ -95,7 +95,7 @@ private fn syntax_reason(src, tail, stack:bytes, depth issue, edit out, at) -> n
     goto write
   if issue == 2
     pos = syntax_atom(8, out, at)?
-    invoke syntax_quote(src[tail,1], out, pos, next) ?
+    syntax_quote(src[tail,1], out, pos, next)?
     return
   if issue <= 5
     frame = stack[depth - 1]
@@ -115,13 +115,13 @@ private fn syntax_tail(src, start, edit work out:mutbytes, at) -> next
   if width <= 80
     syntax_quote(src[start,width], ..) ?
     return
-  invoke byte_copy(src[start,40], work[0,40], copied) ?
+  byte_copy(src[start,40], work[0,40], copied)?
   guard copied == 40
   drop(copied)
   work.u16be[40] = 0x2e2e
   work[42] = 46
   final = size - 40
-  invoke byte_copy(src[final,40], work[43,40], copied) ?
+  byte_copy(src[final,40], work[43,40], copied)?
   guard copied == 40
   syntax_quote(work[0,83], ..) ?
 
@@ -131,10 +131,10 @@ fn natural_json_syntax_error(src, edit work out:mutbytes) -> written
   let tail kind depth issue
   size = src.len
   guard size <= 4096
-  invoke span_space(src, 0, first) ?
+  span_space(src, 0, first)?
   tail, kind, depth, issue = json_span_walk(src, first, edit work, 1)?
   if issue == 0
-    invoke span_space(src, tail, start) ?
+    span_space(src, tail, start)?
     guard start < size
     pos = syntax_atom(0, out, 0)?
     end = syntax_atom(2, out, pos)?

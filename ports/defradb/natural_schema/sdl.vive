@@ -145,7 +145,7 @@ fn sdl_declaration_layout(text, at) -> next name_at name_len first second
     closing = after + 1
     goto trailing
   fb, bw, kb, tw = sdl_field_tokens(text, after)?
-  invoke byte_equal(text[fa,fw], text[fb,bw], same) ?
+  byte_equal(text[fa,fw], text[fb,bw], same)?
   guard same == 0
   second_field = fb
   pos = kb + tw

@@ -79,13 +79,13 @@ fn natural_mapping_valid(layout)
   guard 60 <= n
   invoke natural_version(layout[1,59]) ?
   count = layout[0]
-  invoke natural_mapping_item(layout, 0, a, aw) ?
+  natural_mapping_item(layout, 0, a, aw)?
   if count == 1
     end = a + aw
     goto done
   guard count == 2
-  invoke natural_mapping_item(layout, 1, b, bw) ?
-  invoke byte_equal(layout[a,aw], layout[b,bw], same) ?
+  natural_mapping_item(layout, 1, b, bw)?
+  byte_equal(layout[a,aw], layout[b,bw], same)?
   guard same == 0
   end = b + bw
   done:

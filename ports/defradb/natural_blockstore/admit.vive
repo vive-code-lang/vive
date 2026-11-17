@@ -35,7 +35,7 @@ private fn check_block(row, slot, edit work)
     return
   invoke document_block_cid(row[start,n], work[0,136], work[136,36]) ?
   invoke same_bytes(work[136,36], row[cid,36]) ?
-  invoke dependency_offsets(row[start,n], work[172,24], _) ?
+  dependency_offsets(row[start,n], work[172,24], _)?
 
 # Rebuild the old complete generation from the last write to each slot.
 # Its 30-byte header is the native producer's existing generation_at layout.
@@ -115,7 +115,7 @@ private fn matches_delete(layout cmd row old:bytes, edit work)
   static for index in [0, 1]
     invoke match_body(row, index, cmd[0,0]) ?
   h, pos, width = generation_at(old, 2)?
-  invoke document_delete(layout[1,59], row[298,36], h, work[720,384], work[1104,136], work[1240,36], size) ?
+  document_delete(layout[1,59], row[298,36], h, work[720,384], work[1104,136], work[1240,36], size)?
   invoke match_body(row, 2, work[720,size]) ?
 
 # An absent dependency must not be hidden by another submitted field. The
@@ -124,7 +124,7 @@ private fn known_edges(past, count, row, slot, edit work)
   let c start n total pos width same size begin cid
   c, start, n = block_slot(row, slot)?
   guard n != 0 else done
-  invoke dependency_offsets(row[start,n], work, total) ?
+  dependency_offsets(row[start,n], work, total)?
   i = 0
   while i != total
     at = work.u64le[i * 8]

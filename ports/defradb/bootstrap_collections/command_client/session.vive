@@ -7,8 +7,8 @@ private fn write_fields(edit registry:Registry, op, edit col row a b)
   let input:owner
   owner.from(input, a, b) else failed
   if op == 2
-    invoke collection_insert(registry, col, row, input) -> accepted, refused
-  invoke collection_update(registry, col, row, input) -> accepted, refused
+    collection_insert(registry, col, row, input) -> accepted, refused
+  collection_update(registry, col, row, input) -> accepted, refused
   accepted:
   drop(input)
   return

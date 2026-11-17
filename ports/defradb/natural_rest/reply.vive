@@ -48,7 +48,7 @@ private fn reply_text(first stop, out, at) -> next
 private fn id_entity(first stop tail tail_end, id:bytes, edit out) -> written
   guard id.len == 40
   at = reply_text(first, stop, out, 0)?
-  invoke byte_copy(id, out[at,40], copied) ?
+  byte_copy(id, out[at,40], copied)?
   end = at + copied
   written = reply_text(tail, tail_end, out, end)?
 

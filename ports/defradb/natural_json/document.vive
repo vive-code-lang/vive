@@ -82,7 +82,7 @@ private fn json_scalar(src:bytes, at kind, edit dst:mutbytes) -> next width
     boolean_done:
     width = 2
     goto done
-  invoke json_string(src, at, dst[1,64], end, length) ?
+  json_string(src, at, dst[1,64], end, length)?
   width = length + 1
   goto done
   integer:
@@ -95,7 +95,7 @@ private fn json_scalar(src:bytes, at kind, edit dst:mutbytes) -> next width
 # Validate every occurrence, retaining the last scalar for each declared key.
 private fn json_members(src layout:bytes, edit work:mutbytes) -> first second
   let pos end slot kind key_width width
-  invoke json_space(src, 0, pos) ?
+  json_space(src, 0, pos)?
   ch = src[pos]
   guard ch == 123
   at = pos + 1
@@ -106,10 +106,10 @@ private fn json_members(src layout:bytes, edit work:mutbytes) -> first second
   ch = src[pos]
   guard ch != 125 else close
   member:
-  invoke json_string(src, pos, work[130,31], end, key_width) ?
+  json_string(src, pos, work[130,31], end, key_width)?
   json_field_slot(layout, work[130,key_width], ..) ?
   drop key_width, pos
-  invoke json_space(src, end, pos) ?
+  json_space(src, end, pos)?
   ch = src[pos]
   guard ch == 58
   at = pos + 1
@@ -117,14 +117,14 @@ private fn json_members(src layout:bytes, edit work:mutbytes) -> first second
   json_space(.., pos) ?
   offset = slot * 65
   drop(end)
-  invoke json_scalar(src, pos, kind, work[offset,65], end, width) ?
+  json_scalar(src, pos, kind, work[offset,65], end, width)?
   if slot == 0
     a = width
     goto delimiter
   b = width
   delimiter:
   drop slot, kind, width, pos
-  invoke json_space(src, end, pos) ?
+  json_space(src, end, pos)?
   drop(end)
   ch = src[pos]
   guard ch != 125 else close
@@ -148,7 +148,7 @@ private fn json_emit_field(work:bytes, slot width, edit out:mutbytes, at) -> nex
   pos = at + 1
   write out[edit pos] u8(width)
   start = slot * 65
-  invoke byte_copy(work[start,width], out[pos,width], copied) ?
+  byte_copy(work[start,width], out[pos,width], copied)?
   next = pos + copied
 
 # Consume the SDL binder's framed request and emit one framed natural mutation.
@@ -164,7 +164,7 @@ fn natural_json_command(bind doc src:bytes, edit work out:mutbytes) -> used
   guard bind.u16be[1] == 0x0111
   n = bind_len - 3
   invoke natural_mapping_valid(bind[3,n]) ?
-  invoke json_members(src, bind[3,n], work, a, b) ?
+  json_members(src, bind[3,n], work, a, b)?
   select.eq(count, a, 0, 0, 1)
   select.eq(flag, b, 0, 0, 1)
   count += flag
@@ -176,7 +176,7 @@ fn natural_json_command(bind doc src:bytes, edit work out:mutbytes) -> used
     goto emit
   guard doc_len == 40
   out.u16be[1] = 0x0118
-  invoke byte_copy(doc, out[4,40], copied) ?
+  byte_copy(doc, out[4,40], copied)?
   at = 44
   emit:
   after = json_emit_field(work, 0, a, edit out, at)?

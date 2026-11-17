@@ -21,12 +21,12 @@ fn cbor_raw_at: cbor_signature
   room = output.len
   guard cursor <= room
   room -= cursor
-  invoke byte_copy(input, output[cursor,room], size) ?
+  byte_copy(input, output[cursor,room], size)?
   next = cursor + size
 
 # Subtract the header and payload separately so a requested extent cannot wrap.
 fn cbor_item_room(room value payload) -> rest
-  invoke cbor_head_size(value, head) ?
+  cbor_head_size(value, head)?
   guard head <= room
   left = room - head
   guard payload <= left
@@ -104,7 +104,7 @@ fn cbor_nonce_at(edit output, cursor nonce) -> next
 
 fn cbor_priority_at(edit output, cursor priority) -> next
   cbor_entry_key(.., 6, 9, priority, 0, start) ?
-  invoke cbor_head_at(output, start, 0, priority, next) ?
+  cbor_head_at(output, start, 0, priority, next)?
 
 fn cbor_version_at(edit output, cursor, version:bytes) -> next
   size = version.len
@@ -127,14 +127,14 @@ fn cbor_cid_at: cbor_signatures
   cbor_head_at(.., 6, 42, tagged) ?
   size = frame.len
   size += 1
-  invoke cbor_head_at(output, tagged, 2, size, marker) ?
+  cbor_head_at(output, tagged, 2, size, marker)?
   output[marker] = 0
   first = marker + 1
   next = cbor_raw_at(edit output, first, frame)?
 
 fn cbor_heads_at(edit output, cursor count) -> item
   array = cbor_key_at(output, cursor, 50, 6)?
-  invoke cbor_head_at(output, array, 4, count, item) ?
+  cbor_head_at(output, array, 4, count, item)?
 
 fn cbor_single_head_at: cbor_signatures
   cbor_heads_at(.., 1, item) ?

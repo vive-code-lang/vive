@@ -43,7 +43,7 @@ private fn emit_field(name:bytes, declared, data:bytes, edit out, at) -> next
   out[pos] = 34
   key = pos + 1
   key_size = name.len
-  invoke byte_copy(name, out[key,key_size], copied) ?
+  byte_copy(name, out[key,key_size], copied)?
   pos = key + copied
   out.u16be[pos] = 0x223a
   value = pos + 2
@@ -74,7 +74,7 @@ private fn fields(layout, count first upper, row, aw b bw, edit out, at) -> next
     include:
     select.eq(pos, slot, 0, 10, b)
     select.eq(width, slot, 0, aw, bw)
-    invoke emit_field(layout[name,n], kind, row[pos,width], out, start, end) ?
+    emit_field(layout[name,n], kind, row[pos,width], out, start, end)?
     start = end
     drop(end)
     advance:

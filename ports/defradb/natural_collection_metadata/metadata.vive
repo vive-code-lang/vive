@@ -26,7 +26,7 @@ private fn metadata_field_id(records, ordinal, edit out, at) -> next
     pos = pos + 38 + size
     index += 1
   frame = pos + 2
-  invoke cid_text(records[frame,36], out[at,59], width) ?
+  cid_text(records[frame,36], out[at,59], width)?
   next = at + width
 
 # Ordinal zero is the implicit ID. User ordinals follow SDL declaration order.
@@ -35,21 +35,21 @@ private fn metadata_field(layout records, ordinal, edit out, at) -> next
   metadata_literal(4, .., pos) ?
   after = metadata_field_id(records, ordinal, edit out, pos)?
   drop(pos)
-  invoke metadata_literal(5, out, after, pos) ?
+  metadata_literal(5, out, after, pos)?
   drop(after)
   if ordinal == 0
-    invoke metadata_literal(6, out, pos, after) ?
+    metadata_literal(6, out, pos, after)?
     goto finish
   slot = ordinal - 1
   invoke natural_mapping_field(layout, slot, tag, name_at, name_len) ?
-  invoke metadata_copy(layout[name_at,name_len], out, pos, after) ?
+  metadata_copy(layout[name_at,name_len], out, pos, after)?
   drop(pos)
   select.eq(kind, tag, 2, 12, 8)
   select.eq(kind, tag, 1, 7, kind)
   pos = metadata_literal(kind, out, after)?
   after = pos
   finish:
-  invoke metadata_literal(9, out, after, next) ?
+  metadata_literal(9, out, after, next)?
 
 private fn metadata_user_order(layout) -> first second
   let p0 p1 n0 n1 order
@@ -74,33 +74,33 @@ private fn metadata_users(layout records, edit out, at) -> next
   next = metadata_field(layout, records, second, edit out, pos)?
 
 private fn metadata_collection(name layout records:bytes, edit out) -> written
-  invoke metadata_literal(0, out, 0, pos) ?
+  metadata_literal(0, out, 0, pos)?
   after = metadata_copy(name, edit out, pos)?
   static for index in [1, 2]
     drop(pos)
-    invoke metadata_literal(index, out, after, pos) ?
+    metadata_literal(index, out, after, pos)?
     drop(after)
-    invoke metadata_copy(layout[1,59], out, pos, after) ?
+    metadata_copy(layout[1,59], out, pos, after)?
   drop(pos)
-  invoke metadata_literal(3, out, after, pos) ?
+  metadata_literal(3, out, after, pos)?
   drop(after)
   metadata_field(.., 0, out, pos, after) ?
   drop(pos)
   pos = metadata_users(layout, records, edit out, after)?
-  invoke metadata_literal(10, out, pos, written) ?
+  metadata_literal(10, out, pos, written)?
 
 # has_name distinguishes a missing selector from the present empty name.
 fn natural_collection_metadata(sdl selector:bytes, has_name, edit out work:mutbytes) -> status written
   let bound record_len keyword width name_at name_len equal
   guard has_name <= 1
-  invoke natural_schema_binding(sdl, work[0,129], work[129,1024], work[1153,465], bound, record_len) ?
+  natural_schema_binding(sdl, work[0,129], work[129,1024], work[1153,465], bound, record_len)?
   invoke sdl_name(sdl, 0, keyword, width) ?
   at = keyword + width
   invoke sdl_name(sdl, at, name_at, name_len) ?
   guard has_name != 0 else selected
   invoke byte_equal(sdl[name_at,name_len], selector, equal) ?
   guard equal != 1 else selected
-  invoke metadata_literal(11, out, 0, written) ?
+  metadata_literal(11, out, 0, written)?
   status = 200
   return
   selected:

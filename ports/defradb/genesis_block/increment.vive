@@ -18,11 +18,11 @@ fn document_counter_increment(version name:bytes, increment nonce, old_field:byt
   entries = 2
   field_block:
   next = field_priority +% 1
-  invoke counter_delta_block(entries, name, version, work[0,value_size], nonce, next, field, at) ?
+  counter_delta_block(entries, name, version, work[0,value_size], nonce, next, field, at)?
   if old_size == 0
     size = at
     goto parent_block
-  invoke previous_head_at(field, at, old_field, work[0,136], size) ?
+  previous_head_at(field, at, old_field, work[0,136], size)?
   parent_block:
   update_composite(version, name, field[0,size], .., total) ?
   return size, total

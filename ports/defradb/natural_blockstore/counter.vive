@@ -27,10 +27,10 @@ private fn pn_part(row:bytes, slot) -> cid body width
 # body against that other named link. All genesis child links must be supplied.
 private fn pn_seed_children(row version name:bytes, edit work:mutbytes)
   let fc f fw ec e ew rc r rw total delta lww at end major width same data limit n
-  invoke pn_part(row, 0, fc, f, fw) ?
-  invoke pn_part(row, 1, ec, e, ew) ?
-  invoke pn_part(row, 2, rc, r, rw) ?
-  invoke dependency_offsets(row[r,rw], work[0,24], total) ?
+  pn_part(row, 0, fc, f, fw)?
+  pn_part(row, 1, ec, e, ew)?
+  pn_part(row, 2, rc, r, rw)?
+  dependency_offsets(row[r,rw], work[0,24], total)?
   select.eq(required, fw, 0, 0, 1)
   if ew != 0
     required += 1
@@ -56,7 +56,7 @@ private fn pn_seed_children(row version name:bytes, edit work:mutbytes)
     invoke embedded_value(row[e,ew], data, first, limit) ?
     length = limit - first
     first = e + first
-    invoke genesis_lww(row[text,width], version, row[first,length], 1, work[218,320], n) ?
+    genesis_lww(row[text,width], version, row[first,length], 1, work[218,320], n)?
     invoke pn_equal(row[e,ew], work[218,n]) ?
     drop(length)
     invoke pn_genesis_link(row[r,rw], version, row[text,width], work[0,34], work[538,208], work[746,384], selected, length) ?
@@ -142,9 +142,9 @@ fn store_pn_admit(past, count, edit row work post:mutbytes, replay) -> verdict p
   guard cmdlen == 246
   invoke store_zero(row[249,9]) ?
   bytes.read(kind, row, 3, u16be) ?
-  invoke pn_part(row, 0, fc, f, fw) ?
-  invoke pn_part(row, 1, ec, e, ew) ?
-  invoke pn_part(row, 2, rc, r, rw) ?
+  pn_part(row, 0, fc, f, fw)?
+  pn_part(row, 1, ec, e, ew)?
+  pn_part(row, 2, rc, r, rw)?
   select.eq(field_key_len, fw, 0, 0, 36)
   if kind == 0x0201
     bytes.load(name_width, row, 5) ?
@@ -152,7 +152,7 @@ fn store_pn_admit(past, count, edit row work post:mutbytes, replay) -> verdict p
     source = 65 + name_width
     rest = 31 - name_width
     invoke store_zero(row[source,rest]) ?
-    invoke pn_seed(row[6,59], row[65,name_width], row[rc,36], row[r,rw], row[fc,field_key_len], row[f,fw], work[0,1590], post, result) ?
+    pn_seed(row[6,59], row[65,name_width], row[rc,36], row[r,rw], row[fc,field_key_len], row[f,fw], work[0,1590], post, result)?
     guard result == 0 else finish
     pn_seed_children(row, row[6,59], row[65,name_width], work[0,1590]) else bad_children
     guard replay != 1 else bind_identity
@@ -184,7 +184,7 @@ fn store_pn_admit(past, count, edit row work post:mutbytes, replay) -> verdict p
   seed = first * 1476
   latest = last * 1476
   invoke expand_pn(past[seed,1476], past[latest,1476], work[1590,357]) ?
-  invoke pn_receive(work[1590,357], row[fc,field_key_len], row[f,fw], row[rc,36], row[r,rw], work[0,1590], post, result) ?
+  pn_receive(work[1590,357], row[fc,field_key_len], row[f,fw], row[rc,36], row[r,rw], work[0,1590], post, result)?
   if result != 0
     guard result == 1 else finish
     guard replay == 0

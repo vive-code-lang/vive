@@ -45,7 +45,7 @@ fn catalog_version_missing(id:bytes, edit out:mutbytes) -> written
     drop scalar, width
     goto scan
   run = at - start
-  invoke json_string_content(id[start,run], out, pos, next) ?
+  json_string_content(id[start,run], out, pos, next)?
   out.u32be[next] = 0x5c756666
   pos = next + 4
   write out[edit pos] u16be(0x6664)
@@ -55,7 +55,7 @@ fn catalog_version_missing(id:bytes, edit out:mutbytes) -> written
   goto scan
   suffix:
   run = n - start
-  invoke json_string_content(id[start,run], out, pos, next) ?
+  json_string_content(id[start,run], out, pos, next)?
   out.u16be[next] = 0x227d
   pos = next + 2
   out[pos] = 10

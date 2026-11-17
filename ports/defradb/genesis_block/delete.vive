@@ -36,9 +36,9 @@ fn document_delete(version heads:bytes, max_priority, edit parent work frame:mut
     goto finish
   document_cid_order(heads[0,36], heads[36,36], ..) ?
   if order == 2
-    invoke delete_heads(parent, at, heads[36,36], heads[0,36], size) ?
+    delete_heads(parent, at, heads[36,36], heads[0,36], size)?
     goto finish
-  invoke delete_heads(parent, at, heads[0,36], heads[36,36], size) ?
+  delete_heads(parent, at, heads[0,36], heads[36,36], size)?
   finish:
   document_block_cid(parent[0,size], ..) ?
   written = size

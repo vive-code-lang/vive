@@ -75,7 +75,7 @@ private fn window_list(src:bytes, start, edit work out:mutbytes, print) -> next 
     if kind == 80
       drop(after)
       invoke json_string(src, at, work, after, width) ?
-      invoke syntax_quote(work[0,width], out, used, added) ?
+      syntax_quote(work[0,width], out, used, added)?
       drop(width)
       used = added
       drop(added)

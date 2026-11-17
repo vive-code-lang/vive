@@ -122,7 +122,7 @@ fn syntax_quote(text:bytes, edit out:mutbytes, at) -> next
     drop(after)
     goto advance
     copy:
-    invoke byte_copy(text[i,width], out[pos,width], copied) ?
+    byte_copy(text[i,width], out[pos,width], copied)?
     pos += copied
     drop(copied)
     advance:

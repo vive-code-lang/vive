@@ -45,7 +45,7 @@ signature collection_signature(edit registry, edit selector handle, edit input:o
 static for (kind, variant) in [(insert, inserted), (update, changed)]
   fn collection_{kind}: collection_signature
     let tables:slots<Table>, table:Table
-    invoke take_collection(registry, selector, tables, table) ?
+    take_collection(registry, selector, tables, table)?
     invoke table_{kind}(table, handle, input) -> accepted, refused
     accepted:
     variant = 1
@@ -53,7 +53,7 @@ static for (kind, variant) in [(insert, inserted), (update, changed)]
     refused:
     variant = 0
     restore:
-    invoke finish_change(tables, selector, table, variant, registry) ?
+    finish_change(tables, selector, table, variant, registry)?
 
 fn collection_delete(edit registry, edit selector handle)
   let tables:slots<Table>, table:Table

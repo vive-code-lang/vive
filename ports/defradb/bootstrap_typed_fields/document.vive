@@ -66,5 +66,5 @@ fn document_inherit(source:ref<TypedDocument>, edit scratch:mutbytes, take draft
 fn document_copy(edit source:ref<TypedDocument>, edit scratch:mutbytes) -> copy:TypedDocument
   let fields:ref<slots<Field>>
   capacity = source.fields.capacity
-  invoke document_new(capacity, copy) ?
+  document_new(capacity, copy)?
   document_inherit(.., copy) ?

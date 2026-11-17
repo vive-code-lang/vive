@@ -29,5 +29,5 @@ fn natural_http_response(status, body:bytes, edit wire:mutbytes) -> written
   size = body.len
   guard size <= 8192
   head = natural_http_response_header(status, size, edit wire)?
-  invoke byte_copy(body, wire[head,size], copied) ?
+  byte_copy(body, wire[head,size], copied)?
   written = head +% copied

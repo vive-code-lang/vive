@@ -61,7 +61,7 @@ private fn canonical_event(op, id old image:bytes, edit transfer hash:mutbytes) 
 fn natural_write_row(mode, edit rows:TypedCollection, edit command:bytes, edit temp:mutbytes, op, edit id old image:bytes, edit transfer hash:mutbytes) -> reason ticket
   let staged:TypedCollection, code ordinal
   if 3 > mode
-    invoke apply_write_member(rows, 0, command, temp, reason) ?
+    apply_write_member(rows, 0, command, temp, reason)?
     ticket = 0
     return
   view = &rows
@@ -101,7 +101,7 @@ fn canonical_scan_ids(request, edit transfer out) -> size
   bytes.read(cursor, request, 2, u64be) else malformed
   pos = 10
   repeat
-    invoke store_fetch_blocks(2, cursor, reason, count, width, operation) ?
+    store_fetch_blocks(2, cursor, reason, count, width, operation)?
     guard cursor <= count else malformed
     guard cursor != count else finish
     cursor += 1

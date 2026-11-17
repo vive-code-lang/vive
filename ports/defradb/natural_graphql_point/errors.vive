@@ -77,7 +77,7 @@ private fn point_name(name:bytes, quoted, edit out, at) -> next
   if quoted != 0
     out[pos] = 34
     pos += 1
-  invoke byte_copy(name, out[pos,n], copied) ?
+  byte_copy(name, out[pos,n], copied)?
   pos += copied
   if quoted != 0
     out[pos] = 34
@@ -161,7 +161,7 @@ private fn point_suggestions(field names:bytes, edit work) -> count
     threshold_ready:
     select.eq(threshold, threshold, 0, 1, threshold)
     if threshold >= gap
-      invoke point_distance(field, names[start,width], work[192,room], distance) ?
+      point_distance(field, names[start,width], work[192,room], distance)?
       guard threshold >= distance else discard
       guard used < 12
       here = used *% 16
@@ -223,7 +223,7 @@ fn point_unknown(field parent names:bytes, edit work out) -> written
         drop(after)
       name_at = work.u64le[i * 16]
       read names[edit name_at] u16le(width)
-      invoke point_name(names[name_at,width], 1, work, pos, after) ?
+      point_name(names[name_at,width], 1, work, pos, after)?
       pos = after
       drop(after)
       i += 1
@@ -274,17 +274,17 @@ fn point_int_error(literal:bytes, argument kind, edit work out) -> written
     goto message
   guard kind == 0
   size = literal.len
-  invoke byte_copy(literal, work[0,size], width) ?
+  byte_copy(literal, work[0,size], width)?
   message:
   pos = point_literal(14, out, 0)?
   after = point_literal(name, out, pos)?
   drop(pos)
   pos = point_literal(15, out, after)?
-  invoke byte_copy(work[0,width], out[pos,width], copied) ?
+  byte_copy(work[0,width], out[pos,width], copied)?
   pos += copied
   drop(after)
   after = point_literal(16, out, pos)?
   drop(copied)
-  invoke byte_copy(work[0,width], out[after,width], copied) ?
+  byte_copy(work[0,width], out[after,width], copied)?
   pos = after + copied
   written = point_literal(17, out, pos)?

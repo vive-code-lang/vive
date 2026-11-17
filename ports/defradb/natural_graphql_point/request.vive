@@ -68,7 +68,7 @@ private fn point_arguments(src, at, edit out, first) -> next flags field_at
   ch = src[pos]
   if ch != 41
     invoke graphql_name(src, pos, key, width) ?
-    invoke point_argument(src[key,width], kind) ?
+    point_argument(src[key,width], kind)?
     duplicate = seen & kind
     seen |= kind
     end = key + width

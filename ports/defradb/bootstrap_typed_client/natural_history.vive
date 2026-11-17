@@ -35,18 +35,18 @@ private fn generation_image(first:bytes, a, second:bytes, b, parent:bytes, h, ed
   m = second.len
   p = parent.len
   write image[0] u64be(a, b, h) u16be(n, m, p)
-  invoke byte_copy(first, image[30,n], copied) ?
+  byte_copy(first, image[30,n], copied)?
   drop(copied)
   at = 30 + n
-  invoke byte_copy(second, image[at,m], copied) ?
+  byte_copy(second, image[at,m], copied)?
   drop(copied)
   at += m
-  invoke byte_copy(parent, image[at,p], copied) ?
+  byte_copy(parent, image[at,p], copied)?
   size = at + p
 
 private fn generation_pack(first:bytes, a, second:bytes, b, parent:bytes, h, edit image) -> value:PackedBytes
   n = generation_image(first, a, second, b, parent, h, edit image)?
-  invoke packed_from(image, 0, n, value) ?
+  packed_from(image, 0, n, value)?
 
 fn natural_genesis_image(first a b parent, work:bytes, edit image) -> size
   select.eq(first_height, a, 0, 0, 1)
@@ -145,7 +145,7 @@ private fn natural_next_field(old, slot mask, edit work) -> height width
     height = prev + 1
     return
   at = slot * 320 + 80
-  invoke byte_copy(old[pos,n], work[at,n], copied) ?
+  byte_copy(old[pos,n], work[at,n], copied)?
   return prev, n
 
 private fn natural_parent(version old:bytes, count, name_a:bytes, a, name_b:bytes, b, frames:bytes, edit previous parent hash:mutbytes) -> height size
@@ -182,7 +182,7 @@ fn natural_successor(edit layout command:bytes, edit length count, edit old, edi
     natural_parent(layout[1,59], .., layout[name_a,len_a], a, layout[name_b,len_b], b, work[1240,72], work[1312,36], work[720,384], work[1104,136], next_h, parent) ?
     natural_next_field(old, 0, .., ah, aw) ?
     natural_next_field(old, 1, .., bh, bw) ?
-    invoke generation_pack(work[80,aw], ah, work[400,bw], bh, work[720,parent], next_h, image, generation) ?
+    generation_pack(work[80,aw], ah, work[400,bw], bh, work[720,parent], next_h, image, generation)?
     return
   reason = 4
   fail
@@ -205,4 +205,4 @@ fn natural_composite_only(version old:bytes, status, edit work image) -> generat
   invoke cbor_single_head_at(work[720,384], cursor, work[1240,36], size) ?
   a, ap, aw = generation_at(old, 0)?
   b, bp, bw = generation_at(old, 1)?
-  invoke generation_pack(old[ap,aw], a, old[bp,bw], b, work[720,size], next, image, generation) ?
+  generation_pack(old[ap,aw], a, old[bp,bw], b, work[720,size], next, image, generation)?

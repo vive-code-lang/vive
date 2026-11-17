@@ -23,7 +23,7 @@ private fn populated(edit a b, c d) -> registry:Registry
   invoke collection_insert(registry, left, extra, input) ?
   owner.store(input, 0, 253) ?
   owner.store(input, 1, 254) ?
-  invoke collection_insert(registry, left, row, input) -> drop_both, occupied_row
+  collection_insert(registry, left, row, input) -> drop_both, occupied_row
   occupied_row:
   drop(input)
   collection_create(registry, left) -> drop_registry, duplicate_left

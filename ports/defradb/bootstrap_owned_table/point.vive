@@ -50,7 +50,7 @@ fn point(edit target, which field phase, edit first, kept, edit next tail, reuse
   guard phase == 1 else deleting
   goto read
   deleting:
-  invoke read_table(table, target, 0, saved) ?
+  read_table(table, target, 0, saved)?
   invoke table_delete(table, target) ?
   guard phase == 2 else vacant
   goto read
@@ -74,14 +74,14 @@ fn point(edit target, which field phase, edit first, kept, edit next tail, reuse
   invoke table_insert(table, target, input) ?
   guard phase == 4 else verify
   read:
-  invoke read_table(table, which, field, result) ?
+  read_table(table, which, field, result)?
   goto finish
   verify:
   guard phase == 5
-  invoke read_table(table, target, 0, actual) ?
+  read_table(table, target, 0, actual)?
   guard actual == reuse
   drop(actual)
-  invoke read_table(table, sibling, 0, actual) ?
+  read_table(table, sibling, 0, actual)?
   guard actual == kept
   result = saved +% 0
   finish:

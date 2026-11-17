@@ -35,8 +35,8 @@ fn genesis_identity(block:bytes, edit work output:mutbytes)
   cap = output.len
   guard 151 <= cap
   invoke block_sha256(block, work[0,104], work[104,32]) ?
-  invoke encode(1, 0x71, 0x12, work[104,32], output[0,36], frame_len) ?
-  invoke cid_text(output[0,36], output[36,59], _) ?
+  encode(1, 0x71, 0x12, work[104,32], output[0,36], frame_len)?
+  cid_text(output[0,36], output[36,59], _)?
   # The SHA-256 digest is no longer needed. Use its space for the Defra namespace.
   write work[104] u64be(0xc94acbfadd5340d0, 0x97f329ce16c333fc)
   # The UUID is the first 16 of 20 SHA-1 bytes. The DocID prefix overwrites the rest.

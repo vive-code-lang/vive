@@ -16,7 +16,7 @@ arithmetic wrapping
 private fn schema_record(edit records, at size, identity:bytes) -> next
   records.u16be[at] = size
   frame = at + 2
-  invoke byte_copy(identity[0,36], records[frame,36], _) ?
+  byte_copy(identity[0,36], records[frame,36], _)?
   next = (at + 38) + size
 
 private fn schema_field(name:bytes, crdt scalar, edit records, at, edit scratch identity member:mutbytes) -> next
@@ -25,7 +25,7 @@ private fn schema_field(name:bytes, crdt scalar, edit records, at, edit scratch 
   guard body <= cap
   space = cap - body
   scalar_field_definition(.., 1, 0, 0, name[0,0], records[body,space], scratch, identity, size) ?
-  invoke byte_copy(identity[0,36], member, copied) ?
+  byte_copy(identity[0,36], member, copied)?
   next = schema_record(edit records, at, size, identity)?
 
 # Parse one declaration, emit its field block and append the matching slot.
@@ -38,7 +38,7 @@ private fn mapped_field(sdl, at, edit bind:mutbytes, binding_at, edit records, r
   pos = binding_at + 1
   bind[pos] = field_width
   name_at = pos + 1
-  invoke byte_copy(sdl[field_at,field_width], bind[name_at,field_width], copied) ?
+  byte_copy(sdl[field_at,field_width], bind[name_at,field_width], copied)?
   next = kind_at + kind_width
   bound = name_at + copied
   stored = record_end
@@ -48,7 +48,7 @@ private fn mapped_field(sdl, at, edit bind:mutbytes, binding_at, edit records, r
 # three 36-byte member CIDs and the six literal bytes of the implicit name.
 private fn bind_collection(sdl, edit bind records scratch identity member_cids:mutbytes, docid_name:bytes) -> written record_bytes
   let next bound stored
-  invoke sdl_collection_header(sdl, 0, collection_at, collection_width, pos) ?
+  sdl_collection_header(sdl, 0, collection_at, collection_width, pos)?
   schema_field(docid_name, 0, 1, records, 0, .., member_cids[0,36], record_at) ?
   bind.u16be[1] = 0x0111
   binding_at = 63
@@ -76,10 +76,10 @@ private fn bind_collection(sdl, edit bind records scratch identity member_cids:m
   cap = records.len
   guard body <= cap
   space = cap - body
-  invoke collection_definition(1, sdl[collection_at,collection_width], 1, sdl[0,0], member_cids[0,member_at], records[body,space], scratch, identity, size) ?
+  collection_definition(1, sdl[collection_at,collection_width], 1, sdl[0,0], member_cids[0,member_at], records[body,space], scratch, identity, size)?
   packed_size = schema_record(edit records, record_at, size, identity)?
   bind[3] = count
-  invoke byte_copy(identity[36,59], bind[4,59], copied) ?
+  byte_copy(identity[36,59], bind[4,59], copied)?
   layout_size = binding_at - 3
   invoke natural_mapping_valid(bind[3,layout_size]) ?
   bind[0] = (binding_at - 1)

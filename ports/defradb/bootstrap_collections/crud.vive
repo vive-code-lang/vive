@@ -32,20 +32,20 @@ fn history(edit initial, sibling updated reused which) -> result
   invoke collection_insert(registry, left, row, input) ?
   owner.store(input, 0, sibling) ?
   invoke collection_insert(registry, right, row, input) ?
-  invoke first_field(registry, left, row, before) ?
+  first_field(registry, left, row, before)?
   owner.store(input, 0, updated) ?
   invoke collection_update(registry, left, row, input) ?
   owner.store(input, 0, reused) ?
-  invoke first_field(registry, left, row, edited) ?
-  invoke first_field(registry, right, row, peer) ?
+  first_field(registry, left, row, edited)?
+  first_field(registry, right, row, peer)?
   invoke collection_delete(registry, right, row) ?
   first_field(registry, right, row, unexpected) -> drop_both, absent
   absent:
-  invoke collection_update(registry, right, row, input) -> drop_both, still_absent
+  collection_update(registry, right, row, input) -> drop_both, still_absent
   still_absent:
   collection_delete(registry, right, row) -> drop_both, reusable
   reusable:
-  invoke first_field(registry, left, row, after_delete) ?
+  first_field(registry, left, row, after_delete)?
   invoke collection_insert(registry, right, row, input) ?
   drop(input)
   first_field(registry, right, row, last) else drop_registry

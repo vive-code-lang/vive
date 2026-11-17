@@ -111,19 +111,19 @@ private fn natural_insert(mode, edit rows, edit histories, edit layout body, edi
     entries = n - 3
     command.u16be[0] = 0x0101
     command[2] = vacant
-    invoke byte_copy(body[3,entries], command[3,entries], copied) ?
+    byte_copy(body[3,entries], command[3,entries], copied)?
     drop(copied)
     command.u16be[n] = 0x0229
     end = n + 2
     command[end] = 3
     end += 1
-    invoke byte_copy(work[1423,40], command[end,40], copied) ?
+    byte_copy(work[1423,40], command[end,40], copied)?
     drop(copied)
     end += 40
     out.u16be[0] = 0
-    invoke byte_copy(work[1423,40], out[2,40], copied) ?
+    byte_copy(work[1423,40], out[2,40], copied)?
     drop(copied)
-    invoke byte_copy(work[1348,59], out[42,59], copied) ?
+    byte_copy(work[1348,59], out[42,59], copied)?
     invoke natural_history_new(body, first, a, b, parent, work, image, origin) else unavailable
     natural_write_row(.., command[0,end], temp, 18, work[1423,40], body[0,0], image, transfer, work[0,136], reason, ordinal) else discard
     if reason == 0
@@ -167,14 +167,14 @@ private fn natural_mutate(mode, edit rows, edit histories, edit layout, op, edit
     guard n == end else malformed
     command[3] = slot
     command[4] = width
-    invoke byte_copy(body[44,width], command[5,width], copied) ?
+    byte_copy(body[44,width], command[5,width], copied)?
     end = width + 5
     count = 1
     goto prepare
   guard slot <= 2 else malformed
   count = slot
   entries = n - 43
-  invoke byte_copy(body[43,entries], command[3,entries], copied) ?
+  byte_copy(body[43,entries], command[3,entries], copied)?
   end = entries + 3
   prepare:
   slots.borrow(source, histories, handle) else impossible
@@ -227,7 +227,7 @@ private fn natural_piece(source:bytes, offset, edit out) -> size
   width = 128
   emit:
   write out[0] u16be(0, n)
-  invoke byte_copy(source[offset,width], out[4,width], copied) ?
+  byte_copy(source[offset,width], out[4,width], copied)?
   return width + 4
   outside:
   size = natural_status(out, 1)?
@@ -389,11 +389,11 @@ private fn natural_projection_key(layout, op, body, edit work id:mutbytes) -> re
   let slot which offset at a b parent code copied
   if op == 18
     invoke natural_genesis(layout, body, work, slot, a, b, parent, code) else refused
-    invoke byte_copy(work[1423,40], id, copied) ?
+    byte_copy(work[1423,40], id, copied)?
     goto ready
   n = body.len
   natural_selector(.., at) else malformed
-  invoke byte_copy(body[at,40], id, copied) ?
+  byte_copy(body[at,40], id, copied)?
   ready:
   return 0
   malformed:
