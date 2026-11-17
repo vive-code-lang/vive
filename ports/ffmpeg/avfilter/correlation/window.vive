@@ -1,0 +1,292 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg axcorrelate, Copyright (c) 2019 Paul B Mahol.
+places: word
+arithmetic wrapping
+
+private fn unpack32 raw -> value:f32
+  fp.from_bits value raw ?
+
+private fn unpack64 raw -> value:f64
+  fp.from_bits value raw
+
+# Rolling state is stored in the negotiated sample type, in the order
+# sum(x), sum(y), sum(xy), sum(xx), sum(yy).
+private ambient seed_square_f32 f32.region_expr x0 + x1 * x1
+private ambient seed_square_f64 f64.region_expr ordered x0 + x1 * x1
+
+static for (kind, layout, width, unpack_value, tiny, one, neg_one) in [
+  (f32, u32, 4, unpack32, 0x358637bd, 0x3f800000, 0xbf800000),
+  (f64, u64, 8, unpack64, 0x3e112e0be826d695, 0x3ff0000000000000, 0xbff0000000000000)
+]
+  private ambient slide_sum_{kind} kind.native_expr (x0 - x1) + x2
+  private ambient divide_{kind} kind.div
+  private ambient multiply_{kind} kind.mul
+  private ambient count_{kind} kind.from_u32
+  # Replace the outgoing product with the incoming product.
+  private ambient slide_product_{kind} kind.native_expr (x4 - x0 * x1) + x2 * x3
+  private ambient centered_{kind} kind.native_expr x0 + x1 * x2 * x3
+  private ambient moment_product_{kind} kind.native_expr (x0 * x1) / x2 / x2
+  private ambient clip_{kind} kind.native_expr select(select(x0 > bits(neg_one), x0, bits(neg_one)) < bits(one), select(x0 > bits(neg_one), x0, bits(neg_one)), bits(one))
+  private ambient centered_product_{kind} kind.region_expr ordered x0 + x1 * x2
+  private ambient centered_delta_{kind} kind.region_expr x0 - x1
+  private ambient reduce_sum_{kind} kind.native_expr x0 + x1
+  private ambient reduce_dot_{kind} kind.region_expr x0 + x1 * x2
+  private ambient below_{kind} kind.native_expr x0 <= x1
+  private ambient floor_{kind} kind.native_expr select(x0 > bits(0), x0, bits(0))
+  private ambient sqrt_{kind} kind.native_expr sqrt(x0)
+  private ambient nonnegative_{kind} kind.native_expr fmax(x0, bits(0))
+
+  private fn read_{kind} input:bytes offset big -> value:kind
+    raw = input.layout(big)[offset]?
+    unpack_value raw value ?
+
+  private fn initial_mean_{kind} x:bytes size big -> bits
+    if big
+      mean_{kind}_bigendian x size bits ?
+      return
+    mean_{kind}_little x size bits ?
+
+  private fn initial_dot_{kind} x y:bytes size big -> bits
+    if big
+      dot_{kind}_bigendian x y size bits ?
+      return
+    dot_{kind}_little x y size bits ?
+
+  private fn initial_norm_{kind} x:bytes size big -> bits
+    if big
+      norm_{kind}_bigendian x size bits ?
+      return
+    norm_{kind}_little x size bits ?
+
+  private fn centered_moments_{kind} x y:bytes size big left right -> cross energy_x energy_y
+    if big
+      moments_{kind}_bigendian x y size left right cross energy_x energy_y ?
+      return
+    moments_{kind}_little x y size left right cross energy_x energy_y ?
+
+  # Accumulate in source order. Slow computes centered products afresh for
+  # each output; fast and best retain their products across calls.
+  private fn channel_{kind} x y:bytes edit dst state:mutbytes size mode big used
+    let sx sy xy xx yy ax ay bx by mx my z n negative_size limit cross px py den num answer tmp a b next:kind, small:word
+    unpack_value 0 z ?
+    unpack_value tiny limit ?
+    invoke count_{kind} size n ?
+    sign = n.bits ^ (one ^ neg_one)
+    unpack_value sign negative_size ?
+    span = size * width
+    mx = z
+    my = z
+    sx = z
+    sy = z
+    xy = z
+    xx = z
+    yy = z
+    if used
+      if mode != 1
+        raw = state.layout(big)[0]?
+        sx = unpack_value(raw)?
+        raw = state.layout(big)[width]?
+        sy = unpack_value(raw)?
+      if mode != 0
+        static for (slot, val) in [(2, xy), (3, xx), (4, yy)]
+          raw = state.layout(big)[slot * width]?
+          val = unpack_value(raw)?
+    else
+      if mode != 1
+        invoke initial_mean_{kind} x size big raw ?
+        sx = unpack_value(raw)?
+        drop raw
+        invoke initial_mean_{kind} y size big raw ?
+        sy = unpack_value(raw)?
+        drop raw
+      if mode != 0
+        invoke initial_dot_{kind} x y size big raw ?
+        xy = unpack_value(raw)?
+        drop raw
+        invoke initial_norm_{kind} x size big raw ?
+        xx = unpack_value(raw)?
+        drop raw
+        invoke initial_norm_{kind} y size big raw ?
+        yy = unpack_value(raw)?
+        drop raw
+    at = 0
+    while at < dst.len
+      end = at + span
+      if mode != 1
+        mx = divide_{kind}(sx, n)?
+        my = divide_{kind}(sy, n)?
+      if mode == 0
+        left = mx.bits
+        right = my.bits
+        invoke centered_moments_{kind} x[at,span] y[at,span] size big left right cb xb yb ?
+        cross = unpack_value(cb)?
+        px = unpack_value(xb)?
+        py = unpack_value(yb)?
+        drop cb, xb, yb
+      else
+        cross = xy
+        px = xx
+        py = yy
+      if mode == 2
+        num = centered_{kind}(cross, negative_size, mx, my)?
+        a = centered_{kind}(px, negative_size, mx, mx)?
+        a = nonnegative_{kind}(a)?
+        a = sqrt_{kind}(a)?
+        b = centered_{kind}(py, negative_size, my, my)?
+        b = nonnegative_{kind}(b)?
+        b = sqrt_{kind}(b)?
+        den = multiply_{kind}(a, b)?
+      else
+        num = divide_{kind}(cross, n)?
+        tmp = moment_product_{kind}(px, py, n)?
+        den = sqrt_{kind}(tmp)?
+      small = below_{kind}(den, limit)?
+      if small
+        answer = z
+      else
+        answer = divide_{kind}(num, den)?
+        if mode != 0
+          answer = clip_{kind}(answer)?
+      drop small
+      dst.layout(big)[at] = answer.bits
+      invoke read_{kind} x at big next ?
+      ax = next
+      drop next
+      invoke read_{kind} y at big next ?
+      ay = next
+      drop next
+      invoke read_{kind} x end big next ?
+      bx = next
+      drop next
+      invoke read_{kind} y end big next ?
+      by = next
+      drop next
+      if mode != 1
+        sx = slide_sum_{kind}(sx, ax, bx)?
+        sy = slide_sum_{kind}(sy, ay, by)?
+      if mode != 0
+        static for (accum, old1, old2, new1, new2) in [(xy, ax, ay, bx, by), (xx, ax, ax, bx, bx), (yy, ay, ay, by, by)]
+          accum = slide_product_{kind}(old1, old2, new1, new2, accum)?
+        if mode == 1
+          xx = floor_{kind}(xx)?
+          yy = floor_{kind}(yy)?
+        else
+          xx = nonnegative_{kind}(xx)?
+          yy = nonnegative_{kind}(yy)?
+      at += width
+    if mode != 1
+      state.layout(big)[0] = sx.bits
+      state.layout(big)[width] = sy.bits
+    if mode != 0
+      static for (slot, val) in [(2, xy), (3, xx), (4, yy)]
+        state.layout(big)[slot * width] = val.bits
+
+# Keep each ordered reduction visible as a single typed loop. FFmpeg's
+# product sum traverses two views; a squared norm traverses one.
+static for (kind, order, wire, width, narrow) in [
+  (f32, little, u32le, 4, true), (f32, bigendian, u32be, 4, true),
+  (f64, little, u64le, 8, false), (f64, bigendian, u64be, 8, false)
+]
+  private fn mean_{kind}_{order} x:bytes size -> bits
+    let running next a:kind
+    static if narrow
+      fp.from_bits running 0 ?
+    static if !narrow
+      fp.from_bits running 0
+    for i in 0..size
+      raw = x.wire[i * width]?
+      static if narrow
+        fp.from_bits a raw ?
+      static if !narrow
+        fp.from_bits a raw
+      invoke reduce_sum_{kind} running a next ?
+      running = next
+      drop next, a
+    bits = running.bits
+
+  private fn dot_{kind}_{order} x y:bytes size -> bits
+    let running next a b:kind
+    static if narrow
+      fp.from_bits running 0 ?
+    static if !narrow
+      fp.from_bits running 0
+    for i in 0..size
+      left = x.wire[i * width]?
+      right = y.wire[i * width]?
+      static if narrow
+        fp.from_bits a left ?
+        fp.from_bits b right ?
+      static if !narrow
+        fp.from_bits a left
+        fp.from_bits b right
+      invoke reduce_dot_{kind} running a b next ?
+      running = next
+      drop next, a, b
+    bits = running.bits
+
+  private fn norm_{kind}_{order} x:bytes size -> bits
+    let running next a:kind
+    static if narrow
+      fp.from_bits running 0 ?
+    static if !narrow
+      fp.from_bits running 0
+    for i in 0..size
+      left = x.wire[i * width]?
+      static if narrow
+        fp.from_bits a left ?
+      static if !narrow
+        fp.from_bits a left
+      invoke seed_square_{kind} running a next ?
+      running = next
+      drop next, a
+    bits = running.bits
+
+  private fn moments_{kind}_{order} x y:bytes size left right -> cross xx yy
+    let mx my ax ay dx dy c u v next:kind
+    static if narrow
+      fp.from_bits mx left ?
+      fp.from_bits my right ?
+      fp.from_bits c 0 ?
+      fp.from_bits u 0 ?
+      fp.from_bits v 0 ?
+    static if !narrow
+      fp.from_bits mx left
+      fp.from_bits my right
+      fp.from_bits c 0
+      fp.from_bits u 0
+      fp.from_bits v 0
+    for i in 0..size
+      l = x.wire[i * width]?
+      r = y.wire[i * width]?
+      static if narrow
+        fp.from_bits ax l ?
+        fp.from_bits ay r ?
+      static if !narrow
+        fp.from_bits ax l
+        fp.from_bits ay r
+      invoke centered_delta_{kind} ax mx dx ?
+      invoke centered_delta_{kind} ay my dy ?
+      invoke centered_product_{kind} c dx dy next ?
+      c = next
+      drop next
+      invoke centered_product_{kind} u dx dx next ?
+      u = next
+      drop next
+      invoke centered_product_{kind} v dy dy next ?
+      v = next
+      drop next
+      drop ax, ay, dx, dy
+    cross = c.bits
+    xx = u.bits
+    yy = v.bits
+
+fn correlation_row x y:bytes edit dst state:mutbytes size mode width big used -> next_used
+  guard mode <= 2, size >= 2, size <= 131072
+  guard x.len == y.len, dst.len <= x.len
+  if width == 4
+    guard dst.len & 3 == 0, x.len - dst.len == size * 4, state.len >= 20
+    channel_f32 .. size mode big used ?
+    return 1
+  guard width == 8, dst.len & 7 == 0, x.len - dst.len == size * 8, state.len >= 40
+  channel_f64 .. size mode big used ?
+  return 1
