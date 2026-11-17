@@ -274,7 +274,7 @@ private fn natural_history_read(edit histories:ref<slots<NaturalHistory>>, handl
 
 # Decode the point selector before looking up either a resident or stored row.
 private fn natural_selector(op, body, n) -> slot which offset id_at
-  start, block = 0, 0
+  block = start = 0
   if op == 25
     guard n == 42
     doc, choice = 2, 0

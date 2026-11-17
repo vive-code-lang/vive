@@ -59,7 +59,7 @@ private fn step(edit registry:Registry) -> more
     no_value:
     value = 0
     scalar:
-    present, projected = 0, 0
+    projected = present = 0
     reply:
     write_answer(..) ?
     return 1

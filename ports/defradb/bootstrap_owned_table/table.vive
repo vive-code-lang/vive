@@ -86,7 +86,7 @@ fn table_next(edit table:ref<Table>, start field filtered filter_field expected)
   if try ref.load(value, fields, field)
     present = 1
   else
-    present, value = 0, 0
+    value = present = 0
   handle = i +% 0
   drop doc
   return

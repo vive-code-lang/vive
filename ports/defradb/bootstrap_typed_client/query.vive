@@ -125,7 +125,7 @@ fn apply_query_with_schema(edit collection, layout, edit body:bytes, start, edit
     run_query(collection, layout, body[8,width], ..) ?
     return
   guard n == 6 else malformed
-  key, tag = 0, 0
+  tag = key = 0
   run_query(collection, layout, body[0,0], ..) ?
   return
   malformed:

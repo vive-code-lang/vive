@@ -113,7 +113,7 @@ fn row_window_argument(src:bytes, colon argument ordinal duplicate, edit out:mut
   if kind != 4
     guard kind == 0 else invalid
     value = 0
-  mode, width = 0, 0
+  width = mode = 0
   goto event
   invalid:
   if kind == 80

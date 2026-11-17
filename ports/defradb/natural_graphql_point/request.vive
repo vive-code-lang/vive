@@ -54,8 +54,7 @@ private fn point_arguments(src, at, edit out, first) -> next flags field_at
   event_start = first + 18
   guard event_start <= cap
   events = event_start
-  static for field in [seen, selected, offset, limit, ordinal]
-    field = 0
+  ordinal = limit = offset = selected = seen = 0
   guard ch != 123 else collection
   guard ch == 40
   current += 1

@@ -12,7 +12,7 @@ private fn sha1_schedule_at(ring:bytes, round, edit value)
   value = ring.u32be[offset]
 
 private fn sha1_schedule(edit ring:mutbytes, edit round value)
-  w, part = 0, 0
+  part = w = 0
   sha1_schedule_at(.., w) ?
   if !(round < 16)
     static for item in [3, 8, 14]

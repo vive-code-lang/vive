@@ -100,7 +100,7 @@ fn natural_scalar(edit layout, edit slot, edit frame:bytes, edit offset, size) -
   if tag == 3
     payload = size - 1
     invoke valid_utf8(frame[start,payload]) ?
-    k, number = 0, 0
+    number = k = 0
     goto decoded
   if tag == 2
     guard size == 2

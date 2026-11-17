@@ -46,15 +46,13 @@ fn natural_genesis(edit layout body:bytes, edit work:mutbytes) -> first_slot a_s
   bytes.load(count, body, 2) else malformed
   guard count <= 2 else malformed
   if count == 0
-    static for field in [slot_a, kind_a, bits_a, name_a, length_a, text_a, width_a]
-      field = 0
+    width_a = text_a = length_a = name_a = bits_a = kind_a = slot_a = 0
     next = 3
     goto only
   natural_entry(.., n, 3, slot_a, kind_a, bits_a, name_a, length_a, text_a, width_a, next, reason) else refused
   guard count == 2 -> another, only
   only:
-  static for field in [kind_b, bits_b, name_b, length_b, text_b, width_b]
-    field = 0
+  width_b = text_b = length_b = name_b = bits_b = kind_b = 0
   end = next
   goto finish
   another:

@@ -122,7 +122,7 @@ fn canonical_query(op, request, edit transfer out) -> size
   n = request.len
   if op == 30
     guard n == 2 else malformed
-    offset, copied = 0, 0
+    copied = offset = 0
     goto fetch
   if op != 27
     guard op != 28 else latest

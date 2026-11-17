@@ -3,7 +3,7 @@ places: word
 # Only the first ASCII hyphen ends the multibase version. UUID hyphens remain
 # in the second slice that Rust passes to its UUID parser.
 fn split_doc_id(text:bytes) -> offset ! offset
-  offset, value = 0, 0
+  value = offset = 0
   scan:
   bytes.load(value, text, offset) ?
   if value != 45
@@ -14,12 +14,11 @@ fn split_doc_id(text:bytes) -> offset ! offset
 # before reporting a bad version and locate the UUID by canonical version size.
 fn doc_id_version(input:bytes, val binary:bool, val expected) -> version uuid_start, unsupported:bool ! version uuid_start unsupported
   let mode
-  version, uuid_start = 0, 0
+  uuid_start = version = 0
   bool-set(unsupported, false)
   bool-word(mode, binary)
   length = input.len
-  static for field in [i, shift, b, chunk, high, uuid_end]
-    field = 0
+  uuid_end = high = chunk = b = shift = i = 0
   guard mode != 0 else scan
   guard length >= 17
   scan:

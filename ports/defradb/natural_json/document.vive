@@ -95,7 +95,7 @@ private fn json_members(src layout:bytes, edit work:mutbytes) -> first second
   at = pos + 1
   drop(pos)
   json_space(.., pos) ?
-  a, b = 0, 0
+  b = a = 0
   guard src[pos] != 125 else close
   member:
   json_string(src, pos, work[130,31], end, key_width)?

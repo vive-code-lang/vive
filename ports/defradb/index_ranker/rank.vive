@@ -30,8 +30,7 @@ private fn first_field_eligible(conditions:bytes, field) -> usable
 # that could not establish first-field eligibility on their own.
 private fn field_bonus(conditions:bytes, field) -> covered bonus
   size = conditions.len
-  static for field in [at, seen, equality, membership, range]
-    field = 0
+  range = membership = equality = seen = at = 0
   while at < size
     guard conditions.u64le[at] == field else next
     seen = 1
@@ -58,12 +57,12 @@ private fn field_bonus(conditions:bytes, field) -> covered bonus
 private fn index_shape(fields conditions:bytes, unique) -> score wide
   let match_result bonus_result
   size = fields.len
-  value, overflow = 0, 0
+  overflow = value = 0
   guard size != 0 else done
   name = fields.u64le[0]
   eligible = first_field_eligible(conditions, name)?
   guard eligible != 0 else done
-  at, position = 0, 0
+  position = at = 0
   loop:
   guard at < size else unique_bonus
   name = fields.u64le[at]
@@ -91,8 +90,7 @@ private fn index_shape(fields conditions:bytes, unique) -> score wide
 fn rank_select(indexes conditions:bytes) -> selected wide
   let result_a result_b
   size = indexes.len
-  static for field in [at, ordinal, saw_wide, shape_best, shape_ordinal, missing, count_best, count_shape, count_ordinal]
-    field = 0
+  count_ordinal = count_shape = count_best = missing = shape_ordinal = shape_best = saw_wide = ordinal = at = 0
   loop:
   guard at < size else finish
   ordinal += 1

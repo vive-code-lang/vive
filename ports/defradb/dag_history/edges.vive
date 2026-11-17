@@ -82,7 +82,7 @@ private fn history_groups(input) -> heads links
   let major token val
   major, count, pos = read_head(input, 0)?
   guard major == 5, 1 <= count, count <= 3
-  seen_delta, head_pos, link_pos = 0, 0, 0
+  link_pos = head_pos = seen_delta = 0
   while count
     token, val = history_key(input, pos)?
     if token == 1

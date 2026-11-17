@@ -120,8 +120,7 @@ fn store_latest(past, count, doc:bytes, slot) -> base_out at width height
   let same cid start size
   store_size(past, count)?
   guard doc.len == 40, slot <= 2
-  static for field in [i, last, body, length, clock]
-    field = 0
+  clock = length = body = last = i = 0
   while i != count
     base = i * 1476
     if past[base + 3] == 1

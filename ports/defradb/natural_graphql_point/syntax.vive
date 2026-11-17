@@ -140,7 +140,7 @@ private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation s
   guard tail == n, kind == 6 else malformed
   span_space(json, 0, start)?
   start += 1
-  seen, query_at, operation_at = 0, 0, 0
+  operation_at = query_at = seen = 0
   next:
   span_space(json, start, pos)?
   guard json[pos] != 125 else done

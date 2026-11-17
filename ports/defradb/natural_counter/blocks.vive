@@ -102,6 +102,6 @@ fn pn_genesis_link(root version name keys:bytes, edit sort canonical:mutbytes) -
   selected, width = bf, 36
   goto done
   absent:
-  selected, width = 0, 0
+  width = selected = 0
   done:
   return selected, width

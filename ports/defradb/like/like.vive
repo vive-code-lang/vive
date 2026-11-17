@@ -3,8 +3,7 @@
 fn like_pattern(text pattern:bytes) -> matched:bool ! matched
   bool-set(matched, false)
   text_len = text.len
-  static for field in [i, j, after_percent, retry_at, literal, actual]
-    field = 0
+  actual = literal = retry_at = after_percent = j = i = 0
   scan:
   bytes.load(literal, pattern, j) else pattern_end
   # ASCII 37 is percent. Every other byte, including underscore, is literal.

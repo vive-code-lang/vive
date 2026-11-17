@@ -142,7 +142,7 @@ private fn point_suggestions(field names:bytes, edit work) -> count
   room = work.len
   guard 192 <= room
   room -%= 192
-  used, cursor = 0, 0
+  cursor = used = 0
   while cursor < size
     width = names.u16le[cursor]
     guard 0 < width

@@ -27,5 +27,5 @@ fn backward_row(val indexed bounded window count has_before, val before:str, val
 fn backward_finish(val bounded limit count before previous) -> trim has_prev has_next ! trim has_prev has_next
   trim, has_prev, has_next = 0, previous, before
   guard bounded != 0, limit < count else done
-  trim, has_prev = 1, 1
+  has_prev = trim = 1
   done:

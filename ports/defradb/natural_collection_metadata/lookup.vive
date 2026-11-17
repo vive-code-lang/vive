@@ -34,7 +34,7 @@ fn catalog_version_missing(id:bytes, edit out:mutbytes) -> written
     byte = version_missing_text[pos]
     write out[edit pos] u8(byte)
   n = id.len
-  at, start = 0, 0
+  start = at = 0
   scan:
   guard at < n else suffix
   scalar, width = quote_rune(id, at)?

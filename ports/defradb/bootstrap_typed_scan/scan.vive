@@ -67,7 +67,7 @@ fn typed_scan_next_visible(edit collection, edit cursor, inclusive) -> found han
     found = 1
     goto finish
     exhausted:
-    remaining, found, handle = 0, 0, 0
+    handle = found = remaining = 0
     finish:
     return
     wrong_kind:

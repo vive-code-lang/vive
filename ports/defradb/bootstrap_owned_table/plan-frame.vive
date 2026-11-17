@@ -17,7 +17,7 @@ fn main(?rows input:owner, ?at value mask:word) -> mask
   store(input, 1, 254) else failed_both
   release(input)
   clear(at)
-  mask, value = 0, 0
+  value = mask = 0
   load(value, rows, 0) else failed_rows
   if value == 11
     mask +%= 1
