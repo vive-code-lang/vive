@@ -437,6 +437,19 @@ mutual
     let t := {t with text := ← callTarget t.text}
     let formals := callee.frame.formals
     let inputs := formals.filter (·.live)
+    let forwarded := fun (arg : Expr) => match arg with
+      | .name n => n.text == ".."
+      | _ => false
+    let args ← if args.any forwarded then do
+      let some edits := callee.edits | problem t "forwarded expression inputs require a logical signature"
+      let fields := inputs.map fun f =>
+        let n := Expr.name (t.toSite.token f.name)
+        if callee.consumed.contains f.name then Expr.unary (t.toSite.token "move") n
+        else if edits.contains f.name then Expr.unary (t.toSite.token "edit") n
+        else n
+      let expanded ← forwardPlaces t args.toList fields (fun a => if forwarded a then ".." else "")
+      pure expanded.toArray
+    else pure args
     unless inputs.length == args.size do problem t s!"{t.text} expects {inputs.length} inputs"
     let mut actuals := #[]
     let mut i := 0

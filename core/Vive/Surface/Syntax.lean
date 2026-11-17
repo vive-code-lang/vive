@@ -381,7 +381,10 @@ mutual
             let mut args := #[]
             unless ← accept ")" do
               repeat
-                args := args.push (← expression 1 (depth+1))
+                let arg ← if c.logicalFrame && (← peek).text == ".." then
+                    pure (Expr.name (← take))
+                  else expression 1 (depth+1)
+                args := args.push arg
                 unless ← accept "," do break
               expect ")"
             pure (.call name args)
