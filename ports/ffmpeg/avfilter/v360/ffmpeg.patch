@@ -1,0 +1,90 @@
+--- a/configure
++++ b/configure
+@@ -317,4 +317,5 @@
+                            native MPEG-4/Xvid encoder exists [no]
+   --enable-libxml2         enable XML parsing using the C library libxml2, needed
++  --enable-libvive-v360    use checked video projection workers [no]
+                            for dash and imf demuxing support [no]
+   --enable-libzimg         enable z.lib, needed for zscale filter [no]
+@@ -2109,4 +2110,5 @@
+     libxeveb
+     libxml2
++    libvive_v360
+     libzimg
+     libzmq
+@@ -7445,4 +7447,5 @@
+                                enabled gpl || die "ERROR: libzvbi requires version 0.2.28 or --enable-gpl."; }
+ enabled libxml2           && require_pkg_config libxml2 libxml-2.0 libxml2/libxml/xmlversion.h xmlCheckVersion
++enabled libvive_v360 && require_headers vive_v360/v360.h
+ enabled mbedtls           && { check_pkg_config mbedtls mbedtls mbedtls/x509_crt.h mbedtls_x509_crt_init ||
+                                check_pkg_config mbedtls mbedtls mbedtls/ssl.h mbedtls_ssl_init ||
+--- a/libavfilter/Makefile
++++ b/libavfilter/Makefile
+@@ -560,4 +560,13 @@
+ OBJS-$(CONFIG_USPP_FILTER)                   += vf_uspp.o qp_table.o
+ OBJS-$(CONFIG_V360_FILTER)                   += vf_v360.o
++ifeq ($(CONFIG_LIBVIVE_V360),yes)
++OBJS-$(CONFIG_V360_FILTER)                   += checked_v360_kernel.o
++OBJS-$(CONFIG_V360_FILTER)                   += checked_v360_interpolation.o
++OBJS-$(CONFIG_V360_FILTER)                   += checked_v360_remap_row.o
++OBJS-$(CONFIG_V360_FILTER)                   += checked_v360_remap_slice.o
++$(SUBDIR)checked_v360_%.o: CPPFLAGS += -DV360_WORKER='"vive_v360/v360_$*.c"'
++$(SUBDIR)checked_v360_%.o: $(SRC_PATH)/libavfilter/vive_v360_worker.c
++	$(COMPILE_C)
++endif
+ OBJS-$(CONFIG_VAGUEDENOISER_FILTER)          += vf_vaguedenoiser.o
+ OBJS-$(CONFIG_VARBLUR_FILTER)                += vf_varblur.o framesync.o
+--- /dev/null
++++ b/libavfilter/vive_v360_worker.c
+@@ -0,0 +1,3 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "vive_v360/v360.h"
++#include V360_WORKER
+--- a/libavfilter/vf_v360.c
++++ b/libavfilter/vf_v360.c
+@@ -257,4 +257,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_V360
++#include "vive_v360/adapter.h"
++#else
+ #define DEFINE_REMAP1_LINE(bits, div)                                                    \
+ static void remap1_##bits##bit_line_c(uint8_t *dst, int width, const uint8_t *const src, \
+@@ -745,4 +748,6 @@
+ }
+ 
++#endif
++
+ /**
+  * Modulo operation with only positive remainders.
+@@ -4280,5 +4285,9 @@
+                 input_flip(rmap.u, rmap.v, in_width, in_height, s->ih_flip, s->iv_flip);
+                 av_assert1(!isnan(du) && !isnan(dv));
++#if CONFIG_LIBVIVE_V360
++                checked_kernel(s, du, dv, &rmap, u, v, ker);
++#else
+                 s->calculate_kernel(du, dv, &rmap, u, v, ker);
++#endif
+ 
+                 if (!p && r->mask) {
+@@ -4320,4 +4329,14 @@
+     s->max_value = (1 << depth) - 1;
+ 
++#if CONFIG_LIBVIVE_V360
++    {
++        uint64_t side, samples, weight_bytes;
++        av_assert0(vive_v360_interpolation(s->interp, &side, &samples, &weight_bytes));
++        s->elements = samples;
++        sizeof_uv = samples * sizeof(int16_t);
++        sizeof_ker = weight_bytes;
++        s->remap_slice = checked_remap;
++    }
++#else
+     switch (s->interp) {
+     case NEAREST:
+@@ -4381,4 +4400,5 @@
+     }
+ 
++#endif
+     ff_v360_init(s, depth);
+ 
