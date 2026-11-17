@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Interleaved SMV uses the audio AVIO position between borrowed video reads.
+import ../../avutil/time/time.vive
+
+places: word
+arithmetic wrapping
+
+resource SmvCursor io:word origin:word
+
+extern c enter io target -> origin moved = ff_vive_smv_enter
+extern c restore io origin = ff_vive_smv_restore
+extern c frame_size io -> size = ff_vive_smv_size
+extern c frame_read context packet size pts duration following -> status = ff_vive_smv_read
+
+private fn smv_i32 value -> out
+  out = value << 32
+  sar out out 32 64
+  return
+
+fn wav_smv_next given aeof veof, edit audio an ad video vn vd -> pick
+  let a v comparison
+  guard veof == 0 -> audio_open, audio_stream
+  audio_open:
+  guard aeof == 0 -> first, video_stream
+  first:
+  guard given == 0 -> video_stream, compare
+  #Native cur_dts is narrowed to signed int32 before comparison, so
+  #neither narrowed timestamp can equal the 64-bit AV_NOPTS_VALUE.
+  compare:
+  invoke smv_i32 audio a ?
+  invoke smv_i32 video v ?
+  invoke av_compare_ts v vn vd a an ad comparison ?
+  guard comparison == 1 -> audio_stream, video_stream
+  video_stream:
+  pick = 1
+  return
+  audio_stream:
+  pick = 0
+  return
+
+private fn smv_leave take cursor:SmvCursor
+  let io origin
+  unpack cursor io origin
+  invoke restore io origin -> done, done
+  done:
+  return
+
+fn wav_smv_read edit context io packet, start, edit block, width, edit frames, eof -> result
+  let index target origin moved, cursor:SmvCursor, handle length pts signed_pts following status outcome
+  invoke smv_i32 block index ?
+  target = index * width
+  target += start
+  pts = index * frames
+  invoke smv_i32 pts signed_pts ?
+  following = index + 1
+  invoke enter io target origin moved ?
+  handle = io
+  pack cursor handle origin
+  outcome = eof
+  guard moved == 1 -> length_at, finish
+  length_at:
+  invoke frame_size io length -> size_ok, finish
+  size_ok:
+  guard length <= width -> payload, finish
+  payload:
+  invoke frame_read context packet length signed_pts frames following status -> received, finish
+  received:
+  outcome = status
+  finish:
+  invoke smv_leave cursor -> done, done
+  done:
+  result = outcome
+  return

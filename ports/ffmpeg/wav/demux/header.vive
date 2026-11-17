@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg RIFF/RIFX/RF64/BW64 input, Fabrice Bellard and Daniel Verkamp.
+import io.vive
+import chunks.vive
+import finish.vive
+places: word
+arithmetic wrapping
+extern c begin wav origin = ff_vive_wd_begin
+extern c big_endian wav = ff_vive_wd_big
+extern c endian wav -> big = ff_vive_wd_endian
+extern c new_audio ctx -> st = ff_vive_wd_new
+extern c chunk io wav -> tag size = ff_vive_wd_tag
+extern c move_chunk io wav absolute -> position = ff_vive_wd_move_chunk
+extern c parse_format ctx st size -> rc = ff_vive_wd_format
+extern c parse_xma ctx st size -> rc = ff_vive_wd_xma2
+extern c parse_bext ctx size -> rc = ff_vive_wd_bext
+extern c publish_end wav offset = ff_vive_wd_end
+
+namespace wav_demux
+
+fn header ctx io wav invalid nomem edit label:mutbytes -> status
+  sign = 0x8000000000000000
+  maximum = 0x7fffffffffffffff
+  pos = wd_tell(io)?
+  begin(wav, pos & 1)?
+  kind = wd_uint(io, 4)?
+  wide = kind == 0x34364652 || kind == 0x34365742
+  if kind == 0x58464952
+    big_endian(wav)?
+  else if kind != 0x46464952 && !wide
+    wd_log(ctx, 0, kind, 0)?
+    return invalid
+  ignored = wd_uint(io, 4)?
+  format_tag = wd_uint(io, 4)?
+  if format_tag != 0x45564157
+    wd_log(ctx, 1, 0, 0)?
+    return invalid
+  data_size = 0
+  samples = 0
+  if wide
+    tag = wd_uint(io, 4)?
+    if tag != 0x34367364 return invalid
+    bytes = wd_uint(io, 4)?
+    if bytes < 24 return invalid
+    ignored = wd_uint(io, 8)?
+    data_size = wd_uint(io, 8)?
+    samples = wd_uint(io, 8)?
+    if data_size >> 63 || samples >> 63
+      wd_log(ctx, 2, data_size, samples)?
+      return invalid
+    pos = wd_move(io, bytes - 24, 1)?
+  st = new_audio(ctx)?
+  if !st return nomem
+  got_fmt = 0
+  got_xma = 0
+  data_at = 0xffffffffffffffff
+  scan:
+  tag, size = chunk(io, wav)?
+  pos = wd_tell(io)?
+  following = pos + size
+  ended = wd_eof(io)?
+  if ended
+    goto done
+  if tag == 0x20746d66
+    if !got_xma && !got_fmt
+      rc = parse_format(ctx, st, size)?
+      if rc >> 63 return rc
+    else if got_fmt
+      wd_log(ctx, 3, 0, 0)?
+    got_fmt = 1
+  else if tag == 0x32414d58
+    if !got_fmt && !got_xma
+      rc = parse_xma(ctx, st, size)?
+      if rc >> 63 return rc
+    else if got_xma
+      wd_log(ctx, 4, 0, 0)?
+    got_xma = 1
+  else if tag == 0x61746164
+    seekable = wd_can_seek(io)?
+    if !seekable && !got_fmt && !got_xma
+      wd_log(ctx, 5, 0, 0)?
+      return invalid
+    if wide
+      pos = wd_tell(io)?
+      following = pos + data_size
+      if !(pos >> 63) && following >> 63
+        following = maximum
+    else if size == 0xffffffff
+      wd_log(ctx, 6, 0, 0)?
+      data_size = 0
+      following = maximum
+    else
+      data_size = size
+      if !size
+        following = maximum
+    publish_end(wav, following)?
+    data_at = wd_tell(io)?
+    seekable = wd_can_seek(io)?
+    if !seekable || (kind != 0x34364652 && !size)
+      goto done
+  else if tag == 0x74636166
+    if !samples
+      big = endian(wav)?
+      samples = wd_uint(io, if big then 0 - 4 else 4)?
+  else if tag == 0x74786562
+    rc = parse_bext(ctx, size)?
+    if rc >> 63 return rc
+  else if tag == 0x30564d53
+    if !got_fmt
+      wd_log(ctx, 7, 0, 0)?
+      return invalid
+    if size != 0x30303230
+      wd_log(ctx, 16, 0, 0)?
+      goto done
+    rc = wd_smv(ctx, io, wav, nomem, invalid)?
+    if rc != 0 return rc
+    goto done
+  else if tag == 0x5453494c || tag == 0x7473696c
+    rc = wd_list(ctx, io, size, following, invalid, edit label)?
+    if rc >> 63 return rc
+  else if tag == 0x20334449 || tag == 0x20336469
+    wd_id3(ctx)?
+  else if tag == 0x20657563
+    rc = wd_cues(ctx, io, st, size, got_fmt, invalid, nomem)?
+    if rc >> 63 return rc
+  length = wd_size(io)?
+  if length && !(length >> 63)
+    length = wd_size(io)?
+    if (following ^ sign) >= (length ^ sign)
+      goto done
+  pos = move_chunk(io, wav, following)?
+  if !(pos >> 63)
+    goto scan
+  done:
+  if !got_fmt && !got_xma
+    wd_log(ctx, 12, 0, 0)?
+    return invalid
+  if data_at >> 63
+    wd_log(ctx, 13, 0, 0)?
+    return invalid
+  pos = wd_move(io, data_at, 0)?
+  wd_finish(ctx, io, wav, st, data_size, samples)?
+  return 0

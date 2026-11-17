@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# While a burst is inspected, the owned probe buffer carries the saved input position.
+# Restore it on the current format backing before freeing the allocation.
+
+places: word
+arithmetic wrapping
+
+resource WavProbe context:word saved:word buffer:word
+
+extern c seekback context size -> status = ff_vive_wav_seekback
+extern c acquire context size padding -> buffer saved = ff_vive_wav_probe_alloc
+extern c read context buffer size -> status = ff_vive_wav_probe_read
+extern c probe buffer size -> status codec = ff_vive_wav_probe_codec
+extern c publish context codec = ff_vive_wav_probe_publish
+extern c restore context saved buffer = ff_vive_wav_probe_restore
+
+private fn wav_probe_drop take lease:WavProbe
+  let context saved buffer
+  unpack lease context saved buffer
+  invoke restore context saved buffer -> done, done
+  done:
+  return
+
+fn wav_input_spdif edit context, enabled tag threshold, edit padding, no_memory -> status
+  let rc bytes saved read_status score id, lease:WavProbe, frame temp outcome
+  outcome = 0
+  guard enabled == 0 -> done, tagged
+  tagged:
+  guard tag == 1 -> reserve, done
+  reserve:
+  invoke seekback context 65536 rc ?
+  outcome = rc
+  guard rc < 0x80000000 -> alloc, done
+  alloc:
+  invoke acquire context 65536 padding bytes saved ?
+  guard bytes == 0 -> nomem, own
+  nomem:
+  outcome = no_memory
+  goto done
+  own:
+  frame = context
+  temp = bytes
+  pack lease frame saved temp
+  invoke read context bytes 65536 read_status -> received, release
+  received:
+  outcome = read_status
+  guard read_status < 0x80000000 -> classify, release
+  classify:
+  invoke probe bytes read_status score id -> classified, release
+  classified:
+  outcome = score
+  guard score < 0x80000000 -> enough, release
+  enough:
+  guard threshold < score -> choose, release
+  choose:
+  invoke publish context id -> release, release
+  release:
+  invoke wav_probe_drop lease -> done, done
+  done:
+  status = outcome
+  return

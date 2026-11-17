@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# RIFF WAV input in FFmpeg 8.1.1, Copyright (c) 2001–2002 Fabrice Bellard.
+places: word
+arithmetic wrapping
+extern c read_int io format -> value = ff_vive_wd_uint
+extern c cursor io -> at = ff_vive_wd_tell
+extern c at_eof io -> yes = ff_vive_wd_eof
+extern c capacity io -> length = ff_vive_wd_size
+extern c allows_seek io -> yes = ff_vive_wd_seekable
+extern c reposition io at relative -> result = ff_vive_wd_seek
+extern c message ctx which a b = ff_vive_wd_log
+
+# Positive widths are little-endian. A negative width requests big-endian.
+fn wd_uint io width -> value
+  return read_int(io, width)?
+
+fn wd_tell io -> at
+  return cursor(io)?
+
+fn wd_eof io -> ended
+  return at_eof(io)?
+
+fn wd_size io -> size
+  return capacity(io)?
+
+fn wd_can_seek io -> yes
+  return allows_seek(io)?
+
+fn wd_move io at relative -> position
+  return reposition(io, at, relative)?
+
+fn wd_log ctx id a b
+  message(ctx, id, a, b)?
