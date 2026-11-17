@@ -3636,5 +3636,14 @@
       "bytes": 104039,
       "source_revision": "237e804d3cabdb61035875ab4859f3dc6314d5bd"
     }
+  ],
+  "logical-surface-wire-outcomes-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-wire-outcomes-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 19832,
+      "source_revision": "254790f28469f675152c77f3cf8bc763d13e07d9"
+    }
   ]
 }

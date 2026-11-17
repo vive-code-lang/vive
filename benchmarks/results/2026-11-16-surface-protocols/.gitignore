@@ -1561,3 +1561,19 @@
 /parameter-groups/roots.txt
 /parameter-groups/transfer.txt
 # end
+
+# evidence-2026-11-05/logical-surface-wire-outcomes-20261117.tar.gz
+/wire-outcomes/control-edges/final-count.txt
+/wire-outcomes/control-edges/gate.json
+/wire-outcomes/control-edges/groups.json
+/wire-outcomes/control-edges/report.json
+/wire-outcomes/guard-outcomes/held.json
+/wire-outcomes/guard-outcomes/kept.json
+/wire-outcomes/guard-outcomes/results-arm64.json
+/wire-outcomes/guard-outcomes/results-x86_64.json
+/wire-outcomes/guard-outcomes/suite.json
+/wire-outcomes/semantic-blocks/all.json
+/wire-outcomes/semantic-blocks/count.txt
+/wire-outcomes/semantic-blocks/declarations.json
+/wire-outcomes/semantic-blocks/roots.txt
+# end
