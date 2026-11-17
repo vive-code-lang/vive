@@ -24,8 +24,7 @@ fn h264_cavlc_apply raw scan factors:bytes plane:mutbytes maximum wide big:word 
   until i >= maximum
   i = 0
   repeat
-    at = (i <<% 2) +% 4
-    value = raw.u32le[at]
+    value = raw.u32le[(i <<% 2) +% 4]
     guard value != 0 else advance
     index = scan[i]
     off = index *% unit

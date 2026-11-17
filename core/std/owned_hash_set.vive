@@ -64,15 +64,18 @@ fn set_clear<K>(edit set)
 fn set_drop<K>(take set)
   drop(set)
 
-# The incoming link is the directory head or the preceding slot's link. A miss
-# returns the zero link at the end, which insertion can fill directly.
+# A link names a bucket head or a preceding slot. Zero ends the chain. With
+# no allocated directory, the failed head read is the same ordinary miss.
+# An invalid address in an allocated directory is an internal fault.
 private fn set_chain_key<K> edit cells:ref<slots<K>> edit meta:ref<owner> at -> slot, key:ref<K>@cells
   let link
-  ref.load link meta at else broken
+  ref.load link meta at else outside
   guard link != 0
   slot = link - 1
   slots.borrow key cells slot else broken
   return
+  outside:
+  if meta.len == 0 fail
   broken:
   fault()
 
@@ -80,7 +83,6 @@ private fn set_find_ref<K> edit cells:ref<slots<K>> edit meta:ref<owner> mask ed
   let matches
   dirs = mask + 1
   pred = hash & mask
-  guard dirs != 0
   probe:
   set_chain_key .. pred idx resident ?
   ref.eq matches resident query
@@ -99,7 +101,7 @@ private fn set_find<K> edit cells edit meta, mask edit item, hash -> pred idx ! 
 
 # Allocate both replacements before taking any key. A walk in physical order
 # preserves the relative visit order while compacting holes left by removals.
-private fn set_rehash<K> edit cells edit meta edit mask top free val next_cap
+private fn set_rehash<K> cold(edit cells, edit meta, edit mask top free, val next_cap)
   let fresh:slots<K>, nextmeta:owner, newmask prev hash, key, resident:ref<K>
   if next_cap != cells.capacity
     # A dense growth keeps every physical index. Rebuild only the directory
@@ -563,7 +565,6 @@ private fn set_lookup_bytes edit set:ref<HashSet<PackedBytes>> edit query:bytes 
   set_parts .. ?
   at = hash & mask
   dirs = mask +% 1
-  guard dirs != 0
   probe:
   set_chain_key .. idx key ?
   if try packed_eq_bytes(key, query, equal)

@@ -90,8 +90,7 @@ fn symbol src edit pos, tree:bytes -> symbol
     len +%= 1
     guard len <= 15
     goto level
-  at = (code -% first +% index <<% 1) +% 64
-  symbol = tree.u16le[at]
+  symbol = tree.u16le[(code -% first +% index <<% 1) +% 64]
 
 arithmetic wrapping
 

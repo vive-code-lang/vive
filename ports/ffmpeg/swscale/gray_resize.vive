@@ -25,14 +25,12 @@ private fn gray_horizontal src:bytes edit mid plan:owner sh dw ss pitch taps byt
       first = plan[base]?
       j = sum = 0
       while j < taps
-        cell = base +% j +% 1
-        w = plan[cell]?
+        w = plan[base +% j +% 1]?
         if w != 0
           idx = first +% j
           if bytes == 0
             cell = idx >> 3
-            pos = y *% ss +% cell
-            sample = src[pos]
+            sample = src[y *% ss +% cell]
             cell = idx & 7
             sample >>%= 7 -% cell
             sample &= 1
@@ -80,11 +78,9 @@ private fn gray_vertical dst:mutbytes edit mid plan:owner dw dh ds pitch taps by
       select.eq rounded bytes 2 0 bias
       goto start
     guard taps == 2 else general
-    cell = base +% 2
-    coeff = plan[cell]?
+    coeff = plan[base +% 2]?
     guard coeff <= 4096 else general
-    cell = base +% 1
-    value = plan[cell]?
+    value = plan[base +% 1]?
     value +%= coeff
     guard value == 4096 else general
     rounded = 0
@@ -100,11 +96,9 @@ private fn gray_vertical dst:mutbytes edit mid plan:owner dw dh ds pitch taps by
     while x < dw
       j, sum = 0, rounded
       while j < taps
-        cell = base +% j +% 1
-        coeff = plan[cell]?
+        coeff = plan[base +% j +% 1]?
         if coeff != 0
-          pos = (first +% j) *% dw +% x
-          value = mid[pos]?
+          value = mid[(first +% j) *% dw +% x]?
           value *%= coeff
           sum +%= value
         j +%= 1

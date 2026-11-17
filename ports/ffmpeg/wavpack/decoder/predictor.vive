@@ -8,8 +8,7 @@ places state:mutbytes
 private fn history state start term pos -> prediction index
   if term & 0x80000000 == 0
     guard 8 >= term else recent
-  at = (pos <<% 2) +% start
-  prediction = state.u32le[at]
+  prediction = state.u32le[(pos <<% 2) +% start]
   index = pos +% term & 7
   return
   recent:

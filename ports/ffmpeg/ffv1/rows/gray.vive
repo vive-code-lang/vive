@@ -139,8 +139,7 @@ fn decode src dst edit row top older q bank, w h has_previous -> key
     drop end, next, symbols
     x = 0
     while x != w
-      offset = x + 2 << 1
-      v = row.u16le[offset]
+      v = row.u16le[x + 2 << 1]
       dst[output] = v
       x += 1
       output += 1

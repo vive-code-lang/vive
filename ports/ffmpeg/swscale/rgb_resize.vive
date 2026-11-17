@@ -127,11 +127,9 @@ private fn horizontal edit image mid plan:owner dw sw sh pitch taps step lane fm
       first = plan[base]?
       sum = j = 0
       while j < taps
-        cell = base + j + 1
-        weight = plan[cell]?
+        weight = plan[base + j + 1]?
         if weight != 0
-          pos = y * sw + (first + j) * step
-          value = image[pos]?
+          value = image[y * sw + (first + j) * step]?
           value >>= bit
           sum += (value & 65535) * weight
         j += 1
@@ -253,11 +251,9 @@ private fn vertical edit dst edit mid plan:owner fmt dw dh stride pitch taps bpp
     bias = 512
     if taps != 1
       guard taps == 2 else start
-      cell = base + 2
-      w = plan[cell]?
+      w = plan[base + 2]?
       guard w <= 4096 else start
-      cell = base + 1
-      val = plan[cell]?
+      val = plan[base + 1]?
       val += w
       guard val == 4096 else start
     bias = 0
@@ -266,8 +262,7 @@ private fn vertical edit dst edit mid plan:owner fmt dw dh stride pitch taps bpp
     while x < dw
       j = a = v = u = yy = 0
       while j < taps
-        cell = base + j + 1
-        w = plan[cell]?
+        w = plan[base + j + 1]?
         guard w != 0 else advance
         pos = (first + j) * dw + x << 2
         static for field in [yy, u]

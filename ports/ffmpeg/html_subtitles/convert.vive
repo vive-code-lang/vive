@@ -71,8 +71,7 @@ private fn open_font job edit stack:mutbytes depth, params:bytes n max
     guard kind == 3 else advance
     j = 0
     while j < count
-      at = off + j
-      c = params[at]
+      c = params[off + j]
       stack[dst + j] = c
       j += 1
     stack[dst + count] = 0
@@ -199,8 +198,7 @@ private fn tag job edit pos edit buf stack:mutbytes edit depth, max
   br:
   if width != 2
     guard width == 3 else unknown
-    tmp = first + 2
-    guard buf[tmp] == 47 else unknown
+    guard buf[first + 2] == 47 else unknown
   tmp = buf.u16be[first]
   tmp |= 0x2020
   guard tmp == 0x6272 else unknown

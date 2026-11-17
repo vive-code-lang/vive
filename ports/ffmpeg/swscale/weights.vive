@@ -190,8 +190,7 @@ private fn normalize edit table work:owner edit src taps base one
     tmp = src -% 1
     select.le pos pos tmp pos tmp
     idx = pos -% start
-    cell = base +% j +% 1
-    v = table[cell]?
+    v = table[base +% j +% 1]?
     prev = work[idx]?
     work[idx] = prev +% v
     sum = sum +% v

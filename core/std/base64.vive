@@ -15,8 +15,7 @@ fn write_span dst alphabet value
   b = alphabet[i]
   i = value >> 6 & 63
   c = alphabet[i]
-  i = value & 63
-  d = alphabet[i]
+  d = alphabet[value & 63]
   guard 4 <= dst.len
   write dst[0] u8(a, b, c, d)
 
@@ -62,13 +61,11 @@ fn encode src edit dst, alphabet -> used
   value = src[pos]
   value <<%= 16
   guard left != 1 else last
-  next = pos +% 1
-  small = src[next]
+  small = src[pos +% 1]
   small <<%= 8
   value |= small
   guard left != 2 else last
-  next = pos +% 2
-  small = src[next]
+  small = src[pos +% 2]
   value |= small
   last:
   write_quad(edit dst, out, ..)?
@@ -89,8 +86,7 @@ fn read_quad table word edit value count
   b = table[i]
   i = word >> 8 & 255
   c = table[i]
-  i = word & 255
-  d = table[i]
+  d = table[word & 255]
   if (a | b | c | d) < 64
     value = a <<% 18
     i = b <<% 12
@@ -194,8 +190,7 @@ fn decode_prefix src edit dst, table -> consumed written
   guard left != 0 else done
   word, read, shift = 0, 0, 24
   while read < left
-    idx = pos +% read
-    c = src[idx]
+    c = src[pos +% read]
     c <<%= shift
     word |= c
     shift -%= 8

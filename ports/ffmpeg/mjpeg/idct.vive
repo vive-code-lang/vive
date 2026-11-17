@@ -50,8 +50,7 @@ fn idct_equation edit block:owner ac precision
     repeat
       sum = k = 0
       repeat
-        at = (row << 3) + k
-        term = block[at]?
+        term = block[(row << 3) + k]?
         basis = (x << 3) + k
         invoke jpeg_basis basis ?
         sext basis basis 16
@@ -76,8 +75,7 @@ fn idct_equation edit block:owner ac precision
     repeat
       k, sum = 0, round
       repeat
-        at = (k << 3) + x + 64
-        term = block[at]?
+        term = block[(k << 3) + x + 64]?
         basis = (row << 3) + k
         invoke jpeg_basis basis ?
         sext basis basis 16

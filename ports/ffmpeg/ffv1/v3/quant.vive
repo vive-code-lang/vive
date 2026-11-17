@@ -78,13 +78,11 @@ fn quant_io src:bytes edit dst rc:mutbytes table:bytes edit state:mutbytes qs:mu
       if write == 0
         encoded = 0
         goto wire
-      off = (pos <<% 1) +% gbase
-      prev = qs.u16le[off]
+      prev = qs.u16le[(pos <<% 1) +% gbase]
       ix = pos +% 1
       scan:
       guard ix != 128 else found
-      off = (ix <<% 1) +% gbase
-      guard qs.u16le[off] == prev else found
+      guard qs.u16le[(ix <<% 1) +% gbase] == prev else found
       ix +%= 1
       goto scan
       found:
@@ -102,8 +100,7 @@ fn quant_io src:bytes edit dst rc:mutbytes table:bytes edit state:mutbytes qs:mu
     j = 1
     while j != 129
       select.le ix j 127 j 127
-      off = (ix <<% 1) +% gbase
-      value = qs.u16le[off]
+      value = qs.u16le[(ix <<% 1) +% gbase]
       qs.u16le[(256 -% j <<% 1) +% gbase] = 0 -% value & 65535
       j +%= 1
     groups <<%= 1

@@ -3673,5 +3673,23 @@
       "bytes": 64958,
       "source_revision": "b4ecfd374a94435f4a713891e614ee9b31350a52"
     }
+  ],
+  "logical-surface-subscript-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-subscript-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 25541,
+      "source_revision": "df1a9929b56c620b38f51044f3809fe8018478d5"
+    }
+  ],
+  "logical-surface-native-2e92aa1f4-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-native-2e92aa1f4-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 2455124,
+      "source_revision": "2e92aa1f49e6d6f14ce4d7920c4f00a0daf5e38c"
+    }
   ]
 }

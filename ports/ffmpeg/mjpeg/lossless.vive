@@ -7,12 +7,9 @@ places: word
 namespace jpeg_lossless
 
 private fn address edit state:owner index x y edit address
-  at = index +% 360
-  offset = state[at]?
-  at = index +% 364
-  cols = state[at]?
-  at = index +% 368
-  rows = state[at]?
+  offset = state[index +% 360]?
+  cols = state[index +% 364]?
+  rows = state[index +% 368]?
   address = (y % rows) *% cols +% x +% offset
 
 private fn predict edit state ring:owner index base x y edit pred
@@ -70,8 +67,7 @@ private fn predict edit state ring:owner index base x y edit pred
 arithmetic wrapping
 
 fn unit src:bytes edit state ring:owner dst:mutbytes index base x y edit pos byte left
-  at = base + 4
-  dc = state[at]?
+  dc = state[base + 4]?
   category = 0
   jpeg_huff(src, dc, .., edit category)?
   guard category <= 16
@@ -93,13 +89,11 @@ fn unit src:bytes edit state ring:owner dst:mutbytes index base x y edit pos byt
   at = state[3]?
   if at >= 8
     guard at > 11 else done
-  at = base + 8
-  width = state[at]?
+  width = state[base + 8]?
   guard x < width else done
   at = base + 9
   guard y < state[at] else done
-  at = base + 7
-  address = state[at] + y * width + x
+  address = state[base + 7] + y * width + x
   value = sample << pt
   if precision <= 8
     value <<= 8 - precision

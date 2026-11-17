@@ -88,11 +88,9 @@ fn extend src width edit pos byte left value
 fn coefficient src table k edit value edit block:owner
   at = table -% 1
   if src[at] < 16
-    at = table +% k
-    quant = src[at]
+    quant = src[table +% k]
     goto store
-  at = (k <<% 1) +% table
-  quant = src.u16be[at]
+  quant = src.u16be[(k <<% 1) +% table]
   store:
   value *%= quant
   natural = jpeg_zigzag[k]

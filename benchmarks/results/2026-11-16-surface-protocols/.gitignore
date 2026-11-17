@@ -1626,3 +1626,62 @@
 /pam/time.py
 /pam/xeon.json
 # end
+
+# evidence-2026-11-05/logical-surface-subscript-20261117.tar.gz
+/subscript/Uses.lean
+/subscript/cost.txt
+/subscript/groups.json
+/subscript/held.json
+/subscript/kept.json
+/subscript/report.json
+/subscript/results-arm64.json
+/subscript/results-x86_64.json
+/subscript/roots.txt
+/subscript/suite-check/objects-arm64.json
+/subscript/suite-check/objects-x86_64.json
+/subscript/suite.json
+# end
+
+# evidence-2026-11-05/logical-surface-native-2e92aa1f4-20261117.tar.gz
+/native-2e92aa1f4/alias.py
+/native-2e92aa1f4/alias.txt
+/native-2e92aa1f4/btree-four.py
+/native-2e92aa1f4/btree-four.txt
+/native-2e92aa1f4/btree/before.vive
+/native-2e92aa1f4/btree/held.vive
+/native-2e92aa1f4/btree/m5-control.json
+/native-2e92aa1f4/btree/m5.json
+/native-2e92aa1f4/btree/replay.txt
+/native-2e92aa1f4/btree/xeon-control.json
+/native-2e92aa1f4/btree/xeon.json
+/native-2e92aa1f4/count.txt
+/native-2e92aa1f4/crc-alias.json
+/native-2e92aa1f4/equal-paths.py
+/native-2e92aa1f4/equal-paths.txt
+/native-2e92aa1f4/follow.txt
+/native-2e92aa1f4/m5-btree-four.json
+/native-2e92aa1f4/m5-follow.json
+/native-2e92aa1f4/m5-paths.json
+/native-2e92aa1f4/m5/results.json
+/native-2e92aa1f4/m5/verification.json
+/native-2e92aa1f4/mkv/matroska-names/candidate/authored.vive
+/native-2e92aa1f4/mkv/matroska-names/m5.json
+/native-2e92aa1f4/mkv/matroska-names/xeon.json
+/native-2e92aa1f4/mkv/matroska-tags/candidate/authored.vive
+/native-2e92aa1f4/mkv/matroska-tags/m5.json
+/native-2e92aa1f4/mkv/matroska-tags/xeon.json
+/native-2e92aa1f4/native-sections.json
+/native-2e92aa1f4/recheck.py
+/native-2e92aa1f4/sets/cold-ownership.txt
+/native-2e92aa1f4/sets/cold-packed.txt
+/native-2e92aa1f4/sets/cold-replacement.txt
+/native-2e92aa1f4/sets/cold-workers.json
+/native-2e92aa1f4/sets/cold.txt
+/native-2e92aa1f4/sets/m5-cold.json
+/native-2e92aa1f4/sets/xeon-cold.json
+/native-2e92aa1f4/xeon-btree-four.json
+/native-2e92aa1f4/xeon-follow.json
+/native-2e92aa1f4/xeon-paths.json
+/native-2e92aa1f4/xeon/results.json
+/native-2e92aa1f4/xeon/verification.json
+# end
