@@ -26,14 +26,12 @@ fn byte_rows_readable(first prefix_len suffix_at suffix_len width rows pitch)
   step = pitch
   if pitch >= 0x8000000000000000
     step = 0 - pitch
-    distance = (rows - 1) * step
-    low = first - distance
+    low = first - (rows - 1) * step
   active_width = width
   active_rows = rows
   if width > step
     # Overlapping or repeated input rows cover one continuous interval.
-    distance = (rows - 1) * step
-    active_width = width + distance
+    active_width = width + (rows - 1) * step
     active_rows = 1
     step = 0
   gap = suffix_at - prefix_len
@@ -45,8 +43,7 @@ fn byte_rows_readable(first prefix_len suffix_at suffix_len width rows pitch)
   # most two such rows. Compare their active bytes directly with the gap.
   check_row:
   if suffix_at > low
-    distance = low + active_width
-    guard distance <= prefix_len
+    guard low + active_width <= prefix_len
   active_rows -= 1
   guard active_rows != 0 else done
   low += step

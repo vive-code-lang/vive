@@ -16,8 +16,7 @@ private fn prefix_view(src pattern:bytes, fold, edit yes)
     if delta != 0
       guard fold != 0 else miss
       # A change outside the case bit cannot be an ASCII letter pair.
-      letter = delta & 0xdfdfdfdfdfdfdfdf
-      guard letter == 0 -> tail, miss
+      guard delta & 0xdfdfdfdfdfdfdfdf == 0 -> tail, miss
     i += 8
     guard i < n -> block, hit
   guard fold == 0 else tail
@@ -39,10 +38,8 @@ private fn prefix_view(src pattern:bytes, fold, edit yes)
   b = pattern.u8[i]
   if a != b
     guard fold != 0 else miss
-    delta = a ^ b
-    guard delta == 32 else miss
-    letter = (a & 0xdf) - 65
-    guard letter < 26 else miss
+    guard a ^ b == 32 else miss
+    guard (a & 0xdf) - 65 < 26 else miss
   i += 1
   guard i >= n else tail
   hit:

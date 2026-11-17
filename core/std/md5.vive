@@ -65,11 +65,9 @@ private fn md5_block(src, pos, edit a b c d)
     invoke md5_constant(i, =>, k) ?
     x = a +% f +% k +% m & 0xffffffff
     s = (i & 0x30) >> 2
-    tmp = i & 3
-    s +%= tmp
+    s +%= i & 3
     invoke md5_rotation(s) ?
-    tmp = 32 -% s
-    turn = x >>% tmp
+    turn = x >>% 32 -% s
     x <<%= s
     x = x +% turn +% b
     a = d

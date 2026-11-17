@@ -9,12 +9,9 @@ private fn bits_output_fits(dst, pos length)
     at = pos >> 3
     guard at >= n else done
     guard at == n else failed
-    at = pos & 7
-    guard at == 0 -> done, failed
-  last = 0xffffffffffffffff -% length
-  guard pos <= last else failed
-  last = pos +% length -% 1
-  at = last >> 3
+    guard pos & 7 == 0 -> done, failed
+  guard pos <= 0xffffffffffffffff -% length else failed
+  at = pos +% length -% 1 >> 3
   guard at < n else failed
   done:
   return

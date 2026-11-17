@@ -9,21 +9,17 @@ fn bits_read_le(src:bytes, edit pos, width) -> value
   guard n <= 0x1fffffffffffffff
   limit = n <<% 3
   guard pos <= limit
-  room = limit -% pos
-  guard width <= room
+  guard width <= limit -% pos
   end = pos +% width
   if width == 0
     return 0
   at = pos >> 3
   skip = pos & 7
-  room = 8 -% skip
-  if width <= room
+  if width <= 8 -% skip
     window = src[at]
     goto extract
-  room = n -% at
-  guard 8 <= room else scan
-  room = 64 -% skip
-  guard width <= room else scan
+  guard 8 <= n -% at else scan
+  guard width <= 64 -% skip else scan
   window = src.u64le[at]
   extract:
   acc = window >>% skip
@@ -79,8 +75,7 @@ fn bits_ones_le(src:bytes, edit pos, maximum) -> value
   width -%= skip
   if count >= width
     cur +%= width
-    delta = cur -% pos
-    guard delta <= maximum
+    guard cur -% pos <= maximum
     at = cur >> 3
     skip = 0
     goto scan

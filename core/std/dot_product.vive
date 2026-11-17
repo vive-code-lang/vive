@@ -5,8 +5,7 @@
 fn dot_i16(a b:bytes, big:word) -> sum:word
   n = a.len
   guard b.len == n
-  last = n & 1
-  guard last == 0, big <= 1
+  guard n & 1 == 0, big <= 1
   total = 0
   at = 0
   guard n >= 2 else done
