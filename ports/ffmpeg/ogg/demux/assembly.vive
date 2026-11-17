@@ -1,0 +1,105 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+import ../lacing.vive
+import transition.vive
+
+# The selected stream belongs to the current Ogg table. Finish using it before
+# reading another page, which may replace or grow the table.
+resource OggAssemblyStream context:word index:word
+
+places: word
+
+extern c page job -> status index = ff_vive_ogg_assembly_page
+extern c track job index -> known header = ff_vive_ogg_assembly_track
+extern c identify job -> found = ff_vive_ogg_assembly_identify
+extern c unrecognized job = ff_vive_ogg_assembly_unknown
+extern c window job -> segment extent complete partial = ff_vive_ogg_assembly_window
+extern c carry job partial = ff_vive_ogg_assembly_carry
+
+# Accumulation uses the unsigned field width of FFmpeg's Ogg stream. A zero
+# lace completes a packet. An empty page leaves an existing partial packet live.
+fn ogg_assembly_piece(edit laces:bytes, edit index:word, previous:word) -> next:word, occupied:word, complete:word, partial:word
+  let stop part full total used carried:word
+  invoke ogg_lace_span(laces, index, stop, part, full) ?
+  total = previous +% part
+  used = total & 0xffffffff
+  invoke ogg_step_partial(used, carried) ?
+  occupied = used
+  partial = carried
+  next = stop
+  complete = full
+  return
+
+# State 0 yields no packet, 1 has a complete window and 2 needs another page.
+private fn examine(take selected:OggAssemblyStream, invalid:word) -> action:word, first:word, previous:word
+  let job index known header found segment extent complete partial:word
+  unpack(selected, job, index)
+  invoke track(job, index, known, header) ?
+  guard known == 0 -> unknown, piece
+  unknown:
+  guard header < 0x8000000000000000 -> skip, resolve
+  resolve:
+  invoke identify(job, found) ?
+  guard found == 0 -> missing, piece
+  missing:
+  invoke unrecognized(job) ?
+  skip:
+  action = 0
+  goto empty
+  piece:
+  invoke window(job, segment, extent, complete, partial) -> checked, refused
+  checked:
+  guard complete == 0 -> more, ready
+  more:
+  invoke carry(job, partial) ?
+  action = 2
+  goto empty
+  ready:
+  first = segment
+  previous = extent
+  action = 1
+  return
+  refused:
+  action = invalid
+  empty:
+  first = 0
+  previous = 0
+  return
+
+fn ogg_assembly_scan(edit job:word, initial:word, edit invalid:word) -> status:word, stream:word, segment:word, previous:word
+  let idx code current action begin extent holder trackNo:word, selected:OggAssemblyStream
+  idx = initial
+  lookup:
+  guard idx < 0x8000000000000000 -> active, read
+  read:
+  invoke page(job, code, current) ?
+  guard code < 0x8000000000000000 -> available, failed
+  available:
+  idx = current
+  drop(code)
+  drop(current)
+  goto lookup
+  active:
+  holder = job
+  trackNo = idx
+  pack(selected, holder, trackNo)
+  invoke examine(selected, invalid, action, begin, extent) ?
+  guard action == 2 -> refill, done
+  refill:
+  idx = 0xffffffffffffffff
+  drop(action)
+  drop(begin)
+  drop(extent)
+  goto lookup
+  done:
+  status = action
+  stream = idx
+  segment = begin
+  previous = extent
+  return
+  failed:
+  status = code
+  stream = 0
+  segment = 0
+  previous = 0
+  return

@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+
+# A header callback can consume the completed lace window or discover that it
+# is the first data packet. The saved cursor has exactly one of those outcomes.
+resource OggLaceCheckpoint segment:word size:word
+places: word
+
+extern c codec_header job -> reply start size count ! reply = ff_vive_ogg_step_header
+extern c offset_state job -> previous current tracks = ff_vive_ogg_step_offset_state
+extern c other_position job track -> partial position = ff_vive_ogg_step_position
+extern c restore job seg size start = ff_vive_ogg_step_restore
+extern c advance job reply position count = ff_vive_ogg_step_advance
+
+# A zero-lace page with no bytes in flight does not begin a continuation.
+fn ogg_step_partial(size:word) -> incomplete:word
+  select.eq(incomplete, size, 0, 0, 1)
+  return
+
+# Use signed file positions. A stream may have started a packet before this
+# stream's first complete data packet, including when the earlier position is 0.
+private fn first_offset(edit job:word) -> result:word
+  let prior current tracks i best partial position a b:word
+  invoke offset_state(job, prior, current, tracks) ?
+  select.eq(best, prior, 0, current, prior)
+  i = 0
+  partial = 0
+  position = 0
+  loop:
+  guard i < tracks -> field, done
+  field:
+  drop(partial)
+  drop(position)
+  invoke other_position(job, i, partial, position) ?
+  guard partial == 0 -> next, compare
+  compare:
+  a = best ^ 0x8000000000000000
+  b = position ^ 0x8000000000000000
+  select.lt(best, b, a, position, best)
+  next:
+  i = i +% 1
+  goto loop
+  done:
+  result = best
+  return
+
+private fn reinstate(edit job:word, take checkpoint:OggLaceCheckpoint)
+  let seg size earliest:word
+  unpack(checkpoint, seg, size)
+  invoke first_offset(job, earliest) ?
+  invoke restore(job, seg, size, earliest) ?
+  return
+
+# A header refusal leaves the native callback's error and state intact.
+fn ogg_step_header(edit job:word, saved extent:word) -> status:word
+  let checkpoint:OggLaceCheckpoint, seg bytes_ reply start size count next n:word
+  seg = saved
+  bytes_ = extent
+  pack(checkpoint, seg, bytes_)
+  invoke codec_header(job, reply, start, size, count) else failed
+  guard reply == 0 -> data, header
+  data:
+  invoke reinstate(job, checkpoint) ?
+  status = 0
+  return
+  header:
+  unpack(checkpoint, seg, bytes_)
+  next = start +% size
+  next = next & 0xffffffff
+  n = count +% 1
+  invoke advance(job, reply, next, n) ?
+  status = 0
+  return
+  failed:
+  unpack(checkpoint, seg, bytes_)
+  status = reply
+  return
+
+# A codec can consume a packet without publishing it. Both paths advance the
+# source cursor. The end of the occupied buffer resets both indices together.
+fn ogg_step_data(reply start size occupied:word) -> deliver:word, next:word, buffered:word
+  let end_:word
+  select.eq(deliver, reply, 0, 1, 0)
+  end_ = start +% size
+  end_ = end_ & 0xffffffff
+  select.eq(next, end_, occupied, 0, end_)
+  select.eq(buffered, end_, occupied, 0, occupied)
+  return

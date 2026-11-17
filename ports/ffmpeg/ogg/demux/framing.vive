@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+
+fn ogg_capture_word(window:word) -> found:word
+  guard window == 0x5367674f -> capture, other
+  capture:
+  found = 1
+  return
+  other:
+  found = 0
+  return
+
+fn ogg_page_fields(fixed:bytes) -> version:word, flags:word, granule:word, serial:word, sequence:word
+  let v f gp sid seq:word
+  v = fixed[0]
+  f = fixed[1]
+  gp = fixed.u64le[2]
+  sid = fixed.u32le[10]
+  seq = fixed.u32le[14]
+  version = v
+  flags = f
+  granule = gp
+  serial = sid
+  sequence = seq
+  return
+
+# The registered reader reports a CRC error first, even on a new version.
+fn ogg_page_status(version stored computed:word) -> result:word
+  guard stored == computed -> version_check, crc
+  version_check:
+  guard version == 0 -> valid, unsupported
+  valid:
+  result = 0
+  return
+  crc:
+  result = 1
+  return
+  unsupported:
+  result = 2
+  return

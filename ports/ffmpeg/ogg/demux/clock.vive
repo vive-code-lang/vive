@@ -1,0 +1,192 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../codecs/tag.vive
+
+# Read and consume the last timestamp pair. A known page-end granule is
+# converted for the current packet (1) or stored for the next one (2).
+fn ogg_clock_take(lastPts lastDts granule pageEnd starts:word) -> route:word, pts:word, dts:word, clear:word, remaining:word
+  let action next:word
+  action = 0
+  next = granule
+  guard pageEnd == 0 -> finish, end
+  end:
+  guard granule == 0xffffffffffffffff -> finish, convert
+  convert:
+  select.eq(action, starts, 0, 2, 1)
+  next = 0xffffffffffffffff
+  finish:
+  route = action
+  pts = lastPts
+  dts = lastDts
+  clear = 0x8000000000000000
+  remaining = next
+  return
+
+# Codec granule converters return unsigned PTS. Preserve their DTS output,
+# while publishing the standard unknown PTS for any other negative result.
+fn ogg_clock_granule(converted:word) -> pts:word, invalid:word
+  guard converted <= 0x8000000000000000 -> valid, negative
+  negative:
+  pts = 0x8000000000000000
+  invalid = 1
+  return
+  valid:
+  pts = converted
+  invalid = 0
+  return
+
+# The codec values and AVPacket key mask belong to the FFmpeg ABI. Empty
+# packets retain the granule key flag regardless of the adjacent buffer byte.
+fn ogg_clock_key(packet:bytes, codec theora vp8 flags keyMask:word) -> corrected:word, changed:word
+  let size byte coded claimed bit result repair:word
+  result = flags
+  repair = 0
+  size = packet.len
+  guard size == 0 -> finish, format
+  format:
+  guard codec == theora -> theora_tag, test_vp8
+  test_vp8:
+  guard codec == vp8 -> vp8_tag, finish
+  theora_tag:
+  byte = packet[0]
+  bit = byte & 0x40
+  select.eq(coded, bit, 0, 1, 0)
+  goto compare
+  vp8_tag:
+  byte = packet[0]
+  invoke vp8_tag_key(byte, coded) ?
+  compare:
+  bit = flags & keyMask
+  select.eq(claimed, bit, 0, 0, 1)
+  guard claimed == coded -> finish, flip
+  flip:
+  result = flags ^ keyMask
+  repair = 1
+  finish:
+  corrected = result
+  changed = repair
+  return
+
+# Ignore an OGM video end page during the binary timestamp search.
+fn ogg_clock_seek_page(flags endMask beginMask ogmVideo:word) -> eligible:word
+  let bit:word
+  guard ogmVideo == 0 -> accept, end_flag
+  end_flag:
+  bit = flags & endMask
+  guard bit == 0 -> accept, begin_flag
+  begin_flag:
+  bit = flags & beginMask
+  select.eq(eligible, bit, 0, 0, 1)
+  return
+  accept:
+  eligible = 1
+  return
+
+# A key packet with no timestamp supplies its physical offset to a later
+# inter packet during key-only scans. An inter packet alone cannot anchor it.
+fn ogg_clock_seek_position(stamp offset priorKey key keyOnly:word) -> pts:word, position:word, lastKey:word
+  let nextPts nextOffset remember:word
+  nextPts = stamp
+  nextOffset = offset
+  remember = priorKey
+  guard key == 0 -> inter, keyframe
+  keyframe:
+  remember = offset
+  goto finish
+  inter:
+  guard keyOnly == 0 -> finish, have_key
+  have_key:
+  guard priorKey < 0x8000000000000000 -> previous, none
+  previous:
+  nextOffset = priorKey
+  goto finish
+  none:
+  nextPts = 0x8000000000000000
+  finish:
+  pts = nextPts
+  position = nextOffset
+  lastKey = remember
+  return
+
+# Search for end granules in the last maximum-size Ogg page of a sized input.
+fn ogg_length_window(size:word) -> scan:word, position:word
+  let end_:word
+  guard 0x7fffffffffffffff < size -> unsized, sized
+  sized:
+  scan = 1
+  guard size <= 65307 -> small, large
+  large:
+  end_ = size -% 65307
+  position = end_
+  return
+  small:
+  position = 0
+  return
+  unsized:
+  scan = 0
+  position = 0
+  return
+
+# A missing, zero or unidentified granule must not invoke a codec callback.
+fn ogg_length_page(granule identified:word) -> take:word
+  guard identified == 0 -> skip, present
+  present:
+  guard granule == 0 -> skip, nonzero
+  nonzero:
+  select.eq(take, granule, 0xffffffffffffffff, 0, 1)
+  return
+  skip:
+  take = 0
+  return
+
+# The tail scan may see several granules from the same pending stream. Only
+# its first unknown start increments the count. A later known start resolves it.
+fn ogg_length_end(stamp start mark pending:word) -> duration:word, next_mark:word, left:word
+  let value m count used:word
+  value = stamp
+  m = mark
+  count = pending
+  guard start == 0x8000000000000000 -> unknown, known
+  known:
+  guard stamp == 0x8000000000000000 -> resolve_known, subtract_known
+  subtract_known:
+  value = stamp -% start
+  resolve_known:
+  select.eq(used, mark, 0xffffffffffffffff, 1, 0)
+  count = count -% used
+  m = 1
+  goto done
+  unknown:
+  guard mark == 0 -> track, done
+  track:
+  m = 0xffffffffffffffff
+  count = count +% 1
+  done:
+  duration = value
+  next_mark = m
+  left = count
+  return
+
+# After native state restoration, subtract the first available PTS only when
+# the stream has a duration but no separately recorded start time.
+fn ogg_length_first(duration pts start mark pending:word) -> result:word, next_mark:word, left:word
+  let value m count:word
+  value = duration
+  m = mark
+  count = pending
+  guard duration == 0x8000000000000000 -> done, has_duration
+  has_duration:
+  guard mark == 0 -> unmarked, done
+  unmarked:
+  guard start == 0x8000000000000000 -> need_pts, resolve
+  need_pts:
+  guard pts == 0x8000000000000000 -> done, subtract
+  subtract:
+  value = duration -% pts
+  resolve:
+  m = 1
+  count = count -% 1
+  done:
+  result = value
+  next_mark = m
+  left = count
+  return
