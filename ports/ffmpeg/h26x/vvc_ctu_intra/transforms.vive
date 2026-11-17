@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c transform_info job -> w h tree pred mip split parts sbt first = ff_vive_vci_transform
+extern c low_frequency_info job -> enabled max_tb hs vs dc zero = ff_vive_vci_low
+extern c apply_low job y cb = ff_vive_vci_apply
+extern c unit_info tu -> next blocks = ff_vive_vci_tu
+extern c check_ts tu index -> coded ts = ff_vive_vci_ts
+extern c lfnst_bin job dual -> index = ff_vive_vci_lfnst
+extern c mts_info job -> lfnst zero dc inter intra skip = ff_vive_vci_mts_info
+extern c mts_bin job -> index = ff_vive_vci_mts
+
+fn vvc_ctu_lfnst job -> index
+  apply_low(job, 0, 0)?
+  enabled, limit, hs, vs, dc, zero = low_frequency_info(job)?
+  w, h, tree, mode, mip, split, parts, _, head = transform_info(job)?
+  if enabled == 0 || mode != 1 || max(w, h) > limit return 0
+  tu = head
+  while tu != 0
+    next, count = unit_info(tu)?
+    for i in 0..count
+      coded, ts = check_ts(tu, i)?
+      if coded != 0 && ts != 0 return 0
+    tu = next
+  lw = w
+  lh = h
+  if tree == 2
+    lw = w >> hs
+    lh = h >> vs
+  else if split == 1
+    lh = h / parts
+  else if split == 2
+    lw = w / parts
+  size = min(lw, lh)
+  if tree != 2 && mip != 0 && size < 16 return 0
+  if size < 4 || (split == 0 && dc != 0) || zero == 0 return 0
+  idx = lfnst_bin(job, tree != 0)?
+  if idx != 0
+    apply_low(job, tree != 2, tree == 2)?
+  return idx
+
+fn vvc_ctu_mts job -> index
+  w, h, tree, mode, _, split, _, sbt, _ = transform_info(job)?
+  lfnst, zero, dc, inter, intra, skip = mts_info(job)?
+  if tree == 2 || lfnst != 0 || skip != 0 || max(w, h) > 32 || split != 0 || sbt != 0 || zero == 0 || dc != 0 return 0
+  if (mode == 0 && inter != 0) || (mode == 1 && intra != 0) return mts_bin(job)?
+  return 0
