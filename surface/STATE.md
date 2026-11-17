@@ -2,32 +2,35 @@
 
 Continue autonomously on shared main; read [HANDOVER](../HANDOVER.md) and local guards.
 
-Private direct returned calls (#441, S-MODULE-019) are implemented at `bd7b613d8`.
-All five tools build there (exit 0), and 27 focused methods pass, including direct
-and mutual recursion refusals and the existing global depth-12 boundary.
-At `71188affb` / tools `bd7b613d8`, all 50 runtime commands pass: 64 Reference /
-128 native observations across eight cells, two entries, both modes and O0/O2.
-Both Result words, raw sentinels and canaries match; all 16 owned libraries were
-closed and retired (262,144 allocated bytes). Exact native finalizer/free/entry/OS
-counts are unobserved. Paired D259/C271 records this feature; immutable baseline/build/focused/runtime evidence is verified and catalogued.
+Public-nominal exact-formal returns (#442, S-MODULE-020) are implemented at
+`9d5c39fa4` with all five tools built there (exit0). First focused33 failed on
+four harness import-directory assertions and one root-local name lookup; test-only
+`6c49d1297` corrects those assumptions and passes33. Preserve both original logs.
 
-Checked private Source stages compose using the same mapped private nominal,
-one explicit take from the original formal, scalar extras/prefix and checked
-signature/modes/result. Existing callgraph acyclicity/depth and per-function
-ownership checks apply; there is no callee-leaf or per-hop rule. Public returns,
-provider factories, alias actuals, constructors and inferred outputs stay closed.
-The original S-MODULE-018 direct-call refusal packet remains historical; its
-additive admission is tested separately without rewriting those frozen bytes.
+Runtime/full checkpoint `e7be1a941` / tools `9d5c39fa4` passes629 expected statuses
+(615success/10trust refusals/4public S_ENTRY), main104 Reference/208 native plus a
+separate local6/12 subset. Complete actor outputs and guarded-host canaries match;
+20 executable ELFs retired (614400 allocated bytes). Full2856 passes at that same
+revision. [Verified evidence](../docs/research/results/public-envelope-returns-linux-20261117.json)
+No helper-entry timing or general native/OS/allocator/performance theorem follows.
+Gate1 traps precede finish; historical post-match row IDs are not location evidence.
 
-The #441 checkpoint and verified evidence are pushed at `b0816a8e7`; issue closed.
-Next #442 freezes public-nominal exact-formal returns through two imported writer
-clients, with private/public helpers and existing public/finalizer/native boundaries.
-Do not infer cross-module authority from a one-file public declaration. No #442
-implementation or target run exists yet. Jeff reserves D260/C272 for ambient FP;
-coordinate the following Surface edition after pulling that qualified checkpoint.
+The public nominal may be returned by a private or public helper. Exact mapped
+input/result, original formal, one take, scalar work/extras, public closure,
+resource-owner binding and declaring finalizers remain checked. Public-nominal
+direct Source-call returns, constructors and inferred outputs remain closed.
 
-Earlier #440 private formal returns are pushed at `94d4da864` with verified
-baseline/build/focused/runtime evidence. Optional-owner #439 retains its own
-112 Reference/224 native and separate 2,843-test full pass at `87b71c89c`.
-Do not call that a fresh full pass for #440/#441. Minimum 2x whole-agent costs,
-broader resources/concurrency and native/application parity remain open.
+Jeff's published ports and additive std/adler32 merge at `5a8add6f0` cleanly, with
+no core/Vive/runtime difference from the tools source. New AdlerCorecheck0 and
+postmerge33focused0 are separate from the full checkpoint. Preserve all peer commits.
+
+Paired D260/C272 and both HTML editions pass static checks. Publish the qualified
+#442 checkpoint, then integrate the prepared normal
+editor transaction:39statuses and four actual candidate snapshots, with frozen
+16publication values. Replay only the actual candidate phases; the old unflushed
+control actor is invalid here. Nested owning call actuals remain an unimplemented
+prospective mechanism in [the design](design/owning-call-arguments.md).
+
+Jeff/Ambient FP's edition order was updated publicly: qualified #442 uses
+D260/C272; FP follows D261/C273 if not already frozen. Fetch before landing and
+reconcile any newer peer edition. No active build/runtime/HEAD hold.

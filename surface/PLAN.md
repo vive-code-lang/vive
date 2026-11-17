@@ -86,9 +86,14 @@ passes 23 focused methods and 36 Reference / 72 native observations, preserving
 exact mapping, selected cleanup and the Source-only owner ABI. S-MODULE-019 now qualifies direct private returned-call composition: 27 focused
 methods and 64 Reference / 128 native observations, with existing acyclic/depth-12
 validation and no leaf-only rule. The [additive packet](tests/modules/private-envelope-call-returns/README.md)
-preserves the historical S018 refusal separately. Next inspect public exact formal
-returns through real imported libraries, preserving closed APIs, finalizer origins
-and native S_ENTRY rather than assuming a one-file public declaration proves reuse.
+preserves the historical S018 refusal separately. S-MODULE-020 now qualifies exact
+formal returns of public stored nominals from private/public helpers through a
+shared writer policy and two importing clients: corrected33 focused methods,
+main104 Reference/208 native plus local6/12, and full2856 at the recorded pins.
+The first failed harness run and later port-merge checks remain separate in
+[verified evidence](../docs/research/results/public-envelope-returns-linux-20261117.json).
+Next complete the frozen normal-editor transaction and actual saved-phase replay,
+preserving public closure, declaring finalizers, native S_ENTRY and actor outcomes.
 
 A prospective next candidate, after #442 and its normal-editor integration, is
 [owning results as ordinary call arguments](design/owning-call-arguments.md).

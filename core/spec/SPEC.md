@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.259 / contract 271.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `71188affb74724e1adf06cf2445fa10b6fa7849f`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.260 / contract 272.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `f3c0b31ec48d5437bccb89efe6f5c0555266efa7`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -368,6 +368,20 @@ across eight cells and repeated contexts. All 50 commands exit0; finalizer count
 and helper entry remain unobserved. S-MODULE-018's original returned-call refusals
 remain historical, not fresh composition evidence or a native theorem.
 [Surface returned-call rule](../../surface/spec/SPEC.md#s-module-019).
+
+Surface S-MODULE-020 separately returns an exact public stored nominal from its
+original take formal in a private or public authored helper. Public closure,
+canonical origin, provider mapping, one take and scalar-prefix/extra conditions
+remain frontend obligations. Private visibility stays private; public-nominal
+returned Source calls and provider rebinding are not admitted. Core retains the
+same moves, consumed input masks, success-only stored output and selected cleanup;
+no instruction, representation, ABI, grant or proof changes.
+At `e7be1a941` / tools `9d5c39fa4`, finite main observations pass 104 Reference /
+208 native, with a separate private-client-helper subset 6 / 12. The writer actor
+observes finite file/event/terminal counts and supplemented host canaries; this is
+not independent helper-entry/allocator evidence or a general native theorem.
+Corrected focused33, full2856 and postmerge focused33 retain separate provenance.
+[Surface public-nominal rule](../../surface/spec/SPEC.md#s-module-020).
 
 In a mixed package, `implements NAME in FORMALS` inherits the shared declaration’s types and exit frame. Core admits the instructions, checks promised word ranges and preserves checked loan origins and provider grants. Each caller uses the same logical procedure and stable worker symbol for either implementation language. A source or compiled import must supply the mandatory call contract. Optional optimization summaries grant no type, effect or worker authority. [Mixed package guide](../design/packages.md#mix-surface-and-core-procedures)
 

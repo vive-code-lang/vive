@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.259 / contract 271<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/71188affb74724e1adf06cf2445fa10b6fa7849f">71188af</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.260 / contract 272<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/f3c0b31ec48d5437bccb89efe6f5c0555266efa7">f3c0b31</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -4095,8 +4095,9 @@ active input cleanup and publishes no envelope. After successful return the
 caller owns the returned envelope and its later trap/settlement obligations;
 the old caller input and helper duty MUST NOT be finalized a second time.
 Empty/scalar-only arms remain linear envelopes but introduce no resource duty.</p>
-<p>Public helper/result promotion, inferred outputs, returned aliases, constructors,
-additional owners and nested/pending payloads are not granted. Direct returned
+<p>S-MODULE-018 retains private helpers/private nominals; S-MODULE-020 separately
+admits exact formal returns of public nominals. Inferred outputs, returned aliases,
+constructors, additional owners and nested/pending payloads are not granted. Direct returned
 private Source calls require the separate S-MODULE-019 extension. S-MODULE-014 public-provider returns and S-MODULE-016 public consumers
 retain their separate conditions. Provider/finalizer authority and native owning
 entry refusal remain unchanged; there is no new representation or ABI.</p>
@@ -4147,6 +4148,50 @@ admission suite passes. The finite gate at <code>71188affb</code> / tools <code>
 exit0. Eight contexts repeat through two entries, treatments and call modes, not
 192 independent histories. Exact native finalizer counts and helper entry remain
 unobserved. No native theorem, whole-agent cost or performance claim follows.</p>
+<p><a id="s-module-020"></a>
+<strong>S-MODULE-020 - Exact formal returns of public stored nominals.</strong> An authored
+Source helper MAY return its original taken envelope when its explicit input and
+result are the same public named owning sum with an existing checked provider
+storage mapping. The helper MAY be private or public: function visibility controls
+call availability and API publication, not custody authority. There MUST be one
+explicit named <code>take</code> input, explicit scalar value extras and only scalar
+bind/assign work before the final <code>return formal;</code>. Existing arm-shape, linearity,
+exact Source type and formal-origin checks remain mandatory.</p>
+<pre><code class="language-vive">pub relay(take report:w.WriteState,gate:Guard)-&gt;w.WriteState {
+  checked:Tiny := Tiny(gate);
+  return report;
+}
+</code></pre>
+<p>A scalar client MAY import this public policy, store its returned envelope and
+later match or transfer it under the existing settlement rules. An importing
+client MAY instead keep its own formal-return helper private. Such a helper does
+not become importable. Published helper signatures MUST satisfy public closure;
+selected APIs expose exact qualified sum/resource/domain schemas, <code>take</code> access
+and <code>surface_only</code>. Private finalizers retain their defining-module origins and
+remain unavailable to imported Source calls. Public owning entries still refuse
+<code>S_ENTRY</code>; private entries may encounter visibility refusal first.</p>
+<p>Declaration spelling only selects the pre-elaboration formal-return case; the
+resolved exact nominal, provider map, original binding origin, modes and ordinary
+ownership checks remain authority. Success transfers the complete envelope once;
+a trap uses only the current selected cleanup and publishes no envelope. Empty
+arms introduce no resource duty but do not make the carrier copyable.</p>
+<p>S-MODULE-018/019 private-nominal profiles remain separate. Public helpers returning
+private nominals, public-nominal direct returned Source calls, returned aliases,
+constructors, output inference, extra owners and nested/pending payloads remain
+excluded. Existing direct public PROVIDER returns retain S-MODULE-014's distinct
+authority. No provider rebinding, finalizer replacement, native owning ABI,
+representation or new automatic settlement is granted.</p>
+<p>The <a href="../../docs/research/results/public-envelope-returns-linux-20261117.json">qualification</a>
+retains the frozen packet, first failed harness run and corrected 33-method pass
+separately. At <code>e7be1a941</code> / tools <code>9d5c39fa4</code>, the main two-client gate passes
+104 Reference / 208 native observations; the separate private-client-helper subset
+passes 6 Reference / 12 native observations. All 629 statuses are expected
+(615 zero, ten trust refusals1, four public <code>S_ENTRY</code> refusals2). These repeat
+retained contexts, not new independent histories. The writer actor observes finite
+file/event/terminal counts; supplemented host canaries are checked. Independent
+helper-entry timing, allocator counts and general native correctness remain
+unproved. Full 2,856 methods pass at that qualification pin; the later ports-only
+merge has a separate 33-method pass. No whole-agent cost or performance gain follows.</p>
 <p><a id="s-module-006"></a>
 <strong>S-MODULE-006 - Bounded read-only byte libraries.</strong> The normal Bytes/count
 profile admits a two-module client-to-library graph through one supplied checked
@@ -6094,5 +6139,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 71188affb74724e1adf06cf2445fa10b6fa7849f -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: f3c0b31ec48d5437bccb89efe6f5c0555266efa7 -->
 </body></html>
