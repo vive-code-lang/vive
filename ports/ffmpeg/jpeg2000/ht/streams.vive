@@ -1,0 +1,143 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later AND BSD-3-Clause
+# See NOTICE for FFmpeg and OpenHTJ2K attribution.
+places: word
+arithmetic wrapping
+
+# Each cursor holds a byte offset, a count of buffered bits, the previous byte,
+# one partially consumed byte and a 64-bit reservoir. Cursor storage is private
+# to this block; its layout is independent of the host's integer byte order.
+fn ht_backward src:bytes edit cursors:mutbytes base stream
+  pos = Word(cursors.u64le[stream])
+  left = Word(cursors[stream+8])
+  last = Word(src[base+pos+1])
+  if left >= 32 return
+  count = 0
+  if pos != 0xffffffffffffffff
+    count = min(4, pos+1)
+  r = 0
+  for i in 0..count
+    r = (r << 8) | Word(src[base+pos+1-count+i])
+  r = (r << 8) | last
+  if count == 4
+    cursors.u64le[stream] = pos-4
+  else
+    cursors.u64le[stream] = 0
+
+  fresh = 32
+  for i in 0..4
+    shift = (3-i)*8
+    if ((r >> shift) & 0x7fff) > 0x7f8f
+      low = (1 << (shift+15))-1
+      high = (1 << (shift+16))-1
+      r = (r & low) | ((r & (0xffffffffff ^ high)) >> 1)
+      fresh -= 1
+  bits = Word(cursors.u64le[stream+16])
+  cursors.u64le[stream+16] = bits | ((r >> 8) << left)
+  cursors[stream+8] = left+fresh
+
+fn ht_forward src:bytes edit cursors:mutbytes length stream
+  left = Word(cursors[stream+8])
+  pos = Word(cursors.u64le[stream])
+  last = Word(cursors[stream+9])
+  bits = Word(cursors.u64le[stream+16])
+  while left < 32
+    amount = 8
+    if last == 255
+      amount = 7
+    b = 255
+    if pos < length
+      b = Word(src[pos])
+      last = b
+      pos += 1
+    bits |= b << left
+    left += amount
+  cursors.u64le[stream] = pos
+  cursors.u64le[stream+16] = bits
+  cursors[stream+8] = left
+  cursors[stream+9] = last
+
+fn ht_consume edit cursors:mutbytes stream count -> value
+  bits = Word(cursors.u64le[stream+16])
+  left = Word(cursors[stream+8])
+  cursors.u64le[stream+16] = bits >> count
+  cursors[stream+8] = (left-count) & 255
+  return bits & ((1 << count)-1)
+
+fn ht_reverse_bits src:bytes edit cursors:mutbytes base stream count -> value
+  if Word(cursors[stream+8]) < count
+    ht_backward(src, edit cursors, base, stream)?
+  return ht_consume(edit cursors, stream, count)?
+
+# The MEL reader consumes the high bits of each byte and pads exhausted input
+# with ones. Significance propagation consumes low bits and pads with zeros.
+fn ht_serial src:bytes edit cursors:mutbytes base length stream msb -> bit
+  left = Word(cursors[stream+8])
+  byte = Word(cursors[stream+10])
+  if left == 0
+    left = 8
+    if Word(cursors[stream+9]) == 255
+      left = 7
+    pos = Word(cursors.u64le[stream])
+    byte = msb * 255
+    if pos < length
+      byte = Word(src[base+pos])
+      cursors.u64le[stream] = pos+1
+    cursors[stream+9] = byte
+  left -= 1
+  cursors[stream+8] = left
+  if msb
+    cursors[stream+10] = byte
+    return (byte >> left) & 1
+  cursors[stream+10] = byte >> 1
+  return byte & 1
+
+fn ht_mel src:bytes edit cursors:mutbytes length -> symbol
+  k = Word(cursors[35])
+  run = Word(cursors[36])
+  one = Word(cursors[37])
+  if run == 0 && one == 0
+    exponent = k / 3
+    if k >= 11
+      exponent = k-7
+    b = ht_serial(src, edit cursors, 0, length, 24, 1)?
+    if b
+      run = 1 << exponent
+      cursors[35] = min(12,k+1)
+    else
+      for i in 0..exponent
+        b = ht_serial(src, edit cursors, 0, length, 24, 1)?
+        run = run*2+b
+      cursors[35] = max(1,k)-1
+      cursors[37] = 1
+  if run
+    cursors[36] = run-1
+    return 0
+  cursors[37] = 0
+  return 1
+
+fn ht_prefix src:bytes edit cursors:mutbytes base -> value
+  if Word(cursors[8]) < 3
+    ht_backward(src, edit cursors, base, 0)?
+  bits = Word(cursors.u64le[16]) & 7
+  prefix = 1
+  if (bits & 1) == 0
+    prefix = 2
+    if (bits & 3) == 0
+      prefix = 3
+      if bits == 0
+        prefix = 5
+  discard = ht_consume(edit cursors, 0, min(3,prefix))?
+  return prefix
+
+fn ht_suffix src:bytes edit cursors:mutbytes base prefix -> value
+  if prefix < 3 return 0
+  if Word(cursors[8]) < 5
+    ht_backward(src, edit cursors, base, 0)?
+  count = 5
+  if prefix == 3
+    count = 1
+  return ht_consume(edit cursors, 0, count)?
+
+fn ht_extension src:bytes edit cursors:mutbytes base suffix -> value
+  if suffix < 28 return 0
+  return ht_reverse_bits(src, edit cursors, base, 0, 4)?

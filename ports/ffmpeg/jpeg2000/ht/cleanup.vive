@@ -1,0 +1,138 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later AND BSD-3-Clause
+# Rec. ITU-T T.814 cleanup pass. See NOTICE for upstream attribution.
+import streams.vive
+places: word
+arithmetic wrapping
+
+private fn context quads:bytes q x y columns -> value
+  if y == 0
+    if x == 0 return 0
+    west = Word(quads[(q-1)*5])
+    return ((west & 3) != 0) | ((west >> 1) & 6)
+  above = (q-columns)*5
+  n = Word(quads[above])
+  a, b, c = (n >> 1) & 1, 0, (n >> 3) & 1
+  if x
+    a |= Word(quads[above-5]) >> 3
+    b = (Word(quads[(q-1)*5]) & 12) != 0
+  if x+1 < columns
+    c |= (Word(quads[above+5]) >> 1) & 1
+  return a | (b << 1) | (c << 2)
+
+private fn significance src table:bytes edit cursors quads:mutbytes prefix length q x y columns big -> entry
+  ctx = context(quads, q, x, y, columns)?
+  if ctx == 0
+    symbol = ht_mel(src, edit cursors, length)?
+    if symbol == 0 return 0
+  ht_backward(src, edit cursors, prefix, 0)?
+  at = (Word(cursors.u64le[16]) & 127) + (ctx << 7)
+  code = Word(table.u16(big)[at*2])
+  ignore = ht_consume(edit cursors, 0, (code >> 1) & 7)?
+  quads[5*q] = (code >> 4) & 15
+  return code
+
+private fn residuals src:bytes edit cursors:mutbytes base length row first second -> u0 u1
+  p0, p1, s0, s1, e0, e1, bias, short = 0, 0, 0, 0, 0, 0, 0, 0
+  if first && second && row == 0
+    mode = ht_mel(src, edit cursors, length)?
+    if mode
+      bias = 2
+    else
+      short = 1
+  if first
+    p0 = ht_prefix(src, edit cursors, base)?
+  if second
+    if short && p0 > 2
+      b = ht_reverse_bits(src, edit cursors, base, 0, 1)?
+      p1 = b+1
+    else
+      p1 = ht_prefix(src, edit cursors, base)?
+  if first
+    s0 = ht_suffix(src, edit cursors, base, p0)?
+  if second
+    s1 = ht_suffix(src, edit cursors, base, p1)?
+  if first
+    e0 = ht_extension(src, edit cursors, base, s0)?
+  if second
+    e1 = ht_extension(src, edit cursors, base, s1)?
+  return p0+s0+4*e0+bias, p1+s1+4*e1+bias
+
+private fn exponent_base quads:bytes q x y columns -> value
+  pattern = Word(quads[5*q])
+  if y == 0 || (pattern & (pattern-1)) == 0 return 1
+  above = (q-columns)*5
+  largest = max(Word(quads[above+2]), Word(quads[above+4]))
+  if x
+    largest = max(largest, Word(quads[above-1]))
+  if x+1 < columns
+    largest = max(largest, Word(quads[above+7]))
+  return max(2,largest)-1
+
+private fn recover src:bytes edit cursors quads samples states:mutbytes q x y width height prefix plane code upper
+  stride = width+4
+  pattern = (code >> 4) & 15
+  for i in 0..4
+    sig = (pattern >> i) & 1
+    count = sig * upper - ((code >> (8+i)) & 1)
+    magnitude = 0
+    if count
+      if Word(cursors[56]) <= count
+        ht_forward(src, edit cursors, prefix, 48)?
+      raw = ht_consume(edit cursors, 48, count)?
+      raw |= ((code >> (12+i)) & 1) << count
+      operand = (raw | 1) & 0xffffffff
+      clz zeros operand
+      quads[5*q+1+i] = 64-zeros
+      # The source treats the recovered value as int32_t before right shift.
+      sar half raw 1 32
+      magnitude = (((half+1) << plane) | (1 << (plane-1)) | ((raw & 1) << 31)) & 0xffffffff
+    row = 2*y+(i & 1)
+    col = 2*x+(i >> 1)
+    keep = 1
+    if i == 1
+      keep = row < height
+    else if i == 2
+      keep = col < width
+    else if i == 3
+      keep = row < height || col < width
+    samples.u32le[4*(row*stride+col)] = magnitude*keep
+    states[(row+1)*stride+col+1] = sig*keep
+
+fn j2k_ht_cleanup src first_table other_table:bytes edit cursors quads samples states:mutbytes width height prefix length plane maxbits big -> valid
+  if maxbits >= 32 return 0
+  columns, rows = (width+1) >> 1, (height+1) >> 1
+  cursors.u64le[0] = length-2-prefix
+  cursors.u64le[24] = prefix
+  ht_forward(src, edit cursors, prefix, 48)?
+  ht_backward(src, edit cursors, prefix, 0)?
+  ignore = ht_consume(edit cursors, 0, 4)?
+  for y in 0..rows
+    x = 0
+    while x < columns
+      q = columns*y+x
+      a, b = 0, 0
+      if y == 0
+        a = significance(src, first_table, edit cursors, edit quads, prefix, length, q, x, y, columns, big)?
+      else
+        a = significance(src, other_table, edit cursors, edit quads, prefix, length, q, x, y, columns, big)?
+      pair = x+1 < columns
+      if pair
+        if y == 0
+          b = significance(src, first_table, edit cursors, edit quads, prefix, length, q+1, x+1, y, columns, big)?
+        else
+          b = significance(src, other_table, edit cursors, edit quads, prefix, length, q+1, x+1, y, columns, big)?
+        ht_backward(src, edit cursors, prefix, 0)?
+      u0, u1 = residuals(src, edit cursors, prefix, length, y, a & 1, b & 1)?
+      base0 = exponent_base(quads, q, x, y, columns)?
+      upper0 = base0+u0
+      if upper0 > maxbits return 0
+      upper1 = 0
+      if pair
+        base1 = exponent_base(quads, q+1, x+1, y, columns)?
+        upper1 = base1+u1
+        if upper1 > maxbits return 0
+      recover(src, edit cursors, edit quads, edit samples, edit states, q, x, y, width, height, prefix, plane, a, upper0)?
+      if pair
+        recover(src, edit cursors, edit quads, edit samples, edit states, q+1, x+1, y, width, height, prefix, plane, b, upper1)?
+      x += 1+pair
+  return 1
