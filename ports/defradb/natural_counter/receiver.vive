@@ -123,8 +123,8 @@ fn pn_receive(old field_cid field root_cid root:bytes, edit scratch output:mutby
     guard count < 2 else full
     invoke byte_copy(old, scratch[1233,357], copied) ?
     drop(copied)
-    invoke pn_add_tip(old[213,72], count, field_cid, scratch[1025,208], scratch[1446,72]) ?
-    invoke pn_add_tip(old[285,72], count, root_cid, scratch[1025,208], scratch[1518,72]) ?
+    static for (offset, source, width) in [(213, field_cid, 1446), (285, root_cid, 1518)]
+      invoke pn_add_tip(old[offset,72], count, source, scratch[1025,208], scratch[width,72]) ?
     total = old.u64be[0]
     total +%= delta
     scratch.u64be[1233] = total

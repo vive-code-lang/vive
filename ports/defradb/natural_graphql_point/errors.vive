@@ -197,14 +197,11 @@ fn point_unknown(field parent names:bytes, edit work out) -> written
   let after
   count = point_suggestions(field, names, edit work)?
   pos = point_literal(0, work, 192)?
-  after = point_name(field, 1, edit work, pos)?
-  drop(pos)
-  pos = point_literal(1, work, after)?
-  drop(after)
-  after = point_name(parent, 1, edit work, pos)?
-  drop(pos)
-  pos = point_literal(2, work, after)?
-  drop(after)
+  static for (source, offset) in [(field, 1), (parent, 2)]
+    after = point_name(source, 1, edit work, pos)?
+    drop(pos)
+    pos = point_literal(offset, work, after)?
+    drop(after)
   if count != 0
     after = point_literal(3, work, pos)?
     pos = after

@@ -14,10 +14,8 @@ fn ordering_host(val order:Order, val index:Index) -> result ! result
   len(m, fields)
   i = 0
   pathlen = 0
-  bool-set(polarity, false)
-  bool-set(delta, false)
-  bool-set(a, false)
-  bool-set(b, false)
+  static for source in [polarity, delta, a, b]
+    bool-set(source, false)
   if n == 0
     return
   guard n <= m -> loop, too_long

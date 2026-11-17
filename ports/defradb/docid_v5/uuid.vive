@@ -9,11 +9,8 @@ fn docid_v5(edit namespace name:bytes, edit state digest:mutbytes)
   invoke sha1_update(state, namespace) ?
   invoke sha1_update(state, name) ?
   invoke sha1_final(state, digest) ?
-  value = digest[6]
-  value &= 15
-  value |= 80
-  digest[6] = value
-  value = digest[8]
-  value &= 63
-  value |= 128
-  digest[8] = value
+  static for (offset, width, bits) in [(6, 15, 80), (8, 63, 128)]
+    value = digest[offset]
+    value &= width
+    value |= bits
+    digest[offset] = value

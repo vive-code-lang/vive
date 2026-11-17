@@ -80,12 +80,10 @@ fn natural_collection_list_append(singleton:bytes, edit out, used) -> written
   byte = singleton[0]
   guard byte == 91
   byte = singleton[1]
-  guard byte == 123
-  pos = n -% 2
-  byte = singleton[pos]
-  guard byte == 93
-  pos = n -% 1
-  byte = singleton[pos]
+  static for (offset, width) in [(123, 2), (93, 1)]
+    guard byte == offset
+    pos = n -% width
+    byte = singleton[pos]
   guard byte == 10
   if used == 3
     guard n <= cap

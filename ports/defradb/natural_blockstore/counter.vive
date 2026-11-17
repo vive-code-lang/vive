@@ -80,14 +80,9 @@ private fn expand_pn(seed latest:bytes, edit out:mutbytes)
   n = seed.u16be[370]
   select.eq(base, n, 0, 0, 1)
   out[10] = base
-  drop(copied)
-  invoke byte_copy(seed[6,90], out[11,90], copied) ?
-  drop(copied)
-  invoke byte_copy(seed[1050,36], out[101,36], copied) ?
-  drop(copied)
-  invoke byte_copy(seed[334,36], out[137,36], copied) ?
-  drop(copied)
-  invoke byte_copy(seed[258,40], out[173,40], copied) ?
+  static for (offset, width, bits) in [(6, 90, 11), (1050, 36, 101), (334, 36, 137), (258, 40, 173)]
+    drop(copied)
+    invoke byte_copy(seed[offset,width], out[bits,width], copied) ?
   drop(copied)
   invoke byte_copy(latest[105,144], out[213,144], copied) ?
 

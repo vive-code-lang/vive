@@ -52,9 +52,8 @@ private fn canonical_event(op, id old image:bytes, edit transfer hash:mutbytes) 
   if kind != 18
     h, at, width = generation_at(old, 2)?
     invoke document_block_cid(old[at,width], hash, transfer[40,36]) ?
-  invoke canonical_block(kind, 0, .., transfer[76,36], transfer[184,320], hash, a) ?
-  invoke canonical_block(kind, 1, .., transfer[112,36], transfer[504,320], hash, b) ?
-  invoke canonical_block(kind, 2, .., transfer[148,36], transfer[824,384], hash, root) ?
+  static for (offset, width, bits, value, source) in [(0, 76, 184, 320, a), (1, 112, 504, 320, b), (2, 148, 824, 384, root)]
+    invoke canonical_block(kind, offset, .., transfer[width,36], transfer[bits,value], hash, source) ?
   reason, ticket = canonical_decision(op, a, b, root)?
 
 # Keep the resident collection until the authoritative record is accepted. The
