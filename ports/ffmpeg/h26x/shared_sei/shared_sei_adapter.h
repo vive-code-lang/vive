@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include "vive_shared_sei.h"
+#include "h26x_bit_context.h"
 
 typedef struct FFViveSEIMessage {
     H2645SEI *sei;
     enum AVCodecID codec;
-    GetBitContext *bits;
     GetByteContext *bytes;
     void *logctx;
 } FFViveSEIMessage;
@@ -15,30 +15,6 @@ static FFViveSEIMessage *csei_message(uint64_t job)
 }
 
 #include "userdata_adapter.h"
-
-bool ff_vive_csei_bits(uint64_t job, uint64_t width, uint64_t *value)
-{
-    *value = get_bits_long(csei_message(job)->bits, width);
-    return true;
-}
-
-bool ff_vive_csei_skip(uint64_t job, uint64_t width)
-{
-    skip_bits(csei_message(job)->bits, width);
-    return true;
-}
-
-bool ff_vive_csei_ue(uint64_t job, uint64_t *value)
-{
-    *value = get_ue_golomb_long(csei_message(job)->bits);
-    return true;
-}
-
-bool ff_vive_csei_se(uint64_t job, uint64_t *value)
-{
-    *value = (int64_t)get_se_golomb_long(csei_message(job)->bits);
-    return true;
-}
 
 bool ff_vive_csei_advance(uint64_t job, uint64_t count)
 {
@@ -219,11 +195,15 @@ bool ff_vive_csei_grain_present(uint64_t job)
 int ff_h2645_sei_message_decode(H2645SEI *sei, enum SEIType type, enum AVCodecID codec,
                                 GetBitContext *bits, GetByteContext *bytes, void *logctx)
 {
-    FFViveSEIMessage m = { sei, codec, bits, bytes, logctx };
-    uint64_t status;
+    FFViveSEIMessage m = { sei, codec, bytes, logctx };
+    FFViveH26xBits r = bits ? ff_vive_h26x_bits(bits) : (FFViveH26xBits){0};
+    uint64_t status, next;
     if (!vive_h2645_sei_dispatch(bytes ? bytes->buffer : NULL, bytes ? bytestream2_get_bytes_left(bytes) : 0,
-                                 (uintptr_t)&m, type, IS_H264(codec), IS_HEVC(codec), &status))
+                                 r.data, r.bytes, (uintptr_t)&m, type, IS_H264(codec), IS_HEVC(codec),
+                                 r.pos, r.limit, (int64_t)AVERROR_INVALIDDATA, &status, &next))
         return AVERROR_INVALIDDATA;
+    if (bits && next != r.pos)
+        ff_vive_h26x_at(bits, next);
     return (int)status;
 }
 
