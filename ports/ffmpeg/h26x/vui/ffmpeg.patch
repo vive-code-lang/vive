@@ -33,3 +33,20 @@
          vui->chroma_location = AVCHROMA_LOC_LEFT;
  }
 +#endif
+--- a/libavcodec/h2645data.c
++++ b/libavcodec/h2645data.c
+@@ -17,5 +17,10 @@
+  */
+ 
++#include "config.h"
+ #include "h2645data.h"
++
++#if CONFIG_LIBVIVE_VUI
++#include <h26x_pixel_aspect_data.h>
++#else
+ 
+ const AVRational ff_h2645_pixel_aspect[] = {
+@@ -38,2 +43,3 @@
+     {   2,  1 },
+ };
++#endif
