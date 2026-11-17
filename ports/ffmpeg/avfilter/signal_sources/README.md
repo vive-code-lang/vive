@@ -10,7 +10,7 @@ the negotiated format's silence, including unsigned 8-bit silence.
 [sine.vive](sine.vive) builds the integer sine table by bisecting chords and
 normalizing them with Newton iteration. It preserves FFmpeg's fractional
 phase carry and beep duty cycle across any frame boundaries. FFmpeg evaluates
-the user's frame-size expression. The phase initializer uses libm's `fmod`.
+the user's frame-size expression. The phase initializer calls the target's `fmod` through a typed Core expression.
 
 [noise.vive](noise.vive) expands an explicit seed with the Vive standard
 library's MD5, advances the lagged Fibonacci ring, and implements the white,
