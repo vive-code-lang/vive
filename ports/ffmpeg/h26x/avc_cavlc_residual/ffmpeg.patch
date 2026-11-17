@@ -1,0 +1,48 @@
+--- a/configure
++++ b/configure
+@@ -257,4 +257,5 @@
+   --enable-libopencore-amrwb enable AMR-WB decoding via libopencore-amrwb [no]
+   --enable-libopencv       enable video filtering via libopencv [no]
++  --enable-libvive-avc-cavlc-residual use Surface H.264 CAVLC residual scheduling [no]
+   --enable-libopenh264     enable H.264 encoding via OpenH264 [no]
+   --enable-libopenjpeg     enable JPEG 2000 encoding via OpenJPEG [no]
+@@ -2067,4 +2068,5 @@
+     libopencv
+     libopencolorio
++    libvive_avc_cavlc_residual
+     libopenh264
+     libopenjpeg
+@@ -7341,4 +7343,6 @@
+                                require libopencv opencv2/core/core_c.h cvCreateImageHeader -lopencv_core -lopencv_imgproc; }
+ enabled libopencolorio    && require_pkg_config_cxx libopencolorio "OpenColorIO" OpenColorIO/OpenColorIO.h OCIO_NAMESPACE::Config
++enabled libvive_avc_cavlc_residual && { require libvive_avc_cavlc_residual vive_cavlc_residual.h "" -lvive_avc_cavlc_residual;
++    avcodec_extralibs="$avcodec_extralibs libvive_avc_cavlc_residual_extralibs"; }
+ enabled libopenh264       && require_pkg_config libopenh264 "openh264 >= 1.3.0" wels/codec_api.h WelsGetCodecVersion
+ enabled libopenjpeg       && { check_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version ||
+--- a/libavcodec/h264_cavlc.c
++++ b/libavcodec/h264_cavlc.c
+@@ -33,4 +33,7 @@
+ #include "h264data.h"
+ #include "golomb.h"
++#if CONFIG_LIBVIVE_AVC_CAVLC_RESIDUAL
++static int ff_vive_cavlc_residual(const H264Context *, H264SliceContext *, unsigned, unsigned, int);
++#endif
+ #include "mpegutils.h"
+ #include "libavutil/avassert.h"
+@@ -1030,4 +1033,7 @@
+         write_back_motion(h, sl, mb_type);
+ 
++#if CONFIG_LIBVIVE_AVC_CAVLC_RESIDUAL
++    return ff_vive_cavlc_residual(h, sl, mb_type, cbp, dct8x8_allowed);
++#else
+     if(!IS_INTRA16x16(mb_type)){
+         cbp= get_ue_golomb(&sl->gb);
+@@ -1148,3 +1154,8 @@
+ 
+     return 0;
++#endif
+ }
++
++#if CONFIG_LIBVIVE_AVC_CAVLC_RESIDUAL
++#include <avc_cavlc_residual_adapter.h>
++#endif
