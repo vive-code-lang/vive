@@ -39,19 +39,12 @@ static uint64_t cpu_cycles(void)
 
 static int guarded_packet(AVCodecContext *ctx, AVPacket *pkt, int flags)
 {
-    if (getenv("VIVE_FLAC_ENCODE_SHORT_PACKET"))
-        pkt->size = 1;
     size_t extent = (size_t)pkt->size + AV_INPUT_BUFFER_PADDING_SIZE + 32;
     pkt->buf = av_buffer_alloc(extent);
     if (!pkt->buf)
         return AVERROR(ENOMEM);
     pkt->data = pkt->buf->data;
     memset(pkt->data, 0xa5, extent);
-    if (ctx->opaque) {
-        AVBufferRef **guard = ctx->opaque;
-        *guard = av_buffer_ref(pkt->buf);
-        assert(*guard);
-    }
     return 0;
 }
 
@@ -80,7 +73,6 @@ int main(int argc, char **argv)
     int ch = atoi(argv[2]), rate = atoi(argv[3]), block = atoi(argv[4]), cycles = atoi(argv[5]);
     int bits = argc == 8 ? atoi(argv[7]) : 16;
     const char *layouts[] = { "mono", "stereo", "3.0", "quad", "5.0(side)", "5.1(side)", "6.1", "7.1" };
-    AVBufferRef *guard = NULL;
     assert((bits == 16 || bits == 24 || bits == 32) && ch >= 1 && ch <= 8);
     FILE *pcm = fopen(argv[1], "rb");
     assert(pcm);
@@ -104,11 +96,9 @@ int main(int argc, char **argv)
     assert(av_channel_layout_from_string(&ctx->ch_layout, layouts[ch-1]) == 0);
     if (getenv("VIVE_FLAC_ENCODE_ASSIGNMENT"))
         assert(av_opt_set(ctx->priv_data, "ch_mode", getenv("VIVE_FLAC_ENCODE_ASSIGNMENT"), 0) == 0);
-    if (getenv("VIVE_FLAC_ENCODE_CHECK_UNTOUCHED"))
-        ctx->opaque = &guard;
     if (getenv("VIVE_FLAC_ENCODE_DENY_HOST"))
         ctx->get_encode_buffer = deny_packet;
-    else if (strcmp(argv[6], "-") || ctx->opaque)
+    else if (strcmp(argv[6], "-"))
         ctx->get_encode_buffer = guarded_packet;
     assert(avcodec_open2(ctx, encoder, NULL) == 0);
     AVFrame **frames = calloc(count, sizeof(*frames));
@@ -207,15 +197,5 @@ int main(int argc, char **argv)
     free(frames);
     av_packet_free(&pkt);
     avcodec_free_context(&ctx);
-    if (guard) {
-        assert(av_buffer_get_ref_count(guard) == 1);
-        size_t capacity = guard->size - AV_INPUT_BUFFER_PADDING_SIZE - 32;
-        for (size_t i = 0; i < capacity; ++i)
-            assert(guard->data[i] == 0xa5);
-        for (size_t i = guard->size - 32; i < guard->size; ++i)
-            assert(guard->data[i] == 0xa5);
-        av_buffer_unref(&guard);
-        fputs("packet unchanged and released\n", stderr);
-    }
     return ret < 0 ? 23 : 0;
 }

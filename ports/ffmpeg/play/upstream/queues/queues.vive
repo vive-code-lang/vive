@@ -1,0 +1,326 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c, Copyright (c) 2003 Fabrice Bellard.
+places: word
+arithmetic wrapping
+
+extern c lock_mutex mutex = ffplay_q_lock
+extern c unlock_mutex mutex = ffplay_q_unlock
+extern c signal_condition cond = ffplay_q_signal
+extern c wait_condition cond mutex = ffplay_q_wait
+extern c destroy_mutex mutex = ffplay_q_destroy_mutex
+extern c destroy_condition cond = ffplay_q_destroy_cond
+
+extern c packet_blank queue = ffplay_pq_blank
+extern c fifo_new queue = ffplay_pq_allocate_fifo
+extern c fifo_free queue = ffplay_pq_free_fifo
+extern c fifo_present queue -> yes = ffplay_pq_fifo_present
+extern c packet_mutex queue = ffplay_pq_new_mutex
+extern c packet_cond queue = ffplay_pq_new_cond
+extern c packet_sync queue -> mutex cond = ffplay_pq_sync
+extern c aborted queue -> flag = ffplay_pq_aborted
+extern c abort_flag queue flag = ffplay_pq_abort_flag
+extern c serial queue -> value = ffplay_pq_serial
+extern c set_serial queue value = ffplay_pq_set_serial
+extern c counts queue -> count bytes ticks = ffplay_pq_counts
+extern c set_counts queue count bytes ticks = ffplay_pq_set_counts
+extern c fifo_push queue pkt sequence -> status = ffplay_pq_push
+extern c fifo_pop queue -> pkt sequence = ffplay_pq_pop
+
+extern c packet_new() -> pkt = ffplay_q_packet_new
+extern c packet_unref pkt = ffplay_q_packet_unref
+extern c packet_move dst src = ffplay_q_packet_move
+extern c packet_free pkt = ffplay_q_packet_free
+extern c packet_stream pkt stream = ffplay_q_packet_stream
+extern c publish_serial address sequence = ffplay_q_publish_serial
+extern c packet_extent pkt -> payload node duration = ffplay_q_packet_extent
+
+namespace ffplay_pq
+
+fn init queue nomem -> rc
+  packet_blank(queue)?
+  fifo_new .. else failed
+  packet_mutex .. else release_fifo
+  packet_cond .. else release_mutex
+  abort_flag(queue, 1)?
+  return 0
+  release_mutex:
+  mutex, cond = packet_sync(queue)?
+  destroy_mutex(mutex)?
+  release_fifo:
+  fifo_free(queue)?
+  packet_blank(queue)?
+  failed:
+  return nomem
+
+private fn bump queue
+  old = serial(queue)?
+  set_serial(queue, old + 1)?
+
+private fn account queue pkt add
+  count, bytes, ticks = counts(queue)?
+  payload, node, duration = packet_extent(pkt)?
+  weight = payload + node
+  if add == 0
+    set_counts(queue, count - 1, bytes - weight, ticks - duration)?
+    return
+  set_counts(queue, count + 1, bytes + weight, ticks + duration)?
+
+private fn put_private queue pkt -> status
+  stop = aborted(queue)?
+  if stop != 0 return 0xffffffffffffffff
+  sequence = serial(queue)?
+  rc = fifo_push(queue, pkt, sequence)?
+  if rc >> 63 return rc
+  account(queue, pkt, 1)?
+  mutex, cond = packet_sync(queue)?
+  signal_condition(cond)?
+  return 0
+
+fn put queue input -> status
+  pkt = packet_new()?
+  if pkt == 0
+    packet_unref(input)?
+    return 0xffffffffffffffff
+  packet_move(pkt, input)?
+  mutex, cond = packet_sync(queue)?
+  lock_mutex(mutex)?
+  rc = put_private(queue, pkt)?
+  unlock_mutex(mutex)?
+  if rc >> 63
+    packet_free(pkt)?
+  return rc
+
+fn put_null queue pkt stream -> status
+  packet_stream(pkt, stream)?
+  return put(queue, pkt)?
+
+fn flush queue
+  mutex, cond = packet_sync(queue)?
+  lock_mutex(mutex)?
+  more:
+  fifo_pop queue pkt sequence else empty
+  packet_free(pkt)?
+  drop(pkt)
+  drop(sequence)
+  goto more
+  empty:
+  set_counts(queue, 0, 0, 0)?
+  bump(queue)?
+  unlock_mutex(mutex)?
+
+fn destroy queue
+  live = fifo_present(queue)?
+  if live == 0
+    return
+  flush(queue)?
+  fifo_free(queue)?
+  mutex, cond = packet_sync(queue)?
+  destroy_mutex(mutex)?
+  destroy_condition(cond)?
+
+fn abort queue
+  mutex, cond = packet_sync(queue)?
+  lock_mutex(mutex)?
+  abort_flag(queue, 1)?
+  signal_condition(cond)?
+  unlock_mutex(mutex)?
+
+fn start queue
+  mutex, cond = packet_sync(queue)?
+  lock_mutex(mutex)?
+  abort_flag(queue, 0)?
+  bump(queue)?
+  unlock_mutex(mutex)?
+
+# Return -1 on abort, 0 when an unblocked queue is empty and 1 on transfer.
+# Only the transfer publishes a packet serial to the optional native pointer.
+fn get queue dst block serial_out -> status
+  mutex, cond = packet_sync(queue)?
+  lock_mutex(mutex)?
+  retry:
+  stop = aborted(queue)?
+  if stop != 0
+    unlock_mutex(mutex)?
+    return 0xffffffffffffffff
+  fifo_pop queue pkt next else empty
+  account(queue, pkt, 0)?
+  packet_move(dst, pkt)?
+  if serial_out != 0
+    publish_serial(serial_out, next)?
+  packet_free(pkt)?
+  unlock_mutex(mutex)?
+  return 1
+  empty:
+  if block == 0
+    unlock_mutex(mutex)?
+    return 0
+  wait_condition(cond, mutex)?
+  goto retry
+
+namespace
+
+extern c frame_blank queue = ffplay_fq_blank
+extern c frame_mutex queue = ffplay_fq_new_mutex
+extern c frame_cond queue = ffplay_fq_new_cond
+extern c frame_sync queue -> mutex cond = ffplay_fq_sync
+extern c frame_config queue packets maximum keep = ffplay_fq_config
+extern c new_frame queue index = ffplay_fq_new_frame
+extern c release_frame queue index = ffplay_fq_free_frame
+extern c frame_at queue index -> frame = ffplay_fq_frame
+extern c clear_pixels frame = ffplay_fq_unref_pixels
+extern c clear_subtitle frame = ffplay_fq_unref_subtitle
+extern c maximum queue -> n = ffplay_fq_max
+extern c count queue -> n = ffplay_fq_count
+extern c set_count queue n = ffplay_fq_set_count
+extern c read_index queue -> n = ffplay_fq_read
+extern c write_index queue -> n = ffplay_fq_write
+extern c set_read_index queue n = ffplay_fq_set_read
+extern c set_write_index queue n = ffplay_fq_set_write
+extern c shown queue -> n = ffplay_fq_shown
+extern c mark_shown queue = ffplay_fq_mark_shown
+extern c keep_last queue -> n = ffplay_fq_keep_last
+extern c packet_queue queue -> packets = ffplay_fq_packets
+extern c frame_serial frame -> n = ffplay_fq_serial
+extern c frame_pos frame -> n = ffplay_fq_pos
+
+namespace ffplay_fq
+
+private fn unref frame
+  clear_pixels(frame)?
+  clear_subtitle(frame)?
+
+fn init queue packets requested keep limit nomem -> status
+  frame_blank(queue)?
+  frame_mutex .. else failed
+  frame_cond .. else release_mutex
+  cap = if (requested ^ 0x8000000000000000) < (limit ^ 0x8000000000000000) then requested else limit
+  frame_config(queue, packets, cap, keep != 0)?
+  if cap >> 63 return 0
+  allocated = 0
+  while allocated < cap
+    new_frame queue allocated else release_frames
+    allocated += 1
+  return 0
+  release_frames:
+  for i in 0..allocated
+    release_frame(queue, i)?
+  mutex, cond = frame_sync(queue)?
+  destroy_condition(cond)?
+  release_mutex:
+  m, unused = frame_sync(queue)?
+  destroy_mutex(m)?
+  frame_blank(queue)?
+  failed:
+  return nomem
+
+fn destroy queue
+  mutex, cond = frame_sync(queue)?
+  if mutex == 0
+    return
+  cap = maximum(queue)?
+  if !(cap >> 63)
+    for i in 0..cap
+      frame = frame_at(queue, i)?
+      unref(frame)?
+      release_frame(queue, i)?
+  destroy_mutex(mutex)?
+  destroy_condition(cond)?
+
+fn signal queue
+  mutex, cond = frame_sync(queue)?
+  lock_mutex(mutex)?
+  signal_condition(cond)?
+  unlock_mutex(mutex)?
+
+fn peek queue ahead -> frame
+  read = read_index(queue)?
+  skip = shown(queue)?
+  cap = maximum(queue)?
+  cursor = read + skip + ahead
+  divmod laps offset cursor cap ?
+  return frame_at(queue, offset)?
+
+fn last queue -> frame
+  read = read_index(queue)?
+  return frame_at(queue, read)?
+
+fn available size shown -> result = size -% shown
+
+private fn remaining queue -> result
+  size = count(queue)?
+  skip = shown(queue)?
+  return available(size, skip)?
+
+# A condition wakeup can race with both an abort and a state change. Recheck
+# under the mutex, then observe the abort again after unlocking as FFplay does.
+fn wait queue writing -> frame
+  mutex, cond = frame_sync(queue)?
+  packets = packet_queue(queue)?
+  lock_mutex(mutex)?
+  inspect:
+  if writing != 0
+    size = count(queue)?
+    cap = maximum(queue)?
+    if size < cap
+      goto ready
+  else
+    available = remaining(queue)?
+    if available != 0 && !(available >> 63)
+      goto ready
+  stop = aborted(packets)?
+  if stop != 0
+    goto ready
+  wait_condition(cond, mutex)?
+  goto inspect
+  ready:
+  unlock_mutex(mutex)?
+  stop = aborted(packets)?
+  if stop != 0 return 0
+  if writing == 0 return peek(queue, 0)?
+  write = write_index(queue)?
+  return frame_at(queue, write)?
+
+private fn advance index cap -> next
+  value = index + 1
+  if value == cap return 0
+  return value
+
+private fn change_size queue delta
+  mutex, cond = frame_sync(queue)?
+  lock_mutex(mutex)?
+  size = count(queue)?
+  set_count(queue, size + delta)?
+  signal_condition(cond)?
+  unlock_mutex(mutex)?
+
+fn push queue
+  write = write_index(queue)?
+  cap = maximum(queue)?
+  next = advance(write, cap)?
+  set_write_index(queue, next)?
+  change_size(queue, 1)?
+
+fn next queue
+  keep = keep_last(queue)?
+  if keep != 0
+    skip = shown(queue)?
+    if skip == 0
+      mark_shown(queue)?
+      return
+  read = read_index(queue)?
+  frame = frame_at(queue, read)?
+  unref(frame)?
+  cap = maximum(queue)?
+  index = advance(read, cap)?
+  set_read_index(queue, index)?
+  change_size(queue, 0xffffffffffffffff)?
+
+fn last_pos queue -> position
+  frame = last(queue)?
+  skip = shown(queue)?
+  if skip != 0
+    sequence = frame_serial(frame)?
+    packets = packet_queue(queue)?
+    current = serial(packets)?
+    if sequence == current return frame_pos(frame)?
+  return 0xffffffffffffffff

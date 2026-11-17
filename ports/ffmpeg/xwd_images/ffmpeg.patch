@@ -1,0 +1,118 @@
+--- a/configure
++++ b/configure
+@@ -315,6 +315,7 @@
+   --enable-libxcb-shape    enable X11 grabbing shape rendering [autodetect]
+   --enable-libxvid         enable Xvid encoding via xvidcore,
+                            native MPEG-4/Xvid encoder exists [no]
++  --enable-libvive-xwd-images enable checked X Window Dump image codecs [no]
+   --enable-libxml2         enable XML parsing using the C library libxml2, needed
+                            for dash and imf demuxing support [no]
+   --enable-libzimg         enable z.lib, needed for zscale filter [no]
+@@ -2107,6 +2108,7 @@
+     libxevdb
+     libxeve
+     libxeveb
++    libvive_xwd_images
+     libxml2
+     libzimg
+     libzmq
+@@ -7443,6 +7445,8 @@
+ enabled libzvbi           && require_pkg_config libzvbi zvbi-0.2 libzvbi.h vbi_decoder_new &&
+                              { test_cpp_condition libzvbi.h "VBI_VERSION_MAJOR > 0 || VBI_VERSION_MINOR > 2 || VBI_VERSION_MINOR == 2 && VBI_VERSION_MICRO >= 28" ||
+                                enabled gpl || die "ERROR: libzvbi requires version 0.2.28 or --enable-gpl."; }
++enabled libvive_xwd_images && { require libvive_xwd_images xwd_vive.h vive_xwd_write_header -lvive_xwd_images;
++                                avcodec_extralibs="$avcodec_extralibs libvive_xwd_images_extralibs"; }
+ enabled libxml2           && require_pkg_config libxml2 libxml-2.0 libxml2/libxml/xmlversion.h xmlCheckVersion
+ enabled mbedtls           && { check_pkg_config mbedtls mbedtls mbedtls/x509_crt.h mbedtls_x509_crt_init ||
+                                check_pkg_config mbedtls mbedtls mbedtls/ssl.h mbedtls_ssl_init ||
+--- a/libavcodec/xwddec.c
++++ b/libavcodec/xwddec.c
+@@ -23,12 +23,16 @@
+ #include <inttypes.h>
+ 
+ #include "libavutil/imgutils.h"
++#include "config.h"
+ #include "avcodec.h"
+ #include "bytestream.h"
+ #include "codec_internal.h"
+ #include "decode.h"
+ #include "xwd.h"
+ 
++#if CONFIG_LIBVIVE_XWD_IMAGES
++#include "xwd_decode.h"
++#else
+ static int xwd_decode_frame(AVCodecContext *avctx, AVFrame *p,
+                             int *got_frame, AVPacket *avpkt)
+ {
+@@ -245,6 +249,8 @@
+     return avpkt->size;
+ }
+ 
++#endif
++
+ const FFCodec ff_xwd_decoder = {
+     .p.name         = "xwd",
+     CODEC_LONG_NAME("XWD (X Window Dump) image"),
+--- a/libavcodec/xwdenc.c
++++ b/libavcodec/xwdenc.c
+@@ -22,12 +22,16 @@
+ 
+ #include "libavutil/imgutils_internal.h"
+ #include "libavutil/pixdesc.h"
++#include "config.h"
+ #include "avcodec.h"
+ #include "bytestream.h"
+ #include "codec_internal.h"
+ #include "encode.h"
+ #include "xwd.h"
+ 
++#if CONFIG_LIBVIVE_XWD_IMAGES
++#include "xwd_encode.h"
++#else
+ #define WINDOW_NAME         "lavcxwdenc"
+ #define WINDOW_NAME_SIZE    11
+ 
+@@ -212,6 +216,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ const FFCodec ff_xwd_encoder = {
+     .p.name         = "xwd",
+     CODEC_LONG_NAME("XWD (X Window Dump) image"),
+--- a/libavcodec/xwd_parser.c
++++ b/libavcodec/xwd_parser.c
+@@ -24,6 +24,7 @@
+  * XWD parser
+  **/
+ 
++#include "config.h"
+ #include "libavutil/intreadwrite.h"
+ #include "parser.h"
+ #include "parser_internal.h"
+@@ -33,9 +34,15 @@
+     ParseContext  pc;
+     int           left;
+     int           idx;
++#if CONFIG_LIBVIVE_XWD_IMAGES
++    unsigned      origin;
++#endif
+     uint8_t       hdr[XWD_HEADER_SIZE];
+ } XWDParseContext;
+ 
++#if CONFIG_LIBVIVE_XWD_IMAGES
++#include "xwd_parser_surface.h"
++#else
+ static int xwd_parse(AVCodecParserContext *s, AVCodecContext *avctx,
+                      const uint8_t **poutbuf, int *poutbuf_size,
+                      const uint8_t *buf, int buf_size)
+@@ -96,6 +103,8 @@
+     return next;
+ }
+ 
++#endif
++
+ const FFCodecParser ff_xwd_parser = {
+     PARSER_CODEC_LIST(AV_CODEC_ID_XWD),
+     .priv_data_size = sizeof(XWDParseContext),

@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's MurmurHash3 x64_128 stream, derived from Reimar Döffinger's murmur3.c.
+import ../../../../core/std/byte_copy.vive
+
+places: word
+arithmetic wrapping
+
+private fn rotate x n -> y
+  return x << n | (x >> (64 - n))
+
+private fn key1 x -> k
+  a = x * 0x87c37b91114253d5
+  b = rotate(a, 31)?
+  return b * 0x4cf5ad432745937f
+
+private fn key2 x -> k
+  a = x * 0x4cf5ad432745937f
+  b = rotate(a, 33)?
+  return b * 0x87c37b91114253d5
+
+private fn block src:bytes, at left right -> a b
+  x = src.u64le[at]
+  y = src.u64le[at + 8]
+  one = key1(x)?
+  two = key2(y)?
+  h = rotate(left ^ one, 27)?
+  h = (h + right) * 5 + 0x52dce729
+  j = rotate(right ^ two, 31)?
+  return h, (j + h) * 5 + 0x38495ab5
+
+private fn avalanche x -> y
+  k = x ^ (x >> 33)
+  k *= 0xff51afd7ed558ccd
+  k ^= k >> 33
+  k *= 0xc4ceb9fe1a85ec53
+  return k ^ (k >> 33)
+
+namespace murmur
+
+fn seed state:mutbytes, value
+  state.u64le[0] = value
+  state.u64le[8] = value
+  static for off in [16, 24, 32, 40]
+    state.u64le[off] = 0
+
+fn init state:mutbytes
+  seed state 0x725acc55daddca55 ?
+
+fn update state:mutbytes src:bytes
+  n = src.len
+  if n == 0 return
+  left = state.u64le[0]
+  right = state.u64le[8]
+  pos = state.u64le[32]
+  length = state.u64le[40]
+  state.u64le[40] = length + n
+  at = 0
+  if pos != 0
+    amount = min(16 - pos, n)
+    begin = 16 + pos
+    invoke byte_copy_into src[0,amount] state[begin,amount] ?
+    pos += amount
+    at = amount
+    if at == n
+      # FFmpeg defers a staged full block until the next nonempty update.
+      state.u64le[32] = pos
+      return
+    a, b = block(state, 16, left, right)?
+    left, right = a, b
+  while n - at >= 16
+    a, b = block(src, at, left, right)?
+    left, right = a, b
+    at += 16
+  tail = n - at
+  invoke byte_copy_into src[at,tail] state[16,tail] ?
+  state.u64le[0] = left
+  state.u64le[8] = right
+  state.u64le[32] = tail
+
+fn finish state dst:mutbytes
+  pos = state.u64le[32]
+  while pos < 16
+    state[16 + pos] = 0
+    pos += 1
+  left = state.u64le[0]
+  right = state.u64le[8]
+  length = state.u64le[40]
+  low = state.u64le[16]
+  high = state.u64le[24]
+  a = key1(low)?
+  b = key2(high)?
+  left = left ^ a ^ length
+  right = right ^ b ^ length
+  left += right
+  right += left
+  left = avalanche(left)?
+  right = avalanche(right)?
+  left += right
+  right += left
+  dst.u64le[0] = left
+  dst.u64le[8] = right

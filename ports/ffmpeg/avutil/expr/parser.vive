@@ -1,0 +1,242 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Derived from FFmpeg libavutil/eval.c, Copyright (c) 2002-2006 Michael
+# Niedermayer and (c) 2006 Oded Shimon. Child ids index 40-byte little-endian nodes.
+import lex.vive
+
+places: word
+places text:bytes
+places nodes work:mutbytes
+arithmetic wrapping
+namespace expr
+
+extern c diagnostic context kind offset = ff_vive_expr_diagnostic
+
+# Parser state: byte cursor, allocated node count, remaining nesting, error.
+private fn refusal work context status kind at -> id
+  work.u64le[24] = status
+  work[17] = kind
+  work.u64le[32] = at
+  if kind != 0
+    diagnostic context kind at ?
+  return 0
+
+private fn child_height nodes:bytes id -> height
+  if id == 0 return 0
+  return nodes[id * 40 + 1] + 1
+
+private fn new_node nodes work context op a b c bits binding pointer -> id
+  let da db dc
+  da = child_height(nodes, a)?
+  db = child_height(nodes, b)?
+  dc = child_height(nodes, c)?
+  height = max(da, db)
+  height = max(height, dc)
+  pos = work.u64le[0]
+  if height > 100
+    # The binary constructor in the public parser reports ENOMEM at this
+    # boundary; excessive function depth reports EINVAL.
+    return refusal(work, context, 0xfffffffffffffff4, 0, pos)?
+  entry = work.u64le[8] + 1
+  base = entry * 40
+  if base + 40 > nodes.len return refusal(work, context, 0xfffffffffffffff4, 0, pos)?
+  nodes[base] = op
+  nodes[base + 1] = height
+  nodes.u32le[base + 4] = a
+  nodes.u32le[base + 8] = b
+  nodes.u32le[base + 12] = c
+  nodes.u64le[base + 16] = bits
+  nodes.u32le[base + 24] = binding
+  nodes.u64le[base + 32] = pointer
+  work.u64le[8] = entry
+  return entry
+
+private fn negate nodes id sign
+  off = id * 40 + 16
+  bits = nodes.u64le[off]
+  sign_bits = 0x3ff0000000000000 | (sign << 63)
+  scaled = expr_mul(bits, sign_bits)?
+  nodes.u64le[off] = scaled
+
+private fn atom text nodes work context -> id
+  let bits next op index payload length
+  start = work.u64le[0]
+  expr_number text start context bits next ?
+  if next != start
+    work.u64le[0] = next
+    return new_node(nodes, work, context, 0, 0, 0, 0, bits, 0, 0)?
+  expr_symbol text start context 0 op index payload length ?
+  if op != 255
+    work.u64le[0] = start + length
+    return new_node(nodes, work, context, op, 0, 0, 0, payload, index, 0)?
+  opening = start
+  search:
+  ch = text[opening]
+  if ch == 0 return refusal(work, context, 0xffffffffffffffea, 1, start)?
+  if ch != 40
+    opening += 1
+    goto search
+  work.u64le[0] = opening + 1
+  a = sequence(text, nodes, work, context)?
+  if a == 0 return 0
+  pos = work.u64le[0]
+  if opening == start
+    if text[pos] != 41 return refusal(work, context, 0xffffffffffffffea, 2, start)?
+    work.u64le[0] = pos + 1
+    return a
+  # The original parser keeps a missing optional argument vacant. Its
+  # subsequent delimiter and arity checks decide whether the call is valid.
+  b = c = 0
+  if text[pos] == 44
+    work.u64le[0] = pos + 1
+    b = sequence(text, nodes, work, context)?
+    pos = work.u64le[0]
+    if text[pos] == 44
+      work.u64le[0] = pos + 1
+      c = sequence(text, nodes, work, context)?
+      pos = work.u64le[0]
+  if text[pos] != 41 return refusal(work, context, 0xffffffffffffffea, 3, start)?
+  work.u64le[0] = pos + 1
+  da = child_height(nodes, a)?
+  db = child_height(nodes, b)?
+  dc = child_height(nodes, c)?
+  if da > 100 return refusal(work, context, 0xffffffffffffffea, 0, pos)?
+  if db > 100 return refusal(work, context, 0xffffffffffffffea, 0, pos)?
+  if dc > 100 return refusal(work, context, 0xffffffffffffffea, 0, pos)?
+  let call_op call_index callable matched
+  expr_symbol text start context 1 call_op call_index callable matched ?
+  if call_op == 255 return refusal(work, context, 0xffffffffffffffea, 4, start)?
+  if call_op != 3 && call_op != 4
+    callable = 0
+  return new_node(nodes, work, context, call_op, a, b, c, 0x3ff0000000000000, call_index, callable)?
+
+private fn signed_atom text nodes work context -> id sign
+  pos = work.u64le[0]
+  ch = text[pos]
+  negative = 0
+  if ch == 45
+    keep = expr_db_sign(text, pos, context)?
+    if keep == 0
+      work.u64le[0] = pos + 1
+      negative = 1
+  if ch == 43
+    work.u64le[0] = pos + 1
+  item = atom(text, nodes, work, context)?
+  return item, negative
+
+# Exponentiation is left associative. The leading sign applies to the
+# completed power, while every exponent carries its own sign immediately.
+private fn factor text nodes work context -> id
+  let left first_sign right sign
+  signed_atom text nodes work context left first_sign ?
+  if left == 0 return 0
+  power:
+  pos = work.u64le[0]
+  if text[pos] == 94
+    work.u64le[0] = pos + 1
+    signed_atom text nodes work context right sign ?
+    if right == 0 return 0
+    negate nodes right sign ?
+    left = new_node(nodes, work, context, 18, left, right, 0, 0x3ff0000000000000, 0, 0)?
+    if left == 0 return 0
+    drop(right)
+    drop(sign)
+    goto power
+  negate nodes left first_sign ?
+  return left
+
+# Each level folds a run of equal-precedence operators. At the additive
+# level the next factor reads the separator as its own leading sign.
+private fn fold_ops text nodes work context level -> id
+  if level == 0 return factor(text, nodes, work, context)?
+  lower = level - 1
+  left = fold_ops(text, nodes, work, context, lower)?
+  if left == 0 return 0
+  again:
+  pos = work.u64le[0]
+  ch = text[pos]
+  if level == 1
+    if ch == 42
+      op = 19
+      goto consume
+    if ch != 47 return left
+    op = 20
+    goto consume
+  if level == 2
+    if ch != 43 && ch != 45 return left
+    op = 21
+    goto operand
+  if ch != 59 return left
+  op = 22
+  consume:
+  work.u64le[0] = pos + 1
+  operand:
+  right = fold_ops(text, nodes, work, context, lower)?
+  if right == 0 return 0
+  left = new_node(nodes, work, context, op, left, right, 0, 0x3ff0000000000000, 0, 0)?
+  if left == 0 return 0
+  goto again
+
+private fn sequence text nodes work context -> id
+  remaining = work[16]
+  if remaining == 0
+    pos = work.u64le[0]
+    return refusal(work, context, 0xffffffffffffffea, 0, pos)?
+  work[16] = remaining - 1
+  item = fold_ops(text, nodes, work, context, 3)?
+  if item != 0
+    available = work[16]
+    work[16] = available + 1
+  return item
+
+# Shapes follow eval.c's opcode enum: 0 literal, 1 unary, 2 binary, 3 ternary,
+# 4 optional second argument (print), 5 optional third (if, ifnot, taylor).
+private table shapes u8
+  0 0 1 1 2 1 1 1 1 1 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 5 2 1 1 1 1 1 1 1 2 2 5 5 4 2 2 3 3 2 3 1 3
+end
+
+private fn valid nodes:bytes id -> result
+  if id == 0 return 0
+  base = id * 40
+  op = nodes[base]
+  shape = shapes[op]
+  if shape == 0 return 1
+  a = nodes.u32le[base + 4]
+  first = valid(nodes, a)?
+  if first == 0 return 0
+  b = nodes.u32le[base + 8]
+  if b == 0
+    if shape == 1 return 1
+    if shape == 4 return 1
+    return 0
+  if shape == 1 return 0
+  second = valid(nodes, b)?
+  if second == 0 return 0
+  if shape == 4 return 1
+  c = nodes.u32le[base + 12]
+  if c == 0
+    if shape == 3 return 0
+    return 1
+  if shape == 2 return 0
+  return valid(nodes, c)?
+
+fn parse text nodes work context -> root status offset kind
+  work.u64le[0] = 0
+  work.u64le[8] = 0
+  work[16] = 100
+  work[17] = 0
+  work.u64le[24] = 0
+  work.u64le[32] = 0
+  id = sequence(text, nodes, work, context)?
+  if id != 0
+    pos = work.u64le[0]
+    if text[pos] != 0
+      id = refusal(work, context, 0xffffffffffffffea, 5, pos)?
+      goto error
+    accepted = valid(nodes, id)?
+    if accepted != 0 return id, 0, 0, 0
+    id = refusal(work, context, 0xffffffffffffffea, 0, pos)?
+  error:
+  code = work.u64le[24]
+  error_at = work.u64le[32]
+  error_kind = work[17]
+  return 0, code, error_at, error_kind

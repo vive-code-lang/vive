@@ -11,10 +11,18 @@ PORT = HERE.parent
 REPO = PORT.parents[1]
 sys.path.insert(0, str(HERE))
 from build import CACHE, prepare
+sys.path.insert(0, str(PORT))
+from native_exports import export_sources
 
 OUT = CACHE / "flac-wide-callback"
 FORMATS = "flac,wav,pcm_s16le,pcm_s24le,pcm_s32le"
 CODECS = "flac,pcm_s16le,pcm_s24le,pcm_s32le"
+ROOTS = {"flac.vive": ("flac_frame", "flac_decode_body"),
+         "flac_decode_header.vive": ("flac_packet_kind", "flac_metadata_bytes",
+                                     "flac_decode_streaminfo", "flac_decode_header", "flac_frame_context"),
+         "flac_decode_output.vive": ("flac_decode_width", "flac_output_plane"),
+         "flac_decode_packet.vive": ("flac_decoder_open", "flac_decoder_receive")}
+REGISTERED = (*ROOTS["flac_decode_packet.vive"], "flac_decode_body", "flac_output_plane")
 
 
 def library(directory, native, cc, vive_root):
@@ -23,13 +31,15 @@ def library(directory, native, cc, vive_root):
     include.mkdir(exist_ok=True)
     for header in ("flac_vive.h", "flac_frame.h"):
         shutil.copyfile(HERE / header, include / header)
-    source, obj = directory / "flac_frame.c", directory / "flac_frame.o"
-    with source.open("w") as f:
-        subprocess.run([native, "export", vive_root / "ports/ffmpeg/flac.vive", "flac_frame", "vive_flac_frame"],
-                       stdout=f, check=True)
-    subprocess.run([cc, "-std=c11", "-O3", "-fPIC", "-I", vive_root / "core/runtime",
-                    "-include", include / "flac_vive.h", "-c", source, "-o", obj], check=True)
-    subprocess.run(["ar", "rcs", directory / "libvive_flac.a", obj], check=True)
+    modules = [(vive_root / "ports/ffmpeg" / filename, names) for filename, names in ROOTS.items()]
+    objects = []
+    controller = vive_root / "ports/ffmpeg/flac_decode_packet.vive"
+    for source in export_sources(native, directory, modules, grants=("--trust-foreign-module", controller)):
+        obj = source.with_suffix(".o")
+        subprocess.run([cc, "-std=c11", "-O3", "-fPIC", "-I", vive_root / "core/runtime",
+                        "-include", include / "flac_vive.h", "-c", source, "-o", obj], check=True)
+        objects.append(obj)
+    subprocess.run(["ar", "rcs", directory / "libvive_flac.a", *objects], check=True)
 
 
 def build(out, archive, mode, native, cc, jobs, vive_root):

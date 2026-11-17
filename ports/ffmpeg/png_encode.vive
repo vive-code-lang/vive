@@ -159,12 +159,11 @@ private fn gather frame row base edit x, dx cols bits
   guard i >= cols else mono_pixel
   done:
 
-fn row frame edit row, prior:bytes edit scan:mutbytes w h layout pass index pred -> written
+fn strided_row frame edit row, prior:bytes edit scan:mutbytes w h layout pass index pred first pitch -> written
   let x dx dy cols rows
   bits = png_file_bits(layout)?
   x, y, dx, dy, cols, rows = geometry(..)?
   guard index < rows, pred <= 5
-  stride = w *% bits +% 7 >> 3
   bytes = cols *% bits +% 7 >> 3
   guard row.len == bytes
   actual = scan.len
@@ -179,7 +178,7 @@ fn row frame edit row, prior:bytes edit scan:mutbytes w h layout pass index pred
   chosen = pred
   gather:
   y +%= dy *% index
-  actual = y *% stride
+  actual = first +% y *% pitch
   if pass == 0
     invoke copy_row frame[actual,bytes] row ?
     goto filter
@@ -189,3 +188,8 @@ fn row frame edit row, prior:bytes edit scan:mutbytes w h layout pass index pred
   select.eq chosen bits 1 0 chosen
   cost = choose(.., chosen, bpp)?
   written = size
+
+fn row frame edit row, prior:bytes edit scan:mutbytes w h layout pass index pred -> written
+  bits = png_file_bits(layout)?
+  stride = w *% bits +% 7 >> 3
+  invoke strided_row frame row prior scan w h layout pass index pred 0 stride written ?

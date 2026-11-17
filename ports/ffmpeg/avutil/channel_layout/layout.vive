@@ -1,0 +1,227 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/channel_layout.c, Copyright (c) 2006 Michael Niedermayer.
+import ../../../../core/std/bit_count.vive
+places: word
+arithmetic wrapping
+namespace channel
+
+private fn member entries:bytes stride big index -> id
+  offset = index * stride
+  if big == 0 return Word(entries.u32le[offset])
+  return Word(entries.u32be[offset])
+
+fn at entries:bytes order count mask stride big index -> id
+  if index >= count return 0xffffffff
+  if order == 2
+    id = member(entries, stride, big, index)?
+    return
+  skip, bits = index, mask
+  if order != 1
+    guard order == 3 else missing
+    normal = bits_count_ones(mask)?
+    ambi = (count - normal) & 0xffffffff
+    if index < ambi return 1024 + index
+    skip -= ambi
+  while bits != 0
+    if skip == 0
+      ctz id bits
+      return
+    bits &= bits - 1
+    skip -= 1
+  missing:
+  return 0xffffffff
+
+fn index entries:bytes order count mask stride big id -> result
+  if id == 0xffffffff return 0xffffffff
+  if order == 2
+    i = 0
+    guard count < 0x80000000 else missing
+    while i < count
+      current = member(entries, stride, big, i)?
+      if current == id return i
+      i += 1
+    return 0xffffffff
+  if order != 1
+    guard order == 3 else missing
+  normal = bits_count_ones(mask)?
+  ambi = (count - normal) & 0xffffffff
+  if order == 3
+    if id >= 1024
+      guard id < 0x80000000, ambi < 0x80000000, (id - 1024) < ambi else missing
+      return id - 1024
+  guard id < 64 else missing
+  bit = 1 << id
+  guard (bit & mask) != 0 else missing
+  rank = bits_count_ones(mask & (bit - 1))?
+  return (rank + ambi) & 0xffffffff
+  missing:
+  return 0xffffffff
+
+fn valid entries:bytes order count mask stride big -> yes
+  guard count != 0, count < 0x80000000 else no
+  if order == 0 return 1
+  if order == 2
+    guard entries.len != 0 else no
+    i = 0
+    while i < count
+      id = member(entries, stride, big, i)?
+      if id == 0xffffffff return 0
+      i += 1
+    return 1
+  ones = bits_count_ones(mask)?
+  if order == 1
+    select.eq yes count ones 1 0
+    return
+  if order == 3
+    select.lt yes ones count 1 0
+    return
+  no:
+  return 0
+
+fn subset entries:bytes order count mask stride big wanted -> result
+  if order == 1 return mask & wanted
+  if order == 3 return mask & wanted
+  bits = 0
+  if order == 2
+    guard count < 0x80000000 else done
+    i = 0
+    while i < count
+      id = member(entries, stride, big, i)?
+      if id < 64
+        bits |= (1 << id) & wanted
+      i += 1
+  done:
+  return bits
+
+fn compare a:bytes, order count mask:word, b:bytes, other n bits stride big -> different
+  if count != n return 1
+  if order == 0
+    select.eq different other 0 0 1
+    return
+  if other == 0 return 1
+  if order == other
+    if order == 1
+      select.eq different mask bits 0 1
+      return
+    if order == 3
+      select.eq different mask bits 0 1
+      return
+  i = 0
+  guard count < 0x80000000 else same
+  while i < count
+    left = at(a, order, count, mask, stride, big, i)?
+    right = at(b, other, n, bits, stride, big, i)?
+    if left != right return 1
+    i += 1
+  same:
+  return 0
+
+fn ambi_order entries:bytes order count mask stride big -> degree
+  guard count < 0x80000000 else invalid
+  acn = 0
+  if order == 3
+    normal = bits_count_ones(mask)?
+    guard normal < count else invalid
+    acn = count - normal
+  else
+    guard order == 2 else invalid
+    i = 0
+    while i < count
+      id = member(entries, stride, big, i)?
+      if (id - 1024) < 1024
+        guard acn == i, (id - 1024) == i else invalid
+        acn += 1
+      i += 1
+  guard acn != 0 else invalid
+  low, high = 1, acn
+  while low < high
+    mid = (low + high) >> 1
+    if (mid * mid) < acn
+      low = mid + 1
+    else
+      high = mid
+  if (low * low) == acn return low - 1
+  invalid:
+  return 0xffffffff
+
+# A native mask names strictly increasing IDs below bit 63.
+fn masked entries:bytes count stride big start -> mask
+  result = 0
+  i = start
+  while i < count
+    id = member(entries, stride, big, i)?
+    guard id < 63 else invalid
+    bit = 1 << id
+    guard result < bit else invalid
+    result |= bit
+    i += 1
+  return result
+  invalid:
+  return 0xffffffffffffffff
+
+fn named entries:bytes count stride name_off -> has_name
+  i = 0
+  while i < count
+    if entries[i * stride + name_off] != 0 return 1
+    i += 1
+  return 0
+
+# Return the most compact lossless representation of a custom layout.
+private fn canonical entries:bytes count stride big names -> order
+  if names != 0 return 2
+  i = 0
+  while i < count
+    id = member(entries, stride, big, i)?
+    if id != 768
+      goto known
+    i += 1
+  return 0
+  known:
+  mask = masked(entries, count, stride, big, 0)?
+  if mask < 0x8000000000000000 return 1
+  degree = ambi_order(entries, 2, count, 0, stride, big)?
+  if degree != 0xffffffff
+    side = degree + 1
+    mask = masked(entries, count, stride, big, side * side)?
+    if mask < 0x8000000000000000 return 3
+  return 2
+
+# status: 0/1 lossless/lossy, 2 invalid layout, 3 unsupported conversion.
+fn retype entries:bytes order count mask stride big name_off requested flags -> status target bits
+  ok = valid(entries, order, count, mask, stride, big)?
+  guard ok != 0 else invalid
+  names = 0
+  want = requested
+  if order == 2
+    names = named(entries, count, stride, name_off)?
+  if (flags & 2) != 0
+    want = order
+    if order == 2
+      want = canonical(entries, count, stride, big, names)?
+  if want == order return 0, order, mask
+  if want == 2 return 0, 2, 0
+  if want == 0
+    lost = 1
+    if order == 2
+      canonical_order = canonical(entries, count, stride, big, names)?
+      select.eq lost canonical_order 0 0 1
+    next_mask = 0
+    goto publish
+  guard want < 4 else invalid
+  guard order == 2 else unsupported
+  first = 0
+  if want == 3
+    degree = ambi_order(entries, order, count, mask, stride, big)?
+    guard degree != 0xffffffff else unsupported
+    first = (degree + 1) * (degree + 1)
+  next_mask = masked(entries, count, stride, big, first)?
+  guard next_mask < 0x8000000000000000 else unsupported
+  lost = names
+  publish:
+  if lost != 0
+    guard (flags & 1) == 0 else unsupported
+  return lost, want, next_mask
+  invalid:
+  return 2, order, mask
+  unsupported:
+  return 3, order, mask

@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg display matrices, Copyright 2014 Vittorio Giovara.
+import ../../../../core/std/ambient_f64.vive
+places: word
+places dst:mutbytes
+
+extern c display_hypot a b -> result = ff_vive_display_hypot
+extern c display_atan2 y x -> result = ff_vive_display_atan2
+extern c display_sincos theta -> sine cosine = ff_vive_display_sincos
+extern c display_native_i32 raw -> integer = ff_vive_display_native_i32
+
+# A positive mathematical turn is clockwise-negative in the display API.
+# Round the multiplication by 180 before dividing by the signed half turn.
+private ambient degrees_from_radians f64.native_expr x0 * bits(0x4066800000000000) / bits(0xc00921fb54442d18)
+private ambient clockwise_radians f64.native_expr -x0 * bits(0x400921fb54442d18) / bits(0x4066800000000000)
+
+private fn from_fixed raw -> value:f64
+  let unit n:f64
+  fp.from_bits unit 0x40f0000000000000
+  sext signed raw 32
+  ambient_f64_from_i32 signed n ?
+  ambient_f64_div n unit value ?
+
+private fn to_fixed raw -> word
+  let unit x scaled:f64
+  fp.from_bits unit 0x40f0000000000000
+  fp.from_bits x raw
+  ambient_f64_mul x unit scaled ?
+  invoke ambient_f64_trunc_i32 scaled n else nonfinite
+  return n & 0xffffffff
+  nonfinite:
+  return display_native_i32(scaled.bits)?
+
+fn display_rotation_get a b c d -> angle
+  let x y q r scale_x scale_y theta degrees:f64
+  x = from_fixed(a)?
+  y = from_fixed(b)?
+  q = from_fixed(c)?
+  r = from_fixed(d)?
+  sx = display_hypot(x.bits, q.bits)?
+  sy = display_hypot(y.bits, r.bits)?
+  if sx == 0 || sy == 0
+    return 0x7ff8000000000000
+  fp.from_bits scale_x sx
+  fp.from_bits scale_y sy
+  q = ambient_f64_div(y, scale_y)?
+  r = ambient_f64_div(x, scale_x)?
+  arg = display_atan2(q.bits, r.bits)?
+  fp.from_bits theta arg
+  invoke degrees_from_radians theta degrees ?
+  return degrees.bits
+
+fn display_rotation_set dst raw big
+  let theta radians:f64
+  fp.from_bits theta raw
+  invoke clockwise_radians theta radians ?
+  sine, cosine = display_sincos(radians.bits)?
+  c = to_fixed(cosine)?
+  s = to_fixed(sine)?
+  ns = to_fixed(sine ^ 0x8000000000000000)?
+  dst.u32(big)[0] = c
+  dst.u32(big)[4] = ns
+  dst.u32(big)[12] = s
+  dst.u32(big)[16] = c
+  static for at in [8, 20, 24, 28]
+    dst.u32(big)[at] = 0
+  dst.u32(big)[32] = 0x40000000
+
+fn display_matrix_flip dst horizontal vertical big
+  static for (flag, start) in [(horizontal, 0), (vertical, 4)]
+    if flag != 0
+      static for row in [0, 12, 24]
+        at = start +% row
+        value = dst.u32(big)[at]
+        dst.u32(big)[at] = (0 -% value) & 0xffffffff

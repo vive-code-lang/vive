@@ -15,7 +15,7 @@ ROOTS = {
 }
 EXTRA_HEADERS = tuple(HERE.parent / path for path in (
     "hevc_mc/hevc_mc.h", "hevc_mc/hevc_mc_adapter.h", "hevc_filter/hevc_filter.h",
-    "hevc_filter/sao_adapter.h", "hevc_filter/deblock_adapter.h",
+    "hevc_filter/sao_callbacks.h", "hevc_filter/sao_adapter.h", "hevc_filter/deblock_adapter.h",
 ))
 FLAGS = ("--enable-decoder=hevc", "--enable-demuxer=hevc,mov,matroska,mpegts",
          "--enable-parser=hevc", "--enable-muxer=framecrc,framemd5,rawvideo")

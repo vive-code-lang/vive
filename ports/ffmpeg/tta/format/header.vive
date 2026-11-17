@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/crc32.vive
+
+# AVProbeData has zero padding. A nonzero partial little-endian sample rate
+# is enough for FFmpeg's signature even when only 11-13 bytes are available.
+places: word
+arithmetic wrapping
+
+fn tta_format_probe src:bytes -> score
+  let n magic version channels depth at rate octet stop
+  n = src.len
+  guard 11 <= n else miss
+  magic = src.u32le[0]
+  guard magic == 0x31415454 else miss
+  version = src.u16le[4]
+  guard 1 <= version else miss
+  guard version <= 2 else miss
+  channels = src.u16le[6]
+  guard 0 < channels else miss
+  depth = src.u16le[8]
+  guard 0 < depth else miss
+  select.lt stop n 14 n 14
+  rate = 0
+  at = 10
+  gather:
+  guard at == stop -> test, rate_byte
+  rate_byte:
+  octet = src[at]
+  rate |= octet
+  at += 1
+  goto gather
+  test:
+  guard 0 < rate else miss
+  score = 80
+  return
+  miss:
+  score = 0
+  return
+
+# Unlike the codec, a forced TTA demuxer accepts unknown version/channel/depth
+# fields. Only its signature, sample rate, total sample count and optional CRC
+# determine the header decision.
+fn tta_format_header src:bytes, check_crc -> channels depth rate samples frame tail frames reason
+  let magic ch bits hz ns step last total n rem v crc stored
+  ch = 0
+  bits = 0
+  hz = 0
+  ns = 0
+  step = 0
+  last = 0
+  total = 0
+  n = src.len
+  guard 22 <= n else wrong
+  magic = src.u32le[0]
+  guard magic == 0x31415454 else wrong
+  ch = src.u16le[6]
+  bits = src.u16le[8]
+  hz = src.u32le[10]
+  guard 1 <= hz else bad_rate
+  guard hz <= 1000000 else bad_rate
+  ns = src.u32le[14]
+  guard 0 < ns else empty
+  guard check_crc == 0 -> layout, verify
+  verify:
+  crc = 0xffffffff
+  invoke crc32_ieee_update src[0,18] crc ?
+  crc ^= 0xffffffff
+  stored = src.u32le[18]
+  guard crc == stored else bad_crc
+  layout:
+  v = hz << 8
+  divmod step rem v 245 ?
+  divmod total last ns step ?
+  guard last == 0 -> full, partial
+  full:
+  last = step
+  goto bound
+  partial:
+  total += 1
+  bound:
+  guard total < 536870910 else count
+  reason = 0
+  goto finish
+  wrong:
+  reason = 1
+  goto finish
+  bad_rate:
+  reason = 2
+  goto finish
+  empty:
+  reason = 3
+  goto finish
+  bad_crc:
+  reason = 4
+  goto finish
+  count:
+  reason = 5
+  finish:
+  channels = ch
+  depth = bits
+  rate = hz
+  samples = ns
+  frame = step
+  tail = last
+  frames = total
+  return

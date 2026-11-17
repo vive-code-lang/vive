@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's integer sine generator, after Nicolas George.
+import ../../avutil/rational/float.vive
+
+places: word
+places lut phase dst:mutbytes
+arithmetic wrapping
+
+extern c remainder bits divisor -> result = vss_fmod
+
+# Positive binary64 to integer, either truncating or rounding exact halves up.
+# Phase increments and their fractional numerators both fit in 32 bits.
+private fn phase_word bits nearest -> value
+  exponent = bits >> 52
+  if exponent < 1022 return 0
+  if exponent == 1022 return nearest
+  shift = 1075 - exponent
+  significand = (bits & 0xfffffffffffff) | 0x10000000000000
+  if nearest
+    significand += 1 << (shift - 1)
+  value = significand >> shift
+
+private fn configure_phase phase offset frequency rate
+  let hz sample_rate scale steps whole fractional denominator:f64, num den
+  fp.of_word sample_rate rate
+  rate_bits = sample_rate.bits
+  reduced = remainder(frequency, rate_bits)?
+  tail = remainder(reduced, 0x3ff0000000000000)?
+  limit = 2147483647 / rate
+  av_d2q tail limit num den ?
+  if den > limit
+    den = limit
+  den *= rate
+  fp.from_bits hz reduced
+  fp.from_bits scale 0x41f0000000000000
+  steps = hz * scale
+  steps /= sample_rate
+  step_bits = steps.bits
+  increment = phase_word(step_bits, 0)?
+  fp.of_word whole increment
+  fp.of_word denominator den
+  fractional = steps - whole
+  fractional *= denominator
+  frac_bits = fractional.bits
+  fraction = phase_word(frac_bits, 1)?
+  if fraction >= den
+    increment += 1
+    fraction = 0
+  startup = (0 - ((den + 1) >> 1)) & 0xffffffff
+  phase.u32le[offset] = 0
+  phase.u32le[offset + 4] = startup
+  phase.u32le[offset + 8] = increment & 0xffffffff
+  phase.u32le[offset + 12] = fraction
+  phase.u32le[offset + 16] = den
+
+fn source_sine_phase phase frequency factor rate
+  phase.u32le[40] = 0
+  phase.u32le[44] = 0
+  phase.u32le[48] = 0
+  configure_phase phase 0 frequency rate ?
+  if factor & 0x7fffffffffffffff
+    let freq multiple:f64
+    fp.from_bits freq frequency
+    fp.from_bits multiple factor
+    freq *= multiple
+    beep = freq.bits
+    configure_phase phase 20 beep rate ?
+    phase.u32le[44] = rate
+    phase.u32le[48] = rate / 25
+
+# Bisect unit-circle arcs by normalizing their chord. FFmpeg rounds one
+# half-step down and its reflected partner up before shifting the amplitude.
+fn source_sine_table lut
+  guard lut.len >= 65536
+  lut.u16le[0] = 0
+  lut.u16le[16384] = 32760
+  step = 8192
+  while step > 1
+    k = 65536
+    i = 0
+    while i < 4096
+      a = i << 1
+      b = (i + step) << 1
+      s = Word(lut.u16le[a]) + Word(lut.u16le[b])
+      c = Word(lut.u16le[16384 - a]) + Word(lut.u16le[16384 - b])
+      length2 = s * s + c * c
+      normalize:
+      quotient = 0x3ff8004000000000 / (k * length2)
+      next = (k + quotient + 1) >> 1
+      if next != k
+        k = next
+        goto normalize
+      lut.u16le[a + step] = (k * s + 32767) >> 16
+      lut.u16le[16384 - a - step] = (k * c + 32768) >> 16
+      i += step
+    step >>= 1
+  for at in 0..8193
+    x = at << 1
+    lut.u16le[x] = (Word(lut.u16le[x]) + 4) >> 3
+  for i in 0..8192
+    x = i << 1
+    lut.u16le[32768 - x] = lut.u16le[x]
+  for i in 0..16384
+    x = i << 1
+    lut.u16le[x + 32768] = (0 - Word(lut.u16le[x])) & 65535
+
+private fn advance edit phi rem, delta frac denominator
+  phi = (phi + delta) & 0xffffffff
+  rem = (rem + frac) & 0xffffffff
+  if !(rem >> 31)
+    rem = (rem - denominator) & 0xffffffff
+    phi = (phi + 1) & 0xffffffff
+
+# Two phase accumulators share a table. Beep phase advances only while the
+# beep is audible, and resumes from that phase in the next sample-rate period.
+fn source_sine_row table:bytes phase dst big
+  p = phase.u32le[0]
+  r = phase.u32le[4]
+  d = phase.u32le[8]
+  f = phase.u32le[12]
+  den = phase.u32le[16]
+  bp = phase.u32le[20]
+  br = phase.u32le[24]
+  bd = phase.u32le[28]
+  bf = phase.u32le[32]
+  bden = phase.u32le[36]
+  pos = phase.u32le[40]
+  period = phase.u32le[44]
+  beep = phase.u32le[48]
+  at = 0
+  while at < dst.len
+    value = table.u16le[(p >> 17) << 1]
+    invoke advance p r d f den ?
+    if pos < beep
+      b = table.u16le[(bp >> 17) << 1]
+      value = (value + (b << 1)) & 65535
+      invoke advance bp br bd bf bden ?
+    pos = (pos + 1) & 0xffffffff
+    if pos == period
+      pos = 0
+    dst.u16(big)[at] = value
+    at += 2
+  phase.u32le[0] = p
+  phase.u32le[4] = r
+  phase.u32le[20] = bp
+  phase.u32le[24] = br
+  phase.u32le[40] = pos

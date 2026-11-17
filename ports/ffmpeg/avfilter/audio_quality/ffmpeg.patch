@@ -1,0 +1,57 @@
+--- a/configure
++++ b/configure
+@@ -297,4 +297,5 @@
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
++  --enable-libvive-audio-quality use checked audio signal quality metrics [no]
+   --enable-libvorbis       enable Vorbis en/decoding via libvorbis,
+                            native implementation exists [no]
+@@ -2100,4 +2101,5 @@
+     libv4l2
+     libvmaf
++    libvive_audio_quality
+     libvorbis
+     libvpx
+@@ -7393,4 +7395,6 @@
+ enabled libvo_amrwbenc    && { check_pkg_config libvo_amrwbenc vo-amrwbenc vo-amrwbenc/enc_if.h E_IF_init ||
+                                require libvo_amrwbenc vo-amrwbenc/enc_if.h E_IF_init -lvo-amrwbenc; }
++enabled libvive_audio_quality && { require libvive_audio_quality audio_quality.h vive_quality_accumulate -lvive_audio_quality $libm_extralibs;
++                                   avfilter_extralibs="$avfilter_extralibs libvive_audio_quality_extralibs"; }
+ enabled libvorbis         && require_pkg_config libvorbis vorbis vorbis/codec.h vorbis_info_init &&
+                              require_pkg_config libvorbisenc vorbisenc vorbis/vorbisenc.h vorbis_encode_init
+--- a/libavfilter/af_asdr.c
++++ b/libavfilter/af_asdr.c
+@@ -29,7 +29,11 @@
+ 
+ typedef struct ChanStats {
++#if CONFIG_LIBVIVE_AUDIO_QUALITY
++    uint8_t lanes[24];
++#else
+     double u;
+     double v;
+     double uv;
++#endif
+ } ChanStats;
+ 
+@@ -43,7 +47,14 @@
+     AVFrame *cache[2];
+ 
++#if CONFIG_LIBVIVE_AUDIO_QUALITY
++    int mode, width;
++#else
+     int (*filter)(AVFilterContext *ctx, void *arg, int jobnr, int nb_jobs);
++#endif
+ } AudioSDRContext;
+ 
++#if CONFIG_LIBVIVE_AUDIO_QUALITY
++#include "audio_quality_adapter.h"
++#else
+ #define SDR_FILTER(name, type)                                                \
+ static int sdr_##name(AVFilterContext *ctx, void *arg, int jobnr, int nb_jobs)\
+@@ -247,4 +258,6 @@
+     av_freep(&s->chs);
+ }
++
++#endif
+ 
+ static const AVFilterPad inputs[] = {

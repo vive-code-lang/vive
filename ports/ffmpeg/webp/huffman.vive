@@ -22,7 +22,7 @@ private fn zero bytes:mutbytes size
     write bytes[edit at] u8(0)
     goto tail
 
-private fn build_tree lens:bytes edit tree:mutbytes n
+private fn build_tree lens:bytes edit tree:mutbytes n incomplete
   at = 64
   zero tree at?
   i = single = used = 0
@@ -54,7 +54,11 @@ private fn build_tree lens:bytes edit tree:mutbytes n
     start += count
     len += 1
   until len > 15
-  guard slots == 0
+  if slots != 0
+    guard incomplete != 0
+    # First unavailable 15-bit code. The primary FFmpeg VLC lookup consumes
+    # eight bits only when an incomplete prefix has a secondary table.
+    tree.u16le[32] = 32768 - slots
   i = 0
   while i < n
     len = lens[i]
@@ -74,6 +78,8 @@ fn symbol src edit pos, tree:bytes -> symbol
   n = tree.u16le[0]
   if n != 0 return n -% 1
   first, index, code, len = 0, 0, 0, 1
+  border = tree.u16le[32]
+  fallback = pos
   level:
   at = pos >> 3
   shift = pos & 7
@@ -85,16 +91,27 @@ fn symbol src edit pos, tree:bytes -> symbol
   n = tree.u16le[len <<% 1]
   end = first +% n
   if code >= end
+    if border != 0
+      if len == 8
+        if (code <<% 7) >= border
+          goto missing
+        fallback = pos
+      if len == 15
+        goto missing
     index +%= n
     first = end <<% 1
     len +%= 1
     guard len <= 15
     goto level
   symbol = tree.u16le[(code -% first +% index <<% 1) +% 64]
+  return
+  missing:
+  pos = fallback
+  return 0xffffffffffffffff
 
 arithmetic wrapping
 
-private fn read_tree src edit pos edit tree lens code:mutbytes alphabet
+private fn read_tree src edit pos edit tree lens code:mutbytes alphabet simple_alphabet incomplete
   width = 1
   flag = webp_read(..)?
   if flag == 1
@@ -103,13 +120,13 @@ private fn read_tree src edit pos edit tree lens code:mutbytes alphabet
     flag = webp_read(..)?
     select.eq width flag 0 1 8
     a = webp_read(..)?
-    guard a < alphabet
+    guard a < simple_alphabet
     if second == 0
       a += 1
       tree.u16le[0] = a
       return
     b = webp_read(.., 8)?
-    guard b < alphabet
+    guard b < simple_alphabet
     at = 64
     zero tree at?
     tree.u16le[2] = 2
@@ -129,7 +146,7 @@ private fn read_tree src edit pos edit tree lens code:mutbytes alphabet
     i += 1
   until i >= n
   n = 19
-  build_tree(.., edit code, n)?
+  build_tree(.., edit code, n, incomplete)?
   drop(flag)
   flag = webp_read(.., 1)?
   if flag == 0
@@ -148,6 +165,7 @@ private fn read_tree src edit pos edit tree lens code:mutbytes alphabet
   guard i < alphabet, 0 < tokens else finish
   tokens -= 1
   symbol = symbol(.., code)?
+  guard symbol <= 18
   if symbol < 16
     length = symbol
     select.eq previous length 0 previous length
@@ -172,7 +190,7 @@ private fn read_tree src edit pos edit tree lens code:mutbytes alphabet
   drop(symbol)
   goto next
   finish:
-  build_tree(.., alphabet)?
+  build_tree(.., alphabet, incomplete)?
 
 # All trees in a group share one byte bank. Layout depends only on the cache
 # alphabet, so a tile's group can be addressed without a native pointer table.
@@ -186,28 +204,36 @@ fn bank_info bits -> green bank
   bank = size + 1872
 
 # Build each prefix group once, preserving the bit position of its first pixel.
-fn groups src edit trees lens code:mutbytes start groups bits -> next
+private fn prefix_groups src edit trees lens code:mutbytes start groups bits distance_alphabet -> next
   let gsize bank
   guard groups in 1..65537
   gsize, bank = bank_info(bits)?
   needed = groups * bank
   guard needed <= trees.len
+  incomplete = 40 < distance_alphabet
   pos, at, i = start, 0, 0
   repeat
     cache = 1 << bits
     select.eq cache bits 0 0 cache
     n = cache + 280
-    read_tree .. trees[at,gsize] lens code n ?
+    read_tree .. trees[at,gsize] lens code n n incomplete ?
     at += gsize
     n, size, j = 256, 576, 0
     repeat
-      read_tree .. trees[at,size] lens code n ?
+      read_tree .. trees[at,size] lens code n n incomplete ?
       at += size
       j += 1
     until j >= 3
     n, size = 40, 144
-    read_tree .. trees[at,size] lens code n ?
+    read_tree .. trees[at,size] lens code n distance_alphabet incomplete ?
     at += size
     i += 1
   until i >= groups
   next = pos
+
+fn groups src edit trees lens code:mutbytes start groups bits -> next
+  invoke prefix_groups src trees lens code start groups bits 40 next ?
+
+# FFmpeg validates a simple distance symbol when a back-reference consumes it.
+fn registered_groups src edit trees lens code:mutbytes start groups bits -> next
+  invoke prefix_groups src trees lens code start groups bits 256 next ?

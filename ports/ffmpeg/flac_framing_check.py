@@ -132,7 +132,8 @@ def check_unary_work(tmp, lake):
     # A reader that searches the entire suffix and checks the count at the end
     # produces the same refusal, but exhausts this interpreter budget.
     driver = tmp / "BoundedUnary.lean"
-    driver.write_text('''import Vive.Core.Run
+    driver.write_text('''import Vive.Compiler.Load
+import Vive.Core.Run
 open Vive.Core
 def main (args : List String) : IO Unit := do
   let [path] := args | throw (IO.userError "expected bit_reader.vive")

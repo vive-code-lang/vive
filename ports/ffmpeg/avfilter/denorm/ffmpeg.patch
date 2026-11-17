@@ -1,0 +1,59 @@
+--- a/configure
++++ b/configure
+@@ -244,4 +244,5 @@
+   --enable-libilbc         enable iLBC de/encoding via libilbc [no]
+   --enable-libjack         enable JACK audio sound server [no]
++  --enable-libvive-denorm  use checked low-level waveform generation [no]
+   --enable-libjxl          enable JPEG XL de/encoding via libjxl [no]
+   --enable-libklvanc       enable Kernel Labs VANC processing [no]
+@@ -2056,4 +2057,5 @@
+     libilbc
+     libjack
++    libvive_denorm
+     libjxl
+     libklvanc
+@@ -7281,4 +7283,6 @@
+                                done || die "ERROR: libgsm not found"; }
+ enabled libilbc           && require libilbc ilbc.h WebRtcIlbcfix_InitDecode -lilbc $pthreads_extralibs
++enabled libvive_denorm    && { require libvive_denorm vive_denorm.h vive_denorm_row -lvive_denorm;
++                               avfilter_extralibs="$avfilter_extralibs libvive_denorm_extralibs"; }
+ enabled libjxl            && require_pkg_config libjxl "libjxl >= 0.7.0" jxl/decode.h JxlDecoderVersion &&
+                              require_pkg_config libjxl_threads "libjxl_threads >= 0.7.0" jxl/thread_parallel_runner.h JxlThreadParallelRunner
+--- a/libavfilter/af_adenorm.c
++++ b/libavfilter/af_adenorm.c
+@@ -35,13 +35,20 @@
+     const AVClass *class;
+ 
++#if !CONFIG_LIBVIVE_DENORM
+     double level;
++#endif
+     double level_db;
+     int type;
+     int64_t in_samples;
+ 
++#if !CONFIG_LIBVIVE_DENORM
+     void (*filter[NB_TYPES])(AVFilterContext *ctx, void *dst,
+                              const void *src, int nb_samples);
++#endif
+ } ADenormContext;
+ 
++#if CONFIG_LIBVIVE_DENORM
++#include "denorm_adapter.h"
++#else
+ static void dc_denorm_fltp(AVFilterContext *ctx, void *dstp,
+                            const void *srcp, int nb_samples)
+@@ -232,4 +239,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad adenorm_inputs[] = {
+     {
+@@ -244,5 +253,7 @@
+         .name         = "default",
+         .type         = AVMEDIA_TYPE_AUDIO,
++#if !CONFIG_LIBVIVE_DENORM
+         .config_props = config_output,
++#endif
+     },
+ };

@@ -1,0 +1,8 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c warning logger event value = ff_vive_ape_log
+
+fn ape_bad_width logger width
+  if logger
+    warning(logger, 15, width)?

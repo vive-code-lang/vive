@@ -1,0 +1,179 @@
+--- a/configure
++++ b/configure
+@@ -318,4 +318,5 @@
+   --enable-libxml2         enable XML parsing using the C library libxml2, needed
+                            for dash and imf demuxing support [no]
++  --enable-libvive-signal-sources use checked sine, silence and noise sources [no]
+   --enable-libzimg         enable z.lib, needed for zscale filter [no]
+   --enable-libzmq          enable message passing via libzmq [no]
+@@ -2109,4 +2110,5 @@
+     libxeveb
+     libxml2
++    libvive_signal_sources
+     libzimg
+     libzmq
+@@ -7439,4 +7441,6 @@
+ enabled libxeveb          && require_pkg_config libxeveb "xeveb >= 0.5.1" "xeve.h" xeve_encode
+ enabled libxvid           && require libxvid xvid.h xvid_global -lxvidcore
++enabled libvive_signal_sources && { require libvive_signal_sources signal_sources.h vive_source_sine_table -lvive_signal_sources;
++                                    avfilter_extralibs="$avfilter_extralibs libvive_signal_sources_extralibs"; }
+ enabled libzimg           && require_pkg_config libzimg "zimg >= 2.7.0" zimg.h zimg_get_api_version
+ enabled libzmq            && require_pkg_config libzmq "libzmq >= 4.2.1" zmq.h zmq_ctx_new
+--- a/libavfilter/Makefile
++++ b/libavfilter/Makefile
+@@ -188,4 +188,5 @@
+ OBJS-$(CONFIG_SINC_FILTER)                   += asrc_sinc.o
+ OBJS-$(CONFIG_SINE_FILTER)                   += asrc_sine.o
++OBJS-$(CONFIG_LIBVIVE_SIGNAL_SOURCES)     += vive_signal_sources.o
+ 
+ OBJS-$(CONFIG_WHISPER_FILTER)                += af_whisper.o
+--- /dev/null
++++ b/libavfilter/vive_signal_sources.c
+@@ -0,0 +1,8 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <math.h>
++#include "config.h"
++#include "audio.h"
++#include "avfilter.h"
++#include "filters.h"
++#include "formats.h"
++#include "signal_sources_adapter.h"
+--- a/libavfilter/asrc_anullsrc.c
++++ b/libavfilter/asrc_anullsrc.c
+@@ -62,4 +62,8 @@
+ AVFILTER_DEFINE_CLASS(anullsrc);
+ 
++#if CONFIG_LIBVIVE_SIGNAL_SOURCES
++#include "source_link.h"
++VSS_QUERY(ANullContext, VSS_SILENCE, &s->ch_layout)
++#else
+ static int query_formats(const AVFilterContext *ctx,
+                          AVFilterFormatsConfig **cfg_in,
+@@ -77,5 +81,9 @@
+     return ff_set_common_channel_layouts_from_list2(ctx, cfg_in, cfg_out, chlayouts);
+ }
++#endif
+ 
++#if CONFIG_LIBVIVE_SIGNAL_SOURCES
++#include "null_source.h"
++#else
+ static av_cold int config_props(AVFilterLink *outlink)
+ {
+@@ -113,4 +121,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad avfilter_asrc_anullsrc_outputs[] = {
+     {
+--- a/libavfilter/asrc_anoisesrc.c
++++ b/libavfilter/asrc_anoisesrc.c
+@@ -39,8 +39,12 @@
+ 
+     int64_t pts;
++#if CONFIG_LIBVIVE_SIGNAL_SOURCES
++    uint8_t rng[260], history[56];
++#else
+     int infinite;
+     double (*filter)(double white, double *buf);
+     double buf[7];
+     AVLFG c;
++#endif
+ } ANoiseSrcContext;
+ 
+@@ -84,4 +88,8 @@
+ AVFILTER_DEFINE_CLASS(anoisesrc);
+ 
++#if CONFIG_LIBVIVE_SIGNAL_SOURCES
++#include "source_link.h"
++VSS_QUERY(ANoiseSrcContext, VSS_NOISE, NULL)
++#else
+ static av_cold int query_formats(const AVFilterContext *ctx,
+                                  AVFilterFormatsConfig **cfg_in,
+@@ -105,5 +113,9 @@
+     return ff_set_common_samplerates_from_list2(ctx, cfg_in, cfg_out, sample_rates);
+ }
+-
++#endif
++
++#if CONFIG_LIBVIVE_SIGNAL_SOURCES
++#include "noise_source.h"
++#else
+ static double white_filter(double white, double *buf)
+ {
+@@ -232,4 +244,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad anoisesrc_outputs[] = {
+     {
+--- a/libavfilter/asrc_sine.c
++++ b/libavfilter/asrc_sine.c
+@@ -49,4 +49,7 @@
+     int16_t *sin;
+     int64_t pts;
++#if CONFIG_LIBVIVE_SIGNAL_SOURCES
++    uint8_t phase[52];
++#else
+     SamplingContext signal;
+     SamplingContext beep;
+@@ -54,4 +57,5 @@
+     unsigned beep_index;
+     unsigned beep_length;
++#endif
+ } SineContext;
+ 
+@@ -94,4 +98,5 @@
+ #define AMPLITUDE_SHIFT 3
+ 
++#if !CONFIG_LIBVIVE_SIGNAL_SOURCES
+ static void make_sin_table(int16_t *sin)
+ {
+@@ -134,4 +139,6 @@
+ }
+ 
++#endif
++
+ static const char *const var_names[] = {
+     "n",
+@@ -150,4 +157,7 @@
+ };
+ 
++#if CONFIG_LIBVIVE_SIGNAL_SOURCES
++#include "sine_source.h"
++#else
+ static void sampling_init(SamplingContext *c, double frequency, int sample_rate)
+ {
+@@ -204,4 +214,6 @@
+ }
+ 
++#endif
++
+ static av_cold void uninit(AVFilterContext *ctx)
+ {
+@@ -213,4 +225,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_SIGNAL_SOURCES
++#include "source_link.h"
++VSS_QUERY(SineContext, VSS_SINE, NULL)
++#else
+ static av_cold int query_formats(const AVFilterContext *ctx,
+                                  AVFilterFormatsConfig **cfg_in,
+@@ -232,5 +248,7 @@
+     return ff_set_common_samplerates_from_list2(ctx, cfg_in, cfg_out, sample_rates);
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_SIGNAL_SOURCES
+ static av_cold int config_props(AVFilterLink *outlink)
+ {
+@@ -291,4 +309,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad sine_outputs[] = {
+     {

@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg XPM decoder, Copyright (c) 2012 Paul B Mahol and 2017 Paras Chadha.
+import ../../../core/std/ascii_unsigned.vive
+import ../../../core/std/byte_copy.vive
+
+places: word
+arithmetic wrapping
+
+# A delimiter inside a line or block comment is ordinary text. The historical
+# reader also advances past the terminating NUL inside an unfinished comment.
+fn xpm_delimiter src:bytes at target -> stop
+  pos, n = at, src.len
+  scan:
+  while pos < n
+    c = src[pos]
+    if c == 0 return pos
+    if c == 47 && pos + 1 < n
+      second = src[pos + 1]
+      if second == 47
+        pos += 2
+        while pos < n && src[pos] != 0 && src[pos] != 10
+          pos += 1
+        pos += 1
+        goto scan
+      if second == 42
+        pos += 2
+        while pos < n && src[pos] != 0
+          if src[pos] == 42 && pos + 1 < n && src[pos + 1] == 47
+            goto close
+          pos += 1
+        close:
+        pos += 2
+        goto scan
+    if c == target return pos
+    pos += 1
+  return pos
+
+fn xpm_snapshot src:bytes edit dst:mutbytes
+  invoke byte_copy_into src dst ?
+  dst[src.len] = 0
+
+private fn xpm_uint src:bytes edit at, limit -> field
+  next, value, overflow = ascii_unsigned_decimal(src, at, limit)?
+  guard next != at
+  at = next
+  return value & 0xffffffff
+
+# sscanf counts the four assignments even if the closing quote or comma fails
+# to match. The caller applies FFmpeg's dimension check before inspecting cpp.
+fn xpm_parameters src:bytes limit -> status w h colors cpp after
+  pos, n = 0, src.len
+  while pos + 9 < n
+    # ASCII "/* XPM */".
+    if src.u64be[pos] == 0x2f2a2058504d202a && src[pos + 8] == 47
+      goto signature
+    pos += 1
+  return 1, 0, 0, 0, 0, 0
+  signature:
+  quote = xpm_delimiter(src, pos, 34)?
+  guard quote < n, src[quote] == 34 else invalid
+  pos = quote + 1
+  let width height count unit
+  xpm_uint src pos limit width else invalid
+  xpm_uint src pos limit height else invalid
+  xpm_uint src pos limit count else invalid
+  xpm_uint src pos limit unit else invalid
+  comma = xpm_delimiter(src, quote, 44)?
+  return 0, width, height, count, unit, comma + 1
+  invalid:
+  return 2, 0, 0, 0, 0, 0
+
+fn xpm_index src:bytes at cpp -> index
+  n, multiplier, pos = 0, 1, at
+  stop = pos + cpp
+  guard stop <= src.len
+  while pos < stop
+    digit = src[pos] - 32
+    guard digit < 223
+    n += digit * multiplier
+    multiplier *= 223
+    pos += 1
+  return n

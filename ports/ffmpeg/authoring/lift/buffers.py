@@ -6,70 +6,16 @@ share one loan and see each other's stores. A null binding selects the null
 branch. The adapter supplies the actual lengths, offsets and native byte order.
 """
 import argparse
-from dataclasses import dataclass, replace
+from dataclasses import replace
 import json
+import os
 from pathlib import Path
-import re
 import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from scalar import Integer, IntegerExpressions, Module, target_types
-
-
-def plus(a, b):
-    if a == "0" or b == "0":
-        return b if a == "0" else a
-    return f"({a} + {b})"
-
-
-def scaled(index, size):
-    return index if size == 1 else f"({index} * {size})"
-
-
-@dataclass(frozen=True)
-class Address:
-    base: str
-    start: str
-    offset: str = "0"
-    extent: int | None = None  # Size of an embedded C array, in bytes.
-    maximum: int | None = 0  # A proved nonnegative upper bound for offset.
-
-    def at(self, offset, maximum=None):
-        if offset.isdecimal():
-            maximum = int(offset)
-        bound = self.maximum + maximum if self.maximum is not None and maximum is not None else None
-        return replace(self, offset=plus(self.offset, offset), maximum=bound)
-
-    def index(self):
-        return plus(self.start, self.offset)
-
-
-def fields(ast, layouts):
-    """Pair Clang's field declaration IDs with target layout byte offsets."""
-    offsets = {}
-    for name, values in re.findall(r"Type: struct ([^\n]+)\n.*?FieldOffsets: \[([^\]]*)\]",
-                                   layouts, re.S):
-        offsets[name] = [int(n.strip()) for n in values.split(",") if n.strip()]
-    result = {}
-    for decl in ast["inner"]:
-        if decl["kind"] != "RecordDecl" or decl.get("tagUsed") != "struct":
-            continue
-        members = [m for m in decl.get("inner", []) if m["kind"] == "FieldDecl"]
-        positions = offsets.get(decl.get("name"))
-        if not positions or len(positions) != len(members):
-            continue
-        for m, position in zip(members, positions):
-            if not m.get("isBitfield") and position % 8 == 0:
-                result[m["id"]] = (position // 8, Module.spelling(m))
-    return result
-
-
-def pointer_type(spelling):
-    pointee, star, qualifiers = spelling.rpartition("*")
-    if star and all(v in ("restrict", "const") for v in qualifiers.split()):
-        return pointee.strip()
-    return None
+from c_views import Address, plus, pointer_type, record_layouts, scaled
 
 
 def changed_variables(node):
@@ -87,9 +33,12 @@ def changed_variables(node):
 
 
 class Function(IntegerExpressions):
-    def __init__(self, scalars, offsets, decl, spec):
+    def __init__(self, scalars, layouts, builtins, decl, spec):
         super().__init__(scalars.types, scalars.reference)
-        self.offsets, self.decl, self.spec = offsets, decl, spec
+        self.layout = layouts
+        self.decl, self.spec = decl, spec
+        self.uses_signed_divmod = False
+        self.libc = builtins
         self.locals, self.pointers = {}, {}
         self.changed = changed_variables(decl)
         self.used = {"nativeBig"}
@@ -107,19 +56,22 @@ class Function(IntegerExpressions):
         self.used.add(name)
         return name
 
-    def element(self, spelling):
-        name = spelling.removeprefix("const ")
-        if name not in self.types:
-            raise ValueError(f"unsupported buffer element {spelling}")
-        return self.types[name]
-
     def name_of(self, ref):
         if ref["id"] not in self.locals:
             raise ValueError("nonlocal access: " + ref["name"])
         return self.locals[ref["id"]]
 
     def pointee_size(self, n):
-        return self.element(pointer_type(self.spelling(n))).bits // 8
+        pointee = pointer_type(self.spelling(n))
+        if pointee is None:
+            raise ValueError("expected a typed C pointer")
+        return self.layout.byte_size(pointee)
+
+    def check_subobject(self, address, size):
+        if address.extent is not None and size > address.extent:
+            raise ValueError("access wider than its embedded C object")
+        if address.extent is not None and (address.maximum is None or address.maximum > address.extent - size):
+            self.emit(f"guard {address.offset} <= {address.extent - size}")
 
     def address(self, n):
         kind, children = n["kind"], n.get("inner", [])
@@ -128,28 +80,41 @@ class Function(IntegerExpressions):
             if key in self.pointers and self.pointers[key] is not None:
                 return self.pointers[key]
             raise ValueError("expected a bound, present buffer")
-        if kind == "ImplicitCastExpr" and n["castKind"] == "BitCast":
-            if self.pointee_size(n) != self.pointee_size(children[0]):
+        if kind in ("ImplicitCastExpr", "CStyleCastExpr") and n["castKind"] == "BitCast":
+            destination = pointer_type(self.spelling(n)).removeprefix("const ")
+            source = self.pointee_size(children[0])
+            if destination in self.layout.packed_aliases and source != 1:
+                raise ValueError("a packed scalar view requires a byte pointer")
+            if destination not in self.layout.packed_aliases and self.pointee_size(n) != source:
                 raise ValueError("pointer reinterpretation changes the element size")
             return self.address(children[0])
-        if kind == "ParenExpr" or kind == "ImplicitCastExpr" and n["castKind"] in (
+        if kind == "ParenExpr" or kind in ("ImplicitCastExpr", "CStyleCastExpr") and n["castKind"] in (
                 "LValueToRValue", "ArrayToPointerDecay", "NoOp"):
             return self.address(children[0])
-        if kind == "MemberExpr" and n.get("isArrow"):
-            if n["referencedMemberDecl"] not in self.offsets:
+        if kind == "MemberExpr":
+            if n["referencedMemberDecl"] not in self.layout.members:
                 raise ValueError("unsupported record member " + n["name"])
-            offset, kind = self.offsets[n["referencedMemberDecl"]]
+            offset, kind = self.layout.members[n["referencedMemberDecl"]]
             parent = self.address(children[0])
             at = parent.at(str(offset)).index()
-            array = re.fullmatch(r"(.+?)\[(\d+)\]", kind)
-            size = int(array[2]) * self.element(array[1]).bits // 8 if array else self.element(kind).bits // 8
-            return Address(parent.base, at, extent=size)
+            return Address(parent.base, at, extent=self.layout.byte_size(kind))
+        if kind == "BinaryOperator" and n["opcode"] in ("+", "-"):
+            left, right = children
+            if n["opcode"] == "+" and not pointer_type(self.spelling(left)):
+                left, right = right, left
+            addr = self.address(left)
+            delta = scaled(self.expression(right), self.pointee_size(left))
+            return addr.at(delta if n["opcode"] == "+" else f"(0 - {delta})")
         if kind == "ArraySubscriptExpr":
             base, index = children
-            addr, size = self.address(base), self.integer(n).bits // 8
-            ty = self.integer(index)
+            addr, spelling = self.address(base), self.spelling(n)
+            size, ty = self.layout.byte_size(spelling), self.integer(index)
             bound = None if ty.signed else ((1 << ty.bits) - 1) * size
-            return addr.at(scaled(self.expression(index), size), bound)
+            address = addr.at(scaled(self.expression(index), size), bound)
+            if "[" in spelling or spelling.removeprefix("const ") in self.layout.sizes:
+                self.check_subobject(address, size)
+                return Address(address.base, address.index(), extent=size)
+            return address
         if kind == "UnaryOperator" and n["opcode"] == "*":
             return self.address(children[0])
         if kind == "UnaryOperator" and n["opcode"] in ("++", "--"):
@@ -164,11 +129,59 @@ class Function(IntegerExpressions):
             return replace(addr, offset=old) if n["isPostfix"] else self.pointers[key]
         raise ValueError("unsupported pointer expression " + kind)
 
+    @staticmethod
+    def call_target(node):
+        if node.get("kind") != "CallExpr":
+            return None
+        callee = node["inner"][0]
+        if callee.get("castKind") not in ("BuiltinFnToFnPtr", "FunctionToPointerDecay"):
+            return None
+        return callee["inner"][0].get("referencedDecl", {}).get("name")
+
+    @staticmethod
+    def without_void_cast(node):
+        if node.get("castKind") == "BitCast" and pointer_type(Module.spelling(node)) in ("void", "const void"):
+            return node["inner"][0]
+        return node
+
+    @staticmethod
+    def direct_pointer(node):
+        while node["kind"] in ("ParenExpr", "ImplicitCastExpr", "CStyleCastExpr"):
+            node = node["inner"][0]
+        return node.get("referencedDecl", {}).get("id") if node["kind"] == "DeclRefExpr" else None
+
+    def copy_bytes(self, node, fortified):
+        args = node["inner"][1:]
+        if len(args) != (4 if fortified else 3):
+            raise ValueError("unsupported byte copy signature")
+        dst, src = (self.address(self.without_void_cast(n)) for n in args[:2])
+        length = self.expression(args[2])
+        if not length.isdecimal():
+            saved = self.fresh("copySize")
+            self.emit(f"{saved} = {length}")
+            length = saved
+        if fortified:
+            limit = args[3]
+            if self.call_target(limit) == "__builtin_object_size":
+                origin, selector = limit["inner"][1:]
+                declare = self.direct_pointer(origin)
+                if declare is None or declare != self.direct_pointer(args[0]) or selector.get("value") != "0":
+                    raise ValueError("unsupported fortified object-size bound")
+            else:
+                self.emit(f"guard {length} <= {self.expression(limit)}")
+        for buf in (dst, src):
+            if buf.extent is not None:
+                self.emit(f"guard {buf.offset} <= {buf.extent}, {length} <= ({buf.extent} - {buf.offset})")
+        index = self.fresh("copied")
+        self.emit(f"{index} = 0")
+        self.emit(f"while {index} < {length}")
+        self.emit(f"  {dst.base}[{plus(dst.index(), index)}] = {src.base}[{plus(src.index(), index)}]?")
+        self.emit(f"  {index} += 1")
+
     def access(self, n):
         address, ty = self.address(n), self.integer(n)
         size = ty.bits // 8
-        if address.extent is not None and (address.maximum is None or address.maximum > address.extent - size):
-            self.emit(f"guard {address.offset} <= {address.extent - size}")
+        self.check_subobject(address, size)
         mode = "" if size == 1 else f".u{ty.bits}(nativeBig)"
         return f"{address.base}{mode}[{address.index()}]"
 
@@ -197,6 +210,14 @@ class Function(IntegerExpressions):
             read = self.access(n) + "?"
             ty = self.integer(n)
             return ty.convert(read) if ty.signed and bits > ty.bits else read
+        if kind == "BinaryOperator" and n["opcode"] in ("/", "%"):
+            a, b = (self.expression(c) for c in children)
+            if not self.integer(children[0]).signed:
+                return f"({a} {n['opcode']} {b})"
+            self.uses_signed_divmod = True
+            q, r = self.fresh("quotient"), self.fresh("remainder")
+            self.emit(f"{q}, {r} = signed_divmod({a}, {b})?")
+            return q if n["opcode"] == "/" else r
         if kind == "ConditionalOperator":
             condition, yes, no = children
             present = self.known_condition(condition)
@@ -258,12 +279,25 @@ class Function(IntegerExpressions):
 
     def block(self, node):
         self.indent += "  "
+        before = len(self.lines)
         returned = self.statement(node)
+        if len(self.lines) == before:
+            self.emit("let " + self.fresh("unused"))
         self.indent = self.indent[:-2]
         return returned
 
     def statement(self, n):
         kind, items = n["kind"], n.get("inner", [])
+        if kind == "NullStmt":
+            return
+        if kind == "CallExpr":
+            name = self.call_target(n)
+            if name in ("__builtin_memcpy", "__builtin___memcpy_chk") or (
+                    name == "memcpy" and name in self.libc):
+                self.copy_bytes(n, name.endswith("_chk"))
+                return
+        if kind == "ParenExpr":
+            return self.statement(items[0])
         if kind == "CompoundStmt":
             for child in items:
                 if self.statement(child):
@@ -413,20 +447,33 @@ class Function(IntegerExpressions):
         return "\n".join([" ".join(["fn", self.spec["name"], *names, *positions, "nativeBig", *outputs]), *self.lines])
 
 
-def lift_buffers(source, specs, clang, flags):
+def lift_buffers(source, specs, clang, flags, *, output=None, stdlib=None):
     common = [clang, *flags, "-x", "c", "-fsyntax-only"]
     ast = json.loads(subprocess.check_output([*common, "-Xclang", "-ast-dump=json", source]))
     layouts = subprocess.check_output([*common, "-Xclang", "-fdump-record-layouts-complete",
                                         "-Xclang", "-fdump-record-layouts-simple", source], text=True)
     scalars = Module(ast, target_types(clang, flags), [], "lift_")
-    offsets = fields(ast, layouts)
-    bodies = []
+    builtins = {n["name"] for n in ast["inner"] if n["kind"] == "FunctionDecl"
+                                  and n.get("name") not in scalars.definitions
+                                  and any(a["kind"] == "BuiltinAttr" for a in n.get("inner", []))}
+    if scalars.types["char"].bits != 8:
+        raise ValueError("byte views require eight-bit C bytes")
+    records = record_layouts(ast, layouts, scalars.types)
+    bodies, needs_divmod = [], False
     for spec in specs:
         try:
-            bodies.append(Function(scalars, offsets, scalars.definitions[spec["function"]], spec).render())
+            function = Function(scalars, records, builtins, scalars.definitions[spec["function"]], spec)
+            bodies.append(function.render())
+            needs_divmod |= function.uses_signed_divmod
         except (KeyError, ValueError) as e:
             raise ValueError(f"{spec['function']}: {e}") from None
-    return scalars.render() + "\n" + "\n\n".join(bodies) + "\n"
+    prelude = ""
+    if needs_divmod:
+        stdlib = Path(stdlib) if stdlib else Path(__file__).resolve().parents[4] / "core/std"
+        helper = stdlib / "signed_divmod.vive"
+        path = os.path.relpath(helper, Path(output).resolve().parent) if output else helper
+        prelude = f"import {path}\n\n"
+    return prelude + scalars.render() + "\n" + "\n\n".join(bodies) + "\n"
 
 
 if __name__ == "__main__":
@@ -434,11 +481,18 @@ if __name__ == "__main__":
     parser.add_argument("source", type=Path)
     parser.add_argument("shapes", type=Path)
     parser.add_argument("--clang", default="clang")
+    parser.add_argument("-o", "--output", type=Path)
+    parser.add_argument("--stdlib", type=Path)
     parser.add_argument("-I", action="append", default=[])
     parser.add_argument("--cflag", action="append", default=[])
     args = parser.parse_args()
     try:
-        print(lift_buffers(args.source, json.loads(args.shapes.read_text()), args.clang,
-                           ["-std=c11", *["-I" + i for i in args.I], *args.cflag]), end="")
+        module = lift_buffers(args.source, json.loads(args.shapes.read_text()), args.clang,
+                              ["-std=c11", *["-I" + i for i in args.I], *args.cflag],
+                              output=args.output, stdlib=args.stdlib)
+        if args.output:
+            args.output.write_text(module)
+        else:
+            print(module, end="")
     except ValueError as error:
         parser.exit(1, str(error) + "\n")

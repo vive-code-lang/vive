@@ -2,11 +2,13 @@
 #define _POSIX_C_SOURCE 200809L
 #include <assert.h>
 #include <inttypes.h>
+#include <limits.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
 #include <libavcodec/avcodec.h>
+#include <libavutil/cpu.h>
 #include <libavutil/intreadwrite.h>
 #include <libavutil/opt.h>
 
@@ -25,7 +27,7 @@ static int guarded_buffer(AVCodecContext *ctx, AVFrame *frame, int flags)
     int width = av_get_bytes_per_sample(frame->format);
     int bytes = width * frame->nb_samples * channels / planes;
     /* Stock SIMD may write the default aligned payload; guard beyond it. */
-    int payload = (STOCK_PADDING || getenv("VIVE_FLAC_FALLBACK_PADDING"))
+    int payload = STOCK_PADDING
         ? av_samples_get_buffer_size(NULL, channels, frame->nb_samples, frame->format, 0) / planes
         : (bytes + 31) & ~31;
     int stride = payload + 32;
@@ -80,7 +82,7 @@ static void write_pcm(const AVFrame *frame, FILE *file)
     int logical = frame->nb_samples * width * channels / planes;
     for (int p = 0; p < planes; ++p) {
         assert(frame->extended_data[p] == frame->buf[p]->data && frame->linesize[0] > logical);
-        for (int i = (STOCK_PADDING || getenv("VIVE_FLAC_FALLBACK_PADDING")) ? frame->linesize[0] - 32 : logical; i < frame->linesize[0]; ++i)
+        for (int i = STOCK_PADDING ? frame->linesize[0] - 32 : logical; i < frame->linesize[0]; ++i)
             assert(frame->extended_data[p][i] == 0xa5);
     }
     for (int i = 0; i < frame->nb_samples; ++i) {
@@ -103,6 +105,12 @@ int main(int argc, char **argv)
 {
     /* Length-framed AVPackets, raw STREAMINFO or '-', requested layout, repeats, PCM output or '-'. */
     assert(argc == 6);
+    const char *cpu_flags = getenv("VIVE_FLAC_CPU_FLAGS");
+    if (cpu_flags) {
+        unsigned flags = 0;
+        assert(av_parse_cpu_caps(&flags, cpu_flags) >= 0);
+        av_force_cpu_flags(flags & av_get_cpu_flags());
+    }
     FILE *batch = fopen(argv[1], "rb");
     AVPacket **packets = NULL;
     assert(batch);
@@ -118,20 +126,30 @@ int main(int argc, char **argv)
     assert(fmt != AV_SAMPLE_FMT_NONE);
     ctx->request_sample_fmt = fmt;
     ctx->thread_count = 1;
+    AVChannelLayout layout = {0};
+    const char *caller_layout = getenv("VIVE_FLAC_LAYOUT");
+    if (caller_layout) {
+        assert(av_channel_layout_from_string(&layout, caller_layout) == 0);
+        assert(av_channel_layout_copy(&ctx->ch_layout, &layout) == 0);
+    }
     AVBufferRef *guards[AV_NUM_DATA_POINTERS] = { 0 };
     if (getenv("VIVE_FLAC_CHECK_UNTOUCHED"))
         ctx->opaque = guards;
     if (pcm)
         ctx->get_buffer2 = guarded_buffer;
-    if (getenv("VIVE_FLAC_STRICT"))
-        ctx->err_recognition = AV_EF_CRCCHECK | AV_EF_EXPLODE;
+    const char *errors = getenv("VIVE_FLAC_ERRORS");
+    if (errors)
+        ctx->err_recognition = (int)strtol(errors, NULL, 0);
     if (getenv("VIVE_FLAC_OLD_LPC"))
         assert(av_opt_set_int(ctx->priv_data, "use_buggy_lpc", 1, 0) == 0);
     if (strcmp(argv[2], "-")) {
         FILE *info = fopen(argv[2], "rb");
-        ctx->extradata_size = 34;
-        ctx->extradata = av_mallocz(34 + AV_INPUT_BUFFER_PADDING_SIZE);
-        assert(info && ctx->extradata && fread(ctx->extradata, 1, 34, info) == 34);
+        assert(info && fseek(info, 0, SEEK_END) == 0);
+        long size = ftell(info);
+        assert(size >= 0 && size <= INT_MAX && fseek(info, 0, SEEK_SET) == 0);
+        ctx->extradata_size = (int)size;
+        ctx->extradata = av_mallocz(size + AV_INPUT_BUFFER_PADDING_SIZE);
+        assert(ctx->extradata && fread(ctx->extradata, 1, size, info) == (size_t)size);
         fclose(info);
     }
     int ret = avcodec_open2(ctx, codec, NULL);
@@ -144,6 +162,10 @@ int main(int argc, char **argv)
                 enum AVSampleFormat actual = ctx->bits_per_raw_sample > 16
                     ? (av_sample_fmt_is_planar(fmt) ? AV_SAMPLE_FMT_S32P : AV_SAMPLE_FMT_S32) : fmt;
                 assert(frame->format == actual && n > 0 && ch > 0 && frame->sample_rate > 0);
+                if (caller_layout && ch == layout.nb_channels) {
+                    assert(frame->ch_layout.order == layout.order);
+                    assert(av_channel_layout_compare(&frame->ch_layout, &layout) == 0);
+                }
                 if (getenv("VIVE_FLAC_TRACE_FRAMES")) {
                     assert(frame->ch_layout.order == AV_CHANNEL_ORDER_NATIVE);
                     fprintf(stderr, "frame %d %d %d %s %" PRIu64 "\n", n, ch, frame->sample_rate,
@@ -170,6 +192,7 @@ int main(int argc, char **argv)
     printf("%" PRIu64 " %" PRIu64 " %" PRIu64 " %" PRIu64 "\n", elapsed, frames, samples, digest);
     av_frame_free(&frame);
     avcodec_free_context(&ctx);
+    av_channel_layout_uninit(&layout);
     for (int p = 0; p < AV_NUM_DATA_POINTERS && guards[p]; ++p) {
         for (size_t i = 0; i < guards[p]->size; ++i)
             assert(guards[p]->data[i] == 0xa5);

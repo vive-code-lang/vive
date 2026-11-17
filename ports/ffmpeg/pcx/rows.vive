@@ -1,0 +1,148 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# RLE bounds are independent for each scanline, across its consecutive planes.
+import ../../../core/std/byte_ranges.vive
+import ../../../core/std/bit_unpack.vive
+
+places: word
+arithmetic wrapping
+
+fn pcx_unpack_line src:bytes edit dst:mutbytes -> consumed
+  stage(results)
+  i, consumed = 0, 0
+  size, limit = dst.len, src.len
+  while i < size
+    read src[edit consumed] u8(value)
+    if value >= 192
+      if consumed < limit
+        count = min(value & 63, size - i)
+        read src[edit consumed] u8(value)
+        invoke byte_fill dst i count value ?
+        i += count
+        goto next
+    dst[i] = value
+    i += 1
+    next:
+
+fn pcx_expand_row src:bytes edit dst:mutbytes width bits planes pitch
+  if bits == 8
+    if planes == 1
+      invoke byte_copy_into src[0,width] dst ?
+      return
+    x = 0
+    while x < width
+      r = src[x]
+      g = src[pitch + x]
+      b = src[2 * pitch + x]
+      color = r << 16 | (g << 8) | b
+      dst.u24be[x * 3] = color
+      x += 1
+    return
+  x = 0
+  if bits != 1
+    mask = (1 << bits) - 1
+    while x < width
+      pos = x * bits
+      value = src[pos >> 3]
+      shift = 8 - (pos & 7) - bits
+      dst[x] = (value >> shift) & mask
+      x += 1
+    return
+  # One byte from each bitplane supplies eight adjacent palette indices.
+  while width - x >= 8
+    p, color = 0, 0
+    while p < planes
+      chunk = src[(x >> 3) + p * pitch]
+      lanes = bits_expand_msb8(chunk)?
+      color |= lanes << p
+      drop(lanes)
+      p += 1
+    dst.u64le[x] = color
+    x += 8
+  while x < width
+    p, color = 0, 0
+    shift = 7 - (x & 7)
+    while p < planes
+      chunk = src[(x >> 3) + p * pitch]
+      color |= ((chunk >> shift) & 1) << p
+      p += 1
+    dst[x] = color
+    x += 1
+
+# Emit one complete wire run. A counted run takes exactly two output bytes.
+private fn emit_run edit dst:mutbytes at pixel count -> next
+  # A low singleton keeps its offset and overwrites the prefix byte.
+  let threshold, extra
+  select.lt threshold pixel 192 2 1
+  select.lt extra count threshold 0 1
+  prefix = count | 192
+  dst[at] = prefix
+  sample = at + extra
+  dst[sample] = pixel
+  next = sample + 1
+
+# The source contains active samples only. A plane with odd byte width
+# ends with one zero file byte, which can join the final run.
+fn pcx_pack_line src:bytes edit dst:mutbytes active pitch planes -> written
+  let next, group, mask, block
+  max_run = 63
+  select.eq group planes 1 8 3
+  select.eq mask planes 1 0xffffffffffffffff 0x00ff0000ff0000ff
+  advance = group * planes
+  p = out = 0
+  plane:
+  guard p < planes else done
+  at = p
+  current = src[at]
+  at += planes
+  x = count = 1
+  sample:
+  guard x < active else tail
+  value = src[at]
+  at += planes
+  x += 1
+  guard value == current else new_run
+  guard count < max_run else new_run
+  count += 1
+  repeated = current * 0x0101010101010101
+  # Skip a whole matching group in a flat or interleaved image. The RGB
+  # mask selects only bytes 0, 3 and 6 of the checked eight-byte window.
+  repeat_group:
+  room = active - x
+  guard group <= room else sample
+  room = max_run - count
+  guard group <= room else sample
+  bytes.read block src at u64le else sample
+  block ^= repeated
+  block &= mask
+  guard block == 0 else sample
+  at += advance
+  x += group
+  count += group
+  goto repeat_group
+  new_run:
+  invoke emit_run dst out current count next ?
+  out = next
+  drop next
+  current = value
+  count = 1
+  goto sample
+  tail:
+  guard active != pitch else finish
+  guard current == 0 else new_pad
+  guard count < max_run else new_pad
+  count += 1
+  goto finish
+  new_pad:
+  invoke emit_run dst out current count next ?
+  out = next
+  drop next
+  current = 0
+  count = 1
+  finish:
+  invoke emit_run dst out current count next ?
+  out = next
+  drop next
+  p += 1
+  goto plane
+  done:
+  written = out

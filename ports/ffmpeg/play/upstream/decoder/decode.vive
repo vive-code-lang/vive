@@ -1,0 +1,182 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c, Copyright (c) 2003 Fabrice Bellard.
+import ../../../avutil/time/time.vive
+
+places: word
+arithmetic wrapping
+
+extern c blank decoder = ffplay_dec_blank
+extern c allocate_packet decoder = ffplay_dec_allocate_packet
+extern c bind decoder codec queue cond start serial = ffplay_dec_bind
+extern c release_packet decoder = ffplay_dec_release_packet
+extern c release_codec decoder = ffplay_dec_release_codec
+extern c start_queue decoder = ffplay_dec_start_queue
+extern c abort_queue decoder = ffplay_dec_abort_queue
+extern c notify_frames queue = ffplay_dec_notify_frames
+extern c join decoder = ffplay_dec_join
+extern c flush_queue decoder = ffplay_dec_flush_queue
+extern c launch job = ffplay_dec_launch
+extern c launch_error() = ffplay_dec_launch_error
+
+extern c serials decoder -> queue_serial packet_serial = ffplay_dec_serials
+extern c aborted decoder -> stop = ffplay_dec_aborted
+extern c kind decoder -> media = ffplay_dec_kind
+extern c receive decoder frame -> code = ffplay_dec_receive
+extern c video_timestamps frame -> current best dts = ffplay_dec_video_times
+extern c audio_timestamps decoder frame -> current rate n d predicted next_n next_d samples = ffplay_dec_audio_times
+extern c set_pts frame pts = ffplay_dec_set_pts
+extern c set_predicted decoder pts n d = ffplay_dec_set_predicted
+extern c set_finished decoder sequence = ffplay_dec_set_finished
+extern c flush_codec decoder = ffplay_dec_flush_codec
+extern c packet_count decoder -> count = ffplay_dec_packet_count
+extern c signal_empty decoder = ffplay_dec_signal_empty
+extern c pending decoder -> flag = ffplay_dec_pending
+extern c set_pending decoder flag = ffplay_dec_set_pending
+extern c next_packet decoder -> code = ffplay_dec_next_packet
+extern c initial_clock decoder -> pts n d = ffplay_dec_initial_clock
+extern c unref_packet decoder = ffplay_dec_unref
+extern c subtitle_decode decoder sub -> status received = ffplay_dec_subtitle
+extern c has_data decoder -> yes = ffplay_dec_has_data
+extern c packet_storage decoder -> buffered tagged = ffplay_dec_storage
+extern c tag_position decoder = ffplay_dec_tag_position
+extern c send_packet decoder -> status = ffplay_dec_send
+extern c log_again decoder = ffplay_dec_again_error
+
+namespace ffplay_decoder
+
+fn init decoder codec queue cond nomem -> status
+  blank(decoder)?
+  allocate_packet decoder else failed
+  bind(decoder, codec, queue, cond, 0x8000000000000000, 0xffffffffffffffff)?
+  return 0
+  failed:
+  return nomem
+
+fn destroy decoder
+  release_packet(decoder)?
+  release_codec(decoder)?
+
+fn abort decoder frames
+  abort_queue(decoder)?
+  notify_frames(frames)?
+  join(decoder)?
+  flush_queue(decoder)?
+
+fn start decoder job nomem -> status
+  start_queue(decoder)?
+  launch job else failed
+  return 0
+  failed:
+  launch_error()?
+  return nomem
+
+# FFplay preserves the codec PTS if the caller chose a positive reorder
+# setting. The default requests the best effort timestamp. Zero selects DTS.
+fn video_pts reorder current best dts -> pts
+  if reorder == 0xffffffffffffffff return best
+  if reorder == 0 return dts
+  return current
+
+private fn audio_pts decoder frame
+  current, rate, n, d, predicted, next_n, next_d, samples = audio_timestamps(decoder, frame)?
+  pts = current
+  if current != 0x8000000000000000
+    pts = av_rescale_q_rnd(current, n, d, 1, rate, 5)?
+  else
+    if predicted != 0x8000000000000000
+      pts = av_rescale_q_rnd(predicted, next_n, next_d, 1, rate, 5)?
+  if pts != current
+    set_pts(frame, pts)?
+  if pts != 0x8000000000000000
+    set_predicted(decoder, pts + samples, 1, rate)?
+
+# A generation change invalidates buffered decoder state and restarts audio
+# timestamp prediction. Discard every stale packet before sending to the codec.
+private fn take_packet decoder
+  get:
+  count = packet_count(decoder)?
+  if count == 0
+    signal_empty(decoder)?
+  held = pending(decoder)?
+  if held != 0
+    set_pending(decoder, 0)?
+  else
+    cur, old = serials(decoder)?
+    rc = next_packet(decoder)?
+    guard !(rc >> 63)
+    cur, sequence = serials(decoder)?
+    if old != sequence
+      flush_codec(decoder)?
+      set_finished(decoder, 0)?
+      pts, n, d = initial_clock(decoder)?
+      set_predicted(decoder, pts, n, d)?
+  current, sequence = serials(decoder)?
+  if current == sequence
+    return
+  unref_packet(decoder)?
+  goto get
+
+# Subtitle decoding uses the single-call API. An empty packet can still yield
+# a final subtitle, in which case it must remain pending for the next drain.
+private fn subtitle decoder sub again end -> result
+  rc, got = subtitle_decode(decoder, sub)?
+  code = again
+  if !(rc >> 63)
+    data = has_data(decoder)?
+    if got != 0
+      if data == 0
+        set_pending(decoder, 1)?
+      code = 0
+    else
+      if data == 0
+        code = end
+  unref_packet(decoder)?
+  return code
+
+fn frame decoder target sub reorder again end nomem -> status
+  rc = again
+  cycle:
+  current, sequence = serials(decoder)?
+  if current != sequence
+    goto packet
+  receive_frame:
+  stop = aborted(decoder)?
+  if stop != 0 return 0xffffffffffffffff
+  media = kind(decoder)?
+  if media == 0 || media == 1
+    rc = receive(decoder, target)?
+    if !(rc >> 63)
+      if media == 0
+        timestamp, best, dts = video_timestamps(target)?
+        pts = video_pts(reorder, timestamp, best, dts)?
+        if pts != timestamp
+          set_pts(target, pts)?
+      else
+        audio_pts(decoder, target)?
+  if rc == end
+    set_finished(decoder, sequence)?
+    flush_codec(decoder)?
+    return 0
+  if !(rc >> 63) return 1
+  if rc != again
+    goto receive_frame
+  packet:
+  take_packet decoder else stopped
+  media = kind(decoder)?
+  if media == 3
+    rc = subtitle(decoder, sub, again, end)?
+    goto cycle
+  buffered, tagged = packet_storage(decoder)?
+  if buffered != 0 && tagged == 0
+    tag_position decoder else no_memory
+  sent = send_packet(decoder)?
+  if sent == again
+    log_again(decoder)?
+    set_pending(decoder, 1)?
+  else
+    unref_packet(decoder)?
+  goto cycle
+  stopped:
+  return 0xffffffffffffffff
+  no_memory:
+  return nomem

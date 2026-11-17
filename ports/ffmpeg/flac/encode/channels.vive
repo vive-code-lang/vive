@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg FLAC encoder, copyright 2006 Justin Ruggles.
+import rice.vive
+
+places: word
+arithmetic wrapping
+
+private fn signed32 src:bytes at big -> value
+  raw = src.u32(big)[at]
+  sext value raw 32
+
+fn flac_enc_unpack src:bytes edit plane:mutbytes channels channel bits big
+  unit = 4
+  if bits == 16
+    unit = 2
+  stride = channels * unit
+  at = channel * unit
+  for i in 0..(plane.len >> 2)
+    if unit == 2
+      value = src.u16(big)[at]
+      sext value value 16
+    else
+      value = signed32(src, at, big)?
+      shift = 32 - bits
+      sar value value shift 64
+    plane.u32(big)[i << 2] = value & 0xffffffff
+    at += stride
+
+private fn magnitude value -> result
+  if value >> 63 != 0 return 0 - value
+  return value
+
+private fn stereo_cost sum count max_param -> cost
+  k, bits = flac_rice_estimate(sum * 2, count, max_param)?
+  return bits
+
+private fn stereo_mode left right:bytes count bits big -> mode
+  sum_l = sum_r = sum_mid = sum_side = 0
+  l1 = l2 = r1 = r2 = 0
+  for i in 0..count
+    at = i << 2
+    l = signed32(left, at, big)?
+    r = signed32(right, at, big)?
+    if i >= 2
+      dl = l - 2 * l1 + l2
+      dr = r - 2 * r1 + r2
+      mid = dl + dr
+      sar mid mid 1 64
+      lm = magnitude(dl)?
+      rm = magnitude(dr)?
+      mm = magnitude(mid)?
+      sm = magnitude(dl - dr)?
+      sum_l += lm
+      sum_r += rm
+      sum_mid += mm
+      sum_side += sm
+    l2 = l1
+    l1 = l
+    r2 = r1
+    r1 = r
+  select.le max_param bits 16 14 30
+  lc = stereo_cost(sum_l, count, max_param)?
+  rc = stereo_cost(sum_r, count, max_param)?
+  mc = stereo_cost(sum_mid, count, max_param)?
+  sc = stereo_cost(sum_side, count, max_param)?
+  best = lc + rc
+  mode = 0
+  static for (candidate, cost) in [(1, lc), (2, rc), (3, mc)]
+    score = cost + sc
+    if score < best
+      best = score
+      mode = candidate
+
+# mode is the AVOption (auto = -1) and the result is FLAC_CHMODE_*.
+fn flac_enc_stereo edit left right wide:mutbytes bits requested big -> mode
+  count = left.len >> 2
+  choice = requested
+  if requested > 3
+    choice = stereo_mode(left, right, count, bits, big)?
+  if choice == 0 return 0
+  for i in 0..count
+    at = i << 2
+    l = signed32(left, at, big)?
+    r = signed32(right, at, big)?
+    if choice == 3
+      mid = l + r
+      sar mid mid 1 64
+      left.u32(big)[at] = mid & 0xffffffff
+    side = l - r
+    if bits == 32
+      wide.u64(big)[i << 3] = side
+    else
+      if choice == 2
+        left.u32(big)[at] = side & 0xffffffff
+      else
+        right.u32(big)[at] = side & 0xffffffff
+  return choice
+
+# A zero result tells the caller to leave this and all later channels alone.
+# When a 33-bit side signal loses common low bits it moves to the i32 plane.
+fn flac_enc_wasted edit plane:mutbytes wide:bytes bits big -> wasted
+  count = plane.len >> 2
+  mask = 0
+  for i in 0..count
+    if bits == 33
+      sample = wide.u64(big)[i << 3]
+    else
+      sample = plane.u32(big)[i << 2]
+    mask |= sample
+    if mask & 1 != 0 return 0
+  if mask == 0 return 0
+  shift = 0
+  while mask & 1 == 0
+    mask >>= 1
+    shift += 1
+  for i in 0..count
+    at = i << 2
+    if bits == 33
+      sample = wide.u64(big)[i << 3]
+    else
+      sample = signed32(plane, at, big)?
+    sar sample sample shift 64
+    plane.u32(big)[at] = sample & 0xffffffff
+  return shift

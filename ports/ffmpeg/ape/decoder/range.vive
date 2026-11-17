@@ -1,0 +1,324 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import diagnostics.vive
+
+# A range describes the code interval and the next byte to consume. The
+# probability unit belongs to that interval until the symbol is committed.
+places: word
+arithmetic wrapping
+
+resource APEInterval cursor:word buffer:word low:word scale:word unit:word
+
+private table model3970 u16
+  0 14824 28224 39348 47855 53994 58171 60926 62682 63786 64463 64878
+  65126 65276 65365 65419 65450 65469 65480 65487 65491 65493
+end
+private table model3980 u16
+  0 19578 36160 48417 56323 60899 63265 64435 64971 65232 65351 65416
+  65447 65466 65476 65482 65485 65488 65490 65491 65492 65493
+end
+
+private fn normalize src:bytes edit state:APEInterval
+  unpack state at buffer low scale unit
+  guard 0 < scale else failed
+  while scale <= 0x00800000
+    bytes.load octet src at else failed
+    at += 1
+    buffer = ((buffer << 8) + octet) & 0xffffffff
+    low = ((low << 8) | ((buffer >> 1) & 255)) & 0xffffffff
+    scale <<= 8
+  pack state at buffer low scale unit
+  return
+  failed:
+  pack state at buffer low scale unit
+  fail
+
+private fn cumulative src:bytes edit state:APEInterval divisor shifted -> symbol
+  normalize(src, edit state)?
+  unpack state at buffer low scale unit
+  if shifted
+    unit = scale >> divisor
+  else
+    divmod unit rem scale divisor else failed
+  divmod value rem low unit else failed
+  pack state at buffer low scale unit
+  return value
+  failed:
+  pack state at buffer low scale unit
+  fail
+
+private fn update edit state:APEInterval frequency lower
+  unpack state at buffer low scale unit
+  low = (low - unit * lower) & 0xffffffff
+  scale = (unit * frequency) & 0xffffffff
+  pack state at buffer low scale unit
+
+private fn scalar src:bytes edit state:APEInterval divisor shifted -> out
+  value = cumulative(src, edit state, divisor, shifted)?
+  update(edit state, 1, value)?
+  return value
+
+private fn boundary newer index -> value
+  if newer return model3980[index]
+  return model3970[index]
+
+private fn symbol src:bytes, edit state:APEInterval, edit newer -> result
+  let cf width shifted lo hi mid index next left freq value
+  width = 16
+  shifted = 1
+  invoke cumulative src state width shifted cf ?
+  guard cf <= 65492 -> search, tail
+  tail:
+  guard cf <= 65535
+  freq = 1
+  invoke update state freq cf ?
+  value = cf - 65472
+  goto done
+  search:
+  lo = 0
+  hi = 20
+  loop:
+  guard lo == hi -> found, bisect
+  bisect:
+  mid = lo + hi
+  mid >>= 1
+  index = mid + 1
+  invoke boundary newer index next ?
+  guard cf < next -> lower, upper
+  lower:
+  hi = mid
+  drop next
+  goto loop
+  upper:
+  lo = index
+  drop next
+  goto loop
+  found:
+  invoke boundary newer lo left ?
+  index = lo + 1
+  invoke boundary newer index next ?
+  freq = next - left
+  invoke update state freq left ?
+  value = lo
+  done:
+  result = value
+  return
+
+private fn finish_value edit x k sum -> signed
+  let addend subtrahend threshold high low
+  x &= 0xffffffff
+  addend = x + 1
+  addend &= 0xffffffff
+  addend >>= 1
+  subtrahend = sum + 16
+  subtrahend &= 0xffffffff
+  subtrahend >>= 5
+  sum += addend
+  sum -= subtrahend
+  sum &= 0xffffffff
+  guard k == 0 -> higher, limit
+  limit:
+  high = k + 4
+  threshold = 1 << high
+  guard sum < threshold -> decrease, higher
+  higher:
+  high = k + 5
+  threshold = 1 << high
+  guard threshold <= sum else sign
+  guard k < 24 else sign
+  k += 1
+  goto sign
+  decrease:
+  k -= 1
+  sign:
+  high = x >> 1
+  low = x & 1
+  low -= 1
+  high ^= low
+  high += 1
+  signed = high & 0xffffffff
+  return
+
+private fn value3900 src:bytes, edit state:APEInterval, version, edit k sum logger -> signed
+  let older overflow width shifted v high x tmp
+  older = 0
+  shifted = 1
+  invoke symbol src state older overflow ?
+  guard overflow == 63 -> escape, rice
+  escape:
+  tmp = 5
+  invoke scalar src state tmp shifted v ?
+  width = v
+  drop v
+  overflow = 0
+  goto bits
+  rice:
+  select.lt width k 1 1 k
+  width -= 1
+  bits:
+  guard width <= 16 -> one, version_gate
+  version_gate:
+  guard version < 3910 -> early, two
+  early:
+  guard width <= 23 else invalid_sample
+  one:
+  invoke scalar src state width shifted v ?
+  x = v
+  goto residual
+  two:
+  guard width <= 31 else invalid_sample
+  tmp = 16
+  invoke scalar src state tmp shifted v ?
+  tmp = width - 16
+  invoke scalar src state tmp shifted high ?
+  x = high << 16
+  x |= v
+  residual:
+  tmp = overflow << width
+  x += tmp
+  invoke finish_value x k sum signed ?
+  return
+  invalid_sample:
+  invoke ape_bad_width logger width ?
+  #The 3.90 reader returned the codec error as a residual without changing Rice.
+  signed = 3199971767
+  return
+
+private fn value3990 src:bytes, edit state:APEInterval, edit k sum -> signed
+  let newer pivot overflow width shifted v n first x high low shift
+  pivot = sum >> 5
+  select.lt pivot pivot 1 1 pivot
+  newer = 1
+  shifted = 1
+  invoke symbol src state newer overflow ?
+  guard overflow == 63 -> escape, base
+  escape:
+  width = 16
+  invoke scalar src state width shifted v ?
+  invoke scalar src state width shifted n ?
+  overflow = v << 16
+  overflow |= n
+  drop v
+  drop n
+  base:
+  shifted = 0
+  guard pivot < 65536 -> direct, split
+  direct:
+  invoke scalar src state pivot shifted v ?
+  x = v
+  goto residual
+  split:
+  clz shift pivot
+  shift = 48 - shift
+  high = pivot >> shift
+  high += 1
+  invoke scalar src state high shifted v ?
+  first = v << shift
+  low = 1 << shift
+  invoke scalar src state low shifted n ?
+  x = first + n
+  residual:
+  high = overflow * pivot
+  x += high
+  invoke finish_value x k sum signed ?
+  return
+
+private fn restart src:bytes, edit state:APEInterval
+  let at buffer low scale unit previous
+  invoke normalize src state ?
+  unpack state at buffer low scale unit
+  guard 0 < at else failed
+  previous = at - 1
+  bytes.load buffer src previous else failed
+  low = buffer >> 1
+  scale = 128
+  pack state at buffer low scale unit
+  return
+  failed:
+  pack state at buffer low scale unit
+  fail
+
+private fn decode_one src:bytes, edit state:APEInterval, edit version k sum, dst:mutbytes, offset big, edit logger
+  let sample
+  guard version < 3990 -> older, newer
+  older:
+  invoke value3900 src state version k sum logger sample ?
+  goto store
+  newer:
+  invoke value3990 src state k sum sample ?
+  store:
+  guard big == 0 -> le, be
+  le:
+  dst.u32le[offset] = sample
+  return
+  be:
+  dst.u32be[offset] = sample
+  return
+
+private fn range_samples src:bytes, edit state:APEInterval, left right:mutbytes, edit version, channels samples, edit big ky sumy kx sumx logger
+  let at end
+  end = samples << 2
+  at = 0
+  guard channels == 1 -> first, stereo
+  stereo:
+  guard version < 3930 -> first, pairs
+  first:
+  guard at == end -> next, y
+  y:
+  invoke decode_one src state version ky sumy left at big logger ?
+  at += 4
+  goto first
+  next:
+  guard channels == 1 -> done, restart_right
+  restart_right:
+  invoke restart src state ?
+  at = 0
+  right_only:
+  guard at == end -> done, x
+  x:
+  invoke decode_one src state version kx sumx right at big logger ?
+  at += 4
+  goto right_only
+  pairs:
+  guard at == end -> done, pair
+  pair:
+  invoke decode_one src state version ky sumy left at big logger ?
+  invoke decode_one src state version kx sumx right at big logger ?
+  at += 4
+  goto pairs
+  done:
+  return
+
+fn ape_range_logged src:bytes, left right model:mutbytes, edit version channels samples big logger
+  let state:APEInterval, at buf low scale unit ky sumy kx sumx
+  at = model.u32le[0]
+  buf = model.u32le[4]
+  low = model.u32le[8]
+  scale = model.u32le[12]
+  unit = model.u32le[16]
+  ky = model.u32le[20]
+  sumy = model.u32le[24]
+  kx = model.u32le[28]
+  sumx = model.u32le[32]
+  pack state at buf low scale unit
+  invoke range_samples src state left right version channels samples big ky sumy kx sumx logger else discard
+  unpack state at buf low scale unit
+  model.u32le[0] = at
+  model.u32le[4] = buf
+  model.u32le[8] = low
+  model.u32le[12] = scale
+  model.u32le[16] = unit
+  model.u32le[20] = ky
+  model.u32le[24] = sumy
+  model.u32le[28] = kx
+  model.u32le[32] = sumx
+  return
+  discard:
+  unpack state at buf low scale unit
+  fail
+
+# The independent numerical entry carries no FFmpeg context or log callback.
+fn ape_range_decode src:bytes, left right model:mutbytes, edit version channels samples big
+  let logger
+  logger = 0
+  invoke ape_range_logged src left right model version channels samples big logger ?
+  return

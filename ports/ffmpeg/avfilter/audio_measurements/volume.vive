@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's signed 16-bit volume histogram, Copyright (c) 2012 Nicolas George.
+import ../../../../core/std/ambient_f64.vive
+
+arithmetic wrapping
+places: word
+
+fn volumedetect_row src:bytes, hist:mutbytes, big
+  guard hist.len >= 524288, src.len & 1 == 0
+  for at in 0..src.len >> 1
+    sample = src.u16(big)[at << 1]?
+    offset = (sample ^ 32768) << 3
+    count = hist.u64(big)[offset]?
+    hist.u64(big)[offset] = count +% 1
+
+extern c visit_plane ctx frame plane length big = vmd_visit_plane
+extern c forward_frame ctx frame -> status = vmd_forward
+extern c release_frame frame = vmd_release
+resource MeasuredFrame shell:word
+places owned:MeasuredFrame
+
+private fn publish ctx take owned -> status
+  unpack owned frame
+  forward_frame .. ?
+
+private fn discard take owned
+  unpack owned frame
+  release_frame frame either
+
+fn volumedetect_frame ctx frame samples channels planar big -> status
+  shell = frame
+  let owned
+  pack owned shell
+  length = samples << 1
+  count = channels
+  if !planar
+    length *%= channels
+    count = 1
+  for plane in 0..count
+    visit_plane .. else abort
+  publish ctx owned status ?
+  return
+  abort:
+  discard owned either
+  fail
+
+extern c math_log10 bits -> result = vmd_log10
+extern c print_samples ctx total = vmd_samples
+extern c print_volume ctx peak bits = vmd_volume
+extern c print_bin ctx index count = vmd_bin
+
+private fn attenuation power -> value:f64
+  let squared ratio logvalue coeff:f64
+  if !power
+    fp.from_bits value 0x4056c00000000000
+    return
+  ambient_f64_from_u64 power squared ?
+  fp.from_bits coeff 0x41d0000000000000
+  ambient_f64_div squared coeff ratio ?
+  bits = ratio.bits
+  logged = math_log10(bits)?
+  fp.from_bits logvalue logged
+  fp.from_bits coeff 0xc024000000000000
+  ambient_f64_mul logvalue coeff value ?
+
+private fn decibel_bin square -> index
+  let db:f64
+  db = attenuation(square)?
+  ambient_f64_trunc_i32 db index ?
+
+private fn print_level ctx peak power
+  let db:f64
+  db = attenuation(power)?
+  bits = db.bits
+  bits ^= 0x8000000000000000
+  print_volume .. ?
+
+# Discard low count bits before multiplying by squared amplitude when the
+# full histogram could overflow. Rounding divides by the shifted population.
+fn volumedetect_report ctx, hist:bytes, bins:mutbytes, big
+  guard hist.len >= 524288, bins.len >= 736
+  total = 0
+  peak_power = 0
+  for index in 0..65536
+    count = hist.u64(big)[index << 3]?
+    total +%= count
+    if count
+      delta = index -% 32768
+      square = delta *% delta
+      peak_power = max(peak_power, square)
+  print_samples .. ?
+  if !total return
+  high = total >> 33
+  shift = 63 -% min(63, clz(high))
+  population = 0
+  power = 0
+  for index in 0..65536
+    count = hist.u64(big)[index << 3]?
+    weight = count >> shift
+    population +%= weight
+    delta = index -% 32768
+    power +%= delta *% delta *% weight
+  if !population return
+  mean = (power +% (population >> 1)) / population
+  print_level ctx 0 mean ?
+  print_level ctx 1 peak_power ?
+  threshold = total / 1000
+  if !threshold return
+  for index in 0..92
+    bins.u64(big)[index << 3] = 0
+  for index in 0..65536
+    count = hist.u64(big)[index << 3]?
+    if count
+      delta = index -% 32768
+      square = delta *% delta
+      bin = decibel_bin(square)?
+      at = bin << 3
+      prior = bins.u64(big)[at]?
+      bins.u64(big)[at] = prior +% count
+  sum = 0
+  for index in 0..92
+    count = bins.u64(big)[index << 3]?
+    if sum || count
+      print_bin .. ?
+      sum +%= count
+      if sum >= threshold return

@@ -3,8 +3,26 @@
 #include <string.h>
 #include "config.h"
 #include "libavutil/cpu.h"
+#ifdef VIVE_CHECK_VVC_SAO
+#include "libavcodec/vvc/dsp.h"
+#include "libavcodec/vvc/ctu.h"
+#include "vvc_sao_adapter.h"
+typedef VVCDSPContext CodecDSP;
+#define FF_SAO_INIT(context, depth) ff_vvc_dsp_init(context, depth)
+#define SURFACE_SAO_INIT(context, depth) ff_vive_vvc_sao_init(&(context)->sao, depth)
+#define BAND(context) (context).sao.band_filter
+#define EDGE(context) (context).sao.edge_filter
+#define RESTORE(context) (context).sao.edge_restore
+#else
 #include "libavcodec/hevc/dsp.h"
 #include "sao_adapter.h"
+typedef HEVCDSPContext CodecDSP;
+#define FF_SAO_INIT(context, depth) ff_hevc_dsp_init(context, depth)
+#define SURFACE_SAO_INIT(context, depth) ff_vive_hevc_filter_init(context, depth)
+#define BAND(context) (context).sao_band_filter
+#define EDGE(context) (context).sao_edge_filter
+#define RESTORE(context) (context).sao_edge_restore
+#endif
 
 enum { PITCH = 2 * MAX_PB_SIZE + AV_INPUT_BUFFER_PADDING_SIZE, ROWS = MAX_PB_SIZE + 2 };
 typedef struct { _Alignas(32) uint8_t bytes[ROWS * PITCH]; } Plane;
@@ -38,19 +56,28 @@ static int different(const Plane *a, const Plane *b, const char *which,
 
 int main(void)
 {
-    const int depths[] = {8, 9, 10, 12};
-    const int rectangles[][2] = {{1, 1}, {2, 5}, {7, 1}, {8, 8}, {16, 7}, {31, 9}, {32, 16}, {63, 4}, {64, 64}};
+    const int depths[] = {
+        8, 10, 12,
+#ifndef VIVE_CHECK_VVC_SAO
+        9,
+#endif
+    };
+    const int rectangles[][2] = {{1, 1}, {2, 5}, {7, 1}, {8, 8}, {16, 7}, {31, 9}, {32, 16}, {63, 4}, {64, 64},
+#ifdef VIVE_CHECK_VVC_SAO
+                                 {96, 17}, {127, 8}, {128, 128},
+#endif
+    };
     unsigned bands = 0, edges = 0, restores = 0;
     av_force_cpu_flags(0);
-    for (int depth_i = 0; depth_i < 4; depth_i++) {
-        HEVCDSPContext stock = {0}, checked = {0};
+    for (unsigned depth_i = 0; depth_i < sizeof(depths) / sizeof(*depths); depth_i++) {
+        CodecDSP stock = {0}, checked = {0};
         const int depth = depths[depth_i], unit = 1 + (depth > 8);
-        ff_hevc_dsp_init(&stock, depth);
-        ff_vive_hevc_filter_init(&checked, depth);
+        FF_SAO_INIT(&stock, depth);
+        SURFACE_SAO_INIT(&checked, depth);
         Plane source, a, b;
         sample_pattern(&source, depth);
         for (unsigned r = 0; r < sizeof(rectangles) / sizeof(*rectangles); r++) {
-            const int w = rectangles[r][0], h = rectangles[r][1], slot = r % 5;
+            const int w = rectangles[r][0], h = rectangles[r][1], slot = r % FF_ARRAY_ELEMS(BAND(stock));
             for (int flags = 0; flags < 4; flags++) {
                 const int ds = flags & 1 ? -PITCH : PITCH, ss = flags & 2 ? -PITCH : PITCH;
                 const int d0 = (ds < 0 ? h : 1) * PITCH + unit;
@@ -59,17 +86,17 @@ int main(void)
                 for (int first = 0; first < 32; first++)
                 for (int inplace = 0; inplace < 2; inplace++) {
                     a = b = source;
-                    stock.sao_band_filter[slot](a.bytes + d0, inplace ? a.bytes + d0 : source.bytes + s0,
+                    BAND(stock)[slot](a.bytes + d0, inplace ? a.bytes + d0 : source.bytes + s0,
                         ds, inplace ? ds : ss, offsets, first, w, h);
-                    checked.sao_band_filter[slot](b.bytes + d0, inplace ? b.bytes + d0 : source.bytes + s0,
+                    BAND(checked)[slot](b.bytes + d0, inplace ? b.bytes + d0 : source.bytes + s0,
                         ds, inplace ? ds : ss, offsets, first, w, h);
                     if (different(&a, &b, "band", depth, w, h, first, inplace, flags)) return 1;
                     bands++;
                 }
                 for (int dir = 0; dir < 4; dir++) {
                     memset(&a, 0xa5, sizeof(a)); b = a;
-                    stock.sao_edge_filter[slot](a.bytes + d0, source.bytes + halo, ds, offsets, dir, w, h);
-                    checked.sao_edge_filter[slot](b.bytes + d0, source.bytes + halo, ds, offsets, dir, w, h);
+                    EDGE(stock)[slot](a.bytes + d0, source.bytes + halo, ds, offsets, dir, w, h);
+                    EDGE(checked)[slot](b.bytes + d0, source.bytes + halo, ds, offsets, dir, w, h);
                     if (different(&a, &b, "edge", depth, w, h, dir, 0, flags)) return 1;
                     edges++;
                     for (int mode = 0; mode < 2; mode++)
@@ -87,9 +114,9 @@ int main(void)
                                 diag[i] = !border[i] && !border[(i + 1) % 4] &&
                                           ((pattern >> ((i + 1) % 4) ^ pattern >> i) & 1);
                             memset(&a, 0xa5, sizeof(a)); b = a;
-                            stock.sao_edge_restore[mode](a.bytes + d0, source.bytes + s0, ds, ss, &sao,
+                            RESTORE(stock)[mode](a.bytes + d0, source.bytes + s0, ds, ss, &sao,
                                 border, w, h, component, v, z, diag);
-                            checked.sao_edge_restore[mode](b.bytes + d0, source.bytes + s0, ds, ss, &sao,
+                            RESTORE(checked)[mode](b.bytes + d0, source.bytes + s0, ds, ss, &sao,
                                 border, w, h, component, v, z, diag);
                             if (different(&a, &b, "restore", depth, w, h, dir, mask, pattern)) return 1;
                             restores++;

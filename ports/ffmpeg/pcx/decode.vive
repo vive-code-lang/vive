@@ -1,0 +1,76 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import header.vive
+
+places: word
+arithmetic wrapping
+
+resource PcxFrame read owner:word
+
+extern c acquire job, width, height, rgb, xdpi, ydpi ! code = ff_vive_pcx_get_frame
+extern c project job, active, height, palette_bytes = ff_vive_pcx_project_frame
+extern c rows job, start, end, scratch, width, height, bits, planes, pitch -> used ! code = ff_vive_pcx_frame_rows
+extern c palette job, offset, length, count = ff_vive_pcx_frame_palette
+extern c publish job = ff_vive_pcx_publish_frame
+extern c discard job = ff_vive_pcx_discard_frame
+
+# Once acquired, the frame is either published or discarded once. A missing
+# 256-color trailer consumes a packet without a frame unless explode is set.
+fn pcx_decode_frame_checked job, packet:bytes strict invalid -> code
+  let w, h, b, p, pitch, packed, xdpi, ydpi, rgb, active, palette_bytes, marker, used, frame:PcxFrame
+  invoke pcx_read_header packet w h b p pitch packed xdpi ydpi else bad_header
+  size = packet.len
+  guard packed == 0 else format
+  needed = p * pitch
+  needed *= h
+  room = size - 68
+  guard needed <= room else bad_header
+  format:
+  select.eq rgb p 3 1 0
+  select.eq rgb b 8 rgb 0
+  select.eq active rgb 1 3 1
+  active *= w
+  colors = b * p
+  select.eq colors colors 1 2 16
+  guard b == 8 else layout
+  select.eq colors rgb 1 0 256
+  layout:
+  invoke acquire job w h rgb xdpi ydpi code else done
+  owner = job
+  pack frame owner
+  select.eq palette_bytes colors 0 0 1024
+  invoke project job active h palette_bytes else invalid_frame
+  end = size
+  offset = 16
+  length = 48
+  guard colors == 256 else scan
+  guard 897 <= size else missing
+  end = size - 769
+  offset = end + 1
+  length = 768
+  scan:
+  scratch = p * pitch
+  select.eq scratch packed 0 0 scratch
+  invoke rows job 128 end scratch w h b p pitch used code else cancel
+  guard colors == 256 else has_palette
+  bytes.load marker packet end else invalid_frame
+  guard marker == 12 else missing
+  has_palette:
+  guard colors != 0 else complete
+  invoke palette job offset length colors else invalid_frame
+  complete:
+  code = used + 128
+  select.eq code colors 256 size code
+  unpack frame owner
+  invoke publish owner -> done, done
+  missing:
+  guard strict == 0 else invalid_frame
+  code = size
+  goto cancel
+  invalid_frame:
+  code = invalid
+  cancel:
+  unpack frame owner
+  invoke discard owner -> done, done
+  bad_header:
+  code = invalid
+  done:

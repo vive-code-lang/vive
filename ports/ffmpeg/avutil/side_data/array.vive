@@ -1,0 +1,254 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+resource SideBuffer handle:word
+resource DetachedSide entry:word
+places: word
+arithmetic wrapping
+namespace sd
+
+extern c array_state slots size -> table count = ff_vive_sd_array
+extern c read_count size -> count = ff_vive_sd_count
+extern c set_count size value = ff_vive_sd_set_count
+extern c entry_at table index -> entry = ff_vive_sd_entry
+extern c slot_at table index -> slot = ff_vive_sd_slot
+extern c set_entry table index entry = ff_vive_sd_store
+extern c drop_table slots = ff_vive_sd_drop_table
+extern c dispose_slot slot = ff_vive_sd_dispose_slot
+extern c dispose_node entry = ff_vive_sd_dispose_node
+extern c category entry -> kind = ff_vive_sd_category
+extern c properties kind -> props = ff_vive_sd_properties
+extern c reserve slots count = ff_vive_sd_reserve
+extern c make_entry kind ref data extent -> entry = ff_vive_sd_new_entry
+extern c buffer_new extent -> ref = ff_vive_sd_buffer_new
+extern c buffer_clone ref -> retained = ff_vive_sd_buffer_clone
+extern c buffer_view ref -> data extent = ff_vive_sd_buffer_view
+extern c drop_buffer ref = ff_vive_sd_drop_buffer
+extern c drop_payload entry = ff_vive_sd_drop_payload
+extern c drop_metadata entry = ff_vive_sd_drop_metadata
+extern c set_payload entry ref data extent = ff_vive_sd_set_payload
+extern c buffer_input slot -> ref = ff_vive_sd_buffer_input
+extern c take_input slot = ff_vive_sd_take_input
+extern c entry_payload entry -> ref data extent = ff_vive_sd_entry_payload
+extern c copy_dictionary entry -> dictionary status = ff_vive_sd_copy_dictionary
+extern c drop_dictionary dictionary = ff_vive_sd_drop_dictionary
+extern c publish_metadata dst src dictionary = ff_vive_sd_publish_metadata
+extern c replace_buffer dst src -> status = ff_vive_sd_replace_buffer
+extern c copy_metadata dst src -> status = ff_vive_sd_copy_metadata
+extern c error_code kind -> status = ff_vive_sd_error
+
+fn index kind count -> index
+  guard kind < count
+  return kind
+
+fn find table count kind -> value
+  if count >= 0x8000000000000000 return 0
+  i = 0
+  while i < count
+    item = entry_at(table, i)?
+    got = category(item)?
+    if got == kind return item
+    i += 1
+  return 0
+
+private fn retire item
+  drop_payload item ?
+  drop_metadata item ?
+  dispose_node item ?
+
+# A removal swaps the last entry into the vacancy. A callback releasing the
+# old payload may change the public array: fetch its live tail after disposal.
+# A UNIQUE clone can detach its own source until its new reference is ready.
+private fn remove_matching slots size mode needle keep -> detached
+  count = read_count(size)?
+  if count >= 0x8000000000000000 return 0
+  i = count
+  held = 0
+  while i != 0
+    i -= 1
+    table, live = array_state(slots, size)?
+    item = entry_at(table, i)?
+    if mode == 2
+      guard item == needle else next
+    else
+      kind = category(item)?
+      if mode == 1
+        props = properties(kind)?
+        guard (props & needle) != 0 else next
+      else
+        guard kind == needle else next
+    if item == keep
+      held = item
+    else
+      retire item ?
+    table, live = array_state(slots, size)?
+    tail = live - 1
+    replacement = entry_at(table, tail)?
+    set_entry table i replacement ?
+    set_count size tail ?
+    if mode == 2 return held
+    next:
+  return held
+
+fn remove slots size mode needle -> result
+  held = remove_matching(slots, size, mode, needle, 0)?
+  return 0
+
+fn free slots size -> result
+  i = 0
+  again:
+  table, count = array_state(slots, size)?
+  if count < 0x8000000000000000
+    if i < count
+      item = entry_at(table, i)?
+      slot = slot_at(table, i)?
+      drop_payload item ?
+      drop_metadata item ?
+      dispose_slot slot ?
+      i += 1
+      goto again
+  set_count size 0 ?
+  drop_table slots ?
+  return 0
+
+private fn append_view slots size kind ref data extent -> value
+  count = read_count(size)?
+  guard count < 2147483647 else absent
+  next = count + 1
+  reserve slots next else absent
+  make_entry kind ref data extent item else absent
+  table, at = array_state(slots, size)?
+  set_entry table at item ?
+  published = at + 1
+  set_count size published ?
+  return item
+  absent:
+  return 0
+
+fn append slots size kind ref -> value
+  if ref == 0 return 0
+  data, extent = buffer_view(ref)?
+  value = append_view(slots, size, kind, ref, data, extent)?
+
+# Only a non-MULTI descriptor can replace an earlier entry. Unregistered
+# kinds obey the same single-entry policy.
+private fn target slots size kind props -> value
+  if (props & 2) != 0 return 0
+  table, count = array_state(slots, size)?
+  value = find(table, count, kind)?
+
+private fn install slots size kind ref flags -> value
+  props = properties(kind)?
+  if (flags & 1) != 0
+    ignored = remove_matching(slots, size, 0, kind, 0)?
+  # Allocation refusal leaves a REPLACE destination intact.
+  if ref == 0 return 0
+  old = target(slots, size, kind, props)?
+  if old == 0
+    value = append(slots, size, kind, ref)?
+    return
+  if (flags & 2) == 0 return 0
+  drop_metadata old ?
+  drop_payload old ?
+  data, extent = buffer_view(ref)?
+  set_payload old ref data extent ?
+  return old
+
+fn new slots size kind extent flags -> value
+  let held:SideBuffer
+  ref = buffer_new(extent)?
+  pack held ref
+  raw = held.handle
+  install slots size kind raw flags item else release
+  if item != 0
+    unpack held raw
+    return item
+  release:
+  unpack held raw
+  drop_buffer raw ?
+  return 0
+
+fn add slots size kind input flags -> value
+  ref = buffer_input(input)?
+  if (flags & 4) == 0
+    item = install(slots, size, kind, ref, flags)?
+    if item != 0
+      take_input input ?
+    return item
+  if ref == 0 return 0
+  buffer_clone ref retained else absent
+  let held:SideBuffer
+  pack held retained
+  raw = held.handle
+  install slots size kind raw flags item else release
+  if item != 0
+    unpack held raw
+    return item
+  release:
+  unpack held raw
+  drop_buffer raw ?
+  absent:
+  return 0
+
+private fn clone_current slots size src props flags -> status
+  kind = category(src)?
+  old = target(slots, size, kind, props)?
+  if old != 0
+    if (flags & 2) == 0
+      status = error_code(2)?
+      return
+    dictionary, code = copy_dictionary(src)?
+    if code >= 0x8000000000000000
+      goto drop_dict
+    code = replace_buffer(old, src)?
+    if code >= 0x8000000000000000
+      goto drop_dict
+    drop_metadata old ?
+    publish_metadata old src dictionary ?
+    return 0
+    drop_dict:
+    drop_dictionary dictionary ?
+    return code
+  ref, data, extent = entry_payload(src)?
+  buffer_clone ref raw else nomem
+  let held:SideBuffer
+  pack held raw
+  acquired = held.handle
+  append_view slots size kind acquired data extent item else release
+  if item == 0
+    goto release
+  unpack held raw
+  code = copy_metadata(item, src)?
+  if code >= 0x8000000000000000
+    ignored = remove_matching(slots, size, 2, item, 0)?
+  return code
+  release:
+  unpack held raw
+  drop_buffer raw ?
+  nomem:
+  status = error_code(0)?
+
+private fn settle take ownership:DetachedSide
+  unpack ownership item
+  if item != 0
+    retire item ?
+
+fn clone slots size src flags -> status
+  guard slots != 0, size != 0, src != 0 else invalid
+  table, count = array_state(slots, size)?
+  if count != 0
+    guard table != 0 else invalid
+  kind = category(src)?
+  props = properties(kind)?
+  held = 0
+  if (flags & 1) != 0
+    held = remove_matching(slots, size, 0, kind, src)?
+  let ownership:DetachedSide
+  pack ownership held
+  clone_current slots size src props flags code else unwind
+  invoke settle ownership ?
+  return code
+  unwind:
+  settle ownership -> refused, refused
+  refused:
+  fail
+  invalid:
+  status = error_code(1)?

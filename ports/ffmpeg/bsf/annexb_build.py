@@ -51,7 +51,7 @@ def check_registered_exports(target, unit, groups, local):
 
 
 def registered(a, here, components, build_library, *, unit=None, groups=None,
-               programs=("ffprobe", "ffmpeg"), version3=True):
+               programs=("ffprobe", "ffmpeg"), version3=True, feature=None):
     out, core = a.out.resolve(), a.core.resolve()
     out.mkdir(exist_ok=True, parents=True)
     src, target = out/("src-" + a.mode), out/a.mode
@@ -69,7 +69,7 @@ def registered(a, here, components, build_library, *, unit=None, groups=None,
             subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
         if version3:
             flags.append("--enable-version3")
-        flags.append("--enable-libvive-" + here.name.replace("_","-"))
+        flags.append("--enable-libvive-" + (feature or here.name.replace("_","-")))
         cflags += ["-I" + str(link)]
         ldflags += ["-L" + str(link)]
     if cflags:

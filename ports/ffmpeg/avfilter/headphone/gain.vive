@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+private ambient to_f32 f32.from_u32
+private ambient decibels f32.expr (x0 - x1 + x2) / x3
+
+# FFmpeg computes decibels in float, multiplies by ln(10) in double,
+# then passes the rounded float exponent to expf.
+fn headphone_gain_exponent gain channels lfe -> bits
+  let g n low twenty db exponent:f32, wide logarithm:f64
+  scaled = channels *% 3
+  fp.from_bits g gain ?
+  fp.from_bits low lfe ?
+  fp.from_bits twenty 0x41a00000 ?
+  invoke to_f32 scaled n ?
+  invoke decibels g n low twenty db ?
+  fp.convert wide db
+  fp.from_bits logarithm 0x40026bb1bbb55516
+  wide *= logarithm
+  fp.convert exponent wide
+  bits = exponent.bits

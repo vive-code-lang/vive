@@ -1,0 +1,45 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-videodsp enable Surface video edge replication [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_videodsp
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_videodsp && { require libvive_videodsp vive_video_edge.h vive_video_edge_copy -lvive_videodsp;
++    avcodec_extralibs="$avcodec_extralibs libvive_videodsp_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/videodsp.c
++++ b/libavcodec/videodsp.c
+@@ -25,4 +25,7 @@
+ #include "videodsp.h"
+ 
++#if CONFIG_LIBVIVE_VIDEODSP
++#include <videodsp_adapter.h>
++#else
+ #define BIT_DEPTH 8
+ #include "videodsp_template.c"
+@@ -32,4 +35,6 @@
+ #include "videodsp_template.c"
+ #undef BIT_DEPTH
++
++#endif
+ 
+ static void just_return(const uint8_t *buf, ptrdiff_t stride, int h)
+@@ -61,3 +66,6 @@
+     ff_videodsp_init_loongarch(ctx, bpc);
+ #endif
++#if CONFIG_LIBVIVE_VIDEODSP
++    ctx->emulated_edge_mc = bpc <= 8 ? ff_emulated_edge_mc_8 : ff_emulated_edge_mc_16;
++#endif
+ }

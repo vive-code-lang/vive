@@ -68,7 +68,7 @@ private fn distance code width -> distance
 
 # Decode one entropy image into private ARGB pixels. The five canonical
 # trees in each spatial group are green/length/cache, red, blue, alpha, distance.
-fn pixels src trees meta:bytes cache dst:mutbytes start w h bits tile -> next
+private fn decode_pixels src trees meta:bytes cache dst:mutbytes start w h bits tile bit_limit clipped -> next
   let green bank symbol b a
   green, bank = bank_info(bits)?
   pos = start
@@ -79,6 +79,7 @@ fn pixels src trees meta:bytes cache dst:mutbytes start w h bits tile -> next
   across = (1 <<% tile) +% w -% 1 >>% tile
   reference = i = group = 0
   repeat
+    guard pos <= bit_limit
     if tile != 0
       divmod y x i w ?
       x >>%= tile
@@ -86,6 +87,8 @@ fn pixels src trees meta:bytes cache dst:mutbytes start w h bits tile -> next
       group = meta.u32be[y *% across +% x <<% 2] >> 8 & 65535
     base = group *% bank
     symbol .. trees[base,green] symbol ?
+    if symbol == 0xffffffffffffffff
+      symbol = 255
     if symbol < 256
       g = symbol
       at = base +% green
@@ -94,11 +97,11 @@ fn pixels src trees meta:bytes cache dst:mutbytes start w h bits tile -> next
         symbol .. trees[at,tree_size] field ?
         at +%= tree_size
       symbol .. trees[at,tree_size] a ?
-      pixel = a <<% 24
-      r <<%= 16
+      pixel = (a & 255) <<% 24
+      r = (r & 255) <<% 16
       pixel +%= r
       g <<%= 8
-      pixel = pixel +% g +% b
+      pixel = pixel +% g +% (b & 255)
       drop r, b, a
       pending = 0
       goto emit
@@ -109,15 +112,27 @@ fn pixels src trees meta:bytes cache dst:mutbytes start w h bits tile -> next
       goto emit
     code = symbol -% 256
     count = prefix(..)?
+    if clipped
+      count = min(count, pixels -% i)
     guard count <= (pixels -% i)
     at = base +% green +% 1728
     tree_size = 144
     drop(symbol)
     symbol .. trees[at,tree_size] symbol ?
+    guard symbol <= 39
     distance = prefix(.., symbol)?
     decoded_distance = distance(distance, w)?
-    guard decoded_distance <= i
+    if decoded_distance > i
+      guard clipped != 0
+      # FFmpeg clamps an earlier source row to zero and keeps its column.
+      deficit = decoded_distance -% i
+      divmod top rem deficit w ?
+      column = w -% rem
+      select.eq reference rem 0 0 column
+      guard reference < i
+      goto copy_run
     reference = i -% decoded_distance
+    copy_run:
     drop(decoded_distance)
     pending = count
     drop count, distance
@@ -135,3 +150,10 @@ fn pixels src trees meta:bytes cache dst:mutbytes start w h bits tile -> next
     drop(symbol)
   until i >= pixels
   next = pos
+
+fn pixels src trees meta:bytes cache dst:mutbytes start w h bits tile -> next
+  limit = src.len <<% 3
+  invoke decode_pixels src trees meta cache dst start w h bits tile limit 0 next ?
+
+fn registered_pixels src trees meta:bytes cache dst:mutbytes start w h bits tile bit_limit -> next
+  invoke decode_pixels src trees meta cache dst start w h bits tile bit_limit 1 next ?

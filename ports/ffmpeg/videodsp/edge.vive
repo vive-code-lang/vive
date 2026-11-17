@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Shared FFmpeg digital-video border replication, libavcodec/videodsp_template.c.
+places: word
+arithmetic wrapping
+
+private fn clip_coordinate coordinate extent -> at
+  if (coordinate >> 63) != 0
+    return 0
+  return min(coordinate, extent - 1)
+
+# Only the intersection of the clamped rectangle and picture is borrowed.
+# Picture dimensions can be zero; FFmpeg then leaves the target untouched.
+fn video_edge_window x y w h width height -> left top columns rows
+  if width == 0 || height == 0
+    return 0, 0, 0, 0
+  a = clip_coordinate(x, width)?
+  b = clip_coordinate(y, height)?
+  c = clip_coordinate(x + w - 1, width)?
+  d = clip_coordinate(y + h - 1, height)?
+  return a, b, c + 1 - a, d + 1 - b
+
+fn video_edge_copy src:bytes edit patch:mutbytes origin stride target pitch x y w h width height shift
+  unit = 1 << shift
+  row = 0
+  while row < h
+    sy = clip_coordinate(y + row, height)?
+    from = origin + sy * stride
+    to = target + row * pitch
+    col = 0
+    while col < w
+      sx = clip_coordinate(x + col, width)?
+      a = from + sx * unit
+      b = to + col * unit
+      if shift == 0
+        value = src[a]
+        patch[b] = value
+      else
+        # The two bytes represent one native sample; no endian conversion.
+        value = src.u16le[a]
+        patch.u16le[b] = value
+      col += 1
+    row += 1

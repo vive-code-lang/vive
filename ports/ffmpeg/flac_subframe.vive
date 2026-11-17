@@ -155,7 +155,7 @@ private fn residual src edit pos, count order edit samples
 
 # Fixed predictions integrate successive differences. The order selects how
 # many running differences must be added before the next sample is known.
-private fn fixed(edit samples, count order bias span_size)
+private fn fixed(edit samples, count order bias span_size stream_bps bits)
   i = order
   d3 = d2 = d1 = last = 0
   guard order != 0 else loop
@@ -190,7 +190,11 @@ private fn fixed(edit samples, count order bias span_size)
       value = d1
     if order != 0
       value = last + value
-    guard (value + bias) < span_size
+    if !stream_bps
+      guard (value + bias) < span_size
+    else
+      if bits < 33
+        sext value value 32
     samples[i] = value
     last = value
     drop(value)
@@ -265,9 +269,76 @@ private fn predict: lpc_signature
   invalid:
   fail
 
+# FFmpeg's original 16-bit encoder could wrap an LPC dot product to 32
+# bits before shifting. Its decoder accepts those files as well as wide LPC.
+# Coefficients in the stream run from the most recent sample backwards.
+private fn dot edit samples coeffs:owner at order -> sum
+  total = j = 0
+  prev = at
+  repeat
+    prev -= 1
+    coeff = coeffs[j]?
+    past = samples[prev]?
+    total += coeff * past
+    drop coeff, past
+    j += 1
+  until j >= order
+  return total
+
+# FFmpeg's legacy LPC width selection and remodulation are adapted from
+# libavcodec/flacdec.c, copyright 2003 Alex Beregszaszi (LGPL-2.1-or-later).
+private fn registered edit samples coeffs:owner count bits order prec shift stream_bps buggy
+  narrow = 0
+  if buggy
+    if stream_bps <= 16
+      narrow = 1
+  else
+    clz zeros order
+    log = 63 - zeros
+    if bits <= 16
+      if bits + prec + log <= 32
+        narrow = 1
+  span_size = 1 << bits
+  bias = span_size >> 1
+  restart:
+  i = order
+  while i < count
+    sum = dot(edit samples, edit coeffs, i, order)?
+    if narrow
+      sext sum sum 32
+    sar sum sum shift 64
+    residual = samples[i]?
+    sum += residual
+    drop(residual)
+    if bits < 33
+      sext sum sum 32
+    if !narrow
+      if stream_bps <= 16
+        if (sum + bias) >= span_size
+          goto remodulate
+    samples[i] = sum
+    drop(sum)
+    i += 1
+  return
+  remodulate:
+  # Only the prefix before i has been replaced. Recover its residuals in
+  # reverse so every dot product still sees its original decoded history.
+  drop(sum)
+  while i > order
+    i -= 1
+    wide = dot(edit samples, edit coeffs, i, order)?
+    sar wide wide shift 64
+    value = samples[i]?
+    value -= wide
+    sext value value 32
+    samples[i] = value
+    drop value, wide
+  narrow = 1
+  goto restart
+
 namespace flac
 
-private fn lpc edit src edit pos, count edit order edit samples, bias span_size
+private fn lpc edit src edit pos, count edit order edit samples, bias span_size bits stream_bps buggy
   let coeff, coeffs:owner
   prec = bits_read(.., 4)?
   guard prec < 15
@@ -284,7 +355,10 @@ private fn lpc edit src edit pos, count edit order edit samples, bias span_size
     i += 1
   until i >= order
   residual .. ?
-  lpc_predict .. ?
+  if stream_bps
+    lpc_registered .. ?
+  else
+    lpc_predict .. ?
   drop(coeffs)
   return
   release:
@@ -295,7 +369,7 @@ arithmetic checked
 
 # Decode into caller-owned scratch. A refusal preserves its owner and the
 # original cursor. The caller publishes no samples until the frame is valid.
-fn subframe edit src edit pos, count bps edit samples
+fn subframe_av edit src edit pos, count bps edit samples, stream_bps buggy
   guard 1 <= count, count <= 65535, 1 <= bps, bps <= 33
   guard count <= samples.len
   p, field = pos, 8
@@ -342,6 +416,9 @@ fn subframe edit src edit pos, count bps edit samples
       repeat
         value = samples[i]?
         value <<%= wasted
+        if stream_bps
+          if bps < 33
+            sext value value 32
         samples[i] = value
         drop(value)
         i +%= 1
@@ -349,3 +426,8 @@ fn subframe edit src edit pos, count bps edit samples
     pos = p
     return
   fail
+
+# The independent file decoder requires every reconstructed sample to fit
+# the coded precision. A registered libavcodec decoder supplies stream_bps.
+fn subframe edit src edit pos, count bps edit samples
+  subframe_av(edit src, edit pos, count, bps, edit samples, 0, 0)?

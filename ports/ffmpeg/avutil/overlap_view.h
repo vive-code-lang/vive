@@ -48,4 +48,37 @@ static inline FFViveOverlapView ff_vive_overlap_cstring(const uint8_t *src, size
     *tail = (uintptr_t)src + v.before + v.shared + v.after;
     return v;
 }
+
+typedef struct FFViveBlockSpan {
+    const uint8_t *address;
+    size_t size, at;
+} FFViveBlockSpan;
+
+/* Assign compact offsets to the union of the key, input block, output block
+ * and IV. Bytes at the same native address get the same checked place. */
+static size_t ff_vive_place_block(FFViveBlockSpan span[4])
+{
+    unsigned order[4] = { 0, 1, 2, 3 };
+    uintptr_t end = 0;
+    size_t used = 0;
+    for (int i = 1; i < 4; i++) {
+        int j = i;
+        while (j && (uintptr_t)span[order[j - 1]].address > (uintptr_t)span[i].address) {
+            order[j] = order[j - 1];
+            j--;
+        }
+        order[j] = i;
+    }
+    for (int i = 0; i < 4; i++) {
+        FFViveBlockSpan *s = &span[order[i]];
+        uintptr_t start = (uintptr_t)s->address;
+        if (!s->size)
+            continue;
+        s->at = start < end ? used - (end - start) : used;
+        used = FFMAX(used, s->at + s->size);
+        end = FFMAX(end, start + s->size);
+    }
+    return used;
+}
+
 #endif

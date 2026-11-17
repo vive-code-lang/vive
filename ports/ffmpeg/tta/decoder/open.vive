@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import frames.vive
+import header.vive
+
+places: word
+arithmetic wrapping
+
+extern c report job reason = ff_vive_tta_init_message
+extern c stream_info job channels layout bits rate depth = ff_vive_tta_stream_info
+extern c sample_format job depth = ff_vive_tta_sample_format
+extern c geometry job format samples frame tail total = ff_vive_tta_geometry
+extern c install job frame tail key = ff_vive_tta_install
+
+# FFmpeg publishes parsed fields in stages. Callers can observe which fields
+# were installed when AVCodec rejects malformed extradata or allocation fails.
+fn tta_decoder_open job, header pass:bytes, has_pass invalid badarg external -> status
+  format, channels, bits, rate, frame, tail, count, total, reason = tta_header(header, has_pass)?
+  if reason != 0 && reason < 9
+    report job reason ?
+  if reason == 3 return badarg
+  if reason == 1 || reason == 2 || reason == 9 return invalid
+  layout = 0
+  if channels >= 2 && channels <= 8 && channels != 5
+    layout = channels - 1
+  depth = (bits + 7) >> 3
+  stream_info job channels layout bits rate depth ?
+  if reason >= 4 && reason <= 6 return invalid
+  sample_format job depth ?
+  if reason == 7 return badarg
+  geometry job format count frame tail total ?
+  if reason != 0 return invalid
+  key = 0
+  if format == 2
+    key = tta_password(pass)?
+  install job frame tail key ?
+  invoke tta_init_buffers job depth channels frame external status ?

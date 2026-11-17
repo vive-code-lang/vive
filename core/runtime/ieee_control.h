@@ -63,6 +63,28 @@ static inline vv_ieee_status vv_ieee_status_read(void) {
 static inline void vv_ieee_status_restore(vv_ieee_status s) {
     __asm__ volatile("msr fpsr, %0" : : "r"(s) : "memory");
 }
+#elif defined(__riscv) && defined(__riscv_flen) && __riscv_flen >= 64
+/* RISC-V F/D has gradual underflow and accrued, non-trapping exceptions.
+   Its rounding mode and accrued flags are separately addressable CSRs. */
+typedef unsigned vv_ieee_control;
+static inline vv_ieee_control vv_ieee_save(void) {
+    unsigned mode;
+    __asm__ volatile("frrm %0" : "=r"(mode));
+    return mode;
+}
+static inline bool vv_ieee_admitted(void) { return vv_ieee_save() == 0; }
+static inline void vv_ieee_restore(vv_ieee_control mode) {
+    __asm__ volatile("fsrm %0" : : "r"(mode) : "memory");
+}
+typedef unsigned vv_ieee_status;
+static inline vv_ieee_status vv_ieee_status_read(void) {
+    unsigned flags;
+    __asm__ volatile("frflags %0" : "=r"(flags));
+    return flags;
+}
+static inline void vv_ieee_status_restore(vv_ieee_status flags) {
+    __asm__ volatile("fsflags %0" : : "r"(flags) : "memory");
+}
 #else
 typedef unsigned vv_ieee_status;
 static inline vv_ieee_status vv_ieee_status_read(void) { return 0; }

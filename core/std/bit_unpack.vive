@@ -1,0 +1,6 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+places: word
+
+# Spread an MSB-first bitmap octet across eight byte lanes in memory order.
+fn bits_expand_msb8 value -> lanes
+  lanes = (value & 255) *% 0x8040201008040201 >> 7 & 0x0101010101010101

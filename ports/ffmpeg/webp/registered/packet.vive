@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../vp8/container.vive
+import ../../vp8/range.vive
+
+places: word
+arithmetic wrapping
+namespace webp
+
+fn registered_packet src:bytes -> first
+  guard 12 <= src.len
+  guard src.u32be[0] == 0x52494646, src.u32be[8] == 0x57454250
+  guard src.u32le[4] <= (src.len - 8)
+  first = 12
+
+# FFmpeg scans the complete AVPacket, including bytes beyond the RIFF length.
+# It includes odd chunks' pad bytes in the spans passed to the codec and APIs.
+# A trailing incomplete chunk ends the scan after an image has been found.
+fn registered_chunk src:bytes edit state:mutbytes offset has_exif -> next action payload size width height detail
+  let key ver show w h control first colors
+  at, cap = offset, src.len
+  while at < cap
+    guard 8 < (cap - at) else end
+    tag = src.u32be[at]
+    n = src.u32le[at + 4]
+    guard n != 0xffffffff
+    n += n & 1
+    start = at + 8
+    guard n <= (cap - start) else end
+    at = start + n
+    if tag == 0x56503858
+      guard state[0] == 0, state[1] == 0
+      state[0] = 1
+      # The original bytestream reader consumes ten fields bytes regardless
+      # of the declared payload length, and returns zero on a short read.
+      pos = start
+      if pos < cap
+        state[14] = src[pos]
+        pos += 1
+      pos = min(cap, pos + 3)
+      x, y = 0, 0
+      if 3 <= (cap - pos)
+        x = src.u24le[pos]
+        pos += 3
+      if 3 <= (cap - pos)
+        y = src.u24le[pos]
+        pos += 3
+      return pos, 3, start, n, x + 1, y + 1, 0
+    if tag == 0x414c5048
+      guard n != 0
+      header = src[start]
+      state.u32le[4] = start + 1
+      state.u32le[8] = n - 1
+      if (header & 3) <= 1
+        state[2] = 1
+        state[3] = header & 15
+      # Report flags and unsupported compression through FFmpeg's logger.
+      warn = (state[14] & 16) == 0
+      unsupported = (header & 3) > 1
+      return at, 6, start, n, 0, 0, warn | (unsupported << 1)
+    if tag == 0x45584946
+      if has_exif == 0
+        warn = (state[14] & 8) == 0
+        return at, 4, start, n, 0, 0, warn
+      return at, 7, start, n, 0, 0, tag
+    if tag == 0x49434350
+      if state[13] == 0
+        state[13] = 1
+        warn = (state[14] & 32) == 0
+        return at, 5, start, n, 0, 0, warn
+      return at, 7, start, n, 0, 0, tag
+    if tag == 0x5650384c
+      guard state[1] == 0 else advance
+      guard n >= 5, src[start] == 0x2f
+      field = src.u32le[start + 1]
+      guard (field >> 29) == 0
+      state[1] = 1
+      return at, 2, start + 5, n - 5, (field & 16383) + 1, (field >> 14 & 16383) + 1, 0
+    if tag == 0x56503820
+      guard state[1] == 0 else advance
+      vp8_frame_header src[start,n] key ver show w h control first?
+      guard key == 1, show == 1
+      color_at = start + control
+      invoke registered_color src[color_at,first] colors ?
+      state[1] = 1
+      return at, 1, start, n, w, h, colors | (ver << 2)
+    if tag == 0x414e494d return at, 8, start, n, 0, 0, tag
+    if tag == 0x414e4d46 return at, 8, start, n, 0, 0, tag
+    if tag == 0x584d5020 return at, 8, start, n, 0, 0, tag
+    return at, 9, start, n, 0, 0, tag
+    advance:
+  end:
+  guard state[1] != 0
+  return cap, 0, 0, 0, 0, 0, 0
+
+private fn registered_color src:bytes -> flags
+  let pos first second
+  pos = vp8_start(src)?
+  first = vp8_bit(src, edit pos, 128)?
+  second = vp8_bit(src, edit pos, 128)?
+  return first << 1 | second
+
+fn registered_alpha_span state:bytes -> enabled payload size compressed filter
+  control = state[3]
+  return state[2], state.u32le[4], state.u32le[8], control & 3, control >> 2

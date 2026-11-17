@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Monkey's Audio demuxing from FFmpeg, Copyright (c) 2007 Benjamin Zores.
+
+places: word
+arithmetic wrapping
+
+extern c read_byte job -> value = ff_vive_apef_byte
+extern c read_word job -> value = ff_vive_apef_word
+extern c read_dword job -> value = ff_vive_apef_dword
+extern c skip job bytes = ff_vive_apef_skip
+extern c ended job -> reached = ff_vive_apef_ended
+extern c report job which value other = ff_vive_apef_log
+
+fn ape_io_byte job -> value = read_byte(job)?
+fn ape_io_word job -> value = read_word(job)?
+fn ape_io_dword job -> value = read_dword(job)?
+fn ape_io_ended job -> reached = ended(job)?
+fn ape_io_skip job bytes
+  skip(job, bytes)?
+fn ape_log job which value other
+  report(job, which, value, other)?

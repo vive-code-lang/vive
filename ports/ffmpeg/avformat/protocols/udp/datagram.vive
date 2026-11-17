@@ -1,0 +1,189 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg UDP protocol, Copyright (c) 2000–2002 Fabrice Bellard.
+import ../../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+extern c lock job = ff_vive_udp_lock
+extern c unlock job = ff_vive_udp_unlock
+extern c signal_ready job = ff_vive_udp_signal
+extern c wait_ready job timed -> status = ff_vive_udp_wait_ready
+extern c queue_state job writing -> available error closing = ff_vive_udp_queue_state
+extern c queue_room job writing -> bytes = ff_vive_udp_queue_room
+extern c queue_error job error = ff_vive_udp_queue_error
+extern c next_datagram job writing -> size = ff_vive_udp_next
+extern c deliver job size skipped = ff_vive_udp_deliver
+extern c enqueue job writing size = ff_vive_udp_enqueue
+extern c wait_socket job writing -> status = ff_vive_udp_wait_socket
+extern c receive job worker -> status = ff_vive_udp_receive
+extern c filtered job worker -> rejected = ff_vive_udp_filtered
+extern c connected job -> yes = ff_vive_udp_connected
+extern c send_packet job to_peer offset count -> status = ff_vive_udp_send
+extern c notice job kind = ff_vive_udp_io_notice
+extern c blocking job -> status = ff_vive_udp_blocking
+extern c cancellable enabled = ff_vive_udp_cancellable
+extern c now -> stamp = ff_vive_udp_clock
+extern c sleep_us delay = ff_vive_udp_sleep
+
+fn url_udp_read job size queued nonblock again interrupted -> status
+  if queued == 0
+    if nonblock == 0
+      ready = wait_socket(job, 0)?
+      if ready >> 63 != 0 return ready
+    actual = receive(job, 0)?
+    if actual >> 63 != 0 return actual
+    rejected = filtered(job, 0)?
+    if rejected != 0 return interrupted
+    return actual
+  lock job ?
+  may_wait = if nonblock == 0 then 1 else 0
+  poll:
+  available, error, closing = queue_state(job, 0)?
+  if available != 0
+    amount = next_datagram(job, 0)?
+    copy = min(amount, size)
+    if copy != amount
+      notice job 0 ?
+    deliver(job, copy, amount - copy)?
+    result = copy
+    goto done
+  if error != 0
+    result = error
+    goto done
+  if may_wait == 0
+    result = again
+    goto done
+  waited = wait_ready(job, 100000)?
+  if waited != 0
+    result = waited
+    goto done
+  may_wait = 0
+  goto poll
+  done:
+  unlock job ?
+  return result
+
+fn url_udp_write job size queued nonblock no_memory -> status
+  if queued == 0
+    if nonblock == 0
+      ready = wait_socket(job, 1)?
+      if ready >> 63 != 0 return ready
+    peer = connected(job)?
+    return send_packet(job, peer, 0, size)?
+  lock job ?
+  available, error, closing = queue_state(job, 1)?
+  if error >> 63 != 0
+    result = error
+    goto done
+  room = queue_room(job, 1)?
+  if room < size + 4
+    result = no_memory
+    goto done
+  enqueue job 1 size ?
+  signal_ready job ?
+  result = size
+  done:
+  unlock job ?
+  return result
+
+# Only the blocking recvfrom runs with cancellation enabled. The FIFO, error
+# state and condition variable are accessed under the receiver's mutex.
+fn url_udp_rx_task job header_size nonfatal again interrupted io_error
+  cancellable 0 ?
+  lock job ?
+  setup = blocking(job)?
+  if setup >> 63 != 0
+    notice job 1 ?
+    queue_error job io_error ?
+    goto finish
+  next:
+  unlock job ?
+  cancellable 1 ?
+  size = receive(job, 1)?
+  cancellable 0 ?
+  lock job ?
+  if size >> 63 != 0
+    if size == again || size == interrupted
+      goto next
+    queue_error job size ?
+    goto finish
+  rejected = filtered(job, 1)?
+  if rejected != 0
+    goto next
+  room = queue_room(job, 0)?
+  if room < size + header_size
+    if nonfatal != 0
+      notice job 2 ?
+      goto next
+    notice job 3 ?
+    queue_error job io_error ?
+    goto finish
+  enqueue job 0 size ?
+  signal_ready job ?
+  goto next
+  finish:
+  signal_ready job ?
+  unlock job ?
+
+# Convert a signed bit count to microseconds at the configured rate.
+private fn bit_time bits rate -> usec
+  ticks, remainder = signed_divmod(bits * 1000000, rate)?
+  return ticks
+
+# Advance the FFmpeg bitrate clock for one complete datagram, preserving
+# burst credit and limiting delayed sends to one maximum packet interval.
+fn udp_pacing stamp target start sent rate burst max_delay bytes -> delay next base bits
+  d, base_stamp, before = 0, start, sent
+  if (stamp ^ 0x8000000000000000) < (target ^ 0x8000000000000000)
+    d = target - stamp
+    if (d ^ 0x8000000000000000) > (max_delay ^ 0x8000000000000000)
+      d, base_stamp, before = max_delay, stamp + max_delay, 0
+  else if ((stamp - burst) ^ 0x8000000000000000) > (target ^ 0x8000000000000000)
+    base_stamp, before = stamp - burst, 0
+  consumed = before + bytes * 8
+  delta = bit_time(consumed, rate)?
+  return d, base_stamp + delta, base_stamp, consumed
+
+fn url_udp_tx_task job rate burst_bits max_packet again interrupted io_error
+  target = now()?
+  start = now()?
+  sent, burst, max_delay = 0, 0, 0
+  if rate != 0
+    burst = bit_time(burst_bits, rate)?
+    packet_time = bit_time(max_packet * 8, rate)?
+    max_delay = packet_time + 1
+  lock job ?
+  setup = blocking(job)?
+  if setup >> 63 != 0
+    notice job 1 ?
+    queue_error job io_error ?
+    goto finished
+  next:
+  available, error, closing = queue_state(job, 1)?
+  if available < 4
+    if closing != 0
+      goto finished
+    waited = wait_ready(job, 0)?
+    goto next
+  size = next_datagram(job, 1)?
+  unlock job ?
+  if rate != 0
+    stamp = now()?
+    delay, next_stamp, base, bits = udp_pacing(stamp, target, start, sent, rate, burst, max_delay, size)?
+    target, start, sent = next_stamp, base, bits
+    if delay != 0
+      sleep_us delay ?
+  at = 0
+  while at < size
+    peer = connected(job)?
+    written = send_packet(job, peer, at, size - at)?
+    if written >> 63 == 0
+      at += written
+    else if written != again && written != interrupted
+      lock job ?
+      queue_error job written ?
+      goto finished
+  lock job ?
+  goto next
+  finished:
+  unlock job ?

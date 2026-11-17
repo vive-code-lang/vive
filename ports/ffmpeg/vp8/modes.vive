@@ -23,11 +23,22 @@ private fn block_mode src:bytes edit state, top left -> mode
   until node >= 128
   mode = node -% 128
 
-fn key_modes src cfg:bytes modes:mutbytes start cols rows -> next
+fn key_modes src cfg:bytes modes:mutbytes start cols rows limit -> next decoded
   state, mx, my, mb = start, 0, 0, 0
+  exhausted = 0
   while my < rows
+    # A single WebP decode job checks the control reader at the start of
+    # each macroblock row and again before each macroblock.
+    ended = vp8_at_end(state, limit)?
+    exhausted +%= ended
+    guard exhausted <= 10 else done
+    drop(ended)
     column:
     if mx < cols
+      ended = vp8_at_end(state, limit)?
+      exhausted +%= ended
+      guard exhausted <= 10 else done
+      drop(ended)
       at = mb <<% 5
       modes.u16le[at +% 21] = 0
       if cfg[1] == 0
@@ -117,4 +128,5 @@ fn key_modes src cfg:bytes modes:mutbytes start cols rows -> next
       goto column
     my +%= 1
     mx = 0
-  next = state
+  done:
+  return state, mb

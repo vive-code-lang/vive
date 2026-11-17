@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/lpc.c, copyright 2006 Justin Ruggles.
+import lpc_window.vive
+
+places: word
+private ambient widen_sample f64.from_f32
+extern c platform_cos bits -> result = vive_lpc_cos
+
+# Schur recursion updates two generating vectors and the prediction error.
+# Callers requesting the signal/error ratio accumulate the same successive
+# halves as libavcodec. The integer interface only requests coefficients.
+private fn reflection work refs:mutbytes order big fused want_error -> average
+  i = 0
+  while i < order
+    sample = work.u64le[8456 + (i <<% 3)]
+    work.u64le[i <<% 3] = sample
+    work.u64le[256 + (i <<% 3)] = sample
+    i += 1
+  error = work.u64le[8448]
+  mean = prior = i = 0
+  while i < order
+    if i
+      j = 0
+      while j < order - i
+        at = j <<% 3
+        tail = work.u64le[264 + at]
+        front = work.u64le[at]
+        v = lpc_fmad(prior, front, tail, fused)?
+        work.u64le[256 + at] = v
+        v = lpc_fmad(tail, prior, front, fused)?
+        work.u64le[at] = v
+        j += 1
+    head = work.u64le[256]
+    denominator = error
+    if (error & 0x7fffffffffffffff) == 0
+      denominator = 0x3ff0000000000000
+    prior = lpc_fdiv(head ^ 0x8000000000000000, denominator)?
+    refs.u64(big)[i <<% 3] = prior
+    error = lpc_fmad(head, prior, error, fused)?
+    if want_error
+      sum = lpc_fadd(mean, error)?
+      mean = lpc_fdiv(sum, 0x4000000000000000)?
+    i += 1
+  return mean
+
+fn ff_lpc_ref_i32 samples:bytes refs window work:mutbytes count order big mode
+  invoke ff_lpc_autocorr(samples, window, work[8448,264], count, order, big, mode) ?
+  fused = mode & 8
+  reflection work refs order big fused 0 unused ?
+
+private fn window_sample samples:bytes window:mutbytes index big weight
+  let x:f32, d:f64
+  value = samples.u32(big)[index <<% 2]?
+  fp.from_bits x value ?
+  invoke widen_sample x d ?
+  sample = d.bits
+  weighted = lpc_fmul(weight, sample)?
+  window.u64le[index <<% 3] = weighted
+
+fn ff_lpc_ref_f32 samples:bytes refs window work:mutbytes count order big mode -> ratio
+  fused = mode & 8
+  length = lpc_ffrom_u(count)?
+  divisor = lpc_fsub(length, 0x3ff0000000000000)?
+  stop = (count >> 1) + 1
+  for i in 0..stop
+    index = lpc_ffrom_u(i)?
+    angle = lpc_fmul(0x401921fb54442d18, index)?
+    angle = lpc_fdiv(angle, divisor)?
+    cosine = platform_cos(angle)?
+    weight = lpc_fmad(0xbfe0000000000000, cosine, 0x3fe0000000000000, fused)?
+    window_sample samples window i big weight ?
+    other = count - 1 - i
+    window_sample samples window other big weight ?
+  invoke ff_lpc_correlate(window, work[8448,264], count, order, mode) ?
+  reflection work refs order big fused 1 mean ?
+  if (mean & 0x7fffffffffffffff) == 0 return 0x7ff8000000000000
+  signal = work.u64le[8448]
+  return lpc_fdiv(signal, mean)?

@@ -1,10 +1,10 @@
-# Checked FLAC decoding in FFmpeg
+# FLAC decoding in FFmpeg
 
-The opt-in FFmpeg n8.1.1 build calls Vive from its registered FLAC decoder for streams with 4–32 bits per sample, 1–8 channels and a valid STREAMINFO block-size range. FFmpeg opens the input, schedules packets, allocates frames and selects the sample layout. Vive checks and decodes each compressed frame, including its header and footer CRCs. [Pinned FFmpeg decoder](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/flacdec.c) · [Checked decoder](../flac.vive) [Registered wide-precision results](../results/flac/registered-precision.json)
+With `--enable-libvive-flac`, FFmpeg 8.1.1 registers a Surface decoder for FLAC. It accepts bare or wrapped STREAMINFO, inline metadata, and headerless frames with explicit rate and precision. Surface owns packet handling, stream state, sample reconstruction, channel decorrelation and packed or planar output. The adapter binds those operations to libavcodec’s allocator, AVFrame buffers, channel layouts and logs. [Packet controller](../flac_decode_packet.vive) · [Header policy](../flac_decode_header.vive) · [Frame decoder](../flac.vive) · [Output planes](../flac_decode_output.vive) · [Registration adapter](flac_frame.h)
 
-The decoder obtains the bound from demuxer extradata or an inline STREAMINFO packet. Headerless frames, an unverified bound and FFmpeg's legacy LPC option use the stock decoder. On success, Vive returns two 64-bit counts, `pcmBytes` and `consumedBytes`. FFmpeg checks the PCM size against the allocated AVFrame and uses the compressed byte count to find the next frame. A refusal returns a decode error immediately.
+FFmpeg always validates the header CRC. Its default decoder ignores the footer CRC. `crccheck` or `compliant` reports footer mismatches, and adding `explode` rejects the frame before it reaches the caller. `use_buggy_lpc` selects the legacy 32-bit prediction behavior. The standalone `flac_frame` API keeps its strict RFC checks, including the footer, alignment padding and reconstructed sample ranges. [Prediction](../flac_subframe.vive) · [Pinned upstream implementation](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/flacdec.c)
 
-Vive writes interleaved, left-aligned S16LE through 16 bits and S32LE above 16 bits. On little-endian hosts, matching packed output and matching mono planar output go directly into the AVFrame. Multichannel planar output, widening from S16 to S32 and conversion to big-endian byte order use FFmpeg's existing decode scratch. FFmpeg promotes S16 and S16P requests above 16 bits to S32 and S32P respectively. The execution results below are from little-endian Apple arm64.
+On malformed input a reconstructed sample can exceed its declared precision. For example, FFmpeg on Xeon writes 32,768 as 32,767 when its packed S16 stereo kernel saturates. With `-cpuflags 0` the same decoder writes −32,768. Surface uses the negotiated sample format and FFmpeg’s configured and enabled kernels to reproduce both outputs. [Sample conversion](../flac.vive) · [Pinned x86 kernels](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/x86/flacdsp.asm)
 
 ## Reproduce
 
@@ -18,7 +18,17 @@ python3 ports/ffmpeg/upstream/flac_upstream_check.py --samples "$FATE_SAMPLES" -
 
 The remaining targets need `chorusnoise_2ch_44kHz_s16.wav`, `luckynight_2ch_44kHz_s16.wav`, `divertimenti_2ch_96kHz_s24.wav` and `drums_2ch_44kHz_s32_wastedbits.wav` in `audio-reference/`. `--out` chooses an independent build directory. `--vive-root` selects a source checkout and runtime. `--native-c` on the builder selects the compiler. Both FFmpeg builds use the same release, compiler, encoder and decoder options. The checked build additionally selects `--enable-version3 --enable-libvive-flac` and links `libvive_flac.a`.
 
-## Correctness
+The registered tests compare the pinned header functions, public AVCodec packet handling, all sample depths from 4 to 32 bits, all eight channel counts, output planes, predictor compatibility, allocation failures and six CRC flag combinations. On M5 Max and Xeon, stock and Surface each passed all 13 FATE targets and decoded 1,276 precision and layout cases. The header workers matched 131,072 frame headers and 1,792 STREAMINFO inputs. ASan and UBSan passed on the registered callback and checked roots. Xeon passed the same 13 FATE targets and precision cases. Packed-S16 controls exercise malformed out-of-precision samples under native, scalar and SSE2-only dispatch. [Public API tests](flac_upstream_check.py) · [Header oracle](flac_decode_header_check.c)
+
+For a separate interoperability check, pass the two executables and an extracted IETF CELLAR corpus to the runner below. On M5 Max and Xeon all 97 exit-code and PCM comparisons matched across 86 files. Both decoders rejected the same midstream bit-depth change after returning 557,056 identical PCM bytes. [Corpus runner](flac_corpus_check.py) · [Test files at the measured revision](https://github.com/ietf-wg-cellar/flac-test-files/tree/aa7b0c6cf32994c106ae517a08134c28a96ff5b2)
+
+```sh
+python3 ports/ffmpeg/upstream/flac_corpus_check.py "$BUILD/stock/ffmpeg" "$BUILD/vive/ffmpeg" "$CELLAR"
+```
+
+## Earlier bounded-profile results
+
+The following receipts and timings describe the earlier decoder, which selected a bounded STREAMINFO profile and always checked both CRCs.
 
 Both stock and patched FFmpeg passed 13 official FATE targets covering stereo decorrelation, fixed and LPC predictors, Rice coding, seeks, 24-bit samples and 32-bit samples with wasted bits. The public AVCodec client decoded 319 independently authored frames at all 29 depths and all eight channel counts, including every channel assignment. For S16, S16P, S32 and S32P requests, each build reproduced all expected samples, frame lengths, sample rates and channel masks. Coalescing the four stereo assignments into one packet preserved all four frames. Guards checked padding on each allocated plane. The checker also compared packet positions, timestamps, frame metadata and PCM on stock-encoded 24-bit stereo and 16-bit three-channel streams. [Registered decoder tests](flac_upstream_check.py) · [Authored frames](../flac_precision_check.py)
 
@@ -40,7 +50,7 @@ The promoted two-output decoder took 1.134× stock time for mono and 0.955× for
 
 The first paired measurement linked the checked source immediately before commit `55dce98` bounded its two unary reads. The [source delta](flac-baseline-source.patch) applied to that commit reproduces the timed native C byte-for-byte. The [original report](../results/flac/upstream.json) includes the source description, all raw times and the checked/stock output receipts. The [commit replay](../results/flac/upstream-bounded.json) records the independent FATE, API and sanitizer results for the unmodified `55dce98` export. The timing table below uses the original source.
 
-The original profile uses the old packed-result ABI. To reproduce it, retrieve the matching adapter and checker from `705dce7`, and the codec from `55dce98`. Omitting the source patch reproduces the committed packed-output decoder. The current adapter expects two pointers.
+The original profile uses the old packed-result ABI. To reproduce it, retrieve the matching adapter and checker from `705dce7`, and the codec from `55dce98`. Omitting the source patch reproduces the committed packed-output decoder. The two-result bounded-profile adapter expects two pointers.
 
 ```sh
 REPLAY=$(mktemp -d)
@@ -66,6 +76,6 @@ The benchmark kept a decoder open across eight stock-encoded packets and used FF
 
 ## Notices
 
-`flac.patch` retains context from FFmpeg's `libavcodec/flacdec.c`, copyright 2003 Alex Beregszaszi, and the configure script, copyright 2000–2002 Fabrice Bellard, 2005–2008 Diego Biurrun and 2005–2008 Mans Rullgard. The decoder is LGPL 2.1 or later. The configure script retains its upstream terms. The opt-in build enables FFmpeg's version 3 licensing option. The Vive code and its adapter use the [Vive license](../../../LICENSE). The original FFmpeg terms are retained in [licenses](licenses). [Pinned FFmpeg licensing](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/LICENSE.md)
+`flac.patch` retains context from FFmpeg's `libavcodec/flacdec.c`, copyright 2003 Alex Beregszaszi, and the configure script, copyright 2000–2002 Fabrice Bellard, 2005–2008 Diego Biurrun and 2005–2008 Mans Rullgard. The decoder is LGPL 2.1 or later. The configure script retains its upstream terms. The opt-in build enables FFmpeg's version 3 licensing option. The packet controller, FFmpeg header policy, registered LPC compatibility logic and registration adapter retain their FFmpeg notices. Original Vive contributions use the project license. [Vive license](../../../LICENSE) · [FFmpeg license texts](licenses). [Pinned FFmpeg licensing](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/LICENSE.md)
 
 For current-source builds, `flac_build.py --vive-root` selects the Vive checkout and `--native-c` selects its compiler. Keep the historical replay checkout and its evidence separate from current-source output.

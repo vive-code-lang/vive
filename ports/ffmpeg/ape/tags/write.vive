@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# APEv2 tag items and footer/header serialization, FFmpeg 8.1.1.
+places: word
+places scratch:mutbytes
+arithmetic wrapping
+
+extern c open_writer job -> status = ff_vat_open_writer
+extern c creation_time job = ff_vat_creation_time
+extern c next_item job -> present ascii = ff_vat_next_item
+extern c item_length job -> length = ff_vat_item_length
+extern c non_ascii job = ff_vat_non_ascii
+extern c noescape dynamic_bytes job, src:bytes = ff_vat_dynamic_bytes
+extern c item_text job bytes = ff_vat_item_text
+extern c dynamic_size job -> length = ff_vat_dynamic_size
+extern c noescape output_bytes job, src:bytes = ff_vat_output_bytes
+extern c output_items job length = ff_vat_output_items
+
+fn ape_tag_key src:bytes -> ascii
+  for i in 0..src.len
+    c = src[i]
+    if c < 32 || c > 126 return 0
+  return 1
+
+fn ape_tag_write job edit scratch -> status
+  rc = open_writer(job)?
+  if rc >= 0x8000000000000000 return rc
+  creation_time(job)?
+  count = 0
+  items:
+  present, ascii = next_item(job)?
+  if !present
+    goto finish
+  if ascii
+    length = item_length(job)?
+    write scratch[0] u32le(length, 0)
+    invoke dynamic_bytes job scratch[0,8] ?
+    item_text(job, length)?
+    count += 1
+  else
+    non_ascii(job)?
+  drop present, ascii
+  goto items
+  finish:
+  if !count return rc
+  size = dynamic_size(job)?
+  if !size || size >= 0x8000000000000000 return rc
+  total = size + 32
+  write scratch[0] u64be(0x4150455441474558) u32le(2000, total, count, 0xa0000000) u64le(0)
+  invoke output_bytes job scratch[0,32] ?
+  output_items(job, size)?
+  scratch.u32le[20] = 0x80000000
+  invoke output_bytes job scratch[0,32] ?
+  return rc
