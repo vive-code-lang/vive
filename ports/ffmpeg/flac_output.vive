@@ -74,8 +74,7 @@ private fn output_comment(dst:mutbytes, mask, edit digits)
   at = 98
   repeat
     digits -= 1
-    c = mask >> (digits << 2)
-    c &= 15
+    c = mask >> (digits << 2) & 15
     if c < 10
       c += 48
       goto store
@@ -103,11 +102,9 @@ fn flac_output_header(edit dst:mutbytes, digest:bytes, channels rate bits, edit 
   bytes.read(first, digest, 0, u64be) ?
   bytes.read(second, digest, 8, u64be) ?
   fields = rate << 44
-  ch = channels - 1
-  ch <<= 41
+  ch = channels - 1 << 41
   fields ^= ch
-  width = bits - 1
-  width <<= 36
+  width = bits - 1 << 36
   fields = fields ^ width ^ total
   bytes.write(dst, 0, u32be, 0x664c6143) ?
   bytes.write(dst, 4, u32be, marker) ?

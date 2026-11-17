@@ -39,14 +39,12 @@ private fn bmp_rle4_line(edit src, row, edit pos x move reason code)
       reason = 11
       return
     guard x +% op <= width else short_copy
-    count = op +% 1
-    count >>= 1
+    count = op +% 1 >> 1
     end = pos +% count
     guard end <= n else short_copy
     i = 0
     while i < op
-      at = i >> 1
-      at +%= pos
+      at = (i >> 1) +% pos
       value = src[at]
       shift = i & 1
       select.eq(shift, shift, 0, 4, 0)

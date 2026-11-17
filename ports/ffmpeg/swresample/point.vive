@@ -22,8 +22,7 @@ fn swr_point(src:bytes, dst:mutbytes, frames limit width index fraction denom in
   first = first / denom
   first = first +% (index <<% 32) +% 1
   step = increment <<% 32
-  step = step / denom
-  step +%= 1
+  step = step / denom +% 1
   # Dividing the available address range first avoids overflow when a foreign
   # caller supplies individually valid but incompatible cursor/step/count.
   bound = frames <<% 32

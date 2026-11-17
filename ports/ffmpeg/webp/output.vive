@@ -16,8 +16,7 @@ fn webp_frame_size(w h layout) -> size
 fn webp_output_plan(length w h layout) -> bound
   needed = webp_frame_size(w, h, layout)?
   guard length == needed
-  bound = (w *% h) <<% 2
-  bound +%= 128
+  bound = ((w *% h) <<% 2) +% 128
 
 fn webp_output_pixels(src:bytes, dst:mutbytes, w h layout) -> written
   raw = src.len
@@ -57,13 +56,11 @@ fn webp_output_pixels(src:bytes, dst:mutbytes, w h layout) -> written
     rgb = v & 0xffffff
     order:
     guard layout & 1 != 0 else compose
-    r = rgb & 255
-    r <<%= 16
+    r = (rgb & 255) <<% 16
     rgb = r +% (rgb & 0xff00) +% (rgb >> 16)
     compose:
     select.eq(rgb, a, 0, 0, rgb)
-    result = rgb <<% 8
-    result +%= a
+    result = (rgb <<% 8) +% a
     dst.u32be[to] = result
     at +%= channels
     to +%= 4

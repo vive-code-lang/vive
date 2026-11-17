@@ -94,12 +94,10 @@ fn av_q2intfloat(edit n d) -> out
   sign = 0
   if d >= 0x8000000000000000
     static for field in [d, n]
-      field = 0 - field
-      field <<= 32
+      field = 0 - field << 32
       sar(field, field, 32, 64)
   if n >= 0x8000000000000000
-    n = 0 - n
-    n <<= 32
+    n = 0 - n << 32
     sar(n, n, 32, 64)
     sign = 0x80000000
   if n == 0
@@ -123,8 +121,7 @@ fn av_q2intfloat(edit n d) -> out
   shift += 1
   rounded:
   scaled = rat_scale(n, d, shift)?
-  exp = 150 - shift
-  exp <<= 23
+  exp = 150 - shift << 23
   frac = scaled - 0x800000
   value = exp ^ frac ^ exp & frac
   raw = (value ^ sign ^ value & sign) & 0xffffffff

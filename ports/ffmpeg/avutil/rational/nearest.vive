@@ -28,8 +28,7 @@ private fn rat_compare(an ad bn bd) -> out
 fn av_nearer_q(n d an ad bn bd) -> near
   top = an * bd
   top += bn * ad
-  bottom = ad * bd
-  bottom <<= 1
+  bottom = ad * bd << 1
   mode = 3
   up = av_rescale_rnd(top, d, bottom, mode)?
   mode = 2

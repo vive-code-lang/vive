@@ -110,10 +110,8 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
     guard copies >= 8 else repeat_pixel
     # Two RGB copies occupy the low 48 bits. Eight pixels fill three words
     # beginning with R, B, then G.
-    two = color <<% 24
-    two +%= color
-    first = two <<% 48
-    first +%= two
+    two = (color <<% 24) +% color
+    first = (two <<% 48) +% two
     second = two >> 16
     second +%= two <<% 32
     third = two >> 8

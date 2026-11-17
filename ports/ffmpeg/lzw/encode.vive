@@ -14,8 +14,7 @@ fn lzw_encode_init(edit state:mutbytes, maxbits mode little unit)
     guard unit == 32
   n = state.len
   le(LzwWrite.extent, n) ?
-  limit = 1 << maxbits
-  limit -= 1
+  limit = (1 << maxbits) - 1
   gif = mode == 0
   static for field in [pos, cache, held]
     bytes.write(state, LzwWrite.field, 0) ?
@@ -42,8 +41,7 @@ private fn lzw_emit(dst:mutbytes, edit pos cache held, width code little unit)
     write dst[edit pos] u32le(bits)
     goto advance
   guard total < unit else finish_high
-  bits = cache << width
-  bits |= code
+  bits = cache << width | code
   keep:
   cache = bits
   held = total
@@ -53,8 +51,7 @@ private fn lzw_emit(dst:mutbytes, edit pos cache held, width code little unit)
   excess = total - unit
   bits = cache << left
   bits |= code >> excess
-  mask = 1 << excess
-  mask -= 1
+  mask = (1 << excess) - 1
   cache = code & mask
   if unit == 64
     write dst[edit pos] u64be(bits)
@@ -75,8 +72,7 @@ fn lzw_encode(edit state table:mutbytes, src:bytes, edit dst:mutbytes) -> writte
     bytes.read(field, state, LzwWrite.field) ?
   prior = (held >> 3) +% pos
   guard prior <= size
-  room = size -% prior
-  room <<%= 1
+  room = size -% prior <<% 1
   guard n *% 3 <= room
   i = 0
   guard last == 4096 else loop
@@ -91,8 +87,7 @@ fn lzw_encode(edit state table:mutbytes, src:bytes, edit dst:mutbytes) -> writte
   if last == 4096
     last = octet
     goto loop
-  key = last <<% 8
-  key |= octet
+  key = last <<% 8 | octet
   wanted = key <<% 12
   h = last *% 4051
   h ^= octet *% 2039
@@ -110,8 +105,7 @@ fn lzw_encode(edit state table:mutbytes, src:bytes, edit dst:mutbytes) -> writte
   entry = wanted | next
   table.u32le[at] = entry
   next +%= 1
-  threshold = 1 <<% width
-  threshold +%= gif
+  threshold = (1 <<% width) +% gif
   guard next < threshold else grow
   goto remember
   grow:
@@ -149,12 +143,10 @@ fn lzw_encode_flush(edit state dst:mutbytes) -> written
     cache >>= 8
     goto store
   guard 8 <= held else partial
-  b = cache >>% held -% 8
-  b &= 255
+  b = cache >>% held -% 8 & 255
   goto store
   partial:
-  b = cache <<% 8 -% held
-  b &= 255
+  b = cache <<% 8 -% held & 255
   store:
   write dst[edit pos] u8(b)
   guard held > 8 else done

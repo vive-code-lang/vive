@@ -67,8 +67,7 @@ private fn ima_nibble(edit predictor index, code)
     guard index != 0 else done
     index -%= 1
     goto done
-  part = magnitude -% 3
-  part <<%= 1
+  part = magnitude -% 3 <<% 1
   index +%= part
   guard index > 88 else done
   index = 88

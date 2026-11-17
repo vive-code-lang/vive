@@ -21,8 +21,7 @@ fn cyuv_layout(width height size available) -> mode expected luma chroma
   expected = (groups *% 3) *% height +% 48
   guard size <= 0x7fffffff, size <= available else invalid
   if size != expected
-    packed = width *% height
-    packed <<%= 1
+    packed = width *% height <<% 1
     guard size == packed -> raw, invalid
   mode = 0
   luma = width
@@ -75,8 +74,7 @@ private fn cyuv_planar(packed yt ut vt:bytes, y u v:mutbytes, groups)
     if group == 0
       upred = first & 240
       vpred = second & 240
-      ypred = first & 15
-      ypred <<%= 4
+      ypred = (first & 15) <<% 4
       goto write_first
     nibble = first >> 4
     cyuv_delta(ut, nibble, edit upred)?

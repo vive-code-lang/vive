@@ -4,8 +4,7 @@
 fn allrgb_row(dst:mutbytes, y:word)
   guard y < 4096
   g = y & 255
-  bank = y >> 8
-  bank <<%= 4
+  bank = y >> 8 <<% 4
   x = 0
   pos = 0
   while x < 4096
@@ -28,9 +27,7 @@ fn allyuv_row(luma u v:mutbytes, y:word)
   x = 0
   while x < 2048
     mirror = 4095 -% x
-    value = x & 7
-    value <<%= 4
-    value +%= phase
+    value = ((x & 7) <<% 4) +% phase
     u[x] = value
     value +%= 128
     u[mirror] = value

@@ -60,9 +60,7 @@ private fn swr_int_interpolate(a b fraction denom unit) -> out
   sar(sign, delta, 63, 64)
   delta ^= sign
   delta -= sign
-  q = delta / denom
-  q ^= sign
-  q -= sign
+  q = (delta / denom ^ sign) - sign
   if unit == 2
     q = a + q
     sext(out, q, 32)

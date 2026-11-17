@@ -38,11 +38,9 @@ private fn webp_reverse_entry(edit value)
 arithmetic wrapping
 
 fn webp_literal(edit dst, edit pos, pixel variable shift)
-  active = variable >> shift
-  active &= 255
+  active = variable >> shift & 255
   if active
-    ch = pixel >> shift
-    ch &= 255
+    ch = pixel >> shift & 255
     webp_reverse_entry(edit ch)?
     width = 8
     webp_put(dst, edit pos, ch, width)?
@@ -51,11 +49,9 @@ fn webp_literal(edit dst, edit pos, pixel variable shift)
 # channel has the full canonical 256-symbol, eight-bit literal alphabet. Its
 # code-length tree contains only symbol 8; it costs no bits per length.
 fn webp_tree(edit dst, edit pos, first variable shift)
-  active = variable >> shift
-  active &= 255
+  active = variable >> shift & 255
   if !active
-    ch = first >> shift
-    ch &= 255
+    ch = first >> shift & 255
     v = 1
     w = 2
     webp_put(dst, edit pos, v, w)?

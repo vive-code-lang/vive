@@ -38,8 +38,7 @@ fn webp_plan(src palette:bytes, w h) -> bound colors alpha
     at +%= 1
   until at >= size
   invoke webp_packing(entries, bits) ?
-  stride = w +% (1 <<% bits) -% 1
-  stride >>%= bits
+  stride = w +% (1 <<% bits) -% 1 >>% bits
   max = stride *% h +% pal
   at = 3
   pal_alpha:
@@ -72,14 +71,12 @@ private fn webp_sample(src:bytes, i mode w packing) -> pixel
     lo = lo +% 0x01000100 -% old & 0x00ff00ff
     hi = cur >> 8 & 0x00ff00ff
     old = prev >> 8 & 0x00ff00ff
-    hi = hi +% 0x01000100 -% old & 0x00ff00ff
-    hi <<%= 8
+    hi = (hi +% 0x01000100 -% old & 0x00ff00ff) <<% 8
     cur = lo +% hi
     direct:
     return cur
   per = 1 <<% packing
-  stride = w +% per -% 1
-  stride >>%= packing
+  stride = w +% per -% 1 >>% packing
   divmod(y, block, i, stride) ?
   at = y *% w
   x = block <<% packing
@@ -145,8 +142,7 @@ fn webp_encode(src palette:bytes, edit dst:mutbytes, w h) -> written
   write dst[8] u32be(0x57454250, 0x5650384c)
   dst[20] = 0x2f
   header = w -% 1
-  v = h -% 1
-  v <<%= 14
+  v = h -% 1 <<% 14
   header +%= v
   v = alpha <<% 28
   header +%= v
@@ -174,8 +170,7 @@ fn webp_encode(src palette:bytes, edit dst:mutbytes, w h) -> written
   webp_put(dst, edit pos, v, bits)?
   drop(packing)
   invoke webp_packing(colors, packing) ?
-  stride = w +% (1 <<% packing) -% 1
-  stride >>%= packing
+  stride = w +% (1 <<% packing) -% 1 >>% packing
   pixels = stride *% h
   mode = 2
   image:

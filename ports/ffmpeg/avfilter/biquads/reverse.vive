@@ -33,8 +33,7 @@ fn biquad_reverse(src:bytes, edit dst:mutbytes, width input output count:word)
     remaining = size - target
     guard count <= remaining
   begin = input << shift
-  end = input + count
-  end <<= shift
+  end = input + count << shift
   to = output << shift
   while begin < end
     end -= width

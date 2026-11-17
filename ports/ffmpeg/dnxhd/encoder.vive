@@ -38,8 +38,7 @@ fn dnxhd_write_header(edit dst:mutbytes, cid width height rows interlaced field 
   value &= 255
   bytes.write(dst, Vc3Prefix.field, value) ?
   bytes.write(dst, Vc3Prefix.flags, 0x80a0) ?
-  alpf = height >> interlaced
-  alpf &= 0xffff
+  alpf = height >> interlaced & 0xffff
   value = width & 0xffff
   static for (source, target) in [(height, alpf), (width, value), (lines, alpf)]
     bytes.write(dst, Vc3Prefix.source, target) ?
@@ -50,8 +49,7 @@ fn dnxhd_write_header(edit dst:mutbytes, cid width height rows interlaced field 
   bytes.write(dst, Vc3Prefix.format, value) ?
   value = cid & 0xffffffff
   bytes.write(dst, Vc3Prefix.cid, value) ?
-  value = chroma444 << 6
-  value |= yuv444
+  value = chroma444 << 6 | yuv444
   select.eq(tag, interlaced, 0, 0x80, 0)
   value = (value | tag) & 255
   bytes.write(dst, Vc3Picture.coding, value) ?

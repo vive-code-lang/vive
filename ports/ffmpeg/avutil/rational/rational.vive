@@ -26,7 +26,6 @@ fn av_add_q: av_signature
   n, den, exact = av_reduce(num, prod, max)?
 
 fn av_sub_q(a b c d) -> n den
-  neg = 0 - c
-  neg <<= 32
+  neg = 0 - c << 32
   sar(neg, neg, 32, 64)
   n, den = av_add_q(a, b, neg, d)?

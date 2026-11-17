@@ -21,8 +21,7 @@ fn sun_index_byte(dst, index value depth)
   shift = 8
   while pixel != stop
     shift -= depth
-    v = value >> shift
-    v &= mask
+    v = value >> shift & mask
     write dst[edit pixel] u8(v)
 
 fn sun_literals(src, edit dst, col len expand)

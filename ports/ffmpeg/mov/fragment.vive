@@ -66,8 +66,7 @@ fn mov_trun(src) -> mask count offset first_flags start width
   num = f >> 8 & 15
   stride = 0
   while num
-    b = num & 1
-    b <<%= 2
+    b = (num & 1) <<% 2
     stride +%= b
     num >>= 1
   need = stride *% n +% pos
@@ -100,21 +99,17 @@ fn mov_adts(dst:mutbytes, hz_index channels payload) -> written
   guard 7 <= cap, hz_index <= 12, 0 < channels, channels <= 7, payload <= 8184
   len = payload +% 7
   dst.u16be[0] = 0xfff1
-  b = hz_index <<% 2
-  b +%= 0x40
+  b = (hz_index <<% 2) +% 0x40
   c = channels >> 2
   b +%= c
   dst[2] = b
-  b = channels & 3
-  b <<%= 6
+  b = (channels & 3) <<% 6
   c = len >> 11
   b +%= c
   dst[3] = b
   b = len >> 3 & 255
   dst[4] = b
-  b = len & 7
-  b <<%= 5
-  b +%= 31
+  b = ((len & 7) <<% 5) +% 31
   dst[5] = b
   dst[6] = 0xfc
   written = 7

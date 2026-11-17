@@ -83,8 +83,7 @@ private fn png_file_render_pass(filtered:bytes, edit row out:mutbytes, pal trans
     png_unfilter_inplace(filtered[pos,n], row[0,n], .., count) ?
     pos +%= n
     drop(count)
-    at = y *% w +% x
-    at <<%= 2
+    at = y *% w +% x <<% 2
     png_file_scatter(row, out, pal, trans, cols, layout, bits, key, edit at, stride)?
     y +%= dy
     rows -%= 1
@@ -108,8 +107,7 @@ fn png_file_render(src filtered:bytes, edit row out:mutbytes, w h layout interla
   invoke png_file_row_bytes(w, bits, scratch) ?
   bytes = row.len
   guard bytes == scratch
-  total = w * h
-  total <<= 2
+  total = w * h << 2
   bytes = out.len
   guard total <= bytes
   pal_size = png_file_chunk_size(src, pal)?

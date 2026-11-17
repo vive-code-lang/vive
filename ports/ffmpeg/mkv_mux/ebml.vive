@@ -48,8 +48,7 @@ fn ebml_put_size(edit dst, edit cursor, value)
 
 fn ebml_put_unknown(edit dst, edit cursor, width)
   guard 1 <= width, width <= 8
-  ones = 1 << (width * 7)
-  ones -= 1
+  ones = (1 << (width * 7)) - 1
   ebml_put_vint(edit dst, edit cursor, width, ones)?
 
 # An element ID already includes its VINT marker. Reject the reserved
@@ -84,8 +83,7 @@ fn ebml_put_void(edit dst, edit cursor, total)
   choose:
   guard width <= rest
   size = rest - width
-  cap = 1 << (width * 7)
-  cap -= 1
+  cap = (1 << (width * 7)) - 1
   if size >= cap
     guard width < 8
     width += 1
@@ -128,8 +126,7 @@ fn ebml_end(edit dst, cursor width mark)
   size = cursor - mark
   guard width <= size
   size -= width
-  limit = 1 << (width * 7)
-  limit -= 1
+  limit = (1 << (width * 7)) - 1
   guard size < limit
   at = mark
   ebml_put_vint(edit dst, edit at, width, size)?
@@ -189,8 +186,7 @@ fn ebml_float_bits(value) -> bits
   e +%= 1
   pack:
   mantissa &= 0xfffffffffffff
-  biased = e +% 1023
-  biased <<%= 52
+  biased = e +% 1023 <<% 52
   bits = biased ^ mantissa
 
 fn ebml_put_float: put_signature

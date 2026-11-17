@@ -34,8 +34,7 @@ private fn wav_subformat(src:bytes, base extra channels bits) -> tag speakers
   guard valid != 0, valid != bits else done
   if code == 1
     guard valid <= bits
-    next = valid +% 7 >> 3
-    next <<%= 3
+    next = valid +% 7 >> 3 <<% 3
     guard next == bits
     goto done
   if code != 6

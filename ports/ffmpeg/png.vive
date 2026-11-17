@@ -37,8 +37,7 @@ private fn png_pixel(kind, edit left above corner value)
       prediction = above
       goto reconstruct
     if kind == 3
-      prediction = left +% above
-      prediction >>= 1
+      prediction = left +% above >> 1
       goto reconstruct
     invoke png_paeth(left, above, corner, prediction) ?
     reconstruct:
@@ -128,8 +127,7 @@ private fn png_add_plane(edit src, edit dst, n)
   if i < n
     bytes.load(a, src, i) ?
     bytes.load(b, dst, i) ?
-    out = a +% b
-    out &= 255
+    out = a +% b & 255
     bytes.store(dst, i, out) ?
     drop a, b, out
     i +%= 1
@@ -165,8 +163,7 @@ private fn png_sub(edit src, edit dst, n, edit bpp)
   tail_test:
   if i < n
     bytes.load(a, src, i) ?
-    x = a +% (carry & 255)
-    x &= 255
+    x = a +% (carry & 255) & 255
     bytes.store(dst, i, x) ?
     carry >>= 8
     b = x <<% last

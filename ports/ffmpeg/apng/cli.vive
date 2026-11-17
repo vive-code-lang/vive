@@ -78,8 +78,7 @@ fn apng_fraction(num den) -> out_num out_den
     z = 65535 - b
     divmod(z, rem, z, e) ?
     k = min(z, k)
-  lhs = k * e
-  lhs <<= 1
+  lhs = k * e << 1
   lhs = (lhs + b) * d
   guard (n * e) < lhs else done
   c = k * c + a
@@ -101,8 +100,7 @@ fn apng_schedule(pts duration next, edit fn, fd mode) -> count previous start
   threshold = 0x0fffffffffffffff / unit
   guard next <= threshold
   p = pts * fn
-  end = duration * fn
-  end = end + p
+  end = duration * fn + p
   base = next * unit
   frames = 1
   prior = 0

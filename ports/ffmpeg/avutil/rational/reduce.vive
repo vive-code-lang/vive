@@ -11,10 +11,8 @@ places: word
 private fn rat_divmod(a b) -> q r
   sar(am, a, 63, 64)
   sar(bm, b, 63, 64)
-  n = a ^ am
-  n -%= am
-  d = b ^ bm
-  d -%= bm
+  n = (a ^ am) -% am
+  d = (b ^ bm) -% bm
   divmod(q, r, n, d) ?
   sign = am ^ bm
   q ^= sign
@@ -98,8 +96,7 @@ fn av_reduce(num den max) -> rn rd exact
   guard bound < cap else choose
   cap = bound
   choose:
-  left = cap *% curD
-  left <<%= 1
+  left = cap *% curD <<% 1
   guard (left +% oldD) *% d > (n *% curD) else best
   curN = curN *% cap +% oldN
   curD = curD *% cap +% oldD
