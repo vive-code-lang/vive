@@ -16,12 +16,12 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 
 
-def run_stock_and_checked(sample, bitexact, executables):
+def run_stock_and_checked(sample, bitexact, output, executables):
     arguments = ["-v", "error", "-nostdin", "-threads", "1", "-c:v", "jpeg2000"]
     if bitexact:
         arguments += ["-flags", "+bitexact"]
     arguments += ["-i", sample, "-map", "0:v:0", "-threads", "1", "-c:v", "rawvideo",
-                  "-fflags", "+bitexact", "-flags", "+bitexact", "-f", "framecrc", "-"]
+                  "-fflags", "+bitexact", "-flags", "+bitexact", "-f", output, "-"]
     results = [subprocess.run([exe, *arguments], capture_output=True) for exe in executables]
     baseline, checked = results
     for attribute in ("returncode", "stdout", "stderr"):
@@ -29,9 +29,9 @@ def run_stock_and_checked(sample, bitexact, executables):
         if attribute == "stderr":
             left, right = (re.sub(rb" @ 0x[0-9a-f]+", b" @ context", data) for data in (left, right))
         if left != right:
-            raise RuntimeError(f"{sample.name} bitexact={bitexact} differs in {attribute}: "
-                               f"{left!r} versus {right!r}")
-    return sample.name, bitexact, checked.returncode, checked.stdout
+            raise RuntimeError(f"{sample.name} bitexact={bitexact} {output} differs in {attribute}: "
+                               f"{str(left)[:240]} versus {str(right)[:240]}")
+    return sample.name, bitexact, output, checked.returncode, (len(checked.stdout) if output == "rawvideo" else checked.stdout)
 
 
 def qualify(source, build, link, out, samples, cc):
@@ -77,20 +77,22 @@ def qualify(source, build, link, out, samples, cc):
                            if "ht" in str(p.relative_to(samples)).lower())
             if not files:
                 raise ValueError(f"No HT conformance files in {samples}")
-            jobs = [(file, exact) for file in files for exact in (False, True)]
+            jobs = [(file, exact, form) for file in files for exact in (False, True)
+                    for form in ("framecrc", "rawvideo")]
             with ThreadPoolExecutor() as workers:
                 results = list(workers.map(lambda job: run_stock_and_checked(
                     *job, (build / "ffmpeg", ffmpeg)), jobs))
             ref = (source / "tests/ref/fate/jpeg2000dec-ds0_ht_01_b11").read_bytes()
-            fate = next(data for name, exact, status, data in results
-                        if name == "ds0_ht_01_b11.j2k" and exact)
+            fate = next(data for name, exact, form, status, data in results
+                        if name == "ds0_ht_01_b11.j2k" and exact and form == "framecrc")
             if fate != ref:
                 raise RuntimeError(f"FATE reference differs: {fate!r} versus {ref!r}")
             receipt["files"] = len(files)
             receipt["comparisons"] = len(results)
-            receipt["statuses"] = dict(Counter(status for _, _, status, _ in results))
+            receipt["statuses"] = dict(Counter(status for _, _, _, status, _ in results))
             receipt["frame_rows"] = sum(sum(line.startswith(b"0,") for line in data.splitlines())
-                                        for _, _, _, data in results)
+                                        for _, _, form, _, data in results if form == "framecrc")
+            receipt["decoded_bytes_compared"] = sum(data for _, _, form, _, data in results if form == "rawvideo")
             receipt["reference"] = "jpeg2000dec-ds0_ht_01_b11"
     (out / "receipt.json").write_text(json.dumps(receipt, indent=2) + "\n")
     print(json.dumps(receipt))

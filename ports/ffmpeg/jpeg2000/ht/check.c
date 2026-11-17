@@ -20,7 +20,7 @@ int main(void)
 {
     Jpeg2000DecoderContext decoder = {0};
     Jpeg2000CodingStyle style = {0};
-    enum { cases = 4800 };
+    enum { cases = 5000 };
     int success[4] = {0}, refused = 0;
     uint32_t rng = 108693;
     av_log_set_level(AV_LOG_QUIET);
@@ -33,6 +33,11 @@ int main(void)
         int refinement = random_word(&rng) % 39;
         int suffix = 2 + random_word(&rng) % (cleanup-1);
         int mb = 1 + random_word(&rng) % 26, roi = i % 8;
+        if (i >= 4800) {
+            static const int extreme[][2] = {{4,1024}, {1024,4}, {1,1024}, {1024,1}, {64,64}};
+            width = extreme[i % 5][0];
+            height = extreme[i % 5][1];
+        }
         for (int j = 0; j < sizeof(packet); j++)
             packet[j] = random_word(&rng);
         if (i % 4 == 0)
