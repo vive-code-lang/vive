@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import config_bits.vive
+
+# Container writers need the base frequency index, channel configuration
+# and GA/ALS start. The registered codec also consumes trailing extensions.
+fn aac_specific_config(edit config:bytes) -> reason:word, detail:word, aot:word, freq:word, channels:word, offset:word
+  let size limit cap pos object index rate chan width ext found count saved why value changed:word
+  cap = 0xffffffffffffffff
+  pos = 0
+  object = 0
+  index = 0
+  chan = 0
+  saved = 0
+  why = 1
+  value = 0
+  size = config.len
+  guard size == 0 -> done, bounded
+  bounded:
+  guard size < 268435392 else done
+  shl(limit, size, 3)
+  drop(object)
+  drop(index)
+  drop(chan)
+  invoke m4a_object(config, pos, cap, object) ?
+  invoke m4a_rate(config, pos, cap, index, rate) ?
+  width = 4
+  invoke m4a_read(config, pos, cap, width, chan) ?
+  guard chan == 15 -> bad_channels, extensions
+  bad_channels:
+  why = 2
+  value = chan
+  goto done
+  extensions:
+  invoke m4a_sbr(config, pos, cap, object, found) ?
+  guard found == 0 -> specific, sbr
+  sbr:
+  drop(rate)
+  invoke m4a_rate(config, pos, cap, ext, rate) ?
+  drop(object)
+  invoke m4a_object(config, pos, cap, object) ?
+  guard object == 22 -> ext_channels, specific
+  ext_channels:
+  pos = pos +% 4
+  specific:
+  saved = pos
+  guard object == 36 -> als, accept
+  als:
+  drop(saved)
+  drop(why)
+  drop(rate)
+  invoke m4a_als(config, pos, limit, cap, saved, why, rate, count, changed) ?
+  select.eq(value, why, 3, rate, 0)
+  goto done
+  accept:
+  why = 0
+  done:
+  reason = why
+  detail = value
+  aot = object
+  freq = index
+  channels = chan
+  offset = saved
+  return
