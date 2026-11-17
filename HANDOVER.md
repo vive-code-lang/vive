@@ -41,14 +41,23 @@ is release/download/restore and saved-reader verified.
 
 ## Next implementation
 
-Proceed with bounded private-helper type inference in typed packages under
-[#434](https://github.com/vive-code-lang/vive/issues/434). Keep explicit edit,
-result and exit facts initially. Existing `places` defaults and `implements`
-inheritance are controls, not new inference. Six independent `tree_words`
-literals are drafted locally; verify the actual logical-source/package loader
-before selecting a pre-header insertion point. Do not silently change readonly
-defaults or erase failure-time publications. Jeff owns Frame byte-pattern and
-lexical-arithmetic work; coordinate overlaps first.
+The bounded private word-type experiment under
+[#434](https://github.com/vive-code-lang/vive/issues/434) now passes its internal
+solver, source-byte identity, typed package and matched Reference/native gates.
+[Qualification](surface/tests/inference/private-package/QUALIFIED.json) preserves
+six literal histories, eight post-model controls and the first CLI failure.
+Only four fixture tokens are saved; this is not a production inference hook or
+minimum2x result. The existing declared-default control remains visible.
+
+Next fix logical readonly scalar effects across raw operations and both callee
+exits. Jeff delegated the fix; explicit Core proc behavior, val transport and
+edit mutation remain intact. The independent
+[corpus](surface/tests/readonly-effects/CONTRACT.md) is frozen; its fe3 pre-fix
+baseline exposes five missing refusals. Reuse Core's checked scalar readonly
+predicate, preserve mandatory obligations/cache metadata, and inspect production
+writers before enabling. Root owns this fix; helpers return /tmp patches only.
+No new build has started. Keep current local tools pinnedfe3 until deliberately
+rebuilt. Coordinate with Jeff's static-family/production work.
 
 Broader resources, async cancellation, task graphs, native refinement, complete
 agent costs and full deployment parity remain unfinished. The active Core cache
