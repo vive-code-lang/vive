@@ -90,16 +90,21 @@ fn enc_header(edit encoder, take setup:EncodeSetup) -> writer ! setup
   fail
 
 # Reason on refused reads/sends/receives: 0 EOF, 1 EAGAIN, 2 hard error.
-fn enc_read(edit input, take empty:FrameShell) -> frame ! empty, why:word
-  unpack(input, i)
-  unpack(empty, f)
-  if try invoke raw_read(i, f, why)
-    pack(input, i)
-    pack(frame, f)
-    return
-  pack(input, i)
-  pack(empty, f)
-  fail
+static for (operation, receiver, Device, Shell, result, worker) in [
+  (enc_read, input, Y4MInput, FrameShell, frame, raw_read),
+  (enc_receive, encoder, Mpeg4Encoder, PacketShell, packet, raw_receive),
+  (enc_drain, encoder, DrainingMpeg4, PacketShell, packet, raw_receive)
+]
+  fn operation(edit receiver:Device, take empty:Shell) -> result ! empty, why:word
+    unpack(receiver, device)
+    unpack(empty, shell)
+    if try invoke worker(device, shell, why)
+      pack(receiver, device)
+      pack(result, shell)
+      return
+    pack(receiver, device)
+    pack(empty, shell)
+    fail
 
 # send_frame never owns the caller's reference. Success leaves an accepted
 # frame that can only be released. A refusal retains the exact frame and codec.
@@ -143,45 +148,18 @@ fn enc_flush(take encoder) -> draining:DrainingMpeg4 ! encoder, why:word
       return
     fail
 
-fn enc_receive(edit encoder, take empty) -> packet ! empty, why:word
-  unpack(encoder, e)
-  unpack(empty, p)
-  if try invoke raw_receive(e, p, why)
-    pack(encoder, e)
-    pack(packet, p)
-    return
-  pack(encoder, e)
-  pack(empty, p)
-  fail
-
-fn enc_drain(edit encoder:DrainingMpeg4, take empty) -> packet ! empty, why:word
-  unpack(encoder, e)
-  unpack(empty, p)
-  if try invoke raw_receive(e, p, why)
-    pack(encoder, e)
-    pack(packet, p)
-    return
-  pack(encoder, e)
-  pack(empty, p)
-  fail
-
-static for (operation, Kind) in [(enc_release_sent, SentFrame), (enc_drop_frame, EncodeFrame)]
-  fn operation(take held:Kind) -> empty:FrameShell ! empty
-    let h
+static for (operation, Input, Output, result, settle) in [
+  (enc_release_sent, SentFrame, FrameShell, empty, raw_frame_unref),
+  (enc_drop_frame, EncodeFrame, FrameShell, empty, raw_frame_unref),
+  (enc_drop_packet, EncodedPacket, PacketShell, empty, raw_packet_unref)
+]
+  fn operation(take held:Input) -> result:Output ! result
     unpack(held, h)
-    if try invoke raw_frame_unref(h)
-      pack(empty, h)
+    if try invoke settle(h)
+      pack(result, h)
       return
-    pack(empty, h)
+    pack(result, h)
     fail
-
-fn enc_drop_packet(take held:EncodedPacket) -> empty ! empty
-  unpack(held, h)
-  if try invoke raw_packet_unref(h)
-    pack(empty, h)
-    return
-  pack(empty, h)
-  fail
 
 # Each received packet carries its own reference and source time base. A mux
 # write consumes it even on failure and returns an empty shell on both exits.
@@ -204,23 +182,18 @@ fn enc_trailer(take writer) -> ended:EncodeEnded ! ended
   pack(ended, o)
   fail
 
-static for (kind, typeName) in [(frame, Frame), (packet, Packet)]
-  fn enc_free_{kind}(take owned:{typeName}Shell)
-    let h
-    unpack(owned, h)
-    invoke raw_{kind}_free(h) ?
-
-static for (kind, typeName) in [(input, Y4MInput), (encoder, Mpeg4Encoder)]
-  fn enc_close_{kind}(take owned:typeName)
-    let h
-    unpack(owned, h)
-    invoke raw_{kind}_close(h) ?
-
-static for (operation, Kind, worker) in [(enc_close_draining, DrainingMpeg4, raw_encoder_close), (enc_abort_setup, EncodeSetup, raw_output_close), (enc_close_output, EncodeEnded, raw_output_close)]
+static for (operation, Kind, release) in [
+  (enc_free_frame, FrameShell, raw_frame_free),
+  (enc_free_packet, PacketShell, raw_packet_free),
+  (enc_close_input, Y4MInput, raw_input_close),
+  (enc_close_encoder, Mpeg4Encoder, raw_encoder_close),
+  (enc_close_draining, DrainingMpeg4, raw_encoder_close),
+  (enc_abort_setup, EncodeSetup, raw_output_close),
+  (enc_close_output, EncodeEnded, raw_output_close)
+]
   fn operation(take owned:Kind)
-    let h
     unpack(owned, h)
-    invoke worker(h) ?
+    invoke release(h) ?
 
 # Decoder and encoder work on one AVFrame shell. A picture is prepared once
 # before send so retries preserve its planes, time base and display timestamp.
