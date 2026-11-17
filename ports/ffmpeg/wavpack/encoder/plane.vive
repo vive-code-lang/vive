@@ -8,16 +8,18 @@ private foreign trusted nounwind proc install c ff_vive_wv_slot_install in slot:
 private foreign trusted nounwind proc take c ff_vive_wv_slot_take in slot:word address?:word capacity?:word ok = address capacity err =
 private foreign trusted nounwind proc free c ff_vive_wv_original_free in address:word ok = err =
 
+places: word
+
 private fn drop_work_plane(take plane:WvWorkPlane)
-  let address capacity:word
-  unpack(plane, address, capacity)
+  let address capacity
+  unpack(plane, ..)
   invoke free(address) ?
 
-fn wv_fit_work_plane(slot bytes invalid nomem:word) -> code:word
-  let address capacity p n:word, plane:WvWorkPlane
+fn wv_fit_work_plane(slot bytes invalid nomem) -> code
+  let address capacity p n, plane:WvWorkPlane
   invoke resize(slot, bytes, address, capacity) ?
   if address != 0
-    pack(plane, address, capacity)
+    pack(plane, ..)
     unpack(plane, p, n)
     guard bytes <= n else short
     invoke install(slot, p, n) -> kept, short
@@ -30,8 +32,8 @@ fn wv_fit_work_plane(slot bytes invalid nomem:word) -> code:word
   code = nomem
 
 
-fn wv_release_work_plane(slot:word)
-  let address capacity:word, plane:WvWorkPlane
+fn wv_release_work_plane(slot)
+  let address capacity, plane:WvWorkPlane
   invoke take(slot, address, capacity) ?
-  pack(plane, address, capacity)
+  pack(plane, ..)
   invoke drop_work_plane(plane) ?

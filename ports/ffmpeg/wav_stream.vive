@@ -1,6 +1,8 @@
+places: word
+
 # The outer RIFF size counts everything after its size field, including WAVE.
 # An all-ones word denotes a stream whose boundary is physical EOF.
-fn wav_stream_start(src:bytes) -> remaining:word
+fn wav_stream_start(src:bytes) -> remaining
   bytes.read(tag, src, 0, u32le) ?
   guard tag == 0x46464952
   bytes.read(size, src, 4, u32le) ?
@@ -15,7 +17,7 @@ fn wav_stream_start(src:bytes) -> remaining:word
 # and 4 saves a finite out-of-order data chunk until its format arrives.
 # seen is a bitset in the same order. A finite RIFF must contain each
 # complete chunk, including its mandatory padding, before the next header.
-fn wav_stream_chunk(src:bytes, left seen:word) -> action length pad next flags:word
+fn wav_stream_chunk(src:bytes, left seen) -> action length pad next flags
   available = src.len
   if available == 0
     guard seen == 3
@@ -62,13 +64,13 @@ fn wav_stream_chunk(src:bytes, left seen:word) -> action length pad next flags:w
 
 # Check data length before publishing anything. IMA accepts a shorter final
 # block only in whole four-byte channel groups.
-fn wav_eof_linear(tag:word)
+fn wav_eof_linear(tag)
   guard tag != 1 else accept
   guard tag != 6 else accept
   guard tag == 7
   accept:
 
-fn wav_stream_extent(tag channels align length:word) -> frame:word
+fn wav_stream_extent(tag channels align length) -> frame
   if length == 0xffffffffffffffff
     invoke wav_eof_linear(tag) ?
     return align
@@ -84,7 +86,7 @@ fn wav_stream_extent(tag channels align length:word) -> frame:word
 # Join an incomplete interleaved sample frame from the previous read to this
 # read. Return only complete frames, the retained suffix, and remaining bytes.
 # A zero-byte read finalizes a bounded payload or an EOF-delimited payload.
-fn wav_stream_frames(align left held count:word) -> ready carry next:word
+fn wav_stream_frames(align left held count) -> ready carry next
   guard 1 <= align
   guard align <= 32
   guard held < align

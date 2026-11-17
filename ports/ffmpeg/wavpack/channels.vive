@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
+places: word
+
 # One byte conveys the channel count without assigning any speakers. The
 # extended representation stores count minus one and a separate stream count.
-fn wv_channel_fields(data:bytes, base size previous:word) -> channels speakers consumed known:word
+fn wv_channel_fields(data:bytes, base size previous) -> channels speakers consumed known
   available = data.len
   guard base <= available
   available -%= base
@@ -46,6 +48,6 @@ fn wv_channel_fields(data:bytes, base size previous:word) -> channels speakers c
   consumed = used
   known = recognized
 
-fn wv_channel_info(data:bytes, previous:word) -> channels speakers consumed known:word
+fn wv_channel_info(data:bytes, previous) -> channels speakers consumed known
   size = data.len
   channels, speakers, consumed, known = wv_channel_fields(data, 0, size, previous)?

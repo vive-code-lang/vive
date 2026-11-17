@@ -3,14 +3,15 @@ import ../../../core/std/owned_vector.vive
 import ../../../core/std/packed_bytes.vive
 import ../probe/wave.vive
 
+places: word
+
 places src:bytes
 places dst:mutbytes
-places pos written:word
 
 # Find successive RIFF INFO lists. Data length comes from the admitted WAVE
 # reader and also resolves RF64's sentinel. An incomplete trailing ancillary
 # chunk cannot invalidate audio already admitted by the demuxer.
-fn wav_info_next(src, edit pos, dataAt dataBytes:word) -> start end next:word
+fn wav_info_next(src, edit pos, dataAt dataBytes) -> start end next
   n = src.len
   magic = src.u32be[0]
   scan:
@@ -48,7 +49,7 @@ fn wav_info_next(src, edit pos, dataAt dataBytes:word) -> start end next:word
 
 # Add the serialized LIST to the RIFF or ds64 file size. Data and fact
 # describe PCM only; their sizes are unchanged by ancillary metadata.
-fn wav_info_header(header:mutbytes, extra:word) -> written
+fn wav_info_header(header:mutbytes, extra) -> written
   guard extra <= 0xffffffff
   id = header.u32be[0]
   if id != 0x52463634
@@ -67,7 +68,7 @@ fn wav_info_header(header:mutbytes, extra:word) -> written
   done:
   written = extra
 
-private fn wav_info_list(dst) -> start:word
+private fn wav_info_list(dst) -> start
   n = dst.len
   guard 12 <= n
   length = n -% 8
@@ -98,7 +99,7 @@ end
 
 # FFmpeg looks up input dictionary keys case-insensitively. Only its generic
 # metadata conversion table canonicalizes spelling for the case-sensitive muxer.
-private fn wav_info_codes(edit id:word) -> raw mux:word
+private fn wav_info_codes(edit id) -> raw mux
   original = id
   raw = 0
   n = 4
@@ -133,8 +134,8 @@ private fn wav_info_codes(edit id:word) -> raw mux:word
   mux = original
 
 # Return the first matching physical entry. Missing is an ordinary lookup exit.
-private fn wav_info_find(edit entries:ref<Vector<WaveInfoEntry>>, key byMux:word) -> index:word
-  let item:ref<WaveInfoEntry>, field:ref<word>, code:word
+private fn wav_info_find(edit entries:ref<Vector<WaveInfoEntry>>, key byMux) -> index
+  let item:ref<WaveInfoEntry>, field:ref<word>, code
   index = 0
   scan:
   invoke vector_get(entries, ..) else absent
@@ -153,8 +154,8 @@ private fn wav_info_find(edit entries:ref<Vector<WaveInfoEntry>>, key byMux:word
   drop(index)
   fail
 
-private fn wav_info_put(edit entries:Vector<WaveInfoEntry>, edit src, edit id:word, at len:word)
-  let raw mux index:word, item:WaveInfoEntry, text:PackedBytes
+private fn wav_info_put(edit entries:Vector<WaveInfoEntry>, edit src, edit id, at len)
+  let raw mux index, item:WaveInfoEntry, text:PackedBytes
   raw, mux = wav_info_codes(edit id)?
   zero = 0
   view = &entries
@@ -168,7 +169,7 @@ private fn wav_info_put(edit entries:Vector<WaveInfoEntry>, edit src, edit id:wo
   drop(view)
   append:
   invoke packed_from(src, at, len, text) ?
-  pack(item, raw, mux, text)
+  pack(item, ..)
   invoke vector_push(entries, item) else refused
   return
   refused:
@@ -178,7 +179,7 @@ private fn wav_info_put(edit entries:Vector<WaveInfoEntry>, edit src, edit id:wo
 # Input consists of physical INFO payloads, each preceded by its captured
 # length. Each subchunk is admitted against the end of its own LIST.
 private fn wav_info_read(edit entries:Vector<WaveInfoEntry>, edit src)
-  let at len next:word
+  let at len next
   n = src.len
   pos = 0
   list:
@@ -213,7 +214,7 @@ private fn wav_info_read(edit entries:Vector<WaveInfoEntry>, edit src)
 
 # Write the common subchunk header and terminator. The caller fills the value
 # before the NUL. Empty recognized entries retain the LIST but emit no subchunk.
-private fn wav_info_field(dst, edit pos, key n:word) -> at next:word
+private fn wav_info_field(dst, edit pos, key n) -> at next
   guard n <= 0xfffffffe
   length = n +% 1
   pad = length & 1
@@ -235,8 +236,8 @@ private fn wav_info_field(dst, edit pos, key n:word) -> at next:word
   at = start
   next = after
 
-private fn wav_info_write_value(edit dst, edit pos, key:word, edit item:ref<WaveInfoEntry>)
-  let value:ref<PackedBytes>, n at next byte:word
+private fn wav_info_write_value(edit dst, edit pos, key, edit item:ref<WaveInfoEntry>)
+  let value:ref<PackedBytes>, n at next byte
   value = &item.text
   invoke packed_len(value, n) else release
   guard n != 0 else done
@@ -257,8 +258,8 @@ private fn wav_info_write_value(edit dst, edit pos, key:word, edit item:ref<Wave
   drop(value)
   fail
 
-private fn wav_info_identity(edit dst, edit pos, key:word)
-  let at next:word
+private fn wav_info_identity(edit dst, edit pos, key)
+  let at next
   n = 13
   at, next = wav_info_field(dst, edit pos, key, n)?
   # The pinned muxer ID is "Lavf62.12.101".
@@ -269,8 +270,8 @@ private fn wav_info_identity(edit dst, edit pos, key:word)
   dst[at] = 0x31
   pos = next
 
-private fn wav_info_render(edit entries:ref<Vector<WaveInfoEntry>>, edit dst, exact pipe prefix:word) -> written
-  let index:word, item:ref<WaveInfoEntry>
+private fn wav_info_render(edit entries:ref<Vector<WaveInfoEntry>>, edit dst, exact pipe prefix) -> written
+  let index, item:ref<WaveInfoEntry>
   pos = 12
   i = 0
   mux = 1
@@ -306,7 +307,7 @@ private fn wav_info_render(edit entries:ref<Vector<WaveInfoEntry>>, edit dst, ex
   drop(item)
   fail
 
-fn wav_info_encode(edit src, edit dst, exact pipe prefix:word) -> written
+fn wav_info_encode(edit src, edit dst, exact pipe prefix) -> written
   let entries:Vector<WaveInfoEntry>, view:ref<Vector<WaveInfoEntry>>
   reserve = 4
   invoke vector_init(entries, reserve) ?

@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../rates.vive
 
+places: word
+
 # A multi-block packet must agree on its frame length and output sample
 # class. All alignments, predictor modes and clip bounds come from flags.
-fn wv_block_header(data:bytes, expected:word) -> samples flags crc code:word
+fn wv_block_header(data:bytes, expected) -> samples flags crc code
   n = 0
   bytes.read(n, data, 0, u32le) else short
   guard n == expected else mismatch
@@ -20,7 +22,7 @@ fn wv_block_header(data:bytes, expected:word) -> samples flags crc code:word
   flags = 0
   crc = 0
 
-fn wv_block_mode(flags later previous s16 s32 flt:word) -> format bytes depth multi stereo stereo_in joint hybrid bitrate post minclip maxclip mode:word
+fn wv_block_mode(flags later previous s16 s32 flt) -> format bytes depth multi stereo stereo_in joint hybrid bitrate post minclip maxclip mode
   field = flags & 3
   bits = field +% 1
   bits <<%= 3
@@ -65,7 +67,7 @@ fn wv_block_mode(flags later previous s16 s32 flt:word) -> format bytes depth mu
   minclip = (0 -% bound) & 0xffffffff
   maxclip = bound -% 1
 
-fn wv_block_rate(flags custom factor:word) -> hz code:word
+fn wv_block_rate(flags custom factor) -> hz code
   rate = flags >> 23 & 15
   if rate != 15
     wv_standard_rate(edit rate)?
@@ -84,7 +86,7 @@ fn wv_block_rate(flags custom factor:word) -> hz code:word
 
 # An excess channel after already-decoded blocks is ignored unless strict
 # errors were requested. The first block cannot succeed without a channel.
-fn wv_block_channel(offset stereo channels strict invalid:word) -> next action status:word
+fn wv_block_channel(offset stereo channels strict invalid) -> next action status
   guard offset < channels else excess
   guard stereo < (channels -% offset) else excess
   next = offset +% stereo +% 1

@@ -4,10 +4,12 @@ import ../../../../core/std/byte_io.vive
 
 private foreign trusted nounwind proc transform c ff_vive_wv_joint_transform in job:word samples:word ok = err =
 
+places: word
+
 # A joint search preserves the two input planes, storing the wrapped
 # left-right difference and right + floor(difference/2) in separate planes.
-fn wv_joint_samples(left right:bytes, edit delta mid:mutbytes, samples big:word)
-  let l r:word
+fn wv_joint_samples(left right:bytes, edit delta mid:mutbytes, samples big)
+  let l r
   guard samples <= 0x1fffffff
   size = samples <<% 2
   static for field in [left, right, delta, mid]
@@ -29,8 +31,8 @@ fn wv_joint_samples(left right:bytes, edit delta mid:mutbytes, samples big:word)
   goto next
   done:
 
-fn wv_prepare_joint(job left right samples invalid nomem:word) -> code:word
-  let status:word
+fn wv_prepare_joint(job left right samples invalid nomem) -> code
+  let status
   guard samples <= 0x1fffffff else refused
   bytes = samples <<% 2
   status = wv_fit_work_plane(left, bytes, invalid, nomem)?

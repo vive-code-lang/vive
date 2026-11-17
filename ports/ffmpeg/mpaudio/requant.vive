@@ -2,14 +2,16 @@ import ../../../core/std/byte_io.vive
 
 private map mp3_publish_fixed u32le u32le word_identity
 
-fn mp3_fixed_u32(buf:bytes, at big:word) -> out:word
+places: word
+
+fn mp3_fixed_u32(buf:bytes, at big) -> out
   if big == 0 return Word(buf.u32le[at])
   return Word(buf.u32be[at])
 
 # Escape values use a normalized 31-bit mantissa and signed exponent; the
 # original fixed decoder returns zero when this shift is outside 0..31.
-fn mp3_large_value(shifts mantissas:bytes, mag exponent big:word) -> out:word
-  let mant:word
+fn mp3_large_value(shifts mantissas:bytes, mag exponent big) -> out
+  let mant
   i = mag <<% 2
   i +%= exponent & 3
   shift = shifts[i]
@@ -28,8 +30,8 @@ fn mp3_large_value(shifts mantissas:bytes, mag exponent big:word) -> out:word
 # Requantize the independently decoded signed spectrum. Ordinary big-value
 # pairs share their first exponent; count1 uses each frequency's exponent.
 # The truncated spectral cleanup paths still produce exact integer zero.
-fn mp3_requant_fixed(quant exponents small shifts mantissas:bytes, edit work out:mutbytes, pairs big:word) -> written:word
-  let doneBytes:word
+fn mp3_requant_fixed(quant exponents small shifts mantissas:bytes, edit work out:mutbytes, pairs big) -> written
+  let doneBytes
   guard pairs <= 288
   guard big <= 1
   static for field in [quant, exponents]

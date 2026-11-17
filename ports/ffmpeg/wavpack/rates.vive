@@ -5,12 +5,14 @@ private table sample_rates u32
   32000 44100 48000 64000 88200 96000 192000 0
 end
 
-fn wv_standard_rate(edit rate:word)
+places: word
+
+fn wv_standard_rate(edit rate)
   invoke sample_rates(rate) ?
 
 # The file demuxer reads the leading three bytes. The codec requires this
 # metadata record to contain exactly one unsigned 24-bit sample rate.
-fn wv_custom_rate(data:bytes, exact:word) -> hz:word
+fn wv_custom_rate(data:bytes, exact) -> hz
   size = data.len
   guard 3 <= size
   if exact != 0

@@ -1,14 +1,15 @@
 import ../../../core/std/bit_reader.vive
 import huffman_tables.vive
 
+places: word
+
 places src:bytes
-places book limit start:word
 
 # Books 0, 4 and 14 consume no bits and yield (0,0), as in the FFmpeg tables.
 # A pair symbol is its two unsigned magnitude nibbles; book 32/33 instead
 # returns a four-bit count1 presence mask. pos is committed only at the leaf.
-private fn mp3_huff_tree(src, edit pos:word, limit book) -> symbol:word
-  let bit:word
+private fn mp3_huff_tree(src, edit pos, limit book) -> symbol
+  let bit
   at = pos
   node = book
   invoke mp3_huff_root(node) ?
@@ -26,8 +27,8 @@ private fn mp3_huff_tree(src, edit pos:word, limit book) -> symbol:word
   symbol = node -% 32768
 
 # Registered GetBitContext adapters advance only after receiving both outputs.
-fn mp3_huff_code(src, start limit book) -> next symbol:word
-  let raw:word
+fn mp3_huff_code(src, start limit book) -> next symbol
+  let raw
   pos = start
   raw = mp3_huff_tree(src, edit pos, limit, book)?
   next = pos
@@ -35,8 +36,8 @@ fn mp3_huff_code(src, start limit book) -> next symbol:word
 
 # An escaped magnitude adds linbits *before* that value's sign bit. Zeroes
 # have no sign, and the maximum magnitude of 8206 fits a signed 16-bit sample.
-private fn mp3_signed_magnitude(src, edit pos:word, limit linbits:word, edit magnitude:word) -> signed:word
-  let extra sign:word
+private fn mp3_signed_magnitude(src, edit pos, limit linbits, edit magnitude) -> signed
+  let extra sign
   at = pos
   if magnitude == 15
     extra = bits_read_bounded(src, edit at, limit, linbits)?
@@ -51,8 +52,8 @@ private fn mp3_signed_magnitude(src, edit pos:word, limit linbits:word, edit mag
   signed = magnitude
 
 # Decode the complete pair, preserving all public scalar outputs on refusal.
-fn mp3_huff_pair(src, start limit book) -> next x y:word
-  let raw sx sy:word
+fn mp3_huff_pair(src, start limit book) -> next x y
+  let raw sx sy
   guard book < 32
   pos = start
   raw = mp3_huff_tree(src, edit pos, limit, book)?
@@ -68,8 +69,8 @@ fn mp3_huff_pair(src, start limit book) -> next x y:word
 
 # Count1 encodes four {0,+1,-1} values. Pack them as four signed bytes, first
 # frequency in the low byte, only after every required sign bit has arrived.
-fn mp3_huff_quad(src, start limit book) -> next values:word
-  let raw sign:word
+fn mp3_huff_quad(src, start limit book) -> next values
+  let raw sign
   guard book < 2
   table = book +% 32
   pos = start

@@ -1,6 +1,8 @@
+places: word
+
 # G.711 carries a sign, a three-bit segment and a four-bit position within it.
 # The two laws differ in their bit masks, their bias and their first segment.
-private fn g711_expand(edit sample:word, alaw:word)
+private fn g711_expand(edit sample, alaw)
   sign = sample & 0x80
   if alaw == 0
     sample ^= 0xff
@@ -24,7 +26,7 @@ private fn g711_expand(edit sample:word, alaw:word)
 
 # Encode on the signed 14-bit grid. At a segment boundary the adjacent
 # reconstructed levels have different spacing; use their actual midpoint.
-private fn g711_compand(edit sample:word, alaw:word)
+private fn g711_compand(edit sample, alaw)
   sign = sample & 0x8000
   if sign != 0
     sample = 65536 -% sample
@@ -67,17 +69,17 @@ private fn g711_compand(edit sample:word, alaw:word)
 
 # Each byte or 14-bit PCM bucket has one checked scalar result.
 static for (law, flag) in [(mulaw,0),(alaw,1)]
-  private fn expand_{law}(edit sample:word)
+  private fn expand_{law}(edit sample)
     tabulate(u16, 256)
     g711_expand(edit sample, flag)?
 
-  private fn compand_{law}(edit sample:word)
+  private fn compand_{law}(edit sample)
     tabulate(u8, 16384)
     sample <<%= 2
     g711_compand(edit sample, flag)?
 
   # G.711 quantizes the high fourteen bits of each S16LE sample.
-  private fn encode_{law}_sample(edit sample:word)
+  private fn encode_{law}_sample(edit sample)
     sample >>= 2
     compand_{law}(edit sample)?
 

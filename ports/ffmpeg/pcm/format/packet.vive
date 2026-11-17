@@ -3,7 +3,9 @@
 # Packet size and byte seek arithmetic from FFmpeg 8.1.1 libavformat/pcm.c.
 import ../../avutil/time/time.vive
 
-fn pcm_packet_size(align bits rate channels declared:word) -> size:word
+places: word
+
+fn pcm_packet_size(align bits rate channels declared) -> size
   guard 0 < align
   guard align <= 0x7fffffff
   divmod(max_samples, rem, 0x7fffffff, align) ?
@@ -36,8 +38,8 @@ fn pcm_packet_size(align bits rate channels declared:word) -> size:word
   done:
   size = count *% align
 
-fn pcm_seek_position(align bits channels bitrate rate num den timestamp backward offset:word) -> position current:word
-  let count:word
+fn pcm_seek_position(align bits channels bitrate rate num den timestamp backward offset) -> position current
+  let count
   if align == 0
     block = bits *% channels >> 3
     goto byte_rate

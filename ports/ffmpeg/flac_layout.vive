@@ -10,12 +10,13 @@ table flac_mask_tag u8
   "waveformatextensible_channel_mask="
 end
 
+places: word
+
 places src:bytes
-places channels mask stop:word
 
 # A Vorbis vendor or comment is a little-endian length followed by bytes.
-private fn flac_string(src, edit pos:word, stop) -> text:word
-  let n:word
+private fn flac_string(src, edit pos, stop) -> text
+  let n
   guard pos <= stop
   left = stop -% pos
   guard 4 <= left
@@ -29,7 +30,7 @@ private fn flac_string(src, edit pos:word, stop) -> text:word
 # Like FFmpeg's base-zero integer parsing, decimal, octal and 0x hex are
 # accepted. Match ASCII case only in the tag. An unusable comment leaves
 # the codec's default in place.
-signature mask_signature(src, edit at:word, stop channels) -> mask
+signature mask_signature(src, edit at, stop channels) -> mask
 private fn flac_mask_comment: mask_signature
   i = stop -% at
   guard 34 < i
@@ -103,8 +104,8 @@ private fn flac_mask_number: mask_signature
   guard count == channels
   mask = value
 
-private fn flac_comment_layout(src, edit pos:word, stop channels, edit mask)
-  let item count candidate:word
+private fn flac_comment_layout(src, edit pos, stop channels, edit mask)
+  let item count candidate
   item = flac_string(src, edit pos, stop)?
   drop(item)
   guard 4 <= (stop -% pos)
@@ -128,7 +129,7 @@ private fn flac_comment_layout(src, edit pos:word, stop channels, edit mask)
 
 # Call after flac_stream_info. Unknown or malformed optional comment fields
 # leave the codec layout intact. Bound every metadata block against src.
-fn flac_channel_mask(src, channels) -> out:word
+fn flac_channel_mask(src, channels) -> out
   guard 1 <= channels
   guard channels <= 8
   mask = channels
@@ -153,7 +154,7 @@ fn flac_channel_mask(src, channels) -> out:word
   return mask
 
 # Read one complete optional VorbisComment payload independently of the file.
-fn flac_stream_layout(src, channels prior:word) -> mask
+fn flac_stream_layout(src, channels prior) -> mask
   guard 1 <= channels
   guard channels <= 8
   endPos = src.len

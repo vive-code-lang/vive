@@ -2,9 +2,11 @@
 import scan.vive
 import ../../../../core/std/bit_packer.vive
 
+places: word
+
 # The WavPack representation carries a signed integer approximation in the
 # ordinary stream. This decomposition is shared with the WVX correction writer.
-private fn wv_float_value(mant exp maximum:word) -> value shift:word
+private fn wv_float_value(mant exp maximum) -> value shift
   if exp == 255
     n = 0x1000000
     count = 0
@@ -31,10 +33,9 @@ private fn wv_float_value(mant exp maximum:word) -> value shift:word
 
 places writer:LEBitWriter
 places dst:mutbytes
-places at big maximum total:word
 
-private fn wv_float_peak(plane:bytes, at big, edit maximum crc:word)
-  let bits:word
+private fn wv_float_peak(plane:bytes, at big, edit maximum crc)
+  let bits
   invoke read_u32_order(plane, at, big, bits) ?
   mant = bits & 0x7fffff
   exp = bits >> 23 & 255
@@ -49,8 +50,8 @@ private fn wv_float_peak(plane:bytes, at big, edit maximum crc:word)
 
 # The shifted-out mantissa suffix can contain zeroes, ones or a mixture.
 # The format flags separately record exceptions and encoded zeroes.
-private fn wv_float_normalize(edit plane:mutbytes, at big maximum, edit seen marks magnitude:word)
-  let bits value shift:word
+private fn wv_float_normalize(edit plane:mutbytes, at big maximum, edit seen marks magnitude)
+  let bits value shift
   invoke read_u32_order(plane, at, big, bits) ?
   mant = bits & 0x7fffff
   exp = bits >> 23 & 255
@@ -84,7 +85,7 @@ private fn wv_float_normalize(edit plane:mutbytes, at big maximum, edit seen mar
   encoded &= 0xffffffff
   invoke write_u32_order(plane, at, big, encoded) ?
 
-fn wv_scan_float(edit left right:mutbytes, samples flags big:word) -> header checksum fields extra:word
+fn wv_scan_float(edit left right:mutbytes, samples flags big) -> header checksum fields extra
   guard samples <= 0x1fffffff
   size = samples <<% 2
   len = left.len
@@ -147,13 +148,13 @@ fn wv_scan_float(edit left right:mutbytes, samples flags big:word) -> header che
 
 # Count the variable-length correction before writing when the packet cannot
 # hold the worst-case 33 bits per sample. A short packet keeps every byte.
-private fn wv_float_field(edit dst, edit writer, measure width value:word, edit total)
+private fn wv_float_field(edit dst, edit writer, measure width value, edit total)
   total +%= width
   if measure == 0
     bits_le_append(edit dst, edit writer, width, value)?
 
-private fn wv_float_bits(src:bytes, at big mode maximum:word, edit dst, edit writer, measure:word, edit total)
-  let bits value shift:word
+private fn wv_float_bits(src:bytes, at big mode maximum, edit dst, edit writer, measure, edit total)
+  let bits value shift
   invoke read_u32_order(src, at, big, bits) ?
   mant = bits & 0x7fffff
   exp = bits >> 23 & 255
@@ -191,7 +192,7 @@ private fn wv_float_bits(src:bytes, at big mode maximum:word, edit dst, edit wri
   invoke wv_float_field(.., 1, mant, total) ?
   done:
 
-private fn wv_float_bit_rows(left right:bytes, size mono big mode maximum:word, edit dst, edit writer, measure:word, edit total)
+private fn wv_float_bit_rows(left right:bytes, size mono big mode maximum, edit dst, edit writer, measure, edit total)
   at = 0
   next:
   guard at < size else done
@@ -202,8 +203,8 @@ private fn wv_float_bit_rows(left right:bytes, size mono big mode maximum:word, 
   goto next
   done:
 
-fn wv_pack_extra_float(left right:bytes, edit dst, samples flags mode maximum big:word) -> written:word
-  let writer:LEBitWriter, extent:word
+fn wv_pack_extra_float(left right:bytes, edit dst, samples flags mode maximum big) -> written
+  let writer extent
   guard samples <= 0x1fffffff
   guard maximum <= 254
   size = samples <<% 2

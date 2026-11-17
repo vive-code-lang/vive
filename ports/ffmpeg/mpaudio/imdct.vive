@@ -6,31 +6,32 @@
 # See ../upstream/licenses/COPYING.LGPLv2.1.
 
 
+places: word
+
 places src win:bytes
 places buf dst hybrid out tmp:mutbytes
-places big:word
 
 # All DSP words and native window coefficients use the caller's byte order.
 # A long subband uses 18 temporary words, always local to this call. Its
 # byte order is internal. All products operate on the low signed 32 bits
 # of both operands, including any earlier modulo-32 doubling.
-private fn imdct_get(src, edit at:word, big)
+private fn imdct_get(src, edit at, big)
   if big == 0
     at = src.u32le[at]
     return
   at = src.u32be[at]
 
-private fn imdct_put(dst, at big value:word)
+private fn imdct_put(dst, at big value)
   bits = value & 0xffffffff
   if big == 0
     dst.u32le[at] = bits
     return
   dst.u32be[at] = bits
 
-private fn imdct_save(dst, value:word)
+private fn imdct_save(dst, value)
   dst.u32le[0] = (value & 0xffffffff)
 
-private fn imdct_product(edit x:word, coeff shift:word)
+private fn imdct_product(edit x, coeff shift)
   sar(x, x, 0, 32)
   sar(c, coeff, 0, 32)
   x *%= c
@@ -107,7 +108,7 @@ private fn imdct_nine(src, edit tmp, big)
   invoke imdct_save(tmp[32,4], v) ?
 
 # Both scans descend so each addition uses the original left neighbor.
-private fn imdct_prefix(edit src:mutbytes, big distance stop:word)
+private fn imdct_prefix(edit src:mutbytes, big distance stop)
   at = 68
   next:
   x = at
@@ -122,7 +123,7 @@ private fn imdct_prefix(edit src:mutbytes, big distance stop:word)
 
 # The 18 windows address output samples 32 words apart. Previous and
 # next overlap share the same four-word-stride column.
-private fn imdct_overlap(edit buf out, win, sample current next big:word)
+private fn imdct_overlap(edit buf out, win, sample current next big)
   hi = 32
   coeff = sample <<% 2
   imdct_get(win, edit coeff, big)?
@@ -206,7 +207,7 @@ private fn imdct36_band(edit hybrid buf out, win, edit tmp, big)
 
 # One native S32 column at the real decoder's strides, with its chosen
 # padded 40-word window row. All caller-visible writes follow admission.
-fn mp3_imdct36_fixed(edit hybrid buf out, win, edit tmp, big) -> written:word
+fn mp3_imdct36_fixed(edit hybrid buf out, win, edit tmp, big) -> written
   guard big <= 1
   n = hybrid.len
   guard 72 <= n
@@ -221,7 +222,7 @@ fn mp3_imdct36_fixed(edit hybrid buf out, win, edit tmp, big) -> written:word
   imdct36_band(edit hybrid, edit buf, edit out, win, edit tmp, big)?
   written = 18
 
-private fn imdct_pair(edit dst, left right big value:word)
+private fn imdct_pair(edit dst, left right big value)
   static for field in [left, right]
     imdct_put(dst, field, big, value)?
 
@@ -293,7 +294,7 @@ private fn imdct12_band(src, edit dst, big)
   right = 44
   imdct_pair(edit dst, left, right, big, value)?
 
-fn mp3_imdct12_fixed(hybrid:bytes, edit out, big) -> written:word
+fn mp3_imdct12_fixed(hybrid:bytes, edit out, big) -> written
   guard big <= 1
   n = hybrid.len
   guard 64 <= n
@@ -304,7 +305,7 @@ fn mp3_imdct12_fixed(hybrid:bytes, edit out, big) -> written:word
 
 # Pass the old overlap straight through to output. Short blocks first
 # publish six samples this way. Inactive bands drain all 18 and clear them.
-private fn imdct_drain(edit buf out, big count clear:word)
+private fn imdct_drain(edit buf out, big count clear)
   i = 0
   zero = 0
   next:
@@ -321,7 +322,7 @@ private fn imdct_drain(edit buf out, big count clear:word)
 # Each short transform advances six samples. The first two hops publish
 # their first half and save their second half in overlap. The third adds
 # its first half to the retained overlap and clears the last six slots.
-private fn imdct_short_hop(edit buf out, win tmp:bytes, big hop:word)
+private fn imdct_short_hop(edit buf out, win tmp:bytes, big hop)
   hi = 32
   i = 0
   zero = 0
@@ -378,7 +379,7 @@ private fn imdct_short_band(hybrid:bytes, edit buf out, win, edit tmp, big)
 
 # The scalar decoder processes at least two bands. Above that floor the
 # last nonzero 32-bit spectral line determines the number of active bands.
-private fn imdct_limit(hybrid:bytes) -> count:word
+private fn imdct_limit(hybrid:bytes) -> count
   bands = 32
   at = 2304
   base = 2232
@@ -398,8 +399,8 @@ private fn imdct_limit(hybrid:bytes) -> count:word
 # interleaved subbands. The 18x32 output is time-major. The original
 # fixed window table has eight 40-word rows with frequency inversion
 # already folded into rows 4..7.
-fn mp3_imdct_fixed(edit hybrid buf out, wins:bytes, edit tmp, block mixed big:word) -> active:word
-  let limit:word
+fn mp3_imdct_fixed(edit hybrid buf out, wins:bytes, edit tmp, block mixed big) -> active
+  let limit
   guard block <= 3
   guard mixed <= 1
   guard big <= 1

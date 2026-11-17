@@ -16,7 +16,9 @@ table pcm_layout u16
   0 0 0 0x861 0x443 0x444 0x252 0x508 0x518
 end
 
-fn pcm_codec_kind(id:word) -> kind:word
+places: word
+
+fn pcm_codec_kind(id) -> kind
   value = id
   invoke pcm_layout(value) -> found, unknown
   found:
@@ -24,7 +26,7 @@ fn pcm_codec_kind(id:word) -> kind:word
   unknown:
   kind = 0
 
-fn pcm_codec_init(kind channels rate:word) -> format width bits align bitrate frame_size raw_bits:word
+fn pcm_codec_init(kind channels rate) -> format width bits align bitrate frame_size raw_bits
   unit = kind & 15
   sample = kind >> 8
   block = channels *% unit
@@ -43,7 +45,7 @@ fn pcm_codec_init(kind channels rate:word) -> format width bits align bitrate fr
 # Equal-width integer maps may treat the input as little endian. When the
 # real input is big endian its high sign bit is in byte zero. This leaves
 # just two operations for each width: preserve or reverse the byte order.
-fn pcm_codec_bytes(src:bytes, edit dst:mutbytes, kind encode host_big:word) -> written:word
+fn pcm_codec_bytes(src:bytes, edit dst:mutbytes, kind encode host_big) -> written
   width = kind & 15
   wire_big = kind >> 4 & 1
   if encode == 0
@@ -131,8 +133,8 @@ private foreign trusted nounwind proc refuse c ff_vive_codec_refuse in job:word 
 
 places item:BuiltPcm
 
-private fn copy_plane(edit item, index offset wire native kind:word) -> code:word
-  let result:word
+private fn copy_plane(edit item, index offset wire native kind) -> code
+  let result
   with edit item as handle
     invoke transfer(handle, index, offset, wire, native, kind, result) -> transferred, refused
     transferred:
@@ -141,17 +143,17 @@ private fn copy_plane(edit item, index offset wire native kind:word) -> code:wor
     fail
 
 private fn deliver(take item)
-  let handle:word
+  let handle
   unpack(item, handle)
   invoke publish(handle) either
 
 private fn release(take item)
-  let handle:word
+  let handle
   unpack(item, handle)
   invoke discard(handle) either
 
-fn pcm_codec_frame(job kind requested channels count encode:word) -> status:word
-  let code:word, item:BuiltPcm
+fn pcm_codec_frame(job kind requested channels count encode) -> status
+  let code item
   unit = kind & 15
   minimum = channels *% unit
   if channels != 0

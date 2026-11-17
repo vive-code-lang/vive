@@ -10,8 +10,10 @@ private foreign trusted nounwind proc tell c ff_vive_wvm_tell in context:word po
 private foreign trusted nounwind proc seek c ff_vive_wvm_seek in context:word position:word ok = err =
 private foreign trusted nounwind proc tags c ff_vive_wvm_tags in context:word ok = err =
 
-fn wv_mux_samples(data:bytes, declared:word) -> count:word
-  let payload version total pts samples flags:word
+places: word
+
+fn wv_mux_samples(data:bytes, declared) -> count
+  let payload version total pts samples flags
   size = data.len
   guard declared == size
   payload, version, total, pts, samples, flags = wv_file_block(data)?
@@ -19,8 +21,8 @@ fn wv_mux_samples(data:bytes, declared:word) -> count:word
 
 # The packet remains borrowed for this synchronous AVIO write. Like FFmpeg,
 # the muxer accepts the first valid header and copies every supplied byte.
-fn wv_mux_packet(context packet:word, data:bytes, declared running invalid:word) -> status:word
-  let samples:word
+fn wv_mux_packet(context packet, data:bytes, declared running invalid) -> status
+  let samples
   invoke wv_mux_samples(.., samples) else refuse
   next = running +% samples
   invoke set_count(context, next) ?
@@ -31,8 +33,8 @@ fn wv_mux_packet(context packet:word, data:bytes, declared running invalid:word)
 
 # AVIO records a failed write or seek in its own context. The original muxer
 # still attempts the little-endian patch, restoration and APEv2 trailer.
-fn wv_mux_trailer(context seekable samples:word, prefix:mutbytes)
-  let pos:word
+fn wv_mux_trailer(context seekable samples, prefix:mutbytes)
+  let pos
   guard seekable != 0 else finish
   guard samples != 0 else finish
   guard (samples >> 63) != 1 else patch

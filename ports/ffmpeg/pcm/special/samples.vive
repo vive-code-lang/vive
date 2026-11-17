@@ -1,7 +1,7 @@
 import ../../../../core/std/bit_reverse.vive
 import ../../../../core/std/byte_layouts.vive
 
-places sample:word
+places: word
 
 # D-Cinema carries the sixteen PCM bits in reverse order, above four sync bits.
 private fn daud_encode(edit sample)
@@ -15,13 +15,13 @@ private fn daud_decode(edit sample)
 map daud_encode_{I} I:U16Order u24be daud_encode
 map daud_decode_{O} u24be O:U16Order daud_decode
 
-private proc sga_decode in sample:word ok = err =
-surface -> sample {
-  magnitude := sample & 127;
-  if sample < 128 { return 128 +% magnitude; }
-  return 128 -% magnitude;
-}
-end
+private fn sga_decode(edit sample)
+  magnitude = sample & 127
+  if sample < 128
+    sample = 128 +% magnitude
+    return
+  sample = 128 -% magnitude
+  return
 map sga_decode_u8 u8 u8 sga_decode
 
 # The sign is the low bit; the other seven bits are the segment and fraction.
@@ -61,7 +61,7 @@ map vidc_decode_{O} u8 O:U16Order vidc_decode
 
 # The two FFmpeg scaled float codecs carry IEEE binary32 words and multiply each
 # by 2^-shift. The bit representation makes underflow and ties-to-even explicit.
-private fn scale_float(edit sample shift:word)
+private fn scale_float(edit sample shift)
   sign = sample & 0x80000000
   exponent = sample >> 23 & 255
   fraction = sample & 0x7fffff
@@ -101,7 +101,7 @@ private fn expand20(edit sample)
   sample <<%= 12
   sample ^= low
 
-private fn lxf_plane(src:bytes, edit dst:mutbytes, big:word) -> out:word
+private fn lxf_plane(src:bytes, edit dst:mutbytes, big) -> out
   length = src.len
   divmod(count, remain, length, 5) ?
   guard remain == 0
@@ -133,7 +133,7 @@ private fn lxf_plane(src:bytes, edit dst:mutbytes, big:word) -> out:word
     written +%= 4
   return written
 
-signature decode_signature(src:bytes, edit dst:mutbytes) -> out:word
+signature decode_signature(src:bytes, edit dst:mutbytes) -> out
 fn lxf_decode_l: decode_signature
   big = 0
   invoke lxf_plane(..) ?

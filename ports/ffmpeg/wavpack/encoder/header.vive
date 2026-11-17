@@ -2,9 +2,11 @@
 import ../records.vive
 
 
+places: word
+
 # The optional channel record belongs to the initial block. FFmpeg writes
 # zero for unspecified layouts and for native masks wider than the record.
-fn wv_block_preamble(edit dst:mutbytes, index samples flags crc order speakers channels hz:word) -> used:word
+fn wv_block_preamble(edit dst:mutbytes, index samples flags crc order speakers channels hz) -> used
   layout = 0
   mask = 0
   n = flags & 2048
@@ -46,7 +48,7 @@ fn wv_block_preamble(edit dst:mutbytes, index samples flags crc order speakers c
 
 # Integer corrections and floating-point corrections have independently
 # signalled four-byte WavPack records, following the entropy medians.
-fn wv_block_extra_info(edit dst:mutbytes, flags floatflags shift exponent sent zeros ones dups:word) -> used:word
+fn wv_block_extra_info(edit dst:mutbytes, flags floatflags shift exponent sent zeros ones dups) -> used
   n = flags >> 7
   floating = n & 1
   n >>= 1

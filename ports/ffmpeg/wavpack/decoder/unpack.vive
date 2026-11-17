@@ -5,10 +5,12 @@ import pcm_output.vive
 import ../../../../core/std/byte_ranges.vive
 import ../../../../core/std/byte_io.vive
 
+places: word
+
 # FFmpeg's primary bit reader clips a consumed cursor at its input limit
 # plus padding. A terminal residual stops both channels at the same sample.
-private fn residual_value(data:bytes, edit state:mutbytes, edit cursor:word, limit cap channel stereo hybrid bitrate:word) -> value terminal:word
-  let v after last:word
+private fn residual_value(data:bytes, edit state:mutbytes, edit cursor, limit cap channel stereo hybrid bitrate) -> value terminal
+  let v after last
   invoke wv_residual(data, state, cursor, .., bitrate, v, after, last) else stopped
   select.lt(cursor, cap, after, cap, after)
   return v, last
@@ -16,7 +18,7 @@ private fn residual_value(data:bytes, edit state:mutbytes, edit cursor:word, lim
   value = 0
   terminal = 1
 
-private fn store_sample(edit dst:mutbytes, at mode big value:word)
+private fn store_sample(edit dst:mutbytes, at mode big value)
   if mode == 0
     store = value & 65535
     if big == 0
@@ -26,8 +28,8 @@ private fn store_sample(edit dst:mutbytes, at mode big value:word)
     return
   write_u32_order(dst, at, big, value)?
 
-private fn emit_sample(side:bytes, edit dst:mutbytes, at mode extension big:word, edit cursor:word, limit cap padding:word, edit sample:word, extra width mask_and mask_or shift hybrid minimum maximum post flags float_flags scale exponent:word, edit checksum:word)
-  let after crc:word
+private fn emit_sample(side:bytes, edit dst:mutbytes, at mode extension big, edit cursor, limit cap padding, edit sample, extra width mask_and mask_or shift hybrid minimum maximum post flags float_flags scale exponent, edit checksum)
+  let after crc
   if mode == 2
     value, after, crc = wv_float_sample(side, edit cursor, limit, cap, padding, edit sample, extra, float_flags, scale, exponent, edit checksum)?
     goto output
@@ -49,8 +51,8 @@ private fn emit_sample(side:bytes, edit dst:mutbytes, at mode extension big:word
 # Metadata supplies two immutable compressed planes, two checked algorithm
 # states and the real output planes. The last incomplete pair is suppressed
 # and its remaining output is concealed before the optional CRC judgement.
-fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, samples stereo mode big terms flags primary_limit primary_cap side_limit side_cap padding extra extra_width mask_and mask_or shift minimum maximum post float_flags scale exponent expected expected_extra check_crc explode:word) -> result remaining detail_l detail_r:word
-  let a last l r next_crc valid:word
+fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, samples stereo mode big terms flags primary_limit primary_cap side_limit side_cap padding extra extra_width mask_and mask_or shift minimum maximum post float_flags scale exponent expected expected_extra check_crc explode) -> result remaining detail_l detail_r
+  let a last l r next_crc valid
   guard samples <= 150000
   guard mode <= 2
   guard stereo <= 1

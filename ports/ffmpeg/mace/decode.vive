@@ -81,10 +81,11 @@ private table middle_step u8
   0 158 158 0
 end
 
-places dst:mutbytes
-places index level pos:word
+places: word
 
-private fn table_delta(edit index, code middle:word, edit value:word)
+places dst:mutbytes
+
+private fn table_delta(edit index, code middle, edit value)
   select.eq(shift, middle, 1, 1, 2)
   select.eq(mask, middle, 1, 1, 3)
   # High codes traverse the table backwards and complement its positive value.
@@ -109,7 +110,7 @@ private fn table_delta(edit index, code middle:word, edit value:word)
   value = delta ^ reflect
 
 # MACE clamps below -32768 to -32767. Exactly -32768 remains representable.
-private fn mace_clip(edit value:word)
+private fn mace_clip(edit value)
   biased = value ^ 0x8000000000000000
   guard 0x7fffffffffff8000 <= biased else low
   guard biased <= 0x8000000000007fff else high
@@ -121,20 +122,20 @@ private fn mace_clip(edit value:word)
   value = 32767
 
 # QuickTime expands one signed high byte by duplicating it into both bytes.
-private fn emit_sample(edit dst, edit pos sample:word)
+private fn emit_sample(edit dst, edit pos sample)
   sample &= 0xff00
   sample |= sample >> 8
   write_le16(edit dst, pos, sample)?
   pos +%= 2
 
-private fn chomp3(edit dst, edit pos level current:word)
+private fn chomp3(edit dst, edit pos level current)
   current +%= level
   mace_clip(edit current)?
   sar(decay, current, 3, 64)
   level = current -% decay
   emit_sample(edit dst, edit pos, edit current)?
 
-private fn chomp6(edit dst, edit pos level factor older previous current:word)
+private fn chomp6(edit dst, edit pos level factor older previous current)
   if ((previous ^ current) >> 63) == 0
     factor +%= 506
     goto clip
@@ -158,7 +159,7 @@ private fn chomp6(edit dst, edit pos level factor older previous current:word)
 
 # MACE3 consumes the low three bits first; MACE6 consumes the high bits
 # first. Its middle two-bit code uses the narrower adaptation table in both.
-private fn byte3(edit dst, edit pos index level, byte:word)
+private fn byte3(edit dst, edit pos index level, byte)
   current = 0
   code = byte & 7
   invoke table_delta(.., 0, current) ?
@@ -170,7 +171,7 @@ private fn byte3(edit dst, edit pos index level, byte:word)
   invoke table_delta(.., 0, current) ?
   chomp3(edit dst, edit pos, edit level, edit current)?
 
-private fn byte6(edit dst, edit pos index level factor older previous:word, byte:word)
+private fn byte6(edit dst, edit pos index level factor older previous, byte)
   current = 0
   code = byte >> 5
   invoke table_delta(.., 0, current) ?
@@ -182,13 +183,13 @@ private fn byte6(edit dst, edit pos index level factor older previous:word, byte
   invoke table_delta(.., 0, current) ?
   chomp6(edit dst, edit pos, edit level, edit factor, edit older, edit previous, edit current)?
 
-fn mace_channels(channels:word)
+fn mace_channels(channels)
   guard 1 <= channels
   guard channels <= 2
 
 # A nonempty incomplete channel group is logged. If it contains no complete
 # group at all, the native decoder refuses the packet before allocating a frame.
-fn mace_packet(size channels mode3:word) -> used samples tail:word
+fn mace_packet(size channels mode3) -> used samples tail
   group = channels <<% mode3
   divmod(count, rest, size, group) ?
   consumed = size -% rest
@@ -203,8 +204,8 @@ fn mace_packet(size channels mode3:word) -> used samples tail:word
 
 # The packet interleaves channels by byte groups. Each channel retains its own
 # five signed predictors across packets, and writes one AVFrame audio plane.
-fn mace_plane(src:bytes, edit dst state:mutbytes, channels channel mode3:word)
-  let index factor older previous level:word
+fn mace_plane(src:bytes, edit dst state:mutbytes, channels channel mode3)
+  let index factor older previous level
   invoke read_i16_order(state, 0, 0, index) ?
   invoke read_i16_order(state, 2, 0, factor) ?
   invoke read_i16_order(state, 4, 0, older) ?

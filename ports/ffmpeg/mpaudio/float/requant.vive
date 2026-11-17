@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg 8.1.1 MPEG Layer III requantization, libavcodec/mpegaudiodec_template.c.
 import ../requant.vive
-private fn mp3_f32(magnitude:word) -> word:word
+places: word
+
+private fn mp3_f32(magnitude) -> word
   let value:f32
   fp.of_word(value, magnitude)
   fp.bits(word, value)
@@ -9,8 +11,8 @@ private map mp3_publish_float u32le u32le word_identity
 
 # Only escaped large quantized amplitudes cross a numeric conversion boundary.
 # Small amplitudes read the actual binary32 table bit pattern directly.
-fn mp3_requant_float(quant exponents small shifts mantissas:bytes, edit work out:mutbytes, pairs big:word) -> written:word
-  let doneBytes:word
+fn mp3_requant_float(quant exponents small shifts mantissas:bytes, edit work out:mutbytes, pairs big) -> written
+  let doneBytes
   guard pairs <= 288
   guard big <= 1
   static for field in [quant, exponents]

@@ -1,9 +1,11 @@
 import ../../core/std/byte_io.vive
 
+places: word
+
 # Standard WAVEFORMATEXTENSIBLE subtypes use
 # XXXXXXXX-0000-0010-8000-00aa00389b71. The first DWORD names the codec.
-private fn wav_subformat(src:bytes, base extra channels bits:word) -> tag speakers:word
-  let valid mask code g1 g2 g3:word
+private fn wav_subformat(src:bytes, base extra channels bits) -> tag speakers
+  let valid mask code g1 g2 g3
   guard 22 <= extra
   at = base +% 18
   invoke read_le16(src, at, valid) ?
@@ -49,8 +51,8 @@ private fn wav_subformat(src:bytes, base extra channels bits:word) -> tag speake
 
 # A 4-bit Microsoft IMA block starts with one predictor per channel.
 # Each remaining four-byte channel group contributes eight more samples.
-private fn wav_ima_block(src:bytes, base extra channels bits block:word)
-  let samples:word
+private fn wav_ima_block(src:bytes, base extra channels bits block)
+  let samples
   guard bits == 4
   guard 2 <= extra
   guard channels <= 2
@@ -66,8 +68,8 @@ private fn wav_ima_block(src:bytes, base extra channels bits block:word)
   tail +%= 1
   guard samples == tail
 
-fn wav_format_layout(src:bytes, base size:word) -> tag channels rate align speakers:word
-  let ch hz average block extra subtype reading:word
+fn wav_format_layout(src:bytes, base size) -> tag channels rate align speakers
+  let ch hz average block extra subtype reading
   layout = 0
   guard 14 <= size
   invoke read_le16(src, base, code) ?
@@ -136,18 +138,18 @@ fn wav_format_layout(src:bytes, base size:word) -> tag channels rate align speak
   publish:
   return code, ch, hz, block, layout
 
-fn wav_format(src:bytes, base size:word) -> tag channels rate align:word
-  let mask:word
+fn wav_format(src:bytes, base size) -> tag channels rate align
+  let mask
   tag, channels, rate, align, mask = wav_format_layout(src, base, size)?
 
 # Publish six little-endian uint32s: format tag, channels, rate, block size,
 # data offset and data length. With 28 bytes, also publish the speaker mask
 # (zero when unspecified). No output is
 # written until the entire declared RIFF container and its format are valid.
-fn wav_demux(src:bytes, edit info:mutbytes) -> written:word
-  let riff riff_size wave:word
-  let kind size:word
-  let tag channels rate align mask:word
+fn wav_demux(src:bytes, edit info:mutbytes) -> written
+  let riff riff_size wave
+  let kind size
+  let tag channels rate align mask
   capacity = info.len
   guard 24 <= capacity
   available = src.len

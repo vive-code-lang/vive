@@ -5,11 +5,13 @@ import reservoir.vive
 
 private map mp3_emit_spectra u16le u16le word_identity
 
+places: word
+
 # Read a frame's authenticated side bytes and assemble its true Layer III main
 # data. Both output byte views are scratch; the caller exchanges its old
 # history for following only when the packet has been accepted.
-fn mp3_prepare(packet previous:bytes, edit side main following:mutbytes) -> length kept missing:word
-  let at back n k gap:word
+fn mp3_prepare(packet previous:bytes, edit side main following:mutbytes) -> length kept missing
+  let at back n k gap
   at, back = mp3_side_info(packet, edit side)?
   n, k, gap = mp3_join(previous, packet, at, back, edit main, edit following)?
   length = n
@@ -19,8 +21,8 @@ fn mp3_prepare(packet previous:bytes, edit side main following:mutbytes) -> leng
 # end is the first bit of the following granule, including any stuffing bits
 # left after its last complete count1 symbol. Factors and work are private
 # scratch; the 576 output coefficients are published together.
-fn mp3_read_granule(main row previous:bytes, edit factors work out:mutbytes, edit start:word, lsf intensity:word) -> end preflag terms:word
-  let pos pre used coded:word
+fn mp3_read_granule(main row previous:bytes, edit factors work out:mutbytes, edit start, lsf intensity) -> end preflag terms
+  let pos pre used coded
   part = row.u16le[0]
   guard part <= (0xffffffffffffffff -% start)
   stop = start +% part
@@ -38,9 +40,9 @@ fn mp3_read_granule(main row previous:bytes, edit factors work out:mutbytes, edi
 # Incomplete initial reservoir history conceals *whole* granules across all
 # channels, as in the original decoder. The bit cursor still advances by each
 # row's part2_3_length. A later granule can resume in this same packet.
-fn mp3_entropy_rows(packet main:bytes, edit side first second work staged out:mutbytes, missing:word) -> rows concealed:word
-  let layer rateIndex lsf channels modeExt crc:word
-  let term pre words emitted:word
+fn mp3_entropy_rows(packet main:bytes, edit side first second work staged out:mutbytes, missing) -> rows concealed
+  let layer rateIndex lsf channels modeExt crc
+  let term pre words emitted
   raw = packet.u32be[0]
   invoke mpa_codes(raw, layer, rateIndex, lsf, channels, modeExt, crc) ?
   guard layer == 3

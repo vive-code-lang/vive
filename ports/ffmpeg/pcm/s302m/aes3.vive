@@ -1,11 +1,12 @@
 import ../../../../core/std/bit_reverse.vive
 
+places: word
+
 places src:bytes
 places dst:mutbytes
-places big bits channels pos:word
 
 # A pair consists of two samples, each followed by four V/U/C/framing bits.
-private fn aes_shape(channels bits) -> pairs stride lane align:word
+private fn aes_shape(channels bits) -> pairs stride lane align
   divmod(pairCount, rem, channels, 2) ?
   guard rem == 0
   guard 0 < pairCount
@@ -25,8 +26,8 @@ private fn aes_shape(channels bits) -> pairs stride lane align:word
   pairs = pairCount
   stride = pairWidth
 
-fn aes3_header(packet:bytes) -> channels bits samples used rate:word
-  let pairs stride lane align:word
+fn aes3_header(packet:bytes) -> channels bits samples used rate
+  let pairs stride lane align
   length = packet.len
   guard 4 < length
   bytes.read(h, packet, 0, u32be) ?
@@ -50,16 +51,16 @@ fn aes3_header(packet:bytes) -> channels bits samples used rate:word
   done:
   return layout, depth, frames, visible, bitrate
 
-fn aes3_packet_size(samples channels bits:word) -> size:word
-  let pairs stride lane align:word
+fn aes3_packet_size(samples channels bits) -> size
+  let pairs stride lane align
   invoke aes_shape(..) ?
   group = pairs *% stride
   divmod(limit, rem, 65535, group) ?
   guard samples <= limit
   size = group *% samples +% 4
 
-fn aes3_format(channels wide requested:word) -> bits rate:word
-  let pairs stride lane align:word
+fn aes3_format(channels wide requested) -> bits rate
+  let pairs stride lane align
   if wide == 0
     depth = 16
     goto configure
@@ -76,7 +77,7 @@ fn aes3_format(channels wide requested:word) -> bits rate:word
   rate = (depth +% 4) *% channels *% 48000
   bits = depth
 
-private fn get_native(src, edit pos, lane align big:word) -> sample:word
+private fn get_native(src, edit pos, lane align big) -> sample
   if lane == 2
     if big == 0
       bytes.read(sample, src, pos, u16le) ?
@@ -91,7 +92,7 @@ private fn get_native(src, edit pos, lane align big:word) -> sample:word
   sample >>%= align
   pos +%= lane
 
-private fn put_native(edit dst, edit pos, lane align big:word, edit sample:word)
+private fn put_native(edit dst, edit pos, lane align big, edit sample)
   sample <<%= align
   if lane == 2
     if big == 0
@@ -106,7 +107,7 @@ private fn put_native(edit dst, edit pos, lane align big:word, edit sample:word)
   done:
   pos +%= lane
 
-private fn put_pair(edit dst, edit pos, stride:word, edit value:word)
+private fn put_pair(edit dst, edit pos, stride, edit value)
   count = stride
   next:
   byte = value & 255
@@ -117,7 +118,7 @@ private fn put_pair(edit dst, edit pos, stride:word, edit value:word)
   count -%= 1
   guard count == 0 else next
 
-private fn get_pair(src, edit pos, stride:word) -> value:word
+private fn get_pair(src, edit pos, stride) -> value
   count = stride
   packed = 0
   shift = 0
@@ -132,8 +133,8 @@ private fn get_pair(src, edit pos, stride:word) -> value:word
   guard count == 0 else next
   return packed
 
-fn aes3_pack(src, edit dst, channels bits big, edit phase:word) -> out next:word
-  let pairs stride lane align size first second:word
+fn aes3_pack(src, edit dst, channels bits big, edit phase) -> out next
+  let pairs stride lane align size first second
   invoke aes_shape(..) ?
   guard phase < 192
   length = src.len
@@ -183,7 +184,7 @@ fn aes3_pack(src, edit dst, channels bits big, edit phase:word) -> out next:word
 
 # A burst is recognized only after two leading silent stereo pairs. Its type
 # comes from the first sample of the following complete pair.
-private fn scan_burst(bits first second:word, edit quiet state kind:word)
+private fn scan_burst(bits first second, edit quiet state kind)
   if state != 1
     guard state == 0 else done
     guard first == 0 else nonzero
@@ -213,8 +214,8 @@ private fn scan_burst(bits first second:word, edit quiet state kind:word)
   state = 2
   done:
 
-fn aes3_unpack(src, edit dst, channels bits big mode:word) -> out action kind:word
-  let pairs stride lane align packed:word
+fn aes3_unpack(src, edit dst, channels bits big mode) -> out action kind
+  let pairs stride lane align packed
   pairs, stride, lane, align = aes_shape(channels, bits)?
   guard mode <= 3
   length = src.len

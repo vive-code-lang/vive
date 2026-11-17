@@ -8,10 +8,12 @@ private foreign trusted nounwind proc dsd_raw c ff_vive_wv_render_raw in job:wor
 private foreign trusted nounwind proc dsd_fast c ff_vive_wv_render_fast in job:word coded_stereo:word code?:word ok = code err =
 private foreign trusted nounwind proc dsd_high c ff_vive_wv_render_high in job:word coded_stereo:word code?:word ok = code err =
 
+places: word
+
 # The root sees both true output planes even when one coded channel is
 # duplicated. Their disjoint check precedes the first compressed sample.
-fn wv_render_planes(job:word, edit left right:mutbytes, dsd mode coded stereo:word) -> result:word
-  let rc written:word
+fn wv_render_planes(job, edit left right:mutbytes, dsd mode coded stereo) -> result
+  let rc written
   if dsd == 0
     invoke pcm(job, coded, rc) ?
     goto decoded

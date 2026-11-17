@@ -5,13 +5,15 @@ import metadata.vive
 private foreign trusted nounwind proc lookup c ff_vive_aiff_lookup in format:word which:word value?:word n?:word ok = value n err =
 private foreign trusted nounwind proc write_chunk c ff_vive_aiff_write_chunk in format:word tag:word value:word stored:word ok = err =
 
-private fn write_field(format which:word)
-  let value n tag stored:word
+places: word
+
+private fn write_field(format which)
+  let value n tag stored
   invoke lookup(format, which, value, n) ?
   if value != 0
     tag, stored = aiff_metadata_fields(which, n)?
     invoke write_chunk(format, tag, value, stored) ?
 
-fn aiff_write_metadata(format:word)
+fn aiff_write_metadata(format)
   static for item in [0, 1, 2, 3]
     invoke write_field(format, item) ?

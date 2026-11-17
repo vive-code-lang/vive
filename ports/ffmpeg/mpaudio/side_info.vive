@@ -5,20 +5,22 @@ import bands.vive
 # MPEG Layer III long scalefactor-band boundaries in Huffman pairs. Derived
 # from FFmpeg 8.1.1 mpegaudiodec_common.c, Copyright (c) 2002 Fabrice Bellard.
 
+places: word
+
 places dst:mutbytes
 
-private fn mp3_put8(dst, edit at:word, val:word)
+private fn mp3_put8(dst, edit at, val)
   dst[at] = val
   at = at +% 1
-private fn mp3_put16(dst, edit at:word, val:word)
+private fn mp3_put16(dst, edit at, val)
   dst.u16le[at] = val
   at = at +% 2
 
 # Both branches of window_switching occupy 22 bits. Keep this row in locals
 # until its Huffman bounds and block type are known. The first pass does only
 # the admission work, so an invalid final row cannot publish earlier rows.
-private fn mp3_side_row(src:bytes, edit pos:word, edit dst, row lsf rateIndex modeExt scfsi publish:word)
-  let prefix flags body tail:word
+private fn mp3_side_row(src:bytes, edit pos, edit dst, row lsf rateIndex modeExt scfsi publish)
+  let prefix flags body tail
   width = 29
   invoke bits_read(src, pos, width, prefix) ?
   big = prefix >> 8 & 511
@@ -98,9 +100,9 @@ private fn mp3_side_row(src:bytes, edit pos:word, edit dst, row lsf rateIndex mo
 
 # Output rows are granule-major and channel-minor. Side information occupies
 # 17/32 bytes in MPEG-1 or 9/17 in MPEG-2/2.5, after header and optional CRC.
-fn mp3_side_info(src:bytes, edit dst) -> mainOffset backstep:word
-  let layer rateIndex lsf channels modeExt crc:word
-  let back:word
+fn mp3_side_info(src:bytes, edit dst) -> mainOffset backstep
+  let layer rateIndex lsf channels modeExt crc
+  let back
   raw = src.u32be[0]
   layer, rateIndex, lsf, channels, modeExt, crc = mpa_codes(raw)?
   guard layer == 3

@@ -3,10 +3,12 @@
 # Copyright (c) 2006–2007 Robert Swain, 2008 Vladimir Voroshilov, 2009 Colin McQuillan.
 import ../../../core/std/signed_arithmetic.vive
 
+places: word
+
 # Both grids use sixths of a sample. Dividing sixths + 2 yields the integer
 # lag and the signed interpolation fraction biased by two.
-fn amrnb_pitch(mode subframe index previous:word) -> lag fraction_plus_two:word
-  let base:word
+fn amrnb_pitch(mode subframe index previous) -> lag fraction_plus_two
+  let base
   guard subframe != 0 else absolute
   guard subframe == 2 else relative
   guard mode > 1 else relative

@@ -1,13 +1,15 @@
+places: word
+
 # FFmpeg's fixed precision clip takes a signed 32-bit result. Arithmetic
 # right shift extracts an all-zero or all-one sign mask for the saturation.
-private fn clip_s16(edit sample:word)
+private fn clip_s16(edit sample)
   if (sample +% 0x8000 & 0xffffffff) > 0xffff
     sar(sample, sample, 31, 32)
     sample ^= 0x7fff
   sample &= 0xffff
 
 static for (kind, width) in [(small, 32), (wide, 64)]
-  private fn scale_{kind}(edit sample gain:word)
+  private fn scale_{kind}(edit sample gain)
     sext(sample, sample, 16)
     sext(gain, gain, 32)
     sample *%= gain
@@ -18,7 +20,7 @@ static for (kind, width) in [(small, 32), (wide, 64)]
 private map narrow inplace u16le scale_small with word
 private map wide inplace u16le scale_wide with word
 
-fn volume_s16le(edit plane:mutbytes, gain:word) -> out:word
+fn volume_s16le(edit plane:mutbytes, gain) -> out
   guard gain <= 0x7fffffff
   if gain < 65536
     invoke narrow(plane, gain, out) ?

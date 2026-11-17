@@ -2,11 +2,12 @@ import ../../core/std/bit_reader.vive
 import ../../core/std/byte_io.vive
 import flac_layout.vive
 
+places: word
+
 places src:bytes
-places out pos rate start value:word
 
 # RFC 9639 sections 8 and 9. Byte and bit positions are relative to src.
-private fn flac_uint(src, edit pos, octets:word) -> value
+private fn flac_uint(src, edit pos, octets) -> value
   at = pos
   left = octets
   acc = 0
@@ -21,9 +22,9 @@ private fn flac_uint(src, edit pos, octets:word) -> value
   value = acc
 
 # Read the independently bounded 42-byte magic and mandatory first STREAMINFO.
-fn flac_stream_fields(src) -> channels rate bps maxBlock header:word
-  let raw len minBlock bound minFrame maxFrame:word
-  let hz ch bits:word
+fn flac_stream_fields(src) -> channels rate bps maxBlock header
+  let raw len minBlock bound minFrame maxFrame
+  let hz ch bits
   n = src.len
   guard 42 <= n
   at = 0
@@ -66,7 +67,7 @@ fn flac_stream_fields(src) -> channels rate bps maxBlock header:word
 
 # This entry checks all metadata boundaries before publishing the four words.
 fn flac_stream_info(src, edit info:mutbytes) -> out
-  let len maxBlock rate channels bps:word
+  let len maxBlock rate channels bps
   n = info.len
   guard 16 <= n
   channels, rate, bps, maxBlock, header = flac_stream_fields(src)?
@@ -103,7 +104,7 @@ fn flac_total_samples(src) -> out
   out = bits_read(src, edit pos, width)?
 
 # Advance a CRC remainder by one byte using the RFC polynomial.
-private fn flac_remainder(edit state:word, top mask polynomial:word)
+private fn flac_remainder(edit state, top mask polynomial)
   count = 8
   bit:
   carry = state & top
@@ -126,7 +127,7 @@ private fn flac_crc8_entry(edit value)
   fail
 
 
-fn flac_crc8(src, start stop:word) -> out
+fn flac_crc8(src, start stop) -> out
   n = src.len
   guard start <= stop
   guard stop <= n
@@ -156,7 +157,7 @@ private fn flac_crc16_slice(edit value)
     goto next
 
 # The previous result can seed the next nonoverlapping chunk of a frame.
-fn flac_crc16(src, start stop seed:word) -> out
+fn flac_crc16(src, start stop seed) -> out
   guard seed <= 65535
   n = src.len
   guard start <= stop
@@ -209,8 +210,8 @@ fn flac_crc16(src, start stop seed:word) -> out
     goto next
   out = acc
 
-fn flac_frame_footer(src, start footer:word) -> out
-  let crc stored:word
+fn flac_frame_footer(src, start footer) -> out
+  let crc stored
   pos = footer
   width = 2
   stored = flac_uint(src, edit pos, width)?
@@ -268,7 +269,7 @@ private table flac_rate_code u32
   0 88200 176400 192000 8000 16000 22050 24000 32000 44100 48000 96000
 end
 
-private fn flac_block_size(src, edit pos, code:word) -> samples:word
+private fn flac_block_size(src, edit pos, code) -> samples
   guard 0 < code
   if code != 6
     guard code != 7 else extra_word
@@ -285,7 +286,7 @@ private fn flac_block_size(src, edit pos, code:word) -> samples:word
   done:
   samples = count
 
-private fn flac_check_rate(src, edit pos, code rate:word)
+private fn flac_check_rate(src, edit pos, code rate)
   if code != 0
     if code < 12
       actual = code
@@ -315,8 +316,8 @@ end
 
 # This scalar form lets the packet decoder validate before it touches PCM.
 # Number is a frame number for fixed blocks, or a sample number otherwise.
-fn flac_parse_frame_header(src, start channels rate bps maxBlock:word) -> block assignment strategy number first:word
-  let count num crc:word
+fn flac_parse_frame_header(src, start channels rate bps maxBlock) -> block assignment strategy number first
+  let count num crc
   guard 1 <= rate
   guard rate <= 0xfffff
   guard 4 <= bps
@@ -368,8 +369,8 @@ fn flac_parse_frame_header(src, start channels rate bps maxBlock:word) -> block 
 # info contains little-endian words: block samples, channel assignment,
 # blocking strategy, followed by the low and high words of the coded number.
 # Return the byte position of the first subframe.
-fn flac_frame_header(src, start channels rate bps maxBlock:word, edit info:mutbytes) -> out
-  let block mode strategy number first:word
+fn flac_frame_header(src, start channels rate bps maxBlock, edit info:mutbytes) -> out
+  let block mode strategy number first
   n = info.len
   guard 20 <= n
   block, mode, strategy, number, first = flac_parse_frame_header(src, start, channels, rate, bps, maxBlock)?

@@ -1,11 +1,12 @@
 import ../../core/std/byte_io.vive
 import wav_layout.vive
 
+places: word
+
 places dst:mutbytes
-places bits channels format out rate size:word
 
 # Advance the byte cursor only after the complete field is written.
-signature wav_signature(edit dst, edit cursor:word, value:word)
+signature wav_signature(edit dst, edit cursor, value)
 private fn wav_append16: wav_signature
   invoke write_le16(dst, cursor, value) ?
   cursor +%= 2
@@ -16,7 +17,7 @@ private fn wav_append32: wav_signature
 
 # Write the 22-byte WAVEFORMATEXTENSIBLE extension.
 # The GUID is <format>-0000-0010-8000-00AA00389B71, in WAVE byte order.
-private fn wav_extensible(edit dst, edit cursor:word, format, edit mask:word, bits)
+private fn wav_extensible(edit dst, edit cursor, format, edit mask, bits)
   field = 22
   static for field in [field, bits]
     invoke wav_append16(.., field) ?
@@ -54,8 +55,8 @@ fn wav_header_bits(edit dst, format channels rate bits size) -> out
 
 # The data size excludes padding. The enclosing RIFF size includes it.
 # UINT64_MAX requests a nonseekable header, which omits a G.711 fact chunk.
-fn wav_header_layout(edit dst, format channels rate bits, edit mask:word, size) -> out
-  let fmt_size:word
+fn wav_header_layout(edit dst, format channels rate bits, edit mask, size) -> out
+  let fmt_size
   guard 1 <= channels
   guard channels <= 8
   guard 1 <= rate

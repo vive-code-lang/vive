@@ -9,8 +9,10 @@ table aiff_tags u32
   be"NONE" be"NONE" be"NONE" be"NONE" be"sowt" be"raw " be"fl32" be"fl64"
 end
 
-fn aiff_pcm(codec channels:word) -> bits align tag:word
-  let n t:word
+places: word
+
+fn aiff_pcm(codec channels) -> bits align tag
+  let n t
   guard 1 <= channels
   guard channels <= 8
   guard 1 <= codec
@@ -23,9 +25,8 @@ fn aiff_pcm(codec channels:word) -> bits align tag:word
   tag = t
 
 places src:bytes
-places channels:word
 
-fn aiff_form(src) -> kind left:word
+fn aiff_form(src) -> kind left
   bytes.read(magic, src, AiffForm.id) ?
   guard magic == 0x464f524d
   bytes.read(size, src, AiffForm.size) ?
@@ -40,7 +41,7 @@ fn aiff_form(src) -> kind left:word
   left = size -% 4
 
 # One declared chunk, including its mandatory even-byte alignment, fits FORM.
-fn aiff_chunk(src, left:word) -> action size pad next:word
+fn aiff_chunk(src, left) -> action size pad next
   id = src.u32be[0]
   n = src.u32be[4]
   padding = n & 1
@@ -78,7 +79,7 @@ fn aiff_chunk(src, left:word) -> action size pad next:word
 
 # Round the 80-bit rate like FFmpeg. Its unsigned rounding addition wraps to
 # a zero rate at the top of the significand range, which it refuses.
-private fn aiff_rate(src) -> rate:word
+private fn aiff_rate(src) -> rate
   exponent = src.u16be[8]
   mantissa = src.u64be[10]
   guard 16383 <= exponent
@@ -96,8 +97,8 @@ private fn aiff_rate(src) -> rate:word
 
 # The first 22 bytes of COMM suffice; its optional compression-name string
 # belongs to the enclosing chunk. For NONE/twos FFmpeg rounds up to a PCM width.
-fn aiff_comm(src, kind size:word) -> codec channels rate frames tag:word
-  let rounded align default_tag hz:word
+fn aiff_comm(src, kind size) -> codec channels rate frames tag
+  let rounded align default_tag hz
   ch = src.u16be[0]
   n = src.u32be[2]
   depth = src.u16be[6]
@@ -145,7 +146,7 @@ fn aiff_comm(src, kind size:word) -> codec channels rate frames tag:word
   frames = n
   tag = id
 
-fn aiff_sound(src, size:word) -> skip length:word
+fn aiff_sound(src, size) -> skip length
   offset = src.u32be[0]
   block = src.u32be[4]
   guard 8 <= size
@@ -155,13 +156,13 @@ fn aiff_sound(src, size:word) -> skip length:word
   length = available -% offset
 
 # PTS/DTS and duration come from immutable PCM byte positions, in 1/rate.
-fn aiff_extent(bytes align frames:word) -> duration:word
+fn aiff_extent(bytes align frames) -> duration
   divmod(count, tail, bytes, align) ?
   guard tail == 0
   guard count == frames
   duration = count
 
-fn aiff_packet(extent offset align:word) -> bytes pts duration:word
+fn aiff_packet(extent offset align) -> bytes pts duration
   guard offset < extent
   divmod(sample, tail, offset, align) ?
   guard tail == 0
@@ -176,13 +177,11 @@ fn aiff_packet(extent offset align:word) -> bytes pts duration:word
   pts = sample
   duration = count
 
-proc aiff_version in src:bytes version?:word ok = version err =
-surface {
-  version := Word(src.u32be[0]);
-  if version != 0xa2805140 { return; }
-  return version;
-}
-end
+fn aiff_version(src) -> version
+  computed = Word(src.u32be[0])
+  if computed != 0xa2805140
+    fail
+  return computed
 
 # FFmpeg's native layouts for three through eight raw input channels.
 table aiff_layout_tag u32
@@ -193,7 +192,7 @@ table aiff_layout_mask u32
 end
 
 fn aiff_channel(src) -> channels
-  let code bits:word
+  let code bits
   tag = src.u32be[0]
   mask = src.u32be[4]
   descriptions = src.u32be[8]
