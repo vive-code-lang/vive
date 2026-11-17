@@ -1,18 +1,20 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import sample_io.vive
 
-private fn tap(table:bytes, index big:word) -> value:f64
-  let word:word
+places: word
+
+private fn tap(table:bytes, index big) -> value:f64
+  let word
   invoke read_u64_order(table, index, big, word) ?
   fp.from_bits(value, word)
 
-private fn put_tap(edit table:mutbytes, index big:word, edit value:f64)
-  let word:word
+private fn put_tap(edit table:mutbytes, index big, edit value:f64)
+  let word
   fp.bits(word, value)
   write_u64_order(table, index, big, word)?
 
-fn biquad_normalize(edit a b:mutbytes, normalize big:word)
-  let mag:word, a0 a1 a2 b0 b1 b2 den num factor:f64
+fn biquad_normalize(edit a b:mutbytes, normalize big)
+  let mag, a0 a1 a2 b0 b1 b2 den num factor:f64
   static for field in [a, b]
     n = field.len
     guard 24 <= n
@@ -45,7 +47,7 @@ fn biquad_normalize(edit a b:mutbytes, normalize big:word)
   invoke put_tap(b, 16, big, b2) ?
 
 # Convert the direct coefficients for FFmpeg's lattice or state-variable row.
-fn biquad_transform(edit a b:mutbytes, mode big:word)
+fn biquad_transform(edit a b:mutbytes, mode big)
   let a1 a2 b0 b1 b2 first second v0 v1 v2 tmp one:f64
   static for field in [a, b]
     n = field.len
@@ -86,8 +88,8 @@ fn biquad_transform(edit a b:mutbytes, mode big:word)
   invoke put_tap(b, 8, big, v1) ?
   invoke put_tap(b, 16, big, v2) ?
 
-fn biquad_taps_f32(src:bytes, edit dst:mutbytes, big:word)
-  let bits:word, wide:f64, small:f32
+fn biquad_taps_f32(src:bytes, edit dst:mutbytes, big)
+  let bits, wide:f64, small:f32
   n = src.len
   guard 24 <= n
   n = dst.len

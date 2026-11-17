@@ -10,12 +10,14 @@ private foreign trusted nounwind proc configured c ff_vive_settb_configured in c
 private foreign trusted nounwind proc invalid_expression c ff_vive_settb_expression_error in ctx:word ok = err =
 private foreign trusted nounwind proc invalid_ratio c ff_vive_settb_ratio_error in ctx:word n:word d:word ok = err =
 
-private fn positive_int(x:word) -> yes:word
+places: word
+
+private fn positive_int(x) -> yes
   if x != 0 && x < 0x80000000 return 1
   return 0
 
-fn settb_config(ctx src_num src_den rate invalid:word) -> result:word
-  let bits code n d yes:word
+fn settb_config(ctx src_num src_den rate invalid) -> result
+  let bits code n d yes
   invoke geometry(ctx) ?
   invoke variable(ctx, 0, 1, 1000000) ?
   invoke variable(ctx, 1, src_num, src_den) ?
@@ -39,7 +41,7 @@ fn settb_config(ctx src_num src_den rate invalid:word) -> result:word
 
 # A changed clock uses FFmpeg's original nearest rescale for every input value.
 # The second output selects the original per-timestamp debug message.
-fn settb_pts(pts sn sd dn dd:word) -> out traced:word
+fn settb_pts(pts sn sd dn dd) -> out traced
   guard sd != 0 else scale
   guard (sn *% dd) != (dn *% sd) else same
   scale:
@@ -65,20 +67,19 @@ private foreign trusted nounwind proc wanted c ff_vive_settb_wanted in ctx:word 
 private foreign trusted nounwind proc request c ff_vive_settb_request in ctx:word ok = err =
 
 places frame:TimedFrame
-places rc:word
 
 private fn discard(take frame)
-  let raw:word
+  let raw
   unpack(frame, raw)
   invoke release(raw) either
 
-private fn emit(take frame, ctx:word) -> rc
-  let raw:word
+private fn emit(take frame, ctx) -> rc
+  let raw
   unpack(frame, raw)
   invoke send(ctx, raw, rc) ?
 
-private fn changed_pts(ctx pts sn sd dn dd:word) -> out:word
-  let show:word
+private fn changed_pts(ctx pts sn sd dn dd) -> out
+  let show
   out, show = settb_pts(pts, sn, sd, dn, dd)?
   guard show == 0 else record
   return
@@ -89,8 +90,8 @@ private fn changed_pts(ctx pts sn sd dn dd:word) -> out:word
   drop(out)
   fail
 
-private fn forward(take frame, raw ctx sn sd dn dd bug:word) -> rc
-  let pts duration next length:word
+private fn forward(take frame, raw ctx sn sd dn dd bug) -> rc
+  let pts duration next length
   invoke fields(raw, pts, duration) else refused
   invoke changed_pts(.., next) else refused
   invoke av_rescale_q_rnd(duration, .., 5, length) else refused
@@ -101,8 +102,8 @@ private fn forward(take frame, raw ctx sn sd dn dd bug:word) -> rc
   invoke discard(frame) either
   rc = bug
 
-fn settb_activate(ctx sn sd dn dd idle bug:word) -> rc
-  let back raw count code pts done scaled need:word, frame:TimedFrame
+fn settb_activate(ctx sn sd dn dd idle bug) -> rc
+  let back raw count code pts done scaled need, frame
   invoke backwards(ctx, back) ?
   guard back == 0 else closed
   invoke take(ctx, raw, count) ?

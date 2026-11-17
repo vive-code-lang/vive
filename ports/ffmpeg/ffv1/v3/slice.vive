@@ -1,13 +1,15 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import fields.vive
 
+places: word
+
 places cfg src:bytes
 places dst rc:mutbytes
 
 # Header words hold sx, sy, (sw-1), (sh-1), two quant-table indices,
 # optional alpha table, picture structure and pixel aspect ratio. Geometry
 # is derived in words 10..13, never taken from an unchecked packet offset.
-fn ffv3_header(src, edit dst rc, table:bytes, edit state:mutbytes, cfg, edit header:mutbytes, write width height:word)
+fn ffv3_header(src, edit dst rc, table:bytes, edit state:mutbytes, cfg, edit header:mutbytes, write width height)
   zero = 0
   size = 32
   fill = 128
@@ -65,8 +67,8 @@ fn ffv3_header(src, edit dst rc, table:bytes, edit state:mutbytes, cfg, edit hea
 
 # The first slice begins with a key bit at fixed probability 128 even when
 # the subsequent header and residuals use a custom transition table.
-fn ffv3_key(src, edit dst rc, write key:word) -> actual:word
-  let v:word
+fn ffv3_key(src, edit dst rc, write key) -> actual
+  let v
   p = 128
   if write == 0
     invoke ffv3_get_prob(src, rc, p, v) ?
@@ -77,8 +79,8 @@ fn ffv3_key(src, edit dst rc, write key:word) -> actual:word
 # The RAC decoder reads one byte beyond the last encoded byte. Version 3
 # puts that lookahead inside the slice size field. Rice starts one byte
 # before the final header cursor; its own last physical bit is bounded here.
-fn ffv3_body_start(src, edit dst rc, cfg, write:word) -> pos:word
-  let bit:word
+fn ffv3_body_start(src, edit dst rc, cfg, write) -> pos
+  let bit
   coder = cfg.u32le[8]
   if coder != 0
     return 0
@@ -96,8 +98,8 @@ fn ffv3_body_start(src, edit dst rc, cfg, write:word) -> pos:word
   at -%= 1
   pos = at <<% 3
 
-fn ffv3_body_end(src, edit dst rc, cfg, write bits payload:word) -> size:word
-  let bit:word
+fn ffv3_body_end(src, edit dst rc, cfg, write bits payload) -> size
+  let bit
   coder = cfg.u32le[8]
   if coder != 0
     if write != 0

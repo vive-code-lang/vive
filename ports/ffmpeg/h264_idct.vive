@@ -1,7 +1,9 @@
+places: word
+
 # 8-bit H.264 inverse transforms, adapted from FFmpeg's h264idct_template.c.
 # Copyright (c) 2004-2011 Michael Niedermayer. LGPL-2.1-or-later.
 # pixels starts at the lowest-address row. stride is a signed byte displacement.
-private fn geometry(pixels block:bytes, stride:word) -> origin:word
+private fn geometry(pixels block:bytes, stride) -> origin
   n = block.len
   guard n >= 32
   n = pixels.len
@@ -14,20 +16,17 @@ private fn geometry(pixels block:bytes, stride:word) -> origin:word
   span = magnitude *% 3
   select.lt(origin, stride, 0x8000000000000000, 0, span)
 
-private proc coefficient in block:bytes pos:word value?:word ok = value err =
-surface {
-  return (Word(block.u16le[pos]) ^ 0x8000) -% 0x8000;
-}
-end
+private fn coefficient(block:bytes, pos) -> value
+  return (Word(block.u16le[pos]) ^ 0x8000) -% 0x8000
 
-private fn store_i16(edit block:mutbytes, pos value:word)
+private fn store_i16(edit block:mutbytes, pos value)
   bits = value & 0xffff
   bytes.write(block, pos, u16le, bits) ?
 
 # Both passes use the same transform. The first pass stores its results in
 # signed 16-bit coefficients; the second keeps them wide through pixel rounding.
-private fn transform(block:bytes, pos step:word) -> a b c d:word
-  let x0 x1 x2 x3:word
+private fn transform(block:bytes, pos step) -> a b c d
+  let x0 x1 x2 x3
   invoke coefficient(.., x0) ?
   at = pos +% step
   static for x in [x1, x2]
@@ -45,7 +44,7 @@ private fn transform(block:bytes, pos step:word) -> a b c d:word
   c = z1 -% z2
   d = z0 -% z3
 
-private fn add_pixel(edit pixels:mutbytes, at residual:word)
+private fn add_pixel(edit pixels:mutbytes, at residual)
   bytes.load(v, pixels, at) ?
   sar(delta, residual, 6, 32)
   v +%= delta
@@ -53,9 +52,9 @@ private fn add_pixel(edit pixels:mutbytes, at residual:word)
   select.lt(v, v, 0x8000000000000000, delta, 0)
   bytes.store(pixels, at, v) ?
 
-signature idct_signature(edit pixels block:mutbytes, stride:word) -> out:word
+signature idct_signature(edit pixels block:mutbytes, stride) -> out
 fn h264_idct_add: idct_signature
-  let origin bias a b c d:word
+  let origin bias a b c d
   invoke geometry(..) ?
   pos = 0
   invoke coefficient(.., bias) ?
@@ -91,7 +90,7 @@ fn h264_idct_add: idct_signature
   return 16
 
 fn h264_idct_dc_add: idct_signature
-  let origin dc:word
+  let origin dc
   invoke geometry(..) ?
   pos = 0
   invoke coefficient(.., dc) ?

@@ -1,18 +1,20 @@
 import packed.vive
 
+places: word
+
 # Two little-endian RGB24 pixels fit in six bytes; insert 0xff as each alpha.
-private fn block_pad_pair(edit v:word)
+private fn block_pad_pair(edit v)
   hi = v >> 24 & 0xffffff
   hi <<%= 32
   v = (v & 0xffffff) +% hi +% 0xff000000ff000000
 
-private fn block_remove_pair(edit v:word)
+private fn block_remove_pair(edit v)
   hi = v >> 32 & 0xffffff
   hi <<%= 24
   v = (v & 0xffffff) +% hi
 
-fn block_rgb_rgba(src:bytes, edit dst:mutbytes, w:word)
-  let n:word
+fn block_rgb_rgba(src:bytes, edit dst:mutbytes, w)
+  let n
   divmod(groups, tail, w, 4) ?
   i = 0
   o = 0
@@ -35,8 +37,8 @@ fn block_rgb_rgba(src:bytes, edit dst:mutbytes, w:word)
     so = tail <<% 2
     invoke sws_rgb24_rgba(src[i,si], dst[o,so], n) ?
 
-fn block_rgba_rgb(src:bytes, edit dst:mutbytes, w:word)
-  let n:word
+fn block_rgba_rgb(src:bytes, edit dst:mutbytes, w)
+  let n
   divmod(groups, tail, w, 4) ?
   i = 0
   o = 0

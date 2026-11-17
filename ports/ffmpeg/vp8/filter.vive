@@ -1,11 +1,13 @@
 import control.vive
 
-private fn vp8_absdiff(a b:word) -> difference:word
+places: word
+
+private fn vp8_absdiff(a b) -> difference
   select.lt(high, a, b, b, a)
   select.lt(low, a, b, a, b)
   difference = high -% low
 
-private fn vp8_signed_clip(edit value:word)
+private fn vp8_signed_clip(edit value)
   value +%= 128
   max = 255
   vp8_clip(edit value, max)?
@@ -13,7 +15,7 @@ private fn vp8_signed_clip(edit value:word)
 
 places img:mutbytes
 
-private fn vp8_adjust(img, at delta:word)
+private fn vp8_adjust(img, at delta)
   v = img[at]
   v +%= delta
   max = 255
@@ -21,8 +23,8 @@ private fn vp8_adjust(img, at delta:word)
   img[at] = v
 
 # One filter sample, with q0 at the supplied edge and step normal to it.
-private fn vp8_filter_sample(edit img, edge step threshold interior hev simple outer:word)
-  let dq:word
+private fn vp8_filter_sample(edit img, edge step threshold interior hev simple outer)
+  let dq
   at = edge -% step
   p0 = img[at]
   at -%= step
@@ -113,7 +115,7 @@ private fn vp8_filter_sample(edit img, edge step threshold interior hev simple o
   vp8_adjust(img, at, delta)?
   done:
 
-fn vp8_filter_edge(edit img, edit edge:word, normal along length threshold interior hev simple outer:word) -> written:word
+fn vp8_filter_edge(edit img, edit edge, normal along length threshold interior hev simple outer) -> written
   i = 0
   while i != length
     vp8_filter_sample(edit img, edge, normal, threshold, interior, hev, simple, outer)?
@@ -121,8 +123,8 @@ fn vp8_filter_edge(edit img, edit edge:word, normal along length threshold inter
     i +%= 1
   written = length
 
-private fn vp8_filter_plane(edit img, stride dim mx my level interior hev simple inner:word)
-  let done:word
+private fn vp8_filter_plane(edit img, stride dim mx my level interior hev simple inner)
+  let done
   base = my *% dim *% stride
   at = mx *% dim
   base +%= at
@@ -154,7 +156,7 @@ private fn vp8_filter_plane(edit img, stride dim mx my level interior hev simple
   guard axis >= 2 else direction
   done:
 
-fn vp8_filter_mb(cfg mb:bytes, edit yp up vp:mutbytes, mx my cols key:word) -> done:word
+fn vp8_filter_mb(cfg mb:bytes, edit yp up vp:mutbytes, mx my cols key) -> done
   v = cfg[0]
   level = cfg[4]
   if v != 0

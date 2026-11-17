@@ -2,10 +2,12 @@ import planar_planes.vive
 import planar_color.vive
 import planar_chroma.vive
 
+places: word
+
 # Direct 4:2:0/4:2:2 rows use one chroma pair for each pair of pixels.
 # Unsampled 4:4:4 uses the full-chroma matrix without allocating filter rows.
-private fn planar_direct(yplane uplane vplane:bytes, edit dst:mutbytes, edit layout matrix range kind sub w:word, h y0 u0 v0 d0 ys us vs ds bpp:word)
-  let x:word, y:word, yr:word, ur:word, vr:word, dr:word, l:word, u:word, v:word, pos:word, col:word, row:word, written_w:word, cy:word, rv:word, bu:word, gu:word, gv:word, off:word, rgb:word
+private fn planar_direct(yplane uplane vplane:bytes, edit dst:mutbytes, edit layout matrix range kind sub w, h y0 u0 v0 d0 ys us vs ds bpp)
+  let x y yr ur vr dr l u v pos col row written_w cy rv bu gu gv off rgb
   invoke sws_yuv_matrix(.., rv, bu, gu, gv, off) ?
   written_w = w & 0xfffffffffffffffe
   select.eq(written_w, sub, 2, w, written_w)
@@ -51,8 +53,8 @@ private fn planar_direct(yplane uplane vplane:bytes, edit dst:mutbytes, edit lay
   goto row
   done:
 
-fn sws_planar_rgb(edit y u v:bytes, edit dst:mutbytes, edit sub layout matrix range location arithmetic w h ys us vs ds:word) -> written:word
-  let cw:word, ch:word, row:word, bpp:word, n:word, y0:word, u0:word, v0:word, d0:word, ye:word, ue:word, ve:word, de:word, kind:word
+fn sws_planar_rgb(edit y u v:bytes, edit dst:mutbytes, edit sub layout matrix range location arithmetic w h ys us vs ds) -> written
+  let cw ch row bpp n y0 u0 v0 d0 ye ue ve de kind
   invoke sws_planar_shape(..) ?
   guard sub <= 2
   guard layout <= 5

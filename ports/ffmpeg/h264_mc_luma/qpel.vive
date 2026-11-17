@@ -3,8 +3,9 @@
 # Copyright (c) 2003-2010 Michael Niedermayer.
 import six_tap_u8.vive
 
+places: word
+
 places data src:bytes
-places at depth out side stride unit v:word
 
 # Horizontal intermediates keep their signed, unrounded value for the vertical pass.
 private fn sample(data, at unit) -> v
@@ -22,8 +23,8 @@ private fn put(data:mutbytes, at unit v)
   data.u16le[at] = v
 
 # [1, -5, 20, 20, -5, 1], centered between the third and fourth samples.
-private fn six(data, at step unit:word) -> out
-  let a b:word
+private fn six(data, at step unit) -> out
+  let a b
   j = at +% step
   a = sample(data, at, unit)?
   b = sample(data, j, unit)?
@@ -47,7 +48,7 @@ private fn six(data, at step unit:word) -> out
   total +%= a
   out = total +% b
 
-private fn clipped(edit v, shift maximum:word) -> out
+private fn clipped(edit v, shift maximum) -> out
   bias = shift -% 1
   bias = 1 <<% bias
   v +%= bias
@@ -55,14 +56,14 @@ private fn clipped(edit v, shift maximum:word) -> out
   select.lt(cap, v, maximum, v, maximum)
   select.lt(out, v, 0x8000000000000000, cap, 0)
 
-private fn half(data, at step unit maximum:word) -> v
-  let raw:word
+private fn half(data, at step unit maximum) -> v
+  let raw
   shift = 5
   raw = six(data, at, step, unit)?
   v = clipped(edit raw, shift, maximum)?
 
-private fn axis(data, at step unit maximum phase:word) -> out
-  let a b:word
+private fn axis(data, at step unit maximum phase) -> out
+  let a b
   a = half(data, at, step, unit, maximum)?
   if phase == 2
     return a
@@ -72,10 +73,10 @@ private fn axis(data, at step unit maximum phase:word) -> out
   a = a +% b +% 1
   out = a >> 1
 
-private fn diagonal_precision() -> shift:word = 10
+private fn diagonal_precision() -> shift = 10
 
-private fn interpolate(src sums:bytes, at mid stride row unit maximum x y:word) -> out
-  let a b total shift:word
+private fn interpolate(src sums:bytes, at mid stride row unit maximum x y) -> out
+  let a b total shift
   column = unit
   if x == 0
     if y == 0
@@ -109,7 +110,7 @@ private fn interpolate(src sums:bytes, at mid stride row unit maximum x y:word) 
 
 # Describe the active rectangle in a signed-stride view, without overflowing
 # a stride product before the extent is validated.
-private fn origin(plane:bytes, stride rows width_bytes:word, edit top:word, left:word) -> out
+private fn origin(plane:bytes, stride rows width_bytes, edit top, left) -> out
   size = plane.len
   guard size >= width_bytes
   room = size -% width_bytes
@@ -134,7 +135,7 @@ private fn format(side depth) -> unit
   select.eq(unit, depth, 8, 1, 2)
 
 private fn horizontal_sums(src, sums:mutbytes, at stride unit side)
-  let v:word
+  let v
   column = unit
   rows = side +% 5
   cap = rows *% side *% 4
@@ -161,11 +162,11 @@ private fn horizontal_sums(src, sums:mutbytes, at stride unit side)
     return
   fail
 
-private fn load_chunk(data, at chunk:word) -> v
+private fn load_chunk(data, at chunk) -> v
   if chunk == 4 return Word(data.u32le[at])
   return Word(data.u64le[at])
 
-private fn store_chunk(data:mutbytes, at chunk v:word)
+private fn store_chunk(data:mutbytes, at chunk v)
   if chunk == 4
     data.u32le[at] = v
     return
@@ -173,8 +174,8 @@ private fn store_chunk(data:mutbytes, at chunk v:word)
 
 # A 4- or 8-byte chunk ends on a whole sample. The mask keeps the average
 # within each lane when shifting right, regardless of the neighboring sample.
-private fn transfer(src, edit dst:mutbytes, so doff ss ds side unit avg:word)
-  let a b:word
+private fn transfer(src, edit dst:mutbytes, so doff ss ds side unit avg)
+  let a b
   width = side *% unit
   select.lt(chunk, width, 8, width, 8)
   select.eq(mask, unit, 1, 0x7f7f7f7f7f7f7f7f, 0x7fff7fff7fff7fff)
@@ -207,8 +208,8 @@ private fn transfer(src, edit dst:mutbytes, so doff ss ds side unit avg:word)
   row +%= 1
   guard row >= side else next_row
 
-fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y:word) -> out
-  let unit at v:word
+fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) -> out
+  let unit at v
   unit = format(side, depth)?
   guard 3 >= x
   guard 3 >= y
@@ -281,8 +282,8 @@ fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y:w
 
 # Prediction and destination are separate borrows, including when fields
 # of one reference picture share a physical allocation.
-fn h264_qpel_write(prediction:bytes, edit dest:mutbytes, stride depth side avg:word) -> out
-  let unit at:word
+fn h264_qpel_write(prediction:bytes, edit dest:mutbytes, stride depth side avg) -> out
+  let unit at
   unit = format(side, depth)?
   guard 1 >= avg
   width = side *% unit

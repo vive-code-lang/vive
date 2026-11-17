@@ -1,15 +1,17 @@
 import range.vive
 import tables.vive
 
-fn vp8_clip(edit value:word, maximum:word)
+places: word
+
+fn vp8_clip(edit value, maximum)
   sign = value >> 63
   select.lt(value, maximum, value, maximum, value)
   select.eq(value, sign, 0, value, 0)
 
 # Parse keyframe segmentation, preserving signed values in configuration slots.
-signature vp8_signature(src:bytes, cfg:mutbytes, edit state:word)
+signature vp8_signature(src:bytes, cfg:mutbytes, edit state)
 private fn vp8_segments: vp8_signature
-  let enabled map change absolute flag:word
+  let enabled map change absolute flag
   p = 128
   enabled = vp8_bit(src, edit state, p)?
   cfg[0] = enabled
@@ -51,7 +53,7 @@ private fn vp8_segments: vp8_signature
   done:
 
 private fn vp8_filter_header: vp8_signature
-  let v flag:word
+  let v flag
   p = 128
   v = vp8_bit(src, edit state, p)?
   cfg[3] = v
@@ -83,7 +85,7 @@ private fn vp8_filter_header: vp8_signature
   done:
 
 private fn vp8_quantizers: vp8_signature
-  let base ydc y2dc y2ac uvdc uvac:word
+  let base ydc y2dc y2ac uvdc uvac
   width = 7
   base = vp8_literal(src, edit state, width)?
   width = 4
@@ -143,8 +145,8 @@ private fn vp8_quantizers: vp8_signature
 
 # The first 128 bytes hold frame parameters; the next 1056 are token-tree
 # probabilities. The returned packed range state continues at macroblock modes.
-fn vp8_key_config(src:bytes, edit cfg:mutbytes) -> next parts:word
-  let state flag:word
+fn vp8_key_config(src:bytes, edit cfg:mutbytes) -> next parts
+  let state flag
   cap = cfg.len
   guard 1184 <= cap
   i = 0

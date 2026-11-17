@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import rac.vive
 
+places: word
+
 # Read and write share the same field order and probability bank. Public entry
 # points always select one direction and keep input and output storage distinct.
-fn ffv3_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, write kind at:word, edit value:word)
-  let v:word
+fn ffv3_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, write kind at, edit value)
+  let v
   if kind != 2
     signed = kind
     if write == 0
@@ -19,7 +21,7 @@ fn ffv3_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, wr
     return
   ffv3_put_bit(edit dst, edit rc, table, state, at, value)?
 
-fn ffv3_field(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, record:mutbytes, write kind off:word)
+fn ffv3_field(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, record:mutbytes, write kind off)
   at = 0
   value = record.u32le[off]
   ffv3_io(src, edit dst, edit rc, table, edit state, write, kind, at, edit value)?

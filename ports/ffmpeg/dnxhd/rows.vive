@@ -3,9 +3,11 @@
 # 2011 MirriAd Ltd, 2015 Christophe Gisquet.
 import header.vive
 
+places: word
+
 # Validate the on-wire scan table before the decoder dispatches any row.
 # The first bad row and its offset are returned for FFmpeg's diagnostic.
-fn dnxhd_decode_rows(src:bytes, prefix width height interlaced capacity:word) -> columns rows picture_height data_at reason bad_row bad_offset:word
+fn dnxhd_decode_rows(src:bytes, prefix width height interlaced capacity) -> columns rows picture_height data_at reason bad_row bad_offset
   n = src.len
   bytes.read(count, src, Vc3Picture.rows) ?
   pixels = height
@@ -57,7 +59,7 @@ fn dnxhd_decode_rows(src:bytes, prefix width height interlaced capacity:word) ->
   bad_offset = failure_offset
 
 # A row worker borrows the already validated header for its single offset.
-fn dnxhd_row_offset(header:bytes, row:word) -> offset:word
+fn dnxhd_row_offset(header:bytes, row) -> offset
   guard row <= 0xffff
   at = row <<% 2
   add(at, at, Vc3Picture.extent)

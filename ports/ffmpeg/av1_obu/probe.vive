@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ./header.vive
 
+places: word
+
 # A sequence header followed by a frame identifies the stream. Metadata and
 # padding may occur between them.
-private fn probe_kind(kind:word, edit sequence found:word)
+private fn probe_kind(kind, edit sequence found)
   if kind == 1
     sequence = 1
     goto more
@@ -21,8 +23,8 @@ private fn probe_kind(kind:word, edit sequence found:word)
 
 places input:bytes
 
-private fn probe_sized_obu(input, at:word, edit end size kind:word)
-  let span body tag:word
+private fn probe_sized_obu(input, at, edit end size kind)
+  let span body tag
   room = input.len -% at
   invoke av1_sized_obu_header(input[at,room], span, body, tag) ?
   end = at +% span
@@ -47,8 +49,8 @@ fn av1_obu_probe(input)
 
 # Annex B has an outer, strictly terminated 32-bit length in addition to the
 # optional payload size inside the OBU.
-private fn annex_length(input, at:word, edit value next:word)
-  let length after:word
+private fn annex_length(input, at, edit value next)
+  let length after
   length, after = av1_obu_payload_size(input, at)?
   guard length <= 0xffffffff
   octet = input[after -% 1]
@@ -56,8 +58,8 @@ private fn annex_length(input, at:word, edit value next:word)
   value = length
   next = after
 
-private fn annex_unit(input, edit kind size:word)
-  let total start body tag temporal spatial:word
+private fn annex_unit(input, edit kind size)
+  let total start body tag temporal spatial
   total, start, body, tag, temporal, spatial = av1_obu_header(input)?
   kind = tag
   size = body

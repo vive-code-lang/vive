@@ -1,9 +1,11 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import fields.vive
 
+places: word
+
 # Canonical single-pass quantizers used by n8.1.1. The file format also permits
 # other run lengths. The reader below reconstructs the tables from the wire.
-private fn ffv3_quant_level(depth shape input:word) -> value:word
+private fn ffv3_quant_level(depth shape input) -> value
   i = input
   if i >= 128
     i = 256 -% i
@@ -40,8 +42,8 @@ private fn ffv3_quant_level(depth shape input:word) -> value:word
   value = 0 -% level
 
 # One table has five groups of 256 signed little-endian 16-bit entries.
-fn ffv3_quant_defaults(q:mutbytes, depth model:word)
-  let val:word
+fn ffv3_quant_defaults(q:mutbytes, depth model)
+  let val
   guard model <= 1
   select.eq(levels, depth, 8, 11, 9)
   group = 0
@@ -73,7 +75,7 @@ fn ffv3_quant_defaults(q:mutbytes, depth model:word)
 
 # The per-group bank occupies [32,64). Quantizer tables for all models are
 # contiguous, but no bitstream-provided length can overwrite the next group.
-fn ffv3_quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, qs:mutbytes, write model:word) -> contexts:word
+fn ffv3_quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, qs:mutbytes, write model) -> contexts
   scale = 1
   group = 0
   gbase = model *% 2560

@@ -13,9 +13,11 @@ private table vp8_stencils u16
   0x3f2 0x321 0x2f1 0x210 0x2f1 0x210 0x1f0 0x100 0x1f0 0x100 0x0 0x0 0x0 0x0 0x0 0x0
 end
 
+places: word
+
 # Top samples live at 16 onward, left at 0 onward, corner at 36. A 4x4
 # prediction additionally receives its L,K,J,I,X,A..H edge at 48 onward.
-private fn vp8_edges(img:bytes, edge:mutbytes, stride x y dim:word)
+private fn vp8_edges(img:bytes, edge:mutbytes, stride x y dim)
   n = 0
   left:
   if x == 0
@@ -72,8 +74,8 @@ private fn vp8_edges(img:bytes, edge:mutbytes, stride x y dim:word)
     value = edge.u64le[16]
     edge.u64le[53] = value
 
-fn vp8_prediction(edit img edge:mutbytes, stride x y dim mode:word)
-  let code:word
+fn vp8_prediction(edit img edge:mutbytes, stride x y dim mode)
+  let code
   vp8_edges(img, edge, stride, x, y, dim)?
   max = 255
   dc = 0

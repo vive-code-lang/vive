@@ -1,19 +1,19 @@
+places: word
+
 # Integer inverse transforms from FFmpeg 8.1.1 libavcodec/h264idct_template.c.
 # Copyright (c) 2004–2011 Michael Niedermayer. LGPL-2.1-or-later.
 # Pixel and coefficient widths are determined by the H.264 sample depth.
-private proc pixel_size in depth:word unit?:word ok = unit err =
-surface {
-  if depth > 14 || ((Word(1) << depth) & 0x5700) == 0 { return; }
-  if depth == 8 { return 1; }
-  return 2;
-}
-end
+private fn pixel_size(depth) -> unit
+  if depth > 14 || ((Word(1) << depth) & 0x5700) == 0
+    fail
+  if depth == 8
+    return 1
+  return 2
 
 places data:bytes
 places block dst pixels:mutbytes
-places at depth out pos step unit:word
 
-private fn coeff(data, pos unit) -> val:word
+private fn coeff(data, pos unit) -> val
   if unit == 1
     val = data.u16le[pos]
     sext(val, val, 16)
@@ -21,7 +21,7 @@ private fn coeff(data, pos unit) -> val:word
   val = data.u32le[pos]
   sext(val, val, 32)
 
-private fn put_coeff(data:mutbytes, pos unit, edit val:word)
+private fn put_coeff(data:mutbytes, pos unit, edit val)
   if unit == 1
     val = val & 0xffff
     data.u16le[pos] = val
@@ -29,7 +29,7 @@ private fn put_coeff(data:mutbytes, pos unit, edit val:word)
   val = val & 0xffffffff
   data.u32le[pos] = val
 
-private fn add_sample(pixels, pos unit maxval delta:word)
+private fn add_sample(pixels, pos unit maxval delta)
   if unit == 1
     sample = pixels[pos]
     goto clip
@@ -46,7 +46,7 @@ private fn add_sample(pixels, pos unit maxval delta:word)
 
 # Transform bypass adds residuals directly, wrapping to pixel storage width
 # (8 or 16 bits), as FFmpeg's h264addpx_template.c does.
-private fn add_bypass(pixels, pos unit residual:word)
+private fn add_bypass(pixels, pos unit residual)
   if unit == 1
     sample = pixels[pos]
     sample = sample +% residual & 0xff
@@ -56,8 +56,8 @@ private fn add_bypass(pixels, pos unit residual:word)
   sample = sample +% residual & 0xffff
   pixels.u16le[pos] = sample
 
-private fn transform4(data, pos step unit) -> y0 y1 y2 y3:word
-  let x0 x1 x2 x3:word
+private fn transform4(data, pos step unit) -> y0 y1 y2 y3
+  let x0 x1 x2 x3
   at = pos
   static for x in [x0, x1, x2]
     invoke coeff(data, at, unit, x) ?
@@ -74,7 +74,7 @@ private fn transform4(data, pos step unit) -> y0 y1 y2 y3:word
   y2 = a1 -% a2
   y3 = a0 -% a3
 
-signature line4_signature(edit block pixels, pos instep:word, edit dst:word, outstep unit maxval pass:word)
+signature line4_signature(edit block pixels, pos instep, edit dst:word, outstep unit maxval pass)
 private fn line4: line4_signature
   y0, y1, y2, y3 = transform4(block, pos, instep, unit)?
   if pass != 0
@@ -93,8 +93,8 @@ private fn line4: line4_signature
     dst +%= outstep
   add_sample(pixels, dst, unit, maxval, y3)?
 
-private fn transform8(data, pos step unit) -> y0 y1 y2 y3 y4 y5 y6 y7:word
-  let x0 x1 x2 x3 x4 x5 x6 x7:word
+private fn transform8(data, pos step unit) -> y0 y1 y2 y3 y4 y5 y6 y7
+  let x0 x1 x2 x3 x4 x5 x6 x7
   at = pos
   static for x in [x0, x1, x2, x3, x4, x5, x6]
     invoke coeff(data, at, unit, x) ?
@@ -140,7 +140,7 @@ private fn transform8(data, pos step unit) -> y0 y1 y2 y3 y4 y5 y6 y7:word
   y7 = b0 -% b7
 
 private fn line8: line4_signature
-  let y0 y1 y2 y3 y4 y5 y6 y7:word
+  let y0 y1 y2 y3 y4 y5 y6 y7
   y0, y1, y2, y3, y4, y5, y6, y7 = transform8(block, pos, instep, unit)?
   if pass == 0
     static for y in [y0, y1, y2, y3, y4, y5, y6]
@@ -155,8 +155,8 @@ private fn line8: line4_signature
 
 # Stride is a signed byte displacement. pixels starts at the lowest address;
 # output is the number of reconstructed samples. A rejected layout writes nothing.
-private fn reconstruct_block(edit pixels block, stride depth side mode paired:word) -> out
-  let unit val:word
+private fn reconstruct_block(edit pixels block, stride depth side mode paired) -> out
+  let unit val
   invoke pixel_size(..) ?
   guard side != 4 else shape
   guard side == 8
@@ -257,7 +257,7 @@ private fn reconstruct_block(edit pixels block, stride depth side mode paired:wo
   done:
   return count
 
-fn h264_idct_block(edit pixels block, stride depth side mode:word) -> out
+fn h264_idct_block(edit pixels block, stride depth side mode) -> out
   paired = 0
   out = reconstruct_block(edit pixels, edit block, stride, depth, side, mode, paired)?
 
@@ -267,7 +267,7 @@ private table local_scan8 u8
 end
 
 # Read a signed FFmpeg byte offset into the currently admitted parent plane.
-private fn group_position(offsets:bytes, index low limit:word) -> at
+private fn group_position(offsets:bytes, index low limit) -> at
   bits = offsets.u32le[index *% 4]
   if bits < 0x80000000
     mag = limit -% low
@@ -281,8 +281,8 @@ private fn group_position(offsets:bytes, index low limit:word) -> at
 # 3 = 4:2:0 chroma, 4 = 4:2:2 chroma, 5 = paired signed-word 4:2:0 chroma.
 # The adapter passes one native plane, its coefficient bank, signed offsets,
 # and that plane's forty-byte section of FFmpeg's nonzero cache.
-fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth:word, edit kind:word) -> out
-  let unit at first count:word
+fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind) -> out
+  let unit at first count
   invoke pixel_size(..) ?
   paired = kind == 5
   if paired == 1
@@ -379,8 +379,8 @@ fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth:word, edit
 
 # Luma and chroma DC dequantization from the same FFmpeg template. Each
 # butterfly stays in 32-bit arithmetic through the final signed shift.
-private fn dc_row4(data, at unit step) -> v0 v1 v2 v3:word
-  let a b c d:word
+private fn dc_row4(data, at unit step) -> v0 v1 v2 v3
+  let a b c d
   pos = at
   static for field in [a, b, c]
     invoke coeff(.., field) ?
@@ -395,14 +395,14 @@ private fn dc_row4(data, at unit step) -> v0 v1 v2 v3:word
   v2 = diffab -% diffcd
   v3 = diffab +% diffcd
 
-private fn quantized_dc(edit dst, edit at unit, qmul val bias:word, edit shift:word)
-  let result:word
+private fn quantized_dc(edit dst, edit at unit, qmul val bias, edit shift)
+  let result
   result = val *% qmul
   result = result +% bias
   sar(result, result, shift, 32)
   invoke put_coeff(dst, at, unit, result) ?
 
-private fn dc_column(edit dst, base step half unit qmul a b c d:word)
+private fn dc_column(edit dst, base step half unit qmul a b c d)
   z0 = a +% c
   z1 = a -% c
   z2 = b -% d
@@ -422,9 +422,9 @@ private fn dc_column(edit dst, base step half unit qmul a b c d:word)
   invoke quantized_dc(..) ?
 
 # The 4x4 input is separate. Only the DC slot of each 4x4 output block changes.
-fn h264_idct_luma_dc(edit dst, src:bytes, depth qmul:word) -> out
-  let unit:word
-  let a0 a1 a2 a3 b0 b1 b2 b3 c0 c1 c2 c3 d0 d1 d2 d3:word
+fn h264_idct_luma_dc(edit dst, src:bytes, depth qmul) -> out
+  let unit
+  let a0 a1 a2 a3 b0 b1 b2 b3 c0 c1 c2 c3 d0 d1 d2 d3
   invoke pixel_size(..) ?
   step = unit *% 2
   need = step *% 16
@@ -454,8 +454,8 @@ fn h264_idct_luma_dc(edit dst, src:bytes, depth qmul:word) -> out
   dc_column(edit dst, base, near, far, unit, qmul, a3, b3, c3, d3)?
   return 16
 
-private fn dc_pair(block:bytes, at step unit) -> sum diff:word
-  let a b:word
+private fn dc_pair(block:bytes, at step unit) -> sum diff
+  let a b
   invoke coeff(block, at, unit, a) ?
   next = at +% step
   invoke coeff(block, next, unit, b) ?
@@ -464,8 +464,8 @@ private fn dc_pair(block:bytes, at step unit) -> sum diff:word
 
 # Chroma DC blocks are spaced 16 coefficients apart. Load all input DCs
 # before reuse of their slots; the remaining AC coefficients stay untouched.
-fn h264_idct_chroma_dc(edit block, depth rows qmul:word) -> out
-  let unit u0 v0 u1 v1 u2 v2 u3 v3:word
+fn h264_idct_chroma_dc(edit block, depth rows qmul) -> out
+  let unit u0 v0 u1 v1 u2 v2 u3 v3
   invoke pixel_size(..) ?
   guard rows != 2 else geometry
   guard rows == 4

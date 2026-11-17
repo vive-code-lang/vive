@@ -1,13 +1,14 @@
 import bits.vive
 import tables.vive
 
+places: word
+
 places src:bytes
-places limit pos:word
 
 # H.264 section 9.2. The trie returns a symbol after consuming exactly its
 # codeword. The reserved edge rejects a bit pattern with no VLC assignment.
-private fn cavlc_symbol(src, edit pos, limit group:word) -> symbol:word
-  let bit:word
+private fn cavlc_symbol(src, edit pos, limit group) -> symbol
+  let bit
   node = group
   invoke cavlc_root(node) ?
   width = 1
@@ -22,7 +23,7 @@ private fn cavlc_symbol(src, edit pos, limit group:word) -> symbol:word
   symbol = node -% 32768
 
 # nC selects columns of Table 9-5; the two chroma DC contexts are -1/-2.
-private fn cavlc_group(nc maximum:word) -> group:word
+private fn cavlc_group(nc maximum) -> group
   if maximum != 4
     guard maximum == 8 -> dc422, ordinary
   guard nc == 0xffffffffffffffff
@@ -40,8 +41,8 @@ private fn cavlc_group(nc maximum:word) -> group:word
 
 # Decode one signed level. In escape mode the suffix width depends on the
 # unary prefix; the first nontrailing level skips the +/-1 codes when needed.
-private fn cavlc_level(src, edit pos, limit, edit suffix:word, first:word) -> level:word
-  let prefix bits:word
+private fn cavlc_level(src, edit pos, limit, edit suffix, first) -> level
+  let prefix bits
   cap = 28
   prefix = h264_prefix(src, edit pos, limit, cap)?
   width = suffix
@@ -74,7 +75,7 @@ private fn cavlc_level(src, edit pos, limit, edit suffix:word, first:word) -> le
   done:
 
 # A 4-bit scan position per nonzero coefficient fits in a single word.
-private fn cavlc_positions(src, edit pos, limit maximum total:word) -> positions:word
+private fn cavlc_positions(src, edit pos, limit maximum total) -> positions
   zeros = 0
   if total != maximum
     group = total +% 5
@@ -110,8 +111,8 @@ private fn cavlc_positions(src, edit pos, limit maximum total:word) -> positions
 
 # At most sixteen calls hold one level apiece. No output becomes visible
 # before every level, total_zeros and run_before code has been checked.
-private fn cavlc_levels(src, edit pos, limit maximum total ones i:word, edit suffix:word, edit block:mutbytes) -> positions:word
-  let sign packed:word
+private fn cavlc_levels(src, edit pos, limit maximum total ones i, edit suffix, edit block:mutbytes) -> positions
+  let sign packed
   if i != total
     if i < ones
       width = 1
@@ -140,8 +141,8 @@ private fn cavlc_levels(src, edit pos, limit maximum total ones i:word, edit suf
   guard clear >= 68 else clear_block
   positions = packed
 
-fn h264_cavlc(src, start limit nc maximum:word, edit block:mutbytes) -> next:word
-  let group token positions:word
+fn h264_cavlc(src, start limit nc maximum, edit block:mutbytes) -> next
+  let group token positions
   h264_bit_window(src, start, limit)?
   n = block.len
   guard 68 <= n

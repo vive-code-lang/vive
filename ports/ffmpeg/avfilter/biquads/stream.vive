@@ -3,20 +3,22 @@ import sample_io.vive
 import sections.vive
 import finite.vive
 
-private fn section_read(src:bytes, at big single:word) -> out:word
+places: word
+
+private fn section_read(src:bytes, at big single) -> out
   if single == 0
     invoke read_u64_order(src, at, big, out) ?
     return
   invoke read_u32_order(src, at, big, out) ?
 
-private fn section_write(edit dst:mutbytes, at big single bits:word)
+private fn section_write(edit dst:mutbytes, at big single bits)
   if single == 0
     write_u64_order(dst, at, big, bits)?
     return
   invoke write_u32_order(dst, at, big, bits) ?
 
-private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabled mode big s:word)
-  let a0 a1 a2 b0 b1 b2 w0 w1 x sum dry:word
+private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabled mode big s)
+  let a0 a1 a2 b0 b1 b2 w0 w1 x sum dry
   guard 0 < mode
   guard mode <= 6
   select.eq(width, s, 0, 8, 4)
@@ -100,7 +102,7 @@ private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabl
   section_write(edit cache, tmp, big, s, w3)?
   return:
 
-signature section_signature(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabled mode big:word)
+signature section_signature(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabled mode big)
 fn biquad_section_f64: section_signature
   invoke section_row(.., 0) ?
 

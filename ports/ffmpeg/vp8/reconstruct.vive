@@ -1,7 +1,9 @@
 import predict.vive
 
+places: word
+
 # One dimension of the inverse Walsh-Hadamard or fixed-point inverse DCT.
-private fn vp8_butterfly(edit a b c d:word, walsh:word)
+private fn vp8_butterfly(edit a b c d, walsh)
   if walsh != 0
     p = a +% d
     q = b +% c
@@ -31,7 +33,7 @@ private fn vp8_butterfly(edit a b c d:word, walsh:word)
   c = q -% r
   d = p -% s
 
-private fn vp8_transform(block:mutbytes, walsh:word)
+private fn vp8_transform(block:mutbytes, walsh)
   pass = 0
   select.eq(round, walsh, 0, 4, 3)
   axis:
@@ -71,7 +73,7 @@ private fn vp8_transform(block:mutbytes, walsh:word)
 
 # The DSP callback consumes its coefficients as it adds the residual to the
 # predictor. A DC-only callback consumes just the first coefficient.
-fn vp8_residual_add(image:mutbytes, edit coeff:mutbytes, pos stride dc_only:word) -> written:word
+fn vp8_residual_add(image:mutbytes, edit coeff:mutbytes, pos stride dc_only) -> written
   if dc_only != 0
     delta = coeff.u16le[0]
     sext(delta, delta, 16)
@@ -101,8 +103,8 @@ fn vp8_residual_add(image:mutbytes, edit coeff:mutbytes, pos stride dc_only:word
   written = n
 
 # Skip untouched zero blocks in the standalone raster.
-fn vp8_add_block(edit image coeff:mutbytes, stride x y:word)
-  let n:word
+fn vp8_add_block(edit image coeff:mutbytes, stride x y)
+  let n
   at = 0
   scan:
   val = coeff.u64le[at]
@@ -114,7 +116,7 @@ fn vp8_add_block(edit image coeff:mutbytes, stride x y:word)
   n = vp8_residual_add(image, edit coeff, pos, stride, mode)?
   done:
 
-fn vp8_scatter_dc(blocks:mutbytes, edit dc:mutbytes, dc_only:word) -> written:word
+fn vp8_scatter_dc(blocks:mutbytes, edit dc:mutbytes, dc_only) -> written
   if dc_only != 0
     value = dc.u16le[0]
     sext(value, value, 16)
@@ -140,13 +142,13 @@ fn vp8_scatter_dc(blocks:mutbytes, edit dc:mutbytes, dc_only:word) -> written:wo
   written = n
 
 fn vp8_luma_dc(edit coeff:mutbytes)
-  let n:word
+  let n
   mode = 0
   invoke vp8_scatter_dc(coeff[0,512], coeff[768,32], mode, n) ?
 
 # Padded work planes are disjoint for Y/U/V, but each block can read all
 # reconstructed neighbors in its plane. Pixel publication crops these planes.
-fn vp8_intra_reconstruct(edit yplane uplane vplane coeff edge:mutbytes, mb:bytes, mx my cols:word) -> done:word
+fn vp8_intra_reconstruct(edit yplane uplane vplane coeff edge:mutbytes, mb:bytes, mx my cols) -> done
   stride = cols <<% 4
   x = mx <<% 4
   y = my <<% 4

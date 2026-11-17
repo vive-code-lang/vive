@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ./header.vive
 
+places: word
+
 # Skip excluded units and return the end and start of the next retained unit.
 # Equal positions mean the entire remaining input can be skipped.
-fn av1_obu_filter_next(input:bytes) -> total start:word
-  let width kind:word
+fn av1_obu_filter_next(input:bytes) -> total start
+  let width kind
   n = input.len
   pos = 0
   scan:
@@ -25,8 +27,8 @@ fn av1_obu_filter_next(input:bytes) -> total start:word
   total = n
 
 # MOV borrows when all retained units occupy one contiguous region.
-fn av1_obu_filter_plan(input:bytes) -> size offset fragmented:word
-  let end lead:word
+fn av1_obu_filter_plan(input:bytes) -> size offset fragmented
+  let end lead
   n = input.len
   static for field in [pos, length, first_at, gap_seen]
     field = 0

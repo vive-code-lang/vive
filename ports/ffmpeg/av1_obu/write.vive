@@ -1,15 +1,17 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ./select.vive
 
+places: word
+
 # Return the next sequence or metadata OBU, preserving their order.
-fn av1_config_next(input:bytes, seen:word) -> end begin payload_at payload_bytes sequence:word
-  let kind:word
+fn av1_config_next(input:bytes, seen) -> end begin payload_at payload_bytes sequence
+  let kind
   select.eq(forbidden, seen, 0, 0, 0x2)
   end, begin, payload_at, payload_bytes, kind = av1_select_config_obu(input, 0x22, forbidden)?
   sequence = kind == 1
 
 # Pack fields supplied by the checked sequence reader into an AV1CodecConfigurationRecord.
-fn av1_config_header(profile level tier depth mono chroma_x chroma_y position:word) -> header:word
+fn av1_config_header(profile level tier depth mono chroma_x chroma_y position) -> header
   syntax = profile <<% 5
   syntax |= level
   syntax <<%= 16

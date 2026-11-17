@@ -1,8 +1,10 @@
 import control.vive
 
+places: word
+
 places src:bytes
 
-fn vp8_alpha_info(src, w h:word) -> compression filter:word
+fn vp8_alpha_info(src, w h) -> compression filter
   header = src[0]
   v = header >> 4
   guard v <= 1
@@ -18,7 +20,7 @@ fn vp8_alpha_info(src, w h:word) -> compression filter:word
 
 # ALPH lossless data omits the VP8L header. Wrap the original entropy bytes
 # for the project's existing VP8L decoder, preserving its checked transforms.
-fn vp8_alpha_image(src, dst:mutbytes, w h:word) -> written:word
+fn vp8_alpha_image(src, dst:mutbytes, w h) -> written
   n = src.len
   guard 1 < n
   n -%= 1
@@ -52,7 +54,7 @@ fn vp8_alpha_image(src, dst:mutbytes, w h:word) -> written:word
     dst[at] = 0
   written = total
 
-fn vp8_alpha_restore(src, dst:mutbytes, w h method filter:word) -> written:word
+fn vp8_alpha_restore(src, dst:mutbytes, w h method filter) -> written
   n = w *% h
   guard method <= 1
   guard filter <= 3

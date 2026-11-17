@@ -2,42 +2,31 @@
 # H.264 six-tap interpolation, adapted from FFmpeg's h264qpel_template.c.
 # Copyright (c) 2003-2010 Michael Niedermayer.
 
+places: word
+
 # Four consecutive bytes occupy the low halves of four independent 16-bit lanes.
-private proc widen_u8 in v:word out?:word ok = out err =
-surface {
-  pairs := (v | ((v & 0xffffffffffff) << 16)) & 0x0000ffff0000ffff;
-  return (pairs | (pairs << 8)) & 0x00ff00ff00ff00ff;
-}
-end
+private fn widen_u8(v) -> out
+  pairs = (v | ((v & 0xffffffffffff) << 16)) & 0x0000ffff0000ffff
+  return (pairs | (pairs << 8)) & 0x00ff00ff00ff00ff
 
-private proc pack_u8 in v:word out?:word ok = out err =
-surface {
-  pairs := (v | (v >> 8)) & 0x0000ffff0000ffff;
-  return (pairs | (pairs >> 16)) & 0xffffffff;
-}
-end
+private fn pack_u8(v) -> out
+  pairs = (v | (v >> 8)) & 0x0000ffff0000ffff
+  return (pairs | (pairs >> 16)) & 0xffffffff
 
-private proc biased_u8_six in outer:word inner:word a:word b:word raw?:word ok = raw err =
-surface {
-  return (a +% b) *% 20 +% 0x1000100010001000 -% inner *% 5 +% outer;
-}
-end
+private fn biased_u8_six(outer inner a b) -> raw
+  return (a +% b) *% 20 +% 0x1000100010001000 -% inner *% 5 +% outer
 
-private proc mean_u8 in a:word b:word out?:word ok = out err =
-surface {
-  return ((a +% b +% 0x0001000100010001) >> 1) & 0x00ff00ff00ff00ff;
-}
-end
+private fn mean_u8(a b) -> out
+  return ((a +% b +% 0x0001000100010001) >> 1) & 0x00ff00ff00ff00ff
 
 places src:bytes
 places dst:mutbytes
-places a at b out raw side stride:word
 
 # Nine adjacent source bytes supply all six taps for four outputs. Offset each
 # signed horizontal sum by 4096 so subtracting the two negative taps stays
 # inside its own lane, including at the extremes of an 8-bit reference.
 private fn horizontal_u8(src, at) -> raw a b
-  let left right:word
+  let left right
   i = at -% 2
   v = src.u64le[i]
   i +%= 8
@@ -76,7 +65,7 @@ private fn read_u8x4(src, at) -> out
   invoke widen_u8(..) ?
 
 private fn vertical_u8(src, at stride) -> raw a b
-  let outer inner far near ca cb:word
+  let outer inner far near ca cb
   i = at -% stride -% stride
   outer = read_u8x4(src, i)?
   i +%= stride
@@ -93,8 +82,8 @@ private fn vertical_u8(src, at stride) -> raw a b
   a = ca
   b = cb
 
-fn qpel_u8_axis(src, dst, val at, stride side phase step:word)
-  let raw b half value:word
+fn qpel_u8_axis(src, dst, val at, stride side phase step)
+  let raw b half value
   y = 0
   di = 0
   row:
@@ -126,8 +115,8 @@ fn qpel_u8_axis(src, dst, val at, stride side phase step:word)
 
 # Both quarter coordinates are odd. The vertical filter can move one column
 # right, and the horizontal filter one row down, before their rounded mean.
-fn qpel_u8_corners(src, dst, at stride side x y:word)
-  let a b t u hp vp value:word
+fn qpel_u8_corners(src, dst, at stride side x y)
+  let a b t u hp vp value
   hy = at +% stride
   select.eq(hy, y, 3, hy, at)
   vx = at +% 1
@@ -160,16 +149,13 @@ fn qpel_u8_corners(src, dst, at stride side x y:word)
 
 # Recreate the caller's original signed 32-bit intermediate workspace. Bias
 # each of two separate lanes into unsigned order before restoring its sign.
-private proc signed_u32_pair in val raw:word out?:word ok = out err =
-surface {
-  x := raw & 0xffffffff;
-  pair := ((x << 16) | x) & 0x0000ffff0000ffff;
-  return (pair + 0x7ffff0007ffff000) ^ 0x8000000080000000;
-}
-end
+private fn signed_u32_pair(val raw) -> out
+  x = raw & 0xffffffff
+  pair = ((x << 16) | x) & 0x0000ffff0000ffff
+  return (pair + 0x7ffff0007ffff000) ^ 0x8000000080000000
 
 fn qpel_u8_sums(src, sums:mutbytes, val at, stride side)
-  let raw a b pair:word
+  let raw a b pair
   rows = side +% 5
   cap = rows *% side *% 4
   size = sums.len
@@ -200,19 +186,16 @@ fn qpel_u8_sums(src, sums:mutbytes, val at, stride side)
 
 # The first pass leaves signed 32-bit sums. Recover two biased 16-bit values
 # in separate 32-bit lanes before multiplying by the vertical coefficients.
-private proc read_signed_pair in src:bytes pos:word pair?:word ok = pair err =
-surface {
-  return ((Word(src.u64le[pos]) & 0x0000ffff0000ffff) +% 0x0000100000001000) & 0x0000ffff0000ffff;
-}
-end
+private fn read_signed_pair(src, pos) -> pair
+  return ((Word(src.u64le[pos]) & 0x0000ffff0000ffff) +% 0x0000100000001000) & 0x0000ffff0000ffff
 
 private fn join_pairs(a b) -> out
   return ((a | (a >> 16)) & 0xffffffff) | (((b | (b >> 16)) & 0xffffffff) << 32)
 
 # The second six-tap sum carries 32 * 4096 from the first pass. Another
 # 262144 per lane keeps the negative taps from borrowing across 32-bit lanes.
-private fn diagonal_pair(sums:bytes, mid row shift rounding limit wrap:word) -> diag a b:word
-  let outer inner lo hi next last:word
+private fn diagonal_pair(sums:bytes, mid row shift rounding limit wrap) -> diag a b
+  let outer inner lo hi next last
   i = mid -% row -% row
   invoke read_signed_pair(sums, i, outer) ?
   i +%= row
@@ -239,8 +222,8 @@ private fn diagonal_pair(sums:bytes, mid row shift rounding limit wrap:word) -> 
   a = lo
   b = hi
 
-fn qpel_u8_centers(src, dst, sums:bytes, at stride side x y shift:word)
-  let da db ha hb joined raw half value:word
+fn qpel_u8_centers(src, dst, sums:bytes, at stride side x y shift)
+  let da db ha hb joined raw half value
   tmp = shift -% 1
   rounding = 1 <<% tmp
   rounding *%= 0x0000000100000001

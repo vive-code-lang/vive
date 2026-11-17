@@ -2,8 +2,10 @@ import image.vive
 import gray_resize.vive
 import rgb_resize.vive
 
+places: word
+
 # The last byte of the last row must fit before any output is changed.
-private fn resize_extent(length stride active h:word) -> stop:word
+private fn resize_extent(length stride active h) -> stop
   guard active <= stride
   guard active <= length
   space = length -% active
@@ -12,7 +14,7 @@ private fn resize_extent(length stride active h:word) -> stop:word
   guard rows <= space
   stop = rows *% stride +% active
 
-private fn resize_index(i step n:word) -> pos:word
+private fn resize_index(i step n) -> pos
   pos = (i *% step +% (step >> 1)) >> 16
   if pos < n return pos
   return n -% 1
@@ -20,7 +22,7 @@ private fn resize_index(i step n:word) -> pos:word
 places src:bytes
 places dst:mutbytes
 
-private fn resize_copy(src, dst, width:word)
+private fn resize_copy(src, dst, width)
   i = 0
   next:
   guard i < width else done
@@ -31,7 +33,7 @@ private fn resize_copy(src, dst, width:word)
   done:
 
 # RGBA's output alpha follows the full-range packed-RGB path during scaling.
-private fn resize_pixel(src, dst, fmt read write:word)
+private fn resize_pixel(src, dst, fmt read write)
   guard fmt == 2 else big
   raw = src[read]
   dst[write] = raw
@@ -60,7 +62,7 @@ private fn resize_pixel(src, dst, fmt read write:word)
 
 # FFmpeg fills the spare bits of a mono row by dithering neutral luma at the
 # destination coordinates. The active bits still come from the selected sample.
-private fn resize_mono_row(src, dst, fmt sw dw xs y:word)
+private fn resize_mono_row(src, dst, fmt sw dw xs y)
   p = y & 1
   select.eq(pad, p, 0, 0xaa, 0x55)
   p = y & 7
@@ -102,8 +104,8 @@ private fn resize_mono_row(src, dst, fmt sw dw xs y:word)
   packed +%= pad
   dst[i] = packed
 
-private fn resize_point_row(src, edit dst, fmt sw dw xs bpp:word)
-  let p:word
+private fn resize_point_row(src, edit dst, fmt sw dw xs bpp)
+  let p
   x = 0
   next:
   guard x < dw else done
@@ -116,8 +118,8 @@ private fn resize_point_row(src, edit dst, fmt sw dw xs bpp:word)
   goto next
   done:
 
-fn sws_resize(edit src, edit dst, fmt filter sw sh dw dh ss ds:word) -> written:word
-  let srow drow read end bpp xs ys pos:word
+fn sws_resize(edit src, edit dst, fmt filter sw sh dw dh ss ds) -> written
+  let srow drow read end bpp xs ys pos
   guard filter <= 2
   static for field in [sw, sh, dw, dh]
     guard field <= 8192

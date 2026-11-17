@@ -1,14 +1,15 @@
 import lines.vive
 
+places: word
+
 places src:bytes
 places bank dst older q row top:mutbytes
-places key w:word
 
 # Version 0 gray/Rice/context-model 0 has one fixed key header and one delta
 # header. The 18 key bytes encode the profile and five quantization tables.
 # Their bytes are independently re-derived with FFmpeg's unmodified range
 # encoder in the oracle. Geometry always comes from the container.
-private fn ffv1_gray_header(dst, key) -> bits:word
+private fn ffv1_gray_header(dst, key) -> bits
   n = dst.len
   if key != 0
     guard key == 1
@@ -20,7 +21,7 @@ private fn ffv1_gray_header(dst, key) -> bits:word
   dst[0] = 0
   bits = 8
 
-fn ffv1_gray_kind(src) -> key bits:word
+fn ffv1_gray_kind(src) -> key bits
   v = src[0]
   if v != 0
     v = src.u64be[0]
@@ -34,7 +35,7 @@ fn ffv1_gray_kind(src) -> key bits:word
   bits = 8
 
 private fn ffv1_gray_init(q bank row top older, w key)
-  let cell:word
+  let cell
   n = q.len
   guard 2560 <= n
   n = bank.len
@@ -108,8 +109,8 @@ private fn ffv1_gray_top(row:bytes, top, w)
     top.u16le[off] = v
     off +%= 2
 
-fn ffv1_gray_encode(src, edit dst row top older q bank, w h key:word) -> used:word
-  let end next symbols:word
+fn ffv1_gray_encode(src, edit dst row top older q bank, w h key) -> used
+  let end next symbols
   guard 0 < w
   guard 0 < h
   static for field in [w, h]
@@ -146,8 +147,8 @@ fn ffv1_gray_encode(src, edit dst row top older q bank, w h key:word) -> used:wo
   select.eq(n, n, 0, 0, 1)
   used +%= n
 
-fn ffv1_gray_decode(src, dst, edit row top older q bank, w h has_previous:word) -> key
-  let kind end next symbols:word
+fn ffv1_gray_decode(src, dst, edit row top older q bank, w h has_previous) -> key
+  let kind end next symbols
   guard 0 < w
   guard 0 < h
   static for field in [w, h]

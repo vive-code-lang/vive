@@ -1,10 +1,12 @@
 import ../webp/riff.vive
 import container.vive
 
+places: word
+
 # A still WebP has one lossy VP8 chunk. In the extended form it can carry
 # a separate ALPH chunk before the VP8 picture, with an equal canvas size.
-fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count:word
-  let kind size data next key ver show iw ih body first:word
+fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count
+  let kind size data next key ver show iw ih body first
   cap = src.len
   tag = src.u32be[0]
   guard tag == 0x52494646
@@ -86,7 +88,7 @@ fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count:word
 
 # Copy a padded plane into its crop only after computing its full source and
 # destination requirements. The public host commits all three planes together.
-fn vp8_crop(src:bytes, dst:mutbytes, stride w h:word) -> written:word
+fn vp8_crop(src:bytes, dst:mutbytes, stride w h) -> written
   guard 0 < w
   guard 0 < h
   guard w <= stride

@@ -1,11 +1,12 @@
 import weights.vive
 
+places: word
+
 places src:bytes
 places dst:mutbytes
-places fmt u v:word
 
 # Normalize one packed pixel to four unsigned 16-bit lanes in a word.
-private fn rgb_source(src, fmt pos:word) -> pixel:word
+private fn rgb_source(src, fmt pos) -> pixel
   if fmt == 5
     v = src.u32be[pos]
     b = src.u16be[pos +% 4]
@@ -29,7 +30,7 @@ private fn rgb_source(src, fmt pos:word) -> pixel:word
   b <<%= 16
   pixel = (r +% g +% b) +% a
 
-private fn rgb_chroma(r g b bias shift:word) -> u v
+private fn rgb_chroma(r g b bias shift) -> u v
   u = b *% 14392
   tmp = r *% 4865
   u -%= tmp
@@ -43,7 +44,7 @@ private fn rgb_chroma(r g b bias shift:word) -> u v
   v = v -% tmp +% bias
   sar(v, v, shift, 64)
 
-private fn rgb_luma(p fmt:word) -> yy a:word
+private fn rgb_luma(p fmt) -> yy a
   r = p >> 48
   g = p >> 32 & 65535
   b = p >> 16 & 65535
@@ -62,7 +63,7 @@ private fn rgb_luma(p fmt:word) -> yy a:word
   yy >>%= shift
 
 # Chroma uses adjacent source pixels when the input grid is subsampled.
-private fn rgb_uv(p next fmt half:word) -> u v
+private fn rgb_uv(p next fmt half) -> u v
   r = p >> 48
   g = p >> 32 & 65535
   b = p >> 16 & 65535
@@ -89,8 +90,8 @@ private fn rgb_uv(p next fmt half:word) -> u v
   uv:
   u, v = rgb_chroma(r, g, b, bias, shift)?
 
-private fn rgb_input(src, edit image:owner, fmt sw sh stride half bpp:word)
-  let a yy:word
+private fn rgb_input(src, edit image:owner, fmt sw sh stride half bpp)
+  let a yy
   y = 0
   row:
   guard y < sh else done
@@ -130,8 +131,8 @@ private fn rgb_input(src, edit image:owner, fmt sw sh stride half bpp:word)
   goto row
   done:
 
-private fn rgb_horizontal(edit image mid plan:owner, dw sw sh pitch taps step lane fmt:word)
-  let first weight:word
+private fn rgb_horizontal(edit image mid plan:owner, dw sw sh pitch taps step lane fmt)
+  let first weight
   select.eq(shift, fmt, 5, 11, 13)
   select.eq(limit, fmt, 5, 524287, 32767)
   bit = 3 -% lane
@@ -176,12 +177,12 @@ private fn rgb_horizontal(edit image mid plan:owner, dw sw sh pitch taps step la
   goto row
   done:
 
-private fn rgb_clip(edit v, shift limit:word)
+private fn rgb_clip(edit v, shift limit)
   sar(v, v, shift, 64)
   select.lt(v, v, 0x8000000000000000, v, 0)
   select.le(v, v, limit, v, limit)
 
-private fn rgb_store(dst, fmt, edit pos yy u v a:word, bias:word)
+private fn rgb_store(dst, fmt, edit pos yy u v a, bias)
   if fmt == 5
     sar(yy, yy, 14, 64)
     u -%= 1073741824
@@ -233,8 +234,8 @@ private fn rgb_store(dst, fmt, edit pos yy u v a:word, bias:word)
 
 # Nearest selects luma and chroma on independent 16.16 grids. Convert only
 # the output's selected pixels. A half-width chroma cell reads its two neighbors.
-private fn rgb_point(src, edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp:word)
-  let p:word
+private fn rgb_point(src, edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp)
+  let p
   lastx = sw -% 1
   lastc = cw -% 1
   lasty = sh -% 1
@@ -286,8 +287,8 @@ private fn rgb_point(src, edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp:w
   goto row
   done:
 
-private fn rgb_vertical(edit dst, edit mid plan:owner, fmt dw dh stride pitch taps bpp:word)
-  let first val w:word
+private fn rgb_vertical(edit dst, edit mid plan:owner, fmt dw dh stride pitch taps bpp)
+  let first val w
   y = 0
   row:
   guard y < dh else done
@@ -344,8 +345,8 @@ private fn rgb_vertical(edit dst, edit mid plan:owner, fmt dw dh stride pitch ta
   goto row
   done:
 
-fn sws_rgb_resize(edit src, edit dst, fmt mode sw sh dw dh ss ds xs ys:word)
-  let xplan chroma yplan image mid:owner, px nx pc nc py ny cx:word
+fn sws_rgb_resize(edit src, edit dst, fmt mode sw sh dw dh ss ds xs ys)
+  let xplan chroma yplan image mid:owner, px nx pc nc py ny cx
   half = 0
   step = 1
   cw = sw

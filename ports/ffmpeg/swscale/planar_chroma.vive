@@ -1,25 +1,29 @@
 import weights.vive
 import planar_color.vive
 
+places: word
+
 # A 256th-of-sample source position includes a half sample from the ideal edge.
 # FFmpeg defaults an unspecified location to centered in both dimensions.
-proc sws_chroma_position in location:word sub:word horizontal:word position?:word ok = position err =
-surface {
-  if sub == 0 { return 128; }
-  if horizontal != 0 {
-    if location == 1 || location == 3 || location == 5 { return 64; }
-  } else {
-    if location == 3 || location == 4 { return 64; }
-    if location >= 5 { return 192; }
-  }
-  return 128;
-}
-end
+fn sws_chroma_position(location sub horizontal) -> position
+  guard sub == 0 else axes
+  centered:
+  return 128
+  axes:
+  guard horizontal != 0 else vertical
+  guard location == 1 || location == 3 || location == 5 else centered
+  near:
+  return 64
+  vertical:
+  guard location != 3 else near
+  guard location != 4 else near
+  guard 5 <= location else centered
+  return 192
 
 # Keep U and V together in one word, with the signed 15-bit intermediate
 # used by stock's horizontal pass. Zero border taps need no source access.
-private fn chroma_horizontal(u v:bytes, edit mid plan:owner, ch dw u0 v0 us vs pitch taps:word)
-  let x:word, y:word, ru:word, rv:word, base:word, first:word, j:word, c:word, cell:word, pos:word, a:word, b:word, su:word, sv:word, idx:word
+private fn chroma_horizontal(u v:bytes, edit mid plan:owner, ch dw u0 v0 us vs pitch taps)
+  let x y ru rv base first j c cell pos a b su sv idx
   idx = 0
   y = 0
   row:
@@ -75,8 +79,8 @@ private fn chroma_horizontal(u v:bytes, edit mid plan:owner, ch dw u0 v0 us vs p
   goto row
   done:
 
-private fn chroma_vertical(yplane:bytes, edit dst:mutbytes, edit mid plan:owner, edit layout kind:word, width height cw y0 d0 ys ds pitch:word, edit taps:word, bpp:word, edit cy rv bu gu gv off:word)
-  let x:word, y:word, yr:word, dr:word, base:word, first:word, cell:word, j:word, c:word, pos:word, col:word, both:word, a:word, b:word, su:word, sv:word, luma:word, rgb:word, bias:word
+private fn chroma_vertical(yplane:bytes, edit dst:mutbytes, edit mid plan:owner, edit layout kind, width height cw y0 d0 ys ds pitch, edit taps, bpp, edit cy rv bu gu gv off)
+  let x y yr dr base first cell j c pos col both a b su sv luma rgb bias
   y = 0
   row:
   guard y < height else done
@@ -158,8 +162,8 @@ private fn chroma_vertical(yplane:bytes, edit dst:mutbytes, edit mid plan:owner,
 
 # The inverse matrix and chroma siting are independent. Each axis carries
 # its physical source phase, including a shifted axis with equal dimensions.
-fn sws_chroma_rgb(edit y u v:bytes, edit dst:mutbytes, edit layout matrix range location sub w h cw ch y0 u0 v0 d0 ys us vs ds bpp:word)
-  let dw:word, kind:word, hs:word, vsamp:word, direction:word, xp:word, yp:word, xs:word, vstep:word, phase:word, mode:word, unit:word, n:word, px:word, nx:word, py:word, ny:word, cy:word, rv:word, bu:word, gu:word, gv:word, off:word, xplan:owner, yplan:owner, mid:owner
+fn sws_chroma_rgb(edit y u v:bytes, edit dst:mutbytes, edit layout matrix range location sub w h cw ch y0 u0 v0 d0 ys us vs ds bpp)
+  let dw, kind, hs, vsamp, direction, xp, yp, xs, vstep, phase, mode, unit, n, px, nx, py, ny, cy, rv, bu, gu, gv, off, xplan:owner, yplan:owner, mid:owner
   n = w & 1
   select.eq(dw, n, 0, cw, w)
   select.eq(kind, n, 0, 0, 2)

@@ -17,9 +17,11 @@ private table vp8_category_base u8
   5 7 11 19 35 67
 end
 
+places: word
+
 # Nodes 3..10 choose values 2, 3, 4, or one of six extended categories.
-private fn vp8_magnitude(src cfg:bytes, edit state:word, node:word) -> value:word
-  let bit cat:word
+private fn vp8_magnitude(src cfg:bytes, edit state, node) -> value
+  let bit cat
   at = node +% 3
   p = cfg[at]
   bit = vp8_bit(src, edit state, p)?
@@ -70,8 +72,8 @@ private fn vp8_magnitude(src cfg:bytes, edit state:word, node:word) -> value:wor
   invoke vp8_category_base(cat) ?
   value = cat +% acc
 
-private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state:word, type context first quant:word) -> nz:word
-  let bit:word
+private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type context first quant) -> nz
+  let bit
   n = first
   ctx = context
   typebase = type *% 264 +% 128
@@ -135,8 +137,8 @@ private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state:word, type 
 
 # Nine top/left context slots: four Y, two U, two V, and a second-order DC
 # slot. An I4 macroblock deliberately preserves its unused Y2 context.
-fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start mx cols:word) -> next inner:word
-  let q nz:word
+fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start mx cols) -> next inner
+  let q nz
   at = 0
   clear:
   coeff.u64le[at] = 0
