@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# From FFmpeg libavutil/opt.c, Copyright (c) 2005 Michael Niedermayer.
+# Initialize fields from an AVClass option table in its declared order.
+import projection.vive
+
+places: word
+arithmetic wrapping
+
+extern c next_option object previous -> option kind flags offset = ff_vive_defaults_next
+extern c set_array object option text field = ff_vive_defaults_set_array
+extern c set_number object option field bits denominator factor = ff_vive_defaults_number
+extern c unknown object option = ff_vive_defaults_unknown
+
+static for name in [string, binary, dictionary, image, rate, color, layout]
+  extern c set_{name} object option text field = ff_vive_defaults_{name}
+
+fn ff_opt_default_selected option_flags mask flags -> yes
+  return (option_flags & mask) == flags && !(option_flags & 128)
+
+private fn array_default object option field
+  text, sep = ff_default_array(option)?
+  # AVOptionArrayDef reserves letters, digits and backslash for its grammar.
+  guard sep != 92 && !(sep >= 48 && sep <= 57) && !(sep >= 65 && sep <= 90) && !(sep >= 97 && sep <= 122)
+  if text
+    set_array object option text field ?
+  return
+
+fn ff_av_opt_defaults object mask flags
+  previous = 0
+  loop:
+  option, kind, attrs, offset = next_option(object, previous)?
+  if !option return
+  previous = option
+  selected = ff_opt_default_selected(attrs, mask, flags)?
+  if !selected
+    goto loop
+  field = object + offset
+  if kind & 65536
+    array_default object option field ?
+    goto loop
+  match kind
+    11 =>
+      goto loop
+    1 | 2 | 3 | 10 | 13 | 14 | 16 | 18 | 20 =>
+      value = ff_default_bits(option)?
+      set_number object option field 0x3ff0000000000000 1 value ?
+    4 | 5 =>
+      value = ff_default_bits(option)?
+      set_number object option field value 1 1 ?
+    7 =>
+      value = ff_default_bits(option)?
+      num, den = ff_default_rational(value)?
+      set_number object option field 0x3ff0000000000000 den num ?
+    6 | 8 | 9 | 12 | 15 | 17 | 19 =>
+      text = ff_default_text(option)?
+      match kind
+        6 =>
+          set_string object option text field ?
+        8 =>
+          set_binary object option text field ?
+        9 =>
+          set_dictionary object option text field ?
+        12 =>
+          set_image object option text field ?
+        15 =>
+          set_rate object option text field ?
+        17 =>
+          set_color object option text field ?
+        _ =>
+          set_layout object option text field ?
+    _ =>
+      unknown object option ?
+  goto loop
