@@ -1138,8 +1138,7 @@ namespace btree_range
 
 fn all<K,V> edit tree -> range
   let front back:TreeSide
-  reverse = 0
-  tree_side_end .. front first ?
+  tree_side_end .. 0 front first ?
   reverse = 1
   tree_side_end .. back last else held
   pack range ..
@@ -1168,14 +1167,12 @@ fn try_clone<K,V> tree edit range -> copy:BTreeRange<K,V>@tree
 
 fn from<K,V> edit tree edit lower, strict -> range
   let front
-  reverse = 0
-  tree_side_bound tree lower .. front first ?
+  tree_side_bound tree lower .. 0 front first ?
   tree_range_end .. ?
 
 fn to<K,V> edit tree edit upper, strict -> range
   let front
-  reverse = 0
-  tree_side_end .. front first ?
+  tree_side_end .. 0 front first ?
   tree_range_upper .. ?
 
 namespace btree

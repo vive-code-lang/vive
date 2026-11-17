@@ -357,8 +357,7 @@ fn split_off<T> edit list, at -> suffix:LinkedList<T>
   init suffix count else refused
   on fail goto restore_prefix
   if at < tail
-    reverse = 0
-    transfer list suffix .. ?
+    transfer list suffix .. 0 ?
     invoke list_swap list suffix ?
     return
   reverse = 1
