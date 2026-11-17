@@ -1,0 +1,306 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Preserve the portable, NEON and SSE reduction orders of the registered SBR DSP.
+import ../../dsp_words.vive
+places: word
+arithmetic wrapping
+
+# FFmpeg uses the caller's floating-point environment. Keep each rounded
+# instruction explicit, including multiply-add where the DSP fuses it.
+private ambient sample_add f32.add
+private ambient sample_sub f32.sub
+private ambient sample_mul f32.mul
+private ambient sample_fma f32.fma
+
+private fn sample src:bytes i big -> value:f32
+  bits = aac_dsp_load32(src,i*4,big)?
+  fp.from_bits value bits ?
+
+private ambient native_mac f32.native_expr x0 + x1*x2
+private ambient native_dot f32.native_expr x0*x1 + x2*x3
+private ambient native_cross f32.native_expr x0*x1 - x2*x3
+private ambient native_tail f32.native_expr x0 + x1*x2 + x3*x4
+private ambient native_tail_cross f32.native_expr x0 + x1*x2 - x3*x4
+
+private fn accumulate acc a b:f32, mode -> out:f32
+  if mode == 1
+    out = sample_fma(a, b, acc)?
+  else
+    let product:f32
+    product = sample_mul(a, b)?
+    out = sample_add(acc, product)?
+
+private fn lane_energy src:bytes start end stride big mode -> result:f32
+  let v acc:f32
+  i = start
+  fp.from_bits acc 0 ?
+  while i < end
+    v = sample(src,i,big)?
+    acc = accumulate(acc,v,v,mode)?
+    i += stride
+  return acc
+
+fn aac_sbrdsp_sum_float src:bytes mode big -> bits
+  let a b c d p q x:f32
+  words = src.len >> 2
+  if mode == 0
+    let re im:f32
+    fp.from_bits re 0 ?
+    fp.from_bits im 0 ?
+    i = 0
+    while i < words
+      a = sample(src,i,big)?
+      b = sample(src,i+1,big)?
+      re = native_mac(re,a,a)?
+      im = native_mac(im,b,b)?
+      i += 2
+    let result:f32
+    result = sample_add(re, im)?
+    return result.bits
+  if mode == 1
+    fp.from_bits a 0 ?
+    fp.from_bits b 0 ?
+    fp.from_bits c 0 ?
+    fp.from_bits d 0 ?
+    i = 0
+    while i < words
+      let v0 v1 v2 v3:f32
+      v0 = sample(src,i,big)?
+      v1 = sample(src,i+1,big)?
+      v2 = sample(src,i+2,big)?
+      v3 = sample(src,i+3,big)?
+      a = sample_fma(v0, v0, a)?
+      b = sample_fma(v1, v1, b)?
+      c = sample_fma(v2, v2, c)?
+      d = sample_fma(v3, v3, d)?
+      i += 4
+    let low high total:f32
+    low = sample_add(a, b)?
+    high = sample_add(c, d)?
+    total = sample_add(low, high)?
+    return total.bits
+  full = words & (0-16)
+  let lane0 lane1 lane2 lane3:f32
+  fp.from_bits lane0 0 ?
+  fp.from_bits lane1 0 ?
+  fp.from_bits lane2 0 ?
+  fp.from_bits lane3 0 ?
+  for lane in 0..4
+    p = lane_energy(src,lane,full,8,big,mode)?
+    q = lane_energy(src,lane+4,full,8,big,mode)?
+    i = full+lane
+    while i < words
+      x = sample(src,i,big)?
+      p = accumulate(p,x,x,mode)?
+      i += 4
+    let sum:f32
+    sum = sample_add(p, q)?
+    if lane == 0
+      lane0 = sum
+    else if lane == 1
+      lane1 = sum
+    else if lane == 2
+      lane2 = sum
+    else
+      lane3 = sum
+  let even odd combined:f32
+  even = sample_add(lane0, lane2)?
+  odd = sample_add(lane1, lane3)?
+  combined = sample_add(odd, even)?
+  return combined.bits
+
+private fn store dst:mutbytes i big, value:f32
+  bits = value.bits
+  aac_dsp_store32(dst,i*4,big,bits)?
+
+private fn portable_cov src:bytes dst:mutbytes lag big
+  let a b c d real_product imag_product r v:f32
+  let re im:f32
+  fp.from_bits re 0 ?
+  fp.from_bits im 0 ?
+  i = 1
+  if lag == 2
+    i = 0
+  while i < 38
+    a = sample(src,i*2,big)?
+    b = sample(src,i*2+1,big)?
+    c = sample(src,(i+lag)*2,big)?
+    d = sample(src,(i+lag)*2+1,big)?
+    real_product = native_dot(a,c,b,d)?
+    re = sample_add(re, real_product)?
+    if lag != 0
+      imag_product = native_cross(a,d,b,c)?
+      im = sample_add(im, imag_product)?
+    i += 1
+  if lag == 2
+    store(dst,2,big,re)?
+    store(dst,3,big,im)?
+    return
+  tail = 0
+  while tail < 2
+    i = tail*38
+    index = (2-lag)*4+2-tail*6
+    a = sample(src,i*2,big)?
+    b = sample(src,i*2+1,big)?
+    c = sample(src,(i+lag)*2,big)?
+    d = sample(src,(i+lag)*2+1,big)?
+    r = native_tail(re,a,c,b,d)?
+    store(dst,index,big,r)?
+    if lag != 0
+      v = native_tail_cross(im,a,d,b,c)?
+      store(dst,index+1,big,v)?
+    tail += 1
+
+# Adjacent complex components share one sample load per lag.
+private fn split_cov src:bytes dst:mutbytes lag big
+  let rr ii ri ir a b c d head_rr head_ii head_ri head_ir:f32
+  a = sample(src,0,big)?
+  b = sample(src,1,big)?
+  c = sample(src,lag*2,big)?
+  d = sample(src,lag*2+1,big)?
+  head_rr = sample_mul(a, c)?
+  head_ii = sample_mul(b, d)?
+  head_ri = sample_mul(a, d)?
+  head_ir = sample_mul(b, c)?
+  fp.from_bits rr 0 ?
+  fp.from_bits ii 0 ?
+  fp.from_bits ri 0 ?
+  fp.from_bits ir 0 ?
+  i = 1
+  if lag == 2
+    rr = head_rr
+    ii = head_ii
+    ri = head_ri
+    ir = head_ir
+  while i < 38
+    a = sample(src,i*2,big)?
+    b = sample(src,i*2+1,big)?
+    c = sample(src,(i+lag)*2,big)?
+    d = sample(src,(i+lag)*2+1,big)?
+    rr = accumulate(rr,a,c,2)?
+    ii = accumulate(ii,b,d,2)?
+    if lag != 0
+      ri = accumulate(ri,a,d,2)?
+      ir = accumulate(ir,b,c,2)?
+    i += 1
+  let re im:f32
+  if lag == 2
+    re = sample_add(rr, ii)?
+    im = sample_sub(ri, ir)?
+    store(dst,2,big,re)?
+    store(dst,3,big,im)?
+    return
+  a = sample(src,76,big)?
+  b = sample(src,77,big)?
+  c = sample(src,76+lag*2,big)?
+  d = sample(src,77+lag*2,big)?
+  let tail_rr tail_ii tail_ri tail_ir:f32
+  tail_rr = sample_mul(a, c)?
+  tail_ii = sample_mul(b, d)?
+  tail_ri = sample_mul(a, d)?
+  tail_ir = sample_mul(b, c)?
+  tail_rr = sample_add(rr, tail_rr)?
+  tail_ii = sample_add(ii, tail_ii)?
+  tail_ri = sample_add(ri, tail_ri)?
+  tail_ir = sample_add(ir, tail_ir)?
+  rr = sample_add(rr, head_rr)?
+  ii = sample_add(ii, head_ii)?
+  ri = sample_add(ri, head_ri)?
+  ir = sample_add(ir, head_ir)?
+  index = (2-lag)*4+2
+  re = sample_add(rr, ii)?
+  store(dst,index,big,re)?
+  re = sample_add(tail_rr, tail_ii)?
+  store(dst,index-6,big,re)?
+  if lag != 0
+    im = sample_sub(ri, ir)?
+    store(dst,index+1,big,im)?
+    im = sample_sub(tail_ri, tail_ir)?
+    store(dst,index-5,big,im)?
+
+# The fused profile updates all three lags from one sliding triple of bands.
+private fn fused_cov src:bytes dst:mutbytes big
+  let a b c d e f energy_r energy_i r1 i1 cross1 cross2 r2 i2 cross3 cross4:f32
+  a = sample(src,0,big)?
+  b = sample(src,1,big)?
+  c = sample(src,2,big)?
+  d = sample(src,3,big)?
+  let head_e head_f head_r head_i head_cross1 head_cross2:f32
+  head_e = sample_mul(a, a)?
+  head_f = sample_mul(b, b)?
+  head_r = sample_mul(a, c)?
+  head_i = sample_mul(b, d)?
+  head_cross1 = sample_mul(a, d)?
+  head_cross2 = sample_mul(b, c)?
+  fp.from_bits energy_r 0 ?
+  fp.from_bits energy_i 0 ?
+  fp.from_bits r1 0 ?
+  fp.from_bits i1 0 ?
+  fp.from_bits cross1 0 ?
+  fp.from_bits cross2 0 ?
+  fp.from_bits r2 0 ?
+  fp.from_bits i2 0 ?
+  fp.from_bits cross3 0 ?
+  fp.from_bits cross4 0 ?
+  for index in 0..38
+    e = sample(src,2*index+4,big)?
+    f = sample(src,2*index+5,big)?
+    energy_r = sample_fma(a, a, energy_r)?
+    energy_i = sample_fma(b, b, energy_i)?
+    r1 = sample_fma(a, c, r1)?
+    i1 = sample_fma(b, d, i1)?
+    cross1 = sample_fma(a, d, cross1)?
+    cross2 = sample_fma(b, c, cross2)?
+    r2 = sample_fma(a, e, r2)?
+    i2 = sample_fma(b, f, i2)?
+    cross3 = sample_fma(a, f, cross3)?
+    cross4 = sample_fma(b, e, cross4)?
+    a = c
+    b = d
+    c = e
+    d = f
+  let re im:f32
+  re = sample_add(r2, i2)?
+  im = sample_sub(cross3, cross4)?
+  store(dst,2,big,re)?
+  store(dst,3,big,im)?
+  re = sample_add(energy_r, energy_i)?
+  store(dst,10,big,re)?
+  re = sample_add(r1, i1)?
+  im = sample_sub(cross1, cross2)?
+  store(dst,6,big,re)?
+  store(dst,7,big,im)?
+  let tail:f32
+  tail = sample_mul(a, a)?
+  energy_r = sample_add(energy_r, tail)?
+  energy_r = sample_sub(energy_r, head_e)?
+  tail = sample_mul(b, b)?
+  energy_i = sample_add(energy_i, tail)?
+  energy_i = sample_sub(energy_i, head_f)?
+  re = sample_add(energy_r, energy_i)?
+  store(dst,4,big,re)?
+  tail = sample_mul(a, c)?
+  r1 = sample_add(r1, tail)?
+  r1 = sample_sub(r1, head_r)?
+  tail = sample_mul(b, d)?
+  i1 = sample_add(i1, tail)?
+  i1 = sample_sub(i1, head_i)?
+  re = sample_add(r1, i1)?
+  store(dst,0,big,re)?
+  tail = sample_mul(a, d)?
+  cross1 = sample_add(cross1, tail)?
+  cross1 = sample_sub(cross1, head_cross1)?
+  tail = sample_mul(b, c)?
+  cross2 = sample_add(cross2, tail)?
+  cross2 = sample_sub(cross2, head_cross2)?
+  im = sample_sub(cross1, cross2)?
+  store(dst,1,big,im)?
+
+fn aac_sbrdsp_corr_float src:bytes dst:mutbytes mode big
+  if mode == 1
+    fused_cov(src,dst,big)?
+    return
+  for lag in 0..3
+    if mode == 0
+      portable_cov(src,dst,lag,big)?
+    else
+      split_cov(src,dst,lag,big)?
