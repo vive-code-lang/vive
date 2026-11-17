@@ -1444,3 +1444,26 @@
 /namespaces/roots.txt
 /namespaces/spec-qualified.txt
 # end
+
+# evidence-2026-11-05/logical-surface-dense-growth-20261117.tar.gz
+/dense-growth/hash/m5-crossovers.json
+/dense-growth/hash/m5.txt
+/dense-growth/hash/m5/check/verification.json
+/dense-growth/hash/ownership2.txt
+/dense-growth/hash/packed-qualified.txt
+/dense-growth/hash/trial.py
+/dense-growth/hash/verified-replacement.txt
+/dense-growth/hash/xeon-crossovers.json
+/dense-growth/hash/xeon.txt
+/dense-growth/hash/xeon/verification.json
+/dense-growth/scalars/final-count.txt
+/dense-growth/scalars/held.json
+/dense-growth/scalars/kept.json
+/dense-growth/scalars/owners.json
+/dense-growth/scalars/results-arm64.json
+/dense-growth/scalars/results-x86_64.json
+/dense-growth/scalars/roots.txt
+/dense-growth/scalars/suite-check/objects-arm64.json
+/dense-growth/scalars/suite-check/objects-x86_64.json
+/dense-growth/scalars/suite.json
+# end

@@ -3591,5 +3591,14 @@
       "bytes": 135858,
       "source_revision": "ab0b244bb357c9f950c5d6995668775f6507c7da"
     }
+  ],
+  "logical-surface-dense-growth-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-dense-growth-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 114445,
+      "source_revision": "73539cef8bc2b9bf5641ec74b47eb8a84a1c7d61"
+    }
   ]
 }
