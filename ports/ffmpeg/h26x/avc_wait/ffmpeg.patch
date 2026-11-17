@@ -1,0 +1,38 @@
+--- a/configure
++++ b/configure
+@@ -268,4 +268,5 @@
+   --enable-libqrencode     enable QR encode generation via libqrencode [no]
+   --enable-libquirc        enable QR decoding via libquirc [no]
++  --enable-libvive-avc-wait enable Surface H.264 frame-thread wait scheduling [no]
+   --enable-librabbitmq     enable RabbitMQ library [no]
+   --enable-librav1e        enable AV1 encoding via rav1e [no]
+@@ -2076,4 +2077,5 @@
+     libqrencode
+     libquirc
++    libvive_avc_wait
+     librabbitmq
+     librav1e
+@@ -7360,4 +7362,8 @@
+ enabled libqrencode       && require_pkg_config libqrencode libqrencode qrencode.h QRcode_encodeString
+ enabled libquirc          && require libquirc quirc.h quirc_decode -lquirc
++enabled libvive_avc_wait && { require_headers vive_avc_wait.h;
++    test_ldflags -lvive_avc_wait || die "ERROR: libvive_avc_wait not found";
++    libvive_avc_wait_extralibs="-lvive_avc_wait"
++    avcodec_extralibs="$avcodec_extralibs libvive_avc_wait_extralibs"; }
+ enabled librabbitmq       && require_pkg_config librabbitmq "librabbitmq >= 0.7.1" amqp.h amqp_new_connection
+ enabled librav1e          && require_pkg_config librav1e "rav1e >= 0.5.0" rav1e.h rav1e_context_new
+--- a/libavcodec/h264_mb.c
++++ b/libavcodec/h264_mb.c
+@@ -38,4 +38,7 @@
+ #include "threadframe.h"
+ 
++#if CONFIG_LIBVIVE_AVC_WAIT
++#include <avc_wait_adapter.h>
++#else
+ static inline int get_lowest_part_list_y(H264SliceContext *sl,
+                                          int n, int height, int y_offset, int list)
+@@ -203,3 +206,4 @@
+         }
+ }
++#endif
+ 
