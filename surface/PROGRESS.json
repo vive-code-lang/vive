@@ -676,7 +676,7 @@
     },
     "next": {
       "task": "Run frozen logical-exit packet against the landed logical-signature elaborator without changing expected outcomes.",
-      "status": "Verified finite #433 Source acceptance complete; publish/close the narrow issue. Latest315732a54 intake is source-only locally; assignment fault controls, new loan-form checks and broader language/min2x gates remain open.",
+      "status": "Finite #433 closed after published verified Source/control acceptance. Next: targeted later-loan/protocol and assignment-fault coverage; broader language/min2x remains open. Local qualifying tools stay2aa until a deliberate rebuild.",
       "design": "surface/design/token-syntax/README.md",
       "constraints": "Preserve exact custody/refinements, duplicated requests and failures, all unknown costs, original peer evidence and fair Core comparison. Minimum2x remains open."
     },

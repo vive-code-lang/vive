@@ -58,7 +58,7 @@ Read both [qualifications](surface/tests/logical-signatures/QUALIFIED.json) and
 [Source replay evidence](docs/research/results/logical-source-replay-linux-20261116.json)
 is verified and committed at `2e0dbdca8`, including original/corrected old-tool
 adapter controls. All helpers are idle; Root owns source/HEAD/index. No hold.
-Publish the evidence and close finite acceptance [#433](https://github.com/vive-code-lang/vive/issues/433);
+Published verified evidence closes finite acceptance [#433](https://github.com/vive-code-lang/vive/issues/433);
 latest peer176ea42e1/D219C231 is already merged at890450543. Localtools remain
 2aa; rebuild before qualifying the new loan forms. Avoid restarting pinned
 builds for each peer push. Broader language guarantees, authored/whole-agent minimum2x, native proofs
@@ -134,3 +134,7 @@ Latest reconciliation: upstream `315732a54` is merged at `8336fb2d3`, with
 paired draft221/contract233. The independent runtime results above stay at their
 producing `2aa35762d` compiler; no fresh local qualification of later loan or
 protocol changes is implied. The shared active build cache is retained.
+
+Issue #433 is closed with comment6933568973 after published replay65960fdf8.
+Continue with targeted later-loan/protocol and assignment-fault coverage; do not
+repeat the completed79/18gates without a relevant change. No owner pause.

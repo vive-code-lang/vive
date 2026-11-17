@@ -76,7 +76,6 @@
     "Core word transport is a test control; no default Surface numeric width or new ownership/finalizer policy is selected.",
     "No compiler-time/runtime performance, token gain, complete-agent cost or database-parity claim."
   ],
-  "open_work": "https://github.com/vive-code-lang/vive/issues/433",
   "candidate": {
     "status": "passed actual logical Source elaboration",
     "revision": "2aa35762d07c4cc426d77371067b4386a15546c0",
@@ -109,5 +108,7 @@
     "first_validation_exit": 1,
     "corrected_validation_exit": 0,
     "correction": "Expected parser diagnostic verified against pinned7d RawProc.lean; no compiler or oracle change."
-  }
+  },
+  "tracking_issue": "https://github.com/vive-code-lang/vive/issues/433",
+  "tracking_issue_status": "closed after finite acceptance; broader language/minimum2x gates remain open"
 }
