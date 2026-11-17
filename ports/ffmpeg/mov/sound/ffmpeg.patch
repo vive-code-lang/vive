@@ -1,0 +1,149 @@
+--- a/configure
++++ b/configure
+@@ -290,6 +290,7 @@
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+                            if openssl, gnutls or mbedtls is not used [no]
+   --enable-libtorch        enable Torch as one DNN backend [no]
++  --enable-libvive-qt-sound use checked QuickTime PCM sample descriptions [no]
+   --enable-libtwolame      enable MP2 encoding via libtwolame [no]
+   --enable-libuavs3d       enable AVS3 decoding via libuavs3d [no]
+   --enable-libv4l2         enable libv4l2/v4l-utils [no]
+@@ -2095,6 +2096,7 @@
+     libtheora
+     libtls
+     libtorch
++    libvive_qt_sound
+     libtwolame
+     libuavs3d
+     libv4l2
+@@ -7382,6 +7384,8 @@
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+                              { enabled gpl && ! enabled nonfree && die "ERROR: LibreSSL is incompatible with the gpl"; }
+ enabled libtorch          && check_cxxflags -std=c++17 && require_cxx libtorch torch/torch.h "torch::Tensor" -ltorch -lc10 -ltorch_cpu -lstdc++ -lpthread
++enabled libvive_qt_sound  && { require libvive_qt_sound vive_qt_sound.h vive_qt_sound_write -lvive_qt_sound;
++                               avformat_extralibs="$avformat_extralibs libvive_qt_sound_extralibs"; }
+ enabled libtwolame        && require libtwolame twolame.h twolame_init -ltwolame &&
+                              { check_lib libtwolame twolame.h twolame_encode_buffer_float32_interleaved -ltwolame ||
+                                die "ERROR: libtwolame must be installed and version must be >= 0.3.10"; }
+--- a/libavformat/mov.c
++++ b/libavformat/mov.c
+@@ -2763,15 +2763,29 @@
+     }
+ }
+ 
+-static void mov_parse_stsd_audio(MOVContext *c, AVIOContext *pb,
+-                                 AVStream *st, MOVStreamContext *sc)
++#if CONFIG_LIBVIVE_QT_SOUND
++#include <vive_qt_sound_reader.h>
++#endif
++
++static int mov_parse_stsd_audio(MOVContext *c, AVIOContext *pb,
++                                AVStream *st, MOVStreamContext *sc)
+ {
+     int bits_per_sample, flags;
+-    uint16_t version = avio_rb16(pb);
++    uint16_t version;
+     uint32_t id = 0;
+     AVDictionaryEntry *compatible_brands = av_dict_get(c->fc->metadata, "compatible_brands", NULL, AV_DICT_MATCH_CASE);
+     int channel_count;
+ 
++#if CONFIG_LIBVIVE_QT_SOUND
++    if (ff_vive_qt_sound_pcm(st->codecpar->codec_id)) {
++        int ret = ff_vive_qt_sound_read(c, pb, st, sc,
++                                        compatible_brands ? compatible_brands->value : "");
++        if (ret < 0)
++            return ret;
++        goto codec_fields;
++    }
++#endif
++    version = avio_rb16(pb);
+     if (c->isom)
+         avio_skip(pb, 6); /* reserved */
+     else {
+@@ -2830,6 +2844,9 @@
+         }
+     }
+ 
++#if CONFIG_LIBVIVE_QT_SOUND
++codec_fields:
++#endif
+     if (sc->format == 0) {
+         if (st->codecpar->bits_per_coded_sample == 8)
+             st->codecpar->codec_id = mov_codec_id(st, MKTAG('r','a','w',' '));
+@@ -2882,6 +2899,7 @@
+         st->codecpar->bits_per_coded_sample = bits_per_sample;
+         sc->sample_size = (bits_per_sample >> 3) * st->codecpar->ch_layout.nb_channels;
+     }
++    return 0;
+ }
+ 
+ static void mov_parse_stsd_subtitle(MOVContext *c, AVIOContext *pb,
+@@ -3147,7 +3165,9 @@
+         if (st->codecpar->codec_type==AVMEDIA_TYPE_VIDEO) {
+             mov_parse_stsd_video(c, pb, st, sc);
+         } else if (st->codecpar->codec_type==AVMEDIA_TYPE_AUDIO) {
+-            mov_parse_stsd_audio(c, pb, st, sc);
++            ret = mov_parse_stsd_audio(c, pb, st, sc);
++            if (ret < 0)
++                return ret;
+             if (st->codecpar->sample_rate < 0) {
+                 av_log(c->fc, AV_LOG_ERROR, "Invalid sample rate %d\n", st->codecpar->sample_rate);
+                 return AVERROR_INVALIDDATA;
+--- a/libavformat/movenc.c
++++ b/libavformat/movenc.c
+@@ -27,6 +27,9 @@
+ #include <inttypes.h>
+ 
+ #include "movenc.h"
++#if CONFIG_LIBVIVE_QT_SOUND
++#include <vive_qt_sound.h>
++#endif
+ #include "avformat.h"
+ #include "avio_internal.h"
+ #include "dovi_isom.h"
+@@ -1374,7 +1377,21 @@
+     int version = 0;
+     uint32_t tag = track->tag;
+     int ret = 0;
+-
++#if CONFIG_LIBVIVE_QT_SOUND
++    uint8_t sound[56];
++    uint64_t sound_size = 0;
++    int lpcm = track->mode == MODE_MOV ? mov_get_lpcm_flags(track->par->codec_id) : 0;
++    if (lpcm) {
++        uint64_t v, entry;
++        if (!vive_qt_sound_write(sound, sizeof(sound), tag, track->timescale, track->par->sample_rate,
++                                 track->par->ch_layout.nb_channels, av_get_bits_per_sample(track->par->codec_id),
++                                 lpcm, track->audio_vbr, track->par->frame_size, track->sample_size,
++                                 get_samples_per_packet(track), &v, &entry, &sound_size))
++            return AVERROR(EINVAL);
++        version = v;
++        tag = entry;
++    } else
++#endif
+     if (track->mode == MODE_MOV) {
+         if (track->timescale > UINT16_MAX || !track->par->ch_layout.nb_channels) {
+             if (mov_get_lpcm_flags(track->par->codec_id))
+@@ -1404,6 +1421,12 @@
+     avio_wb16(pb, 1); /* Data-reference index, XXX  == 1 */
+ 
+     /* SoundDescription */
++#if CONFIG_LIBVIVE_QT_SOUND
++    if (sound_size) {
++        avio_write(pb, sound, sound_size);
++        goto sound_children;
++    }
++#endif
+     avio_wb16(pb, version); /* Version */
+     avio_wb16(pb, 0); /* Revision level */
+     avio_wb32(pb, 0); /* Reserved */
+@@ -1475,6 +1498,9 @@
+         avio_wb32(pb, 2); /* Bytes per sample */
+     }
+ 
++#if CONFIG_LIBVIVE_QT_SOUND
++sound_children:
++#endif
+     if (track->mode == MODE_MOV &&
+         (track->par->codec_id == AV_CODEC_ID_AAC           ||
+          track->par->codec_id == AV_CODEC_ID_AC3           ||
