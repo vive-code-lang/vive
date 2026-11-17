@@ -1,6 +1,10 @@
 # H.264 spatial intra prediction
 
-The opt-in decoder installs all 52 H.264 intra prediction callbacks in FFmpeg 8.1.1 on little-endian hosts. It covers luma, chroma and lossless predictor-add callbacks. This experiment isolates intra prediction within an otherwise stock decoder. Inter prediction, deblocking, parsing, entropy decoding and frame scheduling remain FFmpeg code in the measured builds. The checked port handles 8-, 9-, 10-, 12- and 14-bit sample formats. Registration happens after normal CPU selection and affects only H.264. [Ordinary Vive source](../h264_pred.vive) · [Pinned FFmpeg reference](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/h264pred_template.c)
+The checked FFmpeg build installs the shared spatial prediction table directly. H.264 uses 52 luma, chroma and lossless callbacks at depths 8, 9, 10, 12 and 14. SVQ3, RealVideo and VP7/VP8 use the same table with their own plane interpolation, directional prediction and true-motion rules. Native sample, coefficient and block-offset byte order follows the target C compiler. [H.264 predictors](../h264_pred.vive) · [Other codec modes and registered checks](../h26x/prediction/) · [Pinned FFmpeg source](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/h264pred.c)
+
+The same registered DSP table serves SVQ3, RV40, VP7 and VP8. FFmpeg selects each codec’s available modes during initialization. The codec-specific predictions use the same destination and stride ABI as H.264. [Codec-specific predictors](../h26x/prediction/codecs.vive)
+
+On native M5 Max and Xeon, all 128 H.264 conformance inputs matched stock on frame checksums and exit status (13,808 frames and seven strict failures per host). On emulated big-endian PowerPC64, 37,440 direct predictor comparisons matched the pinned FFmpeg scalar table, including all five sample depths, both stride signs and separate or aliased top-right inputs. All 30 refused calls left the buffers and result unchanged. Stock and checked builds agreed on 19 inputs through both file and pipe (352 output frames, six matching strict failures). This set included 12- and 14-bit CAVLC, lossless 4:4:4 and field-coded 4:2:2.
 
 ## Lossless prediction and residuals
 

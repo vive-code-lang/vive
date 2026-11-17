@@ -1,0 +1,173 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's h264pred.c, Copyright (c) 2003 Michael Niedermayer.
+# Shared SVQ3, RealVideo and VP7/VP8 spatial predictors.
+import plane.vive
+places: word
+arithmetic wrapping
+
+# Up to eight boundary pixels are captured in increasing coordinate order.
+private fn tap edge i -> v
+  return (edge >> (8 * i)) & 255
+
+private fn avg2 a b -> v
+  return (a + b + 1) >> 1
+
+private fn filter3 a b c -> v
+  return (a + b * 2 + c + 2) >> 2
+
+private fn diagonal top left limit k -> value
+  a = tap(top, k)?
+  b = tap(top, k + 1)?
+  l = tap(left, min(limit, k))?
+  m = tap(left, min(limit, k + 1))?
+  if k == 6 return (a + b + l + m + 2) >> 2
+  c = tap(top, k + 2)?
+  n = tap(left, min(limit, k + 2))?
+  return (a + b * 2 + c + l + m * 2 + n + 4) >> 3
+
+private fn vertical_left top left limit vp x y -> value
+  k = x + (y >> 1)
+  if vp != 0 && x == 3 && y >= 2
+    k = x + y - 1
+    a = tap(top, k)?
+    b = tap(top, k + 1)?
+    c = tap(top, k + 2)?
+    return filter3(a, b, c)?
+  a = tap(top, k)?
+  b = tap(top, k + 1)?
+  if vp == 0 && x == 0 && y <= 1
+    l = tap(left, y + 1)?
+    m = tap(left, y + 2)?
+    n = tap(left, min(limit, y + 3))?
+    if y == 0 return (2 * (a + b) + l + 2 * m + n + 4) >> 3
+    c = tap(top, k + 2)?
+    return (a + 2 * b + c + l + 2 * m + n + 4) >> 3
+  if (y & 1) == 0 return avg2(a, b)?
+  c = tap(top, k + 2)?
+  return filter3(a, b, c)?
+
+private fn horizontal_up top left limit step -> value
+  if step < 6
+    t0 = tap(top, step + 1)?
+    t1 = tap(top, step + 2)?
+    t2 = tap(top, min(7, step + 3))?
+    q = step >> 1
+    l0 = tap(left, q)?
+    l1 = tap(left, q + 1)?
+    lower = 2 * (l0 + l1)
+    if (step & 1) != 0
+      l2 = tap(left, min(3, q + 2))?
+      lower = l0 + 2 * l1 + l2
+    return (t0 + 2 * t1 + t2 + lower + 4) >> 3
+  q = step >> 1
+  l0 = tap(left, min(limit, q))?
+  l1 = tap(left, min(limit, q + 1))?
+  if step == 6
+    a = tap(top, 6)?
+    b = tap(top, 7)?
+    return (a + b + l0 + l1 + 2) >> 2
+  if step == 8 return avg2(l0, l1)?
+  l2 = tap(left, min(limit, q + 2))?
+  return filter3(l0, l1, l2)?
+
+# 0 is the SVQ3 diagonal. 1..6 are three RealVideo directions with and
+# without the lower-left edge. 7..9 are VP's vertical, horizontal and VL.
+private fn direction top left corner last mode x y -> val
+  if mode == 0
+    k = min(3, x + y + 1)
+    a = tap(top, k)?
+    b = tap(left, k)?
+    return (a + b) >> 1
+  if mode <= 2 return diagonal(top, left, last, x + y)?
+  if mode <= 4 return vertical_left(top, left, last, 0, x, y)?
+  if mode <= 6 return horizontal_up(top, left, last, x + 2 * y)?
+  if mode == 9 return vertical_left(top, left, last, 1, x, y)?
+  edge = top
+  k = x
+  if mode == 8
+    edge = left
+    k = y
+  before = corner
+  if k != 0
+    before = tap(edge, k - 1)?
+  center = tap(edge, k)?
+  after = tap(edge, min(last, k + 1))?
+  return filter3(before, center, after)?
+
+private fn directional4 edit dst:mutbytes right:bytes origin stride mode
+  top = left = corner = 0
+  if mode != 8
+    top = dst.u32le[origin - stride]
+  i = 0
+  while i < right.len
+    top |= Word(right[i]) << (32 + 8 * i)
+    i += 1
+  count = 4
+  if mode == 1
+    count = 8
+  if mode == 3
+    count = 5
+  if mode == 5
+    count = 7
+  if mode != 7 && mode != 9
+    i = 0
+    while i < count
+      left |= Word(dst[origin + stride * i - 1]) << (8 * i)
+      i += 1
+  if mode == 7 || mode == 8
+    corner = Word(dst[origin - stride - 1])
+  last = count - 1
+  if mode == 7
+    last = 4
+  y = 0
+  while y < 4
+    x = 0
+    while x < 4
+      pixel = direction(top, left, corner, last, mode, x, y)?
+      dst[origin + y * stride + x] = pixel
+      drop(pixel)
+      x += 1
+    y += 1
+
+fn h264_pred_codec edit dst:mutbytes right:bytes origin stride side mode -> written
+  if mode <= 9
+    directional4(edit dst, right, origin, stride, mode)?
+    return 16
+  if mode >= 16
+    shared_plane8(edit dst, origin, stride, mode - 16)?
+    return 256
+  # 10 true motion, 11/12 constant 127/129, 13/14/15 both/left/top DC.
+  top = origin - stride
+  dc = corner = 0
+  if mode == 10
+    corner = Word(dst[top - 1])
+  else if mode <= 12
+    dc = 127 + (mode - 11) * 2
+  else
+    i = 0
+    while i < 8
+      if mode != 14
+        dc += Word(dst[top + i])
+      if mode != 15
+        dc += Word(dst[origin - 1 + stride * i])
+      i += 1
+    if mode == 13
+      dc = (dc + 8) >> 4
+    else
+      dc = (dc + 4) >> 3
+  y = 0
+  while y < side
+    row = origin + y * stride
+    left = 0
+    if mode == 10
+      left = Word(dst[row - 1])
+    x = 0
+    while x < side
+      sample = dc
+      if mode == 10
+        pair = Word(dst[top + x]) + left
+        sample = min(255, max(pair, corner) - corner)
+      dst[row + x] = sample
+      x += 1
+    y += 1
+  return side * side
