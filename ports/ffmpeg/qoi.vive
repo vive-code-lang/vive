@@ -31,12 +31,12 @@ private fn qoi_extent(width height) -> pixels
 private fn qoi_parse(src) -> width height channels colorspace
   let magic w h n
   pos = 0
-  invoke qoi_be32(.., magic) ?
+  qoi_be32(.., magic) ?
   guard magic == 0x716f6966 # "qoif"
   pos = 4
-  invoke qoi_be32(.., w) ?
+  qoi_be32(.., w) ?
   pos = 8
-  invoke qoi_be32(.., h) ?
+  qoi_be32(.., h) ?
   bytes.load(ch, src, 12) ?
   bytes.load(space, src, 13) ?
   guard space <= 1
@@ -109,10 +109,10 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
   size = src.len
   guard 23 <= size else failed
   end = size -% 8
-  invoke qoi_marker(..) else failed
+  qoi_marker(..) else failed
   limit = (width *% height) *% components
   cap = dst.len
-  invoke qoi_layout(width, height, .., row) else failed
+  qoi_layout(width, height, .., row) else failed
   offset = row
   left = width
   owner.new(table, 64) else failed
@@ -126,7 +126,7 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
   pos = 14
   chunk:
   if written < limit
-    invoke qoi_next(.., op) else discard
+    qoi_next(.., op) else discard
     run = 1
     if op != 0xfe
       guard op != 0xff else rgba
@@ -134,11 +134,11 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
       guard op >= 0x80 else diff
       guard op < 0xc0 -> luma, repeated
     static for item in [r, g, b]
-      invoke qoi_next(.., item) else discard
+      qoi_next(.., item) else discard
     goto ready
     rgba:
     static for item in [r, g, b, a]
-      invoke qoi_next(.., item) else discard
+      qoi_next(.., item) else discard
     goto ready
     index:
     owner.load(tmp, table, op) else discard
@@ -156,7 +156,7 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
     b = b +% tmp -% 2 & 0xff
     goto ready
     luma:
-    invoke qoi_next(..) else discard
+    qoi_next(..) else discard
     dg = (op & 0x3f) -% 32
     tmp = byte >> 4
     r = r +% dg +% tmp -% 8 & 0xff
@@ -169,8 +169,8 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
     ready:
     tmp = run *% components +% written
     guard tmp <= limit else discard
-    invoke qoi_pack(..) else discard
-    invoke qoi_hash(..) else discard
+    qoi_pack(..) else discard
+    qoi_hash(..) else discard
     owner.store(table, slot, px) else discard
     drop slot, px
     alpha = a
@@ -178,9 +178,9 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
     alpha = 0xff
     emit:
     static for field in [r, g, b]
-      invoke qoi_put(dst, offset, field) else discard
+      qoi_put(dst, offset, field) else discard
     if components != 3
-      invoke qoi_put(dst, offset, alpha) else discard
+      qoi_put(dst, offset, alpha) else discard
     written +%= components
     left -%= 1
     guard left == 0, written != limit else continued
@@ -205,7 +205,7 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
 fn qoi_decode_frame(edit src, edit dst, stride components reverse) -> out
   let w h channels space
   invoke qoi_parse(src, w, h, channels, space) ?
-  invoke qoi_decode_rows(src, dst, w, h, channels, ..) ?
+  qoi_decode_rows(src, dst, w, h, channels, ..) ?
 
 arithmetic wrapping
 
@@ -215,14 +215,14 @@ fn qoi_decode(edit src, edit dst) -> out
   components = 4
   reverse = 0
   stride = w * components
-  invoke qoi_decode_rows(src, dst, w, h, channels, ..) ?
+  qoi_decode_rows(src, dst, w, h, channels, ..) ?
 
 private fn qoi_write_be32(edit dst, edit pos, value)
   shift = 24
   write:
   byte = value >> shift
   byte &= 0xff
-  invoke qoi_put(..) ?
+  qoi_put(..) ?
   if shift != 0
     shift -= 8
     goto write
@@ -230,17 +230,17 @@ private fn qoi_write_be32(edit dst, edit pos, value)
 private fn qoi_flush(edit dst, edit pos run)
   if run != 0
     tag = run + 0xbf
-    invoke qoi_put(.., tag) ?
+    qoi_put(.., tag) ?
     run = 0
 
 # For a changed pixel choose INDEX, then a one- or two-byte difference,
 # then RGB(A). Adding the bias modulo 256 covers wraparound differences.
 private fn qoi_changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb pa)
   let slot old
-  invoke qoi_hash(..) ?
+  qoi_hash(..) ?
   old = table[slot]?
   if old == px
-    invoke qoi_put(.., slot) ?
+    qoi_put(.., slot) ?
     return
   table[slot] = px
   if a == pa
@@ -254,7 +254,7 @@ private fn qoi_changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb
     tag += 0x40
     green <<= 2
     tag = tag + green + blue
-    invoke qoi_put(.., tag) ?
+    qoi_put(.., tag) ?
     return
     try_luma:
     green = dg + 32 & 0xff
@@ -264,40 +264,40 @@ private fn qoi_changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb
     blue = db - dg + 8 & 0xff
     guard blue < 16 else rgb
     tag = green + 0x80
-    invoke qoi_put(.., tag) ?
+    qoi_put(.., tag) ?
     tag = red << 4
     tag += blue
-    invoke qoi_put(.., tag) ?
+    qoi_put(.., tag) ?
     return
     rgb:
     tag = 0xfe
-    invoke qoi_put(.., tag) ?
+    qoi_put(.., tag) ?
     goto color
   tag = 0xff
-  invoke qoi_put(.., tag) ?
+  qoi_put(.., tag) ?
   color:
   static for field in [r, g, b]
-    invoke qoi_put(.., field) ?
+    qoi_put(.., field) ?
   if tag != 0xfe
-    invoke qoi_put(.., a) ?
+    qoi_put(.., a) ?
 
 # Encode RGB24 or RGBA, keeping FFmpeg's row padding outside the stream.
 fn qoi_encode_frame(edit src, edit dst, width height stride components reverse space) -> out
   let pixels row
   let px, table:owner
-  invoke qoi_extent(..) else failed
+  qoi_extent(..) else failed
   size = src.len
   guard space <= 1 else failed
-  invoke qoi_layout(width, height, .., size, row) else failed
+  qoi_layout(width, height, .., size, row) else failed
   cap = dst.len
   guard 23 <= cap else failed
   owner.new(table, 64) else failed
   pos = 0
   tag = 0x716f6966
   static for item in [tag, width, height]
-    invoke qoi_write_be32(.., item) else discard
-  invoke qoi_put(.., components) else discard
-  invoke qoi_put(.., space) else discard
+    qoi_write_be32(.., item) else discard
+  qoi_put(.., components) else discard
+  qoi_put(.., space) else discard
   r = 0
   g = 0
   b = 0
@@ -314,18 +314,18 @@ fn qoi_encode_frame(edit src, edit dst, width height stride components reverse s
   next:
   guard done < pixels else last_run
   static for item in [r, g, b]
-    invoke qoi_next(src, cursor, size, item) else discard
+    qoi_next(src, cursor, size, item) else discard
   if components != 3
-    invoke qoi_next(src, cursor, size, a) else discard
-  invoke qoi_pack(..) else discard
+    qoi_next(src, cursor, size, a) else discard
+  qoi_pack(..) else discard
   if prev == px
     drop(px)
     run += 1
     guard run == 62 else advance
-    invoke qoi_flush(..) else discard
+    qoi_flush(..) else discard
     goto advance
-  invoke qoi_flush(..) else discard
-  invoke qoi_changed(..) else discard
+  qoi_flush(..) else discard
+  qoi_changed(..) else discard
   prev = px
   drop(px)
   pr = r
@@ -346,15 +346,15 @@ fn qoi_encode_frame(edit src, edit dst, width height stride components reverse s
   left = width
   goto next
   last_run:
-  invoke qoi_flush(..) else discard
+  qoi_flush(..) else discard
   tag = 0
   i = 0
   repeat
-    invoke qoi_put(.., tag) else discard
+    qoi_put(.., tag) else discard
     i += 1
   until i >= 7
   tag = 1
-  invoke qoi_put(.., tag) else discard
+  qoi_put(.., tag) else discard
   drop(table)
   return pos
   discard:
@@ -366,7 +366,7 @@ fn qoi_encode_frame(edit src, edit dst, width height stride components reverse s
 # Convenience entry for one exactly sized, tightly packed RGBA frame.
 fn qoi_encode(edit src, edit dst, width height) -> out
   let px
-  invoke qoi_extent(.., px) ?
+  qoi_extent(.., px) ?
   n = src.len
   components = 4
   guard n == (px * components)

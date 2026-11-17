@@ -8,7 +8,7 @@ places: word
 # Unsampled 4:4:4 uses the full-chroma matrix without allocating filter rows.
 private fn planar_direct(yplane uplane vplane:bytes, edit dst:mutbytes, edit layout matrix range kind sub w, h y0 u0 v0 d0 ys us vs ds bpp)
   let x y yr ur vr dr l u v pos col row written_w cy rv bu gu gv off rgb
-  invoke sws_yuv_matrix(.., rv, bu, gu, gv, off) ?
+  sws_yuv_matrix(.., rv, bu, gu, gv, off) ?
   written_w = w & 0xfffffffffffffffe
   select.eq(written_w, sub, 2, w, written_w)
   y = 0
@@ -39,17 +39,17 @@ private fn planar_direct(yplane uplane vplane:bytes, edit dst:mutbytes, edit lay
         field -%= 128
         field <<%= 9
       write:
-      invoke sws_yuv_rgb(kind, l, ..) ?
+      sws_yuv_rgb(kind, l, ..) ?
       pos = x *% bpp
       pos +%= dr
-      invoke sws_rgb_write(..) ?
+      sws_rgb_write(..) ?
       drop(rgb)
       x +%= 1
     y +%= 1
 
 fn sws_planar_rgb(edit y u v:bytes, edit dst:mutbytes, edit sub layout matrix range location arithmetic w h ys us vs ds) -> written
   let cw ch row bpp n y0 u0 v0 d0 ye ue ve de kind
-  invoke sws_planar_shape(..) ?
+  sws_planar_shape(..) ?
   guard sub <= 2, layout <= 5, location <= 6, arithmetic <= 1
   select.le(bpp, layout, 1, 3, 4)
   row = w *% bpp
@@ -66,7 +66,7 @@ fn sws_planar_rgb(edit y u v:bytes, edit dst:mutbytes, edit sub layout matrix ra
   n = v.len
   invoke sws_plane_extent(n, vs, cw, ch, v0, ve) ?
   n = dst.len
-  invoke sws_plane_extent(n, ds, .., d0, de) ?
+  sws_plane_extent(n, ds, .., d0, de) ?
   guard sub == 2 -> full, select
   full:
   kind = 2
@@ -76,9 +76,9 @@ fn sws_planar_rgb(edit y u v:bytes, edit dst:mutbytes, edit sub layout matrix ra
   n = w & 15
   select.eq(kind, n, 0, arithmetic, 0)
   direct:
-  invoke planar_direct(y, u, v, ..) ?
+  planar_direct(y, u, v, ..) ?
   goto done
   filter:
-  invoke sws_chroma_rgb(..) ?
+  sws_chroma_rgb(..) ?
   done:
   written = de

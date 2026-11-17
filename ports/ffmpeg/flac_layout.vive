@@ -48,7 +48,7 @@ private fn flac_mask_comment: mask_signature
     at += 1
     i += 1
   until i >= 34
-  invoke flac_mask_number(..) -> matched, invalid_value
+  flac_mask_number(..) -> matched, invalid_value
   invalid_value:
   mask = 0
   matched:
@@ -113,7 +113,7 @@ private fn flac_comment_layout(src, edit pos, stop channels, edit mask)
   next:
   guard count != 0 else done
   item = flac_string(src, edit pos, stop)?
-  invoke flac_mask_comment(src, item, pos, channels, candidate) -> recognized, skip
+  flac_mask_comment(src, item, pos, channels, candidate) -> recognized, skip
   recognized:
   # FFmpeg joins duplicate comment values with a semicolon; its integer
   # parser therefore sees only the first nonempty mask value.
@@ -145,7 +145,7 @@ fn flac_channel_mask(src, channels) -> out
     guard len <= (n - pos)
     endPos = pos + len
     guard (header & 127) == 4 else skip
-    invoke flac_comment_layout(.., endPos, channels, mask) -> skip, skip
+    flac_comment_layout(.., endPos, channels, mask) -> skip, skip
     skip:
     pos = endPos
     goto next
@@ -157,5 +157,5 @@ fn flac_stream_layout(src, channels prior) -> mask
   endPos = src.len
   pos = 0
   layout = prior
-  invoke flac_comment_layout(.., endPos, channels, layout) either
+  flac_comment_layout(.., endPos, channels, layout) either
   mask = layout

@@ -78,8 +78,8 @@ private fn qtre_equal(src prev, a b count) -> equal
 
 private fn qtre_matching_row(src prev, row y height pitch flipped oldPitch oldFlip) -> equal
   let a b
-  invoke qtre_offset(.., a) ?
-  invoke qtre_offset(.., oldPitch, oldFlip, b) ?
+  qtre_offset(.., a) ?
+  qtre_offset(.., oldPitch, oldFlip, b) ?
   equal = qtre_equal(src, prev, a, b, row)?
 
 private fn qtre_pixel(src, at unit) -> value
@@ -219,7 +219,7 @@ private fn qtre_emit(src work:bytes, dst:mutbytes, base width unit depth, edit p
     select.lt(copies, code, 128, step, 1)
     at = i *% unit +% base
     repeat
-      invoke qtre_pixel(..) ?
+      qtre_pixel(..) ?
       if depth == 40
         value ^= 0xffffffff
       if unit == 2
@@ -297,11 +297,11 @@ fn qtrle_encode(src prev, edit work dst:mutbytes, width height pitch flipped old
   rows:
   y = first
   while y != end
-    invoke qtre_offset(.., a) ?
+    qtre_offset(.., a) ?
     if intra == 1
       b = 0
       goto plan
-    invoke qtre_offset(.., oldPitch, oldFlip, b) ?
+    qtre_offset(.., oldPitch, oldFlip, b) ?
     plan:
     qtre_plan(src, prev, work, a, b, groups, unit, intra)?
     newPos = qtre_emit(src, work, dst, a, groups, unit, depth, edit pos)?

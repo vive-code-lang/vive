@@ -88,13 +88,13 @@ private fn mp3_side_row(src:bytes, edit pos, edit dst, row lsf rateIndex modeExt
     count1 = tail & 1
     at = row *% 32
     static for field in [part, big, gain, scale]
-      invoke mp3_put16(.., field) ?
+      mp3_put16(.., field) ?
     static for field in [block, mixed, t0, t1, t2, g0, g1, g2, pre, scaleBit, count1, scfsi]
-      invoke mp3_put8(.., field) ?
+      mp3_put8(.., field) ?
     static for field in [r0, r1, r2]
-      invoke mp3_put16(.., field) ?
+      mp3_put16(.., field) ?
     static for field in [shortStart, longEnd]
-      invoke mp3_put8(.., field) ?
+      mp3_put8(.., field) ?
     dst.u32le[at] = 0
 
 # Output rows are granule-major and channel-minor. Side information occupies

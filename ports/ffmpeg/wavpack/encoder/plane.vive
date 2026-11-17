@@ -27,7 +27,7 @@ fn wv_fit_work_plane(slot bytes invalid nomem) -> code
     return 0
     short:
     pack(plane, p, n)
-    invoke drop_work_plane(plane) either
+    drop_work_plane(plane) either
     return invalid
   code = nomem
 

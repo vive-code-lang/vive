@@ -23,7 +23,7 @@ private fn store_weight(input) -> code
 
 private fn read_weight(passes:bytes, at big) -> code
   let value
-  invoke read_u32_order(passes, at, ..) ?
+  read_u32_order(passes, at, ..) ?
   code = store_weight(value)?
 
 private fn write_weight(dst:mutbytes, pos, edit passes:mutbytes, at big)
@@ -83,7 +83,7 @@ fn wv_term_weights(edit dst passes:mutbytes, count stride flags big) -> used
     row = index * stride
     invoke read_u32_order(passes, row, big, delta) ?
     addr = row + 4
-    invoke read_u32_order(passes, addr, ..) ?
+    read_u32_order(passes, addr, ..) ?
     n = value + 5 & 31
     row = delta << 5
     n |= row

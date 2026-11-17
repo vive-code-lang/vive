@@ -425,15 +425,15 @@ fn mp3_imdct_fixed(edit hybrid buf out, wins:bytes, edit tmp, block mixed big) -
           select.le(at, band, 1, 0, block)
         row +%= at
         w = row *% 160
-        invoke imdct36_band(hybrid[h,72], buf[b,276], out[o,2180], wins[w,160], ..) ?
+        imdct36_band(hybrid[h,72], buf[b,276], out[o,2180], wins[w,160], ..) ?
         goto advance
       row +%= 2
       w = row *% 160
-      invoke imdct_short_band(hybrid[h,72], buf[b,276], out[o,2180], wins[w,160], ..) ?
+      imdct_short_band(hybrid[h,72], buf[b,276], out[o,2180], wins[w,160], ..) ?
       goto advance
     count = 18
     clear = 1
-    invoke imdct_drain(buf[b,276], out[o,2180], ..) ?
+    imdct_drain(buf[b,276], out[o,2180], ..) ?
     advance:
     band +%= 1
   until band >= 32

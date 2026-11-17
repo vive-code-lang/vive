@@ -137,7 +137,7 @@ private fn wav_info_find(edit entries:ref<Vector<WaveInfoEntry>>, key byMux) -> 
   let item:ref<WaveInfoEntry>, field:ref<word>, code
   index = 0
   scan:
-  if try invoke vector_get(entries, ..)
+  if try vector_get(entries, ..)
     if byMux == 0
       field = &item.raw
     else
@@ -156,10 +156,10 @@ private fn wav_info_put(edit entries:Vector<WaveInfoEntry>, edit src, edit id, a
   raw, mux = wav_info_codes(edit id)?
   zero = 0
   view = &entries
-  invoke wav_info_find(view, raw, zero, index) -> present, missing
+  wav_info_find(view, raw, zero, index) -> present, missing
   present:
   drop(view)
-  invoke vector_swap_remove(entries, ..) ?
+  vector_swap_remove(entries, ..) ?
   drop(item)
   goto append
   missing:
@@ -167,7 +167,7 @@ private fn wav_info_put(edit entries:Vector<WaveInfoEntry>, edit src, edit id, a
   append:
   invoke packed_from(src, at, len, text) ?
   pack(item, ..)
-  if try invoke vector_push(entries, item)
+  if try vector_push(entries, item)
     return
   drop(item)
   fail
@@ -233,13 +233,13 @@ private fn wav_info_field(dst, edit pos, key n) -> at next
 private fn wav_info_write_value(edit dst, edit pos, key, edit item:ref<WaveInfoEntry>)
   let value:ref<PackedBytes>, n at next byte
   value = &item.text
-  invoke packed_len(value, n) else release
+  packed_len(value, n) else release
   guard n != 0 else done
   field:
-  invoke wav_info_field(..) else release
+  wav_info_field(..) else release
   i = 0
   while i != n
-    invoke packed_get(value, i, byte) else release
+    packed_get(value, i, byte) else release
     bytes.store(dst, at, byte) else release
     drop(byte)
     at += 1
@@ -279,10 +279,10 @@ private fn wav_info_render(edit entries:ref<Vector<WaveInfoEntry>>, edit dst, ex
     wav_info_identity(edit dst, edit pos, key)?
     found = 1
     goto keys
-  invoke wav_info_find(.., mux, index) else keys
-  invoke vector_get(entries, ..) ?
+  wav_info_find(.., mux, index) else keys
+  vector_get(entries, ..) ?
   drop(index)
-  invoke wav_info_write_value(..) else release
+  wav_info_write_value(..) else release
   drop(item)
   found = 1
   goto keys
@@ -307,9 +307,9 @@ fn wav_info_encode(edit src, edit dst, exact pipe prefix) -> written
   let entries:Vector<WaveInfoEntry>, view:ref<Vector<WaveInfoEntry>>
   reserve = 4
   invoke vector_init(entries, reserve) ?
-  if try invoke wav_info_read(..)
+  if try wav_info_read(..)
     view = &entries
-    if try invoke wav_info_render(view, ..)
+    if try wav_info_render(view, ..)
       drop view, entries
       return
     drop(view)

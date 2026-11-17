@@ -135,10 +135,10 @@ private fn chroma_vertical(yplane:bytes, edit dst:mutbytes, edit mid plan:owner,
       static for field in [su, sv]
         sar(field, field, 19, 64)
       output:
-      invoke sws_yuv_rgb(kind, luma, su, sv, ..) ?
+      sws_yuv_rgb(kind, luma, su, sv, ..) ?
       pos = x *% bpp
       pos +%= dr
-      invoke sws_rgb_write(..) ?
+      sws_rgb_write(..) ?
       drop(rgb)
       x +%= 1
     y +%= 1
@@ -161,20 +161,20 @@ fn sws_chroma_rgb(edit y u v:bytes, edit dst:mutbytes, edit layout matrix range 
   invoke sws_chroma_position(location, vsamp, direction, yp) ?
   invoke sws_resize_step(cw, dw, xs) ?
   invoke sws_resize_step(ch, h, vstep) ?
-  invoke sws_yuv_matrix(.., rv, bu, gu, gv, off) ?
+  sws_yuv_matrix(.., rv, bu, gu, gv, off) ?
   mode = 2
   unit = 16384
   phase = xp << 9
   phase = xs - phase
-  invoke sws_axis_phase(cw, dw, xs, .., xplan, px, nx) ?
+  sws_axis_phase(cw, dw, xs, .., xplan, px, nx) ?
   unit = 4096
   phase = yp << 9
   phase = vstep - phase
-  invoke sws_axis_phase(ch, h, vstep, .., yplan, py, ny) else drop_x
+  sws_axis_phase(ch, h, vstep, .., yplan, py, ny) else drop_x
   n = ch * dw
   owner.new(mid, n) else drop_y
-  invoke chroma_horizontal(u, v, mid, xplan, .., px, nx) else drop_mid
-  invoke chroma_vertical(y, dst, mid, yplan, layout, kind, w, h, dw, y0, d0, ys, ds, py, ny, ..) else drop_mid
+  chroma_horizontal(u, v, mid, xplan, .., px, nx) else drop_mid
+  chroma_vertical(y, dst, mid, yplan, layout, kind, w, h, dw, y0, d0, ys, ds, py, ny, ..) else drop_mid
   drop mid, yplan, xplan
   return
   drop_mid:

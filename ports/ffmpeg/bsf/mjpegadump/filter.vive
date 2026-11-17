@@ -31,7 +31,7 @@ fn mjpega_filter(job) -> status
   invoke receive(job, raw, length, status) -> received, reported
   received:
   pack(input, raw)
-  invoke mjpega_size(length, size) -> sized, input_only
+  mjpega_size(length, size) -> sized, input_only
   sized:
   invoke allocate(job, size, raw) -> reserved, input_only
   reserved:
@@ -45,17 +45,17 @@ fn mjpega_filter(job) -> status
     publish:
     unpack(output, raw)
     drop(raw)
-    invoke release_input(input) -> success, success
+    release_input(input) -> success, success
   if action == 2
     invoke notice(job, action) either
-    invoke release_output(output) either
+    release_output(output) either
     unpack(input, raw)
     invoke move_input(raw) -> success, success
   invoke notice(job, action) -> discard, discard
   discard:
-  invoke release_output(output) -> input_only, input_only
+  release_output(output) -> input_only, input_only
   input_only:
-  invoke release_input(input) either
+  release_input(input) either
   return 0 -% 1094995529
   success:
   status = 0

@@ -28,9 +28,9 @@ private fn return_packet(take item, size)
 private fn read_owned(job, take item)
   let size
   if try invoke fill(job, size)
-    invoke return_packet(..) ?
+    return_packet(..) ?
     return
-  invoke drop_packet(item) either
+  drop_packet(item) either
   fail
 
 fn gif_demux_packet(job seekable ignore ended total iter)

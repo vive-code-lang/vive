@@ -148,7 +148,7 @@ fn sws_resize(edit src, edit dst, fmt filter sw sh dw dh ss ds) -> written
   invoke resize_index(y, ys, sh, pos) ?
   si = pos *% ss
   di = y *% ds
-  invoke resize_point_row(src[si,srow], dst[di,drow], ..) ?
+  resize_point_row(src[si,srow], dst[di,drow], ..) ?
   drop(pos)
   y +%= 1
   goto rows
@@ -157,7 +157,7 @@ fn sws_resize(edit src, edit dst, fmt filter sw sh dw dh ss ds) -> written
   invoke resize_index(y, ys, sh, pos) ?
   si = pos *% ss
   di = y *% ds
-  invoke resize_mono_row(src[si,srow], dst[di,drow], ..) ?
+  resize_mono_row(src[si,srow], dst[di,drow], ..) ?
   drop(pos)
   y +%= 1
   goto mono_rows

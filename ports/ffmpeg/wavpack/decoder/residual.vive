@@ -13,7 +13,7 @@ arithmetic wrapping
 # The cap consumes 33 one bits without a zero. An unterminated short tail
 # consumes its remaining bits before reporting refusal.
 private fn wv_unary(data, edit pos) -> value
-  if try invoke bits_ones_le(data, pos, 32, value)
+  if try bits_ones_le(data, pos, 32, value)
     return
   size = data.len
   guard size <= 0x1fffffffffffffff
@@ -244,8 +244,8 @@ fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:w
     zeros -= 1
     bytes.write(state, 64, u32le, zeros) else stop
     guard zeros == 0 -> prefix, zero_sample
-  invoke wv_unary(.., unary) else stop
-  invoke wv_run(.., unary, extension) else stop
+  wv_unary(.., unary) else stop
+  wv_run(.., unary, extension) else stop
   zeros = extension
   bytes.write(state, 64, u32le, zeros) else stop
   drop unary, extension
@@ -260,7 +260,7 @@ fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:w
   zero_sample:
   off = at + 12
   bytes.read(level, state, off, u32le) else stop
-  invoke level_decay(level, decay) else stop
+  level_decay(level, decay) else stop
   level -= decay
   bytes.write(state, off, u32le, level) else stop
   sample = 0
@@ -270,13 +270,13 @@ fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:w
     symbol = 0
     bytes.write(state, 56, u32le, 0) else stop
     goto got_symbol
-  invoke wv_unary(.., unary) else stop
+  wv_unary(.., unary) else stop
   guard pos <= limit else stop
   symbol = unary
   if symbol == 16
     drop(unary)
-    invoke wv_unary(.., unary) else stop
-    invoke wv_run(.., unary, extension) else stop
+    wv_unary(.., unary) else stop
+    wv_run(.., unary, extension) else stop
     symbol += extension
   bit = symbol & 1
   bytes.write(state, 60, u32le, bit) else stop
@@ -286,9 +286,9 @@ fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:w
   symbol = symbol + one & 0xffffffff
   got_symbol:
   guard hybrid != 0, channel == 0 else range
-  invoke wv_error_limits(..) else stop
+  wv_error_limits(..) else stop
   range:
-  invoke decode_channel(data, state[at,28], ..) else stop
+  decode_channel(data, state[at,28], ..) else stop
   publish:
   next = pos
   last = 0

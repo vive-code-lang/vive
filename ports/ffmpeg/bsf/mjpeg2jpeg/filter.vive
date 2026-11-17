@@ -46,11 +46,11 @@ fn jfif_filter(job) -> status
   inconsistent:
   status = 0 -% 1094995529
   failed:
-  invoke discard(output) -> release, release
+  discard(output) -> release, release
   publish:
   unpack(output, raw)
   drop(raw)
   status = 0
   release:
-  invoke free(input) -> done, done
+  free(input) -> done, done
   done:

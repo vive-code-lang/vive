@@ -89,7 +89,7 @@ fn lzw_encode(edit state table:mutbytes, src:bytes, edit dst:mutbytes) -> writte
   i = 0
   guard last == 4096 else loop
   clear:
-  invoke lzw_emit(.., 256, little, unit) ?
+  lzw_emit(.., 256, little, unit) ?
   invoke byte_fill(table, 0, 32768, 0) ?
   next = 258
   width = 9
@@ -147,11 +147,11 @@ fn lzw_encode_flush(edit state dst:mutbytes) -> written
   guard total <= size
   if last != 4096
     lzw_emit(dst, edit pos, edit cache, edit held, width, last, little, unit)?
-  invoke lzw_emit(.., 257, little, unit) ?
+  lzw_emit(.., 257, little, unit) ?
   guard gif == 0 else gif_pad
   goto bytes
   gif_pad:
-  invoke lzw_emit(.., 1, 0, little, unit) ?
+  lzw_emit(.., 1, 0, little, unit) ?
   bytes:
   guard held != 0 else done
   if little != 0

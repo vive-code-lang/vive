@@ -36,7 +36,7 @@ private fn ogg_registered_codec(src:bytes) -> kind channels rate bits
   guard tag == 0x4f70757348656164 else output
   zero = 0
   drop ch, hz
-  invoke opus_head(src, zero, n, ch, skip, hz, gain) -> opus_ok, unknown_opus
+  opus_head(src, zero, n, ch, skip, hz, gain) -> opus_ok, unknown_opus
   unknown_opus:
   # The Ogg demuxer registers all minor versions/mapping families. Its
   # declared channel count still determines automatic stream selection.

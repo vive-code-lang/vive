@@ -29,7 +29,7 @@ private fn store_i16(edit block:mutbytes, pos value)
 # signed 16-bit coefficients; the second keeps them wide through pixel rounding.
 private fn transform(block:bytes, pos step) -> a b c d
   let x0 x1 x2 x3
-  invoke coefficient(.., x0) ?
+  coefficient(.., x0) ?
   at = pos + step
   static for x in [x1, x2]
     invoke coefficient(block, at, x) ?
@@ -57,15 +57,15 @@ private fn add_pixel(edit pixels:mutbytes, at residual)
 signature idct_signature(edit pixels block:mutbytes, stride) -> out
 fn h264_idct_add: idct_signature
   let origin bias a b c d
-  invoke geometry(..) ?
+  geometry(..) ?
   pos = 0
-  invoke coefficient(.., bias) ?
+  coefficient(.., bias) ?
   bias += 32
-  invoke store_i16(.., bias) ?
+  store_i16(.., bias) ?
   step = 8
   repeat
-    invoke transform(..) ?
-    invoke store_i16(.., a) ?
+    transform(..) ?
+    store_i16(.., a) ?
     at = pos + 8
     static for field in [b, c]
       invoke store_i16(block, at, field) ?
@@ -78,12 +78,12 @@ fn h264_idct_add: idct_signature
   step = 2
   repeat
     pos = col * 8
-    invoke transform(..) ?
+    transform(..) ?
     at = origin + col
     static for field in [a, b, c]
-      invoke add_pixel(.., field) ?
+      add_pixel(.., field) ?
       at += stride
-    invoke add_pixel(.., d) ?
+    add_pixel(.., d) ?
     drop a, b, c, d
     col += 1
   until col >= 4
@@ -93,9 +93,9 @@ fn h264_idct_add: idct_signature
 
 fn h264_idct_dc_add: idct_signature
   let origin dc
-  invoke geometry(..) ?
+  geometry(..) ?
   pos = 0
-  invoke coefficient(.., dc) ?
+  coefficient(.., dc) ?
   dc += 32
   static for index in [0, 1]
     bytes.store(block, index, 0) ?
@@ -104,7 +104,7 @@ fn h264_idct_dc_add: idct_signature
     col = 0
     repeat
       at = origin + col
-      invoke add_pixel(.., dc) ?
+      add_pixel(.., dc) ?
       col += 1
     until col >= 4
     origin += stride

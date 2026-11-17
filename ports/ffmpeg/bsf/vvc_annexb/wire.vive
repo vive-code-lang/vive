@@ -95,7 +95,7 @@ fn vvc_annexb_config(src, job) -> width total status
     u16(src, edit pos, edit count)?
     validate:
     invoke log_array(job, kind, count) ?
-    invoke allowed(kind) -> unit, invalid
+    allowed(kind) -> unit, invalid
     invalid:
     invoke bad_type(job, kind) ?
     fail

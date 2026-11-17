@@ -33,7 +33,7 @@ fn pnm_token(src, at, edit start stop next)
   guard start < n
   byte = src[start]
   if byte != 35
-    invoke pnm_space(..) ?
+    pnm_space(..) ?
     guard space == 1 else begin
     start += 1
     goto skip
@@ -49,7 +49,7 @@ fn pnm_token(src, at, edit start stop next)
     if byte == 35
       pnm_comment(src, stop, n, edit next)?
       return
-    invoke pnm_space(..) ?
+    pnm_space(..) ?
     guard space == 1 else scan
     next = stop + 1
     return

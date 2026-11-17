@@ -22,7 +22,7 @@ fn biquad_di_f32(src:bytes, edit dst cache:mutbytes, ab1 ab2 bb0 bb1 bb2 mix dis
   separate = src.len
   if separate != 0
     guard separate == n
-  invoke biquad_finite_row(.., n, 16, 4, big) ?
+  biquad_finite_row(.., n, 16, 4, big) ?
   static for (source, ab) in [(a1, ab1), (a2, ab2)]
     fp.from_bits(source, ab) ?
     fp.neg(source, source)

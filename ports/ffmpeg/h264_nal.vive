@@ -49,7 +49,7 @@ fn h264_nal_next(src) -> out
   let kind
   pos = 0
   mode = 2
-  invoke nal_event(..) ?
+  nal_event(..) ?
   if kind != 0
     pos += 3
   return pos
@@ -64,7 +64,7 @@ fn h264_nal_plan(src) -> out
   mode = 0
   removed = 0
   next:
-  invoke nal_event(..) ?
+  nal_event(..) ?
   if kind == 3
     removed += 1
     pos += 3
@@ -101,10 +101,10 @@ fn h264_nal_unpack(src, edit dst positions:mutbytes, track) -> out
   static for field in [pos, from, di, at, mode]
     field = 0
   search:
-  invoke nal_event(..) ?
+  nal_event(..) ?
   if kind == 3
     next = pos + 2
-    invoke nal_copy_run(.., next, dst, di) ?
+    nal_copy_run(.., next, dst, di) ?
     pos += 3
     from = pos
     drop(kind)
@@ -113,7 +113,7 @@ fn h264_nal_unpack(src, edit dst positions:mutbytes, track) -> out
     invoke write_le32(positions, at, offset) ?
     at += 4
     goto search
-  invoke nal_copy_run(.., n, dst, di) ?
+  nal_copy_run(.., n, dst, di) ?
   return di
 
 arithmetic checked

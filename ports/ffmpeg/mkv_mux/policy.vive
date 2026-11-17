@@ -47,7 +47,7 @@ fn mkv_cluster_plan(active base cluster_bytes pts key_video seekable) -> fresh n
     guard field <= 1
   guard base <= 0x7fffffffffffffff
   guard active != 0 else start
-  invoke mkv_relative(.., delta) else start
+  mkv_relative(.., delta) else start
   if seekable == 1
     limit = 5242880
     time_limit = 5000

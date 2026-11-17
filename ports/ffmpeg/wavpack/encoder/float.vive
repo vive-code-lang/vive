@@ -159,25 +159,25 @@ private fn wv_float_bits(src:bytes, at big mode maximum, edit dst, edit writer, 
   value, shift = wv_float_value(mant, exp, maximum)?
   if exp == 255
     if mant == 0
-      invoke wv_float_field(.., 1, 0, total) ?
+      wv_float_field(.., 1, 0, total) ?
       return
-    invoke wv_float_field(.., 1, 1, total) ?
-    invoke wv_float_field(.., 23, mant, total) ?
+    wv_float_field(.., 1, 1, total) ?
+    wv_float_field(.., 23, mant, total) ?
     return
   if value == 0
     n = mode & 8
     guard n != 0 else done
     n = exp | mant
     if n == 0
-      invoke wv_float_field(.., 1, 0, total) ?
+      wv_float_field(.., 1, 0, total) ?
       n = mode & 16
       guard n == 0 -> done, sign_field
-    invoke wv_float_field(.., 1, 1, total) ?
-    invoke wv_float_field(.., 23, mant, total) ?
+    wv_float_field(.., 1, 1, total) ?
+    wv_float_field(.., 23, mant, total) ?
     guard 25 <= maximum else sign_field
-    invoke wv_float_field(.., 8, exp, total) ?
+    wv_float_field(.., 8, exp, total) ?
     sign_field:
-    invoke wv_float_field(.., 1, sign, total) ?
+    wv_float_field(.., 1, sign, total) ?
     return
   guard shift != 0 else done
   n = mode & 4
@@ -186,7 +186,7 @@ private fn wv_float_bits(src:bytes, at big mode maximum, edit dst, edit writer, 
     return
   n = mode & 2
   guard n != 0 else done
-  invoke wv_float_field(.., 1, mant, total) ?
+  wv_float_field(.., 1, mant, total) ?
   done:
 
 private fn wv_float_bit_rows(left right:bytes, size mono big mode maximum, edit dst, edit writer, measure, edit total)
@@ -213,13 +213,13 @@ fn wv_pack_extra_float(left right:bytes, edit dst, samples flags mode maximum bi
   total = 0
   invoke bits_le_begin(0, writer) ?
   if worst > len
-    invoke wv_float_bit_rows(.., 1, total) else cancel
+    wv_float_bit_rows(.., 1, total) else cancel
     total = total +% 7 >> 3
     guard total <= len else cancel
     total = 0
-  invoke wv_float_bit_rows(.., 0, total) else cancel
-  invoke bits_le_finish(.., extent) else cancel
+  wv_float_bit_rows(.., 0, total) else cancel
+  bits_le_finish(.., extent) else cancel
   return extent
   cancel:
-  invoke bits_le_cancel(writer) either
+  bits_le_cancel(writer) either
   fail

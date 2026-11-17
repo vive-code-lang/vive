@@ -93,9 +93,9 @@ fn jls_reset(bpp near all maximum first second third reset) -> maxval t1 t2 t3 p
   divmod(factor, unused, 256, n) ?
   thresholds:
   low = near +% 1
-  invoke jls_threshold(a, .., 2, 3, 3, near, low, max, one) ?
-  invoke jls_threshold(b, .., 3, 7, 5, near, one, max, two) ?
-  invoke jls_threshold(c, .., 4, 21, 7, near, two, max, three) ?
+  jls_threshold(a, .., 2, 3, 3, near, low, max, one) ?
+  jls_threshold(b, .., 3, 7, 5, near, one, max, two) ?
+  jls_threshold(c, .., 4, 21, 7, near, two, max, three) ?
   maxval = max
   t1 = one
   t2 = two

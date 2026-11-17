@@ -211,7 +211,7 @@ fn wv_dsd_fast(src, edit left right prob sums lookup offsets:mutbytes, samples s
   guard hist <= 5 else bad
   bins = 1 << hist
   bytes.load(max, src, 1) else bad
-  invoke dsd_probabilities(.., 2, bins, max, at) else bad
+  dsd_probabilities(.., 2, bins, max, at) else bad
   bytes.read(code, src, at, u32be) else bad
   pos = at + 4
   low = 0
@@ -226,7 +226,7 @@ fn wv_dsd_fast(src, edit left right prob sums lookup offsets:mutbytes, samples s
   crc = 0xffffffff
   loop:
   if n != 0
-    invoke dsd_fast_code(.., area, p0, symbol) else abort
+    dsd_fast_code(.., area, p0, symbol) else abort
     if channel == 0
       bytes.store(left, output, symbol) else abort
       goto history
@@ -332,7 +332,7 @@ private fn dsd_high_bit(src, edit table, edit range:WvDsdRange, edit filter)
     n = src.len
     guard at < n else failed
   pack(range, at, ..)
-  invoke dsd_normalize(src, range) else range_failed
+  dsd_normalize(src, range) else range_failed
   n = f <<% 3
   pred +%= n
   byte <<%= 1
@@ -398,38 +398,38 @@ fn wv_dsd_high(src, edit left right table, samples stereo expected extra extra_c
   low = 0
   high = 0xffffffff
   pack(range, at, ..)
-  invoke dsd_filter(src, 2, a) else abort_range
+  dsd_filter(src, 2, a) else abort_range
   select.eq(start, stereo, 0, 2, 9)
-  invoke dsd_filter(.., b) else abort_a
+  dsd_filter(.., b) else abort_a
   pos = 0
   end = samples << 2
   crc = 0xffffffff
   while pos != end
     bits = 8
     repeat
-      invoke dsd_high_bit(.., a) else abort
+      dsd_high_bit(.., a) else abort
       if stereo != 0
-        invoke dsd_high_bit(.., b) else abort
+        dsd_high_bit(.., b) else abort
       bits -= 1
     until 0 >= bits
-    invoke dsd_high_byte(a, value) else abort
+    dsd_high_byte(a, value) else abort
     bytes.store(left, pos, value) else abort
     crc = crc * 3 + value
     drop(value)
     if stereo != 0
-      invoke dsd_high_byte(b, value) else abort
+      dsd_high_byte(b, value) else abort
       bytes.store(right, pos, value) else abort
       crc = crc * 3 + value
       drop(value)
     pos += 4
-  invoke dsd_filter_done(b) either
-  invoke dsd_filter_done(a) either
+  dsd_filter_done(b) either
+  dsd_filter_done(a) either
   invoke dsd_range_done(range) ?
   return dsd_finish(edit left, edit right, samples, stereo, edit crc, expected, extra, extra_crc, strict)?
   abort:
-  invoke dsd_filter_done(b) -> abort_a, abort_a
+  dsd_filter_done(b) -> abort_a, abort_a
   abort_a:
-  invoke dsd_filter_done(a) -> abort_range, abort_range
+  dsd_filter_done(a) -> abort_range, abort_range
   abort_range:
   invoke dsd_range_done(range) ?
   bad:

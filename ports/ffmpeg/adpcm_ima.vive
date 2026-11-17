@@ -93,12 +93,12 @@ private fn ima_channel(src, edit dst, channel channels n offset stride)
     repeat
       bytes.load(octet, src, pos) ?
       code = octet & 15
-      invoke ima_nibble(..) ?
+      ima_nibble(..) ?
       pcm = predictor ^ 0x8000
       invoke write_le16(dst, write_at, pcm) ?
       write_at +%= stride
       code = octet >> 4
-      invoke ima_nibble(..) ?
+      ima_nibble(..) ?
       pcm = predictor ^ 0x8000
       invoke write_le16(dst, write_at, pcm) ?
       write_at +%= stride
@@ -136,14 +136,14 @@ arithmetic wrapping
 # PCM. A header-only packet contains one PCM frame.
 fn decode_ima_wav_block(src, edit dst, channels) -> out
   let n packed required
-  invoke ima_block_layout(.., n, packed) ?
+  ima_block_layout(.., n, packed) ?
   capacity = dst.len
   frame = channels << 1
-  invoke ima_required(capacity, frame, ..) ?
+  ima_required(capacity, frame, ..) ?
   c = 0
   repeat
     at = c << 1
-    invoke ima_channel(.., c, channels, n, at, frame) ?
+    ima_channel(.., c, channels, n, at, frame) ?
     c += 1
   until c >= channels
   return required
@@ -153,11 +153,11 @@ fn decode_ima_wav_block(src, edit dst, channels) -> out
 fn decode_ima_wav_plane(src, edit dst, channels channel) -> out
   let n packed required
   guard channel < channels
-  invoke ima_block_layout(.., n, packed) ?
+  ima_block_layout(.., n, packed) ?
   own = packed >> (channels - 1)
   capacity = dst.len
   first = 2
   invoke ima_required(capacity, first, own, required) ?
   at = 0
-  invoke ima_channel(.., at, first) ?
+  ima_channel(.., at, first) ?
   return required

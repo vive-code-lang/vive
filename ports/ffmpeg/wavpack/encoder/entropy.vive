@@ -12,7 +12,7 @@ private fn entropy_channel(dst:mutbytes, at, edit state:mutbytes, big)
   offset = 0
   pos = at
   while offset < 12
-    invoke read_u32_order(state, .., median) ?
+    read_u32_order(state, .., median) ?
     packed = wv_log2(median)?
     restored = wv_exp2(packed)?
     write_u32_order(state, offset, big, restored)?

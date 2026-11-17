@@ -18,7 +18,7 @@ fn dnxhd_decode_rows(src:bytes, prefix width height interlaced capacity) -> colu
   failure_offset = 0
   invoke dnxhd_data_offset(count, start) ?
   guard count > 68 else check_height
-  invoke dnxhd_hr_prefix(prefix) -> check_height, classic_height
+  dnxhd_hr_prefix(prefix) -> check_height, classic_height
   classic_height:
   # A classic header refuses before establishing a new payload offset.
   start = 0

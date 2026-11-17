@@ -62,7 +62,7 @@ private fn half_u8(raw) -> out
 
 private fn read_u8x4(src, at) -> out
   v = src.u32le[at]
-  invoke widen_u8(..) ?
+  widen_u8(..) ?
 
 arithmetic wrapping
 
@@ -80,7 +80,7 @@ private fn vertical_u8(src, at stride) -> raw a b
   far = read_u8x4(src, i)?
   outer += far
   inner += near
-  invoke biased_u8_six(.., ca, cb, raw) ?
+  biased_u8_six(.., ca, cb, raw) ?
   a = ca
   b = cb
 

@@ -170,7 +170,7 @@ fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start m
     goto done
   if state == 0
     drop(state)
-    invoke vp8_start(..) ?
+    vp8_start(..) ?
   if lmode != 10
     ta = top +% 8
     la = left +% 8
@@ -180,7 +180,7 @@ fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start m
     type = 1
     first = 0
     quant = base +% 4
-    invoke vp8_coeff_block(src, cfg, coeff[768,32], state, type, sum, ..) ?
+    vp8_coeff_block(src, cfg, coeff[768,32], state, type, sum, ..) ?
     context[ta] = nz
     context[la] = nz
     any = nz
@@ -213,7 +213,7 @@ fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start m
     sum = a +% b
     pos = block <<% 5
     size = 32
-    invoke vp8_coeff_block(src, cfg, coeff[pos,size], state, type, sum, ..) ?
+    vp8_coeff_block(src, cfg, coeff[pos,size], state, type, sum, ..) ?
     context[ta] = nz
     context[la] = nz
     any +%= nz

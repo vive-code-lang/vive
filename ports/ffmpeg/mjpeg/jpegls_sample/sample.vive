@@ -81,7 +81,7 @@ private fn jls_reconstruct(pred error near maxval span) -> out
   wrap_high:
   value -= span
   clip:
-  invoke jls_clip(..) ?
+  jls_clip(..) ?
 
 private fn jls_regular_sample(job ctx pred near maxval span) -> out
   let bias decoded base
@@ -119,7 +119,7 @@ private fn jls_run_length(job room, edit index) -> count
   done = 0
   symbol:
   invoke entropy_bits(job, 1, bit) ?
-  invoke jls_run_exponent(..) ?
+  jls_run_exponent(..) ?
   if bit != 0
     step = 1 << exponent
     guard step <= (room - done) else through_end
@@ -177,7 +177,7 @@ fn jls_sample_line(last:bytes, dst:mutbytes, job edge near t1 t2 t3 maxval span 
   right = above
   contexts:
   static for (offset, source, target) in [(0, q0, p0), (8, q1, p1), (16, q2, p2)]
-    invoke jls_color_context(left, above, diagonal, right, offset, .., source, target) ?
+    jls_color_context(left, above, diagonal, right, offset, .., source, target) ?
   active = q0 | q1 | q2
   if active != 0
     static for (source, target, value) in [(x, q0, p0), (y, q1, p1), (z, q2, p2)]
@@ -194,9 +194,9 @@ fn jls_sample_line(last:bytes, dst:mutbytes, job edge near t1 t2 t3 maxval span 
     at += 3
   guard at < n else finish
   above = last.u24le[at]
-  invoke jls_run_exponent(..) ?
+  jls_run_exponent(..) ?
   static for (offset, source) in [(0, x), (8, y), (16, z)]
-    invoke jls_interrupt_sample(job, left, above, offset, .., source) ?
+    jls_interrupt_sample(job, left, above, offset, .., source) ?
   drop(exponent)
   guard index != 0 else store
   index -= 1

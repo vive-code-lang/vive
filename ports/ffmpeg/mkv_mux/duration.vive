@@ -135,6 +135,6 @@ private fn mkv_duration_positive(text) -> us
 # AV metadata supplies a NUL-terminated string as a borrowed byte prefix.
 # Invalid, absent and nonpositive entries all contribute a zero duration hint.
 fn mkv_tag_microseconds(text) -> us
-  if try invoke mkv_duration_positive(..)
+  if try mkv_duration_positive(..)
     return
   us = 0

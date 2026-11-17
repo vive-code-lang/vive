@@ -45,7 +45,7 @@ fn ebml_put_vint(edit dst, edit cursor, width value)
 
 fn ebml_put_size(edit dst, edit cursor, value)
   let width
-  invoke ebml_size_width(..) ?
+  ebml_size_width(..) ?
   ebml_put_vint(edit dst, edit cursor, width, value)?
 
 fn ebml_put_unknown(edit dst, edit cursor, width)
@@ -115,7 +115,7 @@ fn ebml_uint_width(value) -> width
 signature put_signature(edit dst, edit cursor, id value)
 fn ebml_put_uint: put_signature
   let width
-  invoke ebml_uint_width(..) ?
+  ebml_uint_width(..) ?
   ebml_put_header(edit dst, edit cursor, id, width)?
   ebml_put_be(dst, edit cursor, width, value)?
 

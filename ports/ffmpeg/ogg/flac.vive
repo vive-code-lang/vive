@@ -94,7 +94,7 @@ fn ogg_flac_chain(page:bytes, state:mutbytes, strict selected serial flags group
   stamp = 0
   invoke ogg_piece(page, ix, head, last, stamp, next, len, complete, gp) ?
   guard complete == 1
-  invoke ogg_flac_ident(page[head,len], strict, ch, .., block, headers) ?
+  ogg_flac_ident(page[head,len], strict, ch, .., block, headers) ?
   old = state.u64le[0]
   guard old == 2
   static for (offset, source) in [(8, ch), (16, rate), (24, bits)]

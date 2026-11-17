@@ -35,7 +35,7 @@ private fn bgr_420(edit src, uplane vplane:mutbytes, w h s0 u0 v0 ss us vs, edit
         while i < 2
           pos = (x +% i) *% 3
           pos = pos +% row
-          invoke sws_read_rgb(..) ?
+          sws_read_rgb(..) ?
           sr = sr +% r
           sg = sg +% g
           sb = sb +% b
@@ -175,23 +175,23 @@ private fn inverse_chroma(edit src, edit u v:mutbytes, edit layout range locatio
   phase >>= 7
   phase -%= 65536
   unit = 16384
-  invoke sws_axis_phase(iw, cw, .., xp, px, nx) ?
+  sws_axis_phase(iw, cw, .., xp, px, nx) ?
   drop target, step
   dir = 0
-  invoke sws_chroma_position(location, vsamp, dir, target) else release_x
-  invoke sws_resize_step(h, ch, step) else release_x
+  sws_chroma_position(location, vsamp, dir, target) else release_x
+  sws_resize_step(h, ch, step) else release_x
   phase = target *% step
   phase >>= 7
   phase -%= 65536
   unit = 4096
-  invoke sws_axis_phase(h, ch, .., yp, py, ny) else release_x
+  sws_axis_phase(h, ch, .., yp, py, ny) else release_x
   n = iw *% h
   owner.new(image, n) else release_y
   n = cw *% h
   owner.new(mid, n) else release_image
-  invoke sws_rgb_samples(..) else release_mid
-  invoke inverse_horizontal(image, mid, xp, .., px, nx, range) else release_mid
-  invoke inverse_vertical(u, v, mid, yp, .., py, ny) else release_mid
+  sws_rgb_samples(..) else release_mid
+  inverse_horizontal(image, mid, xp, .., px, nx, range) else release_mid
+  inverse_vertical(u, v, mid, yp, .., py, ny) else release_mid
   drop mid, image, yp, xp
   return
   release_mid:
@@ -206,9 +206,9 @@ private fn inverse_chroma(edit src, edit u v:mutbytes, edit layout range locatio
 
 fn sws_rgb_planar(edit src, edit y u v:mutbytes, edit sub layout matrix range location arithmetic w h ss ys us vs) -> yw uw vw
   let cw ch n bpp row s0 y0 u0 v0 se ye ue ve yy uu vv special
-  invoke sws_planar_shape(..) ?
+  sws_planar_shape(..) ?
   guard sub <= 2, layout <= 5, range <= 2, location <= 6, arithmetic <= 1
-  invoke sws_rgb_matrix(..) ?
+  sws_rgb_matrix(..) ?
   select.le(bpp, layout, 1, 3, 4)
   row = w *% bpp
   cw = w +% 1
@@ -218,7 +218,7 @@ fn sws_rgb_planar(edit src, edit y u v:mutbytes, edit sub layout matrix range lo
   ch >>= 1
   select.eq(ch, sub, 0, ch, h)
   n = src.len
-  invoke sws_plane_extent(n, ss, .., s0, se) ?
+  sws_plane_extent(n, ss, .., s0, se) ?
   n = y.len
   invoke sws_plane_extent(n, ys, w, h, y0, ye) ?
   n = u.len
@@ -241,10 +241,10 @@ fn sws_rgb_planar(edit src, edit y u v:mutbytes, edit sub layout matrix range lo
   guard n == 0
   direct:
   special = 1
-  invoke bgr_420(src, u, v, ..) ?
+  bgr_420(src, u, v, ..) ?
   goto luma
   filter:
-  invoke inverse_chroma(..) ?
+  inverse_chroma(..) ?
   luma:
-  invoke sws_luma_plane(src, y, ..) ?
+  sws_luma_plane(src, y, ..) ?
   return ye, ue, ve

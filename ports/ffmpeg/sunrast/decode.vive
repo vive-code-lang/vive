@@ -15,9 +15,9 @@ places: word
 
 fn sun_decode_frame(job, src:bytes, invalid unsupported) -> code
   let w h depth mode kind n start len pitch next left value, frame:RasterFrame
-  invoke sun_header(.., n, start, code) else done
+  sun_header(.., n, start, code) else done
   invoke configure(job, w, h, mode, code) else done
-  invoke sun_layout(.., len, pitch) else bad
+  sun_layout(.., len, pitch) else bad
   room = src.len -% start
   active = len
   expand = 0

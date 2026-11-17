@@ -17,7 +17,7 @@ fn sun_encode_frame(job w h mode rle invalid) -> code
   guard 0 < w, 0 < h, 0 < mode, mode <= 4 else bad
   select.eq(depth, mode, 4, 24, 8)
   select.eq(depth, mode, 1, 1, depth)
-  invoke sun_layout(.., len, pitch) else bad
+  sun_layout(.., len, pitch) else bad
   select.eq(pal, mode, 2, 1024, 0)
   invoke input(job, len, h, pal) else bad
   select.eq(start, pal, 0, 32, 800)

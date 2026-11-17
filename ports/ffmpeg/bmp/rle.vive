@@ -30,15 +30,15 @@ private fn bmp_rle4_line(edit src, row, edit pos x move reason code)
   code = src[pos]
   pos +%= 1
   if code == 0
-    invoke bmp_rle_byte(.., op) ?
+    bmp_rle_byte(.., op) ?
     guard op == 0 -> newline, is_end
     is_end:
     guard op == 1 -> stop, is_skip
     is_skip:
     if op == 2
-      invoke bmp_rle_byte(.., delta) ?
+      bmp_rle_byte(.., delta) ?
       x +%= delta
-      invoke bmp_rle_byte(.., move) ?
+      bmp_rle_byte(.., move) ?
       reason = 11
       return
     end = x +% op
@@ -66,7 +66,7 @@ private fn bmp_rle4_line(edit src, row, edit pos x move reason code)
   end = x +% code
   at = width +% 1
   guard end <= at else long_run
-  invoke bmp_rle_byte(..) ?
+  bmp_rle_byte(..) ?
   end = min(width, end)
   i = 0
   run_pixel:
@@ -143,7 +143,7 @@ private fn bmp_rle_run(edit row, edit at, count unit big color)
 private fn bmp_rle_line(edit src, edit row, depth, edit big pos x move reason code)
   let n capacity unit width rest op count span at end next color copied
   if depth == 4
-    invoke bmp_rle4_line(..) ?
+    bmp_rle4_line(..) ?
     return
   n = src.len
   capacity = row.len
@@ -158,15 +158,15 @@ private fn bmp_rle_line(edit src, edit row, depth, edit big pos x move reason co
   pos +%= 1
   at = x *% unit
   if code == 0
-    invoke bmp_rle_byte(.., op) ?
+    bmp_rle_byte(.., op) ?
     guard op == 0 -> newline, is_end
     is_end:
     guard op == 1 -> stop, is_skip
     is_skip:
     if op == 2
-      invoke bmp_rle_byte(.., count) ?
+      bmp_rle_byte(.., count) ?
       x +%= count
-      invoke bmp_rle_byte(.., move) ?
+      bmp_rle_byte(.., move) ?
       guard x < width else invalid_skip
       reason = 11
       return
@@ -200,8 +200,8 @@ private fn bmp_rle_line(edit src, edit row, depth, edit big pos x move reason co
   span = code *% unit
   end = at +% span
   guard end <= capacity else command
-  invoke bmp_rle_color(..) ?
-  invoke bmp_rle_run(row, at, code, ..) ?
+  bmp_rle_color(..) ?
+  bmp_rle_run(row, at, code, ..) ?
   x +%= code
   goto command
   newline:
@@ -254,10 +254,10 @@ fn bmp_decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at 
   at = first + at
   move = 0
   if at < left
-    invoke bmp_rle_line(src, prefix[at,span], ..) ?
+    bmp_rle_line(src, prefix[at,span], ..) ?
     goto step
   at -= suffix_at
-  invoke bmp_rle_line(src, suffix[at,span], ..) ?
+  bmp_rle_line(src, suffix[at,span], ..) ?
   step:
   guard reason >= 10 else publish
   guard move <= y else beyond

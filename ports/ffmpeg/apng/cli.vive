@@ -220,7 +220,7 @@ fn apng_mux_control(edit src, edit at, edit dst, edit duration, last, edit fn fd
   encode:
   n = 38
   pos = 0
-  invoke apng_copy(.., n) ?
+  apng_copy(.., n) ?
   write dst[28] u16be(a, b)
   n = 26
   kind = 0x6663544c

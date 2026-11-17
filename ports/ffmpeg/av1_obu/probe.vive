@@ -35,7 +35,7 @@ private fn probe_sized_obu(input, at, edit end size kind)
 fn av1_obu_probe(input)
   static for field in [pos, next, size, kind, found]
     field = 0
-  invoke probe_sized_obu(input, 0, pos, ..) ?
+  probe_sized_obu(input, 0, pos, ..) ?
   guard kind == 2, size == 0
   sequence = 0
   n = input.len
@@ -78,7 +78,7 @@ fn av1_annexb_probe(input)
   frame -= count
   kind = 0
   size = 0
-  invoke annex_unit(input[next,unit], ..) ?
+  annex_unit(input[next,unit], ..) ?
   guard kind == 2, size == 0
   pos = next + unit
   sequence = 0
@@ -86,7 +86,7 @@ fn av1_annexb_probe(input)
   annex_length(input, pos, edit unit, edit next)?
   count = next - pos + unit
   guard count <= frame
-  invoke annex_unit(input[next,unit], ..) ?
+  annex_unit(input[next,unit], ..) ?
   probe_kind(kind, edit sequence, edit found)?
   if found != 1
     pos = next + unit

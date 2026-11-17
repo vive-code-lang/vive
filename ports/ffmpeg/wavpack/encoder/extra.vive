@@ -7,7 +7,7 @@ places: word
 places dst:mutbytes
 
 private fn wv_extra_value(src:bytes, at big preshift width, edit dst, edit writer:LEBitWriter)
-  invoke read_u32_order(src, at, ..) ?
+  read_u32_order(src, at, ..) ?
   sar(value, value, preshift, 32)
   bits_le_append(edit dst, edit writer, width, value)?
 
@@ -35,10 +35,10 @@ fn wv_pack_extra_integer(left right:bytes, edit dst, samples flags width preshif
     len = dst.len
     guard amount <= len
     invoke bits_le_begin(0, writer) ?
-    invoke wv_extra_rows(..) else cancel
-    invoke bits_le_finish(.., total) else cancel
+    wv_extra_rows(..) else cancel
+    bits_le_finish(.., total) else cancel
     return total
   return 0
   cancel:
-  invoke bits_le_cancel(writer) either
+  bits_le_cancel(writer) either
   fail

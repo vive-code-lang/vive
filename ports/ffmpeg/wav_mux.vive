@@ -20,18 +20,18 @@ private fn wav_append32: wav_signature
 private fn wav_extensible(edit dst, edit cursor, format, edit mask, bits)
   field = 22
   static for field in [field, bits]
-    invoke wav_append16(.., field) ?
+    wav_append16(.., field) ?
   # In normal compliance FFmpeg leaves reserved speaker positions unspecified.
   if mask > 0x3ffff
     mask = 0
   static for field in [mask, format]
-    invoke wav_append32(.., field) ?
+    wav_append32(.., field) ?
   field = 0x00100000 # 00 00 10 00
-  invoke wav_append32(.., field) ?
+  wav_append32(.., field) ?
   field = 0xaa000080 # 80 00 00 aa
-  invoke wav_append32(.., field) ?
+  wav_append32(.., field) ?
   field = 0x719b3800 # 00 38 9b 71
-  invoke wav_append32(.., field) ?
+  wav_append32(.., field) ?
 
 # FFmpeg's default layouts for one through eight raw channels. A source
 # with known speaker positions can supply its own mask to wav_header_layout.
@@ -85,7 +85,7 @@ fn wav_header_layout(edit dst, format channels rate bits, edit mask, size) -> ou
   block = channels *% (bits >> 3)
   rate_bytes = block *% rate
   guard rate_bytes <= 0xffffffff
-  invoke wav_fmt_size(.., fmt_size) ?
+  wav_fmt_size(.., fmt_size) ?
   if fmt_size == 40
     tag = 65534
   header +%= fmt_size
@@ -107,37 +107,37 @@ fn wav_header_layout(edit dst, format channels rate bits, edit mask, size) -> ou
   cursor = 0
   field = 0x46464952 # RIFF
   static for field in [field, riff_size]
-    invoke wav_append32(.., field) ?
+    wav_append32(.., field) ?
   field = 0x45564157 # WAVE
-  invoke wav_append32(.., field) ?
+  wav_append32(.., field) ?
   field = 0x20746d66 # fmt
   static for field in [field, fmt_size]
-    invoke wav_append32(.., field) ?
+    wav_append32(.., field) ?
   static for field in [tag, channels]
-    invoke wav_append16(.., field) ?
+    wav_append16(.., field) ?
   static for field in [rate, rate_bytes]
-    invoke wav_append32(.., field) ?
+    wav_append32(.., field) ?
   static for field in [block, bits]
-    invoke wav_append16(.., field) ?
+    wav_append16(.., field) ?
   if fmt_size == 40
-    invoke wav_extensible(..) ?
+    wav_extensible(..) ?
     guard format == 1 -> data, fact
   guard format != 1 else data
   field = 0
-  invoke wav_append16(.., field) ?
+  wav_append16(.., field) ?
   fact:
   guard size != 0xffffffffffffffff else data
   field = 0x74636166 # fact
-  invoke wav_append32(.., field) ?
+  wav_append32(.., field) ?
   field = 4
-  invoke wav_append32(.., field) ?
+  wav_append32(.., field) ?
   # FFmpeg 8.1.1 reports one fact sample for a seekable, empty G.711 file;
   # the data chunk still has size zero and contains no audio.
   if frames == 0
     frames = 1
-  invoke wav_append32(.., frames) ?
+  wav_append32(.., frames) ?
   data:
   field = 0x61746164 # data
   static for field in [field, payload]
-    invoke wav_append32(.., field) ?
+    wav_append32(.., field) ?
   return cursor

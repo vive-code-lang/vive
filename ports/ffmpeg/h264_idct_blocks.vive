@@ -159,7 +159,7 @@ private fn line8: line4_signature
 # output is the number of reconstructed samples. A rejected layout writes nothing.
 private fn reconstruct_block(edit pixels block, stride depth side mode paired) -> out
   let unit val
-  invoke pixel_size(..) ?
+  pixel_size(..) ?
   if side != 4
     guard side == 8
   guard 2 >= mode
@@ -192,7 +192,7 @@ private fn reconstruct_block(edit pixels block, stride depth side mode paired) -
     col = 0
     at = origin
     repeat
-      invoke coeff(block, ..) ?
+      coeff(block, ..) ?
       add_bypass(pixels, at, unit, val)?
       drop(val)
       pos += coefsize
@@ -203,7 +203,7 @@ private fn reconstruct_block(edit pixels block, stride depth side mode paired) -
     row += 1
     guard row < side -> bypass_row, clear
   at = 0
-  invoke coeff(block, at, ..) ?
+  coeff(block, at, ..) ?
   val += 32
   if mode == 1
     rem = 0
@@ -220,7 +220,7 @@ private fn reconstruct_block(edit pixels block, stride depth side mode paired) -
     origin += stride
     row += 1
     guard row < side -> dc_row, done
-  invoke put_coeff(block, at, ..) ?
+  put_coeff(block, at, ..) ?
   pass = 0
   col = 0
   instep = coefficient_row
@@ -284,7 +284,7 @@ private fn group_position(offsets:bytes, index low limit) -> at
 # and that plane's forty-byte section of FFmpeg's nonzero cache.
 fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind) -> out
   let unit at first count
-  invoke pixel_size(..) ?
+  pixel_size(..) ?
   paired = kind == 5
   if paired == 1
     guard depth == 8
@@ -340,7 +340,7 @@ fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind
   invoke local_scan8(scan) ?
   hits = nnz[scan]
   pos = i * coeffslot
-  invoke coeff(block, .., first) ?
+  coeff(block, .., first) ?
   if paired == 1
     scan ^= 1
     neighbor = nnz[scan]
@@ -361,7 +361,7 @@ fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind
   full:
   dc = 0
   apply:
-  invoke reconstruct_block(pixels[at,span], block[pos,coeffspan], .., dc, paired, count) ?
+  reconstruct_block(pixels[at,span], block[pos,coeffspan], .., dc, paired, count) ?
   total += count
   drop(count)
   advance_one:
@@ -382,9 +382,9 @@ private fn dc_row4(data, at unit step) -> v0 v1 v2 v3
   let a b c d
   pos = at
   static for field in [a, b, c]
-    invoke coeff(.., field) ?
+    coeff(.., field) ?
     pos += step
-  invoke coeff(.., d) ?
+  coeff(.., d) ?
   ab = a + b
   diffab = a - b
   cd = c + d
@@ -409,22 +409,22 @@ private fn dc_column(edit dst, base step half unit qmul a b c d)
   bias = 128
   shift = 8
   val = z0 + z3
-  invoke quantized_dc(dst, base, ..) ?
+  quantized_dc(dst, base, ..) ?
   at = base + step
   val = z1 + z2
-  invoke quantized_dc(..) ?
+  quantized_dc(..) ?
   at = base + half
   val = z1 - z2
-  invoke quantized_dc(..) ?
+  quantized_dc(..) ?
   at += step
   val = z0 - z3
-  invoke quantized_dc(..) ?
+  quantized_dc(..) ?
 
 # The 4x4 input is separate. Only the DC slot of each 4x4 output block changes.
 fn h264_idct_luma_dc(edit dst, src:bytes, depth qmul) -> out
   let unit
   let a0 a1 a2 a3 b0 b1 b2 b3 c0 c1 c2 c3 d0 d1 d2 d3
-  invoke pixel_size(..) ?
+  pixel_size(..) ?
   step = unit * 2
   static for (offset, source) in [(16, src), (241, dst)]
     need = step * offset
@@ -457,7 +457,7 @@ private fn dc_pair(block:bytes, at step unit) -> sum diff
 # before reuse of their slots; the remaining AC coefficients stay untouched.
 fn h264_idct_chroma_dc(edit block, depth rows qmul) -> out
   let unit u0 v0 u1 v1 u2 v2 u3 v3
-  invoke pixel_size(..) ?
+  pixel_size(..) ?
   if rows != 2
     guard rows == 4
   step = unit * 32
@@ -475,14 +475,14 @@ fn h264_idct_chroma_dc(edit block, depth rows qmul) -> out
     bias = 0
     shift = 7
     val = u0 + u1
-    invoke quantized_dc(block, zero, ..) ?
+    quantized_dc(block, zero, ..) ?
     val = v0 + v1
-    invoke quantized_dc(block, step, ..) ?
+    quantized_dc(block, step, ..) ?
     val = u0 - u1
-    invoke quantized_dc(block, pitch, ..) ?
+    quantized_dc(block, pitch, ..) ?
     at = pitch + step
     val = v0 - v1
-    invoke quantized_dc(block, ..) ?
+    quantized_dc(block, ..) ?
     return 4
   u2, v2 = dc_pair(block, half, step, unit)?
   at = half + pitch

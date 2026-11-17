@@ -126,7 +126,7 @@ fn mp3_stereo_fixed(edit left right, factors:bytes, rate block mixed lsf compres
   if (mode & 1) == 0
     guard mode != 0 else done
     normalized = 0
-    invoke stereo_ms(left[0,2304], right[0,2304], ..) ?
+    stereo_ms(left[0,2304], right[0,2304], ..) ?
     goto done
   stops = 0
   pos = 2304
@@ -155,7 +155,7 @@ fn mp3_stereo_fixed(edit left right, factors:bytes, rate block mixed lsf compres
   bit = 1 << window
   idx = sfBase + window
   sf = factors[idx]
-  invoke stereo_band(left[pos,width], right[pos,width], .., count) ?
+  stereo_band(left[pos,width], right[pos,width], .., count) ?
   guard window == 0 -> short_band, short_window
   long_row:
   guard longEnd != 0 else done
@@ -172,7 +172,7 @@ fn mp3_stereo_fixed(edit left right, factors:bytes, rate block mixed lsf compres
     width = pos - begin
     select.eq(idx, band, 21, 20, band)
     sf = factors[idx]
-    invoke stereo_band(left[begin,width], right[begin,width], .., count) ?
+    stereo_band(left[begin,width], right[begin,width], .., count) ?
     pos = begin
   until band == 0
   done:

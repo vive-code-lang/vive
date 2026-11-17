@@ -55,12 +55,12 @@ private fn begin_chunk(job size) -> status
   invoke allocate(job, size, raw, rc) -> owner, report
   owner:
   pack(item, raw)
-  invoke copy_properties(.., rc) -> accept, abandon
+  copy_properties(.., rc) -> accept, abandon
   accept:
   invoke commit(item) ?
   return 0
   abandon:
-  invoke discard(item) -> report, report
+  discard(item) -> report, report
   report:
   status = rc
 

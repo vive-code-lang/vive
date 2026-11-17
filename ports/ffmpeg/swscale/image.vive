@@ -231,17 +231,17 @@ fn sws_image_lanes(src, edit dst, from to width height src_stride dst_stride lan
   y = 0
   guard from > 1, to > 1, sr == src_stride, dr == dst_stride else row
   count = width *% height
-  invoke sws_row(src[0,read], dst[0,end], .., count, y, lanes) ?
+  sws_row(src[0,read], dst[0,end], .., count, y, lanes) ?
   goto done
   row:
   guard y < height else done
   sb = y *% src_stride
   db = y *% dst_stride
-  invoke sws_row(src[sb,sr], dst[db,dr], .., width, y, lanes) ?
+  sws_row(src[sb,sr], dst[db,dr], .., width, y, lanes) ?
   y +%= 1
   goto row
   done:
   written = end
 
 fn sws_image(src, edit dst, from to width height src_stride dst_stride) -> written
-  invoke sws_image_lanes(.., 1, written) ?
+  sws_image_lanes(.., 1, written) ?

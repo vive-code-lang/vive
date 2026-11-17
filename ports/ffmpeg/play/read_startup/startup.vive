@@ -66,7 +66,7 @@ fn play_read_presentation(frame)
   invoke format_title(frame, address) -> own, seek
   own:
   pack(owner, address)
-  invoke install(owner) -> seek, seek
+  install(owner) -> seek, seek
   seek:
   invoke seek_target(frame, value) -> apply, classify
   apply:

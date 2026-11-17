@@ -90,7 +90,7 @@ private fn finish_packet(take packet, index) -> code
   return 0
   fail:
   pack(packet, job, capacity, used)
-  invoke discard_packet(packet) either
+  discard_packet(packet) either
   fail
 
 fn wv_encoder_frame(job channels samples fmt depth hz, edit index, padding invalid nomem external) -> status
@@ -122,7 +122,7 @@ fn wv_encoder_frame(job channels samples fmt depth hz, edit index, padding inval
     guard capacity <= extent else short
     channel = 0
     while channel < channels
-      invoke wv_encoder_block(..) else malformed
+      wv_encoder_block(..) else malformed
       invoke input(job, channel, 0, code) else malformed
       guard code == 0 else failed
       drop(code)
@@ -132,13 +132,13 @@ fn wv_encoder_frame(job channels samples fmt depth hz, edit index, padding inval
         invoke input(job, remaining, 1, code) else malformed
         guard code == 0 else failed
         drop(code)
-      invoke append_block(..) else malformed
+      append_block(..) else malformed
       guard code == 0 else failed
       drop(code)
       channel = next
       drop next, flags
     index = index + samples & 0xffffffff
-    invoke finish_packet(..) -> published, host_error
+    finish_packet(..) -> published, host_error
     published:
     return code
     malformed:
@@ -150,7 +150,7 @@ fn wv_encoder_frame(job channels samples fmt depth hz, edit index, padding inval
     failed:
     failure = code
     abort:
-    invoke discard_packet(packet) either
+    discard_packet(packet) either
     return failure
   guard code != 0 else host_error
   rejected:

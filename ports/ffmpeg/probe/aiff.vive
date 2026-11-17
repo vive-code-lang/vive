@@ -19,7 +19,7 @@ private fn probe_aiff_chunk(src, pos) -> action body size available next
   guard 8 <= room
   header = 8
   limit = 0x100000010
-  invoke aiff_chunk(src[pos,header], limit, .., rest) ?
+  aiff_chunk(src[pos,header], limit, .., rest) ?
   body = pos + 8
   room = total - body
   available = min(room, size)

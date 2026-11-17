@@ -15,23 +15,23 @@ private fn encode_pump(edit input, take encoder, edit writer:EncodeWriter, edit 
   next:
   guard accepted != limit else flush
   read:
-  invoke enc_read(..) else input_stopped
+  enc_read(..) else input_stopped
   submit:
-  invoke enc_send(..) else not_sent
-  invoke enc_release_sent(sent, empty) else active_error
+  enc_send(..) else not_sent
+  enc_release_sent(sent, empty) else active_error
   accepted +%= 1
   goto next
   not_sent:
   guard why == 1 else cancel
   drop(why)
-  invoke enc_retry_receive(retry, slot, ..) else cancel
-  invoke enc_write(.., slot) else discard_frame
+  enc_retry_receive(retry, slot, ..) else cancel
+  enc_write(.., slot) else discard_frame
   written +%= 1
   goto submit
   cancel:
-  invoke enc_cancel_send(..) -> active_error, active_error
+  enc_cancel_send(..) -> active_error, active_error
   discard_frame:
-  invoke enc_drop_frame(frame, empty) -> active_error, active_error
+  enc_drop_frame(frame, empty) -> active_error, active_error
   input_stopped:
   if why == 1
     drop(why)
@@ -41,17 +41,17 @@ private fn encode_pump(edit input, take encoder, edit writer:EncodeWriter, edit 
     input_ok = 0
   drop(why)
   flush:
-  invoke enc_flush(..) -> drain, flush_refused
+  enc_flush(..) -> drain, flush_refused
   flush_refused:
   guard why == 1 else active_error
   drop(why)
-  invoke enc_receive(encoder, slot, ..) else active_error
-  invoke enc_write(.., slot) else active_error
+  enc_receive(encoder, slot, ..) else active_error
+  enc_write(.., slot) else active_error
   written +%= 1
   goto flush
   drain:
-  invoke enc_drain(draining, slot, ..) else drain_stopped
-  invoke enc_write(.., slot) else draining_error
+  enc_drain(draining, slot, ..) else drain_stopped
+  enc_write(.., slot) else draining_error
   written +%= 1
   goto drain
   drain_stopped:
@@ -60,7 +60,7 @@ private fn encode_pump(edit input, take encoder, edit writer:EncodeWriter, edit 
   guard input_ok == 1
   return accepted, written
   draining_error:
-  invoke enc_close_draining(draining) -> refused, refused
+  enc_close_draining(draining) -> refused, refused
   active_error:
   invoke enc_close_encoder(encoder) -> refused, refused
   refused:
@@ -70,7 +70,7 @@ private fn encode_frames(edit input, take encoder, edit writer:EncodeWriter, lim
   let frame:FrameShell, slot:PacketShell, n m
   invoke enc_frame(frame) else close_encoder
   invoke enc_packet(slot) else close_frame_encoder
-  invoke encode_pump(.., frame, slot, limit, n, m) else free_both
+  encode_pump(.., frame, slot, limit, n, m) else free_both
   invoke enc_free_frame(frame) else free_packet
   invoke enc_free_packet(slot) ?
   return n, m
@@ -89,9 +89,9 @@ private fn encode_frames(edit input, take encoder, edit writer:EncodeWriter, lim
 # the writer. Publish counts only after frames, packets and handles are clear.
 private fn encode_to_file(edit input, take encoder, limit) -> frames packets
   let setup:EncodeSetup, writer:EncodeWriter, ended:EncodeEnded
-  invoke enc_output(setup) else close_encoder
-  invoke enc_header(..) else close_setup
-  invoke encode_frames(.., n, m) -> encoded, interrupted
+  enc_output(setup) else close_encoder
+  enc_header(..) else close_setup
+  encode_frames(.., n, m) -> encoded, interrupted
   encoded:
   success = 1
   goto trailer
@@ -100,7 +100,7 @@ private fn encode_to_file(edit input, take encoder, limit) -> frames packets
   n = 0
   m = 0
   trailer:
-  invoke enc_trailer(..) else trailer_failed
+  enc_trailer(..) else trailer_failed
   goto finish
   trailer_failed:
   success = 0
@@ -109,7 +109,7 @@ private fn encode_to_file(edit input, take encoder, limit) -> frames packets
   guard success == 1
   return n, m
   close_setup:
-  invoke enc_abort_setup(setup) -> close_encoder, close_encoder
+  enc_abort_setup(setup) -> close_encoder, close_encoder
   close_encoder:
   invoke enc_close_encoder(encoder) either
   fail
@@ -118,8 +118,8 @@ private fn encode_to_file(edit input, take encoder, limit) -> frames packets
 fn encode_mpeg4(limit) -> frames packets
   let input, encoder, n m
   invoke enc_input(input) ?
-  invoke enc_open(..) else close_input
-  invoke encode_to_file(.., n, m) else close_input
+  enc_open(..) else close_input
+  encode_to_file(.., n, m) else close_input
   invoke enc_close_input(input) ?
   return n, m
   close_input:

@@ -29,7 +29,7 @@ private fn fill_original(take plane:WvOriginalPlane, ctx channel bytes) -> plane
   return
   fail:
   pack(plane, ..)
-  invoke discard_original(plane) -> refused, refused
+  discard_original(plane) -> refused, refused
   refused:
   fail
 
@@ -41,7 +41,7 @@ private fn retain_original(take plane:WvOriginalPlane, ctx channel)
   return
   fail:
   pack(plane, ..)
-  invoke discard_original(plane) either
+  discard_original(plane) either
   fail
 
 fn wv_save_originals(ctx flags samples invalid nomem) -> code
@@ -56,8 +56,8 @@ fn wv_save_originals(ctx flags samples invalid nomem) -> code
   invoke resize_original(ctx, channel, size, address, capacity) ?
   if address != 0
     pack(plane, ..)
-    invoke fill_original(.., size) else invalid_size
-    invoke retain_original(..) else invalid_size
+    fill_original(.., size) else invalid_size
+    retain_original(..) else invalid_size
     channel +%= 1
     goto next
     done:

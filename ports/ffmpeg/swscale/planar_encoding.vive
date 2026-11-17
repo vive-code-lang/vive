@@ -83,13 +83,13 @@ fn sws_luma_plane(edit src, dst:mutbytes, edit layout range, w h s0 y0 ss ys bpp
     wp += y0
     x = 0
     while x < w
-      invoke sws_read_rgb(src, layout, rp, ..) ?
-      invoke sws_rgb_dot(.., yy, value) ?
+      sws_read_rgb(src, layout, rp, ..) ?
+      sws_rgb_dot(.., yy, value) ?
       if special == 0
         value += 524544
         sar(value, value, 9, 64)
         value <<= 1
-        invoke sws_expand_range(.., zero) ?
+        sws_expand_range(.., zero) ?
         value += 64
         sar(value, value, 7, 64)
         goto put
@@ -117,17 +117,17 @@ fn sws_rgb_samples(edit src, edit image:owner, edit layout, iw h s0 ss bpp, edit
     pos += s0
     x = 0
     while x < iw
-      invoke sws_read_rgb(..) ?
+      sws_read_rgb(..) ?
       pos += bpp
       if half != 0
-        invoke sws_read_rgb(.., nr, ng, nb) ?
+        sws_read_rgb(.., nr, ng, nb) ?
         r += nr
         g += ng
         b += nb
         drop nr, ng, nb
         pos += bpp
-      invoke sws_rgb_dot(.., uu, u) ?
-      invoke sws_rgb_dot(.., vv, v) ?
+      sws_rgb_dot(.., uu, u) ?
+      sws_rgb_dot(.., vv, v) ?
       static for field in [u, v]
         field += bias
         sar(field, field, shift, 64)

@@ -580,7 +580,7 @@ private fn jpeg_scan_component(edit state, n id, edit index base)
   let named
   index = 0
   search:
-  invoke jpeg_component(..) ?
+  jpeg_component(..) ?
   named = state[base]?
   if named != id
     index += 1

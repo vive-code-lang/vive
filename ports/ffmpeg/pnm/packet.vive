@@ -34,12 +34,12 @@ private fn packet_field(src, edit at, mode ceiling, edit value complete separate
   at += 1
   guard byte == 10 -> skip, comment
   classify:
-  invoke packet_space(..) ?
+  packet_space(..) ?
   guard space != 1 else skip
   length = 0
   phase = 0
   token:
-  invoke packet_space(..) ?
+  packet_space(..) ?
   if space != 1
     guard length != 31 else finish
     guard mode != 0, phase != 2 else advance

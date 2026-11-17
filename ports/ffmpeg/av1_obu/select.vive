@@ -32,4 +32,4 @@ fn av1_select_config_obu(input:bytes, kinds forbidden) -> end begin payload_at p
   return n, n, n, 0, 0
 
 fn av1_sequence_unit(input:bytes) -> payload_at payload_bytes
-  invoke av1_select_config_obu(input, 0x2, 0, _, _, .., _) ?
+  av1_select_config_obu(input, 0x2, 0, _, _, .., _) ?

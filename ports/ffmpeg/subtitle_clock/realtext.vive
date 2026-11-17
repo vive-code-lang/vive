@@ -99,11 +99,11 @@ fn realtext_header(job max invalid nomem) -> result
   invoke begin(job, 100) ?
   handle = job
   pack(buffer, handle)
-  invoke events(..) -> complete, failed
+  events(..) -> complete, failed
   complete:
   code = status
   invoke close_buffer(buffer) ?
   return code
   failed:
-  invoke close_buffer(buffer) either
+  close_buffer(buffer) either
   fail
