@@ -165,8 +165,7 @@ fn remux_mux_times(edit previous pts dts, nonstrict)
   pts = dts
   goto monotonic
   middle:
-  pts = floor
-  dts = floor
+  pts, dts = floor, floor
   monotonic:
   guard previous != 0x8000000000000000 else done
   floor = previous

@@ -48,7 +48,7 @@ private fn slice_edge_match<T>(edit data pattern:slice<T>, back) -> same
 
 static for (kind, value) in [(starts, 0), (ends, 1)]
   fn slice_{kind}_with<T>(edit data pattern:slice<T>) -> same
-    invoke slice_edge_match(data, pattern, value, same) ?
+    slice_edge_match(data, pattern, value, same)?
 
 private fn slice_strip_edge<T>(edit data pattern:slice<T>, back) -> rest:slice<T>@data
   slice_edge_match(..) ?
@@ -61,7 +61,7 @@ private fn slice_strip_edge<T>(edit data pattern:slice<T>, back) -> rest:slice<T
 
 static for (kind, value) in [(prefix, 0), (suffix, 1)]
   fn slice_strip_{kind}<T>(edit data pattern:slice<T>) -> rest:slice<T>@data
-    invoke slice_strip_edge(data, pattern, value, rest) ?
+    slice_strip_edge(data, pattern, value, rest)?
 
 fn slice_is_sorted<T>(edit data:slice<T>) -> sorted
   let previous item:ref<T>, order

@@ -81,9 +81,7 @@ arithmetic checked
 
 private fn decode_plane(packet, edit dst, shared offset size begin capacity origin stride height plane start) -> next
   let len
-  row = 0
-  pos = start
-  line = origin
+  row, pos, line = 0, start, origin
   signed = stride >> 63
   select.eq(logical, signed, 0, stride, 0)
   lp = plane *% height

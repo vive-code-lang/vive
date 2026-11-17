@@ -19,8 +19,7 @@ places identity output work:mutbytes
 arithmetic wrapping
 
 private fn collection_token(output, at first stop) -> next
-  pos = at
-  i = first
+  pos, i = at, first
   while i < stop
     value = i
     invoke collection_octet(value) ?

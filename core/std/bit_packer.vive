@@ -9,9 +9,7 @@ places: word
 places writer:LEBitWriter
 
 fn bits_le_begin(start) -> writer
-  next = start
-  cache = 0
-  held = 0
+  next, cache, held = start, 0, 0
   pack(writer, ..)
 
 fn bits_le_position(edit writer) -> pos
@@ -44,8 +42,7 @@ fn bits_le_append(edit dst:mutbytes, edit writer, width value)
       next +%= 4
       joined >>= 32
       total -%= 32
-    cache = joined
-    held = total
+    cache, held = joined, total
 
 # Emit the final one to four octets with zero high padding. Refusal preserves
 # the writer and leaves every byte untouched so a caller can retry.

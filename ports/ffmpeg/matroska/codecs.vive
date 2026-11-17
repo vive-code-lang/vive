@@ -60,9 +60,7 @@ fn mkv_opus_private(src, at size rate channels track end delay)
   let ch skip inputRate gain
   ch, skip, inputRate, gain = opus_head(src, at, size)?
   guard ch == channels, inputRate == rate
-  id = 0x56aa
-  a = 0
-  b = 0
+  id, a, b = 0x56aa, 0, 0
   invoke ebml_find(src, track, end, id, a, b) ?
   guard 0 < a
   ticks = skip * 1000000000 + 24000
@@ -171,8 +169,7 @@ fn mkv_data_views(src private:bytes, edit pos, size privateAt privateLen key sta
   width &= 3
   width += 1
   end = pos + size
-  length = 0
-  idr = 0
+  length, idr = 0, 0
   while pos != end
     guard width <= end - pos
     field = pos + width

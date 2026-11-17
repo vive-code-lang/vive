@@ -26,10 +26,9 @@ arithmetic wrapping
 
 private fn probe_sized_obu(input, at, edit end size kind)
   room = input.len - at
-  invoke av1_sized_obu_header(input[at,room], span, body, tag) ?
+  av1_sized_obu_header(input[at,room], span, body, tag)?
   end = at + span
-  size = body
-  kind = tag
+  size, kind = body, tag
 
 fn av1_obu_probe(input)
   static for field in [pos, next, size, kind, found]
@@ -53,14 +52,12 @@ private fn annex_length(input, at, edit value next)
   length, after = av1_obu_payload_size(input, at)?
   guard length <= 0xffffffff
   guard input[after - 1] < 0x80
-  value = length
-  next = after
+  value, next = length, after
 
 private fn annex_unit(input, edit kind size)
   let total start body tag temporal spatial
   total, start, body, tag, temporal, spatial = av1_obu_header(input)?
-  kind = tag
-  size = body
+  kind, size = tag, body
 
 fn av1_annexb_probe(input)
   static for field in [temporal, frame, unit, pos, next, found]
@@ -73,8 +70,7 @@ fn av1_annexb_probe(input)
   count = next - pos + unit
   guard count < frame
   frame -= count
-  kind = 0
-  size = 0
+  kind, size = 0, 0
   annex_unit(input[next,unit], ..) ?
   guard kind == 2, size == 0
   pos = next + unit

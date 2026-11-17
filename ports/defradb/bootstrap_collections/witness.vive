@@ -5,10 +5,7 @@ places: word
 # Reuse one caller-owned buffer in both tables, then drop it before any get.
 private fn populated(edit a b, c d) -> registry:Registry
   let input:owner
-  left = 0
-  right = 1
-  row = 0
-  extra = 1
+  left, right, row, extra = 0, 1, 0, 1
   registry_create(registry) else failed
   collection_create(registry, left) else drop_registry
   collection_create(registry, right) else drop_registry
@@ -23,7 +20,7 @@ private fn populated(edit a b, c d) -> registry:Registry
   invoke collection_insert(registry, left, extra, input) ?
   owner.store(input, 0, 253) ?
   owner.store(input, 1, 254) ?
-  invoke collection_insert(registry, left, row, input) -> drop_both, occupied_row
+  collection_insert(registry, left, row, input) -> drop_both, occupied_row
   occupied_row:
   drop(input)
   collection_create(registry, left) -> drop_registry, duplicate_left
@@ -43,9 +40,9 @@ fn observe(edit a b, c d selector handle field) -> result
   if try populated(..)
     view = &registry
     if try collection_get(view, .., result)
-      drop view, registry
+      drop registry
       return
-    drop view, registry
+    drop registry
   fail
 
 private fn match_field(edit view:ref<Registry>, selector row field expected, edit mask)
@@ -64,15 +61,7 @@ private fn match_absent(edit view:ref<Registry>, selector row field, edit mask)
 
 fn observe_all(edit a b, c d) -> result
   let registry:Registry, view:ref<Registry>
-  left = 0
-  right = 1
-  invalid = 2
-  row = 0
-  extra = 1
-  x = 0
-  y = 1
-  marker = 97
-  mask = 0
+  left, right, invalid, row, extra, x, y, marker, mask = 0, 1, 2, 0, 1, 0, 1, 97, 0
   populated(..) else failed
   view = &registry
   on fail goto close
@@ -84,16 +73,13 @@ fn observe_all(edit a b, c d) -> result
   invoke match_absent(view, right, extra, x, mask) ?
   invoke match_absent(view, invalid, row, x, mask) ?
   result = mask
-  drop view, registry
+  drop registry
   return
   close:
-  drop view, registry
+  drop registry
   failed:
   fail
 
 fn main() -> result
-  a = 11
-  b = 13
-  c = 29
-  d = 31
+  a, b, c, d = 11, 13, 29, 31
   result = observe_all(edit a, edit b, c, d)?

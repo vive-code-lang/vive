@@ -10,17 +10,13 @@ private fn mkv_group(src:bytes, start end, edit block stop key duration padding)
   p = start
   static for field in [tag, a, b, open, block]
     field = 0
-  key = 1
-  havePadding = 0
-  padding = 0
-  duration = 0xffffffffffffffff
+  key, havePadding, padding, duration = 1, 0, 0, 0xffffffffffffffff
   while p != end
     invoke ebml_element(src, p, end, tag, a, b, open) ?
     guard open == 0
     if tag == 0xa1
       guard block == 0
-      block = a
-      stop = b
+      block, stop = a, b
       goto advance
     if tag == 0x9b
       guard duration == 0xffffffffffffffff
@@ -55,15 +51,7 @@ fn mkv_level_one(tag, edit out)
 # All returned offsets index this immutable element body. A missing Cluster
 # timestamp is checked after track selection, as in the full source reader.
 fn mkv_block_detail(src:bytes, start end simple clusterTime) -> track pts key blockAt payloadAt payloadEnd blockDuration laceMode discardNs
-  pad = 0
-  block = start
-  stop = end
-  keyval = 0
-  dt = 0xffffffffffffffff
-  tn = 0
-  w = 0
-  ones = 0
-  max = 8
+  pad, block, stop, keyval, dt, tn, w, ones, max = 0, start, end, 0, 0xffffffffffffffff, 0, 0, 0, 8
   if simple != 1
     guard simple == 0
     mkv_group(src, start, end, edit block, edit stop, edit keyval, edit dt, edit pad)?
@@ -90,13 +78,7 @@ fn mkv_block_detail(src:bytes, start end simple clusterTime) -> track pts key bl
   # Pinned Matroska demux leaves negative absolute block times unclocked.
   ticks = 0x8000000000000000
   packet:
-  track = tn
-  pts = ticks
-  key = keyval
-  blockAt = block
-  payloadAt = at
-  payloadEnd = stop
-  blockDuration = dt
+  track, pts, key, blockAt, payloadAt, payloadEnd, blockDuration = tn, ticks, keyval, block, at, stop, dt
   laceMode = (flags >> 1) & 3
   discardNs = pad
 
@@ -129,8 +111,7 @@ fn mkv_packet_detail(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, 
       guard open == 0, tag != 0x1549a966, tag != 0x1654ae6b
       cursor = b
       goto loop
-    cursor = a
-    clusterTime = 0xffffffffffffffff
+    cursor, clusterTime = a, 0xffffffffffffffff
     if open == 0
       clusterEnd = b
       goto loop
@@ -171,18 +152,7 @@ fn mkv_packet_detail(src:bytes, segmentEnd, edit cursor clusterEnd clusterTime, 
   if selected != 1
     drop selected, tn, stamp, keyval, blk, at, stop, dt, mode, pad
     goto loop
-  track = tn
-  pts = stamp
-  key = keyval
-  blockAt = blk
-  payloadAt = at
-  payloadEnd = stop
-  blockDuration = dt
-  laceMode = mode
-  discardNs = pad
-  next = cursor
-  bound = clusterEnd
-  base = clusterTime
+  track, pts, key, blockAt, payloadAt, payloadEnd, blockDuration, laceMode, discardNs, next, bound, base = tn, stamp, keyval, blk, at, stop, dt, mode, pad, cursor, clusterEnd, clusterTime
   return
   eof:
   return segmentEnd, 0, 0, 0, 0, 0, 0, 0, 0, 0xffffffffffffffff, 0, 0

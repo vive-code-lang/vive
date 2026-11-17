@@ -34,8 +34,7 @@ fn policy_map_with_capacity_and_hasher<K,V,P>(cap, take builder) -> map ! builde
   chained_capacity_for(edit room, cap)?
   chained_storage(.., room, mask) ?
   ready:
-  top = 0
-  free = 0
+  top, free = 0, 0
   pack(map, .., builder)
   return
   release_cells:
@@ -59,8 +58,7 @@ private fn policy_rehash<K,V>(edit cells:slots<PolicyCell<K,V>>, edit meta:owner
     chained_storage(fresh, nextmeta, next_cap, newmask) else refused
     dirs = newmask +% 1
     old_dirs = mask +% 1
-    out = 0
-    bucket = 0
+    out, bucket = 0, 0
     on fail goto broken
     if top != 0
       while bucket < old_dirs
@@ -85,9 +83,7 @@ private fn policy_rehash<K,V>(edit cells:slots<PolicyCell<K,V>>, edit meta:owner
     drop(meta)
     move(fresh, cells)
     move(nextmeta, meta)
-    mask = newmask
-    top = out
-    free = 0
+    mask, top, free = newmask, out, 0
   return
   refused:
   fail
@@ -115,8 +111,7 @@ fn policy_map_reserve<K,V,P>(edit map, extra)
   fail
 
 fn policy_map_capacity<K,V,P>(edit map:ref<PolicyMap<K,V,P>>) -> cap
-  cells = &map.cells
-  cap = cells.capacity
+  cap = map.cells.capacity
 
 # pred names the word linking to the matched cell, or to zero at the chain end.
 private fn policy_find<K,V,P>(edit map:ref<PolicyMap<K,V,P>>, edit query, hash) -> pred i, cell:ref<PolicyCell<K,V>>@map ! pred
@@ -187,8 +182,6 @@ fn policy_map_try_insert<K,V,P>(edit map, take key, take value:V) ! key, value, 
   duplicate = 0
   fail
   no_digest:
-  drop(query)
-  drop(state)
   duplicate = 0
   fail
   broken:
@@ -198,7 +191,7 @@ fn policy_map_try_insert<K,V,P>(edit map, take key, take value:V) ! key, value, 
 
 fn policy_map_get_key_value<K,V,P>(edit map:ref<PolicyMap<K,V,P>>, edit query) -> key:ref<K>@map, value:ref<V>@map
   let hash pred i, cell:ref<PolicyCell<K,V>>
-  invoke policy_digest(map, query, hash) ?
+  policy_digest(map, query, hash)?
   policy_find(..) ?
   key = &cell.key
   value = &cell.value

@@ -14,8 +14,7 @@ private fn block_remove_pair(edit v)
 fn block_rgb_rgba(src:bytes, edit dst:mutbytes, w)
   let n
   divmod(groups, tail, w, 4) ?
-  i = 0
-  o = 0
+  i, o = 0, 0
   while groups
     read src[edit i] u64le(a) u32le(b)
     t = a >> 48
@@ -34,8 +33,7 @@ fn block_rgb_rgba(src:bytes, edit dst:mutbytes, w)
 fn block_rgba_rgb(src:bytes, edit dst:mutbytes, w)
   let n
   divmod(groups, tail, w, 4) ?
-  i = 0
-  o = 0
+  i, o = 0, 0
   while groups
     static for field in [a, b]
       read src[edit i] u64le(field)

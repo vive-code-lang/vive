@@ -26,8 +26,7 @@ fn hevc_annexb_config(src, job) -> width total status
   length &= 3
   length += 1
   arrays = src[22]
-  used = 0
-  pos = 23
+  used, pos = 0, 23
   while arrays
     bytes.load(kind, src, pos) -> have_type, missing_type
     missing_type:
@@ -44,8 +43,7 @@ fn hevc_annexb_config(src, job) -> width total status
     read_count:
     bytes.read(count, src, pos, u16be) -> count_ok, short_count
     short_count:
-    count = 0
-    pos = n
+    count, pos = 0, n
     goto next_array
     count_ok:
     pos += 2
@@ -121,8 +119,7 @@ fn hevc_annexb_packet(src, width extra_size job) -> status
     guard seen != 0 else grow
     ps(kind) -> insert, grow
     insert:
-    extra = extra_size
-    injected = 1
+    extra, injected = extra_size, 1
     grow:
     guard (size + 4 + extra) <= 0x7fffffff
     grow_packet(job, body, .., rc) else failed
@@ -136,5 +133,5 @@ fn hevc_annexb_emit(src extra:bytes, edit dst:mutbytes) -> used
   prefix = extra.len
   n = src.len + 4
   invoke byte_copy(extra, dst[0,prefix], copied) ?
-  invoke nal_copy_start4(src, dst[prefix,n], written) ?
+  nal_copy_start4(src, dst[prefix,n], written)?
   used = prefix + written

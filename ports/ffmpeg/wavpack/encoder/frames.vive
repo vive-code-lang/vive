@@ -108,9 +108,7 @@ fn wv_encoder_frame(job channels samples fmt depth hz, edit index, padding inval
   guard capacity <= (0x7fffffff - padding) else bad
   allocate(job, capacity, code, ..) ?
   if present
-    handle = job
-    claimed = capacity
-    empty = 0
+    handle, claimed, empty = job, capacity, 0
     pack(packet, handle, claimed, empty)
     failure = code
     guard code == 0 else abort

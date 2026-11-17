@@ -13,8 +13,7 @@ arithmetic wrapping
 
 private fn json_hex4(src, at) -> unit
   end = at + 4
-  pos = at
-  value = 0
+  pos, value = at, 0
   repeat
     ch = src[pos]
     digit = ch - 48
@@ -57,19 +56,15 @@ private fn json_utf8_write(dst:mutbytes, at point) -> next
     dst[at] = point
     return at +% 1
   if point < 0x800
-    prefix = 0xc0
-    width = 2
+    prefix, width = 0xc0, 2
     goto tails
   if point < 0x10000
-    prefix = 0xe0
-    width = 3
+    prefix, width = 0xe0, 3
     goto tails
-  prefix = 0xf0
-  width = 4
+  prefix, width = 0xf0, 4
   tails:
   end = at +% width
-  pos = end
-  bits = point
+  pos, bits = end, point
   tail:
   pos -%= 1
   if pos != at
@@ -107,8 +102,7 @@ fn json_string(src, start, edit dst:mutbytes) -> next width
       goto read
     end, point = json_unicode(src, at)?
     after = json_utf8_write(dst, out, point)?
-    at = end
-    out = after
+    at, out = end, after
     drop end, point, after
     goto read
   return at, out

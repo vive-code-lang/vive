@@ -59,4 +59,4 @@ fn mjpega_write(src:bytes, edit dst:mutbytes, quant huff frame scan data)
     dst.u32be[index] = size
   write dst[22] u32be(0, quant, huff, frame, scan, data)
   body = n - 2
-  invoke byte_copy(src[2,body], dst[46,body], copied) ?
+  byte_copy(src[2,body], dst[46,body], copied)?

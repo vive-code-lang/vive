@@ -4,9 +4,7 @@ arithmetic wrapping
 # shifted at bit 63 with u64 arithmetic. A continued tenth byte refuses.
 private fn read_varint(input:bytes, edit pos value reason:word)
   size = input.len
-  value = 0
-  shift = 0
-  reason = 0
+  value, shift, reason = 0, 0, 0
   next:
   if pos < size
     read input[edit pos] u8(octet)
@@ -33,11 +31,7 @@ fn decode(input:bytes) -> status version codec hash offset length consumed:word
   read_varint(input, edit pos, edit c, edit why)?
   guard why == 0 else failed
   guard v == 0x12, c == 0x20 else versioned
-  v = 0
-  c = 0x70
-  h = 0x12
-  size = 32
-  why = 6
+  v, c, h, size, why = 0, 0x70, 0x12, 32, 6
   goto extent
   versioned:
   if v != 1

@@ -37,6 +37,103 @@ def observe(fn, *inputs):
 def main():
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
+private fn compute(val xb yb:word) -> out:f32
+  let x y:f32
+  fp.from_bits(x, xb) ?
+  fp.from_bits(y, yb) ?
+  out = (x + y) * -y
+fn caller(val xb yb) -> narrow wide negzero
+  let result:f32, x y z copy:f64
+  result = compute(xb, yb)?
+  narrow = result.bits
+  fp.of_word(x, 5)
+  fp.of_word(y, 2)
+  z = x / y - y
+  wide = z.bits
+  fp.of_word(z, 0)
+  z = -z
+  copy = z
+  negzero = copy.bits
+""", [WORD, WORD])
+        assert observe(fn, 0x3fc00000, 0x40000000) == (
+            0xc0e00000, 0x3fe0000000000000, 0x8000000000000000)
+        assert observe(fn, 0x4b800000, 0x3f800000)[0] == 0xcb800000
+
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
+private fn pair<A,B>(val x) -> a b = x, x
+fn caller(val input) -> first second less
+  if input
+    x, y = input, 1
+  else
+    x, y = 2, 3
+  first, second = pair<word,word>(input)?
+  less, second = x<y, x
+  first = y
+""", [WORD])
+        for n, expected in [(0, (3, 2, 1)), (1, (1, 1, 0)), (7, (1, 7, 0))]:
+            assert observe(fn, n) == expected
+
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
+private fn count(edit visits, n) -> value
+  visits +%= 1
+  return n
+fn caller(name:bytes, n) -> visits category chosen
+  visits = 0
+  match count(edit visits, n)?
+    2 | 5 | 6 => chosen = 1
+    6 | 9 => chosen = 2
+    _ => chosen = 0
+  match name
+    "small" | "x" =>
+      visits +%= 1
+      category = 11
+    "x" | "other" => category = 12
+    _ => category = 13
+""", [c.c_void_p, c.c_size_t, WORD])
+        for name, n, expected in [(b"x", 6, (2, 11, 1)), (b"small", 9, (2, 11, 2)),
+                                   (b"other", 2, (1, 12, 1)), (b"", 7, (1, 13, 0))]:
+            data = c.create_string_buffer(name)
+            assert observe(fn, data, len(name), n) == expected
+
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
+private record Leaf cells:slots<word> used:word
+private record Branch leaf:Leaf
+private record Tree branch:Branch
+private fn sizes(tree:ref<Tree>) -> used live reserved
+  return tree.branch.leaf.used, tree.branch.leaf.cells.len, tree.branch.leaf.cells.capacity
+fn caller(n) -> used live reserved
+  let cells:slots<word>, leaf:Leaf, branch:Branch, tree:Tree
+  slots.init(cells, n) ?
+  if n
+    marker = 1
+    slots.put(cells, 0, marker) else empty
+  tag = 4
+  pack(leaf, cells, tag)
+  pack(branch, leaf)
+  pack(tree, branch)
+  measured = 0
+  with edit tree
+    measured = tree.branch.leaf.used
+  root = &tree
+  sizes(root, ..) else bad_root
+  used +%= measured
+  drop root, tree
+  return
+  bad_root:
+  drop root, tree
+  fail
+  empty:
+  drop(cells)
+  fail
+""", [WORD])
+        for capacity in (0, 8):
+            assert observe(fn, capacity) == (8, int(capacity != 0), capacity)
+
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
 type Backing<T> = slots<T>
 private record Stats len:word capacity:word
 private fn observe(table:ref<Backing<word>>, stats:ref<Stats>) -> stored reserved declared
@@ -95,8 +192,9 @@ fn caller(val x) -> a b ok
   let box:Box<word>
   payload = x ^ 255
   pack(box, payload)
-  invoke split(x, _, _) ?
-  invoke open_box<word>(box, x, resident, step) else refused
+  split(x, _, _)?
+  on fail goto refused
+  open_box<word>(box, x, resident, step)?
   return resident, step, 1
   refused:
   return resident, 0, 0

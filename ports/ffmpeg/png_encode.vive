@@ -75,24 +75,19 @@ fn png_encode_prefix(frame, edit dst:mutbytes, w h layout adam little) -> writte
   dst.u64be[0] = 0x89504e470d0a1a0a
   write dst[16] u32be(w, h) u16be(layout, 0)
   dst[28] = adam
-  kind = 0x49484452
-  size = 13
+  kind, size = 0x49484452, 13
   png_encode_chunk(dst[8,25], .., n) ?
   drop(n)
   write dst[41] u32be(0, 1)
   dst[49] = 0
-  kind = 0x70485973
-  size = 9
+  kind, size = 0x70485973, 9
   png_encode_chunk(dst[33,21], .., n) ?
   drop(n)
   pos = 54
   guard layout == 0x0803 else finish
   guard 1102 <= cap
   index = stride *% h
-  rgb_at = 62
-  alpha_at = 842
-  last = 0
-  n = 0
+  rgb_at, alpha_at, last, n = 62, 842, 0, 0
   repeat
     if little
       entry = frame.u32le[index]
@@ -109,14 +104,12 @@ fn png_encode_prefix(frame, edit dst:mutbytes, w h layout adam little) -> writte
     alpha_at +%= 1
   until n >= 256
   drop(n)
-  kind = 0x504c5445
-  size = 768
+  kind, size = 0x504c5445, 768
   png_encode_chunk(dst[54,780], .., n) ?
   pos +%= n
   drop(n)
   guard last != 0 else finish
-  kind = 0x74524e53
-  size = 256
+  kind, size = 0x74524e53, 256
   png_encode_chunk(dst[pos,268], .., n) ?
   pos +%= n
   finish:
@@ -137,8 +130,7 @@ private fn png_encode_copy_row(src:bytes, row)
 # Select pixels from the original raw row. Packed monochrome is MSB first;
 # every Adam7 output row starts a fresh byte and zeroes its own padding.
 private fn png_encode_gather(frame, row, base, edit x, dx cols bits)
-  dest = 0
-  i = 0
+  dest, i = 0, 0
   if bits != 1
     bpp = bits >> 3
     wide_pixel:
@@ -153,8 +145,7 @@ private fn png_encode_gather(frame, row, base, edit x, dx cols bits)
     x +%= dx
     i +%= 1
     guard i < cols -> wide_pixel, done
-  packed = 0
-  bit = 0
+  packed, bit = 0, 0
   mono_pixel:
   at = x >> 3
   value = frame[base +% at]
@@ -168,8 +159,7 @@ private fn png_encode_gather(frame, row, base, edit x, dx cols bits)
   if bit != 8
     guard i >= cols else mono_pixel
   write row[edit dest] u8(packed)
-  packed = 0
-  bit = 0
+  packed, bit = 0, 0
   guard i >= cols else mono_pixel
   done:
 

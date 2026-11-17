@@ -116,7 +116,7 @@ private fn vector_dedup_adjacent<D,P,S,T,K>(edit vec, edit policy, edit settleme
   keep_last:
   compact.keep(cursor, earlier) -> finish, keep_last
   finish:
-  invoke compact_finish(cursor, vec) ?
+  compact_finish(cursor, vec)?
   done:
   return
   restore:
@@ -236,7 +236,7 @@ fn vector_dedup_by_ref<P,T>(edit vec, edit policy)
   keep_last:
   compact.keep(cursor, earlier) -> close, keep_last
   close:
-  invoke compact_finish(cursor, vec) ?
+  compact_finish(cursor, vec)?
   done:
   return
   failed_comparison:

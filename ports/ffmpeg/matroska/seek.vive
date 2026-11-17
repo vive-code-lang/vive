@@ -11,9 +11,7 @@ arithmetic wrapping
 # at its microsecond precision, including .125, 1. and whole seconds.
 fn mkv_time_us(text:bytes) -> us
   n = text.len
-  p = 0
-  value = 0
-  seen = 0
+  p, value, seen = 0, 0, 0
   whole:
   if p != n
     read text[edit p] u8(digit)
@@ -24,8 +22,7 @@ fn mkv_time_us(text:bytes) -> us
       value += digit
       seen = 1
       goto whole
-    scale = 100000
-    part = 0
+    scale, part = 100000, 0
     fraction_digit:
     guard p != n else combine
     guard 0 < scale
@@ -50,15 +47,13 @@ fn mkv_time_us(text:bytes) -> us
 # claimed relative offset against the actual Cluster ID before borrowing it.
 private fn mkv_cue_position(src:bytes, edit p, end track base limit, edit found offset)
   let next a b
-  wanted = 0xb7
-  none = 0xffffffffffffffff
+  wanted, none = 0xb7, 0xffffffffffffffff
   static for field in [num, pos, tag, body, stop, open, found]
     field = 0
   scan:
   next, a, b = mkv_child(src, edit p, end, wanted)?
   guard a != 0 else done
-  p = next
-  id = 0xf7
+  p, id = next, 0xf7
   invoke ebml_field(src, a, b, id, none, num) ?
   guard num == track else advance
   id = 0xf1
@@ -67,8 +62,7 @@ private fn mkv_cue_position(src:bytes, edit p, end track base limit, edit found 
   pos += base
   invoke ebml_element(src, pos, limit, tag, body, stop, open) else advance
   guard tag == 0x1f43b675 else advance
-  offset = pos
-  found = 1
+  offset, found = pos, 1
   goto done
   advance:
   drop next, a, b
@@ -88,17 +82,12 @@ fn mkv_seek_cue(src:bytes, media track target) -> anchor floor dynamic
   at = limit
   invoke ebml_element(src, at, n, tag, base, limit, open) ?
   guard tag == 0x18538067
-  zero = 0
-  one = 1
-  wanted = 0x1c53bb6b
+  zero, one, wanted = 0, 1, 0x1c53bb6b
   next, p, end = mkv_segment_section(src, edit zero, media, one, wanted)?
   chosen = media
   static for field in [cut, seen, later, total]
     field = 0
-  none = 0xffffffffffffffff
-  tick = 0
-  found = 0
-  offset = 0
+  none, tick, found, offset = 0xffffffffffffffff, 0, 0, 0
   guard p != 0 else finish
   scan:
   wanted = 0xbb
@@ -114,9 +103,7 @@ fn mkv_seek_cue(src:bytes, media track target) -> anchor floor dynamic
   if tick <= target
     if seen != 0
       guard cut <= tick else advance
-    chosen = offset
-    cut = tick
-    seen = 1
+    chosen, cut, seen = offset, tick, 1
     goto advance
   later = 1
   advance:
@@ -127,9 +114,6 @@ fn mkv_seek_cue(src:bytes, media track target) -> anchor floor dynamic
   if 1 >= total
     seen = 0
   if seen == 0
-    chosen = media
-    cut = 0
-    later = 0
-  anchor = chosen
-  floor = cut
+    chosen, cut, later = media, 0, 0
+  anchor, floor = chosen, cut
   dynamic = later ^ 1

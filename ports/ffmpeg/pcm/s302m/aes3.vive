@@ -13,14 +13,12 @@ private fn aes_shape(channels bits) -> pairs stride lane align
   guard rem == 0
   pairWidth +%= 1
   if bits == 16
-    lane = 2
-    align = 0
+    lane, align = 2, 0
     goto finish
   lane = 4
   align = 32 -% bits
   finish:
-  pairs = pairCount
-  stride = pairWidth
+  pairs, stride = pairCount, pairWidth
 
 fn aes3_header(packet:bytes) -> channels bits samples used rate
   let pairs stride lane align
@@ -117,9 +115,7 @@ private fn put_pair(edit dst, edit pos, stride, edit value)
 arithmetic wrapping
 
 private fn get_pair(src, edit pos, stride) -> value
-  count = stride
-  packed = 0
-  shift = 0
+  count, packed, shift = stride, 0, 0
   repeat
     bytes.load(byte, src, pos) ?
     invoke bits_reverse8(byte) ?
@@ -151,9 +147,7 @@ fn aes3_pack(src, edit dst, channels bits big, edit phase) -> out next
   tmp <<= 2
   h ^= tmp
   bytes.write(dst, 0, u32be, h) ?
-  at = 0
-  written = 4
-  left = pairs
+  at, written, left = 0, 4, pairs
   shift = bits + 4
   frame:
   if at != length
@@ -175,8 +169,7 @@ fn aes3_pack(src, edit dst, channels bits big, edit phase) -> out next
     guard phase == 192 else frame
     phase = 0
     goto frame
-  next = phase
-  out = written
+  next, out = phase, written
 
 # A burst is recognized only after two leading silent stereo pairs. Its type
 # comes from the first sample of the following complete pair.
@@ -190,15 +183,12 @@ private fn scan_burst(bits first second, edit quiet state kind)
     state = 2
     guard 2 <= quiet else done
     if bits == 16
-      a = 0xf872
-      b = 0x4e1f
+      a, b = 0xf872, 0x4e1f
       goto match
     if bits == 20
-      a = 0x6f872
-      b = 0x54e1f
+      a, b = 0x6f872, 0x54e1f
       goto match
-    a = 0x96f872
-    b = 0xa54e1f
+    a, b = 0x96f872, 0xa54e1f
     match:
     guard first == a, second == b else done
     state = 1
@@ -236,8 +226,7 @@ fn aes3_unpack(src, edit dst, channels bits big mode) -> out action kind
       scan_burst(bits, first, second, edit quiet, edit state, edit burst)?
     static for field in [first, second]
       put_native(edit dst, edit written, lane, align, big, edit field)?
-  out = written
-  action = 0
+  out, action = written, 0
   guard burst != 32 else finish
   if mode == 3
     action = 2

@@ -26,8 +26,7 @@ fn vp8_key_raster(src:bytes, edit cfg modes context coeff edge parts:mutbytes, s
     context[at] = 0
     at +%= 1
   until at >= ctxsize
-  y = 0
-  mb = 0
+  y, mb = 0, 0
   repeat
     x = 0
     group = (count -% 1 & y) <<% 3
@@ -52,8 +51,7 @@ fn vp8_key_raster(src:bytes, edit cfg modes context coeff edge parts:mutbytes, s
   until y >= rows
   at = cfg[4]
   if at != 0
-    y = 0
-    mb = 0
+    y, mb = 0, 0
     repeat
       x = 0
       repeat

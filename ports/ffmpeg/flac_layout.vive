@@ -90,8 +90,7 @@ private fn flac_mask_number: mask_signature
   goto digits
   finish:
   guard 0 < value
-  bits = value
-  count = 0
+  bits, count = value, 0
   repeat
     bits &= bits - 1
     count += 1
@@ -149,7 +148,6 @@ fn flac_channel_mask(src, channels) -> out
 fn flac_stream_layout(src, channels prior) -> mask
   guard 1 <= channels, channels <= 8
   endPos = src.len
-  pos = 0
-  layout = prior
+  pos, layout = 0, prior
   flac_comment_layout(.., endPos, channels, layout) either
   mask = layout

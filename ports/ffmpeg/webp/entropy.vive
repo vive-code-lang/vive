@@ -19,11 +19,9 @@ places: word
 
 fn webp_entropy_header(src:bytes, start main) -> cache_bits tile_bits next
   let flag v
-  pos = start
-  width = 1
+  pos, width = start, 1
   invoke webp_read(src, pos, width, flag) ?
-  cache = 0
-  tile = 0
+  cache, tile = 0, 0
   if flag != 0
     width = 4
     invoke webp_read(src, pos, width, v) ?
@@ -39,14 +37,11 @@ fn webp_entropy_header(src:bytes, start main) -> cache_bits tile_bits next
   invoke webp_read(src, pos, width, v) ?
   tile = v +% 2
   complete:
-  next = pos
-  cache_bits = cache
-  tile_bits = tile
+  next, cache_bits, tile_bits = pos, cache, tile
 
 fn webp_meta_count(meta:bytes) -> groups
   size = meta.len
-  at = 0
-  maximum = 0
+  at, maximum = 0, 0
   while at < size
     n = (meta.u32be[at]) >> 8
     n &= 65535
@@ -89,9 +84,7 @@ fn webp_pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile) ->
   across = 1 <<% tile
   across = across +% w -% 1
   across >>%= tile
-  group = 0
-  i = 0
-  reference = 0
+  group, i, reference = 0, 0, 0
   repeat
     if tile != 0
       divmod(y, x, i, w) ?

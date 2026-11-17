@@ -14,7 +14,7 @@ places item seed:T
 arithmetic wrapping
 
 fn deque_resize_with<T>(take ring, edit target) -> edit, remaining ! ring
-  invoke deque_len(ring, len) ?
+  deque_len(ring, len)?
   if len < target
     need = target - len
     invoke deque_reserve(ring, need) ?
@@ -30,7 +30,7 @@ fn deque_resize_put<T>(edit edit, take item) -> remaining ! item
   unpack(edit, ring, need)
   guard need == 0 -> refused, append
   append:
-  invoke deque_push_back(ring, item) else refused
+  deque_push_back(ring, item) else refused
   need -= 1
   remaining = need
   pack(edit, ring, need)
@@ -66,9 +66,7 @@ fn deque_resize<T>(take ring, edit target, take seed) -> edit:ResizeClone<Deque<
 
 fn resize_clone_seed<C,T>(edit edit:ref<ResizeClone<C,T>>) -> seed:ref<T>@edit
   let remaining
-  count = &edit.remaining
-  ref.word(remaining, count)
-  drop(count)
+  remaining = edit.remaining
   guard 1 < remaining
   seed = &edit.seed
   return
@@ -93,7 +91,7 @@ fn vector_resize_clone_put<T>(edit edit:ResizeClone<Vector<T>,T>, take item) -> 
 fn deque_resize_clone_put<T>(edit edit:ResizeClone<Deque<T>,T>, take item) -> remaining ! item
   unpack(edit, ring, seed, left)
   guard 1 < left else refused
-  invoke deque_push_back(ring, item) else refused
+  deque_push_back(ring, item) else refused
   left -= 1
   remaining = left
   pack(edit, ring, seed, left)
@@ -114,7 +112,7 @@ fn vector_resize_last<T>(take edit:ResizeClone<Vector<T>,T>) -> vec:Vector<T> ! 
 fn deque_resize_last<T>(take edit:ResizeClone<Deque<T>,T>) -> ring ! edit
   unpack(edit, ring, seed, left)
   guard left == 1 else refused
-  invoke deque_push_back(ring, seed) else refused
+  deque_push_back(ring, seed) else refused
   return
   refused:
   pack(edit, ring, seed, left)

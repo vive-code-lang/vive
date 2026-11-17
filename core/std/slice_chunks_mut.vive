@@ -9,15 +9,11 @@ places: word
 
 private fn chunk_bounds(n width reverse exact) -> bounds:ChunkBounds, remainder length
   divmod(count, short, n, width) ?
-  size = width
-  direction = reverse
-  front = 0
-  stop = n
+  size, direction, front, stop = width, reverse, 0, n
   if !exact
     select.eq(extra, short, 0, 0, 1)
     count +%= extra
-    remainder = n
-    length = 0
+    remainder, length = n, 0
     goto finish
   length = short
   remainder = n -% short
@@ -48,11 +44,11 @@ private fn chunks_exact_mut_new<T>(take data, width reverse) -> iter ! data
 
 static for (kind, value) in [(chunks, 0), (rchunks, 1)]
   fn slice_{kind}_mut<T>(take data, val width) -> iter:SliceChunksMut<T> ! data
-    invoke chunks_mut_new(data, width, value, iter) ?
+    chunks_mut_new(data, width, value, iter)?
 
 static for (kind, value) in [(chunks, 0), (rchunks, 1)]
   fn slice_{kind}_exact_mut<T>(take data, val width) -> iter ! data
-    invoke chunks_exact_mut_new(data, width, value, iter) ?
+    chunks_exact_mut_new(data, width, value, iter)?
 
 private fn next_chunk(edit bounds:ChunkBounds, back) -> start size
   with edit bounds as .. count reverse
@@ -101,7 +97,6 @@ fn slice_chunks_mut_len<T>(edit iter:ref<SliceChunksMut<T>>) -> length
   bounds = &iter.bounds
   field = &bounds.left
   ref.word(length, field)
-  drop field, bounds
 
 private fn visit_next_exact<P,T>(edit iter, back, edit state)
   with edit iter as chunks start size
@@ -114,9 +109,7 @@ static for (operation, reverse) in [(slice_chunks_exact_mut_next, 0), (slice_chu
 fn slice_chunks_exact_mut_len<T>(edit iter:ref<SliceChunksExactMut<T>>) -> length
   chunks = &iter.chunks
   if try slice_chunks_mut_len(chunks, length)
-    drop(chunks)
     return
-  drop(chunks)
   fail
 
 fn slice_chunks_mut_close<T>(take iter:SliceChunksMut<T>) -> data ! iter
@@ -125,7 +118,7 @@ fn slice_chunks_mut_close<T>(take iter:SliceChunksMut<T>) -> data ! iter
 
 fn slice_chunks_exact_mut_close<T>(take iter) -> data ! iter
   with move iter as chunks start size
-    invoke slice_chunks_mut_close(chunks, data) ?
+    slice_chunks_mut_close(chunks, data)?
 
 # Taking the remainder consumes the iterator even if its visitor refuses.
 # Both exits return the original storage, including edits already made.

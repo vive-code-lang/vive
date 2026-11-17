@@ -28,9 +28,7 @@ fn bits_read_le(src:bytes, edit pos, width) -> value
   acc &= mask
   goto done
   scan:
-  acc = 0
-  used = 0
-  left = width
+  acc, used, left = 0, 0, width
   octet:
   byte = src[at]
   byte >>%= skip
@@ -47,8 +45,7 @@ fn bits_read_le(src:bytes, edit pos, width) -> value
   skip = 0
   goto octet
   done:
-  pos = end
-  value = acc
+  pos, value = end, acc
 
 # Consume a run of one bits and its terminating zero. A missing terminator
 # or a run longer than maximum preserves both the cursor and the output.

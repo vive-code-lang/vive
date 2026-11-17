@@ -18,27 +18,21 @@ private fn split_open<T,D>(edit data, limit rev cap) -> it
   let bounds:SplitBounds
   first = 0
   end = data.len
-  left = limit
-  reverse = rev
-  capped = cap
+  left, reverse, capped = limit, rev, cap
   pack(bounds, ..)
   pack(it, bounds)
 
 static for (kind, value) in [(split, 0), (rsplit, 1)]
   fn slice_{kind}<T>(edit data) -> it:SliceSplit<T,SplitBothEnds>@data
-    live = 1
-    reverse = value
-    capped = 0
-    invoke split_open(data, live, reverse, capped, it) ?
+    live, reverse, capped = 1, value, 0
+    split_open(data, live, reverse, capped, it)?
 
 fn slice_splitn<T>(edit data, limit) -> it:SliceSplit<T,SplitAtMost>@data
-  yes = 1
-  no = 0
+  yes, no = 1, 0
   split_open(.., no, yes, it) ?
 
 fn slice_rsplitn<T>(edit data, limit) -> it:SliceSplit<T,SplitAtMost>@data
-  reverse = 1
-  capped = 1
+  reverse, capped = 1, 1
   split_open(.., reverse, capped, it) ?
 
 private fn split_scan<T,D>(data, take it, other) -> scan ! it
@@ -102,11 +96,7 @@ fn slice_split_finish<T,D>(edit data, take scan) -> it, part ! scan
       if last != 1
         select.eq(limit, back, 0, end, first)
         guard pos == limit else pending
-      start = first
-      stop = end
-      next_first = end
-      next_end = end
-      next_left = 0
+      start, stop, next_first, next_end, next_left = first, end, end, end, 0
       goto open
     after = pos + 1
     select.eq(start, back, 0, first, after)

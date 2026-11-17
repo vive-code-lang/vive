@@ -10,10 +10,10 @@ places: word
 # kind 3 encodes an explicitly assigned null, and kind 4 takes a Boolean bit.
 fn scalar_value(kind number, text:bytes, edit data:mutbytes) -> size
   if kind == 0
-    invoke cbor_text_at(data, 0, text, size) ?
+    cbor_text_at(data, 0, text, size)?
     return
   if kind == 1
-    invoke cbor_int_at(data, 0, number, size) ?
+    cbor_int_at(data, 0, number, size)?
     return
   if kind == 4
     guard number <= 1
@@ -28,4 +28,4 @@ fn scalar_value(kind number, text:bytes, edit data:mutbytes) -> size
 fn document_block_cid(body:bytes, edit work frame:mutbytes)
   let size
   invoke block_sha256(body, work[0,104], work[104,32]) ?
-  invoke encode(1, 0x71, 0x12, work[104,32], frame, size) ?
+  encode(1, 0x71, 0x12, work[104,32], frame, size)?

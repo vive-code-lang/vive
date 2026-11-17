@@ -29,10 +29,7 @@ private fn unpack_marker(src:bytes, cursor, edit marker)
 # Missing positions use the length, which is outside the packet.
 fn unpack_scan(src:bytes) -> marker count second ! marker count second
   n = src.len
-  marker = n
-  second = n
-  count = 0
-  cursor = 0
+  marker, second, count, cursor = n, n, 0, 0
   loop:
   guard (n - cursor) >= 4 else done
   search = cursor + 2

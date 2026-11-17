@@ -4,8 +4,7 @@ import owned_vector.vive
 fn vector_reverse<T>(edit vec:Vector<T>, first end:word)
   n = vec.len
   guard first <= end, end <= n
-  i = first
-  j = end
+  i, j = first, end
   again:
   guard i < j else done
   j -%= 1

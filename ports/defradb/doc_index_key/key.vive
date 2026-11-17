@@ -6,13 +6,10 @@ fn doc_index_key(dst:mutbytes, val id, alias) -> used
   # Big-endian "/d/s" for the primary key and "/d/r" for aliases.
   select.eq(header, alias, 0, 0x2f642f73, 0x2f642f72)
   if id == 0
-    tag = 0
-    wire = 0
-    size = 4
+    tag, wire, size = 0, 0, 4
     goto capacity
   if id < 240
-    tag = id
-    wire = 1
+    tag, wire = id, 1
     goto numbered
   if id <= 2287
     id -%= 240

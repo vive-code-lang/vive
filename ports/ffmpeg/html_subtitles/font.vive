@@ -20,8 +20,7 @@ fn html_attr(text:bytes, max) -> next kind offset width number
     bytes.read(t, text, 4, u16be) else skip
     t |= 0x2000
     guard t == 0x723d else skip
-    code = 2
-    p = 6
+    code, p = 2, 6
     goto quote
   code = 1
   goto eq_mark
@@ -39,11 +38,9 @@ fn html_attr(text:bytes, max) -> next kind offset width number
   quoted = 1
   p +%= 1
   dispatch:
-  start = p
-  scan = p
+  start, scan = p, p
   if code == 1
-    number_pos = p
-    status = 0
+    number_pos, status = p, 0
     subtitle_scan_decimal(text, number_pos, 0, max, 0, status, value) else refused
     scan_state(..) ?
     value &= 0xffffffff

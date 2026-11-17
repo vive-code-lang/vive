@@ -3455,5 +3455,68 @@
       "bytes": 103877,
       "source_revision": "ebe436300bc1e6335a61ba8df16cca4e508d0f33"
     }
+  ],
+  "logical-surface-nested-storage-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-nested-storage-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 26271,
+      "source_revision": "47fd2bc43c6c8dc6528328fc4c1100bb390072d8"
+    }
+  ],
+  "logical-surface-match-alternatives-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-match-alternatives-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 26355,
+      "source_revision": "9c8ef870bd93b5d1eee9036d6f66dd01de7ed580"
+    }
+  ],
+  "logical-surface-complete-frames-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-complete-frames-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 51121,
+      "source_revision": "b3d8c2c3cbbf613b6ae78b1b362ce8de2a13e752"
+    }
+  ],
+  "logical-surface-scalar-tuples-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-scalar-tuples-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 96588,
+      "source_revision": "0c8d8e97015214cb4816125714f7a8cfd8b538cd"
+    }
+  ],
+  "logical-surface-floating-expressions-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-floating-expressions-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 47728,
+      "source_revision": "85c46ef24447e5e4d43b046ff7baf8594318bfcb"
+    }
+  ],
+  "logical-surface-local-loan-ends-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-local-loan-ends-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 161880,
+      "source_revision": "eece6a7bbbf07d1a677ef55a6ccc57433e45e11b"
+    }
+  ],
+  "logical-surface-entry-restoration-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-entry-restoration-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 322433,
+      "source_revision": "320b54cc9c36aef7eae1a7ddf9246af13a8d4a72"
+    }
   ]
 }

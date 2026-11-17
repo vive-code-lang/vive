@@ -35,8 +35,7 @@ fn mpa_prefix(src:bytes, edit info:mutbytes) -> kind extent
   guard flags & valid == flags
   mask = (src.u32be[6]) & 0x80808080
   guard mask == 0
-  size = 0
-  pos = 6
+  size, pos = 0, 6
   repeat
     part = src[pos]
     size <<= 7

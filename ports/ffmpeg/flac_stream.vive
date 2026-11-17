@@ -13,12 +13,7 @@ fn flac_stream_start(src) -> channels rate bps maxBlock declared mask last
   samples = flac_total_samples(src)?
   layout = ch
   invoke flac_layout_default(layout) ?
-  channels = ch
-  rate = hz
-  bps = bits
-  maxBlock = block
-  declared = samples
-  mask = layout
+  channels, rate, bps, maxBlock, declared, mask = ch, hz, bits, block, samples, layout
   last = header >> 7
 
 fn flac_stream_block(src) -> kind length last
@@ -26,8 +21,7 @@ fn flac_stream_block(src) -> kind length last
   tag = header & 127
   guard 0 < tag, tag < 127
   bytes.read(size, src, 1, u24be) ?
-  kind = tag
-  length = size
+  kind, length = tag, size
   last = header >> 7
 
 # src is a cumulative prefix starting at the sync code. Set the 128-byte
@@ -67,8 +61,7 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
   target = n +% 1
   goto save
   header_ok:
-  block = firstBlock
-  mode = firstMode
+  block, mode = firstBlock, firstMode
   pos = first <<% 3
   plane = 0
   repeat
@@ -91,8 +84,7 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
     work = value & 1
     drop(value)
     if work
-      stage = 2
-      zeros = 0
+      stage, zeros = 2, 0
       wasted:
       guard 2 <= depth
       cap = depth -% 2
@@ -166,8 +158,7 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
     goto next_partition
     symbol:
     guard remaining != 0 else next_partition
-    zeros = 0
-    stage = 7
+    zeros, stage = 0, 7
     quotient:
     guard 0 < remaining, param <= 30
     cap = 0xfffffffe >>% param

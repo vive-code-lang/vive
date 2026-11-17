@@ -7,8 +7,7 @@ fn cid_text(frame:bytes, text:mutbytes) -> written:word
   if cap < 139
     guard 0 < cap, bits <= ((cap -% 1) *% 5)
   text[0] = 98
-  at = 1
-  bit = 0
+  at, bit = 1, 0
   while bit < bits
     index = bit >> 3
     pair = frame[index]

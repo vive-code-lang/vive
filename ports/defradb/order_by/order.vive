@@ -15,12 +15,10 @@ fn ranked_words(left_rank left right_rank right:word) -> result:word
     field ^= 0 -% sign | 0x8000000000000000
   goto compare
   kinds:
-  a = left_rank
-  b = right_rank
+  a, b = left_rank, right_rank
   goto compare
   unsigned:
-  a = left
-  b = right
+  a, b = left, right
   compare:
   guard a != b else equal
   select.lt(result, a, b, 0, 2)

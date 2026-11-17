@@ -1,8 +1,7 @@
 # A pull reports Row or End. Seeking reads only the row ID; collecting reads
 # the document only for Emit. A full page still pulls once for has_next.
 fn cursor_forward(val state indexed after bounded limit emitted event has_id:word, val row boundary:str) -> action next prev:word ! action next prev
-  next = 0
-  prev = 0
+  next, prev = 0, 0
   if state != 2
     if state == 3
       guard indexed == 0 else collecting

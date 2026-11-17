@@ -24,7 +24,7 @@ fn field_boolean(edit flag) -> field:Field
 private fn packed_field(edit src:bytes) -> field:Field
   let text:PackedBytes
   size = src.len
-  invoke packed_from(src, 0, size, text) ?
+  packed_from(src, 0, size, text)?
   return Text(move text)
 
 fn field_text(edit src:bytes, limit) -> field:Field
@@ -72,9 +72,9 @@ fn field_copy(edit source:ref<Field>, edit scratch:mutbytes) -> copy:Field
   dup(value, scalar)
   return Boolean(move value)
   clone_text:
-  invoke packed_len(text, size) ?
+  packed_len(text, size)?
   invoke packed_write(text, scratch, 0) ?
-  invoke packed_field(scratch[0,size], copy) ?
+  packed_field(scratch[0,size], copy)?
 
 fn field_same_kind(edit left right:ref<Field>)
   let scalar:ref<word>, text:ref<PackedBytes>
@@ -108,7 +108,7 @@ fn field_equal(edit left right:ref<Field>) -> equal
   dup(x, scalar)
   return x == y
   text:
-  invoke text_ref(right, r) ?
+  text_ref(right, r)?
   x = packed_len(edit l)?
   y = packed_len(edit r)?
   if x == y

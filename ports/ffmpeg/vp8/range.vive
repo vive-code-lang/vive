@@ -31,8 +31,7 @@ fn vp8_bit(src, edit state, prob) -> bit
     value +%= next
   split = ((range -% 1) *% prob >> 8) +% 1
   if value < split
-    bit = 0
-    range = split
+    bit, range = 0, split
     goto save
   bit = 1
   range -%= split
@@ -44,9 +43,7 @@ fn vp8_bit(src, edit state, prob) -> bit
 
 signature vp8_signature(src, edit state, width) -> value
 fn vp8_literal: vp8_signature
-  v = 0
-  n = width
-  p = 128
+  v, n, p = 0, width, 128
   while n
     bit = vp8_bit(src, edit state, p)?
     v <<%= 1

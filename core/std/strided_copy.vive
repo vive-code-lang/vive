@@ -22,18 +22,15 @@ fn byte_rows_readable(first prefix_len suffix_at suffix_len width rows pitch)
   guard suffix_at <= extent
   invoke byte_rows_within(first, extent, width, rows, pitch, fits) ?
   guard fits == 1
-  low = first
-  step = pitch
+  low, step = first, pitch
   if pitch >= 0x8000000000000000
     step = 0 - pitch
     low = first - (rows - 1) * step
-  active_width = width
-  active_rows = rows
+  active_width, active_rows = width, rows
   if width > step
     # Overlapping or repeated input rows cover one continuous interval.
     active_width = width + (rows - 1) * step
-    active_rows = 1
-    step = 0
+    active_rows, step = 1, 0
   gap = suffix_at - prefix_len
   byte_rows_relation(low, active_width, active_rows, step, prefix_len, gap, 1, 0, relation) else check_row
   guard relation < 2
@@ -68,10 +65,9 @@ fn byte_copy_rows(prefix suffix:bytes, edit dst, first pitch width rows suffix_a
   total = width * rows
   if right == 0
     if pitch == width
-      invoke byte_copy(prefix[first,total], dst[0,total], copied) ?
+      byte_copy(prefix[first,total], dst[0,total], copied)?
       return
-    at = first
-    pos = 0
+    at, pos = first, 0
     single_row:
     guard pos < total else done
     invoke byte_copy_bulk(prefix[at,width], dst[pos,width], n) ?
@@ -79,8 +75,7 @@ fn byte_copy_rows(prefix suffix:bytes, edit dst, first pitch width rows suffix_a
     pos += width
     at += pitch
     goto single_row
-  at = first
-  pos = 0
+  at, pos = first, 0
   while pos < total
     if at < left
       room = left - at
@@ -115,8 +110,7 @@ fn byte_blit_rows(src:bytes, edit dst, source sstride target dstride width rows)
   drop(fit)
   invoke byte_rows_within(target, dlen, width, rows, dstride, fit) ?
   guard fit == 1
-  from = source
-  to = target
+  from, to = source, target
   if rows != 1
     guard sstride == width, dstride == width else setup
     total = width * rows
@@ -154,10 +148,9 @@ fn byte_fill_rows(pattern:bytes, edit dst, start stride width rows)
   first = step
   if step > width
     first = width
-  invoke byte_copy(pattern[0,first], dst[start,first], _) ?
+  byte_copy(pattern[0,first], dst[start,first], _)?
   invoke byte_repeat_prefix(dst[start,width], first) ?
-  left = rows
-  pos = start
+  left, pos = rows, start
   row:
   left -= 1
   guard left != 0 else done

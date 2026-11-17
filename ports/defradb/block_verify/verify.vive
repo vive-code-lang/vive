@@ -11,7 +11,7 @@ fn block_verify(code, data claimed:bytes, edit work:mutbytes) -> verdict
     invoke block_sha256(data, work[0,104], work[104,32]) ?
     size = claimed.len
     guard size == 32 else mismatch
-    invoke byte_compare(claimed, work[104,size], order) ?
+    byte_compare(claimed, work[104,size], order)?
     guard order == 1 else mismatch
     return 1
     mismatch:

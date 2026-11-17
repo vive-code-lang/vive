@@ -19,11 +19,9 @@ fn sun_decode_frame(job, src:bytes, invalid unsupported) -> code
   configure(.., code) else done
   sun_layout(.., len, pitch) else bad
   room = src.len -% start
-  active = len
-  expand = 0
+  active, expand = len, 0
   guard mode == 2, depth < 8 else packed
-  active = w
-  expand = depth
+  active, expand = w, depth
   packed:
   rle = kind == 2
   if rle == 1
@@ -45,19 +43,14 @@ fn sun_decode_frame(job, src:bytes, invalid unsupported) -> code
   writable(job, 2, code) else drop_error
   invoke colors(job, n) ?
   setup:
-  at = start
-  held = 0
-  seed = 0
-  y = 0
+  at, held, seed, y = start, 0, 0, 0
   guard rle == 0, expand == 0 else rows
   raw(..) else rows
   at = h *% pitch +% start
   goto finish
   rows:
   row(..) ?
-  at = next
-  held = left
-  seed = value
+  at, held, seed = next, left, value
   drop next, left, value
   y +%= 1
   guard y >= h else rows

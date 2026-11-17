@@ -8,8 +8,7 @@ places: word
 # ordinary stream. This decomposition is shared with the WVX correction writer.
 private fn wv_float_value(mant exp maximum) -> value shift
   if exp == 255
-    n = 0x1000000
-    count = 0
+    n, count = 0x1000000, 0
     goto result
   if exp != 0
     guard exp <= maximum
@@ -91,9 +90,7 @@ fn wv_scan_float(edit left right:mutbytes, samples flags big) -> header checksum
   if !mono
     len = right.len
     guard size <= len
-  at = 0
-  maximum = 0
-  crc = 0xffffffff
+  at, maximum, crc = 0, 0, 0xffffffff
   while at < size
     wv_float_peak(left, at, big, edit maximum, edit crc)?
     if !mono
@@ -129,9 +126,7 @@ fn wv_scan_float(edit left right:mutbytes, samples flags big) -> header checksum
   result |= n
   packed = shift << 8
   packed = packed | (maximum << 16) | marks
-  header = result
-  checksum = crc
-  fields = packed
+  header, checksum, fields = result, crc, packed
   extra = marks & 0x2e
 
 # Count the variable-length correction before writing when the packet cannot
@@ -199,7 +194,7 @@ fn wv_pack_extra_float(left right:bytes, edit dst, samples flags mode maximum bi
   len = dst.len
   worst = samples *% channels *% 33 +% 7 >> 3
   total = 0
-  invoke bits_le_begin(0, writer) ?
+  bits_le_begin(0, writer)?
   on fail goto cancel
   if worst > len
     wv_float_bit_rows(.., 1, total) ?

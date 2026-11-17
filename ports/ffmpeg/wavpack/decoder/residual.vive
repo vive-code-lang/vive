@@ -46,7 +46,7 @@ private fn wv_tail(data, edit pos, maximum) -> value
     v = bits_read_le(data, edit pos, width)?
     cut &= 0xffffffff
     if v >= cut
-      invoke bits_read_le(data, pos, 1, bit) ?
+      bits_read_le(data, pos, 1, bit)?
       return (v << 1) - cut + bit & 0xffffffff
     return v
   value = 0
@@ -147,19 +147,17 @@ private fn median(channel, index increase) -> threshold
 
 private fn wv_range(edit channel, symbol) -> base addition
   select.eq(up, symbol, 0, 0, 1)
-  invoke median(channel, 0, up, m0) ?
+  median(channel, 0, up, m0)?
   if symbol == 0
-    low = 0
-    span = m0
+    low, span = 0, m0
     goto end
   select.eq(up, symbol, 1, 0, 1)
-  invoke median(channel, 1, up, m1) ?
+  median(channel, 1, up, m1)?
   if symbol == 1
-    low = m0
-    span = m1
+    low, span = m0, m1
     goto end
   select.eq(up, symbol, 2, 0, 1)
-  invoke median(channel, 2, up, m2) ?
+  median(channel, 2, up, m2)?
   low = m0 +% m1
   low +%= (symbol -% 2) *% m2
   span = m2
@@ -177,10 +175,10 @@ private fn wv_midpoint(data, edit pos, limit, edit base addend, allowed) -> valu
   let bit
   b = allowed ^ 0x80000000
   loop:
-  invoke midpoint(base, addend, mid) ?
+  midpoint(base, addend, mid)?
   if b < (addend ^ 0x80000000)
     guard pos < limit
-    invoke bits_read_le(data, pos, 1, bit) ?
+    bits_read_le(data, pos, 1, bit)?
     room = mid - base
     if bit != 0
       addend = addend - room & 0xffffffff
@@ -205,7 +203,7 @@ private fn decode_channel(data, edit channel, edit pos, limit symbol hybrid_rate
   value = wv_midpoint(data, edit pos, limit, edit base, edit span, allowed)?
   ret = value
   sign:
-  invoke bits_read_le(data, pos, 1, sign) ?
+  bits_read_le(data, pos, 1, sign)?
   if hybrid_rate != 0
     level = channel.u32le[12]
     logarithm = wv_log2(ret)?
@@ -249,7 +247,7 @@ fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:w
   zero_sample:
   off = at + 12
   bytes.read(level, state, off, u32le) ?
-  invoke level_decay(level, decay) ?
+  level_decay(level, decay)?
   level -= decay
   bytes.write(state, off, u32le, level) ?
   sample = 0
@@ -279,10 +277,8 @@ fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:w
   range:
   decode_channel(data, state[at,28], ..) ?
   publish:
-  next = pos
-  last = 0
+  next, last = pos, 0
   return
   stop:
-  sample = 0
-  next = pos
+  sample, next = 0, pos
   select.lt(last, pos, limit, 1, 3)

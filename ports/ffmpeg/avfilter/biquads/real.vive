@@ -12,12 +12,12 @@ static for kind in [add, sub, mul]
       fp.from_bits(x64, a)
       fp.from_bits(y64, b)
       fp.kind(x64, x64, y64)
-      fp.bits(out, x64)
+      out = x64.bits
       return
     fp.from_bits(x32, a) ?
     fp.from_bits(y32, b) ?
     fp.kind(x32, x32, y32)
-    fp.bits(out, x32)
+    out = x32.bits
 
 fn biquad_product_sum(single x a y b) -> sum
   left = biquad_mul(single, x, a)?

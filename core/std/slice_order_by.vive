@@ -14,7 +14,7 @@ fn slice_is_sorted_by<P,T>(edit policy:ref<P>, edit data:slice<T>) -> sorted:wor
   slice.get(item, data, i) else release
   invoke compare_by(policy, previous, item, order) else both_held
   drop previous, item
-  invoke order_code(order, tag) ?
+  order_code(order, tag)?
   if tag != 2
     drop(tag)
     i +%= 1

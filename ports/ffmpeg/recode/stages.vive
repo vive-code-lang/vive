@@ -33,10 +33,10 @@ static for (kind, typeName) in [(pending, Pending), (retry, Retry)]
   fn rec_drop_{kind}(take kind:Recode{typeName}) -> d:Decoder, empty:EmptyPacket ! d empty
     let p:Packet
     unpack(kind, ..)
-    invoke discard_packet(p, empty) ?
+    discard_packet(p, empty)?
 
 fn rec_decoder_flush(take d:Decoder) -> drain ! d, why:word
-  invoke decoder_flush(d, why) ?
+  decoder_flush(d, why)?
   pack(drain, d)
 
 fn rec_draining_frame(edit drain, take shell:FrameShell) -> decoded:RecodePicture ! shell, why:word
@@ -102,6 +102,6 @@ fn rec_finish_encoder(take e:Mpeg4Encoder, edit w:EncodeWriter, edit slot:Packet
   draining_error:
   enc_close_draining(drain) -> failed, failed
   active_error:
-  invoke enc_close_encoder(e) -> failed, failed
+  enc_close_encoder(e) -> failed, failed
   failed:
   fail

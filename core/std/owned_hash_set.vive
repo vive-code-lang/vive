@@ -14,9 +14,8 @@ fn set_init<K>(?set:HashSet<K>, reserve) -> set
   let cells:slots<K>, meta:owner, cap, mask, top, free
   cap = 0
   invoke chained_capacity_for(cap, reserve) ?
-  invoke chained_storage(cells, meta, cap, mask) ?
-  top = 0
-  free = 0
+  chained_storage(cells, meta, cap, mask)?
+  top, free = 0, 0
   pack(set, ..)
   return
 
@@ -36,15 +35,11 @@ fn set_len<K>(edit set) -> n
     n = cells.len
 
 fn set_is_empty<K>(edit set:ref<HashSet<K>>) -> empty
-  cells = &set.cells
-  count = cells.len
-  drop(cells)
+  count = set.cells.len
   empty = count == 0
 
 fn set_capacity_ref<K>(edit set:ref<HashSet<K>>) -> count
-  cells = &set.cells
-  count = cells.capacity
-  drop(cells)
+  count = set.cells.capacity
 
 arithmetic wrapping
 
@@ -62,8 +57,7 @@ fn set_clear<K>(edit set)
   if live != 0
     sparse_clear(cells) either
     set_zero_heads(..) else broken
-  top = 0
-  free = 0
+  top, free = 0, 0
   pack(set, ..)
   return
   broken:
@@ -116,8 +110,7 @@ private fn set_rehash<K>(edit cells, edit meta, edit mask top free, next_cap)
   if next_cap != cap
     chained_storage(fresh, nextmeta, next_cap, newmask) else refused
     dirs = newmask + 1
-    i = 0
-    out = 0
+    i, out = 0, 0
     on fail goto broken
     while i < top
       if try slots.take(cells, i, key)
@@ -135,9 +128,7 @@ private fn set_rehash<K>(edit cells, edit meta, edit mask top free, next_cap)
     drop(meta)
     move(fresh, cells)
     move(nextmeta, meta)
-    mask = newmask
-    top = out
-    free = 0
+    mask, top, free = newmask, out, 0
   return
   refused:
   fail
@@ -293,7 +284,7 @@ private fn set_take_at<K>(edit set, pred, edit slot) -> stored
 
 fn set_take<K>(edit set, edit query:K) -> stored
   needle = &query
-  invoke set_take_ref(set, needle, stored) ?
+  set_take_ref(set, needle, stored)?
 
 fn set_erase<K>(edit set, edit query:K)
   needle = &query
@@ -384,11 +375,8 @@ fn set_filter_item<K>(edit probe:ref<HashSetProbe<K>>) -> item:ref<K>@probe
   scan = &probe.scan
   set = &scan.set
   cells = &set.cells
-  index = &probe.slot
-  ref.word(at, index)
-  drop(index)
+  at = probe.slot
   if try slots.borrow(item, cells, at)
-    drop cells, set, scan
     return
   fault()
 
@@ -417,14 +405,13 @@ private record HashSetAlgebraVisit<K> read item:HashSetVisit<K> other:HashSet<K>
 
 private fn set_algebra_open<K>(take left right, mode) -> iter ! left right
   let cur:HashSetCursor<K>
-  invoke set_cursor(left, cur) ?
-  copy = mode
-  phase = 0
+  set_cursor(left, cur)?
+  copy, phase = mode, 0
   pack(iter, cur, right, copy, phase)
 
 private fn set_visit_in<K>(edit item:HashSetVisit<K>, edit other:HashSet<K>) -> found
   with edit item as cur pos ..
-    invoke set_contains(other, key, found) ?
+    set_contains(other, key, found)?
 
 fn set_algebra_next<K>(take iter) -> visit:HashSetAlgebraVisit<K> ! iter
   let first:HashSet<K>, found, item:HashSetVisit<K>
@@ -465,16 +452,16 @@ fn set_algebra_next<K>(take iter) -> visit:HashSetAlgebraVisit<K> ! iter
 fn set_algebra_visit_close<K>(take visit:HashSetAlgebraVisit<K>) -> iter ! visit
   let cur:HashSetCursor<K>
   with move visit as ..
-    invoke set_visit_close(item, cur) ?
+    set_visit_close(item, cur)?
     pack(iter, cur, ..)
 
 fn set_algebra_close<K>(take iter) -> left right ! iter
   with move iter as cur ..
     if phase == 0
-      invoke set_cursor_close(cur, left) ?
+      set_cursor_close(cur, left)?
       move(other, right)
       return
-    invoke set_cursor_close(cur, right) ?
+    set_cursor_close(cur, right)?
     move(other, left)
 
 arithmetic checked
@@ -482,7 +469,7 @@ arithmetic checked
 static for (kind, value) in [(set_union, 0), (set_intersection, 1), (set_difference, 2), (set_symmetric_difference, 3)]
   fn kind<K>(take left right) -> iter ! left right
     mode = value
-    invoke set_algebra_open(left, right, mode, iter) ?
+    set_algebra_open(left, right, mode, iter)?
 
 # Difference is empty for a subset, and intersection is empty for disjoint sets.
 private fn set_empty_relation<K>(edit left right, mode) -> result
@@ -503,8 +490,8 @@ private fn set_empty_relation<K>(edit left right, mode) -> result
 
 fn set_is_subset<K>(edit left right) -> result
   let a b
-  invoke set_len(left, a) ?
-  invoke set_len(right, b) ?
+  set_len(left, a)?
+  set_len(right, b)?
   if a <= b
     mode = 2
     set_empty_relation(..) ?
@@ -512,12 +499,12 @@ fn set_is_subset<K>(edit left right) -> result
   return 0
 
 fn set_is_superset<K>(edit left right) -> result
-  invoke set_is_subset(right, left, result) ?
+  set_is_subset(right, left, result)?
 
 fn set_is_disjoint<K>(edit left right) -> result
   let a b
-  invoke set_len(left, a) ?
-  invoke set_len(right, b) ?
+  set_len(left, a)?
+  set_len(right, b)?
   mode = 1
   if a <= b
     set_empty_relation(..) ?
@@ -590,26 +577,20 @@ fn set_erase_bytes(edit set:HashSet<PackedBytes>, edit query:bytes)
 fn set_scan_next<K>(edit set:ref<HashSet<K>>, edit next) -> key:ref<K>@set
   let top
   cells = &set.cells
-  bound = &set.top
-  ref.word(top, bound)
-  drop(bound)
+  top = set.top
   scan:
   if next < top
     at = next
     next +%= 1
     slots.borrow(key, cells, at) else scan
-    drop(cells)
     return
-  drop(cells)
   fail
 
 # Retain the physical scan position and the exact number of live items.
 private record HashSetIter<K> anchored HashSet<K> next:word left:word
 
 fn set_iter<K>(edit set:ref<HashSet<K>>) -> iter:HashSetIter<K>@set
-  cells = &set.cells
-  left = cells.len
-  drop(cells)
+  left = set.cells.len
   next = 0
   pack(iter, ..)
 
@@ -665,11 +646,10 @@ fn set_drain_len<K>(edit drain:ref<HashSetDrain<K>>) -> count
   entries = &drain.entries
   cells = &entries.cells
   count = cells.len
-  drop cells, entries
 
 fn set_drain_next<K>(edit drain) -> key
   with edit drain as ..
-    invoke set_into_next(entries, key) ?
+    set_into_next(entries, key)?
 
 fn set_drain_finish_empty<K>(take drain) -> set ! drain
   let next cells
@@ -679,8 +659,7 @@ fn set_drain_finish_empty<K>(take drain) -> set ! drain
     guard left == 0 else pending
     if initial != 0
       set_zero_heads(..) else pending
-    top = 0
-    free = 0
+    top, free = 0, 0
     pack(set, ..)
     return
     pending:

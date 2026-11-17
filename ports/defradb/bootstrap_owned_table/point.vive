@@ -22,9 +22,7 @@ private fn seeded(edit target sibling first, kept) -> table:Table
 private fn read_table(edit table:Table, handle field) -> value
   view = &table
   if try table_get(view, ..)
-    drop(view)
     return
-  drop(view)
   fail
 
 # Phase 0 reports update admission. Phases 1, 2, and 4 read after update,
@@ -50,7 +48,7 @@ fn point(edit target, which field phase, edit first, kept, edit next tail, reuse
   guard phase == 1 else deleting
   goto read
   deleting:
-  invoke read_table(table, target, 0, saved) ?
+  read_table(table, target, 0, saved)?
   invoke table_delete(table, target) ?
   guard phase == 2 else vacant
   goto read
@@ -74,14 +72,14 @@ fn point(edit target, which field phase, edit first, kept, edit next tail, reuse
   invoke table_insert(table, target, input) ?
   guard phase == 4 else verify
   read:
-  invoke read_table(table, which, field, result) ?
+  read_table(table, which, field, result)?
   goto finish
   verify:
   guard phase == 5
-  invoke read_table(table, target, 0, actual) ?
+  read_table(table, target, 0, actual)?
   guard actual == reuse
   drop(actual)
-  invoke read_table(table, sibling, 0, actual) ?
+  read_table(table, sibling, 0, actual)?
   guard actual == kept
   result = saved +% 0
   finish:
@@ -95,13 +93,5 @@ fn point(edit target, which field phase, edit first, kept, edit next tail, reuse
   fail
 
 fn main() -> result
-  target = 0
-  which = 0
-  field = 0
-  phase = 5
-  first = 11
-  kept = 29
-  next = 71
-  tail = 73
-  reuse = 89
+  target, which, field, phase, first, kept, next, tail, reuse = 0, 0, 0, 5, 11, 29, 71, 73, 89
   result = point(edit target, which, field, phase, edit first, kept, edit next, edit tail, reuse)?

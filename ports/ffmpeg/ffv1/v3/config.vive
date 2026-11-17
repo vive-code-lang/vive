@@ -39,9 +39,7 @@ places dst rc:mutbytes
 
 private fn ffv3_transitions_io(src, edit dst rc, defs, edit state trans:mutbytes, write coder)
   if coder == 2
-    i = 1
-    signed = 1
-    bank = 0
+    i, signed, bank = 1, 1, 0
     while i != 256
       at = i + 256
       prev = defs[at]
@@ -61,8 +59,7 @@ private fn ffv3_initial_io(src, edit dst rc, defs, edit state initial:mutbytes, 
   n -= off
   guard size <= n
   end = off + size
-  at = off
-  flag = 0
+  at, flag = off, 0
   guard write != 0 else flag_bit
   scan:
   guard at != end else flag_bit
@@ -72,15 +69,13 @@ private fn ffv3_initial_io(src, edit dst rc, defs, edit state initial:mutbytes, 
     goto scan
   flag = 1
   flag_bit:
-  bank = 0
-  kind = 2
+  bank, kind = 0, 2
   invoke ffv3_io(src, dst, rc, defs, state, write, kind, bank, flag) ?
   if flag == 0
     val = 128
     invoke ffv3_fill(initial, off, size, val) ?
     return
-  at = off
-  kind = 1
+  at, kind = off, 1
   while at != end
     slot = at - off
     bank = ((slot & 31) << 5) + 64
@@ -99,8 +94,7 @@ private fn ffv3_initial_io(src, edit dst rc, defs, edit state initial:mutbytes, 
 fn ffv3_config(src, edit dst rc, defs, edit trans state cfg qs initial:mutbytes, write width height) -> used
   let stop
   guard write <= 1
-  fill = 128
-  size = 1088
+  fill, size = 128, 1088
   invoke ffv3_fill(state, 0, size, fill) ?
   n = src.len
   if write == 0
@@ -134,8 +128,7 @@ fn ffv3_config(src, edit dst rc, defs, edit trans state cfg qs initial:mutbytes,
     cfg.u32le[pos] = contexts
     drop(contexts)
     model += 1
-  init_at = 0
-  model = 0
+  init_at, model = 0, 0
   while model != count
     pos = (model << 2) + 48
     size = cfg.u32le[pos]
@@ -143,8 +136,7 @@ fn ffv3_config(src, edit dst rc, defs, edit trans state cfg qs initial:mutbytes,
     ffv3_initial_io(src, edit dst, edit rc, defs, edit state, edit initial, write, init_at, size)?
     init_at += size
     model += 1
-  kind = 0
-  off = 80
+  kind, off = 0, 80
   invoke ffv3_field(src, dst, rc, defs, state, cfg, write, kind, off) ?
   guard cfg.u32le[off] <= 1
   seed = 0

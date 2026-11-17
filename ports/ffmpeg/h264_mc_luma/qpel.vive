@@ -136,12 +136,10 @@ private fn horizontal_sums(src, sums:mutbytes, at stride unit side)
   cap = rows * side * 4
   dst = sums.len
   if dst >= cap
-    y = 0
-    dst = 0
+    y, dst = 0, 0
     first = at - stride - stride
     repeat
-      pos = first
-      x = 0
+      pos, x = first, 0
       repeat
         v = six(src, pos, column, unit)?
         v &= 0xffffffff
@@ -176,17 +174,13 @@ private fn transfer(src, edit dst:mutbytes, so doff ss ds side unit avg)
   width = side *% unit
   chunk = min(width, 8)
   select.eq(mask, unit, 1, 0x7f7f7f7f7f7f7f7f, 0x7fff7fff7fff7fff)
-  sr = so
-  dr = doff
-  row = 0
+  sr, dr, row = so, doff, 0
   repeat
-    col = 0
-    si = sr
-    di = dr
+    col, si, di = 0, sr, dr
     repeat
-      invoke load_chunk(src, si, chunk, a) ?
+      load_chunk(src, si, chunk, a)?
       if avg != 0
-        invoke load_chunk(dst, di, chunk, b) ?
+        load_chunk(dst, di, chunk, b)?
         mix = a ^ b
         a &= b
         a +%= mix
@@ -221,8 +215,7 @@ fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) 
   guard prediction.len >= need
   dst = x + y
   if dst == 0
-    zero = 0
-    op = 0
+    zero, op = 0, 0
     dense = side * unit
     transfer(src, edit prediction, at, zero, stride, dense, side, unit, op)?
     goto done
@@ -251,11 +244,9 @@ fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) 
   horizontal_sums(src, sums, at, stride, unit, side)?
   start:
   maximum = (1 << depth) - 1
-  i = 0
-  dst = 0
+  i, dst = 0, 0
   repeat
-    pos = at
-    j = 0
+    pos, j = at, 0
     repeat
       v = interpolate(src, sums, pos, mid, stride, row, unit, maximum, x, y)?
       put(prediction, dst, unit, v)?
@@ -279,8 +270,7 @@ fn h264_qpel_write(prediction:bytes, edit dest:mutbytes, stride depth side avg) 
   width = side * unit
   need = width * side
   guard prediction.len >= need
-  top = 0
-  left = 0
+  top, left = 0, 0
   at = origin(dest, stride, side, width, edit top, left)?
   src = 0
   transfer(prediction, edit dest, src, at, width, stride, side, unit, avg)?

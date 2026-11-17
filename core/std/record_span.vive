@@ -16,9 +16,7 @@ fn record_span_mut(data, val first count width) -> span
   guard first <= n, width != 0
   limit = (n - first) / width
   guard count <= limit
-  base = first
-  size = count
-  stride = width
+  base, size, stride = first, count, width
   pack(span, base, size, stride)
 
 fn record_span_close(data, take span) ! span
@@ -81,8 +79,7 @@ private record RecordCompare anchored mutbytes base:word count:word width:word p
 
 # Reverse only a strictly descending prefix. Equal rows never change order here.
 private fn record_reverse(edit data, val base width count)
-  lo = 0
-  hi = count
+  lo, hi = 0, count
   next:
   guard lo < hi else done
   hi -= 1
@@ -95,11 +92,7 @@ private fn record_reverse(edit data, val base width count)
 fn record_sort_begin(data, take span) -> order ! span
   let progress:RecordProgress
   unpack(span, ..)
-  limit = count
-  best = 0
-  next = 1
-  root = 0
-  step = 5
+  limit, best, next, root, step = count, 0, 1, 0, 5
   pack(progress, ..)
   pack(order, ..)
 
@@ -131,15 +124,12 @@ fn record_sort_probe(edit data, take order) -> compare ! order
     new_root:
     if next != 0
       next -%= 1
-      root = next
-      step = 2
+      root, step = next, 2
       goto children
     guard limit > 1 else complete
     boundary = limit -% 1
     record_exchange(.., 0, boundary) else pending
-    limit = boundary
-    root = 0
-    step = 2
+    limit, root, step = boundary, 0, 2
     goto children
     sift:
     guard step != 2 else children
@@ -152,11 +142,9 @@ fn record_sort_probe(edit data, take order) -> compare ! order
     left +%= 1
     right = left +% 1
     guard right >= limit else request
-    best = left
-    step = 3
+    best, step = left, 3
     parent:
-    left = root
-    right = best
+    left, right = root, best
     request:
     pack(progress, ..)
     pack(compare, ..)
@@ -190,8 +178,7 @@ fn record_sort_answer(edit data, take compare, val relation) -> order ! compare
     guard relation != 2 else extend_run
     guard count <= 16 else start_heap
     record_reverse(.., next) else refused
-    root = next
-    step = 0
+    root, step = next, 0
     goto ready
     extend_run:
     next +%= 1
@@ -217,8 +204,7 @@ fn record_sort_answer(edit data, take compare, val relation) -> order ! compare
     step = 1
     goto ready
   record_exchange(.., left, right) else refused
-  root = right
-  step = 2
+  root, step = right, 2
   ready:
   pack(progress, ..)
   pack(order, ..)

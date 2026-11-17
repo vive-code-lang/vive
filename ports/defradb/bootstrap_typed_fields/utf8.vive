@@ -13,18 +13,15 @@ fn valid_utf8(src:bytes)
   guard byte >= 194
   if byte < 224
     point = byte & 31
-    minimum = 128
-    remaining = 1
+    minimum, remaining = 128, 1
     goto tail
   if byte < 240
     point = byte & 15
-    minimum = 2048
-    remaining = 2
+    minimum, remaining = 2048, 2
     goto tail
   guard byte < 245
   point = byte & 7
-  minimum = 65536
-  remaining = 3
+  minimum, remaining = 65536, 3
   tail:
   bytes.load(byte, src, i) ?
   guard byte >= 128, byte < 192

@@ -266,6 +266,13 @@ private def tupleAssign : Compile Unit := do
     let dst ← if (← get).types.contains dst then pure dst else declare n "word"
     emit n.toSite ["set",dst,tmp]
 
+/-- Literal alternatives in one arm share its body and continuation. -/
+private def patterns : Compile (Array Token) := do
+  let mut members := #[← take]
+  while ← accept "|" do members := members.push (← take)
+  expect "=>"
+  return members
+
 /-- Byte literals of different lengths cannot match the same view. Dispatch
     on its extent once, then test same-length arms in their authored order. -/
 private def byteMatch (site : Site) (subject : String) (body : Compile Unit) : Compile Unit := do
@@ -278,16 +285,18 @@ private def byteMatch (site : Site) (subject : String) (body : Compile Unit) : C
   let mut defaultArm := none
   while !(← accept "}") do
     expect "case"
-    let pattern ← take
-    if defaultArm.isSome then problem pattern "unreachable case after default"
+    let members ← patterns
+    if defaultArm.isSome then problem members[0]! "unreachable case after default"
     let target ← freshLabel
-    if pattern.text == "_" then defaultArm := some target
-    else
-      let bytes ← liftM <| Core.ByteLiterals.decode pattern.text
-      if !arms.contains bytes.size then widths := widths.push bytes.size
-      arms := arms.insert bytes.size ((arms.getD bytes.size #[]).push (pattern,target))
-    expect "=>"
-    emit pattern.toSite [target ++ ":"]
+    for pattern in members do
+      if pattern.text == "_" then
+        unless members.size == 1 do problem pattern "the default must be a separate match arm"
+        defaultArm := some target
+      else
+        let bytes ← liftM <| Core.ByteLiterals.decode pattern.text
+        if !arms.contains bytes.size then widths := widths.push bytes.size
+        arms := arms.insert bytes.size ((arms.getD bytes.size #[]).push (pattern,target))
+    emit members[0]!.toSite [target ++ ":"]
     body
     if ← fallsThrough then emit site ["jump",done_]
   let some fallback := defaultArm | problem (site.token "match") "byte match requires a default case"
@@ -386,13 +395,24 @@ mutual
       discard take
       let ctx :: outer := (← get).matchStack | problem t "case must be inside match"
       if ctx.exhaustive then problem t "unreachable case after default"
-      let wild ← accept "_"
       let skip ← freshLabel
       emit t.toSite [ctx.nextLabel ++ ":"]
-      if !wild then
-        let key ← operand
-        emit t.toSite ["eq",ctx.subject,key,"else",skip]
-      expect "=>"
+      let wild ← accept "_"
+      if !wild && (← peekAt 1).text == "|" then
+        let members ← patterns
+        let enter ← freshLabel
+        for (key,i) in members.toList.zipIdx do
+          let value ← syntaxP (Surface.number key)
+          if value > wordMax then problem key "integer does not fit in a word"
+          if i+1 == members.size then emit key.toSite ["eq",ctx.subject,toString value,"else",skip]
+          else
+            let next ← freshLabel
+            emit key.toSite ["eq",ctx.subject,toString value,"->",enter,next]
+            emit key.toSite [next ++ ":"]
+        emit t.toSite [enter ++ ":"]
+      else
+        unless wild do emit t.toSite ["eq",ctx.subject,← operand,"else",skip]
+        expect "=>"
       modify fun s => {s with matchStack := {ctx with nextLabel := skip,exhaustive := wild} :: outer}
       block
       if ← fallsThrough then emit t.toSite ["jump",ctx.doneLabel]
@@ -449,7 +469,7 @@ mutual
         if !consume && (← fallsThrough) then emit t.toSite record.pack
         modify fun s => {s with opened := st.opened, projections := st.projections}
     else if logical.isSome && ["(","<"].contains next && (← get).calls.contains t.text then
-      if ← physicalArguments then operation
+      if ← physicalArguments ((← get).calls.get! t.text) then operation
       else
         discard <| expressionValue (← syntaxP Surface.expression)
         expect ";"

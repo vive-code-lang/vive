@@ -31,11 +31,7 @@ fn pcm_codec_init(kind channels rate) -> format width bits align bitrate frame_s
   block = channels *% unit
   coded = unit *% 8
   bitrate = (block *% rate) *% 8
-  format = sample
-  width = unit
-  bits = coded
-  align = block
-  frame_size = 0
+  format, width, bits, align, frame_size = sample, unit, coded, block, 0
   if sample == 3
     raw_bits = coded
     return
@@ -48,11 +44,9 @@ fn pcm_codec_bytes(src:bytes, edit dst:mutbytes, kind encode host_big) -> writte
   width = kind & 15
   wire_big = kind >> 4 & 1
   if encode == 0
-    input_big = wire_big
-    output_big = host_big
+    input_big, output_big = wire_big, host_big
     goto select
-  input_big = host_big
-  output_big = wire_big
+  input_big, output_big = host_big, wire_big
   select:
   swap = input_big ^ output_big
   biased = kind & 32
@@ -165,8 +159,7 @@ fn pcm_codec_frame(job kind requested channels count encode) -> status
     bytes = count - remainder
     setup:
     if kind & 64
-      planes = channels
-      lanes = frames
+      planes, lanes = channels, frames
       goto spans
     planes = 1
     lanes = frames * channels
@@ -181,8 +174,7 @@ fn pcm_codec_frame(job kind requested channels count encode) -> status
     guard code == 0 else failed
     handle = job
     pack(item, handle)
-    i = 0
-    offset = 0
+    i, offset = 0, 0
     copy:
     guard i < planes else complete
     drop(code)

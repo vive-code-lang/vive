@@ -25,10 +25,10 @@ fn settb_config(ctx src_num src_den rate invalid) -> result
   evaluate(..) ?
   if (code >> 63) == 0
     invoke rational(bits, 2147483647, n, d) ?
-    invoke positive_int(n, yes) ?
+    positive_int(n, yes)?
     guard yes == 1 else bad_time
     drop(yes)
-    invoke positive_int(d, yes) ?
+    positive_int(d, yes)?
     guard yes == 1 else bad_time
     invoke configured(ctx, n, d) ?
     return 0

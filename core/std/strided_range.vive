@@ -35,8 +35,7 @@ fn byte_row_offset(origin capacity stride y x width) -> offset
   guard origin <= capacity, width <= capacity
   limit = capacity - width
   negative = stride ^ y
-  step = stride
-  rows = y
+  step, rows = stride, y
   if stride >= 0x8000000000000000
     step = 0 - stride
   if y >= 0x8000000000000000

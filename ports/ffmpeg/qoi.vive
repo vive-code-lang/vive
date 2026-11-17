@@ -8,9 +8,7 @@ arithmetic wrapping
 # QOI v1 (https://qoiformat.org/qoi-specification.pdf). Color words are
 # RGBA in big-endian channel order; byte views need no alignment or padding.
 private fn qoi_be32(src, pos) -> value
-  i = pos
-  count = 0
-  acc = 0
+  i, count, acc = pos, 0, 0
   repeat
     bytes.load(byte, src, i) ?
     acc <<= 8
@@ -41,16 +39,16 @@ private fn qoi_parse(src) -> width height channels colorspace
   guard space <= 1
   if ch != 3
     guard ch == 4
-  invoke qoi_extent(w, h, n) ?
+  qoi_extent(w, h, n)?
   return w, h, ch, space
 
 # A header-only call needs 14 bytes; the decoder validates the complete packet.
 fn qoi_header(src) -> out
-  invoke qoi_parse(src, w, h, _, _) ?
+  qoi_parse(src, w, h, _, _)?
   out = (w << 32) + h
 
 fn qoi_info(src) -> out
-  invoke qoi_parse(src, _, _, channels, space) ?
+  qoi_parse(src, _, _, channels, space)?
   out = (channels << 8) + space
 
 # A plane is exposed as its lowest-addressed byte and a positive stride.
@@ -107,17 +105,9 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
   limit = (width *% height) *% components
   cap = dst.len
   qoi_layout(width, height, .., row) else failed
-  offset = row
-  left = width
+  offset, left = row, width
   owner.new(table, 64) else failed
-  r = 0
-  g = 0
-  b = 0
-  a = 0xff
-  op = 0
-  byte = 0
-  written = 0
-  pos = 14
+  r, g, b, a, op, byte, written, pos = 0, 0, 0, 0xff, 0, 0, 0, 14
   chunk:
   on fail goto discard
   if written < limit
@@ -181,8 +171,7 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
       goto start_row
     row -%= stride
     start_row:
-    offset = row
-    left = width
+    offset, left = row, width
     continued:
     run -%= 1
     guard run == 0 -> chunk, emit
@@ -195,15 +184,14 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
   fail
 
 fn qoi_decode_frame(edit src, edit dst, stride components reverse) -> out
-  invoke qoi_parse(src, w, h, channels, space) ?
+  qoi_parse(src, w, h, channels, space)?
   qoi_decode_rows(src, dst, w, h, channels, ..) ?
 
 arithmetic wrapping
 
 fn qoi_decode(edit src, edit dst) -> out
-  invoke qoi_parse(src, w, h, channels, space) ?
-  components = 4
-  reverse = 0
+  qoi_parse(src, w, h, channels, space)?
+  components, reverse = 4, 0
   stride = w * components
   qoi_decode_rows(src, dst, w, h, channels, ..) ?
 
@@ -276,26 +264,13 @@ fn qoi_encode_frame(edit src, edit dst, width height stride components reverse s
   cap = dst.len
   guard 23 <= cap else failed
   owner.new(table, 64) else failed
-  pos = 0
-  tag = 0x716f6966
+  pos, tag = 0, 0x716f6966
   on fail goto discard
   static for item in [tag, width, height]
     qoi_write_be32(.., item) ?
   qoi_put(.., components) ?
   qoi_put(.., space) ?
-  r = 0
-  g = 0
-  b = 0
-  a = 0xff
-  pr = 0
-  pg = 0
-  pb = 0
-  pa = 0xff
-  prev = 0x000000ff
-  run = 0
-  done = 0
-  cursor = row
-  left = width
+  r, g, b, a, pr, pg, pb, pa, prev, run, done, cursor, left = 0, 0, 0, 0xff, 0, 0, 0, 0xff, 0x000000ff, 0, 0, row, width
   next:
   guard done < pixels else last_run
   static for item in [r, g, b]
@@ -313,10 +288,7 @@ fn qoi_encode_frame(edit src, edit dst, width height stride components reverse s
   qoi_changed(..) ?
   prev = px
   drop(px)
-  pr = r
-  pg = g
-  pb = b
-  pa = a
+  pr, pg, pb, pa = r, g, b, a
   advance:
   done += 1
   left -= 1
@@ -327,13 +299,11 @@ fn qoi_encode_frame(edit src, edit dst, width height stride components reverse s
     goto start_row
   row -= stride
   start_row:
-  cursor = row
-  left = width
+  cursor, left = row, width
   goto next
   last_run:
   qoi_flush(..) ?
-  tag = 0
-  i = 0
+  tag, i = 0, 0
   repeat
     qoi_put(.., tag) ?
     i += 1
@@ -355,6 +325,5 @@ fn qoi_encode(edit src, edit dst, width height) -> out
   components = 4
   guard n == (px * components)
   stride = width * components
-  reverse = 0
-  space = 0
+  reverse, space = 0, 0
   out = qoi_encode_frame(edit src, edit dst, width, height, stride, components, reverse, space)?

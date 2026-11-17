@@ -25,8 +25,7 @@ arithmetic wrapping
 
 # The stream line may occupy at most 128 bytes including LF; a frame line 80.
 private fn y4m_line(src, start limit) -> next
-  pos = start
-  count = 0
+  pos, count = start, 0
   read:
   guard count < limit
   bytes.load(byte, src, pos) ?
@@ -38,8 +37,7 @@ private fn y4m_line(src, start limit) -> next
   return pos
 
 private fn y4m_number(src, edit pos, stop, edit value)
-  start = pos
-  value = 0
+  start, value = pos, 0
   scan:
   guard pos < stop else done
   bytes.load(digit, src, pos) ?
@@ -77,13 +75,11 @@ private fn y4m_token(src, edit pos, stop, edit code)
 fn y4m_header(src, edit info:mutbytes) -> first
   cap = info.len
   guard 28 <= cap
-  pos = 0
-  limit = 128
+  pos, limit = 0, 128
   y4m_line(src, pos, ..) ?
   endpos = next - 1
   guard 9 < endpos
-  stop = 8
-  code = 0
+  stop, code = 8, 0
   y4m_token(..) ?
   guard code == 0x595556344d504547 # YUV4MPEG
   bytes.load(byte, src, pos) ?
@@ -93,16 +89,13 @@ fn y4m_header(src, edit info:mutbytes) -> first
   guard byte == 32
   static for field in [width, height, fn, fd, an]
     field = 0
-  ad = 2147483648
-  progressive = 0
-  chroma = 2
+  ad, progressive, chroma = 2147483648, 0, 2
   skip:
   if pos < endpos
     bytes.load(key, src, pos) ?
     pos += 1
     guard key != 32 else skip
-    start = pos
-    stop = pos
+    start, stop = pos, pos
     find_end:
     guard stop < endpos else dispatch
     bytes.load(byte, src, stop) ?
@@ -172,7 +165,7 @@ private fn y4m_marker(src, pos) -> payload
   limit = 80
   y4m_line(src, pos, ..) ?
   guard 6 <= (next - pos)
-  invoke read_le32(src, pos, prefix) ?
+  read_le32(src, pos, prefix)?
   guard prefix == 0x4d415246 # FRAM
   at = pos + 4
   bytes.load(byte, src, at) ?
@@ -194,14 +187,10 @@ fn y4m_frame(src, pos size) -> payload
 # Reduce the frame rate before writing, as FFmpeg's YUV4MPEG2 muxer does.
 private fn y4m_reduce(edit num den)
   guard den != 1 else done
-  a = num
-  b = den
-  q = 0
-  r = 0
+  a, b, q, r = num, den, 0, 0
   repeat
     divmod(q, r, a, b) ?
-    a = b
-    b = r
+    a, b = b, r
   until 0 >= b
   guard a != 1 else done
   static for field in [num, den]
@@ -264,8 +253,7 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
   pos += 1
   guard key != 32 else tag
   span:
-  start = pos
-  stop = pos
+  start, stop = pos, pos
   scan:
   guard stop < endpos else dispatch
   bytes.load(byte, src, stop) ?
@@ -345,7 +333,7 @@ fn y4m_range(edit dst, length range) -> written
 # *untagged* packet. Tagged frames can therefore skip ticks in tiny images.
 fn y4m_packet(header:bytes, base pos size) -> pts
   zero = 0
-  invoke y4m_marker(header, zero, next) ?
+  y4m_marker(header, zero, next)?
   guard header.len == next, 0 < size, size <= 2147483641, base <= pos, pos <= 0x7fffffffffffffff
   stride = size + 6
   pts = (pos - base) / stride
@@ -368,8 +356,7 @@ arithmetic checked
 fn y4m_plane(width height index) -> dimensions
   size = y4m_size(width, height)?
   guard index <= 2
-  w = width
-  h = height
+  w, h = width, height
   if index != 0
     static for field in [w, h]
       field = field +% 1 >> 1

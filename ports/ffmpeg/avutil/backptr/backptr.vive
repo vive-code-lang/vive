@@ -52,8 +52,7 @@ fn av_backptr(edit buf:mutbytes, back count) -> written
     invoke fill_words(buf[back,count], tile) ?
     goto done
     grow:
-    prefix = back
-    left = count
+    prefix, left = back, count
     while left
       chunk = min(left, prefix)
       invoke copy_prefix(buf[0,prefix], buf[prefix,chunk], chunk) ?

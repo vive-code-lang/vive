@@ -144,8 +144,7 @@ fn apng_frame(src, pos) -> next width height x y delay ops ticks
   den = time & 65535
   select.eq(den, den, 0, 100, den)
   if num == 0
-    num = 1
-    den = 15
+    num, den = 1, 15
   num *%= 100000
   num +%= den >> 1
   duration = num / den
@@ -182,8 +181,7 @@ fn apng_copy_range(src, offsets:span, width height plays limit nonkey) -> skip w
   empty:
   return i, 0
   count:
-  skip = i
-  wanted = limit
+  skip, wanted = i, limit
   if plays != 0
     # Both frame count and play count are PNG u32 fields.
     available = plays *% n -% i

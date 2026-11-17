@@ -31,51 +31,51 @@ fn biquad_width(quality kind angle frequency width gain) -> result
   if kind == 3
     if quality != 0
       return width
-    fp.mul(denom, two, w)
-    fp.div(v, sinw, denom)
+    denom = two * w
+    v = sinw / denom
     goto emit
   if kind != 1
     guard kind == 5 else check_octave
     fp.from_bits(scale, 0x408f400000000000)
-    fp.mul(w, w, scale)
+    w *= scale
   if quality == 0
-    fp.mul(denom, two, f)
-    fp.div(denom, denom, w)
-    fp.div(v, sinw, denom)
+    denom = two * f
+    denom /= w
+    v = sinw / denom
     goto emit
-  fp.div(v, f, w)
+  v = f / w
   goto emit
   check_octave:
   if kind == 2
     fp.from_bits(scale, 0x3fd62e42fefa39ef)
-    fp.mul(x, scale, w)
-    fp.mul(x, x, theta)
-    fp.div(x, x, sinw)
-    fp.bits(raw, x)
+    x = scale * w
+    x *= theta
+    x /= sinw
+    raw = x.bits
     drop(x)
     invoke hyperbolic_sine(raw, hyper) ?
     fp.from_bits(x, hyper)
     if quality == 0
-      fp.mul(v, sinw, x)
+      v = sinw * x
       goto emit
-    fp.mul(denom, two, x)
-    fp.div(v, one, denom)
+    denom = two * x
+    v = one / denom
     goto emit
   guard kind == 4
-  fp.div(x, one, a)
-  fp.add(x, a, x)
-  fp.div(denom, one, w)
-  fp.sub(denom, denom, one)
-  fp.mul(x, x, denom)
-  fp.add(x, x, two)
-  fp.bits(raw, x)
+  x = one / a
+  x = a + x
+  denom = one / w
+  denom -= one
+  x *= denom
+  x += two
+  raw = x.bits
   drop(x)
   invoke square_root(raw, hyper) ?
   fp.from_bits(x, hyper)
   if quality == 0
-    fp.div(v, sinw, two)
-    fp.mul(v, v, x)
+    v = sinw / two
+    v *= x
     goto emit
-  fp.div(v, one, x)
+  v = one / x
   emit:
-  fp.bits(result, v)
+  result = v.bits

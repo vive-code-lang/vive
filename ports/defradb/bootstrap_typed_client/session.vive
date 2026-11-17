@@ -49,7 +49,7 @@ private fn dispatch(mode, edit registry:TypedRegistry, edit receipts:slots<Packe
     if op == 32
       reply = apply_natural(mode, edit natural, op, edit body, edit scratch, edit out)?
       guard out.u16be[0] != 0 else group_done
-      invoke store_group_control(35, 0, ignored) ?
+      store_group_control(35, 0, ignored)?
       goto group_done
     invoke canonical_group_request(op, body, out, reply) ?
     group_done:
@@ -111,12 +111,12 @@ fn session(edit input scratch out:mutbytes) -> replies
   slots.init(state, 0) else failed
   next:
   on fail goto release
-  invoke record_source(mode) ?
-  invoke next_octet(length) ?
+  record_source(mode)?
+  next_octet(length)?
   if length != 256
     at = 0
     while at < length
-      invoke next_octet(byte) ?
+      next_octet(byte)?
       guard byte != 256 else truncated
       store:
       bytes.store(input, at, byte) ?

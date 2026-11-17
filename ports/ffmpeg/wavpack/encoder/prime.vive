@@ -41,22 +41,20 @@ fn wv_prime_words(src:bytes, edit state:mutbytes, samples reverse big)
   guard 12 <= n
   guard samples != 0 else done
   if !reverse
-    at = 0
-    step = 4
+    at, step = 0, 4
     goto count
   at = needed -% 4
   step = 0xfffffffffffffffc
   count:
   i = 0
   repeat
-    invoke read_u32_order(src, at, big, raw) ?
+    read_u32_order(src, at, big, raw)?
     value = raw
     drop(raw)
     n = value >> 31
     if n != 0
       value = 0 -% value & 0xffffffff
-    begin = 0
-    lane = 0
+    begin, lane = 0, 0
     median:
     current = state.u32le[lane <<% 2]
     sar(width, current, 4, 32)

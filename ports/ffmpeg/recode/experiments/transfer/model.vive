@@ -30,4 +30,4 @@ fn fixture_inspect_retire(take picture) -> out
 
 fn fixture_cancel(take picture)
   let ignored
-  invoke fixture_inspect_retire(picture, ignored) ?
+  fixture_inspect_retire(picture, ignored)?

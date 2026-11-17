@@ -17,7 +17,7 @@ places part:slice<u8>
 
 fn byte_vector_with_capacity(val capacity) -> vec
   let data:buffer<u8>
-  invoke rounded_capacity(capacity, rounded) ?
+  rounded_capacity(capacity, rounded)?
   buffer.init(data, rounded) ?
   cap = capacity
   pack(vec, data, cap)
@@ -27,7 +27,7 @@ arithmetic wrapping
 fn byte_vector_from_bytes(edit src:bytes) -> vec
   let data:buffer<u8>, physical, byte:u8
   size = src.len
-  invoke rounded_capacity(size, physical) ?
+  rounded_capacity(size, physical)?
   buffer.init(data, physical) ?
   i = 0
   while i < size
@@ -43,22 +43,16 @@ fn byte_vector_from_bytes(edit src:bytes) -> vec
   fail
 
 fn byte_vector_len(edit vec:ref<ByteVector>) -> size
-  data = &vec.data
-  size = data.len
-  drop(data)
+  size = vec.data.len
 
 fn byte_vector_capacity(edit vec:ref<ByteVector>) -> capacity
-  cap = &vec.capacity
-  ref.word(capacity, cap)
-  drop(cap)
+  capacity = vec.capacity
 
 fn byte_vector_slice(edit vec:ref<ByteVector>, val first count) -> part:slice<u8>@vec
   data = &vec.data
   slice.open(part, data, first, count) else refused
-  drop(data)
   return
   refused:
-  drop(data)
   fail
 
 private fn octet_at(edit part, val index) -> value
@@ -69,10 +63,9 @@ fn byte_vector_get(edit vec:ref<ByteVector>, index) -> byte
   data = &vec.data
   if try buffer.borrow(cell, data, index)
     ref.u8(value, cell)
-    drop cell, data
+    drop cell
     u8.to_word(byte, value)
     return
-  drop(data)
   fail
 
 # The numeric result is big-endian and left-aligned. A short suffix is
@@ -83,14 +76,12 @@ fn byte_vector_prefix_word(edit vec:ref<ByteVector>, index) -> window
   guard index < size else refused
   width = size - index
   width = min(width, 8)
-  invoke byte_vector_slice(vec, index, width, part) ?
+  byte_vector_slice(vec, index, width, part)?
   if width == 8
     slice.read(window, part, 0, u64be) else held
     drop(part)
     return
-  value = 0
-  i = 0
-  shift = 56
+  value, i, shift = 0, 0, 56
   while i < width
     octet_at(part, i, byte) else held
     byte <<= shift
@@ -278,10 +269,9 @@ fn byte_vector_write(edit vec:ref<ByteVector>, edit out:mutbytes, offset)
   size = byte_vector_len(edit vec)?
   cap = out.len
   guard offset <= cap, size <= (cap - offset) else refused
-  invoke byte_vector_slice(vec, 0, size, part) ?
+  byte_vector_slice(vec, 0, size, part)?
   whole = size & 0xfffffffffffffff8
-  i = 0
-  pos = offset
+  i, pos = 0, offset
   on fail goto held
   while i < whole
     slice.read(byte, part, i, u64be) ?
@@ -328,7 +318,7 @@ private fn reserve_bytes(edit vec, val additional exact)
       next = max(next, needed)
       next = max(next, 8)
       grow:
-      invoke rounded_capacity(next, rounded) ?
+      rounded_capacity(next, rounded)?
       buffer.reserve(data, rounded) ?
       cap = next
 
@@ -344,7 +334,7 @@ fn byte_vector_shrink_to(edit vec, val minimum)
     size = data.len
     target = max(size, minimum)
     if target < cap
-      invoke rounded_capacity(target, physical) ?
+      rounded_capacity(target, physical)?
       buffer.shrink_to(data, physical) ?
       cap = target
 
@@ -372,8 +362,7 @@ fn byte_vector_append_word(edit vec, val wire count)
   if count != 0
     byte_vector_reserve(edit vec, count)?
     unpack(vec, data, cap)
-    remaining = count
-    value = wire
+    remaining, value = count, wire
     repeat
       raw = value >> 56
       u8.from_word(byte, raw) else restore
@@ -394,15 +383,13 @@ fn byte_vector_insert_word(edit vec, val at wire count)
   let n, byte:u8
   view = &vec
   byte_vector_len(view, n) else held
-  drop(view)
   guard at <= n else refused
   byte_vector_append_word(edit vec, wire, count)?
   guard at != n, count != 0 else done
   unpack(vec, data, cap)
   dest = at +% count
   buffer.copy_within(data, at, n, dest) else restore
-  pos = at
-  value = wire
+  pos, value = at, wire
   repeat
     raw = value >> 56
     u8.from_word(byte, raw) else restore
@@ -418,7 +405,6 @@ fn byte_vector_insert_word(edit vec, val at wire count)
   pack(vec, data, cap)
   fail
   held:
-  drop(view)
   refused:
   fail
 
@@ -463,7 +449,6 @@ fn byte_vector_replace_range(edit vec, val first stop, edit source:slice<u8>)
   let data:buffer<u8>, cap n
   view = &vec
   byte_vector_len(view, n) else viewed
-  drop(view)
   guard first <= stop, stop <= n else refused
   width = source.len
   if width == 0
@@ -490,7 +475,6 @@ fn byte_vector_replace_range(edit vec, val first stop, edit source:slice<u8>)
   pack(vec, data, cap)
   fail
   viewed:
-  drop(view)
   refused:
   fail
 
@@ -516,7 +500,7 @@ fn byte_vector_extend_range(edit vec, edit source:ref<ByteVector>, val start cou
 
 fn byte_vector_equal_range(edit left:ref<ByteVector>, val start, edit right:ref<ByteVector>, val from count) -> equal
   let a b:slice<u8>, x y
-  invoke byte_vector_slice(left, start, count, a) ?
+  byte_vector_slice(left, start, count, a)?
   byte_vector_slice(right, from, count, b) else held_left
   i = 0
   next:

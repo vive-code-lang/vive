@@ -40,8 +40,7 @@ fn wav_info_next(src, edit pos, dataAt dataBytes) -> start end next
   id = src.u32be[p]
   guard id == 0x494e464f else scan
   start = p + 4
-  end = tail
-  next = pos
+  end, next = tail, pos
   return
   done:
   return 0, 0, n
@@ -99,9 +98,7 @@ arithmetic checked
 # FFmpeg looks up input dictionary keys case-insensitively. Only its generic
 # metadata conversion table canonicalizes spelling for the case-sensitive muxer.
 private fn wav_info_codes(edit id) -> raw mux
-  original = id
-  raw = 0
-  n = 4
+  original, raw, n = id, 0, 4
   repeat
     byte = id >> 24 & 255
     id <<%= 8
@@ -143,7 +140,7 @@ private fn wav_info_find(edit entries:ref<Vector<WaveInfoEntry>>, key byMux) -> 
     else
       field = &item.mux
     ref.word(code, field)
-    drop field, item
+    drop item
     if code != key
       index += 1
       goto scan
@@ -157,14 +154,12 @@ private fn wav_info_put(edit entries:Vector<WaveInfoEntry>, edit src, edit id, a
   zero = 0
   view = &entries
   wav_info_find(view, raw, zero, index) else missing
-  drop(view)
   vector_swap_remove(entries, ..) ?
   drop(item)
   goto append
   missing:
-  drop(view)
   append:
-  invoke packed_from(src, at, len, text) ?
+  packed_from(src, at, len, text)?
   pack(item, ..)
   if try vector_push(entries, item)
     return
@@ -242,10 +237,8 @@ private fn wav_info_write_value(edit dst, edit pos, key, edit item:ref<WaveInfoE
     i += 1
   pos = next
   done:
-  drop(value)
   return
   release:
-  drop(value)
   fail
 
 private fn wav_info_identity(edit dst, edit pos, key)
@@ -259,10 +252,7 @@ private fn wav_info_identity(edit dst, edit pos, key)
 
 private fn wav_info_render(edit entries:ref<Vector<WaveInfoEntry>>, edit dst, exact pipe prefix) -> written
   let item:ref<WaveInfoEntry>
-  pos = 12
-  i = 0
-  mux = 1
-  found = 0
+  pos, i, mux, found = 12, 0, 1, 0
   keys:
   key = i
   invoke wav_info_keys(key) else finish
@@ -281,7 +271,7 @@ private fn wav_info_render(edit entries:ref<Vector<WaveInfoEntry>>, edit dst, ex
   goto keys
   finish:
   if found
-    invoke wav_info_list(dst[0,pos], start) ?
+    wav_info_list(dst[0,pos], start)?
     guard pipe != 0 else sized
     # ff_end_tag can backpatch a pipe until its first 32 KiB AVIO buffer flushes.
     start = prefix + pos
@@ -299,7 +289,7 @@ arithmetic checked
 fn wav_info_encode(edit src, edit dst, exact pipe prefix) -> written
   let entries:Vector<WaveInfoEntry>, view:ref<Vector<WaveInfoEntry>>
   reserve = 4
-  invoke vector_init(entries, reserve) ?
+  vector_init(entries, reserve)?
   if try wav_info_read(..)
     view = &entries
     if try wav_info_render(view, ..)

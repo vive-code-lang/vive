@@ -18,18 +18,16 @@ fn gif_image_crop(src:bytes, first pitch, ref:bytes, prior step width height tra
   drop(fits)
   alpha = 0
   guard image == 0, transparent < 256 else opaque
-  y = 0
-  pos = first
+  y, pos = 0, first
   find_alpha:
-  invoke byte_find(src[pos,width], 0, transparent, hit) ?
+  byte_find(src[pos,width], 0, transparent, hit)?
   if hit >= width
     drop(hit)
     pos += pitch
     y += 1
     guard y < height -> find_alpha, opaque
   drop(hit)
-  alpha = 1
-  method = 2
+  alpha, method = 1, 2
   guard offsets == 0 -> full, bounds
   opaque:
   method = 1
@@ -39,18 +37,12 @@ fn gif_image_crop(src:bytes, first pitch, ref:bytes, prior step width height tra
   guard fits == 1
   drop(fits)
   bounds:
-  xmin = width
-  ymin = height
-  right = 0
-  bottom = 0
-  y = 0
-  pos = first
-  prev = prior
+  xmin, ymin, right, bottom, y, pos, prev = width, height, 0, 0, 0, first, prior
   repeat
     if alpha == 0
-      invoke byte_difference_bounds(src[pos,width], ref[prev,width], begin, end) ?
+      byte_difference_bounds(src[pos,width], ref[prev,width], begin, end)?
       goto include
-    invoke byte_unequal_bounds(src[pos,width], transparent, begin, end) ?
+    byte_unequal_bounds(src[pos,width], transparent, begin, end)?
     include:
     if begin < end
       if begin < xmin
@@ -68,25 +60,20 @@ fn gif_image_crop(src:bytes, first pitch, ref:bytes, prior step width height tra
   if right == 0
     xmin = width - 1
     ymin = height - 1
-    columns = 1
-    rows = 1
+    columns, rows = 1, 1
     return xmin, ymin, columns, rows, method
   columns = right - xmin
   rows = bottom - ymin
   return xmin, ymin, columns, rows, method
   full:
-  xmin = 0
-  ymin = 0
-  columns = width
-  rows = height
+  xmin, ymin, columns, rows = 0, 0, width, height
   return xmin, ymin, columns, rows, method
 
 # Records which input palette slots occur, so a changed-region encoder can
 # use the first unused index for unchanged pixels.
 fn gif_spare_index(src:bytes, first pitch width height, map:bytes, seen:mutbytes) -> spare
   tables = map.len
-  pos = first
-  y = 0
+  pos, y = first, 0
   while y < height
     x = 0
     while x < width

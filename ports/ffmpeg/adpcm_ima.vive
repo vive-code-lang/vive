@@ -75,7 +75,7 @@ private fn ima_nibble(edit predictor index, code)
 
 private fn ima_channel(src, edit dst, channel channels n offset stride)
   header = channel <<% 2
-  invoke read_le16(src, header, predictor) ?
+  read_le16(src, header, predictor)?
   index_at = header +% 2
   bytes.load(index, src, index_at) ?
   write_at = offset
@@ -152,7 +152,7 @@ fn decode_ima_wav_plane(src, edit dst, channels channel) -> out
   own = packed >> (channels - 1)
   capacity = dst.len
   first = 2
-  invoke ima_required(capacity, first, own, required) ?
+  ima_required(capacity, first, own, required)?
   at = 0
   ima_channel(.., at, first) ?
   return required

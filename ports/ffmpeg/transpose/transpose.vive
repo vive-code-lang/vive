@@ -41,8 +41,7 @@ arithmetic wrapping
 # rows. Each 64-bit input word contains one pair of whole 32-bit pixels.
 private fn rgba_pair_rows: square8_1_signature
   if colStep == 4
-    s = s0
-    d = d0
+    s, d = s0, d0
     next = d0 + dstStep
     goto load
   s = s0 - 4
@@ -53,16 +52,14 @@ private fn rgba_pair_rows: square8_1_signature
     r = src.u64le[s]
     s += srcStep
   r7 = src.u64le[s]
-  shift = 32
-  mask = 0xffffffff
+  shift, mask = 32, 0xffffffff
   static for (source, target) in [(r0, r1), (r2, r3), (r4, r5), (r6, r7)]
     transpose_pair(edit source, edit target, shift, mask)?
   invoke write_rgba_row(dst[d,32], r0, r2, r4, r6) ?
   invoke write_rgba_row(dst[next,32], r1, r3, r5, r7) ?
 
 private fn rgba_tile: square8_1_signature
-  s = s0
-  d = d0
+  s, d = s0, d0
   sa = colStep * 2
   da = dstStep * 2
   remaining = 4
@@ -100,8 +97,7 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   targetLen = dst.len
   guard span <= targetLen
   if dir & 1 ^ srcNeg == 0
-    srcBase = 0
-    srcStep = srcPitch
+    srcBase, srcStep = 0, srcPitch
     goto columns
   srcBase = (height - 1) * srcPitch
   srcStep = 0 - srcPitch
@@ -114,8 +110,7 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   colStep = 0 - unit
   output:
   if dstNeg == 0
-    dstBase = 0
-    dstStep = dstPitch
+    dstBase, dstStep = 0, dstPitch
     goto begin
   dstBase = (count - 1) * dstPitch
   dstStep = 0 - dstPitch

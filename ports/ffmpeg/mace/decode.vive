@@ -152,8 +152,7 @@ private fn chomp6(edit dst, edit pos level factor older previous current)
   emit_sample(edit dst, edit pos, edit first)?
   second = previous +% current +% delta
   emit_sample(edit dst, edit pos, edit second)?
-  older = previous
-  previous = current
+  older, previous = previous, current
 
 # MACE3 consumes the low three bits first; MACE6 consumes the high bits
 # first. Its middle two-bit code uses the narrower adaptation table in both.
@@ -198,15 +197,14 @@ fn mace_packet(size channels mode3) -> used samples tail
     goto publish
   select.eq(tail, consumed, 0, 2, 1)
   publish:
-  used = consumed
-  samples = total
+  used, samples = consumed, total
 
 # The packet interleaves channels by byte groups. Each channel retains its own
 # five signed predictors across packets, and writes one AVFrame audio plane.
 fn mace_plane(src:bytes, edit dst state:mutbytes, channels channel mode3)
   let index factor older previous level
   static for (offset, source) in [(0, index), (2, factor), (4, older), (6, previous), (8, level)]
-    invoke read_i16_order(state, offset, 0, source) ?
+    read_i16_order(state, offset, 0, source)?
   size = src.len
   pos = 0
   if mode3 == 1

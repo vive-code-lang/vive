@@ -18,8 +18,7 @@ places input:bytes
 arithmetic wrapping
 
 private fn lww_literal(input, at first stop) -> next
-  pos = at
-  i = first
+  pos, i = at, first
   while i < stop
     actual = input[pos]
     expected = i

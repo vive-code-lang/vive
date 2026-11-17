@@ -24,8 +24,7 @@ arithmetic wrapping
 # Keep U and V together in one word, with the signed 15-bit intermediate
 # used by stock's horizontal pass. Zero border taps need no source access.
 private fn chroma_horizontal(u v:bytes, edit mid plan:owner, ch dw u0 v0 us vs pitch taps)
-  idx = 0
-  y = 0
+  idx, y = 0, 0
   while y < ch
     ru = y * us
     ru = ru + u0
@@ -36,9 +35,7 @@ private fn chroma_horizontal(u v:bytes, edit mid plan:owner, ch dw u0 v0 us vs p
       base = x * pitch
       first = plan[base]?
       cell = base + 1
-      j = 0
-      su = 0
-      sv = 0
+      j, su, sv = 0, 0, 0
       while j < taps
         c = plan[cell]?
         if c != 0
@@ -98,9 +95,7 @@ private fn chroma_vertical(yplane:bytes, edit dst:mutbytes, edit mid plan:owner,
     while x < width
       col = x >> 1
       select.eq(col, kind, 2, x, col)
-      su = 0
-      sv = 0
-      j = 0
+      su, sv, j = 0, 0, 0
       cell = base +% 1
       while j < taps
         c = plan[cell]?
@@ -155,14 +150,13 @@ fn sws_chroma_rgb(edit y u v:bytes, edit dst:mutbytes, edit layout matrix range 
   select.eq(hs, sub, 2, 0, 1)
   vsamp = sub == 0
   direction = 1
-  invoke sws_chroma_position(location, hs, direction, xp) ?
+  sws_chroma_position(location, hs, direction, xp)?
   direction = 0
-  invoke sws_chroma_position(location, vsamp, direction, yp) ?
-  invoke sws_resize_step(cw, dw, xs) ?
-  invoke sws_resize_step(ch, h, vstep) ?
+  sws_chroma_position(location, vsamp, direction, yp)?
+  sws_resize_step(cw, dw, xs)?
+  sws_resize_step(ch, h, vstep)?
   sws_yuv_matrix(.., rv, bu, gu, gv, off) ?
-  mode = 2
-  unit = 16384
+  mode, unit = 2, 16384
   phase = xp << 9
   phase = xs - phase
   sws_axis_phase(cw, dw, xs, .., xplan, px, nx) ?

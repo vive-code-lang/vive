@@ -8,24 +8,24 @@
 signature aa_signature(edit x y cs ca:f32) -> out:f32
 fn mp3_aa_arm_low: aa_signature
   let nca right:f32
-  fp.neg(nca, ca)
-  fp.mul(right, y, nca)
+  nca = -ca
+  right = y * nca
   fp.fma(out, x, cs, right)
 
 fn mp3_aa_arm_high: aa_signature
   let right:f32
-  fp.mul(right, y, cs)
+  right = y * cs
   fp.fma(out, x, ca, right)
 
 # The two-rounding FFmpeg control compiles the original with FP_CONTRACT off.
 fn mp3_aa_split_low: aa_signature
   let left right:f32
-  fp.mul(left, x, cs)
-  fp.mul(right, y, ca)
-  fp.sub(out, left, right)
+  left = x * cs
+  right = y * ca
+  out = left - right
 
 fn mp3_aa_split_high: aa_signature
   let left right:f32
-  fp.mul(left, x, ca)
-  fp.mul(right, y, cs)
-  fp.add(out, left, right)
+  left = x * ca
+  right = y * cs
+  out = left + right

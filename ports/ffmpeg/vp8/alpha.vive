@@ -59,9 +59,7 @@ fn vp8_alpha_restore(src, dst:mutbytes, w h method filter) -> written
   required = n << 2
   select.eq(required, method, 0, n, required)
   guard required == size
-  max = 255
-  y = 0
-  at = 0
+  max, y, at = 255, 0, 0
   while y < h
     x = 0
     while x < w

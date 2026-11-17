@@ -15,21 +15,18 @@ fn deque_as_mut_slices<T>(take deq:Deque<T>) -> pair ! deq
   deque_runs(view, a, b) else refused
   deque_run_len(view, a, first) else failed
   deque_run_len(view, b, second) else failed
-  drop a, b, view
+  drop a, b
   pack(pair, ..)
   return
   failed:
   drop a, b
   refused:
-  drop(view)
   fail
 
 fn deque_mut_slices_lengths<T>(edit pair:ref<DequeMutSlices<T>>) -> first second
   let field:ref<word>
   static for item in [first, second]
-    field = &pair.item
-    ref.word(item, field)
-    drop(field)
+    item = pair.item
 
 private fn deque_mut_slice_open<T>(take pair, val side, val index) -> held:DequeMutSliceVisit<T>, item:T ! pair
   let pos, entry:DequeEntry<T>
@@ -50,7 +47,7 @@ private fn deque_mut_slice_open<T>(take pair, val side, val index) -> held:Deque
 
 static for (operation, value) in [(deque_mut_first_open, 0), (deque_mut_second_open, 1)]
   fn operation<T>(take pair, val index) -> held:DequeMutSliceVisit<T>, item:T ! pair
-    invoke deque_mut_slice_open(pair, value, index, held, item) ?
+    deque_mut_slice_open(pair, value, index, held, item)?
     return
 
 fn deque_mut_slices_put<T>(take held:DequeMutSliceVisit<T>, take item:T) -> pair ! held item

@@ -128,25 +128,25 @@ private fn hm_rehash<K,V>(edit cells, edit mask, next_cap)
     mask = next_mask
 
 fn map_reserve<K,V>(edit map, additional)
-  with edit map
-    live = map.cells.len
+  with edit map as ..
+    live = cells.len
     need = live +% additional
     guard need >= live
-    cap = map.mask +% 1
+    cap = mask +% 1
     hm_buckets(..) ?
-    invoke hm_rehash(map.cells, map.mask, cap) ?
+    invoke hm_rehash(.., cap) ?
 
 fn map_shrink_to<K,V>(edit map, minimum)
-  with edit map
-    cap = map.mask +% 1
+  with edit map as ..
+    cap = mask +% 1
     limit = cap
     hm_live_capacity(limit) either
     if limit > minimum
-      live = map.cells.len
+      live = cells.len
       need = max(live, minimum)
       cap = 0
       hm_buckets(..) ?
-      invoke hm_rehash(map.cells, map.mask, cap) ?
+      invoke hm_rehash(.., cap) ?
 
 fn map_shrink_to_fit<K,V>(edit map)
   invoke map_shrink_to(map, 0) ?
@@ -306,22 +306,19 @@ fn map_vacant_insert<K,V>(take entry:MapVacant<K,V>, take value) -> map ! entry 
 # close the hole in its probe chain before returning the map.
 fn map_occupied_remove<K,V>(take entry) -> map, key ! entry
   unpack(entry, ..)
-  unpack(map, ..)
-  hm_close(.., pos) either
-  pack(map, ..)
+  with edit map as ..
+    hm_close(.., pos) either
 
 # The ticket identifies the vacant bucket, so close needs no hash or allocation.
 fn map_close<K,V>(take entry, take value) -> map ! entry value
-  let cells, mask, b:HmBucket<K,V>
+  let b:HmBucket<K,V>
   with move entry as .. tag resident
-    unpack(map, ..)
-    pack(b, tag, resident, value)
-    if try slots.put(cells, pos, b)
-      pack(map, ..)
-      return
-    unpack(b, tag, resident, value)
-    pack(map, ..)
-    fail
+    with edit map as ..
+      pack(b, tag, resident, value)
+      if try slots.put(cells, pos, b)
+        return
+      unpack(b, tag, resident, value)
+      fail
 
 private fn hm_parts<K,V>(edit map:ref<HashMap<K,V>>) -> cells:ref<slots<HmBucket<K,V>>>@map, mask
   cells = &map.cells
@@ -413,10 +410,8 @@ private record HashMapProjection<K,V,M> anchored HashMap<K,V> next_group:word re
 type HashMapIter<K,V> = HashMapProjection<K,V,MapKeyValues>
 
 private fn hm_iter<K,V,M>(edit map:ref<HashMap<K,V>>) -> iter
-  cells = &map.cells
-  left = cells.len
-  next_group = 0
-  ready = 0
+  left = map.cells.len
+  next_group, ready = 0, 0
   pack(iter, ..)
 
 fn map_projection_len<K,V,M>(map:ref<HashMap<K,V>>, edit iter) -> n
@@ -503,25 +498,23 @@ fn map_into_release_empty<K,V>(take iter:HashMapIntoIter<K,V>) ! iter
 private record HashMapIntoProjection<K,V,M> inner:HashMapIntoIter<K,V>
 
 fn map_into_keys<K,V>(take table:HashMap<K,V>) -> iter:HashMapIntoProjection<K,V,MapOnlyKeys> ! table
-  invoke map_into_iter(table, iter.inner) ?
+  map_into_iter(table, iter.inner)?
 
 fn map_into_keys_next<K,V>(edit iter:HashMapIntoProjection<K,V,MapOnlyKeys>) -> item:K
   let other:V
-  invoke map_into_next(iter.inner, item, other) ?
+  map_into_next(iter.inner, item, other)?
   drop(other)
 
 fn map_into_values<K,V>(take table:HashMap<K,V>) -> iter:HashMapIntoProjection<K,V,MapOnlyValues> ! table
-  invoke map_into_iter(table, iter.inner) ?
+  map_into_iter(table, iter.inner)?
 
 fn map_into_values_next<K,V>(edit iter:HashMapIntoProjection<K,V,MapOnlyValues>) -> item:V
   let other:K
-  invoke map_into_next(iter.inner, other, item) ?
+  map_into_next(iter.inner, other, item)?
   drop(other)
 
 fn map_into_projection_len<K,V,M>(edit iter:ref<HashMapIntoProjection<K,V,M>>) -> n
-  pairs = &iter.inner
-  cells = &pairs.cells
-  n = cells.len
+  n = iter.inner.cells.len
 
 fn map_into_projection_pairs<K,V,M>(take iter:HashMapIntoProjection<K,V,M>) -> pairs:HashMapIntoIter<K,V> ! iter
   unpack(iter, pairs)
@@ -536,13 +529,11 @@ resource HashMapDrain<K,V> entries:HashMapIntoIter<K,V>
 
 fn map_drain<K,V>(take map) -> drain ! map
   let entries:HashMapIntoIter<K,V>
-  invoke map_into_iter(map, entries) ?
+  map_into_iter(map, entries)?
   pack(drain, entries)
 
 fn map_drain_len<K,V>(edit drain:ref<HashMapDrain<K,V>>) -> count
-  entries = &drain.entries
-  cells = &entries.cells
-  count = cells.len
+  count = drain.entries.cells.len
 
 fn map_drain_next<K,V>(edit drain) -> key, value
   with edit drain as ..
@@ -645,12 +636,10 @@ private fn hm_iter_mut<K,V,M>(take map) -> iter:HashMapIterMut<K,V,M> ! map
 
 static for (kind, typeName) in [(iter, Key), (values, Only)]
   fn map_{kind}_mut<K,V>(take map) -> iter:HashMapIterMut<K,V,Map{typeName}Values> ! map
-    invoke hm_iter_mut(map, iter) ?
+    hm_iter_mut(map, iter)?
 
 fn map_iter_mut_len<K,V,M>(edit iter:ref<HashMapIterMut<K,V,M>>) -> size
-  scan = &iter.state
-  left = &scan.left
-  ref.word(size, left)
+  size = iter.state.left
 
 fn map_iter_mut_next<K,V,M>(take iter:HashMapIterMut<K,V,M>) -> entry:HashMapMutEntry<K,V,M>, value ! iter
   let visit, cells, mask pos left hit hash, bucket:HmBucket<K,V>, key
@@ -671,8 +660,7 @@ fn map_iter_mut_next<K,V,M>(take iter:HashMapIterMut<K,V,M>) -> entry:HashMapMut
     fail
 
 fn map_iter_mut_key<K,V>(edit entry:ref<HashMapMutEntry<K,V,MapKeyValues>>) -> key:ref<K>@entry
-  visit = &entry.state
-  key = &visit.key
+  key = &entry.state.key
 
 # The map stays inaccessible until the original or replacement value occupies
 # the visited bucket again. The resident key never leaves the private entry.

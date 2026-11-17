@@ -59,8 +59,7 @@ fn wav_header_layout(edit dst, format channels rate bits, edit mask, size) -> ou
   let fmt_size
   guard 1 <= channels, channels <= 8, 1 <= rate, rate <= 2147483647, mask <= 0xffffffff
   if mask != 0
-    count = 0
-    work = mask
+    count, work = 0, mask
     repeat
       field = work -% 1
       work &= field
@@ -92,9 +91,7 @@ fn wav_header_layout(edit dst, format channels rate bits, edit mask, size) -> ou
   space = dst.len
   guard header <= space
   if size == 0xffffffffffffffff
-    riff_size = 0xffffffff
-    payload = 0xffffffff
-    frames = 0
+    riff_size, payload, frames = 0xffffffff, 0xffffffff, 0
     goto emit
   divmod(frames, tail, size, block) ?
   guard tail == 0

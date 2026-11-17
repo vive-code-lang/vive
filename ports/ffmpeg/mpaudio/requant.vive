@@ -19,7 +19,7 @@ fn mp3_large_value(shifts mantissas:bytes, mag exponent big) -> out
   if shift > 31
     return 0
   i <<%= 2
-  invoke mp3_fixed_u32(mantissas, i, big, mant) ?
+  mp3_fixed_u32(mantissas, i, big, mant)?
   half = 1 <<% shift
   half >>= 1
   mant = mant +% half & 0xffffffff
@@ -41,7 +41,7 @@ private fn mp3_float_sample(integer sign) -> result
     magnitude = integer
   let sample:f32, bits
   fp.of_word(sample, magnitude)
-  fp.bits(bits, sample)
+  bits = sample.bits
   return bits ^ polarity
 
 # Pair-coded frequencies share their first exponent. Small float samples

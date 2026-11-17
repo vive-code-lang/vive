@@ -1,8 +1,6 @@
 # Compare opaque encoded owner bytes in the RustHost profile.
 fn owner_equal(stored owner:bytes) -> equal:word ! equal
-  i = 0
-  left = 0
-  right = 0
+  i, left, right = 0, 0, 0
   size = stored.len
   width = owner.len
   guard size == width else different

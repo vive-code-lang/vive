@@ -32,9 +32,7 @@ arithmetic wrapping
 # serials can be interleaved without disturbing the selected partial packet.
 fn ogg_flac_select(edit page:bytes, serial flags ordinal wanted selected) -> take new_ordinal new_serial
   let next len done gp
-  choice = 0
-  count = ordinal
-  pick = selected
+  choice, count, pick = 0, ordinal, selected
   if selected != 0xffffffffffffffff
     guard selected == serial -> select, output
   guard (flags & 2) == 2 else output
@@ -42,9 +40,7 @@ fn ogg_flac_select(edit page:bytes, serial flags ordinal wanted selected) -> tak
   guard n == 0 -> output, packet
   packet:
   start = n + 27
-  index = 0
-  last = 0
-  stamp = 0
+  index, last, stamp = 0, 0, 0
   invoke ogg_piece(page, index, start, last, stamp, next, len, done, gp) ?
   guard done == 1 else output
   guard 5 <= len else output
@@ -69,9 +65,7 @@ fn ogg_flac_chain(page:bytes, state:mutbytes, strict selected serial flags group
     return group, 1, base, 0
   if started == 0
     count = group + 1
-    begun = 0
-    offset = base
-    action = 0
+    begun, offset, action = 0, base, 0
     return
   guard strict != 0 else replacement
   repeat
@@ -82,9 +76,7 @@ fn ogg_flac_chain(page:bytes, state:mutbytes, strict selected serial flags group
       return group, started, base, 2
   until selected != serial
   head = page[26] + 27
-  ix = 0
-  last = 0
-  stamp = 0
+  ix, last, stamp = 0, 0, 0
   invoke ogg_piece(page, ix, head, last, stamp, next, len, complete, gp) ?
   guard complete == 1
   ogg_flac_ident(page[head,len], strict, ch, .., block, headers) ?
@@ -116,16 +108,15 @@ fn ogg_flac_range(packet:bytes, channels rate bits bound verify) -> pts duration
     goto output
   start = number
   output:
-  pts = start
-  duration = samples
+  pts, duration = start, samples
   end = start + samples
 
 # Compare independently rounded page endpoint times as the registered muxer
 # does. Two equal times and an unfinished page preserve insertion order.
 fn ogg_flac_earlier(a rate_a b rate_b) -> earlier
   guard a != 0xffffffffffffffff, b != 0xffffffffffffffff else no
-  invoke ogg_sample_time(a, rate_a, left) ?
-  invoke ogg_sample_time(b, rate_b, right) ?
+  ogg_sample_time(a, rate_a, left)?
+  ogg_sample_time(b, rate_b, right)?
   guard left < right else no
   return 1
   no:
@@ -162,17 +153,12 @@ fn ogg_flac_packet(packet:bytes, state:mutbytes, strict gp base) -> kind start s
     write state[0] u64le(1, ch, hz, bps, block, rem)
     static for index in [48, 56]
       state.u64le[index] = 0
-    kind = 0
-    start = 9
+    kind, start = 0, 9
     guard base == 0 else replacement_metadata
-    size = 42
-    pts = 0
-    duration = 0
+    size, pts, duration = 42, 0, 0
     return
     replacement_metadata:
-    size = 0
-    pts = base
-    duration = 0
+    size, pts, duration = 0, base, 0
     return
   if phase == 1
     value, len, last = flac_stream_block(packet)?
@@ -200,12 +186,9 @@ fn ogg_flac_packet(packet:bytes, state:mutbytes, strict gp base) -> kind start s
     state.u64le[0] = (last + 1)
     state.u64le[40] = rem
     state.u64le[56] = 1
-    kind = 0
-    start = 0
+    kind, start = 0, 0
     guard base == 0 else replacement_metadata
-    size = n
-    pts = 0
-    duration = 0
+    size, pts, duration = n, 0, 0
     return
   guard phase == 2
   read state[8] u64le(ch, hz, bps, block)
@@ -217,9 +200,7 @@ fn ogg_flac_packet(packet:bytes, state:mutbytes, strict gp base) -> kind start s
   put_audio:
   guard base <= (0x7fffffffffffffff - end)
   state.u64le[48] = end
-  kind = 1
-  start = 0
-  size = n
+  kind, start, size = 1, 0, n
   pts = base + at
   duration = samples
 
@@ -232,8 +213,7 @@ fn ogg_flac_pcm_footer(edit packet:mutbytes, strict) -> changed
   n = packet.len
   guard 2 <= n
   at = n - 2
-  start = 0
-  seed = 0
+  start, seed = 0, 0
   invoke flac_crc16(packet, start, at, seed, crc) ?
   stored = packet.u16be[at]
   guard crc != stored else unchanged
@@ -262,10 +242,7 @@ fn ogg_flac_shape(state:bytes) -> channels rate bits block capacity
   width = 4
   output:
   capacity = (width * ch) * max
-  channels = ch
-  rate = hz
-  bits = bps
-  block = max
+  channels, rate, bits, block = ch, hz, bps, max
 
 # Native STREAMINFO and audio frames keep their original bytes while the
 # Ogg identification prefix declares the required Vorbis-comment packet.
@@ -327,11 +304,7 @@ private fn ogg_omit_tag(src, at end mask) -> yes
 fn ogg_flac_comment_plan(src, channels) -> first entries layout kept size
   let tag len last at end
   n = src.len
-  saved = 0
-  total = 18
-  mask = 0
-  count = 0
-  items = 0
+  saved, total, mask, count, items = 0, 18, 0, 0, 0
   if n != 0
     tag, len, last = flac_stream_block(src)?
     guard tag == 4, n == (len + 4)
@@ -342,8 +315,7 @@ fn ogg_flac_comment_plan(src, channels) -> first entries layout kept size
     at, end = ogg_string(src, pos)?
     count = src.u32le[end]
     items = end + 4
-    pos = items
-    saved = count
+    pos, saved = items, count
     while saved
       drop at, end
       at, end = ogg_string(src, pos)?

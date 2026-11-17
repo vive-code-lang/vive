@@ -43,16 +43,7 @@ private fn imdct_product(edit x, coeff shift)
 # The first nine-point transform reads words 0,2,...,16, and the second
 # reads 1,3,...,17 through a shifted view. Both produce interleaved rows.
 private fn imdct_nine(src, edit tmp, big)
-  hi = 32
-  a = 0
-  b = 8
-  c = 16
-  d = 24
-  e = 32
-  f = 40
-  g = 48
-  h = 56
-  k = 64
+  hi, a, b, c, d, e, f, g, h, k = 32, 0, 8, 16, 24, 32, 40, 48, 56, 64
   static for field in [a, b, c, d, e, f, g, h, k]
     imdct_get(src, edit field, big)?
   t2 = e + k - c
@@ -149,16 +140,11 @@ end
 
 private fn imdct36_band(edit hybrid buf out, win, edit tmp, big)
   static for (offset, width) in [(4, 4), (8, 12)]
-    distance = offset
-    stop = width
+    distance, stop = offset, width
     imdct_prefix(edit hybrid, big, distance, stop)?
   static for index in [0, 4]
     invoke imdct_nine(hybrid[index,68], tmp[index,68], big) ?
-  j = 0
-  hi = 32
-  frac = 23
-  s2 = 0
-  s3 = 0
+  j, hi, frac, s2, s3 = 0, 32, 23, 0, 0
   butterfly:
   at = j << 4
   read tmp[edit at] u32le(a)
@@ -213,13 +199,7 @@ private fn imdct_pair(edit dst, left right big value)
 
 # One of three short windows. Its six input lines are three words apart.
 private fn imdct12_band(src, edit dst, big)
-  hi = 32
-  a = 0
-  b = 12
-  c = 24
-  d = 36
-  e = 48
-  f = 60
+  hi, a, b, c, d, e, f = 32, 0, 12, 24, 36, 48, 60
   static for field in [a, b, c, d, e, f]
     imdct_get(src, edit field, big)?
   f += e
@@ -239,12 +219,10 @@ private fn imdct12_band(src, edit dst, big)
   coeff = 0x5a82799a
   imdct_product(edit t2, coeff, hi)?
   value = t1 + t2
-  left = 28
-  right = 40
+  left, right = 28, 40
   imdct_pair(edit dst, left, right, big, value)?
   value = t1 - t2
-  left = 4
-  right = 16
+  left, right = 4, 16
   imdct_pair(edit dst, left, right, big, value)?
 
   sar(value, e, 1, 32)
@@ -255,12 +233,10 @@ private fn imdct12_band(src, edit dst, big)
   coeff = 0x4241f706
   imdct_product(edit b, coeff, hi)?
   value = e + b
-  left = 32
-  right = 36
+  left, right = 32, 36
   imdct_pair(edit dst, left, right, big, value)?
   value = e - b
-  left = 8
-  right = 12
+  left, right = 8, 12
   imdct_pair(edit dst, left, right, big, value)?
 
   a -= c
@@ -269,12 +245,10 @@ private fn imdct12_band(src, edit dst, big)
   coeff = 0x7ba3751d
   imdct_product(edit f, coeff, hi)?
   value = a - f
-  left = 0
-  right = 20
+  left, right = 0, 20
   imdct_pair(edit dst, left, right, big, value)?
   value = a + f
-  left = 24
-  right = 44
+  left, right = 24, 44
   imdct_pair(edit dst, left, right, big, value)?
 
 fn mp3_imdct12_fixed(hybrid:bytes, edit out, big) -> written
@@ -289,8 +263,7 @@ fn mp3_imdct12_fixed(hybrid:bytes, edit out, big) -> written
 # Pass the old overlap straight through to output. Short blocks first
 # publish six samples this way. Inactive bands drain all 18 and clear them.
 private fn imdct_drain(edit buf out, big count clear)
-  i = 0
-  zero = 0
+  i, zero = 0, 0
   repeat
     source = i << 4
     value = source
@@ -306,19 +279,15 @@ private fn imdct_drain(edit buf out, big count clear)
 # their first half and save their second half in overlap. The third adds
 # its first half to the retained overlap and clears the last six slots.
 private fn imdct_short_hop(edit buf out, win tmp:bytes, big hop)
-  hi = 32
-  i = 0
-  zero = 0
+  hi, i, zero = 32, 0, 0
   select.eq(readBase, hop, 0, 96, 192)
   select.eq(writeBase, hop, 0, 192, 0)
   select.eq(outBase, hop, 0, 768, 1536)
   guard hop == 2 else next
-  readBase = 0
-  writeBase = 96
+  readBase, writeBase = 0, 96
   next:
   at = i << 2
-  value = at
-  coeff = at
+  value, coeff = at, at
   imdct_get(tmp, edit value, big)?
   imdct_get(win, edit coeff, big)?
   imdct_product(edit value, coeff, hi)?
@@ -336,8 +305,7 @@ private fn imdct_short_hop(edit buf out, win tmp:bytes, big hop)
   imdct_put(out, at, big, value)?
   second_half:
   at = (i << 2) + 24
-  value = at
-  coeff = at
+  value, coeff = at, at
   imdct_get(tmp, edit value, big)?
   imdct_get(win, edit coeff, big)?
   imdct_product(edit value, coeff, hi)?
@@ -347,8 +315,7 @@ private fn imdct_short_hop(edit buf out, win tmp:bytes, big hop)
   guard i >= 6 else next
 
 private fn imdct_short_band(hybrid:bytes, edit buf out, win, edit tmp, big)
-  count = 6
-  clear = 0
+  count, clear = 6, 0
   imdct_drain(edit buf, edit out, big, count, clear)?
   hop = 0
   repeat
@@ -361,9 +328,7 @@ private fn imdct_short_band(hybrid:bytes, edit buf out, win, edit tmp, big)
 # The scalar decoder processes at least two bands. Above that floor the
 # last nonzero 32-bit spectral line determines the number of active bands.
 private fn imdct_limit(hybrid:bytes) -> count
-  bands = 32
-  at = 2304
-  base = 2232
+  bands, at, base = 32, 2304, 2232
   scan:
   at -= 4
   guard hybrid.u32le[at] == 0 else done
@@ -415,8 +380,7 @@ fn mp3_imdct_fixed(edit hybrid buf out, wins:bytes, edit tmp, block mixed big) -
       w = row *% 160
       imdct_short_band(hybrid[h,72], buf[b,276], out[o,2180], wins[w,160], ..) ?
       goto advance
-    count = 18
-    clear = 1
+    count, clear = 18, 1
     imdct_drain(buf[b,276], out[o,2180], ..) ?
     advance:
     band +%= 1

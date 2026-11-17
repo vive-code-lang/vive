@@ -7,8 +7,7 @@ places: word
 fn wv_record(src:bytes, pos) -> id start size padded next status
   static for field in [tag, units, bytes, count]
     field = 0
-  at = pos
-  end = pos
+  at, end = pos, pos
   limit = src.len
   bytes.read(tag, src, at, u8) else short
   at +%= 1

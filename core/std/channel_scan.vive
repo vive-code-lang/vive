@@ -16,16 +16,13 @@ fn channel_scan<P>(src:bytes, row:mutbytes, val count channels)
   limit = count -% n
   lane = 0
   channel:
-  i = lane
-  left = 0
-  corner = 0
+  i, left, corner = lane, 0, 0
   point:
   above = row[i]
   sample = src[i]
   invoke channel_step<P>(left, above, corner, sample) ?
   row[i] = sample
-  left = sample
-  corner = above
+  left, corner = sample, above
   drop sample, above
   if i < limit
     i +%= n

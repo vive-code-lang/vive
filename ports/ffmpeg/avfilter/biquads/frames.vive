@@ -41,7 +41,7 @@ fn biquad_frame(link input eof) -> status
     guard block == 0, writable != 0 else allocate
     copy = input
     channels(.., copy, eof, empty) else abort_original
-  invoke forward(link, original, status) ?
+  forward(link, original, status)?
   return
   allocate:
   output_new(.., block, out, why) else layout_failed
@@ -53,7 +53,7 @@ fn biquad_frame(link input eof) -> status
   release(original) either
   if block != 0
     guard empty == 0 else park
-  invoke forward(link, replacement, status) ?
+  forward(link, replacement, status)?
   return
   park:
   release(replacement) either

@@ -46,9 +46,7 @@ fn wv_dsd_copy(src, edit left right, samples stereo expected extra extra_crc str
   n = (1 + stereo) * samples
   input = src.len
   if input == n
-    input = 0
-    offsets = 0
-    crc = 0xffffffff
+    input, offsets, crc = 0, 0, 0xffffffff
     while input != n
       byte = src[input]
       left[offsets] = byte
@@ -131,14 +129,11 @@ private fn dsd_probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup
   guard code == 0
   at += 1
   rows:
-  row = 0
-  pos = 0
-  total = 0
+  row, pos, total = 0, 0, 0
   while row != bins
     n = row << 2
     offsets.u32le[n] = total
-    symbol = 0
-    tally = 0
+    symbol, tally = 0, 0
     while symbol != 256
       code = prob[pos]
       tally += code
@@ -166,8 +161,7 @@ private fn dsd_fast_code(src prob sums lookup offsets:bytes, edit interval, row)
     if 4 <= (n - at)
       bytes.read(code, src, at, u32be) else failed
       at += 4
-    low = 0
-    high = 0xffffffff
+    low, high = 0, 0xffffffff
     divmod(multiple, rem, high, total) else failed
     guard 0 < multiple else failed
   n = code - low & 0xffffffff
@@ -205,16 +199,12 @@ fn wv_dsd_fast(src, edit left right prob sums lookup offsets:mutbytes, samples s
   dsd_probabilities(.., 2, bins, max, at) else bad
   bytes.read(code, src, at, u32be) else bad
   pos = at + 4
-  low = 0
-  high = 0xffffffff
+  low, high = 0, 0xffffffff
   pack(area, pos, ..)
-  channel = 0
-  p0 = 0
-  p1 = 0
+  channel, p0, p1 = 0, 0, 0
   mask = bins - 1
   n = (stereo + 1) * samples
-  output = 0
-  crc = 0xffffffff
+  output, crc = 0, 0xffffffff
   loop:
   if n != 0
     dsd_fast_code(.., area, p0, symbol) else abort
@@ -230,8 +220,7 @@ fn wv_dsd_fast(src, edit left right prob sums lookup offsets:mutbytes, samples s
     if !stereo
       p0 = next
       goto advance
-    p0 = p1
-    p1 = next
+    p0, p1 = p1, next
     channel ^= 1
     guard channel == 0 else loop
     advance:
@@ -304,13 +293,10 @@ private fn dsd_high_bit(src, edit table, edit range:WvDsdRange, edit filter)
   split = ((high -% low & 0xffffffff) >> 8) *% n
   split = low +% split & 0xffffffff
   if code <= split
-    high = split
-    target = 0x010000fe
-    sample = 0xffffffff
+    high, target, sample = split, 0x010000fe, 0xffffffff
     goto adapt
   low = split +% 1 & 0xffffffff
-  target = 0x00010000
-  sample = 0
+  target, sample = 0x00010000, 0
   adapt:
   delta = target -% prob
   sar(delta, delta, 8, 32)
@@ -381,8 +367,7 @@ fn wv_dsd_high(src, edit left right table, samples stereo expected extra extra_c
   guard rate == 20 else bad
   dsd_prob_table(table, initial, rate)?
   code = src.u32be[start]
-  low = 0
-  high = 0xffffffff
+  low, high = 0, 0xffffffff
   pack(range, at, ..)
   dsd_filter(src, 2, a) else abort_range
   select.eq(start, stereo, 0, 2, 9)
@@ -399,12 +384,12 @@ fn wv_dsd_high(src, edit left right table, samples stereo expected extra extra_c
         dsd_high_bit(.., b) ?
       bits -= 1
     until 0 >= bits
-    invoke dsd_high_byte(a, value) ?
+    dsd_high_byte(a, value)?
     bytes.store(left, pos, value) ?
     crc = crc * 3 + value
     drop(value)
     if stereo
-      invoke dsd_high_byte(b, value) ?
+      dsd_high_byte(b, value)?
       bytes.store(right, pos, value) ?
       crc = crc * 3 + value
       drop(value)

@@ -27,13 +27,9 @@ fn ffv3_fill(dst, at size value)
 # Produce the exact default FFV1 n8.1.1 probability transitions. The table
 # is zero_state[256] followed by one_state[256], as in native RangeCoder.
 fn ffv3_default_table(edit dst)
-  pos = 0
-  n = 512
-  delta = 0
+  pos, n, delta = 0, 512, 0
   ffv3_fill(dst, pos, n, delta)?
-  p = 0x80000000
-  last = 0
-  pos = 0
+  p, last, pos = 0x80000000, 0, 0
   while pos != 128
     p8 = p <<% 8
     p8 = p8 +% 0x80000000 >> 32
@@ -104,12 +100,10 @@ private fn ffv3_emit(edit dst, rc, edit low range)
     count +%= 1
     rc.u32le[16] = count
     goto shift
-  carry = 0
-  fill = 255
+  carry, fill = 0, 255
   goto publish
   carry_out:
-  carry = 1
-  fill = 0
+  carry, fill = 1, 0
   publish:
   guard pos <= limit
   left = limit -% pos
@@ -217,8 +211,7 @@ fn ffv3_put_symbol(edit dst rc, table, edit bank, base value signed)
   guard abs <= 0xffffffff
   b = 0
   ffv3_put_bit(edit dst, edit rc, table, bank, base, b)?
-  e = 0
-  top = abs
+  e, top = 0, abs
   highest:
   top >>= 1
   if top != 0
@@ -266,8 +259,7 @@ fn ffv3_get_symbol(src, edit rc, table, edit bank, base signed) -> value
     guard e <= 31
     goto prefix
   drop(b)
-  mag = 1
-  i = e
+  mag, i = 1, e
   while i
     i -= 1
     select.le(at, i, 9, i, 9)

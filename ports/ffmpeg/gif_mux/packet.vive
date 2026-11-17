@@ -34,17 +34,14 @@ fn gif_delay_position(src:bytes, at) -> offset
 # application block the original writer has already emitted the screen header.
 fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
   n = src.len
-  head = 0
-  start = 0
-  tail = 2
-  status = 1
+  head, start, tail, status = 0, 0, 2, 1
   if 0 < n
     tag = src[n - 1]
     tail = tag == 0x3b
   guard first != 0 else scan
   le(GifScreen.extent, n) else invalid
   bytes.read(flags, src, GifScreen.packed) ?
-  invoke gif_color_table_bytes(flags, extra) ?
+  gif_color_table_bytes(flags, extra)?
   add(start, GifScreen.extent, extra)
   guard start + 2 <= n else invalid
   head = start
@@ -71,8 +68,7 @@ fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
   pos = found
   goto finish
   invalid:
-  status = 0
-  pos = 0
+  status, pos = 0, 0
   finish:
   return head, start, pos, tail, status
 
@@ -81,14 +77,14 @@ fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
 fn gif_mux_duration(previous next timed final final_delay duration retained) -> ticks
   let bounded
   if timed != 0
-    invoke i64_saturating_sub(next, previous, delta) ?
-    invoke i64_clamp(delta, 0, 65535, bounded) ?
+    i64_saturating_sub(next, previous, delta)?
+    i64_clamp(delta, 0, 65535, bounded)?
     return bounded
   guard final != 0, final_delay != 0xffffffffffffffff else packet
   return final_delay
   packet:
   select.eq(delta, duration, 0, retained, duration)
-  invoke i64_clamp(delta, 0, 65535, ticks) ?
+  i64_clamp(delta, 0, 65535, ticks)?
 
 fn gif_mux_loop(dst:mutbytes, repeats)
   n = dst.len

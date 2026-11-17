@@ -5,11 +5,7 @@
 The current production direction is logical declarations, typed expression
 publication, projected places, reusable protocols and structured loops. These
 mechanisms are implemented in the bounded profiles recorded by the paired
-references; the proposal below preserves their original motivation. Peer
-production measurements at `62f5f18bb` report 678,983 eligible tokens against
-846,883 Core tokens (1.247×), still 255,542 above the minimum 2× budget. Complete
-agent-task costs remain a separate open gate. See the
-[maintained corpus and exclusions](design/token-syntax/README.md).
+references; the proposal below preserves their original motivation. The [production token ledger](design/token-syntax/README.md) records the latest qualified count, its Core baseline and exclusions. The full-corpus 2× target and complete agent-task cost remain open.
 
 Independent acceptance now covers 79 return/refusal histories and 18 typed
 assignment histories through actual Source, matched Core and native O0/O2.

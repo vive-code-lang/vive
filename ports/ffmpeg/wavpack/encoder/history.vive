@@ -34,15 +34,13 @@ fn wv_history_record(edit dst passes:mutbytes, count stride flags big) -> used
   guard n <= extent
   mono = flags & 0x40000004
   select.eq(channels, mono, 0, 2, 1)
-  shape = 0
-  term = 0
+  shape, term = 0, 0
   if count != 0
     read_u32_order(passes, 4, ..) ?
     term = value
     drop(value)
     if (term >> 31) != 0
-      shape = 1
-      payload = 4
+      shape, payload = 1, 4
       goto space
     if term > 8
       shape = 2

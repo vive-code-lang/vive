@@ -75,8 +75,7 @@ private fn flac_write_stereo(dst:mutbytes, edit a b:owner, count bps target)
   shift = target -% bps
   mask = 1 <<% target
   mask -%= 1
-  i = 0
-  at = 0
+  i, at = 0, 0
   while i != count
     left = a[i]?
     right = b[i]?
@@ -98,8 +97,7 @@ arithmetic wrapping
 # Independent surround channels arrive as whole subframes. Keep the interleaved
 # output private until every channel and the frame footer have been accepted.
 private fn flac_collect_plane(edit plane packed:owner, count channel channels)
-  i = 0
-  at = channel
+  i, at = 0, channel
   while i < count
     sample = plane[i]?
     packed[at] = sample
@@ -152,8 +150,7 @@ fn flac_frame(edit src:bytes, edit dst:mutbytes, channels rate bps maxBlock) -> 
   if channels > 2
     consumed = flac_surround(edit src, edit dst, edit pos, edit block, channels, bps, target)?
     goto publish
-  widthA = bps
-  widthB = bps
+  widthA, widthB = bps, bps
   if assignment == 9
     widthA += 1
     goto allocate

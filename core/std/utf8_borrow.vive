@@ -63,8 +63,6 @@ fn utf8_borrow_split_at_checked(data, edit view, mid) -> left right:BorrowedStr@
     cut = first + mid
     borrow_boundary(.., cut, boundary) ?
     guard boundary == 1
-    lo = first
-    hi = stop
-    cut2 = cut
+    lo, hi, cut2 = first, stop, cut
     pack(left, lo, cut)
     pack(right, cut2, hi)

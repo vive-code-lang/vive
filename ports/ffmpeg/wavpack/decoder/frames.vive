@@ -65,8 +65,7 @@ fn wv_receive(job, packet:bytes, declared invalid external) -> result
   invoke modulation(job, dsd) ?
   owner = job
   pack(frame, owner)
-  pos = 0
-  block = 0
+  pos, block = 0, 0
   blocks:
   left = total -% pos
   guard 32 < left else finish
@@ -144,7 +143,6 @@ fn wv_packet_view(declared data buffered offset capacity padding) -> logical phy
   size = min(size, extent)
   goto done
   empty:
-  size = 0
-  extent = 0
+  size, extent = 0, 0
   done:
   return size, extent

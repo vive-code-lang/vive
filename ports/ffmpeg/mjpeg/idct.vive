@@ -31,8 +31,7 @@ arithmetic wrapping
 # transform retains the full signed horizontal sums in 64..127 until the
 # vertical pass. Both Q15 factors and the normalization divide by 2^32.
 fn jpeg_idct_equation(edit block:owner, ac precision)
-  round = 2147483648
-  shift = 32
+  round, shift = 2147483648, 32
   if ac == 0
     sum = block[0]?
     sum += 4
@@ -47,8 +46,7 @@ fn jpeg_idct_equation(edit block:owner, ac precision)
   repeat
     x = 0
     repeat
-      k = 0
-      sum = 0
+      k, sum = 0, 0
       repeat
         at = row << 3
         at += k
@@ -65,8 +63,7 @@ fn jpeg_idct_equation(edit block:owner, ac precision)
         # Bound the second pass even for maximal legal 12-bit code sizes and DQT16.
         sum += 16
         sar(sum, sum, 5, 64)
-        round = 67108864
-        shift = 27
+        round, shift = 67108864, 27
       at = row << 3
       at = at + x + 64
       block[at] = sum
@@ -78,8 +75,7 @@ fn jpeg_idct_equation(edit block:owner, ac precision)
   repeat
     x = 0
     repeat
-      k = 0
-      sum = round
+      k, sum = 0, round
       repeat
         at = k << 3
         at = at + x + 64

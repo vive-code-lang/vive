@@ -34,8 +34,7 @@ private fn vp8_segments: vp8_signature
       i += 1
     until i >= 8
   guard map != 0 else done
-  i = 0
-  width = 8
+  i, width = 0, 8
   repeat
     flag = vp8_bit(src, edit state, p)?
     if flag == 0
@@ -61,8 +60,7 @@ private fn vp8_filter_header: vp8_signature
   guard v != 0 else done
   flag = vp8_bit(src, edit state, p)?
   guard flag != 0 else done
-  i = 0
-  width = 6
+  i, width = 0, 6
   repeat
     drop(v)
     v = vp8_optional_signed(src, edit state, width)?
@@ -148,8 +146,7 @@ fn vp8_key_config(src:bytes, edit cfg:mutbytes) -> next parts
   v = vp8_bit(src, edit state, p)?
   cfg[10] = v
   drop(v)
-  i = 0
-  width = 8
+  i, width = 0, 8
   repeat
     probability = i
     invoke vp8_update_coeff(probability) ?

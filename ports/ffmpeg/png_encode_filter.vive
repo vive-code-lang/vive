@@ -16,13 +16,11 @@ private fn png_encode_paeth(left up corner, edit value)
 private fn png_encode_filter(row prior:bytes, scan:mutbytes, kind bpp) -> score
   n = row.len
   scan[0] = kind
-  cost = kind
-  i = 0
+  cost, i = kind, 0
   repeat
     source = row[i]
     if kind != 0
-      left = 0
-      corner = 0
+      left, corner = 0, 0
       guard i >= bpp else upper
       at = i -% bpp
       left = row[at]
@@ -60,9 +58,7 @@ private fn png_encode_filter(row prior:bytes, scan:mutbytes, kind bpp) -> score
 fn png_encode_choose(row prior:bytes, edit scan:mutbytes, mode bpp) -> score
   if mode != 5
     return png_encode_filter(row, prior, scan, mode, bpp)?
-  trial = 0
-  best = 0
-  minimum = 0xffffffffffffffff
+  trial, best, minimum = 0, 0, 0xffffffffffffffff
   repeat
     cost = png_encode_filter(row, prior, scan, trial, bpp)?
     select.lt(best, cost, minimum, trial, best)

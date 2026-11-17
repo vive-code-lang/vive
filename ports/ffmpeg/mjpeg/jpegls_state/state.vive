@@ -62,11 +62,7 @@ private fn jls_threshold(current large factor base basic slope near lower maxval
   out = current
 
 fn jls_reset(bpp near all maximum first second third reset) -> maxval t1 t2 t3 period
-  max = maximum
-  a = first
-  b = second
-  c = third
-  frequency = reset
+  max, a, b, c, frequency = maximum, first, second, third, reset
   if all != 0
     static for field in [a, b, c, frequency]
       field = 0
@@ -89,8 +85,5 @@ fn jls_reset(bpp near all maximum first second third reset) -> maxval t1 t2 t3 p
   jls_threshold(a, .., 2, 3, 3, near, low, max, one) ?
   jls_threshold(b, .., 3, 7, 5, near, one, max, two) ?
   jls_threshold(c, .., 4, 21, 7, near, two, max, three) ?
-  maxval = max
-  t1 = one
-  t2 = two
-  t3 = three
+  maxval, t1, t2, t3 = max, one, two, three
   select.eq(period, frequency, 0, 64, frequency)

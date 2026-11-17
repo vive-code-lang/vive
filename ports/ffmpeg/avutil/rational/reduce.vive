@@ -28,7 +28,7 @@ private fn rat_gcd(a b) -> g
       x = (a ^ sign) -% sign
       sar(sign, b, 63, 64)
       y = (b ^ sign) -% sign
-      invoke word_gcd(x, y, g) ?
+      word_gcd(x, y, g)?
       return
     return a
   g = b
@@ -53,15 +53,10 @@ fn av_reduce(num den max) -> rn rd exact
       drop quo, residue
   guard n ^ 9223372036854775808 <= limitKey else approximate
   guard d ^ 9223372036854775808 <= limitKey else approximate
-  rn = n
-  rd = d
-  exact = 1
+  rn, rd, exact = n, d, 1
   goto sign
   approximate:
-  oldN = 0
-  oldD = 1
-  curN = 1
-  curD = 0
+  oldN, oldD, curN, curD = 0, 1, 1, 0
   convergent:
   guard d != 0 else best
   quo, residue = rat_divmod(n, d)?
@@ -73,13 +68,11 @@ fn av_reduce(num den max) -> rn rd exact
   newD = q *% curD +% oldD
   guard newN ^ 9223372036854775808 <= limitKey else limit
   guard newD ^ 9223372036854775808 <= limitKey else limit
-  oldN = curN
-  oldD = curD
+  oldN, oldD = curN, curD
   static for (source, target) in [(curN, newN), (curD, newD)]
     source = target <<% 32
     sar(source, source, 32, 64)
-  n = d
-  d = rem
+  n, d = d, rem
   goto convergent
   limit:
   cap = q
@@ -101,8 +94,7 @@ fn av_reduce(num den max) -> rn rd exact
   curN = curN *% cap +% oldN
   curD = curD *% cap +% oldD
   best:
-  rn = curN
-  rd = curD
+  rn, rd = curN, curD
   if d == 0
     exact = 1
     goto sign

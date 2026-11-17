@@ -31,8 +31,7 @@ fn av1_obu_header(input) -> total start payload kind temporal spatial
   header = input[0]
   guard header < 0x80
   if header & 4 == 0
-    extension = 0
-    pos = 1
+    extension, pos = 0, 1
     goto length
   extension = input[1]
   pos = 2
@@ -44,8 +43,7 @@ fn av1_obu_header(input) -> total start payload kind temporal spatial
     goto fields
   size, after = av1_obu_payload_size(input, pos)?
   guard size <= (n -% after)
-  start = after
-  payload = size
+  start, payload = after, size
   total = after +% size
   fields:
   kind = header >> 3 & 0x0f
@@ -67,6 +65,5 @@ fn av1_sized_obu_header(input) -> span payload kind
   size, start = av1_obu_payload_size(input, pos)?
   total = start +% size
   guard total <= 0x7fffffff
-  span = total
-  payload = size
+  span, payload = total, size
   kind = header >> 3 & 15

@@ -23,9 +23,7 @@ private fn webp_zero(bytes:mutbytes, size)
 private fn webp_build_tree(lens:bytes, edit tree:mutbytes, n)
   at = 64
   webp_zero(tree, at)?
-  used = 0
-  single = 0
-  i = 0
+  used, single, i = 0, 0, 0
   while i < n
     len = lens[i]
     if len != 0
@@ -42,9 +40,7 @@ private fn webp_build_tree(lens:bytes, edit tree:mutbytes, n)
     single += 1
     tree.u16le[0] = single
     return
-  slots = 1
-  start = 0
-  len = 1
+  slots, start, len = 1, 0, 1
   repeat
     at = len << 1
     count = tree.u16le[at]
@@ -79,10 +75,7 @@ fn webp_symbol(src, edit pos, tree:bytes) -> symbol
   n = tree.u16le[0]
   if n != 0
     return n -% 1
-  first = 0
-  index = 0
-  code = 0
-  len = 1
+  first, index, code, len = 0, 0, 0, 1
   level:
   at = pos >> 3
   shift = pos & 7
@@ -135,8 +128,7 @@ private fn webp_read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
   v = webp_read(src, edit pos, width)?
   n = v + 4
   drop(v)
-  i = 0
-  width = 3
+  i, width = 0, 3
   repeat
     v = webp_read(src, edit pos, width)?
     at = i
@@ -163,8 +155,7 @@ private fn webp_read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
   guard tokens <= alphabet
   decode:
   webp_zero(lens, alphabet)?
-  i = 0
-  previous = 8
+  i, previous = 0, 8
   next:
   guard i < alphabet, 0 < tokens else finish
   tokens -= 1
@@ -175,9 +166,7 @@ private fn webp_read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
     repeat = 1
     goto emit
   if symbol == 16
-    length = previous
-    width = 2
-    n = 3
+    length, width, n = previous, 2, 3
     goto extra
   length = 0
   select.eq(width, symbol, 17, 3, 7)
@@ -217,25 +206,20 @@ fn webp_groups(src, edit trees lens code:mutbytes, start groups bits) -> next
   needed = groups * bank
   cap = trees.len
   guard needed <= cap
-  pos = start
-  at = 0
-  i = 0
+  pos, at, i = start, 0, 0
   repeat
     cache = 1 << bits
     select.eq(cache, bits, 0, 0, cache)
     n = cache + 280
     webp_read_tree(.., trees[at,gsize], lens, code, n) ?
     at += gsize
-    n = 256
-    size = 576
-    j = 0
+    n, size, j = 256, 576, 0
     repeat
       webp_read_tree(.., trees[at,size], lens, code, n) ?
       at += size
       j += 1
     until j >= 3
-    n = 40
-    size = 144
+    n, size = 40, 144
     webp_read_tree(.., trees[at,size], lens, code, n) ?
     at += size
     i += 1

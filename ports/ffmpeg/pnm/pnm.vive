@@ -32,9 +32,7 @@ places src:bytes
 places dst:mutbytes
 
 private fn pnm_number(src, edit pos value)
-  start = 0
-  stop = 0
-  next = 0
+  start, stop, next = 0, 0, 0
   pnm_token(src, pos, edit start, edit stop, edit next)?
   pnm_uint(src, start, stop, edit value)?
   pos = next
@@ -49,9 +47,7 @@ fn pnm_info(src) -> kind width height maxval raster pixel_bytes
   k = src[pos]
   guard 49 <= k, k <= 54
   k -%= 48
-  pos = next
-  w = 0
-  h = 0
+  pos, w, h = next, 0, 0
   static for field in [w, h]
     pnm_number(src, edit pos, edit field)?
   limit = 1
@@ -84,12 +80,9 @@ fn pnm_copy(src, edit pos, dst, edit out, n)
 private fn pnm_plain_bitmap(src, pos, dst, width height)
   static for field in [start, stop, following, following_next]
     field = pos
-  y = 0
-  out = 0
+  y, out = 0, 0
   while y < height
-    x = 0
-    acc = 0
-    mask = 128
+    x, acc, mask = 0, 0, 128
     pixel:
     if start >= stop
       pnm_token(src, following, edit start, edit stop, edit following_next)?
@@ -105,8 +98,7 @@ private fn pnm_plain_bitmap(src, pos, dst, width height)
     if x != width
       guard mask == 0 else pixel
       write dst[edit out] u8(acc)
-      acc = 0
-      mask = 128
+      acc, mask = 0, 128
       goto pixel
     write dst[edit out] u8(acc)
     y +%= 1
@@ -114,12 +106,9 @@ private fn pnm_plain_bitmap(src, pos, dst, width height)
 # Plain PGM/PPM normalize by the exact ratio. For raw samples FFmpeg uses a
 # rounded fixed-point factor. Keeping the two rules distinguishes midpoints.
 fn pnm_samples(src, edit pos, dst, kind limit size check_binary)
-  out = 0
-  peak = 255
-  shift = 7
+  out, peak, shift = 0, 255, 7
   if limit > 255
-    peak = 65535
-    shift = 15
+    peak, shift = 65535, 15
   half = limit >> 1
   factor = (peak <<% shift) +% half
   factor = factor / limit

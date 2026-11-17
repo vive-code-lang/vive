@@ -78,8 +78,7 @@ fn ffv1_slice_count(src, version ec limit) -> out
   let start size payload
   guard 2 < version
   end = src.len
-  i = 0
-  nonfirst = 1
+  i, nonfirst = 0, 1
   while end
     guard i < limit
     start, size, payload = ffv1_slice_tail(src, end, nonfirst, version, ec)?

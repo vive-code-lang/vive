@@ -7,7 +7,7 @@ places text:bytes
 # Scan one unbroken decimal field into a magnitude no larger than 2^63.
 # Keep its end position so a clock separator, fraction or unit can follow.
 private fn mkv_decimal(text, start) -> finish value
-  invoke ascii_uint_exact(text, start, 0x8000000000000000, finish, value) ?
+  ascii_uint_exact(text, start, 0x8000000000000000, finish, value)?
 
 arithmetic wrapping
 
@@ -35,8 +35,7 @@ private fn mkv_clock_fields(text, start first colon) -> finish seconds
 # Fractional digits beyond six are consumed without affecting microseconds.
 private fn mkv_duration_unit(text, start) -> scale fraction
   size = text.len
-  i = start
-  n = 0
+  i, n = start, 0
   guard i < size else seconds
   ch = text[i]
   guard ch == 46 else unit
@@ -73,12 +72,9 @@ private fn mkv_duration_positive(text) -> us
   let first next scale fraction
   size = text.len
   ch = text[0]
-  start = 0
-  outer = 0
-  inner = 0
+  start, outer, inner = 0, 0, 0
   if ch == 45
-    outer = 1
-    start = 1
+    outer, start = 1, 1
   i = start
   space:
   ch = text[i]
@@ -102,8 +98,7 @@ private fn mkv_duration_positive(text) -> us
   finish, whole = mkv_clock_fields(text, i, first, next)?
   goto unit
   scalar:
-  whole = first
-  finish = next
+  whole, finish = first, next
   unit:
   scale, fraction = mkv_duration_unit(text, finish)?
   guard whole != 0, inner == 1 else nonnegative

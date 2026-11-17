@@ -91,7 +91,7 @@ private fn close_buffer(take buffer:RealTextBuffer)
 fn realtext_header(job max invalid nomem) -> result
   let made duration effect status, buffer:RealTextBuffer
   stream(..) ?
-  invoke realtext_clock("60", max, duration, effect) ?
+  realtext_clock("60", max, duration, effect)?
   scan_state(..) ?
   reader(..) ?
   if made == 0

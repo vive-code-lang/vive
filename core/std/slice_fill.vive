@@ -21,9 +21,7 @@ fn slice_fill_with<T>(take vec, edit first, stop) -> scan ! vec
   pack(scan, ..)
 
 fn slice_fill_remaining<T>(edit scan:ref<SliceFill<T>>) -> left
-  field = &scan.left
-  ref.word(left, field)
-  drop(field)
+  left = scan.left
 
 # Only a visit can own both the vacancy and the original destination value.
 fn slice_fill_visit<T>(take scan) -> visit:SliceFillVisit<T>, item ! scan
@@ -66,14 +64,12 @@ fn slice_fill_clone_next<T>(take edit) -> visit:SliceFillCloneVisit<T>, old:T ! 
   unpack(edit, ..)
   anchor = &scan
   slice_fill_remaining(anchor, left) else no_count
-  drop(anchor)
   guard left <= 1 -> last, next
   next:
   slice_fill_visit(scan, current, old) else last
   pack(visit, current, seed)
   return
   no_count:
-  drop(anchor)
   last:
   pack(edit, ..)
   fail
@@ -100,7 +96,6 @@ fn slice_fill_last<T>(take edit) -> vec, retired:T ! edit
   unpack(edit, scan, retired)
   anchor = &scan
   slice_fill_remaining(anchor, left) else no_count
-  drop(anchor)
   guard left <= 1 else restore
   if left != 0
     slice_fill_replace(scan, retired) else restore
@@ -108,7 +103,6 @@ fn slice_fill_last<T>(take edit) -> vec, retired:T ! edit
   done:
   return
   no_count:
-  drop(anchor)
   restore:
   pack(edit, scan, retired)
   fail

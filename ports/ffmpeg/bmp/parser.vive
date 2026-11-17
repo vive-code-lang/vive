@@ -11,9 +11,7 @@ private fn bmp_reverse32(edit value)
 # after_join accounts for the bytes ff_combine_frame keeps on a negative split.
 fn bmp_parse_frame(src:bytes, index, edit state phase size left) -> saved_state before_join after_join file_size remaining boundary
   n = src.len
-  rolling = state
-  i = 0
-  next = 0xffffffffffffff9c
+  rolling, i, next = state, 0, 0xffffffffffffff9c
   restart:
   guard phase <= 10 else consume
   scan:

@@ -21,8 +21,7 @@ fn mkv_relative(pts base) -> out
 
 # The same size bits as a size VINT, but the all-ones payload is usable.
 private fn mkv_number_width(value, edit width)
-  n = 1
-  cap = 127
+  n, cap = 1, 127
   while value > cap
     if n == 8
       fail
@@ -34,8 +33,7 @@ private fn mkv_number_width(value, edit width)
 # A signed lace VINT has a width-dependent bias: a one-byte delta fits
 # -63 through +64. The last frame is inferred from the Block payload size.
 private fn mkv_lace_delta(prev current, edit width encoded)
-  n = 1
-  bias = 63
+  n, bias = 1, 63
   loop:
   if current < prev
     mag = prev - current
@@ -119,15 +117,12 @@ fn mkv_block_prefix(edit dst, edit sizes:span, track pts base key mode) -> writt
   relative = mkv_relative(pts, base)?
   width = 0
   invoke mkv_number_width(track, width) ?
-  table = 0
-  emit = 0
-  total = 0
+  table, emit, total = 0, 0, 0
   mkv_lace_table(edit dst, edit table, sizes, mode, emit, edit total)?
   body = width + 3 + table
   guard body <= (0xfffffffffffffe - total)
   body += total
-  cursor = 0
-  id = 0xa3
+  cursor, id = 0, 0xa3
   ebml_put_header(edit dst, edit cursor, id, body)?
   ebml_put_vint(edit dst, edit cursor, width, track)?
   octets = 2
@@ -143,11 +138,9 @@ fn mkv_block_prefix(edit dst, edit sizes:span, track pts base key mode) -> writt
 # same eight bytes once it knows where the next Cluster or trailer begins.
 fn mkv_cluster(edit dst, base) -> written size_at
   guard base <= 0x7fffffffffffffff
-  cursor = 0
-  id = 0x1f43b675
+  cursor, id = 0, 0x1f43b675
   ebml_put_id(edit dst, edit cursor, id)?
-  mark = cursor
-  width = 8
+  mark, width = cursor, 8
   ebml_put_unknown(edit dst, edit cursor, width)?
   id = 0xe7
   ebml_put_uint(edit dst, edit cursor, id, base)?

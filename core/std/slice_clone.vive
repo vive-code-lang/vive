@@ -85,14 +85,14 @@ fn slice_clone_from_next<T>(edit source, take scan:CloneFrom<T>@source) -> visit
 fn slice_clone_from_put<T>(source, take visit:CloneFromVisit<T>@source, take replacement:T) -> scan:CloneFrom<T>@source ! visit replacement
   let fill:SliceFill<T>
   with move visit as current ..
-    invoke slice_fill_put(current, replacement, fill) ?
+    slice_fill_put(current, replacement, fill)?
     at += 1
     pack(scan, ..)
 
 # Closing at any settled element preserves the rest of the destination.
 fn slice_clone_from_finish<T>(source, take scan:CloneFrom<T>@source) -> dest:Vector<T> ! dest
   unpack(scan, ..)
-  invoke slice_fill_finish(fill, dest) ?
+  slice_fill_finish(fill, dest)?
 
 # Words are directly copyable. Check the complete product before allocating
 # or reading the source, including when either extent is zero.
@@ -123,4 +123,4 @@ fn slice_repeat_word(edit data:slice<word>, copies) -> vec:Vector<word>
   fail
 
 fn slice_to_vec_word(edit data:slice<word>) -> vec:Vector<word>
-  invoke slice_repeat_word(data, 1, vec) ?
+  slice_repeat_word(data, 1, vec)?

@@ -15,7 +15,7 @@ private fn nal_event(src, edit pos, mode) -> kind
   guard 3 <= n else end_of_input
   limit = n - 3
   next:
-  invoke byte_find(src, pos, 0, candidate) ?
+  byte_find(src, pos, 0, candidate)?
   guard candidate <= limit else end_of_input
   pos = candidate
   drop(candidate)
@@ -44,8 +44,7 @@ private fn nal_event(src, edit pos, mode) -> kind
 
 # Return the position after the first 00 00 01, or the view length if none.
 fn h264_nal_next(src) -> out
-  pos = 0
-  mode = 2
+  pos, mode = 0, 2
   nal_event(..) ?
   if kind != 0
     pos += 3
@@ -55,9 +54,7 @@ fn h264_nal_next(src) -> out
 # the host to borrow the input. FFmpeg's packet lengths are signed 32-bit.
 fn h264_nal_plan(src) -> out
   guard src.len <= 0x7fffffff
-  pos = 0
-  mode = 0
-  removed = 0
+  pos, mode, removed = 0, 0, 0
   next:
   nal_event(..) ?
   if kind == 3

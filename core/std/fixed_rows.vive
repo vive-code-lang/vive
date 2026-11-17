@@ -24,12 +24,10 @@ places table:ref<RowVector<W,T>>
 
 fn fixed_width<W>(edit shape:ref<FixedWidth<W>>) -> n
   let field:ref<word>
-  field = &shape.value
-  ref.word(n, field)
-  drop(field)
+  n = shape.value
 
 private fn next_width<W>(edit width, val bit) -> n
-  invoke fixed_width(width, old) ?
+  fixed_width(width, old)?
   guard old in 1..9223372036854775808
   n = old <<% 1
   n +%= bit
@@ -37,11 +35,11 @@ private fn next_width<W>(edit width, val bit) -> n
 static for (operation, Kind, value) in [(width_even, WidthEven, 0), (width_odd, WidthOdd, 1)]
   fn operation<W>(edit width) -> result:FixedWidth<Kind<W>>
     let n
-    invoke next_width(width, value, n) ?
+    next_width(width, value, n)?
     pack(result, n)
 
 fn fixed_array<W,T>(edit width, take data:Vector<T>) -> array:FixedArray<W,T> ! data
-  invoke fixed_width(width, n) ?
+  fixed_width(width, n)?
   len = data.len
   guard len == n
   pack(array, data)
@@ -53,7 +51,6 @@ fn row_vector_with_capacity<W,T>(take width:FixedWidth<W>, val capacity) -> tabl
   let size, data:Vector<T>
   shape = &width
   if try fixed_width(shape, size)
-    drop(shape)
     mulhi(high, size, capacity)
     guard high == 0 else refused
     cap = size *% capacity
@@ -61,20 +58,17 @@ fn row_vector_with_capacity<W,T>(take width:FixedWidth<W>, val capacity) -> tabl
     rows = 0
     pack(table, data, ..)
     return
-  drop(shape)
   refused:
   fail
 
 fn row_vector_len<W,T>(edit table) -> n
-  rows = &table.rows
-  ref.word(n, rows)
-  drop(rows)
+  n = table.rows
 
 fn row_vector_width<W,T>(edit table) -> width:ref<FixedWidth<W>>@table = &table.width
 
 fn row_vector_row<W,T>(edit table, val index) -> view:slice<T>@table
   let count size, width, data:ref<Vector<T>>
-  invoke row_vector_len(table, count) ?
+  row_vector_len(table, count)?
   if index < count
     row_vector_width(..) ?
     if try fixed_width(width, size)
@@ -82,9 +76,7 @@ fn row_vector_row<W,T>(edit table, val index) -> view:slice<T>@table
       offset = index *% size
       data = &table.storage
       if try slice.open(view, data, offset, size)
-        drop(data)
         return
-      drop(data)
       fail
     drop(width)
   fail
@@ -93,15 +85,11 @@ fn row_vector_capacity<W,T>(edit table) -> n
   let size, storage:ref<Vector<T>>
   width = &table.width
   if try fixed_width(width, size)
-    drop(width)
     if size != 0
-      storage = &table.storage
-      cap = storage.capacity
-      drop(storage)
+      cap = table.storage.capacity
       n = cap / size
       return
     return 18446744073709551615
-  drop(width)
   fail
 
 # Once there is a nonempty backing, ordinary geometric growth preserves the

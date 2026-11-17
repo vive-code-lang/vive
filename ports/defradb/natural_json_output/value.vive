@@ -19,8 +19,7 @@ places out:mutbytes
 private fn escaped_code(value, out, at) -> next
   out.u16be[at] = 0x5c75
   pos = at +% 6
-  n = value
-  digits = 4
+  n, digits = value, 4
   repeat
     digit = n & 15
     invoke hex_digit(digit) ?
@@ -37,8 +36,7 @@ arithmetic wrapping
 
 fn json_string_content: string_signature
   n = text.len
-  pos = at
-  i = 0
+  pos, i = at, 0
   again:
   guard i < n else finish
   read text[edit i] u8(ch)
@@ -97,8 +95,7 @@ fn json_integer(major argument, out, at) -> next
     start = at + 1
     magnitude = argument + 1
     goto begin
-  start = at
-  magnitude = argument
+  start, magnitude = at, argument
   begin:
   pos = start
   repeat

@@ -50,9 +50,7 @@ arithmetic wrapping
 private fn order_partition<T>(edit vec, first end, edit pivot lo hi)
   last = end - 1
   buffer.swap(vec, pivot, last) ?
-  lo = first
-  i = first
-  order = 0
+  lo, i, order = first, first, 0
   distinct:
   guard i < last else no_ties
   invoke vector_order_at(vec, i, last, order) ?
@@ -87,8 +85,7 @@ arithmetic checked
 # Compress the medians of disjoint groups of five into the front of the
 # range, then select their true median. Every movement stays inside [lo,hi).
 private fn order_median<T>(edit vec, lo hi, edit pivot)
-  group = lo
-  write = lo
+  group, write = lo, lo
   while group < hi
     length = hi -% group
     length = min(length, 5)
@@ -104,11 +101,7 @@ private fn order_median<T>(edit vec, lo hi, edit pivot)
 arithmetic wrapping
 
 private fn order_deterministic<T>(edit vec, first end nth)
-  lo = first
-  hi = end
-  pivot = 0
-  left = 0
-  right = 0
+  lo, hi, pivot, left, right = first, end, 0, 0, 0
   again:
   width = hi - lo
   order_small_partition(width) -> small, partition
@@ -134,9 +127,7 @@ fn vector_select_nth<T>(edit vec, nth)
   lo = 0
   budget = hi << 3
   select.le(budget, hi, 2305843009213693951, budget, 18446744073709551615)
-  pivot = 0
-  left = 0
-  right = 0
+  pivot, left, right = 0, 0, 0
   again:
   width = hi - lo
   order_small_partition(width) -> small, choose
@@ -160,12 +151,7 @@ fn vector_select_nth<T>(edit vec, nth)
 
 # Recurse only into the shorter side and iterate over the longer one.
 private fn order_sort_range<T>(edit vec, first end depth)
-  lo = first
-  hi = end
-  budget = depth
-  pivot = 0
-  left = 0
-  right = 0
+  lo, hi, budget, pivot, left, right = first, end, depth, 0, 0, 0
   again:
   width = hi - lo
   order_small_partition(width) -> small, check_depth
@@ -193,8 +179,7 @@ private fn order_sort_range<T>(edit vec, first end depth)
 # Recognize a single monotone run before partitioning. Equal keys may lie
 # anywhere in the run; reversing a descending run is valid for unstable sort.
 private fn order_single_run<T>(edit vec, end, edit handled)
-  i = 1
-  order = 1
+  i, order = 1, 1
   repeat
     guard i < end else ordered
     prior = i - 1
@@ -226,8 +211,7 @@ fn vector_sort_unstable<T>(edit vec)
   handled = 0
   order_single_run(..) ?
   if handled == 0
-    width = end
-    depth = 0
+    width, depth = end, 0
     while width > 1
       width >>= 1
       depth +%= 2

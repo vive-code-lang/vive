@@ -16,7 +16,7 @@ static for (operation, worker) in [(deque_into_next, deque_pop_front), (deque_in
 
 fn deque_into_len<T>(edit iter) -> n:word
   with edit iter as deq
-    invoke deque_len(deq, n) ?
+    deque_len(deq, n)?
 
 fn deque_into_remaining<T>(take iter) -> deq:Deque<T> ! deq
   unpack(iter, deq)

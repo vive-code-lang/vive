@@ -294,3 +294,69 @@ At [ebe436300](https://github.com/vive-code-lang/vive/tree/ebe436300bc1e6335a61b
 The production rewrite composes 280 scalar assignment sequences across 114 modules. It preserves evaluation order and only moves a destination write past operations that cannot refuse. All 327 public exports from these modules reproduced the prior complete Clang objects on M5 Max and Xeon, with all migrated dependencies present. A WebP entropy export matched in isolation and changed in the combined M5 build. Its three contributing modules retain their previous forms. The 36 suite workers cover 117 cases. Twenty-seven reproduced C. Nine reproduced complete machine objects on both hosts. All 682 roots passed admission.
 
 The eligible corpus uses **645,197 / 846,883 tokens (1.3126×)**. The 16 original sample modules use **3,911 / 7,962 (2.04×)**. Reaching 2× on the full corpus requires **221,756 fewer tokens**. The release contains per-file qualification, object comparisons from both hosts, and the token ledger. Restore it with `python3 scripts/artifacts.py restore logical-surface-storage-arithmetic-20261117 --from release`.
+
+## Nested collection fields
+
+At [47fd2bc43](https://github.com/vive-code-lang/vive/tree/47fd2bc43c6c8dc6528328fc4c1100bb390072d8), code can read `drain.entries.cells.len` or borrow `&entry.state.key` directly. A field selected inside an edit scope starts from its opened storage. The frontend visits each field in order, and Core checks visibility, the final type and the original loan root. Seventeen production modules use this form. B-tree insertion, removal and hash-map reservation also forward the opened fields by name. The latter two modules reproduced their checked instructions, slot types, occupancy and unwind actions before and after forwarding.
+
+A native caller observed a three-level record's scalar field and sparse-store size and capacity, including from an opened root. All 80 tested worker specializations across the 17 modules matched C or complete Clang objects on M5 Max and Xeon. These include word and owning-element instantiations. The stock 117-case catalog reproduced C for 34 of 36 workers and complete objects for both B-tree workers on both hosts. All 682 roots passed admission.
+
+Fresh M5 frontend processes checked modules containing 64, 256 and 1,024 three-level property reads. Median named-loan/direct-path compiler wall times from 12 pairs per size were **29.34/27.89 ms**, **41.08/34.05 ms**, and **88.44/62.78 ms**. Native execution is qualified separately by the object comparisons.
+
+The eligible corpus uses **644,581 / 846,883 tokens (1.3139×)**. Reaching 2× requires **221,140 fewer tokens**. The 16 design examples still use **3,911 / 7,962 (2.04×)**. Restore the raw evidence with `python3 scripts/artifacts.py restore logical-surface-nested-storage-20261117 --from release`.
+
+## Alternatives in literal match arms
+
+At [9c8ef870b](https://github.com/vive-code-lang/vive/tree/9c8ef870bd93b5d1eee9036d6f66dd01de7ed580), DefraDB's schema registry names its three classes once. FFmpeg groups H.264 coefficient contexts and the color spaces with identical lookup coefficients. A side-effecting native caller exercised overlapping word and byte alternatives, different string lengths and the default. It observed the first matching result and one evaluation of the subject.
+
+The first byte lowering shared every arm destination. All 31,755 SDL observations agreed on each host, but one Xeon workload over unresolved names took 1.71× its previous time. The shipping frontend keeps an immediate constant return next to each successful byte comparison. All six SDL exports now reproduce their earlier generated C byte for byte. Across all four modules, twelve of fifteen measured exports retained C and three retained complete Clang objects on both M5 Max and Xeon. The full suite retained C for 35 workers and complete machine objects for the swscale worker. All 682 production roots passed admission.
+
+The corpus uses **644,384 / 846,883 tokens (1.3143×)**, with **220,943 tokens** still needed to reach 2×. The 16 design examples use **3,911 / 7,962 (2.04×)**. Restore both host receipts with `python3 scripts/artifacts.py restore logical-surface-match-alternatives-20261117 --from release`.
+
+## Complete frames at statement calls
+
+At [b3d8c2c3c](https://github.com/vive-code-lang/vive/tree/b3d8c2c3cbbf613b6ae78b1b362ce8de2a13e752), a statement can supply every input and vacant destination of a visible expanded frame using ordinary call notation. For example, `btree_read_len(tree, n)?` binds the returned word directly to `n`. The frontend still interprets a call with just its live inputs as an expression. A native caller specialized a generic owner-returning call, recovered its declared value on refusal and used two independent discarded results.
+
+Production removed redundant physical-call markers at **838 sites in 225 modules**. All 225 produced identical checked instructions, slot types, occupancy and unwind actions. This includes the sequential recode driver with its maintained fixture. All 682 roots passed and the 36 standard workers retained identical generated C across 117 cases.
+
+On M5 Max, 12 paired fresh-process measurements per size checked 64, 256 and 1,024 partial-result calls. Median explicit/ordinary call times in milliseconds were **28.45/28.90**, **36.67/37.19** and **70.68/72.05**. The extra 1.37 ms in the largest compiler workload is separate from native execution.
+
+The eligible corpus uses **642,785 / 846,883 tokens (1.3175×)**. Reaching 2× requires **219,344 fewer tokens**. The 16 design examples use **3,911 / 7,962 (2.04×)**. Restore the checked-code and compiler receipts with `python3 scripts/artifacts.py restore logical-surface-complete-frames-20261117 --from release`.
+
+## Parallel scalar bindings
+
+At [0c8d8e970](https://github.com/vive-code-lang/vive/tree/0c8d8e97015214cb4816125714f7a8cfd8b538cd), scalar expression tuples introduce locals in the same scope as ordinary assignments. Code on opposite sides of a branch can initialize the same destinations before a join. The frontend parses the first right-hand expression to distinguish a single call returning several values from a tuple of word expressions. The native caller exercised both branches, a generic call with two type arguments, and a comparison followed by another tuple element.
+
+The migration expressed **3,962 independent assignments as 1,577 tuples** across **409 modules**. The original trial found branch-local destinations that became unavailable after a join. After correcting scope, all 409 modules reproduced their checked instructions, slot types, ownership states and ordered unwind actions. The threaded recode driver used its maintained frame-binding fixture. All 682 roots passed and all 36 standard workers retained identical generated C across 117 cases.
+
+The eligible corpus uses **640,400 / 846,883 tokens (1.3224×)**, still **216,959 tokens** above the 2× budget. The 16 original design examples use **3,911 / 7,962 (2.04×)**. Restore the per-module observations with `python3 scripts/artifacts.py restore logical-surface-scalar-tuples-20261117 --from release`.
+
+## Typed floating expressions
+
+At [85c46ef24](https://github.com/vive-code-lang/vive/tree/85c46ef24447e5e4d43b046ff7baf8594318bfcb), 17 stdlib and FFmpeg modules use declared binary32 and binary64 operands directly. The migration replaced 302 arithmetic and representation operations. The biquad histories now copy floating values directly. The native caller exercised binary32 rounding, binary64 arithmetic, and the bit-preserving copy of negative zero. Accumulations that require a fused operation still call `fp.fma`.
+
+Before the history simplification, 16 of 17 modules reproduced the checked graph exactly and the rational module reproduced it up to slot renaming. Its two exported rational workers reproduced their C or complete objects on M5 Max and Xeon. The final binary32 and binary64 biquad history workers reproduced their previous complete objects on both hosts. All 682 roots passed admission and the 36 standard workers for 117 cases reproduced their C.
+
+In 12 alternating pairs of fresh M5 compiler processes per size, the median explicit-operation/expression check times were 27.71/27.30 ms for 64 procedures, 34.86/32.58 ms for 256, and 64.67/55.83 ms for 1,024. Native code identity and compiler wall time were checked separately. This wave did not retime native workloads.
+
+The eligible corpus uses **639,609 / 846,883 tokens (1.3241×)**, **216,168 tokens** above the 2× budget. The 16 examples use 3,911 / 7,962 (2.04×). Restore the receipts and the per-module token counts with `python3 scripts/artifacts.py restore logical-surface-floating-expressions-20261117 --from release`.
+
+## End local loans at last use
+
+At [eece6a7bb](https://github.com/vive-code-lang/vive/tree/eece6a7bbbf07d1a677ef55a6ccc57433e45e11b), 134 procedures in 44 production modules omit 298 explicit releases of local shared references. Core already follows both call exits, reborrows and loop edges, ending a dead loan after its final use. It still requires each owning value to meet its exit obligations. A B-tree lookup can now release its key and tree references this way while continuing to return the same owners or error payloads.
+
+The first trial removed 349 releases. Seventeen procedures retained their original spelling because at least one specialization changed its object or required a provider absent from the synthetic caller. After restoring those sources we regenerated all 204 retained scalar and owning specializations with the changes applied together. Their complete Clang objects matched on M5 Max and Xeon. All 682 roots passed. Of the 36 workers covering 117 benchmark cases, 31 retained the same C and the other five retained their full objects on both hosts.
+
+A separate experiment put the common transpose geometry and traversal in a generic procedure with a statically bound tile-copy method. All four variants and their controls passed 18,816 pixel observations and 15 atomic refusals per build on each host. In 16 alternating paired timings per case, the production 3×17 rectangle with one-byte pixels took **1.073×** as long on M5 Max and **1.184×** on Xeon. Production retains its existing pixel loops.
+
+The eligible corpus uses **638,497 / 846,883 tokens (1.3264×)**. It needs **215,056 fewer tokens** for 2×. The original sixteen examples use 3,911 / 7,962 (2.04×). Restore the native receipts, the held candidates and the transpose experiment with `python3 scripts/artifacts.py restore logical-surface-local-loan-ends-20261117 --from release`.
+
+## Restore occupied entries through scoped edits
+
+At [320b54cc9](https://github.com/vive-code-lang/vive/tree/320b54cc9c36aef7eae1a7ddf9246af13a8d4a72), returning a B-tree mutable entry to its iterator or closing an occupied hash-map entry restores each record through its edit scope. A failed bucket insertion returns the original entry and value. Removing an occupied map entry closes the probe-chain hole in the same scope. All six word and owner specializations reproduced their C or complete native objects on M5 Max and Xeon. The candidate for advancing a B-tree entry and the candidate for inserting a vacant hash-map entry changed their objects and retain their earlier source.
+
+On M5 the B-tree oracle compared 6,431 histories against Rust 1.88, including 53,616 replacements, 1,098 refused replacements and 186 complete frames in the reference executor. The sanitized map oracle checked 8,530 map custody and 326 partial-drop histories, 51 reference cases and three static refusals. Two stale expectations in the map harness were repaired. A zero reservation allocates its first backing on the first insertion, and the borrowed-key rejection now uses that key after the proposed move so its loan remains live. All 682 roots admitted and all 36 standard workers produced identical C.
+
+A second transpose experiment kept the full traversal and dispatch in one generic worker, with static policies only for the square and partial-row kernels. Sharing its three implementations saved 1,098 tokens after charging the shared module. Each build passed 18,816 pixel checks and 15 refusal checks on each host. All sixteen production cases ran faster on M5, with median time ratios ranging from 0.757 to 0.966. On Xeon the 37×29 eight-byte case took 1.096× as long. This candidate stays out of production.
+
+The full corpus uses **638,435 / 846,883 tokens (1.3265×)**, **214,994 tokens** above the target. The sixteen examples use 3,911 / 7,962 (2.04×). Restore the histories and both host measurements with `python3 scripts/artifacts.py restore logical-surface-entry-restoration-20261117 --from release`.

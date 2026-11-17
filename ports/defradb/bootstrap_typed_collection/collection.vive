@@ -14,8 +14,7 @@ fn typed_collection_new() -> collection:TypedCollection
 fn typed_collection_copy(edit source:ref<TypedCollection>, edit scratch:mutbytes) -> staged:TypedCollection
   let handle, doc:ref<TypedDocument>, mask:ref<word>
   typed_collection_new(staged) else failed
-  start = 0
-  inclusive = 1
+  start, inclusive = 0, 1
   while try typed_collection_next_visible(source, ..)
     typed_collection_insert(staged, handle, doc, scratch) else refused
     drop(doc)
@@ -23,9 +22,7 @@ fn typed_collection_copy(edit source:ref<TypedCollection>, edit scratch:mutbytes
     drop(handle)
   unpack(staged, ..)
   drop(retired)
-  mask = &source.retired
-  ref.word(retired, mask)
-  drop(mask)
+  retired = source.retired
   pack(staged, ..)
   return
   refused:
@@ -93,14 +90,10 @@ fn typed_collection_deleted(edit collection, edit handle) -> deleted
   let value
   rows = &collection.rows
   if try slots.has(rows, handle)
-    drop(rows)
-    mask = &collection.retired
-    ref.word(value, mask)
-    drop(mask)
+    value = collection.retired
     deleted = value >>% handle
     deleted &= 1
     return
-  drop(rows)
   fail
 
 fn typed_collection_get_visible(edit collection, edit handle, inclusive) -> doc
@@ -110,9 +103,7 @@ fn typed_collection_get_visible(edit collection, edit handle, inclusive) -> doc
     guard deleted == 0 else absent
   rows = &collection.rows
   if try slots.borrow(doc, rows, handle)
-    drop(rows)
     return
-  drop(rows)
   absent:
   fail
 
@@ -135,12 +126,10 @@ fn typed_collection_next_visible(edit collection, start inclusive) -> handle, do
   drop(handle)
   goto seek
   found:
-  drop(rows)
   return
   missing:
   drop(handle)
   empty:
-  drop(rows)
   fail
 
 fn typed_collection_next(edit collection, start) -> handle, doc

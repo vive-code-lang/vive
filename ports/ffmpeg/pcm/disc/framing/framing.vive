@@ -47,8 +47,7 @@ fn dvd_header(src, last) -> state key bits rate channels bitrate block spb
   kind = 2
   goto done
   empty:
-  b = 0
-  s = 0
+  b, s = 0, 0
   done:
   return kind, tag, d, r, ch, br, b, s
 
@@ -109,10 +108,7 @@ fn dvd_receive(bytes carry block spb) -> samples prefix joined direct tail_at ta
   whole = count - assembled
   at = whole * block + head
   samples = count * spb
-  prefix = head
-  joined = assembled
-  direct = whole
-  tail_at = at
+  prefix, joined, direct, tail_at = head, assembled, whole, at
   tail_size = bytes - at
 
 # FFmpeg native channel masks in Blu-ray channel-assignment order. Zero codes
@@ -162,8 +158,7 @@ fn bd_header(src, big) -> stage bits rate mask bitrate assignment samples payloa
   width >>= 3
   divmod(frames, tail, body, width) ?
   used = frames *% width
-  eaten = used
-  level = 3
+  eaten, level = used, 3
   guard frames != 0, big != 0, d == 16 else done
   guard !(layout in [3, 6]) else all
   guard layout == 7 else done
@@ -174,12 +169,10 @@ fn bd_header(src, big) -> stage bits rate mask bitrate assignment samples payloa
 
 fn bd_config(bits rate mask) -> tag frame
   if bits == 16
-    quant = 64
-    samples = 240
+    quant, samples = 64, 240
     goto frequency
   guard bits == 24
-  quant = 192
-  samples = 360
+  quant, samples = 192, 360
   frequency:
   if rate == 48000
     freq = 1
@@ -229,8 +222,7 @@ fn dvd_preserve(src, pending:mutbytes, offset) -> saved
   size = src.len
   cap = pending.len
   guard offset <= cap, size <= (cap -% offset)
-  i = 0
-  at = offset
+  i, at = 0, offset
   while i != size
     x = src[i]
     pending[at] = x

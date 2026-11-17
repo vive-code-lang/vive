@@ -19,9 +19,10 @@ private partial def needsTypeArgument (params : List String) (ty : String) : Boo
   let .ok (name,args) := Core.typeApplication ty | return false
   return params.contains name || args.any (needsTypeArgument params)
 
-/-- An explicit outcome edge or a forwarded place range selects the physical
-    calling convention. A range inside a view projection remains an expression. -/
-def physicalArguments : Compile Bool := do
+/-- An outcome edge, a forwarded range, or the complete list of input and
+    destination places selects a frame call. A call with just its inputs
+    keeps expression argument evaluation and publication. -/
+def physicalArguments (callee : Callable) : Compile Bool := do
   let cursor := (← get).cursor
   let ts := cursor.tokens
   let mut i := cursor.pos + 1
@@ -29,14 +30,24 @@ def physicalArguments : Compile Bool := do
   unless ts[i]?.any (·.text == "(") do return false
   let mut depth := 1
   i := i+1
+  let mut count := if ts[i]?.any (·.text == ")") then 0 else 1
+  let mut places := true
   while i < ts.size do
     let t := ts[i]!.text
     if t == ".." && depth == 1 && ["(",","].contains ts[i-1]!.text &&
         ts[i+1]?.any (fun n => n.text == ")" || n.text == ",") then return true
+    if t == "," && depth == 1 then count := count+1
+    if !([",",".","[","]",")"].contains t || Identifier.valid t ||
+        t.front.isDigit || t.startsWith "\"") then places := false
     if ["(","["].contains t then depth := depth+1
     if [")","]"].contains t then
       depth := depth-1
-      if depth == 0 then return ts[i+1]?.any (fun n => ["else","->","either"].contains n.text)
+      if depth == 0 then
+        let suffix := ts[i+1]?.map (·.text)
+        if suffix.any (fun n => ["else","->","either"].contains n) then return true
+        if suffix != some "?" || !places || count != callee.frame.entry.length then return false
+        return callee.frame.entry.all (fun f => f matches .slot _) &&
+          callee.frame.entry.any (fun f => match f with | .slot formal => !formal.live | _ => false)
     if t == ";" || t == "<eof>" then return false
     i := i+1
   return false

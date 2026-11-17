@@ -12,8 +12,7 @@ fn ordering_host(val order:Order, val index:Index) -> result ! result
   field(fields, index, Index.fields)
   len(n, conditions)
   len(m, fields)
-  i = 0
-  pathlen = 0
+  i, pathlen = 0, 0
   static for source in [polarity, delta, a, b]
     bool-set(source, false)
   if n == 0

@@ -17,11 +17,9 @@ fn gif_screen_write(edit dst, palette:bytes, big width height global background 
   guard divided >= 15, divided <= 270 else header
   aspect = divided - 15
   header:
-  packed = 112
-  extent = 13
+  packed, extent = 112, 13
   if global != 0
-    packed = 247
-    extent = 781
+    packed, extent = 247, 781
   n = dst.len
   guard extent <= n
   bytes.write(dst, GifSignature.prefix, 0x47494638) ?
@@ -59,8 +57,7 @@ fn gif_image_write(edit dst, colors:bytes, count big left top width height dispo
   guard n != 0 else table
   transparent = map[alpha]
   table:
-  packed = 0
-  slots = 0
+  packed, slots = 0, 0
   if count != 0
     guard count <= 256
     minimum = count
@@ -70,8 +67,7 @@ fn gif_image_write(edit dst, colors:bytes, count big left top width height dispo
     include:
     minimum = transparent + 1
     nearest:
-    slots = 2
-    exponent = 0
+    slots, exponent = 2, 0
     while minimum > slots
       slots <<= 1
       exponent += 1
@@ -100,8 +96,7 @@ fn gif_write_subblocks(src:bytes, edit dst) -> size
   guard blocks < capacity
   capacity -= blocks
   guard n < capacity
-  at = 0
-  out = 0
+  at, out = 0, 0
   while at != n
     take = n - at
     if take > 255

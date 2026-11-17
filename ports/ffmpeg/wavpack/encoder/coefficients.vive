@@ -74,11 +74,10 @@ fn wv_term_weights(edit dst passes:mutbytes, count stride flags big) -> used
   guard total <= extent
   wv_short_record(dst, 0, 2, count)?
   wv_short_record(dst, at, 3, weight)?
-  index = 0
-  pos = 2
+  index, pos = 0, 2
   while index < count
     row = index * stride
-    invoke read_u32_order(passes, row, big, delta) ?
+    read_u32_order(passes, row, big, delta)?
     addr = row + 4
     read_u32_order(passes, addr, ..) ?
     n = value + 5 & 31

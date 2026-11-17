@@ -58,8 +58,7 @@ fn bmp_decode_header(src:bytes, logical) -> declared effective offset info width
 
 # Numerical tags are independent of FFmpeg's native-endian pixel-format enum.
 fn bmp_decode_format(bpp comp offset dib red green blue alpha) -> format status
-  fmt = 14
-  result = 0
+  fmt, result = 14, 0
   on fail goto bad_mask
   if bpp != 32
     if bpp != 24
@@ -122,8 +121,7 @@ fn bmp_decode_format(bpp comp offset dib red green blue alpha) -> format status
   unsupported_format:
   result = 11
   done:
-  status = result
-  format = fmt
+  status, format = result, fmt
 
 fn bmp_decode_layout(width height depth comp bytes) -> stride short
   bits = width *% depth

@@ -25,7 +25,7 @@ private fn open_matches(edit text, edit view:Utf8Str@text, edit pat, edit needle
 signature str_signature(edit text, edit view:Utf8Str@text, edit pat, edit needle:Utf8Str@pat) -> iter
 static for (kind, value) in [(match, 0), (rmatch, 1)]
   fn utf8_str_{kind}_indices: str_signature
-    invoke open_matches(text, view, pat, needle, value, iter) ?
+    open_matches(text, view, pat, needle, value, iter)?
 
 static for (kind, variant) in [(matches, match), (rmatches, rmatch)]
   fn utf8_str_{kind}: str_signature
@@ -44,8 +44,8 @@ fn utf8_match_indices_next(edit text pat, edit iter) -> index, item:Utf8Str@text
       utf8_str_short_edge(text, hay, .., direction, relative) -> matched, literal
       literal:
       if direction == 0
-        invoke utf8_str_find(text, hay, pat, pattern, relative) -> matched, exhausted
-      invoke utf8_str_rfind(text, hay, pat, pattern, relative) -> matched, exhausted
+        utf8_str_find(text, hay, pat, pattern, relative) -> matched, exhausted
+      utf8_str_rfind(text, hay, pat, pattern, relative) -> matched, exhausted
       matched:
       stop = relative +% width
       invoke utf8_str_take_range(text, hay, relative, stop, direction, item) else exhausted
@@ -55,8 +55,7 @@ fn utf8_match_indices_next(edit text pat, edit iter) -> index, item:Utf8Str@text
       base = start +% width
       select.eq(pos, direction, 0, base, pos)
       goto ready
-    start = pos
-    stop = pos
+    start, stop = pos, pos
     invoke utf8_str_step_boundary(text, hay, pos, direction, boundary) else final
     pos = boundary
     goto emit

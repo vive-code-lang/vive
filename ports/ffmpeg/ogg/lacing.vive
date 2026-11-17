@@ -7,9 +7,7 @@ places: word
 fn ogg_lace_table(laces:bytes) -> size last
   n = laces.len
   guard n <= 255
-  total = 0
-  terminator = 0
-  i = 0
+  total, terminator, i = 0, 0, 0
   step:
   if i != n
     lace = laces[i]
@@ -25,8 +23,7 @@ fn ogg_lace_table(laces:bytes) -> size last
 fn ogg_lace_span(laces:bytes, index) -> next size complete
   n = laces.len
   guard n <= 255, index <= n
-  i = index
-  total = 0
+  i, total = index, 0
   step:
   if i != n
     lace = laces[i]
@@ -37,5 +34,4 @@ fn ogg_lace_span(laces:bytes, index) -> next size complete
     goto done
   complete = 0
   done:
-  next = i
-  size = total
+  next, size = i, total

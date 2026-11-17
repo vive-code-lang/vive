@@ -27,15 +27,12 @@ private fn avc_skip_codes(src, edit pos, limit, edit count)
     count -%= 1
 
 private fn avc_scaling(src, edit pos, limit lists)
-  i = 0
-  flag = 0
-  raw = 0
+  i, flag, raw = 0, 0, 0
   while i != lists
     avc_flag(src, edit pos, limit, edit flag)?
     guard flag != 0 else advance
     select.lt(count, i, 6, 16, 64)
-    last = 8
-    next = 8
+    last, next = 8, 8
     entry:
     guard count == 0 -> advance, delta
     new_delta:
@@ -65,8 +62,7 @@ arithmetic wrapping
 
 # Prefix shared by all high profiles supported by the admitted AVC record.
 private fn avc_depth(src, edit pos, limit profile, edit chroma depth)
-  chroma = 1
-  depth = 8
+  chroma, depth = 1, 8
   guard !(profile in [100, 110, 122, 244, 44, 83]) else extended
   guard !(profile in [86, 118]) else extended
   guard profile == 128 else done
@@ -77,8 +73,7 @@ private fn avc_depth(src, edit pos, limit profile, edit chroma depth)
     flag = 0
     avc_flag(src, edit pos, limit, edit flag)?
     guard flag == 0
-  high = 0
-  other = 0
+  high, other = 0, 0
   static for field in [high, other]
     avc_ue(src, edit pos, limit, edit field)?
   guard high <= 6, high == other
@@ -108,9 +103,7 @@ private fn avc_hrd(src, edit pos, limit)
 # VUI bitstream restrictions state exactly how many reordered pictures a
 # parser buffers. A baseline sequence admits no B slices even without VUI.
 private fn avc_vui(src, edit pos, limit profile, edit reorder)
-  flag = 0
-  data = 0
-  reorder = 0
+  flag, data, reorder = 0, 0, 0
   avc_flag(src, edit pos, limit, edit flag)?
   guard flag != 0 else no_restriction
   avc_flag(src, edit pos, limit, edit flag)?
@@ -163,8 +156,7 @@ private fn avc_vui(src, edit pos, limit profile, edit reorder)
   guard profile == 66
 
 private fn avc_sequence(src, profile, edit chroma depth reorder width height)
-  min = 1
-  trim = 1
+  min, trim = 1, 1
   limit = h264_nal_bits(src, min, trim)?
   pos = 32
   h264_bit_window(src, pos, limit)?
@@ -212,16 +204,13 @@ private fn avc_sequence(src, profile, edit chroma depth reorder width height)
       avc_ue(src, edit pos, limit, edit field)?
     if chroma != 1
       guard chroma == 2 -> horizontal, full
-    x = 2
-    y = 2
+    x, y = 2, 2
     goto frame_unit
     horizontal:
-    x = 2
-    y = 1
+    x, y = 2, 1
     goto frame_unit
     full:
-    x = 1
-    y = 1
+    x, y = 1, 1
     frame_unit:
     if frame != 1
       y *= 2
@@ -254,8 +243,7 @@ fn probe_avc_info(src, edit rbsp positions:mutbytes) -> profile constraint level
   pos = size + 8
   count = src[pos]
   guard count == 1
-  pos = 8
-  track = 0
+  pos, track = 8, 0
   h264_nal_unpack(src[pos,size], rbsp, .., used) ?
   byte = rbsp[0]
   byte &= 31
@@ -272,15 +260,7 @@ fn probe_avc_info(src, edit rbsp positions:mutbytes) -> profile constraint level
   static for field in [ch, bits, delay, w, h]
     field = 0
   invoke avc_sequence(rbsp[0,used], pf, ch, bits, delay, w, h) ?
-  profile = pf
-  constraint = flags
-  level = lv
-  length = len
-  chroma = ch
-  depth = bits
-  reorder = delay
-  width = w
-  height = h
+  profile, constraint, level, length, chroma, depth, reorder, width, height = pf, flags, lv, len, ch, bits, delay, w, h
 
 private fn avc_same(left right:bytes)
   a = left.len
@@ -302,9 +282,7 @@ fn probe_avc_packet(src extra:bytes, width physicalKey) -> key
   guard extra[ppsAt] == 1
   ppsAt += 1
   read extra[edit ppsAt] u16be(pps)
-  pos = 0
-  saw = 0
-  mark = physicalKey
+  pos, saw, mark = 0, 0, physicalKey
   while pos != n
     if width == 1
       size = src[pos]

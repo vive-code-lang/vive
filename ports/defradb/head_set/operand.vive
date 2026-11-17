@@ -1,8 +1,6 @@
 # Wire images are keep (0), absent (1), ahead (2) and live at the add priority (3).
 fn head_set_operand(val kind:word) -> absent ahead live:word ! absent ahead live
-  absent = 0
-  ahead = 0
-  live = 1
+  absent, ahead, live = 0, 0, 1
   if kind == 0
     return 3, 1, 0
   if kind != 1

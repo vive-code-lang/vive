@@ -30,11 +30,7 @@ places dst:mutbytes
 # words are reduced to 32 bits; the rotate combines disjoint bit ranges.
 private fn md5_block(src, pos, edit a b c d)
   let k
-  aa = a
-  bb = b
-  cc = c
-  dd = d
-  i = 0
+  aa, bb, cc, dd, i = a, b, c, d, 0
   repeat
     if i < 16
       # F(b,c,d) = d xor (b and (c xor d)).
@@ -70,9 +66,7 @@ private fn md5_block(src, pos, edit a b c d)
     turn = x >>% 32 -% s
     x <<%= s
     x = x +% turn +% b
-    a = d
-    d = c
-    c = b
+    a, d, c = d, c, b
     b = x & 0xffffffff
     i +%= 1
   until i >= 64
@@ -110,14 +104,10 @@ private fn md5_copy(edit dst, edit at, src, edit pos count)
 fn md5_init(edit ctx:mutbytes) -> written
   cap = ctx.len
   guard 88 <= cap
-  a = 0x67452301
-  b = 0xefcdab89
-  c = 0x98badcfe
-  d = 0x10325476
+  a, b, c, d = 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476
   md5_store(ctx, ..) ?
   bytes.write(ctx, 16, u64le, 0) ?
-  at = 24
-  stop = 88
+  at, stop = 24, 88
   md5_zero(ctx, ..) ?
   return 88
 
@@ -131,8 +121,7 @@ fn md5_update(edit ctx:mutbytes, src) -> consumed
     bytes.read(total, ctx, 16, u64le) ?
     used = total & 63
     total += size
-    pos = 0
-    base = 24
+    pos, base = 0, 24
     guard used != 0 else full
     at = base + used
     count = 64 - used

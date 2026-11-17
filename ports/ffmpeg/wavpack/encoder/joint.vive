@@ -19,8 +19,8 @@ fn wv_joint_samples(left right:bytes, edit delta mid:mutbytes, samples big)
     guard size <= length
   at = 0
   while at < size
-    invoke read_u32_order(left, at, big, l) ?
-    invoke read_u32_order(right, at, big, r) ?
+    read_u32_order(left, at, big, l)?
+    read_u32_order(right, at, big, r)?
     difference = l - r & 0xffffffff
     sar(half, difference, 1, 32)
     average = r + half & 0xffffffff

@@ -149,8 +149,7 @@ fn mov_descriptor(src, at limit) -> tag body end
   guard at < limit
   kind = src[at]
   pos = at + 1
-  n = 0
-  remaining = 4
+  n, remaining = 0, 4
   octet:
   guard pos < limit
   read src[edit pos] u8(b)

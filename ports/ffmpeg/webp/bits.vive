@@ -25,9 +25,7 @@ fn webp_put(dst, edit pos, value width)
 # while fields use least-significant bit order. Reverse an eight-bit code.
 private fn webp_reverse_entry(edit value)
   tabulate(u8, 256)
-  v = value
-  value = 0
-  n = 8
+  v, value, n = value, 0, 8
   repeat
     value <<%= 1
     value +%= v & 1
@@ -52,8 +50,7 @@ fn webp_tree(edit dst, edit pos, first variable shift)
   active = variable >> shift & 255
   if !active
     ch = first >> shift & 255
-    v = 1
-    w = 2
+    v, w = 1, 2
     webp_put(dst, edit pos, v, w)?
     select.lt(v, ch, 2, 0, 1)
     w = 1
@@ -63,12 +60,9 @@ fn webp_tree(edit dst, edit pos, first variable shift)
     return
   # Normal code, 12 code-length-code lengths; only the 12th (symbol 8) is 1.
   static for (offset, width) in [(0, 1), (8, 4)]
-    v = offset
-    w = width
+    v, w = offset, width
     webp_put(dst, edit pos, v, w)?
-  v = 0
-  w = 3
-  i = 0
+  v, w, i = 0, 3, 0
   repeat
     webp_put(dst, edit pos, v, w)?
     i += 1
@@ -77,6 +71,5 @@ fn webp_tree(edit dst, edit pos, first variable shift)
     field = 1
     webp_put(dst, edit pos, v, w)?
   static for (offset, width) in [(3, 3), (254, 8)]
-    v = offset
-    w = width
+    v, w = offset, width
     webp_put(dst, edit pos, v, w)?

@@ -11,8 +11,7 @@ places state:mutbytes
 fn wv_term_fields(data, state) -> terms
   n = data.len
   guard n <= 16
-  i = 0
-  slot = n
+  i, slot = 0, n
   while i < n
     slot -%= 1
     at = slot *% 80
@@ -38,9 +37,7 @@ signature wv_signature(data, edit state, terms stereo)
 fn wv_weight_fields: wv_signature
   count = data.len >>% stereo
   guard count <= terms
-  i = 0
-  pos = 0
-  slot = terms
+  i, pos, slot = 0, 0, terms
   while i < count
     slot -%= 1
     at = slot *% 80 +% 8
@@ -57,8 +54,7 @@ private fn sample: weight_signature
 
 fn wv_history_fields: wv_signature
   size = data.len
-  slot = terms
-  pos = 0
+  slot, pos = terms, 0
   next:
   guard slot != 0, pos < size else done
   slot -%= 1
@@ -99,8 +95,7 @@ arithmetic wrapping
 fn wv_median_fields(data, edit state, stereo)
   channels = stereo + 1
   guard data.len == channels * 6
-  ch = 0
-  pos = 0
+  ch, pos = 0, 0
   while ch < channels
     at = ch * 28
     i = 0
@@ -114,8 +109,7 @@ fn wv_median_fields(data, edit state, stereo)
 fn wv_hybrid_fields(data, edit state, stereo bitrate)
   size = data.len
   channels = stereo + 1
-  pos = 0
-  ch = 0
+  pos, ch = 0, 0
   if bitrate != 0
     repeat
       at = ch * 28 + 12

@@ -10,8 +10,7 @@ fn like_pattern(text pattern:bytes) -> matched:bool ! matched
   # ASCII 37 is percent. Every other byte, including underscore, is literal.
   if literal == 37
     j +%= 1
-    after_percent = j
-    retry_at = i
+    after_percent, retry_at = j, i
     goto scan
   bytes.load(actual, text, i) else retry
   guard actual == literal else retry
@@ -23,8 +22,7 @@ fn like_pattern(text pattern:bytes) -> matched:bool ! matched
   retry:
   guard after_percent != 0, retry_at != text_len else reject
   retry_at +%= 1
-  i = retry_at
-  j = after_percent
+  i, j = retry_at, after_percent
   goto scan
   accept:
   bool-set(matched, true)

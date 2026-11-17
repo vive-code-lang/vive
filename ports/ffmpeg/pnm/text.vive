@@ -27,8 +27,7 @@ private fn pnm_comment(src, at n, edit next)
 # After the last header field, a space, newline or '#' may be an image sample.
 fn pnm_token(src, at, edit start stop next)
   n = src.len
-  start = at
-  space = 0
+  start, space = at, 0
   skip:
   guard start < n
   byte = src[start]
@@ -57,14 +56,12 @@ fn pnm_token(src, at, edit start stop next)
 
 # Write the decimal digits back to front and leave at immediately after them.
 fn pnm_put_uint(dst:mutbytes, edit at, value)
-  n = value
-  pos = at
+  n, pos = value, at
   repeat
     at += 1
     divmod(n, digit, n, 10) ?
   until !n
-  cursor = at
-  n = value
+  cursor, n = at, value
   repeat
     divmod(n, digit, n, 10) ?
     digit += 48
@@ -74,8 +71,7 @@ fn pnm_put_uint(dst:mutbytes, edit at, value)
 
 fn pnm_uint(src, start stop, edit value)
   guard start < stop
-  pos = start
-  value = 0
+  pos, value = start, 0
   repeat
     digit = src[pos]
     guard 48 <= digit, digit <= 57

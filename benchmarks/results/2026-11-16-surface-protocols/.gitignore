@@ -1090,3 +1090,139 @@
 /storage-and-arithmetic/suite.json
 /storage-and-arithmetic/suite_check.py
 # end
+
+# evidence-2026-11-05/logical-surface-nested-storage-20261117.tar.gz
+/nested-properties/Workers.lean
+/nested-properties/caller.txt
+/nested-properties/compare.py
+/nested-properties/conformance.txt
+/nested-properties/count.txt
+/nested-properties/export.py
+/nested-properties/forwarded-fields.json
+/nested-properties/migrate.py
+/nested-properties/names.json
+/nested-properties/report.json
+/nested-properties/results-arm64.json
+/nested-properties/results-x86_64.json
+/nested-properties/roots.txt
+/nested-properties/scaling.json
+/nested-properties/scaling.py
+/nested-properties/spec.txt
+/nested-properties/suite-m5.json
+/nested-properties/suite-xeon.json
+/nested-properties/suite.json
+# end
+
+# evidence-2026-11-05/logical-surface-match-alternatives-20261117.tar.gz
+/match-alternatives/caller-final.txt
+/match-alternatives/conformance.txt
+/match-alternatives/count.txt
+/match-alternatives/initial-clock.txt
+/match-alternatives/initial-results-arm64.json
+/match-alternatives/initial-results-x86_64.json
+/match-alternatives/initial-sdl-m5.txt
+/match-alternatives/initial-sdl-xeon.txt
+/match-alternatives/results-arm64.json
+/match-alternatives/results-x86_64.json
+/match-alternatives/roots.txt
+/match-alternatives/sdl-clock.py
+/match-alternatives/spec.txt
+/match-alternatives/suite-m5.json
+/match-alternatives/suite-xeon.json
+/match-alternatives/suite.json
+# end
+
+# evidence-2026-11-05/logical-surface-complete-frames-20261117.tar.gz
+/complete-call-frames/Trial.lean
+/complete-call-frames/caller.txt
+/complete-call-frames/conformance.txt
+/complete-call-frames/count.txt
+/complete-call-frames/edits.json
+/complete-call-frames/final-report.json
+/complete-call-frames/roots.txt
+/complete-call-frames/scale.json
+/complete-call-frames/scale.py
+/complete-call-frames/spec.txt
+/complete-call-frames/suite.json
+# end
+
+# evidence-2026-11-05/logical-surface-scalar-tuples-20261117.tar.gz
+/scalar-tuples/Trial.lean
+/scalar-tuples/caller.txt
+/scalar-tuples/conformance.txt
+/scalar-tuples/count.txt
+/scalar-tuples/edits.json
+/scalar-tuples/final-report.json
+/scalar-tuples/initial-report.json
+/scalar-tuples/roots.txt
+/scalar-tuples/spec.txt
+/scalar-tuples/suite.json
+# end
+
+# evidence-2026-11-05/logical-surface-floating-expressions-20261117.tar.gz
+/floating-expressions/Trial.lean
+/floating-expressions/conformance.txt
+/floating-expressions/final-caller.txt
+/floating-expressions/final-count.txt
+/floating-expressions/final-roots.txt
+/floating-expressions/final-scale.txt
+/floating-expressions/final-suite.json
+/floating-expressions/history-results-arm64.json
+/floating-expressions/history-results-x86_64.json
+/floating-expressions/module-tokens.json
+/floating-expressions/report.json
+/floating-expressions/results-arm64.json
+/floating-expressions/results-x86_64.json
+/floating-expressions/scale.json
+/floating-expressions/scale.py
+/floating-expressions/spec.txt
+# end
+
+# evidence-2026-11-05/logical-surface-local-loan-ends-20261117.tar.gz
+/local-loan-ends/Workers.lean
+/local-loan-ends/apply-kept.json
+/local-loan-ends/compare.py
+/local-loan-ends/edits.json
+/local-loan-ends/final-count.txt
+/local-loan-ends/final-roots.txt
+/local-loan-ends/initial-names.json
+/local-loan-ends/initial-results-arm64.json
+/local-loan-ends/initial-results-x86_64.json
+/local-loan-ends/names.json
+/local-loan-ends/results-arm64.json
+/local-loan-ends/results-x86_64.json
+/local-loan-ends/suite-objects-arm64.json
+/local-loan-ends/suite-objects-x86_64.json
+/local-loan-ends/suite.json
+/local-loan-ends/transpose-arm64.json
+/local-loan-ends/transpose-clock.c
+/local-loan-ends/transpose-guard.c
+/local-loan-ends/transpose-host.py
+/local-loan-ends/transpose-transpose_api.h
+/local-loan-ends/transpose-trial.py
+/local-loan-ends/transpose-x86_64.json
+/local-loan-ends/trial-held.json
+# end
+
+# evidence-2026-11-05/logical-surface-entry-restoration-20261117.tar.gz
+/entry-restoration/Workers.lean
+/entry-restoration/btree-histories.tsv.gz
+/entry-restoration/btree-history.txt
+/entry-restoration/btree-reference.tsv
+/entry-restoration/final-count.txt
+/entry-restoration/final-roots.txt
+/entry-restoration/map-oracle.txt
+/entry-restoration/migrate.py
+/entry-restoration/names.json
+/entry-restoration/report.json
+/entry-restoration/results-arm64.json
+/entry-restoration/results-x86_64.json
+/entry-restoration/suite.json
+/entry-restoration/transpose-clock.c
+/entry-restoration/transpose-guard.c
+/entry-restoration/transpose-host.py
+/entry-restoration/transpose-results-arm64.json
+/entry-restoration/transpose-results-x86_64.json
+/entry-restoration/transpose-transpose_api.h
+/entry-restoration/transpose-trial.py
+# end

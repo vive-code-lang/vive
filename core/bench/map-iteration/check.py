@@ -38,10 +38,10 @@ def expected(n, start, steps, reserve, deny):
             pos = (pos + 1) % len(table)
         table[pos] = pair
 
-    cap = 8
+    cap = 0
     while reserve > 3 * cap // 4:
-        cap *= 2
-    if allocate() is None:
+        cap = max(8, 2 * cap)
+    if cap and allocate() is None:
         return False, 0, calls, []
     table = [None] * cap
     for i in range(n):
@@ -58,7 +58,7 @@ def expected(n, start, steps, reserve, deny):
             if allocate() is None:
                 events.extend(reversed(pair))
                 break
-            cap *= 2
+            cap = max(8, 2 * cap)
             grown = [None] * cap
             for resident in table:
                 if resident is not None:
@@ -99,10 +99,11 @@ def check_drop(tmp, sanitize):
     rows = subprocess.check_output([exe], input=data, text=True).splitlines()
     for (n, steps, deny), row in zip(histories, rows, strict=True):
         ok, yielded, calls, *releases = row.split()
-        count = min(2 * n + 1, deny + 1) if deny >= 0 else 2 * n + 1
+        requested = 2 * n + int(n > 0)
+        count = min(requested, deny + 1) if deny >= 0 else requested
         owners = [(i, 16, (i - 1) // 2 + (0 if i % 2 else 32))
                   for i in range(1, count) if i != deny]
-        assert int(ok) == (deny != 0) and int(calls) == count
+        assert int(ok) == (n == 0 or deny != 0) and int(calls) == count
         assert int(yielded) == min(steps, len(owners) // 2)
         assert sorted(tuple(map(int, x.split(","))) for x in releases) == owners
     return len(histories)
@@ -115,7 +116,8 @@ def rejects(tmp):
         "write_while_borrowed": ("proc bad in map:HashMap<word,word> pos:word ok = err =\n"
                     "  locals view:ref<HashMap<word,word>> k:ref<word> v:ref<word> iter:HashMapIntoIter<word,word>\n"
                     "  ref.local view map\n  call map_scan_next<word,word> view pos k v else miss\n"
-                    "  drop view\n  call map_into_iter<word,word> map iter -> miss miss\nmiss:\n  fault\nend",
+                    "  call map_into_iter<word,word> map iter else refused\n  ref.word pos k\n"
+                    "  fault\nrefused:\n  fault\nmiss:\n  fault\nend",
                     "live read span or reference"),
         "wrong_root": ("proc bad in a:ref<HashMap<word,word>> b:ref<HashMap<word,word>> pos:word"
                     " key?:ref<word>@b value?:ref<word>@b ok = key value err =\n"
@@ -124,7 +126,7 @@ def rejects(tmp):
     }
     for name, (source, reason) in sources.items():
         p = tmp / (name + ".vive")
-        library = os.path.relpath(CORE / "std/owned_hash_map.vive", tmp)
+        library = os.path.relpath(CORE / "std/owned_hash_map.vive", tmp.resolve())
         p.write_text(f"import {library}\n" + source + "\n")
         r = subprocess.run([probe.BINS / "vive", "check", p], text=True, capture_output=True)
         assert r.returncode and reason in r.stdout + r.stderr, (name, r)

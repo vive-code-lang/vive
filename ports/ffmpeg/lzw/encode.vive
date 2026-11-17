@@ -43,8 +43,7 @@ private fn lzw_emit(dst:mutbytes, edit pos cache held, width code little unit)
   guard total < unit else finish_high
   bits = cache << width | code
   keep:
-  cache = bits
-  held = total
+  cache, held = bits, total
   return
   finish_high:
   left = unit - held
@@ -79,8 +78,7 @@ fn lzw_encode(edit state table:mutbytes, src:bytes, edit dst:mutbytes) -> writte
   clear:
   lzw_emit(.., 256, little, unit) ?
   invoke byte_fill(table, 0, 32768, 0) ?
-  next = 258
-  width = 9
+  next, width = 258, 9
   loop:
   guard i < n else done
   read src[edit i] u8(octet)

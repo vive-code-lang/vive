@@ -62,8 +62,7 @@ private fn append_match(edit collection, edit handle, slot inclusive, edit out, 
 
 private fn write_matches(edit collection, edit cursor:TypedScan, project inclusive, edit out) -> code size
   let found handle
-  count = 0
-  at = 3
+  count, at = 0, 3
   next_row:
   if try typed_scan_next_visible(..)
     if found
@@ -90,11 +89,10 @@ private fn run_query(edit collection, layout, edit frame:bytes, start project li
     schema_accepts(layout, key, frame) else wrong_slot
   schema = &declared
   if try typed_scan_open(.., mode, key, schema, operand, cursor)
-    drop schema, declared
+    drop declared
     write_matches(..) else release_cursor
     drop(cursor)
     return
-  drop(schema)
   wrong_slot:
   drop(declared)
   reason = 11
@@ -127,8 +125,7 @@ fn apply_query_with_schema(edit collection, layout, edit body:bytes, start, edit
     run_query(collection, layout, body[8,width], ..) ?
     return
   guard n == 6 else malformed
-  key = 0
-  tag = 0
+  key, tag = 0, 0
   run_query(collection, layout, body[0,0], ..) ?
   return
   malformed:

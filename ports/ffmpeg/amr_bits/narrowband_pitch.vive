@@ -27,15 +27,12 @@ fn amrnb_pitch(mode subframe index previous) -> lag fraction_plus_two
   sixths *= 6
   goto finish
   relative:
-  low = 20
-  high = 134
-  offset = 5
+  low, high, offset = 20, 134, 5
   if mode == 7
     low = 18
     goto window
   guard mode == 5 else window
-  offset = 10
-  high = 124
+  offset, high = 10, 124
   window:
   delta = previous - offset
   base = i64_clamp(delta, low, high)?

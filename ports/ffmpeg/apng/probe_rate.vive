@@ -38,7 +38,7 @@ private fn rate_value(n d) -> rate:f64
   let a b:f64
   fp.of_word(a, n)
   fp.of_word(b, d)
-  fp.div(rate, a, b)
+  rate = a / b
 
 # Above 2^52 every binary64 value is already integral. Below it, adding
 # and subtracting 2^52 rounds a nonnegative tick to nearest, ties to even.
@@ -48,35 +48,35 @@ private fn phase_variance(pts:span, n, edit rate:f64, phase) -> value
   fp.of_word(clock, 100000)
   fp.from_bits(half, 0x3fe0000000000000)
   fp.of_word(offset, phase)
-  fp.mul(offset, offset, half)
+  offset *= half
   fp.of_word(sum, 0)
   fp.of_word(squares, 0)
   i = 1
   repeat
     p = pts[i]
     fp.of_word(x, p)
-    fp.mul(x, x, rate)
-    fp.div(x, x, clock)
-    fp.add(x, x, offset)
-    fp.bits(bits, x)
+    x *= rate
+    x /= clock
+    x += offset
+    bits = x.bits
     if bits < 0x4330000000000000
-      fp.add(nearest, x, large)
-      fp.sub(nearest, nearest, large)
-      fp.sub(e, x, nearest)
+      nearest = x + large
+      nearest -= large
+      e = x - nearest
       goto accumulate
     fp.of_word(e, 0)
     accumulate:
-    fp.add(sum, sum, e)
-    fp.mul(tmp, e, e)
-    fp.add(squares, squares, tmp)
+    sum += e
+    tmp = e * e
+    squares += tmp
     i += 1
   until i > n
   fp.of_word(count, n)
-  fp.div(sum, sum, count)
-  fp.div(squares, squares, count)
-  fp.mul(tmp, sum, sum)
-  fp.sub(squares, squares, tmp)
-  fp.bits(value, squares)
+  sum /= count
+  squares /= count
+  tmp = sum * sum
+  squares -= tmp
+  value = squares.bits
 
 # The fitted clock uses the average only to correct a high-rate estimate.
 # Find the closest standard rate within one percent when that decision needs it.
@@ -84,21 +84,18 @@ private fn probe_average(n sum) -> num den
   let avg rate one err:f64, qn qd
   an = (n - 1) * 100000
   ad = sum
-  invoke rate_value(an, ad, avg) ?
+  rate_value(an, ad, avg)?
   fp.of_word(one, 1)
-  near = 0x3f847ae147ae147b
-  j = 0
+  near, j = 0x3f847ae147ae147b, 0
   repeat
     qn, qd = standard_rate(j)?
-    invoke rate_value(qn, qd, rate) ?
-    fp.div(err, avg, rate)
-    fp.sub(err, err, one)
-    fp.bits(bits, err)
+    rate_value(qn, qd, rate)?
+    err = avg / rate
+    err -= one
+    bits = err.bits
     bits &= 0x7fffffffffffffff
     if bits < near
-      near = bits
-      an = qn
-      ad = qd
+      near, an, ad = bits, qn, qd
     drop qn, qd, rate
     j += 1
   until j >= 399
@@ -113,10 +110,7 @@ fn apng_probe_rate(edit pts:span, duration:span) -> num den
   ds = duration.len
   guard size == ds
   guard size > 2 else default
-  i = 2
-  n = 1
-  sum = 0
-  g = 0
+  i, n, sum, g = 2, 1, 0, 0
   sample:
   guard i != size, 500000 > sum, n != 20 else sampled
   t = duration[i]
@@ -124,15 +118,14 @@ fn apng_probe_rate(edit pts:span, duration:span) -> num den
   n +%= 1
   if i >= 4
     t = duration[i -% 1]
-    invoke word_gcd(g, t, divisor) ?
+    word_gcd(g, t, divisor)?
     g = divisor
     drop(divisor)
   i +%= 1
   goto sample
   sampled:
   guard sum != 0 else default
-  bn = 100000
-  bd = 1
+  bn, bd = 100000, 1
   guard 15 < n, 200 < g else candidates
   bd = g
   goto choose
@@ -142,33 +135,30 @@ fn apng_probe_rate(edit pts:span, duration:span) -> num den
   fp.of_word(total, sum)
   fp.of_word(tmp, 1150000)
   fp.of_word(ar, 12)
-  fp.div(tmp, tmp, ar)
-  fp.bits(window, tmp)
+  tmp /= ar
+  window = tmp.bits
   t = n *% 100000
   fp.of_word(tmp, t)
   fp.from_bits(ar, 0x3fe999999999999a)
-  fp.mul(tmp, tmp, ar)
-  fp.bits(extent, tmp)
+  tmp *= ar
+  extent = tmp.bits
   drop(ar)
-  best = 0x3f847ae147ae147b
-  j = 0
+  best, j = 0x3f847ae147ae147b, 0
   repeat
     qn, qd = standard_rate(j)?
-    invoke rate_value(qn, qd, rate) ?
-    fp.mul(tmp, total, rate)
-    fp.bits(bits, tmp)
+    rate_value(qn, qd, rate)?
+    tmp = total * rate
+    bits = tmp.bits
     guard bits >= window else next
-    fp.mul(tmp, clock, rate)
-    fp.bits(bits, tmp)
+    tmp = clock * rate
+    bits = tmp.bits
     guard bits >= extent else next
     phase = 0
     repeat
       v = phase_variance(pts, n, edit rate, phase)?
       cmp = f64_bits_ge(v, best)?
       if cmp == 0
-        best = v
-        bn = qn
-        bd = qd
+        best, bn, bd = v, qn, qd
       drop cmp, v
       t = best >> 63
       guard t != 1, best > 0x3e112e0be826d695 else choose
@@ -179,19 +169,18 @@ fn apng_probe_rate(edit pts:span, duration:span) -> num den
     j +%= 1
   until j >= 399
   choose:
-  invoke rate_value(bn, bd, br) ?
-  fp.bits(bits, br)
+  rate_value(bn, bd, br)?
+  bits = br.bits
   fp.of_word(tmp, 210)
-  fp.bits(t, tmp)
+  t = tmp.bits
   guard t < bits else reduce
   an, ad = probe_average(n, sum)?
-  invoke rate_value(an, ad, ar) ?
-  fp.bits(bits, ar)
+  rate_value(an, ad, ar)?
+  bits = ar.bits
   fp.of_word(tmp, 70)
-  fp.bits(t, tmp)
+  t = tmp.bits
   guard bits < t else reduce
-  bn = an
-  bd = ad
+  bn, bd = an, ad
   reduce:
   num, den = word_fraction(bn, bd)?
   return

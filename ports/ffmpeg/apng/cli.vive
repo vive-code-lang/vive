@@ -14,9 +14,7 @@ arithmetic wrapping
 fn apng_pipe_count(src) -> control frames
   let kind size data next
   invoke png_file_header(src, _, _) ?
-  at = 33
-  actl = 0
-  count = 0
+  at, actl, count = 33, 0, 0
   chunk:
   invoke png_file_chunk(src, at, kind, size, data, next) ?
   if kind == 0x6163544c
@@ -42,8 +40,7 @@ fn apng_pipe_count(src) -> control frames
 fn apng_pipe_fix(edit dst, control frames) -> written
   let size
   dst.u32be[control + 8] = frames
-  kind = 0x6163544c
-  n = 8
+  kind, n = 0x6163544c, 8
   invoke png_encode_chunk(dst[control,20], kind, n, size) ?
   written = size
 
@@ -53,21 +50,13 @@ fn apng_fraction(num den) -> out_num out_den
   n, d = word_fraction(num, den)?
   static for field in [n, d]
     guard field <= 0x7fffffff
-  a = 0
-  b = 1
-  c = 1
-  e = 0
+  a, b, c, e = 0, 1, 1, 0
   next:
   divmod(q, rem, n, d) ?
   x = q * c + a
   y = q * e + b
   guard x <= 65535, y <= 65535 else bound
-  a = c
-  b = e
-  c = x
-  e = y
-  n = d
-  d = rem
+  a, b, c, e, n, d = c, e, x, y, d, rem
   guard 0 < d -> next, done
   bound:
   k = q
@@ -102,9 +91,7 @@ fn apng_schedule(pts duration next, edit fn, fd mode) -> count previous start
   p = pts * fn
   end = duration * fn + p
   base = next * unit
-  frames = 1
-  prior = 0
-  at = next
+  frames, prior, at = 1, 0, next
   guard mode == 2 -> stamp, vfr
   vfr:
   if mode == 1
@@ -180,9 +167,7 @@ fn apng_mux_interval(last next rate scale) -> stamp num den
 # strips acTL from the header and fcTL from the chosen frame.
 fn apng_mux_header(src, edit dst, single) -> first written
   let kind n data next
-  at = 0
-  pos = 0
-  size = 8
+  at, pos, size = 0, 0, 8
   apng_copy(src, at, dst, edit pos, size)?
   at = 8
   scan:
@@ -204,20 +189,17 @@ fn apng_mux_control(edit src, edit at, edit dst, edit duration, last, edit fn fd
   let size
   if !last
     freq = 100000
-    invoke apng_fraction(duration, freq, a, b) ?
+    apng_fraction(duration, freq, a, b)?
     goto encode
   if fn != 0
-    invoke apng_fraction(fn, fd, a, b) ?
+    apng_fraction(fn, fd, a, b)?
     goto encode
-  a = pn
-  b = pd
+  a, b = pn, pd
   encode:
-  n = 38
-  pos = 0
+  n, pos = 38, 0
   apng_copy(.., n) ?
   write dst[28] u16be(a, b)
-  n = 26
-  kind = 0x6663544c
+  n, kind = 26, 0x6663544c
   invoke png_encode_chunk(dst, kind, n, size) ?
   return a, b, size
 
@@ -250,8 +232,8 @@ fn apng_raw_clock(index rate scale) -> pts duration
   guard index < bound
   start = index *% scale
   stop = start +% scale
-  invoke packet_ticks(start, rate, a) ?
-  invoke packet_ticks(stop, rate, b) ?
+  packet_ticks(start, rate, a)?
+  packet_ticks(stop, rate, b)?
   pts = a
   duration = b -% a
 
@@ -265,11 +247,10 @@ fn apng_packet_clock(num den max_fps default_fps pts) -> duration next
     guard max_fps != 0 else convert
     fps = d / n
     guard max_fps < fps else convert
-  n = 1
-  d = default_fps
+  n, d = 1, default_fps
   guard d != 0 else zero
   convert:
-  invoke packet_ticks(n, d, ticks) ?
+  packet_ticks(n, d, ticks)?
   packet = ticks & 0xffffffff
   guard packet > 0x7fffffff else advance
   zero:

@@ -73,12 +73,9 @@ arithmetic checked
 fn vp8_prediction(edit img edge:mutbytes, stride x y dim mode)
   let code
   vp8_edges(img, edge, stride, x, y, dim)?
-  max = 255
-  dc = 0
+  max, dc = 255, 0
   guard mode == 0 else raster
-  sum = 0
-  count = 0
-  n = 0
+  sum, count, n = 0, 0, 0
   repeat
     if dim != 4
       guard x != 0 else check_top

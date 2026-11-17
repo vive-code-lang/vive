@@ -58,9 +58,7 @@ fn sun_decode_row(src, edit dst, at held seed len pitch expand rle) -> next left
   let n
   stage(results)
   size = src.len
-  next = at
-  left = held
-  value = seed
+  next, left, value = at, held, seed
   if rle == 0
     sun_literals(src[at,pitch], dst, 0, ..) ?
     next = at + pitch
@@ -73,7 +71,7 @@ fn sun_decode_row(src, edit dst, at held seed len pitch expand rle) -> next left
       guard next < size
       other = size - next
       limit = min(limit, other)
-      invoke byte_find(src[next,limit], 0, 128, n) ?
+      byte_find(src[next,limit], 0, 128, n)?
       if n != 0
         sun_literals(src[next,n], ..) ?
         col += n
@@ -155,9 +153,7 @@ fn sun_encode_row(src, edit dst, at value run rle) -> next saved held
   len = src.len
   pad = len & 1
   pitch = len + pad
-  next = at
-  held = run
-  saved = value
+  next, held, saved = at, run, value
   if rle == 0
     invoke byte_copy_bulk(src, dst[next,len], copied) ?
     next += len
@@ -177,7 +173,7 @@ fn sun_encode_row(src, edit dst, at value run rle) -> next saved held
     cap = 256 - held
     cap = min(cap, room)
     guard cap >= 8 else count
-    invoke byte_unequal_bounds(src[i,cap], saved, equal, after) ?
+    byte_unequal_bounds(src[i,cap], saved, equal, after)?
     held += equal
     i += equal
     drop equal, after
@@ -196,8 +192,7 @@ fn sun_encode_row(src, edit dst, at value run rle) -> next saved held
       drop copied, span
       goto loop
     drop(span)
-  saved = byte
-  held = 0
+  saved, held = byte, 0
   count:
   held += 1
   i += 1

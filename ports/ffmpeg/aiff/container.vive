@@ -72,8 +72,7 @@ fn aiff_chunk(src, left) -> action size pad next
     goto done
   action = 0
   done:
-  size = n
-  pad = padding
+  size, pad = n, padding
   next = left - span
 
 # Round the 80-bit rate like FFmpeg. Its unsigned rounding addition wraps to
@@ -162,8 +161,7 @@ fn aiff_packet(extent offset align) -> bytes pts duration
   if count > max
     count = max
   bytes = count * align
-  pts = sample
-  duration = count
+  pts, duration = sample, count
 
 fn aiff_version(src) -> version
   computed = Word(src.u32be[0])

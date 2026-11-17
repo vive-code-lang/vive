@@ -144,12 +144,10 @@ fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big) -> written
     drop(x)
     at +%= 4
   until at >= 128
-  width = 32
-  row = 0
+  width, row = 32, 0
   repeat
     half = width >> 1
-    group = 0
-    neg = 0
+    group, neg = 0, 0
     repeat
       j = 0
       repeat
@@ -219,9 +217,7 @@ arithmetic wrapping
 # Each window tap advances by 64 native words through the mirrored history.
 private fn synth_dot(history:bytes, pos window big) -> value
   at = pos << 2
-  w = window
-  k = 0
-  total = 0
+  w, k, total = window, 0, 0
   repeat
     synth_read(history, .., x) ?
     coeff = w

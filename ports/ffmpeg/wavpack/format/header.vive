@@ -17,7 +17,7 @@ fn wv_file_probe(data) -> score
   size = data.len
   on fail goto absent
   guard 32 < size
-  invoke declared_block(data, _) ?
+  declared_block(data, _)?
   bytes.read(version, data, 8, u16le) ?
   guard 0x402 <= version, version <= 0x410
   return 100
@@ -27,7 +27,7 @@ fn wv_file_probe(data) -> score
 fn wv_file_block(data) -> payload version total pts samples flags
   size = data.len
   guard 32 <= size
-  invoke declared_block(data, p) ?
+  declared_block(data, p)?
   v = data.u16le[8]
   read data[12] u32le(n, at, count, mode)
   return p, v, n, at, count, mode
@@ -47,8 +47,7 @@ private fn read_metadata(data, start, edit rate factor count mask)
     if key == 13
       channels, speakers, consumed, known = wv_channel_fields(data, at, size, mask)?
       guard known == 1
-      count = channels
-      mask = speakers
+      count, mask = channels, speakers
       drop channels, speakers, consumed, known
       goto advance
     if key == 14
@@ -58,7 +57,7 @@ private fn read_metadata(data, start, edit rate factor count mask)
       factor = 1 <<% b
       goto advance
     guard key == 0x27 else advance
-    invoke wv_custom_rate(data[at,size], 0, custom_rate) ?
+    wv_custom_rate(data[at,size], 0, custom_rate)?
     rate = custom_rate
     drop(custom_rate)
     advance:
@@ -82,12 +81,11 @@ fn wv_file_parameters(data, body first flags, edit prev_rate prev_count prev_mas
   select.eq(mask, mode, 0, 3, 4)
   multi = flags & 0x1800
   if multi != 0x1800
-    count = prev_count
-    mask = prev_mask
+    count, mask = prev_count, prev_mask
   rate = flags >> 23 & 15
   wv_standard_rate(edit rate)?
   guard first != 0 else resolve
-  invoke wv_file_needs_metadata(flags, prev_count, needed) ?
+  wv_file_needs_metadata(flags, prev_count, needed)?
   guard needed != 0 else resolve
   read_metadata(data, body, edit rate, edit factor, edit count, edit mask)?
   guard 0 < rate, (rate *% factor) < 0x7fffffff

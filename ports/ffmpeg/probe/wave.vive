@@ -11,10 +11,7 @@ fn probe_wave_meta(src:bytes, dataAt) -> declared listStart listEnd
   guard 8 <= dataAt, dataAt <= n
   limit = dataAt - 8
   magic = src.u32be[0]
-  pos = 12
-  frames = 0
-  first = 0
-  last = 0
+  pos, frames, first, last = 12, 0, 0, 0
   scan:
   guard limit > pos else finish
   room = limit - pos

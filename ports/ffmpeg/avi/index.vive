@@ -11,9 +11,7 @@ fn avi_idx1(src) -> tag offset size key
   st, kind = avi_stream_tag(id)?
   read src[4] u32le(flags, pos, n)
   key = (flags & 16) >> 4
-  tag = id
-  offset = pos
-  size = n
+  tag, offset, size = id, pos, n
 
 fn avi_odml(src, extent) -> type count tag base
   let st k
@@ -109,8 +107,7 @@ fn avi_stream_values(dst, kind seekable count largest) -> written
   n = dst.len
   guard 56 <= n, count <= 0xffffffff, largest <= 0x7fffffff
   if seekable == 1
-    frames = count
-    suggested = largest
+    frames, suggested = count, largest
     goto emit
   guard seekable == 0
   frames = 0x40000000

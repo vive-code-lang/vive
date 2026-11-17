@@ -22,15 +22,12 @@ private fn apng_over(front back) -> pixel
   alpha = alpha / 255
   alpha = fa + alpha
   if ba == 255
-    fw = fa
-    bw = inv
-    den = 255
+    fw, bw, den = fa, inv, 255
     goto colors
   fw = fa * 255
   den = alpha * 255
   colors:
-  color = alpha
-  shift = 24
+  color, shift = alpha, 24
   repeat
     f = front >> shift & 255
     b = back >> shift & 255
@@ -64,13 +61,11 @@ fn apng_compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh 
   guard dispose <= 2
   over = ops & 255
   guard over <= 1, clear <= 255
-  i = 0
-  dst_at = 0
+  i, dst_at = 0, 0
   apng_copy(canvas, i, out, edit dst_at, total)?
   dst_at = y *% w +% x <<% 2
   skip = w -% fw <<% 2
-  src_at = 0
-  row = 0
+  src_at, row = 0, 0
   repeat
     col = 0
     repeat

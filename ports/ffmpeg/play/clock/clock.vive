@@ -28,22 +28,20 @@ fn play_clock_read(serial queued paused pts drift last speed now) -> out
   fp.from_bits(updated, last)
   fp.from_bits(rate, speed)
   fp.from_bits(one, 0x3ff0000000000000)
-  fp.add(base, d, t)
-  fp.sub(elapsed, t, updated)
-  fp.sub(adjust, one, rate)
-  fp.mul(product, elapsed, adjust)
-  fp.sub(result, base, product)
-  fp.bits(out, result)
+  base = d + t
+  elapsed = t - updated
+  adjust = one - rate
+  product = elapsed * adjust
+  result = base - product
+  out = result.bits
 
 fn play_clock_set(pts serial now) -> base last drift new_serial
   let value t delta:f64
   fp.from_bits(value, pts)
   fp.from_bits(t, now)
-  fp.sub(delta, value, t)
-  fp.bits(drift, delta)
-  base = pts
-  last = now
-  new_serial = serial
+  delta = value - t
+  drift = delta.bits
+  base, last, new_serial = pts, now, serial
 
 # Testing a signaling NaN in FFplay's isnan raises FE_INVALID, including when
 # the decision short-circuits before subtraction. Quiet the operand in this
@@ -53,8 +51,8 @@ private fn play_nan(bits, edit answer)
   if 0x7ff0000000000000 < bits & 0x7fffffffffffffff
     fp.from_bits(input, bits)
     fp.from_bits(zero, 0)
-    fp.add(quiet, input, zero)
-    fp.bits(mag, quiet)
+    quiet = input + zero
+    mag = quiet.bits
     mag &= 0x7fffffffffffffff
     answer = 0x7ff0000000000000 < mag
     return
@@ -70,8 +68,8 @@ fn play_clock_sync(clock slave) -> copy
   difference:
   fp.from_bits(c, clock)
   fp.from_bits(s, slave)
-  fp.sub(difference, c, s)
-  fp.bits(bits, difference)
+  difference = c - s
+  bits = difference.bits
   mag = bits & 0x7fffffffffffffff
   guard mag <= 0x7ff0000000000000, 0x4024000000000000 < mag else no
   yes:
@@ -99,19 +97,17 @@ fn play_target_delay(delay slave video master maximum) -> out diff
     guard mag <= 0x7ff0000000000000
   fp.from_bits(a, video)
   fp.from_bits(b, master)
-  fp.sub(delta, a, b)
-  fp.bits(bits, delta)
+  delta = a - b
+  bits = delta.bits
   mag = bits & 0x7fffffffffffffff
   guard mag <= 0x7ff0000000000000 else unchanged
-  k = 0
-  maxkey = 0
+  k, maxkey = 0, 0
   invoke play_key(mag, k) ?
   invoke play_key(maximum, maxkey) ?
   guard k < maxkey else unchanged
   delaykey = 0
   invoke play_key(delay, delaykey) ?
-  threshold = 0x3fb999999999999a
-  key = 0
+  threshold, key = 0x3fb999999999999a, 0
   invoke play_key(threshold, key) ?
   if delaykey < key
     threshold = delay
@@ -125,8 +121,8 @@ fn play_target_delay(delay slave video master maximum) -> out diff
   invoke play_key(bits, key) ?
   if key <= k
     fp.from_bits(d, delay)
-    fp.add(sum, d, delta)
-    fp.bits(mag, sum)
+    sum = d + delta
+    mag = sum.bits
     invoke play_key(mag, k) ?
     if k < 0x8000000000000000
       out = 0
@@ -139,11 +135,11 @@ fn play_target_delay(delay slave video master maximum) -> out diff
   invoke play_key(neg, k) ?
   fp.from_bits(d, delay)
   if k < delaykey
-    fp.add(result, d, delta)
+    result = d + delta
   else
     fp.from_bits(two, 0x4000000000000000)
-    fp.mul(result, two, d)
-  fp.bits(out, result)
+    result = two * d
+  out = result.bits
   goto finished
   unchanged:
   out = delay
@@ -156,13 +152,12 @@ fn play_frame_duration(serial next_serial pts next_pts fallback maximum) -> out
     return 0
   fp.from_bits(current, pts)
   fp.from_bits(next, next_pts)
-  fp.sub(duration, next, current)
-  fp.bits(bits, duration)
+  duration = next - current
+  bits = duration.bits
   mag = bits & 0x7fffffffffffffff
   guard mag <= 0x7ff0000000000000, mag != 0, bits < 0x8000000000000000 else use_fallback
   guard maximum & 0x7fffffffffffffff <= 0x7ff0000000000000
-  key = 0
-  limit = 0
+  key, limit = 0, 0
   invoke play_key(bits, key) ?
   invoke play_key(maximum, limit) ?
   guard key <= limit else use_fallback

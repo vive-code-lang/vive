@@ -25,10 +25,7 @@ fn backward_row(val indexed bounded window count has_before, val before:str, val
 # The extra row detects hasPrev and is removed from the front of the page
 # in logical order. A before token implies a subsequent page.
 fn backward_finish(val bounded limit count before previous) -> trim has_prev has_next ! trim has_prev has_next
-  trim = 0
-  has_prev = previous
-  has_next = before
+  trim, has_prev, has_next = 0, previous, before
   guard bounded != 0, limit < count else done
-  trim = 1
-  has_prev = 1
+  trim, has_prev = 1, 1
   done:

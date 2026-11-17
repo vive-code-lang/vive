@@ -45,8 +45,7 @@ private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status
   guard a == 45 else output
   guard b == 45 else ordinary
   guard c == 0 else ordinary
-  literal = 1
-  out = next
+  literal, out = 1, next
   return
   ordinary:
   guard escaped == 1 -> output, single
@@ -106,13 +105,11 @@ private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status
 
 fn ff_cli_split(host argc) -> status
   let out literal why
-  i = 1
-  escaped = 0
+  i, escaped = 1, 0
   token:
   if i < argc
     split_token(.., why) else failed
-    i = out
-    escaped = literal
+    i, escaped = out, literal
     drop out, literal
     goto token
     failed:
@@ -152,8 +149,7 @@ extern c flat_operand(host i) ! why = ffcli_flat_operand
 
 fn ff_cli_flat(host argc) -> status
   let a b c used why
-  i = 1
-  literal = 0
+  i, literal = 1, 0
   next:
   if i < argc
     flat_head(..) ?

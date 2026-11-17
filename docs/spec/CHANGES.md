@@ -1,10 +1,30 @@
 # Specification changes
 
-## Draft 237 / contract 249 — enforce logical scalar readonly effects
+## Draft 242 / contract 254 — enforce logical scalar readonly effects
 
 Correction: concrete readonly checking also visits ordinary generic roots when the method table is empty. The frozen generic swap distinguishes source admission from the run path that already rejected it; explicit edit and Core controls remain unchanged. Three affected conformance entries retain that boundary.
 
 S-FRAME-001 carries ordinary logical input obligations through checked Core effects on both exits, including physical operations and callees. Plain Core proc, physical named-frame, val and edit semantics and ABI remain unchanged. Genuine logical writers need edit; compiled images without the required metadata must be rebuilt. Obligations are never evidence. Focused runtime and package/cache checks pass at their recorded source/build pins; the original production calibration exposed a genuine missing hash edit annotation and two unstaged experiment fixtures. Their follow-up remains separate.
+
+## Draft 241 / contract 253 — typed floating expressions
+
+S-FRAME-001 evaluates arithmetic on declared floating places at their binary32 or binary64 precision. Copies preserve bits, and an author can read those bits as a word. VC-007 supplies the arithmetic and rounding rules.
+
+## Draft 240 / contract 252 — scalar bindings at control-flow joins
+
+S-FRAME-001 infers the destinations of a scalar expression tuple in the same procedure scope as scalar assignments. The expression parser distinguishes a result tuple from a generic or multi-argument call. Core checks initialization on every incoming edge.
+
+## Draft 239 / contract 251 — complete call frames
+
+S-FRAME-001 recognizes a propagated statement call that supplies every place of a visible, expanded frame with a vacant destination. The frame's success and refusal masks apply to those named places. Expression calls continue to take the live inputs.
+
+## Draft 238 / contract 250 — literal match alternatives
+
+S-FRAME-001 accepts alternatives of the subject’s literal kind in one match arm. The first matching arm determines the result. A shared statement body can have effects, and its subject is evaluated once.
+
+## Draft 237 / contract 249 — nested place expressions
+
+S-FRAME-001 follows nested record fields from a shared root or from storage opened by a scoped edit. Property reads can select a nested buffer or sparse store. Borrowing a nested field preserves its address and owner. The Core checker resolves each field in the declaring module’s visibility scope.
 
 ## Draft 236 / contract 248 — storage properties
 
@@ -4333,3 +4353,13 @@ Interface review at `782360a268e7fac72ea97034b4859d71eb8a17e6`: Resolve Surface 
 Interface review at `4141cf81d84c8deb37980e80bf112f0515883799`: Reviewed readonly obligations integrated with direct-call vacant locals, conditional operands and checked storage properties; original physical frames and both teams semantic clauses retained
 
 Interface review at `c21fdb5c946b9f5222c213362b4c12af51bcd501`: Reviewed ordinary concrete-root traversal for generic readonly obligations without method bindings; preserved default instance fast path, physical frames and defensive runtime admission
+
+Interface review at `47fd2bc43c6c8dc6528328fc4c1100bb390072d8`: Review nested field and storage-property resolution from original and opened record places.
+
+Interface review at `9c8ef870bd93b5d1eee9036d6f66dd01de7ed580`: Review ordered literal alternatives within a single word or byte match arm.
+
+Interface review at `b3d8c2c3cbbf613b6ae78b1b362ce8de2a13e752`: Review dispatch of a full visible frame with live inputs, vacant results and a refusal continuation.
+
+Interface review at `0c8d8e97015214cb4816125714f7a8cfd8b538cd`: Review procedure-local inference for scalar expression tuples and join initialization.
+
+Interface review at `85c46ef24447e5e4d43b046ff7baf8594318bfcb`: Review typed floating expressions and bit-preserving copies in logical frames

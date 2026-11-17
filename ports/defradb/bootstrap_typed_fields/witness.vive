@@ -44,12 +44,7 @@ private fn copy_and_clear(edit first second:TypedDocument, edit at, edit scratch
 
 private fn populate(edit src scratch:mutbytes, bits limit) -> rows:Stored
   let first second:TypedDocument, field:Field
-  cap = 5
-  zero = 0
-  one = 1
-  two = 2
-  three = 3
-  flag = 0
+  cap, zero, one, two, three, flag = 5, 0, 1, 2, 3, 0
   size = src.len
   guard zero < size else refused
   suffix = size -% 1
@@ -108,13 +103,12 @@ fn inspect(edit src scratch:mutbytes, bits limit row slot mode index) -> result
   invoke read_integer(field, number) else close
   result = number >> 63
   success:
-  drop field, doc, view, rows
+  drop field, rows
   return
   close:
   drop(field)
   drop_doc:
-  drop(doc)
   drop_view:
-  drop view, rows
+  drop rows
   refused:
   fail

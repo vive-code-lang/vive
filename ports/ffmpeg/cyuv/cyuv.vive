@@ -23,9 +23,7 @@ fn cyuv_layout(width height size available) -> mode expected luma chroma
   if size != expected
     packed = width *% height <<% 1
     guard size == packed -> raw, invalid
-  mode = 0
-  luma = width
-  chroma = groups
+  mode, luma, chroma = 0, width, groups
   return
   raw:
   mode = 1
@@ -33,9 +31,7 @@ fn cyuv_layout(width height size available) -> mode expected luma chroma
   chroma = 0
   return
   invalid:
-  mode = 2
-  luma = 0
-  chroma = 0
+  mode, luma, chroma = 2, 0, 0
 
 # Prove a complete writable row grid in one original AVBufferRef. The
 # packet may use inactive padding between rows in a shared allocation.
@@ -49,7 +45,7 @@ fn cyuv_plane(extent first pitch width rows base packet readable) -> low step
   if pitch >= 0x8000000000000000
     stride = 0 -% pitch
     first_byte -%= (rows -% 1) *% stride
-  invoke byte_rows_relation(first_byte, width, rows, stride, packet, readable, 1, 0, relation) ?
+  byte_rows_relation(first_byte, width, rows, stride, packet, readable, 1, 0, relation)?
   guard relation < 2
   return first_byte, stride
 
@@ -120,11 +116,9 @@ fn cyuv_row(packet:bytes, edit y u v:mutbytes, width height line mode aura)
   row = groups *% 3
   at = line *% row +% 48
   if aura == 0
-    ytable = 0
-    utable = 16
+    ytable, utable = 0, 16
     goto expand
   guard aura == 1
-  ytable = 16
-  utable = 32
+  ytable, utable = 16, 32
   expand:
   cyuv_planar(packet[at,row], packet[ytable,16], packet[utable,16], packet[32,16], ..) ?

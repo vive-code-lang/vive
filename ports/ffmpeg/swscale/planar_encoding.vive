@@ -3,24 +3,11 @@ places: word
 # Three signed 16-bit coefficients packed R, G, B from low to high. Each
 # row is the corresponding inverse matrix quantized to FFmpeg's Q15 scale.
 fn sws_rgb_matrix(matrix) -> yy uu vv
-  if matrix != 1
-    guard matrix == 2 -> rec601, other
-    other:
-    guard matrix == 5 -> rec601, smpte
-    smpte:
-    guard matrix == 6 -> rec601, wide
-    wide:
-    guard matrix == 9
-    yy = 0x06854a881ce1
-    uu = 0x3838d77bf04d
-    vv = 0xfb7acc4d3838
-    return
-  yy = 0x07f04e9f175f
-  uu = 0x3838d4aaf31e
-  vv = 0xfad8ccef3838
-  return
-  rec601:
-  return 0x0c88408720de, 0x3838dac8ecff, 0xf6e4d0e33838
+  match matrix
+    1 => 0x07f04e9f175f, 0x3838d4aaf31e, 0xfad8ccef3838
+    2 | 5 | 6 => 0x0c88408720de, 0x3838dac8ecff, 0xf6e4d0e33838
+    9 => 0x06854a881ce1, 0x3838d77bf04d, 0xfb7acc4d3838
+    _ => fail
 
 places src:bytes
 
@@ -37,8 +24,7 @@ fn sws_read_rgb(src, layout pos) -> r g b
   b = rgb & 255
   if !(layout & 1)
     return
-  tmp = r
-  r = b
+  tmp, r = r, b
   b = tmp
 
 fn sws_rgb_dot(r g b, edit weights) -> value
@@ -71,8 +57,7 @@ fn sws_clamp_byte(edit value)
 
 fn sws_luma_plane(edit src, dst:mutbytes, edit layout range, w h s0 y0 ss ys bpp, edit yy, special)
   let r g b
-  zero = 0
-  y = 0
+  zero, y = 0, 0
   while y < h
     rp = y * ss
     rp += s0
@@ -107,8 +92,7 @@ fn sws_rgb_samples(edit src, edit image:owner, edit layout, iw h s0 ss bpp, edit
   let nr ng nb
   select.eq(bias, half, 0, 4194560, 8389120)
   select.eq(shift, half, 0, 9, 10)
-  index = 0
-  y = 0
+  index, y = 0, 0
   while y < h
     pos = y * ss
     pos += s0

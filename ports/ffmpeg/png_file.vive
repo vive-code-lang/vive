@@ -21,8 +21,7 @@ private fn png_file_ihdr(src) -> width height layout interlace
   guard x == 13
   x = src.u32be[12]
   guard x == 0x49484452
-  start = 12
-  stop = 29
+  start, stop = 12, 29
   png_file_crc(src, start, stop)?
   read src[16] u32be(w, h)
   guard 0 < w, 0 < h
@@ -54,14 +53,11 @@ fn png_file_chunk(src, pos) -> kind count data next
   guard n <= 0x7fffffff, n <= avail
   p = pos +% 4
   read src[edit p] u32be(t)
-  kind = t
-  count = n
-  data = p
+  kind, count, data = t, n, p
   next = (p +% n) +% 4
 
 fn png_file_name(kind)
-  t = kind
-  i = 4
+  t, i = kind, 4
   repeat
     letter = t & 0xdf
     guard 65 <= letter, letter <= 90
@@ -77,7 +73,7 @@ fn png_file_plan(src) -> width height layout interlace palette trans compressed 
   w, h, format, inter = png_file_ihdr(src)?
   invoke png_file_bits(format, bits) ?
   limit = png_file_extent(w, h, bits, inter)?
-  invoke png_file_row_bytes(w, bits, stride) ?
+  png_file_row_bytes(w, bits, stride)?
   depth = format >> 8
   color = format & 255
   size = src.len
@@ -92,8 +88,7 @@ fn png_file_plan(src) -> width height layout interlace palette trans compressed 
   png_file_crc(src, p, end)?
   if kind == 0x49444154
     guard phase <= 1
-    phase = 1
-    last = total
+    phase, last = 1, total
     total +%= n
     guard total <= 0x20000000
     goto advance
@@ -133,16 +128,7 @@ fn png_file_plan(src) -> width height layout interlace palette trans compressed 
   guard n == 0, next == size, 0 < total
   if color == 3
     guard 0 < entries
-  width = w
-  height = h
-  layout = format
-  interlace = inter
-  palette = pal
-  trans = trns
-  rowBytes = stride
-  compressed = total
-  filtered = limit
-  lastIDAT = last
+  width, height, layout, interlace, palette, trans, rowBytes, compressed, filtered, lastIDAT = w, h, format, inter, pal, trns, stride, total, limit, last
 
 arithmetic wrapping
 
@@ -151,14 +137,12 @@ arithmetic wrapping
 fn png_file_collect(src, dst:mutbytes) -> written
   let kind n data next
   cap = dst.len
-  pos = 33
-  offset = 0
+  pos, offset = 33, 0
   chunk:
   kind, n, data, next = png_file_chunk(src, pos)?
   if kind != 0x49454e44
     guard kind == 0x49444154 else advance
-    at = data
-    left = n
+    at, left = data, n
     while 8 <= left
       v = src.u64le[at]
       dst.u64le[offset] = v

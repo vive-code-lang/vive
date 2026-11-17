@@ -20,14 +20,11 @@ fn mkv_stream_plan(edit phase, pos, edit segmentEnd clusterEnd stamp, tag width 
   state:
   if phase == 0
     guard tag == 0x1a45dfa3, unknown == 0
-    phase = 1
-    action = 1
+    phase, action = 1, 1
     goto publish
   if phase == 1
     guard tag == 0x18538067
-    segmentEnd = stop
-    phase = 2
-    action = 2
+    segmentEnd, phase, action = stop, 2, 2
     goto publish
   guard phase <= 3, data <= segmentEnd
   if unknown != 1
@@ -42,10 +39,7 @@ fn mkv_stream_plan(edit phase, pos, edit segmentEnd clusterEnd stamp, tag width 
     guard stamp < 0xffffffffffffffff
     clusterEnd = 0
   if tag == 0x1f43b675
-    phase = 3
-    clusterEnd = stop
-    stamp = 0xffffffffffffffff
-    action = 3
+    phase, clusterEnd, stamp, action = 3, stop, 0xffffffffffffffff, 3
     goto publish
   guard unknown == 0
   if phase == 2

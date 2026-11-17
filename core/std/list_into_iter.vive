@@ -15,7 +15,7 @@ static for (operation, worker) in [(list_into_next, list_pop_front), (list_into_
 
 fn list_into_len<T>(edit iter) -> n:word
   with edit iter as list
-    invoke list_len(list, n) ?
+    list_len(list, n)?
 
 fn list_into_remaining<T>(take iter) -> list:LinkedList<T> ! list
   unpack(iter, list)

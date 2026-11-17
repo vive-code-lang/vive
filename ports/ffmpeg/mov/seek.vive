@@ -11,8 +11,7 @@ extern c entry(view i) -> ts flags = mov_seek_entry
 fn mov_seek_index(view count timestamp) -> selected
   guard 0 < count
   wanted = timestamp ^ 0x8000000000000000
-  left = 0
-  right = count
+  left, right = 0, count
   tail = count -% 1
   entry(view, tail, ..) ?
   norm = ts ^ 0x8000000000000000

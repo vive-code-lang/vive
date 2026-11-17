@@ -19,9 +19,7 @@ private fn bmp_rle_byte(src, edit pos value)
 private fn bmp_rle4_line(edit src, row, edit pos x move reason code)
   n = src.len
   width = row.len
-  op = 0
-  value = 0
-  delta = 0
+  op, value, delta = 0, 0, 0
   command:
   guard x <= width else outside
   guard pos < n else empty
@@ -71,9 +69,7 @@ private fn bmp_rle4_line(edit src, row, edit pos x move reason code)
   x +%= 1
   goto run_pixel
   newline:
-  x = 0
-  move = 1
-  reason = 10
+  x, move, reason = 0, 1, 10
   return
   outside:
   guard pos == n -> stop, tail
@@ -103,8 +99,7 @@ private fn bmp_rle_color(src, edit pos, unit, edit color)
       color = src.u32le[pos]
       pos = end
       return
-    pos = n
-    color = 0
+    pos, color = n, 0
     return
   bmp_rle_byte(src, edit pos, edit color)?
   return
@@ -140,9 +135,7 @@ private fn bmp_rle_line(edit src, edit row, depth, edit big pos x move reason co
   capacity = row.len
   unit = depth >> 3
   divmod(width, rest, capacity, unit) ?
-  op = 0
-  count = 0
-  color = 0
+  op, count, color = 0, 0, 0
   command:
   guard pos < n else exhausted
   read src[edit pos] u8(code)
@@ -191,9 +184,7 @@ private fn bmp_rle_line(edit src, edit row, depth, edit big pos x move reason co
   x +%= code
   goto command
   newline:
-  x = 0
-  move = 1
-  reason = 10
+  x, move, reason = 0, 1, 10
   return
   stop:
   reason = 0
@@ -212,15 +203,12 @@ arithmetic wrapping
 # An EOF or malformed RLE command ends decoding, preserving the partial frame
 # as in bmp_decode_frame. Reasons 10 and 11 are internal row transitions.
 fn bmp_decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at width height signed_height comp depth big) -> diagnostic consumed column line run published_first published_pitch
-  initial = first
-  step = pitch
+  initial, step = first, pitch
   left = prefix.len
   n = src.len
-  pos = 0
-  x = 0
+  pos, x = 0, 0
   y = height - 1
-  code = 0
-  reason = 9
+  code, reason = 0, 9
   if depth != 4
     guard !(depth in [8, 24]) else other
     guard depth == 32 else publish
@@ -271,10 +259,4 @@ fn bmp_decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at 
   initial += (height - 1) * step
   step = 0 - step
   fields:
-  published_first = initial
-  published_pitch = step
-  diagnostic = reason
-  consumed = pos
-  column = x
-  line = y
-  run = code
+  published_first, published_pitch, diagnostic, consumed, column, line, run = initial, step, reason, pos, x, y, code

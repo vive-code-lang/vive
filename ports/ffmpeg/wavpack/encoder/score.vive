@@ -7,7 +7,7 @@ places: word
 # FFmpeg counts the bits first, then rounds the magnitude to index the log
 # table. Only scores of magnitudes at least 256 can stop a predictor search.
 private fn score_sample(plane:bytes, at big limit, edit sum) -> prune
-  invoke read_u32_order(plane, at, big, sample) ?
+  read_u32_order(plane, at, big, sample)?
   if (sample >> 31) != 0
     value = 0 -% sample & 0xffffffff
     goto score
@@ -31,8 +31,7 @@ fn wv_search_score(left right:bytes, samples channels, edit limit, big) -> resul
   size = left.len
   guard bytes <= size
   limit &= 0xffffffff
-  sum = 0
-  at = 0
+  sum, at = 0, 0
   guard channels != 1 else mono
   guard channels == 2
   size = right.len

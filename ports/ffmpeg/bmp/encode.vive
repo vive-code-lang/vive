@@ -74,9 +74,7 @@ private fn bmp_systematic(fmt index) -> color
   green = (index >> 1 & 3) *% 85
   goto pack
   gray:
-  red = index
-  green = index
-  blue = index
+  red, green, blue = index, index, index
   pack:
   red <<%= 16
   green <<%= 8
@@ -113,8 +111,7 @@ fn bmp_encode_palette(src:bytes, edit dst, fmt big)
     return
   n = fmt
   invoke bmp_entries(n) ?
-  i = 0
-  offset = 54
+  i, offset = 0, 54
   while i < n
     if fmt != 2
       guard fmt != 4 else rgb444
@@ -152,8 +149,7 @@ fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at 
   count = byte_copy_rows(prefix, suffix, edit dst, first, pitch, row, height, suffix_at)?
   return
   init:
-  y = 0
-  pos = 0
+  y, pos = 0, 0
   while y < height
     if first < left
       invoke byte_copy_bulk(prefix[first,row], dst[pos,row], count) ?

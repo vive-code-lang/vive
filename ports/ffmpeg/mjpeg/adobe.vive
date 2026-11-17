@@ -27,8 +27,7 @@ private fn jpeg_adobe_widen(edit state, dst, index w h)
   repeat
     y -%= 1
     if h == ch
-      y0 = y
-      y1 = y
+      y0, y1 = y, y
       goto start_row
     y0 = y >> 1
     y1 = y +% 1 >> 1
@@ -39,8 +38,7 @@ private fn jpeg_adobe_widen(edit state, dst, index w h)
     repeat
       x -%= 1
       if w == cw
-        x0 = x
-        x1 = x
+        x0, x1 = x, x
         goto sample
       x0 = x >> 1
       x1 = x +% 1 >> 1

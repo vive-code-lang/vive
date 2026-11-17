@@ -5,12 +5,7 @@ places: word
 
 private fn mkv_seek_pcm(src:bytes, tracks limit track)
   let next a b pos start stop
-  cursor = tracks
-  zero = 0
-  audio = 2
-  codec = 0
-  number = 0
-  delay = 0
+  cursor, zero, audio, codec, number, delay = tracks, 0, 2, 0, 0, 0
   next_track:
   id = 0xae
   invoke mkv_child(src, cursor, limit, id, next, a, b) ?
@@ -57,15 +52,12 @@ fn mkv_seek_packet(src seconds:bytes, track) -> position payload length timestam
   if tn != 0
     guard pts != 0x8000000000000000, pts >= floor, key != 0 else advance
     guard lace == 0
-    position = pos
-    payload = a
+    position, payload = pos, a
     length = b -% a
     timestamp = pts
     return
     advance:
-    cursor = next
-    bound = stop
-    base = clock
+    cursor, bound, base = next, stop, clock
     drop next, stop, clock, tn, pts, key, pos, a, b, duration, lace, pad
     goto packet
   fail

@@ -12,9 +12,7 @@ arithmetic wrapping
 # optional alpha table, picture structure and pixel aspect ratio. Geometry
 # is derived in words 10..13, never taken from an unchecked packet offset.
 fn ffv3_header(src, edit dst rc, table:bytes, edit state:mutbytes, cfg, edit header:mutbytes, write width height)
-  zero = 0
-  size = 32
-  fill = 128
+  zero, size, fill = 0, 32, 128
   invoke ffv3_fill(state, zero, size, fill) ?
   alpha = cfg.u32le[32]
   off = 0

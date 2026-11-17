@@ -10,9 +10,7 @@ extern c pool_slot(job kind row channel) -> slot = ff_vive_wv_pool_slot
 # Native takes these selectors by value. The explicit copies keep its ABI
 # from writing back into a caller's literal or the active loop counters.
 private fn project_slot(job kind row channel) -> slot
-  field = kind
-  index = row
-  lane = channel
+  field, index, lane = kind, row, channel
   invoke pool_slot(job, field, index, lane, slot) ?
 
 

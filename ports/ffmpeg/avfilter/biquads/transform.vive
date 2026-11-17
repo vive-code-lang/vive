@@ -4,12 +4,12 @@ import sample_io.vive
 places: word
 
 private fn tap(table:bytes, index big) -> value:f64
-  invoke read_u64_order(table, index, big, word) ?
+  read_u64_order(table, index, big, word)?
   fp.from_bits(value, word)
 
 private fn put_tap(edit table:mutbytes, index big, edit value:f64)
   let word
-  fp.bits(word, value)
+  word = value.bits
   write_u64_order(table, index, big, word)?
 
 fn biquad_normalize(edit a b:mutbytes, normalize big)
@@ -18,22 +18,22 @@ fn biquad_normalize(edit a b:mutbytes, normalize big)
     n = field.len
     guard 24 <= n
   static for (source, target, value, field) in [(a, a0, a1, a2), (b, b0, b1, b2)]
-    invoke tap(source, 0, big, target) ?
-    invoke tap(source, 8, big, value) ?
-    invoke tap(source, 16, big, field) ?
+    tap(source, 0, big, target)?
+    tap(source, 8, big, value)?
+    tap(source, 16, big, field)?
   static for field in [a1, a2, b0, b1, b2, a0]
-    fp.div(field, field, a0)
+    field /= a0
   guard normalize != 0 else save
-  fp.add(den, b0, b1)
-  fp.add(den, den, b2)
-  fp.bits(mag, den)
+  den = b0 + b1
+  den += b2
+  mag = den.bits
   mag &= 0x7fffffffffffffff
   guard mag in 0x3eb0c6f7a0b5ed8e..0x7ff0000000000001 else save
-  fp.add(num, a0, a1)
-  fp.add(num, num, a2)
-  fp.div(factor, num, den)
+  num = a0 + a1
+  num += a2
+  factor = num / den
   static for b in [b0, b1, b2]
-    fp.mul(b, b, factor)
+    b *= factor
   save:
   static for (source, offset, target) in [(a, 0, a0), (a, 8, a1), (a, 16, a2), (b, 0, b0), (b, 8, b1), (b, 16, b2)]
     invoke put_tap(source, offset, big, target) ?
@@ -45,30 +45,30 @@ fn biquad_transform(edit a b:mutbytes, mode big)
     n = field.len
     guard 24 <= n
   static for (source, offset, target) in [(a, 8, a1), (a, 16, a2), (b, 0, b0), (b, 8, b1), (b, 16, b2)]
-    invoke tap(source, offset, big, target) ?
+    tap(source, offset, big, target)?
   if mode == 4
     fp.from_bits(one, 0x3ff0000000000000)
-    fp.add(tmp, one, a2)
-    fp.div(first, a1, tmp)
-    fp.bits(n, a2)
+    tmp = one + a2
+    first = a1 / tmp
+    n = a2.bits
     fp.from_bits(second, n)
-    fp.bits(n, b2)
+    n = b2.bits
     fp.from_bits(v2, n)
-    fp.mul(tmp, v2, a1)
-    fp.sub(v1, b1, tmp)
-    fp.mul(tmp, v1, first)
-    fp.sub(v0, b0, tmp)
-    fp.mul(tmp, v2, second)
-    fp.sub(v0, v0, tmp)
+    tmp = v2 * a1
+    v1 = b1 - tmp
+    tmp = v1 * first
+    v0 = b0 - tmp
+    tmp = v2 * second
+    v0 -= tmp
     goto save
   guard mode == 5
-  fp.neg(first, a1)
-  fp.neg(second, a2)
-  fp.mul(tmp, a1, b0)
-  fp.sub(v0, b1, tmp)
-  fp.mul(tmp, a2, b0)
-  fp.sub(v1, b2, tmp)
-  fp.bits(n, b0)
+  first = -a1
+  second = -a2
+  tmp = a1 * b0
+  v0 = b1 - tmp
+  tmp = a2 * b0
+  v1 = b2 - tmp
+  n = b0.bits
   fp.from_bits(v2, n)
   save:
   static for (source, offset, target) in [(a, 8, first), (a, 16, second), (b, 0, v0), (b, 8, v1), (b, 16, v2)]
@@ -80,12 +80,11 @@ fn biquad_taps_f32(src:bytes, edit dst:mutbytes, big)
   guard 24 <= n
   n = dst.len
   guard 12 <= n
-  pos = 0
-  to = 0
+  pos, to = 0, 0
   while pos < 24
-    invoke tap(src, pos, big, wide) ?
+    tap(src, pos, big, wide)?
     fp.convert(small, wide)
-    fp.bits(bits, small)
+    bits = small.bits
     invoke write_u32_order(dst, to, big, bits) ?
     drop(wide)
     pos +%= 8

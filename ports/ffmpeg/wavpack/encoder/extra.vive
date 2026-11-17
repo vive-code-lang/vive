@@ -34,7 +34,7 @@ fn wv_pack_extra_integer(left right:bytes, edit dst, samples flags width preshif
     amount = (samples *% width *% channels) +% 7 >> 3
     len = dst.len
     guard amount <= len
-    invoke bits_le_begin(0, writer) ?
+    bits_le_begin(0, writer)?
     wv_extra_rows(..) else cancel
     bits_le_finish(.., total) else cancel
     return total

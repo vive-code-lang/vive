@@ -13,7 +13,7 @@ fn byte_extent(count width limit) -> size
 # The parent call split the same buffer at a shared boundary. The two
 # disjoint windows can use the normal checked bulk-copy implementation.
 private fn byte_move_disjoint(src:bytes, edit dst:mutbytes, a b count)
-  invoke byte_copy(src[a,count], dst[b,count], _) ?
+  byte_copy(src[a,count], dst[b,count], _)?
 
 places data:mutbytes
 
@@ -42,8 +42,7 @@ fn byte_move(edit data, src dst count)
   if src - dst >= count
     invoke byte_move_disjoint(data[src,count], data[0,src], 0, dst, count) ?
     return
-  a = src
-  b = dst
+  a, b = src, dst
   front:
   guard left != 0 else done
   value = data[a]

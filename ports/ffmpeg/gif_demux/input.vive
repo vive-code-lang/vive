@@ -39,7 +39,7 @@ private fn signature(job) -> begin
 
 private fn palette(job flags)
   let size
-  invoke gif_color_table_bytes(flags, size) ?
+  gif_color_table_bytes(flags, size)?
   if size != 0
     invoke skip(job, size, _) ?
 
@@ -128,8 +128,7 @@ private fn application(job) -> stop
 
 private fn scan(job default_delay gflags) -> frames ticks
   let type subtype flags
-  images = 0
-  duration = 0
+  images, duration = 0, 0
   palette(job, gflags)?
   record:
   invoke read(job, 1, type, _) ?
@@ -177,8 +176,7 @@ fn gif_demux_header(job seekable default_delay)
   aspect = screen >> 48
   open_stream(..) ?
   if seekable == 0
-    frames = 0
-    duration = 0
+    frames, duration = 0, 0
     goto describe
   frames, duration = scan(job, default_delay, flags)?
   describe:
@@ -187,8 +185,7 @@ fn gif_demux_header(job seekable default_delay)
     aspect +%= 15
   if 1 < frames
     den = duration / frames
-    num = 100
-    reduce = 1
+    num, reduce = 100, 1
     goto store
   den = duration
   select.eq(num, duration, 0, 0, 100)

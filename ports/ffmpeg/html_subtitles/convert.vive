@@ -89,14 +89,14 @@ private fn open_font(job, edit stack:mutbytes, depth, params:bytes, n max)
 private fn close_font(job, stack:bytes, depth)
   cur = depth * 136
   last = cur - 136
-  invoke byte_find(stack[cur,128], 0, 0, n) ?
-  invoke byte_find(stack[last,128], 0, 0, m) ?
+  byte_find(stack[cur,128], 0, 0, n)?
+  byte_find(stack[last,128], 0, 0, m)?
   at = cur + 128
   static for (source, target, offset) in [(size, last, 128), (prior, cur, 132), (rgb, last, 132)]
     source = stack.u32le[at]
     at = target + offset
   prior_rgb = stack.u32le[at]
-  invoke html_restore(stack[cur,n], stack[last,m], size, prior, rgb, prior_rgb, flags) ?
+  html_restore(stack[cur,n], stack[last,m], size, prior, rgb, prior_rgb, flags)?
   t = flags & 1
   if t
     invoke output(job, 3, 0, 0) ?
@@ -128,8 +128,7 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
   peek(.., c) ?
   guard c == 60 else slash
   invoke character(job, 60) ?
-  pos = at
-  likely = 0
+  pos, likely = at, 0
   drop(c)
   goto less
   slash:
@@ -150,16 +149,13 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
     drop(c)
     goto scan
   buf[i] = 0
-  end = at
-  len = i
-  first = 0
+  end, len, first = at, i, 0
   while first < len
     b = buf[first]
     guard b == 32 else name_begin
     likely = 0
     first += 1
-  name = first
-  param = first
+  name, param = first, first
   goto classify
   name_begin:
   name = first
@@ -280,11 +276,7 @@ private fn brace(job, edit pos align missing)
 fn html_convert(job, edit tagbuf fonts:mutbytes, max)
   let i c used
   invoke byte_fill(fonts, 0, 136, 0) ?
-  pos = 0
-  line = 1
-  align = 0
-  missing = 0
-  depth = 0
+  pos, line, align, missing, depth = 0, 1, 0, 0, 0
   loop:
   invoke peek(job, pos, c) ?
   guard c != 0 else done

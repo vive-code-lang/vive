@@ -41,9 +41,7 @@ fn wav_stream_chunk(src:bytes, left seen) -> action length pad next flags
   after = seen ^ op
   if size == 0xffffffff
     guard op == 2, seen == 1, left == 0xffffffffffffffff
-    size = 0xffffffffffffffff
-    padding = 0
-    rest = 0
+    size, padding, rest = 0xffffffffffffffff, 0, 0
     goto publish
   padding = size & 1
   span = size + padding + 8
@@ -100,5 +98,4 @@ fn wav_stream_frames(align left held count) -> ready carry next
   total = held + count
   divmod(frames, tail, total, align) ?
   ready = total - tail
-  carry = tail
-  next = rest
+  carry, next = tail, rest

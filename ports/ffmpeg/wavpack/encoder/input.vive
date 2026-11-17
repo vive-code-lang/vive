@@ -46,4 +46,4 @@ fn wv_fill_input(src:bytes, edit dst:mutbytes, samples fmt depth big)
   invoke wv_high_be(src[0,input], dst[0,output], written) ?
   return
   copy:
-  invoke byte_copy(src[0,input], dst[0,output], written) ?
+  byte_copy(src[0,input], dst[0,output], written)?
