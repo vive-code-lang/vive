@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+extern c new_copy state -> exists = ff_vive_sws_graph_new_copy
+extern c analyze_copy state = ff_vive_sws_graph_analyze_copy
+extern c choose_kernel state -> status = ff_vive_sws_graph_choose_kernel
+extern c use_kernel state = ff_vive_sws_graph_use_kernel
+extern c failed_kernel state status = ff_vive_sws_graph_failed_kernel
+extern c close_copy state = ff_vive_sws_graph_close_copy
+extern c backend_format state i -> exists format = ff_vive_sws_graph_backend_format
+extern c try_backend state i -> status = ff_vive_sws_graph_try_backend
+extern c selected_backend state i = ff_vive_sws_graph_selected_backend
+extern c missing_backend state = ff_vive_sws_graph_missing_backend
+extern c new_chain state -> exists = ff_vive_sws_graph_new_chain
+extern c chain_step state -> status = ff_vive_sws_graph_chain_step
+extern c abort_chain state = ff_vive_sws_graph_abort_chain
+extern c finish_chain state = ff_vive_sws_graph_finish_chain
+
+fn sws_graph_backend state nomem -> status
+  got = new_copy(state)?
+  if got == 0 return nomem
+  invoke analyze_copy state ?
+  rc = choose_kernel(state)?
+  if (rc >> 63) != 0
+    invoke failed_kernel state rc ?
+  else
+    invoke use_kernel state ?
+  invoke close_copy state ?
+  return rc
+
+fn sws_graph_backends state in_format out_format unsupported -> status
+  i = 0
+  next_backend:
+  invoke backend_format state i exists format ?
+  if exists == 0
+    invoke missing_backend state ?
+    return unsupported
+  if in_format == format
+    if out_format == format
+      rc = try_backend(state, i)?
+      if (rc >> 63) == 0
+        invoke selected_backend state i ?
+        return 0
+  drop(exists)
+  drop(format)
+  i += 1
+  goto next_backend
+
+fn sws_graph_portable state nomem retry -> status
+  got = new_chain(state)?
+  if got == 0 return nomem
+  next_op:
+  rc = chain_step(state)?
+  if rc == retry
+    goto next_op
+  if (rc >> 63) != 0
+    invoke abort_chain state ?
+    return rc
+  invoke finish_chain state ?
+  return 0
+
+extern c alias_input state -> status = ff_vive_sws_graph_alias_input
+extern c missing_io state = ff_vive_sws_graph_missing_io
+extern c rewrite_pass state -> status = ff_vive_sws_graph_rewrite_pass
+extern c analyze_pass state = ff_vive_sws_graph_analyze_pass
+extern c alloc_pass state -> ok = ff_vive_sws_graph_alloc_op_pass
+extern c compile_pass state -> status = ff_vive_sws_graph_compile_op_pass
+extern c bind_sides state = ff_vive_sws_graph_bind_sides
+extern c attach_pass state -> status = ff_vive_sws_graph_attach_op_pass
+extern c close_pass state = ff_vive_sws_graph_close_op_pass
+
+fn sws_graph_compile_pass state noop io optimize invalid nomem -> status
+  if noop != 0 return alias_input(state)?
+  if io == 0
+    invoke missing_io state ?
+    return invalid
+  if optimize != 0
+    rc = rewrite_pass(state)?
+    if rc != 0 return rc
+  else
+    invoke analyze_pass state ?
+  got = alloc_pass(state)?
+  if got == 0 return nomem
+  rc = compile_pass(state)?
+  if rc == 0
+    invoke bind_sides state ?
+    rc = attach_pass(state)?
+  if rc != 0
+    invoke close_pass state ?
+  return rc
+
+extern c begin_row state y offset = ff_vive_sws_graph_begin_row
+extern c enter_block state x = ff_vive_sws_graph_enter_block
+
+fn sws_graph_blocks state first top last bottom width
+  for row in top..bottom
+    offset = row - top
+    invoke begin_row state row offset ?
+    for i in first..last
+      x = i * width
+      invoke enter_block state x ?

@@ -1,0 +1,162 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+fn sws_graph_shuffle_geometry read write pixels vector -> in_step out_step width block read_extra write_extra
+  wide = vector
+  if min(read, write) < 16
+    wide = 16
+  lanes = wide >> 4
+  ins = read * lanes
+  outs = write * lanes
+  loaded = wide
+  if ins <= 8
+    loaded = 8
+  if ins <= 4
+    loaded = 4
+  return ins, outs, wide, pixels * lanes, loaded - ins, wide - outs
+
+private fn graph_permute mask:bytes, low high -> first second
+  a = b = 0
+  for i in 0..16
+    lane = mask[i]
+    if (lane & 128) == 0
+      index = lane & 15
+      x = low
+      if index >= 8
+        x = high
+      value = (x >> ((index & 7) << 3)) & 255
+      if i < 8
+        a |= value << (i << 3)
+      else
+        b |= value << ((i - 8) << 3)
+  return a, b
+
+fn sws_graph_shuffle_pixels mask src:bytes edit dst:mutbytes, blocks ins outs wide load
+  for block in 0..blocks
+    for lane in 0..(wide >> 4)
+      off = lane << 4
+      read = block * ins + off
+      write = block * outs + off
+      lo = hi = 0
+      if load == 4
+        lo = src.u32le[read]
+      else
+        lo = src.u64le[read]
+        if load >= 16
+          hi = src.u64le[read + 8]
+      invoke graph_permute mask lo hi a b ?
+      dst.u64le[write] = a
+      dst.u64le[write + 8] = b
+      drop(a)
+      drop(b)
+
+fn sws_graph_reverse_lanes edit dst:mutbytes, unit
+  for i in 0..dst.len
+    dst[i] = i ^ (unit - 1)
+
+fn sws_graph_vector_clear src:bytes edit dst:mutbytes, big
+  for c in 0..4
+    dst.u32(big)[c << 2] = src.u32(big)[c << 3]
+
+fn sws_graph_repeat_clear src:bytes edit dst:mutbytes, bytes
+  for c in 0..4
+    dest = c << 3
+    if dst.u32le[dest + 4] != 0
+      if bytes == 1
+        word = src[c] * 0x01010101
+      else
+        if bytes == 2
+          word = src.u16le[c << 1] * 0x10001
+        else
+          word = src.u32le[c << 2]
+      dst.u32le[dest] = word
+      dst.u32le[dest + 4] = 1
+
+fn sws_graph_vector_dither offsets:bytes edit out:mutbytes, log_size -> count
+  side = 1 << log_size
+  stride = side << 2
+  largest = 0
+  for c in 0..4
+    shift = offsets[c]
+    delta = 0xffff
+    if shift < 128
+      row = shift & (side - 1)
+      largest = max(largest, row)
+      delta = row * stride
+    out.u16le[c << 1] = delta
+  return side * (side + largest)
+
+# The same chain entries operate on whole vector registers for plain
+# planes, channel permutations and fills, independent of scalar depth.
+fn sws_graph_vector_layout op elems packed frac size block -> invariant group
+  if op == 4 return 1, block * size
+  if op == 9 return 1, block * size
+  if op in 1..3
+    if frac == 0
+      if packed == 0 return 1, block * size
+      if elems <= 1 return 1, block * size
+  return 0, block
+
+extern c fast_shuffle state wide -> status = ff_vive_sws_graph_fast_shuffle
+extern c vector_shape state -> largest input packed in_frac output interleaved out_frac = ff_vive_sws_graph_vector_shape
+extern c begin_chain state block over_read over_write -> ok = ff_vive_sws_graph_begin_vector
+extern c vector_op state -> op elems packed frac unit = ff_vive_sws_graph_vector_op
+extern c bind_vector state group invariant -> status = ff_vive_sws_graph_bind_vector
+extern c end_vector state planes -> status = ff_vive_sws_graph_end_vector
+extern c discard_vector state report = ff_vive_sws_graph_discard_vector
+
+fn sws_graph_vector_plan state cpu sse avx wide nomem unsupported again -> status
+  vector = 16
+  if (cpu & wide) != 0
+    vector = 64
+  else
+    if (cpu & avx) != 0
+      vector = 32
+    else
+      if (cpu & sse) == 0 return unsupported
+  rc = fast_shuffle(state, vector)?
+  if rc != unsupported return rc
+  invoke vector_shape state largest input packed in_frac output interleaved out_frac ?
+  block = (min(vector, 32) << 1) / largest
+  ins = input
+  read = 0
+  if packed != 0
+    ins = 1
+    if input == 3
+      read = 4
+  outs = output
+  write = 0
+  if interleaved != 0
+    outs = 1
+    if output == 3
+      write = 4
+  # A 16-lane packed bit operation loads or stores a dword even though
+  # the logical block occupies two bytes.
+  if in_frac == 3
+    read = max(read, 2)
+  if out_frac == 3
+    write = max(write, 2)
+  got = begin_chain(state, block, read, write)?
+  if got == 0 return nomem
+  next_op:
+  invoke vector_op state op elems layout frac unit ?
+  invoke sws_graph_vector_layout op elems layout frac unit block invariant group ?
+  rc = bind_vector(state, group, invariant)?
+  drop(op)
+  drop(elems)
+  drop(layout)
+  drop(frac)
+  drop(unit)
+  drop(invariant)
+  drop(group)
+  if rc == again
+    goto next_op
+  if (rc >> 63) != 0
+    invoke discard_vector state 1 ?
+    return rc
+  planes = max(ins, outs)
+  rc = end_vector(state, planes)?
+  if (rc >> 63) != 0
+    invoke discard_vector state 0 ?
+  return rc

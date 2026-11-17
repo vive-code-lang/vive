@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+import schedule.vive
+
+extern c image_check state -> status = ff_vive_sws_graph_check_size
+extern c image_strides state aligned -> status = ff_vive_sws_graph_image_strides
+extern c image_pitch state i -> pitch = ff_vive_sws_graph_image_pitch
+extern c set_image_pitch state i pitch = ff_vive_sws_graph_set_image_pitch
+extern c plane_sizes state -> status = ff_vive_sws_graph_plane_sizes
+extern c plane_size state i -> size = ff_vive_sws_graph_plane_size
+extern c allocate_plane state i size -> got = ff_vive_sws_graph_allocate_plane
+extern c new_frame state -> got = ff_vive_sws_graph_new_frame
+extern c fill_frame state -> status = ff_vive_sws_graph_fill_frame
+extern c free_frame state = ff_vive_sws_graph_free_frame
+extern c bind_frame state = ff_vive_sws_graph_bind_frame
+extern c create_pass state -> got = ff_vive_sws_graph_create_pass
+extern c create_buffer state -> got = ff_vive_sws_graph_create_buffer
+extern c fill_input state -> status = ff_vive_sws_graph_fill_input
+extern c shape_pass state grain count padded = ff_vive_sws_graph_shape_pass
+extern c store_pass state -> status = ff_vive_sws_graph_store_pass
+extern c drop_pass state = ff_vive_sws_graph_drop_pass
+
+private fn graph_align x grain -> value
+  return (x + grain - 1) & (0 - grain)
+
+fn sws_graph_planes state width align nomem -> status
+  rc = image_check(state)?
+  if rc != 0 return rc
+  w = graph_align(width, align)?
+  rc = image_strides(state, w)?
+  if rc != 0 return rc
+  for i in 0..4
+    pitch = image_pitch(state, i)?
+    span = graph_align(pitch, align)?
+    invoke set_image_pitch state i span ?
+  rc = plane_sizes(state)?
+  if rc != 0 return rc
+  for i in 0..4
+    size = plane_size(state, i)?
+    if size == 0 return 0
+    got = allocate_plane(state, i, size)?
+    if got == 0 return nomem
+  return 0
+
+fn sws_graph_output state needed nomem -> status
+  if needed == 0 return 0
+  got = new_frame(state)?
+  if got == 0 return nomem
+  rc = fill_frame(state)?
+  if rc != 0
+    invoke free_frame state ?
+    return rc
+  invoke bind_frame state ?
+  return 0
+
+private fn graph_attach_pass state height workers align nomem -> status
+  got = create_buffer(state)?
+  if got == 0 return nomem
+  rc = fill_input(state)?
+  if rc != 0 return rc
+  invoke sws_graph_partition height workers align grain count padded ?
+  invoke shape_pass state grain count padded ?
+  return store_pass(state)?
+
+fn sws_graph_add state height workers align nomem -> status
+  got = create_pass(state)?
+  if got == 0 return nomem
+  rc = graph_attach_pass(state, height, workers, align, nomem)?
+  if rc != 0
+    invoke drop_pass state ?
+  return rc
