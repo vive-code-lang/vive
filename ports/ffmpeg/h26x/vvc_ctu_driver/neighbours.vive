@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 coding tree boundary and sample availability, from FFmpeg.
+places: word
+arithmetic wrapping
+
+fn vvc_ctu_neighbours columns rows slices:bytes rx ry rs x y size width height pitch sub_x sub_y big -> end_x end_y flags left up corner right
+  col = columns.u16(big)[rx << 1]
+  row = rows.u16(big)[ry << 1]
+  col_end = col != columns.u16(big)[(rx + 1) << 1]
+  row_end = row != rows.u16(big)[(ry + 1) << 1]
+  slice = slices.u16(big)[rs << 1]
+  mask = ((sub_x == rx) << 2) | ((sub_y == ry) << 5)
+  if rx > 0
+    mask |= (col != columns.u16(big)[(rx - 1) << 1]) << 1
+    mask |= (slice != slices.u16(big)[(rs - 1) << 1])
+  if ry > 0
+    mask |= (row != rows.u16(big)[(ry - 1) << 1]) << 4
+    mask |= (slice != slices.u16(big)[(rs - pitch) << 1]) << 3
+  west = rx != 0 && (mask & 2) == 0
+  north = ry != 0 && (mask & 24) == 0
+  last_x = if col_end then min(x + size, width) else width
+  last_y = if row_end then min(y + size, height) else height
+  return last_x, last_y, mask, west, north, west && north, north && col_end == 0
+
+fn vvc_cu_neighbours x y width log_size left up corner right tile_end -> west north nw ne_base ne
+  size = 1 << log_size
+  local_x = x & (size - 1)
+  local_y = y & (size - 1)
+  w = left != 0 || local_x != 0
+  n = up != 0 || local_y != 0
+  both = if (local_x | local_y) != 0 then w && n else corner
+  above_right = if local_x + width == size then right != 0 && local_y == 0 else n
+  return w, n, both, above_right, above_right != 0 && x + width < tile_end
+
+fn vvc_ctu_rice_initial coeffs:mutbytes depth enabled big
+  value = 0
+  if enabled != 0
+    # av_log2 accepts an unsigned 32-bit input and returns zero at zero.
+    n = ((depth - 10) & 4294967295) | 1
+    clz leading n
+    value = 2 * (63 - leading)
+  at = 0
+  while at < coeffs.len
+    coeffs.u32(big)[at] = value
+    at += 4
+
+fn vvc_ctu_qp sample:bytes x y log_min pitch -> value
+  raw = Word(sample[(x >> log_min) + (y >> log_min) * pitch])
+  sext value raw 8

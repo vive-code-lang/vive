@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# CTU parser sequencing and pooled unit release, from FFmpeg.
+places: word
+arithmetic wrapping
+
+extern c layout job rx ry -> log ctb col row next_col next_row slice_count intra dual sync = ff_vive_vcd_layout
+extern c history_reset job first = ff_vive_vcd_history
+extern c bind_coefficients job at = ff_vive_vcd_bind
+extern c start_cabac job index rx ry = ff_vive_vcd_cabac
+extern c neighbours job x y rx ry rs = ff_vive_vcd_neighbours
+extern c reset_offsets job = ff_vive_vcd_offsets
+extern c parse_sao job rx ry = ff_vive_vcd_sao
+extern c parse_alf job rx ry = ff_vive_vcd_alf
+extern c bind_deblock job rx ry = ff_vive_vcd_deblock
+extern c dual_tree job x y size -> ret = ff_vive_vcd_dual
+extern c single_tree job x y size -> ret = ff_vive_vcd_single
+extern c termination_bin job kind -> bit = ff_vive_vcd_terminate
+extern c update_dependencies job rs = ff_vive_vcd_dependencies
+
+fn vvc_ctu_decode job index rs rx ry invalid -> status
+  log, size, col, row, next_col, next_row, count, intra, dual, sync = layout(job, rx, ry)?
+  if rx == col
+    history_reset(job, ry == row || index == 0)?
+  bind_coefficients(job, (rs << (2 * log)) * 3)?
+  start_cabac(job, index, rx, ry)?
+  x = rx << log
+  y = ry << log
+  neighbours(job, x, y, rx, ry, rs)?
+  reset_offsets(job)?
+  parse_sao(job, rx, ry)?
+  parse_alf(job, rx, ry)?
+  bind_deblock(job, rx, ry)?
+  ret = 0
+  if intra != 0 && dual != 0
+    ret = dual_tree(job, x, y, size)?
+  else
+    ret = single_tree(job, x, y, size)?
+  if (ret >> 63) != 0 return ret
+  if rx + 1 == next_col
+    kind = 0
+    if index + 1 == count
+      kind = 1
+    else if ry + 1 == next_row
+      kind = 2
+    else if sync != 0
+      kind = 3
+    if kind != 0
+      bit = termination_bin(job, kind)?
+      if bit == 0 return invalid
+  update_dependencies(job, rs)?
+  return 0
+
+extern c first_cu head -> cu = ff_vive_vcd_first
+extern c unlink_cu head cu -> first_tu = ff_vive_vcd_unlink
+extern c remove_tu cu tu -> next = ff_vive_vcd_drop_tu
+extern c release_cu cu = ff_vive_vcd_drop_cu
+
+fn vvc_ctu_release head
+  cu = first_cu(head)?
+  while cu != 0
+    tu = unlink_cu(head, cu)?
+    while tu != 0
+      tu = remove_tu(cu, tu)?
+    release_cu(cu)?
+    cu = first_cu(head)?
