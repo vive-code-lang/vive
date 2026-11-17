@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg MLP prediction, copyright 2008 Ramiro Polla.
+places: word
+arithmetic wrapping
+
+# The filter reads the previous eight samples across block boundaries. The
+# caller commits the new residual planes only when every block can be coded.
+private fn history_dot history coeff:bytes index big -> value
+  taps = coeff.len >> 2
+  sum = 0
+  for tap in 0..taps
+    a = history.u32(big)[(index - 1 - tap) << 2]
+    b = coeff.u32(big)[tap << 2]
+    sext a a 32
+    sext b b 32
+    sum += a * b
+  return sum
+
+fn mlp_predict_block src:bytes fir_coeff iir_coeff:bytes edit fir iir:mutbytes, start shift quant codebook big -> accepted
+  count = src.len >> 2
+  mask = 0 - (1 << quant)
+  for pos in 0..count
+    i = start + pos
+    f = history_dot(fir, fir_coeff, i, big)?
+    r = history_dot(iir, iir_coeff, i, big)?
+    sum = f + r
+    sar prediction sum shift 64
+    sample = src.u32(big)[pos << 2]
+    raw = (sample - (prediction & mask)) & 0xffffffff
+    if codebook
+      sext signed raw 32
+      if ((signed + 0x800000) >> 24) != 0
+        return 0
+    fir.u32(big)[i << 2] = sample
+    iir.u32(big)[i << 2] = raw
+  return 1

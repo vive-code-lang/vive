@@ -21,7 +21,153 @@
                                 require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
 --- a/libavcodec/mlpenc.c
 +++ b/libavcodec/mlpenc.c
-@@ -1178,4 +1178,7 @@
+@@ -202,4 +202,7 @@
+ 
+     LPCContext      lpc_ctx;
++#if CONFIG_LIBVIVE_MLP_ENCODE
++    unsigned        vive_arithmetic;
++#endif
+ } MLPEncodeContext;
+ 
+@@ -228,4 +231,7 @@
+  *  changed. Returns 0 if they are both equal.
+  */
++#if CONFIG_LIBVIVE_MLP_ENCODE
++#include <mlp_records.h>
++#else
+ static int compare_filter_params(const ChannelParams *prev_cp, const ChannelParams *cp, int filter)
+ {
+@@ -341,5 +347,7 @@
+     return retval;
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_MLP_ENCODE
+ static void copy_filter_params(ChannelParams *dst_cp, ChannelParams *src_cp, int filter)
+ {
+@@ -401,6 +409,10 @@
+     }
+ }
++#endif
+ 
+ /** Clears a DecodingParams struct the way it should be after a restart header. */
++#if CONFIG_LIBVIVE_MLP_ENCODE
++#include <mlp_defaults.h>
++#else
+ static void clear_decoding_params(DecodingParams *decoding_params)
+ {
+@@ -450,4 +462,5 @@
+     dp->param_presence_flags = param_presence_flags;
+ }
++#endif
+ 
+ /****************************************************************************/
+@@ -456,8 +469,10 @@
+  *  value in two's complement.
+  */
++#if !CONFIG_LIBVIVE_MLP_ENCODE
+ static int inline number_sbits(int32_t n)
+ {
+     return 33 - ff_clz(FFABS(n)|1) - !n;
+ }
++#endif
+ 
+ enum InputBitDepth {
+@@ -467,8 +482,10 @@
+ };
+ 
++#if !CONFIG_LIBVIVE_MLP_ENCODE
+ static int mlp_peak_bitrate(int peak_bitrate, int sample_rate)
+ {
+     return ((peak_bitrate << 4) - 8) / sample_rate;
+ }
++#endif
+ 
+ static av_cold void mlp_encode_init_static(void)
+@@ -479,4 +496,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_MLP_ENCODE
++#include <mlp_configure.h>
++#else
+ static av_cold int mlp_encode_init(AVCodecContext *avctx)
+ {
+@@ -660,4 +680,5 @@
+     return 0;
+ }
++#endif
+ 
+ /****************************************************************************
+@@ -666,4 +687,7 @@
+ 
+ /** Writes a major sync header to the bitstream. */
++#if CONFIG_LIBVIVE_MLP_ENCODE
++#include <mlp_wire.h>
++#else
+ static void write_major_sync(MLPEncodeContext *ctx, uint8_t *buf, int buf_size)
+ {
+@@ -743,4 +767,5 @@
+     AV_WL16(buf+26, ff_mlp_checksum16(buf, 26));
+ }
++#endif
+ 
+ /** Writes a restart header to the bitstream. Damaged streams can start being
+@@ -748,4 +773,5 @@
+  *  params header.
+  */
++#if !CONFIG_LIBVIVE_MLP_ENCODE
+ static void write_restart_header(MLPEncodeContext *ctx, MLPSubstream *s,
+                                  PutBitContext *pb)
+@@ -945,8 +971,10 @@
+     }
+ }
++#endif
+ 
+ /** Writes the residuals to the bitstream. That is, the VLC codes from the
+  *  codebooks (if any is used), and then the residual.
+  */
++#if !CONFIG_LIBVIVE_MLP_ENCODE
+ static void write_block_data(MLPEncodeContext *ctx, MLPSubstream *s,
+                              PutBitContext *pb, unsigned int subblock_index)
+@@ -1002,6 +1030,10 @@
+     }
+ }
++#endif
+ 
+ /** Writes the substream data to the bitstream. */
++#if CONFIG_LIBVIVE_MLP_ENCODE
++#include <mlp_substream.h>
++#else
+ static uint8_t *write_substr(MLPEncodeContext *ctx,
+                              MLPSubstream *s,
+@@ -1087,6 +1119,8 @@
+     return buf;
+ }
++#endif
+ 
+ /** Writes the access unit and substream headers to the bitstream. */
++#if !CONFIG_LIBVIVE_MLP_ENCODE
+ static void write_frame_headers(MLPEncodeContext *ctx, uint8_t *frame_header,
+                                 uint8_t *substream_headers, unsigned int length,
+@@ -1128,6 +1162,10 @@
+     AV_WB16(frame_header+2, ctx->input_timing );
+ }
++#endif
+ 
+ /** Writes an entire access unit to the bitstream. */
++#if CONFIG_LIBVIVE_MLP_ENCODE
++#include <mlp_access.h>
++#else
+ static int write_access_unit(MLPEncodeContext *ctx, uint8_t *buf,
+                              int buf_size, int restart_frame)
+@@ -1169,4 +1207,5 @@
+     return total_length;
+ }
++#endif
+ 
+ /****************************************************************************
+@@ -1178,4 +1217,7 @@
   *  lossless_check_data that will be written to the restart header.
   */
 +#if CONFIG_LIBVIVE_MLP_ENCODE
@@ -29,19 +175,39 @@
 +#else
  static void input_data_internal(MLPEncodeContext *ctx, MLPSubstream *s,
                                  uint8_t **const samples,
-@@ -1215,4 +1218,5 @@
+@@ -1215,4 +1257,5 @@
      lossless_check_data[0] = temp_lossless_check_data;
  }
 +#endif
  
  /** Wrapper function for inputting data in two different bit-depths. */
-@@ -1259,4 +1263,5 @@
+@@ -1222,4 +1265,5 @@
  }
  
 +#if !CONFIG_LIBVIVE_MLP_ENCODE
+ static void input_to_sample_buffer(MLPEncodeContext *ctx, MLPSubstream *s)
+ {
+@@ -1248,4 +1292,5 @@
+     }
+ }
++#endif
+ 
+ /****************************************************************************
+@@ -1254,9 +1299,12 @@
+ 
+ /** Counts the number of trailing zeroes in a value */
++#if !CONFIG_LIBVIVE_MLP_ENCODE
+ static int number_trailing_zeroes(int32_t sample, unsigned int max, unsigned int def)
+ {
+     return sample ? FFMIN(max, ff_ctz(sample)) : def;
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_MLP_ENCODE
  static void determine_output_shift(MLPEncodeContext *ctx, MLPSubstream *s)
  {
-@@ -1293,8 +1298,10 @@
+@@ -1293,8 +1341,10 @@
      }
  }
 +#endif
@@ -52,45 +218,136 @@
 +#if !CONFIG_LIBVIVE_MLP_ENCODE
  static void determine_quant_step_size(MLPEncodeContext *ctx, MLPSubstream *s)
  {
-@@ -1319,4 +1326,5 @@
+@@ -1319,4 +1369,5 @@
          dp1->quant_step_size[ch] = number_trailing_zeroes(sample_mask[ch], 15, 0);
  }
 +#endif
  
  /** Determines the smallest number of bits needed to encode the filter
-@@ -1324,4 +1332,5 @@
+@@ -1324,4 +1375,5 @@
   *  losing any precision.
   */
 +#if !CONFIG_LIBVIVE_MLP_ENCODE
  static void code_filter_coeffs(MLPEncodeContext *ctx, FilterParams *fp, const int32_t *fcoeff)
  {
-@@ -1342,4 +1351,5 @@
+@@ -1342,8 +1394,10 @@
      fp->coeff_shift = FFMIN(shift, 16 - fp->coeff_bits);
  }
 +#endif
  
  /** Determines the best filter parameters for the given data and writes the
-@@ -1521,4 +1531,5 @@
+  *  necessary information to the context.
+  */
++#if !CONFIG_LIBVIVE_MLP_ENCODE
+ static void set_filter(MLPEncodeContext *ctx, MLPSubstream *s,
+                        int channel, int retry_filter)
+@@ -1402,5 +1456,9 @@
+         set_filter(ctx, s, ch, 0);
+ }
+-
++#endif
++
++#if CONFIG_LIBVIVE_MLP_ENCODE
++#include <mlp_matrix.h>
++#else
+ static int estimate_coeff(MLPEncodeContext *ctx, MLPSubstream *s,
+                           MatrixParams *mp,
+@@ -1515,4 +1573,5 @@
+         code_matrix_coeffs(ctx, s, dp, mat);
+ }
++#endif
+ 
+ /** Min and max values that can be encoded with each codebook. The values for
+@@ -1521,4 +1580,5 @@
   *  It should actually be -7 -> 7, shifted down by 0.5.
   */
 +#if !CONFIG_LIBVIVE_MLP_ENCODE
  static const int8_t codebook_extremes[3][2] = {
      {-9, 8}, {-8, 7}, {-15, 14},
-@@ -1753,4 +1764,5 @@
+@@ -1753,4 +1813,5 @@
      }
  }
 +#endif
  
  /****************************************************************************
-@@ -1849,4 +1861,5 @@
+@@ -1768,4 +1829,7 @@
+  *  the function returns -1.
+  */
++#if CONFIG_LIBVIVE_MLP_ENCODE
++#include <mlp_filter.h>
++#else
+ static int apply_filter(MLPEncodeContext *ctx, MLPSubstream *s, int channel)
+ {
+@@ -1835,5 +1899,7 @@
+     return 0;
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_MLP_ENCODE
+ static void apply_filters(MLPEncodeContext *ctx, MLPSubstream *s)
+ {
+@@ -1847,6 +1913,8 @@
+     }
+ }
++#endif
  
  /** Generates two noise channels worth of data. */
 +#if !CONFIG_LIBVIVE_MLP_ENCODE
  static void generate_2_noise_channels(MLPEncodeContext *ctx, MLPSubstream *s)
  {
-@@ -1870,4 +1883,5 @@
+@@ -1870,6 +1938,8 @@
      rh->noisegen_seed = seed & ((1 << 24)-1);
  }
 +#endif
  
  /** Rematrixes all channels using chosen coefficients. */
++#if !CONFIG_LIBVIVE_MLP_ENCODE
+ static void rematrix_channels(MLPEncodeContext *ctx, MLPSubstream *s)
+ {
+@@ -1930,4 +2000,5 @@
+         mp1->lsb_bypass[mat] = lsb_bypass[mat];
+ }
++#endif
+ 
+ /****************************************************************************
+@@ -1935,4 +2006,7 @@
+  ****************************************************************************/
+ 
++#if CONFIG_LIBVIVE_MLP_ENCODE
++#include <mlp_path.h>
++#else
+ typedef struct PathCounter {
+     char    path[MAX_HEADER_INTERVAL + 2];
+@@ -2049,4 +2123,5 @@
+     }
+ }
++#endif
+ 
+ /** Analyzes all collected bitcounts and selects the best parameters for each
+@@ -2054,4 +2129,7 @@
+  *  TODO This is just a stub!
+  */
++#if CONFIG_LIBVIVE_MLP_ENCODE
++#include <mlp_analysis.h>
++#else
+ static void set_major_params(MLPEncodeContext *ctx, MLPSubstream *s)
+ {
+@@ -2141,7 +2219,11 @@
+     apply_filters(ctx, s);
+ }
++#endif
+ 
+ /****************************************************************************/
+ 
++#if CONFIG_LIBVIVE_MLP_ENCODE
++#include <mlp_lifecycle.h>
++#else
+ static int mlp_encode_frame(AVCodecContext *avctx, AVPacket *avpkt,
+                             const AVFrame *frame, int *got_packet)
+@@ -2256,4 +2338,5 @@
+     return 0;
+ }
++#endif
+ 
+ static av_cold int mlp_encode_close(AVCodecContext *avctx)

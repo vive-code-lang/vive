@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg MLP encoder parameter headers, copyright 2008 Ramiro Polla.
+import ../common/checksum.vive
+import ../../../../core/std/bit_writer.vive
+places: word
+arithmetic wrapping
+
+fn mlp_write_restart edit dst:mutbytes, fields:bytes start -> next
+  pos = start
+  bits_write(edit dst, edit pos, 14, 0x31ea)?
+  static for (index, width) in [(0,16),(1,4),(2,4),(3,4),(4,4),(5,23),(6,4),(7,5),(8,5),(8,5),(9,1)]
+    value = fields.u32le[index << 2]
+    bits_write(edit dst, edit pos, width, value)?
+  folded = fields.u32le[40]
+  folded ^= folded >> 16
+  folded ^= folded >> 8
+  bits_write(edit dst, edit pos, 8, folded)?
+  bits_write(edit dst, edit pos, 16, 0)?
+  last = fields.u32le[12]
+  for ch in 0..(last + 1)
+    bits_write(edit dst, edit pos, 6, ch)?
+  length = pos - start
+  crc = mlp_restart_checksum(dst, length)?
+  bits_write(edit dst, edit pos, 8, crc)?
+  return pos
+
+private fn changed_field edit dst:mutbytes edit cursor, presence changed bit -> emit
+  if !(presence & bit) return 0
+  changed_bits = changed & bit
+  select.eq mark changed_bits 0 0 1
+  bits_write(edit dst, edit cursor, 1, mark)?
+  return mark
+
+private fn filter_params edit dst:mutbytes edit cursor, channel:bytes at big
+  order = channel[at]
+  bits_write(edit dst, edit cursor, 4, order)?
+  if !order return
+  shift = channel[at + 1]
+  width = channel[at + 2]
+  low = channel[at + 3]
+  bits_write(edit dst, edit cursor, 4, shift)?
+  bits_write(edit dst, edit cursor, 5, width)?
+  bits_write(edit dst, edit cursor, 3, low)?
+  for i in 0..order
+    coeff = channel.u32(big)[at + 4 + (i << 2)]
+    sar value coeff low 32
+    bits_write(edit dst, edit cursor, width, value)?
+  bits_write(edit dst, edit cursor, 1, 0)?
+
+# A channel record stores its scalar header and two filters. Each filter has
+# a four-byte descriptor and eight signed coefficients.
+fn mlp_write_parameters edit dst:mutbytes, matrix matrix_coeff shifts channels:bytes start presence change block first last maxchan count noise big -> next
+  pos = start
+  say_flags = 0
+  if presence != 255
+    if change & 256
+      say_flags = 1
+  bits_write(edit dst, edit pos, 1, say_flags)?
+  if say_flags
+    bits_write(edit dst, edit pos, 8, presence)?
+  if changed_field(edit dst, edit pos, presence, change, 128)?
+    bits_write(edit dst, edit pos, 9, block)?
+  if changed_field(edit dst, edit pos, presence, change, 64)?
+    bits_write(edit dst, edit pos, 4, count)?
+    limit = maxchan + 1
+    if !noise
+      limit += 2
+    for mat in 0..count
+      at = mat << 2
+      outch = matrix[at]
+      bits = matrix[at + 1]
+      bypass = matrix[at + 2]
+      bits_write(edit dst, edit pos, 4, outch)?
+      bits_write(edit dst, edit pos, 4, bits)?
+      bits_write(edit dst, edit pos, 1, bypass)?
+      for ch in 0..limit
+        coeff = matrix_coeff.u32(big)[(mat * 10 + ch) << 2]
+        if !coeff
+          bits_write(edit dst, edit pos, 1, 0)?
+        else
+          bits_write(edit dst, edit pos, 1, 1)?
+          drop_by = 14 - bits
+          sar value coeff drop_by 32
+          n = bits + 2
+          bits_write(edit dst, edit pos, n, value)?
+  if changed_field(edit dst, edit pos, presence, change, 32)?
+    for ch in 0..(maxchan + 1)
+      value = shifts[ch << 1]
+      bits_write(edit dst, edit pos, 4, value)?
+  if changed_field(edit dst, edit pos, presence, change, 16)?
+    for ch in 0..(last + 1)
+      value = shifts[(ch << 1) + 1]
+      bits_write(edit dst, edit pos, 4, value)?
+  for ch in first..(last + 1)
+    base = ch * 80
+    if !(presence & 15)
+      bits_write(edit dst, edit pos, 1, 0)?
+    else
+      bits_write(edit dst, edit pos, 1, 1)?
+      if changed_field(edit dst, edit pos, presence, change, 8)?
+        filter_params(edit dst, edit pos, channels, base + 8, big)?
+      if changed_field(edit dst, edit pos, presence, change, 4)?
+        filter_params(edit dst, edit pos, channels, base + 44, big)?
+      if changed_field(edit dst, edit pos, presence, change, 2)?
+        offset = channels.u32(big)[base + 4]
+        bits_write(edit dst, edit pos, 15, offset)?
+      book = channels[base]
+      width = channels[base + 1]
+      bits_write(edit dst, edit pos, 2, book)?
+      bits_write(edit dst, edit pos, 5, width)?
+  return pos
+
+fn mlp_finish_substream edit dst:mutbytes, start last shorten truehd -> used
+  pos = start
+  padding = (0 - pos) & 15
+  bits_write(edit dst, edit pos, padding, 0)?
+  if !last
+    if shorten
+      bits_write(edit dst, edit pos, 16, 0xd234)?
+      tail = 0xd234
+      if truehd
+        tail = 0xe000 | (shorten & 0x1fff)
+      bits_write(edit dst, edit pos, 16, tail)?
+  size = pos >> 3
+  invoke mlp_parity(dst[0,size], parity) ?
+  invoke mlp_checksum8(dst[0,size], crc) ?
+  dst[size] = parity ^ 0xa9
+  dst[size + 1] = crc
+  return size + 2
