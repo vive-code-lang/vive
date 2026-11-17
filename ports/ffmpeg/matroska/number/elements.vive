@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavformat/matroskadec.c.
+import input.vive
+import io.vive
+import ../../../../core/std/byte_ranges.vive
+
+places: word
+places dst:mutbytes
+private ambient widen f64.from_f32
+
+extern c depth_error context maximum = ff_vive_mkv_depth_error
+extern c push_level context index next start length = ff_vive_mkv_level
+extern c duplicate pointer -> buffer = ff_vive_mkv_strdup
+extern c allocate length -> buffer = ff_vive_mkv_malloc
+extern c release pointer = ff_vive_mkv_free
+extern c prior_string slot -> pointer = ff_vive_mkv_string_get
+extern c save_string slot pointer = ff_vive_mkv_string_set
+extern c text_range io buffer size -> read = ff_vive_mkv_text_range
+extern c resize_binary bin size -> rc = ff_vive_mkv_realloc
+extern c binary_range io bin size padding pos -> read = ff_vive_mkv_binary_range
+extern c publish_binary bin size pos = ff_vive_mkv_bin_set
+extern c clear_binary bin = ff_vive_mkv_bin_clear
+extern c noescape read_span io edit dst:mutbytes -> read = ff_vive_mkv_span
+
+resource MkvText address:word
+namespace mkv
+
+fn element_number context io signed invalid short end_code unknown -> status value
+  let n encoded
+  invoke mkv_read_number context io 8 1 invalid short end_code n encoded ?
+  if n >= 0x8000000000000000 return n, 0
+  bits = n *% 7
+  if signed != 0
+    bias = (1 <<% (bits -% 1)) -% 1
+    return n, encoded -% bias
+  if encoded +% 1 == (1 <<% bits) return n, unknown
+  return n, encoded
+
+# Data integers accept zero padding at EOF. The enclosing parser checks AVIO
+# after the value is published, independently of the encoded width.
+private fn bytes_word io size signed -> value
+  let first eof
+  invoke mkv_octet io first eof ?
+  number = first
+  if signed != 0 && first >= 128
+    number |= 0xffffffffffffff00
+  at = 1
+  while at < size
+    invoke mkv_append_octet io number eof ?
+    at +%= 1
+  return number
+
+fn scalar io size kind default needs invalid -> status value
+  if size == 0 return 0, default
+  if kind == 2 && !(size in [4,8]) return invalid, 0
+  signed = if kind == 1 then 1 else 0
+  let bits
+  bytes_word io size signed bits ?
+  if kind == 2 && size == 4
+    let x:f32
+    let d:f64
+    let wide
+    fp.from_bits x bits ?
+    invoke widen x d ?
+    fp.bits wide d
+    return needs, wide
+  return needs, bits
+
+fn master context used maximum pos length no_space -> status
+  if used >= maximum
+    depth_error context maximum ?
+    return no_space
+  next = used +% 1
+  push_level context used next pos length ?
+  return 0
+
+private fn replace_text take text:MkvText, slot
+  unpack text address
+  let old
+  prior_string slot old ?
+  release old ?
+  save_string slot address ?
+
+private fn fill_text take text:MkvText, io slot size needs -> status
+  unpack text address
+  let read
+  text_range io address size read ?
+  if read != size
+    release address ?
+    if read >= 0x8000000000000000 return read
+    return needs
+  let ready:MkvText
+  pack ready address
+  invoke replace_text ready slot ?
+  return 0
+
+fn string io slot size default nomem needs -> status
+  let buffer
+  if size == 0 && default != 0
+    duplicate default buffer ?
+    if buffer == 0 return nomem
+    let copy:MkvText
+    pack copy buffer
+    invoke replace_text copy slot ?
+    return 0
+  capacity = size +% 1
+  allocate capacity buffer ?
+  if buffer == 0 return nomem
+  let pending:MkvText
+  pack pending buffer
+  invoke fill_text pending io slot size needs status ?
+
+fn text_bytes io edit dst, size -> observed
+  let n
+  invoke read_span io dst[0,size] n ?
+  if n == size
+    dst[size] = 0
+  return n
+
+fn binary io bin size padding pos needs -> status
+  let rc n
+  capacity = size +% padding
+  resize_binary bin capacity rc ?
+  if rc >= 0x8000000000000000 return rc
+  binary_range io bin size padding pos n ?
+  if n == size return 0
+  clear_binary bin ?
+  if n >= 0x8000000000000000 return n
+  return needs
+
+fn binary_bytes io bin edit dst, size padding pos -> observed
+  invoke byte_fill dst size padding 0 ?
+  publish_binary bin size pos ?
+  invoke read_span io dst[0,size] observed ?
