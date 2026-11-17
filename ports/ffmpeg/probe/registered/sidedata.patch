@@ -1,0 +1,40 @@
+--- a/fftools/ffprobe.c
++++ b/fftools/ffprobe.c
+@@ -455,2 +455,3 @@
+ 
++#if !CONFIG_LIBVIVE_FFPROBE
+ static void print_integers(AVTextFormatContext *tfc, const char *key,
+@@ -478,2 +479,3 @@
+ }
++#endif
+ 
+@@ -505,2 +507,5 @@
+ 
++#if CONFIG_LIBVIVE_FFPROBE
++#include <sidedata_adapter.h>
++#else
+ static void print_displaymatrix(AVTextFormatContext *tfc, const int32_t matrix[9])
+@@ -1008,2 +1013,3 @@
+ }
++#endif
+ 
+@@ -1014,2 +1020,5 @@
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    ff_vive_packet_side_data(tfc, par, sd, id_data);
++#else
+     const char *name = av_packet_side_data_name(sd->type);
+@@ -1112,2 +1121,3 @@
+     }
++#endif
+ }
+@@ -1347,2 +1357,5 @@
+ {
++#if CONFIG_LIBVIVE_FFPROBE
++    ff_vive_frame_side_data(tfc, frame, stream);
++#else
+     avtext_print_section_header(tfc, NULL, SECTION_ID_FRAME_SIDE_DATA_LIST);
+@@ -1406,2 +1419,3 @@
+     avtext_print_section_footer(tfc);
++#endif
+ }
