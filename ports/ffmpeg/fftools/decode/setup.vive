@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 fftools/ffmpeg_dec.c.
+places: word
+arithmetic wrapping
+
+extern c alloc_decoder() -> dp = vdec_setup_alloc_decoder
+extern c alloc_item dp which i -> item = vdec_setup_alloc_item
+extern c defaults dp = vdec_setup_defaults
+extern c register_dec sch dp end -> code = vdec_setup_register_dec
+extern c attach_scheduler dp sch idx = vdec_setup_attach_scheduler
+extern c release_fixed dp = vdec_setup_release_fixed
+extern c release_previous dp i = vdec_setup_release_previous
+extern c release_storage dp address = vdec_setup_release_storage
+extern c dispose dp = vdec_setup_dispose
+extern c install dp opts -> name flags media = vdec_setup_install
+extern c new_context dp opts -> ctx = vdec_setup_new_context
+extern c parameters ctx opts -> code = vdec_setup_parameters
+extern c callbacks dp ctx opts = vdec_setup_callbacks
+extern c thread_option dict -> has = vdec_setup_thread_option
+extern c default_threads dict = vdec_setup_default_threads
+extern c hw_setup dp opts -> code = vdec_setup_hw_setup
+extern c apply_opts ctx dict -> code = vdec_setup_apply_opts
+extern c check_options dict -> code = vdec_setup_check_options
+extern c opaque_copy ctx = vdec_setup_opaque_copy
+extern c exact ctx = vdec_setup_exact
+extern c open_codec dp ctx opts -> code = vdec_setup_open_codec
+extern c hw_buffers ctx -> hw extra = vdec_setup_hw_buffers
+extern c set_extra ctx extra = vdec_setup_set_extra
+extern c subtitle_header dp ctx = vdec_setup_subtitle_header
+extern c audio_layout ctx frame -> code = vdec_setup_audio_layout
+extern c video_params ctx frame = vdec_setup_video_params
+extern c side_data ctx frame -> code = vdec_setup_side_data
+extern c timebase ctx frame = vdec_setup_timebase
+extern c ctx_type ctx -> media = vdec_setup_ctx_type
+extern c input_flags opts -> flags = vdec_setup_input_flags
+extern c allocate sch end -> code dp = vdec_setup_allocate
+extern c manual dp dict = vdec_setup_manual
+extern c open_dec dp dict opts frame -> code = vdec_setup_open_dec
+extern c publish dp address -> idx = vdec_setup_publish
+extern c grow_decoders dp -> code = vdec_setup_grow_decoders
+extern c store_decoder dp = vdec_setup_store_decoder
+extern c file_index arg -> index end size = vdec_setup_file_index
+extern c stream_index file rest -> index size = vdec_setup_stream_index
+extern c stream file index -> encoder media = vdec_setup_stream
+extern c loopback dp encoder media -> code = vdec_setup_loopback
+extern c connect dp sch index -> code = vdec_setup_connect
+extern c copy_dict dp opts -> code dict = vdec_setup_copy_dict
+extern c names opts -> count = vdec_setup_names
+extern c select_codec dp opts i -> codec name = vdec_setup_select_codec
+extern c filter_name dp opts -> name = vdec_setup_filter_name
+extern c request_view dp vs src -> code = vdec_setup_request_view
+extern c message dp event a b = vdec_setup_message
+
+fn ffmpeg_dec_release address dp n
+  if dp == 0 return
+  release_fixed(dp)?
+  i = 0
+  while i < n
+    release_previous(dp, i)?
+    i += 1
+  release_storage(dp, address)?
+
+fn ffmpeg_dec_alloc sch send_end nomem -> result decoder
+  dp = alloc_decoder()?
+  if dp == 0 return nomem, 0
+  frame = alloc_item(dp, 0, 0)?
+  if frame == 0
+    dispose(dp)?
+    return nomem, 0
+  pkt = alloc_item(dp, 1, 0)?
+  if pkt == 0
+    dispose(dp)?
+    return nomem, 0
+  defaults(dp)?
+  code = register_dec(sch, dp, send_end)?
+  if code >> 63
+    dispose(dp)?
+    return code, 0
+  attach_scheduler(dp, sch, code)?
+  return 0, dp
+
+fn ffmpeg_dec_open dp dict opts frame nomem prev_count queued -> result
+  name, flags, media = install(dp, opts)?
+  if name == 0 return nomem
+  if media == 3 && (flags & 1)
+    i = 0
+    while i < prev_count
+      item = alloc_item(dp, 2, i)?
+      if item == 0 return nomem
+      i += 1
+    item = alloc_item(dp, 3, 0)?
+    if item == 0 return nomem
+  ctx = new_context(dp, opts)?
+  if ctx == 0 return nomem
+  code = parameters(ctx, opts)?
+  if code >> 63
+    message(dp, 0, 0, 0)?
+    return code
+  callbacks(dp, ctx, opts)?
+  named = thread_option(dict)?
+  if named == 0
+    default_threads(dict)?
+  code = hw_setup(dp, opts)?
+  if code >> 63
+    message(dp, 1, code, 0)?
+    return code
+  code = apply_opts(ctx, dict)?
+  if code >> 63
+    message(dp, 2, code, 0)?
+    return code
+  code = check_options(dict)?
+  if code >> 63 return code
+  opaque_copy(ctx)?
+  if flags & 32
+    exact(ctx)?
+  code = open_codec(dp, ctx, opts)?
+  if code >> 63
+    message(dp, 3, code, 0)?
+    return code
+  hw, extra = hw_buffers(ctx)?
+  if hw
+    n = queued
+    if (extra >> 63) == 0
+      n += extra
+    set_extra(ctx, n)?
+  subtitle_header(dp, ctx)?
+  if frame
+    media = ctx_type(ctx)?
+    if media == 1
+      code = audio_layout(ctx, frame)?
+      if code >> 63 return code
+    if media == 0
+      video_params(ctx, frame)?
+    code = side_data(ctx, frame)?
+    if code >> 63 return code
+    timebase(ctx, frame)?
+  return 0
+
+fn ffmpeg_dec_init address sch dict opts frame -> result
+  flags = input_flags(opts)?
+  code, dp = allocate(sch, (flags & 16) != 0)?
+  if code >> 63 return code
+  manual(dp, dict)?
+  code = open_dec(dp, dict, opts, frame)?
+  if code >> 63
+    dispose(dp)?
+    return code
+  return publish(dp, address)?
+
+fn ffmpeg_dec_create opts arg sch invalid missing -> result
+  code, dp = allocate(sch, 0)?
+  if code >> 63 return code
+  code = grow_decoders(dp)?
+  if code >> 63
+    dispose(dp)?
+    return code
+  store_decoder(dp)?
+  file, rest, files = file_index(arg)?
+  if file >= files
+    message(dp, 4, file, arg)?
+    return invalid
+  idx, streams = stream_index(file, rest)?
+  if idx >= streams
+    message(dp, 5, idx, arg)?
+    return invalid
+  enc, media = stream(file, idx)?
+  if enc == 0
+    message(dp, 6, arg, 0)?
+    return invalid
+  code = loopback(dp, enc, media)?
+  if code >> 63 return code
+  code = connect(dp, sch, code)?
+  if code >> 63 return code
+  code, dict = copy_dict(dp, opts)?
+  if code >> 63 return code
+  manual(dp, dict)?
+  n = names(opts)?
+  if n
+    codec, name = select_codec(dp, opts, n - 1)?
+    if codec == 0
+      message(dp, 7, name, 0)?
+      return missing
+  return 0
+
+fn ffmpeg_dec_filter dp opts vs src nomem -> result
+  name = filter_name(dp, opts)?
+  if name == 0 return nomem
+  return request_view(dp, vs, src)?
