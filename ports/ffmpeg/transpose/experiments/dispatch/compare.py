@@ -21,6 +21,7 @@ TRANSPOSE = 'ports/ffmpeg/transpose/'
 
 PIN = '536fbd2974fa9a665ce9719927873809a018ca87'
 CORE_PIN = 'fc5d5d5307b5efda65744ae73528238c06740a34'
+DISPATCH_PIN = '7caa2bb5b22d988091ae6a1234f7f43556baf35a'
 ARMS = ('stock', 'baseline', 'rows', 'packed')
 WILLIAMS = ((0, 1, 3, 2), (1, 2, 0, 3), (2, 3, 1, 0), (3, 0, 2, 1))
 
@@ -37,8 +38,14 @@ def json_file(path, value):
     path.write_text(json.dumps(value, indent=2) + '\n')
 
 
-def git_file(path):
-    return subprocess.check_output(['git','show',f'{PIN}:{path}'], cwd=ROOT)
+def git_file(path, revision=PIN):
+    return subprocess.check_output(['git','show',f'{revision}:{path}'], cwd=ROOT)
+
+
+def study_source(arm):
+    if arm == 'baseline':
+        return git_file(TRANSPOSE + 'transpose.vive')
+    return git_file(TRANSPOSE + f'experiments/dispatch/{arm}.vive', DISPATCH_PIN)
 
 
 def pinned_harness(out):
@@ -96,7 +103,7 @@ def compiler_inputs(a):
     command = {}
     for arm in ARMS[1:]:
         source = p/(arm+'.vive')
-        save(source, git_file(TRANSPOSE+'transpose.vive') if arm=='baseline' else (HERE/(arm+'.vive')).read_bytes())
+        save(source, study_source(arm))
         c, obj = p/(arm+'.c'), p/(arm+'.o')
         export = [str(a.native_c),'export',str(source),'transpose_slice','vive_transpose_slice']
         save(c,subprocess.check_output(export))
@@ -155,7 +162,7 @@ def clients(a, bench):
         links[arm] = dict(actual_argv=link, ffprobe_link_template=original, symbol_source=provider,
                           registered_object=str(build/'libavfilter/vf_transpose.o'), registered_imports=callsites)
         bins[arm] = target
-    return bins, dict(ffmpeg_pin=bench.FFMPEG_REVISION, baseline=PIN, core=CORE_PIN, native_objects=commands,
+    return bins, dict(ffmpeg_pin=bench.FFMPEG_REVISION, baseline=PIN, dispatch=DISPATCH_PIN, core=CORE_PIN, native_objects=commands,
                       ffmpeg=versions, candidate_only_options=options, link=links)
 
 
@@ -267,7 +274,7 @@ def main():
             build=a.stock if arm=='stock' else a.candidate
             assert provenance['link'][arm]['registered_object']==str(build/'libavfilter/vf_transpose.o')
         for arm in ('rows','packed'):
-            assert (prepared/(arm+'.vive')).read_bytes()==(HERE/(arm+'.vive')).read_bytes()
+            assert (prepared/(arm+'.vive')).read_bytes()==study_source(arm)
         assert qualify(bins,bench)==json.loads((a.out/'admission.json').read_text())['cases']
     else:
         bins,provenance=clients(a,bench)

@@ -41,7 +41,7 @@ Both candidates passed FFmpeg’s original `fate-filter-transpose` (50 frame rec
 
 ## Replay
 
-Use the [baseline build instructions](https://github.com/vive-code-lang/vive/blob/536fbd2974fa9a665ce9719927873809a018ca87/ports/ffmpeg/transpose/README.md) to prepare matching stock and checked FFmpeg trees. Keep the original baseline archive provider and its generated `transpose.c`. From a Vive checkout containing the baseline Git revision, set the two build directories, pinned nativeC, runtime headers and a fresh results directory. The driver reads the historical benchmark and baseline source from Git and the two experimental sources from this packet.
+Use the [baseline build instructions](https://github.com/vive-code-lang/vive/blob/536fbd2974fa9a665ce9719927873809a018ca87/ports/ffmpeg/transpose/README.md) to prepare matching stock and checked FFmpeg trees. Keep the original baseline archive provider and its generated `transpose.c`. From a Vive checkout containing the baseline Git revision, set the two build directories, pinned nativeC, runtime headers and a fresh results directory. The driver reads the benchmark, baseline and both experimental sources from their published Git revisions.
 
 ```sh
 runner=ports/ffmpeg/transpose/experiments/dispatch/compare.py
@@ -49,4 +49,4 @@ python3 "$runner" --stock "$STOCK_BUILD" --candidate "$CANDIDATE_BUILD" \
   --native-c "$NATIVE_C" --runtime "$CORE_RUNTIME" --out "$NEW_RESULTS"
 ```
 
-This command performs only admission. The default baseline emitted C is `$CANDIDATE_BUILD/../link/transpose.c`. Pass `--baseline-c FILE` for a different builder layout. On an available timing host, repeating the command with `--measure` takes new observations using the same admitted executables. Use a fresh output directory for each cohort. This packet retains the original macOS records. The portable runner’s admission was independently replayed on macOS; Linux link tracing has separate code and has not been qualified on a full FFmpeg build in this study.
+The runner loads the original row and packed sources from `7caa2bb5b`. Their maintained Surface implementations share the opaque-pixel row copier in [row.vive](row.vive). This command performs only admission. The default baseline emitted C is `$CANDIDATE_BUILD/../link/transpose.c`. Pass `--baseline-c FILE` for a different builder layout. On an available timing host, repeating the command with `--measure` takes new observations using the same admitted executables. Use a fresh output directory for each cohort. This packet retains the original macOS records. The portable runner’s admission was independently replayed on macOS; Linux link tracing has separate code and has not been qualified on a full FFmpeg build in this study.
