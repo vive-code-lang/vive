@@ -1,0 +1,89 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-vvc-progress use Surface VVC frame progress and listener delivery [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_vvc_progress
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_vvc_progress && { require libvive_vvc_progress vive_vvc_progress.h vive_vpg_past -lvive_vvc_progress;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_progress_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/vvc/refs.c
++++ b/libavcodec/vvc/refs.c
+@@ -98,4 +98,11 @@
+ 
++#if CONFIG_LIBVIVE_VVC_PROGRESS
++#include <vvc_progress_adapter.h>
++#endif
+ static void free_progress(AVRefStructOpaque unused, void *obj)
+ {
++#if CONFIG_LIBVIVE_VVC_PROGRESS
++    FrameProgress *p = obj;
++    vive_vpg_free((uintptr_t)p, p->has_lock, p->has_cond);
++#else
+     FrameProgress *p = (FrameProgress *)obj;
+@@ -106,2 +113,3 @@
+         ff_mutex_destroy(&p->lock);
++#endif
+ }
+@@ -110,2 +118,6 @@
+ {
++#if CONFIG_LIBVIVE_VVC_PROGRESS
++    uint64_t p;
++    return vive_vpg_alloc(&p) ? (FrameProgress *)(uintptr_t)p : NULL;
++#else
+     FrameProgress *p = av_refstruct_alloc_ext(sizeof(*p), 0, NULL, free_progress);
+@@ -119,2 +131,3 @@
+     return p;
++#endif
+ }
+@@ -627,6 +640,11 @@
+ {
++#if CONFIG_LIBVIVE_VVC_PROGRESS
++    vive_vpg_finish((uintptr_t)frame, VVC_PROGRESS_MV, VVC_PROGRESS_PIXEL, INT_MAX);
++#else
+     ff_vvc_report_progress(frame, VVC_PROGRESS_MV, INT_MAX);
+     ff_vvc_report_progress(frame, VVC_PROGRESS_PIXEL, INT_MAX);
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_VVC_PROGRESS
+ static int is_progress_done(const FrameProgress *p, const VVCProgressListener *l)
+@@ -665,4 +683,9 @@
+ 
++#endif
++
+ void ff_vvc_report_progress(VVCFrame *frame, const VVCProgress vp, const int y)
+ {
++#if CONFIG_LIBVIVE_VVC_PROGRESS
++    vive_vpg_report((uintptr_t)frame, vp, (int64_t)y);
++#else
+     FrameProgress *p = frame->progress;
+@@ -684,2 +707,3 @@
+     }
++#endif
+ }
+@@ -688,2 +712,5 @@
+ {
++#if CONFIG_LIBVIVE_VVC_PROGRESS
++    vive_vpg_add((uintptr_t)frame, (uintptr_t)l);
++#else
+     FrameProgress *p = frame->progress;
+@@ -699,2 +726,3 @@
+     }
+-}
++#endif
++}
