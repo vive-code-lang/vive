@@ -58,3 +58,16 @@ actual statuses and first failures, check exact high-bit/full-u64 results and
 all relevant inner exits, and leave explicit Core proc semantics intact.
 The snippets select no new arithmetic policy, foreign grant, memory layout,
 ownership rule, implicit mode inference, host mutation region or default.
+
+## Implementation boundary
+
+The candidate carries ordinary logical-input positions as required obligations
+through source frames and Core admission. The existing scalar readonly checker
+must establish each concrete scalar promise, including reached callee effects
+on both exits and linked-worker permissions. Requests are never evidence.
+Plain Core proc and physical named-frame contracts, val copies, editable inputs,
+non-scalar resource rules and the native calling convention stay unchanged.
+Generated wrapper argument remaps must preserve scalar obligations; a moved
+resident is still checked in its retained original callback. Older compiled
+images lacking the mandatory field must be re-admitted or refused. Build,
+production-writer and package/runtime qualification remain pending.

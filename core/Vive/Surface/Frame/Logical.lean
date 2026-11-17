@@ -129,6 +129,10 @@ private def parseHeader (file : Option String) (defaults : PlaceTypes) : Parse H
   let words := ["in"] ++ clause args ++ ["ok"] ++ exit (outputs.map (·.name)) ++
     ["err"] ++ exit failure.toList
   let frame ← liftM <| Source.Signature.parse words
+  let ordinary := (inputs.filter (·.mode.isEmpty)).map (·.name)
+  let requiredReadOnly := frame.formals.zipIdx.filterMap fun (f,i) =>
+    if ordinary.contains f.name then some i else none
+  let frame := {frame with requiredReadOnly}
   let header : Source.Line := ⟨site.line,prefixWords ++ words,file,site.column⟩
   let tail ← if ← Surface.accept "=" then do
     let c ← get

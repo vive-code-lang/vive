@@ -59,7 +59,12 @@ private def groups (frames : List FrameSyntax.Frame) (origin : String) (p : Sour
       if token.startsWith "%" then return (ws.filter (·.contains ':')).map rename
       return ws.map rename
     return {e with fields := tokens}
-  return ({p with frame := ⟨entry,← exit p.frame.ok,← exit p.frame.err⟩}, names)
+  let expanded := entry.filterMap fun | .slot f => some f | _ => none
+  let requiredReadOnly := p.frame.requiredReadOnly.map fun i =>
+    match p.frame.formals[i]? with
+    | none => expanded.length
+    | some old => (expanded.findIdx? (·.name == old.name)).getD expanded.length
+  return ({p with frame := {entry,ok := ← exit p.frame.ok,err := ← exit p.frame.err,requiredReadOnly}}, names)
 
 private def bindingLines (frames : List FrameSyntax.Frame) (names : List (String × String))
     (line : Source.Line) : Except String Source.Line := do

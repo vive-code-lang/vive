@@ -484,6 +484,9 @@ structure Proc where
   byteMap : Option MapSpec := none
   /-- Live words whose source bindings hold private copies. -/
   valueInputs : List String := []
+  /-- Logical ordinary-input positions to validate after concrete scalar resolution.
+      These requests never certify readonly effects or alter the calling convention. -/
+  requiredReadOnly : List Nat := []
   /-- Fresh scalar formals built in private locals and committed on success. -/
   stagedResults : List String := []
   nativeLeaf : Option NativeLeaf := none
@@ -509,6 +512,19 @@ def Proc.needsHost (p : Proc) : Bool := p.nativeLeaf matches some (.external _) 
 def Proc.threadSafeForeign (p : Proc) : Bool := p.foreignMode matches .threadSafe | .transport
 
 def Proc.slots (p : Proc) := p.args ++ p.locals
+
+/-- Rebase logical obligations when generated wrappers replace argument prefixes.
+    Only an erased exclusive-view root may disappear: its fixed non-scalar
+    constructor cannot become a scalar under substitution. Other missing binders
+    and invalid old positions stay invalid instead of silently losing a request. -/
+def Proc.requiredReadOnlyFor (p : Proc) (args : List Slot) : List Nat :=
+  p.requiredReadOnly.filterMap fun i => match p.args[i]? with
+    | none => some args.length
+    | some old => match args.findIdx? (·.name == old.name) with
+      | some j => some j
+      | none => match old.ty with
+        | .named "mutslice" [_] => none
+        | _ => some args.length
 
 def floatFamilyDomain : List IEEE.Precision := [.binary32, .binary64]
 

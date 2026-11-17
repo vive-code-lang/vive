@@ -163,14 +163,20 @@ private def checkBindings (p : Program) (rechecking : Bool)
     (excludedFaults : Std.HashSet String := {}) : Result α := do
   let unit ← prepareBindings p rechecking imports memo excludedFaults
   let checked := unit.checked
-  let specialized := checked.methods.preparesInstances
-  unless specialized do ScalarInputs.checkCalls checked unit.sources
+  -- Only a bare abstract requested input can become scalar at instantiation.
+  let logicalInstances := checked.procs.any fun q => q.decl.requiredReadOnly.any fun i =>
+    (q.decl.args[i]?).any fun s => s.ty matches .var _
+  let specialized := checked.methods.preparesInstances || logicalInstances
+  unless specialized do
+    ScalarInputs.checkCalls checked unit.sources
+    ScalarInputs.checkRequiredReadOnly checked
   finiteNativeInstantiations checked
   let instances ← checked.methodInstances
   let (safety, instances) ← if specialized then do
     Requirements.checkInstances checked instances
     let (safety, visits, sources) ← AdmissionInstances.prepare checked instances unit.sources
     ScalarInputs.checkCalls safety sources
+    ScalarInputs.checkRequiredReadOnly safety
     pure (safety, visits)
   else pure (checked, instances)
   let requirements ← Requirements.infer safety instances imports.requirements

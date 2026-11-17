@@ -63,8 +63,13 @@ private def editWorker (n : Names) (sourceName name : String) (d : Proc) : Resul
   let pos := n.root ++ "_position"
   let invoke := {loc d (["call", sourceName, item.name] ++ extra.map (·.name) ++ ["->","keep_yes","keep_no"]) with
     resolvedCall := some (d.params.map Ty.var)}
+  -- The original callback has no children and remains independently checked.
+  -- Its exact first actual is the moved resident on both call continuations;
+  -- discharge only that request here, never requests on ordinary extra inputs.
+  let wrapperInputs := {d with requiredReadOnly := d.requiredReadOnly.filter (· != 0)}
+  let requiredReadOnly := wrapperInputs.requiredReadOnlyFor args
   return ({d with
-    name, args, locals := [{name := pos, ty := .word}, {name := cur, ty := .compact item.ty},
+    name, args, requiredReadOnly, locals := [{name := pos, ty := .word}, {name := cur, ty := .compact item.ty},
       {item with live := false}], yes := args.map (·.name), no := args.map (·.name),
     isPrivate := true, tabulate := none, byteMap := none, valueInputs := [], stagedResults := [], childWindows := [⟨1,2⟩],
     labels := [("keep_yes",5),("close_yes",6),("keep_no",8),("close_no",9),("restore",11),(n.refusal,12)],
@@ -141,11 +146,13 @@ private def rangeWrappers (d template : Proc) (n : Names) (name : String) (root 
     invoke name [n.root,n.cut,leftWidth,n.right,rightWidth],loc d ["return","ok"],loc d ["return","err"]]
   let inside := {template with
     name := name++"_ranges_child", args := parent++ordinary
+    requiredReadOnly := template.requiredReadOnlyFor (parent++ordinary)
     locals := [n.cut,leftWidth,n.right,rightWidth].map fun key => {name := key, ty := .word}
     yes := outputs parent d.yes, no := outputs parent d.no, childWindows := [⟨1,2⟩]
     labels := [(other,bounds.size),(pass,bounds.size+separation.size),(n.refusal,body.size-1)], body}
   let direct := {template with
     name := name++"_ranges", args := outer++ordinary
+    requiredReadOnly := template.requiredReadOnlyFor (outer++ordinary)
     locals := [{name := n.size, ty := .word}]
     yes := outputs outer d.yes, no := outputs outer d.no, labels := [(n.refusal,3)]
     body := #[loc d ["buffer.len",n.size,n.root],invoke inside.name [n.root,"0",n.size,a,b,c,e],
@@ -180,6 +187,7 @@ private def lowerProc (scope : ProcedureScope) (ids edits : List (String × Stri
   let some name := ids.lookup linked.name | throw "missing scoped callee"
   let worker := {d with
     name := name, isPrivate := true, args := head++ordinary
+    requiredReadOnly := d.requiredReadOnlyFor (head++ordinary)
     yes := outputs head d.yes, no := outputs head d.no, body := ← rewrite spans}
   let worker ← if d.isMethod || bound.contains linked.name then
     ValueInputs.addGenerated worker (spans.flatMap fun c => [c.first, c.count])
@@ -196,6 +204,7 @@ private def lowerProc (scope : ProcedureScope) (ids edits : List (String × Stri
     resolvedCall := some (d.params.map Ty.var)}
   let wrapper := {d with
     name := name++"_split", isPrivate := true, isMethod := false, args := splitHead++ordinary
+    requiredReadOnly := d.requiredReadOnlyFor (splitHead++ordinary)
     locals := [{name := n.size, ty := .word},{name := n.right, ty := .word}]
     yes := outputs splitHead d.yes, no := outputs splitHead d.no
     labels := [(n.refusal,5)], valueInputs := [], stagedResults := [], tabulate := none, byteMap := none
@@ -210,6 +219,7 @@ private def lowerProc (scope : ProcedureScope) (ids edits : List (String × Stri
   let invoke := {call with words := ["call",name,n.root,n.first,n.cut,boundary,n.right] ++ tail}
   let reborrow := {wrapper with
     name := name++"_split_child", args := rangeHead++ordinary
+    requiredReadOnly := wrapper.requiredReadOnlyFor (rangeHead++ordinary)
     childWindows := [⟨1,2⟩]
     locals := [{name := boundary, ty := .word},{name := n.right, ty := .word}]
     yes := outputs rangeHead d.yes, no := outputs rangeHead d.no

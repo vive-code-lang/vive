@@ -104,7 +104,7 @@ def memberABI (env : TypeEnv) (m : Interface) (f : Member) : Result ABI := do
         payload := payload ++ (physical env field.type p.text false false).map (·.name)
       if edge == "ok" then yes := live ++ edgeSlots else no := live ++ edgeSlots
       projections := projections.push (⟨edge == "ok",a.ordinal,payload⟩ : ExitProjection)
-  let frame := Source.Signature.mk (formals.toList.map .slot) (exitName yes) (exitName no)
+  let frame : Source.Signature := {entry := formals.toList.map .slot,ok := exitName yes,err := exitName no}
   return ⟨{name := symbol,frame,inputs := inputGroups,outputs,isPrivate := false,
             checkedInputs := true,exits := if f.exits.isEmpty then none else some projections},
           ⟨symbol,site,contracts.toList,!f.exits.isEmpty,f.effects.any (·.text == "spawn")⟩⟩
