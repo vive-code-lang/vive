@@ -65,8 +65,7 @@ private fn write_row(edit rows:TypedCollection, edit handle, edit text, edit scr
     goto stored
   invoke typed_collection_update(rows, handle, doc, scratch) else rejected
   stored:
-  drop(doc)
-  drop(input)
+  drop doc, input
   return
   rejected:
   drop(doc)
@@ -143,8 +142,7 @@ fn scan_probe(edit left right token:bytes, edit scratch, stage operation start l
   invoke make_field(operand_kind, bits, token, operand) else release_declared
   schema = &declared
   invoke typed_scan_open(.., filter, schema, operand, cursor) else bad_plan
-  drop(schema)
-  drop(declared)
+  drop schema, declared
   table = &rows
   remaining = ordinal
   guard aspect != 8 else no_read
@@ -152,8 +150,7 @@ fn scan_probe(edit left right token:bytes, edit scratch, stage operation start l
   invoke typed_scan_next(table, ..) else bad_resident
   if found != 0
     if remaining != 0
-      drop(found)
-      drop(handle)
+      drop found, handle
       remaining -%= 1
       goto next
     if aspect != 0

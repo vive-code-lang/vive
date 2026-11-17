@@ -29,15 +29,15 @@ private fn read_document(edit schema, edit body) -> doc:TypedDocument ! reason:w
   invoke document_new(cap, doc) else unavailable
   while i < size
     bytes.load(slot, body, i) else malformed
-    i = i +% 1
+    i +%= 1
     bytes.load(width, body, i) else malformed
-    i = i +% 1
+    i +%= 1
     guard width <= (size -% i) else malformed
     invoke put_entry(.., body[i,width], code) else malformed
     guard code == 0 else refused
     invoke schema_accepts(.., body[i,width]) else wrong_kind
     drop(code)
-    i = i +% width
+    i +%= width
   return
   wrong_kind:
   code = 14
@@ -65,8 +65,7 @@ private fn write_document: write_document_signature
   present:
   if op == 7
     invoke document_inherit(previous, scratch, doc) else inherit_failed
-  drop(previous)
-  drop(view)
+  drop previous, view
   guard op == 1 -> occupied, publish
   absent:
   drop(view)
@@ -93,8 +92,7 @@ private fn write_document: write_document_signature
   drop(doc)
   return
   inherit_failed:
-  drop(previous)
-  drop(view)
+  drop previous, view
   code = 3
 
 # A batch member uses the same write checks and reason codes as a single write.
@@ -181,13 +179,11 @@ fn collection_field_value(edit collection:ref<TypedCollection>, edit row, slot i
   invoke typed_collection_get_visible(collection, row, ..) else missing_row
   invoke document_get(doc, slot, field) else missing_field
   invoke emit_value(..) else failed
-  drop(field)
-  drop(doc)
+  drop field, doc
   code = 0
   return
   failed:
-  drop(field)
-  drop(doc)
+  drop field, doc
   fail
   missing_field:
   drop(doc)

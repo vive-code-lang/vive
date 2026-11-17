@@ -145,8 +145,7 @@ private fn known_edges(past, count, row, slot, edit work)
         f +%= 1
         goto field
       drop(same)
-    drop(pos)
-    drop(width)
+    drop pos, width
     i +%= 1
   done:
 

@@ -57,8 +57,7 @@ fn typed_scan_next_visible(edit collection, edit cursor, inclusive) -> found han
     drop(resident)
     skip:
     next = handle +% 1
-    drop(doc)
-    drop(handle)
+    drop doc, handle
     goto seek
     missing:
     guard mode == 2 -> accept, skip
@@ -78,11 +77,9 @@ fn typed_scan_next_visible(edit collection, edit cursor, inclusive) -> found han
     drop(needle)
     return
     wrong_kind:
-    drop(resident)
-    drop(doc)
+    drop resident, doc
     next = handle
-    drop(handle)
-    drop(needle)
+    drop handle, needle
     fail
 
 fn typed_scan_next(edit collection, edit cursor) -> found handle

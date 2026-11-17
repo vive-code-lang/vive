@@ -180,8 +180,7 @@ private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation s
       invoke span_space(json, member, child) ?
       marker = json[child]
       guard marker == 125 else unsupported
-      drop(child)
-      drop(member)
+      drop child, member
       goto recorded
     flag = 2
     guard value_kind != 1 else recorded

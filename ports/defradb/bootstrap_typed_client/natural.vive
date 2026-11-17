@@ -69,13 +69,11 @@ private fn natural_find(edit rows:ref<TypedCollection>, id:bytes, edit temp) -> 
     identity_slot = 2
     invoke document_get(doc, identity_slot, field) else invalid_doc
     invoke emit_value(field, temp, size) else invalid_field
-    drop(field)
-    drop(doc)
+    drop field, doc
     guard size == 43
     invoke byte_equal(id, temp[3,40], equal) ?
     if equal != 1
-      drop(size)
-      drop(equal)
+      drop size, equal
       goto advance
       empty:
       guard free == 2 else advance
@@ -181,8 +179,7 @@ private fn natural_mutate(mode, edit rows, edit histories, edit layout, op, edit
   prepare:
   slots.borrow(source, histories, handle) else impossible
   invoke natural_generation(source, 0, old, length) else release_source
-  drop(length)
-  drop(source)
+  drop length, source
   if op == 25
     invoke natural_composite_only(layout[1,59], old, 2, work, image, next) else unavailable
     goto publish

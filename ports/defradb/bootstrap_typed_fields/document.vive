@@ -60,8 +60,7 @@ fn document_inherit(source:ref<TypedDocument>, edit scratch:mutbytes, take draft
   put_failed:
   drop(cloned)
   discard:
-  drop(owned)
-  drop(fields)
+  drop owned, fields
   fail
 
 # An empty draft inherits every occupied field and retains the source capacity.

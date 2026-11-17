@@ -67,8 +67,7 @@ private fn history_delta(input, at)
   variant, payload = history_key(input, pos)?
   guard 4 <= variant
   guard variant <= 6
-  drop(major)
-  drop(count)
+  drop major, count
   major, count, cursor = read_head(input, payload)?
   guard major == 5
   seen = 0
@@ -171,8 +170,7 @@ private fn history_array(input, at named, output:mutbytes, writing cursor) -> ne
       output.u64le[written] = frame
     written +%= 8
     pos = after
-    drop(after)
-    drop(frame)
+    drop after, frame
     count -%= 1
   done:
   next = written

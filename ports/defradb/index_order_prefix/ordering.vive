@@ -46,16 +46,12 @@ fn ordering_host(val order:Order, val index:Index) -> result ! result
   bad_direction:
   return
   next:
-  clear(condition)
-  clear(field)
-  clear(path)
-  clear(name)
-  clear(indexed)
-  i = i +% 1
+  clear condition, field, path, name, indexed
+  i +%= 1
   guard i < n -> loop, done
   done:
   bool-word(result, polarity)
-  result = result +% 1
+  result +%= 1
   return
   invalid_order:
   fail

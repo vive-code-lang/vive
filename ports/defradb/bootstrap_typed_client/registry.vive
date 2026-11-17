@@ -107,8 +107,7 @@ private fn copy_registry(edit source:ref<TypedRegistry>, edit scratch) -> staged
   pack(staged, target)
   return
   discard:
-  drop(entry)
-  drop(target)
+  drop entry, target
   failed:
   drop(entries)
   fail

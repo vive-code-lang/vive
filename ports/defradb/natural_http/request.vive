@@ -312,8 +312,7 @@ private fn http_body_length(header:bytes, start method) -> length
       guard next == count
       body = n
       has_length = 1
-      drop(next)
-      drop(n)
+      drop next, n
       goto known
     guard name == 17 else advance
     invoke http_word(header[at,name], 70, 17, 1, same) ?
@@ -423,8 +422,7 @@ private fn catalog_word(encoded:bytes, start width) -> same
     guard value == expected else different
     i = next
     j +%= 1
-    drop(next)
-    drop(value)
+    drop next, value
   return j == width
   different:
   same = 0
@@ -443,8 +441,7 @@ private fn catalog_bool(text) -> value
     bits |= octet
     used +%= 1
     pos = next
-    drop(next)
-    drop(octet)
+    drop next, octet
   if used == 1
     guard bits != 49 else yes
     guard bits != 48 else no
@@ -530,8 +527,7 @@ private fn catalog_options(line, start tail) -> code selector count inactive ver
     drop(same)
     skip_pair:
     at = end +% 1
-    drop(pair)
-    drop(key)
+    drop pair, key
   return 6, found, length, include, version, version_size, collection, collection_size
 
 private fn http_query_valid(text)
@@ -541,8 +537,7 @@ private fn http_query_valid(text)
   while pos < size
     next, value = http_query_octet(text, pos)?
     pos = next
-    drop(next)
-    drop(value)
+    drop next, value
 
 fn natural_http_query_name(text, out:mutbytes) -> written
   let next value
@@ -554,8 +549,7 @@ fn natural_http_query_name(text, out:mutbytes) -> written
     out[i] = value
     i +%= 1
     pos = next
-    drop(next)
-    drop(value)
+    drop next, value
   written = i
 
 # Point document paths use the stock route and the collection in that path.

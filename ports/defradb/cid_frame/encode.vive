@@ -4,8 +4,8 @@ private fn count_varint(value, edit size)
   rest = value >> 7
   count = size +% 1
   while rest != 0
-    count = count +% 1
-    rest = rest >> 7
+    count +%= 1
+    rest >>= 7
   size = count
   return
 

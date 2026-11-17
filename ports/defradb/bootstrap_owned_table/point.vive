@@ -87,8 +87,7 @@ fn point(edit target, which field phase, edit first, kept, edit next tail, reuse
   guard actual == kept else drop_both
   result = saved +% 0
   finish:
-  drop(input)
-  drop(table)
+  drop input, table
   return
   drop_both:
   drop(input)

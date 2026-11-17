@@ -21,8 +21,7 @@ private fn seeded(initial, edit tied, peer) -> registry:Registry
   invoke collection_insert(registry, right, row0, input) else drop_input
   owner.from(short, right) else drop_input
   invoke collection_insert(registry, right, row1, short) else drop_short
-  drop(short)
-  drop(input)
+  drop short, input
   return
   drop_short:
   drop(short)
@@ -93,15 +92,13 @@ fn scan_probe(phase selector start field filtered filter_field expected ordinal 
   remaining = ordinal +% 0
   while try invoke collection_next(view, selector, cursor, ..)
     guard remaining == 0 else advance
-    drop(view)
-    drop(registry)
+    drop view, registry
     return
     advance:
     cursor = handle +% 1
     drop handle, present, value
     remaining -%= 1
-  drop(view)
-  drop(registry)
+  drop view, registry
   failed:
   fail
 
@@ -140,8 +137,7 @@ fn main() -> result
   guard handle == 1 else drop_view
   guard after == tied else drop_view
   result = first +% 0
-  drop(view)
-  drop(registry)
+  drop view, registry
   return
   drop_view:
   drop(view)

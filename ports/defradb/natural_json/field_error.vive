@@ -104,8 +104,7 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   got = suffix
   key_at = pos
   detail_len = end -% pos
-  drop(numeric)
-  drop(suffix)
+  drop numeric, suffix
   goto delimiter
   typed:
   invoke json_type_matches(tag, kind) -> delimiter, remember

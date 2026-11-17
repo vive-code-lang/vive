@@ -42,8 +42,7 @@ fn catalog_version_missing(id:bytes, edit out:mutbytes) -> written
   scalar, width = quote_rune(id, at)?
   if width != 0
     at +%= width
-    drop(scalar)
-    drop(width)
+    drop scalar, width
     goto scan
   run = at -% start
   invoke json_string_content(id[start,run], out, pos, next) ?

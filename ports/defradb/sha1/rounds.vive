@@ -7,7 +7,7 @@ private fn sha1_rotate(edit value count)
   shift = 32 -% count
   right = value >>% shift
   value = left | right
-  value = value & 0xffffffff
+  value &= 0xffffffff
 
 
 private fn sha1_schedule_at(ring:bytes, round, edit value)
@@ -35,8 +35,8 @@ private fn sha1_schedule(edit ring:mutbytes, edit round value)
 private fn sha1_accumulate(context:mutbytes, offset, edit value)
   let old
   old = context.u32be[offset]
-  value = value +% old
-  value = value & 0xffffffff
+  value +%= old
+  value &= 0xffffffff
   context.u32be[offset] = value
 
 private fn sha1_round(edit ring:mutbytes, edit round, a, edit b, c d, edit e)
@@ -82,15 +82,15 @@ fn sha1_compress_portable(edit context:mutbytes)
   round = 0
   while round < 80
     invoke sha1_round(context[28,64], ..) ?
-    round = round +% 1
+    round +%= 1
     invoke sha1_round(context[28,64], round, e, a, b, c, d) ?
-    round = round +% 1
+    round +%= 1
     invoke sha1_round(context[28,64], round, d, e, a, b, c) ?
-    round = round +% 1
+    round +%= 1
     invoke sha1_round(context[28,64], round, c, d, e, a, b) ?
-    round = round +% 1
+    round +%= 1
     invoke sha1_round(context[28,64], round, b, c, d, e, a) ?
-    round = round +% 1
+    round +%= 1
   invoke sha1_accumulate(context, 0, a) ?
   invoke sha1_accumulate(context, 4, b) ?
   invoke sha1_accumulate(context, 8, c) ?

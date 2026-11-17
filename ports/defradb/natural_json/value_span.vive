@@ -10,13 +10,13 @@ fn span_space(src:bytes, at) -> next
     ch = Word(src[pos])
     if ch != 32 && ch != 9 && ch != 10 && ch != 13
       break
-    pos = pos +% 1
+    pos +%= 1
   return pos
 
 private fn span_digits(src:bytes, at) -> next
   pos = at
   while pos < Word(src.len) && Word(src[pos]) -% 48 < 10
-    pos = pos +% 1
+    pos +%= 1
   if at < pos
     return pos
   fail
@@ -167,8 +167,7 @@ fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind ne
   room = cap -% depth
   invoke json_string(src, pos, scratch[depth,room], end, width) ?
   pos = end
-  drop(end)
-  drop(width)
+  drop end, width
   invoke span_space(src, pos, end) ?
   pos = end
   drop(end)

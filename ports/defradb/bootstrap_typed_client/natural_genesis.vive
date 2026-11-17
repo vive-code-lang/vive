@@ -10,7 +10,7 @@ fn natural_entry(edit layout body:bytes, limit, edit at) -> slot kind bits name_
   bytes.load(s, body, at) else malformed
   value = at +% 1
   bytes.load(width, body, value) else malformed
-  value = value +% 1
+  value +%= 1
   end = value +% width
   guard end <= limit else malformed
   guard 0 < width else malformed

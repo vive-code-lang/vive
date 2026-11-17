@@ -29,12 +29,10 @@ fn observe(edit a b, c d handle field) -> result
   invoke populated(..) else refused
   view = &table
   invoke table_get(view, .., result) else absent
-  drop(view)
-  drop(table)
+  drop view, table
   return
   absent:
-  drop(view)
-  drop(table)
+  drop view, table
   refused:
   fail
 
@@ -67,12 +65,10 @@ fn observe_all(edit a b, c d) -> result
   invoke agrees(view, one, y, d, bit) else absent
   bit <<%= 3
   result = acc +% bit
-  drop(view)
-  drop(table)
+  drop view, table
   return
   absent:
-  drop(view)
-  drop(table)
+  drop view, table
   refused:
   fail
 

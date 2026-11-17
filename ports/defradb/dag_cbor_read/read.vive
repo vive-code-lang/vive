@@ -78,14 +78,12 @@ fn item_end(input, at) -> endpos
       guard arg == 42
       frame, length = link_frame(input, begin)?
       pos = frame +% length
-      drop(frame)
-      drop(length)
+      drop frame, length
       goto advanced
     guard 20 <= arg
     guard arg <= 22
     advanced:
-    drop(major)
-    drop(arg)
+    drop major, arg
   until pending == 0
   endpos = pos
 

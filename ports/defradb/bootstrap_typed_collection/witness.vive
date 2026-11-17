@@ -46,8 +46,7 @@ private fn write_row(edit rows:TypedCollection, edit handle, edit text:bytes, bi
   drop(input)
   return
   failed:
-  drop(accepted)
-  drop(input)
+  drop accepted, input
   fail
 
 private fn poison(bytes:mutbytes)
@@ -141,6 +140,5 @@ fn inspect(edit src scratch:mutbytes, stage, edit row, slot mode index) -> resul
   drop_doc:
   drop(doc)
   drop_table:
-  drop(table)
-  drop(rows)
+  drop table, rows
   fail

@@ -13,17 +13,17 @@ fn declare_schema(current, edit body:bytes, count) -> schema ! reason:word
   while at < n
     bytes.load(slot, body, at) else discard
     guard slot < 4 else discard
-    at = at +% 1
+    at +%= 1
     bytes.load(kind, body, at) else discard
     guard 0 < kind else discard
     guard kind <= 3 else discard
     shl(shift, slot, 1)
     shr(previous, schema, shift)
-    previous = previous & 3
+    previous &= 3
     guard previous == 0 else discard
     shl(kind, kind, shift)
-    schema = schema | kind
-    at = at +% 1
+    schema |= kind
+    at +%= 1
   return
   discard:
   drop(schema)
