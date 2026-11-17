@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: BSD-2-Clause. See COPYING.rnnoise.
+places: word
+resource AudioFrame raw:word
+places frame:AudioFrame
+
+extern c downstream ctx -> code = vrn_downstream
+extern c stop ctx code = vrn_stop
+extern c consume ctx count -> code raw = vrn_consume
+extern c allocate ctx count -> raw = vrn_frame_new
+extern c copy_props input output = vrn_copy_props
+extern c execute ctx input output jobs = vrn_execute
+extern c free_frame raw = vrn_frame_free
+extern c publish ctx raw -> code = vrn_frame_send
+extern c input_status ctx -> error pts = vrn_input_status
+extern c set_status ctx error pts = vrn_set_status
+extern c requested ctx -> yes = vrn_wanted
+extern c request ctx = vrn_request
+extern c run_channel ctx channel = vrn_run_channel
+
+private fn release take frame
+  unpack frame raw
+  free_frame raw either
+
+private fn send ctx take frame -> code
+  unpack frame raw
+  publish .. ?
+
+fn rn_slice ctx job jobs channels
+  start = channels *% job / jobs
+  end = channels *% (job +% 1) / jobs
+  for channel in start..end
+    run_channel .. ?
+
+fn rn_activate ctx channels threads oom idle -> status
+  let initial result:AudioFrame, raw
+  out = downstream(ctx)?
+  if out
+    stop ctx out ?
+    return 0
+  consume ctx 480 code raw ?
+  if (code >> 63) != 0 return code
+  if !code
+    input_status ctx err pts else wait
+    set_status ctx err pts ?
+    return 0
+    wait:
+    yes = requested(ctx)?
+    if yes
+      request .. ?
+      return 0
+    return idle
+  input = raw
+  pack initial raw
+  allocate ctx 480 raw else no_memory
+  output = raw
+  pack result raw
+  copy_props .. else broken
+  jobs = channels
+  if threads < jobs
+    jobs = threads
+  execute .. else broken
+  release initial either
+  send ctx result status ?
+  return
+  broken:
+  release result either
+  release initial either
+  fail
+  no_memory:
+  release initial either
+  return oom

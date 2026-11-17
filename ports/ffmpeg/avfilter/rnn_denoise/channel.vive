@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: BSD-2-Clause. See COPYING.rnnoise.
+# One RNNoise frame advances its feature history even when timeline bypass
+# suppresses inference. Synthesis always updates the overlap and mix history.
+places: word
+extern c highpass ctx = vrn_highpass
+extern c join_audio ctx = vrn_join_audio
+extern c use_pitch_period ctx = vrn_period
+extern c window_spectrum ctx which = vrn_window_spectrum
+extern c band_power ctx which = vrn_band_power
+extern c normalize_correlations ctx = vrn_normalize_corr
+extern c dct ctx which = vrn_dct
+extern c log_bands ctx -> quiet = vrn_log_bands
+extern c update_cepstra ctx = vrn_cepstra
+extern c network ctx = vrn_network
+extern c pitch_coefficients ctx = vrn_pitch_coeff
+extern c interpolate ctx which = vrn_interp
+extern c add_pitch ctx = vrn_add_pitch
+extern c normalize_pitch ctx = vrn_pitch_norm
+extern c scale_spectrum ctx = vrn_scale_spectrum
+extern c smooth_gains ctx = vrn_smooth_gains
+extern c synthesize ctx = vrn_synthesize
+extern c mix_output ctx = vrn_mix_output
+
+fn rn_channel ctx disabled
+  highpass .. ?
+  join_audio .. ?
+  window_spectrum ctx 0 ?
+  band_power ctx 0 ?
+  use_pitch_period .. ?
+  window_spectrum ctx 1 ?
+  band_power ctx 1 ?
+  band_power ctx 2 ?
+  normalize_correlations .. ?
+  dct ctx 0 ?
+  quiet = log_bands(ctx)?
+  if !quiet
+    dct ctx 1 ?
+    update_cepstra .. ?
+    if !disabled
+      network .. ?
+      pitch_coefficients .. ?
+      interpolate ctx 0 ?
+      add_pitch .. ?
+      band_power ctx 3 ?
+      normalize_pitch .. ?
+      interpolate ctx 0 ?
+      scale_spectrum .. ?
+      smooth_gains .. ?
+      interpolate ctx 1 ?
+      scale_spectrum .. ?
+  synthesize .. ?
+  mix_output .. ?
