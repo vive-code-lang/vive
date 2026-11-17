@@ -17,6 +17,7 @@ def library(out, native, cc, runtime, flags=()):
     out.mkdir(parents=True, exist_ok=True)
     for name in ("vive_hevc_sei.h", "hevc_sei_adapter.h"):
         copyfile(HERE / name, out / name)
+    copyfile(HERE.parent / "bit_context.h", out / "h26x_bit_context.h")
     messages = HERE / "messages.vive"
     return archive_exports(out, native, runtime, cc, "vive_hevc_sei.h", "libvive_hevc_sei.a",
                            [(HERE / "framing.vive", ("hevc_sei_header",), ()),
