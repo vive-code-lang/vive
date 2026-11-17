@@ -59,7 +59,7 @@ fn stereo_delay_size milliseconds rate -> frames
   ambient_f32_mul ms hz samples ?
   fp.from_bits thousand 0x447a0000 ?
   length = samples / thousand
-  count = ambient_f32_round_i32(edit length)?
+  count = ambient_f32_round_i32(length)?
   guard count != 0
   frames = count
 
