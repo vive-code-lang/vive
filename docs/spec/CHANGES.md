@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 235 / contract 247 — conditional word operands
+
+S-FRAME-001 supports nested conditional words inside expressions. It evaluates the condition and selected arm in source order. Arithmetic and call effects follow the same Core rules as stand-alone expressions. A refused computed operand cannot publish its enclosing assignment.
+
 ## Draft 234 / contract 246 — destinations introduced by direct calls
 
 S-FRAME-001 can introduce a typed local in a vacant formal position of an expanded, visible procedure frame. Existing destinations keep their types. Explicit type arguments specialize a generic result, and scoped result roots follow the supplied input places. The call’s Core exit masks govern later uses on both edges.
@@ -4307,3 +4311,5 @@ Interface review at `c5be0c4123df95e308ca7e7f309c6c761a15dcf1`: Reviewed scoped 
 Interface review at `f70004d26b46b518fc546b8559965d0ccdc604a4`: Reviewed one-time word evaluation, empty and out-of-range membership, byte decoding, sparse comparisons and guard lowering.
 
 Interface review at `97a656a4d4630e1d333d5bc37918474973eabd54`: Reviewed explicit and forwarded result slots, generic substitution and borrow roots, including separate storage for anonymous discards on success and recovery on refusal.
+
+Interface review at `b6eb759c13da02fd58d5e669541f0629d139f51c`: Reviewed conditional word operands, selected-arm calls, compound assignments, branch joins and partial output publication.
