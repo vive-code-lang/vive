@@ -1,0 +1,248 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+import ../cbs/state.vive
+
+places: word
+arithmetic wrapping
+
+extern c ref_clock job -> enabled bits order = AV1_TILE_CLOCK
+extern c ref_order job slot -> value = AV1_TILE_REF_ORDER
+extern c size_limits job -> wb hb wm hm = AV1_TILE_SIZE_LIMITS
+extern c read_shape job -> width height large superres = AV1_TILE_SHAPE
+extern c set_picture job width height = AV1_TILE_PICTURE
+extern c set_superres job full width = AV1_TILE_SUPERRES
+extern c set_render job width height = AV1_TILE_RENDER
+extern c ref_shape job role slot -> width height render_w render_h = AV1_TILE_REF_SHAPE
+extern c set_grid job cols rows = AV1_TILE_SET_GRID
+extern c grid job -> cols rows next = AV1_TILE_GRID
+extern c set_next job next = AV1_TILE_NEXT
+
+fn av1_ref_clock job -> enabled bits order
+  invoke ref_clock job enabled bits order ?
+
+fn av1_ref_order job slot -> hint
+  return ref_order(job, slot)?
+
+private fn td_field job field width -> out
+  return av1_wire(job, field, 0, width, 0, 0, 0, 0)?
+
+private fn td_div n d -> q
+  let leftover
+  divmod q leftover n d ?
+
+# Each shifted order hint fits in one byte. Ranking takes the last slot on
+# equal maxima and the first on equal minima, as required by AV1 section 7.8.
+private fn select_hint hints used pivot future greatest -> selected
+  best, selected = 256, 8
+  if greatest
+    best = 0
+  for i in 0..8
+    hint = (hints >> (i << 3)) & 255
+    if ((used >> i) & 1) == 0
+      side = if hint < pivot then 0 else 1
+      if side == future
+        if greatest
+          if best <= hint
+            best, selected = hint, i
+        else if hint < best
+          best, selected = hint, i
+
+private fn install_ref refs role slot -> next
+  shift = role << 2
+  mask = (15 << shift) ^ 0xffffffffffffffff
+  return (refs & mask) | (slot << shift)
+
+fn cbs_av1_syntax_set_frame_refs job
+  let enabled bits order
+  ref_clock .. ?
+  pivot = 1 << bits
+  hints = 0
+  for i in 0..8
+    hint = ref_order(job, i)?
+    rel = cbs_av1_relative(enabled, bits, hint, order)?
+    hints |= ((pivot + rel) & 255) << (i << 3)
+  last = av1_get(job, 250, 0, 0)?
+  gold = av1_get(job, 251, 0, 0)?
+  used = (1 << last) | (1 << gold)
+  refs = install_ref(0xfffffff, 0, last)?
+  refs = install_ref(refs, 3, gold)?
+  static for (role, greatest) in [(6,1), (4,0), (5,0)]
+    slot = select_hint(hints, used, pivot, 1, greatest)?
+    if slot < 8
+      refs = install_ref(refs, role, slot)?
+      used |= 1 << slot
+  static for role in [1, 2, 4, 5, 6]
+    if ((refs >> (role << 2)) & 15) == 15
+      slot = select_hint(hints, used, pivot, 0, 1)?
+      if slot < 8
+        refs = install_ref(refs, role, slot)?
+        used |= 1 << slot
+  earliest = select_hint(hints, 0, 0, 1, 0)?
+  for i in 0..7
+    slot = (refs >> (i << 2)) & 15
+    if slot == 15
+      slot = earliest
+    av1_infer(job, 252, slot, i, 0)?
+
+fn cbs_av1_syntax_superres job
+  let width height large superres
+  read_shape .. ?
+  on = 0
+  if superres
+    on = td_field(job, 253, 1)?
+  else
+    av1_infer(job, 253, 0, 0, 0)?
+  denom = 8
+  if on
+    code = td_field(job, 254, 3)?
+    denom = code + 9
+  scaled = td_div(width * 8 + (denom >> 1), denom)?
+  set_superres(job, width, scaled)?
+
+fn cbs_av1_syntax_frame_size job
+  let wb hb wm hm
+  size_limits .. ?
+  override = av1_get(job, 255, 0, 0)?
+  if override
+    wm = td_field(job, 256, wb + 1)?
+    hm = td_field(job, 257, hb + 1)?
+  else
+    av1_infer(job, 256, wm, 0, 0)?
+    av1_infer(job, 257, hm, 0, 0)?
+  set_picture(job, wm + 1, hm + 1)?
+  cbs_av1_syntax_superres(..)?
+
+fn cbs_av1_syntax_render_size job
+  different = td_field(job, 258, 1)?
+  wm, hm = 0, 0
+  if different
+    wm = td_field(job, 259, 16)?
+    hm = td_field(job, 260, 16)?
+  else
+    wm = av1_get(job, 256, 0, 0)?
+    hm = av1_get(job, 257, 0, 0)?
+    av1_infer(job, 259, wm, 0, 0)?
+    av1_infer(job, 260, hm, 0, 0)?
+  set_render(job, wm + 1, hm + 1)?
+
+fn cbs_av1_syntax_frame_size_with_refs job
+  for i in 0..7
+    found = av1_wire(job, 261, 1, 1, 0, 1, i, 0)?
+    if found
+      slot = av1_get(job, 252, i, 0)?
+      let width height render_w render_h
+      invoke ref_shape job i slot width height render_w render_h ?
+      av1_infer(job, 256, width - 1, 0, 0)?
+      av1_infer(job, 257, height - 1, 0, 0)?
+      av1_infer(job, 259, render_w - 1, 0, 0)?
+      av1_infer(job, 260, render_h - 1, 0, 0)?
+      set_picture(job, width, height)?
+      set_superres(job, width, width)?
+      set_render(job, render_w, render_h)?
+      cbs_av1_syntax_superres(..)?
+      return
+  cbs_av1_syntax_frame_size(..)?
+  cbs_av1_syntax_render_size(..)?
+
+fn cbs_av1_syntax_interpolation job
+  switchable = td_field(job, 262, 1)?
+  if switchable
+    av1_infer(job, 263, 4, 0, 0)?
+  else
+    filter = td_field(job, 263, 2)?
+
+# Tile positions are recorded in superblocks. Uniform spacing sets a fixed
+# stride and leaves the last tile to cover the tail.
+private fn uniform_axis job extent bits starts -> count step
+  stage(results)
+  step = (extent + (1 << bits) - 1) >> bits
+  count, off = 0, 0
+  while off < extent
+    av1_set(job, starts, off, count, 0)?
+    count += 1
+    off += step
+
+private fn uniform_sizes job extent step count sizes
+  for i in 0..count
+    size = min(step, extent - i * step)
+    av1_infer(job, sizes, size - 1, i, 0)?
+
+private fn explicit_axis job extent maximum starts sizes -> count widest
+  stage(results)
+  off, count, widest = 0, 0, 0
+  while off < extent && count < 64
+    av1_set(job, starts, off, count, 0)?
+    limit = min(extent - off, maximum)
+    size = av1_wire(job, sizes, 5, limit, 0, 0, count, 0)?
+    size += 1
+    widest = max(widest, size)
+    off += size
+    count += 1
+
+fn cbs_av1_syntax_tile_info job
+  let width height large superres
+  read_shape .. ?
+  shift = 6 + large
+  unit = 1 << shift
+  sb_cols = (width + unit - 1) >> shift
+  sb_rows = (height + unit - 1) >> shift
+  width_limit = 4096 >> shift
+  area_limit = 9437184 >> (2 * shift)
+  min_cols = cbs_av1_tile_shift(width_limit, sb_cols)?
+  max_cols = cbs_av1_tile_shift(1, min(sb_cols, 64))?
+  max_rows = cbs_av1_tile_shift(1, min(sb_rows, 64))?
+  area_bits = cbs_av1_tile_shift(area_limit, sb_rows * sb_cols)?
+  min_tiles = max(min_cols, area_bits)
+  uniform = td_field(job, 264, 1)?
+  cols, rows, col_bits, row_bits = 0, 0, 0, 0
+  if uniform
+    col_bits = av1_wire(job, 265, 6, 0, min_cols, max_cols, 0, 0)?
+    cols, col_step = uniform_axis(job, sb_cols, col_bits, 267)?
+    av1_set(job, 269, cols, 0, 0)?
+    min_rows = if col_bits < min_tiles then min_tiles - col_bits else 0
+    row_bits = av1_wire(job, 266, 6, 0, min_rows, max_rows, 0, 0)?
+    rows, row_step = uniform_axis(job, sb_rows, row_bits, 268)?
+    av1_set(job, 270, rows, 0, 0)?
+    uniform_sizes(job, sb_cols, col_step, cols, 271)?
+    uniform_sizes(job, sb_rows, row_step, rows, 272)?
+  else
+    cols, widest = explicit_axis(job, sb_cols, width_limit, 267, 271)?
+    col_bits = cbs_av1_tile_shift(1, cols)?
+    av1_set(job, 265, col_bits, 0, 0)?
+    av1_set(job, 269, cols, 0, 0)?
+    area = sb_cols * sb_rows
+    if min_tiles
+      area = area >> (min_tiles + 1)
+    height_limit = td_div(area, widest)?
+    rows, tallest = explicit_axis(job, sb_rows, max(height_limit, 1), 268, 272)?
+    row_bits = cbs_av1_tile_shift(1, rows)?
+    av1_set(job, 266, row_bits, 0, 0)?
+    av1_set(job, 270, rows, 0, 0)?
+  if col_bits + row_bits != 0
+    context = td_field(job, 273, col_bits + row_bits)?
+    size_bytes = td_field(job, 274, 2)?
+  else
+    av1_infer(job, 273, 0, 0, 0)?
+  set_grid(job, cols, rows)?
+
+fn cbs_av1_syntax_tile_group job -> last
+  let cols rows next
+  grid .. ?
+  n = cols * rows
+  present = 0
+  if n > 1
+    present = td_field(job, 275, 1)?
+  else
+    av1_infer(job, 275, 0, 0, 0)?
+  end = n - 1
+  if n == 1 || !present
+    av1_infer(job, 276, 0, 0, 0)?
+    av1_infer(job, 277, end, 0, 0)?
+  else
+    cb = cbs_av1_tile_shift(1, cols)?
+    rb = cbs_av1_tile_shift(1, rows)?
+    start = av1_wire(job, 276, 1, cb + rb, next, end, 0, 0)?
+    end = av1_wire(job, 277, 1, cb + rb, start, end, 0, 0)?
+  end = av1_get(job, 277, 0, 0)?
+  set_next(job, end + 1)?
+  return if end == n - 1 then 1 else 0
