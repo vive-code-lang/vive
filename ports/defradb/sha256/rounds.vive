@@ -35,8 +35,7 @@ private fn sigma(edit value, first second third shift)
   value ^= x
 
 private fn schedule_at ring:bytes round edit value
-  offset = (round & 15) << 2
-  value = ring.u32be[offset]
+  value = ring.u32be[(round & 15) << 2]
 
 private fn schedule edit ring:mutbytes round edit value
   part = w = 0

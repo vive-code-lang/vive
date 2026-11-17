@@ -133,8 +133,7 @@ private fn next_field old slot mask edit work -> height width
   let prev pos n copied
   prev, pos, n = generation_at(old, slot)?
   if ((mask >> slot) & 1) == 1
-    at = slot * 2 + 1348
-    width = work.u16be[at]
+    width = work.u16be[slot * 2 + 1348]
     height = prev + 1
     return
   at = slot * 320 + 80
