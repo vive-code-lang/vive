@@ -603,10 +603,17 @@
     "continue_after_checkpoint": true,
     "status": "Bounded private numeric templates and package implementations qualified at separate pins; D272/C284 paired specs generated and checked. Continue with edited-runtime and package-native/archive follow-ups.",
     "current_Core": {
-      "source_revision": "d07cf02f6065753a176f1b3c3cc90e6023780eca",
+      "source_revision": "1cd60a03f8f2c80027c01a7afa76aa401e311ec4",
       "build_exit": 0,
-      "build_seconds": 10.147651087,
-      "scope": "Five prebuilt tools after private package lexical binder and physical worker-name fixes. Later canonical D271/target-library intake has one current-host native-assembly gate0; no fresh all-tools/full claim."
+      "build_seconds": 281.1285628300393,
+      "affected_checks": {
+        "ambient_integer_rounding": 0,
+        "grouped_predicates": 0,
+        "Surface_methods": 16,
+        "Surface_exit": 0,
+        "Surface_seconds": 2.552
+      },
+      "scope": "Merged canonical b824 integer rounding; local Linux/GCC finite checks only. Historical standalone full2906 pin remains9d626."
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
