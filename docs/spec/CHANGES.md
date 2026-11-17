@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 237 / contract 249 — nested place expressions
+
+S-FRAME-001 follows nested record fields from a shared root or from storage opened by a scoped edit. Property reads can select a nested buffer or sparse store. Borrowing a nested field preserves its address and owner. The Core checker resolves each field in the declaring module’s visibility scope.
+
 ## Draft 236 / contract 248 — storage properties
 
 S-FRAME-001 resolves length and capacity on the checked receiver. A named alias, loan or exclusive child observes the same storage operation as its physical spelling. User-defined record fields retain their normal projection rules.
@@ -4319,3 +4323,5 @@ Interface review at `97a656a4d4630e1d333d5bc37918474973eabd54`: Reviewed explici
 Interface review at `b6eb759c13da02fd58d5e669541f0629d139f51c`: Reviewed conditional word operands, selected-arm calls, compound assignments, branch joins and partial output publication.
 
 Interface review at `782360a268e7fac72ea97034b4859d71eb8a17e6`: Resolve Surface storage properties using the checked type, including mutable child length and declared fields.
+
+Interface review at `47fd2bc43c6c8dc6528328fc4c1100bb390072d8`: Review nested field and storage-property resolution from original and opened record places.
