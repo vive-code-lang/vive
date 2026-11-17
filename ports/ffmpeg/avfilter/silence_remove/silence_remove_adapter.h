@@ -67,7 +67,7 @@ static int config_output(AVFilterLink *out)
     return 0;
 }
 
-bool vsr_run_stage(uint64_t ctx, uint64_t input, uint64_t output, uint64_t stop,
+bool ff_vive_silence_remove_run_stage(uint64_t ctx, uint64_t input, uint64_t output, uint64_t stop,
                    uint64_t shared, uint64_t samples, uint64_t *produced)
 {
     AVFilterContext *avctx = sr_ctx(ctx);
@@ -89,17 +89,17 @@ bool vsr_run_stage(uint64_t ctx, uint64_t input, uint64_t output, uint64_t stop,
                              avctx->is_disabled, produced);
 }
 
-bool vsr_output_status(uint64_t ctx, uint64_t *code)
+bool ff_vive_silence_remove_output_status(uint64_t ctx, uint64_t *code)
 {
     *code = ff_outlink_get_status(sr_ctx(ctx)->outputs[0]);
     return true;
 }
-bool vsr_end_input(uint64_t ctx, uint64_t code)
+bool ff_vive_silence_remove_end_input(uint64_t ctx, uint64_t code)
 {
     ff_inlink_set_status(sr_ctx(ctx)->inputs[0], (int)(int64_t)code);
     return true;
 }
-bool vsr_consume(uint64_t ctx, uint64_t *raw, uint64_t *why)
+bool ff_vive_silence_remove_consume(uint64_t ctx, uint64_t *raw, uint64_t *why)
 {
     AVFrame *in = NULL;
     int ret = ff_inlink_consume_frame(sr_ctx(ctx)->inputs[0], &in);
@@ -110,7 +110,7 @@ bool vsr_consume(uint64_t ctx, uint64_t *raw, uint64_t *why)
     *raw = (uintptr_t)in;
     return true;
 }
-bool vsr_clock(uint64_t ctx, uint64_t raw, uint64_t *pts, uint64_t *samples, uint64_t *next)
+bool ff_vive_silence_remove_clock(uint64_t ctx, uint64_t raw, uint64_t *pts, uint64_t *samples, uint64_t *next)
 {
     SilenceRemoveContext *s = sr_ctx(ctx)->priv;
     *pts = sr_frame(raw)->pts;
@@ -118,7 +118,7 @@ bool vsr_clock(uint64_t ctx, uint64_t raw, uint64_t *pts, uint64_t *samples, uin
     *next = s->next_pts;
     return true;
 }
-bool vsr_options(uint64_t ctx, uint64_t *start, uint64_t *stop, uint64_t *started,
+bool ff_vive_silence_remove_options(uint64_t ctx, uint64_t *start, uint64_t *stop, uint64_t *started,
                  uint64_t *copy, uint64_t *first, uint64_t *last)
 {
     SilenceRemoveContext *s = sr_ctx(ctx)->priv;
@@ -130,14 +130,14 @@ bool vsr_options(uint64_t ctx, uint64_t *start, uint64_t *stop, uint64_t *starte
     *last = s->stop_silence;
     return true;
 }
-bool vsr_remember(uint64_t ctx, uint64_t next)
+bool ff_vive_silence_remove_remember(uint64_t ctx, uint64_t next)
 {
     ((SilenceRemoveContext *)sr_ctx(ctx)->priv)->next_pts = (int64_t)next;
     return true;
 }
-bool vsr_timestamp(uint64_t raw, uint64_t pts) { sr_frame(raw)->pts = (int64_t)pts; return true; }
-bool vsr_set_samples(uint64_t raw, uint64_t count) { sr_frame(raw)->nb_samples = count; return true; }
-bool vsr_new_output(uint64_t ctx, uint64_t size, uint64_t *raw, uint64_t *why)
+bool ff_vive_silence_remove_timestamp(uint64_t raw, uint64_t pts) { sr_frame(raw)->pts = (int64_t)pts; return true; }
+bool ff_vive_silence_remove_set_samples(uint64_t raw, uint64_t count) { sr_frame(raw)->nb_samples = count; return true; }
+bool ff_vive_silence_remove_new_output(uint64_t ctx, uint64_t size, uint64_t *raw, uint64_t *why)
 {
     *raw = (uintptr_t)ff_get_audio_buffer(sr_ctx(ctx)->outputs[0], size);
     if (!*raw) {
@@ -146,14 +146,14 @@ bool vsr_new_output(uint64_t ctx, uint64_t size, uint64_t *raw, uint64_t *why)
     }
     return true;
 }
-bool vsr_free(uint64_t raw) { AVFrame *f = sr_frame(raw); av_frame_free(&f); return true; }
-bool vsr_send(uint64_t ctx, uint64_t raw, uint64_t *status)
+bool ff_vive_silence_remove_free(uint64_t raw) { AVFrame *f = sr_frame(raw); av_frame_free(&f); return true; }
+bool ff_vive_silence_remove_send(uint64_t ctx, uint64_t raw, uint64_t *status)
 {
     *status = ff_filter_frame(sr_ctx(ctx)->outputs[0], sr_frame(raw));
     return true;
 }
-bool vsr_ready(uint64_t ctx) { ff_filter_set_ready(sr_ctx(ctx), 100); return true; }
-bool vsr_ack(uint64_t ctx, uint64_t *code, uint64_t *pts)
+bool ff_vive_silence_remove_ready(uint64_t ctx) { ff_filter_set_ready(sr_ctx(ctx), 100); return true; }
+bool ff_vive_silence_remove_ack(uint64_t ctx, uint64_t *code, uint64_t *pts)
 {
     int status;
     int64_t stamp;
@@ -163,13 +163,13 @@ bool vsr_ack(uint64_t ctx, uint64_t *code, uint64_t *pts)
     *pts = stamp;
     return true;
 }
-bool vsr_end_output(uint64_t ctx, uint64_t code, uint64_t pts)
+bool ff_vive_silence_remove_end_output(uint64_t ctx, uint64_t code, uint64_t pts)
 {
     ff_outlink_set_status(sr_ctx(ctx)->outputs[0], (int)(int64_t)code, (int64_t)pts);
     return true;
 }
-bool vsr_wanted(uint64_t ctx) { return ff_outlink_frame_wanted(sr_ctx(ctx)->outputs[0]); }
-bool vsr_request(uint64_t ctx) { ff_inlink_request_frame(sr_ctx(ctx)->inputs[0]); return true; }
+bool ff_vive_silence_remove_wanted(uint64_t ctx) { return ff_outlink_frame_wanted(sr_ctx(ctx)->outputs[0]); }
+bool ff_vive_silence_remove_request(uint64_t ctx) { ff_inlink_request_frame(sr_ctx(ctx)->inputs[0]); return true; }
 
 static int activate(AVFilterContext *ctx)
 {

@@ -1,0 +1,82 @@
+--- a/configure
++++ b/configure
+@@ -297,4 +297,5 @@
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
++  --enable-libvive-av1-demux use checked AV1 elementary stream packet readers [no]
+   --enable-libvorbis       enable Vorbis en/decoding via libvorbis,
+                            native implementation exists [no]
+@@ -2100,4 +2101,5 @@
+     libv4l2
+     libvmaf
++    libvive_av1_demux
+     libvorbis
+     libvpx
+@@ -7393,4 +7395,6 @@
+ enabled libvo_amrwbenc    && { check_pkg_config libvo_amrwbenc vo-amrwbenc vo-amrwbenc/enc_if.h E_IF_init ||
+                                require libvo_amrwbenc vo-amrwbenc/enc_if.h E_IF_init -lvo-amrwbenc; }
++enabled libvive_av1_demux && { require libvive_av1_demux value-results/vive_av1_annex_digit.h vive_av1_annex_digit -lvive_av1_demux;
++                               avformat_extralibs="$avformat_extralibs libvive_av1_demux_extralibs"; }
+ enabled libvorbis         && require_pkg_config libvorbis vorbis vorbis/codec.h vorbis_info_init &&
+                              require_pkg_config libvorbisenc vorbisenc vorbis/vorbisenc.h vorbis_encode_init
+--- a/libavformat/av1dec.c
++++ b/libavformat/av1dec.c
+@@ -59,4 +59,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_AV1_DEMUX
++#include "av1_demux_host.h"
++#else
+ static int av1_read_header(AVFormatContext *s)
+ {
+@@ -108,4 +111,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ #define DEC AV_OPT_FLAG_DECODING_PARAM
+@@ -126,5 +131,5 @@
+ #if CONFIG_AV1_DEMUXER
+ 
+-static int leb(AVIOContext *pb, uint32_t *len, int eof) {
++static av_unused int leb(AVIOContext *pb, uint32_t *len, int eof) {
+     int more, i = 0;
+     *len = 0;
+@@ -222,4 +227,14 @@
+ }
+ 
++#if CONFIG_LIBVIVE_AV1_DEMUX
++static int annexb_read_packet(AVFormatContext *s, AVPacket *pkt)
++{
++    AV1DemuxContext *c = s->priv_data;
++    ViveAV1Demux j = {.s = s, .pkt = pkt};
++    uint64_t status;
++    return vive_av1_annex_packet((uintptr_t)&j, c->pos, AVERROR(EAGAIN), AVERROR_EOF, AVERROR_INVALIDDATA, &status)
++        ? (int)status : AVERROR_BUG;
++}
++#else
+ static int annexb_read_packet(AVFormatContext *s, AVPacket *pkt)
+ {
+@@ -289,4 +304,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ const FFInputFormat ff_av1_demuxer = {
+@@ -373,4 +390,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_AV1_DEMUX
++#include "av1_low_overhead_host.h"
++#else
+ static int obu_get_packet(AVFormatContext *s, AVPacket *pkt)
+ {
+@@ -436,4 +456,6 @@
+ }
+ 
++#endif
++
+ const FFInputFormat ff_obu_demuxer = {
+     .p.name         = "obu",

@@ -7,7 +7,7 @@ typedef struct BassFormats {
     AVFilterFormatsConfig **in, **out;
 } BassFormats;
 
-bool vbs_format(uint64_t raw, uint64_t *code)
+bool ff_vive_virtualbass_format(uint64_t raw, uint64_t *code)
 {
     static const enum AVSampleFormat formats[] = { AV_SAMPLE_FMT_DBLP, AV_SAMPLE_FMT_NONE };
     BassFormats *q = (BassFormats *)(uintptr_t)raw;
@@ -15,7 +15,7 @@ bool vbs_format(uint64_t raw, uint64_t *code)
     return true;
 }
 
-bool vbs_layout(uint64_t raw, uint64_t output, uint64_t channels, uint64_t mask, uint64_t *code)
+bool ff_vive_virtualbass_layout(uint64_t raw, uint64_t output, uint64_t channels, uint64_t mask, uint64_t *code)
 {
     BassFormats *q = (BassFormats *)(uintptr_t)raw;
     AVChannelLayout layout = AV_CHANNEL_LAYOUT_MASK((int)channels, mask);
@@ -43,20 +43,20 @@ static int config_input(AVFilterLink *link)
                                          HAVE_BIGENDIAN) ? 0 : AVERROR_BUG;
 }
 
-static AVFrame *vbs_avframe(uint64_t frame)
+static AVFrame *ff_vive_virtualbass_avframe(uint64_t frame)
 {
     return (AVFrame *)(uintptr_t)frame;
 }
 
-static AVFilterContext *vbs_context(uint64_t link)
+static AVFilterContext *ff_vive_virtualbass_context(uint64_t link)
 {
     return ((AVFilterLink *)(uintptr_t)link)->dst;
 }
 
-bool vbs_allocate(uint64_t link, uint64_t input, uint64_t *raw)
+bool ff_vive_virtualbass_allocate(uint64_t link, uint64_t input, uint64_t *raw)
 {
-    AVFrame *in = vbs_avframe(input);
-    AVFrame *out = ff_get_audio_buffer(vbs_context(link)->outputs[0], in->nb_samples);
+    AVFrame *in = ff_vive_virtualbass_avframe(input);
+    AVFrame *out = ff_get_audio_buffer(ff_vive_virtualbass_context(link)->outputs[0], in->nb_samples);
     if (!out)
         return false;
     av_frame_copy_props(out, in);
@@ -64,10 +64,10 @@ bool vbs_allocate(uint64_t link, uint64_t input, uint64_t *raw)
     return true;
 }
 
-bool vbs_process(uint64_t link, uint64_t input, uint64_t output)
+bool ff_vive_virtualbass_process(uint64_t link, uint64_t input, uint64_t output)
 {
-    AudioVirtualBassContext *s = vbs_context(link)->priv;
-    AVFrame *in = vbs_avframe(input), *out = vbs_avframe(output);
+    AudioVirtualBassContext *s = ff_vive_virtualbass_context(link)->priv;
+    AVFrame *in = ff_vive_virtualbass_avframe(input), *out = ff_vive_virtualbass_avframe(output);
     size_t bytes = (size_t)in->nb_samples * sizeof(double);
     return vive_virtualbass_samples(in->extended_data[0], bytes, in->extended_data[1], bytes,
                                     s->coefficients, sizeof(s->coefficients),
@@ -76,16 +76,16 @@ bool vbs_process(uint64_t link, uint64_t input, uint64_t output)
                                     av_double2int(s->strength), HAVE_BIGENDIAN);
 }
 
-bool vbs_free(uint64_t raw)
+bool ff_vive_virtualbass_free(uint64_t raw)
 {
-    AVFrame *frame = vbs_avframe(raw);
+    AVFrame *frame = ff_vive_virtualbass_avframe(raw);
     av_frame_free(&frame);
     return true;
 }
 
-bool vbs_send(uint64_t link, uint64_t raw, uint64_t *status)
+bool ff_vive_virtualbass_send(uint64_t link, uint64_t raw, uint64_t *status)
 {
-    *status = ff_filter_frame(vbs_context(link)->outputs[0], vbs_avframe(raw));
+    *status = ff_filter_frame(ff_vive_virtualbass_context(link)->outputs[0], ff_vive_virtualbass_avframe(raw));
     return true;
 }
 

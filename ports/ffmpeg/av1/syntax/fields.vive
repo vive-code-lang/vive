@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+# A job borrows the typed raw record and a read or write cursor. The same
+# syntax traversal drives field I/O and inferred-value validation.
+extern c wire_value job field coding width low high row col -> value = AV1_SYNTAX_WIRE
+extern c get_value job field row col -> value = AV1_SYNTAX_GET
+extern c set_value job field value row col = AV1_SYNTAX_SET
+extern c infer_value job field value row col = AV1_SYNTAX_INFER
+extern c fixed_value job field width value = AV1_SYNTAX_FIXED
+
+fn av1_wire job field coding width low high row col -> value
+  return wire_value(..)?
+fn av1_get job field row col -> value
+  return get_value(..)?
+fn av1_set job field value row col
+  set_value(..)?
+fn av1_infer job field value row col
+  infer_value(..)?
+fn av1_fixed job field width value
+  fixed_value(..)?

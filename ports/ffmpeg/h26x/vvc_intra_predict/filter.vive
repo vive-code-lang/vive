@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Reference smoothing and position-dependent intra prediction combination, H.266.
+import ../vvc_intra_pixels/pixels.vive
+places: word
+arithmetic wrapping
+
+# Views start one sample before the logical edge. Entry zero is the corner.
+private fn smooth_line source:bytes dst:mutbytes count keep_last depth big corner
+  vvi_store(dst, 0, depth, big, corner)?
+  for index in 1..(1 + count - keep_last)
+    lo = vvi_load(source, index - 1, depth, big)?
+    mid = vvi_load(source, index, depth, big)?
+    hi = vvi_load(source, index + 1, depth, big)?
+    vvi_store(dst, index, depth, big, (lo + 2 * mid + hi + 2) >> 2)?
+  if keep_last
+    v = vvi_load(source, count, depth, big)?
+    vvi_store(dst, count, depth, big, v)?
+
+fn vvc_intra_filter_edges left top:bytes filtered_left filtered_top:mutbytes left_count top_count keep_last depth big
+  l = vvi_load(left, 1, depth, big)?
+  corner = vvi_load(left, 0, depth, big)?
+  t = vvi_load(top, 1, depth, big)?
+  value = (l + 2 * corner + t + 2) >> 2
+  smooth_line(left, filtered_left, left_count, keep_last, depth, big, value)?
+  smooth_line(top, filtered_top, top_count, keep_last, depth, big, value)?
+
+fn vvc_intra_combine dst:mutbytes left top:bytes w h stride origin depth big mode
+  clz wlz w
+  clz hlz h
+  scale = (124 - wlz - hlz) >> 2
+  lc = vvi_load(left, 0, depth, big)?
+  tc = vvi_load(top, 0, depth, big)?
+  for y in 0..h
+    l = vvi_load(left, y + 1, depth, big)?
+    wt = 32 >> min(31, (2 * y) >> scale)
+    if mode == 50
+      wt = 0
+    for x in 0..w
+      i = origin + y * stride + x
+      sample = vvi_load(dst, i, depth, big)?
+      t = vvi_load(top, x + 1, depth, big)?
+      wl = 32 >> min(31, (2 * x) >> scale)
+      if mode == 18
+        wl = 0
+      dl = l - sample
+      dt = t - sample
+      if mode == 18 || mode == 50
+        dl = l - lc
+        dt = t - tc
+      weighted = wl * dl + wt * dt + 32
+      sar change weighted 6 64
+      value = vvi_clip(sample + change, depth)?
+      vvi_store(dst, i, depth, big, value)?

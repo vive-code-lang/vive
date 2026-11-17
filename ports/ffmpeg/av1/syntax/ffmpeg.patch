@@ -1,0 +1,56 @@
+--- a/configure
++++ b/configure
+@@ -225,6 +225,7 @@
+   --enable-libcelt         enable CELT decoding via libcelt [no]
+   --enable-libcdio         enable audio CD grabbing with libcdio [no]
+   --enable-libcodec2       enable codec2 en/decoding using libcodec2 [no]
++  --enable-libvive-av1-syntax use checked AV1 OBU syntax in libavcodec and libavformat [no]
+   --enable-libdav1d        enable AV1 decoding via libdav1d [no]
+   --enable-libdavs2        enable AVS2 decoding via libdavs2 [no]
+   --enable-libdc1394       enable IIDC-1394 grabbing using libdc1394
+@@ -2042,6 +2043,7 @@
+     libcaca
+     libcelt
+     libcodec2
++    libvive_av1_syntax
+     libdav1d
+     libdc1394
+     libflite
+@@ -7247,6 +7249,9 @@
+                              { check_lib libcelt celt/celt.h celt_decoder_create_custom -lcelt0 ||
+                                die "ERROR: libcelt must be installed and version must be >= 0.11.0."; }
+ enabled libcaca           && require_pkg_config libcaca caca caca.h caca_create_canvas
++enabled libvive_av1_syntax && { require libvive_av1_syntax av1_syntax_api.h vive_cbs_av1_syntax_payload_extent -lvive_av1_syntax;
++    avcodec_extralibs="$avcodec_extralibs libvive_av1_syntax_extralibs"
++    avformat_extralibs="$avformat_extralibs libvive_av1_syntax_extralibs"; }
+ enabled libcodec2         && require libcodec2 codec2/codec2.h codec2_create -lcodec2
+ enabled libdav1d          && require_pkg_config libdav1d "dav1d >= 1.0.0" "dav1d/dav1d.h" dav1d_version
+ enabled libdavs2          && require_pkg_config libdavs2 "davs2 >= 1.6.0" davs2.h davs2_decoder_open
+--- a/libavcodec/cbs_av1_syntax_template.c
++++ b/libavcodec/cbs_av1_syntax_template.c
+@@ -15,6 +15,19 @@
+  * License along with FFmpeg; if not, write to the Free Software
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
++
++#if CONFIG_LIBVIVE_AV1_SYNTAX
++#include "av1_syntax_template_start.h"
++#include "av1_syntax_sequence_template.h"
++#include "av1_syntax_tiles_template.h"
++#include "av1_syntax_controls_template.h"
++#include "av1_syntax_coding_template.h"
++#include "av1_syntax_frame_template.h"
++#include "av1_syntax_tile_group_template.h"
++#include "av1_syntax_frame_obu_template.h"
++#include "av1_syntax_metadata_template.h"
++#undef AV1_SYNTAX_JOB
++#else
+ 
+ static int FUNC(obu_header)(CodedBitstreamContext *ctx, RWContext *rw,
+                             AV1RawOBUHeader *current)
+@@ -2139,3 +2152,5 @@
+     return 0;
+ }
+ #endif
++
++#endif /* CONFIG_LIBVIVE_AV1_SYNTAX */

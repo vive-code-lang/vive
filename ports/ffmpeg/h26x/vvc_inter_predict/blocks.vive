@@ -1,0 +1,55 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# VVC coding-tree and subblock traversal, from FFmpeg (Nuo Mi).
+import regular.vive
+places: word
+arithmetic wrapping
+
+extern c geometry job -> x y w h nx ny ciip dmvr bdof chroma lmcs = ff_vive_vipm_geometry
+extern c mark_available job x y w h = ff_vive_vipm_available
+extern c subblock_motion job x y -> flags = ff_vive_vipm_motion
+extern c refine job x y w h optical -> result = ff_vive_vipm_refine
+extern c save_motion job x y w h = ff_vive_vipm_store
+extern c first_cu job rs -> cu = ff_vive_vipm_first
+extern c select_cu job cu -> mode tree = ff_vive_vipm_select
+extern c prediction_kind job -> geometric affine ciip map = ff_vive_vipm_kind
+extern c next_cu cu -> next = ff_vive_vipm_next
+extern c geometric job = ff_vive_vipm_geometric
+extern c affine job = ff_vive_vipm_affine
+extern c map_luma job = ff_vive_vipm_map_luma
+
+fn vvc_inter_blocks job
+  x0, y0, cw, ch, nx, ny, ciip, dmvr, bdof, chroma, lmcs = geometry(job)?
+  w = cw / nx
+  h = ch / ny
+  optical = 0
+  for row in 0..ny
+    for col in 0..nx
+      x = x0 + col * w
+      y = y0 + row * h
+      if ciip
+        mark_available(job, x, y, w, h)?
+      flags = subblock_motion(job, x, y)?
+      if bdof
+        optical = 1
+      if dmvr
+        found, _ = vvc_inter_refs(job, flags)?
+        if found
+          optical = refine(job, x, y, w, h, optical)?
+          save_motion(job, x, y, w, h)?
+      vvc_inter_regular(job, x, y, w, h, optical, 0, flags, chroma, ciip, lmcs)?
+
+fn vvc_inter_ctu job rs
+  cu = first_cu(job, rs)?
+  while cu != 0
+    mode, tree = select_cu(job, cu)?
+    if (mode == 0 || mode == 2) && tree != 2
+      gpm, warp, ciip, lmcs = prediction_kind(job)?
+      if gpm
+        geometric job ?
+      else if warp
+        affine job ?
+      else if ciip == 0
+        vvc_inter_blocks(job)?
+      if lmcs != 0 && ciip == 0
+        map_luma job ?
+    cu = next_cu(cu)?

@@ -4,8 +4,9 @@
 #include <string.h>
 #include "libavcodec/cabac_functions.h"
 #include "libavcodec/defs.h"
+#include "libavcodec/h264dec.h"
 #include "hevc_cabac.h"
-#include "cabac_cursor.h"
+#include "avc_cabac_input.h"
 
 static uint32_t state = 0x124c9813;
 static unsigned random_word(void)
@@ -20,8 +21,43 @@ static void mismatch(int seed, int step, const char *what)
     exit(1);
 }
 
+static void picture_end_refills(void)
+{
+    static H264Context h;
+    static H264SliceContext sl;
+    sl.h264 = &h;
+    uint8_t rbsp[160];
+    for (unsigned i = 0; i < sizeof(rbsp); i++) rbsp[i] = i;
+    h.pkt.rbsp.rbsp_buffer = rbsp;
+    h.pkt.rbsp.rbsp_buffer_alloc_size = sizeof(rbsp);
+    /* The picture splitter reserves a larger backing buffer than the trailing
+     * padding guaranteed to a standalone CABAC reader. */
+    for (int over = -2; over <= 85; over++) {
+        for (int refill = 0; refill <= 1; refill++) {
+            unsigned initial = refill ? 65536 : 31506944;
+            CABACContext c = { .low = initial, .range = 270, .bytestream_start = rbsp,
+                               .bytestream_end = rbsp + 8, .bytestream = rbsp + 8 + over };
+            FFCabacView standalone = ff_vive_cabac_input(&c);
+            sl.cabac = c;
+            FFCabacView picture = ff_vive_avc_slice_input(&sl.cabac);
+            if (standalone.size != FFMAX(0, AV_INPUT_BUFFER_PADDING_SIZE - over))
+                mismatch(over, refill, "standalone readable extent");
+            uint64_t offset = c.bytestream - rbsp;
+            uint64_t low, range, consumed, result;
+            int expected = get_cabac_terminate(&c);
+            if (!vive_h26x_terminate(picture.data, picture.size, initial, 270,
+                                     offset, picture.end, ff_vive_cabac_read_mode(),
+                                     &low, &range, &consumed, &result) ||
+                result != expected || low != (unsigned)c.low || range != c.range ||
+                offset + consumed != (size_t)(c.bytestream - rbsp))
+                mismatch(over, refill, "slice termination in the backing picture");
+        }
+    }
+}
+
 int main(void)
 {
+    picture_end_refills();
     const unsigned mode = ff_vive_cabac_read_mode();
     unsigned transitions = 0, invalid = 0, exhausted = 0;
     for (int run = 0; run < 2048; run++) {

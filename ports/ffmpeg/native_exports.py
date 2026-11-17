@@ -4,6 +4,13 @@ import subprocess
 import tempfile
 
 
+def native_order_procedures(cc, names):
+    """Select Surface procedures for the target compiler's native buffer layout."""
+    probe = "#if defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_BIG_ENDIAN__\nbig\n#endif\n"
+    order = subprocess.check_output([cc, "-E", "-P", "-x", "c", "-"], input=probe, text=True)
+    return {name: name + "_be" for name in names} if order.strip() == "big" else {}
+
+
 def export_arguments(names, procedures, value_roots):
     arguments = []
     values = []

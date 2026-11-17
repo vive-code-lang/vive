@@ -1,0 +1,81 @@
+--- a/configure
++++ b/configure
+@@ -279,4 +279,5 @@
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
++  --enable-libvive-avc-filter-control enable Surface AVC filter policy and slice queue [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
+@@ -2086,4 +2087,5 @@
+     libsnappy
+     libsoxr
++    libvive_avc_filter_control
+     libspeex
+     libsrt
+@@ -7373,4 +7375,6 @@
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
++enabled libvive_avc_filter_control && { require libvive_avc_filter_control vive_avc_filter_control.h vive_avc_filter_policy -lvive_avc_filter_control;
++    avcodec_extralibs="$avcodec_extralibs libvive_avc_filter_control_extralibs"; }
+ enabled libspeex          && require_pkg_config libspeex speex speex/speex.h speex_decoder_init
+ enabled libsrt            && require_pkg_config libsrt "srt >= 1.3.0" srt/srt.h srt_socket
+--- a/libavcodec/h264_slice.c
++++ b/libavcodec/h264_slice.c
+@@ -1693,4 +1693,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_AVC_FILTER_CONTROL
++#include <avc_filter_control_adapter.h>
++#endif
++
+ static int h264_slice_header_parse(const H264Context *h, H264SliceContext *sl,
+                                    const H2645NAL *nal)
+@@ -1879,4 +1883,7 @@
+     sl->slice_alpha_c0_offset = 0;
+     sl->slice_beta_offset     = 0;
++#if CONFIG_LIBVIVE_AVC_FILTER_CONTROL
++    return ff_vive_filter_params(h, sl, pps);
++#else
+     if (pps->deblocking_filter_parameters_present) {
+         tmp = get_ue_golomb_31(&sl->gb);
+@@ -1908,4 +1915,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -1952,4 +1960,7 @@
+     ff_h264_direct_ref_list_init(h, sl);
+ 
++#if CONFIG_LIBVIVE_AVC_FILTER_CONTROL
++    ff_vive_filter_policy(h, sl, nal);
++#else
+     if (h->avctx->skip_loop_filter >= AVDISCARD_ALL ||
+         (h->avctx->skip_loop_filter >= AVDISCARD_NONKEY &&
+@@ -1978,4 +1989,6 @@
+                           h->ps.pps->chroma_qp_index_offset[1]) +
+                    6 * (h->ps.sps->bit_depth_luma - 8);
++
++#endif
+ 
+     // slice_table is uint16_t initialized to 0xFFFF as a sentinel.
+@@ -2773,6 +2786,13 @@
+  * @param h h264 master context
+  */
++#if CONFIG_LIBVIVE_AVC_FILTER_CONTROL
++#include <avc_slice_queue_adapter.h>
++#endif
++
+ int ff_h264_execute_decode_slices(H264Context *h)
+ {
++#if CONFIG_LIBVIVE_AVC_FILTER_CONTROL
++    return ff_vive_slice_queue(h);
++#else
+     AVCodecContext *const avctx = h->avctx;
+     H264SliceContext *sl;
+@@ -2847,3 +2867,4 @@
+     h->nb_slice_ctx_queued = 0;
+     return ret;
+-}
++#endif
++}

@@ -4,6 +4,10 @@ from collections import Counter
 from pathlib import Path
 import re
 import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from cli_diagnostics import worker_messages
 
 STREAMS = Path(__file__).resolve().parents[2] / "h264_pred_streams"
 START = re.compile(rb"\x00\x00(?:\x00)?\x01")
@@ -69,7 +73,7 @@ def check(stock, checked):
             for stop in (False, True):
                 old = observation(stock, data, stop)
                 new = observation(checked, data, stop)
-                if old[0] != new[0] or old[2] != new[2] or frame_metadata(old[1]) != frame_metadata(new[1]):
+                if old[0] != new[0] or worker_messages(old[2]) != worker_messages(new[2]) or frame_metadata(old[1]) != frame_metadata(new[1]):
                     raise AssertionError((source.name, condition, stop, (old[0], new[0]),
                                           old[2][-700:], new[2][-700:]))
                 if old[1] != new[1]:

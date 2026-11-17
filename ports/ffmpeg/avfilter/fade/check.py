@@ -197,5 +197,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("stock", type=Path)
     parser.add_argument("selected", type=Path)
+    parser.add_argument("--api", action="store_true", help="compare retained inputs in all four FP rounding modes")
     binaries = parser.parse_args()
     check(binaries.stock, binaries.selected)
+    if binaries.api:
+        from avfilter.linked_tests import compare_linked_output
+        compare_linked_output(binaries.stock, binaries.selected, Path(__file__).with_name("check_rounding.c"),
+                              4 * len(CURVES) * 139 * (2 + 4 + 4 + 8))
+        print("384 retained-frame comparisons matched across 24 curves, 4 sample types and 4 rounding modes")

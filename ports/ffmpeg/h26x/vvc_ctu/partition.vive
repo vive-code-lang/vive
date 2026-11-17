@@ -1,0 +1,187 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 coding-tree partitions. Based on FFmpeg, Copyright (c) 2021 Nuo Mi.
+places: word
+arithmetic wrapping
+
+# Five CABAC alternatives, in VVCSplitMode order: horizontal ternary, horizontal
+# binary, vertical ternary, vertical binary, quadtree.
+fn vvc_ctu_splits x y w h mtt offset part previous tree mode pw ph min_cb min_qt max_bt max_tt max_mtt hs vs -> mask
+  qt = mtt == 0 && w > min_qt
+  bt_h = h > min_cb
+  bt_v = w > min_cb
+  tt_h = h > (2 * min_cb)
+  tt_v = w > (2 * min_cb)
+  if tree == 2
+    if mode == 2 return 0
+    cw = w >> hs
+    area = cw * (h >> vs)
+    if cw == 8
+      tt_v = 0
+    else if cw <= 4
+      qt = 0
+      if cw == 4
+        bt_v = 0
+    if area <= 32
+      tt_v = 0
+      tt_h = 0
+      if area <= 16
+        bt_h = 0
+        bt_v = 0
+  if mode == 1
+    area = w * h
+    if area == 32
+      bt_h = 0
+      bt_v = 0
+    else if area == 64
+      tt_h = 0
+      tt_v = 0
+  if mtt >= max_mtt + offset return qt << 4
+  if max(w, h) > max_bt
+    bt_h = 0
+    bt_v = 0
+  if max(w, h) > min(64, max_tt)
+    tt_h = 0
+    tt_v = 0
+  if x + w > pw
+    tt_h = 0
+    tt_v = 0
+    if h > 64
+      bt_v = 0
+    if y + h <= ph
+      bt_h = 0
+    else if w > min_qt
+      bt_h = 0
+      bt_v = 0
+  if y + h > ph
+    bt_v = 0
+    tt_h = 0
+    tt_v = 0
+    if w > 64
+      bt_h = 0
+  if part == 1 && mtt != 0
+    if previous == 3
+      bt_v = 0
+    else if previous == 1
+      bt_h = 0
+  if w <= 64 && h > 64
+    bt_v = 0
+  if w > 64 && h <= 64
+    bt_h = 0
+  return tt_h | (bt_h << 1) | (tt_v << 2) | (bt_v << 3) | (qt << 4)
+
+# A small chroma block can force intra prediction. Value 2 denotes a coded
+# intra/inter choice and 0 preserves the parent mode.
+fn vvc_ctu_mode_rule split w h mode intra dual chroma -> rule
+  if (intra != 0 && dual != 0) || mode != 0 || chroma == 0 || chroma == 3 return 0
+  area = w * h
+  binary = split == 2 || split == 4
+  ternary = split == 1 || split == 3
+  if (area == 64 && (split == 5 || ternary != 0)) || (area == 32 && binary != 0) return 1
+  if (chroma == 1 && ((area == 64 && binary != 0) || (area == 128 && ternary != 0))) || (w == 8 && split == 4) || (w == 16 && split == 3)
+    return if intra != 0 then 1 else 2
+  return 0
+
+# The caller visits children in coding order. Ternary blocks have a larger
+# central child and consume two quantization subdivisions at the edges.
+private fn child_shape x y w h split i -> cx cy cw ch divide
+  if split == 5
+    cw = w >> 1
+    ch = h >> 1
+    return x + ((i & 1) * cw), y + ((i >> 1) * ch), cw, ch, 2
+  vertical = split >= 3
+  side = if vertical then w else h
+  mid = side >> 1
+  at = i * mid
+  extent = mid
+  divide = 1
+  if split == 1 || split == 3
+    quarter = side >> 2
+    if i == 1
+      at = quarter
+    else
+      at = if i == 0 then 0 else side - quarter
+      extent = quarter
+      divide = 2
+  if vertical return x + at, y, extent, h, divide
+  return x, y + at, w, extent, divide
+
+extern c tree_limits job chroma -> pw ph hs vs min_cb min_qt max_bt max_tt max_mtt intra dual format = ff_vive_vct_limits
+extern c group_limits job -> delta_enabled delta_depth chroma_enabled chroma_depth = ff_vive_vct_groups
+extern c reset_luma job x y = ff_vive_vct_reset_luma
+extern c reset_chroma job = ff_vive_vct_reset_chroma
+extern c split_flag job x y w h channel mask -> value = ff_vive_vct_split_flag
+extern c split_kind job x y w h qt mtt channel mask -> split = ff_vive_vct_split_kind
+extern c non_inter job x y ch -> value = ff_vive_vct_non_inter
+extern c store_msm job mtt x y split = ff_vive_vct_store_msm
+extern c leaf job x y w h qt tree mode -> status = ff_vive_vct_leaf
+
+private fn reset_groups job x y gy gc sub -> yd cd
+  ye, ydepth, ce, cdepth = group_limits(job)?
+  if ye != 0 && gy != 0 && sub <= ydepth
+    reset_luma(job, x, y)?
+  if ce != 0 && gc != 0 && sub <= cdepth
+    reset_chroma(job)?
+  return ydepth, cdepth
+
+fn vvc_ctu_partition job x y w h gy gc sub qt mtt offset part previous tree mode -> status
+  ch = tree == 2
+  yd, cd = reset_groups(job, x, y, gy, gc, sub)?
+  pw, ph, hs, vs, min_cb, min_qt, max_bt, max_tt, max_mtt, intra, dual, format = tree_limits(job, ch)?
+  mask = vvc_ctu_splits(x, y, w, h, mtt, offset, part, previous, tree, mode, pw, ph, min_cb, min_qt, max_bt, max_tt, max_mtt, hs, vs)?
+  has_split = split_flag(job, x, y, w, h, ch, mask)?
+  if has_split == 0 return leaf(job, x, y, w, h, qt, tree, mode)?
+  split = split_kind(job, x, y, w, h, qt, mtt, ch, mask)?
+  rule = vvc_ctu_mode_rule(split, w, h, mode, intra, dual, format)?
+  next_mode = mode
+  if rule == 1
+    next_mode = 2
+  else if rule == 2
+    only_intra = non_inter(job, x, y, ch)?
+    next_mode = if only_intra then 2 else 1
+  next_tree = if next_mode == 2 then 1 else tree
+  if split != 5 && ((x | y) & 31) == 0 && mtt <= 1
+    store_msm(job, mtt, x, y, split)?
+  parts = 2
+  ny = gy
+  nc = gc
+  nqt = qt
+  nmtt = mtt + 1
+  noff = offset
+  if split == 5
+    parts = 4
+    nqt += 1
+    nmtt = 0
+    noff = 0
+  else if split == 1 || split == 3
+    parts = 3
+    ny = gy != 0 && sub + 2 <= yd
+    nc = gc != 0 && sub + 2 <= cd
+  else if (split == 2 && y + h > ph) || (split == 4 && x + w > pw)
+    noff += 1
+  for i in 0..parts
+    cx, cy, cw, cheight, div = child_shape(x, y, w, h, split, i)?
+    if parts == 3 || (cx < pw && cy < ph)
+      ret = vvc_ctu_partition(job, cx, cy, cw, cheight, ny, nc, sub + div, nqt, nmtt, noff, i, split, next_tree, next_mode)?
+      if ret != 0 return ret
+  if mode == 0 && next_mode == 2
+    return vvc_ctu_partition(job, x, y, w, h, 0, gc, sub, qt, mtt, 0, 0, split, 2, next_mode)?
+  return 0
+
+fn vvc_ctu_dual job x y size qt -> status
+  sub = qt << 1
+  if size <= 64
+    r = vvc_ctu_partition(job, x, y, size, size, 1, 0, sub, qt, 0, 0, 0, 0, 1, 0)?
+    if r != 0 return r
+    return vvc_ctu_partition(job, x, y, size, size, 0, 1, sub, qt, 0, 0, 0, 0, 2, 0)?
+  _, _ = reset_groups(job, x, y, 1, 1, sub)?
+  pw, ph, _, _, _, _, _, _, _, _, _, _ = tree_limits(job, 0)?
+  for i in 0..4
+    cx, cy, side, _, _ = child_shape(x, y, size, size, 5, i)?
+    if cx < pw && cy < ph
+      r = vvc_ctu_dual(job, cx, cy, side, qt + 1)?
+      if r != 0 return r
+  return 0
+
+fn vvc_ctu_channel_range tree format -> start end
+  start = if tree == 2 then 1 else 0
+  end = if format != 0 && tree != 1 then 3 else 1

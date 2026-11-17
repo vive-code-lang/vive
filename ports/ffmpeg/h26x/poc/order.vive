@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.264 8.2.1 picture order counts, adapted from FFmpeg's h264_parse.c.
+# Copyright (c) 2003 Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+private fn signed32 value -> result
+  sext result value 32
+
+private fn before x y -> yes
+  return (x ^ 0x8000000000000000) < (y ^ 0x8000000000000000)
+
+private fn count_lsb lsb previous msb bits -> prior high
+  prior, high = previous, msb
+  if prior >= 0x8000000000000000
+    prior = lsb
+  period = 1 << bits
+  half = period >> 1
+  if lsb < prior
+    if prior - lsb >= half
+      high += period
+  else
+    if lsb - prior > half
+      high -= period
+  high = signed32(high)?
+
+# A cycle lists signed offsets for reference pictures in decode order.
+# Its prefix gives the offset within a cycle, and its sum advances a full cycle.
+private fn cycle_order cycle:bytes big frameoffset number ref nonref -> expected
+  frames = cycle.len >> 2
+  acc = 0
+  if frames
+    absolute = signed32(frameoffset + number)?
+    if absolute != 0
+      if absolute < 0x8000000000000000
+        if ref == 0
+          absolute -= 1
+        if absolute
+          prior = absolute - 1
+          divmod complete last prior frames ?
+          total = prefix = 0
+          for i in 0..frames
+            raw = cycle.u32(big)[i << 2]
+            step = signed32(raw)?
+            total += step
+            if i <= last
+              prefix += step
+          acc = complete * total + prefix
+  if ref == 0
+    acc += nonref
+  return acc
+
+# Updating the wrap history precedes the possible 64-to-32-bit refusal. The
+# untouched field remains in the caller's own two-field array for interlaced pictures.
+fn h264_poc cycle:bytes edit fields:mutbytes big mode framebits lsbbits structure ref number lastnum oldoffset lsb oldlsb oldmsb msb delta0 delta1 delta_bottom nonref top_to_bottom -> frameoffset previous high picture valid
+  offset = oldoffset
+  if before(number, lastnum)?
+    offset = signed32(offset + (1 << framebits))?
+  prior, msb_out = oldlsb, msb
+  if mode == 0
+    prior, msb_out = count_lsb(lsb, oldlsb, oldmsb, lsbbits)?
+    top = signed32(msb_out + lsb)?
+    bottom = top
+    if structure == 3
+      bottom += delta_bottom
+  else
+    if mode == 1
+      base = cycle_order(cycle, big, offset, number, ref, nonref)?
+      top = base + delta0
+      bottom = top + top_to_bottom
+      if structure == 3
+        bottom += delta1
+    else
+      count = (offset + number) << 1
+      if ref == 0
+        count -= 1
+      top = signed32(count)?
+      bottom = top
+  result = ok = 0
+  if signed32(top)? != top
+    goto done
+  if signed32(bottom)? != bottom
+    goto done
+  if structure != 2
+    fields.u32(big)[0] = top & 0xffffffff
+  if structure != 1
+    fields.u32(big)[4] = bottom & 0xffffffff
+  top = fields.u32(big)[0]
+  bottom = fields.u32(big)[4]
+  result = min(top ^ 0x80000000, bottom ^ 0x80000000) ^ 0x80000000
+  ok = 1
+  done:
+  return offset, prior, msb_out, result, ok
+
+fn h264_profile id flags -> profile
+  profile = id
+  if id == 66
+    if flags & 2
+      profile |= 512
+    return
+  if id == 110
+    goto high
+  if id == 122
+    goto high
+  if id != 244 return
+  high:
+  if flags & 8
+    profile |= 2048

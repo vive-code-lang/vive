@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# SDKs expose different subsets of CoreVideo formats. Entries preserve the
+# native preference order, including the range selected for unspecified input.
+places: word
+
+extern c pixel_entry row -> cv full format = ff_vive_vtf_pixel_entry
+extern c supported_format row -> format = ff_vive_vtf_supported
+extern c constraint_list report hardware length -> buffer = ff_vive_vtf_constraint_list
+extern c put_format buffer row format = ff_vive_vtf_put_format
+
+fn vt_from_cv wanted count none -> format
+  row = 0
+  while row < count
+    let cv full candidate
+    invoke pixel_entry row cv full candidate ?
+    if cv == wanted return candidate
+    row +%= 1
+    drop cv, full, candidate
+  return none
+
+fn vt_to_cv wanted range unspecified jpeg count -> cv
+  row = 0
+  while row < count
+    let candidate full format
+    invoke pixel_entry row candidate full format ?
+    if format == wanted && (range == unspecified || full == (range == jpeg)) return candidate
+    row +%= 1
+    drop candidate, full, format
+  return 0
+
+fn vt_format_supported wanted count -> found
+  row = 0
+  while row < count
+    format = supported_format(row)?
+    if format == wanted return 1
+    row +%= 1
+    drop format
+  return 0
+
+fn vt_constraints report count hardware none no_mem -> status
+  software = constraint_list(report, 0, count +% 1)?
+  if software == 0 return no_mem
+  row = 0
+  while row < count
+    format = supported_format(row)?
+    invoke put_format software row format ?
+    row +%= 1
+    drop format
+  invoke put_format software count none ?
+  device = constraint_list(report, 1, 2)?
+  if device == 0 return no_mem
+  invoke put_format device 0 hardware ?
+  invoke put_format device 1 none ?
+  return 0
+
+fn vt_transfer_formats report format none no_mem -> status
+  list = constraint_list(report, 2, 2)?
+  if list == 0 return no_mem
+  invoke put_format list 0 format ?
+  invoke put_format list 1 none ?
+  return 0
+
+extern c device_error ctx = ff_vive_vtf_device_error
+
+fn vt_device_open ctx first unknown -> status
+  if first == 0 return 0
+  device_error .. ?
+  return unknown

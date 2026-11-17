@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+namespace avc_pixel
+
+fn read pixels:bytes at depth big -> value
+  if depth == 8 return pixels[at]
+  return pixels.u16(big)[at]
+
+fn put edit pixels:mutbytes at depth big value
+  if depth == 8
+    pixels[at] = value
+  else
+    pixels.u16(big)[at] = value
+
+fn clip value depth -> clipped
+  if value >> 63 return 0
+  return min(value, (1 << depth) - 1)
+

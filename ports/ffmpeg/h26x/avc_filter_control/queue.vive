@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2003 Michael Niedermayer.
+# Slice queue submission and deferred filter rows, adapted from FFmpeg h264_slice.c.
+places: word
+arithmetic wrapping
+
+extern c next_start ctx index value = vafq_next
+extern c admit ctx last = vafq_admit
+extern c origin ctx index -> x y = vafq_origin
+extern c clear_delay ctx = vafq_clear
+extern c single ctx -> status = vafq_single
+extern c submit_jobs ctx count = vafq_parallel
+extern c master_row ctx index = vafq_master
+extern c delayed ctx -> yes = vafq_delayed
+extern c rectangle ctx index -> start_x start_y end_x end_y = vafq_rectangle
+extern c filter_row ctx index y start end = vafq_filter
+extern c consumed ctx = vafq_consumed
+
+private fn deferred ctx count width height field_or_mbaff
+  clear_delay ctx ?
+  step = 1 + field_or_mbaff
+  for i in 0..count
+    x0, y0, x1, y1 = rectangle(ctx, i)?
+    end = min(y1 + 1, height)
+    stop = if y1 >= height then width else x1
+    y = y0
+    while y < end
+      at = if y == y0 then x0 else 0
+      limit = if y == end - 1 then stop else width
+      filter_row ctx i y at limit ?
+      y += step
+
+fn avc_slice_queue ctx count width height hw field_or_mbaff -> status
+  next_start ctx 0 2147483647 ?
+  if hw return 0
+  if count == 0 return 0
+  if count >= 0x8000000000000000 return 0
+  last = count - 1
+  admit ctx last ?
+  total = width * height
+  result = 0
+  if count == 1
+    next_start ctx 0 total ?
+    clear_delay ctx ?
+    result = single(ctx)?
+    master_row ctx 0 ?
+  else
+    for i in 0..count
+      x, y = origin(ctx, i)?
+      first = x + y * width
+      next = total
+      for j in 0..count
+        if i != j
+          xx, yy = origin(ctx, j)?
+          candidate = xx + yy * width
+          if candidate >= first
+            next = min(next, candidate)
+      next_start ctx i next ?
+    submit_jobs ctx count ?
+    master_row ctx last ?
+    pending = delayed(ctx)?
+    if pending
+      deferred ctx count width height field_or_mbaff ?
+  consumed ctx ?
+  return result

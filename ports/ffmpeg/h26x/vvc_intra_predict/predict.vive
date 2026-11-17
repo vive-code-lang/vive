@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 8.4.1 intra coding unit prediction, from FFmpeg (Nuo Mi, 2021–23).
+import ../vvc_intra_modes/modes.vive
+places: word
+arithmetic wrapping
+
+extern c mip_entry job x y -> flags = ff_vive_vip_mip_info
+extern c prepare_edges job x y w h c mip mode ref pdpc = ff_vive_vip_prepare
+extern c predict_mip job w h mode transpose = ff_vive_vip_mip
+extern c predict_planar job w h = ff_vive_vip_planar
+extern c predict_dc job w h = ff_vive_vip_dc
+extern c predict_vert job w h = ff_vive_vip_vert
+extern c predict_horz job w h = ff_vive_vip_horz
+extern c angular_vert job w h c mode ref pdpc = ff_vive_vip_angular_v
+extern c angular_horz job w h c mode ref pdpc = ff_vive_vip_angular_h
+extern c combine job w h mode = ff_vive_vip_combine
+
+fn vvc_intra_predict job x0 y0 width height c cb_log hs vs cw ch split mode_y mode_c chroma_mip luma_ref bdpcm
+  x = x0 >> hs
+  y = y0 >> vs
+  w = width >> hs
+  h = height >> vs
+  prediction = if c != 0 then mode_c else mode_y
+  mapped = vvc_intra_wide(cw, ch, w, h, split, c, prediction)?
+  flags = mip_entry(job, x0 >> cb_log, y0 >> cb_log)?
+  mip = flags != 0 && (c == 0 || chroma_mip != 0)
+  ref = if c == 0 then luma_ref else 0
+  pdpc = vvc_intra_pdpc(w, h, bdpcm, mapped, ref)?
+  prepare_edges(job, x, y, w, h, c, mip, mapped, ref, pdpc)?
+  if mip
+    predict_mip(job, w, h, (flags >> 2) & 15, (flags >> 1) & 1)?
+    return
+  if mapped == 0
+    predict_planar(job, w, h)?
+  else if mapped == 1
+    predict_dc(job, w, h)?
+  else if mapped == 50
+    predict_vert(job, w, h)?
+  else if mapped == 18
+    predict_horz(job, w, h)?
+  else
+    if (mapped >> 63) == 0 && mapped >= 34
+      angular_vert(job, w, h, c, mapped, ref, pdpc)?
+    else
+      angular_horz(job, w, h, c, mapped, ref, pdpc)?
+    return
+  if pdpc
+    combine(job, w, h, mapped)?

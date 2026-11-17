@@ -1,0 +1,57 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Geometric partition motion fields, from FFmpeg's VVC decoder.
+import grid.vive
+import tables.vive
+places: word
+arithmetic wrapping
+
+fn vvc_mvf_gpm dst:mutbytes candidates:bytes x0 y0 w h stride partition big
+  angle = Word(ff_vvc_gpm_angle_idx[partition])
+  distance = Word(ff_vvc_gpm_distance_idx[partition])
+  u = Word(ff_vvc_gpm_distance_lut[angle])
+  v = Word(ff_vvc_gpm_distance_lut[(angle + 8) % 32])
+  sext dx u 8
+  sext dy v 8
+  flipped = angle >= 13 && angle <= 27
+  sign = if angle < 16 then 1 else 0xffffffffffffffff
+  raw_x = 0 - w
+  raw_y = 0 - h
+  sar offset_x raw_x 1 32
+  sar offset_y raw_y 1 32
+  if (angle % 16) == 8 || ((angle % 16) != 0 && h >= w)
+    offset_y += sign * ((distance * h) >> 3)
+  else
+    offset_x += sign * ((distance * w) >> 3)
+  first_flags = Word(candidates[20])
+  last_flags = Word(candidates[44])
+  bi = (first_flags | last_flags) == 3
+  y = 0
+  while y < h
+    x = 0
+    while x < w
+      direction = ((x + offset_x) * 2 + 5) * dx + ((y + offset_y) * 2 + 5) * dy
+      negative = direction >> 63
+      magnitude = if negative then 0 - direction else direction
+      side = if negative then 1 - flipped else flipped
+      if magnitude < 32
+        side = 1
+        if bi != 0
+          side = 2
+      at = if side == 1 then 24 else 0
+      a = Word(candidates.u64(big)[at])
+      b = Word(candidates.u64(big)[at + 8])
+      tail = Word(candidates.u64le[at + 16])
+      if side == 2
+        lx = last_flags - 1
+        replacement = Word(candidates.u64(big)[24 + 8 * lx])
+        if lx == 0
+          a = replacement
+        else
+          b = replacement
+        ref = Word(candidates[40 + lx])
+        shift = 8 * lx
+        tail = (tail & (0xffffffffffffffff ^ (255 << shift))) | (ref << shift)
+        tail = (tail & 0xffffff00ffffffff) | (3 << 32)
+      vms_grid_fill(dst, x0 + x, y0 + y, 4, 4, stride, big, a, b, tail)?
+      x += 4
+    y += 4

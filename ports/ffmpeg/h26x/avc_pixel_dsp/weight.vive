@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.264 8.4.2.3 weighted prediction, adapted from FFmpeg's H.264 DSP.
+import samples.vive
+import ../../avutil/overlap_view.vive
+places: word
+arithmetic wrapping
+
+# FFmpeg multiplies signed weights in 32-bit lanes before the rounded
+# arithmetic shift. Clamp the final sample to the negotiated pixel depth.
+private fn finish value shift depth -> sample
+  sext narrow value 32
+  sar scaled narrow shift 64
+  return avc_pixel_clip(scaled, depth)?
+
+fn avc_weight_block edit dst:mutbytes origin stride width height depth big denom weight offset
+  unit = 1 + (depth > 8)
+  round = (1 << denom) >> 1
+  bias = (offset << (denom + depth - 8)) + round
+  for y in 0..height
+    row = origin + y * stride
+    for x in 0..width
+      at = row + x * unit
+      value = avc_pixel_read(dst, at, depth, big)?
+      result = finish(value * weight + bias, denom, depth)?
+      avc_pixel_put(edit dst, at, depth, big, result)?
+
+# Shared bytes stay in the destination loan. Partially overlapping source and
+# destination blocks therefore see each preceding store in scan order.
+fn avc_biweight_block prefix suffix:bytes edit dst:mutbytes middle shared origin stride width height depth big denom weight_d weight_s offset
+  unit = 1 + (depth > 8)
+  bias = ((offset << (depth - 8)) + 1 | 1) << denom
+  for y in 0..height
+    row = origin + y * stride
+    for x in 0..width
+      at = row + x * unit
+      a = avc_pixel_read(dst, at, depth, big)?
+      b = ff_overlap_word(prefix, suffix, dst, middle, shared, at, unit, big)?
+      result = finish(a * weight_d + b * weight_s + bias, denom + 1, depth)?
+      avc_pixel_put(edit dst, at, depth, big, result)?

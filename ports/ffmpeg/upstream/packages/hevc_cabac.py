@@ -15,4 +15,9 @@ package = Package(feature="hevc-cabac", patch="h26x/hevc_cabac/ffmpeg.patch",
                       ("libavcodec/hevc/hevcdec", ("h26x_skip",)),
                       ("libavcodec/vvc/cabac", ("h26x_vvc_decision", "h26x_bypass_field", "h26x_terminate", "h26x_skip")),
                   ),
+                  # Native H.264 syntax calls the shared arithmetic directly. A checked
+                  # macroblock performs the same operations inside its Surface call graph.
+                  caller_features=(("libavcodec/h264_cabac",
+                                    ("CONFIG_LIBVIVE_HEVC_CABAC", "!CONFIG_LIBVIVE_AVC_CABAC"),
+                                    ("h26x_decision", "h26x_bypass_field", "h26x_bypass_sign", "h26x_terminate")),),
                   library=library, native_options=FLAGS)

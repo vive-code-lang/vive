@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# A streaming Annex B length is at most 32 bits and must terminate within
+# eight bytes. On refusal the caller retains the prefix already consumed.
+places: word
+
+fn av1_annex_digit previous index byte -> value action
+  bits = byte & 127
+  value = previous
+  if index < 4 || (index == 4 && bits < 16)
+    value |= bits <<% (index *% 7)
+  else if bits != 0
+    return value, 2
+  if byte < 128 return value, 1
+  if index == 7 return value, 2
+  return value, 0

@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Mastering display volume, content light and ambient viewing environment in MOV.
+places: word
+
+extern c mov_data job group -> raw = ff_vive_vhdr_mov_owned
+extern c mov_new job group -> raw = ff_vive_vhdr_mov_alloc
+extern c mov_read job width -> value = ff_vive_vhdr_mov_read
+extern c mov_skip job n = ff_vive_vhdr_mov_skip
+extern c mov_log job op event version = ff_vive_vhdr_mov_log
+extern c mov_q raw group field numerator denominator = ff_vive_vhdr_mov_setq
+extern c mov_light raw cll fall = ff_vive_vhdr_mov_set_light
+extern c mov_master_flags raw = ff_vive_vhdr_mov_master_flags
+extern c packet_data job group -> raw = ff_vive_vhdr_mov_packet
+extern c flags_of raw -> primaries luminance = ff_vive_vhdr_mov_flags
+extern c get_light raw -> cll fall = ff_vive_vhdr_mov_light
+extern c get_q raw group field -> num den = ff_vive_vhdr_mov_getq
+extern c scale_q numerator denominator unit -> value = ff_vive_vhdr_mov_scale
+extern c write_field job width word = ff_vive_vhdr_mov_write
+
+private fn master_index mode i -> field
+  # mdcv orders primaries G, B, R. SmDm and AVMasteringDisplayMetadata use RGB.
+  if mode == 1 && i < 6 return (i +% 2) % 6
+  return i
+
+fn mov_hdr_read job op size stream nomem -> status
+  guard stream != 0
+  group = 0
+  minimum = 5
+  if op == 1
+    minimum = 24
+  else if op == 2 || op == 3
+    group = 1
+    if op == 3
+      minimum = 4
+  else if op == 4
+    group = 2
+    minimum = 6
+  if size < minimum || size >= 0x8000000000000000
+    mov_log job op 0 0 ?
+    fail
+  if op == 0 || op == 2
+    version = mov_read(job, 8)?
+    if version != 0
+      mov_log job op 1 version ?
+      return 0
+    if op == 2
+      mov_skip job 3 ?
+  if mov_data(job, group)? != 0
+    mov_log job op 2 0 ?
+    return 0
+  if op == 0
+    mov_skip job 3 ?
+  mov_new job group raw else refused
+  if group == 0
+    chroma = 50000
+    max_unit = min_unit = 10000
+    if op == 0
+      chroma = 65536
+      max_unit = 256
+      min_unit = 16384
+    for i in 0..8
+      id = master_index(op, i)?
+      value = mov_read(job, 16)?
+      mov_q raw 0 id value chroma ?
+    high = mov_read(job, 32)?
+    mov_q raw 0 8 high max_unit ?
+    low = mov_read(job, 32)?
+    mov_q raw 0 9 low min_unit ?
+    mov_master_flags raw ?
+  else if group == 1
+    cll = mov_read(job, 16)?
+    fall = mov_read(job, 16)?
+    mov_light raw cll fall ?
+  else
+    static for (id, width, den) in [(0, 32, 10000), (1, 16, 50000), (2, 16, 50000)]
+      n = mov_read(job, width)?
+      mov_q raw 2 id n den ?
+  return 0
+  refused:
+  return nomem
+
+private fn mov_box job size tag
+  write_field job 32 size ?
+  write_field job 32 tag ?
+
+private fn scaled_field job raw group field width unit
+  numerator, denominator = get_q(raw, group, field)?
+  n = scale_q(numerator, denominator, unit)?
+  write_field job width n ?
+
+fn mov_hdr_write job group -> size
+  raw = packet_data(job, group)?
+  if raw == 0 return 0
+  if group == 0
+    primaries, luminance = flags_of(raw)?
+    if primaries == 0 || luminance == 0 return 0
+    mov_box job 32 0x6d646376 ?                # mdcv
+    for i in 0..8
+      id = master_index(1, i)?
+      scaled_field job raw 0 id 16 50000 ?
+    scaled_field job raw 0 8 32 10000 ?
+    scaled_field job raw 0 9 32 10000 ?
+    return 32
+  if group == 1
+    cll, fall = get_light(raw)?
+    mov_box job 12 0x636c6c69 ?                # clli
+    write_field job 16 cll ?
+    write_field job 16 fall ?
+    return 12
+  num, den = get_q(raw, 2, 0)?
+  if num == 0 return 0
+  mov_box job 16 0x616d7665 ?                  # amve
+  illuminance = scale_q(num, den, 10000)?
+  write_field job 32 illuminance ?
+  scaled_field job raw 2 1 16 50000 ?
+  scaled_field job raw 2 2 16 50000 ?
+  return 16

@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Borrowed VVC neighbour and colocated-vector queries.
+places: word
+
+extern c neighbour ctx id merge -> yes x y = ff_vive_vmm_neighbour
+extern c temporal ctx list ref -> found x y = ff_vive_vmm_temporal
+
+fn vvc_merge_neighbour_info ctx id merge -> yes x y
+  yes, x, y = neighbour(ctx, id, merge)?
+
+fn vvc_merge_temporal ctx list ref -> found x y
+  found, x, y = temporal(ctx, list, ref)?

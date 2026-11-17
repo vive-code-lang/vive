@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 coding-unit QP prediction, from FFmpeg.
+places: word
+arithmetic wrapping
+
+extern c luma_state job -> x y group_x group_y log_ctb log_min enabled first slice prior offset above west = ff_vive_vcq_luma
+extern c previous_qp job x y -> sample = ff_vive_vcq_previous
+extern c tile_start job col -> start = ff_vive_vcq_tile
+extern c write_prior job value = ff_vive_vcq_prior
+extern c finish_first job = ff_vive_vcq_finish_first
+extern c delta_abs job -> value = ff_vive_vcq_delta_abs
+extern c delta_negative job -> negative = ff_vive_vcq_delta_negative
+extern c mark_delta job = ff_vive_vcq_mark_delta
+extern c publish_luma job qp = ff_vive_vcq_publish_y
+extern c chroma_state job -> x y w h tree prior offset joint = ff_vive_vcq_chroma
+extern c center_qp job x y -> qp = ff_vive_vcq_center
+extern c chroma_entry job c qp -> base pps slice local = ff_vive_vcq_chroma_entry
+extern c publish_chroma job c qp = ff_vive_vcq_publish_c
+
+private fn clip_signed value low high -> result
+  bias = 9223372036854775808
+  if (value ^ bias) < (low ^ bias) return low
+  if (value ^ bias) > (high ^ bias) return high
+  return value
+
+private fn predict_luma job x y gx gy log_ctb log_min first slice prior above west -> pred
+  xc = x >> log_min
+  yc = y >> log_min
+  rx = x >> log_ctb
+  ry = y >> log_ctb
+  mask = (1 << log_ctb) - 1
+  common = if first then slice else prior
+  q_b = common
+  if above != 0
+    if ((gx | gy) & mask) == 0
+      col = gx >> log_ctb
+      start = tile_start(job, col)?
+      if start == col return previous_qp(job, xc, yc - 1)?
+    if (gx >> log_ctb) == rx && ((gy - 1) >> log_ctb) == ry
+      q_b = previous_qp(job, xc, yc - 1)?
+  q_a = common
+  if west != 0 && ((gx - 1) >> log_ctb) == rx && (gy >> log_ctb) == ry
+    q_a = previous_qp(job, xc - 1, yc)?
+  sum = q_a + q_b + 1
+  sar result sum 1 32
+  return result
+
+fn vvc_ctu_luma_qp job x0 y0 has_delta invalid -> status
+  x, y, gx, gy, ctb, grid, enabled, first, slice, old, offset, above, west = luma_state(job)?
+  qp = old
+  if enabled == 0
+    qp = slice
+    write_prior(job, qp)?
+  else if first != 0 || (x0 == gx && y0 == gy)
+    qp = predict_luma(job, x, y, gx, gy, ctb, grid, first, slice, old, above, west)?
+    write_prior(job, qp)?
+    finish_first(job)?
+  if has_delta != 0
+    magnitude = delta_abs(job)?
+    delta = magnitude
+    if magnitude != 0
+      sign = delta_negative(job)?
+      if sign != 0
+        if magnitude > 32 + (offset >> 1) return invalid
+        delta = 0 - magnitude
+      else if magnitude > 31 + (offset >> 1)
+        return invalid
+    mark_delta(job)?
+    if magnitude != 0
+      qp = (qp + delta + 64 + 2 * offset) % (64 + offset) - offset
+      write_prior(job, qp)?
+  publish_luma(job, qp)?
+  return 0
+
+fn vvc_ctu_chroma_qp job
+  x, y, w, h, tree, prior, off, joint = chroma_state(job)?
+  value = prior
+  if tree != 0
+    value = center_qp(job, x + (w >> 1), y + (h >> 1))?
+  q = clip_signed(value + off, 0, 63 + off)?
+  for i in 0..(2 + joint)
+    base, pps, slice, local = chroma_entry(job, i, q)?
+    mapped = clip_signed(base + pps + slice + local, 0 - off, 63)?
+    publish_chroma(job, i + 1, mapped + off)?
+
+fn vvc_ctu_chroma_qp_index c joint cb cr -> index
+  if joint != 0 && cb != 0 && cr != 0 return 3
+  return c

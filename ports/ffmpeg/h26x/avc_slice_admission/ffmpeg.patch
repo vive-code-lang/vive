@@ -1,0 +1,97 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-avc-slice-admission enable Surface AVC slice headers and queue admission [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_avc_slice_admission
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_avc_slice_admission && { require libvive_avc_slice_admission vive_avc_slice_admission.h vive_avc_slice_type_index -lvive_avc_slice_admission;
++    avcodec_extralibs="$avcodec_extralibs libvive_avc_slice_admission_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/h264_slice.c
++++ b/libavcodec/h264_slice.c
+@@ -49,4 +49,10 @@
+ #include "thread.h"
+ #include "threadframe.h"
++
++#if CONFIG_LIBVIVE_AVC_SLICE_ADMISSION
++static int ff_vive_avc_header(const H264Context *h, H264SliceContext *sl, const H2645NAL *nal);
++static int ff_vive_avc_slice_position(H264Context *h, H264SliceContext *sl, const H2645NAL *nal);
++static int ff_vive_avc_slice_publish(H264Context *h, H264SliceContext *sl, const H2645NAL *nal);
++#endif
+ 
+ static const uint8_t field_scan[16+1] = {
+@@ -1696,4 +1702,12 @@
+                                    const H2645NAL *nal)
+ {
++#if CONFIG_LIBVIVE_AVC_SLICE_ADMISSION
++    const PPS *pps;
++    av_unused unsigned int tmp;
++    int status = ff_vive_avc_header(h, sl, nal);
++    if (status < 0)
++        return status;
++    pps = h->ps.pps_list[sl->pps_id];
++#else
+     const SPS *sps;
+     const PPS *pps;
+@@ -1875,4 +1889,5 @@
+         sl->slice_type == AV_PICTURE_TYPE_SI)
+         get_se_golomb(&sl->gb); /* slice_qs_delta */
++#endif
+ 
+     sl->deblocking_filter     = 1;
+@@ -1915,4 +1930,9 @@
+                            const H2645NAL *nal)
+ {
++#if CONFIG_LIBVIVE_AVC_SLICE_ADMISSION
++    int status = ff_vive_avc_slice_position(h, sl, nal);
++    if (status < 0)
++        return status;
++#else
+     int i, j, ret = 0;
+ 
+@@ -1951,4 +1971,5 @@
+         ff_h264_direct_dist_scale_factor(h, sl);
+     ff_h264_direct_ref_list_init(h, sl);
++#endif
+ 
+     if (h->avctx->skip_loop_filter >= AVDISCARD_ALL ||
+@@ -1980,4 +2001,7 @@
+ 
+     // slice_table is uint16_t initialized to 0xFFFF as a sentinel.
++#if CONFIG_LIBVIVE_AVC_SLICE_ADMISSION
++    return ff_vive_avc_slice_publish(h, sl, nal);
++#else
+     if (h->current_slice >= 0xFFFE) {
+         av_log(h->avctx, AV_LOG_ERROR, "Too many slices (%d)\n", h->current_slice + 1);
+@@ -2064,6 +2088,10 @@
+ 
+     return 0;
+-}
+-
++#endif
++}
++
++#if CONFIG_LIBVIVE_AVC_SLICE_ADMISSION
++#include <avc_slice_admission_adapter.h>
++#else
+ int ff_h264_queue_decode_slice(H264Context *h, const H2645NAL *nal)
+ {
+@@ -2208,4 +2236,6 @@
+     }
+ }
++
++#endif
+ 
+ static av_always_inline void fill_filter_caches_inter(const H264Context *h,

@@ -8,6 +8,7 @@
 #include "hevc_filter.h"
 
 #ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
+bool vive_ff_plane_window(uint64_t stride, uint64_t rows, uint64_t row_bytes, uint64_t *origin, uint64_t *span);
 bool vive_hevc_inverse_transform(uint8_t *, size_t, uint8_t *, size_t, uint64_t size,
                                  uint64_t limit, uint64_t depth, uint64_t big, uint64_t sine);
 bool vive_hevc_inverse_dc(uint8_t *, size_t, uint64_t depth, uint64_t big);

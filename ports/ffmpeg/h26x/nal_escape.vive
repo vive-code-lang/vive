@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.26x emulation-prevention bytes. The first two zeros remain part of the
+# current raw span; the byte following the inserted 03 starts the next span.
+import ../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+private fn next_escape src:bytes from -> position
+  i = from
+  while src.len - i >= 3
+    if src.u24be[i] <= 3 return i + 2
+    i += 1
+  return src.len
+
+fn h26x_escaped_size src:bytes -> size
+  input = extra = 0
+  while input < src.len
+    input = next_escape(src, input)?
+    if input != src.len
+      extra += 1
+  return src.len + extra
+
+fn h26x_escape_into src:bytes edit dst:mutbytes offset -> finish
+  input = 0
+  out = offset
+  while input < src.len
+    next = next_escape(src, input)?
+    run = next - input
+    # Earlier payload bytes remain visible when the caller's output ends.
+    # Clip this copy to the physical tail, then refuse the missing byte.
+    guard out <= dst.len
+    copy_size = min(run, dst.len - out)
+    invoke byte_copy src[input,copy_size] dst[out,copy_size] _ ?
+    guard copy_size == run
+    out += run
+    if next != src.len
+      dst[out] = 3
+      out += 1
+    input = next
+  return out

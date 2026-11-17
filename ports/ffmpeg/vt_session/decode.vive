@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import status.vive
+import config.vive
+places: word
+extern c sessions codec -> session = ff_vive_vts_session
+extern c state codec -> internal = ff_vive_vts_state
+extern c resources session -> desc instance = ff_vive_vts_resources
+extern c clear_desc session = ff_vive_vts_clear_desc
+extern c clear_instance session = ff_vive_vts_clear_instance
+extern c invalidate instance = ff_vive_vts_invalidate
+extern c info codec session -> kind raw previous width height pixel extra vp9 av1 = ff_vive_vts_info
+extern c set_codec session tag = ff_vive_vts_set_codec
+extern c register_pro codec = ff_vive_vts_register_pro
+extern c register_type tag = ff_vive_vts_register
+extern c make_description session tag width height spec -> desc = ff_vive_vts_description
+extern c make_session session internal spec attrs -> os = ff_vive_vts_create
+extern c report codec reason value = ff_vive_vts_report
+extern c compressed internal -> bytes size = ff_vive_vts_bytes
+extern c new_block bytes size -> block os = ff_vive_vts_block
+extern c new_sample desc block -> sample = ff_vive_vts_sample
+extern c decode instance sample -> os = ff_vive_vts_decode
+extern c wait_frames instance -> os = ff_vive_vts_wait
+extern c image internal -> pixel = ff_vive_vts_image
+extern c release_image pixel = ff_vive_vts_release_image
+extern c clear_image internal = ff_vive_vts_clear_image
+extern c retain_image internal pixel = ff_vive_vts_retain_image
+extern c need_restart internal -> needed = ff_vive_vts_restart
+extern c set_restart internal needed = ff_vive_vts_set_restart
+extern c report_image internal os = ff_vive_vts_report_image
+extern c bind_output codec frame -> rc = ff_vive_vts_bind
+
+fn vt_session_stop codec
+  session = sessions(codec)?
+  if session == 0 return
+  let desc instance
+  resources .. ?
+  if desc != 0
+    invoke vt_release_cf desc ?
+    clear_desc .. ?
+  if instance != 0
+    invalidate .. ?
+    invoke vt_release_cf instance ?
+    clear_instance .. ?
+
+fn vt_session_start codec no_sys invalid bad unknown -> status
+  session = sessions(codec)?
+  if session == 0
+    invoke report codec 0 0 ?
+    return 0 -% 1
+  let kind raw previous width height pixel extra vp9 av1 tag warn
+  info .. ?
+  invoke vt_codec_tag kind raw previous tag warn ?
+  if warn != 0
+    invoke report codec 1 raw ?
+  invoke set_codec session tag ?
+  if kind == 7
+    invoke register_pro codec ?
+  invoke register_type tag ?
+  spec = vt_decoder_config(codec, tag, extra, vp9, av1)?
+  if spec == 0
+    invoke report codec 2 0 ?
+    return 0 -% 1
+  desc = make_description(session, tag, width, height, spec)?
+  if desc == 0
+    invoke vt_release_cf spec ?
+    invoke report codec 3 0 ?
+    return 0 -% 1
+  attrs = vt_buffer_config(width, height, pixel)?
+  internal = state(codec)?
+  os = make_session(session, internal, spec, attrs)?
+  invoke vt_release_cf spec ?
+  if attrs != 0
+    invoke vt_release_cf attrs ?
+  if os != 0
+    invoke report codec 4 os ?
+  return vt_start_result(os, no_sys, invalid, bad, unknown)?
+
+fn vt_session_picture internal pixel os
+  old = image(internal)?
+  if old != 0
+    invoke release_image old ?
+    clear_image .. ?
+  if pixel == 0
+    if os != 0 -% 17694
+      invoke set_restart internal 1 ?
+    report_image .. ?
+    return
+  retain_image .. ?
+
+private fn submit instance desc bytes size -> result
+  let block os
+  new_block .. ?
+  sample = 0
+  if os == 0
+    sample = new_sample(desc, block)?
+  if block != 0
+    invoke vt_release_cf block ?
+  if sample == 0 return 0 -% 1
+  os = decode(instance, sample)?
+  if os == 0
+    os = wait_frames(instance)?
+  invoke vt_release_cf sample ?
+  return os
+
+fn vt_session_end codec frame no_sys invalid bad unknown external -> status
+  session = sessions(codec)?
+  internal = state(codec)?
+  needed = need_restart(internal)?
+  if needed != 0
+    invoke set_restart internal 0 ?
+    invoke report codec 5 0 ?
+    invoke vt_session_stop codec ?
+    started = vt_session_start(codec, no_sys, invalid, bad, unknown)?
+    if started != 0 return external
+  let desc instance bytes size
+  resources .. ?
+  compressed .. ?
+  if instance == 0 || bytes == 0 || size == 0 return bad
+  os = submit(instance, desc, bytes, size)?
+  if os != 0
+    if os == 0 -% 12911 || os == 0 -% 12903
+      invoke set_restart internal 1 ?
+    invoke report codec 6 os ?
+    return unknown
+  got = image(internal)?
+  if got == 0 return unknown
+  return bind_output(codec, frame)?
+
+fn vt_current_state codec -> internal
+  return state(codec)?
+
+fn vt_current_image internal -> pixel
+  return image(internal)?
+
+fn vt_drop_image pixel
+  release_image .. ?

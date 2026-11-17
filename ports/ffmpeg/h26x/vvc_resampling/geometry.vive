@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+# Frame window offsets are in luma samples. PPS offsets are component samples.
+fn vpr_window size left right subshift -> first last extent
+  first = left << subshift
+  last = right << subshift
+  extent = size - first - last
+
+# H.266 8.3.2 derives one Q14 ratio per axis from the effective dimensions.
+fn vpr_ratio scaled current reference coded ref_coded limit min_cb -> ratio
+  if scaled == 0
+    guard coded == ref_coded
+    return 16384
+  guard current != 0, reference != 0
+  guard (current | reference) >> 63 == 0
+  guard reference <= current * 2, current <= reference * 8
+  minimum = max(min_cb, 8)
+  if minimum < coded
+    guard reference * (coded - minimum) <= current * limit
+  return ((reference << 14) + (current >> 1)) / current
+
+# H.266 8.5.6.3.1. The block address is in component samples. Subtract the
+# current window before scaling and add the reference window afterwards.
+fn vpr_position block current reference motion ratio subshift chroma collocated -> phase step
+  centered = (block << (4 + subshift)) - (current << 4) + motion
+  mapped = centered * ratio
+  if chroma && collocated == 0
+    mapped += (ratio - 16384) << 3
+  sign = mapped >> 63
+  magnitude = if sign then 0 - mapped else mapped
+  rounded = (magnitude + (128 << subshift)) >> (8 + subshift)
+  if sign
+    rounded = 0 - rounded
+  phase = rounded + (reference << (10 - subshift)) + (32 >> chroma)
+  step = (ratio + 8) >> 4

@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../order.vive
+places: word
+
+extern c drop_sequence job = CBS_AV1_DROP_SEQUENCE
+extern c drop_header job = CBS_AV1_DROP_FRAME_HEADER
+extern c reset_refs job = CBS_AV1_RESET_REFS
+extern c drop_metadata job is_t35 = CBS_AV1_DROP_METADATA
+
+fn cbs_av1_release job close
+  if close != 0
+    drop_sequence .. ?
+  drop_header .. ?
+  if close == 0
+    reset_refs .. ?
+
+fn cbs_av1_metadata_drop job tag
+  if tag in [1, 2, 3, 5] return
+  is_t35 = 0
+  if tag == 4
+    is_t35 = 1
+  drop_metadata .. ?
+
+fn cbs_av1_tile_shift block target -> shift
+  size, shift = block, 0
+  while size < target
+    size = size <<% 1
+    shift +%= 1
+
+fn cbs_av1_relative enabled bits a b -> delta
+  if enabled == 0 return 0
+  return av1_order_distance(a, b, bits)?

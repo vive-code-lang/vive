@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# OSStatus meanings are part of VideoToolbox's public ABI.
+places: word
+fn vt_start_result os no_sys invalid bad_data unknown -> status
+  if os == 0 return 0
+  if os == 0 -% 12913 || os == 0 -% 12910 || os == 0 -% 12906 return no_sys
+  if os == 0 -% 12911 return invalid
+  if os == 0 -% 12909 return bad_data
+  return unknown
+
+fn vt_codec_tag kind tag previous -> codec warn
+  if kind == 1 return 0x68323633, 0
+  if kind == 2 return 0x61766331, 0
+  if kind == 3 return 0x68766331, 0
+  if kind == 4 return 0x6d703176, 0
+  if kind == 5 return 0x6d703276, 0
+  if kind == 6 return 0x6d703476, 0
+  if kind == 8 return 0x76703039, 0
+  if kind == 9 return 0x61763031, 0
+  if kind != 7 return previous, 0
+  cv = ((tag & 255) << 24) | ((tag & 0xff00) << 8) | ((tag >> 8) & 0xff00) | ((tag >> 24) & 255)
+  # Canonical ProRes tags are apco, apcs, apcn, apch, ap4h and ap4x.
+  if cv == 0x6170636f || cv == 0x61706373 || cv == 0x6170636e || cv == 0x61706368 || cv == 0x61703468 || cv == 0x61703478 return cv, 0
+  return cv, 1

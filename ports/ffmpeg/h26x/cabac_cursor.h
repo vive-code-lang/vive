@@ -42,7 +42,8 @@ typedef struct FFCabacView {
 static inline FFCabacView ff_vive_cabac_input(const CABACContext *c)
 {
     ptrdiff_t left = c->bytestream_end - c->bytestream;
-    return (FFCabacView){ c->bytestream, left + AV_INPUT_BUFFER_PADDING_SIZE, FFMAX(0, left) };
+    return (FFCabacView){ c->bytestream,
+                          FFMAX(0, left + AV_INPUT_BUFFER_PADDING_SIZE), FFMAX(0, left) };
 }
 
 static inline void ff_vive_cabac_advance(CABACContext *c, uint64_t low, uint64_t range,

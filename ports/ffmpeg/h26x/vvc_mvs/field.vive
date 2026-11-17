@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg VVC motion-field records, Copyright (c) 2023 Nuo Mi.
+places: word
+arithmetic wrapping
+
+# Offsets refer to bytes in the original decoder table. Each native MvField is
+# two signed (x,y) vectors, two reference indices and four prediction flags.
+fn vvc_mv_vector fields:bytes at list big -> x y
+  pos = at + list * 8
+  raw_x = Word(fields.u32(big)[pos])
+  raw_y = Word(fields.u32(big)[pos + 4])
+  sext x raw_x 32
+  sext y raw_y 32
+
+fn vvc_mv_same a:bytes first:word b:bytes second ibc -> yes
+  if b.len == 0 return 0
+  if ibc != 0 return a.u64le[first] == b.u64le[second]
+  flags = a[first + 20]
+  if flags != b[second + 20] return 0
+  for list in 0..2
+    if (flags & (1 << list)) != 0
+      if a[first + 16 + list] != b[second + 16 + list] return 0
+      if a.u64le[first + list * 8] != b.u64le[second + list * 8] return 0
+  return 1
+
+
+fn vvc_mv_put_vector edit fields:mutbytes at list x y big
+  pos = at + list * 8
+  fields.u32(big)[pos] = x & 0xffffffff
+  fields.u32(big)[pos + 4] = y & 0xffffffff

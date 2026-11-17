@@ -1,36 +1,28 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg libavfilter/af_afade.c, Copyright (c) 2013–2015 Paul B Mahol.
 import gain.vive
-import ../../../../core/std/int_float.vive
+import ../../../../core/std/native/float_to_int.vive
 
 places: word
 arithmetic wrapping
 
-private ambient integer_part f64.trunc_i32
-private ambient mix_samples f64.expr x0*x1 + x2*x3
-extern c round_wide bits -> raw = vfade_llrint
+private ambient mix_samples f64.native_expr x0 * x1 + x2 * x3
+private ambient scale_sample f64.native_expr x0 * x1
+private ambient from_signed f64.from_i32
+private ambient widen f64.from_f32
+private ambient narrow_sample f32.from_f64
 
-# A full-scale crossfade can exceed the signed PCM range. Use the native
-# math library's domain result for overflowing conversions. Scaling Q32.0
-# to Q32.32 gives llrint the same signed range as the destination.
-private fn encode_pcm edit value:f64 precision -> raw
-  let whole, scale wide:f64
-  invoke integer_part value whole else overflow
-  goto narrow
-  overflow:
-  fp.from_bits scale 0x41f0000000000000
-  wide = value * scale
-  bits = wide.bits
-  converted = round_wide(bits)?
-  whole = converted >> 32
-  narrow:
+# Ordinary PCM conversion truncates toward zero. At overflow the native
+# instruction supplies its target's integral result, including its FP flags.
+private fn encode_pcm value:f64 precision -> raw
+  whole = native_f64_trunc_i32(value)?
   if precision == 16 return whole & 65535
   return whole & 0xffffffff
 
 static for (kind, precision) in [(s16, 16), (s32, 32)]
   private fn decode_{kind} raw -> value:f64
     sext signed raw precision
-    i64_to_f64 signed value ?
+    value = from_signed(signed)?
 
   private fn encode_{kind} edit value:f64 -> raw
     encode_pcm value precision raw ?
@@ -38,14 +30,14 @@ static for (kind, precision) in [(s16, 16), (s32, 32)]
 private fn decode_f32 raw -> value:f64
   let narrow:f32
   fp.from_bits narrow raw ?
-  fp.convert value narrow
+  value = widen(narrow)?
 
 private fn decode_f64 raw -> value:f64
   fp.from_bits value raw
 
 private fn encode_f32 edit value:f64 -> raw
   let narrow:f32
-  fp.convert narrow value
+  narrow = narrow_sample(value)?
   raw = narrow.bits
 
 private fn encode_f64 edit value:f64 -> raw = value.bits
@@ -83,7 +75,9 @@ static for (kind, layout, width) in [(s16, u16, 2), (s32, u32, 4), (f32, u32, 4)
           value = combined
           drop other, combined
         else
-          value *= g0
+          combined = scale_sample(value, g0)?
+          value = combined
+          drop combined
         encode_{kind} value result ?
         dst.layout(big)[at] = result
         drop value, result

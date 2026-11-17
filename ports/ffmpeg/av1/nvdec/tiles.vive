@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg AV1 NVDEC, copyright 2020 Timo Rothenpieler.
+
+places: word
+
+extern c reserve_offsets job count -> status = ff_vive_av1_nv_reserve_offsets
+extern c borrow_packet job size = ff_vive_av1_nv_borrow
+extern c append_packet job base size -> status = ff_vive_av1_nv_append
+extern c tile job index -> offset length = ff_vive_av1_nv_tile
+extern c put_range job index begin end = ff_vive_av1_nv_put_range
+extern c publish_length job length = ff_vive_av1_nv_publish
+
+# A whole frame borrows its packet. Split tile groups accumulate into one
+# owned buffer, and each tile records a half-open byte interval within it.
+fn av1_nv_slice job cols rows first last base size -> status
+  let reserved grown
+  count = cols *% rows
+  invoke reserve_offsets job count reserved ?
+  if (reserved >> 63) != 0 return reserved
+  complete = (last -% first +% 1) & 0xffffffff
+  index, limit, origin = first, last +% 1, base
+  if count == complete
+    borrow_packet .. ?
+    index, limit, origin = 0, count, 0
+  else
+    invoke append_packet job base size grown ?
+    if (grown >> 63) != 0 return grown
+  while index < limit
+    let offset length
+    tile .. ?
+    begin = origin +% offset
+    end = begin +% length
+    put_range .. ?
+    drop offset
+    drop length
+    index +%= 1
+  if count != complete
+    length = base +% size
+    publish_length .. ?
+  return 0

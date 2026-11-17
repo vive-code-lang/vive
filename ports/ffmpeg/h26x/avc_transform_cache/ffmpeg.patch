@@ -1,0 +1,58 @@
+--- a/configure
++++ b/configure
+@@ -234,4 +234,5 @@
+   --enable-libfdk-aac      enable AAC de/encoding via libfdk-aac [no]
+   --enable-libflite        enable flite (voice synthesis) support via libflite [no]
++  --enable-libvive-avc-transform-cache enable Surface H.264 transform eligibility and history [no]
+   --enable-libfontconfig   enable libfontconfig, useful for drawtext filter [no]
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
+@@ -2046,4 +2047,5 @@
+     libdc1394
+     libflite
++    libvive_avc_transform_cache
+     libfontconfig
+     libfreetype
+@@ -7261,4 +7263,6 @@
+ enabled libflite          && require libflite "flite/flite.h" flite_init $flite_extralibs
+ enabled fontconfig        && enable libfontconfig
++enabled libvive_avc_transform_cache && { require libvive_avc_transform_cache vive_avc_transform_cache.h vive_avc_record_coefficients -lvive_avc_transform_cache;
++    avcodec_extralibs="$avcodec_extralibs libvive_avc_transform_cache_extralibs"; }
+ enabled libfontconfig     && require_pkg_config libfontconfig fontconfig "fontconfig/fontconfig.h" FcInit
+ enabled libfreetype       && require_pkg_config libfreetype freetype2 "ft2build.h FT_FREETYPE_H" FT_Init_FreeType
+--- a/libavcodec/h264_mvpred.h
++++ b/libavcodec/h264_mvpred.h
+@@ -68,7 +68,14 @@
+ }
+ 
++#if CONFIG_LIBVIVE_AVC_TRANSFORM_CACHE
++#include <avc_transform_cache_adapter.h>
++#endif
++
+ static av_always_inline void write_back_non_zero_count(const H264Context *h,
+                                                        H264SliceContext *sl)
+ {
++#if CONFIG_LIBVIVE_AVC_TRANSFORM_CACHE
++    ff_vive_record_coefficients(h, sl);
++#else
+     const int mb_xy    = sl->mb_xy;
+     uint8_t *nnz       = h->non_zero_count[mb_xy];
+@@ -90,4 +97,5 @@
+         AV_COPY32(&nnz[44], &nnz_cache[4 + 8 * 14]);
+     }
++#endif
+ }
+ 
+@@ -157,4 +165,7 @@
+ static av_always_inline int get_dct8x8_allowed(const H264Context *h, H264SliceContext *sl)
+ {
++#if CONFIG_LIBVIVE_AVC_TRANSFORM_CACHE
++    return ff_vive_sub_transform(h, sl);
++#else
+     if (h->ps.sps->direct_8x8_inference_flag)
+         return !(AV_RN64A(sl->sub_mb_type) &
+@@ -165,4 +176,5 @@
+                  ((MB_TYPE_16x8 | MB_TYPE_8x16 | MB_TYPE_8x8 | MB_TYPE_DIRECT2) *
+                   0x0001000100010001ULL));
++#endif
+ }
+ 

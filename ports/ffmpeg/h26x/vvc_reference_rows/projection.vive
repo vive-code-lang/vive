@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../vvc_resampling/geometry.vive
+places: word
+arithmetic wrapping
+
+# Preserve FFmpeg's unscaled wait in luma rows. Motion is signed Q4.
+fn vcrw_unscaled y height motion dmvr top span -> row
+  integer_mv = ((motion ^ 0x8000000000000000) >> 4) - 0x0800000000000000
+  end = y + integer_mv + height
+  if end >> 63
+    clipped = top
+  else
+    clipped = max(top, min(end, top + span))
+  return clipped + dmvr + 4
+
+# Largest reference-picture row read by a scaled component. The edge copier
+# can fetch floor(next phase) - 1 as well as floor(last phase). Include its
+# interpolation halo, clip to the reference subpicture, then return luma rows.
+fn vcrw_component y height motion dmvr ratio current reference shift refshift chroma collocated top span -> row
+  block = y >> shift
+  samples = height >> shift
+  upper_mv = motion + (dmvr << 4)
+  phase, step = vpr_position(block, current, reference, upper_mv, ratio, shift, chroma, collocated)?
+  halo = if chroma then 2 else 4
+  last = phase + step * (samples - 1) + max(step, 1024) - 1024 + (halo << 10)
+  first = top >> refshift
+  count = span >> refshift
+  bottom = first + count - 1
+  if last >> 63
+    clipped = first
+  else
+    clipped = max(first, min(last >> 10, bottom))
+  return ((clipped + 1) << refshift) - 1

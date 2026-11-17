@@ -9,7 +9,8 @@ from bsf import annexb_build
 ROOTS = {
     "transform.vive": ("hevc_inverse_transform", "hevc_inverse_dc", "hevc_dequant",
                        "hevc_rdpcm", "hevc_add_residual", "hevc_pcm"),
-    "../hevc_mc/motion.vive": ("hevc_predict", "hevc_compose"),
+    "../../avutil/plane_window.vive": ("ff_plane_window",),
+    "../hevc_mc/motion.vive": ("hevc_motion_windows", "hevc_motion_block", "hevc_compose"),
     "../hevc_filter/sao.vive": ("hevc_sao_band", "hevc_sao_edge", "hevc_sao_restore"),
     "../hevc_filter/deblock.vive": ("hevc_deblock",),
 }
