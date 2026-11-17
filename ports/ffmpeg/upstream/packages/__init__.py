@@ -1,9 +1,13 @@
 """Ordinary checked providers built with the FFmpeg compiler and Core runtime."""
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from collections.abc import Callable
 from importlib import import_module
 from pathlib import Path
 from pkgutil import iter_modules
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from avutil.local_exports import NativeLibrary
 
 ConfigFlags = str | tuple[str, ...]
 
@@ -21,6 +25,8 @@ class Package:
     native_patches: tuple[str, ...] = ()
     caller_conditions: tuple[tuple[str, ConfigFlags], ...] = ()
     caller_features: tuple[tuple[str, ConfigFlags, tuple[str, ...]], ...] = ()
+
+    co_compiled: tuple[tuple[str, "NativeLibrary"], ...] = field(default=(), kw_only=True)
 
     # Source-only command components are linked into this program after configure.
     program_library: tuple[str, str] | None = None
