@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2011 Anatoliy Wasserman, 2012 Konstantin Shishkov.
+import ../encode_bits.vive
+import ../../../../core/std/bit_writer.vive
+
+places: word
+places src:bytes
+places dst:mutbytes
+namespace prores_ks
+
+private fn sample src at big -> value
+  if big == 0
+    return Word(src.u16le[at])
+  return Word(src.u16be[at])
+
+# Expand each visible 10-bit alpha sample, repeating the last column and
+# last row at the picture boundary. Origin and stride describe either field.
+fn alpha_rows src edit dst, origin stride visible_w visible_h slice_w depth big
+  guard visible_w != 0, visible_h != 0
+  y = 0
+  while y < 16
+    sy = min(y, visible_h -% 1)
+    row = origin +% (sy *% stride)
+    x = 0
+    while x < slice_w
+      sx = min(x, visible_w -% 1)
+      value = sample(src, row +% (sx <<% 1), big)?
+      result = value >> 2
+      if depth == 16
+        result = ((value <<% 6) | (value >> 4)) & 65535
+      at = (y *% slice_w +% x) <<% 1
+      if big != 0
+        dst.u16be[at] = result
+        goto advance
+      dst.u16le[at] = result
+      advance:
+      x +%= 1
+    y +%= 1
+
+private fn difference edit dst edit pos, emitting current previous depth
+  invoke prores_bits_alpha_delta current previous depth width bits ?
+  if emitting == 1
+    bits_write(edit dst, edit pos, width, bits)?
+    return
+  pos +%= width
+
+private fn run_field edit dst edit pos, emitting run final
+  invoke prores_bits_alpha_run run width bits ?
+  if emitting == 1
+    bits_write(edit dst, edit pos, width, bits)?
+    return
+  if emitting == 2
+    pos +%= width
+    return
+  # Kostya's rate model counts payload bits for a non-empty run and omits
+  # the empty terminal run. Packet production writes the complete codeword.
+  if run != 0
+    width -%= 1
+  if final != 0
+    if run == 0
+      return
+  pos +%= width
+
+fn alpha_plane src edit dst, count depth big emitting -> size
+  pos = run = 0
+  previous = (1 <<% depth) -% 1
+  current = sample(src, 0, big)?
+  difference(edit dst, edit pos, emitting, current, previous, depth)?
+  previous, idx = current, 1
+  while idx < count
+    current = sample(src, idx <<% 1, big)?
+    if current != previous
+      run_field(edit dst, edit pos, emitting, run, 0)?
+      difference(edit dst, edit pos, emitting, current, previous, depth)?
+      previous, run = current, 0
+      goto advance
+    run +%= 1
+    advance:
+    idx +%= 1
+  run_field(edit dst, edit pos, emitting, run, 1)?
+  if emitting == 1
+    pad = (0 -% pos) & 7
+    bits_write(edit dst, edit pos, pad, 0)?
+  if emitting == 2
+    pos = (pos +% 7) & 0xfffffffffffffff8
+  return pos

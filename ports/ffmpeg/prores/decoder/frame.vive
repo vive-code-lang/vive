@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+
+places: word
+places data:bytes
+
+extern c pr_bad job reason = ff_vive_pr_bad
+extern c pr_dimensions job width height -> changed = ff_vive_pr_dimensions
+extern c pr_raw job field alpha -> old = ff_vive_pr_raw
+extern c pr_format job field alpha pixel force = ff_vive_pr_format
+extern c pr_color job primaries transfer matrix = ff_vive_pr_color
+extern c pr_quant job plane mode offset = ff_vive_pr_quant
+
+# FFmpeg publishes dimensions before checking alpha, color and matrices.
+fn prores_read_header job data depth skip_alpha -> next field
+  stage(results)
+  let changed old
+  n = data.len
+  bytes.read size data ProresAtom.header ?
+  next = size +% 8
+  guard next <= n else wrong_size
+  bytes.read version data ProresAtom.version ?
+  guard version <= 1 else unsupported
+  bytes.read width data ProresAtom.width ?
+  bytes.read height data ProresAtom.height ?
+  pr_dimensions .. ?
+  bytes.read flags data ProresAtom.flags ?
+  field = (flags >> 2) & 3
+  bytes.read alpha data ProresAtom.alpha ?
+  alpha &= 15
+  pr_raw .. ?
+  guard alpha <= 2 else wrong_alpha
+  if skip_alpha != 0
+    alpha = 0
+  force = changed
+  if old != field
+    force = 1
+  pixel = 0
+  if depth != 10
+    pixel = 4
+  if (flags & 192) == 192
+    pixel +%= 2
+  if alpha != 0
+    pixel +%= 1
+  pr_format .. ?
+  bytes.read primaries data ProresAtom.primaries ?
+  bytes.read transfer data ProresAtom.transfer ?
+  bytes.read matrix data ProresAtom.matrix ?
+  pr_color .. ?
+  bytes.read tables data ProresAtom.tables ?
+  set offset ProresAtom.extent
+  static for (plane, mask) in [(0, 2), (1, 1)]
+    if (tables & mask) != 0
+      end = offset +% 64
+      guard end <= n else short_matrix
+      invoke pr_quant job plane 1 offset ?
+      offset = end
+    else
+      invoke pr_quant job plane 0 offset ?
+  return
+  wrong_size:
+  invoke pr_bad job 1 ?
+  fail
+  unsupported:
+  invoke pr_bad job 2 ?
+  fail
+  wrong_alpha:
+  invoke pr_bad job 3 ?
+  fail
+  short_matrix:
+  invoke pr_bad job 4 ?
+  fail

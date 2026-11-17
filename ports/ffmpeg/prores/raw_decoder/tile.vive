@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg ProRes RAW tile reconstruction, (c) 2023-2025 Paul B Mahol and (c) 2025 Lynne.
+import entropy.vive
+
+places: word
+places src scan weights:bytes
+places block matrix:mutbytes
+arithmetic wrapping
+
+extern c noescape raw_put job x y second_row, samples:mutbytes, quant:bytes = ff_vive_raw_put
+
+# The pinned bytestream reader returns zero for an incomplete 16-bit size.
+private fn part_size src size at -> count
+  if at + 2 > size return 0
+  count = src.u16be[at]
+
+private fn component job src scan block matrix offset size shift tile_x tile_y color big reader
+  remaining = src.len - offset
+  invoke prores_raw_coefficients src[offset,remaining] scan block size shift big reader ?
+  blocks = Word(1) << shift
+  for i in 0..blocks
+    at = i * 128
+    x = tile_x + (color & 1) + i * 16
+    second_row = color >> 1
+    invoke raw_put job x tile_y second_row block[at,128] matrix ?
+
+# Input length excludes FFmpeg's guaranteed readable packet padding. Each
+# component writes its Bayer parity through the same checked block transform.
+fn prores_raw_decode_tile job src scan weights block matrix size width shift tile_x tile_y big reader -> status
+  on fail goto component_error
+  if tile_x >= width return 0
+  offset = Word(src[0]) >> 3
+  scale = src[1]
+  first = part_size(src, size, 2)?
+  second = part_size(src, size, 4)?
+  third = part_size(src, size, 6)?
+  used = offset + first + second + third
+  if used > size return 1
+  fourth = size - used
+  for i in 0..64
+    weight = weights[i]
+    matrix.u16(big)[i * 2] = (weight * scale) >> 1
+  static for (length, color) in [(first, 2), (second, 1), (third, 3), (fourth, 0)]
+    component job src scan block matrix offset length shift tile_x tile_y color big reader?
+    offset += length
+  return 0
+  component_error:
+  return 2

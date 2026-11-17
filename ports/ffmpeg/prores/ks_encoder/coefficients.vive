@@ -1,0 +1,94 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2011 Anatoliy Wasserman, 2012 Konstantin Shishkov.
+import ../encode_bits.vive
+import ../codebooks.vive
+import ../../../../core/std/bit_writer.vive
+
+places: word
+places src scan matrix:bytes
+places dst:mutbytes
+namespace prores_ks
+
+private fn native16 src index big -> value
+  at = index <<% 1
+  if big != 0
+    return Word(src.u16be[at])
+  return Word(src.u16le[at])
+
+# Quantization divides signed 16-bit coefficients toward zero. The distortion
+# term is the magnitude discarded by the division.
+private fn quant src index big bias scale -> coefficient residue
+  value = native16(src, index, big)?
+  signed = (value ^ 0x8000) -% 0x8000 -% bias
+  sign = 0 -% (signed >> 63)
+  mag = (signed ^ sign) -% sign
+  divmod quotient rem mag scale ?
+  return (quotient ^ sign) -% sign, rem
+
+private fn field edit dst edit pos, emitting width value
+  if emitting == 0
+    pos +%= width
+    return
+  bits_write(edit dst, edit pos, width, value)?
+
+private fn symbol edit dst edit pos, emitting book value
+  invoke prores_bits_vlc book value width bits ?
+  field(edit dst, edit pos, emitting, width, bits)?
+
+private fn dc src edit dst, block big scale emitting edit previous sign dc_book pos loss
+  index = block <<% 6
+  invoke quant src index big 0x4000 scale current residue ?
+  # The reference estimator charges the second block's DC residue twice.
+  if block == 1
+    loss +%= residue
+  loss +%= residue
+  invoke prores_bits_dc_delta current previous sign value next ?
+  book = dc_book
+  invoke prores_dc_book book ?
+  symbol(edit dst, edit pos, emitting, book, value)?
+  dc_book = min(value, 6)
+  sign, previous = next, current
+
+private fn ac src edit dst, index big scale emitting edit pos loss run prev_run prev_level
+  invoke quant src index big 0 scale level residue ?
+  loss +%= residue
+  if level == 0
+    run +%= 1
+    return
+  negative = level >> 63
+  mask = 0 -% negative
+  mag = (level ^ mask) -% mask
+  run_book, level_book = prev_run, prev_level
+  invoke prores_run_book run_book ?
+  invoke prores_level_book level_book ?
+  symbol(edit dst, edit pos, emitting, run_book, run)?
+  symbol(edit dst, edit pos, emitting, level_book, mag -% 1)?
+  field(edit dst, edit pos, emitting, 1, negative)?
+  prev_run, prev_level, run = min(run, 15), min(mag, 9), 0
+
+# Scan order visits the same coefficient in every block before advancing to
+# the next frequency. Use that ordering for both packet emission and the
+# encoder's trellis bit/error estimate.
+fn coefficients src scan matrix edit dst, blocks big emitting -> bits error
+  pos = loss = 0
+  scale = native16(matrix, 0, big)?
+  invoke quant src 0 big 0x4000 scale previous first_residue ?
+  code = prores_bits_signed(previous)?
+  symbol(edit dst, edit pos, emitting, 184, code)?
+  dc_book, sign, block = 5, 0, 1
+  while block < blocks
+    dc(src, edit dst, block, big, scale, emitting, edit previous, edit sign, edit dc_book, edit pos, edit loss)?
+    block +%= 1
+  prev_run, prev_level, run, frequency = 4, 2, 0, 1
+  while frequency < 64
+    order = scan[frequency]
+    scale = native16(matrix, order, big)?
+    block = 0
+    while block < blocks
+      index = (block <<% 6) +% order
+      ac(src, edit dst, index, big, scale, emitting, edit pos, edit loss, edit run, edit prev_run, edit prev_level)?
+      block +%= 1
+    frequency +%= 1
+  pad = (0 -% pos) & 7
+  field(edit dst, edit pos, emitting, pad, 0)?
+  return pos, loss

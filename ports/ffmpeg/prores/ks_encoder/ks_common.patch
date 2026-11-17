@@ -1,0 +1,23 @@
+--- a/libavcodec/proresenc_kostya_common.c
++++ b/libavcodec/proresenc_kostya_common.c
+@@ -22,4 +22,5 @@
+  */
+ 
++#include "config.h"
+ #include "libavutil/pixdesc.h"
+ #include "avcodec.h"
+@@ -29,4 +30,7 @@
+ #include "proresenc_kostya_common.h"
+ 
++#if CONFIG_LIBVIVE_PRORES_KS
++#include "ks_config.h"
++#else
+ static const uint8_t prores_quant_matrices[][64] = {
+     { // proxy
+@@ -311,4 +315,6 @@
+ }
+ 
++#endif
++
+ uint8_t *ff_prores_kostya_write_frame_header(AVCodecContext *avctx, ProresContext *ctx,
+                                              uint8_t **orig_buf, int flags,
