@@ -145,50 +145,24 @@ private fn mc_integer(source, edit target, edit so doff, stride width height uni
 
 arithmetic wrapping
 
-# Distinct reference and output planes keep their original borrow modes.
-fn h264_mc_chroma(source, edit target, edit so doff, stride depth width height x y avg) -> out
-  let unit cols rows sx sy a b c d
-  unit, cols, rows, sx, sy = mc_geometry(stride, depth, width, height, x, y, avg)?
-  mc_span(source, so, stride, rows, cols, unit)?
-  mc_span(target, doff, stride, height, width, unit)?
-  guard height != 0 else done
-  if x + y == 0
-    mc_integer(source, edit target, edit so, edit doff, stride, width, height, unit, avg)?
-    goto done
-  a, b, c, d = mc_weights(x, y)?
-  sr, dr, i = so, doff, 0
-  repeat
-    si, di, j = sr, dr, 0
-    repeat
-      value = mc_filter(source, si, sx, sy, unit, a, b, c, d)?
-      mc_write(edit target, di, unit, avg, edit value)?
-      drop(value)
-      si += unit
-      di += unit
-      j += 1
-    until j >= width
-    sr += stride
-    dr += stride
-    i += 1
-  until i >= height
-  done:
-  out = width * height
-
-# Interleaved field views can share an allocation. A single exclusive plane
-# preserves per-pixel read/write order even when their physical extents intersect.
-fn h264_mc_chroma_shared(edit plane:mutbytes, so doff stride depth width height x y avg) -> out
-  let unit cols rows sx sy a b c d
-  unit, cols, rows, sx, sy = mc_geometry(stride, depth, width, height, x, y, avg)?
-  mc_span(plane, so, stride, rows, cols, unit)?
-  mc_span(plane, doff, stride, height, width, unit)?
-  if height != 0
+family Chroma(operation, frame, input, output, separate)
+  fn operation: frame
+    let unit cols rows sx sy a b c d
+    unit, cols, rows, sx, sy = mc_geometry(stride, depth, width, height, x, y, avg)?
+    mc_span(input, so, stride, rows, cols, unit)?
+    mc_span(output, doff, stride, height, width, unit)?
+    guard height != 0 else done
+    static if separate
+      if x + y == 0
+        mc_integer(input, edit output, edit so, edit doff, stride, width, height, unit, avg)?
+        goto done
     a, b, c, d = mc_weights(x, y)?
     sr, dr, i = so, doff, 0
     repeat
       si, di, j = sr, dr, 0
       repeat
-        value = mc_filter(plane, si, sx, sy, unit, a, b, c, d)?
-        mc_write(edit plane, di, unit, avg, edit value)?
+        value = mc_filter(input, si, sx, sy, unit, a, b, c, d)?
+        mc_write(edit output, di, unit, avg, edit value)?
         drop(value)
         si += unit
         di += unit
@@ -198,4 +172,14 @@ fn h264_mc_chroma_shared(edit plane:mutbytes, so doff stride depth width height 
       dr += stride
       i += 1
     until i >= height
-  out = width * height
+    done:
+    out = width * height
+
+# Distinct reference and output planes keep their original borrow modes.
+signature disjoint_chroma(source, edit target, edit so doff, stride depth width height x y avg) -> out
+instantiate Chroma(h264_mc_chroma, disjoint_chroma, source, target, true)
+
+# Interleaved field views can share an allocation. A single exclusive plane
+# preserves per-pixel read/write order even when their physical extents intersect.
+signature in_place_chroma(edit plane:mutbytes, so doff stride depth width height x y avg) -> out
+instantiate Chroma(h264_mc_chroma_shared, in_place_chroma, plane, plane, false)

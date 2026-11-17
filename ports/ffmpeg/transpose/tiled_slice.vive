@@ -91,3 +91,18 @@ family TiledSlice(compactTile, rgba)
       yt = ye
     finish:
     written = count * row
+
+family Rgb24Tile(bounded)
+  private fn square4_3: square8_1_signature
+    let p00 p01 p02 p03 p10 p11 p12 p13
+    let p20 p21 p22 p23 p30 p31 p32 p33
+    let s d step
+    last = 3
+    s, d, step = transpose_tile_origin(s0, d0, colStep, dstStep, last)?
+    static for (source, target, value, field) in [(p00, p01, p02, p03), (p10, p11, p12, p13), (p20, p21, p22, p23), (p30, p31, p32, p33)]
+      source, target, value, field = transpose_read_rgb4(src, edit s, srcStep)?
+    static for (source, target, value, field) in [(p00, p10, p20, p30), (p01, p11, p21, p31), (p02, p12, p22, p32), (p03, p13, p23, p33)]
+      static if bounded
+        invoke write_rgb4(dst[d,12], d, step, source, target, value, field) ?
+      static if !bounded
+        write_rgb4(dst, edit d, step, source, target, value, field)?
