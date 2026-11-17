@@ -2,7 +2,7 @@ import frame.vive
 
 # Project an existing field without exposing its private representation.
 # Modes are null, integer bits, boolean, text length, and text byte.
-fn observe(edit doc:ref<TypedDocument>, slot mode index:word) -> out:word
+fn observe edit doc:ref<TypedDocument> slot mode index:word -> out:word
   let field:ref<Field>
   invoke document_get doc slot field else absent
   if mode != 0

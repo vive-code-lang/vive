@@ -11,7 +11,7 @@ places collection:ref<TypedCollection>
 # Zero is the public unlimited limit. The cursor takes ownership of the operand.
 namespace typed_scan
 
-fn open(start limit operation slot, edit declared:ref<Field>, take operand:Field) -> cursor ! operand
+fn open start limit operation slot edit declared:ref<Field> take operand:Field -> cursor ! operand
   guard operation <= 1 else unsupported
   mode = operation
   guard operation != 0 else ready
@@ -33,7 +33,7 @@ fn open(start limit operation slot, edit declared:ref<Field>, take operand:Field
   fail
 
 # A successful exhaustion returns found=0. A wrong stored kind takes err.
-fn next_visible(edit collection, edit cursor, inclusive) -> found handle
+fn next_visible edit collection edit cursor, inclusive -> found handle
   let equal, needle resident:ref<Field>, doc:ref<TypedDocument>
   with edit cursor as .. key operand
     needle = &operand
@@ -78,12 +78,12 @@ fn next_visible(edit collection, edit cursor, inclusive) -> found handle
     drop handle
     fail
 
-fn next(edit collection, edit cursor) -> found handle
+fn next edit collection edit cursor -> found handle
   inclusive = 0
   found, handle = next_visible(edit collection, edit cursor, inclusive)?
 
 # A matched row may have an absent projected slot or an occupied null Field.
-fn project_visible(edit collection, edit handle, slot inclusive) -> projected:ref<Field>@collection
+fn project_visible edit collection edit handle, slot inclusive -> projected:ref<Field>@collection
   let doc:ref<TypedDocument>
   if try typed_collection_get_visible(..)
     if try invoke document_get(doc, slot, projected)
@@ -92,6 +92,6 @@ fn project_visible(edit collection, edit handle, slot inclusive) -> projected:re
     drop(doc)
   fail
 
-fn project(edit collection, edit handle, slot) -> projected:ref<Field>@collection
+fn project edit collection edit handle, slot -> projected:ref<Field>@collection
   inclusive = 0
   project_visible .. ?

@@ -1,5 +1,5 @@
 # The query crate passes five words in the same order as the scalar limit policy.
-fn limit_action(frame:span) -> action:word
+fn limit_action frame:span -> action:word
   bounded = frame[0]
   limit = frame[1]
   offset = frame[2]
@@ -12,7 +12,7 @@ fn limit_action(frame:span) -> action:word
   select.le action row offset 1 2
 
 # Rust retains the deque. The generated entry returns its next action.
-fn backward_next(frame:span) -> action:word
+fn backward_next frame:span -> action:word
   populated = frame[0]
   state = frame[1]
   indexed = frame[2]

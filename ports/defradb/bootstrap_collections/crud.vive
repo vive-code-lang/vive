@@ -2,7 +2,7 @@ import collections.vive
 
 places: word
 
-private fn first_field(edit registry:Registry, selector handle) -> result
+private fn first_field edit registry:Registry selector handle -> result
   field = 0
   view = &registry
   if try collection_get(view, .., result)
@@ -17,7 +17,7 @@ private fn check_bit(edit mask, actual wanted)
   return
 
 # Each observation comes from one registry while both collections keep the same local handle.
-fn history(edit initial, sibling updated reused which) -> result
+fn history edit initial, sibling updated reused which -> result
   let registry:Registry, input observations:owner
   left, right, row = 0, 1, 0
   registry_create registry else failed

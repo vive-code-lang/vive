@@ -34,11 +34,11 @@ private fn sigma(edit value, first second third shift)
   combine:
   value ^= x
 
-private fn schedule_at(ring:bytes, round, edit value)
+private fn schedule_at ring:bytes round edit value
   offset = (round & 15) << 2
   value = ring.u32be[offset]
 
-private fn schedule(edit ring:mutbytes, round, edit value)
+private fn schedule edit ring:mutbytes round edit value
   part = w = 0
   schedule_at(ring, round, edit w)?
   if round >= 16
@@ -56,12 +56,12 @@ private fn schedule(edit ring:mutbytes, round, edit value)
     ring.u32be[offset] = w
   value = w
 
-private fn accumulate(context:mutbytes, offset, edit value)
+private fn accumulate context:mutbytes offset edit value
   old = context.u32be[offset]
   value = value + old & 0xffffffff
   context.u32be[offset] = value
 
-private fn round(kw a b c, edit d, e f g, edit h)
+private fn round kw a b c edit d, e f g edit h
   t1 = e
   invoke sigma t1 6 11 25 0 ?
   # Ch(e,f,g) = g xor (e and (f xor g)).

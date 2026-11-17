@@ -27,11 +27,11 @@ fn equal(a b:bytes)
   invoke byte_equal a b same ?
   guard same == 1
 
-fn claim(cid body:bytes, edit hash frame:mutbytes)
+fn claim cid body:bytes edit hash frame:mutbytes
   invoke document_block_cid body hash frame ?
   invoke equal cid frame[0,36] ?
 
-private fn i64(body:bytes, at end) -> value
+private fn i64 body:bytes at end -> value
   let major arg next
   major, arg, next = read_head(body, at)?
   guard next == end, arg <= 0x7fffffffffffffff
@@ -42,7 +42,7 @@ private fn i64(body:bytes, at end) -> value
 
 # The stored delta is one signed CBOR integer inside a byte string. The nonce
 # is a separate signed integer. Canonical re-encoding checks the full envelope.
-fn operands(field keys:bytes) -> delta nonce
+fn operands field keys:bytes -> delta nonce
   let outer counter data inner end at
   map_value field 0 keys[0,5] outer end?
   drop(end)
@@ -57,7 +57,7 @@ fn operands(field keys:bytes) -> delta nonce
   token = i64(field, at, end)?
   return amount, token
 
-private fn child(root:bytes, links index, keys:bytes) -> name_at name_size frame_at
+private fn child root:bytes links index, keys:bytes -> name_at name_size frame_at
   let item end label major width text link frame length
   item, end = array_value(root, links, index)?
   drop(end)
@@ -73,7 +73,7 @@ private fn child(root:bytes, links index, keys:bytes) -> name_at name_size frame
 
 # Authenticate the complete active genesis composite by rebuilding its canonical
 # named links. Return the mapped counter child, or a zero-width range if absent.
-fn genesis_link(root version name keys:bytes, edit sort canonical:mutbytes) -> at length
+fn genesis_link root version name keys:bytes edit sort canonical:mutbytes -> at length
   let links end major count start a aw af n same
   map_value root 0 keys[21,5] links end?
   major, count, start = read_head(root, links)?

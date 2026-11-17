@@ -4,7 +4,7 @@ places: word
 
 # Offsets count edge entries, not bytes. Validate the whole CSR, including
 # disconnected rows, before using the caller's mutable workspace.
-private fn causal_shape(availability offsets edges:bytes)
+private fn causal_shape availability offsets edges:bytes
   nodes = availability.len
   size = offsets.len
   guard size & 7 == 0
@@ -32,7 +32,7 @@ private fn causal_shape(availability offsets edges:bytes)
 
 # DFS follows heads then named links in the order supplied by the caller.
 # Each stack row holds (node, next edge). Black nodes were already emitted.
-fn causal_order(availability offsets edges:bytes, root max_depth, edit fuel, marks stack order:mutbytes) -> status count problem
+fn causal_order availability offsets edges:bytes root max_depth edit fuel, marks stack order:mutbytes -> status count problem
   nodes = availability.len
   guard root < nodes
   guard nodes <= marks.len

@@ -1,7 +1,7 @@
 places: word
 
 # Observe the short-ID mapping (0), the public reference (1), then its deleted marker (2).
-fn create_admission(val stage, val found:bool) -> action ! action
+fn create_admission val stage val found:bool -> action ! action
   let flag
   bool-word(flag, found)
   if stage != 0

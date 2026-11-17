@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ../sha256/native.vive
 
-fn block_sha256_native(data:bytes, edit context digest:mutbytes)
+fn block_sha256_native data:bytes edit context digest:mutbytes
   invoke sha256_start context ?
   sha256_update_native(edit context, data)?
   sha256_final_native(edit context, edit digest)?

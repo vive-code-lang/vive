@@ -5,7 +5,7 @@ import ../../../core/std/byte_order.vive
 places: word
 
 # Hash-on-read accepts a complete SHA2-256 digest. Other algorithms are reported to the caller.
-fn block_verify(code, data claimed:bytes, edit work:mutbytes) -> verdict
+fn block_verify code, data claimed:bytes edit work:mutbytes -> verdict
   let order
   if code == 0x12
     invoke block_sha256 data work[0,104] work[104,32] ?

@@ -32,7 +32,7 @@ end
 
 places: word
 
-fn metadata_literal(token, out:mutbytes, at) -> next
+fn metadata_literal token, out:mutbytes at -> next
   pos = at
   for octet in metadata_octets.rows[token]
     write out[edit pos] u8(octet)

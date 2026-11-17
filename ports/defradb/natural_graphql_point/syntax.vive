@@ -20,7 +20,7 @@ places out:mutbytes
 
 arithmetic wrapping
 
-fn graphql_name(src, at) -> first width
+fn graphql_name src at -> first width
   start = sdl_skip(src, at)?
   pos = start
   scan:
@@ -37,7 +37,7 @@ fn graphql_name(src, at) -> first width
   first = start
   width = pos - start
 
-private fn graphql_word(name:bytes) -> code
+private fn graphql_word name:bytes -> code
   size = name.len
   i = 0
   next:
@@ -56,7 +56,7 @@ private fn graphql_word(name:bytes) -> code
 
 namespace graphql
 
-fn selection(src, at) -> key width field field_width next
+fn selection src at -> key width field field_width next
   let start size
   start, size = name(src, at)?
   after = start + size
@@ -72,14 +72,14 @@ fn selection(src, at) -> key width field field_width next
   done:
   key, width = start, size
 
-fn put_name(name:bytes, edit out, at) -> next
+fn put_name name:bytes edit out, at -> next
   size = name.len
   out.u16le[at] = size
   pos = at + 2
   byte_copy name out[pos,size] _?
   next = pos + size
 
-fn open_gap(out, at end width)
+fn open_gap out at end width
   from = end
   while at < from
     from -= 1
@@ -87,7 +87,7 @@ fn open_gap(out, at end width)
     ch = out[from]
     out[to] = ch
 
-fn operation(src selector:bytes) -> open
+fn operation src selector:bytes -> open
   let name size keyword operation operation_width same
   selector_width = selector.len
   at = sdl_skip(src, 0)?
@@ -109,12 +109,12 @@ fn operation(src selector:bytes) -> open
   guard selector_width == 0
   open = at + 1
 
-fn operation_end(src, at)
+fn operation_end src at
   close = sdl_punct(src, at, 125)?
   end = sdl_skip(src, close)?
   guard end == src.len
 
-fn document_id(src, at, edit out) -> next empty
+fn document_id src at edit out -> next empty
   let end size integer_end
   start = sdl_skip(src, at)?
   if src[start] == 34
@@ -134,7 +134,7 @@ fn document_id(src, at, edit out) -> next empty
     write out[edit i] u8(0)
   return end, 1
 
-private fn envelope(json:bytes, edit work:mutbytes) -> query operation status
+private fn envelope json:bytes edit work:mutbytes -> query operation status
   let span kind tail pos key_end key_width code value value_end value_kind child
   n = json.len
   json_value_span json 0 work span kind else malformed
@@ -186,7 +186,7 @@ private fn envelope(json:bytes, edit work:mutbytes) -> query operation status
   malformed:
   return 0, 0, 2
 
-fn request_query(json:bytes, edit work selector:mutbytes) -> query_width selector_width status
+fn request_query json:bytes edit work selector:mutbytes -> query_width selector_width status
   let query operation parsed query_end size operation_end
   query, operation, parsed = envelope(json, edit work)?
   if parsed != 0

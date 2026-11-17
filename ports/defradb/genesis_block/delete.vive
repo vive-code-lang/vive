@@ -4,7 +4,7 @@ import value.vive
 
 places: word
 
-private fn delete_heads(edit output:mutbytes, cursor, first second:bytes) -> next
+private fn delete_heads edit output:mutbytes cursor, first second:bytes -> next
   let item middle
   invoke cbor_heads_at output cursor 2 item ?
   invoke cbor_cid_at output item first middle ?
@@ -12,7 +12,7 @@ private fn delete_heads(edit output:mutbytes, cursor, first second:bytes) -> nex
 
 # A delete adds one composite and no field delta. The caller supplies its
 # snapshot maximum. Rust includes non-composite fields in that maximum.
-fn document_delete(version heads:bytes, max_priority, edit parent work frame:mutbytes) -> written
+fn document_delete version heads:bytes max_priority edit parent work frame:mutbytes -> written
   guard max_priority < 0xffffffffffffffff
   priority = max_priority +% 1
   length = heads.len

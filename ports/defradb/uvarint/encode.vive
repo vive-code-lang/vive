@@ -1,4 +1,4 @@
-fn encode_uvarint(val value:word) -> prefix payload width:word ! prefix payload width
+fn encode_uvarint val value:word -> prefix payload width:word ! prefix payload width
   if value < 240
     return value, 0, 0
   if value <= 2287

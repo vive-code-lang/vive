@@ -3,7 +3,7 @@ import collections.vive
 places: word
 
 # Field zero is the fixture's explicit ordinal. Field one can be missing.
-private fn seeded(initial, edit tied, peer) -> registry:Registry
+private fn seeded initial edit tied, peer -> registry:Registry
   let input short:owner
   left, right, row0, row1 = 0, 1, 0, 1
   registry_create registry else failed
@@ -29,7 +29,7 @@ private fn seeded(initial, edit tied, peer) -> registry:Registry
   failed:
   fail
 
-private fn history(phase initial, edit tied, peer reuse) -> registry:Registry
+private fn history phase initial edit tied, peer reuse -> registry:Registry
   let input:owner
   left, right, row0, row1 = 0, 1, 0, 1
   if phase == 7
@@ -79,7 +79,7 @@ private fn history(phase initial, edit tied, peer reuse) -> registry:Registry
 arithmetic wrapping
 
 # Visit successive matches on the same borrowed registry.
-fn scan_probe(phase selector start field filtered filter_field expected ordinal initial, edit tied, peer reuse) -> handle present value
+fn scan_probe phase selector start field filtered filter_field expected ordinal initial edit tied, peer reuse -> handle present value
   let registry:Registry, view:ref<Registry>
   if try history(..)
     view = &registry
@@ -96,7 +96,7 @@ fn scan_probe(phase selector start field filtered filter_field expected ordinal 
   fail
 
 # The CLI's reference entry exposes one scalar output at a time.
-fn observe(phase selector start field filtered filter_field expected ordinal initial, edit tied, peer reuse which) -> result
+fn observe phase selector start field filtered filter_field expected ordinal initial edit tied, peer reuse which -> result
   let handle present value
   scan_probe .. ?
   if which == 0

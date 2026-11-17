@@ -59,7 +59,7 @@ arithmetic wrapping
 
 namespace point
 
-private fn literal(part, out, at) -> next
+private fn literal part out at -> next
   first = part
   invoke point_message_offsets first ?
   stop = part + 1
@@ -73,7 +73,7 @@ private fn literal(part, out, at) -> next
     pos += 1
   next = pos
 
-private fn name(name:bytes, quoted, edit out, at) -> next
+private fn name name:bytes quoted edit out, at -> next
   n = name.len
   pos = at
   if quoted != 0
@@ -86,7 +86,7 @@ private fn name(name:bytes, quoted, edit out, at) -> next
     pos += 1
   next = pos
 
-private fn message_object(raw:bytes, edit out) -> written
+private fn message_object raw:bytes edit out -> written
   write out[0] u64be(0x7b226d6573736167) u16be(0x6522)
   out[10] = 58
   end = json_string(raw, edit out, 11)?
@@ -95,7 +95,7 @@ private fn message_object(raw:bytes, edit out) -> written
 
 # The pinned Go validator compares bytes. Its transposition condition is
 # unreachable. Keep one DP row and the previous diagonal for ordinary edits.
-private fn distance(field candidate:bytes, row:mutbytes) -> distance
+private fn distance field candidate:bytes row:mutbytes -> distance
   n = field.len
   m = candidate.len
   j = 0
@@ -137,7 +137,7 @@ arithmetic checked
 # Go's suggestionListResult.Swap exchanges names, leaving distances at their
 # original positions. For up to twelve eligible names sort.Sort uses insertion.
 # The first 192 bytes hold twelve pairs of (name offset, original distance).
-private fn suggestions(field names:bytes, edit work) -> count
+private fn suggestions field names:bytes edit work -> count
   let distance
   n = field.len
   size = names.len
@@ -188,7 +188,7 @@ arithmetic wrapping
 
 # names contains consecutive u16le byte lengths and registered GraphQL names.
 # Preserve the caller's candidate iteration order for tied or irregular sorts.
-fn unknown(field parent names:bytes, edit work out) -> written
+fn unknown field parent names:bytes edit work out -> written
   count = suggestions(field, names, edit work)?
   pos = literal(0, work, 192)?
   static for (source, offset) in [(field, 1), (parent, 2)]
@@ -233,7 +233,7 @@ fn unknown(field parent names:bytes, edit work out) -> written
 
 # The host has already found a shared response key with different source fields
 # or differing arguments on the same source field.
-fn conflict(alias left right:bytes, edit work out) -> written
+fn conflict alias left right:bytes edit work out -> written
   pos = literal(8, work, 0)?
   after = name(alias, 1, edit work, pos)?
   drop(pos)
@@ -258,7 +258,7 @@ fn conflict(alias left right:bytes, edit work out) -> written
 
 # Argument 1 selects limit and 2 selects offset. A string token is decoded;
 # syntax_quote supplies the GraphQL printer's Go quotes inside the JSON message.
-fn int_error(literal:bytes, argument kind, edit work out) -> written
+fn int_error literal:bytes argument kind edit work out -> written
   guard argument in 1..3
   name = argument + 19
   if kind == 2

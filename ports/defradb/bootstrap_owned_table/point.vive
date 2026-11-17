@@ -2,7 +2,7 @@ import table.vive
 
 places: word
 
-private fn seeded(edit target sibling first, kept) -> table:Table
+private fn seeded edit target sibling first, kept -> table:Table
   let input:owner
   table_create table else refused
   owner.from input first else drop_table
@@ -19,7 +19,7 @@ private fn seeded(edit target sibling first, kept) -> table:Table
   refused:
   fail
 
-private fn read_table(edit table:Table, handle field) -> value
+private fn read_table edit table:Table handle field -> value
   view = &table
   if try table_get(view, ..)
     return
@@ -28,7 +28,7 @@ private fn read_table(edit table:Table, handle field) -> value
 # Phase 0 reports update admission. Phases 1, 2, and 4 read after update,
 # delete, and reuse. Phase 3 checks the vacant and out-of-range refusals.
 # Phase 5 returns the updated first field after a full same-table history.
-fn point(edit target, which field phase, edit first, kept, edit next tail, reuse) -> result
+fn point edit target, which field phase edit first, kept edit next tail, reuse -> result
   let table:Table, input:owner
   outside = 2
   sibling = target ^ 1

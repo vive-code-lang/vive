@@ -1,6 +1,6 @@
 # A percent first consumes zero bytes. On mismatch, extend the most recent
 # percent by one byte and retry the pattern that follows it.
-fn like_pattern(text pattern:bytes) -> matched:bool ! matched
+fn like_pattern text pattern:bytes -> matched:bool ! matched
   bool-set(matched, false)
   text_len = text.len
   actual = literal = retry_at = after_percent = j = i = 0

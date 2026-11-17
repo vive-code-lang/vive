@@ -3,7 +3,7 @@ places: word
 # One successful child poll. Append (0), append the last indexed row (1),
 # append and evict the oldest scanned row (2), or exclude the boundary (3).
 # window is the host usize limit + 1, evaluated under the Rust build profile.
-fn backward_row(val indexed bounded window count has_before, val before:str, val has_id, val id:str) -> action ! action
+fn backward_row val indexed bounded window count has_before val before:str val has_id val id:str -> action ! action
   size = count +% 1
   if indexed != 0
     guard bounded != 0 else append
@@ -24,7 +24,7 @@ fn backward_row(val indexed bounded window count has_before, val before:str, val
 
 # The extra row detects hasPrev and is removed from the front of the page
 # in logical order. A before token implies a subsequent page.
-fn backward_finish(val bounded limit count before previous) -> trim has_prev has_next ! trim has_prev has_next
+fn backward_finish val bounded limit count before previous -> trim has_prev has_next ! trim has_prev has_next
   trim, has_prev, has_next = 0, previous, before
   guard bounded != 0, limit < count else done
   has_prev = trim = 1

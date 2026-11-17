@@ -14,11 +14,11 @@ places histories:slots<NaturalHistory>
 
 namespace natural
 
-private fn status(out, code) -> size
+private fn status out code -> size
   out.u16be[0] = code
   size = 2
 
-private fn bind(mode, edit store:slots<NaturalCollection>, edit layout, edit out) -> size
+private fn bind mode edit store:slots<NaturalCollection> edit layout edit out -> size
   let mapping:PackedBytes, rows, histories, entry:NaturalCollection
   slots.has store 0 -> occupied, check
   check:
@@ -61,7 +61,7 @@ private fn bind(mode, edit store:slots<NaturalCollection>, edit layout, edit out
 arithmetic wrapping
 
 # A retired identity still occupies its handle. Two is the end sentinel.
-private fn find(edit rows:ref<TypedCollection>, id:bytes, edit temp) -> found vacant deleted
+private fn find edit rows:ref<TypedCollection> id:bytes edit temp -> found vacant deleted
   let doc:ref<TypedDocument>, field:ref<Field>, size equal status
   at, free, inclusive = 0, 2, 1
   next:
@@ -94,7 +94,7 @@ private fn find(edit rows:ref<TypedCollection>, id:bytes, edit temp) -> found va
 
 # The ID and public fields enter a single prepared TypedDocument. Its immutable
 # origin and initial generation are allocated before the row is published.
-private fn insert(mode, edit rows, edit histories, edit layout body, edit temp command work image transfer out) -> size
+private fn insert mode edit rows edit histories edit layout body edit temp command work image transfer out -> size
   let first a b parent handle vacant deleted copied ordinal, origin:NaturalHistory
   invoke natural_genesis layout body work first a b parent reason else refused
   view = &rows
@@ -146,7 +146,7 @@ private fn insert(mode, edit rows, edit histories, edit layout body, edit temp c
 
 # Prepare the next generation before patching or retiring the row. Rotating its
 # occupied, reserved history slot after publication cannot allocate.
-private fn mutate(mode, edit rows, edit histories, edit layout, op, edit handle, slot, edit body, edit temp command work old image transfer out:mutbytes) -> size
+private fn mutate mode edit rows edit histories edit layout, op edit handle, slot edit body edit temp command work old image transfer out:mutbytes -> size
   let copied length ordinal base, source:ref<NaturalHistory>, resident:NaturalHistory, next:PackedBytes
   n = body.len
   command[2] = handle
@@ -212,7 +212,7 @@ private fn mutate(mode, edit rows, edit histories, edit layout, op, edit handle,
   impossible:
   fault()
 
-private fn piece(source:bytes, offset, edit out) -> size
+private fn piece source:bytes offset edit out -> size
   n = source.len
   guard offset <= n else outside
   remaining = n - offset
@@ -223,7 +223,7 @@ private fn piece(source:bytes, offset, edit out) -> size
   outside:
   size = status(out, 1)?
 
-private fn preimage(edit histories:ref<slots<NaturalHistory>>, handle, edit layout, which offset, edit original work out:mutbytes) -> size
+private fn preimage edit histories:ref<slots<NaturalHistory>> handle edit layout, which offset edit original work out:mutbytes -> size
   let history:ref<NaturalHistory>, length first a b parent reason
   slots.borrow history histories handle else impossible
   invoke natural_creation_request history original length else invalid
@@ -247,7 +247,7 @@ private fn preimage(edit histories:ref<slots<NaturalHistory>>, handle, edit layo
   impossible:
   fault()
 
-private fn history_read(edit histories:ref<slots<NaturalHistory>>, handle op generation which offset, edit image work out) -> size
+private fn history_read edit histories:ref<slots<NaturalHistory>> handle op generation which offset edit image work out -> size
   let history:ref<NaturalHistory>, n h at width text
   guard generation <= 1, which <= 2 else invalid
   slots.borrow history histories handle else impossible
@@ -274,7 +274,7 @@ private fn history_read(edit histories:ref<slots<NaturalHistory>>, handle op gen
   fault()
 
 # Decode the point selector before looking up either a resident or stored row.
-private fn selector(op, body, n) -> slot which offset id_at
+private fn selector op body n -> slot which offset id_at
   block = start = 0
   if op == 25
     guard n == 42
@@ -304,7 +304,7 @@ private fn selector(op, body, n) -> slot which offset id_at
 
 arithmetic checked
 
-private fn point(mode, edit rows, edit histories, edit layout, op, edit body, edit temp command original work old image transfer out:mutbytes) -> size
+private fn point mode edit rows edit histories edit layout, op edit body edit temp command original work old image transfer out:mutbytes -> size
   let slot which offset id_at handle unused deleted width, view:ref<TypedCollection>, source:ref<slots<NaturalHistory>>
   n = body.len
   selector .. else malformed
@@ -367,13 +367,13 @@ private fn point(mode, edit rows, edit histories, edit layout, op, edit body, ed
 
 # These rows and history owners hold only the selected natural identity in
 # canonical mode. Journal mode uses its original two document handles.
-private fn operation(mode, edit rows, edit histories, op, edit body, edit scratch out) -> size
+private fn operation mode edit rows edit histories, op edit body edit scratch out -> size
   if op == 18
     insert .. scratch[64,128] body scratch[0,64] scratch[192,224] scratch[416,1463] scratch[3136,1088] scratch[4224,1208] out size ?
     return
   point .. scratch[64,128] op body scratch[0,64] scratch[192,224] scratch[1888,160] scratch[416,1463] scratch[2048,1088] scratch[3136,1088] scratch[4224,1208] out size ?
 
-private fn projection_key(layout, op, body, edit work id:mutbytes) -> reason
+private fn projection_key layout op body edit work id:mutbytes -> reason
   let slot which offset at a b parent code copied
   if op == 18
     invoke natural_genesis layout body work slot a b parent code else refused
@@ -391,7 +391,7 @@ private fn projection_key(layout, op, body, edit work id:mutbytes) -> reason
 
 # The store supplies just this ID's commands in commit order. Rebuild through
 # the same checked operations and compare each generated batch before using it.
-private fn project(edit rows, edit histories, op, edit body, edit scratch out) -> reason
+private fn project edit rows edit histories, op edit body edit scratch out -> reason
   let code changed length reply, fresh:TypedCollection, empty:slots<NaturalHistory>
   projection_key scratch[64,128] .. scratch[416,1463] scratch[4224,40] code ?
   guard code == 0 else refused
@@ -425,7 +425,7 @@ private fn project(edit rows, edit histories, op, edit body, edit scratch out) -
 
 namespace
 
-fn apply_natural(mode, edit store:slots<NaturalCollection>, op, edit body, edit scratch out) -> size
+fn apply_natural mode edit store:slots<NaturalCollection> op edit body edit scratch out -> size
   let entry:NaturalCollection, mapping:ref<PackedBytes>, reply code
   n = body.len
   guard 3 <= n else malformed

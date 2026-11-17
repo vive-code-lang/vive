@@ -11,7 +11,7 @@ arithmetic wrapping
 # JSON whitespace is narrower than the standard ASCII whitespace class.
 namespace json
 
-fn space(src:bytes, at) -> next
+fn space src:bytes at -> next
   pos = at
   while pos < Word(src.len)
     ch = Word(src[pos])
@@ -20,7 +20,7 @@ fn space(src:bytes, at) -> next
     pos += 1
   return pos
 
-fn integer(src:bytes, at) -> next bits
+fn integer src:bytes at -> next bits
   let end magnitude
   ch = src[at]
   pos = at
@@ -41,7 +41,7 @@ fn integer(src:bytes, at) -> next bits
     return
   bits = magnitude
 
-fn field_slot(layout key:bytes) -> slot kind
+fn field_slot layout key:bytes -> slot kind
   let tag start width same
   count = layout[0]
   i = 0
@@ -55,7 +55,7 @@ fn field_slot(layout key:bytes) -> slot kind
     goto find
   return i, tag
 
-private fn scalar(src:bytes, at kind, edit dst:mutbytes) -> next width
+private fn scalar src:bytes at kind edit dst:mutbytes -> next width
   let bits
   if src[at] == 110
     guard src.u32be[at] == 0x6e756c6c
@@ -90,7 +90,7 @@ private fn scalar(src:bytes, at kind, edit dst:mutbytes) -> next width
   next = end
 
 # Validate every occurrence, retaining the last scalar for each declared key.
-private fn members(src layout:bytes, edit work:mutbytes) -> first second
+private fn members src layout:bytes edit work:mutbytes -> first second
   let pos end slot kind key_width width
   space src 0 pos?
   guard src[pos] == 123
@@ -133,7 +133,7 @@ private fn members(src layout:bytes, edit work:mutbytes) -> first second
   guard pos == src.len
   return a, b
 
-private fn emit_field(work:bytes, slot width, edit out:mutbytes, at) -> next
+private fn emit_field work:bytes slot width edit out:mutbytes at -> next
   if width == 0
     return at
   out[at] = slot
@@ -147,7 +147,7 @@ private fn emit_field(work:bytes, slot width, edit out:mutbytes, at) -> next
 # An empty DocID selects create. A 40-byte DocID selects a multi-field patch.
 namespace
 
-fn natural_json_command(bind doc src:bytes, edit work out:mutbytes) -> used
+fn natural_json_command bind doc src:bytes edit work out:mutbytes -> used
   let a b copied
   guard src.len <= 4096
   invoke valid_utf8 src ?

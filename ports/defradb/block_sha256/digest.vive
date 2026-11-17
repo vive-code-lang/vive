@@ -1,6 +1,6 @@
 import ../sha256/sha256.vive
 
-fn block_sha256(data:bytes, edit context digest:mutbytes)
+fn block_sha256 data:bytes edit context digest:mutbytes
   sha256_start(context)?
   sha256_update(edit context, data)?
   sha256_final(edit context, edit digest)?

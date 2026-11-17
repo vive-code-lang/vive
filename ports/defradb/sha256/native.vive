@@ -9,7 +9,7 @@ arithmetic wrapping
 # count, buffered prefix and suffix, refusal behavior and final padding.
 namespace sha256
 
-fn update_native(edit context:mutbytes, input:bytes)
+fn update_native edit context:mutbytes input:bytes
   guard 104 <= context.len
   count = context.u64be[32]
   guard count <= 0x1fffffffffffffff

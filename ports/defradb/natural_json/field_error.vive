@@ -21,7 +21,7 @@ private fn json_type_matches(tag actual)
 arithmetic wrapping
 
 # fastjson uses its short digit loop up to position 18 and strconv thereafter.
-private fn int_issue(src:bytes, start end) -> code tail
+private fn int_issue src:bytes start end -> code tail
   let value stop
   ch = src[start]
   digits = start
@@ -51,7 +51,7 @@ private fn int_issue(src:bytes, start end) -> code tail
 # Expected 0 is an unknown field, 1–3 are schema tags, 4 is a non-object
 # document. Codes 5–7 preserve the numeric token for int64 suffix, range
 # and syntax diagnostics.
-fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbytes) -> expected actual field_width
+fn natural_json_field_error layout src:bytes batch_root edit work field:mutbytes -> expected actual field_width
   let pos end width slot kind numeric suffix copied
   invoke natural_mapping_valid layout ?
   n = src.len

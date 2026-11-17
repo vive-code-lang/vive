@@ -1,8 +1,8 @@
 # Plan-pin word-frame version. Two fixed rows, two unsigned fields each.
-fn insert_pair(edit rows input:owner, edit at:word)
+fn insert_pair edit rows input:owner edit at:word
   copy rows at input 0 2 ?
 
-fn main(?rows input:owner, ?at value mask:word) -> mask
+fn main ?rows input:owner ?at value mask:word -> mask
   alloc rows 4 else failed
   alloc input 2 else failed_alloc
   at = 0

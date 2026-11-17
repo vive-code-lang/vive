@@ -12,7 +12,7 @@ places out transfer:mutbytes
 # Only fields whose heights advanced belong in this physical commit.
 namespace canonical
 
-private fn block(op slot, old image, edit frame body hash:mutbytes) -> size
+private fn block op slot old image edit frame body hash:mutbytes -> size
   let h start width before ignored unused copied
   h, start, width = generation_at(image, slot)?
   guard width != 0 else absent
@@ -26,7 +26,7 @@ private fn block(op slot, old image, edit frame body hash:mutbytes) -> size
   absent:
   size = 0
 
-private fn decision(op a b root) -> reason ticket
+private fn decision op a b root -> reason ticket
   let status ordinal
   status, ordinal = store_commit_blocks(op, a, b, root)?
   if status <= 1
@@ -41,13 +41,13 @@ private fn decision(op a b root) -> reason ticket
   declined:
   ticket = 0
 
-fn binding(mode) -> reason ticket
+fn binding mode -> reason ticket
   if 3 <= mode
     decision 17 0 0 0 .. ?
     return
   return 0, 0
 
-private fn event(op, id old image:bytes, edit transfer hash:mutbytes) -> reason ticket
+private fn event op, id old image:bytes edit transfer hash:mutbytes -> reason ticket
   let copied h at width a b root
   select.eq kind op 32 18 op
   invoke byte_copy id transfer[0,40] copied ?
@@ -62,7 +62,7 @@ private fn event(op, id old image:bytes, edit transfer hash:mutbytes) -> reason 
 # already allocated staged rows and history can then be installed without I/O.
 namespace
 
-fn natural_write_row(mode, edit rows:TypedCollection, edit command:bytes, edit temp:mutbytes, op, edit id old image:bytes, edit transfer hash:mutbytes) -> reason ticket
+fn natural_write_row mode edit rows:TypedCollection edit command:bytes edit temp:mutbytes op edit id old image:bytes edit transfer hash:mutbytes -> reason ticket
   let staged:TypedCollection, code ordinal
   if 3 > mode
     apply_write_member rows 0 command temp reason?
@@ -91,7 +91,7 @@ arithmetic wrapping
 
 namespace canonical
 
-fn ack(mode, out, base ordinal) -> size
+fn ack mode out base ordinal -> size
   if 3 <= mode
     out.u64be[base] = ordinal
     return base + 8
@@ -99,7 +99,7 @@ fn ack(mode, out, base ordinal) -> size
 
 # The cursor advances across all committed records. Only creation records add
 # a document ID to the page.
-fn scan_ids(request, edit transfer out) -> size
+fn scan_ids request edit transfer out -> size
   let reason count width operation copied
   guard request.len == 10 else malformed
   bytes.read cursor request 2 u64be else malformed
@@ -123,7 +123,7 @@ fn scan_ids(request, edit transfer out) -> size
   out.u16be[0] = 1
   size = 2
 
-fn query(op, request, edit transfer out) -> size
+fn query op request edit transfer out -> size
   let reason total width ordinal text
   n = request.len
   if op == 30
@@ -170,7 +170,7 @@ fn query(op, request, edit transfer out) -> size
 
 # A staged create uses the same genesis and generation image as a single
 # create. It returns the tentative identity without installing a resident row.
-fn stage_create(layout request:bytes, edit work image transfer out:mutbytes) -> size
+fn stage_create layout request:bytes edit work image transfer out:mutbytes -> size
   let first a b parent ticket copied
   bytes.read command request 0 u16be else malformed
   guard command == 0x0112 else malformed
@@ -190,7 +190,7 @@ fn stage_create(layout request:bytes, edit work image transfer out:mutbytes) -> 
   short:
   size = 2
 
-fn group_request(op, request, out) -> size
+fn group_request op request out -> size
   n = request.len
   if op == 31
     guard n == 4 else malformed

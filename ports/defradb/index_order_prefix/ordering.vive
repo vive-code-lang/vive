@@ -5,7 +5,7 @@ host IndexField name:str desc:bool
 
 places: word
 
-fn ordering_host(val order:Order, val index:Index) -> result ! result
+fn ordering_host val order:Order val index:Index -> result ! result
   let conditions:slice.Condition, fields:slice.IndexField, n, m, condition:Condition, field:IndexField, path:slice.str, name:str, indexed:str, polarity:bool, delta:bool, a:bool, b:bool
   result = 0
   field conditions order Order.conditions

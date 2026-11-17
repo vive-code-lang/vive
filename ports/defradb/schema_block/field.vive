@@ -21,7 +21,7 @@ places output:mutbytes
 
 namespace field
 
-private fn token(output, at first stop) -> next
+private fn token output at first stop -> next
   pos, i = at, first
   while i < stop
     value = i
@@ -32,7 +32,7 @@ private fn token(output, at first stop) -> next
   next = pos
 
 # Field kind chooses zero or one extra property. Governance gates immutable in every kind.
-fn prefix(name:bytes, crdt priority governed immutable, previous:bytes, has_kind, edit output) -> next
+fn prefix name:bytes crdt priority governed immutable, previous:bytes has_kind edit output -> next
   let at delta map after_crdt after_name after_priority
   guard crdt <= 255, governed <= 1, immutable <= 1
   committed = governed & immutable
@@ -51,21 +51,21 @@ fn prefix(name:bytes, crdt priority governed immutable, previous:bytes, has_kind
     return token(output, after_priority, 27, 38)?
   next = after_priority
 
-fn scalar_at(edit output, at scalar) -> next
+fn scalar_at edit output, at scalar -> next
   value = token(output, at, 38, 49)?
   invoke cbor_head_at output value 0 scalar next ?
 
-fn relative_at(edit output, at relative) -> next
+fn relative_at edit output, at relative -> next
   value = token(output, at, 49, 60)?
   invoke cbor_int_at output value relative next ?
 
-fn collection_at(edit output, at, collection_id:bytes) -> next
+fn collection_at edit output, at, collection_id:bytes -> next
   value = token(output, at, 60, 73)?
   invoke cbor_text_at output value collection_id next ?
 
 namespace
 
-fn finish_field(edit output, after_delta, previous:bytes, edit work identity:mutbytes) -> written
+fn finish_field edit output, after_delta, previous:bytes edit work identity:mutbytes -> written
   if previous.len == 0
     size = after_delta
     goto identify

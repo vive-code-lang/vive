@@ -42,7 +42,7 @@ fn update(edit context, input:bytes)
   goto aligned
   done:
 
-private fn zero(context, edit pos:word, limit:word)
+private fn zero context edit pos:word limit:word
   while pos < limit
     write context[edit pos] u8(0)
 
@@ -60,7 +60,7 @@ fn pad(edit context)
   bits = count << 3
   context.u64be[96] = bits
 
-fn copy_digest(context:bytes, digest:mutbytes)
+fn copy_digest context:bytes digest:mutbytes
   pos = 0
   while pos < 32
     value = context.u32be[pos]

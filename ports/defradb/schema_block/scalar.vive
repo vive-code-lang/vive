@@ -4,7 +4,7 @@ import field.vive
 places: word
 
 # Scalar and scalar-array kinds supply their already assigned wire IDs.
-fn scalar_field_definition(name:bytes, crdt scalar priority governed immutable, previous:bytes, edit output work identity:mutbytes) -> written
+fn scalar_field_definition name:bytes crdt scalar priority governed immutable, previous:bytes edit output work identity:mutbytes -> written
   guard scalar <= 255
   key = field_prefix(name, crdt, priority, governed, immutable, previous, 1, edit output)?
   after_kind = field_scalar_at(edit output, key, scalar)?

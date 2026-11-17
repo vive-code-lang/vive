@@ -10,24 +10,24 @@ fn field_null() -> field:Field
   return Null()
 
 # Integer words carry the signed 64-bit two's-complement bit pattern.
-fn field_integer(edit bits) -> field:Field
+fn field_integer edit bits -> field:Field
   let value
   dup value bits
   return Integer(move value)
 
-fn field_boolean(edit flag) -> field:Field
+fn field_boolean edit flag -> field:Field
   let value
   guard flag <= 1
   dup value flag
   return Boolean(move value)
 
-private fn packed_field(edit src:bytes) -> field:Field
+private fn packed_field edit src:bytes -> field:Field
   let text:PackedBytes
   size = src.len
   packed_from src 0 size text?
   return Text(move text)
 
-fn field_text(edit src:bytes, limit) -> field:Field
+fn field_text edit src:bytes limit -> field:Field
   guard src.len <= limit
   valid_utf8(src)?
   packed_field .. ?
@@ -37,34 +37,34 @@ places field:ref<Field>
 fn read_null(edit field)
   case(field, Null) ?
 
-fn read_integer(edit field) -> value
+fn read_integer edit field -> value
   let bits:ref<word>
   case(field, Integer, bits) ?
   dup value bits
 
-fn read_boolean(edit field) -> value
+fn read_boolean edit field -> value
   let flag:ref<word>
   case(field, Boolean, flag) ?
   dup value flag
 
 namespace text
 
-private fn ref(edit field) -> text:ref<PackedBytes>@field
+private fn ref edit field -> text:ref<PackedBytes>@field
   case(field, Text, text) ?
 
-fn length(edit field) -> size
+fn length edit field -> size
   let text:ref<PackedBytes>
   ref .. ?
   size = packed_len(edit text)?
 
-fn byte(edit field, index) -> byte
+fn byte edit field, index -> byte
   let text:ref<PackedBytes>
   ref .. ?
   byte = packed_get(edit text, index)?
 
 namespace field
 
-fn copy(edit source:ref<Field>, edit scratch:mutbytes) -> copy:Field
+fn copy edit source:ref<Field> edit scratch:mutbytes -> copy:Field
   let scalar:ref<word>, value, text:ref<PackedBytes>, size
   match(source, Null, ->, null, |, Integer, scalar, ->, integer, |, Boolean, scalar, ->, boolean, |, Text, text, ->, clone_text)
   null:

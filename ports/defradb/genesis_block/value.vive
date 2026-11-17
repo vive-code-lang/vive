@@ -8,7 +8,7 @@ places: word
 # The field's LWW data is the CBOR encoding of its typed scalar.
 # Kind 0 takes UTF-8 bytes, kind 1 takes the two's-complement bits of an i64,
 # kind 3 encodes an explicitly assigned null, and kind 4 takes a Boolean bit.
-fn scalar_value(kind number, text:bytes, edit data:mutbytes) -> size
+fn scalar_value kind number, text:bytes edit data:mutbytes -> size
   if kind == 0
     cbor_text_at data 0 text size?
     return
@@ -25,7 +25,7 @@ fn scalar_value(kind number, text:bytes, edit data:mutbytes) -> size
   data[0] = octet
   size = 1
 
-fn document_block_cid(body:bytes, edit work frame:mutbytes)
+fn document_block_cid body:bytes edit work frame:mutbytes
   let size
   invoke block_sha256 body work[0,104] work[104,32] ?
   encode 1 0x71 0x12 work[104,32] frame size?

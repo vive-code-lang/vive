@@ -13,7 +13,7 @@ fn new() -> collection:TypedCollection
   pack collection ..
 
 # An independent collection copy owns every row and its variable-width fields.
-fn copy(edit source:ref<TypedCollection>, edit scratch:mutbytes) -> staged:TypedCollection
+fn copy edit source:ref<TypedCollection> edit scratch:mutbytes -> staged:TypedCollection
   let handle, doc:ref<TypedDocument>, mask:ref<word>
   new staged else failed
   start, inclusive = 0, 1
@@ -35,7 +35,7 @@ fn copy(edit source:ref<TypedCollection>, edit scratch:mutbytes) -> staged:Typed
 places collection:ref<TypedCollection>
 places doc:ref<TypedDocument>@collection
 
-signature collection_signature(edit collection:TypedCollection, edit handle, edit input:ref<TypedDocument>, edit scratch:mutbytes)
+signature collection_signature edit collection:TypedCollection edit handle edit input:ref<TypedDocument> edit scratch:mutbytes
 fn insert: collection_signature
   let rows:slots<TypedDocument>, copy:TypedDocument, retired
   if try document_copy(input, ..)
@@ -68,7 +68,7 @@ fn update: collection_signature
     fail
 
 # Physical removal releases the row. Retained removal marks the same owned slot.
-fn remove(edit collection:TypedCollection, edit handle, retain)
+fn remove edit collection:TypedCollection edit handle, retain
   let old:TypedDocument
   with edit collection as ..
     slots.has rows handle ?
@@ -81,12 +81,12 @@ fn remove(edit collection:TypedCollection, edit handle, retain)
     retired |= bit
     done:
 
-fn delete(edit collection:TypedCollection, edit handle)
+fn delete edit collection:TypedCollection edit handle
   retain = 0
   remove(edit collection, edit handle, retain)?
 
 # Status exists only for an occupied slot.
-fn deleted(edit collection, edit handle) -> deleted
+fn deleted edit collection edit handle -> deleted
   let value
   rows = &collection.rows
   if try slots.has(rows, handle)
@@ -95,7 +95,7 @@ fn deleted(edit collection, edit handle) -> deleted
     return
   fail
 
-fn get_visible(edit collection, edit handle, inclusive) -> doc
+fn get_visible edit collection edit handle, inclusive -> doc
   let rows:ref<slots<TypedDocument>>, deleted
   if inclusive == 0
     deleted .. else absent
@@ -106,12 +106,12 @@ fn get_visible(edit collection, edit handle, inclusive) -> doc
   absent:
   fail
 
-fn get(edit collection, edit handle) -> doc
+fn get edit collection edit handle -> doc
   inclusive = 0
   get_visible .. ?
 
 # Borrow the first visible row in physical handle order at or after start.
-fn next_visible(edit collection, start inclusive) -> handle, doc
+fn next_visible edit collection, start inclusive -> handle, doc
   rows = &collection.rows
   capacity = rows.capacity
   at = start
@@ -131,6 +131,6 @@ fn next_visible(edit collection, start inclusive) -> handle, doc
   empty:
   fail
 
-fn next(edit collection, start) -> handle, doc
+fn next edit collection, start -> handle, doc
   inclusive = 0
   next_visible .. ?

@@ -3,15 +3,15 @@ import ../../../core/std/packed_bytes.vive
 
 places: word
 
-private fn receipt_status(out:mutbytes, reason) -> size
+private fn receipt_status out:mutbytes reason -> size
   out.u16be[0] = reason
   size = 2
 
-private fn receipt_ack(out:mutbytes, key) -> size
+private fn receipt_ack out:mutbytes key -> size
   write out[0] u16be(0, key)
   size = 4
 
-private fn submit_receipt(edit registry:TypedRegistry, edit receipts:slots<PackedBytes>, edit key, edit batch:bytes, edit scratch out:mutbytes) -> size effective
+private fn submit_receipt edit registry:TypedRegistry edit receipts:slots<PackedBytes> edit key edit batch:bytes edit scratch out:mutbytes -> size effective
   let previous:ref<PackedBytes>, copy:PackedBytes, equal inner
   slots.has receipts key else fresh
   slots.borrow previous receipts key else broken
@@ -72,7 +72,7 @@ private fn submit_receipt(edit registry:TypedRegistry, edit receipts:slots<Packe
   fault()
 
 # The receipt table belongs to the journal's session, outside collection lifetimes.
-fn apply_client(edit registry:TypedRegistry, edit receipts:slots<PackedBytes>, edit body:bytes, edit scratch out:mutbytes) -> size effective
+fn apply_client edit registry:TypedRegistry edit receipts:slots<PackedBytes> edit body:bytes edit scratch out:mutbytes -> size effective
   bytes.load version body 0 else ordinary
   guard version == 1 else ordinary
   bytes.load op body 1 else ordinary

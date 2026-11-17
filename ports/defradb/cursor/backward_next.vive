@@ -1,7 +1,7 @@
 # Decide what a backward next() needs from the host. Fill an indexed page
 # in a temporary buffer (0) or scan into the persistent window (1). After
 # filling, emit the front document (2) or mark the node drained (3).
-fn backward_next(take populated state indexed count: word) -> action: word ! action
+fn backward_next take populated state indexed count: word -> action: word ! action
   if populated == 0 return word(indexed == 0)
   match state
     0 => if count == 0 then 3 else 2

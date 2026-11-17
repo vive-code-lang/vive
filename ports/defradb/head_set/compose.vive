@@ -1,5 +1,5 @@
 # Select an existing image: 0 is the first, 1/2/3 are next's absent/ahead/live.
-fn head_set_compose(val slot first absent ahead live:word) -> source:word ! source
+fn head_set_compose val slot first absent ahead live:word -> source:word ! source
   source = slot
   guard first != 0 else done
   source = first

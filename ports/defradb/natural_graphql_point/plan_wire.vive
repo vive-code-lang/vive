@@ -12,14 +12,14 @@ arithmetic wrapping
 # event uses the same encoding for its literal, which may be empty.
 namespace plan
 
-private fn string(wire, at) -> start size
+private fn string wire at -> start size
   n = wire.len
   len = wire.u16le[at]
   pos = at + 2
   guard len <= (n - pos)
   return pos, len
 
-private fn names(wire, at) -> response rsize source ssize
+private fn names wire at -> response rsize source ssize
   let a b c d
   a, b = string(wire, at)?
   guard 0 < b
@@ -30,7 +30,7 @@ private fn names(wire, at) -> response rsize source ssize
 
 namespace point_plan
 
-fn header(wire) -> flags response rsize source ssize offset limit errors esize fields
+fn header wire -> flags response rsize source ssize offset limit errors esize fields
   f = wire.u8[0]
   plan_names wire 41 a b c d?
   at = c + d
@@ -44,7 +44,7 @@ fn header(wire) -> flags response rsize source ssize offset limit errors esize f
     at = e + z
   return f, a, b, c, d, o, l, e, z, at
 
-fn field(wire, at) -> ordinal response rsize source ssize
+fn field wire at -> ordinal response rsize source ssize
   id = wire.u16le[at]
   pos = at + 2
   response, rsize, source, ssize = plan_names(wire, pos)?
@@ -52,7 +52,7 @@ fn field(wire, at) -> ordinal response rsize source ssize
 
 arithmetic checked
 
-fn event(wire, at first) -> argument kind duplicate next_ordinal literal length
+fn event wire at first -> argument kind duplicate next_ordinal literal length
   id = wire.u8[at]
   guard 1 <= id, id <= 2
   flags = wire.u8[at +% 1]
@@ -71,7 +71,7 @@ arithmetic wrapping
 # Field records are grouped by response name in the emitted request.
 namespace
 
-private fn field_name(wire, positions, index source) -> at size
+private fn field_name wire positions index source -> at size
   let start n
   pos = positions[index] + 2
   start, n = plan_string(wire, pos)?
@@ -80,14 +80,14 @@ private fn field_name(wire, positions, index source) -> at size
   pos = start + n
   at, size = plan_string(wire, pos)?
 
-private fn same_field_name(wire, edit positions, i j source) -> yes
+private fn same_field_name wire edit positions, i j source -> yes
   let a b n m
   a, n = field_name(wire, positions, i, source)?
   b, m = field_name(wire, positions, j, source)?
   byte_equal wire[a,n] wire[b,m] yes?
 
 # Only the first member visits a group. Its stop is exclusive.
-fn point_alias_group(wire, edit positions, index) -> stop
+fn point_alias_group wire edit positions, index -> stop
   let same
   n = positions.len
   guard index < n
@@ -109,7 +109,7 @@ fn point_alias_group(wire, edit positions, index) -> stop
   stop = j
 
 # Resume after a reported pair. A pair at stop marks the end of the group.
-fn point_conflict_pair(wire, edit positions, first second stop) -> left right
+fn point_conflict_pair wire edit positions, first second stop -> left right
   let same
   i, j = first, second
   outer:

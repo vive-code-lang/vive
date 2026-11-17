@@ -1,7 +1,7 @@
 places: word
 
 extern c read_octet() -> byte = typed_read_octet
-extern c noescape write_reply(response:bytes) = typed_send_reply
+extern c noescape write_reply response:bytes = typed_send_reply
 
 extern c begin_record() -> mode = typed_begin_record
 extern c append_record() = typed_append_record
@@ -25,13 +25,13 @@ fn send_reply(response:bytes)
 
 # A bounded transfer area is shared with the canonical store host. Byte spans
 # stay in that area. Only lengths, decisions and ordinals cross the foreign ABI.
-extern c commit_blocks(op a b root) -> decision ordinal = typed_commit_blocks
-extern c fetch_blocks(op offset) -> reason total width ordinal = typed_fetch_blocks
+extern c commit_blocks op a b root -> decision ordinal = typed_commit_blocks
+extern c fetch_blocks op offset -> reason total width ordinal = typed_fetch_blocks
 
-fn store_commit_blocks(op a b root) -> decision ordinal
+fn store_commit_blocks op a b root -> decision ordinal
   commit_blocks .. ?
 
-fn store_fetch_blocks(op offset) -> reason total width ordinal
+fn store_fetch_blocks op offset -> reason total width ordinal
   fetch_blocks .. ?
 
 # Internal store fetches 0 and 1 select an identity and stream its commands.
@@ -44,7 +44,7 @@ fn store_next_document() -> length
   fetch_blocks 1 0 .. length ordinal ?
 
 
-extern c group_control(op count) -> reason = typed_group_control
+extern c group_control op count -> reason = typed_group_control
 
-fn store_group_control(op count) -> reason
+fn store_group_control op count -> reason
   group_control .. ?

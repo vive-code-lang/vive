@@ -1,6 +1,6 @@
 import backward_next.vive
 
-fn backward_next_export(edit data:owner) -> result:word ! result
+fn backward_next_export edit data:owner -> result:word ! result
   let bounded indexed count action:word
   result = 0
   load bounded data 0 else refused

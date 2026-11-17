@@ -54,7 +54,7 @@ arithmetic wrapping
 
 namespace syntax
 
-private fn atom(token, out, at) -> next
+private fn atom token out at -> next
   first = token
   invoke syntax_offsets first ?
   stop = token + 1
@@ -70,7 +70,7 @@ private fn atom(token, out, at) -> next
 
 # Each ancestor wraps its parseObject/parseArray failure and the failed child.
 # A missing delimiter in the innermost container has no child-value wrapper.
-private fn context(stack:bytes, depth issue, edit out, at) -> next
+private fn context stack:bytes depth issue edit out, at -> next
   i, pos = 0, at
   again:
   guard i < depth else done
@@ -90,7 +90,7 @@ private fn context(stack:bytes, depth issue, edit out, at) -> next
   done:
   next = pos
 
-private fn reason(src, tail, stack:bytes, depth issue, edit out, at) -> next
+private fn reason src tail, stack:bytes depth issue edit out, at -> next
   if issue == 1
     token = 7
     goto write
@@ -110,7 +110,7 @@ private fn reason(src, tail, stack:bytes, depth issue, edit out, at) -> next
 
 # startEndString clips byte positions before Go quotes the tail. This can cut
 # a multibyte rune, so the joined bytes pass through the same quote procedure.
-private fn tail(src, start, edit work out:mutbytes, at) -> next
+private fn tail src start edit work out:mutbytes at -> next
   size = src.len
   width = size - start
   if width <= 80
@@ -130,7 +130,7 @@ private fn tail(src, start, edit work out:mutbytes, at) -> next
 # A valid document, unsupported token error, or short output returns err.
 namespace
 
-fn natural_json_syntax_error(src, edit work out:mutbytes) -> written
+fn natural_json_syntax_error src edit work out:mutbytes -> written
   let tail kind depth issue
   size = src.len
   guard size <= 4096

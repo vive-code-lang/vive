@@ -6,7 +6,7 @@ places: word
 
 # Update a counter on an existing document. The caller supplies this operation's
 # signed increment and nonce, regardless of whether this field has a prior head.
-fn document_counter_increment(version name:bytes, increment nonce, old_field:bytes, field_priority, old_parent:bytes, document_priority, edit field parent work:mutbytes) -> field_size parent_size
+fn document_counter_increment version name:bytes increment nonce, old_field:bytes field_priority, old_parent:bytes document_priority edit field parent work:mutbytes -> field_size parent_size
   let value_size at total
   guard field_priority < 0xffffffffffffffff, document_priority < 0xffffffffffffffff
   invoke cbor_int_at work 0 increment value_size ?

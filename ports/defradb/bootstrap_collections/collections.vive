@@ -11,7 +11,7 @@ fn registry_create() -> registry
   slots.init tables 2 ?
   pack registry tables
 
-fn collection_create(edit registry, edit selector)
+fn collection_create edit registry edit selector
   let tables:slots<Table>, table:Table
   unpack registry tables
   guard selector < tables.capacity else refused
@@ -27,11 +27,11 @@ fn collection_create(edit registry, edit selector)
   invalid:
   fault()
 
-private fn take_collection(take registry, edit selector) -> tables:slots<Table>, table:Table ! registry
+private fn take_collection take registry edit selector -> tables:slots<Table>, table:Table ! registry
   with move registry as ..
     slots.take tables selector table ?
 
-private fn finish_change(take tables:slots<Table>, edit selector, take table:Table, changed) -> registry ! registry
+private fn finish_change take tables:slots<Table> edit selector take table:Table changed -> registry ! registry
   # The slot came from take_collection. Restore it even if the row operation refused.
   if try slots.put(tables, selector, table)
     pack registry tables
@@ -40,7 +40,7 @@ private fn finish_change(take tables:slots<Table>, edit selector, take table:Tab
     fail
   fault()
 
-signature collection_signature(edit registry, edit selector handle, edit input:owner)
+signature collection_signature edit registry edit selector handle edit input:owner
 static for (kind, variant) in [(insert, inserted), (update, changed)]
   fn collection_{kind}: collection_signature
     let tables:slots<Table>, table:Table
@@ -54,7 +54,7 @@ static for (kind, variant) in [(insert, inserted), (update, changed)]
     restore:
     finish_change tables selector table variant registry?
 
-fn collection_delete(edit registry, edit selector handle)
+fn collection_delete edit registry edit selector handle
   let tables:slots<Table>, table:Table
   take_collection .. ?
   if try table_delete(..)
@@ -63,7 +63,7 @@ fn collection_delete(edit registry, edit selector handle)
     changed = 0
   finish_change .. ?
 
-fn collection_get(edit registry:ref<Registry>, selector handle field) -> value
+fn collection_get edit registry:ref<Registry> selector handle field -> value
   let table:ref<Table>
   tables = &registry.tables
   if try slots.borrow(table, tables, selector)
@@ -73,7 +73,7 @@ fn collection_get(edit registry:ref<Registry>, selector handle field) -> value
     drop(table)
   fail
 
-fn collection_next(edit registry:ref<Registry>, selector start field filtered filter_field expected) -> handle present value
+fn collection_next edit registry:ref<Registry> selector start field filtered filter_field expected -> handle present value
   let table:ref<Table>
   tables = &registry.tables
   if try slots.borrow(table, tables, selector)

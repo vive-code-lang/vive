@@ -13,7 +13,7 @@ places scratch:mutbytes
 
 # A checked window rejection produces no error output. Normalize a complete
 # field call first, so callers can use a sliced command body safely.
-private fn put_entry(edit doc:TypedDocument, edit slot, edit frame:bytes) -> code
+private fn put_entry edit doc:TypedDocument edit slot edit frame:bytes -> code
   put_frame .. else refused
   return 0
   refused:
@@ -22,7 +22,7 @@ private fn put_entry(edit doc:TypedDocument, edit slot, edit frame:bytes) -> cod
 arithmetic wrapping
 
 # Build the entire replacement before publishing it to the collection.
-private fn read_document(edit schema, edit body) -> doc:TypedDocument ! reason:word
+private fn read_document edit schema edit body -> doc:TypedDocument ! reason:word
   size = body.len
   i, cap = 3, 4
   invoke document_new cap doc else unavailable
@@ -52,7 +52,7 @@ private fn read_document(edit schema, edit body) -> doc:TypedDocument ! reason:w
   reason = 3
   fail
 
-signature write_document_signature(edit collection, schema op, edit row, edit body, edit scratch) -> code
+signature write_document_signature edit collection, schema op edit row edit body edit scratch -> code
 private fn write_document: write_document_signature
   let doc:TypedDocument, source previous:ref<TypedDocument>, view:ref<TypedCollection>
   read_document .. -> check, invalid
@@ -111,7 +111,7 @@ private fn mutate: write_document_signature
   missing:
   code = 7
 
-fn apply_write_member(edit staged:TypedCollection, schema, edit body, edit scratch) -> code
+fn apply_write_member edit staged:TypedCollection schema edit body edit scratch -> code
   guard 3 <= body.len else malformed
   bytes.load version body 0 else malformed
   guard version == 1 else bad_version
@@ -126,10 +126,10 @@ fn apply_write_member(edit staged:TypedCollection, schema, edit body, edit scrat
   bad_version:
   code = 5
 
-signature batch_frame(edit collection, schema, edit body, edit count, edit scratch) -> code
+signature batch_frame edit collection, schema edit body edit count edit scratch -> code
 instantiate StagedBatch(apply_batch, batch_frame, TypedCollection, collection, typed_collection_copy, true)
 
-fn collection_field_value(edit collection:ref<TypedCollection>, edit row, slot inclusive, edit out:mutbytes) -> code size
+fn collection_field_value edit collection:ref<TypedCollection> edit row, slot inclusive edit out:mutbytes -> code size
   let doc:ref<TypedDocument>, field:ref<Field>
   if try typed_collection_get_visible(collection, row, ..)
     if try invoke document_get(doc, slot, field)
@@ -147,7 +147,7 @@ fn collection_field_value(edit collection:ref<TypedCollection>, edit row, slot i
 
 # One versioned command. The reply starts with a two-byte reason. Successful
 # GET appends its field, and a query appends its ordered projected rows.
-fn apply_command(edit collection, schema, edit body, edit scratch out:mutbytes) -> size next_schema
+fn apply_command edit collection, schema edit body edit scratch out:mutbytes -> size next_schema
   let view:ref<TypedCollection>
   next_schema = schema
   n = body.len

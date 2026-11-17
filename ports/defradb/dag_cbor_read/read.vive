@@ -8,7 +8,7 @@ places: word
 places input:bytes
 
 # Read one shortest definite head. The exclusive cursor does not consume its operand.
-fn read_head(input, at) -> major argument next
+fn read_head input at -> major argument next
   octet = input[at]
   kind = octet >> 5
   info = octet & 31
@@ -43,7 +43,7 @@ fn read_head(input, at) -> major argument next
 
 # Every pending child needs at least one input byte. Check the remaining budget
 # before adding children, including twice the number of entries in a map.
-fn item_end(input, at) -> endpos
+fn item_end input at -> endpos
   let major nextpos frame length
   size = input.len
   pos, pending = at, 1
@@ -86,7 +86,7 @@ fn item_end(input, at) -> endpos
 arithmetic wrapping
 
 # Look up a text key in a structurally complete map with unique keys.
-fn map_value(input, at, key:bytes) -> result limit
+fn map_value input at, key:bytes -> result limit
   let major size start order
   major, count, pos = read_head(input, at)?
   guard major == 5
@@ -106,7 +106,7 @@ fn map_value(input, at, key:bytes) -> result limit
   limit = item_end(input, pos)?
   result = pos
 
-fn array_value(input, at index) -> result limit
+fn array_value input at index -> result limit
   let major count
   major, count, pos = read_head(input, at)?
   guard major == 4, index < count
@@ -120,7 +120,7 @@ fn array_value(input, at index) -> result limit
   result = pos
 
 # A field delta's data is a byte string containing exactly one encoded value.
-fn embedded_value(input, at) -> result limit
+fn embedded_value input at -> result limit
   let major size start
   major, size, start = read_head(input, at)?
   guard major == 2
@@ -129,7 +129,7 @@ fn embedded_value(input, at) -> result limit
   return start, finish
 
 # Tag 42 wraps one byte string containing a zero prefix and one entire CID.
-fn link_frame(input, at) -> start length
+fn link_frame input at -> start length
   let major arg pos status version codec hash digest digest_len consumed
   major, arg, pos = read_head(input, at)?
   guard major == 6, arg == 42

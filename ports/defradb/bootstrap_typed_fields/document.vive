@@ -6,22 +6,22 @@ places: word
 
 places doc:TypedDocument
 
-fn document_new(capacity) -> doc
+fn document_new capacity -> doc
   let fields:slots<Field>
   slots.init fields capacity ?
   pack doc fields
 
-fn document_put(edit doc, edit index, take field:Field) ! field
+fn document_put edit doc edit index take field:Field ! field
   with edit doc as ..
     slots.put fields index field ?
 
-fn document_get(edit doc:ref<TypedDocument>, index) -> field:ref<Field>@doc
+fn document_get edit doc:ref<TypedDocument> index -> field:ref<Field>@doc
   fields = &doc.fields
   if try slots.borrow(field, fields, index)
     return
   fail
 
-fn document_clear(edit doc, edit index)
+fn document_clear edit doc edit index
   let old:Field
   with edit doc as ..
     slots.take fields index old ?
@@ -30,7 +30,7 @@ fn document_clear(edit doc, edit index)
 # Fill only the draft's omitted fields. A refused copy discards the whole draft.
 namespace document
 
-fn inherit(source:ref<TypedDocument>, edit scratch:mutbytes, take draft:TypedDocument) -> draft
+fn inherit source:ref<TypedDocument> edit scratch:mutbytes take draft:TypedDocument -> draft
   let fields:ref<slots<Field>>, owned:slots<Field>, original:ref<Field>, cloned:Field, capacity, next, pos
   ref.field fields source fields
   capacity = fields.capacity
@@ -63,7 +63,7 @@ fn inherit(source:ref<TypedDocument>, edit scratch:mutbytes, take draft:TypedDoc
   fail
 
 # An empty draft inherits every occupied field and retains the source capacity.
-fn copy(edit source:ref<TypedDocument>, edit scratch:mutbytes) -> copy:TypedDocument
+fn copy edit source:ref<TypedDocument> edit scratch:mutbytes -> copy:TypedDocument
   let fields:ref<slots<Field>>
   capacity = source.fields.capacity
   new capacity copy?

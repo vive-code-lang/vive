@@ -2,7 +2,7 @@ places: word
 
 # Kinds are Int64 (0), Float32 (1), Float64 (2). Success returns the original
 # bits. Failure returns 0 for a kind mismatch, 1 for a decrement, or the width.
-fn checked_value(val expected actual, val allow_decrement:bool, data:bytes) -> result ! result
+fn checked_value val expected actual val allow_decrement:bool data:bytes -> result ! result
   let allow
   result = 0
   if expected == actual

@@ -3,7 +3,7 @@ import stdio.vive
 
 places: word
 
-private fn write_fields(edit registry:Registry, op, edit col row a b)
+private fn write_fields edit registry:Registry op edit col row a b
   let input:owner
   owner.from input a b else failed
   if op == 2
@@ -17,7 +17,7 @@ private fn write_fields(edit registry:Registry, op, edit col row a b)
   failed:
   fail
 
-private fn step(edit registry:Registry) -> more
+private fn step edit registry:Registry -> more
   let op col row a b expected, view:ref<Registry>
   read_request .. ?
   if op != 0

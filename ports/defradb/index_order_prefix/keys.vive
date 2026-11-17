@@ -1,5 +1,5 @@
 # A schema-local field identity occupies the upper bits. The low bit is descending.
-fn ordering_keys(order index:span) -> result:word ! result
+fn ordering_keys order index:span -> result:word ! result
   result = 0
   n = order.len
   m = index.len

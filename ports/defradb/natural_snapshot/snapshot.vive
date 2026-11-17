@@ -12,7 +12,7 @@ places: word
 
 arithmetic wrapping
 
-fn snapshot_begin(target:bytes, edit state:mutbytes)
+fn snapshot_begin target:bytes edit state:mutbytes
   let copied
   guard target.len == 36
   static for index in [0, 46, 113]
@@ -26,7 +26,7 @@ fn snapshot_begin(target:bytes, edit state:mutbytes)
   until at >= 12
 
 # Keep the newest field value encountered on the requested ancestry.
-private fn snapshot_field(body keys:bytes, edit slot:mutbytes)
+private fn snapshot_field body keys:bytes edit slot:mutbytes
   let delta lww data at end copied
   guard slot[0] == 0 else done
   guard body.len != 0 else done
@@ -44,7 +44,7 @@ private fn snapshot_field(body keys:bytes, edit slot:mutbytes)
   done:
 
 # A field CID selects only that field. Go suppresses a field-only null.
-private fn field_selection(body keys:bytes, edit slot:mutbytes) -> visible
+private fn field_selection body keys:bytes edit slot:mutbytes -> visible
   snapshot_field(body, keys, edit slot)?
   if slot[0] == 1
     guard slot[1] != 246 else hide
@@ -56,7 +56,7 @@ private fn field_selection(body keys:bytes, edit slot:mutbytes) -> visible
 # interleaved documents or unrelated revisions cannot supply a value.
 namespace snapshot
 
-fn step(wanted_doc doc root previous command a_cid a_body b_cid b_body:bytes, edit state:mutbytes, ordinal) -> finished
+fn step wanted_doc doc root previous command a_cid a_body b_cid b_body:bytes edit state:mutbytes ordinal -> finished
   let same copied visible
   invoke byte_equal wanted_doc doc same ?
   guard same == 1 else skip
@@ -105,7 +105,7 @@ fn step(wanted_doc doc root previous command a_cid a_body b_cid b_body:bytes, ed
   skip:
   finished = 0
 
-fn result(state:bytes, show_deleted, edit output:mutbytes) -> size
+fn result state:bytes show_deleted edit output:mutbytes -> size
   let copied
   guard state[0] == 2 else empty
   if state[1] != 0

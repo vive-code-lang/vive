@@ -35,7 +35,7 @@ places out:mutbytes
 
 arithmetic wrapping
 
-private fn reply_text(first stop, out, at) -> next
+private fn reply_text first stop out at -> next
   i, pos = first, at
   while i < stop
     octet = i
@@ -44,7 +44,7 @@ private fn reply_text(first stop, out, at) -> next
     i += 1
   next = pos
 
-private fn id_entity(first stop tail tail_end, id:bytes, edit out) -> written
+private fn id_entity first stop tail tail_end, id:bytes edit out -> written
   guard id.len == 40
   at = reply_text(first, stop, out, 0)?
   byte_copy id out[at,40] copied?
@@ -58,7 +58,7 @@ private fn json_space(c)
 
 # Distinguish the two parse failures for which the stock API has distinct
 # entities. Other out-of-scope JSON and HTTP errors use a bounded generic body.
-fn rest_reject(kind, body:bytes, edit out) -> status written
+fn rest_reject kind, body:bytes edit out -> status written
   if kind == 2
     written = reply_text(193, 226, out, 0)?
     status = 404
@@ -103,7 +103,7 @@ fn rest_reject(kind, body:bytes, edit out) -> status written
   status = 400
 
 # Render a conflict using the staged or reconstructed natural DocID.
-fn rest_create_conflict(reason, doc:bytes, edit out) -> status written
+fn rest_create_conflict reason, doc:bytes edit out -> status written
   if reason == 8
     id_entity 5 67 131 134 doc .. ?
     status = 409
@@ -114,7 +114,7 @@ fn rest_create_conflict(reason, doc:bytes, edit out) -> status written
 
 # Duplicate errors include the attempted DocID. Reconstruct it using the
 # writer's binding and checked creation command when the ACK has no ID.
-private fn duplicate_entity(reason, binding command:bytes, edit work out:mutbytes) -> status written
+private fn duplicate_entity reason, binding command:bytes edit work out:mutbytes -> status written
   bn = binding.len
   cn = command.len
   layout = bn - 3
@@ -125,7 +125,7 @@ private fn duplicate_entity(reason, binding command:bytes, edit work out:mutbyte
   rejected:
   fail
 
-fn rest_mutation_reply(method, binding command ack doc:bytes, edit work out:mutbytes) -> status written
+fn rest_mutation_reply method, binding command ack doc:bytes edit work out:mutbytes -> status written
   reason = ack.u16be[0]
   if method == 1
     if reason == 0

@@ -19,7 +19,7 @@ places out:mutbytes
 
 arithmetic wrapping
 
-private fn not_found(out) -> size
+private fn not_found out -> size
   i = 0
   repeat
     value = error_octet[i]
@@ -27,13 +27,13 @@ private fn not_found(out) -> size
   until i >= 59
   size = i
 
-private fn delimiter(out, at) -> start
+private fn delimiter out at -> start
   if at == 1
     return at
   out[at] = 44
   start = at + 1
 
-private fn emit_field(name:bytes, declared, data:bytes, edit out, at) -> next
+private fn emit_field name:bytes declared, data:bytes edit out, at -> next
   let present copied
   json_scalar_present .. ?
   if !present
@@ -48,7 +48,7 @@ private fn emit_field(name:bytes, declared, data:bytes, edit out, at) -> next
   value = pos + 2
   next = json_scalar_value(declared, data, edit out, value)?
 
-private fn first_slot(layout, count) -> first
+private fn first_slot layout count -> first
   let a aw b bw tag order
   if count == 1
     return 0
@@ -60,7 +60,7 @@ private fn first_slot(layout, count) -> first
 
 # Binding names begin with an ASCII letter. Uppercase names sort before
 # the implicit _docID key, and lowercase names sort after it.
-private fn fields(layout, count first upper, row, aw b bw, edit out, at) -> next
+private fn fields layout count first upper row aw b bw edit out, at -> next
   let kind name n end
   i, slot, start = 0, first, at
   repeat
@@ -83,7 +83,7 @@ private fn fields(layout, count first upper, row, aw b bw, edit out, at) -> next
 
 # A visible op29 payload is deleted | ordinal:u64be | lenA | cborA | lenB | cborB.
 # Empty selections are always missing. A retained row is visible only when requested.
-fn rest_document_with_visibility(layout doc row:bytes, show_deleted, edit out) -> status size
+fn rest_document_with_visibility layout doc row:bytes show_deleted edit out -> status size
   guard show_deleted <= 1
   guard doc.len == 40
   natural_mapping_valid(layout)?
@@ -121,5 +121,5 @@ fn rest_document_with_visibility(layout doc row:bytes, show_deleted, edit out) -
   status = 200
 
 # Preserve the original ordinary GET entry for static and direct Vive callers.
-fn rest_document(layout doc row:bytes, edit out) -> status size
+fn rest_document layout doc row:bytes edit out -> status size
   status, size = rest_document_with_visibility(layout, doc, row, 0, edit out)?

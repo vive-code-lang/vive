@@ -1,6 +1,6 @@
 # JSON ranks are null, bool, number, string, array and object (0..5).
 # Rank 6 compares two array lengths after their shared prefix ties.
-fn ranked_words(left_rank left right_rank right:word) -> result:word
+fn ranked_words left_rank left right_rank right:word -> result:word
   guard left_rank == right_rank else kinds
   guard left_rank == 2 else unsigned
   # IEEE binary64 order after Serde projects both JSON numbers to f64.

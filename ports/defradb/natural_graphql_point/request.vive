@@ -6,7 +6,7 @@ places: word
 
 namespace point
 
-private fn argument(name:bytes) -> kind
+private fn argument name:bytes -> kind
   size = name.len
   token = name.u32be[0]
   if size == 5
@@ -33,7 +33,7 @@ places out:mutbytes
 
 arithmetic wrapping
 
-private fn boolean(src, at) -> next value
+private fn boolean src at -> next value
   let first size
   invoke graphql_name src at first size ?
   word = src.u32be[first]
@@ -48,7 +48,7 @@ private fn boolean(src, at) -> next value
   next = first + size
 
 # A zero window needs no bytes. Argument diagnostics precede the field records.
-private fn arguments(src, at, edit out, first) -> next flags field_at
+private fn arguments src at edit out, first -> next flags field_at
   let pos key kind colon updated
   invoke sdl_skip src at current ?
   ch = src[current]
@@ -124,7 +124,7 @@ private fn arguments(src, at, edit out, first) -> next flags field_at
 
 # Entries retain every source occurrence for validation, including ties. Order
 # by response key for JSON and preserve source order among identical keys.
-private fn insert(key field:bytes, ordinal, edit out, first end) -> next
+private fn insert key field:bytes ordinal edit out, first end -> next
   let order after_key
   key_size = key.len
   field_size = field.len
@@ -149,7 +149,7 @@ private fn insert(key field:bytes, ordinal, edit out, first end) -> next
   invoke graphql_put_name field out after_key _ ?
   next = end + extent
 
-private fn fields(src, at, edit out, first) -> next written
+private fn fields src at edit out, first -> next written
   let pos key width field size after end
   current, used, ordinal = at, first, 0
   scan:
@@ -167,7 +167,7 @@ private fn fields(src, at, edit out, first) -> next written
   next = pos + 1
   written = used
 
-private fn root(src, key width name size at, edit out) -> next written flags
+private fn root src key width name size at edit out -> next written flags
   let paren selected open name_at first fields
   invoke graphql_put_name src[key,width] out 40 name_at ?
   invoke graphql_put_name src[name,size] out name_at first ?
@@ -176,7 +176,7 @@ private fn root(src, key width name size at, edit out) -> next written flags
   next, written = fields(src, open, edit out, fields)?
   flags = selected
 
-private fn graphql(src, selector_width, edit out) -> written
+private fn graphql src selector_width edit out -> written
   let open key width field size after following used flags
   invoke graphql_operation src out[0,selector_width] open ?
   invoke graphql_selection src open key width field size after ?
@@ -190,7 +190,7 @@ private fn graphql(src, selector_width, edit out) -> written
 
 namespace
 
-fn natural_graphql_point_request(json:bytes, edit work plan:mutbytes) -> written status
+fn natural_graphql_point_request json:bytes edit work plan:mutbytes -> written status
   let width selector_width parsed result
   n = json.len
   guard n <= 4096

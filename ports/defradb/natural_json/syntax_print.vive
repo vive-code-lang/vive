@@ -176,7 +176,7 @@ private table print_boundary u32
   0x2ceb0 0x2ebe1 0x2f800 0x2fa1e 0x30000 0x3134b 0x31350 0x323b0 0xe0100 0xe01f0
 end
 
-fn syntax_printable(point:word) -> printable:word
+fn syntax_printable point:word -> printable:word
   low, high = 0, 1420
   search:
   guard low < high else done

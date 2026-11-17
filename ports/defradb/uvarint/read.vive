@@ -1,4 +1,4 @@
-fn read_uvarint(input: bytes) -> width value: word ! width value
+fn read_uvarint input: bytes -> width value: word ! width value
   value = width = 0
   first = input[0]?
   if first < 240 return 1, first

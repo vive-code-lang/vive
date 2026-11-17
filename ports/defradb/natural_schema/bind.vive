@@ -13,13 +13,13 @@ places records:mutbytes
 arithmetic wrapping
 
 # Each diagnostic record is u16be body size, the 36-byte CID, then the body.
-private fn schema_record(edit records, at size, identity:bytes) -> next
+private fn schema_record edit records, at size, identity:bytes -> next
   records.u16be[at] = size
   frame = at + 2
   byte_copy(identity[0,36], records[frame,36], _)?
   next = (at + 38) + size
 
-private fn schema_field(name:bytes, crdt scalar, edit records, at, edit scratch identity member:mutbytes) -> next
+private fn schema_field name:bytes crdt scalar edit records, at edit scratch identity member:mutbytes -> next
   body = at + 38
   cap = records.len
   guard body <= cap
@@ -29,7 +29,7 @@ private fn schema_field(name:bytes, crdt scalar, edit records, at, edit scratch 
   next = schema_record(edit records, at, size, identity)?
 
 # Parse one declaration, emit its field block and append the matching slot.
-private fn mapped_field(sdl, at, edit bind:mutbytes, binding_at, edit records, record_at, edit scratch identity member:mutbytes) -> next bound stored
+private fn mapped_field sdl at edit bind:mutbytes binding_at edit records, record_at edit scratch identity member:mutbytes -> next bound stored
   let field_at field_width kind_at kind_width
   field_at, field_width, kind_at, kind_width = sdl_field_tokens(sdl, at)?
   sdl_scalar sdl[kind_at,kind_width] .. ?
@@ -46,7 +46,7 @@ private fn mapped_field(sdl, at, edit bind:mutbytes, binding_at, edit records, r
 # Complete framed opcode 17 plus the actual implicit field, user fields and
 # collection definition. Scratch is 256 constructor bytes, 95 identity bytes,
 # three 36-byte member CIDs and the six literal bytes of the implicit name.
-private fn bind_collection(sdl, edit bind records scratch identity member_cids:mutbytes, docid_name:bytes) -> written record_bytes
+private fn bind_collection sdl edit bind records scratch identity member_cids:mutbytes docid_name:bytes -> written record_bytes
   let next bound stored
   sdl_collection_header sdl 0 collection_at collection_width pos?
   schema_field docid_name 0 1 records 0 .. member_cids[0,36] record_at ?
@@ -83,13 +83,13 @@ private fn bind_collection(sdl, edit bind records scratch identity member_cids:m
 
 namespace natural_schema
 
-fn binding(sdl, edit bind records work:mutbytes) -> written record_bytes
+fn binding sdl edit bind records work:mutbytes -> written record_bytes
   invoke valid_utf8 sdl ?
   write work[459] u32be(0x5f646f63) u16be(0x4944)
   bind_collection .. work[0,256] work[256,95] work[351,108] work[459,6] written record_bytes ?
 
 # Registry order follows the textual VersionID in each binding frame.
-fn version_prefix(bind:bytes) -> prefix = Word(bind.u64be[11])
+fn version_prefix bind:bytes -> prefix = Word(bind.u64be[11])
 
-fn version_order(left right:bytes) -> order
+fn version_order left right:bytes -> order
   invoke byte_compare left[4,59] right[4,59] order ?

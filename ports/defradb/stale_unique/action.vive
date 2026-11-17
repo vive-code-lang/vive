@@ -2,7 +2,7 @@ places: word
 
 # A unique violation observes eligibility (0), holder (1), body (2), then marker (3).
 # At eligibility left is the collection ID length. At holder left/right are the full short IDs.
-fn stale_unique_action(val stage, val present:bool, val left right) -> action ! action
+fn stale_unique_action val stage val present:bool val left right -> action ! action
   let flag
   bool-word(flag, present)
   if stage != 0

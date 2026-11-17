@@ -7,7 +7,7 @@ import ../genesis_identity/identity.vive
 
 places: word
 
-private fn field_block(version name:bytes, kind number, text:bytes, edit data body work frame:mutbytes) -> written
+private fn field_block version name:bytes kind number, text:bytes edit data body work frame:mutbytes -> written
   let body_size
   if kind == 2
     invoke cbor_int_at data 0 number value_size ?
@@ -21,7 +21,7 @@ private fn field_block(version name:bytes, kind number, text:bytes, edit data bo
 
 # Construct zero, one or two unsigned field blocks and their active genesis parent.
 # Scratch bytes 136..208 retain both child CID frames for the caller.
-fn document_genesis(version:bytes, count, name_a:bytes, kind_a number_a, text_a name_b:bytes, kind_b number_b, text_b:bytes, edit data field_a field_b parent work identity:mutbytes) -> a_size b_size parent_size
+fn document_genesis version:bytes count, name_a:bytes kind_a number_a, text_a name_b:bytes kind_b number_b, text_b:bytes edit data field_a field_b parent work identity:mutbytes -> a_size b_size parent_size
   if count == 0
     b = a = 0
     goto parent_block

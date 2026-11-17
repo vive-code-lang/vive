@@ -1,7 +1,7 @@
 import limit.vive
 
 # The native C ABI receives a copied frame with the five limit arguments.
-fn limit_export(edit data:owner) -> result:word ! result
+fn limit_export edit data:owner -> result:word ! result
   let bounded offset row returned action:word
   result = 0
   load bounded data 0 else refused

@@ -13,7 +13,7 @@ arithmetic wrapping
 
 namespace json
 
-private fn hex4(src, at) -> unit
+private fn hex4 src at -> unit
   end = at + 4
   pos, value = at, 0
   repeat
@@ -30,7 +30,7 @@ private fn hex4(src, at) -> unit
   unit = value
 
 # Decode one UTF-16 escape, including a required low surrogate after a high one.
-private fn unicode(src, at) -> next scalar
+private fn unicode src at -> next scalar
   first = hex4(src, at)?
   pos = at + 4
   high = first - 0xd800
@@ -52,7 +52,7 @@ private fn unicode(src, at) -> next scalar
 
 arithmetic checked
 
-private fn utf8_write(dst:mutbytes, at point) -> next
+private fn utf8_write dst:mutbytes at point -> next
   if point < 128
     dst[at] = point
     return at +% 1
@@ -79,7 +79,7 @@ private fn utf8_write(dst:mutbytes, at point) -> next
 arithmetic wrapping
 
 # The enclosing document has already checked the raw input's UTF-8.
-fn string(src, start, edit dst:mutbytes) -> next width
+fn string src start edit dst:mutbytes -> next width
   let end point
   guard src[start] == 34
   at = start + 1

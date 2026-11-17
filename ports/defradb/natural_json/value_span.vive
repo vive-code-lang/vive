@@ -8,7 +8,7 @@ arithmetic wrapping
 
 namespace span
 
-fn space(src:bytes, at) -> next
+fn space src:bytes at -> next
   pos = at
   while pos < Word(src.len)
     ch = Word(src[pos])
@@ -17,7 +17,7 @@ fn space(src:bytes, at) -> next
     pos += 1
   return pos
 
-private fn digits(src:bytes, at) -> next
+private fn digits src:bytes at -> next
   pos = at
   while pos < Word(src.len) && Word(src[pos]) - 48 < 10
     pos += 1
@@ -28,7 +28,7 @@ private fn digits(src:bytes, at) -> next
 places src:bytes
 
 # Scan a number without converting it. integer_end precedes any fraction or exponent.
-fn number(src, at) -> next integer_end
+fn number src at -> next integer_end
   pos = at
   ch = src[pos]
   if ch == 45
@@ -65,7 +65,7 @@ fn number(src, at) -> next integer_end
 
 # A container token opens one stack frame. Its closing delimiter is checked
 # by the enclosing scanner before the root kind can be returned.
-private fn token(src, at, edit work:mutbytes) -> next kind
+private fn token src at edit work:mutbytes -> next kind
   let width
   ch = src[at]
   if ch != 110
@@ -113,7 +113,7 @@ private fn token(src, at, edit work:mutbytes) -> next kind
 # 7 missing colon. Other malformed tokens or inadequate scratch return err.
 namespace json
 
-fn span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind nesting reason
+fn span_walk src first edit scratch:mutbytes diagnostic -> next kind nesting reason
   guard src.len <= 4096
   cap = scratch.len
   pos, depth, root = first, 0, 0
@@ -224,7 +224,7 @@ fn span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind nesting
 # is skipped. Trailing whitespace and enclosing delimiters are left to the
 # caller. One byte per open container and space for the current decoded
 # string share scratch. A 4096-byte scratch covers every supported input.
-fn value_span(src, at, edit scratch:mutbytes) -> next kind
+fn value_span src at edit scratch:mutbytes -> next kind
   let pos root depth issue
   guard src.len <= 4096
   span_space .. first ?

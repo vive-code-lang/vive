@@ -8,7 +8,7 @@ places: word
 # omit the media type. A 204 response carries neither content nor a length.
 namespace natural_http
 
-fn response_header(status size, edit wire:mutbytes) -> written
+fn response_header status size edit wire:mutbytes -> written
   guard status in [200,204,400,404,409,500]
   at = wire.write(0, "HTTP/1.1 ")?
   match status
@@ -27,7 +27,7 @@ fn response_header(status size, edit wire:mutbytes) -> written
     at = ascii_write_decimal(wire, at, size)?
   return wire.write(at, "\x0d\x0aConnection: close\x0d\x0a\x0d\x0a")?
 
-fn response(status, body:bytes, edit wire:mutbytes) -> written
+fn response status, body:bytes edit wire:mutbytes -> written
   size = body.len
   guard size <= 8192
   head = response_header(status, size, edit wire)?

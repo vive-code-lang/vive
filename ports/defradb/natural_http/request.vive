@@ -14,11 +14,11 @@ arithmetic wrapping
 
 namespace http
 
-private fn exact(text expected:bytes) -> same
+private fn exact text expected:bytes -> same
   bytes.equal same text expected
 
 # Return the first byte of the body, or zero while the header is incomplete.
-private fn head_end(wire) -> end
+private fn head_end wire -> end
   size = wire.len
   start = 0
   scan:
@@ -36,7 +36,7 @@ private fn head_end(wire) -> end
   guard size < 8192
   end = 0
 
-private fn method(text) -> method
+private fn method text -> method
   match text
     "POST" => 1
     "GET" => 2
@@ -45,7 +45,7 @@ private fn method(text) -> method
     _ => fail
 
 # The natural store uses the lowercase versioned UUID emitted by genesis_identity.
-private fn route(line collection, stock) -> method action id_at id_len show_deleted selector_at selector_len
+private fn route line collection stock -> method action id_at id_len show_deleted selector_at selector_len
   let same op name match
   size = line.len
   stop = byte_find(line, 0, 32)?
@@ -126,7 +126,7 @@ private fn token_byte(ch)
 
 # A known name including its colon has already passed token validation.
 # Check every byte of an unknown name before trimming or ignoring its value.
-private fn field(line) -> kind value_at value_len
+private fn field line -> kind value_at value_len
   size = line.len
   first = line[0] | 32
   known = role = 0
@@ -215,7 +215,7 @@ private fn host(host:bytes)
 
 # Parse framing fields once the entire head is available. This profile
 # accepts one Host, at most one Content-Length and no Transfer-Encoding.
-private fn body_length(header:bytes, start method) -> length
+private fn body_length header:bytes start method -> length
   let kind val count next n
   at, host, has_length, body = start, 0, 0, 0
   line:
@@ -253,7 +253,7 @@ private fn body_length(header:bytes, start method) -> length
 
 # A zero method is a valid incomplete prefix. Completed requests return
 # borrowed offsets into wire. A malformed or overlong request returns err.
-private fn decode(wire collection, stock) -> method id_at id_len body_at body_len show_deleted selector_at selector_len
+private fn decode wire collection stock -> method id_at id_len body_at body_len show_deleted selector_at selector_len
   let op action id ids visible selector width body
   size = wire.len
   guard size <= 12288
@@ -273,17 +273,17 @@ private fn decode(wire collection, stock) -> method id_at id_len body_at body_le
 
 namespace natural_http
 
-fn request(wire collection) -> method id_at id_len body_at body_len
+fn request wire collection -> method id_at id_len body_at body_len
   http_decode wire collection 0 .. visible selector width ?
 
 # This entry also accepts the stock Go client's v1 name lookup and point
 # requests. Visibility belongs to the point GET, including an update pre-read.
-fn stock_request(wire collection) -> method id_at id_len body_at body_len show_deleted selector_at selector_len
+fn stock_request wire collection -> method id_at id_len body_at body_len show_deleted selector_at selector_len
   http_decode wire collection 1 .. ?
 
 namespace http
 
-private fn hex(byte) -> value
+private fn hex byte -> value
   digit = byte - 48
   if digit < 10
     return digit
@@ -294,7 +294,7 @@ private fn hex(byte) -> value
 
 # Decode one form-query octet. An unescaped ampersand separates parameters,
 # and Go discards a parameter containing an unescaped semicolon.
-private fn query_octet(text, at) -> next value
+private fn query_octet text at -> next value
   ch = text[at]
   if ch != 37
     if ch == 43
@@ -328,7 +328,7 @@ end
 
 namespace
 
-private fn catalog_word(encoded:bytes, start width) -> same
+private fn catalog_word encoded:bytes start width -> same
   let next value
   n = encoded.len
   j = i = 0
@@ -345,7 +345,7 @@ private fn catalog_word(encoded:bytes, start width) -> same
   same = 0
 
 # strconv.ParseBool accepts six spellings for each value.
-private fn catalog_bool(text) -> value
+private fn catalog_bool text -> value
   let next octet
   size = text.len
   bits = used = pos = 0
@@ -377,7 +377,7 @@ private fn catalog_bool(text) -> value
 
 # Return the first name, version ID, collection ID and Boolean. Bad percent escapes drop their
 # parameter as in net/url.ParseQuery; unknown options have no catalog effect.
-private fn catalog_options(line, start tail) -> code selector count inactive version_at version_len collection_at collection_len
+private fn catalog_options line start tail -> code selector count inactive version_at version_len collection_at collection_len
   let pair key same flag
   guard line[start] == 63
   at = start + 1
@@ -443,7 +443,7 @@ private fn http_query_valid(text)
     pos = next
     drop next, value
 
-fn natural_http_query_name(text, out:mutbytes) -> written
+fn natural_http_query_name text, out:mutbytes -> written
   let next value
   size = text.len
   i = pos = 0
@@ -457,7 +457,7 @@ fn natural_http_query_name(text, out:mutbytes) -> written
 # Point document paths use the stock route and the collection in that path.
 namespace http
 
-private fn registry_route(line) -> method action id_at id_len show_deleted selector_at selector_len collection_at collection_len
+private fn registry_route line -> method action id_at id_len show_deleted selector_at selector_len collection_at collection_len
   let op same name width
   space = byte_find(line, 0, 32)?
   method(line[0,space], op)?
@@ -515,7 +515,7 @@ private fn registry_route(line) -> method action id_at id_len show_deleted selec
 
 namespace
 
-fn natural_http_dynamic_request(wire) -> method id_at id_len body_at body_len show_deleted selector_at selector_len collection_at collection_len
+fn natural_http_dynamic_request wire -> method id_at id_len body_at body_len show_deleted selector_at selector_len collection_at collection_len
   let op action id ids visible selector width name name_len body
   size = wire.len
   guard size <= 12288

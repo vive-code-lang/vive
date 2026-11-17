@@ -1,5 +1,5 @@
 extern c read_line() -> op col row a b expected:word = bootstrap_read
-extern c write_line(code value present projected:word) = bootstrap_write
+extern c write_line code value present projected:word = bootstrap_write
 
 fn read_request() -> op col row a b expected:word
   read_line .. ?
