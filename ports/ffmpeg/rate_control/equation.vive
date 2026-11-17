@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/ratecontrol.c, Copyright (c) 2002–2004 Michael Niedermayer.
+import numbers.vive
+places: word
+arithmetic wrapping
+
+# C permits a fused multiply-add for the I/B adjustment on targets that support it.
+private ambient e_adjust f64.native_expr -x0*x1+x2
+private fn eq_adjust q factor offset -> result
+  let a b c v:f64
+  fp.from_bits a q
+  fp.from_bits b factor
+  fp.from_bits c offset
+  invoke e_adjust a b c v ?
+  return v.bits
+
+extern c tex entry -> scale itex ptex = vreq_tex
+extern c picture entry -> type planned motion forward backward intra mcvar variance = vreq_picture
+extern c settings owner -> mb_count compression overrides = vreq_settings
+extern c history owner type -> count qsum isum psum = vreq_history
+extern c noescape evaluate values:bytes owner entry -> bits = vreq_evaluate
+extern c sum_read owner -> previous = vreq_sum_read
+extern c sum_write owner total = vreq_sum_write
+extern c override owner i -> first last qp factor = vreq_override
+extern c policy owner type -> factor offset = vreq_policy
+extern c report owner kind = vreq_report
+
+fn rc_quant_ratio entry denominator inverse -> result
+  if inverse
+    bad = rc_dlt(denominator, 0x3feccccccccccccd)?
+  else
+    bad = rc_dle(denominator, 0)?
+  if bad
+    report(0, inverse)?
+  scale32, itex, ptex = tex(entry)?
+  scale = rc_widen(scale32)?
+  count = itex + ptex + 1
+  sext count count 32
+  n = rc_dfrom_i64(count)?
+  total = rc_dmul(scale, n)?
+  return rc_ddiv(total, denominator)?
+
+# The first two texture products round in binary32 before promotion. Their
+# combined texture promotes its qscale before the binary64 multiplication.
+private fn eq_values edit values:mutbytes owner entry big -> planned n_overrides
+  scale32, itex, ptex = tex(entry)?
+  type, new_type, mv, fcode, bcode, intra, mcvar, variance = picture(entry)?
+  count, compression, n = settings(owner)?
+  mb = rc_dfrom_i64(count)?
+  values.u64(big)[0] = 0x400921fb54442d18
+  values.u64(big)[8] = 0x4005bf0a8b145769
+  static for (bits, slot) in [(itex,16),(ptex,24)]
+    tex32 = rc_ffrom_i32(bits)?
+    product32 = rc_fmul(tex32, scale32)?
+    values.u64(big)[slot] = rc_widen(product32)?
+  combined = itex + ptex
+  sext combined combined 32
+  total = rc_dfrom_i64(combined)?
+  scale = rc_widen(scale32)?
+  values.u64(big)[32] = rc_dmul(total, scale)?
+  bits = rc_dfrom_i64(mv)?
+  values.u64(big)[40] = rc_ddiv(bits, mb)?
+  if type == 3
+    codes = fcode + bcode
+    sext codes codes 32
+    fc = rc_dfrom_i64(codes)?
+    forward = rc_dmul(fc, 0x3fe0000000000000)?
+  else
+    forward = rc_dfrom_i64(fcode)?
+  values.u64(big)[48] = forward
+  static for (source, slot) in [(intra,56),(mcvar,64),(variance,72)]
+    number = rc_dfrom_i64(source)?
+    values.u64(big)[slot] = rc_ddiv(number, mb)?
+  static for (symbol, slot) in [(1,80),(2,88),(3,96)]
+    flag = if type == symbol then 0x3ff0000000000000 else 0
+    values.u64(big)[slot] = flag
+  frames, qsum, isum, psum = history(owner, new_type)?
+  denom = rc_dfrom_i64(frames)?
+  q = rc_dfrom_u64(qsum)?
+  values.u64(big)[104] = rc_ddiv(q, denom)?
+  values.u64(big)[112] = rc_widen(compression)?
+  fi, qi, ii, pi = history(owner, 1)?
+  fp, qp, ip, pp = history(owner, 2)?
+  fb, qb, ib, pb = history(owner, 3)?
+  static for (source, samples, slot) in [(ii,fi,120),(ip,fp,128),(pp,fp,136),(pb,fb,144)]
+    amount = rc_dfrom_u64(source)?
+    div = rc_dfrom_i64(samples)?
+    values.u64(big)[slot] = rc_ddiv(amount, div)?
+  combined_sum = rc_dfrom_u64(isum + psum)?
+  values.u64(big)[152] = rc_ddiv(combined_sum, denom)?
+  values.u64(big)[160] = 0
+  return new_type, n
+
+fn rc_equation edit values:mutbytes owner entry rate frame big -> result
+  type, count = eq_values(edit values, owner, entry, big)?
+  expr_bits = evaluate(values, owner, entry)?
+  if (expr_bits & 0x7fffffffffffffff) > 0x7ff0000000000000
+    report(owner, 2)?
+    return 0xbff0000000000000
+  previous = sum_read(owner)?
+  next = rc_dadd(previous, expr_bits)?
+  sum_write(owner, next)?
+  scaled = rc_dmul(expr_bits, rate)?
+  negative = rc_dlt(scaled, 0)?
+  if negative
+    scaled = 0
+  bits = rc_dadd(scaled, 0x3ff0000000000000)?
+  i = 0
+  while i < count && count < 0x8000000000000000
+    first, last, qp, weight = override(owner, i)?
+    after_first = (frame ^ 0x8000000000000000) >= (first ^ 0x8000000000000000)
+    before_last = (frame ^ 0x8000000000000000) <= (last ^ 0x8000000000000000)
+    if after_first && before_last
+      if qp != 0
+        level = rc_dfrom_i64(qp)?
+        bits = rc_quant_ratio(entry, level, 0)?
+      else
+        factor = rc_widen(weight)?
+        bits = rc_dmul(bits, factor)?
+    i += 1
+  q = rc_quant_ratio(entry, bits, 1)?
+  if type == 1 || type == 3
+    factor32, offset32 = policy(owner, type)?
+    factor = rc_widen(factor32)?
+    adjusts = rc_dlt(factor, 0)?
+    if adjusts
+      offset = rc_widen(offset32)?
+      q = eq_adjust(q, factor, offset)?
+  below = rc_dlt(q, 0x3ff0000000000000)?
+  if below return 0x3ff0000000000000
+  return q

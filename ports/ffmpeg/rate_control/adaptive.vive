@@ -1,0 +1,138 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Allocate a frame's quantizer over macroblocks from its spatial/temporal
+# activity, brightness and distance to the picture edge.
+import numbers.vive
+places: word
+arithmetic wrapping
+
+private ambient power f64.native_expr pow(x0,x1)
+private fn penalty base mask -> bits
+  let x y z:f64
+  a = rc_widen(base)?
+  b = rc_widen(mask)?
+  b ^= 0x8000000000000000
+  fp.from_bits x a
+  fp.from_bits y b
+  invoke power x y z ?
+  return z.bits
+
+private fn activity variance -> result
+  v = rc_dfrom_i64(variance)?
+  v = rc_dsqrt(v)?
+  f = rc_narrow(v)?
+  if rc_flt(f,0x40800000)? return 0x40800000
+  return f
+
+private fn edge_distance at span -> result
+  border = span/5
+  distance = 0
+  if at < border
+    distance = border-at
+  else if at > 4*span/5
+    distance = at-4*span/5
+  else
+    return 0
+  a,b = rc_ffrom_i32(distance)?,rc_ffrom_i32(border)?
+  return rc_fdiv(a,b)?
+
+private fn mask_factor f weight -> out
+  a,b = rc_widen(f)?,rc_widen(weight)?
+  scale = rc_dsub(0x3ff0000000000000,b)?
+  result = rc_dmul(a,scale)?
+  return rc_narrow(result)?
+
+private fn macroblock_q q cplx bits -> value
+  c,b = rc_widen(cplx)?,rc_widen(bits)?
+  weighted = rc_dmul(q,c)?
+  weighted = rc_ddiv(weighted,b)?
+  return rc_narrow(weighted)?
+
+fn rc_adaptive map stat motion luma types masks:bytes edit complexity bits lambda:mutbytes n w h pitch q qmin qmax normalize big
+  lum = rc_fdiv(masks.u32(big)[0],0x46800000)?
+  dark = rc_fdiv(masks.u32(big)[4],0x46800000)?
+  tm,sm = masks.u32(big)[8],masks.u32(big)[12]
+  pm,border = masks.u32(big)[16],masks.u32(big)[20]
+  total_bits,total_cplx = 0,0
+  for i in 0..n
+    xy = map.u32(big)[4*i]
+    temp = activity(motion.u16(big)[2*xy])?
+    spat = activity(stat.u16(big)[2*xy])?
+    mean = luma[xy]
+    c,f = temp,0
+    if types.u16(big)[2*xy]&1
+      c = spat
+      pv = rc_widen(pm)?
+      a = rc_dadd(0x3ff0000000000000,pv)?
+      f = rc_narrow(a)?
+    else
+      a = penalty(temp,tm)?
+      f = rc_narrow(a)?
+    weight = penalty(spat,sm)?
+    widened = rc_widen(f)?
+    scaled = rc_dmul(widened,weight)?
+    f = rc_narrow(scaled)?
+    selected = dark
+    if mean > 127
+      selected = lum
+    offset = mean-128
+    distance = rc_ffrom_i32(offset*offset)?
+    mask = rc_fmul(distance,selected)?
+    f = mask_factor(f,mask)?
+    dx = edge_distance(xy%pitch,w)?
+    dy = edge_distance(xy/pitch,h)?
+    wall = dy
+    if rc_flt(dy,dx)?
+      wall = dx
+    mask = rc_fmul(border,wall)?
+    f = mask_factor(f,mask)?
+    test = rc_widen(f)?
+    if rc_dlt(test,0x3ee4f8b588e368f1)?
+      f = 0x3727c5ac
+    b = rc_fmul(c,f)?
+    total_bits = rc_fadd(total_bits,b)?
+    total_cplx = rc_fadd(total_cplx,c)?
+    complexity.u32(big)[4*i] = c
+    bits.u32(big)[4*i] = b
+  low,high = rc_ffrom_i32(qmin)?,rc_ffrom_i32(qmax)?
+  if normalize
+    factor = rc_fdiv(total_bits,total_cplx)?
+    for i in 0..n
+      c,b = complexity.u32(big)[4*i],bits.u32(big)[4*i]
+      raw = macroblock_q(q,c,b)?
+      normalized = rc_fmul(raw,factor)?
+      limit = 0
+      if rc_flt(high,normalized)?
+        limit = qmax
+      else if rc_flt(normalized,low)?
+        limit = qmin
+      else
+        continue
+      total_bits = rc_fsub(total_bits,b)?
+      ci,lim = rc_widen(c)?,rc_dfrom_i64(limit)?
+      weight = rc_dmul(ci,q)?
+      dc = rc_ddiv(weight,lim)?
+      sum = rc_widen(total_cplx)?
+      sum = rc_dsub(sum,dc)?
+      total_cplx = rc_narrow(sum)?
+    broad = rc_widen(total_bits)?
+    if rc_dlt(broad,0x3f50624dd2f1a9fc)?
+      total_bits = 0x3a83126f
+    broad = rc_widen(total_cplx)?
+    if rc_dlt(broad,0x3f50624dd2f1a9fc)?
+      total_cplx = 0x3a83126f
+  for i in 0..n
+    c,b = complexity.u32(big)[4*i],bits.u32(big)[4*i]
+    result = macroblock_q(q,c,b)?
+    if normalize
+      factor = rc_fdiv(total_bits,total_cplx)?
+      result = rc_fmul(result,factor)?
+    v = rc_widen(result)?
+    v = rc_dadd(v,0x3fe0000000000000)?
+    integer = rc_dtrunc_i32(v)?
+    sext signed integer 32
+    if signed >> 63 || signed < qmin
+      signed = qmin
+    else if signed > qmax
+      signed = qmax
+    xy = map.u32(big)[4*i]
+    lambda.u32(big)[4*xy] = signed&0xffffffff

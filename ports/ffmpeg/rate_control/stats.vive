@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Preserve the first 255 bytes of the report when a counter reaches its limit.
+import ../../../core/std/ascii.vive
+places: word
+arithmetic wrapping
+
+table rc_stat_labels u8
+  "in:out:type:q:itex:ptex:mv:misc:fcode:bcode:mc-var:var:icount:hbits:"
+end
+
+fn rc_stats_write values:bytes edit dst:mutbytes big
+  limit = dst.len-1
+  pos,label = 0,0
+  for field in 0..14
+    if field && pos < limit
+      dst[pos] = 32
+      pos += 1
+    repeat
+      c = rc_stat_labels[label]
+      label += 1
+      if pos < limit
+        dst[pos] = c
+        pos += 1
+    until c == 58
+    raw = values.u64(big)[8*field]
+    value = raw
+    if raw >> 63
+      value = 0-raw
+      if pos < limit
+        dst[pos] = 45
+        pos += 1
+    if pos == limit
+      dst[pos] = 0
+      return
+    digits = ascii_decimal_width(value)?
+    room = limit-pos
+    if digits > room
+      for cut in 0..(digits-room)
+        value /= 10
+    pos = ascii_write_decimal(dst,pos,value)?
+  if pos < limit
+    dst[pos] = 59
+    pos += 1
+  if pos < limit
+    dst[pos] = 10
+    pos += 1
+  dst[pos] = 0
