@@ -14,7 +14,7 @@ one-take-owner/scalar-extra and stored-nominal rules remain. Bound arguments,
 helper targets/chains, incoming owning sums and native owning entries stay
 excluded. [Contract and qualification](surface/tests/modules/public-owning-returns/ALIASES.json)
 
-Peer production checkpoint: At `92de4397b`, the 682 eligible roots use 656,053 Surface tokens against 846,883 Core tokens, or 1.291×. The 2× target is still open by 232,612 tokens. All 568 C providers use logical signatures. Fresh record fields can acquire their types from destructuring. All roots passed admission. The two benchmark workers with changed C retained identical M5 and Xeon machine text and passed 13 paired cases. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#logical-c-providers-and-record-fields)
+Peer production checkpoint: All 682 roots admit at `2baab2836`. They use 655,740 eligible Surface tokens against 846,883 Core tokens (1.2915×), leaving 232,299 tokens to reach 2×. The nested B-tree retain paths passed map, set and owning Rust oracles, including allocation refusal and cleanup. The five suite workers with changed C reproduced the previous M5 and Xeon machine text and passed ten paired runtime cases. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#nested-b-tree-ownership)
 
 All five developer tools build at `fe3a44bec` (actual/supervisor0,185.264s).
 At that same source pin,64 focused methods pass normal and optimized Python;

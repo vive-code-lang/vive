@@ -3337,5 +3337,14 @@
       "bytes": 189135,
       "source_revision": "92de4397bb05257a9a5ab6f608aae60e59e13238"
     }
+  ],
+  "logical-surface-retain-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-retain-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 144301,
+      "source_revision": "2baab28368e590924f3af1a26bba5098cb8259ab"
+    }
   ]
 }

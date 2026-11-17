@@ -798,3 +798,22 @@
 /provider-fields/xeon-machine.txt
 /provider-fields/xeon.json
 # end
+
+# evidence-2026-11-05/logical-surface-retain-20261117.tar.gz
+/owned-retain/btree.json
+/owned-retain/changed-workers.json
+/owned-retain/checked-differences.txt
+/owned-retain/cohorts.txt
+/owned-retain/count.txt
+/owned-retain/m5-check.json
+/owned-retain/m5-machine.txt
+/owned-retain/m5.json
+/owned-retain/owning-map.json
+/owned-retain/owning-set.json
+/owned-retain/roots.txt
+/owned-retain/scalar-modules.txt
+/owned-retain/ssa-uses.lean
+/owned-retain/xeon-check.json
+/owned-retain/xeon-machine.txt
+/owned-retain/xeon.json
+# end
