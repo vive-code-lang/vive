@@ -8,8 +8,7 @@ fn subtitle_line_length(text:bytes, edit length:word)
   guard n != 0 else done
   last = n -% 1
   c = text[last]
-  guard c != 13 else trim
-  guard c == 10 else done
-  trim:
+  if c != 13
+    guard c == 10 else done
   length = last
   done:

@@ -165,9 +165,8 @@ private fn probe_vol_header(src) -> reorder aspectNum aspectDen
   width = 1
   probe_bits(src, edit pos, width, edit flag)?
   if flag == 0
-    guard vo != 1 else simple
-    guard vo == 17 else delayed
-    simple:
+    if vo != 1
+      guard vo == 17 else delayed
     delay = 1
     goto done
     delayed:

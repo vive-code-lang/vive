@@ -178,9 +178,8 @@ private fn png_encode_gather(frame, row, base, edit x, dx cols bits)
   i +%= 1
   bit +%= 1
   x +%= dx
-  guard bit != 8 else emit_byte
-  guard i >= cols else mono_pixel
-  emit_byte:
+  if bit != 8
+    guard i >= cols else mono_pixel
   row[dest] = packed
   dest +%= 1
   packed = 0

@@ -158,9 +158,8 @@ private fn rgb_horizontal(edit image mid plan:owner, dw sw sh pitch taps step la
           sum += value
         j += 1
       sar(value, sum, shift, 64)
-      guard value < 0x8000000000000000 else store
-      select.le(value, value, limit, value, limit)
-      store:
+      if value < 0x8000000000000000
+        select.le(value, value, limit, value, limit)
       pos = y * dw + x
       pos <<= 2
       pos += lane
@@ -343,10 +342,9 @@ fn sws_rgb_resize(edit src, edit dst, fmt mode sw sh dw dh ss ds xs ys)
   invoke sws_resize_step(cw, dw, cx) ?
   select.eq(bpp, fmt, 4, 3, 4)
   select.eq(bpp, fmt, 5, 6, bpp)
-  guard mode == 0 else filters
-  rgb_point(src, edit dst, fmt, sw, sh, dw, dh, ss, ds, xs, ys, cw, cx, half, bpp)?
-  return
-  filters:
+  if mode == 0
+    rgb_point(src, edit dst, fmt, sw, sh, dw, dh, ss, ds, xs, ys, cw, cx, half, bpp)?
+    return
   unit = 16384
   invoke sws_axis(sw, dw, xs, .., xplan, px, nx) ?
   invoke sws_axis(cw, dw, cx, .., chroma, pc, nc) else drop_x
@@ -365,10 +363,9 @@ fn sws_rgb_resize(edit src, edit dst, fmt mode sw sh dw dh ss ds xs ys)
   invoke rgb_horizontal(image, mid, chroma, .., pc, nc, step, lane, fmt) else drop_mid
   lane = 2
   invoke rgb_horizontal(image, mid, chroma, .., pc, nc, step, lane, fmt) else drop_mid
-  guard fmt == 6 else output
-  lane = 3
-  invoke rgb_horizontal(image, mid, xplan, .., px, nx, unit, lane, fmt) else drop_mid
-  output:
+  if fmt == 6
+    lane = 3
+    invoke rgb_horizontal(image, mid, xplan, .., px, nx, unit, lane, fmt) else drop_mid
   invoke rgb_vertical(dst, mid, yplan, .., ds, py, ny, bpp) else drop_mid
   drop mid, image, yplan, chroma, xplan
   return

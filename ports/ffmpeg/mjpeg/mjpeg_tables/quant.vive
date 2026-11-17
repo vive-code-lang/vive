@@ -17,10 +17,9 @@ fn jpeg_quant_header(src:bytes) -> action wide id
     goto done
   size = 64 <<% precision
   size +%= 1
-  guard size <= n else invalid
-  table = selector & 15
-  guard table > 3 else ready
-  invalid:
+  if size <= n
+    table = selector & 15
+    guard table > 3 else ready
   code = 3
   goto done
   ready:
@@ -48,13 +47,11 @@ fn jpeg_quant_values(src:bytes, dst:mutbytes, wide big explode job) -> used scal
       goto sample
     dst.u16be[at] = value
     sample:
-    guard value == 0 else candidates
-    invoke zero(job, pos, explode) ?
-    guard explode == 0 else reject
-    candidates:
-    guard i != 1 else keep
-    guard i == 8, best < value else advance
-    keep:
+    if value == 0
+      invoke zero(job, pos, explode) ?
+      guard explode == 0 else reject
+    if i != 1
+      guard i == 8, best < value else advance
     best = value
     advance:
     i +%= 1

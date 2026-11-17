@@ -205,9 +205,8 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   pos = 12
   static for field in [wide, table, rows, dsdata, facts]
     field = 0
-  guard kind != 1 else ds
-  guard kind == 2 else bounded
-  ds:
+  if kind != 1
+    guard kind == 2 else bounded
   wide = 1
   invoke wav_chunk_head(src[12,8], kind, id, raw) ?
   guard id == 0x34367364
@@ -250,9 +249,8 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
     if pipe != 0
       guard 0 < fmt else fail
     guard wide != 0 else declared
-    guard strict != 0 else use_ds
-    guard raw == 0xffffffff else declared
-    use_ds:
+    if strict != 0
+      guard raw == 0xffffffff else declared
     n = dsdata
     guard n != 0xffffffffffffffff else last
     guard n == 0, left == 0xffffffffffffffff else sized
@@ -417,9 +415,8 @@ fn wav_stream_step(src, edit table:mutbytes, kind strict left seen data64) -> ac
   after = seen ^ op
   guard kind != 3 else declared
   if op == 2
-    guard strict != 0 else ds
-    guard raw == 0xffffffff else declared
-    ds:
+    if strict != 0
+      guard raw == 0xffffffff else declared
     n = data64
     guard n != 0xffffffffffffffff else open
     guard n == 0, left == 0xffffffffffffffff else sized

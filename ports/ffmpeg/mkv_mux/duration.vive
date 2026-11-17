@@ -19,10 +19,9 @@ private fn mkv_clock_fields(text, start first colon) -> finish seconds
   middle, b = mkv_decimal(text, i)?
   width = middle - i
   guard width <= 2, b <= 59
-  guard middle < size else minutes
-  ch = text[middle]
-  guard ch != 58 else hours
-  minutes:
+  if middle < size
+    ch = text[middle]
+    guard ch != 58 else hours
   width = colon - start
   guard width <= 2, first <= 59
   n = first * 60
@@ -92,9 +91,8 @@ private fn mkv_duration_positive(text) -> us
   i = start
   space:
   ch = text[i]
-  guard ch != 32 else skip
-  guard ch >= 9, ch <= 13 else sign
-  skip:
+  if ch != 32
+    guard ch >= 9, ch <= 13 else sign
   i += 1
   goto space
   sign:
@@ -137,7 +135,6 @@ private fn mkv_duration_positive(text) -> us
 # AV metadata supplies a NUL-terminated string as a borrowed byte prefix.
 # Invalid, absent and nonpositive entries all contribute a zero duration hint.
 fn mkv_tag_microseconds(text) -> us
-  invoke mkv_duration_positive(..) else absent
-  return
-  absent:
+  if try invoke mkv_duration_positive(..)
+    return
   us = 0

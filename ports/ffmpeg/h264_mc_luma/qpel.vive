@@ -243,9 +243,8 @@ fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) 
     if x == 0
       qpel_u8_axis(src, prediction, at, stride, side, y, stride)?
       goto done
-    guard x != 2 else center8
-    guard y == 2 else corners
-    center8:
+    if x != 2
+      guard y == 2 else corners
     qpel_u8_sums(src, sums, at, stride, side)?
     mid = diagonal_precision()?
     qpel_u8_centers(src, prediction, sums, at, stride, side, x, y, mid)?
@@ -256,9 +255,8 @@ fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) 
   row = side * 4
   mid = row * 2
   guard x != 0, y != 0 else start
-  guard x != 2 else prepare
-  guard y == 2 else start
-  prepare:
+  if x != 2
+    guard y == 2 else start
   horizontal_sums(src, sums, at, stride, unit, side)?
   start:
   maximum = 1 << depth

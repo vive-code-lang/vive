@@ -178,15 +178,14 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   invoke flac_encode_plan(pcm, stride, modeB, unit, count, widthB, .., low, bits) ?
   # Choose from the intervals when they are disjoint. The original tie
   # rule keeps the independent right channel on equal exact sizes.
-  guard bits >= lowB else side
-  guard bitsB > low else independent
-  rightMode = 1
-  rightWidth = bps
-  invoke flac_encode_resolve(pcm, stride, rightMode, unit, count, rightWidth, kindB, riceB, lowB, bitsB) ?
-  guard bitsB > low else independent
-  invoke flac_encode_resolve(pcm, stride, modeB, unit, count, widthB, .., low, bits) ?
-  guard bits < bitsB else independent
-  side:
+  if bits >= lowB
+    guard bitsB > low else independent
+    rightMode = 1
+    rightWidth = bps
+    invoke flac_encode_resolve(pcm, stride, rightMode, unit, count, rightWidth, kindB, riceB, lowB, bitsB) ?
+    guard bitsB > low else independent
+    invoke flac_encode_resolve(pcm, stride, modeB, unit, count, widthB, .., low, bits) ?
+    guard bits < bitsB else independent
   assignment = 8
   kindB = kind
   riceB = rice

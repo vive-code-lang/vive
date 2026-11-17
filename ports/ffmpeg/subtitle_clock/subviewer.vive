@@ -16,16 +16,15 @@ private fn header_kind(text, edit kind)
   found = 0
   scan:
   bytes.load(c, text, i) else header
-  guard c == 91 else next
-  invoke ascii_prefix(text, i, "[COLF]", 0, found) ?
-  guard found != 1 else skip
-  invoke ascii_prefix(text, i, "[SIZE]", 0, found) ?
-  guard found != 1 else skip
-  invoke ascii_prefix(text, i, "[FONT]", 0, found) ?
-  guard found != 1 else skip
-  invoke ascii_prefix(text, i, "[STYLE]", 0, found) ?
-  guard found != 1 else skip
-  next:
+  if c == 91
+    invoke ascii_prefix(text, i, "[COLF]", 0, found) ?
+    guard found != 1 else skip
+    invoke ascii_prefix(text, i, "[SIZE]", 0, found) ?
+    guard found != 1 else skip
+    invoke ascii_prefix(text, i, "[FONT]", 0, found) ?
+    guard found != 1 else skip
+    invoke ascii_prefix(text, i, "[STYLE]", 0, found) ?
+    guard found != 1 else skip
   i += 1
   goto scan
   skip:

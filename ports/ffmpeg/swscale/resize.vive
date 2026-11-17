@@ -30,23 +30,20 @@ private fn resize_copy(src, dst, width)
 
 # RGBA's output alpha follows the full-range packed-RGB path during scaling.
 private fn resize_pixel(src, dst, fmt read write)
-  guard fmt == 2 else big
-  raw = src[read]
-  dst[write] = raw
-  return
-  big:
-  guard fmt != 3 else two
-  guard fmt == 7 else rgb
-  two:
+  if fmt == 2
+    raw = src[read]
+    dst[write] = raw
+    return
+  if fmt != 3
+    guard fmt == 7 else rgb
   raw = src.u16be[read]
   dst.u16be[write] = raw
   return
   rgb:
-  guard fmt == 4 else four
-  raw = src.u24be[read]
-  dst.u24be[write] = raw
-  return
-  four:
+  if fmt == 4
+    raw = src.u24be[read]
+    dst.u24be[write] = raw
+    return
   raw = src.u32be[read]
   guard fmt == 6 else put
   a = raw & 255
@@ -88,9 +85,8 @@ private fn resize_mono_row(src, dst, fmt sw dw xs y)
   packed = 0
   goto next
   tail:
-  guard col == 0 else store
-  return
-  store:
+  if col == 0
+    return
   remain = 8 -% col
   packed <<%= remain
   mask = 1 <<% remain

@@ -100,9 +100,8 @@ fn jpeg_idct_stock(edit block:owner, method precision)
   repeat
     x = 0
     guard weights != 0 else row_x
-    guard precision != 12 else sparse_check
-    guard method != 0 else row_x
-    sparse_check:
+    if precision != 12
+      guard method != 0 else row_x
     first = y << 3
     k = 1
     repeat
@@ -168,9 +167,8 @@ fn jpeg_idct_stock(edit block:owner, method precision)
         value = block[at]?
         guard k == 0 else multiply
         value += colbias
-        guard method != 3 else narrow_bias
-        guard precision != 12, method != 2 else multiply
-        narrow_bias:
+        if method != 3
+          guard precision != 12, method != 2 else multiply
         sext(value, value, 16)
         multiply:
         basis = y << 3

@@ -19,9 +19,8 @@ private fn pnm_comment(src, at n, edit next)
   next += 1
   if next < n
     byte = src[next]
-    guard byte != 13 else terminator
-    guard byte == 10 else scan
-    terminator:
+    if byte != 13
+      guard byte == 10 else scan
     next += 1
 
 # Return [start, stop). Consume at most the *one* separator after this token.

@@ -72,24 +72,23 @@ private fn flac_rice_partition(src, edit pos, param first stop, edit samples)
     held +%= 32
   clz(q, cache)
   length = q +% 1 +% param
-  guard length <= held else long
-  shift = 64 -% length
-  folded = cache >>% shift
-  folded &= mask
-  sign = q <<% param
-  folded +%= sign
-  guard folded <= 0xfffffffe
-  sign = folded & 1
-  sign = 0 -% sign
-  folded >>= 1
-  value = folded ^ sign
-  samples[i] = value
-  drop(value)
-  i +%= 1
-  cache <<%= length
-  held -%= length
-  guard i < stop -> load, done
-  long:
+  if length <= held
+    shift = 64 -% length
+    folded = cache >>% shift
+    folded &= mask
+    sign = q <<% param
+    folded +%= sign
+    guard folded <= 0xfffffffe
+    sign = folded & 1
+    sign = 0 -% sign
+    folded >>= 1
+    value = folded ^ sign
+    samples[i] = value
+    drop(value)
+    i +%= 1
+    cache <<%= length
+    held -%= length
+    guard i < stop -> load, done
   pos = next <<% 3
   pos -%= held
   value = flac_rice_value(src, edit pos, param)?
@@ -139,14 +138,13 @@ private fn flac_residual(src, edit pos, count order, edit samples)
   if param == escape
     width = 5
     literal = bits_read(src, edit pos, width)?
-    guard i != end_pos else raw_done
-    repeat
-      value = bits_signed(src, edit pos, literal)?
-      samples[i] = value
-      drop(value)
-      i += 1
-    until i >= end_pos
-    raw_done:
+    if i != end_pos
+      repeat
+        value = bits_signed(src, edit pos, literal)?
+        samples[i] = value
+        drop(value)
+        i += 1
+      until i >= end_pos
     drop(literal)
     goto next
   guard i != end_pos else next
@@ -196,9 +194,8 @@ private fn flac_fixed(edit samples, count order bias span_size)
     if 2 <= order
       d1 += value
       value = d1
-    guard order != 0 else store
-    value = last + value
-    store:
+    if order != 0
+      value = last + value
     guard (value + bias) < span_size
     samples[i] = value
     last = value
@@ -233,9 +230,8 @@ private fn flac_lpc_tap(edit samples coeffs:owner, order tap) -> coeff history
   if tap < order
     prev = order - tap - 1
     coeff = coeffs[tap]?
-    owner.load(history, samples, prev) else clean
-    return
-    clean:
+    if try owner.load(history, samples, prev)
+      return
     drop(coeff)
     fail
   return 0, 0
@@ -376,16 +372,15 @@ fn flac_subframe(edit src, edit pos, count bps, edit samples)
     flac_read_samples(src, edit p, order, bits, edit samples)?
     flac_lpc(edit src, edit p, count, edit order, edit samples, bias, span_size)?
     restore:
-    guard wasted != 0 else done
-    i = 0
-    repeat
-      value = samples[i]?
-      value <<%= wasted
-      samples[i] = value
-      drop(value)
-      i +%= 1
-    until i >= count
-    done:
+    if wasted != 0
+      i = 0
+      repeat
+        value = samples[i]?
+        value <<%= wasted
+        samples[i] = value
+        drop(value)
+        i +%= 1
+      until i >= count
     pos = p
     return
   fail

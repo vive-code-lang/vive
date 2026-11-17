@@ -43,9 +43,8 @@ private fn packet_field(src, edit at, mode ceiling, edit value complete separate
   if space != 1
     guard length != 31 else finish
     guard mode != 0, phase != 2 else advance
-    guard length == 0 else digits
-    guard byte != 43 else advance
-    digits:
+    if length == 0
+      guard byte != 43 else advance
     guard 48 <= byte, byte <= 57 else suffix
     phase = 1
     value = value * 10 + (byte - 48)
@@ -72,18 +71,16 @@ private fn packet_field(src, edit at, mode ceiling, edit value complete separate
     guard 0 < value
     return
   guard mode == 2 else wait
-  guard 0 < value else fallback
-  guard value > 65535 else wait
-  fallback:
+  if 0 < value
+    guard value > 65535 else wait
   value = 255
   wait:
 
 private fn packet_extent(k w h limit, edit size count)
   pnm_layout(k, w, h, limit, edit size)?
   count = w * h
-  guard k != 3 else triple
-  guard k == 6 else done
-  triple:
+  if k != 3
+    guard k == 6 else done
   count *= 3
   done:
 
@@ -272,9 +269,8 @@ private fn packet_plain_decode(src, edit at, stop, dst:mutbytes, k width height 
       value *%= mask
       acc +%= value
       mask >>= 1
-      guard mask != 0 else flush
-      guard x == row else pixel
-      flush:
+      if mask != 0
+        guard x == row else pixel
       dst[out] = acc
       out +%= 1
       mask = 128

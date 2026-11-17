@@ -98,9 +98,8 @@ fn jpeg_lossless_unit(src:bytes, edit state ring:owner, dst:mutbytes, index base
   jpeg_lossless_address(edit state, index, x, y, edit address)?
   ring[address] = sample
   at = state[3]?
-  guard at >= 8 else plane
-  guard at > 11 else done
-  plane:
+  if at >= 8
+    guard at > 11 else done
   at = base + 8
   width = state[at]?
   guard x < width else done

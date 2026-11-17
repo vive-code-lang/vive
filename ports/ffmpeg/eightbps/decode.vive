@@ -132,19 +132,18 @@ fn eightbps_frame(job size width height planes depth invalid) -> result
   limit = limit * height * planes & 0xffffffff
   guard limit <= size else refuse
   invoke allocate(job, ret) ?
-  guard ret < 0x8000000000000000 else native_error
-  pos = planes * height
-  pos <<= 1
-  plane = 0
-  while plane < planes
-    invoke decode(job, plane, pos, next) else refuse
-    pos = next
-    drop(next)
-    plane += 1
-  if depth <= 8
-    invoke palette(job) else refuse
-  return size
-  native_error:
+  if ret < 0x8000000000000000
+    pos = planes * height
+    pos <<= 1
+    plane = 0
+    while plane < planes
+      invoke decode(job, plane, pos, next) else refuse
+      pos = next
+      drop(next)
+      plane += 1
+    if depth <= 8
+      invoke palette(job) else refuse
+    return size
   return ret
   refuse:
   result = invalid

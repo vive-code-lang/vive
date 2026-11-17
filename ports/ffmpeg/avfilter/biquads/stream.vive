@@ -96,12 +96,11 @@ private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabl
     at += width
   invoke section_write(cache, 0, big, s, w0) ?
   section_write(edit cache, width, big, s, w1)?
-  guard mode == 2 else return
-  tmp = width << 1
-  section_write(edit cache, tmp, big, s, w2)?
-  tmp += width
-  section_write(edit cache, tmp, big, s, w3)?
-  return:
+  if mode == 2
+    tmp = width << 1
+    section_write(edit cache, tmp, big, s, w2)?
+    tmp += width
+    section_write(edit cache, tmp, big, s, w3)?
 
 signature section_signature(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabled mode big)
 fn biquad_section_f64: section_signature

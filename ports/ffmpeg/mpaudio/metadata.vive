@@ -45,11 +45,10 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
   guard declared != 0 else toc
   # FFmpeg loses the declared frame count for a concatenated stream and on a
   # pipe with a size-bearing Xing tag. It still applies the encoder delay.
-  guard seekable != 0 else forget
-  guard remaining > 4 else toc
-  seenSize = remaining -% 4
-  guard seenSize > declared, (seenSize -% declared) > (declared >> 4) else toc
-  forget:
+  if seekable != 0
+    guard remaining > 4 else toc
+    seenSize = remaining -% 4
+    guard seenSize > declared, (seenSize -% declared) > (declared >> 4) else toc
   frames = 0
   toc:
   flag = flags & 4

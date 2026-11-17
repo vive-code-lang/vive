@@ -188,9 +188,8 @@ fn ebml_float_bits(value) -> bits
   rem = unit -% 1
   rem = value & rem
   half = unit >> 1
-  guard half >= rem else round
-  guard rem == half, (mantissa & 1) == 1 else pack
-  round:
+  if half >= rem
+    guard rem == half, (mantissa & 1) == 1 else pack
   mantissa +%= 1
   guard mantissa == 0x20000000000000 else pack
   mantissa >>= 1

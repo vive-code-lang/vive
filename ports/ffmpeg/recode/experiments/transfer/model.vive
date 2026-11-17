@@ -10,10 +10,9 @@ fn fixture_picture(edit id) -> picture
   let y u:owner
   v = id +% 100
   owner.from(y, id) ?
-  owner.from(u, v) else release_y
-  pack(picture, ..)
-  return
-  release_y:
+  if try owner.from(u, v)
+    pack(picture, ..)
+    return
   drop(y)
   fail
 

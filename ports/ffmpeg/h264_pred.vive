@@ -25,14 +25,13 @@ private fn pred_rows(plane:bytes, start stride rows width)
   n -= width
   guard n >= start
   last = rows - 1
-  guard last != 0 else done
-  room = n - start
-  pitch = 0 - stride
-  select.lt(room, stride, 0x8000000000000000, room, start)
-  select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
-  divmod(limit, rem, room, last) ?
-  guard limit >= pitch
-  done:
+  if last != 0
+    room = n - start
+    pitch = 0 - stride
+    select.lt(room, stride, 0x8000000000000000, room, start)
+    select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
+    divmod(limit, rem, room, last) ?
+    guard limit >= pitch
 
 private fn pred_sum(plane:bytes, start step side unit) -> sum
   let v
@@ -196,9 +195,8 @@ arithmetic checked
 # origin is the offset of the first destination sample in the admitted plane.
 fn h264_pred_square(edit plane, origin stride depth side mode) -> out
   let unit top left
-  guard side != 16 else mode_check
-  guard side == 4, mode != 3
-  mode_check:
+  if side != 16
+    guard side == 4, mode != 3
   guard 6 >= mode
   invoke pred_edges(mode, =>, bit) ?
   unit, top, left = pred_layout(plane, origin, stride, depth, side, bit)?
@@ -215,11 +213,10 @@ fn h264_pred_square(edit plane, origin stride depth side mode) -> out
     value = 1 <<% shift
     goto render
   guard mode >= 2 else render
-  guard mode != 5 else top_dc
-  drop(a)
-  a = pred_sum(plane, left, stride, side, unit)?
-  guard mode != 4 else single
-  top_dc:
+  if mode != 5
+    drop(a)
+    a = pred_sum(plane, left, stride, side, unit)?
+    guard mode != 4 else single
   drop(b)
   pixel_step = unit
   b = pred_sum(plane, top, pixel_step, side, unit)?
@@ -354,26 +351,24 @@ fn h264_pred_direction4(edit plane, origin stride depth mode right) -> out
   topbits = plane.u64le[top]
   left_edge:
   branch = edges & 2
-  guard branch != 0 else orient
-  i = 0
-  pos = left
-  step = 0
-  repeat
-    invoke pred_read(plane, pos, unit, v) ?
-    v <<= step
-    leftbits += v
-    drop(v)
-    pos += stride
-    step += bits
-    i += 1
-  until i >= side
-  orient:
+  if branch != 0
+    i = 0
+    pos = left
+    step = 0
+    repeat
+      invoke pred_read(plane, pos, unit, v) ?
+      v <<= step
+      leftbits += v
+      drop(v)
+      pos += stride
+      step += bits
+      i += 1
+    until i >= side
   primary = topbits
   secondary = leftbits
   extra = right
-  guard mode != 10 else transpose
-  guard mode == 12 else start
-  transpose:
+  if mode != 10
+    guard mode == 12 else start
   primary = leftbits
   secondary = topbits
   guard mode == 12 else start
@@ -435,9 +430,8 @@ private fn chroma_dc_values(band mode midpoint left top0 top1) -> a b
   t1 = top1 +% 2 >> 2
   l = left +% 2 >> 2
   guard mode != 6 else neutral
-  guard mode != 5 else top_only
-  guard mode == 7 else left_only
-  top_only:
+  if mode != 5
+    guard mode == 7 else left_only
   return t0, t1
   left_only:
   guard mode != 4 else left_dc
@@ -463,9 +457,8 @@ arithmetic wrapping
 
 fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
   let edges unit top left l0 l1 b count
-  guard height != 8 else mode_check
-  guard height == 16
-  mode_check:
+  if height != 8
+    guard height == 16
   guard 10 >= mode
   cols = 8
   invoke chroma_edge_flags(mode, =>, edges) ?

@@ -58,9 +58,8 @@ private fn g711_compand(edit sample, alaw)
   shl(base, segment, 4)
   sample = base +% digit
   guard level == 128, segment != 0 else finish
-  guard alaw != 0 else previous
-  guard segment != 1 else finish
-  previous:
+  if alaw != 0
+    guard segment != 1 else finish
   sample -%= 1
   finish:
   sample ^= mask

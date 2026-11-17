@@ -10,10 +10,9 @@ private fn planar_coefficient(edit value cy, kind)
     return
   value <<%= 16
   value +%= 32768
-  guard value < 0x8000000000000000 else negative
-  divmod(value, rest, value, cy) ?
-  return
-  negative:
+  if value < 0x8000000000000000
+    divmod(value, rest, value, cy) ?
+    return
   value = 0 -% value
   divmod(value, rest, value, cy) ?
   value = 0 -% value
@@ -161,10 +160,9 @@ fn sws_rgb_write(dst:mutbytes, layout pos, edit rgb)
     blue <<%= 16
     rgb = red +% green
     rgb +%= blue
-  guard layout <= 1 else four
-  dst.u24be[pos] = rgb
-  return
-  four:
+  if layout <= 1
+    dst.u24be[pos] = rgb
+    return
   rgb <<%= 8
   rgb +%= 255
   dst.u32be[pos] = rgb

@@ -56,11 +56,10 @@ fn remux_add(edit input, edit config, index) -> dest
   let i o
   unpack(input, i)
   unpack(config, o)
-  invoke raw_add(i, o, index, dest) else failed
-  pack(input, i)
-  pack(config, o)
-  return
-  failed:
+  if try invoke raw_add(i, o, index, dest)
+    pack(input, i)
+    pack(config, o)
+    return
   pack(input, i)
   pack(config, o)
   fail
@@ -81,10 +80,9 @@ fn remux_read(take input, take shell) -> pending, index key ! input, shell, why:
   let i p
   unpack(input, i)
   unpack(shell, p)
-  invoke raw_read(i, p, index, key, why) else failed
-  pack(pending, i, p)
-  return
-  failed:
+  if try invoke raw_read(i, p, index, key, why)
+    pack(pending, i, p)
+    return
   pack(input, i)
   pack(shell, p)
   fail
@@ -135,11 +133,10 @@ fn remux_clock_packet(edit pending, edit next)
 fn remux_discard(take pending) -> input, shell ! input shell
   let i p
   unpack(pending, i, p)
-  invoke raw_drop(p) else failed
-  pack(input, i)
-  pack(shell, p)
-  return
-  failed:
+  if try invoke raw_drop(p)
+    pack(input, i)
+    pack(shell, p)
+    return
   pack(input, i)
   pack(shell, p)
   fail
@@ -148,10 +145,9 @@ fn remux_map(take pending, take writer, dest) -> mapped:RemuxMapped ! pending wr
   let i o p pts dts nonstrict
   unpack(pending, i, p)
   unpack(writer, o)
-  invoke raw_map(i, o, p, dest, pts, dts, nonstrict) else retained
-  pack(mapped, i, o, p, ..)
-  return
-  retained:
+  if try invoke raw_map(i, o, p, dest, pts, dts, nonstrict)
+    pack(mapped, i, o, p, ..)
+    return
   pack(pending, i, p)
   pack(writer, o)
   fail
@@ -199,13 +195,12 @@ fn remux_mux_times(edit previous pts dts, nonstrict)
 fn remux_write(take mapped:RemuxMapped, ?input, ?writer, ?shell, edit previous) -> input writer shell ! input writer shell
   let i o p pts dts nonstrict
   unpack(mapped, i, o, p, ..)
-  invoke remux_mux_times(previous, pts, dts, nonstrict) else discard
-  invoke raw_write(o, p, pts, dts) else failed
-  pack(input, i)
-  pack(writer, o)
-  pack(shell, p)
-  return
-  discard:
+  if try invoke remux_mux_times(previous, pts, dts, nonstrict)
+    invoke raw_write(o, p, pts, dts) else failed
+    pack(input, i)
+    pack(writer, o)
+    pack(shell, p)
+    return
   invoke raw_drop(p) -> failed, failed
   failed:
   pack(input, i)
@@ -216,10 +211,9 @@ fn remux_write(take mapped:RemuxMapped, ?input, ?writer, ?shell, edit previous) 
 fn remux_trailer(take writer) -> ended:RemuxEnded ! ended
   let h
   unpack(writer, h)
-  invoke raw_trailer(h) else failed
-  pack(ended, h)
-  return
-  failed:
+  if try invoke raw_trailer(h)
+    pack(ended, h)
+    return
   pack(ended, h)
   fail
 

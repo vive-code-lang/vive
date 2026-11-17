@@ -39,9 +39,8 @@ private fn vp8_subpixel(plane:bytes, pos step phase linear) -> sample
     weight = table +% i
     invoke vp8_mc_weights(weight) ?
     v *%= weight
-    guard i != 1 else subtract
-    guard i == 4 else add
-    subtract:
+    if i != 1
+      guard i == 4 else add
     acc -%= v
     goto next
     add:

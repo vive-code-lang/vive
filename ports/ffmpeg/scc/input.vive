@@ -44,9 +44,8 @@ fn scc_time(line, previous) -> valid stamp delta effect
   at = i
   separator:
   bytes.load(c, line, at) else ignored
-  guard c != 58 else sep
-  guard c == 59 else frame
-  sep:
+  if c != 58
+    guard c == 59 else frame
   at += 1
   goto separator
   frame:
@@ -109,10 +108,9 @@ fn scc_words(line, start, dst:mutbytes) -> next used split
   token = p
   walk:
   p += 1
-  guard p < limit else last
-  c = line[p]
-  guard c == 32 -> delimiter, walk
-  last:
+  if p < limit
+    c = line[p]
+    guard c == 32 -> delimiter, walk
   end = p
   save = p
   goto word_size

@@ -7,9 +7,8 @@ places state:mutbytes
 # histories, all signed 32-bit values. The read cursor rotates modulo eight.
 private fn history(state, start term pos) -> prediction index
   t = term & 0x80000000
-  guard t == 0 else ring
-  guard 8 >= term else recent
-  ring:
+  if t == 0
+    guard 8 >= term else recent
   at = pos <<% 2
   at +%= start
   prediction = state.u32le[at]
@@ -147,9 +146,8 @@ fn wv_predict(edit state, terms pos stereo narrow joint left right checksum) -> 
     at += 80
     goto passes
   if stereo == 0
-    guard terms == 0 else lone_crc
-    x = 0
-    lone_crc:
+    if terms == 0
+      x = 0
     sum_crc = checksum * 3 + x & 0xffffffff
     y = 0
     accepted = 1

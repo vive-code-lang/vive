@@ -54,9 +54,8 @@ fn biquad_frame(link input eof) -> status
   if block != 0
     invoke timestamp(link, input, out) else abort_both
   invoke release(original) either
-  guard block != 0 else send_new
-  guard empty == 0 else park
-  send_new:
+  if block != 0
+    guard empty == 0 else park
   invoke forward(link, replacement, status) ?
   return
   park:

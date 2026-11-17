@@ -30,13 +30,11 @@ fn probe_chapter_atom(src, at limit, edit previous) -> id start stop high titleA
   name = 0
   length = 0
   guard uid != 0, first != none else skip
-  guard previous != 0 else accepted
-  guard first > previous else skip
-  accepted:
+  if previous != 0
+    guard first > previous else skip
   previous = first
-  guard last != none else display
-  guard (last ^ 0x8000000000000000) >= (first ^ 0x8000000000000000) else skip
-  display:
+  if last != none
+    guard (last ^ 0x8000000000000000) >= (first ^ 0x8000000000000000) else skip
   tag = 0x80
   cursor = at
   next_display:
@@ -80,10 +78,9 @@ fn probe_chapter_end(start next, edit formatStart, duration rate) -> out
   guard orderedNext < orderedEnd else range
   end = next
   range:
-  guard end != 0x7fffffffffffffff else fallback
-  orderedEnd = end ^ sign
-  guard orderedEnd < orderedStart else done
-  fallback:
+  if end != 0x7fffffffffffffff
+    orderedEnd = end ^ sign
+    guard orderedEnd < orderedStart else done
   end = start
   done:
   out = end
@@ -132,9 +129,8 @@ fn probe_wave_chapter_section(src, edit cursor, dataAt dataSize pipe, edit seen)
     stop = start + room
     action = 1
     goto publish
-  guard id != 0x5453494c else list
-  guard id == 0x7473696c else scan
-  list:
+  if id != 0x5453494c
+    guard id == 0x7473696c else scan
   guard size >= 4 else scan
   id = src.u32le[pos]
   guard id == 0x6c746461 else scan

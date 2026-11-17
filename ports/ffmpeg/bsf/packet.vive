@@ -13,9 +13,8 @@ arithmetic wrapping
 # Decide whether extradata needs to precede a packet. Slice offsets also
 # allow the Matroska reader to use this policy without copying either input.
 private fn bsf_prefix_views(packet extra, frequency flags) -> prefix
-  guard frequency != 1 else active
-  guard frequency == 0, (flags & 1) != 0 else unchanged
-  active:
+  if frequency != 1
+    guard frequency == 0, (flags & 1) != 0 else unchanged
   length = extra.len
   guard length != 0 else unchanged
   size = packet.len
@@ -39,13 +38,12 @@ fn bsf_prefix(packet, at size, extra, start length frequency flags) -> prefix
 private fn bsf_copy(src:bytes, dst:mutbytes)
   size = src.len
   i = 0
-  guard size != 0 else done
-  repeat
-    value = src[i]
-    dst[i] = value
-    i += 1
-  until i >= size
-  done:
+  if size != 0
+    repeat
+      value = src[i]
+      dst[i] = value
+      i += 1
+    until i >= size
 
 fn bsf_prepend(extra packet, edit dst:mutbytes) -> used
   cap = dst.len

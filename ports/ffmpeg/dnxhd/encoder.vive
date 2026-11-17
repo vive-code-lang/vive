@@ -12,9 +12,8 @@ fn dnxhd_encoder_layout(cid width height rows) -> frame unit header
   let size
   size = dnxhd_frame_size(cid, width, height)?
   frame = size
-  guard (cid -% 1241) > 3 else fields
-  guard cid == 1260 else whole
-  fields:
+  if (cid -% 1241) > 3
+    guard cid == 1260 else whole
   unit = size >> 1
   goto offset
   whole:

@@ -107,9 +107,8 @@ private fn jpeg_geometry(edit state)
   guard n != 1 else planes
   check = state[8]?
   guard check == 195 else color
-  guard mh == 1 else planar_check
-  guard mv != 1 else packed
-  planar_check:
+  if mh == 1
+    guard mv != 1 else packed
   guard n == 3
   goto color
   packed:
@@ -180,9 +179,8 @@ private fn jpeg_geometry(edit state)
   until i >= n
   check = state[11]?
   guard 16 > layout else publish
-  guard 10 > layout else wide_size
-  guard 8 > layout, check > 8 else publish
-  wide_size:
+  if 10 > layout
+    guard 8 > layout, check > 8 else publish
   offset <<= 1
   publish:
   state[4] = offset
@@ -472,9 +470,8 @@ private fn jpeg_dct_color_layout(edit state, n)
   id = state[12]?
   if n != 4
     guard adobe <= 2
-    guard id != 1 else rgb
-    guard adobe == 1 else done
-    rgb:
+    if id != 1
+      guard adobe == 1 else done
     guard mode != 1 else rgb8
     high:
     if mode != 5
@@ -602,9 +599,8 @@ private fn jpeg_range_layout(edit state)
   if mode <= 3
     mode += 17
     goto publish
-  guard mode != 16 else rare
-  guard mode == 17 else done
-  rare:
+  if mode != 16
+    guard mode == 17 else done
   mode += 5
   publish:
   state[3] = mode

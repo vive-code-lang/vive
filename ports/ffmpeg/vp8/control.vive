@@ -21,21 +21,20 @@ private fn vp8_segments: vp8_signature
   map = vp8_bit(src, edit state, p)?
   cfg[1] = map
   change = vp8_bit(src, edit state, p)?
-  guard change != 0 else tree
-  absolute = vp8_bit(src, edit state, p)?
-  cfg[2] = absolute
-  i = 0
-  repeat
-    select.lt(width, i, 4, 7, 6)
-    value = vp8_optional_signed(src, edit state, width)?
-    value &= 65535
-    at = i << 1
-    at += 16
-    cfg.u16le[at] = value
-    drop(value)
-    i += 1
-  until i >= 8
-  tree:
+  if change != 0
+    absolute = vp8_bit(src, edit state, p)?
+    cfg[2] = absolute
+    i = 0
+    repeat
+      select.lt(width, i, 4, 7, 6)
+      value = vp8_optional_signed(src, edit state, width)?
+      value &= 65535
+      at = i << 1
+      at += 16
+      cfg.u16le[at] = value
+      drop(value)
+      i += 1
+    until i >= 8
   guard map != 0 else done
   i = 0
   width = 8

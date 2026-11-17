@@ -57,9 +57,8 @@ private fn flac_mask_number: mask_signature
   leading:
   guard at < stop
   c = src[at]
-  guard c != 32 else advance
-  guard 9 <= c, c <= 13 else sign
-  advance:
+  if c != 32
+    guard 9 <= c, c <= 13 else sign
   at += 1
   goto leading
   sign:

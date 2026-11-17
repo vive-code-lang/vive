@@ -9,9 +9,8 @@ private fn probe_kind(kind, edit sequence found)
   if kind == 1
     sequence = 1
     goto more
-  guard kind != 3 else frame
-  guard kind == 6 else metadata
-  frame:
+  if kind != 3
+    guard kind == 6 else metadata
   guard sequence == 1
   found = 1
   return

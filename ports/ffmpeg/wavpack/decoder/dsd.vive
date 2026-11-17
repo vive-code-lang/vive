@@ -45,23 +45,22 @@ fn wv_dsd_copy(src, edit left right, samples stereo expected extra extra_crc str
   dsd_planes(left, right, samples, stereo)?
   n = (1 + stereo) * samples
   input = src.len
-  guard input == n else bad
-  input = 0
-  offsets = 0
-  crc = 0xffffffff
-  while input != n
-    byte = src[input]
-    left[offsets] = byte
-    crc = crc * 3 + byte
-    input += 1
-    if stereo != 0
+  if input == n
+    input = 0
+    offsets = 0
+    crc = 0xffffffff
+    while input != n
       byte = src[input]
-      right[offsets] = byte
+      left[offsets] = byte
       crc = crc * 3 + byte
       input += 1
-    offsets += 4
-  return dsd_finish(edit left, edit right, samples, stereo, edit crc, expected, extra, extra_crc, strict)?
-  bad:
+      if stereo != 0
+        byte = src[input]
+        right[offsets] = byte
+        crc = crc * 3 + byte
+        input += 1
+      offsets += 4
+    return dsd_finish(edit left, edit right, samples, stereo, edit crc, expected, extra, extra_crc, strict)?
   result = 1
 
 # The range decoder shares its 32-bit interval and physical byte cursor
@@ -170,10 +169,9 @@ private fn dsd_fast_code(src prob sums lookup offsets:bytes, edit interval, row)
   divmod(multiple, rem, span, total) else failed
   if multiple == 0
     n = src.len
-    guard 4 <= (n - at) else reset
-    bytes.read(code, src, at, u32be) else failed
-    at += 4
-    reset:
+    if 4 <= (n - at)
+      bytes.read(code, src, at, u32be) else failed
+      at += 4
     low = 0
     high = 0xffffffff
     divmod(multiple, rem, high, total) else failed

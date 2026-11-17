@@ -31,9 +31,8 @@ fn play_video_window(width aspect_n aspect_d) -> display
   guard 0 < width, width <= 2147483647
   n = aspect_n
   d = aspect_d
-  guard n != 0 else square
-  guard d == 0 else scaled
-  square:
+  if n != 0
+    guard d == 0 else scaled
   n = 1
   d = 1
   scaled:

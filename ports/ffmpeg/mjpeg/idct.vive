@@ -62,13 +62,12 @@ fn jpeg_idct_equation(edit block:owner, ac precision)
         sum += term
         k += 1
       until k >= 8
-      guard precision != 8 else store
-      # Bound the second pass even for maximal legal 12-bit code sizes and DQT16.
-      sum += 16
-      sar(sum, sum, 5, 64)
-      round = 67108864
-      shift = 27
-      store:
+      if precision != 8
+        # Bound the second pass even for maximal legal 12-bit code sizes and DQT16.
+        sum += 16
+        sar(sum, sum, 5, 64)
+        round = 67108864
+        shift = 27
       at = row << 3
       at = at + x + 64
       block[at] = sum

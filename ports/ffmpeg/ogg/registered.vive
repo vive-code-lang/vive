@@ -57,9 +57,8 @@ fn ogg_opus_anchor(data:bytes, size, laces:bytes, granule last eos) -> coded anc
   start = 0
   scan = 0
   guard eos == 0 else duration
-  guard last != 0 else initial
-  guard last == 0x8000000000000000 else duration
-  initial:
+  if last != 0
+    guard last == 0x8000000000000000 else duration
   scan = 1
   duration:
   invoke opus_toc(data, start, ..) else invalid
@@ -81,10 +80,9 @@ fn ogg_opus_anchor(data:bytes, size, laces:bytes, granule last eos) -> coded anc
     pos += lace
     guard lace != 255, start != pos else next
     len = pos - start
-    invoke opus_toc(data, start, len, extra) else advance
-    total += extra
-    drop(extra)
-    advance:
+    if try invoke opus_toc(data, start, len, extra)
+      total += extra
+      drop(extra)
     start = pos
     goto next
   anchor = granule - total

@@ -13,9 +13,8 @@ arithmetic wrapping
 # The cap consumes 33 one bits without a zero. An unterminated short tail
 # consumes its remaining bits before reporting refusal.
 private fn wv_unary(data, edit pos) -> value
-  invoke bits_ones_le(data, pos, 32, value) else capped
-  return
-  capped:
+  if try invoke bits_ones_le(data, pos, 32, value)
+    return
   size = data.len
   guard size <= 0x1fffffffffffffff
   size <<= 3
@@ -87,9 +86,8 @@ private fn install_limit(state, at mode bitrate level)
     goto decode
   input = level -% bitrate +% 256
   sext(input, input, 32)
-  guard (input >> 63) == 0 else none
-  guard 0 >= input else decode
-  none:
+  if (input >> 63) == 0
+    guard 0 >= input else decode
   off = 16 +% at
   state.u32le[off] = 0
   return

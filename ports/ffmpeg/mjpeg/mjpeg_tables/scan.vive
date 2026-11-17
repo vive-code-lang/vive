@@ -72,9 +72,8 @@ fn jpeg_unescape: unescape_signature
     dst[out] = 255
     out += 1
     goto search
-  guard tag >= 208 else leave_marker
-  guard tag > 215 else finish
-  leave_marker:
+  if tag >= 208
+    guard tag > 215 else finish
   start -= 2
   goto finish
   tail:
@@ -113,9 +112,8 @@ fn jpeg_unescape_ls: unescape_signature
     tag |= 0x7f80
     invoke bits_write(dst, bits, 15, tag) ?
     goto search
-  guard tag >= 208 else leave_marker
-  guard tag > 215 else flush
-  leave_marker:
+  if tag >= 208
+    guard tag > 215 else flush
   start -%= 2
   goto flush
   tail:

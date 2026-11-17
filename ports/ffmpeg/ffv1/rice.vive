@@ -45,9 +45,8 @@ private fn rice_update(state value drift bias count) -> out
     error >>= 1
   n +%= 1
   tmp = d +% n
-  guard tmp != 0 else negative
-  guard 0x7fffffffffffffff < tmp else positive_at
-  negative:
+  if tmp != 0
+    guard 0x7fffffffffffffff < tmp else positive_at
   if b != 0xffffffffffffff80
     b -%= 1
   floor = 1 -% n

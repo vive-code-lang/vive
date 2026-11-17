@@ -324,11 +324,10 @@ private fn ogg_layout_key(src, at end) -> yes
   yes = 0
 
 private fn ogg_omit_tag(src, at end mask) -> yes
-  guard 8 <= (end - at) else layout
-  name = src.u64be[at]
-  name &= 0xdfdfdfdfdfdfdfff
-  guard name != 0x454e434f4445523d else omit
-  layout:
+  if 8 <= (end - at)
+    name = src.u64be[at]
+    name &= 0xdfdfdfdfdfdfdfff
+    guard name != 0x454e434f4445523d else omit
   if mask != 0
     return ogg_layout_key(src, at, end)?
     omit:

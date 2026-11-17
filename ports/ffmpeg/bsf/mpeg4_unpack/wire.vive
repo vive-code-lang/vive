@@ -17,10 +17,9 @@ private fn unpack_marker(src:bytes, cursor, edit marker)
   next = position + 1
   guard next < n else done
   value = src[position]
-  guard value == 112 else skip
-  value = src[next]
-  guard value != 0 else found
-  skip:
+  if value == 112
+    value = src[next]
+    guard value != 0 else found
   position = next
   goto loop
   found:

@@ -118,9 +118,8 @@ private fn close_font(job, stack:bytes, depth)
   if t != 0
     invoke output(job, 7, 0, 0) ?
   t = flags & 32
-  guard t == 0 else restore_face
-  return
-  restore_face:
+  if t == 0
+    return
   invoke output(job, 6, 0, last) ?
 
 # FFmpeg snapshots at most 127 tag bytes before invoking external callbacks.

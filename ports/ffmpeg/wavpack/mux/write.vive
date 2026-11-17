@@ -23,12 +23,11 @@ fn wv_mux_samples(data:bytes, declared) -> count
 # the muxer accepts the first valid header and copies every supplied byte.
 fn wv_mux_packet(context packet, data:bytes, declared running invalid) -> status
   let samples
-  invoke wv_mux_samples(.., samples) else refuse
-  next = running +% samples
-  invoke set_count(context, next) ?
-  invoke write(context, packet) ?
-  return 0
-  refuse:
+  if try invoke wv_mux_samples(.., samples)
+    next = running +% samples
+    invoke set_count(context, next) ?
+    invoke write(context, packet) ?
+    return 0
   status = invalid
 
 # AVIO records a failed write or seek in its own context. The original muxer
@@ -36,9 +35,8 @@ fn wv_mux_packet(context packet, data:bytes, declared running invalid) -> status
 fn wv_mux_trailer(context seekable samples, prefix:mutbytes)
   let pos
   guard seekable != 0, samples != 0 else finish
-  guard (samples >> 63) != 1 else patch
-  guard samples < 0xffffffff else finish
-  patch:
+  if (samples >> 63) != 1
+    guard samples < 0xffffffff else finish
   prefix.u32le[0] = (samples & 0xffffffff)
   invoke tell(context, pos) ?
   invoke seek(context, 12) ?

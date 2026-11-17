@@ -164,9 +164,8 @@ fn pcm_codec_frame(job kind requested channels count encode) -> status
       bytes = frames * minimum
       guard bytes <= 0x7fffffff -> setup, too_large
     divmod(frames, remainder, count, minimum) ?
-    guard frames == 0 else decoded
-    guard count == 0 else short_packet
-    decoded:
+    if frames == 0
+      guard count == 0 else short_packet
     bytes = count - remainder
     setup:
     if (kind & 64) != 0

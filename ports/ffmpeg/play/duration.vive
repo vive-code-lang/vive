@@ -36,10 +36,9 @@ fn play_duration(src:bytes) -> micros
   second = 0
   play_digits(src, edit pos, stop, edit second, edit digits)?
   guard digits <= 2, second <= 59
-  guard pos < stop else minutes
-  byte = src[pos]
-  guard byte != 58 else hours
-  minutes:
+  if pos < stop
+    byte = src[pos]
+    guard byte != 58 else hours
   guard first <= 59
   whole = first * 60 + second
   goto fraction

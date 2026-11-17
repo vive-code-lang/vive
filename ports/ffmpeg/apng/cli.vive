@@ -194,9 +194,8 @@ fn apng_mux_header(src, edit dst, single) -> first written
   scan:
   invoke png_file_chunk(src, at, kind, n, data, next) ?
   if kind != 0x6663544c
-    guard kind == 0x6163544c else copy
-    guard single != 1 else advance
-    copy:
+    if kind == 0x6163544c
+      guard single != 1 else advance
     total = next - at
     apng_copy(src, at, dst, edit pos, total)?
     advance:
@@ -268,11 +267,10 @@ fn apng_packet_clock(num den max_fps default_fps pts) -> duration next
   let ticks
   n = num
   select.eq(d, den, 0, 100, den)
-  guard n != 0 else fallback
-  guard max_fps != 0 else convert
-  divmod(fps, rem, d, n) ?
-  guard max_fps < fps else convert
-  fallback:
+  if n != 0
+    guard max_fps != 0 else convert
+    divmod(fps, rem, d, n) ?
+    guard max_fps < fps else convert
   n = 1
   d = default_fps
   guard d != 0 else zero

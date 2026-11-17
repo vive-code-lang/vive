@@ -153,10 +153,9 @@ private fn av1_sequence_tools(src, edit pos, cap reduced)
   if order_hint != 0
     invoke av1_advance(.., 2) ?
   invoke av1_field(.., 1, screen) ?
-  guard screen != 1 else choose_integer
-  invoke av1_field(.., 1, screen) ?
-  guard screen != 0 else order_width
-  choose_integer:
+  if screen != 1
+    invoke av1_field(.., 1, screen) ?
+    guard screen != 0 else order_width
   invoke av1_field(.., 1, flag) ?
   guard flag == 0 else order_width
   invoke av1_advance(.., 1) ?

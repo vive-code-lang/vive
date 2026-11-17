@@ -44,11 +44,10 @@ fn demux_read(edit demux, take empty) -> packet:Packet ! empty, error:word
   let ctx handle
   unpack(demux, ctx)
   unpack(empty, handle)
-  invoke raw_read(ctx, handle, error) else ended
-  pack(demux, ctx)
-  pack(packet, handle)
-  return
-  ended:
+  if try invoke raw_read(ctx, handle, error)
+    pack(demux, ctx)
+    pack(packet, handle)
+    return
   pack(demux, ctx)
   pack(empty, handle)
   fail
@@ -62,12 +61,11 @@ fn empty_free(take empty)
 fn packet_row(take packet:Packet) -> empty, row:PacketRow ! empty
   let handle stream pts dts duration size flags
   unpack(packet, handle)
-  invoke raw_fields(handle, stream, pts, dts, duration, size, flags) else release
-  invoke raw_unref(handle) else refused
-  pack(empty, handle)
-  pack(row, ..)
-  return
-  release:
+  if try invoke raw_fields(handle, stream, pts, dts, duration, size, flags)
+    invoke raw_unref(handle) else refused
+    pack(empty, handle)
+    pack(row, ..)
+    return
   invoke raw_unref(handle) -> refused, refused
   refused:
   pack(empty, handle)

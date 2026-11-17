@@ -110,9 +110,8 @@ private fn pam_value(src, at, edit start stop next)
   guard pos < start
   repeat
     byte = src[pos]
-    guard byte != 32 else advance
-    guard 9 <= byte, byte <= 13, byte != 10
-    advance:
+    if byte != 32
+      guard 9 <= byte, byte <= 13, byte != 10
     pos += 1
   until pos >= start
   pam_line_end(src, stop, edit next)?
@@ -249,9 +248,8 @@ arithmetic checked
 private fn pam_samples(src, edit from, edit dst, edit n, depth maxval)
   to = 0
   half = maxval >> 1
-  guard maxval != 255 else copy
-  guard maxval == 65535 else width
-  copy:
+  if maxval != 255
+    guard maxval == 65535 else width
   pam_copy(src, edit from, dst, edit to, edit n)?
   return
   width:

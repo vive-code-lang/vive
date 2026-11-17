@@ -74,9 +74,8 @@ fn scc_word(data:bytes, start pts count, out) -> next found space nextcount
     b = data[i]
     p +%= 3
     guard flags == 252 else loop
-    guard a == 128 else emit
-    guard b != 128 else loop
-    emit:
+    if a == 128
+      guard b != 128 else loop
     static for (source, offset, width) in [(a, 0, 1), (b, 2, 3)]
       hi = source >> 4
       lo = source & 15

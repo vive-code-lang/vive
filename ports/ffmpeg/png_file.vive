@@ -8,10 +8,9 @@ places src:bytes
 # PNG CRC32 is reflected, including the four-byte type and all chunk data.
 fn png_file_crc(src, start end)
   crc = 0xffffffff
-  guard start < end else done
-  size = end -% start
-  invoke crc32_ieee_update(src[start,size], crc) ?
-  done:
+  if start < end
+    size = end -% start
+    invoke crc32_ieee_update(src[start,size], crc) ?
   crc ^= 0xffffffff
   stored = src.u32be[end]
   guard stored == crc

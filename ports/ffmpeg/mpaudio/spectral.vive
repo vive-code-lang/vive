@@ -47,24 +47,22 @@ fn mp3_reorder(edit hybrid scratch:mutbytes, rate block mixed) -> bands
   n = hybrid.len
   guard 2304 <= n
   count = 0
-  guard block == 2 else done
-  n = scratch.len
-  guard 792 <= n
-  band = 0
-  pos = 0
-  guard mixed != 0 else bands
-  band = 3
-  select.eq(pos, rate, 8, 288, 144)
-  bands:
-  count = 13 - band
-  row = rate * 13
-  repeat
-    width = row + band
-    invoke mp3_short_band(width) ?
-    mp3_reorder_band(hybrid, scratch, edit pos, edit width)?
-    band += 1
-  until band >= 13
-  done:
+  if block == 2
+    n = scratch.len
+    guard 792 <= n
+    band = 0
+    pos = 0
+    if mixed != 0
+      band = 3
+      select.eq(pos, rate, 8, 288, 144)
+    count = 13 - band
+    row = rate * 13
+    repeat
+      width = row + band
+      invoke mp3_short_band(width) ?
+      mp3_reorder_band(hybrid, scratch, edit pos, edit width)?
+      band += 1
+    until band >= 13
   bands = count
 
 # Fixed decoder csa_table columns 0, 2, 3, in the order used by AA(j).
@@ -111,10 +109,9 @@ fn mp3_antialias_fixed(edit hybrid:mutbytes, block mixed big) -> boundaries
   n = hybrid.len
   guard 2304 <= n
   total = 31
-  guard block == 2 else start
-  total = mixed
-  guard mixed != 0 else done
-  start:
+  if block == 2
+    total = mixed
+    guard mixed != 0 else done
   count = total
   base = 72
   repeat

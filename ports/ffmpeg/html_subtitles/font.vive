@@ -86,11 +86,10 @@ fn html_attr(text:bytes, max) -> next kind offset width number
     count = 127
   scan = p
   skip:
-  guard scan < n else done
-  ch = text[scan]
-  scan +%= 1
-  guard ch == 32 else skip
-  done:
+  if scan < n
+    ch = text[scan]
+    scan +%= 1
+    guard ch == 32 else skip
   return scan, code, start, count, value
 
 # Closing a nested font restores only fields that changed since it opened.

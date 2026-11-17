@@ -119,9 +119,8 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   dstBase = k * dstPitch
   dstStep = 0 - dstPitch
   begin:
-  guard unit != 1 else normal_tile
-  guard unit > 4 else small_tile
-  normal_tile:
+  if unit != 1
+    guard unit > 4 else small_tile
   tile = 8
   goto begin_tiles
   small_tile:

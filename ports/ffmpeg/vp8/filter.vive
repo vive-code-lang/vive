@@ -40,30 +40,29 @@ private fn vp8_filter_sample(edit img, edge step threshold interior hev simple o
   guard strength <= threshold else done
   drop dp, dq
   flat = 1
-  guard simple != 1 else strong
-  pp = p0
-  qq = q0
-  i = 1
-  flat = 1
-  repeat
-    off = i *% step
-    at = edge -% off -% step
-    v = img[at]
-    dp = vp8_absdiff(v, pp)?
-    pp = v
-    at = edge +% off
-    v = img[at]
-    dq = vp8_absdiff(v, qq)?
-    qq = v
-    dp = max(dp, dq)
-    guard dp <= interior else done
-    if i == 1
-      flat = dp <= hev
-    drop dp, dq
-    i +%= 1
-  until i > 3
-  guard flat == 0 else smooth
-  strong:
+  if simple != 1
+    pp = p0
+    qq = q0
+    i = 1
+    flat = 1
+    repeat
+      off = i *% step
+      at = edge -% off -% step
+      v = img[at]
+      dp = vp8_absdiff(v, pp)?
+      pp = v
+      at = edge +% off
+      v = img[at]
+      dq = vp8_absdiff(v, qq)?
+      qq = v
+      dp = max(dp, dq)
+      guard dp <= interior else done
+      if i == 1
+        flat = dp <= hev
+      drop dp, dq
+      i +%= 1
+    until i > 3
+    guard flat == 0 else smooth
   include = 1
   goto adjustment
   smooth:

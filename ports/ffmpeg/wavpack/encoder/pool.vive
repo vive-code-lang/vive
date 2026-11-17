@@ -51,24 +51,23 @@ fn wv_term_planes(job terms flags samples invalid nomem) -> code
 # its channel. Preserve FFmpeg's resize order when the allocator refuses.
 fn wv_search_planes(job flags samples invalid nomem) -> code
   let status
-  guard samples <= 0x1fffffff else bad
-  bytes = samples << 2
-  mono = flags & 0x40000004
-  select.eq(channels, mono, 0, 2, 1)
-  row = 0
-  while row < 2
-    channel = 0
-    while channel < channels
-      invoke fit_pool_slot(job, 1, 0, .., status) ?
-      guard status == 0 else refused
-      drop(status)
-      invoke fit_pool_slot(job, 2, .., status) ?
-      guard status == 0 else refused
-      drop(status)
-      channel += 1
-    row += 1
-  return 0
-  bad:
+  if samples <= 0x1fffffff
+    bytes = samples << 2
+    mono = flags & 0x40000004
+    select.eq(channels, mono, 0, 2, 1)
+    row = 0
+    while row < 2
+      channel = 0
+      while channel < channels
+        invoke fit_pool_slot(job, 1, 0, .., status) ?
+        guard status == 0 else refused
+        drop(status)
+        invoke fit_pool_slot(job, 2, .., status) ?
+        guard status == 0 else refused
+        drop(status)
+        channel += 1
+      row += 1
+    return 0
   return invalid
   refused:
   code = status

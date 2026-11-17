@@ -37,9 +37,8 @@ fn mkv_m4v_views(src private:bytes, at size privateAt privateLen, edit key, star
   guard privateAt <= n
   room = n -% privateAt
   guard privateLen <= room, mode <= 2
-  guard started != 0 else inspect
-  guard mode == 1 else filter
-  inspect:
+  if started != 0
+    guard mode == 1 else filter
   pos = at
   kind = mkv_m4v_picture(src, edit pos, size)?
   guard kind != 4 else admission

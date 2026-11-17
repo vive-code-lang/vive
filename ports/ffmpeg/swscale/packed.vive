@@ -2,9 +2,8 @@ places: word
 
 private fn sws_down16(edit value)
   value = value +% 128 >> 8
-  guard value <= 255 else white
-  return
-  white:
+  if value <= 255
+    return
   value = 255
 
 # Limited-range BT.601 luma at six fractional bits, as used before stock range conversion.
@@ -17,11 +16,10 @@ fn sws_luma14(pixel) -> value
 # The black endpoint can lie just below zero. Clamp before unsigned subtraction.
 private fn sws_gray8(edit value)
   value *%= 38156
-  guard 39084288 <= value else black
-  value = (value -% 39084288 >> 14) +% 64 >> 7
-  guard value <= 255 else white
-  return
-  black:
+  if 39084288 <= value
+    value = (value -% 39084288 >> 14) +% 64 >> 7
+    guard value <= 255 else white
+    return
   value = 0
   return
   white:
@@ -29,11 +27,10 @@ private fn sws_gray8(edit value)
 
 private fn sws_gray16(edit value, round)
   value *%= 9805728
-  guard 10041161728 <= value else black
-  value = (value -% 10041161728 >> 18) +% round >> 3
-  guard value <= 65535 else white
-  return
-  black:
+  if 10041161728 <= value
+    value = (value -% 10041161728 >> 18) +% round >> 3
+    guard value <= 65535 else white
+    return
   value = 0
   return
   white:

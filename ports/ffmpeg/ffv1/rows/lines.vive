@@ -79,9 +79,8 @@ fn ffv1_pixel(q, big left lt top rt ll tt) -> prediction context
   extra = ffv1_sample(q, q3flag, two, big)?
   drop(t)
   t = ffv1_sample(q, q4flag, two, big)?
-  guard extra == 0 else five
-  guard t != 0 else done
-  five:
+  if extra == 0
+    guard t != 0 else done
   static for (source, target, value) in [(three, ll, left), (four, tt, top)]
     drop(t)
     t = ffv1_quant(q, source, target, value, big)?

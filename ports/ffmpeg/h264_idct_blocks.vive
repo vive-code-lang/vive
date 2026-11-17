@@ -160,9 +160,8 @@ private fn line8: line4_signature
 private fn reconstruct_block(edit pixels block, stride depth side mode paired) -> out
   let unit val
   invoke pixel_size(..) ?
-  guard side != 4 else shape
-  guard side == 8
-  shape:
+  if side != 4
+    guard side == 8
   guard 2 >= mode
   dim = side - 1
   rowbytes = side * unit
@@ -347,9 +346,8 @@ fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind
     neighbor = nnz[scan]
     hits += neighbor
     guard hits == 0 -> intra_dc, full
-  guard kind != 0 else inter_luma
-  guard kind == 2 else intra
-  inter_luma:
+  if kind != 0
+    guard kind == 2 else intra
   guard hits != 0 else advance_one
   guard hits == 1 else full
   guard first == 0 -> full, dc_only
@@ -460,9 +458,8 @@ private fn dc_pair(block:bytes, at step unit) -> sum diff
 fn h264_idct_chroma_dc(edit block, depth rows qmul) -> out
   let unit u0 v0 u1 v1 u2 v2 u3 v3
   invoke pixel_size(..) ?
-  guard rows != 2 else geometry
-  guard rows == 4
-  geometry:
+  if rows != 2
+    guard rows == 4
   step = unit * 32
   pitch = step * 2
   half = pitch * 2

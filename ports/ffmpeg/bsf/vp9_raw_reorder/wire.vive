@@ -8,9 +8,8 @@ arithmetic wrapping
 
 private fn reorder_prefix(src:bytes) -> bits
   let tail
-  bytes.read(bits, src, 0, u64be) else short
-  return
-  short:
+  if try bytes.read(bits, src, 0, u64be)
+    return
   pos = 0
   invoke bsf_read_padded(src, pos, 56, tail) ?
   bits = tail << 8

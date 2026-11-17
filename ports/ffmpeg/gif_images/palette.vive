@@ -20,11 +20,10 @@ fn gif_palette_alpha(palette, big) -> index
   at = 0
   visit:
   alpha = palette[at]
-  guard alpha < least else next
-  chosen = i
-  least = alpha
-  guard alpha != 0 else done
-  next:
+  if alpha < least
+    chosen = i
+    least = alpha
+    guard alpha != 0 else done
   at += 4
   i += 1
   guard i >= 256 else visit

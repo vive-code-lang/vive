@@ -1,14 +1,12 @@
 places: word
 
 private fn sws_clip_channel(edit value, shift maximum)
-  guard (value >> 63) == 0 else black
-  value >>%= shift
-  guard value <= maximum else white
-  return
-  white:
-  value = maximum
-  return
-  black:
+  if (value >> 63) == 0
+    value >>%= shift
+    if value <= maximum
+      return
+    value = maximum
+    return
   value = 0
 
 # Stock RGB48BE ↔ RGBA crosses a limited-range BT.601 intermediate even at the
@@ -68,8 +66,7 @@ fn sws_wide_rgb(r g b wide) -> pixel
   pixel +%= green
   pixel <<%= bits
   pixel +%= blue
-  guard wide == 0 else alpha
-  return
-  alpha:
+  if wide == 0
+    return
   pixel <<%= 8
   pixel +%= 255

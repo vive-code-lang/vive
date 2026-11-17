@@ -49,9 +49,8 @@ private fn mc_geometry(stride depth width height x y avg) -> unit cols rows sx s
   guard bit == 0, pitch >= (width * u)
   select.eq(nx, x, 0, 0, 1)
   select.eq(ny, y, 0, 0, 1)
-  guard height == 0xffffffffffffffff else ready
-  guard ny == 0
-  ready:
+  if height == 0xffffffffffffffff
+    guard ny == 0
   unit = u
   cols = width + nx
   rows = height + ny
@@ -194,26 +193,25 @@ fn h264_mc_chroma_shared(edit plane:mutbytes, so doff stride depth width height 
   unit, cols, rows, sx, sy = mc_geometry(stride, depth, width, height, x, y, avg)?
   mc_span(plane, so, stride, rows, cols, unit)?
   mc_span(plane, doff, stride, height, width, unit)?
-  guard height != 0 else done
-  a, b, c, d = mc_weights(x, y)?
-  sr = so
-  dr = doff
-  i = 0
-  repeat
-    si = sr
-    di = dr
-    j = 0
+  if height != 0
+    a, b, c, d = mc_weights(x, y)?
+    sr = so
+    dr = doff
+    i = 0
     repeat
-      value = mc_filter(plane, si, sx, sy, unit, a, b, c, d)?
-      mc_write(edit plane, di, unit, avg, edit value)?
-      drop(value)
-      si += unit
-      di += unit
-      j += 1
-    until j >= width
-    sr += stride
-    dr += stride
-    i += 1
-  until i >= height
-  done:
+      si = sr
+      di = dr
+      j = 0
+      repeat
+        value = mc_filter(plane, si, sx, sy, unit, a, b, c, d)?
+        mc_write(edit plane, di, unit, avg, edit value)?
+        drop(value)
+        si += unit
+        di += unit
+        j += 1
+      until j >= width
+      sr += stride
+      dr += stride
+      i += 1
+    until i >= height
   out = width * height

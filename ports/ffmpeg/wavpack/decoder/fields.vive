@@ -122,13 +122,12 @@ fn wv_hybrid_fields(data, edit state, stereo bitrate)
   channels = stereo + 1
   pos = 0
   ch = 0
-  guard bitrate != 0 else rates
-  repeat
-    at = ch * 28 + 12
-    sample(data, edit pos, state, at)?
-    ch += 1
-  until ch >= channels
-  rates:
+  if bitrate != 0
+    repeat
+      at = ch * 28 + 12
+      sample(data, edit pos, state, at)?
+      ch += 1
+    until ch >= channels
   ch = 0
   repeat
     at = ch * 28 + 20

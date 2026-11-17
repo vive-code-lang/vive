@@ -11,11 +11,10 @@ places row:mutbytes
 # reads as zero; the caller publishes the pixels written before a stream error.
 private fn bmp_rle_byte(src, edit pos value)
   n = src.len
-  guard pos < n else exhausted
-  value = src[pos]
-  pos +%= 1
-  return
-  exhausted:
+  if pos < n
+    value = src[pos]
+    pos +%= 1
+    return
   value = 0
 
 private fn bmp_rle4_line(edit src, row, edit pos x move reason code)
@@ -109,11 +108,10 @@ private fn bmp_rle_color(src, edit pos, unit, edit color)
     guard unit != 3 else triple
     n = src.len
     end = pos +% unit
-    guard end <= n else empty
-    color = src.u32le[pos]
-    pos = end
-    return
-    empty:
+    if end <= n
+      color = src.u32le[pos]
+      pos = end
+      return
     pos = n
     color = 0
     return

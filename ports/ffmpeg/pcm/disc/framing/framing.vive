@@ -145,9 +145,8 @@ fn bd_header(src, big) -> stage bits rate mask bitrate assignment samples payloa
   layout = h >> 12 & 15
   static for field in [r, m, br, frames, used, eaten, level]
     field = 0
-  guard d != 16 else frequency
-  guard d == 24 else done
-  frequency:
+  if d != 16
+    guard d == 24 else done
   r = h >> 8 & 15
   invoke bd_rate(r) ?
   level = 1
@@ -198,9 +197,8 @@ fn bd_config(bits rate mask) -> tag frame
   guard layout <= 11
   seen = layout
   invoke bd_mask(seen) ?
-  guard seen != 0 else advance
-  guard seen != mask else found
-  advance:
+  if seen != 0
+    guard seen != mask else found
   layout +%= 1
   goto scan
   found:

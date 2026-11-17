@@ -86,16 +86,14 @@ fn vp8_prediction(edit img edge:mutbytes, stride x y dim mode)
   count = 0
   n = 0
   repeat
-    guard dim != 4 else add_left
-    guard x != 0 else check_top
-    add_left:
+    if dim != 4
+      guard x != 0 else check_top
     v = edge[n]
     sum +%= v
     count +%= 1
     check_top:
-    guard dim != 4 else add_top
-    guard y != 0 else next_dc
-    add_top:
+    if dim != 4
+      guard y != 0 else next_dc
     at = n +% 16
     v = edge[at]
     sum +%= v

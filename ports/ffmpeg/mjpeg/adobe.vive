@@ -20,9 +20,8 @@ private fn jpeg_adobe_widen(edit state, dst, index w h)
   cw = state[at]?
   at = base +% 9
   ch = state[at]?
-  guard cw == w else expand
-  guard ch != h else done
-  expand:
+  if cw == w
+    guard ch != h else done
   at = base +% 7
   offset = state[at]?
   y = h
@@ -73,15 +72,14 @@ private fn jpeg_adobe_widen(edit state, dst, index w h)
 fn jpeg_prepare_alpha(edit state, dst)
   let flag end
   flag = state[13]?
-  guard flag != 0 else done
-  at = state[387]?
-  at <<%= 1
-  end = state[4]?
-  repeat
-    dst.u16le[at] = 0
-    at +%= 2
-  until at >= end
-  done:
+  if flag != 0
+    at = state[387]?
+    at <<%= 1
+    end = state[4]?
+    repeat
+      dst.u16le[at] = 0
+      at +%= 2
+    until at >= end
 
 # FFmpeg 8.1.1 widens horizontal uint16 samples but vertically copies or
 # averages only width bytes of each 2*width-byte row. Preserve that exact view.
@@ -160,11 +158,10 @@ fn jpeg_adobe_output(edit state, edit dst)
     i = 3
     jpeg_adobe_widen(edit state, dst, i, w, h)?
     return
-  guard layout != 14 else four
-  guard layout == 15 else done
-  at = state[9]?
-  guard at == 3 else done
-  four:
+  if layout != 14
+    guard layout == 15 else done
+    at = state[9]?
+    guard at == 3 else done
   n = 4
   shape:
   w = state[0]?

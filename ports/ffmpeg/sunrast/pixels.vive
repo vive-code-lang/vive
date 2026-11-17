@@ -28,34 +28,32 @@ fn sun_index_byte(dst, index value depth)
 
 fn sun_literals(src, edit dst, col len expand)
   let copied
-  guard col < len else done
-  n = src.len
-  room = len - col
-  n = min(n, room)
-  if expand == 0
-    invoke byte_copy_bulk(src[0,n], dst[col,n], copied) ?
-    return
-  i = 0
-  while i != n
-    value = src[i]
-    index = col + i
-    sun_index_byte(dst, index, value, expand)?
-    i += 1
-  done:
+  if col < len
+    n = src.len
+    room = len - col
+    n = min(n, room)
+    if expand == 0
+      invoke byte_copy_bulk(src[0,n], dst[col,n], copied) ?
+      return
+    i = 0
+    while i != n
+      value = src[i]
+      index = col + i
+      sun_index_byte(dst, index, value, expand)?
+      i += 1
 
 fn sun_repeats(edit dst, col len expand n value)
-  guard col < len else done
-  room = len - col
-  count = min(n, room)
-  if expand == 0
-    byte_fill(edit dst, col, count, value)?
-    return
-  stop = col + count
-  at = col
-  while at != stop
-    sun_index_byte(dst, at, value, expand)?
-    at += 1
-  done:
+  if col < len
+    room = len - col
+    count = min(n, room)
+    if expand == 0
+      byte_fill(edit dst, col, count, value)?
+      return
+    stop = col + count
+    at = col
+    while at != stop
+      sun_index_byte(dst, at, value, expand)?
+      at += 1
 
 # Counts include the odd-byte file pad; that byte never becomes an image pixel.
 fn sun_decode_row(src, edit dst, at held seed len pitch expand rle) -> next left value

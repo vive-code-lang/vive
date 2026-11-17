@@ -112,10 +112,9 @@ private fn table_delta(edit index, code middle, edit value)
 # MACE clamps below -32768 to -32767. Exactly -32768 remains representable.
 private fn mace_clip(edit value)
   biased = value ^ 0x8000000000000000
-  guard 0x7fffffffffff8000 <= biased else low
-  guard biased <= 0x8000000000007fff else high
-  return
-  low:
+  if 0x7fffffffffff8000 <= biased
+    guard biased <= 0x8000000000007fff else high
+    return
   value = 0xffffffffffff8001
   return
   high:

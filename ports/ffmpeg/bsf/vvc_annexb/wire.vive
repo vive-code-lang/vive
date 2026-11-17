@@ -51,10 +51,9 @@ private fn vvc_ptl(src, edit pos, job)
   constraints &= 63
   static for field in [profile, level, flags]
     octet(src, edit pos, edit field)?
-  guard constraints > 1 else layers
-  size = constraints -% 1
-  skip(src, edit pos, size)?
-  layers:
+  if constraints > 1
+    size = constraints -% 1
+    skip(src, edit pos, size)?
   layers = format >> 4 & 7
   if layers > 1
     # The original consumes the presence byte, but no sublayer level bytes.
@@ -88,9 +87,8 @@ fn vvc_annexb_config(src, job) -> width total status
   while arrays != 0
     octet(src, edit pos, edit kind)?
     kind &= 31
-    guard kind != 12 else one
-    guard kind == 13 else normal
-    one:
+    if kind != 12
+      guard kind == 13 else normal
     count = 1
     goto validate
     normal:
@@ -135,9 +133,8 @@ private fn has_irap(src, width) -> found
   unit:
   if pos < n
     vvc_span(src, pos, width, edit body, edit size, edit kind)?
-    guard kind >= 7 else next
-    guard kind > 11 else present
-    next:
+    if kind >= 7
+      guard kind > 11 else present
     pos = body + size
     goto unit
     present:

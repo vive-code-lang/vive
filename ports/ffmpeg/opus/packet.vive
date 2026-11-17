@@ -75,25 +75,23 @@ fn opus_packet: opus_signature
     field = 0
   opus_prefix(src, at, size, edit pos, edit end, edit code, edit count, edit flags, edit duration)?
   guard 0 < count, duration <= 5760
-  guard code >= 2 else cbr
-  guard code != 2 else vbr
-  value = flags & 64
-  guard value != 0 else mode
-  repeat
-    guard pos < end
-    value = src[pos]
-    pos += 1
-    width = value
-    if value == 255
-      width = 254
-    room = end - pos
-    guard width <= room
-    end -= width
-  until value != 255
-  mode:
-  value = flags & 128
-  guard value == 0 else vbr
-  cbr:
+  if code >= 2
+    guard code != 2 else vbr
+    value = flags & 64
+    if value != 0
+      repeat
+        guard pos < end
+        value = src[pos]
+        pos += 1
+        width = value
+        if value == 255
+          width = 254
+        room = end - pos
+        guard width <= room
+        end -= width
+      until value != 255
+    value = flags & 128
+    guard value == 0 else vbr
   room = end - pos
   divmod(width, residue, room, count) ?
   guard residue == 0, width <= 1275

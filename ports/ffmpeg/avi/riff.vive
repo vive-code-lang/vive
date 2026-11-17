@@ -75,9 +75,8 @@ fn avi_stream_tag(tag) -> track kind
   b -%= 48
   id = a *% 10 +% b
   suffix = tag & 0xffff
-  guard suffix != 0x6463 else video
-  guard suffix == 0x6462 else audio
-  video:
+  if suffix != 0x6463
+    guard suffix == 0x6462 else audio
   k = 1
   goto done
   audio:

@@ -97,9 +97,8 @@ fn allrgb_activate(ctx pts count duration num den once reset cached idle nomem e
     guard sign == 0 else choose
     invoke av_rescale_q_rnd(pts, num, den, 1, 1000000, 5, micros) else choose
     sign = micros >> 63
-    guard sign == 0 else still_running
-    guard duration > micros else eof_reached
-    still_running:
+    if sign == 0
+      guard duration > micros else eof_reached
     drop(micros)
     goto choose
     eof_reached:

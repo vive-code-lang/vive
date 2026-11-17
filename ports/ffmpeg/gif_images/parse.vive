@@ -109,9 +109,8 @@ fn gif_image_descriptor(src, start columns rows global, edit palette:mutbytes, b
   geometry:
   guard x < columns, y < rows
   width = w
-  guard width != 0 else screen_w
-  guard width > columns else height_check
-  screen_w:
+  if width != 0
+    guard width > columns else height_check
   width = columns
   height_check:
   height = h

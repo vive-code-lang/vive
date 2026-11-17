@@ -56,9 +56,8 @@ fn mkv_cluster_plan(active base cluster_bytes pts key_video seekable) -> fresh n
   time_limit = 1000
   test:
   guard limit >= cluster_bytes else start
-  guard key_video == 1 else time
-  guard 4096 >= cluster_bytes else start
-  time:
+  if key_video == 1
+    guard 4096 >= cluster_bytes else start
   guard pts <= 0x7fffffffffffffff, base <= pts else keep
   guard time_limit >= (pts - base) else start
   keep:

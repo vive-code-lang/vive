@@ -137,12 +137,11 @@ fn ff_cli_apply(host count group) -> status
   i = 0
   next:
   if i != count
-    guard group != 0 else write
-    invoke option_flags(host, i, flags) ?
-    shared = group & flags
-    drop(flags)
-    guard shared != 0 else refuse
-    write:
+    if group != 0
+      invoke option_flags(host, i, flags) ?
+      shared = group & flags
+      drop(flags)
+      guard shared != 0 else refuse
     invoke write_option(host, i, why) else failed
     i += 1
     goto next

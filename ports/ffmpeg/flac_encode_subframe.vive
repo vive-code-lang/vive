@@ -34,14 +34,13 @@ private fn enc_sample(src, at mode unit) -> value
   ix = at
   value = enc_pcm_at(src, ix, unit)?
   ix += unit
-  invoke enc_pcm_at(src, ix, unit, right) else undo
-  if mode == 8
-    value -= right
+  if try invoke enc_pcm_at(src, ix, unit, right)
+    if mode == 8
+      value -= right
+      return
+    value += right
+    sar(value, value, 1, 64)
     return
-  value += right
-  sar(value, value, 1, 64)
-  return
-  undo:
   drop(value)
   fail
 

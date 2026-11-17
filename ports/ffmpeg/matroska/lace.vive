@@ -144,11 +144,10 @@ fn mkv_laced_frames(src, start end mode channels allow time duration defaultNs s
     after = av_rescale_rnd(total, step, count, rnd)?
     dt = after - before
     guard time != 0x8000000000000000 else no_time
-    guard index != 0 else dated
-    # When the first duration is zero the demuxer loses the timestamp for
-    # subsequent laces; it cannot infer a new clock from their payload sizes.
-    guard total >= count else no_time
-    dated:
+    if index != 0
+      # When the first duration is zero the demuxer loses the timestamp for
+      # subsequent laces; it cannot infer a new clock from their payload sizes.
+      guard total >= count else no_time
     stamp = time + before - delay
     goto publish
     no_time:

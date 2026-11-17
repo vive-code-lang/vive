@@ -11,9 +11,8 @@ arithmetic wrapping
 # lag and the signed interpolation fraction biased by two.
 fn amrnb_pitch(mode subframe index previous) -> lag fraction_plus_two
   let base
-  guard subframe != 0 else absolute
-  guard subframe == 2, mode > 1 else relative
-  absolute:
+  if subframe != 0
+    guard subframe == 2, mode > 1 else relative
   if mode == 7
     if index < 463
       sixths = index + 105

@@ -16,9 +16,8 @@ private fn rat_compare(an ad bn bd) -> out
     out <<= 1
     out += 1
     return
-  guard ad != 0 else unbounded
-  guard bd == 0 else equal
-  unbounded:
+  if ad != 0
+    guard bd == 0 else equal
   guard an != 0, bn != 0 else invalid
   sar(left, an, 63, 64)
   sar(right, bn, 63, 64)

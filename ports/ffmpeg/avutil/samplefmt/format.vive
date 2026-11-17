@@ -70,9 +70,8 @@ fn sample_format_text(names:bytes, dst:mutbytes, fmt) -> written
   bits = width << 3
   divmod(tens, ones, bits, 10) ?
   tens += 48
-  guard tens == 48 else numeric
-  tens = 32
-  numeric:
+  if tens == 48
+    tens = 32
   ones += 48
   prefix:
   stop = size - 1
@@ -113,11 +112,10 @@ fn sample_layout(channels samples fmt align) -> line size planes
   guard align <= 2147483647
   n = samples
   boundary = align
-  guard align == 0 else check
-  guard n <= 2147483616
-  n = n + 31 & 0xffffffffffffffe0
-  boundary = 1
-  check:
+  if align == 0
+    guard n <= 2147483616
+    n = n + 31 & 0xffffffffffffffe0
+    boundary = 1
   overhead = channels * boundary
   guard overhead <= 2147483647
   limit = 2147483647 - overhead
@@ -151,9 +149,8 @@ fn sample_fill(slots:mutbytes, base planes line) -> filled
 # result for an unknown format. Offsets are signed int quantities at the C ABI.
 fn sample_range(fmt channels offset count) -> planes block start bytes silence
   let planar alt
-  invoke sample_info(..) else unknown
-  guard planar == 1 -> separate, packed
-  unknown:
+  if try invoke sample_info(..)
+    guard planar == 1 -> separate, packed
   width = 0
   packed:
   planes = 1
@@ -165,9 +162,8 @@ fn sample_range(fmt channels offset count) -> planes block start bytes silence
   range:
   start = offset *% block
   bytes = count *% block
-  guard fmt != 0 else center
-  guard fmt == 5 else zero
-  center:
+  if fmt != 0
+    guard fmt == 5 else zero
   silence = 128
   return
   zero:

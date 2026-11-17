@@ -21,29 +21,26 @@ private fn drop_packet(take item)
 private fn return_packet(take item, size)
   let job
   unpack(item, job)
-  invoke shrink(job, size) else discard
-  return
-  discard:
+  if try invoke shrink(job, size)
+    return
   invoke release(job) either
   fail
 private fn read_owned(job, take item)
   let size
-  invoke fill(job, size) else discard
-  invoke return_packet(..) ?
-  return
-  discard:
+  if try invoke fill(job, size)
+    invoke return_packet(..) ?
+    return
   invoke drop_packet(item) either
   fail
 
 fn gif_demux_packet(job seekable ignore ended total iter)
   let token:GifPacket
   guard seekable != 0, ignore == 0, ended != 0 else packet
-  guard total != 0xffffffffffffffff else replay
-  next = iter +% 1
-  select.lt(next, iter, 0x7fffffff, next, iter)
-  invoke advance(job, next) ?
-  guard next < total else packet
-  replay:
+  if total != 0xffffffffffffffff
+    next = iter +% 1
+    select.lt(next, iter, 0x7fffffff, next, iter)
+    invoke advance(job, next) ?
+    guard next < total else packet
   invoke rewind(job) -> packet, packet
   packet:
   invoke allocate(job, 1024) ?

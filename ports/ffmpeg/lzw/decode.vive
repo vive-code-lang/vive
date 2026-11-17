@@ -30,17 +30,16 @@ private fn lzw_write_chunk(dst, at data count)
   if count == 8
     dst.u64le[at] = data
     return
-  guard 4 <= count else small
-  low = data & 0xffffffff
-  dst.u32le[at] = low
-  guard count != 4 else done
-  delta = count -% 4
-  rest = data >>% (delta <<% 3)
-  rest &= 0xffffffff
-  delta = at +% delta
-  dst.u32le[delta] = rest
-  return
-  small:
+  if 4 <= count
+    low = data & 0xffffffff
+    dst.u32le[at] = low
+    guard count != 4 else done
+    delta = count -% 4
+    rest = data >>% (delta <<% 3)
+    rest &= 0xffffffff
+    delta = at +% delta
+    dst.u32le[delta] = rest
+    return
   if count == 1
     low = data & 255
     dst[at] = low
@@ -106,19 +105,17 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
       pos +%= 1
       gif_byte:
       octet = 0
-      guard pos < size else gif_append
-      octet = src[pos]
-      pos +%= 1
-      gif_append:
+      if pos < size
+        octet = src[pos]
+        pos +%= 1
       octet <<%= bits
       cache |= octet
       block = block -% 1 & 0xffffffff
       goto available
     octet = 0
-    guard pos < size else tiff_append
-    octet = src[pos]
-    pos +%= 1
-    tiff_append:
+    if pos < size
+      octet = src[pos]
+      pos +%= 1
     cache <<%= 8
     cache |= octet
     available:

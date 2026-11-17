@@ -63,9 +63,8 @@ fn aes3_format(channels wide requested) -> bits rate
     depth = 16
     goto configure
   guard requested != 0 else s24
-  guard requested < 0x8000000000000000 else s20
-  guard requested <= 20 else s24
-  s20:
+  if requested < 0x8000000000000000
+    guard requested <= 20 else s24
   depth = 20
   goto configure
   s24:

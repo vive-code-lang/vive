@@ -52,15 +52,14 @@ fn gif_image_crop(src:bytes, first pitch, ref:bytes, prior step width height tra
       goto include
     invoke byte_unequal_bounds(src[pos,width], transparent, begin, end) ?
     include:
-    guard begin < end else next
-    if begin < xmin
-      xmin = begin
-    if right < end
-      right = end
-    if y < ymin
-      ymin = y
-    bottom = y + 1
-    next:
+    if begin < end
+      if begin < xmin
+        xmin = begin
+      if right < end
+        right = end
+      if y < ymin
+        ymin = y
+      bottom = y + 1
     drop begin, end
     pos += pitch
     prev += step

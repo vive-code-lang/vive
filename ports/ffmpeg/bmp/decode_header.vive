@@ -20,9 +20,8 @@ fn bmp_decode_header(src:bytes, logical) -> declared effective offset info width
   word = dib +% 14
   result = 3
   guard word <= start else publish
-  guard limit != 14 else corrected
-  guard limit == word else file_extent
-  corrected:
+  if limit != 14
+    guard limit == word else file_extent
   limit = logical -% 2
   file_extent:
   result = 4

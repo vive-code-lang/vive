@@ -10,18 +10,17 @@ arithmetic wrapping
 fn transpose_perturbed(src:bytes, edit dst:mutbytes, w h first last unit sp dp sn dn dir) -> out
   let written
   written = transpose_slice(src, edit dst, w, h, first, last, unit, sp, dp, sn, dn, dir)?
-  guard unit == 1 else done
-  rows = last - first
-  y = 0
-  while y < rows
-    pos = y * dp
-    x = 0
-    while x < h
-      sample = dst[pos]
-      sample ^= 1
-      dst[pos] = sample
-      pos += 1
-      x += 1
-    y += 1
-  done:
+  if unit == 1
+    rows = last - first
+    y = 0
+    while y < rows
+      pos = y * dp
+      x = 0
+      while x < h
+        sample = dst[pos]
+        sample ^= 1
+        dst[pos] = sample
+        pos += 1
+        x += 1
+      y += 1
   out = written

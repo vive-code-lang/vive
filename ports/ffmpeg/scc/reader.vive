@@ -18,11 +18,10 @@ fn scc_probe_reader(job) -> score
   let c hit
   poll:
   invoke peek(job, c) ?
-  guard c != 13 else consume
-  drop(c)
-  invoke peek(job, c) ?
-  guard c == 10 else match
-  consume:
+  if c != 13
+    drop(c)
+    invoke peek(job, c) ?
+    guard c == 10 else match
   invoke take(job) ?
   drop(c)
   goto poll

@@ -161,9 +161,8 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
     cost = cost + unit + 1
     if i == 0
       cost += 1
-    guard skip != 0 else use_repeat
-    guard cost < skipcost else use_skip
-    use_repeat:
+    if skip != 0
+      guard cost < skipcost else use_skip
     code = 256 - repeat
     step = repeat
     goto save
@@ -284,9 +283,8 @@ fn qtrle_encode(src prev, edit work dst:mutbytes, width height pitch flipped old
   goto suffix
   header:
   pos = 6
-  guard first != height else whole
-  guard first == 0, end == height else partial
-  whole:
+  if first != height
+    guard first == 0, end == height else partial
   dst.u16be[4] = 0
   goto rows
   partial:

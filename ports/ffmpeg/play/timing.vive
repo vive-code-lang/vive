@@ -105,10 +105,9 @@ fn play_audio_drain(eof taken waited) -> next done
   stop = 0
   guard taken == 0, eof == 1 else publish
   value = waited
-  guard value < 2 else completed
-  value += 1
-  guard value == 2 else publish
-  completed:
+  if value < 2
+    value += 1
+    guard value == 2 else publish
   stop = 1
   publish:
   return value, stop

@@ -75,10 +75,9 @@ private fn positive_rescale(a b c mode) -> out
   lo +%= bias
   if lo < bias
     hi +%= 1
-  guard c > hi else overflow
-  out = wide_quotient(hi, lo, c)?
-  guard out > 9223372036854775807 else done
-  overflow:
+  if c > hi
+    out = wide_quotient(hi, lo, c)?
+    guard out > 9223372036854775807 else done
   out = 9223372036854775808
   done:
 
@@ -88,9 +87,8 @@ fn av_rescale_rnd(a b c rnd) -> out
   mode = rnd & 4294959103
   guard mode <= 5, mode != 4 else invalid
   guard (rnd & 8192) != 0 else sign
-  guard a != 9223372036854775808 else unchanged
-  guard a == 9223372036854775807 else sign
-  unchanged:
+  if a != 9223372036854775808
+    guard a == 9223372036854775807 else sign
   return a
   sign:
   if (a >> 63) == 0
