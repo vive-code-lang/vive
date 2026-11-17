@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import crc_msb.vive
+
+fragment Crc16AnsiLane(tableOffset, lane)
+  read src[edit p] u8(lane)
+  lane +%= tableOffset
+  slice(edit lane)?
+
+places: word
+arithmetic checked
+
+namespace crc16_ansi
+
+# The high bits select how many more zero bytes follow after this byte.
+# One checked table covers all eight positions in a slicing-by-eight update.
+private fn slice(edit value)
+  tabulate u16 2048
+  count = value >> 8
+  value &= 255
+  value <<%= 8
+  top, mask, polynomial = 32768, 65535, 0x8005
+  next:
+  crc_msb_remainder(edit value, ..)?
+  if count != 0
+    count -%= 1
+    goto next
+
+# Append one octet to the current remainder. MPEG may end its protected
+# group in a partial byte and then append the transmitted checksum.
+fn octet state byte -> next
+  lane = (state >> 8) ^ byte
+  slice(edit lane)?
+  next = ((state <<% 8) & 65535) ^ lane
+
+# The previous result can seed the next nonoverlapping chunk of a frame.
+fn update src:bytes start stop seed -> out
+  guard seed <= 65535
+  n = src.len
+  guard start <= stop, stop <= n
+  p, acc = start, seed
+  while (stop -% p) >= 8
+    read src[edit p] u8(octet)
+    lane7 = (acc >> 8 ^ octet) +% 0x700
+    slice(edit lane7)?
+    read src[edit p] u8(octet)
+    lane6 = (acc & 255 ^ octet) +% 0x600
+    slice(edit lane6)?
+    expand Crc16AnsiLane(0x500, lane5)
+    expand Crc16AnsiLane(0x400, lane4)
+    expand Crc16AnsiLane(0x300, lane3)
+    expand Crc16AnsiLane(0x200, lane2)
+    expand Crc16AnsiLane(0x100, lane1)
+    read src[edit p] u8(lane0)
+    slice(edit lane0)?
+    acc = lane7 ^ lane6 ^ lane5 ^ lane4 ^ lane3 ^ lane2 ^ lane1 ^ lane0
+  next:
+  if p != stop
+    byte = src[p]
+    acc = octet(acc, byte)?
+    p +%= 1
+    goto next
+  out = acc
