@@ -168,7 +168,25 @@
  #define SPLIT(dst,sf,n)             \
      if (n == 3) {                   \
          int m = (sf * 171) >> 9;    \
-@@ -754,11 +798,15 @@
+@@ -722,6 +766,9 @@
+     }
+ }
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++static void switch_buffer(MPADecodeContext *s, int *pos, int *end_pos, int *end_pos2);
++#else
+ static void switch_buffer(MPADecodeContext *s, int *pos, int *end_pos,
+                           int *end_pos2)
+ {
+@@ -736,6 +783,7 @@
+         *pos      = get_bits_count(&s->gb);
+     }
+ }
++#endif
+ 
+ /* Following is an optimized code for
+             INTFLOAT v = *src
+@@ -754,11 +802,15 @@
  #endif
  
  static int huffman_decode(MPADecodeContext *s, GranuleDef *g,
@@ -185,7 +203,7 @@
      VLC *vlc;
      int end_pos = FFMIN(end_pos2, s->gb.size_in_bits - s->extrasize * 8);
  
-@@ -793,6 +841,19 @@
+@@ -793,6 +845,19 @@
                  if (pos >= end_pos)
                      break;
              }
@@ -205,7 +223,7 @@
              y = get_vlc2(&s->gb, vlctab, 7, 3);
  
              if (!y) {
-@@ -846,6 +907,9 @@
+@@ -846,6 +911,9 @@
          }
      }
  
@@ -215,7 +233,7 @@
      /* high frequencies */
      vlc = &ff_huff_quad_vlc[g->count1table_select];
      last_pos = 0;
-@@ -869,6 +933,20 @@
+@@ -869,6 +937,20 @@
          }
          last_pos = pos;
  
@@ -236,7 +254,7 @@
          code = get_vlc2(&s->gb, vlc->table, vlc->bits, 1);
          ff_dlog(s->avctx, "t=%d code=%d\n", g->count1table_select, code);
          g->sb_hybrid[s_index + 0] =
-@@ -893,7 +971,16 @@
+@@ -893,7 +975,16 @@
          av_log(s->avctx, AV_LOG_ERROR, "bits_left=%d\n", bits_left);
          s_index = 0;
      }
@@ -254,7 +272,7 @@
      skip_bits_long(&s->gb, bits_left);
  
      i = get_bits_count(&s->gb);
-@@ -1132,6 +1219,10 @@
+@@ -1132,6 +1223,10 @@
  static void compute_imdct(MPADecodeContext *s, GranuleDef *g,
                            INTFLOAT *sb_samples, INTFLOAT *mdct_buf)
  {
@@ -265,7 +283,18 @@
      INTFLOAT *win, *out_ptr, *ptr, *buf, *ptr1;
      INTFLOAT out2[12];
      int i, j, mdct_long_end, sblimit;
-@@ -1217,6 +1308,17 @@
+@@ -1208,6 +1303,10 @@
+     }
+ }
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpa_history_adapter.h"
++#endif
++
+ /* main layer3 decoding function */
+ static int mp_decode_layer3(MPADecodeContext *s)
+ {
+@@ -1217,6 +1316,17 @@
      int16_t exponents[576]; //FIXME try INTFLOAT
      int ret;
  
@@ -283,33 +312,28 @@
      /* read side info */
      if (s->lsf) {
          ret = handle_crc(s, ((s->nb_channels == 1) ? 8*9  : 8*17));
-@@ -1299,6 +1401,9 @@
+@@ -1299,6 +1409,14 @@
          }
      }
  
 +#if CONFIG_LIBVIVE_MPAUDIO
 +side_ready:
 +#endif
++#if CONFIG_LIBVIVE_MPAUDIO
++    ret = history_begin(s, main_data_begin, nb_granules, use_vive, &gr);
++    if (ret < 0)
++        return ret;
++#else
      if (!s->adu_mode) {
          int skip;
          const uint8_t *ptr = s->gb.buffer + (get_bits_count(&s->gb) >> 3);
-@@ -1318,7 +1423,14 @@
-                 g = &s->granules[ch][gr];
-                 s->last_buf_size += g->part2_3_length;
-                 memset(g->sb_hybrid, 0, sizeof(g->sb_hybrid));
--                compute_imdct(s, g, &s->sb_samples[ch][18 * gr][0], s->mdct_buf[ch]);
-+#if CONFIG_LIBVIVE_MPAUDIO && !USE_FLOATS
-+                if (use_vive) {
-+                    ret = vive_mp3_imdct(g, &s->sb_samples[ch][18 * gr][0], s->mdct_buf[ch]);
-+                    if (ret < 0)
-+                        return ret;
-+                } else
+@@ -1334,11 +1452,21 @@
+         gr = 0;
+         s->extrasize = 0;
+     }
 +#endif
-+                    compute_imdct(s, g, &s->sb_samples[ch][18 * gr][0], s->mdct_buf[ch]);
-             }
-         }
-         skip = s->last_buf_size - 8 * main_data_begin;
-@@ -1339,6 +1451,15 @@
+ 
+     for (; gr < nb_granules; gr++) {
          for (ch = 0; ch < s->nb_channels; ch++) {
              g = &s->granules[ch][gr];
              bits_pos = get_bits_count(&s->gb);
@@ -325,7 +349,7 @@
  
              if (!s->lsf) {
                  uint8_t *sc;
-@@ -1446,21 +1567,60 @@
+@@ -1446,21 +1574,60 @@
                      g->scale_factors[j] = 0;
              }
  
@@ -393,7 +417,7 @@
          }
      } /* gr */
      if (get_bits_count(&s->gb) < 0)
-@@ -1481,11 +1641,19 @@
+@@ -1481,17 +1648,30 @@
      switch(s->layer) {
      case 1:
          s->avctx->frame_size = 384;
@@ -413,7 +437,26 @@
          break;
      case 3:
          s->avctx->frame_size = s->lsf ? 576 : 1152;
-@@ -1542,11 +1710,20 @@
+     default:
+         nb_frames = mp_decode_layer3(s);
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++        ret = history_finish(s, buf + HEADER_SIZE, buf_size - HEADER_SIZE, nb_frames);
++        if (ret < 0)
++            return ret;
++#else
+         s->last_buf_size=0;
+         if (s->in_gb.buffer) {
+             align_get_bits(&s->gb);
+@@ -1517,6 +1697,7 @@
+         av_assert1(i <= buf_size - HEADER_SIZE && i >= 0);
+         memcpy(s->last_buf + s->last_buf_size, s->gb.buffer + buf_size - HEADER_SIZE - i, i);
+         s->last_buf_size += i;
++#endif
+     }
+ 
+     if(nb_frames < 0)
+@@ -1542,11 +1723,20 @@
              sample_stride = s->nb_channels;
          }
          for (i = 0; i < nb_frames; i++) {
@@ -439,7 +482,7 @@
              samples_ptr += 32 * sample_stride;
          }
      }
-@@ -1554,6 +1731,9 @@
+@@ -1554,6 +1744,9 @@
      return nb_frames * 32 * sizeof(OUT_INT) * s->nb_channels;
  }
  
@@ -449,7 +492,7 @@
  static int decode_frame(AVCodecContext *avctx, AVFrame *frame,
                          int *got_frame_ptr, AVPacket *avpkt)
  {
-@@ -1626,6 +1806,8 @@
+@@ -1626,6 +1819,8 @@
      return buf_size + skipped;
  }
  
@@ -458,7 +501,7 @@
  static av_cold void mp_flush(MPADecodeContext *ctx)
  {
      memset(ctx->synth_buf, 0, sizeof(ctx->synth_buf));
-@@ -1639,6 +1821,9 @@
+@@ -1639,6 +1834,9 @@
      mp_flush(avctx->priv_data);
  }
  
@@ -468,7 +511,7 @@
  #if CONFIG_MP3ADU_DECODER || CONFIG_MP3ADUFLOAT_DECODER
  static int decode_frame_adu(AVCodecContext *avctx, AVFrame *frame,
                              int *got_frame_ptr, AVPacket *avpkt)
-@@ -1896,3 +2081,4 @@
+@@ -1896,3 +2094,4 @@
      return buf_size;
  }
  #endif /* CONFIG_MP3ON4_DECODER || CONFIG_MP3ON4FLOAT_DECODER */
