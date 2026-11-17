@@ -3355,5 +3355,14 @@
       "bytes": 47765,
       "source_revision": "c0089d3b1590317d056ccb2b69b38fac153be7e4"
     }
+  ],
+  "logical-surface-row-tables-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-row-tables-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 3725,
+      "source_revision": "41c528589dd5f2d05d374ebde87e9b65946236d4"
+    }
   ]
 }

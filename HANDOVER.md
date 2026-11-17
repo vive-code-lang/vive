@@ -14,7 +14,7 @@ one-take-owner/scalar-extra and stored-nominal rules remain. Bound arguments,
 helper targets/chains, incoming owning sums and native owning entries stay
 excluded. [Contract and qualification](surface/tests/modules/public-owning-returns/ALIASES.json)
 
-Peer production checkpoint: All 682 roots admit at `c0089d3b1`. They use 655,318 eligible Surface tokens against 846,883 Core tokens, leaving 231,877 tokens to reach 2×. Layer III fixed and float decoding now share the requantizer. All 28 targeted workloads improved on M5 and Xeon, and all other suite workers reproduced their prior C. The preceding B-tree and provider qualifications are recorded alongside the new measurement. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#shared-mpeg-layer-iii-requantization)
+Peer production checkpoint: All 682 roots admit at `41c528589`. They use 654,795 eligible Surface tokens against 846,883 Core tokens (1.2934×), leaving 231,354 tokens to reach 2×. DefraDB’s four packed string tables now derive their offsets without changing any of six public C exports. FFmpeg raw muxers retained all 128 tables and their generated initializers. See the previous Layer III and owned B-tree studies for native runtime and refusal evidence. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#protocol-offsets-and-muxer-registration-rows)
 
 All five developer tools build at `fe3a44bec` (actual/supervisor0,185.264s).
 At that same source pin,64 focused methods pass normal and optimized Python;

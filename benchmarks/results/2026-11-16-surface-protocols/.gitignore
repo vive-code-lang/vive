@@ -839,3 +839,13 @@
 /layer3/zero-lanes-m5.txt
 /layer3/zero-lanes-xeon.txt
 # end
+
+# evidence-2026-11-05/logical-surface-row-tables-20261117.tar.gz
+/row-tables/admission.txt
+/row-tables/cohorts.txt
+/row-tables/compare.py
+/row-tables/count.txt
+/row-tables/literal-tables.txt
+/row-tables/muxer-controls.txt
+/row-tables/public-exports.txt
+# end
