@@ -36,6 +36,26 @@ def observe(fn, *inputs):
 
 def main():
     with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
+private fn step(edit calls, x) -> next ! next
+  calls +%= 1
+  next = 51
+  guard x < 8
+  return x +% calls
+fn caller(x) -> left right calls
+  left, right, calls = 41, 42, 0
+  on fail goto done
+  if x == 0
+    lo = hi = 3
+  else
+    lo = hi = x
+  right = left = step(edit calls, lo)?
+  done:
+""", [WORD])
+        for x, expected in [(0, (4, 4, 1)), (5, (6, 6, 1)), (8, (41, 42, 1))]:
+            assert observe(fn, x) == expected
+
+    with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
         (work / "family.vive").write_text("""family Offset(name, delta, enabled)
   places: word

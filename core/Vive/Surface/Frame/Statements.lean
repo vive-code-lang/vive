@@ -269,6 +269,36 @@ private def tupleAssign : Compile Unit := do
       emit n.toSite ["clear",tmp]
     else emit n.toSite ["set",dst,tmp]
 
+/-- A chained assignment evaluates its word once. The rightmost place receives
+    it first after successful evaluation. The refusal continuation sees no chained writes. -/
+private def assignLocals : Compile Unit := do
+  let first ← name
+  let declaration ← accept ":="
+  unless declaration do expect "="
+  let mut targets := #[first]
+  if !declaration && (← get).logical.isSome then
+    while Identifier.valid (← peek).text && (← peekAt 1).text == "=" do
+      targets := targets.push (← name)
+      expect "="
+  let e ← syntaxP Surface.expression
+  let mut destinations := #[]
+  for n in targets.reverse do
+    if (← get).logical.any (fun l => l.readOnly.contains n.text) then problem n "assignment requires an edit parameter"
+    let inferred := (← get).logical.isSome && (← placeType n.text).isNone
+    let dst ← if declaration || inferred then declare n (← bindingType e) else resolve n.text
+    if targets.size > 1 && (← placeType dst) != some "word" then problem n "chained assignment requires word places"
+    destinations := destinations.push dst
+  if targets.size == 1 then expressionTo destinations[0]! e
+  else
+    let simple := match e with | .name _ | .literal .. | .boolean .. => true | _ => false
+    let value ← if simple then expressionValue e else do
+      let staged ← freshWord
+      expressionTo staged e
+      pure staged
+    for (n,dst) in targets.reverse.zip destinations do
+      emit n.toSite ["set",dst,value]
+  expect ";"
+
 /-- Literal alternatives in one arm share its body and continuation. -/
 private def patterns : Compile (Array Token) := do
   let mut members := #[← take]
@@ -342,13 +372,7 @@ mutual
         Identifier.valid next && (← peekAt 2).text == "[" then fieldSequence
     else if logical.isSome && next == "," then tupleAssign
     else if next == ":=" || next == "=" then
-      let n ← name; discard take
-      if logical.any (fun l => l.readOnly.contains n.text) then problem n "assignment requires an edit parameter"
-      let inferred := logical.isSome && !(← get).types.contains (← resolve n.text)
-      let e ← syntaxP Surface.expression
-      let dst ← if next == ":=" || inferred then declare n (← bindingType e) else resolve n.text
-      expressionTo dst e
-      expect ";"
+      assignLocals
     else if logical.isSome && next == "." && (← peekAt 3).text == "=" then
       discard take; discard take
       let field ← name

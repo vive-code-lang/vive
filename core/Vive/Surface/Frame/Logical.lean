@@ -434,6 +434,16 @@ private def inferredWords (tokens : Array Token) (inputs outputs : List Paramete
         if n != "," && Identifier.valid n && !known.contains n then
           known := known.insert n
           words := words.push tokens[j]!
+    else if (atLine 1).any (·.text == "=") && (atLine 3).any (·.text == "=") then
+      let mut targets := #[]
+      let mut j := start
+      while j+1 < i && Identifier.valid tokens[j]!.text && tokens[j+1]!.text == "=" do
+        targets := targets.push tokens[j]!
+        j := j+2
+      for n in targets.reverse do
+        unless known.contains n.text do
+          known := known.insert n.text
+          words := words.push n
     else if t.text == "for" then known := known.insert tokens[start+1]!.text
     else if t.text == "static" then known := known.insert tokens[start+2]!.text
     else if Identifier.valid t.text && !known.contains t.text && !(atLine 2).any (·.text == "&") &&
