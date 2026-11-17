@@ -1,0 +1,112 @@
+--- a/fftools/ffmpeg_mux_init.c
++++ b/fftools/ffmpeg_mux_init.c
+@@ -2109,102 +2109,10 @@
+-static int setup_sync_queues(Muxer *mux, AVFormatContext *oc,
+-                             int64_t buf_size_us, int shortest)
+-{
+-    OutputFile *of = &mux->of;
+-    int nb_av_enc = 0, nb_audio_fs = 0, nb_interleaved = 0;
+-    int limit_frames = 0, limit_frames_av_enc = 0;
+-
+-#define IS_AV_ENC(ost, type)  \
+-    (ost->enc && (type == AVMEDIA_TYPE_VIDEO || type == AVMEDIA_TYPE_AUDIO))
+-#define IS_INTERLEAVED(type) (type != AVMEDIA_TYPE_ATTACHMENT)
+-
+-    for (int i = 0; i < oc->nb_streams; i++) {
+-        OutputStream *ost = of->streams[i];
+-        MuxStream     *ms = ms_from_ost(ost);
+-        enum AVMediaType type = ost->type;
+-
+-        ms->sq_idx_mux  = -1;
+-
+-        nb_interleaved += IS_INTERLEAVED(type);
+-        nb_av_enc      += IS_AV_ENC(ost, type);
+-        nb_audio_fs    += (ost->enc && type == AVMEDIA_TYPE_AUDIO &&
+-                           !(ost->enc->enc_ctx->codec->capabilities & AV_CODEC_CAP_VARIABLE_FRAME_SIZE));
+-
+-        limit_frames        |=  ms->max_frames < INT64_MAX;
+-        limit_frames_av_enc |= (ms->max_frames < INT64_MAX) && IS_AV_ENC(ost, type);
+-    }
+-
+-    if (!((nb_interleaved > 1 && shortest) ||
+-          (nb_interleaved > 0 && limit_frames) ||
+-          nb_audio_fs))
+-        return 0;
+-
+-    /* we use a sync queue before encoding when:
+-     * - 'shortest' is in effect and we have two or more encoded audio/video
+-     *   streams
+-     * - at least one encoded audio/video stream is frame-limited, since
+-     *   that has similar semantics to 'shortest'
+-     * - at least one audio encoder requires constant frame sizes
+-     *
+-     * Note that encoding sync queues are handled in the scheduler, because
+-     * different encoders run in different threads and need external
+-     * synchronization, while muxer sync queues can be handled inside the muxer
+-     */
+-    if ((shortest && nb_av_enc > 1) || limit_frames_av_enc || nb_audio_fs) {
+-        int sq_idx, ret;
+-
+-        sq_idx = sch_add_sq_enc(mux->sch, buf_size_us, mux);
+-        if (sq_idx < 0)
+-            return sq_idx;
+-
+-        for (int i = 0; i < oc->nb_streams; i++) {
+-            OutputStream *ost = of->streams[i];
+-            MuxStream     *ms = ms_from_ost(ost);
+-            enum AVMediaType type = ost->type;
+-
+-            if (!IS_AV_ENC(ost, type))
+-                continue;
+-
+-            ret = sch_sq_add_enc(mux->sch, sq_idx, ms->sch_idx_enc,
+-                                 shortest || ms->max_frames < INT64_MAX,
+-                                 ms->max_frames);
+-            if (ret < 0)
+-                return ret;
+-        }
+-    }
+-
+-    /* if there are any additional interleaved streams, then ALL the streams
+-     * are also synchronized before sending them to the muxer */
+-    if (nb_interleaved > nb_av_enc) {
+-        mux->sq_mux = sq_alloc(SYNC_QUEUE_PACKETS, buf_size_us, mux);
+-        if (!mux->sq_mux)
+-            return AVERROR(ENOMEM);
+-
+-        mux->sq_pkt = av_packet_alloc();
+-        if (!mux->sq_pkt)
+-            return AVERROR(ENOMEM);
+-
+-        for (int i = 0; i < oc->nb_streams; i++) {
+-            OutputStream *ost = of->streams[i];
+-            MuxStream     *ms = ms_from_ost(ost);
+-            enum AVMediaType type = ost->type;
+-
+-            if (!IS_INTERLEAVED(type))
+-                continue;
+-
+-            ms->sq_idx_mux = sq_add_stream(mux->sq_mux,
+-                                           shortest || ms->max_frames < INT64_MAX);
+-            if (ms->sq_idx_mux < 0)
+-                return ms->sq_idx_mux;
+-
+-            if (ms->max_frames != INT64_MAX)
+-                sq_limit_frames(mux->sq_mux, ms->sq_idx_mux, ms->max_frames);
+-        }
+-    }
+-
+-#undef IS_AV_ENC
+-#undef IS_INTERLEAVED
+-
+-    return 0;
++#include "ffmpeg_queue_plan_service.h"
++
++static int setup_sync_queues(Muxer *mux, AVFormatContext *oc, int64_t buf_size_us, int shortest)
++{
++    uint64_t status;
++    return vive_ffmpeg_queue_plan((uintptr_t)mux, buf_size_us, !!shortest, (uint64_t)(int64_t)AVERROR(ENOMEM), &status)
++           ? (int)status : AVERROR_BUG;
+ }
+ 
+ static int of_parse_iamf_audio_element_layers(Muxer *mux, AVStreamGroup *stg, char *ptr)
