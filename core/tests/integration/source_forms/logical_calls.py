@@ -47,8 +47,8 @@ fn caller(val x) -> first second accepted
   value = x ^ 255
   pack(pair, ..)
   on fail goto refused
-  with edit pair
-    pair.value = pair.value +% 1
+  with edit pair as other ..
+    value = value +% 1
     guard x != 255
   unpack(pair, first, second)
   accepted = 1

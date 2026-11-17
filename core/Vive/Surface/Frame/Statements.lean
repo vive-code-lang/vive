@@ -413,15 +413,33 @@ mutual
       let some ty ← placeType root | problem t "expected a typed record place"
       let st ← get
       let fields ← liftM <| st.shapes.fields ty
-      let bind ← accept "as"
+      let bindings ← if ← accept "as" then do
+        let site ← peek
+        let mut pattern := #[]
+        while (← peek).text != "{" do
+          pattern := pattern.push (← if (← peek).text == ".." then take else name)
+        let labels ← forwardPlaces site pattern.toList (fields.map fun f => site.toSite.token f.1) Token.text
+        unless labels.length == fields.length do problem site "expected a binding for each field"
+        pure (labels.map some)
+      else pure (fields.map fun _ => none)
+      -- A lexical pattern introduces its field before any assignment in its
+      -- body. Such an assignment cannot introduce a procedure-wide word.
+      for label in bindings.reduceOption do
+        if (← get).inferredAt[label.text]?.any (· > t.line) then
+          modify fun s => {s with
+            inferredAt := s.inferredAt.erase label.text
+            scopedWords := s.scopedWords.push label.text
+            types := s.types.erase label.text
+            scope := s.scope.erase label.text
+            cursor := {s.cursor with placeNames := s.cursor.placeNames.erase label.text}}
       withScope do
         let mut parts := #[]
-        for (field,fieldTy) in fields do
-          let n ← if bind then do
-              let label ← name
+        for ((field,fieldTy),binding) in fields.zip bindings do
+          let n ← match binding with
+            | some label => do
               let dst ← resolve label.text
               if (← get).types.contains dst then pure dst else declare label fieldTy
-            else freshSlot fieldTy
+            | none => freshSlot fieldTy
           parts := parts.push n
           modify fun s => {s with projections := s.projections.insert (t.text ++ "." ++ field) n}
         let record : OpenRecord := ⟨root,parts.toList,consume⟩
@@ -456,11 +474,11 @@ end
 /-- All operation semantics, slot lifetimes and entry/exit obligations are
     checked by ordinary Core admission after this structured body is lowered. -/
 def lower (path : String) (file : Option String) (signature : Source.Signature)
-    (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {}) (inferred : Array String := #[])
+    (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {}) (inferred : Array Token := #[])
     (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) : Except String (Array Source.Line) := do
   let formals := signature.formals ++ groupFormals
-  let scope := inferred.foldl (fun s n => s.insert n) (Std.HashSet.ofList (formals.map (·.name)))
-  let types := inferred.foldl (fun s n => s.insert n "word")
+  let scope := inferred.foldl (fun s n => s.insert n.text) (Std.HashSet.ofList (formals.map (·.name)))
+  let types := inferred.foldl (fun s n => s.insert n.text "word")
     (Std.HashMap.ofList (formals.filterMap fun f => f.type.map fun ty => (f.name,ty)))
   let reserved := tokens.foldl (fun occupied t => occupied.insert (symbolText t)) scope
   let start := tokens[0]!.toSite
@@ -483,8 +501,10 @@ def lower (path : String) (file : Option String) (signature : Source.Signature)
         emit start [st.failureLabel ++ ":"]
         for n in l.clearFailure do emit start ["clear",n]
         emit start ["return","err"]
-  let (_,s) ← Pass.finish run {cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome},signature,file,types,scope,reserved,logical,shapes,calls,placeTypes,locals := inferred.map (· ++ ":word")}
-  if s.locals.isEmpty then return s.lines
-  return #[⟨start.line,"locals" :: s.locals.toList,file,start.column⟩] ++ s.lines
+  let inferredAt := inferred.foldl (fun m n => m.insert n.text n.line) ({} : Std.HashMap String Nat)
+  let (_,s) ← Pass.finish run {cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome},signature,file,types,scope,reserved,logical,shapes,calls,placeTypes,inferredAt}
+  let locals := inferred.filterMap (fun n => if s.inferredAt.contains n.text then some (n.text ++ ":word") else none) ++ s.locals
+  if locals.isEmpty then return s.lines
+  return #[⟨start.line,"locals" :: locals.toList,file,start.column⟩] ++ s.lines
 
 end Vive.Surface.Frame

@@ -317,7 +317,7 @@ private def layout (path : String) (input : Array Token) : Except String (Array 
     A definition in either arm names the same frame place. Core checks that
     every incoming edge initializes the place before a use. Explicit lets
     still introduce lexical bindings and allow shadowing. -/
-private def inferredWords (tokens : Array Token) (inputs outputs : List Parameter) : Array String := Id.run do
+private def inferredWords (tokens : Array Token) (inputs outputs : List Parameter) : Array Token := Id.run do
   let mut known := Std.HashSet.ofList ((inputs ++ outputs).map (·.name))
   let mut words := #[]
   let mut i := 0
@@ -341,7 +341,7 @@ private def inferredWords (tokens : Array Token) (inputs outputs : List Paramete
           if let some n := tokens[arg+j*2]? then
             if Identifier.valid n.text && !known.contains n.text then
               known := known.insert n.text
-              words := words.push n.text
+              words := words.push n
     if t.text == "read" && (atLine 2).any (·.text == "[") then
       let mut depth := 1
       let mut j := start+3
@@ -353,7 +353,7 @@ private def inferredWords (tokens : Array Token) (inputs outputs : List Paramete
         let n := tokens[j]!.text
         if ["(",","].contains tokens[j-1]!.text && Identifier.valid n && !known.contains n then
           known := known.insert n
-          words := words.push n
+          words := words.push tokens[j]!
         j := j+1
     if t.text == "let" then
       let mut inNames := true
@@ -377,7 +377,7 @@ private def inferredWords (tokens : Array Token) (inputs outputs : List Paramete
           -- A call can bind affine results; its own signature supplies the
           -- type. A conditional tuple contains scalar expressions.
           known := known.insert n
-          words := words.push n
+          words := words.push tokens[j]!
     else if t.text == "for" then known := known.insert tokens[start+1]!.text
     else if t.text == "static" then known := known.insert tokens[start+2]!.text
     else if Identifier.valid t.text && !known.contains t.text && !(atLine 2).any (·.text == "&") &&
@@ -385,7 +385,7 @@ private def inferredWords (tokens : Array Token) (inputs outputs : List Paramete
          ((atLine 1).any (fun op => ["+","-","*","/","%","&","|","^","<<",">>","+%","-%","*%","<<%",">>%"].contains op.text) &&
           ((atLine 2).any (·.text == "=") || ((atLine 2).any (·.text == "%") && (atLine 3).any (·.text == "="))))) then
       known := known.insert t.text
-      words := words.push t.text
+      words := words.push t
   return words
 
 def lower (path : String) (file : Option String) (h : Header) (source : String)
