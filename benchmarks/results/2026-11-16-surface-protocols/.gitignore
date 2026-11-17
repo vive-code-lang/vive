@@ -978,3 +978,46 @@
 /scoped-fields/scopes.json
 /scoped-fields/suite.json
 # end
+
+# evidence-2026-11-05/logical-surface-byte-sets-registry-20261117.tar.gz
+/byte-sets-registry/conformance.txt
+/byte-sets-registry/count.txt
+/byte-sets-registry/graphql-after.vive
+/byte-sets-registry/graphql-caller.c
+/byte-sets-registry/graphql-m5.txt
+/byte-sets-registry/graphql-name-m5.txt
+/byte-sets-registry/graphql-name-xeon.txt
+/byte-sets-registry/graphql-name.vive
+/byte-sets-registry/graphql-query-m5.txt
+/byte-sets-registry/graphql-query-xeon.txt
+/byte-sets-registry/graphql-query.vive
+/byte-sets-registry/graphql-xeon.txt
+/byte-sets-registry/native-caller.txt
+/byte-sets-registry/registry-caller.py
+/byte-sets-registry/registry-m5.txt
+/byte-sets-registry/registry-xeon.txt
+/byte-sets-registry/roots.txt
+/byte-sets-registry/scalar-caller.c
+/byte-sets-registry/scalar-clock-m5.txt
+/byte-sets-registry/scalar-clock-xeon.txt
+/byte-sets-registry/scalar-extent-m5.txt
+/byte-sets-registry/scalar-extent-xeon.txt
+/byte-sets-registry/scalar-extent.vive
+/byte-sets-registry/scalar-first-m5.txt
+/byte-sets-registry/scalar-first-xeon.txt
+/byte-sets-registry/scalar-first.vive
+/byte-sets-registry/scalar-scalar.vive
+/byte-sets-registry/scalar-swap-m5.txt
+/byte-sets-registry/scalar-swap-xeon.txt
+/byte-sets-registry/scalar-tag-m5.txt
+/byte-sets-registry/scalar-tag-xeon.txt
+/byte-sets-registry/scalar-tag.vive
+/byte-sets-registry/scalar-width421-m5.txt
+/byte-sets-registry/scalar-width421-xeon.txt
+/byte-sets-registry/scalar-width64321-m5.txt
+/byte-sets-registry/scalar-width64321-xeon.txt
+/byte-sets-registry/set-objects-m5.json
+/byte-sets-registry/set-objects-xeon.json
+/byte-sets-registry/suite.json
+/byte-sets-registry/word-layout-trials.py
+# end

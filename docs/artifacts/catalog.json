@@ -3419,5 +3419,14 @@
       "bytes": 282242,
       "source_revision": "7d81d12400681642b7384b13ac1b79cc4f5826ee"
     }
+  ],
+  "logical-surface-byte-sets-registry-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-byte-sets-registry-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 100864,
+      "source_revision": "f70004d26b46b518fc546b8559965d0ccdc604a4"
+    }
   ]
 }

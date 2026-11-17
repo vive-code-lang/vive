@@ -6,15 +6,15 @@ The target is **at most 423,441 authored tokens** across the 682 physical produc
 
 ## Production measurements
 
-At the [production revision](https://github.com/vive-code-lang/vive/tree/7d81d12400681642b7384b13ac1b79cc4f5826ee), the eligible corpus uses **647,695 tokens**, or **1.3075×** as compact as Core. Reaching 2× requires removing **224,254 more tokens**. All 682 roots pass admission. Every paired procedure uses a logical Surface declaration. The 16 design-sample modules take 3,919 tokens against 7,962 in Core, or 2.03×.
+At the [production revision](https://github.com/vive-code-lang/vive/tree/f70004d26b46b518fc546b8559965d0ccdc604a4), the eligible corpus uses **647,597 tokens**, or **1.3077×** as compact as Core. Reaching 2× requires removing **224,156 more tokens**. All 682 roots pass admission. Every paired procedure uses a logical Surface declaration. The 16 design-sample modules take 3,919 tokens against 7,962 in Core, or 2.03×.
 
 | Production files | Files | Core tokens | Surface tokens |
 | --- | ---: | ---: | ---: |
 | Stdlib | 136 | 194,810 | 144,469 |
-| DefraDB | 139 | 125,247 | 97,500 |
-| FFmpeg | 407 | 526,826 | 405,726 |
+| DefraDB | 139 | 125,247 | 97,405 |
+| FFmpeg | 407 | 526,826 | 405,723 |
 
-Run `python3 surface/design/token-syntax/count.py --working-tree` to reproduce the count. It charges both shared transpose modules once across their importers, including their 1,742 eligible tokens. Scoped record bindings reproduced their explicit Core instructions in all 56 migrated modules. G.711, CRC and retained FFV1 row exports reproduced native objects on both targets. The three HTTP parsers ran 24 paired blocks for complete, rejected and mixed requests per host. [Runtime, compile time and rebuild time](../../../benchmarks/results/2026-11-16-surface-protocols/README.md)
+Run `python3 surface/design/token-syntax/count.py --working-tree` to reproduce the count. It charges both shared transpose modules once across their importers, including their 1,742 eligible tokens. Scoped record bindings reproduced their explicit Core instructions in all 56 migrated modules. G.711, CRC and retained FFV1 row exports reproduced native objects on both targets. The 21-name schema registry matched 31,755 observations per host and improved all 18 timed comparisons on both hosts. The three HTTP parsers ran 24 paired blocks for complete, rejected and mixed requests per host. [Runtime, compile time and rebuild time](../../../benchmarks/results/2026-11-16-surface-protocols/README.md)
 
 ## Count the work the author owns
 
