@@ -1,0 +1,228 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg error concealment. Copyright (c) 2002-2004 Michael Niedermayer.
+import ../../../core/std/signed_divmod.vive
+places: word
+places plane:bytes
+arithmetic wrapping
+
+extern c settings h -> enabled low supported avc mpeg2 skip height debug explode partitioned filter = vef_settings
+extern c error_count h -> n = veres_count_load
+extern c picture h kin -> present available width height format kind = vef_picture
+extern c missing_mv h -> missing = vef_missing
+extern c allocate_pair h list refs vectors -> have_refs have_mv = vef_allocate
+extern c attach_pair h list offset = vef_attach
+extern c release_pair h list = vef_release
+extern c clear_picture h kin = vef_clear
+extern c status_at h xy -> bits = vef_status
+extern c log h what value = vef_log
+extern c map_and_count h mb width cells partitioned explode -> dc ac mv = vef_propagate
+extern c report h dc ac mv = vef_report
+extern c mark_damage h flags = vef_damage
+extern c intra_likely h -> yes = vef_intra
+extern c classify h mb cells typ none = vef_classify
+extern c block h xy -> typ status = vef_block
+extern c motion h pic list at -> dx dy = vef_motion
+extern c mv h list block x y = vef_mv
+extern c decode h direction mode x y = vef_decode
+extern c temporal h -> pp pb = vef_temporal
+extern c await_reference h y = vef_await
+extern c guess_motion h = vef_guess_mv
+extern c has_chroma h -> yes = vef_chroma
+extern c average h which x y -> value = vef_average
+extern c set_dc h which offset value = vef_set_dc
+extern c guess_dc h which width height stride luma = vef_guess_dc
+extern c smooth_dc h width height stride = vef_smooth_dc
+extern c paint h x y = vef_paint
+extern c filter_edges h which width height axis luma = vef_filter
+extern c retire_map h mb cells is_b = vef_retire
+
+fn er_dc_average plane origin stride -> value
+  y = sum = 0
+  while y < 8
+    row = origin + y * stride
+    x = 0
+    while x < 8
+      pixel = plane[row + x]
+      sum += pixel
+      x += 1
+    y += 1
+  return (sum + 4) >> 3
+
+private fn check_reference h kin width height format -> available
+  present, data, w, n, fmt, kind = picture(h, kin)?
+  if present
+    mismatch = (w ^ width) | (n ^ height) | (fmt ^ format)
+    if mismatch
+      log h kin 0 ?
+      clear_picture h kin ?
+      return 0
+  return data
+
+private fn restore_ac h width height stride b8 previous
+  source = previous == 0
+  direction = 1 + source
+  y = 0
+  while y < height
+    x = 0
+    while x < width
+      xy = x + y * stride
+      typ, status = block(h, xy)?
+      if !(typ & 7)
+        if (status & 10) == 2
+          small = (typ >> 6) & 1
+          parts = 1 + 3 * small
+          base = 2 * (x + y * b8)
+          i = 0
+          while i < parts
+            at = base + (i & 1) + (i >> 1) * b8
+            dx, dy = motion(h, 0, source, at)?
+            mv h 0 i dx dy ?
+            i += 1
+          decode h direction small x y ?
+      x += 1
+    y += 1
+
+private fn scale_vector dx dy time period -> x y
+  a, rest = signed_divmod(dx * time, period)?
+  b, rest = signed_divmod(dy * time, period)?
+  return a, b
+
+private fn restore_b h width height stride b8 previous next
+  pp, pb = temporal(h)?
+  direction = previous | (next << 1)
+  y = 0
+  while y < height
+    x = 0
+    while x < width
+      xy = x + y * stride
+      typ, status = block(h, xy)?
+      if !(typ & 7)
+        if (status & 10) == 10
+          forward_x = forward_y = back_x = back_y = 0
+          if pp
+            await_reference h y ?
+            at = 2 * (x + y * b8)
+            dx, dy = motion(h, 2, 0, at)?
+            forward_x, forward_y = scale_vector(dx, dy, pb, pp)?
+            back_x, back_y = scale_vector(dx, dy, pb - pp, pp)?
+          mv h 0 0 forward_x forward_y ?
+          mv h 1 0 back_x back_y ?
+          decode h direction 0 x y ?
+      x += 1
+    y += 1
+
+private fn fill_dc h width height stride b8 partitioned chroma
+  y = 0
+  while y < height
+    x = 0
+    while x < width
+      xy = x + y * stride
+      typ, status = block(h, xy)?
+      keep = 0
+      if partitioned
+        keep = typ & 7
+      if !keep
+        i = 0
+        while i < 4
+          bx = (x << 1) + (i & 1)
+          by = (y << 1) + (i >> 1)
+          val = average(h, 0, bx * 8, by * 8)?
+          set_dc(h, 0, bx + by * b8, val)?
+          i += 1
+        if chroma
+          static for c in [1,2]
+            val = average(h, c, x * 8, y * 8)?
+            set_dc h c xy val ?
+      x += 1
+    y += 1
+
+private fn recover_pixels h width height stride b8 partitioned filtering
+  chroma = has_chroma(h)?
+  fill_dc h width height stride b8 partitioned chroma ?
+  w2, h2 = width * 2, height * 2
+  guess_dc h 0 w2 h2 b8 1 ?
+  static for c in [1,2]
+    guess_dc h c width height stride 0 ?
+  smooth_dc h w2 h2 b8 ?
+  y = 0
+  while y < height
+    x = 0
+    while x < width
+      typ, status = block(h, x + y * stride)?
+      if !(typ & 120)
+        if status & 2
+          paint h x y ?
+      x += 1
+    y += 1
+  if filtering
+    filter_edges h 0 w2 h2 0 1 ?
+    filter_edges h 0 w2 h2 1 1 ?
+    if chroma
+      static for (ax,c) in [(0,1),(0,2),(1,1),(1,2)]
+        filter_edges h c width height ax 0 ?
+
+fn er_frame_end h flags width rows stride b8 mb
+  enabled, low, supported, avc, mpeg2, skip, frame_height, debug, explode, partitioned, filtering = settings(h)?
+  guard enabled != 0 else done
+  n = error_count(h)?
+  guard n != 0, !low, supported else done
+  n = error_count(h)?
+  guard n != (3 * width * skip & 0xffffffff) else done
+  if mpeg2
+    aligned = (frame_height + 15) & 0xfffffff0
+    if aligned & 16
+      n = error_count(h)?
+      if n == (3 * width * (skip + 1) & 0xffffffff)
+        x = 0
+        while x < width
+          bits = status_at(h, x + (rows - 1) * stride)?
+          guard bits == 127 else repair
+          x += 1
+        log h 0 0 ?
+        return
+  repair:
+  present, data, w, height, format, kind = picture(h, 0)?
+  previous = check_reference(h, 1, w, height, format)?
+  next = check_reference(h, 2, w, height, format)?
+  cells = stride * rows
+  missing = missing_mv(h)?
+  if missing
+    log h 3 0 ?
+    vcount = b8 * 2 * rows + 4
+    static for list in [0,1]
+      refs, vectors = allocate_pair(h, list, cells, vcount)?
+      guard refs != 0, vectors != 0 else cleanup
+      attach_pair h list 4 ?
+  if debug
+    y = 0
+    while y < rows
+      x = 0
+      while x < width
+        val = status_at(h, x + y * stride)?
+        log h 4 val ?
+        x += 1
+      log h 5 0 ?
+      y += 1
+  dc, ac, motion_errors = map_and_count(h, mb, width, cells, partitioned, explode)?
+  report h dc ac motion_errors ?
+  mark_damage h flags ?
+  intra = intra_likely(h)?
+  typ = 1
+  if !intra
+    typ = 0x1008
+    if avc
+      typ = 0x3008
+  classify(h, mb, cells, typ, (previous | next) == 0)?
+  restore_ac h width rows stride b8 previous ?
+  if kind == 3
+    restore_b h width rows stride b8 previous next ?
+  else
+    guess_motion h ?
+  recover_pixels h width rows stride b8 partitioned filtering ?
+  retire_map(h, mb, cells, kind == 3)?
+  static for kin in [0,1,2]
+    clear_picture h kin ?
+  cleanup:
+  static for list in [0,1]
+    release_pair h list ?
+  done:

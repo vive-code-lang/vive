@@ -1,0 +1,35 @@
+--- a/configure
++++ b/configure
+@@ -278,4 +278,5 @@
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
++  --enable-libvive-error-resilience use Surface software error concealment [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+@@ -2085,4 +2086,5 @@
+     libsmbclient
+     libsnappy
++    libvive_error_resilience
+     libsoxr
+     libspeex
+@@ -7371,4 +7373,6 @@
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
++enabled libvive_error_resilience && { require libvive_error_resilience vive_error_resilience.h vive_er_dc_average -lvive_error_resilience;
++    avcodec_extralibs="$avcodec_extralibs libvive_error_resilience_extralibs"; }
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
+--- a/libavcodec/error_resilience.c
++++ b/libavcodec/error_resilience.c
+@@ -40,4 +40,7 @@
+ #include "threadprogress.h"
+ 
++#if CONFIG_LIBVIVE_ERROR_RESILIENCE
++#include <error_resilience_adapter.h>
++#else
+ av_cold int ff_er_init(ERContext *const s)
+ {
+@@ -1367,2 +1370,3 @@
+     }
+ }
++#endif
