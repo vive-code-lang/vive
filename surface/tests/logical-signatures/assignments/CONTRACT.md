@@ -90,7 +90,7 @@ full oracle, separately from positive admission/runtime credit:
 - C restores the pre-call destination on refusal: C06 must remain ERR/0,
   not ERR/MAX. Discarding the already published increment is not valid staging.
 
-No fault admission/detection has run. No wider evaluation-order rule, numeric
+The three fault controls are now executed in the separate gate below. No wider evaluation-order rule, numeric
 default, automatic error recovery, rollback, ownership change, host ABI,
 native proof, performance or whole-agent gain follows from freezing this packet.
 
@@ -105,9 +105,24 @@ retires two owned libraries (32 KiB). These are matched lane/accessor repeats,
 not additional independent histories.
 
 [Qualification](QUALIFIED.json) keeps the new authored Core baseline separate
-from actual Source elaboration. The three proposed fault families remain
-unexecuted; broader ownership/aliasing, native proof and efficiency gates remain
-open. No production numeric default follows from these word controls.
+from actual Source elaboration. The separate fault gate below detects the three proposed families; broader
+ownership/aliasing, native proof and efficiency gates remain open. No production numeric default follows from these word controls.
 
 [Verified Source/control replay receipts and restoration](../../../../docs/research/results/logical-source-replay-linux-20261116.json)
 retain the exact producing/build pins, matched repetitions and first failures.
+
+## Admitted publication faults
+
+Receiver `bf97faafb` uses the unchanged literal witnesses A04, B05 and C06
+with the locally built `2aa35762d` tools. All three deliberately wrong Core
+programs admit, then reach their frozen wrong ERR/value tuples in Reference
+and native O0/O2. All 15 commands exit0; runner and supervisor exit0 with
+stable HEAD. Six Reference and twelve native accessor observations provide
+nine complete tuple detections over three reused histories. Every status-only
+check survives, demonstrating why the destination value must also be observed.
+
+The six owned libraries were retired after inspection (96KiB allocated).
+[Fault recipes](FAULTS.json) and [receiver](faults.py) remain separate from the
+positive Source compiler evidence. They test oracle sensitivity, not exhaustive
+compiler correctness, a new rollback rule or a numeric default. Raw retention
+is pending separately from the verified original Source replay.
