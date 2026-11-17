@@ -1,0 +1,46 @@
+{
+  "schema": "iteration-local-owner-refusals-1",
+  "status": "Semantic refusal expectations; actual code/origin captured later, no guessed diagnostic priority",
+  "recipe": "sources.negative_source(id)",
+  "ids": [
+    "leak-back",
+    "leak-break",
+    "leak-continue",
+    "leak-return",
+    "old-use",
+    "second-owner",
+    "pending",
+    "value-mode",
+    "stored-result",
+    "using-body",
+    "public-count-family",
+    "acquiring-helper-body",
+    "acquiring-while-condition",
+    "nested-endpoint",
+    "incoming-owner"
+  ],
+  "limits": [
+    "Only direct full ordinary acquisition Result match in BODY is proposed; no using/pattern/stored/nested temporary widening.",
+    "Header/condition/active nested-endpoint/helper acquisition remain refused. Existing once-only top-level acquiring preheader controls remain admitted unchanged.",
+    "Imported/public opaque count graphs retain their existing one-retained-edit boundary; no new such graph permission.",
+    "Known zero still checks body, and incoming/carried/async/pending/loan/extraowner/task profiles stay separate."
+  ],
+  "historical_controls": [
+    {
+      "path": "surface/tests/resources/count-iteration/acquirers/refusals.json",
+      "ids": [
+        "acquirer-in-owner-free-for-body",
+        "inner-for-endpoint-in-while",
+        "inner-for-endpoint-in-for",
+        "zero-trip-outer-still-checks-acquirer",
+        "acquirer-in-while-condition"
+      ],
+      "disposition": "retain byte-identical refusal history; helper/header cases remain outside new direct-body profile"
+    },
+    {
+      "path": "surface/tests/resources/failure-scope/loops/admission/cases.json",
+      "id": "marker-inside-loop",
+      "disposition": "retain refusal; explicit match is not a using failure scope"
+    }
+  ]
+}

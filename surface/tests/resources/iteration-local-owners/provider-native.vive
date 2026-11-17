@@ -1,0 +1,33 @@
+# Test-only adaptation of the retained Reader physical shape/three operation roles.
+# Open has an explicit iteration index for a pure finite Reference counterpart.
+resource Reader handle:word
+private foreign trusted nounwind proc raw_open c il_open in index:word handle?:word data?:word ok index handle data err index data
+private foreign trusted nounwind proc raw_read c il_read in handle:word data?:word ok handle data err handle data
+private foreign trusted nounwind proc raw_close c il_close in handle:word data?:word ok data err data
+proc iteration_open in index:word reader?:Reader data?:word ok index reader data err index data
+  locals handle:word
+  call raw_open index handle data else refused
+  pack reader handle
+  return ok
+refused:
+  return err
+end
+proc iteration_read in reader:Reader data?:word ok reader data err reader data
+  locals handle:word
+  unpack reader handle
+  call raw_read handle data -> read_ok read_error
+read_ok:
+  pack reader handle
+  return ok
+read_error:
+  pack reader handle
+  return err
+end
+proc iteration_close in reader:Reader data?:word ok data err data
+  locals handle:word
+  unpack reader handle
+  call raw_close handle data else refused
+  return ok
+refused:
+  return err
+end

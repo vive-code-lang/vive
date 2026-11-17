@@ -1,0 +1,35 @@
+{
+  "schema": "iteration-local-owner-origins-1",
+  "status": "Independent source attribution, not new qualification",
+  "retained_reader": {
+    "original_path": "surface/tests/resources/loops/provider.vive",
+    "revision": "06aa8304156b8ad72d89c4e811441ad3e972fe1d",
+    "git_blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+    "retained_path": "surface/tests/resources/count-iteration/preserved/provider.vive",
+    "reuse": "Reader handle:word and open/read-retain/close-consume roles; new test-only operation symbols and explicit open index are an authored adaptation, not exact reused provider bytes"
+  },
+  "existing_observer_limit": "count-iteration observer.c open_attempts!=0 prohibits successive opens; no reused real-file evidence claimed",
+  "unchanged": {
+    "surface/tests/resources/count-iteration/preserved/provider.vive": {
+      "git_blob": "aa3cdb92e5f1d93ce57dcd991b9fdff7f07fb614",
+      "sha256": "55ed190a946e374c49430617779e64af197e9759cc7b527e6d551e0f69a1d5fa"
+    },
+    "surface/tests/resources/count-iteration/observer.c": {
+      "git_blob": "142aab87b2b44f42c103756c5e1365787bae9875",
+      "sha256": "716007859cbe0a1ad0e053f989686379410f9a27cfcb8f0c07d63f0973c20049"
+    },
+    "surface/tests/resources/count-iteration/PROVENANCE.json": {
+      "git_blob": "d4818b29e31343c7db35b7067bec8fd0b16ddcc3",
+      "sha256": "106d4a4341476982f347496a83c83b0c08a105d34bf01c974322431c9fe6cd8b"
+    },
+    "surface/tests/resources/count-iteration/acquirers/refusals.json": {
+      "git_blob": "19cb15e6dc68352d127f237b20584cf57d64d866",
+      "sha256": "f53243804250cb5ff919f423eac3593a6d7fec9b32891fbfaf91e765d75a9bbe"
+    },
+    "surface/tests/resources/failure-scope/loops/admission/cases.json": {
+      "git_blob": "240ebd9b0ee560f6882cef72597f2383e7f55267",
+      "sha256": "adc2c780318deae6da7b30a8bfffd4f52768bfb9f2c40136d5920eaf3953e57e"
+    }
+  },
+  "new_authorship": "sources.py, nine literal publication/event/count rows, pure Reference script and finite native actor/host authored here. No target/compiler/native output supplies expected values. Apache-2.0 WITH LLVM-exception."
+}
