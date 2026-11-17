@@ -14,16 +14,16 @@ from rawformat.encode.fields import write_fields
 
 
 REGISTRATION_CONTROLS = {
-    "h264-filter": ("h264_filter u8", '"h264_mp4toannexb"', '"null"'),
-    "hevc-match": ("hevc_match u8", '"non_annex_b"', '"always"'),
-    "obu-options": ("obu_options u8", '"td=insert"', '"td=remove"'),
-    "default-codec": ("rawvideo u32", "0 13 ", "0 33 "),
-    "h261-default": ("h261 u32", "0 3 ", "0 33 "),
-    "mjpeg-default": ("mjpeg u32", "0 7 ", "0 33 "),
-    "data-error": ("data_error u8", '"invalid_argument"', '"invalid_data"'),
-    "data-level": ("data_level u8", '"error"', '"warning"'),
-    "rawvideo-extension": ("rawvideo_extensions u8", '"yuv,rgb"', '"viveraw,rgb"'),
-    "h261-mime": ("h261_mime u8", '"video/x-h261"', '"video/x-vive-h261"'),
+    "h264-filter": ('table h264_filter u8\n  ', '"h264_mp4toannexb"', '"null"'),
+    "hevc-match": ('table hevc_match u8\n  ', '"non_annex_b"', '"always"'),
+    "obu-options": ('table obu_options u8\n  ', '"td=insert"', '"td=remove"'),
+    "default-codec": ("(rawvideo, 0, ", "13,", "33,"),
+    "h261-default": ("(h261, 0, ", "3,", "33,"),
+    "mjpeg-default": ("(mjpeg, 0, ", "7,", "33,"),
+    "data-error": ('table data_error u8\n  ', '"invalid_argument"', '"invalid_data"'),
+    "data-level": ('table data_level u8\n  ', '"error"', '"warning"'),
+    "rawvideo-extension": ('(rawvideo, "raw video", ', '"yuv,rgb"', '"viveraw,rgb"'),
+    "h261-mime": ('(h261, "raw H.261", "h261", ', '"video/x-h261"', '"video/x-vive-h261"'),
 }
 
 
@@ -131,8 +131,9 @@ if __name__ == "__main__":
         args.out.mkdir(parents=True, exist_ok=True)
         registration = args.out / "registration.vive"
         source = (HERE / "registration.vive").read_text()
-        declaration, before, after = REGISTRATION_CONTROLS[args.control]
-        prefix = f"table {declaration}\n  "
+        prefix, before, after = REGISTRATION_CONTROLS[args.control]
+        if source.count(prefix + before) != 1:
+            raise ValueError(f"{args.control}: expected one registration row to mutate")
         registration.write_text(source.replace(prefix + before, prefix + after))
     if args.stock_build:
         programs(args.stock_build.resolve(), args.out.resolve(), args.core.resolve(), args.cc, registration)
