@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../pixels.vive
+places: word
+arithmetic wrapping
+
+private fn interpolate pixels weights:bytes, at step bytes sample_big table_big kind phase peak -> sample
+  if phase == 0 return vp9_read_pixel(pixels, at, bytes, sample_big)?
+  if kind == 3
+    a = vp9_read_pixel(pixels, at, bytes, sample_big)?
+    b = vp9_read_pixel(pixels, at + step, bytes, sample_big)?
+    return ((16 - phase) * a + phase * b + 8) >> 4
+  taps = 16 * (16 * kind + phase)
+  sum = 64
+  for k in 0..8
+    v = vp9_read_pixel(pixels, at + (k - 3) * step, bytes, sample_big)?
+    bits = weights.u16(table_big)[taps + 2 * k]
+    sext weight bits 16
+    sum += v * weight
+  sar sum sum 7 64
+  return vp9_clip_pixel(sum, peak)?
+
+# The same separable sampler handles integer, fractional and scaled motion.
+# Eight horizontally filtered rows suffice for every vertical kernel. Mirror
+# the rows once so the eight taps remain contiguous when the ring wraps.
+fn vp9_subpel_plane src weights:bytes, dst ring:mutbytes, start pitch dest dest_pitch width height depth big kind average mx my dx dy
+  bytes, peak = 1 + (depth > 8), (1 << depth) - 1
+  y_frac = my != 0 || (height > 1 && (dy & 15) != 0)
+  pad = if kind < 3 && y_frac != 0 then 3 else 0
+  next = 0
+  for y in 0..height
+    yq = my + y * dy
+    iy, fy = yq >> 4, yq & 15
+    after = 0
+    if fy != 0
+      after = if kind == 3 then 1 else 4
+    center = iy + pad
+    while next <= center + after
+      p = start + (next - pad) * pitch
+      r = 2 * width * (next & 7)
+      for x in 0..width
+        xq = mx + x * dx
+        at = p + (xq >> 4) * bytes
+        v = interpolate(src, weights, at, bytes, bytes, big, big, kind, xq & 15, peak)?
+        slot = r + 2 * x
+        ring.u16le[slot] = v
+        ring.u16le[slot + 16 * width] = v
+      next += 1
+    row = center & 7
+    if fy != 0 && kind < 3
+      row = ((center - 3) & 7) + 3
+    for x in 0..width
+      at = 2 * (row * width + x)
+      v = interpolate(ring, weights, at, 2 * width, 2, 0, big, kind, fy, peak)?
+      target = dest + y * dest_pitch + x * bytes
+      if average != 0
+        old = vp9_read_pixel(dst, target, bytes, big)?
+        v = (old + v + 1) >> 1
+      vp9_write_pixel dst target bytes big v?

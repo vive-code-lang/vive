@@ -1,0 +1,155 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../bitstream/msb_state.vive
+
+places: word
+arithmetic wrapping
+
+private fn signed_bits src:bytes, state:mutbytes, width -> value
+  magnitude = ff_msb_take(src, state, width)?
+  negative = ff_msb_take(src, state, 1)?
+  return if negative == 0 then magnitude else 0 - magnitude
+
+private fn optional_signed src:bytes, state:mutbytes, width -> value
+  present = ff_msb_take(src, state, 1)?
+  if present == 0 return 0
+  return signed_bits(src, state, width)?
+
+private fn probability src:bytes, state:mutbytes -> value
+  present = ff_msb_take(src, state, 1)?
+  if present == 0 return 255
+  return ff_msb_take(src, state, 8)?
+
+private fn clip value maximum -> result
+  if (value >> 63) != 0 return 0
+  return min(value, maximum)
+
+private fn signed_byte byte -> value
+  sext value byte 8
+
+private fn loop_filter src:bytes, state filter deltas limits macro_limits:mutbytes
+  filter[0] = ff_msb_take(src, state, 6)?
+  sharp = ff_msb_take(src, state, 3)?
+  if filter[1] != sharp
+    for i in 1..64
+      limit = i
+      if sharp != 0
+        limit = max(1, min(i >> ((sharp + 3) >> 2), 9 - sharp))
+      limits[i] = limit
+      macro_limits[i] = 2 * (i + 2) + limit
+  filter[1] = sharp
+  enabled = ff_msb_take(src, state, 1)?
+  deltas[0] = enabled
+  if enabled != 0
+    update = ff_msb_take(src, state, 1)?
+    deltas[1] = update
+    if update != 0
+      # The wire visits four references, then two modes; storage has modes first.
+      for i in 0..6
+        present = ff_msb_take(src, state, 1)?
+        if present != 0
+          x = signed_bits(src, state, 6)?
+          at = if i < 4 then i + 4 else i - 2
+          deltas[at] = x & 255
+
+private fn quantization src:bytes, state quant:mutbytes
+  index = ff_msb_take(src, state, 8)?
+  quant[0] = index
+  any = index
+  for i in 1..4
+    delta = optional_signed(src, state, 4)?
+    quant[i] = delta & 255
+    any |= delta
+  quant[4] = any == 0
+
+private fn segment_map src:bytes, state seg features:mutbytes, q_at lf_at big
+  enabled = ff_msb_take(src, state, 1)?
+  seg[0] = enabled
+  if enabled == 0
+    # Hardware frame parameters carry these even when segmentation is disabled.
+    seg[1] = 0
+    seg[3] = 0
+    return
+  update = ff_msb_take(src, state, 1)?
+  seg[3] = update
+  if update != 0
+    for i in 0..7
+      seg[4 + i] = probability(src, state)?
+    temporal = ff_msb_take(src, state, 1)?
+    seg[1] = temporal
+    if temporal != 0
+      for i in 0..3
+        seg[11 + i] = probability(src, state)?
+  new_features = ff_msb_take(src, state, 1)?
+  if new_features != 0
+    seg[2] = ff_msb_take(src, state, 1)?
+    stride = features.len / 8
+    for i in 0..8
+      at = stride * i
+      q = ff_msb_take(src, state, 1)?
+      features[at] = q
+      if q != 0
+        v = signed_bits(src, state, 8)?
+        features.u16(big)[at + q_at] = v & 65535
+      lf = ff_msb_take(src, state, 1)?
+      features[at + 1] = lf
+      if lf != 0
+        v = signed_bits(src, state, 6)?
+        features[at + lf_at] = v & 255
+      ref = ff_msb_take(src, state, 1)?
+      features[at + 2] = ref
+      if ref != 0
+        features[at + 4] = ff_msb_take(src, state, 2)?
+      features[at + 3] = ff_msb_take(src, state, 1)?
+
+private fn derive features:mutbytes, seg filter deltas quant dc ac:bytes, q_at lf_at mul_at levels_at big
+  enabled, absolute = seg[0], seg[2]
+  count = if enabled != 0 then 8 else 1
+  stride = features.len / 8
+  ydc = signed_byte(quant[1])?
+  uvdc = signed_byte(quant[2])?
+  uvac = signed_byte(quant[3])?
+  for i in 0..count
+    base = i * stride
+    q = quant[0]
+    if enabled != 0 && features[base] != 0
+      raw = features.u16(big)[base + q_at]
+      sext delta raw 16
+      if absolute == 0
+        delta += q
+      q = clip(delta, 255)?
+    a = clip(q + ydc, 255)?
+    b = clip(q + uvdc, 255)?
+    c = clip(q + uvac, 255)?
+    mul = base + mul_at
+    features.u16(big)[mul] = dc.u16(big)[2 * a]
+    features.u16(big)[mul + 2] = ac.u16(big)[2 * q]
+    features.u16(big)[mul + 4] = dc.u16(big)[2 * b]
+    features.u16(big)[mul + 6] = ac.u16(big)[2 * c]
+    strength = filter[0]
+    scale = 1 + (strength >= 32)
+    if enabled != 0 && features[base + 1] != 0
+      delta = signed_byte(features[base + lf_at])?
+      if absolute == 0
+        delta += strength
+      strength = clip(delta, 63)?
+    for ref in 0..4
+      for mode in 0..2
+        level = strength
+        if deltas[0] != 0
+          amount = signed_byte(deltas[4 + ref])?
+          if ref != 0
+            m = signed_byte(deltas[2 + mode])?
+            amount += m
+          level = clip(strength + amount * scale, 63)?
+        features[base + levels_at + ref * 2 + mode] = level
+
+fn vp9_frame_parameters src dc ac:bytes, state filter deltas quant seg features limits macro_limits:mutbytes, reset big q_at lf_at mul_at levels_at
+  if reset != 0
+    deltas.u16le[2] = 0
+    deltas.u32le[4] = 0xffff0001
+    for i in 0..features.len
+      features[i] = 0
+  loop_filter(src, state, filter, deltas, limits, macro_limits)?
+  quantization(src, state, quant)?
+  segment_map(src, state, seg, features, q_at, lf_at, big)?
+  derive features seg filter deltas quant dc ac q_at lf_at mul_at levels_at big?

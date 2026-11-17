@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c nv_open job -> status = ff_vive_vp9_nv_open
+extern c nv_picture job = ff_vive_vp9_nv_picture
+extern c va_buffer job slice -> status = ff_vive_vp9_va_buffer
+extern c va_cancel job = ff_vive_vp9_va_cancel
+extern c vdp_append job is_prefix -> status = ff_vive_vp9_vdp_append
+
+fn vp9_nv_start job -> result
+  status = nv_open(job)?
+  if (status >> 63) != 0 return status
+  nv_picture job?
+  return 0
+
+fn vp9_va_submit job slice -> result
+  status = va_buffer(job, slice)?
+  if (status >> 63) != 0 || (slice != 0 && status != 0)
+    va_cancel job?
+    return status
+  return 0
+
+# VDPAU borrows the start-code prefix and slice data until submitting the
+# picture. A refused append preserves the driver’s exact status.
+fn vp9_vdp_slice job -> result
+  status = vdp_append(job, 1)?
+  if status != 0 return status
+  return vdp_append(job, 0)?
+
+fn vp9_vdp_profile profiles:bytes, profile big -> supported selected
+  if profile >= 4 return 0, 0
+  return 1, profiles.u32(big)[4 * profile]

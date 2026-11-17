@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../pixels.vive
+places: word
+arithmetic wrapping
+
+private fn delta a b -> magnitude
+  return max(a, b) - min(a, b)
+
+private fn clip_signed v half -> clipped
+  n = vp9_clip_pixel(v + half, 2 * half - 1)?
+  return n - half
+
+# VP9's flat filters are centered box filters with the central pixel counted
+# twice and both endpoints extended. Slide one window over the original line.
+private fn smooth pixels:mutbytes, line:bytes, at step bytes big radius
+  start = 8 - radius
+  count = 2 * radius
+  total = (radius - 1) * line.u16le[2 * start]
+  for j in 1..radius + 1
+    total += line.u16le[2 * (start + j)]
+  for j in 1..count - 1
+    out = (total + line.u16le[2 * (start + j)] + radius) / count
+    p = at + (j - radius) * step
+    vp9_write_pixel pixels p bytes big out?
+    left = max(j, radius - 1) - (radius - 1)
+    right = min(count - 1, j + radius)
+    total += line.u16le[2 * (start + right)] - line.u16le[2 * (start + left)]
+
+private fn edge_line pixels line:mutbytes, at step bytes big depth taps edge inner high
+  scale, half = 1 << (depth - 8), 1 << (depth - 1)
+  for k in 4..12
+    line.u16le[2 * k] = vp9_read_pixel(pixels, at + (k - 8) * step, bytes, big)?
+  p0, p1 = line.u16le[14], line.u16le[12]
+  q0, q1 = line.u16le[16], line.u16le[18]
+  d0, d1 = delta(p0, q0)?, delta(p1, q1)?
+  if 2 * d0 + (d1 >> 1) > edge * scale return
+  flat = 1
+  for k in 1..4
+    p, q = line.u16le[2 * (7 - k)], line.u16le[2 * (8 + k)]
+    dp, dq = delta(p, line.u16le[2 * (8 - k)])?, delta(q, line.u16le[2 * (7 + k)])?
+    if max(dp, dq) > inner * scale return
+    fp, fq = delta(p, p0)?, delta(q, q0)?
+    if max(fp, fq) > scale
+      flat = 0
+  if taps >= 8 && flat != 0
+    radius = 4
+    if taps == 16
+      outer_flat = 1
+      for k in 4..8
+        p = vp9_read_pixel(pixels, at - (k + 1) * step, bytes, big)?
+        q = vp9_read_pixel(pixels, at + k * step, bytes, big)?
+        line.u16le[2 * (7 - k)] = p
+        line.u16le[2 * (8 + k)] = q
+        fp, fq = delta(p, p0)?, delta(q, q0)?
+        if max(fp, fq) > scale
+          outer_flat = 0
+      if outer_flat != 0
+        radius = 8
+    smooth pixels line at step bytes big radius?
+    return
+  hp, hq = delta(p1, p0)?, delta(q1, q0)?
+  hev = max(hp, hq) > high * scale
+  adj = 3 * (q0 - p0)
+  if hev != 0
+    adjust = clip_signed(p1 - q1, half)?
+    adj += adjust
+  adj = clip_signed(adj, half)?
+  one, two = clip_signed(adj + 4, half)?, clip_signed(adj + 3, half)?
+  sar one one 3 64
+  sar two two 3 64
+  limit = 2 * half - 1
+  p, q = vp9_clip_pixel(p0 + two, limit)?, vp9_clip_pixel(q0 - one, limit)?
+  ptop = at - step
+  vp9_write_pixel pixels ptop bytes big p?
+  vp9_write_pixel pixels at bytes big q?
+  if hev == 0
+    adj = one + 1
+    sar adj adj 1 64
+    p, q = vp9_clip_pixel(p1 + adj, limit)?, vp9_clip_pixel(q1 - adj, limit)?
+    ptop, qtop = at - 2 * step, at + step
+    vp9_write_pixel pixels ptop bytes big p?
+    vp9_write_pixel pixels qtop bytes big q?
+
+# The DSP ABI groups one or two adjacent eight-sample edges. A mixed group
+# gives each edge its own thresholds and filter width.
+fn vp9_filter_pixels pixels line:mutbytes, origin normal along depth big kernel edge inner high
+  bytes = 1 + (depth > 8)
+  lanes = 8 + 8 * (kernel >= 3)
+  for i in 0..lanes
+    taps, e, t, h = 4, edge, inner, high
+    if kernel < 4
+      taps = 4 << min(2, kernel)
+    else
+      second = i >= 8
+      taps = 4 << ((kernel >> (1 - second)) & 1)
+      shift = 8 * second
+      e, t, h = (edge >> shift) & 255, (inner >> shift) & 255, (high >> shift) & 255
+    at = origin + i * along
+    edge_line pixels line at normal bytes big depth taps e t h?

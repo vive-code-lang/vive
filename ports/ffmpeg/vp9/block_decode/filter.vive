@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+private fn mark mask:mutbytes, dir row size bits
+  p = dir * 32 + row * 4 + size
+  mask[p] = mask[p] | bits
+
+# Each filter width has one byte of edge bits per row and orientation.
+# Subsampled chroma borrows the even neighbor's edge on 4x4 transforms.
+fn vp9_edge_masks mask:mutbytes, sx sy row col width height col_end row_end tx skip
+  w, h = width, height
+  if tx == 0 && (sx | sy) != 0
+    if h == sy
+      if (row & 1) != 0 return
+      h += row_end == 0
+    if w == sx
+      if (col & 1) != 0 return
+      w += col_end == 0
+  first = 1 << col
+  final = first << (w - 1)
+  columns = (first << w) - first
+  if tx == 0
+    wide_cols = if sx != 0 then 1 else 17
+    wide_rows = (4 << sy) - 1
+    v = if skip != 0 then first else columns
+    wide = v & wide_cols
+    for dy in 0..h
+      r = row + dy
+      mark mask 0 r 1 wide?
+      thin = v - wide
+      mark mask 0 r 2 thin?
+      weight = 1 + ((r & wide_rows) != 0)
+      if skip == 0
+        # At a cropped, odd chroma edge the invisible bottom-right pair
+        # contributes neither its outer horizontal edge nor its inner edge.
+        crop = (sx & col_end & 1) != 0
+        outer = if crop != 0 && (sy & r & 1) != 0 then columns - final else columns
+        mark mask 1 r weight outer?
+        if sx == 0
+          mark mask 0 r 3 columns?
+        if sy == 0
+          inner = if crop != 0 then columns - final else columns
+          mark mask 1 r 3 inner?
+      else
+        if dy == 0
+          mark mask 1 r weight columns?
+    return
+  if skip != 0
+    horizontal = tx == 1 || h == sy
+    vertical = tx == 1 || w == sx
+    mark mask 1 row horizontal columns?
+    for dy in 0..h
+      r = row + dy
+      mark mask 0 r vertical first?
+    return
+  # A transform edge appears every 1, 2, 4 or 8 cells. At the last
+  # odd chroma cell the 8-wide filter fits where the 16-wide one cannot.
+  step_x, step_y = 1 << (tx + sx - 1), 1 << (tx + sy - 1)
+  verticals = columns & (255 / ((1 << step_x) - 1))
+  short_v = 0
+  if sx != 0 && tx > 1 && (w & 1) != 0
+    short_v = verticals & final
+  normal = tx == 1
+  for dy in 0..h
+    r = row + dy
+    v = verticals - short_v
+    mark mask 0 r normal v?
+    mark mask 0 r 1 short_v?
+    if (dy & (step_y - 1)) == 0
+      narrow = normal != 0 || (sy != 0 && (h & 1) != 0 && dy + 1 == h)
+      mark mask 1 r narrow columns?

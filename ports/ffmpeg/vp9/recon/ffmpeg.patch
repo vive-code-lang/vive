@@ -1,0 +1,38 @@
+--- a/configure
++++ b/configure
+@@ -192,4 +192,6 @@
+   Note that only the system libraries are auto-detected. All the other external
+   libraries must be explicitly enabled.
++
++  --enable-libvive-vp9-recon use checked VP9 picture prediction and reconstruction [no]
+ 
+   Also note that the following help text describes the purpose of the libraries
+@@ -2143,4 +2145,6 @@
+     v4l2_m2m
+ "
++
++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_vp9_recon"
+ 
+ # catchall list of things that require external libs to link
+@@ -7322,4 +7326,7 @@
+ fi
+ 
++enabled libvive_vp9_recon && { require libvive_vp9_recon vp9_recon.h vive_vp9_reference_region -lvive_vp9_recon;
++                            avcodec_extralibs="$avcodec_extralibs libvive_vp9_recon_extralibs"; }
++
+ enabled libmodplug        && require_pkg_config libmodplug libmodplug libmodplug/modplug.h ModPlug_Load
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+--- a/libavcodec/vp9recon.c
++++ b/libavcodec/vp9recon.c
+@@ -31,4 +31,7 @@
+ #include "vp9dec.h"
+ 
++#if CONFIG_LIBVIVE_VP9_RECON
++#include <vp9_recon_host.h>
++#else
+ static av_always_inline int check_intra_mode(VP9TileData *td, int mode, uint8_t **a,
+                                              uint8_t *dst_edge, ptrdiff_t stride_edge,
+@@ -662,2 +665,3 @@
+     inter_recon(td, 2);
+ }
++#endif

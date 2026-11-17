@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+extern c read_index job at size -> count = ff_vive_vp9_cbs_read_index
+extern c frame_size job i -> size = ff_vive_vp9_cbs_frame_size
+extern c append_frame job pos size = ff_vive_vp9_cbs_append
+extern c notice job kind index size = ff_vive_vp9_cbs_notice
+extern c share_frame job = ff_vive_vp9_cbs_share
+extern c reserve job bytes = ff_vive_vp9_cbs_reserve
+extern c emit_frame job i pos = ff_vive_vp9_cbs_copy_unit
+extern c finish_index job offset bytes count magnitude = ff_vive_vp9_cbs_finish_index
+
+fn vp9_index_bytes marker -> size
+  if (marker & 224) != 192 return 0
+  return 2 + (1 + ((marker >> 3) & 3)) * (1 + (marker & 7))
+
+fn vp9_cbs_split packet:bytes, job -> status
+  if packet.len == 0 return 1
+  index_size = vp9_index_bytes(packet[packet.len - 1])?
+  if index_size == 0
+    n = packet.len
+    append_frame job 0 n?
+    return 0
+  if index_size > packet.len return 1
+  end = packet.len - index_size
+  count = read_index(job, end, index_size)?
+  pos = 0
+  for i in 0..count
+    size = frame_size(job, i)?
+    if size > end - pos
+      notice job 0 i size?
+      return 1
+    append_frame job pos size?
+    pos += size
+  if pos != end
+    extra = end - pos
+    notice job 1 0 extra?
+  return 0
+
+fn vp9_cbs_assemble job count -> status
+  if count == 1
+    share_frame job?
+    return 0
+  if count > 8
+    notice job 2 count 0?
+    return 2
+  largest, total = 0, 0
+  for i in 0..count
+    n = frame_size(job, i)?
+    largest = max(largest, n)
+    total += n
+  width = 1
+  while (largest >> (8 * width)) != 0
+    width += 1
+  index = 2 + count * width
+  size = total + index
+  reserve job size?
+  pos = 0
+  for i in 0..count
+    emit_frame job i pos?
+    n = frame_size(job, i)?
+    pos += n
+  finish_index job pos index count width?
+  return 0
+
+fn vp9_cbs_payload src:bytes, dst:mutbytes
+  invoke byte_copy_into(src, dst) ?
+
+fn vp9_cbs_reset_refs references:mutbytes
+  for i in 0..references.len
+    references[i] = 0

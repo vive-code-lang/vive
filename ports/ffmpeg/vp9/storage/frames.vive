@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c acquire_pixels job -> status = ff_vive_vp9_acquire_pixels
+extern c resize_pool job cells bytes -> status = ff_vive_vp9_resize_pool
+extern c acquire_maps job mv_offset -> status = ff_vive_vp9_acquire_maps
+extern c acquire_private job -> status = ff_vive_vp9_acquire_private
+extern c undo_acquire job = ff_vive_vp9_undo_acquire
+
+# The MV map follows one segmentation byte per 8x8 cell in the same lease.
+fn vp9_acquire_frame job cols rows cached_cells pair_size -> status
+  rc = acquire_pixels(job)?
+  if rc != 0 return rc
+  cells = 64 * cols * rows
+  if cached_cells != cells
+    bytes = cells * (1 + pair_size)
+    rc = resize_pool(job, cells, bytes)?
+  if rc == 0
+    rc = acquire_maps(job, cells)?
+  if rc == 0
+    rc = acquire_private(job)?
+  if rc != 0
+    undo_acquire job?
+  return rc
+
+extern c clear_picture context index = ff_vive_vp9_clear_working_picture
+extern c clear_pool context = ff_vive_vp9_clear_map_pool
+extern c clear_ref context index = ff_vive_vp9_clear_reference
+extern c clear_next context index = ff_vive_vp9_clear_next_reference
+extern c clear_archive context index = ff_vive_vp9_clear_archived_picture
+
+extern c discard_workspace context = ff_vive_vp9_discard_workspace
+extern c close_threads context = ff_vive_vp9_close_progress
+extern c close_parser context = ff_vive_vp9_close_frame_parser
+extern c discard_workers context = ff_vive_vp9_discard_workers
+extern c flush_parser context = ff_vive_vp9_flush_frame_parser
+extern c flush_hardware decoder = ff_vive_vp9_flush_hardware
+
+# The blank frame is an immutable empty sentinel. Flush keeps the pool and
+# next-frame references; close releases both.
+fn vp9_finish_decoder context decoder closing
+  for i in 0..3
+    clear_picture context i?
+  if closing != 0
+    clear_pool context?
+  for i in 0..8
+    clear_ref context i?
+    if closing != 0
+      clear_next context i?
+    clear_archive context i?
+
+  if closing != 0
+    discard_workspace context?
+    close_threads context?
+    close_parser context?
+    discard_workers context?
+  else
+    flush_parser context?
+    flush_hardware decoder?
+
+extern c open_parser decoder -> status = ff_vive_vp9_open_frame_parser
+extern c open_threads decoder -> status = ff_vive_vp9_open_progress
+
+fn vp9_start_decoder decoder sliced -> status
+  rc = open_parser(decoder)?
+  if rc != 0 || sliced == 0 return rc
+  return open_threads(decoder)?
+
+extern c sync_working job index = ff_vive_vp9_sync_working_picture
+extern c sync_next job index = ff_vive_vp9_inherit_next_reference
+extern c sync_pool_header job = ff_vive_vp9_inherit_pool_header
+extern c sync_archive job index = ff_vive_vp9_sync_archived_picture
+extern c sync_decoder_state job = ff_vive_vp9_inherit_codec_state
+
+# A new frame thread observes the previous thread's pending reference set.
+fn vp9_inherit_frames job
+  for i in 0..3
+    sync_working job i?
+  for i in 0..8
+    sync_next job i?
+  sync_pool_header job?
+  for i in 0..8
+    sync_archive job i?
+  sync_decoder_state job?
