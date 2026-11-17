@@ -13,10 +13,10 @@ MODULES = {
     'ogm': {'ogm': ('header', 'audio_tag', 'parser', 'clock', 'format', 'packet', 'dshow')},
     'skeleton': {'skeleton_controller': ('read',)},
     'speex': {'speex_controller': ('read', 'timing')},
-    'theora': {'theora': ('header', 'ident', 'extra_size', 'extra', 'granule', 'packet', 'anchor')},
+    'theora': {'theora_controller': ('read', 'position', 'timing', 'extra')},
     'vorbis': {'vorbis_headers': ('ident', 'header', 'comment_trim'), 'vorbis_modes': ('modes', 'frame'),
                'vorbis_packet': ('anchor', 'final'), 'vorbis_extra': ('extra_size', 'extra')},
-    'vp8': {'vp8': ('header', 'granule', 'packet', 'anchor')},
+    'vp8': {'vp8_controller': ('read', 'position', 'timing')},
 }
 CALLERS = tuple(('libavformat/oggparse' + codec,
                  tuple(f'ogg_{codec}_{name}' for names in modules.values() for name in names))
