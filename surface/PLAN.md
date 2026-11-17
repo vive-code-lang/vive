@@ -115,12 +115,13 @@ now qualifies: corrected tools/focused76, actual cyclic Core and54 Reference/
 108native over nine contexts. [Verified evidence](../docs/research/results/iteration-local-owners-linux-20261117.json)
 keeps interrupted compilation, bounded probes and test correction separate.
 
-Next extend only the enclosing output to existing named all-scalar outcomes:
-exact known sum/every-arm scalar, unchanged body/family/custody rules and existing
-word transport. Freeze explicit Report tags/full payloads and simultaneous
-operation/consuming-close error policy before implementation. Preserve historical
-refusal bytes and add separate positive adoption. Records/host/owning output
-profiles remain separate; do not grant all copyable values by a !linear test.
+S-OWNER-014 [named all-scalar iteration outcomes](design/iteration-local-outcomes.md)
+now qualifies: tools bd085, corrected79, runtime24 Reference/48native and corrected
+full2874 at d127. Exact known sum/every-arm scalar preserves body/family/custody
+rules and existing word transport. [Verified evidence](../docs/research/results/iteration-local-outcomes-linux-20261117.json)
+retains the original malformed negatives and stale R3 refusal failures beside
+test-only corrections/adoptions. Records/host/owning output profiles remain
+separate; general copyability grants no permission.
 Consuming phase-transition loops are the next broader lead: current one-family,
 count-owning-sum and acquisition-only match gates plus the old one-open writer
 observer need deliberate qualification. Nested/imported/public/pending and

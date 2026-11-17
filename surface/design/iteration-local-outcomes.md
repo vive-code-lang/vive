@@ -1,7 +1,7 @@
 # Named scalar outcomes around iteration-local acquisition
 
-Prospective Source composition after #446, not admission/implementation or a new
-rule/edition. Accept a known named sum as enclosing output when every field in
+S-OWNER-014 / paired Draft266-contract278 implements this bounded Source
+composition after #446. Accept a known named sum as enclosing output when every field in
 every arm is scalar. Keep existing scalar and Result[scalar,scalar] outputs. Use
 actual declared alternatives, not !linear/general copyable: records, nested sums,
 Resultrecord, owning/host/loan/view payloads require separate shape/ABI gates.
@@ -37,4 +37,8 @@ The implementation extends only the enclosing output predicate: scalar and
 scalar-Result remain eligible; a named output requires a real canonical sum
 whose every arm field is scalar. It grants no record, nested-outcome, host or
 owning output. Existing body/family/custody rules and lowering are unchanged.
-Fresh build, focused and representative three-word runtime gates remain pending.
+Tools bd085 build0; corrected79 focused0 at d125; representative three-word
+runtime at ee5bd passes148 expected statuses,24 Reference/48native. Corrected
+full2874 passes at d127. [Retained evidence](../../docs/research/results/iteration-local-outcomes-linux-20261117.json)
+preserves first malformed-negative and stale R3-refusal failures with separate
+test-only corrections, exact source adoption and native scope limits.
