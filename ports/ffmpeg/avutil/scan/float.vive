@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2005-2014 Rich Felker, et al.
+import common.vive
+import hex.vive
+import decimal.vive
+places: word
+arithmetic wrapping
+
+private fn prefix text:bytes, stream:word, spelling:bytes, at -> length
+  n = 0
+  while n < spelling.len
+    byte = ff_scan_byte(text, stream, at + n)?
+    next = spelling.u8[n]
+    guard (byte | 32) == next else done
+    n = n + 1
+  done:
+  return n
+
+private fn nan_end text:bytes, stream:word, at -> end value error
+  after = at + 3
+  next = ff_scan_byte(text, stream, after)?
+  if next != 40 return after, 0x7ff8000000000000, 0
+  pos = after + 1
+  while 1
+    c = ff_scan_byte(text, stream, pos)?
+    if c == 41 return pos + 1, 0x7ff8000000000000, 0
+    guard c == 95 || c - 48 < 10 || (c | 32) - 97 < 26 else invalid
+    pos = pos + 1
+  invalid:
+  return 0, 0, 1
+
+fn ff_scan_float text:bytes, stream:word, precision:word, work:mutbytes -> consumed value error
+  if precision > 2 return 0, 0, 0
+  at, negative = ff_scan_sign(text, stream)?
+  matched = prefix(text, stream, "infinity", at)?
+  if matched == 3 || matched == 8
+    return at + matched, 0x7ff0000000000000 | (negative << 63), 0
+  if matched return 0, 0, 1
+  matched = prefix(text, stream, "nan", at)?
+  if matched == 3
+    consumed, value, error = nan_end(text, stream, at)?
+    return
+  if matched return 0, 0, 1
+  bits = if precision then 53 else 24
+  emin = if precision then 0 - 1074 else 0 - 149
+  first = ff_scan_byte(text, stream, at)?
+  if first == 48
+    second = ff_scan_byte(text, stream, at + 1)?
+    if (second | 32) == 120
+      consumed, value, error = ff_scan_hex(text, stream, at + 2, bits, emin, negative)?
+      return
+  consumed, value, error = ff_scan_decimal(text, stream, at, bits, emin, negative, work)?

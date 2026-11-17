@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: MIT
+# Copyright (c) 2005-2014 Rich Felker, et al.
+# Number scanning from FFmpeg's musl-derived avsscanf.c (Rich Felker et al.).
+import ../../../../core/std/ascii.vive
+import ../../../../core/std/ambient_f64.vive
+
+places: word
+arithmetic wrapping
+
+extern c read_tail stream pos -> byte = ff_vive_scan_tail_byte
+extern c power_limit -> raw = ff_vive_scan_pow_limit
+extern c zero_product negative -> raw = ff_vive_scan_zero
+extern c scale_bits raw exponent -> bits = ff_vive_scan_scalbn
+private ambient remainder f64.native_expr fmod(x0, x1)
+
+# Some FFmpeg build profiles ignore signed zeros. The conversion must use
+# the same zero product as the rest of the configured C library.
+fn ff_scan_zero negative -> raw
+  return zero_product(negative)?
+
+# The original expression is pow(2, DBL_MANT_DIG). FFmpeg's configured
+# compiler can fold it; strict builds may instead call the host libm.
+fn ff_scan_pow_limit -> raw
+  return power_limit()?
+
+fn ff_scan_scalbn_bits raw exponent -> bits
+  return scale_bits(raw, exponent)?
+
+fn ff_scan_fmod_bits raw divisor -> bits
+  let input bound result:f64
+  fp.from_bits input raw
+  fp.from_bits bound divisor
+  result = remainder(input, bound)?
+  return result.bits
+
+fn ff_scan_byte text:bytes, stream:word, pos -> byte
+  if pos < text.len return text.u8[pos]
+  if !stream return 256
+  return read_tail(stream, pos)?
+
+fn ff_scan_digit byte -> digit
+  found = 0
+  invoke ascii_radix_digit byte found else absent
+  return found
+  absent:
+  return 255
+
+fn ff_scan_signed_less a b -> yes
+  return (a ^ 0x8000000000000000) < (b ^ 0x8000000000000000)
+
+fn ff_scan_sign text:bytes, stream:word -> pos negative
+  at = 0
+  c = ff_scan_byte(text, stream, at)?
+  while c == 32 || (c - 9) < 5
+    at = at + 1
+    c = ff_scan_byte(text, stream, at)?
+  if c == 43 || c == 45 return at + 1, c == 45
+  return at, 0
+
+# Ignore excess exponent digits after the original accumulator stops growing.
+# The first invalid byte remains available to the next format conversion.
+fn ff_scan_exponent text:bytes, stream:word, start -> end value valid
+  at = start
+  first = ff_scan_byte(text, stream, at)?
+  negative = first == 45
+  if negative || first == 43
+    at = at + 1
+  digits = at
+  result = 0
+  while 1
+    byte = ff_scan_byte(text, stream, at)?
+    d = byte - 48
+    guard d < 10 else done
+    if result < 92233720368547758
+      result = result * 10 + d
+    at = at + 1
+  done:
+  if at == digits return at, 0, 0
+  if negative return at, 0 - result, 1
+  return at, result, 1
+
+# Match the native extreme products, including directed rounding and the
+# exceptions from multiplying the largest or smallest normal double.
+fn ff_scan_effect_extreme negative overflow -> raw
+  let a b result:f64
+  bits = if overflow then 0x7fefffffffffffff else 0x0010000000000000
+  fp.from_bits b bits
+  bits = bits | (negative << 63)
+  fp.from_bits a bits
+  result = ambient_f64_mul(a, b)?
+  return result.bits
