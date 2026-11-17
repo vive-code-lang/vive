@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Tag-tree storage belongs to the caller; parent indexing and traversal are checked here.
+places: word
+arithmetic wrapping
+
+extern c jg_new_tree count -> handle = ff_vive_jg_new_tree
+extern c jg_link tree child parent = ff_vive_jg_link
+extern c jg_clear_tag tree node value = ff_vive_jg_clear_tag
+
+fn j2k_tree_size width height -> total
+  w, h, count = width, height, 1
+  while w > 1 || h > 1
+    count += w*h
+    guard count < 0x7fffffff
+    w, h = (w+1)>>1, (h+1)>>1
+  return count
+
+fn j2k_new_tree width height -> handle
+  count = j2k_tree_size(width,height)?
+  tree = jg_new_tree(count)?
+  if tree == 0 return 0
+  w, h, base = width, height, 0
+  while w > 1 || h > 1
+    parent = base+w*h
+    pw, ph = (w+1)>>1, (h+1)>>1
+    for y in 0..h
+      for x in 0..w
+        jg_link(tree,base+y*w+x,parent+(y>>1)*pw+(x>>1))?
+    base,w,h = parent,pw,ph
+  # av_calloc initializes the root's parent to null.
+  return tree
+
+fn j2k_clear_tree tree width height value
+  count = j2k_tree_size(width,height)?
+  for i in 0..count
+    jg_clear_tag(tree,i,value)?

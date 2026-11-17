@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's JPEG 2000 tile-component decomposition, allocation and partial teardown.
+import grid.vive
+import tags.vive
+import quantization.vive
+places: word
+arithmetic wrapping
+
+extern c jg_wavelet context levels transform -> status = ff_vive_jg_wavelet
+extern c jg_image context width height -> status = ff_vive_jg_image
+extern c jg_diagnostic context code = ff_vive_jg_diagnostic
+extern c jg_bounds context original -> x0 x1 y0 y1 = ff_vive_jg_bounds
+extern c jg_samples context floating count -> allocated = ff_vive_jg_samples
+extern c jg_resolutions context count -> allocated = ff_vive_jg_resolutions
+extern c jg_coding context -> block_x block_y layers qstyle = ff_vive_jg_coding
+extern c jg_precinct_logs context level -> log_x log_y = ff_vive_jg_precinct_logs
+extern c jg_level context level bands log_x log_y nx ny x0 x1 y0 y1 -> handle = ff_vive_jg_level
+extern c jg_quant context global -> exponent mantissa = ff_vive_jg_quant
+extern c jg_band level index block_x block_y steps fixed x0 x1 y0 y1 -> handle = ff_vive_jg_band
+extern c jg_precincts band count -> allocated = ff_vive_jg_precincts
+extern c jg_precinct band index nx ny x0 x1 y0 y1 -> handle = ff_vive_jg_precinct
+extern c jg_tags precinct inclusion tree = ff_vive_jg_tags
+extern c jg_blocks precinct count -> allocated = ff_vive_jg_blocks
+extern c jg_block precinct index x0 x1 y0 y1 -> handle = ff_vive_jg_block
+extern c jg_layers block count -> allocated = ff_vive_jg_layers
+
+private fn precinct band index px py lx ly ppx ppy bx0 bx1 by0 by1 rx0 ry0 bw bh dx dy encoder layers -> ready
+  x0,x1,nx = j2k_precinct_axis(rx0,lx,ppx,px,bx0,bx1,bw)?
+  y0,y1,ny = j2k_precinct_axis(ry0,ly,ppy,py,by0,by1,bh)?
+  p = jg_precinct(band,index,nx,ny,x0,x1,y0,y1)?
+  incl = j2k_new_tree(nx,ny)?
+  jg_tags(p,1,incl)?
+  if !incl return 0
+  zero = j2k_new_tree(nx,ny)?
+  jg_tags(p,0,zero)?
+  if !zero return 0
+  count = nx*ny
+  if count > 0x7fffffff return 0
+  if !jg_blocks(p,count)? return 0
+  for i in 0..count
+    a,b = j2k_block_axis(x0,x1,bw,i%nx,dx)?
+    c,d = j2k_block_axis(y0,y1,bh,i/nx,dy)?
+    block = jg_block(p,i,a,b,c,d)?
+    if encoder && !jg_layers(block,layers)? return 0
+  return 1
+
+fn j2k_component context levels decoded transform depth encoder max_precincts padding invalid unsupported nomem -> status
+  if decoded == 0 || decoded>>63
+    jg_diagnostic(context,0)?
+    return invalid
+  result = jg_wavelet(context,decoded-1,transform)?
+  if result return result
+  x0,x1,y0,y1 = jg_bounds(context,0)?
+  width,height = x1-x0,y1-y0
+  if jg_image(context,width,height)? return invalid
+  if width > 32768 || height > 32768
+    jg_diagnostic(context,1)?
+    return unsupported
+  if !jg_samples(context,transform==0,width*height+padding)? return nomem
+  if !jg_resolutions(context,levels)? return nomem
+  ox0,ox1,oy0,oy1 = jg_bounds(context,1)?
+  code_x,code_y,layers,qstyle = jg_coding(context)?
+  global, previous_x, previous_y = 0,0,0
+  for r in 0..levels
+    decomposition = levels-r-1
+    lx,ly = jg_precinct_logs(context,r)?
+    rx0,rx1,nx = j2k_level_axis(ox0,ox1,decomposition,lx)?
+    ry0,ry1,ny = j2k_level_axis(oy0,oy1,decomposition,ly)?
+    high = r != 0
+    bands = 1+2*high
+    level = jg_level(context,r,bands,lx,ly,nx,ny,rx0,rx1,ry0,ry1)?
+    if !level return nomem
+    count = nx*ny
+    if count*bands > max_precincts return nomem
+    for b in 0..bands
+      orientation = b+high
+      exponent,mantissa = jg_quant(context,global)?
+      bits,fixed,warning = j2k_stepsize(qstyle,depth,exponent,mantissa,transform,orientation,decoded,r)?
+      if warning
+        jg_diagnostic(context,warning+1)?
+      bx0,bx1,ppx,bw = j2k_band_axis(ox0,ox1,decomposition,high,orientation&1,lx,code_x)?
+      by0,by1,ppy,bh = j2k_band_axis(oy0,oy1,decomposition,high,orientation>>1,ly,code_y)?
+      band = jg_band(level,b,bw,bh,bits,fixed,bx0,bx1,by0,by1)?
+      if count > 0x7fffffff return nomem
+      if !jg_precincts(band,count)? return nomem
+      dx,dy = 0,0
+      if orientation&1
+        dx = previous_x
+      if orientation&2
+        dy = previous_y
+      for p in 0..count
+        ready = precinct(band,p,p%nx,p/nx,lx,ly,ppx,ppy,bx0,bx1,by0,by1,rx0,ry0,bw,bh,dx,dy,encoder,layers)?
+        if !ready return nomem
+      global += 1
+    previous_x,previous_y = rx1-rx0,ry1-ry0
+  return 0
+
+extern c jg_existing_level comp index -> level bands count = ff_vive_jg_existing_level
+extern c jg_existing_band level index -> band precincts = ff_vive_jg_existing_band
+extern c jg_existing_precinct precincts index -> precinct width height zero incl blocks = ff_vive_jg_existing_precinct
+extern c jg_reset_block blocks index = ff_vive_jg_reset_block
+extern c jg_free_tags precinct = ff_vive_jg_free_tags
+extern c jg_free_block blocks index = ff_vive_jg_free_block
+extern c jg_free_blocks precinct = ff_vive_jg_free_blocks
+extern c jg_free_precincts band = ff_vive_jg_free_precincts
+extern c jg_free_bands level = ff_vive_jg_free_bands
+extern c jg_free_component comp = ff_vive_jg_free_component
+
+fn j2k_component_finish comp levels freeing
+  for r in 0..levels
+    level,bands,count = jg_existing_level(comp,r)?
+    if !level
+      break
+    for b in 0..bands
+      band,precincts = jg_existing_band(level,b)?
+      if !band
+        break
+      if precincts
+        for p in 0..count
+          prec,w,h,zero,incl,blocks = jg_existing_precinct(precincts,p)?
+          if freeing
+            jg_free_tags(prec)?
+          else
+            j2k_clear_tree(zero,w,h,0)?
+            j2k_clear_tree(incl,w,h,0)?
+          if blocks
+            for i in 0..w*h
+              if freeing
+                jg_free_block(blocks,i)?
+              else
+                jg_reset_block(blocks,i)?
+            if freeing
+              jg_free_blocks(prec)?
+      if freeing
+        jg_free_precincts(band)?
+    if freeing
+      jg_free_bands(level)?
+  if freeing
+    jg_free_component(comp)?

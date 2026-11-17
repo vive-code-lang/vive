@@ -1,0 +1,92 @@
+--- a/configure
++++ b/configure
+@@ -263,4 +263,5 @@
+   --enable-libopenvino     enable OpenVINO as a DNN module backend
+                            for DNN based filters like dnn_processing [no]
++  --enable-libvive-j2k-encoder encode JPEG 2000 frames in Vive [no]
+   --enable-libopus         enable Opus de/encoding via libopus [no]
+   --enable-libplacebo      enable libplacebo library [no]
+@@ -2071,4 +2072,5 @@
+     libopenmpt
+     libopenvino
++    libvive_j2k_encoder
+     libopus
+     libplacebo
+@@ -7348,4 +7350,6 @@
+                                 { check_pkg_config libopenvino openvino c_api/ie_c_api.h ie_c_api_version ||
+                                   require libopenvino c_api/ie_c_api.h ie_c_api_version -linference_engine_c_api; } }
++enabled libvive_j2k_encoder && { require libvive_j2k_encoder j2ke.h vive_j2ke_copy -lvive_j2k_encoder;
++    avcodec_extralibs="$avcodec_extralibs libvive_j2k_encoder_extralibs"; }
+ enabled libopus           && {
+     enabled libopus_decoder && {
+--- a/libavcodec/j2kenc.c
++++ b/libavcodec/j2kenc.c
+@@ -230,4 +230,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_J2K_ENCODER
+ static int put_siz(Jpeg2000EncoderContext *s)
+ {
+@@ -354,4 +355,6 @@
+     return psotptr;
+ }
++
++#endif
+ 
+ static void compute_rates(Jpeg2000EncoderContext* s)
+@@ -437,4 +440,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_J2K_ENCODER
+ #define COPY_FRAME(D, PIXEL)                                                                                                \
+     static void copy_frame_ ##D(Jpeg2000EncoderContext *s)                                                                  \
+@@ -482,4 +486,6 @@
+ COPY_FRAME(16, uint16_t)
+ 
++#endif
++
+ static void init_quantization(Jpeg2000EncoderContext *s)
+ {
+@@ -1115,4 +1121,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_J2K_ENCODER
++#include "j2ke_rates_adapter.h"
++#else
+ static void makelayer(Jpeg2000EncoderContext *s, int layno, double thresh, Jpeg2000Tile* tile, int final)
+ {
+@@ -1333,4 +1342,6 @@
+     }
+ }
++
++#endif
+ 
+ static int encode_tile(Jpeg2000EncoderContext *s, Jpeg2000Tile *tile, int tileno)
+@@ -1414,8 +1425,12 @@
+ 
+     av_log(s->avctx, AV_LOG_DEBUG, "rate control\n");
++#if CONFIG_LIBVIVE_J2K_ENCODER
++    j2ke_rates(s, tile);
++#else
+     if (s->compression_rate_enc)
+         makelayers(s, tile);
+     else
+         truncpasses(s, tile);
++#endif
+ 
+     if ((ret = encode_packets(s, tile, tileno, s->nlayers)) < 0)
+@@ -1455,4 +1470,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_J2K_ENCODER
++#include "j2ke_frame_adapter.h"
++#else
+ static void update_size(uint8_t *size, const uint8_t *end)
+ {
+@@ -1598,4 +1616,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ static int parse_layer_rates(Jpeg2000EncoderContext *s)

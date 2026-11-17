@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# JPEG 2000 file-format boxes from FFmpeg's jpeg2000dec.c.
+places: word
+arithmetic wrapping
+
+extern c box_colour ctx value = ff_vive_j2km_colour
+extern c box_palette ctx = ff_vive_j2km_palette
+extern c box_entry ctx i value = ff_vive_j2km_entry
+extern c box_channel ctx i association = ff_vive_j2km_channel
+extern c box_aspect ctx horizontal vertical hexp vexp = ff_vive_j2km_aspect
+extern c box_note ctx what = ff_vive_j2km_box_note
+
+private fn palette_sample data:bytes pos depth -> sample next
+  if depth > 8
+    value = Word(data.u16be[pos])
+    return value >> (depth-8),pos+2
+  value = Word(data[pos]) << (8-depth)
+  return value | (value >> depth),pos+1
+
+private fn palette ctx:word data:bytes pos length
+  count = Word(data.u16be[pos])
+  channels = Word(data[pos+2])
+  rbits = (Word(data[pos+3]) & 127)+1
+  gbits = (Word(data[pos+4]) & 127)+1
+  bbits = (Word(data[pos+5]) & 127)+1
+  bytes = ((rbits+7)>>3) + ((gbits+7)>>3) + ((bbits+7)>>3)
+  if count > 256 || channels != 3 || max(rbits,max(gbits,bbits)) > 16 || count*bytes > length
+    box_note(ctx,1)?
+    return
+  box_palette(ctx)?
+  at = pos+6
+  for i in 0..count
+    r,at = palette_sample(data,at,rbits)?
+    g,at = palette_sample(data,at,gbits)?
+    b,at = palette_sample(data,at,bbits)?
+    box_entry(ctx,i,0xff000000 | (r<<16) | (g<<8) | b)?
+
+private fn resolution ctx:word data:bytes pos
+  tag = Word(data.u32be[pos+4])
+  if tag != 0x72657363 && tag != 0x72657364 return
+  vn = Word(data.u16be[pos+8])
+  vd = Word(data.u16be[pos+10])
+  hn = Word(data.u16be[pos+12])
+  hd = Word(data.u16be[pos+14])
+  if !vn || !vd || !hn || !hd
+    box_note(ctx,2)?
+    return
+  ve = Word(data[pos+16])
+  he = Word(data[pos+17])
+  shared = min(ve,he)
+  box_aspect(ctx,hn*vd,vn*hd,he-shared,ve-shared)?
+
+# The FFmpeg cdef reader clips a short BE16 to the end and returns zero.
+private fn next16 data:bytes pos limit -> value next
+  if pos+2 > limit return 0,limit
+  return Word(data.u16be[pos]),pos+2
+
+private fn children ctx:word data:bytes pos limit end -> status next
+  at = pos
+  while limit >= at+8
+    size = Word(data.u32be[at])
+    tag = Word(data.u32be[at+4])
+    child_end = (at+size) & 0xffffffff
+    at += 8
+    if size < 8 || child_end > end || child_end < size return 0,at
+    length = size-8
+    if tag == 0x6a703263 return 1,at
+    if tag == 0x636f6c72 && length >= 7
+      method = Word(data[at])
+      if method == 1
+        box_colour(ctx,Word(data.u32be[at+3]))?
+    else if tag == 0x70636c72 && length >= 6
+      palette(ctx,data,at,length)?
+    else if tag == 0x63646566 && length >= 2
+      count = Word(data.u16be[at])
+      at += 2
+      for i in 0..count
+        channel,at = next16(data,at,limit)?
+        _,at = next16(data,at,limit)?
+        association,at = next16(data,at,limit)?
+        if channel < 4 && association < 4
+          box_channel(ctx,channel,association)?
+    else if tag == 0x72657320 && length >= 18
+      resolution(ctx,data,at)?
+    at = min(limit,child_end)
+    if end-child_end < 8 return 0,at
+  return 0,at
+
+fn j2km_jp2 ctx:word data:bytes start limit invalid -> status next
+  pos,remaining = start,10
+  while remaining && limit >= pos+8
+    size = Word(data.u32be[pos])
+    tag = Word(data.u32be[pos+4])
+    begin = pos
+    pos += 8
+    header = 8
+    if size == 1
+      large = Word(data.u32be[pos])
+      pos += 4
+      if large
+        box_note(ctx,0)?
+        return 0,pos
+      size = Word(data.u32be[pos])
+      pos += 4
+      header = 16
+    end = begin+size
+    if size < header || end > 0x7fffffff return invalid,pos
+    if tag == 0x6a703263 return 1,pos
+    if limit < pos+size || end < size return 0,pos
+    if tag == 0x6a703268 && size >= 16
+      found,at = children(ctx,data,pos,limit,end)?
+      if found return 1,at
+    else
+      remaining -= 1
+    pos = min(limit,end)
+  return 0,pos

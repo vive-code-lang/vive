@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Packet reader and tag-tree decoder from FFmpeg's jpeg2000dec.c, copyright
+# (c) 2007 Kamil Nowosad and 2013 Nicolas Bertrand.
+places: word
+arithmetic wrapping
+
+private fn bits src:bytes pos shift n -> after remaining value
+  p, b, v = pos, shift, 0
+  for i in 0..n
+    if b == 0
+      b = 8
+      if p < src.len
+        if src[p] == 255
+          b = 7
+        p += 1
+    b -= 1
+    v = (v << 1) & 0xffffffff
+    if p < src.len
+      v |= (Word(src[p]) >> b) & 1
+  return p, b, v
+
+fn j2kp_bits src:bytes shift count -> consumed remaining value
+  consumed, remaining, value = bits(src, 0, shift, count)?
+
+fn j2kp_passes src:bytes shift -> consumed remaining value
+  p, b, n = bits(src, 0, shift, 1)?
+  if n == 0 return p, b, 1
+  p, b, n = bits(src, p, b, 1)?
+  if n == 0 return p, b, 2
+  p, b, n = bits(src, p, b, 2)?
+  if n < 3 return p, b, 3+n
+  p, b, n = bits(src, p, b, 5)?
+  if n < 31 return p, b, 6+n
+  p, b, n = bits(src, p, b, 7)?
+  return p, b, 37+n
+
+fn j2kp_lblock src:bytes shift -> consumed remaining value
+  p, b, count = 0, shift, 0
+  prefix:
+  p, b, bit = bits(src, p, b, 1)?
+  if bit
+    count += 1
+    goto prefix
+  return p, b, count
+
+fn j2kp_align src:bytes -> consumed
+  if src.len == 0 return 0
+  if src[0] == 255 return min(src.len, 2)
+  return 1
+
+extern c node_get node -> parent nodeval visited = ff_j2kp_node_get
+extern c node_set node nodeval visited = ff_j2kp_node_set
+
+# Each precinct owns the tree's pointer-linked nodes. Follow that ancestry
+# down in reverse order, carrying the minimum value known at each level.
+fn j2kp_tree src:bytes edit path:mutbytes shift leaf threshold big -> consumed remaining value
+  depth, node, current, p, b = 0, leaf, 0, 0, shift
+  while node
+    parent, current, visited = node_get(node)?
+    if visited
+      goto descend
+    path.u64(big)[8*depth] = node
+    depth += 1
+    node = parent
+  descend:
+  while current < threshold && depth
+    depth -= 1
+    node = Word(path.u64(big)[8*depth])
+    parent, nodeval, visited = node_get(node)?
+    current = max(current,nodeval)
+    while current < threshold
+      p, b, bit = bits(src,p,b,1)?
+      if bit
+        visited += 1
+        break
+      current += 1
+    node_set(node,current,visited)?
+  return p, b, current

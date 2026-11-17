@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# JPEG 2000 packet header and data readers from FFmpeg's jpeg2000dec.c,
+# copyright (c) 2007 Kamil Nowosad and 2013 Nicolas Bertrand.
+places: word
+arithmetic wrapping
+
+extern c load_stream job table index -> left indexbits = ff_j2kp_load_stream
+extern c save_stream job table index = ff_j2kp_store_stream
+extern c peek_marker job -> two four = ff_j2kp_peek_marker
+extern c advance_stream job n = ff_j2kp_advance
+extern c report job what arg = ff_j2kp_report
+extern c band job number -> precinct width height blockswide blockshigh exponent = ff_j2kp_band
+extern c block precinct number -> handle inclusion tree zero = ff_j2kp_block
+extern c read_tree job handle threshold -> value = ff_j2kp_read_tree
+extern c single_bit job -> value = ff_j2kp_bit
+extern c flush_bits job = ff_j2kp_flush
+extern c init_block handle modes placeholder = ff_j2kp_init_block
+extern c include_block handle significant planes = ff_j2kp_include_block
+extern c segments job handle -> rc = ff_j2kp_block_segments
+extern c payload job handle -> rc = ff_j2kp_block_payload
+extern c set_layer job layer = ff_j2kp_set_layer
+
+private fn data_stream job index maxpart style -> selected
+  part = index
+  left, indexbits = load_stream(job, 0, part)?
+  while left == 0 && indexbits == 8 && part < maxpart
+    part += 1
+    left, indexbits = load_stream(job, 0, part)?
+  if style & 2
+    two, four = peek_marker(job)?
+    if four == 0xff910004
+      advance_stream(job,6)?
+    else
+      report(job,1,four)?
+  return part
+
+private fn header job roi layer guards cblkstyle bands invalid -> status
+  for number in 0..bands
+    precinct, width, height, across, down, exponent = band(job,number)?
+    if width != 0 && height != 0
+      for i in 0..across * down
+        handle, inclusion, tree, zero = block(precinct,i)?
+        incl = 0
+        if inclusion == 0
+          init_block(handle,cblkstyle,cblkstyle >= 64)?
+          if layer
+            prior = read_tree(job,tree,1)?
+          value = read_tree(job,tree,layer+1)?
+          incl = value == layer
+          if incl
+            zbp = read_tree(job,zero,100)?
+            nonzero = (exponent+guards-1-zbp+roi) & 0xffffffff
+            if nonzero > 30
+              report(job,3,nonzero)?
+              return invalid
+            include_block(handle,nonzero,zbp)?
+        else
+          incl = single_bit(job)?
+        if incl
+          rc = segments(job,handle)?
+          if rc return rc
+  return 0
+
+fn j2kp_packet job index maxpart decoded layer bands style modes guards roi ppm ppt invalid -> status selected
+  if layer < decoded return 0, index
+  set_layer(job,layer+1)?
+  part = index
+  if ppm
+    left, indexbits = load_stream(job,1,part)?
+    if left == 0 && indexbits == 8
+      report(job,0,0)?
+      if part < maxpart
+        part += 1
+        left, indexbits = load_stream(job,0,part)?
+  else if ppt
+    left, indexbits = load_stream(job,2,part)?
+  else
+    part = data_stream(job,part,maxpart,style)?
+  present = single_bit(job)?
+  if present
+    result = header(job,roi,layer,guards,modes,bands,invalid)?
+    if result return result, part
+  flush_bits(job)?
+  if style & 4
+    two, four = peek_marker(job)?
+    if two == 0xff92
+      advance_stream(job,2)?
+    else
+      report(job,2,four)?
+  if ppm || ppt
+    selected_table = 2
+    if ppm
+      selected_table = 1
+    save_stream(job,selected_table,part)?
+    part = data_stream(job,part,maxpart,style)?
+  if present
+    for number in 0..bands
+      precinct, width, height, across, down, exponent = band(job,number)?
+      for i in 0..across * down
+        handle, inclusion, tree, zero = block(precinct,i)?
+        rc = payload(job,handle)?
+        if rc return rc, part
+  save_stream(job,0,part)?
+  return 0, part

@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# JPEG 2000 Tier-1 contexts, after FFmpeg's jpeg2000.c and jpeg2000.h.
+places: word
+arithmetic wrapping
+
+fn j2k_significance_context flag band -> context
+  h = ((flag >> 1) & 1) + ((flag >> 2) & 1)
+  v = (flag & 1) + ((flag >> 3) & 1)
+  d = ((flag >> 4) & 1) + ((flag >> 5) & 1) + ((flag >> 6) & 1) + ((flag >> 7) & 1)
+  if band == 3
+    if d >= 3 return 8
+    if d == 2 return 6 + (h+v >= 1)
+    if d == 1 return 3 + min(h+v, 2)
+    return min(h+v, 2)
+  if band == 1
+    h, v = v, h
+  if h == 2 return 8
+  if h == 1
+    if v return 7
+    return 5 + (d != 0)
+  if v return v+2
+  return min(d, 2)
+
+# Opposite-sign neighbors cancel. Each axis contributes -1, 0 or 1,
+# encoded here as 0, 1, 2 for the context and bit-prediction tables.
+private fn contribution neighbors negative bit -> value
+  if (neighbors & bit) == 0 return 1
+  if negative & bit return 0
+  return 2
+
+private fn axis neighbors negative a b -> value
+  v = contribution(neighbors, negative, a)? + contribution(neighbors, negative, b)?
+  return min(3, max(1, v))-1
+
+fn j2k_sign_context neighbors negative -> context invert
+  # SWEN significance and EWSN sign bits use different orders.
+  signs = (negative & 5) | ((negative & 8) >> 2) | ((negative & 2) << 2)
+  h = axis(neighbors, signs, 2, 4)?
+  v = axis(neighbors, signs, 8, 1)?
+  if h == 1
+    if v == 1 return 9,0
+    return 10, v==0
+  if v == 1 return 12,h==0
+  if v == h return 13,h==0
+  return 11,h==0
+
+fn j2k_context_tables edit sig sign invert:mutbytes
+  for f in 0..256
+    for band in 0..4
+      sig[4*f+band] = j2k_significance_context(f,band)?
+  for f in 0..16
+    for n in 0..16
+      context, predicted = j2k_sign_context(f,n)?
+      sign[16*f+n] = context
+      invert[16*f+n] = predicted
+
+fn j2k_refinement_context flag -> context
+  if flag & 0x4000 return 16
+  return 14 + ((flag & 255) != 0)
+
+fn j2k_termination style pass -> kind
+  if style & 1
+    group = pass/3
+    if group > 2
+      if pass%3 == 0 return 2
+      if pass%3 == 2 return 1
+      if style & 4 return 2
+  return (style & 4) != 0
+
+private fn mark edit flags:mutbytes idx bits big
+  v = Word(flags.u16(big)[idx*2]) | bits
+  flags.u16(big)[idx*2] = v
+
+fn j2k_set_significant edit flags:mutbytes stride x y negative big
+  pos = (y+1)*stride + x+1
+  sign = (negative != 0) << 8
+  mark(edit flags, pos, 0x2000, big)?
+  mark(edit flags, pos+1, 4 | (sign<<2), big)?
+  mark(edit flags, pos-1, 2 | (sign<<3), big)?
+  mark(edit flags, pos+stride, 1 | sign, big)?
+  mark(edit flags, pos-stride, 8 | (sign<<1), big)?
+  mark(edit flags, pos+stride+1, 0x20, big)?
+  mark(edit flags, pos+stride-1, 0x10, big)?
+  mark(edit flags, pos-stride+1, 0x80, big)?
+  mark(edit flags, pos-stride-1, 0x40, big)?
+
+fn j2k_lookup_significance table:bytes flag band -> context
+  return Word(table[(flag&255)*4+band])
+
+fn j2k_lookup_sign sign invert:bytes flag -> context prediction
+  index = (flag&15)*16 + ((flag>>8)&15)
+  return Word(sign[index]),Word(invert[index])
