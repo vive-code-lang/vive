@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 resampling vectors, Michael Niedermayer.
+import ../../../../core/std/ieee_bits.vive
+places: word
+places data:mutbytes
+arithmetic wrapping
+
+private ambient exp64 f64.native_expr exp(x0)
+private ambient sqrt64 f64.native_expr sqrt(x0)
+extern c native_int32 raw -> value = ff_vive_swv_int32
+extern c plot_entry bits columns = ff_vive_swv_plot_entry
+private ambient truncate_i32 f64.trunc_i32
+
+namespace swv
+
+# The public C cast is undefined outside its signed range. Preserve the
+# installed compiler's result there and use checked conversion otherwise.
+fn integer bits -> value
+  let x:f64, n:word
+  fp.from_bits x bits
+  invoke truncate_i32 x n else outside
+  sext value n 32
+  return
+  outside:
+  return native_int32(bits)?
+
+fn allocation length
+  guard length in 1..0x10000000
+
+private fn negative bits -> yes
+  magnitude = bits & 0x7fffffffffffffff
+  if bits < 0x8000000000000000 return 0
+  if magnitude == 0 return 0
+  return magnitude <= 0x7ff0000000000000
+
+# A multiply followed by the half-unit offset is one C expression here.
+fn gaussian_size variance quality fused -> length
+  let v q half x:f64
+  fp.from_bits v variance
+  fp.from_bits q quality
+  fp.from_bits half 0x3fe0000000000000
+  if fused
+    fp.fma x v q half
+  else
+    x = v * q
+    x += half
+  n = integer(x.bits)?
+  if negative(variance)? return 0
+  if negative(quality)? return 0
+  return n | 1
+
+fn fill edit data, bits big
+  for i in 0..(data.len >> 3)
+    data.u64(big)[i * 8] = bits
+
+private fn product(edit sample, factor)
+  let x k:f64
+  fp.from_bits x sample
+  fp.from_bits k factor
+  x = k * x
+  sample = x.bits
+
+private map swv_scale_le inplace u64le swv_product with word
+private map swv_scale_be inplace u64be swv_product with word
+
+fn scale edit data, factor big
+  let count
+  if big
+    invoke swv_scale_be data factor count ?
+    return
+  invoke swv_scale_le data factor count ?
+
+fn normalize edit data, height big
+  let sum x scale:f64
+  fp.from_bits sum 0
+  for i in 0..(data.len >> 3)
+    bits = data.u64(big)[i * 8]
+    fp.from_bits x bits
+    sum += x
+  fp.from_bits scale height
+  scale /= sum
+  factor = scale.bits
+  invoke swv_scale data factor big ?
+
+fn gaussian edit data, variance big
+  let v scale middle dist index x k coeff:f64
+  fp.from_bits v variance
+  fp.from_bits k 0x3fe0000000000000
+  length = data.len >> 3
+  last = length - 1
+  fp.of_word middle last
+  middle *= k
+  x = v + v
+  scale = x * v
+  fp.from_bits k 0x400921fb54442d18
+  x *= k
+  k = sqrt64(x)?
+  for i in 0..length
+    fp.of_word index i
+    dist = index - middle
+    x = -dist
+    x *= dist
+    x /= scale
+    coeff = exp64(x)?
+    coeff /= k
+    data.u64(big)[i * 8] = coeff.bits
+  invoke swv_normalize data 0x3ff0000000000000 big ?
+
+# Center the shorter vector on the longer. A shift extends both ends by its
+# magnitude before assigning the source at its shifted center.
+fn overlay src:bytes edit data, shift add big
+  let a b:f64
+  n = src.len >> 3
+  start = (((data.len >> 3) - 1) >> 1) - ((n - 1) >> 1) - shift
+  for i in 0..n
+    bits = src.u64(big)[i * 8]
+    at = (start + i) * 8
+    if add
+      old = data.u64(big)[at]
+      fp.from_bits a old
+      fp.from_bits b bits
+      a += b
+      bits = a.bits
+    data.u64(big)[at] = bits
+
+fn shift_size length shift -> size
+  sar sign shift 63 64
+  magnitude = (shift ^ sign) - sign
+  return (length + magnitude * 2) & 0xffffffff
+
+fn without_nan src:bytes big
+  for i in 0..(src.len >> 3)
+    value = src.u64(big)[i * 8]
+    guard (value & 0x7fffffffffffffff) <= 0x7ff0000000000000
+
+fn plot src:bytes big
+  let low high span step half value:f64
+  lo = hi = 0
+  for i in 0..(src.len >> 3)
+    bits = src.u64(big)[i * 8]
+    a = f64_bits_ge(bits, hi)?
+    b = f64_bits_ge(lo, bits)?
+    if a
+      hi = bits
+    if b
+      lo = bits
+  fp.from_bits low lo
+  fp.from_bits high hi
+  fp.from_bits step 0x404e000000000000
+  fp.from_bits half 0x3fe0000000000000
+  span = high - low
+  for i in 0..(src.len >> 3)
+    bits = src.u64(big)[i * 8]
+    fp.from_bits value bits
+    value -= low
+    value *= step
+    value /= span
+    value += half
+    n = integer(value.bits)?
+    plot_entry bits n ?

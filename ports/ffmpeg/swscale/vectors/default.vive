@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The four vector handles belong to FFmpeg's public SwsFilter object.
+import math.vive
+places: word
+arithmetic wrapping
+
+extern c fresh length bits -> handle = ff_vive_swv_new
+extern c length_of handle -> length = ff_vive_swv_length
+extern c blur variance -> handle = ff_vive_swv_blur
+extern c install filter index handle = ff_vive_swv_install
+extern c release handle = ff_vive_swv_release
+extern c scale_handle handle factor = ff_vive_swv_scale_handle
+extern c place source target shift add = ff_vive_swv_place
+extern c adopt original replacement = ff_vive_swv_adopt
+extern c poison handle = ff_vive_swv_poison
+extern c normalize_handle handle = ff_vive_swv_normalize_handle
+extern c validate handle = ff_vive_swv_validate
+extern c display handle = ff_vive_swv_display
+
+namespace swv
+
+private fn make filter index variance -> handle
+  if (variance & 0x7fffffffffffffff) == 0
+    h = fresh(1, 0x3ff0000000000000)?
+  else
+    h = blur(variance)?
+  invoke install filter index h ?
+  return h
+
+private fn add handle other
+  a = length_of(handle)?
+  b = length_of(other)?
+  result = fresh(max(a, b), 0)?
+  if result == 0
+    poison handle ?
+    return
+  invoke place handle result 0 1 ?
+  invoke place other result 0 1 ?
+  adopt handle result ?
+
+private fn sharpen horizontal vertical amount
+  if (amount & 0x7fffffffffffffff) == 0 return
+  id = fresh(1, 0x3ff0000000000000)?
+  guard id != 0
+  gain = amount ^ 0x8000000000000000
+  invoke scale_handle horizontal gain ?
+  invoke scale_handle vertical gain ?
+  invoke add horizontal id ?
+  invoke add vertical id ?
+  invoke release id ?
+
+private fn displace handle bits
+  if (bits & 0x7fffffffffffffff) == 0 return
+  let value half:f64
+  fp.from_bits value bits
+  fp.from_bits half 0x3fe0000000000000
+  value += half
+  n = integer(value.bits)?
+  length = length_of(handle)?
+  size = shift_size(length, n)?
+  result = fresh(size, 0)?
+  if result == 0
+    poison handle ?
+    return
+  invoke place handle result n 0 ?
+  adopt handle result ?
+
+# Construct every initial vector before examining allocation results, exactly
+# as the public filter does. Failed sum or shift allocations poison that one
+# vector. The final NaN scan rejects the filter after all four normalizations.
+fn default filter luma chroma lsharp csharp horizontal vertical verbose
+  lh = make(filter, 0, luma)?
+  lv = make(filter, 1, luma)?
+  ch = make(filter, 2, chroma)?
+  cv = make(filter, 3, chroma)?
+  guard lh != 0, lv != 0, ch != 0, cv != 0
+  sharpen ch cv csharp ?
+  sharpen lh lv lsharp ?
+  displace ch horizontal ?
+  displace cv vertical ?
+  static for v in [ch, cv, lh, lv]
+    invoke normalize_handle v ?
+  static for v in [ch, cv, lh, lv]
+    invoke validate v ?
+  if verbose
+    invoke display ch ?
+    invoke display lh ?
