@@ -10,20 +10,20 @@ places dst:mutbytes
 # The three mixdown fields of an AAC program configuration element each
 # start with a presence bit. Their optional values have widths 4, 4 and 3.
 private fn pce_mix packet edit pos, width
-  flag = bits_read(packet, edit pos, 1)?
+  flag = bits_read(packet, .., 1)?
   if flag != 0
     pos +%= width
 
 private fn pce_copy packet edit pos edit dst edit out, width
-  value = bits_read(packet, edit pos, width)?
-  bits_write(edit dst, edit out, width, value)?
+  value = bits_read(packet, ..)?
+  bits_write(edit dst, edit out, ..)?
 
 # Copy the PCE without its 3-bit syntax-element ID. The original and the
 # AudioSpecificConfig align independently before the byte-counted comment.
 private fn adts_pce packet start edit dst -> consumed side
   body = (start <<% 3) +% 3
   pos = body +% 10
-  counts = bits_read(packet, edit pos, 21)?
+  counts = bits_read(packet, .., 21)?
   five = counts >> 17
   static for index in [13, 9]
     k = counts >> index & 15
@@ -33,10 +33,10 @@ private fn adts_pce packet start edit dst -> consumed side
   k = counts >> 4 & 7
   four +%= k
   width = 4
-  pce_mix(packet, edit pos, width)?
-  pce_mix(packet, edit pos, width)?
+  pce_mix(..)?
+  pce_mix(..)?
   width = 3
-  pce_mix(packet, edit pos, width)?
+  pce_mix(..)?
   five *%= 5
   four *%= 4
   endpos = pos +% five +% four
@@ -45,17 +45,17 @@ private fn adts_pce packet start edit dst -> consumed side
   left = endpos -% pos
   if left != 0
     width = min(left, 32)
-    pce_copy(packet, edit pos, edit dst, edit out, width)?
+    pce_copy(..)?
     goto body_bits
   pos = pos +% 7 & 0xfffffffffffffff8
   padding = 0 -% out & 7
   zero = 0
-  bits_write(edit dst, edit out, padding, zero)?
+  bits_write(.., edit out, padding, zero)?
   width = 8
-  comment = bits_read(packet, edit pos, width)?
-  bits_write(edit dst, edit out, width, comment)?
+  comment = bits_read(packet, ..)?
+  bits_write(.., edit out, width, comment)?
   while comment
-    pce_copy(packet, edit pos, edit dst, edit out, width)?
+    pce_copy(..)?
     comment -%= 1
   consumed = pos >> 3
   side = out >> 3
@@ -100,7 +100,7 @@ fn bsf_adts_plan packet has_asc initialized edit dst -> skip side reason
   tag = packet[header]
   tag >>= 5
   if tag == 5
-    consumed, extra = adts_pce(packet, header, edit dst)?
+    consumed, extra = adts_pce(packet, header, ..)?
     used, offered = consumed, extra
     goto done
     short:

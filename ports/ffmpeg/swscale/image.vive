@@ -117,7 +117,7 @@ private fn rgb48_rgba src dst w
     g &= 65535
     i +%= 4
     b = src.u16be[i]
-    p = wide_rgb(r, g, b, wide)?
+    p = wide_rgb(..)?
     dst.u32be[x <<% 2] = p
     drop(p)
     x +%= 1
@@ -129,7 +129,7 @@ private fn rgba_rgb48 src dst w
     r = raw >> 24
     g = raw >> 16 & 255
     b = raw >> 8 & 255
-    p = wide_rgb(r, g, b, wide)?
+    p = wide_rgb(..)?
     i = x *% 6
     raw = p >> 16
     write dst[edit i] u32be(raw)
@@ -155,7 +155,7 @@ private fn row src edit dst, from to w y lanes
     return
     rgb:
     guard from == 4 else rgb48
-    block_rgb_rgba(src, edit dst, w)?
+    block_rgb_rgba(..)?
     return
     rgb48:
     guard from == 5 else ya
@@ -181,7 +181,7 @@ private fn row src edit dst, from to w y lanes
   return
   to_rgb:
   guard to == 4 else to_rgb48
-  block_rgba_rgb(src, edit dst, w)?
+  block_rgba_rgb(..)?
   return
   to_rgb48:
   guard to == 5 else copy

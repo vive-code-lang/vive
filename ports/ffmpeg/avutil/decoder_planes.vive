@@ -23,5 +23,5 @@ fn decoder_writable_plane extent offset pitch width rows base packet readable ->
   return address, stride
 
 fn decoder_planes_disjoint(left lwidth lpitch right rwidth rpitch rows)
-  relation = byte_rows_relation(left, lwidth, rows, lpitch, right, rwidth, rows, rpitch)?
+  relation = byte_rows_relation(left, lwidth, rows, .., rows, rpitch)?
   guard relation < 2

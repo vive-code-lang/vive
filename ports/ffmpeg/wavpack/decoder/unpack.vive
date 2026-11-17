@@ -29,18 +29,18 @@ private fn store_sample edit dst:mutbytes at mode big value
 private fn emit_sample side:bytes edit dst:mutbytes at mode extension big edit cursor, limit cap padding edit sample, extra width mask_and mask_or shift hybrid minimum maximum post flags float_flags scale exponent edit checksum
   let after crc
   if mode == 2
-    value, after, crc = wv_float_sample(side, edit cursor, limit, cap, padding, edit sample, extra, float_flags, scale, exponent, edit checksum)?
+    value, after, crc = wv_float_sample(side, edit cursor, .., float_flags, scale, exponent, edit checksum)?
     goto output
   if extension == 0
     value = sample
-    wv_clip_shift(edit value, hybrid, minimum, maximum, post)?
+    wv_clip_shift(..)?
     goto store
   effective, low, high, aligned = shift, minimum, maximum, post
-  value, after, crc = wv_integer_sample(side, edit cursor, limit, edit sample, extra, width, mask_and, mask_or, edit effective, hybrid, edit low, edit high, edit aligned, flags, edit checksum)?
+  value, after, crc = wv_integer_sample(side, edit cursor, .., edit effective, hybrid, edit low, edit high, edit aligned, flags, edit checksum)?
   output:
   cursor, checksum = after, crc
   store:
-  store_sample(edit dst, at, mode, big, value)?
+  store_sample(..)?
 
 # Metadata supplies two immutable compressed planes, two checked algorithm
 # states and the real output planes. The last incomplete pair is suppressed
@@ -82,16 +82,16 @@ fn wv_pcm_unpack data side:bytes edit entropy prediction left right:mutbytes sam
   guard last == 0 else terminal
   drop(last)
   predict:
-  l, r, next_crc, valid = wv_predict(edit prediction, terms, pos, stereo, narrow, joint, a, b, crc)?
+  l, r, next_crc, valid = wv_predict(edit prediction, .., a, b, crc)?
   drop a, b
   guard valid == 1 else too_large
   crc = next_crc
   drop next_crc, valid
   if reconstruct == 0
-    store_sample(edit left, offset, mode, big, l)?
+    store_sample(edit left, offset, .., l)?
     drop(l)
     guard stereo != 0 else advance
-    store_sample(edit right, offset, mode, big, r)?
+    store_sample(edit right, offset, .., r)?
     goto advance
   emit_sample side left offset mode extension big secondary side_limit side_cap padding l extra extra_width mask_and mask_or shift hybrid lower upper .. crc2 else invalid
   drop(l)

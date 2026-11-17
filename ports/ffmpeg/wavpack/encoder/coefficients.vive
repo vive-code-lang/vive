@@ -26,7 +26,7 @@ private fn read_weight passes:bytes at big -> code
   code = store_weight(value)?
 
 private fn write_weight dst:mutbytes pos edit passes:mutbytes at big
-  packed = read_weight(passes, at, big)?
+  packed = read_weight(..)?
   dst.u8[pos] = packed
   sext value packed 8
   value <<%= 3
@@ -52,11 +52,11 @@ fn wv_term_weights edit dst passes:mutbytes count stride flags big -> used
   guard last != 0 else lengths
   index = last - 1
   addr = index * stride + 8
-  l = read_weight(passes, addr, big)?
+  l = read_weight(.., addr, big)?
   if l == 0
     if channels != 1
       addr += 4
-      r = read_weight(passes, addr, big)?
+      r = read_weight(.., addr, big)?
       guard r == 0 else found_right
       drop(r)
     drop(l)
@@ -90,11 +90,11 @@ fn wv_term_weights edit dst passes:mutbytes count stride flags big -> used
   while index < count
     addr = index * stride + 8
     if index < last
-      write_weight(dst, pos, edit passes, addr, big)?
+      write_weight(.., addr, big)?
       pos += 1
       guard channels != 1 else advance
       addr += 4
-      write_weight(dst, pos, edit passes, addr, big)?
+      write_weight(.., addr, big)?
       pos += 1
       goto advance
     passes.u64le[addr] = 0

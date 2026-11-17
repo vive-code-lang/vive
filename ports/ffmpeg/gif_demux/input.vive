@@ -145,7 +145,7 @@ private fn scan job default_delay gflags -> frames ticks
     comment(job)?
     goto ext_done
   if subtype == 0xf9
-    elapsed = graphic_control(job, default_delay)?
+    elapsed = graphic_control(..)?
     duration +%= elapsed
     drop(elapsed)
     goto ext_done
@@ -176,7 +176,7 @@ fn gif_demux_header(job seekable default_delay)
   if seekable == 0
     duration = frames = 0
     goto describe
-  frames, duration = scan(job, default_delay, flags)?
+  frames, duration = scan(.., flags)?
   describe:
   invoke seek job begin ?
   if aspect != 0

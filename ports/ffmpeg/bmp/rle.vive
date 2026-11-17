@@ -104,15 +104,15 @@ private fn color src edit pos, unit edit color
       return
     pos, color = n, 0
     return
-  byte(src, edit pos, edit color)?
+  byte(.., edit color)?
   return
   triple:
   next = 0
   static for field in [color, next]
-    byte(src, edit pos, edit field)?
+    byte(.., edit field)?
   next <<%= 8
   color |= next
-  byte(src, edit pos, edit next)?
+  byte(.., edit next)?
   next <<%= 16
   color |= next
 

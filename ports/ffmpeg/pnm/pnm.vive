@@ -35,27 +35,27 @@ places dst:mutbytes
 
 private fn number src edit pos value
   next = stop = start = 0
-  token(src, pos, edit start, edit stop, edit next)?
-  uint(src, start, stop, edit value)?
+  token(src, pos, ..)?
+  uint(..)?
   pos = next
 
 fn info src -> kind width height maxval raster pixel_bytes
   next = stop = start = pos = 0
   guard src[pos] == 80
-  token(src, pos, edit start, edit stop, edit next)?
+  token(src, pos, ..)?
   guard stop == 2
   k = src[1]
   guard 49 <= k, k <= 54
   k -%= 48
   pos, w, h = next, 0, 0
   static for field in [w, h]
-    number(src, edit pos, edit field)?
+    number(.., edit field)?
   limit = 1
   guard !(k in [1, 4]) else dimensions
-  number(src, edit pos, edit limit)?
+  number(.., edit limit)?
   dimensions:
   size = 0
-  layout(k, w, h, limit, edit size)?
+  layout(k, w, h, ..)?
   n = src.len
   guard pos < n
   span = n -% pos
@@ -84,7 +84,7 @@ private fn plain_bitmap src pos dst width height
     x, acc, mask = 0, 0, 128
     pixel:
     if start >= stop
-      token(src, following, edit start, edit stop, edit following_next)?
+      token(src, following, .., edit following_next)?
       following = following_next
     digit = src[start]
     digit -%= 48
@@ -118,7 +118,7 @@ fn samples src edit pos, dst kind limit size check_binary
   if out < size
     if kind < 4
       sample = 0
-      number(src, edit pos, edit sample)?
+      number(.., edit sample)?
       guard sample <= limit
       value = sample *% peak +% half
       value = value / limit
@@ -157,10 +157,10 @@ fn decode src edit dst -> written
     goto done
   if kind != 4
     out = 1
-    samples(src, edit raster, dst, kind, limit, size, out)?
+    samples(src, edit raster, .., out)?
     goto done
   out = 0
-  copy(src, edit raster, dst, edit out, size)?
+  copy(src, edit raster, .., size)?
   done:
   written = size
 
@@ -179,7 +179,7 @@ fn encode src edit dst, kind width height bits -> written
   limit = 65535
   extent:
   size = 0
-  layout(kind, width, height, limit, edit size)?
+  layout(..)?
   guard src.len == size
   pos = 0
   dst[pos] = 80

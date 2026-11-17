@@ -28,7 +28,7 @@ private fn sigma(edit value, first second third shift)
   rotate(edit y, second)?
   x ^= y
   if shift == 0
-    rotate(edit value, third)?
+    rotate(.., third)?
     goto combine
   value >>= third
   combine:
@@ -40,16 +40,16 @@ private fn schedule_at ring:bytes round edit value
 
 private fn schedule edit ring:mutbytes round edit value
   part = w = 0
-  schedule_at(ring, round, edit w)?
+  schedule_at(.., edit w)?
   if round >= 16
     # The current slot still contains W[t-16].
     index = round - 15
-    schedule_at(ring, index, edit part)?
+    schedule_at(.., index, edit part)?
     invoke sigma part 7 18 3 1 ?
     static for item in [7, 2]
       w += part
       index = round - item
-      schedule_at(ring, index, edit part)?
+      schedule_at(.., index, edit part)?
     invoke sigma part 17 19 10 1 ?
     w = w + part & 0xffffffff
     offset = (round & 15) << 2

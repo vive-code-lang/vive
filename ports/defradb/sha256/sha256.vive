@@ -37,7 +37,7 @@ fn update(edit context, input:bytes)
   at += 1
   pos += 1
   guard pos >= 104 else next
-  compress(edit context)?
+  compress(..)?
   pos = 40
   goto aligned
   done:
@@ -53,10 +53,10 @@ fn pad(edit context)
   pos = (count & 63) + 40
   write context[edit pos] u8(0x80)
   if pos > 96
-    zero(context, edit pos, 104)?
-    compress(edit context)?
+    zero(.., 104)?
+    compress(..)?
     pos = 40
-  zero(context, edit pos, 96)?
+  zero(.., 96)?
   bits = count << 3
   context.u64be[96] = bits
 
@@ -69,6 +69,6 @@ fn copy_digest context:bytes digest:mutbytes
 
 fn final(edit context digest:mutbytes)
   guard 32 <= digest.len
-  pad(edit context)?
-  compress(edit context)?
+  pad(..)?
+  compress(..)?
   copy_digest context digest?

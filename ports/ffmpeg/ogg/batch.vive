@@ -87,7 +87,7 @@ fn batch_add src:bytes edit state:mutbytes pos end rate span eof -> next done fl
   read state[16] u64le(start, gp)
   if terminal != 0
     gp = end
-  due = page_due(start, gp, rate, span)?
+  due = page_due(start, gp, ..)?
   guard count == 0, pos != 0 else lacing
   state.u64le[32] = 1
   lacing:
@@ -128,7 +128,7 @@ fn batch_seal edit state dst:mutbytes serial seq eos -> next written granule
   guard size <= dst.len
   invoke copy state[40,count] dst[27,count] count ?
   invoke copy state[295,used] dst[head,used] used ?
-  advance = seal_page(edit dst, size, serial, seq, flags, gp, count)?
+  advance = seal_page(edit dst, size, .., gp, count)?
   static for index in [0, 8]
     state.u64le[index] = 0
   write state[16] u64le(gp, 0xffffffffffffffff, 0)

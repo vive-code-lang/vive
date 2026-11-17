@@ -1577,3 +1577,52 @@
 /wire-outcomes/semantic-blocks/declarations.json
 /wire-outcomes/semantic-blocks/roots.txt
 # end
+
+# evidence-2026-11-05/logical-surface-input-forwarding-20261117.tar.gz
+/input-forwarding/caller.txt
+/input-forwarding/conformance.txt
+/input-forwarding/containers/empty-prefix.py
+/input-forwarding/containers/iterator.txt
+/input-forwarding/containers/m5-iterator.json
+/input-forwarding/containers/m5-membership.json
+/input-forwarding/containers/m5-prefix.json
+/input-forwarding/containers/m5.json
+/input-forwarding/containers/map-entries2.txt
+/input-forwarding/containers/measure.py
+/input-forwarding/containers/measure.txt
+/input-forwarding/containers/membership.py
+/input-forwarding/containers/membership.txt
+/input-forwarding/containers/membership_measure.py
+/input-forwarding/containers/ownership.txt
+/input-forwarding/containers/prefix_measure.py
+/input-forwarding/containers/prefix_measure.txt
+/input-forwarding/containers/trial.py
+/input-forwarding/containers/vacancy.py
+/input-forwarding/containers/xeon-iterator.json
+/input-forwarding/containers/xeon-membership.json
+/input-forwarding/containers/xeon-prefix.json
+/input-forwarding/containers/xeon.json
+/input-forwarding/count.txt
+/input-forwarding/declarations.json
+/input-forwarding/package.json
+/input-forwarding/package.py
+/input-forwarding/roots.txt
+/input-forwarding/shipping.json
+/input-forwarding/workers.json
+# end
+
+# evidence-2026-11-05/logical-surface-pam-20261117.tar.gz
+/pam/clock.c
+/pam/core-control/m5.json
+/pam/core-control/prepare.py
+/pam/core-control/xeon.json
+/pam/count.txt
+/pam/m5.json
+/pam/row-candidate/candidate/authored.vive
+/pam/row-candidate/m5.json
+/pam/row-candidate/xeon.json
+/pam/stock.json
+/pam/stock.txt
+/pam/time.py
+/pam/xeon.json
+# end

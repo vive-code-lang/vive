@@ -425,7 +425,7 @@ private fn indices edit keys -> p
   guard n <= 9223372036854775679 else refused
   bins = n + n
   size = bins + 256
-  seed = at(edit keys, 0)?
+  seed = at(.., 0)?
   owner.new p size ?
   variation = i = 0
   on fail goto release
@@ -560,8 +560,8 @@ private fn word_plan edit keys -> plan
   vector_key_run_direction<word,CacheUnit> keys direction?
   if direction == 2
     n = keys.len
-    middle, left_reverse = word_run(edit keys, 0, n)?
-    stop, right_reverse = word_run(edit keys, middle, n)?
+    middle, left_reverse = word_run(.., 0, n)?
+    stop, right_reverse = word_run(.., middle, n)?
     if stop == n
       merge_word_runs .. indices ?
       goto ready

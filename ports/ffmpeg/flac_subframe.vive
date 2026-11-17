@@ -20,7 +20,7 @@ namespace flac
 private fn read_samples src edit pos, length width edit samples
   i = 0
   while i < length
-    value = bits_signed(src, edit pos, width)?
+    value = bits_signed(..)?
     samples[i] = value
     drop(value)
     i +%= 1
@@ -28,8 +28,8 @@ private fn read_samples src edit pos, length width edit samples
 private fn rice_value src edit pos, param -> value
   # Folded residuals are at most 0xfffffffe: -2^31 is forbidden.
   limit = 0xfffffffe >>% param
-  q = bits_unary_bounded(src, edit pos, limit)?
-  r = bits_read(src, edit pos, param)?
+  q = bits_unary_bounded(.., limit)?
+  r = bits_read(.., param)?
   folded = (q <<% param) +% r
   guard folded <= 0xfffffffe
   sign = 0 -% (folded & 1)
@@ -94,7 +94,7 @@ private fn rice_partition src edit pos, param first stop edit samples
     guard i < stop -> load, done
   pos = next <<% 3
   pos -%= held
-  value = rice_value(src, edit pos, param)?
+  value = rice_value(..)?
   samples[i] = value
   drop(value)
   i +%= 1
@@ -103,7 +103,7 @@ private fn rice_partition src edit pos, param first stop edit samples
   pos = next <<% 3
   pos -%= held
   generic:
-  value = rice_value(src, edit pos, param)?
+  value = rice_value(..)?
   samples[i] = value
   drop(value)
   i +%= 1
@@ -118,12 +118,12 @@ arithmetic wrapping
 # The first partition omits warm-up samples. An escaped partition may use a
 # zero-bit literal, in which case it supplies zeros without consuming bits.
 private fn residual src edit pos, count order edit samples
-  method = bits_read(src, edit pos, 2)?
+  method = bits_read(.., 2)?
   guard method <= 1
   param_bits = 4 + method
   escape = 1 << param_bits
   escape -= 1
-  po = bits_read(src, edit pos, 4)?
+  po = bits_read(.., 4)?
   parts = 1 << po
   guard (count & parts - 1) == 0
   part_size = count >> po
@@ -132,12 +132,12 @@ private fn residual src edit pos, count order edit samples
   guard order <= part_size
   i, end_pos = order, part_size
   partition:
-  param = bits_read(src, edit pos, param_bits)?
+  param = bits_read(.., param_bits)?
   if param == escape
-    literal = bits_read(src, edit pos, 5)?
+    literal = bits_read(.., 5)?
     if i != end_pos
       repeat
-        value = bits_signed(src, edit pos, literal)?
+        value = bits_signed(.., literal)?
         samples[i] = value
         drop(value)
         i += 1
@@ -145,7 +145,7 @@ private fn residual src edit pos, count order edit samples
     drop(literal)
     goto next
   guard i != end_pos else next
-  rice_partition(src, edit pos, param, i, end_pos, edit samples)?
+  rice_partition(.., i, end_pos, edit samples)?
   i = end_pos
   next:
   drop(param)
@@ -228,9 +228,9 @@ private fn short: lpc_signature
   let c0 c1 c2 c3 c4 c5 c6 c7
   at = 0
   static for (source, target, offset) in [(c0, w0, 1), (c1, w1, 2), (c2, w2, 3), (c3, w3, 4), (c4, w4, 5), (c5, w5, 6), (c6, w6, 7)]
-    source, target = tap(edit samples, edit coeffs, order, at)?
+    source, target = tap(.., at)?
     at = offset
-  c7, w7 = tap(edit samples, edit coeffs, order, at)?
+  c7, w7 = tap(.., at)?
   i = order
   while i < count
     sum = c0 * w0
@@ -269,10 +269,10 @@ namespace flac
 
 private fn lpc edit src edit pos, count edit order edit samples, bias span_size
   let coeff, coeffs:owner
-  prec = bits_read(src, edit pos, 4)?
+  prec = bits_read(.., 4)?
   guard prec < 15
   prec += 1
-  shift = bits_read(src, edit pos, 5)?
+  shift = bits_read(.., 5)?
   guard shift <= 15
   owner.new coeffs order ?
   i = 0
@@ -321,21 +321,21 @@ fn subframe edit src edit pos, count bps edit samples
     drop(value)
     goto restore
   if kind == 1
-    read_samples(src, edit p, count, bits, edit samples)?
+    read_samples(src, edit p, count, bits, ..)?
     goto restore
   if kind >= 8
     if kind <= 12
       order = kind -% 8
       guard order <= count
-      read_samples(src, edit p, order, bits, edit samples)?
-      residual(src, edit p, count, order, edit samples)?
-      fixed(edit samples, count, order, bias, span_size)?
+      read_samples(src, edit p, order, bits, ..)?
+      residual(src, edit p, ..)?
+      fixed(..)?
       goto restore
     guard 32 <= kind
     order = kind -% 31
     guard order <= count
-    read_samples(src, edit p, order, bits, edit samples)?
-    lpc(edit src, edit p, count, edit order, edit samples, bias, span_size)?
+    read_samples(src, edit p, order, bits, ..)?
+    lpc(edit src, edit p, ..)?
     restore:
     if wasted != 0
       i = 0

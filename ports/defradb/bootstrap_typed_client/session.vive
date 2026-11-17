@@ -36,7 +36,7 @@ private fn dispatch mode edit registry:TypedRegistry edit receipts:slots<PackedB
   bytes.load op body 1 else other
   guard 17 <= op else other
   if op <= 26
-    size = apply_natural(mode, edit natural, op, edit body, edit scratch, edit out)?
+    size = apply_natural(mode, edit natural, ..)?
     effective = op
     return
   guard 3 <= mode else ordinary
@@ -47,7 +47,7 @@ private fn dispatch mode edit registry:TypedRegistry edit receipts:slots<PackedB
       goto store_reply
     guard op <= 34 else unavailable
     if op == 32
-      reply = apply_natural(mode, edit natural, op, edit body, edit scratch, edit out)?
+      reply = apply_natural(mode, edit natural, ..)?
       guard out.u16be[0] != 0 else group_done
       store_group_control 35 0 ignored?
       goto group_done

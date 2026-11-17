@@ -147,7 +147,7 @@ fn equalizer_zdf edit a m:mutbytes tangent quality gain_bits big
   fp.from_bits gain gain_bits
   k = q * gain
   k = one / k
-  zdf_taps(edit a, big, edit g, edit k)?
+  zdf_taps(..)?
   mid = gain * gain
   mid -= one
   mid = k * mid
@@ -164,7 +164,7 @@ fn pass_zdf edit a m:mutbytes shape tangent quality big
   fp.from_bits q quality
   fp.from_bits one 0x3ff0000000000000
   k = one / q
-  zdf_taps(edit a, big, edit g, edit k)?
+  zdf_taps(..)?
   if shape != 0
     guard shape == 1 -> highpass, band
   fp.from_bits m0 0

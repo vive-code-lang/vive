@@ -302,7 +302,7 @@ private fn sof src edit state edit pos, end tag
   repeat
     invoke component i base ?
     id = src[pos]
-    unique_component(edit state, i, id)?
+    unique_component(.., i, id)?
     state[base] = id
     pos +%= 1
     read src[edit pos] u8(spec)
@@ -327,13 +327,13 @@ private fn sof src edit state edit pos, end tag
     i +%= 1
   until i >= n
   guard units <= 10
-  color_names(edit state, n, tag)?
-  geometry(edit state)?
+  color_names(.., n, tag)?
+  geometry(..)?
   if tag != 194
     guard tag == 195 else done
-    lossless_sizes(edit state)?
+    lossless_sizes(..)?
     return
-  progressive_sizes(edit state)?
+  progressive_sizes(..)?
   done:
 
 # A progressive band is introduced once, after its component DC scan. Each
@@ -392,12 +392,12 @@ private fn jpeg_select src edit state, profile index base spec ss ah
   goto ac_table
   dc_table:
   at = dc +% 20
-  jpeg_huffman_offset(edit state, at, edit offset)?
+  jpeg_huffman_offset(.., at, edit offset)?
   state[base +% 4] = offset
   guard !(profile in [195, 194]) else done
   ac_table:
   at = ac +% 24
-  jpeg_huffman_offset(edit state, at, edit offset)?
+  jpeg_huffman_offset(.., at, edit offset)?
   state[base +% 5] = offset
   done:
 
@@ -587,20 +587,20 @@ private fn sos src edit state edit pos, end
   repeat
     id = src[pos]
     index = 0
-    scan_component(edit state, n, id, edit index, edit base)?
+    scan_component(..)?
     bit = 1 <<% index
     guard mask & bit == 0
     if tag != 194
       guard used & bit == 0
       goto select
-    progression(edit state, index, ss, se, ah, al)?
+    progression(..)?
     select:
     mask +%= bit
     state[i +% 356] = index
     state[base +% 6] = 0
     pos +%= 1
     read src[edit pos] u8(spec)
-    jpeg_select(src, edit state, tag, index, base, spec, ss, ah)?
+    jpeg_select(src, edit state, tag, ..)?
     i +%= 1
   until i >= ns
   state[67] = ns
@@ -615,9 +615,9 @@ private fn sos src edit state edit pos, end
     lossless_yuv:
     guard byte == 2
     goto done
-  dct_color_layout(edit state, n)?
+  dct_color_layout(..)?
   done:
-  range_layout(edit state)?
+  range_layout(..)?
 
 arithmetic wrapping
 
@@ -659,7 +659,7 @@ private fn comment src edit state, pos end
 fn headers src edit state edit pos tag
   n = src.len
   marker:
-  marker(src, edit pos, edit tag)?
+  marker(..)?
   if tag != 217
     length = src.u16be[pos]
     guard 2 <= length
@@ -667,15 +667,15 @@ fn headers src edit state edit pos tag
     end = pos + length
     data = pos + 2
     if tag == 219
-      dqt(src, edit state, edit data, end)?
+      dqt(.., edit data, end)?
       goto next
     if tag == 196
-      dht(src, edit state, edit data, end)?
+      dht(.., edit data, end)?
       goto next
     guard !(tag in [192, 193, 194]) else sof
     guard tag == 195 else check_dri
     sof:
-    sof(src, edit state, edit data, end, tag)?
+    sof(.., edit data, end, tag)?
     goto next
     check_dri:
     if tag == 221
@@ -684,14 +684,14 @@ fn headers src edit state edit pos tag
       state[7] = value
       goto next
     if tag == 218
-      sos(src, edit state, edit data, end)?
+      sos(.., edit data, end)?
       pos = end
       return
     if tag == 238
-      adobe(src, edit state, data, end)?
+      adobe(.., data, end)?
       goto next
     if tag == 254
-      comment(src, edit state, data, end)?
+      comment(.., data, end)?
       goto next
     guard 224 <= tag, tag <= 239
     next:

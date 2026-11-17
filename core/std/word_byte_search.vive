@@ -31,7 +31,7 @@ private fn scan_edge edit words edit view val first count wanted reverse -> at
   index = count - 1 - i
   select.eq index reverse 0 i index
   index = first + index
-  value = word_byte_window_get(edit words, edit view, index)?
+  value = word_byte_window_get(..)?
   if value != wanted
     drop(value)
     i += 1
@@ -45,7 +45,7 @@ private fn group_has_byte edit group:slice<word> val count repeated -> any
     slice.get cell group i ?
     ref.word value cell
     drop(cell)
-    mask = word_byte_equal_lanes(value, repeated)?
+    mask = word_byte_equal_lanes(..)?
     bits |= mask
     drop mask, value
     i += 1
@@ -62,13 +62,13 @@ private fn group_find_byte edit group:slice<word> val repeated reverse -> at
   slice.get cell group slot ?
   ref.word value cell
   drop(cell)
-  mask = word_byte_equal_lanes(value, repeated)?
+  mask = word_byte_equal_lanes(..)?
   drop(value)
   if mask == 0
     drop(mask)
     i += 1
     goto next
-  lane = word_byte_matching_lane(mask, reverse)?
+  lane = word_byte_matching_lane(..)?
   at = (slot << 3) + lane
 
 private fn find_words edit words val wanted reverse -> at
@@ -135,33 +135,33 @@ arithmetic checked
 # describe the same candidate starts. The final mask discards padded lanes.
 fn window_find_pair edit words edit view val first second reverse -> at
   guard first < 256, second < 256
-  size = window_len(words, edit view)?
+  size = window_len(..)?
   guard 2 <= size
   positions = size -% 1
   start = size -% 2
   select.eq start reverse 0 0 start
-  value = window_prefix(edit words, edit view, start, 2)?
+  value = window_prefix(.., start, 2)?
   value >>= 48
   a = first <<% 8 | second
   if value == a return start
   drop a, value
   select.eq lead reverse 0 first second
   select.eq other reverse 0 second first
-  found = window_find(edit words, edit view, lead, reverse)?
+  found = window_find(.., lead, reverse)?
   rank = positions -% found
   select.eq rank reverse 0 found rank
   guard rank < positions
   after = found +% 1
   before = found -% 1
   select.eq next reverse 0 after before
-  value = window_get(edit words, edit view, next)?
+  value = window_get(.., next)?
   if value == other
     select.eq at reverse 0 found before
     return
   used = rank +% 1
   guard lead != other else masks
   drop(found)
-  found = window_find(edit words, edit view, other, reverse)?
+  found = window_find(.., other, reverse)?
   rank = positions -% found
   select.eq rank reverse 0 found rank
   guard rank > used else masks
@@ -177,8 +177,8 @@ fn window_find_pair edit words edit view val first second reverse -> at
   start = remaining -% width
   select.eq start reverse 0 used start
   next = start +% 1
-  x = window_prefix(edit words, edit view, start, width)?
-  y = window_prefix(edit words, edit view, next, width)?
+  x = window_prefix(.., start, width)?
+  y = window_prefix(.., next, width)?
   a = equal_lanes(x, left)?
   b = equal_lanes(y, right)?
   mask = a & b
@@ -188,7 +188,7 @@ fn window_find_pair edit words edit view val first second reverse -> at
   if mask == 0
     used +%= width
     goto group
-  lane = matching_lane(mask, reverse)?
+  lane = matching_lane(..)?
   return start +% lane
 
 # Unsigned per-octet comparison. Setting each minuend's high bit prevents

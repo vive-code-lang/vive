@@ -47,12 +47,12 @@ private fn g711_compand(edit sample, alaw)
 static for (law, flag) in [(mulaw,0),(alaw,1)]
   private fn expand_{law}(edit sample)
     tabulate u16 256
-    g711_expand(edit sample, flag)?
+    g711_expand(.., flag)?
 
   private fn compand_{law}(edit sample)
     tabulate u8 16384
     sample <<= 2
-    g711_compand(edit sample, flag)?
+    g711_compand(.., flag)?
 
   # G.711 quantizes the high fourteen bits of each S16LE sample.
   private fn encode_{law}_sample(edit sample)

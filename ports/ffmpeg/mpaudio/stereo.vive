@@ -92,7 +92,7 @@ private fn band edit left right, sf lsf compress mode big bit edit stops intensi
   x = at
   get(left, edit x, big)?
   y = x
-  q23(edit x, leftGain)?
+  q23(.., leftGain)?
   q23(edit y, rightGain)?
   put left at big x?
   put right at big y?
@@ -101,7 +101,7 @@ private fn band edit left right, sf lsf compress mode big bit edit stops intensi
   fallback:
   guard mode & 2 != 0 else done
   normalized = 1
-  ms(edit left, edit right, normalized, big)?
+  ms(..)?
   done:
 
 arithmetic wrapping

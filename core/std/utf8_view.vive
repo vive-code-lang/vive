@@ -18,7 +18,7 @@ namespace utf8
 
 fn as_str edit text -> view
   first = 0
-  size = string_len(edit text)?
+  size = string_len(..)?
   pack view first size
 
 fn str_len text edit view -> size
@@ -26,7 +26,7 @@ fn str_len text edit view -> size
     size = stop -% first
 
 fn str_is_empty edit text edit view -> empty
-  size = str_len(text, edit view)?
+  size = str_len(..)?
   empty = size == 0
 
 # Both views retain their own source and positions. Suffix matching computes
@@ -45,13 +45,13 @@ private fn literal_edge edit text edit view edit pattern edit needle val suffix 
   if count <= length
     if suffix != 0
       start = limit -% count
-    return utf8_string_equal_bytes(edit text, start, edit pattern, from, count)?
+    return utf8_string_equal_bytes(..)?
   equal = 0
 
 signature str_signature edit text edit view edit pattern edit needle -> equal
 static for (kind, value) in [(starts, 0), (ends, 1)]
   fn utf8_str_{kind}_with: str_signature
-    equal = literal_edge(edit text, edit view, edit pattern, edit needle, value)?
+    equal = literal_edge(.., value)?
 
 arithmetic wrapping
 
@@ -70,13 +70,13 @@ private fn find_octets edit text edit view val wanted second width reverse -> at
   start = first
   count = stop - first
   pack view ..
-  at = utf8_string_find_octets(edit text, start, count, wanted, second, width, reverse)?
+  at = utf8_string_find_octets(edit text, start, ..)?
 
 signature str_find_signature edit text edit view val wanted reverse -> at
 namespace utf8
 
 fn str_find_byte: str_find_signature
-  at = find_octets(edit text, edit view, wanted, 0, 1, reverse)?
+  at = find_octets(.., 0, 1, reverse)?
 
 fn str_find_pair edit text edit view val first second reverse -> at = find_octets(edit text, edit view, first, second, 2, reverse)?
 
@@ -121,13 +121,13 @@ fn str_step_boundary edit text edit view val index reverse -> next
 # A one-byte pattern is often the next byte in a dense traversal. Check
 # that edge once before invoking the word-based search on the whole view.
 fn str_find_edge_byte: str_find_signature
-  size = str_len(text, edit view)?
+  size = str_len(..)?
   if size != 0
     index = size - 1
     select.eq index reverse 0 0 index
-    value = str_byte(edit text, edit view, index)?
+    value = str_byte(..)?
     if value == wanted return index
-    return str_find_byte(edit text, edit view, wanted, reverse)?
+    return str_find_byte(..)?
   fail
 
 # Read one to eight bytes of this view as a big-endian integer. A byte
@@ -146,12 +146,12 @@ fn str_read_short_word edit text edit view val offset count -> value
 # Cache only data derived from the actual borrowed needle. The private
 # split and match cursors keep that value beside their exact pattern view.
 fn str_pattern_key edit text edit view -> width key
-  size = str_len(text, edit view)?
+  size = str_len(..)?
   if size == 1
-    key = str_byte(edit text, edit view, 0)?
+    key = str_byte(.., 0)?
     goto ready
   guard size >= 3, size <= 8 else other
-  key = str_read_short_word(edit text, edit view, 0, size)?
+  key = str_read_short_word(.., 0, size)?
   goto ready
   other:
   key = 0
@@ -186,7 +186,7 @@ namespace
 
 private fn take_ascii edit text edit view val wanted reverse mode -> at, item
   guard wanted < 128
-  pos = utf8_str_find_edge_byte(edit text, edit view, wanted, reverse)?
+  pos = utf8_str_find_edge_byte(..)?
   unpack view ..
   start = first + pos
   end = start + 1
@@ -242,9 +242,9 @@ fn take_range edit text edit view val lo hi reverse -> part
 namespace
 
 private fn strip_literal_edge edit text edit view edit pattern edit needle val suffix -> part
-  equal = literal_edge(edit text, edit view, edit pattern, edit needle, suffix)?
+  equal = literal_edge(..)?
   guard equal == 1
-  n = utf8_str_len(text, edit view)?
+  n = utf8_str_len(..)?
   count = utf8_str_len(pattern, edit needle)?
   if suffix == 0
     first, stop = count, n
@@ -483,7 +483,7 @@ fn replace_range edit text:Utf8String val first stop edit source edit replacemen
     fail
 
 fn insert_str edit text:Utf8String val at edit source edit replacement:Utf8Str@source
-  replace_range(edit text, at, at, edit source, edit replacement)?
+  replace_range(edit text, at, at, ..)?
 
 fn push_str edit text:Utf8String edit source edit view:Utf8Str@source
   with edit view as ..
@@ -564,7 +564,7 @@ private fn ascii_trim_edge: trim_edge_signature
   guard lo < hi else done
   pos = hi -% 1
   select.eq pos reverse 0 lo pos
-  value = utf8_string_byte(edit text, pos)?
+  value = utf8_string_byte(.., pos)?
   space = ascii_space(value)?
   guard space == 1 else done
   empty_ascii_cache(cache)?
@@ -584,10 +584,10 @@ private fn trim_ascii_edges: ascii_edges_signature
   lo, hi = first, stop
   pack view ..
   if left != 0
-    first = ascii_trim_edge(edit text, lo, hi, 0)?
+    first = ascii_trim_edge(.., 0)?
     lo = first
   if right != 0
-    stop = ascii_trim_edge(edit text, lo, hi, 1)?
+    stop = ascii_trim_edge(.., 1)?
     hi = stop
   pack part lo hi
 
@@ -679,7 +679,7 @@ private fn feed edit text val start count reverse -> offset
   rest = count -% width
   base = start +% rest
   select.eq base reverse 0 start base
-  word = utf8_string_prefix_word(edit text, base)?
+  word = utf8_string_prefix_word(.., base)?
   invoke word_byte_equal_lanes word 0x0a0a0a0a0a0a0a0a mask ?
   if !reverse
     clz lane mask
@@ -688,7 +688,7 @@ private fn feed edit text val start count reverse -> offset
     guard rest != 0
     drop(lane)
     base = start +% width
-    lane = utf8_string_find_byte(edit text, base, rest, 10, 0)?
+    lane = utf8_string_find_byte(.., base, rest, 10, 0)?
     return width +% lane
   shift = 8 -% width <<% 3
   mask >>%= shift
@@ -698,7 +698,7 @@ private fn feed edit text val start count reverse -> offset
     offset = count -% 1 -% lane
     return
   guard rest != 0
-  return utf8_string_find_byte(edit text, start, rest, 10, 1)?
+  return utf8_string_find_byte(.., start, rest, 10, 1)?
   matched:
   return lane
 
@@ -765,7 +765,7 @@ private fn space_edge edit text val lo hi reverse spaces -> edge
   guard first < stop else done
   pos = stop - 1
   select.eq pos reverse 0 first pos
-  byte = utf8_string_byte(edit text, pos)?
+  byte = utf8_string_byte(.., pos)?
   if byte < 128
     space = (byte - 9) < 5
     select.eq space byte 32 1 space
@@ -809,7 +809,7 @@ private fn trim_edge: trim_edge_signature
   guard stop -% first >= 8 else scalar
   pos = stop -% 1
   select.eq pos reverse 0 first pos
-  byte = utf8_string_byte(edit text, pos)?
+  byte = utf8_string_byte(.., pos)?
   guard byte < 128 else scalar
   if byte -% 9 >= 5
     guard byte == 32 else unchanged
@@ -820,7 +820,7 @@ private fn trim_edge: trim_edge_signature
   drop(byte)
   pos = stop -% 1
   select.eq pos reverse 0 first pos
-  byte = utf8_string_byte(edit text, pos)?
+  byte = utf8_string_byte(.., pos)?
   guard byte < 128 else scalar
   distance = byte -% 9
   guard distance >= 5, byte != 32 else scan
@@ -832,7 +832,7 @@ private fn trim_edge: trim_edge_signature
   block:
   pos = stop -% 8
   select.eq pos reverse 0 first pos
-  block = utf8_string_prefix_word(edit text, pos)?
+  block = utf8_string_prefix_word(.., pos)?
   invoke word_ascii_space_lanes block white ?
   invoke word_byte_equal_lanes block 0x0b0b0b0b0b0b0b0b vertical ?
   drop(block)
@@ -851,7 +851,7 @@ private fn trim_edge: trim_edge_signature
   drop(white)
   guard run != 8 else scan
   scalar:
-  edge = space_edge(edit text, first, stop, reverse, 1)?
+  edge = space_edge(.., first, stop, reverse, 1)?
 
 
 private fn trim: ascii_edges_signature
@@ -859,10 +859,10 @@ private fn trim: ascii_edges_signature
   lo, hi = first, stop
   pack view ..
   if right != 0
-    stop = trim_edge(edit text, lo, hi, 1)?
+    stop = trim_edge(.., 1)?
     hi = stop
   if left != 0
-    first = trim_edge(edit text, lo, hi, 0)?
+    first = trim_edge(.., 0)?
     lo = first
   pack part lo hi
 

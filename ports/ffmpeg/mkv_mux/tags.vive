@@ -29,13 +29,13 @@ fn duration_tag edit dst, ticks -> written
   cursor = 0
   id = 0x67c8 # SimpleTag
   width, mark = 1, 0
-  ebml_begin(edit dst, edit cursor, id, width, edit mark)?
+  ebml_begin(..)?
   id = 0x45a3 # TagName = DURATION
   n, ch, zero, spare = 8, 0x4455524154494f4e, 0, 0
-  ebml_put_text(edit dst, edit cursor, id, n, ch, zero, spare)?
+  ebml_put_text(.., ch, zero, spare)?
   id = 0x4487 # TagString, zero-padded UTF-8
   n = 32
-  ebml_put_header(edit dst, edit cursor, id, n)?
+  ebml_put_header(.., n)?
   divmod seconds millis ticks 1000 ?
   divmod minutes seconds seconds 60 ?
   divmod hours minutes minutes 60 ?
@@ -43,40 +43,40 @@ fn duration_tag edit dst, ticks -> written
   while test >= 100
     test = test / 10
     n += 1
-  digits(dst, edit cursor, hours, n)?
+  digits(.., hours, n)?
   ch = 58
   write dst[edit cursor] u8(ch)
   n = 2
-  digits(dst, edit cursor, minutes, n)?
+  digits(.., minutes, n)?
   write dst[edit cursor] u8(ch)
-  digits(dst, edit cursor, seconds, n)?
+  digits(.., seconds, n)?
   ch = 46
   write dst[edit cursor] u8(ch)
   frac = millis * 1000000
   n = 9
-  digits(dst, edit cursor, frac, n)?
+  digits(.., frac, n)?
   while cursor != 49
     guard cursor < 49
     write dst[edit cursor] u8(zero)
-  ebml_end(edit dst, cursor, width, mark)?
+  ebml_end(..)?
   written = cursor
 
 private fn encoder_tag edit dst edit cursor, text:bytes
   id, width, mark = 0x67c8, 8, 0
-  ebml_begin(edit dst, edit cursor, id, width, edit mark)?
+  ebml_begin(..)?
   id, n = 0x45a3, 7
   value = 0x454e434f444552 # ENCODER
   spare = 0
-  ebml_put_text(edit dst, edit cursor, id, n, value, 0, spare)?
+  ebml_put_text(.., value, 0, spare)?
   id = 0x4487
   if text.len == 0
     n = 4
     value = 0x56697665 # Vive
-    ebml_put_text(edit dst, edit cursor, id, n, value, 0, spare)?
+    ebml_put_text(.., value, 0, spare)?
     goto close
-  ebml_put_blob(edit dst, edit cursor, id, text)?
+  ebml_put_blob(.., text)?
   close:
-  ebml_end(edit dst, cursor, width, mark)?
+  ebml_end(..)?
 
 private fn track_tags edit dst edit cursor, uid, encoder:bytes reserve edit patch
   patch = 0
@@ -86,24 +86,24 @@ private fn track_tags edit dst edit cursor, uid, encoder:bytes reserve edit patc
   tag:
   id = 0x7373 # Tag
   width, mark = 8, 0
-  ebml_begin(edit dst, edit cursor, id, width, edit mark)?
+  ebml_begin(..)?
   id = 0x63c0 # Targets
   width, target = 1, 0
-  ebml_begin(edit dst, edit cursor, id, width, edit target)?
+  ebml_begin(.., edit target)?
   if uid != 0
     id = 0x63c5 # TagTrackUID
-    ebml_put_uint(edit dst, edit cursor, id, uid)?
-  ebml_end(edit dst, cursor, width, target)?
+    ebml_put_uint(.., uid)?
+  ebml_end(.., target)?
   if uid != 0
     guard n != 0 else duration
-  encoder_tag(edit dst, edit cursor, encoder)?
+  encoder_tag(.., encoder)?
   duration:
   if reserve != 0
     patch = cursor
     size = 49 # One complete fixed-size DURATION SimpleTag
-    ebml_put_void(edit dst, edit cursor, size)?
+    ebml_put_void(.., size)?
   width = 8
-  ebml_end(edit dst, cursor, width, mark)?
+  ebml_end(..)?
   done:
 
 fn tags edit dst, global video audio:bytes seek -> written video_pos audio_pos
@@ -111,13 +111,13 @@ fn tags edit dst, global video audio:bytes seek -> written video_pos audio_pos
   cursor = 0
   id = 0x1254c367 # Tags
   width, mark = 8, 0
-  ebml_begin(edit dst, edit cursor, id, width, edit mark)?
+  ebml_begin(..)?
   zero = uid = 0
   static for (source, target, value, offset) in [(skip, global, zero, 1), (vpos, video, seek, 2)]
     source = 0
-    track_tags(edit dst, edit cursor, uid, target, value, edit source)?
+    track_tags(.., target, value, edit source)?
     uid = offset
   apos = 0
-  track_tags(edit dst, edit cursor, uid, audio, seek, edit apos)?
-  ebml_end(edit dst, cursor, width, mark)?
+  track_tags(.., audio, seek, edit apos)?
+  ebml_end(..)?
   return cursor, vpos, apos

@@ -60,7 +60,7 @@ fn cluster_plan active base cluster_bytes pts key_video seekable -> fresh next_b
   return 0, base
   start:
   candidate = if pts > 0x7fffffffffffffff then 0 else pts
-  first_delta = relative(pts, candidate)?
+  first_delta = relative(.., candidate)?
   return 1, candidate
 
 # End timestamp in the current output time base. Negative starts are valid,

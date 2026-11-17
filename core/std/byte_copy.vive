@@ -19,4 +19,4 @@ fn byte_copy src:bytes edit dst:mutbytes -> count:word
 
 # Copy the same prefix when the caller only needs success or refusal.
 fn byte_copy_into src:bytes edit dst:mutbytes
-  copied = byte_copy(src, edit dst)?
+  copied = byte_copy(..)?

@@ -23,7 +23,7 @@ fn chunk_row_count edit shape -> n
   n = shape.count
 
 private fn row_offset edit shape val index -> start width
-  count = chunk_row_count(edit shape)?
+  count = chunk_row_count(..)?
   guard index < count
   width = shape.width
   start = index *% width
@@ -93,5 +93,5 @@ fn as_rchunks_mut<P,T> edit child:mutslice<T> val width edit state
 
 fn mut_chunk_row<P,T> edit rows:mutslice<T> edit shape val index edit state
   let start width
-  start, width = row_offset(edit shape, index)?
+  start, width = row_offset(..)?
   invoke visit_mut_child_range rows start width state ?

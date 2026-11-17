@@ -16,7 +16,7 @@ places work:mutbytes
 
 private fn match_body row slot, expected:bytes
   let cid start size
-  cid, start, size = block_slot(row, slot)?
+  cid, start, size = block_slot(..)?
   invoke same_bytes row[start,size] expected ?
 
 arithmetic wrapping
@@ -25,7 +25,7 @@ arithmetic wrapping
 # decoder rejects malformed or trailing CBOR, including malformed later links.
 private fn check_block row slot edit work
   let cid start n
-  cid, start, n = block_slot(row, slot)?
+  cid, start, n = block_slot(..)?
   select.eq cap slot 2 384 320
   pad = start + n
   rest = cap - n
@@ -43,7 +43,7 @@ private fn prior_generation past count, doc:bytes edit old:mutbytes
   let base start width height copied
   slot, pos = 0, 30
   repeat
-    base, start, width, height = store_latest(past, count, doc, slot)?
+    base, start, width, height = store_latest(..)?
     old.u64be[slot * 8] = height
     old.u16be[slot * 2 + 24] = width
     invoke byte_copy past[start,width] old[pos,width] copied ?
@@ -121,7 +121,7 @@ private fn matches_delete layout cmd row old:bytes edit work
 # subsequent canonical reconstruction binds every dependency to its own role.
 private fn known_edges past count row slot edit work
   let c start n total pos width same size begin cid
-  c, start, n = block_slot(row, slot)?
+  c, start, n = block_slot(..)?
   guard n != 0 else done
   dependency_offsets row[start,n] work total?
   i = 0

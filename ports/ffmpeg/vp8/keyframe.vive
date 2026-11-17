@@ -15,7 +15,7 @@ fn vp8_key_raster src:bytes edit cfg modes context coeff edge parts:mutbytes sta
   invoke vp8_key_config src[control,len] cfg pos count ?
   vp8_key_modes src[control,len] cfg modes pos .. ?
   start = control +% len
-  n = vp8_partitions(src, parts, start, count)?
+  n = vp8_partitions(src, parts, ..)?
   at = 0
   repeat
     write states[edit at] u64le(0)

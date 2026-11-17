@@ -186,8 +186,8 @@ fn depth_pass src edit dst, width height pitch flipped depth big paint -> out
   out = 0
 
 fn depth src edit dst, width height pitch flipped depth big -> out
-  kind = depth_pass(src, edit dst, width, height, pitch, flipped, depth, big, 0)?
+  kind = depth_pass(.., 0)?
   if kind != 0
     paint = 1
-    return depth_pass(src, edit dst, width, height, pitch, flipped, depth, big, paint)?
+    return depth_pass(..)?
   out = 0

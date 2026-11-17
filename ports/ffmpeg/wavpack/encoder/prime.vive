@@ -61,7 +61,7 @@ fn prime_words src:bytes edit state:mutbytes samples reverse big
     width = width +% 1 & 0xffffffff
     remain = value -% begin & 0xffffffff
     select.lt grow remain width 0 1
-    prime_update(edit state, lane, edit current, grow)?
+    prime_update(.., edit current, grow)?
     guard grow != 0, lane != 2 else advance
     begin = begin +% width & 0xffffffff
     lane +%= 1

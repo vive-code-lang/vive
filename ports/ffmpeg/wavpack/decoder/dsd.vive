@@ -55,7 +55,7 @@ fn wv_dsd_copy src edit left right, samples stereo expected extra extra_crc stri
         crc = crc * 3 + byte
         input += 1
       offsets += 4
-    return dsd_finish(edit left, edit right, samples, stereo, edit crc, expected, extra, extra_crc, strict)?
+    return dsd_finish(..)?
   result = 1
 
 # The range decoder shares its 32-bit interval and physical byte cursor
@@ -172,7 +172,7 @@ private fn fast_code src prob sums lookup offsets:bytes edit interval, row -> sy
     low = low + bound * multiple & 0xffffffff
   high = low + occur * multiple - 1 & 0xffffffff
   pack interval at ..
-  normalize(src, edit interval)?
+  normalize(..)?
   return value
   failed:
   pack interval at ..
@@ -221,7 +221,7 @@ fn wv_dsd_fast src edit left right prob sums lookup offsets:mutbytes samples ste
     output += 4
     goto loop
   invoke dsd_range_done area ?
-  return dsd_finish(edit left, edit right, samples, stereo, edit crc, expected, extra, extra_crc, strict)?
+  return dsd_finish(..)?
   abort:
   invoke dsd_range_done area ?
   bad:
@@ -261,7 +261,7 @@ private fn prob_table table initial rate_shift
   value = 0x808000
   rate = initial <<% 8
   count = rate +% 128 >> 8
-  decay(edit value, edit count)?
+  decay(.., edit count)?
   i = 0
   while i != 128
     table.u32le[i <<% 2] = value
@@ -273,7 +273,7 @@ private fn prob_table table initial rate_shift
       rate +%= n
       count = rate +% 64
       sar count count 7 32
-      decay(edit value, edit count)?
+      decay(.., edit count)?
     i +%= 1
 
 private fn high_bit src edit table edit range:WvDsdRange edit filter
@@ -390,7 +390,7 @@ fn wv_dsd_high src edit left right table, samples stereo expected extra extra_cr
   dsd_filter_done b either
   dsd_filter_done a either
   invoke dsd_range_done range ?
-  return dsd_finish(edit left, edit right, samples, stereo, edit crc, expected, extra, extra_crc, strict)?
+  return dsd_finish(..)?
   abort:
   dsd_filter_done b -> abort_a, abort_a
   abort_a:

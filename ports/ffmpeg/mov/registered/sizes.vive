@@ -9,7 +9,7 @@ places: word
 fn mov_unpack_sizes src:bytes dst:mutbytes count bits big previous -> total
   i, sum = 0, previous
   while i != count
-    value = mov_size_field(src, 0, i, bits)?
+    value = mov_size_field(src, 0, ..)?
     guard sum <= (0x7fffffffffffffff -% value)
     sum +%= value
     at = i <<% 2

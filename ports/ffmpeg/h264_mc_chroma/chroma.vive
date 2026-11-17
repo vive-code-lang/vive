@@ -151,21 +151,21 @@ arithmetic wrapping
 family Chroma(operation, frame, input, output, separate)
   fn operation: frame
     let unit cols rows sx sy a b c d
-    unit, cols, rows, sx, sy = mc_geometry(stride, depth, width, height, x, y, avg)?
+    unit, cols, rows, sx, sy = mc_geometry(..)?
     mc_span input so stride rows cols unit?
     mc_span output doff stride height width unit?
     guard height != 0 else done
     static if separate
       if x + y == 0
-        mc_integer(input, edit output, edit so, edit doff, stride, width, height, unit, avg)?
+        mc_integer(input, edit output, ..)?
         goto done
-    a, b, c, d = mc_weights(x, y)?
+    a, b, c, d = mc_weights(..)?
     sr, dr, i = so, doff, 0
     repeat
       si, di, j = sr, dr, 0
       repeat
-        value = mc_filter(input, si, sx, sy, unit, a, b, c, d)?
-        mc_write(edit output, di, unit, avg, edit value)?
+        value = mc_filter(input, si, ..)?
+        mc_write(edit output, di, ..)?
         drop(value)
         si += unit
         di += unit

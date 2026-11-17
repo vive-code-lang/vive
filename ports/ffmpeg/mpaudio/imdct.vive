@@ -143,7 +143,7 @@ namespace
 private fn imdct36_band edit hybrid buf out, win edit tmp, big
   static for (offset, width) in [(4, 4), (8, 12)]
     distance, stop = offset, width
-    imdct_prefix(edit hybrid, big, distance, stop)?
+    imdct_prefix(edit hybrid, ..)?
   static for index in [0, 4]
     invoke imdct_nine hybrid[index,68] tmp[index,68] big ?
   j, hi, frac, s2, s3 = 0, 32, 23, 0, 0
@@ -168,18 +168,18 @@ private fn imdct36_band edit hybrid buf out, win edit tmp, big
   next = s0 + s1
   current = s0 - s1
   sample = 9 + j
-  imdct_overlap(edit buf, edit out, win, sample, current, next, big)?
+  imdct_overlap(..)?
   sample = 8 - j
-  imdct_overlap(edit buf, edit out, win, sample, current, next, big)?
+  imdct_overlap(..)?
   if j != 4
     coeff = imdct_cos_frac[j]
     imdct_product(edit s3, coeff, frac)?
     next = s2 + s3
     current = s2 - s3
     sample = 17 - j
-    imdct_overlap(edit buf, edit out, win, sample, current, next, big)?
+    imdct_overlap(..)?
     sample = j
-    imdct_overlap(edit buf, edit out, win, sample, current, next, big)?
+    imdct_overlap(..)?
     j += 1
     goto butterfly
 
@@ -190,7 +190,7 @@ fn mp3_imdct36_fixed edit hybrid buf out, win edit tmp, big -> written
   static for (source, offset) in [(hybrid, 72), (buf, 276), (out, 2180), (win, 160), (tmp, 72)]
     n = source.len
     guard offset <= n
-  imdct36_band(edit hybrid, edit buf, edit out, win, edit tmp, big)?
+  imdct36_band(..)?
   written = 18
 
 private fn imdct_pair(edit dst, left right big value)
@@ -220,10 +220,10 @@ private fn imdct12_band src edit dst, big
   imdct_product(edit t2, coeff, hi)?
   value = t1 + t2
   left, right = 28, 40
-  imdct_pair(edit dst, left, right, big, value)?
+  imdct_pair(..)?
   value = t1 - t2
   left, right = 4, 16
-  imdct_pair(edit dst, left, right, big, value)?
+  imdct_pair(..)?
 
   sar value e 1 32
   a += value
@@ -234,10 +234,10 @@ private fn imdct12_band src edit dst, big
   imdct_product(edit b, coeff, hi)?
   value = e + b
   left, right = 32, 36
-  imdct_pair(edit dst, left, right, big, value)?
+  imdct_pair(..)?
   value = e - b
   left, right = 8, 12
-  imdct_pair(edit dst, left, right, big, value)?
+  imdct_pair(..)?
 
   a -= c
   f = f - d << 1
@@ -245,10 +245,10 @@ private fn imdct12_band src edit dst, big
   imdct_product(edit f, coeff, hi)?
   value = a - f
   left, right = 0, 20
-  imdct_pair(edit dst, left, right, big, value)?
+  imdct_pair(..)?
   value = a + f
   left, right = 24, 44
-  imdct_pair(edit dst, left, right, big, value)?
+  imdct_pair(..)?
 
 fn mp3_imdct12_fixed hybrid:bytes edit out, big -> written
   guard big <= 1
@@ -315,12 +315,12 @@ private fn short_hop edit buf out, win tmp:bytes big hop
 
 private fn short_band hybrid:bytes edit buf out, win edit tmp, big
   count, clear = 6, 0
-  drain(edit buf, edit out, big, count, clear)?
+  drain(..)?
   hop = 0
   repeat
     at = hop << 2
     invoke imdct12_band hybrid[at,64] tmp big ?
-    short_hop(edit buf, edit out, win, tmp, big, hop)?
+    short_hop(..)?
     hop += 1
   until hop >= 3
 
@@ -354,7 +354,7 @@ fn mp3_imdct_fixed edit hybrid buf out, wins:bytes edit tmp, block mixed big -> 
     guard 2304 <= n
   guard 1280 <= wins.len
   guard 72 <= tmp.len
-  limit = imdct_limit(hybrid)?
+  limit = imdct_limit(..)?
   longEnd = limit
   if block == 2
     longEnd = mixed <<% 1

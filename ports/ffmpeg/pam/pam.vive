@@ -1,4 +1,5 @@
 import ../pnm/text.vive
+import ../../../core/std/byte_io.vive
 
 places: word
 
@@ -21,55 +22,28 @@ private fn layout w h d m edit pixels payload
 places src:bytes
 places dst:mutbytes
 
-# Up to three little-endian ASCII words describe a standard visual tuple.
-private fn tuple id edit a b c length
-  c = b = 0
-  if id == 1
-    a = 0x4c41435359415247 # GRAYSCALE
-    b, length = 0x45, 9
-    return
-  if id == 2
-    a = 0x4c41435359415247 # GRAYSCALE_ALPHA
-    b, length = 0x4148504c415f45, 15
-    return
-  if id == 3
-    a = 0x424752 # RGB
-    length = 3
-    return
-  if id == 4
-    a = 0x48504c415f424752 # RGB_ALPHA
-    b, length = 0x41, 9
-    return
-  if id == 5
-    a = 0x444e414b43414c42 # BLACKANDWHITE
-    b, length = 0x4554494857, 13
-    return
-  guard id == 6
-  a = 0x444e414b43414c42 # BLACKANDWHITE_ALPHA
-  b, c, length = 0x4c415f4554494857, 0x414850, 19
+# Checking and writing select the same tuple spelling.
+fragment SelectName(visit)
+  static for (number, spelling) in [(1, "GRAYSCALE"), (2, "GRAYSCALE_ALPHA"), (3, "RGB"), (4, "RGB_ALPHA"), (5, "BLACKANDWHITE"), (6, "BLACKANDWHITE_ALPHA")]
+    if id == number
+      expand visit(spelling)
+      return
+  fail
+
+fragment ExpectName(text)
+  bytes.len length text
+  guard length == stop -% start
+  guard bytes_at(src, start, text)? == 1
+
+fragment PutName(text)
+  at = dst.write(at, text)?
 
 private fn check_tuple src start stop depth maxval
   id = depth
   if src[start] == 66
     guard maxval == 1, depth <= 2
     id = depth +% 4
-  length = c = b = a = 0
-  tuple(id, edit a, edit b, edit c, edit length)?
-  size = stop -% start
-  guard size == length
-  i, at = 0, start
-  repeat
-    if i == 8
-      a = b
-      goto read
-    guard i == 16 else read
-    a = c
-    read:
-    guard src[at] == (a & 255)
-    a >>= 8
-    at +%= 1
-    i +%= 1
-  until i >= size
+  expand SelectName(ExpectName)
 
 arithmetic wrapping
 
@@ -92,7 +66,7 @@ private fn line_end src at edit next
 # Separate a field name and value on the same line, then use the shared scanner.
 private fn value src at edit start stop next
   pos, start, stop, after = at, 0, 0, 0
-  pnm_token(src, at, edit start, edit stop, edit after)?
+  pnm_token(.., edit after)?
   guard pos < start
   repeat
     byte = src[pos]
@@ -100,7 +74,7 @@ private fn value src at edit start stop next
       guard 9 <= byte, byte <= 13, byte != 10
     pos += 1
   until pos >= start
-  line_end(src, stop, edit next)?
+  line_end(src, stop, ..)?
 
 private fn key src start stop edit key
   n = stop - start
@@ -136,16 +110,16 @@ fn info src -> width height depth maxval raster_at pixel_bytes consumed
   fields:
   val = after = stop = start = tend = tu = m = d = h = w = 0
   field:
-  pnm_token(src, cursor, edit start, edit stop, edit after)?
-  key(src, start, stop, edit key)?
+  pnm_token(src, cursor, .., edit after)?
+  key(..)?
   if key != 0x454e44484452 # ENDHDR
     nameEnd = stop
-    value(src, nameEnd, edit start, edit stop, edit cursor)?
+    value(src, nameEnd, .., edit cursor)?
     if key == 0x5455504c54595045 # TUPLTYPE
       guard tu == 0
       tu, tend = start, stop
       goto field
-    pnm_uint(src, start, stop, edit val)?
+    pnm_uint(.., edit val)?
     guard 0 < val
     if key == 0x5749445448 # WIDTH
       guard w == 0
@@ -165,7 +139,7 @@ fn info src -> width height depth maxval raster_at pixel_bytes consumed
     goto field
   payload = pixels = 0
   line_end(src, stop, edit cursor)?
-  layout(w, h, d, m, edit pixels, edit payload)?
+  layout(..)?
   guard 0 < tu
   check_tuple src tu tend d m?
   room = src.len - cursor
@@ -223,7 +197,7 @@ private fn samples src edit from edit dst edit n, depth maxval
   half = maxval >> 1
   if maxval != 255
     guard maxval == 65535 else width
-  copy(src, edit from, dst, edit to, edit n)?
+  copy(..)?
   return
   width:
   if 255 >= maxval
@@ -263,64 +237,27 @@ fn decode src edit dst -> written
   goto done
   samples:
   count = pixels
-  samples(src, edit pos, edit dst, edit count, d, m)?
+  samples(src, edit pos, .., edit count, d, m)?
   done:
   written = pixels
 
-private fn put dst edit at text n
-  while n
-    write dst[edit at] u8((text & 255))
-    text >>= 8
-    n -%= 1
-
 arithmetic wrapping
 
-private fn write_tuple edit dst edit at, id
-  length = c = b = a = 0
-  tuple(id, edit a, edit b, edit c, edit length)?
-  if length <= 8
-    put(dst, edit at, edit a, edit length)?
-    return
-  n = 8
-  put(dst, edit at, edit a, edit n)?
-  length -= 8
-  if length <= 8
-    put(dst, edit at, edit b, edit length)?
-    return
-  n = 8
-  put(dst, edit at, edit b, edit n)?
-  length -= 8
-  put(dst, edit at, edit c, edit length)?
+private fn name dst edit at, id
+  expand SelectName(PutName)
 
 private fn write_header edit dst edit at, w h d m id
-  text = 0x0a3750 # P7 LF
-  n = 3
-  put(dst, edit at, edit text, edit n)?
-  text = 0x204854444957 # WIDTH SP
-  n = 6
-  put(dst, edit at, edit text, edit n)?
-  pnm_put_uint(dst, edit at, w)?
-  text = 0x205448474945480a # LF HEIGHT SP
-  n = 8
-  put(dst, edit at, edit text, edit n)?
-  pnm_put_uint(dst, edit at, h)?
-  text = 0x2048545045440a # LF DEPTH SP
-  n = 7
-  put(dst, edit at, edit text, edit n)?
-  pnm_put_uint(dst, edit at, d)?
-  text = 0x204c415658414d0a # LF MAXVAL SP
-  n = 8
-  put(dst, edit at, edit text, edit n)?
-  pnm_put_uint(dst, edit at, m)?
-  write dst[edit at] u8(10)
-  text = 0x455059544c505554 # TUPLTYPE
-  n = 8
-  put(dst, edit at, edit text, edit n)?
-  write dst[edit at] u8(32)
-  write_tuple(edit dst, edit at, id)?
-  text = 0x0a524448444e450a # LF ENDHDR LF
-  n = 8
-  put(dst, edit at, edit text, edit n)?
+  at = dst.write(at, "P7\nWIDTH ")?
+  pnm_put_uint(.., w)?
+  at = dst.write(at, "\nHEIGHT ")?
+  pnm_put_uint(.., h)?
+  at = dst.write(at, "\nDEPTH ")?
+  pnm_put_uint(.., d)?
+  at = dst.write(at, "\nMAXVAL ")?
+  pnm_put_uint(.., m)?
+  at = dst.write(at, "\nTUPLTYPE ")?
+  name(dst, edit at, id)?
+  at = dst.write(at, "\nENDHDR\n")?
 
 private fn unpack_mono src dst edit to, width height
   y = from = 0
@@ -343,7 +280,7 @@ private fn unpack_mono src dst edit to, width height
 
 fn encode src edit dst, width height depth maxval -> written
   payload = pixels = 0
-  layout(width, height, depth, maxval, edit pixels, edit payload)?
+  layout(width, height, depth, maxval, ..)?
   guard pixels <= src.len
   id = depth
   if maxval == 1
@@ -354,13 +291,13 @@ fn encode src edit dst, width height depth maxval -> written
   guard maxval == 65535
   header:
   at = 0
-  write_header(edit dst, edit at, width, height, depth, maxval, id)?
+  write_header(.., width, height, depth, maxval, id)?
   room = dst.len - at
   guard payload <= room
   if id == 5
-    unpack_mono(src, dst, edit at, width, height)?
+    unpack_mono(.., edit at, width, height)?
     goto done
   from = 0
-  copy(src, edit from, dst, edit at, edit payload)?
+  copy(.., edit at, edit payload)?
   done:
   written = at

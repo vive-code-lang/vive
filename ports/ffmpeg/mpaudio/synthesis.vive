@@ -271,29 +271,29 @@ fn synth_fixed band:bytes edit history tmp pcm:mutbytes offset dither stride big
   j = 0
   repeat
     pos = offset + 16 + j
-    a = synth_dot(history, pos, j, big)?
+    a = synth_dot(.., j, big)?
     pos = offset + 48 - j
     w = j + 32
-    b = synth_dot(history, pos, w, big)?
+    b = synth_dot(.., w, big)?
     total = total + a - b
-    back = synth_sample(pcm, j, stride, big, total)?
+    back = synth_sample(pcm, ..)?
     total = back
     drop a, b, back
     if j != 0
       idx = 32 - j
       pos = offset + 16 + j
-      a = synth_dot(history, pos, idx, big)?
+      a = synth_dot(.., idx, big)?
       pos = offset + 48 - j
       w = idx + 32
-      b = synth_dot(history, pos, w, big)?
+      b = synth_dot(.., w, big)?
       total = total - a - b
-      back = synth_sample(pcm, idx, stride, big, total)?
+      back = synth_sample(pcm, idx, ..)?
       total = back
       drop a, b, back
     j += 1
   until j >= 16
   pos = offset + 32
-  a = synth_dot(history, pos, 48, big)?
+  a = synth_dot(.., 48, big)?
   total -= a
-  residual = synth_sample(pcm, j, stride, big, total)?
+  residual = synth_sample(pcm, ..)?
   next = offset - 32 & 511

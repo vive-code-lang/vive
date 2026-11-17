@@ -30,7 +30,7 @@ private fn s16 src edit dst, big encode -> size
   at = 0
   while at != n
     if encode == 1
-      sample = frame_load(src, at, bits, big)?
+      sample = frame_load(..)?
       dst.u16be[at] = sample
       goto advance
     sample = src.u16be[at]
@@ -55,10 +55,10 @@ fn decode: dvd_signature
   let lanes wire native
   if bits == 16
     tail = 0
-    return s16(src, edit dst, big, tail)?
+    return s16(.., tail)?
   if bits != 20
     guard bits == 24
-  lanes, wire, native = group(channels, bits)?
+  lanes, wire, native = group(..)?
   n = src.len
   room = dst.len
   divmod groups tail n wire ?
@@ -102,9 +102,9 @@ fn encode: dvd_signature
   let lanes wire native
   if bits == 16
     tail = 1
-    return s16(src, edit dst, big, tail)?
+    return s16(.., tail)?
   guard bits == 24
-  lanes, wire, native = group(channels, bits)?
+  lanes, wire, native = group(..)?
   n = src.len
   room = dst.len
   divmod groups tail n native ?
@@ -118,7 +118,7 @@ fn encode: dvd_signature
     low +%= pos
     lane = 0
     while lane != lanes
-      sample = frame_load(src, from, bits, big)?
+      sample = frame_load(src, from, ..)?
       x = sample >> 16
       dst.u16be[high] = x
       x = sample >> 8 & 255
@@ -182,11 +182,11 @@ private fn transfer src edit dst, bits channels layout big encode -> written
         guard encode != 0 else next
         sample = 0
         goto put
-      lane = lane(layout, slot)?
+      lane = lane(..)?
       at = lane *% frameWidth +% base
       drop(lane)
       if encode == 1
-        sample = frame_load(src, at, bits, big)?
+        sample = frame_load(..)?
         guard bits != 16 else put
         # FFmpeg 8.1.1 writes the low 24 bits for 7.1 only. Its decoder still
         # presents 24-bit samples in the high three bytes of each frame word.
@@ -222,4 +222,4 @@ signature bluray_signature src edit dst, bits channels layout big -> written
 static for (kind, value) in [(decode, 0), (encode, 1)]
   fn bluray_{kind}: bluray_signature
     encode = value
-    written = bluray_transfer(src, edit dst, bits, channels, layout, big, encode)?
+    written = bluray_transfer(..)?

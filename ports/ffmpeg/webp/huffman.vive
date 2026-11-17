@@ -97,19 +97,19 @@ arithmetic wrapping
 
 private fn read_tree src edit pos edit tree lens code:mutbytes alphabet
   width = 1
-  flag = webp_read(src, edit pos, width)?
+  flag = webp_read(..)?
   if flag == 1
-    second = webp_read(src, edit pos, width)?
+    second = webp_read(..)?
     drop(flag)
-    flag = webp_read(src, edit pos, width)?
+    flag = webp_read(..)?
     select.eq width flag 0 1 8
-    a = webp_read(src, edit pos, width)?
+    a = webp_read(..)?
     guard a < alphabet
     if second == 0
       a += 1
       tree.u16le[0] = a
       return
-    b = webp_read(src, edit pos, 8)?
+    b = webp_read(.., 8)?
     guard b < alphabet
     at = 64
     zero tree at?
@@ -118,28 +118,28 @@ private fn read_tree src edit pos edit tree lens code:mutbytes alphabet
     return
   n = 19
   zero lens n?
-  v = webp_read(src, edit pos, 4)?
+  v = webp_read(.., 4)?
   n = v + 4
   drop(v)
   i, width = 0, 3
   repeat
-    v = webp_read(src, edit pos, width)?
+    v = webp_read(..)?
     at = webp_length_order[i]
     lens[at] = v
     drop(v)
     i += 1
   until i >= n
   n = 19
-  build_tree(lens, edit code, n)?
+  build_tree(.., edit code, n)?
   drop(flag)
-  flag = webp_read(src, edit pos, 1)?
+  flag = webp_read(.., 1)?
   if flag == 0
     tokens = alphabet
     goto decode
-  v = webp_read(src, edit pos, 3)?
+  v = webp_read(.., 3)?
   width = (v << 1) + 2
   drop(v)
-  v = webp_read(src, edit pos, width)?
+  v = webp_read(..)?
   tokens = v + 2
   guard tokens <= alphabet
   decode:
@@ -148,7 +148,7 @@ private fn read_tree src edit pos edit tree lens code:mutbytes alphabet
   next:
   guard i < alphabet, 0 < tokens else finish
   tokens -= 1
-  symbol = symbol(src, edit pos, code)?
+  symbol = symbol(.., code)?
   if symbol < 16
     length = symbol
     select.eq previous length 0 previous length
@@ -162,7 +162,7 @@ private fn read_tree src edit pos edit tree lens code:mutbytes alphabet
   select.eq n symbol 17 3 11
   extra:
   drop(symbol)
-  symbol = webp_read(src, edit pos, width)?
+  symbol = webp_read(..)?
   repeat = symbol + n
   emit:
   end = i + repeat
@@ -173,7 +173,7 @@ private fn read_tree src edit pos edit tree lens code:mutbytes alphabet
   drop(symbol)
   goto next
   finish:
-  build_tree(lens, edit tree, alphabet)?
+  build_tree(.., alphabet)?
 
 # All trees in a group share one byte bank. Layout depends only on the cache
 # alphabet, so a tile's group can be addressed without a native pointer table.

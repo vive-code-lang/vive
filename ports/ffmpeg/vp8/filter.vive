@@ -12,7 +12,7 @@ private fn absdiff a b -> difference
 private fn signed_clip(edit value)
   value +%= 128
   max = 255
-  clip(edit value, max)?
+  clip(.., max)?
   value -%= 128
 
 places img:mutbytes
@@ -110,7 +110,7 @@ arithmetic wrapping
 fn filter_edge edit img edit edge, normal along length threshold interior hev simple outer -> written
   i = 0
   while i != length
-    filter_sample(edit img, edge, normal, threshold, interior, hev, simple, outer)?
+    filter_sample(edit img, edge, normal, ..)?
     edge += along
     i += 1
   written = length
@@ -133,7 +133,7 @@ private fn filter_plane(edit img, stride dim mx my level interior hev simple inn
       apply:
       limit = (level << 1) + interior + (outer << 2)
       edge = offset * normal + base
-      done = filter_edge(edit img, edit edge, normal, along, dim, limit, interior, hev, simple, outer)?
+      done = filter_edge(.., dim, limit, interior, hev, simple, outer)?
       drop(done)
       next:
       offset += 4
@@ -193,11 +193,11 @@ fn filter_mb cfg mb:bytes edit yp up vp:mutbytes mx my cols key -> done
   inner = mb[20]
   stride = cols <<% 4
   dim = 16
-  filter_plane(edit yp, stride, dim, mx, my, level, interior, hev, simple, inner)?
+  filter_plane(edit yp, ..)?
   guard simple != 1 else finish
   stride >>= 1
   dim = 8
   static for field in [up, vp]
-    filter_plane(edit field, stride, dim, mx, my, level, interior, hev, simple, inner)?
+    filter_plane(edit field, ..)?
   finish:
   done = level

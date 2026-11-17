@@ -11,7 +11,7 @@ private fn write_field(format which)
   let value n tag stored
   lookup .. ?
   if value != 0
-    tag, stored = aiff_metadata_fields(which, n)?
+    tag, stored = aiff_metadata_fields(..)?
     write_chunk .. ?
 
 fn aiff_write_metadata(format)

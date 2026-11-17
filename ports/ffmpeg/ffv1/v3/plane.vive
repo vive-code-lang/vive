@@ -43,16 +43,16 @@ private fn range_row src:bytes edit dst rc:mutbytes table q:bytes edit bank, row
     rt = top.u16le[at]
     static for field in [left, lt, t, rt, ll, tt]
       sext field field 16
-    pred, ctx, sign = ffv1_range_predict(q, big, left, lt, t, rt, ll, tt)?
+    pred, ctx, sign = ffv1_range_predict(.., t, rt, ll, tt)?
     base = ctx << 5
     if write == 0
-      diff = get_symbol(src, edit rc, table, edit bank, base, signed)?
+      diff = get_symbol(..)?
       ffv1_range_restore diff .. val ?
       row.u16le[at] = val
       goto advance
     val = row.u16le[at]
     ffv1_range_difference val .. ?
-    put_symbol(edit dst, edit rc, table, edit bank, base, diff, signed)?
+    put_symbol(.., diff, signed)?
     advance:
     drop val, diff, pred, sign, ctx
     x += 1
@@ -105,7 +105,7 @@ fn plane src:bytes edit dst rc:mutbytes table q:bytes edit bank, image:mutbytes 
       x += 1
     entropy:
     if coder != 0
-      range_row(src, edit dst, edit rc, table, q, edit bank, row, top, older, w, bits, write)?
+      range_row(..)?
       goto store
     if write == 0
       invoke ffv1_line_get row top q bank src w cell big bits pos stop run last next syms ?

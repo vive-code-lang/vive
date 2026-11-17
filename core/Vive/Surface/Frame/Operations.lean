@@ -32,10 +32,14 @@ def physicalArguments (callee : Callable) : Compile Bool := do
   i := i+1
   let mut count := if ts[i]?.any (·.text == ")") then 0 else 1
   let mut places := true
+  let mut forwarded := false
+  let mut mode := false
   while i < ts.size do
     let t := ts[i]!.text
     if t == ".." && depth == 1 && ["(",","].contains ts[i-1]!.text &&
-        ts[i+1]?.any (fun n => n.text == ")" || n.text == ",") then return true
+        ts[i+1]?.any (fun n => n.text == ")" || n.text == ",") then forwarded := true
+    if depth == 1 && ["(",","].contains ts[i-1]!.text && ["edit","move","&"].contains t &&
+        !ts[i+1]?.any (fun n => n.text == ")" || n.text == ",") then mode := true
     if t == "," && depth == 1 then count := count+1
     if !([",",".","[","]",")"].contains t || Identifier.valid t ||
         t.front.isDigit || t.startsWith "\"") then places := false
@@ -45,6 +49,7 @@ def physicalArguments (callee : Callable) : Compile Bool := do
       if depth == 0 then
         let suffix := ts[i+1]?.map (·.text)
         if suffix.any (fun n => ["else","->","either"].contains n) then return true
+        if forwarded then return !mode
         if suffix != some "?" || !places || count != callee.frame.entry.length then return false
         return callee.frame.entry.all (fun f => f matches .slot _) &&
           callee.frame.entry.any (fun f => match f with | .slot formal => !formal.live | _ => false)

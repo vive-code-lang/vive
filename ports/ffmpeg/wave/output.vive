@@ -8,4 +8,4 @@ fn wav_cli_header edit dst:mutbytes mode tag channels rate bits mask size:word -
     goto selected
   layout = mask
   selected:
-  written = wav_ffmpeg_tag_header(edit dst, mode, tag, channels, rate, bits, edit layout, size)?
+  written = wav_ffmpeg_tag_header(edit dst, mode, tag, .., edit layout, size)?

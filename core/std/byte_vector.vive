@@ -77,7 +77,7 @@ fn get edit vec:ref<ByteVector> index -> byte
 # padded with zero bits without reading past the end of its borrowed slice.
 fn prefix_word edit vec:ref<ByteVector> index -> window
   let part
-  size = len(edit vec)?
+  size = len(..)?
   guard index < size else refused
   width = size - index
   width = min(width, 8)
@@ -133,7 +133,7 @@ private fn pair_position edit part val first second reverse -> at
   select.eq lead reverse 0 first second
   select.eq other reverse 0 second first
   u8.from_word needle lead ?
-  anchor = position(edit part, edit needle, reverse)?
+  anchor = position(..)?
   drop(needle)
   rank = starts - anchor
   select.eq rank reverse 0 anchor rank
@@ -147,7 +147,7 @@ private fn pair_position edit part val first second reverse -> at
   guard lead != other else masks
   drop(anchor)
   u8.from_word needle other ?
-  anchor = position(edit part, edit needle, reverse)?
+  anchor = position(..)?
   rank = starts - anchor
   select.eq rank reverse 0 anchor rank
   guard rank > used else masks
@@ -161,7 +161,7 @@ private fn pair_position edit part val first second reverse -> at
   if remaining >= 8
     pos = remaining - 8
     select.eq pos reverse 0 used pos
-    mask = pair_mask(edit part, pos, left, right)?
+    mask = pair_mask(..)?
     if mask == 0
       drop(mask)
       used += 8
@@ -261,7 +261,7 @@ arithmetic wrapping
 
 fn vector_ascii_end edit vec:ref<ByteVector> start -> next
   let prefix, part
-  size = vector_len(edit vec)?
+  size = vector_len(..)?
   if start <= size
     count = size - start
     vector_slice vec start .. ?
@@ -273,7 +273,7 @@ fn vector_ascii_end edit vec:ref<ByteVector> start -> next
 
 fn vector_write edit vec:ref<ByteVector> edit out:mutbytes offset
   let byte, part
-  size = vector_len(edit vec)?
+  size = vector_len(..)?
   cap = out.len
   guard offset <= cap, size <= (cap - offset) else refused
   vector_slice vec 0 size part?
@@ -332,10 +332,10 @@ private fn reserve_bytes edit vec val additional exact
 namespace byte_vector
 
 fn reserve edit vec val additional
-  reserve_bytes(edit vec, additional, 0)?
+  reserve_bytes(.., 0)?
 
 fn reserve_exact edit vec val additional
-  reserve_bytes(edit vec, additional, 1)?
+  reserve_bytes(.., 1)?
 
 fn shrink_to edit vec val minimum
   let physical
@@ -354,7 +354,7 @@ fn extend_within: vector_signature
   guard first <= stop, stop <= size else restore
   pack vec data cap
   count = stop - first
-  reserve(edit vec, count)?
+  reserve(.., count)?
   unpack vec data cap
   buffer.extend_within data first stop else restore
   pack vec data cap
@@ -369,7 +369,7 @@ fn append_word edit vec val wire count
   let data:buffer<u8>, cap, byte:u8
   guard count <= 8 else refused
   if count != 0
-    reserve(edit vec, count)?
+    reserve(.., count)?
     unpack vec data cap
     remaining, value = count, wire
     repeat
@@ -393,7 +393,7 @@ fn insert_word edit vec val at wire count
   view = &vec
   len view n else held
   guard at <= n else refused
-  append_word(edit vec, wire, count)?
+  append_word(..)?
   guard at != n, count != 0 else done
   unpack vec data cap
   dest = at +% count
@@ -465,12 +465,12 @@ fn replace_range edit vec val first stop edit source:slice<u8>
   guard first <= stop, stop <= n else refused
   width = source.len
   if width == 0
-    delete_range(edit vec, first, stop)?
+    delete_range(..)?
     return
   removed = stop - first
   if removed < width
     extent = width - removed
-    reserve(edit vec, extent)?
+    reserve(.., extent)?
     unpack vec data cap
     grow_byte_replacement .. extent -> ready, restore
   unpack vec data cap
@@ -493,7 +493,7 @@ fn replace_range edit vec val first stop edit source:slice<u8>
 fn push(edit vec, byte)
   guard byte <= 255
   wire = byte << 56
-  append_word(edit vec, wire, 1)?
+  append_word(.., 1)?
 
 fn extend_range edit vec edit source:ref<ByteVector> val start count
   let part

@@ -58,7 +58,7 @@ namespace graphql
 
 fn selection src at -> key width field field_width next
   let start size
-  start, size = name(src, at)?
+  start, size = name(..)?
   after = start + size
   pos = sdl_skip(src, after)?
   bytes.load ch src pos else simple
@@ -92,7 +92,7 @@ fn operation src selector:bytes -> open
   selector_width = selector.len
   at = sdl_skip(src, 0)?
   if src[at] != 123
-    name, size = name(src, at)?
+    name, size = name(..)?
     graphql_word(src[name,size], keyword)?
     guard keyword == 1
     after = name + size
@@ -188,7 +188,7 @@ private fn envelope json:bytes edit work:mutbytes -> query operation status
 
 fn request_query json:bytes edit work selector:mutbytes -> query_width selector_width status
   let query operation parsed query_end size operation_end
-  query, operation, parsed = envelope(json, edit work)?
+  query, operation, parsed = envelope(..)?
   if parsed != 0 return 0, 0, parsed
   invoke json_string json query work query_end size ?
   if operation == 0

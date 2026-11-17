@@ -51,7 +51,7 @@ fn quant_defaults q:mutbytes depth model
     start:
     i = 0
     while i != 256
-      val = quant_level(depth, shape, i)?
+      val = quant_level(.., i)?
       val = val *% scale & 65535
       q.u16le[at] = val
       drop(val)
@@ -90,7 +90,7 @@ fn quant_io src:bytes edit dst rc:mutbytes table:bytes edit state:mutbytes qs:mu
       found:
       encoded = ix -% pos -% 1
       wire:
-      io(src, edit dst, edit rc, table, edit state, write, 0, bank, edit encoded)?
+      io(.., 0, bank, edit encoded)?
       guard encoded < (128 -% pos)
       last = pos +% (encoded +% 1)
       value = scale *% groups

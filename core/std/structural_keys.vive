@@ -8,7 +8,7 @@ fn fold_word key edit state
 
 fn fold_owner edit key:owner edit state
   view = &key
-  fold_ref_owner(edit view, edit state)?
+  fold_ref_owner(edit view, ..)?
 
 # Borrowed folds emit the same word stream as owning folds. Owner length
 # precedes its elements, including for an empty owner.
@@ -67,13 +67,13 @@ fn compare_word left right edit order
 fn fold_u8 edit key:u8 edit state
   let value
   u8.to_word value key
-  fold_word(value, edit state)?
+  fold_word(value, ..)?
 
 fn fold_ref_u8(edit key:ref<u8>, edit state)
   let byte:u8, value
   dup byte key
   u8.to_word value byte
-  fold_word(value, edit state)?
+  fold_word(value, ..)?
 
 fn equal_u8(edit left right:u8)
   let a b
@@ -85,7 +85,7 @@ fn compare_u8 edit left right:u8 edit order
   let a b
   u8.to_word a left
   u8.to_word b right
-  compare_word(a, b, edit order)?
+  compare_word(a, b, ..)?
 
 fn equal_ref_u8(edit left right:ref<u8>, edit order)
   let x y:u8, a b
@@ -105,7 +105,7 @@ fn compare_ref_u8(edit left right:ref<u8>, edit order)
   dup y right
   u8.to_word a x
   u8.to_word b y
-  compare_word(a, b, edit order)?
+  compare_word(a, b, ..)?
 
 # Equality can reject different lengths before reading either owner.
 fn equal_ref_word(edit left right:ref<word>, edit order)
@@ -160,4 +160,4 @@ fn ref_owner(edit left right:ref<owner>, edit order)
 fn owner edit left right:owner edit order
   a = &left
   b = &right
-  ref_owner(edit a, edit b, edit order)?
+  ref_owner(edit a, edit b, ..)?

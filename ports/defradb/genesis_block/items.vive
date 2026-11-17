@@ -40,8 +40,8 @@ private fn string_at edit output, cursor major, input:bytes -> next
   room -= cursor
   size = input.len
   remaining = item_room(room, size, size)?
-  start = head_at(edit output, cursor, major, size)?
-  next = raw_at(edit output, start, input)?
+  start = head_at(.., size)?
+  next = raw_at(.., start, input)?
 
 fn bytes_at: cbor_signature
   string_at .. 2 input next ?
@@ -83,8 +83,8 @@ private fn entry_key edit output, cursor first count value payload -> next
   static for field in [cursor, count]
     guard field <= room
     room -= field
-  rest = item_room(room, value, payload)?
-  next = key_at(output, cursor, first, count)?
+  rest = item_room(..)?
+  next = key_at(..)?
 
 fn delta_key_at edit output, cursor -> next = key_at(output, cursor, 0, 6)?
 
@@ -97,8 +97,8 @@ fn int_at edit output, cursor value -> next
   head_at .. 1 magnitude next ?
 
 fn nonce_at edit output, cursor nonce -> next
-  at = key_at(output, cursor, 56, 6)?
-  next = int_at(edit output, at, nonce)?
+  at = key_at(.., 56, 6)?
+  next = int_at(.., at, nonce)?
 
 fn priority_at edit output, cursor priority -> next
   entry_key .. 6 9 priority 0 start ?
@@ -107,17 +107,17 @@ fn priority_at edit output, cursor priority -> next
 fn version_at edit output, cursor, version:bytes -> next
   size = version.len
   entry_key .. 15 20 size size start ?
-  next = text_at(edit output, start, version)?
+  next = text_at(.., start, version)?
 
 fn data_at edit output, cursor, data:bytes -> next
   size = data.len
   entry_key .. 35 5 size size start ?
-  next = bytes_at(edit output, start, data)?
+  next = bytes_at(.., start, data)?
 
 fn field_name_at edit output, cursor, field:bytes -> next
   size = field.len
   entry_key .. 40 10 size size start ?
-  next = text_at(edit output, start, field)?
+  next = text_at(.., start, field)?
 
 # DAG-CBOR tag 42 contains a byte string starting with a zero byte and the CID.
 signature cbor_signatures edit output, cursor, frame:bytes -> next
@@ -128,12 +128,12 @@ fn cid_at: cbor_signatures
   head_at output tagged 2 size marker?
   output[marker] = 0
   first = marker + 1
-  next = raw_at(edit output, first, frame)?
+  next = raw_at(.., first, frame)?
 
 fn heads_at edit output, cursor count -> item
-  array = key_at(output, cursor, 50, 6)?
+  array = key_at(.., 50, 6)?
   head_at output array 4 count item?
 
 fn single_head_at: cbor_signatures
   heads_at .. 1 item ?
-  next = cid_at(edit output, item, frame)?
+  next = cid_at(.., item, frame)?

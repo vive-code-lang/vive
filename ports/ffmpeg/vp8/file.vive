@@ -20,7 +20,7 @@ fn webp_packet src:bytes -> offset count alpha alpha_count
   pos = 12
   h = w = vn = vp = an = ap = xmp = exif = profile = flags = ext = 0
   while pos < cap
-    kind, size, data, next = webp_chunk(src, pos)?
+    kind, size, data, next = webp_chunk(..)?
     if kind == 0x56503858
       guard pos == 12, size == 10
       flags = src[data]

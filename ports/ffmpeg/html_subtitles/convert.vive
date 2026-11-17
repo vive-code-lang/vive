@@ -43,7 +43,7 @@ private fn finish(job)
   goto loop
   trim:
   invoke shorten job n ?
-  trim_spaces(job, edit n)?
+  trim_spaces(..)?
 
 # Stack entries hold the active face (128 bytes), size and RGB state. Only
 # a font push copies an entry. Formatting and logging borrow the live AVBPrint.
@@ -283,10 +283,10 @@ fn html_convert job edit tagbuf fonts:mutbytes max
   if c == 32
     guard line == 1 -> step, literal
   if c == 123
-    brace(job, edit pos, edit align, edit missing)?
+    brace(..)?
     goto observed
   guard c == 60 else literal
-  tag(job, edit pos, edit tagbuf, edit fonts, edit depth, max)?
+  tag(.., edit tagbuf, edit fonts, edit depth, max)?
   goto observed
   literal:
   invoke character job c ?

@@ -67,8 +67,8 @@ fn integer_sample src edit position, limit edit sample, extra width mask_and mas
   declared &= 31
   post = align +% declared
   if hybrid != 0
-    shift_bounds(edit minimum, edit maximum, declared)?
-  clip_shift(edit v, hybrid, minimum, maximum, post)?
+    shift_bounds(..)?
+  clip_shift(edit v, ..)?
   value, next = v, position
   crc = checksum & 0xffffffff
 

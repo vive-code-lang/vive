@@ -52,10 +52,10 @@ fn huff src table edit pos byte left symbol
   count = bit = first = code = length = 0
   symbols = 16
   level:
-  bit(src, edit pos, edit byte, edit left, edit bit)?
+  bit(..)?
   code <<= 1
   code += bit
-  table_byte(src, table, length, edit count)?
+  table_byte(.., length, edit count)?
   delta = code - first
   if delta >= count
     symbols += count
@@ -65,7 +65,7 @@ fn huff src table edit pos byte left symbol
     guard length < 16
     goto level
   at = symbols + delta
-  table_byte(src, table, at, edit symbol)?
+  table_byte(.., at, edit symbol)?
 
 arithmetic checked
 
@@ -73,7 +73,7 @@ fn extend src width edit pos byte left value
   value = bit = count = 0
   guard width != 0 else done
   repeat
-    bit(src, edit pos, edit byte, edit left, edit bit)?
+    bit(..)?
     value <<%= 1
     value +%= bit
     count +%= 1
@@ -105,20 +105,20 @@ fn block src precision quant dc ac edit predictor pos byte left edit block:owner
     k +%= 1
   until k >= 64
   value = symbol = 0
-  huff(src, dc, edit pos, edit byte, edit left, edit symbol)?
+  huff(src, dc, ..)?
   limit = precision +% 3
   guard symbol <= limit
-  extend(src, symbol, edit pos, edit byte, edit left, edit value)?
+  extend(src, symbol, ..)?
   predictor +%= value
   magnitude = 1 <<% limit
   bound = predictor +% magnitude
   magnitude <<%= 1
   guard bound < magnitude
   k, value = 0, predictor
-  coefficient(src, quant, k, edit value, edit block)?
+  coefficient(src, quant, ..)?
   nonzero, k = 0, 1
   repeat
-    huff(src, ac, edit pos, edit byte, edit left, edit symbol)?
+    huff(src, ac, ..)?
     guard symbol != 0 else done
     if symbol == 240
       k +%= 16
@@ -130,8 +130,8 @@ fn block src precision quant dc ac edit predictor pos byte left edit block:owner
     guard width <= precision +% 2
     k +%= run
     guard k < 64
-    extend(src, width, edit pos, edit byte, edit left, edit value)?
-    coefficient(src, quant, k, edit value, edit block)?
+    extend(..)?
+    coefficient(src, quant, ..)?
     nonzero = 1
     k +%= 1
     next:

@@ -22,11 +22,11 @@ private fn inverse row:bytes edit buf overlap sb:mutbytes wins:bytes edit tmp:mu
   block = row[8]
   mixed = row[9]
   if concealed == 0
-    n = reorder(edit buf, edit tmp, rate, block, mixed)?
+    n = reorder(edit buf, edit tmp, ..)?
     drop(n)
-    n = antialias_fixed(edit buf, block, mixed, big)?
+    n = antialias_fixed(edit buf, ..)?
     drop(n)
-  n = imdct_fixed(edit buf, edit overlap, edit sb, wins, edit tmp, block, mixed, big)?
+  n = imdct_fixed(edit buf, edit overlap, edit sb, ..)?
 
 # Consume one or two channel rows for each granule. All borrowed tables and
 # workspaces can be allocated once per stream. side and quant come from the
@@ -90,7 +90,7 @@ private fn joint side:bytes at, rightSF:bytes edit left right:mutbytes rate lsf 
   mixed = side[i]
   i = at + 6
   compression = side.u16le[i]
-  count = stereo_fixed(edit left, edit right, rightSF, rate, block, mixed, lsf, compression, ext, big)?
+  count = stereo_fixed(edit left, edit right, rightSF, .., compression, ext, big)?
 
 # Fixed FFmpeg carries one shared dither residual across a complete channel
 # before synthesizing the next channel. Each channel has its own 512-phase
@@ -113,8 +113,8 @@ fn pcm_frame sbL sbR:bytes edit ringL ringR tmp pcm:mutbytes groups channels off
     guard 1 <= field, field <= 2
   slots = groups * 18
   ch, big, left, right, carry = 0, 0, offsetL, offsetR, dither
-  synth_channel(sbL, edit ringL, edit tmp, edit pcm, slots, channels, ch, edit left, edit carry, big)?
+  synth_channel(sbL, edit ringL, .., edit left, edit carry, big)?
   if channels != 1
     ch = 1
-    synth_channel(sbR, edit ringR, edit tmp, edit pcm, slots, channels, ch, edit right, edit carry, big)?
+    synth_channel(sbR, edit ringR, .., edit right, edit carry, big)?
   return left, right, carry

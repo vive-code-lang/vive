@@ -147,7 +147,7 @@ fn encode_rows prefix suffix:bytes edit dst, origin edit pitch, suffix_at row st
   guard height <= rows
   pad = stride - row
   guard pad == 0, big16 == 0 else init
-  count = byte_copy_rows(prefix, suffix, edit dst, first, pitch, row, height, suffix_at)?
+  count = byte_copy_rows(.., row, height, suffix_at)?
   return
   init:
   pos = y = 0

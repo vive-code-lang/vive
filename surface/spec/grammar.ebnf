@@ -92,7 +92,7 @@ expression = prefix, { binary-op, prefix | "in", ( STRING | "[", [ INT, { ",", I
 prefix = { "!" | "-" | "await" | "move" | "edit" | "&" }, postfix ;
 postfix = primary, { "(", [ call-arguments ], ")" | ".", IDENT | "[", expression, "]" | "?" } ;
 call-arguments = call-argument, { ",", call-argument } ;
-call-argument = [ IDENT, ":" ], expression ;
+call-argument = [ IDENT, ":" ], expression | ".." (* logical calls only *) ;
 primary = INT | FLOAT | STRING | "true" | "false" | path | "if", expression, "then", expression, "else", expression
         | "(", [ expression, { ",", expression } ], ")"
         | "[", [ expression, { ",", expression } ], "]"

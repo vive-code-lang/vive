@@ -14,7 +14,7 @@ namespace canonical
 
 private fn block op slot old image edit frame body hash:mutbytes -> size
   let h start width before ignored unused copied
-  h, start, width = generation_at(image, slot)?
+  h, start, width = generation_at(..)?
   guard width != 0 else absent
   guard slot != 2, op != 18 else emit
   before, ignored, unused = generation_at(old, slot)?
@@ -28,7 +28,7 @@ private fn block op slot old image edit frame body hash:mutbytes -> size
 
 private fn decision op a b root -> reason ticket
   let status ordinal
-  status, ordinal = store_commit_blocks(op, a, b, root)?
+  status, ordinal = store_commit_blocks(..)?
   if status <= 1 return 0, ordinal
   if status == 8
     reason = 8
@@ -55,7 +55,7 @@ private fn event op, id old image:bytes edit transfer hash:mutbytes -> reason ti
     invoke document_block_cid old[at,width] hash transfer[40,36] ?
   static for (offset, width, bits, value, source) in [(0, 76, 184, 320, a), (1, 112, 504, 320, b), (2, 148, 824, 384, root)]
     block kind offset .. transfer[width,36] transfer[bits,value] hash source ?
-  reason, ticket = decision(op, a, b, root)?
+  reason, ticket = decision(..)?
 
 # Keep the resident collection until the authoritative record is accepted. The
 # already allocated staged rows and history can then be installed without I/O.
@@ -145,7 +145,7 @@ fn query op request edit transfer out -> size
   offset = 0
   invoke byte_copy request[2,40] transfer[0,40] copied ?
   fetch:
-  reason, total, width, ordinal = store_fetch_blocks(op, offset)?
+  reason, total, width, ordinal = store_fetch_blocks(..)?
   out.u16be[0] = reason
   if reason == 0
     if op != 27
@@ -174,7 +174,7 @@ fn stage_create layout request:bytes edit work image transfer out:mutbytes -> si
   bytes.read command request 0 u16be else malformed
   guard command == 0x0112 else malformed
   invoke natural_genesis layout request work first a b parent reason else refusal
-  n = natural_genesis_image(first, a, b, parent, work, edit image)?
+  n = natural_genesis_image(..)?
   event 32 work[1423,40] request[0,0] image[0,n] transfer work[0,136] .. ?
   out.u16be[0] = reason
   guard !(reason in [0, 8]) else identity
@@ -198,7 +198,7 @@ fn group_request op request out -> size
   guard n == 2 else malformed
   count = 0
   control:
-  reason = store_group_control(op, count)?
+  reason = store_group_control(..)?
   goto answer
   malformed:
   reason = 1

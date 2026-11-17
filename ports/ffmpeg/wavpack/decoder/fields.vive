@@ -41,10 +41,10 @@ fn wv_weight_fields: wv_signature
   while i < count
     slot -%= 1
     at = slot *% 80 +% 8
-    weight(data, edit pos, state, at)?
+    weight(.., at)?
     if stereo
       at +%= 4
-      weight(data, edit pos, state, at)?
+      weight(.., at)?
     i +%= 1
 
 private fn sample: weight_signature
@@ -66,25 +66,25 @@ fn history_fields: wv_signature
   right = left +% 32
   if (term >> 31) == 0
     guard 8 < term else ring_start
-    sample(data, edit pos, state, left)?
+    sample(.., left)?
     left +%= 4
-    sample(data, edit pos, state, left)?
+    sample(.., left)?
     guard stereo != 0 else next
-    sample(data, edit pos, state, right)?
+    sample(.., right)?
     right +%= 4
-    sample(data, edit pos, state, right)?
+    sample(.., right)?
     goto next
   static for field in [left, right]
-    sample(data, edit pos, state, field)?
+    sample(.., field)?
   goto next
   ring_start:
   i = 0
   ring:
   guard i < term else next
-  sample(data, edit pos, state, left)?
+  sample(.., left)?
   left +%= 4
   if stereo
-    sample(data, edit pos, state, right)?
+    sample(.., right)?
     right +%= 4
   i +%= 1
   goto ring
@@ -102,7 +102,7 @@ fn median_fields data edit state, stereo
     at = ch * 28
     i = 0
     repeat
-      sample(data, edit pos, state, at)?
+      sample(.., at)?
       at += 4
       i += 1
     until i >= 3
@@ -115,7 +115,7 @@ fn hybrid_fields data edit state, stereo bitrate
   if bitrate != 0
     repeat
       at = ch * 28 + 12
-      sample(data, edit pos, state, at)?
+      sample(.., at)?
       ch += 1
     until ch >= channels
   ch = 0
@@ -130,7 +130,7 @@ fn hybrid_fields data edit state, stereo bitrate
   guard pos < size else clear
   delta:
   at = ch * 28 + 24
-  sample(data, edit pos, state, at)?
+  sample(.., at)?
   ch += 1
   guard ch < channels -> delta, done
   clear:

@@ -105,7 +105,7 @@ private fn visit_child_groups<P,T,V> edit child edit policy edit visitor edit ba
     slice.view view child ?
     chunk_mut_length .. else held_view
     drop(view)
-    start = advance_group(edit first, edit end, size, back)?
+    start = advance_group(..)?
     slice_visit_mut_child_range .. visitor ?
     drop start, size
   return

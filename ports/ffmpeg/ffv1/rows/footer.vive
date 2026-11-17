@@ -39,7 +39,7 @@ arithmetic wrapping
 fn slice_tail src end index version ec -> start total payload
   let tag checksum
   guard end <= src.len
-  tag, checksum = footer_words(index, version, ec)?
+  tag, checksum = footer_words(..)?
   footer = tag + checksum
   guard footer <= end
   at = end - footer
@@ -55,7 +55,7 @@ fn slice_seal edit dst:mutbytes payload index version ec ref -> used
   let tag checksum
   size = dst.len
   guard payload <= size, ref <= 0xffffffff
-  tag, checksum = footer_words(index, version, ec)?
+  tag, checksum = footer_words(..)?
   guard (tag + checksum) <= (size - payload)
   at = payload
   if tag != 0
@@ -76,7 +76,7 @@ fn slice_count src version ec limit -> out
   i, nonfirst = 0, 1
   while end
     guard i < limit
-    start, size, payload = slice_tail(src, end, nonfirst, version, ec)?
+    start, size, payload = slice_tail(.., nonfirst, version, ec)?
     guard 0 < payload
     end = start
     drop start, size, payload

@@ -51,7 +51,7 @@ fn scan src:bytes -> marker count second ! marker count second
     second = start
     goto loop
   guard byte == 178 else loop
-  marker(src, cursor, edit marker)?
+  marker(..)?
   goto loop
   done:
 

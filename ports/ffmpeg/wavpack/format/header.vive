@@ -84,11 +84,11 @@ fn parameters data body first flags edit prev_rate prev_count prev_mask prev_dep
   if multi != 0x1800
     count, mask = prev_count, prev_mask
   rate = flags >> 23 & 15
-  wv_standard_rate(edit rate)?
+  wv_standard_rate(..)?
   guard first != 0 else resolve
   needs_metadata flags prev_count needed?
   guard needed != 0 else resolve
-  read_metadata(data, body, edit rate, edit factor, edit count, edit mask)?
+  read_metadata(data, body, ..)?
   guard 0 < rate, (rate *% factor) < 0x7fffffff
   resolve:
   requested = rate *% factor

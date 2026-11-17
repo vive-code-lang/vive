@@ -1,6 +1,6 @@
 # Specification changes
 
-## Draft 252 / contract 264 — bounded private word headers
+## Draft 253 / contract 265 — bounded private word headers
 
 S-FRAME-001 resolves local monomorphic call-free private word-input holes from
 explicit physical caller places. The same per-line overlay feeds both header
@@ -11,6 +11,10 @@ continues checking resolved declarations without a new type, ABI or permission.
 Finite candidate/control, cache, full-suite and production admission gates pass
 at recorded source/tool revisions. No meaningful or whole-agent efficiency
 improvement is established by the small annotation comparison.
+
+## Draft 252 / contract 264 — named input forwarding
+
+S-FRAME-001 admits a forwarded input range in value-producing logical calls. The signature supplies the place names and modes. Success values, refusal payloads and visible edits follow ordinary call elaboration.
 
 ## Draft 251 / contract 263 — direct parameter groups
 
@@ -4437,3 +4441,5 @@ Interface review at `206ecef573dd86fe04b448b4b9b5da53df6f8e89`: Reviewed S-FRAME
 Interface review at `2ab9bd5d3a7968c3c43cb3d069296d6b7fab2bd5`: Reviewed private header overlays together with namespace qualification, immutable table interfaces, imported declaration families and standalone frame operands; preserve both header passes and full peer interface
 
 Interface review at `237e804d3cabdb61035875ab4859f3dc6314d5bd`: Reviewed direct parameter groups, foreign signatures, named call frames and 648 migrated modules
+
+Interface review at `a3a9ebe41c030c3e2ea17b1a2b1b8659c4584550`: Reviewed named inputs and modes in logical call expressions

@@ -46,12 +46,12 @@ private fn positive_rescale a b c mode -> out
     goto multiply
   bias = c -% 1
   multiply:
-  hi, lo = product(a, b)?
+  hi, lo = product(..)?
   lo +%= bias
   if lo < bias
     hi +%= 1
   if c > hi
-    out = wide_quotient(hi, lo, c)?
+    out = wide_quotient(..)?
     guard out > 9223372036854775807 else done
   out = 9223372036854775808
   done:
@@ -65,12 +65,12 @@ fn av_rescale_rnd a b c rnd -> out
     guard a == 9223372036854775807 else sign
   return a
   sign:
-  if (a >> 63) == 0 return positive_rescale(a, b, c, mode)?
+  if (a >> 63) == 0 return positive_rescale(..)?
   magnitudeA = 0 -% a
   if a == 9223372036854775808
     magnitudeA = 9223372036854775807
   mode ^= mode >> 1 & 1
-  scaled = positive_rescale(magnitudeA, b, c, mode)?
+  scaled = positive_rescale(magnitudeA, ..)?
   return 0 -% scaled
   invalid:
   out = 9223372036854775808
@@ -87,8 +87,8 @@ private fn factors sn sd dn dd -> b c
 
 fn av_rescale_q_rnd a sn sd dn dd rnd -> out
   let b c
-  b, c = factors(sn, sd, dn, dd)?
-  out = av_rescale_rnd(a, b, c, rnd)?
+  b, c = factors(..)?
+  out = av_rescale_rnd(..)?
 
 fn av_compare_ts ta an ad tb bn bd -> out
   let a b

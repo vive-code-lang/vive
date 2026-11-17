@@ -16,29 +16,29 @@ private fn run_bits edit dst edit writer, count
   clz width count
   width = 64 -% width
   ones = (1 <<% width) -% 1
-  bits_le_append(edit dst, edit writer, width, ones)?
+  bits_le_append(.., ones)?
   bits_le_append .. 1 0 ?
   if width > 1
     n = width -% 1
-    bits_le_append(edit dst, edit writer, n, count)?
+    bits_le_append(.., n, count)?
 
 # A pair of deferred residuals can use more than 32 bits. Keep those bits
 # until the run ends. The two median triplets follow the pending writer state.
 private fn flush_parts edit dst edit writer, state
   zero = state.u32le[12]
   if zero != 0
-    run_bits(edit dst, edit writer, zero)?
+    run_bits(.., zero)?
     state.u32le[12] = 0
   one = state.u32le[8]
   if one != 0
     if one >= 16
       bits_le_append .. 17 65535 ?
       one -%= 16
-      run_bits(edit dst, edit writer, one)?
+      run_bits(.., one)?
       state.u32le[16] = 0
       goto reset
     part = (1 <<% one) -% 1
-    bits_le_append(edit dst, edit writer, one, part)?
+    bits_le_append(.., one, part)?
     reset:
     state.u32le[8] = 0
   if state.u32le[16] != 0
@@ -51,7 +51,7 @@ private fn flush_parts edit dst edit writer, state
       bits_le_append .. 32 bits ?
       count -%= 32
       bits >>= 32
-    bits_le_append(edit dst, edit writer, count, bits)?
+    bits_le_append(.., count, bits)?
     state.u64le[0] = 0
     state.u32le[20] = 0
 
@@ -82,7 +82,7 @@ private fn flush_words edit dst edit writer edit state
   done:
   return
   slow:
-  flush_parts(edit dst, edit writer, state)?
+  flush_parts(..)?
 
 # Each WavPack word can cross exactly three median intervals.
 private fn interval_step edit state, channel index remaining -> crossed delta
@@ -90,7 +90,7 @@ private fn interval_step edit state, channel index remaining -> crossed delta
   width = (state.u32le[off]) >> 4
   width +%= 1
   select.lt grow remaining width 0 1
-  delta = median_at(state, channel, index, grow)?
+  delta = median_at(.., grow)?
   crossed = grow
 
 private fn interval edit state, channel sample -> ones low high
@@ -164,18 +164,18 @@ private fn emit_sample edit dst edit writer edit state, channel edit sample
   if zero == 0
     bits_le_append .. 1 0 ?
     goto value
-  flush_words(edit dst, edit writer, edit state)?
+  flush_words(..)?
   value:
   sign = sample >> 31 & 1
   if sign
     sample ^= 0xffffffff
-  ones, low, high = interval(edit state, channel, sample)?
+  ones, low, high = interval(..)?
   if state.u32le[16] != 0
     if ones != 0
       one = state.u32le[8]
       one +%= 1
       state.u32le[8] = one
-    flush_words(edit dst, edit writer, edit state)?
+    flush_words(..)?
     guard ones != 0 else no_hold
     ones -%= 1
   state.u32le[16] = 1
@@ -184,9 +184,9 @@ private fn emit_sample edit dst edit writer edit state, channel edit sample
   state.u32le[16] = 0
   range:
   state.u32le[8] = ones <<% 1 & 0xffffffff
-  residual_tail(state, sample, edit sign, low, high)?
+  residual_tail(..)?
   if state.u32le[16] == 0
-    flush_words(edit dst, edit writer, edit state)?
+    flush_words(..)?
 
 private fn encode_rows edit state dst edit writer, left right:bytes samples stereo big
   let sample
@@ -201,7 +201,7 @@ private fn encode_rows edit state dst edit writer, left right:bytes samples ster
       emit_sample .. 36 sample ?
       drop(sample)
     i +%= 1
-  flush_words(edit dst, edit writer, edit state)?
+  flush_words(..)?
 
 fn encode_words edit state dst, left right:bytes samples stereo big -> size
   let writer

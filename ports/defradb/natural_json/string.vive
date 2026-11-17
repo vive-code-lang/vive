@@ -31,7 +31,7 @@ private fn hex4 src at -> unit
 
 # Decode one UTF-16 escape, including a required low surrogate after a high one.
 private fn unicode src at -> next scalar
-  first = hex4(src, at)?
+  first = hex4(..)?
   pos = at + 4
   high = first - 0xd800
   if high >= 0x400
@@ -98,7 +98,7 @@ fn string src start edit dst:mutbytes -> next width
       write:
       write dst[edit out] u8(ch)
       goto read
-    end, point = unicode(src, at)?
+    end, point = unicode(..)?
     after = utf8_write(dst, out, point)?
     at, out = end, after
     drop end, point, after

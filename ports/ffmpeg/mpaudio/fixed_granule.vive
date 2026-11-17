@@ -15,6 +15,6 @@ fn mp3_fixed_granule quant row factors:bytes rate edit exps:mutbytes small shift
   g2 = row[15]
   pre = row[16]
   scale = row[17]
-  n = mp3_exponents(factors, edit exps, rate, block, mixed, edit gain, edit scale, pre, g0, g1, g2, big)?
-  out = mp3_requant_fixed(quant, exps, small, shifts, mantissas, edit work, edit hybrid, pairs, big)?
+  n = mp3_exponents(factors, edit exps, ..)?
+  out = mp3_requant_fixed(quant, exps, .., edit hybrid, pairs, big)?
   written = out

@@ -89,7 +89,7 @@ private fn name name:bytes quoted edit out, at -> next
 private fn message_object raw:bytes edit out -> written
   write out[0] u64be(0x7b226d6573736167) u16be(0x6522)
   out[10] = 58
-  end = json_string(raw, edit out, 11)?
+  end = json_string(raw, .., 11)?
   out[end] = 125
   written = end + 1
 
@@ -189,7 +189,7 @@ arithmetic wrapping
 # names contains consecutive u16le byte lengths and registered GraphQL names.
 # Preserve the caller's candidate iteration order for tied or irregular sorts.
 fn unknown field parent names:bytes edit work out -> written
-  count = suggestions(field, names, edit work)?
+  count = suggestions(..)?
   pos = literal(0, work, 192)?
   static for (source, offset) in [(field, 1), (parent, 2)]
     after = name(source, 1, edit work, pos)?
@@ -239,7 +239,7 @@ fn conflict alias left right:bytes edit work out -> written
   drop(pos)
   pos = literal(9, work, after)?
   drop(after)
-  same = byte_equal(left, right)?
+  same = byte_equal(..)?
   if same == 1
     after = literal(12, work, pos)?
     goto finish

@@ -80,7 +80,7 @@ private fn uv p next fmt half -> u v
   select.eq bias fmt 5 1073758208 4194560
   select.eq shift fmt 5 15 9
   uv:
-  u, v = chroma(r, g, b, bias, shift)?
+  u, v = chroma(..)?
 
 arithmetic wrapping
 
@@ -91,16 +91,16 @@ private fn input src edit image:owner fmt sw sh stride half bpp
     x = 0
     while x < sw
       pos = y * stride + (x * bpp)
-      p = source(src, fmt, pos)?
-      yy, a = luma(p, fmt)?
+      p = source(..)?
+      yy, a = luma(..)?
       if half != 0
         guard x & 1 == 0 else luma
         pos += bpp
-        next = source(src, fmt, pos)?
+        next = source(..)?
         goto uv
       next = 0
       uv:
-      u, v = uv(p, next, fmt, half)?
+      u, v = uv(..)?
       drop(next)
       goto save
       luma:
@@ -174,7 +174,7 @@ private fn rgb_store dst fmt edit pos yy u v a, bias
   g = yy - u * 3209 - (v * 6660)
   b = u * 16525 + yy
   static for field in [r, g, b]
-    rgb_clip(edit field, shift, limit)?
+    rgb_clip(edit field, ..)?
   if fmt == 5
     r <<= 16
     r += g
@@ -189,7 +189,7 @@ private fn rgb_store dst fmt edit pos yy u v a, bias
     return
   a += 262144
   shift = 19
-  rgb_clip(edit a, shift, limit)?
+  rgb_clip(edit a, ..)?
   r <<= 8
   r += a
   dst.u32be[pos] = r
@@ -218,8 +218,8 @@ private fn point src edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp
       index = xpos >> 16
       select.le index index lastx index lastx
       pos = index *% bpp +% row
-      p = source(src, fmt, pos)?
-      yy, a = luma(p, fmt)?
+      p = source(..)?
+      yy, a = luma(..)?
       if half == 0
         c, d = p, 0
         goto chroma
@@ -227,15 +227,15 @@ private fn point src edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp
       select.le index index lastc index lastc
       index <<%= 1
       pos = index *% bpp +% row
-      c = source(src, fmt, pos)?
+      c = source(..)?
       pos +%= bpp
-      d = source(src, fmt, pos)?
+      d = source(..)?
       chroma:
-      u, v = uv(c, d, fmt, half)?
+      u, v = uv(c, d, ..)?
       static for field in [yy, u, v, a]
         field <<%= shift
       pos = y *% ds +% (x *% bpp)
-      rgb_store(dst, fmt, edit pos, edit yy, edit u, edit v, edit a, zero)?
+      rgb_store(.., zero)?
       drop p, c, d, yy, u, v, a
       xpos +%= xs
       cpos +%= cx
@@ -286,7 +286,7 @@ private fn vertical edit dst edit mid plan:owner fmt dw dh stride pitch taps bpp
         advance:
         j += 1
       pos = y * stride + (x * bpp)
-      rgb_store(dst, fmt, edit pos, edit yy, edit u, edit v, edit a, bias)?
+      rgb_store(..)?
       x += 1
     y += 1
 
@@ -307,7 +307,7 @@ fn sws_rgb_resize edit src edit dst, fmt mode sw sh dw dh ss ds xs ys
   select.eq bpp fmt 4 3 4
   select.eq bpp fmt 5 6 bpp
   if mode == 0
-    rgb_point(src, edit dst, fmt, sw, sh, dw, dh, ss, ds, xs, ys, cw, cx, half, bpp)?
+    rgb_point(..)?
     return
   unit = 16384
   sws_axis sw dw xs .. xplan px nx ?

@@ -200,7 +200,7 @@ private fn reduce(edit num den)
 # redundant XYSCSS extension. Validate the dimensions, ratios and the entire
 # destination capacity before the first write.
 fn write_header edit dst edit width height fn fd an, ad chroma -> written
-  size = size(width, height)?
+  size = size(..)?
   guard fn in 1..2147483648 && fd in 1..2147483648
   reduce(edit fn, edit fd)?
   guard an <= 2147483647 && ad <= 2147483647
@@ -353,7 +353,7 @@ arithmetic checked
 # Return rows in the high word and bytes per row in the low word, so native
 # AVFrame strides may be positive, padded or negative without repacking.
 fn plane width height index -> dimensions
-  size = size(width, height)?
+  size = size(..)?
   guard index <= 2
   w, h = width, height
   if index != 0

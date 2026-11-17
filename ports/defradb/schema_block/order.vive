@@ -79,7 +79,7 @@ fn cid_order frames:bytes edit work:mutbytes -> count index_at
       short_right:
       stop = n
       merge_runs:
-      merge(edit work, source, target, first, middle, stop)?
+      merge(..)?
       first = stop
     swap, source = source, target
     target = swap

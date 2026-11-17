@@ -49,7 +49,7 @@ fn pipe_fix edit dst, control frames -> written
 # Nearest rational whose numerator and denominator both fit a PNG u16.
 # Convergents of the continued fraction bound both fields simultaneously.
 fn fraction num den -> out_num out_den
-  n, d = word_fraction(num, den)?
+  n, d = word_fraction(..)?
   static for field in [n, d]
     guard field <= 0x7fffffff
   a, b, c, e = 0, 1, 1, 0
@@ -169,7 +169,7 @@ fn mux_interval last next rate scale -> stamp num den
 fn mux_header src edit dst, single -> first written
   let kind n data next
   at, pos, size = 0, 0, 8
-  copy(src, at, dst, edit pos, size)?
+  copy(..)?
   at = 8
   scan:
   invoke png_file_chunk src at kind n data next ?
@@ -177,7 +177,7 @@ fn mux_header src edit dst, single -> first written
     if kind == 0x6163544c
       guard single != 1 else advance
     total = next - at
-    copy(src, at, dst, edit pos, total)?
+    copy(.., total)?
     advance:
     at = next
     drop kind, n, data, next

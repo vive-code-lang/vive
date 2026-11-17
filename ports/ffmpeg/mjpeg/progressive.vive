@@ -21,7 +21,7 @@ fn block_address edit state, index bx by edit start
 private fn eob src shift edit pos byte left extra
   bit = n = bits = 0
   while n != shift
-    bit(src, edit pos, edit byte, edit left, edit bit)?
+    bit(..)?
     bits <<= 1
     bits += bit
     n += 1
@@ -38,16 +38,16 @@ private fn progress_dc src edit state coeff, base start edit pos byte left
     at = base + 4
     table = state[at]?
     size = 0
-    huff(src, table, edit pos, edit byte, edit left, edit size)?
+    huff(.., edit size)?
     guard size <= precision
-    extend(src, size, edit pos, edit byte, edit left, edit sample)?
+    extend(src, size, .., edit sample)?
     at = base + 6
     pred = state[at]?
     pred += sample
     state[at] = pred
     sample = pred << al
     goto store
-  bit(src, edit pos, edit byte, edit left, edit sample)?
+  bit(.., edit sample)?
   sample <<= al
   pred = coeff[start]?
   sample += pred
@@ -75,12 +75,12 @@ private fn progress_ac: jpeg_signature
   end = se +% 1
   value = sym = 0
   repeat
-    huff(src, table, edit pos, edit byte, edit left, edit sym)?
+    huff(.., edit sym)?
     run = sym >> 4
     size = sym & 15
     if !size
       if run != 15
-        eob(src, run, edit pos, edit byte, edit left, edit eob)?
+        eob(src, run, .., edit eob)?
         state[81] = eob
         return
       k +%= 16
@@ -89,7 +89,7 @@ private fn progress_ac: jpeg_signature
     guard size <= precision
     k +%= run
     guard k <= se
-    extend(src, size, edit pos, edit byte, edit left, edit value)?
+    extend(src, size, ..)?
     value <<%= al
     limit = (1 <<% precision) -% 1
     bound = value +% limit
@@ -102,7 +102,7 @@ private fn progress_ac: jpeg_signature
 
 private fn correct src edit coeff, at edit value, power edit pos byte left
   bit = 0
-  bit(src, edit pos, edit byte, edit left, edit bit)?
+  bit(..)?
   guard bit != 0 else done
   if value < 0x8000000000000000
     guard value & power == 0 else done
@@ -129,12 +129,12 @@ private fn refine_ac: jpeg_signature
   state[81] = eob
   goto tail
   symbol:
-  huff(src, table, edit pos, edit byte, edit left, edit sym)?
+  huff(.., edit sym)?
   zeros = sym >> 4
   size = sym & 15
   if size
     guard size == 1
-    bit(src, edit pos, edit byte, edit left, edit bit)?
+    bit(..)?
     mode = 1
     if bit == 1
       new = power
@@ -144,7 +144,7 @@ private fn refine_ac: jpeg_signature
   if zeros == 15
     mode, zeros = 2, 16
     goto walk
-  eob(src, zeros, edit pos, edit byte, edit left, edit eob)?
+  eob(src, zeros, .., edit eob)?
   state[81] = eob
   tail:
   mode = 3
@@ -155,7 +155,7 @@ private fn refine_ac: jpeg_signature
   at = start +% k
   old = coeff[at]?
   if old != 0
-    correct(src, edit coeff, at, edit old, power, edit pos, edit byte, edit left)?
+    correct(src, edit coeff, at, edit old, ..)?
     k +%= 1
     goto walk
   if mode == 3
@@ -174,12 +174,12 @@ private fn refine_ac: jpeg_signature
 
 fn progress_unit src edit state coeff, index base bx by edit pos byte left
   start = 0
-  block_address(edit state, index, bx, by, edit start)?
+  block_address(..)?
   if state[77]? == 0
-    progress_dc(src, edit state, edit coeff, base, start, edit pos, edit byte, edit left)?
+    progress_dc(..)?
     return
   table = state[base +% 5]?
   if state[79]? == 0
-    progress_ac(src, edit state, edit coeff, start, table, edit pos, edit byte, edit left)?
+    progress_ac(..)?
     return
-  refine_ac(src, edit state, edit coeff, start, table, edit pos, edit byte, edit left)?
+  refine_ac(..)?

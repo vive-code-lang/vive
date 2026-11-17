@@ -16,19 +16,19 @@ arithmetic wrapping
 
 private fn segments: vp8_signature
   p = 128
-  enabled = bit(src, edit state, p)?
+  enabled = bit(.., p)?
   cfg[0] = enabled
   guard enabled != 0 else done
-  map = bit(src, edit state, p)?
+  map = bit(.., p)?
   cfg[1] = map
-  change = bit(src, edit state, p)?
+  change = bit(.., p)?
   if change != 0
-    absolute = bit(src, edit state, p)?
+    absolute = bit(.., p)?
     cfg[2] = absolute
     i = 0
     repeat
       select.lt width i 4 7 6
-      value = optional_signed(src, edit state, width)?
+      value = optional_signed(..)?
       value &= 65535
       cfg.u16le[(i << 1) + 16] = value
       drop(value)
@@ -37,11 +37,11 @@ private fn segments: vp8_signature
   guard map != 0 else done
   i, width = 0, 8
   repeat
-    flag = bit(src, edit state, p)?
+    flag = bit(.., p)?
     if flag == 0
       value = 255
       goto store
-    value = literal(src, edit state, width)?
+    value = literal(..)?
     store:
     cfg[i + 32] = value
     drop value, flag
@@ -55,15 +55,15 @@ private fn filter_header: vp8_signature
     v = target(src, edit state, source)?
     cfg[width] = v
     drop(v)
-  v = bit(src, edit state, p)?
+  v = bit(.., p)?
   cfg[6] = v
   guard v != 0 else done
-  flag = bit(src, edit state, p)?
+  flag = bit(.., p)?
   guard flag != 0 else done
   i, width = 0, 6
   repeat
     drop(v)
-    v = optional_signed(src, edit state, width)?
+    v = optional_signed(..)?
     v &= 65535
     cfg.u16le[(i << 1) + 36] = v
     i += 1
@@ -72,10 +72,10 @@ private fn filter_header: vp8_signature
 
 private fn quantizers: vp8_signature
   let ydc y2dc y2ac uvdc uvac
-  base = literal(src, edit state, 7)?
+  base = literal(.., 7)?
   width = 4
   static for field in [ydc, y2dc, y2ac, uvdc, uvac]
-    field = optional_signed(src, edit state, width)?
+    field = optional_signed(..)?
   enabled = cfg[0]
   absolute = cfg[2]
   s = 0
@@ -129,35 +129,35 @@ fn key_config src:bytes edit cfg:mutbytes -> next parts
   cfg.u24le[32] = 0xffffff
   start .. ?
   width = 2
-  v = literal(src, edit state, width)?
-  segments(src, cfg, edit state)?
-  filter_header(src, cfg, edit state)?
+  v = literal(..)?
+  segments(..)?
+  filter_header(..)?
   drop(v)
-  v = literal(src, edit state, width)?
+  v = literal(..)?
   count = 1 << v
   cfg[9] = count
-  quantizers(src, cfg, edit state)?
+  quantizers(..)?
   p = 128
   drop(v)
-  v = bit(src, edit state, p)?
+  v = bit(.., p)?
   cfg[10] = v
   drop(v)
   i, width = 0, 8
   repeat
     probability = vp8_update_coeff[i]
-    flag = bit(src, edit state, probability)?
+    flag = bit(.., probability)?
     if flag == 0
       v = vp8_default_coeff[i]
       goto write
-    v = literal(src, edit state, width)?
+    v = literal(..)?
     write:
     cfg[i + 128] = v
     drop v, flag
     i += 1
   until i >= 1056
-  flag = bit(src, edit state, p)?
+  flag = bit(.., p)?
   cfg[7] = flag
   if flag != 0
-    v = literal(src, edit state, width)?
+    v = literal(..)?
     cfg[8] = v
   return state, count

@@ -29,13 +29,13 @@ fn find_marker src -> used marker
   n = src.len
   tag = start = 0
   search:
-  hit = byte_find(src, start, 255)?
+  hit = byte_find(.., 255)?
   pos = hit
   drop(hit)
   guard pos < n else absent
   pos += 1
   guard pos < n else absent
-  scan_tag(src, edit pos, edit tag)?
+  scan_tag(.., edit tag)?
   start = pos
   guard tag >= 192, tag <= 254 else search
   marker, used = tag, start
@@ -51,7 +51,7 @@ fn unescape: unescape_signature
   n = src.len
   tag = out = start = 0
   search:
-  hit = byte_find(src, start, 255)?
+  hit = byte_find(.., 255)?
   pos = hit
   drop(hit)
   guard pos < n else tail
@@ -61,7 +61,7 @@ fn unescape: unescape_signature
   byte_copy(src[start,span], dst[out,span], copied)?
   out += copied
   drop(copied)
-  scan_tag(src, edit pos, edit tag)?
+  scan_tag(.., edit tag)?
   start = pos
   if tag == 0
     write dst[edit out] u8(255)
@@ -88,7 +88,7 @@ fn unescape_ls: unescape_signature
   n = src.len
   tag = bits = start = 0
   search:
-  hit = byte_find(src, start, 255)?
+  hit = byte_find(.., 255)?
   pos = hit
   drop(hit)
   guard pos < n else tail
@@ -96,7 +96,7 @@ fn unescape_ls: unescape_signature
   pos +%= 1
   guard pos < n else tail
   invoke bits_copy_bytes src[start,span] dst bits ?
-  scan_tag(src, edit pos, edit tag)?
+  scan_tag(.., edit tag)?
   start = pos
   if tag < 128
     tag |= 0x7f80

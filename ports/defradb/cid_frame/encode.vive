@@ -38,9 +38,9 @@ fn encode version codec hash, digest:bytes edit output:mutbytes -> written
   invoke count_varint hash need ?
   guard need <= capacity
   write output[edit at] u8(1)
-  put_varint(output, edit at, codec)?
+  put_varint(.., codec)?
   multihash:
-  put_varint(output, edit at, hash)?
+  put_varint(.., hash)?
   write output[edit at] u8(size)
   i = 0
   while i < size

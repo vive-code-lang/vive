@@ -28,11 +28,11 @@ private fn predict edit state ring:owner index base x y edit pred
       pred = 1 <<% precision -% pt -% 1
       return
     rx = x -% 1
-    address(edit state, index, rx, y, edit at)?
+    address(.., rx, y, edit at)?
     pred = ring[at]?
     return
   ry = y -% 1
-  address(edit state, index, x, ry, edit at)?
+  address(.., ry, edit at)?
   b = ring[at]?
   guard x == 0 else selected
   repeat
@@ -42,7 +42,7 @@ private fn predict edit state ring:owner index base x y edit pred
     code = state[77]?
   until code != 2
   rx = x -% 1
-  address(edit state, index, rx, y, edit at)?
+  address(.., rx, y, edit at)?
   a = ring[at]?
   if code == 1
     pred = a
@@ -50,7 +50,7 @@ private fn predict edit state ring:owner index base x y edit pred
   if code == 7
     pred = a +% b >> 1
     return
-  address(edit state, index, rx, ry, edit at)?
+  address(.., rx, ry, edit at)?
   c = ring[at]?
   if code == 3
     pred = c
@@ -73,22 +73,22 @@ fn unit src:bytes edit state ring:owner dst:mutbytes index base x y edit pos byt
   at = base + 4
   dc = state[at]?
   category = 0
-  jpeg_huff(src, dc, edit pos, edit byte, edit left, edit category)?
+  jpeg_huff(src, dc, .., edit category)?
   guard category <= 16
   if category == 16
     delta = 32768 # category 16 has no following magnitude bits.
     goto reconstruct
   delta = 0
-  jpeg_extend(src, category, edit pos, edit byte, edit left, edit delta)?
+  jpeg_extend(src, category, .., edit delta)?
   reconstruct:
   sample = 0
-  predict(edit state, edit ring, index, base, x, y, edit sample)?
+  predict(.., edit sample)?
   precision = state[11]?
   pt = state[80]?
   mask = (1 << precision - pt) - 1
   sample = sample + delta & mask
   address = 0
-  address(edit state, index, x, y, edit address)?
+  address(..)?
   ring[address] = sample
   at = state[3]?
   if at >= 8
@@ -122,7 +122,7 @@ fn color edit state ring:owner dst:mutbytes x y
   if precision != 9
     i = 0
     component:
-    address(edit state, i, x, y, edit at)?
+    address(edit state, i, .., edit at)?
     value = ring[at]?
     value <<= pt
     guard n == 4, precision > 8 else reverse
@@ -141,18 +141,18 @@ fn color edit state ring:owner dst:mutbytes x y
     i += 1
     guard i < n -> component, done
   i = 0
-  address(edit state, i, x, y, edit at)?
+  address(edit state, i, .., edit at)?
   static for (source, offset) in [(c0, 1), (c1, 2)]
     source = ring[at]?
     i = offset
-    address(edit state, i, x, y, edit at)?
+    address(edit state, i, .., edit at)?
   c2 = ring[at]?
   c0 <<= pt
   c1 <<= pt
   c2 <<= pt
   if n == 4
     i = 3
-    address(edit state, i, x, y, edit at)?
+    address(edit state, i, .., edit at)?
     value = ring[at]?
     value = value << pt & 255
     write dst[edit address] u8(value)

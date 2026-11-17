@@ -57,7 +57,7 @@ private fn transform block:mutbytes walsh
       d = block.u16le[at]
       static for field in [a, b, c, d]
         sext field field 16
-      butterfly(edit a, edit b, edit c, edit d, walsh)?
+      butterfly(..)?
       if pass != 0
         static for field in [a, b, c, d]
           field += round
@@ -116,7 +116,7 @@ fn add_block edit image coeff:mutbytes stride x y
     guard at < 32 -> scan, done
   pos = y *% stride +% x
   mode = 0
-  n = residual_add(image, edit coeff, pos, stride, mode)?
+  n = residual_add(.., mode)?
   done:
 
 fn scatter_dc blocks:mutbytes edit dc:mutbytes dc_only -> written
@@ -156,8 +156,8 @@ fn intra_reconstruct edit yplane uplane vplane coeff edge:mutbytes mb:bytes mx m
   luma = mb[2]
   if luma != 10
     dim = 16
-    prediction(edit yplane, edit edge, stride, x, y, dim, luma)?
-    luma_dc(edit coeff)?
+    prediction(edit yplane, .., luma)?
+    luma_dc(..)?
   k, dim, count = 0, 4, 32
   repeat
     bx = k & 3
@@ -168,7 +168,7 @@ fn intra_reconstruct edit yplane uplane vplane coeff edge:mutbytes mb:bytes mx m
     by +%= y
     if luma == 10
       mode = mb[k +% 4]
-      prediction(edit yplane, edit edge, stride, bx, by, dim, mode)?
+      prediction(edit yplane, .., bx, by, dim, mode)?
     offset = k <<% 5
     invoke add_block yplane coeff[offset,count] stride bx by ?
     k +%= 1
@@ -179,7 +179,7 @@ fn intra_reconstruct edit yplane uplane vplane coeff edge:mutbytes mb:bytes mx m
   dim = 8
   uv = mb[3]
   static for field in [uplane, vplane]
-    prediction(edit field, edit edge, stride, x, y, dim, uv)?
+    prediction(edit field, .., uv)?
   k = 0
   repeat
     bx = k & 1

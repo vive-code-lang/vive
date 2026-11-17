@@ -13,7 +13,7 @@ arithmetic wrapping
 private fn search_byte edit text edit view val size reverse index -> value
   at = (size - 1) - index
   select.eq at reverse 0 index at
-  value = utf8_str_byte(edit text, edit view, at)?
+  value = utf8_str_byte(.., at)?
 
 # Compute a maximal suffix in one lexical order. The larger of the two
 # suffix starts gives a critical factorization of the literal.
@@ -22,9 +22,9 @@ private fn maximal_suffix edit text edit view val n reverse greater -> cut perio
   next:
   at = right + offset
   guard at < n else done
-  a = search_byte(edit text, edit view, n, reverse, at)?
+  a = search_byte(.., n, reverse, at)?
   at = left + offset
-  b = search_byte(edit text, edit view, n, reverse, at)?
+  b = search_byte(.., n, reverse, at)?
   step = offset + 1
   if a != b
     if a < b
@@ -55,8 +55,8 @@ private fn maximal_suffix edit text edit view val n reverse greater -> cut perio
 # shifts. For a long period, the two sides determine a safe lower bound.
 private fn search_factor edit pattern edit needle val n reverse -> cut shift memory
   let a ap b bp
-  a, ap = maximal_suffix(edit pattern, edit needle, n, reverse, 0)?
-  b, bp = maximal_suffix(edit pattern, edit needle, n, reverse, 1)?
+  a, ap = maximal_suffix(edit pattern, edit needle, .., 0)?
+  b, bp = maximal_suffix(edit pattern, edit needle, .., 1)?
   split = max(b, a)
   select.lt period b a ap bp
   tail = n - split
@@ -96,7 +96,7 @@ private fn search_byte_set edit pattern edit needle val n -> bits
 # start without assuming anything about byte frequencies.
 private fn first_possible edit text edit view edit pattern edit needle val size n reverse -> pos
   first = search_byte(edit pattern, edit needle, n, reverse, 0)?
-  at = utf8_str_find_byte(edit text, edit view, first, reverse)?
+  at = utf8_str_find_byte(.., first, reverse)?
   rank = size - 1 - at
   select.eq rank reverse 0 at rank
   if rank != 0 return rank
@@ -104,12 +104,12 @@ private fn first_possible edit text edit view edit pattern edit needle val size 
   index = n - 1
   distinct:
   guard index != 0 else edge
-  other = search_byte(edit pattern, edit needle, n, reverse, index)?
+  other = search_byte(edit pattern, edit needle, n, ..)?
   if other == first
     drop(other)
     index -= 1
     goto distinct
-  at = utf8_str_find_byte(edit text, edit view, other, reverse)?
+  at = utf8_str_find_byte(.., other, reverse)?
   rank = size - 1 - at
   select.eq rank reverse 0 at rank
   guard index <= rank else edge
@@ -125,7 +125,7 @@ private fn critical_pair_start edit text edit view edit pattern edit needle val 
   b = search_byte(edit pattern, edit needle, n, reverse, next)?
   select.eq left reverse 0 a b
   select.eq right reverse 0 b a
-  hit = utf8_str_find_pair(edit text, edit view, left, right, reverse)?
+  hit = utf8_str_find_pair(.., left, right, reverse)?
   rank = size - 2 - hit
   select.eq rank reverse 0 hit rank
   if i <= rank
@@ -136,7 +136,7 @@ private fn critical_pair_start edit text edit view edit pattern edit needle val 
 
 private fn literal_search edit text edit view edit pattern edit needle val reverse -> result
   let cut shift saved, trial:Utf8Str@text
-  size = utf8_str_len(text, edit view)?
+  size = utf8_str_len(..)?
   n = utf8_str_len(pattern, edit needle)?
   guard n <= size
   if n == 0
@@ -144,22 +144,22 @@ private fn literal_search edit text edit view edit pattern edit needle val rever
     return
   if n == 1
     a = utf8_str_byte(edit pattern, edit needle, 0)?
-    return utf8_str_find_byte(edit text, edit view, a, reverse)?
+    return utf8_str_find_byte(.., a, reverse)?
   if n == 2
     a = utf8_str_byte(edit pattern, edit needle, 0)?
     b = utf8_str_byte(edit pattern, edit needle, 1)?
-    return utf8_str_find_pair(edit text, edit view, a, b, reverse)?
+    return utf8_str_find_pair(.., a, b, reverse)?
   last = size - n
   if !reverse
-    equal = utf8_str_starts_with(edit text, edit view, edit pattern, edit needle)?
+    equal = utf8_str_starts_with(..)?
     goto edge_result
-  equal = utf8_str_ends_with(edit text, edit view, edit pattern, edit needle)?
+  equal = utf8_str_ends_with(..)?
   edge_result:
   if equal == 1
     select.eq result reverse 0 0 last
     return
   drop(equal)
-  pos = first_possible(edit text, edit view, edit pattern, edit needle, size, n, reverse)?
+  pos = first_possible(..)?
   guard pos <= last
   guard pos != 0 else next_candidate
   start = last - pos
@@ -175,17 +175,17 @@ private fn literal_search edit text edit view edit pattern edit needle val rever
   next_candidate:
   pos += 1
   guard pos <= last
-  cut, shift, saved = search_factor(edit pattern, edit needle, n, reverse)?
+  cut, shift, saved = search_factor(..)?
   step = pos
   drop(pos)
-  pos = critical_pair_start(edit text, edit view, edit pattern, edit needle, size, n, reverse, cut, step)?
-  bits = search_byte_set(edit pattern, edit needle, n)?
+  pos = critical_pair_start(.., step)?
+  bits = search_byte_set(..)?
   tail = n - 1
   memory = 0
   candidate:
   guard pos <= last
   at = pos + tail
-  a = search_byte(edit text, edit view, size, reverse, at)?
+  a = search_byte(.., at)?
   a &= 63
   bit = bits & 1 << a
   drop(a)
@@ -197,7 +197,7 @@ private fn literal_search edit text edit view edit pattern edit needle val rever
   right:
   guard i < n else check_left
   at = pos + i
-  a = search_byte(edit text, edit view, size, reverse, at)?
+  a = search_byte(.., at)?
   b = search_byte(edit pattern, edit needle, n, reverse, i)?
   if a == b
     drop a, b
@@ -213,7 +213,7 @@ private fn literal_search edit text edit view edit pattern edit needle val rever
   guard memory < i else found
   i -= 1
   at = pos + i
-  a = search_byte(edit text, edit view, size, reverse, at)?
+  a = search_byte(.., at)?
   b = search_byte(edit pattern, edit needle, n, reverse, i)?
   if a == b
     drop a, b
@@ -232,14 +232,14 @@ namespace utf8_str
 
 fn short_edge edit text edit view val width key reverse -> index
   guard 0 < width
-  size = len(text, edit view)?
+  size = len(..)?
   guard width <= size
   extra = width < size
   select.eq extra width 8 0 extra
   count = width + extra
   start = size - count
   select.eq start reverse 0 0 start
-  sample = read_short_word(edit text, edit view, start, count)?
+  sample = read_short_word(.., start, count)?
   left = sample >> (extra << 3)
   shift = 8 - width << 3
   right = sample & (0xffffffffffffffff >> shift)
@@ -261,7 +261,7 @@ arithmetic checked
 
 static for (kind, value) in [(find, 0), (rfind, 1)]
   fn utf8_str_{kind}: str_signature
-    at = literal_search(edit text, edit view, edit pattern, edit needle, value)?
+    at = literal_search(.., value)?
 
 fn utf8_str_contains edit text edit view edit pattern edit needle -> found
   utf8_str_find .. else absent
@@ -270,9 +270,9 @@ fn utf8_str_contains edit text edit view edit pattern edit needle -> found
   found = 0
 
 private fn split_literal_once edit text edit view edit pattern edit needle val reverse -> left right:Utf8Str@text
-  at = literal_search(edit text, edit view, edit pattern, edit needle, reverse)?
+  at = literal_search(..)?
   n = utf8_str_len(pattern, edit needle)?
-  size = utf8_str_len(text, edit view)?
+  size = utf8_str_len(..)?
   after = at +% n
   utf8_str_get .. 0 at left ?
   if try utf8_str_get(.., after, size, right) return

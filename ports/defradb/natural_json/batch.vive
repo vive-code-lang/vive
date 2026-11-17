@@ -21,7 +21,7 @@ fn natural_json_batch_members src:bytes edit scratch:mutbytes spans:mutbytes -> 
   span_space .. pos ?
   guard src[pos] != 93 else close
   member:
-  end, kind = json_value_span(src, pos, edit scratch)?
+  end, kind = json_value_span(src, pos, ..)?
   width = end - pos
   static for field in [pos, width]
     write spans[edit used] u16be(field)

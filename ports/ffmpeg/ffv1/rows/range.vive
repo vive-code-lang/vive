@@ -8,7 +8,7 @@ namespace ffv1
 
 fn range_predict q:bytes big left lt top rt ll tt -> pred context sign
   let signed estimate
-  estimate, signed = pixel(q, big, left, lt, top, rt, ll, tt)?
+  estimate, signed = pixel(..)?
   pred = estimate
   sign = signed >> 63
   if sign == 0

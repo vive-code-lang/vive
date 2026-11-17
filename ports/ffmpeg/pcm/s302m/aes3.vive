@@ -195,7 +195,7 @@ private fn scan_burst bits first second edit quiet state kind
 
 fn aes3_unpack src edit dst, channels bits big mode -> out action kind
   let pairs stride lane align
-  pairs, stride, lane, align = aes_shape(channels, bits)?
+  pairs, stride, lane, align = aes_shape(..)?
   guard mode <= 3
   length = src.len
   group = pairs * stride
@@ -217,9 +217,9 @@ fn aes3_unpack src edit dst, channels bits big mode -> out action kind
     drop(packed)
     second &= mask
     if channels == 2
-      scan_burst(bits, first, second, edit quiet, edit state, edit burst)?
+      scan_burst(.., edit burst)?
     static for field in [first, second]
-      put_native(edit dst, edit written, lane, align, big, edit field)?
+      put_native(edit dst, edit written, .., edit field)?
   out, action = written, 0
   guard burst != 32 else finish
   if mode == 3

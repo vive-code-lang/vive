@@ -54,11 +54,11 @@ fn mp3_float_window history dct win:bytes edit pcm:mutbytes path dither -> produ
     fp.of_word start dither
     dither_ready:
     n = start.bits
-    a = dot8(history, dct, win, sixteen, zero, pitch, plus_flag, n)?
-    b = dot8(history, dct, win, first_end, middle_base, pitch, one, a)?
+    a = dot8(.., sixteen, zero, pitch, plus_flag, n)?
+    b = dot8(.., first_end, middle_base, pitch, one, a)?
     goto first_ready
-  a = dot8(history, dct, win, sixteen, zero, pitch, one, acc_empty)?
-  b = dot8(history, dct, win, first_end, middle_base, pitch, plus_flag, a)?
+  a = dot8(.., sixteen, zero, pitch, one, acc_empty)?
+  b = dot8(.., first_end, middle_base, pitch, plus_flag, a)?
   fp.from_bits right b ?
   if path == 1
     fp.from_bits left zero ?
@@ -75,27 +75,27 @@ fn mp3_float_window history dct win:bytes edit pcm:mutbytes path dither -> produ
     p = 16 + i
     j = 16 - i
     if path == 0
-      a = dot8(history, dct, win, p, i, pitch, plus_flag, acc_empty)?
+      a = dot8(.., i, pitch, plus_flag, acc_empty)?
       w = 32 - i
-      c = dot8(history, dct, win, p, w, pitch, one, acc_empty)?
+      c = dot8(.., pitch, one, acc_empty)?
       p = 48 - i
       w = 32 + i
-      b = dot8(history, dct, win, p, w, pitch, one, a)?
+      b = dot8(.., pitch, one, a)?
       w = 64 - i
-      d = dot8(history, dct, win, p, w, pitch, one, c)?
+      d = dot8(.., pitch, one, c)?
       fp.from_bits left zero ?
       fp.from_bits right d ?
       out = left + right
       d = out.bits
       goto write_pair
-    a = dot8(history, dct, win, p, i, pitch, one, acc_empty)?
+    a = dot8(.., i, pitch, one, acc_empty)?
     w = 512 + i
-    c = dot8(history, dct, win, p, w, sixteen, one, acc_empty)?
+    c = dot8(.., sixteen, one, acc_empty)?
     p = 32 + j
     w = 48 + j
-    b = dot8(history, dct, win, p, w, pitch, one, acc_empty)?
+    b = dot8(.., pitch, one, acc_empty)?
     w = 640 + j
-    d = dot8(history, dct, win, p, w, sixteen, one, acc_empty)?
+    d = dot8(.., sixteen, one, acc_empty)?
     fp.from_bits left d ?
     fp.from_bits right a ?
     out = left - right
@@ -111,6 +111,6 @@ fn mp3_float_window history dct win:bytes edit pcm:mutbytes path dither -> produ
     drop a, b, c, d
     i += 1
   until i >= 16
-  a = dot8(history, dct, win, middle_base, first_end, pitch, one, acc_empty)?
+  a = dot8(.., middle_base, first_end, pitch, one, acc_empty)?
   store_sample pcm sixteen a?
   produced = 32

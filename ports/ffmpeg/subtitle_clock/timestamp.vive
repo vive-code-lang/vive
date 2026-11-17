@@ -11,7 +11,7 @@ arithmetic wrapping
 
 # scanf stores %u through a native unsigned long into a 32-bit int here.
 private fn clock_field src edit pos, max continues edit state value
-  subtitle_scan_decimal(src, edit pos, 0, max, continues, edit state, edit value)?
+  subtitle_scan_decimal(src, edit pos, 0, ..)?
   value = (value & 0xffffffff ^ 0x80000000) - 0x80000000
 
 namespace realtext
@@ -21,14 +21,14 @@ private fn fields src max fields fraction edit state stamp
   cs = total = value = pos = 0
   field:
   select.eq following remaining 1 fraction 1
-  clock_field(src, edit pos, max, following, edit state, edit value)?
+  clock_field(.., following, edit state, edit value)?
   total = total * 60 + value
   remaining -= 1
   if remaining != 0
-    subtitle_scan_literal(src, edit pos, 58)?
+    subtitle_scan_literal(.., 58)?
     goto field
   if fraction != 0
-    subtitle_scan_literal(src, edit pos, 46)?
+    subtitle_scan_literal(.., 46)?
     clock_field .. 0 state cs ?
   total *= 100
   stamp = total + cs
@@ -63,11 +63,11 @@ private fn clock_part src edit pos, max follows edit state millis width
   ms = s = m = h = 0
   static for field in [h, m]
     clock_field .. 1 state field ?
-    subtitle_scan_literal(src, edit pos, 58)?
+    subtitle_scan_literal(.., 58)?
   clock_field .. 1 state s ?
-  subtitle_scan_literal(src, edit pos, 46)?
+  subtitle_scan_literal(.., 46)?
   at = pos
-  clock_field(src, edit pos, max, follows, edit state, edit ms)?
+  clock_field(.., follows, edit state, edit ms)?
   width = pos - at
   select.eq factor width 1 100 1
   select.eq factor width 2 10 factor
@@ -77,8 +77,8 @@ private fn clock_part src edit pos, max follows edit state millis width
 
 private fn pair src edit pos, max follows edit state begin end a b
   clock_part .. 1 state begin a ?
-  subtitle_scan_literal(src, edit pos, 44)?
-  clock_part(src, edit pos, max, follows, edit state, edit end, edit b)?
+  subtitle_scan_literal(.., 44)?
+  clock_part(.., edit end, edit b)?
 
 fn event_clock src max -> pts duration matched effect
   state = b = a = end = begin = pos = 0

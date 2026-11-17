@@ -50,7 +50,7 @@ private fn exchange edit data val base width i j
   a = i * width + base
   b = j * width + base
   left = width
-  swap_bytes(data, edit a, edit b, edit left)?
+  swap_bytes(..)?
 
 fn span_swap edit data edit span val i j
   with edit span as ..
@@ -86,7 +86,7 @@ private fn reverse edit data val base width count
   guard lo < hi else done
   hi -= 1
   guard lo < hi else done
-  exchange(edit data, base, width, lo, hi)?
+  exchange(.., lo, hi)?
   lo += 1
   goto next
   done:

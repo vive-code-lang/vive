@@ -91,7 +91,7 @@ private fn arguments src at edit out, first -> next flags field_at
       selected |= value
       goto more
     select.eq tag kind 4 1 2
-    after, value, updated = row_window_argument(src, colon, tag, ordinal, duplicate, edit out, events)?
+    after, value, updated = row_window_argument(src, colon, tag, ..)?
     events = updated
     drop(updated)
     if kind == 4
@@ -171,9 +171,9 @@ private fn root src key width name size at edit out -> next written flags
   let paren selected open name_at first fields
   invoke graphql_put_name src[key,width] out 40 name_at ?
   invoke graphql_put_name src[name,size] out name_at first ?
-  paren, selected, fields = arguments(src, at, edit out, first)?
+  paren, selected, fields = arguments(..)?
   invoke sdl_punct src paren 123 open ?
-  next, written = fields(src, open, edit out, fields)?
+  next, written = fields(src, open, .., fields)?
   flags = selected
 
 private fn graphql src selector_width edit out -> written
@@ -199,5 +199,5 @@ fn natural_graphql_point_request json:bytes edit work plan:mutbytes -> written s
   guard required <= plan.len
   invoke graphql_request_query json work plan width selector_width parsed ?
   if parsed != 0 return 0, parsed
-  if try point_graphql(work[0,width], selector_width, plan, result) return result, 0
+  if try point_graphql(work[0,width], .., plan, result) return result, 0
   return 0, 1

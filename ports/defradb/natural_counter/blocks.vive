@@ -53,7 +53,7 @@ fn operands field keys:bytes -> delta nonce
   amount = i64(field, inner, end)?
   drop(end)
   map_value field counter keys[16,5] at end?
-  token = i64(field, at, end)?
+  token = i64(field, ..)?
   return amount, token
 
 private fn child root:bytes links index, keys:bytes -> name_at name_size frame_at

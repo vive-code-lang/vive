@@ -7,7 +7,7 @@ fn pair(?low, val x, ?high) -> low high ! low high
   guard x < 8
 
 fn observe(val x) -> first second ! first second
-  first, second = pair(x)?
+  first, second = pair(..)?
 
 fn observe_choice(val x) -> first second ! first second
   if try pair(first, x, second)
@@ -45,7 +45,7 @@ fn exchange(take left right:word) -> right left
 fn observe_exchange(val x:word) -> action:word
   left = x
   right = 3
-  left, right = exchange(move left, move right)?
+  left, right = exchange(..)?
   return left *% 10 +% right
 
 

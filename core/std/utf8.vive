@@ -202,7 +202,7 @@ fn string_len(edit text:ref<Utf8String>) -> size
   fail
 
 fn string_is_empty(edit text:ref<Utf8String>) -> result
-  size = string_len(edit text)?
+  size = string_len(..)?
   result = size == 0
 
 fn string_is_char_boundary edit text:ref<Utf8String> index -> result
@@ -295,7 +295,7 @@ private fn shorten_string edit text val length
     fail
 
 fn utf8_string_clear(edit text)
-  shorten_string(edit text, 0)?
+  shorten_string(.., 0)?
 
 namespace utf8_string
 
@@ -306,7 +306,7 @@ fn truncate edit text val length
   if length < size
     is_char_boundary view length boundary else failed
     guard boundary == 1 else failed
-    shorten_string(edit text, length)?
+    shorten_string(..)?
     return
   return
   failed:
@@ -344,11 +344,11 @@ fn shrink_to edit text val minimum
   fail
 
 fn shrink_to_fit(edit text)
-  shrink_to(edit text, 0)?
+  shrink_to(.., 0)?
 
 fn push edit text edit scalar:Utf8Scalar
   let wire width
-  wire, width = utf8_scalar_encode(edit scalar)?
+  wire, width = utf8_scalar_encode(..)?
   unpack text encoded
   byte_vector_append_word encoded wire width else refused
   pack text encoded
@@ -362,7 +362,7 @@ fn insert edit text val at edit scalar:Utf8Scalar
   view = &text
   is_char_boundary view at boundary else held
   guard boundary == 1 else refused
-  wire, width = utf8_scalar_encode(edit scalar)?
+  wire, width = utf8_scalar_encode(..)?
   unpack text encoded
   byte_vector_insert_word encoded .. width else restore
   pack text encoded
@@ -378,10 +378,10 @@ namespace
 
 private fn string_boundary_range(edit text:ref<Utf8String>, val first stop)
   guard first <= stop
-  boundary = utf8_string_is_char_boundary(edit text, first)?
+  boundary = utf8_string_is_char_boundary(.., first)?
   guard boundary == 1
   drop(boundary)
-  boundary = utf8_string_is_char_boundary(edit text, stop)?
+  boundary = utf8_string_is_char_boundary(.., stop)?
   guard boundary == 1
 
 namespace utf8_string
@@ -437,7 +437,7 @@ fn extend_from_within edit text val first stop
 
 fn append_range edit text edit source:ref<Utf8String> val first stop
   let input:ref<ByteVector>, encoded:ByteVector
-  string_boundary_range(edit source, first, stop)?
+  string_boundary_range(edit source, ..)?
   count = stop - first
   input = &source.encoded
   unpack text encoded
@@ -495,7 +495,7 @@ fn bytes_range edit text:ref<Utf8String> val first count -> part:slice<u8>@text
   fail
 
 fn as_bytes(edit text:ref<Utf8String>) -> part:slice<u8>@text
-  size = len(edit text)?
+  size = len(..)?
   bytes_range text 0 size part?
 
 # A checked mutable range holds the original string exclusively until finish.
@@ -541,4 +541,4 @@ arithmetic checked
 
 static for (kind, value) in [(lowercase, 0), (uppercase, 1)]
   fn utf8_mut_str_make_ascii_{kind}(edit view)
-    edit_mut_str_ascii(edit view, value)?
+    edit_mut_str_ascii(.., value)?

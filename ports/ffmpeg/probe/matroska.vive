@@ -11,7 +11,7 @@ places src:bytes
 namespace probe_mkv
 
 fn child src edit cursor, limit wanted -> next body stop
-  next, body, stop = mkv_child(src, edit cursor, limit, wanted)?
+  next, body, stop = mkv_child(..)?
 
 fn metadata src media -> infoStart infoEnd
   n = src.len
@@ -73,7 +73,7 @@ fn mkv_track_info src start stop -> uid flags
   out, id, bit = 0, 0x88, 1
   static for (source, offset, target, width) in [(fallback, 1, fallback, 0x55aa), (bit, 64, zero, 0x55af), (bit, 8, zero, 0x55ab), (bit, 128, zero, 0x55ac), (bit, 256, zero, 0x55ae)]
     source = offset
-    flag(src, start, stop, id, target, bit, edit out)?
+    flag(.., target, bit, edit out)?
     id = width
   b = a = 0
   invoke ebml_find src start stop id a b ?
@@ -117,29 +117,29 @@ private table probe_aspect_den u8
 end
 
 private fn bits src edit pos, width edit dst
-  value = bits_read(src, edit pos, width)?
+  value = bits_read(..)?
   dst = value
 
 private fn vol_header src -> reorder aspectNum aspectDen
   pos, vo, flag = 1, 0, 0
   static for (offset, source) in [(8, vo), (1, flag)]
     width = offset
-    bits(src, edit pos, width, edit source)?
+    bits(.., edit source)?
   if flag != 0
     pos +%= 7
   width, aspect = 4, 0
-  bits(src, edit pos, width, edit aspect)?
+  bits(.., edit aspect)?
   if aspect == 15
     width, x, y = 8, 0, 0
     static for field in [x, y]
-      bits(src, edit pos, width, edit field)?
+      bits(.., edit field)?
     goto control
   y = x = aspect
   invoke probe_aspect_num x ?
   invoke probe_aspect_den y ?
   control:
   width = 1
-  bits(src, edit pos, width, edit flag)?
+  bits(.., edit flag)?
   if flag == 0
     if vo != 1
       guard vo == 17 else delayed
@@ -150,7 +150,7 @@ private fn vol_header src -> reorder aspectNum aspectDen
     goto done
   pos +%= 2
   delay = 0
-  bits(src, edit pos, width, edit delay)?
+  bits(.., edit delay)?
   done:
   reorder = delay ^ 1
   aspectNum, aspectDen = x, y

@@ -38,7 +38,7 @@ private fn scanline packet edit dst, shared offset size edit pos left, base room
   guard left != 0 else done
   guard pos < size
   guard 1 < size - pos
-  ctrl = packet_byte(packet, dst, pos, shared, offset)?
+  ctrl = packet_byte(.., pos, shared, offset)?
   pos += 1
   if ctrl <= 127
     n = ctrl + 1
@@ -61,7 +61,7 @@ private fn scanline packet edit dst, shared offset size edit pos left, base room
   end = put + n
   guard end <= stride else done
   guard end <= room
-  value = packet_byte(packet, dst, pos, shared, offset)?
+  value = packet_byte(.., pos, shared, offset)?
   at = base + put
   byte_fill(edit dst, at, n, value)?
   drop(value)
@@ -92,7 +92,7 @@ private fn decode_plane packet edit dst, shared offset size begin capacity origi
     bound:
     guard begin <= line, line <= capacity
     room = capacity -% line
-    scanline(packet, edit dst, shared, offset, size, edit pos, edit len, line, room, logical)?
+    scanline(.., edit len, line, room, logical)?
     drop(len)
     lp +%= 2
     line +%= stride

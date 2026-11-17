@@ -37,7 +37,7 @@ private fn qtre_layout width height depth -> groups unit work bound
 
 fn qtrle_encode_sizes width height depth -> work bound
   let groups unit
-  groups, unit, work, bound = qtre_layout(width, height, depth)?
+  groups, unit, work, bound = qtre_layout(..)?
 
 namespace qtre
 
@@ -72,7 +72,7 @@ private fn equal src prev a b count -> equal
 private fn matching_row src prev row y height pitch flipped oldPitch oldFlip -> equal
   offset .. a ?
   offset .. oldPitch oldFlip b ?
-  equal = equal(src, prev, a, b, row)?
+  equal = equal(.., row)?
 
 private fn pixel src at unit -> value
   if unit == 2 return Word(src.u16be[at])
@@ -218,7 +218,7 @@ namespace
 
 fn qtrle_encode src prev edit work dst:mutbytes width height pitch flipped oldPitch oldFlip depth ordinal gop -> size key
   let groups unit scratch bound a
-  groups, unit, scratch, bound = qtre_layout(width, height, depth)?
+  groups, unit, scratch, bound = qtre_layout(..)?
   guard scratch <= work.len
   guard bound <= dst.len
   row = groups * unit
@@ -235,7 +235,7 @@ fn qtrle_encode src prev edit work dst:mutbytes width height pitch flipped oldPi
   qtre_plane prev height row oldPitch oldFlip?
   prefix:
   guard first != height else header
-  same = qtre_matching_row(src, prev, row, first, height, pitch, flipped, oldPitch, oldFlip)?
+  same = qtre_matching_row(src, prev, row, first, ..)?
   field = same
   drop(same)
   guard field != 0 else suffix
@@ -243,7 +243,7 @@ fn qtrle_encode src prev edit work dst:mutbytes width height pitch flipped oldPi
   goto prefix
   suffix:
   y = end - 1
-  same = qtre_matching_row(src, prev, row, y, height, pitch, flipped, oldPitch, oldFlip)?
+  same = qtre_matching_row(..)?
   field = same
   drop(same)
   guard field != 0 else header
@@ -272,7 +272,7 @@ fn qtrle_encode src prev edit work dst:mutbytes width height pitch flipped oldPi
     qtre_offset .. oldPitch oldFlip b ?
     plan:
     qtre_plan src prev work a b groups unit intra?
-    newPos = qtre_emit(src, work, dst, a, groups, unit, depth, edit pos)?
+    newPos = qtre_emit(src, work, dst, a, groups, ..)?
     pos = newPos
     drop newPos, a, b
     y += 1

@@ -34,7 +34,7 @@ private fn run data edit pos, limit n -> value
   guard n < 32
   width = n - 1
   guard (pos + width) <= limit
-  low = bits_read_le(data, edit pos, width)?
+  low = bits_read_le(data, ..)?
   value = low | (1 << width)
 
 private fn tail data edit pos, maximum -> value
@@ -43,7 +43,7 @@ private fn tail data edit pos, maximum -> value
     clz width maximum
     width = 63 - width
     cut = (1 << width + 1) - maximum - 1
-    v = bits_read_le(data, edit pos, width)?
+    v = bits_read_le(data, ..)?
     cut &= 0xffffffff
     if v >= cut
       bits_read_le data pos 1 bit?
@@ -195,14 +195,14 @@ private fn wv_midpoint data edit pos, limit edit base addend, allowed -> value
 # One channel keeps its three median estimates, level, error limit and bitrate in 28 bytes.
 private fn decode_channel data edit channel edit pos, limit symbol hybrid_rate -> sample
   let base span sign
-  base, span = wv_range(edit channel, symbol)?
+  base, span = wv_range(..)?
   allowed = channel.u32le[16]
   if allowed == 0
-    value = wv_tail(data, edit pos, span)?
+    value = wv_tail(.., span)?
     ret = base + value & 0xffffffff
     guard pos < limit
     goto sign
-  value = wv_midpoint(data, edit pos, limit, edit base, edit span, allowed)?
+  value = wv_midpoint(.., edit span, allowed)?
   ret = value
   sign:
   bits_read_le data pos 1 sign?

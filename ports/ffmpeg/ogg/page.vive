@@ -177,7 +177,7 @@ fn mux_page src edit dst:mutbytes pos serial seq bos eos granule -> next complet
     dst[out] = octet
     p += 1
     out += 1
-  next_seq = seal_page(edit dst, total, serial, seq, f, g, count)?
+  next_seq = seal_page(.., f, g, count)?
   next, complete, written = p, done, total
 
 # The caller has filled the lacing table and body. Seal exactly that page.

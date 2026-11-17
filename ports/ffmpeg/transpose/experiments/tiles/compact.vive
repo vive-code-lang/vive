@@ -49,7 +49,7 @@ private fn square4_4: square8_1_signature
     source, target = read_pair(src, edit s, srcStep)?
   shift, mask = 32, 0xffffffff
   static for (source, target) in [(a0, b0), (a1, b1), (c0, e0), (c1, e1)]
-    transpose_pair(edit source, edit target, shift, mask)?
+    transpose_pair(edit source, edit target, ..)?
   static for (source, target) in [(a0, c0), (b0, e0), (a1, c1), (b1, e1)]
     write_pair(dst, edit d, step, source, target)?
 

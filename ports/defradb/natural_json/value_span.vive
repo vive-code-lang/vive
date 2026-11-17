@@ -90,7 +90,7 @@ private fn token src at edit work:mutbytes -> next kind
   kind = 3
   return
   number:
-  next, tail = number(src, at)?
+  next, tail = number(..)?
   kind = 4
   return
   string:
@@ -227,7 +227,7 @@ fn value_span src at edit scratch:mutbytes -> next kind
   let pos root depth issue
   guard src.len <= 4096
   span_space .. first ?
-  pos, root, depth, issue = span_walk(src, first, edit scratch, 0)?
+  pos, root, depth, issue = span_walk(.., 0)?
   guard issue == 0
   bytes.load ch src pos else finish
   guard !(ch in [44, 93, 125]) else finish

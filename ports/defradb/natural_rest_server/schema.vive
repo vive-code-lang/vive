@@ -4,7 +4,7 @@ import ../natural_schema/bind.vive
 # Return the validated binding and its collection name for HTTP routing.
 fn rest_schema sdl:bytes edit bind records work:mutbytes -> bound name_at name_len version_prefix:word
   let written record_bytes keyword width collection length:word
-  written, record_bytes = natural_schema_binding(sdl, edit bind, edit records, edit work)?
+  written, record_bytes = natural_schema_binding(..)?
   invoke sdl_name sdl 0 keyword width ?
   next = keyword +% width
   invoke sdl_name sdl next collection length ?

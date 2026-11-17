@@ -149,7 +149,7 @@ private fn find edit entries:ref<Vector<WaveInfoEntry>> key byMux -> index
 
 private fn put edit entries:Vector<WaveInfoEntry> edit src edit id, at len
   let raw mux, item:WaveInfoEntry, text:PackedBytes
-  raw, mux = codes(edit id)?
+  raw, mux = codes(..)?
   view = &entries
   find view raw 0 index else missing
   vector_swap_remove entries .. ?
@@ -178,7 +178,7 @@ private fn info_read(edit entries:Vector<WaveInfoEntry>, edit src)
     end = pos + size
     item:
     guard pos != end else list
-    next, at, len = probe_wave_tag(src, pos, end)?
+    next, at, len = probe_wave_tag(.., end)?
     read src[edit pos] u32be(id)
     declared = src.u32le[pos]
     pos = next
@@ -191,7 +191,7 @@ private fn info_read(edit entries:Vector<WaveInfoEntry>, edit src)
       guard src[pos - 1] != 0 else store
       len += 1
       store:
-      info_put(edit entries, edit src, edit id, at, len)?
+      info_put(..)?
     drop at, len
     goto item
 
@@ -241,7 +241,7 @@ private fn write_value edit dst edit pos, key edit item:ref<WaveInfoEntry>
 private fn identity edit dst edit pos, key
   let next
   n = 13
-  at, next = field(dst, edit pos, key, n)?
+  at, next = field(..)?
   # The pinned muxer ID is "Lavf62.12.101".
   write dst[edit at] u64be(0x4c61766636322e31) u32be(0x322e3130)
   dst[at] = 0x31
@@ -256,7 +256,7 @@ private fn render edit entries:ref<Vector<WaveInfoEntry>> edit dst, exact pipe p
   i += 1
   if key == 0x49534654
     guard exact == 0 else keys
-    identity(edit dst, edit pos, key)?
+    identity(..)?
     found = 1
     goto keys
   find .. mux index else keys

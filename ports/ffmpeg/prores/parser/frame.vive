@@ -40,7 +40,7 @@ fn frame_fields packet:bytes tag -> width height coded_width coded_height interl
   guard 20 <= packet.u16be[8]
   read packet[16] u32be(dimensions) u8(flags)
   alpha = packet[25]
-  pixel = pixel(tag, flags, edit alpha)?
+  pixel = pixel(..)?
   width = dimensions >> 16
   height = dimensions & 0xffff
   coded_width = word_round_mask(width, 15)?

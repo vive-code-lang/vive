@@ -37,7 +37,7 @@ private fn track indices gray:bytes edit x y, big track field_mask sign_bit
   negative = odd & sign_bit
   at = track << 3
   base_at = at + 4
-  write_pair(edit x, edit y, big, base_at, at, o, e, negative)?
+  write_pair(.., at, o, e, negative)?
 
 # Each input pair is two host-order 16-bit indices. The sign bit follows
 # the position field. Emit integer positions and the IEEE f32 signs in order.
@@ -46,7 +46,7 @@ fn five_tracks indices gray:bytes bits big edit x y
   field_mask = sign_bit - 1
   track = 0
   repeat
-    track(indices, gray, edit x, edit y, big, track, field_mask, sign_bit)?
+    track(..)?
     track += 1
   until track >= 5
 
@@ -92,7 +92,7 @@ private fn eight_track indices edit x y, big track edit base other
     field += track
   at = track << 2
   other_at = at + 16
-  acelp_write_pair(edit x, edit y, big, at, other_at, base, other, negative)?
+  acelp_write_pair(edit x, edit y, big, at, ..)?
 
 # Two triplets and a final pair occupy different tracks in the 40-sample
 # subframe. The first four input words carry the base signs.
@@ -108,4 +108,4 @@ fn eight_pulses indices big edit x y
   p3, p7 = last_pair(code)?
   static for (offset, source, target) in [(0, p0, p4), (1, p1, p5), (2, p2, p6), (3, p3, p7)]
     track = offset
-    eight_track(indices, edit x, edit y, big, track, edit source, edit target)?
+    eight_track(.., edit source, edit target)?

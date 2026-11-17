@@ -89,7 +89,7 @@ private fn operating_points src edit pos, limit cap edit level tier
   advance .. 64 ?
   field .. 1 flag ?
   if flag != 0
-    uvlc(src, edit pos, limit, cap)?
+    uvlc(..)?
   field .. 1 model ?
   guard model != 0 else display
   field .. 5 delay_width ?
@@ -170,10 +170,10 @@ fn sequence_payload src limit -> profile level tier depth mono chroma_x chroma_y
     field .. 5 parsed_level ?
     parsed_tier = 0
     goto tools
-  operating_points(src, edit pos, limit, cap, edit parsed_level, edit parsed_tier)?
+  operating_points(.., edit parsed_level, edit parsed_tier)?
   tools:
-  sequence_tools(src, edit pos, cap, reduced)?
-  parsed_depth, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_description, parsed_primaries, parsed_transfer, parsed_matrix, parsed_range = color(src, edit pos, cap, parsed_profile)?
+  sequence_tools(..)?
+  parsed_depth, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_description, parsed_primaries, parsed_transfer, parsed_matrix, parsed_range = color(.., parsed_profile)?
   advance .. 1 ?
   parsed_valid = pos == limit
   return parsed_profile, parsed_level, parsed_tier, parsed_depth, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_description, parsed_primaries, parsed_transfer, parsed_matrix, parsed_range, parsed_valid

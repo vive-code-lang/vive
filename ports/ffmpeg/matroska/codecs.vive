@@ -53,7 +53,7 @@ fn codec src start end type edit codec
 # Its required CodecDelay represents pre-skip at 48 kHz to the nearest ns.
 fn opus_private src at size rate channels track end delay
   let ch skip inputRate gain
-  ch, skip, inputRate, gain = opus_head(src, at, size)?
+  ch, skip, inputRate, gain = opus_head(..)?
   guard ch == channels, inputRate == rate
   id, a, b = 0x56aa, 0, 0
   invoke ebml_find src track end id a b ?
@@ -91,13 +91,13 @@ fn avc_private src start length
     guard count
     at += 1
     nal = 7
-    avc_sets(src, edit at, end, edit count, nal)?
+    avc_sets(.., nal)?
     guard at < end
     count = src[at]
     guard 0 < count
     at += 1
     nal = 8
-    avc_sets(src, edit at, end, edit count, nal)?
+    avc_sets(.., nal)?
     if at != end
       guard 4 <= (end - at)
       guard src[at] & 0xfc == 0xfc
@@ -110,7 +110,7 @@ fn avc_private src start length
         field = src[at]
       at += 1
       nal = 13
-      avc_sets(src, edit at, end, edit count, nal)?
+      avc_sets(.., nal)?
       guard at == end
     return
   fail

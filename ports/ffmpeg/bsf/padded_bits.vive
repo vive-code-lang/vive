@@ -23,7 +23,7 @@ fn bsf_read_padded packet:bytes edit pos, width -> value
 namespace ff_read
 
 fn capped src:bytes edit pos, cap width -> value
-  value = bsf_read_padded(src, edit pos, width)?
+  value = bsf_read_padded(src, ..)?
   pos = min(pos, cap)
 
 # One complete word covers an interior field of at most 56 bits even
@@ -37,5 +37,5 @@ fn padded_word src:bytes edit pos, width -> value
   pos +%= width
   return part
   padded:
-  tail = bsf_read_padded(src, edit pos, width)?
+  tail = bsf_read_padded(src, ..)?
   value = tail

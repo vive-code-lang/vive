@@ -134,7 +134,7 @@ private fn stock_wide_alpha(edit state, dst)
 # with its integer multiply-by-257 rule; output alpha is fully opaque.
 fn adobe_output edit state edit dst
   if state[13] == 1
-    stock_wide_alpha(edit state, dst)?
+    stock_wide_alpha(..)?
     return
   layout = state[3]?
   if layout == 12
@@ -144,7 +144,7 @@ fn adobe_output edit state edit dst
     w = state[0]?
     h = state[1]?
     i = 3
-    adobe_widen(edit state, dst, i, w, h)?
+    adobe_widen(.., i, w, h)?
     return
   if layout != 14
     guard layout == 15 else done
@@ -156,7 +156,7 @@ fn adobe_output edit state edit dst
   area = w *% h
   i = 0
   repeat
-    adobe_widen(edit state, dst, i, w, h)?
+    adobe_widen(.., i, w, h)?
     i +%= 1
   until i >= n
   guard layout != 12 else done

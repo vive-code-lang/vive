@@ -37,7 +37,7 @@ fn skip text at -> next
 
 # Natural slot names start with a letter and have at most 31 ASCII characters.
 fn name text at -> start width
-  first = skip(text, at)?
+  first = skip(..)?
   lower = text[first] | 32
   guard 97 <= lower, lower <= 122
   size = text.len
@@ -59,7 +59,7 @@ fn name text at -> start width
   return first, count
 
 fn punct text at expected -> next
-  pos = skip(text, at)?
+  pos = skip(..)?
   guard text[pos] == expected
   next = pos + 1
 
@@ -104,7 +104,7 @@ fn unresolved_kind(name)
 # Read the common type keyword, available collection name and opening brace.
 fn collection_header text at -> name_at name_len next
   let keyword width name length:word
-  keyword, width = name(text, at)?
+  keyword, width = name(..)?
   guard width == 4
   guard text.u32be[keyword] == 0x74797065
   pos = keyword + width
@@ -117,7 +117,7 @@ fn collection_header text at -> name_at name_len next
 # Read field and kind names without resolving the kind in a collection registry.
 fn field_tokens text at -> field_at field_len kind_at kind_len
   let name length kind width:word
-  name, length = name(text, at)?
+  name, length = name(..)?
   invoke available text[name,length] 128 ?
   pos = name + length
   colon = punct(text, pos, 58)?
@@ -130,7 +130,7 @@ fn declaration_layout text at -> next name_at name_len first second
   let fa fw ka kw fb bw kb tw same name length:word
   size = text.len
   guard size <= 4096
-  name, length, pos = collection_header(text, at)?
+  name, length, pos = collection_header(..)?
   fa, fw, ka, kw = field_tokens(text, pos)?
   pos = ka + kw
   after = skip(text, pos)?

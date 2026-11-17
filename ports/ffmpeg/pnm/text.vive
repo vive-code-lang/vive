@@ -38,7 +38,7 @@ fn token src at edit start stop next
     guard space == 1 else begin
     start += 1
     goto skip
-  comment(src, start, n, edit next)?
+  comment(src, start, ..)?
   start = next
   goto skip
   begin:
@@ -48,7 +48,7 @@ fn token src at edit start stop next
   if stop < n
     byte = src[stop]
     if byte == 35
-      comment(src, stop, n, edit next)?
+      comment(src, stop, ..)?
       return
     space .. ?
     guard space == 1 else scan

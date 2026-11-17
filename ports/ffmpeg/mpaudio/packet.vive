@@ -21,7 +21,7 @@ fn prefix src:bytes edit info:mutbytes -> kind extent
     code = src[2]
     code &= 240
     guard 0 < code
-    frame = header(src, info)?
+    frame = header(..)?
     return 1, frame
   if n < 10 return 0, 10
   major = src[3]

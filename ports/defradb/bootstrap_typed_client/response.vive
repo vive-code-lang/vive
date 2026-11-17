@@ -16,11 +16,11 @@ fn emit_value edit field:ref<Field> edit out:mutbytes -> size:word
   bytes.store out 3 value ?
   return 4
   text:
-  count = text_length(edit field)?
+  count = text_length(..)?
   bytes.store out 2 3 ?
   at = 0
   while at < count
-    value = text_byte(edit field, at)?
+    value = text_byte(.., at)?
     pos = at +% 3
     bytes.store out pos value ?
     drop(value)

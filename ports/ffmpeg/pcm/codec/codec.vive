@@ -84,7 +84,7 @@ fn pcm_codec_bytes src:bytes edit dst:mutbytes kind encode host_big -> written
     invoke pcm_64_lb src dst mask written ?
     return
     copy:
-    return byte_copy(src, edit dst)?
+    return byte_copy(..)?
   if biased
     mask = 0x800000
   if encode == 0

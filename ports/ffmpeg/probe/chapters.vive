@@ -33,7 +33,7 @@ fn chapter_atom src at limit edit previous -> id start stop high titleAt titleSi
     guard (last ^ 0x8000000000000000) >= (first ^ 0x8000000000000000) else skip
   tag, cursor = 0x80, at
   next_display:
-  next, a, b = mkv_child(src, edit cursor, limit, tag)?
+  next, a, b = mkv_child(.., tag)?
   if a != 0
     text = 0x85
     titleAt, titleSize = mkv_text(src, a, b, text)?

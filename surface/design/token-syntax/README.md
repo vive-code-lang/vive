@@ -6,13 +6,13 @@ The target is **at most 423,441 authored tokens** across the 682 physical produc
 
 ## Production measurements
 
-At the [production revision](https://github.com/vive-code-lang/vive/tree/254790f28469f675152c77f3cf8bc763d13e07d9), the eligible corpus uses **586,195 tokens**, or **1.4447×** as compact as Core. Reaching 2× requires removing **162,754 more tokens**. All 682 roots pass admission. Every paired procedure uses a logical Surface declaration. The 16 design-sample modules take 3,798 tokens against 7,962 in Core, or 2.10×.
+At the [production revision](https://github.com/vive-code-lang/vive/tree/b4ecfd374a94435f4a713891e614ee9b31350a52), the eligible corpus uses **577,444 tokens**, or **1.4666×** as compact as Core. Reaching 2× requires removing **154,003 more tokens**. All 682 roots pass admission. Every paired procedure uses a logical Surface declaration. The 16 design-sample modules take 3,796 tokens against 7,962 in Core, or 2.10×.
 
 | Production files | Files | Core tokens | Surface tokens |
 | --- | ---: | ---: | ---: |
-| Stdlib | 136 | 194,810 | 128,728 |
-| DefraDB | 139 | 125,247 | 88,720 |
-| FFmpeg | 407 | 526,826 | 368,747 |
+| Stdlib | 136 | 194,810 | 128,217 |
+| DefraDB | 139 | 125,247 | 87,975 |
+| FFmpeg | 407 | 526,826 | 361,252 |
 
 Run `python3 surface/design/token-syntax/count.py --working-tree` to reproduce the count. It charges all eight shared implementation modules once across their importers, including their 4,574 eligible tokens. Direct calls now introduce typed result places. The 1,024-call compiler workload took 69.07 ms with inferred destinations and 71.31 ms with explicit local bindings. Scoped record bindings reproduced their explicit Core instructions in all 56 migrated modules. G.711, CRC and retained FFV1 row exports reproduced native objects on both targets. The 21-name schema registry matched 31,755 observations per host and improved all 18 timed comparisons on both hosts. The three HTTP parsers ran 24 paired blocks for complete, rejected and mixed requests per host. [Runtime, compile time and rebuild time](../../../benchmarks/results/2026-11-16-surface-protocols/README.md)
 

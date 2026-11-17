@@ -41,7 +41,7 @@ fn plan src -> width height count plays first idat idat_end palette trans clear
   entries = trns = pal = phase = default_bytes = default_end = default_at = frame_bytes = mode = control = sequence = frames = loops = expected = 0
   pos = 33
   chunk:
-  kind, n, data, next = png_file_chunk(src, pos)?
+  kind, n, data, next = png_file_chunk(..)?
   png_file_name(kind)?
   at = pos +% 4
   end = next -% 4
@@ -63,7 +63,7 @@ fn plan src -> width height count plays first idat idat_end palette trans clear
     goto advance
   if kind == 0x6663544c
     guard frames < expected, n == 26
-    sequence(src, data, edit sequence)?
+    sequence(..)?
     if frames == 0
       control = pos
       goto open_frame
@@ -77,7 +77,7 @@ fn plan src -> width height count plays first idat idat_end palette trans clear
     goto advance
   if kind == 0x66644154
     guard mode == 2, 4 <= n
-    sequence(src, data, edit sequence)?
+    sequence(..)?
     frame_bytes +%= n -% 4
     goto advance
   if kind == 0x504c5445
@@ -138,7 +138,7 @@ private fn frame_fields src pos -> w h left top time flags
 # FFmpeg demux clock rounds to nearest at 100,000 ticks/second.
 fn frame src pos -> next width height x y delay ops ticks
   let w h left top time flags kind n data stop
-  w, h, left, top, time, flags = frame_fields(src, pos)?
+  w, h, left, top, time, flags = frame_fields(..)?
   num = time >> 16
   den = time & 65535
   select.eq den den 0 100 den
@@ -167,7 +167,7 @@ fn copy_range src, offsets:span width height plays limit nonkey -> skip wanted
   guard nonkey == 0 else count
   while i != n
     pos = offsets[i]
-    w, h, x, y, delay, flags = frame_fields(src, pos)?
+    w, h, x, y, delay, flags = frame_fields(..)?
     guard w == width, h == height else advance
     guard (flags & 255) != 0 else count
     dispose = flags >> 8

@@ -34,7 +34,7 @@ private fn flip count bias near k -> flip
   done:
 
 fn decode raw count bias near k -> error
-  flip = flip(count, bias, near, k)?
+  flip = flip(..)?
   sext error raw 32
   if error & 1
     error +%= 1
@@ -52,7 +52,7 @@ fn encode residual range count bias near k -> error code
   if folded >= 0x8000000000000000
     folded +%= range
   guard folded < range
-  flip = flip(count, bias, near, k)?
+  flip = flip(..)?
   if folded < (range +% 1 >> 1)
     error = folded
     code = folded <<% 1

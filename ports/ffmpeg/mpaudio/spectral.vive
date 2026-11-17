@@ -55,7 +55,7 @@ fn reorder edit hybrid scratch:mutbytes rate block mixed -> bands
     row = rate * 13
     repeat
       width = mp3_short_band[row + band]
-      reorder_band(hybrid, scratch, edit pos, edit width)?
+      reorder_band(..)?
       band += 1
     until band >= 13
   bands = count
@@ -119,11 +119,11 @@ fn antialias_fixed edit hybrid:mutbytes block mixed big -> boundaries
       coeff = mp3_csa_fixed[i + 1]
       a = mulh(edit y, edit coeff)?
       a = mid - a << 2
-      native_write(hybrid, left, big, edit a)?
+      native_write(.., left, big, edit a)?
       coeff = mp3_csa_fixed[i + 2]
-      b = mulh(edit x, edit coeff)?
+      b = mulh(.., edit coeff)?
       b = mid + b << 2
-      native_write(hybrid, right, big, edit b)?
+      native_write(.., right, big, edit b)?
       drop x, y, mid, a, b
       left -= 4
       right += 4

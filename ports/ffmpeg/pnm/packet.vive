@@ -73,7 +73,7 @@ private fn field src edit at, mode ceiling edit value complete separated
   wait:
 
 private fn extent k w h limit edit size count
-  pnm_layout(k, w, h, limit, edit size)?
+  pnm_layout(k, w, h, ..)?
   count = w * h
   if k != 3
     guard k == 6 else done
@@ -140,29 +140,29 @@ private fn scan src eof recover -> status kind width height maxval raster pixel_
   guard 49 <= k, k <= 54
   k -= 48
   ceiling = mode = sep = got = field = at = 0
-  field(src, edit at, mode, ceiling, edit field, edit got, edit sep)?
+  field(.., edit field, edit got, edit sep)?
   guard got == 1 else wait
   w = 0
   # av_image_check_size requires 8*(w+128)*(h+128) < INT_MAX.
   # Reject positive prefixes too large for even one line, without waiting for EOF.
   ceiling = 2147483646 / 1032 - 128
   mode = 1
-  field(src, edit at, mode, ceiling, edit w, edit got, edit sep)?
+  field(.., edit w, edit got, edit sep)?
   guard got == 1 else wait
   h = 0
   field = (w + 128) * 8
   ceiling = 2147483646 / field - 128
-  field(src, edit at, mode, ceiling, edit h, edit got, edit sep)?
+  field(.., edit h, edit got, edit sep)?
   guard got == 1 else wait
   limit = 1
   guard !(k in [1, 4]) else extent
   mode, ceiling = 2, 65535
-  field(src, edit at, mode, ceiling, edit limit, edit got, edit sep)?
+  field(.., edit limit, edit got, edit sep)?
   guard got == 1 else wait
   extent:
   guard sep == 1
   count = size = 0
-  extent(k, w, h, limit, edit size, edit count)?
+  extent(..)?
   if k >= 4
     stop = at + size
     guard stop <= 2147483647
@@ -171,7 +171,7 @@ private fn scan src eof recover -> status kind width height maxval raster pixel_
     stop = n
     goto ready
   comment = closed = stop = 0
-  plain_end(src, at, eof, edit stop, edit closed, edit comment)?
+  plain_end(..)?
   if recover == 1
     guard closed != 1 else ready
     result = comment + 2
@@ -179,7 +179,7 @@ private fn scan src eof recover -> status kind width height maxval raster pixel_
   cursor, i, value = at, 0, 0
   samples:
   if i < count
-    digit(src, edit cursor, stop, k, limit, closed, edit value, edit got)?
+    digit(src, edit cursor, ..)?
     if got == 1
       i += 1
       goto samples
@@ -199,7 +199,7 @@ namespace pnm
 
 fn packet src eof -> status kind width height maxval raster pixel_bytes consumed
   recover = 0
-  status, kind, width, height, maxval, raster, pixel_bytes, consumed = packet_scan(src, eof, recover)?
+  status, kind, width, height, maxval, raster, pixel_bytes, consumed = packet_scan(..)?
 
 # On an already rejected, header-valid packet, recover the framing separately
 # from sample decoding. For plain data, discard everything scanned so far and
@@ -209,14 +209,14 @@ fn packet_recover src eof state -> next_state consumed
   guard eof <= 1, state <= 2
   if state == 0
     request = 1
-    status, kind, width, height, limit, raster, pixels, stop = packet_scan(src, eof, request)?
+    status, kind, width, height, limit, raster, pixels, stop = packet_scan(.., request)?
     guard 0 < status
     next_state = status - 1
     consumed = stop
     return
   closed = stop = at = 0
   comment = state - 1
-  packet_plain_end(src, at, eof, edit stop, edit closed, edit comment)?
+  packet_plain_end(..)?
   next_state = if closed == 1 then 0 else comment + 1
   consumed = stop
 
@@ -236,7 +236,7 @@ private fn plain_decode src edit at, stop, dst:mutbytes k width height limit
   while y < height
     x, acc, mask = 0, 0, 128
     pixel:
-    digit(src, edit at, stop, k, limit, closed, edit value, edit got)?
+    digit(..)?
     guard got == 1
     x +%= 1
     if k == 1
@@ -263,19 +263,19 @@ namespace pnm
 
 fn packet_decode src edit dst:mutbytes eof -> written consumed
   let status k w h limit raster size stop
-  status, k, w, h, limit, raster, size, stop = packet(src, eof)?
+  status, k, w, h, limit, raster, size, stop = packet(..)?
   guard status == 1
   guard size <= dst.len
   if k < 4
-    packet_plain_decode(src, edit raster, stop, dst, k, w, h, limit)?
+    packet_plain_decode(src, edit raster, .., w, h, limit)?
     goto done
   if k == 4
     out = 0
-    copy(src, edit raster, dst, edit out, size)?
+    copy(src, edit raster, .., size)?
     goto done
   # The pinned raw decoder normalizes even samples greater than MAXVAL.
   out = 0
-  samples(src, edit raster, dst, k, limit, size, out)?
+  samples(src, edit raster, dst, k, .., out)?
   done:
   return size, stop
 

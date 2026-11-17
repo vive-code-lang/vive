@@ -55,7 +55,7 @@ fn ffv1_private src at size
 fn track_audio_rate src start stop -> outRate
   id = 0xe1
   b = a = audioEnd = audio = 0
-  ebml_find(src, start, stop, id, edit audio, edit audioEnd)?
+  ebml_find(.., stop, id, edit audio, edit audioEnd)?
   id = 0x78b5
   ebml_find(src, audio, audioEnd, id, edit a, edit b)?
   guard a == 0 else explicit
@@ -80,7 +80,7 @@ fn timing src cursor end scale rate -> delayNs delayTicks skipSamples prerollNs 
   ebml_find(src, cursor, end, id, edit start, edit stop)?
   guard 0 < start
   id = 0x56aa
-  ebml_field(src, start, stop, id, zero, edit ns)?
+  ebml_field(.., stop, id, zero, edit ns)?
   guard ns <= 0x7fffffffffffffff, 0 < scale, scale <= 0x7fffffffffffffff, 0 < rate
   billion, near = 1000000000, 5
   ticks = av_rescale_rnd(ns, 1, scale, near)?
@@ -88,14 +88,14 @@ fn timing src cursor end scale rate -> delayNs delayTicks skipSamples prerollNs 
   samples = av_rescale_rnd(ns, rate, billion, near)?
   guard samples <= 0x7fffffff
   id, preroll = 0x56bb, 0
-  ebml_field(src, start, stop, id, zero, edit preroll)?
+  ebml_field(.., stop, id, zero, edit preroll)?
   guard preroll <= 0x7fffffffffffffff
   if preroll == 0
     lead = 0
     goto publish
   # The container converts SeekPreRoll at OutputSamplingFrequency, falling
   # back to SamplingFrequency. Opus pre-skip remains on its fixed 48 kHz clock.
-  seekRate = audio_rate(src, start, stop)?
+  seekRate = audio_rate(..)?
   lead = av_rescale_rnd(preroll, seekRate, billion, near)?
   guard lead <= 0x7fffffff
   publish:
@@ -103,4 +103,4 @@ fn timing src cursor end scale rate -> delayNs delayTicks skipSamples prerollNs 
 
 fn delay src cursor end scale rate -> delayNs delayTicks skipSamples
   let prerollNs prerollSamples
-  delayNs, delayTicks, skipSamples, prerollNs, prerollSamples = timing(src, cursor, end, scale, rate)?
+  delayNs, delayTicks, skipSamples, prerollNs, prerollSamples = timing(..)?

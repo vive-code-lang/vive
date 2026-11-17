@@ -20,11 +20,11 @@ private fn hm_buckets(edit cap, need)
   size:
   limit = cap
   hm_live_capacity limit either
-  if need > limit
-    guard cap <= 9223372036854775807
-    cap +%= cap
-    cap = max(cap, 8)
-    goto size
+  if need <= limit return
+  guard cap <= 9223372036854775807
+  cap +%= cap
+  cap = max(cap, 8)
+  goto size
 
 # reserve counts live entries, rather than raw buckets.
 fn map_init<K,V> ?map:HashMap<K,V> reserve -> map
@@ -173,12 +173,14 @@ private fn insert_at<K,V> edit cells edit mask pos take hash take key take value
   cap = mask +% 1
   limit = cap
   live_capacity limit either
-  if n >= limit
-    n +%= 1
-    buckets cap n else refused
-    rehash .. cap else refused
-    drop(pos)
-    gap .. else refused
+  if n < limit
+    goto insert
+  n +%= 1
+  buckets cap n else refused
+  rehash .. cap else refused
+  drop(pos)
+  gap .. else refused
+  insert:
   pack bucket ..
   if try slots.put(cells, pos, bucket) return
   unpack bucket ..
@@ -208,6 +210,7 @@ private fn hm_write<K,V> edit map take key take value, replace -> inserted ! key
     broken:
     fault()
     broken_update:
+    drop(bucket)
     fault()
 
 fn map_put<K,V> edit map take key take value ! key value

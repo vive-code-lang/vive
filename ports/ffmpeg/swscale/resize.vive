@@ -165,9 +165,9 @@ fn sws_resize edit src edit dst, fmt filter sw sh dw dh ss ds -> written
   guard 4 <= fmt, fmt <= 6
   goto matrix
   gray:
-  sws_gray_resize(edit src, edit dst, fmt, filter, sw, sh, dw, dh, ss, ds, xs, ys)?
+  sws_gray_resize(edit src, edit dst, fmt, filter, ..)?
   goto done
   matrix:
-  sws_rgb_resize(edit src, edit dst, fmt, filter, sw, sh, dw, dh, ss, ds, xs, ys)?
+  sws_rgb_resize(edit src, edit dst, fmt, filter, ..)?
   done:
   written = end

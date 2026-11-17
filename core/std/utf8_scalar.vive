@@ -21,7 +21,7 @@ fn value edit scalar -> value
 
 # The first byte occupies the high end of wire, as in a byte-vector window.
 fn encode edit scalar -> wire width
-  code = value(edit scalar)?
+  code = value(..)?
   if code < 128
     wire = code <<% 56
     width = 1
@@ -55,7 +55,7 @@ fn encode edit scalar -> wire width
 # Unicode White_Space in Rust 1.88 includes vertical tab, NEL and the
 # nonbreaking spaces. The narrower ASCII predicate has a different set.
 fn is_whitespace edit scalar -> yes
-  code = value(edit scalar)?
+  code = value(..)?
   on fail goto space
   if code < 128
     guard code != 32

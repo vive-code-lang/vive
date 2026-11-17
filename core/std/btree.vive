@@ -489,7 +489,7 @@ namespace
 fn btree_remove_entry<K,V> edit tree:BTreeMap<K,V> edit query -> item
   with edit tree as ..
     slot = 0
-    if try tree_delete(nodes, entries, query, root, free_node, slot)
+    if try tree_delete(nodes, entries, query, .., slot)
       found = 1
     else
       found = 0
@@ -1914,7 +1914,7 @@ private fn subtree_size edit nodes:ref<owner> val node edit size
   guard child != 0 else done
   i = 0
   next:
-  subtree_size(edit nodes, child, edit size)?
+  subtree_size(.., child, edit size)?
   guard i != count else done
   i +%= 1
   at = children +% i
@@ -2025,7 +2025,7 @@ private fn collect_split<K,V>(edit tree small:BTreeMap<K,V>, count high)
 private fn chain_handles edit nodes:ref<owner> edit path edit depth edit links val count edit head
   forward = slot = i = 0
   while i < count
-    advance(edit nodes, edit path, edit depth, forward, edit slot)?
+    advance(.., forward, edit slot)?
     links[slot] = head
     head = slot +% 1
     i +%= 1

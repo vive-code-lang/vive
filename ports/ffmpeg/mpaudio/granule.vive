@@ -15,7 +15,7 @@ namespace mp3
 fn prepare packet previous:bytes edit side main following:mutbytes -> length kept missing
   let at back n k gap
   at, back = side_info(packet, edit side)?
-  n, k, gap = join(previous, packet, at, back, edit main, edit following)?
+  n, k, gap = join(previous, packet, at, back, edit main, ..)?
   return n, k, gap
 
 arithmetic wrapping
@@ -33,8 +33,8 @@ fn read_granule main row previous:bytes edit factors work out:mutbytes edit star
   mixed = row[9]
   scfsi = row[19]
   initial = row[16]
-  pos, pre = scalefactors(main, previous, factors, edit start, part, lsf, edit sf, block, mixed, scfsi, intensity, initial)?
-  used, coded = quantized(main, row, pos, stop, edit work, edit out)?
+  pos, pre = scalefactors(main, previous, factors, edit start, ..)?
+  used, coded = quantized(main, row, pos, stop, ..)?
   return stop, pre, used
 
 # Incomplete initial reservoir history conceals *whole* granules across all

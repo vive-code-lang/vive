@@ -94,7 +94,7 @@ fn seek_cue src:bytes media track target -> anchor floor dynamic
   total += 1
   invoke ebml_field src a b 0xb3 none tick ?
   guard tick <= 0x7fffffffffffffff
-  cue_position(src, edit a, b, track, base, limit, edit found, edit offset)?
+  cue_position(src, edit a, b, ..)?
   guard found != 0 else advance
   if tick <= target
     if seen != 0

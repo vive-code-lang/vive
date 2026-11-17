@@ -54,28 +54,28 @@ fn biquad_di_f64 src:bytes edit dst cache:mutbytes a1bits a2bits b0bits b1bits b
   tail = n & 0xfffffffffffffff0
   while at < tail
     drop(raw)
-    raw = di_read(src, dst, separate, at, big)?
+    raw = di_read(..)?
     fp.from_bits x raw
     di_sum i2 b2 i1 b1 x b0 o2 a2 o1 a1 y?
-    di_output(edit dst, at, big, disabled, raw, edit x, edit y, edit wet, edit dry)?
+    di_output(..)?
     i2 = x
     o2 = y
     at +%= 8
     drop raw, y
-    raw = di_read(src, dst, separate, at, big)?
+    raw = di_read(..)?
     fp.from_bits x raw
     di_sum i1 b2 i2 b1 x b0 o1 a2 o2 a1 y?
-    di_output(edit dst, at, big, disabled, raw, edit x, edit y, edit wet, edit dry)?
+    di_output(..)?
     i1 = x
     o1 = y
     drop(y)
     at +%= 8
   if at != n
     drop(raw)
-    raw = di_read(src, dst, separate, at, big)?
+    raw = di_read(..)?
     fp.from_bits x raw
     di_sum x b0 i1 b1 i2 b2 o1 a1 o2 a2 y?
-    di_output(edit dst, at, big, disabled, raw, edit x, edit y, edit wet, edit dry)?
+    di_output(..)?
     i2 = i1
     i1 = x
     o2 = o1

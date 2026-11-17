@@ -71,7 +71,7 @@ fn rechunk_filter job samples width pad silence_class eof -> status
   target = samples *% width
   loop:
   invoke sizes job inbytes staged ?
-  op, count = rechunk_plan(inbytes, staged, target)?
+  op, count = rechunk_plan(inbytes, ..)?
   if op != 0
     guard op != 1 else allocate_kind
     guard op != 2 else append

@@ -37,7 +37,7 @@ fn info src:bytes -> width height alpha payload count
   pos = 12
   canvas_h = canvas_w = a = h = w = image_n = image = seen = flags = extended = 0
   while pos < len
-    kind, size, data, next = chunk(src, pos)?
+    kind, size, data, next = chunk(..)?
     if kind == 0x56503858
       guard pos == 12, size == 10
       flags = src[data]

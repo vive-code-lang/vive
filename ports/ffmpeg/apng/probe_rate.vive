@@ -151,7 +151,7 @@ fn apng_probe_rate edit pts:span duration:span -> num den
     guard bits >= extent else next
     phase = 0
     repeat
-      v = phase_variance(pts, n, edit rate, phase)?
+      v = phase_variance(..)?
       cmp = f64_bits_ge(v, best)?
       if cmp == 0
         best, bn, bd = v, qn, qd
@@ -170,7 +170,7 @@ fn apng_probe_rate edit pts:span duration:span -> num den
   fp.of_word tmp 210
   t = tmp.bits
   guard t < bits else reduce
-  an, ad = probe_average(n, sum)?
+  an, ad = probe_average(..)?
   rate_value an ad ar?
   bits = ar.bits
   fp.of_word tmp 70

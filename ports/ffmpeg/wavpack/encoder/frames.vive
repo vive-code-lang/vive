@@ -27,7 +27,7 @@ fn wv_encoder_block channels channel fmt depth hz -> next flags
   search:
   guard at < 15 else known
   rate = at
-  wv_standard_rate(edit rate)?
+  wv_standard_rate(..)?
   guard rate != hz else known
   at += 1
   goto search
@@ -96,7 +96,7 @@ fn encoder_frame job channels samples fmt depth hz edit index, padding invalid n
   slot = 0
   while slot < scratch
     invoke frame_slot job slot key ?
-    code = fit_work_plane(key, bytes, invalid, nomem)?
+    code = fit_work_plane(key, ..)?
     drop(key)
     guard code == 0 else rejected
     drop(code)

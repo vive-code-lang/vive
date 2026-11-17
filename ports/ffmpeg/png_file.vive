@@ -70,7 +70,7 @@ fn plan src -> width height layout interlace palette trans compressed filtered r
   let kind n data next
   w, h, format, inter = ihdr(src)?
   invoke png_file_bits format bits ?
-  limit = extent(w, h, bits, inter)?
+  limit = extent(.., inter)?
   row_bytes w bits stride?
   depth = format >> 8
   color = format & 255
@@ -78,7 +78,7 @@ fn plan src -> width height layout interlace palette trans compressed filtered r
   phase = entries = pal = last = total = trns = 0
   pos = 33
   chunk:
-  kind, n, data, next = chunk(src, pos)?
+  kind, n, data, next = chunk(..)?
   name(kind)?
   p = pos +% 4
   end = next -% 4
@@ -136,7 +136,7 @@ fn collect src, dst:mutbytes -> written
   cap = dst.len
   pos, offset = 33, 0
   chunk:
-  kind, n, data, next = chunk(src, pos)?
+  kind, n, data, next = chunk(..)?
   if kind != 0x49454e44
     guard kind == 0x49444154 else advance
     at, left = data, n

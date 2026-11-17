@@ -58,7 +58,7 @@ signature opus_signature src at size -> samples
 fn toc: opus_signature
   end = pos = 0
   duration = flags = count = code = 0
-  prefix(src, at, size, edit pos, edit end, edit code, edit count, edit flags, edit duration)?
+  prefix(.., edit duration)?
   samples = duration
 
 arithmetic wrapping
@@ -68,7 +68,7 @@ arithmetic wrapping
 fn packet: opus_signature
   end = pos = 0
   duration = flags = count = code = 0
-  prefix(src, at, size, edit pos, edit end, edit code, edit count, edit flags, edit duration)?
+  prefix(.., edit duration)?
   guard 0 < count, duration <= 5760
   if code >= 2
     guard code != 2 else vbr

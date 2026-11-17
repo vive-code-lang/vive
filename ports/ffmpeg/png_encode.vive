@@ -47,7 +47,7 @@ fn plan frame w h layout pred adam -> stride
 fn pass w h layout pass -> rows rowbytes
   let x y dx dy height
   bits = png_file_bits(layout)?
-  x, y, dx, dy, cols, height = geometry(w, h, pass)?
+  x, y, dx, dy, cols, height = geometry(..)?
   rowbytes = cols *% bits +% 7 >> 3
   rows = height
 
@@ -69,7 +69,7 @@ fn chunk edit chunk:mutbytes kind size -> written
 # Include the physical aspect-ratio default emitted for an untagged rawvideo
 # source. Indexed frames supply 256 RGB entries and an optional 256-entry tRNS.
 fn prefix frame edit dst:mutbytes w h layout adam little -> written
-  stride = plan(frame, w, h, layout, 0, adam)?
+  stride = plan(.., 0, adam)?
   cap = dst.len
   guard 54 <= cap
   dst.u64be[0] = 0x89504e470d0a1a0a
@@ -162,7 +162,7 @@ private fn gather frame row base edit x, dx cols bits
 fn row frame edit row, prior:bytes edit scan:mutbytes w h layout pass index pred -> written
   let x dx dy cols rows
   bits = png_file_bits(layout)?
-  x, y, dx, dy, cols, rows = geometry(w, h, pass)?
+  x, y, dx, dy, cols, rows = geometry(..)?
   guard index < rows, pred <= 5
   stride = w *% bits +% 7 >> 3
   bytes = cols *% bits +% 7 >> 3
@@ -183,9 +183,9 @@ fn row frame edit row, prior:bytes edit scan:mutbytes w h layout pass index pred
   if pass == 0
     invoke copy_row frame[actual,bytes] row ?
     goto filter
-  gather(frame, row, actual, edit x, dx, cols, bits)?
+  gather(frame, row, actual, ..)?
   filter:
   bpp = bits +% 7 >> 3
   select.eq chosen bits 1 0 chosen
-  cost = choose(row, prior, edit scan, chosen, bpp)?
+  cost = choose(.., chosen, bpp)?
   written = size

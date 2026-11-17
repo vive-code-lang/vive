@@ -90,7 +90,7 @@ fn key_modes src cfg:bytes modes:mutbytes start cols rows -> next
           goto decide
         l = modes[at -% 32 +% i +% 7]
         decide:
-        k = block_mode(src, edit state, t, l)?
+        k = block_mode(.., t, l)?
         save_mode:
         modes[at +% i +% 4] = k
         drop(k)

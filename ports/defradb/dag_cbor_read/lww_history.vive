@@ -32,7 +32,7 @@ private fn literal input at first stop -> next
 # Data stays opaque. Metadata text takes the ASCII subset of valid UTF-8.
 private fn string_end input at kind -> next
   let major length
-  major, length, pos = read_head(input, at)?
+  major, length, pos = read_head(..)?
   guard major == kind
   room = input.len - pos
   guard length <= room
@@ -51,7 +51,7 @@ fn history input -> priority head_start head_length
   guard major == 5
   drop(major)
   guard 1 <= count, count <= 2
-  data = literal(input, at, 0, 17)?
+  data = literal(.., 0, 17)?
   data_end = string_end(input, data, 2)?
   priority_at = literal(input, data_end, 17, 26)?
   major, value, priority_end = read_head(input, priority_at)?

@@ -76,14 +76,14 @@ private fn context stack:bytes depth issue edit out, at -> next
   guard i < depth else done
   frame = stack[i]
   select.eq token frame 6 3 4
-  end = atom(token, out, pos)?
+  end = atom(.., pos)?
   pos = end
   drop(end)
   i += 1
   if i >= depth
     guard issue <= 2 else done
   token += 2
-  end = atom(token, out, pos)?
+  end = atom(.., pos)?
   pos = end
   drop(end)
   goto again
@@ -95,7 +95,7 @@ private fn reason src tail, stack:bytes depth issue edit out, at -> next
     token = 7
     goto write
   if issue == 2
-    pos = atom(8, out, at)?
+    pos = atom(8, ..)?
     quote src[tail,1] out pos next?
     return
   if issue <= 5
@@ -106,7 +106,7 @@ private fn reason src tail, stack:bytes depth issue edit out, at -> next
     goto write
   token = issue + 9
   write:
-  next = atom(token, out, at)?
+  next = atom(..)?
 
 # startEndString clips byte positions before Go quotes the tail. This can cut
 # a multibyte rune, so the joined bytes pass through the same quote procedure.
@@ -135,7 +135,7 @@ fn natural_json_syntax_error src edit work out:mutbytes -> written
   size = src.len
   guard size <= 4096
   span_space src 0 first?
-  tail, kind, depth, issue = json_span_walk(src, first, edit work, 1)?
+  tail, kind, depth, issue = json_span_walk(.., edit work, 1)?
   if issue == 0
     span_space src tail start?
     guard start < size
@@ -149,17 +149,17 @@ fn natural_json_syntax_error src edit work out:mutbytes -> written
   end = syntax_atom(1, out, pos)?
   pos = end
   drop(end)
-  end = syntax_context(work, depth, issue, edit out, pos)?
+  end = syntax_context(work, .., pos)?
   pos = end
   drop(end)
-  end = syntax_reason(src, tail, work, depth, issue, edit out, pos)?
+  end = syntax_reason(src, tail, work, .., pos)?
   pos = end
   drop(end)
   end = syntax_atom(17, out, pos)?
   pos = end
   drop(end)
   quote_tail:
-  end = syntax_tail(src, start, edit work, edit out, pos)?
+  end = syntax_tail(.., pos)?
   pos = end
   drop(end)
   written = syntax_atom(18, out, pos)?

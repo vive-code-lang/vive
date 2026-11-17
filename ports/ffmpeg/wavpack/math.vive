@@ -83,7 +83,7 @@ fn log2 input -> value
     clz top x
     bits = 64 -% top
     select.eq bits x 0 1 bits
-    return log2_scaled(x, bits)?
+    return log2_scaled(..)?
   return 0
   unit:
   value = 256

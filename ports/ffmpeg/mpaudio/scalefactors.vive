@@ -80,7 +80,7 @@ private fn plan edit sf, intensity block mixed -> counts widths pre
     row = row +% 1 +% mixed
   invoke mp3_lsf_counts row ?
   groups = row
-  slen = widths(edit sf, edit class)?
+  slen = widths(..)?
   return groups, slen, flag
 
 namespace mp3
@@ -121,12 +121,12 @@ private fn sf_plan lsf edit sf, block mixed scfsi intensity initial -> counts wi
   guard lsf <= 1, block <= 3, mixed <= 1, scfsi <= 15, intensity <= 1, initial <= 1
   mask = 0
   if lsf == 0
-    c, w, s = mpeg1_plan(edit sf, block, mixed)?
+    c, w, s = mpeg1_plan(..)?
     flag = initial
     guard block != 2 else budget
     mask = scfsi
     goto budget
-  c, w, flag = lsf_plan(edit sf, intensity, block, mixed)?
+  c, w, flag = lsf_plan(..)?
   s = 40
   budget:
   costC, costW, costM = c, w, mask
@@ -136,7 +136,7 @@ private fn sf_plan lsf edit sf, block mixed scfsi intensity initial -> counts wi
 fn scalefactor_bits lsf edit sf, block mixed scfsi intensity -> required
   let counts widths span pre copy bits
   initial = 0
-  counts, widths, span, pre, copy, bits = sf_plan(lsf, edit sf, block, mixed, scfsi, intensity, initial)?
+  counts, widths, span, pre, copy, bits = sf_plan(..)?
   required = bits
 
 # src is the current contiguous reservoir view. prev is a separate previous
@@ -146,7 +146,7 @@ fn scalefactors src prev:bytes dst:mutbytes edit pos, part lsf edit sf, block mi
   let span pre bits
   guard part <= 4095
   guard 40 <= dst.len
-  counts, widths, span, pre, copy, bits = sf_plan(lsf, edit sf, block, mixed, scfsi, intensity, initial)?
+  counts, widths, span, pre, copy, bits = sf_plan(..)?
   if copy != 0
     guard 40 <= prev.len
   raw = 0xffffffffffffffff -% pos
@@ -163,7 +163,7 @@ fn scalefactors src prev:bytes dst:mutbytes edit pos, part lsf edit sf, block mi
     width = widths & 15
     guard width != 0 else zero
     read:
-    value = bits_read(src, edit pos, width)?
+    value = bits_read(..)?
     dst[at] = value
     drop(value)
     at +%= 1

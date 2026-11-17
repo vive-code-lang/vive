@@ -26,27 +26,27 @@ namespace vp8
 
 private fn magnitude src cfg:bytes edit state, node -> value
   p = cfg[node + 3]
-  bit = bit(src, edit state, p)?
+  bit = bit(.., p)?
   if bit == 0
     p = cfg[node + 4]
     drop(bit)
-    bit = bit(src, edit state, p)?
+    bit = bit(.., p)?
     if bit == 0 return 2
     p = cfg[node + 5]
     drop(bit)
-    bit = bit(src, edit state, p)?
+    bit = bit(.., p)?
     return bit + 3
   p = cfg[node + 6]
   drop(bit)
-  bit = bit(src, edit state, p)?
+  bit = bit(.., p)?
   if bit == 0
     p = cfg[node + 7]
-    cat = bit(src, edit state, p)?
+    cat = bit(.., p)?
     goto extra
   p = cfg[node + 8]
-  branch = bit(src, edit state, p)?
+  branch = bit(.., p)?
   p = cfg[node + 9 + branch]
-  cat = bit(src, edit state, p)?
+  cat = bit(.., p)?
   branch <<= 1
   cat = cat + branch + 2
   extra:
@@ -56,7 +56,7 @@ private fn magnitude src cfg:bytes edit state, node -> value
   repeat
     p = vp8_category_probs[at]
     drop(bit)
-    bit = bit(src, edit state, p)?
+    bit = bit(.., p)?
     acc <<= 1
     acc += bit
     at += 1
@@ -74,11 +74,11 @@ private fn coeff_block src cfg:bytes coeff:mutbytes edit state, type context fir
   node += ctx * 11
   if test_eob != 0
     p = cfg[node]
-    bit = bit(src, edit state, p)?
+    bit = bit(.., p)?
     guard bit != 0 else done
     drop(bit)
   p = cfg[node + 1]
-  bit = bit(src, edit state, p)?
+  bit = bit(.., p)?
   if bit == 0
     test_eob = ctx = 0
     drop(bit)
@@ -86,16 +86,16 @@ private fn coeff_block src cfg:bytes coeff:mutbytes edit state, type context fir
     goto position
   p = cfg[node + 2]
   drop(bit)
-  bit = bit(src, edit state, p)?
+  bit = bit(.., p)?
   if bit == 0
     ctx = magnitude = 1
     goto sign
-  magnitude = magnitude(src, cfg, edit state, node)?
+  magnitude = magnitude(..)?
   ctx = 2
   sign:
   p = 128
   drop(bit)
-  bit = bit(src, edit state, p)?
+  bit = bit(.., p)?
   at = quant
   if n != 0
     at += 2

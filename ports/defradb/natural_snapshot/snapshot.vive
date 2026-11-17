@@ -45,7 +45,7 @@ private fn snapshot_field body keys:bytes edit slot:mutbytes
 
 # A field CID selects only that field. Go suppresses a field-only null.
 private fn field_selection body keys:bytes edit slot:mutbytes -> visible
-  snapshot_field(body, keys, edit slot)?
+  snapshot_field(..)?
   if slot[0] == 1
     guard slot[1] != 246 else hide
   return 2
