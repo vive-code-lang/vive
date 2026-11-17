@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "c56196cbe0a411f572cbe153d9d636471f44b8f4",
+  "reviewed_commit": "7230f2f19065ad46ce45651498702a74c56b9204",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Review positioned success and failure places, named frame states, lexical type defaults, record forwarding and tuple iteration"
+  "review_reason": "Review packed read and write sequence expansion and per-field refusal visibility"
 }

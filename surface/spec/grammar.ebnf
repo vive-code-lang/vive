@@ -129,7 +129,9 @@ logical-group = [ "edit" | "take" | "val" | "?" ], CORE-NAME, { CORE-NAME }, [ "
 logical-statements = { logical-line | logical-control } ;
 expression-list = expression, { ",", expression } ;
 logical-value = expression | "if", expression, "then", expression, "else", expression ;
-logical-line = ( place, { ",", place }, "=", ( expression-list | logical-value ), [ "or", "return", [ expression-list ] ]
+logical-field-group = CORE-NAME, "(", expression-list, ")" ;
+logical-line = ( ( "read" | "write" ), CORE-NAME, "[", expression, "]", logical-field-group, { logical-field-group }
+                 | place, { ",", place }, "=", ( expression-list | logical-value ), [ "or", "return", [ expression-list ] ]
                  | place, binary-op, "=", expression
                  | [ "invoke" ], frame-word, frame-arguments, [ frame-successors | "either" | "or", "retry" ]
                  | "guard", expression, [ frame-successors ]
