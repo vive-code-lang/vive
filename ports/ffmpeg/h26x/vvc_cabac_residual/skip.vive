@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Portions based on FFmpeg VVC CABAC, copyright (C) 2021 Nuo Mi.
+import state.vive
+import coding.vive
+import ../vvc_cabac/bins.vive
+places: word
+arithmetic wrapping
+
+private fn first_pass lc:word work:mutbytes xs ys coded size bdpcm -> visited
+  infer = 1
+  n = 0
+  bins = rc_bins(work)?
+  while n < size && bins >= 4
+    x, y, off = position(work, xs, ys, n)?
+    if coded && (n + 1 != size || infer == 0)
+      sig = vcr_sig(lc, work, x, y, 1)?
+      bins -= 1
+      if sig
+        infer = 0
+    else
+      sig = (n + 1 == size) && infer && coded
+    set_sig(work, off, sig)?
+    sign = gt = parity = 0
+    if sig
+      sign = 1 - 2 * ts_sign(lc, work, x, y, bdpcm)?
+      gt = ts_greater(lc, work, x, y, bdpcm)?
+      bins -= 2
+      if gt
+        parity = bin_parity(lc, 32)?
+        bins -= 1
+    set_sign(work, off, sign)?
+    set_gt(work, n, gt)?
+    set_pass1(work, off, sig + parity + gt)?
+    n += 1
+  put_bins(work, bins)?
+  return n
+
+private fn greater_pass lc:word work:mutbytes xs ys size -> visited
+  bins = rc_bins(work)?
+  n = 0
+  while n < size && bins >= 4
+    x, y, off = position(work, xs, ys, n)?
+    value = get_pass1(work, off)?
+    gt = get_gt(work, n)?
+    j = 1
+    while j < 5 && gt
+      gt = bin_greater(lc, 67 + j)?
+      value += gt << 1
+      bins -= 1
+      j += 1
+    set_pass2(work, n, value)?
+    n += 1
+  put_bins(work, bins)?
+  return n
+
+private fn finish_one lc:word work out:mutbytes xs ys n first second coded bdpcm rice big
+  x, y, off = position(work, xs, ys, n)?
+  sign = 0
+  if n < first
+    sign = get_sign(work, off)?
+  if n < second
+    value = get_pass2(work, n)?
+    if value >= 10
+      value += 2 * vcr_rice(lc, work, rice)?
+  else
+    if n < first
+      value = get_pass1(work, off)?
+      if value >= 2
+        value += 2 * vcr_rice(lc, work, rice)?
+    else
+      value = 0
+      if coded
+        value = vcr_rice(lc, work, rice)?
+        if value
+          sign = 1 - 2 * vcb_bypass(lc)?
+          set_sign(work, off, sign)?
+  if bdpcm == 0 && n < first
+    left, above = previous_level(work, x, y)?
+    predict = max(left, above)
+    if value == 1 && predict
+      value = predict
+    else
+      if value && value <= predict
+        value -= 1
+  set_level(work, off, value)?
+  coefficient = 0
+  if value
+    coefficient = if sign == 1 then value else 0 - value
+    extend_scan(work, x, y, 1)?
+  put_coefficient(out, off, coefficient, big)?
+
+fn vcr_skip_group lc:word work out:mutbytes i
+  xs, ys = group_xy(work, i)?
+  width = rc_groups_w(work)?
+  last = rc_last_group(work)?
+  infer = rc_infer_group(work)?
+  if i != last || infer == 0
+    coded = vcr_coded(lc, work, xs, ys, 1)?
+  else
+    coded = 1
+  set_coded(work, ys * width + xs, coded)?
+  if coded && i < last
+    put_infer_group(work, 0)?
+  size = rc_group_size(work)?
+  bdpcm = rc_bdpcm(work)?
+  first = first_pass(lc, work, xs, ys, coded, size, bdpcm)?
+  second = greater_pass(lc, work, xs, ys, size)?
+  rice = rc_rice(work)?
+  big = rc_big(work)?
+  for n in 0..size
+    finish_one(lc, work, out, xs, ys, n, first, second, coded, bdpcm, rice, big)?
