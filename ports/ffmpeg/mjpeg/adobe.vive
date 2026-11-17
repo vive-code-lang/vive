@@ -133,8 +133,7 @@ private fn jpeg_stock_wide_alpha(edit state, dst)
 # The 8-bit FFmpeg Adobe output folds inverted K into three color planes
 # with its integer multiply-by-257 rule; output alpha is fully opaque.
 fn jpeg_adobe_output(edit state, edit dst)
-  at = state[13]?
-  if at == 1
+  if state[13] == 1
     jpeg_stock_wide_alpha(edit state, dst)?
     return
   layout = state[3]?
@@ -149,8 +148,7 @@ fn jpeg_adobe_output(edit state, edit dst)
     return
   if layout != 14
     guard layout == 15 else done
-    at = state[9]?
-    guard at == 3 else done
+    guard state[9] == 3 else done
   n = 4
   shape:
   w = state[0]?

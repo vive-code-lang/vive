@@ -251,10 +251,8 @@ private fn imdct12_band(src, edit dst, big)
 
 fn mp3_imdct12_fixed(hybrid:bytes, edit out, big) -> written
   guard big <= 1
-  n = hybrid.len
-  guard 64 <= n
-  n = out.len
-  guard 48 <= n
+  guard 64 <= hybrid.len
+  guard 48 <= out.len
   imdct12_band(hybrid, edit out, big)?
   written = 12
 
@@ -349,10 +347,8 @@ fn mp3_imdct_fixed(edit hybrid buf out, wins:bytes, edit tmp, block mixed big) -
   static for field in [hybrid, buf, out]
     n = field.len
     guard 2304 <= n
-  n = wins.len
-  guard 1280 <= n
-  n = tmp.len
-  guard 72 <= n
+  guard 1280 <= wins.len
+  guard 72 <= tmp.len
   limit = imdct_limit(hybrid)?
   longEnd = limit
   if block == 2

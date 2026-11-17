@@ -25,13 +25,10 @@ fn wv_entropy_record(edit dst left right:mutbytes, flags big) -> used
   select.eq(channels, mask, 0, 2, 1)
   size = channels *% 6
   total = size +% 2
-  extent = dst.len
-  guard total <= extent
-  extent = left.len
-  guard 12 <= extent
+  guard total <= dst.len
+  guard 12 <= left.len
   if channels != 1
-    extent = right.len
-    guard 12 <= extent
+    guard 12 <= right.len
   wv_short_record(dst, 0, 5, size)?
   entropy_channel(dst, 2, edit left, big)?
   if channels != 1

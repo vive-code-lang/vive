@@ -105,8 +105,7 @@ arithmetic checked
 fn apng_probe_rate(edit pts:span, duration:span) -> num den
   let divisor qn qd window extent bits an ad, rate tmp total clock ar br:f64
   size = pts.len
-  ds = duration.len
-  guard size == ds
+  guard size == duration.len
   guard size > 2 else default
   i, n, sum, g = 2, 1, 0, 0
   sample:

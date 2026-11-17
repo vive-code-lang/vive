@@ -63,8 +63,7 @@ private fn amr_running_rate(size total count) -> sum blocks rate
 # The remaining four belong to Vive: channel, carry, accumulated bytes, frames.
 fn amr_packet(src:bytes, wide channels complete missing, edit rate, state:mutbytes)
   let next channel carry duration
-  capacity = state.len
-  guard 56 <= capacity
+  guard 56 <= state.len
   read state[24] u64le(cursor, saved)
   next, channel, carry, duration = amr_frame_plan(src, wide, channels, cursor, saved, complete, missing)?
   guard complete == 0, next != missing else write

@@ -23,8 +23,7 @@ private fn flac_uint(src, edit pos, octets) -> value
 # Read the independently bounded 42-byte magic and mandatory first STREAMINFO.
 fn flac_stream_fields(src) -> channels rate bps maxBlock header
   let minBlock bound minFrame maxFrame
-  n = src.len
-  guard 42 <= n
+  guard 42 <= src.len
   at = 0
   raw = read_le32(src, at)?
   guard raw == 0x43614c66
@@ -59,8 +58,7 @@ fn flac_stream_fields(src) -> channels rate bps maxBlock header
 # This entry checks all metadata boundaries before publishing the four words.
 fn flac_stream_info(src, edit info:mutbytes) -> out
   let maxBlock rate channels bps
-  n = info.len
-  guard 16 <= n
+  guard 16 <= info.len
   channels, rate, bps, maxBlock, header = flac_stream_fields(src)?
   n = src.len
   p = 42
@@ -216,8 +214,7 @@ private fn flac_number(src, edit pos) -> value
     left -%= 1
   until !left
   limit = count
-  limit = flac_number_min[limit]
-  guard limit <= raw
+  guard flac_number_min[limit] <= raw
   done:
   pos, value = cur, raw
 
@@ -304,8 +301,7 @@ fn flac_parse_frame_header(src, start channels rate bps maxBlock) -> block assig
   guard count <= maxBlock
   flac_check_rate(src, edit pos, rcode, rate)?
   crc = flac_crc8(src, start, pos)?
-  stored = src[pos]
-  guard crc == stored
+  guard crc == src[pos]
   block, assignment, strategy, number = count, mode, variable, num
   first = pos +% 1
 
@@ -314,8 +310,7 @@ fn flac_parse_frame_header(src, start channels rate bps maxBlock) -> block assig
 # Return the byte position of the first subframe.
 fn flac_frame_header(src, start channels rate bps maxBlock, edit info:mutbytes) -> out
   let block mode strategy number first
-  n = info.len
-  guard 20 <= n
+  guard 20 <= info.len
   block, mode, strategy, number, first = flac_parse_frame_header(src, start, channels, rate, bps, maxBlock)?
   static for (offset, source) in [(0, block), (4, mode), (8, strategy)]
     at = offset

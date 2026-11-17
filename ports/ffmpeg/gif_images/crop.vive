@@ -87,8 +87,7 @@ fn gif_spare_index(src:bytes, first pitch width height, map:bytes, seen:mutbytes
   index = 0
   slot:
   guard index < 256 else done
-  value = seen[index]
-  guard value != 0 else done
+  guard seen[index] != 0 else done
   index += 1
   goto slot
   done:

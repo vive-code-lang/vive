@@ -43,8 +43,7 @@ private fn ffv3_transitions_io(src, edit dst rc, defs, edit state trans:mutbytes
     while i != 256
       at = i + 256
       prev = defs[at]
-      val = trans[at]
-      diff = val - prev
+      diff = trans[at] - prev
       invoke ffv3_io(src, dst, rc, defs, state, write, signed, bank, diff) ?
       trans[at] = diff + prev & 255
       i += 1
@@ -62,8 +61,7 @@ private fn ffv3_initial_io(src, edit dst rc, defs, edit state initial:mutbytes, 
   guard write != 0 else flag_bit
   scan:
   guard at != end else flag_bit
-  val = initial[at]
-  if val == 128
+  if initial[at] == 128
     at += 1
     goto scan
   flag = 1
@@ -83,8 +81,7 @@ private fn ffv3_initial_io(src, edit dst rc, defs, edit state initial:mutbytes, 
       goto difference
     pred = initial[at - 32]
     difference:
-    val = initial[at]
-    diff = val - pred
+    diff = initial[at] - pred
     sext(diff, diff, 8)
     invoke ffv3_io(src, dst, rc, defs, state, write, kind, bank, diff) ?
     val = pred + diff & 255

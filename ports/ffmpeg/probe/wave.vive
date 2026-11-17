@@ -40,8 +40,7 @@ fn probe_wave_meta(src:bytes, dataAt) -> declared listStart listEnd
     frames = src.u32le[at]
     goto scan
   guard id == 0x4c495354, length >= 4 else scan
-  id = src.u32be[at]
-  guard id == 0x494e464f else scan
+  guard src.u32be[at] == 0x494e464f else scan
   first = at + 4
   last = end
   goto scan
@@ -51,8 +50,7 @@ fn probe_wave_meta(src:bytes, dataAt) -> declared listStart listEnd
 # Return one INFO pair. Only the writer interprets the public FourCC as
 # a field name. The returned value excludes its terminator and RIFF padding.
 fn probe_wave_tag(src:bytes, pos limit) -> next valueAt valueLen
-  n = src.len
-  guard limit <= n, pos <= limit
+  guard limit <= src.len, pos <= limit
   guard 8 <= limit - pos
   at = pos + 4
   length = src.u32le[at]

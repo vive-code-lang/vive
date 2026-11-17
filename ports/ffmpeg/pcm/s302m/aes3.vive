@@ -136,8 +136,7 @@ fn aes3_pack(src, edit dst, channels bits big, edit phase) -> out next
   divmod(samples, rem, length, group) ?
   guard rem == 0
   aes3_packet_size(..) ?
-  cap = dst.len
-  guard size <= cap
+  guard size <= dst.len
   h = size - 4
   h <<= 16
   tmp = pairs - 1

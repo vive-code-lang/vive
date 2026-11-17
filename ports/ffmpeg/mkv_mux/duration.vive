@@ -56,8 +56,7 @@ private fn mkv_duration_unit(text, start) -> scale fraction
     goto seconds
   guard left == 2
   i += 1
-  digit = text[i]
-  guard digit == 115
+  guard text[i] == 115
   if ch == 109
     part = n / 1000
     return 1000, part
@@ -92,8 +91,7 @@ private fn mkv_duration_positive(text) -> us
   digits:
   next, first = mkv_decimal(text, i)?
   guard next < size else scalar
-  ch = text[next]
-  guard ch == 58 else scalar
+  guard text[next] == 58 else scalar
   guard i == start
   finish, whole = mkv_clock_fields(text, i, first, next)?
   goto unit

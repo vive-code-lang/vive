@@ -21,8 +21,7 @@ fn aiff_metadata(edit dst, which, src:bytes) -> written
   guard n <= 0xfffffffe
   tag, stored = aiff_metadata_fields(which, n)?
   size = stored + 8
-  cap = dst.len
-  guard size <= cap
+  guard size <= dst.len
   write dst[0] u32be(tag, stored)
   at = 8
   aiff_copy(dst, at, src)?
@@ -67,8 +66,7 @@ fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout
   chan_chunk = 1
   header += 20
   lengths:
-  cap = dst.len
-  guard header <= cap
+  guard header <= dst.len
   form = header + payload + (payload & 1) - 8
   guard form <= 0xffffffff
   sound = payload + 8

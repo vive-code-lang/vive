@@ -123,8 +123,7 @@ arithmetic wrapping
 fn wv_predict(edit state, terms pos stereo narrow joint left right checksum) -> l r crc valid
   guard terms <= 16, pos < 8
   end = terms * 80
-  bytes = state.len
-  guard end <= bytes
+  guard end <= state.len
   x = left & 0xffffffff
   y = right & 0xffffffff
   at = 0

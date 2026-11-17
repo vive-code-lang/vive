@@ -265,8 +265,7 @@ fn pnm_packet_decode(src, edit dst:mutbytes, eof) -> written consumed
   let status k w h limit raster size stop
   status, k, w, h, limit, raster, size, stop = pnm_packet(src, eof)?
   guard status == 1
-  capacity = dst.len
-  guard size <= capacity
+  guard size <= dst.len
   if k < 4
     packet_plain_decode(src, edit raster, stop, dst, k, w, h, limit)?
     goto done
@@ -293,8 +292,7 @@ fn pnm_packet_tail(src, eof continuing) -> discarded
   begin:
   pos = 0
   while pos < n
-    byte = src[pos]
-    guard byte == 80 else advance
+    guard src[pos] == 80 else advance
     next = pos +% 1
     if next >= n
       guard eof == 0 -> save, advance

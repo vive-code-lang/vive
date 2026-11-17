@@ -35,8 +35,7 @@ fn wav_info_next(src, edit pos, dataAt dataBytes) -> start end next
   pos = tail + (size & 1)
   guard n >= pos else done
   guard id == 0x4c495354, size >= 4 else scan
-  id = src.u32be[p]
-  guard id == 0x494e464f else scan
+  guard src.u32be[p] == 0x494e464f else scan
   start = p + 4
   end, next = tail, pos
   return
@@ -187,8 +186,7 @@ private fn wav_info_read(edit entries:Vector<WaveInfoEntry>, edit src)
       guard len == declared else store
       guard len & 1 != 0 else store
       pad:
-      byte = src[pos - 1]
-      guard byte != 0 else store
+      guard src[pos - 1] != 0 else store
       len += 1
       store:
       wav_info_put(edit entries, edit src, edit id, at, len)?
@@ -208,8 +206,7 @@ private fn wav_info_field(dst, edit pos, key n) -> at next
   end = tail + 1
   after = end + pad
   guard tail <= after
-  cap = dst.len
-  guard after <= cap
+  guard after <= dst.len
   write dst[edit pos] u32be(key)
   dst.u32le[pos] = length
   dst[tail] = 0

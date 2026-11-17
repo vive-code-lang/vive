@@ -10,13 +10,11 @@ arithmetic wrapping
 fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count
   let kind size data next key ver show iw ih body first
   cap = src.len
-  tag = src.u32be[0]
-  guard tag == 0x52494646
+  guard src.u32be[0] == 0x52494646
   n = src.u32le[4]
   n += 8
   guard n == cap
-  tag = src.u32be[8]
-  guard tag == 0x57454250
+  guard src.u32be[8] == 0x57454250
   pos = 12
   static for field in [ext, flags, profile, exif, xmp, ap, an, vp, vn, w, h]
     field = 0
@@ -26,8 +24,7 @@ fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count
       guard pos == 12, size == 10
       flags = src[data]
       guard flags & 0xc3 == 0
-      v = src.u24le[data + 1]
-      guard v == 0
+      guard src.u24le[data + 1] == 0
       w = src.u24le[data + 4]
       w += 1
       h = src.u24le[data + 7]
@@ -77,11 +74,9 @@ fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count
 fn vp8_crop(src:bytes, dst:mutbytes, stride w h) -> written
   guard 0 < w, 0 < h, w <= stride
   needed = (h - 1) * stride + w
-  cap = src.len
-  guard needed <= cap
+  guard needed <= src.len
   size = w * h
-  cap = dst.len
-  guard size <= cap
+  guard size <= dst.len
   y, di = 0, 0
   repeat
     si = y * stride

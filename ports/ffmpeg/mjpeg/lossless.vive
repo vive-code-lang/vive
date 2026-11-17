@@ -96,11 +96,9 @@ fn jpeg_lossless_unit(src:bytes, edit state ring:owner, dst:mutbytes, index base
   width = state[at]?
   guard x < width else done
   at = base + 9
-  height = state[at]?
-  guard y < height else done
+  guard y < state[at] else done
   at = base + 7
-  address = state[at]?
-  address = address + y * width + x
+  address = state[at] + y * width + x
   value = sample << pt
   if precision <= 8
     value <<= 8 - precision

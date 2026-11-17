@@ -217,8 +217,7 @@ fn apng_probe(src) -> found
     drop kind, size, data, next
     goto scan
   guard size == 8
-  frames = src.u32be[data]
-  guard 0 < frames
+  guard 0 < src.u32be[data]
   return 1
 
 arithmetic checked

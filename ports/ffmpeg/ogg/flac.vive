@@ -13,14 +13,11 @@ fn ogg_flac_ident(src, strict) -> channels rate bits bound following
   n = src.len
   guard 51 <= n
   guard src.u32be[0] == 0x7f464c41
-  v = src[4]
-  guard v == 0x43
-  v = src[5]
-  guard v == 1
+  guard src[4] == 0x43
+  guard src[5] == 1
   if strict
     guard n == 51
-    v = src[6]
-    guard v == 0
+    guard src[6] == 0
   rem = src.u16be[7]
   invoke flac_stream_fields(src[9,42], ch, hz, bps, block, header) ?
   guard header == 0
@@ -44,10 +41,8 @@ fn ogg_flac_select(edit page:bytes, serial flags ordinal wanted selected) -> tak
   invoke ogg_piece(page, index, start, last, stamp, next, len, done, gp) ?
   guard done == 1 else output
   guard 5 <= len else output
-  magic = page.u32be[start]
-  guard magic == 0x7f464c41 else output
-  magic = page[start + 4]
-  guard magic == 0x43 else output
+  guard page.u32be[start] == 0x7f464c41 else output
+  guard page[start + 4] == 0x43 else output
   count = ordinal + 1
   guard ordinal == wanted else output
   pick = serial
@@ -80,8 +75,7 @@ fn ogg_flac_chain(page:bytes, state:mutbytes, strict selected serial flags group
   invoke ogg_piece(page, ix, head, last, stamp, next, len, complete, gp) ?
   guard complete == 1
   ogg_flac_ident(page[head,len], strict, ch, .., block, headers) ?
-  old = state.u64le[0]
-  guard old == 2
+  guard state.u64le[0] == 2
   static for (offset, source) in [(8, ch), (16, rate), (24, bits)]
     old = state.u64le[offset]
     guard old == source
@@ -140,8 +134,7 @@ arithmetic wrapping
 # spans are offsets into packet. Audio receives kind 1 and metadata kind 0.
 fn ogg_flac_packet(packet:bytes, state:mutbytes, strict gp base) -> kind start size pts duration
   let value len last samples end entry entries layout kept metadata_size
-  cap = state.len
-  guard 64 <= cap
+  guard 64 <= state.len
   n = packet.len
   phase = state.u64le[0]
   if phase == 0
@@ -215,8 +208,7 @@ fn ogg_flac_pcm_footer(edit packet:mutbytes, strict) -> changed
   at = n - 2
   start, seed = 0, 0
   invoke flac_crc16(packet, start, at, seed, crc) ?
-  stored = packet.u16be[at]
-  guard crc != stored else unchanged
+  guard crc != packet.u16be[at] else unchanged
   packet.u16be[at] = crc
   return 1
   unchanged:
@@ -249,8 +241,7 @@ fn ogg_flac_shape(state:bytes) -> channels rate bits block capacity
 fn ogg_flac_write_ident(native, dst) -> written
   let ch hz bits bound h
   invoke flac_stream_fields(native, ch, hz, bits, bound, h) ?
-  cap = dst.len
-  guard 51 <= cap
+  guard 51 <= dst.len
   write dst[0] u32be(0x7f464c41, 0x43010000)
   dst[8] = 1
   i = 0
@@ -350,8 +341,7 @@ fn ogg_flac_comment_mode(native, edit dst, channels exact) -> written
     size += 32
     kept += 1
   guard size <= 0x1000003
-  cap = dst.len
-  guard size <= cap
+  guard size <= dst.len
   length = size - 4
   dst[0] = 0x84
   dst.u24be[1] = length

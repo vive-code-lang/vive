@@ -126,8 +126,7 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   invoke enc_depth_nibble(depthCode) ?
   stride = channels *% unit
   needed = count *% stride
-  n = pcm.len
-  guard needed <= n
+  guard needed <= pcm.len
   enc_number_size(number, numberWidth)?
   enc_rate(rate, rateCode, rateWidth, rateArg)?
   select.le(blockWidth, count, 256, 1, 2)
@@ -221,8 +220,7 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   until modeA >= channels
   footer = total +% 7 >> 3
   total = footer +% 2
-  n = dst.len
-  guard total <= n
+  guard total <= dst.len
   enc_header(..) ?
   modeA = 0
   repeat

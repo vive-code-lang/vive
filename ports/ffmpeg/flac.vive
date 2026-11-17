@@ -144,8 +144,7 @@ fn flac_frame(edit src:bytes, edit dst:mutbytes, channels rate bps maxBlock) -> 
   size:
   target = sampleBytes << 3
   pcm = block * (channels * sampleBytes)
-  capacity = dst.len
-  guard pcm <= capacity
+  guard pcm <= dst.len
   pos = first << 3
   if channels > 2
     consumed = flac_surround(edit src, edit dst, edit pos, edit block, channels, bps, target)?

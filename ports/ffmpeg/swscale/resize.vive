@@ -67,8 +67,7 @@ private fn resize_mono_row(src, dst, fmt sw dw xs y)
   guard x < dw else tail
   resize_index(x, xs, sw, p)?
   raw = p >> 3
-  raw = src[raw]
-  bit = raw >>% 7 -% (p & 7) & 1
+  bit = src[raw] >>% 7 -% (p & 7) & 1
   packed <<%= 1
   packed +%= bit
   drop(p)

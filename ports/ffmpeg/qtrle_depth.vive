@@ -67,8 +67,7 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
   groups = width + group - 1
   groups = groups / group
   n = src.len
-  flags = src.u32be[0]
-  stop = flags & 0x3fffffff
+  stop = src.u32be[0] & 0x3fffffff
   guard 4 <= stop, stop <= n
   guard stop >= 8 else unchanged
   flags = src.u16be[4]
@@ -90,8 +89,7 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
     bytes = width * stride
     guard bytes <= pitch, pitch <= 0x80000000
     at = (height - 1) * pitch + bytes
-    n = dst.len
-    guard at <= n
+    guard at <= dst.len
   guard bits != 1 else mono_pair
   line:
   guard row != end else finish

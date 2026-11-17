@@ -25,8 +25,7 @@ fn wv_file_probe(data) -> score
   score = 0
 
 fn wv_file_block(data) -> payload version total pts samples flags
-  size = data.len
-  guard 32 <= size
+  guard 32 <= data.len
   declared_block(data, p)?
   v = data.u16le[8]
   read data[12] u32le(n, at, count, mode)

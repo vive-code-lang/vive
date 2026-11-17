@@ -100,14 +100,11 @@ private fn png_file_chunk_size(src:bytes, data) -> size
 fn png_file_render(src filtered:bytes, edit row out:mutbytes, w h layout interlace pal trns ffmpeg) -> written
   bits = png_file_bits(layout)?
   size = png_file_extent(w, h, bits, interlace)?
-  bytes = filtered.len
-  guard bytes == size
+  guard filtered.len == size
   png_file_row_bytes(w, bits, scratch)?
-  bytes = row.len
-  guard bytes == scratch
+  guard row.len == scratch
   total = w * h << 2
-  bytes = out.len
-  guard total <= bytes
+  guard total <= out.len
   pal_size = png_file_chunk_size(src, pal)?
   trns_size = png_file_chunk_size(src, trns)?
   png_file_key(src[trns,trns_size], ..) ?

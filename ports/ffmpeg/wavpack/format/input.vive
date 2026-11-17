@@ -33,8 +33,7 @@ extern c publish(h pos pts duration stream) = ff_vive_wvf_publish
 arithmetic wrapping
 
 fn wv_file_packet_prefix(header:bytes, edit dst:mutbytes, payload)
-  size = header.len
-  guard size == 32
+  guard header.len == 32
   size = dst.len
   guard 32 <= size
   size -= 32

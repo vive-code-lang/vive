@@ -617,8 +617,7 @@ private fn pred8_direction(taps:bytes, x y mode) -> value
 # tl and tr carry FFmpeg's neighbor availability masks; any nonzero value is true.
 fn h264_pred_luma8(edit plane taps:mutbytes, origin stride depth mode tl tr) -> out
   let mask top left unit cz a b
-  n = taps.len
-  guard n >= 50, mode != 3
+  guard taps.len >= 50, mode != 3
   mask = pred_edges[mode]
   edges = mask & 3
   size = 8
@@ -790,16 +789,14 @@ private fn pred_add_offset(offsets plane:bytes, origin index count) -> start
 fn h264_pred_add_group(edit plane block:mutbytes, offsets:bytes, origin stride depth count mode) -> out
   let top left
   guard 1 >= mode
-  n = plane.len
-  guard n >= origin
+  guard plane.len >= origin
   guard !(count in [4, 8]) else begin
   guard count == 16
   begin:
   select.eq(edges, mode, 0, 1, 2)
   select.eq(span, depth, 8, 32, 64)
   size = count * span
-  n = block.len
-  guard n >= size
+  guard block.len >= size
   side, i = 4, 0
   repeat
     at = pred_add_offset(offsets, plane, origin, i, count)?

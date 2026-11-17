@@ -97,8 +97,7 @@ fn mkv_laced_frames(src, start end mode channels allow time duration defaultNs s
   count, data = 0, 0
   mkv_layout(src, start, end, mode, align, edit count, edit data)?
   needed = count * 32
-  cap = table.len
-  guard needed <= cap
+  guard needed <= table.len
   guard !(duration in [0xffffffffffffffff, 0]) else fallback
   total = duration
   goto time_range

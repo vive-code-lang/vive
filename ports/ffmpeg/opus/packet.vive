@@ -10,12 +10,9 @@ fn opus_head(src, at size) -> channels preSkip inputRate gain
   stage(results)
   bytes.window(header, src, at, size) ?
   guard size == 19
-  value = header.u64be[0]
-  guard value == 0x4f70757348656164
-  value = header[8]
-  guard value == 1
-  value = header[18]
-  guard value == 0
+  guard header.u64be[0] == 0x4f70757348656164
+  guard header[8] == 1
+  guard header[18] == 0
   channels = header[9]
   guard channels in 1..3
   read header[10] u16le(preSkip) u32le(inputRate) u16le(gain)

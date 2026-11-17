@@ -10,11 +10,9 @@ fn mp3_pcm_channels(src:bytes, dst:mutbytes, samples sourceChannels targetChanne
   inUnit = sourceChannels << 1
   outUnit = targetChannels << 1
   need = samples * inUnit
-  n = src.len
-  guard need <= n
+  guard need <= src.len
   bytes = samples * outUnit
-  n = dst.len
-  guard bytes <= n
+  guard bytes <= dst.len
   pos, at, used = 0, 0, 0
   while used < samples
     left = src.u16le[pos]

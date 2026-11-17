@@ -35,10 +35,8 @@ fn wv_prime_words(src:bytes, edit state:mutbytes, samples reverse big)
   let raw
   guard samples <= 0x1fffffff
   needed = samples <<% 2
-  input = src.len
-  guard needed <= input
-  n = state.len
-  guard 12 <= n
+  guard needed <= src.len
+  guard 12 <= state.len
   guard samples != 0 else done
   if !reverse
     at, step = 0, 4

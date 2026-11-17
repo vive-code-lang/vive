@@ -96,8 +96,7 @@ private fn jpeg_geometry(edit state)
   mv = state[34]?
   layout = 0
   guard n != 1 else planes
-  check = state[8]?
-  guard check == 195 else color
+  guard state[8] == 195 else color
   if mh == 1
     guard mv != 1 else packed
   guard n == 3
@@ -111,10 +110,8 @@ private fn jpeg_geometry(edit state)
   color:
   ch = state[43]?
   cv = state[44]?
-  check = state[53]?
-  guard ch == check
-  check = state[54]?
-  guard cv == check
+  guard ch == state[53]
+  guard cv == state[54]
   if mh == ch
     if mv == cv
       layout = 1
@@ -127,8 +124,7 @@ private fn jpeg_geometry(edit state)
     guard mh == check, mv == cv
     layout = 17
     narrow_extra:
-    check = state[11]?
-    guard check <= 8
+    guard state[11] <= 8
     goto mode
   if mv == cv
     layout = 2
@@ -136,8 +132,7 @@ private fn jpeg_geometry(edit state)
   guard mv == cv * 2
   layout = 3
   planes:
-  check = state[11]?
-  guard check > 8 else mode
+  guard state[11] > 8 else mode
   layout += 4
   mode:
   state[3] = layout
@@ -232,8 +227,7 @@ private fn jpeg_unique_component(edit state, count id)
   search:
   if i != count
     invoke jpeg_component(i, base) ?
-    other = state[base]?
-    if id != other
+    if id != state[base]
       i += 1
       goto search
     fail
@@ -263,8 +257,7 @@ private fn jpeg_color_names(edit state, count profile)
 arithmetic checked
 
 private fn jpeg_sof(src, edit state, edit pos, end tag)
-  value = state[8]?
-  guard value == 0
+  guard state[8] == 0
   value = src[pos]
   if tag == 195
     guard 2 <= value, value <= 16
@@ -295,8 +288,7 @@ private fn jpeg_sof(src, edit state, edit pos, end tag)
   sequential_minimum:
   value = value +% 3 >> 2
   packet_extent:
-  x = src.len
-  guard value <= x
+  guard value <= src.len
   read src[edit pos] u8(n)
   guard !(n in [1, 3]) else shape
   guard n == 4
@@ -350,8 +342,7 @@ private fn jpeg_progression(edit state, index ss se ah al)
   start = index <<% 6
   start +%= 88
   if ss != 0
-    old = state[start]?
-    guard 0 < old
+    guard 0 < state[start]
   want = 0
   if ah != 0
     want = ah +% 1
@@ -359,8 +350,7 @@ private fn jpeg_progression(edit state, index ss se ah al)
   new = al +% 1
   repeat
     at = start +% k
-    old = state[at]?
-    guard old == want
+    guard state[at] == want
     state[at] = new
     k +%= 1
   until k > se
@@ -415,8 +405,7 @@ arithmetic wrapping
 # Admit the pinned stock native DCT views. Layout is finalized at SOS because
 # APP14 can follow SOF. Four-component Adobe outputs use four full-sized planes.
 private fn jpeg_dct_color_layout(edit state, n)
-  at = state[86]?
-  guard at == 0 else done
+  guard state[86] == 0 else done
   state[86] = 1
   guard n != 1 else done
   mode = state[3]?
@@ -462,10 +451,8 @@ private fn jpeg_dct_color_layout(edit state, n)
     guard vf == mv
     guard mode != 1 else color_four
     guard mode == 5 -> color_four, sampled
-  t = state[43]?
-  guard hf == t
-  t = state[44]?
-  guard vf == t
+  guard hf == state[43]
+  guard vf == state[44]
   guard precision != 8 else sampled
   owner.store(state, 13, 1) ? # Stock's high-depth subsampled fourth component.
 
@@ -574,8 +561,7 @@ private fn jpeg_sos(src, edit state, edit pos, end)
     guard byte >= 8, byte <= 11 else lossless_point
     guard ns == n
     lossless_point:
-    byte = state[11]?
-    guard al < byte
+    guard al < state[11]
     goto fields
   if tag != 194
     guard ss == 0, se == 63, byte == 0
@@ -635,33 +621,27 @@ arithmetic wrapping
 private fn jpeg_adobe(src, edit state, pos end)
   n = end - pos
   guard n >= 5 else done
-  value = src.u32be[pos]
-  guard value == 0x41646f62 else done
+  guard src.u32be[pos] == 0x41646f62 else done
   at = pos + 4
-  value = src[at]
-  guard value == 101 else done
+  guard src[at] == 101 else done
   guard 12 <= n
   at = pos + 11
   value = src[at]
   value += 1
-  at = state[86]?
-  if at != 0
-    at = state[9]?
-    guard at == value
+  if state[86] != 0
+    guard state[9] == value
     goto done
   state[9] = value
   done:
 
 private fn jpeg_comment(src, edit state, pos end)
-  frame = state[8]?
-  guard frame == 0 -> read, done # Stock chooses native color range at SOF.
+  guard state[8] == 0 -> read, done # Stock chooses native color range at SOF.
   read:
   n = end - pos
   guard n >= 9 else done
   guard src.u64be[pos] == 0x43533d4954553630 else done
   at = pos + 8
-  byte = src[at]
-  guard byte == 49 else done
+  guard src[at] == 49 else done
   guard n != 9 else limited
   at += 1
   byte = src[at]

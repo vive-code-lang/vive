@@ -24,8 +24,7 @@ arithmetic wrapping
 fn scc_time(line, previous) -> valid stamp delta effect
   static for field in [i, j, h, m, s, f, status, one, two]
     field = 0
-  n = line.len
-  guard 13 < n else ignored
+  guard 13 < line.len else ignored
   invoke scc_integer(line, 0, 0, i, h, status) ?
   guard 0 < i else ignored
   bytes.load(c, line, i) else ignored
@@ -88,23 +87,20 @@ private fn scc_pair(text:bytes, at, edit byte)
 # One original queue event. At a split the same word starts the next event.
 fn scc_words(line, start, dst:mutbytes) -> next used split
   limit = line.len
-  n = dst.len
-  guard 4095 <= n
+  guard 4095 <= dst.len
   p, bytes, first, second = start, 0, 0, 0
   words:
   guard bytes < 4095 else done
   space:
   guard p < limit else done
-  c = line[p]
-  if c == 32
+  if line[p] == 32
     p += 1
     goto space
   token = p
   walk:
   p += 1
   if p < limit
-    c = line[p]
-    guard c == 32 -> delimiter, walk
+    guard line[p] == 32 -> delimiter, walk
   end, save = p, p
   goto word_size
   delimiter:

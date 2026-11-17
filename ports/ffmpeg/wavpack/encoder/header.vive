@@ -19,8 +19,7 @@ fn wv_block_preamble(edit dst:mutbytes, index samples flags crc order speakers c
   custom = n == 15
   size = (layout <<% 3) +% 32
   size +%= custom *% 6
-  n = dst.len
-  guard size <= n
+  guard size <= dst.len
   write dst[0] u64le(0x6b707677, 0x410) u32le(index, samples, flags, crc)
   off = 32
   if layout != 0
@@ -41,8 +40,7 @@ fn wv_block_extra_info(edit dst:mutbytes, flags floatflags shift exponent sent z
   n >>= 1
   integer = n & 1
   size = (floating +% integer) *% 6
-  n = dst.len
-  guard size <= n
+  guard size <= dst.len
   at = 0
   if floating
     wv_short_record(dst, at, 8, 4)?

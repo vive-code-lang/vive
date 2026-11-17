@@ -19,31 +19,22 @@ private fn ffv1_gray_header(dst, key) -> bits
   bits = 8
 
 fn ffv1_gray_kind(src) -> key bits
-  v = src[0]
-  if v != 0
-    v = src.u64be[0]
-    guard v == 0xf2fc16c606e5c3a2
-    v = src.u64be[8]
-    guard v == 0x2afa57dd82667c34
-    v = src.u16be[16]
-    guard v == 0xcd9a
+  if src[0] != 0
+    guard src.u64be[0] == 0xf2fc16c606e5c3a2
+    guard src.u64be[8] == 0x2afa57dd82667c34
+    guard src.u16be[16] == 0xcd9a
     return 1, 144
   return 0, 8
 
 private fn ffv1_gray_init(q bank row top older, w key)
   let cell
-  n = q.len
-  guard 2560 <= n
-  n = bank.len
-  guard 5328 <= n
+  guard 2560 <= q.len
+  guard 5328 <= bank.len
   end = w +% 2 <<% 1
-  n = row.len
-  guard end <= n
-  n = top.len
-  guard end <= n
+  guard end <= row.len
+  guard end <= top.len
   n = end -% 4
-  off = older.len
-  guard n <= off
+  guard n <= older.len
   i = 0
   while i != end
     static for field in [row, top]
@@ -99,8 +90,7 @@ fn ffv1_gray_encode(src, edit dst row top older q bank, w h key) -> used
   static for field in [w, h]
     guard field <= 0x7fffffff
   need = w *% h
-  n = src.len
-  guard need == n
+  guard need == src.len
   ffv1_gray_init(q, bank, row, top, older, w, key)?
   pos = ffv1_gray_header(dst, key)?
   y, input, run, cell, big, bits = 0, 0, 0, 2, 0, 8
@@ -131,8 +121,7 @@ fn ffv1_gray_decode(src, dst, edit row top older q bank, w h has_previous) -> ke
   static for field in [w, h]
     guard field <= 0x7fffffff
   need = w * h
-  n = dst.len
-  guard need == n
+  guard need == dst.len
   n = src.len
   guard n <= 0x1fffffffffffffff
   stop = n << 3

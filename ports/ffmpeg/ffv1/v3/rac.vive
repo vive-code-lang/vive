@@ -46,8 +46,7 @@ fn ffv3_default_table(edit dst)
   pos = 8
   while 248 >= pos
     idx = pos +% 256
-    n = dst[idx]
-    if n == 0
+    if dst[idx] == 0
       p = pos <<% 32
       p = p +% 128 >> 8
       delta = (0x100000000 -% p) *% 214748364 +% 0x80000000 >> 32
@@ -67,20 +66,16 @@ fn ffv3_default_table(edit dst)
     pos +%= 1
 
 fn ffv3_encoder_start(dst rc, start limit)
-  n = dst.len
-  guard limit <= n, start <= limit, limit <= 0xffffffff
-  n = rc.len
-  guard 28 <= n
+  guard limit <= dst.len, start <= limit, limit <= 0xffffffff
+  guard 28 <= rc.len
   write rc[0] u32le(0, 0xff00, start, 0xffffffff)
   static for index in [16, 20]
     rc.u32le[index] = 0
   rc.u32le[24] = limit
 
 fn ffv3_decoder_start(src, rc, start limit)
-  n = src.len
-  guard limit <= n, start <= limit, limit <= 0xffffffff, 2 <= (limit -% start)
-  n = rc.len
-  guard 28 <= n
+  guard limit <= src.len, start <= limit, limit <= 0xffffffff, 2 <= (limit -% start)
+  guard 28 <= rc.len
   low = src.u16be[start]
   guard low < 0xff00
   pos = start +% 2
@@ -152,8 +147,7 @@ fn ffv3_get_prob(src, rc, probability) -> bit
   range <<%= 8
   low <<%= 8
   pos = rc.u32le[8]
-  limit = rc.u32le[24]
-  if pos < limit
+  if pos < rc.u32le[24]
     low +%= src[pos]
     pos +%= 1
     rc.u32le[8] = pos

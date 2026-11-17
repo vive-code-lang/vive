@@ -10,12 +10,10 @@ fn nal_start_coded(src) -> existing
   n = src.len
   guard n != 0 else yes
   guard n >= 3 else no
-  value = src.u16be[0]
-  guard value == 0 else no
+  guard src.u16be[0] == 0 else no
   guard src[2] != 1 else yes
   guard n >= 4 else no
-  value = src.u32be[0]
-  guard value == 1 else no
+  guard src.u32be[0] == 1 else no
   yes:
   return 1
   no:

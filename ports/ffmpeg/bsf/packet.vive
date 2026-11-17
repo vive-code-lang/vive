@@ -22,8 +22,7 @@ private fn bsf_prefix_views(packet extra, frequency flags) -> prefix
   i = 0
   next:
   a = packet[i]
-  b = extra[i]
-  guard a == b else prepend
+  guard a == extra[i] else prepend
   i += 1
   guard i < length -> next, unchanged
   prepend:

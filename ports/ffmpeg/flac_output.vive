@@ -83,8 +83,7 @@ private fn output_comment(dst:mutbytes, mask, edit digits)
 # twice; the last frame may be shorter. Zero frame lengths/total mean unknown.
 fn flac_output_header(edit dst:mutbytes, digest:bytes, channels rate bits, edit layout, block minFrame maxFrame total) -> written
   let mask digits
-  len = digest.len
-  guard 16 <= len, 1 <= channels, channels <= 8, 1 <= rate, rate <= 0xfffff, 8 <= bits, bits <= 32
+  guard 16 <= digest.len, 1 <= channels, channels <= 8, 1 <= rate, rate <= 0xfffff, 8 <= bits, bits <= 32
   guard bits & 7 == 0, 16 <= block, block <= 65535, minFrame <= maxFrame, maxFrame <= 0xffffff
   guard total <= 0xfffffffff
   mask, digits = output_layout(channels, edit layout)?
@@ -92,8 +91,7 @@ fn flac_output_header(edit dst:mutbytes, digest:bytes, channels rate bits, edit 
   if mask != 0
     size = digits + 98
     marker = 0x22
-  len = dst.len
-  guard size <= len
+  guard size <= dst.len
   bytes.read(first, digest, 0, u64be) ?
   bytes.read(second, digest, 8, u64be) ?
   fields = rate << 44

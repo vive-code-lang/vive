@@ -16,10 +16,8 @@ private fn unpack_marker(src:bytes, cursor, edit marker)
   guard position < limit else done
   next = position + 1
   guard next < n else done
-  value = src[position]
-  if value == 112
-    value = src[next]
-    guard value != 0 else found
+  if src[position] == 112
+    guard src[next] != 0 else found
   position = next
   goto loop
   found:
@@ -40,8 +38,7 @@ fn unpack_scan(src:bytes) -> marker count second ! marker count second
   code = search + 1
   guard code < n else done
   start = search - 2
-  byte = src.u16le[start]
-  if byte != 0
+  if src.u16le[start] != 0
     cursor = start + 1
     goto loop
   byte = src[code]

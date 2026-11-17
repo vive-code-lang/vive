@@ -241,8 +241,7 @@ fn probe_avc_info(src, edit rbsp positions:mutbytes) -> profile constraint level
   guard count == 1
   size = src.u16be[6]
   pos = size + 8
-  count = src[pos]
-  guard count == 1
+  guard src[pos] == 1
   pos, track = 8, 0
   h264_nal_unpack(src[pos,size], rbsp, .., used) ?
   byte = rbsp[0]
@@ -264,13 +263,11 @@ fn probe_avc_info(src, edit rbsp positions:mutbytes) -> profile constraint level
 
 private fn avc_same(left right:bytes)
   a = left.len
-  b = right.len
-  guard a == b
+  guard a == right.len
   pos = 0
   while pos != a
     x = left[pos]
-    y = right[pos]
-    guard x == y
+    guard x == right[pos]
     pos += 1
 
 # One coded picture per packet. Repeated SPS/PPS must match the checked
@@ -327,8 +324,7 @@ fn probe_avc_packet(src extra:bytes, width physicalKey) -> key
 fn probe_avc_clock(queue:mutbytes, initial delay stamp) -> dts
   guard delay <= 16
   need = (delay + 1) * 8
-  n = queue.len
-  guard need <= n
+  guard need <= queue.len
   pos = 0
   if initial != 0
     while pos != need

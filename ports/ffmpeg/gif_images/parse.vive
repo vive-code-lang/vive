@@ -110,8 +110,7 @@ fn gif_image_descriptor(src, start columns rows global, edit palette:mutbytes, b
   if height > room
     height = room
   read src[edit at] u8(bits)
-  n = src.len
-  guard at < n
+  guard at < src.len
   left, top, read_width, draw_width, draw_height, local = x, y, width, visible, height, has
   interlace = flags & 64
   minimum, after = bits, at

@@ -33,8 +33,7 @@ fn html_attr(text:bytes, max) -> next kind offset width number
   quote:
   quoted = 0
   guard p < n else dispatch
-  ch = text[p]
-  guard ch == 34 else dispatch
+  guard text[p] == 34 else dispatch
   quoted = 1
   p +%= 1
   dispatch:
@@ -53,8 +52,7 @@ fn html_attr(text:bytes, max) -> next kind offset width number
   guard code == 2 else face_value
   color_sharp:
   guard p < n else last_sharp
-  ch = text[p]
-  guard ch == 35 else last_sharp
+  guard text[p] == 35 else last_sharp
   p +%= 1
   goto color_sharp
   last_sharp:
@@ -114,8 +112,7 @@ fn html_restore(face last:bytes, size prior_size color prior_color) -> action
   scan:
   guard at != n else done
   x = face[at]
-  y = last[at]
-  guard x == y else face_value
+  guard x == last[at] else face_value
   at +%= 1
   goto scan
   face_value:

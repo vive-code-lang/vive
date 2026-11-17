@@ -55,8 +55,7 @@ fn ebml_head(src, pos limit, edit id body size unknown)
 arithmetic wrapping
 
 fn ebml_element(src, pos limit, edit id body end unknown)
-  n = src.len
-  guard limit <= n
+  guard limit <= src.len
   amount = 0
   ebml_head(src, pos, limit, edit id, edit body, edit amount, edit unknown)?
   if unknown == 0

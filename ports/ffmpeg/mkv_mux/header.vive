@@ -47,8 +47,7 @@ private fn mkv_info(edit dst, edit cursor, uid:bytes, known ticks seekable, edit
   if uidlen != 0
     guard uidlen == 16
     if uid.u64be[0] == 0
-      low = uid.u64be[8]
-      guard 0 < low
+      guard 0 < uid.u64be[8]
     id = 0x73a4 # SegmentUUID
     ebml_put_blob(edit dst, edit cursor, id, uid)?
   patch = cursor
@@ -122,8 +121,7 @@ private fn mkv_video_track(edit dst, edit cursor, width height fps_num fps_den, 
   ebml_put_uint(edit dst, edit cursor, id, field)?
   static for field in [colour, video]
     ebml_end(edit dst, cursor, extent, field)?
-  n = codec_private.len
-  if n != 0
+  if codec_private.len != 0
     id = 0x63a2 # MPEG-4 visual object / VOL
     ebml_put_blob(edit dst, edit cursor, id, codec_private)?
   extent = 8

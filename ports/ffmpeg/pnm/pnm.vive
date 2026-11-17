@@ -152,8 +152,7 @@ fn pnm_samples(src, edit pos, dst, kind limit size check_binary)
 fn pnm_decode(src, edit dst) -> written
   let kind width height limit raster size
   kind, width, height, limit, raster, size = pnm_info(src)?
-  capacity = dst.len
-  guard size <= capacity
+  guard size <= dst.len
   if kind == 1
     pnm_plain_bitmap(src, raster, dst, width, height)?
     goto done

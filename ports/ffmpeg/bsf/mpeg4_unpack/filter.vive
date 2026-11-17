@@ -21,8 +21,7 @@ places item:SavedVop
 fn unpack_config(src:bytes, edit dst:mutbytes, job)
   let marker count second
   marker, count, second = unpack_scan(src)?
-  n = src.len
-  if marker < n
+  if marker < src.len
     config_notice(..) ?
     unpack_clear_marker(dst, marker)?
 

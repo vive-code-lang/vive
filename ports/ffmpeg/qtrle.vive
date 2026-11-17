@@ -31,8 +31,7 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
   rowbytes = width *% 3
   guard rowbytes <= pitch, pitch <= 0x80000000
   limit = (height -% 1) *% pitch +% rowbytes
-  n = dst.len
-  guard limit <= n
+  guard limit <= dst.len
   line:
   guard row != end else finish
   guard pos < stop

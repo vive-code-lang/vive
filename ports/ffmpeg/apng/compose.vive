@@ -55,8 +55,7 @@ fn apng_compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh 
     size = field.len
     guard size == total
   n = fw *% fh <<% 2
-  size = patch.len
-  guard size == n
+  guard patch.len == n
   dispose = ops >> 8
   guard dispose <= 2
   over = ops & 255

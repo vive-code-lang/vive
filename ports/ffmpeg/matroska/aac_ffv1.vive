@@ -16,11 +16,9 @@ fn mkv_aac_private(src, at size rate channels)
   if size != 2
     guard size == 5
     cell = at +% 2
-    config = src.u16be[cell]
-    guard config == 0x56e5
+    guard src.u16be[cell] == 0x56e5
     cell +%= 2
-    config = src[cell]
-    guard config == 0
+    guard src[cell] == 0
   config = src.u16be[at]
   cell = config >> 11
   guard cell == 2

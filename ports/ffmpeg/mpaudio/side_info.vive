@@ -110,8 +110,7 @@ fn mp3_side_info(src:bytes, edit dst) -> mainOffset backstep
   rows, width, skip = channels, 8, channels
   prefix:
   stop = start +% side
-  n = src.len
-  guard stop <= n
+  guard stop <= src.len
   n = dst.len
   guard (rows *% 32) <= n
   pos = start <<% 3

@@ -14,8 +14,7 @@ fn gif_delay_position(src:bytes, at) -> offset
   pos = at
   extension:
   guard pos < n else missing
-  tag = src[pos]
-  guard tag == 0x21 else missing
+  guard src[pos] == 0x21 else missing
   pos += 1
   guard pos < n else missing
   read src[edit pos] u8(tag)
@@ -36,8 +35,7 @@ fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
   n = src.len
   head, start, tail, status = 0, 0, 2, 1
   if 0 < n
-    tag = src[n - 1]
-    tail = tag == 0x3b
+    tail = src[n - 1] == 0x3b
   guard first != 0 else scan
   le(GifScreen.extent, n) else invalid
   bytes.read(flags, src, GifScreen.packed) ?
@@ -45,8 +43,7 @@ fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
   add(start, GifScreen.extent, extra)
   guard start + 2 <= n else invalid
   head = start
-  tag = src.u16be[start]
-  guard tag == 0x21ff else scan
+  guard src.u16be[start] == 0x21ff else scan
   pos = start + 2
   guard pos < n else invalid
   tag = src[pos]
@@ -57,10 +54,8 @@ fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
   set(left, GifAppId.extent)
   gif_loop_application_id(src[pos,left]) else scan
   guard 19 <= n - start else invalid
-  tag = src.u16be[start + 14]
-  guard tag == 0x0301 else invalid
-  tag = src[start + 18]
-  guard tag == 0 else invalid
+  guard src.u16be[start + 14] == 0x0301 else invalid
+  guard src[start + 18] == 0 else invalid
   start += 19
   guard start < n else invalid
   scan:
@@ -87,6 +82,5 @@ fn gif_mux_duration(previous next timed final final_delay duration retained) -> 
   i64_clamp(delta, 0, 65535, ticks)?
 
 fn gif_mux_loop(dst:mutbytes, repeats)
-  n = dst.len
-  guard 19 <= n, repeats <= 65535
+  guard 19 <= dst.len, repeats <= 65535
   write dst[0] u24be(0x21ff0b) u64be(0x4e45545343415045) u24be(0x322e30) u16be(0x0301) u16le(repeats) u8(0)

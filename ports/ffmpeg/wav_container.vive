@@ -345,8 +345,7 @@ fn wav_table_done(table:bytes) -> entries
   n = table.len
   at = 0
   while at != n
-    id = table.u32le[at]
-    guard id == 0
+    guard table.u32le[at] == 0
     at += 12
   divmod(entries, id, at, 12) ?
 

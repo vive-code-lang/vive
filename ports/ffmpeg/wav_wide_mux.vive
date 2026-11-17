@@ -128,8 +128,7 @@ private fn wav_wide_header(edit dst, style tag channels rate bits, edit mask, si
 # no RIFX muxer; callers of this strict interface can use wav_swap_pcm on
 # each input block to write the corresponding big-endian PCM data.
 fn wav_rifx_header(dst, channels rate bits size) -> written
-  cap = dst.len
-  guard 44 <= cap, 1 <= channels, channels <= 8, 1 <= rate, rate <= 0x7fffffff, 8 <= bits
+  guard 44 <= dst.len, 1 <= channels, channels <= 8, 1 <= rate, rate <= 0x7fffffff, 8 <= bits
   guard bits <= 32
   guard bits & 7 == 0
   align = (bits >> 3) *% channels

@@ -12,8 +12,7 @@ fn bmp_decode_header(src:bytes, logical) -> declared effective offset info width
   result = 1
   guard logical >= 14 else publish
   result = 2
-  word = src.u16le[0]
-  guard word == 0x4d42 else publish
+  guard src.u16le[0] == 0x4d42 else publish
   f = src.u32le[2]
   limit = min(logical, f)
   read src[10] u32le(start, dib)
@@ -38,8 +37,7 @@ fn bmp_decode_header(src:bytes, logical) -> declared effective offset info width
   at = 22
   planes:
   result = 6
-  word = src.u16le[at]
-  guard word == 1 else publish
+  guard src.u16le[at] == 1 else publish
   at +%= 2
   bpp = src.u16le[at]
   guard dib != 12 else valid

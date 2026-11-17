@@ -55,8 +55,7 @@ fn imagepipe_pnm(src, first second) -> score
 # Recognize the same SOI -> SOF -> SOS -> EOI transitions as the registered
 # MJPEG pipe. APP0/JFIF and APP1/Exif raise the score of an incomplete scan.
 fn imagepipe_jpeg(src, logical) -> score
-  n = src.len
-  guard logical <= n
+  guard logical <= src.len
   bytes.read(value, src, 0, u16be) else no
   guard value == 0xffd8 else no
   bytes.read(value, src, 0, u32be) else no
@@ -65,18 +64,15 @@ fn imagepipe_jpeg(src, logical) -> score
   scan:
   next = at + 1
   if next < logical
-    value = src.u8[at]
-    guard value == 255 else advance
+    guard src.u8[at] == 255 else advance
     marker = src.u8[next]
     jpeg_probe_step(marker, edit state, repeated, edit event)?
     guard !(event in [256, 0xd8]) else no
     guard !(event in [0xc0, 0xda]) else skip
     if marker == 0xe0
-      value = src.u32be[at + 4]
-      guard value == 0x4a464946 -> mark, skip
+      guard src.u32be[at + 4] == 0x4a464946 -> mark, skip
     if marker == 0xe1
-      value = src.u32be[at + 4]
-      guard value == 0x45786966 else skip
+      guard src.u32be[at + 4] == 0x45786966 else skip
       mark:
       tagged = 1
       goto skip

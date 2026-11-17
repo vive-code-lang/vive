@@ -25,13 +25,11 @@ fn webp_output_pixels(src:bytes, dst:mutbytes, w h layout) -> written
   pixels = w *% h
   select.lt(channels, layout, 4, 4, 3)
   select.le(channels, 6, layout, 1, channels)
-  capacity = dst.len
-  guard needed <= capacity
+  guard needed <= dst.len
   at, to = 0, 0
   repeat
     if layout == 6
-      v = src[at]
-      rgb = v *% 0x010101
+      rgb = src[at] *% 0x010101
       a = 255
       goto compose
     if layout == 7

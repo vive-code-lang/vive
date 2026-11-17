@@ -135,8 +135,7 @@ arithmetic checked
 
 fn h264_cavlc(src, start limit nc maximum, edit block:mutbytes) -> next
   h264_bit_window(src, start, limit)?
-  n = block.len
-  guard 68 <= n
+  guard 68 <= block.len
   group = cavlc_group(nc, maximum)?
   pos = start
   token = cavlc_symbol(src, edit pos, limit, group)?

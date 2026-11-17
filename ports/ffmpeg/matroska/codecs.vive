@@ -13,15 +13,12 @@ fn mkv_codec(src, start end type, edit codec)
   len = end - start
   if type == 1
     if len == 6
-      first = src.u32be[start]
-      guard first == 0x565f4646
-      last = src.u16be[start + 4]
-      guard last == 0x5631
+      guard src.u32be[start] == 0x565f4646
+      guard src.u16be[start + 4] == 0x5631
       codec = 5
       return
     guard len == 15
-    first = src.u64be[start]
-    guard first == 0x565f4d504547342f
+    guard src.u64be[start] == 0x565f4d504547342f
     last = src.u64be[end - 8]
     if last == 0x2f49534f2f415350
       codec = 1
@@ -31,18 +28,14 @@ fn mkv_codec(src, start end type, edit codec)
     return
   guard type == 2
   if len == 5
-    first = src.u32be[start]
-    guard first == 0x415f4141
-    last = src[start + 4]
-    guard last == 0x43
+    guard src.u32be[start] == 0x415f4141
+    guard src[start + 4] == 0x43
     codec = 6
     return
   if len != 6
     guard len == 13
-    first = src.u64be[start]
-    guard first == 0x415f50434d2f494e
-    last = src.u64be[end - 8]
-    guard last == 0x2f494e542f4c4954
+    guard src.u64be[start] == 0x415f50434d2f494e
+    guard src.u64be[end - 8] == 0x2f494e542f4c4954
     codec = 2
     return
   first = src.u32be[start]
@@ -83,8 +76,7 @@ private fn mkv_avc_sets(src, edit at, end, edit count, nalType)
 fn mkv_avc_private(src, start length)
   guard 7 <= length
   end = start + length
-  byte = src[start]
-  guard byte == 1
+  guard src[start] == 1
   at = start + 4
   byte = src[at]
   guard byte & 0xfc == 0xfc
@@ -106,8 +98,7 @@ fn mkv_avc_private(src, start length)
     mkv_avc_sets(src, edit at, end, edit count, nal)?
     if at != end
       guard 4 <= (end - at)
-      byte = src[at]
-      guard byte & 0xfc == 0xfc
+      guard src[at] & 0xfc == 0xfc
       at += 1
       byte = src[at]
       static for field in [byte, count]
@@ -129,8 +120,7 @@ arithmetic checked
 # with the track. A missing TrackEntry BitDepth is recovered from STREAMINFO.
 fn mkv_flac_private(src, start length rate channels, edit bits)
   guard 42 <= length
-  raw = src.u32be[start]
-  guard raw == 0x664c6143
+  guard src.u32be[start] == 0x664c6143
   raw = src.u32be[start +% 4]
   raw &= 0x7fffffff
   guard raw == 34
@@ -155,8 +145,7 @@ fn mkv_data_views(src private:bytes, edit pos, size privateAt privateLen key sta
     guard codec == 5, started == 0 else emit_packet
     # Initial FFV1 range is 0xff00, split at state 128 for the first key bit.
     guard 2 <= size
-    nal = src.u16be[pos]
-    guard nal < 0x7f80 else emit_packet
+    guard src.u16be[pos] < 0x7f80 else emit_packet
     return 0
   guard started == 0 else emit_packet
   n = src.len

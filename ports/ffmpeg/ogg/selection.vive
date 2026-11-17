@@ -20,8 +20,7 @@ private fn ogg_registered_codec(src:bytes) -> kind channels rate bits
     guard tag != 0x53706565 else speex_id
     guard tag == 0x01617564 -> ogm_audio, output
   guard 5 <= n else output
-  v = src[4]
-  guard v == 0x43 else output
+  guard src[4] == 0x43 else output
   zero = 0
   drop ch, hz, bps
   ch, hz, bps, bound, count = ogg_flac_ident(src, zero)?
@@ -32,8 +31,7 @@ private fn ogg_registered_codec(src:bytes) -> kind channels rate bits
   goto output
   opus_id:
   guard 8 <= n else output
-  tag = src.u64be[0]
-  guard tag == 0x4f70757348656164 else output
+  guard src.u64be[0] == 0x4f70757348656164 else output
   zero = 0
   drop ch, hz
   opus_head(src, zero, n, ch, skip, hz, gain) -> opus_ok, unknown_opus
@@ -41,19 +39,16 @@ private fn ogg_registered_codec(src:bytes) -> kind channels rate bits
   # The Ogg demuxer registers all minor versions/mapping families. Its
   # declared channel count still determines automatic stream selection.
   guard 19 <= n
-  v = src[8]
-  guard v < 16
+  guard src[8] < 16
   ch = src[9]
   opus_ok:
   type, hz = 2, 48000
   goto output
   vorbis_id:
   guard 7 <= n else output
-  tag = src.u32be[3]
-  guard tag == 0x72626973 else output
+  guard src.u32be[3] == 0x72626973 else output
   guard 30 <= n
-  v = src.u32le[7]
-  guard v == 0
+  guard src.u32le[7] == 0
   ch = src[11]
   guard 0 < ch
   hz = src.u32le[12]
@@ -62,8 +57,7 @@ private fn ogg_registered_codec(src:bytes) -> kind channels rate bits
   goto output
   speex_id:
   guard 8 <= n else output
-  tag = src.u64be[0]
-  guard tag == 0x5370656578202020 else output
+  guard src.u64be[0] == 0x5370656578202020 else output
   guard 68 <= n
   hz = src.u32le[36]
   guard 0 < hz
@@ -73,8 +67,7 @@ private fn ogg_registered_codec(src:bytes) -> kind channels rate bits
   goto output
   ogm_audio:
   guard 6 <= n else output
-  v = src.u16be[4]
-  guard v == 0x696f else output
+  guard src.u16be[4] == 0x696f else output
   ch = src.u16le[45]
   type = 5
   output:

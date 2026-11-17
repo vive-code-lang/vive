@@ -54,9 +54,7 @@ fn mpa_footer(head foot:bytes) -> length
   guard foot.u24be[0] == 0x334449
   guard foot[3] == 4
   fields = head.u24be[3]
-  a = foot.u24be[3]
-  guard fields == a
+  guard fields == foot.u24be[3]
   a = head.u32be[6]
-  b = foot.u32be[6]
-  guard a == b
+  guard a == foot.u32be[6]
   length = 10

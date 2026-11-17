@@ -60,8 +60,7 @@ private fn vp8_magnitude(src cfg:bytes, edit state, node) -> value
     acc += bit
     at += 1
   until at >= end
-  cat = vp8_category_base[cat]
-  value = cat + acc
+  value = vp8_category_base[cat] + acc
 
 private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type context first quant) -> nz
   n, ctx = first, context
@@ -70,8 +69,7 @@ private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type conte
   position:
   guard n < 16 else done
   band = n
-  band = vp8_bands[band]
-  node = band * 33 + typebase
+  node = vp8_bands[band] * 33 + typebase
   node += ctx * 11
   if test_eob != 0
     p = cfg[node]

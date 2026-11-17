@@ -10,8 +10,7 @@ places row:mutbytes
 # The original GetByteContext saturates at EOF. A missing escape or run value
 # reads as zero; the caller publishes the pixels written before a stream error.
 private fn bmp_rle_byte(src, edit pos value)
-  n = src.len
-  if pos < n
+  if pos < src.len
     read src[edit pos] u8(value)
     return
   value = 0

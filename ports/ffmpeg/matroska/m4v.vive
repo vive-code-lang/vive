@@ -14,12 +14,10 @@ fn mkv_m4v_picture(src:bytes, edit pos, length) -> kind
   scan:
   left = end -% pos
   if left >= 4
-    word = src.u32be[pos]
-    if word == 0x000001b6
+    if src.u32be[pos] == 0x000001b6
       guard type == 4, 4 < left
       pos +%= 4
-      word = src[pos]
-      type = word >> 6
+      type = src[pos] >> 6
     pos +%= 1
     goto scan
   kind = type

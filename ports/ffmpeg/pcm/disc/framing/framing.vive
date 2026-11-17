@@ -53,8 +53,7 @@ fn dvd_header(src, last) -> state key bits rate channels bitrate block spb
 
 # init returns the bitrate and block alignment even when the bitrate is refused.
 fn dvd_config(header:mutbytes, bits channels rate requested) -> allowed align bitrate block spb frame
-  cap = header.len
-  guard 3 <= cap, 1 <= channels, channels <= 8
+  guard 3 <= header.len, 1 <= channels, channels <= 8
   if bits == 16
     quant = 0
     goto frequency
@@ -200,8 +199,7 @@ fn bd_config(bits rate mask) -> tag frame
   frame = samples
 
 fn bd_send(header:mutbytes, tag samples) -> packet assignment
-  cap = header.len
-  guard 4 <= cap
+  guard 4 <= header.len
   layout = tag >> 12
   channels = layout
   channels = bd_channels[channels]

@@ -53,8 +53,7 @@ fn wv_float_fields(data, prior_flags prior_shift prior_max prior_ready) -> flags
 
 fn wv_dsd_fields(data) -> factor mode code
   scale, kind = 0, 0
-  size = data.len
-  guard 2 <= size else short
+  guard 2 <= data.len else short
   exponent = data.u8[0]
   guard exponent <= 30 else bad_rate
   scale = 1 <<% exponent

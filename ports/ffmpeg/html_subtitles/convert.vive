@@ -146,8 +146,7 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
   buf[i] = 0
   end, len, first = at, i, 0
   while first < len
-    b = buf[first]
-    guard b == 32 else name_begin
+    guard buf[first] == 32 else name_begin
     likely = 0
     first += 1
   name, param = first, first
@@ -203,8 +202,7 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
   if width != 2
     guard width == 3 else unknown
     tmp = first + 2
-    tmp = buf[tmp]
-    guard tmp == 47 else unknown
+    guard buf[tmp] == 47 else unknown
   tmp = buf.u16be[first]
   tmp |= 0x2020
   guard tmp == 0x6272 else unknown

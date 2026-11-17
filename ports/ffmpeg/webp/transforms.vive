@@ -101,8 +101,7 @@ fn webp_restore_palette(palette:mutbytes) -> written
   at = 4
   while at < size
     prior = palette[at - 4]
-    v = palette[at]
-    v = v + prior & 255
+    v = palette[at] + prior & 255
     write palette[edit at] u8(v)
   written = size
 
@@ -125,8 +124,7 @@ fn webp_expand(src palette:bytes, dst:mutbytes, w h packing) -> written
       at += row
       at <<= 2
       at += 2
-      packed = src[at]
-      index = packed >> (x & per - 1) * width
+      index = src[at] >> (x & per - 1) * width
       index &= mask
       index <<= 2
       if index < palette_n
@@ -143,8 +141,7 @@ arithmetic checked
 
 fn webp_rgba(src:bytes, dst:mutbytes) -> written
   size = src.len
-  cap = dst.len
-  guard size <= cap
+  guard size <= dst.len
   guard size & 3 == 0
   at = 0
   while at < size

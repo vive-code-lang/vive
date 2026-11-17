@@ -118,8 +118,7 @@ fn probe_wave_chapter_section(src, edit cursor, dataAt dataSize pipe, edit seen)
   if id != 0x5453494c
     guard id == 0x7473696c else scan
   guard size >= 4 else scan
-  id = src.u32le[pos]
-  guard id == 0x6c746461 else scan
+  guard src.u32le[pos] == 0x6c746461 else scan
   start = pos + 4
   stop, action = end, 2
   publish:

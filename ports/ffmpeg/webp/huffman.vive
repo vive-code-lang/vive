@@ -202,8 +202,7 @@ fn webp_groups(src, edit trees lens code:mutbytes, start groups bits) -> next
   guard groups in 1..65537
   gsize, bank = webp_bank_info(bits)?
   needed = groups * bank
-  cap = trees.len
-  guard needed <= cap
+  guard needed <= trees.len
   pos, at, i = start, 0, 0
   repeat
     cache = 1 << bits

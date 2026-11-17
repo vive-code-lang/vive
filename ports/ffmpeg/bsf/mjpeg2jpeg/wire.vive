@@ -9,12 +9,9 @@ places: word
 fn jfif_shape(src:bytes) -> skip size reason
   n = src.len
   guard n >= 12 else truncated
-  marker = src.u16be[0]
-  if marker == 0xffd8
-    marker = src.u16be[2]
-    if marker == 0xffe0
-      length = src.u16be[4]
-      begin = length +% 4
+  if src.u16be[0] == 0xffd8
+    if src.u16be[2] == 0xffe0
+      begin = src.u16be[4] +% 4
       guard n < begin -> truncated, ready
     begin = 2
     ready:

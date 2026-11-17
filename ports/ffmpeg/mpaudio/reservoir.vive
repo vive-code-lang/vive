@@ -22,11 +22,9 @@ fn mp3_join(previous frame:bytes, mainAt back, edit joined following:mutbytes) -
   total = old + payload
   want = min(old, back)
   sum = want + payload
-  room = joined.len
-  guard sum <= room
+  guard sum <= joined.len
   retain = min(total, 511)
-  room = following.len
-  guard retain <= room
+  guard retain <= following.len
   offset = old - want
   # The decoder sees only the exact requested suffix followed by this payload.
   invoke mp3_copy(previous[offset,want], joined[0,want], copy) ?

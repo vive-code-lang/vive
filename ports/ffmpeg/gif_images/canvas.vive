@@ -78,8 +78,7 @@ arithmetic wrapping
 
 private fn gif_expand_row(indices palette:bytes, alpha, dst:mutbytes)
   n = indices.len
-  size = palette.len
-  guard size == 1024
+  guard palette.len == 1024
   size = dst.len
   at = n << 2
   guard at <= size
@@ -87,8 +86,7 @@ private fn gif_expand_row(indices palette:bytes, alpha, dst:mutbytes)
   guard alpha >= 256 else overlay
   opaque:
   guard x < n else done
-  index = indices[x]
-  pos = index << 2
+  pos = indices[x] << 2
   color = palette.u32le[pos]
   dst.u32le[at] = color
   x += 1

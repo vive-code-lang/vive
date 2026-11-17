@@ -84,8 +84,7 @@ fn ffv3_quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbyt
       scan:
       guard ix != 128 else found
       off = (ix <<% 1) +% gbase
-      value = qs.u16le[off]
-      guard value == prev else found
+      guard qs.u16le[off] == prev else found
       ix +%= 1
       goto scan
       found:

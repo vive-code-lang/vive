@@ -21,8 +21,7 @@ fn webp_plan(src palette:bytes, w h) -> bound colors alpha
     guard max == size
     at = 3
     raw_alpha:
-    v = src[at]
-    guard v >= 255 else has_alpha
+    guard src[at] >= 255 else has_alpha
     at +%= 4
     guard at < size -> raw_alpha, done
   guard 4 <= pal, pal <= 1024
@@ -31,16 +30,14 @@ fn webp_plan(src palette:bytes, w h) -> bound colors alpha
   guard size == pixels
   at = 0
   repeat
-    v = src[at]
-    guard v < entries
+    guard src[at] < entries
     at +%= 1
   until at >= size
   webp_packing(entries, bits)?
   max = (w +% (1 <<% bits) -% 1 >>% bits) *% h +% pal
   at = 3
   pal_alpha:
-  v = palette[at]
-  guard v >= 255 else has_alpha
+  guard palette[at] >= 255 else has_alpha
   at +%= 4
   guard at < pal -> pal_alpha, done
   has_alpha:
@@ -129,8 +126,7 @@ private fn webp_image(src:bytes, edit dst:mutbytes, edit pos, count mode w packi
 fn webp_encode(src palette:bytes, edit dst:mutbytes, w h) -> written
   let bound colors alpha
   bound, colors, alpha = webp_plan(src, palette, w, h)?
-  capacity = dst.len
-  guard bound <= capacity
+  guard bound <= dst.len
   dst.u32be[0] = 0x52494646
   write dst[8] u32be(0x57454250, 0x5650384c)
   dst[20] = 0x2f

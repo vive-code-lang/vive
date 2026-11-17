@@ -31,8 +31,7 @@ fn flac_stream_block(src) -> kind length last
 fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> used needed
   let value ready
   let strategy number first firstBlock firstMode
-  n = state.len
-  guard 128 <= n
+  guard 128 <= state.len
   n = src.len
   guard n <= 0x1fffffffffffffff
   read state[0] u64le(stage, pos, block, mode, plane, depth, kind, order, paramBits, parts, partSize, part, remaining, param, zeros)

@@ -30,12 +30,9 @@ fn gif_palette_alpha(palette, big) -> index
 # identity even though the GIF table carries only RGB.
 fn gif_compact_palette(palette, map colors:mutbytes) -> count
   let index
-  n = palette.len
-  guard n == 1024
-  n = colors.len
-  guard 1024 <= n
-  n = map.len
-  guard 256 <= n
+  guard palette.len == 1024
+  guard 1024 <= colors.len
+  guard 256 <= map.len
   i, used = 0, 0
   repeat
     color = palette.u32le[i << 2]
@@ -54,11 +51,9 @@ fn gif_compact_palette(palette, map colors:mutbytes) -> count
 fn gif_write_palette(dst:mutbytes, palette, count slots big)
   guard count <= slots, slots <= 256
   limit = count << 2
-  n = palette.len
-  guard limit <= n
+  guard limit <= palette.len
   limit = slots * 3
-  n = dst.len
-  guard limit <= n
+  guard limit <= dst.len
   i, out = 0, 0
   while i < count
     color:

@@ -21,8 +21,7 @@ fn avi_chunk(src, left) -> tag size span
   return id, n, extent
 
 fn avi_track(src) -> kind scale rate start unit
-  n = src.len
-  guard 56 <= n
+  guard 56 <= src.len
   id = src.u32be[0]
   read src[20] u32le(a, b, c)
   u = src.u32le[44]

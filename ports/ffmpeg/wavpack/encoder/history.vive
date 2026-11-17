@@ -30,8 +30,7 @@ fn wv_history_record(edit dst passes:mutbytes, count stride flags big) -> used
   let value
   guard count <= 16, 80 <= stride, stride <= 0xffffffff
   n = count *% stride
-  extent = passes.len
-  guard n <= extent
+  guard n <= passes.len
   mono = flags & 0x40000004
   select.eq(channels, mono, 0, 2, 1)
   shape, term = 0, 0
@@ -52,8 +51,7 @@ fn wv_history_record(edit dst passes:mutbytes, count stride flags big) -> used
   payload = 0
   space:
   total = payload +% 2
-  extent = dst.len
-  guard total <= extent
+  guard total <= dst.len
   wv_short_record(dst, 0, 4, payload)?
   pos = 2
   guard shape != 0 else done

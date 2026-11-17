@@ -47,14 +47,12 @@ fn mp3_entropy_rows(packet main:bytes, edit side first second work staged out:mu
   select.eq(groups, lsf, 0, 2, 1)
   count = groups * channels
   need = count * 32
-  n = side.len
-  guard need <= n
+  guard need <= side.len
   need = channels * 40
   static for field in [first, second]
     n = field.len
     guard need <= n
-  n = work.len
-  guard 1152 <= n
+  guard 1152 <= work.len
   need = count * 1152
   static for field in [staged, out]
     n = field.len

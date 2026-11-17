@@ -10,15 +10,13 @@ fn ff_cli_key(key:bytes) -> start length
   size = key.len
   from = 0
   guard size != 0 else scan
-  byte = key[0]
-  guard byte == 47 else scan
+  guard key[0] == 47 else scan
   from = 1
   scan:
   pos = from
   next:
   guard pos != size else done
-  byte = key[pos]
-  guard byte != 58 else done
+  guard key[pos] != 58 else done
   pos += 1
   goto next
   done:

@@ -64,8 +64,7 @@ private fn stereo_band(edit left right, sf lsf compress mode big bit, edit stops
   guard stops & bit == 0 else fallback
   at = 0
   repeat
-    x = right.u32le[at]
-    if x != 0
+    if right.u32le[at] != 0
       stops +%= bit
       goto fallback
     at +%= 4
@@ -115,8 +114,7 @@ fn mp3_stereo_fixed(edit left right, factors:bytes, rate block mixed lsf compres
   static for field in [left, right]
     n = field.len
     guard 2304 <= n
-  n = factors.len
-  guard 40 <= n
+  guard 40 <= factors.len
   count = 0
   if !(mode & 1)
     guard mode != 0 else done

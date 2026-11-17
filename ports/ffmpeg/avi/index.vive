@@ -46,8 +46,7 @@ fn avi_super(src) -> pos span duration
   return at, len, n
 
 fn avi_write_chunk(dst, tag size) -> written
-  n = dst.len
-  guard 8 <= n, size <= 0xffffffff
+  guard 8 <= dst.len, size <= 0xffffffff
   write dst[0] u32be(tag) u32le(size)
   written = 8
 
@@ -57,29 +56,25 @@ fn avi_write_idx1(dst, tag key pos size) -> written
   let track kind
   track, kind = avi_stream_tag(tag)?
   guard key <= 1, pos <= 0xffffffff, size <= 0xffffffff
-  n = dst.len
-  guard 16 <= n
+  guard 16 <= dst.len
   flag = key << 4
   write dst[0] u32be(tag) u32le(flag, pos, size)
   written = 16
 
 fn avi_write_leaf(dst, offset size key) -> written
-  n = dst.len
-  guard 8 <= n, offset <= 0xffffffff, size <= 0x7fffffff, key <= 1
+  guard 8 <= dst.len, offset <= 0xffffffff, size <= 0x7fffffff, key <= 1
   flags = ((key ^ 1) << 31) + size
   write dst[0] u32le(offset, flags)
   written = 8
 
 fn avi_write_super(dst, offset span ticks) -> written
-  n = dst.len
-  guard 16 <= n, offset <= 0x7fffffffffffffff, 32 <= span, span <= 0xffffffff, ticks <= 0xffffffff
+  guard 16 <= dst.len, offset <= 0x7fffffffffffffff, 32 <= span, span <= 0xffffffff, ticks <= 0xffffffff
   write dst[0] u64le(offset) u32le(span, ticks)
   written = 16
 
 fn avi_write_odml(dst, type count tag base) -> written
   let st kind
-  n = dst.len
-  guard 24 <= n
+  guard 24 <= dst.len
   st, kind = avi_stream_tag(tag)?
   guard count <= 0xffffffff
   if type == 1
@@ -96,16 +91,14 @@ fn avi_write_odml(dst, type count tag base) -> written
 
 # Header counters and pipe placeholders for FFmpeg's registered AVI muxer.
 fn avi_main_values(dst, bytes_per_second seekable frames) -> written
-  n = dst.len
-  guard 56 <= n, bytes_per_second <= 0x7fffffff, frames <= 0xffffffff, seekable <= 1
+  guard 56 <= dst.len, bytes_per_second <= 0x7fffffff, frames <= 0xffffffff, seekable <= 1
   flags = (seekable << 4) + 0x900
   dst.u32le[4] = bytes_per_second
   write dst[12] u32le(flags, frames)
   written = 56
 
 fn avi_stream_values(dst, kind seekable count largest) -> written
-  n = dst.len
-  guard 56 <= n, count <= 0xffffffff, largest <= 0x7fffffff
+  guard 56 <= dst.len, count <= 0xffffffff, largest <= 0x7fffffff
   if seekable == 1
     frames, suggested = count, largest
     goto emit

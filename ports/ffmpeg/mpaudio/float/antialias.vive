@@ -35,13 +35,11 @@ arithmetic wrapping
 fn mp3_antialias_float(edit hybrid:mutbytes, scratch:mutbytes, block mixed big) -> boundaries
   let x y
   guard block <= 3, mixed <= 1, big <= 1
-  n = hybrid.len
-  guard 2304 <= n
+  guard 2304 <= hybrid.len
   select.eq(count, block, 2, mixed, 31)
   guard count != 0 else done
   bound = count << 6
-  n = scratch.len
-  guard bound <= n
+  guard bound <= scratch.len
   band, base, at = 0, 72, 0
   repeat
     left = base - 4

@@ -9,8 +9,7 @@ places src:bytes
 # Drivers can count actual packets even when a streaming muxer writes count 0.
 fn vp8_ivf_info(src) -> width height rate scale declared start
   cap = src.len
-  tag = src.u32be[0]
-  guard tag == 0x444b4946
+  guard src.u32be[0] == 0x444b4946
   tag = src.u16le[4]
   guard tag == 0
   pos = src.u16le[6]

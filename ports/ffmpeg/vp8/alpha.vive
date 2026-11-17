@@ -29,8 +29,7 @@ fn vp8_alpha_image(src, dst:mutbytes, w h) -> written
   payload = n + 5
   pad = payload & 1
   total = payload + 20 + pad
-  cap = dst.len
-  guard total <= cap
+  guard total <= dst.len
   dst.u32be[0] = 0x52494646
   v = total - 8
   write dst[4] u32le(v) u32be(0x57454250, 0x5650384c) u32le(payload)

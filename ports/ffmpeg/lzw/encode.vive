@@ -125,8 +125,7 @@ fn lzw_encode_flush(edit state dst:mutbytes) -> written
   if last != 4096
     total +%= width
   total = (total +% 7 >> 3) +% pos
-  size = dst.len
-  guard total <= size
+  guard total <= dst.len
   if last != 4096
     lzw_emit(dst, edit pos, edit cache, edit held, width, last, little, unit)?
   lzw_emit(.., 257, little, unit) ?

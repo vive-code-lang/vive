@@ -36,12 +36,10 @@ fn wv_scan_integer(edit left right:mutbytes, samples flags wide big previous_crc
   let sample
   guard samples <= 0x1fffffff
   size = samples << 2
-  n = left.len
-  guard size <= n
+  guard size <= left.len
   mono = flags & 0x40000004
   if !mono
-    n = right.len
-    guard size <= n
+    guard size <= right.len
   crc = previous_crc
   if wide != 0
     crc = 0xffffffff

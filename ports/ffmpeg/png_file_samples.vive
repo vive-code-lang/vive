@@ -132,8 +132,7 @@ fn png_file_pixel(row pal trans:bytes, bit layout key) -> pixel
   if color == 3
     at = raw *% 3
     if try bytes.read(rgb, pal, at, u24be)
-      size = trans.len
-      guard raw < size -> palette_alpha, opaque
+      guard raw < trans.len -> palette_alpha, opaque
     # PNG 3 requires opaque black for an out-of-range palette index.
     return 255
     palette_alpha:

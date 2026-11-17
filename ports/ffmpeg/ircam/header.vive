@@ -41,12 +41,10 @@ fn ircam_probe(data:bytes)
   forward, version = marker(magic)?
   guard forward != 1 else found
   guard version <= 3
-  rate = data.u32le[4]
-  guard 0 < rate
+  guard 0 < data.u32le[4]
   size = data.len
   if 12 <= size
-    count = data.u32le[8]
-    guard 0 < count
+    guard 0 < data.u32le[8]
     goto found
   i = 8
   loop:
@@ -58,7 +56,6 @@ fn ircam_probe(data:bytes)
 
 fn ircam_put_header(edit dst:mutbytes, rate_bits channels tag)
   guard 0 < tag
-  size = dst.len
-  guard 1024 <= size
+  guard 1024 <= dst.len
   write dst[0] u32le(0x0001a364, rate_bits, channels, tag)
   invoke byte_fill(dst, 16, 1008, 0) ?

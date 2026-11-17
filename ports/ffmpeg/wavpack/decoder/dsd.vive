@@ -15,11 +15,9 @@ arithmetic wrapping
 private fn dsd_planes(left right, samples stereo)
   guard samples <= 150000
   bytes = samples << 2
-  n = left.len
-  guard bytes <= n
+  guard bytes <= left.len
   if stereo
-    n = right.len
-    guard bytes <= n
+    guard bytes <= right.len
 
 # Low bit is a fatal error. The other bits select a native diagnostic, even
 # when FFmpeg conceals the damaged block using the DSD silence pattern.
@@ -91,17 +89,13 @@ arithmetic wrapping
 
 private fn dsd_probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup:mutbytes, offsets:mutbytes, start bins maximum) -> next
   stop = bins * 256
-  n = prob.len
-  guard stop <= n
+  guard stop <= prob.len
   n = stop << 1
-  end = sums.len
-  guard n <= end
+  guard n <= sums.len
   n = bins << 2
-  end = offsets.len
-  guard n <= end
+  guard n <= offsets.len
   limit = bins * 1280
-  n = lookup.len
-  guard limit <= n
+  guard limit <= lookup.len
   at = start
   bytes = src.len
   if maximum >= 255
@@ -125,8 +119,7 @@ private fn dsd_probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup
   goto read
   terminator:
   guard at != bytes else rows
-  code = src[at]
-  guard code == 0
+  guard src[at] == 0
   at += 1
   rows:
   row, pos, total = 0, 0, 0
@@ -156,8 +149,7 @@ private fn dsd_fast_code(src prob sums lookup offsets:bytes, edit interval, row)
   span = high - low & 0xffffffff
   divmod(multiple, rem, span, total) else failed
   if multiple == 0
-    n = src.len
-    if 4 <= (n - at)
+    if 4 <= (src.len - at)
       bytes.read(code, src, at, u32be) else failed
       at += 4
     low, high = 0, 0xffffffff
@@ -260,8 +252,7 @@ private fn dsd_decay(edit value iterations)
 arithmetic checked
 
 private fn dsd_prob_table(table, initial rate_shift)
-  bytes = table.len
-  guard 1024 <= bytes
+  guard 1024 <= table.len
   value = 0x808000
   rate = initial <<% 8
   count = rate +% 128 >> 8
@@ -301,8 +292,7 @@ private fn dsd_high_bit(src, edit table, edit range:WvDsdRange, edit filter)
   prob = prob +% delta & 0xffffffff
   bytes.write(table, index, u32le, prob) else failed
   if ((high ^ low) >> 24) == 0
-    n = src.len
-    guard at < n else failed
+    guard at < src.len else failed
   pack(range, at, ..)
   dsd_normalize(src, range) else range_failed
   pred +%= f <<% 3

@@ -261,8 +261,7 @@ fn qoi_encode_frame(edit src, edit dst, width height stride components reverse s
   size = src.len
   guard space <= 1 else failed
   qoi_layout(width, height, .., size, row) else failed
-  cap = dst.len
-  guard 23 <= cap else failed
+  guard 23 <= dst.len else failed
   owner.new(table, 64) else failed
   pos, tag = 0, 0x716f6966
   on fail goto discard

@@ -14,8 +14,7 @@ extern c tags(context) = ff_vive_wvm_tags
 
 fn wv_mux_samples(data:bytes, declared) -> count
   let payload version total pts samples flags
-  size = data.len
-  guard declared == size
+  guard declared == data.len
   payload, version, total, pts, samples, flags = wv_file_block(data)?
   count = samples
 

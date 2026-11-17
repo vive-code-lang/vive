@@ -43,8 +43,7 @@ fn qtrle_encode_sizes(width height depth) -> work bound
 private fn qtre_plane(src, height row pitch flipped)
   guard flipped <= 1, row <= pitch, pitch <= 0x80000000
   extent = (height - 1) * pitch + row
-  n = src.len
-  guard extent <= n
+  guard extent <= src.len
 
 private fn qtre_offset(y height pitch flipped) -> at
   if flipped == 0
@@ -55,16 +54,14 @@ private fn qtre_equal(src prev, a b count) -> equal
   left, cur, old = count, a, b
   while left >= 8
     x = src.u64le[cur]
-    y = prev.u64le[old]
-    guard x == y else different
+    guard x == prev.u64le[old] else different
     cur += 8
     old += 8
     left -= 8
   tail:
   if left != 0
     x = src[cur]
-    y = prev[old]
-    guard x == y else different
+    guard x == prev[old] else different
     cur += 1
     old += 1
     left -= 1
@@ -137,8 +134,7 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
     repeat = 1
     goto skip_or_bulk
     compare:
-    cost = work.u32le[(i + repeat) * 8]
-    cost = cost + unit + 1
+    cost = work.u32le[(i + repeat) * 8] + unit + 1
     if i == 0
       cost += 1
     if skip
@@ -222,15 +218,12 @@ arithmetic wrapping
 fn qtrle_encode(src prev, edit work dst:mutbytes, width height pitch flipped oldPitch oldFlip depth ordinal gop) -> size key
   let groups unit scratch bound a
   groups, unit, scratch, bound = qtre_layout(width, height, depth)?
-  n = work.len
-  guard scratch <= n
-  n = dst.len
-  guard bound <= n
+  guard scratch <= work.len
+  guard bound <= dst.len
   row = groups * unit
   qtre_plane(src, height, row, pitch, flipped)?
   first, end = 0, height
-  n = prev.len
-  guard n != 0, gop != 0 else keyframe
+  guard prev.len != 0, gop != 0 else keyframe
   divmod(y, field, ordinal, gop) ?
   guard field == 0 else delta
   keyframe:

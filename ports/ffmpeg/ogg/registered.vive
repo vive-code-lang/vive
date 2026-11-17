@@ -8,8 +8,7 @@ places packet:bytes
 # The registered reader accepts all 0.x headers with at least 19 bytes.
 # The Opus decoder interprets any multichannel mapping in the extradata.
 fn ogg_opus_ident(packet) -> channels pre
-  size = packet.len
-  guard 19 <= size
+  guard 19 <= packet.len
   guard packet[8] < 16
   ch = packet[9]
   skip = packet.u16le[10]

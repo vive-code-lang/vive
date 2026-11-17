@@ -155,8 +155,7 @@ fn biquad_shelf_zdf(edit a m:mutbytes, shape tangent sqrt_gain quality gain_bits
 
 fn biquad_tilt_gain(edit b:mutbytes, gain_bits big)
   let raw, gain b0 b1 b2:f64
-  n = b.len
-  guard 24 <= n
+  guard 24 <= b.len
   fp.from_bits(gain, gain_bits)
   static for (offset, source) in [(0, b0), (8, b1)]
     read_u64_order(b, offset, big, raw)?

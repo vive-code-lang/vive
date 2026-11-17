@@ -28,8 +28,7 @@ private fn frame_store(dst, at bits big x)
 private fn dvd_s16(src, edit dst, big encode) -> size
   bits = 16
   n = src.len
-  room = dst.len
-  guard n <= room, (n & 1) == 0
+  guard n <= dst.len, (n & 1) == 0
   at = 0
   while at != n
     if encode == 1

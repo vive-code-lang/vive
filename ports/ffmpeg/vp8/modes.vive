@@ -28,8 +28,7 @@ fn vp8_key_modes(src cfg:bytes, modes:mutbytes, start cols rows) -> next
     if mx < cols
       at = mb <<% 5
       modes.u16le[at +% 21] = 0
-      v = cfg[1]
-      if v == 0
+      if cfg[1] == 0
         a = 0
         goto save_segment
       p = cfg[32]
@@ -42,8 +41,7 @@ fn vp8_key_modes(src cfg:bytes, modes:mutbytes, start cols rows) -> next
       save_segment:
       modes[at] = a
       drop(a)
-      v = cfg[7]
-      if v == 0
+      if cfg[7] == 0
         b = 0
         goto save_skip
       p = cfg[8]

@@ -149,8 +149,7 @@ private fn wv_residual_tail(state, sample, edit sign, low high)
 
 private fn wv_emit_sample(edit dst, edit writer, edit state, channel, edit sample)
   let low high
-  held = state.u32le[16]
-  guard held == 0 else value
+  guard state.u32le[16] == 0 else value
   m0 = state.u32le[24]
   m1 = state.u32le[36]
   guard m0 < 2, m1 < 2 else value
@@ -170,8 +169,7 @@ private fn wv_emit_sample(edit dst, edit writer, edit state, channel, edit sampl
   if sign
     sample ^= 0xffffffff
   ones, low, high = wv_interval(edit state, channel, sample)?
-  held = state.u32le[16]
-  if held != 0
+  if state.u32le[16] != 0
     if ones != 0
       one = state.u32le[8]
       one +%= 1
@@ -206,8 +204,7 @@ private fn wv_encode_rows(edit state dst, edit writer, left right:bytes, samples
 
 fn wv_encode_words(edit state dst, left right:bytes, samples stereo big) -> size
   let writer
-  n = state.len
-  guard 48 <= n
+  guard 48 <= state.len
   bits_le_begin(0, writer)?
   wv_encode_rows(state[0,48], ..) else fail
   bits_le_finish(.., amount) else fail

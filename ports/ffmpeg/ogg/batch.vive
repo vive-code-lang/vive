@@ -5,8 +5,7 @@ places: word
 # Per in-progress page: lace count, body bytes, start and last sample
 # granules, CONT flags, 255 laces and 65,025 body bytes.
 fn ogg_batch_init(state:mutbytes) -> capacity
-  n = state.len
-  guard 65320 <= n
+  guard 65320 <= state.len
   static for index in [0, 8, 16]
     state.u64le[index] = 0
   write state[24] u64le(0xffffffffffffffff, 0)
@@ -60,8 +59,7 @@ private fn ogg_page_due(start end rate span) -> due
 # If pos and next are equal, either a zero terminator was consumed or the
 # previous page must be flushed before this packet can be retried.
 fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next done flush
-  cap = state.len
-  guard 65320 <= cap
+  guard 65320 <= state.len
   n = src.len
   guard pos <= n, end <= 0x7fffffffffffffff, 1 <= rate, rate <= 0xfffff, eof <= 1
   count = state.u64le[0]
@@ -115,8 +113,7 @@ fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next 
 # Frame the buffered laces and data, stamp its last completed packet, and
 # reset the page only after the full destination has been admitted.
 fn ogg_batch_seal(edit state dst:mutbytes, serial seq eos) -> next written granule
-  cap = state.len
-  guard 65320 <= cap, eos <= 1, serial <= 0xffffffff, seq <= 0xffffffff
+  guard 65320 <= state.len, eos <= 1, serial <= 0xffffffff, seq <= 0xffffffff
   count = state.u64le[0]
   guard count in 1..256
   used = state.u64le[8]
@@ -126,8 +123,7 @@ fn ogg_batch_seal(edit state dst:mutbytes, serial seq eos) -> next written granu
   flags += eos << 2
   head = count + 27
   size = head + used
-  cap = dst.len
-  guard size <= cap
+  guard size <= dst.len
   invoke ogg_copy(state[40,count], dst[27,count], count) ?
   invoke ogg_copy(state[295,used], dst[head,used], used) ?
   advance = ogg_seal_page(edit dst, size, serial, seq, flags, gp, count)?

@@ -101,14 +101,12 @@ fn cyuv_row(packet:bytes, edit y u v:mutbytes, width height line mode aura)
   guard height <= 0x7fffffff, line < height
   if mode == 1
     row = width <<% 1
-    len = y.len
-    guard len == row
+    guard y.len == row
     at = (height -% 1 -% line) *% row
     invoke byte_copy_bulk(packet[at,row], y, copied) ?
     return
   guard mode == 0
-  len = y.len
-  guard len == width
+  guard y.len == width
   groups = width >> 2
   static for field in [u, v]
     len = field.len

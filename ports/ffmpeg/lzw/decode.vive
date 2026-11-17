@@ -55,8 +55,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
   capacity = dst.len
   output = 0
   guard finished == 0, 0 < capacity else done
-  index = table.len
-  guard 49152 <= index
+  guard 49152 <= table.len
   size = src.len
   static for field in [pos, cache, bits, width, minimum, mode, block, slot, previous, pending]
     bytes.read(field, state, LzwRead.field) ?

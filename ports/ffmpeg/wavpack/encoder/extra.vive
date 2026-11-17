@@ -24,16 +24,13 @@ fn wv_pack_extra_integer(left right:bytes, edit dst, samples flags width preshif
   if width != 0
     guard width <= 8, preshift <= 31, samples <= 0x1fffffff
     size = samples <<% 2
-    len = left.len
-    guard size <= len
+    guard size <= left.len
     mono = flags & 0x40000004
     select.eq(channels, mono, 0, 2, 1)
     if !mono
-      len = right.len
-      guard size <= len
+      guard size <= right.len
     amount = (samples *% width *% channels) +% 7 >> 3
-    len = dst.len
-    guard amount <= len
+    guard amount <= dst.len
     bits_le_begin(0, writer)?
     wv_extra_rows(..) else cancel
     bits_le_finish(.., total) else cancel

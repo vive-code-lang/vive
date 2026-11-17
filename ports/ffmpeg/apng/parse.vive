@@ -21,11 +21,9 @@ fn apng_control(src, data w h default_image)
   if default_image != 0
     guard fw == w, fh == h
   at = data +% 24
-  op = src[at]
-  guard op <= 2
+  guard src[at] <= 2
   at +%= 1
-  op = src[at]
-  guard op <= 1
+  guard src[at] <= 1
 
 # Validate the entire immutable datastream. All fcTL/fdAT records share one
 # gapless sequence. The IDAT image occurs exactly once, possibly as a poster

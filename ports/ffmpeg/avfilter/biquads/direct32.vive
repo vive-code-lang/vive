@@ -11,8 +11,7 @@ fn biquad_di_f32(src:bytes, edit dst cache:mutbytes, ab1 ab2 bb0 bb1 bb2 mix dis
   let raw:word, a1 a2 b0 b1 b2 wet dry i1 i2 o1 o2 x y m term:f32
   n = dst.len
   guard n & 3 == 0
-  stage = cache.len
-  guard 16 <= stage
+  guard 16 <= cache.len
   separate = src.len
   if separate != 0
     guard separate == n

@@ -307,8 +307,7 @@ arithmetic checked
 # original cursor. The caller publishes no samples until the frame is valid.
 fn flac_subframe(edit src, edit pos, count bps, edit samples)
   guard 1 <= count, count <= 65535, 1 <= bps, bps <= 33
-  capacity = samples.len
-  guard count <= capacity
+  guard count <= samples.len
   p, field = pos, 8
   head = bits_read(src, edit p, field)?
   guard head < 128

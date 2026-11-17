@@ -166,8 +166,7 @@ private fn reconstruct_block(edit pixels block, stride depth side mode paired) -
   coefficient_row = side * coefsize
   count = side * side
   blocklen = count * coefsize
-  n = block.len
-  guard n >= blocklen
+  guard block.len >= blocklen
   n = pixels.len
   guard n >= rowbytes
   pitch = 0 - stride
@@ -281,15 +280,12 @@ fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind
   select.eq(slots, kind, 3, 4, slots)
   select.eq(offsize, kind, 4, 12, slots)
   offsize *= 4
-  n = offsets.len
-  guard n >= offsize
-  n = nnz.len
-  guard n >= 40
+  guard offsets.len >= offsize
+  guard nnz.len >= 40
   coeffslot = unit * 32
   coeffspan = inc * coeffslot
   n = slots * coeffslot
-  rem = block.len
-  guard rem >= n
+  guard block.len >= n
   rowbytes = width * unit
   n = pixels.len
   guard n >= rowbytes
@@ -437,8 +433,7 @@ fn h264_idct_chroma_dc(edit block, depth rows qmul) -> out
   half = pitch * 2
   n = rows * pitch - step
   n += unit * 2
-  at = block.len
-  guard at >= n
+  guard block.len >= n
   zero = 0
   u0, v0 = dc_pair(block, zero, step, unit)?
   u1, v1 = dc_pair(block, pitch, step, unit)?

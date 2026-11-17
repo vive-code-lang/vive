@@ -19,8 +19,7 @@ private fn jpeg_store_block(edit state block, dst, base bx by ac)
   at = base + 9
   height = state[at]?
   guard base == 380 else regular
-  at = state[13]?
-  guard at == 1 else regular
+  guard state[13] == 1 else regular
   # The stock resizer can expose storage from the full last decoded DCT block.
   width = state[0]?
   height = state[1]?
@@ -132,8 +131,7 @@ private fn jpeg_grid(edit state, edit cols rows)
   mh = state[5]?
   mv = state[6]?
   grid:
-  at = state[8]?
-  if at != 195
+  if state[8] != 195
     mh <<= 3
     mv <<= 3
   width = width + mh - 1

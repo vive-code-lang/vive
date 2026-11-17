@@ -147,8 +147,7 @@ fn qpel_u8_sums(src, sums:mutbytes, val at, stride side)
   let a b pair
   rows = side +% 5
   cap = rows *% side *% 4
-  size = sums.len
-  guard cap <= size
+  guard cap <= sums.len
   at = at -% stride -% stride
   i, dst = 0, 0
   repeat

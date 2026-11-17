@@ -6,8 +6,7 @@ arithmetic wrapping
 # Copyright (c) 2004-2011 Michael Niedermayer. LGPL-2.1-or-later.
 # pixels starts at the lowest-address row. stride is a signed byte displacement.
 private fn geometry(pixels block:bytes, stride) -> origin
-  n = block.len
-  guard n >= 32
+  guard block.len >= 32
   n = pixels.len
   guard n >= 4
   n -= 4

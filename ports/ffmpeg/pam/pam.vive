@@ -48,8 +48,7 @@ private fn pam_tuple(id, edit a b c length)
 
 private fn pam_check_tuple(src, start stop depth maxval)
   id = depth
-  byte = src[start]
-  if byte == 66
+  if src[start] == 66
     guard maxval == 1, depth <= 2
     id = depth +% 4
   static for field in [a, b, c, length]
@@ -65,8 +64,7 @@ private fn pam_check_tuple(src, start stop depth maxval)
     guard i == 16 else read
     a = c
     read:
-    byte = src[at]
-    guard byte == (a & 255)
+    guard src[at] == (a & 255)
     a >>= 8
     at +%= 1
     i +%= 1
@@ -111,8 +109,7 @@ private fn pam_key(src, start stop, edit key)
     key = src.u64be[pos]
     guard key == 0x5455504c45545950
     pos += 8
-    byte = src[pos]
-    guard byte == 69
+    guard src[pos] == 69
     key = 0x5455504c54595045
     return
   guard n <= 8
@@ -350,8 +347,7 @@ private fn pam_unpack_mono(src, dst, edit to, width height)
 fn pam_encode(src, edit dst, width height depth maxval) -> written
   pixels, payload = 0, 0
   pam_layout(width, height, depth, maxval, edit pixels, edit payload)?
-  n = src.len
-  guard pixels <= n
+  guard pixels <= src.len
   id = depth
   if maxval == 1
     guard depth == 1

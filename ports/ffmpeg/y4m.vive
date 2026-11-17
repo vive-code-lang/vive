@@ -72,8 +72,7 @@ private fn y4m_token(src, edit pos, stop, edit code)
 # numerator/denominator (0:0 is unknown), chroma siting (0 center, 1 left).
 # The scalar result is the offset of the first FRAME marker, possibly EOF.
 fn y4m_header(src, edit info:mutbytes) -> first
-  cap = info.len
-  guard 28 <= cap
+  guard 28 <= info.len
   pos, limit = 0, 128
   y4m_line(src, pos, ..) ?
   endpos = next - 1
@@ -300,8 +299,7 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
   goto tag
   done:
   guard progressive == 1, chroma == 1, fps == 1 else other
-  cap = info.len
-  guard 32 <= cap
+  guard 32 <= info.len
   y4m_header(..) ?
   at = 28
   invoke write_le32(info, at, range) ?
