@@ -1,0 +1,38 @@
+# FFmpeg n8.1.1 (239f2c733de417201d7ad3b3b8b0d9b63285b2b1), libavcodec/on2avcdata.c.
+# Copyright (c) 2013 Konstantin Shishkov
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+on2avcdata_0	on2avc_swb_start_long	int	50	static	0
+on2avcdata_0	on2avc_swb_start_short	int	15	static	0
+on2avcdata_0	on2avc_swb_start_mode_4_40	int	89	static	0
+on2avcdata_0	on2avc_swb_start_mode_5_40	int	80	static	0
+on2avcdata_0	on2avc_swb_start_mode_6_40	int	80	static	0
+on2avcdata_0	on2avc_swb_start_mode_4_44	int	81	static	0
+on2avcdata_0	on2avc_swb_start_mode_5_44	int	76	static	0
+on2avcdata_0	on2avc_swb_start_mode_6_44	int	76	static	0
+on2avcdata_1	ff_on2avc_scale_diff_syms	uint8_t	121	extern	0
+on2avcdata_1	ff_on2avc_scale_diff_bits	uint8_t	121	extern	0
+on2avcdata_2	ff_on2avc_cb_lens	uint8_t	13023	extern	0
+on2avcdata_2	ff_on2avc_cb_syms	uint16_t	13023	extern	0
+on2avcdata_2	ff_on2avc_cb_elems	int	15	extern	0
+on2avcdata_2	ff_on2avc_window_long_32000	float	1024	extern	0
+on2avcdata_2	ff_on2avc_window_long_24000	float	1024	extern	0
+on2avcdata_2	ff_on2avc_window_short	float	128	extern	0
+on2avcdata_2	ff_on2avc_tab_10_1	double	10	extern	0
+on2avcdata_2	ff_on2avc_tab_10_2	double	22	extern	0
+on2avcdata_2	ff_on2avc_tab_20_1	double	20	extern	0
+on2avcdata_2	ff_on2avc_tab_20_2	double	20	extern	0
+on2avcdata_2	ff_on2avc_tab_40_1	double	40	extern	0
+on2avcdata_2	ff_on2avc_tab_40_2	double	40	extern	0
+on2avcdata_2	ff_on2avc_tab_84_1	double	84	extern	0
+on2avcdata_2	ff_on2avc_tab_84_2	double	84	extern	0
+on2avcdata_2	ff_on2avc_tab_84_3	double	84	extern	0
+on2avcdata_2	ff_on2avc_tab_84_4	double	84	extern	0
+on2avcdata_2	tabs_4_10	double	8x10	static	0
+on2avcdata_3	tabs_9_20	double	18x20	static	0
+on2avcdata_4	tabs_19_40	double	38x40	static	0
+on2avcdata_5	tabs_20_84	double	80x84	static	0
+on2avcdata_6	ff_on2avc_ctab_1	float	2048	extern	0
+on2avcdata_6	ff_on2avc_ctab_2	float	2048	extern	0
+on2avcdata_6	ff_on2avc_ctab_3	float	2048	extern	0
+on2avcdata_6	ff_on2avc_ctab_4	float	2048	extern	0
