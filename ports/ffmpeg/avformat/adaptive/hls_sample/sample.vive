@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavformat/hls_sample_encryption.c, Nachiket Tarate.
+import ../../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+extern c set_info job tag codec priming version length = ff_vive_hsc_info
+extern c set_tag stream tag = ff_vive_hsc_tag
+extern c ac3_setup job stream -> rc = ff_vive_hsc_ac3_setup
+extern c eac3_setup stream rate mode lfe bitrate = ff_vive_hsc_eac3_setup
+extern c reset job video -> rc = ff_vive_hsc_reset
+extern c noescape crypt job edit span:mutbytes, video = ff_vive_hsc_crypt
+extern c noescape parse_audio codec, span:bytes -> rc length header = ff_vive_hsc_audio
+
+namespace hls_sample
+
+fn setup job, src:bytes edit dst:mutbytes, limit padding
+  if src.len < 8 return
+  tag = src.u32le[0]
+  kind = 0
+  static for (value, codec) in [(0x6361617a,1),(0x3363617a,2),(0x3363657a,3)]
+    if tag == value
+      kind = codec
+  n = min(src[7], src.len - 8)
+  set_info(job, tag, kind, src.u16le[4], src[6], n)?
+  if n <= limit
+    invoke byte_copy_into src[8,n] dst[0,n] ?
+    for i in n..(n + padding)
+      dst[i] = 0
+
+fn stream job st, data:bytes codec tag invalid -> status
+  set_tag(st, tag)?
+  if codec == 1 return 0
+  if codec == 2 return ac3_setup(job, st)?
+  if codec != 3 return invalid
+  # The bit reader exposes the caller's padded EC3SpecificBox.
+  word = data.u32be[0]
+  rate = (word >> 14) & 3
+  mode = (word >> 1) & 7
+  lfe = word & 1
+  hz = 0
+  static for (id, sample_rate) in [(0,48000),(1,44100),(2,32000)]
+    if id == rate
+      hz = sample_rate
+  eac3_setup(st, hz, mode, lfe, (word >> 19) * 1000)?
+  return 0
+
+private fn start_code src:bytes at -> size
+  if at + 4 <= src.len && src.u32be[at] == 1 return 4
+  if at + 3 <= src.len && src[at] == 0 && src.u16be[at + 1] == 1 return 3
+  return 0
+
+private fn compact edit data:mutbytes, start end -> used
+  read, write_at = start, start
+  while read < end
+    if end - read > 3 && data[read] == 0 && data.u16be[read + 1] == 3
+      data[write_at] = 0
+      data[write_at + 1] = 0
+      read += 3
+      write_at += 2
+    else
+      data[write_at] = data[read]
+      read += 1
+      write_at += 1
+  return write_at - start
+
+private fn video job edit data:mutbytes -> status size
+  at, dest, move = 0, 0, 0
+  while at < data.len
+    prefix = start_code(data, at)?
+    if !prefix return 0xffffffffffffffff, data.len
+    start = at + prefix
+    end = start
+    while end < data.len && !start_code(data, end)?
+      end += 1
+    len = end - start
+    if len > 48
+      kind = data[start] & 31
+      if kind == 1 || kind == 5
+        rc = reset(job, 1)?
+        if rc >> 63 return rc, data.len
+        len = compact(edit data, start, end)?
+        p = start + 32
+        while p + 16 < start + len
+          invoke crypt job data[p,16] 1 ?
+          p += 160
+        move = (end - start) != len
+    n = prefix + len
+    if move
+      for i in 0..n
+        data[dest + i] = data[at + i]
+    dest += n
+    at = end
+  return 0, dest
+
+private fn audio job edit data:mutbytes, codec invalid -> status
+  at = 0
+  while at < data.len
+    while at + 1 < data.len
+      sync = data.u16be[at]
+      if (codec == 1 && (sync & 0xfff0) == 0xfff0) || (codec != 1 && sync == 0x0b77)
+        break
+      at += 1
+    if at + 1 >= data.len return 0xffffffffffffffff
+    avail = data.len - at
+    invoke parse_audio codec data[at,avail] rc len header ?
+    if rc >> 63 return rc
+    if len > avail return invalid
+    if len > header + 31
+      rc = reset(job, 0)?
+      if rc >> 63 return rc
+      offset = at + header + 16
+      bytes = (len - header - 16) & 0xfffffffffffffff0
+      invoke crypt job data[offset,bytes] 0 ?
+    at += len
+    drop rc
+    drop len
+    drop header
+  return 0
+
+fn packet job edit data:mutbytes, codec invalid -> rc size
+  if codec == 4 return video(job, edit data)?
+  if codec >= 1 && codec <= 3
+    return audio(job, edit data, codec, invalid)?, data.len
+  return invalid, data.len
