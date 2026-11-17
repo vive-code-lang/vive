@@ -1,7 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+places: word
+
 places src:bytes
-places at limit next value:word
 
 fn ascii_skip_space(src, at, edit next)
   size = src.len
@@ -17,7 +18,7 @@ fn ascii_skip_space(src, at, edit next)
   done:
   next = pos
 
-private fn ascii_scan_uint(src, at limit saturate:word) -> next value overflow:word
+private fn ascii_scan_uint(src, at limit saturate) -> next value overflow
   size = src.len
   divmod(max_prefix, last_digit, limit, 10) ?
   pos = at
@@ -46,36 +47,35 @@ private fn ascii_scan_uint(src, at limit saturate:word) -> next value overflow:w
   fail
 
 # Consume the entire decimal field and report whether its value exceeded limit.
-fn ascii_uint(src, at limit) -> next value overflow:word
+fn ascii_uint(src, at limit) -> next value overflow
   next, value, overflow = ascii_scan_uint(src, at, limit, 1)?
 
 # Refuse at the first overflowing digit, leaving both outputs vacant.
 fn ascii_uint_exact(src, at limit) -> next value
-  let overflow:word
+  let overflow
   next, value, overflow = ascii_scan_uint(src, at, limit, 0)?
 
-proc ascii_radix_digit in byte:word value:word ok = err =
-surface -> value {
-  digit := byte -% 48;
-  if digit >= 10 {
-    digit = (byte | 32) -% 97;
-    if digit < 26 { return digit +% 10; }
-    return;
-  }
-  return digit;
-}
-end
+fn ascii_radix_digit(byte, edit value)
+  digit = byte -% 48
+  if digit >= 10
+    digit = (byte | 32) -% 97
+    if digit < 26
+      value = digit +% 10
+      return
+    fail
+  value = digit
+  return
 
 # Require exactly one unsigned decimal field within the supplied bound.
 fn ascii_decimal(text:bytes, limit) -> value
-  let end v:word
+  let end v
   n = text.len
   invoke ascii_uint_exact(text, 0, limit, end, v) ?
   guard end == n
   value = v
 
 # Decimal width includes the single digit for zero.
-fn ascii_decimal_width(value) -> digits:word
+fn ascii_decimal_width(value) -> digits
   digits = 0
   remaining = value
   repeat
@@ -85,7 +85,7 @@ fn ascii_decimal_width(value) -> digits:word
 
 # Write digits from right to left. A failed store can leave the suffix
 # already written by earlier iterations in the destination.
-fn ascii_write_decimal(dst:mutbytes, at value) -> end:word
+fn ascii_write_decimal(dst:mutbytes, at value) -> end
   stop, remaining = at, value
   repeat
     stop +%= 1

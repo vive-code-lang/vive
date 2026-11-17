@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+places: word
+
 # Read the least significant bit of each octet first. Refusals preserve pos.
-fn bits_read_le(src:bytes, edit pos:word, width:word) -> value:word
+fn bits_read_le(src:bytes, edit pos, width) -> value
   guard width <= 64
   n = src.len
   guard n <= 0x1fffffffffffffff
@@ -56,7 +58,7 @@ fn bits_read_le(src:bytes, edit pos:word, width:word) -> value:word
 
 # Consume a run of one bits and its terminating zero. A missing terminator
 # or a run longer than maximum preserves both the cursor and the output.
-fn bits_ones_le(src:bytes, edit pos:word, maximum:word) -> value:word
+fn bits_ones_le(src:bytes, edit pos, maximum) -> value
   n = src.len
   guard n <= 0x1fffffffffffffff
   at = pos >> 3

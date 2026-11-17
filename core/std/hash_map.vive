@@ -13,56 +13,50 @@ end
 # An empty lane has its high bit clear. A nonempty lane stores 128 + the top 7 hash bits.
 # Stored payload keys are the reversible SplitMix64 finalizer, including zero.
 
-proc map_init in %Map.empty ok %Map err %Map.empty
-surface frame {
-  key = 0;
-  invoke map_with_capacity() -> ready, refused;
-ready:
-  return ok;
-refused:
-  clear(key);
-  return err;
-}
-end
+places: word
 
-proc map_with_capacity in %Map.capacity ok %Map err %Map.capacity
-surface frame {
+fn map_init(%Map.empty) -> %Map
+  key = 0
+  invoke map_with_capacity() -> ready, refused
+  ready:
+  return
+  refused:
+  clear(key)
+  fail
+
+fn map_with_capacity(%Map.capacity) -> %Map
   # A group holds eight pairs; reserve at most six elements per group on average.
-  group = 1;
-  tmp = 6;
-  while !(key <= tmp) {
-    guard group < 72057594037927936 else refused;
-    group = group *% 2;
-    tmp = tmp *% 2;
-  }
-  tmp = group *% 18;
-  alloc(data, tmp) else refused;
-  mask = group -% 1;
-  key = 0;
-  value = 0;
-  hash = 0;
-  group = 0;
-  pos = 0;
-  shift = 0;
-  tag = 0;
-  bits = 0;
-  tmp = 0;
-  ctrl = 0;
-  count = 0;
-  scan = 0;
-  lanes = 0;
-  saved_hash = 0;
-  saved_value = 0;
-  return ok;
-refused:
-  clear(group);
-  clear(tmp);
-  return err;
-}
-end
+  group = 1
+  tmp = 6
+  while !(key <= tmp)
+    guard group < 72057594037927936 else refused
+    group = group *% 2
+    tmp = tmp *% 2
+  tmp = group *% 18
+  alloc(data, tmp) else refused
+  mask = group -% 1
+  key = 0
+  value = 0
+  hash = 0
+  group = 0
+  pos = 0
+  shift = 0
+  tag = 0
+  bits = 0
+  tmp = 0
+  ctrl = 0
+  count = 0
+  scan = 0
+  lanes = 0
+  saved_hash = 0
+  saved_value = 0
+  return
+  refused:
+  clear(group)
+  clear(tmp)
+  fail
 
 places data:owner
-places bits ctrl group hash key mask pos shift tag tmp value:word
 
 private fn map_hash(data, key value mask, edit hash, group pos shift tag bits, edit tmp, ctrl)
   tmp = key >> 30
@@ -142,179 +136,132 @@ private fn map_place: map_signature
   pos +%= 1
   store(data, pos, value) ?
 
-private proc map_grow cold in %Map ok = err =
-surface frame {
+private fn map_grow cold(%Map)
   # Rebuild into a second owner. Keep the original map and arguments on refusal.
-  guard mask < 72057594037927935 else failed;
-  tmp = mask +% 1;
-  tmp = tmp *% 36;
-  saved_hash = hash;
-  saved_value = value;
-  move(data, old);
-  alloc(data, tmp) else restore;
-  mask = mask *% 2;
-  mask = mask +% 1;
-  scan = 0;
-group_loop:
-  tmp = mask >> 1;
-  if scan <= tmp {
-    pos = scan *% 2;
-    load(lanes, old, pos) else discard;
-    lanes = lanes & 9259542123273814144;
-    while lanes != 0 {
-      ctz(shift, lanes);
-      shift = shift & 56;
+  guard mask < 72057594037927935 else failed
+  tmp = mask +% 1
+  tmp = tmp *% 36
+  saved_hash = hash
+  saved_value = value
+  move(data, old)
+  alloc(data, tmp) else restore
+  mask = mask *% 2
+  mask = mask +% 1
+  scan = 0
+  group_loop:
+  tmp = mask >> 1
+  if scan <= tmp
+    pos = scan *% 2
+    load(lanes, old, pos) else discard
+    lanes = lanes & 9259542123273814144
+    while lanes != 0
+      ctz(shift, lanes)
+      shift = shift & 56
       # New group count equals the old two-word metadata area in words.
-      pos = mask +% 1;
-      tmp = scan *% 16;
-      pos = pos +% tmp;
-      tmp = shift >> 2;
-      pos = pos +% tmp;
-      load(hash, old, pos) else discard;
-      pos = pos +% 1;
-      load(value, old, pos) else discard;
-      invoke map_place() else discard;
-      tmp = lanes -% 1;
-      lanes = lanes & tmp;
-    }
-    scan = scan +% 1;
-    goto group_loop;
-  }
-  release(old);
-  hash = saved_hash;
-  value = saved_value;
-  return ok;
-discard:
-  mask = mask >> 1;
-  release(data);
-restore:
-  move(old, data);
-  hash = saved_hash;
-  value = saved_value;
-failed:
-  return err;
-}
-end
+      pos = mask +% 1
+      tmp = scan *% 16
+      pos = pos +% tmp
+      tmp = shift >> 2
+      pos = pos +% tmp
+      load(hash, old, pos) else discard
+      pos = pos +% 1
+      load(value, old, pos) else discard
+      invoke map_place() else discard
+      tmp = lanes -% 1
+      lanes = lanes & tmp
+    scan = scan +% 1
+    goto group_loop
+  release(old)
+  hash = saved_hash
+  value = saved_value
+  return
+  discard:
+  mask = mask >> 1
+  release(data)
+  restore:
+  move(old, data)
+  hash = saved_hash
+  value = saved_value
+  failed:
+  fail
 
-proc map_put in %Map ok = err =
-surface frame {
-  invoke map_seek() else failed;
-  if bits != 0 {
-    pos = pos +% 1;
-    store(data, pos, value) else failed;
-    return ok;
-  }
-  tmp = mask +% 1;
-  tmp = tmp *% 6;
-  if !(count < tmp) {
-    invoke map_grow() else failed;
-  }
-  invoke map_place() else failed;
-  count = count +% 1;
-  return ok;
-failed:
-  return err;
-}
-end
+fn map_put(%Map)
+  invoke map_seek() else failed
+  if bits != 0
+    pos = pos +% 1
+    store(data, pos, value) else failed
+    return
+  tmp = mask +% 1
+  tmp = tmp *% 6
+  if !(count < tmp)
+    invoke map_grow() else failed
+  invoke map_place() else failed
+  count = count +% 1
+  return
+  failed:
+  fail
 
-proc map_get in %Map ok = err =
-surface frame {
-  invoke map_seek() else failed;
-  guard bits == 0 -> failed, found;
-found:
-  pos = pos +% 1;
-  load(value, data, pos) else failed;
-  return ok;
-failed:
-  return err;
-}
-end
+fn map_get(%Map)
+  invoke map_seek() else failed
+  guard bits == 0 -> failed, found
+  found:
+  pos = pos +% 1
+  load(value, data, pos) else failed
+  return
+  failed:
+  fail
 
-proc map_erase in %Map ok = err =
-surface frame {
-  invoke map_seek() else failed;
-  guard bits == 0 -> failed, found;
-found:
-  pos = pos +% 1;
-  load(value, data, pos) else failed;
-  pos = group *% 2;
-  shl(tmp, tag, shift);
-  ctrl = ctrl ^ tmp;
-  store(data, pos, ctrl) else failed;
+fn map_erase(%Map)
+  invoke map_seek() else failed
+  guard bits == 0 -> failed, found
+  found:
+  pos = pos +% 1
+  load(value, data, pos) else failed
+  pos = group *% 2
+  shl(tmp, tag, shift)
+  ctrl = ctrl ^ tmp
+  store(data, pos, ctrl) else failed
   # Remove exactly this key's contribution to every preceding overflow count.
-  scan = hash & mask;
-  while scan != group {
-    pos = scan *% 2;
-    pos = pos +% 1;
-    load(tmp, data, pos) else failed;
-    tmp = tmp -% 1;
-    store(data, pos, tmp) else failed;
-    scan = scan +% 1;
-    scan = scan & mask;
-  }
-  count = count -% 1;
-  return ok;
-failed:
-  return err;
-}
-end
+  scan = hash & mask
+  while scan != group
+    pos = scan *% 2
+    pos = pos +% 1
+    load(tmp, data, pos) else failed
+    tmp = tmp -% 1
+    store(data, pos, tmp) else failed
+    scan = scan +% 1
+    scan = scan & mask
+  count = count -% 1
+  return
+  failed:
+  fail
 
-proc map_len in %Map ok = err =
-surface frame {
-  value = count;
-  return ok;
-}
-end
+fn map_len(%Map)
+  value = count
 
-proc map_drop in %Map ok %Map.empty err %Map.empty
-surface frame {
-  cleanup();
-  return ok;
-}
-end
+fn map_drop(%Map) -> %Map.empty ! %Map.empty
+  cleanup()
 
 # A set uses membership value 1, and a missing key takes the error edge.
 
-proc set_init in %Set.empty ok %Set err %Set.empty
-surface frame {
-  tail(map_init);
-}
-end
+fn set_init(%Set.empty) -> %Set
+  tail(map_init)
 
-proc set_with_capacity in %Set.capacity ok %Set err %Set.capacity
-surface frame {
-  tail(map_with_capacity);
-}
-end
+fn set_with_capacity(%Set.capacity) -> %Set
+  tail(map_with_capacity)
 
-proc set_insert in %Set ok = err =
-surface frame {
-  value = 1;
-  tail(map_put);
-}
-end
+fn set_insert(%Set)
+  value = 1
+  tail(map_put)
 
-proc set_contains in %Set ok = err =
-surface frame {
-  tail(map_get);
-}
-end
+fn set_contains(%Set)
+  tail(map_get)
 
-proc set_erase in %Set ok = err =
-surface frame {
-  tail(map_erase);
-}
-end
+fn set_erase(%Set)
+  tail(map_erase)
 
-proc set_len in %Set ok = err =
-surface frame {
-  tail(map_len);
-}
-end
+fn set_len(%Set)
+  tail(map_len)
 
-proc set_drop in %Set ok %Set.empty err %Set.empty
-surface frame {
-  cleanup();
-  return ok;
-}
-end
+fn set_drop(%Set) -> %Set.empty ! %Set.empty
+  cleanup()

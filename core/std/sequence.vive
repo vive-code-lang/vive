@@ -11,233 +11,166 @@ end
 # Growable ring. The owner carries the allocation, and length, mask and head
 # are its private descriptor. Element i lives at (head+i)&mask.
 
-proc seq_init in %Deque.empty ok %Deque err %Deque.empty
-surface frame {
-  index = 0;
-  invoke seq_with_capacity() -> ready, refused;
-ready:
-  return ok;
-refused:
-  clear(index);
-  return err;
-}
-end
+fn seq_init(%Deque.empty) -> %Deque
+  index = 0
+  invoke seq_with_capacity() -> ready, refused
+  ready:
+  return
+  refused:
+  clear(index)
+  fail
 
 # index is the minimum number of elements; the result is an empty ring.
-proc seq_with_capacity in %Deque.capacity ok %Deque err %Deque.capacity
-surface frame {
-  slot = 8;
-  while !(index <= slot) {
-    guard slot < 1152921504606846976 else refused;
-    slot = slot *% 2;
-  }
-  alloc(data, slot) else refused;
-  mask = slot -% 1;
-  value = 0;
-  index = 0;
-  length = 0;
-  head = 0;
-  slot = 0;
-  cursor = 0;
-  return ok;
-refused:
-  clear(slot);
-  return err;
-}
-end
+fn seq_with_capacity(%Deque.capacity) -> %Deque
+  slot = 8
+  while !(index <= slot)
+    guard slot < 1152921504606846976 else refused
+    slot = slot *% 2
+  alloc(data, slot) else refused
+  mask = slot -% 1
+  value = 0
+  index = 0
+  length = 0
+  head = 0
+  slot = 0
+  cursor = 0
+  return
+  refused:
+  clear(slot)
+  fail
 
-private proc seq_grow in %Deque ok = err =
-surface frame {
+private fn seq_grow(%Deque)
   # Extend the same owner, then move only the wrapped prefix to the new half.
-  guard mask < 1152921504606846975 else failed;
-  slot = mask +% 1;
-  cursor = slot *% 2;
-  grow(data, cursor) else failed;
-  copy(data, slot, data, 0, head) else failed;
-  mask = cursor -% 1;
-  return ok;
-failed:
-  return err;
-}
-end
+  guard mask < 1152921504606846975 else failed
+  slot = mask +% 1
+  cursor = slot *% 2
+  grow(data, cursor) else failed
+  copy(data, slot, data, 0, head) else failed
+  mask = cursor -% 1
+  return
+  failed:
+  fail
 
-proc seq_push_back in %Deque ok = err =
-surface frame {
-  if !(length <= mask) {
-    invoke seq_grow() else failed;
-  }
-  slot = head +% length;
-  slot = slot & mask;
-  store(data, slot, value) else failed;
-  length = length +% 1;
-  return ok;
-failed:
-  return err;
-}
-end
+fn seq_push_back(%Deque)
+  if !(length <= mask)
+    invoke seq_grow() else failed
+  slot = head +% length
+  slot = slot & mask
+  store(data, slot, value) else failed
+  length = length +% 1
+  return
+  failed:
+  fail
 
-proc seq_push_front in %Deque ok = err =
-surface frame {
-  if !(length <= mask) {
-    invoke seq_grow() else failed;
-  }
-  head = head -% 1;
-  head = head & mask;
-  slot = head;
-  store(data, slot, value) else failed;
-  length = length +% 1;
-  return ok;
-failed:
-  return err;
-}
-end
+fn seq_push_front(%Deque)
+  if !(length <= mask)
+    invoke seq_grow() else failed
+  head = head -% 1
+  head = head & mask
+  slot = head
+  store(data, slot, value) else failed
+  length = length +% 1
+  return
+  failed:
+  fail
 
-private proc seq_position in %Deque ok = err =
-surface frame {
-  if index < length {
-    slot = head +% index;
-    slot = slot & mask;
-    return ok;
-  }
-  return err;
-}
-end
+private fn seq_position(%Deque)
+  if index < length
+    slot = head +% index
+    slot = slot & mask
+    return
+  fail
 
-proc seq_get in %Deque ok = err =
-surface frame {
-  invoke seq_position() else failed;
-  load(value, data, slot) else failed;
-  return ok;
-failed:
-  return err;
-}
-end
+fn seq_get(%Deque)
+  invoke seq_position() else failed
+  load(value, data, slot) else failed
+  return
+  failed:
+  fail
 
-proc seq_set in %Deque ok = err =
-surface frame {
-  invoke seq_position() else failed;
-  store(data, slot, value) else failed;
-  return ok;
-failed:
-  return err;
-}
-end
+fn seq_set(%Deque)
+  invoke seq_position() else failed
+  store(data, slot, value) else failed
+  return
+  failed:
+  fail
 
-proc seq_len in %Deque ok = err =
-surface frame {
-  value = length;
-  return ok;
-}
-end
+fn seq_len(%Deque)
+  value = length
 
-proc seq_pop_back in %Deque ok = err =
-surface frame {
-  guard length == 0 -> failed, pop;
-pop:
-  length = length -% 1;
-  slot = head +% length;
-  slot = slot & mask;
-  load(value, data, slot) else failed;
-  return ok;
-failed:
-  return err;
-}
-end
+fn seq_pop_back(%Deque)
+  guard length == 0 -> failed, pop
+  pop:
+  length = length -% 1
+  slot = head +% length
+  slot = slot & mask
+  load(value, data, slot) else failed
+  return
+  failed:
+  fail
 
-proc seq_pop_front in %Deque ok = err =
-surface frame {
-  guard length == 0 -> failed, pop;
-pop:
-  length = length -% 1;
-  slot = head;
-  load(value, data, slot) else failed;
-  head = head +% 1;
-  head = head & mask;
-  return ok;
-failed:
-  return err;
-}
-end
+fn seq_pop_front(%Deque)
+  guard length == 0 -> failed, pop
+  pop:
+  length = length -% 1
+  slot = head
+  load(value, data, slot) else failed
+  head = head +% 1
+  head = head & mask
+  return
+  failed:
+  fail
 
-proc seq_drop in %Deque ok %Deque.empty err %Deque.empty
-surface frame {
-  cleanup();
-  return ok;
-}
-end
+fn seq_drop(%Deque) -> %Deque.empty ! %Deque.empty
+  cleanup()
 
 # Dense vector/stack. Its head stays zero and growth uses the same owned
 # buffer as the deque. The checked store also tests available capacity.
 
-proc vec_init in %Vector.empty ok %Vector err %Vector.empty
-surface frame {
-  tail(seq_init);
-}
-end
+fn vec_init(%Vector.empty) -> %Vector
+  tail(seq_init)
 
-proc vec_with_capacity in %Vector.capacity ok %Vector err %Vector.capacity
-surface frame {
-  tail(seq_with_capacity);
-}
-end
+fn vec_with_capacity(%Vector.capacity) -> %Vector
+  tail(seq_with_capacity)
 
-proc vec_push in %Vector ok = err =
-surface frame {
-  store(data, length, value) -> appended, grow;
-grow:
-  invoke seq_grow() else failed;
-  store(data, length, value) else failed;
-appended:
-  length = length +% 1;
-  return ok;
-failed:
-  return err;
-}
-end
+fn vec_push(%Vector)
+  store(data, length, value) -> appended, grow
+  grow:
+  invoke seq_grow() else failed
+  store(data, length, value) else failed
+  appended:
+  length = length +% 1
+  return
+  failed:
+  fail
 
-proc vec_pop in %Vector ok = err =
-surface frame {
-  guard length == 0 -> failed, pop;
-pop:
-  length = length -% 1;
-  load(value, data, length) else failed;
-  return ok;
-failed:
-  return err;
-}
-end
+fn vec_pop(%Vector)
+  guard length == 0 -> failed, pop
+  pop:
+  length = length -% 1
+  load(value, data, length) else failed
+  return
+  failed:
+  fail
 
-proc vec_get in %Vector ok = err =
-surface frame {
-  guard index < length -> element, failed;
-element:
-  load(value, data, index) else failed;
-  return ok;
-failed:
-  return err;
-}
-end
+fn vec_get(%Vector)
+  guard index < length -> element, failed
+  element:
+  load(value, data, index) else failed
+  return
+  failed:
+  fail
 
-proc vec_set in %Vector ok = err =
-surface frame {
-  guard index < length -> element, failed;
-element:
-  store(data, index, value) else failed;
-  return ok;
-failed:
-  return err;
-}
-end
+fn vec_set(%Vector)
+  guard index < length -> element, failed
+  element:
+  store(data, index, value) else failed
+  return
+  failed:
+  fail
 
-proc vec_len in %Vector ok = err =
-surface frame {
-  tail(seq_len);
-}
-end
+fn vec_len(%Vector)
+  tail(seq_len)
 
-proc vec_drop in %Vector ok %Vector.empty err %Vector.empty
-surface frame {
-  cleanup();
-  return ok;
-}
-end
+fn vec_drop(%Vector) -> %Vector.empty ! %Vector.empty
+  cleanup()

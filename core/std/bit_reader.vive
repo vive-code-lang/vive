@@ -1,9 +1,10 @@
+places: word
+
 places src:bytes
-places pos value:word
 
 # Peek one to eight MSB-first bits. If the view ends inside the field,
 # the error arm returns its available prefix padded with low zeroes.
-fn bits_peek_u8(src, pos width:word) -> value ! value
+fn bits_peek_u8(src, pos width) -> value ! value
   guard 0 < width else missing
   guard width <= 8 else missing
   at = pos >> 3
@@ -36,9 +37,9 @@ fn bits_peek_u8(src, pos width:word) -> value ! value
 
 # Read from the high bit of each byte first. Commit the cursor only after the
 # whole field fits. A zero-width field is valid at the end of the input.
-signature bits_signature(src, edit pos, width:word) -> value
+signature bits_signature(src, edit pos, width) -> value
 fn bits_read: bits_signature
-  let small_value:word
+  let small_value
   guard width <= 64 else failed
   room = 0xffffffffffffffff -% width
   guard pos <= room else failed
@@ -100,7 +101,7 @@ fn bits_read: bits_signature
 # Read one field within a logical substream. The containing byte may also hold
 # padding or another field. Refusal preserves the bit cursor, including when
 # the supplied physical view ends before the logical limit.
-fn bits_read_bounded(src, edit pos, limit width:word) -> value
+fn bits_read_bounded(src, edit pos, limit width) -> value
   guard pos <= limit
   guard width <= (limit -% pos)
   value = bits_read(src, edit pos, width)?
@@ -116,7 +117,7 @@ fn bits_signed: bits_signature
 # Continue an MSB-first unary prefix in a cumulative source. ready=1 consumes
 # the terminating one; ready=0 commits all available zeros and permits another
 # call after more bytes arrive. Exceeding maximum leaves both inputs intact.
-fn bits_unary_continue(src, edit pos, maximum:word, edit zeros:word) -> ready:word
+fn bits_unary_continue(src, edit pos, maximum, edit zeros) -> ready
   guard zeros <= maximum
   n = src.len
   at = pos >> 3
@@ -174,8 +175,8 @@ fn bits_unary_continue(src, edit pos, maximum:word, edit zeros:word) -> ready:wo
 
 # The complete-input reader leaves its cursor intact when the prefix is
 # unterminated or longer than maximum.
-fn bits_unary_bounded(src, edit pos, maximum:word) -> value
-  let ready:word
+fn bits_unary_bounded(src, edit pos, maximum) -> value
+  let ready
   cur = pos
   zeros = 0
   invoke bits_unary_continue(src, cur, ..) ?

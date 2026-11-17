@@ -3,11 +3,13 @@ import slice.vive
 # Front and end bound the unread window starts in this exact source descriptor.
 private record SliceWindows<T> anchored slice<T> front:word end:word width:word
 
+places: word
+
 places iter:SliceWindows<T>@data
 places data:slice<T>
 places view:slice<T>@data
 
-fn slice_windows<T>(edit data, width:word) -> iter
+fn slice_windows<T>(edit data, width) -> iter
   guard 0 < width
   slice.len(n, data)
   first = 0
@@ -20,11 +22,11 @@ fn slice_windows<T>(edit data, width:word) -> iter
   size = width
   pack(iter, first, end, size)
 
-fn slice_windows_len<T>(data, edit iter) -> n:word
+fn slice_windows_len<T>(data, edit iter) -> n
   with edit iter as front end width
     n = end -% front
 
-private fn slice_windows_step<T>(edit data, edit iter, reverse:word) -> view
+private fn slice_windows_step<T>(edit data, edit iter, reverse) -> view
   with edit iter as front end width
     guard front < end
     index = end -% 1

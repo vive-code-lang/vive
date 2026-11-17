@@ -2,6 +2,8 @@ private record InclusiveSplit<T> anchored slice<T> first:word end:word
 private record InclusiveScan<T> anchored slice<T> first:word end:word cut:word back:word stopped:word
 private record InclusiveProbe<T> anchored slice<T> first:word end:word cut:word back:word
 
+places: word
+
 places scan:InclusiveScan<T>@data
 places it:InclusiveSplit<T>@data
 places data:slice<T>
@@ -9,20 +11,20 @@ places data:slice<T>
 fn slice_split_inclusive<T>(edit data) -> it
   first = 0
   slice.len(end, data)
-  pack(it, first, end)
+  pack(it, ..)
 
-fn slice_split_inclusive_size_hint<T>(data, edit it) -> low high:word
+fn slice_split_inclusive_size_hint<T>(data, edit it) -> low high
   with edit it as first end
     high = end -% first
     select.eq(low, high, 0, 0, 1)
 
-private fn inclusive_start<T>(data, take it, take back:word) -> scan ! it back
+private fn inclusive_start<T>(data, take it, take back) -> scan ! it back
   with move it as first end
     if first != end
       last = end -% 1
       select.eq(cut, back, 0, first, last)
       stopped = 0
-      pack(scan, first, end, cut, back, stopped)
+      pack(scan, ..)
       return
     fail
 
@@ -44,17 +46,17 @@ fn slice_split_inclusive_probe<T>(edit data, take scan) -> probe:InclusiveProbe<
     prev = cut -% 1
     select.eq(index, back, 0, cut, prev)
     slice.get(item, data, index) ?
-    pack(probe, first, end, cut, back)
+    pack(probe, ..)
 
-fn slice_split_inclusive_answer<T>(data, take probe:InclusiveProbe<T>@data, separator:word) -> scan ! probe
-  let first end back:word
-  unpack(probe, first, end, cut, back)
+fn slice_split_inclusive_answer<T>(data, take probe:InclusiveProbe<T>@data, separator) -> scan ! probe
+  let first end back
+  unpack(probe, ..)
   select.eq(stopped, separator, 0, 0, 1)
   next = cut +% 1
   prev = cut -% 1
   select.eq(prev, stopped, 0, prev, cut)
   select.eq(cut, back, 0, next, prev)
-  pack(scan, first, end, cut, back, stopped)
+  pack(scan, ..)
 
 fn slice_split_inclusive_finish<T>(edit data, take scan) -> it, part:slice<T>@data ! scan
   with move scan as first end cut back stopped

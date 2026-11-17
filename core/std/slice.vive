@@ -1,12 +1,14 @@
 import owned_vector.vive
 
+places: word
+
 places item:ref<T>@data
 places data:slice<T>
 places view:slice<T>@data
 
 # Both constructors borrow a half-open interval. An invalid interval leaves the
 # output vacant; an empty interval carries the same lifetime as any other.
-fn vector_slice<T>(edit data:ref<Vector<T>>, first end:word) -> view
+fn vector_slice<T>(edit data:ref<Vector<T>>, first end) -> view
   guard first <= end
   count = end -% first
   slice.open(view, data, first, count) ?
@@ -16,15 +18,15 @@ fn vector_as_slice<T>(edit data:ref<Vector<T>>) -> view
   buffer.len(n, data)
   slice.open(view, data, 0, n) ?
 
-fn slice_sub<T>(edit data, first end:word) -> view
+fn slice_sub<T>(edit data, first end) -> view
   guard first <= end
   count = end -% first
   slice.open(view, data, first, count) ?
 
-fn slice_get<T>(edit data, index:word) -> item
+fn slice_get<T>(edit data, index) -> item
   slice.get(item, data, index) ?
 
-fn slice_is_empty<T>(edit data) -> result:word
+fn slice_is_empty<T>(edit data) -> result
   slice.len(n, data)
   result = n == 0
 
@@ -37,7 +39,7 @@ fn slice_last<T>(edit data) -> item
   last -%= 1
   slice.get(item, data, last) ?
 
-fn slice_split_at<T>(edit data, mid:word) -> left right:slice<T>@data
+fn slice_split_at<T>(edit data, mid) -> left right:slice<T>@data
   slice.len(n, data)
   guard mid <= n else invalid
   slice.open(left, data, 0, mid) else invalid

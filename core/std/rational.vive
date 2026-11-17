@@ -1,20 +1,18 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
-proc word_gcd in a:word b:word result?:word ok = result err =
-surface {
-  x := a;
-  y := b;
-  while y != 0 {
-    remainder := x % y;
-    x = y;
-    y = remainder;
-  }
-  return x;
-}
-end
+places: word
 
-fn word_fraction(num den:word) -> n d:word
-  let divisor:word
+fn word_gcd(a b) -> result
+  x = a
+  y = b
+  while y != 0
+    remainder = x % y
+    x = y
+    y = remainder
+  return x
+
+fn word_fraction(num den) -> n d
+  let divisor
   guard 0 < den
   invoke word_gcd(num, den, divisor) ?
   divmod(quotient, remainder, num, divisor) ?

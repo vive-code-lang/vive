@@ -4,9 +4,11 @@ import key_value.vive
 # The key may own storage. Payloads need no ordering and may require explicit
 # settlement. Only keys are borrowed while the permutation is computed.
 
+places: word
+
 places vec:Vector<KeyValue<K,V>>
 
-private fn sort_compare<K,V>(edit vec, val i j:word, edit order:word)
+private fn sort_compare<K,V>(edit vec, val i j, edit order)
   let left right:ref<KeyValue<K,V>>, a b:ref<K>
   buffer.borrow(left, vec, i) else invalid
   buffer.borrow(right, vec, j) else close
@@ -22,8 +24,8 @@ private fn sort_compare<K,V>(edit vec, val i j:word, edit order:word)
 
 # Merge two neighboring sorted runs of original indices. Equal keys advance
 # the left run first, retaining the input order at every merge level.
-private fn sort_merge<K,V>(edit vec, edit src dst:owner, first middle end:word)
-  let left right:word
+private fn sort_merge<K,V>(edit vec, edit src dst:owner, first middle end)
+  let left right
   i = first
   j = middle
   out = first
@@ -52,8 +54,8 @@ private fn sort_merge<K,V>(edit vec, edit src dst:owner, first middle end:word)
 
 # Given p[dest] = source, swap along each cycle and mark visited edges as
 # fixed points. A cycle of k elements takes k-1 swaps.
-private fn sort_permute<K,V>(edit vec, edit p:owner, n:word)
-  let source:word
+private fn sort_permute<K,V>(edit vec, edit p:owner, n)
+  let source
   first = 0
   next:
   guard first < n else done
@@ -74,7 +76,7 @@ private fn sort_permute<K,V>(edit vec, edit p:owner, n:word)
 
 # Return 0 for nondecreasing keys, 1 for strictly decreasing keys, and 2
 # for other input. Only strictly decreasing keys can be reversed stably.
-fn vector_key_run_direction<K,V>(edit vec) -> direction:word
+fn vector_key_run_direction<K,V>(edit vec) -> direction
   buffer.len(n, vec)
   guard n > 1 else forward
   order = 1

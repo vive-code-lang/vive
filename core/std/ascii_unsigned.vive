@@ -1,12 +1,14 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import ascii.vive
 
+places: word
+
 # Read unsigned decimal text into a word of the requested width. max is its
 # all-ones mask. A minus sign negates a representable magnitude modulo max+1.
 # Overflow saturates to max and still consumes every digit. With no digits the
 # cursor stays at start, including when whitespace or a sign was examined.
-fn ascii_unsigned_decimal(src:bytes, start max:word) -> next value overflow:word
-  let end large:word
+fn ascii_unsigned_decimal(src:bytes, start max) -> next value overflow
+  let end large
   n = src.len
   guard start <= n
   pos = start

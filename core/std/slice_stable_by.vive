@@ -1,18 +1,19 @@
 import slice_child_order.vive
 import stable_sort.vive
 
+places: word
+
 places plan:CachedPlan
 places keys:Vector<KeyValue<word,CacheUnit>>
 places child:mutslice<T>
 places p:owner
 places policy:ref<P>
 places data:slice<T>
-places end first middle n:word
 
 # Binary-search a sorted run relative to one pivot in the original child.
 # An upper bound retains earlier equal residents on the left of the merge.
-private fn stable_bound<P,T>(edit child, edit policy, val first end pivot upper:word) -> cut:word
-  let order:word
+private fn stable_bound<P,T>(edit child, edit policy, val first end pivot upper) -> cut
+  let order
   lo = first
   hi = end
   next:
@@ -55,7 +56,7 @@ private fn stable_rotate_runs<T>(edit child, val first middle end)
   done:
 
 private fn stable_merge_runs<P,T>(edit child, edit policy, val first middle end)
-  let order:word
+  let order
   guard first != middle else done
   guard middle != end else done
   prior = middle -% 1
@@ -112,8 +113,8 @@ private fn stable_in_place<P,T>(edit child, edit policy, val n)
 
 # Find one natural run. Descending runs are strict so reversing one never
 # exchanges two equal residents.
-private fn stable_run_end<P,T>(edit data, edit policy, val first end) -> stop backward:word
-  let order:word
+private fn stable_run_end<P,T>(edit data, edit policy, val first end) -> stop backward
+  let order
   i = first +% 1
   if end > i
     invoke slice_view_order_code_at<P,T>(.., first, i, order) ?
@@ -146,7 +147,7 @@ private fn stable_run_end<P,T>(edit data, edit policy, val first end) -> stop ba
 # Merge original positions through one shared view; equal keys take the
 # left input first. No element moves while comparison can still refuse.
 private fn stable_merge_indices<P,T>(edit data, edit policy, edit src dst:owner, val first middle end)
-  let left right order:word
+  let left right order
   i = first
   j = middle
   out = first
@@ -176,7 +177,7 @@ private fn stable_merge_indices<P,T>(edit data, edit policy, edit src dst:owner,
   goto next
   done:
 
-private fn stable_run_indices(edit p, val first end backward:word)
+private fn stable_run_indices(edit p, val first end backward)
   i = first
   other = end -% 1
   next:
@@ -222,7 +223,7 @@ private fn stable_index_plan<P,T>(edit data, edit policy, edit p q:owner, val n)
 
 # The plan maps destination to source. A cycle of k owners takes k-1 swaps.
 private fn stable_apply<T>(edit child, edit p, val n)
-  let source:word
+  let source
   first = 0
   next:
   guard first < n else done
@@ -242,7 +243,7 @@ private fn stable_apply<T>(edit child, edit p, val n)
 # Stable sort with a no-allocation fallback. The common case of two natural
 # runs needs one comparison merge regardless of their lengths.
 fn slice_sort_by<P,T>(edit child, edit policy)
-  let data:slice<T>, cut stop left_back right_back:word, p q tmp:owner
+  let data, cut stop left_back right_back, p q tmp:owner
   slice.len(n, child)
   slice.view(data, child) ?
   invoke stable_run_end<P,T>(.., 0, n, cut, left_back) else bad_view
@@ -305,8 +306,8 @@ method settle_cached_key<P,K:ord> in policy:ref<P> key:K ok policy err policy
 
 # A projection refusal leaves the collected prefix in keys. A refused insert
 # also returns the single new pair that was never placed in the buffer.
-private fn cache_project_all<P,T,K:ord>(edit data, edit policy, edit keys:Vector<KeyValue<K,CacheUnit>>, val n) -> complete:word ! pending:KeyValue<K,CacheUnit>
-  let i:word, item:ref<T>, key:K, unit:CacheUnit
+private fn cache_project_all<P,T,K:ord>(edit data, edit policy, edit keys:Vector<KeyValue<K,CacheUnit>>, val n) -> complete ! pending:KeyValue<K,CacheUnit>
+  let i, item:ref<T>, key:K, unit:CacheUnit
   i = 0
   project:
   guard i < n else done
@@ -332,7 +333,7 @@ private fn cache_project_all<P,T,K:ord>(edit data, edit policy, edit keys:Vector
 # Only mixed keys need an index array. An empty owner encodes a monotone run
 # and carries no backing allocation.
 private fn cached_order_plan<K>(edit keys:Vector<KeyValue<K,CacheUnit>>) -> plan
-  let direction:word, indices:owner
+  let direction, indices:owner
   invoke vector_key_run_direction<K,CacheUnit>(keys, direction) ?
   if direction == 2
     invoke vector_key_permutation<K,CacheUnit>(keys, indices) ?
@@ -342,7 +343,7 @@ private fn cached_order_plan<K>(edit keys:Vector<KeyValue<K,CacheUnit>>) -> plan
   pack(plan, direction, indices)
 
 private fn apply_cached_plan<T>(edit child, take plan)
-  let direction:word, indices:owner
+  let direction, indices:owner
   unpack(plan, direction, indices)
   if direction != 2
     drop(indices)
@@ -360,7 +361,7 @@ private fn apply_cached_plan<T>(edit child, take plan)
   fail
 
 fn slice_sort_by_cached_key<P,T,K:ord>(edit child, edit policy)
-  let data:slice<T>, complete:word, pending:KeyValue<K,CacheUnit>, keys:Vector<KeyValue<K,CacheUnit>>, plan:CachedPlan
+  let data, complete, pending:KeyValue<K,CacheUnit>, keys:Vector<KeyValue<K,CacheUnit>>, plan
   slice.len(n, child)
   if n > 1
     slice.view(data, child) ?
@@ -404,7 +405,7 @@ private fn settle_cache<P,K:ord>(take keys:Vector<KeyValue<K,CacheUnit>>, edit p
 # Projection, scratch or settlement refusal preserves the complete original
 # child. All keys settle before the first resident moves.
 fn slice_sort_by_cached_key_with_settlement<P,T,K:ord>(edit child, edit policy)
-  let data:slice<T>, complete:word, pending:KeyValue<K,CacheUnit>, keys:Vector<KeyValue<K,CacheUnit>>, key:K, unit:CacheUnit, plan:CachedPlan
+  let data, complete, pending:KeyValue<K,CacheUnit>, keys:Vector<KeyValue<K,CacheUnit>>, key:K, unit:CacheUnit, plan
   slice.len(n, child)
   if n > 1
     slice.view(data, child) ?
@@ -433,7 +434,7 @@ fn slice_sort_by_cached_key_with_settlement<P,T,K:ord>(edit child, edit policy)
 
 # A word key has a known unsigned order. Unequal bytes are sufficient to
 # distinguish it, and a stable scatter keeps ties in original index order.
-private fn cached_word_at(edit keys, val i:word) -> value:word
+private fn cached_word_at(edit keys, val i) -> value
   let pair:ref<KeyValue<word,CacheUnit>>, key:ref<word>
   buffer.borrow(pair, keys, i) ?
   key = &pair.key
@@ -442,7 +443,7 @@ private fn cached_word_at(edit keys, val i:word) -> value:word
   drop(pair)
 
 private fn cached_word_indices(edit keys) -> p
-  let seed key count index:word
+  let seed key count index
   buffer.len(n, keys)
   guard n <= 9223372036854775679 else refused
   bins = n +% n
@@ -539,8 +540,8 @@ private fn cached_word_indices(edit keys) -> p
   fail
 
 # A descending run must be strict so equal projected keys keep input order.
-private fn cached_word_run(edit keys, val first n) -> stop reverse:word
-  let key:word
+private fn cached_word_run(edit keys, val first n) -> stop reverse
+  let key
   stop = first +% 1
   reverse = 0
   guard stop < n else done
@@ -566,8 +567,8 @@ private fn cached_word_run(edit keys, val first n) -> stop reverse:word
 
 # Each source cursor names the next key in ascending order, even when its
 # original run is descending. The left run wins on a tie.
-private fn cached_merge_word_runs(edit keys, val middle n left_reverse right_reverse:word) -> p
-  let a b:word
+private fn cached_merge_word_runs(edit keys, val middle n left_reverse right_reverse) -> p
+  let a b
   owner.new(p, n) ?
   i = 0
   j = 0
@@ -613,7 +614,7 @@ private fn cached_merge_word_runs(edit keys, val middle n left_reverse right_rev
   fail
 
 private fn cached_word_plan(edit keys) -> plan
-  let middle stop direction left_reverse right_reverse:word, indices:owner
+  let middle stop direction left_reverse right_reverse, indices:owner
   invoke vector_key_run_direction<word,CacheUnit>(keys, direction) ?
   if direction == 2
     buffer.len(n, keys)

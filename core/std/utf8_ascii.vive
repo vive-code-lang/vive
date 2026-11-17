@@ -1,7 +1,9 @@
 import utf8_view.vive
 
-fn utf8_str_is_ascii(edit text:ref<Utf8String>, edit view:Utf8Str@text) -> ascii:word
-  let data:slice<u8>, prefix:word
+places: word
+
+fn utf8_str_is_ascii(edit text:ref<Utf8String>, edit view:Utf8Str@text) -> ascii
+  let data:slice<u8>, prefix
   invoke utf8_str_as_bytes(.., data) ?
   slice.len(size, data)
   invoke byte_slice_ascii_prefix(data, prefix) else held
@@ -13,16 +15,13 @@ fn utf8_str_is_ascii(edit text:ref<Utf8String>, edit view:Utf8Str@text) -> ascii
 
 # Setting bit 5 folds only ASCII capitals. Each addition stays within its own
 # octet. The high bit changes between the two sums exactly for A through Z.
-private proc fold_ascii_word in val raw:word folded?:word ok = folded err -
-surface {
-  seven := raw & 0x7f7f7f7f7f7f7f7f;
-  flags := ((seven + 0x3f3f3f3f3f3f3f3f) ^ (seven + 0x2525252525252525)) & 0x8080808080808080;
-  return raw | ((flags & (raw ^ 0xffffffffffffffff)) >> 2);
-}
-end
+private fn fold_ascii_word(val raw) -> folded
+  seven = raw & 0x7f7f7f7f7f7f7f7f
+  flags = ((seven + 0x3f3f3f3f3f3f3f3f) ^ (seven + 0x2525252525252525)) & 0x8080808080808080
+  return raw | ((flags & (raw ^ 0xffffffffffffffff)) >> 2)
 
-private fn equal_ascii_bytes(edit left right:slice<u8>) -> equal:word
-  let a b first second:word
+private fn equal_ascii_bytes(edit left right:slice<u8>) -> equal
+  let a b first second
   slice.len(n, left)
   slice.len(m, right)
   guard n == m else different
@@ -53,7 +52,7 @@ private fn equal_ascii_bytes(edit left right:slice<u8>) -> equal:word
   different:
   equal = 0
 
-fn utf8_str_eq_ignore_ascii_case(edit left:ref<Utf8String>, edit a:Utf8Str@left, edit right:ref<Utf8String>, edit b:Utf8Str@right) -> equal:word
+fn utf8_str_eq_ignore_ascii_case(edit left:ref<Utf8String>, edit a:Utf8Str@left, edit right:ref<Utf8String>, edit b:Utf8Str@right) -> equal
   let x y:slice<u8>
   invoke utf8_str_as_bytes(left, a, x) ?
   invoke utf8_str_as_bytes(right, b, y) else held_left

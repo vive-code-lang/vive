@@ -1,10 +1,12 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import strided_range.vive
 
+places: word
+
 # The half-open address range covering rows in increasing address order.
 # A read may have overlapping rows. Empty views touch no address.
-fn byte_rows_end(base width rows pitch:word) -> end:word
-  let valid:word
+fn byte_rows_end(base width rows pitch) -> end
+  let valid
   guard rows != 0 else empty
   guard width != 0 else empty
   guard pitch < 0x8000000000000000
@@ -15,15 +17,15 @@ fn byte_rows_end(base width rows pitch:word) -> end:word
   empty:
   end = base
 
-private fn grid_end(base width rows pitch:word) -> end:word
+private fn grid_end(base width rows pitch) -> end
   if rows > 1
     guard width <= pitch
   end = byte_rows_end(base, width, rows, pitch)?
 
 # Return 0 for separate envelopes, 1 for disjoint active rows in overlapping
 # envelopes, or 2 for intersecting active bytes. Touching endpoints are disjoint.
-fn byte_rows_relation(left lwidth lrows lpitch right rwidth rrows rpitch:word) -> kind:word
-  let lend rend:word
+fn byte_rows_relation(left lwidth lrows lpitch right rwidth rrows rpitch) -> kind
+  let lend rend
   guard lwidth != 0 else separate
   guard rwidth != 0 else separate
   guard lrows != 0 else separate

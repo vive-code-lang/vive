@@ -4,18 +4,20 @@ import utf8_search.vive
 # only to the haystack and can outlive the iterator and its pattern.
 private record Utf8Matches paired hay pattern hay:Utf8Str pattern:Utf8Str width:word key:word pos:word direction:word
 
+places: word
+
 places iter:Utf8Matches@text&pat
 places pat text:ref<Utf8String>
 
-private fn open_matches(edit text, edit view:Utf8Str@text, edit pat, edit needle:Utf8Str@pat, val reverse:word) -> iter
-  let size width key:word, hay:Utf8Str@text, pattern:Utf8Str@pat
+private fn open_matches(edit text, edit view:Utf8Str@text, edit pat, edit needle:Utf8Str@pat, val reverse) -> iter
+  let size width key, hay:Utf8Str@text, pattern:Utf8Str@pat
   invoke utf8_str_len(text, view, size) ?
   invoke utf8_str_pattern_key(pat, needle, width, key) ?
   invoke utf8_str_get(text, view, 0, size, hay) ?
   invoke utf8_str_get(pat, needle, 0, width, pattern) else held
   select.eq(pos, reverse, 0, 0, size)
   direction = reverse
-  pack(iter, hay, pattern, width, key, pos, direction)
+  pack(iter, ..)
   return
   held:
   drop(hay)
@@ -32,8 +34,8 @@ static for (kind, variant) in [(matches, match), (rmatches, rmatch)]
 
 # Nonempty matches advance past the whole match. Empty matches visit every
 # scalar boundary once, including the final boundary of an empty string.
-fn utf8_match_indices_next(edit text pat, edit iter) -> index:word, item:Utf8Str@text
-  let hay:Utf8Str@text, pattern:Utf8Str@pat, relative boundary:word
+fn utf8_match_indices_next(edit text pat, edit iter) -> index, item:Utf8Str@text
+  let hay:Utf8Str@text, pattern:Utf8Str@pat, relative boundary
   with edit iter as hay pattern width key pos direction
     guard direction != 2 else exhausted
     if width != 0
@@ -73,5 +75,5 @@ fn utf8_match_indices_next(edit text pat, edit iter) -> index:word, item:Utf8Str
     fail
 
 fn utf8_matches_next(edit text pat, edit iter) -> item:Utf8Str@text
-  let index:word
+  let index
   invoke utf8_match_indices_next(..) ?

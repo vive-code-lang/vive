@@ -3,11 +3,13 @@ import byte_copy.vive
 import byte_ranges.vive
 import strided_disjoint.vive
 
+places: word
+
 # A signed-pitch read can span two immutable regions separated by an
 # inaccessible interval. Empty rows require no storage. An empty suffix
 # describes the ordinary case of one contiguous allocation.
-fn byte_rows_readable(first prefix_len suffix_at suffix_len width rows pitch:word)
-  let fits relation:word
+fn byte_rows_readable(first prefix_len suffix_at suffix_len width rows pitch)
+  let fits relation
   guard width != 0 else done
   guard rows != 0 else done
   if suffix_len == 0
@@ -54,8 +56,8 @@ places dst:mutbytes
 
 # Pack the active rows in display order. Validate both views before writing
 # any byte. The fast path copies all tightly packed rows in one operation.
-fn byte_copy_rows(prefix suffix:bytes, edit dst, first pitch width rows suffix_at:word) -> copied:word
-  let n:word
+fn byte_copy_rows(prefix suffix:bytes, edit dst, first pitch width rows suffix_at) -> copied
+  let n
   guard width != 0 else empty
   guard rows == 0 else views
   empty:
@@ -109,8 +111,8 @@ fn byte_copy_rows(prefix suffix:bytes, edit dst, first pitch width rows suffix_a
 
 # Copy a rectangle between independently pitched byte views. Validate both
 # complete rectangles before writing; either first row can be the high row.
-fn byte_blit_rows(src:bytes, edit dst, source sstride target dstride width rows:word)
-  let fit copied:word
+fn byte_blit_rows(src:bytes, edit dst, source sstride target dstride width rows)
+  let fit copied
   guard width != 0 else done
   guard rows != 0 else done
   slen = src.len
@@ -144,8 +146,8 @@ fn byte_blit_rows(src:bytes, edit dst, source sstride target dstride width rows:
 
 # Fill the first row with a repeating byte pattern, then copy that row to the
 # remaining disjoint rows. A zero-sized rectangle touches no byte.
-fn byte_fill_rows(pattern:bytes, edit dst, start stride width rows:word)
-  let fits written:word
+fn byte_fill_rows(pattern:bytes, edit dst, start stride width rows)
+  let fits written
   guard width != 0 else done
   guard rows != 0 else done
   step = pattern.len

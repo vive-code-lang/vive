@@ -5,16 +5,18 @@ import owned_deque.vive
 resource DequeMutSlices<T> deq:Deque<T> first:word second:word
 resource DequeMutSliceVisit<T> entry:DequeEntry<T> first:word second:word
 
+places: word
+
 places pair:DequeMutSlices<T>
 
 fn deque_as_mut_slices<T>(take deq:Deque<T>) -> pair ! deq
-  let a b:DequeRun<T>@view, first second:word
+  let a b:DequeRun<T>@view, first second
   view = &deq
   invoke deque_runs(view, a, b) else refused
   invoke deque_run_len(view, a, first) else failed
   invoke deque_run_len(view, b, second) else failed
   drop a, b, view
-  pack(pair, deq, first, second)
+  pack(pair, ..)
   return
   failed:
   drop(a)
@@ -23,54 +25,44 @@ fn deque_as_mut_slices<T>(take deq:Deque<T>) -> pair ! deq
   drop(view)
   fail
 
-fn deque_mut_slices_lengths<T>(edit pair:ref<DequeMutSlices<T>>) -> first second:word
+fn deque_mut_slices_lengths<T>(edit pair:ref<DequeMutSlices<T>>) -> first second
   let field:ref<word>
   static for item in [first, second]
     field = &pair.item
     ref.word(item, field)
     drop(field)
 
-private proc deque_mut_slice_open<T> in pair:DequeMutSlices<T> val side:word val index:word held?:DequeMutSliceVisit<T> item?:T ok held item err pair
-surface frame {
-  let deq:Deque<T>, first:word, second:word, pos:word, entry:DequeEntry<T>;
-  unpack(pair, deq, first, second);
-  if side == 0 {
-    guard index < first else refused;
-    pos = index;
-    goto open;
-  }
-  guard index < second else refused;
-  pos = first +% index;
-open:
-  invoke deque_open(deq, pos, entry, item) else refused;
-  pack(held, entry, first, second);
-  return ok;
-refused:
-  pack(pair, deq, first, second);
-  return err;
-}
-end
+private fn deque_mut_slice_open<T>(take pair, val side, val index) -> held:DequeMutSliceVisit<T>, item:T ! pair
+  let deq:Deque<T>, first, second, pos, entry:DequeEntry<T>
+  unpack(pair, ..)
+  if side == 0
+    guard index < first else refused
+    pos = index
+    goto open
+  guard index < second else refused
+  pos = first +% index
+  open:
+  invoke deque_open(deq, pos, entry, item) else refused
+  pack(held, ..)
+  return
+  refused:
+  pack(pair, ..)
+  fail
 
-proc deque_mut_first_open<T> in pair:DequeMutSlices<T> val index:word held?:DequeMutSliceVisit<T> item?:T ok held item err pair
-surface frame {
-  invoke deque_mut_slice_open(pair, 0, index, held, item) ?;
-  return ok;
-}
-end
+fn deque_mut_first_open<T>(take pair, val index) -> held:DequeMutSliceVisit<T>, item:T ! pair
+  invoke deque_mut_slice_open(pair, 0, index, held, item) ?
+  return
 
-proc deque_mut_second_open<T> in pair:DequeMutSlices<T> val index:word held?:DequeMutSliceVisit<T> item?:T ok held item err pair
-surface frame {
-  invoke deque_mut_slice_open(pair, 1, index, held, item) ?;
-  return ok;
-}
-end
+fn deque_mut_second_open<T>(take pair, val index) -> held:DequeMutSliceVisit<T>, item:T ! pair
+  invoke deque_mut_slice_open(pair, 1, index, held, item) ?
+  return
 
 fn deque_mut_slices_put<T>(take held:DequeMutSliceVisit<T>, take item:T) -> pair ! held item
   let deq:Deque<T>
   with move held as entry first second
     invoke deque_close(..) ?
-    pack(pair, deq, first, second)
+    pack(pair, ..)
 
 fn deque_mut_slices_close<T>(take pair) -> deq:Deque<T> ! pair
-  let first second:word
-  unpack(pair, deq, first, second)
+  let first second
+  unpack(pair, ..)

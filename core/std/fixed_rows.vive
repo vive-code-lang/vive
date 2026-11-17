@@ -9,6 +9,8 @@ private record FixedWidth<W> value:word
 private record FixedArray<W,T> storage:Vector<T>
 private record RowVector<W,T> storage:Vector<T> width:FixedWidth<W> rows:word
 
+places: word
+
 fn width_zero() -> width:FixedWidth<WidthZero>
   n = 0
   pack(width, n)
@@ -19,7 +21,6 @@ fn width_one() -> width:FixedWidth<WidthOne>
 
 places width:ref<FixedWidth<W>>
 places table:ref<RowVector<W,T>>
-places n:word
 
 fn fixed_width<W>(edit shape:ref<FixedWidth<W>>) -> n
   let field:ref<word>
@@ -27,8 +28,8 @@ fn fixed_width<W>(edit shape:ref<FixedWidth<W>>) -> n
   ref.word(n, field)
   drop(field)
 
-private fn next_width<W>(edit width, val bit:word) -> n
-  let old:word
+private fn next_width<W>(edit width, val bit) -> n
+  let old
   invoke fixed_width(width, old) ?
   guard 0 < old
   guard old <= 9223372036854775807
@@ -36,17 +37,17 @@ private fn next_width<W>(edit width, val bit:word) -> n
   n +%= bit
 
 fn width_even<W>(edit width) -> result:FixedWidth<WidthEven<W>>
-  let n:word
+  let n
   invoke next_width(width, 0, n) ?
   pack(result, n)
 
 fn width_odd<W>(edit width) -> result:FixedWidth<WidthOdd<W>>
-  let n:word
+  let n
   invoke next_width(width, 1, n) ?
   pack(result, n)
 
 fn fixed_array<W,T>(edit width, take data:Vector<T>) -> array:FixedArray<W,T> ! data
-  let n:word
+  let n
   invoke fixed_width(width, n) ?
   buffer.len(len, data)
   guard len == n
@@ -55,8 +56,8 @@ fn fixed_array<W,T>(edit width, take data:Vector<T>) -> array:FixedArray<W,T> ! 
 fn fixed_array_into_vector<W,T>(take array:FixedArray<W,T>) -> data:Vector<T>
   unpack(array, data)
 
-fn row_vector_with_capacity<W,T>(take width:FixedWidth<W>, val capacity:word) -> table:RowVector<W,T> ! width
-  let size:word, data:Vector<T>
+fn row_vector_with_capacity<W,T>(take width:FixedWidth<W>, val capacity) -> table:RowVector<W,T> ! width
+  let size, data:Vector<T>
   shape = &width
   invoke fixed_width(shape, size) else held
   drop(shape)
@@ -65,7 +66,7 @@ fn row_vector_with_capacity<W,T>(take width:FixedWidth<W>, val capacity:word) ->
   cap = size *% capacity
   buffer.init(data, cap) else refused
   rows = 0
-  pack(table, data, width, rows)
+  pack(table, data, ..)
   return
   held:
   drop(shape)
@@ -79,8 +80,8 @@ fn row_vector_len<W,T>(edit table) -> n
 
 fn row_vector_width<W,T>(edit table) -> width:ref<FixedWidth<W>>@table = &table.width
 
-fn row_vector_row<W,T>(edit table, val index:word) -> view:slice<T>@table
-  let count size:word, width:ref<FixedWidth<W>>, data:ref<Vector<T>>
+fn row_vector_row<W,T>(edit table, val index) -> view:slice<T>@table
+  let count size, width, data:ref<Vector<T>>
   invoke row_vector_len(table, count) ?
   guard index < count else invalid
   invoke row_vector_width(..) ?
@@ -100,7 +101,7 @@ fn row_vector_row<W,T>(edit table, val index:word) -> view:slice<T>@table
   fail
 
 fn row_vector_capacity<W,T>(edit table) -> n
-  let size:word, storage:ref<Vector<T>>
+  let size, storage:ref<Vector<T>>
   width = &table.width
   invoke fixed_width(width, size) else held
   drop(width)
@@ -138,6 +139,6 @@ fn row_vector_push<W,T>(edit table:RowVector<W,T>, take row:FixedArray<W,T>) ! r
     fail
 
 fn vector_into_flattened<W,T>(take table:RowVector<W,T>) -> flat:Vector<T>
-  let width:FixedWidth<W>, rows:word
-  unpack(table, flat, width, rows)
+  let width:FixedWidth<W>, rows
+  unpack(table, flat, ..)
   drop(width)

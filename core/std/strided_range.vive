@@ -1,7 +1,9 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 
+places: word
+
 # Check all nonempty rows against one allocation. Stride is a signed word.
-fn byte_rows_within(offset capacity width count stride:word) -> valid:word
+fn byte_rows_within(offset capacity width count stride) -> valid
   guard count != 0 else fits
   guard width != 0 else fits
   guard offset <= capacity else invalid
@@ -30,7 +32,7 @@ fn byte_rows_within(offset capacity width count stride:word) -> valid:word
 
 # Locate a single active row window. Stride and y are signed words.
 # A zero-width window can designate the one-past position.
-fn byte_row_offset(origin capacity stride y x width:word) -> offset:word
+fn byte_row_offset(origin capacity stride y x width) -> offset
   guard origin <= capacity
   guard width <= capacity
   limit = capacity -% width

@@ -2,13 +2,14 @@
 # carries only checked coordinates and exists only with this exact descriptor.
 private record RecordSpanMut anchored mutbytes base:word count:word width:word
 
+places: word
+
 places compare:RecordCompare@data
 places order:RecordOrder@data
 places span:RecordSpanMut@data
 places data:mutbytes
-places i:word
 
-fn record_span_mut(data, val first count width:word) -> span
+fn record_span_mut(data, val first count width) -> span
   n = data.len
   guard first <= n
   guard width != 0
@@ -21,12 +22,12 @@ fn record_span_mut(data, val first count width:word) -> span
   pack(span, base, size, stride)
 
 fn record_span_close(data, take span) ! span
-  let base count width:word
-  unpack(span, base, count, width)
+  let base count width
+  unpack(span, ..)
 
 # The two records are either identical or disjoint. Both indices are validated
 # before the first write and every byte, including native padding, is exchanged.
-private fn record_swap_bytes(data, edit a b left:word)
+private fn record_swap_bytes(data, edit a b left)
   again:
   guard 8 <= left else tail
   x = data.u64le[a]
@@ -48,13 +49,13 @@ private fn record_swap_bytes(data, edit a b left:word)
     b +%= 1
     goto tail
 
-private fn record_exchange(edit data, val base width i j:word)
+private fn record_exchange(edit data, val base width i j)
   a = i *% width +% base
   b = j *% width +% base
   left = width
   record_swap_bytes(data, edit a, edit b, edit left)?
 
-fn record_span_swap(edit data, edit span, val i j:word)
+fn record_span_swap(edit data, edit span, val i j)
   with edit span as base count width
     guard i < count
     guard j < count
@@ -70,7 +71,7 @@ fn record_span_row(edit data, edit span, val i) -> row:bytes@data
   add(at, at, span.base)
   bytes.window(row, data, at, width) ?
 
-fn record_span_u32le(edit data, edit span, val i field:word) -> value:word
+fn record_span_u32le(edit data, edit span, val i field) -> value
   let row:bytes
   invoke record_span_row(..) ?
   value = row.u32le[field]
@@ -83,7 +84,7 @@ private record RecordOrder anchored mutbytes base:word count:word width:word pro
 private record RecordCompare anchored mutbytes base:word count:word width:word progress:RecordProgress left:word right:word
 
 # Reverse only a strictly descending prefix. Equal rows never change order here.
-private fn record_reverse(edit data, val base width count:word)
+private fn record_reverse(edit data, val base width count)
   lo = 0
   hi = count
   next:
@@ -96,20 +97,20 @@ private fn record_reverse(edit data, val base width count:word)
   done:
 
 fn record_sort_begin(data, take span) -> order ! span
-  let base count width:word, progress:RecordProgress
-  unpack(span, base, count, width)
+  let base count width, progress:RecordProgress
+  unpack(span, ..)
   limit = count
   best = 0
   next = 1
   root = 0
   step = 5
-  pack(progress, limit, next, root, best, step)
-  pack(order, base, count, width, progress)
+  pack(progress, ..)
+  pack(order, ..)
 
 fn record_sort_probe(edit data, take order) -> compare ! order
-  let next:word
+  let next
   with move order as base count width progress
-    unpack(progress, limit, next, root, best, step)
+    unpack(progress, ..)
     if 5 <= step
       if next < count
         left = next -% 1
@@ -160,26 +161,26 @@ fn record_sort_probe(edit data, take order) -> compare ! order
     left = root
     right = best
     request:
-    pack(progress, limit, next, root, best, step)
-    pack(compare, base, count, width, progress, left, right)
+    pack(progress, ..)
+    pack(compare, ..)
     return
     complete:
     step = 4
     pending:
-    pack(progress, limit, next, root, best, step)
+    pack(progress, ..)
     fail
 
 # The caller can lend these exact windows to a noescape byte comparator.
-fn record_compare_windows(data, edit compare) -> a b size:word
+fn record_compare_windows(data, edit compare) -> a b size
   with edit compare as base count width progress left right
     a = left *% width +% base
     b = right *% width +% base
     size = width
 
-fn record_sort_answer(edit data, take compare, val relation:word) -> order ! compare
-  let base count width limit left right:word, progress:RecordProgress
+fn record_sort_answer(edit data, take compare, val relation) -> order ! compare
+  let base count width limit left right, progress:RecordProgress
   guard relation <= 2 else invalid
-  unpack(compare, base, count, width, progress, left, right)
+  unpack(compare, ..)
   unpack(progress, limit, next, root, best, step)
   if 5 <= step
     if step == 5
@@ -224,34 +225,34 @@ fn record_sort_answer(edit data, take compare, val relation:word) -> order ! com
   step = 2
   ready:
   pack(progress, limit, next, root, best, step)
-  pack(order, base, count, width, progress)
+  pack(order, ..)
   return
   refused:
   pack(progress, limit, next, root, best, step)
-  pack(compare, base, count, width, progress, left, right)
+  pack(compare, ..)
   invalid:
   fail
 
 signature sort_signature(data, take order) -> span ! order
 fn record_sort_finish: sort_signature
-  let limit next root best step:word
+  let limit next root best step
   with move order as base count width progress
     unpack(progress, limit, next, root, best, step)
     guard step == 4 else pending
-    pack(span, base, count, width)
+    pack(span, ..)
     return
     pending:
     pack(progress, limit, next, root, best, step)
     fail
 
 fn record_sort_cancel: sort_signature
-  let base count width:word, progress:RecordProgress
-  unpack(order, base, count, width, progress)
+  let base count width, progress:RecordProgress
+  unpack(order, ..)
   drop(progress)
-  pack(span, base, count, width)
+  pack(span, ..)
 
 fn record_sort_cancel_compare(data, take compare) -> span ! compare
-  let base count width left right:word, progress:RecordProgress
-  unpack(compare, base, count, width, progress, left, right)
+  let base count width left right, progress:RecordProgress
+  unpack(compare, ..)
   drop(progress)
-  pack(span, base, count, width)
+  pack(span, ..)

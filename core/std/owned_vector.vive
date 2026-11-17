@@ -4,28 +4,26 @@ import compaction.vive
 # the public operations and growth policy; moving an item never copies its payload.
 type Vector<T> = buffer<T>
 
-proc vector_init<T> in vec?:Vector<T> cap:word ok vec cap err cap
-surface frame {
-  buffer.init(vec, cap) -> ready, refused;
-ready:
-  return ok;
-refused:
-  return err;
-}
-end
+places: word
+
+fn vector_init<T>(?vec:Vector<T>, cap) -> vec
+  buffer.init(vec, cap) -> ready, refused
+  ready:
+  return
+  refused:
+  fail
 
 # Geometric growth from an empty allocation starts at four. A doubled
 # capacity outside the word range lets bulk requests try their exact total.
-private fn vector_growth(cap:word) -> next:word
+private fn vector_growth(cap) -> next
   if cap == 0 return 4
   return cap + cap
 
 places item:T
 places vec:Vector<T>
-places index:word
 
 private fn vector_room<T>(edit vec)
-  let next:word
+  let next
   buffer.len(len, vec)
   buffer.capacity(cap, vec)
   if len >= cap
@@ -33,7 +31,7 @@ private fn vector_room<T>(edit vec)
     buffer.reserve(vec, next) ?
 
 # Reserve room for additional elements without changing the live prefix.
-fn vector_reserve<T>(edit vec, additional:word)
+fn vector_reserve<T>(edit vec, additional)
   buffer.len(len, vec)
   required = len +% additional
   guard len <= required
@@ -47,7 +45,7 @@ fn vector_reserve<T>(edit vec, additional:word)
     reserve:
     buffer.reserve(vec, next) ?
 
-fn vector_reserve_exact<T>(edit vec, additional:word)
+fn vector_reserve_exact<T>(edit vec, additional)
   buffer.len(len, vec)
   required = len +% additional
   guard len <= required
@@ -109,17 +107,17 @@ fn vector_pop<T>(edit vec) -> item
   empty:
   fail
 
-fn vector_is_empty<T>(edit data:ref<Vector<T>>) -> empty:word
+fn vector_is_empty<T>(edit data:ref<Vector<T>>) -> empty
   buffer.len(n, data)
   empty = n == 0
 
-fn vector_len<T>(edit vec) -> size:word
+fn vector_len<T>(edit vec) -> size
   buffer.len(size, vec)
 
 # Keep the prefix in its original allocation and dispose of the suffix in order.
 # A position beyond the initialized prefix leaves the vector unchanged.
-fn vector_truncate<T>(edit vec, edit length:word)
-  let cur:compact<T>, item:T
+fn vector_truncate<T>(edit vec, edit length)
+  let cur:compact<T>, item
   compact.open(cur, vec, length) else done
   next:
   compact.next(cur, item) else close
@@ -135,10 +133,10 @@ fn vector_clear<T>(edit vec)
 
 # Exchange one initialized element with the caller's live item. On refusal
 # the caller still holds its original item and the vector is unchanged.
-fn vector_exchange<T>(edit vec, edit i:word, edit item)
+fn vector_exchange<T>(edit vec, edit i, edit item)
   buffer.exchange(vec, i, item) ?
 
-fn vector_swap<T>(edit vec, edit i j:word)
+fn vector_swap<T>(edit vec, edit i j)
   buffer.swap(vec, i, j) ?
 
 fn vector_release_empty<T>(take vec) ! vec
@@ -149,7 +147,7 @@ fn vector_release_empty<T>(take vec) ! vec
   fail
 
 fn vector_drop<T>(take vec)
-  let item:T
+  let item
   next:
   buffer.take(vec, item) -> one, empty
   one:
@@ -159,7 +157,7 @@ fn vector_drop<T>(take vec)
   drop(vec)
 
 # Compare live elements without opening a hole or releasing either owner.
-fn vector_order_at<T>(edit vec, a b:word, edit order:word)
+fn vector_order_at<T>(edit vec, a b, edit order)
   let left right:ref<T>
   buffer.borrow(left, vec, a) else invalid
   buffer.borrow(right, vec, b) else release

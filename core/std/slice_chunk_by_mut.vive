@@ -5,28 +5,29 @@ method chunk_mut_together<P,T> in policy:P left:ref<T> right:ref<T> together?:wo
 private record MutableGroupBounds first:word end:word
 resource SliceChunkByMut<P,T> data:buffer<T> policy:P bounds:MutableGroupBounds
 
+places: word
+
 places policy:P
 places iter:SliceChunkByMut<P,T>
 places visitor:V
 places child:mutslice<T>
-places back:word
 
 fn slice_chunk_by_mut<P,T>(take data:buffer<T>, take policy) -> iter ! data policy
   let bounds:MutableGroupBounds
   first = 0
   buffer.len(end, data)
-  pack(bounds, first, end)
-  pack(iter, data, policy, bounds)
+  pack(bounds, ..)
+  pack(iter, ..)
 
-fn slice_chunk_by_mut_size_hint<P,T>(edit iter) -> low high:word
-  let first end:word
+fn slice_chunk_by_mut_size_hint<P,T>(edit iter) -> low high
+  let first end
   with edit iter as data policy bounds
     unpack(bounds, first, end)
     high = end -% first
     select.eq(low, high, 0, 0, 1)
     pack(bounds, first, end)
 
-private fn adjacent_at<P,T>(edit view:slice<T>, edit policy, cut:word) -> together:word
+private fn adjacent_at<P,T>(edit view:slice<T>, edit policy, cut) -> together
   let left right:ref<T>
   previous = cut -% 1
   slice.get(left, view, previous) ?
@@ -41,8 +42,8 @@ private fn adjacent_at<P,T>(edit view:slice<T>, edit policy, cut:word) -> togeth
   drop(left)
   fail
 
-private fn chunk_mut_length<P,T>(edit view:slice<T>, edit policy, val first end:word, back) -> size:word
-  let together:word
+private fn chunk_mut_length<P,T>(edit view:slice<T>, edit policy, val first end, back) -> size
+  let together
   next = first +% 1
   last = end -% 1
   select.eq(cut, back, 0, next, last)
@@ -62,7 +63,7 @@ private fn chunk_mut_length<P,T>(edit view:slice<T>, edit policy, val first end:
     return
   size = end -% first
 
-private fn advance_group(edit first end:word, val size back:word) -> start:word
+private fn advance_group(edit first end, val size back) -> start
   if back == 0
     start = first
     first +%= size
@@ -71,7 +72,7 @@ private fn advance_group(edit first end:word, val size back:word) -> start:word
   start = end
 
 private fn chunk_mut_visit<P,T,V>(edit iter, back, edit visitor)
-  let first end size start:word, view:slice<T>
+  let first end size start, view:slice<T>
   with edit iter as data policy bounds
     unpack(bounds, first, end)
     span = end -% first
@@ -97,11 +98,11 @@ fn slice_chunk_by_mut_next_back<P,T,V>(edit iter, edit visitor)
 
 fn slice_chunk_by_mut_close<P,T>(take iter) -> data:buffer<T>, policy ! iter
   let bounds:MutableGroupBounds
-  unpack(iter, data, policy, bounds)
+  unpack(iter, ..)
   drop(bounds)
 
 private fn visit_child_groups<P,T,V>(edit child, edit policy, edit visitor, edit back)
-  let view:slice<T>, size start:word
+  let view:slice<T>, size start
   first = 0
   slice.len(end, child)
   while first != end

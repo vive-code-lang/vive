@@ -1,9 +1,10 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 # Decode tables map each input byte to a sextet or any value above 63.
 
+places: word
+
 places alphabet src table:bytes
 places dst:mutbytes
-places value:word
 
 fn base64_write_span(dst, alphabet, value)
   i = value >> 18 & 63
@@ -21,7 +22,7 @@ fn base64_write_span(dst, alphabet, value)
   dst[2] = c
   dst[3] = d
 
-fn base64_write_quad(edit dst, at:word, alphabet, value)
+fn base64_write_quad(edit dst, at, alphabet, value)
   invoke base64_write_span(dst[at,4], ..) ?
 
 # Twelve source bytes produce sixteen encoded bytes in four complete quanta.
@@ -39,7 +40,7 @@ fn base64_encode_four(src, edit dst, alphabet)
   value = src.u32be[8]
   invoke base64_write_span(dst[12,4], ..) ?
 
-fn base64_encode(src, edit dst, alphabet) -> used:word
+fn base64_encode(src, edit dst, alphabet) -> used
   n = src.len
   cap = dst.len
   letters = alphabet.len
@@ -93,7 +94,7 @@ fn base64_encode(src, edit dst, alphabet) -> used:word
 
 # Convert four encoded bytes packed most-significant first. Count the valid
 # prefix so callers can distinguish padding from an invalid stop character.
-fn base64_read_quad(table, word:word, edit value count:word)
+fn base64_read_quad(table, word, edit value count)
   i = word >> 24
   a = table[i]
   i = word >> 16 & 255
@@ -125,7 +126,7 @@ fn base64_read_quad(table, word:word, edit value count:word)
   count = 3
   done:
 
-fn base64_store_prefix(dst, edit at:word, value count:word)
+fn base64_store_prefix(dst, edit at, value count)
   cap = dst.len
   guard at <= cap
   guard 1 < count else done
@@ -166,7 +167,7 @@ fn base64_full_from_bytes(src table) -> value
 
 # Four complete quanta pack into one eight-byte and one four-byte write.
 fn base64_decode_four(src, dst, table)
-  let a b c d:word
+  let a b c d
   invoke base64_full_from_bytes(src[0,4], table, a) ?
   invoke base64_full_from_bytes(src[4,4], table, b) ?
   invoke base64_full_from_bytes(src[8,4], table, c) ?
@@ -184,7 +185,7 @@ fn base64_decode_four(src, dst, table)
 
 # Decode the longest prefix of valid symbols, writing only bytes that fit.
 # Consumed counts input symbols and written counts actual destination bytes.
-fn base64_decode_prefix(src, edit dst, table) -> consumed written:word
+fn base64_decode_prefix(src, edit dst, table) -> consumed written
   n = src.len
   cap = dst.len
   symbols = table.len

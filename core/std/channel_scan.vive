@@ -2,10 +2,12 @@
 # and current sample. The policy specializes at its call site.
 method channel_step<P> in val left:word val above:word val corner:word sample:word ok = err =
 
+places: word
+
 # Each channel resumes its own state on the next row of interleaved samples.
 # A final incomplete group processes only its present channels.
-fn channel_scan<P>(src:bytes, row:mutbytes, val count channels:word)
-  let n:word, cap:word, limit:word, lane:word, i:word, left:word, above:word, corner:word, sample:word
+fn channel_scan<P>(src:bytes, row:mutbytes, val count channels)
+  let n cap limit lane i left above corner sample
   n = src.len
   cap = row.len
   guard count <= n

@@ -4,33 +4,32 @@ import owned_deque.vive
 resource DequeIterMut<T> deq:Deque<T> first:word end:word
 resource DequeIterMutVisit<T> entry:DequeEntry<T> first:word end:word
 
-proc deque_range_mut<T> in deq:Deque<T> val start:word val stop:word iter?:DequeIterMut<T> ok iter err deq
-surface frame {
-  let n:word, first:word, end:word;
-  guard start <= stop else invalid;
-  invoke deque_len(deq, n) ?;
-  guard stop <= n else invalid;
-  first = start;
-  end = stop;
-  pack(iter, deq, first, end);
-  return ok;
-invalid:
-  return err;
-}
-end
+places: word
+
+fn deque_range_mut<T>(take deq:Deque<T>, val start, val stop) -> iter:DequeIterMut<T> ! deq
+  let n first end
+  guard start <= stop else invalid
+  invoke deque_len(deq, n) ?
+  guard stop <= n else invalid
+  first = start
+  end = stop
+  pack(iter, ..)
+  return
+  invalid:
+  fail
 
 places iter:DequeIterMut<T>
 places held:DequeIterMutVisit<T>
 places item:T
 
 fn deque_iter_mut<T>(take deq:Deque<T>) -> iter ! deq
-  let end:word
+  let end
   invoke deque_len(deq, end) ?
   first = 0
-  pack(iter, deq, first, end)
+  pack(iter, ..)
 
-fn deque_iter_mut_len<T>(edit iter:ref<DequeIterMut<T>>) -> n:word
-  let bound:ref<word>, first end:word
+fn deque_iter_mut_len<T>(edit iter:ref<DequeIterMut<T>>) -> n
+  let bound:ref<word>, first end
   bound = &iter.first
   ref.word(first, bound)
   drop(bound)
@@ -41,27 +40,23 @@ fn deque_iter_mut_len<T>(edit iter:ref<DequeIterMut<T>>) -> n:word
 
 # deque_open takes the resident out of its actual ring slot. The cursor
 # advances only after a successful open, and cannot be used while held.
-private proc deque_mut_step<T> in iter:DequeIterMut<T> val reverse:word held?:DequeIterMutVisit<T> item?:T ok held item err iter
-surface frame {
-  let deq:Deque<T>, entry:DequeEntry<T>, first:word, end:word, last:word, pos:word;
-  unpack(iter, deq, first, end);
-  guard first < end else exhausted;
-  last = end -% 1;
-  select.eq(pos, reverse, 0, first, last);
-  invoke deque_open(deq, pos, entry, item) else exhausted;
-  if reverse == 0 {
-    first = first +% 1;
-    goto ready;
-  }
-  end = last;
-ready:
-  pack(held, entry, first, end);
-  return ok;
-exhausted:
-  pack(iter, deq, first, end);
-  return err;
-}
-end
+private fn deque_mut_step<T>(take iter, val reverse) -> held, item ! iter
+  let deq:Deque<T>, entry:DequeEntry<T>, first, end, last, pos
+  unpack(iter, ..)
+  guard first < end else exhausted
+  last = end -% 1
+  select.eq(pos, reverse, 0, first, last)
+  invoke deque_open(deq, pos, entry, item) else exhausted
+  if reverse == 0
+    first = first +% 1
+    goto ready
+  end = last
+  ready:
+  pack(held, ..)
+  return
+  exhausted:
+  pack(iter, ..)
+  fail
 
 fn deque_iter_mut_next<T>(take iter) -> held, item ! iter
   invoke deque_mut_step(iter, 0, ..) ?
@@ -73,8 +68,8 @@ fn deque_iter_mut_put<T>(take held, take item) -> iter ! held item
   let deq:Deque<T>
   with move held as entry first end
     invoke deque_close(..) ?
-    pack(iter, deq, first, end)
+    pack(iter, ..)
 
 fn deque_iter_mut_close<T>(take iter) -> deq:Deque<T> ! iter
-  let first end:word
-  unpack(iter, deq, first, end)
+  let first end
+  unpack(iter, ..)

@@ -5,19 +5,21 @@ import compaction.vive
 resource VectorRetain<T> cursor:compact<T> left:word
 resource VectorRetainVisit<T> cursor:compact<T> left:word
 
+places: word
+
 places item:T
 places vec:Vector<T>
 places scan:VectorRetain<T>
 places visit:VectorRetainVisit<T>
 
-fn vector_extract_if<T>(take vec, edit first:word, end:word) -> scan ! vec
+fn vector_extract_if<T>(take vec, edit first, end) -> scan ! vec
   let cursor:compact<T>
   buffer.len(n, vec)
   guard first <= end
   guard end <= n
   left = end -% first
   compact.open(cursor, vec, first) ?
-  pack(scan, cursor, left)
+  pack(scan, ..)
 
 fn vector_retain<T>(take vec) -> scan ! vec
   first = 0
@@ -26,7 +28,7 @@ fn vector_retain<T>(take vec) -> scan ! vec
 
 # Read the next original slot before the caller decides whether to move it.
 fn vector_retain_probe<T>(edit scan:ref<VectorRetain<T>>) -> item:ref<T>@scan
-  let left:word, first:slice<T>
+  let left, first:slice<T>
   bound = &scan.left
   ref.word(left, bound)
   drop(bound)
@@ -51,34 +53,34 @@ fn vector_retain_visit<T>(take scan) -> visit, item ! scan
     guard left != 0
     compact.next(cursor, item) ?
     left -%= 1
-    pack(visit, cursor, left)
+    pack(visit, ..)
 
 # Only a successful compact.next produces a visit, so its keep has a vacancy.
 fn vector_retain_refill<T>(take visit, take item) -> scan ! scan
-  let cursor:compact<T>, left:word
-  unpack(visit, cursor, left)
+  let cursor:compact<T>, left
+  unpack(visit, ..)
   refill:
   compact.keep(cursor, item) -> done, refill
   done:
-  pack(scan, cursor, left)
+  pack(scan, ..)
 
 fn vector_retain_omit<T>(take visit) -> scan ! scan
-  let cursor:compact<T>, left:word
-  unpack(visit, cursor, left)
-  pack(scan, cursor, left)
+  let cursor:compact<T>, left
+  unpack(visit, ..)
+  pack(scan, ..)
 
 fn vector_retain_keep<T>(edit scan)
-  let visit:VectorRetainVisit<T>, item:T
+  let visit item
   invoke vector_retain_visit(..) ?
   invoke vector_retain_refill(..) either
 
 fn vector_retain_remove<T>(edit scan) -> item
-  let visit:VectorRetainVisit<T>
+  let visit
   invoke vector_retain_visit(..) ?
   invoke vector_retain_omit(..) either
 
 # Recover the untouched prefix, kept elements and every unvisited suffix owner.
 fn vector_retain_finish<T>(take scan) -> vec ! vec
-  let cursor:compact<T>, left:word
-  unpack(scan, cursor, left)
+  let cursor:compact<T>, left
+  unpack(scan, ..)
   invoke compact_finish(cursor, vec) either

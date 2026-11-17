@@ -3,37 +3,36 @@
 private record Deque<T> cells:slots<T> head:word
 private record DequeEntry<T> deq:Deque<T> bucket:word
 
-proc deque_init<T> in deq?:Deque<T> cap:word ok deq cap err cap
-surface frame {
-  let cells:slots<T>, head:word, size:word;
-  head = 0;
-  size = 0;
-  guard cap == 0 -> allocate, first;
-first:
-  size = 1;
-round:
-  guard cap <= size -> allocate, double;
-double:
-  guard size <= 9223372036854775807 else refused;
-  size = size +% size;
-  goto round;
-allocate:
-  slots.init(cells, size) else refused;
-  pack(deq, cells, head);
-  return ok;
-refused:
-  return err;
-}
-end
+places: word
+
+fn deque_init<T>(?deq:Deque<T>, cap) -> deq
+  let cells:slots<T>, head, size
+  head = 0
+  size = 0
+  guard cap == 0 -> allocate, first
+  first:
+  size = 1
+  round:
+  guard cap <= size -> allocate, double
+  double:
+  guard size <= 9223372036854775807 else refused
+  size = size +% size
+  goto round
+  allocate:
+  slots.init(cells, size) else refused
+  pack(deq, ..)
+  return
+  refused:
+  fail
 
 # A base plus one logical offset lies in [0, 2*capacity). Capacities are
 # bounded by 2^63, so the largest possible sum fits in one word.
-private proc deque_wrap in pos:word cap:word ok = err =
-surface -> pos {
-  if pos < cap { return pos; }
-  return pos -% cap;
-}
-end
+private fn deque_wrap(edit pos, cap)
+  if pos < cap
+    pos = pos
+    return
+  pos = pos -% cap
+  return
 
 places deq:Deque<T>
 places drain:DequeDrain<T>
@@ -44,7 +43,6 @@ places pending:DequeSearchProbe<T>@data
 places item:T
 places data:ref<Deque<T>>
 places cells:slots<T>
-places additional cap found index pos:word
 
 private fn deque_next_capacity(edit cap)
   if cap == 0
@@ -58,7 +56,7 @@ private fn deque_next_capacity(edit cap)
 
 # The low run moves into empty extension slots. The high run can overlap
 # itself when the extension is small; both runs consist of occupied slots.
-private fn deque_reallocate<T>(edit cells, edit head cap next:word, exact:word)
+private fn deque_reallocate<T>(edit cells, edit head cap next, exact)
   slots.reserve(cells, next) ?
   slots.len(len, cells)
   suffix = cap -% head
@@ -79,13 +77,13 @@ private fn deque_reallocate<T>(edit cells, edit head cap next:word, exact:word)
   done:
   cap = next
 
-private fn deque_grow<T>(edit cells, edit head cap:word)
+private fn deque_grow<T>(edit cells, edit head cap)
   next = cap
   exact = 0
   deque_next_capacity(edit next)?
   invoke deque_reallocate(..) ?
 
-private fn deque_push_end<T>(edit deq, take item, front:word) ! item
+private fn deque_push_end<T>(edit deq, take item, front) ! item
   with edit deq as cells head
     slots.len(len, cells)
     slots.capacity(cap, cells)
@@ -103,46 +101,42 @@ private fn deque_push_end<T>(edit deq, take item, front:word) ! item
     done:
 
 static for (kind, value) in [(front, 1), (back, 0)]
-  fn deque_push_{kind}<T>(edit deq:Deque<T>, take item:T) ! item
+  fn deque_push_{kind}<T>(edit deq, take item) ! item
     front = value
     invoke deque_push_end(deq, item, front) ?
 
-private proc deque_pop_end<T> in deq:Deque<T> item?:T front:word ok deq item front err deq front
-surface frame {
-  let cells:slots<T>, head:word, len:word, cap:word, pos:word;
-  unpack(deq, cells, head);
-  slots.len(len, cells);
-  guard len == 0 -> empty, position;
-position:
-  slots.capacity(cap, cells);
-  if front != 0 {
-    slots.take(cells, head, item) else empty;
-    head = head +% 1;
-    select.eq(head, head, cap, 0, head);
-    goto done;
-  }
-  len = len -% 1;
-  pos = head +% len;
-  invoke deque_wrap(pos, cap) -> pos_wrapped, pos_wrapped;
-pos_wrapped:
-  slots.take(cells, pos, item) else empty;
-done:
-  pack(deq, cells, head);
-  return ok;
-empty:
-  pack(deq, cells, head);
-  return err;
-}
-end
+private fn deque_pop_end<T>(edit deq, ?item, front) -> item
+  let cells head len cap pos
+  unpack(deq, ..)
+  slots.len(len, cells)
+  guard len == 0 -> empty, position
+  position:
+  slots.capacity(cap, cells)
+  if front != 0
+    slots.take(cells, head, item) else empty
+    head = head +% 1
+    select.eq(head, head, cap, 0, head)
+    goto done
+  len = len -% 1
+  pos = head +% len
+  invoke deque_wrap(pos, cap) -> pos_wrapped, pos_wrapped
+  pos_wrapped:
+  slots.take(cells, pos, item) else empty
+  done:
+  pack(deq, ..)
+  return
+  empty:
+  pack(deq, ..)
+  fail
 
 static for (kind, value) in [(front, 1), (back, 0)]
-  fn deque_pop_{kind}<T>(edit deq:Deque<T>) -> item:T
+  fn deque_pop_{kind}<T>(edit deq) -> item
     front = value
     invoke deque_pop_end(deq, item, front) ?
 
 # Relative growth reserves before any resident moves, so failure returns
 # the same ring. Exact requests use the required capacity directly.
-private fn deque_reserve_policy<T>(edit deq, additional exact:word)
+private fn deque_reserve_policy<T>(edit deq, additional exact)
   with edit deq as cells head
     slots.len(len, cells)
     required = len +% additional
@@ -168,7 +162,7 @@ fn deque_reserve_exact<T>(edit deq, additional)
 
 # Move count consecutive occupied slots into a reserved vacant run. The two
 # rings have independent capacities, so either run can straddle its physical end.
-private fn deque_transfer_run<T>(edit src:slots<T>, pos, edit dst:slots<T>, dest count:word)
+private fn deque_transfer_run<T>(edit src:slots<T>, pos, edit dst:slots<T>, dest count)
   slots.capacity(scap, src)
   slots.capacity(dcap, dst)
   i = 0
@@ -185,7 +179,7 @@ private fn deque_transfer_run<T>(edit src:slots<T>, pos, edit dst:slots<T>, dest
   done:
 
 fn deque_append<T>(edit deq donor:Deque<T>)
-  let src dst:slots<T>, sh dh:word
+  let src dst:slots<T>, sh dh
   unpack(donor, src, sh)
   slots.len(count, src)
   invoke deque_reserve(deq, count) else refused
@@ -200,8 +194,8 @@ fn deque_append<T>(edit deq donor:Deque<T>)
   pack(donor, src, sh)
   fail
 
-fn deque_split_off<T>(edit deq, at:word) -> suffix:Deque<T>
-  let src dst:slots<T>, sh dh:word
+fn deque_split_off<T>(edit deq, at) -> suffix:Deque<T>
+  let src dst:slots<T>, sh dh
   unpack(deq, src, sh)
   slots.len(n, src)
   guard at <= n else refused
@@ -217,37 +211,37 @@ fn deque_split_off<T>(edit deq, at:word) -> suffix:Deque<T>
   pack(deq, src, sh)
   fail
 
-fn deque_len<T>(edit deq) -> size:word
+fn deque_len<T>(edit deq) -> size
   with edit deq as cells head
     slots.len(size, cells)
 
 # Move out an indexed item, keeping the sole deque in a ticket until the
 # slot is filled again. Dropping the ticket destroys the remaining items.
 fn deque_open<T>(take deq, index) -> entry:DequeEntry<T>, item ! deq
-  let cells:slots<T>, head:word
-  unpack(deq, cells, head)
+  let cells head
+  unpack(deq, ..)
   slots.len(len, cells)
   guard index < len else missing
   slots.capacity(cap, cells)
   bucket = head +% index
   invoke deque_wrap(bucket, cap) either
   slots.take(cells, bucket, item) else missing
-  pack(deq, cells, head)
-  pack(entry, deq, bucket)
+  pack(deq, ..)
+  pack(entry, ..)
   return
   missing:
-  pack(deq, cells, head)
+  pack(deq, ..)
   fail
 
 fn deque_close<T>(take entry:DequeEntry<T>, take item) -> deq ! entry item
-  let cells:slots<T>, head:word
+  let cells head
   with move entry as deq bucket
-    unpack(deq, cells, head)
+    unpack(deq, ..)
     slots.put(cells, bucket, item) else refused
-    pack(deq, cells, head)
+    pack(deq, ..)
     return
     refused:
-    pack(deq, cells, head)
+    pack(deq, ..)
     fail
 
 fn deque_drop<T>(take deq)
@@ -258,13 +252,13 @@ fn deque_release_empty<T>(take deq) ! deq
   with move deq as cells head
     slots.release_empty(cells) ?
 
-fn deque_len_ref<T>(edit deq:ref<Deque<T>>) -> len:word
+fn deque_len_ref<T>(edit deq:ref<Deque<T>>) -> len
   cells = &deq.cells
   slots.len(len, cells)
   drop(cells)
 
-fn deque_is_empty<T>(edit deq:ref<Deque<T>>) -> empty:word
-  let n:word
+fn deque_is_empty<T>(edit deq:ref<Deque<T>>) -> empty
+  let n
   invoke deque_len_ref(deq, n) ?
   empty = n == 0
 
@@ -274,7 +268,7 @@ fn deque_capacity_ref<T>(edit deq:ref<Deque<T>>) -> cap
   drop(cells)
 
 fn deque_get<T>(edit deq:ref<Deque<T>>, index) -> item:ref<T>@deq
-  let bucket:word
+  let bucket
   cells = &deq.cells
   slots.len(len, cells)
   guard index < len else missing
@@ -296,7 +290,7 @@ fn deque_front<T>(edit deq:ref<Deque<T>>) -> item:ref<T>@deq
   invoke deque_get(..) ?
 
 fn deque_back<T>(edit deq:ref<Deque<T>>) -> item:ref<T>@deq
-  let index:word
+  let index
   invoke deque_len_ref(deq, index) ?
   guard index != 0
   index -%= 1
@@ -304,7 +298,7 @@ fn deque_back<T>(edit deq:ref<Deque<T>>) -> item:ref<T>@deq
 
 # Convert either direction to left/right counts. A full ring only needs a new
 # head. Otherwise move the shorter side across the vacant interval.
-private fn deque_rotate<T>(edit deq, count reverse:word)
+private fn deque_rotate<T>(edit deq, count reverse)
   with edit deq as cells head
     slots.len(len, cells)
     guard count <= len
@@ -344,7 +338,7 @@ private fn deque_rotate<T>(edit deq, count reverse:word)
     done:
 
 static for (kind, value) in [(left, 0), (right, 1)]
-  fn deque_rotate_{kind}<T>(edit deq:Deque<T>, count:word)
+  fn deque_rotate_{kind}<T>(edit deq, count)
     reverse = value
     invoke deque_rotate(deq, count, reverse) ?
 
@@ -393,7 +387,7 @@ fn deque_make_contiguous<T>(edit deq)
 private record DequeRun<T> anchored Deque<T> start:word length:word
 
 fn deque_runs<T>(edit deq:ref<Deque<T>>) -> first second:DequeRun<T>@deq
-  let start:word
+  let start
   cells = &deq.cells
   slots.len(len, cells)
   slots.capacity(cap, cells)
@@ -408,7 +402,7 @@ fn deque_runs<T>(edit deq:ref<Deque<T>>) -> first second:DequeRun<T>@deq
   pack(first, start, a)
   pack(second, zero, b)
 
-fn deque_run_len<T>(deq:ref<Deque<T>>, edit run:DequeRun<T>@deq) -> n:word
+fn deque_run_len<T>(deq:ref<Deque<T>>, edit run:DequeRun<T>@deq) -> n
   with edit run as start len
     n = len
 
@@ -428,8 +422,8 @@ fn deque_run_get<T>(edit deq:ref<Deque<T>>, edit run:DequeRun<T>@deq, index) -> 
 
 # Select a physical run once. The binary-search loop holds a shared view of
 # the indexed storage and probes physical indices directly.
-private fn deque_bound<T>(edit data, edit key:ref<T>, limit:word) -> pos
-  let head order:word, item:ref<T>
+private fn deque_bound<T>(edit data, edit key:ref<T>, limit) -> pos
+  let head order, item:ref<T>
   cells = &data.cells
   slots.len(len, cells)
   slots.capacity(cap, cells)
@@ -482,7 +476,7 @@ private fn deque_bound<T>(edit data, edit key:ref<T>, limit:word) -> pos
   fail
 
 static for (kind, value) in [(lower, 1), (upper, 2)]
-  fn deque_{kind}_bound<T>(edit data:ref<Deque<T>>, edit key:ref<T>) -> pos:word
+  fn deque_{kind}_bound<T>(edit data, edit key:ref<T>) -> pos
     limit = value
     invoke deque_bound(data, key, limit, pos) ?
 
@@ -491,7 +485,7 @@ static for (kind, value) in [(lower, 1), (upper, 2)]
 private record DequeIter<T> anchored Deque<T> front:word cap:word left:word
 
 fn deque_iter<T>(edit deq:ref<Deque<T>>) -> iter
-  let front:word
+  let front
   cells = &deq.cells
   slots.len(left, cells)
   slots.capacity(cap, cells)
@@ -499,26 +493,26 @@ fn deque_iter<T>(edit deq:ref<Deque<T>>) -> iter
   head = &deq.head
   ref.word(front, head)
   drop(head)
-  pack(iter, front, cap, left)
+  pack(iter, ..)
 
 # A checked half-open logical range uses the same borrowed position as the
 # complete deque. Crossing the physical wrap does not split the iterator.
-fn deque_range<T>(edit deq:ref<Deque<T>>, start stop:word) -> iter
-  let all:DequeIter<T>@deq, front cap:word
+fn deque_range<T>(edit deq:ref<Deque<T>>, start stop) -> iter
+  let all:DequeIter<T>@deq, front cap
   guard start <= stop
   invoke deque_iter(deq, all) ?
-  unpack(all, front, cap, left)
+  unpack(all, ..)
   guard stop <= left
   front +%= start
   invoke deque_wrap(front, cap) either
   left = stop -% start
-  pack(iter, front, cap, left)
+  pack(iter, ..)
 
-fn deque_iter_len<T>(deq:ref<Deque<T>>, edit iter) -> n:word
+fn deque_iter_len<T>(deq:ref<Deque<T>>, edit iter) -> n
   with edit iter as front cap left
     n = left
 
-private fn deque_iter_step<T>(edit deq:ref<Deque<T>>, edit iter, reverse:word) -> item:ref<T>@deq
+private fn deque_iter_step<T>(edit deq:ref<Deque<T>>, edit iter, reverse) -> item:ref<T>@deq
   let cells:ref<slots<T>>
   with edit iter as front cap left
     if left != 0
@@ -548,7 +542,7 @@ fn deque_iter_next_back<T>(edit deq:ref<Deque<T>>, edit iter) -> item:ref<T>@deq
   invoke deque_iter_step(.., 1, item) ?
 
 # Search the two physically contiguous runs in logical order.
-private fn deque_contains_run<T>(edit cells:ref<slots<T>>, edit needle:ref<T>, val first width:word) -> found
+private fn deque_contains_run<T>(edit cells:ref<slots<T>>, edit needle:ref<T>, val first width) -> found
   let item:ref<T>
   i = first
   end = first +% width
@@ -565,7 +559,7 @@ private fn deque_contains_run<T>(edit cells:ref<slots<T>>, edit needle:ref<T>, v
     found = 0
 
 fn deque_contains<T>(edit deq:ref<Deque<T>>, edit needle:ref<T>) -> found
-  let front back:DequeRun<T>@deq, first width seen:word
+  let front back:DequeRun<T>@deq, first width seen
   invoke deque_runs(deq, front, back) ?
   cells = &deq.cells
   unpack(front, first, width)
@@ -586,8 +580,8 @@ fn deque_contains<T>(edit deq:ref<Deque<T>>, edit needle:ref<T>) -> found
   fail
 
 # Drop the suffix in logical order without moving the retained prefix.
-fn deque_truncate<T>(edit deq, length:word)
-  let item:T
+fn deque_truncate<T>(edit deq, length)
+  let item
   with edit deq as cells head
     slots.len(len, cells)
     guard length < len else done
@@ -607,13 +601,13 @@ fn deque_truncate<T>(edit deq, length:word)
 
 # A repeated word can be written directly into the reserved tail. The head
 # still determines both physical runs if the tail crosses the allocation end.
-fn deque_resize_words(edit deq:Deque<word>, target value:word)
-  let cells:slots<word>, head len:word
+fn deque_resize_words(edit deq:Deque<word>, target value)
+  let cells:slots<word>, head len
   invoke deque_len(deq, len) else refused
   if len < target
     need = target -% len
     invoke deque_reserve(deq, need) else refused
-    unpack(deq, cells, head)
+    unpack(deq, ..)
     slots.capacity(cap, cells)
     pos = head +% len
     invoke deque_wrap(..) -> write, write
@@ -626,29 +620,29 @@ fn deque_resize_words(edit deq:Deque<word>, target value:word)
     select.eq(pos, pos, cap, 0, pos)
     goto write
     pack:
-    pack(deq, cells, head)
+    pack(deq, ..)
     return
   if len != target
     invoke deque_truncate(deq, target) else refused
   return
   no_slot:
   drop(item)
-  pack(deq, cells, head)
+  pack(deq, ..)
   refused:
   fail
 
 fn deque_clear<T>(edit deq)
-  let cells:slots<T>
+  let cells
   zero = 0
   invoke deque_truncate(deq, zero) ?
-  unpack(deq, cells, head)
+  unpack(deq, ..)
   head = 0
-  pack(deq, cells, head)
+  pack(deq, ..)
 
 # Replace the requested resident with an endpoint and return the original item.
-private fn deque_swap_remove_end<T>(edit deq, index front:word) -> item
-  let cells:slots<T>, head:word
-  unpack(deq, cells, head)
+private fn deque_swap_remove_end<T>(edit deq, index front) -> item
+  let cells head
+  unpack(deq, ..)
   slots.len(len, cells)
   guard index < len else missing
   slots.capacity(cap, cells)
@@ -673,15 +667,15 @@ private fn deque_swap_remove_end<T>(edit deq, index front:word) -> item
   pack(deq, cells, next_head)
   return
   missing:
-  pack(deq, cells, head)
+  pack(deq, ..)
   fail
 
 static for (kind, value) in [(front, 1), (back, 0)]
-  fn deque_swap_remove_{kind}<T>(edit deq:Deque<T>, index:word) -> item:T
+  fn deque_swap_remove_{kind}<T>(edit deq, index) -> item
     invoke deque_swap_remove_end(deq, index, value, item) ?
 
 # Walk a vacancy through an occupied run and return its final position in hole.
-private fn deque_shift_hole<T>(edit cells, edit hole:word, step:word, edit count:word, cap)
+private fn deque_shift_hole<T>(edit cells, edit hole, step, edit count, cap)
   while count != 0
     source = hole +% step
     invoke deque_wrap(source, cap) either
@@ -735,7 +729,7 @@ fn deque_insert<T>(edit deq, index, take item) ! item
     slots.put(cells, hole, item) ?
 
 # Exchange two logical residents without moving the ring head or allocating.
-fn deque_swap<T>(edit deq, left right:word)
+fn deque_swap<T>(edit deq, left right)
   let held:T
   with edit deq as cells head
     slots.len(len, cells)
@@ -764,18 +758,18 @@ resource DequeFilter<T> cells:slots<T> head:word mask:word read:word write:word 
 resource DequeFilterVisit<T> scan:DequeFilter<T>
 
 fn deque_filter<T>(take deq) -> scan ! deq
-  let cells:slots<T>, head:word
-  unpack(deq, cells, head)
+  let cells head
+  unpack(deq, ..)
   slots.capacity(mask, cells)
   mask -%= 1
   slots.len(left, cells)
   read = head
   write = head
-  pack(scan, cells, head, mask, read, write, left)
+  pack(scan, ..)
 
 # Read an original without taking it out of its resident ring slot.
 fn deque_filter_probe<T>(edit scan:ref<DequeFilter<T>>) -> item:ref<T>@scan
-  let field:ref<word>, left pos:word
+  let field:ref<word>, left pos
   field = &scan.left
   ref.word(left, field)
   drop(field)
@@ -806,8 +800,8 @@ fn deque_filter_keep_current<T>(edit scan)
     left -%= 1
 
 fn deque_filter_next<T>(take scan) -> visit, item ! scan
-  let cells:slots<T>, head mask write left:word
-  unpack(scan, cells, head, mask, read, write, left)
+  let cells, head mask write left
+  unpack(scan, ..)
   cap = mask +% 1
   guard left != 0 else refused
   take:
@@ -815,26 +809,26 @@ fn deque_filter_next<T>(take scan) -> visit, item ! scan
   read +%= 1
   select.eq(read, read, cap, 0, read)
   left -%= 1
-  pack(scan, cells, head, mask, read, write, left)
+  pack(scan, ..)
   pack(visit, scan)
   return
   refused:
-  pack(scan, cells, head, mask, read, write, left)
+  pack(scan, ..)
   fail
 
 # A mutable visit accepts the original or a separately produced replacement.
 fn deque_filter_put<T>(take visit, take item) -> scan ! visit item
-  let cells:slots<T>, head mask read left:word
+  let cells, head mask read left
   with move visit as scan
-    unpack(scan, cells, head, mask, read, write, left)
+    unpack(scan, ..)
     cap = mask +% 1
     slots.put(cells, write, item) else restore
     write +%= 1
     select.eq(write, write, cap, 0, write)
-    pack(scan, cells, head, mask, read, write, left)
+    pack(scan, ..)
     return
     restore:
-    pack(scan, cells, head, mask, read, write, left)
+    pack(scan, ..)
     fail
 
 # The caller keeps the removed value and settles it independently.
@@ -855,12 +849,12 @@ fn deque_filter_close<T>(take scan) -> deq ! scan
     left -%= 1
     goto remaining
     done:
-    pack(deq, cells, head)
+    pack(deq, ..)
 
 # One exclusive range owns all removed positions, even if the caller stops early.
 resource DequeDrain<T> cells:slots<T> head:word start:word stop:word front:word back:word
 
-fn deque_drain<T>(take deq, first stop:word) -> drain ! deq
+fn deque_drain<T>(take deq, first stop) -> drain ! deq
   with move deq as cells head
     slots.len(len, cells)
     guard first <= stop
@@ -869,46 +863,41 @@ fn deque_drain<T>(take deq, first stop:word) -> drain ! deq
     b = stop
     front = first
     back = stop
-    pack(drain, cells, head, a, b, front, back)
+    pack(drain, .., a, b, front, back)
 
-fn deque_drain_len<T>(edit drain:ref<DequeDrain<T>>) -> size:word
-  let field:ref<word>, front back:word
+fn deque_drain_len<T>(edit drain:ref<DequeDrain<T>>) -> size
+  let field:ref<word>, front back
   static for item in [front, back]
     field = &drain.item
     ref.word(item, field)
     drop(field)
   size = back -% front
 
-private proc deque_drain_end<T> in drain:DequeDrain<T> item?:T reverse:word ok = item err =
-surface frame {
-  let cells:slots<T>, head:word, start:word, stop:word, front:word, back:word, cap:word, pos:word;
-  unpack(drain, cells, head, start, stop, front, back);
-  guard front == back -> empty, select_end;
-select_end:
-  if reverse == 0 {
-    pos = front;
-    goto take;
-  }
-  pos = back -% 1;
-take:
-  slots.capacity(cap, cells);
-  pos = head +% pos;
-  invoke deque_wrap(pos, cap) -> pos_wrapped, pos_wrapped;
-pos_wrapped:
-  slots.take(cells, pos, item) else empty;
-  if reverse == 0 {
-    front = front +% 1;
-    goto done;
-  }
-  back = back -% 1;
-done:
-  pack(drain, cells, head, start, stop, front, back);
-  return ok;
-empty:
-  pack(drain, cells, head, start, stop, front, back);
-  return err;
-}
-end
+private fn deque_drain_end<T>(edit drain, ?item, reverse) -> item
+  let cells head start stop front back cap pos
+  unpack(drain, ..)
+  guard front == back -> empty, select_end
+  select_end:
+  if reverse == 0
+    pos = front
+    goto take
+  pos = back -% 1
+  take:
+  slots.capacity(cap, cells)
+  pos = head +% pos
+  invoke deque_wrap(pos, cap) -> pos_wrapped, pos_wrapped
+  pos_wrapped:
+  slots.take(cells, pos, item) else empty
+  if reverse == 0
+    front = front +% 1
+    goto done
+  back = back -% 1
+  done:
+  pack(drain, ..)
+  return
+  empty:
+  pack(drain, ..)
+  fail
 
 fn deque_drain_next<T>(edit drain) -> item
   invoke deque_drain_end(.., 0) ?
@@ -950,12 +939,12 @@ fn deque_drain_finish_empty<T>(take drain) -> deq ! drain
     count -%= 1
     goto next
     done:
-    pack(deq, cells, head)
+    pack(deq, ..)
 
 # A caller with mandatory elements explicitly settles each remaining original
 # before finish_empty. This convenience form uses the element's disposer.
 fn deque_drain_close<T>(take drain) -> deq ! drain
-  let item:T
+  let item
   next:
   invoke deque_drain_next(..) else empty
   drop(item)
@@ -969,7 +958,7 @@ private record DequeSearchProbe<T> anchored Deque<T> base:word middle:word remai
 # When the ring wraps, Rust compares the first resident of the back run
 # before choosing a run. Keep that probe visible to a stateful caller.
 fn deque_binary_search_by<T>(edit data) -> scan:DequeSearch<T>@data
-  let start:word
+  let start
   cells = &data.cells
   slots.len(len, cells)
   slots.capacity(cap, cells)
@@ -983,7 +972,7 @@ fn deque_binary_search_by<T>(edit data) -> scan:DequeSearch<T>@data
   offset = 0
   found = 0
   base = start
-  pack(scan, base, size, back, found, start, offset)
+  pack(scan, ..)
 
 fn deque_search_probe<T>(edit data, take scan:DequeSearch<T>@data) -> pending, item:ref<T>@data ! scan
   let cells:ref<slots<T>>
@@ -1001,7 +990,7 @@ fn deque_search_probe<T>(edit data, take scan:DequeSearch<T>@data) -> pending, i
       cells = &data.cells
       slots.borrow(item, cells, middle) else vacant
       drop(cells)
-      pack(pending, base, middle, remaining, back, start, offset)
+      pack(pending, ..)
       return
       vacant:
       drop(cells)
@@ -1009,9 +998,9 @@ fn deque_search_probe<T>(edit data, take scan:DequeSearch<T>@data) -> pending, i
 
 # The boundary comparison can finish immediately. Within the selected run,
 # keep the midpoint on Less or Equal until the final comparison.
-fn deque_search_answer<T>(data, take pending, order:word) -> scan:DequeSearch<T>@data ! pending
+fn deque_search_answer<T>(data, take pending, order) -> scan:DequeSearch<T>@data ! pending
   guard order <= 2
-  unpack(pending, base, middle, remaining, back, start, offset)
+  unpack(pending, ..)
   found = 0
   if back != 0
     if order == 1
@@ -1036,9 +1025,9 @@ fn deque_search_answer<T>(data, take pending, order:word) -> scan:DequeSearch<T>
   middle = base +% 1
   select.eq(base, order, 0, middle, base)
   ready:
-  pack(scan, base, remaining, back, found, start, offset)
+  pack(scan, base, remaining, ..)
 
-fn deque_partition_answer<T>(edit data, take pending, before:word) -> scan:DequeSearch<T>@data ! pending
+fn deque_partition_answer<T>(edit data, take pending, before) -> scan:DequeSearch<T>@data ! pending
   select.eq(order, before, 0, 2, 0)
   invoke deque_search_answer(..) ?
 
