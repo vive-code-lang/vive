@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's libc scanf callers parse a signed decimal long before narrowing.
+import ../../../core/std/ascii.vive
+
+places: word
+arithmetic wrapping
+
+fn ff_scan_signed src:bytes start -> next value
+  pos = start
+  ascii_skip_space(src, start, edit pos)?
+  if pos >= src.len return start, 0
+  sign = src[pos]
+  minus = 0
+  if sign == 45 || sign == 43
+    pos += 1
+    if sign == 45
+      minus = 1
+  maximum = 0x7fffffffffffffff + minus
+  let end n overflow
+  invoke ascii_uint src pos maximum end n overflow else empty
+  if minus return end, 0 - n
+  return end, n
+  empty:
+  return start, 0
