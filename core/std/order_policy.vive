@@ -14,5 +14,4 @@ fn order_small_partition(val width)
 # one exchange per leaf scanned. Completed insertion has no exchange limit.
 fn order_repair_credit(val progress) -> credit
   scale = order_leaf_scale()?
-  leaf = 1 <<% scale
-  credit = (leaf >> 1) +% (progress >>% scale)
+  credit = ((1 <<% scale) >> 1) +% (progress >>% scale)

@@ -73,8 +73,7 @@ fn map_release_empty<K,V>(take map) ! map
 private fn hm_candidate<K,V>(edit cells:ref<slots<HmBucket<K,V>>>, mask hash, edit pos) -> bucket:ref<HmBucket<K,V>>@cells
   probe:
   slots.borrow(bucket, cells, pos) ?
-  cached = bucket.hash
-  if cached != hash
+  if bucket.hash != hash
     drop(bucket)
     pos = pos +% 1 & mask
     goto probe
@@ -714,8 +713,7 @@ private fn hm_disjoint_plan<K,V>(edit cells:ref<slots<HmBucket<K,V>>>, mask, edi
     j = 0
     distinct:
     guard j < i else save
-    earlier = positions[j]?
-    guard earlier != marker
+    guard positions[j]? != marker
     j +%= 1
     goto distinct
     absent:

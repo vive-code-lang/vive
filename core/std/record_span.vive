@@ -14,8 +14,7 @@ arithmetic wrapping
 fn record_span_mut(data, val first count width) -> span
   n = data.len
   guard first <= n, width != 0
-  room = n - first
-  limit = room / width
+  limit = (n - first) / width
   guard count <= limit
   base = first
   size = count

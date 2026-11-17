@@ -500,8 +500,7 @@ private fn tree_delete<K,V>(edit nodes, edit entries, edit needle, root, edit fr
 # only child becomes the next root, and the old root rejoins the free list.
 private fn tree_shrink_root(edit nodes, edit root free_node)
   let n child
-  n = nodes[root]?
-  guard n == 0 else done
+  guard nodes[root]? == 0 else done
   child = nodes[root + 10]?
   guard child != 0 else done
   nodes[root] = free_node

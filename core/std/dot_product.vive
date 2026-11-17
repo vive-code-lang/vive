@@ -4,8 +4,7 @@
 # including for overlapping read-only spans. Zero selects little endian.
 fn dot_i16(a b:bytes, big:word) -> sum:word
   n = a.len
-  size = b.len
-  guard size == n
+  guard b.len == n
   last = n & 1
   guard last == 0, big <= 1
   total = 0

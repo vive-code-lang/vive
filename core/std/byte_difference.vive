@@ -7,8 +7,7 @@ places: word
 private fn byte_difference_range(src other:bytes, repeated fill) -> first after
   n = src.len
   if repeated == 0
-    size = other.len
-    guard size == n
+    guard other.len == n
   p = 0
   left:
   available = n -% p

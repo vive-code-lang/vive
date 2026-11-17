@@ -12,8 +12,7 @@ fn byte_find(src, start value) -> at
   pos = start
   scan:
   guard pos < n else absent
-  byte = src[pos]
-  if byte != value
+  if src[pos] != value
     pos +%= 1
     goto scan
   return pos
