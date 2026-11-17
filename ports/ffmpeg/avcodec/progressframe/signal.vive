@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Signed progress counters with release publication and acquire observation.
+places: word
+
+extern c load address acquire -> value = ff_vp_load
+extern c publish address value = ff_vp_publish
+extern c lock mutex = ff_vp_lock
+extern c unlock mutex = ff_vp_unlock
+extern c wait cond mutex = ff_vp_wait
+extern c broadcast cond = ff_vp_broadcast
+
+# The first read can complete without looking up a frame's owning thread.
+fn decoder_progress_needed address n acquire -> needed
+  value = load(address, acquire)?
+  return (value ^ 0x80000000) < (n ^ 0x80000000)
+
+fn decoder_progress_update address n waiting mutex cond
+  lock mutex ?
+  if waiting
+    check:
+    missing = decoder_progress_needed(address, n, 0)?
+    if missing
+      wait cond mutex ?
+      goto check
+  else
+    publish address n ?
+    broadcast cond ?
+  unlock mutex ?
+
+fn pooled_progress_step address n waiting mutex cond
+  missing = decoder_progress_needed(address, n, waiting)?
+  if missing
+    decoder_progress_update address n waiting mutex cond ?
+
+extern c initialize_word progress value = ff_vp_initialize
+extern c init_mode progress -> mode = ff_vp_mode
+extern c save_mode progress mode = ff_vp_save_mode
+extern c init_sync progress -> rc = ff_vp_init_sync
+extern c destroy_sync progress = ff_vp_destroy_sync
+
+private fn reset_word progress mode
+  value = 0x7fffffff
+  if mode
+    value = 0xffffffff
+  initialize_word progress value ?
+
+fn pooled_progress_init progress mode native_threads -> status
+  reset_word progress mode ?
+  if native_threads && mode
+    return init_sync(progress)?
+  save_mode progress mode ?
+  return 0
+
+fn pooled_progress_destroy progress native_threads
+  if native_threads
+    destroy_sync progress ?
+  else
+    save_mode progress 0 ?
+
+fn pooled_progress_reset progress
+  mode = init_mode(progress)?
+  reset_word progress mode ?
