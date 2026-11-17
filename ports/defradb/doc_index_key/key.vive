@@ -27,8 +27,7 @@ fn doc_index_key(dst:mutbytes, val id, alias) -> used
   guard size <= dst.len
   dst.u32be[0] = header
   if wire != 0
-    dst[4] = 47
-    dst[5] = tag
+    write dst[4] u8(47, tag)
     pos = 4 +% wire
     while pos != 5
       dst[pos] = (id & 255)

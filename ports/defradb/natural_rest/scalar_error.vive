@@ -118,8 +118,7 @@ fn rest_scalar_error(expected actual, field:bytes, edit work out:mutbytes) -> wr
   invoke error_actual_token token ?
   end = error_literal(token, work, at)?
   encode:
-  out.u64be[0] = 0x7b226572726f7222
-  out[8] = 58
+  write out[0] u64be(0x7b226572726f7222) u8(58)
   json_string work[0,end] out 9 encoded?
   out.u16be[encoded] = 0x7d0a
   written = encoded + 2

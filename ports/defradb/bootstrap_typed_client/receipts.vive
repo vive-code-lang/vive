@@ -91,8 +91,7 @@ fn apply_client(edit registry:TypedRegistry, edit receipts:slots<PackedBytes>, e
       seen = 1
     else
       seen = 0
-    out.u16be[0] = 0
-    out[2] = seen
+    write out[0] u16be(0) u8(seen)
     return 3, 0
   guard 4 <= out.len
   length = n -% 4
