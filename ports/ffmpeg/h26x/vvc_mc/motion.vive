@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2021 Nuo Mi
+# H.266 8.5.6, based on FFmpeg's VVC inter prediction.
+places: word
+arithmetic wrapping
+
+extern c block job -> x y w h component hs vs half wrap affine = ff_vmc_block
+extern c vector job list original -> x y = ff_vmc_vector
+extern c scaled_position job list -> x y dx dy scale_x scale_y = ff_vmc_scaled_position
+extern c edge job list anchor_x anchor_y x y w h wrap chroma before after = ff_vmc_edge
+extern c luma_filters job slot horizontal mx vertical my fractional_x fractional_y = ff_vmc_luma_filters
+extern c chroma_filters job slot horizontal mx vertical my fractional_x fractional_y = ff_vmc_chroma_filters
+extern c weighting job -> slice single double picture bcw ciip = ff_vmc_weighting
+extern c weight job list picture -> denom value offset = ff_vmc_weight
+
+extern c put job target padded w h = ff_vmc_put
+extern c put_uni job = ff_vmc_put_uni
+extern c put_uni_w job denom weight offset = ff_vmc_put_uni_w
+extern c put_scaled job target = ff_vmc_put_scaled
+extern c put_uni_scaled job = ff_vmc_put_uni_scaled
+extern c put_uni_w_scaled job denom weight offset = ff_vmc_put_uni_w_scaled
+extern c fetch_prof job target mx my = ff_vmc_fetch_prof
+extern c apply_prof job list target = ff_vmc_apply_prof
+extern c apply_prof_uni job = ff_vmc_apply_prof_uni
+extern c apply_prof_uni_w job denom weight offset = ff_vmc_apply_prof_uni_w
+extern c fetch_bdof job target mx my = ff_vmc_fetch_bdof
+extern c apply_bdof job = ff_vmc_apply_bdof
+extern c average job = ff_vmc_average
+extern c weighted_average job denom left right offset = ff_vmc_weighted_average
+
+private table bcw_weights u8
+  4 5 3 10 254
+end
+
+# Positions are signed Q10 sample coordinates. A last sample on the same
+# integer position as the exclusive end still needs one source sample.
+fn vvc_mc_window pos step length -> first count
+  end_pos = pos + length * step
+  last_pos = end_pos - step
+  sar first pos 10 64
+  sar limit end_pos 10 64
+  sar last last_pos 10 64
+  count = limit - first + (limit == last)
+
+private fn scaled_filter scale chroma affine -> index
+  band = (scale > 20480) + (scale > 28672)
+  if chroma
+    return band
+  if affine
+    return 4 + band
+  return band + (band != 0)
+
+private fn phase motion shift chroma -> delta frac
+  bits = 4 + shift
+  sar delta motion bits 64
+  frac = (motion & ((1 << bits) - 1)) << (chroma - shift)
+
+private fn prepare job list scaled gpm affine_filter clip -> mx my w h
+  x, y, width, height, component, hs, vs, half, wrap, affine = block(job)?
+  chroma = component != 0
+  before = if chroma then 1 else 3
+  clz zeros width
+  slot = 62 - zeros
+  if scaled
+    px, py, dx, dy, scale_x, scale_y = scaled_position(job, list)?
+    ox, ew = vvc_mc_window(px, dx, width)?
+    oy, eh = vvc_mc_window(py, dy, height)?
+    hf = scaled_filter(scale_x, chroma, affine)?
+    vf = scaled_filter(scale_y, chroma, affine)?
+    edge(job, list, ox, oy, ox, oy, ew, eh, 0, chroma, before, before + 1)?
+    frac_x = frac_y = 0
+  else
+    vx, vy = vector(job, list, 0)?
+    dx, frac_x = phase(vx, hs, chroma)?
+    dy, frac_y = phase(vy, vs, chroma)?
+    ox = x + dx
+    oy = y + dy
+    ax = ox
+    ay = oy
+    if clip
+      vx, vy = vector(job, list, 1)?
+      sx_bits = 4 + hs
+      sy_bits = 4 + vs
+      sar sx vx sx_bits 64
+      sar sy vy sy_bits 64
+      ax = x + sx
+      ay = y + sy
+    edge(job, list, ax, ay, ox, oy, width, height, wrap, chroma, before, before + 1)?
+    hf = half
+    if chroma || gpm
+      hf = 0
+    if affine_filter
+      hf = 4
+    vf = hf
+  if chroma
+    chroma_filters(job, slot, hf, frac_x, vf, frac_y, frac_x != 0, frac_y != 0)?
+  else
+    luma_filters(job, slot, hf, frac_x, vf, frac_y, frac_x != 0, frac_y != 0)?
+  return frac_x, frac_y, width, height
+
+# Target zero is a caller-supplied intermediate. Targets one and two are
+# the per-list scratch planes. PROF preserves the list result using plane three.
+private fn intermediate job list scaled gpm affine prof bdof clip target
+  mx, my, w, h = prepare(job, list, scaled, gpm, affine, clip)?
+  if scaled
+    put_scaled(job, target)?
+    return
+  if prof
+    put(job, 3, 1, 4, 4)?
+    fetch_prof(job, 3, mx, my)?
+    apply_prof(job, list, target)?
+    return
+  put(job, target, bdof, w, h)?
+  if bdof
+    fetch_bdof(job, target, mx, my)?
+
+fn vvc_mc_raw job scaled gpm
+  intermediate(job, 0, scaled, gpm, 0, 0, 0, 0, 0)?
+
+fn vvc_mc_single job pred_flag scaled affine prof
+  list = pred_flag - 1
+  mx, my, w, h = prepare(job, list, scaled, 0, affine, 0)?
+  slice, single, double, picture, bcw, ciip = weighting(job)?
+  enabled = (slice == 1 && single != 0) || (slice == 0 && double != 0)
+  denom = wx = ox = 0
+  if enabled
+    denom, wx, ox = weight(job, list, picture)?
+  if scaled
+    if enabled
+      put_uni_w_scaled(job, denom, wx, ox)?
+    else
+      put_uni_scaled(job)?
+    return
+  if prof
+    put(job, 1, 1, 4, 4)?
+    fetch_prof(job, 1, mx, my)?
+    if enabled
+      apply_prof_uni_w(job, denom, wx, ox)?
+    else
+      apply_prof_uni(job)?
+    return
+  if enabled
+    put_uni_w(job, denom, wx, ox)?
+  else
+    put_uni(job)?
+
+fn vvc_mc_pair job scaled0 scaled1 gpm affine prof0 prof1 bdof clip dmvr
+  intermediate(job, 0, scaled0, gpm, affine, prof0, bdof, clip, 1)?
+  intermediate(job, 1, scaled1, gpm, affine, prof1, bdof, clip, 2)?
+  if bdof
+    apply_bdof(job)?
+    return
+  slice, single, double, picture, bcw, ciip = weighting(job)?
+  if bcw
+    if ciip
+      average(job)?
+    else
+      wx = bcw_weights[bcw]
+      sext right wx 8
+      weighted_average(job, 2, 8 - right, right, 0)?
+    return
+  if dmvr || double == 0
+    average(job)?
+    return
+  denom, left, ox0 = weight(job, 0, picture)?
+  denom1, right, ox1 = weight(job, 1, picture)?
+  weighted_average(job, denom, left, right, ox0 + ox1)?
