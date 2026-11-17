@@ -99,9 +99,6 @@ fn vector_splice_finish_empty<T>(take splice) -> vec:Vector<T> ! splice
 # A caller with mandatory elements must consume the removed owners itself.
 fn vector_splice_close<T>(take splice) -> vec:Vector<T> ! splice
   let item:T
-  next:
-  invoke vector_splice_next(..) else empty
-  drop(item)
-  goto next
-  empty:
+  while try invoke vector_splice_next(..)
+    drop(item)
   invoke vector_splice_finish_empty(..) ?

@@ -248,13 +248,10 @@ private fn set_relation_probe<K>(edit small other:ref<BTreeMap<K,word>>, edit co
   next:
   if count != 0
     invoke set_read_key(small, ..) else bad
-    invoke btree_get_key_value(other, key, pair) -> hit, miss
-    hit:
-    found = 1
-    goto compare
-    miss:
-    found = 0
-    compare:
+    if try invoke btree_get_key_value(other, key, pair)
+      found = 1
+    else
+      found = 0
     if found == want
       count -%= 1
       goto next
@@ -694,13 +691,10 @@ private fn set_probe_next<K>(edit small other:ref<BTreeSet<K>>, edit side:SetAlg
   peek = 0
   scan:
   invoke set_side_key(small, side, peek, x) ?
-  invoke btree_set_get(other, x, resident) -> found, missing
-  found:
-  found = 1
-  goto decide
-  missing:
-  found = 0
-  decide:
+  if try invoke btree_set_get(other, x, resident)
+    found = 1
+  else
+    found = 0
   if found == want
     invoke set_take(small, .., item) ?
     return

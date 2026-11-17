@@ -40,12 +40,8 @@ fn list_len<T>(edit list) -> count
 # The list keeps its existing arena and free slots for subsequent pushes.
 fn list_clear<T>(edit list)
   let item
-  next:
-  invoke list_pop_front(..) -> release, done
-  release:
-  drop(item)
-  goto next
-  done:
+  while try invoke list_pop_front(..)
+    drop(item)
 
 fn list_drop<T>(take list)
   drop(list)

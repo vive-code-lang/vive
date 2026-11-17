@@ -108,9 +108,6 @@ fn vector_drain_finish_empty<T>(take drain) -> vec ! drain
 
 fn vector_drain_close<T>(take drain) -> vec ! drain
   let item
-  next:
-  invoke vector_drain_next(..) else empty
-  drop(item)
-  goto next
-  empty:
+  while try invoke vector_drain_next(..)
+    drop(item)
   invoke vector_drain_finish_empty(..) ?

@@ -103,12 +103,8 @@ private fn hm_probe<K,V>(edit cells, mask, edit key) -> hash pos ! hash pos
 
 private fn hm_gap<K,V>(edit cells, mask hash) -> pos ! pos
   pos = hash & mask
-  loop:
-  slots.has(cells, pos) -> occupied, vacant
-  occupied:
-  pos = pos +% 1 & mask
-  goto loop
-  vacant:
+  while try slots.has(cells, pos)
+    pos = pos +% 1 & mask
 
 # Allocate the replacement before taking any entry. Refusal preserves the old
 # table; after that every old bucket can move to a vacant slot without allocation.
@@ -162,13 +158,10 @@ fn map_shrink_to_fit<K,V>(edit map)
 fn map_contains<K,V>(edit map, edit key) -> found
   let hash pos
   with edit map
-    invoke hm_probe(map.cells, map.mask, ..) -> yes, no
-    yes:
-    found = 1
-    goto done
-    no:
-    found = 0
-    done:
+    if try invoke hm_probe(map.cells, map.mask, ..)
+      found = 1
+    else
+      found = 0
 
 # The entry owns the map between probing and insertion, so pos stays vacant.
 # A grow relocates the table but retains the key hash and both incoming owners.
@@ -607,12 +600,9 @@ fn map_drain_finish_empty<K,V>(take drain) -> map ! drain
 
 fn map_drain_close<K,V>(take drain) -> map ! drain
   let key value
-  next:
-  invoke map_drain_next(..) else empty
-  drop(key)
-  drop(value)
-  goto next
-  empty:
+  while try invoke map_drain_next(..)
+    drop(key)
+    drop(value)
   invoke map_drain_finish_empty(..) ?
 
 # A filter owns the table until close. A visit owns its hole and resident key
