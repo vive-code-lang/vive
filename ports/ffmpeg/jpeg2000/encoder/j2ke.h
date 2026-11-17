@@ -4,6 +4,8 @@
 #include <stdint.h>
 #include <stdbool.h>
 #include <stddef.h>
+#include "j2ke_tier1.h"
+#include "j2ke_tier2.h"
 
 bool ff_vive_j2ke_budget(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
 bool ff_vive_j2ke_cblk(uint64_t, uint64_t, uint64_t *, uint64_t *, uint64_t *);
