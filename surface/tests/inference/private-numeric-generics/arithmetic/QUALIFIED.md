@@ -28,9 +28,10 @@ returns true and publishes zero. Large words are exact decimal transports;
 expected arithmetic is never recomputed from the tested compiler.
 
 All 48 owned executables were removed and are absent: 754176 logical and 786432
-allocated bytes. Raw receipts remain under
-`/tmp/vive-private-template-arithmetic-first-20261117`; private Release retention
-is pending. Existing S-INFER-003 and unsigned arithmetic rules suffice; no source
+allocated bytes. [Verified private Release evidence and restore inventory](../../../../../docs/research/results/private-template-arithmetic-linux-20261117.json)
+retain raw receipts, generated Core/C, exact input tapes and frozen literals.
+Restore group `private-template-arithmetic-linux-20261117` and use its saved reader
+for offline inspection without rerunning targets. Existing S-INFER-003 and unsigned arithmetic rules suffice; no source
 syntax, semantics, Core instruction, ABI or compiler implementation changed.
 There is no callback-order, lifecycle, package, performance, native theorem,
 whole-agent token result or fresh full-suite claim from this finite matrix.

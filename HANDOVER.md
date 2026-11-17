@@ -51,7 +51,7 @@ Arithmetic b17c/tools2512 passes 244 commands, 48 Reference and 96 native
 observations over twelve independent histories, two treatments/modes/O0/O2.
 Overflow, underflow, full-word MAX, successful zero, false output preservation
 and earlier traps before multiply-zero/widening pass without implementation
-changes. All 48 ELFs retired 786432 allocated bytes. Retention365 pending.
+changes. All 48 ELFs retired 786432 allocated bytes. Verified release evidence365 retained.
 
 NEXT: existing checked-provider actor intake for effectful caller arguments to
 pure templates: left/right once, repeated calls and later-argument traps. Freeze

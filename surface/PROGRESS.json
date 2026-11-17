@@ -1652,7 +1652,7 @@
       "retired_ELFs": 48,
       "retired_allocated_bytes": 786432,
       "guide": "surface/tests/inference/private-numeric-generics/arithmetic/QUALIFIED.md",
-      "retention": "pending365",
+      "retention": "docs/research/results/private-template-arithmetic-linux-20261117.json",
       "limits": "Finite arithmetic/publication, no new semantics/compiler fix or order/lifecycle/performance/whole-agent/full-suite claim."
     }
   },
