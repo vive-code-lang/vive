@@ -1,0 +1,73 @@
+--- a/configure
++++ b/configure
+@@ -244,4 +244,5 @@
+   --enable-libilbc         enable iLBC de/encoding via libilbc [no]
+   --enable-libjack         enable JACK audio sound server [no]
++  --enable-libvive-expression-audio use checked audio expression filters [no]
+   --enable-libjxl          enable JPEG XL de/encoding via libjxl [no]
+   --enable-libklvanc       enable Kernel Labs VANC processing [no]
+@@ -2056,4 +2057,5 @@
+     libilbc
+     libjack
++    libvive_expression_audio
+     libjxl
+     libklvanc
+@@ -7281,4 +7283,6 @@
+                                done || die "ERROR: libgsm not found"; }
+ enabled libilbc           && require libilbc ilbc.h WebRtcIlbcfix_InitDecode -lilbc $pthreads_extralibs
++enabled libvive_expression_audio && { require libvive_expression_audio expression_audio.h vive_expression_state -lvive_expression_audio;
++                                    avfilter_extralibs="$avfilter_extralibs libvive_expression_audio_extralibs"; }
+ enabled libjxl            && require_pkg_config libjxl "libjxl >= 0.7.0" jxl/decode.h JxlDecoderVersion &&
+                              require_pkg_config libjxl_threads "libjxl_threads >= 0.7.0" jxl/thread_parallel_runner.h JxlThreadParallelRunner
+--- a/libavfilter/aeval.c
++++ b/libavfilter/aeval.c
+@@ -75,8 +75,21 @@
+ } EvalContext;
+ 
++#if CONFIG_LIBVIVE_EXPRESSION_AUDIO
++#include "expression_audio.h"
++#include "libavutil/intfloat.h"
++#endif
++
+ static double val(void *priv, double ch)
+ {
+     EvalContext *eval = priv;
++#if CONFIG_LIBVIVE_EXPRESSION_AUDIO
++    uint64_t bits;
++    return vive_expression_value((const uint8_t *)eval->channel_values,
++                                 (size_t)eval->nb_in_channels * sizeof(double),
++                                 av_double2int(ch), eval->nb_in_channels, HAVE_BIGENDIAN,
++                                 &bits) ? av_int2double(bits) : NAN;
++#else
+     return eval->channel_values[FFMIN((int)ch, eval->nb_in_channels-1)];
++#endif
+ }
+ 
+@@ -102,4 +115,7 @@
+ AVFILTER_DEFINE_CLASS(aevalsrc);
+ 
++#if CONFIG_LIBVIVE_EXPRESSION_AUDIO
++#include "expression_audio_adapter.h"
++#else
+ static int parse_channel_expressions(AVFilterContext *ctx,
+                                      int expected_nb_channels)
+@@ -313,4 +329,6 @@
+ }
+ 
++#endif
++
+ #if CONFIG_AEVALSRC_FILTER
+ static const AVFilterPad aevalsrc_outputs[] = {
+@@ -348,4 +366,5 @@
+ AVFILTER_DEFINE_CLASS(aeval);
+ 
++#if !CONFIG_LIBVIVE_EXPRESSION_AUDIO
+ static int aeval_query_formats(const AVFilterContext *ctx,
+                                AVFilterFormatsConfig **cfg_in,
+@@ -444,4 +463,6 @@
+     return ff_filter_frame(outlink, out);
+ }
++
++#endif
+ 
+ #if CONFIG_AEVAL_FILTER
