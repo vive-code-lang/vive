@@ -138,8 +138,7 @@ fn webp_pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile) ->
       reference +%= 1
       pending -%= 1
       emit:
-      at = i <<% 2
-      dst.u32be[at] = pixel
+      dst.u32be[i <<% 2] = pixel
       if bits != 0
         hash = 0x1e35a7bd *% pixel & 0xffffffff
         hash >>%= 32 -% bits

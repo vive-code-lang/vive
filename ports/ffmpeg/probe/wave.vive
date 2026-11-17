@@ -14,8 +14,7 @@ fn probe_wave_meta(src:bytes, dataAt) -> declared listStart listEnd
   pos, frames, first, last = 12, 0, 0, 0
   scan:
   guard limit > pos else finish
-  room = limit - pos
-  guard 8 <= room
+  guard 8 <= limit - pos
   id = src.u32be[pos]
   at = pos + 4
   if magic == 0x52494658
@@ -24,10 +23,9 @@ fn probe_wave_meta(src:bytes, dataAt) -> declared listStart listEnd
   length = src.u32le[at]
   body:
   at = pos + 8
-  room = limit - at
   # Optional metadata must not impose a stricter admission rule than the
   # checked container reader (RF64 may encode ancillary sizes in its table).
-  guard room >= length else finish
+  guard limit - at >= length else finish
   end = at + length
   pos = end + (length & 1)
   if id == 0x64733634
@@ -55,17 +53,14 @@ fn probe_wave_meta(src:bytes, dataAt) -> declared listStart listEnd
 fn probe_wave_tag(src:bytes, pos limit) -> next valueAt valueLen
   n = src.len
   guard limit <= n, pos <= limit
-  room = limit - pos
-  guard 8 <= room
+  guard 8 <= limit - pos
   at = pos + 4
   length = src.u32le[at]
   at = pos + 8
-  room = limit - at
-  guard length <= room
+  guard length <= limit - at
   end = at + length
   pad = length & 1
-  room = limit - end
-  guard pad <= room
+  guard pad <= limit - end
   cur = at
   scan:
   guard cur != end else found
@@ -105,8 +100,7 @@ fn probe_wave_duration(size, edit frames, align channels bits pipe) -> out
   guard size != 0 else finish
   divmod(value, rem, totalBits, frames) ?
   divmod(value, rem, value, channels) ?
-  max = bits + 1
-  guard max < value else finish
+  guard bits + 1 < value else finish
   frames = 0
   finish:
   if frames == 0

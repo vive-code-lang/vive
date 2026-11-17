@@ -28,8 +28,7 @@ private fn jls_regular_flip(count bias near k) -> flip
   guard near == 0, k == 0 else done
   sext(signed, bias, 32)
   guard signed >= 0x8000000000000000 else done
-  magnitude = 0 -% signed <<% 1
-  guard count <= magnitude else done
+  guard count <= 0 -% signed <<% 1 else done
   flip = 1
   done:
 

@@ -130,8 +130,7 @@ fn jpeg_block(src, precision quant dc ac, edit predictor pos byte left, edit blo
     run = symbol >> 4
     width = symbol & 15
     guard width
-    limit = precision +% 2
-    guard width <= limit
+    guard width <= precision +% 2
     k +%= run
     guard k < 64
     jpeg_extend(src, width, edit pos, edit byte, edit left, edit value)?

@@ -128,11 +128,9 @@ fn bmp_decode_layout(width height depth comp bytes) -> stride short
   row = bits +% 31 >> 5 <<% 2
   missing = 0
   guard !(comp in [1, 2]) else done
-  total = row *% height
-  guard total > bytes else done
+  guard row *% height > bytes else done
   missing = 1
   row = bits +% 7 >> 3
-  total = row *% height
-  guard total <= bytes
+  guard row *% height <= bytes
   done:
   return row, missing

@@ -65,13 +65,11 @@ fn probe_chapter_end(start next, edit formatStart, duration rate) -> out
   guard next != sign else range
   orderedNext = next ^ sign
   guard orderedStart < orderedNext else range
-  orderedEnd = end ^ sign
-  guard orderedNext < orderedEnd else range
+  guard orderedNext < end ^ sign else range
   end = next
   range:
   if end != 0x7fffffffffffffff
-    orderedEnd = end ^ sign
-    guard orderedEnd < orderedStart else done
+    guard end ^ sign < orderedStart else done
   end = start
   done:
   out = end
@@ -86,8 +84,7 @@ fn probe_wave_chapter_section(src, edit cursor, dataAt dataSize pipe, edit seen)
   kind, bound = wav_container_start(src, zero)?
   scan:
   guard cursor <= n
-  room = n - cursor
-  guard room >= 8 else finish
+  guard n - cursor >= 8 else finish
   id = src.u32le[cursor]
   pos = cursor + 4
   if kind == 3
@@ -99,8 +96,7 @@ fn probe_wave_chapter_section(src, edit cursor, dataAt dataSize pipe, edit seen)
   if pos == dataAt
     guard pipe != 1 else finish
     size = dataSize
-  room = n - pos
-  guard size <= room else finish
+  guard size <= n - pos else finish
   end = pos + size
   invoke wav_chunk_pad(kind, zero, id, size, pad) ?
   cursor = end + pad
@@ -116,8 +112,7 @@ fn probe_wave_chapter_section(src, edit cursor, dataAt dataSize pipe, edit seen)
     max = room / 24
     guard count <= max else scan
     start = pos + 4
-    room = count * 24
-    stop = start + room
+    stop = start + count * 24
     action = 1
     goto publish
   if id != 0x5453494c
@@ -142,16 +137,14 @@ fn probe_wave_cue(point:bytes) -> id stamp
 # text for the matching previously encountered cue ID.
 fn probe_wave_label(src, edit cursor, limit) -> next id text length
   guard cursor <= limit
-  room = limit - cursor
-  guard room >= 8 else done
+  guard limit - cursor >= 8 else done
   guard src.u32le[cursor] == 0x6c62616c else done
   at = cursor + 4
   size = src.u32le[at]
   at = cursor + 8
   guard size >= 5 else done
   end = src.len
-  room = end - at
-  guard room >= 4 else done
+  guard end - at >= 4 else done
   read src[edit at] u32le(uid)
   room = end - at
   size -= 4

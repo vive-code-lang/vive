@@ -65,8 +65,7 @@ fn jpeg_idct_equation(edit block:owner, ac precision)
         sar(sum, sum, 5, 64)
         round, shift = 67108864, 27
       at = row << 3
-      at = at + x + 64
-      block[at] = sum
+      block[at + x + 64] = sum
       x += 1
     until x >= 8
     row += 1

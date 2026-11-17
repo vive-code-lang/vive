@@ -97,8 +97,7 @@ fn remux_dts_step(edit next, pts dts lead duration audio_frame field) -> estimat
   if pts != 0x8000000000000000
     current = pts
   # Sign-bit bias orders signed times as unsigned and reserves INT64_MIN.
-  biased = current ^ 0x8000000000000000
-  guard lead < biased
+  guard lead < current ^ 0x8000000000000000
   current -= lead
   increment:
   if audio_frame != 0x8000000000000000
@@ -110,8 +109,7 @@ fn remux_dts_step(edit next, pts dts lead duration audio_frame field) -> estimat
   step = duration
   advance:
   guard step <= 0x7fffffffffffffff
-  biased = current ^ 0x8000000000000000
-  guard step <= (0xffffffffffffffff - biased)
+  guard step <= (0xffffffffffffffff - (current ^ 0x8000000000000000))
   next = current + step
   estimate = current
 

@@ -153,6 +153,5 @@ fn mkv_rate(src, start end, edit rate)
     rate = mant << exp - bits
     return
   shift = bits - exp
-  mask = (1 << shift) - 1
-  guard (mant & mask) == 0
+  guard (mant & (1 << shift) - 1) == 0
   rate = mant >> shift

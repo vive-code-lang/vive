@@ -45,8 +45,7 @@ private fn jpeg_dqt: jpeg_signature
     guard wide <= 1
     n = 64
     n <<%= wide
-    n = pos +% n
-    guard n <= end
+    guard pos +% n <= end
     state[id +% 16] = pos
     i = 0
     repeat
@@ -120,12 +119,10 @@ private fn jpeg_geometry(edit state)
     if mv == cv
       layout = 1
       goto planes
-    check = cv << 1
-    guard mv == check
+    guard mv == cv << 1
     layout = 16
     goto narrow_extra
-  check = ch << 1
-  if mh != check
+  if mh != ch << 1
     check = ch << 2
     guard mh == check, mv == cv
     layout = 17
@@ -136,8 +133,7 @@ private fn jpeg_geometry(edit state)
   if mv == cv
     layout = 2
     goto planes
-  check = cv * 2
-  guard mv == check
+  guard mv == cv * 2
   layout = 3
   planes:
   check = state[11]?
@@ -220,10 +216,8 @@ private fn jpeg_progressive_sizes(edit state)
     at = base + 2
     vf = state[at]?
     cols = nx * hf
-    at = i + 348
-    state[at] = cols
-    at = i + 344
-    state[at] = total
+    state[i + 348] = cols
+    state[i + 344] = total
     amount = ny * vf * cols
     amount <<= 6
     total += amount
@@ -285,8 +279,7 @@ private fn jpeg_sof(src, edit state, edit pos, end tag)
   guard 0 < w, 0 < h
   x = w +% 128
   y = h +% 128
-  value = x *% y
-  guard value <= 268435455
+  guard x *% y <= 268435455
   # Each luma block needs at least one entropy bit in a progressive DC scan,
   # or two in sequential DC+AC. Reject impossible large shapes before allocation.
   if tag == 195
@@ -330,18 +323,14 @@ private fn jpeg_sof(src, edit state, edit pos, end tag)
     # A noninterleaved grayscale MCU is one data unit regardless of its factors.
     x, y = 1, 1
     store:
-    at = base +% 1
-    state[at] = x
-    at = base +% 2
-    state[at] = y
-    value = x *% y
-    units +%= value
+    state[base +% 1] = x
+    state[base +% 2] = y
+    units +%= x *% y
     value = src[pos]
     guard value <= 3
     if tag == 195
       guard value == 0
-    at = base +% 3
-    state[at] = value
+    state[base +% 3] = value
     pos +%= 1
     i +%= 1
   until i >= n
@@ -413,14 +402,12 @@ private fn jpeg_select(src, edit state, profile index base spec ss ah)
   dc_table:
   at = dc +% 20
   jpeg_huffman_offset(edit state, at, edit offset)?
-  at = base +% 4
-  state[at] = offset
+  state[base +% 4] = offset
   guard !(profile in [195, 194]) else done
   ac_table:
   at = ac +% 24
   jpeg_huffman_offset(edit state, at, edit offset)?
-  at = base +% 5
-  state[at] = offset
+  state[base +% 5] = offset
   done:
 
 arithmetic wrapping
@@ -528,14 +515,10 @@ private fn jpeg_dct_color_layout(edit state, n)
     at = base + 2
     vf = state[at]?
     if hf != mh
-      t = hf << 1
-      guard t == mh
+      guard hf << 1 == mh
     if vf != mv
-      t = vf << 1
-      guard t == mv
-    t = size * i
-    at = base + 7
-    state[at] = t
+      guard vf << 1 == mv
+    state[base + 7] = size * i
     i += 1
   until i >= n
   size <<= 2
@@ -579,8 +562,7 @@ private fn jpeg_sos(src, edit state, edit pos, end)
   pos +%= 1
   at = ns *% 2
   at = pos +% at
-  byte = at +% 3
-  guard byte == end
+  guard at +% 3 == end
   static for field in [ss, se]
     read src[edit at] u8(field)
   byte = src[at]
@@ -600,8 +582,7 @@ private fn jpeg_sos(src, edit state, edit pos, end)
     goto fields
   guard ss <= se, se <= 63, al <= 13, ah <= 13
   if ah != 0
-    byte = al +% 1
-    guard ah == byte
+    guard ah == al +% 1
   if ss == 0
     guard se == 0
     goto fields
@@ -619,19 +600,15 @@ private fn jpeg_sos(src, edit state, edit pos, end)
     index = 0
     jpeg_scan_component(edit state, n, id, edit index, edit base)?
     bit = 1 <<% index
-    at = mask & bit
-    guard at == 0
+    guard mask & bit == 0
     if tag != 194
-      at = used & bit
-      guard at == 0
+      guard used & bit == 0
       goto select
     jpeg_progression(edit state, index, ss, se, ah, al)?
     select:
     mask +%= bit
-    at = i +% 356
-    state[at] = index
-    at = base +% 6
-    state[at] = 0
+    state[i +% 356] = index
+    state[base +% 6] = 0
     pos +%= 1
     read src[edit pos] u8(spec)
     jpeg_select(src, edit state, tag, index, base, spec, ss, ah)?
@@ -703,8 +680,7 @@ fn jpeg_headers(src, edit state, edit pos tag)
   if tag != 217
     length = src.u16be[pos]
     guard 2 <= length
-    value = n - pos
-    guard length <= value
+    guard length <= n - pos
     end = pos + length
     data = pos + 2
     if tag == 219

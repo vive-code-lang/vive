@@ -43,8 +43,7 @@ fn gif_compact_palette(palette, map colors:mutbytes) -> count
     while j != used
       guard colors.u32le[j << 2] != color else mapped
       j += 1
-    offset = j << 2
-    colors.u32le[offset] = color
+    colors.u32le[j << 2] = color
     used += 1
     mapped:
     map[i] = j

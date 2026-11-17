@@ -17,8 +17,7 @@ fn jls_parameters(maxval near) -> twonear range qbpp bpp limit seed
   width = 64 -% leading
   bpp = max(width, 2)
   width = max(bpp, 8)
-  bound = bpp +% width <<% 1
-  limit = bound -% bits
+  limit = (bpp +% width <<% 1) -% bits
   n = range +% 32 >> 6
   seed = max(n, 2)
 

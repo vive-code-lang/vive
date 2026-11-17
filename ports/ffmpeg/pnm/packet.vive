@@ -188,8 +188,7 @@ private fn packet_scan(src, eof recover) -> status kind width height maxval rast
   guard closed == 1 else wait
   # The stock decoder also checks one decoded scanline's worth of bytes for
   # every row before reading plain samples, including 16-bit gray/RGB.
-  field = stop - at
-  guard size <= field
+  guard size <= stop - at
   ready:
   return result, k, w, h, limit, at, size, stop
   wait:

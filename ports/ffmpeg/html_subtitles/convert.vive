@@ -58,16 +58,13 @@ private fn open_font(job, edit stack:mutbytes, depth, params:bytes, n max)
     html_attr(params[i,j], .., start, count, number) ?
     off = i + start
     if kind == 1
-      at = dst + 128
-      stack.u32le[at] = number
+      stack.u32le[dst + 128] = number
       invoke output(job, 2, number, 0) ?
       goto advance
     if kind == 2
       at = n - off + 1
       invoke color(job, params[off,at], count, rgb) else advance
-      at = dst + 132
-      c = rgb | 0xff000000
-      stack.u32le[at] = c
+      stack.u32le[dst + 132] = rgb | 0xff000000
       invoke output(job, 4, rgb, 0) ?
       drop(rgb)
       goto advance
@@ -76,11 +73,9 @@ private fn open_font(job, edit stack:mutbytes, depth, params:bytes, n max)
     while j < count
       at = off + j
       c = params[at]
-      at = dst + j
-      stack[at] = c
+      stack[dst + j] = c
       j += 1
-    at = dst + count
-    stack[at] = 0
+    stack[dst + count] = 0
     invoke output(job, 6, 0, dst) ?
     advance:
     i += next
@@ -240,8 +235,7 @@ private fn brace(job, edit pos align missing)
   drop(c)
   at = pos + 4
   peek(.., c) ?
-  t = c - 48
-  guard t < 10 else candidate
+  guard c - 48 < 10 else candidate
   drop(c)
   at = pos + 5
   peek(.., c) ?

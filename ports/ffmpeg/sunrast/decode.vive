@@ -28,8 +28,7 @@ fn sun_decode_frame(job, src:bytes, invalid unsupported) -> code
     limit = len *% h *% 3 >> 8
     guard limit <= room else bad
     goto get
-  limit = pitch *% h
-  guard limit <= room else bad
+  guard pitch *% h <= room else bad
   get:
   acquire(job, code) else done
   owner = job

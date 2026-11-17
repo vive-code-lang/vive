@@ -59,8 +59,7 @@ fn mov_trun(src) -> mask count offset first_flags start width
   num = f >> 8 & 15
   stride = 0
   while num
-    b = (num & 1) <<% 2
-    stride +%= b
+    stride +%= (num & 1) <<% 2
     num >>= 1
   need = stride *% n +% pos
   available = src.len
@@ -98,8 +97,7 @@ fn mov_adts(dst:mutbytes, hz_index channels payload) -> written
   dst[3] = b
   b = len >> 3 & 255
   dst[4] = b
-  b = ((len & 7) <<% 5) +% 31
-  dst[5] = b
+  dst[5] = ((len & 7) <<% 5) +% 31
   dst[6] = 0xfc
   written = 7
 

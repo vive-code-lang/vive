@@ -172,8 +172,7 @@ fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at 
     guard pad <= 3 else wider
     if pad != 1
       dst.u16le[end] = 0
-    at = pos + stride - 1
-    dst[at] = 0
+    dst[pos + stride - 1] = 0
     goto next
     wider:
     invoke byte_fill(dst, end, pad, 0) ?

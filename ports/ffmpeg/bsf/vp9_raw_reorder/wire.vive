@@ -80,9 +80,7 @@ fn vp9_reorder_header(src:bytes) -> profile existing slot inter shown refresh re
 # Encode the two-byte show-existing frame for a previously retained slot.
 fn vp9_reorder_show(dst:mutbytes, profile slot)
   guard profile <= 3, slot <= 7
-  low = (profile & 1) << 13
-  high = (profile & 2) << 11
-  out = low | high | 0x8000
+  out = (profile & 1) << 13 | (profile & 2) << 11 | 0x8000
   bits = slot | 8
   select.eq(low, profile, 3, 7, 8)
   bits <<= low

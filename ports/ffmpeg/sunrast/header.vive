@@ -108,8 +108,7 @@ fn sun_write_header(edit dst:mutbytes, palette:bytes, w h depth kind big)
       byte = val >> index & 255
       dst[pos] = byte
       pos +%= 256
-    byte = val & 255
-    dst[pos] = byte
+    dst[pos] = val & 255
     i +%= 1
   until i >= 256
   done:

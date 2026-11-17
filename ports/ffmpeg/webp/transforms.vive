@@ -51,9 +51,7 @@ arithmetic checked
 # Color products use signed bytes and an arithmetic shift. Only the low eight
 # result bits affect the channel, so unsigned two's-complement arithmetic suffices.
 private fn webp_delta(factor channel) -> delta
-  a = ((factor & 255) ^ 128) -% 128
-  b = ((channel & 255) ^ 128) -% 128
-  return ((a *% b) >> 5) & 255
+  return (((((factor & 255) ^ 128) -% 128) *% (((channel & 255) ^ 128) -% 128)) >> 5) & 255
 
 
 fn webp_restore_color(img:mutbytes, map:bytes, w h tile) -> written
@@ -92,8 +90,7 @@ fn webp_restore_color(img:mutbytes, map:bytes, w h tile) -> written
     b &= 255
     r &= 255
     img[offset] = b
-    offset = at +% 1
-    img[offset] = r
+    img[at +% 1] = r
     i +%= 1
   written = count <<% 2
 

@@ -89,8 +89,7 @@ private fn qtre_pixel(src, at unit) -> value
 private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
   let here other
   i = width
-  at = i * 8
-  work.u32le[at] = 0
+  work.u32le[i * 8] = 0
   best = 0x3fffffff
   next, bestAt, nextAt = best, width, width
   bulk = unit + 1

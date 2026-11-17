@@ -31,8 +31,7 @@ private fn png_file_sample(row:bytes, bit depth) -> sample
     return row.u16be[at]
   raw = row[at]
   raw >>%= 8 -% ((bit & 7) +% depth)
-  mask = (1 <<% depth) -% 1
-  sample = raw & mask
+  sample = raw & (1 <<% depth) -% 1
 
 # Both the RGB transparency key and the pixel are compared at source depth.
 # No legal gray or RGB key can collide with the sentinel.

@@ -38,8 +38,7 @@ private fn scanline(packet, edit dst, shared offset size, edit pos left, base ro
   run:
   guard left != 0 else done
   guard pos < size
-  available = size - pos
-  guard 1 < available
+  guard 1 < size - pos
   ctrl = packet_byte(packet, dst, pos, shared, offset)?
   pos += 1
   if ctrl <= 127
@@ -47,8 +46,7 @@ private fn scanline(packet, edit dst, shared offset size, edit pos left, base ro
     end = put + n
     guard end <= stride else done
     guard end <= room
-    available = size - pos
-    guard n <= available
+    guard n <= size - pos
     at = base + put
     if shared == 0
       invoke byte_copy(packet[pos,n], dst[at,n], copied) ?
@@ -127,8 +125,7 @@ fn eightbps_frame(job size width height planes depth invalid) -> result
   blocks = blocks / 129
   limit = blocks + 1
   limit <<= 1
-  limit = limit * height * planes & 0xffffffff
-  guard limit <= size else refuse
+  guard limit * height * planes & 0xffffffff <= size else refuse
   invoke allocate(job, ret) ?
   if ret < 0x8000000000000000
     pos = planes * height

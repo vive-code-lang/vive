@@ -57,8 +57,7 @@ private fn events(edit buffer:RealTextBuffer, edit duration, invalid nomem) -> s
     invoke attr_clock(job, 2, found, pts) ?
     span = duration
     guard has_end != 0 else emit
-    high = end ^ 0x8000000000000000
-    guard (pts ^ 0x8000000000000000) < high else emit
+    guard (pts ^ 0x8000000000000000) < end ^ 0x8000000000000000 else emit
     high = end -% pts
     guard high <= 0x7fffffffffffffff else emit
     span = high

@@ -58,8 +58,7 @@ private fn jpeg_adobe_widen(edit state, dst, index w h)
       v = dst[at]
       b = b +% v >> 1
       v = a +% b >> 1
-      at = y *% w +% x +% offset
-      dst[at] = v
+      dst[y *% w +% x +% offset] = v
     until 0 >= x
   until 0 >= y
   done:
@@ -103,8 +102,7 @@ private fn jpeg_stock_wide_alpha(edit state, dst)
       b = dst.u16le[at]
       value = a +% b >> 1
       at = x <<% 1
-      at = row +% at
-      dst.u16le[at] = value
+      dst.u16le[row +% at] = value
     until 0 >= x
     y +%= 1
   until y >= ch
@@ -125,8 +123,7 @@ private fn jpeg_stock_wide_alpha(edit state, dst)
       a = dst[at]
       b = dst[right +% x]
       value = a +% b >> 1
-      at = row +% x
-      dst[at] = value
+      dst[row +% x] = value
       x +%= 1
     until x >= w
     y -%= 1

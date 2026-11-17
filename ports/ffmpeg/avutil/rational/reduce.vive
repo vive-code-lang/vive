@@ -89,8 +89,7 @@ fn av_reduce(num den max) -> rn rd exact
   guard bound < cap else choose
   cap = bound
   choose:
-  left = cap *% curD <<% 1
-  guard (left +% oldD) *% d > (n *% curD) else best
+  guard ((cap *% curD <<% 1) +% oldD) *% d > (n *% curD) else best
   curN = curN *% cap +% oldN
   curD = curD *% cap +% oldD
   best:

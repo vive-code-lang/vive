@@ -180,8 +180,7 @@ fn imagepipe_xwd: imagepipe_signatures
   bpp = src.u32be[44]
   guard 0 < bpp, bpp <= 32, src.u32be[68] <= 256
   line = src.u32be[48]
-  bits = width *% bpp +% pad -% 1
-  guard ((bits & (0 -% pad)) >> 3) <= line
+  guard ((width *% bpp +% pad -% 1 & (0 -% pad)) >> 3) <= line
   51
   miss:
   return 0

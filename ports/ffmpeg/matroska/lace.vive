@@ -31,8 +31,7 @@ private fn mkv_piece(src, mode index limit, edit pos size)
     guard delta <= size
     size -= delta
     goto check
-  delta = v - bias
-  size += delta
+  size += v - bias
   check:
   guard size <= 0x7fffffff
   done:

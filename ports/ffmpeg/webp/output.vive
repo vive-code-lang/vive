@@ -59,8 +59,7 @@ fn webp_output_pixels(src:bytes, dst:mutbytes, w h layout) -> written
     rgb = r +% (rgb & 0xff00) +% (rgb >> 16)
     compose:
     select.eq(rgb, a, 0, 0, rgb)
-    result = (rgb <<% 8) +% a
-    dst.u32be[to] = result
+    dst.u32be[to] = (rgb <<% 8) +% a
     at +%= channels
     to +%= 4
   until to >= needed

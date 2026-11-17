@@ -107,12 +107,10 @@ private fn jpeg_correct(src, edit coeff, at, edit value, power, edit pos byte le
   jpeg_bit(src, edit pos, edit byte, edit left, edit bit)?
   guard bit != 0 else done
   if value < 0x8000000000000000
-    mask = value & power
-    guard mask == 0 else done
+    guard value & power == 0 else done
     value +%= power
     goto write
-  mask = (0 -% value) & power
-  guard mask == 0 else done
+  guard (0 -% value) & power == 0 else done
   value -%= power
   write:
   coeff[at] = value

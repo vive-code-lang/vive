@@ -15,8 +15,7 @@ fn swr_fir_window(src bank:bytes, dst:mutbytes, count taps stride phases phase f
     guard field <= 0x7fffffff
   guard fraction < denom, remainder < denom, step <= 0x7fffffff, linear <= 1, big <= 1
   n = dst.len
-  need = count * unit
-  guard need <= n
+  guard count * unit <= n
   if count == 0
     return 0, phase
   # Input access is monotone. Bound the last complete tap window and both

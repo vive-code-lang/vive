@@ -99,10 +99,8 @@ fn vvc_annexb_config(src, job) -> width total status
     if count != 0
       u16(src, edit pos, edit size)?
       guard 0 < size
-      room = n -% pos
-      guard size <= room
-      room = 0xffffffffffffffff -% used
-      guard (size +% 68) <= room
+      guard size <= n -% pos
+      guard (size +% 68) <= 0xffffffffffffffff -% used
       grow_header(job, pos, .., rc) else failed
       pos +%= size
       used = used +% size +% 4

@@ -26,8 +26,7 @@ fn webp_plan(src palette:bytes, w h) -> bound colors alpha
     at +%= 4
     guard at < size -> raw_alpha, done
   guard 4 <= pal, pal <= 1024
-  v = pal & 3
-  guard v == 0
+  guard pal & 3 == 0
   entries = pal >> 2
   guard size == pixels
   at = 0
@@ -37,8 +36,7 @@ fn webp_plan(src palette:bytes, w h) -> bound colors alpha
     at +%= 1
   until at >= size
   webp_packing(entries, bits)?
-  stride = w +% (1 <<% bits) -% 1 >>% bits
-  max = stride *% h +% pal
+  max = (w +% (1 <<% bits) -% 1 >>% bits) *% h +% pal
   at = 3
   pal_alpha:
   v = palette[at]

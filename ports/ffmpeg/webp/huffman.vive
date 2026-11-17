@@ -60,8 +60,7 @@ private fn webp_build_tree(lens:bytes, edit tree:mutbytes, n)
       at = len << 1
       at += 32
       cursor = tree.u16le[at]
-      count = cursor + 1
-      tree.u16le[at] = count
+      tree.u16le[at] = cursor + 1
       at = cursor << 1
       at += 64
       tree.u16le[at] = i

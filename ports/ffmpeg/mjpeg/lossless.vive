@@ -23,8 +23,7 @@ private fn jpeg_lossless_predict(edit state ring:owner, index base x y, edit pre
     if x == 0
       precision = state[11]?
       pt = state[80]?
-      tmp = precision -% pt -% 1
-      pred = 1 <<% tmp
+      pred = 1 <<% precision -% pt -% 1
       return
     rx = x -% 1
     jpeg_lossless_address(edit state, index, rx, y, edit at)?
@@ -84,8 +83,7 @@ fn jpeg_lossless_unit(src:bytes, edit state ring:owner, dst:mutbytes, index base
   jpeg_lossless_predict(edit state, edit ring, index, base, x, y, edit sample)?
   precision = state[11]?
   pt = state[80]?
-  shift = precision - pt
-  mask = 1 << shift
+  mask = 1 << precision - pt
   mask -= 1
   sample = sample + delta & mask
   address = 0
@@ -102,16 +100,13 @@ fn jpeg_lossless_unit(src:bytes, edit state ring:owner, dst:mutbytes, index base
   guard y < height else done
   at = base + 7
   address = state[at]?
-  at = y * width
-  address = address + at + x
+  address = address + y * width + x
   value = sample << pt
   if precision <= 8
-    shift = 8 - precision
-    value <<= shift
+    value <<= 8 - precision
     dst[address] = value
     return
-  shift = 16 - precision
-  value <<= shift
+  value <<= 16 - precision
   address <<= 1
   dst.u16le[address] = value
   done:
@@ -170,6 +165,5 @@ fn jpeg_lossless_color(edit state ring:owner, dst:mutbytes, x y)
   write dst[edit address] u8(value)
   value = green & 255
   write dst[edit address] u8(value)
-  value = c2 + green & 255
-  dst[address] = value
+  dst[address] = c2 + green & 255
   done:

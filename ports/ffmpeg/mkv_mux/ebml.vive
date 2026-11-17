@@ -79,8 +79,7 @@ fn ebml_put_void(edit dst, edit cursor, total)
   choose:
   guard width <= rest
   size = rest - width
-  cap = (1 << (width * 7)) - 1
-  if size >= cap
+  if size >= (1 << (width * 7)) - 1
     guard width < 8
     width += 1
     goto choose
@@ -122,8 +121,7 @@ fn ebml_end(edit dst, cursor width mark)
   size = cursor - mark
   guard width <= size
   size -= width
-  limit = (1 << (width * 7)) - 1
-  guard size < limit
+  guard size < (1 << (width * 7)) - 1
   at = mark
   ebml_put_vint(edit dst, edit at, width, size)?
 
@@ -181,8 +179,7 @@ fn ebml_float_bits(value) -> bits
   e +%= 1
   pack:
   mantissa &= 0xfffffffffffff
-  biased = e +% 1023 <<% 52
-  bits = biased ^ mantissa
+  bits = e +% 1023 <<% 52 ^ mantissa
 
 fn ebml_put_float: put_signature
   width = 8

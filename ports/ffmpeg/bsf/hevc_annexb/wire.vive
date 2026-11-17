@@ -51,10 +51,8 @@ fn hevc_annexb_config(src, job) -> width total status
       size = src.u16be[pos]
       guard 0 < size
       pos += 2
-      room = n - pos
-      guard size <= room
-      room = 0xffffffffffffffff - used
-      guard (size + 68) <= room
+      guard size <= n - pos
+      guard (size + 68) <= 0xffffffffffffffff - used
       grow_header(job, pos, .., rc) else failed
       pos += size
       used += size

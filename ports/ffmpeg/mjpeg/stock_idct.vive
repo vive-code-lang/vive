@@ -111,8 +111,7 @@ fn jpeg_idct_stock(edit block:owner, method precision)
     sext(value, value, 16)
     first += 64
     sparse_copy:
-    at = first + x
-    block[at] = value
+    block[first + x] = value
     x += 1
     guard x < 8 -> sparse_copy, next_row
     row_x:
@@ -136,8 +135,7 @@ fn jpeg_idct_stock(edit block:owner, method precision)
     sext(sum, sum, 16)
     row_store:
     at = y << 3
-    at = at + x + 64
-    block[at] = sum
+    block[at + x + 64] = sum
     x += 1
     guard x >= 8 else row_x
     next_row:
