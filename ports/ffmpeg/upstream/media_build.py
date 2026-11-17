@@ -66,7 +66,7 @@ PATCHES = {"g711": "vive-g711", "qoi": "qoi", "ima": "ima", "y4m": "y4m", "flac"
 PATCH_BASE = {"disc-framing": "disc-pcm", "ffv1-rows": "ffv1-rice"}
 NATIVE_PREREQUISITES = ("../srt/native-device-packet", "../srt/native-end-time")
 CODEC_PATCHES = ("qtrle_encode",)
-UPSTREAM_FIXES = ("img2dec-local-close", "../avformat/packet/ffmpeg", "subtitle-decoder-header", "srt-readorder", "sami-readorder",
+UPSTREAM_FIXES = ("checkasm-library-deps", "img2dec-local-close", "../avformat/packet/ffmpeg", "subtitle-decoder-header", "srt-readorder", "sami-readorder",
                   *SWR_PATCHES, *(fix for package in PACKAGES for fix in package.upstream_fixes))
 # Objects with actual calls, used also to refresh dependencies on the external archives.
 PCM_ENDIAN = "_l" if sys.byteorder == "little" else "_b"
