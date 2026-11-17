@@ -99,9 +99,41 @@ private fn set_find<K>(edit cells, edit meta, mask, edit item, hash) -> pred idx
 
 # Allocate both replacements before taking any key. A walk in physical order
 # preserves the relative visit order while compacting holes left by removals.
-private fn set_rehash<K>(edit cells, edit meta, edit mask top free, next_cap)
-  let fresh:slots<K>, nextmeta:owner, newmask prev hash, key
+private fn set_rehash<K>(edit cells, edit meta, edit mask top free, val next_cap)
+  let fresh:slots<K>, nextmeta:owner, newmask prev hash, key, resident:ref<K>
   if next_cap != cells.capacity
+    # A dense growth keeps every physical index. Rebuild only the directory
+    # and reserve its cells before replacing anything in the published set.
+    if next_cap > cells.capacity
+      guard free == 0 else compact
+      dirs = next_cap + next_cap
+      words = dirs + next_cap
+      owner.new(nextmeta, words) else refused
+      target = next_cap
+      slots.reserve(cells, target) else release_directory
+      newmask = dirs - 1
+      i = 0
+      while i < top
+        slots.borrow(resident, cells, i) else invalid_directory
+        ref.hash(hash, resident)
+        drop(resident)
+        head = hash & newmask
+        owner.load(prev, nextmeta, head) else invalid_directory
+        link = i + 1
+        owner.store(nextmeta, head, link) else invalid_directory
+        at = dirs + i
+        owner.store(nextmeta, at, prev) else invalid_directory
+        i += 1
+      drop(meta)
+      move(nextmeta, meta)
+      mask = newmask
+      return
+      invalid_directory:
+      fault()
+      release_directory:
+      drop(nextmeta)
+      fail
+    compact:
     chained_storage(fresh, nextmeta, next_cap, newmask) else refused
     dirs = newmask + 1
     out = i = 0
