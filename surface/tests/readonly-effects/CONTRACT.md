@@ -1,6 +1,11 @@
 # Logical readonly effects: independent candidate corpus
 
-Status: independent pre-implementation corpus; no target run at freeze.
+Current finite qualification: build, scalar runtime, package/cache, resident/
+generic metadata, swap controls and all 682 production roots pass at the
+[recorded source/tool pins](../../../docs/research/results/readonly-effects-linux-20261117.json).
+The original full-suite failure and its focused support repairs remain distinct.
+
+Original packet status: independent pre-implementation corpus; no target run at freeze.
 The original Q11/Q12 questions below now have the separate explicit decision
 in [DECISIONS.json](DECISIONS.json): both require edit and must refuse.
 The ten R-cases freeze semantic admission/refusal, while Q11/Q12 explicitly
@@ -44,13 +49,11 @@ return may hide its inner refusal payload, and is not enough by itself.
 No packed score, signed narrowing, float conversion or assumed multiword ABI
 may replace exact scalar observations.
 
-Decision requested for Q11/Q12: is edit mandatory for any physical write,
-including writing the same value or temporarily changing then restoring it,
-or can proved final entry-value preservation authorize these two forms?
-The expression-assignment path already requires edit syntactically. Keep
-these probes pending until the owner/Jeff clarifies how that policy applies
-to raw operations. Do not adopt an implicit restoration or effect-erasure
-rule from an implementation optimization.
+Q11/Q12 are resolved by [DECISIONS.json](DECISIONS.json): both physical
+self-writes and temporary mutation followed by restoration require `edit`.
+The conservative effect certificate does not erase such writes based on an
+optimized final value. The original question remains in the frozen packet's
+Git revision; it is no longer a pending design decision.
 
 A later receiver must first distinguish syntax failure, semantic effect
 refusal, Core admission failure and a genuine accepted run. It must retain
@@ -69,8 +72,8 @@ Plain Core proc and physical named-frame contracts, val copies, editable inputs,
 non-scalar resource rules and the native calling convention stay unchanged.
 Generated wrapper argument remaps must preserve scalar obligations; a moved
 resident is still checked in its retained original callback. Older compiled
-images lacking the mandatory field must be re-admitted or refused. Build,
-production-writer and package/runtime qualification remain pending.
+images lacking the mandatory field must be re-admitted or refused. Finite build,
+production-writer and package/runtime results are linked above.
 
 ## Concrete ordinary generics
 
@@ -82,4 +85,4 @@ The [generic swap controls](generic-swap/CASES.json) freeze the distinction:
 original check admitted the readonly swap, while run already refused it during
 entry specialization. That baseline demonstrates an admission discrepancy,
 not a wrong executed value. Explicit edit and physical Core controls keep their
-existing swap behavior. Corrected build and gate results remain separate.
+existing swap behavior. Corrected build and gate results remain separate in the retained qualification.

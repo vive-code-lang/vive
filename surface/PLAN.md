@@ -16,9 +16,19 @@ Do not rerun these completed cohorts merely because documentation changes.
 The three admitted assignment-publication faults are now detected and retained.
 Exact zero-binding public owning-provider aliases also qualify through real
 Reference/native callers; their [gate](tests/modules/public-owning-returns/ALIASES.json)
-retains the earlier explicit-helper evidence separately. Next execute the bounded
-[private-helper inference experiment](tests/inference/private-package/CONTRACT.md)
-under [#434](https://github.com/vive-code-lang/vive/issues/434).
+retains the earlier explicit-helper evidence separately. The bounded
+[private-helper experiment](tests/inference/private-package/QUALIFIED.json) now
+passes internally under[#434](https://github.com/vive-code-lang/vive/issues/434).
+Its readonly prerequisite also passes concrete scalar/callee/package and
+ordinary generic-instance gates. Preserve the first failures and exact pins.
+Next integrate the per-header overlay against the separately frozen
+[EBML packet](tests/inference/private-package/ebml/CONTRACT.md), with identical
+solved types in both Source.Module header passes. Explicit/default controls
+pass Core/package/Reference/native; untouched type-hole admission remains open.
+The declaration comparison is23explicit/16default/15type-hole tokens, so do not
+justify a broad inferencer or efficiency claim from annotation savings alone.
+Measure compiler cost and agent reliability; keep public, mode and exit policy
+explicit. Initial inferred helpers are call-free, local, monomorphic words.
 Coordinate shared compiler paths with Jeff, freeze independent behavior before
 implementation, and keep public custody/error policy explicit. Wider loan,
 owning-carrier and protocol coverage must be qualified independently. Prefer a

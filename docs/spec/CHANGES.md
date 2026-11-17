@@ -4363,3 +4363,5 @@ Interface review at `b3d8c2c3cbbf613b6ae78b1b362ce8de2a13e752`: Review dispatch 
 Interface review at `0c8d8e97015214cb4816125714f7a8cfd8b538cd`: Review procedure-local inference for scalar expression tuples and join initialization.
 
 Interface review at `85c46ef24447e5e4d43b046ff7baf8594318bfcb`: Review typed floating expressions and bit-preserving copies in logical frames
+
+Interface review at `9a74408a178e1391d2cb8f78ac6207ff549016a8`: Reviewed readonly obligations and ordinary generic roots alongside retained nested fields, literal alternatives, complete calls, scalar tuples and typed floating expressions; both teams clauses preserved
