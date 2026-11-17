@@ -53,7 +53,13 @@ class MatchReturnArms(unittest.TestCase):
             if row['expected']=='S_SYNTAX':
                 self.assertEqual(caught.exception.code,'S_SYNTAX')
             else:
-                self.assertIn(caught.exception.code,('S_TYPE','S_CALL','S_UNSUPPORTED'))
+                # Ok has no constructor context for this scalar return.
+                self.assertEqual(caught.exception.code,'S_NAME')
+
+    def test_known_bool_cannot_replace_a_scalar_numeric_return(self):
+        source=CANDIDATE.replace('return Out(value)+Out(mode);','return true;',1)
+        with self.assertRaises(Diagnostic) as caught: check(source)
+        self.assertEqual(caught.exception.code,'S_TYPE')
 
     def test_exhaustiveness_and_duplicate_tags_still_refuse(self):
         source='module m; domain N=0..1; sum R { V(N), E } f(r:R)->N { match r { BODY } }'
