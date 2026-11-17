@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Ownership of the native FFmpeg context, frame queue and transform handles.
+import preset.vive
+import tables.vive
+places: word
+arithmetic wrapping
+
+extern c allocate job channels rate block -> ok = ff_ves_allocate
+extern c init_book job b dim stored count minimum delta radix lengths_at quant_at -> ok = ff_ves_init_book
+extern c set_floor job partitions classes multiplier bits values = ff_ves_floor
+extern c set_class job c dim subclass master = ff_ves_class
+extern c sort_posts job -> status = ff_ves_sort
+extern c set_residue job kind begin end size count master = ff_ves_residue
+extern c set_limits job class book = ff_ves_limits
+extern c set_mapping job submaps coupling magnitude angle = ff_ves_mapping
+extern c set_mode job index block mapping = ff_ves_mode
+extern c workspace job span channels -> ok = ff_ves_workspace
+extern c init_dsp job -> ok = ff_ves_dsp
+extern c transform job slot window_index length -> status = ff_ves_transform
+extern c open_headers job rate -> ok = ff_ves_headers
+extern c start_queue job quality samples padding = ff_ves_start
+extern c count_books job -> n = ff_ves_count_books
+extern c release_book job book = ff_ves_release_book
+extern c release_context job = ff_ves_release
+extern c uninit_transform job slot = ff_ves_uninit_transform
+extern c close_queues job = ff_ves_close_queues
+
+fn ves_open job channels rate qscale global denominator oom bug -> status
+  if channels != 2 return 0xffffffffffffffff
+  block = 11
+  ok = allocate(job, channels, rate, block)?
+  if !ok return oom
+  llen, qlen = 0, 0
+  for b in 0..29
+    d, stored, n, minimum, step, radix = ves_book(b)?
+    ok = init_book(job,b,d,stored,n,minimum,step,radix,llen,qlen)?
+    if !ok return oom
+    llen += stored
+    qlen += radix
+  set_floor(job, 8, 5, 2, block-1, 29)?
+  for c in 0..5
+    d, bits, master = ves_class(c)?
+    set_class(job,c,d,bits,master)?
+  ret = sort_posts(job)?
+  if ret return bug
+  set_residue(job,2,0,1600,32,10,15)?
+  for c in 0..10
+    book = 0
+    for p in 0..8
+      book = ves_cascade(c,p)?
+      if book
+        break
+    set_limits(job,c,book)?
+  set_mapping(job,1,1,0,1)?
+  for mode in 0..2
+    set_mode(job,mode,mode,0)?
+  length = 1 << block
+  ok = workspace(job,length,channels)?
+  if !ok return oom
+  ok = init_dsp(job)?
+  if !ok return oom
+  for window in 0..2
+    ret = transform(job,window,block-6,length/2)?
+    if ret >> 63 return ret
+  quality = ves_quality(qscale,global,denominator)?
+  ok = open_headers(job,rate)?
+  if !ok return oom
+  start_queue(job,quality,64,length/2)?
+  return 0
+
+fn ves_close job
+  n = count_books(job)?
+  for b in 0..n
+    release_book(job, b)?
+  release_context(job)?
+  for window in 0..2
+    uninit_transform(job,window)?
+  close_queues(job)?

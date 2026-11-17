@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Native Vorbis encoder configuration from FFmpeg, copyright 2006 Oded Shimon.
+import ../common.vive
+places: word
+arithmetic wrapping
+
+# Dimension, supplied lengths, full alphabet size, unsigned magnitude of the
+# negative minimum, and positive step. Books with no step have no vector lookup.
+private table descriptions u16
+  2 16 16 0 0       2 8 8 0 0        2 256 256 0 0
+  2 64 64 0 0       2 128 128 0 0    2 32 32 0 0
+  2 96 96 0 0       2 32 32 0 0      2 96 96 0 0
+  2 17 17 0 0       2 32 32 0 0      2 78 78 0 0
+  2 17 17 0 0       2 32 32 0 0      2 78 78 0 0
+  2 100 100 0 0     8 1641 6561 1 1  4 443 625 2 1
+  4 105 625 2 1     2 68 81 4 1      2 81 81 4 1
+  2 289 289 8 1     4 81 81 11 11    2 121 121 5 1
+  2 169 169 30 5    2 25 25 2 1      2 169 169 1530 255
+  2 225 225 119 17  2 289 289 8 1
+end
+
+fn ves_book index -> dimension stored entries minimum delta radix
+  at = index*5
+  d = descriptions[at]
+  len = descriptions[at+1]
+  n = descriptions[at+2]
+  base = descriptions[at+3]
+  step = descriptions[at+4]
+  count = 0
+  if step
+    count = vorbis_nth_root(n, d)?
+  return d, len, n, base, step, count
+
+table ves_partition u8
+  0 1 2 2 3 3 4 4
+end
+
+# Dimension, subclass bits, master book, and subclass books plus one.
+private table classes u8
+  3 0 0 5 0 0 0
+  4 1 0 6 7 0 0
+  3 1 1 8 9 0 0
+  4 2 2 0 10 11 12
+  3 2 3 0 13 14 15
+end
+
+fn ves_class index -> dim subclass master
+  at = index*7
+  return classes[at], classes[at+1], classes[at+2]
+
+fn ves_subbook index slot -> plus_one
+  return classes[index*7+3+slot]
+
+table ves_post u16
+  0 1024 93 23 372 6 46 186 750 14 33 65 130 260 556 3 10 18 28 39 55 79 111 158 220 312 464 650 850
+end
+
+fn ves_cascade class pass -> book_plus_one
+  if class == 0 return 0
+  if class < 7
+    if pass == 2 return 16+class
+    return 0
+  if pass < 2 return 23+2*(class-7)+pass
+  if class == 9 && pass == 2 return 29
+  return 0
