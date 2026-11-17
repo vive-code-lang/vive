@@ -1,0 +1,280 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Channel analysis and adaptive masking thresholds for the 3GPP AAC encoder.
+import thresholds.vive
+import math.vive
+import ../bandwidth.vive
+places: word
+arithmetic wrapping
+
+extern c group_size job -> count = ff_vive_apsya_group
+extern c channel_select job index -> analysis = ff_vive_apsya_select
+extern c measure_spectrum job cutoff = ff_vive_apsya_measure
+extern c frame_info job -> windows bands previous current = ff_vive_apsya_frame
+extern c coding job -> bitrate rate channels cutoff qscale quality model_bitrate = ff_vive_apsya_coding
+extern c reservoir job -> bits size previous low high = ff_vive_apsya_reservoir
+extern c minmax job low high = ff_vive_apsya_minmax
+extern c publish_entropy job pe = ff_vive_apsya_entropy
+extern c allocate_bits job previous alloc = ff_vive_apsya_alloc
+extern c band_handle job i -> band = ff_vive_apsya_band
+extern c coefficients job g -> ath min_snr lo_thr hi_thr lo_energy hi_energy = ff_vive_apsya_coeffs
+extern c snr_store job g value = ff_vive_apsya_set_snr
+extern c band_state band -> energy threshold pe constant active avoid norm = ff_vive_apsya_state
+extern c set_thr band value = ff_vive_apsya_thr
+extern c set_quiet band value = ff_vive_apsya_quiet
+extern c prev_quiet job i -> threshold = ff_vive_apsya_previous
+extern c holes band state = ff_vive_apsya_holes
+extern c set_norm band value = ff_vive_apsya_norm
+extern c spread_get job i -> value = ff_vive_apsya_spread
+extern c spread_put job i value = ff_vive_apsya_store_spread
+extern c width_of job g -> value = ff_vive_apsya_width
+extern c publish_band job i threshold energy spread bits = ff_vive_apsya_publish
+extern c advance_frame job = ff_vive_apsya_advance
+
+private fn spread_window job begin bands
+  first = band_handle(job,begin)?
+  energy, thr, pe, constant, active, avoid, norm = band_state(first)?
+  spread_put job 0 energy ?
+  for g in 1..bands
+    i = begin+g
+    old = band_handle(job,i-1)?
+    band = band_handle(job,i)?
+    prev_energy, prev, p0, c0, a0, h0, n0 = band_state(old)?
+    energy, thr, pe, constant, active, avoid, norm = band_state(band)?
+    ath, snr, lo, hi, el, eh = coefficients(job,g)?
+    v = psy_mul(prev,hi)?
+    v = psy_max(thr,v)?
+    set_thr band v ?
+    prev = spread_get(job,i-1)?
+    v = psy_mul(prev,eh)?
+    v = psy_max(energy,v)?
+    spread_put job i v ?
+  g = bands
+  while g > 1
+    g -= 1
+    i = begin+g-1
+    band = band_handle(job,i)?
+    next = band_handle(job,i+1)?
+    e0, next_thr, p0, c0, a0, h0, n0 = band_state(next)?
+    energy, thr, pe, constant, active, avoid, norm = band_state(band)?
+    ath, snr, lo, hi, el, eh = coefficients(job,g-1)?
+    v = psy_mul(next_thr,lo)?
+    v = psy_max(thr,v)?
+    set_thr band v ?
+    current = spread_get(job,i)?
+    following = spread_get(job,i+1)?
+    following = psy_mul(following,el)?
+    v = psy_max(current,following)?
+    spread_put job i v ?
+
+private fn prepare_window job begin bands pre_echo hole pe0 a0 lines0 -> entropy sum lines
+  pe, a, total = pe0, a0, lines0
+  for g in 0..bands
+    i = begin+g
+    band = band_handle(job,i)?
+    e, thr, p, c, active, avoid, norm = band_state(band)?
+    ath, snr, low, high, lo_e, hi_e = coefficients(job,g)?
+    quiet = psy_max(thr,ath)?
+    set_quiet band quiet ?
+    thr = quiet
+    if pre_echo
+      previous = prev_quiet(job,i)?
+      limited = psy_pre_limit(previous)?
+      limited = psy_min(thr,limited)?
+      floor = psy_pre_floor(thr)?
+      thr = psy_max(floor,limited)?
+    set_thr band thr ?
+    p = psy_band_pe(band)?
+    e, thr, ignored, c, active, avoid, norm = band_state(band)?
+    pe = psy_add(pe,p)?
+    a = psy_add(a,c)?
+    total = psy_add(total,active)?
+    spread = spread_get(job,i)?
+    spread = psy_mul(spread,hole)?
+    wall = psy_lt(e,spread)?
+    too_high = psy_lt(0x3f800000,snr)?
+    state = if wall || too_high then 0 else 1
+    holes band state ?
+  return pe,a,total
+
+private fn desired_entropy job qscale quality pe windows -> result
+  bits, size, previous, low, high = reservoir(job)?
+  if qscale
+    q = psy_number(quality)?
+    target = psy_target(pe,q)?
+    desired = psy_to_bits(target)?
+    desired = psy_min(0x45200000,desired)?
+    target = psy_to_pe(desired)?
+    if bits && (bits >> 31) == 0
+      desired = psy_to_bits(target)?
+      desired = psy_min(0x45200000,desired)?
+      target = psy_to_pe(desired)?
+    high = psy_max(pe,high)?
+    low = psy_min(pe,low)?
+    minmax job low high ?
+  else
+    count = psy_demand(job,pe,bits,size,windows == 8)?
+    desired = psy_number(count)?
+    target = psy_to_pe(desired)?
+    if bits && (bits >> 31) == 0
+      fb = psy_number(bits)?
+      denom = psy_to_pe(fb)?
+      scale = psy_div(previous,denom)?
+      scale = psy_max(0x3f59999a,scale)?
+      scale = psy_min(0x3f933333,scale)?
+      target = psy_mul(target,scale)?
+  previous = psy_to_pe(desired)?
+  alloc = psy_int(desired)?
+  allocate_bits job previous alloc ?
+  return target
+
+private fn first_adjust job windows bands desired pe0 a0 lines0 -> entropy last_reduction
+  pe,a,lines = pe0,a0,lines0
+  r = 0x7fc00000
+  for w in 0..windows
+    r = aac_psy_reduction(a,desired,pe,lines)?
+    pe = a = lines = 0
+    for g in 0..bands
+      band = band_handle(job,16*w+g)?
+      ath,snr,lo,hi,el,eh = coefficients(job,g)?
+      v = psy_reduced(band,snr,r)?
+      set_thr band v ?
+      band_pe = psy_band_pe(band)?
+      energy,thr,p,constant,active,avoid,norm = band_state(band)?
+      pe = psy_add(pe,band_pe)?
+      a = psy_add(a,constant)?
+      lines = psy_add(lines,active)?
+  return pe,r
+
+private fn second_adjust job windows bands desired pe0 r0 -> entropy factor delta
+  pe,r = pe0,r0
+  norm_sum = diff = 0
+  for pass in 0..2
+    open_pe = total = lines = 0
+    for w in 0..windows
+      for g in 0..bands
+        band = band_handle(job,16*w+g)?
+        e,thr,p,c,active,avoid,norm = band_state(band)?
+        if avoid != 2
+          open_pe = psy_add(open_pe,p)?
+          total = psy_add(total,c)?
+          lines = psy_add(lines,active)?
+    closed = psy_minus(pe,open_pe)?
+    target = psy_minus(desired,closed)?
+    target = psy_max(target,0)?
+    active_now = psy_lt(0,lines)?
+    if active_now
+      r = aac_psy_reduction(total,target,open_pe,lines)?
+    pe = 0
+    for w in 0..windows
+      for g in 0..bands
+        band = band_handle(job,16*w+g)?
+        if active_now
+          ath,snr,lo,hi,el,eh = coefficients(job,g)?
+          v = psy_reduced(band,snr,r)?
+          set_thr band v ?
+        p = psy_band_pe(band)?
+        pe = psy_add(pe,p)?
+        e,thr,p,c,active,avoid,norm = band_state(band)?
+        positive = psy_lt(0,thr)?
+        norm = 0
+        if positive
+          norm = psy_div(active,thr)?
+        set_norm band norm ?
+        norm_sum = psy_add(norm_sum,norm)?
+    diff = psy_minus(desired,pe)?
+    bound = psy_mul(0x3d4ccccd,desired)?
+    large = psy_lt(bound,diff & 0x7fffffff)?
+    if large return pe,norm_sum,diff
+  return pe,norm_sum,diff
+
+private fn linearize job windows bands norm_sum delta
+  norm_fac = 0
+  if (norm_sum & 0x7fffffff) != 0
+    norm_fac = psy_div(0x3f800000,norm_sum)?
+  for w in 0..windows
+    for g in 0..bands
+      band = band_handle(job,16*w+g)?
+      e,thr,p,c,active,avoid,norm = band_state(band)?
+      significant = psy_lt(0x3f000000,active)?
+      if significant
+        candidate = psy_linear(thr,norm,norm_fac,delta,active)?
+        ath,snr,lo,hi,el,eh = coefficients(job,g)?
+        floor = psy_mul(snr,e)?
+        above = psy_lt(floor,candidate)?
+        if above && avoid == 1
+          candidate = psy_max(thr,floor)?
+        set_thr band candidate ?
+
+private fn further job windows bands desired pe0
+  pe = pe0
+  g = bands
+  while g != 0
+    needed = psy_lt(desired,pe)?
+    if !needed return
+    g -= 1
+    for w in 0..windows
+      band = band_handle(job,16*w+g)?
+      e,thr,p,c,active,avoid,norm = band_state(band)?
+      ath,snr,lo,hi,el,eh = coefficients(job,g)?
+      if avoid
+        below = psy_lt(snr,0x3f4b5918)?
+        if below
+          snr_store job g 0x3f4b5918 ?
+          value = psy_mul(e,0x3f4b5918)?
+          set_thr band value ?
+          d = psy_fallback(active,p)?
+          pe = psy_add(pe,d)?
+
+private fn analyze job
+  windows,bands,prev,current = frame_info(job)?
+  bitrate,rate,channels,cutoff,qscale,quality,per_channel = coding(job)?
+  if !cutoff
+    if qscale
+      cutoff = rate/2
+    else
+      cutoff = aac_bitrate_cutoff(bitrate/channels,rate)?
+  cutoff = cutoff*2048/windows/rate
+  measure_spectrum job cutoff ?
+  pe = a = lines = 0
+  if per_channel <= 32000
+    v = psy_number(per_channel)?
+    v = psy_base(v)?
+    pe = psy_max(0x42480000,v)?
+  hole = if windows == 8 then 0x3f2147ae else 0x3f000000
+  for w in 0..windows
+    begin = w*16
+    spread_window job begin bands ?
+    pre_echo = current != 3 && (w != 0 || prev != 1)
+    pe,a,lines = prepare_window(job,begin,bands,pre_echo,hole,pe,a,lines)?
+  publish_entropy job pe ?
+  if !quality
+    quality = 120
+  desired = desired_entropy(job,qscale,quality,pe,windows)?
+  reduce = psy_lt(desired,pe)?
+  if reduce
+    pe,r = first_adjust(job,windows,bands,desired,pe,a,lines)?
+    pe,norm,diff = second_adjust(job,windows,bands,desired,pe,r)?
+    margin = psy_mul(0x3f933333,desired)?
+    small = psy_lt(pe,margin)?
+    if small
+      linearize job windows bands norm diff ?
+    else
+      further job windows bands desired pe ?
+  for w in 0..windows
+    for g in 0..bands
+      i = w*16+g
+      band = band_handle(job,i)?
+      e,thr,p,c,active,avoid,norm = band_state(band)?
+      n = width_of(job,g)?
+      f = psy_number(n)?
+      spread = psy_spread(active,f)?
+      b = psy_to_bits(p)?
+      bits = psy_int(b)?
+      publish_band job i thr e spread bits ?
+  advance_frame job ?
+
+fn aac_psy_analyze job
+  n = group_size(job)?
+  for ch in 0..n
+    current = channel_select(job,ch)?
+    analyze current ?

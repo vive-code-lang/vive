@@ -1,0 +1,150 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# USAC spatial framing, smoothing and transient phase syntax, copyright 2024 Lynne.
+places: word
+arithmetic wrapping
+private table mps_frequency_bands u8
+  255 28 20 14 10 7 5 4
+end
+private table mps_smooth_stride u8
+  1 2 5 28
+end
+extern c mps_read job width -> value = ff_vive_usac_mps_read
+extern c mps_framing job framing count = ff_vive_usac_mps_framing
+extern c mps_set job i value = ff_vive_usac_mps_set
+extern c mps_last job idx -> slot = ff_vive_usac_mps_last
+extern c mps_entropy job kind bands independent -> code = ff_vive_usac_mps_entropy
+extern c mps_map job kind bands extend = ff_vive_usac_mps_map
+extern c mps_report job kind code = ff_vive_usac_mps_report
+extern c mps_opd job smooth = ff_vive_usac_mps_opd
+extern c mps_clear job = ff_vive_usac_mps_clear
+extern c mps_mode job i mode = ff_vive_usac_mps_mode
+extern c mps_time job i time = ff_vive_usac_mps_time
+extern c mps_stride job i stride = ff_vive_usac_mps_stride
+extern c mps_smooth job i j value = ff_vive_usac_mps_smooth
+extern c mps_tsd_enabled job enabled = ff_vive_usac_mps_tsd_enabled
+extern c mps_shaping job enabled = ff_vive_usac_mps_shaping
+extern c mps_shape_ch job i enabled = ff_vive_usac_mps_shape_ch
+extern c mps_reshape job -> code = ff_vive_usac_mps_reshape
+extern c mps_slots job count = ff_vive_usac_mps_slots
+extern c mps_phase job i phase = ff_vive_usac_mps_phase
+
+# Combinatorial numbering of the transient slots. The syntax uses the
+# original decoder's signed 32-bit comparison with the binomial coefficient.
+private fn transient_mask job slots transients -> mask
+  p = transients + 1
+  quotient = slots / p
+  clz leading quotient
+  width = 63 - leading
+  rank = mps_read(job, width)?
+  bits = 0
+  k = slots
+  while k
+    k -= 1
+    if p > k
+      low = if k == 63 then 0xffffffffffffffff else ((1 << (k + 1)) - 1)
+      return bits | low
+    c = k - p + 1
+    h = 2
+    while h <= p
+      c = c * (k - p + h) / h
+      h += 1
+    limit = c & 0xffffffff
+    if limit >= 0x80000000 || (rank < 0x80000000 && rank >= limit)
+      rank = (rank - c) & 0xffffffff
+      bits |= 1 << k
+      p -= 1
+      if !p return bits
+  return bits
+
+fn usac_mps_frame job high_rate freq core phase phase_bands shape independent -> status
+  bands = mps_frequency_bands[freq]
+  framing = 0
+  count = 2
+  if high_rate
+    framing = mps_read(job, 1)?
+    raw = mps_read(job, 3)?
+    count = raw + 1
+  mps_framing job framing count ?
+  width = if core == 4 then 6 else 5
+  slots = 1 << width
+  if framing
+    i = 0
+    while i < count
+      at = mps_read(job, width)?
+      mps_set job i at ?
+      i += 1
+  indep = independent
+  if !indep
+    indep = mps_read(job, 1)?
+  last = mps_last(job, count - 1)?
+  extend = last != (slots - 1)
+  kind = 0
+  while kind < 2
+    code = mps_entropy(job, kind, bands, indep)?
+    if code
+      mps_report job kind code ?
+      return code
+    mps_map job kind bands extend ?
+    kind += 1
+  if phase
+    yes = mps_read(job, 1)?
+    if yes
+      flag = mps_read(job, 1)?
+      mps_opd job flag ?
+      code = mps_entropy(job, 2, phase_bands, indep)?
+      mps_map job 2 bands extend ?
+      if code
+        mps_report job 2 code ?
+        return code
+  mps_clear job ?
+  if high_rate
+    i = 0
+    while i < count
+      mode = mps_read(job, 2)?
+      mps_mode job i mode ?
+      if mode >= 2
+        time = mps_read(job, 2)?
+        mps_time job i time ?
+      if mode >= 3
+        scale = mps_read(job, 2)?
+        mps_stride job i scale ?
+        stride = mps_smooth_stride[scale]
+        n = (bands - 1) / (stride + 1)
+        j = 0
+        while j < n
+          bit = mps_read(job, 1)?
+          mps_smooth job i j bit ?
+          j += 1
+      i += 1
+  tsd = 0
+  if shape == 3
+    tsd = mps_read(job, 1)?
+  else
+    if shape
+      yes = mps_read(job, 1)?
+      mps_shaping job yes ?
+      if yes
+        ch = 0
+        while ch < 2
+          on = mps_read(job, 1)?
+          mps_shape_ch job ch on ?
+          ch += 1
+        if shape == 2
+          code = mps_reshape(job)?
+          if code
+            mps_report job 3 code ?
+            return code
+  mps_tsd_enabled job tsd ?
+  if tsd
+    w = width - 1
+    transients = mps_read(job, w)?
+    mps_slots job transients ?
+    bits = transient_mask(job, slots, transients)?
+    i = 0
+    while i < slots
+      angle = 0
+      if (bits >> i) & 1
+        angle = mps_read(job, 3)?
+      mps_phase job i angle ?
+      i += 1
+  return 0

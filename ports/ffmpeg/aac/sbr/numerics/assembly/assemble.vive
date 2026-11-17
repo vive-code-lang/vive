@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG-4 SBR high-frequency assembly, FFmpeg (c) 2008–2009 Robert Swain
+# and (c) 2009–2010 Alex Converse.
+import ../numeric.vive
+import ../../../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+fn assembly_history history:mutbytes, levels env:bytes, nenv bands old smooth reset width
+  row = 48 * width
+  count = bands * width
+  first = 2 * env[0]
+  if smooth
+    for i in 0..4
+      at = (first + i) * row
+      if reset
+        invoke byte_copy_into levels[0,count] history[at,count] ?
+      else
+        # The prior frame supplies four complete history rows.
+        from = (2 * old + i) * row
+        for part in 0..(row / 4)
+          history.u32le[at + part * 4] = history.u32le[from + part * 4]
+  for e in 0..nenv
+    lo = 2 * env[e]
+    hi = 2 * env[e + 1]
+    source = e * row
+    for slot in lo..hi
+      at = (smooth + slot) * row
+      invoke byte_copy_into levels[source,count] history[at,count] ?
+
+family SBRAssembly(kind, width, fixed)
+  places: word
+  arithmetic wrapping
+
+  extern c noescape hf_gain job, dst:mutbytes, gain:bytes, kx bands slot = ff_vive_sbr_assembly_gain_{kind}
+  extern c noescape hf_noise job, dst:mutbytes, sine noise:bytes, index phase kx bands = ff_vive_sbr_assembly_noise_{kind}
+
+  private fn assembly_smooth_{kind} dst:mutbytes, history:bytes, slot bands big
+    representation = fixed
+    for m in 0..bands
+      acc = 0
+      for j in 0..5
+        value = sbr_level_at(history, (slot + 4 - j) * 48 + m, representation, big)?
+        acc = assembly_tap_{kind}(acc, value, j)?
+      sbr_put_level(dst, m, acc, representation, big)?
+
+  private fn assembly_row_{kind} job, dst:mutbytes, g q tone:bytes, kx bands slot index phase attack big
+    # The HF analysis buffer carries two slots of lookahead.
+    source = slot + 2
+    hf_gain job dst g kx bands source ?
+    if attack
+      assembly_attack_{kind}(dst, tone, kx, bands, phase, big)?
+    else
+      hf_noise job dst tone q index phase kx bands ?
+
+  fn aac_sbr_assemble_{kind} job, dst gains noises gwork qwork:mutbytes, levels floor tone env:bytes, nenv previous mode reset kx bands attack0 attack1 index0 phase0 big -> final_index final_phase
+    word_bytes = width
+    smooth = 0
+    if mode == 0
+      smooth = 4
+    assembly_history(gains, levels, env, nenv, bands, previous, smooth, reset, word_bytes)?
+    assembly_history(noises, floor, env, nenv, bands, previous, smooth, reset, word_bytes)?
+    index, phase = index0, phase0
+    row = 48 * width
+    for e in 0..nenv
+      lo = 2 * env[e]
+      hi = 2 * env[e + 1]
+      at = e * row
+      attack = e == attack0 || e == attack1
+      for slot in lo..hi
+        out = (slot * 64 + kx) * 8
+        span = (64 - kx) * 8
+        if smooth && !attack
+          assembly_smooth_{kind}(gwork, gains, slot, bands, big)?
+          assembly_smooth_{kind}(qwork, noises, slot, bands, big)?
+          invoke assembly_row_{kind} job dst[out,span] gwork qwork tone[at,row] kx bands slot index phase attack big ?
+        else
+          # The gain uses the history offset. The unsmoothed noise uses the
+          # current slot, and an attack envelope only consumes the gain.
+          gat = (slot + smooth) * row
+          qat = slot * row
+          invoke assembly_row_{kind} job dst[out,span] gains[gat,row] noises[qat,row] tone[at,row] kx bands slot index phase attack big ?
+        index = (index + bands) & 511
+        phase = (phase + 1) & 3
+    return index, phase

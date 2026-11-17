@@ -1,0 +1,22 @@
+--- a/libavcodec/aac/aacdec_usac.c
++++ b/libavcodec/aac/aacdec_usac.c
+@@ -995,6 +995,10 @@
+     return 0;
+ }
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_USAC
++#include <vive_usac_reconstruction_adapter.h>
++#else
+ /* 7.2.4 Generation of random signs for spectral noise filling
+  * This function is exactly defined, though we've helped the definition
+  * along with being slightly faster. */
+@@ -1361,6 +1365,8 @@
+     }
+ }
+ 
++#endif
++
+ static const uint8_t mps_fr_nb_bands[8] = {
+     255 /* Reserved */, 28, 20, 14, 10, 7, 5, 4,
+ };

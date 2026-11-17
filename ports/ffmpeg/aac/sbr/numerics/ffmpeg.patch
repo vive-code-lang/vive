@@ -1,0 +1,94 @@
+--- a/libavcodec/aacsbr.c
++++ b/libavcodec/aacsbr.c
+@@ -48,4 +48,5 @@
+  * @return correctly rounded float
+  */
++#if !CONFIG_LIBVIVE_AAC_SBR
+ static av_always_inline float exp2fi(int x) {
+     /* Normal range */
+@@ -62,4 +63,5 @@
+         return 0;
+ }
++#endif
+ 
+ static void aacsbr_func_ptr_init(AACSBRContext *c);
+@@ -84,4 +86,7 @@
+ 
+ /// Dequantization and stereo decoding (14496-3 sp04 p203)
++#if CONFIG_LIBVIVE_AAC_SBR
++#include <sbr_levels_adapter.h>
++#else
+ static void sbr_dequant(SpectralBandReplication *sbr, int id_aac)
+ {
+@@ -146,4 +151,5 @@
+     }
+ }
++#endif
+ 
+ /** High Frequency Generation (14496-3 sp04 p214+) and Inverse Filtering
+@@ -151,4 +157,7 @@
+  * Warning: This routine does not seem numerically stable.
+  */
++#if CONFIG_LIBVIVE_AAC_SBR
++#include <sbr_inverse_adapter.h>
++#else
+ static void sbr_hf_inverse_filter(SBRDSPContext *dsp,
+                                   float (*alpha0)[2], float (*alpha1)[2],
+@@ -204,6 +213,10 @@
+     }
+ }
++#endif
+ 
+ /// Chirp Factors (14496-3 sp04 p214)
++#if CONFIG_LIBVIVE_AAC_SBR
++#include <sbr_chirp_adapter.h>
++#else
+ static void sbr_chirp(SpectralBandReplication *sbr, SBRData *ch_data)
+ {
+@@ -225,4 +238,5 @@
+     }
+ }
++#endif
+ 
+ /**
+--- a/libavcodec/aacsbr_fixed.c
++++ b/libavcodec/aacsbr_fixed.c
+@@ -149,4 +149,7 @@
+ 
+ /// Dequantization and stereo decoding (14496-3 sp04 p203)
++#if CONFIG_LIBVIVE_AAC_SBR
++#include <sbr_levels_adapter.h>
++#else
+ static void sbr_dequant(SpectralBandReplication *sbr, int id_aac)
+ {
+@@ -226,4 +229,5 @@
+     }
+ }
++#endif
+ 
+ /** High Frequency Generation (14496-3 sp04 p214+) and Inverse Filtering
+@@ -231,4 +235,7 @@
+  * Warning: This routine does not seem numerically stable.
+  */
++#if CONFIG_LIBVIVE_AAC_SBR
++#include <sbr_inverse_adapter.h>
++#else
+ static void sbr_hf_inverse_filter(SBRDSPContext *dsp,
+                                   int (*alpha0)[2], int (*alpha1)[2],
+@@ -363,6 +370,10 @@
+     }
+ }
++#endif
+ 
+ /// Chirp Factors (14496-3 sp04 p214)
++#if CONFIG_LIBVIVE_AAC_SBR
++#include <sbr_chirp_adapter.h>
++#else
+ static void sbr_chirp(SpectralBandReplication *sbr, SBRData *ch_data)
+ {
+@@ -390,4 +401,5 @@
+     }
+ }
++#endif
+ 
+ /**

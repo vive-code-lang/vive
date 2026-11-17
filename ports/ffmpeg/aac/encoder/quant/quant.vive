@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 AAC spectral codebook trellis. Each row holds 15 reachable
+# book choices; each choice records bit cost, section run and predecessor.
+places: word
+arithmetic wrapping
+extern c band job index -> source_book zero width = ff_vive_aaceq_band
+extern c spectral_bits job start size sf_index book -> bits = ff_vive_aaceq_spectral_bits
+extern c write_bits job width value = ff_vive_aaceq_put
+extern c assign_band job index book empty = ff_vive_aaceq_assign
+
+fn aaceq_wire book -> wire
+  if book < 12 return book
+  return book + 1
+
+private fn input_book source -> book
+  if source < 12 return source
+  if source == 12 return 0
+  return source - 1
+
+# These costs count integral syntax bits. They stay exact throughout the
+# AAC limit (far below the binary32 exact-integer limit of the stock path).
+fn aaceq_sections job win group windows max_band, path stack:mutbytes
+  run_bits = 5
+  if windows == 8
+    run_bits = 3
+  escape = (1 << run_bits) - 1
+  cost = run_bits + 4
+  cb = 0
+  while cb < 15
+    at = cb * 8
+    path.u32le[at] = cost
+    path[at + 4] = 255
+    path[at + 5] = 0
+    cb += 1
+  minimum, winner = 0x3fffffff, 0
+  start = win * 128
+  swb = 0
+  while swb < max_band
+    index = win * 16 + swb
+    source, zero, size = band(job, index)?
+    lo = input_book(source)?
+    previous, parent = minimum, winner
+    minimum, winner = 0x3fffffff, 0
+    cb = 0
+    while cb < 15
+      at = (swb * 15 + cb) * 8
+      next = at + 120
+      cost, prev, run = 61450, 255, 0
+      wire = aaceq_wire(cb)?
+      if zero
+        if cb != 0
+          goto save
+      else
+        if cb < lo
+          goto save
+        if cb >= 12 && wire != source
+          goto save
+      added = 0
+      if !zero
+        lane = 0
+        while lane < group
+          first = start + lane * 128
+          bits = spectral_bits(job, first, size, index, wire)?
+          added += bits
+          lane += 1
+      run = path[at + 5] + 1
+      keep = path.u32le[at] + added
+      # The reference bit-count estimate changes at 7/15 for short windows
+      # and 31/63 for long windows. Emission below uses the AAC escape code.
+      if run & (run + 1) == 0 && escape <= run
+        keep += run_bits
+      fresh = previous + added + run_bits + 4
+      if fresh < keep
+        cost, prev, run = fresh, parent, 1
+      else
+        cost, prev = keep, cb
+      if cost < minimum
+        minimum, winner = cost, cb
+      save:
+      path.u32le[next] = cost
+      path[next + 4] = prev
+      path[next + 5] = run
+      cb += 1
+    start += size
+    swb += 1
+  # The final minimum also considers sentinel paths, preserving first ties.
+  base = max_band * 120
+  minimum = path.u32le[base]
+  winner, cb = 0, 1
+  while cb < 15
+    at = base + cb * 8
+    cost = path.u32le[at]
+    if cost < minimum
+      winner, minimum = cb, cost
+    cb += 1
+  length = 0
+  pos = max_band
+  while pos
+    at = (pos * 15 + winner) * 8
+    run = path[at + 5]
+    stack[length * 2] = winner
+    stack[length * 2 + 1] = run
+    first = pos - run + 1
+    at = (first * 15 + winner) * 8
+    winner = path[at + 4]
+    pos -= run
+    length += 1
+  index = win * 16
+  while length
+    length -= 1
+    cb = stack[length * 2]
+    run = stack[length * 2 + 1]
+    wire = aaceq_wire(cb)?
+    write_bits job 4 wire ?
+    empty = 0
+    if !wire
+      empty = 1
+    i = 0
+    while i < run
+      assign_band job index wire empty ?
+      index += 1
+      i += 1
+    while escape <= run
+      write_bits job run_bits escape ?
+      run -= escape
+    write_bits job run_bits run ?

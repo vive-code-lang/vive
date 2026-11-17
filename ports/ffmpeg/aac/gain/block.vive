@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+family AACCouplingBlock(kind)
+  places: word
+  extern c read_header job -> status groups sign scale = ff_vive_aac_block_{kind}_cce_header
+  extern c read_channel job -> status = ff_vive_aac_block_{kind}_cce_ics
+  extern c read_gains job groups sign scale -> status = ff_vive_aac_block_{kind}_cce_gains
+
+  fn aac_cce_block_{kind} job -> status
+    result, gains, sign, scale = read_header(job)?
+    if result != 0
+      return result
+    result = read_channel(job)?
+    if result != 0
+      return result
+    return read_gains(job, gains, sign, scale)?

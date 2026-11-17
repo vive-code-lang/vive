@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# From FFmpeg aacenc_utils.h, Copyright (C) 2015 Rostislav Pehlivanov.
+places: word
+arithmetic wrapping
+
+private ambient to_int f32.trunc_i32
+private ambient qmax f32.native_expr x0*x1+bits(0x3ecf9097)
+private ambient upper_scale f32.expr log2(x0)*bits(0x40800000)+bits(0x40c00000)+bits(0x430c0000)-bits(0x42100000)
+private ambient less f32.lt
+
+fn aac_qmetric_power value:f32 -> powered:f32
+  let root product:f32
+  fp.sqrt root value
+  fp.mul product value root
+  fp.sqrt powered product
+
+fn aac_qmetric_coefficient value scale rounding:f32 -> index
+  let scaled powered:f32
+  fp.mul scaled value scale
+  powered = aac_qmetric_power(scaled)?
+  fp.add powered powered rounding
+  index = to_int(powered)?
+
+fn aac_qmetric_pow34 raw -> bits
+  let value result:f32
+  fp.from_bits value raw ?
+  result = aac_qmetric_power(value)?
+  return result.bits
+
+fn aac_qmetric_quant raw q bias -> index
+  let value scale rounding:f32
+  fp.from_bits value raw ?
+  fp.from_bits scale q ?
+  fp.from_bits rounding bias ?
+  return aac_qmetric_coefficient(value,scale,rounding)?
+
+fn aac_qmetric_book peak sf, powers books:bytes, big -> book
+  # POW_SF2_ZERO + SCALE_ONE_POS - SCALE_DIV_512 is 304.
+  at = (304-sf)*4
+  raw = powers.u32(big)[at]
+  let v q product:f32
+  fp.from_bits v peak ?
+  fp.from_bits q raw ?
+  product = qmax(v,q)?
+  index = to_int(product)?
+  if index >= books.len return 11
+  return books[index]
+
+fn aac_qmetric_maxsf peak -> scale
+  let value calculated:f32
+  fp.from_bits value peak ?
+  calculated = upper_scale(value)?
+  raw = to_int(calculated)?
+  if raw & 0x80000000 return 0
+  return min(raw,255)
+
+fn aac_qmetric_nearest val, array:bytes, big -> index
+  let v candidate diff error best:f32
+  fp.from_bits v val ?
+  fp.from_bits best 0x7f800000 ?
+  chosen = 0
+  for i in 0..(array.len/4)
+    raw = array.u32(big)[i*4]
+    fp.from_bits candidate raw ?
+    fp.sub diff v candidate
+    fp.mul error diff diff
+    if less(error,best)?
+      chosen = i
+      best = error
+  return chosen
+
+fn aac_qmetric_bark value:f32 -> result:f32
+  let c cubic:f32
+  fp.mul cubic value value
+  fp.mul cubic cubic value
+  fp.from_bits c 0x3b656042 ?
+  fp.mul cubic c cubic
+  fp.from_bits c 0x4568be00 ?
+  fp.div cubic cubic c
+  fp.from_bits c 0x3a83126f ?
+  fp.add result c cubic
+
+fn aac_qmetric_bmax raw -> bits
+  let value result:f32
+  fp.from_bits value raw ?
+  result = aac_qmetric_bark(value)?
+  return result.bits
+
+fn aac_qmetric_lcg state -> next
+  return (state*1664525+1013904223) & 0xffffffff

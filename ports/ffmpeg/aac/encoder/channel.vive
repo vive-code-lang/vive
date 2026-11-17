@@ -1,0 +1,202 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Window grouping and raw_data_block writers from FFmpeg libavcodec/aacenc.c.
+places: word
+places groups zero mask widths:bytes
+arithmetic wrapping
+
+# FFmpeg's native writer maintains one bit cursor for the full output frame.
+extern c put job n value = ff_vive_aace_put
+extern c bit_count job -> bits = ff_vive_aace_count
+extern c scale_at job index -> kind gain = ff_vive_aace_scale_at
+extern c scale_code job index = ff_vive_aace_scale_code
+extern c pulse_at job index -> pos amp = ff_vive_aace_pulse_at
+extern c band_setup job = ff_vive_aace_band_setup
+extern c band_group job window length = ff_vive_aace_band_group
+extern c quantize job start size band_index window = ff_vive_aace_quantize
+extern c channel_ics job = ff_vive_aace_channel_ics
+extern c channel_bands job = ff_vive_aace_channel_bands
+extern c channel_scales job = ff_vive_aace_channel_scales
+extern c channel_pulse job = ff_vive_aace_channel_pulse
+extern c channel_tns job = ff_vive_aace_channel_tns
+extern c channel_spectrum job = ff_vive_aace_channel_spectrum
+
+fn aace_ics job sequence shape bands groups
+  put job 1 0 ?
+  put job 2 sequence ?
+  put job 1 shape ?
+  if sequence == 2
+    put job 4 bands ?
+    w = 1
+    while w < 8
+      bit = 0
+      if !groups[w]
+        bit = 1
+      put job 1 bit ?
+      w += 1
+    return
+  put job 6 bands ?
+  put job 1 0 ?
+
+fn aace_ms job mode windows bands groups mask
+  put job 2 mode ?
+  if mode != 1 return
+  w = 0
+  while w < windows
+    i = 0
+    while i < bands
+      flag = mask[w * 16 + i]
+      put job 1 flag ?
+      i += 1
+    w += groups[w]
+
+fn aace_band_info job special windows groups
+  if special
+    band_setup job ?
+  w = 0
+  while w < windows
+    extent = groups[w]
+    band_group job w extent ?
+    w += extent
+
+fn aace_scales job windows bands groups zero initial
+  normal = initial
+  noise = initial - 90
+  intensity = 0
+  first_noise = 1
+  w = 0
+  while w < windows
+    i = 0
+    while i < bands
+      index = w * 16 + i
+      i += 1
+      if !zero[index]
+        kind, gain = scale_at(job, index)?
+        if kind == 13
+          delta = gain - noise
+          noise = gain
+          if first_noise
+            preamble = delta + 256
+            put job 9 preamble ?
+            first_noise = 0
+            goto done_band
+        else
+          if kind == 14 || kind == 15
+            delta = gain - intensity
+            intensity = gain
+          else
+            delta = gain - normal
+            normal = gain
+        code = delta + 60
+        guard code <= 120
+        scale_code job code ?
+        done_band:
+    w += groups[w]
+
+fn aace_pulse job count start
+  if !count
+    put job 1 0 ?
+    return
+  put job 1 1 ?
+  encoded_count = count - 1
+  put job 2 encoded_count ?
+  put job 6 start ?
+  i = 0
+  while i < count
+    pos, amp = pulse_at(job, i)?
+    put job 5 pos ?
+    put job 4 amp ?
+    i += 1
+
+fn aace_spectrum job windows bands groups zero widths
+  w = 0
+  while w < windows
+    group_end = w + groups[w]
+    start = i = 0
+    while i < bands
+      band_index = w * 16 + i
+      size = widths[i]
+      if !zero[band_index]
+        lane = w
+        while lane < group_end
+          offset = start + lane * 128
+          quantize job offset size band_index w ?
+          lane += 1
+      start += size
+      i += 1
+    w = group_end
+
+fn aace_channel job gain common tns_present has_tns
+  put job 8 gain ?
+  if !common
+    channel_ics job ?
+  channel_bands job ?
+  channel_scales job ?
+  channel_pulse job ?
+  put job 1 tns_present ?
+  if has_tns
+    channel_tns job ?
+  put job 1 0 ?
+  channel_spectrum job ?
+
+fn aace_fill job, name:bytes
+  length = name.len + 2
+  put job 3 6 ?
+  small = min(length, 15)
+  put job 4 small ?
+  if length >= 15
+    extra = length - 14
+    put job 8 extra ?
+  put job 4 0 ?
+  bits = bit_count(job)?
+  pad = (0 - bits) & 7
+  if pad
+    put job pad 0 ?
+  i = 0
+  while i < name.len
+    c = name[i]
+    put job 8 c ?
+    i += 1
+  tail = 12 - pad
+  put job tail 0 ?
+
+fn aace_groups windows bands groups, zeroes:mutbytes -> max_band
+  maximum = w = 0
+  while w < windows
+    limit = bands
+    while limit
+      if !zeroes[w * 16 + limit - 1]
+        goto found
+      limit -= 1
+    found:
+    maximum = max(maximum, limit)
+    w += groups[w]
+  w = 0
+  while w < windows
+    end = w + groups[w]
+    i = 0
+    while i < maximum
+      lane = w
+      empty = 1
+      while lane < end
+        if !zeroes[lane * 16 + i]
+          empty = 0
+          goto publish
+        lane += 1
+      publish:
+      zeroes[w * 16 + i] = empty
+      i += 1
+    w = end
+  return maximum
+
+fn aace_ms_mode windows bands mask -> mode
+  count = w = 0
+  while w < windows
+    i = 0
+    while i < bands
+      if mask[w * 16 + i]
+        count += 1
+      i += 1
+    w += 1
+  if !count return 0
+  if count < windows * bands return 1
+  return 2

@@ -1,0 +1,154 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# PCE entries are triples of element type, coded tag and AAC speaker group.
+places: word
+arithmetic wrapping
+
+fn aac_layout_count entries:bytes -> result
+  channels = 0
+  at = 0
+  while at < entries.len
+    position = Word(entries[at + 2])
+    if position != 0 && position != 5
+      kind = Word(entries[at])
+      channels += 1 + (kind == 1)
+    at += 3
+  return channels
+
+# An unpaired front center may precede the first CPE. After a CPE has
+# appeared, two single-channel elements must be adjacent to form a pair.
+private fn group_size entries:mutbytes, tags position first -> result
+  count = 0
+  paired = 0
+  odd = 0
+  i = first
+  while i < tags
+    at = i * 3
+    if Word(entries[at + 2]) != position
+      break
+    if Word(entries[at]) == 1
+      if odd != 0
+        if position != 1 || paired != 0 return 0 - 1
+        odd = 0
+      count += 2
+      paired = 1
+    else
+      count += 1
+      odd ^= position != 4
+    i += 1
+  if odd != 0 && position == 1 && paired != 0 return 0 - 1
+  return count
+
+# Each temporary entry has an eight-byte speaker mask and a packed PCE triple.
+private fn place entries:mutbytes, work:mutbytes, index kind position speakers
+  source = index * 3
+  id = Word(entries[source + 1])
+  at = index * 12
+  work.u64le[at] = speakers
+  work.u32le[at + 8] = kind | (id << 8) | (position << 16)
+
+private fn assign entries:mutbytes, work:mutbytes, speakers:bytes, tags layer position big, edit current, edit mask -> valid
+  n = group_size(entries, tags, position, current)?
+  if n > 5 return 1
+  # Each group has six speaker slots. NONE is -1, UNUSED is AV_CHAN_UNUSED.
+  group = (layer * 4 + position - 1) * 12
+  if position == 4
+    j = 0
+    while j < n
+      channel = Word(speakers.u16(big)[group + j * 2])
+      if channel == 65535 return 0
+      speaker = 1 << channel
+      kind = Word(entries[current * 3])
+      place entries work current kind position speaker ?
+      mask |= speaker
+      current += 1
+      j += 1
+    return 1
+  if (n & 1) != 0
+    center = Word(speakers.u16(big)[group])
+    if center == 65535 return 0
+    if center != 512
+      speaker = 1 << center
+      kind = Word(entries[current * 3])
+      place entries work current kind position speaker ?
+      mask |= speaker
+      current += 1
+      n -= 1
+  j = 1
+  if position != 2 && n <= 3
+    j = 3
+  while n >= 2
+    left = Word(speakers.u16(big)[group + j * 2])
+    right = Word(speakers.u16(big)[group + j * 2 + 2])
+    if left == 65535 || right == 65535 return 0
+    a = 1 << left
+    b = 1 << right
+    both = a | b
+    if Word(entries[current * 3]) == 1
+      place entries work current 1 position both ?
+    else
+      place entries work current 0 position a ?
+      current += 1
+      place entries work current 0 position b ?
+    mask |= both
+    current += 1
+    j += 2
+    n -= 2
+  if n != 0
+    back = Word(speakers.u16(big)[group + 10])
+    if back == 65535 return 0
+    speaker = 1 << back
+    kind = Word(entries[current * 3])
+    place entries work current kind position speaker ?
+    mask |= speaker
+    current += 1
+  return 1
+
+private fn sort_speakers work:mutbytes, count
+  i = 1
+  while i < count
+    at = i * 12
+    mask = work.u64le[at]
+    entry = work.u32le[at + 8]
+    while at != 0
+      prior = work.u64le[at - 12]
+      if prior <= mask
+        break
+      prev_entry = work.u32le[at - 4]
+      work.u64le[at] = prior
+      work.u32le[at + 8] = prev_entry
+      at -= 12
+    work.u64le[at] = mask
+    work.u32le[at + 8] = entry
+    i += 1
+
+# The 22.2 profile specifies a distinct decoder output order.
+table aac_22point2_order u8
+  2 0 6 4 1 5 7 3 9 8 11 12 10
+end
+
+fn aac_layout_order entries:mutbytes, work:mutbytes, speakers:bytes, tags big layout22 -> result
+  if tags > (work.len / 12) return 0
+  mask = 0
+  current = 0
+  layer = 0
+  while layer < 3 && current < tags
+    position = 1
+    while position <= 4
+      valid = assign(entries, work, speakers, tags, layer, position, big, edit current, edit mask)?
+      if valid == 0 return 0
+      position += 1
+    layer += 1
+  if mask != layout22
+    sort_speakers work current ?
+  i = 0
+  while i < current
+    index = i
+    if mask == layout22 && i < 13
+      invoke aac_22point2_order index ?
+    entry = work.u32le[index * 12 + 8]
+    out = i * 3
+    entries[out] = entry & 255
+    entries[out + 1] = (entry >> 8) & 255
+    entries[out + 2] = (entry >> 16) & 255
+    i += 1
+  return mask

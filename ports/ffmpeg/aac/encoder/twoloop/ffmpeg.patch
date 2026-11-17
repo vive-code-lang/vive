@@ -1,0 +1,43 @@
+--- a/configure
++++ b/configure
+@@ -232,6 +232,7 @@
+   --enable-libdvdnav       enable libdvdnav, needed for DVD demuxing [no]
+   --enable-libdvdread      enable libdvdread, needed for DVD demuxing [no]
+   --enable-libfdk-aac      enable AAC de/encoding via libfdk-aac [no]
++  --enable-libvive-aac-encoder-twoloop encode AAC quantizers using checked Surface [no]
+   --enable-libflite        enable flite (voice synthesis) support via libflite [no]
+   --enable-libfontconfig   enable libfontconfig, useful for drawtext filter [no]
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
+@@ -2008,6 +2009,7 @@
+ "
+ 
+ EXTERNAL_LIBRARY_VERSION3_LIST="
++    libvive_aac_encoder_twoloop
+     gmp
+     libaribb24
+     liblensfun
+@@ -7392,6 +7394,8 @@
+ enabled libvmaf           && check_pkg_config libvmaf_cuda "libvmaf >= 2.0.0" libvmaf_cuda.h vmaf_cuda_state_init
+ enabled libvo_amrwbenc    && { check_pkg_config libvo_amrwbenc vo-amrwbenc vo-amrwbenc/enc_if.h E_IF_init ||
+                                require libvo_amrwbenc vo-amrwbenc/enc_if.h E_IF_init -lvo-amrwbenc; }
++enabled libvive_aac_encoder_twoloop && { require libvive_aac_encoder_twoloop vive_aac_twoloop.h vive_aac_twoloop_peak -lvive_aac_encoder_twoloop -lm;
++                                  avcodec_extralibs="$avcodec_extralibs libvive_aac_encoder_twoloop_extralibs"; }
+ enabled libvorbis         && require_pkg_config libvorbis vorbis vorbis/codec.h vorbis_info_init &&
+                              require_pkg_config libvorbisenc vorbisenc vorbis/vorbisenc.h vorbis_encode_init
+ 
+--- a/libavcodec/aaccoder_twoloop.h
++++ b/libavcodec/aaccoder_twoloop.h
+@@ -54,4 +54,7 @@
+ #define NOISE_LOW_LIMIT 4000
+ 
++#if CONFIG_LIBVIVE_AAC_ENCODER_TWOLOOP
++#include <vive_aac_twoloop_adapter.h>
++#else
+ /* Reflects the cost to change codebooks */
+ static inline int ff_pns_bits(SingleChannelElement *sce, int w, int g)
+@@ -757,3 +760,5 @@
+ }
+ 
++#endif
++
+ #endif /* AVCODEC_AACCODER_TWOLOOP_H */

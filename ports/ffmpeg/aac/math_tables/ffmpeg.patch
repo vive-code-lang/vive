@@ -1,0 +1,166 @@
+--- a/configure
++++ b/configure
+@@ -219,4 +219,5 @@
+   --enable-libaribcaption  enable ARIB text and caption decoding via libaribcaption [no]
+   --enable-libass          enable libass subtitles rendering,
++  --enable-libvive-aac-math-tables use checked audio window and spectral tables [no]
+                            needed for subtitles and ass filter [no]
+   --enable-libbluray       enable BluRay reading using libbluray [no]
+@@ -2037,4 +2038,5 @@
+     libaom
+     libaribcaption
++    libvive_aac_math_tables
+     libass
+     libbluray
+@@ -7242,4 +7244,6 @@
+ enabled libiec61883       && require libiec61883 libiec61883/iec61883.h iec61883_cmp_connect -lraw1394 -lavc1394 -lrom1394 -liec61883
+ enabled libass            && require_pkg_config libass "libass >= 0.11.0" ass/ass.h ass_library_init
++enabled libvive_aac_math_tables && { require libvive_aac_math_tables vive_aac_math_tables.h vive_aac_gain_tables -lvive_aac_math_tables -lm
++                                     avcodec_extralibs="$avcodec_extralibs libvive_aac_math_tables_extralibs"; }
+ enabled libbluray         && require_pkg_config libbluray libbluray libbluray/bluray.h bd_open
+ enabled libbs2b           && require_pkg_config libbs2b libbs2b bs2b.h bs2b_open
+--- a/libavcodec/aactab.c
++++ b/libavcodec/aactab.c
+@@ -36,4 +36,8 @@
+ #include "libavutil/thread.h"
+ #include "aactab.h"
++#if CONFIG_LIBVIVE_AAC_MATH_TABLES
++#include <vive_aac_math_tables.h>
++#endif
++
+ 
+ #if CONFIG_AAC_ENCODER || CONFIG_AAC_DECODER
+@@ -49,4 +53,8 @@
+ static av_cold void aac_tableinit(void)
+ {
++#if CONFIG_LIBVIVE_AAC_MATH_TABLES
++    vive_aac_gain_tables((uint8_t *)ff_aac_pow2sf_tab, sizeof(ff_aac_pow2sf_tab),
++                         (uint8_t *)ff_aac_pow34sf_tab, sizeof(ff_aac_pow34sf_tab), HAVE_BIGENDIAN);
++#else
+     /* 2^(i/16) for 0 <= i <= 15 */
+     static const float exp2_lut[] = {
+@@ -89,4 +97,5 @@
+         t2_inc_prev = t2_inc_cur;
+     }
++#endif
+ }
+ 
+--- a/libavcodec/kbdwin.c
++++ b/libavcodec/kbdwin.c
+@@ -22,7 +22,18 @@
+ #include "libavutil/attributes.h"
+ #include "kbdwin.h"
++#if CONFIG_LIBVIVE_AAC_MATH_TABLES
++#include "libavutil/intfloat.h"
++#include <vive_aac_math_tables.h>
++#endif
+ 
+ av_cold static void kbd_window_init(float *float_window, int *int_window, float alpha, int n)
+ {
++#if CONFIG_LIBVIVE_AAC_MATH_TABLES
++    double temp[FF_KBD_WINDOW_MAX / 2 + 1];
++    uint32_t bits = av_float2int(alpha);
++    av_assert0(n <= FF_KBD_WINDOW_MAX);
++    vive_aac_kbd_window(float_window ? (uint8_t *)float_window : (uint8_t *)int_window, (size_t)n * 4,
++                        (uint8_t *)temp, sizeof(temp), bits, n, int_window != NULL, HAVE_BIGENDIAN);
++#else
+    int i;
+    double sum = 0.0, tmp;
+@@ -50,4 +61,5 @@
+        else                int_window[i] = lrint(2147483647 * sqrt(sum * scale));
+    }
++#endif
+ }
+ 
+--- a/libavcodec/cbrt_tablegen_common.c
++++ b/libavcodec/cbrt_tablegen_common.c
+@@ -25,4 +25,8 @@
+ #include "cbrt_data.h"
+ #include "libavutil/attributes.h"
++#if CONFIG_LIBVIVE_AAC_MATH_TABLES && defined(HAVE_AV_CONFIG_H)
++#include <vive_aac_math_tables.h>
++#endif
++
+ #ifdef HAVE_AV_CONFIG_H // Only include libm.h when building for the target, not the host
+ #include "libavutil/libm.h"
+@@ -31,4 +35,7 @@
+ av_cold void ff_cbrt_dbl_tableinit(double tmp_lut[TMP_LUT_SIZE])
+ {
++#if CONFIG_LIBVIVE_AAC_MATH_TABLES && defined(HAVE_AV_CONFIG_H)
++    vive_aac_cbrt_odd((uint8_t *)tmp_lut, TMP_LUT_SIZE * sizeof(*tmp_lut), TMP_LUT_SIZE, HAVE_BIGENDIAN);
++#else
+     for (int idx = 0; idx < TMP_LUT_SIZE; ++idx)
+         tmp_lut[idx] = 1;
+@@ -58,3 +65,4 @@
+         }
+     }
++#endif
+ }
+--- a/libavcodec/cbrt_tablegen.h
++++ b/libavcodec/cbrt_tablegen.h
+@@ -31,4 +31,8 @@
+ #include "libavcodec/aac_defines.h"
+ #include "cbrt_data.h"
++#if CONFIG_LIBVIVE_AAC_MATH_TABLES && defined(HAVE_AV_CONFIG_H)
++#include <vive_aac_math_tables.h>
++#endif
++
+ 
+ #if USE_FIXED
+@@ -42,4 +46,9 @@
+ av_cold void AAC_RENAME(ff_cbrt_tableinit)(void)
+ {
++#if CONFIG_LIBVIVE_AAC_MATH_TABLES && defined(HAVE_AV_CONFIG_H)
++    ff_cbrt_dbl_tableinit(AAC_RENAME(ff_cbrt_tab_internal).tmp);
++    vive_aac_cbrt_pack((uint8_t *)&AAC_RENAME(ff_cbrt_tab_internal), sizeof(AAC_RENAME(ff_cbrt_tab_internal)),
++                       LUT_SIZE, USE_FIXED, HAVE_BIGENDIAN);
++#else
+     static_assert(2 * sizeof(AAC_RENAME(ff_cbrt_tab_internal).cbrt_tab[0])
+                   >= sizeof(AAC_RENAME(ff_cbrt_tab_internal).tmp[0]),
+@@ -62,4 +71,5 @@
+     }
+     AAC_RENAME(ff_cbrt_tab_internal).cbrt_tab[0] = CBRT(0);
++#endif
+ }
+ 
+--- a/libavcodec/sinewin_tablegen.h
++++ b/libavcodec/sinewin_tablegen.h
+@@ -56,10 +56,18 @@
+ };
+ 
++#if CONFIG_LIBVIVE_AAC_MATH_TABLES && !defined(BUILD_TABLES)
++#include <vive_aac_math_tables.h>
++#endif
++
+ // Generate a sine window.
+ av_cold void ff_sine_window_init(float *window, int n)
+ {
++#if CONFIG_LIBVIVE_AAC_MATH_TABLES && !defined(BUILD_TABLES)
++    vive_aac_sine_window((uint8_t *)window, (size_t)n * 4, n, 0, HAVE_BIGENDIAN);
++#else
+     int i;
+     for(i = 0; i < n; i++)
+         window[i] = sinf((i + 0.5) * (M_PI / (2.0 * n)));
++#endif
+ }
+ 
+--- a/libavcodec/sinewin_fixed_tablegen.h
++++ b/libavcodec/sinewin_fixed_tablegen.h
+@@ -56,9 +56,17 @@
+ #define SIN_FIX(a) (int)floor((a) * 0x80000000 + 0.5)
+ 
++#if CONFIG_LIBVIVE_AAC_MATH_TABLES && !defined(BUILD_TABLES)
++#include <vive_aac_math_tables.h>
++#endif
++
+ // Generate a sine window.
+ static av_cold void sine_window_init_fixed(int *window, int n)
+ {
++#if CONFIG_LIBVIVE_AAC_MATH_TABLES && !defined(BUILD_TABLES)
++    vive_aac_sine_window((uint8_t *)window, (size_t)n * 4, n, 1, HAVE_BIGENDIAN);
++#else
+     for (int i = 0; i < n; i++)
+         window[i] = SIN_FIX(sinf((i + 0.5) * (M_PI / (2.0 * n))));
++#endif
+ }
+ 

@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Encoder-side MPEG-4 AudioSpecificConfig, program layout and native setup.
+import ../rates.vive
+places: word
+arithmetic wrapping
+
+extern c config_put job n value = ff_vive_aacc_put
+extern c config_position job -> position = ff_vive_aacc_position
+extern c pce_count job group -> count = ff_vive_aacc_count
+extern c pce_item job group index -> pair tag = ff_vive_aacc_item
+
+fn aace_config job profile rate needs_pce channels, comment:bytes
+  type = profile + 1
+  config_put job 5 type ?
+  config_put job 4 rate ?
+  code = channels
+  if channels == 8
+    code = 7
+  if needs_pce
+    code = 0
+  config_put job 4 code ?
+  config_put job 3 0 ?
+  if needs_pce
+    config_put job 4 0 ?
+    config_put job 2 profile ?
+    config_put job 4 rate ?
+    i = 0
+    while i < 4
+      count = pce_count(job, i)?
+      width = 4
+      if i == 3
+        width = 2
+      config_put job width count ?
+      i += 1
+    # No associated data, coupling-channel, mono/stereo/matrix downmix.
+    config_put job 10 0 ?
+    i = 0
+    while i < 4
+      count = pce_count(job, i)?
+      j = 0
+      while j < count
+        pair, tag = pce_item(job, i, j)?
+        if i != 3
+          config_put job 1 pair ?
+        config_put job 4 tag ?
+        j += 1
+      i += 1
+    bits = config_position(job)?
+    pad = (0 - bits) & 7
+    if pad
+      config_put job pad 0 ?
+    length = comment.len
+    config_put job 8 length ?
+    i = 0
+    while i < length
+      ch = comment[i]
+      config_put job 8 ch ?
+      i += 1
+  config_put job 11 695 ?
+  config_put job 5 5 ?
+  config_put job 1 0 ?
+
+extern c layout_match job pce index -> same = ff_vive_aacc_layout_match
+extern c layout_bind job pce index = ff_vive_aacc_layout_bind
+extern c layout_reject job = ff_vive_aacc_layout_reject
+extern c element_type job index -> tag = ff_vive_aacc_tag
+extern c element_count job -> count = ff_vive_aacc_elements
+extern c init_config job rate bitrate -> ok = ff_vive_aacc_init_config
+extern c profile_reject job = ff_vive_aacc_profile_reject
+extern c init_modes job profile mpeg2 channels = ff_vive_aacc_init_modes
+extern c init_dsp job -> rc = ff_vive_aacc_dsp
+extern c init_buffers job -> rc = ff_vive_aacc_buffers
+extern c init_extradata job -> rc = ff_vive_aacc_extradata
+extern c noescape init_psy job, groups:bytes -> rc = ff_vive_aacc_psy
+extern c init_final job random = ff_vive_aacc_init_final
+
+fn aace_setup job channels force_pce normal_count program_count sample_rate bitrate profile, grouping:mutbytes -> status
+  pce, choice = 1, 0
+  while choice < normal_count
+    same = layout_match(job, 0, choice)?
+    if same
+      pce = force_pce
+      goto layout
+    choice += 1
+  layout:
+  if pce
+    choice = 0
+    while choice < program_count
+      same = layout_match(job, 1, choice)?
+      if same
+        goto bind
+      choice += 1
+    layout_reject job ?
+    return 0xffffffffffffffff
+  bind:
+  layout_bind job pce choice ?
+  count = element_count(job)?
+  target = bitrate
+  i = 0
+  while i < count
+    tag = element_type(job, i)?
+    pair = 0
+    weight = 69000
+    if tag == 1
+      pair = 1
+      weight = 128000
+    if tag == 3
+      weight = 16000
+    grouping[i] = pair
+    if !bitrate
+      target += weight
+    i += 1
+  index = 0
+  while index < 13
+    rate = aac_sample_rate[index]
+    if rate == sample_rate
+      goto set_rate
+    index += 1
+  return 0xffffffffffffffff
+  set_rate:
+  ignored = init_config(job, index, target)?
+  selected, mpeg2 = profile, 0
+  if profile == 0xffffffffffffff9d
+    selected = 1
+  if selected == 128
+    selected = 1
+    mpeg2 = 1
+  if selected != 1
+    profile_reject job ?
+    return 0xffffffffffffffff
+  init_modes job selected mpeg2 channels ?
+  rc = init_dsp(job)?
+  if rc return rc
+  rc = init_buffers(job)?
+  if rc return rc
+  rc = init_extradata(job)?
+  if rc return rc
+  invoke init_psy job grouping[0,count] psy_status ?
+  if psy_status return psy_status
+  init_final job 0x1f2e3d4c ?
+  return 0
+

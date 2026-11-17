@@ -1,0 +1,180 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG Surround 2-1-2 parameter bands and time-slot interpolation.
+import ../../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+private table mps_index_strides u8
+  1 2 5 28
+end
+
+extern c index_mode job set -> mode = ff_vive_mpsi_mode
+extern c stored_coarse job set -> coarse = ff_vive_mpsi_coarse
+extern c store_coarse job set coarse = ff_vive_mpsi_set_coarse
+extern c set_history_coarse job coarse = ff_vive_mpsi_history_coarse
+extern c history_coarse job -> coarse = ff_vive_mpsi_get_history_coarse
+extern c get_history job band -> value = ff_vive_mpsi_history
+extern c set_history job band value = ff_vive_mpsi_set_history
+extern c decoded_set job set -> resolution coarse = ff_vive_mpsi_set
+extern c decoded_index job set band -> value = ff_vive_mpsi_index
+extern c parameter_time job set -> time = ff_vive_mpsi_time
+extern c repeat_quant job set previous = ff_vive_mpsi_repeat
+
+# Compact parameters cover ceil(width / stride) groups. Empty ranges retain
+# FFmpeg's signed division convention: stride one gives zero, larger strides one.
+private fn groups start stop stride -> count
+  if start == stop
+    return stride != 1
+  return 1 + (stop-start-1)/stride
+
+fn aac_mps_freq_strides dst:mutbytes stride start stop big -> count
+  n = groups(start,stop,stride)?
+  excess = n*stride-(stop-start)
+  grouped = min(excess,n)
+  for i in 0..n
+    boundary = start + i*stride - min(i,grouped)
+    if big
+      dst.u16be[i*2] = boundary
+    else
+      dst.u16le[i*2] = boundary
+  if big
+    dst.u16be[n*2] = stop
+  else
+    dst.u16le[n*2] = stop
+  return n
+
+fn mps_fine_index raw kind -> value
+  value = (raw << 1) & 0xffff
+  if kind == 0
+    if value == 0xfff2 return 0xfff1
+    if value == 14 return 15
+
+private fn dequant raw kind fallback -> index
+  sext(v,raw,16)
+  if kind == 0 && (v+15) < 31 return v+15
+  if kind == 1 && v < 8 return v
+  if kind == 2 && (v+420) <= 840 return v & 15
+  return fallback & 0xffffffff
+
+private fn load_temp tmp:bytes set band big -> value
+  at = (set*28+band)*2
+  if big return tmp.u16be[at]
+  return tmp.u16le[at]
+
+private fn save_temp tmp:mutbytes set band big value
+  at = (set*28+band)*2
+  if big
+    tmp.u16be[at] = value & 0xffff
+  else
+    tmp.u16le[at] = value & 0xffff
+
+private fn store_output dst:mutbytes set band big value
+  at = (set*28+band)*4
+  if big
+    dst.u32be[at] = value & 0xffffffff
+  else
+    dst.u32le[at] = value & 0xffffffff
+
+# Explicit sets use balanced bins. The remnant is spread over the last
+# bins, so all widths differ by at most one for every transmitted stride.
+private fn expand_decoded job:word, tmp:mutbytes set ordinal start stop big
+  res, coarse = decoded_set(job,ordinal)?
+  stride = mps_index_strides[res]
+  count = groups(start,stop,stride)?
+  pos = start
+  if start < stop
+    width = stop-start
+    divmod base extra width count ?
+    for i in 0..count
+      v = decoded_index(job,ordinal,start+i)?
+      next = pos+base
+      if i >= (count-extra)
+        next += 1
+      while pos < next
+        save_temp(tmp,set,pos,big,v)?
+        set_history job pos v ?
+        pos += 1
+  set_history_coarse job coarse ?
+  store_coarse job set coarse ?
+
+private fn interpolate_set job:word, scratch:mutbytes set left right start stop big
+  t0 = parameter_time(job,left)?
+  t1 = parameter_time(job,right)?
+  time = parameter_time(job,set)?
+  for band in start..stop
+    av = load_temp(scratch,left,band,big)?
+    bv = load_temp(scratch,right,band,big)?
+    sext(a,av,16)
+    sext(b,bv,16)
+    v = a
+    if t0 != t1
+      numer = ((time-t0)*(b-a)) & 0xffffffff
+      denom = (t1-t0) & 0xffffffff
+      sext(n,numer,32)
+      sext(d,denom,32)
+      offset, remainder = signed_divmod(n,d)?
+      v += offset
+    save_temp(scratch,set,band,big,v)?
+
+fn aac_mps_map_indices job:word, dst:mutbytes scratch:mutbytes kind fallback start stop sets extend big -> status
+  if sets > 9 && (sets >> 31) == 0 return 0xffffffea
+  if (sets >> 31) != 0 return 0
+  ordinal = 0
+  for set in 0..sets
+    mode = index_mode(job,set)?
+    if mode == 0
+      store_coarse job set 0 ?
+      for band in start..stop
+        save_temp(scratch,set,band,big,fallback)?
+        set_history job band fallback ?
+      set_history_coarse job 0 ?
+    else if mode == 1 || mode == 2
+      for band in start..stop
+        v = get_history(job,band)?
+        save_temp(scratch,set,band,big,v)?
+      coarse = history_coarse(job)?
+      store_coarse job set coarse ?
+    else if mode == 3
+      expand_decoded(job,scratch,set,ordinal,start,stop,big)?
+      ordinal += 1
+  for set in 0..sets
+    coarse = stored_coarse(job,set)?
+    if coarse == 1
+      # The indexed mapper passes the span length as the original helper's end.
+      for band in start..(stop-start)
+        v = load_temp(scratch,set,band,big)?
+        fine = mps_fine_index(v,kind)?
+        save_temp(scratch,set,band,big,fine)?
+      store_coarse job set 0 ?
+  left = 0
+  set = 0
+  while set < sets
+    mode = index_mode(job,set)?
+    if mode != 2
+      left = set
+      set += 1
+    else
+      right = set
+      while right < sets
+        next_mode = index_mode(job,right)?
+        if next_mode != 2
+          goto anchor
+        right += 1
+      return 0xffffffea
+      anchor:
+      while set < right
+        interpolate_set(job,scratch,set,left,right,start,stop,big)?
+        set += 1
+  for i in 0..sets
+    for band in start..stop
+      raw = load_temp(scratch,i,band,big)?
+      idx = dequant(raw,kind,fallback)?
+      store_output(dst,i,band,big,idx)?
+  if extend
+    if kind == 2
+      repeat_quant(job,sets,sets-1)?
+    for band in start..stop
+      raw = load_temp(scratch,sets-1,band,big)?
+      idx = dequant(raw,kind,fallback)?
+      store_output(dst,sets,band,big,idx)?
+  return 0

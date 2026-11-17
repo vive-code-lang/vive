@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Q30 sine and cosine interpolation from FFmpeg libavutil/softfloat.h.
+# Copyright (c) 2006 Michael Niedermayer.
+import rotation_data.vive
+import ../../dsp/quantize.vive
+places: word
+arithmetic wrapping
+
+private fn coarse phase -> value
+  v = phase & 15
+  invoke ps_table_coarse_cos v ?
+  if phase & 16
+    v = (0 - v) & 0xffffffff
+  return v
+
+private fn rotate c s x y -> cosine sine
+  re = psd_fixed_cross(c, x, s, y)?
+  im = psd_fixed_dot(c, y, s, x, 30)?
+  return re, im
+
+private fn rotation index -> c s
+  x, y = index * 2, index * 2 + 1
+  invoke ps_table_rotations x ?
+  invoke ps_table_rotations y ?
+  return x, y
+
+fn ps_table_sincos angle -> cosine sine
+  coarse_index = angle >> 26
+  c = coarse(coarse_index)?
+  s = coarse(coarse_index - 8)?
+  a, b = rotation((angle >> 21) & 31)?
+  c, s = rotate(c, s, a, b)?
+  a, b = rotation(32 + ((angle >> 16) & 31))?
+  c, s = rotate(c, s, a, b)?
+  index = 64 + ((angle >> 11) & 31)
+  a, b = rotation(index)?
+  adj_c, adj_s = rotation(index + 1)?
+  rem = angle & 0x7ff
+  a = psd_fixed_dot(a, 2048 - rem, adj_c, rem, 11)?
+  b = psd_fixed_dot(b, 2048 - rem, adj_s, rem, 11)?
+  cosine, sine = rotate(c, s, a, b)?

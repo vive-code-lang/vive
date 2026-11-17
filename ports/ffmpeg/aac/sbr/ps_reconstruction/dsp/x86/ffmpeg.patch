@@ -1,0 +1,28 @@
+--- a/libavcodec/x86/aacpsdsp_init.c
++++ b/libavcodec/x86/aacpsdsp_init.c
+@@ -26,6 +26,9 @@
+ #include "libavutil/attributes.h"
+ #include "libavcodec/aacpsdsp.h"
+ 
++#if CONFIG_LIBVIVE_AAC_SBR
++#include <aac_psdsp_x86_adapter.h>
++#else
+ void ff_ps_add_squares_sse  (float *restrict dst, const float (*src)[2], int n);
+ void ff_ps_add_squares_sse3 (float *restrict dst, const float (*src)[2], int n);
+ void ff_ps_mul_pair_single_sse (float (*restrict dst)[2], float (*src0)[2],
+@@ -72,3 +75,4 @@
+         s->hybrid_analysis        = ff_ps_hybrid_analysis_fma3;
+     }
+ }
++#endif
+--- a/libavcodec/x86/Makefile
++++ b/libavcodec/x86/Makefile
+@@ -137,7 +137,7 @@
+                                           x86/vp8dsp_loopfilter.o
+ 
+ # decoders/encoders
+-X86ASM-OBJS-$(CONFIG_AAC_DECODER)      += x86/aacpsdsp.o                \
++X86ASM-OBJS-$(CONFIG_AAC_DECODER)      += $(if $(CONFIG_LIBVIVE_AAC_SBR),,x86/aacpsdsp.o) \
+                                           x86/sbrdsp.o
+ X86ASM-OBJS-$(CONFIG_AAC_ENCODER)      += x86/aacencdsp.o
+ X86ASM-OBJS-$(CONFIG_ADPCM_G722_DECODER) += x86/g722dsp.o

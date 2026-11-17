@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import dsp/samples_float.vive
+import analysis.vive
+import decorrelation.vive
+import stereo.vive
+instantiate PSReconstruction(float)
+instantiate PSDecorrelation(float)
+instantiate PSStereo(float)
+places: word
+arithmetic wrapping
+
+private ambient ps_decay f32.native_expr bits(0x3f4413e1) * x0
+private ambient ps_smooth f32.native_expr x0 + bits(0x3e800000) * (x1 - x0)
+private ambient ps_diff_smooth f32.native_expr x0 + bits(0x3e800000) * (x1 - x2 - x0)
+private ambient ps_impact f32.native_expr bits(0x3fc00000) * x0
+private ambient ps_ratio f32.div
+private ambient ps_lt f32.lt
+private ambient ps_convert f32.from_u32
+private ambient ps_decay_slope f32.native_expr bits(0x3f800000) - bits(0x3d4ccccd) * x0
+
+fn ps_float_transient previous energy difference sample -> peak smooth diff gain
+  let p e d x decayed next_peak next_energy next_diff denom scaled:f32
+  fp.from_bits p previous ?
+  fp.from_bits e energy ?
+  fp.from_bits d difference ?
+  fp.from_bits x sample ?
+  invoke ps_decay p decayed ?
+  invoke ps_lt x decayed greater ?
+  new_peak = sample
+  if greater
+    new_peak = decayed.bits
+  fp.from_bits next_peak new_peak ?
+  invoke ps_smooth e x next_energy ?
+  invoke ps_diff_smooth d next_peak x next_diff ?
+  new_smooth = next_energy.bits
+  new_diff = next_diff.bits
+  invoke ps_impact next_diff denom ?
+  invoke ps_lt next_energy denom attenuate ?
+  new_gain = 0x3f800000
+  if attenuate
+    invoke ps_ratio next_energy denom scaled ?
+    new_gain = scaled.bits
+  peak, smooth, diff, gain = new_peak, new_smooth, new_diff, new_gain
+
+fn ps_float_slope k cutoff -> slope
+  if k <= cutoff return 0x3f800000
+  if cutoff + 20 <= k return 0
+  let x result:f32
+  delta = k - cutoff
+  invoke ps_convert delta x ?
+  invoke ps_decay_slope x result ?
+  return result.bits
+
+private ambient ps_half f32.native_expr (x0 + x1) * bits(0x3f000000)
+private ambient ps_weighted f32.native_expr (bits(0x40000000)*x0 + x1) * bits(0x3eaaaaab)
+private ambient ps_quarter f32.native_expr (x0 + x1 + x2 + x3) * bits(0x3e800000)
+private ambient ps_madd f32.native_expr x0*x1 + x2*x3
+private ambient ps_msub f32.native_expr x0*x1 - x2*x3
+private ambient ps_recip f32.native_expr bits(0x3f800000) / x0
+private ambient ps_delta f32.native_expr (x0 - x1) * x2
+
+static for (function, op) in [(ps_float_half, ps_half), (ps_float_third, ps_weighted)]
+  fn function a b -> value
+    let x y z:f32
+    fp.from_bits x a ?
+    fp.from_bits y b ?
+    invoke op x y z ?
+    return z.bits
+
+static for (function, op) in [(ps_float_madd30, ps_madd), (ps_float_msub30, ps_msub), (ps_float_quarter, ps_quarter)]
+  fn function a b c d -> value
+    let x y z w r:f32
+    fp.from_bits x a ?
+    fp.from_bits y b ?
+    fp.from_bits z c ?
+    fp.from_bits w d ?
+    invoke op x y z w r ?
+    return r.bits
+
+fn ps_float_neg v -> neg
+  return v ^ 0x80000000
+
+fn ps_float_width count -> width
+  let x y:f32
+  invoke ps_convert count x ?
+  invoke ps_recip x y ?
+  return y.bits
+
+fn ps_float_step to from scale -> step
+  let x y z r:f32
+  fp.from_bits x to ?
+  fp.from_bits y from ?
+  fp.from_bits z scale ?
+  invoke ps_delta x y z r ?
+  return r.bits
+
+fn ps_float_mul30 a b -> value
+  return ps_float_mul31(a, b)?

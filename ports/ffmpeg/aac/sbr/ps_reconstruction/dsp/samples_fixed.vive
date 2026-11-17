@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+private fn sample_signed x -> value
+  return ((x & 0xffffffff) ^ 0x80000000) - 0x80000000
+
+fn ps_fixed_add a b -> result
+  return (a + b) & 0xffffffff
+
+fn ps_fixed_sub a b -> result
+  return (a - b) & 0xffffffff
+
+fn ps_fixed_mul31 a b -> result
+  x = sample_signed(a)?
+  y = sample_signed(b)?
+  return ps_fixed_round(x * y)?
+
+fn ps_fixed_accumulate total coeff a b -> result
+  x = sample_signed(a + b)?
+  c = sample_signed(coeff)?
+  return total + c * x
+
+fn ps_fixed_round value -> result
+  product = value + 0x40000000
+  sar(result, product, 31, 64)
+  return result & 0xffffffff

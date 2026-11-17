@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c combine job next -> status count = ff_vive_parser_combine
+extern c publish job = ff_vive_parser_publish
+
+# Combining a split frame can replace both its data pointer and its length.
+# Every later read uses the frame held by the parser, including on EOF.
+fn parser_frame job complete next input_size -> ready count
+  size = input_size
+  if complete == 0
+    status, size = combine(job, next)?
+    if (status >> 63) != 0 return 0, size
+  publish job ?
+  return 1, size

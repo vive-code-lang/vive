@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2024 Lynne <dev@lynne.ee>
+# Complex stereo downmix, MDST interpolation and prediction from FFmpeg.
+places: word
+arithmetic wrapping
+private ambient average_sum f32.native_expr bits(0x3f000000) * (x0 + x1)
+private ambient average_difference f32.native_expr bits(0x3f000000) * (x0 - x1)
+private ambient projection f32.native_expr x0 - x1*x2 - x3*x4
+private ambient plus f32.add
+private ambient minus f32.sub
+private ambient two_taps f32.native_expr x0*x1 + x2*x3
+private ambient add_tap f32.native_expr x0 + x1*x2
+
+private fn recon_float data:bytes at big -> value:f32
+  raw = data.u32(big)[at]
+  fp.from_bits value raw ?
+
+fn usac_recon_downmix offsets groups used left right:bytes edit mix:mutbytes, n_groups bands previous direction big
+  base = 0
+  for g in 0..n_groups
+    windows = groups[g]
+    for band in 0..bands
+      start = offsets.u16(big)[band << 1]
+      stop = offsets.u16(big)[(band + 1) << 1]
+      predict = previous || used[g * bands + band]
+      for w in 0..windows
+        window = base + (w << 7)
+        for i in start..stop
+          at = (window + i) << 2
+          bits = left.u32(big)[at]
+          if predict
+            let a b result:f32
+            fp.from_bits a bits ?
+            b = recon_float(right, at, big)?
+            if direction
+              invoke average_difference a b result ?
+            else
+              invoke average_sum a b result ?
+            bits = result.bits
+            drop a, b, result
+          mix.u32(big)[at] = bits
+    base += windows << 7
+
+fn usac_recon_stereo offsets groups used alpha_real alpha_imag imag:bytes edit left right:mutbytes, n_groups bands direction big
+  base = 0
+  for g in 0..n_groups
+    windows = groups[g]
+    for band in 0..bands
+      id = g * bands + band
+      if used[id]
+        start = offsets.u16(big)[band << 1]
+        stop = offsets.u16(big)[(band + 1) << 1]
+        let ar ai:f32
+        ar = recon_float(alpha_real, id << 2, big)?
+        ai = recon_float(alpha_imag, id << 2, big)?
+        for w in 0..windows
+          window = base + (w << 7)
+          for i in start..stop
+            at = (window + i) << 2
+            let a b im side l r:f32
+            a = recon_float(left, at, big)?
+            b = recon_float(right, at, big)?
+            im = recon_float(imag, at, big)?
+            invoke projection b ar a ai im side ?
+            if direction
+              invoke minus side a r ?
+              invoke plus side a l ?
+            else
+              invoke minus a side r ?
+              invoke plus a side l ?
+            left.u32(big)[at] = l.bits
+            right.u32(big)[at] = r.bits
+            drop a, b, im, side, l, r
+        drop ar, ai
+    base += windows << 7
+
+fn usac_recon_filter sequence current old previous -> row shape
+  if previous return sequence == 3, old
+  win = 0
+  if sequence == 1
+    win = 1
+  if sequence == 3
+    win = 2
+  if current == 0 && old == 0 return win, 0
+  if current == 1 && old == 1 return win, 1
+  if current == 0 && old == 1 return win, 2
+  return win, 3
+
+# The seven taps see a reflection about the left and right half-sample boundaries.
+private fn reflected data:bytes index length big -> value:f32
+  pos = index
+  if index >> 63
+    pos = 0 - index - 1
+  else
+    if index >= length
+      pos = length * 2 - index - 1
+  value = recon_float(data, pos << 2, big)?
+
+fn usac_recon_imag real filter:bytes edit imag:mutbytes, length negate_even negate_odd big
+  let f6 f5 f4 f3 f2 f1 f0:f32
+  static for (tap, at) in [(f6,24), (f5,20), (f4,16), (f3,12), (f2,8), (f1,4), (f0,0)]
+    tap = recon_float(filter, at, big)?
+  for i in 0..length
+    let a b c d e f g s2 s3 s4 s5 s6 total value result:f32
+    a = reflected(real, i - 3, length, big)?
+    b = reflected(real, i - 2, length, big)?
+    c = reflected(real, i - 1, length, big)?
+    d = reflected(real, i, length, big)?
+    e = reflected(real, i + 1, length, big)?
+    f = reflected(real, i + 2, length, big)?
+    g = reflected(real, i + 3, length, big)?
+    invoke two_taps f6 a f5 b s2 ?
+    static for (tap, sample, prior, next) in [(f4,c,s2,s3), (f3,d,s3,s4), (f2,e,s4,s5), (f1,f,s5,s6), (f0,g,s6,total)]
+      invoke add_tap prior tap sample next ?
+    value = recon_float(imag, i << 2, big)?
+    negate = negate_even
+    if i & 1
+      negate = negate_odd
+    if negate
+      invoke minus value total result ?
+    else
+      invoke plus value total result ?
+    imag.u32(big)[i << 2] = result.bits
+    drop a, b, c, d, e, f, g, s2, s3, s4, s5, s6, total, value, result

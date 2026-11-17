@@ -1,0 +1,93 @@
+--- a/libavcodec/aac/aacdec_usac.c
++++ b/libavcodec/aac/aacdec_usac.c
+@@ -38,2 +38,6 @@
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_USAC
++#include <vive_usac_config.h>
++#else
+ static inline uint32_t get_escaped_value(GetBitContext *gb, int nb1, int nb2, int nb3)
+@@ -291,2 +295,8 @@
+ 
++#endif
++
++#include "config.h"
++#if CONFIG_LIBVIVE_USAC
++#include <vive_usac_frame.h>
++#else
+ int ff_aac_usac_reset_state(AACDecContext *ac, OutputConfiguration *oc)
+@@ -349,3 +359,6 @@
+ 
++#endif
++
+ /* UsacConfig */
++#if !CONFIG_LIBVIVE_USAC
+ int ff_aac_usac_config_decode(AACDecContext *ac, AVCodecContext *avctx,
+@@ -575,2 +588,3 @@
+ }
++#endif
+ 
+@@ -609,2 +623,6 @@
+  */
++#include "config.h"
++#if CONFIG_LIBVIVE_USAC
++#include <vive_usac_spectral.h>
++#else
+ static int decode_spectrum_ac(AACDecContext *s, float coef[1024],
+@@ -703,2 +721,4 @@
+ }
++
++#endif
+ 
+@@ -795,2 +815,5 @@
+ 
++#if CONFIG_LIBVIVE_USAC
++#include <vive_usac_stereo.h>
++#else
+ static int setup_sce(AACDecContext *ac, SingleChannelElement *sce,
+@@ -996,3 +1019,8 @@
+ }
+-
++#endif
++
++#include "config.h"
++#if CONFIG_LIBVIVE_USAC
++#include <vive_usac_reconstruction_adapter.h>
++#else
+ /* 7.2.4 Generation of random signs for spectral noise filling
+@@ -1363,2 +1391,7 @@
+ 
++#endif
++
++#if CONFIG_LIBVIVE_USAC
++#include <vive_usac_mps_frame.h>
++#else
+ static const uint8_t mps_fr_nb_bands[8] = {
+@@ -1520,3 +1553,7 @@
+ }
+-
++#endif
++
++#if CONFIG_LIBVIVE_USAC
++#include <vive_usac_core.h>
++#else
+ static int decode_usac_core_coder(AACDecContext *ac, AACUSACConfig *usac,
+@@ -1678,2 +1715,7 @@
+ 
++#endif
++
++#if CONFIG_LIBVIVE_USAC
++#include <vive_usac_extension.h>
++#else
+ static int parse_audio_preroll(AACDecContext *ac, GetBitContext *gb)
+@@ -1839,3 +1881,5 @@
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_USAC
+ int ff_aac_usac_decode_frame(AVCodecContext *avctx, AACDecContext *ac,
+@@ -1973 +2017,3 @@
+ }
++
++#endif

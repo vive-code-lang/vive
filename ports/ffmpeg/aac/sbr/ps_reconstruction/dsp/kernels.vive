@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG-4 Parametric Stereo DSP. Copyright (c) 2010 Alex Converse.
+family PSDSP(kind)
+  places: word
+  arithmetic wrapping
+
+  fn aac_psdsp_scale_{kind} dst:mutbytes, src gain:bytes, count big
+    for i in 0..count
+      g = gain.u32(big)[i * 4]
+      for c in 0..2
+        at = i * 8 + c * 4
+        x = src.u32(big)[at]
+        dst.u32(big)[at] = psd_{kind}_mul(x, g, 16)?
+
+  fn aac_psdsp_decorrelate_{kind} dst history:mutbytes, delay phi phase gain:bytes, slope count big
+    a0, a1, a2 = 0, 1, 2
+    invoke psd_{kind}_coefficient a0 ?
+    invoke psd_{kind}_coefficient a1 ?
+    invoke psd_{kind}_coefficient a2 ?
+    g0 = psd_{kind}_mul(a0, slope, 30)?
+    g1 = psd_{kind}_mul(a1, slope, 30)?
+    g2 = psd_{kind}_mul(a2, slope, 30)?
+    phir = phi.u32(big)[0]
+    phii = phi.u32(big)[4]
+    for n in 0..count
+      x = delay.u32(big)[n * 8]
+      y = delay.u32(big)[n * 8 + 4]
+      re = psd_{kind}_cross(x, phir, y, phii)?
+      im = psd_{kind}_dot(x, phii, y, phir, 30)?
+      for k in 0..3
+        g = g0
+        if k == 1
+          g = g1
+        else if k == 2
+          g = g2
+        oldre, oldim = re, im
+        attenre = ps_{kind}_mul31(g, re)?
+        attenim = ps_{kind}_mul31(g, im)?
+        prev = (k * 37 + n + 2 - k) * 8
+        x = history.u32(big)[prev]
+        y = history.u32(big)[prev + 4]
+        pr = phase.u32(big)[k * 8]
+        pi = phase.u32(big)[k * 8 + 4]
+        re = psd_{kind}_cross(x, pr, y, pi)?
+        im = psd_{kind}_dot(x, pi, y, pr, 30)?
+        re = ps_{kind}_sub(re, attenre)?
+        im = ps_{kind}_sub(im, attenim)?
+        next = (k * 37 + n + 5) * 8
+        history.u32(big)[next] = psd_{kind}_allpass(oldre, g, re)?
+        history.u32(big)[next + 4] = psd_{kind}_allpass(oldim, g, im)?
+      transient = gain.u32(big)[n * 4]
+      dst.u32(big)[n * 8] = psd_{kind}_mul(transient, re, 16)?
+      dst.u32(big)[n * 8 + 4] = psd_{kind}_mul(transient, im, 16)?

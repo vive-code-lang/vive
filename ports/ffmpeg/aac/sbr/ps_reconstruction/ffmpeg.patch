@@ -1,0 +1,72 @@
+--- a/libavcodec/aacps.c
++++ b/libavcodec/aacps.c
+@@ -27,6 +27,9 @@
+ #include "libavutil/mathematics.h"
+ #include "libavutil/mem_internal.h"
+ #include "aacps.h"
++#if CONFIG_LIBVIVE_AAC_SBR && !CONFIG_HARDCODED_TABLES
++#define VIVE_PS_RUNTIME_TABLES
++#endif
+ #if USE_FIXED
+ #include "aacps_fixed_tablegen.h"
+ #else
+@@ -39,6 +42,9 @@
+     Q31(0.0f),  Q31(0.30596630545168f), Q31(0.5f)
+ };
+ 
++#if CONFIG_LIBVIVE_AAC_SBR
++#include <psr_adapter.h>
++#else
+ static void ipdopd_reset(int8_t *ipd_hist, int8_t *opd_hist)
+ {
+     int i;
+@@ -737,6 +743,12 @@
+     return 0;
+ }
+ 
++#endif
++
+ av_cold void AAC_RENAME(ff_ps_init)(void) {
++#ifdef VIVE_PS_RUNTIME_TABLES
++    psr_init_tables();
++#else
+     ps_tableinit();
+-}
++#endif
++}
+--- a/libavcodec/aacps_tablegen.h
++++ b/libavcodec/aacps_tablegen.h
+@@ -70,6 +70,7 @@
+      0.16486303567403f,  0.23279856662996f, 0.25f
+ };
+ 
++#ifndef VIVE_PS_RUNTIME_TABLES
+ static av_cold void make_filters_from_proto(float (*filter)[8][2], const float *proto, int bands)
+ {
+     int q, n;
+@@ -212,6 +213,7 @@
+     make_filters_from_proto(f34_1_8,  g1_Q8,   8);
+     make_filters_from_proto(f34_2_4,  g2_Q4,   4);
+ }
++#endif /* VIVE_PS_RUNTIME_TABLES */
+ #endif /* CONFIG_HARDCODED_TABLES */
+ 
+ #endif /* AVCODEC_AACPS_TABLEGEN_H */
+--- a/libavcodec/aacps_fixed_tablegen.h
++++ b/libavcodec/aacps_fixed_tablegen.h
+@@ -93,6 +93,7 @@
+                                     -536870912,  -929887697, -1073741824,  -929887697,
+                                     -536870912,           0,   536870912,   929887697 };
+ 
++#ifndef VIVE_PS_RUNTIME_TABLES
+ static void make_filters_from_proto(int (*filter)[8][2], const int *proto, int bands)
+ {
+ 
+@@ -403,6 +404,7 @@
+     make_filters_from_proto(f34_1_8,  g1_Q8,   8);
+     make_filters_from_proto(f34_2_4,  g2_Q4,   4);
+ }
++#endif /* VIVE_PS_RUNTIME_TABLES */
+ #endif /* CONFIG_HARDCODED_TABLES */
+ 
+ #endif /* AVCODEC_AACPS_FIXED_TABLEGEN_H */

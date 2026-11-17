@@ -1,0 +1,34 @@
+--- a/libavcodec/aacsbr.c
++++ b/libavcodec/aacsbr.c
+@@ -288,4 +288,7 @@
+ /// Assembling HF Signals (14496-3 sp04 p220)
++#if CONFIG_LIBVIVE_AAC_SBR
++#include <sbr_assembly_adapter.h>
++#else
+ static void sbr_hf_assemble(float Y1[38][64][2],
+                             const float X_high[64][40][2],
+                             SpectralBandReplication *sbr, SBRData *ch_data,
+@@ -379,5 +382,6 @@
+     ch_data->f_indexnoise = indexnoise;
+     ch_data->f_indexsine  = indexsine;
+ }
++#endif
+ 
+ #include "aacsbr_template.c"
+--- a/libavcodec/aacsbr_fixed.c
++++ b/libavcodec/aacsbr_fixed.c
+@@ -485,4 +485,7 @@
+ /// Assembling HF Signals (14496-3 sp04 p220)
++#if CONFIG_LIBVIVE_AAC_SBR
++#include <sbr_assembly_adapter.h>
++#else
+ static void sbr_hf_assemble(int Y1[38][64][2],
+                             const int X_high[64][40][2],
+                             SpectralBandReplication *sbr, SBRData *ch_data,
+@@ -606,5 +609,6 @@
+     ch_data->f_indexnoise = indexnoise;
+     ch_data->f_indexsine  = indexsine;
+ }
++#endif
+ 
+ #include "aacsbr_template.c"
