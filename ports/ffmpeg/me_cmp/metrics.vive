@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Motion estimation metrics, FFmpeg libavcodec/me_cmp.c.
+# Copyright (c) 2000-2001 Fabrice Bellard, 2002-2004 Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+extern c metric_tile host x y -> value = ff_vive_me_tile
+
+fn me_zero -> value
+  return 0
+
+fn me_metric_select flags encoder snow gpl -> selected valid
+  kind = flags & 255
+  if kind > 15 return kind, 0
+  if kind >= 11
+    if kind <= 12 return kind, snow
+    if kind == 14
+      if !gpl return kind, 0
+    if kind <= 14 return kind, encoder
+  if kind >= 3
+    if kind <= 6 return kind, encoder
+  return kind, 1
+
+# Each 8x8 callback may update codec state. Keep the encoder's tile order.
+fn me_metric_tiles host height -> score
+  first = metric_tile(host, 0, 0)?
+  second = metric_tile(host, 8, 0)?
+  value = first + second
+  if height == 16
+    first = metric_tile(host, 0, 8)?
+    second = metric_tile(host, 8, 8)?
+    value += first + second
+  return value
+
+private fn magnitude value -> abs
+  if value >> 63 return 0 - value
+  return value
+
+fn me_coeff_abs block:bytes big ceiling -> score
+  sum = 0
+  for i in 0..64
+    level = (block.u16(big)[i * 2] ^ 32768) - 32768
+    sum += magnitude(level)?
+  return min(sum, ceiling)
+
+# The eight-point Walsh-Hadamard transform has three butterflies on each axis.
+# Its 16-bit work cells hold all possible 8-bit pixel differences and sums.
+fn me_hadamard a:bytes b:bytes edit work:mutbytes origin stride intra ceiling -> score
+  for y in 0..8
+    for x in 0..8
+      at = origin + y * stride + x
+      value = a[at]
+      if !intra
+        value -= b[at]
+      work.u16(0)[(y * 8 + x) * 2] = value & 65535
+  static for bit in [1, 2, 4, 8, 16, 32]
+    for i in 0..64
+      if !(i & bit)
+        left = work.u16(0)[i * 2]
+        right = work.u16(0)[(i + bit) * 2]
+        work.u16(0)[i * 2] = (left + right) & 65535
+        work.u16(0)[(i + bit) * 2] = (left - right) & 65535
+  sum = 0
+  for i in intra..64
+    value = (work.u16(0)[i * 2] ^ 32768) - 32768
+    sum += magnitude(value)?
+  return min(sum, ceiling)
