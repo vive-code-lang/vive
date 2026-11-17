@@ -7,12 +7,17 @@ namespace Vive.Source.Ambient
 
 open Vive.Core
 
+private def inputIndex (name : String) : Result Nat := do
+  let some n := (name.drop 1).toNat? | throw "expected a positional input such as x0"
+  unless name == "x" ++ toString n do throw "expected a positional input such as x0"
+  return n
+
 private def ambientExpr (p : IEEE.Precision) : Vive.Surface.Expr → Result IEEE.Expression
-  | .name t => do
-    let some n := (t.text.drop 1).toNat? | throw "expected a positional floating input such as x0"
-    unless t.text == "x" ++ toString n do throw "expected a positional floating input such as x0"
-    return .input n
+  | .name t => return .input (← inputIndex t.text)
   | .call t args => do
+    if let some kind := IEEE.InputKind.conversion? t.text then
+      let #[.name n] := args | throw s!"expected {t.text}(positional input)"
+      return .convertInput kind (← inputIndex n.text)
     if let some fn := IEEE.mathIndex? IEEE.unaryMath t.text then
       let #[x] := args | throw s!"expected {t.text}(value)"
       return .math1 fn (← ambientExpr p x)
@@ -44,14 +49,7 @@ private def ambientFormula (p : IEEE.Precision) (source : List String) : Result 
     Vive.Surface.expect "<eof>"
     return e
   let tokens ← Vive.Surface.lexFrame "<ambient>" (String.intercalate " " source) 1
-  let formula ← ambientExpr p (← Vive.Surface.Pass.finish parse {path := "<ambient>",tokens}).1
-  let inputs := formula.inputs
-  let mut used := Array.replicate inputs.length false
-  for i in inputs do
-    if i >= used.size then throw "ambient expression inputs must be numbered consecutively from x0"
-    used := used.set! i true
-  if (used.toList.dropWhile id).contains true then throw "ambient expression inputs must be numbered consecutively from x0"
-  return formula
+  ambientExpr p (← Vive.Surface.Pass.finish parse {path := "<ambient>",tokens}).1
 
 def operation (spelling : String) (expr : List String) : Result AmbientOp := do
   match spelling with
@@ -69,7 +67,7 @@ where
   policy (s : String) : ExpressionPolicy :=
     if s.endsWith ".call_expr" then .strictCall else if s.endsWith ".region_expr" then .region else .nativeCall
 
-def signature (op : AmbientOp) : List String :=
-  ["in"] ++ op.signature ++ ["ok", "=", "result", "err", "="]
+def signature (op : AmbientOp) : Result (List String) := do
+  return ["in"] ++ (← op.signature) ++ ["ok", "=", "result", "err", "="]
 
 end Vive.Source.Ambient

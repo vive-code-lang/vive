@@ -106,7 +106,7 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
     else if (slice.dropPrefix? "private ambient ".toSubstring).isSome then
       let "private" :: "ambient" :: name :: spelling :: expr := lineTokens slice | continue
       let op ← (Ambient.operation spelling expr).mapError fun msg => s!"{file.getD "<source>"}:{line}: {msg}"
-      let frame ← Signature.parse (Ambient.signature op)
+      let frame ← Signature.parse (← Ambient.signature op)
       calls := calls.insert name ⟨[],frame,some [],[],some ["result"]⟩
     else if ["proc ","private proc ","policy proc "].any (fun k => (slice.dropPrefix? k.toSubstring).isSome) then
       let raw := lineTokens slice

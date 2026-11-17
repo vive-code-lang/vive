@@ -70,37 +70,46 @@ private def truncateSigned (p : IEEE.Precision) (wide : Bool) (x : String) : Lis
 
 /-- Operands and results are IEEE bit patterns. Check integer conversions before
     executing them; the host's rounding mode and sticky exceptions are observable. -/
-def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → String) : String := Id.run do
+def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → String) : Result String := do
   let x := operand 0
+  let kinds ← op.argumentKinds
+  let input := fun i => match kinds[i]! with
+    | .fp p => fpLoad p (operand i)
+    | .u32 => s!"(uint32_t){operand i}"
+    | .i32 => s!"(int32_t)(uint32_t){operand i}"
+    | .u64 => operand i
+    | .i64 => s!"(int64_t){operand i}"
+  let mut guards := []
+  for i in [:kinds.size] do
+    let v := operand i
+    match kinds[i]! with
+    | .u32 => guards := s!"  if ({v} > UINT32_MAX) return false;" :: guards
+    | .i32 => guards := s!"  if ({v} > INT32_MAX && {v} < UINT64_C(0xffffffff80000000)) return false;" :: guards
+    | _ => pure ()
   let mut definition := []
   let (checks, expr) := match op with
-    | .fromU32 p => ([s!"  if ({x} > UINT32_MAX) return false;"],
-        fpBits p (fpCast p s!"(uint32_t){x}"))
-    | .fromI32 p => ([s!"  if ({x} > INT32_MAX && {x} < UINT64_C(0xffffffff80000000)) return false;"],
-        fpBits p (fpCast p s!"(int32_t)(uint32_t){x}"))
-    | .fromU64 p => ([], fpBits p (fpCast p x))
-    | .fromI64 p => ([], fpBits p (fpCast p s!"(int64_t){x}"))
+    | .fromU32 p | .fromI32 p | .fromU64 p | .fromI64 p => ([], fpBits p (fpCast p (input 0)))
     | .convert p q => ([], scalarExpression operand id (.convert p q 0))
     | .binary p fn => ([], scalarExpression operand id (.binary p fn 0 1))
     | .compare p fn => ([], s!"({fpLoad p x} {fn.symbol} {fpLoad p (operand 1)})")
     | .expression p formula =>
-      ([], fpBits p (formula.render p (fun i => fpLoad p (operand i)) (fpLiteral p)))
+      ([], fpBits p (formula.render p input (fpLiteral p)))
     | .expressionCall p .. =>
-      let inputs := List.range op.inputs.length
+      let inputs := List.range kinds.size
       ([], fpBits p ((symbol ++ "_fp_expr(") ++
-                      String.intercalate ", " (inputs.map fun i => fpLoad p (operand i)) ++ ")"))
+                      String.intercalate ", " (inputs.map input) ++ ")"))
     | .fma p => ([], scalarExpression operand id (.fma p 0 1 2))
     | .sqrt p => ([], scalarExpression operand id (.sqrt p 0))
     | .rint p => ([], fpBits p ((if p == IEEE.Precision.binary32 then "rintf(" else "rint(") ++ fpLoad p x ++ ")"))
     | .truncI32 p => truncateSigned p false x
     | .truncI64 p => truncateSigned p true x
-  let body := [prototype ++ " {"] ++ checks ++ [s!"  *a{op.inputs.length} = {expr};", "  return true;", "}"]
+  let body := [prototype ++ " {"] ++ guards.reverse ++ checks ++ [s!"  *a{kinds.size} = {expr};", "  return true;", "}"]
   if let .expressionCall p formula policy := op then
     -- The scalar ABI gives the native compiler the original FP operands and
     -- keeps the selected expression policy independent of its checked caller.
-    let ty := if p == .binary32 then "float" else "double"
+    let ty := (IEEE.InputKind.fp p).cType
     let arg := fun (i : Nat) => s!"x{i}"
-    let params := (List.range op.inputs.length).map fun i => ty ++ " " ++ arg i
+    let params := kinds.toList.zipIdx.map fun (kind,i) => kind.cType ++ " " ++ arg i
     let params := if params.isEmpty then "void" else String.intercalate ", " params
     let scope := if policy == .strictCall then "VV_IEEE_CONTRACT_" else "VV_IEEE_NATIVE_"
     definition := [scope ++ "BEGIN", s!"static VV_IEEE_NATIVE_LEAF {ty} {symbol}_fp_expr({params}) " ++ "{",

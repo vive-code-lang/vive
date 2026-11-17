@@ -68,7 +68,7 @@ where
 
 def RawProc.ambient (header : Line) (name spelling : String) (expr : List String) : Result RawProc := do
   let op ← Source.Ambient.operation spelling expr
-  return { header, name := ← identifier name, sig := Source.Ambient.signature op,
+  return { header, name := ← identifier name, sig := ← Source.Ambient.signature op,
            isPrivate := true, nativeLeaf := some (.ambient op) }
 
 /-- Instructions following a pipe keep assembler punctuation and comments. -/
