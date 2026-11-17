@@ -102,8 +102,7 @@ private fn sws_expand_mono(src, dst, from w)
     i = x >> 3
     v = src[i]
     shift = x & 7
-    shift = 7 -% shift
-    v >>%= shift
+    v >>%= 7 -% shift
     v &= 1
     guard from == 0 else write
     v ^= 1
@@ -133,8 +132,7 @@ private fn sws_rgba_rgb48(src, dst, w)
   x = 0
   wide = 0
   while x < w
-    i = x <<% 2
-    raw = src.u32be[i]
+    raw = src.u32be[x <<% 2]
     r = raw >> 24
     g = raw >> 16 & 255
     b = raw >> 8 & 255

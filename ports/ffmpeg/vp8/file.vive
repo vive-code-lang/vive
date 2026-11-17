@@ -25,16 +25,12 @@ fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count
     if kind == 0x56503858
       guard pos == 12, size == 10
       flags = src[data]
-      v = flags & 0xc3
+      guard flags & 0xc3 == 0
+      v = src.u24le[data + 1]
       guard v == 0
-      at = data + 1
-      v = src.u24le[at]
-      guard v == 0
-      at = data + 4
-      w = src.u24le[at]
+      w = src.u24le[data + 4]
       w += 1
-      at = data + 7
-      h = src.u24le[at]
+      h = src.u24le[data + 7]
       h += 1
       ext = 1
       goto advance
@@ -50,8 +46,7 @@ fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count
       goto advance
     if kind == 0x414c5048
       guard vp == 0, ap == 0, 0 < size
-      v = flags & 16
-      guard v == 16
+      guard flags & 16 == 16
       ap = data
       an = size
       goto advance
@@ -73,8 +68,7 @@ fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count
     drop kind, size, data, next
   guard 0 < vp
   v = flags & 44
-  profile = profile + exif + xmp
-  guard profile == v
+  guard profile + exif + xmp == v
   v = flags & 16
   select.eq(tag, ap, 0, 0, 16)
   guard tag == v

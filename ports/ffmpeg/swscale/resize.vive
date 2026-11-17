@@ -69,8 +69,7 @@ private fn resize_mono_row(src, dst, fmt sw dw xs y)
   raw = p >> 3
   raw = src[raw]
   shift = p & 7
-  shift = 7 -% shift
-  bit = raw >>% shift
+  bit = raw >>% 7 -% shift
   bit &= 1
   packed <<%= 1
   packed +%= bit
@@ -134,8 +133,7 @@ fn sws_resize(edit src, edit dst, fmt filter sw sh dw dh ss ds) -> written
   guard fmt != 5 else matrix
   if fmt != 4
     guard fmt == 6 else steps
-  tmp = sw & 1
-  guard tmp == 0 else steps
+  guard sw & 1 == 0 else steps
   tmp = sw >> 1
   guard tmp < dw else matrix
   steps:
@@ -163,8 +161,7 @@ fn sws_resize(edit src, edit dst, fmt filter sw sh dw dh ss ds) -> written
   if fmt <= 1
     # The pinned general packed filter can emit architecture-dependent bits
     # beyond an odd logical row. Admit complete destination bytes.
-    tmp = dw & 7
-    guard tmp == 0
+    guard dw & 7 == 0
     goto gray
   guard !(fmt in [2, 3]) else gray
   guard 7 <= fmt else color

@@ -30,8 +30,7 @@ private fn ffv3_config_shape(cfg:bytes, width height)
   guard x < width, y < height
   x += 1
   y += 1
-  v = x * y
-  guard v <= 1024
+  guard x * y <= 1024
   v = cfg.u32le[44]
   guard 0 < v, v <= 8
 

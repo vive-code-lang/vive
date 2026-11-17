@@ -85,42 +85,35 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   shape:
   row = width * unit
   guard row <= srcPitch
-  k = height - 1
-  span = k * srcPitch + row
+  span = (height - 1) * srcPitch + row
   sourceLen = src.len
   guard span <= sourceLen
   row = height * unit
   guard row <= dstPitch
   count = end - first
   guard count != 0 else finish
-  k = count - 1
-  span = k * dstPitch + row
+  span = (count - 1) * dstPitch + row
   targetLen = dst.len
   guard span <= targetLen
-  flip = dir & 1 ^ srcNeg
-  if flip == 0
+  if dir & 1 ^ srcNeg == 0
     srcBase = 0
     srcStep = srcPitch
     goto columns
-  k = height - 1
-  srcBase = k * srcPitch
+  srcBase = (height - 1) * srcPitch
   srcStep = 0 - srcPitch
   columns:
-  flip = dir & 2
-  if flip == 0
+  if dir & 2 == 0
     colBase = first * unit
     colStep = unit
     goto output
-  k = width - 1 - first
-  colBase = k * unit
+  colBase = (width - 1 - first) * unit
   colStep = 0 - unit
   output:
   if dstNeg == 0
     dstBase = 0
     dstStep = dstPitch
     goto begin
-  k = count - 1
-  dstBase = k * dstPitch
+  dstBase = (count - 1) * dstPitch
   dstStep = 0 - dstPitch
   begin:
   yt = first
@@ -131,10 +124,8 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
     while xt < height
       xe = xt + 8
       xe = min(height, xe)
-      k = xt * srcStep
-      sourceRow = srcBase + k + colBase
-      k = xt * unit
-      targetRow = dstBase + k
+      sourceRow = srcBase + xt * srcStep + colBase
+      targetRow = dstBase + xt * unit
       y = yt
       while y < ye
         x = xe - xt
@@ -144,10 +135,8 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
         y += 1
       xt = xe
     advance = ye - yt
-    k = advance * colStep
-    colBase += k
-    k = advance * dstStep
-    dstBase += k
+    colBase += advance * colStep
+    dstBase += advance * dstStep
     yt = ye
   finish:
   written = count * row

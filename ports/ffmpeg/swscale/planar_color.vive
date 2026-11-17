@@ -126,8 +126,7 @@ fn sws_yuv_rgb(kind, edit y u v, cy, edit rv bu gu gv, off) -> rgb
   r = v * rv
   r += y
   g = u * gu
-  t = v * gv
-  g += t
+  g += v * gv
   g += y
   b = u * bu
   b += y

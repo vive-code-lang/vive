@@ -170,8 +170,7 @@ fn vp8_intra_reconstruct(edit yplane uplane vplane coeff edge:mutbytes, mb:bytes
     bx +%= x
     by +%= y
     if luma == 10
-      offset = k +% 4
-      mode = mb[offset]
+      mode = mb[k +% 4]
       vp8_prediction(edit yplane, edit edge, stride, bx, by, dim, mode)?
     offset = k <<% 5
     invoke vp8_add_block(yplane, coeff[offset,count], stride, bx, by) ?

@@ -31,7 +31,5 @@ fn dnxhd_probe(input:bytes)
     bytes.read(field, input, Vc3Prefix.field) ?
     guard 0 < field
   bytes.read(cid, input, Vc3Prefix.cid) ?
-  index = cid -% 1235
-  if index > 25
-    index = cid -% 1270
-    guard index <= 4
+  if cid -% 1235 > 25
+    guard cid -% 1270 <= 4

@@ -35,19 +35,15 @@ private fn horizontal_u8(src, at) -> raw a b
   t = v >> 32
   invoke widen_u8(t, right) ?
   near = left >> 16
-  spill = right <<% 48
-  near |= spill
+  near |= right <<% 48
   near +%= right
   far = right >> 16
-  spill = last <<% 48
-  far |= spill
+  far |= last <<% 48
   far +%= left
   ca = left >> 32
-  spill = right <<% 32
-  ca |= spill
+  ca |= right <<% 32
   cb = left >> 48
-  spill = right <<% 16
-  cb |= spill
+  cb |= right <<% 16
   invoke biased_u8_six(far, near, ca, cb, raw) ?
   a = ca
   b = cb
@@ -218,8 +214,7 @@ private fn diagonal_pair(sums:bytes, mid row shift rounding limit wrap) -> diag 
   max = min -% 0x0000010000000100
   static for field in [min, max]
     field = (field >> 31 & 0x0000000100000001) *% 255
-  t = t +% wrap & 0x000000ff000000ff & min
-  diag = t | max
+  diag = t +% wrap & 0x000000ff000000ff & min | max
   a = lo
   b = hi
 
@@ -227,8 +222,7 @@ arithmetic wrapping
 
 fn qpel_u8_centers(src, dst, sums:bytes, at stride side x y shift)
   let da db ha hb joined raw value
-  tmp = shift - 1
-  rounding = 1 << tmp
+  rounding = 1 << shift - 1
   rounding *= 0x0000000100000001
   tmp = 393216 >> shift
   limit = (0x80000000 - tmp) * 0x0000000100000001

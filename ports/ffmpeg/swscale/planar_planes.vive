@@ -7,8 +7,7 @@ arithmetic wrapping
 fn sws_planar_shape(w h)
   guard 0 < w, 0 < h, w <= 2147483647, h <= 2147483647
   a = w + 128
-  a = a * (h + 128)
-  guard a <= 268435455
+  guard a * (h + 128) <= 268435455
 
 # The three input views and output view each start at their own lowest physical
 # address. A negative stride puts logical row zero at the end of the view.

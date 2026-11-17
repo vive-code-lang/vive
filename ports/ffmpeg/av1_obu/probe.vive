@@ -68,8 +68,7 @@ fn av1_annexb_probe(input)
     field = 0
   invoke annex_length(input, 0, temporal, pos) ?
   annex_length(input, pos, edit frame, edit next)?
-  count = next - pos + frame
-  guard count <= temporal
+  guard next - pos + frame <= temporal
   pos = next
   annex_length(input, pos, edit unit, edit next)?
   count = next - pos + unit
@@ -83,8 +82,7 @@ fn av1_annexb_probe(input)
   sequence = 0
   loop:
   annex_length(input, pos, edit unit, edit next)?
-  count = next - pos + unit
-  guard count <= frame
+  guard next - pos + unit <= frame
   annex_unit(input[next,unit], ..) ?
   probe_kind(kind, edit sequence, edit found)?
   if found != 1
