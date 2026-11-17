@@ -1,0 +1,205 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-audio-dynamics use checked audio compression and gating [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_audio_dynamics
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_audio_dynamics && { require libvive_audio_dynamics audio_dynamics.h vive_dynamics_prepare -lvive_audio_dynamics $libm_extralibs;
++                                    avfilter_extralibs="$avfilter_extralibs libvive_audio_dynamics_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavfilter/Makefile
++++ b/libavfilter/Makefile
+@@ -39,4 +39,5 @@
+ OBJS-$(CONFIG_AAP_FILTER)                    += af_aap.o
+ OBJS-$(CONFIG_ABENCH_FILTER)                 += f_bench.o
++OBJS-$(CONFIG_LIBVIVE_AUDIO_DYNAMICS)        += vive_audio_dynamics.o
+ OBJS-$(CONFIG_ACOMPRESSOR_FILTER)            += af_sidechaincompress.o
+ OBJS-$(CONFIG_ACONTRAST_FILTER)              += af_acontrast.o
+--- /dev/null
++++ b/libavfilter/vive_audio_dynamics.c
+@@ -0,0 +1,5 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "config.h"
++#include "audio.h"
++#include "filters.h"
++#include "audio_dynamics_adapter.h"
+--- a/libavfilter/af_sidechaincompress.c
++++ b/libavfilter/af_sidechaincompress.c
+@@ -38,4 +38,10 @@
+ #include "hermite.h"
+ 
++#if CONFIG_LIBVIVE_AUDIO_DYNAMICS
++#include "audio_dynamics_ff.h"
++#define DYNAMICS_CALLBACK(native, role) ff_vive_dynamics_ ## role
++typedef DynamicsContext SidechainCompressContext;
++#else
++#define DYNAMICS_CALLBACK(native, role) native
+ typedef struct SidechainCompressContext {
+     const AVClass *class;
+@@ -67,4 +73,5 @@
+     int64_t pts;
+ } SidechainCompressContext;
++#endif
+ 
+ #define OFFSET(x) offsetof(SidechainCompressContext, x)
+@@ -99,4 +106,10 @@
+                           options);
+ 
++#if CONFIG_LIBVIVE_AUDIO_DYNAMICS
++static int compressor_config_output(AVFilterLink *out)
++{
++    return ff_vive_dynamics_config(out->src, 0, out->sample_rate);
++}
++#else
+ // A fake infinity value (because real infinity may break some hosts)
+ #define FAKE_INFINITY (65536.0 * 65536.0)
+@@ -216,4 +229,5 @@
+     }
+ }
++#endif
+ 
+ static int process_command(AVFilterContext *ctx, const char *cmd, const char *args,
+@@ -232,4 +246,10 @@
+ 
+ #if CONFIG_SIDECHAINCOMPRESS_FILTER
++#if CONFIG_LIBVIVE_AUDIO_DYNAMICS
++static int config_output(AVFilterLink *out)
++{
++    return ff_vive_dynamics_sidechain_config(out, 0);
++}
++#else
+ static int activate(AVFilterContext *ctx)
+ {
+@@ -345,4 +365,5 @@
+     av_audio_fifo_free(s->fifo[1]);
+ }
++#endif
+ 
+ static const AVFilterPad sidechaincompress_inputs[] = {
+@@ -369,9 +390,9 @@
+     .p.priv_class   = &sidechaincompress_acompressor_class,
+     .priv_size      = sizeof(SidechainCompressContext),
+-    .activate       = activate,
+-    .uninit         = uninit,
++    .activate       = DYNAMICS_CALLBACK(activate, activate),
++    .uninit         = DYNAMICS_CALLBACK(uninit, close),
+     FILTER_INPUTS(sidechaincompress_inputs),
+     FILTER_OUTPUTS(sidechaincompress_outputs),
+-    FILTER_QUERY_FUNC2(query_formats),
++    FILTER_QUERY_FUNC2(DYNAMICS_CALLBACK(query_formats, formats)),
+     .process_command = process_command,
+ };
+@@ -379,4 +400,5 @@
+ 
+ #if CONFIG_ACOMPRESSOR_FILTER
++#if !CONFIG_LIBVIVE_AUDIO_DYNAMICS
+ static int acompressor_filter_frame(AVFilterLink *inlink, AVFrame *in)
+ {
+@@ -408,4 +430,5 @@
+     return ff_filter_frame(outlink, out);
+ }
++#endif
+ 
+ static const AVFilterPad acompressor_inputs[] = {
+@@ -413,5 +436,5 @@
+         .name           = "default",
+         .type           = AVMEDIA_TYPE_AUDIO,
+-        .filter_frame   = acompressor_filter_frame,
++        .filter_frame   = DYNAMICS_CALLBACK(acompressor_filter_frame, frame),
+     },
+ };
+--- a/libavfilter/af_agate.c
++++ b/libavfilter/af_agate.c
+@@ -35,4 +35,10 @@
+ #include "hermite.h"
+ 
++#if CONFIG_LIBVIVE_AUDIO_DYNAMICS
++#include "audio_dynamics_ff.h"
++#define DYNAMICS_CALLBACK(native, role) ff_vive_dynamics_ ## role
++typedef DynamicsContext AudioGateContext;
++#else
++#define DYNAMICS_CALLBACK(native, role) native
+ typedef struct AudioGateContext {
+     const AVClass *class;
+@@ -63,4 +69,5 @@
+     int64_t pts;
+ } AudioGateContext;
++#endif
+ 
+ #define OFFSET(x) offsetof(AudioGateContext, x)
+@@ -91,4 +98,10 @@
+ AVFILTER_DEFINE_CLASS_EXT(agate_sidechaingate, "agate/sidechaingate", options);
+ 
++#if CONFIG_LIBVIVE_AUDIO_DYNAMICS
++static int agate_config_input(AVFilterLink *in)
++{
++    return ff_vive_dynamics_config(in->dst, 1, in->sample_rate);
++}
++#else
+ static int agate_config_input(AVFilterLink *inlink)
+ {
+@@ -188,7 +201,9 @@
+     }
+ }
++#endif
+ 
+ #if CONFIG_AGATE_FILTER
+ 
++#if !CONFIG_LIBVIVE_AUDIO_DYNAMICS
+ static int filter_frame(AVFilterLink *inlink, AVFrame *in)
+ {
+@@ -219,4 +234,5 @@
+     return ff_filter_frame(outlink, out);
+ }
++#endif
+ 
+ static const AVFilterPad inputs[] = {
+@@ -224,5 +240,5 @@
+         .name         = "default",
+         .type         = AVMEDIA_TYPE_AUDIO,
+-        .filter_frame = filter_frame,
++        .filter_frame = DYNAMICS_CALLBACK(filter_frame, frame),
+         .config_props = agate_config_input,
+     },
+@@ -245,4 +261,10 @@
+ #if CONFIG_SIDECHAINGATE_FILTER
+ 
++#if CONFIG_LIBVIVE_AUDIO_DYNAMICS
++static int scconfig_output(AVFilterLink *out)
++{
++    return ff_vive_dynamics_sidechain_config(out, 1);
++}
++#else
+ static int activate(AVFilterContext *ctx)
+ {
+@@ -360,4 +382,5 @@
+     av_audio_fifo_free(s->fifo[1]);
+ }
++#endif
+ 
+ static const AVFilterPad sidechaingate_inputs[] = {
+@@ -385,9 +408,9 @@
+     .p.flags        = AVFILTER_FLAG_SUPPORT_TIMELINE_INTERNAL,
+     .priv_size      = sizeof(AudioGateContext),
+-    .activate       = activate,
+-    .uninit         = uninit,
++    .activate       = DYNAMICS_CALLBACK(activate, activate),
++    .uninit         = DYNAMICS_CALLBACK(uninit, close),
+     FILTER_INPUTS(sidechaingate_inputs),
+     FILTER_OUTPUTS(sidechaingate_outputs),
+-    FILTER_QUERY_FUNC2(scquery_formats),
++    FILTER_QUERY_FUNC2(DYNAMICS_CALLBACK(scquery_formats, formats)),
+     .process_command = ff_filter_process_command,
+ };

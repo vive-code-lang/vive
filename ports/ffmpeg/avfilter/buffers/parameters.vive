@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+
+resource SourceHardwareRef h:word
+resource SourceSideData h:word
+
+private foreign trusted nounwind proc take_hw c vfb_take_hw in ctx:word raw?:word ok = raw err =
+private foreign trusted nounwind proc ref_hw c vfb_ref_hw in input:word raw?:word why?:word ok = raw err = why
+private foreign trusted nounwind proc park_hw c vfb_park_hw in ctx:word raw:word ok = err =
+private foreign trusted nounwind proc unref_hw c vfb_unref_hw in raw:word ok = err =
+private foreign trusted nounwind proc take_side c vfb_take_side in call:word ok = err =
+private foreign trusted nounwind proc clone_side c vfb_clone_side in call:word i:word why?:word ok = err = why
+private foreign trusted nounwind proc park_side c vfb_park_side in call:word ok = err =
+private foreign trusted nounwind proc free_side c vfb_free_side in call:word ok = err =
+
+private fn drop_hw(take ref:SourceHardwareRef)
+  let raw:word
+  unpack(ref, raw)
+  invoke unref_hw(raw) ?
+  return
+
+private fn publish_hw(edit ctx:word, take ref:SourceHardwareRef)
+  let raw:word
+  unpack(ref, raw)
+  invoke park_hw(ctx, raw) ?
+  return
+
+# The upstream setter releases the old reference even if taking the new one fails.
+# A vacant input is used by source destruction to release the current reference.
+fn buffer_source_hardware_ref(edit ctx input:word) -> status:word
+  let old raw:word, ref:SourceHardwareRef
+  invoke take_hw(ctx, old) ?
+  guard old == 0 -> replace, release
+  release:
+  pack(ref, old)
+  invoke drop_hw(ref) -> replace, replace
+  replace:
+  guard input == 0 -> done, retain
+  retain:
+  invoke ref_hw(input, raw, status) else failed
+  pack(ref, raw)
+  invoke publish_hw(ctx, ref) ?
+  done:
+  status = 0
+  failed:
+  return
+
+private fn drop_side(take batch:SourceSideData)
+  let call:word
+  unpack(batch, call)
+  invoke free_side(call) ?
+  return
+
+private fn append_side(edit batch:SourceSideData, edit i:word) ! why:word
+  let call:word
+  unpack(batch, call)
+  invoke clone_side(call, i, why) else retained
+  pack(batch, call)
+  return
+  retained:
+  pack(batch, call)
+  fail
+
+private fn publish_side(take batch:SourceSideData)
+  let call:word
+  unpack(batch, call)
+  invoke park_side(call) ?
+  return
+
+# A nonempty replacement first releases the old array. On any clone error,
+# release the complete partial result and leave the source without side data.
+fn buffer_source_side_data(edit context:word, count closing:word) -> status:word
+  let batch:SourceSideData, i raw:word
+  guard count == 0 -> clear_check, replace
+  clear_check:
+  guard closing == 0 -> done, replace
+  replace:
+  invoke take_side(context) ?
+  raw = context
+  pack(batch, raw)
+  invoke drop_side(batch) -> cleared, cleared
+  cleared:
+  guard count == 0 -> done, start
+  start:
+  raw = context
+  pack(batch, raw)
+  i = 0
+  next:
+  guard i == count -> publish, copy
+  copy:
+  invoke append_side(batch, i, status) else discard
+  i = i +% 1
+  goto next
+  publish:
+  invoke publish_side(batch) -> done, done
+  done:
+  status = 0
+  return
+  discard:
+  invoke drop_side(batch) -> failed, failed
+  failed:
+  return

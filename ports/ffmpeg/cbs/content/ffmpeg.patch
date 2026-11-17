@@ -1,0 +1,39 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-cbs-content use Surface CBS content ownership [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_cbs_content
+     libgme
+     libgsm
+@@ -7275,4 +7277,7 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_cbs_content && { require libvive_cbs_content vive_cbs_content.h vive_cbs_content_matches -lvive_cbs_content;
++    avcodec_extralibs="$avcodec_extralibs libvive_cbs_content_extralibs"
++    avformat_extralibs="$avformat_extralibs libvive_cbs_content_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/cbs.c
++++ b/libavcodec/cbs.c
+@@ -896,4 +896,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_CBS_CONTENT
++#include <cbs_content_adapter.h>
++#else
+ static void cbs_default_free_unit_content(AVRefStructOpaque opaque, void *content)
+ {
+@@ -1080,5 +1083,6 @@
+     return 0;
+ }
++#endif
+ 
+ void CBS_FUNC(discard_units)(CodedBitstreamContext *ctx,
+                           CodedBitstreamFragment *frag,

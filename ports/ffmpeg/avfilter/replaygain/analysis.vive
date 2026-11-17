@@ -1,0 +1,151 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# ReplayGain's stereo analyzer, Copyright (c) 1998–2009 Conifer Software.
+import coefficients.vive
+import ../../../../core/std/native/float_to_int.vive
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/byte_ranges.vive
+
+places source:bytes
+places scratch histories state histogram:mutbytes
+places: word
+arithmetic wrapping
+
+private ambient product f64.native_expr x0 * x1
+private ambient tap f64.native_expr x4 + (x0 * x1 - x2 * x3)
+private ambient energy f32.native_expr x0 * x0 + x1 * x1
+private ambient window_db f64.native_expr floor(bits(0x4059000000000000) * ((bits(0x4024000000000000) * log10(x0 / from_u32(x1)) + bits(0x4056800000000000)) - bits(0x4008000000000000)))
+private ambient index_to_db f64.native_expr bits(0x4050228f5c28f5c3) - (from_i32(x0) / bits(0x4059000000000000))
+
+private fn widen bits -> value:f64
+  let single:f32
+  fp.from_bits single bits ?
+  ambient_f64_from_f32 single value ?
+
+private fn narrow x:f64 -> bits
+  let single:f32
+  ambient_f32_from_f64 x single ?
+  return single.bits
+
+private fn absolute_max bits previous -> peak
+  mag = bits & 0x7fffffff
+  if mag <= 0x7f800000 && mag > previous return mag
+  return previous
+
+# Only the last order stereo pairs can influence the next frame. When both
+# input and output histories fall below the denormal threshold, clear them.
+private fn normalize memory:mutbytes
+  for i in 0..memory.len >> 2
+    raw = memory.u32le[i << 2]?
+    mag = raw & 0x7fffffff
+    if mag <= 0x7f800000 && mag > 0x2edbe6ff return
+  byte_fill(edit memory,0,memory.len,0)?
+
+private fn sample source other:bytes at big:word -> bits
+  if source.len return source.u32(big)[at]?
+  return other.u32(big)[at]?
+
+private fn filter_lane memory:mutbytes, first order write channel raw:word, b0:f64 -> bits
+  let x sum past_x past_y coeff_b coeff_a after:f64
+  x = widen(raw)?
+  invoke product x b0 sum ?
+  bank = order * 8
+  pos = write
+  for k in 1..order + 1
+    if !pos
+      pos = order
+    pos -= 1
+    at = (pos << 3) + (channel << 2)
+    xb = memory.u32le[at]?
+    yb = memory.u32le[bank + at]?
+    past_x = widen(xb)?
+    past_y = widen(yb)?
+    coeff_b = rg_coefficient(first + k)?
+    coeff_a = rg_coefficient(first + order + 1 + k)?
+    invoke tap past_x coeff_b past_y coeff_a sum after ?
+    sum = after
+    drop after
+  result = narrow(sum)?
+  at = (write << 3) + (channel << 2)
+  memory.u32le[at] = raw
+  memory.u32le[bank + at] = result
+  return result
+
+private fn section source scratch, memory:mutbytes, first order position big:word -> after
+  normalize memory ?
+  let b0:f64
+  b0 = rg_coefficient(first)?
+  pos = position
+  for frame in 0..scratch.len >> 3
+    for channel in 0..2
+      at = (frame << 3) + (channel << 2)
+      raw = sample(source,scratch,at,big)?
+      processed = filter_lane(memory,first,order,pos,channel,raw,b0)?
+      scratch.u32(big)[at] = processed
+    pos += 1
+    if pos == order
+      pos = 0
+  return pos
+
+private fn bin data:bytes big:word -> index
+  let left right power:f32, energy64 total db:f64
+  fp.from_bits total 0x3c9cd2b297d889bc
+  count = data.len >> 3
+  for i in 0..count
+    a = data.u32(big)[i << 3]?
+    b = data.u32(big)[(i << 3) + 4]?
+    fp.from_bits left a ?
+    fp.from_bits right b ?
+    invoke energy left right power ?
+    ambient_f64_from_f32 power energy64 ?
+    total = ambient_f64_add(total,energy64)?
+    drop power, energy64
+  invoke window_db total count db ?
+  native_f64_rint_i64 db level ?
+  if level >> 63 return 0
+  return min(level,11999)
+
+fn replaygain_analyze source scratch histories state histogram old_peak big -> peak
+  max_peak = old_peak
+  for i in 0..source.len >> 2
+    val = source.u32(big)[i << 2]?
+    max_peak = absolute_max(val,max_peak)?
+  profile = state.u64le[0]?
+  yule_pos = state.u64le[8]?
+  butter_pos = state.u64le[16]?
+  base = profile * 28
+  invoke section source scratch histories[0,160] base 10 yule_pos big after_yule ?
+  butter = base + 22
+  invoke section source[0,0] scratch histories[160,32] butter 2 butter_pos big after_butter ?
+  state.u64le[8] = after_yule
+  state.u64le[16] = after_butter
+  index = bin(scratch,big)?
+  at = index << 2
+  count = histogram.u32le[at]?
+  histogram.u32le[at] = count + 1
+  return max_peak
+
+# The loudest five percent select a centibel bin. FFmpeg accumulates both
+# its histogram and counts in unsigned 32-bit words.
+fn replaygain_result histogram:bytes -> bits
+  population = 0
+  for i in 0..12000
+    n = histogram.u32le[i << 2]?
+    population = (population + n) & 0xffffffff
+  loud = 0
+  i = 12000
+  while i
+    i -= 1
+    n = histogram.u32le[i << 2]?
+    loud = (loud + n) & 0xffffffff
+    if ((loud * 20) & 0xffffffff) >= population
+      goto gain
+  i = 0xffffffffffffffff
+  gain:
+  let db:f64, result:f32
+  invoke index_to_db i db ?
+  ambient_f32_from_f64 db result ?
+  value = result.bits
+  if value >> 31 && (value & 0x7fffffff) > 0x41c00000 return 0xc1c00000
+  if !(value >> 31) && value > 0x42800000 return 0x42800000
+  return value

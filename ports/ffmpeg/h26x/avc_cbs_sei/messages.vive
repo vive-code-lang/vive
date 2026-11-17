@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+import timing.vive
+places: word
+arithmetic wrapping
+
+extern c reserved job = ff_avcsei_reserved
+extern c colour job -> luma chroma full primaries transfer matrix = ff_avcsei_colour
+
+fn avsei_pan_scan_rect job object
+  avsei_heading job ?
+  pan_scan_rect_id job object _ ?
+  cancel = pan_scan_rect_cancel_flag(job, object)?
+  if cancel
+    return
+  last = pan_scan_cnt_minus1(job, object)?
+  i = 0
+  while i <= last
+    pan_scan_rect_left_offset job object i _ ?
+    pan_scan_rect_right_offset job object i _ ?
+    pan_scan_rect_top_offset job object i _ ?
+    pan_scan_rect_bottom_offset job object i _ ?
+    i += 1
+  pan_scan_rect_repetition_period job object _ ?
+
+fn avsei_recovery_point job object
+  avsei_heading job ?
+  recovery_frame_cnt job object _ ?
+  exact_match_flag job object _ ?
+  broken_link_flag job object _ ?
+  changing_slice_group_idc job object _ ?
+
+private fn grain_description job object found -> luma chroma
+  explicit = separate_colour_description_present_flag(job, object)?
+  if explicit
+    luma_field = film_grain_bit_depth_luma_minus8(job, object)?
+    chroma_field = film_grain_bit_depth_chroma_minus8(job, object)?
+    film_grain_full_range_flag job object _ ?
+    film_grain_colour_primaries job object _ ?
+    film_grain_transfer_characteristics job object _ ?
+    film_grain_matrix_coefficients job object _ ?
+    return luma_field, chroma_field
+  avsei_require_grain_sps job found ?
+  luma_depth, chroma_depth, full, primaries, transfer, matrix = colour(job)?
+  assume_film_grain_bit_depth_luma_minus8 job object luma_depth ?
+  assume_film_grain_bit_depth_chroma_minus8 job object chroma_depth ?
+  assume_film_grain_full_range_flag job object full ?
+  assume_film_grain_colour_primaries job object primaries ?
+  assume_film_grain_transfer_characteristics job object transfer ?
+  assume_film_grain_matrix_coefficients job object matrix ?
+  return luma_depth, chroma_depth
+
+private fn grain_component job object plane depth model
+  sign = model * (1 << (depth - 1))
+  low = 0 - sign
+  high = (1 << depth) - 1 - sign
+  intervals = num_intensity_intervals_minus1(job, object, plane)?
+  values = num_model_values_minus1(job, object, plane)?
+  i = 0
+  while i <= intervals
+    intensity_interval_lower_bound job object plane i _ ?
+    intensity_interval_upper_bound job object plane i _ ?
+    j = 0
+    while j <= values
+      comp_model_value job object plane i j low high _ ?
+      j += 1
+    i += 1
+
+fn avsei_film_grain job object count
+  avsei_heading job ?
+  found = avsei_choose_sps(job, count)?
+  cancel = film_grain_characteristics_cancel_flag(job, object)?
+  if cancel
+    return
+  model = film_grain_model_id(job, object)?
+  luma, chroma = grain_description(job, object, found)?
+  blending_mode_id job object _ ?
+  log2_scale_factor job object _ ?
+  mask = plane = 0
+  active:
+  guard plane < 3 else components
+  bit = comp_model_present_flag(job, object, plane)?
+  mask = mask | (bit << plane)
+  drop(bit)
+  plane += 1
+  goto active
+  components:
+  plane = 0
+  while plane < 3
+    if ((mask >> plane) & 1) != 0
+      depth = chroma + 8
+      if plane == 0
+        depth = luma + 8
+      grain_component job object plane depth model ?
+    plane += 1
+  film_grain_characteristics_repetition_period job object _ ?
+
+fn avsei_frame_packing job object
+  avsei_heading job ?
+  frame_packing_arrangement_id job object _ ?
+  cancel = frame_packing_arrangement_cancel_flag(job, object)?
+  if cancel == 0
+    kind = frame_packing_arrangement_type(job, object)?
+    quincunx = quincunx_sampling_flag(job, object)?
+    content_interpretation_type job object _ ?
+    spatial_flipping_flag job object _ ?
+    frame0_flipped_flag job object _ ?
+    field_views_flag job object _ ?
+    current_frame_is_frame0_flag job object _ ?
+    frame0_self_contained_flag job object _ ?
+    frame1_self_contained_flag job object _ ?
+    if quincunx == 0 && kind != 5
+      frame0_grid_position_x job object _ ?
+      frame0_grid_position_y job object _ ?
+      frame1_grid_position_x job object _ ?
+      frame1_grid_position_y job object _ ?
+    reserved job ?
+    frame_packing_arrangement_repetition_period job object _ ?
+  frame_packing_arrangement_extension_flag job object _ ?
+
+fn avsei_display_orientation job object
+  avsei_heading job ?
+  cancel = display_orientation_cancel_flag(job, object)?
+  if cancel == 0
+    hor_flip job object _ ?
+    ver_flip job object _ ?
+    anticlockwise_rotation job object _ ?
+    display_orientation_repetition_period job object _ ?
+    display_orientation_extension_flag job object _ ?

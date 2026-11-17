@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+places: word
+arithmetic wrapping
+
+extern c bank object vcl -> layer = ff_vvt_bank
+
+fn vvt_first_layer last all -> first
+  return if all then 0 else last
+
+fn vvt_dpb job object last all
+  i = vvt_first_layer(last, all)?
+  scan:
+  guard i <= last else end
+  buffer = dpb_max_dec_pic_buffering_minus1(job, object, i)?
+  dpb_max_num_reorder_pics job object i buffer _ ?
+  dpb_max_latency_increase_plus1 job object i _ ?
+  drop(buffer)
+  i += 1
+  goto scan
+  end:
+
+fn vvt_general job object
+  num_units_in_tick job object _ ?
+  time_scale job object _ ?
+  nal = general_nal_hrd_params_present_flag(job, object)?
+  vcl = general_vcl_hrd_params_present_flag(job, object)?
+  if nal || vcl
+    general_same_pic_timing_in_all_ols_flag job object _ ?
+    du = general_du_hrd_params_present_flag(job, object)?
+    if du
+      tick_divisor_minus2 job object _ ?
+    bit_rate_scale job object _ ?
+    cpb_size_scale job object _ ?
+    if du
+      cpb_size_du_scale job object _ ?
+    hrd_cpb_cnt_minus1 job object _ ?
+  else
+    infer_general_du_hrd_params_present_flag job object 0 _ ?
+
+private fn sublayer job object layer du last
+  i = 0
+  while i <= last
+    bit_rate_value_minus1 job object layer i _ ?
+    cpb_size_value_minus1 job object layer i _ ?
+    if du
+      cpb_size_du_value_minus1 job object layer i _ ?
+      bit_rate_du_value_minus1 job object layer i _ ?
+    cbr_flag job object layer i _ ?
+    i += 1
+
+private fn layer_rates job object i nal vcl du cpbs
+  fixed = fixed_pic_rate_general_flag(job, object, i)?
+  if fixed
+    within = infer_fixed_pic_rate_within_cvs_flag(job, object, i, 1)?
+  else
+    within = fixed_pic_rate_within_cvs_flag(job, object, i)?
+  if within
+    elemental_duration_in_tc_minus1 job object i _ ?
+    infer_low_delay_hrd_flag job object i 0 _ ?
+  else
+    if (nal || vcl) && cpbs == 0
+      low_delay_hrd_flag job object i _ ?
+    else
+      infer_low_delay_hrd_flag job object i 0 _ ?
+  if nal
+    entries = bank(object, 0)?
+    sublayer job entries i du cpbs ?
+  if vcl
+    entries = bank(object, 1)?
+    sublayer job entries i du cpbs ?
+
+fn vvt_ols job object first last general
+  nal = get_general_nal_hrd_params_present_flag(job, general)?
+  vcl = get_general_vcl_hrd_params_present_flag(job, general)?
+  du = get_general_du_hrd_params_present_flag(job, general)?
+  cpbs = get_hrd_cpb_cnt_minus1(job, general)?
+  i = first
+  while i <= last
+    layer_rates job object i nal vcl du cpbs ?
+    i += 1
+
+fn vvt_range_extension job object
+  sps_extended_precision_flag job object _ ?
+  skip = get_sps_transform_skip_enabled_flag(job, object)?
+  if skip
+    sps_ts_residual_coding_rice_present_in_sh_flag job object _ ?
+  else
+    infer_sps_ts_residual_coding_rice_present_in_sh_flag job object 0 _ ?
+  sps_rrc_rice_extension_flag job object _ ?
+  sps_persistent_rice_adaptation_enabled_flag job object _ ?
+  sps_reverse_last_sig_coeff_enabled_flag job object _ ?

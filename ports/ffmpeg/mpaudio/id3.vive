@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+# Return the complete ID3v2 tag length, including its optional footer.
+fn mpa_id3_size src:bytes at -> size
+  guard src.u24be[at] == 0x494433, src[at + 3] < 255, src[at + 4] < 255
+  raw = src.u32be[at + 6]
+  guard (raw & 0x80808080) == 0
+  bytes = (raw & 127) | ((raw >> 1) & 0x3f80) | ((raw >> 2) & 0x1fc000) | ((raw >> 3) & 0xfe00000)
+  total = 10 + bytes
+  flags = src[at + 5]
+  if flags & 16 return total + 10
+  return total

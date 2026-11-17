@@ -1,0 +1,141 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-hevc-cbs-rbsp use Surface HEVC NAL field syntax [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_hevc_cbs_rbsp
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_hevc_cbs_rbsp && { require libvive_hevc_cbs_rbsp vive_hevc_rbsp.h vive_hevc_rbsp_padding -lvive_hevc_cbs_rbsp;
++    avcodec_extralibs="$avcodec_extralibs libvive_hevc_cbs_rbsp_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/cbs_h265_syntax_template.c
++++ b/libavcodec/cbs_h265_syntax_template.c
+@@ -17,6 +17,14 @@
+  */
+ 
++#if CONFIG_LIBVIVE_HEVC_CBS_RBSP
++#include <hevc_rbsp_adapter.h>
++#endif
++
+ static int FUNC(rbsp_trailing_bits)(CodedBitstreamContext *ctx, RWContext *rw)
+ {
++#if CONFIG_LIBVIVE_HEVC_CBS_RBSP
++    HRBSJob j = HRBS_CONTEXT;
++    return hrbs_align(&j, 4);
++#else
+     int err;
+ 
+@@ -26,4 +34,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -32,4 +41,9 @@
+                                  int expected_nal_unit_type)
+ {
++#if CONFIG_LIBVIVE_HEVC_CBS_RBSP
++    HRBSJob j = HRBS_CONTEXT;
++    j.header = current;
++    return hrbs_result(&j, vive_hevc_rbsp_header((uintptr_t)&j, (int64_t)expected_nal_unit_type));
++#else
+     int err;
+ 
+@@ -46,8 +60,13 @@
+ 
+     return 0;
++#endif
+ }
+ 
+ static int FUNC(byte_alignment)(CodedBitstreamContext *ctx, RWContext *rw)
+ {
++#if CONFIG_LIBVIVE_HEVC_CBS_RBSP
++    HRBSJob j = HRBS_CONTEXT;
++    return hrbs_align(&j, 6);
++#else
+     int err;
+ 
+@@ -57,4 +76,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -62,4 +82,9 @@
+                                 H265RawExtensionData *current)
+ {
++#if CONFIG_LIBVIVE_HEVC_CBS_RBSP
++    HRBSJob j = HRBS_CONTEXT;
++    j.ext = current;
++    return hrbs_result(&j, vive_hevc_rbsp_extension((uintptr_t)&j, !!j.pb));
++#else
+     int err;
+     size_t k;
+@@ -84,4 +109,5 @@
+ #endif
+     return 0;
++#endif
+ }
+ 
+@@ -1367,4 +1393,10 @@
+                      H265RawAUD *current)
+ {
++#if CONFIG_LIBVIVE_HEVC_CBS_RBSP
++    HRBSJob j = HRBS_CONTEXT;
++    j.header = &current->nal_unit_header;
++    j.pic = &current->pic_type;
++    return hrbs_payload(&j, HEVC_NAL_AUD);
++#else
+     int err;
+ 
+@@ -1378,4 +1410,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -2348,4 +2381,10 @@
+                      H265RawSEI *current, int prefix)
+ {
++#if CONFIG_LIBVIVE_HEVC_CBS_RBSP
++    HRBSJob j = HRBS_CONTEXT;
++    j.header = &current->nal_unit_header;
++    j.messages = &current->message_list;
++    return hrbs_payload(&j, prefix ? HEVC_NAL_SEI_PREFIX : HEVC_NAL_SEI_SUFFIX);
++#else
+     int err;
+ 
+@@ -2364,4 +2403,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -2370,4 +2410,10 @@
+                         H265RawFiller *current)
+ {
++#if CONFIG_LIBVIVE_HEVC_CBS_RBSP
++    HRBSJob j = HRBS_CONTEXT;
++    j.header = &current->nal_unit_header;
++    j.filler = &current->filler_size;
++    return hrbs_payload(&j, HEVC_NAL_FD_NUT);
++#else
+     int err;
+ 
+@@ -2393,3 +2439,4 @@
+ 
+     return 0;
+-}
++#endif
++}

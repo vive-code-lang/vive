@@ -1,0 +1,29 @@
+--- a/libavfilter/vf_separatefields.c
++++ b/libavfilter/vf_separatefields.c
+@@ -78,6 +78,7 @@
+         goto clone;
+     } else {
+         AVFrame *second = s->second;
++        s->second = NULL;
+ 
+         extract_field(second, s->nb_planes, !!(second->flags & AV_FRAME_FLAG_TOP_FIELD_FIRST));
+ 
+@@ -88,12 +89,16 @@
+             second->pts = AV_NOPTS_VALUE;
+ 
+         ret = ff_filter_frame(outlink, second);
+-        if (ret < 0)
++        if (ret < 0) {
++            av_frame_free(&inpicref);
+             return ret;
++        }
+ clone:
+         s->second = av_frame_clone(inpicref);
+-        if (!s->second)
++        if (!s->second) {
++            av_frame_free(&inpicref);
+             return AVERROR(ENOMEM);
++        }
+     }
+ 
+     extract_field(inpicref, s->nb_planes, !(inpicref->flags & AV_FRAME_FLAG_TOP_FIELD_FIRST));

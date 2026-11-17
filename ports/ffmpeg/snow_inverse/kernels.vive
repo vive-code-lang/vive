@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Inverse Snow wavelet lifting. Copyright 2004-2010 Michael Niedermayer and 2008 David Conrad.
+places: word
+arithmetic wrapping
+
+private fn s16 data:bytes cell big -> result
+  x = data.u16(big)[2 * cell]
+  if x & 32768 return x | 0xffffffffffff0000
+  return x
+
+private fn update current neighbors kind stage -> result
+  if kind
+    if stage == 0
+      v = neighbors + 2
+      sar v v 2 64
+      return current - v
+    sar v neighbors 1 64
+    return current + v
+  if stage == 0
+    d = 3 * neighbors + 4
+    sar d d 3 64
+    return current - d
+  if stage == 1 return current - neighbors
+  if stage == 2
+    d = neighbors + 4 * current + 8
+    sar d d 4 64
+    return current + d
+  v = 3 * neighbors
+  sar v v 1 64
+  return current + v
+
+private fn lift_at top bottom:bytes edit mid:mutbytes i kind stage big
+  a = s16(top, i, big)?
+  b = s16(bottom, i, big)?
+  c = s16(mid, i, big)?
+  next = update(c, a + b, kind, stage)?
+  mid.u16(big)[2 * i] = next & 65535
+
+fn snow_inverse_lift top bottom:bytes edit mid:mutbytes width kind stage big
+  for x in 0..width
+    lift_at(top, bottom, edit mid, x, kind, stage, big)?
+
+fn snow_inverse_vertical97 b0 b5:bytes edit b1 b2 b3 b4:mutbytes width big
+  for x in 0..width
+    lift_at(b3, b5, edit b4, x, 0, 0, big)?
+    lift_at(b2, b4, edit b3, x, 0, 1, big)?
+    lift_at(b1, b3, edit b2, x, 0, 2, big)?
+    lift_at(b0, b2, edit b1, x, 0, 3, big)?
+
+# Reconstruct even samples before odd samples because every odd prediction
+# uses its two reconstructed neighbors. At either boundary the neighbor repeats.
+fn snow_inverse_row edit data temp:mutbytes width kind big
+  low, high = (width + 1) >> 1, width >> 1
+  if kind
+    for i in 0..width
+      index = i >> 1
+      if i & 1
+        index += low
+      temp.u16(big)[2 * i] = data.u16(big)[2 * index]
+  else
+    for x in 0..low
+      left = x - (x != 0)
+      a = s16(data, low + left, big)?
+      b = s16(data, low + min(x, high - 1), big)?
+      c = s16(data, x, big)?
+      v = update(c, a + b, 0, 0)?
+      temp.u16(big)[4 * x] = v & 65535
+    for x in 0..high
+      a = s16(temp, 2 * x, big)?
+      b = s16(temp, 2 * min(x + 1, low - 1), big)?
+      c = s16(data, low + x, big)?
+      temp.u16(big)[4 * x + 2] = (c - a - b) & 65535
+  for x in 0..low
+    left = x - (x != 0)
+    a = s16(temp, 2 * left + 1, big)?
+    b = s16(temp, 2 * min(x, high - 1) + 1, big)?
+    c = s16(temp, x * 2, big)?
+    stage = 2
+    if kind
+      stage = 0
+    v = update(c, a + b, kind, stage)?
+    data.u16(big)[4 * x] = v & 65535
+  for x in 0..high
+    a = s16(data, x * 2, big)?
+    b = s16(data, 2 * min(x + 1, low - 1), big)?
+    c = s16(temp, 2 * x + 1, big)?
+    delta = a + b
+    if kind
+      delta += 1
+    else
+      delta *= 3
+    sar delta delta 1 64
+    data.u16(big)[4 * x + 2] = (c + delta) & 65535

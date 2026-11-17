@@ -37,19 +37,24 @@ private table mpa_rate u16
   44100 48000 32000 22050 24000 16000 11025 12000 8000
 end
 
+fn sample_rate index -> hz
+  hz = mpa_rate[index]
+
+fn bitrate_kbps lsf layer index -> kbps
+  at = ((lsf *% 3 +% layer -% 1) *% 15) +% index
+  kbps = mpa_kbps[at]
+
 # frame=0 marks free format: this header is valid, but carries no packet length.
 fn header_fields raw:word info:mutbytes -> frame
   let layer rateIndex lsf channels modeExt crc
   guard 48 <= info.len
   layer, rateIndex, lsf, channels, modeExt, crc = codes(raw)?
-  rate = rateIndex
-  invoke mpa_rate rate ?
+  rate = sample_rate(rateIndex)?
   select.eq version lsf 0 1 2
   select.le version 6 rateIndex 25 version
   mode = raw >> 6 & 3
   pad = raw >> 9 & 1
-  kbps = ((lsf *% 3 +% layer -% 1) *% 15) +% (raw >> 12 & 15)
-  invoke mpa_kbps kbps ?
+  kbps = bitrate_kbps(lsf, layer, (raw >> 12) & 15)?
   bitrate = kbps *% 1000
   select.eq samples layer 1 384 1152
   denominator = rate

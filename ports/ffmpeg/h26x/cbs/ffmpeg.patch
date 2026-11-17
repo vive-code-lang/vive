@@ -1,0 +1,43 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-h26x-cbs use Surface for common AVC, HEVC and VVC coded bitstreams [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_h26x_cbs
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_h26x_cbs  && { require libvive_h26x_cbs vive_h26x_cbs.h vive_cbs_zero_byte -lvive_h26x_cbs;
++    avcodec_extralibs="$avcodec_extralibs libvive_h26x_cbs_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/cbs_h2645.c
++++ b/libavcodec/cbs_h2645.c
+@@ -17,4 +17,5 @@
+  */
+ 
++#include "config.h"
+ #include "libavutil/attributes.h"
+ #include "libavutil/avassert.h"
+@@ -31,4 +32,9 @@
+ #include "hevc/hevc.h"
+ 
++#if CONFIG_LIBVIVE_H26X_CBS
++#include <cbs_h26x_golomb_adapter.h>
++#include <cbs_h26x_slice_adapter.h>
++#include <cbs_h26x_fragment_adapter.h>
++#else
+ int ff_cbs_h2645_payload_extension_present(GetBitContext *gbc, uint32_t payload_size,
+                                              int cur_pos)
+@@ -418,2 +424,3 @@
+     return 0;
+ }
++#endif

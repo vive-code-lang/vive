@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# ADTS muxer. Copyright (c) 2006 Baptiste Coudurier and Mans Rullgard.
+import ../../asc.vive
+import ../../pce.vive
+import ../../../bsf/padded_bits.vive
+import ../../../../../core/std/bit_writer.vive
+
+places: word
+arithmetic wrapping
+
+extern c fields job profile rate layout = ff_admux_fields
+extern c enable job = ff_admux_enable
+extern c queue_pce job size = ff_admux_queue
+extern c store_config job = ff_admux_store
+extern c packet_state job -> configured profile rate layout mpeg2 pending = ff_admux_state
+extern c emit_header job = ff_admux_header
+extern c emit_pce job size = ff_admux_pce
+extern c emit_packet job = ff_admux_packet
+extern c id3 job = ff_admux_id3
+extern c ape job = ff_admux_ape
+extern c error job reason detail = ff_admux_error
+
+# A PCE is stored in the same context buffer until a nonempty frame is written.
+private fn configure job, config:bytes, pce:mutbytes
+  why, detail, object, rate, layout, pos = aac_specific_config(edit config)?
+  if why
+    error job why detail ?
+    fail
+  profile = object - 1
+  if profile > 3
+    error job 4 object ?
+    fail
+  if rate == 15
+    error job 5 0 ?
+    fail
+  flags = bsf_read_padded(config, edit pos, 3)?
+  if flags & 4
+    error job 6 0 ?
+    fail
+  if flags & 2
+    error job 7 0 ?
+    fail
+  if flags & 1
+    error job 8 0 ?
+    fail
+  if layout > 7
+    error job 10 layout ?
+    fail
+  fields job profile rate layout ?
+  if layout == 0
+    out = 0
+    bits_write(edit pce, edit out, 3, 5)?
+    padded = 1
+    used, length = aac_copy_pce(edit config, pos, edit pce, edit out, edit padded)?
+    queue_pce job length ?
+  else
+    queue_pce job 0 ?
+  enable job ?
+
+fn adts_mux_init job, config:bytes, pce:mutbytes
+  if config.len
+    configure(job, config, pce)?
+
+# The wire field is thirteen bits and includes this header and any leading PCE.
+fn adts_mux_header dst:mutbytes, size profile rate layout mpeg2
+  guard size <= 0x1fff
+  dst.u16be[0] = 0xfff1 | (mpeg2 << 3)
+  dst[2] = (profile << 6) | (rate << 2) | (layout >> 2)
+  dst[3] = ((layout & 3) << 6) | (size >> 11)
+  dst.u16be[4] = ((size << 5) & 0xffff) | 31
+  dst[6] = 252
+
+fn adts_mux_packet job size has_config, side:bytes, pce:mutbytes, header:mutbytes
+  if size == 0
+    return
+  if has_config == 0 && side.len != 0
+    configure(job, side, pce)?
+    store_config job ?
+  configured, profile, rate, layout, mpeg2, pending = packet_state(job)?
+  if configured
+    full = 7 + size + pending
+    adts_mux_header header full profile rate layout mpeg2 else oversized
+    emit_header job ?
+    if pending
+      emit_pce job pending ?
+      queue_pce job 0 ?
+  emit_packet job ?
+  return
+  oversized:
+  error job 9 full ?
+  fail
+
+fn adts_mux_tags job enabled trailer
+  if enabled
+    if trailer
+      ape job ?
+    else
+      id3 job ?

@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 Matroska frame construction and packet publication.
+places: word
+arithmetic wrapping
+extern c media_kind host -> wavpack prores fourcc = ff_vive_mkv_f_kind
+extern c wavpack host -> status = ff_vive_mkv_f_wavpack
+extern c prores host -> status = ff_vive_mkv_f_prores
+extern c release_input host = ff_vive_mkv_f_release_input
+extern c release_output host = ff_vive_mkv_f_release_output
+extern c detach host = ff_vive_mkv_f_detach
+extern c properties host -> length webm maximum strict ms = ff_vive_mkv_f_props
+extern c attach host -> status = ff_vive_mkv_f_attach
+extern c identify host key = ff_vive_mkv_f_identify
+extern c addition_size host i -> size = ff_vive_mkv_f_more_size
+extern c apply_addition host i -> status = ff_vive_mkv_f_more
+extern c padding_storage host -> address = ff_vive_mkv_f_padding
+extern c padding_samples host amount -> count = ff_vive_mkv_f_rescale
+extern c write_padding cell count = ff_vive_mkv_f_padding_set
+extern c dts host tick = ff_vive_mkv_f_dts
+extern c pts host tick = ff_vive_mkv_f_pts
+extern c packet_position host pos duration = ff_vive_mkv_f_position
+extern c enqueue host -> status = ff_vive_mkv_f_queue
+extern c clear_packet host = ff_vive_mkv_f_clear
+extern c diagnostic host event = ff_vive_mkv_f_log
+
+namespace mkv_frame
+
+fn skip_samples dest:mutbytes amount
+  if amount != 0 && amount < 0x8000000000000000
+    dest.u32le[4] = amount & 0xffffffff
+    return
+  dest.u32le[0] = (0 - amount) & 0xffffffff
+
+private fn transform host borrowed -> status shared
+  let wv pr marker
+  media_kind host wv pr marker ?
+  if wv == 0 && (pr == 0 || marker == 0x69637066) return 0, borrowed
+  let result
+  if wv != 0
+    wavpack host result ?
+  else
+    prores host result ?
+  if result >= 0x8000000000000000
+    event = if wv != 0 then 0 else 1
+    diagnostic host event ?
+    if borrowed == 0
+      release_output host ?
+    return result, borrowed
+  if borrowed == 0
+    release_input host ?
+  detach host ?
+  return 0, 0
+
+private fn additions host count -> status
+  i = 0
+  while i < count && count < 0x8000000000000000
+    let n
+    addition_size host i n ?
+    if n != 0
+      let code
+      apply_addition host i code ?
+      if code >= 0x8000000000000000 return code
+      drop(code)
+    drop(n)
+    i += 1
+  return 0
+
+fn publish host tick duration pos key count pad borrowed invalid nomem -> status
+  let transformed shared
+  transform host borrowed transformed shared ?
+  if transformed != 0 return transformed
+  let size webm maximum strict ms
+  properties host size webm maximum strict ms ?
+  if size == 0 && count == 0
+    if shared == 0
+      release_output host ?
+    return 0
+  if webm == 0 && count != 0 && maximum == 0
+    event = if strict != 0 then 3 else 2
+    diagnostic host event ?
+    if strict != 0
+      if shared == 0
+        release_output host ?
+      return invalid
+  let attached
+  attach host attached ?
+  if attached >= 0x8000000000000000 return attached
+  identify host key ?
+  extra = additions(host, count)?
+  if extra != 0
+    clear_packet host ?
+    return extra
+  if pad != 0
+    let cell samples
+    padding_storage host cell ?
+    if cell == 0
+      clear_packet host ?
+      return nomem
+    padding_samples host pad samples ?
+    write_padding cell samples ?
+  if ms != 0
+    dts host tick ?
+  else
+    pts host tick ?
+  packet_position host pos duration ?
+  let queued
+  enqueue host queued ?
+  if queued >= 0x8000000000000000
+    clear_packet host ?
+    return nomem
+  return 0

@@ -1,0 +1,224 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG-4 Parametric Stereo. FFmpeg aacps_common.c, copyright 2010 Alex Converse.
+places: word
+arithmetic wrapping
+
+extern c bits job width -> value = ff_vive_ps_bits
+extern c skip_bits job width = ff_vive_ps_skip
+extern c position job -> pos = ff_vive_ps_pos
+extern c delta_symbol job table -> delta = ff_vive_ps_vlc
+extern c report job reason a b = ff_vive_ps_report
+extern c read_parameter job kind envelope band -> value = ff_vive_ps_read_parameter
+extern c write_parameter job kind envelope band value = ff_vive_ps_write_parameter
+extern c copy_row job kind dst src = ff_vive_ps_copy_row
+extern c clear_table job kind = ff_vive_ps_clear_table
+extern c write_border job envelope value = ff_vive_ps_border
+static for field in [enable_iid, iid_quant, nr_iid_par, nr_ipdopd_par, enable_icc, nr_icc_par, enable_ext, num_env, enable_ipdopd, is34bands]
+  extern c get_{field} job -> value = ff_vive_ps_get_{field}
+static for field in [start, enable_iid, iid_quant, nr_iid_par, nr_ipdopd_par, enable_icc, icc_mode, nr_icc_par, enable_ext, frame_class, num_env_old, num_env, enable_ipdopd, is34bands, is34bands_old]
+  extern c set_{field} job value = ff_vive_ps_set_{field}
+
+private fn band_counts mode -> full phase
+  group = mode % 3
+  if group == 0
+    return 10, 5
+  if group == 1
+    return 20, 11
+  return 34, 17
+
+# IID and ICC are signed-byte deltas. IPD and OPD wrap on an eight-phase circle.
+private fn valid kind raw quant -> ok
+  value = raw & 255
+  if kind == 0
+    magnitude = min(value, (256 - value) & 255)
+    if magnitude > 7 + quant * 8
+      return 0
+  if kind == 1 && value > 7
+    return 0
+  return 1
+
+private fn parameters job kind envelope count previous_count quant -> ok
+  dt = bits(job, 1)?
+  previous = 0
+  if envelope != 0
+    previous = envelope - 1
+  else
+    if previous_count != 0
+      previous = previous_count - 1
+  table = 4 + (kind - 1) * 2 + dt
+  if kind == 0
+    table = dt
+    if quant == 0
+      table += 2
+  value = 0
+  band = 0
+  while band < count
+    if dt
+      value = read_parameter(job, kind, previous, band)?
+    delta = delta_symbol(job, table)?
+    value += delta
+    if kind >= 2
+      value &= 7
+    write_parameter job kind envelope band value ?
+    allowed = valid(kind, value, quant)?
+    if allowed == 0
+      report(job, kind + 2, 0, 0)?
+      return 0
+    band += 1
+  return 1
+
+private fn extension job envelopes count previous_count
+  enabled = bits(job, 1)?
+  set_enable_ipdopd job enabled ?
+  if enabled
+    e = 0
+    while e < envelopes
+      ignored = parameters(job, 2, e, count, previous_count, 0)?
+      ignored = parameters(job, 3, e, count, previous_count, 0)?
+      e += 1
+  skip_bits job 1 ?
+
+private fn validate_row job kind envelope count quant -> valid_row
+  band = 0
+  while band < count
+    value = read_parameter(job, kind, envelope, band)?
+    ok = valid(kind, value, quant)?
+    if ok == 0
+      report(job, kind + 5, 0, 0)?
+      return 0
+    band += 1
+  return 1
+
+fn aac_ps_read job budget baseline -> consumed
+  begin = position(job)?
+  header = bits(job, 1)?
+  if header
+    iid = bits(job, 1)?
+    set_enable_iid job iid ?
+    if iid
+      mode = bits(job, 3)?
+      if mode > 5
+        report job 0 mode 0 ?
+        goto invalid
+      n, phase = band_counts(mode)?
+      set_nr_iid_par job n ?
+      if mode > 2
+        set_iid_quant job 1 ?
+      else
+        set_iid_quant job 0 ?
+      set_nr_ipdopd_par job phase ?
+    icc = bits(job, 1)?
+    set_enable_icc job icc ?
+    if icc
+      mode = bits(job, 3)?
+      set_icc_mode job mode ?
+      if mode > 5
+        report job 1 mode 0 ?
+        goto invalid
+      n, ignored = band_counts(mode)?
+      set_nr_icc_par job n ?
+    ext = bits(job, 1)?
+    set_enable_ext job ext ?
+  variable = bits(job, 1)?
+  set_frame_class job variable ?
+  old = get_num_env(job)?
+  set_num_env_old job old ?
+  index = bits(job, 2)?
+  envelopes = index + 1
+  if variable == 0
+    envelopes = 0
+    if index != 0
+      envelopes = 1 << (index - 1)
+  set_num_env job envelopes ?
+  write_border job 0 0xffffffffffffffff ?
+  last = 0
+  e = 1
+  while e <= envelopes
+    if variable
+      next = bits(job, 5)?
+    else
+      next = e * 32 / envelopes - 1
+    write_border job e next ?
+    if next < last
+      report job 4 0 0 ?
+      goto invalid
+    last = next
+    e += 1
+  iid = get_enable_iid(job)?
+  icc = get_enable_icc(job)?
+  ni = get_nr_iid_par(job)?
+  nc = get_nr_icc_par(job)?
+  phase = get_nr_ipdopd_par(job)?
+  quant = get_iid_quant(job)?
+  static for (kind, enabled, count) in [(0, iid, ni), (1, icc, nc)]
+    if enabled
+      e = 0
+      while e < envelopes
+        ok = parameters(job, kind, e, count, old, quant)?
+        if ok == 0
+          goto invalid
+        e += 1
+    else
+      clear_table job kind ?
+  ext = get_enable_ext(job)?
+  if ext
+    count = bits(job, 4)?
+    if count == 15
+      extra = bits(job, 8)?
+      count += extra
+    remaining = count * 8
+    while remaining >= 8 && (remaining >> 63) == 0
+      id = bits(job, 2)?
+      remaining -= 2
+      if id == 0
+        mark = position(job)?
+        extension(job, envelopes, phase, old)?
+        endpoint = position(job)?
+        remaining -= endpoint - mark
+    if (remaining >> 63) != 0
+      report job 7 remaining 0 ?
+      goto invalid
+    skip_bits job remaining ?
+  phase_enabled = get_enable_ipdopd(job)?
+  phase_enabled &= 1
+  if baseline
+    phase_enabled = 0
+  set_enable_ipdopd job phase_enabled ?
+  if envelopes == 0 || last < 31
+    source_plus_one = envelopes
+    if envelopes == 0
+      source_plus_one = old
+    if source_plus_one != 0 && source_plus_one != envelopes + 1
+      static for (kind, enabled) in [(0, iid), (1, icc), (2, phase_enabled), (3, phase_enabled)]
+        if enabled
+          copy_row(job, kind, envelopes, source_plus_one - 1)?
+    static for (kind, enabled, count) in [(0, iid, ni), (1, icc, nc)]
+      if enabled
+        ok = validate_row(job, kind, envelopes, count, quant)?
+        if ok == 0
+          goto invalid
+    envelopes += 1
+    set_num_env job envelopes ?
+    write_border job envelopes 31 ?
+  old34 = get_is34bands(job)?
+  set_is34bands_old job old34 ?
+  if baseline == 0 && (iid != 0 || icc != 0)
+    bands34 = 0
+    if (iid != 0 && ni == 34) || (icc != 0 && nc == 34)
+      bands34 = 1
+    set_is34bands job bands34 ?
+  if phase_enabled == 0
+    clear_table job 2 ?
+    clear_table job 3 ?
+  if header
+    set_start job 1 ?
+  end = position(job)?
+  used = end - begin
+  if (budget >> 63) == 0 && used <= budget
+    return used
+  report job 8 budget used ?
+  invalid:
+  set_start job 0 ?
+  static for kind in [0, 1, 2, 3]
+    clear_table job kind ?
+  return budget

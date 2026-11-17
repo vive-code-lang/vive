@@ -1,0 +1,135 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG Layer II packet writer from FFmpeg 8.1.1 mpegaudioenc.c.
+# Copyright (c) 2000, 2001 Fabrice Bellard.
+import allocation.vive
+import ../../../../core/std/bit_writer.vive
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+
+places: word
+arithmetic wrapping
+namespace mpa_encode
+
+private fn quantize samples:bytes gains:bytes at sf levels fixed big -> code
+  raw = samples.u32(big)[at]
+  sext signed raw 32
+  if fixed != 0
+    shift = gains[sf]
+    if shift < 128
+      sar value signed shift 64
+    else
+      value = signed << (256 - shift)
+    mult = gains.u16(big)[64 + (sf << 1)]
+    value *= mult
+    sext fixed_product value 32
+    sar fixed_scaled fixed_product 15 64
+    fixed_scaled += 32768
+    if fixed_scaled >= 0x8000000000000000 return 0
+    q = ((fixed_scaled * levels) & 0xffffffff) >> 16
+  else
+    let sample gain scaled:f32
+    let wide steps one sum product whole half:f64
+    sample = ambient_f32_from_i32(signed)?
+    multiplier = gains.u32(big)[sf << 2]
+    fp.from_bits gain multiplier ?
+    scaled = ambient_f32_mul(sample, gain)?
+    wide = ambient_f64_from_f32(scaled)?
+    steps = ambient_f64_from_u32(levels)?
+    fp.from_bits one 0x3ff0000000000000
+    sum = ambient_f64_add(wide, one)?
+    product = ambient_f64_mul(sum, steps)?
+    fp.from_bits half 0x3fe0000000000000
+    whole = ambient_f64_mul(product, half)?
+    q = ambient_f64_trunc_i32(whole)?
+    drop sample, gain, scaled, wide, steps, one, sum, product, whole, half
+  code = min(q, levels - 1)
+
+private fn side edit dst:mutbytes edit pos, factors:bytes codes:bytes tags:bytes channels table bands
+  band = 0
+  while band < bands
+    row = mpa_alloc_row(table, band)?
+    width = mpa_alloc_width(row)?
+    ch = 0
+    repeat
+      tag = tags[ch * 32 + band]
+      bits_write(edit dst, edit pos, width, tag)?
+      ch += 1
+    until ch == channels
+    band += 1
+  phase = 0
+  repeat
+    band = 0
+    while band < bands
+      ch = 0
+      repeat
+        cell = ch * 32 + band
+        tag = tags[cell]
+        if tag != 0
+          mode = codes[cell]
+          if phase == 0
+            bits_write(edit dst, edit pos, 2, mode)?
+          else
+            at = cell * 3
+            a = factors[at]
+            width = 6
+            if mode != 2
+              if mode == 0
+                b = factors[at + 1]
+                a = (a << 6) | b
+                width += 6
+              c = factors[at + 2]
+              a = (a << 6) | c
+              width += 6
+            bits_write(edit dst, edit pos, width, a)?
+        ch += 1
+      until ch == channels
+      band += 1
+    phase += 1
+  until phase == 2
+
+private fn triples edit dst:mutbytes edit pos, samples:bytes gains:bytes factors:bytes tags:bytes channels table bands fixed big
+  slot = 0
+  repeat
+    part = slot / 12
+    band = 0
+    while band < bands
+      row = mpa_alloc_row(table, band)?
+      ch = 0
+      repeat
+        cell = ch * 32 + band
+        tag = tags[cell]
+        if tag != 0
+          quant = mpa_alloc_quant(row, tag)?
+          levels = if quant >= 128 then quant & 15 else (1 << quant) - 1
+          width = code_width(quant)?
+          sf = factors[cell * 3 + part]
+          at = ((ch * 36 + slot) * 32 + band) << 2
+          a = quantize(samples, gains, at, sf, levels, fixed, big)?
+          b = quantize(samples, gains, at + 128, sf, levels, fixed, big)?
+          c = quantize(samples, gains, at + 256, sf, levels, fixed, big)?
+          if quant >= 128
+            group = a + levels * (b + levels * c)
+            bits_write(edit dst, edit pos, width, group)?
+          else
+            bits_write(edit dst, edit pos, width, a)?
+            bits_write(edit dst, edit pos, width, b)?
+            bits_write(edit dst, edit pos, width, c)?
+        ch += 1
+      until ch == channels
+      band += 1
+    slot += 3
+  until slot == 36
+
+fn packet samples:bytes gains:bytes factors:bytes codes:bytes tags:bytes edit dst:mutbytes channels table bitrate freq lsf pad fixed big
+  bands = mpa_alloc_bands(table)?
+  header = 0xfff50004 | ((1 - lsf) << 19) | (bitrate << 12) | (freq << 10) | (pad << 9)
+  if channels == 1
+    header |= 0xc0
+  dst.u32be[0] = header
+  at = 4
+  while at < dst.len
+    dst[at] = 0
+    at += 1
+  pos = 32
+  side(edit dst, edit pos, factors, codes, tags, channels, table, bands)?
+  triples(edit dst, edit pos, samples, gains, factors, tags, channels, table, bands, fixed, big)?

@@ -26,6 +26,8 @@ private table mp3_lsf_radices u16
   0x544 0x540 0x300 0x660 0x440 0x300
 end
 
+import bitstream.vive
+
 places: word
 
 # The four slen values are mixed-radix digits of the compressed field.
@@ -141,19 +143,19 @@ fn scalefactor_bits lsf edit sf, block mixed scfsi intensity -> required
 # src is the current contiguous reservoir view. prev is a separate previous
 # granule only for MPEG-1 long SCFSI. Check every input extent and the
 # declared part2_3 bit budget before writing the first destination factor.
-fn scalefactors src prev:bytes dst:mutbytes edit pos, part lsf edit sf, block mixed scfsi intensity initial -> next preflag
+private fn read_scales src prev:bytes dst:mutbytes edit pos, part lsf edit sf, block mixed scfsi intensity initial padded cap -> next preflag
   let span pre bits
   guard part <= 4095
   guard 40 <= dst.len
   counts, widths, span, pre, copy, bits = sf_plan(..)?
   if copy != 0
     guard 40 <= prev.len
-  raw = 0xffffffffffffffff -% pos
-  guard part <= raw, bits <= raw
-  end = pos +% bits
-  limit = pos +% part
-  value = bits_read_bounded(src, edit end, limit, 0)?
-  drop(value)
+  if !padded
+    raw = 0xffffffffffffffff -% pos
+    guard part <= raw, bits <= raw
+    end = pos +% bits
+    limit = pos +% part
+    invoke bits_read_bounded src end limit 0 _ ?
   at, groups = 0, 4
   repeat
     remaining = counts & 255
@@ -162,7 +164,7 @@ fn scalefactors src prev:bytes dst:mutbytes edit pos, part lsf edit sf, block mi
     width = widths & 15
     guard width != 0 else zero
     read:
-    value = bits_read(..)?
+    value = mpa_bits_field(src, edit pos, cap, width)?
     dst[at] = value
     drop(value)
     at +%= 1
@@ -190,3 +192,11 @@ fn scalefactors src prev:bytes dst:mutbytes edit pos, part lsf edit sf, block mi
     write dst[edit at] u8(0)
     goto padding
   return pos, pre
+
+fn scalefactors src prev:bytes dst:mutbytes edit pos, part lsf edit sf, block mixed scfsi intensity initial -> next preflag
+  padded, cap = 0, 0xffffffffffffffff
+  read_scales(..)?
+
+fn scalefactors_padded src prev:bytes dst:mutbytes edit pos, lsf edit sf, block mixed scfsi intensity initial cap -> next preflag
+  part, padded = 0, 1
+  read_scales(..)?

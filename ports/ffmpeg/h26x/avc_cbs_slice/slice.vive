@@ -1,0 +1,228 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+places: word
+arithmetic wrapping
+
+extern c nal_header job mask -> kind referenced previous = ff_avcs_nal_header
+extern c reject job reason value = ff_avcs_reject
+extern c pps_lookup job id -> pps = ff_avcs_pps_lookup
+extern c activate_pps job pps -> seq = ff_avcs_activate_pps
+extern c sps_lookup job id -> sps = ff_avcs_sps_lookup
+extern c activate_sps job sps = ff_avcs_activate_sps
+extern c remember_nal job kind = ff_avcs_remember_nal
+extern c frame_fields sps -> separate chroma depth max_refs frame_log2_minus4 frames_only = ff_avcs_frame_fields
+extern c poc_fields sps -> type log2_minus4 always_zero = ff_avcs_poc_fields
+extern c picture_fields pps -> bottom redundant entropy deblock = ff_avcs_picture_fields
+extern c pred_fields pps -> l0 l1 weighted bipred = ff_avcs_pred_fields
+extern c map_fields pps sps -> groups_minus1 type rate_minus1 width_minus1 height_minus1 = ff_avcs_map_fields
+extern c bit_position job -> pos = ff_avcs_bit_position
+extern c alignment_one job = ff_avcs_alignment_one
+
+static for (name, enabled, operation, difference, long_term) in [
+  (rpl_l0,ref_pic_list_modification_flag_l0,l0_modify,l0_abs,l0_longterm),
+  (rpl_l1,ref_pic_list_modification_flag_l1,l1_modify,l1_abs,l1_longterm)
+]
+  private fn {name} job max_difference max_index
+    change = enabled(job)?
+    if change == 0
+      return
+    i = 0
+    while i < 33
+      op = operation(job, i)?
+      if op == 3
+        return
+      if op <= 1
+        difference job i max_difference _ ?
+      else
+        long_term job i max_index _ ?
+      i += 1
+
+static for (name, luma, weight, offset, chroma, chroma_weight, chroma_offset) in [
+  (weights_l0,luma_weight_l0_flag,luma_weight_l0,luma_offset_l0,chroma_weight_l0_flag,chroma_weight_l0,chroma_offset_l0),
+  (weights_l1,luma_weight_l1_flag,luma_weight_l1,luma_offset_l1,chroma_weight_l1_flag,chroma_weight_l1,chroma_offset_l1)
+]
+  private fn {name} job last has_chroma
+    i = 0
+    while i <= last
+      explicit_luma = luma(job, i)?
+      if explicit_luma
+        weight job i _ ?
+        offset job i _ ?
+      if has_chroma
+        explicit_chroma = chroma(job, i)?
+        if explicit_chroma
+          j = 0
+          while j < 2
+            chroma_weight job i j _ ?
+            chroma_offset job i j _ ?
+            j += 1
+      i += 1
+
+private fn marking job idr max_refs
+  if idr
+    no_output_of_prior_pics_flag job _ ?
+    long_term_reference_flag job _ ?
+    return
+  adaptive = adaptive_ref_pic_marking_mode_flag(job)?
+  if adaptive == 0
+    return
+  i = 0
+  max_index = max_refs - 1
+  while i < 67
+    op = mmco_op(job, i)?
+    if op == 0
+      return
+    if op == 1 || op == 3
+      mmco_difference job i _ ?
+    if op == 2
+      mmco_longterm job i max_index _ ?
+    if op == 3 || op == 6
+      mmco_index job i max_index _ ?
+    if op == 4
+      mmco_maximum job i max_refs _ ?
+    i += 1
+  reject job 4 0 ?
+  fail
+
+private fn picture_order job sps bottom field
+  type, log2_minus4, zero = poc_fields(sps)?
+  if type == 0
+    bits = log2_minus4 + 4
+    pic_order_cnt_lsb job bits _ ?
+    if bottom && field == 0
+      delta_pic_order_cnt_bottom job _ ?
+  if type == 1
+    if zero
+      infer_delta0 job 0 ?
+      infer_delta1 job 0 ?
+    else
+      delta0 job _ ?
+      if bottom && field == 0
+        delta1 job _ ?
+      else
+        infer_delta1 job 0 ?
+
+private fn references job kind last_l0 last_l1 separate chroma weighted bipred field frame_bits max_refs
+  l0 = l1 = 0
+  if kind == 0 || kind == 3 || kind == 1
+    explicit = num_ref_idx_active_override_flag(job)?
+    if explicit
+      l0 = num_ref_idx_l0_active_minus1(job)?
+      if kind == 1
+        l1 = num_ref_idx_l1_active_minus1(job)?
+    else
+      l0 = last_l0
+      l1 = last_l1
+      infer_num_ref_idx_l0_active_minus1 job l0 ?
+      infer_num_ref_idx_l1_active_minus1 job l1 ?
+  max_difference = (1 + field) * (1 << frame_bits)
+  max_index = max_refs - 1
+  if kind != 2 && kind != 4
+    rpl_l0 job max_difference max_index ?
+  if kind == 1
+    rpl_l1 job max_difference max_index ?
+  wp = weighted && (kind == 0 || kind == 3)
+  if wp || (bipred == 1 && kind == 1)
+    luma_log2_weight_denom job _ ?
+    planes = separate == 0 && chroma != 0
+    if planes
+      chroma_log2_weight_denom job _ ?
+    weights_l0 job l0 planes ?
+    if kind == 1
+      weights_l1 job l1 planes ?
+
+fn avcs_cycle_width pic_size rate_minus1 -> maximum width
+  maximum = (pic_size + rate_minus1) / (rate_minus1 + 1)
+  clz leading maximum
+  width = 64 - leading
+
+private fn deblocking job present
+  if present
+    disabled = disable_deblocking_filter_idc(job)?
+    if disabled != 1
+      slice_alpha_c0_offset_div2 job _ ?
+      slice_beta_offset_div2 job _ ?
+      return
+  else
+    infer_disable_deblocking_filter_idc job 0 ?
+  infer_slice_alpha_c0_offset_div2 job 0 ?
+  infer_slice_beta_offset_div2 job 0 ?
+
+fn avcs_slice_header job
+  nal, ref, previous = nal_header(job, 0x80022)?
+  main = nal
+  if nal == 19
+    if previous == 0
+      reject job 0 0 ?
+      fail
+    main = previous
+  idr = main == 5
+  first_mb_in_slice job _ ?
+  raw = slice_type(job)?
+  kind = raw % 5
+  if idr && kind != 2 && kind != 4
+    reject job 1 raw ?
+    fail
+  pic = pic_parameter_set_id(job)?
+  pps = pps_lookup(job, pic)?
+  if pps == 0
+    reject job 2 pic ?
+    fail
+  seq = activate_pps(job, pps)?
+  sps = sps_lookup(job, seq)?
+  if sps == 0
+    reject job 3 seq ?
+    fail
+  activate_sps job sps ?
+  separate, chroma, depth, max_refs, log2_minus4, frames_only = frame_fields(sps)?
+  bottom, has_redundant, entropy, has_deblock = picture_fields(pps)?
+  if separate
+    colour_plane_id job _ ?
+  frame_bits = log2_minus4 + 4
+  frame_num job frame_bits _ ?
+  field = 0
+  if frames_only
+    infer_field_pic_flag job 0 ?
+    infer_bottom_field_flag job 0 ?
+  else
+    field = field_pic_flag(job)?
+    if field
+      bottom_field_flag job _ ?
+    else
+      infer_bottom_field_flag job 0 ?
+  if idr
+    idr_pic_id job _ ?
+  picture_order job sps bottom field ?
+  redundant = 0
+  if has_redundant
+    redundant = redundant_pic_cnt(job)?
+  else
+    infer_redundant_pic_cnt job 0 ?
+  if nal != 19 && redundant == 0
+    remember_nal job nal ?
+  if kind == 1
+    direct_spatial_mv_pred_flag job _ ?
+  l0, l1, weighted, bipred = pred_fields(pps)?
+  references job kind l0 l1 separate chroma weighted bipred field frame_bits max_refs ?
+  if ref
+    marking job idr max_refs ?
+  if entropy && kind != 2 && kind != 4
+    cabac_init_idc job _ ?
+  qp_max = 51 + 6 * depth
+  qp_min = 0 - qp_max
+  slice_qp_delta job qp_min qp_max _ ?
+  if kind == 3 || kind == 4
+    if kind == 3
+      sp_for_switch_flag job _ ?
+    slice_qs_delta job _ ?
+  deblocking job has_deblock ?
+  groups, map, rate, w, h = map_fields(pps, sps)?
+  if groups && 3 <= map && map <= 5
+    size = (w + 1) * (h + 1)
+    maximum, width = avcs_cycle_width(size, rate)?
+    slice_group_change_cycle job width maximum _ ?
+  if entropy
+    pos = bit_position(job)?
+    while (pos & 7) != 0
+      alignment_one job ?
+      pos += 1

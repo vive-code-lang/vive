@@ -1,0 +1,69 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Original FFmpeg field filter by Rich Felker and Stefano Sabatini.
+import ../planes/field_view.vive
+
+resource SelectedField handle:word
+private foreign trusted nounwind proc configure c ff_vive_fieldselect_configure in job:word w:word h:word view_h:word ok = err =
+private foreign trusted nounwind proc header c ff_vive_fieldselect_header in raw:word height:word flags:word ok = err =
+private foreign trusted nounwind proc row c ff_vive_fieldselect_row in raw:word index:word base?:word stride?:word ok = base stride err =
+private foreign trusted nounwind proc project c ff_vive_fieldselect_project in job:word raw:word index:word first:word pitch:word ok = err =
+private foreign trusted nounwind proc release c ff_vive_fieldselect_release in raw:word ok = err =
+private foreign trusted nounwind proc send c ff_vive_fieldselect_send in job:word raw:word status?:word ok = status err =
+
+fn fieldselect_config(edit job w:word, h bottom:word)
+  let output odd view:word
+  shr(output, h, 1)
+  guard bottom == 0 -> top, linked
+  top:
+  odd = h & 1
+  output = output +% odd
+  linked:
+  view = output
+  guard view == 0 -> fallback, ready
+  # The graph inherits input height when a configuration hook returns zero.
+  fallback:
+  view = h
+  ready:
+  invoke configure(job, w, output, view) ?
+  return
+
+private fn forward(take owner:SelectedField, edit job:word) -> status:word
+  let raw:word
+  unpack(owner, raw)
+  invoke send(job, raw, status) ?
+  return
+
+private fn discard(take owner:SelectedField)
+  let raw:word
+  unpack(owner, raw)
+  invoke release(raw) -> done, done
+  done:
+  return
+
+fn fieldselect_frame(edit job raw bottom:word, planes:word, edit h flags:word, interlaced invalid:word) -> status:word
+  let frame:SelectedField, token i mask base stride first pitch:word
+  token = raw
+  pack(frame, token)
+  mask = interlaced ^ 0xffffffffffffffff
+  flags = flags & mask
+  invoke header(raw, h, flags) else bad
+  i = 0
+  next:
+  guard i < planes else done
+  invoke row(raw, i, base, stride) else bad
+  invoke field_row_plan(base, stride, bottom, first, pitch) else bad
+  invoke project(job, raw, i, first, pitch) else bad
+  drop(base)
+  drop(stride)
+  drop(first)
+  drop(pitch)
+  i = i +% 1
+  goto next
+  done:
+  invoke forward(frame, job, status) ?
+  return
+  bad:
+  invoke discard(frame) -> refused, refused
+  refused:
+  status = invalid
+  return

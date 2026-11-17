@@ -9,13 +9,17 @@ bool vive_mpa_valid_header(uint64_t header);
 bool vive_mpa_header_fields(uint64_t header, uint8_t *, size_t, uint64_t *frame_bytes);
 bool vive_mpa_header(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *frame_bytes);
 bool vive_mpa_packet_regular(uint64_t, const uint8_t *, size_t, uint8_t *, size_t, uint64_t *, uint64_t *);
-bool vive_mp3_side_fields(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t,
+bool vive_mp3_side_fields(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
                           uint64_t *main_offset, uint64_t *backstep, uint64_t *reason, uint64_t *cursor, uint64_t *rows);
 bool vive_mp3_side_info(const uint8_t *, size_t, uint8_t *, size_t, uint64_t *main_offset, uint64_t *backstep);
 bool vive_mp3_scalefactor_bits(uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t *bits);
 bool vive_mp3_scalefactors(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
                            uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
                            uint64_t *next, uint64_t *preflag);
+bool vive_mp3_scalefactors_padded(const uint8_t *, size_t, const uint8_t *, size_t, uint8_t *, size_t,
+                                   uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                                   uint64_t *next, uint64_t *preflag);
+bool vive_mp3_huff_padded(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t *next, uint64_t *values);
 bool vive_mp3_huff_try(const uint8_t *, size_t, uint64_t, uint64_t, uint64_t,
                        uint64_t *complete, uint64_t *next, uint64_t *values);
 bool vive_mp3_exponents(const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t,

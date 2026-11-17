@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_copy.vive
+
+# An offer represents the stream's single pending side-data allocation. The
+# native add transfers it only on success. Failure returns the same offer.
+resource OggSideOffer origin:word kind:word address:word length:word
+
+places: word
+
+extern c allocate job size ! why = ff_vive_ogg_packet_allocate
+extern c payload job ! why = ff_vive_ogg_packet_payload
+extern c skip job start end_ ! why = ff_vive_ogg_packet_skip
+extern c reset_clock job = ff_vive_ogg_packet_reset_clock
+extern c add_side job kind raw size ! why = ff_vive_ogg_packet_add
+extern c clear_slot job kind = ff_vive_ogg_packet_clear
+
+# The allocation's physical size outlives the demux cursor. Completing the last
+# packet on a page may already have reset the stream's logical buffer position.
+fn ogg_packet_payload(source:bytes, start size:word, edit dest:mutbytes)
+  let written:word
+  invoke byte_copy(source[start,size], dest, written) ?
+  return
+
+fn ogg_packet_skip_data(start end_:word, dst:mutbytes)
+  dst.u32le[0] = start
+  dst.u32le[4] = end_
+  return
+
+private fn transfer(take offered:OggSideOffer) ! offered, why:word
+  let job kind raw size:word
+  unpack(offered, job, kind, raw, size)
+  invoke add_side(job, kind, raw, size, why) else failed
+  invoke clear_slot(job, kind) -> committed, committed
+  committed:
+  return
+  failed:
+  pack(offered, job, kind, raw, size)
+  fail
+
+private fn pending_side(job kind raw size:word) ! why:word
+  let offered:OggSideOffer, origin type bytes_ length:word
+  guard raw == 0 -> absent, present
+  present:
+  origin = job
+  type = kind
+  bytes_ = raw
+  length = size
+  pack(offered, origin, type, bytes_, length)
+  invoke transfer(offered, why) -> absent, retained
+  retained:
+  unpack(offered, origin, type, bytes_, length)
+  fail
+  absent:
+  return
+
+# Return RETRY without allocating if this packet misses the requested keyframe.
+# Trim state clears after its side-data allocation. A replacement's timestamp
+# clears before metadata and extradata, which transfer in their native order.
+fn ogg_packet_publish(edit job size:word, seeking flags key:word, edit start end_:word, replace:word, edit meta metasize extra extrasize:word) -> retry:word, status:word
+  let flag bits result why:word
+  guard seeking == 0 -> selected, key_test
+  key_test:
+  flag = flags & key
+  guard flag == 0 -> skip_packet, selected
+  skip_packet:
+  retry = 1
+  status = 0
+  return
+  selected:
+  invoke allocate(job, size, why) else failed
+  invoke payload(job, why) else failed
+  bits = start | end_
+  guard bits == 0 -> replacement, trimming
+  trimming:
+  invoke skip(job, start, end_, why) else failed
+  replacement:
+  guard replace == 0 -> metadata, clear
+  clear:
+  invoke reset_clock(job) ?
+  metadata:
+  invoke pending_side(job, 0, meta, metasize, why) else failed
+  invoke pending_side(job, 1, extra, extrasize, why) else failed
+  result = size
+  goto done
+  failed:
+  result = why
+  done:
+  status = result
+  retry = 0
+  return

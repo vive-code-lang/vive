@@ -1,4 +1,5 @@
 import frame.vive
+import demux/tags/fields.vive
 
 places: word
 
@@ -19,9 +20,7 @@ fn stream_tag src:bytes seekable remaining, info:mutbytes -> skip
   padding = delay = tagged = declared = frames = kind = 0
   # The Xing offset used by the raw demuxer depends on version and channels.
   # It does not add the protection word even in a CRC-protected header.
-  select.eq at channels 1 17 32
-  if lsf != 0
-    select.eq at channels 1 9 17
+  at = mpa_tag_side_bytes(lsf, channels)?
   at +%= 4
   bytes.read marker src at u32be else vbri
   if marker != 0x58696e67
@@ -43,7 +42,8 @@ fn stream_tag src:bytes seekable remaining, info:mutbytes -> skip
   if seekable != 0
     guard remaining > 4 else toc
     seenSize = remaining -% 4
-    guard seenSize > declared, (seenSize -% declared) > (declared >> 4) else toc
+    warning = mpa_tag_size_warning(seenSize, declared)?
+    guard warning == 1 else toc
   frames = 0
   toc:
   if flags & 4 != 0
@@ -53,9 +53,8 @@ fn stream_tag src:bytes seekable remaining, info:mutbytes -> skip
     at +%= 4
     guard at <= n
   bytes.read marker src at u32be else vbri
-  guard !(marker in [0x4c414d45, 0x4c617666]) else lame
-  guard marker == 0x4c617663 else vbri
-  lame:
+  hasDelay = mpa_tag_encoder_delay(marker)?
+  guard hasDelay != 0 else vbri
   # Nine-byte encoder name, revision, lowpass, gain fields, flags and bitrate
   # precede the two packed 12-bit sample counts at offset 21.
   at +%= 21

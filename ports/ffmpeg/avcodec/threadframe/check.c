@@ -175,7 +175,7 @@ static void setup(AVCodecContext *ctx, PerThreadContext *p)
                    parent->stash_hwaccel_context == &hw,parent->stash_hwaccel_priv == p,
                    mutex_busy == EBUSY,parent->async_lock,atomic_load(&p->state),reports);
             if (p->hwaccel_serializing) pthread_mutex_unlock(&parent->hwaccel_mutex);
-            if (parent->async_lock) async_unlock(parent);
+            parent->async_lock = 0;
         }
     }
     ctx->hwaccel = NULL;

@@ -1,0 +1,42 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-rtp-mux use Surface RTP mux and sender reports [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_rtp_mux
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_rtp_mux && { require libvive_rtp_mux vive_rtp_mux.h vive_rtp_mux_supported -lvive_rtp_mux;
++    avformat_extralibs="$avformat_extralibs libvive_rtp_mux_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/rtpenc.c
++++ b/libavformat/rtpenc.c
+@@ -48,6 +48,9 @@
+ 
+ #define RTCP_SR_SIZE 28
+ 
++#if CONFIG_LIBVIVE_RTP_MUX
++#include <rtp_mux_adapter.h>
++#else
+ static int is_supported(enum AVCodecID id)
+ {
+     switch(id) {
+@@ -697,6 +700,8 @@
+     av_freep(&s->buf);
+ }
+ 
++#endif
++
+ const FFOutputFormat ff_rtp_muxer = {
+     .p.name            = "rtp",
+     .p.long_name       = NULL_IF_CONFIG_SMALL("RTP output"),

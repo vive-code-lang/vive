@@ -1,0 +1,163 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import state.vive
+import control.vive
+import report.vive
+import ../../../../core/std/byte_ranges.vive
+resource NormalFrame raw:word
+places state gains stamps:mutbytes
+places: word
+arithmetic wrapping
+
+extern c allocate ctx count -> frame = vln_allocate
+extern c properties input output = vln_properties
+extern c stamp output pts = vln_stamp
+extern c resize output count = vln_resize
+extern c record_audio ctx which frame count = vln_record_audio
+extern c render ctx input output count -> produced = vln_render
+extern c borrow_history ctx frame = vln_history
+extern c release frame = vln_release
+extern c submit ctx frame -> code = vln_submit
+extern c backwards ctx -> code = vln_backwards
+extern c stop_input ctx status = vln_stop_input
+extern c consume ctx samples -> frame writable count pts code = vln_consume
+extern c acknowledge ctx -> present status pts = vln_acknowledge
+extern c output_status ctx status pts = vln_output_status
+extern c wanted ctx -> yes = vln_wanted
+extern c request_input ctx = vln_request
+extern c formats job -> code = vln_formats
+extern c rate_192k job -> code = vln_rate
+extern c dispose ctx = vln_dispose
+
+private fn discard take owned:NormalFrame
+  unpack owned raw
+  release raw either
+
+private fn forward ctx take owned:NormalFrame -> code
+  unpack owned raw
+  submit ctx raw code ?
+
+private fn process ctx state gains stamps input output count
+  pts = stamps.u64le[0]?
+  stamp output pts ?
+  byte_move(edit stamps,8,0,232)?
+  record_audio ctx 0 input count ?
+  kind = ln_phase(state)?
+  if !kind
+    window = ln_window(state)?
+    if count < window
+      channels = ln_channels(state)?
+      loudnorm_short ctx state channels ?
+      kind = 3
+    else
+      loudnorm_first_gain ctx state gains ?
+  render ctx input output count n ?
+  record_audio ctx 1 output n ?
+  resize output n ?
+  if !kind
+    ln_set_phase state 1 ?
+  if kind == 1
+    loudnorm_next_gain ctx state gains ?
+
+private fn filter ctx state gains stamps input writable count oom -> code
+  let src dst:NormalFrame
+  raw = input
+  pack src raw
+  if writable
+    process ctx state gains stamps input input count else abort
+    forward ctx src code ?
+    return
+  allocate ctx count replacement else no_memory
+  output = replacement
+  pack dst replacement
+  properties input output else abort_both
+  process ctx state gains stamps input output count else abort_both
+  discard src either
+  forward ctx dst code ?
+  return
+  abort_both:
+  discard dst either
+  abort:
+  discard src either
+  fail
+  no_memory:
+  discard src either
+  return oom
+
+private fn flush ctx state gains stamps oom -> code
+  kind = ln_phase(state)?
+  if kind != 1 return 0
+  window = ln_window(state)?
+  hop = ln_hop(state)?
+  count = window - hop
+  allocate ctx count raw else no_memory
+  frame = raw
+  let owned:NormalFrame
+  pack owned raw
+  borrow_history ctx frame else abort
+  ln_set_phase state 2 else abort
+  unpack owned raw
+  filter ctx state gains stamps raw 1 count oom code ?
+  return
+  abort:
+  discard owned either
+  fail
+  no_memory:
+  return oom
+
+private fn queue_pts stamps phase pts hop
+  if !phase
+    for i in 0..30
+      stamps.u64le[i << 3] = pts + i * hop
+    return
+  if phase == 3
+    stamps.u64le[0] = pts
+    return
+  stamps.u64le[232] = pts
+
+fn loudnorm_activate ctx state gains stamps oom waiting -> code
+  let original:NormalFrame
+  backwards ctx reverse ?
+  if reverse
+    stop_input ctx reverse ?
+    return 0
+  kind = ln_phase(state)?
+  size = 0
+  hop = ln_hop(state)?
+  if kind != 3
+    size = hop
+    if !kind
+      size = ln_window(state)?
+  consume ctx size raw writable count pts status ?
+  if status >> 63 return status
+  if status
+    frame = raw
+    pack original frame
+    queue_pts stamps kind pts hop else abort
+    unpack original input
+    filter ctx state gains stamps input writable count oom result ?
+    if result >> 63 return result
+  acknowledge ctx present eof_status final_pts ?
+  if present
+    output_status ctx eof_status final_pts ?
+    flush ctx state gains stamps oom code ?
+    return
+  wanted ctx needs_input ?
+  if needs_input
+    request_input ctx ?
+    return 0
+  return waiting
+  abort:
+  discard original either
+  fail
+
+fn loudnorm_formats job, state:bytes -> code
+  formats job status ?
+  if status >> 63 return status
+  kind = ln_phase(state)?
+  if kind == 3 return 0
+  rate_192k job code ?
+
+fn loudnorm_uninit ctx, state:bytes ready format
+  if ready
+    loudnorm_report ctx state format either
+  dispose ctx ?

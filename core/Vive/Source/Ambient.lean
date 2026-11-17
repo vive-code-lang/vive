@@ -25,18 +25,27 @@ private def ambientExpr (p : IEEE.Precision) : Vive.Surface.Expr → Result IEEE
       let #[l,r] := args | throw s!"expected {t.text}(left, right)"
       return .math2 fn (← ambientExpr p l) (← ambientExpr p r)
     if t.text == "select" then
-      let #[.binary cmp l r, yes, no] := args | throw "expected select(comparison, yes, no)"
-      let some cmp := IEEE.Comparison.ofSymbol? cmp.text | throw "expected a floating comparison"
-      return .select cmp (← ambientExpr p l) (← ambientExpr p r) (← ambientExpr p yes) (← ambientExpr p no)
+      let #[c, yes, no] := args | throw "expected select(condition, yes, no)"
+      let condition ← ambientExpr p c
+      let yes ← ambientExpr p yes
+      let no ← ambientExpr p no
+      if let .compare op a b := condition then return .select op a b yes no
+      return .conditional condition yes no
     let #[.literal _ n] := args | throw "expected bits(integer) for a floating constant"
     unless t.text == "bits" do throw "expected bits(integer) for a floating constant"
     let width := if p == .binary32 then 32 else 64
     unless n < 2^width do throw s!"floating constant exceeds {p.spelling} representation"
     return .bits n.toUInt64
   | .unary t arg => do
-    unless t.text == "-" do throw "expected unary minus"
+    if t.text == "!" then return .logicalNot (← ambientExpr p arg)
+    unless t.text == "-" do throw "expected unary minus or predicate negation"
     return .neg (← ambientExpr p arg)
   | .binary t l r => do
+    if let some op := IEEE.Comparison.ofSymbol? t.text then
+      return .compare op (← ambientExpr p l) (← ambientExpr p r)
+    if t.text == "&&" || t.text == "||" then
+      let op := if t.text == "&&" then IEEE.Logical.conjunction else .disjunction
+      return .logical op (← ambientExpr p l) (← ambientExpr p r)
     let op : IEEE.Binary ← match t.text with
       | "+" => pure .add | "-" => pure .sub | "*" => pure .mul | "/" => pure .div
       | _ => throw "expected floating addition, subtraction, multiplication or division"

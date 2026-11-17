@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Both stored and buffered inverse pictures use the same progressive row window.
+places: word
+arithmetic wrapping
+extern c source_row job line -> row = vsi_source_row
+extern c cached_pair job level pair -> a b = vsi_cached_pair
+extern c store_pair job level pair a b = vsi_store_pair
+extern c cursor job level -> y = vsi_cursor
+extern c save_cursor job level y = vsi_save_cursor
+extern c lift a b c width kind stage = vsi_lift
+extern c horizontal job row width kind = vsi_horizontal
+extern c dsp_horizontal job row width = vsi_dsp_horizontal
+extern c dsp_vertical job a b c d e f width = vsi_dsp_vertical
+
+private fn reflected job y height stride -> row
+  if height == 1 return source_row(job, 0)?
+  last = height - 1
+  x = y
+  while x > last
+    x = 0 - x
+    if x >> 63
+      x += 2 * last
+  return source_row(job, x * stride)?
+
+fn snow_inverse_begin job height stride kind levels
+  if kind > 1 return
+  if levels >> 63 return
+  i = levels
+  while i
+    i -= 1
+    h, pitch = height >> i, stride << i
+    y = 0 - 1
+    if kind == 0
+      y = 0 - 3
+    a = reflected(job, y - 1, h, pitch)?
+    b = reflected(job, y, h, pitch)?
+    store_pair job i 0 a b ?
+    if kind == 0
+      c = reflected(job, y + 1, h, pitch)?
+      d = reflected(job, y + 2, h, pitch)?
+      store_pair job i 1 c d ?
+    save_cursor job i y ?
+
+private fn finish_row job row width kind buffered
+  if buffered
+    if kind == 0
+      dsp_horizontal job row width ?
+      return
+  horizontal job row width kind ?
+
+private fn advance job level w h pitch kind y buffered
+  a, b = cached_pair(job, level, 0)?
+  e, f = 0, 0
+  if kind
+    c = reflected(job, y + 1, h, pitch)?
+    d = reflected(job, y + 2, h, pitch)?
+    if y + 1 < h
+      lift b c d w kind 0 ?
+    if y < h
+      lift a b c w kind 1 ?
+  else
+    c, d = cached_pair(job, level, 1)?
+    e = reflected(job, y + 3, h, pitch)?
+    f = reflected(job, y + 4, h, pitch)?
+    interior = buffered && (y >> 63) == 0 && y != 0 && y + 4 < h
+    if interior
+      dsp_vertical job a b c d e f w ?
+    else
+      if y + 3 < h
+        lift d e f w kind 0 ?
+      if y + 2 < h
+        lift c d e w kind 1 ?
+      if y + 1 < h
+        lift b c d w kind 2 ?
+      if y < h
+        lift a b c w kind 3 ?
+  if y - 1 < h
+    finish_row(job, a, w, kind, buffered)?
+  if y < h
+    finish_row(job, b, w, kind, buffered)?
+  store_pair job level 0 c d ?
+  if !kind
+    store_pair job level 1 e f ?
+  save_cursor(job, level, y + 2)?
+
+fn snow_inverse_slice job width height stride kind levels target buffered
+  if kind > 1 return
+  if levels >> 63 return
+  support = 5 - 2 * kind
+  level = levels
+  while level
+    level -= 1
+    w, h, pitch = width >> level, height >> level, stride << level
+    sar request target level 64
+    limit = request + support
+    if !(limit >> 63)
+      limit = min(limit, h)
+    y = cursor(job, level)?
+    while (y ^ 0x8000000000000000) <= (limit ^ 0x8000000000000000)
+      advance(job, level, w, h, pitch, kind, y, buffered)?
+      y += 2
+
+fn snow_inverse_picture job width height stride kind levels
+  snow_inverse_begin(job, height, stride, kind, levels)?
+  y = 0
+  while y < height
+    snow_inverse_slice(job, width, height, stride, kind, levels, y, 0)?
+    y += 4

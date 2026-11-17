@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The checked syntax selects the wire operation and range for each typed member.
+places: word
+arithmetic wrapping
+
+static for (member, lo, hi) in [
+  (seq_parameter_set_id, 0, 31), (pan_scan_rect_id, 0, 0xfffffffe), (pan_scan_cnt_minus1, 0, 2),
+  (pan_scan_rect_repetition_period, 0, 16384), (recovery_frame_cnt, 0, 65535),
+  (film_grain_characteristics_repetition_period, 0, 16384),
+  (frame_packing_arrangement_id, 0, 2147483647),
+  (frame_packing_arrangement_repetition_period, 0, 16384),
+  (display_orientation_repetition_period, 0, 16384)
+]
+  extern c raw_{member} job object i j k encoding bits low high -> value = ff_avcsei_field_{member}
+  fn {member} job object -> value
+    value = raw_{member}(job, object, 0, 0, 0, 3, 0, lo, hi)?
+
+static for member in [
+  nal_cpb_delay, nal_cpb_offset, vcl_cpb_delay, vcl_cpb_offset
+]
+  extern c raw_{member} job object i j k encoding bits low high -> value = ff_avcsei_field_{member}
+  fn {member} job object i width lo hi -> value
+    value = raw_{member}(job, object, i, 0, 0, 1, width, lo, hi)?
+
+static for member in [
+  cpb_removal_delay, dpb_output_delay
+]
+  extern c raw_{member} job object i j k encoding bits low high -> value = ff_avcsei_field_{member}
+  fn {member} job object width -> value
+    value = raw_{member}(job, object, 0, 0, 0, 0, width, 0, 0)?
+
+static for (member, width, lo, hi) in [
+  (pic_struct, 4, 0, 8), (ct_type, 2, 0, 2), (counting_type, 5, 0, 6),
+  (seconds_value, 6, 0, 59), (minutes_value, 6, 0, 59), (hours_value, 5, 0, 23),
+  (changing_slice_group_idc, 2, 0, 2), (film_grain_model_id, 2, 0, 1),
+  (blending_mode_id, 2, 0, 1), (frame_packing_arrangement_type, 7, 0, 7),
+  (content_interpretation_type, 6, 0, 2)
+]
+  extern c raw_{member} job object i j k encoding bits low high -> value = ff_avcsei_field_{member}
+  fn {member} job object -> value
+    value = raw_{member}(job, object, 0, 0, 0, 1, width, lo, hi)?
+
+static for (member, width, lo, hi) in [
+  (clock_timestamp_flag, 1, 0, 1), (comp_model_present_flag, 1, 0, 1),
+  (num_intensity_intervals_minus1, 8, 0, 255), (num_model_values_minus1, 3, 0, 5)
+]
+  extern c raw_{member} job object i j k encoding bits low high -> value = ff_avcsei_field_{member}
+  fn {member} job object i -> value
+    value = raw_{member}(job, object, i, 0, 0, 1, width, lo, hi)?
+
+static for (member, width) in [
+  (nuit_field_based_flag, 1), (full_timestamp_flag, 1), (discontinuity_flag, 1),
+  (cnt_dropped_flag, 1), (n_frames, 8), (seconds_flag, 1), (minutes_flag, 1), (hours_flag, 1),
+  (pan_scan_rect_cancel_flag, 1), (exact_match_flag, 1), (broken_link_flag, 1),
+  (film_grain_characteristics_cancel_flag, 1), (separate_colour_description_present_flag, 1),
+  (film_grain_bit_depth_luma_minus8, 3), (film_grain_bit_depth_chroma_minus8, 3),
+  (film_grain_full_range_flag, 1), (film_grain_colour_primaries, 8),
+  (film_grain_transfer_characteristics, 8), (film_grain_matrix_coefficients, 8),
+  (log2_scale_factor, 4), (frame_packing_arrangement_cancel_flag, 1),
+  (quincunx_sampling_flag, 1), (spatial_flipping_flag, 1), (frame0_flipped_flag, 1),
+  (field_views_flag, 1), (current_frame_is_frame0_flag, 1), (frame0_self_contained_flag, 1),
+  (frame1_self_contained_flag, 1), (frame0_grid_position_x, 4), (frame0_grid_position_y, 4),
+  (frame1_grid_position_x, 4), (frame1_grid_position_y, 4),
+  (frame_packing_arrangement_extension_flag, 1), (display_orientation_cancel_flag, 1),
+  (hor_flip, 1), (ver_flip, 1), (anticlockwise_rotation, 16),
+  (display_orientation_extension_flag, 1)
+]
+  extern c raw_{member} job object i j k encoding bits low high -> value = ff_avcsei_field_{member}
+  fn {member} job object -> value
+    value = raw_{member}(job, object, 0, 0, 0, 0, width, 0, 0)?
+
+static for member in [
+  time_offset
+]
+  extern c raw_{member} job object i j k encoding bits low high -> value = ff_avcsei_field_{member}
+  fn {member} job object width lo hi -> value
+    value = raw_{member}(job, object, 0, 0, 0, 2, width, lo, hi)?
+
+static for member in [
+  pan_scan_rect_left_offset, pan_scan_rect_right_offset, pan_scan_rect_top_offset,
+  pan_scan_rect_bottom_offset
+]
+  extern c raw_{member} job object i j k encoding bits low high -> value = ff_avcsei_field_{member}
+  fn {member} job object i -> value
+    value = raw_{member}(job, object, i, 0, 0, 4, 0, 0xffffffff80000001, 0x7fffffff)?
+
+static for (member, width, lo, hi) in [
+  (intensity_interval_lower_bound, 8, 0, 255), (intensity_interval_upper_bound, 8, 0, 255)
+]
+  extern c raw_{member} job object i j k encoding bits low high -> value = ff_avcsei_field_{member}
+  fn {member} job object i j -> value
+    value = raw_{member}(job, object, i, j, 0, 1, width, lo, hi)?
+
+static for member in [
+  comp_model_value
+]
+  extern c raw_{member} job object i j k encoding bits low high -> value = ff_avcsei_field_{member}
+  fn {member} job object i j k lo hi -> value
+    value = raw_{member}(job, object, i, j, k, 4, 0, lo, hi)?
+
+static for member in [
+  film_grain_bit_depth_luma_minus8, film_grain_bit_depth_chroma_minus8, film_grain_full_range_flag,
+  film_grain_colour_primaries, film_grain_transfer_characteristics, film_grain_matrix_coefficients, time_offset
+]
+  fn assume_{member} job object expected
+    raw_{member} job object 0 0 0 5 0 expected 0 _ ?

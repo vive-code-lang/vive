@@ -1,0 +1,66 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-lcevc-parser use the checked LCEVC parser [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_lcevc_parser
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_lcevc_parser && { require libvive_lcevc_parser vive_lcevc_parser.h vive_lcevc_frame_end -lvive_lcevc_parser;
++    avcodec_extralibs="$avcodec_extralibs libvive_lcevc_parser_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/lcevc_parser.c
++++ b/libavcodec/lcevc_parser.c
+@@ -18,4 +18,5 @@
+ 
+ #include <stdint.h>
++#include "config.h"
+ 
+ #include "libavutil/mem.h"
+@@ -43,4 +44,5 @@
+ } LCEVCParserContext;
+ 
++#if !CONFIG_LIBVIVE_LCEVC_PARSER
+ static int lcevc_find_frame_end(AVCodecParserContext *s, const uint8_t *buf,
+                                 int buf_size)
+@@ -72,4 +74,6 @@
+     return END_NOT_FOUND;
+ }
++
++#endif
+ 
+ static const enum AVPixelFormat pix_fmts[4][4] = {
+@@ -84,4 +88,7 @@
+ };
+ 
++#if CONFIG_LIBVIVE_LCEVC_PARSER
++#include <lcevc_parser_adapter.h>
++#else
+ static int parse_nal_unit(AVCodecParserContext *s, AVCodecContext *avctx,
+                           const H2645NAL *nal)
+@@ -247,4 +254,6 @@
+ }
+ 
++#endif
++
+ static void lcevc_parser_close(AVCodecParserContext *s)
+ {
+--- a/libavcodec/Makefile
++++ b/libavcodec/Makefile
+@@ -1278,5 +1278,5 @@
+ OBJS-$(CONFIG_JPEGXL_PARSER)           += jpegxl_parser.o jpegxl_parse.o
+ OBJS-$(CONFIG_JPEGXS_PARSER)           += jpegxs_parser.o
+-OBJS-$(CONFIG_LCEVC_PARSER)            += lcevc_parser.o lcevctab.o
++OBJS-$(CONFIG_LCEVC_PARSER)            += lcevc_parser.o lcevctab.o h2645_parse.o
+ OBJS-$(CONFIG_MISC4_PARSER)            += misc4_parser.o
+ OBJS-$(CONFIG_MJPEG_PARSER)            += mjpeg_parser.o

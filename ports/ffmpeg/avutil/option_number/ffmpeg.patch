@@ -1,0 +1,169 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-opt-number use Surface AVOption numeric conversions [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_opt_number
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_opt_number && { require libvive_opt_number vive_opt_number.h vive_ff_number_signed32 -lvive_opt_number;
++    avutil_extralibs="$avutil_extralibs libvive_opt_number_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavutil/opt.c
++++ b/libavutil/opt.c
+@@ -232,4 +232,15 @@
+ }
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_OPT_NUMBER
++#include <number_adapter.h>
++
++static AVRational double_to_rational(double value)
++{
++    uint64_t n, d;
++    return vive_ff_number_as_ratio(av_double2int(value), &n, &d) ?
++           (AVRational){(int32_t)n, (int32_t)d} : (AVRational){0, 0};
++}
++#else
+ static AVRational double_to_rational(double d)
+ {
+@@ -240,6 +251,18 @@
+ }
+ 
++#endif
++
+ static int read_number(const AVOption *o, const void *dst, double *num, int *den, int64_t *intnum)
+ {
++#if CONFIG_LIBVIVE_OPT_NUMBER
++    uint64_t status, mask, bits, divisor, integer;
++    if (!vive_ff_number_read(TYPE_BASE(o->type), (uintptr_t)dst, (uintptr_t)o, AVERROR(EINVAL),
++                             &status, &mask, &bits, &divisor, &integer))
++        return AVERROR(EINVAL);
++    if (mask & 1) *num = av_int2double(bits);
++    if (mask & 2) *den = (int32_t)divisor;
++    if (mask & 4) *intnum = (int64_t)integer;
++    return (int)(int64_t)status;
++#else
+     switch (TYPE_BASE(o->type)) {
+     case AV_OPT_TYPE_FLAGS:
+@@ -279,8 +302,17 @@
+     }
+     return AVERROR(EINVAL);
++#endif
+ }
+ 
+ static int write_number(void *obj, const AVOption *o, void *dst, double num, int den, int64_t intnum)
+ {
++#if CONFIG_LIBVIVE_OPT_NUMBER
++    uint64_t status;
++    if (!vive_ff_number_write((uintptr_t)obj, (uintptr_t)o, (uintptr_t)dst, TYPE_BASE(o->type),
++                              av_double2int(num), (uint32_t)den, (uint64_t)intnum, av_double2int(o->min),
++                              av_double2int(o->max), AVERROR(EINVAL), AVERROR(ERANGE), &status))
++        return AVERROR(EINVAL);
++    return (int)(int64_t)status;
++#else
+     const enum AVOptionType type = TYPE_BASE(o->type);
+ 
+@@ -354,4 +386,5 @@
+     }
+     return 0;
++#endif
+ }
+ 
+@@ -867,4 +900,12 @@
+                       int search_flags, int require_type)
+ {
++#if CONFIG_LIBVIVE_OPT_NUMBER
++    uint64_t status;
++    if (!vive_ff_number_set((uintptr_t)obj, (uintptr_t)name, (unsigned)search_flags, (unsigned)require_type,
++                            av_double2int(num), (uint32_t)den, (uint64_t)intnum, AVERROR(EINVAL),
++                            AVERROR(ERANGE), &status))
++        return AVERROR(EINVAL);
++    return (int)(int64_t)status;
++#else
+     void *dst;
+     const AVOption *o;
+@@ -876,4 +917,5 @@
+ 
+     return write_number(obj, o, dst, num, den, intnum);
++#endif
+ }
+ 
+@@ -1256,4 +1298,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_OPT_NUMBER
+ static int get_number(void *obj, const char *name, double *num, int *den, int64_t *intnum,
+                       int search_flags)
+@@ -1271,6 +1314,17 @@
+ }
+ 
++#endif
++
+ int av_opt_get_int(void *obj, const char *name, int search_flags, int64_t *out_val)
+ {
++#if CONFIG_LIBVIVE_OPT_NUMBER
++    uint64_t status, value, denominator;
++    if (!vive_ff_number_get((uintptr_t)obj, (uintptr_t)name, (unsigned)search_flags, 0,
++                            AVERROR_OPTION_NOT_FOUND, AVERROR(EINVAL), &status, &value, &denominator))
++        return AVERROR(EINVAL);
++    if (!status)
++        *out_val = (int64_t)value;
++    return (int)(int64_t)status;
++#else
+     int64_t intnum = 1;
+     double num = 1;
+@@ -1284,8 +1338,18 @@
+         *out_val = num * intnum / den;
+     return 0;
++#endif
+ }
+ 
+ int av_opt_get_double(void *obj, const char *name, int search_flags, double *out_val)
+ {
++#if CONFIG_LIBVIVE_OPT_NUMBER
++    uint64_t status, value, denominator;
++    if (!vive_ff_number_get((uintptr_t)obj, (uintptr_t)name, (unsigned)search_flags, 1,
++                            AVERROR_OPTION_NOT_FOUND, AVERROR(EINVAL), &status, &value, &denominator))
++        return AVERROR(EINVAL);
++    if (!status)
++        *out_val = av_int2double(value);
++    return (int)(int64_t)status;
++#else
+     int64_t intnum = 1;
+     double num = 1;
+@@ -1296,8 +1360,18 @@
+     *out_val = num * intnum / den;
+     return 0;
++#endif
+ }
+ 
+ int av_opt_get_q(void *obj, const char *name, int search_flags, AVRational *out_val)
+ {
++#if CONFIG_LIBVIVE_OPT_NUMBER
++    uint64_t status, value, denominator;
++    if (!vive_ff_number_get((uintptr_t)obj, (uintptr_t)name, (unsigned)search_flags, 2,
++                            AVERROR_OPTION_NOT_FOUND, AVERROR(EINVAL), &status, &value, &denominator))
++        return AVERROR(EINVAL);
++    if (!status)
++        *out_val = (AVRational){(int32_t)value, (int32_t)denominator};
++    return (int)(int64_t)status;
++#else
+     int64_t intnum = 1;
+     double num = 1;
+@@ -1312,4 +1386,5 @@
+         *out_val = double_to_rational(num*intnum/den);
+     return 0;
++#endif
+ }
+ 

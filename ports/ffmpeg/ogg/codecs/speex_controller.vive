@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import speex.vive
+places: word
+places packet laces:bytes
+
+extern c allocate job -> address = ff_vive_ogg_spx_allocate
+extern c classify job = ff_vive_ogg_spx_classify
+extern c sample_rate job rate = ff_vive_ogg_spx_rate
+extern c channel_layout job channels = ff_vive_ogg_spx_layout
+extern c packet_size job size = ff_vive_ogg_spx_size
+extern c noescape extra job packet -> code = ff_vive_ogg_spx_extra
+extern c clock_rate job rate = ff_vive_ogg_spx_clock
+extern c noescape comment job packet = ff_vive_ogg_spx_comment
+extern c set_sequence job value = ff_vive_ogg_spx_sequence
+extern c warning job kind first second = ff_vive_ogg_spx_warning
+
+fn ogg_speex_read job packet present sequence invalid oom -> status
+  if !present
+    allocate job address ?
+    if !address return oom
+  ogg_speex_header packet sequence action following rate channels frame frames size ?
+  if !action return 0
+  if action == 2
+    invoke comment job packet ?
+  else
+    classify job ?
+    if action == 3
+      warning job action 0 0 ?
+      return invalid
+    sample_rate job rate ?
+    if action == 4
+      warning job action rate 0 ?
+      return invalid
+    if action == 5
+      warning job action 0 0 ?
+      return invalid
+    channel_layout job channels ?
+    if action == 6
+      warning job action frame frames ?
+      packet_size job 0 ?
+      return invalid
+    packet_size job size ?
+    invoke extra job packet result ?
+    if result >> 63 return result
+    clock_rate job rate ?
+  set_sequence job following ?
+  return 1
+
+fn ogg_speex_timing laces granule previous lastDts eos lastPiece size priorFinal -> pts dts final duration
+  ogg_speex_packet laces granule previous eos lastPiece size priorFinal anchored stamp end ticks ?
+  if anchored return stamp, stamp, end, ticks
+  return previous, lastDts, end, ticks

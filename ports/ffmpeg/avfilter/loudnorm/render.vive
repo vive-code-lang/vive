@@ -1,0 +1,49 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import state.vive
+import control.vive
+import windows.vive
+import peak.vive
+places src:bytes
+places dst state gains peak_state history look previous:mutbytes
+places: word
+arithmetic wrapping
+
+private fn finish src dst state gains peak_state look previous count channels big
+  let gain offset:f64
+  i = ln_gain_index(state)?
+  gain = loudnorm_weighted(gains,i)?
+  bit_gain = ln_offset(state)?
+  fp.from_bits offset bit_gain
+  cap = ln_ceiling(state)?
+  hop = ln_hop(state)?
+  window = ln_lookahead(state)?
+  seen = loudnorm_fill(src,dst,look,0,window,0,channels,big,gain,offset)?
+  pos = 0
+  width = (hop * channels) << 3
+  for block in 0..count / hop
+    start = block * width
+    invoke loudnorm_peak look previous peak_state dst[start,width] cap pos hop channels 0 big ?
+    seen = loudnorm_fill(src,dst,look,seen,hop,pos,channels,big,gain,offset)?
+    pos = (pos + hop * channels) % (look.len >> 3)
+  ln_set_look_pos state pos ?
+
+fn loudnorm_render src dst state gains peak_state history look previous count channels big -> frames
+  kind = ln_phase(state)?
+  if kind == 3
+    loudnorm_linear src dst state big ?
+    return count
+  if kind == 2
+    finish src dst state gains peak_state look previous count channels big ?
+    return count
+  n = count
+  cap = ln_ceiling(state)?
+  first = 0
+  if !kind
+    loudnorm_seed src dst history look state gains big ?
+    n = ln_hop(state)?
+    first = 1
+  else
+    loudnorm_ramp src dst history look state gains count channels big ?
+  pos = ln_look_pos(state)?
+  loudnorm_peak look previous peak_state dst cap pos n channels first big ?
+  return n

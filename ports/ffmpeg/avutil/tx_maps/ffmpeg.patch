@@ -1,0 +1,95 @@
+--- a/configure
++++ b/configure
+@@ -238,6 +238,7 @@
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-tx-maps      use checked transform permutation maps [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
+@@ -2023,6 +2024,7 @@
+ "
+ 
+ EXTERNAL_LIBRARY_LIST="
++    libvive_tx_maps
+     $EXTERNAL_LIBRARY_GPL_LIST
+     $EXTERNAL_LIBRARY_NONFREE_LIST
+     $EXTERNAL_LIBRARY_VERSION3_LIST
+@@ -7397,6 +7399,8 @@
+ 
+ enabled whisper           && require_pkg_config whisper "whisper >= 1.7.5" whisper.h whisper_init_from_file_with_params
+ 
++enabled libvive_tx_maps && { require libvive_tx_maps tx_maps_vive.h vive_tx_map_pfa -lvive_tx_maps;
++                             avutil_extralibs="$avutil_extralibs libvive_tx_maps_extralibs"; }
+ enabled libvpx            && {
+     enabled libvpx_vp8_decoder && {
+         check_pkg_config libvpx_vp8_decoder "vpx >= 1.4.0" "vpx/vpx_decoder.h vpx/vp8dx.h" vpx_codec_vp8_dx ||
+--- a/libavutil/tx.c
++++ b/libavutil/tx.c
+@@ -30,6 +30,9 @@
+      ((x) == AV_TX_DOUBLE_ ## type) || \
+      ((x) == AV_TX_INT32_ ## type))
+ 
++#if CONFIG_LIBVIVE_TX_MAPS
++#include "tx_maps_adapter.h"
++#else
+ /* Calculates the modular multiplicative inverse */
+ static av_always_inline int mulinv(int n, int m)
+ {
+@@ -260,6 +263,8 @@
+ 
+     return 0;
+ }
++
++#endif
+ 
+ static void reset_ctx(AVTXContext *s, int free_sub)
+ {
+@@ -522,6 +527,7 @@
+     return nb_decomp;
+ }
+ 
++#if !CONFIG_LIBVIVE_TX_MAPS
+ int ff_tx_gen_default_map(AVTXContext *s, FFTXCodeletOptions *opts)
+ {
+     s->map = av_malloc(s->len*sizeof(*s->map));
+@@ -540,6 +546,8 @@
+ 
+     return 0;
+ }
++
++#endif
+ 
+ #if !CONFIG_SMALL
+ static void print_flags(AVBPrint *bp, uint64_t f)
+@@ -863,8 +871,14 @@
+                     goto end;
+                 }
+ 
++#if CONFIG_LIBVIVE_TX_MAPS
++                av_assert0(vive_tx_map_identity_or_reverse((uint8_t *)sctx->map,
++                                                           sizeof(*sctx->map) * len, len, 0,
++                                                           HAVE_BIGENDIAN));
++#else
+                 for (int i = 0; i < len; i++)
+                     sctx->map[i] = i;
++#endif
+             } else if (opts && (opts->map_dir != sctx->map_dir)) {
+                 int *tmp = av_malloc(len*sizeof(*sctx->map));
+                 if (!tmp) {
+@@ -874,8 +888,14 @@
+ 
+                 memcpy(tmp, sctx->map, len*sizeof(*sctx->map));
+ 
++#if CONFIG_LIBVIVE_TX_MAPS
++                av_assert0(vive_tx_map_invert((const uint8_t *)tmp, sizeof(*tmp) * len,
++                                              (uint8_t *)sctx->map, sizeof(*sctx->map) * len,
++                                              len, HAVE_BIGENDIAN));
++#else
+                 for (int i = 0; i < len; i++)
+                     sctx->map[tmp[i]] = i;
++#endif
+ 
+                 av_free(tmp);
+             }

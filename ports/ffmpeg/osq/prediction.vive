@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Original Sound Quality reconstruction from FFmpeg's osq.c, copyright 2023 Paul B Mahol.
+import layout.vive
+places: word
+places plane ch:mutbytes
+arithmetic wrapping
+namespace osq
+
+private fn divide32 value divisor -> quotient
+  sext x value 32
+  if x >> 63 return 0 - ((0 - x) / divisor)
+  return x / divisor
+
+# The five words before the block hold the channel's recent history.
+fn prediction plane kind previous -> adjustment
+  a = plane.u32le[16]
+  b = plane.u32le[12]
+  c = plane.u32le[8]
+  d = plane.u32le[4]
+  p = divide32(previous, 2)?
+  if !kind return 0
+  if kind == 1 return a
+  if kind == 2 return a + p
+  p2 = 2 * a - b
+  if kind == 3 return p2
+  if kind == 4 return p2 + p
+  p3 = 3 * (a - b) + c
+  if kind == 5 return p3
+  if kind == 6 return p3 + p
+  if kind <= 8
+    avg = divide32(p2 + p3, 2)?
+    if kind == 7 return avg + p
+    return avg
+  if kind == 9
+    avg = divide32(2 * p2 + p3, 3)?
+    return avg + p
+  if kind == 10
+    avg = divide32(p2 + 2 * p3, 3)?
+    return avg + p
+  if kind == 11 return divide32(a + b, 2)?
+  if kind == 12 return b
+  if kind == 13 return divide32(d + b, 2)?
+  avg = divide32(p2 + a, 2)?
+  return avg + p
+
+fn update_parameter ch value
+  sext x value 32
+  absolute = x
+  if x >> 63
+    absolute = 0 - x
+  bytes.read position ch OsqChannel.cursor ?
+  at = 24 + (position << 2)
+  bytes.read sum ch OsqChannel.sum ?
+  sum += absolute - ch.u32le[at]
+  ch.u32le[at] = absolute
+  position = (position + 1) % 3
+  bytes.write ch OsqChannel.cursor position ?
+  bytes.read count ch OsqChannel.count ?
+  count += 1
+  bytes.write ch OsqChannel.count count ?
+  bytes.write ch OsqChannel.sum sum ?
+  k = 0
+  if sum
+    # The running count is cumulative, even after the three-sample window
+    # wraps. Its bounded integral sum is exactly representable by binary64.
+    mean = sum / count
+    word = ((mean - 1) << 1) & 0xffffffff
+    if word
+      clz leading word
+      k = 63 - leading
+    if k >= 30
+      # Round sum / 1.4426952 to nearest, then saturate to [1,31].
+      scaled = (sum * 10000000 + 7213476) / 14426952
+      k = min(max(1, scaled), 31)
+  bytes.write ch OsqChannel.parameter k ?
+
+fn push_history plane sample downsample
+  for i in 0..4
+    at = i << 2
+    plane.u32le[at] = plane.u32le[at + 4]
+  last = sample
+  if downsample
+    last = divide32(sample, 256)?
+  plane.u32le[16] = last & 0xffffffff
+
+fn change_domain left:bytes right:mutbytes decor
+  for i in 1..5
+    at = i << 2
+    raw = right.u32le[at]
+    base = left.u32le[at - 4]
+    if decor
+      raw -= base
+    else
+      raw += base
+    right.u32le[at] = raw & 0xffffffff

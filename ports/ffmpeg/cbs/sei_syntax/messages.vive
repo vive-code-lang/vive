@@ -1,0 +1,130 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c message_info job -> type size ext = ff_csei_message
+extern c find_descriptor job type -> known = ff_csei_descriptor
+extern c new_payload job = ff_csei_new_payload
+extern c run_payload job type size extended -> add_extension = ff_csei_run
+extern c position job -> bit = ff_csei_position
+extern c extension_tail job left -> length = ff_csei_tail
+extern c set_extension job length = ff_csei_set_extension
+extern c payload_size job length = ff_csei_set_size
+extern c raw_area job extended size = ff_csei_raw_area
+extern c raw_field job extended index width = ff_csei_raw_field
+extern c token job tag width lo hi supplied -> value = ff_csei_token
+extern c peek_byte job -> value = ff_csei_peek
+extern c remaining_bytes job -> size = ff_csei_remaining
+extern c bad_size job size = ff_csei_bad_size
+extern c begin_read job row type size = ff_csei_begin
+extern c end_read job size = ff_csei_end
+extern c more_messages job -> yes = ff_csei_more
+extern c list_count job -> count = ff_csei_count
+extern c save_writer job index = ff_csei_save
+extern c reset_writer job = ff_csei_reset
+extern c restore_trace job = ff_csei_restore
+
+private fn literal job id width value
+  actual = token(job, id, width, value, value, value)?
+  drop(actual)
+
+private fn extension job writing size used previous
+  length = previous
+  if writing == 0
+    remaining = (8 * size - used) & 0xffffffff
+    length = extension_tail(job, remaining)?
+    set_extension job length ?
+  if length
+    raw_area(job, 1, (length + 7) / 8)?
+    index = 0
+    while length
+      width = 8
+      if length < width
+        width = length
+      raw_field job 1 index width ?
+      index += 1
+      length -= width
+  literal job 2 1 1 ?
+  pos = position(job)?
+  while (pos & 7) != 0
+    literal job 3 1 0 ?
+    pos += 1
+
+fn csei_message job writing
+  type, size, extra = message_info(job)?
+  known = find_descriptor(job, type)?
+  if known == 0
+    raw_area job 0 size ?
+    i = 0
+    while i < size
+      raw_field job 0 i 8 ?
+      i += 1
+    return
+  if writing == 0
+    new_payload job ?
+  start = position(job)?
+  requested = run_payload(job, type, size, extra)?
+  pos = position(job)?
+  used = pos - start
+  if (pos & 7) != 0 || requested != 0 || used < ((size * 8) & 0xffffffff)
+    extension job writing size used extra ?
+  if writing
+    end = position(job)?
+    payload_size(job, (end - start) / 8)?
+
+private fn read_number job tag -> value
+  sum = 0
+  byte = peek_byte(job)?
+  while byte == 255
+    literal job 0 8 255 ?
+    sum = (sum + 255) & 0xffffffff
+    byte = peek_byte(job)?
+  tail = token(job, tag, 8, 0, 254, 0)?
+  return (sum + tail) & 0xffffffff
+
+private fn write_number job tag value
+  left = value
+  while left >= 255
+    literal job 0 8 255 ?
+    left -= 255
+  last = token(job, tag, 8, 0, 254, left)?
+  drop(last)
+
+private fn read_list job
+  k, more = 0, 1
+  while more
+    type = read_number(job, 4)?
+    size = read_number(job, 5)?
+    left = remaining_bytes(job)?
+    if ((size + 1) & 0xffffffff) > left
+      bad_size job size ?
+      fail
+    begin_read job k type size ?
+    csei_message job 0 ?
+    end_read job size ?
+    more = more_messages(job)?
+    k += 1
+
+fn csei_list job writing
+  if writing == 0
+    read_list job ?
+    return
+  n = list_count(job)?
+  k = 0
+  while k < n
+    save_writer job k ?
+    pass = 0
+    while pass < 2
+      reset_writer job ?
+      type, size, extra = message_info(job)?
+      drop(extra)
+      write_number job 4 type ?
+      write_number job 5 size ?
+      csei_message job 1 else failed
+      restore_trace job ?
+      pass += 1
+    k += 1
+  return
+  failed:
+  restore_trace job ?
+  fail

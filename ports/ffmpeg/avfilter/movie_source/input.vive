@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../avutil/time/time.vive
+places: word
+arithmetic wrapping
+
+private ambient as_micros f64.native_expr x0 * bits(0x412e848000000000) + bits(0x3fe0000000000000)
+private ambient trunc_micros f64.trunc_i64
+extern c note host reason token a b = vmi_note
+extern c save_seek host stamp = vmi_save_seek
+extern c open_input host -> status = vmi_open
+extern c probe_streams host -> status = vmi_probe
+extern c file_state host -> start streams = vmi_file_state
+extern c initial_seek host stamp -> status = vmi_initial_seek
+extern c discard host stream = vmi_discard
+extern c new_packet host = vmi_new_packet
+extern c new_streams host count = vmi_new_streams
+extern c next_spec cursor -> token = vmi_next_spec
+extern c direct_spec token -> yes kind index = vmi_direct_spec
+extern c best host kind index -> stream = vmi_best
+extern c match_stream host token i -> status free = vmi_match
+extern c stream_type host i -> supported = vmi_type
+extern c time_base host id -> num den = vmi_time_base
+extern c bind_stream host i id threshold = vmi_bind
+extern c new_frame host i = vmi_new_frame
+extern c new_map host count = vmi_new_map
+extern c map_output host stream index = vmi_map
+extern c selected host i -> id guess = vmi_selected
+extern c append_pad host index -> status = vmi_append
+extern c guess_layout host index -> status = vmi_guess
+extern c decoder host i -> codec = vmi_decoder
+extern c new_decoder host i codec = vmi_new_decoder
+extern c decoder_params host i -> status = vmi_parameters
+extern c default_threads host -> threads = vmi_threads
+extern c start_decoder host i codec threads -> status = vmi_start
+extern c release_decoder host i = vmi_release_decoder
+extern c release_frame host i = vmi_release_frame
+extern c release_packet host = vmi_release_packet
+extern c release_maps host = vmi_release_maps
+extern c close_input host = vmi_close
+
+private fn movie_find host token streams -> selected_id
+  invoke direct_spec token direct media index ?
+  if direct
+    invoke best host media index found ?
+    if found >> 63
+      invoke note host 1 token media index ?
+      return 0xffffffffffffffff
+    return found
+  found = 0xffffffffffffffff
+  used = 0
+  for i in 0..streams
+    invoke match_stream host token i rc free ?
+    if rc >> 63
+      invoke note host 2 token 0 0 ?
+      return 0xffffffffffffffff
+    if rc
+      if !free
+        used = 1
+      else
+        if found != 0xffffffffffffffff
+          invoke note host 3 token i 0 ?
+          goto result
+        found = i
+    drop rc, free
+  result:
+  if found == 0xffffffffffffffff
+    invoke note host 4 token used 0 ?
+    return found
+  invoke stream_type host found allowed ?
+  if !allowed
+    invoke note host 5 token found 0 ?
+    return 0xffffffffffffffff
+  return found
+
+private fn movie_open_decoder host i threads invalid oom -> result
+  invoke decoder host i codec ?
+  if !codec
+    invoke note host 6 0 0 0 ?
+    return invalid
+  invoke new_decoder host i codec else exhausted
+  invoke decoder_params host i rc ?
+  if rc >> 63 return rc
+  decode_threads = threads
+  if !decode_threads
+    invoke default_threads host n ?
+    decode_threads = n
+  invoke start_decoder host i codec decode_threads opened ?
+  if opened >> 63
+    invoke note host 7 0 0 0 ?
+  return opened
+  exhausted:
+  return oom
+
+fn movie_output_count options:bytes -> outputs
+  count = 1
+  for k in 0..options.len
+    if options[k] == 43
+      count += 1
+  return count
+
+fn movie_init host cursor outputs filename loops seek_bits threshold threads invalid oom bug unsupported -> result
+  if !filename
+    invoke note host 8 0 0 0 ?
+    return invalid
+  let value scaled:f64
+  fp.from_bits value seek_bits
+  invoke as_micros value scaled ?
+  invoke trunc_micros scaled origin ?
+  invoke save_seek host origin ?
+  if loops != 1 && outputs != 1
+    invoke note host 9 0 0 0 ?
+    return unsupported
+  invoke open_input host opened ?
+  if opened >> 63
+    invoke note host 10 0 0 0 ?
+    return opened
+  invoke probe_streams host probed ?
+  if probed >> 63
+    invoke note host 11 0 0 0 ?
+  invoke file_state host start streams ?
+  if origin && !(origin >> 63)
+    stamp = origin
+    if start != 0x8000000000000000
+      if !(start >> 63) && (0x7fffffffffffffff - origin) < start
+        invoke note host 12 0 start origin ?
+        return invalid
+      stamp += start
+    invoke initial_seek host stamp sought ?
+    if sought >> 63
+      invoke note host 13 0 stamp 0 ?
+      return sought
+  for i in 0..streams
+    invoke discard host i ?
+  invoke new_packet host else exhausted
+  invoke new_streams host outputs else exhausted
+  largest = 0
+  for i in 0..outputs
+    invoke next_spec cursor token ?
+    if !token return bug
+    invoke movie_find host token streams id ?
+    if id == 0xffffffffffffffff return invalid
+    if largest < id
+      largest = id
+    invoke time_base host id num den ?
+    delta = av_rescale_q_rnd(threshold, 1, 1000000, num, den, 5)?
+    invoke bind_stream host i id delta ?
+    invoke new_frame host i else exhausted
+    drop token, id, num, den, delta
+  invoke next_spec cursor leftover ?
+  if leftover return bug
+  slots = largest + 1
+  invoke new_map host slots else exhausted
+  for i in 0..slots
+    invoke map_output host i 0xffffffffffffffff ?
+  for i in 0..outputs
+    invoke selected host i index guess ?
+    invoke map_output host index i ?
+    invoke append_pad host i status ?
+    if status >> 63 return status
+    if guess
+      invoke guess_layout host i guessed ?
+      if guessed >> 63 return guessed
+      drop guessed
+    invoke movie_open_decoder host i threads invalid oom rc ?
+    if rc >> 63 return rc
+    drop index, guess, status, rc
+  invoke note host 14 0 0 0 ?
+  return 0
+  exhausted:
+  return oom
+
+fn movie_uninit host reserved
+  for i in 0..reserved
+    invoke release_decoder host i ?
+    invoke release_frame host i ?
+  invoke release_packet host ?
+  invoke release_maps host ?
+  invoke close_input host ?

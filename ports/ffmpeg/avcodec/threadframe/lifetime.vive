@@ -1,0 +1,217 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Allocation, partial construction and teardown of decoder worker threads.
+import workers.vive
+import context.vive
+places: word
+arithmetic wrapping
+
+extern c codec_info ctx -> codec video priv has_class init cleanup close = ff_li_codec
+extern c pool_of ctx -> parent = ff_wk_pool
+extern c worker_at parent i -> thread = ff_wk_thread_at
+extern c worker_ctx thread -> ctx = ff_wk_ctx
+extern c worker_storage thread -> context packet queue = ff_li_worker_storage
+extern c pool_storage parent -> threads packet queue = ff_li_pool_storage
+extern c storage ctx -> priv internal buffer = ff_li_storage
+extern c references ctx -> scope input properties = ff_li_refs
+extern c has_internal ctx -> yes = ff_li_has_internal
+extern c has_private ctx -> yes = ff_li_has_private
+extern c stage thread -> phase = ff_li_stage
+extern c mark thread phase = ff_li_mark
+extern c thread_locks thread -> main input progress changed output = ff_wk_locks
+extern c lock mutex = ff_tf_lock
+extern c unlock mutex = ff_tf_unlock
+extern c signal cond = ff_wk_signal
+extern c terminate thread = ff_li_die
+extern c join_thread thread = ff_li_join
+extern c close_codec codec ctx = ff_li_close
+extern c uninit_hardware ctx = ff_wctx_uninit
+extern c free_options ctx = ff_li_free_options
+extern c dispose addr = ff_li_free
+extern c unref_scope addr = ff_li_unref
+extern c free_packet addr = ff_li_packet_free
+extern c drop_buffer addr = ff_li_buffer_unref
+extern c uninit_decode ctx = ff_li_decode_free
+extern c free_sides ctx = ff_li_free_sides
+extern c destroy_locks object pool = ff_li_destroy_locks
+extern c restore_hw ctx parent = ff_li_restore_hw
+extern c free_pool ctx = ff_li_drop_pool
+
+fn thread_workers_free ctx count
+  parent = pool_of(ctx)?
+  codec, video, size, has_class, init, cleanup, close = codec_info(ctx)?
+  thread_worker_park parent count ?
+  i = 0
+  while i < count
+    t = worker_at(parent, i)?
+    child = worker_ctx(t)?
+    context, packet, queue = worker_storage(t)?
+    present = has_internal(child)?
+    if present
+      phase = stage(t)?
+      if phase == 2
+        m, input, pm, changed, out = thread_locks(t)?
+        lock m ?
+        terminate t ?
+        signal input ?
+        unlock m ?
+        join_thread t ?
+      if close && phase != 0
+        close_codec codec child ?
+      uninit_hardware child ?
+      priv_addr, internal_addr, buffer_addr = storage(child)?
+      have_priv = has_private(child)?
+      if have_priv
+        if has_class
+          free_options child ?
+        dispose priv_addr ?
+      scope, input_pkt, last_props = references(child)?
+      unref_scope scope ?
+      free_packet input_pkt ?
+      free_packet last_props ?
+      uninit_decode child ?
+      dispose internal_addr ?
+      drop_buffer buffer_addr ?
+      free_sides child ?
+    thread_worker_clear queue 1 ?
+    destroy_locks t 0 ?
+    free_packet packet ?
+    dispose context ?
+    i += 1
+  threads, upcoming, queue = pool_storage(parent)?
+  thread_worker_clear queue 1 ?
+  free_packet upcoming ?
+  dispose threads ?
+  destroy_locks parent 1 ?
+  restore_hw ctx parent ?
+  free_pool ctx ?
+
+extern c initialize_state thread = ff_li_init_state
+extern c copy_context ctx -> child = ff_li_copy
+extern c detach_borrowed ctx = ff_li_detach
+extern c install_thread thread parent child = ff_li_install
+extern c allocate_internal ctx -> present = ff_li_alloc_internal
+extern c sync_decode dst src = ff_wctx_sync_decode
+extern c connect child original thread = ff_li_connect
+extern c allocate_private ctx bytes -> present = ff_li_private
+extern c copy_options codec dst src -> rc = ff_li_copy_options
+extern c initialize_locks object pool -> rc = ff_li_init_locks
+extern c allocate_packet addr -> present = ff_li_packet_alloc
+extern c mark_threaded ctx = ff_li_frame_mt
+extern c mark_copy ctx = ff_li_is_copy
+extern c open_codec codec ctx -> rc = ff_li_open
+extern c side_count ctx -> count = ff_li_sides
+extern c clone_side dst src i -> rc = ff_li_clone
+extern c init_debug thread ctx = ff_li_init_debug
+extern c create_thread thread -> rc = ff_li_create
+extern c no_memory() -> rc = ff_wctx_memory
+
+# Count a worker as soon as its codec context can be destroyed. A failed
+# allocation before that point leaves teardown's range unchanged.
+private fn init_worker parent t user codec size has_class init cleanup edit started -> status
+  first = started == 0
+  initialize_state t ?
+  child = copy_context(user)?
+  guard child else oom
+  detach_borrowed child ?
+  started += 1
+  install_thread t parent child ?
+  got = allocate_internal(child)?
+  guard got else oom
+  sync_decode child user ?
+  connect child user t ?
+  if size
+    got = allocate_private(child, size)?
+    guard got else oom
+    if has_class
+      rc = copy_options(codec, child, user)?
+      guard rc < 0x80000000 else exit
+  rc = initialize_locks(t, 0)?
+  guard rc < 0x80000000 else exit
+  ctx_addr, packet, queue = worker_storage(t)?
+  got = allocate_packet(packet)?
+  guard got else oom
+  mark_threaded child ?
+  if !first
+    mark_copy child ?
+  scope, in_pkt, props = references(child)?
+  got = allocate_packet(in_pkt)?
+  guard got else oom
+  got = allocate_packet(props)?
+  guard got else oom
+  if init
+    rc = open_codec(codec, child)?
+    if rc >= 0x80000000
+      if cleanup
+        mark t 1 ?
+      return rc
+  mark t 1 ?
+  if first
+    unused = thread_context_sync(user, child, 1)?
+    free_sides user ?
+    i = 0
+    clone_next:
+    total = side_count(child)?
+    if i < total
+      rc = clone_side(user, child, i)?
+      guard rc < 0x80000000 else exit
+      i += 1
+      goto clone_next
+  init_debug t child ?
+  rc = create_thread(t)?
+  guard rc < 0x80000000 else exit
+  mark t 2 ?
+  return 0
+  oom:
+  return no_memory()?
+  exit:
+  return rc
+
+extern c thread_count ctx -> value = ff_wk_threads
+extern c cpu_count() -> n = ff_li_cpus
+extern c set_count ctx count = ff_li_count
+extern c disable ctx = ff_li_disable
+extern c allocate_pool ctx -> parent = ff_li_alloc_pool
+extern c set_async parent value = ff_tf_async_state
+extern c codec_delay ctx delay = ff_li_delay
+extern c allocate_workers parent n -> present = ff_li_workers
+
+fn thread_workers_init ctx max_auto -> status
+  n = thread_count(ctx)?
+  codec, video, size, has_class, init, cleanup, close = codec_info(ctx)?
+  if !n
+    cpus = cpu_count()?
+    n = 1
+    if cpus > 1 && cpus < 0x80000000
+      n = min(cpus + 1, max_auto)
+    set_count ctx n ?
+  if n <= 1 || n >= 0x80000000
+    disable ctx ?
+    return 0
+  parent = allocate_pool(ctx)?
+  guard parent else oom
+  rc = initialize_locks(parent, 1)?
+  if rc >= 0x80000000
+    destroy_locks parent 1 ?
+    free_pool ctx ?
+    return rc
+  threads, packet, queue = pool_storage(parent)?
+  got = allocate_packet(packet)?
+  guard got else oom
+  set_async parent 1 ?
+  if video
+    codec_delay(ctx, n - 1)?
+  started = 0
+  got = allocate_workers(parent, n)?
+  if !got
+    rc = no_memory()?
+    goto unwind
+  while started < n
+    t = worker_at(parent, started)?
+    rc = init_worker(parent, t, ctx, codec, size, has_class, init, cleanup, edit started)?
+    guard rc < 0x80000000 else unwind
+  return 0
+  unwind:
+  thread_workers_free ctx started ?
+  return rc
+  oom:
+  return no_memory()?

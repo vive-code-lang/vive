@@ -1,0 +1,81 @@
+--- a/configure
++++ b/configure
+@@ -268,2 +268,3 @@
+   --enable-libqrencode     enable QR encode generation via libqrencode [no]
++  --enable-libvive-snow-inverse use Surface Snow inverse wavelets and row buffers [no]
+   --enable-libquirc        enable QR decoding via libquirc [no]
+@@ -2076,2 +2077,3 @@
+     libqrencode
++    libvive_snow_inverse
+     libquirc
+@@ -7360,2 +7362,4 @@
+ enabled libqrencode       && require_pkg_config libqrencode libqrencode qrencode.h QRcode_encodeString
++enabled libvive_snow_inverse && { require libvive_snow_inverse snow_inverse.h vive_snow_inverse_row -lvive_snow_inverse;
++    avcodec_extralibs="$avcodec_extralibs libvive_snow_inverse_extralibs"; }
+ enabled libquirc          && require libquirc quirc.h quirc_decode -lquirc
+--- a/libavcodec/snow_dwt.c
++++ b/libavcodec/snow_dwt.c
+@@ -28,3 +28,6 @@
+ 
++#if CONFIG_LIBVIVE_SNOW_INVERSE
++#include <snow_inverse_adapter.h>
++#else
+ int ff_slice_buffer_init(slice_buffer *buf, int line_count,
+                          int max_allocated_lines, int line_width,
+@@ -111,5 +114,6 @@
+             av_freep(&buf->data_stack[i]);
+     av_freep(&buf->data_stack);
+     av_freep(&buf->line);
+ }
++#endif
+ 
+@@ -340,4 +344,5 @@
+ 
++#if !CONFIG_LIBVIVE_SNOW_INVERSE
+ static void horizontal_compose53i(IDWTELEM *b, IDWTELEM *temp, int width)
+ {
+     const int width2 = width >> 1;
+@@ -739,5 +744,6 @@
+     for (y = 0; y < height; y += 4)
+         spatial_idwt_slice(cs, buffer, temp, width, height, stride, type,
+                               decomposition_count, y);
+ }
++#endif
+ 
+--- a/libavcodec/x86/snowdsp.c
++++ b/libavcodec/x86/snowdsp.c
+@@ -28,4 +28,5 @@
+ 
+ #if HAVE_INLINE_ASM
++#if !CONFIG_LIBVIVE_SNOW_INVERSE
+ 
+ static void ff_snow_horizontal_compose97i_sse2(IDWTELEM *b, IDWTELEM *temp, int width){
+@@ -606,4 +607,5 @@
+ }
+ #endif //HAVE_7REGS
++#endif /* !CONFIG_LIBVIVE_SNOW_INVERSE */
+ 
+ #if HAVE_6REGS
+@@ -886,8 +888,10 @@
+     if (mm_flags & AV_CPU_FLAG_MMX) {
+         if(mm_flags & AV_CPU_FLAG_SSE2 & 0){
++#if !CONFIG_LIBVIVE_SNOW_INVERSE
+             c->horizontal_compose97i = ff_snow_horizontal_compose97i_sse2;
+ #if HAVE_7REGS
+             c->vertical_compose97i = ff_snow_vertical_compose97i_sse2;
+ #endif
++#endif
+ #if HAVE_6REGS
+             c->inner_add_yblock = ff_snow_inner_add_yblock_sse2;
+@@ -895,4 +899,5 @@
+         }
+         else{
++#if !CONFIG_LIBVIVE_SNOW_INVERSE
+             if (mm_flags & AV_CPU_FLAG_MMXEXT) {
+             c->horizontal_compose97i = ff_snow_horizontal_compose97i_mmx;
+@@ -901,4 +906,5 @@
+ #endif
+             }
++#endif
+ #if HAVE_6REGS
+             c->inner_add_yblock = ff_snow_inner_add_yblock_mmx;

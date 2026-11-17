@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+places src:bytes
+arithmetic wrapping
+
+# FFmpeg's checked byte reader consumes the remaining bytes on a short field.
+fn cfg_byte src edit at -> value
+  if at < src.len
+    value = src[at]
+    at += 1
+    return value
+  return 0
+
+fn cfg_u16 src edit at -> value
+  if 2 <= (src.len - at)
+    value = src.u16be[at]
+    at += 2
+    return value
+  at = src.len
+  return 0
+
+# All ISO configuration records encode their array payloads with 16-bit
+# lengths, independently of the width used by subsequent packets.
+fn cfg_nal_array src edit at, count
+  i = 0
+  while i < count
+    guard 2 <= (src.len - at)
+    size = src.u16be[at]
+    at += 2
+    guard size <= (src.len - at)
+    at += size
+    i += 1

@@ -1,0 +1,21 @@
+--- a/libavcodec/cbs_h266.c
++++ b/libavcodec/cbs_h266.c
+@@ -397,4 +397,5 @@
+ {
+     CodedBitstreamH266Context *h266 = ctx->priv_data;
++    ptrdiff_t offset = (uint8_t *)ph - (uint8_t *)unit->content;
+     int err;
+ 
+@@ -404,5 +405,5 @@
+     av_assert0(unit->content_ref);
+     av_refstruct_replace(&h266->ph_ref, unit->content_ref);
+-    h266->ph = ph;
++    h266->ph = (H266RawPictureHeader *)((uint8_t *)unit->content + offset);
+     return 0;
+ }
+@@ -732,4 +733,5 @@
+         av_refstruct_unref(&h266->pps[i]);
+     av_refstruct_unref(&h266->ph_ref);
++    h266->ph = NULL;
+ }
+ 

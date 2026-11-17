@@ -1,0 +1,223 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import modes.vive
+import ../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+namespace acdur
+
+extern c pixel_bits format -> bits = ff_vive_acdur_pixel_bits
+
+# FFmpeg's public counts are signed 32-bit ints. Preserve the intermediate
+# narrowing of formulas using int, and keep explicitly wide products wide.
+private fn int32 value -> word_value
+  low = value & 0xffffffff
+  if low >= 0x80000000 return low | 0xffffffff00000000
+  return low
+
+private fn quotient n d -> value
+  if d == 0 return 0
+  q, r = signed_divmod(n, d)?
+  return q
+
+# A packet byte count is nonnegative here. Keep the unsigned low word of
+# an int-width product for size-only divisions. A header subtraction below
+# can legitimately produce a negative numerator and uses signed truncation.
+private fn size_quotient product divisor -> value
+  if divisor == 0 return 0
+  return (product & 0xffffffff) / divisor
+
+fn bits exact estimate approximating -> value
+  if approximating != 0 return estimate
+  return exact
+
+fn pcm format count endian native -> column
+  guard format < count
+  if endian > 1 return native
+  return endian
+
+private fn block_duration mode a b c ch align bps n -> value handled
+  blocks = n / align
+  if mode == ar_mode_ima_xbox[0]
+    if bps != 4 return 0, 1
+    q = quotient(align - 4 * ch, bps * ch)?
+    tmp = int32(blocks * q * 8)?
+    goto measured
+  if mode == ar_mode_ima_wav[0]
+    if bps < 2 return 0, 1
+    if bps > 5 return 0, 1
+    q = quotient(align - 4 * ch, bps * ch)?
+    tmp = blocks * (1 + q * 8)
+    goto measured
+  if mode == ar_mode_dk3[0]
+    q = quotient((align - 16) * 2, 3)?
+    units = quotient(q * 4, ch)?
+    tmp = blocks * units
+    goto measured
+  if mode == ar_mode_block_header[0]
+    units = quotient((align - a * ch) * b, ch)?
+    tmp = blocks * (c + units)
+    goto measured
+  if mode == ar_mode_mtaf[0]
+    tmp = quotient(blocks * (align - 16) * 2, ch)?
+    goto measured
+  if mode == ar_mode_xmd[0]
+    tmp = int32(blocks * 32)?
+    goto measured
+  return 0, 0
+  measured:
+  if tmp == 0 return 0, 0
+  narrow = int32(tmp)?
+  if tmp != narrow return 0, 1
+  return tmp, 1
+
+private fn channel_duration mode a b c d ch align tag bps extra n -> value handled
+  if mode == ar_mode_channel_blocks[0]
+    bytes = int32(n - c * ch)?
+    stride = int32(a * ch)?
+    units = quotient(bytes, stride)?
+    if d != 0
+      if units < 0x8000000000000000
+        if units > 0x7fffffff / b return 0, 1
+    return units * b, 1
+  if mode == ar_mode_psxc[0]
+    units = (n - 1) / ch
+    if units > 0x7fffffff / 2 return 0, 1
+    return units * 2, 1
+  if mode == ar_mode_scaled[0]
+    if b == 0
+      if c == 0
+        samples = size_quotient(n * a, ch)?
+        return samples, 1
+    bytes = int32((n - b - c * ch) * a)?
+    samples = quotient(bytes, ch)?
+    return samples, 1
+  if mode == ar_mode_amv[0] return (n - 8) * 2, 1
+  if mode == ar_mode_thp[0]
+    if extra != 0 return n * 14 / (8 * ch), 1
+  if mode == ar_mode_xa[0]
+    samples = size_quotient((n / 128) * 224, ch)?
+    return samples, 1
+  if mode == ar_mode_sol[0]
+    if tag == 3 return n / ch, 1
+    if tag != 0
+      samples = size_quotient(n * 2, ch)?
+      return samples, 1
+  if align != 0
+    if align < 0x8000000000000000
+      v, matched = block_duration(mode, a, b, c, ch, align, bps, n)?
+      if matched != 0 return v, 1
+  if bps == 0 return 0, 0
+  if bps >= 0x8000000000000000 return 0, 0
+  if mode == ar_mode_dvd[0]
+    if bps < 4 return 0, 1
+    if n < 3 return 0, 1
+    product = int32(bps * 2)?
+    bytes = quotient(product, 8)?
+    span = int32(bytes * ch)?
+    samples = quotient(n - 3, span)?
+    return 2 * samples, 1
+  if mode == ar_mode_bluray[0]
+    if bps < 4 return 0, 1
+    if n < 4 return 0, 1
+    pairs = (ch + 1) & 0xfffffffffffffffe
+    product = int32(pairs * bps)?
+    span = quotient(product, 8)?
+    samples = quotient(n - 4, span)?
+    return samples, 1
+  if mode == ar_mode_s302[0]
+    product = int32(bps + 4)?
+    span = quotient(product, 4)?
+    samples = quotient(n, span)?
+    samples = size_quotient(2 * samples, ch)?
+    return samples, 1
+  return 0, 0
+
+private fn measure exact mode a b c d rate channels align tag bps bitrate extra frame_size n -> value
+  ch_valid = 0
+  if channels != 0
+    if channels < 0x7fffffff / 16
+      ch_valid = 1
+  bytes_valid = 0
+  if n != 0
+    if n < 0x8000000000000000
+      bytes_valid = 1
+  if exact != 0
+    if bytes_valid != 0
+      if ch_valid != 0
+        if channels < 32768 return (n * 8) / (exact * channels)
+  if mode == ar_mode_fixed[0] return a
+  if mode == ar_mode_counted[0]
+    count = 1
+    if bytes_valid != 0
+      if align != 0
+        if align < 0x8000000000000000
+          count = max(1, n / align)
+    if count > 0x7fffffff / a return 0
+    return count * a
+  if rate != 0
+    if rate < 0x8000000000000000
+      if mode == ar_mode_rate[0] return a * rate / b
+      if mode == ar_mode_bink[0]
+        level = rate / 22050
+        if level > 22 return 0
+        return 480 << level
+      if mode == ar_mode_mp3[0]
+        if rate <= 24000 return 576
+        return 1152
+  if mode == ar_mode_sipr[0]
+    static for (size, duration) in [(20,160),(19,144),(29,288),(37,480)]
+      if align == size return duration
+  if mode == ar_mode_ilbc[0]
+    if align == 38 return 160
+    if align == 50 return 240
+  if bytes_valid != 0
+    if mode == ar_mode_byte_blocks[0]
+      samples = (n / a) * b
+      if samples > 0x7fffffff return 0
+      return samples
+    if mode == ar_mode_coded_bits[0]
+      if bps != 0
+        if bps < 0x8000000000000000
+          value = size_quotient(n * 8, bps)?
+          return
+    if ch_valid != 0
+      v, matched = channel_duration(mode, a, b, c, d, channels, align, tag, bps, extra, n)?
+      if matched != 0 return v
+  if n != 0
+    if frame_size > 1
+      if frame_size < 0x8000000000000000 return frame_size
+  if mode == ar_mode_wma[0]
+    if bytes_valid != 0
+      if bitrate != 0
+        if bitrate < 0x8000000000000000
+          if rate != 0
+            if rate < 0x8000000000000000
+              if align > 1
+                if align < 0x8000000000000000
+                  value = quotient(n * 8 * rate, bitrate)?
+                  return
+  return 0
+
+fn duration exact mode a b c d rate channels align tag bps bitrate extra frame_size size -> samples
+  result = measure(exact, mode, a, b, c, d, rate, channels, align, tag, bps, bitrate, extra, frame_size, size)?
+  value = result & 0xffffffff
+  if value >= 0x80000000 return 0
+  return value
+
+fn bitrate format input_bits width height rn rd tn td -> estimate
+  num = rn
+  den = rd
+  if num == 0
+    goto timebase
+  if den != 0
+    goto known
+  timebase:
+  num = td
+  den = tn
+  if num == 0 return 0
+  if den == 0 return 0
+  known:
+  bits = input_bits
+  if bits == 0
+    bits = pixel_bits(format)?
+  estimate = quotient(bits * width * height * num, den)?

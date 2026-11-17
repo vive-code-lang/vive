@@ -149,8 +149,6 @@ bool ff_tf_warn_finished(uint64_t ctx)
 }
 bool ff_tf_setup_finished(uint64_t p) { atomic_store(&tf_thread(p)->state, STATE_SETUP_FINISHED); return true; }
 
-static void async_lock(FrameThreadContext *p) { av_assert0(vive_thread_frame_async((uintptr_t)p, 1)); }
-static void async_unlock(FrameThreadContext *p) { av_assert0(vive_thread_frame_async((uintptr_t)p, 0)); }
 
 void ff_thread_report_progress(ThreadFrame *f, int n, int field)
 {

@@ -1,0 +1,65 @@
+--- a/configure
++++ b/configure
+@@ -244,4 +244,5 @@
+   --enable-libilbc         enable iLBC de/encoding via libilbc [no]
+   --enable-libjack         enable JACK audio sound server [no]
++  --enable-libvive-lcevc-syntax enable Surface LCEVC coded bitstream syntax [no]
+   --enable-libjxl          enable JPEG XL de/encoding via libjxl [no]
+   --enable-libklvanc       enable Kernel Labs VANC processing [no]
+@@ -2056,4 +2057,5 @@
+     libilbc
+     libjack
++    libvive_lcevc_syntax
+     libjxl
+     libklvanc
+@@ -7281,4 +7283,6 @@
+                                done || die "ERROR: libgsm not found"; }
+ enabled libilbc           && require libilbc ilbc.h WebRtcIlbcfix_InitDecode -lilbc $pthreads_extralibs
++enabled libvive_lcevc_syntax && { require libvive_lcevc_syntax vive_lcevc_syntax.h vive_lcss_read_mb -lvive_lcevc_syntax;
++    avcodec_extralibs="$avcodec_extralibs libvive_lcevc_syntax_extralibs"; }
+ enabled libjxl            && require_pkg_config libjxl "libjxl >= 0.7.0" jxl/decode.h JxlDecoderVersion &&
+                              require_pkg_config libjxl_threads "libjxl_threads >= 0.7.0" jxl/thread_parallel_runner.h JxlThreadParallelRunner
+--- a/libavcodec/cbs_lcevc.c
++++ b/libavcodec/cbs_lcevc.c
+@@ -102,4 +102,7 @@
+ 
+ 
++#if CONFIG_LIBVIVE_LCEVC_SYNTAX
++#include <lcevc_syntax_adapter.h>
++#else
+ static int cbs_read_multi_byte(CodedBitstreamContext *ctx, GetBitContext *gbc,
+                                const char *name, uint32_t *write_to)
+@@ -132,4 +135,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ #define READ
+@@ -216,4 +221,5 @@
+ 
+ 
++#if !CONFIG_LIBVIVE_LCEVC_SYNTAX
+ static int cbs_write_multi_byte(CodedBitstreamContext *ctx, PutBitContext *pbc,
+                                 const char *name, uint32_t value)
+@@ -241,4 +247,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ #define WRITE
+--- a/libavcodec/cbs_lcevc_syntax_template.c
++++ b/libavcodec/cbs_lcevc_syntax_template.c
+@@ -17,4 +17,7 @@
+  */
+ 
++#if CONFIG_LIBVIVE_LCEVC_SYNTAX
++#include <lcevc_syntax_template.h>
++#else
+ static int FUNC(byte_alignment)(CodedBitstreamContext *ctx, RWContext *rw)
+ {
+@@ -675,2 +678,3 @@
+     return 0;
+ }
++#endif

@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+resource PlanePools address:word
+places: word
+arithmetic wrapping
+namespace gb
+
+extern c cache ctx -> pool = ff_vive_gb_cache
+extern c pool_new -> pool = ff_vive_gb_pool_new
+extern c pool_drop pool = ff_vive_gb_pool_drop
+extern c cache_store ctx pool = ff_vive_gb_cache_store
+extern c pool_shape pool -> format width height channels samples = ff_vive_gb_pool_shape
+extern c video_shape pool format width height = ff_vive_gb_video_shape
+extern c audio_shape pool format channels samples planes = ff_vive_gb_audio_shape
+extern c terminate_plane pool i = ff_vive_gb_terminate_plane
+extern c aligned ctx pool width height -> w h = ff_vive_gb_aligned
+extern c line_plan ctx pool width -> next code = ff_vive_gb_line_plan
+extern c plane_sizes ctx pool height -> s0 s1 s2 s3 code = ff_vive_gb_sizes
+extern c create_plane pool index extent -> ok = ff_vive_gb_create_plane
+extern c video_padding -> extent = ff_vive_gb_video_padding
+extern c sample_size pool channels samples format -> line code = ff_vive_gb_sample_size
+extern c planar format -> yes = ff_vive_gb_planar
+extern c pool_error invalid -> code = ff_vive_gb_error
+
+fn dispose pool -> result
+  for i in 0..4
+    terminate_plane pool i ?
+  return 0
+
+# A wider row must preserve the ratios between plane strides. Advance
+# the image width by its lowest set bit until every plane is aligned.
+fn width width a b c d ax bx cx dx -> next
+  mismatch = (a % ax) | (b % bx) | (c % cx) | (d % dx)
+  if mismatch == 0 return 0
+  return (width + (width & (0 - width))) & 0xffffffff
+
+private fn video_pool ctx pool format width height -> status
+  w, h = aligned(ctx, pool, width, height)?
+  again:
+  candidate, rc = line_plan(ctx, pool, w)?
+  if rc >= 0x8000000000000000 return rc
+  if candidate != 0
+    w = candidate
+    goto again
+  s0, s1, s2, s3, rc = plane_sizes(ctx, pool, h)?
+  if rc >= 0x8000000000000000 return rc
+  padding = video_padding()?
+  static for (plane, size) in [(0,s0), (1,s1), (2,s2), (3,s3)]
+    if size != 0
+      if size > 0x7fffffff - padding
+        status = pool_error(1)?
+        return
+      got = create_plane(pool, plane, size + padding)?
+      if got == 0
+        status = pool_error(0)?
+        return
+  video_shape pool format width height ?
+  return 0
+
+private fn audio_pool pool format channels samples -> status
+  line, rc = sample_size(pool, channels, samples, format)?
+  if rc >= 0x8000000000000000 return rc
+  got = create_plane(pool, 0, line)?
+  if got == 0
+    status = pool_error(0)?
+    return
+  separated = planar(format)?
+  planes = 1
+  if separated != 0
+    planes = channels
+  audio_shape pool format channels samples planes ?
+  return 0
+
+fn prepare ctx kind format width height channels samples -> pool status
+  current = cache(ctx)?
+  if current != 0
+    fmt, w, h, ch, n = pool_shape(current)?
+    if fmt == format
+      if kind == 0
+        if w == width
+          if h == height return current, 0
+      if kind == 1
+        if ch == channels
+          if n == samples return current, 0
+  guard kind <= 1
+  raw = pool_new()?
+  if raw == 0
+    nomem = pool_error(0)?
+    return 0, nomem
+  let owner:PlanePools
+  pack owner raw
+  p = owner.address
+  let code:word
+  if kind == 0
+    invoke video_pool ctx p format width height code else trap
+  else
+    invoke audio_pool p format channels samples code else trap
+  if code != 0
+    unpack owner held
+    pool_drop held ?
+    return 0, code
+  unpack owner transferred
+  cache_store ctx transferred ?
+  return transferred, 0
+  trap:
+  unpack owner held
+  pool_drop held ?
+  fail

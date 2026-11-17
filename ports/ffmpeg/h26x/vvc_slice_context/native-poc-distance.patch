@@ -1,0 +1,26 @@
+--- a/libavcodec/vvc/dec.c
++++ b/libavcodec/vvc/dec.c
+@@ -419,3 +419,3 @@
+ 
+-static int min_positive(const int idx, const int diff, const int min_diff)
++static int min_positive(const int idx, const int64_t diff, const int64_t min_diff)
+ {
+@@ -424,3 +424,3 @@
+ 
+-static int max_negtive(const int idx, const int diff, const int max_diff)
++static int max_negtive(const int idx, const int64_t diff, const int64_t max_diff)
+ {
+@@ -429,3 +429,3 @@
+ 
+-typedef int (*smvd_find_fxn)(const int idx, const int diff, const int old_diff);
++typedef int (*smvd_find_fxn)(const int idx, const int64_t diff, const int64_t old_diff);
+ 
+@@ -437,6 +437,6 @@
+     int8_t idx                    = -1;
+-    int old_diff                  = -1;
++    int64_t old_diff              = -1;
+     for (int i = 0; i < rsh->num_ref_idx_active[lx]; i++) {
+         if (!rpl->refs[i].is_lt) {
+-            int diff = poc - rpl->refs[i].poc;
++            int64_t diff = (int64_t)poc - rpl->refs[i].poc;
+             if (find(idx, diff, old_diff)) {

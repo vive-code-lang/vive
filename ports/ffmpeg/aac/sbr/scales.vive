@@ -1,0 +1,86 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg aacsbr_template.c, copyright Robert Swain, Alex Converse and MIPS Technologies.
+import ../../bsf/padded_bits.vive
+places: word
+arithmetic wrapping
+
+extern c delta_code reader pos table depth -> next delta = ff_vive_aac_sbr_symbol
+
+# Envelope and noise levels use the same time/frequency difference coding.
+# Time-coded envelopes can change frequency resolution across a border.
+fn aac_sbr_levels src:bytes freq:bytes flags:bytes values:mutbytes shape:mutbytes modes:mutbytes reader start cap noise count lo hi nq coupled channel amplitude tes -> cursor reason bad
+  pos = start
+  time_table = 0
+  bits = 7
+  stride = 48
+  limit = 127
+  step = 1
+  if channel == 1 && coupled == 1
+    step = 2
+  if amplitude
+    time_table = 4
+    bits -= 1
+  if coupled != 0 && channel != 0
+    time_table += 2
+    bits -= 1
+  freq_table = time_table + 1
+  t_depth = 3
+  if noise
+    time_table = 8
+    freq_table = 5
+    if coupled != 0 && channel != 0
+      time_table = 9
+      freq_table = 7
+    bits = 5
+    stride = 5
+    limit = 30
+    t_depth = 2
+  e = 0
+  while e < count
+    row = (e + 1) * stride
+    bands = nq
+    after = 0
+    before = 0
+    if noise == 0
+      before = freq[e]
+      after = freq[e + 1]
+      bands = lo
+      if after
+        bands = hi
+    j = 0
+    if flags[e] == 0
+      initial = ff_read_capped(src, edit pos, cap, bits)?
+      values[row] = (step * initial) & 255
+      j = 1
+    while j < bands
+      let previous next delta:word
+      if flags[e]
+        source = j
+        if before != after
+          if after
+            source = (j + (hi & 1)) >> 1
+          else
+            if j != 0
+              source = 2 * j - (hi & 1)
+        previous = values[e * stride + source]
+        next, delta = delta_code(reader, pos, time_table, t_depth)?
+      else
+        previous = values[row + j - 1]
+        next, delta = delta_code(reader, pos, freq_table, 3)?
+      pos = next
+      v = (previous + step * delta) & 255
+      values[row + j] = v
+      if v > limit
+        return pos, 1, v
+      j += 1
+    if noise == 0 && tes != 0
+      flag = ff_read_capped(src, edit pos, cap, 1)?
+      shape[e] = flag
+      if flag
+        modes[e] = ff_read_capped(src, edit pos, cap, 2)?
+    e += 1
+  i = 0
+  while i < stride
+    values[i] = values[count * stride + i]
+    i += 1
+  return pos, 0, 0

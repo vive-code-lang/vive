@@ -21,7 +21,8 @@
  enabled libopenjpeg       && { check_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version ||
 --- a/libavformat/oggparseopus.c
 +++ b/libavformat/oggparseopus.c
-@@ -21,4 +21,8 @@
+@@ -20,6 +20,10 @@
+  */
  
  #include <string.h>
 +#include "config.h"
@@ -30,7 +31,9 @@
 +#endif
  
  #include "libavutil/intreadwrite.h"
-@@ -43,12 +47,23 @@
+ #include "libavutil/mem.h"
+@@ -42,14 +46,25 @@
+ {
      int channels;
      int ret;
 +    unsigned pre_skip;
@@ -55,14 +58,18 @@
 -    channels = AV_RL8(packet + 9);
      if (st->codecpar->ch_layout.nb_channels &&
          channels != st->codecpar->ch_layout.nb_channels) {
-@@ -59,5 +74,5 @@
+         av_log(avf, AV_LOG_ERROR, "Channel change is not supported\n");
+@@ -58,7 +73,7 @@
+ 
      st->codecpar->ch_layout.nb_channels = channels;
  
 -    priv->pre_skip        = AV_RL16(packet + 10);
 +    priv->pre_skip        = pre_skip;
      st->codecpar->initial_padding = priv->pre_skip;
      os->start_trimming = priv->pre_skip;
-@@ -90,4 +105,8 @@
+     /*orig_sample_rate    = AV_RL32(packet + 12);*/
+@@ -89,18 +104,31 @@
+     struct oggopus_private *priv = os->private;
      uint8_t *packet              = os->buf + os->pstart;
  
 +#if CONFIG_LIBVIVE_OGGOPUS
@@ -71,7 +78,8 @@
 +
      if (!priv) {
          priv = os->private = av_mallocz(sizeof(*priv));
-@@ -96,4 +115,12 @@
+         if (!priv)
+             return AVERROR(ENOMEM);
      }
  
 +#if CONFIG_LIBVIVE_OGGOPUS
@@ -84,13 +92,16 @@
 +#else
      if (os->flags & OGG_FLAG_BOS)
          return parse_opus_header(avf, st, os, priv, packet, os->psize);
-@@ -102,4 +129,5 @@
+ 
+     if (priv->need_comments) {
          if (os->psize < 8 || memcmp(packet, "OpusTags", 8))
              return AVERROR_INVALIDDATA;
 +#endif
          ff_vorbis_stream_comment(avf, st, packet + 8, os->psize - 8);
          priv->need_comments--;
-@@ -110,4 +138,7 @@
+         return 1;
+@@ -109,6 +137,9 @@
+     return 0;
  }
  
 +#if CONFIG_LIBVIVE_OGGOPUS
@@ -98,10 +109,21 @@
 +#else
  static int opus_duration(uint8_t *src, int size)
  {
-@@ -218,4 +249,6 @@
+     unsigned nb_frames  = 1;
+@@ -217,6 +248,11 @@
+     return 0;
  }
  
 +#endif
 +
++#if CONFIG_LIBVIVE_OGGOPUS
++#include <opus_registry.h>
++#else
  const struct ogg_codec ff_opus_codec = {
      .name             = "Opus",
+     .magic            = "OpusHead",
+@@ -225,3 +261,4 @@
+     .packet           = opus_packet,
+     .nb_header        = 1,
+ };
++#endif

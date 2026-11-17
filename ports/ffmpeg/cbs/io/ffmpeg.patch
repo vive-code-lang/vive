@@ -1,0 +1,66 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-cbs-io         use checked CBS contexts and bitstream I/O [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_cbs_io
+     libgme
+     libgsm
+@@ -7275,4 +7277,7 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_cbs_io && { require libvive_cbs_io vive_cbs_io.h vive_cbs_io_copy_padded -lvive_cbs_io;
++    avcodec_extralibs="$avcodec_extralibs libvive_cbs_io_extralibs"
++    avformat_extralibs="$avformat_extralibs libvive_cbs_io_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/cbs.c
++++ b/libavcodec/cbs.c
+@@ -98,4 +99,7 @@
+ };
+ 
++#if CONFIG_LIBVIVE_CBS_IO
++#include <cbs_context_adapter.h>
++#else
+ av_cold int CBS_FUNC(init)(CodedBitstreamContext **ctx_ptr,
+                         enum AVCodecID codec_id, void *log_ctx)
+@@ -168,4 +172,5 @@
+     av_freep(ctx_ptr);
+ }
++#endif
+ 
+ static void cbs_unit_uninit(CodedBitstreamUnit *unit)
+@@ -203,4 +208,7 @@
+ 
+ #if CBS_READ
++#if CONFIG_LIBVIVE_CBS_IO
++#include <cbs_input_adapter.h>
++#else
+ static int cbs_read_fragment_content(CodedBitstreamContext *ctx,
+                                      CodedBitstreamFragment *frag)
+@@ -295,4 +303,5 @@
+     return cbs_read_fragment_content(ctx, frag);
+ }
++#endif
+ 
+ int CBS_FUNC(read_extradata)(CodedBitstreamContext *ctx,
+@@ -346,4 +355,7 @@
+ 
+ #if CBS_WRITE
++#if CONFIG_LIBVIVE_CBS_IO
++#include <cbs_output_adapter.h>
++#else
+ /**
+  * Allocate a new internal data buffer of the given size in the unit.
+@@ -510,4 +522,5 @@
+     return 0;
+ }
++#endif
+ #endif
+ 

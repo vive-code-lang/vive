@@ -1,0 +1,112 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/me_cmp.c. Copyright 2000-2001 Fabrice Bellard; 2002-2004 Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+private fn magnitude value -> absolute
+  if value >> 63 return 0 - value
+  return value
+
+# The median predictor clips the upper-left gradient to its two neighbors.
+private fn median a b c -> mid
+  x = a ^ 0x8000000000000000
+  y = b ^ 0x8000000000000000
+  z = c ^ 0x8000000000000000
+  return min(max(x, y), max(min(x, y), z)) ^ 0x8000000000000000
+
+fn me_sad a:bytes b:bytes first_a first_b stride width height mode -> score
+  ao = first_a
+  bo = first_b
+  sum = 0
+  for y in 0..height
+    for x in 0..width
+      at = bo + x
+      p = b[at]
+      if mode == 1
+        p = (p + b[at + 1] + 1) >> 1
+      if mode == 2
+        p = (p + b[at + stride] + 1) >> 1
+      if mode == 3
+        p = (p + b[at + 1] + b[at + stride] + b[at + stride + 1] + 2) >> 2
+      if mode == 4
+        upper = (p + b[at + 1] + 1) >> 1
+        lower = (b[at + stride] + b[at + stride + 1] + 1) >> 1
+        # The approximate half-pel definition rounds every odd horizontal row down.
+        if y & 1
+          upper -= upper != 0
+        else
+          lower -= lower != 0
+        p = (upper + lower + 1) >> 1
+      sum += magnitude(a[ao + x] - p)?
+    ao += stride
+    bo += stride
+  return sum
+
+fn me_sse a:bytes b:bytes first stride width height -> score
+  origin = first
+  sum = 0
+  for y in 0..height
+    for x in 0..width
+      diff = a[origin + x] - b[origin + x]
+      sum += diff * diff
+    origin += stride
+  return sum
+
+fn me_median_sad a:bytes b:bytes first stride width height -> score
+  origin = first
+  sum = 0
+  for y in 0..height
+    left = top_left = 0
+    for x in 0..width
+      at = origin + x
+      value = a[at] - b[at]
+      prediction = left
+      if y
+        top = a[at - stride] - b[at - stride]
+        if x
+          prediction = median(top, left, top + left - top_left)?
+        else
+          prediction = top
+        top_left = top
+      sum += magnitude(value - prediction)?
+      left = value
+    origin += stride
+  return sum
+
+fn me_nsse a:bytes b:bytes first stride width height weight -> score
+  origin = first
+  error = noise = 0
+  for y in 0..height
+    for x in 0..width
+      at = origin + x
+      diff = a[at] - b[at]
+      error += diff * diff
+      if y + 1 < height
+        if x + 1 < width
+          edge_a = a[at] - a[at + stride] - a[at + 1] + a[at + stride + 1]
+          edge_b = b[at] - b[at + stride] - b[at + 1] + b[at + stride + 1]
+          noise += magnitude(edge_a)? - magnitude(edge_b)?
+    origin += stride
+  return error + magnitude(noise)? * weight
+
+fn me_vertical a:bytes b:bytes first stride width height intra squared byte_residual -> score
+  origin = first
+  sum = 0
+  for y in 1..height
+    for x in 0..width
+      i = origin + x
+      u = a[i]
+      v = a[i + stride]
+      if !intra
+        u -= b[i]
+        v -= b[i + stride]
+      if byte_residual
+        u = (u & 255) ^ 128
+        v = (v & 255) ^ 128
+      diff = u - v
+      if squared
+        sum += diff * diff
+      else
+        sum += magnitude(diff)?
+    origin += stride
+  return sum

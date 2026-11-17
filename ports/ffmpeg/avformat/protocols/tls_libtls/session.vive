@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libtls protocol, Copyright (c) 2011 Martin Storsjo, Copyright (c) 2017 sfan5.
+places: word
+arithmetic wrapping
+
+extern c library_init job = ff_vive_libtls_init
+extern c child_open job -> status = ff_vive_libtls_child_open
+extern c policy job -> server ca certificate key check_peer = ff_vive_libtls_options
+extern c session_new job server = ff_vive_libtls_session_new
+extern c config_new job = ff_vive_libtls_config_new
+extern c config_set job field = ff_vive_libtls_config_set
+extern c no_verify job = ff_vive_libtls_no_verify
+extern c configure job = ff_vive_libtls_configure
+extern c establish job server = ff_vive_libtls_establish
+extern c config_release job = ff_vive_libtls_config_release
+extern c release job session = ff_vive_libtls_release
+extern c session_present job -> yes = ff_vive_libtls_has_session
+extern c log_error job config = ff_vive_libtls_log
+extern c io job write -> code = ff_vive_libtls_io
+
+fn url_libtls_close job
+  if session_present(job)? != 0
+    release job 1 ?
+  release job 0 ?
+
+fn url_libtls_open job io_error -> status
+  code = io_error
+  library_init job else failed
+  code = child_open(job)?
+  if code >> 63 != 0
+    goto failed
+  code = io_error
+  server, ca, cert, key, check_peer = policy(job)?
+  session_new job server else failed
+  config_new job else failed
+  config_set job 0 else bad_config
+  config_set job 1 else bad_config
+  if ca != 0
+    config_set job 2 else bad_config
+  if cert != 0
+    config_set job 3 else bad_config
+  if key != 0
+    config_set job 4 else bad_config
+  if check_peer == 0
+    no_verify job ?
+  configure job else bad_session
+  establish job server else bad_session
+  config_release job ?
+  return 0
+  bad_config:
+  log_error job 1 ?
+  goto failed
+  bad_session:
+  log_error job 0 ?
+  failed:
+  config_release job ?
+  url_libtls_close job ?
+  return code
+
+fn url_libtls_callback raw again interrupted want -> code
+  if raw == again return want
+  if raw == interrupted return 0
+  if raw >> 63 != 0 return 0 - 1
+  return raw
+
+fn url_libtls_io job writing poll_read poll_write again eof io_error -> status
+  code = io(job, writing)?
+  if code == 0 return eof
+  if code >> 63 == 0 return code
+  if code == poll_read || code == poll_write return again
+  log_error job 0 ?
+  return io_error

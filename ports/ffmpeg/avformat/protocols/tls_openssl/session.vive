@@ -1,0 +1,178 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import io.vive
+places: word
+arithmetic wrapping
+
+extern c options job -> listen verify named srtp external mtu = ff_vive_ossl_options
+extern c datagram_mode job = ff_vive_ossl_datagram
+extern c transport job -> status = ff_vive_ossl_transport
+extern c new_context job datagram listen = ff_vive_ossl_context
+extern c min_version job = ff_vive_ossl_min_version
+extern c credential_sources job -> ca cert_file key_file cert_text key_text = ff_vive_ossl_sources
+extern c ca_paths job explicit = ff_vive_ossl_ca
+extern c pem_open job key = ff_vive_ossl_pem_open
+extern c pem_parse job key = ff_vive_ossl_pem_parse
+extern c pem_close job = ff_vive_ossl_pem_close
+extern c use_credential job key source = ff_vive_ossl_credential
+extern c generate job cert -> status = ff_vive_ossl_generate
+extern c set_verify job = ff_vive_ossl_verify
+extern c set_srtp job = ff_vive_ossl_srtp
+extern c new_session job = ff_vive_ossl_session
+extern c set_name job mode = ff_vive_ossl_server_name
+extern c attach_log job = ff_vive_ossl_attach_log
+extern c attach_bio job = ff_vive_ossl_attach_bio
+extern c set_mtu job size = ff_vive_ossl_set_mtu
+extern c role job listen = ff_vive_ossl_role
+extern c negotiate job listen -> status = ff_vive_ossl_negotiate
+extern c release_mask job -> session context owned_transport method = ff_vive_ossl_release_mask
+extern c release_part job field = ff_vive_ossl_release_part
+extern c note job kind value = ff_vive_ossl_notice
+
+fn url_ossl_close job
+  ssl, ctx, owned, method = release_mask(job)?
+  if ssl != 0
+    release_part job 0 ?
+  if ctx != 0
+    release_part job 1 ?
+  if owned != 0
+    release_part job 2 ?
+  if method != 0
+    release_part job 3 ?
+
+private fn parse_pem job key
+  pem_open job key else no_bio
+  pem_parse job key else invalid
+  pem_close job ?
+  return
+  invalid:
+  event = 19 + key
+  note job event 0 ?
+  pem_close job ?
+  return
+  no_bio:
+  note job 18 0 ?
+
+private fn credentials job listen io_error invalid -> status
+  ca, cert_file, key_file, cert_text, key_text = credential_sources(job)?
+  ca_paths job ca else ca_failed
+  check_cert:
+  if cert_file != 0
+    use_credential job 0 0 else bad_cert_file
+  else if cert_text != 0
+    parse_pem job 0 ?
+    use_credential job 0 1 else bad_cert_text
+  if key_file != 0
+    use_credential job 1 0 else bad_key_file
+  else if key_text != 0
+    parse_pem job 1 ?
+    use_credential job 1 1 else bad_key_text
+  if listen != 0 && (cert_file | key_file | cert_text | key_text) == 0
+    note job 6 0 ?
+    key = generate(job, 0)?
+    if key >> 63 != 0 return key
+    cert = generate(job, 1)?
+    if cert >> 63 != 0 return cert
+    use_credential job 0 2 else bad_local_cert
+    use_credential job 1 2 else bad_local_key
+  return 0
+  ca_failed:
+  note job ca 0 ?
+  goto check_cert
+  bad_cert_file:
+  note job 2 0 ?
+  return io_error
+  bad_cert_text:
+  note job 3 0 ?
+  return invalid
+  bad_key_file:
+  note job 4 0 ?
+  return io_error
+  bad_key_text:
+  note job 5 0 ?
+  return invalid
+  bad_local_cert:
+  note job 7 0 ?
+  return invalid
+  bad_local_key:
+  note job 8 0 ?
+  return invalid
+
+fn url_ossl_open job datagram nonblock again io_error invalid no_memory external_error -> status
+  old_listen, old_verify, old_named, old_srtp, attached, old_mtu = options(job)?
+  if datagram != 0
+    datagram_mode job ?
+  got = 0
+  if datagram == 0 || attached == 0
+    got = transport(job)?
+    if got >> 63 != 0
+      if datagram != 0
+        note job 9 0 ?
+      goto fail
+  listen, verify, named, srtp, external, mtu = options(job)?
+  new_context job datagram listen else allocation
+  if datagram == 0
+    min_version job else unsupported
+  got = credentials(job, listen, io_error, invalid)?
+  if got >> 63 != 0
+    goto fail
+  if verify != 0
+    set_verify job ?
+  if datagram != 0 && srtp != 0
+    set_srtp job else bad_profile
+  new_session job else allocation
+  if datagram != 0 && listen == 0 && named != 0
+    set_name job 2 else after_name
+  after_name:
+  attach_log job ?
+  if datagram != 0
+    packet = mtu
+    if mtu == 0 || mtu >> 63 != 0
+      packet = 1096
+    set_mtu job packet ?
+    attach_bio job ?
+    role job listen ?
+    if external == 0
+      got = url_ossl_handshake(job, nonblock, again, io_error)?
+      if got >> 63 != 0
+        note job 10 got ?
+        got = io_error
+        goto fail
+    note job 11 packet ?
+    return 0
+  attach_bio job ?
+  if listen == 0 && named != 0
+    set_name job 0 else bad_verify_name
+    set_name job 1 else bad_sni
+  ret = negotiate(job, listen)?
+  if ret == 0
+    note job 12 0 ?
+    got = io_error
+    goto fail
+  if ret >> 63 != 0
+    got = ossl_error(job, ret, nonblock, again, io_error)?
+    goto fail
+  return 0
+  allocation:
+  got = no_memory
+  if datagram == 0
+    note job 13 0 ?
+    got = io_error
+  goto fail
+  unsupported:
+  note job 14 0 ?
+  got = external_error
+  goto fail
+  bad_profile:
+  note job 15 0 ?
+  got = invalid
+  goto fail
+  bad_verify_name:
+  note job 16 0 ?
+  got = external_error
+  goto fail
+  bad_sni:
+  note job 17 0 ?
+  got = external_error
+  fail:
+  url_ossl_close job ?
+  return got

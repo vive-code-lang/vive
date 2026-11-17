@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Registered planar U/V exchange. Copyright (c) 2002 Michael Niedermayer.
+import format.vive
+
+resource SwapFrame handle:word
+resource ChromaSlot address:word pitch:word buffer:word
+
+private foreign trusted nounwind proc descriptor c ff_vive_swapuv_desc in fmt:word desc?:word flags?:word count?:word u?:word v?:word ok = desc flags count u v err =
+private foreign trusted nounwind proc component c ff_vive_swapuv_component in desc:word index:word off?:word shift?:word plane?:word ok = off shift plane err =
+private foreign trusted nounwind proc append c ff_vive_swapuv_append in job:word fmt:word code?:word ok = code err =
+private foreign trusted nounwind proc publish_formats c ff_vive_swapuv_formats in job:word code?:word ok = code err =
+private foreign trusted nounwind proc allocate c ff_vive_swapuv_allocate in link:word w:word h:word raw?:word ok = raw err =
+private foreign trusted nounwind proc read_pair c ff_vive_swapuv_read_pair in raw:word left:word right:word a?:word sa?:word ba?:word b?:word sb?:word bb?:word ok = a sa ba b sb bb err =
+private foreign trusted nounwind proc write_pair c ff_vive_swapuv_write_pair in raw:word left:word right:word a:word sa:word ba:word b:word sb:word bb:word ok = err =
+private foreign trusted nounwind proc release c ff_vive_swapuv_free in raw:word ok = err =
+private foreign trusted nounwind proc publish c ff_vive_swapuv_send in link:word raw:word status?:word ok = status err =
+
+private fn planar(edit desc flags count u v allowed:word) -> accepted:word
+  let index off shift plane base:word
+  invoke swapuv_format(flags, allowed, count, u, v, base) ?
+  guard base == 1 else reject
+  index = 0
+  next:
+  guard index < count else admit
+  invoke component(desc, index, off, shift, plane) ?
+  guard off == 0 else reject
+  guard shift == 0 else reject
+  guard plane == index else reject
+  drop(off)
+  drop(shift)
+  drop(plane)
+  index = index +% 1
+  goto next
+  admit:
+  accepted = 1
+  return
+  reject:
+  accepted = 0
+  return
+
+fn swapuv_query(edit job allowed:word) -> status:word
+  let fmt desc flags count u v yes code:word
+  fmt = 0
+  next:
+  invoke descriptor(fmt, desc, flags, count, u, v) else finish
+  invoke planar(desc, flags, count, u, v, allowed, yes) ?
+  guard yes == 1 else advance
+  invoke append(job, fmt, code) ?
+  guard code < 0x8000000000000000 else failed
+  drop(code)
+  advance:
+  drop(desc)
+  drop(flags)
+  drop(count)
+  drop(u)
+  drop(v)
+  drop(yes)
+  fmt = fmt +% 1
+  goto next
+  failed:
+  status = code
+  return
+  finish:
+  invoke publish_formats(job, status) ?
+  return
+
+# Read the two attached slots, then publish both once in reverse order.
+# No refcount changes while the owned AVFrame carries the addresses and handles.
+private fn exchange(edit raw:word)
+  let left right a sa ba b sb bb:word, u v:ChromaSlot
+  left = 1
+  right = 2
+  invoke read_pair(raw, left, right, a, sa, ba, b, sb, bb) ?
+  pack(u, a, sa, ba)
+  pack(v, b, sb, bb)
+  unpack(v, a, sa, ba)
+  unpack(u, b, sb, bb)
+  invoke write_pair(raw, left, right, a, sa, ba, b, sb, bb) ?
+  return
+
+private fn dispose(take frame:SwapFrame)
+  let raw:word
+  unpack(frame, raw)
+  invoke release(raw) -> done, done
+  done:
+  return
+
+private fn send(take frame:SwapFrame, edit link:word) -> status:word
+  let raw:word
+  unpack(frame, raw)
+  invoke publish(link, raw, status) ?
+  return
+
+fn swapuv_buffer(edit link w h:word) -> output:word
+  let fresh raw:word, f:SwapFrame
+  invoke allocate(link, w, h, fresh) else absent
+  raw = fresh
+  pack(f, raw)
+  invoke exchange(fresh) else discard
+  unpack(f, output)
+  return
+  discard:
+  invoke dispose(f) -> absent, absent
+  absent:
+  output = 0
+  return
+
+fn swapuv_frame(edit link raw:word, invalid:word) -> status:word
+  let f:SwapFrame, handle:word
+  handle = raw
+  pack(f, handle)
+  invoke exchange(raw) else discard
+  invoke send(f, link, status) ?
+  return
+  discard:
+  status = invalid
+  invoke dispose(f) -> done, done
+  done:
+  return

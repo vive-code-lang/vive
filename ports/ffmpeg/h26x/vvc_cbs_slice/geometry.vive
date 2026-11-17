@@ -1,0 +1,148 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+places: word
+arithmetic wrapping
+
+extern c geometry_error job kind value = ff_vvsh_error
+
+fn vvsh_address_width count -> bits
+  if count <= 1
+    return 0
+  last = count - 1
+  clz head last
+  return 64 - head
+
+private fn subpicture job -> index
+  available = sps_subpic_info_present_flag(job)?
+  if available == 0
+    return 0
+  bits = sps_subpic_id_len_minus1(job)?
+  bits += 1
+  id = code_sh_subpic_id(job, bits)?
+  last = sps_num_subpics_minus1(job)?
+  i = 0
+  scan:
+  if last < i
+    geometry_error job 3 i ?
+    fail
+  candidate = sub_pic_id_val(job, i)?
+  if candidate == id
+    return i
+  drop(candidate)
+  i += 1
+  goto scan
+
+fn vvsh_address job
+  pic = subpicture(job)?
+  set_curr_subpic_idx job pic ?
+  slices = num_slices_in_subpic(job, pic)?
+  rect = pps_rect_slice_flag(job)?
+  tiles = num_tiles_in_pic(job)?
+  options = if rect then slices else tiles
+  if 1 < options
+    bits = vvsh_address_width(options)?
+    high = options - 1
+    addr = code_sh_slice_address(job, bits, 0, high)?
+  else
+    addr = infer_sh_slice_address(job, 0)?
+  count = sps_num_extra_sh_bytes(job)?
+  count *= 8
+  i = 0
+  while i < count
+    has = sps_extra_sh_bit_present_flag(job, i)?
+    if has
+      code_sh_extra_bit job i _ ?
+    i += 1
+  if rect == 0 && addr < tiles && 1 < (tiles - addr)
+    last = tiles - addr - 1
+    code_sh_num_tiles_in_slice_minus1 job 0 last _ ?
+  else
+    infer_sh_num_tiles_in_slice_minus1 job 0 _ ?
+
+# For an independent subpicture, count the tile rows or columns it spans.
+static for (axis, num, size) in [(columns, num_tile_columns, col_width_val), (rows, num_tile_rows, row_height_val)]
+  private fn span_{axis} job first extent -> count
+    total = num(job)?
+    at = tile = 0
+    while at < first && tile < total
+      width = size(job, tile)?
+      at += width
+      tile += 1
+    n = 0
+    end = first + extent
+    while at < end && tile < total
+      width = size(job, tile)?
+      at += width
+      tile += 1
+      n += 1
+    return n
+
+private fn rect_entries job address entropy -> count
+  picture = curr_subpic_idx(job)?
+  i = 0
+  slice = address
+  while i < picture
+    n = num_slices_in_subpic(job, i)?
+    slice += n
+    i += 1
+  single = pps_single_slice_per_subpic_flag(job)?
+  if single
+    left = sps_subpic_ctu_top_left_x(job, slice)?
+    width = sps_subpic_width_minus1(job, slice)?
+    width += 1
+    columns = span_columns(job, left, width)?
+    rows = sps_subpic_height_minus1(job, slice)?
+    rows += 1
+    if entropy == 0
+      top = sps_subpic_ctu_top_left_y(job, slice)?
+      rows = span_rows(job, top, rows)?
+  else
+    columns = pps_slice_width_in_tiles_minus1(job, slice)?
+    columns += 1
+    if entropy
+      rows = slice_height_in_ctus(job, slice)?
+    else
+      rows = pps_slice_height_in_tiles_minus1(job, slice)?
+      rows += 1
+  return columns * rows
+
+private fn raster_entries job address entropy -> count
+  remaining = sh_num_tiles_in_slice_minus1(job)?
+  remaining += 1
+  if entropy == 0
+    return remaining
+  columns = num_tile_columns(job)?
+  total = 0
+  end = address + remaining
+  tile = address
+  while tile < end
+    row = tile / columns
+    height = row_height_val(job, row)?
+    total += height
+    tile += 1
+  return total
+
+fn vvsh_entry_offsets job maximum
+  set_num_entry_points job 0 ?
+  present = sps_entry_point_offsets_present_flag(job)?
+  if present == 0
+    return
+  entropy = sps_entropy_coding_sync_enabled_flag(job)?
+  rect = pps_rect_slice_flag(job)?
+  address = sh_slice_address(job)?
+  if rect
+    units = rect_entries(job, address, entropy)?
+  else
+    units = raster_entries(job, address, entropy)?
+  count = (units - 1) & 0xffffffff
+  set_num_entry_points job count ?
+  if maximum < count
+    geometry_error job 9 count ?
+    fail
+  if count
+    bits = code_sh_entry_offset_len_minus1(job, 0, 31)?
+    bits += 1
+    i = 0
+    while i < count
+      code_sh_entry_point_offset_minus1 job i bits _ ?
+      i += 1

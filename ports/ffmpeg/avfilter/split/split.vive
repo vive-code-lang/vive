@@ -1,0 +1,170 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2007 Bobby Bingham
+
+
+resource SplitPad address:word
+resource SplitFrame address:word
+
+private foreign trusted nounwind proc name c ff_vive_split_name in index:word address?:word ok = address err =
+private foreign trusted nounwind proc append c ff_vive_split_append in ctx:word address:word result?:word ok = result err =
+
+# ff_append_outpad_free_name consumes the string even if the second allocation fails.
+private fn append_pad(take pad:SplitPad, edit ctx:word) -> result:word
+  let address:word
+  unpack(pad, address)
+  invoke append(ctx, address, result) ?
+  return
+
+fn split_init(edit ctx:word, outputs nomem:word) -> result:word
+  let i address raw:word, pad:SplitPad, ret negative:word
+  i = 0
+  next:
+  guard i < outputs else ready
+  invoke name(i, address) else exhausted
+  raw = address
+  pack(pad, raw)
+  invoke append_pad(pad, ctx, ret) ?
+  shr(negative, ret, 63)
+  guard negative == 0 else failed
+  drop(ret)
+  drop(address)
+  i = i +% 1
+  goto next
+  exhausted:
+  result = nomem
+  return
+  failed:
+  result = ret
+  return
+  ready:
+  result = 0
+  return
+
+private foreign trusted nounwind proc status c ff_vive_split_status in ctx:word i:word code?:word ok = code err =
+private foreign trusted nounwind proc backward c ff_vive_split_backward in ctx:word code:word ok = err =
+private foreign trusted nounwind proc consume c ff_vive_split_take in ctx:word frame?:word count?:word ok = frame count err =
+private foreign trusted nounwind proc clone c ff_vive_split_clone in source:word frame?:word ok = frame err =
+private foreign trusted nounwind proc send c ff_vive_split_send in ctx:word i:word frame:word ret?:word ok = ret err =
+private foreign trusted nounwind proc free c ff_vive_split_free in frame:word ok = err =
+private foreign trusted nounwind proc ack c ff_vive_split_ack in ctx:word set?:word code?:word pts?:word ok = set code pts err =
+private foreign trusted nounwind proc forward c ff_vive_split_forward in ctx:word i:word code:word pts:word ok = err =
+private foreign trusted nounwind proc wanted c ff_vive_split_wanted in ctx:word i:word yes?:word ok = yes err =
+private foreign trusted nounwind proc request c ff_vive_split_request in ctx:word ok = err =
+
+# Only EOF counts towards upstream cancellation. Other closed outputs are skipped.
+fn split_eof(status eof:word) -> yes:word
+  select.eq(yes, status, eof, 1, 0)
+  return
+
+private fn publish(take frame:SplitFrame, edit ctx i:word) -> code:word
+  let raw:word
+  unpack(frame, raw)
+  invoke send(ctx, i, raw, code) ?
+  return
+
+private fn release(take frame:SplitFrame)
+  let raw:word
+  unpack(frame, raw)
+  invoke free(raw) -> done, done
+  done:
+  return
+
+private fn outputs(edit ctx:word, count:word, edit source:word, nomem:word) -> code:word
+  let i state handle token:word, copy:SplitFrame, ret negative:word
+  i = 0
+  next:
+  guard i < count else done
+  invoke status(ctx, i, state) ?
+  guard state == 0 -> active, advance
+  active:
+  invoke clone(source, handle) else exhausted
+  token = handle
+  pack(copy, token)
+  invoke publish(copy, ctx, i, ret) ?
+  shr(negative, ret, 63)
+  guard negative == 0 else failed
+  drop(ret)
+  drop(handle)
+  advance:
+  drop(state)
+  i = i +% 1
+  goto next
+  failed:
+  code = ret
+  return
+  exhausted:
+  code = nomem
+  return
+  done:
+  code = 0
+  return
+
+fn split_activate(edit ctx count eof nomem:word, idle:word) -> result:word
+  let i closed state matches raw consumed negative:word, source:SplitFrame, token ret set pts want:word
+  i = 0
+  closed = 0
+  scan:
+  guard i < count else check
+  invoke status(ctx, i, state) ?
+  invoke split_eof(state, eof, matches) ?
+  closed = closed +% matches
+  drop(state)
+  drop(matches)
+  i = i +% 1
+  goto scan
+  check:
+  guard closed == count -> cancelled, take
+  cancelled:
+  invoke backward(ctx, eof) ?
+  goto ready
+  take:
+  invoke consume(ctx, raw, consumed) ?
+  shr(negative, consumed, 63)
+  guard negative == 0 else read_error
+  guard consumed == 0 -> terminal, frame
+  frame:
+  token = raw
+  pack(source, token)
+  invoke outputs(ctx, count, raw, nomem, ret) else release_failed
+  result = ret
+  invoke release(source) -> finish, finish
+  release_failed:
+  invoke release(source) -> failed, failed
+  failed:
+  fail
+  read_error:
+  result = consumed
+  return
+  terminal:
+  invoke ack(ctx, set, state, pts) ?
+  guard set == 0 -> demand, publish_status
+  publish_status:
+  i = 0
+  forward_loop:
+  guard i < count else ready
+  invoke status(ctx, i, ret) ?
+  guard ret == 0 -> set_status, next_status
+  set_status:
+  invoke forward(ctx, i, state, pts) ?
+  next_status:
+  drop(ret)
+  i = i +% 1
+  goto forward_loop
+  demand:
+  i = 0
+  wanted_loop:
+  guard i < count else pending
+  invoke wanted(ctx, i, want) ?
+  guard want == 0 else pull
+  drop(want)
+  i = i +% 1
+  goto wanted_loop
+  pull:
+  invoke request(ctx) ?
+  ready:
+  result = 0
+  finish:
+  return
+  pending:
+  result = idle
+  return

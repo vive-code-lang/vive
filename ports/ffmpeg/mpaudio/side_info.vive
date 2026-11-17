@@ -1,5 +1,6 @@
 import frame.vive
 import bands.vive
+import bitstream.vive
 
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # MPEG Layer III long scalefactor-band boundaries in Huffman pairs. Derived
@@ -19,22 +20,27 @@ private fn put16(dst, edit at, val)
 # Both branches of window_switching occupy 22 bits. Keep this row in locals
 # until its Huffman bounds and block type are known. The first pass does only
 # the admission work, so an invalid final row cannot publish earlier rows.
-private fn side_row src:bytes edit pos edit dst, row lsf rateIndex modeExt scfsi publish -> reason
+private fn side_row src:bytes edit pos edit dst, row lsf rateIndex modeExt scfsi publish limit -> reason
   let prefix flags body tail
-  invoke bits_read src pos 29 prefix ?
+  afterBig = min(limit, pos +% 21)
+  invoke mpa_bits_fields src pos limit 0x89c 29 prefix ?
   big = prefix >> 8 & 511
   if big > 288
-    pos -%= 8
+    pos = afterBig
     return 1
   select.eq width lsf 0 5 10
-  invoke bits_read src pos width flags ?
+  layout = 0x10 +% (width -% 1)
+  invoke mpa_bits_fields src pos limit layout width flags ?
   split = flags & 1
-  invoke bits_read src pos 22 body ?
+  afterBlock = min(limit, pos +% 2)
+  select.eq layout split 0 0x34555 0x3335512
+  invoke mpa_bits_fields src pos limit layout 22 body ?
   select.eq width lsf 0 3 2
-  invoke bits_read src pos width tail ?
+  select.eq layout lsf 0 0x111 0x11
+  invoke mpa_bits_fields src pos limit layout width tail ?
   block = body >> 20
   if split && !block
-    pos -%= 20 +% width
+    pos = afterBlock
     return 2
   if publish != 0
     part = prefix >> 17
@@ -97,7 +103,7 @@ private fn side_row src:bytes edit pos edit dst, row lsf rateIndex modeExt scfsi
 
 # Output rows are granule-major and channel-minor. Side information occupies
 # 17/32 bytes in MPEG-1 or 9/17 in MPEG-2/2.5, after header and optional CRC.
-private fn read_side src:bytes edit dst, rateIndex channels modeExt crc atomic -> mainOffset backstep reason cursor complete
+private fn read_side src:bytes edit dst, rateIndex channels modeExt crc limit atomic -> mainOffset backstep reason cursor complete
   guard rateIndex <= 8, 1 <= channels, channels <= 2, modeExt <= 3, crc <= 1
   lsf = if rateIndex < 3 then 0 else 1
   let back
@@ -115,12 +121,13 @@ private fn read_side src:bytes edit dst, rateIndex channels modeExt crc atomic -
   guard stop <= src.len
   n = dst.len
   guard (rows *% 32) <= n
-  pos = start <<% 3
-  invoke bits_read src pos width back ?
-  pos +%= skip
+  pos = min(limit, start <<% 3)
+  invoke mpa_bits_field src pos limit width back ?
+  pos = min(limit, pos +% skip)
   if lsf == 0
     width = channels <<% 2
-    invoke bits_read src pos width reuse ?
+    select.eq layout channels 1 4 0x44
+    invoke mpa_bits_fields src pos limit layout width reuse ?
     goto first_row
   reuse = 0
   first_row:
@@ -136,7 +143,7 @@ private fn read_side src:bytes edit dst, rateIndex channels modeExt crc atomic -
       mask >>= 4
       mask_low:
       mask &= 15
-    invoke side_row src pos dst row lsf rateIndex modeExt mask publish why ?
+    invoke side_row src pos dst row lsf rateIndex modeExt mask publish limit why ?
     if why return stop, back, why, pos, row
     drop why
     row +%= 1
@@ -148,7 +155,7 @@ private fn read_side src:bytes edit dst, rateIndex channels modeExt crc atomic -
 
 # The registered ABI preserves the bitreader position on malformed input;
 # earlier completed rows may request an MPEG-2.5 mixed-block diagnostic.
-fn side_fields src:bytes edit dst, rateIndex channels modeExt crc -> mainOffset backstep reason cursor complete
+fn side_fields src:bytes edit dst, rateIndex channels modeExt crc limit -> mainOffset backstep reason cursor complete
   atomic = 0
   read_side(..)?
 
@@ -158,6 +165,6 @@ fn side_info src:bytes edit dst -> mainOffset backstep
   raw = src.u32be[0]
   layer, rateIndex, lsf, channels, modeExt, crc = mpa_codes(raw)?
   guard layer == 3
-  invoke read_side src dst rateIndex channels modeExt crc 1 start back why cursor complete ?
+  invoke read_side src dst rateIndex channels modeExt crc 0xffffffffffffffff 1 start back why cursor complete ?
   guard !why
   return start, back

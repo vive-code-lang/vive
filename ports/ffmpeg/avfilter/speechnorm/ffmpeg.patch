@@ -1,0 +1,94 @@
+--- a/configure
++++ b/configure
+@@ -280,4 +280,5 @@
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
++  --enable-libvive-speechnorm use checked speech normalization [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
+   --enable-libssh          enable SFTP protocol via libssh [no]
+@@ -2087,4 +2088,5 @@
+     libsoxr
+     libspeex
++    libvive_speechnorm
+     libsrt
+     libssh
+@@ -7373,4 +7375,5 @@
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
++enabled libvive_speechnorm && require_headers vive_speechnorm/speechnorm.h
+ enabled libspeex          && require_pkg_config libspeex speex speex/speex.h speex_decoder_init
+ enabled libsrt            && require_pkg_config libsrt "srt >= 1.3.0" srt/srt.h srt_socket
+--- a/libavfilter/Makefile
++++ b/libavfilter/Makefile
+@@ -166,4 +166,19 @@
+ OBJS-$(CONFIG_SOFALIZER_FILTER)              += af_sofalizer.o
+ OBJS-$(CONFIG_SPEECHNORM_FILTER)             += af_speechnorm.o
++
++ifeq ($(CONFIG_LIBVIVE_SPEECHNORM),yes)
++OBJS-$(CONFIG_SPEECHNORM_FILTER)              += vive_sp_speech_initialize.o
++OBJS-$(CONFIG_SPEECHNORM_FILTER)              += vive_sp_speech_activate.o
++OBJS-$(CONFIG_SPEECHNORM_FILTER)              += vive_sp_speech_config.o
++OBJS-$(CONFIG_SPEECHNORM_FILTER)              += vive_sp_speech_uninit.o
++OBJS-$(CONFIG_SPEECHNORM_FILTER)              += vive_sp_speech_command.o
++OBJS-$(CONFIG_SPEECHNORM_FILTER)              += vive_sp_speech_render.o
++OBJS-$(CONFIG_SPEECHNORM_FILTER)              += vive_sp_speech_scale.o
++OBJS-$(CONFIG_SPEECHNORM_FILTER)              += vive_sp_speech_analyze.o
++$(SUBDIR)vive_sp_%.o: CPPFLAGS += -DVIVE_SPEECHNORM_WORKER='"vive_speechnorm/$*.c"'
++$(SUBDIR)vive_sp_%.o: $(SRC_PATH)/libavfilter/vive_speechnorm_worker.c
++	$(COMPILE_C)
++endif
++
+ OBJS-$(CONFIG_STEREOTOOLS_FILTER)            += af_stereotools.o
+ OBJS-$(CONFIG_STEREOWIDEN_FILTER)            += af_stereowiden.o
+--- /dev/null
++++ b/libavfilter/vive_speechnorm_worker.c
+@@ -0,0 +1,3 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "vive_speechnorm/speechnorm.h"
++#include VIVE_SPEECHNORM_WORKER
+--- a/libavfilter/af_speechnorm.c
++++ b/libavfilter/af_speechnorm.c
+@@ -43,4 +43,5 @@
+ #define MIN_PEAK (1. / 32768.)
+ 
++#if !CONFIG_LIBVIVE_SPEECHNORM
+ typedef struct PeriodItem {
+     int size;
+@@ -62,4 +63,6 @@
+ } ChannelContext;
+ 
++#endif
++
+ typedef struct SpeechNormalizerContext {
+     const AVClass *class;
+@@ -77,4 +80,9 @@
+     int link;
+ 
++#if CONFIG_LIBVIVE_SPEECHNORM
++    uint8_t global[32], *states, *periods;
++    size_t channels, period_bytes;
++    struct FFBufQueue queue;
++#else
+     ChannelContext *cc;
+     double prev_gain;
+@@ -90,4 +98,5 @@
+     void (*filter_channels[2])(AVFilterContext *ctx,
+                                AVFrame *in, AVFrame *out, int nb_samples);
++#endif
+ } SpeechNormalizerContext;
+ 
+@@ -121,4 +130,7 @@
+ AVFILTER_DEFINE_CLASS(speechnorm);
+ 
++#if CONFIG_LIBVIVE_SPEECHNORM
++#include "vive_speechnorm/adapter.h"
++#else
+ static int get_pi_samples(PeriodItem *pi, int start, int end, int remain)
+ {
+@@ -583,4 +595,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad inputs[] = {
+     {

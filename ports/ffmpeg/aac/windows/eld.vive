@@ -1,0 +1,78 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../dsp_words.vive
+import ../../../../core/std/byte_ranges.vive
+places: word
+arithmetic wrapping
+
+fn get_sample src:bytes, index big -> value
+  at = index << 2
+  return aac_dsp_load32(src, at, big)?
+
+fn set_sample dst:mutbytes, index big value
+  at = index << 2
+  aac_dsp_store32 dst at big value ?
+
+# The ELD filterbank maps a conventional IMDCT into a four-way window sum.
+fn eld_reverse input:mutbytes, n big
+  half = n >> 1
+  i = 0
+  while i < half
+    last = n - 1 - i
+    a = get_sample(input, i, big)?
+    b = get_sample(input, last, big)?
+    neg = eld_neg(b)?
+    set_sample input i big neg ?
+    set_sample input last big a ?
+    near = i + 1
+    far = last - 1
+    a = get_sample(input, near, big)?
+    b = get_sample(input, far, big)?
+    neg = eld_neg(a)?
+    set_sample input near big b ?
+    set_sample input far big neg ?
+    i += 2
+
+fn eld_window output saved buf:mutbytes, window:bytes, n big
+  half = n >> 1
+  quarter = n >> 2
+  for i in 0..n
+    a = get_sample(buf, i, big)?
+    scaled = eld_scale(a, i & 1)?
+    set_sample buf i big scaled ?
+  for i in 0..n
+    d = 0
+    if i < quarter
+      a = get_sample(buf, quarter - 1 - i, big)?
+      b = get_sample(saved, i + quarter + half, big)?
+      raw_c = get_sample(saved, n + quarter - 1 - i, big)?
+      raw_d = get_sample(saved, 2 * n + half + quarter + i, big)?
+      c = eld_neg(raw_c)?
+      d = eld_neg(raw_d)?
+    else if i < half + quarter
+      j = i - quarter
+      a = get_sample(buf, j, big)?
+      raw_b = get_sample(saved, n - 1 - j, big)?
+      raw_c = get_sample(saved, n + j, big)?
+      b = eld_neg(raw_b)?
+      c = eld_neg(raw_c)?
+      d = get_sample(saved, 3 * n - 1 - j, big)?
+    else
+      j = i - half - quarter
+      a = get_sample(buf, j + half, big)?
+      raw_b = get_sample(saved, half - 1 - j, big)?
+      raw_c = get_sample(saved, n + half + j, big)?
+      b = eld_neg(raw_b)?
+      c = eld_neg(raw_c)?
+    wa = get_sample(window, i, big)?
+    wb = get_sample(window, i + n, big)?
+    wc = get_sample(window, i + 2 * n, big)?
+    if i < half + quarter
+      wd = get_sample(window, i + 3 * n, big)?
+      value = eld_mix4(a, wa, b, wb, c, wc, d, wd)?
+    else
+      value = eld_mix3(a, wa, b, wb, c, wc)?
+    set_sample output i big value ?
+  width = n << 2
+  twice = width << 1
+  byte_move(edit saved, 0, width, twice)?
+  invoke byte_copy_into buf[0,width] saved[0,width] ?

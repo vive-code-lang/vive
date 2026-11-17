@@ -1,0 +1,30 @@
+--- a/libavfilter/f_interleave.c
++++ b/libavfilter/f_interleave.c
+@@ -114,7 +114,7 @@
+             }
+ 
+             q_pts = av_rescale_q(frame->pts, ctx->inputs[i]->time_base, AV_TIME_BASE_Q);
+-            if (q_pts < pts) {
++            if (input_idx < 0 || q_pts < pts) {
+                 pts = q_pts;
+                 input_idx = i;
+             }
+@@ -128,6 +128,8 @@
+             if (ret < 0)
+                 return ret;
+ 
++            frame->duration = av_rescale_q(frame->duration, ctx->inputs[input_idx]->time_base, outlink->time_base);
++            frame->time_base = outlink->time_base;
+             frame->pts = s->pts = pts;
+             return ff_filter_frame(outlink, frame);
+         }
+@@ -187,8 +189,8 @@
+     AVFilterLink *inlink0 = ctx->inputs[0];
+     int i;
+ 
++    outlink->time_base = AV_TIME_BASE_Q;
+     if (outlink->type == AVMEDIA_TYPE_VIDEO) {
+-        outlink->time_base           = AV_TIME_BASE_Q;
+         outlink->w                   = inlink0->w;
+         outlink->h                   = inlink0->h;
+         outlink->sample_aspect_ratio = inlink0->sample_aspect_ratio;

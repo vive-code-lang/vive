@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: GPL-2.0-or-later
+# H.264 integer DCT score from the CONFIG_GPL section of FFmpeg me_cmp.c.
+# Copyright 2000-2001 Fabrice Bellard and 2002-2004 Michael Niedermayer.
+places: word
+arithmetic wrapping
+extern c noescape pixel_difference first second:bytes edit block:mutbytes ctx origin pitch = vmec_diff
+
+private fn s16 block:bytes offset big -> result
+  value = block.u16(big)[offset]
+  if value & 32768 return value | 0xffffffffffff0000
+  return value
+
+private fn absolute value -> magnitude
+  if value >> 63 return 0 - value
+  return value
+
+private fn transform block:bytes base step big -> b0 b1 b2 b3 b4 b5 b6 b7
+  x0 = s16(block, base, big)?
+  x1 = s16(block, base + step, big)?
+  x2 = s16(block, base + 2 * step, big)?
+  x3 = s16(block, base + 3 * step, big)?
+  x4 = s16(block, base + 4 * step, big)?
+  x5 = s16(block, base + 5 * step, big)?
+  x6 = s16(block, base + 6 * step, big)?
+  x7 = s16(block, base + 7 * step, big)?
+  s07, s16v, s25, s34 = x0 + x7, x1 + x6, x2 + x5, x3 + x4
+  d07, d16, d25, d34 = x0 - x7, x1 - x6, x2 - x5, x3 - x4
+  a0, a1, a2, a3 = s07 + s34, s16v + s25, s07 - s34, s16v - s25
+  sar h07 d07 1 64
+  sar h16 d16 1 64
+  sar h25 d25 1 64
+  sar h34 d34 1 64
+  a4 = d16 + d25 + d07 + h07
+  a5 = d07 - d34 - d25 - h25
+  a6 = d07 + d34 - d16 - h16
+  a7 = d16 - d25 + d34 + h34
+  sar h2 a2 1 64
+  sar h3 a3 1 64
+  sar q4 a4 2 64
+  sar q5 a5 2 64
+  sar q6 a6 2 64
+  sar q7 a7 2 64
+  return a0 + a1, a4 + q7, a2 + h3, a5 + q6, a0 - a1, a6 - q5, h2 - a3, q4 - a7
+
+fn me_encoder_dct264 first second:bytes edit block:mutbytes ctx origin pitch big -> result
+  pixel_difference(first, second, edit block, ctx, origin, pitch)?
+  for i in 0..8
+    row = 16 * i
+    a, b, c, d, e, f, g, h = transform(block, row, 2, big)?
+    block.u16(big)[row] = a & 65535
+    block.u16(big)[row + 2] = b & 65535
+    block.u16(big)[row + 4] = c & 65535
+    block.u16(big)[row + 6] = d & 65535
+    block.u16(big)[row + 8] = e & 65535
+    block.u16(big)[row + 10] = f & 65535
+    block.u16(big)[row + 12] = g & 65535
+    block.u16(big)[row + 14] = h & 65535
+  sum = 0
+  for i in 0..8
+    a, b, c, d, e, f, g, h = transform(block, 2 * i, 16, big)?
+    av = absolute(a)?
+    bv = absolute(b)?
+    cv = absolute(c)?
+    dv = absolute(d)?
+    ev = absolute(e)?
+    fv = absolute(f)?
+    gv = absolute(g)?
+    hv = absolute(h)?
+    sum += av + bv + cv + dv + ev + fv + gv + hv
+  return sum

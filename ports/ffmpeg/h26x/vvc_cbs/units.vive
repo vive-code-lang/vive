@@ -1,0 +1,163 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c open_bits job -> status = ff_vive_vvcs_open_bits
+extern c allocate_content job -> status = ff_vive_vvcs_allocate_content
+extern c syntax job family prefix writing -> status = ff_vive_vvcs_syntax
+extern c unimplemented_write job = ff_vive_vvcs_unimplemented_write
+extern c acquire job -> status = ff_vive_vvcs_acquire
+extern c parameter_id job bank -> id = ff_vive_vvcs_parameter_id
+extern c sps_changed job id -> changed = ff_vive_vvcs_sps_changed
+extern c pps_parent job index -> parent = ff_vive_vvcs_pps_parent
+extern c drop_parameter job bank id = ff_vive_vvcs_drop_parameter
+extern c store_parameter job bank id = ff_vive_vvcs_store_parameter
+extern c store_picture job embedded = ff_vive_vvcs_store_picture
+extern c slice_flags job -> embedded has_data = ff_vive_vvcs_slice_flags
+extern c more_data job -> more = ff_vive_vvcs_more_data
+extern c position job -> pos = ff_vive_vvcs_position
+extern c retain_picture job = ff_vive_vvcs_retain_picture
+extern c attach_picture job -> pps = ff_vive_vvcs_attach_picture
+extern c attach_pps job id -> sps = ff_vive_vvcs_attach_pps
+extern c attach_sps job id = ff_vive_vvcs_attach_sps
+extern c slice_sizes job header payload = ff_vive_vvcs_slice_sizes
+extern c retain_data job = ff_vive_vvcs_retain_data
+extern c payload_at job index bit = ff_vive_vvcs_payload_at
+extern c write_data job -> status = ff_vive_vvcs_write_data
+extern c clear_picture job = ff_vive_vvcs_clear_picture
+extern c close_rbsp job = ff_vive_vvcs_close_rbsp
+extern c drop_slice_data object = ff_vive_vvcs_drop_slice_data
+extern c drop_slice_ref object field = ff_vive_vvcs_drop_slice_ref
+extern c free_messages object = ff_vive_vvcs_free_messages
+
+# Families are slice, OPI, DCI, VPS, SPS, PPS, APS, picture header, delimiter
+# and SEI. Reserved NAL types have no syntax handler.
+fn vvcs_kind kind -> family prefix
+  if kind <= 3 || (7 <= kind && kind <= 10)
+    return 0, 0
+  if 12 <= kind && kind <= 16
+    return kind - 11, 0
+  if kind == 17 || kind == 18
+    return 6, kind == 17
+  if kind == 19 || kind == 20
+    return kind - 12, 0
+  if kind == 23 || kind == 24
+    return 9, kind == 23
+  return 10, 0
+
+private fn replace_parameter job bank pps_count -> result
+  id = parameter_id(job, bank)?
+  status = acquire(job)?
+  if (status >> 63) != 0
+    return status
+  if bank == 1
+    changed = sps_changed(job, id)?
+    if changed
+      index = 0
+      scan:
+      guard index < pps_count else install
+      parent = pps_parent(job, index)?
+      if parent == id
+        drop_parameter job 2 index ?
+      drop(parent)
+      index += 1
+      goto scan
+  install:
+  store_parameter job bank id ?
+  return 0
+
+private fn replace_picture job embedded -> result
+  status = acquire(job)?
+  if (status >> 63) != 0
+    return status
+  store_picture job embedded ?
+  return 0
+
+private fn read_slice job size oom invalid -> result
+  more = more_data(job)?
+  guard more != 0 else empty
+  pos = position(job)?
+  embedded, has_data = slice_flags(job)?
+  if embedded
+    replaced = replace_picture(job, 1)?
+    if (replaced >> 63) != 0
+      return replaced
+  else
+    retain_picture job ?
+  pps = attach_picture(job)?
+  sps = attach_pps(job, pps)?
+  attach_sps job sps ?
+  header = pos / 8
+  payload = size - header
+  slice_sizes job header payload ?
+  retain_data job else failed
+  bit = pos % 8
+  payload_at job header bit ?
+  return 0
+  empty:
+  return invalid
+  failed:
+  return oom
+
+private fn write_slice job -> result
+  embedded, has_data = slice_flags(job)?
+  if embedded
+    replaced = replace_picture(job, 1)?
+    if (replaced >> 63) != 0
+      return replaced
+  if has_data
+    status = write_data(job)?
+    if (status >> 63) != 0
+      return status
+  return 0
+
+fn vvcs_unit job family prefix writing size pps_count unsupported unimplemented oom invalid -> result
+  if writing == 0
+    opened = open_bits(job)?
+    if (opened >> 63) != 0
+      return opened
+    allocated = allocate_content(job)?
+    if (allocated >> 63) != 0
+      return allocated
+  if family == 10
+    if writing
+      unimplemented_write job ?
+      return unimplemented
+    return unsupported
+  status = syntax(job, family, prefix, writing)?
+  if (status >> 63) != 0
+    return status
+  if 3 <= family && family <= 5
+    bank = family - 3
+    return replace_parameter(job, bank, pps_count)?
+  if family == 7
+    return replace_picture(job, 0)?
+  if family == 0
+    if writing
+      return write_slice(job)?
+    return read_slice(job, size, oom, invalid)?
+  return 0
+
+private fn release_bank job bank count
+  i = 0
+  while i < count
+    drop_parameter job bank i ?
+    i += 1
+
+fn vvcs_reset job vps sps pps closing
+  release_bank job 0 vps ?
+  release_bank job 1 sps ?
+  release_bank job 2 pps ?
+  clear_picture job ?
+  if closing
+    close_rbsp job ?
+
+fn vvcs_free_unit object slice
+  if slice
+    drop_slice_data object ?
+    i = 0
+    while i < 3
+      drop_slice_ref object i ?
+      i += 1
+  else
+    free_messages object ?

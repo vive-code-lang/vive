@@ -1,0 +1,211 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavfilter/vf_separatefields.c, Copyright (c) 2013 Paul B Mahol.
+import ../planes/field_view.vive
+
+resource FieldFrame handle:word
+
+private foreign trusted nounwind proc configure c ff_vive_separatefields_config in job:word width:word height:word tn:word td:word fn:word fd:word ok = err =
+private foreign trusted nounwind proc odd_height c ff_vive_separatefields_odd in job:word ok = err =
+private foreign trusted nounwind proc backward c ff_vive_separatefields_backward in job:word status?:word ok = status err =
+private foreign trusted nounwind proc stop_input c ff_vive_separatefields_stop in job:word status:word ok = err =
+private foreign trusted nounwind proc consume c ff_vive_separatefields_consume in job:word frame?:word code?:word ok = frame code err =
+private foreign trusted nounwind proc ack c ff_vive_separatefields_ack in job:word status?:word pts?:word ok = status pts err =
+private foreign trusted nounwind proc close_link c ff_vive_separatefields_close in job:word status:word pts:word ok = err =
+private foreign trusted nounwind proc wanted c ff_vive_separatefields_wanted in job:word want?:word ok = want err =
+private foreign trusted nounwind proc request c ff_vive_separatefields_request in job:word ok = err =
+private foreign trusted nounwind proc take c ff_vive_separatefields_take in job:word raw?:word ok = raw err =
+private foreign trusted nounwind proc store c ff_vive_separatefields_store in job:word raw:word ok = err =
+private foreign trusted nounwind proc clone_frame c ff_vive_separatefields_clone in raw:word clone?:word ok = clone err =
+private foreign trusted nounwind proc release c ff_vive_separatefields_release in raw:word ok = err =
+private foreign trusted nounwind proc send c ff_vive_separatefields_send in job:word raw:word code?:word ok = code err =
+private foreign trusted nounwind proc fields c ff_vive_separatefields_fields in raw:word flags?:word pts?:word ok = flags pts err =
+private foreign trusted nounwind proc header c ff_vive_separatefields_header in raw:word height:word flags:word ok = err =
+private foreign trusted nounwind proc set_pts c ff_vive_separatefields_pts in raw:word pts:word ok = err =
+private foreign trusted nounwind proc row c ff_vive_separatefields_row in raw:word plane:word base?:word stride?:word ok = base stride err =
+private foreign trusted nounwind proc project c ff_vive_separatefields_project in job:word raw:word plane:word base:word stride:word ok = err =
+
+fn separate_config(edit job w h tn td fn fd:word, invalid:word) -> status:word
+  let parity:word
+  parity = h & 1
+  guard parity == 0 else odd
+  shr(h, h, 1)
+  shl(td, td, 1)
+  shl(fn, fn, 1)
+  invoke configure(job, w, h, tn, td, fn, fd) ?
+  status = 0
+  return
+  odd:
+  invoke odd_height(job) ?
+  status = invalid
+  return
+
+private fn discard(take frame:FieldFrame)
+  let raw:word
+  unpack(frame, raw)
+  invoke release(raw) -> done, done
+  done:
+  return
+
+private fn keep(take frame:FieldFrame, edit job:word)
+  let raw:word
+  unpack(frame, raw)
+  invoke store(job, raw) ?
+  return
+
+private fn emit(take frame:FieldFrame, edit job:word) -> status:word
+  let raw:word
+  unpack(frame, raw)
+  invoke send(job, raw, status) ?
+  return
+
+# All field sampling is zero-copy. Project verifies the complete output field
+# against whichever AVBufferRef contains it before installing the borrowed view.
+private fn extract(edit job raw:word, count:word, edit field:word)
+  let i base stride shifted pitch:word
+  i = 0
+  plane:
+  guard i < count else done
+  invoke row(raw, i, base, stride) ?
+  invoke field_row_plan(base, stride, field, shifted, pitch) ?
+  invoke project(job, raw, i, shifted, pitch) ?
+  drop(base)
+  drop(stride)
+  drop(shifted)
+  drop(pitch)
+  i = i +% 1
+  goto plane
+  done:
+  return
+
+# The preceding field has the parity opposite the already published one.
+# EOF uses the original sum, including the AV_NOPTS_VALUE sentinel.
+private fn previous(take frame:FieldFrame, edit raw job planes:word, top base_pts flushing invalid:word) -> status:word, end_pts:word
+  let flags pts field:word
+  invoke fields(raw, flags, pts) else bad
+  field = flags & top
+  select.eq(field, field, 0, 0, 1)
+  invoke extract(job, raw, planes, field) else bad
+  guard flushing == 0 -> ordinary, add_pts
+  ordinary:
+  guard pts == 0x8000000000000000 -> unknown, next
+  next:
+  guard base_pts == 0x8000000000000000 -> unknown, add_pts
+  add_pts:
+  end_pts = pts +% base_pts
+  goto publish
+  unknown:
+  end_pts = 0x8000000000000000
+  publish:
+  invoke set_pts(raw, end_pts) else bad
+  invoke emit(frame, job, status) -> emitted, send_bad
+  emitted:
+  return
+  send_bad:
+  drop(end_pts)
+  fail
+  bad:
+  invoke discard(frame) -> refused, refused
+  refused:
+  end_pts = base_pts
+  status = invalid
+  return
+
+private fn accept(take input:FieldFrame, edit raw job planes h top:word, interlaced:word, edit invalid:word, nomem:word) -> status:word
+  let flags pts old dup:word, old_frame next:FieldFrame, token temp field mask:word
+  invoke fields(raw, flags, pts) else bad_input
+  mask = interlaced ^ 0xffffffffffffffff
+  flags = flags & mask
+  invoke header(raw, h, flags) else bad_input
+  invoke take(job, old) else clone
+  token = old
+  pack(old_frame, token)
+  field = 0
+  invoke previous(old_frame, old, job, planes, top, pts, field, invalid, status, temp) -> sent, bad_input
+  sent:
+  drop(temp)
+  guard status < 0x8000000000000000 -> clear, failed
+  clear:
+  drop(status)
+  clone:
+  invoke clone_frame(raw, dup) else no_clone
+  token = dup
+  pack(next, token)
+  field = flags & top
+  select.eq(field, field, 0, 1, 0)
+  invoke extract(job, raw, planes, field) else bad_clone
+  guard pts == 0x8000000000000000 -> ready, doubled
+  doubled:
+  shl(pts, pts, 1)
+  invoke set_pts(raw, pts) else bad_clone
+  ready:
+  invoke keep(next, job) else bad_input
+  invoke emit(input, job, status) ?
+  return
+  bad_clone:
+  invoke discard(next) -> bad_input, bad_input
+  bad_input:
+  status = invalid
+  goto failed
+  no_clone:
+  status = nomem
+  failed:
+  invoke discard(input) -> done, done
+  done:
+  return
+
+fn separate_activate(edit job planes h top interlaced:word, eof not_ready:word, edit invalid nomem:word) -> status:word
+  let code raw pts old end want:word, data pending:FieldFrame, tok flush:word
+  invoke backward(job, code) ?
+  guard code == 0 -> fetch, stop
+  stop:
+  invoke stop_input(job, code) ?
+  status = 0
+  return
+  fetch:
+  drop(code)
+  invoke consume(job, raw, code) ?
+  guard code == 0 -> input_status, consumed
+  consumed:
+  guard code < 0x8000000000000000 else failed
+  tok = raw
+  pack(data, tok)
+  invoke accept(data, raw, job, planes, h, top, interlaced, invalid, nomem, status) ?
+  return
+  failed:
+  status = code
+  return
+  input_status:
+  drop(code)
+  invoke ack(job, code, pts) else request_output
+  guard code == eof else request_output
+  invoke take(job, old) else empty
+  tok = old
+  pack(pending, tok)
+  flush = 1
+  invoke previous(pending, old, job, planes, top, pts, flush, invalid, status, end) ?
+  invoke close_link(job, code, end) -> flushed, flushed
+  flushed:
+  return
+  empty:
+  invoke close_link(job, code, pts) ?
+  status = 0
+  return
+  request_output:
+  invoke wanted(job, want) ?
+  guard want == 0 -> idle, ask
+  ask:
+  invoke request(job) ?
+  status = 0
+  return
+  idle:
+  status = not_ready
+  return
+
+fn separate_uninit(edit job:word)
+  let raw:word, frame:FieldFrame, token:word
+  invoke take(job, raw) else done
+  token = raw
+  pack(frame, token)
+  invoke discard(frame) -> done, done
+  done:
+  return

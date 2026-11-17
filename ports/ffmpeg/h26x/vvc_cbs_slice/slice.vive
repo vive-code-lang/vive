@@ -1,0 +1,80 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+import geometry.vive
+import filters.vive
+import inter.vive
+places: word
+arithmetic wrapping
+
+extern c begin job -> nal = ff_vvsh_begin
+extern c picture job embedded -> present = ff_vvsh_picture
+extern c lookup job which -> id present = ff_vvsh_lookup
+extern c missing job kind value = ff_vvsh_error
+extern c align job = ff_vvsh_align
+
+private fn parameters job embedded
+  available = picture(job, embedded)?
+  if available == 0
+    missing job 0 0 ?
+    fail
+  which = 1
+  while which <= 2
+    id, present = lookup(job, which)?
+    if present == 0
+      missing job which id ?
+      fail
+    which += 1
+
+private fn tools job
+  has_dep = sps_dep_quant_enabled_flag(job)?
+  if has_dep
+    dep = code_sh_dep_quant_used_flag(job)?
+  else
+    dep = infer_sh_dep_quant_used_flag(job, 0)?
+  has_sign = sps_sign_data_hiding_enabled_flag(job)?
+  if has_sign && dep == 0
+    sign = code_sh_sign_data_hiding_used_flag(job)?
+  else
+    sign = infer_sh_sign_data_hiding_used_flag(job, 0)?
+  has_ts = sps_transform_skip_enabled_flag(job)?
+  if has_ts && dep == 0 && sign == 0
+    disabled = code_sh_ts_residual_coding_disabled_flag(job)?
+  else
+    disabled = infer_sh_ts_residual_coding_disabled_flag(job, 0)?
+  rice = sps_ts_residual_coding_rice_present_in_sh_flag(job)?
+  if disabled == 0 && rice != 0
+    code_sh_ts_residual_coding_rice_idx_minus1 job 3 _ ?
+  else
+    infer_sh_ts_residual_coding_rice_idx_minus1 job 0 _ ?
+  rev = sps_reverse_last_sig_coeff_enabled_flag(job)?
+  if rev
+    code_sh_reverse_last_sig_coeff_flag job _ ?
+  else
+    infer_sh_reverse_last_sig_coeff_flag job 0 _ ?
+
+fn vvsh_slice job entry_limit
+  nal = begin(job)?
+  embedded = code_sh_picture_header_in_slice_header_flag(job)?
+  parameters job embedded ?
+  vvsh_address job ?
+  has_inter = ph_inter_slice_allowed_flag(job)?
+  if has_inter
+    kind = code_sh_slice_type(job, 0, 2)?
+  else
+    kind = infer_sh_slice_type(job, 2)?
+  if 7 <= nal && nal <= 10
+    code_sh_no_output_of_prior_pics_flag job _ ?
+  vvsh_reshaping job embedded ?
+  vvsh_inter job kind nal ?
+  vvsh_quantization job ?
+  vvsh_deblocking job ?
+  tools job ?
+  extension = pps_slice_header_extension_present_flag(job)?
+  if extension
+    count = code_sh_slice_header_extension_length(job, 0, 256)?
+    i = 0
+    while i < count
+      code_sh_slice_header_extension_data_byte job i 8 0 255 _ ?
+      i += 1
+  vvsh_entry_offsets job entry_limit ?
+  align job ?

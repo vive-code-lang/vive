@@ -1,0 +1,162 @@
+--- a/configure
++++ b/configure
+@@ -238,6 +238,7 @@
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-tx-plan      use checked transform codelet selection [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
+@@ -2023,6 +2024,7 @@
+ "
+ 
+ EXTERNAL_LIBRARY_LIST="
++    libvive_tx_plan
+     $EXTERNAL_LIBRARY_GPL_LIST
+     $EXTERNAL_LIBRARY_NONFREE_LIST
+     $EXTERNAL_LIBRARY_VERSION3_LIST
+@@ -7397,6 +7399,8 @@
+ 
+ enabled whisper           && require_pkg_config whisper "whisper >= 1.7.5" whisper.h whisper_init_from_file_with_params
+ 
++enabled libvive_tx_plan && { require libvive_tx_plan tx_plan_vive.h vive_tx_plan_request -lvive_tx_plan;
++                             avutil_extralibs="$avutil_extralibs libvive_tx_plan_extralibs"; }
+ enabled libvpx            && {
+     enabled libvpx_vp8_decoder && {
+         check_pkg_config libvpx_vp8_decoder "vpx >= 1.4.0" "vpx/vpx_decoder.h vpx/vp8dx.h" vpx_codec_vp8_dx ||
+--- a/libavutil/tx.c
++++ b/libavutil/tx.c
+@@ -351,6 +351,9 @@
+ };
+ static const int codelet_list_num = FF_ARRAY_ELEMS(codelet_list);
+ 
++#if CONFIG_LIBVIVE_TX_PLAN
++#include "tx_plan_adapter.h"
++#else
+ static const int cpu_slow_mask = AV_CPU_FLAG_SSE2SLOW | AV_CPU_FLAG_SSE3SLOW  |
+                                  AV_CPU_FLAG_ATOM     | AV_CPU_FLAG_SSSE3SLOW |
+                                  AV_CPU_FLAG_AVXSLOW  | AV_CPU_FLAG_SLOW_GATHER;
+@@ -397,6 +400,8 @@
+     return prio;
+ }
+ 
++#endif
++
+ typedef struct FFTXLenDecomp {
+     int len;
+     int len2;
+@@ -427,6 +432,13 @@
+         while ((cd = *list++)) {
+             int fl = len;
+             int skip = 0, prio;
++#if CONFIG_LIBVIVE_TX_PLAN
++            int factors_product;
++            if (nb_decomp >= TX_MAX_DECOMPOSITIONS)
++                goto sort;
++            if (!tx_match(cd, type, inv, 0, cpu_flags, len, 1, &prio, &factors_product, &fl))
++                continue;
++#else
+             int factors_product = 1, factors_mod = 0;
+ 
+             if (nb_decomp >= TX_MAX_DECOMPOSITIONS)
+@@ -483,6 +495,8 @@
+                 continue;
+ 
+             prio = get_codelet_prio(cd, cpu_flags, factors_product) * factors_product;
++
++#endif
+ 
+             /* Check for duplicates */
+             for (int i = 0; i < nb_decomp; i++) {
+@@ -673,6 +687,7 @@
+ }
+ 
+ /* We want all factors to completely cover the length */
++#if !CONFIG_LIBVIVE_TX_PLAN
+ static inline int check_cd_factors(const FFTXCodelet *cd, int len)
+ {
+     int matches = 0, any_flag = 0;
+@@ -709,6 +724,8 @@
+     return (cd->nb_factors <= matches) && (any_flag || len == 1);
+ }
+ 
++#endif
++
+ av_cold int ff_tx_init_subtx(AVTXContext *s, enum AVTXType type,
+                              uint64_t flags, FFTXCodeletOptions *opts,
+                              int len, int inv, const void *scale)
+@@ -727,6 +744,10 @@
+      * marked with the same flag, but we give them lower priority. */
+     const int cpu_flags = av_get_cpu_flags();
+ 
++#if CONFIG_LIBVIVE_TX_PLAN
++    uint64_t req_flags;
++    av_assert0(vive_tx_plan_required(flags, &req_flags));
++#else
+     /* Flags the transform wants */
+     uint64_t req_flags = flags;
+ 
+@@ -747,6 +768,8 @@
+     if ((req_flags & FF_TX_ALIGNED) && (req_flags & AV_TX_UNALIGNED))
+         req_flags &= ~(FF_TX_ALIGNED | AV_TX_UNALIGNED);
+ 
++#endif
++
+     /* Loop through all codelets in all codelet lists to find matches
+      * to the requirements */
+     while (codelet_list_idx--) {
+@@ -754,6 +777,11 @@
+         const FFTXCodelet *cd = NULL;
+ 
+         while ((cd = *list++)) {
++#if CONFIG_LIBVIVE_TX_PLAN
++            int priority, product, leftover;
++            if (!tx_match(cd, type, inv, req_flags, cpu_flags, len, 0, &priority, &product, &leftover))
++                continue;
++#else
+             /* Check if the type matches */
+             if (cd->type != TX_TYPE_ANY && type != cd->type)
+                 continue;
+@@ -782,6 +810,9 @@
+             /* Check for factors */
+             if (!check_cd_factors(cd, len))
+                 continue;
++
++            int priority = get_codelet_prio(cd, cpu_flags, len);
++#endif
+ 
+             /* Realloc array and append */
+             cd_tmp = av_fast_realloc(cd_matches, &cd_matches_size,
+@@ -793,7 +824,7 @@
+ 
+             cd_matches                     = cd_tmp;
+             cd_matches[nb_cd_matches].cd   = cd;
+-            cd_matches[nb_cd_matches].prio = get_codelet_prio(cd, cpu_flags, len);
++            cd_matches[nb_cd_matches].prio = priority;
+             nb_cd_matches++;
+         }
+     }
+@@ -908,6 +939,13 @@
+     const double default_scale_d = 1.0;
+     const float  default_scale_f = 1.0f;
+ 
++#if CONFIG_LIBVIVE_TX_PLAN
++    uint64_t scale_kind;
++    if (!vive_tx_plan_request((unsigned)type, (unsigned)len, flags, ctx && tx, &flags, &scale_kind))
++        return AVERROR(EINVAL);
++    if (!scale && scale_kind)
++        scale = scale_kind == 2 ? (const void *)&default_scale_d : (const void *)&default_scale_f;
++#else
+     if (!len || type >= AV_TX_NB || !ctx || !tx)
+         return AVERROR(EINVAL);
+ 
+@@ -923,6 +961,8 @@
+     else if (!scale && !TYPE_IS(FFT, type))
+         scale = &default_scale_f;
+ 
++#endif
++
+     ret = ff_tx_init_subtx(&tmp, type, flags, NULL, len, inv, scale);
+     if (ret < 0)
+         return ret;

@@ -1,0 +1,71 @@
+--- a/configure
++++ b/configure
+@@ -238,6 +238,7 @@
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-aac-containers use Surface AAC/LOAS input formats [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
+@@ -2050,6 +2051,7 @@
+     libfribidi
+     libharfbuzz
+     libglslang
++    libvive_aac_containers
+     libgme
+     libgsm
+     libiec61883
+@@ -7274,6 +7276,8 @@
+                             -lglslang -lMachineIndependent -lOSDependent -lHLSL -lOGLCompiler -lGenericCodeGen \
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_aac_containers && { require libvive_aac_containers vive_aac_containers.h vive_aacd_probe -lvive_aac_containers;
++    avformat_extralibs="$avformat_extralibs libvive_aac_containers_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+ enabled libgsm            && { for gsm_hdr in "gsm.h" "gsm/gsm.h"; do
+--- a/libavformat/aacdec.c
++++ b/libavformat/aacdec.c
+@@ -32,6 +32,10 @@
+ 
+ #define ADTS_HEADER_SIZE 7
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_AAC_CONTAINERS
++#include <aac_container_adts.h>
++#else
+ static int adts_aac_probe(const AVProbeData *p)
+ {
+     int max_frames = 0, first_frames = 0;
+@@ -205,6 +209,8 @@
+     return ret;
+ }
+ 
++#endif
++
+ const FFInputFormat ff_aac_demuxer = {
+     .p.name       = "aac",
+     .p.long_name  = NULL_IF_CONFIG_SMALL("raw ADTS AAC (Advanced Audio Coding)"),
+--- a/libavformat/loasdec.c
++++ b/libavformat/loasdec.c
+@@ -28,6 +28,10 @@
+ 
+ #define LOAS_SYNC_WORD 0x2b7
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_AAC_CONTAINERS
++#include <aac_container_loas.h>
++#else
+ static int loas_probe(const AVProbeData *p)
+ {
+     int max_frames = 0, first_frames = 0;
+@@ -84,6 +88,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ const FFInputFormat ff_loas_demuxer = {
+     .p.name         = "loas",
+     .p.long_name    = NULL_IF_CONFIG_SMALL("LOAS AudioSyncStream"),

@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import dirac.vive
+resource DiracSequence raw:word
+places: word
+places packet window:bytes
+
+extern c noescape parse job packet -> code = ff_vive_ogg_dirac_parse
+extern c details job -> numerator denominator = ff_vive_ogg_dirac_details
+extern c identify job = ff_vive_ogg_dirac_identify
+extern c fields job -> acceptable = ff_vive_ogg_dirac_fields
+extern c aspect job = ff_vive_ogg_dirac_aspect
+extern c clock_rate job numerator denominator = ff_vive_ogg_dirac_clock
+extern c release job = ff_vive_ogg_dirac_release
+
+private fn close_sequence take seq:DiracSequence
+  unpack seq job
+  release job either
+
+fn ogg_dirac_read job packet configured invalid -> status
+  let seq:DiracSequence
+  ogg_dirac_header packet configured kind offset size ?
+  if kind == 2 return invalid
+  if !kind return 0
+  invoke parse job packet[offset,size] result ?
+  if result >> 63 return result
+  owner = job
+  pack seq owner
+  details job numerator denominator else abort
+  ogg_dirac_timebase numerator denominator num den else abort
+  identify job else abort
+  fields job valid else abort
+  if valid
+    aspect job else abort
+  clock_rate job num den else abort
+  close_sequence seq either
+  return 1
+  abort:
+  close_sequence seq either
+  return invalid
+
+fn ogg_dirac_read_old job packet window -> status
+  ogg_dirac_old_header packet window active num den ?
+  if active
+    identify job ?
+    clock_rate job num den ?
+  return active

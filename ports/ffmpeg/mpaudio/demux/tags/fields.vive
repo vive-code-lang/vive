@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Fields shared by the registered demuxer and the in-memory MP3 reader.
+places: word
+arithmetic wrapping
+namespace mpa_tag
+
+fn side_bytes lsf channels -> bytes
+  if lsf == 1 return if channels == 1 then 9 else 17
+  return if channels == 1 then 17 else 32
+
+fn encoder_delay marker -> tagged
+  return marker == 0x4c414d45 || marker == 0x4c617666 || marker == 0x4c617663
+
+fn size_warning seen declared -> warning
+  if !seen || !declared return 0
+  smaller = min(seen, declared)
+  if max(seen, declared) - smaller <= (smaller >> 4) return 0
+  return if seen > declared then 1 else 2
+
+fn replaygain word kind -> gain
+  if word >> 13 != kind return 0x80000000
+  magnitude = (word & 511) * 10000
+  return if word & 512 then 0 - magnitude else magnitude

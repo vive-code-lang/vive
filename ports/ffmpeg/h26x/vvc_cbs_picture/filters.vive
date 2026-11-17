@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+places: word
+arithmetic wrapping
+
+fn vph_filtering job ph sps pps
+  if get_sps_alf_enabled_flag(job, sps)? && get_pps_alf_info_in_ph_flag(job, pps)?
+    if ph_alf_enabled_flag(job, ph)?
+      _ = ph_num_alf_aps_ids_luma(job, ph)?
+      i = 0
+      while i < get_ph_num_alf_aps_ids_luma(job, ph)?
+        _ = ph_alf_aps_id_luma(job, ph, i)?
+        i += 1
+      if get_sps_chroma_format_idc(job, sps)? != 0
+        _ = ph_alf_cb_enabled_flag(job, ph)?
+        _ = ph_alf_cr_enabled_flag(job, ph)?
+      else
+        _ = infer_ph_alf_cb_enabled_flag(job, ph, 0)?
+        _ = infer_ph_alf_cr_enabled_flag(job, ph, 0)?
+      if get_ph_alf_cb_enabled_flag(job, ph)? || get_ph_alf_cr_enabled_flag(job, ph)?
+        _ = ph_alf_aps_id_chroma(job, ph)?
+      if get_sps_ccalf_enabled_flag(job, sps)?
+        if ph_alf_cc_cb_enabled_flag(job, ph)?
+          _ = ph_alf_cc_cb_aps_id(job, ph)?
+        if ph_alf_cc_cr_enabled_flag(job, ph)?
+          _ = ph_alf_cc_cr_aps_id(job, ph)?
+  else
+    _ = infer_ph_alf_enabled_flag(job, ph, 0)?
+  if get_sps_lmcs_enabled_flag(job, sps)?
+    if ph_lmcs_enabled_flag(job, ph)?
+      _ = ph_lmcs_aps_id(job, ph)?
+      if get_sps_chroma_format_idc(job, sps)? != 0
+        _ = ph_chroma_residual_scale_flag(job, ph)?
+      else
+        _ = infer_ph_chroma_residual_scale_flag(job, ph, 0)?
+  else
+    _ = infer_ph_lmcs_enabled_flag(job, ph, 0)?
+    _ = infer_ph_chroma_residual_scale_flag(job, ph, 0)?
+  if get_sps_explicit_scaling_list_enabled_flag(job, sps)?
+    if ph_explicit_scaling_list_enabled_flag(job, ph)?
+      _ = ph_scaling_list_aps_id(job, ph)?
+  else
+    _ = infer_ph_explicit_scaling_list_enabled_flag(job, ph, 0)?
+  if get_sps_virtual_boundaries_enabled_flag(job, sps)? && (get_sps_virtual_boundaries_present_flag(job, sps)? == 0)
+    if ph_virtual_boundaries_present_flag(job, ph)?
+      _ = ph_num_ver_virtual_boundaries(job, ph, if get_pps_pic_width_in_luma_samples(job, pps)? <= 8 then 0 else 3)?
+      i = 0
+      while i < get_ph_num_ver_virtual_boundaries(job, ph)?
+        _ = ph_virtual_boundary_pos_x_minus1(job, ph, i, ((get_pps_pic_width_in_luma_samples(job, pps)? + 7) / 8) - 2)?
+        i += 1
+      _ = ph_num_hor_virtual_boundaries(job, ph, if get_pps_pic_height_in_luma_samples(job, pps)? <= 8 then 0 else 3)?
+      i = 0
+      while i < get_ph_num_hor_virtual_boundaries(job, ph)?
+        _ = ph_virtual_boundary_pos_y_minus1(job, ph, i, ((get_pps_pic_height_in_luma_samples(job, pps)? + 7) / 8) - 2)?
+        i += 1
+    else
+      _ = infer_ph_num_ver_virtual_boundaries(job, ph, 0)?
+      _ = infer_ph_num_hor_virtual_boundaries(job, ph, 0)?
+
+fn vph_output job ph sps pps
+  if get_pps_output_flag_present_flag(job, pps)? && (get_ph_non_ref_pic_flag(job, ph)? == 0)
+    _ = ph_pic_output_flag(job, ph)?
+  else
+    _ = infer_ph_pic_output_flag(job, ph, 1)?
+  if get_pps_rpl_info_in_ph_flag(job, pps)?
+    reference_lists(job, ph, sps, pps)?
+
+fn vph_quantization job ph sps pps
+  qp_bd_offset = 6 * get_sps_bitdepth_minus8(job, sps)?
+  if get_pps_qp_delta_info_in_ph_flag(job, pps)?
+    _ = ph_qp_delta(job, ph, (0 - qp_bd_offset) - (26 + get_pps_init_qp_minus26(job, pps)?), 63 - (26 + get_pps_init_qp_minus26(job, pps)?))?
+  if get_sps_joint_cbcr_enabled_flag(job, sps)?
+    _ = ph_joint_cbcr_sign_flag(job, ph)?
+  else
+    _ = infer_ph_joint_cbcr_sign_flag(job, ph, 0)?
+  if get_sps_sao_enabled_flag(job, sps)? && get_pps_sao_info_in_ph_flag(job, pps)?
+    _ = ph_sao_luma_enabled_flag(job, ph)?
+    if get_sps_chroma_format_idc(job, sps)? != 0
+      _ = ph_sao_chroma_enabled_flag(job, ph)?
+    else
+      _ = infer_ph_sao_chroma_enabled_flag(job, ph, 0)?
+  else
+    _ = infer_ph_sao_luma_enabled_flag(job, ph, 0)?
+    _ = infer_ph_sao_chroma_enabled_flag(job, ph, 0)?
+
+fn vph_deblock job ph sps pps
+  if get_pps_dbf_info_in_ph_flag(job, pps)?
+    _ = ph_deblocking_params_present_flag(job, ph)?
+  else
+    _ = infer_ph_deblocking_params_present_flag(job, ph, 0)?
+  if get_ph_deblocking_params_present_flag(job, ph)?
+    if get_pps_deblocking_filter_disabled_flag(job, pps)? == 0
+      if ph_deblocking_filter_disabled_flag(job, ph)? == 0
+        _ = ph_luma_beta_offset_div2(job, ph)?
+        _ = ph_luma_tc_offset_div2(job, ph)?
+        if get_pps_chroma_tool_offsets_present_flag(job, pps)?
+          _ = ph_cb_beta_offset_div2(job, ph)?
+          _ = ph_cb_tc_offset_div2(job, ph)?
+          _ = ph_cr_beta_offset_div2(job, ph)?
+          _ = ph_cr_tc_offset_div2(job, ph)?
+        else
+          _ = infer_ph_cb_beta_offset_div2(job, ph, get_ph_luma_beta_offset_div2(job, ph)?)?
+          _ = infer_ph_cb_tc_offset_div2(job, ph, get_ph_luma_tc_offset_div2(job, ph)?)?
+          _ = infer_ph_cr_beta_offset_div2(job, ph, get_ph_luma_beta_offset_div2(job, ph)?)?
+          _ = infer_ph_cr_tc_offset_div2(job, ph, get_ph_luma_tc_offset_div2(job, ph)?)?
+    else
+      _ = infer_ph_deblocking_filter_disabled_flag(job, ph, 0)?
+  else
+    _ = infer_ph_deblocking_filter_disabled_flag(job, ph, get_pps_deblocking_filter_disabled_flag(job, pps)?)?
+    if get_ph_deblocking_filter_disabled_flag(job, ph)? == 0
+      _ = infer_ph_luma_beta_offset_div2(job, ph, get_pps_luma_beta_offset_div2(job, pps)?)?
+      _ = infer_ph_luma_tc_offset_div2(job, ph, get_pps_luma_tc_offset_div2(job, pps)?)?
+      _ = infer_ph_cb_beta_offset_div2(job, ph, get_pps_cb_beta_offset_div2(job, pps)?)?
+      _ = infer_ph_cb_tc_offset_div2(job, ph, get_pps_cb_tc_offset_div2(job, pps)?)?
+      _ = infer_ph_cr_beta_offset_div2(job, ph, get_pps_cr_beta_offset_div2(job, pps)?)?
+      _ = infer_ph_cr_tc_offset_div2(job, ph, get_pps_cr_tc_offset_div2(job, pps)?)?
+  if get_pps_picture_header_extension_present_flag(job, pps)?
+    _ = ph_extension_length(job, ph)?
+    i = 0
+    while i < get_ph_extension_length(job, ph)?
+      _ = ph_extension_data_byte(job, ph, i)?
+      i += 1

@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: MIT
+import ogm.vive
+places: word
+places packet:bytes
+
+extern c noescape comment job packet = ff_vive_ogm_comment
+extern c video job tag -> id = ff_vive_ogm_video
+extern c audio job tag -> id = ff_vive_ogm_audio
+extern c text_codec job -> id = ff_vive_ogm_text
+extern c save_tag job tag = ff_vive_ogm_tag
+extern c set_parser job mode = ff_vive_ogm_parser
+extern c invalid_clock job = ff_vive_ogm_invalid_clock
+extern c clock_rate job numerator denominator = ff_vive_ogm_clock
+extern c dimensions job width height = ff_vive_ogm_dimensions
+extern c sound job channels bitrate rate = ff_vive_ogm_sound
+extern c noescape extra job packet -> code = ff_vive_ogm_extra
+extern c update job = ff_vive_ogm_update
+
+fn ogg_ogm_read job packet priorId priorMode mpeg4 aac headers full invalid -> status
+  ogg_ogm_header packet kind initial offset size ?
+  if !kind return 0
+  if kind == 1 return 1
+  if kind == 5
+    if size
+      invoke comment job packet[offset,size] ?
+    return 1
+  id = priorId
+  if kind == 2
+    video job initial newId ?
+    id = newId
+    save_tag job initial ?
+  if kind == 4
+    text_codec job newId ?
+    id = newId
+  if kind == 3
+    invoke ogg_ogm_audio_tag packet[offset,size] tag ?
+    audio job tag newId ?
+    id = newId
+  ogg_ogm_parser kind id mpeg4 aac priorMode headers full mode hasAac ?
+  set_parser job mode ?
+  ogg_ogm_clock packet kind num den rate else bad_clock
+  ogg_ogm_format packet kind hasAac first second at count bad ?
+  if kind == 2
+    dimensions job first second ?
+  else
+    sound job first second rate ?
+  clock_rate job num den ?
+  if bad return invalid
+  if count
+    invoke extra job packet[at,count] code ?
+    if code >> 63 return code
+  update job ?
+  return 1
+  bad_clock:
+  invalid_clock job ?
+  return invalid
+
+fn ogg_ogm_read_dshow job packet invalid -> status
+  ogg_ogm_dshow packet kind tag first second clock value ?
+  if kind == 6 return invalid
+  if kind == 2
+    video job tag id ?
+    dimensions job first second ?
+    clock_rate job clock value ?
+  if kind == 3
+    audio job tag id ?
+    sound job first value second ?
+  return kind != 0
+
+fn ogg_ogm_payload packet start flags keyMask prior invalid -> code position remaining updated duration
+  ogg_ogm_packet packet flags keyMask prior skip packetFlags ticks bad ?
+  if bad return invalid, start, packet.len, packetFlags, prior
+  return 0, start +% skip, packet.len - skip, packetFlags, ticks

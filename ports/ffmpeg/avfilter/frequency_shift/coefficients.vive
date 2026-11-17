@@ -1,0 +1,93 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg af_afreqshift, Paul B Mahol and Laurent de Soras (2005).
+places: word
+
+private ambient tangent f64.native_expr tan((bits(0x3ff0000000000000) - x0 * bits(0x4000000000000000)) * bits(0x400921fb54442d18) / bits(0x4010000000000000))
+private ambient fourth_root f64.native_expr pow(x0, bits(0x3fd0000000000000))
+private ambient complement f64.native_expr pow(bits(0x3ff0000000000000) - x0 * x0, bits(0x3fd0000000000000))
+private ambient nome f64.native_expr x0 * (bits(0x3ff0000000000000) + x1 * (bits(0x4000000000000000) + x1 * (bits(0x402e000000000000) + bits(0x4062c00000000000) * x1)))
+private ambient sine f64.native_expr sin(x0)
+private ambient cosine f64.native_expr cos(x0)
+private ambient elliptic_root f64.native_expr sqrt((bits(0x3ff0000000000000) - x0 * x1) * (bits(0x3ff0000000000000) - x0 / x1)) / (bits(0x3ff0000000000000) + x0)
+
+private fn integral_power q:f64 exponent -> power:f64
+  let x:f64
+  fp.of_word power 1
+  x = q
+  n = exponent
+  while n
+    if n & 1
+      power *= x
+    n >>= 1
+    x *= x
+
+# Jacobi theta series. The numerator visits i(i+1) starting at zero and
+# the denominator visits i² starting at one. Both alternate their sign.
+private fn series q ord:f64 c denominator -> result:f64
+  let pi term trig angle sign acc:f64
+  fp.from_bits pi 0x400921fb54442d18
+  fp.of_word acc 0
+  fp.of_word sign 1
+  i = denominator
+  if denominator
+    sign = -sign
+  next_term:
+  if denominator
+    exponent = i *% i
+    harmonic = i <<% 1
+    goto exponent_ready
+  exponent = i *% (i +% 1)
+  harmonic = (i <<% 1) +% 1
+  exponent_ready:
+  term = integral_power(q, exponent)?
+  multiple = harmonic *% c
+  fp.of_word angle multiple
+  angle = angle * pi / ord
+  if denominator
+    trig = cosine(angle)?
+  else
+    trig = sine(angle)?
+  term *= trig * sign
+  acc += term
+  magnitude = term.bits & 0x7fffffffffffffff
+  # fabs(term) > 1e-100; an unordered term terminates the series.
+  if magnitude > 0x2b2bff2ee48e0530 && magnitude <= 0x7ff0000000000000
+    sign = -sign
+    i +%= 1
+    goto next_term
+  result = acc
+
+fn shift_coefficients wide narrow:mutbytes order rate big
+  let hz transition forty one half k q e e4 root:f64
+  fp.of_word hz rate
+  fp.of_word forty 40
+  fp.of_word one 1
+  fp.from_bits half 0x3fe0000000000000
+  transition = forty / hz
+  k = tangent(transition)?
+  k *= k
+  root = complement(k)?
+  e = half * (one - root) / (one + root)
+  e4 = e * e
+  e4 *= e4
+  q = nome(e, e4)?
+  let ord fourth:f64
+  count = order <<% 1
+  odd = (count <<% 1) +% 1
+  fp.of_word ord odd
+  fourth = fourth_root(q)?
+  for n in 0..count
+    let num den ratio x coef:f64, single:f32
+    c = n +% 1
+    num = series(q, ord, c, 0)?
+    num *= fourth
+    den = series(q, ord, c, 1)?
+    den += half
+    ratio = num / den
+    ratio *= ratio
+    x = elliptic_root(ratio, k)?
+    coef = (one - x) / (one + x)
+    fp.convert single coef
+    index = (n >> 1) +% ((n & 1) *% order)
+    wide.u64(big)[index <<% 3] = coef.bits
+    narrow.u32(big)[index <<% 2] = single.bits

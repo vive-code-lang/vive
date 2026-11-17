@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg Snow wavelet decomposition and motion scores, copyright 2004-2010
+# Michael Niedermayer and 2008 David Conrad.
+import ../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+private fn signed32 value -> result
+  x = value & 0xffffffff
+  if x & 0x80000000 return x | 0xffffffff00000000
+  return x
+
+private fn coefficient data:bytes i big -> result
+  return signed32(data.u32(big)[4 * i])?
+
+private fn shift32 value shift -> result
+  x = signed32(value)?
+  sar y x shift 64
+  return y
+
+# Packed low- and high-frequency halves mirror their nearest coefficient at
+# each end. The 5/3 and 9/7 transforms have distinct rounding rules.
+private fn horizontal edit data temp:mutbytes row width kind big
+  low, high = (width + 1) >> 1, width >> 1
+  for x in 0..width
+    slot = x >> 1
+    if x & 1
+      slot += low
+    temp.u32(big)[4 * slot] = data.u32(big)[4 * (row + x)]
+  if kind == 0
+    for x in 0..high
+      a = coefficient(temp, x, big)?
+      b = coefficient(temp, min(x + 1, low - 1), big)?
+      c = coefficient(temp, low + x, big)?
+      delta = shift32(3 * (a + b), 1)?
+      temp.u32(big)[4 * (low + x)] = (c - delta) & 0xffffffff
+    for x in 0..low
+      left = 0
+      if x
+        left = x - 1
+      a = coefficient(temp, low + left, big)?
+      b = coefficient(temp, low + min(x, high - 1), big)?
+      c = coefficient(temp, x, big)?
+      numerator = signed32(167772171 - 16 * c + a + b)?
+      q, rem = signed_divmod(numerator, 20)?
+      temp.u32(big)[4 * x] = (8388608 - q) & 0xffffffff
+  for x in 0..high
+    a = coefficient(temp, x, big)?
+    b = coefficient(temp, min(x + 1, low - 1), big)?
+    c = coefficient(temp, low + x, big)?
+    delta = a + b
+    if kind
+      delta = shift32(0 - delta, 1)?
+    data.u32(big)[4 * (row + low + x)] = (c + delta) & 0xffffffff
+  for x in 0..low
+    left = 0
+    if x
+      left = x - 1
+    a = coefficient(data, row + low + left, big)?
+    b = coefficient(data, row + low + min(x, high - 1), big)?
+    c = coefficient(temp, x, big)?
+    if kind
+      delta = shift32(a + b + 2, 2)?
+    else
+      delta = shift32(3 * (a + b) + 4, 3)?
+    data.u32(big)[4 * (row + x)] = (c + delta) & 0xffffffff
+
+private fn vertical edit data:mutbytes base w h pitch y kind stage big
+  before = min(1, h - 1)
+  if y
+    before = y - 1
+  after = y + 1
+  if after == h
+    after = before
+  above, center, below = base + before * pitch, base + y * pitch, base + after * pitch
+  for x in 0..w
+    a = coefficient(data, above + x, big)?
+    b = coefficient(data, below + x, big)?
+    v = coefficient(data, center + x, big)?
+    neighbors = a + b
+    if kind
+      if stage == 0
+        d = shift32(neighbors, 1)?
+        v -= d
+      else
+        d = shift32(neighbors + 2, 2)?
+        v += d
+    else
+      if stage == 0
+        d = shift32(3 * neighbors, 1)?
+        v -= d
+      else if stage == 1
+        numerator = signed32(64 * v - 4 * neighbors + 671088680)?
+        q, rem = signed_divmod(numerator, 80)?
+        v = q - 8388608
+      else if stage == 2
+        v += neighbors
+      else
+        d = shift32(3 * neighbors + 4, 3)?
+        v += d
+    data.u32(big)[4 * (center + x)] = v & 0xffffffff
+
+# Each row passes through two (5/3) or four (9/7) vertical lifting stages.
+# Adjacent rows start together. Each stage trails the previous one by one row.
+fn snow_forward_dwt edit data temp:mutbytes origin width height stride kind levels big
+  if levels >> 63 return
+  if kind > 1 return
+  stages = 4
+  if kind
+    stages = 2
+  for level in 0..levels
+    w, h, pitch = width >> level, height >> level, stride << level
+    tick = 0
+    while tick < h + stages
+      odd = tick - 1
+      if odd < h
+        horizontal(edit data, edit temp, origin + odd * pitch, w, kind, big)?
+      if tick < h
+        horizontal(edit data, edit temp, origin + tick * pitch, w, kind, big)?
+      for stage in 0..stages
+        y = tick - 1 - stage
+        if y < h
+          vertical(edit data, origin, w, h, pitch, y, kind, stage, big)?
+      tick += 2
+
+# Indexed by transform, decomposition depth, level and subband orientation.
+private table snow_wavelet_weights u16
+  268 239 239 213  0 224 224 152  0 135 135 110  0 0 0 0
+  344 310 310 280  0 320 320 228  0 175 175 136  0 129 129 102
+  275 245 245 218  0 230 230 156  0 138 138 113  0 0 0 0
+  352 317 317 286  0 328 328 233  0 180 180 140  0 132 132 105
+end
+
+fn snow_wavelet_score first second:bytes edit data temp:mutbytes origin stride width height kind big -> result
+  levels = 4
+  if width == 8
+    levels = 3
+  for y in 0..height
+    for x in 0..width
+      i = origin + y * stride + x
+      delta = first[i] - second[i]
+      data.u32(big)[4 * (32 * y + x)] = (delta << 4) & 0xffffffff
+  snow_forward_dwt(edit data, edit temp, 0, width, height, 32, kind, levels, big)?
+  total = 0
+  for level in 0..levels
+    size = width >> (levels - level)
+    pitch = 32 << (levels - level)
+    first_band = level != 0
+    for band in first_band..4
+      base = (band & 1) * size + (band >> 1) * (pitch >> 1)
+      weight = (2 * kind + levels - 3) * 16 + level * 4 + band
+      invoke snow_wavelet_weights weight ?
+      for y in 0..size
+        for x in 0..size
+          v = coefficient(data, base + y * pitch + x, big)?
+          product = signed32(v * weight)?
+          if product >> 63
+            product = 0 - product
+          total += product
+  return shift32(total, 9)?

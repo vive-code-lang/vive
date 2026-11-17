@@ -1,0 +1,22 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+table log_levels u8
+  "quiet" 0
+  "panic" 0
+  "fatal" 0
+  "error" 0
+  "warning" 0
+  "info" 0
+  "verbose" 0
+  "debug" 0
+  "trace" 0
+  "" 0
+end
+
+table log_requests u8
+  " is not implemented. Update your FFmpeg version to the newest one from Git. If the problem still occurs, it means that your file has a feature which has not been implemented.\n" 0
+  "If you want to help, upload a sample of this file to https://streams.videolan.org/upload/ and contact the ffmpeg-devel mailing list. (ffmpeg-devel@ffmpeg.org)\n" 0
+end
+
+table log_repeat u8
+  "    Last message repeated %d times%c" 0
+end

@@ -1,0 +1,42 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-lcevc-runtime use Surface for LCEVC enhancement frame handling [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_lcevc_runtime
+     libgme
+     libgsm
+@@ -3019,4 +3021,5 @@
+ cbs_jpeg_select="cbs"
+ cbs_lcevc_select="cbs"
++liblcevc_dec_select="cbs_lcevc"
+ cbs_mpeg2_select="cbs"
+ cbs_vp8_select="cbs"
+@@ -7275,4 +7278,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_lcevc_runtime && { require libvive_lcevc_runtime vive_lcevc_runtime.h vive_lcr_picture_size -lvive_lcevc_runtime;
++    avcodec_extralibs="$avcodec_extralibs libvive_lcevc_runtime_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/lcevcdec.c
++++ b/libavcodec/lcevcdec.c
+@@ -31,4 +31,8 @@
+ #include "lcevctab.h"
+ 
++#if CONFIG_LIBVIVE_LCEVC_RUNTIME
++#include <lcevc_runtime_picture_adapter.h>
++#include <lcevc_runtime_ownership_adapter.h>
++#else
+ static LCEVC_ColorFormat map_format(int format)
+ {
+@@ -408,2 +412,3 @@
+     av_free(opaque);
+ }
++#endif

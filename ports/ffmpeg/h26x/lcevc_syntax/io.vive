@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c host_position job -> bit = ff_lcss_position
+
+fn position job -> bit
+  bit = host_position(job)?
+
+extern c host_more_data job -> yes = ff_lcss_more
+
+fn more_data job -> yes
+  yes = host_more_data(job)?
+
+extern c host_token job id width low high input -> value = ff_lcss_token
+
+fn token job id width low high input -> value
+  value = host_token(job, id, width, low, high, input)?
+
+extern c host_raw_area job kind requested -> length = ff_lcss_raw_area
+
+fn raw_area job kind requested -> length
+  length = host_raw_area(job, kind, requested)?
+
+extern c host_raw_element job kind offset width = ff_lcss_raw_element
+
+fn raw_element job kind offset width
+  host_raw_element job kind offset width ?
+
+
+fn lcss_fixed job tag width value
+  bits = token(job, tag, width, value, value, value)?
+  drop(bits)
+
+fn lcss_align job tag
+  pos = position(job)?
+  while (pos & 7) != 0
+    lcss_fixed job tag 1 0 ?
+    pos += 1
+
+fn lcss_bytes job area length
+  count = raw_area(job, area, length)?
+  index = 0
+  while index < count
+    raw_element job area index 8 ?
+    index += 1

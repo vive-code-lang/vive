@@ -1,0 +1,63 @@
+--- a/configure
++++ b/configure
+@@ -220,4 +220,5 @@
+   --enable-libass          enable libass subtitles rendering,
+                            needed for subtitles and ass filter [no]
++  --enable-libvive-aac-adts-header use checked MPEG-4 ADTS header parsing [no]
+   --enable-libbluray       enable BluRay reading using libbluray [no]
+   --enable-libbs2b         enable bs2b DSP library [no]
+@@ -2038,4 +2039,5 @@
+     libaribcaption
+     libass
++    libvive_aac_adts_header
+     libbluray
+     libbs2b
+@@ -7242,4 +7244,6 @@
+ enabled libiec61883       && require libiec61883 libiec61883/iec61883.h iec61883_cmp_connect -lraw1394 -lavc1394 -lrom1394 -liec61883
+ enabled libass            && require_pkg_config libass "libass >= 0.11.0" ass/ass.h ass_library_init
++enabled libvive_aac_adts_header && { require libvive_aac_adts_header vive_adts_header.h vive_aac_adts_header -lvive_aac_adts_header
++                               avcodec_extralibs="$avcodec_extralibs libvive_aac_adts_header_extralibs"; }
+ enabled libbluray         && require_pkg_config libbluray libbluray libbluray/bluray.h bd_open
+ enabled libbs2b           && require_pkg_config libbs2b libbs2b bs2b.h bs2b_open
+--- a/libavcodec/adts_header.c
++++ b/libavcodec/adts_header.c
+@@ -28,4 +28,7 @@
+ #include "libavutil/avassert.h"
+ 
++#if CONFIG_LIBVIVE_AAC_ADTS_HEADER
++#include "adts_header_adapter.h"
++#else
+ int ff_adts_header_parse(GetBitContext *gbc, AACADTSHeaderInfo *hdr)
+ {
+@@ -74,4 +77,6 @@
+ }
+ 
++#endif
++
+ int ff_adts_header_parse_buf(const uint8_t buf[AV_AAC_ADTS_HEADER_SIZE + AV_INPUT_BUFFER_PADDING_SIZE],
+                              AACADTSHeaderInfo *hdr)
+--- a/libavcodec/aac/aacdec.c
++++ b/libavcodec/aac/aacdec.c
+@@ -64,4 +64,8 @@
+ #include "libavutil/version.h"
+ #include "libavutil/refstruct.h"
++
++#if CONFIG_LIBVIVE_AAC_ADTS_HEADER
++#include "adts_frame_adapter.h"
++#endif
+ 
+ /*
+@@ -2105,4 +2109,7 @@
+ static int parse_adts_frame_header(AACDecContext *ac, GetBitContext *gb)
+ {
++#if CONFIG_LIBVIVE_AAC_ADTS_HEADER
++    return checked_adts_frame(ac, gb);
++#else
+     int size;
+     AACADTSHeaderInfo hdr_info;
+@@ -2163,4 +2170,5 @@
+     }
+     return size;
++#endif
+ }
+ 
