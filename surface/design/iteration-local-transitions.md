@@ -1,7 +1,9 @@
 # Direct same-family stored transitions inside an iteration
 
-Prospective Source mechanism; no admission, implementation, new rule/edition or
-target evidence. Extend iteration-local ownership only with a direct fullmatch
+S-OWNER-015 / paired D268-C280 implements this bounded Source mechanism.
+[Qualification](../tests/resources/iteration-local-transitions/QUALIFIED.md) keeps
+original attempts and later finite evidence distinct. It extends iteration-local
+ownership only with a direct fullmatch
 of a checked taking provider returning a stored private sum: Data(Reader,Byte),
 End(Reader),Fault(Reader,Code). One current ordinary Reader, same Reader FIRST
 in every arm, at most one scalar, no new/carried duty on ordinary loopedges.
@@ -47,3 +49,9 @@ and records them. Include complete selected cleanup, old-name/mode/shape/edge
 refusals; no terminal-count helper-entry inference. Wider Clean/Dirty/Uncertain,
 optionalowner arms, constructor/storage paths and generic protocol work stay
 separate. No novelty, native theorem, token/performance or whole-task gain.
+
+The frozen packet originally marked Byte256/Code64 stimuli as planned. The
+additive actor and pure-provider recipes now actually supply them, with32
+Reference/64native observations atcfee/tools46f96. Their old planned labels stay
+historical. Separate split and other-producer discriminators pass through the
+90-method gate; no wider split permission or native cohort is implied.
