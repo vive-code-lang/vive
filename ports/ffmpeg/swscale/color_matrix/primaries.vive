@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2024 Niklas Haas
+import matrix.vive
+import chromaticity.vive
+places: word
+places data:mutbytes
+arithmetic wrapping
+
+# CAT16, its inverse, and the fixed IPT basis (four-percent crosstalk
+# composed with Hunt-Pointer-Estevez XYZ→LMS). The pinned binary32 tables
+# fix this constant transform before a frame supplies its white point.
+table swm_constants u32
+  0x3ecd759f 0x3f2671bd 0xbd52c8c5
+  0xbe802321 0x3f9a2a3d 0x3d3bd167
+  0xbb083fd5 0x3d4881e4 0x3f740022
+  0x3fee583f 0xbf8170ce 0x3e18c47a
+  0x3ec669f0 0x3f1f1727 0xbc1307af
+  0xbc81c4fc 0xbd0bc48f 0x3f866538
+  0x3eb7e4f9 0x3f32963b 0xbd1296dc
+  0xbe44cc83 0x3f8cd9db 0x3d9ab4ec
+  0x3be3fc94 0x3d996dfa 0x3f57e64f
+
+end
+
+private fn load_matrix edit data, dst index big
+  for j in 0..9
+    value = swm_constants[index + j]
+    data.u32(big)[dst + (j << 2)] = value
+
+private fn xy_at model:bytes at big -> x z
+  swm_xy model at big a b ?
+  invoke swm_xyz_xy a b x z ?
+
+private fn response data at x z big -> value
+  a = data.u32(big)[at]
+  b = data.u32(big)[at+4]
+  c = data.u32(big)[at+8]
+  return swm_dot(a, x, b, 0x3f800000, c, z)?
+
+private fn rgb_xyz model:bytes edit data, dst big
+  xy_at model 0 big wx wz ?
+  xy_at model 16 big xr zr ?
+  xy_at model 32 big xg zg ?
+  xy_at model 48 big xb zb ?
+  static for (col,x,z) in [(0,xr,zr),(4,xg,zg),(8,xb,zb)]
+    data.u32(big)[dst+col] = x
+    data.u32(big)[dst+12+col] = 0x3f800000
+    data.u32(big)[dst+24+col] = z
+  swm_invert(edit data, dst, big)?
+  r = response(data, dst, wx, wz, big)?
+  g = response(data, dst + 12, wx, wz, big)?
+  b = response(data, dst + 24, wx, wz, big)?
+  static for (col,scale,x,z) in [(0,r,xr,zr),(4,g,xg,zg),(8,b,xb,zb)]
+    xx = swm_product(scale, x)?
+    zz = swm_product(scale, z)?
+    data.u32(big)[dst+col] = xx
+    data.u32(big)[dst+12+col] = scale
+    data.u32(big)[dst+24+col] = zz
+
+# Adapt an existing matrix using the source and destination cone responses.
+# Scratch matrices occupy bytes 72..107 and 108..143 of this call's frame.
+private fn adapt edit data, sx sy dx dy big
+  same_x = swm_equal_q(sx, dx)?
+  same_y = swm_equal_q(sy, dy)?
+  if (same_x & same_y) != 0 return
+  swm_xyz_xy sx sy src_x src_z ?
+  swm_xyz_xy dx dy dst_x dst_z ?
+  load_matrix(edit data, 108, 0, big)?
+  for j in 0..9
+    data.u32(big)[72 + (j << 2)] = 0
+  for i in 0..3
+    row = 108 + i * 12
+    source = response(data, row, src_x, src_z, big)?
+    target = response(data, row, dst_x, dst_z, big)?
+    value = swm_ratio(target, source)?
+    data.u32(big)[72 + (i << 4)] = value
+  swm_mul(edit data, 72, 108, big)?
+  load_matrix(edit data, 108, 9, big)?
+  swm_mul(edit data, 0, 108, big)?
+  swm_mul(edit data, 0, 72, big)?
+
+# Modes are RGB→XYZ, XYZ→RGB, white-point adaptation, RGB→LMS and LMS→RGB.
+fn swm_basis model:bytes edit data, mode big
+  if mode < 2
+    rgb_xyz(model, edit data, 0, big)?
+    if mode == 1
+      swm_invert(edit data, 0, big)?
+    return
+  swm_xy model 0 big sx sy ?
+  rgb_xyz(model, edit data, 36, big)?
+  if mode == 2
+    for i in 0..9
+      value = data.u32(big)[36 + (i << 2)]
+      data.u32(big)[i << 2] = value
+    swm_invert(edit data, 0, big)?
+    swm_xy model 64 big dx dy ?
+    adapt(edit data, sx, sy, dx, dy, big)?
+  else
+    load_matrix(edit data, 0, 18, big)?
+    # D65 daylight uses the exact rationals 3127/10000 and 3290/10000.
+    adapt(edit data, sx, sy, 0x271000000c37, 0x271000000cda, big)?
+  swm_mul(edit data, 0, 36, big)?
+  if mode == 4
+    swm_invert(edit data, 0, big)?

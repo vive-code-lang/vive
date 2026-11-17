@@ -1,0 +1,182 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ranges.vive
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+extern c forward_op state i = ff_vive_sws_graph_forward
+extern c backward_op state i unused -> prior = ff_vive_sws_graph_backward
+
+private fn graph_merge_flags left right -> flags
+  return ((left & right) & 6) | ((left | right) & 1)
+
+private fn graph_copy_fact source:bytes edit dest:mutbytes, i j lo hi big
+  dest.u32(big)[i << 2] = source.u32(big)[j << 2]
+  static for bound in [lo, hi]
+    q = sws_graph_read_q(source, bound + (j << 3), big)?
+    sws_graph_store_q(dest, bound + (i << 3), q, big)?
+
+private fn graph_affine_fact coeff previous:bytes edit current:mutbytes, i lo hi big
+  flags, low, high = 6, 0x100000000, 0x100000000
+  for j in 0..4
+    k = sws_graph_ratio_in(coeff, i * 5 + j, big)?
+    num = k & 0xffffffff
+    if num != 0
+      flags = graph_merge_flags(flags, previous.u32(big)[j << 2])?
+      if (k >> 32) != 1
+        flags &= 0xfffffffd
+      a = sws_graph_read_q(previous, lo + (j << 3), big)?
+      b = sws_graph_read_q(previous, hi + (j << 3), big)?
+      mn = sws_graph_mul_ratio(a, k)?
+      mx = sws_graph_mul_ratio(b, k)?
+      if (num & 0x80000000) != 0
+        low = sws_graph_add_ratio(low, mx)?
+        high = sws_graph_add_ratio(high, mn)?
+      else
+        low = sws_graph_add_ratio(low, mn)?
+        high = sws_graph_add_ratio(high, mx)?
+  offset = sws_graph_ratio_in(coeff, i * 5 + 4, big)?
+  if (offset & 0xffffffff) != 0
+    flags &= 0xfffffffb
+    if (offset >> 32) != 1
+      flags &= 0xfffffffd
+    low = sws_graph_add_ratio(low, offset)?
+    high = sws_graph_add_ratio(high, offset)?
+  current.u32(big)[i << 2] = flags
+  sws_graph_store_q(current, lo + (i << 3), low, big)?
+  sws_graph_store_q(current, hi + (i << 3), high, big)?
+
+private fn graph_lane_fact operands previous initial:bytes edit current:mutbytes, i tag arg option order lo hi big
+  if tag == 1
+    if i < arg
+      j = i
+      if option == 0
+        j = (order >> (i << 3)) & 255
+      graph_copy_fact(initial, edit current, i, j, lo, hi, big)?
+    else
+      graph_copy_fact(previous, edit current, i, i, lo, hi, big)?
+    return
+  if tag == 14
+    graph_affine_fact(operands, previous, edit current, i, lo, hi, big)?
+    return
+  at = i << 2
+  flags = previous.u32(big)[at]
+  if tag == 5
+    pattern = (arg >> (i << 3)) & 255
+    flags = 1
+    if pattern != 0
+      flags = previous.u32(big)[0]
+      upper = 0x100000000 | ((1 << pattern) - 1)
+      sws_graph_store_q(current, lo + (i << 3), 0x100000000, big)?
+      sws_graph_store_q(current, hi + (i << 3), upper, big)?
+    goto publish
+  if tag == 6
+    flags = 1
+    guard i == 0 else publish
+    flags = 6
+    for j in 0..4
+      if ((arg >> (j << 3)) & 255) != 0
+        flags = graph_merge_flags(flags, previous.u32(big)[j << 2])?
+    goto publish
+  if tag == 3
+    flags ^= 8
+    goto publish
+  if tag == 4
+    j = (arg >> (i << 3)) & 255
+    flags = previous.u32(big)[j << 2]
+    goto publish
+  if tag == 9
+    q = sws_graph_ratio_in(operands, i, big)?
+    if (q >> 32) != 0
+      flags = 0
+      if (q & 0xffffffff) == 0
+        flags |= 4
+      if (q >> 32) == 1
+        flags |= 2
+    goto publish
+  if tag == 10
+    if arg != 4
+      flags |= 2
+    goto publish
+  if tag == 15
+    flags &= 0xfffffffb
+    goto publish
+  if tag == 11
+    bound = hi
+    goto set_missing
+  if tag == 12
+    bound = lo
+    set_missing:
+    value = sws_graph_current_q(current, bound + (i << 3), big)?
+    if (value >> 32) == 0
+      literal = sws_graph_ratio_in(operands, i, big)?
+      sws_graph_store_q(current, bound + (i << 3), literal, big)?
+    goto publish
+  if tag == 13
+    q = sws_graph_ratio_in(operands, 0, big)?
+    if (q >> 32) != 1
+      flags &= 0xfffffffd
+    if (q & 0x80000000) != 0
+      a = sws_graph_current_q(current, lo + (i << 3), big)?
+      b = sws_graph_current_q(current, hi + (i << 3), big)?
+      sws_graph_store_q(current, lo + (i << 3), b, big)?
+      sws_graph_store_q(current, hi + (i << 3), a, big)?
+  publish:
+  current.u32(big)[at] = flags
+
+fn sws_graph_forward operands previous initial:bytes edit current:mutbytes, tag kind arg option order lo hi big
+  if tag != 1
+    if tag != 14
+      if tag != 5
+        static for bound in [lo, hi]
+          invoke byte_copy_into previous[bound,32] current[bound,32] ?
+          if tag != 3
+            invoke sws_graph_apply operands current[bound,32] tag kind arg option big ?
+  for i in 0..4
+    graph_lane_fact(operands, previous, initial, edit current, i, tag, arg, option, order, lo, hi, big)?
+
+fn sws_graph_backward operands:bytes tag arg next big -> mask
+  if tag == 1 return next | ((1 << arg) - 1)
+  if tag == 2 return next & (15 ^ ((1 << arg) - 1))
+  if tag == 4
+    result = 15
+    for lane in 0..4
+      if (next & (1 << lane)) == 0
+        source = (arg >> (lane << 3)) & 255
+        result &= 15 ^ (1 << source)
+    return result
+  if tag == 5
+    for lane in 0..4
+      if ((arg >> (lane << 3)) & 255) != 0
+        if (next & (1 << lane)) == 0 return 14
+    return 15
+  if tag == 6
+    if (next & 1) != 0 return 15
+    result = 0
+    for lane in 0..4
+      if ((arg >> (lane << 3)) & 255) == 0
+        result |= 1 << lane
+    return result
+  if tag == 9
+    result = next
+    for lane in 0..4
+      if operands.u32(big)[(lane << 3) + 4] != 0
+        result |= 1 << lane
+    return result
+  if tag == 14
+    result = 15
+    for i in 0..4
+      if (next & (1 << i)) == 0
+        for j in 0..4
+          if operands.u32(big)[(i * 5 + j) << 3] != 0
+            result &= 15 ^ (1 << j)
+    return result
+  return next
+
+fn sws_graph_analyze state count
+  for i in 0..count
+    invoke forward_op state i ?
+  i, unused = count, 15
+  while i != 0
+    i -= 1
+    unused = backward_op(state, i, unused)?

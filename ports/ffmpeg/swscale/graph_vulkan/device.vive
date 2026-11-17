@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libswscale/vulkan/ops.c, Copyright (C) 2026 Lynne.
+places: word
+arithmetic wrapping
+
+extern c vk_device_step state step = ff_vive_sws_vk_device_step
+extern c vk_exec_step state step role = ff_vive_sws_vk_exec_step
+
+# Prepare a replacement before touching the live device. Each compiled shader
+# holds its own device reference, so a failing import leaves the old graph usable.
+fn sws_vk_device state same_device needs_compiler
+  if same_device != 0 return
+  vk_device_step(state, 0)?
+  vk_device_step state 1 else reclaim
+  vk_device_step state 2 else reclaim
+  if needs_compiler != 0
+    vk_device_step state 3 else reclaim
+  vk_device_step(state, 4)?
+  return
+  reclaim:
+  vk_device_step(state, 5)?
+  fail
+
+# Keep FFmpeg's 32x32 workgroup when it fits; smaller devices advertise both
+# independent axis bounds and a bound on their product.
+fn sws_vk_workgroup limit_x limit_y max_threads -> size_x size_y
+  x = min(32, min(limit_x, max_threads))
+  return x, min(32, min(limit_y, max_threads / x))
+
+fn sws_vk_rect width height group_x group_y -> groups_x groups_y
+  return (width + group_x - 1) / group_x, (height + group_y - 1) / group_y
+
+extern c vk_plane state action role binding plane source width height = ff_vive_sws_vk_plane
+
+# Image descriptors refer to logical planes after the graph's channel planner.
+# Transfer copies use the same mapping and round up odd chroma extents.
+fn sws_vk_execute state transfer inputs outputs read_map write_map width height sub_x sub_y
+  for role in 0..2
+    vk_exec_step(state, 10, role)?
+  vk_exec_step(state, 0, 0)?
+  for role in 0..2
+    vk_exec_step(state, 1, role)?
+  for role in 0..2
+    vk_exec_step(state, 4, role)?
+  vk_exec_step(state, 5, 0)?
+  if transfer != 0
+    for i in 0..outputs
+      from = (read_map >> (i << 3)) & 255
+      to = (write_map >> (i << 3)) & 255
+      w, h = width, height
+      if to == 1 || to == 2
+        w = (width + (1 << sub_x) - 1) >> sub_x
+        h = (height + (1 << sub_y) - 1) >> sub_y
+      vk_plane(state, 2, 0, i, to, from, w, h)?
+  else
+    for role in 0..2
+      n, map = inputs, read_map
+      if role != 0
+        n, map = outputs, write_map
+      for i in 0..n
+        plane = (map >> (i << 3)) & 255
+        vk_plane(state, 0, role, i, plane, 0, 0, 0)?
+    for role in 0..2
+      n = inputs
+      if role != 0
+        n = outputs
+      for i in 0..n
+        vk_plane(state, 1, role, i, 0, 0, 0, 0)?
+    vk_exec_step(state, 6, 0)?
+    vk_exec_step(state, 7, 0)?
+  vk_exec_step(state, 8, 0)?
+  vk_exec_step(state, 9, 0)?

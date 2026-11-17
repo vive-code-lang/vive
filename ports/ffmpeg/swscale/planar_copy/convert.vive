@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2001-2011 Michael Niedermayer
+import ../../../../core/std/strided_copy.vive
+import ../layout/depth.vive
+
+places: word
+places src:bytes
+places dst:mutbytes
+arithmetic wrapping
+namespace sws
+
+# Interleave the three row and column bits of FFmpeg's ordered-dither grid.
+# The 7-bit reduction uses the same grid as 6-bit; the 8-bit grid doubles it.
+private fn dither x y shift -> value
+  col = ((x & 1) * 48) | ((x & 2) * 6) | ((x & 4) * 3 >> 2)
+  row = 18 ^ ((y & 1) << 5) ^ ((y & 2) << 2) ^ ((y & 4) >> 1)
+  rank = col ^ row
+  if shift < 6
+    return rank >> (6 - shift)
+  if shift == 8
+    return rank << 1
+  return rank
+
+private fn reduce_sample raw shift from_shift to_bits to_shift x y full_groups round_only shift_only -> out
+  v = raw
+  if x < full_groups
+    v >>= from_shift
+  bias = 1 << (shift - 1)
+  if round_only == 0
+    bias = dither(x, y, shift)?
+    if shift_only == 0
+      value = (v - (v >> to_bits) + bias) >> shift
+      if x < full_groups
+        value <<= to_shift
+      return value
+  value = (v + bias) >> shift
+  return (value - (value >> to_bits)) << to_shift
+
+# The packed native-word path can carry unused source bits into adjacent
+# lanes. Keeping the same grouping preserves public noncanonical inputs.
+private fn expand_groups src suffix:bytes edit dst, middle shared first target width group from_shift delta to_shift big -> processed
+  x, a, b = 0, first, target
+  while group <= width - x
+    if group == 4
+      v = ff_overlap_word(src, suffix, dst, middle, shared, a, 8, big)?
+      v = ((v >> from_shift) << delta) << to_shift
+      dst.u64(big)[b] = v
+    else
+      v = ff_overlap_word(src, suffix, dst, middle, shared, a, 4, big)?
+      v = ((v >> from_shift) << delta) << to_shift
+      dst.u32(big)[b] = v & 0xffffffff
+    x += group
+    a += group << 1
+    b += group << 1
+  return x
+
+fn quantize_plane src suffix:bytes edit dst, middle shared first stride target pitch width height from_bits from_shift from_big to_bits to_shift to_big shift_only round_only native_big group
+  s, d = first, target
+  src_bytes = dst_bytes = 2
+  if from_bits == 8
+    src_bytes = 1
+  if to_bits == 8
+    dst_bytes = 1
+  full_groups = width & 0xfffffffffffffff8
+  for y in 0..height
+    x = 0
+    if from_bits <= to_bits
+      if src_bytes == 2
+        if shift_only != 0
+          if from_big == native_big
+            if to_big == native_big
+              advance = expand_groups(src, suffix, edit dst, middle, shared, s, d, width, group, from_shift, to_bits-from_bits, to_shift, native_big)?
+              x = advance
+    a, b = s + x * src_bytes, d + x * dst_bytes
+    while x < width
+      v = ff_overlap_word(src, suffix, dst, middle, shared, a, src_bytes, from_big)?
+      if to_bits < from_bits
+        value = reduce_sample(v, from_bits-to_bits, from_shift, to_bits, to_shift, x, y, full_groups, round_only, shift_only)?
+      else
+        v >>= from_shift
+        delta = to_bits - from_bits
+        value = v << delta
+        if shift_only == 0
+          value |= v >> (from_bits - delta)
+        value <<= to_shift
+      if dst_bytes == 1
+        dst[b] = value & 255
+      else
+        dst.u16(to_big)[b] = value & 65535
+      a += src_bytes
+      b += dst_bytes
+      x += 1
+    s += stride
+    d += pitch
+
+fn fill_plane edit dst, target pitch width height bytes depth alpha big
+  value = 1 << (depth - 1)
+  if alpha != 0
+    value = (1 << depth) - 1
+  row = target
+  for y in 0..height
+    at = row
+    for x in 0..width
+      if bytes == 1
+        dst[at] = value
+      else
+        dst.u16(big)[at] = value
+      at += bytes
+    row += pitch
+
+fn copy_active src suffix:bytes edit dst, middle shared first stride target pitch width height swap_bytes
+  if shared != 0
+    size = max(1, swap_bytes)
+    invoke sws_swap_shared src suffix dst middle shared first stride target pitch width height size ?
+    return
+  if swap_bytes == 0
+    invoke byte_blit_rows src dst first stride target pitch width height ?
+  else
+    invoke sws_swap_rows src dst first stride target pitch width height swap_bytes ?

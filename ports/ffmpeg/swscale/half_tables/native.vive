@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+private ambient widen f32.native_from_f16_bits
+private ambient narrow f32.native_to_f16_bits
+namespace ffhalf
+
+fn native_widen bits -> numeric
+  let value:f32
+  invoke widen bits value ?
+  return value.bits
+
+fn native_narrow bits -> encoding
+  let value:f32
+  fp.from_bits value bits ?
+  return narrow(value)?

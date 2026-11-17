@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ops.vive
+# FFmpeg graph operation descriptors are borrowed from the host for this call.
+places: word
+arithmetic wrapping
+
+
+# Four independent byte lanes store input plane indices and output fill bytes.
+# A plane index of 255 selects its fill byte.
+fn sws_graph_plan list count -> mapping fills planes
+  indices = colors = outputs = 0
+  for i in 0..count
+    invoke sws_graph_op list i tag elems packed frac size ?
+    if tag == 1
+      guard frac == 0
+      if packed != 0
+        guard elems == 1
+      for lane in 0..elems
+        bit = lane << 3
+        indices = (indices & ((255 << bit) ^ 0xffffffffffffffff)) | (lane << bit)
+    else
+      if tag == 2
+        guard frac == 0
+        if packed != 0
+          guard elems == 1
+        outputs = elems
+      else
+        if tag == 4
+          lanes = sws_graph_order(list, i)?
+          prior, next, seen = indices, 0, 0
+          for lane in 0..4
+            shift = lane << 3
+            source = (lanes >> shift) & 255
+            bit = 1 << source
+            guard (seen & bit) == 0
+            seen |= bit
+            index = (prior >> (source << 3)) & 255
+            next |= index << shift
+          indices = next
+        else
+          guard tag == 9
+          for lane in 0..4
+            invoke sws_graph_constant list i lane num den ?
+            if den != 0
+              guard den == 1
+              byte = num & 255
+              ref = byte
+              if size == 2
+                ref *= 0x101
+              if size == 4
+                ref *= 0x01010101
+              guard ref == num
+              shift = lane << 3
+              mask = 255 << shift
+              indices |= mask
+              colors = (colors & (mask ^ 0xffffffffffffffff)) | (byte << shift)
+            drop(num)
+            drop(den)
+    drop(tag)
+    drop(elems)
+    drop(packed)
+    drop(frac)
+    drop(size)
+  return indices, colors, outputs
+
+extern c plane_copy state out source = ff_vive_sws_graph_plane_copy
+extern c plane_fill state out value = ff_vive_sws_graph_plane_fill
+
+fn sws_graph_plane_program state index fills count
+  for i in 0..count
+    shift = i << 3
+    source = (index >> shift) & 255
+    if source == 255
+      value = (fills >> shift) & 255
+      invoke plane_fill state i value ?
+    else
+      invoke plane_copy state i source ?

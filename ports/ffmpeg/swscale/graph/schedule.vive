@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c chroma_anchor location -> x y = ff_vive_sws_graph_chroma_anchor
+extern c select_pass state index -> height slices setup = ff_vive_sws_graph_select_pass
+extern c setup_pass state = ff_vive_sws_graph_setup_pass
+extern c run_pass state height = ff_vive_sws_graph_run_pass
+extern c run_workers state slices = ff_vive_sws_graph_workers
+extern c field_pitch frame i -> pitch = ff_vive_sws_graph_field_pitch
+extern c field_plane frame i offset pitch = ff_vive_sws_graph_field_plane
+
+fn sws_graph_partition height workers align -> slice count padded
+  if align == 0 return height, 1, height
+  unit = (height + workers - 1) / workers
+  grain = (unit + align - 1) & (0 - align)
+  slices = (height + grain - 1) / grain
+  return grain, slices, grain * slices
+
+fn sws_graph_slice height grain n -> row rows
+  first = n * grain
+  return first, min(grain, height - first)
+
+fn sws_graph_chroma location center sx sy interlaced bottom -> horizontal vertical incomplete
+  chosen, missing = location, 0
+  if location == 0
+    chosen = center
+    if (sx | sy) != 0
+      missing = 1
+  invoke chroma_anchor chosen x y ?
+  h = 0xfffffffffffffdff
+  v = 0xfffffffffffffdff
+  if sx != 0
+    h = x * ((1 << sx) - 1)
+  if sy != 0
+    scale = (1 << sy) - 1
+    v = y * scale
+    if interlaced != 0
+      if bottom != 0
+        v += 256 * scale
+      v >>= 1
+  return h, v, missing
+
+fn sws_graph_frame_field frame height interlaced bottom palette -> rows
+  if interlaced == 0 return height
+  for i in 0..4
+    pitch = field_pitch(frame, i)?
+    offset = 0
+    if bottom != 0
+      if i == 0
+        offset = pitch
+      else
+        if palette == 0
+          offset = pitch
+    stride = pitch << 1
+    invoke field_plane frame i offset stride ?
+  return (height + (1 - bottom)) >> 1
+
+private fn graph_run_passes state count workers
+  for i in 0..count
+    invoke select_pass state i height slices setup ?
+    if setup != 0
+      invoke setup_pass state ?
+    if workers == 1
+      invoke run_pass state height ?
+    else
+      invoke run_workers state slices ?
+    drop(height)
+    drop(slices)
+    drop(setup)
+
+# A worker owns each subsampled row whose first luma row falls in its slice.
+fn sws_graph_plane_slice y h shift -> first rows
+  mask = (1 << shift) - 1
+  start = (y + mask) >> shift
+  end = (y + h + mask) >> shift
+  return start, end - start
+
+extern c io_plane state side i aligned align -> visible required pitch backed = ff_vive_sws_graph_io_plane
+extern c stage_input state -> status = ff_vive_sws_graph_stage_input
+extern c stage_output state -> status = ff_vive_sws_graph_stage_output
+extern c copy_visible state side i = ff_vive_sws_graph_copy_visible
+
+private fn graph_needs_stage state side planes width align -> stage
+  aligned = (width + align - 1) & (0 - align)
+  for i in 0..planes
+    invoke io_plane state side i aligned align visible required pitch backed ?
+    if required > visible
+      if backed == 0 return 1
+      if side != 0
+        size = pitch
+        if (pitch >> 63) != 0
+          size = 0 - pitch
+        if required > size return 1
+    drop(visible)
+    drop(required)
+    drop(pitch)
+    drop(backed)
+  return 0
+
+fn sws_graph_render state count workers align ins src_w legacy_in outs dst_w legacy_out -> status
+  if legacy_in != 0
+    stage = graph_needs_stage(state, 0, ins, src_w, align)?
+    if stage != 0
+      rc = stage_input(state)?
+      if rc != 0 return rc
+      for i in 0..ins
+        invoke copy_visible state 0 i ?
+  output = 0
+  if legacy_out != 0
+    output = graph_needs_stage(state, 1, outs, dst_w, align)?
+    if output != 0
+      rc = stage_output(state)?
+      if rc != 0 return rc
+  invoke graph_run_passes state count workers ?
+  if output != 0
+    for i in 0..outs
+      invoke copy_visible state 1 i ?
+  return 0

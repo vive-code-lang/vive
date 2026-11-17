@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libswscale/aarch64/yuv2rgb_neon.S (2016 Matthieu Bouron and Clément Bœsch).
+import ../planar_color.vive
+import ../direct_rgb.vive
+
+places: word
+arithmetic wrapping
+
+# One interleaved chroma sample colors two neighboring luma pixels. Component
+# offsets from AVPixFmtDescriptor select the RGB order and any opaque byte.
+fn sws_nv_rgb y uv:bytes edit dst:mutbytes width height y0 c0 d0 ys cs ds vu bpp rs gs bs opaque cy rv bu gu gv offset
+  for j in 0..height
+    # The NEON reader advances chroma according to its remaining row count.
+    cj = (j + (height & 1)) >> 1
+    yp = y0 + j * ys
+    cp = c0 + cj * cs
+    dp = d0 + j * ds
+    for i in 0..width >> 1
+      x = i << 1
+      pair = uv.u16le[cp + x]?
+      u = (pair >> (vu << 3)) & 255
+      v = (pair >> ((vu ^ 1) << 3)) & 255
+      rc, gc, bc = sws_high_chroma(u << 3, v << 3, rv, bu, gu, gv, 1024, 15)?
+      luma_pair = y.u16le[yp + x]?
+      static for dx in [0, 1]
+        luma = (luma_pair >> (dx * 8)) & 255
+        r, g, b = sws_direct_pixel(luma, offset, cy, 1, rc, gc, bc)?
+        pixel = opaque | (r << rs) | (g << gs) | (b << bs)
+        at = dp + (x + dx) * bpp
+        if bpp == 4
+          dst.u32le[at] = pixel & 0xffffffff
+        else
+          dst.u24le[at] = pixel & 0xffffff

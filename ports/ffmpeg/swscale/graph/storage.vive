@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+extern c clone_list list capacity -> copy = ff_vive_sws_graph_clone_list
+extern c retain_matrix list i = ff_vive_sws_graph_retain_matrix
+extern c release_item list i = ff_vive_sws_graph_release_item
+extern c move_items list from to count = ff_vive_sws_graph_move_items
+extern c set_count list n = ff_vive_sws_graph_set_count
+extern c grow_items list capacity -> ok = ff_vive_sws_graph_grow_items
+extern c place_item list n item = ff_vive_sws_graph_place_item
+extern c discard_item item = ff_vive_sws_graph_discard_item
+extern c free_storage list = ff_vive_sws_graph_free_storage
+
+# Each dither operation owns a reference, including when entries share one.
+fn sws_graph_duplicate list:word, src:bytes, count step tag_offset big dither -> handle
+  capacity = 0
+  if count != 0
+    capacity = 1
+    while capacity < count
+      capacity <<= 1
+  copy = clone_list(list, capacity)?
+  if copy == 0 return 0
+  for i in 0..count
+    tag = src.u32(big)[i * step + tag_offset]
+    if tag == dither
+      invoke retain_matrix copy i ?
+  return copy
+
+fn sws_graph_remove list count at removed
+  if removed == 0 return
+  for i in 0..removed
+    index = at + i
+    invoke release_item list index ?
+  start = at + removed
+  tail = count - start
+  keep = count - removed
+  invoke move_items list start at tail ?
+  invoke set_count list keep ?
+
+fn sws_graph_insert list count at item nomem -> status
+  if (count & (count - 1)) == 0
+    capacity = max(1, count << 1)
+    got = grow_items(list, capacity)?
+    if got == 0
+      invoke discard_item item ?
+      return nomem
+  right = at + 1
+  tail = count - at
+  invoke move_items list at right tail ?
+  invoke place_item list at item ?
+  size = count + 1
+  invoke set_count list size ?
+  return 0
+
+fn sws_graph_free_list list count
+  for i in 0..count
+    invoke release_item list i ?
+  invoke free_storage list ?

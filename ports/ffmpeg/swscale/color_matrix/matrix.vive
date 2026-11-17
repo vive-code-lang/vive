@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2024 Niklas Haas
+places: word
+places data:mutbytes
+arithmetic wrapping
+
+# Keep each dot product as one native expression. Clang makes the same
+# contraction choice here as it does in the original FFmpeg translation unit.
+private ambient dot3 f32.native_expr x0 * x1 + x2 * x3 + x4 * x5
+private ambient mantissa_product f32.native_expr x0 * x1
+private ambient mantissa_ratio f32.native_expr x0 / x1
+private ambient wide f64.from_f32
+private ambient narrow f32.from_f64
+private ambient minor f64.native_expr x0 * x1 - x2 * x3
+private ambient neg_minor f64.native_expr -(x0 * x1 - x2 * x3)
+private ambient determinant f64.native_expr x0 * x1 + x2 * x3 + x4 * x5
+private ambient reciprocal f64.native_expr bits(0x3ff0000000000000) / x0
+private ambient scale64 f64.native_expr x0 * x1
+
+fn swm_dot a x b y c z -> bits
+  let aa xx bb yy cc zz value:f32
+  fp.from_bits aa a ?
+  fp.from_bits xx x ?
+  fp.from_bits bb b ?
+  fp.from_bits yy y ?
+  fp.from_bits cc c ?
+  fp.from_bits zz z ?
+  invoke dot3 aa xx bb yy cc zz value ?
+  return value.bits
+
+static for (name, op) in [(swm_product, mantissa_product), (swm_ratio, mantissa_ratio)]
+  fn name a b -> bits
+    let aa bb value:f32
+    fp.from_bits aa a ?
+    fp.from_bits bb b ?
+    invoke op aa bb value ?
+    return value.bits
+
+fn swm_mul edit data, left right big
+  a = data.u32(big)[left + 0]
+  b = data.u32(big)[left + 4]
+  c = data.u32(big)[left + 8]
+  d = data.u32(big)[left + 12]
+  e = data.u32(big)[left + 16]
+  f = data.u32(big)[left + 20]
+  g = data.u32(big)[left + 24]
+  h = data.u32(big)[left + 28]
+  i = data.u32(big)[left + 32]
+  for col in 0..3
+    base = right + (col << 2)
+    static for (row, a0, a1, a2) in [(0,a,b,c),(12,d,e,f),(24,g,h,i)]
+      x = data.u32(big)[base]
+      y = data.u32(big)[base + 12]
+      z = data.u32(big)[base + 24]
+      out = swm_dot(a0, x, a1, y, a2, z)?
+      data.u32(big)[left + row + (col << 2)] = out
+
+fn swm_apply edit data, matrix vector big
+  x, y, z = data.u32(big)[vector], data.u32(big)[vector + 4], data.u32(big)[vector + 8]
+  for row in 0..3
+    pos = matrix + row * 12
+    a, b, c = data.u32(big)[pos], data.u32(big)[pos + 4], data.u32(big)[pos + 8]
+    out = swm_dot(a, x, b, y, c, z)?
+    data.u32(big)[vector + (row << 2)] = out
+
+private fn widened bits -> out:f64
+  let v:f32
+  fp.from_bits v bits ?
+  invoke wide v out ?
+
+private fn store_scaled a gain:f64 -> bits
+  let p:f64, out:f32
+  invoke scale64 gain a p ?
+  invoke narrow p out ?
+  return out.bits
+
+fn swm_invert edit data, at big
+  let m00 m01 m02 m10 m11 m12 m20 m21 m22:f64
+  raw = data.u32(big)[at + 0]
+  invoke widened raw m00 ?
+  raw = data.u32(big)[at + 4]
+  invoke widened raw m01 ?
+  raw = data.u32(big)[at + 8]
+  invoke widened raw m02 ?
+  raw = data.u32(big)[at + 12]
+  invoke widened raw m10 ?
+  raw = data.u32(big)[at + 16]
+  invoke widened raw m11 ?
+  raw = data.u32(big)[at + 20]
+  invoke widened raw m12 ?
+  raw = data.u32(big)[at + 24]
+  invoke widened raw m20 ?
+  raw = data.u32(big)[at + 28]
+  invoke widened raw m21 ?
+  raw = data.u32(big)[at + 32]
+  invoke widened raw m22 ?
+  let a00 a01 a02 a10 a11 a12 a20 a21 a22 det gain:f64
+  invoke minor m11 m22 m21 m12 a00 ?
+  invoke neg_minor m01 m22 m21 m02 a01 ?
+  invoke minor m01 m12 m11 m02 a02 ?
+  invoke neg_minor m10 m22 m20 m12 a10 ?
+  invoke minor m00 m22 m20 m02 a11 ?
+  invoke neg_minor m00 m12 m10 m02 a12 ?
+  invoke minor m10 m21 m20 m11 a20 ?
+  invoke neg_minor m00 m21 m20 m01 a21 ?
+  invoke minor m00 m11 m10 m01 a22 ?
+  invoke determinant m00 a00 m10 a01 m20 a02 det ?
+  invoke reciprocal det gain ?
+  static for (name, offset) in [(a00,0),(a01,4),(a02,8),(a10,12),(a11,16),(a12,20),(a20,24),(a21,28),(a22,32)]
+    bits = store_scaled(name, gain)?
+    data.u32(big)[at+offset] = bits

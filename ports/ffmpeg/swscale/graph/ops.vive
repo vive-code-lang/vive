@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c graph_host_op list i -> tag elems packed frac size = ff_vive_sws_graph_op
+extern c graph_host_order list i -> lanes = ff_vive_sws_graph_order
+extern c graph_host_constant list i channel -> num den = ff_vive_sws_graph_constant
+
+extern c graph_host_type list i -> kind bytes = ff_vive_sws_graph_type
+
+fn sws_graph_op list i -> tag elems packed frac size
+  invoke graph_host_op list i tag elems packed frac size ?
+
+fn sws_graph_order list i -> lanes
+  invoke graph_host_order list i lanes ?
+
+fn sws_graph_constant list i channel -> num den
+  invoke graph_host_constant list i channel num den ?
+
+fn sws_graph_type list i -> kind bytes
+  invoke graph_host_type list i kind bytes ?
+
+fn sws_graph_equal_ratio first second -> yes
+  sext a first 32
+  aa = first >> 32
+  sext b aa 32
+  sext c second 32
+  cc = second >> 32
+  sext d cc 32
+  if a * d != c * b return 0
+  if b != 0
+    if d != 0 return 1
+  if a == 0 return 0
+  if c == 0 return 0
+  return (a >> 63) == (c >> 63)

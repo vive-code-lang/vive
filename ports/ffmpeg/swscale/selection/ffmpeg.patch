@@ -1,0 +1,58 @@
+--- a/configure
++++ b/configure
+@@ -300,6 +300,7 @@
+                            native implementation exists [no]
+   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
+   --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
++  --enable-libvive-sws-selection use checked unscaled conversion selection [no]
+   --enable-libwebp         enable WebP encoding via libwebp [no]
+   --enable-libx264         enable H.264 encoding via x264 [no]
+   --enable-libx265         enable HEVC encoding via x265 [no]
+@@ -2102,6 +2103,7 @@
+     libvorbis
+     libvpx
+     libvvenc
++    libvive_sws_selection
+     libwebp
+     libxevd
+     libxevdb
+@@ -7433,6 +7435,8 @@
+                              require_cpp_condition libx265 x265.h "X265_BUILD >= 89"
+ enabled libxavs           && require libxavs "stdint.h xavs.h" xavs_encoder_encode "-lxavs $pthreads_extralibs $libm_extralibs"
+ enabled libxavs2          && require_pkg_config libxavs2 "xavs2 >= 1.3.0" "stdint.h xavs2.h" xavs2_api_get
++enabled libvive_sws_selection && { require libvive_sws_selection vive_sws_selection.h vive_sws_copy_shape -lvive_sws_selection;
++                                   swscale_extralibs="$swscale_extralibs libvive_sws_selection_extralibs"; }
+ enabled libxevd           && require_pkg_config libxevd "xevd >= 0.4.1" "xevd.h" xevd_decode
+ enabled libxevdb          && require_pkg_config libxevdb "xevdb >= 0.4.1" "xevd.h" xevd_decode
+ enabled libxeve           && require_pkg_config libxeve "xeve >= 0.5.1" "xeve.h" xeve_encode
+--- a/libswscale/swscale_unscaled.c
++++ b/libswscale/swscale_unscaled.c
+@@ -2378,8 +2378,20 @@
+      (src_fmt == pix_fmt ## LE && dst_fmt == pix_fmt ## BE))
+ 
+ 
++#if CONFIG_LIBVIVE_SWS_SELECTION
++#include <swscale_selection.h>
++#endif
++
+ void ff_get_unscaled_swscale(SwsInternal *c)
+ {
++#if CONFIG_LIBVIVE_SWS_SELECTION
++    const SwsContext *sws = &c->opts;
++    av_assert0(vive_sws_choose_unscaled((uintptr_t)c, sws->dst_w, sws->dst_h,
++                                       sws->src_format == sws->dst_format,
++                                       !!(sws->flags & (SWS_FAST_BILINEAR | SWS_POINT)),
++                                       !!(sws->flags & SWS_ACCURATE_RND),
++                                       !!(sws->flags & SWS_BITEXACT), sws->dither));
++#else
+     const enum AVPixelFormat srcFormat = c->opts.src_format;
+     const enum AVPixelFormat dstFormat = c->opts.dst_format;
+     const int flags = c->opts.flags;
+@@ -2683,6 +2695,7 @@
+         }
+     }
+ 
++#endif
+     ff_sws_init_xyzdsp(c);
+ 
+ #if ARCH_PPC

@@ -1,0 +1,45 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/strided_copy.vive
+
+places: word
+arithmetic wrapping
+
+# AVFrame planes may have independent orientations. An empty source denotes a
+# destination that already aliases the corresponding input plane.
+fn sws_graph_transfer src:bytes edit dst:mutbytes, first stride to pitch width rows opaque
+  if src.len != 0
+    invoke byte_blit_rows src dst first stride to pitch width rows ?
+  guard opaque != 0 else done
+  base = to + opaque - 1
+  for y in 0..rows
+    at = base
+    for x in 0..(width >> 2)
+      dst[at] = 255
+      at += 4
+    base += pitch
+  done:
+
+fn sws_graph_clear edit dst:mutbytes, pattern:bytes
+  size = dst.len
+  invoke byte_fill_rows pattern dst 0 size size 1 ?
+
+fn sws_graph_fill_plane pattern:bytes edit dst:mutbytes, first pitch width rows
+  invoke byte_fill_rows pattern dst first pitch width rows ?
+
+# An externally backed plane may stop at the last visible byte, even when
+# an earlier row has a larger pitch.
+fn sws_graph_copy_span src:bytes edit dst:mutbytes, first stride to pitch count first_width middle last_width
+  if count == 0 return
+  lead = first_width
+  if count == 1
+    lead = min(lead, last_width)
+  invoke byte_blit_rows src dst first stride to pitch lead 1 ?
+  if count > 1
+    body = count - 2
+    src_mid = first + stride
+    dst_mid = to + pitch
+    if body != 0
+      invoke byte_blit_rows src dst src_mid stride dst_mid pitch middle body ?
+    src_end = src_mid + body * stride
+    dst_end = dst_mid + body * pitch
+    invoke byte_blit_rows src dst src_end stride dst_end pitch last_width 1 ?

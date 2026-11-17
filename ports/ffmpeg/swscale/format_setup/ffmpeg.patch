@@ -1,0 +1,89 @@
+--- a/configure
++++ b/configure
+@@ -302,4 +302,5 @@
+   --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
+   --enable-libwebp         enable WebP encoding via libwebp [no]
++  --enable-libvive-swscale-format-setup initialize public pixel formats in Surface [no]
+   --enable-libx264         enable H.264 encoding via x264 [no]
+   --enable-libx265         enable HEVC encoding via x265 [no]
+@@ -2104,4 +2105,5 @@
+     libvvenc
+     libwebp
++    libvive_swscale_format_setup
+     libxevd
+     libxevdb
+@@ -7434,4 +7436,6 @@
+ enabled libxavs           && require libxavs "stdint.h xavs.h" xavs_encoder_encode "-lxavs $pthreads_extralibs $libm_extralibs"
+ enabled libxavs2          && require_pkg_config libxavs2 "xavs2 >= 1.3.0" "stdint.h xavs2.h" xavs2_api_get
++enabled libvive_swscale_format_setup && { require libvive_swscale_format_setup vive_swscale_format_setup.h vive_swt_matrix -lvive_swscale_format_setup;
++                                          swscale_extralibs="$swscale_extralibs libvive_swscale_format_setup_extralibs"; }
+ enabled libxevd           && require_pkg_config libxevd "xevd >= 0.4.1" "xevd.h" xevd_decode
+ enabled libxevdb          && require_pkg_config libxevdb "xevdb >= 0.4.1" "xevd.h" xevd_decode
+--- a/libswscale/utils.c
++++ b/libswscale/utils.c
+@@ -707,4 +707,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_SWSCALE_FORMAT_SETUP
++#include <swscale_format_setup_adapter.h>
++#else
+ #if CONFIG_SMALL
+ static void init_xyz_tables(uint16_t xyzgamma_tab[4096],  uint16_t xyzgammainv_tab[65536],
+@@ -733,7 +736,13 @@
+     }
+ }
++#endif
+ 
+ av_cold int ff_sws_fill_xyztables(SwsInternal *c)
+ {
++#if CONFIG_LIBVIVE_SWSCALE_FORMAT_SETUP
++    uint64_t status;
++    av_assert0(vive_swt_install((uintptr_t)&c->opts, CONFIG_SMALL, (uint32_t)AVERROR(ENOMEM), &status));
++    return (int)status;
++#else
+     static const int16_t xyz2rgb_matrix[3][3] = {
+         {13270, -6295, -2041},
+@@ -770,8 +779,12 @@
+ #endif
+     return 0;
++#endif
+ }
+ 
+ static int handle_jpeg(/* enum AVPixelFormat */ int *format)
+ {
++#if CONFIG_LIBVIVE_SWSCALE_FORMAT_SETUP
++    return swt_jpeg(format);
++#else
+     switch (*format) {
+     case AV_PIX_FMT_YUVJ420P:
+@@ -808,6 +821,8 @@
+         return 0;
+     }
+-}
+-
++#endif
++}
++
++#if !CONFIG_LIBVIVE_SWSCALE_FORMAT_SETUP
+ static int handle_0alpha(/* enum AVPixelFormat */ int *format)
+ {
+@@ -829,7 +844,13 @@
+     }
+ }
++#endif
+ 
+ static int handle_formats(SwsContext *sws)
+ {
++#if CONFIG_LIBVIVE_SWSCALE_FORMAT_SETUP
++    uint64_t status;
++    av_assert0(vive_swt_prepare((uintptr_t)sws, CONFIG_SMALL, (uint32_t)AVERROR(ENOMEM), &status));
++    return (int)status;
++#else
+     SwsInternal *c = sws_internal(sws);
+     c->src0Alpha |= handle_0alpha(&sws->src_format);
+@@ -841,4 +862,5 @@
+     else
+         return 0;
++#endif
+ }
+ 

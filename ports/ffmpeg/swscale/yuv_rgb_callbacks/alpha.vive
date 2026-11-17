@@ -1,0 +1,63 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libswscale/yuv2rgb.c and its selected native packing routines.
+import lookup.vive
+import lookup_offsets.vive
+import ../direct_rgb.vive
+
+places: word
+arithmetic wrapping
+
+private fn pack_alpha a entries:bytes edit dst:mutbytes width a0 leading rotate scalar
+  for x in 0..width
+    at = x << 2
+    alpha = 255
+    if a.len != 0
+      alpha = a[a0 + x]?
+    if rotate != 0
+      color = dst.u32le[at]?
+      dst.u32le[at] = ((color << 8) & 0xffffffff) | alpha
+    else
+      if scalar != 0 && a.len != 0
+        color = dst.u32le[at]?
+        shift = if leading == 0 then 24 else 0
+        value = sws_yuv_add_channels(entries, color, 0, 0, alpha << shift, 4)?
+        dst.u32le[at] = value & 0xffffffff
+      else
+        pos = if leading == 0 then at + 3 else at
+        dst[pos] = alpha
+
+# The scalar lookup table already places color in the destination byte order.
+# The direct native arithmetic worker produces trailing opaque alpha. Finish
+# each row before starting the next one: SSSE3 tail stores can overlap it.
+fn sws_yuv_alpha y u v a table entries:bytes edit dst:mutbytes layout leading kind sub width height y0 u0 v0 a0 d0 ys us vs astride ds cy rv bu gu gv bias
+  pairs = width >> 1
+  row_bytes = width << 2
+  rotate = kind != 0 && leading != 0
+  for j in 0..height
+    cj = if sub == 0 then j >> 1 else j
+    yp, up, vp = y0 + j * ys, u0 + cj * us, v0 + cj * vs
+    ap, dp = a0 + j * astride, d0 + j * ds
+    if kind == 0
+      invoke sws_yuv_lookup y[yp,width] u[up,pairs] v[vp,pairs] table entries dst[dp,row_bytes] layout 1 width 1 0 0 0 0 0 0 0 0 ?
+    else
+      invoke sws_direct_rgb y[yp,width] u[up,pairs] v[vp,pairs] dst[dp,row_bytes] layout kind 1 width 1 0 0 0 0 0 0 0 0 cy rv bu gu gv bias 4 ?
+    scalar = kind == 0
+    invoke pack_alpha a entries dst[dp,row_bytes] width ap leading rotate scalar ?
+
+# LSX writes a vector prefix and uses the prepared scalar tables for its tail.
+# LASX keeps the fixed-point coefficients for its partial groups. The shared
+# pixel transforms receive exactly the columns written by that selected path.
+fn sws_yuv_mixed y u v table entries:bytes edit dst:mutbytes layout leading kind width height y0 u0 v0 d0 ys us vs ds cy rv bu gu gv bias bpp
+  vector = if kind == 4 then width & 0xfffffffffffffff0 else width
+  if vector != 0
+    if leading != 0
+      order = (layout & 1) + 4
+      invoke sws_yuv_alpha y u v y[0,0] table entries dst order leading 3 0 vector height y0 u0 v0 0 d0 ys us vs 0 ds cy rv bu gu gv bias ?
+    else
+      invoke sws_direct_rgb y u v dst layout 3 0 vector height y0 u0 v0 d0 ys us vs ds cy rv bu gu gv bias bpp ?
+  tail = width - vector
+  if tail != 0
+    yp = y0 + vector
+    up, vp = u0 + (vector >> 1), v0 + (vector >> 1)
+    dp = d0 + vector * bpp
+    invoke sws_yuv_lookup y u v table entries dst layout 0 tail height yp up vp dp ys us vs ds ?
