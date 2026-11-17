@@ -1,0 +1,74 @@
+--- a/configure
++++ b/configure
+@@ -203,4 +203,5 @@
+   --enable-cairo           enable cairo [no]
+   --disable-coreimage      disable Apple CoreImage framework [autodetect]
++  --enable-libvive-adpcm   use checked Yamaha and AICA ADPCM decoding [no]
+   --enable-chromaprint     enable audio fingerprinting with chromaprint [no]
+   --enable-frei0r          enable frei0r video filtering [no]
+@@ -2029,4 +2030,5 @@
+     $EXTERNAL_LIBRARY_GPLV3_LIST
+     cairo
++    libvive_adpcm
+     chromaprint
+     gcrypt
+@@ -7223,4 +7225,6 @@
+ enabled cairo             && require_pkg_config cairo cairo "cairo.h" cairo_create
+ enabled cuda_nvcc         && { check_nvcc cuda_nvcc || die "ERROR: failed checking for nvcc."; }
++enabled libvive_adpcm     && { require libvive_adpcm adpcm_surface.h vive_yamaha_plane -lvive_adpcm;
++                               avcodec_extralibs="$avcodec_extralibs libvive_adpcm_extralibs"; }
+ enabled chromaprint       && { check_pkg_config chromaprint libchromaprint "chromaprint.h" chromaprint_get_version ||
+                                require chromaprint chromaprint.h chromaprint_get_version -lchromaprint; }
+--- a/libavcodec/adpcm.c
++++ b/libavcodec/adpcm.c
+@@ -250,4 +250,6 @@
+ } ADPCMDecodeContext;
+ 
++#include "config.h"
++
+ static void adpcm_flush(AVCodecContext *avctx);
+ 
+@@ -741,4 +743,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_ADPCM
+ static inline int16_t adpcm_yamaha_expand_nibble(ADPCMChannelStatus *c, uint8_t nibble)
+ {
+@@ -754,4 +757,6 @@
+     return c->predictor;
+ }
++
++#endif
+ 
+ static inline int16_t adpcm_mtaf_expand_nibble(ADPCMChannelStatus *c, uint8_t nibble)
+@@ -2454,4 +2459,5 @@
+         bytestream2_seek(&gb, 0, SEEK_END);
+         ) /* End of CASE */
++#if !CONFIG_LIBVIVE_ADPCM
+     CASE(ADPCM_YAMAHA,
+         for (int n = nb_samples >> (1 - st); n > 0; n--) {
+@@ -2471,4 +2477,5 @@
+         }
+         ) /* End of CASE */
++#endif
+     CASE(ADPCM_AFC,
+         int samples_per_block;
+@@ -2947,4 +2954,11 @@
+ 
+ 
++#if CONFIG_LIBVIVE_ADPCM
++#include <adpcm_adapter.h>
++#define ADPCM_FRAME(id) ((id) == AV_CODEC_ID_ADPCM_YAMAHA || (id) == AV_CODEC_ID_ADPCM_AICA ? vive_yamaha_frame : adpcm_decode_frame)
++#else
++#define ADPCM_FRAME(id) adpcm_decode_frame
++#endif
++
+ #define ADPCM_DECODER_0(id_, name_, long_name_)
+ #define ADPCM_DECODER_1(id_, name_, long_name_)             \
+@@ -2957,5 +2971,5 @@
+     .priv_data_size = sizeof(ADPCMDecodeContext),           \
+     .init           = adpcm_decode_init,                    \
+-    FF_CODEC_DECODE_CB(adpcm_decode_frame),                 \
++    FF_CODEC_DECODE_CB(ADPCM_FRAME(id_)),                   \
+     .flush          = adpcm_flush,                          \
+ };

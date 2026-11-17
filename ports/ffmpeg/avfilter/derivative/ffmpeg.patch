@@ -1,0 +1,46 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-derivative use checked audio derivative and integral filters [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_derivative
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_derivative && { require libvive_derivative derivative.h vive_derivative_row -lvive_derivative;
++                                avfilter_extralibs="$avfilter_extralibs libvive_derivative_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavfilter/af_aderivative.c
++++ b/libavfilter/af_aderivative.c
+@@ -25,8 +25,15 @@
+     const AVClass *class;
+     AVFrame *prev;
++#if CONFIG_LIBVIVE_DERIVATIVE
++    int format, integral;
++#else
+     void (*filter)(void **dst, void **prv, const void **src,
+                    int nb_samples, int channels);
++#endif
+ } ADerivativeContext;
+ 
++#if CONFIG_LIBVIVE_DERIVATIVE
++#include "derivative_adapter.h"
++#else
+ #define DERIVATIVE(name, type)                                          \
+ static void aderivative_## name ##p(void **d, void **p, const void **s, \
+@@ -139,4 +146,6 @@
+ }
+ 
++#endif
++
+ static av_cold void uninit(AVFilterContext *ctx)
+ {

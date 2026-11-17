@@ -1,0 +1,129 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Rice partition search from FFmpeg's FLAC encoder, copyright Justin Ruggles.
+places: word
+places residual:bytes
+places params sums:mutbytes
+arithmetic wrapping
+
+namespace flac_rice
+
+private fn log2 x -> value
+  if x == 0 return 0
+  clz zeros x
+  return 63 - zeros
+
+private fn folded residual i big -> value
+  x = residual.u32(big)[i << 2]
+  return ((x << 1) & 0xffffffff) ^ (0 - (x >> 31) & 0xffffffff)
+
+# At the finest legal partition size store either the sum of folded samples,
+# or the exact encoded length for every candidate parameter. Adjacent sums
+# add, so all coarser orders use the same workspace.
+private fn fill residual edit sums, n order partitions last exact big
+  span = n / partitions
+  k = 0
+  while k <= last
+    i, end, p = order, span, 0
+    while p < partitions
+      sum = 0
+      if exact != 0
+        sum = (end - i) * (k + 1)
+      while i < end
+        value = folded(residual, i, big)?
+        sum += value >> k
+        i += 1
+      sums.u64le[(k * partitions + p) << 3] = sum
+      end += span
+      p += 1
+    k += 1
+
+private fn coarsen edit sums, rows parts last
+  k = 0
+  while k <= last
+    p = 0
+    base = k * rows << 3
+    while p < parts
+      at = base + (p << 4)
+      a = sums.u64le[at]
+      b = sums.u64le[at + 8]
+      sums.u64le[base + (p << 3)] = a + b
+      p += 1
+    k += 1
+
+# The encoder uses this estimate for both stereo assignments and partitions.
+fn estimate sum count maximum -> k bits
+  half = count >> 1
+  chosen = 0
+  if sum > half
+    average = min((sum - half) / count, 0x7fffffff)
+    exponent = log2(average)?
+    chosen = min(exponent, maximum)
+  # The subtraction is unsigned, including when k=0 and sum < count/2.
+  return chosen, count * (chosen + 1) + ((sum - half) >> chosen)
+
+private fn parameter sums rows p count maximum exact -> k bits
+  sum = sums.u64le[p << 3]
+  if exact == 0
+    k, bits = estimate(sum, count, maximum)?
+    return
+  best, chosen, at = sum, 0, 1
+  while at <= maximum
+    candidate = sums.u64le[(at * rows + p) << 3]
+    if candidate < best
+      best, chosen = candidate, at
+    at += 1
+  return chosen, best
+
+# The encoded count includes each partition's parameter field. The caller
+# emits the two-bit method tag and four-bit partition order once per subframe.
+fn count residual params:bytes n order mode porder big -> encoded
+  parts = 1 << porder
+  span = n >> porder
+  total, i, end, p = parts * mode, order, span, 0
+  while p < parts
+    k = params.u32(big)[p << 2]
+    total += (k + 1) * (end - i)
+    while i < end
+      value = folded(residual, i, big)?
+      total += value >> k
+      i += 1
+    end += span
+    p += 1
+  return total
+
+fn plan residual edit params sums, n order mode pmin pmax exact big -> porder cost encoded
+  limit = log2(n ^ (n - 1))?
+  if order != 0
+    allowed = log2(n / order)?
+    limit = min(limit, allowed)
+  low = min(pmin, limit)
+  high = min(pmax, limit)
+  rows = 1 << high
+  maximum = (1 << mode) - 2
+  select.eq last exact 0 0 maximum
+  fill(residual, edit sums, n, order, rows, last, exact, big)?
+  level, parts, best, optimum = high, rows, 0xffffffffffffffff, high
+  level_loop:
+  span = n >> level
+  total, cnt, p = parts * 4, span - order, 0
+  while p < parts
+    k, length = parameter(sums, rows, p, cnt, maximum, exact)?
+    total += length
+    cnt = span
+    p += 1
+  if total < best
+    best, optimum, cnt, p = total, level, span - order, 0
+    while p < parts
+      selected, length = parameter(sums, rows, p, cnt, maximum, exact)?
+      params.u32(big)[p << 2] = selected
+      cnt = span
+      p += 1
+  if level == low
+    if exact != 0
+      return optimum, best, best + ((mode - 4) << optimum)
+    length = count(residual, params, n, order, mode, optimum, big)?
+    return optimum, best, length
+  level -= 1
+  parts >>= 1
+  coarsen(edit sums, rows, parts, last)?
+  goto level_loop

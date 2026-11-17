@@ -1,0 +1,157 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg file, fd and pipe protocols, Copyright (c) 2001 Fabrice Bellard.
+import ../../../../core/std/ascii_signed.vive
+import ../../../../core/std/signed_arithmetic.vive
+
+places: word
+arithmetic wrapping
+
+extern c sys_transfer job count writing -> status = ff_vive_url_file_transfer
+extern c sys_open job skip access truncate -> fd = ff_vive_url_file_open
+extern c sys_stat job fd -> status kind size = ff_vive_url_file_stat
+extern c sys_seek job offset whence -> status = ff_vive_url_file_seek
+extern c sys_dup job fd -> duplicate = ff_vive_url_file_dup
+extern c set_fd job fd = ff_vive_url_file_descriptor
+extern c set_streamed job mode = ff_vive_url_file_streamed
+extern c set_packets job minimum maximum = ff_vive_url_file_packets
+extern c invalid_fd_url job = ff_vive_url_file_bad_fd
+extern c sys_access job skip mode -> status = ff_vive_url_file_access
+extern c sys_mode job skip -> status readable writable = ff_vive_url_file_mode
+extern c sys_rmdir job skip -> status = ff_vive_url_file_rmdir
+extern c sys_unlink job skip -> status = ff_vive_url_file_unlink
+extern c sys_rename job src dst -> status = ff_vive_url_file_rename
+extern c dir_allocate job = ff_vive_url_dir_allocate
+extern c dir_next job -> found error length head = ff_vive_url_dir_next
+extern c dir_release job = ff_vive_url_dir_release
+extern c dir_stat job -> mode modified accessed changed = ff_vive_url_dir_stat
+extern c dir_times job mode modified accessed changed = ff_vive_url_dir_times
+extern c dir_name job = ff_vive_url_dir_name
+
+private fn path_start name:bytes prefix -> skip
+  if 5 <= name.len
+    if name.u32be[0] == prefix && name[4] == 58 return 5
+  return 0
+
+fn url_file_io job requested block writing follow eof again -> result
+  size = min(requested, block)
+  actual = sys_transfer(job, size, writing)?
+  if writing == 0 && actual == 0
+    if follow != 0 return again
+    return eof
+  return actual
+
+fn url_file_open job, name:bytes access truncate packet seekable old_min old_max -> result
+  skip = path_start(name, 0x66696c65)?
+  fd = sys_open(..)?
+  if fd >> 63 != 0 return fd
+  set_fd .. ?
+  sys_stat job fd status kind size ?
+  streamed = 0
+  if status == 0 && kind == 1
+    streamed = 1
+  minimum, maximum = old_min, old_max
+  if packet != 0
+    maximum = packet
+  if (access & 2) != 0 && streamed == 0
+    if packet == 0
+      maximum = 262144
+    minimum = maximum
+  set_packets .. ?
+  if seekable >> 63 == 0
+    streamed = if seekable == 0 then 1 else 0
+  set_streamed job streamed ?
+  return 0
+
+fn url_file_seek job fd offset whence -> result
+  if whence != 0x10000 return sys_seek(..)?
+  sys_stat job fd status kind size ?
+  if status >> 63 != 0 return status
+  if kind == 1 return 0
+  return size
+
+# A positional pipe descriptor follows strtol(base 10), including whitespace,
+# signs and signed-long saturation before narrowing to the int descriptor.
+fn url_fd_open job, name:bytes fd writing pipe long_bits invalid -> result
+  selected = fd
+  if pipe == 0
+    guard name.len == 3 else bad_fd
+    guard name.u16be[0] == 0x6664, name[2] == 58 else bad_fd
+  if selected >> 63 != 0
+    selected = if writing == 0 then 0 else 1
+    if pipe != 0
+      skip = path_start(name, 0x70697065)?
+      if skip != name.len
+        ascii_signed name skip 10 next value overflow ?
+        if next != name.len return invalid
+        if long_bits == 32
+          value = i64_clamp(value, 0xffffffff80000000, 0x7fffffff)?
+        selected = word_sign_extend(value, 32)?
+    set_fd job selected ?
+  if pipe == 0
+    sys_stat job selected status kind size ?
+    if status >> 63 != 0 return status
+    streamed = if kind == 2 then 0 else 1
+    set_streamed job streamed ?
+  copy = sys_dup(job, selected)?
+  if copy >> 63 != 0
+    set_fd job 0xffffffffffffffff ?
+    return copy
+  set_fd job copy ?
+  if pipe != 0
+    set_streamed job 1 ?
+  return 0
+  bad_fd:
+  invalid_fd_url job ?
+  return invalid
+
+fn url_file_check job, name:bytes mask has_access -> result
+  skip = path_start(name, 0x66696c65)?
+  if has_access != 0
+    exists = sys_access(job, skip, 0)?
+    if exists >> 63 != 0 return exists
+    allowed = 0
+    if mask & 1 != 0
+      readable = sys_access(job, skip, 1)?
+      if readable == 0
+        allowed = 1
+    if mask & 2 != 0
+      writable = sys_access(job, skip, 2)?
+      if writable == 0
+        allowed |= 2
+    return allowed
+  sys_mode job skip found r w ?
+  if found >> 63 != 0 return found
+  return mask & (r | (w << 1))
+
+fn url_file_delete job, name:bytes not_dir not_dir_alt -> result
+  skip = path_start(name, 0x66696c65)?
+  status = sys_rmdir(..)?
+  if status == not_dir || status == not_dir_alt return sys_unlink(..)?
+  return status
+
+fn url_file_move job, src:bytes dst:bytes -> result
+  a = path_start(src, 0x66696c65)?
+  b = path_start(dst, 0x66696c65)?
+  return sys_rename(job, a, b)?
+
+fn url_file_directory job nomem -> status
+  dir_allocate job else no_memory
+  entry:
+  dir_next job found error length head ?
+  if found == 0
+    dir_release job ?
+    return error
+  if length == 1 && head == 46
+    goto ignored
+  if length == 2 && head == 0x2e2e
+    goto ignored
+  dir_stat job mode modified accessed changed else name
+  dir_times(job, mode & 511, modified * 1000000, accessed * 1000000, changed * 1000000)?
+  name:
+  dir_name job ?
+  return 0
+  ignored:
+  drop found, error, length, head
+  goto entry
+  no_memory:
+  return nomem

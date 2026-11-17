@@ -1,0 +1,71 @@
+--- a/configure
++++ b/configure
+@@ -329,4 +329,5 @@
+   --enable-mediafoundation enable encoding via MediaFoundation [auto]
+   --disable-metal          disable Apple Metal framework [autodetect]
++  --enable-libvive-earwax  use the checked stereo headphone filter [no]
+   --enable-libmysofa       enable libmysofa, needed for sofalizer filter [no]
+   --enable-ohcodec         enable OpenHarmony Codec support [no]
+@@ -2063,4 +2064,5 @@
+     libmodplug
+     libmp3lame
++    libvive_earwax
+     libmysofa
+     liboapv
+@@ -7325,4 +7327,6 @@
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+ enabled libmpeghdec       && require_pkg_config libmpeghdec "mpeghdec >= 3.0.0" mpeghdec/mpeghdecoder.h mpeghdecoder_init
++enabled libvive_earwax     && { require libvive_earwax earwax.h vive_earwax_samples -lvive_earwax;
++                               avfilter_extralibs="$avfilter_extralibs libvive_earwax_extralibs"; }
+ enabled libmysofa         && { check_pkg_config libmysofa libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine ||
+                                require libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine -lmysofa $zlib_extralibs; }
+--- a/libavfilter/af_earwax.c
++++ b/libavfilter/af_earwax.c
+@@ -36,4 +36,10 @@
+ #include "formats.h"
+ 
++#if CONFIG_LIBVIVE_EARWAX
++typedef struct EarwaxContext {
++    uint8_t history[128];
++    uint64_t head;
++} EarwaxContext;
++#else
+ #define NUMTAPS 32
+ 
+@@ -79,4 +85,5 @@
+     AVFrame *frame[2];
+ } EarwaxContext;
++#endif
+ 
+ static int query_formats(const AVFilterContext *ctx,
+@@ -111,4 +118,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_EARWAX
++#include "earwax_adapter.h"
++#else
+ //FIXME: replace with DSPContext.scalarproduct_int16
+ static inline int16_t *scalarproduct(const int16_t *in, const int16_t *endin,
+@@ -228,4 +238,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad earwax_inputs[] = {
+     {
+@@ -233,5 +245,7 @@
+         .type         = AVMEDIA_TYPE_AUDIO,
+         .filter_frame = filter_frame,
++#if !CONFIG_LIBVIVE_EARWAX
+         .config_props = config_input,
++#endif
+     },
+ };
+@@ -241,5 +255,7 @@
+     .p.description  = NULL_IF_CONFIG_SMALL("Widen the stereo image."),
+     .priv_size      = sizeof(EarwaxContext),
++#if !CONFIG_LIBVIVE_EARWAX
+     .uninit         = uninit,
++#endif
+     FILTER_INPUTS(earwax_inputs),
+     FILTER_OUTPUTS(ff_audio_default_filterpad),

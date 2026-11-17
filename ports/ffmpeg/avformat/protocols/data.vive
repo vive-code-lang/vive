@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg data URI protocol, Copyright (c) 2012 Nicolas George.
+import ../../../../core/std/byte_search.vive
+import ../../../../core/std/byte_copy.vive
+
+places: word
+arithmetic wrapping
+
+extern c data_notice job kind start count = ff_vive_url_data_notice
+extern c data_borrow job start count = ff_vive_url_data_borrow
+extern c data_reserve job capacity = ff_vive_url_data_reserve
+extern c data_decode job start capacity -> size = ff_vive_url_data_decode
+extern c data_commit job size = ff_vive_url_data_commit
+extern c data_release job = ff_vive_url_data_release
+
+table base64_option u8
+  "base64"
+end
+
+# FFmpeg compares the length of the option, including empty or short prefixes.
+private fn is_base64 src:bytes
+  guard src.len <= 6
+  i = 0
+  while i < src.len
+    letter = src[i]
+    if 65 <= letter && letter <= 90
+      letter += 32
+    expected = base64_option[i]
+    guard letter == expected
+    i += 1
+
+fn url_data_open job, src:bytes invalid nomem -> status
+  first = 0
+  if 5 <= src.len
+    if src.u32be[0] == 0x64617461 && src[4] == 58
+      first = 5
+  comma = byte_find(src, first, 44)?
+  if comma == src.len
+    data_notice job 0 0 0 ?
+    return invalid
+  option = first
+  encoded = 0
+  while option < comma
+    width = comma - option
+    byte_find src[option,width] 0 59 next ?
+    if option == first
+      byte_find src[option,next] 0 47 slash ?
+      if slash == next
+        data_notice job 1 option next ?
+        return invalid
+      drop(slash)
+      data_notice job 2 option next ?
+      goto advance
+    is_base64 src[option,next] else ignored
+    encoded = 1
+    goto advance
+    ignored:
+    data_notice job 3 option next ?
+    advance:
+    option += next + 1
+    drop(next)
+  start = comma + 1
+  size = src.len - start
+  if encoded == 0
+    data_borrow job start size ?
+    return 0
+  capacity = (size >> 2) * 3 + 1
+  guard capacity <= 0x7fffffff else no_memory
+  data_reserve .. else no_memory
+  decoded = data_decode(..)?
+  if decoded >> 63 != 0
+    data_release job ?
+    data_notice job 4 0 0 ?
+    return decoded
+  data_commit job decoded ?
+  return 0
+  no_memory:
+  return nomem
+
+fn url_data_read src:bytes edit dst:mutbytes at -> count
+  guard at < src.len
+  width = min(src.len - at, dst.len)
+  invoke byte_copy_into(src[at,width], dst[0,width]) ?
+  return width

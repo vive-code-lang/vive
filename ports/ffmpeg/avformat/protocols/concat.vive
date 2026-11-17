@@ -1,0 +1,239 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg concat and concatf protocols, Copyright (c) 2006 Steve Lhomme,
+# 2007 Wolfram Gloger and 2010 Michele Orrù.
+import ../../../../core/std/byte_search.vive
+
+places: word
+arithmetic wrapping
+
+extern c url_error reason -> code = ff_vive_concat_error
+extern c bad_prefix job = ff_vive_concat_prefix
+extern c list_open job skip -> status = ff_vive_concat_list_open
+extern c list_read job -> status = ff_vive_concat_list_read
+extern c list_close job = ff_vive_concat_list_close
+extern c list_parse job -> status = ff_vive_concat_list_parse
+extern c list_free job = ff_vive_concat_list_free
+extern c array_size job count mode -> status = ff_vive_concat_array
+extern c copy_name job at length -> status = ff_vive_concat_name
+extern c quoted_name job at -> status next = ff_vive_concat_quoted
+extern c free_name job = ff_vive_concat_name_free
+extern c open_child job -> status = ff_vive_concat_open
+extern c child_size job -> size = ff_vive_concat_size
+extern c drop_child job = ff_vive_concat_discard
+extern c add_child job index size = ff_vive_concat_add
+extern c close_child job index -> status = ff_vive_concat_close
+extern c free_nodes job = ff_vive_concat_free
+extern c publish job length total = ff_vive_concat_publish
+extern c node_size job index -> size = ff_vive_concat_node_size
+extern c node_read job index at count -> status = ff_vive_concat_node_read
+extern c node_seek job index offset whence -> status = ff_vive_concat_node_seek
+extern c current_node job index = ff_vive_concat_current
+
+private fn space c -> yes
+  if c == 32 || c == 9 || c == 13 || c == 10 return 1
+  return 0
+
+# Mirrors av_get_token's protected trailing whitespace after escaping or a
+# closed quote. A quoted newline belongs to the filename, not the separator.
+fn url_concat_token src:bytes at edit dst:mutbytes -> next length
+  pos, used, preserve = at, 0, 0
+  more:
+  guard pos < src.len else trim
+  if src[pos] == 13 || src[pos] == 10
+    goto trim
+  read src[edit pos] u8(c)
+  if c == 92 && pos < src.len
+    read src[edit pos] u8(c)
+    write dst[edit used] u8(c)
+    preserve = used
+    goto more
+  if c == 39
+    while pos < src.len
+      read src[edit pos] u8(ch)
+      if ch == 39
+        preserve = used
+        goto more
+      write dst[edit used] u8(ch)
+    goto trim
+  write dst[edit used] u8(c)
+  goto more
+  trim:
+  while preserve < used
+    is_space = space(dst[used - 1])?
+    if is_space == 0
+      goto done
+    used -= 1
+  done:
+  dst[used] = 0
+  if pos < src.len
+    pos += 1
+  return pos, used
+
+fn url_concat_close job length -> status
+  index, errors = 0, 0
+  while index < length
+    code = close_child(..)?
+    errors |= code
+    index += 1
+  free_nodes job ?
+  if errors >> 63 != 0 return 0xffffffffffffffff
+  return 0
+
+private fn append_node job index total listing -> status sum
+  opened = open_child(job)?
+  if listing != 0
+    free_name job ?
+  if opened >> 63 != 0 return opened, total
+  size = child_size(job)?
+  if size >> 63 != 0
+    drop_child job ?
+    err = url_error(5)?
+    return err, total
+  if total > 0x7fffffffffffffff - size
+    drop_child job ?
+    err = url_error(4)?
+    return err, total
+  if listing != 0
+    resized = array_size(job, index + 1, 1)?
+    if resized >> 63 != 0
+      drop_child job ?
+      return resized, total
+  add_child .. ?
+  return 0, total + size
+
+# mode 0 allocates the inline URL list once. A concatf file grows it as
+# needed because quoted newlines prevent an independent line count.
+fn url_concat_entries job, src:bytes start listing max_nodes -> status
+  pos, index, total, result = start, 0, 0, 0
+  if listing == 0
+    count, cursor = 1, start
+    while cursor < src.len
+      if src[cursor] == 124
+        count += 1
+      cursor += 1
+    allocated = array_size(job, count, 0)?
+    if allocated >> 63 != 0 return allocated
+    if pos == src.len
+      result = url_error(2)?
+  entry:
+  guard pos < src.len else finish
+  if listing == 0
+    stop = byte_find(src, pos, 124)?
+    result = copy_name(job, pos, stop - pos)?
+    pos = stop
+    while pos < src.len
+      guard src[pos] == 124 else have_name
+      pos += 1
+    goto have_name
+  while pos < src.len
+    blank = space(src[pos])?
+    if blank == 0
+      goto token
+    pos += 1
+  goto finish
+  token:
+  quoted_name job pos result_word next ?
+  result, pos = result_word, next
+  drop result_word, next
+  if index + 1 == max_nodes && result == 0
+    free_name job ?
+    result = url_error(6)?
+  have_name:
+  if result >> 63 != 0
+    goto finish
+  append_node job index total listing code sum ?
+  result, total = code, sum
+  drop code, sum
+  if result == 0
+    index += 1
+    goto entry
+  finish:
+  free_name job ?
+  if listing != 0 && index == 0
+    result = url_error(4)?
+  if result == 0 && listing == 0
+    result = array_size(job, index, 2)?
+  if result >> 63 != 0
+    discarded = url_concat_close(job, index)?
+  publish job index total ?
+  return result
+
+fn url_concat_open job, src:bytes listing max_nodes -> status
+  if listing != 0
+    guard src.len >= 8 else invalid
+    guard src.u64be[0] == 0x636f6e636174663a else invalid
+    if src.len == 8 return url_error(2)?
+    opened = list_open(job, 8)?
+    if opened >> 63 != 0 return opened
+    code = list_read(job)?
+    list_close job ?
+    if code >> 63 == 0
+      code = list_parse(job)?
+    list_free job ?
+    return code
+  guard src.len >= 7 else invalid
+  guard src.u32be[0] == 0x636f6e63, src.u16be[4] == 0x6174, src[6] == 58 else invalid
+  return url_concat_entries(job, src, 7, listing, max_nodes)?
+  invalid:
+  bad_prefix job ?
+  return url_error(1)?
+
+fn url_concat_read job length current size eof -> status
+  index, total, last = current, 0, 0
+  while total < size
+    last = node_read(job, index, total, size - total)?
+    if last == eof
+      if index + 1 == length
+        goto finish
+      index += 1
+      sought = node_seek(job, index, 0, 0)?
+      if sought >> 63 != 0
+        goto finish
+      last = 0
+    if last >> 63 != 0
+      if total != 0 return total
+      return last
+    total += last
+  finish:
+  current_node job index ?
+  if total != 0 return total
+  return last
+
+private fn size_before job until -> total
+  at, sum = 0, 0
+  while at < until
+    amount = node_size(job, at)?
+    sum += amount
+    at += 1
+  return sum
+
+fn url_concat_seek job length current total offset whence -> status
+  if (whence & 0x10000) != 0 return total
+  pos, origin, index = offset, whence, 0
+  if whence == 2
+    index = length - 1
+    while index != 0
+      amount = node_size(job, index)?
+      if (pos ^ 0x8000000000000000) >= ((0 - amount) ^ 0x8000000000000000)
+        goto seek
+      pos += amount
+      index -= 1
+    goto seek
+  if whence == 1
+    prefix = size_before(job, current)?
+    child_pos = node_seek(job, current, 0, 1)?
+    pos += prefix + child_pos
+    origin = 0
+  if origin != 0 return url_error(1)?
+  while index + 1 < length
+    size = node_size(..)?
+    if pos >> 63 != 0 || pos < size
+      goto seek
+    pos -= size
+    index += 1
+  seek:
+  child = node_seek(job, index, pos, origin)?
+  if child >> 63 != 0 return child
+  current_node .. ?
+  before = size_before(job, index)?
+  return child + before

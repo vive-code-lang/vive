@@ -1,0 +1,29 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+resource TargaPacket read context:word
+extern c allocate job capacity ! reason = ff_tga_allocate
+extern c encode job width height format capacity -> size = ff_tga_encode
+extern c publish job size format = ff_tga_packet_publish
+extern c discard job = ff_tga_packet_discard
+
+fn tga_encode_frame job width height format capacity invalid -> code
+  let reason, size, packet:TargaPacket
+  total = capacity +% 1069
+  allocate job total reason else bad
+  reason = invalid
+  owner = job
+  pack packet owner
+  on fail goto cancel
+  guard format != 0
+  invoke encode job width height format capacity size ?
+  unpack packet owner
+  publish owner size format -> ok, bad
+  ok:
+  drop(reason)
+  code = 0
+  return
+  cancel:
+  unpack packet owner
+  discard owner -> bad, bad
+  bad:
+  code = reason

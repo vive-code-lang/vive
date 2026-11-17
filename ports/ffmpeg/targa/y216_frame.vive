@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+resource CineWaveFrame read context:word
+extern c short_packet job = ff_y216_short
+extern c acquire job ! reason = ff_y216_acquire
+extern c bind job pairs rows = ff_y216_bind
+extern c row job y offset pairs = ff_y216_row
+extern c publish job = ff_y216_publish
+extern c discard job = ff_y216_discard
+
+fn tga_y216_frame job size width height short invalid -> code
+  let reason, frame:CineWaveFrame
+  pitch = ((width +% 3) & 0xfffffffc) <<% 2
+  reason = short
+  guard pitch *% height <= size else truncated
+  drop(reason)
+  acquire job reason else bad
+  reason = invalid
+  owner = job
+  pack frame owner
+  on fail goto cancel
+  pairs = width >> 1
+  if pairs
+    invoke bind job pairs height ?
+    y, at = 0, 0
+    while y < height
+      invoke row job y at pairs ?
+      at +%= pitch
+      y +%= 1
+  unpack frame owner
+  publish owner -> ok, bad
+  ok:
+  drop(reason)
+  code = 0
+  return
+  cancel:
+  unpack frame owner
+  discard owner -> bad, bad
+  truncated:
+  invoke short_packet job -> bad, bad
+  bad:
+  code = reason

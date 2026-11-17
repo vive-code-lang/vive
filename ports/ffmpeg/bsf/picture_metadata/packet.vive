@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+resource PicturePacket handle:word
+
+extern c receive ctx out -> size ! error = ff_vive_pic_receive
+extern c writable handle ! error = ff_vive_pic_writable
+extern c unref handle = ff_vive_pic_unref
+extern c edit_colors ctx handle = ff_vive_pic_edit_colors
+extern c texture ctx handle -> offset length = ff_vive_pic_texture
+extern c slice handle offset length = ff_vive_pic_slice
+extern c first_match ctx handle -> first = ff_vive_pic_first_match
+extern c mark ctx handle first -> count = ff_vive_pic_mark
+extern c report ctx handle count = ff_vive_pic_report
+
+private fn acquire ctx out -> packet:PicturePacket, size ! error:word
+  receive .. ?
+  handle = out
+  pack packet handle
+
+# The public output shell already contains the received reference.
+private fn forward take packet:PicturePacket
+  unpack packet handle
+
+private fn release take packet:PicturePacket
+  unpack packet handle
+  unref handle ?
+
+fn prores_packet ctx out -> status
+  let packet:PicturePacket
+  acquire ctx out packet size status else done
+  writable packet.handle status else refused
+  edit_colors ctx packet.handle else invalid
+  invoke forward packet ?
+  return 0
+  invalid:
+  release packet either
+  fail
+  refused:
+  release packet either
+  done:
+
+fn hapqa_packet ctx out -> status
+  let packet:PicturePacket
+  acquire ctx out packet size status else done
+  texture ctx packet.handle offset length else invalid
+  slice packet.handle offset length else invalid
+  invoke forward packet ?
+  return 0
+  invalid:
+  release packet either
+  fail
+  done:
+
+fn dv_marker_packet ctx out -> status
+  let packet:PicturePacket
+  acquire ctx out packet size status else done
+  first_match ctx packet.handle first else invalid
+  if first < size
+    writable packet.handle status else refused
+    mark ctx packet.handle first count else invalid
+    goto publish
+  count = 0
+  publish:
+  report ctx packet.handle count else invalid
+  invoke forward packet ?
+  return 0
+  invalid:
+  release packet either
+  fail
+  refused:
+  release packet either
+  done:

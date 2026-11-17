@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+places src weights positions:bytes
+places dst:mutbytes
+
+arithmetic wrapping
+namespace sws
+
+# All four integer horizontal scalers use the same signed 14-bit filter
+# coefficients. A 15- or 19-bit intermediate preserves the following
+# vertical filter's precision. RGB and float inputs reach this stage after
+# libswscale expands them into its integer working representation.
+fn horizontal src weights positions edit dst, width taps src_bytes bits depth rgb floating big
+  if src_bytes == 1
+    shift = 7
+    if bits == 19
+      shift = 3
+  else
+    shift = depth - 1
+    if rgb != 0
+      if depth < 16
+        shift = 13
+    if floating != 0
+      shift = 15
+    if bits == 19
+      shift -= 4
+  limit = (1 << bits) - 1
+  at = 0
+  for x in 0..width
+    start = positions.u32(big)[x << 2]
+    sample = start * src_bytes
+    sum = 0
+    for k in 0..taps
+      raw = weights.u16(big)[at]
+      if raw != 0
+        sext coeff raw 16
+        if src_bytes == 1
+          pixel = src[sample]
+        else
+          pixel = src.u16(big)[sample]
+        sum += pixel * coeff
+      sample += src_bytes
+      at += 2
+    sar out sum shift 32
+    if (out & 0x80000000) == 0
+      out = min(out, limit)
+    if bits == 15
+      dst.u16(big)[x << 1] = out & 65535
+    else
+      dst.u32(big)[x << 2] = out & 0xffffffff

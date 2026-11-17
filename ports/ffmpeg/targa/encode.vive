@@ -1,0 +1,144 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Targa encoder and packet selection, derived from Bobby Bingham's targaenc.c and rle.c.
+import ../../../core/std/byte_ranges.vive
+
+places: word
+places src:bytes
+places dst:mutbytes
+arithmetic wrapping
+namespace tga
+
+private fn pixel src at depth -> v
+  if depth == 1
+    return src[at]
+  if depth == 2
+    return src.u16le[at]
+  if depth == 3
+    return src.u24le[at]
+  return src.u32le[at]
+
+# A two-byte run inside an 8-bit literal costs an extra control byte if split.
+# Wider pixels are already cheaper as a run. Each packet holds at most 127 pixels.
+private fn run_length src at depth room -> count
+  stage(results)
+  first = pixel(src, at, depth)?
+  count, p = 1, at + depth
+  while count < room
+    next = pixel(src, p, depth)?
+    guard first == next else done
+    drop(next)
+    p += depth
+    count += 1
+  done:
+
+private fn literal_length src at depth room -> count
+  stage(results)
+  prev = pixel(src, at, depth)?
+  count, p = 1, at + depth
+  while count < room
+    curr = pixel(src, p, depth)?
+    if prev == curr
+      guard depth == 1, count + 1 < room else split
+      after = src[p + 1]
+      guard curr != after else split
+    prev = curr
+    drop(curr)
+    p += depth
+    count += 1
+  return
+  split:
+  count -= 1
+
+private fn compress src edit dst, start capacity origin stride width height depth -> end
+  stage(results)
+  let copied
+  end, y = start, 0
+  limit = start + capacity
+  while y < height
+    p = origin + y * stride
+    left = width
+    while left
+      room = min(left, 127)
+      run = run_length(src, p, depth, room)?
+      if run > 1
+        count, len = run, depth
+        tag = 127 + count
+        goto write
+      raw = literal_length(src, p, depth, room)?
+      count = raw
+      len = depth * count
+      tag = count - 1
+      drop(raw)
+      write:
+      guard end + len < limit
+      write dst[edit end] u8(tag)
+      invoke byte_copy_bulk src[p,len] dst[end,len] copied ?
+      end += len
+      p += count * depth
+      left -= count
+      drop copied, run
+    y += 1
+
+private fn write_palette src edit dst, big -> end
+  stage(results)
+  i, depth = 0, 3
+  while i < 1024
+    color = src.u32(big)[i]
+    if color >> 24 != 255
+      depth = 4
+      goto palette
+    i += 4
+  palette:
+  dst[1] = 1
+  dst[6] = 1
+  dst[7] = depth * 8
+  i, end = 0, 18
+  while i < 1024
+    color = src.u32(big)[i]
+    if depth == 3
+      color &= 0xffffff
+      write dst[edit end] u24le(color)
+      goto next
+    write dst[edit end] u32le(color)
+    next:
+    i += 4
+
+fn encode_packet src pal:bytes edit dst, origin stride width height format rle big capacity -> size
+  let copied start end
+  dst.u64le[0] = 0
+  dst.u32le[8] = 0
+  dst.u16le[12] = width
+  dst.u16le[14] = height
+  start, kind, bits, flags = 18, 2, format, 32
+  if format == 8
+    invoke write_palette pal dst big end ?
+    start, kind = end, 1
+    drop(end)
+  if format == 40
+    kind, bits = 3, 8
+  if format == 32
+    flags = 40
+  dst[2] = kind
+  dst[16] = bits
+  dst[17] = flags
+  depth = bits >> 3
+  guard rle != 0 else raw
+  invoke compress src dst start capacity origin stride width height depth end else raw
+  dst[2] = kind | 8
+  goto footer
+  raw:
+  end, y = start, 0
+  row = width * depth
+  while y < height
+    p = origin + y * stride
+    invoke byte_copy_bulk src[p,row] dst[end,row] copied ?
+    end += row
+    y += 1
+    drop(copied)
+  footer:
+  # Two zero offsets followed by the NUL-terminated TRUEVISION-XFILE. signature.
+  write dst[edit end] u64le(0) u64le(0x4953495645555254) u64le(0x454c4946582d4e4f) u16le(46)
+  size = end
+
+fn encodable width height
+  guard width <= 65535, height <= 65535

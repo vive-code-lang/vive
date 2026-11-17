@@ -1,0 +1,365 @@
+--- a/configure
++++ b/configure
+@@ -342,6 +342,7 @@
+   --disable-sdl2           disable sdl2 [autodetect]
+   --disable-securetransport disable Secure Transport, needed for TLS support
+                            on OSX if openssl and gnutls are not used [autodetect]
++  --enable-libvive-protocols use checked local and nested URL protocols [no]
+   --enable-vapoursynth     enable VapourSynth demuxer [no]
+   --enable-whisper         enable whisper filter [no]
+   --disable-xlib           disable xlib [autodetect]
+@@ -2115,6 +2116,7 @@
+     mediacodec
+     ohcodec
+     openal
++    libvive_protocols
+     opengl
+     openssl
+     pocketsphinx
+@@ -7467,6 +7469,8 @@
+                                die "ERROR: openal not found"; } &&
+                              { test_cpp_condition "AL/al.h" "defined(AL_VERSION_1_1)" ||
+                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
++enabled libvive_protocols && { require libvive_protocols vive_protocols.h vive_url_data_read -lvive_protocols;
++                               avformat_extralibs="$avformat_extralibs libvive_protocols_extralibs"; }
+ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
+                                check_lib opencl OpenCL/cl.h clEnqueueNDRangeKernel "-framework OpenCL" ||
+                                check_lib opencl CL/cl.h clEnqueueNDRangeKernel -lOpenCL ||
+--- a/libavformat/file.c
++++ b/libavformat/file.c
+@@ -19,6 +19,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "config_components.h"
+ 
+ #include "libavutil/avstring.h"
+@@ -138,6 +139,9 @@
+     .version    = LIBAVUTIL_VERSION_INT,
+ };
+ 
++#if CONFIG_LIBVIVE_PROTOCOLS
++#include <url_file.h>
++#else
+ static int file_read(URLContext *h, unsigned char *buf, int size)
+ {
+     FileContext *c = h->priv_data;
+@@ -150,7 +154,9 @@
+         return AVERROR_EOF;
+     return (ret == -1) ? AVERROR(errno) : ret;
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_PROTOCOLS
+ static int file_write(URLContext *h, const unsigned char *buf, int size)
+ {
+     FileContext *c = h->priv_data;
+@@ -159,6 +165,7 @@
+     ret = write(c->fd, buf, size);
+     return (ret == -1) ? AVERROR(errno) : ret;
+ }
++#endif
+ 
+ static int file_get_handle(URLContext *h)
+ {
+@@ -166,6 +173,7 @@
+     return c->fd;
+ }
+ 
++#if !CONFIG_LIBVIVE_PROTOCOLS
+ static int file_check(URLContext *h, int mask)
+ {
+     int ret = 0;
+@@ -194,6 +202,7 @@
+     }
+     return ret;
+ }
++#endif
+ 
+ #if CONFIG_FD_PROTOCOL || CONFIG_PIPE_PROTOCOL
+ static int fd_dup(URLContext *h, int oldfd)
+@@ -228,6 +237,7 @@
+ }
+ 
+ /* XXX: use llseek */
++#if !CONFIG_LIBVIVE_PROTOCOLS
+ static int64_t file_seek(URLContext *h, int64_t pos, int whence)
+ {
+     FileContext *c = h->priv_data;
+@@ -243,9 +253,11 @@
+ 
+     return ret < 0 ? AVERROR(errno) : ret;
+ }
++#endif
+ 
+ #if CONFIG_FILE_PROTOCOL
+ 
++#if !CONFIG_LIBVIVE_PROTOCOLS
+ static int file_delete(URLContext *h)
+ {
+ #if HAVE_UNISTD_H
+@@ -268,7 +280,9 @@
+     return AVERROR(ENOSYS);
+ #endif /* HAVE_UNISTD_H */
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_PROTOCOLS
+ static int file_move(URLContext *h_src, URLContext *h_dst)
+ {
+     const char *filename_src = h_src->filename;
+@@ -281,7 +295,9 @@
+ 
+     return 0;
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_PROTOCOLS
+ static int file_open(URLContext *h, const char *filename, int flags)
+ {
+     FileContext *c = h->priv_data;
+@@ -330,6 +346,7 @@
+ 
+     return 0;
+ }
++#endif
+ 
+ static int file_open_dir(URLContext *h)
+ {
+@@ -346,6 +363,7 @@
+ #endif /* HAVE_LSTAT */
+ }
+ 
++#if !CONFIG_LIBVIVE_PROTOCOLS
+ static int file_read_dir(URLContext *h, AVIODirEntry **next)
+ {
+ #if HAVE_LSTAT
+@@ -403,6 +421,7 @@
+     return AVERROR(ENOSYS);
+ #endif /* HAVE_LSTAT */
+ }
++#endif
+ 
+ static int file_close_dir(URLContext *h)
+ {
+@@ -438,6 +457,7 @@
+ 
+ #if CONFIG_PIPE_PROTOCOL
+ 
++#if !CONFIG_LIBVIVE_PROTOCOLS
+ static int pipe_open(URLContext *h, const char *filename, int flags)
+ {
+     FileContext *c = h->priv_data;
+@@ -467,6 +487,7 @@
+     h->is_streamed = 1;
+     return 0;
+ }
++#endif
+ 
+ const URLProtocol ff_pipe_protocol = {
+     .name                = "pipe",
+@@ -485,6 +506,7 @@
+ 
+ #if CONFIG_FD_PROTOCOL
+ 
++#if !CONFIG_LIBVIVE_PROTOCOLS
+ static int fd_open(URLContext *h, const char *filename, int flags)
+ {
+     FileContext *c = h->priv_data;
+@@ -512,6 +534,7 @@
+ 
+     return 0;
+ }
++#endif
+ 
+ const URLProtocol ff_fd_protocol = {
+     .name                = "fd",
+--- a/libavformat/concat.c
++++ b/libavformat/concat.c
+@@ -21,6 +21,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include <string.h>
+ 
+ #include "config_components.h"
+@@ -47,6 +48,9 @@
+     uint64_t total_size;
+ };
+ 
++#if CONFIG_LIBVIVE_PROTOCOLS
++#include <url_concat.h>
++#else
+ static av_cold int concat_close(URLContext *h)
+ {
+     int err = 0;
+@@ -61,8 +65,10 @@
+ 
+     return err < 0 ? -1 : 0;
+ }
++#endif
+ 
+ #if CONFIG_CONCAT_PROTOCOL
++#if !CONFIG_LIBVIVE_PROTOCOLS
+ static av_cold int concat_open(URLContext *h, const char *uri, int flags)
+ {
+     char *node_uri = NULL;
+@@ -138,7 +144,9 @@
+     return err;
+ }
+ #endif
+-
++#endif
++
++#if !CONFIG_LIBVIVE_PROTOCOLS
+ static int concat_read(URLContext *h, unsigned char *buf, int size)
+ {
+     int result, total = 0;
+@@ -163,7 +171,9 @@
+     data->current = i;
+     return total ? total : result;
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_PROTOCOLS
+ static int64_t concat_seek(URLContext *h, int64_t pos, int whence)
+ {
+     int64_t result;
+@@ -201,6 +211,7 @@
+     }
+     return result;
+ }
++#endif
+ 
+ #if CONFIG_CONCAT_PROTOCOL
+ const URLProtocol ff_concat_protocol = {
+@@ -215,6 +226,7 @@
+ #endif
+ 
+ #if CONFIG_CONCATF_PROTOCOL
++#if !CONFIG_LIBVIVE_PROTOCOLS
+ static av_cold int concatf_open(URLContext *h, const char *uri, int flags)
+ {
+     AVBPrint bp;
+@@ -318,6 +330,7 @@
+     data->total_size = total_size;
+     return err;
+ }
++#endif
+ 
+ const URLProtocol ff_concatf_protocol = {
+     .name           = "concatf",
+--- a/libavformat/data_uri.c
++++ b/libavformat/data_uri.c
+@@ -18,6 +18,7 @@
+  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include <string.h>
+ #include "libavutil/avstring.h"
+ #include "libavutil/avutil.h"
+@@ -32,6 +33,9 @@
+     size_t pos;
+ } DataContext;
+ 
++#if CONFIG_LIBVIVE_PROTOCOLS
++#include <url_data.h>
++#else
+ static av_cold int data_open(URLContext *h, const char *uri, int flags)
+ {
+     DataContext *dc = h->priv_data;
+@@ -90,6 +94,7 @@
+     }
+     return 0;
+ }
++#endif
+ 
+ static av_cold int data_close(URLContext *h)
+ {
+@@ -99,6 +104,7 @@
+     return 0;
+ }
+ 
++#if !CONFIG_LIBVIVE_PROTOCOLS
+ static int data_read(URLContext *h, unsigned char *buf, int size)
+ {
+     DataContext *dc = h->priv_data;
+@@ -110,6 +116,7 @@
+     dc->pos += size;
+     return size;
+ }
++#endif
+ 
+ const URLProtocol ff_data_protocol = {
+     .name           = "data",
+--- a/libavformat/subfile.c
++++ b/libavformat/subfile.c
+@@ -18,6 +18,7 @@
+  * 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "libavutil/avassert.h"
+ #include "libavutil/avstring.h"
+ #include "libavutil/opt.h"
+@@ -50,6 +51,9 @@
+     .version    = LIBAVUTIL_VERSION_INT,
+ };
+ 
++#if CONFIG_LIBVIVE_PROTOCOLS
++#include <url_subfile.h>
++#else
+ static int slave_seek(URLContext *h)
+ {
+     SubfileContext *c = h->priv_data;
+@@ -64,7 +68,9 @@
+     }
+     return 0;
+ }
++#endif
+ 
++#if !CONFIG_LIBVIVE_PROTOCOLS
+ static int subfile_open(URLContext *h, const char *filename, int flags,
+                         AVDictionary **options)
+ {
+@@ -90,6 +96,7 @@
+     }
+     return 0;
+ }
++#endif
+ 
+ static int subfile_close(URLContext *h)
+ {
+@@ -97,6 +104,7 @@
+     return ffurl_closep(&c->h);
+ }
+ 
++#if !CONFIG_LIBVIVE_PROTOCOLS
+ static int subfile_read(URLContext *h, unsigned char *buf, int size)
+ {
+     SubfileContext *c = h->priv_data;
+@@ -111,7 +119,9 @@
+         c->pos += ret;
+     return ret;
+ }
++#endif
+ 
++#if !CONFIG_LIBVIVE_PROTOCOLS
+ static int64_t subfile_seek(URLContext *h, int64_t pos, int whence)
+ {
+     SubfileContext *c = h->priv_data;
+@@ -144,6 +154,7 @@
+         return ret;
+     return c->pos - c->start;
+ }
++#endif
+ 
+ const URLProtocol ff_subfile_protocol = {
+     .name                = "subfile",
