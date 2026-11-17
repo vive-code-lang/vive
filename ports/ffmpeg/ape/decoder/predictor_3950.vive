@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import predictor_state.vive
+import ../../../../core/std/byte_copy.vive
+
+places: word
+arithmetic wrapping
+
+private fn differences state:mutbytes delay adapt value
+  ape_pwrite(state, delay, 3, value)?
+  sign = ape_psign(value)?
+  ape_pwrite(state, adapt, 3, sign)?
+  previous = ape_pread(state, delay - 1, 3)?
+  delta = value - previous
+  ape_pwrite(state, delay - 1, 3, delta)?
+  sign = ape_psign(delta)?
+  ape_pwrite(state, adapt - 1, 3, sign)?
+
+private fn predict_taps state:mutbytes delay adapt coef count sign -> sum
+  total = 0
+  for j in 0..count
+    c = ape_pread(state, coef + j, 3)?
+    x = ape_pread(state, delay - j, 3)?
+    total += c * x
+    adjust = ape_pread(state, adapt - j, 3)?
+    ape_pwrite(state, coef + j, 3, c + adjust * sign)?
+  return total
+
+private fn lowpass previous value -> next
+  product = previous * 31
+  sar product product 5 64
+  return product + value
+
+private fn stereo_update state:mutbytes cur ch residual mode -> out
+  sign = ape_psign(residual)?
+  delay = cur + (if ch == 0 then 50 else 34)
+  adapt = cur + (if ch == 0 then 18 else 14)
+  old = ape_pread(state, 562 + ch, 3)?
+  differences(state, delay, adapt, old)?
+  pa = predict_taps(state, delay, adapt, 568 + ch * 4, 4, sign)?
+
+  other = ape_pread(state, 564 + (ch ^ 1), 3)?
+  fb = ape_pread(state, 566 + ch, 3)?
+  smoothed = lowpass(fb, 0)?
+  delay = cur + (if ch == 0 then 42 else 26)
+  adapt = cur + (if ch == 0 then 10 else 5)
+  differences(state, delay, adapt, other - smoothed)?
+  pb = predict_taps(state, delay, adapt, 576 + ch * 5, 5, sign)?
+  ape_pwrite(state, 566 + ch, 3, other)?
+
+  if !mode
+    sar pa pa 0 32
+    sar pb pb 1 32
+    last = pa + pb
+    sar last last 10 32
+    last += residual
+    sar last last 0 32
+  else
+    sar pb pb 1 64
+    last = pa + pb
+    sar last last 10 64
+    sar signed residual 0 32
+    last += signed
+  ape_pwrite(state, 562 + ch, 3, last)?
+  fa = ape_pread(state, 564 + ch, 3)?
+  next = lowpass(fa, last)?
+  ape_pwrite(state, 564 + ch, 3, next)?
+  return next
+
+fn ape_predict_3950_mono state left:mutbytes count big
+  cur = ape_pread(state, 586, 3)?
+  current = ape_pread(state, 562, 3)?
+  sar current current 0 32
+  for i in 0..count
+    residual = ape_psample(left, i, big)?
+    sign = ape_psign(residual)?
+    delay, adapt = cur + 50, cur + 18
+    differences(state, delay, adapt, current)?
+    sum = predict_taps(state, delay, adapt, 568, 4, sign)?
+    sar sum sum 10 32
+    current = residual + sum
+    sar current current 0 32
+    fa = ape_pread(state, 564, 3)?
+    sample = lowpass(fa, current)?
+    ape_pwrite(state, 564, 3, sample)?
+    ape_poutput(left, i, big, sample)?
+    ape_pstep(state, edit cur, 3)?
+  ape_pwrite(state, 586, 3, cur)?
+  ape_pwrite(state, 562, 3, current)?
+
+private fn out_of_range value -> out
+  sar sign value 31 32
+  magnitude = ((value ^ sign) - sign) & 0xffffffff
+  return 8388608 < magnitude
+
+private fn stereo_pass state left right:mutbytes count big trial mode edit resolved
+  # Each candidate resumes at its own history cursor. A delivery boundary
+  # can fall anywhere in the 512-position window.
+  cur = ape_pread(state, 586, 3)?
+  for i in 0..count
+    x = ape_psample(left, i, big)?
+    y = ape_psample(right, i, big)?
+    a = stereo_update(state, cur, 0, x, mode)?
+    b = stereo_update(state, cur, 1, y, mode)?
+    ape_poutput(left, i, big, a)?
+    ape_poutput(right, i, big, b)?
+    if trial
+      half = a + ((a >> 31) & 1)
+      sar half half 1 32
+      l = b - half
+      over = out_of_range(l)?
+      other = out_of_range(l + a)?
+      if over | other
+        resolved = mode ^ 1
+        goto end
+    ape_pstep(state, edit cur, 3)?
+  end:
+  ape_pwrite(state, 586, 3, cur)?
+
+private fn copy_part src:bytes dst:mutbytes size
+  invoke byte_copy src[0,size] dst[0,size] _ ?
+
+fn ape_predict_3950_stereo state shadow left right alt_left alt_right:mutbytes count big initial -> resolved
+  choice = initial
+  if initial != 0xffffffffffffffff
+    stereo_pass(state, left, right, count, big, 0, initial, edit choice)?
+    return choice
+  size = count << 2
+  copy_part(state, shadow, 4696)?
+  copy_part(left, alt_left, size)?
+  copy_part(right, alt_right, size)?
+  stereo_pass(state, left, right, count, big, 1, 0, edit choice)?
+  stereo_pass(shadow, alt_left, alt_right, count, big, 1, 1, edit choice)?
+  if choice == 1
+    copy_part(alt_left, left, size)?
+    copy_part(alt_right, right, size)?
+    copy_part(shadow, state, 4696)?
+  return choice

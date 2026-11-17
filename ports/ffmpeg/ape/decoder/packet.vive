@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../bitstream/msb.vive
+import ../../../../core/std/byte_swap.vive
+
+places: word
+places packet:bytes
+places data model:mutbytes
+arithmetic wrapping
+
+fn ape_packet_extent length version -> aligned extent
+  size = length & 0xfffffffffffffffc
+  if version < 3950 return size, size + 2
+  return size, size
+
+# Keep the physical padding readable while tracking the logical packet extent.
+private fn ape_stage packet edit data, aligned extent
+  invoke byte_swap32 packet[0,aligned] data[0,aligned] _ ?
+  for i in aligned..extent
+    data[i] = 0
+
+private fn ape_read_crc data:bytes extent version offset edit at pos -> value
+  if version < 3900
+    limit = (extent - 8) << 3
+    size = data.len - 8
+    skip = if version <= 3800 then offset else (offset << 3) & 0xffffffff
+    if skip >= 0x80000000
+      skip = 0
+    av_msb_skip(edit pos, limit, skip)?
+    invoke av_msb_get data[8,size] pos limit 32 raw ?
+    return raw
+  at += offset
+  guard 6 <= extent - at
+  crc = data.u32be[at]
+  at += 4
+  return crc
+
+# Issue numbers distinguish offset, short packet, sample count, and frame
+# header diagnostics at the AVCodec boundary.
+fn ape_packet_header packet edit data model, aligned extent version -> blocks flags checksum issue
+  ape_stage(packet, edit data, aligned, extent)?
+  n = data.u32be[0]
+  offset = data.u32be[4]
+  at, pos, flag, crc = 8, 0, 0, 0
+  if version >= 3900
+    if offset > 3 return n, 0, 0, 1
+    if offset > extent - 8 return n, 0, 0, 2
+  if !n return n, 0, 0, 3
+  if n > 268435447 return n, 0, 0, 3
+  invoke ape_read_crc data extent version offset at pos raw else bad_header
+  crc = raw
+  if version > 3820
+    if crc & 0x80000000
+      crc &= 0x7fffffff
+      if extent - at < 6
+        goto bad_header
+      flag = data.u32be[at]
+      at += 4
+  if version < 3900
+    write model[0] u32le(pos, 10, 16384, 10, 16384)
+  else
+    at += 1
+    bytes.load first data at else bad_header
+    at += 1
+    write model[0] u32le(at, first, (first >> 1), 128, 0, 10, 16384, 10, 16384)
+  return n, flag, crc, 0
+  bad_header:
+  return n, flag, crc, 4

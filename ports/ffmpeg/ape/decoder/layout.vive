@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+# Monkey's Audio defines up to three adaptive filters for each compression
+# level. A zero order terminates the chain.
+private table ape_orders u16
+  0 0 0
+  16 0 0
+  64 0 0
+  32 256 0
+  16 256 1280
+end
+private table ape_shifts u8
+  0 0 0
+  11 0 0
+  11 0 0
+  10 13 0
+  11 13 15
+end
+
+fn ape_filters level index -> order bits
+  slot = (level / 1000 - 1) * 3 + index
+  return ape_orders[slot], ape_shifts[slot]

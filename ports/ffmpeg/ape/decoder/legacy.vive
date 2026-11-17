@@ -1,0 +1,238 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../bitstream/msb.vive
+import diagnostics.vive
+
+# get_unary(gb, 1, get_bits_left(gb)) counts zeroes and consumes a Stop bit
+# only when one falls in the logical input. Read a word at a time.
+places: word
+arithmetic wrapping
+
+private fn zero_prefix src:bytes edit pos, limit -> value
+  count = 0
+  while pos < limit
+    bits = min(limit - pos, 32)
+    raw = av_msb_peek(src, pos, bits)?
+    if raw
+      clz zeros raw
+      zeros -= 64 - bits
+      pos += zeros + 1
+      return count + zeros
+    pos += bits
+    count += bits
+  return count
+
+private fn ook src:bytes edit pos, limit width -> value
+  quotient = zero_prefix(src, edit pos, limit)?
+  remainder = av_msb_get(src, edit pos, limit, width)?
+  return ((quotient << width) | remainder) & 0xffffffff
+
+private fn store32 dst:mutbytes at value big
+  dst.u32(big)[at] = value
+
+private fn read32 src:bytes at big -> sample = src.u32(big)[at]?
+
+private fn from_unsigned x arithmetic -> value
+  half = x >> 1
+  if arithmetic
+    sar half x 1 32
+  sign = (x & 1) - 1
+  return ((half ^ sign) + 1) & 0xffffffff
+
+private fn series3860 src:bytes, dst:mutbytes, edit pos limit, version count, edit big k sum logger damaged
+  let i at q r value x old threshold extra arithmetic
+  i = 0
+  arithmetic = 0
+  loop:
+  guard i == count -> done, one
+  one:
+  invoke zero_prefix src pos limit q ?
+  guard version <= 3880 -> residual, extended
+  extended:
+  extra = q >> 4
+  extra <<= 2
+  k += extra
+  q &= 15
+  residual:
+  guard k <= 25 -> ordinary, invalid
+  invalid:
+  invoke ape_bad_width logger k ?
+  damaged = 1
+  value = 3199971767
+  drop q
+  goto store
+  ordinary:
+  invoke av_msb_get src pos limit k r ?
+  x = q << k
+  x += r
+  x &= 0xffffffff
+  drop r
+  drop q
+  old = sum + 8
+  old &= 0xffffffff
+  old >>= 4
+  sum += x
+  sum -= old
+  sum &= 0xffffffff
+  guard k == 0 -> upper, lower
+  lower:
+  extra = k + 4
+  threshold = 1 << extra
+  guard sum < threshold -> down, upper
+  upper:
+  extra = k + 5
+  threshold = 1 << extra
+  guard threshold <= sum else map
+  guard k < 24 else map
+  k += 1
+  goto map
+  down:
+  k -= 1
+  map:
+  invoke from_unsigned x arithmetic value ?
+  store:
+  at = i << 2
+  invoke store32 dst at value big ?
+  drop value
+  i += 1
+  goto loop
+  done:
+  return
+
+private fn series0000 src:bytes, dst:mutbytes, edit pos limit, count, edit big k sum
+  let i at width x prior denominator average rem high low arithmetic v n
+  sum = 0
+  i = 0
+  width = 10
+  seed:
+  guard i == count -> convert, seed_bound
+  seed_bound:
+  guard i < 5 else initial
+  invoke ook src pos limit width x ?
+  at = i << 2
+  invoke store32 dst at x big ?
+  sum += x
+  sum &= 0xffffffff
+  drop x
+  i += 1
+  goto seed
+  initial:
+  divmod average rem sum 10 ?
+  clz k average
+  k = 64 - k
+  bootstrap:
+  guard k < 24 else done
+  guard i == count -> convert, long_seed
+  long_seed:
+  guard i < 64 else thresholds
+  invoke ook src pos limit k x ?
+  at = i << 2
+  invoke store32 dst at x big ?
+  sum += x
+  sum &= 0xffffffff
+  drop x
+  i += 1
+  denominator = i << 1
+  divmod average rem sum denominator ?
+  clz k average
+  k = 64 - k
+  goto bootstrap
+  thresholds:
+  average = sum >> 7
+  clz k average
+  k = 64 - k
+  n = k + 7
+  high = 1 << n
+  low = high >> 1
+  select.eq low k 0 0 low
+  sliding:
+  guard i == count -> convert, next
+  next:
+  guard pos < limit
+  invoke ook src pos limit k x ?
+  at = i << 2
+  invoke store32 dst at x big ?
+  at -= 256
+  invoke read32 dst at big prior ?
+  sum += x
+  sum -= prior
+  sum &= 0xffffffff
+  drop x
+  drop prior
+  shrink:
+  guard sum < low -> smaller, grow
+  smaller:
+  k -= 1
+  low >>= 1
+  select.eq low k 0 0 low
+  high >>= 1
+  goto shrink
+  grow:
+  guard high <= sum -> larger, step
+  larger:
+  k += 1
+  guard k <= 24 else done
+  high <<= 1
+  high &= 0xffffffff
+  guard low == 0 -> minimum, double_low
+  minimum:
+  low = 128
+  goto grow
+  double_low:
+  low <<= 1
+  low &= 0xffffffff
+  goto grow
+  step:
+  i += 1
+  goto sliding
+  convert:
+  i = 0
+  arithmetic = 1
+  sign:
+  guard i == count -> done, signed
+  signed:
+  at = i << 2
+  invoke read32 dst at big x ?
+  invoke from_unsigned x arithmetic v ?
+  invoke store32 dst at v big ?
+  drop x
+  drop v
+  i += 1
+  goto sign
+  done:
+  return
+
+private fn series src:bytes, dst:mutbytes, edit pos limit version count big k sum logger damaged
+  guard version < 3860 -> early, later
+  early:
+  invoke series0000 src dst pos limit count big k sum ?
+  return
+  later:
+  invoke series3860 src dst pos limit version count big k sum logger damaged ?
+  return
+
+fn ape_legacy_logged src:bytes, left right model:mutbytes, edit limit version, channels, edit count big logger
+  let pos ky sumy kx sumx damaged
+  pos = model.u32le[0]
+  ky = model.u32le[4]
+  sumy = model.u32le[8]
+  kx = model.u32le[12]
+  sumx = model.u32le[16]
+  damaged = 0
+  invoke series src left pos limit version count big ky sumy logger damaged ?
+  guard channels == 1 -> done, stereo
+  stereo:
+  invoke series src right pos limit version count big kx sumx logger damaged ?
+  done:
+  guard damaged == 0
+  model.u32le[0] = pos
+  model.u32le[4] = ky
+  model.u32le[8] = sumy
+  model.u32le[12] = kx
+  model.u32le[16] = sumx
+  return
+
+fn ape_legacy_decode src:bytes, left right model:mutbytes, edit limit version channels count big
+  let logger
+  logger = 0
+  invoke ape_legacy_logged src left right model limit version channels count big logger ?
+  return

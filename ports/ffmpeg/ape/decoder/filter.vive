@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_ranges.vive
+import ../../../../core/std/byte_io.vive
+import ../../../../core/std/dot_product.vive
+
+places: word
+arithmetic wrapping
+
+private fn put_half state:mutbytes index value big
+  state.u16(big)[index << 1] = value & 65535
+
+private fn decay state:mutbytes at back big
+  index = at - back
+  old = read_i16_order(state, index << 1, big)?
+  sar old old 1 16
+  put_half(state, index, old, big)?
+
+private fn inverse_sign value -> sign
+  if !value return 0
+  return if value < 0x80000000 then 0xffffffffffffffff else 1
+
+# Borrow one writable coefficient table and two read-only spans outside it.
+# The history and adaptation spans may overlap each other.
+private fn dot_views coefficients:mutbytes rest:bytes history change bytes scale big -> sum
+  invoke dot_update_i16 coefficients rest[history,bytes] rest[change,bytes] scale big sum ?
+
+private fn dot_adapt state:mutbytes delay adaptation order scale big -> sum
+  bytes = order << 1
+  history = (delay << 1) - bytes
+  change = (adaptation << 1) - bytes
+  suffix = state.len - bytes
+  invoke dot_views state[0,bytes] state[bytes,suffix] history change bytes scale big sum ?
+
+private fn clipped value -> sample
+  if value <= 32767 return value
+  if value < 0x80000000 return 32767
+  if value < 0xffff8000 return 32768
+  return value & 65535
+
+private fn update_delta state:mutbytes at value version big edit avg
+  if version < 3980
+    tap = 0
+    if value
+      tap = ((value >> 28) & 8) - 4
+    put_half(state, at, tap, big)?
+    decay(state, at, 4, big)?
+    decay(state, at, 8, big)?
+    return
+  sar sign value 31 32
+  magnitude = ((value ^ sign) - sign) & 0xffffffff
+  tap = 0
+  if magnitude
+    first = (avg * 3) < magnitude
+    second = ((avg + avg / 3) & 0xffffffff) < magnitude
+    direction = inverse_sign(value)?
+    tap = (8 << (first + second)) * direction
+  put_half(state, at, tap, big)?
+  difference = magnitude - avg
+  sar correction difference 31 32
+  difference += correction & 15
+  sar difference difference 4 32
+  avg = (avg + difference) & 0xffffffff
+  static for back in [1, 2, 8]
+    decay(state, at, back, big)?
+
+# The SDK adds the rounding bias in the 32-bit filter accumulator. Widening
+# before that addition corrupts valid level-5000 streams.
+fn ape_nn_filter state samples:mutbytes count order shift version cursor average big -> next avg
+  guard cursor < 512, ((order * 3 + 512) << 1) <= state.len, (count << 2) <= samples.len
+  bias = 1 << (shift - 1)
+  position, running = cursor, average
+  for i in 0..count
+    at = i << 2
+    residual = samples.u32(big)[at]
+    direction = inverse_sign(residual)?
+    adaptation = order + position
+    delay = adaptation + order
+    sum = dot_adapt(state, delay, adaptation, order, direction, big)?
+    sum += bias
+    sar prediction sum shift 32
+    value = (residual + prediction) & 0xffffffff
+    samples.u32(big)[at] = value
+    stored = clipped(value)?
+    put_half(state, delay + order, stored, big)?
+    update_delta(state, delay, value, version, big, edit running)?
+    position += 1
+    if position == 512
+      byte_move(edit state, (order + 512) << 1, order << 1, order << 2)?
+      position = 0
+  return position, running
