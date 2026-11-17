@@ -19,8 +19,7 @@ fn sha256_update(edit context, input:bytes)
   size = input.len
   count = context.u64be[32]
   guard count <= 0x1fffffffffffffff
-  room = 0x1fffffffffffffff - count
-  guard size <= room
+  guard size <= 0x1fffffffffffffff - count
   pos = (count & 63) + 40
   count += size
   context.u64be[32] = count

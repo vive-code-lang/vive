@@ -5,9 +5,7 @@ arithmetic wrapping
 
 private fn sha1_rotate(edit value count)
   left = value << count
-  shift = 32 - count
-  right = value >> shift
-  value = left | right
+  value = left | (value >> (32 - count))
   value &= 0xffffffff
 
 

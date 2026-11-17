@@ -16,8 +16,7 @@ arithmetic wrapping
 
 private fn sha256_rotate(edit value, count)
   right = value >> count
-  shift = 32 - count
-  value = ((value << shift) | right) & 0xffffffff
+  value = ((value << (32 - count)) | right) & 0xffffffff
 
 # The schedule uses a right shift for the third term. The round functions
 # rotate all three terms. All inputs and outputs are 32-bit words.

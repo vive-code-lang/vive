@@ -28,8 +28,7 @@ fn graphql_name(src, at) -> first width
   guard ch != 95, ((ch | 32) - 97) >= 26 else advance
   guard pos != start else done
   digit:
-  digit = ch - 48
-  guard digit < 10 else done
+  guard ch - 48 < 10 else done
   advance:
   pos += 1
   goto scan
