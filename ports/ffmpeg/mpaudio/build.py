@@ -16,6 +16,7 @@ from ports.ffmpeg.mpaudio.encoder.build import ENCODER, objects as encoder_objec
 from ports.ffmpeg.mpaudio.parser.build import PARSER, objects as parser_objects
 from ports.ffmpeg.mpaudio.decoder.build import ENTRIES as DECODER, objects as decoder_objects
 from ports.ffmpeg.mpaudio.entropy.build import ENTRY as ENTROPY, objects as entropy_objects
+from ports.ffmpeg.mpaudio.demux.build import ENTRIES as DEMUX, objects as demux_objects
 from ports.ffmpeg.mpaudio.history.build import ENTRIES as HISTORY, objects as history_objects
 from ports.ffmpeg.mpaudio.windows.build import objects as window_objects
 from ports.ffmpeg.mpaudio.tables.build import objects as table_objects
@@ -38,6 +39,7 @@ EXPORTS = COMMON | FIXED_DSP | HEADER | {"mpa_header": "frame", "mp3_side_info":
 
 LAYERS = ("mpa_layer_plan", "mpa_layer_samples", "mpa_layer_factors")
 MPEG_REGISTERED_CALLERS = {
+    "libavformat/mp3dec": DEMUX,
     "libavcodec/mpegaudio_parser": PARSER,
     "libavcodec/mpegaudioenc": ENCODER,
     "libavcodec/mpegaudiodec_fixed": (*COMMON, *FIXED_DSP, *ADU, *LAYERS, *HISTORY, *DECODER, ENTROPY, "mpa_table_intensity"),
@@ -84,6 +86,7 @@ def library(out, native, cc, runtime=None, *, float_core=None):
     objects.extend(parser_objects(out, native, ROOT / "core", cc, runtime=runtime))
     objects.extend(decoder_objects(out, native, cc, runtime))
     objects.extend(entropy_objects(out, native, cc, runtime))
+    objects.extend(demux_objects(out, native, cc, runtime))
     objects.extend(history_objects(out, native, cc, runtime))
     objects.extend(window_objects(out, native, cc, runtime))
     objects.extend(adu_objects(out, native, cc, runtime))
