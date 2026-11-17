@@ -376,7 +376,7 @@
  #include <stdint.h>
  
  #include "libavutil/common.h"      /* offsetof */
-@@ -354,6 +355,9 @@
+@@ -354,9 +355,13 @@
  };
  
  /** number of bytes for each mode */
@@ -386,7 +386,68 @@
  static const uint8_t frame_sizes_nb[N_MODES] = {
      12, 13, 15, 17, 19, 20, 26, 31, 5
  };
-@@ -1649,6 +1653,7 @@
++#endif
+ 
+ /**
+  * Base-5 representation for values 0-124
+@@ -392,6 +397,9 @@
+  *
+  * @note: Taken from Decoder_amr_reset in Q15 using val/1000
+  */
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/amrnbdata_1.h>
++#else
+ static const int8_t lsp_sub4_init[LP_FILTER_ORDER] = {
+     30, 26, 21, 15, 8, 0, -8, -15, -21, -26
+ };
+@@ -1421,6 +1429,7 @@
+     0.291626, 0.328644, 0.383636, 0.405640, 0.438873,
+     0.355560, 0.323120, 0.298065, 0.262238, 0.197876,
+ };
++#endif
+ 
+ // fixed tables
+ 
+@@ -1430,7 +1439,11 @@
+ };
+ 
+ /** 3-bit Gray code to binary lookup table */
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/amrnbdata_2.h>
++#else
+ static const uint8_t gray_decode[8] = { 0, 5, 15, 10, 25, 30, 20, 35 };
++#endif
+ 
+ 
+ // gain tables
+@@ -1450,12 +1463,16 @@
+ };
+ 
+ /** desired mean innovation energy, indexed by active mode */
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/amrnbdata_3.h>
++#else
+ static const float energy_mean[8] = {
+     33.0, 33.0, 33.0, 28.75, 30.0, 36.0, 33.0, 36.0
+ };
+ 
+ /** 4-tap moving average prediction coefficients in reverse order */
+ static const float energy_pred_fac[4] = { 0.19, 0.34, 0.58, 0.68 };
++#endif
+ 
+ /** gain table for 4.75 kbps mode
+  *
+@@ -1623,6 +1640,9 @@
+ 
+ /** impulse response filter tables converted to float from Q15 int32_t
+  * used for anti-sparseness processing */
++#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
++#include <audio_coding_tables/amrnbdata_4.h>
++#else
+ static const float ir_filter_strong_MODE_7k95[AMR_SUBFRAME_SIZE] = {
+  0.817169,  0.024445,  0.076447, -0.020844, -0.042175,  0.017761,  0.018433,
+ -0.038879,  0.107147, -0.179871,  0.138367, -0.015228, -0.059204,  0.091888,
+@@ -1649,6 +1669,7 @@
  -0.050568,  0.051910, -0.062958,  0.080688, -0.093384,  0.088409, -0.060364,
   0.016998,  0.023804, -0.041779,  0.025696,  0.019989,
  };
@@ -394,12 +455,12 @@
  
  static const float * const ir_filters_lookup[2]           = {
      ir_filter_strong,           ir_filter_medium
-@@ -1659,8 +1664,12 @@
+@@ -1659,8 +1680,12 @@
  
  // High-pass coefficients
  
 +#if CONFIG_LIBVIVE_AUDIO_CODING_TABLES
-+#include <audio_coding_tables/amrnbdata_1.h>
++#include <audio_coding_tables/amrnbdata_5.h>
 +#else
  static const float highpass_zeros[2] = { -2.0, 1.0 };
  static const float highpass_poles[2] = { -1.933105469, 0.935913085 };

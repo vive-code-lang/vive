@@ -8,12 +8,20 @@ from audio_codebooks.coding.build import UNITS
 from audio_codebooks.source import cli, import_package
 
 
+def selected(name):
+    # AMR's checked decoder already owns these seven codebook and gain lookups.
+    # Its bit-reordering maps use offsetof into the native frame layout.
+    return not name.startswith("order_MODE_") and name not in {
+        "base_five_table", "track_position", "qua_gain_pit", "qua_gain_code",
+        "gains_MODE_4k75", "gains_high", "gains_low",
+    }
+
+
 def generate(ffmpeg, config, clang, dest):
     """Import the selected FFmpeg speech and audio codebooks."""
-    # Keep the AMR unpacking maps with their native frame offsetof expressions.
     import_package(ffmpeg, config, clang, dest, "audio-coding-tables", "use checked speech and audio codebooks",
                    "audio_coding_tables/dcahuff_0.h", {file: caller for file, (caller, _) in UNITS.items()},
-                   exclude_prefixes=("order_MODE_",))
+                   select=selected)
 
 
 if __name__ == "__main__":
