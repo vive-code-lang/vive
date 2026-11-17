@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "237e804d3cabdb61035875ab4859f3dc6314d5bd",
+  "reviewed_commit": "a3a9ebe41c030c3e2ea17b1a2b1b8659c4584550",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed direct parameter groups, foreign signatures, named call frames and 648 migrated modules"
+  "review_reason": "Reviewed named inputs and modes in logical call expressions"
 }

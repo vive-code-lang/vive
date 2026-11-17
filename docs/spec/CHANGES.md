@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 252 / contract 264 — named input forwarding
+
+S-FRAME-001 admits a forwarded input range in value-producing logical calls. The signature supplies the place names and modes. Success values, refusal payloads and visible edits follow ordinary call elaboration.
+
 ## Draft 251 / contract 263 — direct parameter groups
 
 S-FRAME-001 admits direct parameter groups on logical procedures, providers and named signatures. Type and ownership information elaborate to the same Core frame.
@@ -4421,3 +4425,5 @@ Interface review at `9aa4c44f47062a647a9d7d027e6869d5246a6d83`: Reviewed S-FRAME
 Interface review at `206ecef573dd86fe04b448b4b9b5da53df6f8e89`: Reviewed S-FRAME-001 direct frame-place statements, native refusal payloads and production lowering
 
 Interface review at `237e804d3cabdb61035875ab4859f3dc6314d5bd`: Reviewed direct parameter groups, foreign signatures, named call frames and 648 migrated modules
+
+Interface review at `a3a9ebe41c030c3e2ea17b1a2b1b8659c4584550`: Reviewed named inputs and modes in logical call expressions
