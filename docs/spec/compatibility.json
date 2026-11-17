@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.268",
+  "edition": "0.1-draft.269",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 280,
-  "core_reviewed_commit": "98fc3a415b40ec241448c22cdfb62fbd32ce48f7",
+  "contract_revision": 281,
+  "core_reviewed_commit": "21aaed9e78386811ede612034815d23f5b37c102",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -545,6 +545,25 @@
           "evidence_limits": "Normal transaction: 39 expected statuses, 37 zero/two E_STALE wrapper2; both client APIs unchanged, narrowed policy API refreshed, stale applies preserve files, fresh A-only edit and exact restoration. Actual saved phases: 258 expected statuses, 242 zero/16 trust1; 32 Reference/64 native observations across 16 cells, 32 executable ELFs retired (983040 allocated bytes), process/outer0. Four real snapshots and 16 pre-target frozen publication values, not old unflushed control/fresh substitute. Old publication file originates7172ddcf0, not old normal producer9e6d4027c; additive PROVENANCE preserves distinction. Main S020/full2856 retain original e7be/tools9d5 pins. No new histories, post-match/helper-entry credit, fresh full suite, complete cost or native theorem."
         }
       },
+      "iteration_local_phase_transfers": {
+        "status": "finite-source-core-reference-native-qualified",
+        "rule": "S-OWNER-016",
+        "guide": "surface/tests/resources/iteration-local-phases/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_iteration_local_phases.py",
+        "runtime": "surface/tests/resources/iteration-local-phases/check.py",
+        "cases": "surface/tests/resources/iteration-local-phases/CASES.json",
+        "historical_adoption": "surface/tests/resources/iteration-local-phases/ADOPTION.json",
+        "source_correction": "surface/tests/resources/iteration-local-phases/SOURCE-CORRECTIONS.json",
+        "finalizer_controls": "surface/tests/resources/iteration-local-phases/FINALIZER-OUTPUTS.json",
+        "implementation_tools": "3555c8cd607d0821991dcd46264e910bf81bec75",
+        "scope": "Standalone private ordinary resources, no Source imports; empty loop entry and exactly one current original named take duty. Active private Source/provider plan proves each split/stored arm has one exact private owner FIRST plus at most one scalar. Exact Source identity/finalizer retained even for noninjective physical mappings; no nominal equivalence.",
+        "terminals": "Complete candidate resource map: each private terminal takes its exact Source resource, returns scalar Result fields, consumes physical input on both exits and has no live nonscalar output, including boxed outputs. Any bad member invalidates candidate; actual transfer facts must be nonempty. Legacy S015 fallback remains.",
+        "transport": "Stored carrier uses existing consumed-input/vacancy/tag/field checks; split Ok/Err has one exact live owner per edge and may return original input formal. Arguments precede transfer; owner tracked before selected scalar refinement; all ordinary edges explicitly settle.",
+        "limits": "No public/import/generic/incoming/carried/helper/binding/nesting/loan/pending/header/using/unpack/broad output authority; no implicit normal cleanup, new Core IR/ABI/grant/proof or whole-task gain.",
+        "evidence": "docs/research/results/iteration-local-phases-linux-20261117.json",
+        "evidence_limits": "First050564 build0/63.530s; first93 fails old diagnostic priority only. First runtime fails Reference case1 before native due original Count-bounded inner Byte arithmetic; nine isolated probes0, additive explicit Byte operands preserve all five original blobs/oracles/provider/actor. Corrected3555 build0/62.400s and93pass0/12.745 unittest/12.889354857 supervised. Runtime197expected193zero4trust1/32Reference64native/eight NEW contexts/two fresh instances/count-unrolled/bothmodes/O0O2/eightELFs181968logical196608allocated retired. While Source/API/Core only. First new full regression at3555c8cd607d0821991dcd46264e910bf81bec75 passes2883methods actual0/521.924 unittest/526.092580527009 supervised seconds; no earlier failed full for this slice. Direct module syntax1/Inhabited1/final0 distinct. No general native proof, external-resource, termination, performance or whole-agent claim.",
+        "adoption_limits": "Original0833 split andcb9 other-producer refusal forecasts remain unchanged; deliberate new Source/API/both-Core positives derive from active split transfer only, not another provider mapping. Badterminal01d127 Coreprovider0/unrolledAPI0/emit0/Core ownedjoin1/countwhile oldprofile2 is not Core-positive; new early refusal and unused bad member qualified."
+      },
       "iteration_local_stored_transitions": {
         "status": "finite-source-core-reference-native-qualified",
         "rule": "S-OWNER-015",
@@ -732,6 +751,25 @@
           "tools_evidence": "docs/research/results/surface-count-scopes/tools-summary.json",
           "validation": "Source b6e01: 322 admission actors; Source 43280 / Core b985: 1,358 actors, 39 histories, 156 Reference / 468 native observations, 144 exact grant denials and retirements. Source 8d9a: 90 tool actors; separate informed Source da740: 44 actors, two Reference / six native observations, six grant denials and retirements. Exact producing pins remain in compact summaries."
         }
+      },
+      "iteration_local_phase_transfers": {
+        "status": "finite-source-core-reference-native-qualified",
+        "rule": "S-OWNER-016",
+        "guide": "surface/tests/resources/iteration-local-phases/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_iteration_local_phases.py",
+        "runtime": "surface/tests/resources/iteration-local-phases/check.py",
+        "cases": "surface/tests/resources/iteration-local-phases/CASES.json",
+        "historical_adoption": "surface/tests/resources/iteration-local-phases/ADOPTION.json",
+        "source_correction": "surface/tests/resources/iteration-local-phases/SOURCE-CORRECTIONS.json",
+        "finalizer_controls": "surface/tests/resources/iteration-local-phases/FINALIZER-OUTPUTS.json",
+        "implementation_tools": "3555c8cd607d0821991dcd46264e910bf81bec75",
+        "scope": "Standalone private ordinary resources, no Source imports; empty loop entry and exactly one current original named take duty. Active private Source/provider plan proves each split/stored arm has one exact private owner FIRST plus at most one scalar. Exact Source identity/finalizer retained even for noninjective physical mappings; no nominal equivalence.",
+        "terminals": "Complete candidate resource map: each private terminal takes its exact Source resource, returns scalar Result fields, consumes physical input on both exits and has no live nonscalar output, including boxed outputs. Any bad member invalidates candidate; actual transfer facts must be nonempty. Legacy S015 fallback remains.",
+        "transport": "Stored carrier uses existing consumed-input/vacancy/tag/field checks; split Ok/Err has one exact live owner per edge and may return original input formal. Arguments precede transfer; owner tracked before selected scalar refinement; all ordinary edges explicitly settle.",
+        "limits": "No public/import/generic/incoming/carried/helper/binding/nesting/loan/pending/header/using/unpack/broad output authority; no implicit normal cleanup, new Core IR/ABI/grant/proof or whole-task gain.",
+        "evidence": "docs/research/results/iteration-local-phases-linux-20261117.json",
+        "evidence_limits": "First050564 build0/63.530s; first93 fails old diagnostic priority only. First runtime fails Reference case1 before native due original Count-bounded inner Byte arithmetic; nine isolated probes0, additive explicit Byte operands preserve all five original blobs/oracles/provider/actor. Corrected3555 build0/62.400s and93pass0/12.745 unittest/12.889354857 supervised. Runtime197expected193zero4trust1/32Reference64native/eight NEW contexts/two fresh instances/count-unrolled/bothmodes/O0O2/eightELFs181968logical196608allocated retired. While Source/API/Core only. First new full regression at3555c8cd607d0821991dcd46264e910bf81bec75 passes2883methods actual0/521.924 unittest/526.092580527009 supervised seconds; no earlier failed full for this slice. Direct module syntax1/Inhabited1/final0 distinct. No general native proof, external-resource, termination, performance or whole-agent claim.",
+        "adoption_limits": "Original0833 split andcb9 other-producer refusal forecasts remain unchanged; deliberate new Source/API/both-Core positives derive from active split transfer only, not another provider mapping. Badterminal01d127 Coreprovider0/unrolledAPI0/emit0/Core ownedjoin1/countwhile oldprofile2 is not Core-positive; new early refusal and unused bad member qualified."
       },
       "iteration_local_stored_transitions": {
         "status": "finite-source-core-reference-native-qualified",
@@ -1666,6 +1704,25 @@
           "provenance": "surface/tests/modules/public-envelope-returns/normal-tools/PROVENANCE.json",
           "evidence_limits": "Normal transaction: 39 expected statuses, 37 zero/two E_STALE wrapper2; both client APIs unchanged, narrowed policy API refreshed, stale applies preserve files, fresh A-only edit and exact restoration. Actual saved phases: 258 expected statuses, 242 zero/16 trust1; 32 Reference/64 native observations across 16 cells, 32 executable ELFs retired (983040 allocated bytes), process/outer0. Four real snapshots and 16 pre-target frozen publication values, not old unflushed control/fresh substitute. Old publication file originates7172ddcf0, not old normal producer9e6d4027c; additive PROVENANCE preserves distinction. Main S020/full2856 retain original e7be/tools9d5 pins. No new histories, post-match/helper-entry credit, fresh full suite, complete cost or native theorem."
         }
+      },
+      "iteration_local_phase_transfers": {
+        "status": "finite-source-core-reference-native-qualified",
+        "rule": "S-OWNER-016",
+        "guide": "surface/tests/resources/iteration-local-phases/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_iteration_local_phases.py",
+        "runtime": "surface/tests/resources/iteration-local-phases/check.py",
+        "cases": "surface/tests/resources/iteration-local-phases/CASES.json",
+        "historical_adoption": "surface/tests/resources/iteration-local-phases/ADOPTION.json",
+        "source_correction": "surface/tests/resources/iteration-local-phases/SOURCE-CORRECTIONS.json",
+        "finalizer_controls": "surface/tests/resources/iteration-local-phases/FINALIZER-OUTPUTS.json",
+        "implementation_tools": "3555c8cd607d0821991dcd46264e910bf81bec75",
+        "scope": "Standalone private ordinary resources, no Source imports; empty loop entry and exactly one current original named take duty. Active private Source/provider plan proves each split/stored arm has one exact private owner FIRST plus at most one scalar. Exact Source identity/finalizer retained even for noninjective physical mappings; no nominal equivalence.",
+        "terminals": "Complete candidate resource map: each private terminal takes its exact Source resource, returns scalar Result fields, consumes physical input on both exits and has no live nonscalar output, including boxed outputs. Any bad member invalidates candidate; actual transfer facts must be nonempty. Legacy S015 fallback remains.",
+        "transport": "Stored carrier uses existing consumed-input/vacancy/tag/field checks; split Ok/Err has one exact live owner per edge and may return original input formal. Arguments precede transfer; owner tracked before selected scalar refinement; all ordinary edges explicitly settle.",
+        "limits": "No public/import/generic/incoming/carried/helper/binding/nesting/loan/pending/header/using/unpack/broad output authority; no implicit normal cleanup, new Core IR/ABI/grant/proof or whole-task gain.",
+        "evidence": "docs/research/results/iteration-local-phases-linux-20261117.json",
+        "evidence_limits": "First050564 build0/63.530s; first93 fails old diagnostic priority only. First runtime fails Reference case1 before native due original Count-bounded inner Byte arithmetic; nine isolated probes0, additive explicit Byte operands preserve all five original blobs/oracles/provider/actor. Corrected3555 build0/62.400s and93pass0/12.745 unittest/12.889354857 supervised. Runtime197expected193zero4trust1/32Reference64native/eight NEW contexts/two fresh instances/count-unrolled/bothmodes/O0O2/eightELFs181968logical196608allocated retired. While Source/API/Core only. First new full regression at3555c8cd607d0821991dcd46264e910bf81bec75 passes2883methods actual0/521.924 unittest/526.092580527009 supervised seconds; no earlier failed full for this slice. Direct module syntax1/Inhabited1/final0 distinct. No general native proof, external-resource, termination, performance or whole-agent claim.",
+        "adoption_limits": "Original0833 split andcb9 other-producer refusal forecasts remain unchanged; deliberate new Source/API/both-Core positives derive from active split transfer only, not another provider mapping. Badterminal01d127 Coreprovider0/unrolledAPI0/emit0/Core ownedjoin1/countwhile oldprofile2 is not Core-positive; new early refusal and unused bad member qualified."
       },
       "iteration_local_stored_transitions": {
         "status": "finite-source-core-reference-native-qualified",
@@ -7679,6 +7736,25 @@
         "provenance": "surface/tests/modules/public-envelope-returns/normal-tools/PROVENANCE.json",
         "evidence_limits": "Normal transaction: 39 expected statuses, 37 zero/two E_STALE wrapper2; both client APIs unchanged, narrowed policy API refreshed, stale applies preserve files, fresh A-only edit and exact restoration. Actual saved phases: 258 expected statuses, 242 zero/16 trust1; 32 Reference/64 native observations across 16 cells, 32 executable ELFs retired (983040 allocated bytes), process/outer0. Four real snapshots and 16 pre-target frozen publication values, not old unflushed control/fresh substitute. Old publication file originates7172ddcf0, not old normal producer9e6d4027c; additive PROVENANCE preserves distinction. Main S020/full2856 retain original e7be/tools9d5 pins. No new histories, post-match/helper-entry credit, fresh full suite, complete cost or native theorem."
       }
+    },
+    "iteration_local_phase_transfers": {
+      "status": "finite-source-core-reference-native-qualified",
+      "rule": "S-OWNER-016",
+      "guide": "surface/tests/resources/iteration-local-phases/CONTRACT.md",
+      "source_tests": "surface/tests/component/test_iteration_local_phases.py",
+      "runtime": "surface/tests/resources/iteration-local-phases/check.py",
+      "cases": "surface/tests/resources/iteration-local-phases/CASES.json",
+      "historical_adoption": "surface/tests/resources/iteration-local-phases/ADOPTION.json",
+      "source_correction": "surface/tests/resources/iteration-local-phases/SOURCE-CORRECTIONS.json",
+      "finalizer_controls": "surface/tests/resources/iteration-local-phases/FINALIZER-OUTPUTS.json",
+      "implementation_tools": "3555c8cd607d0821991dcd46264e910bf81bec75",
+      "scope": "Standalone private ordinary resources, no Source imports; empty loop entry and exactly one current original named take duty. Active private Source/provider plan proves each split/stored arm has one exact private owner FIRST plus at most one scalar. Exact Source identity/finalizer retained even for noninjective physical mappings; no nominal equivalence.",
+      "terminals": "Complete candidate resource map: each private terminal takes its exact Source resource, returns scalar Result fields, consumes physical input on both exits and has no live nonscalar output, including boxed outputs. Any bad member invalidates candidate; actual transfer facts must be nonempty. Legacy S015 fallback remains.",
+      "transport": "Stored carrier uses existing consumed-input/vacancy/tag/field checks; split Ok/Err has one exact live owner per edge and may return original input formal. Arguments precede transfer; owner tracked before selected scalar refinement; all ordinary edges explicitly settle.",
+      "limits": "No public/import/generic/incoming/carried/helper/binding/nesting/loan/pending/header/using/unpack/broad output authority; no implicit normal cleanup, new Core IR/ABI/grant/proof or whole-task gain.",
+      "evidence": "docs/research/results/iteration-local-phases-linux-20261117.json",
+      "evidence_limits": "First050564 build0/63.530s; first93 fails old diagnostic priority only. First runtime fails Reference case1 before native due original Count-bounded inner Byte arithmetic; nine isolated probes0, additive explicit Byte operands preserve all five original blobs/oracles/provider/actor. Corrected3555 build0/62.400s and93pass0/12.745 unittest/12.889354857 supervised. Runtime197expected193zero4trust1/32Reference64native/eight NEW contexts/two fresh instances/count-unrolled/bothmodes/O0O2/eightELFs181968logical196608allocated retired. While Source/API/Core only. First new full regression at3555c8cd607d0821991dcd46264e910bf81bec75 passes2883methods actual0/521.924 unittest/526.092580527009 supervised seconds; no earlier failed full for this slice. Direct module syntax1/Inhabited1/final0 distinct. No general native proof, external-resource, termination, performance or whole-agent claim.",
+      "adoption_limits": "Original0833 split andcb9 other-producer refusal forecasts remain unchanged; deliberate new Source/API/both-Core positives derive from active split transfer only, not another provider mapping. Badterminal01d127 Coreprovider0/unrolledAPI0/emit0/Core ownedjoin1/countwhile oldprofile2 is not Core-positive; new early refusal and unused bad member qualified."
     },
     "iteration_local_stored_transitions": {
       "status": "finite-source-core-reference-native-qualified",

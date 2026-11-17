@@ -1,5 +1,28 @@
 # Specification changes
 
+## Draft 269 / contract 281 — checked private ordinary phase transfers
+
+S-OWNER-016 projects each active private provider's checked split/stored owner
+transfer, preserving exact Source nominals, finalizer origins and physical edge
+provenance. A complete private scalar-Result terminal map cannot produce fresh
+owners or boxes; any bad member invalidates the candidate. One current duty,
+empty loop entry and explicit settlement remain. Counts' multi-resource shape
+preflight is eligibility only; S-OWNER-015 stays a separate fallback. No Core
+representation, instruction, ABI, grant or proof changes.
+
+Original split/other-producer forecasts remain frozen with additive Source/Core
+adoptions. Original050564 build0 and focused diagnostic-priority failure remain
+separate from corrected3555 build0/focused93pass0. The first runtime fails before
+native on Count-bound inner arithmetic; nine probes0 and an additive explicit
+Byte-operand recipe preserve original five blobs, provider, actor and oracles.
+Corrected runtime197 expected statuses passes (193zero/four trust refusals1),
+32Reference/64native over eight new contexts/two instances; count/unrolled both
+modes/O0/O2, eight executables retired196608 allocated bytes. While Source/Core
+only. First new full at corrected3555 passes2883 methods actual0 (521.924
+unittest/526.092580527009 supervised seconds); no failed full precedes it.
+No physical-resource, general native, performance
+or whole-task claim. See [S-OWNER-016](../../surface/spec/SPEC.md#s-owner-016).
+
 ## Draft 268 / contract 280 — checked iteration-local stored transitions
 
 S-OWNER-015 adds only direct full matches of actual checked stored providers,
@@ -4763,3 +4786,5 @@ Interface review at `656f99cc947bf87b48d4ab44b83a1f7c376206fe`: Reviewed S-OWNER
 Interface review at `5aea28fa3f8ffd33d186d213790f4dc7e217db1b`: Reviewed dff9 native Region Plan/Emit and WorkerBody dispatch: explicit region policy, geometry preflight/structured rank checks/original-worker fallback with unchanged IR/ABI/grants/proof. Merged6bcb build0, subsequent GCC region/default+off-contract and ambient0, affected20 pass0 at5aea; old full/conformance pins remain separate
 
 Interface review at `98fc3a415b40ec241448c22cdfb62fbd32ce48f7`: Reviewed S015 Counts preliminary private owner-first shape deferral, Pipeline actual stored-provider identity projection and Ownership exact private prototype/result/original named take-duty eligibility. Existing lowering/IR/ABI and S013 entry/body/settlement remain; tools46f96,88focus/runtime197expected32Reference64native atcfee and separate0833/cb9 authority89/90 pass. Full2874 remains pre-slice; preserve failures/adoptions and nominal/finalizer origins
+
+Interface review at `21aaed9e78386811ede612034815d23f5b37c102`: Reviewed S016 actual producer split/stored projections and exact Source resource/finalizer maps in new Ownership/Iteration, consumed-input versus returned-formal masks, scalar/nonproducing terminal eligibility, whole-map validity and preliminary owning-outcome count deferral with legacy S015 fallback. Corrected3555 build/focused93/runtime197expected32Reference64native/full2883 pass; preserve050564 first failures, dde3 explicitByte fixture correction,9probes and original five blobs. No CoreIR/ABI/proof change.

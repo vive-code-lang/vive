@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "98fc3a415b40ec241448c22cdfb62fbd32ce48f7",
+  "reviewed_commit": "21aaed9e78386811ede612034815d23f5b37c102",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2506,6 +2506,9 @@
       "path": "core/Vive/Surface/Ownership.lean"
     },
     {
+      "path": "core/Vive/Surface/Ownership/Iteration.lean"
+    },
+    {
       "path": "core/Vive/Surface/Effects.lean"
     },
     {
@@ -2599,5 +2602,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed S015 Counts preliminary private owner-first shape deferral, Pipeline actual stored-provider identity projection and Ownership exact private prototype/result/original named take-duty eligibility. Existing lowering/IR/ABI and S013 entry/body/settlement remain; tools46f96,88focus/runtime197expected32Reference64native atcfee and separate0833/cb9 authority89/90 pass. Full2874 remains pre-slice; preserve failures/adoptions and nominal/finalizer origins"
+  "review_reason": "Reviewed S016 actual producer split/stored projections and exact Source resource/finalizer maps in new Ownership/Iteration, consumed-input versus returned-formal masks, scalar/nonproducing terminal eligibility, whole-map validity and preliminary owning-outcome count deferral with legacy S015 fallback. Corrected3555 build/focused93/runtime197expected32Reference64native/full2883 pass; preserve050564 first failures, dde3 explicitByte fixture correction,9probes and original five blobs. No CoreIR/ABI/proof change."
 }
