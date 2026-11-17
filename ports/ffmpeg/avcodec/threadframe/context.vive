@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Move public decoder settings and thread-safe hardware state between contexts.
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+fn thread_context_copy src:bytes dst:mutbytes layout:bytes big
+  at = 0
+  while at < layout.len
+    off = layout.u32(big)[at]?
+    bytes = layout.u32(big)[at + 4]?
+    invoke byte_copy_into(src[off,bytes], dst[off,bytes]) ?
+    at += 8
+
+extern c copy_fields dst src user = ff_wctx_fields
+extern c get_hooks dst -> codec normal user = ff_wctx_hooks
+extern c call_hook codec dst src user -> rc = ff_wctx_call_hook
+extern c channel_layout dst src -> rc = ff_wctx_channels
+extern c frames dst src -> dstref srcref dstdata srcdata = ff_wctx_frames
+extern c drop_frames dst = ff_wctx_drop_frames
+extern c retain_frames dst src -> acquired = ff_wctx_retain_frames
+extern c hardware_flags dst src = ff_wctx_flags
+extern c share_pool dst src = ff_wctx_pool
+extern c sync_decode dst src = ff_wctx_sync_decode
+extern c thread_of ctx -> thread = ff_tf_worker
+extern c check_hardware dst thread = ff_wctx_check
+extern c safe_worker thread -> safe = ff_wctx_safe
+extern c same_hardware dst src -> same = ff_wctx_same
+extern c uninit_hardware dst = ff_wctx_uninit
+extern c set_threadsafe thread value = ff_tf_set_threadsafe
+extern c source_hardware src -> hw private_size hook = ff_wctx_source
+extern c has_hardware dst -> present = ff_wctx_has
+extern c checked_alloc dst hw count -> acquired = ff_wctx_alloc
+extern c bind_hardware dst src = ff_wctx_bind
+extern c check_same dst src = ff_wctx_check_same
+extern c update_hardware hw dst src -> rc = ff_wctx_update
+extern c log_hardware dst = ff_wctx_log
+extern c memory_error() -> rc = ff_wctx_memory
+
+fn thread_context_sync dst src user -> status
+  codec, normal, user_hook = get_hooks(dst)?
+  rc = 0
+  if dst != src && (user || normal)
+    copy_fields dst src 0 ?
+    rc = channel_layout(dst, src)?
+    guard rc < 0x80000000 else exit
+    dref, sref, dd, sd = frames(dst, src)?
+    if (!dref != !sref) || (dref && dd != sd)
+      drop_frames dst ?
+      if sref
+        present = retain_frames(dst, src)?
+        guard present else oom
+    hardware_flags dst src ?
+    share_pool dst src ?
+    sync_decode dst src ?
+  if user
+    if user_hook
+      rc = call_hook(codec, dst, src, 1)?
+    return rc
+  from = thread_of(src)?
+  to = thread_of(dst)?
+  if normal
+    rc = call_hook(codec, dst, src, 0)?
+    guard rc < 0x80000000 else exit
+  check_hardware dst to ?
+  old = safe_worker(to)?
+  if old
+    safe = safe_worker(from)?
+    same = same_hardware(dst, src)?
+    if !safe || !same
+      uninit_hardware dst ?
+      set_threadsafe to 0 ?
+  safe = safe_worker(from)?
+  guard safe else exit
+  hw, bytes, hook = source_hardware(src)?
+  bound = has_hardware(dst)?
+  if !bound
+    if bytes
+      acquired = checked_alloc(dst, hw, bytes)?
+      guard acquired else oom
+    bind_hardware dst src ?
+  check_same dst src ?
+  if hook
+    rc = update_hardware(hw, dst, src)?
+    if rc >= 0x80000000
+      log_hardware dst ?
+      uninit_hardware dst ?
+      return rc
+  set_threadsafe to 1 ?
+  exit:
+  return rc
+  oom:
+  return memory_error()?
+
+extern c last_props ctx -> packet = ff_wctx_props
+extern c unref packet = ff_wk_unref_packet
+extern c copy_props dst src -> rc = ff_wctx_copy_props
+
+fn thread_context_from_user dst src -> status
+  if dst != src
+    copy_fields dst src 1 ?
+  props = last_props(dst)?
+  unref props ?
+  incoming = last_props(src)?
+  rc = copy_props(props, incoming)?
+  if rc >= 0x80000000
+    return rc
+  return 0
