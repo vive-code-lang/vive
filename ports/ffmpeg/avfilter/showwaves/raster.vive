@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Waveform drawing from FFmpeg, Copyright (c) 2012 Stefano Sabatini.
+import ../../../../core/std/ambient_f64.vive
+
+places: word
+arithmetic wrapping
+
+# Keep each logarithmic/root transform and its signed position in the
+# same native expression. Clang can then reproduce the host's rounding
+# when it folds the constant denominator.
+static for (shape, curve, limit) in [(logarithmic, log10, 0x40e0000000000000), (square, sqrt, 0x40dfffc000000000), (cubic, cbrt, 0x40dfffc000000000)]
+  private ambient amplitude_{shape} f64.native_expr curve(from_u32(x0)) * from_i32(x1) / curve(bits(limit))
+  private ambient position_{shape} f64.native_expr from_i32(x1) - select(from_i32(x2) > bits(0), bits(0x3ff0000000000000), bits(0xbff0000000000000)) * (curve(from_u32(x0)) * from_i32(x1) / curve(bits(limit)))
+
+  private fn row_{shape} argument span sample centered -> position:f64
+    if centered
+      invoke amplitude_{shape} argument span position ?
+      return
+    invoke position_{shape} argument span sample position ?
+
+private fn signed16 raw -> n
+  bits = raw & 65535
+  if bits >= 32768 return bits - 65536
+  return bits
+
+fn wave_height height mode scale sample -> y
+  signed = signed16(sample)?
+  negative = signed >> 63
+  magnitude = if negative then 0 - signed else signed
+  if mode == 3
+    zero, direction, span = 0, 1, height
+  else
+    zero = height >> 1
+    span = zero
+    direction = if !negative && magnitude then 0xffffffffffffffff else 1
+  if !scale
+    # av_rescale rounds a tie away from zero; 32767 is odd.
+    offset = (magnitude * span + 16383) / 32767
+    return zero + direction * offset
+  let pos:f64
+  centered = mode == 3
+  if scale == 1
+    argument = 1 + magnitude
+    invoke row_logarithmic argument span signed centered pos ?
+  else
+    if scale == 2
+      invoke row_square magnitude span signed centered pos ?
+    else
+      invoke row_cubic magnitude span signed centered pos ?
+  ambient_f64_trunc_i32 pos y ?
+
+private fn row_range height mode position previous -> start stop
+  if mode == 3
+    # Center the span on its channel. INT16_MIN can exceed full scale by
+    # one pixel, so intersect with the visible interval before writing.
+    length = min(height,position)
+    first = (height - length) >> 1
+    return first, first + length
+  if mode == 1
+    middle = height >> 1
+    y = if position >> 63 then 0 else min(position, height - 1)
+    if middle > y
+      first = signed16(y)?
+      if first >> 63 return 0, middle
+      return first, middle
+    return middle, y
+  if position >= height return 0, 0
+  if mode == 2 && previous
+    old = signed16(previous)?
+    if old >> 63 return 0, position + 1
+    if old < position return old + 1, position + 1
+    if old > position return position, min(old,height)
+  return position, position + 1
+
+fn wave_draw pic:mutbytes base height stride pixel_bytes mode scale full sample previous color -> next_previous
+  pos = wave_height(height,mode,scale,sample)?
+  start, stop = row_range(height,mode,pos,previous & 65535)?
+  at = base + start * stride
+  for row in start..stop
+    if pixel_bytes == 1
+      pic[at] = (pic[at] + color) & 255
+    else
+      if full
+        pic.u32le[at] = color
+      else
+        static for component in [0, 1, 2, 3]
+          offset = at + component
+          byte = color >> (component * 8)
+          pic[offset] = (pic[offset] + byte) & 255
+    at += stride
+  if mode == 2 return pos & 65535
+  return previous & 65535
