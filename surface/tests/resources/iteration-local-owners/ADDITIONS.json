@@ -1,0 +1,19 @@
+{
+  "schema": "iteration-local-additive-source-control-1",
+  "status": "Additive frozen after1125187 packet, before new implementation target; original15refusals unchanged",
+  "parent_packet": "112518708ac64f2e81d1721285791b66cdfad5ce",
+  "rows": [
+    {
+      "id": "nested-body",
+      "source": "nested-body.vive",
+      "recipe": "sources.source(count): wrap original count in outer Count(1) loop, preserve every original body statement",
+      "expected": "semantic refusal; body permit is top-level only, never inherited into nested loop body",
+      "runtime": "not run; no native/Reference observation or newhistory claim"
+    }
+  ],
+  "historical_report_control": {
+    "path": "surface/tests/resources/count-iteration/rejections/cases.json",
+    "id": "acquire-without-entry-owner-in-loop",
+    "expected": "remain refused: Report is named outcome outside scalar/scalarResult enclosing output profile; originalSource/history unchanged"
+  }
+}

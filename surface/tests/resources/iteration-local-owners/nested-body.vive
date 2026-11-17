@@ -1,0 +1,48 @@
+module iteration_local;
+pub domain Count = 0..3;
+pub domain Mode = 0..4;
+domain Byte = 0..63;
+pub domain Total = 0..255;
+pub domain Code = 0..63;
+domain Done = 0..0;
+domain Tiny = 0..0;
+resource Reader using close_reader;
+open_reader(index:Count)->Result[Reader,Code] = iteration_open;
+read_reader(edit reader:Reader)->Result[Byte,Code] = iteration_read;
+close_reader(take reader:Reader)->Result[Done,Code] = iteration_close;
+
+pub run(limit:Count,mode:Mode)->Result[Total,Code] {
+  total:Total := 0;
+  for outer in 0..Count(1) {
+  for i in 0..limit {
+    match open_reader(i) {
+      Err(code) => { return Err(code); }
+      Ok(h) => {
+        match read_reader(h) {
+          Err(code) => {
+            match close_reader(h) {
+              Ok(_) => { return Err(code); }
+              Err(_) => { return Err(code); }
+            }
+          }
+          Ok(value) => {
+            total = total+Total(value);
+            if mode==3 { if i==1 { checked := Tiny(i); } }
+            // Main explicit consuming settlement, both exits consume h.
+            match close_reader(h) {
+              Err(code) => { return Err(code); }
+              Ok(_) => {
+                if mode==4 { if i==1 { checked := Tiny(i); } }
+                if mode==1 { if i==1 { break; } }
+                if mode==2 { if i==1 { return Ok(total); } }
+                if i==0 { continue; }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  }
+  return Ok(total);
+}
