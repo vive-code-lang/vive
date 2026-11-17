@@ -1,0 +1,47 @@
+--- a/configure
++++ b/configure
+@@ -296,6 +296,7 @@
+   --enable-libvidstab      enable video stabilization using vid.stab [no]
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
++  --enable-libvive-encryption use checked packet encryption metadata in libavutil [no]
+   --enable-libvorbis       enable Vorbis en/decoding via libvorbis,
+                            native implementation exists [no]
+   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
+@@ -2099,6 +2100,7 @@
+     libuavs3d
+     libv4l2
+     libvmaf
++    libvive_encryption
+     libvorbis
+     libvpx
+     libvvenc
+@@ -7392,6 +7394,8 @@
+ enabled libvmaf           && check_pkg_config libvmaf_cuda "libvmaf >= 2.0.0" libvmaf_cuda.h vmaf_cuda_state_init
+ enabled libvo_amrwbenc    && { check_pkg_config libvo_amrwbenc vo-amrwbenc vo-amrwbenc/enc_if.h E_IF_init ||
+                                require libvo_amrwbenc vo-amrwbenc/enc_if.h E_IF_init -lvo-amrwbenc; }
++enabled libvive_encryption       && { require libvive_encryption vive_encryption.h vive_enc_packet_size -lvive_encryption;
++                               avutil_extralibs="$avutil_extralibs libvive_encryption_extralibs"; }
+ enabled libvorbis         && require_pkg_config libvorbis vorbis vorbis/codec.h vorbis_info_init &&
+                              require_pkg_config libvorbisenc vorbisenc vorbis/vorbisenc.h vorbis_encode_init
+ 
+--- a/libavutil/encryption_info.c
++++ b/libavutil/encryption_info.c
+@@ -22,6 +22,11 @@
+ #include "mem.h"
+ #include "intreadwrite.h"
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_ENCRYPTION
++#include "encryption_adapter.h"
++#else
++
+ #define FF_ENCRYPTION_INFO_EXTRA 24
+ 
+ // The format of the AVEncryptionInfo side data:
+@@ -341,3 +346,5 @@
+ 
+     return buffer;
+ }
++
++#endif
