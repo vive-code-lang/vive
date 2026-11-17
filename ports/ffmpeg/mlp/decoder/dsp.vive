@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MLP reconstruction from FFmpeg's mlpdsp.c, copyright 2007–2008 Ian
+# Caulfield and 2009 Ramiro Polla.
+places: word
+places samples dst:mutbytes
+places coeff bypass noise assign shifts src:bytes
+arithmetic wrapping
+namespace mlp
+
+private fn dot record:bytes hbase cbase order -> total
+  i = sum = 0
+  while i < order
+    at = i << 2
+    x = record.u32le[hbase + at]
+    y = record.u32le[cbase + at]
+    sext x x 32
+    sext y y 32
+    sum += x * y
+    i += 1
+  return sum
+
+private fn remember record:mutbytes base count value
+  i = count - 1
+  while i
+    at = base + (i << 2)
+    record.u32le[at] = record.u32le[at - 4]
+    i -= 1
+  record.u32le[base] = value & 0xffffffff
+
+# Histories keep the newest eight FIR values followed by four IIR values.
+# Coefficients use eight slots per filter, as in the coded channel record.
+private fn reconstruct samples, record:bytes, pos fir iir shift mask -> sample prediction
+  a = dot(record, 76, 12, fir)?
+  b = dot(record, 108, 44, iir)?
+  p = a + b
+  sar p p shift 64
+  residual = samples.u32le[pos]
+  value = (p + residual) & mask & 0xffffffff
+  samples.u32le[pos] = value
+  return value, p
+
+fn filter samples record:mutbytes, count channel quant
+  fir = record[0]
+  iir = record[1]
+  shift = record[2]
+  mask = 0 - (1 << quant)
+  pos = channel << 2
+  row = 0
+  while row < count
+    value, predicted = reconstruct(samples, record, pos, fir, iir, shift, mask)?
+    remember(record, 76, 8, value)?
+    remember(record, 108, 4, value - predicted)?
+    pos += 32
+    row += 1
+
+# The x86 inline filter executes its first iteration even when an earlier
+# invalid block has left the count at zero. FFmpeg then restores the original
+# histories. A later substream can still consume that one reconstructed sample.
+fn filter_empty samples, record:bytes, row channel quant
+  pos = (row << 5) + (channel << 2)
+  mask = 0 - (1 << quant)
+  value, prediction = reconstruct(samples, record, pos, record[0], record[1], record[2], mask)?
+
+fn rematrix samples coeff bypass noise count mat dest maxchan noise_shift power quant matrices
+  index = matrices - mat
+  step = 2 * index + 1
+  mask = 0 - (1 << quant)
+  row = 0
+  while row < count
+    base = row << 5
+    ch = sum = 0
+    while ch <= maxchan
+      off = ch << 2
+      x = samples.u32le[base + off]
+      y = coeff.u32le[off]
+      sext x x 32
+      sext y y 32
+      sum += x * y
+      ch += 1
+    if noise_shift
+      index &= power - 1
+      random = noise[index]
+      sext random random 8
+      sum += random << (noise_shift + 7)
+      index += step
+    sar sum sum 14 64
+    lsb = bypass[(row << 3) + mat]
+    samples.u32le[base + (dest << 2)] = ((sum & mask) + lsb) & 0xffffffff
+    row += 1
+
+fn pack src edit dst, assign shifts count channels seed wide big -> checksum
+  check = seed
+  row = out = 0
+  while row < count
+    ch = 0
+    while ch < channels
+      mat = assign[ch]
+      shift = shifts[mat]
+      sample = src.u32le[(row << 5) + (mat << 2)]
+      sample = (sample << (shift & 31)) & 0xffffffff
+      check ^= (sample & 0xffffff) << mat
+      if wide
+        value = (sample << 8) & 0xffffffff
+        if big
+          dst.u32be[out] = value
+        else
+          dst.u32le[out] = value
+        out += 4
+      else
+        value = (sample >> 8) & 65535
+        if big
+          dst.u16be[out] = value
+        else
+          dst.u16le[out] = value
+        out += 2
+      ch += 1
+    row += 1
+  return check & 0xffffffff

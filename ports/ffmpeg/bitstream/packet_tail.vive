@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import msb.vive
+places: word
+places src:bytes
+arithmetic wrapping
+namespace av_msb
+
+# Borrow the exact packet extent and supply virtual zeroes at its end.
+# Later substreams remain visible until the packet ends.
+fn get_padded src edit pos, limit width -> value
+  av_msb_get src pos limit width value else padding
+  return
+  padding:
+  end = src.len << 3
+  used = 0
+  if pos < end
+    used = min(width, end - pos)
+  raw = 0
+  if used
+    raw = av_msb_peek(src, pos, used)?
+  av_msb_skip(edit pos, limit, width)?
+  return raw << (width - used)
+
+fn signed_padded src edit pos, limit width -> value
+  raw = get_padded(..)?
+  if !width return 0
+  sign = 1 << (width - 1)
+  return (raw ^ sign) - sign

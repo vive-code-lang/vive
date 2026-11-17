@@ -1,0 +1,124 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Stream layout and presentation selection from FFmpeg's mlpdec.c.
+import ../common/major.vive
+import bits.vive
+import state.vive
+
+places: word
+places dec subs fields:mutbytes
+places src:bytes
+arithmetic wrapping
+extern c set_format job rate width samples atmos = ff_vive_mlp_format
+extern c assign_layout job mask = ff_vive_mlp_layout
+extern c channel_count job -> count = ff_vive_mlp_channels
+namespace mlp
+
+fn decoder_layout job mask
+  assign_layout(..)?
+
+fn decoder_channels job -> count
+  count = channel_count(..)?
+
+private fn stream_layout subs index mask
+  subs.u64le[index * 1376 + 16] = mask
+
+private fn stream_encoding subs index encoding
+  subs[index * 1376 + 8] = encoding
+
+fn configure job src edit dec subs fields, thd downcount -> header_bytes
+  taken, reason = mlp_major(src, fields)?
+  if reason
+    decoder_event(job, reason, 0, 0)?
+    return 0
+  kind = fields.u64le[0]
+  width = fields.u64le[16]
+  second_width = fields.u64le[24]
+  rate = fields.u64le[32]
+  second_rate = fields.u64le[40]
+  samples = fields.u64le[128]
+  power = fields.u64le[136]
+  streams = fields.u64le[160]
+  if !width
+    decoder_event(job, 5, 0, 0)?
+    return 0
+  if second_width > width
+    decoder_event(job, 6, 0, 0)?
+    return 0
+  if second_rate && second_rate != rate
+    decoder_event(job, 7, 0, 0)?
+    return 0
+  if !rate
+    decoder_event(job, 8, 0, 0)?
+    return 0
+  if rate > 192000
+    decoder_event(job, 9, rate, 192000)?
+    return 0
+  if samples > 160
+    decoder_event(job, 10, samples, 160)?
+    return 0
+  if power > 256
+    decoder_event(job, 11, power, 256)?
+    return 0
+  if !streams return 0
+  if !thd && streams > 2
+    decoder_event(job, 12, 0, 0)?
+    return 0
+  if streams > 4
+    decoder_event(job, 13, streams, 0)?
+    return 0
+  bytes.write dec MlpDecoder.samples samples ?
+  bytes.write dec MlpDecoder.power power ?
+  bytes.write dec MlpDecoder.streams streams ?
+  info = fields.u64le[176]
+  bytes.write dec MlpDecoder.subinfo info ?
+  selected = min(streams - 1, 2)
+  bytes.write dec MlpDecoder.selected selected ?
+  atmos = thd && streams == 4 && (info >> 7) == 1
+  set_format(job, rate, width, samples, atmos)?
+  bytes.write dec MlpDecoder.valid 1 ?
+  for i in 0..4
+    subs[i * 1376] = 0
+  if !thd
+    if kind != 0xbb
+      decoder_event(job, 14, kind, 0)?
+      return 0
+    index = streams > 1
+    if index
+      stream_layout(subs, 0, 3)?
+    stream_layout(subs, index, fields.u64le[104])?
+  else
+    if kind != 0xba
+      decoder_event(job, 15, kind, 0)?
+      return 0
+    layout1 = fields.u64le[112]
+    layout2 = fields.u64le[120]
+    count1 = fields.u64le[88]
+    count2 = fields.u64le[96]
+    stream_layout(subs, 1, layout1)?
+    if (count1 == 2 && count2 == 2) || streams > 1
+      stream_layout(subs, 0, 3)?
+    if streams == 1 && count1 == 1 && count2 == 1
+      stream_layout(subs, 0, 4)?
+    if streams > 2
+      layout = layout2
+      if !layout
+        layout = layout1
+      stream_layout(subs, 2, layout)?
+    if streams == 2 && (!downcount || downcount > 2)
+      stream_layout(subs, 1, layout2)?
+  arr = fields.u64le[48]
+  reorder = arr >= 18 && arr <= 20
+  bytes.write dec MlpDecoder.reorder reorder ?
+  for i in 0..4
+    stream_encoding(subs, i, 0)?
+  if thd
+    if streams > 2 && (fields.u64le[120] & 0x600) == 0x600 && fields.u64le[72] == 2
+      stream_encoding(subs, 2, 5)?
+    if streams > 1 && (fields.u64le[112] & 0x600) == 0x600 && fields.u64le[64] == 2
+      stream_encoding(subs, 1, 5)?
+    modifier = fields.u64le[56]
+    if modifier == 1
+      stream_encoding(subs, 0, 1)?
+    if modifier == 2
+      stream_encoding(subs, 0, 6)?
+  return taken >> 3

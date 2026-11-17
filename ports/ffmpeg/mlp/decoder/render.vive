@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import dsp.vive
+import noise.vive
+import bits.vive
+import presentation.vive
+places: word
+places sub samples noise:mutbytes
+places bypass:bytes
+arithmetic wrapping
+extern c noescape write_frame job, source assign shifts:bytes, count channels seed -> status checksum = ff_vive_mlp_frame
+extern c write_encoding job encoding -> status = ff_vive_mlp_encoding
+namespace mlp
+
+fn render job sub samples bypass noise power matrix_group invalid -> status
+  count = decoder_channels(job)?
+  last = sub[5]
+  if count != last + 1
+    decoder_event(job, 49, 0, 0)?
+    return invalid
+  frames = sub.u16le[42]
+  if !frames
+    decoder_event(job, 50, 0, 0)?
+    return invalid
+  seed = sub.u32le[36]
+  maxchan = last
+  if sub[2]
+    seed = noise_block(noise, power, seed)?
+  else
+    shift = sub[44]
+    seed = noise_channels(samples, frames, last, seed, shift)?
+    maxchan += 2
+  sub.u32le[36] = seed
+  # When a presentation narrows, the unfinished group still holds samples
+  # and weights from the preceding access unit.
+  maxchan |= matrix_group - 1
+  matrices = sub[45]
+  for mat in 0..matrices
+    dest = sub[72 + mat]
+    shift = sub[88 + mat]
+    step = sub[64 + dest]
+    off = 96 + (mat << 5)
+    invoke rematrix samples sub[off,32] bypass noise frames mat dest maxchan shift power step matrices ?
+  seed = sub.u32le[32]
+  let rc checksum
+  invoke write_frame job samples sub[48,8] sub[56,8] frames count seed rc checksum ?
+  if rc return rc
+  sub.u32le[32] = checksum
+  encoding = sub[8]
+  if encoding != sub[9]
+    rc = write_encoding(job, encoding)?
+    if rc return rc
+    sub[9] = encoding
+  return 0
