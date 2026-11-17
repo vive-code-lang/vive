@@ -31,15 +31,8 @@ private fn label_id label -> id
   return 0x300
 
 private fn named io tag count -> status
-  at = 0
-  lookup:
-  entry = qt_chan_layouts[at]
-  n = entry & 65535
+  at, n = qt_chan_row(tag)?
   if !n return 0
-  at += 1
-  if entry != tag
-    at += n
-    goto lookup
   uninit(io)?
   made = custom(io, count)?
   if made >> 63 return made

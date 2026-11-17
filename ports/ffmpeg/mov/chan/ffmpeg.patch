@@ -28,39 +28,57 @@
 +#include "config.h"
  
  #include "libavutil/avassert.h"
-@@ -232,6 +234,10 @@
+@@ -231,8 +233,11 @@
+ #undef CHLIST
  #define CHLIST(_tag, _cnt, ...)    TAG(_tag, _cnt), __VA_ARGS__,
++#if !CONFIG_LIBVIVE_QT_CHAN
  static const struct MovChannelLayoutMap mov_ch_layout_map[] = {
-+#if CONFIG_LIBVIVE_QT_CHAN
-+#include <qt_chan/named.inc>
-+#else
      MOV_CH_LAYOUT_MAP
      { {0} },
+ };
 +#endif
++
+ 
+ #undef ID
+@@ -259,4 +264,5 @@
  };
  
-@@ -401,4 +407,5 @@
++#if !CONFIG_LIBVIVE_QT_CHAN
+ static const enum MovChannelLayoutTag mov_ch_layouts_aac[] = {
+     MOV_CH_LAYOUT_MONO,
+@@ -352,5 +358,7 @@
+     { AV_CODEC_ID_NONE,    NULL                    },
+ };
+-
++#endif
++
++#if !CONFIG_LIBVIVE_QT_CHAN || !defined(CONFIG_LIBVIVE_CHNL) || !CONFIG_LIBVIVE_CHNL
+ static const struct MovChannelLayoutMap* find_layout_map(uint32_t tag, const struct MovChannelLayoutMap *map)
+ {
+@@ -401,4 +409,5 @@
  }
  
 +#if !CONFIG_LIBVIVE_QT_CHAN
  static enum AVChannel mov_get_channel_id(uint32_t label)
  {
-@@ -420,4 +427,6 @@
+@@ -438,4 +447,5 @@
+     return 0;
+ }
++#endif
+ 
+ static int is_layout_valid_for_tag(const AVChannelLayout *ch_layout, uint32_t tag, const struct MovChannelLayoutMap *map)
+@@ -461,4 +471,10 @@
  }
  
 +#endif
 +
- static uint32_t mov_get_channel_label(enum AVChannel channel)
- {
-@@ -522,4 +531,7 @@
- }
- 
 +#if CONFIG_LIBVIVE_QT_CHAN
++#include <qt_chan/select_host.h>
 +#include <qt_chan/read_host.h>
 +#else
- int ff_mov_read_chan(AVFormatContext *s, AVIOContext *pb, AVStream *st,
-                      int64_t size)
-@@ -617,4 +629,5 @@
+ int ff_mov_get_channel_layout_tag(const AVCodecParameters *par,
+                                   uint32_t *layout,
+@@ -617,4 +633,5 @@
      return ret;
  }
 +#endif
@@ -88,3 +106,19 @@
 +#endif
  
  static const struct MP4TrackKindValueMapping dash_role_map[] = {
+--- a/libavformat/movenc.c
++++ b/libavformat/movenc.c
+@@ -993,4 +993,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_QT_CHAN
++#include <qt_chan/emit_host.h>
++#else
+ static int mov_write_chan_tag(AVFormatContext *s, AVIOContext *pb, MOVTrack *track)
+ {
+@@ -1048,4 +1051,5 @@
+     return update_size(pb, pos);
+ }
++#endif
+ 
+ static int mov_write_wave_tag(AVFormatContext *s, AVIOContext *pb, MOVTrack *track)

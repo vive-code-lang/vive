@@ -195,3 +195,16 @@ table qt_chan_masks u64
   0x10f 0x890005  # 4POINT1
   0 0
 end
+
+places: word
+
+# Zero channels mark an unknown tag.
+fn qt_chan_row tag -> start count
+  at = 0
+  scan:
+  current = qt_chan_layouts[at]
+  n = current & 65535
+  if !n return 0, 0
+  if current == tag return at + 1, n
+  at += n + 1
+  goto scan

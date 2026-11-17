@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# QuickTime channel-description atom, FFmpeg 8.1.1 movenc.c.
+places: word
+arithmetic wrapping
+extern c tell job -> pos = ff_vive_qt_emit_tell
+extern c select_layout job -> result tag mask = ff_vive_qt_emit_choose
+extern c warning job = ff_vive_qt_emit_warning
+extern c single job -> made = ff_vive_qt_emit_single
+extern c set_label job i label = ff_vive_qt_emit_set
+extern c get_label job i -> label = ff_vive_qt_emit_label
+extern c channels job -> number = ff_vive_qt_emit_channels
+extern c put32 job number = ff_vive_qt_emit_put32
+extern c free_labels job = ff_vive_qt_emit_free
+extern c seek job pos = ff_vive_qt_emit_seek
+
+fn qt_chan_atom job as_mono mono_as_center no_system nomem -> result
+  pos = tell(job)?
+  if as_mono return 0
+  status, tag, mask = select_layout(job)?
+  if status >> 63
+    if status == no_system
+      warning(job)?
+      return 0
+    return status
+  if tag == 0x640001 && mono_as_center
+    made = single(job)?
+    if !made return nomem
+    tag = 0
+    mask = 0
+    set_label(job, 0, 3)?
+  count = 0
+  if !tag
+    count = channels(job)?
+  put32(job, 0)?
+  put32(job, 0x6368616e)?
+  put32(job, 0)?
+  put32(job, tag)?
+  put32(job, mask)?
+  put32(job, count)?
+  for i in 0..count
+    label = get_label(job, i)?
+    put32(job, label)?
+    for field in 0..4
+      put32(job, 0)?
+  free_labels(job)?
+  end = tell(job)?
+  size = end - pos
+  seek(job, pos)?
+  put32(job, size)?
+  seek(job, end)?
+  return size
