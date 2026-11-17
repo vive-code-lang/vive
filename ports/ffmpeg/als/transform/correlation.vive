@@ -1,0 +1,156 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG-4 ALS multichannel correlation, derived from FFmpeg, Copyright (c) 2009 Thilo Borgmann.
+import ../../bitstream/msb.vive
+import ../../bitstream/packet_tail.vive
+import ../blocks/bits.vive
+
+places: word
+places src records:bytes
+places row visited raw:mutbytes
+arithmetic wrapping
+
+extern c report h reason a b = ff_vive_als_correlation_message
+extern c bind_block h channel offset = ff_vive_als_correlation_bind
+
+private table weights u16
+  204 192 179 166 153 140 128 115 102 89 76 64 51 38 25 12 0
+  65524 65511 65498 65485 65472 65460 65447 65434 65421 65408 65396 65383 65370 65357 65344
+end
+
+private fn weight src limit edit pos, k offset -> value
+  coeff = als_rice(src, limit, edit pos, k)?
+  index = (coeff + offset) & 0xffffffff
+  if index >> 31
+    index = 0
+  entry = weights[min(index, 31)]
+  sext v entry 16
+  return v & 0xffffffff
+
+fn als_channel_data h src row start limit channels channel lag big invalid -> end status
+  pos = start
+  if channels > 1
+    n = channels - 1
+    clz leading n
+    width = 64 - leading
+  else
+    width = 0
+  for i in 0..channels
+    at = i * 44
+    stop = av_msb_get_padded(src, edit pos, limit, 1)?
+    row.u32(big)[at] = stop
+    if stop
+      skip = (0 - pos) & 7
+      av_msb_skip(edit pos, limit, skip)?
+      return pos, 0
+    master = av_msb_get_padded(src, edit pos, limit, width)?
+    row.u32(big)[at + 4] = master
+    if master >= channels
+      report(h, 0, 0, 0)?
+      return pos, invalid
+    if master != channel
+      delayed = av_msb_get_padded(src, edit pos, limit, 1)?
+      row.u32(big)[at + 8] = delayed
+      taps = if delayed then 6 else 3
+      for tap in 0..taps
+        k = if tap == 1 then 2 else 1
+        bias = if tap == 1 then 14 else 16
+        coef = weight(src, limit, edit pos, k, bias)?
+        row.u32(big)[at + 20 + tap * 4] = coef
+      if delayed
+        sign = av_msb_get_padded(src, edit pos, limit, 1)?
+        delta = av_msb_get_padded(src, edit pos, limit, lag - 3)?
+        row.u32(big)[at + 12] = sign
+        row.u32(big)[at + 16] = delta + 3
+  report(h, 1, 0, 0)?
+  return pos, invalid
+
+private fn signed_product x y -> value
+  sext a x 32
+  sext b y 32
+  return a * b
+
+private fn restore h raw records entry src_at dst_at length big invalid -> code
+  first, last, delta = 1, length - 1, 0
+  delayed = records.u32(big)[entry + 8]
+  if delayed
+    d = records.u32(big)[entry + 16]
+    sign = records.u32(big)[entry + 12]
+    if sign
+      delta = 0 - d
+      first += d
+    else
+      if d > last
+        report(h, 3, last, d)?
+        return invalid
+      delta = d
+      last -= d
+  low = src_at + first - 1
+  high = src_at + last + 1
+  if delayed
+    if delta >> 63
+      low += delta
+    else
+      high += delta
+  if high > (raw.len >> 2) || low >> 63
+    report(h, 4, low, high)?
+    return invalid
+  for i in first..last
+    total = 64
+    for k in 0..3
+      at = src_at + i + k - 1
+      sample = raw.u32(big)[at << 2]
+      coef = records.u32(big)[entry + 20 + k * 4]
+      term = signed_product(coef, sample)?
+      total += term
+      if delayed
+        sample = raw.u32(big)[(at + delta) << 2]
+        coef = records.u32(big)[entry + 32 + k * 4]
+        term = signed_product(coef, sample)?
+        total += term
+    sar change total 7 64
+    at = (dst_at + i) << 2
+    value = raw.u32(big)[at]
+    raw.u32(big)[at] = (value + change) & 0xffffffff
+  return 0
+
+# During depth-first traversal the existing visited word also holds its parent
+# and next edge. On return every discovered channel has the native value 1.
+# Each coordinate fits one halfword of the ALS 16-bit channel number.
+fn als_restore_channels h raw records visited channels root history stride offset length big invalid -> status
+  if visited.u32(big)[root << 2] return 0
+  node = root
+  visited.u32(big)[root << 2] = (root + 1) << 16
+  walk:
+  frame = visited.u32(big)[node << 2]
+  edge = frame & 65535
+  parent = (frame >> 16) - 1
+  base = node * channels * 44
+  code = 0
+  if edge == channels
+    report(h, 2, 0, 0)?
+    code = invalid
+    goto done
+  entry = base + edge * 44
+  stop = records.u32(big)[entry]
+  if !stop
+    master = records.u32(big)[entry + 4]
+    visited.u32(big)[node << 2] = frame + 1
+    if visited.u32(big)[master << 2] == 0
+      visited.u32(big)[master << 2] = (node + 1) << 16
+      node = master
+    goto walk
+  bind_block(h, node, offset)?
+  dest = node * stride + history + offset
+  for k in 0..edge
+    entry = base + k * 44
+    master = records.u32(big)[entry + 4]
+    if master != node
+      source = master * stride + history + offset
+      code = restore(h, raw, records, entry, source, dest, length, big, invalid)?
+      if code
+        goto done
+  done:
+  visited.u32(big)[node << 2] = 1
+  if node == root return code
+  node = parent
+  goto walk

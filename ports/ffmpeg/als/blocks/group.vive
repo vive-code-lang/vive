@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Independent and joint stereo block scheduling from FFmpeg's ALS decoder.
+import bits.vive
+import block.vive
+import predict.vive
+import ../../../../core/std/byte_ranges.vive
+places: word
+places src cfg div other:bytes
+places state left right quant lpc prev temp lut tags:mutbytes
+arithmetic wrapping
+namespace als
+
+private fn restore_pair job left right start count js0 js1 big
+  if js0
+    if js1
+      diagnostic(job, 7, 0)?
+    for i in start..start + count
+      a = get32(left, i, big)?
+      b = get32(right, i, big)?
+      put32(left, i, b - a, big)?
+  else
+    if js1
+      for i in start..start + count
+        a = get32(left, i, big)?
+        b = get32(right, i, big)?
+        put32(right, i, b + a, big)?
+
+private fn channel job src limit edit pos, cfg state left other quant lpc prev temp lut tags size ra role big -> reason
+  prefix = cfg.u32le[24] << 2
+  bytes = size << 2
+  let next code
+  invoke block_read job src pos limit cfg state quant left[prefix,bytes] temp lut tags size ra role big next code ?
+  pos = next
+  if code return code
+  restore(cfg, state, left, other, quant, lpc, prev, size, ra, role, big)?
+  return 0
+
+fn channel_group job src start limit cfg state div left right quant lpc prev temp lut tags blocks frame random paired big -> next reason
+  pos = start
+  order = cfg.u32le[24]
+  offset = 0
+  ra = random
+  for b in 0..blocks
+    size = get32(div, b, big)?
+    base = offset << 2
+    extent = (order + size) << 2
+    peer_base = peer_size = 0
+    if paired
+      peer_base = base
+      peer_size = extent
+    let code
+    invoke channel job src limit pos cfg state left[base,extent] right[peer_base,peer_size] quant lpc prev temp lut tags size ra paired big code ?
+    js0 = state.u32le[4]
+    if !code && paired
+      drop(code)
+      invoke channel job src limit pos cfg state right[base,extent] left[base,extent] quant lpc prev temp lut tags size ra 2 big code ?
+    pcm = order + offset
+    if code
+      remaining = 0
+      for k in b..blocks
+        n = get32(div, k, big)?
+        remaining += n
+      first = pcm << 2
+      bytes = remaining << 2
+      invoke byte_fill left first bytes 0 ?
+      if paired
+        invoke byte_fill right first bytes 0 ?
+      return pos, code
+    drop(code)
+    if paired
+      js1 = state.u32le[4]
+      restore_pair(job, left, right, pcm, size, js0, js1, big)?
+    offset += size
+    ra = 0
+  if paired
+    source = frame << 2
+    length = order << 2
+    invoke byte_move left source 0 length ?
+  return pos, 0

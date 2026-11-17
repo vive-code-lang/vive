@@ -1,0 +1,87 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-als-decoder    enable checked MPEG-4 ALS decoding [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_als_decoder
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_als_decoder      && { require libvive_als_decoder als_decoder.h vive_als_output -lvive_als_decoder;
++    avcodec_extralibs="$avcodec_extralibs libvive_als_decoder_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/alsdec.c
++++ b/libavcodec/alsdec.c
+@@ -295,4 +295,7 @@
+ /** Read an ALSSpecificConfig from a buffer into the output struct.
+  */
++#if CONFIG_LIBVIVE_ALS_DECODER
++#include <als_config_adapter.h>
++#else
+ static av_cold int read_specific_config(ALSDecContext *ctx)
+ {
+@@ -461,6 +464,9 @@
+ 
+ 
++#endif
++
+ /** Check the ALSSpecificConfig for unsupported features.
+  */
++#if !CONFIG_LIBVIVE_ALS_DECODER
+ static int check_specific_config(ALSDecContext *ctx)
+ {
+@@ -484,7 +490,12 @@
+ 
+ 
++#endif
++
+ /** Parse the bs_info field to extract the block partitioning used in
+  *  block switching mode, refer to ISO/IEC 14496-3, section 11.6.2.
+  */
++#if CONFIG_LIBVIVE_ALS_DECODER
++#include <als_block_adapter.h>
++#else
+ static void parse_bs_info(const uint32_t bs_info, unsigned int n,
+                           unsigned int div, unsigned int **div_blocks,
+@@ -1234,4 +1245,5 @@
+     return ret;
+ }
++#endif /* checked block decoding */
+ 
+ static inline int als_weighting(GetBitContext *gb, int k, int off)
+@@ -1653,4 +1665,7 @@
+ /** Read the frame data.
+  */
++#if CONFIG_LIBVIVE_ALS_DECODER
++#include <als_frame_adapter.h>
++#else
+ static int read_frame_data(ALSDecContext *ctx, unsigned int ra_frame)
+ {
+@@ -1950,6 +1965,11 @@
+ 
+ 
++#endif
++
+ /** Uninitialize the ALS decoder.
+  */
++#if CONFIG_LIBVIVE_ALS_DECODER
++#include <als_lifetime_adapter.h>
++#else
+ static av_cold int decode_end(AVCodecContext *avctx)
+ {
+@@ -2201,4 +2221,6 @@
+ }
+ 
++#endif
++
+ static const AVOption options[] = {
+     { "max_order", "Sets the maximum order (ALS simple profile allows max 15)", offsetof(ALSDecContext, user_max_order), AV_OPT_TYPE_INT, { .i64 = 1023 }, 0, 1023, AV_OPT_FLAG_AUDIO_PARAM | AV_OPT_FLAG_DECODING_PARAM },

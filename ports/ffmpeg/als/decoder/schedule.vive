@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Random-access blocks and channel dependencies in an ALS frame.
+import ../../bitstream/msb_state.vive
+places: word
+arithmetic wrapping
+
+fn als_frame_header src:bytes, state:mutbytes, ra_flag random multi joint previous -> js
+  if ra_flag == 1 && random
+    ff_msb_skip(src, state, 32)?
+  if multi && joint
+    bit = ff_msb_take(src, state, 1)?
+    pos = state.u32le[8]
+    if state[20] & 1
+      pos = 8 * pos - state.u32le[12]
+    skip = (0 - pos) & 7
+    if skip
+      ff_msb_skip(src, state, skip)?
+    return bit
+  return previous
+
+extern c partitions ctx -> bs count = ff_vive_als_partitions
+extern c block_length ctx index -> length = ff_vive_als_block_length
+extern c independent ctx random channel -> code = ff_vive_als_independent
+extern c paired ctx random channel -> code = ff_vive_als_paired
+extern c ready ctx channel -> valid = ff_vive_als_channel_ready
+extern c reset_dependencies ctx = ff_vive_als_reset_dependencies
+extern c read_channel ctx channel offset length random -> code = ff_vive_als_read_channel_block
+extern c read_weights ctx channel -> code = ff_vive_als_read_weights
+extern c undo_channel ctx channel offset -> code = ff_vive_als_undo_channel
+extern c decode_channel ctx channel offset length random -> code = ff_vive_als_decode_channel
+extern c save_history ctx channel = ff_vive_als_save_history
+extern c highest ctx channel = ff_vive_als_highest
+extern c floats ctx random -> code = ff_vive_als_read_floats
+extern c remaining ctx -> bits = ff_vive_als_remaining
+extern c report ctx which arg = ff_vive_als_frame_note
+
+fn als_history plane:mutbytes, samples order
+  # Both slices are within one channel's padded history allocation.
+  amount = order << 2
+  at = samples << 2
+  for i in 0..amount
+    plane[i] = plane[at + i]
+
+private fn channels_independent ctx channels random joint switching previous invalid -> result
+  bits = remaining(ctx)?
+  if bits >> 63 == 0 && bits < 7 * channels * previous return invalid
+  # The original compares remaining bits with an unsigned block-count product.
+  select.eq single joint 0 1 0
+  c = 0
+  while c < channels
+    info, count = partitions(ctx)?
+    if joint && switching && info >> 31
+      single = 2
+    if c + 1 == channels || c & 1
+      single = 1
+    if single
+      rc = independent(ctx, random, c)?
+      if rc >> 63 != 0 return rc
+      single -= 1
+    else
+      rc = paired(ctx, random, c)?
+      if rc >> 63 != 0 return rc
+      c += 1
+    save_history(ctx, c)?
+    highest(ctx, c)?
+    c += 1
+  return 0
+
+private fn channels_correlated ctx channels random invalid -> result
+  for c in 0..channels
+    safe = ready(ctx, c)?
+    if !safe
+      report(ctx, 3, 0)?
+      return invalid
+  reset_dependencies(ctx)?
+  info, blocks = partitions(ctx)?
+  ra = random
+  offset = 0
+  for b in 0..blocks
+    length = block_length(ctx, b)?
+    if !length
+      report(ctx, 4, length)?
+    else
+      for c in 0..channels
+        rc = read_channel(ctx, c, offset, length, ra)?
+        if rc >> 63 != 0 return rc
+        rc = read_weights(ctx, c)?
+        if rc >> 63 != 0 return rc
+      for c in 0..channels
+        rc = undo_channel(ctx, c, offset)?
+        if rc >> 63 != 0 return rc
+      for c in 0..channels
+        rc = decode_channel(ctx, c, offset, length, ra)?
+        if rc >> 63 != 0 return rc
+        highest(ctx, c)?
+      reset_dependencies(ctx)?
+      offset += length
+      ra = 0
+  for c in 0..channels
+    save_history(ctx, c)?
+  return 0
+
+fn als_schedule ctx channels random multi joint js switching previous floating invalid -> code
+  if !multi || js
+    rc = channels_independent(ctx, channels, random, joint, switching, previous, invalid)?
+  else
+    rc = channels_correlated(ctx, channels, random, invalid)?
+  if rc >> 63 != 0 return rc
+  if floating
+    err = floats(ctx, random)?
+    if err >> 63 != 0 return err
+  bits = remaining(ctx)?
+  if bits >> 63 != 0
+    report(ctx, 5, 0 - bits)?
+    return invalid
+  return 0
