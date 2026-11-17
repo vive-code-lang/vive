@@ -3749,5 +3749,15 @@
       "inventory": "docs/artifacts/inventories/public-policy-editor-linux-20261117.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "optional-owning-consumers-linux-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "optional-owning-consumers-linux-20261117.tar.gz",
+      "bytes": 211555,
+      "directory": ".research-cache/evidence/pattern-in-scope/optional-owning-consumers-linux-20261117",
+      "inventory": "docs/artifacts/inventories/optional-owning-consumers-linux-20261117.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

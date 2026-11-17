@@ -1199,7 +1199,9 @@
       "compile_cells": 32,
       "actual_exit": 0,
       "guide": "surface/tests/modules/optional-owning-consumers/README.md",
-      "limits": "Repetitions of14 placement/refinement contexts, not independent histories. Native words/sentinels/canaries only; exact native finalizer/free/OS counts unobserved. No new owning ABI, theorem, performance or whole-agent gain."
+      "limits": "Repetitions of14 placement/refinement contexts, not independent histories. Native words/sentinels/canaries only; exact native finalizer/free/OS counts unobserved. No new owning ABI, theorem, performance or whole-agent gain.",
+      "evidence": "docs/research/results/optional-owning-consumers-linux-20261117.json",
+      "retention": "Verified immutable private Release/download/restore; full regression raw receipts are a separate pending follow-up"
     }
   },
   "history": {
