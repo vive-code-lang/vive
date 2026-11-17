@@ -1,0 +1,38 @@
+--- a/configure
++++ b/configure
+@@ -295,4 +295,5 @@
+   --enable-libv4l2         enable libv4l2/v4l-utils [no]
+   --enable-libvidstab      enable video stabilization using vid.stab [no]
++  --enable-libvive-vima    use checked LucasArts VIMA decoding [no]
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
+@@ -2099,4 +2100,5 @@
+     libuavs3d
+     libv4l2
++    libvive_vima
+     libvmaf
+     libvorbis
+@@ -7389,4 +7391,6 @@
+ enabled libv4l2           && require_pkg_config libv4l2 libv4l2 libv4l2.h v4l2_ioctl
+ enabled libvidstab        && require_pkg_config libvidstab "vidstab >= 0.98" vid.stab/libvidstab.h vsMotionDetectInit
++enabled libvive_vima      && { require libvive_vima vima_surface.h vive_vima_decode -lvive_vima;
++                               avcodec_extralibs="$avcodec_extralibs libvive_vima_extralibs"; }
+ enabled libvmaf           && require_pkg_config libvmaf "libvmaf >= 2.0.0" libvmaf.h vmaf_init
+ enabled libvmaf           && check_pkg_config libvmaf_cuda "libvmaf >= 2.0.0" libvmaf_cuda.h vmaf_cuda_state_init
+--- a/libavcodec/vima.c
++++ b/libavcodec/vima.c
+@@ -36,4 +36,7 @@
+ #include "get_bits.h"
+ 
++#if CONFIG_LIBVIVE_VIMA
++#include <vima_adapter.h>
++#else
+ static uint16_t predict_table[5786 * 2];
+ 
+@@ -223,4 +226,6 @@
+ }
+ 
++#endif
++
+ const FFCodec ff_adpcm_vima_decoder = {
+     .p.name       = "adpcm_vima",
