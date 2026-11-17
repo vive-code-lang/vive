@@ -1,0 +1,170 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/wmalosslessdec.c. Original authors and license are in README.md.
+import ../lossless_audio/adaptive.vive
+places: word
+arithmetic wrapping
+
+private fn wm_sign32 raw -> direction
+  v = raw & 0xffffffff
+  if !v return 0
+  return 1 - ((v >> 31) << 1)
+
+private fn wm_clip raw bits -> value
+  sext v raw 32
+  half = 1 << (bits - 1)
+  lo = 0 - half
+  hi = half - 1
+  key = v ^ 0x8000000000000000
+  if key < (lo ^ 0x8000000000000000) return lo
+  if key > (hi ^ 0x8000000000000000) return hi
+  return v
+
+fn wmall_stereo edit planes:mutbytes, count stride big
+  for i in 0..count
+    off = i << 2
+    right = planes.u32(big)[stride + off]
+    sar delta right 1 32
+    left = planes.u32(big)[off] - delta
+    planes.u32(big)[off] = left & 0xffffffff
+    planes.u32(big)[stride + off] = (right + left) & 0xffffffff
+
+fn wmall_reconstruct_ac edit samples previous:mutbytes, coeff:bytes order shift count big
+  # The filter primes a complete order, even when this tile makes fewer
+  # samples available to the channel's retained history.
+  stop = max(count, order)
+  for i in 0..stop
+    sum = 0
+    for j in 0..order
+      c = coeff.u16(big)[j << 1]
+      sext factor c 16
+      if i <= j
+        value = previous.u32(big)[(j - i) << 2]
+        sum += factor * value
+      else
+        value = samples.u32(big)[(i - j - 1) << 2]
+        sum += factor * value
+    sar prediction sum shift 32
+    at = i << 2
+    samples.u32(big)[at] = (samples.u32(big)[at] + prediction) & 0xffffffff
+  for age in 0..order
+    j = order - 1 - age
+    if j < count
+      previous.u32(big)[j << 2] = samples.u32(big)[(count - 1 - j) << 2]
+    else
+      previous.u32(big)[j << 2] = previous.u32(big)[(j - count) << 2]
+
+fn wmall_update_speed edit updates:mutbytes, order recent version high big
+  start = 0
+  if version
+    start = recent
+  for i in 0..order
+    at = (start + i) << 1
+    x = updates.u16(big)[at]
+    if high
+      x <<= 1
+    else
+      # C integer division truncates negative odd updates toward zero.
+      x += x >> 15
+      sar x x 1 16
+    updates.u16(big)[at] = x & 65535
+
+private fn wm_push_sample edit history updates:mutbytes, recent order input bits speed wide big -> next
+  at = recent - 1
+  if !recent
+    for i in 0..order
+      if wide
+        history.u32(big)[(order + i) << 2] = history.u32(big)[i << 2]
+      else
+        history.u16(big)[(order + i) << 1] = history.u16(big)[i << 1]
+      updates.u16(big)[(order + i) << 1] = updates.u16(big)[i << 1]
+    at = order - 1
+  clipped = wm_clip(input, bits)?
+  if wide
+    history.u32(big)[at << 2] = clipped & 0xffffffff
+  else
+    history.u16(big)[at << 1] = clipped & 65535
+  direction = wm_sign32(input)?
+  updates.u16(big)[at << 1] = (direction * speed) & 65535
+  static for (divisor, shift) in [(4,2),(3,1)]
+    tap = (at + (order >> divisor)) << 1
+    raw = updates.u16(big)[tap]
+    sar adapt raw shift 16
+    updates.u16(big)[tap] = adapt & 65535
+  for i in ((at + order) << 1)..updates.len
+    updates[i] = 0
+  return at
+
+fn wmall_cdlms_stage edit samples coeff history updates:mutbytes, order scale initial bits speed wide big -> next
+  recent = initial
+  select.eq rounded wide 0 16 8
+  taps = (order + rounded - 1) & (0 - rounded)
+  for i in 0..(samples.len >> 2)
+    at = i << 2
+    residue = samples.u32(big)[at]
+    direction = wm_sign32(residue)?
+    sum = ll_madd(edit coeff, history, updates, recent, taps, direction, wide, big)?
+    sum += (1 << scale) >> 1
+    sar pred sum scale 32
+    input = (residue + pred) & 0xffffffff
+    recent = wm_push_sample(edit history, edit updates, recent, order, input, bits, speed, wide, big)?
+    samples.u32(big)[at] = input
+  return recent
+
+fn wmall_mclms edit samples coeff current history updates pred:mutbytes, stride count channels order scale initial bits coded big -> next
+  recent = initial
+  taps = order * channels
+  for i in 0..count
+    at = i << 2
+    for ch in 0..channels
+      prediction = 0
+      if (coded >> ch) & 1
+        row = taps * ch
+        sum = (1 << scale) >> 1
+        for tap in 0..taps
+          c = coeff.u16(big)[(row + tap) << 1]
+          sext factor c 16
+          value = history.u32(big)[(recent + tap) << 2]
+          sum += factor * value
+        for prior in 0..ch
+          c = current.u16(big)[(ch * channels + prior) << 1]
+          sext factor c 16
+          sum += factor * samples.u32(big)[prior * stride + at]
+        sar prediction sum scale 32
+        pos = ch * stride + at
+        samples.u32(big)[pos] = (samples.u32(big)[pos] + prediction) & 0xffffffff
+      pred.u32le[ch << 2] = prediction & 0xffffffff
+    for ch in 0..channels
+      error = samples.u32(big)[ch * stride + at] - pred.u32le[ch << 2]
+      direction = wm_sign32(error)?
+      if direction
+        for tap in 0..taps
+          pos = (ch * taps + tap) << 1
+          adapt = updates.u32(big)[(recent + tap) << 2]
+          coeff.u16(big)[pos] = (coeff.u16(big)[pos] + direction * adapt) & 65535
+        for prior in 0..ch
+          pos = (ch * channels + prior) << 1
+          sign = wm_sign32(samples.u32(big)[prior * stride + at])?
+          current.u16(big)[pos] = (current.u16(big)[pos] + direction * sign) & 65535
+    for n in 0..channels
+      ch = channels - 1 - n
+      recent -= 1
+      value = samples.u32(big)[ch * stride + at]
+      clipped = wm_clip(value, bits)?
+      sign = wm_sign32(value)?
+      history.u32(big)[recent << 2] = clipped & 0xffffffff
+      updates.u32(big)[recent << 2] = sign & 0xffffffff
+    if !recent
+      for tap in 0..taps
+        pos = (taps + tap) << 2
+        history.u32(big)[pos] = history.u32(big)[tap << 2]
+        updates.u32(big)[pos] = updates.u32(big)[tap << 2]
+      recent = taps
+  return recent
+
+fn wmall_pcm samples:bytes edit out:mutbytes, count padding wide big
+  for i in 0..count
+    value = samples.u32(big)[i << 2]
+    if wide
+      out.u32(big)[i << 2] = (value << (8 + padding)) & 0xffffffff
+    else
+      out.u16(big)[i << 1] = (value << padding) & 65535
