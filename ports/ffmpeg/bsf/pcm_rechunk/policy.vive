@@ -7,7 +7,7 @@ places: word
 # Validate the minimum chunk before allocating either packet shell.
 fn rechunk_setup(channels rate bits fixed num den) -> width
   static for field in [channels, rate]
-    guard 0 < field, field <= 0x7fffffff
+    guard field in 1..0x80000000
   product = channels *% bits
   guard product <= 0x7fffffff
   sample = product >> 3
@@ -16,9 +16,8 @@ fn rechunk_setup(channels rate bits fixed num den) -> width
     minimum = fixed
     goto validate
   frame = 1
-  one = 1
   round = 2
-  minimum = av_rescale_q_rnd(frame, rate, one, num, den, round)?
+  minimum = av_rescale_q_rnd(frame, rate, 1, num, den, round)?
   validate:
   guard 0 < minimum
   limit = 0x7fffffff / sample

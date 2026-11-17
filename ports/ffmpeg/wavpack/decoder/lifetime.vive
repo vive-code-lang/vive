@@ -157,7 +157,7 @@ private fn publish_pool(take item:WvProgressPool, ctx)
 fn wv_open_pool(ctx av nomem) -> code
   let raw first, pool:WvProgressPool
   open_context(.., 0, first) ?
-  if first != 0
+  if first
     invoke new_pool(ctx, raw) ?
     guard raw != 0 else failed
     pack(pool, raw)

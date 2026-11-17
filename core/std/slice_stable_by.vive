@@ -429,9 +429,10 @@ private fn cached_word_indices(edit keys) -> p
   owner.new(p, size) ?
   i = 0
   variation = 0
+  on fail goto release
   while i < n
-    owner.store(p, i, i) else release
-    cached_word_at(.., key) else release
+    owner.store(p, i, i) ?
+    cached_word_at(.., key) ?
     differing = key ^ seed
     drop(key)
     variation |= differing
@@ -446,43 +447,43 @@ private fn cached_word_indices(edit keys) -> p
       digit = 0
       repeat
         bucket = bins + digit
-        owner.store(p, bucket, 0) else release
+        owner.store(p, bucket, 0) ?
         digit += 1
       until digit >= 256
       i = 0
       while i < n
-        cached_word_at(.., key) else release
+        cached_word_at(.., key) ?
         digit = key >> shift
         drop(key)
         digit &= 255
         bucket = bins + digit
-        owner.load(count, p, bucket) else release
+        owner.load(count, p, bucket) ?
         count += 1
-        owner.store(p, bucket, count) else release
+        owner.store(p, bucket, count) ?
         i += 1
       digit = 0
       prefix = 0
       repeat
         bucket = bins + digit
-        owner.load(count, p, bucket) else release
-        owner.store(p, bucket, prefix) else release
+        owner.load(count, p, bucket) ?
+        owner.store(p, bucket, prefix) ?
         prefix += count
         digit += 1
       until digit >= 256
       i = 0
       while i < n
         at = src + i
-        owner.load(index, p, at) else release
-        cached_word_at(keys, index, key) else release
+        owner.load(index, p, at) ?
+        invoke cached_word_at(keys, index, key) ?
         digit = key >> shift
         drop(key)
         digit &= 255
         bucket = bins + digit
-        owner.load(prefix, p, bucket) else release
+        owner.load(prefix, p, bucket) ?
         at = dst + prefix
-        owner.store(p, at, index) else release
+        owner.store(p, at, index) ?
         prefix += 1
-        owner.store(p, bucket, prefix) else release
+        owner.store(p, bucket, prefix) ?
         i += 1
       at = dst
       dst = src
@@ -492,8 +493,8 @@ private fn cached_word_indices(edit keys) -> p
     i = 0
     while i < n
       at = src + i
-      owner.load(index, p, at) else release
-      owner.store(p, i, index) else release
+      owner.load(index, p, at) ?
+      owner.store(p, i, index) ?
       i += 1
   return
   release:
@@ -517,7 +518,7 @@ private fn cached_word_run(edit keys, val first n) -> stop reverse
   stop += 1
   guard stop < n else done
   cached_word_at(keys, stop, key) else refused
-  if reverse == 0
+  if !reverse
     guard previous <= key -> advance, done
   guard key >= previous else advance
   done:

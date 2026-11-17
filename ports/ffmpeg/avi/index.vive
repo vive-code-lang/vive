@@ -131,14 +131,12 @@ fn avi_stream_values(dst, kind seekable count largest) -> written
 fn avi_index_coverage(file last total) -> covered
   let rounded lower upper
   guard file <= 0x7fffffffffffffff, last <= file, total <= file
-  nine = 9
-  ten = 10
   near = 5
-  invoke av_rescale_rnd(file, nine, ten, near, rounded) ?
+  invoke av_rescale_rnd(file, 9, 10, near, rounded) ?
   guard rounded <= last else no
   near = 0
-  invoke av_rescale_rnd(total, nine, ten, near, upper) ?
-  invoke av_rescale_rnd(last, nine, ten, near, lower) ?
+  invoke av_rescale_rnd(total, 9, 10, near, upper) ?
+  invoke av_rescale_rnd(last, 9, 10, near, lower) ?
   guard upper <= last, lower <= total else no
   return 1
   no:

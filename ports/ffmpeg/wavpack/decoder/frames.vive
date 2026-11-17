@@ -46,9 +46,9 @@ private fn failed_progress(h)
   let coded channels flags
   state(.., flags) ?
   bit = flags & 8
-  if bit != 0
+  if bit
     bit = flags & 1
-    if bit != 0
+    if bit
       wait_previous(..) ?
     signal_current(..) ?
 
@@ -61,7 +61,7 @@ fn wv_receive(job, packet:bytes, declared invalid external) -> result
   header:
   samples = packet.u32le[20]
   invoke begin(job, samples) ?
-  guard 0 < samples, samples <= 150000 else bad_samples
+  guard samples in 1..150001 else bad_samples
   dsd = (packet.u32le[24]) >> 31
   invoke modulation(job, dsd) ?
   owner = job
@@ -92,7 +92,7 @@ fn wv_receive(job, packet:bytes, declared invalid external) -> result
   bit = pending & 4
   guard bit != 0 else publish
   bit = pending & 1
-  if bit != 0
+  if bit
     wait_previous(job) else aborted
   translate(job, channels, 0, 4, 1) else aborted
   bit = pending & 2
@@ -128,7 +128,7 @@ fn wv_plane_extent(samples width stereo left right)
     guard width == 4
   extent = samples *% width
   guard extent <= left
-  if stereo != 0
+  if stereo
     guard extent <= right
 
 # Preserve the logical packet length separately from FFmpeg's physical

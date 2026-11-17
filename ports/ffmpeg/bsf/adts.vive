@@ -57,7 +57,7 @@ private fn adts_pce(packet, start, edit dst) -> consumed side
   width = 8
   comment = bits_read(packet, edit pos, width)?
   bits_write(edit dst, edit out, width, comment)?
-  while comment != 0
+  while comment
     pce_copy(packet, edit pos, edit dst, edit out, width)?
     comment -%= 1
   consumed = pos >> 3

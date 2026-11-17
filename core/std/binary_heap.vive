@@ -24,7 +24,7 @@ places item:T
 places vec:Vector<T>
 
 fn heap_len<T>(edit heap) -> n
-  with edit heap as cells
+  with edit heap as ..
     buffer.len(n, cells)
 
 fn heap_drop<T>(take heap)
@@ -99,7 +99,7 @@ private fn heap_iter_step<T>(edit heap:ref<BinaryHeap<T>>, edit iter, val revers
   let inner:VectorIter<T>@cells
   cells = &heap.cells
   unpack(iter, inner)
-  if reverse == 0
+  if !reverse
     vector_iter_next(cells, inner, item) -> found, empty
   vector_iter_next_back(cells, inner, item) -> found, empty
   found:
@@ -117,12 +117,12 @@ static for (operation, reverse) in [(heap_iter_next, 0), (heap_iter_next_back, 1
 
 static for (operation, worker) in [(heap_reserve, vector_reserve), (heap_reserve_exact, vector_reserve_exact)]
   fn operation<T>(edit heap, additional)
-    with edit heap as cells
+    with edit heap as ..
       invoke worker(cells, additional) ?
 
 # Preserving vector order also preserves the heap, without comparing any key.
 fn heap_shrink_to<T>(edit heap, edit minimum)
-  with edit heap as cells
+  with edit heap as ..
     invoke vector_shrink_to(cells, minimum) ?
 
 fn heap_shrink_to_fit<T>(edit heap)
@@ -130,7 +130,7 @@ fn heap_shrink_to_fit<T>(edit heap)
   invoke heap_shrink_to(heap, zero) ?
 
 fn heap_clear<T>(edit heap)
-  with edit heap as cells
+  with edit heap as ..
     invoke vector_clear(cells) either
 
 # A drain owns the entire heap until the caller recovers its empty storage.
@@ -139,7 +139,7 @@ resource HeapDrain<T> inner:VectorDrain<T>
 
 fn heap_drain<T>(take heap) -> drain ! heap
   let inner:VectorDrain<T>
-  with move heap as cells
+  with move heap as ..
     buffer.len(count, cells)
     zero = 0
     invoke vector_drain(cells, zero, count, inner) ?
@@ -155,7 +155,7 @@ fn heap_drain_len<T>(edit drain:ref<HeapDrain<T>>) -> count
 
 static for (operation, worker) in [(heap_drain_next, vector_drain_next), (heap_drain_next_back, vector_drain_next_back)]
   fn operation<T>(edit drain) -> item
-    with edit drain as inner
+    with edit drain as ..
       invoke worker(inner, item) ?
 
 # Mandatory resources may be transferred out individually. Finishing early
@@ -163,7 +163,7 @@ static for (operation, worker) in [(heap_drain_next, vector_drain_next), (heap_d
 static for (operation, worker) in [(heap_drain_finish_empty, vector_drain_finish_empty), (heap_drain_close, vector_drain_close)]
   fn operation<T>(take drain) -> heap ! drain
     let cells:Vector<T>
-    with move drain as inner
+    with move drain as ..
       invoke worker(inner, cells) ?
       pack(heap, cells)
 
@@ -180,7 +180,7 @@ private fn heap_sift_up<T>(edit cells:buffer<T>, edit pos)
   done:
 
 fn heap_push<T>(edit heap, take item) ! item
-  with edit heap as cells
+  with edit heap as ..
     buffer.len(pos, cells)
     invoke vector_push(cells, item) ?
     # A successful push made pos resident; each parent is earlier.
@@ -188,7 +188,7 @@ fn heap_push<T>(edit heap, take item) ! item
     heap_sift_up(..) else sift
 
 fn heap_pop<T>(edit heap) -> item
-  with edit heap as cells
+  with edit heap as ..
     buffer.len(n, cells)
     guard n != 0 else empty
     n -%= 1
@@ -240,7 +240,7 @@ private fn heap_sift_range<T>(edit vec, first size start)
 
 private fn heap_build_range<T>(edit vec, first size)
   parent = size >> 1
-  while parent != 0
+  while parent
     parent -%= 1
     heap_sift_range(.., parent) ?
 
@@ -269,7 +269,7 @@ fn heap_retain_item<T>(edit scan:ref<HeapRetain<T>>) -> item:ref<T>@scan
   fail
 
 fn heap_retain_keep<T>(edit scan)
-  with edit scan as cells left repair
+  with edit scan as ..
     if left != 0
       left -%= 1
       return
@@ -300,7 +300,7 @@ fn heap_retain_discard<T>(edit scan)
 # Unvisited residents are kept when the caller closes early. Removing only
 # leaves at the end preserves heap order and needs no rebuild.
 fn heap_retain_close<T>(take scan) -> heap ! scan
-  with move scan as cells left repair
+  with move scan as ..
     if repair != 0
       zero = 0
       buffer.len(n, cells)
@@ -429,7 +429,7 @@ fn heap_peek_mut_release<T>(take guard) -> heap ! guard
   unpack(guard, heap)
 
 fn heap_peek_mut_pop<T>(take guard) -> heap, item ! guard
-  with move guard as heap
+  with move guard as ..
     heap_pop(..) ?
 
 # The ticket owns the original allocation with its root moved to the caller.

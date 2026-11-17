@@ -65,7 +65,7 @@ fn wav_header_layout(edit dst, format channels rate bits, edit mask, size) -> ou
       field = work -% 1
       work &= field
       count +%= 1
-    until work == 0
+    until !work
     guard count == channels
   if format != 1
     if format != 6

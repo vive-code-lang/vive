@@ -40,7 +40,7 @@ fn wv_prime_words(src:bytes, edit state:mutbytes, samples reverse big)
   n = state.len
   guard 12 <= n
   guard samples != 0 else done
-  if reverse == 0
+  if !reverse
     at = 0
     step = 4
     goto count

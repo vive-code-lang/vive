@@ -116,7 +116,7 @@ fn rank_select(indexes conditions:bytes) -> selected wide
     if shape_best < shape
       shape_best = shape
       shape_ordinal = ordinal
-    if (flags & 4) == 0
+    if !(flags & 4)
       missing = 1
       goto next
     guard count_ordinal != 0, count >= count_best else replace_count

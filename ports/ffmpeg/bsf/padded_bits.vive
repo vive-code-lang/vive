@@ -27,7 +27,7 @@ fn ff_read_capped(src:bytes, edit pos, cap width) -> value
 # One complete word covers an interior field of at most 56 bits even
 # when its initial bit is unaligned. The padded reader owns short tails.
 fn ff_read_padded_word(src:bytes, edit pos, width) -> value
-  guard 0 < width, width <= 56 else padded
+  guard width in 1..57 else padded
   offset = pos >> 3
   bytes.read(word, src, offset, u64be) else padded
   word <<%= pos & 7

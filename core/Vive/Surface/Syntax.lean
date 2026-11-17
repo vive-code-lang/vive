@@ -400,7 +400,9 @@ mutual
         if comparisons.contains 4 then syntaxError op "comparison operators require explicit grouping"
         comparisons := comparisons.push 4
         discard take
-        if ← accept "[" then
+        if (← peek).text.startsWith "\"" then
+          lhs := .call {op with text := "in bytes"} #[lhs,.name (← take)]
+        else if ← accept "[" then
           let mut args := #[lhs]
           unless ← accept "]" do
             repeat

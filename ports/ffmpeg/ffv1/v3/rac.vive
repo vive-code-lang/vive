@@ -129,7 +129,7 @@ private fn ffv3_emit(edit dst, rc, edit low range)
   range <<%= 8
 
 fn ffv3_put_prob(edit dst rc, probability bit)
-  guard 0 < probability, probability <= 255, bit <= 1
+  guard probability in 1..256, bit <= 1
   read rc[0] u32le(low, range)
   one = range *% probability >> 8
   guard 0 < one, one < range
@@ -142,7 +142,7 @@ fn ffv3_put_prob(edit dst rc, probability bit)
   write rc[0] u32le(low, range)
 
 fn ffv3_get_prob(src, rc, probability) -> bit
-  guard 0 < probability, probability <= 255
+  guard probability in 1..256
   read rc[0] u32le(low, range)
   one = range *% probability >> 8
   guard 0 < one, one < range
@@ -193,8 +193,7 @@ fn ffv3_finish(edit dst rc, termination) -> end
   guard termination <= 1
   if termination != 0
     p = 129
-    zero = 0
-    ffv3_put_prob(edit dst, edit rc, p, zero)?
+    ffv3_put_prob(edit dst, edit rc, p, 0)?
   low = rc.u32le[0]
   low +%= 255
   range = 255
@@ -239,14 +238,14 @@ fn ffv3_put_symbol(edit dst rc, table, edit bank, base value signed)
   bit = 0
   ffv3_put_bit(edit dst, edit rc, table, bank, at, bit)?
   i = e
-  while i != 0
+  while i
     i -%= 1
     select.le(at, i, 9, i, 9)
     at = at +% base +% 22
     bit = abs >>% i
     bit &= 1
     ffv3_put_bit(edit dst, edit rc, table, bank, at, bit)?
-  if signed != 0
+  if signed
     select.le(at, e, 10, e, 10)
     at = at +% base +% 11
     ffv3_put_bit(edit dst, edit rc, table, bank, at, sign)?
@@ -272,7 +271,7 @@ fn ffv3_get_symbol(src, edit rc, table, edit bank, base signed) -> value
   drop(b)
   mag = 1
   i = e
-  while i != 0
+  while i
     i -= 1
     select.le(at, i, 9, i, 9)
     at = at + base + 22

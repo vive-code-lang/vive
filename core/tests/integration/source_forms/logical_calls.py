@@ -35,6 +35,87 @@ def observe(fn, *inputs):
 
 
 def main():
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        provider = work / "pair.vive"
+        provider.write_text("mobile record Pair<K,V> key:K value:V\ntype PairOf<V> = Pair<word,V>\n")
+        caller = """import pair.vive
+places: word
+fn caller(val x) -> first second accepted
+  let pair:PairOf<word>
+  key = x
+  value = x ^ 255
+  pack(pair, ..)
+  on fail goto refused
+  with edit pair as other ..
+    value = value +% 1
+    guard x != 255
+  unpack(pair, first, second)
+  accepted = 1
+  return
+  refused:
+  unpack(pair, first, second)
+  accepted = 0
+"""
+        fn = export(work, caller, [WORD])
+        for x in (0, 255, 2**64-1):
+            assert observe(fn, x) == (x, ((x ^ 255)+1) % 2**64, x != 255)
+        # A public alias to a private representation does not expose its fields.
+        provider.write_text("private " + provider.read_text())
+        rejected = subprocess.run([CORE / ".lake/build/bin/vive", "check", work / "caller.vive"],
+                                  text=True, capture_output=True)
+        assert rejected.returncode == 1 and "unknown record 'PairOf'" in rejected.stderr, rejected.stderr
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
+private fn observed(edit calls, val x) -> value
+  calls +%= 1
+  return x
+
+fn caller(val x) -> calls value accepted
+  calls = 0
+  value = x
+  on fail goto rejected
+  guard observed(edit calls, x)? in 1..9
+  guard observed(edit calls, x)? in [2, 3, 8]
+  return calls, value, 1
+  rejected:
+  return calls, value, 0
+""", [WORD])
+        for x in (0, 1, 2, 3, 4, 8, 9, 2**64-1):
+            assert observe(fn, x) == (1 + int(1 <= x < 9), x, x in (2, 3, 8))
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), r"""places: word
+private fn counted(edit calls, x) -> n
+  calls +%= 1
+  return x
+fn caller(x) -> calls present other
+  calls = 0
+  present = counted(edit calls, x)? in "\0\x3fA\x80\xffA"
+  other = 1
+  guard !(x in "\x80\xff") else done
+  other = 0
+  done:
+""", [WORD])
+        for x in (*range(257), 2**64-1):
+            assert observe(fn, x) == (1, x in (0, 63, 65, 128, 255), x in (128, 255))
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
+fn caller(val x) -> low high admitted
+  low = 0
+  high = 0
+  guard x in 0..1 else upper
+  low = 1
+  upper:
+  guard x in 18446744073709551614..18446744073709551615 else empty
+  high = 1
+  empty:
+  guard x in 9..2 else done
+  return low, high, 1
+  done:
+  return low, high, 0
+""", [WORD])
+        for x in (0, 1, 2, 9, 2**64-2, 2**64-1):
+            assert observe(fn, x) == (x == 0, x == 2**64-2, 0)
     for callee in ("observe", "observe_choice"):
         with tempfile.TemporaryDirectory() as directory:
             fn = export(Path(directory), f"""import {os.path.relpath(Path(__file__).with_suffix('.vive').resolve(), Path(directory).resolve())}

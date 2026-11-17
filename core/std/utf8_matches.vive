@@ -35,7 +35,7 @@ static for (kind, variant) in [(matches, match), (rmatches, rmatch)]
 # scalar boundary once, including the final boundary of an empty string.
 fn utf8_match_indices_next(edit text pat, edit iter) -> index, item:Utf8Str@text
   let hay:Utf8Str@text, pattern:Utf8Str@pat, relative boundary
-  with edit iter as hay pattern width key pos direction
+  with edit iter as ..
     guard direction != 2 else exhausted
     if width != 0
       if width == 1

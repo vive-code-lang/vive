@@ -16,14 +16,14 @@ places buf dst hybrid out tmp:mutbytes
 # byte order is internal. All products operate on the low signed 32 bits
 # of both operands, including any earlier modulo-32 doubling.
 private fn imdct_get(src, edit at, big)
-  if big == 0
+  if !big
     at = src.u32le[at]
     return
   at = src.u32be[at]
 
 private fn imdct_put(dst, at big value)
   bits = value & 0xffffffff
-  if big == 0
+  if !big
     dst.u32le[at] = bits
     return
   dst.u32be[at] = bits
@@ -258,8 +258,7 @@ private fn imdct12_band(src, edit dst, big)
   sar(value, e, 1, 32)
   a += value
   e = a + c
-  value = b << 1
-  f += value
+  f += b << 1
   b = f + d
   coeff = 0x4241f706
   imdct_product(edit b, coeff, hi)?

@@ -8,7 +8,7 @@ places: word
 private fn map_entry(map:bytes, at width big) -> value
   if width == 1
     return map[at]
-  if big == 0
+  if !big
     return map.u16le[at]
   value = map.u16be[at]
 
@@ -36,10 +36,10 @@ fn amr_unpack(src map:bytes, edit frame:mutbytes, width big)
       value |= selected
       count -%= 1
       drop(position)
-    until count == 0
+    until !count
     field &= 0xfffffffffffffffe
     value &= 0xffff
-    if big == 0
+    if !big
       frame.u16le[field] = value
       goto next
     frame.u16be[field] = value

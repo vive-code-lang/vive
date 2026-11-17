@@ -45,7 +45,7 @@ fn wv_weight_fields: wv_signature
     slot -%= 1
     at = slot *% 80 +% 8
     weight(data, edit pos, state, at)?
-    if stereo != 0
+    if stereo
       at +%= 4
       weight(data, edit pos, state, at)?
     i +%= 1
@@ -85,7 +85,7 @@ fn wv_history_fields: wv_signature
   guard i < term else next
   sample(data, edit pos, state, left)?
   left +%= 4
-  if stereo != 0
+  if stereo
     sample(data, edit pos, state, right)?
     right +%= 4
   i +%= 1

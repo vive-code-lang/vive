@@ -125,7 +125,7 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   drop(pos)
   json_space(.., pos) ?
   guard pos == n, last < 8
-  if last != 0
+  if last
     guard 5 <= last else reason
     invoke byte_copy(src[key_at,detail_len], field, copied) ?
     field_width = copied

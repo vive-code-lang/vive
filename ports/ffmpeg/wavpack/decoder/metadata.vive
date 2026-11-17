@@ -110,7 +110,7 @@ fn wv_metadata_finish(terms weights history entropy hybrid_fields float_fields p
   guard 0 < entropy else no_entropy
   if hybrid != 0
     guard 0 < hybrid_fields else no_hybrid
-  if floating != 0
+  if floating
     guard 0 < float_fields else no_float
     goto packed
   guard usable != 0 else packed

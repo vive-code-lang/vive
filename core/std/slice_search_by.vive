@@ -17,7 +17,7 @@ fn slice_binary_search_by<T>(edit data) -> scan
 # Each successful probe returns the original resident. Its pending decision
 # belongs to this same slice, including when the last comparison repeats a slot.
 fn slice_search_probe<T>(edit data, take scan) -> pending, item:ref<T>@data ! scan
-  with move scan as base size found
+  with move scan as base size ..
     guard size != 0
     half = size >> 1
     middle = base +% half
@@ -52,6 +52,6 @@ fn slice_partition_answer<T>(edit data, take pending, before) -> scan ! pending
 
 # A miss returns its insertion position. A hit returns a matching position.
 fn slice_search_result<T>(data, take scan) -> pos found ! scan
-  with move scan as pos remaining found
+  with move scan as pos ..
     if remaining != 0
       fail

@@ -107,7 +107,7 @@ fn settb_activate(ctx sn sd dn dd idle bug) -> rc
       forward(..) ?
       return
     ack(ctx, code, ..) ?
-    if done != 0
+    if done
       scaled = changed_pts(ctx, pts, sn, sd, dn, dd)?
       invoke end_output(ctx, code, scaled) ?
       return 0

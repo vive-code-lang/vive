@@ -1,8 +1,20 @@
 # Specification changes
 
-## Draft 231 / contract 243 — enforce logical scalar readonly effects
+## Draft 234 / contract 246 — enforce logical scalar readonly effects
 
-S-FRAME-001 carries ordinary logical input obligations through checked Core effects on both exits, including physical operations and callees. Plain Core proc, physical named-frame, val and edit semantics and ABI remain unchanged. Genuine logical writers need edit; compiled images without the required metadata must be rebuilt. Obligations are never evidence. Build, source calibration and runtime qualification are pending separately.
+S-FRAME-001 carries ordinary logical input obligations through checked Core effects on both exits, including physical operations and callees. Plain Core proc, physical named-frame, val and edit semantics and ABI remain unchanged. Genuine logical writers need edit; compiled images without the required metadata must be rebuilt. Obligations are never evidence. Focused runtime and package/cache checks pass at their recorded source/build pins; the original production calibration exposed a genuine missing hash edit annotation and two unstaged experiment fixtures. Their follow-up remains separate.
+
+## Draft 233 / contract 245 — quoted byte sets
+
+S-FRAME-001 accepts a literal byte set as the right operand of `in`. It evaluates the word once and tests membership in the decoded bytes. Every decoded octet has its usual value, including zero. This uses the existing Core comparison and word operations.
+
+## Draft 232 / contract 244 — scoped record field bindings
+
+S-FRAME-001 accepts one forwarded field range in an ordered `with edit` or `with move` pattern. A declared field supplies its name and instantiated type. Explicit prefix and suffix bindings occupy their usual positions. Field publication and cleanup follow VC-005 on both exits.
+
+## Draft 231 / contract 243 — imported record fields and shared failure handlers
+
+S-FRAME-001 uses the directly imported provider’s field names and substituted types for packing, destructuring and scoped edits. A public alias can expose the same open representation. Private records and resources keep their Core visibility. Captured source replay reads the same provider interface. A block can route propagated refusal to one named handler with the field cleanup required at its entry. VC-005 retains its existing ownership and loan rules.
 
 ## Draft 230 / contract 242 — offsets for literal table rows
 
@@ -4289,3 +4301,9 @@ Interface review at `92de4397bb05257a9a5ab6f608aae60e59e13238`: Review logical p
 Interface review at `41c528589dd5f2d05d374ebde87e9b65946236d4`: Review checked offset tables derived from source rows
 
 Interface review at `e907c5dbd9cf8dfccf87b5d374affa444921fb23`: Reviewed required logical scalar readonly obligations through resolved effects, strict argument remaps, retained resident callbacks and mandatory package metadata; raw Core and native ABI unchanged
+
+Interface review at `e21733df3e5f87b1ff5b0e25a4bc93adda8fcb4d`: Reviewed imported open record shapes and scoped failure labels against their original linked Core declarations and both native targets.
+
+Interface review at `c5be0c4123df95e308ca7e7f309c6c761a15dcf1`: Reviewed scoped record field ranges, inference sites and both cleanup paths against explicit positional bindings.
+
+Interface review at `f70004d26b46b518fc546b8559965d0ccdc604a4`: Reviewed one-time word evaluation, empty and out-of-range membership, byte decoding, sparse comparisons and guard lowering.

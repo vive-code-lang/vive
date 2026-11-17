@@ -44,8 +44,7 @@ private fn ogg_page_due(start end rate span) -> due
   guard span != 0, end != 0xffffffffffffffff else no
   invoke ogg_sample_time(end, rate, b) ?
   if start == 0xffffffffffffffff
-    one = 1
-    invoke ogg_sample_time(one, rate, a) ?
+    invoke ogg_sample_time(1, rate, a) ?
     elapsed = b + a
     goto compare
   invoke ogg_sample_time(start, rate, a) ?
@@ -125,7 +124,7 @@ fn ogg_batch_seal(edit state dst:mutbytes, serial seq eos) -> next written granu
   cap = state.len
   guard 65320 <= cap, eos <= 1, serial <= 0xffffffff, seq <= 0xffffffff
   count = state.u64le[0]
-  guard 0 < count, count <= 255
+  guard count in 1..256
   used = state.u64le[8]
   guard used <= 65025
   read state[24] u64le(gp, flags)

@@ -6,7 +6,7 @@ places: word
 
 # The packed format IDs are shared with image.h. Bit-packed rows round up independently.
 fn sws_row_bytes(format width) -> out
-  guard 0 < width, width <= 0x7fffffff
+  guard width in 1..0x80000000
   guard format <= 1 else byte
   out = width +% 7 >> 3
   return
@@ -212,7 +212,7 @@ fn sws_image_lanes(src, edit dst, from to width height src_stride dst_stride lan
   four_lanes:
   guard lanes == 4
   dimensions:
-  guard 0 < height, height <= 0x7fffffff
+  guard height in 1..0x80000000
   if from != 6
     guard to == 6
   sr = sws_row_bytes(from, width)?

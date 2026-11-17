@@ -25,7 +25,7 @@ fn vector_dedup_by<T>(take vec) -> scan ! vec
 
 # Rust supplies the later element first and the last kept element second.
 fn vector_dedup_pair<T>(take scan) -> pair, later earlier ! scan
-  with move scan as cursor earlier
+  with move scan as ..
     compact.next(cursor, later) ?
     pack(pair, cursor)
 
@@ -105,7 +105,7 @@ private fn vector_dedup_adjacent<D,P,S,T,K>(edit vec, edit policy, edit settleme
   next:
   compact.next(cursor, later) else keep_last
   invoke decide_vector_dedup_pair<D,P,S,T,K>(policy, settlement, later, earlier, same) else restore
-  if same == 0
+  if !same
     drop(same)
     keep_earlier:
     compact.keep(cursor, earlier) else keep_earlier
@@ -165,7 +165,7 @@ private fn first_shared_duplicate<P,T>(edit data:ref<Vector<T>>, edit policy) ->
   buffer.borrow(right, data, pos) else end_left
   invoke same_vector_neighbors(policy, right, left, same) else refused
   drop(left)
-  if same == 0
+  if !same
     drop(same)
     pos +%= 1
     buffer.borrow(left, data, pos) else end_right

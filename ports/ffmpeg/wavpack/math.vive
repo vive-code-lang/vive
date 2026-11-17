@@ -78,7 +78,7 @@ fn wv_log2_scaled(x bits) -> value
 
 fn wv_log2(input) -> value
   x = input & 0xffffffff
-  if x != 0
+  if x
     guard x != 1 else unit
     top = x >> 9
     x = x +% top & 0xffffffff

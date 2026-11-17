@@ -106,7 +106,7 @@ fn byte_vector_prefix_word(edit vec:ref<ByteVector>, index) -> window
   fail
 
 private fn octet_position(edit part, edit needle:u8, val reverse) -> at
-  if reverse == 0
+  if !reverse
     slice.find_byte(at, part, needle) ?
     return
   slice.rfind_byte(at, part, needle) ?
@@ -190,23 +190,24 @@ fn byte_vector_find_octets(edit vec:ref<ByteVector>, val first count wanted seco
     guard width == 2, second <= 255 else refused
   guard width <= count else refused
   byte_vector_slice(..) ?
+  on fail goto held
   if width == 1
     pos = count - 1
     select.eq(pos, reverse, 0, 0, pos)
-    slice.read(value, part, pos, u8) else held
+    slice.read(value, part, pos, u8) ?
     if value != wanted
-      guard count != 1 else held
+      guard count != 1
       drop(value)
       pos = count - 2
       select.eq(pos, reverse, 0, 1, pos)
-      slice.read(value, part, pos, u8) else held
+      slice.read(value, part, pos, u8) ?
       guard value == wanted else distant
     at = pos
     goto found
     distant:
-    u8.from_word(needle, wanted) else held
+    u8.from_word(needle, wanted) ?
     octet_position(..) -> found, held
-  octet_pair_position(part, wanted, ..) else held
+  octet_pair_position(part, wanted, ..) ?
   found:
   drop(part)
   return
@@ -241,7 +242,7 @@ fn byte_slice_ascii_prefix(edit part) -> prefix
   slice.read(value, part, i, u64be) ?
   high = value & 0x8080808080808080
   drop(value)
-  if high == 0
+  if !high
     i +%= 8
     goto scan
   clz(lane, high)
@@ -281,16 +282,17 @@ fn byte_vector_write(edit vec:ref<ByteVector>, edit out:mutbytes, offset)
   whole = size & 0xfffffffffffffff8
   i = 0
   pos = offset
+  on fail goto held
   while i < whole
-    slice.read(byte, part, i, u64be) else held
-    bytes.write(out, pos, u64be, byte) else held
+    slice.read(byte, part, i, u64be) ?
+    bytes.write(out, pos, u64be, byte) ?
     drop(byte)
     i += 8
     pos += 8
   tail:
   guard i < size else ready
-  slice.read(byte, part, i, u8) else held
-  bytes.store(out, pos, byte) else held
+  slice.read(byte, part, i, u8) ?
+  bytes.store(out, pos, byte) ?
   drop(byte)
   i += 1
   pos += 1
@@ -378,7 +380,7 @@ fn byte_vector_append_word(edit vec, val wire count)
       buffer.put(data, byte) else restore
       value <<%= 8
       remaining -%= 1
-    until remaining == 0
+    until !remaining
     pack(vec, data, cap)
   return
   restore:
@@ -519,16 +521,17 @@ fn byte_vector_equal_range(edit left:ref<ByteVector>, val start, edit right:ref<
   i = 0
   next:
   remaining = count - i
+  on fail goto held
   if remaining >= 8
-    slice.read(x, a, i, u64be) else held
-    slice.read(y, b, i, u64be) else held
+    slice.read(x, a, i, u64be) ?
+    slice.read(y, b, i, u64be) ?
     guard x == y else different
     drop x, y
     i += 8
     goto next
   if remaining != 0
-    slice.read(x, a, i, u8) else held
-    slice.read(y, b, i, u8) else held
+    slice.read(x, a, i, u8) ?
+    slice.read(y, b, i, u8) ?
     guard x == y else different
     drop x, y
     i += 1

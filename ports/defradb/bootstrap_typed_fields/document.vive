@@ -12,7 +12,7 @@ fn document_new(capacity) -> doc
   pack(doc, fields)
 
 fn document_put(edit doc, edit index, take field:Field) ! field
-  with edit doc as fields
+  with edit doc as ..
     slots.put(fields, index, field) ?
 
 fn document_get(edit doc:ref<TypedDocument>, index) -> field:ref<Field>@doc
@@ -25,7 +25,7 @@ fn document_get(edit doc:ref<TypedDocument>, index) -> field:ref<Field>@doc
 
 fn document_clear(edit doc, edit index)
   let old:Field
-  with edit doc as fields
+  with edit doc as ..
     slots.take(fields, index, old) ?
     drop(old)
 

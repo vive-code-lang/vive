@@ -19,15 +19,15 @@ fn vector_into_iter<T>(take vec) -> iter ! vec
   pack(iter, cursor)
 
 fn vector_into_next<T>(edit iter) -> item
-  with edit iter as cursor
+  with edit iter as ..
     compact.next(cursor, item) ?
 
 fn vector_into_next_back<T>(edit iter) -> item
-  with edit iter as cursor
+  with edit iter as ..
     compact.next_back(cursor, item) ?
 
 fn vector_into_len<T>(edit iter) -> n
-  with edit iter as cursor
+  with edit iter as ..
     compact.len(n, cursor)
 
 # Borrow only the contiguous interval between the two consuming endpoints.
@@ -48,7 +48,7 @@ fn vector_into_remaining<T>(take iter) -> vec ! vec
 
 fn vector_into_release_empty<T>(take iter) ! iter
   let left vec
-  with move iter as cursor
+  with move iter as ..
     compact.len(left, cursor)
     guard left == 0 else retained
     compact.close(vec, cursor) else retained
@@ -89,12 +89,12 @@ fn vector_drain_slice<T>(edit drain:ref<VectorDrain<T>>) -> view:slice<T>@drain
 
 static for (operation, worker) in [(vector_drain_next, vector_into_next), (vector_drain_next_back, vector_into_next_back)]
   fn operation<T>(edit drain) -> item
-    with edit drain as inner
+    with edit drain as ..
       invoke worker(inner, item) ?
 
 fn vector_drain_finish_empty<T>(take drain) -> vec ! drain
   let count
-  with move drain as inner
+  with move drain as ..
     invoke vector_into_len(inner, count) ?
     guard count == 0
     vector_into_remaining(inner, vec) either

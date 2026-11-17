@@ -33,7 +33,7 @@ places links:owner
 places entries:slots<T>
 
 fn list_len<T>(edit list) -> count
-  with edit list as entries links first last top free
+  with edit list as ..
     slots.len(count, entries)
 
 # Pop in logical list order so owning elements are released in that order.
@@ -47,7 +47,7 @@ fn list_drop<T>(take list)
   drop(list)
 
 fn list_release_empty<T>(take list) ! list
-  with move list as entries links first last top free
+  with move list as ..
     slots.release_empty(entries) ?
     drop(links)
 
@@ -69,7 +69,7 @@ private fn list_storage<T>(edit entries, edit links, capacity)
   done:
 
 fn list_reserve<T>(edit list, capacity)
-  with edit list as entries links first last top free
+  with edit list as ..
     list_storage(..) ?
 
 # Join adjacent handles, updating the head or tail when a neighbor is absent.
@@ -116,7 +116,7 @@ private fn list_insert_between<T>(edit entries, edit links, edit first last top 
   free = next_free
 
 private fn list_push_end<T>(edit list, take item, front) ! item
-  with edit list as entries links first last top free
+  with edit list as ..
     select.eq(left, front, 0, last, 0)
     select.eq(right, front, 0, 0, first)
     list_insert_between(..) ?
@@ -146,7 +146,7 @@ private fn list_extract<T>(edit entries, edit links, edit first last free, node,
   free = node
 
 private fn list_pop_end<T>(edit list, front) -> item
-  with edit list as entries links first last top free
+  with edit list as ..
     select.eq(node, front, 0, last, first)
     right = 0
     list_extract(..) ?
@@ -171,7 +171,7 @@ fn list_cursor_close<T>(take cur) -> list ! cur
 # Zero marks an exhausted cursor. Stepping again leaves it exhausted.
 fn list_cursor_step<T>(edit cur, reverse)
   let entries, links, first last top free
-  with edit cur as list node
+  with edit cur as ..
     unpack(list, ..)
     guard node != 0 else outside
     direction = reverse == 0
@@ -189,7 +189,7 @@ fn list_cursor_step<T>(edit cur, reverse)
 # prepends. At a live node the cursor stays on its original element.
 fn list_cursor_insert<T>(edit cur, take item, before) ! item
   let entries, links, first last top free
-  with edit cur as list node
+  with edit cur as ..
     unpack(list, ..)
     if node == 0
       select.eq(left, before, 0, 0, last)
@@ -228,7 +228,7 @@ fn list_cursor_remove<T>(edit cur) -> item
 # A visit owns the list while the element is in the caller's hands.
 fn list_cursor_open<T>(take cur) -> visit, item ! cur
   let entries, links, first last top free
-  with move cur as list node
+  with move cur as ..
     unpack(list, ..)
     guard node != 0 else absent
     take:
@@ -243,7 +243,7 @@ fn list_cursor_open<T>(take cur) -> visit, item ! cur
 
 fn list_visit_close<T>(take visit, take item) -> cur ! visit item
   let entries, links, first last top free
-  with move visit as list node
+  with move visit as ..
     unpack(list, ..)
     index = node -% 1
     if try slots.put(entries, index, item)
@@ -269,7 +269,7 @@ fn list_extract_next<T>(take scan) -> visit, item ! scan
 
 fn list_extract_keep<T>(take visit, take item) -> scan ! visit item
   let entries, links, first last top free, cur
-  with move visit as list node
+  with move visit as ..
     unpack(list, ..)
     right = 0
     list_neighbor(.., 1, right) else retained
@@ -285,7 +285,7 @@ fn list_extract_keep<T>(take visit, take item) -> scan ! visit item
 
 fn list_extract_take<T>(take visit) -> scan ! visit
   let entries, links, first last top free, cur
-  with move visit as list node
+  with move visit as ..
     unpack(list, ..)
     right = 0
     if try list_unlink(..)
@@ -310,7 +310,7 @@ private fn list_swap<T>(edit a b:LinkedList<T>)
 # refuses, the just-vacated source slot can always accept its item back.
 private fn list_transfer_one<T>(edit src dst:LinkedList<T>, reverse)
   let item
-  if reverse == 0
+  if !reverse
     invoke list_pop_front(src, item) else absent
     invoke list_push_back(dst, item) -> done, restore_front
     restore_front:
@@ -326,7 +326,7 @@ private fn list_transfer_one<T>(edit src dst:LinkedList<T>, reverse)
 
 private fn list_transfer<T>(edit src dst:LinkedList<T>, count reverse)
   remaining = count
-  while remaining != 0
+  while remaining
     list_transfer_one(..) ?
     remaining -%= 1
 
@@ -357,17 +357,18 @@ fn list_split_off<T>(edit list, at) -> suffix:LinkedList<T>
   tail = n -% at
   count = min(at, tail)
   list_init(suffix, count) else refused
+  on fail goto restore_prefix
   if at < tail
     reverse = 0
-    list_transfer(list, suffix, ..) else restore_prefix
-    list_swap(list, suffix) else restore_prefix
+    list_transfer(list, suffix, ..) ?
+    invoke list_swap(list, suffix) ?
     return
   reverse = 1
   list_transfer(list, suffix, ..) else restore_suffix
   return
   restore_prefix:
-  list_append(suffix, list) else restore_prefix
-  list_swap(list, suffix) else restore_prefix
+  invoke list_append(suffix, list) ?
+  invoke list_swap(list, suffix) ?
   goto release
   restore_suffix:
   list_append(list, suffix) else restore_suffix
@@ -378,7 +379,7 @@ fn list_split_off<T>(edit list, at) -> suffix:LinkedList<T>
 
 fn list_contains<K:key>(edit list:LinkedList<K>, edit query:K) -> found
   let order, needle candidate:ref<K>
-  with edit list as entries links first last top free
+  with edit list as ..
     needle = &query
     node = first
     direction = 1
@@ -459,14 +460,14 @@ fn list_iter<T>(edit list:ref<LinkedList<T>>) -> iter:ListIter<T>@list
   pack(iter, ..)
 
 fn list_iter_len<T>(list:ref<LinkedList<T>>, edit iter:ListIter<T>@list) -> n
-  with edit iter as front back left
+  with edit iter as ..
     n = left
 
 arithmetic wrapping
 
 private fn list_iter_step<T>(edit list:ref<LinkedList<T>>, edit iter:ListIter<T>@list, reverse) -> item:ref<T>@list
   let neighbor, links:ref<owner>
-  with edit iter as front back left
+  with edit iter as ..
     guard left != 0 else empty
     select.eq(node, reverse, 0, front, back)
     at = node - 1
@@ -509,7 +510,7 @@ fn list_iter_mut_len<T>(edit iter:ref<ListIterMut<T>>) -> n
 
 private fn list_iter_mut_step<T>(take iter, reverse) -> held, item ! iter
   let visit, entries, links, first last top free
-  with move iter as list front back left
+  with move iter as ..
     if left != 0
       unpack(list, ..)
       select.eq(node, reverse, 0, front, back)
@@ -535,7 +536,7 @@ static for (operation, reverse) in [(list_iter_mut_next, 0), (list_iter_mut_next
 
 fn list_iter_mut_put<T>(take held, take item) -> iter ! held item
   let cur list node
-  with move held as visit front back left
+  with move held as ..
     list_visit_close(..) ?
     unpack(cur, ..)
     pack(iter, ..)

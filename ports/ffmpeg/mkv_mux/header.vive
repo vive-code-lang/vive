@@ -22,9 +22,8 @@ private fn mkv_document(edit dst, edit cursor)
   ebml_put_uint(edit dst, edit cursor, id, field)?
   id = 0x4282 # DocType = matroska
   text = 0x6d6174726f736b61
-  zero = 0
   spare = 0
-  ebml_put_text(edit dst, edit cursor, id, field, text, zero, spare)?
+  ebml_put_text(edit dst, edit cursor, id, field, text, 0, spare)?
   id = 0x4287 # DocTypeVersion
   field = 4
   ebml_put_uint(edit dst, edit cursor, id, field)?
@@ -37,7 +36,6 @@ private fn mkv_info(edit dst, edit cursor, uid:bytes, known ticks seekable, edit
   id = 0x1549a966 # Info
   width = 1
   mark = 0
-  zero = 0
   spare = 0
   ebml_begin(edit dst, edit cursor, id, width, edit mark)?
   id = 0x2ad7b1 # TimestampScale, nanoseconds
@@ -46,9 +44,9 @@ private fn mkv_info(edit dst, edit cursor, uid:bytes, known ticks seekable, edit
   width = 4
   value = 0x56697665 # Vive
   id = 0x4d80 # MuxingApp
-  ebml_put_text(edit dst, edit cursor, id, width, value, zero, spare)?
+  ebml_put_text(edit dst, edit cursor, id, width, value, 0, spare)?
   id = 0x5741 # WritingApp
-  ebml_put_text(edit dst, edit cursor, id, width, value, zero, spare)?
+  ebml_put_text(edit dst, edit cursor, id, width, value, 0, spare)?
   uidlen = uid.len
   if uidlen != 0
     guard uidlen == 16
@@ -69,7 +67,7 @@ private fn mkv_info(edit dst, edit cursor, uid:bytes, known ticks seekable, edit
     ebml_put_header(edit dst, edit cursor, id, value)?
     static for index in [8, 1]
       width = index
-      ebml_put_be(dst, edit cursor, width, zero)?
+      ebml_put_be(dst, edit cursor, width, 0)?
     goto close
   patch = 0xffffffffffffffff
   close:
@@ -77,7 +75,6 @@ private fn mkv_info(edit dst, edit cursor, uid:bytes, known ticks seekable, edit
   ebml_end(edit dst, cursor, width, mark)?
 
 private fn mkv_track_common(edit dst, edit cursor, number kind lacing)
-  zero = 0
   spare = 0
   id = 0xd7 # TrackNumber
   ebml_put_uint(edit dst, edit cursor, id, number)?
@@ -88,9 +85,9 @@ private fn mkv_track_common(edit dst, edit cursor, number kind lacing)
   id = 0x22b59c # Language
   n = 3
   value = 0x756e64 # und
-  ebml_put_text(edit dst, edit cursor, id, n, value, zero, spare)?
+  ebml_put_text(edit dst, edit cursor, id, n, value, 0, spare)?
   id = 0x88 # FlagDefault
-  ebml_put_uint(edit dst, edit cursor, id, zero)?
+  ebml_put_uint(edit dst, edit cursor, id, 0)?
   id = 0x83 # TrackType
   ebml_put_uint(edit dst, edit cursor, id, kind)?
 
@@ -101,8 +98,7 @@ private fn mkv_video_track(edit dst, edit cursor, width height fps_num fps_den, 
   ebml_begin(edit dst, edit cursor, id, extent, edit mark)?
   n = 1
   m = 1
-  zero = 0
-  mkv_track_common(edit dst, edit cursor, n, m, zero)?
+  mkv_track_common(edit dst, edit cursor, n, m, 0)?
   id = 0x86 # V_MPEG4/ISO/ASP
   n = 8
   first = 0x565f4d504547342f

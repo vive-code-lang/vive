@@ -38,7 +38,7 @@ fn table_insert: table_signature
 
 fn table_update: table_signature
   let old replacement:Document
-  with edit table as rows
+  with edit table as ..
     slots.has(rows, handle) else refused
     copy_document(input, replacement) else refused
     slots.take(rows, handle, old) else discard
@@ -56,7 +56,7 @@ fn table_update: table_signature
 
 fn table_delete(edit table:Table, edit handle)
   let doc:Document
-  with edit table as rows
+  with edit table as ..
     slots.take(rows, handle, doc) ?
     drop(doc)
 

@@ -33,7 +33,7 @@ fn point_plan_header(wire) -> flags response rsize source ssize offset limit err
   at = c + d
   static for field in [o, l, e, z]
     field = 0
-  if (f & 128) != 0
+  if f & 128
     read wire[edit at] u16le(z) u64le(o)
     l = wire.u64le[at]
     e = at + 8

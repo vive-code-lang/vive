@@ -27,7 +27,7 @@ fn scc_writer_packet(job, src:bytes, edit stamp word:mutbytes, pts oldh oldm old
   if found == 2
     missing(..) ?
     return
-  if found != 0
+  if found
     size, h, m, s, f, close = scc_stamp(edit stamp, pts, oldh, oldm, olds, oldf, inside)?
     guard size != 0 else emit
     timestamp(..) ?

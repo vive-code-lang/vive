@@ -30,7 +30,7 @@ fn gif_image_screen(src, edit palette:mutbytes, big) -> columns rows global back
   if size != 0
     invoke gif_read_colors(src[13,size], palette, big) ?
     at = index <<% 2
-    if big == 0
+    if !big
       bg = palette.u32le[at]
       goto present
     bg = palette.u32be[at]
@@ -46,7 +46,7 @@ fn gif_image_screen(src, edit palette:mutbytes, big) -> columns rows global back
 private fn gif_graphics_control(body:bytes) -> alpha method
   bytes.read(flags, body, GifControlBody.packed) ?
   bytes.read(index, body, GifControlBody.transparent) ?
-  if (flags & 1) == 0
+  if !(flags & 1)
     index = 256
   kind = flags >> 2 & 7
   if kind > 3

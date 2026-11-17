@@ -29,7 +29,7 @@ fn collection_create(edit registry, edit selector)
   fault()
 
 private fn take_collection(take registry, edit selector) -> tables:slots<Table>, table:Table ! registry
-  with move registry as tables
+  with move registry as ..
     slots.take(tables, selector, table) ?
 
 private fn finish_change(take tables:slots<Table>, edit selector, take table:Table, changed) -> registry ! registry

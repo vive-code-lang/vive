@@ -36,7 +36,7 @@ private fn child_heap<P,T>(edit child, edit policy, val base end)
   n = end -% base
   i = n >> 1
   zero = 0
-  while i != 0
+  while i
     i -%= 1
     child_sift(.., i, n) ?
   stop = n

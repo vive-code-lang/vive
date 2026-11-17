@@ -9,7 +9,7 @@ places: word
 # whitespace-only suffix, clears it. A sign without a digit is a match failure.
 fn subtitle_scan_decimal(src:bytes, edit pos, signed max continues, edit state value)
   let next number overflow
-  if signed == 0
+  if !signed
     next, number, overflow = ascii_unsigned_decimal(src, pos, max)?
     goto check
   invoke ascii_signed(src, pos, 10, next, number, overflow) ?

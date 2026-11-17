@@ -20,7 +20,7 @@ fn gif_signature(data)
     guard edition == 0x3961
 
 fn gif_color_table_bytes(packed) -> length
-  if (packed & 128) == 0 return 0
+  if !(packed & 128) return 0
   return 6 << (packed & 7)
 
 fn gif_netscape_id(data)

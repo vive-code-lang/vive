@@ -37,13 +37,13 @@ fn wv_decode_status(context dsd bits remaining first second invalid) -> result
     invoke report(context, 2, 0, 0) ?
     goto finish
   bit = bits & 2
-  if bit != 0
+  if bit
     invoke report(context, 0, remaining, 0) ?
   bit = bits & 4
-  if bit != 0
+  if bit
     invoke report(context, 1, 0, 0) ?
   bit = bits & 8
-  if bit != 0
+  if bit
     invoke report(context, 2, 0, 0) ?
   bit = bits & 16
   guard bit != 0 else finish

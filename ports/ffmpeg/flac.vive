@@ -9,7 +9,7 @@ places: word
 private fn flac_end(src:bytes, edit pos) -> consumed
   let padding
   gap = 0 -% pos & 7
-  if gap != 0
+  if gap
     invoke bits_read(src, pos, gap, padding) ?
     guard padding == 0
   footer = pos >> 3
@@ -113,13 +113,14 @@ private fn flac_surround(edit src:bytes, edit dst:mutbytes, edit pos block, chan
   owner.new(plane, block) ?
   owner.new(packed, total) else drop_plane
   channel = 0
+  on fail goto drop_packed
   repeat
-    flac_subframe(.., block, bps, plane) else drop_packed
-    flac_collect_plane(.., block, channel, channels) else drop_packed
+    flac_subframe(.., block, bps, plane) ?
+    flac_collect_plane(.., block, channel, channels) ?
     channel += 1
   until channel >= channels
-  flac_end(.., used) else drop_packed
-  flac_write_plane(dst, packed, total, ..) else drop_packed
+  flac_end(.., used) ?
+  flac_write_plane(dst, packed, total, ..) ?
   drop packed, plane
   return used
   drop_packed:
@@ -160,12 +161,13 @@ fn flac_frame(edit src:bytes, edit dst:mutbytes, channels rate bps maxBlock) -> 
   widthB += 1
   allocate:
   owner.new(a, block) ?
-  flac_subframe(.., block, widthA, a) else drop_a
+  on fail goto drop_a
+  flac_subframe(.., block, widthA, a) ?
   if channels == 1
-    flac_end(..) else drop_a
-    flac_write_plane(dst, a, block, ..) else drop_a
+    flac_end(..) ?
+    flac_write_plane(dst, a, block, ..) ?
     goto finish
-  owner.new(b, block) else drop_a
+  owner.new(b, block) ?
   flac_subframe(.., block, widthB, b) else drop_b
   flac_end(..) else drop_b
   flac_stereo(a, b, block, ..) else drop_b

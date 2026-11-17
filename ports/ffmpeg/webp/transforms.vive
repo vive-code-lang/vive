@@ -134,8 +134,7 @@ fn webp_expand(src palette:bytes, dst:mutbytes, w h packing) -> written
       at <<= 2
       at += 2
       packed = src[at]
-      shift = per - 1
-      index = packed >> (x & shift) * width
+      index = packed >> (x & per - 1) * width
       index &= mask
       index <<= 2
       if index < palette_n

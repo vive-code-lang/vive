@@ -21,7 +21,7 @@ arithmetic wrapping
 
 private fn section_row(src:bytes, edit dst cache:mutbytes, a b:bytes, wet disabled mode big s)
   let a0 b0 w0 dry
-  guard 0 < mode, mode <= 6
+  guard mode in 1..7
   select.eq(width, s, 0, 8, 4)
   mask = width - 1
   n = dst.len

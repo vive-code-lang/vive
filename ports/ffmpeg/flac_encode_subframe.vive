@@ -198,16 +198,17 @@ fn flac_encode_subframe(src, edit dst:mutbytes, edit pos, stride mode unit n wid
   let x z
   header = kind << 1
   field = 8
-  bits_write(.., field, header) else failed
+  on fail goto failed
+  bits_write(.., field, header) ?
   i = 0
   at = 0
   if kind == 0
-    enc_sample(.., x) else failed
+    enc_sample(.., x) ?
     bits_write(.., x) -> done, failed
   guard kind == 1 else fixed
   literal:
-  enc_sample(.., x) else failed
-  bits_write(.., x) else failed
+  enc_sample(.., x) ?
+  bits_write(.., x) ?
   drop(x)
   i += 1
   at += stride
@@ -217,9 +218,9 @@ fn flac_encode_subframe(src, edit dst:mutbytes, edit pos, stride mode unit n wid
   static for h in [h0, h1, h2, h3]
     h = 0
   while i < order
-    enc_sample(.., x) else failed
-    enc_next(..) else failed
-    bits_write(.., x) else failed
+    enc_sample(.., x) ?
+    enc_next(..) ?
+    bits_write(.., x) ?
     drop x, z
     i += 1
     at += stride
@@ -231,14 +232,14 @@ fn flac_encode_subframe(src, edit dst:mutbytes, edit pos, stride mode unit n wid
   field = 11
   header = rice + 512
   emit_rice:
-  bits_write(.., field, header) else failed
+  bits_write(.., field, header) ?
   repeat
-    enc_sample(.., x) else failed
-    enc_next(..) else failed
+    enc_sample(.., x) ?
+    enc_next(..) ?
     drop(x)
     q = z >> rice
-    bits_write_unary(.., q) else failed
-    bits_write(.., rice, z) else failed
+    bits_write_unary(.., q) ?
+    bits_write(.., rice, z) ?
     drop(z)
     i += 1
     at += stride

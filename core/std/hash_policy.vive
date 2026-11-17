@@ -61,26 +61,27 @@ private fn policy_rehash<K,V>(edit cells:slots<PolicyCell<K,V>>, edit meta:owner
     old_dirs = mask +% 1
     out = 0
     bucket = 0
+    on fail goto broken
     if top != 0
       while bucket < old_dirs
-        owner.load(cursor, meta, bucket) else broken
-        while cursor != 0
+        owner.load(cursor, meta, bucket) ?
+        while cursor
           i = cursor -% 1
           at = old_dirs +% i
-          owner.load(cursor, meta, at) else broken
-          slots.take(cells, i, key) else broken
+          owner.load(cursor, meta, at) ?
+          slots.take(cells, i, key) ?
           node = &key
           hash = node.hash
           slots.put(fresh, out, key) else broken_key
           head = hash & newmask
-          owner.load(prev, nextmeta, head) else broken
+          owner.load(prev, nextmeta, head) ?
           link = out +% 1
-          owner.store(nextmeta, head, link) else broken
+          owner.store(nextmeta, head, link) ?
           at = dirs +% out
-          owner.store(nextmeta, at, prev) else broken
+          owner.store(nextmeta, at, prev) ?
           out +%= 1
         bucket +%= 1
-    slots.release_empty(cells) else broken
+    slots.release_empty(cells) ?
     drop(meta)
     move(fresh, cells)
     move(nextmeta, meta)
@@ -155,11 +156,12 @@ fn policy_map_try_insert<K,V,P>(edit map, take key, take value:V) ! key, value, 
   fail
   vacant:
   unpack(map, .., builder)
+  on fail goto broken
   if free != 0
     i = free -% 1
     dirs = mask +% 1
     at = dirs +% i
-    owner.load(free, meta, at) else broken
+    owner.load(free, meta, at) ?
     goto put
   slots.capacity(cap, cells)
   if !(top < cap)
@@ -172,10 +174,10 @@ fn policy_map_try_insert<K,V,P>(edit map, take key, take value:V) ! key, value, 
   at = dirs +% i
   put:
   pred = hash & mask
-  owner.load(follow, meta, pred) else broken
-  owner.store(meta, at, follow) else broken
+  owner.load(follow, meta, pred) ?
+  owner.store(meta, at, follow) ?
   link = i +% 1
-  owner.store(meta, pred, link) else broken
+  owner.store(meta, pred, link) ?
   pack(cell, ..)
   slots.put(cells, i, cell) else broken_cell
   pack(map, .., builder)
@@ -208,11 +210,12 @@ fn policy_map_take_entry<K,V,P>(edit map, edit query) -> key, value:V
   policy_find(state, .., resident) else missing
   unpack(map, .., builder)
   at = (mask +% 1) +% i
-  owner.load(next, meta, at) else broken
-  owner.store(meta, pred, next) else broken
-  owner.store(meta, at, free) else broken
+  on fail goto broken
+  owner.load(next, meta, at) ?
+  owner.store(meta, pred, next) ?
+  owner.store(meta, at, free) ?
   free = i +% 1
-  slots.take(cells, i, cell) else broken
+  slots.take(cells, i, cell) ?
   unpack(cell, tag, ..)
   pack(map, .., builder)
   return
@@ -240,7 +243,7 @@ fn policy_set_capacity<K,P>(edit set:ref<PolicySet<K,P>>) -> cap
   policy_map_capacity(..) ?
 
 fn policy_set_reserve<K,P>(edit set, extra)
-  with edit set as map
+  with edit set as ..
     policy_map_reserve(..) ?
 
 fn policy_set_insert<K,P>(edit set, take key) -> inserted ! key
@@ -264,6 +267,6 @@ fn policy_set_get<K,P>(edit set:ref<PolicySet<K,P>>, edit query) -> key:ref<K>@s
 
 fn policy_set_take<K,P>(edit set, edit query) -> key
   let member:SetMember
-  with edit set as map
+  with edit set as ..
     policy_map_take_entry(.., member) ?
     drop(member)

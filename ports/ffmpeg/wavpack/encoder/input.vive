@@ -28,19 +28,19 @@ fn wv_fill_input(src:bytes, edit dst:mutbytes, samples fmt depth big)
   input = samples *% width
   output = samples <<% 2
   if width == 1
-    if big == 0
+    if !big
       invoke wv_center_le(src[0,input], dst[0,output], written) ?
       return
     invoke wv_center_be(src[0,input], dst[0,output], written) ?
     return
   if width == 2
-    if big == 0
+    if !big
       invoke wv_widen_le(src[0,input], dst[0,output], written) ?
       return
     invoke wv_widen_be(src[0,input], dst[0,output], written) ?
     return
   guard fmt == 7, depth <= 24 else copy
-  if big == 0
+  if !big
     invoke wv_high_le(src[0,input], dst[0,output], written) ?
     return
   invoke wv_high_be(src[0,input], dst[0,output], written) ?

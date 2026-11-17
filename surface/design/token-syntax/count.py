@@ -148,6 +148,9 @@ def main():
         return len(enc.encode_ordinary(s))
     sketches = dict(SKETCH.findall(Path(__file__).with_name("sketches.md").read_text()))
     totals, samples = Counter(), Counter()
+    cohorts = {subsystem: Counter() for subsystem in ("stdlib", "defradb", "ffmpeg")}
+    def subsystem(path):
+        return "stdlib" if path.startswith("core/std/") else path.split("/")[1]
     replaced = tables = 0
     for path in paths:
         core = baseline[path]
@@ -168,24 +171,29 @@ def main():
         tables += removed
         current, _ = omit_payloads(path, omit_comments(physical[path]))
         row = Counter(core=tokens(eligible), surface=tokens(current))
-        totals.update(row)
         if args.working_tree:
             source, _ = omit_payloads(path, omit_comments((ROOT / path).read_text()))
-            totals["working_tree"] += tokens(source)
+            row["working_tree"] = tokens(source)
+            cohorts[subsystem(path)].update(row)
+        totals.update(row)
         totals.update(full_core=tokens(code), outside_procedures=tokens(PROC.sub("", eligible)))
         if path in sketches:
             proposed, _ = omit_payloads(path, omit_comments(sketches.pop(path)))
             row["sketch"] = tokens(proposed)
             samples.update(row)
-            print(path, row["core"], row["surface"], row["sketch"])
+            print(path, *(row[k] for k in ("core", "surface", "sketch", "working_tree") if k in row))
     if args.working_tree:
         helpers = factored_sources(paths, baseline_paths)
         shared = 0
         for path in helpers:
             text, _ = omit_payloads(path, omit_comments((ROOT / path).read_text()))
-            shared += tokens(text)
+            size = tokens(text)
+            shared += size
+            cohorts[subsystem(path)]["working_tree"] += size
         totals["working_tree"] += shared
         print(f"Eligible tokens in {len(helpers)} added shared modules: {shared}")
+        for name, counts in cohorts.items():
+            print(name, dict(counts))
     if sketches:
         raise ValueError(f"unmatched sketches: {list(sketches)}")
     print(f"{len(paths)} physical files, {replaced} restored bodies, {tables} excluded payloads")

@@ -153,60 +153,61 @@ fn store_admit(past, count, edit row scratch:mutbytes, replay) -> decision posit
   n = scratch.len
   guard 3855 <= n, count <= 4096
   ticket = count
-  record_envelope(row, count, replay) else invalid
-  bytes.load(cmdlen, row, 2) else invalid
-  guard 2 <= cmdlen else invalid
+  on fail goto invalid
+  invoke record_envelope(row, count, replay) ?
+  bytes.load(cmdlen, row, 2) ?
+  guard 2 <= cmdlen
   pad = 3 + cmdlen
   tail = 255 - cmdlen
-  store_zero(row[pad,tail]) else invalid
-  bytes.load(version, row, 3) else invalid
-  guard version == 1 else invalid
-  bytes.load(op, row, 4) else invalid
-  store_retry(.., repeat) else invalid
+  invoke store_zero(row[pad,tail]) ?
+  bytes.load(version, row, 3) ?
+  guard version == 1
+  bytes.load(op, row, 4) ?
+  store_retry(.., repeat) ?
   if repeat != count
-    guard replay == 0 else invalid
+    guard replay == 0
     ticket = repeat
     code = 1
     goto finish
-  store_find_record(.., 1, 17, row[0,0], binding, last_bind) else invalid
+  store_find_record(.., 1, 17, row[0,0], binding, last_bind) ?
   if op == 17
     guard binding == count else conflict
     layoutlen = cmdlen - 2
-    invoke natural_mapping_valid(row[5,layoutlen]) else invalid
-    store_zero(row[258,1214]) else invalid
+    invoke natural_mapping_valid(row[5,layoutlen]) ?
+    invoke store_zero(row[258,1214]) ?
     goto accepted
   guard binding < count else missing
   layout = binding * 1476 + 2
-  bytes.load(bindlen, past, layout) else invalid
+  bytes.load(bindlen, past, layout) ?
   layout += 3
   layoutlen = bindlen - 2
   check_block(row, 0, scratch[0,196]) else bad_block
   check_block(row, 1, scratch[0,196]) else bad_block
   check_block(row, 2, scratch[0,196]) else bad_block
-  store_latest(past, count, row[258,40], 2, base, ..) else invalid
+  store_latest(past, count, row[258,40], 2, base, ..) ?
   if width == 0
     guard op == 18 else missing
-    store_find_record(.., 2, 1, row[258,40], pn, last_pn) else invalid
+    store_find_record(.., 2, 1, row[258,40], pn, last_pn) ?
     guard pn == count else conflict
     store_zero(row[298,36]) else missing
-    matches_create(past[layout,layoutlen], row[3,cmdlen], row, scratch[0,1463]) else invalid
+    invoke matches_create(past[layout,layoutlen], row[3,cmdlen], row, scratch[0,1463]) ?
     goto edges
   guard op != 18 else conflict
   previous = base + 1050
-  invoke byte_equal(past[previous,36], row[298,36], same) else invalid
+  invoke byte_equal(past[previous,36], row[298,36], same) ?
   if same != 1
-    store_body(.., row[298,36], known, known_width) else invalid
+    store_body(.., row[298,36], known, known_width) ?
     guard known_width == 0 -> missing, conflict
   oldop = base + 4
-  bytes.load(oldop, past, oldop) else invalid
+  bytes.load(oldop, past, oldop) ?
   guard oldop != 25 else conflict
-  prior_generation(.., row[258,40], scratch[1463,1060]) else invalid
+  prior_generation(.., row[258,40], scratch[1463,1060]) ?
   if op == 25
-    matches_delete(past[layout,layoutlen], row[3,cmdlen], row, scratch[1463,1060], scratch[0,1463]) else invalid
+    invoke matches_delete(past[layout,layoutlen], row[3,cmdlen], row, scratch[1463,1060], scratch[0,1463]) ?
     goto edges
   known_edges(.., 0, scratch[0,24]) else missing
   known_edges(.., 1, scratch[0,24]) else missing
-  matches_patch(past[layout,layoutlen], row[3,cmdlen], row, scratch[1463,1060], scratch[0,1463], scratch[2523,1060], scratch[3583,272]) else invalid
+  invoke matches_patch(past[layout,layoutlen], row[3,cmdlen], row, scratch[1463,1060], scratch[0,1463], scratch[2523,1060], scratch[3583,272]) ?
   edges:
   known_edges(.., 2, scratch[0,24]) else missing
   accepted:

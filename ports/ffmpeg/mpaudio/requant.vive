@@ -34,7 +34,7 @@ private fn mp3_signed_sample(value sign) -> result
 private fn mp3_float_sample(integer sign) -> result
   if integer == 0 return 0
   polarity = sign << 16
-  if (integer & 0x80000000) != 0
+  if integer & 0x80000000
     magnitude = 0x100000000 - integer
     polarity ^= 0x80000000
   else
@@ -85,7 +85,7 @@ static for (order, big) in [(little, 0), (bigendian, 1)]
     return 576
 
 private fn mp3_requantize(quant exponents small shifts mantissas:bytes, edit work out:mutbytes, pairs big, val floating) -> written
-  if big == 0
+  if !big
     mp3_requant_little(..) ?
     return
   guard big == 1

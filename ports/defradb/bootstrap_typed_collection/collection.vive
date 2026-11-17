@@ -50,7 +50,7 @@ fn typed_collection_insert: collection_signature
 
 fn typed_collection_update: collection_signature
   let old copy:TypedDocument
-  with edit collection as rows retired
+  with edit collection as ..
     slots.has(rows, handle) else refused
     deleted = retired >>% handle
     deleted &= 1
@@ -72,7 +72,7 @@ fn typed_collection_update: collection_signature
 # Physical removal releases the row. Retained removal marks the same owned slot.
 fn typed_collection_remove(edit collection:TypedCollection, edit handle, retain)
   let old:TypedDocument
-  with edit collection as rows retired
+  with edit collection as ..
     slots.has(rows, handle) ?
     bit = 1
     bit <<%= handle

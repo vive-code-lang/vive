@@ -92,7 +92,7 @@ private fn mkv_lace_table(edit dst, edit cursor, sizes:span, mode emit, edit tot
       guard cursor <= cap
       guard chunks < cap - cursor
       octet = 255
-      while chunks != 0
+      while chunks
         write dst[edit cursor] u8(octet)
         chunks -= 1
       write dst[edit cursor] u8(remainder)

@@ -14,7 +14,7 @@ private fn packed_tail(src, at tail) -> value
   value = 0
   pos = at
   left = tail
-  while left != 0
+  while left
     bytes.load(b, src, pos) else invalid
     value <<%= 8
     value +%= b
@@ -38,14 +38,15 @@ fn packed_from(edit src, offset count) -> out:PackedBytes
   owner.new(data, words) else refused
   i = 0
   at = 0
+  on fail goto invalid
   while i < full
-    bytes.read(value, part, at, u64be) else invalid
-    owner.store(data, i, value) else invalid
+    bytes.read(value, part, at, u64be) ?
+    owner.store(data, i, value) ?
     at +%= 8
     i +%= 1
-  if tail != 0
-    packed_tail(part, .., last) else invalid
-    owner.store(data, i, last) else invalid
+  if tail
+    packed_tail(part, .., last) ?
+    owner.store(data, i, last) ?
   size = count
   pack(out, ..)
   return
@@ -90,14 +91,14 @@ private fn write_packed_prefix: packed_prefix_signature
     write dest[edit pos] u64be(value)
     i +%= 1
   tail = size & 7
-  if tail != 0
+  if tail
     ref.load(value, data, i) ?
     repeat
       dest[pos] = (value >> 56)
       value <<%= 8
       pos +%= 1
       tail -%= 1
-    until tail == 0
+    until !tail
 
 fn packed_write(edit key, edit out:mutbytes, offset)
   size = packed_len(edit key)?
@@ -110,7 +111,7 @@ fn packed_write_prefix: packed_prefix_signature
 
 private fn packed_extent(val size) -> words
   whole = size >> 3
-  if (size & 7) == 0 return whole
+  if !(size & 7) return whole
   return whole + 1
 
 fn packed_zeroed(val size) -> key:PackedBytes
@@ -149,7 +150,7 @@ private fn replace_octets(edit data:owner, val slot offset count wire)
   data[slot] = old
 
 fn packed_store_prefix(edit key:PackedBytes, val index wire count)
-  with edit key as data size
+  with edit key as ..
     guard index <= size
     room = size -% index
     guard count <= room, count <= 8
@@ -222,7 +223,7 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
   left = count
   guard left != 0 else done
   offset = to & 7
-  if offset != 0
+  if offset
     step = 8 -% offset
     step = min(left, step)
     packed_prefix_word(source, from, limit, wire) else restore
@@ -240,8 +241,9 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
     offset = from & 7
     guard offset == 0 else shifted
     aligned:
-    ref.load(wire, src, read_slot) else held
-    owner.store(data, write_slot, wire) else held
+    on fail goto held
+    ref.load(wire, src, read_slot) ?
+    owner.store(data, write_slot, wire) ?
     drop(wire)
     read_slot +%= 1
     write_slot +%= 1
@@ -250,18 +252,18 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
     shifted:
     shift = offset <<% 3
     right = 64 -% shift
-    ref.load(carry, src, read_slot) else held
+    ref.load(carry, src, read_slot) ?
     repeat
       read_slot +%= 1
-      ref.load(next, src, read_slot) else held
+      ref.load(next, src, read_slot) ?
       wire = carry <<% shift
       wire |= next >>% right
-      owner.store(data, write_slot, wire) else held
+      owner.store(data, write_slot, wire) ?
       drop(wire)
       carry = next
       write_slot +%= 1
       words -%= 1
-    until words == 0
+    until !words
     release:
     drop(src)
     left &= 7
@@ -295,20 +297,21 @@ fn packed_ascii_end(edit key, start limit) -> next
   skip = at & 7
   room = limit -% at
   guard skip == 0, 32 <= room else single
-  ref.load(value, data, slot) else invalid
+  on fail goto invalid
+  ref.load(value, data, slot) ?
   lane = slot +% 1
-  ref.load(lanes, data, lane) else invalid
+  ref.load(lanes, data, lane) ?
   lane +%= 1
-  ref.load(other, data, lane) else invalid
+  ref.load(other, data, lane) ?
   lanes |= other
   lane +%= 1
-  ref.load(other, data, lane) else invalid
+  ref.load(other, data, lane) ?
   lanes = (lanes | other | value) & 0x8080808080808080
-  if lanes == 0
+  if !lanes
     at +%= 32
     goto scan
     single:
-    ref.load(value, data, slot) else invalid
+    ref.load(value, data, slot) ?
   value <<%= skip <<% 3
   value &= 0x8080808080808080
   if value == 0
@@ -338,14 +341,15 @@ fn packed_starts_with(edit key prefix:ref<PackedBytes>) -> found
   full = n >> 3
   tail = n & 7
   i = 0
+  on fail goto invalid
   while i < full
-    ref.load(x, a, i) else invalid
-    ref.load(y, b, i) else invalid
+    ref.load(x, a, i) ?
+    ref.load(y, b, i) ?
     guard x == y else different
     i +%= 1
-  if tail != 0
-    ref.load(x, a, i) else invalid
-    ref.load(y, b, i) else invalid
+  if tail
+    ref.load(x, a, i) ?
+    ref.load(y, b, i) ?
     shift = 8 -% tail
     shift <<%= 3
     x >>%= shift
@@ -376,20 +380,21 @@ fn packed_bytes_hash(src) -> hash
   select.eq(words, tail, 0, 0, 1)
   words = full +% words
   hash = 0
-  hash_seed(hash) else invalid
-  fold_word(words, hash) else invalid
+  on fail goto invalid
+  invoke hash_seed(hash) ?
+  invoke fold_word(words, hash) ?
   i = 0
   at = 0
   while i < full
-    bytes.read(w, src, at, u64be) else invalid
-    fold_word(w, hash) else invalid
+    bytes.read(w, src, at, u64be) ?
+    invoke fold_word(w, hash) ?
     at +%= 8
     i +%= 1
-  if tail != 0
-    packed_tail(.., last) else invalid
-    fold_word(last, hash) else invalid
-  fold_word(n, hash) else invalid
-  hash_finish(hash) else invalid
+  if tail
+    packed_tail(.., last) ?
+    invoke fold_word(last, hash) ?
+  invoke fold_word(n, hash) ?
+  invoke hash_finish(hash) ?
   return
   invalid:
   drop(hash)
@@ -405,15 +410,16 @@ fn packed_eq_bytes(edit key, edit src) -> equal
   data = &key.data
   i = 0
   at = 0
+  on fail goto release
   while i < full
-    bytes.read(w, src, at, u64be) else release
-    ref.load(resident, data, i) else release
+    bytes.read(w, src, at, u64be) ?
+    ref.load(resident, data, i) ?
     guard resident == w else unequal
     at +%= 8
     i +%= 1
-  if tail != 0
-    packed_tail(.., last) else release
-    ref.load(resident, data, i) else release
+  if tail
+    packed_tail(.., last) ?
+    ref.load(resident, data, i) ?
     guard resident == last else unequal
   equal = 1
   goto done

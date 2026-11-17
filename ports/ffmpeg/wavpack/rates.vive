@@ -15,7 +15,7 @@ fn wv_standard_rate(edit rate)
 fn wv_custom_rate(data:bytes, exact) -> hz
   size = data.len
   guard 3 <= size
-  if exact != 0
+  if exact
     guard size == 3
   read data[0] u16le(low) u8(high)
   high <<%= 16

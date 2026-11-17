@@ -18,11 +18,11 @@ places: word
 extern c aa_float_pair(x y cs ca) -> lo hi = vive_mp3_aa_pair
 
 private fn aa_float_read(data:bytes, at big) -> value
-  if big == 0 return Word(data.u32le[at])
+  if !big return Word(data.u32le[at])
   return Word(data.u32be[at])
 
 private fn aa_float_write(data:mutbytes, at big value)
-  if big == 0
+  if !big
     data.u32le[at] = value
     return
   data.u32be[at] = value

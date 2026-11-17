@@ -22,7 +22,7 @@ private fn avc_ue: avc_signature
 # A signed Exp-Golomb value advances the same cursor as an unsigned field.
 private fn avc_skip_codes(src, edit pos, limit, edit count)
   v = 0
-  while count != 0
+  while count
     avc_ue(src, edit pos, limit, edit v)?
     count -%= 1
 
@@ -45,7 +45,7 @@ private fn avc_scaling(src, edit pos, limit lists)
       fail
     sign = raw & 1
     raw >>= 1
-    if sign == 0
+    if !sign
       next = last -% raw
       goto mask
     next = last +% raw +% 1
@@ -97,7 +97,7 @@ private fn avc_hrd(src, edit pos, limit)
   guard count < 32
   count += 1
   pos += 8
-  while count != 0
+  while count
     two = 2
     avc_skip_codes(src, edit pos, limit, edit two)?
     pos += 1

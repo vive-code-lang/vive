@@ -7,8 +7,7 @@ places: word
 arithmetic wrapping
 
 private fn rat_compare(an ad bn bd) -> out
-  left = an * bd
-  diff = left - bn * ad
+  diff = an * bd - bn * ad
   if diff != 0
     diff = diff ^ ad ^ bd
     sar(out, diff, 63, 64)
@@ -53,7 +52,7 @@ fn av_find_nearest_q_idx(n d, items:bytes, big) -> index
     field = 0
   while off != length
     dt = off + 4
-    if big == 0
+    if !big
       nextN = items.u32le[off]
       nextD = items.u32le[dt]
       goto unpack

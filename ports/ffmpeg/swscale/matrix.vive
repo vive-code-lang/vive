@@ -45,8 +45,7 @@ fn sws_wide_rgb(r g b wide) -> pixel
   bits = 8
   inverse:
   y = (y -% 8192) *% 9539
-  n = shift -% 1
-  y +%= 1 <<% n
+  y +%= 1 <<% shift -% 1
   red = v *% 13075 +% y
   blue = u *% 16525 +% y
   green = y -% u *% 3209

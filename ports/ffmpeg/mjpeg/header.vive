@@ -84,7 +84,7 @@ private fn jpeg_dht: jpeg_signature
       symbols +%= count
       at +%= 1
     until at >= last
-    guard 0 < symbols, symbols <= 256
+    guard symbols in 1..257
     pos = last +% symbols
     guard pos <= end
   until pos >= end

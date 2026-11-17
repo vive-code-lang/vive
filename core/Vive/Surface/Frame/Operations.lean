@@ -6,10 +6,11 @@ namespace Vive.Surface.Frame
 
 /-- A range forwards matching place names in declaration order. Explicit
     operands before and after it keep their physical positions. -/
-private def forwardPlaces (site : Token) (args fields : List String) : Compile (List String) := do
-  let (before,rest) := args.span (· != "..")
+def forwardPlaces (site : Token) (args fields : List α) (spelling : α → String) : Compile (List α) := do
+  let (before,rest) := args.span (fun arg => spelling arg != "..")
+  if rest.isEmpty then return args
   let after := rest.drop 1
-  unless !after.contains ".." && before.length + after.length ≤ fields.length do
+  unless !after.any (fun arg => spelling arg == "..") && before.length + after.length ≤ fields.length do
     problem site "expected one forwarded argument range within the declared places"
   return before ++ (fields.drop before.length).take (fields.length-before.length-after.length) ++ after
 
@@ -45,7 +46,7 @@ def operationHead : Compile (Site × List String) := do
     let some call ← lookupCall (start.toSite.token op) | problem start s!"unknown signature for {op}"
     let formals := call.frame.formals
     unless call.frame.entry.length == formals.length do problem start "forward named places from an expanded frame"
-    forwardPlaces start args (formals.map (·.name))
+    forwardPlaces start args (formals.map (·.name)) id
     else if ["pack","unpack"].contains op && (args.contains ".." ||
         (op == "unpack" && (← get).logical.isSome)) then do
       let record :: parts := args | problem start "expected a record place"
@@ -56,7 +57,7 @@ def operationHead : Compile (Site × List String) := do
         some <$> liftM (shapes.fields ty)
         else pure (ty.bind fun t => (shapes.fields t).toOption)
       if let some fields := fields then
-        let names ← if parts.contains ".." then forwardPlaces start parts (fields.map (·.1)) else pure parts
+        let names ← forwardPlaces start parts (fields.map (·.1)) id
         if op == "unpack" && (← get).logical.isSome then
           for (n,(_,ty)) in names.zip fields do
             if Identifier.valid n && (← placeType n).isNone then discard <| declare (start.toSite.token n) ty

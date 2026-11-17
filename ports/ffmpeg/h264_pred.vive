@@ -25,7 +25,7 @@ private fn pred_rows(plane:bytes, start stride rows width)
   n -= width
   guard n >= start
   last = rows - 1
-  if last != 0
+  if last
     room = n - start
     pitch = 0 - stride
     select.lt(room, stride, 0x8000000000000000, room, start)
@@ -178,7 +178,7 @@ private fn pred_layout_grid(plane:bytes, origin stride depth cols rows edges) ->
   guard top >= unit
   left_edge:
   need = edges & 2
-  if need != 0
+  if need
     guard origin >= unit
     left = origin - unit
     pred_rows(plane, left, stride, rows, unit)?
@@ -338,7 +338,7 @@ fn h264_pred_direction4(edit plane, origin stride depth mode right) -> out
   leftbits = 0
   corner = 0
   branch = edges & 4
-  if branch != 0
+  if branch
     pos = top - unit
     drop(corner)
     invoke pred_read(plane, pos, unit, corner) ?
@@ -350,7 +350,7 @@ fn h264_pred_direction4(edit plane, origin stride depth mode right) -> out
   topbits = plane.u64le[top]
   left_edge:
   branch = edges & 2
-  if branch != 0
+  if branch
     i = 0
     pos = left
     step = 0
@@ -514,7 +514,7 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
   top0 = 0
   top1 = 0
   which = edges & 1
-  if which != 0
+  if which
     drop top0, top1
     next = unit
     top0 = pred_sum(plane, top, next, four, unit)?
@@ -673,14 +673,14 @@ fn h264_pred_luma8(edit plane taps:mutbytes, origin stride depth mode tl tr) -> 
   need_top = edges & 1
   need_left = edges & 2
   want_corner = mask & 4
-  if edges != 0
+  if edges
     select.eq(want_corner, tl, 0, want_corner, 1)
   corner = 0
   extended = 0
   count = 8
   last = 7
   top_step = unit
-  if need_top != 0
+  if need_top
     static for index in [7, 11]
       select.eq(extended, mode, index, 1, extended)
     select.eq(count, extended, 1, 16, 8)
@@ -692,7 +692,7 @@ fn h264_pred_luma8(edit plane taps:mutbytes, origin stride depth mode tl tr) -> 
     zero = 0
     one = 1
     pred_rows(plane, top, zero, one, width)?
-  if want_corner != 0
+  if want_corner
     if stride < 0x8000000000000000
       guard origin >= stride
       at = origin -% stride
@@ -710,19 +710,19 @@ fn h264_pred_luma8(edit plane taps:mutbytes, origin stride depth mode tl tr) -> 
     drop(cz)
   st = 0
   sl = 0
-  if need_top != 0
+  if need_top
     drop(st)
     first = 9
     step = 1
     st = pred8_filter_edge(plane, taps, top, top_step, unit, first, step, count, last, corner, tl)?
-  if need_left != 0
+  if need_left
     drop(sl)
     first = 7
     step = 0xffffffffffffffff
     stop = 7
     sl = pred8_filter_edge(plane, taps, left, stride, unit, first, step, size, stop, corner, tl)?
   tmp = mask & 4
-  if tmp != 0
+  if tmp
     invoke pred_read(plane, top, unit, a) ?
     invoke pred_read(plane, left, unit, b) ?
     taps.u16le[16] = (corner *% 2 +% a +% b +% 2 >> 2)

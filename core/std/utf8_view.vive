@@ -20,7 +20,7 @@ fn utf8_as_str(edit text) -> view
   pack(view, first, size)
 
 fn utf8_str_len(text, edit view) -> size
-  with edit view as first stop
+  with edit view as ..
     size = stop -% first
 
 fn utf8_str_is_empty(edit text, edit view) -> empty
@@ -53,7 +53,7 @@ static for (kind, value) in [(starts, 0), (ends, 1)]
 arithmetic wrapping
 
 fn utf8_str_is_char_boundary(edit text, edit view, index) -> result
-  with edit view as first stop
+  with edit view as ..
     size = stop - first
     if index >= size
       result = index == size
@@ -76,7 +76,7 @@ fn utf8_str_find_byte: str_find_signature
 fn utf8_str_find_pair(edit text, edit view, val first second reverse) -> at = find_octets(edit text, edit view, first, second, 2, reverse)?
 
 fn utf8_str_byte(edit text, edit view, index) -> value
-  with edit view as first stop
+  with edit view as ..
     guard index < (stop - first)
     absolute = first + index
     invoke utf8_string_byte(text, absolute, value) ?
@@ -85,10 +85,10 @@ fn utf8_str_byte(edit text, edit view, index) -> value
 # determines its own width. From an interior byte, skip continuation bytes.
 fn utf8_str_step_boundary(edit text, edit view, val index reverse) -> next
   let byte code tails
-  with edit view as first stop
+  with edit view as ..
     guard index <= (stop - first)
     pos = first + index
-    if reverse == 0
+    if !reverse
       guard pos < stop
       invoke utf8_string_byte(text, pos, byte) ?
       tag = byte & 192
@@ -132,8 +132,8 @@ fn utf8_str_find_edge_byte: str_find_signature
 # position can be inside a Unicode scalar and never creates a string view.
 fn utf8_str_read_short_word(edit text, edit view, val offset count) -> value
   let lane
-  with edit view as first stop
-    guard 0 < count, count <= 8
+  with edit view as ..
+    guard count in 1..9
     size = stop - first
     guard offset <= size, count <= (size - offset)
     pos = first + offset
@@ -161,7 +161,7 @@ fn utf8_str_pattern_key(edit text, edit view) -> width key
 # relative bounds fit. Refusal leaves the original view available to the caller.
 fn utf8_str_get(edit text, edit view, lo hi) -> part
   let boundary
-  with edit view as first stop
+  with edit view as ..
     guard lo <= hi
     size = stop - first
     guard hi <= size
@@ -191,7 +191,7 @@ private fn take_ascii(edit text, edit view, val wanted reverse mode) -> at, item
     lo = start
     hi = end
     goto advance
-  if reverse == 0
+  if !reverse
     lo = first
     select.eq(hi, mode, 2, end, start)
     goto advance
@@ -217,7 +217,7 @@ fn utf8_str_take_split(edit text, edit view, val lo hi reverse kind) -> item
   utf8_str_get(.., item) ?
   unpack(item, start, end)
   unpack(view, ..)
-  if reverse == 0
+  if !reverse
     select.eq(limit, kind, 2, end, start)
     pack(item, first, limit)
     pack(view, end, stop)
@@ -261,7 +261,7 @@ arithmetic wrapping
 
 fn utf8_str_split_at_checked(edit text, edit view, mid) -> left right:Utf8Str@text
   let boundary
-  with edit view as first stop
+  with edit view as ..
     guard mid <= (stop - first)
     cut = first + mid
     invoke utf8_string_is_char_boundary(text, cut, boundary) ?
@@ -275,7 +275,7 @@ fn utf8_str_split_at_checked(edit text, edit view, mid) -> left right:Utf8Str@te
 private record Utf8Chars anchored Utf8String start:word front:word back:word
 
 fn utf8_str_chars(text, edit view) -> chars
-  with edit view as first stop
+  with edit view as ..
     base = first
     front = first
     back = stop
@@ -299,12 +299,12 @@ private fn utf8_lead(byte) -> code tails
 
 signature char_indices_next_signature(edit text, edit chars) -> index, scalar
 fn utf8_char_indices_next: char_indices_next_signature
-  with edit chars as start front back
+  with edit chars as ..
     guard front < back
     invoke utf8_string_byte(text, front, byte) ?
     utf8_lead(..) ?
     pos = front + 1
-    while tails != 0
+    while tails
       drop(byte)
       invoke utf8_string_byte(text, pos, byte) ?
       byte &= 63
@@ -318,7 +318,7 @@ fn utf8_char_indices_next: char_indices_next_signature
 
 fn utf8_char_indices_next_back: char_indices_next_signature
   let tails
-  with edit chars as start front back
+  with edit chars as ..
     guard front < back
     pos = back - 1
     invoke utf8_string_byte(text, pos, byte) ?
@@ -361,7 +361,7 @@ fn utf8_chars_next_back: chars_next_signature
 private record Utf16Encoding anchored Utf8String front:word back:word pending:word
 
 fn utf8_str_encode_utf16(text, edit view) -> iter:Utf16Encoding@text
-  with edit view as first stop
+  with edit view as ..
     front = first
     back = stop
     pending = 0
@@ -398,14 +398,14 @@ fn utf16_encode_next(edit text, edit iter:Utf16Encoding@text) -> unit:Utf16Unit
   fail
 
 fn utf16_encode_clone(text, edit iter:Utf16Encoding@text) -> copy:Utf16Encoding@text
-  with edit iter as front back pending
+  with edit iter as ..
     first = front
     stop = back
     extra = pending
     pack(copy, first, stop, extra)
 
 fn utf16_encode_size_hint(text, edit iter:Utf16Encoding@text) -> lower upper
-  with edit iter as front back pending
+  with edit iter as ..
     bytes = back -% front
     select.eq(extra, pending, 0, 0, 1)
     divmod(lower, rem, bytes, 3) ?
@@ -419,18 +419,18 @@ fn utf16_encode_size_hint(text, edit iter:Utf16Encoding@text) -> lower upper
 private record Utf8ByteIter anchored Utf8String front:word back:word
 
 fn utf8_str_bytes(text, edit view) -> iter:Utf8ByteIter@text
-  with edit view as first stop
+  with edit view as ..
     front = first
     back = stop
     pack(iter, ..)
 
 private fn utf8_byte_step(edit text, edit iter:Utf8ByteIter@text, reverse) -> value
-  with edit iter as front back
+  with edit iter as ..
     guard front < back
     pos = back -% 1
     select.eq(pos, reverse, 0, front, pos)
     invoke utf8_string_byte(text, pos, value) ?
-    if reverse == 0
+    if !reverse
       front +%= 1
       goto done
     back = pos
@@ -493,7 +493,7 @@ fn utf8_string_insert_str(edit text:Utf8String, val at, edit source, edit replac
   utf8_string_replace_range(edit text, at, at, edit source, edit replacement)?
 
 fn utf8_string_push_str(edit text:Utf8String, edit source, edit view:Utf8Str@source)
-  with edit view as first stop
+  with edit view as ..
     utf8_string_append_range(..) else refused
     return
     refused:
@@ -521,7 +521,7 @@ private fn empty_ascii_cache() -> cache:AsciiLaneCache
 
 private fn ascii_cached_edge(edit text, val lo hi reverse spaces, edit cache:AsciiLaneCache) -> edge
   let block
-  with edit cache as base mask
+  with edit cache as ..
     first = lo
     stop = hi
     scan:
@@ -539,7 +539,7 @@ private fn ascii_cached_edge(edit text, val lo hi reverse spaces, edit cache:Asc
     select.eq(bits, spaces, 0, 0, 0x8080808080808080)
     bits ^= mask
     room = stop -% first
-    if reverse == 0
+    if !reverse
       available = 8 -% lane
       available = min(room, available)
       shift = lane <<% 3
@@ -624,8 +624,8 @@ fn utf8_str_split_ascii_whitespace(text, edit view) -> iter:Utf8AsciiWords@text
 
 private fn ascii_words_step(edit text, edit iter:Utf8AsciiWords@text, val reverse) -> item
   let start stop
-  with edit iter as front back fcache bcache
-    if reverse == 0
+  with edit iter as .. fcache bcache
+    if !reverse
       ascii_cached_edge(text, front, back, 0, 1, fcache, start) else held
       guard start < back else empty
       inner = start +% 1
@@ -653,7 +653,7 @@ static for (operation, reverse) in [(utf8_ascii_words_next, 0), (utf8_ascii_word
     ascii_words_step(.., reverse, item) ?
 
 fn utf8_str_as_bytes(edit text, edit view) -> part:slice<u8>@text
-  with edit view as first stop
+  with edit view as ..
     count = stop -% first
     utf8_string_bytes_range(..) else refused
     return
@@ -675,7 +675,7 @@ fn utf8_str_lines_any(edit text, edit view) -> iter
   utf8_str_lines(..) ?
 
 fn utf8_lines_clone(text, edit iter) -> copy:Utf8Lines@text
-  with edit iter as front back
+  with edit iter as ..
     first = front
     stop = back
     pack(copy, first, stop)
@@ -691,7 +691,7 @@ private fn line_feed(edit text, val start count reverse) -> offset
   select.eq(base, reverse, 0, start, base)
   word = utf8_string_prefix_word(edit text, base)?
   invoke word_byte_equal_lanes(word, 0x0a0a0a0a0a0a0a0a, mask) ?
-  if reverse == 0
+  if !reverse
     clz(lane, mask)
     lane >>= 3
     guard lane >= width else matched
@@ -721,7 +721,7 @@ private fn line_step(edit text, edit iter, val reverse) -> item
   guard front < back else empty
   next_front = front
   next_back = back
-  if reverse == 0
+  if !reverse
     first = front
     count = back - front
     line_feed(text, front, count, 0, offset) else final
@@ -789,7 +789,7 @@ private fn unicode_space_edge(edit text, val lo hi reverse spaces) -> edge
   front = first
   back = stop
   pack(chars, base, ..)
-  if reverse == 0
+  if !reverse
     utf8_char_indices_next(..) -> decoded, held
   utf8_char_indices_next_back(..) -> decoded, held
   decoded:
@@ -856,7 +856,7 @@ private fn unicode_trim_edge: trim_edge_signature
   white |= vertical
   drop(vertical)
   white ^= 0x8080808080808080
-  if reverse == 0
+  if !reverse
     clz(run, white)
     run >>= 3
     first +%= run
@@ -902,14 +902,14 @@ fn utf8_str_split_whitespace(text, edit view) -> iter:Utf8Whitespace@text
   pack(iter, ..)
 
 fn utf8_whitespace_clone(text, edit iter:Utf8Whitespace@text) -> copy:Utf8Whitespace@text
-  with edit iter as front back
+  with edit iter as ..
     first = front
     stop = back
     pack(copy, first, stop)
 
 private fn unicode_word(edit text, edit iter:Utf8Whitespace@text, val reverse) -> item
   let edge inner
-  with edit iter as front back
+  with edit iter as ..
     invoke unicode_space_edge(text, front, back, reverse, 1, edge) ?
     select.eq(front, reverse, 0, edge, front)
     select.eq(back, reverse, 0, back, edge)

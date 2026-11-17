@@ -354,15 +354,16 @@ fn sws_rgb_resize(edit src, edit dst, fmt mode sw sh dw dh ss ds xs ys)
   owner.new(mid, n) else drop_image
   lane = 0
   unit = 1
-  rgb_horizontal(image, mid, xplan, .., px, nx, unit, lane, fmt) else drop_mid
+  on fail goto drop_mid
+  rgb_horizontal(image, mid, xplan, .., px, nx, unit, lane, fmt) ?
   lane = 1
-  rgb_horizontal(image, mid, chroma, .., pc, nc, step, lane, fmt) else drop_mid
+  rgb_horizontal(image, mid, chroma, .., pc, nc, step, lane, fmt) ?
   lane = 2
-  rgb_horizontal(image, mid, chroma, .., pc, nc, step, lane, fmt) else drop_mid
+  rgb_horizontal(image, mid, chroma, .., pc, nc, step, lane, fmt) ?
   if fmt == 6
     lane = 3
-    rgb_horizontal(image, mid, xplan, .., px, nx, unit, lane, fmt) else drop_mid
-  rgb_vertical(dst, mid, yplan, .., ds, py, ny, bpp) else drop_mid
+    rgb_horizontal(image, mid, xplan, .., px, nx, unit, lane, fmt) ?
+  rgb_vertical(dst, mid, yplan, .., ds, py, ny, bpp) ?
   drop mid, image, yplan, chroma, xplan
   return
   drop_mid:

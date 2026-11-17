@@ -17,7 +17,7 @@ private fn dsd_planes(left right, samples stereo)
   bytes = samples << 2
   n = left.len
   guard bytes <= n
-  if stereo != 0
+  if stereo
     n = right.len
     guard bytes <= n
 
@@ -31,11 +31,11 @@ private fn dsd_finish(edit left right, samples stereo, edit crc, expected extra 
   guard extra != 0, extra_crc != 0 else clean
   code = 4
   damaged:
-  if strict != 0
+  if strict
     return code + 1
   bytes = samples << 2
   invoke byte_fill(left, 0, bytes, 0x69) ?
-  if stereo != 0
+  if stereo
     invoke byte_fill(right, 0, bytes, 0x69) ?
   return code
   clean:
@@ -54,7 +54,7 @@ fn wv_dsd_copy(src, edit left right, samples stereo expected extra extra_crc str
       left[offsets] = byte
       crc = crc * 3 + byte
       input += 1
-      if stereo != 0
+      if stereo
         byte = src[input]
         right[offsets] = byte
         crc = crc * 3 + byte
@@ -70,7 +70,7 @@ resource WvDsdRange position:word low:word high:word code:word
 arithmetic checked
 
 private fn dsd_normalize(src, edit interval)
-  with edit interval as at low high code
+  with edit interval as at ..
     length = src.len
     loop:
     diff = low ^ high
@@ -229,7 +229,7 @@ fn wv_dsd_fast(src, edit left right prob sums lookup offsets:mutbytes, samples s
     next = symbol & mask
     drop(symbol)
     n -= 1
-    if stereo == 0
+    if !stereo
       p0 = next
       goto advance
     p0 = p1
@@ -265,7 +265,7 @@ private fn dsd_filter_done(take filter)
   unpack(filter, a, b, c, d, e, f, factor, pred, byte)
 
 private fn dsd_decay(edit value iterations)
-  while iterations != 0
+  while iterations
     step = 0x10000 - value
     sar(step, step, 8, 32)
     value += step
@@ -394,19 +394,20 @@ fn wv_dsd_high(src, edit left right table, samples stereo expected extra extra_c
   crc = 0xffffffff
   while pos != end
     bits = 8
+    on fail goto abort
     repeat
-      dsd_high_bit(.., a) else abort
-      if stereo != 0
-        dsd_high_bit(.., b) else abort
+      dsd_high_bit(.., a) ?
+      if stereo
+        dsd_high_bit(.., b) ?
       bits -= 1
     until 0 >= bits
-    dsd_high_byte(a, value) else abort
-    bytes.store(left, pos, value) else abort
+    invoke dsd_high_byte(a, value) ?
+    bytes.store(left, pos, value) ?
     crc = crc * 3 + value
     drop(value)
-    if stereo != 0
-      dsd_high_byte(b, value) else abort
-      bytes.store(right, pos, value) else abort
+    if stereo
+      invoke dsd_high_byte(b, value) ?
+      bytes.store(right, pos, value) ?
       crc = crc * 3 + value
       drop(value)
     pos += 4

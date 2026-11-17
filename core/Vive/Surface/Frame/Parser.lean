@@ -78,6 +78,8 @@ structure State where
   locals : Array String := #[]
   bindings : Std.HashMap String String := {}
   types : Std.HashMap String String := {}
+  inferredAt : Std.HashMap String Nat := {}
+  scopedWords : Array String := #[]
   scope : Std.HashSet String := {}
   nested : Bool := false
   reserved : Std.HashSet String := {}
@@ -191,12 +193,18 @@ def withScope (action : Compile α) : Compile α := do
   let st ← get
   modify fun s => {s with scope := {},nested := true}
   let result ← action
-  modify fun s => {s with
+  modify fun s => Id.run do
+    let mut scope := st.scope
+    let mut names := st.cursor.placeNames
+    for i in [st.scopedWords.size:s.scopedWords.size] do
+      scope := scope.erase s.scopedWords[i]!
+      names := names.erase s.scopedWords[i]!
+    return {s with
     bindings := st.bindings
-    scope := st.scope
+    scope
     nested := st.nested
     recoveryLabel := st.recoveryLabel
-    cursor := {s.cursor with placeNames := st.cursor.placeNames}}
+    cursor := {s.cursor with placeNames := names}}
   return result
 
 /-- Only the base and index/count slots of a window are local references.

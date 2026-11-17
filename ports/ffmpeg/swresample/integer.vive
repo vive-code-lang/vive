@@ -16,7 +16,7 @@ private fn swr_int_dot(src bank:bytes, start row taps unit big) -> dot
     a = start + offset
     b = row + offset
     if unit == 2
-      if big == 0
+      if !big
         x = src.u16le[a]
         w = bank.u16le[b]
         goto short_signed
@@ -26,7 +26,7 @@ private fn swr_int_dot(src bank:bytes, start row taps unit big) -> dot
       sext(x, x, 16)
       sext(w, w, 16)
       goto multiply
-    if big == 0
+    if !big
       x = src.u32le[a]
       w = bank.u32le[b]
       goto long_signed
@@ -37,7 +37,7 @@ private fn swr_int_dot(src bank:bytes, start row taps unit big) -> dot
     sext(w, w, 32)
     multiply:
     x *= w
-    if (i & 1) == 0
+    if !(i & 1)
       even += x
       goto advance
     odd += x
@@ -100,7 +100,7 @@ fn swr_fir_integer(src bank:bytes, edit dst:mutbytes, count taps stride phases p
         value = sign ^ 32767
       offset = i << 1
       value &= 65535
-      if big == 0
+      if !big
         dst.u16le[offset] = value
         goto advance
       dst.u16be[offset] = value
@@ -111,7 +111,7 @@ fn swr_fir_integer(src bank:bytes, edit dst:mutbytes, count taps stride phases p
       value = sign ^ 0x7fffffff
     offset = i << 2
     value &= 0xffffffff
-    if big == 0
+    if !big
       dst.u32le[offset] = value
       goto advance
     dst.u32be[offset] = value

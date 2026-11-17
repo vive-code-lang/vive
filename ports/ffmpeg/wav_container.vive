@@ -55,7 +55,7 @@ fn wav_chunk_head(src, kind) -> tag size
 fn wav_ds64(src, size strict) -> left data samples rows
   guard 24 <= size
   read src[0] u64le(riff, n, count)
-  if strict == 0
+  if !strict
     # wavdec reads only dataSize and sampleCount, both as signed offsets.
     # It ignores ds64's outer size and optional table, even on malformed input.
     static for field in [n, count]
@@ -217,7 +217,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   guard left <= room
   end = pos +% left
   allocate:
-  if strict == 0
+  if !strict
     marks = 0
     goto init
   marks = rows +% 63 >> 6
@@ -232,16 +232,17 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   chunk:
   guard pos != end else finish
   room = end -% pos
-  guard 8 <= room else fail
-  wav_chunk_head(src[pos,8], kind, id, raw) else fail
+  on fail goto fail
+  guard 8 <= room
+  invoke wav_chunk_head(src[pos,8], kind, id, raw) ?
   payload = pos +% 8
   room -%= 8
   if id == 0x61746164
-    guard data == 0 else fail
+    guard data == 0
     if pipe != 0
-      guard 0 < fmt else fail
+      guard 0 < fmt
     guard wide != 0 else declared
-    if strict != 0
+    if strict
       guard raw == 0xffffffff else declared
     n = dsdata
     guard n != 0xffffffffffffffff else last
@@ -252,16 +253,16 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
     data_len = 0
     goto finish
   if id == 0x34367364
-    guard wide == 0 else fail
+    guard wide == 0
   guard raw == 0xffffffff else declared
-  guard wide == 1 else fail
+  guard wide == 1
   guard strict != 0 else literal
-  wav_match_entry(src, table, rows, .., n) else fail
+  wav_match_entry(src, table, rows, .., n) ?
   matched +%= 1
   goto sized
   declared:
   guard raw == 0xffffffff else literal
-  guard id == 0x61746164, left == 0xffffffffffffffff else fail
+  guard id == 0x61746164, left == 0xffffffffffffffff
   last:
   n = room
   next = end
@@ -270,20 +271,20 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   n = raw
   sized:
   if n > room
-    guard wide == 1, strict == 0, id == 0x61746164 else fail
+    guard wide == 1, strict == 0, id == 0x61746164
     n = room
     next = end
     goto classify
   room -%= n
-  wav_chunk_pad(.., n, calculated_pad) else fail
+  wav_chunk_pad(.., n, calculated_pad) ?
   move(calculated_pad, pad)
   if pad > room
-    guard wide == 1, strict == 0, id == 0x61746164 else fail
+    guard wide == 1, strict == 0, id == 0x61746164
     pad = 0
   next = payload +% n +% pad
   classify:
   if id == 0x20746d66
-    guard fmt == 0 else fail
+    guard fmt == 0
     fmt = payload
     fmt_size = n
     goto advance
@@ -292,20 +293,20 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
     data_len = n
     goto advance
   guard id == 0x74636166 else advance
-  guard 4 <= n else fail
+  guard 4 <= n
   advance:
   drop id, raw, n
   pos = next
   goto chunk
   finish:
-  guard 0 < fmt, 0 < data else fail
-  if strict != 0
-    guard matched == rows else fail
+  guard 0 < fmt, 0 < data
+  if strict
+    guard matched == rows
   if kind == 3
-    wav_rifx_format(src, fmt, fmt_size, strict, code, channels, hz, frame, speakers) else fail
+    invoke wav_rifx_format(src, fmt, fmt_size, strict, code, channels, hz, frame, speakers) ?
     endian = strict
     goto frame_unit
-  wav_format_layout(src, fmt, fmt_size, code, channels, hz, frame, speakers) else fail
+  invoke wav_format_layout(src, fmt, fmt_size, code, channels, hz, frame, speakers) ?
   endian = 0
   frame_unit:
   if code == 17
@@ -316,9 +317,9 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   if audio_result == 0
     out_bytes = data_len
     goto publish
-  wav_payload_extent(.., facts, data_len, unit, out_bytes) else fail
+  wav_payload_extent(.., facts, data_len, unit, out_bytes) ?
   guard strict == 0, data_len != 0 else publish
-  guard 0 < out_bytes else fail
+  guard 0 < out_bytes
   publish:
   drop(used)
   return code, channels, hz, frame, speakers, data, out_bytes, endian
@@ -406,7 +407,7 @@ fn wav_stream_step(src, edit table:mutbytes, kind strict left seen data64) -> ac
   after = seen ^ op
   guard kind != 3 else declared
   if op == 2
-    if strict != 0
+    if strict
       guard raw == 0xffffffff else declared
     n = data64
     guard n != 0xffffffffffffffff else open

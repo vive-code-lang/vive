@@ -16,10 +16,11 @@ places data:bytes
 fn wv_file_probe(data) -> score
   let payload
   size = data.len
-  guard 32 < size else absent
-  declared_block(data, payload) else absent
-  bytes.read(version, data, 8, u16le) else absent
-  guard 0x402 <= version, version <= 0x410 else absent
+  on fail goto absent
+  guard 32 < size
+  invoke declared_block(data, payload) ?
+  bytes.read(version, data, 8, u16le) ?
+  guard 0x402 <= version, version <= 0x410
   return 100
   absent:
   score = 0

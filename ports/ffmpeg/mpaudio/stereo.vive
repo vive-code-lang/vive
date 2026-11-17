@@ -20,14 +20,14 @@ end
 places: word
 
 private fn stereo_get(src:bytes, edit at, big)
-  if big == 0
+  if !big
     at = src.u32le[at]
     return
   at = src.u32be[at]
 
 private fn stereo_put(dst:mutbytes, at big x)
   bits = x & 0xffffffff
-  if big == 0
+  if !big
     dst.u32le[at] = bits
     return
   dst.u32be[at] = bits
@@ -63,8 +63,7 @@ private fn stereo_ms(edit left right, normalized big)
 # intensity region. An out-of-range scale factor skips only its own band.
 private fn stereo_band(edit left right, sf lsf compress mode big bit, edit stops intensity)
   end = right.len
-  flag = stops & bit
-  guard flag == 0 else fallback
+  guard stops & bit == 0 else fallback
   at = 0
   repeat
     x = right.u32le[at]
@@ -82,8 +81,7 @@ private fn stereo_band(edit left right, sf lsf compress mode big bit, edit stops
     invoke stereo_mpeg1_gain(rightGain) ?
     goto apply
   k = sf +% 1 >> 1
-  flag = (compress & 1) +% 1
-  k *%= flag
+  k *%= (compress & 1) +% 1
   invoke stereo_lsf_attenuation(k) ?
   flag = sf & 1
   select.eq(leftGain, flag, 0, 0x800000, k)
@@ -102,8 +100,7 @@ private fn stereo_band(edit left right, sf lsf compress mode big bit, edit stops
   at +%= 4
   guard at < end -> intensity_line, done
   fallback:
-  flag = mode & 2
-  guard flag != 0 else done
+  guard mode & 2 != 0 else done
   normalized = 1
   stereo_ms(edit left, edit right, normalized, big)?
   done:
@@ -123,7 +120,7 @@ fn mp3_stereo_fixed(edit left right, factors:bytes, rate block mixed lsf compres
   n = factors.len
   guard 40 <= n
   count = 0
-  if (mode & 1) == 0
+  if !(mode & 1)
     guard mode != 0 else done
     normalized = 0
     stereo_ms(left[0,2304], right[0,2304], ..) ?
@@ -153,8 +150,7 @@ fn mp3_stereo_fixed(edit left right, factors:bytes, rate block mixed lsf compres
   window -= 1
   pos -= width
   bit = 1 << window
-  idx = sfBase + window
-  sf = factors[idx]
+  sf = factors[sfBase + window]
   stereo_band(left[pos,width], right[pos,width], .., count) ?
   guard window == 0 -> short_band, short_window
   long_row:
@@ -174,6 +170,6 @@ fn mp3_stereo_fixed(edit left right, factors:bytes, rate block mixed lsf compres
     sf = factors[idx]
     stereo_band(left[begin,width], right[begin,width], .., count) ?
     pos = begin
-  until band == 0
+  until !band
   done:
   intensityLines = count

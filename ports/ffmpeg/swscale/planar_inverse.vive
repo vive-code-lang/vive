@@ -186,9 +186,10 @@ private fn inverse_chroma(edit src, edit u v:mutbytes, edit layout range locatio
   owner.new(image, n) else release_y
   n = cw *% h
   owner.new(mid, n) else release_image
-  sws_rgb_samples(..) else release_mid
-  inverse_horizontal(image, mid, xp, .., px, nx, range) else release_mid
-  inverse_vertical(u, v, mid, yp, .., py, ny) else release_mid
+  on fail goto release_mid
+  sws_rgb_samples(..) ?
+  inverse_horizontal(image, mid, xp, .., px, nx, range) ?
+  inverse_vertical(u, v, mid, yp, .., py, ny) ?
   drop mid, image, yp, xp
   return
   release_mid:

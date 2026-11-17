@@ -5,7 +5,7 @@ places: word
 fn word_gcd(a b) -> result
   x = a
   y = b
-  while y != 0
+  while y
     remainder = x % y
     x = y
     y = remainder

@@ -13,12 +13,12 @@ private fn first_duplicate<T>(edit data:ref<Vector<T>>) -> start
   buffer.borrow(b, data, pos) else end_a
   ref.eq(same, a, b)
   drop(a)
-  if same == 0
+  if !same
     pos +%= 1
     buffer.borrow(a, data, pos) else end_b
     ref.eq(same, b, a)
     drop(b)
-    if same == 0
+    if !same
       pos +%= 1
       goto read_b
     drop(a)
@@ -50,7 +50,7 @@ fn vector_dedup<T>(edit vec:Vector<T>)
   candidate = &item
   ref.eq(same, prior, candidate)
   drop(candidate)
-  if same != 0
+  if same
     drop(item)
     goto scan
   drop(prior)

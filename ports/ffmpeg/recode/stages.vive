@@ -32,7 +32,7 @@ fn rec_retry_packet(take retry:RecodeRetry) -> d:Decoder, sent:SentPacket ! pend
 static for (kind, typeName) in [(pending, Pending), (retry, Retry)]
   fn rec_drop_{kind}(take kind:Recode{typeName}) -> d:Decoder, empty:EmptyPacket ! d empty
     let p:Packet
-    unpack(kind, d, p)
+    unpack(kind, ..)
     invoke discard_packet(p, empty) ?
 
 fn rec_decoder_flush(take d:Decoder) -> drain ! d, why:word
@@ -41,7 +41,7 @@ fn rec_decoder_flush(take d:Decoder) -> drain ! d, why:word
 
 fn rec_draining_frame(edit drain, take shell:FrameShell) -> decoded:RecodePicture ! shell, why:word
   let d:Decoder
-  with edit drain as d
+  with edit drain as ..
     if try rec_decode_frame(d, shell, decoded, why)
       return
     fail

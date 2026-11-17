@@ -36,7 +36,7 @@ fn typed_scan_open(start limit operation slot, edit declared:ref<Field>, take op
 # A successful exhaustion returns found=0. A wrong stored kind takes err.
 fn typed_scan_next_visible(edit collection, edit cursor, inclusive) -> found handle
   let equal, needle resident:ref<Field>, doc:ref<TypedDocument>
-  with edit cursor as next remaining mode key operand
+  with edit cursor as .. key operand
     needle = &operand
     guard remaining != 0 else exhausted
     seek:

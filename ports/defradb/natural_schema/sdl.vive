@@ -88,64 +88,42 @@ fn sdl_scalar(name) -> scalar tag
   guard part == 0x6e
   return 2, 2
 
-# Scalar and root collection names in the original schema registry, and its
-# aggregate fields. Bit 7 marks an aggregate field, bit 6 a reserved type
-# which Go does not accept as a database field kind. Zero ends the table.
-private table sdl_predefined u8
-  "CAny"  # Any
-  "\x04Blob"  # Blob
-  "\x07Boolean"  # Boolean
-  "\x08DateTime"  # DateTime
-  "\x05Float"  # Float
-  "\x07Float32"  # Float32
-  "\x07Float64"  # Float64
-  "\x02ID"  # ID
-  "\x03Int"  # Int
-  "\x04JSON"  # JSON
-  "\x06String"  # String
-  "EQuery"  # Query
-  "HMutation"  # Mutation
-  "LSubscription"  # Subscription
-  "\x83AVG"  # AVG
-  "\x85COUNT"  # COUNT
-  "\x85GROUP"  # GROUP
-  "\x83MAX"  # MAX
-  "\x83MIN"  # MIN
-  "\x8aSIMILARITY"  # SIMILARITY
-  "\x83SUM"  # SUM
-  "\0"
-end
-
-private fn sdl_not_listed(name, mask group)
-  width = name.len
-  at = 0
-  entry:
-  header = at
-  invoke sdl_predefined(header) ?
-  if header != 0
-    class = header & mask
-    length = header & 63
-    at += 1
-    guard class == group, width == length else skip
-    i = 0
-    compare:
-    guard i < length
-    expected = at + i
-    invoke sdl_predefined(expected) ?
-    guard name[i] == expected else skip
-    i += 1
-    goto compare
-    skip:
-    at += length
-    goto entry
+# Each predefined name belongs to a scalar field, a reserved schema type
+# or an aggregate. An unrecognized identifier remains available.
+private fn sdl_name_class(name) -> kind
+  match name
+    "Blob" => 1
+    "Boolean" => 1
+    "DateTime" => 1
+    "Float" => 1
+    "Float32" => 1
+    "Float64" => 1
+    "ID" => 1
+    "Int" => 1
+    "JSON" => 1
+    "String" => 1
+    "Any" => 2
+    "Query" => 2
+    "Mutation" => 2
+    "Subscription" => 2
+    "AVG" => 3
+    "COUNT" => 3
+    "GROUP" => 3
+    "MAX" => 3
+    "MIN" => 3
+    "SIMILARITY" => 3
+    "SUM" => 3
+    _ => 0
 
 fn sdl_available(name, group)
-  sdl_not_listed(name, 128, group)?
+  kind = sdl_name_class(name)?
+  if !group
+    guard !(kind in [1, 2])
+  if group == 128
+    guard kind != 3
 
-# The two original databases accept ten bare scalar field kinds. Other
-# identifiers need collection resolution, even when reserved in type position.
 fn sdl_unresolved_kind(name)
-  sdl_not_listed(name, 192, 0)?
+  guard sdl_name_class(name)? != 1
 
 # Read the common type keyword, available collection name and opening brace.
 fn sdl_collection_header(text, at) -> name_at name_len next

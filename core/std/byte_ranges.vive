@@ -35,14 +35,13 @@ fn byte_move(edit data, src dst count)
   data.u32le[dst] = value
   return
   direction:
-  zero = 0
   left = count
   if src < dst
     guard dst - src >= count else backward
-    invoke byte_move_disjoint(data[0,dst], data[dst,count], src, zero, count) ?
+    invoke byte_move_disjoint(data[0,dst], data[dst,count], src, 0, count) ?
     return
   if src - dst >= count
-    invoke byte_move_disjoint(data[src,count], data[0,src], zero, dst, count) ?
+    invoke byte_move_disjoint(data[src,count], data[0,src], 0, dst, count) ?
     return
   a = src
   b = dst
@@ -57,7 +56,7 @@ fn byte_move(edit data, src dst count)
   backward:
   a = src + count
   b = dst + count
-  while left != 0
+  while left
     a -= 1
     b -= 1
     value = data[a]

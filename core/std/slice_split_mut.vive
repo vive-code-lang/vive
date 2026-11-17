@@ -75,7 +75,7 @@ private fn split_mut_find<P,T>(edit view:slice<T>, edit policy, back inclusive) 
 
 private fn split_mut_take<P,T>(edit data, edit policy, edit bounds:MutableSplitBounds, other) -> start size
   let rel found, view:slice<T>
-  with edit bounds as first end left rev incl capped
+  with edit bounds as .. rev incl capped
     guard left != 0 else refused
     span = end - first
     if incl != 0
@@ -111,7 +111,7 @@ private fn split_mut_take<P,T>(edit data, edit policy, edit bounds:MutableSplitB
 
 private fn split_mut_visit<P,T,D,V>(edit iter, other, edit visitor)
   let start size
-  with edit iter as data policy bounds
+  with edit iter as ..
     split_mut_take(..) ?
     slice_visit_mut_range(.., visitor) ?
 

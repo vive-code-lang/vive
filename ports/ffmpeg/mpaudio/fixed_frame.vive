@@ -45,7 +45,7 @@ fn mp3_hybrid_frame(packet quant side first second small shifts mantissas wins:b
     quantAt = row *% 1152
     sbAt = gr *% 2304
     hidden = row < concealedRows
-    if hidden != 0
+    if hidden
       mp3_silent_spectrum(left)?
       guard channels != 1 else inverse
       mp3_silent_spectrum(right)?

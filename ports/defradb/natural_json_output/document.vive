@@ -37,7 +37,7 @@ private fn delimiter(out, at) -> start
 private fn emit_field(name:bytes, declared, data:bytes, edit out, at) -> next
   let present copied
   json_scalar_present(..) ?
-  if present == 0
+  if !present
     return at
   pos = delimiter(out, at)?
   out[pos] = 34

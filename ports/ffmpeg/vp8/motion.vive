@@ -60,7 +60,7 @@ arithmetic wrapping
 # the clipped horizontal pass, including the support of the vertical pass.
 fn vp8_motion(src:bytes, edit tmp:mutbytes, dst:mutbytes, origin ss dest ds w h mx my linear) -> written
   static for field in [w, h]
-    guard 0 < field, field <= 16
+    guard field in 1..17
   guard mx < 8, my < 8, linear <= 1
   up = 0
   down = 0

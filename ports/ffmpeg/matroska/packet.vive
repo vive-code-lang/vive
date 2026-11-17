@@ -29,7 +29,7 @@ private fn mkv_group(src:bytes, start end, edit block stop key duration padding)
       goto advance
     if tag == 0xfb
       width = b -% a
-      guard 0 < width, width <= 8
+      guard width in 1..9
       key = 0
       goto advance
     guard !(tag in [0x75a1, 0xa4]) else unsupported

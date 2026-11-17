@@ -76,7 +76,6 @@ fn ffv3_quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbyt
   bank = 32
   size = 32
   fill = 128
-  zero = 0
   while group != 5
     invoke ffv3_fill(state, bank, size, fill) ?
     groups = 0
@@ -100,7 +99,7 @@ fn ffv3_quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbyt
       found:
       encoded = ix -% pos -% 1
       wire:
-      ffv3_io(src, edit dst, edit rc, table, edit state, write, zero, bank, edit encoded)?
+      ffv3_io(src, edit dst, edit rc, table, edit state, write, 0, bank, edit encoded)?
       guard encoded < (128 -% pos)
       last = pos +% (encoded +% 1)
       value = scale *% groups

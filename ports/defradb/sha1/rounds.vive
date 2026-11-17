@@ -4,8 +4,7 @@ places: word
 arithmetic wrapping
 
 private fn sha1_rotate(edit value count)
-  left = value << count
-  value = left | (value >> (32 - count))
+  value = value << count | (value >> (32 - count))
   value &= 0xffffffff
 
 
@@ -52,8 +51,7 @@ private fn sha1_round(edit ring:mutbytes, edit round, a, edit b, c d, edit e)
   majority:
   f = b | c
   f = f & d
-  temp = b & c
-  f = f | temp
+  f = f | b & c
   k = 0x8f1bbcdc
   goto rotate
   parity2:

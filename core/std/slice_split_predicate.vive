@@ -43,7 +43,7 @@ fn slice_rsplitn<T>(edit data, limit) -> it:SliceSplit<T,SplitAtMost>@data
 
 private fn split_scan<T,D>(data, take it, other) -> scan ! it
   let first end left reverse capped
-  with move it as bounds
+  with move it as ..
     unpack(bounds, ..)
     if left != 0
       back = reverse ^ other
@@ -67,21 +67,22 @@ arithmetic wrapping
 # last bounded output or the end of the search, finish returns the remainder.
 fn slice_split_probe<T,D>(edit data, take scan) -> probe:SplitProbe<T,D>@data, item:ref<T>@data ! scan
   let first end left reverse capped
-  with move scan as bounds pos back matched
-    unpack(bounds, first, end, left, reverse, capped)
-    guard matched != 1 else ready
+  with move scan as bounds pos ..
+    unpack(bounds, ..)
+    on fail goto ready
+    guard matched != 1
     select.eq(last, left, 1, capped, 0)
-    guard last != 1 else ready
+    guard last != 1
     select.eq(limit, back, 0, end, first)
-    guard pos != limit else ready
+    guard pos != limit
     previous = pos - 1
     select.eq(i, back, 0, pos, previous)
-    slice.get(item, data, i) else ready
-    pack(bounds, first, end, left, reverse, capped)
+    slice.get(item, data, i) ?
+    pack(bounds, ..)
     pack(probe, bounds, i, back)
     return
     ready:
-    pack(bounds, first, end, left, reverse, capped)
+    pack(bounds, ..)
     fail
 
 fn slice_split_answer<T,D>(data, take probe:SplitProbe<T,D>@data, yes) -> scan ! probe
@@ -94,8 +95,8 @@ fn slice_split_answer<T,D>(data, take probe:SplitProbe<T,D>@data, yes) -> scan !
 
 fn slice_split_finish<T,D>(edit data, take scan) -> it, part ! scan
   let first end left reverse capped
-  with move scan as bounds pos back matched
-    unpack(bounds, first, end, left, reverse, capped)
+  with move scan as bounds pos ..
+    unpack(bounds, ..)
     if matched != 1
       select.eq(last, left, 1, capped, 0)
       if last != 1
@@ -116,11 +117,11 @@ fn slice_split_finish<T,D>(edit data, take scan) -> it, part ! scan
     open:
     len = stop - start
     slice.open(part, data, start, len) else pending
-    pack(bounds, next_first, next_end, next_left, reverse, capped)
+    pack(bounds, next_first, next_end, next_left, ..)
     pack(it, bounds)
     return
     pending:
-    pack(bounds, first, end, left, reverse, capped)
+    pack(bounds, ..)
     fail
 
 # A fixed borrowed key can be compared directly through the inner loop. The
@@ -128,7 +129,7 @@ fn slice_split_finish<T,D>(edit data, take scan) -> it, part ! scan
 private fn split_equal_part<T,D>(edit data, edit it, edit needle, other) -> part
   let scan, resident:ref<T>, window:slice<T>
   unpack(it, bounds)
-  unpack(bounds, first, end, left, reverse, capped)
+  unpack(bounds, ..)
   guard left != 0 else refused
   back = reverse ^ other
   select.eq(pos, back, 0, first, end)
@@ -155,7 +156,7 @@ private fn split_equal_part<T,D>(edit data, edit it, edit needle, other) -> part
   drop(resident)
   guard matched != 0 else tail
   finish:
-  pack(bounds, first, end, left, reverse, capped)
+  pack(bounds, ..)
   pack(scan, bounds, pos, ..)
   slice_split_finish(..) else restore
   return
@@ -164,7 +165,7 @@ private fn split_equal_part<T,D>(edit data, edit it, edit needle, other) -> part
   pack(it, bounds)
   fail
   refused:
-  pack(bounds, first, end, left, reverse, capped)
+  pack(bounds, ..)
   pack(it, bounds)
   fail
 

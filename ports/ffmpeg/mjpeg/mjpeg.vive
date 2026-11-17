@@ -242,14 +242,15 @@ fn mjpeg_info(edit src) -> width height layout pixel_bytes
   tag = src.u16be[0]
   guard tag == 0xffd8
   owner.new(state, 390) ?
-  invoke jpeg_defaults(state) else cleanup
+  on fail goto cleanup
+  invoke jpeg_defaults(state) ?
   pos = 2
-  jpeg_headers(..) else cleanup
-  guard tag == 218 else cleanup
-  owner.load(w, state, 0) else cleanup
-  owner.load(h, state, 1) else cleanup
-  owner.load(mode, state, 3) else cleanup
-  owner.load(size, state, 4) else cleanup
+  jpeg_headers(..) ?
+  guard tag == 218
+  owner.load(w, state, 0) ?
+  owner.load(h, state, 1) ?
+  owner.load(mode, state, 3) ?
+  owner.load(size, state, 4) ?
   drop(state)
   return w, h, mode, size
   cleanup:
@@ -266,13 +267,14 @@ private fn jpeg_decode_method(edit src, edit dst, method) -> written consumed
   owner.new(block, 128) else release_state
   cap = dst.len
   pos = 2
-  jpeg_headers(..) else release_block
-  guard tag == 218 else release_block
-  owner.load(size, state, 4) else release_block
-  guard size <= cap else release_block
-  jpeg_prepare_alpha(..) else release_block
-  owner.load(amount, state, 76) else release_block
-  owner.new(coeff, amount) else release_block
+  on fail goto release_block
+  jpeg_headers(..) ?
+  guard tag == 218
+  owner.load(size, state, 4) ?
+  guard size <= cap
+  jpeg_prepare_alpha(..) ?
+  owner.load(amount, state, 76) ?
+  owner.new(coeff, amount) ?
   repeat
     jpeg_scan(..) else cleanup
     jpeg_headers(..) else cleanup

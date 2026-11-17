@@ -99,12 +99,12 @@ end
 places: word
 
 private fn synth_read(src:bytes, at big) -> value
-  if big == 0 return Word(src.u32le[at])
+  if !big return Word(src.u32le[at])
   return Word(src.u32be[at])
 
 private fn synth_put(dst:mutbytes, at big value)
   bits = value & 0xffffffff
-  if big == 0
+  if !big
     dst.u32le[at] = bits
     return
   dst.u32be[at] = bits
@@ -178,8 +178,7 @@ fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big) -> written
     c = a +% 2
     d = a +% 3
     synth_add(tmp, c, d)?
-    neg = a & 4
-    if neg != 0
+    if a & 4 != 0
       synth_add(tmp, a, c)?
       synth_add(tmp, c, b)?
       synth_add(tmp, b, d)?
@@ -202,13 +201,11 @@ fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big) -> written
   until base >= 32
   i = 0
   repeat
-    at = i <<% 2
-    x = tmp.u32le[at]
+    x = tmp.u32le[i <<% 2]
     guard i >= 16, i != 31 else place
     key = i -% 16
     invoke synth_odd_partner(key) ?
-    at = key <<% 2
-    x +%= tmp.u32le[at]
+    x +%= tmp.u32le[key <<% 2]
     place:
     at = i
     invoke synth_destination(at) ?
@@ -250,7 +247,7 @@ private fn synth_sample(out:mutbytes, j stride big total) -> residual
   v &= 0xffff
   at = j * stride
   at <<= 1
-  if big == 0
+  if !big
     out.u16le[at] = v
     goto done
   out.u16be[at] = v
@@ -262,8 +259,7 @@ private fn synth_sample(out:mutbytes, j stride big total) -> residual
 fn mp3_synth_fixed(band:bytes, edit history tmp pcm:mutbytes, offset dither stride big) -> next residual
   let count
   guard offset <= 480
-  k = offset & 31
-  guard k == 0, dither <= 0xffffffff, 1 <= stride, stride <= 2, big <= 1
+  guard offset & 31 == 0, dither <= 0xffffffff, 1 <= stride, stride <= 2, big <= 1
   n = history.len
   guard 4096 <= n
   n = pcm.len

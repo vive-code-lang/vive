@@ -35,7 +35,7 @@ fn sws_read_rgb(src, layout pos) -> r g b
   g = rgb >> 8
   g &= 255
   b = rgb & 255
-  if (layout & 1) == 0
+  if !(layout & 1)
     return
   tmp = r
   r = b

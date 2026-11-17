@@ -4,7 +4,7 @@ places: word
 
 private fn select_row(selected count, take row:PacketRow) -> next
   let stream pts dts duration size flags
-  unpack(row, stream, pts, dts, duration, size, flags)
+  unpack(row, ..)
   if selected != 0xffffffffffffffff
     guard selected == stream else skipped
   write_row(..) ?
@@ -20,12 +20,13 @@ fn show_packets(selected limit) -> count
   if total != limit
     packet_new(empty) else close_error
     read:
+    on fail goto release_error
     if try demux_read(..)
-      packet_row(..) else release_error
-      select_row(selected, total, ..) else release_error
+      packet_row(..) ?
+      select_row(selected, total, ..) ?
       move(next, total)
       guard total == limit -> finish, read
-    guard error == 0 else release_error
+    guard error == 0
     finish:
     empty_free(empty) else close_error
   demux_close(demux) else refused

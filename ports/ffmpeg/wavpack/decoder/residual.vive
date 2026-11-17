@@ -47,8 +47,7 @@ private fn wv_tail(data, edit pos, maximum) -> value
     cut &= 0xffffffff
     if v >= cut
       invoke bits_read_le(data, pos, 1, bit) ?
-      n = v << 1
-      return n - cut + bit & 0xffffffff
+      return (v << 1) - cut + bit & 0xffffffff
     return v
   value = 0
 
@@ -92,7 +91,7 @@ private fn wv_error_limits(edit state, stereo hybrid_rate)
   let left ll right rl
   left, ll = wv_bitrate(state, 0)?
   l = left
-  if stereo == 0
+  if !stereo
     install_limit(state, 0, hybrid_rate, l, ll)?
     return
   right, rl = wv_bitrate(state, 28)?
@@ -221,65 +220,66 @@ private fn decode_channel(data, edit channel, edit pos, limit symbol hybrid_rate
 fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:word) -> sample next last
   let unary extension decay
   pos = start
-  guard channel <= stereo, stereo <= 1 else stop
+  on fail goto stop
+  guard channel <= stereo, stereo <= 1
   at = channel * 28
-  bytes.read(zero, state, 56, u32le) else stop
-  bytes.read(one, state, 60, u32le) else stop
-  bytes.read(m0, state, 0, u32le) else stop
+  bytes.read(zero, state, 56, u32le) ?
+  bytes.read(one, state, 60, u32le) ?
+  bytes.read(m0, state, 0, u32le) ?
   guard 2 > m0 else prefix
-  bytes.read(m1, state, 28, u32le) else stop
+  bytes.read(m1, state, 28, u32le) ?
   guard 2 > m1 else prefix
   guard zero | one == 0 else prefix
-  bytes.read(zeros, state, 64, u32le) else stop
+  bytes.read(zeros, state, 64, u32le) ?
   if zeros != 0
     zeros -= 1
-    bytes.write(state, 64, u32le, zeros) else stop
+    bytes.write(state, 64, u32le, zeros) ?
     guard zeros == 0 -> prefix, zero_sample
-  wv_unary(.., unary) else stop
-  wv_run(.., unary, extension) else stop
+  wv_unary(.., unary) ?
+  wv_run(.., unary, extension) ?
   zeros = extension
-  bytes.write(state, 64, u32le, zeros) else stop
+  bytes.write(state, 64, u32le, zeros) ?
   drop unary, extension
   guard zeros != 0 else prefix
   i = 0
   repeat
-    bytes.write(state, i, u32le, 0) else stop
+    bytes.write(state, i, u32le, 0) ?
     off = i + 28
-    bytes.write(state, off, u32le, 0) else stop
+    bytes.write(state, off, u32le, 0) ?
     i += 4
   until i >= 12
   zero_sample:
   off = at + 12
-  bytes.read(level, state, off, u32le) else stop
-  level_decay(level, decay) else stop
+  bytes.read(level, state, off, u32le) ?
+  invoke level_decay(level, decay) ?
   level -= decay
-  bytes.write(state, off, u32le, level) else stop
+  bytes.write(state, off, u32le, level) ?
   sample = 0
   goto publish
   prefix:
   if zero != 0
     symbol = 0
-    bytes.write(state, 56, u32le, 0) else stop
+    bytes.write(state, 56, u32le, 0) ?
     goto got_symbol
-  wv_unary(.., unary) else stop
-  guard pos <= limit else stop
+  wv_unary(.., unary) ?
+  guard pos <= limit
   symbol = unary
   if symbol == 16
     drop(unary)
-    wv_unary(.., unary) else stop
-    wv_run(.., unary, extension) else stop
+    wv_unary(.., unary) ?
+    wv_run(.., unary, extension) ?
     symbol += extension
   bit = symbol & 1
-  bytes.write(state, 60, u32le, bit) else stop
+  bytes.write(state, 60, u32le, bit) ?
   bit ^= 1
-  bytes.write(state, 56, u32le, bit) else stop
+  bytes.write(state, 56, u32le, bit) ?
   sar(symbol, symbol, 1, 32)
   symbol = symbol + one & 0xffffffff
   got_symbol:
   guard hybrid != 0, channel == 0 else range
-  wv_error_limits(..) else stop
+  wv_error_limits(..) ?
   range:
-  decode_channel(data, state[at,28], ..) else stop
+  decode_channel(data, state[at,28], ..) ?
   publish:
   next = pos
   last = 0

@@ -22,9 +22,8 @@ fn bmp_decode_palette(src:bytes, edit dst:mutbytes, dib offset depth big) -> res
   guard declared != 0 else entry_width
   count = declared
   entry_width:
-  size = count <<% 2
   step = 4
-  if size > available
+  if count <<% 2 > available
     step = 3
     guard count *% 3 <= available else short
   i = 0

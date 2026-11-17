@@ -103,7 +103,7 @@ private fn cyuv_planar(packed yt ut vt:bytes, y u v:mutbytes, groups)
 
 fn cyuv_row(packet:bytes, edit y u v:mutbytes, width height line mode aura)
   let copied
-  guard 0 < width, width <= 0x7fffffff
+  guard width in 1..0x80000000
   cyuv_width(width)?
   guard height <= 0x7fffffff, line < height
   if mode == 1

@@ -41,7 +41,7 @@ private fn enc_number(edit dst, edit at, number width)
     octet += 128
     bytes.store(dst, at, octet) ?
     left -= 1
-  until left == 0
+  until !left
   at += 1
 
 # Use the short codes for common media rates. Other representable rates carry

@@ -27,7 +27,7 @@ fn webp_entropy_header(src:bytes, start main) -> cache_bits tile_bits next
   if flag != 0
     width = 4
     invoke webp_read(src, pos, width, v) ?
-    guard 0 < v, v <= 11
+    guard v in 1..12
     cache = v
     drop(v)
   guard main != 0 else complete

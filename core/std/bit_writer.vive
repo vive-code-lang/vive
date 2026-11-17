@@ -23,7 +23,7 @@ fn bits_write(edit dst, edit pos, width value)
   guard width <= 64
   bits_output_fits(.., width) ?
   left = width
-  while left != 0
+  while left
     at = pos >> 3
     used = pos & 7
     take = 8 -% used
@@ -46,16 +46,17 @@ fn bits_write(edit dst, edit pos, width value)
 
 # Emit zeroes followed by one. The preflight covers both the prefix and marker.
 fn bits_write_unary(edit dst, edit pos, zeroes)
-  guard zeroes < 0xffffffffffffffff else failed
+  on fail goto failed
+  guard zeroes < 0xffffffffffffffff
   n = zeroes +% 1
-  bits_output_fits(.., n) else failed
+  bits_output_fits(.., n) ?
   value = 0
   while n > 64
     width = 64
-    bits_write(..) else failed
+    bits_write(..) ?
     n -%= 64
   value = 1
-  bits_write(.., n, value) else failed
+  bits_write(.., n, value) ?
   return
   failed:
   fail

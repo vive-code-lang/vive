@@ -101,21 +101,20 @@ private fn ffv3_initial_io(src, edit dst rc, defs, edit state initial:mutbytes, 
 fn ffv3_config(src, edit dst rc, defs, edit trans state cfg qs initial:mutbytes, write width height) -> used
   let stop
   guard write <= 1
-  zero = 0
   fill = 128
   size = 1088
-  invoke ffv3_fill(state, zero, size, fill) ?
+  invoke ffv3_fill(state, 0, size, fill) ?
   n = src.len
   if write == 0
     guard 6 <= n
     limit = n - 4
-    invoke ffv3_decoder_start(src, rc, zero, limit) ?
+    invoke ffv3_decoder_start(src, rc, 0, limit) ?
     invoke ffv3_default_table(trans) ?
     goto prefix
   n = dst.len
   guard 6 <= n
   limit = n - 4
-  invoke ffv3_encoder_start(dst, rc, zero, limit) ?
+  invoke ffv3_encoder_start(dst, rc, 0, limit) ?
   prefix:
   off = 0
   while off != 48
@@ -162,7 +161,7 @@ fn ffv3_config(src, edit dst rc, defs, edit trans state cfg qs initial:mutbytes,
     crc = ffv1_slice_crc(src, n, seed)?
     guard crc == seed
     return n
-  invoke ffv3_finish(dst, rc, zero, stop) ?
+  invoke ffv3_finish(dst, rc, 0, stop) ?
   crc = ffv1_slice_crc(dst, stop, seed)?
   dst.u32le[stop] = crc
   used = stop + 4

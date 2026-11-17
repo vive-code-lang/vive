@@ -41,14 +41,14 @@ private fn output_layout(channels, edit requested) -> mask digits
   repeat
     work &= work -% 1
     count +%= 1
-  until work == 0
+  until !work
   guard count == channels
   work = requested
   count = 0
   repeat
     count +%= 1
     work >>= 4
-  until work == 0
+  until !work
   return requested, count
 
 arithmetic wrapping
@@ -82,7 +82,7 @@ private fn output_comment(dst:mutbytes, mask, edit digits)
     c += 87
     store:
     write dst[edit at] u8(c)
-  until digits == 0
+  until !digits
 
 # RFC 9639 STREAMINFO. Fixed-block streams declare their intended block size
 # twice; the last frame may be shorter. Zero frame lengths/total mean unknown.

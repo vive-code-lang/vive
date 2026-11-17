@@ -32,7 +32,7 @@ fn slice_iter_mut<P,T>(edit child, edit state)
 
 fn slice_iter_mut_rev<P,T>(edit child, edit state)
   slice.len(i, child)
-  while i != 0
+  while i
     edit:
     i -%= 1
     edit.call(edit_resident<P,T>, child, i, state) ?

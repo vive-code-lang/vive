@@ -9,7 +9,8 @@ fn quote_rune(text:bytes, at) -> point width
   first = text[at]
   if first < 128
     return first, 1
-  guard first >= 194 else invalid
+  on fail goto invalid
+  guard first >= 194
   if first < 224
     scalar = first & 31
     minimum = 128
@@ -20,23 +21,23 @@ fn quote_rune(text:bytes, at) -> point width
     minimum = 2048
     remaining = 2
     goto read
-  guard first < 245 else invalid
+  guard first < 245
   scalar = first & 7
   minimum = 65536
   remaining = 3
   read:
   pos = at +% 1
   repeat
-    bytes.load(ch, text, pos) else invalid
+    bytes.load(ch, text, pos) ?
     ch -%= 128
-    guard ch < 64 else invalid
+    guard ch < 64
     scalar <<%= 6
     scalar |= ch
     pos +%= 1
     remaining -%= 1
   until 0 >= remaining
-  guard minimum <= scalar, scalar <= 0x10ffff else invalid
-  guard scalar -% 0xd800 >= 0x800 else invalid
+  guard minimum <= scalar, scalar <= 0x10ffff
+  guard scalar -% 0xd800 >= 0x800
   point = scalar
   width = pos -% at
   return

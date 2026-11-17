@@ -75,7 +75,7 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   static for field in [srcPitch, dstPitch]
     guard field <= 0x80000000
   guard !(unit in [6, 8, 12, 16]) else shape
-  guard 0 < unit, unit <= 4
+  guard unit in 1..5
   shape:
   row = width * unit
   guard row <= srcPitch
@@ -127,8 +127,7 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
       xe = min(height, xe)
       sourceRow = srcBase + xt * srcStep + colBase
       targetRow = dstBase + xt * unit
-      y = ye - yt
-      guard xe - xt == tile, y == tile else rows_start
+      guard xe - xt == tile, ye - yt == tile else rows_start
       if unit == 1
         transpose_square8_1(src, edit dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
         goto next_cols

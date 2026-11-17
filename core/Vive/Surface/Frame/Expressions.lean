@@ -9,6 +9,57 @@ namespace Vive.Surface.Frame
 private def mark (s : Site) (label : String) : Compile Unit := emit s [label ++ ":"]
 private def jump (s : Site) (label : String) : Compile Unit := emit s ["jump",label]
 
+/-- A byte literal describes a set over the 256 possible byte values. Each
+    word holds the membership bits of one consecutive group of 64 values. -/
+private def byteMasks (data : Array UInt8) : Array Nat := Id.run do
+  let mut masks := #[]
+  for byte in data do
+    let n := byte.toNat
+    while masks.size ≤ n/64 do masks := masks.push 0
+    masks := masks.modify (n/64) (fun mask => mask ||| (1 <<< (n%64)))
+  return masks
+
+private def byteSetBit (site : Site) (x : String) (masks : Array Nat) : Compile String := do
+  let mask ← if masks.size == 1 then pure (toString masks[0]!) else do
+    let dst ← freshWord
+    let ready ← freshLabel
+    for i in [:masks.size-1] do
+      let next ← freshLabel
+      emit site ["lt",x,toString (64*(i+1)),"else",next]
+      emit site ["set",dst,toString masks[i]!]
+      jump site ready
+      mark site next
+    emit site ["set",dst,toString masks.back!]
+    mark site ready
+    pure dst
+  let bit ← freshWord
+  emit site ["shr",bit,mask,x]
+  emit site ["and",bit,bit,"1"]
+  return bit
+
+private def compareMembers (site : Site) (x : String) (members : Array String) (hit : String) : Compile Unit := do
+  for member in members do
+    let next ← freshLabel
+    emit site ["eq",x,member,"->",hit,next]
+    mark site next
+
+private def byteSet (site : Site) (x : String) (literal : Token) (yes : Option String) (refusal : List String) : Compile Unit := do
+  let data ← liftM <| Core.ByteLiterals.decode literal.text
+  let masks := byteMasks data
+  -- If testing the members needs no more comparisons than locating a
+  -- mask, use the same short-circuit chain as a list of word literals.
+  if data.size ≤ masks.size then
+    let hit ← match yes with | some label => pure label | none => freshLabel
+    compareMembers site x (data.map toString) hit
+    emit site (["lt","0","0"] ++ refusal)
+    if yes.isNone then mark site hit
+  else
+    -- Core shifts wrap their count. Check the group before indexing its bits.
+    emit site (["lt",x,toString (64*masks.size)] ++ refusal)
+    let bit ← byteSetBit site x masks
+    emit site (["lt","0",bit] ++ refusal)
+    if let some label := yes then jump site label
+
 private def resultPlace (dest : Option String) : Compile String :=
   match dest with
   | some name => pure name
@@ -270,7 +321,7 @@ mutual
       | _ => problem (s.token "[") "expected a named view"
       return r
     | .call t args =>
-      if ["in []","in .."].contains t.text then
+      if ["in []","in ..","in bytes"].contains t.text then
         let yes ← freshLabel
         let no ← freshLabel
         let done_ ← freshLabel
@@ -430,12 +481,12 @@ mutual
   private partial def branch (e : Expr) (yes no : String) : Compile Unit := do
     match e with
     | .call t args =>
+      if t.text == "in bytes" then
+        let #[subject,.name literal] := args | problem t "expected a byte literal"
+        return ← byteSet t.toSite (← word subject) literal (some yes) ["else",no]
       if t.text == "in []" then
         let x ← word args[0]!
-        for member in args.extract 1 args.size do
-          let next ← freshLabel
-          emit t.toSite ["eq",x,← word member,"->",yes,next]
-          mark t.toSite next
+        compareMembers t.toSite x (← (args.extract 1 args.size).mapM fun member => word member) yes
         return ← jump t.toSite no
       if t.text == "in .." then
         let x ← freshWord
@@ -570,16 +621,33 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
   let (predicate,negated) := match e with
     | .unary op inner => if op.text == "!" then (inner,true) else (e,false)
     | _ => (e,false)
-  if negated then
-    if let .call t args := predicate then
-      if t.text == "in []" then
+  if let .call t args := predicate then
+    if !negated && t.text == "in bytes" then
+      let #[subject,.name literal] := args | problem t "expected a byte literal"
+      return ← byteSet t.toSite (← word subject) literal none refusal
+    if !negated && t.text == "in .." then
+      -- Bounds can themselves call a procedure that edits a previous operand.
+      -- With literal endpoints the subject needs only one evaluation.
+      if let .literal low lo := args[1]! then
+        if let .literal high hi := args[2]! then
+          let x ← word args[0]!
+          if lo > wordMax then problem (low.token "") "integer does not fit in a word"
+          if hi > wordMax then problem (high.token "") "integer does not fit in a word"
+          if hi ≤ lo then return ← emit t.toSite (["lt","0","0"] ++ refusal)
+          if lo != 0 then emit t.toSite (["lt",toString (lo-1),x] ++ refusal)
+          return ← emit t.toSite (["le",x,toString (hi-1)] ++ refusal)
+    if t.text == "in []" && args.size > 1 then
+      if negated then
         if let ["else",target] := refusal then
           let subject ← word args[0]!
-          for member in args.extract 1 args.size do
-            let next ← freshLabel
-            emit t.toSite ["eq",subject,← word member,"->",target,next]
-            mark t.toSite next
+          compareMembers t.toSite subject (← (args.extract 1 args.size).mapM expressionValue) target
           return
+      else
+        let subject ← word args[0]!
+        let matched ← freshLabel
+        compareMembers t.toSite subject (← (args.extract 1 (args.size-1)).mapM expressionValue) matched
+        emit t.toSite (["eq",subject,← word args.back!] ++ refusal)
+        return ← mark t.toSite matched
   if let .binary t lhs rhs := predicate then
     if let some cmp := comparison? t.text then
       let (op,x,y) := cmp.operands (← word lhs) (← word rhs)
@@ -612,7 +680,11 @@ def guardEdges : Compile Unit := do
     expect ";"
     for e in conditions.pop do guardPredicate e ["else",no.text]
     return ← branch conditions.back! yes.text no.text
-  let refusal ← if ← accept "else" then pure ["else",(← name).text] else pure ["?"]
+  let refusal ← if ← accept "else" then pure ["else",(← name).text] else do
+    let st ← get
+    if let some (target,depth) := st.recoveryLabel then
+      if depth == st.opened.length then pure ["else",target] else pure ["?"]
+    else pure ["?"]
   expect ";"
   for e in conditions do guardPredicate e refusal
 

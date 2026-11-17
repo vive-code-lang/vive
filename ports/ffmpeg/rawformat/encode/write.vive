@@ -47,12 +47,12 @@ fn rawenc_adx_trailer(io seekable size channels) -> patched
   guard seekable != 0 else skip
   count = size -% 36
   negative = count >> 63
-  if negative != 0
+  if negative
     count = 0 -% count
   count = count / channels
   count = count / 18
   count <<%= 5
-  if negative != 0
+  if negative
     count = 0 -% count
   guard 0xffffffff >= count else skip
   at = 12

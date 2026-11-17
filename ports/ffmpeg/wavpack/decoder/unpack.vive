@@ -19,7 +19,7 @@ private fn residual_value(data:bytes, edit state:mutbytes, edit cursor, limit ca
 private fn store_sample(edit dst:mutbytes, at mode big value)
   if mode == 0
     store = value & 65535
-    if big == 0
+    if !big
       dst.u16le[at] = store
       return
     dst.u16be[at] = store
@@ -57,7 +57,7 @@ fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, s
   total = samples *% bytes
   size = left.len
   guard total <= size
-  if stereo != 0
+  if stereo
     size = right.len
     guard total <= size
   hybrid = flags & 8
@@ -82,7 +82,7 @@ fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, s
   residual_value(data, entropy, primary, primary_limit, primary_cap, 0, .., a, last) ?
   guard last == 0 else terminal
   drop(last)
-  if stereo == 0
+  if !stereo
     b = 0
     goto predict
   residual_value(data, entropy, primary, primary_limit, primary_cap, 1, .., b, last) ?

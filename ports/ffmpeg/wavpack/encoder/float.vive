@@ -89,7 +89,7 @@ fn wv_scan_float(edit left right:mutbytes, samples flags big) -> header checksum
   len = left.len
   guard size <= len
   mono = flags & 0x40000004
-  if mono == 0
+  if !mono
     len = right.len
     guard size <= len
   at = 0
@@ -97,14 +97,14 @@ fn wv_scan_float(edit left right:mutbytes, samples flags big) -> header checksum
   crc = 0xffffffff
   while at < size
     wv_float_peak(left, at, big, edit maximum, edit crc)?
-    if mono == 0
+    if !mono
       wv_float_peak(right, at, big, edit maximum, edit crc)?
     at += 4
   static for field in [at, marks, seen, mag, shift]
     field = 0
   while at < size
     wv_float_normalize(edit left, at, big, maximum, edit seen, edit marks, edit mag)?
-    if mono == 0
+    if !mono
       wv_float_normalize(edit right, at, big, maximum, edit seen, edit marks, edit mag)?
     at += 4
   if seen & 4 != 0
@@ -153,7 +153,7 @@ private fn wv_float_bits(src:bytes, at big mode maximum, edit dst, edit writer, 
   sign = bits >> 31
   value, shift = wv_float_value(mant, exp, maximum)?
   if exp == 255
-    if mant == 0
+    if !mant
       wv_float_field(.., 1, 0, total) ?
       return
     wv_float_field(.., 1, 1, total) ?
@@ -183,7 +183,7 @@ private fn wv_float_bit_rows(left right:bytes, size mono big mode maximum, edit 
   at = 0
   while at < size
     wv_float_bits(left, at, big, mode, maximum, edit dst, edit writer, measure, edit total)?
-    if mono == 0
+    if !mono
       wv_float_bits(right, at, big, mode, maximum, edit dst, edit writer, measure, edit total)?
     at +%= 4
 
@@ -195,20 +195,21 @@ fn wv_pack_extra_float(left right:bytes, edit dst, samples flags mode maximum bi
   guard size <= len
   mono = flags & 0x40000004
   select.eq(channels, mono, 0, 2, 1)
-  if mono == 0
+  if !mono
     len = right.len
     guard size <= len
   len = dst.len
   worst = samples *% channels *% 33 +% 7 >> 3
   total = 0
   invoke bits_le_begin(0, writer) ?
+  on fail goto cancel
   if worst > len
-    wv_float_bit_rows(.., 1, total) else cancel
+    wv_float_bit_rows(.., 1, total) ?
     total = total +% 7 >> 3
-    guard total <= len else cancel
+    guard total <= len
     total = 0
-  wv_float_bit_rows(.., 0, total) else cancel
-  bits_le_finish(.., extent) else cancel
+  wv_float_bit_rows(.., 0, total) ?
+  bits_le_finish(.., extent) ?
   return extent
   cancel:
   bits_le_cancel(writer) either

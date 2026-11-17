@@ -11,14 +11,15 @@ private fn make_row(edit text:bytes, bits flag, edit null_slot) -> doc:TypedDocu
   three = 3
   invoke document_new(capacity, doc) ?
   invoke field_integer(bits, field) else discard
-  invoke document_put(doc, zero, field) else discard_field
+  on fail goto discard_field
+  invoke document_put(doc, zero, field) ?
   invoke field_boolean(flag, field) else discard
-  invoke document_put(doc, one, field) else discard_field
+  invoke document_put(doc, one, field) ?
   invoke field_null(field) else discard
-  invoke document_put(doc, null_slot, field) else discard_field
+  invoke document_put(doc, null_slot, field) ?
   size = text.len
   invoke field_text(text, size, field) else discard
-  invoke document_put(doc, three, field) else discard_field
+  invoke document_put(doc, three, field) ?
   return
   discard_field:
   drop(field)
@@ -69,37 +70,38 @@ private fn scenario(edit src scratch:mutbytes, stage) -> rows:TypedCollection, a
   bits = 18446744073709551609
   flag = 0
   update = 0
-  write_row(rows, zero, src[1,suffix], .., two, scratch, update, changed) else discard
-  guard changed == 1 else discard
+  on fail goto discard
+  write_row(rows, zero, src[1,suffix], .., two, scratch, update, changed) ?
+  guard changed == 1
   drop(changed)
   bits = 0
   flag = 1
-  write_row(rows, one, src[0,one], .., four, scratch, update, changed) else discard
-  guard changed == 1 else discard
+  write_row(rows, one, src[0,one], .., four, scratch, update, changed) ?
+  guard changed == 1
   status = changed
   drop(changed)
   guard stage != 0 else finish
   bits = 18446744073709551607
   update = 1
   if stage == 1
-    write_row(rows, zero, src, .., four, scratch[0,zero], update, changed) else discard
+    write_row(rows, zero, src, .., four, scratch[0,zero], update, changed) ?
     goto observed
-  write_row(rows, zero, src, .., four, scratch, update, changed) else discard
+  write_row(rows, zero, src, .., four, scratch, update, changed) ?
   observed:
   status = changed
   guard stage >= 3 else finish
-  typed_collection_delete(rows, zero) else discard
+  invoke typed_collection_delete(rows, zero) ?
   status = 1
   guard stage != 3 else finish
   drop(changed)
   bits = 83
   flag = 0
   update = 0
-  write_row(rows, zero, src[0,zero], .., two, scratch, update, changed) else discard
+  write_row(rows, zero, src[0,zero], .., two, scratch, update, changed) ?
   status = changed
   finish:
-  poison(src) else discard
-  poison(scratch) else discard
+  invoke poison(src) ?
+  invoke poison(scratch) ?
   accepted = status
   return
   discard:

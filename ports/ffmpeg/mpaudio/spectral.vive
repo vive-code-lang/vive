@@ -28,7 +28,7 @@ private fn mp3_reorder_band(hybrid scratch:mutbytes, edit pos width)
     static for field in [a, b, c]
       field += 4
     width -= 1
-  until width == 0
+  until !width
   end = at
   at = 0
   repeat
@@ -86,12 +86,12 @@ private fn mp3_mulh(edit x coefficient) -> product
   product = x >> 32
 
 private fn mp3_native_read(hybrid:bytes, at big) -> x
-  if big == 0 return Word(hybrid.u32le[at])
+  if !big return Word(hybrid.u32le[at])
   return Word(hybrid.u32be[at])
 
 private fn mp3_native_write(hybrid:mutbytes, at big, edit x)
   x &= 0xffffffff
-  if big == 0
+  if !big
     hybrid.u32le[at] = x
     return
   hybrid.u32be[at] = x
@@ -144,6 +144,6 @@ fn mp3_antialias_fixed(edit hybrid:mutbytes, block mixed big) -> boundaries
     until j >= 8
     base += 72
     count -= 1
-  until count == 0
+  until !count
   done:
   boundaries = total

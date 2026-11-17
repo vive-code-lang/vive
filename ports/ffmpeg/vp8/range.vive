@@ -22,8 +22,7 @@ fn vp8_bit(src, edit state, prob) -> bit
       next = 0
       goto append
     next = src[at]
-    shift = pos & 7
-    next >>%= 7 -% shift
+    next >>%= 7 -% (pos & 7)
     next &= 1
     append:
     pos +%= 1
@@ -48,7 +47,7 @@ fn vp8_literal: vp8_signature
   v = 0
   n = width
   p = 128
-  while n != 0
+  while n
     bit = vp8_bit(src, edit state, p)?
     v <<%= 1
     v +%= bit
@@ -60,7 +59,7 @@ fn vp8_literal: vp8_signature
 fn vp8_optional_signed: vp8_signature
   prob = 128
   present = vp8_bit(src, edit state, prob)?
-  if present == 0
+  if !present
     return 0
   mag = vp8_literal(src, edit state, width)?
   sign = vp8_bit(src, edit state, prob)?

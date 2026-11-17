@@ -13,7 +13,7 @@ fn gif_palette_alpha(palette, big) -> index
   chosen = 256
   least = 128
   i = 0
-  if big == 0
+  if !big
     at = 3
     goto visit
   at = 0

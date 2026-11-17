@@ -54,7 +54,8 @@ private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status
   guard b == 0 -> output, option
   output:
   flag = 0
-  close_group(host, i, flag, status) else failed
+  on fail goto failed
+  invoke close_group(host, i, flag, status) ?
   goto one
   option:
   lookup(..) else invalid
@@ -62,20 +63,20 @@ private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status
     if role == 1
       guard next < argc else missing
       flag = 1
-      close_group(host, next, flag, status) else failed
+      invoke close_group(host, next, flag, status) ?
       goto two
     if role == 2
       flag = 1
-      add_option(.., flag, status) else failed
+      add_option(.., flag, status) ?
       goto one
     guard role == 3 else arg
     guard next < argc -> arg, missing
     arg:
     flag = 2
-    add_option(.., flag, status) else failed
+    add_option(.., flag, status) ?
     goto two
   guard next < argc else negative
-  av_option(.., status) else failed
+  av_option(.., status) ?
   guard matched == 1 -> two, negative
   negative:
   guard b == 110 else unknown
@@ -84,7 +85,7 @@ private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status
   guard neg == 0 -> unknown, disable
   disable:
   flag = 0
-  add_option(.., flag, status) else failed
+  add_option(.., flag, status) ?
   goto one
   missing:
   flag = 1

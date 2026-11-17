@@ -28,7 +28,7 @@ private fn jls_gradient(a b near t1 t2 t3) -> value
     select.lt(level, distance, t1, 1, 2)
     select.lt(level, distance, t2, level, 3)
     select.lt(level, distance, t3, level, 4)
-    if negative == 0
+    if !negative
       return level
     return 0 - level
   value = 0
@@ -179,7 +179,7 @@ fn jls_sample_line(last:bytes, dst:mutbytes, job edge near t1 t2 t3 maxval span 
   static for (offset, source, target) in [(0, q0, p0), (8, q1, p1), (16, q2, p2)]
     jls_color_context(left, above, diagonal, right, offset, .., source, target) ?
   active = q0 | q1 | q2
-  if active != 0
+  if active
     static for (source, target, value) in [(x, q0, p0), (y, q1, p1), (z, q2, p2)]
       source = jls_regular_sample(job, target, value, near, maxval, span)?
     goto store

@@ -14,7 +14,7 @@ private fn play_floor_power(n, edit value)
     goto loop
 
 fn play_audio_layout(rate channels) -> period packet_frames align
-  guard 0 < rate, rate <= 2147483647, 0 < channels, channels <= 8
+  guard rate in 1..2147483648, 0 < channels, channels <= 8
   v = 0
   n = rate / 30
   play_floor_power(n, edit v)?
@@ -33,7 +33,7 @@ fn play_audio_layout(rate channels) -> period packet_frames align
 # A startup WAVE seek is in audio frame units. FFmpeg rescales the requested
 # microseconds to the stream clock, rounding halfway away from zero.
 fn play_seek_frame(micros rate) -> frame
-  guard 0 < rate, rate <= 2147483647, micros <= 0x7fffffffffffffff
+  guard rate in 1..2147483648, micros <= 0x7fffffffffffffff
   scale = 1000000
   rnd = 5
   target = av_rescale_rnd(micros, rate, scale, rnd)?
@@ -58,16 +58,15 @@ fn play_wave_seek_bound(target samples packet) -> actual
 fn play_event_range(edit tick fn fd, start duration) -> decision
   let comparison
   static for field in [fn, fd]
-    guard 0 < field, field <= 2147483647
+    guard field in 1..2147483648
   static for field in [tick, start]
     guard field <= 0x7fffffffffffffff
   guard duration == 0xffffffffffffffff -> inside, bounded
   bounded:
   guard duration <= (0x7fffffffffffffff - start)
   end = start + duration
-  one = 1
   million = 1000000
-  invoke av_compare_ts(tick, fd, fn, end, one, million, comparison) ?
+  invoke av_compare_ts(tick, fd, fn, end, 1, million, comparison) ?
   if comparison != 1
     guard comparison == 0 else inside
     decision = 2
@@ -81,7 +80,7 @@ fn play_event_range(edit tick fn fd, start duration) -> decision
 # silence. FFplay estimates two hardware periods of latency. All coordinates
 # are sample frames; the signed microsecond clock can be negative at startup.
 fn play_audio_tick(at available request period rate) -> taken after clock_us
-  guard 0 < period, period <= 65535, 0 < rate, rate <= 2147483647, at <= 0x7fffffffffffffff
+  guard period in 1..65536, 0 < rate, rate <= 2147483647, at <= 0x7fffffffffffffff
   count = request
   if request > available
     count = available

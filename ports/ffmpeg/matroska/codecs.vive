@@ -70,7 +70,7 @@ fn mkv_opus_private(src, at size rate channels track end delay)
   guard ticks == delay
 
 private fn mkv_avc_sets(src, edit at, end, edit count, nalType)
-  while count != 0
+  while count
     guard 2 <= end - at
     read src[edit at] u16be(len)
     guard 0 < len, len <= end - at
@@ -96,7 +96,7 @@ fn mkv_avc_private(src, start length)
     byte = src[at]
     guard byte & 0xe0 == 0xe0
     count = byte & 31
-    guard 0 < count
+    guard count
     at += 1
     nal = 7
     mkv_avc_sets(src, edit at, end, edit count, nal)?

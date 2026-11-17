@@ -131,8 +131,7 @@ private fn point_distance(field candidate:bytes, row:mutbytes) -> distance
   diagonal = above
   goto option
   done:
-  slot = m * 8
-  distance = row.u64le[slot]
+  distance = row.u64le[m * 8]
 
 arithmetic checked
 
@@ -264,7 +263,7 @@ fn point_conflict(alias left right:bytes, edit work out) -> written
 # syntax_quote supplies the GraphQL printer's Go quotes inside the JSON message.
 fn point_int_error(literal:bytes, argument kind, edit work out) -> written
   let copied
-  guard 0 < argument, argument <= 2
+  guard argument in 1..3
   name = argument + 19
   if kind == 2
     pos = point_literal(18, work, 0)?

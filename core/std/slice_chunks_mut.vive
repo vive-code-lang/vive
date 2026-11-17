@@ -13,7 +13,7 @@ private fn chunk_bounds(n width reverse exact) -> bounds:ChunkBounds, remainder 
   direction = reverse
   front = 0
   stop = n
-  if exact == 0
+  if !exact
     select.eq(extra, short, 0, 0, 1)
     count +%= extra
     remainder = n
@@ -55,7 +55,7 @@ static for (kind, value) in [(chunks, 0), (rchunks, 1)]
     invoke chunks_exact_mut_new(data, width, value, iter) ?
 
 private fn next_chunk(edit bounds:ChunkBounds, back) -> start size
-  with edit bounds as front stop width short count reverse
+  with edit bounds as .. count reverse
     if count != 0
       span = stop -% front
       size = min(span, width)
@@ -89,7 +89,7 @@ fn slice_visit_mut_child_range<P,T>(edit child, val start size, edit state)
 
 private fn visit_next_chunk<P,T>(edit iter:SliceChunksMut<T>, back, edit state)
   let start size
-  with edit iter as data bounds
+  with edit iter as ..
     next_chunk(..) ?
     slice_visit_mut_range(..) ?
 

@@ -24,21 +24,21 @@ fn buffer_channel<T>() -> tx, rx:BufferReceiver<T>
 
 fn buffer_send<T>(edit tx, take data:buffer<T>, wait) ! data
   let id
-  with edit tx as id
+  with edit tx as ..
     if try invoke channel_send_raw(id, data, wait)
       return
     fail
 
 fn buffer_receive<T>(edit rx:BufferReceiver<T>, ?data:buffer<T>, wait) -> data
   let id
-  with edit rx as id
+  with edit rx as ..
     if try invoke channel_receive_raw(id, data, wait)
       return
     fail
 
 fn buffer_sender_close<T>(take tx) ! tx
   let id
-  with move tx as id
+  with move tx as ..
     if try invoke channel_end_send_raw(id)
       return
     fail
@@ -46,7 +46,7 @@ fn buffer_sender_close<T>(take tx) ! tx
 # A queued buffer must be received before the receiver can be retired.
 fn buffer_receiver_close<T>(take rx:BufferReceiver<T>) ! rx
   let id
-  with move rx as id
+  with move rx as ..
     if try invoke channel_end_receive_raw(id)
       return
     fail
@@ -69,7 +69,7 @@ fn wire_open<P>() -> tx:WireSender<P>, rx:WireReceiver<P>
 
 fn wire_send<Tag,Element,Tail>(take tx:WireSender<WireStep<Tag,Element,Tail>>, take data:buffer<Element>, wait) -> next:WireSender<Tail> ! tx data
   let id
-  with move tx as id
+  with move tx as ..
     if try invoke channel_send_raw(id, data, wait)
       pack(next, id)
       return
@@ -77,7 +77,7 @@ fn wire_send<Tag,Element,Tail>(take tx:WireSender<WireStep<Tag,Element,Tail>>, t
 
 fn wire_receive<Tag,Element,Tail>(take rx:WireReceiver<WireStep<Tag,Element,Tail>>, wait) -> next:WireReceiver<Tail>, data:buffer<Element> ! rx
   let id
-  with move rx as id
+  with move rx as ..
     if try invoke channel_receive_raw(id, data, wait)
       pack(next, id)
       return
@@ -97,9 +97,9 @@ static for (operation, Kind, value) in [(wire_left, L, 0), (wire_right, R, 1)]
 # Refusal leaves the unselected receiver live. Only a received label can produce an offer.
 fn wire_offer<L,R>(take rx:WireReceiver<WireChoice<L,R>>, wait) -> offered:WireOffered<L,R> ! rx
   let id right
-  with move rx as id
+  with move rx as ..
     if try invoke channel_offer_raw(id, right, wait)
-      pack(offered, id, right)
+      pack(offered, ..)
       return
     fail
 
@@ -114,14 +114,14 @@ fn wire_match<L,R>(take offered:WireOffered<L,R>) -> left:WireReceiver<L> ! righ
 
 fn wire_abort_sender<P>(take tx:WireSender<P>) ! tx
   let id
-  with move tx as id
+  with move tx as ..
     if try invoke channel_end_send_raw(id)
       return
     fail
 
 fn wire_abort_receiver<P>(take rx:WireReceiver<P>) ! rx
   let id
-  with move rx as id
+  with move rx as ..
     if try invoke channel_end_receive_raw(id)
       return
     fail

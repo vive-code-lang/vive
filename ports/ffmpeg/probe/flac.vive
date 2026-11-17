@@ -12,6 +12,5 @@ fn probe_flac_info(extra:bytes, edit channels) -> maxBlock mask
 
 fn probe_flac_samples(packet:bytes, channels rate depth maxBlock) -> samples
   let block mode strategy number first
-  zero = 0
-  block, mode, strategy, number, first = flac_parse_frame_header(packet, zero, channels, rate, depth, maxBlock)?
+  block, mode, strategy, number, first = flac_parse_frame_header(packet, 0, channels, rate, depth, maxBlock)?
   samples = block

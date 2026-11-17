@@ -70,7 +70,7 @@ fn mp3_entropy_rows(packet main:bytes, edit side first second work staged out:mu
       dest = row * 1152
       bank = ch * 40
       part = side.u16le[at]
-      if skip != 0
+      if skip
         skipped += 1
         zeroAt = dest
         zeroEnd = dest + 1152

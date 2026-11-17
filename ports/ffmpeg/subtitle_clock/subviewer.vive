@@ -123,44 +123,45 @@ private fn lines(edit buffer:SubViewerBuffer, invalid nomem) -> status
   start = 0x8000000000000000
   span = 0xffffffffffffffff
   read:
-  line(..) else broken
+  on fail goto broken
+  line(..) ?
   if raw != 0
     if kind >= 3
       guard kind != 3 else next
-      stored(..) else broken
+      stored(..) ?
       if found == 1
         drop(found)
         goto next
       drop(found)
-      append(..) else broken
+      append(..) ?
       if kind == 6
-        extradata(job, code) else broken
+        invoke extradata(job, code) ?
         guard code < 0x8000000000000000 else complete
         drop(code)
         goto next
       guard kind == 4 else next
-      metadata(..) else broken
+      metadata(..) ?
       goto next
     if kind == 2
       fresh = 1
       start = pts
       span = duration
-      tell(..) else broken
+      tell(..) ?
       goto next
     guard kind != 0 else next
-    guard start != 0x8000000000000000 else broken
+    guard start != 0x8000000000000000
     if fresh == 0
       insert(job, 1, 1) else allocation
       insert(job, 0, 1) else allocation
       goto next
     insert(job, 0, 0) else allocation
     # The original declares pos inside the line loop. A text line starts at 0.
-    stamp(job, 0, start, span) else broken
+    invoke stamp(job, 0, start, span) ?
     fresh = 0
     next:
     drop raw, kind, pts, duration
     goto read
-  finish(..) else broken
+  finish(..) ?
   code = 0
   goto complete
   allocation:

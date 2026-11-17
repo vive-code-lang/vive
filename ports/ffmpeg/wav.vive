@@ -18,7 +18,7 @@ private fn wav_subformat(src:bytes, base extra channels bits) -> tag speakers
     repeat
       mask &= mask -% 1
       count +%= 1
-    until mask == 0
+    until !mask
     guard count == channels
   static for (offset, source) in [(24, code), (28, g1)]
     at = base +% offset

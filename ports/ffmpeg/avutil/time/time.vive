@@ -39,13 +39,13 @@ private fn wide_quotient(hi lo c) -> out
       rem -%= c
       out ^= 1
     left -%= 1
-  until left == 0
+  until !left
 
 private fn positive_rescale(a b c mode) -> out
   if mode == 5
     bias = c >> 1
     goto multiply
-  if (mode & 1) == 0
+  if !(mode & 1)
     bias = 0
     goto multiply
   bias = c -% 1
@@ -197,17 +197,16 @@ fn av_rescale_delta(edit inum iden ts fn fd duration last onum oden) -> out next
     invoke av_rescale_q_rnd(ts, inum, iden, onum, oden, near, published) ?
     goto done
     bounds:
-    one = 1
     down = 2
     up = 3
     copy = ts
     invoke i64_checked_add(ts, copy, twice) ?
-    invoke signed_sub(twice, one, early) ?
-    invoke i64_checked_add(twice, one, late) ?
+    invoke signed_sub(twice, 1, early) ?
+    invoke i64_checked_add(twice, 1, late) ?
     invoke av_rescale_q_rnd(early, inum, iden, fn, fd, down, a) ?
     sar(a, a, 1, 64)
     invoke av_rescale_q_rnd(late, inum, iden, fn, fd, up, rounded) ?
-    invoke i64_checked_add(rounded, one, plus) ?
+    invoke i64_checked_add(rounded, 1, plus) ?
     sar(b, plus, 1, 64)
     copy = a
     invoke i64_checked_add(a, copy, lowTwice) ?

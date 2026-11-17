@@ -68,7 +68,7 @@ fn png_file_name(kind)
     guard 65 <= letter, letter <= 90
     t >>= 8
     i -%= 1
-  until i == 0
+  until !i
 
 # Validate every chunk before granting sizes for compression or a result.
 # phase is 0 before IDAT, 1 inside its contiguous run, and 2 after it.
@@ -117,7 +117,7 @@ fn png_file_plan(src) -> width height layout interlace palette trans compressed 
     if color == 3
       guard 0 < entries, n <= entries
       goto keep_trns
-    if color == 0
+    if !color
       guard n == 2
       goto keep_trns
     guard color == 2, n == 6

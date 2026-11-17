@@ -12,7 +12,7 @@ fn bits_copy_bytes(src:bytes, edit dst:mutbytes, edit pos:word)
   left = 0xffffffffffffffff -% pos >> 3
   guard n <= left, at <= cap
   room = cap -% at
-  if shift == 0
+  if !shift
     guard n <= room
     invoke byte_copy(src, dst[at,n], copied) ?
     goto done

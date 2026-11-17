@@ -6,10 +6,11 @@ fn valid_utf8(src:bytes)
   i = 0
   next:
   guard i < size else done
-  bytes.load(byte, src, i) else invalid
+  on fail goto invalid
+  bytes.load(byte, src, i) ?
   i += 1
   guard byte >= 128 else next
-  guard byte >= 194 else invalid
+  guard byte >= 194
   if byte < 224
     point = byte & 31
     minimum = 128
@@ -20,20 +21,20 @@ fn valid_utf8(src:bytes)
     minimum = 2048
     remaining = 2
     goto tail
-  guard byte < 245 else invalid
+  guard byte < 245
   point = byte & 7
   minimum = 65536
   remaining = 3
   tail:
-  bytes.load(byte, src, i) else invalid
-  guard byte >= 128, byte < 192 else invalid
+  bytes.load(byte, src, i) ?
+  guard byte >= 128, byte < 192
   point <<= 6
   byte &= 63
   point += byte
   i += 1
   remaining -= 1
   guard remaining == 0 else tail
-  guard minimum <= point, point <= 0x10ffff else invalid
+  guard minimum <= point, point <= 0x10ffff
   guard point >= 0xd800 else next
   guard point < 0xe000 -> invalid, next
   done:

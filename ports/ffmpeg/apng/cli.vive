@@ -204,7 +204,7 @@ fn apng_mux_header(src, edit dst, single) -> first written
 # unless the command supplied an explicit final delay.
 fn apng_mux_control(edit src, edit at, edit dst, edit duration, last, edit fn fd, pn pd) -> num den written
   let size
-  if last == 0
+  if !last
     freq = 100000
     invoke apng_fraction(duration, freq, a, b) ?
     goto encode

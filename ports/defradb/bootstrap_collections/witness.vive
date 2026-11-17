@@ -13,15 +13,16 @@ private fn populated(edit a b, c d) -> registry:Registry
   collection_create(registry, left) else drop_registry
   collection_create(registry, right) else drop_registry
   owner.from(input, a, b) else drop_registry
-  invoke collection_insert(registry, left, row, input) else drop_both
-  owner.store(input, 0, c) else drop_both
-  owner.store(input, 1, d) else drop_both
-  invoke collection_insert(registry, right, row, input) else drop_both
-  owner.store(input, 0, 97) else drop_both
-  owner.store(input, 1, 101) else drop_both
-  invoke collection_insert(registry, left, extra, input) else drop_both
-  owner.store(input, 0, 253) else drop_both
-  owner.store(input, 1, 254) else drop_both
+  on fail goto drop_both
+  invoke collection_insert(registry, left, row, input) ?
+  owner.store(input, 0, c) ?
+  owner.store(input, 1, d) ?
+  invoke collection_insert(registry, right, row, input) ?
+  owner.store(input, 0, 97) ?
+  owner.store(input, 1, 101) ?
+  invoke collection_insert(registry, left, extra, input) ?
+  owner.store(input, 0, 253) ?
+  owner.store(input, 1, 254) ?
   invoke collection_insert(registry, left, row, input) -> drop_both, occupied_row
   occupied_row:
   drop(input)
@@ -75,13 +76,14 @@ fn observe_all(edit a b, c d) -> result
   mask = 0
   populated(..) else failed
   view = &registry
-  match_field(view, left, row, x, a, mask) else close
-  match_field(view, left, row, y, b, mask) else close
-  match_field(view, right, row, x, c, mask) else close
-  match_field(view, right, row, y, d, mask) else close
-  match_field(view, left, extra, x, marker, mask) else close
-  match_absent(view, right, extra, x, mask) else close
-  match_absent(view, invalid, row, x, mask) else close
+  on fail goto close
+  invoke match_field(view, left, row, x, a, mask) ?
+  invoke match_field(view, left, row, y, b, mask) ?
+  invoke match_field(view, right, row, x, c, mask) ?
+  invoke match_field(view, right, row, y, d, mask) ?
+  invoke match_field(view, left, extra, x, marker, mask) ?
+  invoke match_absent(view, right, extra, x, mask) ?
+  invoke match_absent(view, invalid, row, x, mask) ?
   result = mask
   drop view, registry
   return

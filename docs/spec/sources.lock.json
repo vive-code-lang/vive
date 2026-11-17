@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "e907c5dbd9cf8dfccf87b5d374affa444921fb23",
+  "reviewed_commit": "f70004d26b46b518fc546b8559965d0ccdc604a4",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed required logical scalar readonly obligations through resolved effects, strict argument remaps, retained resident callbacks and mandatory package metadata; raw Core and native ABI unchanged"
+  "review_reason": "Reviewed one-time word evaluation, empty and out-of-range membership, byte decoding, sparse comparisons and guard lowering."
 }

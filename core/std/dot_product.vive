@@ -11,7 +11,7 @@ fn dot_i16(a b:bytes, big:word) -> sum:word
   guard n >= 2 else done
   last = n -% 2
   while at <= last
-    if big == 0
+    if !big
       x = a.u16le[at]
       y = b.u16le[at]
       goto accumulate

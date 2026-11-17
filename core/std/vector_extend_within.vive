@@ -49,7 +49,7 @@ fn vector_extend_within_put<T>(edit edit, take clone:T) ! clone
 
 fn vector_extend_within_finish<T>(take edit) -> vec ! edit
   let pos stop
-  with move edit as vec pos stop
+  with move edit as vec pos ..
     if pos == stop
       return
     fail
