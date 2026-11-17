@@ -461,6 +461,33 @@ mutual
     | "return" =>
       discard take
       if ← accept ";" then return .ret t.toSite none
+      if (← peek).text == "match" then
+        let matched ← take
+        let value ← expression
+        let opening ← peek
+        expect "{"
+        let mut arms := #[]
+        while !(← closeBlock opening) do
+          let tag ← identifier
+          let payload ← patternPayloads
+          let arrow ← peek
+          expect "=>"
+          -- Omitted arm braces retain the ordinary match's logical scope.
+          checkDepth (depth+1) 32 "block"
+          let parent := (← get).blockDepth
+          modify fun c => {c with blockDepth := depth+1}
+          let result ← expression
+          expect ";"
+          modify fun c => {c with blockDepth := parent}
+          -- Custody facts are keyed by statement site. Each arm needs its own
+          -- authored site rather than sharing the outer return marker.
+          if (← get).moduleLimits then
+            modify fun c => {c with statementHeads := c.statementHeads.insert
+              (arrow.line,arrow.column) arrow}
+          arms := arms.push (tag,payload,#[.ret arrow.toSite (some result)])
+        expect ";"
+        -- statement records the outer return head for this actual match site.
+        return .matchValue matched value arms
       let e ← expression; expect ";"; return .ret t.toSite (some e)
     | "if" =>
       discard take

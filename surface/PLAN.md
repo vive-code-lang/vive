@@ -546,3 +546,14 @@ See the [qualified scope](tests/inference/public-numeric-schemes/QUALIFIED.md).
 Public compiled-artifact scheme transport and broad costs remain separate.
 The incomplete full regression is tracked under[#459](https://github.com/vive-code-lang/vive/issues/459);
 keep that original timeout/failure marker rather than claiming a new passing full.
+
+## Next syntax slice: explicit returned match
+
+The [bounded design](design/returned-match.md) shares one explicit return marker
+across value arms while normalizing to the existing match/return AST. The packet
+is frozen before implementation; actual old-tool controls/Core pass and candidate
+syntax refuses as forecast. Preserve distinct arm sites, logical scope/depth and
+ordinary semantic admission. Implement and qualify the six literal histories
+with targeted checks; retain #459 rather than repeating a blind broad regression
+at every small syntax step. General match expressions and owning-profile changes
+are separate decisions.
