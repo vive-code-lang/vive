@@ -12,27 +12,27 @@ private fn dot8(history dct win:bytes, p w step subtract initial) -> result
   pos = p
   coeff = w
   i = 0
-  tap:
-  at = pos <<% 2
-  if pos < 32
-    sample = dct.u32le[at]
-    goto weight_at
-  sample = history.u32le[at]
-  weight_at:
-  at = coeff <<% 2
-  weight = win.u32le[at]
-  fp.from_bits(x, sample) ?
-  fp.from_bits(y, weight) ?
-  fp.mul(prod, x, y)
-  if subtract == 0
-    fp.add(sum, sum, prod)
-    goto advance
-  fp.sub(sum, sum, prod)
-  advance:
-  i +%= 1
-  pos +%= 64
-  coeff +%= step
-  guard i >= 8 else tap
+  repeat
+    at = pos <<% 2
+    if pos < 32
+      sample = dct.u32le[at]
+      goto weight_at
+    sample = history.u32le[at]
+    weight_at:
+    at = coeff <<% 2
+    weight = win.u32le[at]
+    fp.from_bits(x, sample) ?
+    fp.from_bits(y, weight) ?
+    fp.mul(prod, x, y)
+    if subtract == 0
+      fp.add(sum, sum, prod)
+      goto advance
+    fp.sub(sum, sum, prod)
+    advance:
+    i +%= 1
+    pos +%= 64
+    coeff +%= step
+  until i >= 8
   fp.bits(result, sum)
 
 private fn store_sample(pcm:mutbytes, sample word)
@@ -89,46 +89,46 @@ fn mp3_float_window(history dct win:bytes, edit pcm:mutbytes, path dither) -> pr
   drop(a)
   drop(b)
   i = 1
-  pair:
-  p = 16 +% i
-  j = 16 -% i
-  if path == 0
-    a = dot8(history, dct, win, p, i, pitch, plus_flag, acc_empty)?
-    w = 32 -% i
-    c = dot8(history, dct, win, p, w, pitch, one, acc_empty)?
-    p = 48 -% i
-    w = 32 +% i
-    b = dot8(history, dct, win, p, w, pitch, one, a)?
-    w = 64 -% i
-    d = dot8(history, dct, win, p, w, pitch, one, c)?
-    fp.from_bits(left, zero) ?
-    fp.from_bits(right, d) ?
+  repeat
+    p = 16 +% i
+    j = 16 -% i
+    if path == 0
+      a = dot8(history, dct, win, p, i, pitch, plus_flag, acc_empty)?
+      w = 32 -% i
+      c = dot8(history, dct, win, p, w, pitch, one, acc_empty)?
+      p = 48 -% i
+      w = 32 +% i
+      b = dot8(history, dct, win, p, w, pitch, one, a)?
+      w = 64 -% i
+      d = dot8(history, dct, win, p, w, pitch, one, c)?
+      fp.from_bits(left, zero) ?
+      fp.from_bits(right, d) ?
+      fp.add(out, left, right)
+      fp.bits(d, out)
+      goto write_pair
+    a = dot8(history, dct, win, p, i, pitch, one, acc_empty)?
+    w = 512 +% i
+    c = dot8(history, dct, win, p, w, sixteen, one, acc_empty)?
+    p = 32 +% j
+    w = 48 +% j
+    b = dot8(history, dct, win, p, w, pitch, one, acc_empty)?
+    w = 640 +% j
+    d = dot8(history, dct, win, p, w, sixteen, one, acc_empty)?
+    fp.from_bits(left, d) ?
+    fp.from_bits(right, a) ?
+    fp.sub(out, left, right)
+    fp.from_bits(left, b) ?
+    fp.from_bits(right, c) ?
+    fp.bits(b, out)
     fp.add(out, left, right)
     fp.bits(d, out)
-    goto write_pair
-  a = dot8(history, dct, win, p, i, pitch, one, acc_empty)?
-  w = 512 +% i
-  c = dot8(history, dct, win, p, w, sixteen, one, acc_empty)?
-  p = 32 +% j
-  w = 48 +% j
-  b = dot8(history, dct, win, p, w, pitch, one, acc_empty)?
-  w = 640 +% j
-  d = dot8(history, dct, win, p, w, sixteen, one, acc_empty)?
-  fp.from_bits(left, d) ?
-  fp.from_bits(right, a) ?
-  fp.sub(out, left, right)
-  fp.from_bits(left, b) ?
-  fp.from_bits(right, c) ?
-  fp.bits(b, out)
-  fp.add(out, left, right)
-  fp.bits(d, out)
-  write_pair:
-  store_sample(pcm, i, b)?
-  j = 32 -% i
-  store_sample(pcm, j, d)?
-  drop a, b, c, d
-  i +%= 1
-  guard i >= 16 else pair
+    write_pair:
+    store_sample(pcm, i, b)?
+    j = 32 -% i
+    store_sample(pcm, j, d)?
+    drop a, b, c, d
+    i +%= 1
+  until i >= 16
   a = dot8(history, dct, win, middle_base, first_end, pitch, one, acc_empty)?
   store_sample(pcm, sixteen, a)?
   produced = 32

@@ -65,39 +65,39 @@ fn mp3_entropy_rows(packet main:bytes, edit side first second work staged out:mu
   gap = missing <<% 3
   static for field in [grp, row, bits, skipped]
     field = 0
-  granule:
-  skip = bits < gap
-  ch = 0
-  channel:
-  at = row *% 32
-  dest = row *% 1152
-  bank = ch *% 40
-  part = side.u16le[at]
-  if skip != 0
-    skipped +%= 1
-    zeroAt = dest
-    zeroEnd = dest +% 1152
-    zero_band:
-    staged.u16le[zeroAt] = 0
-    zeroAt +%= 2
-    guard zeroAt < zeroEnd -> zero_band, advance
-  pos = bits -% gap
-  intensity = modeExt & 1
-  select.eq(intensity, ch, 1, intensity, 0)
-  if grp == 0
-    invoke mp3_read_granule(main, side[at,32], second[bank,40], first[bank,40], work, staged[dest,1152], pos, .., term, pre, words) ?
-    goto remember
-  invoke mp3_read_granule(main, side[at,32], first[bank,40], second[bank,40], work, staged[dest,1152], pos, .., term, pre, words) ?
-  remember:
-  side[at +% 16] = pre
-  drop pre, words, term
-  advance:
-  bits +%= part
-  ch +%= 1
-  row +%= 1
-  guard ch >= channels else channel
-  grp +%= 1
-  guard grp >= groups else granule
+  repeat
+    skip = bits < gap
+    ch = 0
+    repeat
+      at = row *% 32
+      dest = row *% 1152
+      bank = ch *% 40
+      part = side.u16le[at]
+      if skip != 0
+        skipped +%= 1
+        zeroAt = dest
+        zeroEnd = dest +% 1152
+        zero_band:
+        staged.u16le[zeroAt] = 0
+        zeroAt +%= 2
+        guard zeroAt < zeroEnd -> zero_band, advance
+      pos = bits -% gap
+      intensity = modeExt & 1
+      select.eq(intensity, ch, 1, intensity, 0)
+      if grp == 0
+        invoke mp3_read_granule(main, side[at,32], second[bank,40], first[bank,40], work, staged[dest,1152], pos, .., term, pre, words) ?
+        goto remember
+      invoke mp3_read_granule(main, side[at,32], first[bank,40], second[bank,40], work, staged[dest,1152], pos, .., term, pre, words) ?
+      remember:
+      side[at +% 16] = pre
+      drop pre, words, term
+      advance:
+      bits +%= part
+      ch +%= 1
+      row +%= 1
+    until ch >= channels
+    grp +%= 1
+  until grp >= groups
   invoke mp3_emit_spectra(staged[0,need], out[0,need], emitted) ?
   rows = count
   concealed = skipped

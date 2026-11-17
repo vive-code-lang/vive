@@ -161,14 +161,14 @@ private fn par_decode_feed(edit tx, edit input, take d:Decoder, edit empty:Empty
   guard offered == limit -> close_active, ready
   ready_stopped:
   guard why != 1 else start_flush
-  maybe_eof:
-  guard why == 0 -> close_active, bad_active
-  start_flush:
-  drop(why)
-  flush:
-  invoke rec_decoder_flush(..) -> draining, flush_refused
-  flush_refused:
-  guard why == 1 else maybe_eof
+  repeat
+    guard why == 0 -> close_active, bad_active
+    start_flush:
+    drop(why)
+    flush:
+    invoke rec_decoder_flush(..) -> draining, flush_refused
+    flush_refused:
+  until why == 1
   drop(why)
   invoke rec_decode_frame(d, shell, pic, why) else bad_active
   invoke par_publish(..) else bad_active

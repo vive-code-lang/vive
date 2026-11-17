@@ -26,18 +26,18 @@ fn amr_unpack(src map:bytes, edit frame:mutbytes, width big)
     field = map_entry(map, at, width, big)?
     at +%= width
     value = 0
-    gather:
-    position = map_entry(map, at, width, big)?
-    at +%= width
-    shift = position & 7
-    selected = src[position >> 3]
-    selected >>%= shift
-    selected &= 1
-    value <<%= 1
-    value |= selected
-    count -%= 1
-    drop(position)
-    guard count == 0 else gather
+    repeat
+      position = map_entry(map, at, width, big)?
+      at +%= width
+      shift = position & 7
+      selected = src[position >> 3]
+      selected >>%= shift
+      selected &= 1
+      value <<%= 1
+      value |= selected
+      count -%= 1
+      drop(position)
+    until count == 0
     field &= 0xfffffffffffffffe
     value &= 0xffff
     if big == 0

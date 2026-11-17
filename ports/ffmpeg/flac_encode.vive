@@ -31,15 +31,15 @@ private fn enc_number(edit dst, edit at, number width)
   octet = number >>% shift
   octet ^= prefix
   bytes.store(dst, at, octet) ?
-  continuation:
-  at +%= 1
-  shift -%= 6
-  octet = number >>% shift
-  octet &= 63
-  octet +%= 128
-  bytes.store(dst, at, octet) ?
-  left -%= 1
-  guard left == 0 else continuation
+  repeat
+    at +%= 1
+    shift -%= 6
+    octet = number >>% shift
+    octet &= 63
+    octet +%= 128
+    bytes.store(dst, at, octet) ?
+    left -%= 1
+  until left == 0
   at +%= 1
 
 # Use the short codes for common media rates. Other representable rates carry
@@ -232,35 +232,35 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   rices = 0
   pos = header <<% 3
   total = pos
-  plan_channel:
-  static for field in [flac_encode_plan, flac_encode_resolve]
-    invoke field(pcm, stride, modeA, unit, count, bps, kind, rice, low, bits) ?
-  total +%= bits
-  shift = modeA *% 4
-  value = kind <<% shift
-  kinds ^= value
-  shift = modeA *% 5
-  value = rice <<% shift
-  rices ^= value
-  drop kind, rice, low, bits
-  modeA +%= 1
-  guard modeA >= channels else plan_channel
+  repeat
+    static for field in [flac_encode_plan, flac_encode_resolve]
+      invoke field(pcm, stride, modeA, unit, count, bps, kind, rice, low, bits) ?
+    total +%= bits
+    shift = modeA *% 4
+    value = kind <<% shift
+    kinds ^= value
+    shift = modeA *% 5
+    value = rice <<% shift
+    rices ^= value
+    drop kind, rice, low, bits
+    modeA +%= 1
+  until modeA >= channels
   footer = total +% 7 >> 3
   total = footer +% 2
   n = dst.len
   guard total <= n
   invoke enc_header(..) ?
   modeA = 0
-  emit_channel:
-  kind = kinds & 15
-  rice = rices & 31
-  invoke flac_encode_subframe(pcm, .., modeA, unit, count, bps, kind, rice) ?
-  drop(kind)
-  drop(rice)
-  kinds >>= 4
-  rices >>= 5
-  modeA +%= 1
-  guard modeA >= channels else emit_channel
+  repeat
+    kind = kinds & 15
+    rice = rices & 31
+    invoke flac_encode_subframe(pcm, .., modeA, unit, count, bps, kind, rice) ?
+    drop(kind)
+    drop(rice)
+    kinds >>= 4
+    rices >>= 5
+    modeA +%= 1
+  until modeA >= channels
   finish:
   pad = 0 -% pos & 7
   zero = 0

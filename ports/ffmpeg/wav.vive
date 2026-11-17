@@ -15,11 +15,11 @@ private fn wav_subformat(src:bytes, base extra channels bits) -> tag speakers
   # Zero means no speaker positions were specified.
   if mask != 0
     count = 0
-    speaker:
-    next = mask -% 1
-    mask &= next
-    count +%= 1
-    guard mask == 0 else speaker
+    repeat
+      next = mask -% 1
+      mask &= next
+      count +%= 1
+    until mask == 0
     guard count == channels
   at = base +% 24
   invoke read_le32(src, at, code) ?

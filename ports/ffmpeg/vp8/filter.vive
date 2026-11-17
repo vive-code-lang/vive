@@ -46,24 +46,24 @@ private fn vp8_filter_sample(edit img, edge step threshold interior hev simple o
   qq = q0
   i = 1
   flat = 1
-  neighbors:
-  off = i *% step
-  at = edge -% off -% step
-  v = img[at]
-  dp = vp8_absdiff(v, pp)?
-  pp = v
-  at = edge +% off
-  v = img[at]
-  dq = vp8_absdiff(v, qq)?
-  qq = v
-  select.lt(dp, dp, dq, dq, dp)
-  guard dp <= interior else done
-  if i == 1
-    flat = dp <= hev
-  drop(dp)
-  drop(dq)
-  i +%= 1
-  guard i > 3 else neighbors
+  repeat
+    off = i *% step
+    at = edge -% off -% step
+    v = img[at]
+    dp = vp8_absdiff(v, pp)?
+    pp = v
+    at = edge +% off
+    v = img[at]
+    dq = vp8_absdiff(v, qq)?
+    qq = v
+    select.lt(dp, dp, dq, dq, dp)
+    guard dp <= interior else done
+    if i == 1
+      flat = dp <= hev
+    drop(dp)
+    drop(dq)
+    i +%= 1
+  until i > 3
   guard flat == 0 else smooth
   strong:
   include = 1
@@ -129,31 +129,31 @@ private fn vp8_filter_plane(edit img, stride dim mx my level interior hev simple
   at = mx *% dim
   base +%= at
   axis = 0
-  direction:
-  select.eq(normal, axis, 0, 1, stride)
-  select.eq(along, axis, 0, stride, 1)
-  select.eq(coord, axis, 0, mx, my)
-  offset = 0
-  edge_loop:
-  if offset == 0
-    guard coord != 0 else next
-    outer = 1
-    goto apply
-  guard inner != 0 else next
-  outer = 0
-  apply:
-  limit = level <<% 1
-  limit +%= interior
-  at = outer <<% 2
-  limit +%= at
-  edge = offset *% normal +% base
-  done = vp8_filter_edge(edit img, edit edge, normal, along, dim, limit, interior, hev, simple, outer)?
-  drop(done)
-  next:
-  offset +%= 4
-  guard offset >= dim else edge_loop
-  axis +%= 1
-  guard axis >= 2 else direction
+  repeat
+    select.eq(normal, axis, 0, 1, stride)
+    select.eq(along, axis, 0, stride, 1)
+    select.eq(coord, axis, 0, mx, my)
+    offset = 0
+    repeat
+      if offset == 0
+        guard coord != 0 else next
+        outer = 1
+        goto apply
+      guard inner != 0 else next
+      outer = 0
+      apply:
+      limit = level <<% 1
+      limit +%= interior
+      at = outer <<% 2
+      limit +%= at
+      edge = offset *% normal +% base
+      done = vp8_filter_edge(edit img, edit edge, normal, along, dim, limit, interior, hev, simple, outer)?
+      drop(done)
+      next:
+      offset +%= 4
+    until offset >= dim
+    axis +%= 1
+  until axis >= 2
   done:
 
 fn vp8_filter_mb(cfg mb:bytes, edit yp up vp:mutbytes, mx my cols key) -> done

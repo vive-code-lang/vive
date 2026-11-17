@@ -45,50 +45,50 @@ fn mp3_antialias_float(edit hybrid:mutbytes, scratch:mutbytes, block mixed big) 
   band = 0
   base = 72
   at = 0
-  stage_band:
-  left = base -% 4
-  right = base
-  j = 0
-  stage_pair:
-  invoke aa_float_read(hybrid, left, big, x) ?
-  invoke aa_float_read(hybrid, right, big, y) ?
-  cs = j <<% 1
-  ca = cs +% 1
-  invoke aa_float_coeff(cs) ?
-  invoke aa_float_coeff(ca) ?
-  invoke aa_float_pair(x, y, cs, ca, lo, hi) ?
-  static for field in [lo, hi]
-    scratch.u32le[at] = field
-    at +%= 4
-  drop x, y, lo, hi
-  left -%= 4
-  right +%= 4
-  j +%= 1
-  guard j >= 8 else stage_pair
-  base +%= 72
-  band +%= 1
-  guard band >= count else stage_band
+  repeat
+    left = base -% 4
+    right = base
+    j = 0
+    repeat
+      invoke aa_float_read(hybrid, left, big, x) ?
+      invoke aa_float_read(hybrid, right, big, y) ?
+      cs = j <<% 1
+      ca = cs +% 1
+      invoke aa_float_coeff(cs) ?
+      invoke aa_float_coeff(ca) ?
+      invoke aa_float_pair(x, y, cs, ca, lo, hi) ?
+      static for field in [lo, hi]
+        scratch.u32le[at] = field
+        at +%= 4
+      drop x, y, lo, hi
+      left -%= 4
+      right +%= 4
+      j +%= 1
+    until j >= 8
+    base +%= 72
+    band +%= 1
+  until band >= count
   band = 0
   base = 72
   at = 0
-  publish_band:
-  left = base -% 4
-  right = base
-  j = 0
-  publish_pair:
-  static for field in [lo, hi]
-    field = scratch.u32le[at]
-    at +%= 4
-  aa_float_write(hybrid, left, big, lo)?
-  aa_float_write(hybrid, right, big, hi)?
-  drop(lo)
-  drop(hi)
-  left -%= 4
-  right +%= 4
-  j +%= 1
-  guard j >= 8 else publish_pair
-  base +%= 72
-  band +%= 1
-  guard band >= count else publish_band
+  repeat
+    left = base -% 4
+    right = base
+    j = 0
+    repeat
+      static for field in [lo, hi]
+        field = scratch.u32le[at]
+        at +%= 4
+      aa_float_write(hybrid, left, big, lo)?
+      aa_float_write(hybrid, right, big, hi)?
+      drop(lo)
+      drop(hi)
+      left -%= 4
+      right +%= 4
+      j +%= 1
+    until j >= 8
+    base +%= 72
+    band +%= 1
+  until band >= count
   done:
   boundaries = count

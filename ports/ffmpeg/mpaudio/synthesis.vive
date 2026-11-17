@@ -139,85 +139,85 @@ fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big) -> written
     guard 128 <= n
   guard big <= 1
   at = 0
-  load:
-  invoke synth_read(band, .., x) ?
-  tmp.u32le[at] = x
-  drop(x)
-  at +%= 4
-  guard at >= 128 else load
+  repeat
+    invoke synth_read(band, .., x) ?
+    tmp.u32le[at] = x
+    drop(x)
+    at +%= 4
+  until at >= 128
   width = 32
   row = 0
-  stage:
-  half = width >> 1
-  group = 0
-  neg = 0
-  block:
-  j = 0
-  pair:
-  key = row +% j
-  coeff = key
-  invoke synth_cos(coeff) ?
-  shift = key
-  invoke synth_shift(shift) ?
-  if neg != 0
-    coeff = 0 -% coeff
-  left = group +% j
-  right = group +% width -% 1 -% j
-  synth_pair(tmp, left, right, coeff, shift)?
-  j +%= 1
-  guard j >= half else pair
-  neg ^= 1
-  group +%= width
-  guard group >= 32 else block
-  row +%= half
-  width = half
-  guard 1 >= width else stage
+  repeat
+    half = width >> 1
+    group = 0
+    neg = 0
+    repeat
+      j = 0
+      repeat
+        key = row +% j
+        coeff = key
+        invoke synth_cos(coeff) ?
+        shift = key
+        invoke synth_shift(shift) ?
+        if neg != 0
+          coeff = 0 -% coeff
+        left = group +% j
+        right = group +% width -% 1 -% j
+        synth_pair(tmp, left, right, coeff, shift)?
+        j +%= 1
+      until j >= half
+      neg ^= 1
+      group +%= width
+    until group >= 32
+    row +%= half
+    width = half
+  until 1 >= width
   a = 0
-  four:
-  b = a +% 1
-  c = a +% 2
-  d = a +% 3
-  synth_add(tmp, c, d)?
-  neg = a & 4
-  if neg != 0
-    synth_add(tmp, a, c)?
-    synth_add(tmp, c, b)?
-    synth_add(tmp, b, d)?
-  a +%= 4
-  guard a >= 32 else four
+  repeat
+    b = a +% 1
+    c = a +% 2
+    d = a +% 3
+    synth_add(tmp, c, d)?
+    neg = a & 4
+    if neg != 0
+      synth_add(tmp, a, c)?
+      synth_add(tmp, c, b)?
+      synth_add(tmp, b, d)?
+    a +%= 4
+  until a >= 32
   base = 8
-  chain_base:
-  j = 0
-  chain:
-  left = j
-  right = j +% 1
-  invoke synth_chain(left) ?
-  invoke synth_chain(right) ?
-  left +%= base
-  right +%= base
-  synth_add(tmp, left, right)?
-  j +%= 1
-  guard j >= 7 else chain
-  base +%= 16
-  guard base >= 32 else chain_base
+  repeat
+    j = 0
+    repeat
+      left = j
+      right = j +% 1
+      invoke synth_chain(left) ?
+      invoke synth_chain(right) ?
+      left +%= base
+      right +%= base
+      synth_add(tmp, left, right)?
+      j +%= 1
+    until j >= 7
+    base +%= 16
+  until base >= 32
   i = 0
-  store:
-  at = i <<% 2
-  x = tmp.u32le[at]
-  guard i >= 16 else place
-  guard i != 31 else place
-  key = i -% 16
-  invoke synth_odd_partner(key) ?
-  at = key <<% 2
-  y = tmp.u32le[at]
-  x +%= y
-  place:
-  at = i
-  invoke synth_destination(at) ?
-  at <<%= 2
-  synth_put(out, at, big, x)?
-  i +%= 1
-  guard i >= 32 else store
+  repeat
+    at = i <<% 2
+    x = tmp.u32le[at]
+    guard i >= 16 else place
+    guard i != 31 else place
+    key = i -% 16
+    invoke synth_odd_partner(key) ?
+    at = key <<% 2
+    y = tmp.u32le[at]
+    x +%= y
+    place:
+    at = i
+    invoke synth_destination(at) ?
+    at <<%= 2
+    synth_put(out, at, big, x)?
+    i +%= 1
+  until i >= 32
   written = 32
 
 # Each window tap advances by 64 native words through the mirrored history.
@@ -226,18 +226,18 @@ private fn synth_dot(history:bytes, pos window big) -> value
   w = window
   k = 0
   total = 0
-  tap:
-  invoke synth_read(history, .., x) ?
-  coeff = w
-  invoke synth_window(coeff) ?
-  static for field in [coeff, x]
-    sar(field, field, 0, 32)
-  total +%= x *% coeff
-  drop(x)
-  w +%= 64
-  at +%= 256
-  k +%= 1
-  guard k >= 8 else tap
+  repeat
+    invoke synth_read(history, .., x) ?
+    coeff = w
+    invoke synth_window(coeff) ?
+    static for field in [coeff, x]
+      sar(field, field, 0, 32)
+    total +%= x *% coeff
+    drop(x)
+    w +%= 64
+    at +%= 256
+    k +%= 1
+  until k >= 8
   value = total
 
 # Clip the signed shifted accumulator to 16 bits and carry its 24-bit
@@ -276,38 +276,38 @@ fn mp3_synth_fixed(band:bytes, edit history tmp pcm:mutbytes, offset dither stri
   invoke mp3_dct32_fixed(band, history[src,128], .., count) ?
   dst = src +% 2048
   k = 0
-  mirror:
-  bits = history.u32le[src]
-  history.u32le[dst] = bits
-  src +%= 4
-  dst +%= 4
-  k +%= 1
-  guard k >= 32 else mirror
+  repeat
+    bits = history.u32le[src]
+    history.u32le[dst] = bits
+    src +%= 4
+    dst +%= 4
+    k +%= 1
+  until k >= 32
   sar(total, dither, 0, 32)
   j = 0
-  front:
-  pos = offset +% 16 +% j
-  a = synth_dot(history, pos, j, big)?
-  pos = offset +% 48 -% j
-  w = j +% 32
-  b = synth_dot(history, pos, w, big)?
-  total = total +% a -% b
-  back = synth_sample(pcm, j, stride, big, total)?
-  total = back
-  drop a, b, back
-  if j != 0
-    idx = 32 -% j
+  repeat
     pos = offset +% 16 +% j
-    a = synth_dot(history, pos, idx, big)?
+    a = synth_dot(history, pos, j, big)?
     pos = offset +% 48 -% j
-    w = idx +% 32
+    w = j +% 32
     b = synth_dot(history, pos, w, big)?
-    total = total -% a -% b
-    back = synth_sample(pcm, idx, stride, big, total)?
+    total = total +% a -% b
+    back = synth_sample(pcm, j, stride, big, total)?
     total = back
     drop a, b, back
-  j +%= 1
-  guard j >= 16 else front
+    if j != 0
+      idx = 32 -% j
+      pos = offset +% 16 +% j
+      a = synth_dot(history, pos, idx, big)?
+      pos = offset +% 48 -% j
+      w = idx +% 32
+      b = synth_dot(history, pos, w, big)?
+      total = total -% a -% b
+      back = synth_sample(pcm, idx, stride, big, total)?
+      total = back
+      drop a, b, back
+    j +%= 1
+  until j >= 16
   pos = offset +% 32
   w = 48
   a = synth_dot(history, pos, w, big)?

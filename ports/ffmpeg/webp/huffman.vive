@@ -11,11 +11,9 @@ places: word
 
 private fn webp_zero(bytes:mutbytes, size)
   at = 0
-  words:
-  guard 8 <= (size -% at) else tail
-  bytes.u64le[at] = 0
-  at +%= 8
-  goto words
+  while 8 <= (size -% at)
+    bytes.u64le[at] = 0
+    at +%= 8
   tail:
   if at < size
     bytes[at] = 0
@@ -47,17 +45,17 @@ private fn webp_build_tree(lens:bytes, edit tree:mutbytes, n)
   slots = 1
   start = 0
   len = 1
-  level:
-  at = len <<% 1
-  count = tree.u16le[at]
-  slots <<%= 1
-  guard count <= slots
-  slots -%= count
-  at +%= 32
-  tree.u16le[at] = start
-  start +%= count
-  len +%= 1
-  guard len > 15 else level
+  repeat
+    at = len <<% 1
+    count = tree.u16le[at]
+    slots <<%= 1
+    guard count <= slots
+    slots -%= count
+    at +%= 32
+    tree.u16le[at] = start
+    start +%= count
+    len +%= 1
+  until len > 15
   guard slots == 0
   i = 0
   while i < n
@@ -137,14 +135,14 @@ private fn webp_read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
   drop(v)
   i = 0
   width = 3
-  code_lengths:
-  v = webp_read(src, edit pos, width)?
-  at = i
-  invoke webp_length_order(at) ?
-  lens[at] = v
-  drop(v)
-  i +%= 1
-  guard i >= n else code_lengths
+  repeat
+    v = webp_read(src, edit pos, width)?
+    at = i
+    invoke webp_length_order(at) ?
+    lens[at] = v
+    drop(v)
+    i +%= 1
+  until i >= n
   n = 19
   webp_build_tree(lens, edit code, n)?
   width = 1
@@ -190,10 +188,10 @@ private fn webp_read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
   emit:
   end = i +% repeat
   guard end <= alphabet
-  fill:
-  lens[i] = length
-  i +%= 1
-  guard i >= end else fill
+  repeat
+    lens[i] = length
+    i +%= 1
+  until i >= end
   drop(symbol)
   goto next
   finish:
@@ -223,24 +221,24 @@ fn webp_groups(src, edit trees lens code:mutbytes, start groups bits) -> next
   pos = start
   at = 0
   i = 0
-  group:
-  cache = 1 <<% bits
-  select.eq(cache, bits, 0, 0, cache)
-  n = cache +% 280
-  invoke webp_read_tree(.., trees[at,gsize], lens, code, n) ?
-  at +%= gsize
-  n = 256
-  size = 576
-  j = 0
-  channel:
-  invoke webp_read_tree(.., trees[at,size], lens, code, n) ?
-  at +%= size
-  j +%= 1
-  guard j >= 3 else channel
-  n = 40
-  size = 144
-  invoke webp_read_tree(.., trees[at,size], lens, code, n) ?
-  at +%= size
-  i +%= 1
-  guard i >= groups else group
+  repeat
+    cache = 1 <<% bits
+    select.eq(cache, bits, 0, 0, cache)
+    n = cache +% 280
+    invoke webp_read_tree(.., trees[at,gsize], lens, code, n) ?
+    at +%= gsize
+    n = 256
+    size = 576
+    j = 0
+    repeat
+      invoke webp_read_tree(.., trees[at,size], lens, code, n) ?
+      at +%= size
+      j +%= 1
+    until j >= 3
+    n = 40
+    size = 144
+    invoke webp_read_tree(.., trees[at,size], lens, code, n) ?
+    at +%= size
+    i +%= 1
+  until i >= groups
   next = pos

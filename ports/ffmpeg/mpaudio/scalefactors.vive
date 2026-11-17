@@ -34,17 +34,17 @@ private fn mp3_lsf_widths(edit sf class) -> packed
   invoke mp3_lsf_radices(class) ?
   widths = 0
   steps = 3
-  next:
-  radix = class & 15
-  digit = 0
-  if radix != 0
-    divmod(q, digit, sf, radix) ?
-    sf = q
-  widths <<%= 4
-  widths +%= digit
-  class >>= 4
-  steps -%= 1
-  guard steps == 0 else next
+  repeat
+    radix = class & 15
+    digit = 0
+    if radix != 0
+      divmod(q, digit, sf, radix) ?
+      sf = q
+    widths <<%= 4
+    widths +%= digit
+    class >>= 4
+    steps -%= 1
+  until steps == 0
   widths <<%= 4
   packed = widths +% sf
 
@@ -105,16 +105,16 @@ private fn mp3_mpeg1_plan(edit sf, block mixed) -> counts widths span
 private fn mp3_sf_bits(edit counts widths copy) -> bits
   sum = 0
   step = 4
-  next:
-  if (copy & 8) == 0
-    n = counts & 255
-    n *%= widths & 15
-    sum +%= n
-  counts >>= 8
-  widths >>= 4
-  copy <<%= 1
-  step -%= 1
-  guard step == 0 else next
+  repeat
+    if (copy & 8) == 0
+      n = counts & 255
+      n *%= widths & 15
+      sum +%= n
+    counts >>= 8
+    widths >>= 4
+    copy <<%= 1
+    step -%= 1
+  until step == 0
   bits = sum
 
 # The registered decoder can inspect the same exact transmission cost
@@ -176,37 +176,37 @@ fn mp3_scalefactors(src prev:bytes, dst:mutbytes, edit pos, part lsf, edit sf, b
   drop(value)
   at = 0
   groups = 4
-  group:
-  remaining = counts & 255
-  guard remaining != 0 else advance
-  guard (copy & 8) == 0 else repeat_previous
-  width = widths & 15
-  guard width != 0 else zero
-  read:
-  value = bits_read(src, edit pos, width)?
-  dst[at] = value
-  drop(value)
-  at +%= 1
-  remaining -%= 1
-  guard remaining == 0 -> advance, read
-  zero:
-  dst[at] = 0
-  at +%= 1
-  remaining -%= 1
-  guard remaining == 0 -> advance, zero
-  repeat_previous:
-  value = prev[at]
-  dst[at] = value
-  drop(value)
-  at +%= 1
-  remaining -%= 1
-  guard remaining == 0 else repeat_previous
-  advance:
-  counts >>= 8
-  widths >>= 4
-  copy <<%= 1
-  groups -%= 1
-  guard groups == 0 else group
+  repeat
+    remaining = counts & 255
+    guard remaining != 0 else advance
+    guard (copy & 8) == 0 else repeat_previous
+    width = widths & 15
+    guard width != 0 else zero
+    read:
+    value = bits_read(src, edit pos, width)?
+    dst[at] = value
+    drop(value)
+    at +%= 1
+    remaining -%= 1
+    guard remaining == 0 -> advance, read
+    zero:
+    dst[at] = 0
+    at +%= 1
+    remaining -%= 1
+    guard remaining == 0 -> advance, zero
+    repeat_previous:
+    value = prev[at]
+    dst[at] = value
+    drop(value)
+    at +%= 1
+    remaining -%= 1
+    guard remaining == 0 else repeat_previous
+    advance:
+    counts >>= 8
+    widths >>= 4
+    copy <<%= 1
+    groups -%= 1
+  until groups == 0
   padding:
   if at < span
     dst[at] = 0

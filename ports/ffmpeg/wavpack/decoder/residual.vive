@@ -250,12 +250,12 @@ fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:w
   drop(extension)
   guard zeros != 0 else prefix
   i = 0
-  clear:
-  bytes.write(state, i, u32le, 0) else stop
-  off = i +% 28
-  bytes.write(state, off, u32le, 0) else stop
-  i +%= 4
-  guard i >= 12 else clear
+  repeat
+    bytes.write(state, i, u32le, 0) else stop
+    off = i +% 28
+    bytes.write(state, off, u32le, 0) else stop
+    i +%= 4
+  until i >= 12
   zero_sample:
   off = at +% 12
   bytes.read(level, state, off, u32le) else stop

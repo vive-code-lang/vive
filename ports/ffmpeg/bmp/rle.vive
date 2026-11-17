@@ -49,20 +49,17 @@ private fn bmp_rle4_line(edit src, row, edit pos x move reason code)
     end = pos +% count
     guard end <= n else short_copy
     i = 0
-    literal_pixel:
-    guard i < op else advance
-    at = i >> 1
-    at = at +% pos
-    value = src[at]
-    shift = i & 1
-    select.eq(shift, shift, 0, 4, 0)
-    shr(nibble, value, shift)
-    nibble = nibble & 15
-    row[x] = nibble
-    x = x +% 1
-    i = i +% 1
-    goto literal_pixel
-    advance:
+    while i < op
+      at = i >> 1
+      at = at +% pos
+      value = src[at]
+      shift = i & 1
+      select.eq(shift, shift, 0, 4, 0)
+      shr(nibble, value, shift)
+      nibble = nibble & 15
+      row[x] = nibble
+      x = x +% 1
+      i = i +% 1
     i = count & 1
     end = end +% i
     select.lt(pos, n, end, n, end)
@@ -137,16 +134,13 @@ private fn bmp_rle_run(edit row, edit at, count unit big color)
     byte_fill(edit row, at, count, color)?
     return
   end = at +% count *% unit
-  loop:
-  guard at < end else done
-  if unit == 3
-    row.u24le[at] = color
-    goto next
-  invoke write_u32_order(row, at, big, color) ?
-  next:
-  at +%= unit
-  goto loop
-  done:
+  while at < end
+    if unit == 3
+      row.u24le[at] = color
+      goto next
+    invoke write_u32_order(row, at, big, color) ?
+    next:
+    at +%= unit
 
 private fn bmp_rle_line(edit src, edit row, depth, edit big pos x move reason code)
   let n capacity unit width rest op count span at end next color copied

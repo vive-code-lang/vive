@@ -39,12 +39,12 @@ fn mpa_prefix(src:bytes, edit info:mutbytes) -> kind extent
   guard mask == 0
   size = 0
   pos = 6
-  synchsafe:
-  part = src[pos]
-  size <<%= 7
-  size +%= part
-  pos +%= 1
-  guard pos >= 10 else synchsafe
+  repeat
+    part = src[pos]
+    size <<%= 7
+    size +%= part
+    pos +%= 1
+  until pos >= 10
   size +%= 10
   flags &= 16
   select.eq(part, flags, 0, 0, 10)

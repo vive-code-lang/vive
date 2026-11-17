@@ -38,30 +38,30 @@ private fn jpeg_store_block(edit state block, dst, base bx by ac)
   offset = state[at]?
   row = 0
   y = y0
-  row:
-  to = y *% width +% x0 +% offset
-  x = x0
-  col = 0
-  pixel:
-  i = row <<% 3
-  i +%= col
-  value = block[i]?
-  if precision == 8
-    dst[to] = value
-    goto advance_pixel
-  at = to <<% 1
-  value <<%= 4
-  dst.u16le[at] = value
-  advance_pixel:
-  static for field in [to, x, col]
-    field +%= 1
-  guard x < width else next_row
-  guard col >= 8 else pixel
-  next_row:
-  row +%= 1
-  y +%= 1
-  guard y < height else done
-  guard row >= 8 else row
+  repeat
+    to = y *% width +% x0 +% offset
+    x = x0
+    col = 0
+    repeat
+      i = row <<% 3
+      i +%= col
+      value = block[i]?
+      if precision == 8
+        dst[to] = value
+        goto advance_pixel
+      at = to <<% 1
+      value <<%= 4
+      dst.u16le[at] = value
+      advance_pixel:
+      static for field in [to, x, col]
+        field +%= 1
+      guard x < width else next_row
+    until col >= 8
+    next_row:
+    row +%= 1
+    y +%= 1
+    guard y < height else done
+  until row >= 8
   done:
 
 private fn jpeg_unit(src, edit state block, edit dst, base bx by, edit pos byte left)
@@ -88,38 +88,38 @@ private fn jpeg_mcu(src, edit state block coeff, edit dst, mx my, edit pos byte 
   ns = state[67]?
   i = 0
   base = 0
-  component:
-  index = state[i +% 356]?
-  invoke jpeg_component(..) ?
-  if ns == 1
-    hf = 1
-    vf = 1
-    goto start
-  at = base +% 1
-  hf = state[at]?
-  at = base +% 2
-  vf = state[at]?
-  start:
-  y = 0
-  row:
-  x = 0
-  unit:
-  bx = mx *% hf +% x
-  by = my *% vf +% y
-  if profile == 195
-    invoke jpeg_lossless_unit(src, state, coeff, dst, index, base, bx, by, pos, byte, left) ?
-    goto advance
-  if profile == 194
-    jpeg_progress_unit(src, edit state, edit coeff, index, base, bx, by, edit pos, edit byte, edit left)?
-    goto advance
-  jpeg_unit(src, edit state, edit block, edit dst, base, bx, by, edit pos, edit byte, edit left)?
-  advance:
-  x +%= 1
-  guard x >= hf else unit
-  y +%= 1
-  guard y >= vf else row
-  i +%= 1
-  guard i >= ns else component
+  repeat
+    index = state[i +% 356]?
+    invoke jpeg_component(..) ?
+    if ns == 1
+      hf = 1
+      vf = 1
+      goto start
+    at = base +% 1
+    hf = state[at]?
+    at = base +% 2
+    vf = state[at]?
+    start:
+    y = 0
+    repeat
+      x = 0
+      repeat
+        bx = mx *% hf +% x
+        by = my *% vf +% y
+        if profile == 195
+          invoke jpeg_lossless_unit(src, state, coeff, dst, index, base, bx, by, pos, byte, left) ?
+          goto advance
+        if profile == 194
+          jpeg_progress_unit(src, edit state, edit coeff, index, base, bx, by, edit pos, edit byte, edit left)?
+          goto advance
+        jpeg_unit(src, edit state, edit block, edit dst, base, bx, by, edit pos, edit byte, edit left)?
+        advance:
+        x +%= 1
+      until x >= hf
+      y +%= 1
+    until y >= vf
+    i +%= 1
+  until i >= ns
   guard profile == 195 else done
   at = state[3]?
   guard at >= 8 else done
@@ -168,29 +168,29 @@ private fn jpeg_scan(src, edit state block coeff, edit dst, edit pos)
     guard x == 0 # T.81 H.1.1 requires an integral number of MCU rows per interval.
   static for field in [rst, count, byte, left, y, marker]
     field = 0
-  row:
-  x = 0
-  mcu:
-  guard ri != 0 else decode
-  interval:
-  guard count == ri else decode
-  eob = state[81]?
-  guard eob == 0
-  invoke jpeg_align(byte, left) ?
-  invoke jpeg_marker(src, pos, marker) ?
-  guard marker == (rst +% 208)
-  rst = rst +% 1 & 7
-  count = 0
-  state[85] = y
-  static for index in [38, 48, 58, 386]
-    state[index] = 0
-  decode:
-  jpeg_mcu(src, edit state, edit block, edit coeff, edit dst, x, y, edit pos, edit byte, edit left)?
-  count +%= 1
-  x +%= 1
-  guard x >= cols else mcu
-  y +%= 1
-  guard y >= rows else row
+  repeat
+    x = 0
+    repeat
+      guard ri != 0 else decode
+      interval:
+      guard count == ri else decode
+      eob = state[81]?
+      guard eob == 0
+      invoke jpeg_align(byte, left) ?
+      invoke jpeg_marker(src, pos, marker) ?
+      guard marker == (rst +% 208)
+      rst = rst +% 1 & 7
+      count = 0
+      state[85] = y
+      static for index in [38, 48, 58, 386]
+        state[index] = 0
+      decode:
+      jpeg_mcu(src, edit state, edit block, edit coeff, edit dst, x, y, edit pos, edit byte, edit left)?
+      count +%= 1
+      x +%= 1
+    until x >= cols
+    y +%= 1
+  until y >= rows
   invoke jpeg_align(byte, left) ?
   eob = state[81]?
   guard eob == 0
@@ -209,44 +209,44 @@ private fn jpeg_render(src, edit state block coeff, edit dst)
   i = 0
   base = 0
   start = 0
-  plane:
-  at = i <<% 6
-  at +%= 88
-  value = state[at]?
-  guard 0 < value # Every component must have supplied its initial DC scan.
-  invoke jpeg_component(i, base) ?
-  at = i +% 352
-  quant = state[at]?
-  at = base +% 8
-  width = state[at]?
-  at = base +% 9
-  height = state[at]?
-  nx = width +% 7 >> 3
-  ny = height +% 7 >> 3
-  by = 0
-  row:
-  bx = 0
-  unit:
-  jpeg_block_address(edit state, i, bx, by, edit start)?
-  ac = 0
-  k = 0
-  sample:
-  at = start +% k
-  value = coeff[at]?
-  guard k != 0 else dequant
-  guard value != 0 else dequant
-  ac = 1
-  dequant:
-  invoke jpeg_coefficient(src, quant, k, value, block) ?
-  k +%= 1
-  guard k >= 64 else sample
-  jpeg_store_block(edit state, edit block, dst, base, bx, by, ac)?
-  bx +%= 1
-  guard bx >= nx else unit
-  by +%= 1
-  guard by >= ny else row
-  i +%= 1
-  guard i >= n else plane
+  repeat
+    at = i <<% 6
+    at +%= 88
+    value = state[at]?
+    guard 0 < value # Every component must have supplied its initial DC scan.
+    invoke jpeg_component(i, base) ?
+    at = i +% 352
+    quant = state[at]?
+    at = base +% 8
+    width = state[at]?
+    at = base +% 9
+    height = state[at]?
+    nx = width +% 7 >> 3
+    ny = height +% 7 >> 3
+    by = 0
+    repeat
+      bx = 0
+      repeat
+        jpeg_block_address(edit state, i, bx, by, edit start)?
+        ac = 0
+        k = 0
+        repeat
+          at = start +% k
+          value = coeff[at]?
+          guard k != 0 else dequant
+          guard value != 0 else dequant
+          ac = 1
+          dequant:
+          invoke jpeg_coefficient(src, quant, k, value, block) ?
+          k +%= 1
+        until k >= 64
+        jpeg_store_block(edit state, edit block, dst, base, bx, by, ac)?
+        bx +%= 1
+      until bx >= nx
+      by +%= 1
+    until by >= ny
+    i +%= 1
+  until i >= n
 
 fn mjpeg_info(edit src) -> width height layout pixel_bytes
   let state, w h mode size
@@ -284,10 +284,10 @@ private fn jpeg_decode_method(edit src, edit dst, method) -> written consumed
   invoke jpeg_prepare_alpha(..) else release_block
   owner.load(amount, state, 76) else release_block
   owner.new(coeff, amount) else release_block
-  scan:
-  invoke jpeg_scan(..) else cleanup
-  invoke jpeg_headers(..) else cleanup
-  guard tag != 218 else scan
+  repeat
+    invoke jpeg_scan(..) else cleanup
+    invoke jpeg_headers(..) else cleanup
+  until tag != 218
   owner.load(profile, state, 8) else cleanup
   if profile == 194
     invoke jpeg_render(..) else cleanup

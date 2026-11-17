@@ -36,12 +36,10 @@ private fn raw_probe(src, wide) -> score
   guard current == toc else count
   at +%= 1
   repeated = toc *% 0x0101010101010101
-  words:
-  guard 8 <= (next -% at) else tail
-  bytes.read(current, src, at, u64le) else count
-  guard current == repeated else count
-  at +%= 8
-  goto words
+  while 8 <= (next -% at)
+    bytes.read(current, src, at, u64le) else count
+    guard current == repeated else count
+    at +%= 8
   tail:
   guard at < next else advance
   bytes.load(current, src, at) else count
@@ -127,13 +125,10 @@ private fn write_magic(dst:mutbytes, magic:bytes) -> length
   n = magic.len
   guard n <= limit
   i = 0
-  copy:
-  guard i < n else done
-  byte = magic[i]
-  dst[i] = byte
-  i +%= 1
-  goto copy
-  done:
+  while i < n
+    byte = magic[i]
+    dst[i] = byte
+    i +%= 1
   return n
 
 fn amr_write_magic(kind, edit dst:mutbytes) -> length

@@ -115,35 +115,35 @@ fn annexb_plan(src, width job initial sps pps) -> changed total
   dirty = 0
   prefix = 0
   at = 0
-  unit:
-  annexb_span(src, pos, width, edit body, edit size, edit kind, edit second)?
-  if kind != 7
-    guard kind == 8 -> save_p, normal
-  invoke save_set(job, kind, first_s, body, size) ?
-  first_s = 0
-  dirty = 1
-  goto advance
-  save_p:
-  invoke save_set(job, kind, first_p, body, size) ?
-  first_p = 0
-  dirty = 1
-  goto advance
-  normal:
-  guard dirty == 0 else advance
-  guard size != 0 else advance
-  next, sets, note = annexb_decide(kind, second, state, sps, pps)?
-  state = next
-  flag = sets & 1
-  select.eq(add_s, flag, 0, 0, sps)
-  flag = sets & 2
-  select.eq(add_p, flag, 0, 0, pps)
-  at = at +% add_s +% add_p
-  invoke annexb_prefix(..) ?
-  at = at +% prefix +% size
-  drop next, sets, note
-  advance:
-  pos = body +% size
-  guard pos >= n else unit
+  repeat
+    annexb_span(src, pos, width, edit body, edit size, edit kind, edit second)?
+    if kind != 7
+      guard kind == 8 -> save_p, normal
+    invoke save_set(job, kind, first_s, body, size) ?
+    first_s = 0
+    dirty = 1
+    goto advance
+    save_p:
+    invoke save_set(job, kind, first_p, body, size) ?
+    first_p = 0
+    dirty = 1
+    goto advance
+    normal:
+    guard dirty == 0 else advance
+    guard size != 0 else advance
+    next, sets, note = annexb_decide(kind, second, state, sps, pps)?
+    state = next
+    flag = sets & 1
+    select.eq(add_s, flag, 0, 0, sps)
+    flag = sets & 2
+    select.eq(add_p, flag, 0, 0, pps)
+    at = at +% add_s +% add_p
+    invoke annexb_prefix(..) ?
+    at = at +% prefix +% size
+    drop next, sets, note
+    advance:
+    pos = body +% size
+  until pos >= n
   changed = dirty
   total = at
 
@@ -217,25 +217,25 @@ fn annexb_walk(src sps pps:bytes, edit dst, width initial emit job) -> total fin
   zero = 0
   prefix = 0
   at = 0
-  unit:
-  annexb_span(src, pos, width, edit body, edit size, edit kind, edit second)?
-  if size != 0
-    next, sets, note = annexb_decide(kind, second, state, s, p)?
-    state = next
-    guard emit != 0 else insert_s
-    guard note != 0 else insert_s
-    invoke warn(job, note) ?
-    insert_s:
-    flag = sets & 1
-    if flag != 0
-      annexb_put(sps, edit dst, edit at, zero, emit)?
-    flag = sets & 2
-    if flag != 0
-      annexb_put(pps, edit dst, edit at, zero, emit)?
-    invoke annexb_prefix(..) ?
-    invoke annexb_put(src[body,size], ..) ?
-    drop next, sets, note
-  pos = body +% size
-  guard pos >= n else unit
+  repeat
+    annexb_span(src, pos, width, edit body, edit size, edit kind, edit second)?
+    if size != 0
+      next, sets, note = annexb_decide(kind, second, state, s, p)?
+      state = next
+      guard emit != 0 else insert_s
+      guard note != 0 else insert_s
+      invoke warn(job, note) ?
+      insert_s:
+      flag = sets & 1
+      if flag != 0
+        annexb_put(sps, edit dst, edit at, zero, emit)?
+      flag = sets & 2
+      if flag != 0
+        annexb_put(pps, edit dst, edit at, zero, emit)?
+      invoke annexb_prefix(..) ?
+      invoke annexb_put(src[body,size], ..) ?
+      drop next, sets, note
+    pos = body +% size
+  until pos >= n
   total = at
   final = state

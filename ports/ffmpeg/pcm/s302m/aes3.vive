@@ -109,28 +109,28 @@ private fn put_native(edit dst, edit pos, lane align big, edit sample)
 
 private fn put_pair(edit dst, edit pos, stride, edit value)
   count = stride
-  next:
-  byte = value & 255
-  invoke bits_reverse8(byte) ?
-  bytes.store(dst, pos, byte) ?
-  pos +%= 1
-  value >>= 8
-  count -%= 1
-  guard count == 0 else next
+  repeat
+    byte = value & 255
+    invoke bits_reverse8(byte) ?
+    bytes.store(dst, pos, byte) ?
+    pos +%= 1
+    value >>= 8
+    count -%= 1
+  until count == 0
 
 private fn get_pair(src, edit pos, stride) -> value
   count = stride
   packed = 0
   shift = 0
-  next:
-  bytes.load(byte, src, pos) ?
-  invoke bits_reverse8(byte) ?
-  byte <<%= shift
-  packed ^= byte
-  pos +%= 1
-  shift +%= 8
-  count -%= 1
-  guard count == 0 else next
+  repeat
+    bytes.load(byte, src, pos) ?
+    invoke bits_reverse8(byte) ?
+    byte <<%= shift
+    packed ^= byte
+    pos +%= 1
+    shift +%= 8
+    count -%= 1
+  until count == 0
   return packed
 
 fn aes3_pack(src, edit dst, channels bits big, edit phase) -> out next

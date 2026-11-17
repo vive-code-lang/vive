@@ -35,15 +35,12 @@ fn sample_find(names input:bytes) -> fmt
   guard i < 12
   at = i *% 5
   j = 0
-  compare:
-  guard j < n else at_end
-  off = at +% j
-  left = names[off]
-  right = input[j]
-  guard left == right else next
-  j +%= 1
-  goto compare
-  at_end:
+  while j < n
+    off = at +% j
+    left = names[off]
+    right = input[j]
+    guard left == right else next
+    j +%= 1
   off = at +% n
   left = names[off]
   guard left == 0 else next
@@ -79,30 +76,27 @@ fn sample_format_text(names:bytes, dst:mutbytes, fmt) -> written
   stop = size -% 1
   select.lt(stop, stop, 12, stop, 12)
   index = 0
-  next:
-  guard index < stop else terminate
-  guard fmt < 0x8000000000000000 else header
-  if index < 4
-    ch = names[at +% index]
-    guard ch == 0 -> space, store
-  if index != 9
-    guard index == 10 -> ones_digit, space
-  ch = tens
-  goto store
-  ones_digit:
-  ch = ones
-  goto store
-  space:
-  ch = 32
-  goto store
-  header:
-  ch = index
-  invoke sample_header(ch) ?
-  store:
-  dst[index] = ch
-  index +%= 1
-  goto next
-  terminate:
+  while index < stop
+    guard fmt < 0x8000000000000000 else header
+    if index < 4
+      ch = names[at +% index]
+      guard ch == 0 -> space, store
+    if index != 9
+      guard index == 10 -> ones_digit, space
+    ch = tens
+    goto store
+    ones_digit:
+    ch = ones
+    goto store
+    space:
+    ch = 32
+    goto store
+    header:
+    ch = index
+    invoke sample_header(ch) ?
+    store:
+    dst[index] = ch
+    index +%= 1
   ch = 0
   dst[stop] = ch
   return stop +% 1
@@ -144,13 +138,10 @@ fn sample_fill(slots:mutbytes, base planes line) -> filled
   select.eq(step, base, 0, 0, line)
   i = 0
   address = base
-  loop:
-  guard i < planes else done
-  slots.u64le[i <<% 3] = address
-  address +%= step
-  i +%= 1
-  goto loop
-  done:
+  while i < planes
+    slots.u64le[i <<% 3] = address
+    address +%= step
+    i +%= 1
   filled = planes
 
 # Used by the low-level copy/silence routines, including the stock zero-width

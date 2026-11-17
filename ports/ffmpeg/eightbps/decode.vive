@@ -84,26 +84,23 @@ private fn decode_plane(packet, edit dst, shared offset size begin capacity orig
   select.eq(logical, signed, 0, stride, 0)
   lp = plane *% height
   lp <<%= 1
-  loop:
-  guard row < height else done
-  guard lp <= size
-  guard 2 <= (size -% lp)
-  if shared == 0
-    invoke read_u16_order(packet, lp, 1, len) ?
-    goto bound
-  src = offset +% lp
-  invoke read_u16_order(dst, src, 1, len) ?
-  bound:
-  guard begin <= line
-  guard line <= capacity
-  room = capacity -% line
-  scanline(packet, edit dst, shared, offset, size, edit pos, edit len, line, room, logical)?
-  drop(len)
-  lp +%= 2
-  line +%= stride
-  row +%= 1
-  goto loop
-  done:
+  while row < height
+    guard lp <= size
+    guard 2 <= (size -% lp)
+    if shared == 0
+      invoke read_u16_order(packet, lp, 1, len) ?
+      goto bound
+    src = offset +% lp
+    invoke read_u16_order(dst, src, 1, len) ?
+    bound:
+    guard begin <= line
+    guard line <= capacity
+    room = capacity -% line
+    scanline(packet, edit dst, shared, offset, size, edit pos, edit len, line, room, logical)?
+    drop(len)
+    lp +%= 2
+    line +%= stride
+    row +%= 1
   next = pos
 
 fn eightbps_plane(packet, edit dst, origin stride height plane start) -> next
@@ -135,14 +132,11 @@ fn eightbps_frame(job size width height planes depth invalid) -> result
   pos = planes *% height
   pos <<%= 1
   plane = 0
-  loop:
-  guard plane < planes else finish
-  invoke decode(job, plane, pos, next) else refuse
-  pos = next
-  drop(next)
-  plane +%= 1
-  goto loop
-  finish:
+  while plane < planes
+    invoke decode(job, plane, pos, next) else refuse
+    pos = next
+    drop(next)
+    plane +%= 1
   if depth <= 8
     invoke palette(job) else refuse
   return size

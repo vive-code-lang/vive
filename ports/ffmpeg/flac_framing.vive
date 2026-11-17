@@ -11,13 +11,13 @@ private fn flac_uint(src, edit pos, octets) -> value
   at = pos
   left = octets
   acc = 0
-  next:
-  raw = src[at]
-  acc <<%= 8
-  acc +%= raw
-  at +%= 1
-  left -%= 1
-  guard left == 0 else next
+  repeat
+    raw = src[at]
+    acc <<%= 8
+    acc +%= raw
+    at +%= 1
+    left -%= 1
+  until left == 0
   pos = at
   value = acc
 
@@ -106,14 +106,14 @@ fn flac_total_samples(src) -> out
 # Advance a CRC remainder by one byte using the RFC polynomial.
 private fn flac_remainder(edit state, top mask polynomial)
   count = 8
-  bit:
-  carry = state & top
-  state <<%= 1
-  state &= mask
-  if carry != 0
-    state ^= polynomial
-  count -%= 1
-  guard count == 0 else bit
+  repeat
+    carry = state & top
+    state <<%= 1
+    state &= mask
+    if carry != 0
+      state ^= polynomial
+    count -%= 1
+  until count == 0
 
 private fn flac_crc8_entry(edit value)
   tabulate(u8, 256)
@@ -164,41 +164,39 @@ fn flac_crc16(src, start stop seed) -> out
   guard stop <= n
   p = start
   acc = seed
-  group:
-  guard (stop -% p) >= 8 else next
-  octet = src[p]
-  p +%= 1
-  lane7 = (acc >> 8 ^ octet) +% 0x700
-  flac_crc16_slice(edit lane7)?
-  octet = src[p]
-  p +%= 1
-  lane6 = (acc & 255 ^ octet) +% 0x600
-  flac_crc16_slice(edit lane6)?
-  lane5 = src[p]
-  p +%= 1
-  lane5 +%= 0x500
-  flac_crc16_slice(edit lane5)?
-  lane4 = src[p]
-  p +%= 1
-  lane4 +%= 0x400
-  flac_crc16_slice(edit lane4)?
-  lane3 = src[p]
-  p +%= 1
-  lane3 +%= 0x300
-  flac_crc16_slice(edit lane3)?
-  lane2 = src[p]
-  p +%= 1
-  lane2 +%= 0x200
-  flac_crc16_slice(edit lane2)?
-  lane1 = src[p]
-  p +%= 1
-  lane1 +%= 0x100
-  flac_crc16_slice(edit lane1)?
-  lane0 = src[p]
-  p +%= 1
-  flac_crc16_slice(edit lane0)?
-  acc = lane7 ^ lane6 ^ lane5 ^ lane4 ^ lane3 ^ lane2 ^ lane1 ^ lane0
-  goto group
+  while (stop -% p) >= 8
+    octet = src[p]
+    p +%= 1
+    lane7 = (acc >> 8 ^ octet) +% 0x700
+    flac_crc16_slice(edit lane7)?
+    octet = src[p]
+    p +%= 1
+    lane6 = (acc & 255 ^ octet) +% 0x600
+    flac_crc16_slice(edit lane6)?
+    lane5 = src[p]
+    p +%= 1
+    lane5 +%= 0x500
+    flac_crc16_slice(edit lane5)?
+    lane4 = src[p]
+    p +%= 1
+    lane4 +%= 0x400
+    flac_crc16_slice(edit lane4)?
+    lane3 = src[p]
+    p +%= 1
+    lane3 +%= 0x300
+    flac_crc16_slice(edit lane3)?
+    lane2 = src[p]
+    p +%= 1
+    lane2 +%= 0x200
+    flac_crc16_slice(edit lane2)?
+    lane1 = src[p]
+    p +%= 1
+    lane1 +%= 0x100
+    flac_crc16_slice(edit lane1)?
+    lane0 = src[p]
+    p +%= 1
+    flac_crc16_slice(edit lane0)?
+    acc = lane7 ^ lane6 ^ lane5 ^ lane4 ^ lane3 ^ lane2 ^ lane1 ^ lane0
   next:
   if p != stop
     octet = src[p]
@@ -245,15 +243,15 @@ private fn flac_number(src, edit pos) -> value
   mask -%= 1
   raw = first & mask
   left = count -% 1
-  continuation:
-  octet = src[cur]
-  guard (octet & 0xc0) == 0x80
-  raw <<%= 6
-  octet &= 0x3f
-  raw +%= octet
-  cur +%= 1
-  left -%= 1
-  guard left == 0 else continuation
+  repeat
+    octet = src[cur]
+    guard (octet & 0xc0) == 0x80
+    raw <<%= 6
+    octet &= 0x3f
+    raw +%= octet
+    cur +%= 1
+    left -%= 1
+  until left == 0
   limit = count
   invoke flac_number_min(limit) ?
   guard limit <= raw

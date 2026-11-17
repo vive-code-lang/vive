@@ -26,139 +26,121 @@ private fn chroma_horizontal(u v:bytes, edit mid plan:owner, ch dw u0 v0 us vs p
   let x y ru rv base first j c cell pos a b su sv idx
   idx = 0
   y = 0
-  row:
-  guard y < ch else done
-  ru = y *% us
-  ru = ru +% u0
-  rv = y *% vs
-  rv = rv +% v0
-  x = 0
-  pixel:
-  guard x < dw else next_row
-  base = x *% pitch
-  first = plan[base]?
-  cell = base +% 1
-  j = 0
-  su = 0
-  sv = 0
-  tap:
-  guard j < taps else write
-  c = plan[cell]?
-  if c != 0
-    pos = first +% j
-    a = pos +% ru
-    a = u[a]
-    b = pos +% rv
-    b = v[b]
-    a = a *% c
-    su = su +% a
-    b = b *% c
-    sv = sv +% b
-  j = j +% 1
-  cell = cell +% 1
-  goto tap
-  write:
-  static for field in [su, sv]
-    sar(field, field, 7, 64)
-  guard su < 0x8000000000000000 else cap_v
-  select.le(su, su, 32767, su, 32767)
-  cap_v:
-  guard sv < 0x8000000000000000 else store
-  select.le(sv, sv, 32767, sv, 32767)
-  store:
-  su = su & 65535
-  sv = sv & 65535
-  sv <<%= 16
-  a = su +% sv
-  mid[idx] = a
-  idx = idx +% 1
-  x = x +% 1
-  goto pixel
-  next_row:
-  y = y +% 1
-  goto row
-  done:
+  while y < ch
+    ru = y *% us
+    ru = ru +% u0
+    rv = y *% vs
+    rv = rv +% v0
+    x = 0
+    while x < dw
+      base = x *% pitch
+      first = plan[base]?
+      cell = base +% 1
+      j = 0
+      su = 0
+      sv = 0
+      while j < taps
+        c = plan[cell]?
+        if c != 0
+          pos = first +% j
+          a = pos +% ru
+          a = u[a]
+          b = pos +% rv
+          b = v[b]
+          a = a *% c
+          su = su +% a
+          b = b *% c
+          sv = sv +% b
+        j = j +% 1
+        cell = cell +% 1
+      static for field in [su, sv]
+        sar(field, field, 7, 64)
+      guard su < 0x8000000000000000 else cap_v
+      select.le(su, su, 32767, su, 32767)
+      cap_v:
+      guard sv < 0x8000000000000000 else store
+      select.le(sv, sv, 32767, sv, 32767)
+      store:
+      su = su & 65535
+      sv = sv & 65535
+      sv <<%= 16
+      a = su +% sv
+      mid[idx] = a
+      idx = idx +% 1
+      x = x +% 1
+    y = y +% 1
 
 private fn chroma_vertical(yplane:bytes, edit dst:mutbytes, edit mid plan:owner, edit layout kind, width height cw y0 d0 ys ds pitch, edit taps, bpp, edit cy rv bu gu gv off)
   let x y yr dr base first cell j c pos col both a b su sv luma rgb bias
   y = 0
-  row:
-  guard y < height else done
-  yr = y *% ys
-  yr = yr +% y0
-  dr = y *% ds
-  dr = dr +% d0
-  base = y *% pitch
-  first = plan[base]?
-  # The 1- and 2-tap full-chroma writers truncate. Other filter rows round.
-  select.le(bias, taps, 2, 0, 512)
-  guard taps == 2 else start
-  cell = base +% 2
-  c = plan[cell]?
-  guard c <= 4096 else general
-  cell = base +% 1
-  a = plan[cell]?
-  a = a +% c
-  guard a == 4096 else general
-  goto start
-  general:
-  bias = 512
-  start:
-  x = 0
-  pixel:
-  guard x < width else next_row
-  col = x >> 1
-  select.eq(col, kind, 2, x, col)
-  su = 0
-  sv = 0
-  j = 0
-  cell = base +% 1
-  tap:
-  guard j < taps else color
-  c = plan[cell]?
-  if c != 0
-    pos = first +% j
-    pos = pos *% cw
-    pos = pos +% col
-    both = mid[pos]?
-    sext(a, both, 16)
-    b = both >> 16
-    sext(b, b, 16)
-    a = a *% c
-    su = su +% a
-    b = b *% c
-    sv = sv +% b
-  j = j +% 1
-  cell = cell +% 1
-  goto tap
-  color:
-  pos = yr +% x
-  luma = yplane[pos]
-  if kind == 2
-    luma <<%= 9
-    static for field in [su, sv]
-      field = field -% 67108864
-    su = su +% bias
-    sv = sv +% bias
-    static for field in [su, sv]
-      sar(field, field, 10, 64)
-    goto output
-  su = su +% 262144
-  sv = sv +% 262144
-  static for field in [su, sv]
-    sar(field, field, 19, 64)
-  output:
-  invoke sws_yuv_rgb(kind, luma, su, sv, ..) ?
-  pos = x *% bpp
-  pos = pos +% dr
-  invoke sws_rgb_write(..) ?
-  drop(rgb)
-  x = x +% 1
-  goto pixel
-  next_row:
-  y = y +% 1
-  goto row
-  done:
+  while y < height
+    yr = y *% ys
+    yr = yr +% y0
+    dr = y *% ds
+    dr = dr +% d0
+    base = y *% pitch
+    first = plan[base]?
+    # The 1- and 2-tap full-chroma writers truncate. Other filter rows round.
+    select.le(bias, taps, 2, 0, 512)
+    guard taps == 2 else start
+    cell = base +% 2
+    c = plan[cell]?
+    guard c <= 4096 else general
+    cell = base +% 1
+    a = plan[cell]?
+    a = a +% c
+    guard a == 4096 else general
+    goto start
+    general:
+    bias = 512
+    start:
+    x = 0
+    while x < width
+      col = x >> 1
+      select.eq(col, kind, 2, x, col)
+      su = 0
+      sv = 0
+      j = 0
+      cell = base +% 1
+      while j < taps
+        c = plan[cell]?
+        if c != 0
+          pos = first +% j
+          pos = pos *% cw
+          pos = pos +% col
+          both = mid[pos]?
+          sext(a, both, 16)
+          b = both >> 16
+          sext(b, b, 16)
+          a = a *% c
+          su = su +% a
+          b = b *% c
+          sv = sv +% b
+        j = j +% 1
+        cell = cell +% 1
+      pos = yr +% x
+      luma = yplane[pos]
+      if kind == 2
+        luma <<%= 9
+        static for field in [su, sv]
+          field = field -% 67108864
+        su = su +% bias
+        sv = sv +% bias
+        static for field in [su, sv]
+          sar(field, field, 10, 64)
+        goto output
+      su = su +% 262144
+      sv = sv +% 262144
+      static for field in [su, sv]
+        sar(field, field, 19, 64)
+      output:
+      invoke sws_yuv_rgb(kind, luma, su, sv, ..) ?
+      pos = x *% bpp
+      pos = pos +% dr
+      invoke sws_rgb_write(..) ?
+      drop(rgb)
+      x = x +% 1
+    y = y +% 1
 
 # The inverse matrix and chroma siting are independent. Each axis carries
 # its physical source phase, including a shifted axis with equal dimensions.

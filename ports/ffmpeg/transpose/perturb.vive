@@ -11,20 +11,15 @@ fn transpose_perturbed(src:bytes, edit dst:mutbytes, w h first last unit sp dp s
   guard unit == 1 else done
   rows = last -% first
   y = 0
-  row:
-  guard y < rows else done
-  pos = y *% dp
-  x = 0
-  column:
-  guard x < h else next
-  sample = dst[pos]
-  sample ^= 1
-  dst[pos] = sample
-  pos +%= 1
-  x +%= 1
-  goto column
-  next:
-  y +%= 1
-  goto row
+  while y < rows
+    pos = y *% dp
+    x = 0
+    while x < h
+      sample = dst[pos]
+      sample ^= 1
+      dst[pos] = sample
+      pos +%= 1
+      x +%= 1
+    y +%= 1
   done:
   out = written

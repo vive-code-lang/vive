@@ -138,12 +138,12 @@ private fn flac_residual(src, edit pos, count order, edit samples)
     width = 5
     literal = bits_read(src, edit pos, width)?
     guard i != end_pos else raw_done
-    raw:
-    value = bits_signed(src, edit pos, literal)?
-    samples[i] = value
-    drop(value)
-    i +%= 1
-    guard i >= end_pos else raw
+    repeat
+      value = bits_signed(src, edit pos, literal)?
+      samples[i] = value
+      drop(value)
+      i +%= 1
+    until i >= end_pos
     raw_done:
     drop(literal)
     goto next
@@ -298,29 +298,27 @@ private fn flac_lpc_predict: lpc_signature
   if order <= 8
     invoke flac_lpc_short(..) -> done, invalid
   i = order
-  sample:
-  guard i < count else done
-  j = 0
-  prev = i
-  sum = 0
-  dot:
-  prev -%= 1
-  coeff = coeffs[j]?
-  past = samples[prev]?
-  sum +%= coeff *% past
-  drop(coeff)
-  drop(past)
-  j +%= 1
-  guard j >= order else dot
-  # Arithmetic right shift rounds a negative sum toward minus infinity.
-  sar(sum, sum, shift, 64)
-  residual = samples[i]?
-  sum +%= residual
-  drop(residual)
-  guard (sum +% bias) < span_size
-  samples[i] = sum
-  i +%= 1
-  goto sample
+  while i < count
+    j = 0
+    prev = i
+    sum = 0
+    repeat
+      prev -%= 1
+      coeff = coeffs[j]?
+      past = samples[prev]?
+      sum +%= coeff *% past
+      drop(coeff)
+      drop(past)
+      j +%= 1
+    until j >= order
+    # Arithmetic right shift rounds a negative sum toward minus infinity.
+    sar(sum, sum, shift, 64)
+    residual = samples[i]?
+    sum +%= residual
+    drop(residual)
+    guard (sum +% bias) < span_size
+    samples[i] = sum
+    i +%= 1
   done:
   return
   invalid:
@@ -337,12 +335,12 @@ private fn flac_lpc(edit src, edit pos, count, edit order, edit samples, bias sp
   guard shift <= 15
   owner.new(coeffs, order) ?
   i = 0
-  coefficients:
-  invoke bits_signed(.., prec, coeff) else release
-  owner.store(coeffs, i, coeff) else release
-  drop(coeff)
-  i +%= 1
-  guard i >= order else coefficients
+  repeat
+    invoke bits_signed(.., prec, coeff) else release
+    owner.store(coeffs, i, coeff) else release
+    drop(coeff)
+    i +%= 1
+  until i >= order
   invoke flac_residual(..) else release
   invoke flac_lpc_predict(..) else release
   drop(coeffs)
@@ -378,10 +376,10 @@ fn flac_subframe(edit src, edit pos, count bps, edit samples)
   if kind == 0
     value = bits_signed(src, edit p, bits)?
     i = 0
-    repeat:
-    samples[i] = value
-    i +%= 1
-    guard i >= count else repeat
+    repeat
+      samples[i] = value
+      i +%= 1
+    until i >= count
     drop(value)
     goto restore
   if kind == 1
@@ -403,13 +401,13 @@ fn flac_subframe(edit src, edit pos, count bps, edit samples)
     restore:
     guard wasted != 0 else done
     i = 0
-    unshift:
-    value = samples[i]?
-    value <<%= wasted
-    samples[i] = value
-    drop(value)
-    i +%= 1
-    guard i >= count else unshift
+    repeat
+      value = samples[i]?
+      value <<%= wasted
+      samples[i] = value
+      drop(value)
+      i +%= 1
+    until i >= count
     done:
     pos = p
     return

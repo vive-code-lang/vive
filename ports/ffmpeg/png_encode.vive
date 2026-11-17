@@ -103,21 +103,21 @@ fn png_encode_prefix(frame, edit dst:mutbytes, w h layout adam little) -> writte
   alpha_at = 842
   last = 0
   n = 0
-  entry_loop:
-  if little != 0
-    entry = frame.u32le[index]
-    goto channels
-  entry = frame.u32be[index]
-  channels:
-  alpha = entry >> 24
-  dst.u24be[rgb_at] = (entry & 0xffffff)
-  dst[alpha_at] = alpha
-  n +%= 1
-  select.eq(last, alpha, 255, last, n)
-  index +%= 4
-  rgb_at +%= 3
-  alpha_at +%= 1
-  guard n >= 256 else entry_loop
+  repeat
+    if little != 0
+      entry = frame.u32le[index]
+      goto channels
+    entry = frame.u32be[index]
+    channels:
+    alpha = entry >> 24
+    dst.u24be[rgb_at] = (entry & 0xffffff)
+    dst[alpha_at] = alpha
+    n +%= 1
+    select.eq(last, alpha, 255, last, n)
+    index +%= 4
+    rgb_at +%= 3
+    alpha_at +%= 1
+  until n >= 256
   drop(n)
   kind = 0x504c5445
   size = 768
@@ -135,12 +135,10 @@ fn png_encode_prefix(frame, edit dst:mutbytes, w h layout adam little) -> writte
 private fn png_encode_copy_row(src:bytes, row)
   size = src.len
   i = 0
-  group:
-  guard 8 <= (size -% i) else tail
-  value = src.u64le[i]
-  row.u64le[i] = value
-  i +%= 8
-  goto group
+  while 8 <= (size -% i)
+    value = src.u64le[i]
+    row.u64le[i] = value
+    i +%= 8
   tail:
   if i != size
     value = src[i]
@@ -158,12 +156,12 @@ private fn png_encode_gather(frame, row, base, edit x, dx cols bits)
     wide_pixel:
     at = x *% bpp +% base
     lane = 0
-    wide_byte:
-    value = frame[at]
-    row[dest] = value
-    static for field in [at, dest, lane]
-      field +%= 1
-    guard lane >= bpp else wide_byte
+    repeat
+      value = frame[at]
+      row[dest] = value
+      static for field in [at, dest, lane]
+        field +%= 1
+    until lane >= bpp
     x +%= dx
     i +%= 1
     guard i < cols -> wide_pixel, done

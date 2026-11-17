@@ -11,58 +11,49 @@ private fn gray_horizontal(src:bytes, edit mid plan:owner, sh dw ss pitch taps b
   select.eq(shift, bytes, 0, 13, shift)
   select.eq(max, bytes, 0, 32767, max)
   y = 0
-  row:
-  guard y < sh else done
-  x = 0
-  pixel:
-  guard x < dw else next_row
-  base = x *% pitch
-  first = plan[base]?
-  sum = 0
-  j = 0
-  tap:
-  guard j < taps else publish
-  cell = base +% j +% 1
-  w = plan[cell]?
-  if w != 0
-    idx = first +% j
-    if bytes == 0
-      cell = idx >> 3
-      pos = y *% ss +% cell
-      sample = src[pos]
-      cell = idx & 7
-      cell = 7 -% cell
-      sample >>%= cell
-      sample &= 1
-      if fmt != 1
-        sample ^= 1
-      sample *%= 16383
-      goto product
-    idx = (idx *% channels +% channel) *% bytes
-    pos = y *% ss +% idx
-    guard bytes == 1 else word
-    sample = src[pos]
-    goto product
-    word:
-    sample = src.u16be[pos]
-    product:
-    sample *%= w
-    sum +%= sample
-  j +%= 1
-  goto tap
-  publish:
-  sar(value, sum, shift, 64)
-  guard value < 0x8000000000000000 else write
-  select.le(value, value, max, value, max)
-  write:
-  pos = y *% dw +% x
-  mid[pos] = value
-  x +%= 1
-  goto pixel
-  next_row:
-  y +%= 1
-  goto row
-  done:
+  while y < sh
+    x = 0
+    while x < dw
+      base = x *% pitch
+      first = plan[base]?
+      sum = 0
+      j = 0
+      while j < taps
+        cell = base +% j +% 1
+        w = plan[cell]?
+        if w != 0
+          idx = first +% j
+          if bytes == 0
+            cell = idx >> 3
+            pos = y *% ss +% cell
+            sample = src[pos]
+            cell = idx & 7
+            cell = 7 -% cell
+            sample >>%= cell
+            sample &= 1
+            if fmt != 1
+              sample ^= 1
+            sample *%= 16383
+            goto product
+          idx = (idx *% channels +% channel) *% bytes
+          pos = y *% ss +% idx
+          guard bytes == 1 else word
+          sample = src[pos]
+          goto product
+          word:
+          sample = src.u16be[pos]
+          product:
+          sample *%= w
+          sum +%= sample
+        j +%= 1
+      sar(value, sum, shift, 64)
+      guard value < 0x8000000000000000 else write
+      select.le(value, value, max, value, max)
+      write:
+      pos = y *% dw +% x
+      mid[pos] = value
+      x +%= 1
+    y +%= 1
 
 # Stock's 8x8 ordered monochrome dither, expressed as row and column ranks.
 private table geometry_dither_y u8
@@ -79,100 +70,91 @@ private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps 
   bias = shift -% 1
   bias = 1 <<% bias
   y = 0
-  row:
-  guard y < dh else done
-  base = y *% pitch
-  first = plan[base]?
-  rounded = bias
-  guard bytes != 0 else packed
-  guard channels != 1 else start
-  packed:
-  if taps == 1
-    select.eq(rounded, bytes, 2, 0, bias)
+  while y < dh
+    base = y *% pitch
+    first = plan[base]?
+    rounded = bias
+    guard bytes != 0 else packed
+    guard channels != 1 else start
+    packed:
+    if taps == 1
+      select.eq(rounded, bytes, 2, 0, bias)
+      goto start
+    guard taps == 2 else general
+    cell = base +% 2
+    coeff = plan[cell]?
+    guard coeff <= 4096 else general
+    cell = base +% 1
+    value = plan[cell]?
+    value +%= coeff
+    guard value == 4096 else general
+    rounded = 0
     goto start
-  guard taps == 2 else general
-  cell = base +% 2
-  coeff = plan[cell]?
-  guard coeff <= 4096 else general
-  cell = base +% 1
-  value = plan[cell]?
-  value +%= coeff
-  guard value == 4096 else general
-  rounded = 0
-  goto start
-  general:
-  guard bytes == 2 else start
-  guard channel == 0 else start
-  rounded = 8 <<% shift
-  start:
-  acc = 0
-  ry = y & 7
-  invoke geometry_dither_y(ry) ?
-  x = 0
-  pixel:
-  guard x < dw else next_row
-  j = 0
-  sum = rounded
-  tap:
-  guard j < taps else write
-  cell = base +% j +% 1
-  coeff = plan[cell]?
-  if coeff != 0
-    pos = (first +% j) *% dw +% x
-    value = mid[pos]?
-    value *%= coeff
-    sum +%= value
-  j +%= 1
-  goto tap
-  write:
-  sar(value, sum, shift, 64)
-  if bytes != 0
-    guard channels != 1 else clip
-    guard bytes == 2 else clip
-    guard channel == 1 else clip
-    guard taps == 1 else clip
-    guard (value & 256) == 0 else clip
-    value &= 65535
-    goto position
-    clip:
-    select.lt(value, value, 0x8000000000000000, value, 0)
-    select.le(value, value, max, value, max)
-    goto position
-  rx = x & 7
-  invoke geometry_dither_x(rx) ?
-  rx = (rx ^ ry) *% 220 +% 32 >> 6
-  select.lt(value, value, 0x8000000000000000, value, 0)
-  select.le(value, value, 255, value, 255)
-  value +%= rx
-  acc <<%= 1
-  value = 234 <= value
-  acc +%= value
-  guard (x & 7) == 7 else next
-  acc &= 255
-  if fmt != 1
-    acc ^= 255
-  pos = y *% ds
-  cell = x >> 3
-  pos +%= cell
-  dst[pos] = acc
-  acc = 0
-  goto next
-  position:
-  pos = y *% ds
-  cell = (x *% channels +% channel) *% bytes
-  pos +%= cell
-  guard bytes == 1 else word
-  dst[pos] = value
-  goto next
-  word:
-  dst.u16be[pos] = value
-  next:
-  x +%= 1
-  goto pixel
-  next_row:
-  y +%= 1
-  goto row
-  done:
+    general:
+    guard bytes == 2 else start
+    guard channel == 0 else start
+    rounded = 8 <<% shift
+    start:
+    acc = 0
+    ry = y & 7
+    invoke geometry_dither_y(ry) ?
+    x = 0
+    while x < dw
+      j = 0
+      sum = rounded
+      while j < taps
+        cell = base +% j +% 1
+        coeff = plan[cell]?
+        if coeff != 0
+          pos = (first +% j) *% dw +% x
+          value = mid[pos]?
+          value *%= coeff
+          sum +%= value
+        j +%= 1
+      sar(value, sum, shift, 64)
+      if bytes != 0
+        guard channels != 1 else clip
+        guard bytes == 2 else clip
+        guard channel == 1 else clip
+        guard taps == 1 else clip
+        guard (value & 256) == 0 else clip
+        value &= 65535
+        goto position
+        clip:
+        select.lt(value, value, 0x8000000000000000, value, 0)
+        select.le(value, value, max, value, max)
+        goto position
+      rx = x & 7
+      invoke geometry_dither_x(rx) ?
+      rx = (rx ^ ry) *% 220 +% 32 >> 6
+      select.lt(value, value, 0x8000000000000000, value, 0)
+      select.le(value, value, 255, value, 255)
+      value +%= rx
+      acc <<%= 1
+      value = 234 <= value
+      acc +%= value
+      guard (x & 7) == 7 else next
+      acc &= 255
+      if fmt != 1
+        acc ^= 255
+      pos = y *% ds
+      cell = x >> 3
+      pos +%= cell
+      dst[pos] = acc
+      acc = 0
+      goto next
+      position:
+      pos = y *% ds
+      cell = (x *% channels +% channel) *% bytes
+      pos +%= cell
+      guard bytes == 1 else word
+      dst[pos] = value
+      goto next
+      word:
+      dst.u16be[pos] = value
+      next:
+      x +%= 1
+    y +%= 1
 
 # Check all weights before replacing a row of coefficients by four signed
 # 16-bit lanes per word; other formats and exceptional filters keep full words.
@@ -183,53 +165,38 @@ private fn gray8_fits(edit plan:owner, sw dw pitch taps) -> groups
   i = taps & 3
   guard i == 0
   x = 0
-  pixel:
-  guard x < dw else done
-  cell = x *% pitch +% 1
-  i = 0
-  weight:
-  guard i < taps else next
-  c = plan[cell]?
-  sext(s, c, 16)
-  guard s == c
-  cell +%= 1
-  i +%= 1
-  goto weight
-  next:
-  x +%= 1
-  goto pixel
-  done:
+  while x < dw
+    cell = x *% pitch +% 1
+    i = 0
+    while i < taps
+      c = plan[cell]?
+      sext(s, c, 16)
+      guard s == c
+      cell +%= 1
+      i +%= 1
+    x +%= 1
   groups = taps >> 2
 
 private fn gray8_pack(edit plan:owner, dw pitch groups)
   x = 0
-  next:
-  guard x < dw else done
-  i = (x *% pitch) +% 1
-  target = i
-  g = 0
-  group:
-  guard g < groups else advance_x
-  k = 0
-  combined = 0
-  pack:
-  guard k < 4 else store
-  c = plan[i]?
-  c &= 65535
-  c <<%= k <<% 4
-  combined +%= c
-  i +%= 1
-  k +%= 1
-  goto pack
-  store:
-  plan[target] = combined
-  target +%= 1
-  g +%= 1
-  goto group
-  advance_x:
-  x +%= 1
-  goto next
-  done:
+  while x < dw
+    i = (x *% pitch) +% 1
+    target = i
+    g = 0
+    while g < groups
+      k = 0
+      combined = 0
+      while k < 4
+        c = plan[i]?
+        c &= 65535
+        c <<%= k <<% 4
+        combined +%= c
+        i +%= 1
+        k +%= 1
+      plan[target] = combined
+      target +%= 1
+      g +%= 1
+    x +%= 1
 
 private fn gray8_dot4(edit samples weights sum)
   value = samples & 255
@@ -259,40 +226,31 @@ private fn gray8_horizontal(src:bytes, edit mid packed:owner, sh dw ss pitch gro
   let first w
   target = 0
   y = 0
-  row:
-  guard y < sh else done
-  row = y *% ss
-  x = 0
-  pixel:
-  guard x < dw else next_row
-  base = x *% pitch
-  first = packed[base]?
-  pos = row +% first
-  cell = base +% 1
-  sum = 0
-  j = 0
-  dot:
-  guard j < groups else write
-  w = packed[cell]?
-  samples = src.u32le[pos]
-  gray8_dot4(edit samples, edit w, edit sum)?
-  cell +%= 1
-  pos +%= 4
-  j +%= 1
-  goto dot
-  write:
-  sar(sum, sum, 7, 64)
-  guard sum < 0x8000000000000000 else store
-  select.le(sum, sum, 32767, sum, 32767)
-  store:
-  mid[target] = sum
-  target +%= 1
-  x +%= 1
-  goto pixel
-  next_row:
-  y +%= 1
-  goto row
-  done:
+  while y < sh
+    row = y *% ss
+    x = 0
+    while x < dw
+      base = x *% pitch
+      first = packed[base]?
+      pos = row +% first
+      cell = base +% 1
+      sum = 0
+      j = 0
+      while j < groups
+        w = packed[cell]?
+        samples = src.u32le[pos]
+        gray8_dot4(edit samples, edit w, edit sum)?
+        cell +%= 1
+        pos +%= 4
+        j +%= 1
+      sar(sum, sum, 7, 64)
+      guard sum < 0x8000000000000000 else store
+      select.le(sum, sum, 32767, sum, 32767)
+      store:
+      mid[target] = sum
+      target +%= 1
+      x +%= 1
+    y +%= 1
 
 fn sws_gray_resize(edit src:bytes, edit dst:mutbytes, fmt mode sw sh dw dh ss ds xs ys)
   let groups px py nx ny, xplan yplan mid:owner
@@ -307,22 +265,19 @@ fn sws_gray_resize(edit src:bytes, edit dst:mutbytes, fmt mode sw sh dw dh ss ds
   n = dw *% sh
   owner.new(mid, n) else drop_y
   channel = 0
-  next:
-  guard channel < channels else done
-  guard fmt == 2 else horizontal
-  guard dw < sw else horizontal
-  invoke gray8_fits(xplan, .., px, nx, groups) else horizontal
-  invoke gray8_pack(xplan, dw, px, groups) else drop_mid
-  invoke gray8_horizontal(src, mid, xplan, .., px, groups) else drop_mid
-  drop(groups)
-  goto vertical
-  horizontal:
-  invoke gray_horizontal(src, mid, xplan, sh, dw, ss, px, nx, ..) else drop_mid
-  vertical:
-  invoke gray_vertical(dst, mid, yplan, dw, dh, ds, py, ny, ..) else drop_mid
-  channel +%= 1
-  goto next
-  done:
+  while channel < channels
+    guard fmt == 2 else horizontal
+    guard dw < sw else horizontal
+    invoke gray8_fits(xplan, .., px, nx, groups) else horizontal
+    invoke gray8_pack(xplan, dw, px, groups) else drop_mid
+    invoke gray8_horizontal(src, mid, xplan, .., px, groups) else drop_mid
+    drop(groups)
+    goto vertical
+    horizontal:
+    invoke gray_horizontal(src, mid, xplan, sh, dw, ss, px, nx, ..) else drop_mid
+    vertical:
+    invoke gray_vertical(dst, mid, yplan, dw, dh, ds, py, ny, ..) else drop_mid
+    channel +%= 1
   drop mid, yplan, xplan
   return
   drop_mid:

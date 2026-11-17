@@ -23,33 +23,33 @@ private fn vp8_segments: vp8_signature
   absolute = vp8_bit(src, edit state, p)?
   cfg[2] = absolute
   i = 0
-  feature:
-  select.lt(width, i, 4, 7, 6)
-  value = vp8_optional_signed(src, edit state, width)?
-  value &= 65535
-  at = i <<% 1
-  at +%= 16
-  cfg.u16le[at] = value
-  drop(value)
-  i +%= 1
-  guard i >= 8 else feature
+  repeat
+    select.lt(width, i, 4, 7, 6)
+    value = vp8_optional_signed(src, edit state, width)?
+    value &= 65535
+    at = i <<% 1
+    at +%= 16
+    cfg.u16le[at] = value
+    drop(value)
+    i +%= 1
+  until i >= 8
   tree:
   guard map != 0 else done
   i = 0
   width = 8
-  prob:
-  flag = vp8_bit(src, edit state, p)?
-  if flag == 0
-    value = 255
-    goto store
-  value = vp8_literal(src, edit state, width)?
-  store:
-  at = i +% 32
-  cfg[at] = value
-  drop(value)
-  drop(flag)
-  i +%= 1
-  guard i >= 3 else prob
+  repeat
+    flag = vp8_bit(src, edit state, p)?
+    if flag == 0
+      value = 255
+      goto store
+    value = vp8_literal(src, edit state, width)?
+    store:
+    at = i +% 32
+    cfg[at] = value
+    drop(value)
+    drop(flag)
+    i +%= 1
+  until i >= 3
   done:
 
 private fn vp8_filter_header: vp8_signature
@@ -73,15 +73,15 @@ private fn vp8_filter_header: vp8_signature
   guard flag != 0 else done
   i = 0
   width = 6
-  read:
-  drop(v)
-  v = vp8_optional_signed(src, edit state, width)?
-  v &= 65535
-  at = i <<% 1
-  at +%= 36
-  cfg.u16le[at] = v
-  i +%= 1
-  guard i >= 8 else read
+  repeat
+    drop(v)
+    v = vp8_optional_signed(src, edit state, width)?
+    v &= 65535
+    at = i <<% 1
+    at +%= 36
+    cfg.u16le[at] = v
+    i +%= 1
+  until i >= 8
   done:
 
 private fn vp8_quantizers: vp8_signature
@@ -94,54 +94,54 @@ private fn vp8_quantizers: vp8_signature
   enabled = cfg[0]
   absolute = cfg[2]
   s = 0
-  segment:
-  at = s <<% 1
-  at +%= 16
-  q = cfg.u16le[at]
-  sext(q, q, 16)
-  select.eq(index, absolute, 0, base, 0)
-  q +%= index
-  select.eq(q, enabled, 0, base, q)
-  at = s *% 12 +% 64
-  max = 127
-  index = q +% ydc
-  vp8_clip(edit index, max)?
-  invoke vp8_dc_quant(index) ?
-  cfg.u16le[at] = index
-  at +%= 2
-  index = q
-  vp8_clip(edit index, max)?
-  invoke vp8_ac_quant(index) ?
-  cfg.u16le[at] = index
-  at +%= 2
-  index = q +% y2dc
-  vp8_clip(edit index, max)?
-  invoke vp8_dc_quant(index) ?
-  index <<%= 1
-  cfg.u16le[at] = index
-  at +%= 2
-  index = q +% y2ac
-  vp8_clip(edit index, max)?
-  invoke vp8_ac_quant(index) ?
-  index *%= 155
-  factor = 100
-  divmod(index, width, index, factor) ?
-  select.lt(index, index, 8, 8, index)
-  cfg.u16le[at] = index
-  at +%= 2
-  index = q +% uvdc
-  max = 117
-  vp8_clip(edit index, max)?
-  invoke vp8_dc_quant(index) ?
-  cfg.u16le[at] = index
-  at +%= 2
-  index = q +% uvac
-  max = 127
-  vp8_clip(edit index, max)?
-  invoke vp8_ac_quant(index) ?
-  cfg.u16le[at] = index
-  s +%= 1
-  guard s >= 4 else segment
+  repeat
+    at = s <<% 1
+    at +%= 16
+    q = cfg.u16le[at]
+    sext(q, q, 16)
+    select.eq(index, absolute, 0, base, 0)
+    q +%= index
+    select.eq(q, enabled, 0, base, q)
+    at = s *% 12 +% 64
+    max = 127
+    index = q +% ydc
+    vp8_clip(edit index, max)?
+    invoke vp8_dc_quant(index) ?
+    cfg.u16le[at] = index
+    at +%= 2
+    index = q
+    vp8_clip(edit index, max)?
+    invoke vp8_ac_quant(index) ?
+    cfg.u16le[at] = index
+    at +%= 2
+    index = q +% y2dc
+    vp8_clip(edit index, max)?
+    invoke vp8_dc_quant(index) ?
+    index <<%= 1
+    cfg.u16le[at] = index
+    at +%= 2
+    index = q +% y2ac
+    vp8_clip(edit index, max)?
+    invoke vp8_ac_quant(index) ?
+    index *%= 155
+    factor = 100
+    divmod(index, width, index, factor) ?
+    select.lt(index, index, 8, 8, index)
+    cfg.u16le[at] = index
+    at +%= 2
+    index = q +% uvdc
+    max = 117
+    vp8_clip(edit index, max)?
+    invoke vp8_dc_quant(index) ?
+    cfg.u16le[at] = index
+    at +%= 2
+    index = q +% uvac
+    max = 127
+    vp8_clip(edit index, max)?
+    invoke vp8_ac_quant(index) ?
+    cfg.u16le[at] = index
+    s +%= 1
+  until s >= 4
 
 # The first 128 bytes hold frame parameters; the next 1056 are token-tree
 # probabilities. The returned packed range state continues at macroblock modes.
@@ -150,10 +150,10 @@ fn vp8_key_config(src:bytes, edit cfg:mutbytes) -> next parts
   cap = cfg.len
   guard 1184 <= cap
   i = 0
-  clear:
-  cfg.u64le[i] = 0
-  i +%= 8
-  guard i >= 128 else clear
+  repeat
+    cfg.u64le[i] = 0
+    i +%= 8
+  until i >= 128
   cfg[2] = 1
   cfg.u24le[32] = 0xffffff
   invoke vp8_start(..) ?
@@ -173,21 +173,21 @@ fn vp8_key_config(src:bytes, edit cfg:mutbytes) -> next parts
   drop(v)
   i = 0
   width = 8
-  coefficient:
-  probability = i
-  invoke vp8_update_coeff(probability) ?
-  flag = vp8_bit(src, edit state, probability)?
-  if flag == 0
-    v = i
-    invoke vp8_default_coeff(v) ?
-    goto write
-  v = vp8_literal(src, edit state, width)?
-  write:
-  cfg[i +% 128] = v
-  drop(v)
-  drop(flag)
-  i +%= 1
-  guard i >= 1056 else coefficient
+  repeat
+    probability = i
+    invoke vp8_update_coeff(probability) ?
+    flag = vp8_bit(src, edit state, probability)?
+    if flag == 0
+      v = i
+      invoke vp8_default_coeff(v) ?
+      goto write
+    v = vp8_literal(src, edit state, width)?
+    write:
+    cfg[i +% 128] = v
+    drop(v)
+    drop(flag)
+    i +%= 1
+  until i >= 1056
   flag = vp8_bit(src, edit state, p)?
   cfg[7] = flag
   if flag != 0

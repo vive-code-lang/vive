@@ -17,11 +17,9 @@ private fn fill_words(dst:mutbytes, edit tile)
   size = dst.len
   full = size & 0xfffffffffffffff8
   pos = 0
-  words:
-  guard pos < full else tail
-  dst.u64le[pos] = tile
-  pos +%= 8
-  goto words
+  while pos < full
+    dst.u64le[pos] = tile
+    pos +%= 8
   tail:
   guard pos < size else done
   dst[pos] = (tile & 255)
@@ -56,13 +54,11 @@ fn av_backptr(edit buf:mutbytes, back count) -> written
     grow:
     prefix = back
     left = count
-    loop:
-    guard left != 0 else done
-    select.lt(chunk, left, prefix, left, prefix)
-    invoke copy_prefix(buf[0,prefix], buf[prefix,chunk], chunk) ?
-    prefix +%= chunk
-    left -%= chunk
-    goto loop
+    while left != 0
+      select.lt(chunk, left, prefix, left, prefix)
+      invoke copy_prefix(buf[0,prefix], buf[prefix,chunk], chunk) ?
+      prefix +%= chunk
+      left -%= chunk
     done:
     return count
   written = 0

@@ -57,14 +57,14 @@ fn mp3_quantized(src row:bytes, start limit, edit work out:mutbytes) -> terms co
   pos = next
   drop(next)
   count = 4
-  values:
-  sext(value, packed, 8)
-  value &= 65535
-  work.u16le[at] = value
-  at +%= 2
-  packed >>= 8
-  count -%= 1
-  guard 0 >= count else values
+  repeat
+    sext(value, packed, 8)
+    value &= 65535
+    work.u16le[at] = value
+    at +%= 2
+    packed >>= 8
+    count -%= 1
+  until 0 >= count
   drop(packed)
   goto quads
   tail:

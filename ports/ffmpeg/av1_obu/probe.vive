@@ -39,13 +39,13 @@ fn av1_obu_probe(input)
   guard size == 0
   sequence = 0
   n = input.len
-  loop:
-  guard pos < n
-  probe_sized_obu(input, pos, edit next, edit size, edit kind)?
-  pos = next
-  guard 0 < size
-  probe_kind(kind, edit sequence, edit found)?
-  guard found == 1 else loop
+  repeat
+    guard pos < n
+    probe_sized_obu(input, pos, edit next, edit size, edit kind)?
+    pos = next
+    guard 0 < size
+    probe_kind(kind, edit sequence, edit found)?
+  until found == 1
 
 # Annex B has an outer, strictly terminated 32-bit length in addition to the
 # optional payload size inside the OBU.

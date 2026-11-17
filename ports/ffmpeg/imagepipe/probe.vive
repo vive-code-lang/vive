@@ -36,10 +36,10 @@ fn imagepipe_pnm(src, first second) -> score
   guard x == second else no
   body:
   at = 2
-  next:
-  bytes.read(x, src, at, u8) else no
-  at +%= 1
-  guard x != 13 else next
+  repeat
+    bytes.read(x, src, at, u8) else no
+    at +%= 1
+  until x != 13
   guard x == 10 else no
   bytes.read(x, src, at, u8) else no
   guard x != 35 else yes
@@ -116,10 +116,10 @@ fn imagepipe_jpegls(src) -> score
   marker:
   bytes.load(tag, src, pos) else no
   guard tag == 255 else no
-  fill:
-  pos +%= 1
-  bytes.load(tag, src, pos) else no
-  guard tag != 255 else fill
+  repeat
+    pos +%= 1
+    bytes.load(tag, src, pos) else no
+  until tag != 255
   if tag != 0xf7
     guard tag != 0xdd else length
     guard tag != 0xf8 else length

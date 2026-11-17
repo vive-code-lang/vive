@@ -61,30 +61,30 @@ fn h264_idct_add: idct_signature
   bias +%= 32
   invoke store_i16(.., bias) ?
   step = 8
-  columns:
-  invoke transform(..) ?
-  invoke store_i16(.., a) ?
-  at = pos +% 8
-  static for field in [b, c]
-    invoke store_i16(block, at, field) ?
-    at +%= 8
-  invoke store_i16(block, at, d) ?
-  drop a, b, c, d
-  pos +%= 2
-  guard pos >= 8 else columns
+  repeat
+    invoke transform(..) ?
+    invoke store_i16(.., a) ?
+    at = pos +% 8
+    static for field in [b, c]
+      invoke store_i16(block, at, field) ?
+      at +%= 8
+    invoke store_i16(block, at, d) ?
+    drop a, b, c, d
+    pos +%= 2
+  until pos >= 8
   col = 0
   step = 2
-  pixels_loop:
-  pos = col *% 8
-  invoke transform(..) ?
-  at = origin +% col
-  static for field in [a, b, c]
-    invoke add_pixel(.., field) ?
-    at +%= stride
-  invoke add_pixel(.., d) ?
-  drop a, b, c, d
-  col +%= 1
-  guard col >= 4 else pixels_loop
+  repeat
+    pos = col *% 8
+    invoke transform(..) ?
+    at = origin +% col
+    static for field in [a, b, c]
+      invoke add_pixel(.., field) ?
+      at +%= stride
+    invoke add_pixel(.., d) ?
+    drop a, b, c, d
+    col +%= 1
+  until col >= 4
   static for item in [0, 8, 16, 24]
     bytes.write(block, item, u64le, 0) ?
   return 16
@@ -98,14 +98,14 @@ fn h264_idct_dc_add: idct_signature
   static for index in [0, 1]
     bytes.store(block, index, 0) ?
   row = 0
-  next_row:
-  col = 0
-  pixel:
-  at = origin +% col
-  invoke add_pixel(.., dc) ?
-  col +%= 1
-  guard col >= 4 else pixel
-  origin +%= stride
-  row +%= 1
-  guard row >= 4 else next_row
+  repeat
+    col = 0
+    repeat
+      at = origin +% col
+      invoke add_pixel(.., dc) ?
+      col +%= 1
+    until col >= 4
+    origin +%= stride
+    row +%= 1
+  until row >= 4
   return 16

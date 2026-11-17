@@ -126,31 +126,31 @@ private fn mc_integer(source, edit target, edit so doff, stride width height uni
   select.lt(length, bytes, 8, bytes, 8)
   select.eq(mask, unit, 1, 0x7f7f7f7f7f7f7f7f, 0x7fff7fff7fff7fff)
   y = 0
-  row:
-  x = 0
-  si = so
-  di = doff
-  chunk:
-  invoke mc_pack_load(source, si, length, a) ?
-  if avg != 0
-    invoke mc_pack_load(target, di, length, b) ?
-    mix = a ^ b
-    a &= b
-    a +%= mix
-    mix >>= 1
-    mix &= mask
-    a -%= mix
-    drop(b)
-  mc_pack_store(target, di, length, a)?
-  drop(a)
-  si +%= length
-  di +%= length
-  x +%= length
-  guard x >= bytes else chunk
-  so +%= stride
-  doff +%= stride
-  y +%= 1
-  guard y >= height else row
+  repeat
+    x = 0
+    si = so
+    di = doff
+    repeat
+      invoke mc_pack_load(source, si, length, a) ?
+      if avg != 0
+        invoke mc_pack_load(target, di, length, b) ?
+        mix = a ^ b
+        a &= b
+        a +%= mix
+        mix >>= 1
+        mix &= mask
+        a -%= mix
+        drop(b)
+      mc_pack_store(target, di, length, a)?
+      drop(a)
+      si +%= length
+      di +%= length
+      x +%= length
+    until x >= bytes
+    so +%= stride
+    doff +%= stride
+    y +%= 1
+  until y >= height
 
 # Distinct reference and output planes keep their original borrow modes.
 fn h264_mc_chroma(source, edit target, edit so doff, stride depth width height x y avg) -> out
@@ -167,22 +167,22 @@ fn h264_mc_chroma(source, edit target, edit so doff, stride depth width height x
   sr = so
   dr = doff
   i = 0
-  row:
-  si = sr
-  di = dr
-  j = 0
-  pixel:
-  value = mc_filter(source, si, sx, sy, unit, a, b, c, d)?
-  mc_write(edit target, di, unit, avg, edit value)?
-  drop(value)
-  si +%= unit
-  di +%= unit
-  j +%= 1
-  guard j >= width else pixel
-  sr +%= stride
-  dr +%= stride
-  i +%= 1
-  guard i >= height else row
+  repeat
+    si = sr
+    di = dr
+    j = 0
+    repeat
+      value = mc_filter(source, si, sx, sy, unit, a, b, c, d)?
+      mc_write(edit target, di, unit, avg, edit value)?
+      drop(value)
+      si +%= unit
+      di +%= unit
+      j +%= 1
+    until j >= width
+    sr +%= stride
+    dr +%= stride
+    i +%= 1
+  until i >= height
   done:
   out = width *% height
 
@@ -198,21 +198,21 @@ fn h264_mc_chroma_shared(edit plane:mutbytes, so doff stride depth width height 
   sr = so
   dr = doff
   i = 0
-  row:
-  si = sr
-  di = dr
-  j = 0
-  pixel:
-  value = mc_filter(plane, si, sx, sy, unit, a, b, c, d)?
-  mc_write(edit plane, di, unit, avg, edit value)?
-  drop(value)
-  si +%= unit
-  di +%= unit
-  j +%= 1
-  guard j >= width else pixel
-  sr +%= stride
-  dr +%= stride
-  i +%= 1
-  guard i >= height else row
+  repeat
+    si = sr
+    di = dr
+    j = 0
+    repeat
+      value = mc_filter(plane, si, sx, sy, unit, a, b, c, d)?
+      mc_write(edit plane, di, unit, avg, edit value)?
+      drop(value)
+      si +%= unit
+      di +%= unit
+      j +%= 1
+    until j >= width
+    sr +%= stride
+    dr +%= stride
+    i +%= 1
+  until i >= height
   done:
   out = width *% height

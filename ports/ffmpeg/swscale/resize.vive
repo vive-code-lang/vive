@@ -24,13 +24,10 @@ places dst:mutbytes
 
 private fn resize_copy(src, dst, width)
   i = 0
-  next:
-  guard i < width else done
-  byte = src[i]
-  dst[i] = byte
-  i +%= 1
-  goto next
-  done:
+  while i < width
+    byte = src[i]
+    dst[i] = byte
+    i +%= 1
 
 # RGBA's output alpha follows the full-range packed-RGB path during scaling.
 private fn resize_pixel(src, dst, fmt read write)
@@ -107,16 +104,13 @@ private fn resize_mono_row(src, dst, fmt sw dw xs y)
 private fn resize_point_row(src, edit dst, fmt sw dw xs bpp)
   let p
   x = 0
-  next:
-  guard x < dw else done
-  invoke resize_index(x, xs, sw, p) ?
-  read = p *% bpp
-  write = x *% bpp
-  resize_pixel(src, dst, fmt, read, write)?
-  drop(p)
-  x +%= 1
-  goto next
-  done:
+  while x < dw
+    invoke resize_index(x, xs, sw, p) ?
+    read = p *% bpp
+    write = x *% bpp
+    resize_pixel(src, dst, fmt, read, write)?
+    drop(p)
+    x +%= 1
 
 fn sws_resize(edit src, edit dst, fmt filter sw sh dw dh ss ds) -> written
   let srow drow read end bpp xs ys pos

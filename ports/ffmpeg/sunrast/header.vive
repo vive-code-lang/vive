@@ -102,22 +102,22 @@ fn sun_write_header(edit dst:mutbytes, palette:bytes, w h depth kind big)
   bytes.write(dst, RasterHeader.palette, colors) ?
   guard n != 0 else done
   i = 0
-  next:
-  pos = i <<% 2
-  if big == 0
-    val = palette.u32le[pos]
-    goto channels
-  val = palette.u32be[pos]
-  channels:
-  add(pos, RasterHeader.extent, i)
-  static for index in [16, 8]
-    byte = val >> index & 255
+  repeat
+    pos = i <<% 2
+    if big == 0
+      val = palette.u32le[pos]
+      goto channels
+    val = palette.u32be[pos]
+    channels:
+    add(pos, RasterHeader.extent, i)
+    static for index in [16, 8]
+      byte = val >> index & 255
+      dst[pos] = byte
+      pos +%= 256
+    byte = val & 255
     dst[pos] = byte
-    pos +%= 256
-  byte = val & 255
-  dst[pos] = byte
-  i +%= 1
-  guard i >= 256 else next
+    i +%= 1
+  until i >= 256
   done:
 
 fn sun_finish(edit dst:mutbytes, start, edit end)

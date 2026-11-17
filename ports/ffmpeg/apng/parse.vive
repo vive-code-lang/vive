@@ -211,21 +211,19 @@ fn apng_copy_range(src, offsets:span, width height plays limit nonkey) -> skip w
   i = 0
   guard n != 0 else empty
   guard nonkey == 0 else count
-  scan:
-  guard i != n else empty
-  pos = offsets[i]
-  w, h, x, y, delay, flags = apng_frame_fields(src, pos)?
-  guard w == width else advance
-  guard h == height else advance
-  guard (flags & 255) != 0 else count
-  dispose = flags >> 8
-  guard dispose != 1 else count
-  guard i == 0 else advance
-  guard dispose != 2 else count
-  advance:
-  i +%= 1
-  drop w, h, x, y, delay, flags
-  goto scan
+  while i != n
+    pos = offsets[i]
+    w, h, x, y, delay, flags = apng_frame_fields(src, pos)?
+    guard w == width else advance
+    guard h == height else advance
+    guard (flags & 255) != 0 else count
+    dispose = flags >> 8
+    guard dispose != 1 else count
+    guard i == 0 else advance
+    guard dispose != 2 else count
+    advance:
+    i +%= 1
+    drop w, h, x, y, delay, flags
   empty:
   return i, 0
   count:

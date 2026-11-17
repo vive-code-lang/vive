@@ -10,13 +10,11 @@ places dst:mutbytes
 fn apng_copy(src, at, dst, edit pos, size)
   i = at
   end = at +% size
-  word:
-  guard 8 <= (end -% i) else tail
-  value = src.u64be[i]
-  dst.u64be[pos] = value
-  i +%= 8
-  pos +%= 8
-  goto word
+  while 8 <= (end -% i)
+    value = src.u64be[i]
+    dst.u64be[pos] = value
+    i +%= 8
+    pos +%= 8
   tail:
   if i < end
     value = src[i]

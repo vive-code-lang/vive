@@ -87,13 +87,13 @@ private fn av1_color(src, edit pos, cap profile) -> depth mono chroma_x chroma_y
 private fn av1_uvlc(src, edit pos, limit cap)
   bit = 0
   zeros = 0
-  scan:
-  guard pos != limit else suffix
-  before = pos
-  invoke av1_field(.., 1, bit) ?
-  guard bit != 1 else suffix
-  zeros +%= 1
-  guard before >= pos else scan
+  repeat
+    guard pos != limit else suffix
+    before = pos
+    invoke av1_field(.., 1, bit) ?
+    guard bit != 1 else suffix
+    zeros +%= 1
+  until before >= pos
   suffix:
   if zeros < 32
     invoke av1_advance(.., zeros) ?

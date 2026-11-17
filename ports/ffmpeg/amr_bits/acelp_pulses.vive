@@ -48,10 +48,10 @@ fn acelp_five_tracks(indices gray:bytes, bits big, edit x y)
   sign_bit <<%= bits
   field_mask = sign_bit -% 1
   track = 0
-  next:
-  acelp_track(indices, gray, edit x, edit y, big, track, field_mask, sign_bit)?
-  track +%= 1
-  guard track >= 5 else next
+  repeat
+    acelp_track(indices, gray, edit x, edit y, big, track, field_mask, sign_bit)?
+    track +%= 1
+  until track >= 5
 
 # The low bits select parity. The upper seven encode three base-five digits;
 # FFmpeg's reserved entries 125..127 contain zero digits.

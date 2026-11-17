@@ -18,11 +18,11 @@ fn jpeg_huff_header(src:bytes) -> action kind id count used
   guard class < 2 else invalid
   table = tag & 15
   guard table < 4 else invalid
-  counts:
-  value = src[pos]
-  total +%= value
-  pos +%= 1
-  guard pos >= 17 else counts
+  repeat
+    value = src[pos]
+    total +%= value
+    pos +%= 1
+  until pos >= 17
   guard total <= 256 else invalid
   guard total <= (n -% pos) else invalid
   code = 1

@@ -23,14 +23,11 @@ fn swap_adjacent(buf:mutbytes, width) -> exchanged
   guard width <= size
   guard width <= (size -% width)
   i = 0
-  loop:
-  guard i < width else done
-  j = width +% i
-  a = buf[i]
-  b = buf[j]
-  buf[i] = b
-  buf[j] = a
-  i +%= 1
-  goto loop
-  done:
+  while i < width
+    j = width +% i
+    a = buf[i]
+    b = buf[j]
+    buf[i] = b
+    buf[j] = a
+    i +%= 1
   exchanged = width

@@ -60,110 +60,98 @@ private fn sws_mono_row(src, dst, w y to lanes)
   d = 0
   phase = y & 7
   invoke sws_bayer_rows(phase) ?
-  next_byte:
-  guard x < w else done
-  col = 0
-  byte = 0
-  bit:
-  guard x < w else pad
-  i = x <<% 2
-  sample:
-  pixel = src.u32be[i]
-  invoke sws_luma14(pixel, v) ?
-  v = v +% 32 >> 6
-  goto choose
-  pad:
-  # The native four-lane filter repeats the last pixel before the neutral tail.
-  guard x < edge else neutral
-  i = w -% 1
-  i <<%= 2
-  goto sample
-  neutral:
-  v = 128
-  choose:
-  rank = col
-  invoke sws_bayer_columns(rank) ?
-  rank = (rank ^ phase) *% 220 +% 32 >> 6
-  v +%= rank
-  byte <<%= 1
-  guard 234 <= v else advance
-  byte +%= 1
-  advance:
-  drop(v)
-  x +%= 1
-  col +%= 1
-  guard col >= 8 else bit
-  guard to == 0 else put
-  byte ^= 255
-  put:
-  dst[d] = byte
-  d +%= 1
-  goto next_byte
-  done:
+  while x < w
+    col = 0
+    byte = 0
+    repeat
+      guard x < w else pad
+      i = x <<% 2
+      sample:
+      pixel = src.u32be[i]
+      invoke sws_luma14(pixel, v) ?
+      v = v +% 32 >> 6
+      goto choose
+      pad:
+      # The native four-lane filter repeats the last pixel before the neutral tail.
+      guard x < edge else neutral
+      i = w -% 1
+      i <<%= 2
+      goto sample
+      neutral:
+      v = 128
+      choose:
+      rank = col
+      invoke sws_bayer_columns(rank) ?
+      rank = (rank ^ phase) *% 220 +% 32 >> 6
+      v +%= rank
+      byte <<%= 1
+      guard 234 <= v else advance
+      byte +%= 1
+      advance:
+      drop(v)
+      x +%= 1
+      col +%= 1
+    until col >= 8
+    guard to == 0 else put
+    byte ^= 255
+    put:
+    dst[d] = byte
+    d +%= 1
 
 
 private fn sws_expand_mono(src, dst, from w)
   x = 0
-  pixel:
-  guard x < w else done
-  i = x >> 3
-  v = src[i]
-  shift = x & 7
-  shift = 7 -% shift
-  v >>%= shift
-  v &= 1
-  guard from == 0 else write
-  v ^= 1
-  write:
-  v = v *% 0xffffff00 +% 255
-  i = x <<% 2
-  dst.u32be[i] = v
-  x +%= 1
-  goto pixel
-  done:
+  while x < w
+    i = x >> 3
+    v = src[i]
+    shift = x & 7
+    shift = 7 -% shift
+    v >>%= shift
+    v &= 1
+    guard from == 0 else write
+    v ^= 1
+    write:
+    v = v *% 0xffffff00 +% 255
+    i = x <<% 2
+    dst.u32be[i] = v
+    x +%= 1
 
 private fn sws_rgb48_rgba(src, dst, w)
   let p
   x = 0
   wide = 1
-  pixel:
-  guard x < w else done
-  i = x *% 6
-  g = src.u32be[i]
-  r = g >> 16
-  g &= 65535
-  i +%= 4
-  b = src.u16be[i]
-  p = sws_wide_rgb(r, g, b, wide)?
-  i = x <<% 2
-  dst.u32be[i] = p
-  drop(p)
-  x +%= 1
-  goto pixel
-  done:
+  while x < w
+    i = x *% 6
+    g = src.u32be[i]
+    r = g >> 16
+    g &= 65535
+    i +%= 4
+    b = src.u16be[i]
+    p = sws_wide_rgb(r, g, b, wide)?
+    i = x <<% 2
+    dst.u32be[i] = p
+    drop(p)
+    x +%= 1
 
 private fn sws_rgba_rgb48(src, dst, w)
   let p
   x = 0
   wide = 0
-  pixel:
-  guard x < w else done
-  i = x <<% 2
-  raw = src.u32be[i]
-  r = raw >> 24
-  g = raw >> 16 & 255
-  b = raw >> 8 & 255
-  p = sws_wide_rgb(r, g, b, wide)?
-  i = x *% 6
-  raw = p >> 16
-  dst.u32be[i] = raw
-  i +%= 4
-  raw = p & 65535
-  dst.u16be[i] = raw
-  drop(p)
-  x +%= 1
-  goto pixel
-  done:
+  while x < w
+    i = x <<% 2
+    raw = src.u32be[i]
+    r = raw >> 24
+    g = raw >> 16 & 255
+    b = raw >> 8 & 255
+    p = sws_wide_rgb(r, g, b, wide)?
+    i = x *% 6
+    raw = p >> 16
+    dst.u32be[i] = raw
+    i +%= 4
+    raw = p & 65535
+    dst.u16be[i] = raw
+    drop(p)
+    x +%= 1
 
 # Fixed-width conversions use the checked byte-map loop. One map handles all
 # contiguous pixels, or a single active row when external strides include padding.

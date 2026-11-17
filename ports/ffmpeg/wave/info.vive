@@ -101,17 +101,17 @@ private fn wav_info_codes(edit id) -> raw mux
   original = id
   raw = 0
   n = 4
-  fold:
-  byte = id >> 24 & 255
-  id <<%= 8
-  guard byte >= 97 else keep
-  guard 122 >= byte else keep
-  byte -%= 32
-  keep:
-  raw <<%= 8
-  raw +%= byte
-  n -%= 1
-  guard n == 0 else fold
+  repeat
+    byte = id >> 24 & 255
+    id <<%= 8
+    guard byte >= 97 else keep
+    guard 122 >= byte else keep
+    byte -%= 32
+    keep:
+    raw <<%= 8
+    raw +%= byte
+    n -%= 1
+  until n == 0
   # A generic date and both native track spellings are four bytes long.
   if raw == 0x44415445
     mux = 0x49435244

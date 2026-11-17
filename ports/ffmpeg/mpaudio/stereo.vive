@@ -44,20 +44,20 @@ private fn stereo_ms(edit left right, normalized big)
   end = left.len
   at = 0
   coeff = 0x5a827a
-  next:
-  x = at
-  y = at
-  stereo_get(left, edit x, big)?
-  stereo_get(right, edit y, big)?
-  sum = x +% y
-  diff = x -% y
-  if normalized != 0
-    stereo_q23(edit sum, coeff)?
-    stereo_q23(edit diff, coeff)?
-  stereo_put(left, at, big, sum)?
-  stereo_put(right, at, big, diff)?
-  at +%= 4
-  guard at >= end else next
+  repeat
+    x = at
+    y = at
+    stereo_get(left, edit x, big)?
+    stereo_get(right, edit y, big)?
+    sum = x +% y
+    diff = x -% y
+    if normalized != 0
+      stereo_q23(edit sum, coeff)?
+      stereo_q23(edit diff, coeff)?
+    stereo_put(left, at, big, sum)?
+    stereo_put(right, at, big, diff)?
+    at +%= 4
+  until at >= end
 
 # A nonzero right-channel line permanently closes this short window's
 # intensity region. An out-of-range scale factor skips only its own band.
@@ -66,13 +66,13 @@ private fn stereo_band(edit left right, sf lsf compress mode big bit, edit stops
   flag = stops & bit
   guard flag == 0 else fallback
   at = 0
-  scan:
-  x = right.u32le[at]
-  if x != 0
-    stops +%= bit
-    goto fallback
-  at +%= 4
-  guard at >= end else scan
+  repeat
+    x = right.u32le[at]
+    if x != 0
+      stops +%= bit
+      goto fallback
+    at +%= 4
+  until at >= end
   select.eq(limit, lsf, 0, 7, 16)
   guard sf < limit else fallback
   if lsf == 0
@@ -167,16 +167,16 @@ fn mp3_stereo_fixed(edit left right, factors:bytes, rate block mixed lsf compres
   bit = 1
   longRow = rate *% 23
   band = longEnd
-  long_band:
-  band -%= 1
-  begin = longRow +% band
-  invoke mp3_long_bands(begin) ?
-  begin <<%= 3
-  width = pos -% begin
-  select.eq(idx, band, 21, 20, band)
-  sf = factors[idx]
-  invoke stereo_band(left[begin,width], right[begin,width], .., count) ?
-  pos = begin
-  guard band == 0 else long_band
+  repeat
+    band -%= 1
+    begin = longRow +% band
+    invoke mp3_long_bands(begin) ?
+    begin <<%= 3
+    width = pos -% begin
+    select.eq(idx, band, 21, 20, band)
+    sf = factors[idx]
+    invoke stereo_band(left[begin,width], right[begin,width], .., count) ?
+    pos = begin
+  until band == 0
   done:
   intensityLines = count

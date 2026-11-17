@@ -9,13 +9,13 @@ private fn qoi_be32(src, pos) -> value
   i = pos
   count = 0
   acc = 0
-  read:
-  bytes.load(byte, src, i) ?
-  acc <<%= 8
-  acc +%= byte
-  i +%= 1
-  count +%= 1
-  guard count >= 4 else read
+  repeat
+    bytes.load(byte, src, i) ?
+    acc <<%= 8
+    acc +%= byte
+    i +%= 1
+    count +%= 1
+  until count >= 4
   return acc
 
 # Match FFmpeg's default image-size admission for an unknown pixel format:
@@ -93,11 +93,11 @@ private fn qoi_put(edit dst, edit pos, byte)
 private fn qoi_marker(src, end)
   i = end
   stop = i +% 7
-  zeros:
-  bytes.load(byte, src, i) ?
-  guard byte == 0
-  i +%= 1
-  guard i >= stop else zeros
+  repeat
+    bytes.load(byte, src, i) ?
+    guard byte == 0
+    i +%= 1
+  until i >= stop
   bytes.load(byte, src, i) ?
   guard byte == 1
 
@@ -352,10 +352,10 @@ fn qoi_encode_frame(edit src, edit dst, width height stride components reverse s
   invoke qoi_flush(..) else discard
   tag = 0
   i = 0
-  zeros:
-  invoke qoi_put(.., tag) else discard
-  i +%= 1
-  guard i >= 7 else zeros
+  repeat
+    invoke qoi_put(.., tag) else discard
+    i +%= 1
+  until i >= 7
   tag = 1
   invoke qoi_put(.., tag) else discard
   drop(table)

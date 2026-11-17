@@ -138,18 +138,18 @@ fn mp3_side_info(src:bytes, edit dst) -> mainOffset backstep
   begin_pass:
   pos = first
   row = 0
-  next:
-  mask = 0
-  if row >= channels
-    mask = reuse
-    guard channels == 2 else mask_low
-    guard (row & 1) == 0 else mask_low
-    mask >>= 4
-    mask_low:
-    mask &= 15
-  mp3_side_row(src, edit pos, edit dst, row, lsf, rateIndex, modeExt, mask, publish)?
-  row +%= 1
-  guard row >= rows else next
+  repeat
+    mask = 0
+    if row >= channels
+      mask = reuse
+      guard channels == 2 else mask_low
+      guard (row & 1) == 0 else mask_low
+      mask >>= 4
+      mask_low:
+      mask &= 15
+    mp3_side_row(src, edit pos, edit dst, row, lsf, rateIndex, modeExt, mask, publish)?
+    row +%= 1
+  until row >= rows
   if publish == 0
     publish = 1
     goto begin_pass

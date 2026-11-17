@@ -17,25 +17,25 @@ private fn mp3_reorder_band(hybrid scratch:mutbytes, edit pos width)
   b = a +% span
   c = b +% span
   at = 0
-  gather:
-  x = hybrid.u32le[a]
-  y = hybrid.u32le[b]
-  z = hybrid.u32le[c]
-  static for field in [x, y, z]
-    scratch.u32le[at] = field
-    at +%= 4
-  static for field in [a, b, c]
-    field +%= 4
-  width -%= 1
-  guard width == 0 else gather
+  repeat
+    x = hybrid.u32le[a]
+    y = hybrid.u32le[b]
+    z = hybrid.u32le[c]
+    static for field in [x, y, z]
+      scratch.u32le[at] = field
+      at +%= 4
+    static for field in [a, b, c]
+      field +%= 4
+    width -%= 1
+  until width == 0
   end = at
   at = 0
-  copy_back:
-  x = scratch.u32le[at]
-  hybrid.u32le[pos] = x
-  pos +%= 4
-  at +%= 4
-  guard at >= end else copy_back
+  repeat
+    x = scratch.u32le[at]
+    hybrid.u32le[pos] = x
+    pos +%= 4
+    at +%= 4
+  until at >= end
 
 # hybrid contains one 576-word granule. Raw bit patterns move unchanged,
 # including IEEE-754 NaNs and words on a big-endian host. scratch is a
@@ -58,12 +58,12 @@ fn mp3_reorder(edit hybrid scratch:mutbytes, rate block mixed) -> bands
   bands:
   count = 13 -% band
   row = rate *% 13
-  next_band:
-  width = row +% band
-  invoke mp3_short_band(width) ?
-  mp3_reorder_band(hybrid, scratch, edit pos, edit width)?
-  band +%= 1
-  guard band >= 13 else next_band
+  repeat
+    width = row +% band
+    invoke mp3_short_band(width) ?
+    mp3_reorder_band(hybrid, scratch, edit pos, edit width)?
+    band +%= 1
+  until band >= 13
   done:
   bands = count
 
@@ -115,38 +115,38 @@ fn mp3_antialias_fixed(edit hybrid:mutbytes, block mixed big) -> boundaries
   start:
   count = total
   base = 72
-  boundary:
-  left = base -% 4
-  right = base
-  j = 0
-  i = 0
-  butterfly:
-  invoke mp3_native_read(hybrid, left, ..) ?
-  invoke mp3_native_read(hybrid, right, big, y) ?
-  sum = x +% y
-  coeff = i
-  invoke mp3_csa_fixed(coeff) ?
-  mid = mp3_mulh(edit sum, edit coeff)?
-  coeff = i +% 1
-  invoke mp3_csa_fixed(coeff) ?
-  a = mp3_mulh(edit y, edit coeff)?
-  a = mid -% a
-  a <<%= 2
-  mp3_native_write(hybrid, left, big, edit a)?
-  coeff = i +% 2
-  invoke mp3_csa_fixed(coeff) ?
-  b = mp3_mulh(edit x, edit coeff)?
-  b = mid +% b
-  b <<%= 2
-  mp3_native_write(hybrid, right, big, edit b)?
-  drop x, y, mid, a, b
-  left -%= 4
-  right +%= 4
-  i +%= 3
-  j +%= 1
-  guard j >= 8 else butterfly
-  base +%= 72
-  count -%= 1
-  guard count == 0 else boundary
+  repeat
+    left = base -% 4
+    right = base
+    j = 0
+    i = 0
+    repeat
+      invoke mp3_native_read(hybrid, left, ..) ?
+      invoke mp3_native_read(hybrid, right, big, y) ?
+      sum = x +% y
+      coeff = i
+      invoke mp3_csa_fixed(coeff) ?
+      mid = mp3_mulh(edit sum, edit coeff)?
+      coeff = i +% 1
+      invoke mp3_csa_fixed(coeff) ?
+      a = mp3_mulh(edit y, edit coeff)?
+      a = mid -% a
+      a <<%= 2
+      mp3_native_write(hybrid, left, big, edit a)?
+      coeff = i +% 2
+      invoke mp3_csa_fixed(coeff) ?
+      b = mp3_mulh(edit x, edit coeff)?
+      b = mid +% b
+      b <<%= 2
+      mp3_native_write(hybrid, right, big, edit b)?
+      drop x, y, mid, a, b
+      left -%= 4
+      right +%= 4
+      i +%= 3
+      j +%= 1
+    until j >= 8
+    base +%= 72
+    count -%= 1
+  until count == 0
   done:
   boundaries = total

@@ -37,11 +37,11 @@ fn webp_plan(src palette:bytes, w h) -> bound colors alpha
   entries = pal >> 2
   guard size == pixels
   at = 0
-  indices:
-  v = src[at]
-  guard v < entries
-  at +%= 1
-  guard at >= size else indices
+  repeat
+    v = src[at]
+    guard v < entries
+    at +%= 1
+  until at >= size
   invoke webp_packing(entries, bits) ?
   stride = w +% (1 <<% bits) -% 1
   stride >>%= bits
@@ -134,14 +134,14 @@ private fn webp_image(src:bytes, edit dst:mutbytes, edit pos, count mode w packi
   webp_tree(edit dst, edit pos, zero, fields, shift)?
   guard variable != 0 else done
   i = 0
-  write:
-  pixel = webp_sample(src, i, mode, w, packing)?
-  static for index in [16, 24, 8, 0]
-    shift = index
-    webp_literal(edit dst, edit pos, pixel, variable, shift)?
-  drop(pixel)
-  i +%= 1
-  guard i >= count else write
+  repeat
+    pixel = webp_sample(src, i, mode, w, packing)?
+    static for index in [16, 24, 8, 0]
+      shift = index
+      webp_literal(edit dst, edit pos, pixel, variable, shift)?
+    drop(pixel)
+    i +%= 1
+  until i >= count
   done:
 
 fn webp_encode(src palette:bytes, edit dst:mutbytes, w h) -> written

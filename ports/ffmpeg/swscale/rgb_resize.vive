@@ -93,43 +93,37 @@ private fn rgb_uv(p next fmt half) -> u v
 private fn rgb_input(src, edit image:owner, fmt sw sh stride half bpp)
   let a yy
   y = 0
-  row:
-  guard y < sh else done
-  x = 0
-  pixel:
-  guard x < sw else next_row
-  pos = y *% stride
-  tmp = x *% bpp
-  pos +%= tmp
-  p = rgb_source(src, fmt, pos)?
-  yy, a = rgb_luma(p, fmt)?
-  if half != 0
-    tmp = x & 1
-    guard tmp == 0 else luma
-    pos +%= bpp
-    next = rgb_source(src, fmt, pos)?
-    goto uv
-  next = 0
-  uv:
-  u, v = rgb_uv(p, next, fmt, half)?
-  drop(next)
-  goto save
-  luma:
-  u = 0
-  v = 0
-  save:
-  p = yy <<% 48
-  u <<%= 32
-  v <<%= 16
-  p = p +% u +% v +% a
-  image[y *% sw +% x] = p
-  drop yy, a, u, v, p
-  x +%= 1
-  goto pixel
-  next_row:
-  y +%= 1
-  goto row
-  done:
+  while y < sh
+    x = 0
+    while x < sw
+      pos = y *% stride
+      tmp = x *% bpp
+      pos +%= tmp
+      p = rgb_source(src, fmt, pos)?
+      yy, a = rgb_luma(p, fmt)?
+      if half != 0
+        tmp = x & 1
+        guard tmp == 0 else luma
+        pos +%= bpp
+        next = rgb_source(src, fmt, pos)?
+        goto uv
+      next = 0
+      uv:
+      u, v = rgb_uv(p, next, fmt, half)?
+      drop(next)
+      goto save
+      luma:
+      u = 0
+      v = 0
+      save:
+      p = yy <<% 48
+      u <<%= 32
+      v <<%= 16
+      p = p +% u +% v +% a
+      image[y *% sw +% x] = p
+      drop yy, a, u, v, p
+      x +%= 1
+    y +%= 1
 
 private fn rgb_horizontal(edit image mid plan:owner, dw sw sh pitch taps step lane fmt)
   let first weight
@@ -138,44 +132,35 @@ private fn rgb_horizontal(edit image mid plan:owner, dw sw sh pitch taps step la
   bit = 3 -% lane
   bit <<%= 4
   y = 0
-  row:
-  guard y < sh else done
-  x = 0
-  pixel:
-  guard x < dw else next_row
-  base = x *% pitch
-  first = plan[base]?
-  j = 0
-  sum = 0
-  tap:
-  guard j < taps else save
-  cell = base +% j +% 1
-  weight = plan[cell]?
-  if weight != 0
-    pos = (first +% j) *% step
-    cell = y *% sw
-    pos = cell +% pos
-    value = image[pos]?
-    value >>%= bit
-    value = (value & 65535) *% weight
-    sum +%= value
-  j +%= 1
-  goto tap
-  save:
-  sar(value, sum, shift, 64)
-  guard value < 0x8000000000000000 else store
-  select.le(value, value, limit, value, limit)
-  store:
-  pos = y *% dw +% x
-  pos <<%= 2
-  pos +%= lane
-  mid[pos] = value
-  x +%= 1
-  goto pixel
-  next_row:
-  y +%= 1
-  goto row
-  done:
+  while y < sh
+    x = 0
+    while x < dw
+      base = x *% pitch
+      first = plan[base]?
+      j = 0
+      sum = 0
+      while j < taps
+        cell = base +% j +% 1
+        weight = plan[cell]?
+        if weight != 0
+          pos = (first +% j) *% step
+          cell = y *% sw
+          pos = cell +% pos
+          value = image[pos]?
+          value >>%= bit
+          value = (value & 65535) *% weight
+          sum +%= value
+        j +%= 1
+      sar(value, sum, shift, 64)
+      guard value < 0x8000000000000000 else store
+      select.le(value, value, limit, value, limit)
+      store:
+      pos = y *% dw +% x
+      pos <<%= 2
+      pos +%= lane
+      mid[pos] = value
+      x +%= 1
+    y +%= 1
 
 private fn rgb_clip(edit v, shift limit)
   sar(v, v, shift, 64)
@@ -243,107 +228,92 @@ private fn rgb_point(src, edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp)
   zero = 0
   y = 0
   ypos = ys >> 1
-  row:
-  guard y < dh else done
-  row = ypos >> 16
-  select.le(row, row, lasty, row, lasty)
-  row *%= ss
-  xpos = xs >> 1
-  cpos = cx >> 1
-  x = 0
-  pixel:
-  guard x < dw else next_row
-  index = xpos >> 16
-  select.le(index, index, lastx, index, lastx)
-  pos = index *% bpp +% row
-  p = rgb_source(src, fmt, pos)?
-  yy, a = rgb_luma(p, fmt)?
-  if half == 0
-    c = p
-    d = 0
-    goto chroma
-  index = cpos >> 16
-  select.le(index, index, lastc, index, lastc)
-  index <<%= 1
-  pos = index *% bpp +% row
-  c = rgb_source(src, fmt, pos)?
-  pos +%= bpp
-  d = rgb_source(src, fmt, pos)?
-  chroma:
-  u, v = rgb_uv(c, d, fmt, half)?
-  static for field in [yy, u, v, a]
-    field <<%= shift
-  pos = y *% ds
-  pos +%= x *% bpp
-  rgb_store(dst, fmt, edit pos, edit yy, edit u, edit v, edit a, zero)?
-  drop p, c, d, yy, u, v, a
-  xpos +%= xs
-  cpos +%= cx
-  x +%= 1
-  goto pixel
-  next_row:
-  ypos +%= ys
-  y +%= 1
-  goto row
-  done:
+  while y < dh
+    row = ypos >> 16
+    select.le(row, row, lasty, row, lasty)
+    row *%= ss
+    xpos = xs >> 1
+    cpos = cx >> 1
+    x = 0
+    while x < dw
+      index = xpos >> 16
+      select.le(index, index, lastx, index, lastx)
+      pos = index *% bpp +% row
+      p = rgb_source(src, fmt, pos)?
+      yy, a = rgb_luma(p, fmt)?
+      if half == 0
+        c = p
+        d = 0
+        goto chroma
+      index = cpos >> 16
+      select.le(index, index, lastc, index, lastc)
+      index <<%= 1
+      pos = index *% bpp +% row
+      c = rgb_source(src, fmt, pos)?
+      pos +%= bpp
+      d = rgb_source(src, fmt, pos)?
+      chroma:
+      u, v = rgb_uv(c, d, fmt, half)?
+      static for field in [yy, u, v, a]
+        field <<%= shift
+      pos = y *% ds
+      pos +%= x *% bpp
+      rgb_store(dst, fmt, edit pos, edit yy, edit u, edit v, edit a, zero)?
+      drop p, c, d, yy, u, v, a
+      xpos +%= xs
+      cpos +%= cx
+      x +%= 1
+    ypos +%= ys
+    y +%= 1
 
 private fn rgb_vertical(edit dst, edit mid plan:owner, fmt dw dh stride pitch taps bpp)
   let first val w
   y = 0
-  row:
-  guard y < dh else done
-  base = y *% pitch
-  first = plan[base]?
-  bias = 512
-  if taps != 1
-    guard taps == 2 else start
-    cell = base +% 2
-    w = plan[cell]?
-    guard w <= 4096 else start
-    cell = base +% 1
-    val = plan[cell]?
-    val +%= w
-    guard val == 4096 else start
-  bias = 0
-  start:
-  x = 0
-  pixel:
-  guard x < dw else next_row
-  static for field in [yy, u, v, a, j]
-    field = 0
-  tap:
-  guard j < taps else write
-  cell = base +% j +% 1
-  w = plan[cell]?
-  guard w != 0 else advance
-  pos = (first +% j) *% dw +% x
-  pos <<%= 2
-  static for field in [yy, u]
-    val = mid[pos]?
-    val *%= w
-    field +%= val
-    pos +%= 1
-  val = mid[pos]?
-  val *%= w
-  v +%= val
-  guard fmt == 6 else advance
-  pos +%= 1
-  val = mid[pos]?
-  val *%= w
-  a +%= val
-  advance:
-  j +%= 1
-  goto tap
-  write:
-  pos = y *% stride
-  pos +%= x *% bpp
-  rgb_store(dst, fmt, edit pos, edit yy, edit u, edit v, edit a, bias)?
-  x +%= 1
-  goto pixel
-  next_row:
-  y +%= 1
-  goto row
-  done:
+  while y < dh
+    base = y *% pitch
+    first = plan[base]?
+    bias = 512
+    if taps != 1
+      guard taps == 2 else start
+      cell = base +% 2
+      w = plan[cell]?
+      guard w <= 4096 else start
+      cell = base +% 1
+      val = plan[cell]?
+      val +%= w
+      guard val == 4096 else start
+    bias = 0
+    start:
+    x = 0
+    while x < dw
+      static for field in [yy, u, v, a, j]
+        field = 0
+      while j < taps
+        cell = base +% j +% 1
+        w = plan[cell]?
+        guard w != 0 else advance
+        pos = (first +% j) *% dw +% x
+        pos <<%= 2
+        static for field in [yy, u]
+          val = mid[pos]?
+          val *%= w
+          field +%= val
+          pos +%= 1
+        val = mid[pos]?
+        val *%= w
+        v +%= val
+        guard fmt == 6 else advance
+        pos +%= 1
+        val = mid[pos]?
+        val *%= w
+        a +%= val
+        advance:
+        j +%= 1
+      pos = y *% stride
+      pos +%= x *% bpp
+      rgb_store(dst, fmt, edit pos, edit yy, edit u, edit v, edit a, bias)?
+      x +%= 1
+    y +%= 1
 
 fn sws_rgb_resize(edit src, edit dst, fmt mode sw sh dw dh ss ds xs ys)
   let xplan chroma yplan image mid:owner, px nx pc nc py ny cx

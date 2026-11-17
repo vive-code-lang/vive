@@ -100,23 +100,21 @@ fn vp8_crop(src:bytes, dst:mutbytes, stride w h) -> written
   guard size <= cap
   y = 0
   di = 0
-  row:
-  si = y *% stride
-  x = 0
-  copy:
-  guard 8 <= (w -% x) else tail
-  pixel = src.u64le[si]
-  dst.u64le[di] = pixel
-  static for field in [si, di, x]
-    field +%= 8
-  goto copy
-  tail:
-  if x != w
-    pixel = src[si]
-    dst[di] = pixel
-    static for field in [si, di, x]
-      field +%= 1
-    goto tail
-  y +%= 1
-  guard y >= h else row
+  repeat
+    si = y *% stride
+    x = 0
+    while 8 <= (w -% x)
+      pixel = src.u64le[si]
+      dst.u64le[di] = pixel
+      static for field in [si, di, x]
+        field +%= 8
+    tail:
+    if x != w
+      pixel = src[si]
+      dst[di] = pixel
+      static for field in [si, di, x]
+        field +%= 1
+      goto tail
+    y +%= 1
+  until y >= h
   written = size

@@ -190,14 +190,14 @@ private fn reconstruct_block(edit pixels block, stride depth side mode paired) -
     bypass_row:
     col = 0
     at = origin
-    bypass_pixel:
-    invoke coeff(block, ..) ?
-    add_bypass(pixels, at, unit, val)?
-    drop(val)
-    pos +%= coefsize
-    at +%= unit
-    col +%= 1
-    guard col >= side else bypass_pixel
+    repeat
+      invoke coeff(block, ..) ?
+      add_bypass(pixels, at, unit, val)?
+      drop(val)
+      pos +%= coefsize
+      at +%= unit
+      col +%= 1
+    until col >= side
     origin +%= stride
     row +%= 1
     guard row < side -> bypass_row, clear
@@ -211,11 +211,11 @@ private fn reconstruct_block(edit pixels block, stride depth side mode paired) -
     dc_row:
     col = 0
     at = origin
-    dc_pixel:
-    add_sample(pixels, at, unit, mask, val)?
-    at +%= unit
-    col +%= 1
-    guard col >= side else dc_pixel
+    repeat
+      add_sample(pixels, at, unit, mask, val)?
+      at +%= unit
+      col +%= 1
+    until col >= side
     origin +%= stride
     row +%= 1
     guard row < side -> dc_row, done
@@ -250,10 +250,10 @@ private fn reconstruct_block(edit pixels block, stride depth side mode paired) -
   goto line
   clear:
   at = 0
-  clear_word:
-  block.u64le[at] = 0
-  at +%= 8
-  guard at >= blocklen else clear_word
+  repeat
+    block.u64le[at] = 0
+    at +%= 8
+  until at >= blocklen
   done:
   return count
 

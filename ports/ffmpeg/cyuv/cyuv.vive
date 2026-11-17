@@ -73,44 +73,44 @@ private fn cyuv_delta(table:bytes, index, edit pred)
 private fn cyuv_planar(packed yt ut vt:bytes, y u v:mutbytes, groups)
   static for field in [at, ly, group, ypred, upred, vpred]
     field = 0
-  read_group:
-  triple = packed.u24le[at]
-  at +%= 3
-  first = triple & 255
-  second = triple >> 8 & 255
-  third = triple >> 16
-  if group == 0
-    upred = first & 240
-    vpred = second & 240
-    ypred = first & 15
-    ypred <<%= 4
-    goto write_first
-  nibble = first >> 4
-  cyuv_delta(ut, nibble, edit upred)?
-  nibble = second >> 4
-  cyuv_delta(vt, nibble, edit vpred)?
-  nibble = first & 15
-  cyuv_delta(yt, nibble, edit ypred)?
-  write_first:
-  u.u8[group] = upred
-  v.u8[group] = vpred
-  pixels = ypred
-  nibble = second & 15
-  cyuv_delta(yt, nibble, edit ypred)?
-  shifted = ypred <<% 8
-  pixels |= shifted
-  nibble = third & 15
-  cyuv_delta(yt, nibble, edit ypred)?
-  shifted = ypred <<% 16
-  pixels |= shifted
-  nibble = third >> 4
-  cyuv_delta(yt, nibble, edit ypred)?
-  shifted = ypred <<% 24
-  pixels |= shifted
-  y.u32le[ly] = pixels
-  ly +%= 4
-  group +%= 1
-  guard group >= groups else read_group
+  repeat
+    triple = packed.u24le[at]
+    at +%= 3
+    first = triple & 255
+    second = triple >> 8 & 255
+    third = triple >> 16
+    if group == 0
+      upred = first & 240
+      vpred = second & 240
+      ypred = first & 15
+      ypred <<%= 4
+      goto write_first
+    nibble = first >> 4
+    cyuv_delta(ut, nibble, edit upred)?
+    nibble = second >> 4
+    cyuv_delta(vt, nibble, edit vpred)?
+    nibble = first & 15
+    cyuv_delta(yt, nibble, edit ypred)?
+    write_first:
+    u.u8[group] = upred
+    v.u8[group] = vpred
+    pixels = ypred
+    nibble = second & 15
+    cyuv_delta(yt, nibble, edit ypred)?
+    shifted = ypred <<% 8
+    pixels |= shifted
+    nibble = third & 15
+    cyuv_delta(yt, nibble, edit ypred)?
+    shifted = ypred <<% 16
+    pixels |= shifted
+    nibble = third >> 4
+    cyuv_delta(yt, nibble, edit ypred)?
+    shifted = ypred <<% 24
+    pixels |= shifted
+    y.u32le[ly] = pixels
+    ly +%= 4
+    group +%= 1
+  until group >= groups
 
 fn cyuv_row(packet:bytes, edit y u v:mutbytes, width height line mode aura)
   let copied

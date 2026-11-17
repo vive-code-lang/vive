@@ -60,15 +60,15 @@ private fn vp8_magnitude(src cfg:bytes, edit state, node) -> value
   end = cat +% 1
   invoke vp8_category_at(end) ?
   acc = 0
-  bits:
-  p = at
-  invoke vp8_category_probs(p) ?
-  drop(bit)
-  bit = vp8_bit(src, edit state, p)?
-  acc <<%= 1
-  acc +%= bit
-  at +%= 1
-  guard at >= end else bits
+  repeat
+    p = at
+    invoke vp8_category_probs(p) ?
+    drop(bit)
+    bit = vp8_bit(src, edit state, p)?
+    acc <<%= 1
+    acc +%= bit
+    at +%= 1
+  until at >= end
   invoke vp8_category_base(cat) ?
   value = cat +% acc
 
@@ -140,10 +140,10 @@ private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type conte
 fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start mx cols) -> next inner
   let q nz
   at = 0
-  clear:
-  coeff.u64le[at] = 0
-  at +%= 8
-  guard at >= 800 else clear
+  repeat
+    coeff.u64le[at] = 0
+    at +%= 8
+  until at >= 800
   top = mx *% 9
   left = cols *% 9
   if mx == 0
@@ -183,40 +183,40 @@ fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start m
     any = nz
     drop(nz)
   block = 0
-  block_loop:
-  if block < 16
-    a = block & 3
-    b = block >> 2
-    select.eq(type, lmode, 10, 3, 0)
-    select.eq(first, lmode, 10, 0, 1)
-    quant = base
-    goto contexts
-  k = block -% 16
-  n = k >> 2
-  n <<%= 1
-  n +%= 4
-  a = k & 1
-  b = k >> 1 & 1
-  a +%= n
-  b +%= n
-  type = 2
-  first = 0
-  quant = base +% 8
-  contexts:
-  ta = top +% a
-  la = left +% b
-  a = context[ta]
-  b = context[la]
-  sum = a +% b
-  pos = block <<% 5
-  size = 32
-  invoke vp8_coeff_block(src, cfg, coeff[pos,size], state, type, sum, ..) ?
-  context[ta] = nz
-  context[la] = nz
-  any +%= nz
-  drop(nz)
-  block +%= 1
-  guard block >= 24 else block_loop
+  repeat
+    if block < 16
+      a = block & 3
+      b = block >> 2
+      select.eq(type, lmode, 10, 3, 0)
+      select.eq(first, lmode, 10, 0, 1)
+      quant = base
+      goto contexts
+    k = block -% 16
+    n = k >> 2
+    n <<%= 1
+    n +%= 4
+    a = k & 1
+    b = k >> 1 & 1
+    a +%= n
+    b +%= n
+    type = 2
+    first = 0
+    quant = base +% 8
+    contexts:
+    ta = top +% a
+    la = left +% b
+    a = context[ta]
+    b = context[la]
+    sum = a +% b
+    pos = block <<% 5
+    size = 32
+    invoke vp8_coeff_block(src, cfg, coeff[pos,size], state, type, sum, ..) ?
+    context[ta] = nz
+    context[la] = nz
+    any +%= nz
+    drop(nz)
+    block +%= 1
+  until block >= 24
   done:
   any = 0 < any
   select.eq(inner, lmode, 10, 1, any)

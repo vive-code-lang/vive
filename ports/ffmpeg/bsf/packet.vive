@@ -40,11 +40,11 @@ private fn bsf_copy(src:bytes, dst:mutbytes)
   size = src.len
   i = 0
   guard size != 0 else done
-  copy:
-  value = src[i]
-  dst[i] = value
-  i +%= 1
-  guard i >= size else copy
+  repeat
+    value = src[i]
+    dst[i] = value
+    i +%= 1
+  until i >= size
   done:
 
 fn bsf_prepend(extra packet, edit dst:mutbytes) -> used

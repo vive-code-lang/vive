@@ -28,13 +28,13 @@ private fn webp_reverse_entry(edit value)
   v = value
   value = 0
   n = 8
-  next:
-  bit = v & 1
-  value <<%= 1
-  value +%= bit
-  v >>= 1
-  n -%= 1
-  guard 0 >= n else next
+  repeat
+    bit = v & 1
+    value <<%= 1
+    value +%= bit
+    v >>= 1
+    n -%= 1
+  until 0 >= n
 
 fn webp_literal(edit dst, edit pos, pixel variable shift)
   active = variable >>% shift
@@ -74,10 +74,10 @@ fn webp_tree(edit dst, edit pos, first variable shift)
   v = 0
   w = 3
   i = 0
-  length:
-  webp_put(dst, edit pos, v, w)?
-  i +%= 1
-  guard i >= 11 else length
+  repeat
+    webp_put(dst, edit pos, v, w)?
+    i +%= 1
+  until i >= 11
   static for field in [v, w]
     field = 1
     webp_put(dst, edit pos, v, w)?

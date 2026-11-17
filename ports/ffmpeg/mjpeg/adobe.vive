@@ -26,46 +26,46 @@ private fn jpeg_adobe_widen(edit state, dst, index w h)
   at = base +% 7
   offset = state[at]?
   y = h
-  row:
-  y -%= 1
-  if h == ch
-    y0 = y
-    y1 = y
-    goto start_row
-  y0 = y >> 1
-  y1 = y +% 1 >> 1
-  guard y1 >= ch else start_row
-  y1 = y0
-  start_row:
-  x = w
-  column:
-  x -%= 1
-  if w == cw
-    x0 = x
-    x1 = x
-    goto sample
-  x0 = x >> 1
-  x1 = x +% 1 >> 1
-  guard x1 >= cw else sample
-  x1 = x0
-  sample:
-  p = y0 *% cw +% offset
-  at = p +% x0
-  a = dst[at]
-  at = p +% x1
-  v = dst[at]
-  a = a +% v >> 1
-  q = y1 *% cw +% offset
-  at = q +% x0
-  b = dst[at]
-  at = q +% x1
-  v = dst[at]
-  b = b +% v >> 1
-  v = a +% b >> 1
-  at = y *% w +% x +% offset
-  dst[at] = v
-  guard 0 >= x else column
-  guard 0 >= y else row
+  repeat
+    y -%= 1
+    if h == ch
+      y0 = y
+      y1 = y
+      goto start_row
+    y0 = y >> 1
+    y1 = y +% 1 >> 1
+    guard y1 >= ch else start_row
+    y1 = y0
+    start_row:
+    x = w
+    repeat
+      x -%= 1
+      if w == cw
+        x0 = x
+        x1 = x
+        goto sample
+      x0 = x >> 1
+      x1 = x +% 1 >> 1
+      guard x1 >= cw else sample
+      x1 = x0
+      sample:
+      p = y0 *% cw +% offset
+      at = p +% x0
+      a = dst[at]
+      at = p +% x1
+      v = dst[at]
+      a = a +% v >> 1
+      q = y1 *% cw +% offset
+      at = q +% x0
+      b = dst[at]
+      at = q +% x1
+      v = dst[at]
+      b = b +% v >> 1
+      v = a +% b >> 1
+      at = y *% w +% x +% offset
+      dst[at] = v
+    until 0 >= x
+  until 0 >= y
   done:
 
 # A standalone FFmpeg frame starts zeroed. Keep padded DCT samples where
@@ -77,10 +77,10 @@ fn jpeg_prepare_alpha(edit state, dst)
   at = state[387]?
   at <<%= 1
   end = state[4]?
-  word:
-  dst.u16le[at] = 0
-  at +%= 2
-  guard at >= end else word
+  repeat
+    dst.u16le[at] = 0
+    at +%= 2
+  until at >= end
   done:
 
 # FFmpeg 8.1.1 widens horizontal uint16 samples but vertically copies or
@@ -95,51 +95,51 @@ private fn jpeg_stock_wide_alpha(edit state, dst)
   offset <<%= 1
   stride = w <<% 1
   y = 0
-  horizontal_row:
-  row = y *% stride +% offset
-  x = w
-  horizontal:
-  x -%= 1
-  left = x >> 1
-  right = x +% 1 >> 1
-  if right >= cw
-    right = left
-  at = left <<% 1
-  at = row +% at
-  a = dst.u16le[at]
-  at = right <<% 1
-  at = row +% at
-  b = dst.u16le[at]
-  value = a +% b >> 1
-  at = x <<% 1
-  at = row +% at
-  dst.u16le[at] = value
-  guard 0 >= x else horizontal
-  y +%= 1
-  guard y >= ch else horizontal_row
+  repeat
+    row = y *% stride +% offset
+    x = w
+    repeat
+      x -%= 1
+      left = x >> 1
+      right = x +% 1 >> 1
+      if right >= cw
+        right = left
+      at = left <<% 1
+      at = row +% at
+      a = dst.u16le[at]
+      at = right <<% 1
+      at = row +% at
+      b = dst.u16le[at]
+      value = a +% b >> 1
+      at = x <<% 1
+      at = row +% at
+      dst.u16le[at] = value
+    until 0 >= x
+    y +%= 1
+  until y >= ch
   bottom = h -% 1
   y = bottom
   guard y != 0 else done
-  vertical_row:
-  left = y >> 1
-  right = y +% 1 >> 1
-  if y == bottom
-    right = left
-  static for field in [left, right]
-    field = field *% stride +% offset
-  row = y *% stride +% offset
-  x = 0
-  octet:
-  at = left +% x
-  a = dst[at]
-  b = dst[right +% x]
-  value = a +% b >> 1
-  at = row +% x
-  dst[at] = value
-  x +%= 1
-  guard x >= w else octet
-  y -%= 1
-  guard 0 >= y else vertical_row
+  repeat
+    left = y >> 1
+    right = y +% 1 >> 1
+    if y == bottom
+      right = left
+    static for field in [left, right]
+      field = field *% stride +% offset
+    row = y *% stride +% offset
+    x = 0
+    repeat
+      at = left +% x
+      a = dst[at]
+      b = dst[right +% x]
+      value = a +% b >> 1
+      at = row +% x
+      dst[at] = value
+      x +%= 1
+    until x >= w
+    y -%= 1
+  until 0 >= y
   done:
 
 # The 8-bit FFmpeg Adobe output folds inverted K into three color planes
@@ -171,40 +171,40 @@ fn jpeg_adobe_output(edit state, edit dst)
   h = state[1]?
   area = w *% h
   i = 0
-  planes:
-  jpeg_adobe_widen(edit state, dst, i, w, h)?
-  i +%= 1
-  guard i >= n else planes
+  repeat
+    jpeg_adobe_widen(edit state, dst, i, w, h)?
+    i +%= 1
+  until i >= n
   guard layout != 12 else done
   i = 0
-  pixel:
-  at = i
-  r = dst[at]
-  p = at +% area
-  g = dst[p]
-  q = p +% area
-  b = dst[q]
-  at = q +% area
-  k = dst[at]
-  dst[at] = 255
-  if layout == 14
+  repeat
+    at = i
+    r = dst[at]
+    p = at +% area
+    g = dst[p]
+    q = p +% area
+    b = dst[q]
+    at = q +% area
+    k = dst[at]
+    dst[at] = 255
+    if layout == 14
+      k *%= 257
+      static for field in [r, g, b]
+        field = field *% k >> 16
+      dst[i] = g
+      dst[p] = b
+      dst[q] = r
+      goto next
     k *%= 257
-    static for field in [r, g, b]
-      field = field *% k >> 16
-    dst[i] = g
-    dst[p] = b
-    dst[q] = r
-    goto next
-  k *%= 257
-  r = (255 -% r) *% k >> 16
-  static for field in [g, b]
-    field = (128 -% field) *% k
-    sar(field, field, 16, 64)
-    field +%= 128
-  dst[i] = r
-  dst[p] = g
-  dst[q] = b
-  next:
-  i +%= 1
-  guard i >= area else pixel
+    r = (255 -% r) *% k >> 16
+    static for field in [g, b]
+      field = (128 -% field) *% k
+      sar(field, field, 16, 64)
+      field +%= 128
+    dst[i] = r
+    dst[p] = g
+    dst[q] = b
+    next:
+    i +%= 1
+  until i >= area
   done:

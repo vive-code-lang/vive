@@ -109,11 +109,11 @@ fn wv_median_fields(data, edit state, stereo)
   while ch < channels
     at = ch *% 28
     i = 0
-    median:
-    sample(data, edit pos, state, at)?
-    at +%= 4
-    i +%= 1
-    guard i >= 3 else median
+    repeat
+      sample(data, edit pos, state, at)?
+      at +%= 4
+      i +%= 1
+    until i >= 3
     ch +%= 1
 
 fn wv_hybrid_fields(data, edit state, stereo bitrate)
@@ -122,21 +122,21 @@ fn wv_hybrid_fields(data, edit state, stereo bitrate)
   pos = 0
   ch = 0
   guard bitrate != 0 else rates
-  levels:
-  at = ch *% 28 +% 12
-  sample(data, edit pos, state, at)?
-  ch +%= 1
-  guard ch >= channels else levels
+  repeat
+    at = ch *% 28 +% 12
+    sample(data, edit pos, state, at)?
+    ch +%= 1
+  until ch >= channels
   rates:
   ch = 0
-  rate:
-  at = ch *% 28 +% 20
-  code = data.u16le[pos]
-  pos +%= 2
-  code <<%= 16
-  state.u32le[at] = code
-  ch +%= 1
-  guard ch >= channels else rate
+  repeat
+    at = ch *% 28 +% 20
+    code = data.u16le[pos]
+    pos +%= 2
+    code <<%= 16
+    state.u32le[at] = code
+    ch +%= 1
+  until ch >= channels
   ch = 0
   guard pos < size else clear
   delta:

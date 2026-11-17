@@ -97,13 +97,13 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
       # eight-byte words and finish the short tail, including incomplete RGB triples.
       copies = pixels
       guard copies >= 8 else literal_tail
-      literal_word:
-      bytes.read(color, src, source, u64le) ?
-      bytes.write(dst, at, u64le, color) ?
-      source +%= 8
-      at +%= 8
-      copies -%= 8
-      guard 8 > copies else literal_word
+      repeat
+        bytes.read(color, src, source, u64le) ?
+        bytes.write(dst, at, u64le, color) ?
+        source +%= 8
+        at +%= 8
+        copies -%= 8
+      until 8 > copies
       literal_tail:
       guard copies != 0 else advance
       literal_byte:
@@ -127,12 +127,12 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
     third = two >> 8
     two <<%= 40
     third +%= two
-    repeat_eight:
-    static for field in [first, second, third]
-      bytes.write(dst, at, u64le, field) ?
-      at +%= 8
-    copies -%= 8
-    guard 8 > copies else repeat_eight
+    repeat
+      static for field in [first, second, third]
+        bytes.write(dst, at, u64le, field) ?
+        at +%= 8
+      copies -%= 8
+    until 8 > copies
     guard copies != 0 else advance
     repeat_pixel:
     bytes.write(dst, at, u24le, color) ?

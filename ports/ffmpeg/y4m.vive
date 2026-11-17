@@ -219,11 +219,11 @@ private fn y4m_reduce(edit num den)
   b = den
   q = 0
   r = 0
-  gcd:
-  divmod(q, r, a, b) ?
-  a = b
-  b = r
-  guard 0 >= b else gcd
+  repeat
+    divmod(q, r, a, b) ?
+    a = b
+    b = r
+  until 0 >= b
   guard a != 1 else done
   static for field in [num, den]
     divmod(field, r, field, a) ?

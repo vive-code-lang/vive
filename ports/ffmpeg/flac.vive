@@ -25,32 +25,30 @@ private fn flac_stereo(edit a b:owner, count assignment bps)
   span = 1 <<% bps
   bias = span >> 1
   i = 0
-  next:
-  guard i < count else done
-  load:
-  left = a[i]?
-  right = b[i]?
-  if assignment == 8
+  while i < count
+    load:
+    left = a[i]?
+    right = b[i]?
+    if assignment == 8
+      right = left -% right
+      goto range
+    if assignment == 9
+      left +%= right
+      goto range
+    guard assignment == 10
+    # left = mid + ceil(side / 2), including negative odd side values.
+    half = right +% 1
+    sar(half, half, 1, 64)
+    left +%= half
     right = left -% right
-    goto range
-  if assignment == 9
-    left +%= right
-    goto range
-  guard assignment == 10
-  # left = mid + ceil(side / 2), including negative odd side values.
-  half = right +% 1
-  sar(half, half, 1, 64)
-  left +%= half
-  right = left -% right
-  range:
-  static for field in [left, right]
-    guard (field +% bias) < span
-  a[i] = left
-  b[i] = right
-  drop(left)
-  drop(right)
-  i +%= 1
-  goto next
+    range:
+    static for field in [left, right]
+      guard (field +% bias) < span
+    a[i] = left
+    b[i] = right
+    drop(left)
+    drop(right)
+    i +%= 1
   done:
 
 private fn flac_write_plane(edit dst:mutbytes, edit samples:owner, count bps target)
@@ -116,11 +114,11 @@ private fn flac_surround(edit src:bytes, edit dst:mutbytes, edit pos block, chan
   owner.new(plane, block) ?
   owner.new(packed, total) else drop_plane
   channel = 0
-  next:
-  invoke flac_subframe(.., block, bps, plane) else drop_packed
-  invoke flac_collect_plane(.., block, channel, channels) else drop_packed
-  channel +%= 1
-  guard channel >= channels else next
+  repeat
+    invoke flac_subframe(.., block, bps, plane) else drop_packed
+    invoke flac_collect_plane(.., block, channel, channels) else drop_packed
+    channel +%= 1
+  until channel >= channels
   invoke flac_end(.., used) else drop_packed
   invoke flac_write_plane(dst, packed, total, ..) else drop_packed
   drop(packed)

@@ -144,21 +144,21 @@ private fn horizontal_sums(src, sums:mutbytes, at stride unit side)
     y = 0
     dst = 0
     first = at -% stride -% stride
-    next_row:
-    pos = first
-    x = 0
-    pixel:
-    v = six(src, pos, column, unit)?
-    v &= 0xffffffff
-    sums.u32le[dst] = v
-    drop(v)
-    dst +%= 4
-    pos +%= unit
-    x +%= 1
-    guard x >= side else pixel
-    first +%= stride
-    y +%= 1
-    guard y >= rows else next_row
+    repeat
+      pos = first
+      x = 0
+      repeat
+        v = six(src, pos, column, unit)?
+        v &= 0xffffffff
+        sums.u32le[dst] = v
+        drop(v)
+        dst +%= 4
+        pos +%= unit
+        x +%= 1
+      until x >= side
+      first +%= stride
+      y +%= 1
+    until y >= rows
     return
   fail
 
@@ -182,31 +182,31 @@ private fn transfer(src, edit dst:mutbytes, so doff ss ds side unit avg)
   sr = so
   dr = doff
   row = 0
-  next_row:
-  col = 0
-  si = sr
-  di = dr
-  word:
-  invoke load_chunk(src, si, chunk, a) ?
-  if avg != 0
-    invoke load_chunk(dst, di, chunk, b) ?
-    mix = a ^ b
-    a &= b
-    a +%= mix
-    mix >>= 1
-    mix &= mask
-    a -%= mix
-    drop(b)
-  store_chunk(dst, di, chunk, a)?
-  drop(a)
-  si +%= chunk
-  di +%= chunk
-  col +%= chunk
-  guard col >= width else word
-  sr +%= ss
-  dr +%= ds
-  row +%= 1
-  guard row >= side else next_row
+  repeat
+    col = 0
+    si = sr
+    di = dr
+    repeat
+      invoke load_chunk(src, si, chunk, a) ?
+      if avg != 0
+        invoke load_chunk(dst, di, chunk, b) ?
+        mix = a ^ b
+        a &= b
+        a +%= mix
+        mix >>= 1
+        mix &= mask
+        a -%= mix
+        drop(b)
+      store_chunk(dst, di, chunk, a)?
+      drop(a)
+      si +%= chunk
+      di +%= chunk
+      col +%= chunk
+    until col >= width
+    sr +%= ss
+    dr +%= ds
+    row +%= 1
+  until row >= side
 
 fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) -> out
   let unit at v
@@ -262,21 +262,21 @@ fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) 
   maximum -%= 1
   i = 0
   dst = 0
-  next_row:
-  pos = at
-  j = 0
-  pixel:
-  v = interpolate(src, sums, pos, mid, stride, row, unit, maximum, x, y)?
-  put(prediction, dst, unit, v)?
-  drop(v)
-  pos +%= unit
-  dst +%= unit
-  mid +%= 4
-  j +%= 1
-  guard j >= side else pixel
-  at +%= stride
-  i +%= 1
-  guard i >= side else next_row
+  repeat
+    pos = at
+    j = 0
+    repeat
+      v = interpolate(src, sums, pos, mid, stride, row, unit, maximum, x, y)?
+      put(prediction, dst, unit, v)?
+      drop(v)
+      pos +%= unit
+      dst +%= unit
+      mid +%= 4
+      j +%= 1
+    until j >= side
+    at +%= stride
+    i +%= 1
+  until i >= side
   done:
   return side *% side
 
