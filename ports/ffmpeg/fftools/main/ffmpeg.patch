@@ -1,7 +1,6 @@
 --- a/fftools/ffmpeg.c
 +++ b/fftools/ffmpeg.c
-@@ -881,59 +881,6 @@
-     return 0;
+@@ -882,58 +882,5 @@
  }
  
 -/*
