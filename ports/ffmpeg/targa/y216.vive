@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Pinnacle TARGA CineWave, derived from FFmpeg's targa_y216dec.c.
+places: word
+arithmetic wrapping
+
+fn tga_y216_row src:bytes edit y:mutbytes edit u:mutbytes edit v:mutbytes pairs big
+  at, x, c = 0, 0, 0
+  while c < pairs * 2
+    odd = x + 2
+    static for (plane, pos) in [(u, c), (y, x), (v, c), (y, odd)]
+      sample = src.u16(big)[at]
+      sample = ((sample << 2) | (sample >> 14)) & 65535
+      plane.u16(big)[pos] = sample
+      at += 2
+    x += 4
+    c += 2
