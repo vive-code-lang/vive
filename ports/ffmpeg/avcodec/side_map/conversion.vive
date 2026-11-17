@@ -1,0 +1,51 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/byte_copy.vive
+import ../../../../core/std/byte_ranges.vive
+places: word
+arithmetic wrapping
+namespace csm
+
+extern c source_info job -> kind data length = ff_vive_csm_source
+extern c map_length -> count = ff_vive_csm_count
+extern c mapping index -> packet frame = ff_vive_csm_mapping
+extern c packet_padding -> padding max_bytes = ff_vive_csm_limits
+extern c new_storage job bytes -> allocated = ff_vive_csm_allocate
+extern c copy_payload job src count capacity = ff_vive_csm_copy
+extern c publish job kind length flags -> added = ff_vive_csm_publish
+extern c discard job = ff_vive_csm_discard
+extern c failures -> invalid no_memory = ff_vive_csm_errors
+
+fn image src:bytes edit dst:mutbytes -> copied
+  size = byte_copy(src, edit dst)?
+  byte_fill(edit dst, size, dst.len - size, 0)?
+  return size
+
+fn convert job to_frame flags -> status
+  kind, data, length = source_info(job)?
+  invalid, no_memory = failures()?
+  count = map_length()?
+  for i in 0..count
+    packet, frame = mapping(i)?
+    src = frame
+    dest = packet
+    if to_frame != 0
+      src = packet
+      dest = frame
+    if kind == src
+      if length != 0 && data == 0 return invalid
+      # Filling the final owner first keeps a source view of the old
+      # destination alive until the copy is complete.
+      capacity = length
+      if to_frame == 0
+        padding, max_bytes = packet_padding()?
+        if length > max_bytes - padding return no_memory
+        capacity += padding
+      fresh = new_storage(job, capacity)?
+      if fresh == 0 return no_memory
+      copy_payload job data length capacity ?
+      added = publish(job, dest, length, flags)?
+      if added == 0
+        discard job ?
+        return no_memory
+      return 0
+  return invalid
