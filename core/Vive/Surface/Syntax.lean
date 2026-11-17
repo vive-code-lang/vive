@@ -482,8 +482,7 @@ mutual
           -- Custody facts are keyed by statement site. Each arm needs its own
           -- authored site rather than sharing the outer return marker.
           if (← get).moduleLimits then
-            modify fun c => {c with statementHeads := c.statementHeads.insert
-              (arrow.line,arrow.column) arrow}
+            modify fun c => {c with statementHeads := c.statementHeads.insert (arrow.line,arrow.column) arrow}
           arms := arms.push (tag,payload,#[.ret arrow.toSite (some result)])
         expect ";"
         -- statement records the outer return head for this actual match site.
