@@ -59,6 +59,24 @@ private def callables (source : String) (file : Option String) (exportedOnly := 
       calls := calls.insert d.name ⟨d.params,frame,none,[],none⟩
   return calls
 
+/-- Offset zero begins the first row. Each endpoint counts elements of the
+    declared width, including every decoded byte of a u8 string. -/
+private def finishBlock (result : Module) (d : Declaration) : Except String Module := do
+  let ["table",name,width,"offsets",index,indexWidth] := d.words |
+    return {result with declarations := result.declarations.push d}
+  let mut count := 0
+  let mut endpoints := #[{d.header with words := ["0"]}]
+  for row in d.body do
+    for item in row.words do
+      if width == "u8" && item.startsWith "\"" then
+        let bytes ← (Core.ByteLiterals.decode item).mapError fun msg => s!"{row.location}: {msg}"
+        count := count + bytes.size
+      else count := count + 1
+    endpoints := endpoints.push {row with words := [toString count]}
+  let header := fun n w => {d.header with words := (if d.isPrivate then ["private"] else []) ++ ["table",n,w]}
+  let tables := result.declarations.push {d with header := header name width}
+  return {result with declarations := tables.push {header := header index indexWidth, body := endpoints}}
+
 private def parseCoreBody (source : String) (file : Option String := none) (imports : Surface.Frame.Callables := {}) : Except String Module := do
   let path := file.getD "<source>"
   let calls ← if hasLogical source then do
@@ -146,7 +164,7 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
     let line := { number, words, file : Line }
     if let some d := current then
       if words == ["end"] then
-        result := { result with declarations := result.declarations.push d }
+        result ← finishBlock result d
         current := none
       else current := some { d with body := d.body.push line }
     else
