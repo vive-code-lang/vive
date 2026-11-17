@@ -1,3 +1,6 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../core/std/ambient_f32.vive
+import ../../core/std/ambient_f64.vive
 places: word
 
 # FFmpeg's fixed precision clip takes a signed 32-bit result. Arithmetic
@@ -17,12 +20,132 @@ static for (kind, width) in [(small, 32), (wide, 64)]
     sar sample sample 8 width
     invoke clip_s16 sample ?
 
-private map narrow inplace u16le scale_small with word
-private map wide inplace u16le scale_wide with word
+places src:bytes
+places dst:mutbytes
 
+private fn scale_u8(edit sample, gain)
+  sample -%= 128
+  sample *%= gain
+  sample +%= 128
+  sar sample sample 8 64
+  sample +%= 128
+  if sample > 255
+    sar sample sample 63 64
+    sample ^= 255
+    sample &= 255
+
+private fn scale_s32(edit sample, factor)
+  gain = factor & 0x7fffffff
+  rounding = factor >> 32
+  sext sample sample 32
+  sample *%= gain
+  if rounding == 1
+    # Inside the signed output range the Q8 product fits in 40 bits, so
+    # binary64 represents it exactly. rint observes the caller's rounding.
+    if (sample +% 0x8000000000) > 0xffffffff00
+      sar sample sample 63 64
+      sample = (sample ^ 0x7fffffff) & 0xffffffff
+      return
+    let x unit q rounded:f64
+    fp.from_bits unit 0x3f70000000000000
+    ambient_f64_from_i64 sample x ?
+    ambient_f64_mul x unit q ?
+    ambient_f64_rint q rounded ?
+    bits = ambient_f64_trunc_i32(rounded)?
+    sample = bits & 0xffffffff
+    return
+  # Portable fixed arithmetic rounds halves upward. The symmetric
+  # arithmetic rounds halves away from zero and reserves INT_MIN.
+  bias = 128
+  if rounding == 2 && (sample >> 63)
+    bias = 127
+  sample +%= bias
+  sar sample sample 8 64
+  if (sample +% 0x80000000) > 0xffffffff
+    sar sample sample 63 64
+    sample ^= 0x7fffffff
+  sample &= 0xffffffff
+  if rounding == 2 && sample == 0x80000000
+    sample = 0x80000001
+
+private fn scale_f32(edit sample, gain)
+  let x g product:f32
+  fp.from_bits x sample ?
+  fp.from_bits g gain ?
+  ambient_f32_mul x g product ?
+  sample = product.bits
+
+private fn scale_f64(edit sample, gain)
+  let x g product:f64
+  fp.from_bits x sample
+  fp.from_bits g gain
+  ambient_f64_mul x g product ?
+  sample = product.bits
+
+# A zero-length source selects the writable destination as the input.
+# Disjoint planes read their original samples directly.
+static for (name, layout, worker) in [
+  (u8, u8, scale_u8),
+  (narrow16le, u16le, scale_small), (narrow16be, u16be, scale_small),
+  (wide16le, u16le, scale_wide), (wide16be, u16be, scale_wide),
+  (s32le, u32le, scale_s32), (s32be, u32be, scale_s32),
+  (f32le, u32le, scale_f32), (f32be, u32be, scale_f32),
+  (f64le, u64le, scale_f64), (f64be, u64be, scale_f64)
+]
+  private map write_{name} layout layout worker with word
+  private map edit_{name} inplace layout worker with word
+  private fn apply_{name} src dst gain -> count
+    if src.len == 0
+      invoke edit_{name} dst gain count ?
+      return
+    invoke write_{name} src dst gain count ?
+
+# FFmpeg negotiates exactly five packed scalar representations. Planar and
+# interleaved AVFrames supply different views of the same sample operation.
+fn volume_plane src dst format big gain_q8 gain_bits rounding -> count
+  if format < 3
+    guard gain_q8 <= 0x7fffffff
+    if format == 0
+      apply_u8 .. gain_q8 count ?
+      return
+    if format == 1
+      if gain_q8 < 65536
+        if big
+          apply_narrow16be .. gain_q8 count ?
+          return
+        apply_narrow16le .. gain_q8 count ?
+        return
+      if big
+        apply_wide16be .. gain_q8 count ?
+        return
+      apply_wide16le .. gain_q8 count ?
+      return
+    factor = (rounding <<% 32) | gain_q8
+    if big
+      apply_s32be .. factor count ?
+      return
+    apply_s32le .. factor count ?
+    return
+  if format == 3
+    let value:f64, single:f32
+    fp.from_bits value gain_bits
+    ambient_f32_from_f64 value single ?
+    gain = single.bits
+    if big
+      apply_f32be .. gain count ?
+      return
+    apply_f32le .. gain count ?
+    return
+  guard format == 4
+  if big
+    apply_f64be .. gain_bits count ?
+    return
+  apply_f64le .. gain_bits count ?
+
+# Direct fixed-S16 entry used to qualify the full signed sample domain.
 fn volume_s16le edit plane:mutbytes gain -> out
   guard gain <= 0x7fffffff
   if gain < 65536
-    invoke narrow plane gain out ?
+    invoke edit_narrow16le plane gain out ?
     return
-  invoke wide plane gain out ?
+  invoke edit_wide16le plane gain out ?

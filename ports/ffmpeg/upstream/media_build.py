@@ -25,7 +25,7 @@ from pcm24_build import library as pcm24_library
 from png_build import ENTRIES as PNG_ENTRIES, library as png_library
 from qoi_build import library as qoi_library
 from qtrle_encode_build import library as qtrle_library
-from volume_build import library as volume_library
+from volume_build import VOLUME_ROOTS, library as volume_library
 from y4m_build import library as y4m_library
 sys.path.insert(0, str(PORT))
 from avfilter.settb.build import library as settb_library
@@ -98,7 +98,7 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
            **SWR_CALLERS, "libavfilter/vf_transpose": ("transpose_slice",),
            "libavformat/yuv4mpegdec": ("y4m_select", "y4m_size", "y4m_packet", "y4m_seek"),
            "libavformat/yuv4mpegenc": ("y4m_size", "y4m_write_header", "y4m_write_frame", "y4m_plane", "y4m_range"),
-           "libavfilter/af_volume": ("volume_s16le",),
+           "libavfilter/af_volume": VOLUME_ROOTS,
            "libavfilter/settb": ("settb_config", "settb_activate"),
            "libavfilter/vsrc_testsrc": ("allrgb_row", "allyuv_row", "allrgb_init", "allrgb_config",
                                         "allrgb_activate", "allrgb_paint", "allrgb_uninit")}

@@ -57,7 +57,7 @@ def output(run):
 def native_kernel(builds, work, cc):
     shared = work / "volume.so"
     subprocess.run([*cc, "-dynamiclib" if sys.platform == "darwin" else "-shared",
-                    builds / "link/volume.o", "-o", shared], check=True)
+                    builds / "link/volume_s16le.o", "-o", shared], check=True)
     fn = ctypes.CDLL(str(shared)).vive_volume_s16le
     fn.argtypes = [ctypes.c_void_p, ctypes.c_size_t, ctypes.c_uint64, ctypes.POINTER(ctypes.c_uint64)]
     fn.restype = ctypes.c_bool
@@ -133,9 +133,9 @@ def main (args : List String) : IO Unit := do
                     *map(str, gains)], cwd=reference_core, check=True)
 
 
-def negative_control(builds, work, cc, fallback):
-    # Replace only the external symbol at link time. A marker proves that the
-    # selected FFmpeg path calls it, and an absent marker proves native fallback.
+def negative_control(builds, work, cc, formats):
+    # Interpose the plane worker. Keep the checked frame and control workers
+    # in the actual FFmpeg graph, including their handling of a refused plane.
     lines = subprocess.check_output(["make", "-snW", "libavfilter/libavfilter.a", "V=1", "ffmpeg_g"],
                                     cwd=builds/"vive", text=True).splitlines()
     links = [shlex.split(x) for x in lines if " -o ffmpeg_g " in x and "-lvive_volume" in x]
@@ -144,7 +144,7 @@ def negative_control(builds, work, cc, fallback):
     subprocess.run([*cc, "-std=c11", "-I", UP, "-c", UP/"volume_refusal.c", "-o", obj], check=True)
     link = links[0]
     link[link.index("ffmpeg_g")] = str(exe)
-    link[link.index("-lvive_volume")] = str(obj)
+    link.insert(link.index("-lvive_volume"), str(obj))
     subprocess.run(link, cwd=builds/"vive", check=True)
     controls = []
     original = DOMAIN[:6144]
@@ -155,11 +155,14 @@ def negative_control(builds, work, cc, fallback):
             marker = f"Vive volume probe {mode} call {call} gain 384".encode()
             assert r.returncode and not r.stdout and marker in r.stderr, (fmt,call,r.returncode,r.stderr)
             controls.append([fmt,call,mode])
-    for precision,replay,fmt,factor in [(*x,"1.5") for x in fallback] + [
-            ("fixed","drop","s16","0"),("fixed","drop","s16","-0.5"),("fixed","drop","s16","1")]:
+    for precision, replay, fmt in formats:
+        env = dict(os.environ, VIVE_VOLUME_PROBE="refuse", VIVE_VOLUME_PLANE="1")
+        run = cli(exe,original,"1.5",channels=2,filters=["aformat=sample_fmts="+fmt],
+                  precision=precision,replaygain=replay,env=env)
+        assert run.returncode and not run.stdout and b"Vive volume probe refuse call 1" in run.stderr
+    for factor in ("0","-0.5","1"):
         env = dict(os.environ,VIVE_VOLUME_PROBE="refuse",VIVE_VOLUME_PLANE="1")
-        r = cli(exe,original,factor,channels=2,filters=["aformat=sample_fmts="+fmt],
-                precision=precision,replaygain=replay,env=env)
+        r = cli(exe,original,factor,channels=2,filters=["aformat=sample_fmts=s16"],env=env)
         assert not r.returncode and b"Vive volume probe" not in r.stderr
     return controls
 
@@ -168,7 +171,7 @@ def big_endian_control(builds, work, cc):
     exe = work / "volume-big-endian"
     subprocess.run([*cc, "-std=c11", "-O2", "-I" + str(builds/"vive"),
                     "-I" + str(builds/"src-vive"), "-I" + str(UP), UP/"volume_endian.c",
-                    builds/"link/libvive_volume.a", "-o", exe], check=True)
+                    builds/"link/libvive_volume.a", "-lm", "-o", exe], check=True)
     subprocess.run([exe], check=True)
 
 
@@ -213,19 +216,19 @@ def check(builds, work, cc, lake, volume_source, reference_core):
         compare_bytes("graph sample order", outputs[0], model(data,384))
         graph_cases.append([fmt,channels,packet,"shared" if shared else "writable"])
     original = DOMAIN[:6144]
-    fallback = [("fixed","drop","u8"), ("fixed","drop","s32"), ("float","drop","flt"),
+    formats = [("fixed","drop","u8"), ("fixed","drop","s32"), ("float","drop","flt"),
                 ("double","drop","dbl"), ("fixed","ignore","s16"), ("fixed","track","s16p"),
                 ("fixed","album","s16p")]
-    for precision, replay, fmt in fallback:
+    for precision, replay, fmt in formats:
         runs=[output(cli(exe,original,"1.5",channels=2,filters=["aformat=sample_fmts="+fmt],
                          precision=precision,replaygain=replay)) for exe in ff.values()]
         compare_bytes(f"upstream {precision}/{replay}/{fmt}",runs[1],runs[0])
-    negatives = negative_control(builds,work,cc,fallback)
+    negatives = negative_control(builds,work,cc,formats)
     big_endian_control(builds,work,cc)
     return {"ffmpeg_commit":REVISION,"q8_gains":GAINS,"all_signed_inputs_per_gain":65536,
             "fractional_or_negative_factors":factors,"reference_checked":bool(lake),"graph_cases":graph_cases,
             "verified_frame_fields":["sample_fmt","ch_layout","sample_rate","nb_samples","pts","duration","metadata","buffer ownership","time_base"],
-            "native_fallback_cases":fallback,"negative_controls":negatives,"simulated_big_endian_planes":True,"odd_bytes_and_invalid_gain_unchanged":True}
+            "checked_format_cases":formats,"negative_controls":negatives,"simulated_big_endian_planes":True,"odd_bytes_and_invalid_gain_unchanged":True}
 
 
 def bench(builds, work, out, cc, blocks, cycles, gain):
