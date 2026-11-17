@@ -15,6 +15,8 @@ __attribute__((constructor)) static void select_cpu(void)
 
 #ifndef VIVE_FLOAT_CPU_ONLY
 static unsigned alias_calls[3], window_calls[3], denied[3], requant_calls, positive_escapes, negative_escapes;
+static unsigned stereo_calls, stereo_refused;
+static uint64_t intensity_lines;
 static bool active;
 
 void mpa_probe_begin(void) { active = true; }
@@ -23,6 +25,7 @@ void mpa_probe_end(void)
     fprintf(stderr, "DSP %u %u %u %u %u %u %u %u\n", alias_calls[0], alias_calls[1],
             alias_calls[2], window_calls[0], window_calls[1], window_calls[2], denied[0], denied[1]);
     fprintf(stderr, "REQUANT %u %u %u %u\n", requant_calls, positive_escapes, negative_escapes, denied[2]);
+    fprintf(stderr, "STEREO %u %llu %u\n", stereo_calls, (unsigned long long)intensity_lines, stereo_refused);
     active = false;
 }
 
@@ -58,6 +61,37 @@ bool __wrap_vive_mp3_requant_float(const uint8_t *quant, size_t nq, const uint8_
                 negative_escapes += sample <= -15;
             }
         }
+    }
+    return ok;
+}
+
+bool __real_vive_mp3_stereo_float(uint8_t *, size_t, uint8_t *, size_t, const uint8_t *, size_t,
+                                  uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t,
+                                  uint64_t *);
+bool __wrap_vive_mp3_stereo_float(uint8_t *left, size_t nl, uint8_t *right, size_t nr,
+                                  const uint8_t *factors, size_t ns, uint64_t rate, uint64_t block,
+                                  uint64_t mixed, uint64_t lsf, uint64_t compress, uint64_t mode,
+                                  uint64_t big, uint64_t *lines)
+{
+    const bool reject = active && mode && !stereo_refused && getenv("VIVE_FLOAT_REFUSE");
+    uint8_t saved_left[2304], saved_right[2304];
+    if (reject) {
+        assert(nl == sizeof(saved_left) && nr == sizeof(saved_right));
+        memcpy(saved_left, left, nl);
+        memcpy(saved_right, right, nr);
+        *lines = 107;
+        assert(!fesetround(FE_UPWARD));
+    }
+    bool ok = __real_vive_mp3_stereo_float(left, nl, right, nr, factors, ns, rate, block,
+                                            mixed, lsf, compress, mode, big, lines);
+    if (reject) {
+        assert(!fesetround(FE_TONEAREST));
+        assert(!ok && *lines == 107 && !memcmp(saved_left, left, nl) && !memcmp(saved_right, right, nr));
+        stereo_refused++;
+    } else if (active) {
+        assert(ok && *lines <= 576);
+        stereo_calls++;
+        intensity_lines += *lines;
     }
     return ok;
 }

@@ -2,8 +2,10 @@
 
 Both registered Layer III decoders share the checked packet reader. In
 `mp3float`, Surface also requantizes the spectral coefficients, computes
-antialias butterflies, and applies the 32-sample synthesis window. Upstream
-still computes float stereo, IMDCT and DCT32 and owns the public frames.
+joint stereo and antialias butterflies, and applies the 32-sample synthesis
+window. Fixed and float stereo share the band traversal and cutoffs. Each uses
+its own sample arithmetic. Upstream still computes float IMDCT and DCT32
+and owns the public frames. [Stereo](../stereo.vive)
 
 The scalar build probe measures whether the FFmpeg C compiler contracts a
 multiply and add, and whether it negates a completed dot product. These choices

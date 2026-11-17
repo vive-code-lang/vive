@@ -1,11 +1,18 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #include <assert.h>
+#include <fenv.h>
 #include <stdbool.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
 
-bool vive_mp3_stereo_fixed(uint8_t*,size_t,uint8_t*,size_t,const uint8_t*,size_t,uint64_t,uint64_t,
+#if VIVE_STEREO_FLOAT
+#define checked_stereo vive_mp3_stereo_float
+#else
+#define checked_stereo vive_mp3_stereo_fixed
+#endif
+
+bool checked_stereo(uint8_t*,size_t,uint8_t*,size_t,const uint8_t*,size_t,uint64_t,uint64_t,
                            uint64_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t*);
 void ref_init(void);
 unsigned ref_stereo(int32_t*,int32_t*,const uint8_t*,unsigned,unsigned,unsigned,unsigned,unsigned,unsigned);
@@ -14,7 +21,12 @@ static uint32_t word(unsigned i,unsigned salt) {
     uint32_t x=i+71*salt+5;
     x=(x^(x>>16))*UINT32_C(0x85ebca6b);
     x=(x^(x>>13))*UINT32_C(0xc2b2ae35);
-    return x^(x>>16);
+    x ^= x >> 16;
+#if VIVE_STEREO_FLOAT
+    return (x & 0x807fffffu) | ((40 + (x >> 24) % 152) << 23);
+#else
+    return x;
+#endif
 }
 
 static void pack(uint8_t *dst,const int32_t *src,unsigned big) {
@@ -26,7 +38,11 @@ static unsigned pairs, barriers, all_intensity, some_intensity;
 
 static void compare(unsigned rate,unsigned block,unsigned mixed,unsigned lsf,unsigned parity,unsigned mode,
                     unsigned profile,int barrier) {
+#if VIVE_STEREO_FLOAT
+    const uint32_t rails[]={0,1,0x33800000,0x80000000,0xbf800000,0x80000001,0x7fffff,0x40000000};
+#else
     const uint32_t rails[]={0,1,UINT32_MAX,INT32_MIN,INT32_MAX,0x80000001,0x7ffffffe,0x40000000};
+#endif
     int32_t left[576],right[576],expect_l[576],expect_r[576];
     uint8_t sf[40],saved_sf[40];
     unsigned seed=rate*7+block+lsf+mixed+parity;
@@ -35,7 +51,13 @@ static void compare(unsigned rate,unsigned block,unsigned mixed,unsigned lsf,uns
         left[i]=profile%2 ? rails[(i+seed)%8] : word(i,seed);
         right[i]=profile==0 ? word(i,seed+9) : profile==4 && i<180 && i%19==1 ? rails[(i+1)%8] : 0;
     }
-    if(barrier>=0) right[barrier]=INT32_MIN;
+#if VIVE_STEREO_FLOAT
+    for (unsigned i=0; i<576; ++i)
+        if (right[i] == 0 && i % 2) right[i] = INT32_MIN;
+    if (barrier >= 0) right[barrier] = 0x80000001;
+#else
+    if (barrier >= 0) right[barrier] = INT32_MIN;
+#endif
     for(unsigned i=0;i<40;++i) {
         unsigned pos=(i+seed)%(lsf?16:7);
         sf[i]=profile==2 && i%5==2 ? 255 : profile==3 && i%4==1 ? (lsf?16:7) : pos;
@@ -47,7 +69,7 @@ static void compare(unsigned rate,unsigned block,unsigned mixed,unsigned lsf,uns
         memset(l,0xa5,sizeof l); memset(r,0x5a,sizeof r);
         pack(l+1,left,big); pack(r+1,right,big);
         uint64_t hits=UINT64_MAX;
-        assert(vive_mp3_stereo_fixed(l+1,2304,r+1,2304,sf,40,rate,block,mixed,lsf,compress,mode,big,&hits));
+        assert(checked_stereo(l+1,2304,r+1,2304,sf,40,rate,block,mixed,lsf,compress,mode,big,&hits));
         assert(hits==intensity);
         pack(want,expect_l,big); assert(!memcmp(l+1,want,sizeof want));
         pack(want,expect_r,big); assert(!memcmp(r+1,want,sizeof want));
@@ -63,7 +85,7 @@ static unsigned refusals(void) {
     uint64_t result=0x123456;
     unsigned cases=0;
 #define REFUSE(l,ln,r,rn,s,sn,rate,block,mixed,lsf,comp,mode,big) do { \
-    assert(!vive_mp3_stereo_fixed(l,ln,r,rn,s,sn,rate,block,mixed,lsf,comp,mode,big,&result)); \
+    assert(!checked_stereo(l,ln,r,rn,s,sn,rate,block,mixed,lsf,comp,mode,big,&result)); \
     assert(result==0x123456 && !memcmp(&p,&initial,sizeof p)); ++cases; \
 } while(0)
     REFUSE(p.l,2303,p.r,2304,p.sf,40,8,2,1,1,511,3,0);
@@ -79,6 +101,11 @@ static unsigned refusals(void) {
     REFUSE(p.l,2304,p.r,2304,p.sf,40,8,2,1,1,511,3,2);
     REFUSE(p.l,2304,p.l,2304,p.sf,40,8,2,1,1,511,3,0);
     REFUSE(p.l,2304,p.r,2304,p.r+4,40,8,2,1,1,511,3,0);
+#if VIVE_STEREO_FLOAT
+    assert(!fesetround(FE_UPWARD));
+    REFUSE(p.l,2304,p.r,2304,p.sf,40,8,2,1,1,511,3,0);
+    assert(!fesetround(FE_TONEAREST));
+#endif
     return cases;
 }
 

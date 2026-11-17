@@ -52,7 +52,8 @@ def objects(out, core, cc, *, native=None, runtime=None, butterfly=None, window=
     pair = "mp3_aa_pair_fused" if order and order[0] else "mp3_aa_pair_split"
     arithmetic = [("butterfly", butterfly or HERE / "butterfly.vive", pair, "vive_mp3_aa_pair"),
                   ("window", window or HERE / "window.vive", "mp3_float_window", "vive_mp3_float_window"),
-                  ("requant", requant or HERE / "requant.vive", "mp3_requant_float", "vive_mp3_requant_float")]
+                  ("requant", requant or HERE / "requant.vive", "mp3_requant_float", "vive_mp3_requant_float"),
+                  ("stereo", HERE.parent / "stereo.vive", "mp3_stereo_float", "vive_mp3_stereo_float")]
     layout = HERE / "antialias.vive"
     sources = [("antialias", layout, "mp3_antialias_float", "vive_mp3_antialias_float"), *arithmetic]
     flags = ["-std=c11", "-O3", "-fPIC", "-fno-fast-math", "-frounding-math", "-ffp-contract=off"]

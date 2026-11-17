@@ -182,7 +182,7 @@
  
              if (!s->lsf) {
                  uint8_t *sc;
-@@ -1446,21 +1527,61 @@
+@@ -1446,21 +1527,60 @@
                      g->scale_factors[j] = 0;
              }
  
@@ -207,12 +207,11 @@
 -        if (s->mode == MPA_JSTEREO)
 -            compute_stereo(s, &s->granules[0][gr], &s->granules[1][gr]);
 +        if (s->mode == MPA_JSTEREO) {
-+#if CONFIG_LIBVIVE_MPAUDIO && !USE_FLOATS
-+            if (use_vive) {
-+                ret = vive_mp3_stereo(s, &s->granules[0][gr], &s->granules[1][gr]);
-+                if (ret < 0)
-+                    return ret;
-+            } else
++#if CONFIG_LIBVIVE_MPAUDIO
++            ret = use_vive ? vive_mp3_stereo(s, &s->granules[0][gr], &s->granules[1][gr]) : 0;
++            if (ret < 0)
++                return ret;
++            if (!ret)
 +#endif
 +                compute_stereo(s, &s->granules[0][gr], &s->granules[1][gr]);
 +        }
@@ -251,7 +250,7 @@
          }
      } /* gr */
      if (get_bits_count(&s->gb) < 0)
-@@ -1531,6 +1652,9 @@
+@@ -1531,6 +1651,9 @@
          samples = (OUT_INT **)s->frame->extended_data;
      }
  
@@ -261,7 +260,7 @@
      /* apply the synthesis filter */
      for (ch = 0; ch < s->nb_channels; ch++) {
          int sample_stride;
-@@ -1542,11 +1666,20 @@
+@@ -1542,11 +1665,20 @@
              sample_stride = s->nb_channels;
          }
          for (i = 0; i < nb_frames; i++) {
@@ -287,7 +286,7 @@
              samples_ptr += 32 * sample_stride;
          }
      }
-@@ -1578,7 +1711,12 @@
+@@ -1578,7 +1710,12 @@
          av_log(avctx, AV_LOG_DEBUG, "discarding ID3 tag\n");
          return buf_size + skipped;
      }
