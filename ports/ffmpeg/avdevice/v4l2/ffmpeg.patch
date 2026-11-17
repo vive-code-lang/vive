@@ -1,0 +1,68 @@
+--- a/configure
++++ b/configure
+@@ -318,6 +318,7 @@
+   --enable-libxml2         enable XML parsing using the C library libxml2, needed
+                            for dash and imf demuxing support [no]
+   --enable-libzimg         enable z.lib, needed for zscale filter [no]
++  --enable-libvive-v4l2-device use checked Video4Linux pixel format and output [no]
+   --enable-libzmq          enable message passing via libzmq [no]
+   --enable-libzvbi         enable teletext support via libzvbi [no]
+   --enable-lv2             enable LV2 audio filtering [no]
+@@ -2109,6 +2110,7 @@
+     libxeveb
+     libxml2
+     libzimg
++    libvive_v4l2_device
+     libzmq
+     libzvbi
+     lv2
+@@ -7439,6 +7441,8 @@
+ enabled libxeveb          && require_pkg_config libxeveb "xeveb >= 0.5.1" "xeve.h" xeve_encode
+ enabled libxvid           && require libxvid xvid.h xvid_global -lxvidcore
+ enabled libzimg           && require_pkg_config libzimg "zimg >= 2.7.0" zimg.h zimg_get_api_version
++enabled libvive_v4l2_device && { require libvive_v4l2_device vive_v4l2.h vive_v4l2_format_match -lvive_v4l2;
++                                  avdevice_extralibs="$avdevice_extralibs libvive_v4l2_device_extralibs"; }
+ enabled libzmq            && require_pkg_config libzmq "libzmq >= 4.2.1" zmq.h zmq_ctx_new
+ enabled libzvbi           && require_pkg_config libzvbi zvbi-0.2 libzvbi.h vbi_decoder_new &&
+                              { test_cpp_condition libzvbi.h "VBI_VERSION_MAJOR > 0 || VBI_VERSION_MINOR > 2 || VBI_VERSION_MINOR == 2 && VBI_VERSION_MICRO >= 28" ||
+--- a/libavdevice/v4l2-common.c
++++ b/libavdevice/v4l2-common.c
+@@ -76,6 +76,9 @@
+     { AV_PIX_FMT_NONE,    AV_CODEC_ID_NONE,     0                    },
+ };
+ 
++#if CONFIG_LIBVIVE_V4L2_DEVICE
++#include <v4l2_formats.h>
++#else
+ uint32_t ff_fmt_ff2v4l(enum AVPixelFormat pix_fmt, enum AVCodecID codec_id)
+ {
+     int i;
+@@ -118,3 +121,6 @@
+ 
+     return AV_CODEC_ID_NONE;
+ }
++
++#endif
++
+--- a/libavdevice/v4l2enc.c
++++ b/libavdevice/v4l2enc.c
+@@ -29,6 +29,9 @@
+     int fd;
+ } V4L2Context;
+ 
++#if CONFIG_LIBVIVE_V4L2_DEVICE
++#include <v4l2_output.h>
++#else
+ static av_cold int write_header(AVFormatContext *s1)
+ {
+     int res = 0, flags = O_RDWR;
+@@ -105,6 +108,9 @@
+     return 0;
+ }
+ 
++
++#endif
++
+ static const AVClass v4l2_class = {
+     .class_name = "V4L2 outdev",
+     .item_name  = av_default_item_name,

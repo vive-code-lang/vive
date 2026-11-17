@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+extern c stream_params job = ff_vive_oss_stream_params
+extern c connect job output -> ret = ff_vive_oss_output_connect
+extern c disconnect job = ff_vive_oss_output_disconnect
+extern c length job -> used = ff_vive_oss_length
+extern c set_length job used = ff_vive_oss_set_length
+extern c noescape store job offset, data:bytes = ff_vive_oss_store
+extern c flush job offset size -> ret = ff_vive_oss_flush
+
+fn oss_output_open job ioerr -> status
+  stream_params job ?
+  ret = connect(job, 1)?
+  if 0x8000000000000000 <= ret return ioerr
+  return 0
+
+fn oss_output_packet job, data:bytes, block again interrupt ioerr -> status
+  pos = 0
+  used = length(job)?
+  while pos < data.len
+    left = data.len -% pos
+    room = block -% used
+    amount = if left < room then left else room
+    invoke store job used data[pos,amount] ?
+    used +%= amount
+    set_length job used ?
+    if used == block
+      sent = 0
+      while sent < block
+        ret = flush(job, sent, block -% sent)?
+        if ret == again || ret == interrupt
+          goto retry
+        if ret == 0 || 0x8000000000000000 <= ret return ioerr
+        sent +%= ret
+        retry:
+      used = 0
+      set_length job used ?
+    pos +%= amount
+  return 0
+
+fn oss_output_close job -> status
+  disconnect job ?
+  return 0

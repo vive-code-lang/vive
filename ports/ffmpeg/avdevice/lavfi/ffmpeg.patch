@@ -1,0 +1,57 @@
+--- a/configure
++++ b/configure
+@@ -268,6 +268,7 @@
+   --enable-libqrencode     enable QR encode generation via libqrencode [no]
+   --enable-libquirc        enable QR decoding via libquirc [no]
+   --enable-librabbitmq     enable RabbitMQ library [no]
++  --enable-libvive-lavfi    use the checked filter-graph input device [no]
+   --enable-librav1e        enable AV1 encoding via rav1e [no]
+   --enable-librist         enable RIST via librist [no]
+   --enable-librsvg         enable SVG rasterization via librsvg [no]
+@@ -2076,6 +2077,7 @@
+     libqrencode
+     libquirc
+     librabbitmq
++    libvive_lavfi
+     librav1e
+     librist
+     librsvg
+@@ -7360,6 +7362,8 @@
+ enabled libqrencode       && require_pkg_config libqrencode libqrencode qrencode.h QRcode_encodeString
+ enabled libquirc          && require libquirc quirc.h quirc_decode -lquirc
+ enabled librabbitmq       && require_pkg_config librabbitmq "librabbitmq >= 0.7.1" amqp.h amqp_new_connection
++enabled libvive_lavfi && { require libvive_lavfi vive_lavfi.h vive_lavfi_label -lvive_lavfi;
++                           avdevice_extralibs="$avdevice_extralibs libvive_lavfi_extralibs"; }
+ enabled librav1e          && require_pkg_config librav1e "rav1e >= 0.5.0" rav1e.h rav1e_context_new
+ enabled librist           && require_pkg_config librist "librist >= 0.2.7" librist/librist.h rist_receiver_create
+ enabled librsvg           && require_pkg_config librsvg librsvg-2.0 librsvg-2.0/librsvg/rsvg.h rsvg_handle_new_from_data
+--- a/libavdevice/lavfi.c
++++ b/libavdevice/lavfi.c
+@@ -25,6 +25,7 @@
+ 
+ /* #define DEBUG */
+ 
++#include "config.h"
+ #include <float.h>              /* DBL_MIN, DBL_MAX */
+ 
+ #include "libavutil/bprint.h"
+@@ -58,6 +59,10 @@
+     AVPacket subcc_packet;
+ } LavfiContext;
+ 
++#if CONFIG_LIBVIVE_LAVFI
++#include <vive_lavfi_graph.h>
++#include <vive_lavfi_packet.h>
++#else
+ av_cold static int lavfi_read_close(AVFormatContext *avctx)
+ {
+     LavfiContext *lavfi = avctx->priv_data;
+@@ -468,6 +473,8 @@
+ 
+ }
+ 
++#endif
++
+ #define OFFSET(x) offsetof(LavfiContext, x)
+ 
+ #define DEC AV_OPT_FLAG_DECODING_PARAM

@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+extern c open_params job -> format supported channels width playback = ff_ald_params
+extern c device job -> code = ff_ald_open
+extern c hw_alloc job -> ok = ff_ald_allocate
+extern c apply_step job step -> ok = ff_ald_apply_step
+extern c buffer_limit job -> ok limit = ff_ald_buffer_max
+extern c set_buffer job limit -> ok actual = ff_ald_set_buffer
+extern c period_min job -> ok period = ff_ald_period_min
+extern c set_period job period -> ok actual = ff_ald_set_period
+extern c configure_job job -> ok = ff_ald_apply
+extern c hw_free job = ff_ald_hw_free
+extern c layout job -> matrix = ff_ald_matrix
+extern c reorder_job job channels width size -> ok = ff_ald_reorder_setup
+extern c publish job frame period -> ok = ff_ald_publish
+extern c rollback job = ff_ald_rollback
+
+fn ald_frame_size channels width -> bytes
+  if width == 0 || channels == 0 || 2147483647 / width < channels return 0
+  return width * channels
+
+fn ald_open job limit unsupported ioerr -> code
+  format, supported, channels, bits, output = open_params(job)?
+  if supported == 0 return unsupported
+  width = bits / 8
+  frame = ald_frame_size(channels,width)?
+  if frame == 0 return ioerr
+  ret = device(job)?
+  if ret != 0 return ioerr
+  ok = hw_alloc(job)?
+  if ok == 0
+    goto fail
+  # ANY, INTERLEAVED, FORMAT, RATE and CHANNELS are ordered hw_constraints.
+  at = 0
+  while at < 5
+    ok = apply_step(job,at)?
+    if ok == 0
+      goto hw_fail
+    at += 1
+  ok, maximum = buffer_limit(job)?
+  if ok == 0
+    goto hw_fail
+  ok, size = set_buffer(job,min(limit,maximum))?
+  if ok == 0
+    goto hw_fail
+  ok, quantum = period_min(job)?
+  if ok == 0
+    goto hw_fail
+  if quantum == 0
+    quantum = size / 4
+  ok, quantum = set_period(job,quantum)?
+  if ok == 0 || quantum == 0 || 2147483647 / frame < quantum
+    goto hw_fail
+  ok = configure_job(job)?
+  if ok == 0
+    goto hw_fail
+  hw_free job ?
+  if channels > 2 && output != 0
+    matrix = layout(job)?
+    if matrix != 0
+      ok = reorder_job(job,matrix,width,size)?
+      if ok == 0
+        goto fail
+  ok = publish(job,frame,quantum)?
+  if ok != 0 return 0
+  goto fail
+  hw_fail:
+  hw_free job ?
+  fail:
+  rollback job ?
+  return ioerr
+
+# ALSA plays rear channels before center/LFE in 5.0/5.1/7.1. Byte copies
+# also handle packed 24-bit and opposite-endian integer/float data.
+fn ald_reorder src:bytes edit dst:mutbytes, channels width frames
+  frame = channels * width
+  t = 0
+  while t < frames
+    c = 0
+    while c < channels
+      source = c
+      if c == 2
+        source = if channels == 5 then 3 else 4
+      if c == 3
+        source = if channels == 5 then 4 else 5
+      if c == 4
+        source = 2
+      if c == 5
+        source = 3
+      from = t * frame + source * width
+      to = t * frame + c * width
+      i = 0
+      while i < width
+        dst[to+i] = src[from+i]
+        i += 1
+      c += 1
+    t += 1
+
+extern c mode job -> output = ff_ald_mode
+extern c drain job = ff_ald_drain
+extern c reset_state job = ff_ald_close
+extern c restart job -> code = ff_ald_restart
+extern c grow job frames -> ok = ff_ald_grow
+
+fn ald_close job -> code
+  output = mode(job)?
+  if output
+    drain job ?
+  reset_state job ?
+  return 0
+
+fn ald_recover job error pipe suspended -> code
+  if error == pipe return restart(job)?
+  if error == suspended return 0xffffffffffffffff
+  return error
+
+fn ald_reserve job old want no_mem -> code
+  if old >= want return 0
+  size = max(old,1)
+  while size < want
+    if size > 0x3fffffff
+      size = want
+    else
+      size += size
+  ok = grow(job,size)?
+  if ok == 0 return no_mem
+  return 0

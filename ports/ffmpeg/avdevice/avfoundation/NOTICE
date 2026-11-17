@@ -1,0 +1,3 @@
+Adapted from FFmpeg 8.1.1 libavdevice/avfoundation.m.
+Licensed under LGPL-2.1-or-later. The retained upstream .m translation unit
+contains the original author and copyright notices.

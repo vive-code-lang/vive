@@ -1,0 +1,44 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+extern c configure job -> code = ff_sio_play_connect
+extern c capacity job -> used size = ff_sio_capacity
+extern c set_consumed job used add = ff_sio_consumed
+extern c noescape store job offset, src:bytes = ff_sio_store
+extern c flush job at count -> n end = ff_sio_write
+extern c disconnect job = ff_sio_play_close
+
+fn sndio_output_open job -> code
+  return configure(job)?
+
+fn sndio_flush job used ioerr -> code
+  sent = 0
+  while sent < used
+    n, end = flush(job,sent,used-sent)?
+    if n == 0 || end
+      set_consumed job used sent ?
+      return ioerr
+    sent += n
+  set_consumed job 0 sent ?
+  return 0
+
+fn sndio_output_packet job, src:bytes, ioerr -> code
+  used, size = capacity(job)?
+  at = 0
+  while at < src.len
+    n = min(src.len - at,size - used)
+    invoke store job used src[at,n] ?
+    used += n
+    at += n
+    set_consumed job used 0 ?
+    if used == size
+      ret = sndio_flush(job,used,ioerr)?
+      if ret != 0 return ret
+      used = 0
+  return 0
+
+fn sndio_output_close job ioerr -> code
+  used, size = capacity(job)?
+  ret = sndio_flush(job,used,ioerr)?
+  disconnect job ?
+  return ret

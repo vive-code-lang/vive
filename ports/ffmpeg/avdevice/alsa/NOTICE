@@ -1,0 +1,2 @@
+Adapted from FFmpeg 8.1.1 libavdevice/alsa_dec.c and alsa_enc.c.
+Licensed under LGPL-2.1-or-later.

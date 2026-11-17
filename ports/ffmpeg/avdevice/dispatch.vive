@@ -1,0 +1,62 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c messages format -> device application = ff_vive_device_messages
+extern c deliver format to_device kind payload length -> code = ff_vive_device_deliver
+extern c listers format -> input output input_fn output_fn = ff_vive_device_listers
+extern c allocate_list slot -> list = ff_vive_device_allocate_list
+extern c clear_slot slot = ff_vive_device_clear_slot
+extern c enumerate format list output -> code = ff_vive_device_enumerate
+extern c get_list slot -> list = ff_vive_device_get_list
+extern c count list -> size = ff_vive_device_count
+extern c drop_entry list index = ff_vive_device_drop_entry
+extern c drop_list slot = ff_vive_device_drop_list
+extern c make_context job output -> code = ff_vive_device_make_context
+extern c copy_options job = ff_vive_device_copy_options
+extern c apply_options job -> code = ff_vive_device_apply_options
+extern c list_context job -> code = ff_vive_device_list_context
+extern c drop_options job = ff_vive_device_drop_options
+extern c drop_context job = ff_vive_device_drop_context
+
+fn device_message format to_device kind payload length unavailable -> status
+  let device application
+  messages format device application ?
+  handler = if to_device == 0 then application else device
+  if handler == 0 return unavailable
+  deliver format to_device kind payload length status ?
+
+fn device_free_list slot
+  list = get_list(slot)?
+  if list == 0
+    return
+  size = count(list)?
+  i = 0
+  while i < size
+    drop_entry list i ?
+    i +%= 1
+  drop_list slot ?
+
+fn device_list format slot unavailable nomem -> status
+  let input output input_fn output_fn
+  listers .. ?
+  if (input != 0 && input_fn == 0) || (output != 0 && output_fn == 0)
+    clear_slot slot ?
+    return unavailable
+  list = allocate_list(slot)?
+  if list == 0 return nomem
+  ret = enumerate(format, list, output)?
+  if 0x8000000000000000 <= ret
+    device_free_list slot ?
+    return ret
+  count list status ?
+
+fn device_list_context job output -> status
+  ret = make_context(job, output)?
+  if 0x8000000000000000 <= ret return ret
+  copy_options job ?
+  ret = apply_options(job)?
+  if ret < 0x8000000000000000
+    ret = list_context(job)?
+  drop_options job ?
+  drop_context job ?
+  return ret

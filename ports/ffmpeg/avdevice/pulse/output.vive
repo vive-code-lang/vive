@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+extern c flush job -> code = ff_pul_flush
+extern c clock_data job pkt -> current dts duration = ff_pul_out_clock_data
+extern c set_clock job value = ff_pul_out_clock
+extern c lock job -> minreq nonblock = ff_pul_out_lock
+extern c unlock job = ff_pul_out_unlock
+extern c live job -> yes = ff_pul_out_live
+extern c available job -> bytes = ff_pul_space
+extern c wait_output job = ff_pul_out_wait
+extern c transmit job pkt -> good = ff_pul_send
+extern c notify job amount = ff_pul_writable
+extern c sample_format job st -> planar = ff_pul_planar
+extern c submit_frame job frame -> ret = ff_pul_uncoded
+extern c timing job -> stamp wall latency negative = ff_pul_out_timing
+
+fn pulse_play_packet job pkt again external -> code
+  if pkt == 0 return flush(job)?
+  current, dts, duration = clock_data(job,pkt)?
+  base = if dts == 0x8000000000000000 then current else dts
+  minimum, nonblock = lock(job)?
+  while 1 == 1
+    good = live(job)?
+    if good == 0
+      goto failed
+    bytes = available(job)?
+    if bytes == 0xffffffffffffffff
+      goto failed
+    if minimum <= bytes
+      goto send_frame
+    if nonblock
+      unlock job ?
+      return again
+    wait_output job ?
+  send_frame:
+  ok = transmit(job,pkt)?
+  if ok == 0
+    goto failed
+  set_clock(job,base+duration)?
+  bytes = available(job)?
+  if bytes != 0xffffffffffffffff && minimum <= bytes
+    notify job bytes ?
+  unlock job ?
+  return 0
+  failed:
+  unlock job ?
+  return external
+
+fn pulse_play_frame job st frame query invalid -> code
+  if query
+    planar = sample_format(job,st)?
+    if planar != 0 return invalid
+    return 0
+  return submit_frame(job,frame)?
+
+fn pulse_play_time job -> dts wall
+  stage(results)
+  stamp, wall, latency, negative = timing(job)?
+  dts = if negative then stamp+latency else stamp-latency

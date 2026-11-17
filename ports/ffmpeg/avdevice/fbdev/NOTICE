@@ -1,0 +1,4 @@
+Adapted from FFmpeg 8.1.1 libavdevice/fbdev_common.c, fbdev_dec.c and fbdev_enc.c.
+Copyright (c) 2011 Stefano Sabatini; (c) 2009 Giliard B. de Freitas;
+(C) 2002 Gunnar Monell; (c) 2013 Lukasz Marek.
+Licensed under LGPL-2.1-or-later.

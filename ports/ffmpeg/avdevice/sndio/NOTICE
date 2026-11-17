@@ -1,0 +1,3 @@
+Adapted from FFmpeg 8.1.1 libavdevice/sndio.c, sndio_dec.c and sndio_enc.c.
+Copyright (c) 2010 Jacob Meuser.
+Licensed under LGPL-2.1-or-later.
