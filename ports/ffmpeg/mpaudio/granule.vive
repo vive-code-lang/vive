@@ -12,7 +12,7 @@ places: word
 # history for following only when the packet has been accepted.
 namespace mp3
 
-fn prepare(packet previous:bytes, edit side main following:mutbytes) -> length kept missing
+fn prepare packet previous:bytes edit side main following:mutbytes -> length kept missing
   let at back n k gap
   at, back = side_info(packet, edit side)?
   n, k, gap = join(previous, packet, at, back, edit main, edit following)?
@@ -23,7 +23,7 @@ arithmetic wrapping
 # end is the first bit of the following granule, including any stuffing bits
 # left after its last complete count1 symbol. Factors and work are private
 # scratch; the 576 output coefficients are published together.
-fn read_granule(main row previous:bytes, edit factors work out:mutbytes, edit start, lsf intensity) -> end preflag terms
+fn read_granule main row previous:bytes edit factors work out:mutbytes edit start, lsf intensity -> end preflag terms
   let pos pre used coded
   part = row.u16le[0]
   guard part <= (0xffffffffffffffff - start)
@@ -40,7 +40,7 @@ fn read_granule(main row previous:bytes, edit factors work out:mutbytes, edit st
 # Incomplete initial reservoir history conceals *whole* granules across all
 # channels, as in the original decoder. The bit cursor still advances by each
 # row's part2_3_length. A later granule can resume in this same packet.
-fn entropy_rows(packet main:bytes, edit side first second work staged out:mutbytes, missing) -> rows concealed
+fn entropy_rows packet main:bytes edit side first second work staged out:mutbytes missing -> rows concealed
   let layer rateIndex lsf channels modeExt crc
   let term pre words emitted
   raw = packet.u32be[0]

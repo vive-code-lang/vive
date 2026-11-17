@@ -1,6 +1,6 @@
 places: word
 
-private fn pcm_bytes(bits) -> width
+private fn pcm_bytes bits -> width
   if bits < 8 || bits > 32 || (bits & 7) != 0
     fail
   return bits >> 3
@@ -9,7 +9,7 @@ arithmetic wrapping
 
 # U8 is biased by 128. Signed samples share the high bits of the S32 word,
 # so widening preserves magnitude and narrowing discards only low bits.
-fn wav_pcm_convert(src:bytes, dst:mutbytes, src_bits dst_bits) -> written
+fn wav_pcm_convert src:bytes dst:mutbytes src_bits dst_bits -> written
   pcm_bytes src_bits src_width?
   pcm_bytes dst_bits dst_width?
   n = src.len

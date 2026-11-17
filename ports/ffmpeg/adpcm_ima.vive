@@ -25,7 +25,7 @@ places dst:mutbytes
 # A nonempty final remainder is then large enough to hold its own predictors.
 namespace ima
 
-fn wav_pcm_bytes(size block channels) -> out
+fn wav_pcm_bytes size block channels -> out
   guard 1 <= channels, channels <= 2
   header = channels <<% 2
   frame = channels <<% 1
@@ -74,7 +74,7 @@ private fn nibble(edit predictor index, code)
   index = 88
   done:
 
-private fn channel(src, edit dst, channel channels n offset stride)
+private fn channel src edit dst, channel channels n offset stride
   header = channel <<% 2
   read_le16 src header predictor?
   index_at = header +% 2
@@ -107,7 +107,7 @@ private fn channel(src, edit dst, channel channels n offset stride)
 # Input starts with one predictor/index/reserved header per channel, followed
 # by four-byte groups for each channel. Check every index, including the other
 # plane's, before publishing a PCM sample.
-private fn block_layout(src, channels) -> size data
+private fn block_layout src channels -> size data
   guard 1 <= channels, channels <= 2
   header = channels <<% 2
   n = src.len
@@ -123,7 +123,7 @@ private fn block_layout(src, channels) -> size data
   return n, packed
 
 # Each predictor takes two PCM bytes; each packed byte produces another four.
-private fn required(cap first packed) -> required
+private fn required cap first packed -> required
   if first <= cap && packed <= ((cap - first) >> 2)
     return packed *% 4 +% first
   fail
@@ -134,7 +134,7 @@ arithmetic wrapping
 # PCM. A header-only packet contains one PCM frame.
 namespace decode_ima
 
-fn wav_block(src, edit dst, channels) -> out
+fn wav_block src edit dst, channels -> out
   ima_block_layout .. n packed ?
   capacity = dst.len
   frame = channels << 1
@@ -149,7 +149,7 @@ fn wav_block(src, edit dst, channels) -> out
 
 # FFmpeg allocates independent S16P planes. Decode exactly the requested
 # plane, without writing a temporary interleaved block or touching its peer.
-fn wav_plane(src, edit dst, channels channel) -> out
+fn wav_plane src edit dst, channels channel -> out
   guard channel < channels
   ima_block_layout .. n packed ?
   own = packed >> (channels - 1)

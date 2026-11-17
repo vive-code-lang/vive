@@ -6,12 +6,12 @@ places: word
 
 namespace mp3
 
-fn fixed_u32(buf:bytes, at big) -> out
+fn fixed_u32 buf:bytes at big -> out
   return buf.u32(big)[at]
 
 # Escape values use a normalized 31-bit mantissa and signed exponent; the
 # original fixed decoder returns zero when this shift is outside 0..31.
-fn large_value(shifts mantissas:bytes, mag exponent big) -> out
+fn large_value shifts mantissas:bytes mag exponent big -> out
   i = mag <<% 2
   i +%= exponent & 3
   shift = shifts[i]
@@ -28,11 +28,11 @@ fn large_value(shifts mantissas:bytes, mag exponent big) -> out
 
 arithmetic wrapping
 
-private fn signed_sample(value sign) -> result
+private fn signed_sample value sign -> result
   if sign == 0 return value
   return (0 - value) & 0xffffffff
 
-private fn float_sample(integer sign) -> result
+private fn float_sample integer sign -> result
   if integer == 0 return 0
   polarity = sign << 16
   if integer & 0x80000000
@@ -50,7 +50,7 @@ namespace
 # Pair-coded frequencies share their first exponent. Small float samples
 # come from precomputed binary32 words. Large samples start as signed integers.
 static for (order, big) in [(little, 0), (bigendian, 1)]
-  private fn mp3_requant_{order}(quant exponents small shifts mantissas:bytes, edit work out:mutbytes, pairs, val floating) -> written
+  private fn mp3_requant_{order} quant exponents small shifts mantissas:bytes edit work out:mutbytes pairs val floating -> written
     let doneBytes
     guard pairs <= 288
     guard quant.len >= 1152, exponents.len >= 1152
@@ -87,7 +87,7 @@ static for (order, big) in [(little, 0), (bigendian, 1)]
     invoke mp3_publish_words work[0,2304] out[0,2304] doneBytes ?
     return 576
 
-private fn mp3_requantize(quant exponents small shifts mantissas:bytes, edit work out:mutbytes, pairs big, val floating) -> written
+private fn mp3_requantize quant exponents small shifts mantissas:bytes edit work out:mutbytes pairs big val floating -> written
   if !big
     mp3_requant_little .. ?
     return
@@ -96,5 +96,5 @@ private fn mp3_requantize(quant exponents small shifts mantissas:bytes, edit wor
 
 # Public profiles use the same range and wire-order dispatch.
 static for (profile, floating) in [(fixed, 0), (float, 1)]
-  fn mp3_requant_{profile}(quant exponents small shifts mantissas:bytes, edit work out:mutbytes, pairs big) -> written
+  fn mp3_requant_{profile} quant exponents small shifts mantissas:bytes edit work out:mutbytes pairs big -> written
     mp3_requantize .. floating written ?

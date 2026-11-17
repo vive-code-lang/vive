@@ -8,7 +8,7 @@ places: word
 # zero for unspecified layouts and for native masks wider than the record.
 namespace wv
 
-fn block_preamble(edit dst:mutbytes, index samples flags crc order speakers channels hz) -> used
+fn block_preamble edit dst:mutbytes index samples flags crc order speakers channels hz -> used
   mask = layout = 0
   guard flags & 2048 != 0 else rate
   if order != 0
@@ -35,7 +35,7 @@ fn block_preamble(edit dst:mutbytes, index samples flags crc order speakers chan
 
 # Integer corrections and floating-point corrections have independently
 # signalled four-byte WavPack records, following the entropy medians.
-fn block_extra_info(edit dst:mutbytes, flags floatflags shift exponent sent zeros ones dups) -> used
+fn block_extra_info edit dst:mutbytes flags floatflags shift exponent sent zeros ones dups -> used
   n = flags >> 7
   floating = n & 1
   n >>= 1

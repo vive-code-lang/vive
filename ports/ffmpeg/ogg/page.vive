@@ -9,7 +9,7 @@ places src:bytes
 # Bytes 22..25 are treated as zero even while verifying a stored CRC.
 namespace ogg
 
-private fn crc(src, end) -> sum
+private fn crc src end -> sum
   p = crc = 0
   while p != end
     guard p >= 22, p < 26 else load
@@ -25,7 +25,7 @@ private fn crc(src, end) -> sum
   sum = crc
 
 # Retain three trailing bytes across reads if no complete capture pattern exists.
-fn sync(src) -> skip
+fn sync src -> skip
   n = src.len
   i = 0
   scan:
@@ -38,7 +38,7 @@ fn sync(src) -> skip
 
 # On a prefix, need is the next exact extent and size is zero. A full page
 # can have at most 255 laces and 65,025 payload bytes.
-fn page_need(src) -> need size
+fn page_need src -> need size
   n = src.len
   if 27 > n
     return 27, 0
@@ -57,7 +57,7 @@ fn page_need(src) -> need size
 
 # last is one past the final terminating lace, or zero. Only that packet
 # receives the page's granule; a page may end with a later partial packet.
-fn page_info(src, strict) -> serial sequence flags granule segments last size
+fn page_info src strict -> serial sequence flags granule segments last size
   let need extent
   need, extent = page_need(src)?
   guard 0 < extent
@@ -80,7 +80,7 @@ fn page_info(src, strict) -> serial sequence flags granule segments last size
 # One buffered-reader decision. On either a partial capture pattern or partial
 # page, retain the prefix and request need bytes. A tolerant reader drops a
 # bad candidate's first byte and scans again, including inside its old body.
-fn page_step(src, strict scanned) -> skip need size serial seq flags gp segments last body examined
+fn page_step src strict scanned -> skip need size serial seq flags gp segments last body examined
   let required extent
   skipped = sync(src)?
   if skipped != 0
@@ -104,7 +104,7 @@ fn page_step(src, strict scanned) -> skip need size serial seq flags gp segments
 
 # One returned span is contiguous in this page. idx and pos are the next
 # lace index and payload cursor, initially 0 and 27+segments.
-fn piece(src, idx pos last gp) -> next bytes complete stamp
+fn piece src idx pos last gp -> next bytes complete stamp
   n = src[26]
   guard idx < n
   cap = src.len
@@ -121,7 +121,7 @@ fn piece(src, idx pos last gp) -> next bytes complete stamp
 # A stream expects modulo-2^32 sequence numbers. The default FFmpeg reader
 # ignores sequence gaps; it also joins a pending packet without the CONT bit.
 # If a page continues a packet whose prefix was not seen, skip that packet.
-fn stream_page(strict expected pending ended flags seq) -> next skip eos
+fn stream_page strict expected pending ended flags seq -> next skip eos
   cont = flags & 1
   bos = flags & 2
   out = 0
@@ -147,7 +147,7 @@ arithmetic wrapping
 
 # Write one portion of a packet. A zero-length terminator gets its own
 # continued page when exactly 65,025 bytes filled the preceding lacing table.
-fn mux_page(src, edit dst:mutbytes, pos serial seq bos eos granule) -> next complete next_seq written
+fn mux_page src edit dst:mutbytes pos serial seq bos eos granule -> next complete next_seq written
   n = src.len
   guard pos <= n, serial <= 0xffffffff, seq <= 0xffffffff, bos <= 1, eos <= 1
   guard granule <= 0x7fffffffffffffff
@@ -183,7 +183,7 @@ fn mux_page(src, edit dst:mutbytes, pos serial seq bos eos granule) -> next comp
   next, complete, written = p, done, total
 
 # The caller has filled the lacing table and body. Seal exactly that page.
-fn seal_page(edit dst:mutbytes, total serial seq flags granule count) -> next
+fn seal_page edit dst:mutbytes total serial seq flags granule count -> next
   guard total <= dst.len, count <= 255, (count + 27) <= total, serial <= 0xffffffff, seq <= 0xffffffff
   guard flags <= 7
   write dst[0] u32le(0x5367674f) u8(0, flags)

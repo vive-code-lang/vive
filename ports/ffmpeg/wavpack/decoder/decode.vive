@@ -4,14 +4,14 @@ import ../../../../core/std/byte_ranges.vive
 
 places: word
 
-extern c clear_fields(frame value) = ff_vive_wv_reset_fields
-extern c report(context event first second) = ff_vive_wv_decode_log
+extern c clear_fields frame value = ff_vive_wv_reset_fields
+extern c report context event first second = ff_vive_wv_decode_log
 
 # The original block index increases sequentially within each packet. A
 # packet may reuse a previously allocated block or append exactly one.
 namespace wv
 
-fn require_block(context index count invalid) -> code
+fn require_block context index count invalid -> code
   if index >= count
     if index == count
       return add_block(context, count, invalid)?
@@ -20,7 +20,7 @@ fn require_block(context index count invalid) -> code
 
 # These byte views are the actual predictor and entropy fields in the FFmpeg
 # frame. Clear them even when the following header is refused.
-fn reset_buffers(frame, edit prediction entropy:mutbytes)
+fn reset_buffers frame edit prediction entropy:mutbytes
   static for field in [prediction, entropy]
     size = field.len
     invoke byte_fill field 0 size 0 ?
@@ -29,7 +29,7 @@ fn reset_buffers(frame, edit prediction entropy:mutbytes)
 # PCM status contains independent diagnostic bits. DSD encodes one checksum
 # diagnostic above the same refusal bit. The logger retains AVCodecContext
 # and its native format strings across both.
-fn decode_status(context dsd bits remaining first second invalid) -> result
+fn decode_status context dsd bits remaining first second invalid -> result
   if dsd != 0
     bit = bits >> 1
     if bit == 1

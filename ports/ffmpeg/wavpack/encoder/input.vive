@@ -21,7 +21,7 @@ map wv_high_be u32be u32be wv_high_s24
 
 # Output is always an array of native int32 slots. Raw float payloads and
 # full-width integers preserve all 32 bits, including NaNs and signed zero.
-fn wv_fill_input(src:bytes, edit dst:mutbytes, samples fmt depth big)
+fn wv_fill_input src:bytes edit dst:mutbytes samples fmt depth big
   let width planar alt written
   width, planar, alt = sample_info(fmt)?
   guard planar == 1, fmt <= 8, samples <= 0x1fffffff

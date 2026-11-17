@@ -9,7 +9,7 @@ places: word
 # when they cover all 576 frequencies. Positions are local until success.
 namespace mp3
 
-private fn pairs(src:bytes, edit pos, limit book, edit pairs, work:mutbytes, edit at)
+private fn pairs src:bytes edit pos, limit book edit pairs, work:mutbytes edit at
   let next
   while pairs
     next, x, y = huff_pair(src, pos, limit, book)?
@@ -26,7 +26,7 @@ private fn pairs(src:bytes, edit pos, limit book, edit pairs, work:mutbytes, edi
 # Count1 has no transmitted group count; trailing bits that cannot complete
 # a four-value group are stuffing. Only a successfully bounded granule is
 # copied from caller-owned work to out. work may change on failure.
-fn quantized(src row:bytes, start limit, edit work out:mutbytes) -> terms coded
+fn quantized src row:bytes start limit edit work out:mutbytes -> terms coded
   let next published
   static for field in [work, out]
     n = field.len

@@ -6,7 +6,7 @@ places src:bytes
 places dst:mutbytes
 
 # A pair consists of two samples, each followed by four V/U/C/framing bits.
-private fn aes_shape(channels bits) -> pairs stride lane align
+private fn aes_shape channels bits -> pairs stride lane align
   divmod pairCount rem channels 2 ?
   guard rem == 0, 0 < pairCount, pairCount <= 4, 16 <= bits, bits <= 24
   divmod pairWidth rem bits 4 ?
@@ -20,7 +20,7 @@ private fn aes_shape(channels bits) -> pairs stride lane align
   finish:
   pairs, stride = pairCount, pairWidth
 
-fn aes3_header(packet:bytes) -> channels bits samples used rate
+fn aes3_header packet:bytes -> channels bits samples used rate
   let pairs stride lane align
   length = packet.len
   guard 4 < length
@@ -46,14 +46,14 @@ fn aes3_header(packet:bytes) -> channels bits samples used rate
 
 arithmetic wrapping
 
-fn aes3_packet_size(samples channels bits) -> size
+fn aes3_packet_size samples channels bits -> size
   aes_shape .. ?
   group = pairs * stride
   divmod limit rem 65535 group ?
   guard samples <= limit
   size = group * samples + 4
 
-fn aes3_format(channels wide requested) -> bits rate
+fn aes3_format channels wide requested -> bits rate
   if wide == 0
     depth = 16
     goto configure
@@ -69,7 +69,7 @@ fn aes3_format(channels wide requested) -> bits rate
   rate = (depth + 4) * channels * 48000
   bits = depth
 
-private fn get_native(src, edit pos, lane align big) -> sample
+private fn get_native src edit pos, lane align big -> sample
   if lane == 2
     if !big
       bytes.read sample src pos u16le ?
@@ -84,7 +84,7 @@ private fn get_native(src, edit pos, lane align big) -> sample
   sample >>= align
   pos += lane
 
-private fn put_native(edit dst, edit pos, lane align big, edit sample)
+private fn put_native edit dst edit pos, lane align big edit sample
   sample <<= align
   if lane == 2
     if !big
@@ -101,7 +101,7 @@ private fn put_native(edit dst, edit pos, lane align big, edit sample)
 
 arithmetic checked
 
-private fn put_pair(edit dst, edit pos, stride, edit value)
+private fn put_pair edit dst edit pos, stride edit value
   count = stride
   repeat
     byte = value & 255
@@ -114,7 +114,7 @@ private fn put_pair(edit dst, edit pos, stride, edit value)
 
 arithmetic wrapping
 
-private fn get_pair(src, edit pos, stride) -> value
+private fn get_pair src edit pos, stride -> value
   count, packed, shift = stride, 0, 0
   repeat
     bytes.load byte src pos ?
@@ -127,7 +127,7 @@ private fn get_pair(src, edit pos, stride) -> value
   until !count
   return packed
 
-fn aes3_pack(src, edit dst, channels bits big, edit phase) -> out next
+fn aes3_pack src edit dst, channels bits big edit phase -> out next
   let pairs stride lane align size first second
   aes_shape .. ?
   guard phase < 192
@@ -168,7 +168,7 @@ fn aes3_pack(src, edit dst, channels bits big, edit phase) -> out next
 
 # A burst is recognized only after two leading silent stereo pairs. Its type
 # comes from the first sample of the following complete pair.
-private fn scan_burst(bits first second, edit quiet state kind)
+private fn scan_burst bits first second edit quiet state kind
   if state != 1
     guard state == 0 else done
     guard first == 0, second == 0 else nonzero
@@ -193,7 +193,7 @@ private fn scan_burst(bits first second, edit quiet state kind)
   state = 2
   done:
 
-fn aes3_unpack(src, edit dst, channels bits big mode) -> out action kind
+fn aes3_unpack src edit dst, channels bits big mode -> out action kind
   let pairs stride lane align
   pairs, stride, lane, align = aes_shape(channels, bits)?
   guard mode <= 3

@@ -14,7 +14,7 @@ arithmetic wrapping
 # consumes its remaining bits before reporting refusal.
 namespace wv
 
-private fn unary(data, edit pos) -> value
+private fn unary data edit pos -> value
   if try bits_ones_le(data, pos, 32, value)
     return
   size = data.len
@@ -28,7 +28,7 @@ private fn unary(data, edit pos) -> value
   value = 33
 
 # A unary extension stores the leading one implicitly.
-private fn run(data, edit pos, limit n) -> value
+private fn run data edit pos, limit n -> value
   if n < 2
     guard pos <= limit
     return n
@@ -38,7 +38,7 @@ private fn run(data, edit pos, limit n) -> value
   low = bits_read_le(data, edit pos, width)?
   value = low | (1 << width)
 
-private fn tail(data, edit pos, maximum) -> value
+private fn tail data edit pos, maximum -> value
   let bit
   if maximum != 0
     clz width maximum
@@ -56,13 +56,13 @@ private fn tail(data, edit pos, maximum) -> value
 # once from the FFmpeg metadata before either channel starts reading values.
 namespace
 
-private fn level_decay(level) -> value
+private fn level_decay level -> value
   x = level + 128
   sar value x 8 32
 
 arithmetic checked
 
-private fn wv_bitrate(state, at) -> rate level
+private fn wv_bitrate state at -> rate level
   acc = state.u32le[at +% 20]
   delta = state.u32le[at +% 24]
   sum = acc +% delta
@@ -73,7 +73,7 @@ private fn wv_bitrate(state, at) -> rate level
   rate = sum >> 16
   level = decay
 
-private fn install_limit(state, at mode bitrate level)
+private fn install_limit state at mode bitrate level
   if mode == 0
     input = bitrate
     goto decode
@@ -123,7 +123,7 @@ private fn error_limits(edit state, stereo hybrid_rate)
 # threshold has a power-of-two divisor (128, 64 or 32).
 namespace
 
-private fn median(channel, index increase) -> threshold
+private fn median channel index increase -> threshold
   off = index <<% 2
   raw = channel.u32le[off]
   sar base raw 4 32
@@ -149,7 +149,7 @@ private fn median(channel, index increase) -> threshold
   channel.u32le[off] = v
   threshold = base & 0xffffffff
 
-private fn wv_range(edit channel, symbol) -> base addition
+private fn wv_range edit channel, symbol -> base addition
   select.eq up symbol 0 0 1
   median channel 0 up m0?
   if symbol == 0
@@ -169,12 +169,12 @@ private fn wv_range(edit channel, symbol) -> base addition
   span -%= 1
   addition = span & 0xffffffff
 
-private fn midpoint(base span) -> out
+private fn midpoint base span -> out
   return ((base *% 2 +% span +% 1) & 0xffffffff) >> 1
 
 arithmetic wrapping
 
-private fn wv_midpoint(data, edit pos, limit, edit base addend, allowed) -> value
+private fn wv_midpoint data edit pos, limit edit base addend, allowed -> value
   let bit
   b = allowed ^ 0x80000000
   loop:
@@ -194,7 +194,7 @@ private fn wv_midpoint(data, edit pos, limit, edit base addend, allowed) -> valu
   value = mid
 
 # One channel keeps its three median estimates, level, error limit and bitrate in 28 bytes.
-private fn decode_channel(data, edit channel, edit pos, limit symbol hybrid_rate) -> sample
+private fn decode_channel data edit channel edit pos, limit symbol hybrid_rate -> sample
   let base span sign
   base, span = wv_range(edit channel, symbol)?
   allowed = channel.u32le[16]
@@ -218,7 +218,7 @@ private fn decode_channel(data, edit channel, edit pos, limit symbol hybrid_rate
 
 namespace wv
 
-fn residual(data, edit state, start limit channel stereo hybrid hybrid_rate:word) -> sample next last
+fn residual data edit state, start limit channel stereo hybrid hybrid_rate:word -> sample next last
   pos = start
   on fail goto stop
   guard channel <= stereo, stereo <= 1

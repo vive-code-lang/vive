@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
 # WavPack records its three adaptive medians as unsigned 32-bit words.
-fn wv_median_at(state:mutbytes, channel index increase:word) -> threshold:word
+fn wv_median_at state:mutbytes channel index increase:word -> threshold:word
   off = (index <<% 2) +% channel
   raw = state.u32le[off]
   width = raw >> 4

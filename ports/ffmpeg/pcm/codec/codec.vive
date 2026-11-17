@@ -18,14 +18,14 @@ end
 
 places: word
 
-fn pcm_codec_kind(id) -> kind
+fn pcm_codec_kind id -> kind
   value = id
   invoke pcm_layout value else unknown
   return value
   unknown:
   kind = 0
 
-fn pcm_codec_init(kind channels rate) -> format width bits align bitrate frame_size raw_bits
+fn pcm_codec_init kind channels rate -> format width bits align bitrate frame_size raw_bits
   unit = kind & 15
   sample = kind >> 8
   block = channels *% unit
@@ -40,7 +40,7 @@ fn pcm_codec_init(kind channels rate) -> format width bits align bitrate frame_s
 # Equal-width integer maps may treat the input as little endian. When the
 # real input is big endian its high sign bit is in byte zero. This leaves
 # just two operations for each width: preserve or reverse the byte order.
-fn pcm_codec_bytes(src:bytes, edit dst:mutbytes, kind encode host_big) -> written
+fn pcm_codec_bytes src:bytes edit dst:mutbytes kind encode host_big -> written
   width = kind & 15
   wire_big = kind >> 4 & 1
   if encode == 0
@@ -113,15 +113,15 @@ fn pcm_codec_bytes(src:bytes, edit dst:mutbytes, kind encode host_big) -> writte
 # The native codec owns a reusable output shell. Once FFmpeg allocates its
 # buffer, exactly one of publish or discard must consume this obligation.
 resource BuiltPcm handle:word
-extern c allocate(job frames bytes) -> status = ff_vive_codec_alloc
+extern c allocate job frames bytes -> status = ff_vive_codec_alloc
 extern c transfer(job index offset wire native kind) -> status = ff_vive_codec_transfer
-extern c publish(job) = ff_vive_codec_publish
-extern c discard(job) = ff_vive_codec_discard
-extern c refuse(job reason minimum) -> code = ff_vive_codec_refuse
+extern c publish job = ff_vive_codec_publish
+extern c discard job = ff_vive_codec_discard
+extern c refuse job reason minimum -> code = ff_vive_codec_refuse
 
 places item:BuiltPcm
 
-private fn copy_plane(edit item, index offset wire native kind) -> code
+private fn copy_plane edit item, index offset wire native kind -> code
   let result
   with edit item as ..
     transfer handle .. result else refused
@@ -129,17 +129,17 @@ private fn copy_plane(edit item, index offset wire native kind) -> code
     refused:
     fail
 
-private fn deliver(take item)
+private fn deliver take item
   unpack item handle
   publish handle either
 
-private fn release(take item)
+private fn release take item
   unpack item handle
   discard handle either
 
 arithmetic wrapping
 
-fn pcm_codec_frame(job kind requested channels count encode) -> status
+fn pcm_codec_frame job kind requested channels count encode -> status
   let code item
   unit = kind & 15
   minimum = channels * unit

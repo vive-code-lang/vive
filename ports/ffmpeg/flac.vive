@@ -6,7 +6,7 @@ places: word
 
 # RFC 9639 §§9.2–9.3. A frame ends on a byte boundary followed by a big-endian
 # CRC-16. src begins at the sync word and may contain further complete frames.
-private fn flac_end(src:bytes, edit pos) -> consumed
+private fn flac_end src:bytes edit pos -> consumed
   let padding
   gap = 0 -% pos & 7
   if gap
@@ -19,7 +19,7 @@ private fn flac_end(src:bytes, edit pos) -> consumed
 # both complete planes before publishing a byte to the borrowed destination.
 namespace flac
 
-private fn stereo(edit a b:owner, count assignment bps)
+private fn stereo edit a b:owner count assignment bps
   # The two independent subframes already fit their coded precision.
   guard assignment != 1 else done
   span = 1 <<% bps
@@ -50,7 +50,7 @@ private fn stereo(edit a b:owner, count assignment bps)
     i +%= 1
   done:
 
-private fn write_plane(edit dst:mutbytes, edit samples:owner, count bps target)
+private fn write_plane edit dst:mutbytes edit samples:owner count bps target
   at = 0
   stride = target >> 3
   shift = target -% bps
@@ -71,7 +71,7 @@ private fn write_plane(edit dst:mutbytes, edit samples:owner, count bps target)
     i +%= 1
 
 # Write both channels together after decorrelation and frame validation.
-private fn write_stereo(dst:mutbytes, edit a b:owner, count bps target)
+private fn write_stereo dst:mutbytes edit a b:owner count bps target
   stride = target >> 2
   shift = target -% bps
   mask = (1 <<% target) -% 1
@@ -95,7 +95,7 @@ arithmetic wrapping
 
 # Independent surround channels arrive as whole subframes. Keep the interleaved
 # output private until every channel and the frame footer have been accepted.
-private fn collect_plane(edit plane packed:owner, count channel channels)
+private fn collect_plane edit plane packed:owner count channel channels
   i, at = 0, channel
   while i < count
     sample = plane[i]?
@@ -104,7 +104,7 @@ private fn collect_plane(edit plane packed:owner, count channel channels)
     at += channels
     i += 1
 
-private fn surround(edit src:bytes, edit dst:mutbytes, edit pos block, channels bps target) -> consumed
+private fn surround edit src:bytes edit dst:mutbytes edit pos block, channels bps target -> consumed
   let used, plane packed:owner
   total = block * channels
   owner.new plane block ?
@@ -129,7 +129,7 @@ private fn surround(edit src:bytes, edit dst:mutbytes, edit pos block, channels 
 # Decode left-aligned interleaved S16LE (up to 16 bits) or S32LE. Return
 # the bytes written and the source bytes consumed. Invalid input, a short dst, or allocation failure
 # leaves the destination and both host result words untouched.
-fn frame(edit src:bytes, edit dst:mutbytes, channels rate bps maxBlock) -> pcmBytes consumedBytes
+fn frame edit src:bytes edit dst:mutbytes channels rate bps maxBlock -> pcmBytes consumedBytes
   let block assignment strategy number first
   let a b:owner
   guard 4 <= bps, bps <= 32, 1 <= channels, channels <= 8, maxBlock <= 65535

@@ -12,7 +12,7 @@ arithmetic wrapping
 # Fixed-block frame numbers use FLAC's canonical one- through six-byte coding.
 namespace enc
 
-private fn number_size(number) -> size
+private fn number_size number -> size
   if number < 128
     return 1
   n, limit = 2, 2048
@@ -21,7 +21,7 @@ private fn number_size(number) -> size
     n += 1
   size = n
 
-private fn number(edit dst, edit at, number width)
+private fn number edit dst edit at, number width
   if width == 1
     bytes.store dst at number ?
     at += 1
@@ -47,7 +47,7 @@ private fn number(edit dst, edit at, number width)
 
 # Use the short codes for common media rates. Other representable rates carry
 # their value explicitly; rates outside those fields are inherited from STREAMINFO.
-private fn rate(rate) -> code width payload
+private fn rate rate -> code width payload
   if rate == 44100
     code = 9
     goto known
@@ -74,7 +74,7 @@ private fn rate(rate) -> code width payload
 
 arithmetic checked
 
-private fn extra(edit dst, edit at, width value)
+private fn extra edit dst edit at, width value
   if width != 0
     if width == 2
       high = value >> 8
@@ -113,7 +113,7 @@ private fn header(edit dst, count number numberWidth blockWidth rateCode rateWid
 # every subframe before writing the first destination byte. No heap is needed.
 namespace flac_encode
 
-fn frame_mode(pcm, edit dst, channels rate bps count number requested) -> pcmBytes frameBytes
+fn frame_mode pcm edit dst, channels rate bps count number requested -> pcmBytes frameBytes
   let kindA riceA lowA bitsA
   let low bits
   let rateCode rateWidth rateArg numberWidth
@@ -248,11 +248,11 @@ fn frame_mode(pcm, edit dst, channels rate bps count number requested) -> pcmByt
 # Default compression chooses independent channels, or left/side for stereo
 # when that representation is smaller. Explicit stereo assignments use the
 # same planner, and produce all four RFC stereo layouts.
-fn frame_bits(pcm, edit dst, channels rate bps count number) -> pcmBytes frameBytes
+fn frame_bits pcm edit dst, channels rate bps count number -> pcmBytes frameBytes
   requested = 0
   pcmBytes, frameBytes = frame_mode(pcm, edit dst, channels, rate, bps, count, number, requested)?
 
 # The registered PCM16 profile uses this entry with the same named results.
-fn frame(pcm, edit dst, channels rate count number) -> pcmBytes frameBytes
+fn frame pcm edit dst, channels rate count number -> pcmBytes frameBytes
   bps = 16
   pcmBytes, frameBytes = frame_bits(pcm, edit dst, channels, rate, bps, count, number)?

@@ -7,7 +7,7 @@ places: word
 
 # FFmpeg sends each predictor history as a signed WavPack logarithm, then
 # immediately resumes encoding from the same quantized value as the decoder.
-private fn history_one(dst:mutbytes, edit pos, edit passes:mutbytes, source big)
+private fn history_one dst:mutbytes edit pos edit passes:mutbytes source big
   read_u32_order passes source .. ?
   sign = value >> 31
   number = if sign != 0 then 0 -% value & 0xffffffff else value
@@ -18,7 +18,7 @@ private fn history_one(dst:mutbytes, edit pos, edit passes:mutbytes, source big)
   write_u32_order passes source big restore?
   pos +%= 2
 
-fn wv_history_record(edit dst passes:mutbytes, count stride flags big) -> used
+fn wv_history_record edit dst passes:mutbytes count stride flags big -> used
   let value
   guard count <= 16, 80 <= stride, stride <= 0xffffffff
   n = count *% stride

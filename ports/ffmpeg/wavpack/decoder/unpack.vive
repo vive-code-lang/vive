@@ -9,14 +9,14 @@ places: word
 
 # FFmpeg's primary bit reader clips a consumed cursor at its input limit
 # plus padding. A terminal residual stops both channels at the same sample.
-private fn residual_value(data:bytes, edit state:mutbytes, edit cursor, limit cap channel stereo hybrid bitrate) -> value terminal
+private fn residual_value data:bytes edit state:mutbytes edit cursor, limit cap channel stereo hybrid bitrate -> value terminal
   let v after last
   if try wv_residual(data, state, cursor, .., bitrate, v, after, last)
     cursor = min(cap, after)
     return v, last
   return 0, 1
 
-private fn store_sample(edit dst:mutbytes, at mode big value)
+private fn store_sample edit dst:mutbytes at mode big value
   if mode == 0
     store = value & 65535
     if !big
@@ -26,7 +26,7 @@ private fn store_sample(edit dst:mutbytes, at mode big value)
     return
   write_u32_order dst at big value?
 
-private fn emit_sample(side:bytes, edit dst:mutbytes, at mode extension big, edit cursor, limit cap padding, edit sample, extra width mask_and mask_or shift hybrid minimum maximum post flags float_flags scale exponent, edit checksum)
+private fn emit_sample side:bytes edit dst:mutbytes at mode extension big edit cursor, limit cap padding edit sample, extra width mask_and mask_or shift hybrid minimum maximum post flags float_flags scale exponent edit checksum
   let after crc
   if mode == 2
     value, after, crc = wv_float_sample(side, edit cursor, limit, cap, padding, edit sample, extra, float_flags, scale, exponent, edit checksum)?
@@ -45,7 +45,7 @@ private fn emit_sample(side:bytes, edit dst:mutbytes, at mode extension big, edi
 # Metadata supplies two immutable compressed planes, two checked algorithm
 # states and the real output planes. The last incomplete pair is suppressed
 # and its remaining output is concealed before the optional CRC judgement.
-fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, samples stereo mode big terms flags primary_limit primary_cap side_limit side_cap padding extra extra_width mask_and mask_or shift minimum maximum post float_flags scale exponent expected expected_extra check_crc explode) -> result remaining detail_l detail_r
+fn wv_pcm_unpack data side:bytes edit entropy prediction left right:mutbytes samples stereo mode big terms flags primary_limit primary_cap side_limit side_cap padding extra extra_width mask_and mask_or shift minimum maximum post float_flags scale exponent expected expected_extra check_crc explode -> result remaining detail_l detail_r
   let a last l r next_crc valid
   guard samples <= 150000, mode <= 2, stereo <= 1
   select.eq bytes mode 0 2 4

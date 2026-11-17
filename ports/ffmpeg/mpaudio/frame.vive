@@ -15,7 +15,7 @@ places: word
 # Rate index includes version scaling; 0..2 are MPEG-1, 3..5 MPEG-2, 6..8 MPEG-2.5.
 namespace mpa
 
-fn codes(raw) -> layer rateIndex lsf channels modeExt crc
+fn codes raw -> layer rateIndex lsf channels modeExt crc
   guard (raw >> 21) == 2047
   ver = raw >> 19 & 3
   if ver != 1
@@ -42,7 +42,7 @@ private table mpa_rate u16
 end
 
 # frame=0 marks free format: this header is valid, but carries no packet length.
-fn header(src:bytes, info:mutbytes) -> frame
+fn header src:bytes info:mutbytes -> frame
   let layer rateIndex lsf channels modeExt crc
   guard 48 <= info.len
   raw = src.u32be[0]

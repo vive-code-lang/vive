@@ -6,14 +6,14 @@ places: word
 # granules, CONT flags, 255 laces and 65,025 body bytes.
 namespace ogg
 
-fn batch_init(state:mutbytes) -> capacity
+fn batch_init state:mutbytes -> capacity
   guard 65320 <= state.len
   static for index in [0, 8, 16]
     state.u64le[index] = 0
   write state[24] u64le(0xffffffffffffffff, 0)
   capacity = 65025
 
-private fn copy(src:bytes, dst:mutbytes, n)
+private fn copy src:bytes dst:mutbytes n
   static for field in [src, dst]
     cap = field.len
     guard n <= cap
@@ -31,7 +31,7 @@ private fn copy(src:bytes, dst:mutbytes, n)
 
 # FFmpeg compares independently rounded microsecond times, including a
 # start granule of -1 after an entirely unfinished page.
-fn sample_time(samples rate) -> out
+fn sample_time samples rate -> out
   guard rate <= 0xfffff
   divmod seconds remaining samples rate ?
   guard seconds <= 9223372036853
@@ -39,7 +39,7 @@ fn sample_time(samples rate) -> out
 
 arithmetic wrapping
 
-private fn page_due(start end rate span) -> due
+private fn page_due start end rate span -> due
   let a
   guard span != 0, end != 0xffffffffffffffff else no
   sample_time end rate b?
@@ -60,7 +60,7 @@ private fn page_due(start end rate span) -> due
 # packet. Otherwise consume as many laces as fit, possibly across pages.
 # If pos and next are equal, either a zero terminator was consumed or the
 # previous page must be flushed before this packet can be retried.
-fn batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next done flush
+fn batch_add src:bytes edit state:mutbytes pos end rate span eof -> next done flush
   guard 65320 <= state.len
   n = src.len
   guard pos <= n, end <= 0x7fffffffffffffff, 1 <= rate, rate <= 0xfffff, eof <= 1
@@ -114,7 +114,7 @@ fn batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next done
 
 # Frame the buffered laces and data, stamp its last completed packet, and
 # reset the page only after the full destination has been admitted.
-fn batch_seal(edit state dst:mutbytes, serial seq eos) -> next written granule
+fn batch_seal edit state dst:mutbytes serial seq eos -> next written granule
   guard 65320 <= state.len, eos <= 1, serial <= 0xffffffff, seq <= 0xffffffff
   count = state.u64le[0]
   guard count in 1..256

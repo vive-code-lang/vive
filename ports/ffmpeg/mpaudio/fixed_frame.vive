@@ -18,7 +18,7 @@ private fn silent_spectrum(buf:mutbytes)
 
 # Reorder and antialias admitted coefficients, then run the inverse hybrid
 # filterbank with the channel's previous overlap and the fixed MDCT window.
-private fn inverse(row:bytes, edit buf overlap sb:mutbytes, wins:bytes, edit tmp:mutbytes, rate concealed big)
+private fn inverse row:bytes edit buf overlap sb:mutbytes wins:bytes edit tmp:mutbytes rate concealed big
   block = row[8]
   mixed = row[9]
   if concealed == 0
@@ -31,7 +31,7 @@ private fn inverse(row:bytes, edit buf overlap sb:mutbytes, wins:bytes, edit tmp
 # Consume one or two channel rows for each granule. All borrowed tables and
 # workspaces can be allocated once per stream. side and quant come from the
 # single authenticated entropy packet, with first/second scalefactor banks.
-fn hybrid_frame(packet quant side first second small shifts mantissas wins:bytes, edit exps deq left right tmp overlapL overlapR sbL sbR:mutbytes, concealedRows) -> groups
+fn hybrid_frame packet quant side first second small shifts mantissas wins:bytes edit exps deq left right tmp overlapL overlapR sbL sbR:mutbytes concealedRows -> groups
   let layer rate lsf channels ext crc result
   raw = packet.u32be[0]
   layer, rate, lsf, channels, ext, crc = mpa_codes(raw)?
@@ -84,7 +84,7 @@ fn hybrid_frame(packet quant side first second small shifts mantissas wins:bytes
 
 arithmetic wrapping
 
-private fn joint(side:bytes, at, rightSF:bytes, edit left right:mutbytes, rate lsf ext big)
+private fn joint side:bytes at, rightSF:bytes edit left right:mutbytes rate lsf ext big
   i = at + 8
   read side[edit i] u8(block)
   mixed = side[i]
@@ -95,7 +95,7 @@ private fn joint(side:bytes, at, rightSF:bytes, edit left right:mutbytes, rate l
 # Fixed FFmpeg carries one shared dither residual across a complete channel
 # before synthesizing the next channel. Each channel has its own 512-phase
 # offset and mirrored 1,024-word ring.
-private fn synth_channel(bands:bytes, edit ring tmp pcm:mutbytes, slots channels ch, edit offset dither, big)
+private fn synth_channel bands:bytes edit ring tmp pcm:mutbytes slots channels ch edit offset dither, big
   let next residual
   span = channels * 31 + 1 << 1
   slot = 0
@@ -108,7 +108,7 @@ private fn synth_channel(bands:bytes, edit ring tmp pcm:mutbytes, slots channels
     slot += 1
   until slot >= slots
 
-fn pcm_frame(sbL sbR:bytes, edit ringL ringR tmp pcm:mutbytes, groups channels offsetL offsetR dither) -> nextL nextR nextDither
+fn pcm_frame sbL sbR:bytes edit ringL ringR tmp pcm:mutbytes groups channels offsetL offsetR dither -> nextL nextR nextDither
   static for field in [groups, channels]
     guard 1 <= field, field <= 2
   slots = groups * 18

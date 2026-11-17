@@ -17,7 +17,7 @@ places samples:owner
 # Until wasted bits are restored, prediction operates at the coded precision.
 namespace flac
 
-private fn read_samples(src, edit pos, length width, edit samples)
+private fn read_samples src edit pos, length width edit samples
   i = 0
   while i < length
     value = bits_signed(src, edit pos, width)?
@@ -25,7 +25,7 @@ private fn read_samples(src, edit pos, length width, edit samples)
     drop(value)
     i +%= 1
 
-private fn rice_value(src, edit pos, param) -> value
+private fn rice_value src edit pos, param -> value
   # Folded residuals are at most 0xfffffffe: -2^31 is forbidden.
   limit = 0xfffffffe >>% param
   q = bits_unary_bounded(src, edit pos, limit)?
@@ -39,7 +39,7 @@ private fn rice_value(src, edit pos, param) -> value
 # A checked MSB-first cache is shared by every Rice codeword in the partition.
 # next is the index of the first byte outside the cache. held counts valid high
 # bits, so next * 8 - held is always the position of the next encoded bit.
-private fn rice_partition(src, edit pos, param first stop, edit samples)
+private fn rice_partition src edit pos, param first stop edit samples
   i = first
   n = src.len
   # Eight times any source byte position must fit in a word.
@@ -117,7 +117,7 @@ arithmetic wrapping
 
 # The first partition omits warm-up samples. An escaped partition may use a
 # zero-bit literal, in which case it supplies zeros without consuming bits.
-private fn residual(src, edit pos, count order, edit samples)
+private fn residual src edit pos, count order edit samples
   method = bits_read(src, edit pos, 2)?
   guard method <= 1
   param_bits = 4 + method
@@ -199,7 +199,7 @@ private fn fixed(edit samples, count order bias span_size)
 
 # A 32-bit stereo stream can have a 33-bit side plane. Even at 32 taps
 # with 15-bit signed coefficients the dot product fits in a signed word.
-signature lpc_signature(edit samples coeffs:owner, count order shift bias span_size)
+signature lpc_signature edit samples coeffs:owner count order shift bias span_size
 namespace flac_lpc
 
 private fn order1: lpc_signature
@@ -215,7 +215,7 @@ private fn order1: lpc_signature
 
 # Coefficients beyond the prediction order contribute zero. Initialize each
 # short history from the signed warm-up samples before processing residuals.
-private fn tap(edit samples coeffs:owner, order tap) -> coeff history
+private fn tap edit samples coeffs:owner order tap -> coeff history
   if tap < order
     prev = order - tap - 1
     coeff = coeffs[tap]?
@@ -268,7 +268,7 @@ private fn predict: lpc_signature
 
 namespace flac
 
-private fn lpc(edit src, edit pos, count, edit order, edit samples, bias span_size)
+private fn lpc edit src edit pos, count edit order edit samples, bias span_size
   let coeff, coeffs:owner
   prec = bits_read(src, edit pos, 4)?
   guard prec < 15
@@ -296,7 +296,7 @@ arithmetic checked
 
 # Decode into caller-owned scratch. A refusal preserves its owner and the
 # original cursor. The caller publishes no samples until the frame is valid.
-fn subframe(edit src, edit pos, count bps, edit samples)
+fn subframe edit src edit pos, count bps edit samples
   guard 1 <= count, count <= 65535, 1 <= bps, bps <= 33
   guard count <= samples.len
   p, field = pos, 8

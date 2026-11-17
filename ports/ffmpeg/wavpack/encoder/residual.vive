@@ -12,7 +12,7 @@ places dst state:mutbytes
 # Long runs contain the width in unary, then all but the implicit high bit.
 namespace wv
 
-private fn run_bits(edit dst, edit writer, count)
+private fn run_bits edit dst edit writer, count
   clz width count
   width = 64 -% width
   ones = (1 <<% width) -% 1
@@ -24,7 +24,7 @@ private fn run_bits(edit dst, edit writer, count)
 
 # A pair of deferred residuals can use more than 32 bits. Keep those bits
 # until the run ends. The two median triplets follow the pending writer state.
-private fn flush_parts(edit dst, edit writer, state)
+private fn flush_parts edit dst edit writer, state
   zero = state.u32le[12]
   if zero != 0
     run_bits(edit dst, edit writer, zero)?
@@ -58,7 +58,7 @@ private fn flush_parts(edit dst, edit writer, state)
 # A common flush comprises the unary prefix, optional zero marker and pending
 # low word. Write them together when possible. The original sequence handles
 # long words and reproduces partial writes if a complete append does not fit.
-private fn flush_words(edit dst, edit writer, edit state)
+private fn flush_words edit dst edit writer edit state
   guard state.u32le[12] == 0 else slow
   ones = state.u32le[8]
   guard ones < 16 else slow
@@ -85,7 +85,7 @@ private fn flush_words(edit dst, edit writer, edit state)
   flush_parts(edit dst, edit writer, state)?
 
 # Each WavPack word can cross exactly three median intervals.
-private fn interval_step(edit state, channel index remaining) -> crossed delta
+private fn interval_step edit state, channel index remaining -> crossed delta
   off = (index <<% 2) +% channel
   width = (state.u32le[off]) >> 4
   width +%= 1
@@ -93,7 +93,7 @@ private fn interval_step(edit state, channel index remaining) -> crossed delta
   delta = median_at(state, channel, index, grow)?
   crossed = grow
 
-private fn interval(edit state, channel sample) -> ones low high
+private fn interval edit state, channel sample -> ones low high
   begin = 0
   interval_step .. 0 sample crossed delta ?
   if crossed == 0
@@ -121,7 +121,7 @@ private fn interval(edit state, channel sample) -> ones low high
   low = begin
   high = begin +% delta -% 1 & 0xffffffff
 
-private fn residual_tail(state, sample, edit sign, low high)
+private fn residual_tail state sample edit sign, low high
   bits = state.u64le[0]
   count = state.u32le[20]
   guard high != low else sign_bit
@@ -148,7 +148,7 @@ private fn residual_tail(state, sample, edit sign, low high)
   state.u64le[0] = bits
   state.u32le[20] = count
 
-private fn emit_sample(edit dst, edit writer, edit state, channel, edit sample)
+private fn emit_sample edit dst edit writer edit state, channel edit sample
   let low high
   guard state.u32le[16] == 0 else value
   m0 = state.u32le[24]
@@ -188,7 +188,7 @@ private fn emit_sample(edit dst, edit writer, edit state, channel, edit sample)
   if state.u32le[16] == 0
     flush_words(edit dst, edit writer, edit state)?
 
-private fn encode_rows(edit state dst, edit writer, left right:bytes, samples stereo big)
+private fn encode_rows edit state dst edit writer, left right:bytes samples stereo big
   let sample
   i = 0
   while i != samples
@@ -203,7 +203,7 @@ private fn encode_rows(edit state dst, edit writer, left right:bytes, samples st
     i +%= 1
   flush_words(edit dst, edit writer, edit state)?
 
-fn encode_words(edit state dst, left right:bytes, samples stereo big) -> size
+fn encode_words edit state dst, left right:bytes samples stereo big -> size
   let writer
   guard 48 <= state.len
   bits_le_begin 0 writer?

@@ -8,7 +8,7 @@ places: word
 # ordinary stream. This decomposition is shared with the WVX correction writer.
 namespace wv
 
-private fn float_value(mant exp maximum) -> value shift
+private fn float_value mant exp maximum -> value shift
   if exp == 255
     n, count = 0x1000000, 0
     goto result
@@ -30,7 +30,7 @@ private fn float_value(mant exp maximum) -> value shift
 places writer:LEBitWriter
 places dst:mutbytes
 
-private fn float_peak(plane:bytes, at big, edit maximum crc)
+private fn float_peak plane:bytes at big edit maximum crc
   let bits
   invoke read_u32_order plane at big bits ?
   mant = bits & 0x7fffff
@@ -43,7 +43,7 @@ private fn float_peak(plane:bytes, at big, edit maximum crc)
 
 # The shifted-out mantissa suffix can contain zeroes, ones or a mixture.
 # The format flags separately record exceptions and encoded zeroes.
-private fn float_normalize(edit plane:mutbytes, at big maximum, edit seen marks magnitude)
+private fn float_normalize edit plane:mutbytes at big maximum edit seen marks magnitude
   let bits value shift
   invoke read_u32_order plane at big bits ?
   mant = bits & 0x7fffff
@@ -78,7 +78,7 @@ private fn float_normalize(edit plane:mutbytes, at big maximum, edit seen marks 
 
 arithmetic wrapping
 
-fn scan_float(edit left right:mutbytes, samples flags big) -> header checksum fields extra
+fn scan_float edit left right:mutbytes samples flags big -> header checksum fields extra
   guard samples <= 0x1fffffff
   size = samples << 2
   guard size <= left.len
@@ -125,14 +125,14 @@ fn scan_float(edit left right:mutbytes, samples flags big) -> header checksum fi
 # hold the worst-case 33 bits per sample. A short packet keeps every byte.
 namespace wv_float
 
-private fn field(edit dst, edit writer, measure width value, edit total)
+private fn field edit dst edit writer, measure width value edit total
   total += width
   if measure == 0
     bits_le_append(edit dst, edit writer, width, value)?
 
 arithmetic checked
 
-private fn bits(src:bytes, at big mode maximum, edit dst, edit writer, measure, edit total)
+private fn bits src:bytes at big mode maximum edit dst edit writer, measure edit total
   let bits value shift
   invoke read_u32_order src at big bits ?
   mant = bits & 0x7fffff
@@ -166,7 +166,7 @@ private fn bits(src:bytes, at big mode maximum, edit dst, edit writer, measure, 
   field .. 1 mant total ?
   done:
 
-private fn bit_rows(left right:bytes, size mono big mode maximum, edit dst, edit writer, measure, edit total)
+private fn bit_rows left right:bytes size mono big mode maximum edit dst edit writer, measure edit total
   at = 0
   while at < size
     bits(left, at, big, mode, maximum, edit dst, edit writer, measure, edit total)?
@@ -176,7 +176,7 @@ private fn bit_rows(left right:bytes, size mono big mode maximum, edit dst, edit
 
 namespace wv
 
-fn pack_extra_float(left right:bytes, edit dst, samples flags mode maximum big) -> written
+fn pack_extra_float left right:bytes edit dst, samples flags mode maximum big -> written
   let writer extent
   guard samples <= 0x1fffffff, maximum <= 254
   size = samples <<% 2

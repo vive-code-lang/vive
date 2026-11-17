@@ -4,14 +4,14 @@ places src:bytes
 places dst:mutbytes
 
 # Frame words use AV_SAMPLE_FMT_S16 or S32. Only the packet is always big-endian.
-private fn frame_load(src, at bits big) -> x
+private fn frame_load src at bits big -> x
   if bits == 16
     return (if !big then src.u16le[at] else src.u16be[at])
   if !big
     return src.u32le[at]
   x = src.u32be[at]
 
-private fn frame_store(dst, at bits big x)
+private fn frame_store dst at bits big x
   if bits == 16
     if !big
       dst.u16le[at] = x
@@ -25,7 +25,7 @@ private fn frame_store(dst, at bits big x)
 
 namespace dvd
 
-private fn s16(src, edit dst, big encode) -> size
+private fn s16 src edit dst, big encode -> size
   bits = 16
   n = src.len
   guard n <= dst.len, (n & 1) == 0
@@ -44,13 +44,13 @@ private fn s16(src, edit dst, big encode) -> size
 
 # Mono stores pairs of high words followed by their low bits. Multichannel
 # groups have four lanes in interleaved frame order.
-private fn group(channels bits) -> lanes wire native
+private fn group channels bits -> lanes wire native
   guard 1 <= channels, channels <= 8
   lanes = if channels == 1 then 2 else 4
   wire = lanes *% bits >> 3
   native = lanes <<% 2
 
-signature dvd_signature(src, edit dst, bits channels big) -> written
+signature dvd_signature src edit dst, bits channels big -> written
 arithmetic wrapping
 
 fn decode: dvd_signature
@@ -137,7 +137,7 @@ fn encode: dvd_signature
 # physical wire channel. In all odd layouts the final wire channel is padding.
 namespace bluray
 
-private fn lane(layout slot) -> lane
+private fn lane layout slot -> lane
   guard slot >= 3 else same
   if layout == 9
     select.eq lane slot 5 3 slot
@@ -157,7 +157,7 @@ private fn lane(layout slot) -> lane
   same:
   lane = slot
 
-private fn transfer(src, edit dst, bits channels layout big encode) -> written
+private fn transfer src edit dst, bits channels layout big encode -> written
   guard 1 <= channels, channels <= 8
   if bits == 16
     frameWidth = wireWidth = 2
@@ -220,7 +220,7 @@ private fn transfer(src, edit dst, bits channels layout big encode) -> written
 
 namespace
 
-signature bluray_signature(src, edit dst, bits channels layout big) -> written
+signature bluray_signature src edit dst, bits channels layout big -> written
 static for (kind, value) in [(decode, 0), (encode, 1)]
   fn bluray_{kind}: bluray_signature
     encode = value

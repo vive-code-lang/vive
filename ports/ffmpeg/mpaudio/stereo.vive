@@ -21,13 +21,13 @@ places: word
 
 namespace stereo
 
-private fn get(src:bytes, edit at, big)
+private fn get src:bytes edit at, big
   if !big
     at = src.u32le[at]
     return
   at = src.u32be[at]
 
-private fn put(dst:mutbytes, at big x)
+private fn put dst:mutbytes at big x
   bits = x & 0xffffffff
   if !big
     dst.u32le[at] = bits
@@ -61,7 +61,7 @@ private fn ms(edit left right, normalized big)
 
 # A nonzero right-channel line permanently closes this short window's
 # intensity region. An out-of-range scale factor skips only its own band.
-private fn band(edit left right, sf lsf compress mode big bit, edit stops intensity)
+private fn band edit left right, sf lsf compress mode big bit edit stops intensity
   end = right.len
   guard stops & bit == 0 else fallback
   at = 0
@@ -111,7 +111,7 @@ arithmetic wrapping
 # The result counts the lines whose right-hand value was intensity-derived.
 namespace
 
-fn mp3_stereo_fixed(edit left right, factors:bytes, rate block mixed lsf compress mode big) -> intensityLines
+fn mp3_stereo_fixed edit left right, factors:bytes rate block mixed lsf compress mode big -> intensityLines
   guard rate <= 8, block <= 3, mixed <= 1, lsf <= 1
   select.eq max lsf 0 15 511
   guard compress <= max, mode <= 3, big <= 1

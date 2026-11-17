@@ -8,7 +8,7 @@ places: word
 # decode block, with two independently packed pairs in its payload.
 namespace dvd
 
-private fn geometry(bits channels) -> block spb
+private fn geometry bits channels -> block spb
   if bits == 16
     block = channels <<% 1
     spb = 1
@@ -30,7 +30,7 @@ private fn geometry(bits channels) -> block spb
 places src:bytes
 
 # state: 0 = same cached header, 1 = unsupported depth, 2 = new valid header.
-fn header(src, last) -> state key bits rate channels bitrate block spb
+fn header src last -> state key bits rate channels bitrate block spb
   tag = src.u24le[0]
   tag &= 0xffffe0
   kind = br = ch = r = d = 0
@@ -53,7 +53,7 @@ fn header(src, last) -> state key bits rate channels bitrate block spb
   return kind, tag, d, r, ch, br, b, s
 
 # init returns the bitrate and block alignment even when the bitrate is refused.
-fn config(header:mutbytes, bits channels rate requested) -> allowed align bitrate block spb frame
+fn config header:mutbytes bits channels rate requested -> allowed align bitrate block spb frame
   guard 3 <= header.len, 1 <= channels, channels <= 8
   if bits == 16
     quant = 0
@@ -86,7 +86,7 @@ fn config(header:mutbytes, bits channels rate requested) -> allowed align bitrat
 
 arithmetic wrapping
 
-fn send(samples spb block) -> blocks packet
+fn send samples spb block -> blocks packet
   divmod count tail samples spb ?
   packet = count * block + 3
   blocks = count
@@ -94,7 +94,7 @@ fn send(samples spb block) -> blocks packet
 # Split this packet after its three-byte header into completion of the prior
 # block, whole direct blocks, and the new tail. When no block is complete,
 # FFmpeg's frame allocation fails before changing the private carry storage.
-fn receive(bytes carry block spb) -> samples prefix joined direct tail_at tail_size
+fn receive bytes carry block spb -> samples prefix joined direct tail_at tail_size
   guard carry < block
   count = (bytes + carry) / block
   want = block - carry
@@ -130,7 +130,7 @@ arithmetic checked
 # The two-byte declared payload length does not govern stock decoding.
 namespace bd
 
-fn header(src, big) -> stage bits rate mask bitrate assignment samples payload consumed
+fn header src big -> stage bits rate mask bitrate assignment samples payload consumed
   h = src.u32be[0]
   body = src.len -% 4
   d = h >> 6 & 3
@@ -164,7 +164,7 @@ fn header(src, big) -> stage bits rate mask bitrate assignment samples payload c
   done:
   return level, d, r, m, br, layout, frames, used, eaten
 
-fn config(bits rate mask) -> tag frame
+fn config bits rate mask -> tag frame
   if bits == 16
     quant, samples = 64, 240
     goto frequency
@@ -196,7 +196,7 @@ fn config(bits rate mask) -> tag frame
   tag = x +% quant
   frame = samples
 
-fn send(header:mutbytes, tag samples) -> packet assignment
+fn send header:mutbytes tag samples -> packet assignment
   guard 4 <= header.len
   layout = tag >> 12
   channels = layout
@@ -216,7 +216,7 @@ fn send(header:mutbytes, tag samples) -> packet assignment
 # An insufficient view is refused before any retained bytes change.
 namespace dvd
 
-fn preserve(src, pending:mutbytes, offset) -> saved
+fn preserve src, pending:mutbytes offset -> saved
   size = src.len
   cap = pending.len
   guard offset <= cap, size <= (cap -% offset)

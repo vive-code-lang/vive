@@ -5,7 +5,7 @@
 
 # The qualified arm64 FFmpeg object negates ca for the low right-hand
 # product, rounds that product, then accumulates x*cs with one FMA.
-signature aa_signature(edit x y cs ca:f32) -> out:f32
+signature aa_signature edit x y cs ca:f32 -> out:f32
 namespace mp3_aa
 
 fn arm_low: aa_signature

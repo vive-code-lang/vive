@@ -6,13 +6,13 @@ places: word
 
 namespace probe_flac
 
-fn info(extra:bytes, edit channels) -> maxBlock mask
+fn info extra:bytes edit channels -> maxBlock mask
   guard extra.len == 34
   limit = extra.u16be[2]
   invoke flac_layout_default channels ?
   return limit, channels
 
-fn samples(packet:bytes, channels rate depth maxBlock) -> samples
+fn samples packet:bytes channels rate depth maxBlock -> samples
   let block mode strategy number first
   block, mode, strategy, number, first = flac_parse_frame_header(packet, 0, channels, rate, depth, maxBlock)?
   samples = block

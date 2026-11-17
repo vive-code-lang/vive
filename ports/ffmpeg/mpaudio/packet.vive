@@ -9,7 +9,7 @@ arithmetic wrapping
 # extent counts bytes from the current boundary, including the header.
 namespace mpa
 
-fn prefix(src:bytes, edit info:mutbytes) -> kind extent
+fn prefix src:bytes edit info:mutbytes -> kind extent
   n = src.len
   if n < 3
     return 0, 3
@@ -52,7 +52,7 @@ fn prefix(src:bytes, edit info:mutbytes) -> kind extent
   extent = size
 
 # Compare a v2.4 footer to the first tag header (marker is reversed).
-fn footer(head foot:bytes) -> length
+fn footer head foot:bytes -> length
   guard foot.u24be[0] == 0x334449
   guard foot[3] == 4
   fields = head.u24be[3]

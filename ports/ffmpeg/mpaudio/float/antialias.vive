@@ -15,13 +15,13 @@ end
 # in antialias_regions.vive and it admits the current thread's FP state.
 places: word
 
-extern c aa_float_pair(x y cs ca) -> lo hi = vive_mp3_aa_pair
+extern c aa_float_pair x y cs ca -> lo hi = vive_mp3_aa_pair
 
-private fn aa_float_read(data:bytes, at big) -> value
+private fn aa_float_read data:bytes at big -> value
   if !big return Word(data.u32le[at])
   return Word(data.u32be[at])
 
-private fn aa_float_write(data:mutbytes, at big value)
+private fn aa_float_write data:mutbytes at big value
   if !big
     data.u32le[at] = value
     return
@@ -32,7 +32,7 @@ arithmetic wrapping
 # Eight pairs straddle each active boundary. Stage every numerical result
 # before publishing so a refused leaf cannot partially change the hybrid.
 # Scratch contains 64 bytes per active boundary, for a maximum of 1,984.
-fn mp3_antialias_float(edit hybrid:mutbytes, scratch:mutbytes, block mixed big) -> boundaries
+fn mp3_antialias_float edit hybrid:mutbytes scratch:mutbytes block mixed big -> boundaries
   let x y
   guard block <= 3, mixed <= 1, big <= 1
   guard 2304 <= hybrid.len

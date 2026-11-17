@@ -6,19 +6,19 @@ import ../../../../core/std/byte_copy.vive
 resource WvOriginalPlane address:word capacity:word
 places: word
 
-extern c resize_original(ctx channel bytes) -> address capacity = ff_vive_wv_original_resize
-extern c copy_original(ctx channel address capacity bytes) = ff_vive_wv_original_copy
-extern c keep_original(ctx channel address capacity) = ff_vive_wv_original_keep
-extern c free_original(address) = ff_vive_wv_original_free
+extern c resize_original ctx channel bytes -> address capacity = ff_vive_wv_original_resize
+extern c copy_original ctx channel address capacity bytes = ff_vive_wv_original_copy
+extern c keep_original ctx channel address capacity = ff_vive_wv_original_keep
+extern c free_original address = ff_vive_wv_original_free
 
-fn wv_copy_saved_samples(src:bytes, edit dst:mutbytes, count)
+fn wv_copy_saved_samples src:bytes edit dst:mutbytes count
   byte_copy(src[0,count], dst[0,count], written)?
 
-private fn discard_original(take plane:WvOriginalPlane)
+private fn discard_original take plane:WvOriginalPlane
   unpack plane ..
   free_original .. ?
 
-private fn fill_original(take plane:WvOriginalPlane, ctx channel bytes) -> plane
+private fn fill_original take plane:WvOriginalPlane ctx channel bytes -> plane
   unpack plane ..
   copy_original .. else fail
   pack plane ..
@@ -29,7 +29,7 @@ private fn fill_original(take plane:WvOriginalPlane, ctx channel bytes) -> plane
   refused:
   fail
 
-private fn retain_original(take plane:WvOriginalPlane, ctx channel)
+private fn retain_original take plane:WvOriginalPlane ctx channel
   unpack plane ..
   keep_original .. else fail
   return
@@ -38,7 +38,7 @@ private fn retain_original(take plane:WvOriginalPlane, ctx channel)
   discard_original plane either
   fail
 
-fn wv_save_originals(ctx flags samples invalid nomem) -> code
+fn wv_save_originals ctx flags samples invalid nomem -> code
   let address capacity, plane:WvOriginalPlane
   guard samples <= 0x1fffffff else invalid_size
   size = samples <<% 2

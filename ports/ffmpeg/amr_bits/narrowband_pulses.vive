@@ -14,12 +14,12 @@ places: word
 
 namespace amrnb
 
-private fn track_pulse(bits track) -> pos
+private fn track_pulse bits track -> pos
   return (bits & 7) *% 5 +% track
 
 # Each pulse lies in a 40-sample subframe. The result carries its count in
 # three bits, four positive-sign bits, then four six-bit pulse positions.
-fn sparse_low(mode subframe index, edit signs) -> packed
+fn sparse_low mode subframe index edit signs -> packed
   if mode > 1
     guard mode != 2 else two_pulses
     guard mode == 3 -> three_pulses, four_pulses

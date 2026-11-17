@@ -8,12 +8,12 @@ places: word
 
 places src:bytes
 
-fn amr_probe(src) -> score
+fn amr_probe src -> score
   matched = 0
   invoke ascii_prefix(src, 0, "#!AMR", 0, matched) ? #!AMR" 0 matched ?
   score = matched *% 100
 
-private fn raw_probe(src, wide) -> score
+private fn raw_probe src wide -> score
   n = src.len
   limit = 9 +% wide
   base = wide <<% 4
@@ -61,13 +61,13 @@ private fn raw_probe(src, wide) -> score
   no:
   score = 0
 
-fn amrnb_probe(src) -> score
+fn amrnb_probe src -> score
   return raw_probe(src, 0)
 
-fn amrwb_probe(src) -> score
+fn amrwb_probe src -> score
   return raw_probe(src, 1)
 
-fn amr_stream_info(kind) -> wide rate tag mono
+fn amr_stream_info kind -> wide rate tag mono
   wide = kind & 1
   select.eq rate wide 0 8000 16000
   # The tag bytes in stream order are "samr" or "sawb".
@@ -76,7 +76,7 @@ fn amr_stream_info(kind) -> wide rate tag mono
 
 # AVIO supplies a zero-initialized 19-byte window and its actual read count.
 # Modes 0/1 are mono NB/WB, 2/3 carry the original channel bits.
-fn amr_header(src, read) -> kind channels back valid
+fn amr_header src read -> kind channels back valid
   matched = 0
   invoke ascii_prefix(src, 0, "#!AMR\n", 0, matched) ? #!AMR\n" 0 matched ?
   if matched != 1
@@ -112,7 +112,7 @@ fn amr_header(src, read) -> kind channels back valid
   unknown:
   fail
 
-private fn write_magic(dst:mutbytes, magic:bytes) -> length
+private fn write_magic dst:mutbytes magic:bytes -> length
   limit = dst.len
   n = magic.len
   guard n <= limit
@@ -122,7 +122,7 @@ private fn write_magic(dst:mutbytes, magic:bytes) -> length
     write dst[edit i] u8(byte)
   return n
 
-fn amr_write_magic(kind, edit dst:mutbytes) -> length
+fn amr_write_magic kind edit dst:mutbytes -> length
   if kind != 0
     guard kind == 1 -> wb, unknown
   invoke write_magic(dst, "#!AMR\n", length) ? #!AMR\n" length ?

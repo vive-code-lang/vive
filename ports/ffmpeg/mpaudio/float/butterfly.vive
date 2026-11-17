@@ -6,7 +6,7 @@ places: word
 # GCC's baseline x86-64 object rounds both products before the add/subtract.
 namespace mp3_aa_pair
 
-fn split(upper lower cosine sine) -> low high
+fn split upper lower cosine sine -> low high
   let x y cs ca p q z:f32
   fp.from_bits x upper ?
   fp.from_bits y lower ?
@@ -19,7 +19,7 @@ fn split(upper lower cosine sine) -> low high
     field = z.bits
 
 # The recorded Apple arm64 object rounds the right product and fuses the left.
-fn fused(upper lower cosine sine) -> low high
+fn fused upper lower cosine sine -> low high
   let x y cs ca term z:f32
   fp.from_bits x upper ?
   fp.from_bits y lower ?

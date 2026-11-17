@@ -5,16 +5,16 @@ import ../format/header.vive
 
 places: word
 
-extern c set_count(context total) = ff_vive_wvm_count
-extern c write(context packet) = ff_vive_wvm_write
-extern c patch_bytes(context a b c0 d) = ff_vive_wvm_patch
-extern c tell(context) -> position = ff_vive_wvm_tell
-extern c seek(context position) = ff_vive_wvm_seek
-extern c tags(context) = ff_vive_wvm_tags
+extern c set_count context total = ff_vive_wvm_count
+extern c write context packet = ff_vive_wvm_write
+extern c patch_bytes context a b c0 d = ff_vive_wvm_patch
+extern c tell context -> position = ff_vive_wvm_tell
+extern c seek context position = ff_vive_wvm_seek
+extern c tags context = ff_vive_wvm_tags
 
 namespace wv_mux
 
-fn samples(data:bytes, declared) -> count
+fn samples data:bytes declared -> count
   let payload version total pts samples flags
   guard declared == data.len
   payload, version, total, pts, samples, flags = wv_file_block(data)?
@@ -22,7 +22,7 @@ fn samples(data:bytes, declared) -> count
 
 # The packet remains borrowed for this synchronous AVIO write. Like FFmpeg,
 # the muxer accepts the first valid header and copies every supplied byte.
-fn packet(context packet, data:bytes, declared running invalid) -> status
+fn packet context packet, data:bytes declared running invalid -> status
   let samples
   if try samples(.., samples)
     next = running +% samples

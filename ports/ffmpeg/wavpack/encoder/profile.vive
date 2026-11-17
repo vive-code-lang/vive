@@ -7,7 +7,7 @@ private table wv_search_levels u32
   0x0f010903 0x0f020903 0x0f030903 0x1f040903
 end
 
-fn wv_encoder_profile(channels rate requested level previous:word) -> frames settings problem:word
+fn wv_encoder_profile channels rate requested level previous:word -> frames settings problem:word
   guard 1 <= channels, channels <= 255 else bad_channels
   if requested != 0
     guard 128 <= requested, requested <= 150000 else bad_size

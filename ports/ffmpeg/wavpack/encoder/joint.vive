@@ -4,7 +4,7 @@ import ../../../../core/std/byte_io.vive
 
 places: word
 
-extern c transform(job samples) = ff_vive_wv_joint_transform
+extern c transform job samples = ff_vive_wv_joint_transform
 
 arithmetic wrapping
 
@@ -12,7 +12,7 @@ arithmetic wrapping
 # left-right difference and right + floor(difference/2) in separate planes.
 namespace wv
 
-fn joint_samples(left right:bytes, edit delta mid:mutbytes, samples big)
+fn joint_samples left right:bytes edit delta mid:mutbytes samples big
   let l r
   guard samples <= 0x1fffffff
   size = samples << 2
@@ -31,7 +31,7 @@ fn joint_samples(left right:bytes, edit delta mid:mutbytes, samples big)
     drop l, r
     at += 4
 
-fn prepare_joint(job left right samples invalid nomem) -> code
+fn prepare_joint job left right samples invalid nomem -> code
   guard samples <= 0x1fffffff else refused
   bytes = samples << 2
   status = fit_work_plane(left, bytes, invalid, nomem)?

@@ -8,7 +8,7 @@ places: word
 # Kind 0 is non-audio/unknown, 1 FLAC, 2 Opus, 3 Vorbis, 4 Speex, 5 legacy.
 namespace ogg
 
-private fn registered_codec(src:bytes) -> kind channels rate bits
+private fn registered_codec src:bytes -> kind channels rate bits
   let bound count skip gain
   n = src.len
   type = bps = hz = ch = 0
@@ -79,7 +79,7 @@ arithmetic wrapping
 # table stores a serial and codec-kind word for each registered physical
 # stream, including unsupported video/data. Repeated BOS does not increment
 # either index. Modes are automatic (0), 0:a:N (1), or absolute 0:N (2).
-fn register(page:bytes, table:mutbytes, rows serial mode wanted best) -> next_rows choose score codec audio_index channels rate bits
+fn register page:bytes table:mutbytes rows serial mode wanted best -> next_rows choose score codec audio_index channels rate bits
   let next len complete stamp
   cap = table.len
   divmod slots tail cap 16 ?

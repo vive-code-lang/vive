@@ -23,7 +23,7 @@ private fn write_pair(edit x y, big base_at other_at base other negative)
 
 arithmetic wrapping
 
-private fn track(indices gray:bytes, edit x y, big track field_mask sign_bit)
+private fn track indices gray:bytes edit x y, big track field_mask sign_bit
   at = track << 2
   read_u16_order indices at big even?
   at += 2
@@ -41,7 +41,7 @@ private fn track(indices gray:bytes, edit x y, big track field_mask sign_bit)
 
 # Each input pair is two host-order 16-bit indices. The sign bit follows
 # the position field. Emit integer positions and the IEEE f32 signs in order.
-fn five_tracks(indices gray:bytes, bits big, edit x y)
+fn five_tracks indices gray:bytes bits big edit x y
   sign_bit = 1 << bits
   field_mask = sign_bit - 1
   track = 0
@@ -56,7 +56,7 @@ arithmetic checked
 # FFmpeg's reserved entries 125..127 contain zero digits.
 namespace amrnb
 
-private fn pulse_triplet(code) -> low middle high
+private fn pulse_triplet code -> low middle high
   digits = code >> 3
   if digits >= 125
     digits = 0
@@ -71,7 +71,7 @@ private fn pulse_triplet(code) -> low middle high
   bit = code >> 2 & 1
   high +%= bit
 
-private fn last_pair(code) -> low high
+private fn last_pair code -> low high
   bin = (code >> 2) *% 25 +% 12 >> 5
   divmod high low bin 5 ?
   if high & 1 != 0
@@ -84,7 +84,7 @@ private fn last_pair(code) -> low high
 
 arithmetic wrapping
 
-private fn eight_track(indices, edit x y, big track, edit base other)
+private fn eight_track indices edit x y, big track edit base other
   at = track << 1
   read_u16_order indices at big negative?
   static for field in [base, other]
@@ -96,7 +96,7 @@ private fn eight_track(indices, edit x y, big track, edit base other)
 
 # Two triplets and a final pair occupy different tracks in the 40-sample
 # subframe. The first four input words carry the base signs.
-fn eight_pulses(indices, big, edit x y)
+fn eight_pulses indices big edit x y
   let p0 p1 p2 p3 p4 p5 p6 p7
   at = 8
   read_u16_order indices at big code?

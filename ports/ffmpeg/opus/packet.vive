@@ -7,7 +7,7 @@ places src:bytes
 # the single-stream mono/stereo channel mapping family (family zero).
 namespace opus
 
-fn head(src, at size) -> channels preSkip inputRate gain
+fn head src at size -> channels preSkip inputRate gain
   let header:bytes
   stage(results)
   bytes.window header src at size ?
@@ -29,7 +29,7 @@ end
 
 # Decode the TOC byte and the optional count byte. Container packet timing can
 # inspect this prefix without asserting that the compressed frames are valid.
-private fn prefix(src, at size, edit pos end code count flags samples)
+private fn prefix src at size edit pos end code count flags samples
   let packet:bytes
   bytes.window packet src at size ?
   guard 0 < size
@@ -54,7 +54,7 @@ private fn prefix(src, at size, edit pos end code count flags samples)
 
 # The Ogg demuxer can report coded time from this prefix even if the optional
 # padding or frame lengths would be refused by a full packet parser.
-signature opus_signature(src, at size) -> samples
+signature opus_signature src at size -> samples
 fn toc: opus_signature
   end = pos = 0
   duration = flags = count = code = 0

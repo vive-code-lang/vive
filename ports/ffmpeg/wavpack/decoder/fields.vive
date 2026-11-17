@@ -8,7 +8,7 @@ places: word
 places data:bytes
 places state:mutbytes
 
-fn wv_term_fields(data, state) -> terms
+fn wv_term_fields data state -> terms
   n = data.len
   guard n <= 16
   i, slot = 0, n
@@ -22,7 +22,7 @@ fn wv_term_fields(data, state) -> terms
     i +%= 1
   terms = n
 
-signature weight_signature(data, edit pos, state, dest)
+signature weight_signature data edit pos, state dest
 private fn weight: weight_signature
   value = data.u8[pos]
   pos +%= 1
@@ -33,7 +33,7 @@ private fn weight: weight_signature
   value &= 0xffffffff
   state.u32le[dest] = value
 
-signature wv_signature(data, edit state, terms stereo)
+signature wv_signature data edit state, terms stereo
 fn wv_weight_fields: wv_signature
   count = data.len >>% stereo
   guard count <= terms
@@ -94,7 +94,7 @@ arithmetic wrapping
 
 # Residual decoding consumes two 28-byte channel records and three shared
 # words. Their medians, slow levels and rates arrive in two on-wire records.
-fn median_fields(data, edit state, stereo)
+fn median_fields data edit state, stereo
   channels = stereo + 1
   guard data.len == channels * 6
   pos = ch = 0
@@ -108,7 +108,7 @@ fn median_fields(data, edit state, stereo)
     until i >= 3
     ch += 1
 
-fn hybrid_fields(data, edit state, stereo bitrate)
+fn hybrid_fields data edit state, stereo bitrate
   size = data.len
   channels = stereo + 1
   ch = pos = 0

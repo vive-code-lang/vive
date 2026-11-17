@@ -15,7 +15,7 @@ arithmetic wrapping
 # window in scratch before overwriting any of the original words.
 namespace mp3
 
-private fn reorder_band(hybrid scratch:mutbytes, edit pos width)
+private fn reorder_band hybrid scratch:mutbytes edit pos width
   span = width << 2
   a = pos
   b = a + span
@@ -41,7 +41,7 @@ private fn reorder_band(hybrid scratch:mutbytes, edit pos width)
 # hybrid contains one 576-word granule. Raw bit patterns move unchanged,
 # including IEEE-754 NaNs and words on a big-endian host. scratch is a
 # distinct caller-owned span of 66 spectral lines per window * 3 windows * 4 bytes.
-fn reorder(edit hybrid scratch:mutbytes, rate block mixed) -> bands
+fn reorder edit hybrid scratch:mutbytes rate block mixed -> bands
   guard rate <= 8, block <= 3, mixed <= 1
   guard 2304 <= hybrid.len
   count = 0
@@ -76,17 +76,17 @@ arithmetic checked
 
 # MULH converts both arguments to signed 32-bit words, multiplies in 64
 # bits and returns the high word. In particular, the sum can wrap before MULH.
-private fn mulh(edit x coefficient) -> product
+private fn mulh edit x coefficient -> product
   static for field in [x, coefficient]
     sar field field 0 32
   x *%= coefficient
   product = x >> 32
 
-private fn native_read(hybrid:bytes, at big) -> x
+private fn native_read hybrid:bytes at big -> x
   if !big return Word(hybrid.u32le[at])
   return Word(hybrid.u32be[at])
 
-private fn native_write(hybrid:mutbytes, at big, edit x)
+private fn native_write hybrid:mutbytes at big edit x
   x &= 0xffffffff
   if !big
     hybrid.u32le[at] = x
@@ -98,7 +98,7 @@ arithmetic wrapping
 # Antialias the two groups of eight lines which face each subband boundary.
 # A pure short block has no such boundary. Mixed short blocks have one,
 # including at 8 kHz, exactly as in FFmpeg's fixed scalar decoder.
-fn antialias_fixed(edit hybrid:mutbytes, block mixed big) -> boundaries
+fn antialias_fixed edit hybrid:mutbytes block mixed big -> boundaries
   let x y
   guard block <= 3, mixed <= 1, big <= 1
   guard 2304 <= hybrid.len

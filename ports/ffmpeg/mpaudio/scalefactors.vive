@@ -32,7 +32,7 @@ places: word
 # For a missing radix the digit is zero and the quotient stays in sf.
 namespace mp3_lsf
 
-private fn widths(edit sf class) -> packed
+private fn widths edit sf class -> packed
   invoke mp3_lsf_radices class ?
   widths, steps = 0, 3
   repeat
@@ -50,7 +50,7 @@ private fn widths(edit sf class) -> packed
   packed = widths +% sf
 
 
-private fn plan(edit sf, intensity block mixed) -> counts widths pre
+private fn plan edit sf, intensity block mixed -> counts widths pre
   guard sf <= 511
   flag = 0
   if intensity == 0
@@ -85,7 +85,7 @@ private fn plan(edit sf, intensity block mixed) -> counts widths pre
 
 namespace mp3
 
-private fn mpeg1_plan(edit sf, block mixed) -> counts widths span
+private fn mpeg1_plan edit sf, block mixed -> counts widths span
   invoke mp3_slen_pair sf ?
   if block == 2
     counts = 0x1212 -% mixed
@@ -100,7 +100,7 @@ private fn mpeg1_plan(edit sf, block mixed) -> counts widths span
   counts, span = 0x05050506, 22
 
 # Count only transmitted bits. SCFSI group bits run from MSB to LSB.
-private fn sf_bits(edit counts widths copy) -> bits
+private fn sf_bits edit counts widths copy -> bits
   sum, step = 0, 4
   repeat
     if !(copy & 8)
@@ -116,7 +116,7 @@ private fn sf_bits(edit counts widths copy) -> bits
 
 # The registered decoder can inspect the same exact transmission cost
 # before choosing the pinned decoder's malformed-granule concealment path.
-private fn sf_plan(lsf, edit sf, block mixed scfsi intensity initial) -> counts widths span pre copy bits
+private fn sf_plan lsf edit sf, block mixed scfsi intensity initial -> counts widths span pre copy bits
   let c w
   guard lsf <= 1, block <= 3, mixed <= 1, scfsi <= 15, intensity <= 1, initial <= 1
   mask = 0
@@ -133,7 +133,7 @@ private fn sf_plan(lsf, edit sf, block mixed scfsi intensity initial) -> counts 
   cost = sf_bits(edit costC, edit costW, edit costM)?
   return c, w, s, flag, mask, cost
 
-fn scalefactor_bits(lsf, edit sf, block mixed scfsi intensity) -> required
+fn scalefactor_bits lsf edit sf, block mixed scfsi intensity -> required
   let counts widths span pre copy bits
   initial = 0
   counts, widths, span, pre, copy, bits = sf_plan(lsf, edit sf, block, mixed, scfsi, intensity, initial)?
@@ -142,7 +142,7 @@ fn scalefactor_bits(lsf, edit sf, block mixed scfsi intensity) -> required
 # src is the current contiguous reservoir view. prev is a separate previous
 # granule only for MPEG-1 long SCFSI. Check every input extent and the
 # declared part2_3 bit budget before writing the first destination factor.
-fn scalefactors(src prev:bytes, dst:mutbytes, edit pos, part lsf, edit sf, block mixed scfsi intensity initial) -> next preflag
+fn scalefactors src prev:bytes dst:mutbytes edit pos, part lsf edit sf, block mixed scfsi intensity initial -> next preflag
   let span pre bits
   guard part <= 4095
   guard 40 <= dst.len

@@ -8,17 +8,17 @@ resource WvPendingPacket job:word available:word used:word
 
 places: word
 
-extern c frame_slot(job channel) -> slot = ff_vive_wv_frame_slot
-extern c allocate(job bytes) -> status present extent = ff_vive_wv_packet_allocate
-extern c input(job channel plane) -> status = ff_vive_wv_frame_input
-extern c encode_block(job flags used left) -> bytes status = ff_vive_wv_encode_block
-extern c publish(job used index) = ff_vive_wv_packet_publish
-extern c abandon(job) = ff_vive_wv_packet_discard
+extern c frame_slot job channel -> slot = ff_vive_wv_frame_slot
+extern c allocate job bytes -> status present extent = ff_vive_wv_packet_allocate
+extern c input job channel plane -> status = ff_vive_wv_frame_input
+extern c encode_block job flags used left -> bytes status = ff_vive_wv_encode_block
+extern c publish job used index = ff_vive_wv_packet_publish
+extern c abandon job = ff_vive_wv_packet_discard
 
 arithmetic wrapping
 
 # Produce the logical flags before the original block engine sees a channel group.
-fn wv_encoder_block(channels channel fmt depth hz) -> next flags
+fn wv_encoder_block channels channel fmt depth hz -> next flags
   let width planar alternate
   guard channel < channels
   width, planar, alternate = sample_info(fmt)?
@@ -59,7 +59,7 @@ fn wv_encoder_block(channels channel fmt depth hz) -> next flags
 
 places packet:WvPendingPacket
 
-private fn append_block(edit packet, flags external) -> code
+private fn append_block edit packet, flags external -> code
   let bytes status
   unpack packet job capacity used
   left = capacity - used
@@ -73,11 +73,11 @@ private fn append_block(edit packet, flags external) -> code
   pack packet job capacity used
   code = external
 
-private fn discard_packet(take packet)
+private fn discard_packet take packet
   unpack packet job capacity used
   abandon .. ?
 
-private fn finish_packet(take packet, index) -> code
+private fn finish_packet take packet, index -> code
   unpack packet job capacity used
   publish .. else fail
   return 0
@@ -88,7 +88,7 @@ private fn finish_packet(take packet, index) -> code
 
 namespace wv
 
-fn encoder_frame(job channels samples fmt depth hz, edit index, padding invalid nomem external) -> status
+fn encoder_frame job channels samples fmt depth hz edit index, padding invalid nomem external -> status
   let key present extent next flags, packet
   guard 1 <= channels, channels <= 255, samples <= 0x1fffffff else bad
   bytes = samples << 2

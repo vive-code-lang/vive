@@ -8,7 +8,7 @@ arithmetic wrapping
 
 # DCT32 replaces the first 32 samples in the current circular history segment.
 # Keep it separate until the whole output slot is accepted.
-private fn dot8(history dct win:bytes, p w step subtract initial) -> result
+private fn dot8 history dct win:bytes p w step subtract initial -> result
   let x y prod sum:f32
   fp.from_bits sum initial ?
   pos, coeff, i = p, w, 0
@@ -30,13 +30,13 @@ private fn dot8(history dct win:bytes, p w step subtract initial) -> result
   until i >= 8
   result = sum.bits
 
-private fn store_sample(pcm:mutbytes, sample word)
+private fn store_sample pcm:mutbytes sample word
   pcm.u32le[sample << 2] = word
 
 # path 0 uses the scalar FFmpeg accumulation order. The SSE callback uses
 # two independent partial sums. Paths 1 (planar) and 2 (interleaved) differ
 # in their treatment of signed zero on the first sample.
-fn mp3_float_window(history dct win:bytes, edit pcm:mutbytes, path dither) -> produced
+fn mp3_float_window history dct win:bytes edit pcm:mutbytes path dither -> produced
   let left right out start:f32
   plus_flag, acc_empty, one, sixteen, middle_base, first_end, pitch = 0, 0, 1, 16, 32, 48, 64
   guard path <= 2

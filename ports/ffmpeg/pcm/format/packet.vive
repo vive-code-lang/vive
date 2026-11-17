@@ -7,7 +7,7 @@ places: word
 
 arithmetic wrapping
 
-fn pcm_packet_size(align bits rate channels declared) -> size
+fn pcm_packet_size align bits rate channels declared -> size
   guard align in 1..0x80000000
   max_samples = 0x7fffffff / align
   bitrate = declared
@@ -37,7 +37,7 @@ fn pcm_packet_size(align bits rate channels declared) -> size
 
 arithmetic checked
 
-fn pcm_seek_position(align bits channels bitrate rate num den timestamp backward offset) -> position current
+fn pcm_seek_position align bits channels bitrate rate num den timestamp backward offset -> position current
   block = if align == 0 then bits *% channels >> 3 else align
   guard block in 1..0x80000000
   if bitrate == 0

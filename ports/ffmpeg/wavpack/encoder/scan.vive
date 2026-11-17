@@ -7,7 +7,7 @@ places: word
 # then right at each position, before either plane is normalized.
 namespace wv
 
-private fn integer_sample(sample wide, edit mag any every unlike crc)
+private fn integer_sample sample wide edit mag any every unlike crc
   sar sign sample 31 32
   mag |= (sample ^ sign) & 0xffffffff
   any |= sample
@@ -22,7 +22,7 @@ private fn integer_sample(sample wide, edit mag any every unlike crc)
 
 arithmetic wrapping
 
-fn shift_plane(edit plane:mutbytes, size shift big)
+fn shift_plane edit plane:mutbytes size shift big
   at = 0
   while at < size
     read_u32_order plane at .. ?
@@ -34,7 +34,7 @@ fn shift_plane(edit plane:mutbytes, size shift big)
 
 # Field bytes, low first, are extra bits, common zeroes, common ones and
 # duplicated low bits. Early narrow blocks keep their previous magnitude.
-fn scan_integer(edit left right:mutbytes, samples flags wide big previous_crc) -> header checksum fields
+fn scan_integer edit left right:mutbytes samples flags wide big previous_crc -> header checksum fields
   let sample
   guard samples <= 0x1fffffff
   size = samples << 2

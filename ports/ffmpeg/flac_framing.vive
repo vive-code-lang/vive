@@ -11,7 +11,7 @@ arithmetic wrapping
 # RFC 9639 sections 8 and 9. Byte and bit positions are relative to src.
 namespace flac
 
-private fn uint(src, edit pos, octets) -> value
+private fn uint src edit pos, octets -> value
   at, left, acc = pos, octets, 0
   repeat
     raw = src[at]
@@ -23,7 +23,7 @@ private fn uint(src, edit pos, octets) -> value
   pos, value = at, acc
 
 # Read the independently bounded 42-byte magic and mandatory first STREAMINFO.
-fn stream_fields(src) -> channels rate bps maxBlock header
+fn stream_fields src -> channels rate bps maxBlock header
   let minBlock bound minFrame maxFrame
   guard 42 <= src.len
   raw = read_le32(src, 0)?
@@ -54,7 +54,7 @@ fn stream_fields(src) -> channels rate bps maxBlock header
   return ch, hz, bits, bound, firstHeader
 
 # This entry checks all metadata boundaries before publishing the four words.
-fn stream_info(src, edit info:mutbytes) -> out
+fn stream_info src edit info:mutbytes -> out
   let maxBlock rate channels bps
   guard 16 <= info.len
   channels, rate, bps, maxBlock, header = stream_fields(src)?
@@ -77,7 +77,7 @@ fn stream_info(src, edit info:mutbytes) -> out
 
 # After flac_stream_info admits the stream, read its 36-bit sample count.
 # Encoders that cannot determine the total use zero.
-fn total_samples(src) -> out
+fn total_samples src -> out
   pos, width = 172, 36
   out = bits_read(src, edit pos, width)?
 
@@ -101,7 +101,7 @@ private fn crc8_entry(edit value)
   fail
 
 
-fn crc8(src, start stop) -> out
+fn crc8 src start stop -> out
   n = src.len
   guard start <= stop, stop <= n
   p, acc = start, 0
@@ -128,7 +128,7 @@ private fn crc16_slice(edit value)
     goto next
 
 # The previous result can seed the next nonoverlapping chunk of a frame.
-fn crc16(src, start stop seed) -> out
+fn crc16 src start stop seed -> out
   guard seed <= 65535
   n = src.len
   guard start <= stop, stop <= n
@@ -168,7 +168,7 @@ fn crc16(src, start stop seed) -> out
     goto next
   out = acc
 
-fn frame_footer(src, start footer) -> out
+fn frame_footer src start footer -> out
   pos, width = footer, 2
   stored = uint(src, edit pos, width)?
   crc = crc16(src, start, footer, 0)?
@@ -181,7 +181,7 @@ private table flac_number_min u32
   0 0 128 2048 65536 2097152 67108864 2147483648
 end
 
-private fn number(src, edit pos) -> value
+private fn number src edit pos -> value
   cur = pos
   read src[edit cur] u8(first)
   if first < 128
@@ -220,7 +220,7 @@ private table flac_rate_code u32
   0 88200 176400 192000 8000 16000 22050 24000 32000 44100 48000 96000
 end
 
-private fn block_size(src, edit pos, code) -> samples
+private fn block_size src edit pos, code -> samples
   guard 0 < code
   if code != 6
     guard code != 7 else extra_word
@@ -236,7 +236,7 @@ private fn block_size(src, edit pos, code) -> samples
   done:
   samples = count
 
-private fn check_rate(src, edit pos, code rate)
+private fn check_rate src edit pos, code rate
   if code != 0
     if code < 12
       actual = code
@@ -265,7 +265,7 @@ end
 
 # This scalar form lets the packet decoder validate before it touches PCM.
 # Number is a frame number for fixed blocks, or a sample number otherwise.
-fn parse_frame_header(src, start channels rate bps maxBlock) -> block assignment strategy number first
+fn parse_frame_header src start channels rate bps maxBlock -> block assignment strategy number first
   guard 1 <= rate, rate <= 0xfffff, 4 <= bps, bps <= 32, 16 <= maxBlock, maxBlock <= 65535
   pos, width = start, 2
   raw = uint(src, edit pos, width)?
@@ -302,7 +302,7 @@ fn parse_frame_header(src, start channels rate bps maxBlock) -> block assignment
 # info contains little-endian words: block samples, channel assignment,
 # blocking strategy, followed by the low and high words of the coded number.
 # Return the byte position of the first subframe.
-fn frame_header(src, start channels rate bps maxBlock, edit info:mutbytes) -> out
+fn frame_header src start channels rate bps maxBlock edit info:mutbytes -> out
   let block mode strategy number first
   guard 20 <= info.len
   block, mode, strategy, number, first = parse_frame_header(src, start, channels, rate, bps, maxBlock)?
