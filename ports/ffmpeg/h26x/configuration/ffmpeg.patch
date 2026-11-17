@@ -1,0 +1,110 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-h26x-configuration use Surface AVC/HEVC/VVC configuration readers [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_h26x_configuration
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_h26x_configuration && { require libvive_h26x_configuration vive_h26x_configuration.h vive_cbs_cfg_record -lvive_h26x_configuration;
++    avcodec_extralibs="$avcodec_extralibs libvive_h26x_configuration_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/cbs_h264.c
++++ b/libavcodec/cbs_h264.c
+@@ -23,4 +23,8 @@
+ #include "cbs_internal.h"
+ #include "cbs_h2645.h"
++#include "config.h"
++#if CONFIG_LIBVIVE_H26X_CONFIGURATION
++#include <cbs_configuration_call.h>
++#endif
+ #include "cbs_h264.h"
+ #include "cbs_sei.h"
+@@ -253,4 +257,8 @@
+                                    int header)
+ {
++#if CONFIG_LIBVIVE_H26X_CONFIGURATION
++    CodedBitstreamH264Context *priv = ctx->priv_data;
++    return ff_vive_cbs_configuration(ctx, frag, &priv->common, header, 0);
++#else
+     enum AVCodecID codec_id = ctx->codec->codec_id;
+     CodedBitstreamH264Context *priv = ctx->priv_data;
+@@ -357,4 +365,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+--- a/libavcodec/cbs_h265.c
++++ b/libavcodec/cbs_h265.c
+@@ -23,4 +23,8 @@
+ #include "cbs_internal.h"
+ #include "cbs_h2645.h"
++#include "config.h"
++#if CONFIG_LIBVIVE_H26X_CONFIGURATION
++#include <cbs_configuration_call.h>
++#endif
+ #include "cbs_h265.h"
+ #include "cbs_sei.h"
+@@ -253,4 +257,8 @@
+                                    int header)
+ {
++#if CONFIG_LIBVIVE_H26X_CONFIGURATION
++    CodedBitstreamH265Context *priv = ctx->priv_data;
++    return ff_vive_cbs_configuration(ctx, frag, &priv->common, header, 1);
++#else
+     enum AVCodecID codec_id = ctx->codec->codec_id;
+     CodedBitstreamH265Context *priv = ctx->priv_data;
+@@ -333,4 +341,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+--- a/libavcodec/cbs_h266.c
++++ b/libavcodec/cbs_h266.c
+@@ -24,4 +24,8 @@
+ #include "cbs_internal.h"
+ #include "cbs_h2645.h"
++#include "config.h"
++#if CONFIG_LIBVIVE_H26X_CONFIGURATION
++#include <cbs_configuration_call.h>
++#endif
+ #include "cbs_h266.h"
+ #include "cbs_sei.h"
+@@ -254,4 +258,8 @@
+                                    int header)
+ {
++#if CONFIG_LIBVIVE_H26X_CONFIGURATION
++    CodedBitstreamH266Context *priv = ctx->priv_data;
++    return ff_vive_cbs_configuration(ctx, frag, &priv->common, header, 2);
++#else
+     enum AVCodecID codec_id = ctx->codec->codec_id;
+     CodedBitstreamH266Context *priv = ctx->priv_data;
+@@ -352,4 +360,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+--- a/libavcodec/cbs_h2645.c
++++ b/libavcodec/cbs_h2645.c
+@@ -25,4 +25,8 @@
+ #include "cbs_internal.h"
+ #include "cbs_h2645.h"
++#include "config.h"
++#if CONFIG_LIBVIVE_H26X_CONFIGURATION
++#include <cbs_configuration_adapter.h>
++#endif
+ #include "h264.h"
+ #include "h2645_parse.h"
