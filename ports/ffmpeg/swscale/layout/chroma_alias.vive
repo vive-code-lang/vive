@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2001-2011 Michael Niedermayer; Copyright (c) 2024 Ramiro Polla
+# NV24 downsampling follows the read and write order of libswscale.
+places: word
+arithmetic wrapping
+extern c read job component row column -> raw = ff_vive_sws_load_layout
+extern c write job component row column raw = ff_vive_sws_store_layout
+namespace sws
+
+fn chroma_box job upper lower limit x -> value
+  a = read(job, 0, 0, upper + x)?
+  b = read(job, 0, 0, upper + x + 2)?
+  c, d = a, b
+  if lower + x < limit
+    c = read(job, 0, 0, lower + x)?
+  if lower + x + 2 < limit
+    d = read(job, 0, 0, lower + x + 2)?
+  return (a + b + c + d) >> 2
+
+fn chroma_alias job w rows src ss limit out0 ds0 size0 out1 ds1 size1 vector
+  for y in 0..((rows + 1) >> 1)
+    upper = src + y * 2 * ss
+    lower = upper
+    if (vector != 0) | (y * 2 + 1 < rows)
+      lower += ss
+    first, second = out0 + y * ds0, out1 + y * ds1
+    x = 0
+    while x < w
+      if vector == 0
+        u = chroma_box(job, upper, lower, limit, x * 4)?
+        if first + x < size0
+          write(job, 0, 0, first + x, u)?
+        v = chroma_box(job, upper, lower, limit, x * 4 + 1)?
+        if second + x < size1
+          write(job, 1, 0, second + x, v)?
+        x += 1
+      else
+        # NEON reads both rows of eight pairs before publishing either lane.
+        us, vs = 0, 0
+        for i in 0..8
+          pos = (x + i) * 4
+          u = chroma_box(job, upper, lower, limit, pos)?
+          v = chroma_box(job, upper, lower, limit, pos + 1)?
+          us |= u << (i * 8)
+          vs |= v << (i * 8)
+        for i in 0..8
+          if first + x + i < size0
+            write(job, 0, 0, first + x + i, us >> (i * 8))?
+        for i in 0..8
+          if second + x + i < size1
+            write(job, 1, 0, second + x + i, vs >> (i * 8))?
+        x += 8
