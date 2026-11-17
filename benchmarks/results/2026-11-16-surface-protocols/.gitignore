@@ -1021,3 +1021,27 @@
 /byte-sets-registry/suite.json
 /byte-sets-registry/word-layout-trials.py
 # end
+
+# evidence-2026-11-05/logical-surface-inferred-call-results-20261117.tar.gz
+/inferred-call-results/caller.txt
+/inferred-call-results/check-graph.lean
+/inferred-call-results/checked-procedures.json
+/inferred-call-results/conformance.txt
+/inferred-call-results/count.txt
+/inferred-call-results/discard-m5.json
+/inferred-call-results/discard-xeon.json
+/inferred-call-results/discards.json
+/inferred-call-results/frontend-scaling.json
+/inferred-call-results/frontend-scaling.py
+/inferred-call-results/initial-roots.txt
+/inferred-call-results/owned-result.vive
+/inferred-call-results/public-m5.json
+/inferred-call-results/public-xeon.json
+/inferred-call-results/roots.txt
+/inferred-call-results/selection.json
+/inferred-call-results/shipping-graph.json
+/inferred-call-results/suite-m5.json
+/inferred-call-results/suite-xeon.json
+/inferred-call-results/suite.json
+/inferred-call-results/trial.json
+# end

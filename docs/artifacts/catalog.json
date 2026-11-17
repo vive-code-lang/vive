@@ -3428,5 +3428,14 @@
       "bytes": 100864,
       "source_revision": "f70004d26b46b518fc546b8559965d0ccdc604a4"
     }
+  ],
+  "logical-surface-inferred-call-results-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-inferred-call-results-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 66412,
+      "source_revision": "133ec23055e32ee8b3d5006fde45bec14767197d"
+    }
   ]
 }

@@ -14,7 +14,7 @@ one-take-owner/scalar-extra and stored-nominal rules remain. Bound arguments,
 helper targets/chains, incoming owning sums and native owning entries stay
 excluded. [Contract and qualification](surface/tests/modules/public-owning-returns/ALIASES.json)
 
-Peer production checkpoint: All 682 roots admit at `f70004d26`. The corpus uses 647,597 Surface tokens against 846,883 Core (1.3077×), leaving 224,156 to reach 2×. The sixteen design examples use 3,919 / 7,962 (2.03×). Public HTTP and Y4M objects match on both hosts after spelling byte sets directly. DefraDB’s predefined schema names matched 31,755 observations per host and improved all 18 timed comparisons. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#byte-sets-and-schema-name-matching)
+Peer production checkpoint: All 682 roots admit at `133ec2305`. The full corpus uses 646,211 Surface tokens against 846,883 Core (1.3105×), leaving 222,770 to reach 2×. The sixteen design examples use 3,915 / 7,962 (2.03×). Direct calls introduced 516 result places across 177 modules. The 36 standard workers retain C or native objects on both hosts. Fresh M5 check times for 1,024 calls were 69.07 ms inferred and 71.31 ms explicit. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#result-places-introduced-by-direct-calls)
 
 All five developer tools build at `fe3a44bec` (actual/supervisor0,185.264s).
 At that same source pin,64 focused methods pass normal and optimized Python;
