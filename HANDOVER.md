@@ -129,3 +129,8 @@ No owned Rust outputs. Shared active Core build (~2.6GiB) is retained for curren
 development; native experiment receivers retire only their own completed outputs.
 
 Retained direct-return receipts: [qualification and restoration](docs/research/results/owning-returns-linux-20261116.json).
+
+Latest reconciliation: upstream `315732a54` is merged at `8336fb2d3`, with
+paired draft221/contract233. The independent runtime results above stay at their
+producing `2aa35762d` compiler; no fresh local qualification of later loan or
+protocol changes is implied. The shared active build cache is retained.
