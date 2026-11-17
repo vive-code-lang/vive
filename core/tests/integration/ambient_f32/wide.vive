@@ -56,4 +56,11 @@ fn evaluate64 op a b c d -> out
   if op == 18
     w = add_values(w,w)?
     return w.bits
+  if op == 19
+    invoke ambient_f64_trunc_u64 w out ?
+    return
+  if op == 20
+    fp.from_bits small a ?
+    invoke ambient_f32_trunc_u64 small out ?
+    return
   invoke ambient_f64_trunc_i64 w out ?

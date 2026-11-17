@@ -42,6 +42,17 @@ static bool reference(unsigned op, uint64_t bits, double b, double c, double d, 
     case 14: r = rint(a); break;
     case 15: *out = a <= b; return true;
     case 18: r = a + a; break;
+    case 19:
+        if (((bits >> 52) & 2047) == 2047 || !(a > -1 && a < 0x1p64)) return false;
+        *out = (uint64_t)a;
+        return true;
+    case 20: {
+        if (bits > UINT32_MAX || ((bits >> 23) & 255) == 255) return false;
+        float value = f32(bits);
+        if (!(value > -1 && value < 0x1p64f)) return false;
+        *out = (uint64_t)value;
+        return true;
+    }
     default:
         /* isfinite/sign/range decisions must leave sticky flags intact even
            for signaling NaNs that will refuse before a native conversion. */
@@ -66,7 +77,10 @@ void check_wide(void) {
         UINT64_C(0x7ff0000000000000), UINT64_C(0x7ff8000000001234),
         UINT64_C(0x7ff0000000001234), raw64(-0x1p63), raw64(0x1p63),
         raw64(-2147483648.75), raw64(-2147483649.0), raw64(2147483647.75),
-        raw64(2147483648.0), raw64(1.0 + 0x1p-24), raw64(1.0 + 0x1p-52), raw64(-2.5),
+        raw64(2147483648.0), raw64(0x1.fffffffffffffp63), raw64(0x1p64),
+        raw64(-0x1.fffffffffffffp-1), raw64(-1.0),
+        raw32(-0.5f), raw32(-1.0f), raw32(0x1.fffffep63f), raw32(0x1p64f),
+        UINT32_C(0x7f800001), raw64(1.0 + 0x1p-24), raw64(1.0 + 0x1p-52), raw64(-2.5),
     };
     const double partners[][3] = {
         {0.0, 1.0, -0.0}, {-0.0, 0.0, -0.0}, {2.0, -3.0, 0.5},
@@ -75,7 +89,7 @@ void check_wide(void) {
     const int modes[] = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
     for (unsigned m=0; m<sizeof(modes)/sizeof(*modes); ++m) {
         assert(fesetround(modes[m]) == 0);
-        for (unsigned op=0; op<19; ++op)
+        for (unsigned op=0; op<21; ++op)
             for (size_t i=0; i<sizeof(cases)/sizeof(*cases); ++i)
                 for (size_t j=0; j<sizeof(partners)/sizeof(*partners); ++j) {
                     double b=partners[j][0], c=partners[j][1], d=partners[j][2];
