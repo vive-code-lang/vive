@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 244 / contract 256 — qualified family operations
+
+S-FRAME-001 accepts dotted operation names as symbols in static family rows. Vector and deque resize share one source protocol while retaining their distinct append operations, exit frames and ownership behavior.
+
 ## Draft 243 / contract 255 — enforce logical scalar readonly effects
 
 Correction: concrete readonly checking also visits ordinary generic roots when the method table is empty. The frozen generic swap distinguishes source admission from the run path that already rejected it; explicit edit and Core controls remain unchanged. Three affected conformance entries retain that boundary.
@@ -4373,3 +4377,5 @@ Interface review at `9a74408a178e1391d2cb8f78ac6207ff549016a8`: Reviewed readonl
 Interface review at `ef4852be139198622b706dc971ff205f0f1d4eec`: Review floating expression results and private finite floating families in logical frames
 
 Interface review at `820a8547c4d8616c93e65c0ec84a8fb6312837ce`: Reviewed readonly and concrete generic admission integrated with floating returns, precision families and tuple publication; preserve both teams frames, evidence pins and catalog groups
+
+Interface review at `3b79ca631c6b15cad2031a3af117295479060fae`: Review qualified symbols in static families and collection resize calls alongside readonly effects

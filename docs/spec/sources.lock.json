@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "820a8547c4d8616c93e65c0ec84a8fb6312837ce",
+  "reviewed_commit": "3b79ca631c6b15cad2031a3af117295479060fae",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed readonly and concrete generic admission integrated with floating returns, precision families and tuple publication; preserve both teams frames, evidence pins and catalog groups"
+  "review_reason": "Review qualified symbols in static families and collection resize calls alongside readonly effects"
 }
