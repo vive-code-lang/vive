@@ -1,0 +1,57 @@
+--- a/configure
++++ b/configure
+@@ -279,2 +279,3 @@
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
++  --enable-libvive-vp3-render use checked VP3/VP4/Theora slice reconstruction [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+@@ -2086,2 +2087,3 @@
+     libsnappy
++    libvive_vp3_render
+     libsoxr
+@@ -7372,2 +7374,4 @@
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
++enabled libvive_vp3_render && { require libvive_vp3_render vp3_render_vive.h "" -lvive_vp3_render;
++                                avcodec_extralibs="$avcodec_extralibs libvive_vp3_render_extralibs"; }
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+--- a/libavcodec/vp3.c
++++ b/libavcodec/vp3.c
+@@ -329,2 +329,6 @@
+ } Vp3DecodeContext;
++
++#if CONFIG_LIBVIVE_VP3_RENDER
++#include "vp3_render_adapter.h"
++#endif
+ 
+@@ -1784,2 +1788,5 @@
+ {
++#if CONFIG_LIBVIVE_VP3_RENDER
++    vp3r_apply(s, plane, ystart, yend);
++#else
+     int *bounding_values = s->bounding_values_array + 127;
+@@ -1841,4 +1848,8 @@
+     }
+-}
+-
++#endif
++}
++
++#if CONFIG_LIBVIVE_VP3_RENDER
++#define vp3_draw_horiz_band vp3r_band_entry
++#else
+ /**
+@@ -2050,2 +2061,4 @@
+ 
++#endif
++
+ /*
+@@ -2056,2 +2069,6 @@
+ {
++#if CONFIG_LIBVIVE_VP3_RENDER
++    vp3r_slice_entry(s, slice);
++    return;
++#else
+     int16_t *block = s->block;
+@@ -2248,2 +2265,3 @@
+ 
++#endif
+     /* this looks like a good place for slice dispatch... */

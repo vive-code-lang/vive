@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg VP3/VP4/Theora decoder, Copyright (C) 2003-2004 The FFmpeg project and 2019 Peter Ross.
+places: word
+arithmetic wrapping
+
+table vp3t_reference u8
+  1 0 1 1 1 2 2 1 3
+end
+
+fn vp3t_ref fragments:bytes index -> reference
+  return vp3t_reference[fragments[(index << 2) + 2]]
+
+fn vp3t_dc fragments:bytes index big -> dc
+  bits = fragments.u16(big)[index << 2]?
+  sext dc bits 16
+
+fn vp3t_dc_set edit fragments:mutbytes, index value big
+  fragments.u16(big)[index << 2] = value & 65535
+
+fn vp3t_trunc value divisor -> quotient
+  if value >> 63 return 0 - ((0 - value) / divisor)
+  return value / divisor
+
+private fn distance a b -> value
+  difference = a - b
+  if difference >> 63 return 0 - difference
+  return difference
+
+# Top-left, top, top-right and left predictor weights, scaled by 128.
+table vp3t_dc_weight u16
+  0 0 0 0         0 0 0 128      0 0 128 0    0 0 53 75
+  0 128 0 0       0 64 0 64      0 128 0 0    0 0 53 75
+  128 0 0 0       0 0 0 128      64 0 64 0    0 0 53 75
+  0 128 0 0       65432 116 0 116   24 80 24 0   65432 116 0 116
+end
+
+fn vp3t_reverse edit fragments:mutbytes, first width height big
+  last_intra, last_inter, last_golden = 0, 0, 0
+  for y in 0..height
+    for x in 0..width
+      idx = first + y * width + x
+      ref = vp3t_ref(fragments, idx)?
+      if ref < 3
+        mask, left, up, ul, ur = 0, 0, 0, 0, 0
+        if x
+          left = vp3t_dc(fragments, idx - 1, big)?
+          if vp3t_ref(fragments, idx - 1)? == ref
+            mask |= 1
+        if y
+          up = vp3t_dc(fragments, idx - width, big)?
+          if vp3t_ref(fragments, idx - width)? == ref
+            mask |= 4
+          if x
+            ul = vp3t_dc(fragments, idx - width - 1, big)?
+            if vp3t_ref(fragments, idx - width - 1)? == ref
+              mask |= 8
+          if x + 1 < width
+            ur = vp3t_dc(fragments, idx - width + 1, big)?
+            if vp3t_ref(fragments, idx - width + 1)? == ref
+              mask |= 2
+        predicted = last_intra
+        if ref == 1
+          predicted = last_inter
+        if ref == 2
+          predicted = last_golden
+        if mask
+          value = 0
+          static for (i, neighbor) in [(0, ul), (1, up), (2, ur), (3, left)]
+            raw = vp3t_dc_weight[mask * 4 + i]
+            sext weight raw 16
+            value += weight * neighbor
+          predicted = vp3t_trunc(value, 128)?
+          if (mask == 13) || (mask == 15)
+            if 128 < distance(predicted, up)?
+              predicted = up
+            else
+              if 128 < distance(predicted, left)?
+                predicted = left
+              else
+                if 128 < distance(predicted, ul)?
+                  predicted = ul
+        dc = vp3t_dc(fragments, idx, big)? + predicted
+        vp3t_dc_set(edit fragments, idx, dc, big)?
+        sext updated dc 16
+        if ref == 0
+          last_intra = updated
+        if ref == 1
+          last_inter = updated
+        if ref == 2
+          last_golden = updated

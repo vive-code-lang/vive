@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg VP3/VP4/Theora decoder, Copyright (C) 2003-2004 The FFmpeg project and 2019 Peter Ross.
+import syntax.vive
+import fragments.vive
+
+places: word
+arithmetic wrapping
+
+private fn remove_levels edit counts:mutbytes, plane start stop number big
+  for i in start..stop
+    at = ((plane << 6) + i) << 2
+    n = counts.u32(big)[at]?
+    counts.u32(big)[at] = (n - number) & 0xffffffff
+
+private fn plane_level job edit fragments:mutbytes edit counts:mutbytes edit tokens:mutbytes, plane level book pending cursor big invalid -> rest next
+  stage(results)
+  amount = counts.u32(big)[((plane << 6) + level) << 2]?
+  if amount >> 31
+    vp3t_problem(job, 0, level, 0)?
+    return invalid, cursor
+  ended = min(pending, amount)
+  rest, consumed, next = pending - ended, ended, cursor
+  if ended
+    tokens.u16(big)[next << 1] = (ended << 2) & 65535
+    next += 1
+  while consumed < amount
+    if vp3t_available(job)? == 0
+      break
+    kind, coefficient, span = vp3t_token(job, book)?
+    if kind == 3 return 0 - 1, next
+    if kind == 0
+      if span == 0
+        span = 0x7fffffff
+      take = min(span, amount - consumed)
+      rest = span - take
+      ended += take
+      consumed += take
+      tokens.u16(big)[next << 1] = (take << 2) & 65535
+    else
+      packed = vp3t_packed(kind, coefficient, span)?
+      tokens.u16(big)[next << 1] = packed & 65535
+      if kind == 2
+        if level == 0
+          fragment = vp3t_coded(job, plane, consumed)?
+          vp3t_dc_set(edit fragments, fragment, coefficient, big)?
+      else
+        if 64 < level + span
+          vp3t_problem(job, 2, span, 64 - level)?
+        # A malformed run can reach the end of this plane's 64 counters.
+        remove_levels(edit counts, plane, level + 1, min(64, level + span + 1), 1, big)?
+      consumed += 1
+    next += 1
+  if ended
+    remove_levels(edit counts, plane, level + 1, 64, ended, big)?
+  if plane < 2
+    vp3t_mark(job, plane + 1, level, next)?
+  else
+    if level < 63
+      vp3t_mark(job, 0, level + 1, next)?
+  return rest, next
+
+fn vp3_read_coefficients job edit fragments:mutbytes edit counts:mutbytes edit tokens:mutbytes, width height cw ch gray big invalid -> status
+  vp3t_mark(job, 0, 0, 0)?
+  if vp3t_available(job)? < 16 return invalid
+  ybook, cbook = vp3t_bits(job, 4)?, vp3t_bits(job, 4)?
+  residue, pos = 0, 0
+  for plane in 0..3
+    book = if plane then cbook else ybook
+    residue, pos = plane_level(job, edit fragments, edit counts, edit tokens, plane, 0, book, residue, pos, big, invalid)?
+    if residue >> 63 return residue
+    if plane == 0
+      if vp3t_available(job)? < 8 return invalid
+      vp3t_reverse(edit fragments, 0, width, height, big)?
+  if gray == 0
+    vp3t_reverse(edit fragments, width * height, cw, ch, big)?
+    vp3t_reverse(edit fragments, width * height + cw * ch, cw, ch, big)?
+  if vp3t_available(job)? < 8 return invalid
+  ybook, cbook = vp3t_bits(job, 4)?, vp3t_bits(job, 4)?
+  for level in 1..64
+    band = vp3t_band(level)?
+    for plane in 0..3
+      book = band + (if plane then cbook else ybook)
+      residue, pos = plane_level(job, edit fragments, edit counts, edit tokens, plane, level, book, residue, pos, big, invalid)?
+      if residue >> 63 return residue
+  return 0
