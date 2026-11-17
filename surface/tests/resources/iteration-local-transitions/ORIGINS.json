@@ -1,0 +1,42 @@
+{
+  "schema": "iteration-transition-origins-1",
+  "status": "Exact source/actor contract attribution only; no new qualification",
+  "reader_packet": "112518708ac64f2e81d1721285791b66cdfad5ce",
+  "combined_actor_packet": "60c8cdd4414224be45f11816b62b74755ee983fc",
+  "unchanged": {
+    "surface/tests/resources/iteration-local-owners/sources.py": {
+      "git_blob": "e71895fb689781e2f474d008890d35e481eb259f",
+      "sha256": "dab2cf8ec986e53e722d54bfc374c0dc108bac21d82ea500d010e8d9db122589"
+    },
+    "surface/tests/resources/iteration-local-owners/provider-native.vive": {
+      "git_blob": "bcb30c7a8bb908e602c43568fcb5e9141443834d",
+      "sha256": "8a810d5cded0cbfd0be439bec5b65661421199127b3d071dc853e8055824b12e"
+    },
+    "surface/tests/resources/iteration-local-owners/actor.c": {
+      "git_blob": "3e0a2319d915248815e0a075c424f378e6df2329",
+      "sha256": "8998222dcf4db4823555475a25ac24eb6944b09c91216c2b2cab781c1f3cff97"
+    },
+    "surface/tests/resources/iteration-local-owners/actor.h": {
+      "git_blob": "75cc9ece0ada41258b5d70ff5885f3b7823a9c79",
+      "sha256": "a98575d94704475f4ba62357553063552c9a39ee9b6c2b13206a16eaa010f5ea"
+    },
+    "surface/tests/resources/iteration-local-owners/host.c": {
+      "git_blob": "585f164a6977db439a49e19b79bfe88e02fcd81f",
+      "sha256": "b2ce8d8d8cdaaaef05bc24470a585cc6562979aa11ebfaa371c030ec35375068"
+    },
+    "surface/tests/resources/iteration-local-owners/CASES.json": {
+      "git_blob": "c673d2a0b9a3560ce5210985e0a56d391171a1e9",
+      "sha256": "3aa4339d9cb9af67db12c7a2bea29114f29460202be5e86c38553bdf8debe4b0"
+    },
+    "surface/tests/resources/iteration-local-outcomes/CASES.json": {
+      "git_blob": "ac774c3ebca96d490ba28861d487603e982995f9",
+      "sha256": "fc07874a27b7c3614304926bcdf6d16f7c1332d7462ad1a1fc5c8aa0c5a8b919"
+    }
+  },
+  "new_authorship": [
+    "Sources/count/while/finiteunrolled policy, privateStep and exact Corestored wrapper",
+    "End kind1 adapterpolicy and beforecall scalartrap literal trace",
+    "planned Byte256/Code64 fault stimuli/actors (NOT supplied by old observer)"
+  ],
+  "limits": "Core wrapper is authored test fixture, not a compiler patch or new production runtime; no generated Core counts as authored baseline."
+}

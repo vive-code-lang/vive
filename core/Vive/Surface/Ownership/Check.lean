@@ -10,6 +10,15 @@ private structure IterationAcquire where
   owner : Ty
   deriving Inhabited
 
+/-- A checked direct stored call replaces one original named duty. The permit
+    is local to the full match; it grants no binding or helper permission. -/
+private structure IterationTransition where
+  site : Site
+  producer : String
+  source : Site
+  result : Ty
+  deriving Inhabited
+
 private structure Walk where
   path : String
   model : Model
@@ -22,6 +31,7 @@ private structure Walk where
   iterationBody : Bool := false
   iterationFamily : Option String := none
   directAcquires : Std.HashSet String := {}
+  storedTransitions : Std.HashSet String := {}
   iterationAcquire : Option IterationAcquire := none
   ownerLimit : Nat := 4
   selected : Bool := false
@@ -96,6 +106,17 @@ private def operandTemp? (c : Walk) (outer : Token) (index : Nat) (formal : Ty)
   guard (signature.result == formal)
   return {identity := (outer.toSite.key,index), source := arg.site, ty := formal, producer}
 
+/-- Only declared all-scalar named sums extend the enclosing publication
+    boundary. Missing names, records and general copyability grant nothing. -/
+@[noinline] private def iterationResultAllowed (types : TypeEnv) (result : Ty) : Bool := Id.run do
+  if types.isScalar result then return true
+  match result with
+  | .result good bad => return types.isScalar good && types.isScalar bad
+  | .named name =>
+    let some arms := types.sums[name]? | return false
+    return arms.all (fun (_,fields) => fields.all types.isScalar)
+  | _ => return false
+
 /-- This grants only a checked ordinary acquisition's direct match. It does
     not relax transitive helper acquisition, stored bindings or loop headers. -/
 @[noinline] private def iterationMatchAcquire? (c : Walk) (live : List Duty) (e : Expr) : Option IterationAcquire := Id.run do
@@ -109,10 +130,7 @@ private def operandTemp? (c : Walk) (outer : Token) (index : Nat) (formal : Ty)
   unless checked.params.all (fun (_,ty) => c.model.types.isScalar ty) do return none
   unless c.fn.params.all (fun p => p.mode == .value) do return none
   if checked.effects.contains "spawn" then return none
-  let scalarResult := match c.result with
-    | .result ok bad => c.model.types.isScalar ok && c.model.types.isScalar bad
-    | ty => c.model.types.isScalar ty
-  unless scalarResult do return none
+  unless iterationResultAllowed c.model.types c.result do return none
   let .call target _ := e | return none
   unless c.directAcquires.contains target.text do return none
   let some info := checked.exprs[e.site.key]? | return none
@@ -125,6 +143,45 @@ private def operandTemp? (c : Walk) (outer : Token) (index : Nat) (formal : Ty)
   unless sig.params.all (fun (_,ty) => c.model.types.isScalar ty) &&
       sig.modes.size == sig.params.size && sig.modes.all (· == .value) do return none
   return some {site := e.site, producer := target.text, owner}
+
+/-- Preliminary count shapes grant nothing here. The Pipeline supplies only
+    actual checked stored-provider identities; taking the original named duty
+    and the selected owner-first arm shape are checked independently. -/
+@[noinline] private def iterationMatchTransition? (c : Walk) (ls : Locals)
+    (live : List Duty) (e : Expr) : Option IterationTransition := Id.run do
+  unless c.iterationBody do return none
+  let some entry := c.loops | return none
+  unless entry.isEmpty do return none
+  let some family := c.iterationFamily | return none
+  let [duty] := live | return none
+  unless duty.ty == .named family && !duty.retained && duty.policy.isNone &&
+      duty.operand.isNone do return none
+  let some checked := c.checked | return none
+  unless checked.params.all (fun (_,ty) => c.model.types.isScalar ty) &&
+      c.fn.params.all (fun p => p.mode == .value) do return none
+  if checked.effects.contains "spawn" then return none
+  unless iterationResultAllowed c.model.types c.result do return none
+  let .call target args := e | return none
+  unless c.storedTransitions.contains target.text do return none
+  let some info := checked.exprs[e.site.key]? | return none
+  unless info.call == some (.procedure target.text) do return none
+  let some sig := c.model.types.signatures[target.text]? | return none
+  unless info.type == sig.result && args.size == sig.params.size &&
+      sig.modes.size == sig.params.size && !args.isEmpty do return none
+  unless sig.params[0]?.any (fun p => p.2 == .named family) &&
+      sig.modes[0]? == some .take do return none
+  for i in [1:sig.params.size] do
+    unless c.model.types.isScalar sig.params[i]!.2 && sig.modes[i]? == some .value do return none
+  let .name name := args[0]! | return none
+  let some original := ls[name.text]? | return none
+  unless original.type == .named family && duty.identity == .inl original.token.toSite.key do return none
+  let .named result := sig.result | return none
+  unless storedNamedOwner c.model.types sig.result do return none
+  let some arms := c.model.types.sums[result]? | return none
+  unless !arms.isEmpty && arms.all (fun (_,fields) =>
+      fields.size ≤ 2 && fields[0]? == some (.named family) &&
+      (fields.extract 1 fields.size).all c.model.types.isScalar) do return none
+  return some {site := e.site, producer := target.text, source := original.token.toSite, result := sig.result}
 
 /-- Keep the per-call capability check opaque to recursive worker inlining. -/
 @[noinline] private def permitsIterationAcquire (permit : Option IterationAcquire)
@@ -367,9 +424,10 @@ private partial def block (c : Walk) (ls : Locals) (live : List Duty) (stmts : A
     | .matchValue _ e arms =>
       let ty := exprTy c locals e
       let acquisition := iterationMatchAcquire? c flow e
+      let transition := iterationMatchTransition? c locals flow e
       let mut entry ← eval (withIterationAcquire c acquisition) locals flow e
       if c.model.linear ty then
-        if c.loops.isSome && acquisition.isNone then
+        if c.loops.isSome && acquisition.isNone && transition.isNone then
           problem c s "acquisition inside a loop requires a separate profile"
         if let .name _ := e then entry ← takeNamed c locals entry e
         else if entry.length ≥ c.ownerLimit then problem c e.site s!"at most {c.ownerLimit} simultaneous Source owners are admitted"
@@ -423,6 +481,7 @@ structure Context where
   produces : Std.HashSet String
   terminals : Std.HashSet String
   directAcquires : Std.HashSet String := {}
+  storedTransitions : Std.HashSet String := {}
   iterationFamily : Option String := none
   deriving Inhabited
 
@@ -438,13 +497,14 @@ structure Context where
   return resource.name.text
 
 def prepare (units : Array (String × ParsedModule)) (types : TypeEnv)
-    (typed : Array CheckedFunction) : Context := Id.run do
+    (typed : Array CheckedFunction) (storedProviders : Std.HashSet String := {}) : Context := Id.run do
   let model := Model.infer types
   let mut byName : Std.HashMap String CheckedFunction := {}
   for f in typed do byName := byName.insert f.decl.name.text f
   let mut incoming : Std.HashMap String (Array String) := {}
   let mut direct : Std.HashSet String := {}
   let mut directAcquires : Std.HashSet String := {}
+  let mut storedTransitions : Std.HashSet String := {}
   let mut producing : Std.HashSet String := {}
   let mut authored : Std.HashSet String := {}
   let mut terminals : Std.HashSet String := {}
@@ -452,6 +512,11 @@ def prepare (units : Array (String × ParsedModule)) (types : TypeEnv)
     for d in m.declarations do
       let .function fd := d.value | continue
       let some sig := types.signatures[d.name.text]? | continue
+      if !d.isPublic && storedProviders.contains d.name.text &&
+          (fd.body matches .provider .. | .signature) &&
+          m.declarations.any (fun outcome => !outcome.isPublic &&
+            outcome.name.text == sig.result.spelling && (outcome.value matches .sum ..)) then
+        storedTransitions := storedTransitions.insert d.name.text
       if fd.body matches .statements .. then authored := authored.insert d.name.text
       else
         if let .result ok _ := sig.result then
@@ -470,7 +535,7 @@ def prepare (units : Array (String × ParsedModule)) (types : TypeEnv)
     model, byName, authored
     acquires := closure incoming direct
     produces := closure incoming producing
-    terminals, directAcquires, iterationFamily
+    terminals, directAcquires, storedTransitions, iterationFamily
   }
 
 private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (ownerLimit : Nat)
@@ -517,6 +582,7 @@ private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (owne
             produces := ctx.produces
             terminals := ctx.terminals
             directAcquires := ctx.directAcquires
+            storedTransitions := ctx.storedTransitions
             iterationFamily := ctx.iterationFamily
           }
           let plan ← analyzeFunction walk sig stmts
@@ -526,8 +592,9 @@ private def checkModule (ctx : Context) (path : String) (m : ParsedModule) (owne
 /-- First complete ordinary custody for the entire graph. A later unrelated loss
     must take precedence over a restrictive profile violation in an earlier unit. -/
 def checkUnits (units : Array (String × ParsedModule)) (types : TypeEnv) (typed : Array CheckedFunction)
-    (ownerLimit := 4) (singleOwner : Std.HashSet String := {}) : Except String (Array Plan) := do
-  let ctx := prepare units types typed
+    (ownerLimit := 4) (singleOwner : Std.HashSet String := {})
+    (storedProviders : Std.HashSet String := {}) : Except String (Array Plan) := do
+  let ctx := prepare units types typed storedProviders
   let plans ← units.mapM fun (path,m) => checkModule ctx path m ownerLimit singleOwner
   if singleOwner.isEmpty then return plans
   let mut found : Std.HashSet String := {}

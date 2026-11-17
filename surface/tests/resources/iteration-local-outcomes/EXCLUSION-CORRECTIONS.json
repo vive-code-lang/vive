@@ -1,0 +1,9 @@
+{
+  "schema": "iteration-outcome-exclusion-correction-1",
+  "parent_packet": "60c8cdd4414224be45f11816b62b74755ee983fc",
+  "cases": ["record-payload", "result-record"],
+  "replace": ["pub record Meta { value:Total }", "pub record Meta { value:Total; }"],
+  "reason": "Original negative recipes omit the required record-field semicolon and return S_SYNTAX. Preserve frozen bytes and add this exact one-anchor correction so the intended semantic exclusion is exercised.",
+  "original_observations": {"record-payload":"9:31: S_SYNTAX: expected ;, found }", "result-record":"9:31: S_SYNTAX: expected ;, found }", "nested-outcome":"S_UNSUPPORTED: outcome payloads require copyable scalar or record arms"},
+  "scope": "Test fixture correction only; no source admission, oracle, positive/runtime packet or compiler change."
+}

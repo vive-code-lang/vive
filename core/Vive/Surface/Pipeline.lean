@@ -40,7 +40,9 @@ def checkUnits (units : Array (String × ParsedModule)) (imports : TypeEnv := {}
   let mut ownership := #[]
   if !checked.types.resources.isEmpty then
     Ownership.Signatures.resolved checked publicNames
-    ownership ← Ownership.checkUnits units checked.types checked.functions ownerLimit singleOwner
+    let storedProviders := providers.fold (init := ({} : Std.HashSet String)) fun names name plan =>
+      if plan.stored.isSome then names.insert name else names
+    ownership ← Ownership.checkUnits units checked.types checked.functions ownerLimit singleOwner storedProviders
   let scopeCost ← Ownership.scopeCost units checked ownership
   return {units, checked, providers, ownership, scopeCost}
 

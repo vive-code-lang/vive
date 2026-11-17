@@ -56,6 +56,28 @@ class CountResourceSource(unittest.TestCase):
         for packet in packets:
             for case in json.loads(packet.read_text())['cases']:
                 with self.subTest(case=case['id']):
+                    if case['id'] == 'owning-sum':
+                        # Preliminary same-family shape admission now permits
+                        # this unused declaration; it grants no loop call.
+                        adoption = json.loads((PACKET.parent/'iteration-local-transitions/ADOPTION.json').read_text())
+                        self.assertEqual(adoption['id'], case['id'])
+                        self.assertEqual(case['intended_R1'], adoption['historical'])
+                        checked = self.checked_files(case['files'], self.library())
+                        self.assertTrue(count_nodes(checked))
+                        self.assertEqual(checked.api('run')['functions']['run']['result'], 'Report')
+                        continue
+                    if case['id'] == 'acquire-without-entry-owner-in-loop':
+                        # Named all-scalar iteration outcomes separately adopt
+                        # this exact old source; preserve its original forecast.
+                        adoption = json.loads((PACKET.parent/'iteration-local-outcomes/NEGATIVES.json').read_text())['additive_adoption']
+                        self.assertEqual(adoption['historical_path'],
+                            'surface/tests/resources/count-iteration/rejections/cases.json')
+                        self.assertEqual(adoption['id'],case['id'])
+                        self.assertEqual(case['intended_R1'],{'status':'rejected','code':'S_RESOURCE'})
+                        checked = self.checked_files(case['files'],self.library())
+                        self.assertTrue(count_nodes(checked))
+                        self.assertEqual(checked.api('run')['functions']['run']['result'],'Report')
+                        continue
                     if case['id'] == 'two-simultaneous-owners-one-family':
                         record = json.loads((PACKET.parent / 'count-four/ADOPTION.json').read_text())
                         migration = record['additional_historical_adoptions'][0]

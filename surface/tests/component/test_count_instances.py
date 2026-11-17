@@ -7,9 +7,11 @@ from copy import deepcopy
 import gzip
 import json
 from pathlib import Path
+import subprocess
+import tempfile
 import unittest
 
-from surface.tests.native import Diagnostic, Provider, check, load
+from surface.tests.native import Diagnostic, Provider, check, export, load
 
 ROOT = Path(__file__).resolve().parents[3]
 PACKET = ROOT / 'surface/tests/collections/counted'
@@ -56,9 +58,33 @@ class CountInstances(unittest.TestCase):
                 actual = self.check(candidate(row, self.packet['accepted']))
                 self.assertEqual(actual.api(), control.api())
 
-    def test_nine_frozen_refusals(self):
+    def test_frozen_refusals_with_explicit_scalar_outcome_adoption(self):
         for row in self.packet['refused']:
             with self.subTest(case=row['id']):
+                if row['id'] == 'R01-constructor-inside-owner-free-zero-loop':
+                    # Preserve the R3 forecast. S-OWNER-014 separately admits
+                    # this exact private-family, fully settled Report probe.
+                    self.assertEqual(row['expected_code'], 'S_RESOURCE')
+                    checked = self.check(candidate(row, self.packet['refused']))
+                    api = checked.api('probe')
+                    self.assertEqual(api['functions']['probe']['result'], 'Report')
+                    self.assertEqual(api['sums']['Report'], [
+                        ['Complete', ['Total', 'Item', 'Count']], ['OpenRefused', []],
+                        ['PushRefused', ['Total', 'Item', 'Count']],
+                        ['ReleaseRefused', ['Total', 'Item', 'Count']]])
+                    with tempfile.TemporaryDirectory() as directory:
+                        provider = self.library()
+                        provider.options['outputDirectory'] = directory
+                        checked = self.check(candidate(row, self.packet['refused']), provider)
+                        for mode in ('inline', 'shared'):
+                            source, _ = export(checked, 'probe', calls=mode)
+                            path = Path(directory)/(mode+'.vive')
+                            path.write_text(source)
+                            result = subprocess.run([
+                                ROOT/'core/.lake/build/bin/vive', 'check', path],
+                                capture_output=True, text=True, timeout=120)
+                            self.assertEqual(result.returncode, 0, result.stdout+result.stderr)
+                    continue
                 with self.assertRaises(Diagnostic) as caught:
                     self.check(candidate(row, self.packet['refused']), self.library(row.get('provider')))
                 self.assertEqual(caught.exception.code, row['expected_code'])

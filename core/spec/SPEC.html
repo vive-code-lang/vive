@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html" aria-current="page">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#scope-status-and-notation">Scope, status and notation</a></li><li><a href="#a-complete-ordinary-program">A complete ordinary program</a></li><li><a href="#ordinary-source-and-grammar">Ordinary source and grammar</a></li><li><a href="#physical-values-and-arithmetic">Physical values and arithmetic</a></li><li><a href="#procedures-contexts-and-control">Procedures, contexts and control</a></li><li><a href="#operations-and-outcome-edges">Operations and outcome edges</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#calls-partitions-and-loans">Calls, partitions and loans</a></li><li><a href="#validity-and-references">Validity and references</a></li><li><a href="#typed-records-and-storage">Typed records and storage</a></li><li><a href="#scoped-work-and-observations">Scoped work and observations</a></li><li><a href="#cancellation-devices-and-external-completion">Cancellation, devices and external completion</a></li><li><a href="#linked-communication-libraries">Linked communication libraries</a></li><li><a href="#extensible-resource-rules">Extensible resource rules</a></li><li><a href="#visibility-and-named-frames">Visibility and named frames</a></li><li><a href="#host-leaves-and-callable-exports">Host leaves and callable exports</a></li><li><a href="#scoped-traversal-api">Scoped traversal API</a></li><li><a href="#admission-and-modeled-execution">Admission and modeled execution</a></li><li><a href="#optimization-and-native-rendering">Optimization and native rendering</a></li><li><a href="#runtime-and-target-boundaries">Runtime and target boundaries</a></li><li><a href="#diagnostics-and-observable-results">Diagnostics and observable results</a></li><li><a href="#compiler-work-and-capabilities">Compiler work and capabilities</a></li><li><a href="#editions-and-cross-layer-compatibility">Editions and cross-layer compatibility</a></li><li><a href="#running-the-reference-tools">Running the reference tools</a></li><li><a href="#formal-model-and-proof-boundaries">Formal-model and proof boundaries</a></li><li><a href="#interface-source-appendix">Interface source appendix</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../surface/spec/SPEC.html">Companion Surface spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.265 / contract 277<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/60c8cdd4414224be45f11816b62b74755ee983fc">60c8cdd</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Core</h1><p class="lead">The checked foundation for values, control flow and resource responsibility.</p><p class="edition">C0 / 0.1-draft.268 / contract 280<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/98fc3a415b40ec241448c22cdfb62fbd32ce48f7">98fc3a4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.</p>
 <p>Start with <a href="#scope-status-and-notation">scope, status and notation</a> to identify the profile a rule applies to, then read the <a href="#a-complete-ordinary-program">ordinary program</a> and <a href="#ordinary-source-and-grammar">source grammar</a>. Shared <code>VC-</code> rules connect this reference to Surface; <code>C-</code> rules describe Core details. The <a href="#qualification-notes">qualification notes</a> record bounded studies and do not extend those rules.</p>
 <section class="chapter"><h2 id="scope-status-and-notation">Scope, status and notation</h2>
@@ -619,6 +619,43 @@ has no host-event claim. Twelve executables retired270336allocated bytes.
 <a href="../../docs/research/results/iteration-local-owners-linux-20261117.json">Retained evidence</a>
 keeps interrupted/corrected compile and test attempts distinct. This is not a
 fresh full suite, native or external-resource lifecycle theorem. <a href="../../surface/spec/SPEC.html#s-owner-013">Surface iteration-local rule</a>.</p>
+<p>Surface S-OWNER-014 extends only the enclosing output of an iteration-local
+ordinary-owner function to an actual checked named sum with all fields scalar.
+Core receives the existing padded tag/payload word frame and unchanged cyclic
+call/terminal graph. Exact custody, empty iteration boundaries and selected
+cleanup remain frontend and ordinary Core admission obligations; records,
+nested/owning outcomes and general copyability are not new permissions.
+No instruction, representation, ABI, grant, disposal policy or proof changes.
+Tools build and positive Source/API/Core checks pass; the first focused run of 79 methods exits with code 1
+on two malformed exclusion fixtures, with a separate test-only correction retained.
+Corrected focused 79 passes at <code>d1252c2f0</code>. At <code>ee5bd8167</code> / tools <code>bd085b1ca</code>,
+24 Reference / 48 native observations and all 148 expected statuses pass over
+count/no-loop controls; while execution and R3 native output are not credited.
+The first full 2,874-method run fails only on a stale R3 Report-refusal forecast;
+separate exact-Source/API/both-Core adoption and corrected eight-method checks
+pass at <code>d127a8aee</code>. Two earlier provider-setup test failures are preserved.
+Corrected full2874 passes at <code>d127a8aee</code> with tools <code>bd085</code> in 462.163 unittest
+seconds (465.678 supervised seconds); finite actor agreement is
+not general native correctness or external-resource safety.
+<a href="../../surface/spec/SPEC.html#s-owner-014">Surface scalar-report rule</a>.</p>
+<p>Surface <a href="../../surface/spec/SPEC.html#s-owner-015">S-OWNER-015</a> composes a direct
+checked stored-provider transition inside an outermost iteration body. One
+original named ordinary owner is taken; every selected private arm returns the
+same nominal owner first plus at most one scalar, which must be explicitly
+settled before each ordinary edge. Pipeline projects actual prepared stored-plan
+identities; preliminary count syntax, a split provider or a Source relay grants
+no stored transition authority. Arguments retain the original duty until call
+transfer; selected scalar refinement follows tracking of the returned owner.
+Core uses the existing calls, stored variant/match and cyclic vacancy admission;
+no IR, ABI, grant, native owning entry, disposal policy or theorem changes.
+Tools46f96 build0, corrected88 atcfee, separate89 at0833 and exact-producer90
+atcb9 pass; runtimecfee
+passes197 expected statuses,32 Reference/64native with two real malformed
+callback stimuli among eight contexts. Reference observes pure publication/held0;
+native checks full finite handle/event/count/frame/sentinels. While Source/Core
+only; the earlier full2874 predates this slice. Original unused-sum forecast and
+first failed assertion, exact-pin preflight failure and later checks stay distinct.
+No physical I/O, termination, performance, complete task-cost or native proof follows.</p>
 <p>Every allocation identity in the modeled history has one live holder or a release receipt. Calls, saved caller frames, running children and returned children all participate in that accounting. A move transfers identity; copying a descriptor does not mint ownership. The System executable boundary rejects either return with a live heap owner.</p>
 <p><code>release</code> and <code>cleanup</code> concern the System heap model. Transactions, channels, publication and external-resource models retain their own terminal policies. A generic call cannot drop an unrelated capability merely because it does not mention it.</p>
 <p>Typed storage can declare <code>opaque NAME</code>, a concrete nominal host value with no source fields or type parameters. It may move through the separately admitted owning-host path, but source text alone grants no Rust representation or destructor. A matching host grant supplies disposal authority for that exact declaring module and type. A disposable host value is distinct from an unsettled protocol resource; successful disposal does not prove a terminal protocol action occurred.</p>
@@ -1750,13 +1787,40 @@ no cross-library bit/exception equivalence is implied.</p>
 <p><code>f32.call_expr</code> and <code>f64.call_expr</code> preserve an internal noninlined scalar
 floating argument/return ABI under the strict expression policy. <code>native_expr</code>
 uses the same private scalar ABI with the accepted driver policy, independently
-of the enclosing checked worker. <code>region_expr</code> records the region policy; at
-<code>4a131e840</code> it renders through the same scalar native-policy fallback. No loop
-region fusion is implemented by that tag in this revision. Public word-bit
-transport and provider grants are unchanged. Ambient floating inputs remain
+of the enclosing checked worker. <code>region_expr</code> records the region policy. At
+<code>4a131e840</code> it used the same scalar native-policy fallback; that checkpoint
+implemented no loop region fusion. The later <code>6bcb48a2899466bb7667afe003211f53050cd835</code>
+renderer additionally admits a bounded loop-region route for explicit region
+arithmetic with homogeneous floating inputs. Ordinary <code>.expr</code> and portable
+floating operations do not gain that policy. Public word-bit transport and
+provider grants are unchanged. Ambient floating inputs remain
 live and unchanged on both ordinary exits. Compilation scopes the generated floating-point settings and restores the
 enclosing compiler context for local includes.
 The C compiler, target controls and native library remain trusted boundaries.</p>
+<p><strong>Bounded native regions.</strong> A region requires a supported scalar/byte-view frame,
+structured reducible loop/branch control, geometry independent of sample payloads
+and only the admitted arithmetic, conversion, word and byte-access operations.
+Banked/place-result/faulty frames and unsuitable control or operations retain the
+original worker path. The GNU/Clang route requires its endian helpers; unsupported
+compiler configurations retain fallback.</p>
+<p>Before region arithmetic, a shape-only pass checks the complete dynamic access
+trace, index scaling, width limits and consistently advancing loop rank. This
+pass does not load sample payloads, perform floating arithmetic or publish stores.
+Declining it starts the original checked worker from entry, retaining that
+worker's prior-write/refusal behavior. Accepted execution preserves native
+floating values through the region under the selected target compiler policy,
+including permitted contraction. Scalar outputs publish only after success.
+This adds private C helpers, not a public ABI, Core instruction, provider grant
+or theorem about planner/renderer equivalence or native memory safety.</p>
+<p>The finite integration uses rebuilt tools from <code>6bcb48a289</code> (all five tools
+exit 0 in 52.157192 seconds) and the fixture frozen at <code>5aea28fa3</code>. The
+<a href="../tests/integration/ambient_region/check.py">native-region fixture</a> passes
+with system GCC at O3 under default contraction and <code>-ffp-contract=off</code>, covering
+nested energy loops, four rounding modes, exact success flags, partial writes
+and overlap refusal. The separate GCC ambient fixture passes, as do 20 affected
+Surface methods in 1.310 seconds. These are GCC observations, not Clang-region,
+RISC-V/other-target, performance or general native-proof qualification. D266's
+S-OWNER-014 lifecycle and full-suite receipts remain separate.</p>
 <p>A foreign C symbol that collides with a reserved math runtime name, including
 precision-suffixed names such as <code>hypotf</code>, refuses native export in a floating
 graph. Choose a nonconflicting provider C symbol; this does not grant or remove
@@ -2046,7 +2110,7 @@ composition; it does not supply the missing generic Plan connector.</p>
 <tr>
 <td><a href="../../surface/spec/SPEC.html#vc-013">VC-013</a> - The selected host path must admit the values</td>
 <td>scalar-0-subset</td>
-<td>C-backed Rust bindings for synchronous borrows, mutable byte views and exit-specific scalar payloads; typed C named words/spans/byte views, module-authorized native assembly, binary32/64 ambient operations and single-expression contraction, and foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may call checked helpers, including recursive ones, and return the declared scalar results for either exit in declaration order. A direct slice anchor stays outside standalone C, Rust borrowing bindings and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export. A byte-view position may be used locally inside a typed C word export and cannot be returned as a freestanding host value. A granted private noescape C declaration admits shared or writable byte views and words. Each view crosses as its original pointer and byte length. Writes to a mutable range remain visible on refusal. The provider must stay within each extent, preserve read-only bytes, return without unwinding and release access without retaining the pointer. Typed C word exports may select a C11 struct carrier with status and declaration-order result words; false returns zero result words while retaining existing input-view admission and visible prior writes. Opt-in Rust bindings for typed C value roots use call-scoped Rust slices and return the same C-layout status and word fields. An export with a reachable foreign provider requires an unsafe Rust call and its declaring-module grant. The external C batch admits one consistent signature per provider and reserves every public export name against provider aliases. Banked/copied-owner C wrapper symbols reserve vive_allocation_policy; pure allocation-policy and output-publication contracts remain unchanged when unused bank frames are omitted. Concrete Rust bindings may declare typed member projections. Target-library loads and layout specialization preserve the same borrowed objects and exit payloads. Private ambient expressions add exact bits/select/math calls and private scalar call policies; the region tag currently uses scalar native fallback, with scoped compiler floating settings and reserved math C symbols. Typed positional conversions keep one consistent source kind per consecutive input index, guard integer32 word representations before conversion, and permit mixed private helper parameters. Shared Core ambient header parsing adds checked logical call notation without changing public word transport or Source resource authority.</td>
+<td>C-backed Rust bindings for synchronous borrows, mutable byte views and exit-specific scalar payloads; typed C named words/spans/byte views, module-authorized native assembly, binary32/64 ambient operations and single-expression contraction, and foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may call checked helpers, including recursive ones, and return the declared scalar results for either exit in declaration order. A direct slice anchor stays outside standalone C, Rust borrowing bindings and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export. A byte-view position may be used locally inside a typed C word export and cannot be returned as a freestanding host value. A granted private noescape C declaration admits shared or writable byte views and words. Each view crosses as its original pointer and byte length. Writes to a mutable range remain visible on refusal. The provider must stay within each extent, preserve read-only bytes, return without unwinding and release access without retaining the pointer. Typed C word exports may select a C11 struct carrier with status and declaration-order result words; false returns zero result words while retaining existing input-view admission and visible prior writes. Opt-in Rust bindings for typed C value roots use call-scoped Rust slices and return the same C-layout status and word fields. An export with a reachable foreign provider requires an unsafe Rust call and its declaring-module grant. The external C batch admits one consistent signature per provider and reserves every public export name against provider aliases. Banked/copied-owner C wrapper symbols reserve vive_allocation_policy; pure allocation-policy and output-publication contracts remain unchanged when unused bank frames are omitted. Concrete Rust bindings may declare typed member projections. Target-library loads and layout specialization preserve the same borrowed objects and exit payloads. Private ambient expressions add exact bits/select/math calls and private scalar call policies; explicit region-policy arithmetic has a bounded checked-loop native route with shape-only geometry preflight and original-worker fallback; other policies, scoped compiler settings and reserved math C symbols remain. Typed positional conversions keep one consistent source kind per consecutive input index, guard integer32 word representations before conversion, and permit mixed private helper parameters. Shared Core ambient header parsing adds checked logical call notation without changing public word transport or Source resource authority.</td>
 <td>scalar-0-only</td>
 </tr>
 <tr>
@@ -3413,6 +3477,12 @@ lake exe nativeC bind-rust spec/examples/host.vive /tmp/vive-host read_point viv
 </tr>
 <tr>
 <td><a href="../bench/typed-slice-loans/lexical/end_exchanges.vive">core/bench/typed-slice-loans/lexical/end_exchanges.vive</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Core/Native/Region/Plan.lean">core/Vive/Core/Native/Region/Plan.lean</a></td>
+</tr>
+<tr>
+<td><a href="../Vive/Core/Native/Region/Emit.lean">core/Vive/Core/Native/Region/Emit.lean</a></td>
 </tr>
 <tr>
 <td><a href="../Vive/Core/Native/WorkerBody.lean">core/Vive/Core/Native/WorkerBody.lean</a></td>
@@ -5292,5 +5362,5 @@ custody; existing Core calls, guards, cleanup and word ABI are unchanged. No new
 Core theorem or provider/native-refinement claim follows.
 <a href="../../surface/spec/SPEC.html#s-record-011">Surface rule</a>.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../surface/spec/SPEC.html">Read the Surface specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 60c8cdd4414224be45f11816b62b74755ee983fc -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 98fc3a415b40ec241448c22cdfb62fbd32ce48f7 -->
 </body></html>

@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.265 / contract 277.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `60c8cdd4414224be45f11816b62b74755ee983fc`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.268 / contract 280.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `98fc3a415b40ec241448c22cdfb62fbd32ce48f7`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -3739,7 +3739,8 @@ module with no Source imports and exactly one private ordinary finalized resourc
 family MAY directly match a checked acquisition Result in an outermost loop body.
 The enclosing function MUST have scalar value inputs, no incoming owner, and a
 scalar or `Result` of scalar contracts as its output. A named copyable report is
-not a scalar Result for this boundary. Both the loop-entry and current duty tuples
+not a scalar Result for this baseline; the separate S-OWNER-014 profile admits
+only named all-scalar outcomes. Both the loop-entry and current duty tuples
 MUST be empty at acquisition; no new owner is carried between iterations.
 
 The full-match scrutinee MUST be one direct checked provider/prototype call
@@ -3777,8 +3778,9 @@ was frozen at `112518708ac64f2e81d1721285791b66cdfad5ce`. Its explicit count/whi
 bodies and finite no-loop control are independent of compiler outputs. The separate
 [additive nested-body refusal](../tests/resources/iteration-local-owners/ADDITIONS.json)
 was frozen at `6b035`; it is not a runtime observation or a rewritten original
-negative. The old named-Report `acquire-without-entry-owner-in-loop` refusal remains
-unchanged. Corrected tools at `c04400e97` build successfully; 76 focused methods
+negative. The old named-Report `acquire-without-entry-owner-in-loop` refusal
+forecast and receipts remain unchanged; S-OWNER-014 supplies separate additive
+admission for that exact Source. Corrected tools at `c04400e97` build successfully; 76 focused methods
 pass at `76c9108d3`. Actual cyclic Core admission precedes the independent runtime
 at `41100bd28`: 308 expected statuses (302 success/six missing-trust refusals1),
 54 Reference and 108 native observations across count/while/no-loop controls,
@@ -3790,6 +3792,151 @@ Twelve executables were retired (270336 allocated bytes).
 retains the interrupted compiler-growth attempt, bounded probes, corrected build
 and first test-category failure separately. No fresh full suite, real-file/OS/
 allocator guarantee, termination, task-cost or general native theorem follows.
+
+<a id="s-owner-014"></a>
+**S-OWNER-014 - Scalar named outcomes around iteration-local owners.** An
+S-OWNER-013 function MAY additionally return an already declared named outcome
+whose every alternative contains only scalar fields. The resolved nominal MUST
+identify an actual entry in the checked sum environment. A missing lookup MUST
+refuse; an empty fallback or general copyability test cannot select this profile.
+Each field MUST independently satisfy the existing scalar predicate. The
+original scalar and scalar-Result enclosing outputs remain supported unchanged.
+
+This is only an enclosing publication-boundary extension. Records, including
+scalar-only records, Result-of-record, nested named outcomes, hosts/views and
+owning payloads do not gain admission. No flattening or `not linear` shortcut
+is permitted. All original family, direct-match, body-position, empty-duty,
+input-mode, effect and explicit-settlement requirements remain unchanged. In
+particular, public/imported families, nested-body and acquiring helper/header
+permissions are not widened. Ordinary represented errors may be distinct scalar
+report alternatives; a primary trap still publishes no value and preserves
+all output sentinels, even when cleanup consumes with Err7.
+
+```vive
+pub sum Report { Ok(Total), Read(Code), Cleanup(Code), Both(Code,Code), Open(Code) }
+```
+
+The existing named-outcome word transport carries that declaration's tag and
+selected scalar payload, with its established inactive-word padding. This
+extension introduces no Core representation, calling convention, grant, native
+owning ABI, normal-exit finalization, resource phase transition or proof change.
+S-OWNER-013 remains the separately qualified scalar-output baseline.
+
+The [independent packet](../tests/resources/iteration-local-outcomes/CONTRACT.md)
+was frozen at `60c8cdd4414224be45f11816b62b74755ee983fc`. It retains five existing
+actor contexts and one new simultaneous read error 6 / consuming close error 7 context; expected
+Report words and the new actor are literal contracts. The old exact Report
+`acquire-without-entry-owner-in-loop` refusal and initial S013 forecast stay
+frozen; a separate active admission test adopts that unchanged Source. No raw
+receipt or oracle value is rewritten.
+
+Tools `bd085` build successfully in 34.283 seconds. All positive Source/API and
+emitted Core checks pass in the first focused run, but that 79-method run exits with code 1:
+two frozen negative recipes omit a required record-field semicolon. The additive
+[test-only correction](../tests/resources/iteration-local-outcomes/EXCLUSION-CORRECTIONS.json)
+records original diagnostics and exact fixes at `d1252c2f0`, preserving the old
+Source recipes. It changes no compiler, positive Source, oracle or runtime packet.
+The corrected 79-method run at `d1252c2f0` passes in 4.575 unittest seconds.
+At `ee5bd8167d978c1ecba2879c34334d83fcdf4464`, tools
+`bd085b1ca40c81b4933780f2207b4f03aa29bcd9` pass 24 Reference / 48 native
+observations over count/no-loop controls: all 148 statuses are expected
+(144 zero, four missing-trust refusals1). The six contexts comprise five reused
+actors and one new Both 6/7 actor, repeated through four cells; while retains
+Source/API/Core coverage only. Full Report words, trap sentinels, output guards
+and complete finite actor observations match. Eight executable ELFs were retired
+(148640 logical / 180224 allocated bytes).
+
+The first full run at that same pin executes 2,874 methods and exits with code 1
+only on the stale R3 `R01-constructor-inside-owner-free-zero-loop` Report refusal.
+The separate [R3 adoption](../tests/collections/counted/cases.json) preserves
+its frozen JSON and checks the exact old Source/API and both Core modes at
+`d127a8aee36d48590ab9e5060bdab8a24575cddb`. Its corrected eight-method gate
+passes after two retained test-only failures involving provider output-directory
+setup; no compiler or oracle change is involved. That adoption has no separate
+native-runtime credit. Corrected full2874 passes at `d127a8aee` with tools `bd085` in 462.163 unittest seconds; HEAD remains stable.
+General native correctness, physical resource behavior, performance and
+whole-task cost are not claimed.
+
+
+<a id="s-owner-015"></a>
+**S-OWNER-015 — Direct stored transitions inside an iteration.** Within the
+S-OWNER-013 outermost body, a full match MAY consume the one currently live
+ordinary owner through a checked stored-result provider. The enclosing function
+MUST have only scalar value inputs and an S-OWNER-014-compatible return type.
+Its loop-entry custody MUST be empty. The current duty MUST be one nonretained
+named owner of the standalone private finalized resource, without a pending
+policy, operand temporary or another live owner.
+
+The call MUST resolve to one private provider/signature declaration whose
+prepared provider plan actually has a stored result. The Pipeline supplies that
+checked identity; source spelling, preliminary count shapes and the existence
+of some other mapped provider cannot grant this authority. The first formal
+MUST take the exact resource, with an actual naming the original live binding.
+Other formals MUST be scalar value inputs. The checked expression and signature
+MUST have the same result and exact arity. The named result MUST be a private
+actual mapped sum. Every arm MUST contain that same resource FIRST, followed by
+at most one scalar. Empty, other-family, scalar-first, record and nested-owning
+arms remain outside this profile.
+
+```vive
+sum Step { Data(Reader,Byte), End(Reader), Fault(Reader,Code) }
+step_reader(take reader:Reader,kind:Kind)->Step = iteration_step;
+```
+
+Argument evaluation precedes transfer. A guard trap during scalar arguments
+settles the original duty. After transfer, the old name is unavailable. The
+stored carrier remains opaque until selected destructuring; its owner field is
+tracked before any following scalar refinement. A selected invalid scalar
+settles that returned duty. Every ordinary branch MUST explicitly consume its
+selected owner before leaving the match arm or taking a loop back, break,
+continue or return edge. A consuming terminal error does not restore the owner.
+Represented operation errors remain distinct from a physical provider refusal
+without a result. This profile adds no implicit normal-exit finalization.
+
+Count preflight recognizes only private same-family owner-first scalar-tail sum
+shapes; this is declaration eligibility, not permission to call a provider. The
+exact historical unused `Carried` declaration therefore gains separate admission,
+while its frozen R1 refusal forecast remains intact. A Source relay, ordinary
+split provider, stored binding, constructor, nested operand, unpack, using scope,
+header, nested-loop body, public/imported family, incoming or loop-carried owner
+receives no new permission. Core's existing stored variant, call, selected match
+and vacancy checks are unchanged; no IR, ABI, native owning entry, grant or proof
+is introduced.
+
+The [independent packet](../tests/resources/iteration-local-transitions/CONTRACT.md)
+was frozen at `5aea28fa3`. Old tools `6bcb48a289` actually admit the unrolled form
+and refuse count/while before implementation. Tools `46f96b69b` build successfully
+in 58.792 seconds. First focused87 fails only on the old unused-sum assertion;
+the separate [adoption](../tests/resources/iteration-local-transitions/ADOPTION.json)
+preserves frozen source/JSON and checks exact Source/API/both-Core admission.
+Corrected88 passes at `cfee87803` in 8.915 unittest seconds. Its runtime passes
+197 expected statuses (193 zero/four missing-trust refusals1), 32 Reference and
+64 native observations over count/unrolled, both call modes and O0/O2. Six initial
+contexts and two additive malformed callback contexts retain literal full result,
+sentinel, canary and actor expectations. The actor actually emits and logs
+success256/refusal64; pure Reference observes publication/held0 only. Eight native
+executables were retired (149544 logical/180224 allocated bytes). An earlier
+receiver invocation failed exact-pin preflight before any target; it is not a
+semantic runtime failure or a passed history.
+
+The separate [split-provider discriminator](../tests/resources/iteration-local-transitions/SPLIT-DISCRIMINATOR.json)
+at `0833dc8d7` passes with the 89-method gate (9.293 unittest seconds). Its
+unrolled positive checks the actual ordinary split plan has no stored slot and
+no mapped Step carrier, then checks Core in both call modes. Count and while
+refuse at the loop match. This is Source/Core authority evidence, not another
+native cohort.
+
+A second [producer discriminator](../tests/resources/iteration-local-transitions/PRODUCER-DISCRIMINATOR.json)
+at `cb9ef9315` passes the 90-method gate in 9.404 unittest seconds. Another
+unused provider supplies an actual stored mapping for the same Step type, while
+the active split provider has no stored slot. Its unrolled form and both Core
+modes admit; count and while still refuse. Type-wide mapping therefore supplies
+no permission to the different active producer. Neither discriminator adds a
+native runtime history.
+
+While has Source/API/Core admission only. The last full2874 predates this slice;
+there is no new full-suite, physical I/O, general native-correctness, termination,
+performance or complete task-cost claim.
 
 <a id="vc-005"></a>
 ### VC-005 - Loans refer to actual backing
@@ -6496,6 +6643,16 @@ grant. Scalar word transport, checked resource custody and failure publication
 remain unchanged. The bounded current connector does not gain a copied-owner
 source syntax or a general owning-host ABI from this target rule.
 
+Core's explicit `region_expr` policy additionally has a bounded native loop
+route with geometry-only preflight and original-worker fallback. Its target
+compiler may retain floating values across an admitted region; ordinary
+expressions and portable arithmetic keep their separate policies. This adds no
+Surface scalar-0 floating family, resource authority or owning native ABI.
+The GCC region/ambient fixtures and 20 affected Surface methods at fixture
+`5aea28fa3` are finite integration evidence, not a translation/native theorem,
+Clang-region result or performance claim. Preserve S-OWNER-014's separate D266
+qualification. [Core region policy](../../core/spec/SPEC.md#vc-013)
+
 Core separately supports native module selection and private typed assembly
 leaves under declaring-module authority. The Surface compiler supplies no
 module substitutions, machine instructions or assembly trust grants. Its
@@ -6768,7 +6925,7 @@ Stable rule IDs are retained or explicitly superseded. Breaking changes require 
 | [VC-010](../../core/spec/SPEC.md#vc-010) - Protocol safety and progress are distinct | specified-candidate | Linked System resources, the bounded network-progress API and ordinary storage channel libraries. Capacity-one source endpoints transport a whole mobile buffer with exact custody on success or refusal. Liveness depends on peers and the provider. | pending |
 | [VC-011](../../core/spec/SPEC.md#vc-011) - Libraries declare the protocol once | specified-candidate | Unique explicit frame layouts and nominal phases. In ordinary typed storage a source library declares a phase tag, exact element type and tail for each endpoint. Successful use advances the endpoint, refusal preserves its phase, and ordinary finish requires the end phase. | pending |
 | [VC-012](../../core/spec/SPEC.md#vc-012) - Public contracts are closed | bounded-value-and-opaque-resource-modules | module/frame privacy, scoped field grants and eligible derived keys; opaque host bindings require their exact declaring module; raw IR has no source visibility; checked public/lexical typed declaration projections retain source names, readable fields and ordinary-exit masks; scalar-call preservation is certified from the complete checked Vive body graph; nullable nominal anchor types and scoped-formal loanFrom associations remain distinct from caller view identity and export authority; direct foreign retention is a separate declared word-ABI boundary, without a checked Vive body; projected wrappers expose anchorField only to a caller allowed to pack/unpack, independently of the public outer anchor; shared-read and comparison write footprints and the disjoint operand check for other supported primitives depend on complete bodies, independently of public signatures or exit masks; record pack/unpack footprints include the record and every field slot, independently of public signatures; multiple returned origins are reported as loanFromAny source names with loanFrom null, preserving the single-origin loanFrom and exact scoped-view association; pairedFrom records ordered source names with loanFrom null and loanFromAny omitted; nominal pairedRoots exposes ordered root types while pairedFields retains lexical construction visibility; null anchor does not rule out scoped dependencies; checked declaration queries identify marked word inputs under their declared names. The nominal query exposes the required slot type of a single anchor in anchorView. The public declaration query hides private float families. In the defining module, each authored family has a finiteDomains entry for its two permitted precisions. Mobile nominal and concurrent foreign contracts are declared by the owning module. Private source wrappers can expose typed endpoints while retaining their raw provider grants. A checked provider snapshot returns the public interface and its exact ordered source texts. A source-only query returns the same source identity without checking procedure bodies. Actual borrowed host declarations, including unused/empty schemas, report optional hostView:true; ordinary/resource/opaque rows remain unchanged. This checked classification preserves order, field filtering and constructible facts without granting packing or host execution. | closed-values-and-opaque-resource-modules |
-| [VC-013](../../core/spec/SPEC.md#vc-013) - The selected host path must admit the values | scalar-0-subset | C-backed Rust bindings for synchronous borrows, mutable byte views and exit-specific scalar payloads; typed C named words/spans/byte views, module-authorized native assembly, binary32/64 ambient operations and single-expression contraction, and foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may call checked helpers, including recursive ones, and return the declared scalar results for either exit in declaration order. A direct slice anchor stays outside standalone C, Rust borrowing bindings and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export. A byte-view position may be used locally inside a typed C word export and cannot be returned as a freestanding host value. A granted private noescape C declaration admits shared or writable byte views and words. Each view crosses as its original pointer and byte length. Writes to a mutable range remain visible on refusal. The provider must stay within each extent, preserve read-only bytes, return without unwinding and release access without retaining the pointer. Typed C word exports may select a C11 struct carrier with status and declaration-order result words; false returns zero result words while retaining existing input-view admission and visible prior writes. Opt-in Rust bindings for typed C value roots use call-scoped Rust slices and return the same C-layout status and word fields. An export with a reachable foreign provider requires an unsafe Rust call and its declaring-module grant. The external C batch admits one consistent signature per provider and reserves every public export name against provider aliases. Banked/copied-owner C wrapper symbols reserve vive_allocation_policy; pure allocation-policy and output-publication contracts remain unchanged when unused bank frames are omitted. Concrete Rust bindings may declare typed member projections. Target-library loads and layout specialization preserve the same borrowed objects and exit payloads. Private ambient expressions add exact bits/select/math calls and private scalar call policies; the region tag currently uses scalar native fallback, with scoped compiler floating settings and reserved math C symbols. Typed positional conversions keep one consistent source kind per consecutive input index, guard integer32 word representations before conversion, and permit mixed private helper parameters. Shared Core ambient header parsing adds checked logical call notation without changing public word transport or Source resource authority. | scalar-0-only |
+| [VC-013](../../core/spec/SPEC.md#vc-013) - The selected host path must admit the values | scalar-0-subset | C-backed Rust bindings for synchronous borrows, mutable byte views and exit-specific scalar payloads; typed C named words/spans/byte views, module-authorized native assembly, binary32/64 ambient operations and single-expression contraction, and foreign leaves and checked local C packaging with per-group grants; typed floating-control admission; separate experimental nominal owning-host export with synchronous shared bytes and explicit provider obligations; additive occupancy-checked Rust Slot companions with separate typed-placement and address-observer limits; internal scalar-forwarding admission retains the existing ABI and foreign boundary; owning-host admission refuses freestanding anchored records, including word-only disposable representations; exact sparse-search provider reservation and C11-safe foreign/destructor symbols; typed C exports may have zero results and use void for an empty parameter list; hidden owning receiver qualification requires whole-graph classification and disjoint live backing; exact occupancy-mask provider reservation; projected scoped wrappers retain the owning-export refusal; paired positions retain the freestanding owning-export refusal and existing host ABI; public monomorphic Values entries borrow Rust byte or word slices for one call, may call checked helpers, including recursive ones, and return the declared scalar results for either exit in declaration order. A direct slice anchor stays outside standalone C, Rust borrowing bindings and owning-host value transport. Local C packages can repeat --inline-root before the first file and mix it with --host-prototypes. Individually granted private C leaves may move initialized owned word buffers by value or return them through staged success-only outputs. Reachable typed square root uses Core native floating-control admission and reserves its two libm names in rendered C. Concurrent trusted leaves require an explicit threadsafe or transfer contract. The generic transfer ABI stages vacant outputs and keeps the original descriptor on refusal. Joined scopes are excluded from owning-host export. A byte-view position may be used locally inside a typed C word export and cannot be returned as a freestanding host value. A granted private noescape C declaration admits shared or writable byte views and words. Each view crosses as its original pointer and byte length. Writes to a mutable range remain visible on refusal. The provider must stay within each extent, preserve read-only bytes, return without unwinding and release access without retaining the pointer. Typed C word exports may select a C11 struct carrier with status and declaration-order result words; false returns zero result words while retaining existing input-view admission and visible prior writes. Opt-in Rust bindings for typed C value roots use call-scoped Rust slices and return the same C-layout status and word fields. An export with a reachable foreign provider requires an unsafe Rust call and its declaring-module grant. The external C batch admits one consistent signature per provider and reserves every public export name against provider aliases. Banked/copied-owner C wrapper symbols reserve vive_allocation_policy; pure allocation-policy and output-publication contracts remain unchanged when unused bank frames are omitted. Concrete Rust bindings may declare typed member projections. Target-library loads and layout specialization preserve the same borrowed objects and exit payloads. Private ambient expressions add exact bits/select/math calls and private scalar call policies; explicit region-policy arithmetic has a bounded checked-loop native route with shape-only geometry preflight and original-worker fallback; other policies, scoped compiler settings and reserved math C symbols remain. Typed positional conversions keep one consistent source kind per consecutive input index, guard integer32 word representations before conversion, and permit mixed private helper parameters. Shared Core ambient header parsing adds checked logical call notation without changing public word transport or Source resource authority. | scalar-0-only |
 | [VC-014](../../core/spec/SPEC.md#vc-014) - Structured traversal preserves access and indices | specified-candidate | admitted traversal Plan and Rust adapter; serial byte maps with copied word or borrowed read-only byte contexts, forward/reverse forms and finite layout families; Surface connector pending | pending |
 | [VC-015](../../core/spec/SPEC.md#vc-015) - Surface must justify its translation | scalar-0-subset | common graph admission and model theorems; profile trust limits. The per-step phase-erasure and receive-phase alignment theorems assume admitted payloads and a serialized capacity-one queue. | scalar-0-only |
 | [VC-016](../../core/spec/SPEC.md#vc-016) - Profiles preserve semantics | scalar-0-subset | native analyses, proved call-site workers, word tables with quoted u8 byte sequences and byte maps with synchronous read-only captures; certified scalar input preservation and distinct C scalar objects; opaque logical custody observations and finite owning-host component evidence, with native/provider trust boundaries retained; finite-prefix vacancy and checked shift-loop results; remaining-byte extent certificates on reachable reference histories, with native and placement refinement separate; remaining-byte certificates propagate measured upper bounds through copies/comparison edges, with the same source outcomes and native trust boundary; closed measured-minimum certificates for literal byte accesses discharge extent checks only; conditional foreign word-ABI return/restoration model and finite-trace hidden-receiver access model retain complete-footprint, pointer-origin and provider premises; closed compared-word upper bounds separately discharge justified store value-width tests while retaining independent address checks; closed signed-byte/halfword facts justify a representable int32 product with exact full-word reference behavior, while renderer/toolchain refinement remains separate; local comparison initialization/restoration preserves outside caller slots on ordinary returns, separately from full key-lowering and native refinement; low-word local representation and guarded read-only counted loops on speed-optimized x86-64 GCC, with scalar refusal fallback and separate per-step/schedule versus native trust boundaries; checked record movement preserves slots outside its footprint; guarded directional byte scans retain scalar propagation/refusal fallback and final byte/cursor/count results, with local memory proofs separate from native refinement; local join-retention and universal origin-coverage proofs retain slot-table premises and do not establish full checker/native refinement; origin unions add no runtime tag or host ABI; paired dependency identity and separate bounded closed-jobs/FIFO model evidence retain their assumptions and native trust boundaries, including six-byte field maps; complete checked equality spans can use Rust slice equality, with scalar execution for partial bounds and separate native trust. Borrowed Rust helpers restore parent byte views and observable word arguments on both ordinary returns. Reordered control-flow edges preserve their destinations, with compiled behavior checked separately. Whole-buffer staging selection is proved against the declared exit, with separate physical pthread/pipe provider evidence. Integer floor, midpoint and decoded-grid lemmas cover the square-root reference, with native libm agreement tested separately | scalar-0-only |
