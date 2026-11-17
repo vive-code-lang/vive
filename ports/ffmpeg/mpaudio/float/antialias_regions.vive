@@ -18,14 +18,5 @@ fn mp3_aa_arm_high: aa_signature
   fp.fma(out, x, ca, right)
 
 # The two-rounding FFmpeg control compiles the original with FP_CONTRACT off.
-fn mp3_aa_split_low: aa_signature
-  let left right:f32
-  left = x * cs
-  right = y * ca
-  out = left - right
-
-fn mp3_aa_split_high: aa_signature
-  let left right:f32
-  left = x * ca
-  right = y * cs
-  out = left + right
+fn mp3_aa_split_low: aa_signature = x * cs - y * ca
+fn mp3_aa_split_high: aa_signature = x * ca + y * cs
