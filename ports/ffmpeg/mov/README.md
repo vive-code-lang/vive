@@ -2,6 +2,8 @@
 
 The standalone reader demuxes AVC and AAC-LC tracks from classic and fragmented MOV/MP4. Its FFmpeg-style command copies a mapped track to raw packet data or puts AAC packets in ADTS frames.
 
+The registered FFmpeg demuxer reads sample sizes, 32/64-bit chunk offsets, sync samples and partial-sync samples in Surface. FFmpeg owns the stream's index arrays and lends each new array to the checked row reader. The callback preserves the distinct rules for missing keyframes, repeated atoms, impossible offsets and a short final read. [Sample sizes](registered/README.md) · [Offset and sync tables](index/index.vive) · [Public packet, seek and frame comparisons](index/check.py)
+
 It uses checked Vive for box extents, sample descriptions, sizes, chunk mapping, composition offsets, edit fields, fragment defaults, packet progression and ADTS headers. C owns the packet index, seekable input, forward pipe reads and output files. The linked executable uses libc and the shared file opener.
 
 ```sh
