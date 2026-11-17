@@ -813,3 +813,24 @@
  static const FFCodecDefault mp2_defaults[] = {
      { "b", "0" },
      { NULL },
+--- a/libavcodec/mpegaudio_parser.c
++++ b/libavcodec/mpegaudio_parser.c
+@@ -27,6 +27,9 @@
+ #include "libavformat/apetag.h" // for APE tag.
+ #include "libavformat/id3v1.h" // for ID3v1_TAG_SIZE
+ 
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpa_parser.h"
++#else
+ typedef struct MpegAudioParseContext {
+     ParseContext pc;
+     int frame_size;
+@@ -137,6 +140,8 @@
+ }
+ 
+ 
++#endif /* CONFIG_LIBVIVE_MPAUDIO */
++
+ const FFCodecParser ff_mpegaudio_parser = {
+     PARSER_CODEC_LIST(AV_CODEC_ID_MP1, AV_CODEC_ID_MP2,
+                       AV_CODEC_ID_MP3, AV_CODEC_ID_MP3ADU),

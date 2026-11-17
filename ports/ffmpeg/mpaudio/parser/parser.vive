@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG audio packet parser from FFmpeg 8.1.1 libavcodec/mpegaudio_parser.c.
+# Copyright (c) 2003 Fabrice Bellard and Michael Niedermayer.
+import ../frame.vive
+
+places: word
+arithmetic wrapping
+namespace mpa_parse
+
+private fn frame_bytes rolling, info:mutbytes -> bytes
+  on fail goto missing
+  bytes = mpa_header_fields(rolling, info)?
+  return
+  missing:
+  return 0
+
+# FFmpeg truncates the change in the running average towards zero.
+private fn average current measured count -> value
+  change = measured - current
+  if change >= 0x8000000000000000 return current - (0 - change) / count
+  return current + change / count
+
+# The caller owns the generic parser buffer. Phase records the missing bytes
+# in the current frame, most recent header, consecutive-header count, and
+# whether the parser is estimating the bit rate. A zero codec family means
+# unknown, 1..3 are the MPEG layers, and 4 preserves MP3ADU.
+fn scan src:bytes phase:mutbytes info:mutbytes published:mutbytes rolling codec bitrate complete -> state boundary update unsupported
+  remaining = phase.u32le[0]
+  previous = phase.u32le[4]
+  count = phase.u32le[8]
+  estimate = phase[12]
+  window = rolling
+  family = codec
+  mean = bitrate
+  limit = src.len
+  i = changed = adu = 0
+  next = 0xffffffffffffffff
+  while i < limit
+    if remaining != 0
+      n = min(limit - i, remaining)
+      i += n
+      remaining -= n
+      window = 0
+      if remaining == 0
+        next = i
+        limit = i
+    else
+      window = ((window << 8) | src[i]) & 0xffffffff
+      i += 1
+      length = frame_bytes(window, info)?
+      if length < 4
+        if i > 4
+          count = 0xfffffffe
+      else
+        detected = info.u32le[0]
+        if family == 4
+          if detected == 3
+            detected = 4
+        threshold = 0
+        if family != 0
+          if family != detected
+            threshold = 1
+        if previous != 0
+          if ((window ^ previous) & 0xfffe0c00) != 0
+            count = 0xfffffffd
+        previous = window
+        count = (count + 1) & 0xffffffff
+        remaining = length - 4
+        if count < 0x80000000
+          if count > threshold
+            family = detected
+            hz = info.u32le[4]
+            samples = info.u32le[12]
+            channels = info.u32le[16]
+            if mean == 0
+              estimate = 1
+            if estimate != 0
+              measured = info.u32le[8]
+              mean = average(mean, measured, count - threshold)?
+            write published[0] u32le(family, hz, channels, samples)
+            published.u64le[16] = mean
+            changed = 1
+        if complete != 0
+          remaining = 0
+          next = src.len
+        else if detected == 4
+          adu = 1
+          limit = i
+  write phase[0] u32le(remaining, previous, count)
+  phase[12] = estimate
+  return window, next, changed, adu
+
+fn keep src:bytes flush -> yes
+  if flush == 0 return 1
+  if src.len >= 128
+    if src.u16be[0] == 0x5441
+      if src[2] == 0x47 return 0
+  if src.len >= 32
+    if src.u64be[0] == 0x4150455441474558 return 0
+  return 1

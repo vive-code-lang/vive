@@ -6,6 +6,8 @@ FFmpeg 8.1.1 can use Vive in its registered `mp3` and `mp3float` decoders. The c
 
 `encoder/` implements the fixed and float Layer II encoders, including the polyphase analysis filter, bit allocation and packet packing.
 
+`parser/` scans MPEG audio headers across byte fragments and publishes parsed frames through FFmpeg’s parser buffer API.
+
 `packet/regular.vive` implements the registered ordinary decoder packet boundary. It skips zero padding, discards terminal ID3 tags, applies the public header, and feeds at most one declared frame to the decoder. A damaged frame inside a larger packet can be consumed independently. Hosts publish sample counts and channel layouts through the AVFrame API.
 
 `packet.vive` reads physical packet boundaries at the start of a stream or immediately after the preceding packet. It recognizes ID3v2.2–2.4 and terminal ID3v1, including the v2.4 footer. `stream.c` performs file or pipe I/O. It uses a fixed-size packet buffer and discards large tags incrementally. Each pull returns a borrowed packet until the next pull. Free-format, unsynchronized input and malformed metadata refuse. The optional `allow_short_audio` policy exposes the available bytes of a terminal short frame. The default requires complete audio frames. Stock libavformat removes an encoder’s Xing/Info frame from the logical packet stream. The physical reader returns those bytes intact.
