@@ -52,4 +52,7 @@ fn evaluate64 op a b c d -> out
   if op == 16
     invoke ambient_f64_trunc_i32 w out ?
     return
+  if op == 18
+    invoke ambient_f64_add w w result ?
+    return result.bits
   invoke ambient_f64_trunc_i64 w out ?

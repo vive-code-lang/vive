@@ -15,21 +15,21 @@ private ambient rounded f64.rint
 namespace ambient_f64
 
 static for operation in [add, sub, mul, div]
-  fn operation edit a b:f64 -> result:f64
+  fn operation a b:f64 -> result:f64
     invoke binary_{operation} a b result ?
 
 static for operation in [from_u32, from_i32, from_u64, from_i64]
   fn operation x -> result:f64
     invoke integer_{operation} x result ?
 
-fn from_f32 edit x:f32 -> result:f64
+fn from_f32 x:f32 -> result:f64
   invoke widen x result ?
 
-fn trunc_i32 edit x:f64 -> result
+fn trunc_i32 x:f64 -> result
   invoke truncate x result ?
 
-fn trunc_i64 edit x:f64 -> result
+fn trunc_i64 x:f64 -> result
   invoke wide_truncate x result ?
 
-fn rint edit x:f64 -> result:f64
+fn rint x:f64 -> result:f64
   invoke rounded x result ?
