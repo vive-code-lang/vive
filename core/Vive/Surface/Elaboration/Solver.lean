@@ -30,6 +30,8 @@ structure NumericTemplate where
   decl : Decl := default
   binder : Token := default
   arity : Nat := 0
+  /-- None names this call's binder; some is an already validated closed scalar. -/
+  parameterTypes : Array (Option Ty) := #[]
   deriving Inhabited
 
 /-- Retarget only after this occurrence's numeric cell is known. Site alone is

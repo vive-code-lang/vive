@@ -97,11 +97,13 @@ private partial def probe (expr : Expr) (expected : Option Var := none) (deferTa
     if (env.domain ty).isSome then
       for a in args do discard <| probe a
       return ← attach (← cell (some ty)) expected
-    if (← get).templates.contains n.text then
-      -- Discovery only propagates context; real Solve checks arity, kind and
-      -- conflicts. Never reuse another call's cell or an ordinary signature.
+    if let some template := (← get).templates[n.text]? then
+      -- Discovery propagates the same binder/closed split as real Solve.
+      -- Only the binder positions/result share a fresh per-occurrence cell.
       let v ← attach (← cell) expected
-      for a in args do discard <| probe a (some v) true
+      for (a,closed) in args.zip template.parameterTypes do
+        let formal ← match closed with | none => pure v | some ty => cell (some ty)
+        discard <| probe a (some formal) true
       return v
     if let some f := (← get).signatures[n.text]? then
       for (a,(_,v,_)) in args.zip f.params do discard <| probe a (some v) true

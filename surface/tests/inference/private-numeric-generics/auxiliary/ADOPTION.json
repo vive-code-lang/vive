@@ -1,0 +1,22 @@
+{
+  "schema": "private-template-closed-auxiliary-adoption-1",
+  "status": "Additive expectations frozen before new implementation targets; no pass claimed here",
+  "packet_revision": "56f6bb86b9cadd00b1ef9f02898e35e3f9230405",
+  "historical": {
+    "path": "surface/tests/component/test_private_numeric_template_syntax.py",
+    "revision": "dc74ca7f8801b3b041a19382191c390fa0a7b055",
+    "method": "PrivateNumericTemplateSyntax.test_unsupported_header_shapes_do_not_gain_template_permission",
+    "prefix": "module numeric_templates; domain N=0..9; ",
+    "signature": "max[T](a:N,b:T)->T",
+    "body": "{ return b; }",
+    "expected_code": "S_UNSUPPORTED",
+    "reason": "Initial all-T parameter gate, deliberately narrower than this new closed-auxiliary slice."
+  },
+  "new_expectation": "Exact old header/body now parses with N closed and T lexical; separate concrete public-wrapper context Source/API/both-Core positive. Other old exclusions remain active.",
+  "baseline": "Root original2512 baseline candidate Source2 S_UNSUPPORTED at first closedBool parameter; concrete Source0/functions9 includes unused Bool helper. Original receipts/8packetfiles unchanged.",
+  "limits": [
+    "No new binder/kind grammar, public generic entry, access mode, non-scalar generic ABI or effect permission.",
+    "No at-least-one-T-input requirement: existing zeroarg/result-only behavior retained; closed auxiliaries alone never choose T.",
+    "No frozen Source/oracle or published history rewritten; active test expectation changes prospectively with this sidecar."
+  ]
+}

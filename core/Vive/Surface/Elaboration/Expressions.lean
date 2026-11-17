@@ -192,15 +192,19 @@ mutual
         atSite t.toSite "S_LIMIT" "numeric template requests exceed 4096"
       if template.arity != args.size then
         atSite t.toSite "S_ARITY" s!"{t.text} expects {template.arity} arguments"
+      if template.parameterTypes.size != template.arity then
+        atSite t.toSite "S_UNSUPPORTED" "numeric template parameter plan is incomplete"
       if q.functionName.isEmpty then
         atSite t.toSite "S_UNSUPPORTED" "numeric template call requires an enclosing checked function"
       -- Reserve before recursively checking actuals, which may request templates.
       modify fun st => {st with templateRequestCount := st.templateRequestCount+1}
-      -- All actuals and the result of this occurrence share one fresh cell.
-      -- Ordinary argument checking preserves evaluation order and source sites.
+      -- Binder actuals and this result share one fresh cell. Closed auxiliary
+      -- contracts remain exact and cannot choose or absorb the binder's type.
       let v ← fresh
       require (.numeric t.toSite v)
-      for a in args do argument a v .value
+      for (a,closed) in args.zip template.parameterTypes do
+        let formal ← match closed with | none => pure v | some ty => fresh (some ty)
+        argument a formal .value
       let request : TemplateCall := {
         template := t
         functionName := q.functionName

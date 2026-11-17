@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Elaboration.Solver
+import Vive.Surface.Elaboration.Environment
 import Vive.Surface.Resolve.Rewrite
 
 namespace Vive.Surface.Elaboration.Templates
@@ -59,7 +60,7 @@ def shape (template : NumericTemplate) : Except String Shape := do
   let s ← statements template.path template.binder.text body
   return {s with nodes := s.nodes+fn.params.size+1}
 
-def collect (sources : Array (String × ParsedModule)) : Except String (Std.HashMap String NumericTemplate) := do
+def collect (sources : Array (String × ParsedModule)) (env : TypeEnv) : Except String (Std.HashMap String NumericTemplate) := do
   let mut templates := {}
   for (path,m) in sources do
     for decl in m.declarations do
@@ -67,12 +68,25 @@ def collect (sources : Array (String × ParsedModule)) : Except String (Std.Hash
       let some binder := fn.typeParameters[0]? | continue
       unless fn.typeParameters.size == 1 && !decl.isPublic && fn.effects.isNone &&
           (fn.result matches some (.named _)) && (fn.body matches .statements _) &&
-          fn.params.all (fun p => p.mode == .value && p.type.any (fun t => match t with
-            | .named n => n.text == binder.text | _ => false)) do
-        failAt path binder.toSite "S_UNSUPPORTED" "numeric templates require one private numeric binder and exact value contracts"
+          fn.params.all (fun p => p.mode == .value && p.type.isSome) do
+        failAt path binder.toSite "S_UNSUPPORTED" "numeric templates require one private numeric binder and explicit value contracts"
       unless fn.result.any (fun t => match t with | .named n => n.text == binder.text | _ => false) do
         failAt path binder.toSite "S_UNSUPPORTED" "numeric template result must be its type parameter"
-      let template : NumericTemplate := ⟨path,decl,binder,fn.params.size⟩
+      let mut parameterTypes := #[]
+      for p in fn.params do
+        let some ref := p.type | unreachable!
+        if let .named name := ref then
+          if name.text == binder.text then
+            parameterTypes := parameterTypes.push none
+            continue
+        -- Unknown names keep their ordinary diagnostic before the supported
+        -- closed-scalar kind check. A same-spelled global binder is not read.
+        let closed := env.resolve ref
+        validateType env path p.name.toSite closed
+        unless env.isScalar closed do
+          failAt path p.name.toSite "S_UNSUPPORTED" "numeric template auxiliary parameters require closed scalar contracts"
+        parameterTypes := parameterTypes.push (some closed)
+      let template : NumericTemplate := {path,decl,binder,arity := fn.params.size,parameterTypes}
       discard <| shape template
       templates := templates.insert decl.name.text template
   -- Instantiation cannot retroactively choose monomorphic helper contracts.

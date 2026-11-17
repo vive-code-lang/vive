@@ -64,7 +64,8 @@ class PrivateNumericTemplateSyntax(unittest.TestCase):
             ('pub max[T](a:T,b:T)->T', '{ return a; }'),
             ('max[T,U](a:T,b:T)->T', '{ return a; }'),
             ('max[T](a,b:T)->T', '{ return a; }'),
-            ('max[T](a:N,b:T)->T', '{ return b; }'),
+            # The historical closed-N/T row is preserved by auxiliary/ADOPTION.json
+            # and tested as a separate explicit closed-auxiliary adoption.
             ('max[T](edit a:T,b:T)->T', '{ return b; }'),
             ('max[T](take a:T,b:T)->T', '{ return b; }'),
             ('max[T](view a:T,b:T)->T', '{ return b; }'),

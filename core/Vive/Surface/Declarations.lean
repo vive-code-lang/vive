@@ -272,10 +272,8 @@ private def functionDecl (isPublic : Bool) (start : Nat) (role : ModuleRole) : P
   let result ← typeRef
   if let some binder := typeParameters[0]? then
     for p in params do
-      unless p.mode == .value && (match p.type with
-        | some (.named ty) => ty.text == binder.text
-        | _ => false) do
-        parseError p.name "S_UNSUPPORTED" "numeric template parameters require explicit binder types and value access"
+      unless p.mode == .value && p.type.isSome do
+        parseError p.name "S_UNSUPPORTED" "numeric template parameters require explicit contracts and value access"
     unless (match result with | .named ty => ty.text == binder.text | _ => false) do
       parseError binder "S_UNSUPPORTED" "numeric template result must be its explicit type parameter"
     unless (← peek).text == "{" do

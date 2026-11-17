@@ -238,7 +238,7 @@ private def assemble (env : TypeEnv) (functions : Array CheckedFunction) : Excep
   return ⟨types,functions⟩
 
 def checkPrepared (sources : Array (String × ParsedModule)) (env : TypeEnv) (externalNames : Std.HashSet String := {}) : Except String CheckedModule := do
-  let templates ← Templates.collect sources
+  let templates ← Templates.collect sources env
   let work := workList sources
   let checker ← prepare work env externalNames templates
   let run := do
