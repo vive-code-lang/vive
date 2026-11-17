@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import metadata.vive
+import userdata.vive
+places: word
+
+fn h2645_sei_dispatch src:bytes job kind h264 hevc -> status
+  if kind == 4 || kind == 5
+    return common_sei_userdata(src, job, kind, h264, hevc)?
+  if kind == 19
+    return sei_grain(job, h264)?
+  if kind == 45
+    sei_packing job h264 ?
+  else if kind == 47
+    sei_orientation job ?
+  else if kind == 137
+    sei_mastering src job ?
+  else if kind == 144
+    sei_content_light src job ?
+  else if kind == 147
+    sei_transfer src job ?
+  else if kind == 148
+    sei_ambient src job ?
+  else
+    return 1
+  return 0

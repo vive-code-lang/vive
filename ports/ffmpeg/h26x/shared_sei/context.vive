@@ -1,0 +1,71 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c destination_count job -> destination = ff_vive_csei_dest_count
+extern c source_counts job -> source grain_sets = ff_vive_csei_source_counts
+extern c replace_cc job -> error = ff_vive_csei_replace_cc
+extern c replace_lcevc job -> error = ff_vive_csei_replace_lcevc
+extern c reserve_refs job count -> error = ff_vive_csei_reserve_refs
+extern c retain_ref job index -> error = ff_vive_csei_retain_ref
+extern c replace_set job i -> error = ff_vive_csei_replace_set
+extern c copy_metadata job = ff_vive_csei_copy_metadata
+extern c replace_grain job = ff_vive_csei_replace_grain
+extern c clear_count job = ff_vive_csei_clear_count
+extern c unref_user job i = ff_vive_csei_unref_user
+extern c clear_allocation job = ff_vive_csei_clear_allocation
+extern c clear_cc job = ff_vive_csei_clear_cc
+extern c clear_hdr_plus job = ff_vive_csei_clear_hdr_plus
+extern c clear_hdr_vivid job = ff_vive_csei_clear_hdr_vivid
+extern c clear_lcevc job = ff_vive_csei_clear_lcevc
+extern c clear_presence job = ff_vive_csei_clear_presence
+extern c clear_grain job = ff_vive_csei_clear_grain
+extern c clear_grain_sets job = ff_vive_csei_clear_grain_sets
+
+private fn clear_users job count
+  i = 0
+  while i < count
+    unref_user job i ?
+    i +%= 1
+  clear_count job ?
+
+fn sei_replace job -> status
+  error = replace_cc(job)?
+  if error != 0
+    return error
+  dest = destination_count(job)?
+  clear_users job dest ?
+  error = replace_lcevc(job)?
+  if error != 0
+    return error
+  source, sets = source_counts(job)?
+  if source != 0
+    error = reserve_refs(job, source)?
+    if error != 0
+      return error
+    i = 0
+    while i < source
+      error = retain_ref(job, i)?
+      if error != 0
+        return error
+      i +%= 1
+  i = 0
+  while i < sets
+    error = replace_set(job, i)?
+    if error != 0
+      return error
+    i +%= 1
+  copy_metadata job ?
+  replace_grain job ?
+  return 0
+
+fn sei_reset job
+  clear_cc job ?
+  dest = destination_count(job)?
+  clear_users job dest ?
+  clear_allocation job ?
+  clear_hdr_plus job ?
+  clear_hdr_vivid job ?
+  clear_lcevc job ?
+  clear_presence job ?
+  clear_grain job ?
+  clear_grain_sets job ?
