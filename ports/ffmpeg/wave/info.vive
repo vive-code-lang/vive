@@ -140,7 +140,7 @@ private fn wav_info_find(edit entries:ref<Vector<WaveInfoEntry>>, key byMux) -> 
     else
       field = &item.mux
     ref.word(code, field)
-    drop field, item
+    drop item
     if code != key
       index += 1
       goto scan
@@ -154,12 +154,10 @@ private fn wav_info_put(edit entries:Vector<WaveInfoEntry>, edit src, edit id, a
   zero = 0
   view = &entries
   wav_info_find(view, raw, zero, index) else missing
-  drop(view)
   vector_swap_remove(entries, ..) ?
   drop(item)
   goto append
   missing:
-  drop(view)
   append:
   packed_from(src, at, len, text)?
   pack(item, ..)
@@ -239,10 +237,8 @@ private fn wav_info_write_value(edit dst, edit pos, key, edit item:ref<WaveInfoE
     i += 1
   pos = next
   done:
-  drop(value)
   return
   release:
-  drop(value)
   fail
 
 private fn wav_info_identity(edit dst, edit pos, key)
