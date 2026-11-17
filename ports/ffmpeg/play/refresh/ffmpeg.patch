@@ -15,59 +15,47 @@
  enabled liblcevc_dec      && require_pkg_config liblcevc_dec "lcevc_dec >= 4.0.0" "LCEVC/lcevc_dec.h" LCEVC_CreateDecoder
 --- a/fftools/ffplay.c
 +++ b/fftools/ffplay.c
-@@ -30,4 +30,8 @@
+@@ -30,4 +30,9 @@
  #include <signal.h>
  #include <stdint.h>
 +#if CONFIG_LIBVIVE_FFPLAY_REFRESH
++#include "libavutil/avassert.h"
 +#include "libavutil/intfloat.h"
 +#include "vive_ffplay_refresh.h"
 +#endif
  
  #include "libavutil/avstring.h"
-@@ -1674,12 +1678,25 @@
+@@ -1674,4 +1679,15 @@
  
              time= av_gettime_relative()/1000000.0;
--            if (time < is->frame_timer + delay) {
--                *remaining_time = FFMIN(is->frame_timer + delay - time, *remaining_time);
--                goto display;
--            }
--
--            is->frame_timer += delay;
--            if (delay > 0 && time - is->frame_timer > AV_SYNC_THRESHOLD_MAX)
--                is->frame_timer = time;
 +#if CONFIG_LIBVIVE_FFPLAY_REFRESH
 +            uint64_t timer, remaining, state;
-+            if (vive_play_refresh_schedule(av_double2int(is->frame_timer), av_double2int(delay),
-+                                           av_double2int(time), av_double2int(*remaining_time),
-+                                           &timer, &remaining, &state)) {
-+                if (!state) {
-+                    *remaining_time = av_int2double(remaining);
-+                    goto display;
-+                }
-+                is->frame_timer = av_int2double(timer);
-+            } else
-+#endif
-+            {
-+                if (time < is->frame_timer + delay) {
-+                    *remaining_time = FFMIN(is->frame_timer + delay - time, *remaining_time);
-+                    goto display;
-+                }
-+                is->frame_timer += delay;
-+                if (delay > 0 && time - is->frame_timer > AV_SYNC_THRESHOLD_MAX)
-+                    is->frame_timer = time;
++            av_assert0(vive_play_refresh_schedule(av_double2int(is->frame_timer), av_double2int(delay),
++                                                  av_double2int(time), av_double2int(*remaining_time),
++                                                  &timer, &remaining, &state));
++            if (!state) {
++                *remaining_time = av_int2double(remaining);
++                goto display;
 +            }
++            is->frame_timer = av_int2double(timer);
++#else
+             if (time < is->frame_timer + delay) {
+                 *remaining_time = FFMIN(is->frame_timer + delay - time, *remaining_time);
+@@ -1682,4 +1698,5 @@
+             if (delay > 0 && time - is->frame_timer > AV_SYNC_THRESHOLD_MAX)
+                 is->frame_timer = time;
++#endif
  
              SDL_LockMutex(is->pictq.mutex);
-@@ -1691,5 +1708,15 @@
+@@ -1691,5 +1708,14 @@
                  Frame *nextvp = frame_queue_peek_next(&is->pictq);
                  duration = vp_duration(is, vp, nextvp);
 +#if CONFIG_LIBVIVE_FFPLAY_REFRESH
 +                const int step = is->step, policy = framedrop;
 +                const int video_master = !step && policy < 0 && get_master_sync_type(is) == AV_SYNC_VIDEO_MASTER;
 +                uint64_t drop;
-+                if (!vive_play_refresh_drop(step, policy, video_master, av_double2int(time),
-+                                            av_double2int(is->frame_timer), av_double2int(duration), &drop))
-+                    drop = !step && policy && (policy > 0 || !video_master) && time > is->frame_timer + duration;
++                av_assert0(vive_play_refresh_drop(step, policy, video_master, av_double2int(time),
++                                                 av_double2int(is->frame_timer), av_double2int(duration), &drop));
 +                if (drop) {
 +#else
                  if(!is->step && (framedrop>0 || (framedrop && get_master_sync_type(is) != AV_SYNC_VIDEO_MASTER)) && time > is->frame_timer + duration){

@@ -11,33 +11,16 @@ HERE = Path(__file__).resolve().parent
 CLOCK = HERE.parent / "clock"
 PORT = HERE.parents[1]
 sys.path.insert(0, str(PORT))
-from play.clock.build import FLAGS, library as clock_library
+from play.clock.build import FLAGS, PATCHES as CLOCK_PATCHES, library as clock_library, timing_library
 from upstream.build import prepare
 
 PROCS = ("play_refresh_schedule", "play_refresh_drop")
 
 
-def export_library(link, native, runtime, cc, source, procs, header, filename, flags=()):
-    link.mkdir(parents=True, exist_ok=True)
-    objects = []
-    for name in procs:
-        c = link / (name + ".c")
-        obj = c.with_suffix(".o")
-        with c.open("w") as dst:
-            subprocess.run([native, "export", source, name,
-                            "vive_" + name], stdout=dst, check=True)
-        subprocess.run([cc, "-std=c11", "-O2", "-fPIC", "-fno-fast-math", "-frounding-math",
-                        "-ffp-contract=off", *flags, "-I", runtime, "-include",
-                        header, "-c", c, "-o", obj], check=True)
-        objects.append(obj)
-    archive = link / filename
-    subprocess.run(["ar", "rcs", archive, *objects], check=True)
-    return archive
-
-
 def library(link, native, runtime, cc, source=None, flags=()):
-    return export_library(link, native, runtime, cc, source or HERE / "refresh.vive", PROCS,
-                          HERE / "vive_ffplay_refresh.h", "libvive_ffplay_refresh.a", flags)
+    source = Path(source or HERE / "refresh.vive")
+    return timing_library(link, native, runtime, cc, HERE / "vive_ffplay_refresh.h",
+                          source, source.parent.parent / "clock/compare.vive", PROCS, flags)
 
 
 def register_components(src, patches, env):
@@ -81,7 +64,8 @@ def build(args, extra_components=(), extra_flags=()):
         components = [("clock", CLOCK, clock_library), ("refresh", HERE, library), *extra_components]
         for _, directory, make_library in components:
             make_library(link, core / ".lake/build/bin/nativeC", core / "runtime", args.cc)
-        register_components(src, [directory / "ffmpeg.patch" for _, directory, _ in components], env)
+        patches = [*CLOCK_PATCHES, *(directory / "ffmpeg.patch" for _, directory, _ in components[1:])]
+        register_components(src, patches, env)
         flags += ["--enable-version3", *("--enable-libvive-ffplay-" + n for n, _, _ in components),
                   "--extra-cflags=" + " ".join("-I" + str(d) for _, d, _ in components),
                   f"--extra-ldflags=-L{link}"]

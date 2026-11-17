@@ -72,13 +72,17 @@ def play(exe, media, options, env, *, pipe, trace):
     result = subprocess.run(command, env=env | {"VIVE_FFPLAY_PACKETS": str(trace),
                             "VIVE_FFPLAY_PRESSURE": str(pressure)}, capture_output=True,
                             input=media.read_bytes() if pipe else None, timeout=12)
-    outputs = {"audio": [], "video": []}
-    for line in result.stderr.splitlines():
-        if b"checksum:" not in line: continue
-        pts = re.search(rb"\bpts:\s*(-?\d+)", line)
-        checksum = re.search(rb"\bchecksum:([0-9A-Fa-f]+)", line)
-        if pts and checksum:
-            outputs["audio" if b"ashowinfo" in line else "video"].append((int(pts[1]), checksum[1].decode()))
+    trace.with_suffix(".stderr").write_bytes(result.stderr)
+    # ashowinfo writes a complete sample record in one call to av_log. showinfo
+    # writes the frame header and its checksum separately. The decoder threads
+    # can interleave those calls, even within a single stderr line.
+    record = rb"n:\s*\d+ pts:\s*(NOPTS|-?\d+) pts_time:\S+"
+    samples = re.findall(record + rb" fmt:\S+ channels:\d+ chlayout:[^\n]*? rate:\d+ nb_samples:\d+ checksum:([0-9A-Fa-f]+)", result.stderr)
+    frame_pts = re.findall(record + rb"\s+duration:", result.stderr)
+    frame_checksums = re.findall(rb"checksum:([0-9A-Fa-f]+) plane_checksum:", result.stderr)
+    def frames(pairs):
+        return [(None if pts == b"NOPTS" else int(pts), checksum.decode()) for pts, checksum in pairs]
+    outputs = {"audio": frames(samples), "video": frames(zip(frame_pts, frame_checksums, strict=True))}
     outputs["exit"] = result.returncode
     outputs["unmatched"] = b"does not match any" in result.stderr
     if trace.exists(): outputs["packets"] = trace.read_text().splitlines()
