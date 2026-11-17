@@ -1,0 +1,155 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import access.vive
+places: word
+
+extern c query filter -> status = vgd_query
+extern c debug_filter job filter = vgd_debug_filter
+extern c merger_count link -> count = vgd_merger_count
+extern c merger_at link index -> merger = vgd_merger_at
+extern c lists link merger -> left right = vgd_lists
+extern c preview merger left right -> ok = vgd_preview
+extern c merge_lists merger left right -> result = vgd_merge_lists
+extern c same_converter job index merger -> equal = vgd_same_converter
+extern c record_converter job index merger = vgd_record_converter
+extern c record_merger job index merger = vgd_record_merger
+extern c auto_disabled graph -> disabled = vgd_auto_disabled
+extern c conversion_filter job index -> filter = vgd_conversion_filter
+extern c rejected job link count reason index = vgd_rejected
+extern c create_converter job index filter sequence -> ctx code = vgd_create_converter
+extern c insert_converter link ctx -> code = vgd_insert_converter
+extern c converter_at job index -> ctx = vgd_converter_at
+extern c validate_refs ctx = vgd_validate_refs
+extern c impossible job link ctx merger = vgd_impossible
+extern c summary job queried merged already delayed = vgd_summary
+extern c stuck_begin job = vgd_stuck_begin
+extern c stuck_name job filter = vgd_stuck_name
+extern c stuck_end job = vgd_stuck_end
+
+private fn discover job link total -> converts reasons
+  nc = 0
+  nr = 0
+  for step in 0..total
+    merger = merger_at(link,step)?
+    a,b = lists(link,merger)?
+    if a && b && a != b
+      ok = preview(merger,a,b)?
+      if !ok
+        distinct = 1
+        for k in 0..nc
+          identical = same_converter(job,k,merger)?
+          if identical
+            distinct = 0
+        if distinct
+          record_converter(job,nc,merger)?
+          nc += 1
+        record_merger(job,nr,merger)?
+        nr += 1
+  return nc nr
+
+private fn settle job link ctx converter total nosys -> code
+  validate_refs(ctx)?
+  merged = 0
+  for i in 0..total
+    merger = merger_at(link,i)?
+    matches = same_converter(job,converter,merger)?
+    if matches
+      for side in 0..2
+        branch = link_at(ctx,side,0)?
+        a,b = lists(branch,merger)?
+        result = merge_lists(merger,a,b)?
+        if result >> 63 return result
+        if !result
+          impossible(job,link,ctx,merger)?
+          return nosys
+      merged += 2
+  return merged
+
+private fn merge_link counters:mutbytes job graph link invalid nosys -> code
+  total = merger_count(link)?
+  nc,nr = discover(job,link,total)?
+  for i in 0..total
+    merger = merger_at(link,i)?
+    a,b = lists(link,merger)?
+    if !a || !b
+      counters.u64le[32] = counters.u64le[32] + 1
+    else if a == b
+      counters.u64le[24] = counters.u64le[24] + 1
+    else if !nc
+      counters.u64le[16] = counters.u64le[16] + 1
+      merged = merge_lists(merger,a,b)?
+      if merged >> 63 return merged
+      if !merged
+        record_merger(job,nr,merger)?
+        nr += 1
+        record_converter(job,nc,merger)?
+        nc += 1
+  # Converters are prepended to the link. Insert the last merger's filter first.
+  for back in 0..nc
+    index = nc - 1 - back
+    disabled = auto_disabled(graph)?
+    if disabled
+      rejected(job,link,nr,0,index)?
+      return invalid
+    filter = conversion_filter(job,index)?
+    if !filter
+      rejected(job,link,nr,1,index)?
+      return invalid
+    seq = counters.u64le[0]
+    counters.u64le[0] = seq + 1
+    ctx,status = create_converter(job,index,filter,seq)?
+    if status >> 63 return status
+    inserted = insert_converter(link,ctx)?
+    if inserted >> 63 return inserted
+    declared = query(ctx)?
+    if declared >> 63 return declared
+  for index in 0..nc
+    ctx = converter_at(job,index)?
+    status = settle(job,link,ctx,index,total,nosys)?
+    if status >> 63 return status
+    counters.u64le[16] = counters.u64le[16] + status
+  return nc
+
+fn gd_query_round counters:mutbytes job graph again invalid nosys io -> code
+  i = 0
+  n = filter_count(graph)?
+  while i < n
+    filter = filter_at(graph,i)?
+    complete = gd_declared(filter)?
+    if !complete
+      result = query(filter)?
+      if result >> 63
+        if result != again return result
+      else
+        debug_filter(job,filter)?
+        counters.u64le[8] = counters.u64le[8] + 1
+    i += 1
+    n = filter_count(graph)?
+  i = 0
+  while i < n
+    filter = filter_at(graph,i)?
+    ninputs = pad_count(filter,0)?
+    restart = 0
+    for j in 0..ninputs
+      if !restart
+        link = link_at(filter,0,j)?
+        if link
+          rc = merge_link(edit counters,job,graph,link,invalid,nosys)?
+          if rc >> 63 return rc
+          restart = rc
+    i = if restart then 0 else i + 1
+    n = filter_count(graph)?
+  queried = counters.u64le[8]
+  merged = counters.u64le[16]
+  already = counters.u64le[24]
+  delayed = counters.u64le[32]
+  summary(job,queried,merged,already,delayed)?
+  if !delayed return 0
+  if queried || merged return again
+  stuck_begin(job)?
+  for pos in 0..n
+    filter = filter_at(graph,pos)?
+    declared = gd_declared(filter)?
+    if !declared
+      stuck_name(job,filter)?
+  stuck_end(job)?
+  return io
