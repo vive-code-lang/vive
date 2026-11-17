@@ -1,0 +1,237 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+resource PendingAllocation handle:word
+resource BufferHold handle:word
+
+places: word
+namespace buffer
+
+extern c mem_new kind size -> handle = ff_vive_buf_mem_new
+extern c mem_free handle = ff_vive_buf_mem_free
+extern c header_init hdr data size callback opaque flags = ff_vive_buf_header_init
+extern c ref_init ref hdr data size = ff_vive_buf_ref_init
+extern c ref_clone dst src -> hdr = ff_vive_buf_ref_clone
+extern c ref_view ref -> hdr data size = ff_vive_buf_ref_view
+extern c header_view hdr -> data flags internal = ff_vive_buf_header_view
+extern c ref_count hdr -> count = ff_vive_buf_ref_count
+extern c acquire_ref hdr = ff_vive_buf_acquire
+extern c release_ref hdr -> before = ff_vive_buf_release
+extern c invoke_free hdr = ff_vive_buf_invoke_free
+extern c exchange_ref slot incoming -> hdr = ff_vive_buf_exchange
+extern c slot_load slot -> ref = ff_vive_buf_slot_load
+extern c slot_store slot ref = ff_vive_buf_slot_store
+extern c permit_realloc ref = ff_vive_buf_permit_realloc
+extern c resize_owned ref size = ff_vive_buf_resize_owned
+extern c copy_data dst src count = ff_vive_buf_copy_data
+extern c zero_data data size = ff_vive_buf_zero_data
+extern c match_view dst src = ff_vive_buf_match_view
+
+private fn pending kind size -> block:PendingAllocation
+  handle = mem_new(kind, size)?
+  pack block handle
+
+private fn dispose take block:PendingAllocation
+  unpack block handle
+  mem_free handle either
+
+# Attach a reference to an independent or embedded pool header. Creating a
+# reference never consumes caller-provided data on allocation failure.
+fn attach hdr data size callback opaque flags -> ref
+  let slot:PendingAllocation
+  header_init hdr data size callback opaque flags ?
+  pending 3 0 slot else absent
+  address = slot.handle
+  ref_init address hdr data size else release
+  unpack slot ref
+  return
+  release:
+  invoke dispose slot -> absent, absent
+  absent:
+  return 0
+
+private fn create_hold data size callback opaque flags -> hold:BufferHold
+  let head:PendingAllocation
+  pending 2 0 head ?
+  address = head.handle
+  attach address data size callback opaque flags raw else release
+  guard raw != 0 else release
+  unpack head address
+  pack hold raw
+  return
+  release:
+  invoke dispose head -> absent, absent
+  absent:
+  fail
+
+fn create data size callback opaque flags -> ref
+  let hold:BufferHold
+  create_hold data size callback opaque flags hold else absent
+  unpack hold ref
+  return
+  absent:
+  return 0
+
+private fn clone_hold src -> hold:BufferHold
+  let slot:PendingAllocation
+  pending 3 0 slot ?
+  address = slot.handle
+  ref_clone address src hdr else release
+  acquire_ref hdr else release
+  unpack slot address
+  pack hold address
+  return
+  release:
+  invoke dispose slot -> absent, absent
+  absent:
+  fail
+
+fn clone src -> ref
+  let hold:BufferHold
+  clone_hold src hold else absent
+  unpack hold ref
+  return
+  absent:
+  return 0
+
+# A custom finalizer may free the entry containing an embedded pool header.
+# Read the storage flag before invoking it and free only independent headers.
+private fn retire hdr
+  before = release_ref(hdr)?
+  if before != 1 return
+  data, flags, internal = header_view(hdr)?
+  if (internal & 2) != 0
+    invoke_free hdr either
+    return
+  let head:PendingAllocation
+  raw = hdr
+  pack head raw
+  invoke_free hdr -> release, release
+  release:
+  invoke dispose head either
+
+private fn drop_slot slot
+  if slot == 0 return
+  ref = slot_load(slot)?
+  if ref == 0 return
+  old = exchange_ref(slot, 0)?
+  retire old ?
+
+fn unref slot -> released
+  drop_slot slot ?
+  return 0
+
+private fn replace_hold slot take hold:BufferHold
+  unpack hold ptr
+  old = exchange_ref(slot, ptr)?
+  retire old ?
+
+fn writable ref -> writable
+  hdr, data, size = ref_view(ref)?
+  storage, flags, internal = header_view(hdr)?
+  if (flags & 1) != 0 return 0
+  count = ref_count(hdr)?
+  select.eq writable count 1 1 0
+
+private fn drop_hold take hold:BufferHold
+  unpack hold ref
+  hdr = exchange_ref(0, ref)?
+  retire hdr ?
+
+# Mode 0 uses aligned allocation, mode 1 additionally clears the payload, and
+# mode 2 requests storage that FFmpeg is allowed to resize in place.
+private fn alloc_hold size mode -> hold:BufferHold
+  let payload:PendingAllocation, fresh:BufferHold
+  select.eq kind mode 2 1 0
+  pending kind size payload ?
+  data = payload.handle
+  create_hold data size 0 0 0 fresh else drop_payload
+  unpack payload data
+  if mode == 1
+    zero_data data size else drop_new
+  if mode == 2
+    address = fresh.handle
+    permit_realloc address else drop_new
+  move fresh hold
+  return
+  drop_new:
+  invoke drop_hold fresh -> failed, failed
+  drop_payload:
+  invoke dispose payload -> failed, failed
+  failed:
+  fail
+
+fn alloc size zeroed -> ref
+  let hold:BufferHold
+  alloc_hold size zeroed hold else absent
+  unpack hold ref
+  return
+  absent:
+  return 0
+
+private fn copied_replace slot src size count mode
+  let fresh:BufferHold
+  alloc_hold size mode fresh ?
+  destination = fresh.handle
+  copy_data destination src count else release
+  invoke replace_hold slot fresh ?
+  return
+  release:
+  invoke drop_hold fresh -> failed, failed
+  failed:
+  fail
+
+fn make_writable slot -> result
+  ref = slot_load(slot)?
+  yes = writable(ref)?
+  if yes != 0 return 0
+  hdr, data, size = ref_view(ref)?
+  copied_replace slot ref size size 0 else refused
+  return 0
+  refused:
+  return 1
+
+fn resize slot size -> result
+  ref = slot_load(slot)?
+  if ref == 0
+    let fresh:BufferHold
+    alloc_hold size 2 fresh else refused
+    unpack fresh address
+    slot_store slot address ?
+    return 0
+  hdr, data, oldsize = ref_view(ref)?
+  if oldsize == size return 0
+  storage, flags, internal = header_view(hdr)?
+  if (internal & 1) != 0
+    yes = writable(ref)?
+    if yes != 0
+      if data == storage
+        resize_owned ref size else refused
+        return 0
+  count = min(size, oldsize)
+  copied_replace slot ref size count 2 else refused
+  return 0
+  refused:
+  return 1
+
+# Public replace clones first. An old finalizer observes the cleared slot
+# before the successful clone is published there.
+fn replace slot src -> result
+  if src == 0
+    drop_slot slot ?
+    return 0
+  dst = slot_load(slot)?
+  if dst != 0
+    old, olddata, oldsize = ref_view(dst)?
+    new, data, size = ref_view(src)?
+    if old == new
+      match_view dst src ?
+      return 0
+  let fresh:BufferHold
+  clone_hold src fresh else refused
+  drop_slot slot else release
+  unpack fresh ptr
+  slot_store slot ptr ?
+  return 0
+  release:
+  invoke drop_hold fresh -> refused, refused
+  refused:
+  return 1
