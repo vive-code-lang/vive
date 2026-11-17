@@ -1,0 +1,65 @@
+--- a/configure
++++ b/configure
+@@ -295,4 +295,5 @@
+   --enable-libv4l2         enable libv4l2/v4l-utils [no]
+   --enable-libvidstab      enable video stabilization using vid.stab [no]
++  --enable-libvive-waveformat use checked RIFF WAVEFORMAT descriptions [no]
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
+@@ -2099,4 +2100,5 @@
+     libuavs3d
+     libv4l2
++    libvive_waveformat
+     libvmaf
+     libvorbis
+@@ -7389,4 +7391,6 @@
+ enabled libv4l2           && require_pkg_config libv4l2 libv4l2 libv4l2.h v4l2_ioctl
+ enabled libvidstab        && require_pkg_config libvidstab "vidstab >= 0.98" vid.stab/libvidstab.h vsMotionDetectInit
++enabled libvive_waveformat && { require libvive_waveformat waveformat/abi.h "" -lvive_waveformat;
++                                avformat_extralibs="$avformat_extralibs libvive_waveformat_extralibs"; }
+ enabled libvmaf           && require_pkg_config libvmaf "libvmaf >= 2.0.0" libvmaf.h vmaf_init
+ enabled libvmaf           && check_pkg_config libvmaf_cuda "libvmaf >= 2.0.0" libvmaf_cuda.h vmaf_cuda_state_init
+--- a/libavformat/riffdec.c
++++ b/libavformat/riffdec.c
+@@ -20,4 +20,5 @@
+  */
+ 
++#include "config.h"
+ #include "libavutil/avassert.h"
+ #include "libavutil/dict.h"
+@@ -60,4 +61,7 @@
+  */
+ 
++#if CONFIG_LIBVIVE_WAVEFORMAT
++#include <waveformat/read_host.h>
++#else
+ static void parse_waveformatex(void *logctx, AVIOContext *pb, AVCodecParameters *par)
+ {
+@@ -235,4 +239,5 @@
+     return id;
+ }
++#endif
+ 
+ int ff_get_bmp_header(AVIOContext *pb, AVStream *st, uint32_t *size)
+--- a/libavformat/riffenc.c
++++ b/libavformat/riffenc.c
+@@ -20,4 +20,5 @@
+  */
+ 
++#include "config.h"
+ #include "libavutil/channel_layout.h"
+ #include "libavutil/dict.h"
+@@ -52,4 +53,7 @@
+ /* WAVEFORMATEX header */
+ /* returns the size or -1 on error */
++#if CONFIG_LIBVIVE_WAVEFORMAT
++#include <waveformat/write_host.h>
++#else
+ int ff_put_wav_header(AVFormatContext *s, AVIOContext *pb,
+                       AVCodecParameters *par, int flags)
+@@ -224,4 +228,5 @@
+     return hdrsize;
+ }
++#endif
+ 
+ /* BITMAPINFOHEADER header */
