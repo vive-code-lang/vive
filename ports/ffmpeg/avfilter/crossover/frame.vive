@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Each input creates one owned output per frequency band.
+resource CrossoverInput raw:word
+places: word
+arithmetic wrapping
+
+extern c storage splits order width -> coeff history = vxc_storage
+extern c allocate ctx coeff history channels = vxc_allocate
+extern c prepare ctx rate order big = vxc_prepare
+extern c close ctx = vxc_close
+extern c downstream ctx output -> code = vxc_downstream
+extern c stop ctx status = vxc_stop
+extern c receive ctx -> input samples pts code = vxc_receive
+extern c issue ctx index count pts = vxc_issue
+extern c process ctx frame workers = vxc_process
+extern c render job channel = vxc_render
+extern c drop_output ctx index = vxc_drop_out
+extern c forward ctx index -> code = vxc_forward
+extern c drop_input frame = vxc_drop_in
+extern c acknowledge ctx -> acknowledged status pts = vxc_ack
+extern c finish ctx index status pts = vxc_finish
+extern c wanted ctx index -> yes = vxc_wanted
+extern c request ctx = vxc_request
+
+fn cx_setup ctx splits order width rate channels big oom -> code
+  storage splits order width coeff history ?
+  allocate ctx coeff history channels else memory
+  prepare ctx rate order big ?
+  return 0
+  memory:
+  return oom
+
+fn cx_close ctx
+  close ctx ?
+
+fn cx_slice job channels index workers
+  first = channels * index / workers
+  end = channels * (index + 1) / workers
+  for ch in first..end
+    render job ch ?
+
+private fn release take input:CrossoverInput
+  unpack input frame
+  drop_input frame either
+
+private fn release_outputs ctx bands
+  for i in 0..bands
+    drop_output ctx i either
+
+private fn frames ctx input count pts bands channels threads oom take owned:CrossoverInput -> code
+  for i in 0..bands
+    issue ctx i count pts else memory
+  workers = min(channels,threads)
+  process ctx input workers else abort
+  for i in 0..bands
+    downstream ctx i halted else abort
+    if halted
+      drop_output ctx i either
+    else
+      forward ctx i sent else abort
+      if sent >> 63
+        release_outputs ctx bands either
+        release owned either
+        return sent
+      drop sent
+    drop halted
+  release owned either
+  return 0
+  memory:
+  release_outputs ctx bands either
+  release owned either
+  return oom
+  abort:
+  release_outputs ctx bands either
+  release owned either
+  fail
+
+fn cx_activate ctx bands channels threads oom waiting -> code
+  for i in 0..bands
+    downstream ctx i declined ?
+    if declined
+      stop ctx declined ?
+      return 0
+    drop declined
+  receive ctx frame count pts consumed ?
+  if consumed >> 63 return consumed
+  if consumed
+    let owned:CrossoverInput
+    raw = frame
+    pack owned raw
+    frames ctx frame count pts bands channels threads oom owned result ?
+    if result >> 63 return result
+  acknowledge ctx done status time ?
+  if done
+    for i in 0..bands
+      downstream ctx i previous ?
+      if !previous
+        finish ctx i status time ?
+      drop previous
+    return 0
+  for i in 0..bands
+    wanted ctx i need ?
+    if need
+      request ctx ?
+      return 0
+    drop need
+  return waiting

@@ -1,0 +1,128 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's Linkwitz-Riley crossover. Each section stores its five signed
+# feed-forward/feedback taps as binary64 and their rounded binary32 values.
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+places coeff:mutbytes
+places splits:bytes
+places: word
+arithmetic wrapping
+
+private ambient quality f64.native_expr bits(0x3ff0000000000000) / (bits(0xc000000000000000) * cos(bits(0x400921fb54442d18) * (bits(0x4000000000000000) * from_u32(x0) + from_u32(x1) - bits(0x3ff0000000000000)) / (bits(0x4000000000000000) * from_u32(x1))))
+private ambient phase f64.native_expr (bits(0x4000000000000000) * bits(0x400921fb54442d18)) * x0 / from_i32(x1)
+private ambient sine f64.sin
+private ambient cosine f64.cos
+private ambient alpha_for f64.native_expr x0 / (bits(0x4000000000000000) * x1)
+private ambient negative_twice f64.native_expr bits(0xc000000000000000) * x0
+# Low/high sections normalize the full expression. All-pass sections reuse the
+# rounded numerator as a feed-forward coefficient.
+private ambient pole_feedback f64.native_expr -(bits(0xc000000000000000) * x0) / (bits(0x3ff0000000000000) + x1)
+private ambient signed_feedback f64.native_expr -(bits(0x3ff0000000000000) - x0) / (bits(0x3ff0000000000000) + x0)
+private ambient half f64.native_expr x0 / bits(0x4000000000000000)
+private ambient decay f64.native_expr exp(-((bits(0x4000000000000000) * bits(0x400921fb54442d18)) * x0 / from_i32(x1)))
+
+fn cx_storage splits_count order_opt width -> coeff_bytes history_bytes
+  poles = order_opt + 1
+  ap = (poles + 1) / 2
+  active_allpasses = if splits_count then splits_count - 1 else 0
+  sections = 2 * splits_count * poles
+  coeff_bytes = (sections + active_allpasses * ap) * 64
+  # A lower band has one independent all-pass history for each later split.
+  histories = splits_count * active_allpasses / 2
+  history_bytes = (sections + histories * ap) * 2 * width
+
+private fn store_tap coeff:mutbytes, base key:word, value:f64
+  let single:f32
+  ambient_f32_from_f64 value single ?
+  coeff.u64le[base + (key << 3)] = value.bits
+  coeff.u32le[base + 40 + (key << 2)] = single.bits
+
+private fn store coeff:mutbytes, section:word, b0 b1 b2 a1 a2:f64
+  base = section * 64
+  store_tap coeff base 0 b0 ?
+  store_tap coeff base 1 b1 ?
+  store_tap coeff base 2 b2 ?
+  store_tap coeff base 3 a1 ?
+  store_tap coeff base 4 a2 ?
+
+private fn poles coeff:mutbytes, lp hp allpass make_pair:word, cos sin q:f64
+  let one neg_one alpha denom feedback1 feedback2 common1 unscaled1 unscaled2:f64
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits neg_one 0xbff0000000000000
+  invoke alpha_for sin q alpha ?
+  ambient_f64_add one alpha denom ?
+  invoke negative_twice cos unscaled1 ?
+  ambient_f64_sub one alpha unscaled2 ?
+  if make_pair
+    invoke pole_feedback cos alpha feedback1 ?
+    invoke signed_feedback alpha feedback2 ?
+    let lo hi neg_hi half_lo half_hi l0 l1 h0 h1:f64
+    ambient_f64_sub one cos lo ?
+    ambient_f64_add one cos hi ?
+    ambient_f64_sub neg_one cos neg_hi ?
+    invoke half lo half_lo ?
+    invoke half hi half_hi ?
+    ambient_f64_div half_lo denom l0 ?
+    ambient_f64_div lo denom l1 ?
+    ambient_f64_div half_hi denom h0 ?
+    ambient_f64_div neg_hi denom h1 ?
+    store coeff lp l0 l1 l0 feedback1 feedback2 ?
+    store coeff hp h0 h1 h0 feedback1 feedback2 ?
+    return
+  let a0 a1 a2 neg_a0:f64
+  raw1 = unscaled1.bits ^ 0x8000000000000000
+  fp.from_bits common1 raw1
+  ambient_f64_div common1 denom feedback1 ?
+  ambient_f64_div unscaled2 denom a0 ?
+  ambient_f64_div unscaled1 denom a1 ?
+  ambient_f64_div denom denom a2 ?
+  raw2 = unscaled2.bits ^ 0x8000000000000000
+  fp.from_bits neg_a0 raw2
+  ambient_f64_div neg_a0 denom feedback2 ?
+  store coeff allpass a0 a1 a2 feedback1 feedback2 ?
+
+private fn first_allpass coeff:mutbytes, index:word, hz:f64, rate:word
+  let a neg one zero:f64
+  invoke decay hz rate a ?
+  sign = a.bits ^ 0x8000000000000000
+  fp.from_bits neg sign
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits zero 0
+  store coeff index neg one zero a zero ?
+
+fn cx_coefficients splits coeff rate order_opt big
+  bands = splits.len / 4
+  stages = order_opt + 1
+  odd = stages & 1
+  ap = stages / 2 + odd
+  for band in 0..bands
+    let f:f32, hz angle cos sin q:f64
+    raw = splits.u32(big)[band << 2]?
+    fp.from_bits f raw ?
+    ambient_f64_from_f32 f hz ?
+    invoke phase hz rate angle ?
+    invoke cosine angle cos ?
+    invoke sine angle sin ?
+    lp = band * 2 * stages
+    hp = lp + stages
+    if odd
+      fp.from_bits q 0x3fe0000000000000
+      poles coeff lp hp 0 1 cos sin q ?
+      drop q
+    for i in odd..stages
+      k = stages / 2 - ((i + odd) / 2 - odd)
+      invoke quality k stages q ?
+      low, high = lp + i, hp + i
+      poles coeff low high 0 1 cos sin q ?
+      drop q
+    if band
+      start = 2 * bands * stages + (band - 1) * ap
+      if odd
+        first_allpass coeff start hz rate ?
+      for i in odd..ap
+        k = stages / 2 - i + odd
+        invoke quality k stages q ?
+        section = start + i
+        poles coeff 0 0 section 0 cos sin q ?
+        drop q
+    drop f,hz,angle,cos,sin

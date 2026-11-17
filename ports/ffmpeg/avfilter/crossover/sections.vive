@@ -1,0 +1,132 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Each low/high pair splits the remaining high band. Earlier low bands pass
+# through the subsequent all-pass sections to align their phase.
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+places src coeff gains:bytes
+places dst history:mutbytes
+places: word
+arithmetic wrapping
+
+extern c gain_plane job channel source target gain negate = vxc_gain_plane
+extern c filter_plane job channel source target bank pair stages = vxc_filter_plane
+
+fragment Decode32(value, bits)
+  fp.from_bits value bits ?
+
+fragment Decode64(value, bits)
+  fp.from_bits value bits
+
+# Preserve the paired loop and scalar tail when exceptional samples carry
+# different NaN signs or payloads.
+fragment SampleStep(p, plane, field, decode)
+  raw = plane.field[pos]?
+  expand decode(x, raw)
+  invoke step_{p} x b0 h0 y ?
+  invoke first_delay_{p} b1 x h1 a1 y next0 ?
+  invoke second_delay_{p} b2 x a2 y next1 ?
+  dst.field[pos] = y.bits
+  h0,h1 = next0,next1
+  drop x,y,next0,next1
+
+static for p in [f32,f64]
+  private ambient step_{p} p.region_expr x0 * x1 + x2
+  private ambient first_delay_{p} p.region_expr x0 * x1 + x2 + x3 * x4
+  private ambient second_delay_{p} p.region_expr x0 * x1 + x2 * x3
+
+static for (p,order,field,key,shift,offset,decode,access,plane) in [
+  (f32,le,u32le,u32le,2,40,Decode32,read,src),
+  (f32,le,u32le,u32le,2,40,Decode32,edit,dst),
+  (f32,be,u32be,u32le,2,40,Decode32,read,src),
+  (f32,be,u32be,u32le,2,40,Decode32,edit,dst),
+  (f64,le,u64le,u64le,3,0,Decode64,read,src),
+  (f64,le,u64le,u64le,3,0,Decode64,edit,dst),
+  (f64,be,u64be,u64le,3,0,Decode64,read,src),
+  (f64,be,u64be,u64le,3,0,Decode64,edit,dst)
+]
+  private fn section_{p}_{order}_{access} src dst coeff history stage
+    base = stage * 64 + offset
+    at = stage << (shift + 1)
+    let b0 b1 b2 a1 a2 h0 h1 x y next0 next1:p
+    load_b0 = coeff.key[base]?
+    expand decode(b0, load_b0)
+    load_b1 = coeff.key[base + (1 << shift)]?
+    expand decode(b1, load_b1)
+    load_b2 = coeff.key[base + (2 << shift)]?
+    expand decode(b2, load_b2)
+    load_a1 = coeff.key[base + (3 << shift)]?
+    expand decode(a1, load_a1)
+    load_a2 = coeff.key[base + (4 << shift)]?
+    expand decode(a2, load_a2)
+    load_h0 = history.field[at]?
+    expand decode(h0, load_h0)
+    load_h1 = history.field[at + (1 << shift)]?
+    expand decode(h1, load_h1)
+    count = dst.len >> shift
+    i = 0
+    while i + 1 < count
+      pos = i << shift
+      expand SampleStep(p, plane, field, decode)
+      i += 1
+      pos = i << shift
+      expand SampleStep(p, plane, field, decode)
+      i += 1
+    if i < count
+      pos = i << shift
+      expand SampleStep(p, plane, field, decode)
+    history.field[at] = h0.bits
+    history.field[at + (1 << shift)] = h1.bits
+
+static for (p,order) in [(f32,le),(f32,be),(f64,le),(f64,be)]
+  private fn bank_{p}_{order} src dst coeff history stages
+    i = 0
+    if src.len && stages
+      section_{p}_{order}_read src dst coeff history 0 ?
+      i = 1
+    while i < stages
+      section_{p}_{order}_edit src dst coeff history i ?
+      i += 1
+
+fn cx_gain gain negate width -> bits
+  sign = if negate then 0x80000000 else 0
+  raw = gain ^ sign
+  if width == 4 return raw
+  let f:f32, d:f64
+  fp.from_bits f raw ?
+  ambient_f64_from_f32 f d ?
+  bits = d.bits
+
+fn cx_cascade src dst coeff history stages width big
+  if width == 4
+    if big
+      bank_f32_be src dst coeff history stages ?
+      return
+    bank_f32_le src dst coeff history stages ?
+    return
+  if big
+    bank_f64_be src dst coeff history stages ?
+    return
+  bank_f64_le src dst coeff history stages ?
+
+fn cx_channel job channel gains level order_opt big
+  bands = gains.len / 4
+  splits = bands - 1
+  stages = order_opt + 1
+  ap = (stages + 1) / 2
+  odd = stages & 1
+  gain_plane job channel 0xffffffffffffffff 0 level 0 ?
+  for band in 0..splits
+    low = 2 * band * stages
+    high = low + stages
+    next = band + 1
+    filter_plane job channel band next high high stages ?
+    filter_plane job channel band band low low stages ?
+    for later in next..splits
+      bank = 2 * splits * stages + (later - 1) * ap
+      combination = later * (later - 1) / 2 + band
+      pair = 2 * splits * stages + combination * ap
+      filter_plane job channel band band bank pair ap ?
+  for band in 0..bands
+    gain = gains.u32(big)[band << 2]?
+    negate = band & odd
+    gain_plane job channel band band gain negate ?
