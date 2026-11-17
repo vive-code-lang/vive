@@ -1,0 +1,41 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-film-grain enable the Surface film grain parameter selection [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_film_grain
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_film_grain && { require libvive_film_grain vive_film_grain.h vive_film_grain_defaults -lvive_film_grain;
++    avutil_extralibs="$avutil_extralibs libvive_film_grain_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavutil/film_grain_params.c
++++ b/libavutil/film_grain_params.c
+@@ -17,4 +17,5 @@
+  */
+ 
++#include "config.h"
+ #include "film_grain_params.h"
+ #include "mem.h"
+@@ -31,4 +32,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_FILM_GRAIN
++#include <film_grain_adapter.h>
++#else
+ AVFilmGrainParams *av_film_grain_params_create_side_data(AVFrame *frame)
+ {
+@@ -105,2 +109,3 @@
+     return best;
+ }
++#endif

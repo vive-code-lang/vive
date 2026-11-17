@@ -18,6 +18,8 @@ One valid two-symbol stream transmits green symbols 140 and 7 in descending orde
 
 Release and ASan/UBSan independently decoded four original FATE inputs, 73 direct RGBA/indexed encodes, 96 libwebp-generated streams, and 36 forced-feature fixtures. Every FFmpeg comparison matched, totaling 10,783,116 RGBA bytes. The four native ARGB FATE outputs also matched. Twenty malformed entropy streams left the caller's destination, written count and existing output file untouched. [Fixture producer](decode_check.py) · [Controlled VP8L streams](decode_fixtures.py) · [Retained decode result](decode-results-macos.json)
 
+The native FFmpeg `webp` decoder also uses the checked VP8L and VP8 readers for registered AVCodec callbacks, including alpha and frame metadata. [Registered integration and replay](registered/README.md)
+
 ## FFmpeg still-image entry
 
 `vive-webp encode-ffmpeg WIDTH HEIGHT RAW_FORMAT INPUT OUTPUT` exercises the single-frame encoder adapter. It accepts RGBA, BGRA, ARGB, ABGR, RGB24, BGR24, gray and pal8 frames. The adapter accepts dimensions up to 16,383, matching the public libwebp encoder limit. Its checked conversion emits zero RGB for pixels with zero alpha. The direct RGBA/indexed encoder still preserves the caller's hidden RGB. [Public adapter](output.h) · [Packed sample conversion](output.vive)

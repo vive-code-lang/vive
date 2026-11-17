@@ -1,0 +1,136 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's headphone filter, Paul B Mahol, Andreas Fuchs and Wolfgang Hrauda.
+
+places: word
+arithmetic wrapping
+
+# Copy two packed float lanes. Direct convolution consumes reversed taps.
+# The transform reads the real half of forward complex samples; untouched
+# imaginary components and tails retain their values across successive inputs.
+fn headphone_ir_samples src:bytes edit left right:mutbytes frames channels lane frequency gain start big
+  let scale x y:f32
+  guard lane < channels, lane + 1 < channels
+  pitch = channels << 2
+  guard frames <= src.len / pitch
+  step = if frequency then 8 else 4
+  guard start <= left.len, start <= right.len
+  guard frames <= (left.len - start) / step, frames <= (right.len - start) / step
+  fp.from_bits scale gain ?
+  j = 0
+  while j < frames
+    sample = if frequency then j else frames - 1 - j
+    at = sample * pitch + (lane << 2)
+    raw_l = src.u32(big)[at]
+    raw_r = src.u32(big)[at + 4]
+    fp.from_bits x raw_l ?
+    fp.from_bits y raw_r ?
+    x *= scale
+    y *= scale
+    off = start + j * step
+    l = x.bits
+    r = y.bits
+    left.u32(big)[off] = l
+    right.u32(big)[off] = r
+    j += 1
+
+extern c geometry host aligned ring fft = vhc_geometry
+extern c transform_init host inverse ear fft -> status live = vhc_transform_init
+extern c missing_transform host fft = vhc_missing_transform
+extern c allocate host bank ear count width -> present = vhc_allocate
+extern c response_length host input -> frames = vhc_response_length
+extern c consume host input frames -> status = vhc_consume
+extern c channel_index host multi ordinal -> index = vhc_channel_index
+extern c map_channel host ordinal index = vhc_map_channel
+extern c load_pair host frames channels lane frequency gain span start = vhc_load_pair
+extern c transform host ear base = vhc_transform
+extern c release_frame host = vhc_release_frame
+extern c ready host = vhc_ready
+
+# Preserve the power strictly above the size, including exact powers of two.
+private fn above n -> out
+  out = 1 << (64 - clz(n))
+
+# Each bank has one allocation per ear. Both are attempted before the
+# enclosing stage reports an allocation failure.
+private fn allocate_pair host bank count width -> both
+  invoke allocate host bank 0 count width left ?
+  invoke allocate host bank 1 count width right ?
+  return left & right
+
+private fn storage host frequency channels hchannels aligned ring fft oom -> result
+  if frequency
+    live = 1
+    for inverse in 0..2
+      for ear in 0..2
+        invoke transform_init host inverse ear fft status present ?
+        if status >> 63 return status
+        live &= present
+        drop status, present
+    if !live
+      invoke missing_transform host fft ?
+      return oom
+  ring_width = if frequency then 4 else channels << 2
+  rings = allocate_pair(host, 0, ring, ring_width)?
+  if frequency
+    scratch = 1
+    for bank in 1..4
+      pair = allocate_pair(host, bank, fft, 8)?
+      scratch &= pair
+    if !scratch return oom
+  if !rings return oom
+  if frequency
+    hrtfs = allocate_pair(host, 6, fft, hchannels << 3)?
+    if !hrtfs return oom
+    return 0
+  samples = allocate_pair(host, 4, aligned, 4)?
+  taps = allocate_pair(host, 5, hchannels * aligned, 4)?
+  if !(samples & taps) return oom
+  return 0
+
+# One frame can carry a single stereo response or several left/right pairs.
+# A stereo file uses the map's layout; a multi-channel file uses the signal
+# layout. The mapping ordinal also indexes the table used at convolution time.
+private fn load_frame host frames multi input channels frequency gain aligned fft span
+  count = if multi then channels >> 1 else 1
+  for k in 0..count
+    ordinal = if multi then k else input
+    invoke channel_index host multi ordinal index ?
+    if !(index >> 63)
+      invoke map_channel host ordinal index ?
+      lane = k << 1
+      start = if frequency then 0 else index * aligned << 2
+      invoke load_pair host frames channels lane frequency gain span start ?
+      if frequency
+        base = index * fft
+        invoke transform host 0 base ?
+        invoke transform host 1 base ?
+    drop(index)
+
+fn headphone_coefficients host length block channels inputs first_channels multi frequency gain oom -> result
+  aligned = above(length)?
+  if !frequency
+    aligned = (aligned + 31) & 0xffffffffffffffe0
+  ring = above(aligned)?
+  fft = above(length + block)?
+  invoke geometry host aligned ring fft ?
+  hchannels = if inputs == 1 then first_channels else inputs << 1
+  status = storage(host, frequency, channels, hchannels, aligned, ring, fft, oom)?
+  if status != 0 return status
+  span = if frequency then fft << 3 else hchannels * aligned << 2
+  lanes = if multi then first_channels else 2
+  input = 0
+  while input < inputs
+    invoke response_length host input frames ?
+    drop(status)
+    invoke consume host input frames status ?
+    if status >> 63 return status
+    if !status return 0
+    invoke load_frame host frames multi input lanes frequency gain aligned fft span else bad_frame
+    invoke release_frame host ?
+    drop(frames)
+    input += 1
+  invoke ready host ?
+  return status
+  bad_frame:
+  invoke release_frame host either
+  fail

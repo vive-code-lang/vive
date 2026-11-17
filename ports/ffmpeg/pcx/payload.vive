@@ -1,0 +1,32 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import header.vive
+import ../avutil/systematic_palette.vive
+
+places: word
+arithmetic wrapping
+namespace pcx
+
+# Formats 0..4 select systematic palettes. 6 supplies native ARGB colors.
+private fn colors src:bytes edit dst:mutbytes, fmt big
+  if fmt == 6
+    invoke pcx_write_palette src dst 256 big ?
+    return
+  i = 0
+  while i < 256
+    rgb = ff_systematic_rgb(fmt, i)?
+    dst.u24be[i * 3] = rgb
+    drop(rgb)
+    i += 1
+
+fn begin_image edit dst:mutbytes, fmt width height bits planes pitch xdpi ydpi
+  invoke pcx_header_fields dst width height bits planes pitch xdpi ydpi ?
+  if fmt == 7
+    dst.u24be[19] = 0xffffff
+
+fn finish_palette palette:bytes edit dst:mutbytes, fmt pos big -> written
+  dst[pos] = 12
+  start = pos + 1
+  invoke colors palette dst[start,768] fmt big ?
+  # The indexed header carries the same first sixteen RGB triples.
+  invoke byte_move dst start 16 48 ?
+  written = start + 768

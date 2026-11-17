@@ -1,0 +1,85 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+# SHA-2 compression from FIPS 180-4. A writable chaining state and message
+# block are separate so callers can supply their own stream context layout.
+# The message block doubles as the 16-word rolling schedule.
+
+family Sha2Compression(prefix, wide, width, shift, mask, rounds, constants, rotations)
+  private fn {prefix}_rotate value count -> rotated
+    return (value >> count | (value <<% (width -% count))) & mask
+
+  private fn {prefix}_sigma value form -> result
+    at = form *% 3
+    first = rotations[at]
+    second = rotations[at +% 1]
+    third = rotations[at +% 2]
+    a = {prefix}_rotate(value, first)?
+    b = {prefix}_rotate(value, second)?
+    if form >= 2
+      c = value >> third
+    else
+      c = {prefix}_rotate(value, third)?
+    return a ^ b ^ c
+
+  private fn {prefix}_get view:bytes, at -> value
+    static if wide
+      value = view.u64be[at]
+    static if !wide
+      value = view.u32be[at]
+
+  private fn {prefix}_put view:mutbytes, at value
+    static if wide
+      view.u64be[at] = value
+    static if !wide
+      view.u32be[at] = value & mask
+
+  private fn {prefix}_schedule ring:mutbytes, i -> value
+    at = (i & 15) <<% shift
+    w = {prefix}_get(ring, at)?
+    if i < 16 return w
+    old = ((i -% 15) & 15) <<% shift
+    x = {prefix}_get(ring, old)?
+    s = {prefix}_sigma(x, 2)?
+    w +%= s
+    old = ((i -% 7) & 15) <<% shift
+    x = {prefix}_get(ring, old)?
+    w +%= x
+    old = ((i -% 2) & 15) <<% shift
+    x = {prefix}_get(ring, old)?
+    s = {prefix}_sigma(x, 3)?
+    w = (w +% s) & mask
+    invoke {prefix}_put ring at w ?
+    return w
+
+  private fn {prefix}_round kw a b c edit d, e f g edit h
+    s1 = {prefix}_sigma(e, 1)?
+    choose = (f ^ g) & e ^ g
+    t1 = s1 +% choose +% h +% kw
+    s0 = {prefix}_sigma(a, 0)?
+    majority = (a ^ b) & c ^ (a & b)
+    d = (d +% t1) & mask
+    h = (t1 +% s0 +% majority) & mask
+
+  fn {prefix}_compress_words(edit state ring:mutbytes)
+    static for (index, field) in [(0, a), (1, b), (2, c), (3, d), (4, e), (5, f), (6, g), (7, h)]
+      offset = index <<% shift
+      field = {prefix}_get(state, offset)?
+    i = 0
+    while i < rounds
+      w = {prefix}_schedule(ring, i)?
+      k = constants[i]
+      kw = w +% k
+      invoke {prefix}_round kw a b c d e f g h ?
+      i +%= 1
+      w = {prefix}_schedule(ring, i)?
+      k = constants[i]
+      kw = w +% k
+      invoke {prefix}_round kw h a b c d e f g ?
+      i +%= 1
+      w, g, e, c = g, e, c, a
+      a, w, h, f, d = w, h, f, d, b
+      b = w
+    static for (index, field) in [(0, a), (1, b), (2, c), (3, d), (4, e), (5, f), (6, g), (7, h)]
+      offset = index <<% shift
+      old = {prefix}_get(state, offset)?
+      result = (old +% field) & mask
+      invoke {prefix}_put state offset result ?

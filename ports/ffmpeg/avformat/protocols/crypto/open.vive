@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg AES-CBC URL protocol. Key and IV byte storage belongs to AVOptions.
+places: word
+arithmetic wrapping
+
+extern c key_lengths job field -> explicit fallback = ff_vive_crypto_lengths
+extern c copy_default job field = ff_vive_crypto_default
+extern c key_notice job field size = ff_vive_crypto_key_notice
+extern c open_child job skip -> status = ff_vive_crypto_open_child
+extern c open_notice job kind = ff_vive_crypto_open_notice
+extern c alloc_cipher job decrypt = ff_vive_crypto_alloc
+extern c init_cipher job decrypt -> status = ff_vive_crypto_init
+extern c inner_streamed job -> value = ff_vive_crypto_inner_streamed
+extern c set_streamed job value = ff_vive_crypto_streamed
+
+private fn select_key job field invalid no_mem -> result
+  key_lengths job field explicit fallback ?
+  size = explicit
+  if size == 0
+    size = fallback
+  if size != 16
+    key_notice .. ?
+    return invalid
+  if explicit == 0
+    copy_default job field else allocation
+  return 0
+  allocation:
+  return no_mem
+
+private fn init_direction job decrypt no_mem -> result
+  alloc_cipher job decrypt else allocation
+  return init_cipher(..)?
+  allocation:
+  return no_mem
+
+fn url_crypto_open job, uri:bytes flags invalid no_mem -> result
+  guard uri.len >= 7 else invalid_url
+  guard uri.u32be[0] == 0x63727970, uri.u16be[4] == 0x746f else invalid_url
+  guard uri[6] == 43 || uri[6] == 58 else invalid_url
+  if (flags & 1) != 0
+    static for field in [0, 1]
+      status = select_key(job, field, invalid, no_mem)?
+      if status >> 63 != 0 return status
+  if (flags & 2) != 0
+    static for field in [2, 3]
+      status = select_key(job, field, invalid, no_mem)?
+      if status >> 63 != 0 return status
+  opened = open_child(job, 7)?
+  if opened >> 63 != 0
+    open_notice job 1 ?
+    return opened
+  if (flags & 1) != 0
+    status = init_direction(job, 1, no_mem)?
+    if status >> 63 != 0 return status
+    value = inner_streamed(job)?
+    if value != 0
+      set_streamed job value ?
+  if (flags & 2) != 0
+    status = init_direction(job, 0, no_mem)?
+    if status >> 63 != 0 return status
+    set_streamed job 1 ?
+  return 0
+  invalid_url:
+  open_notice job 0 ?
+  return invalid

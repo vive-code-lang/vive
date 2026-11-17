@@ -5,17 +5,24 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from build import CACHE, REPO, prepare
 from flac_build import CODECS, FORMATS
 
+sys.path.insert(0, str(HERE.parent))
+from native_exports import export_sources
+
 OUT = CACHE / "flac-wide-encoder-callback"
-EXPORTS = [(f"flac_encode_{name}", "flac_encode.vive", f"flac_encode_{name}")
-           for name in ("frame", "frame_bits", "frame_mode")]
-EXPORTS += [(f"flac_pack{name}", "pcm/linear.vive", f"pcm_{op}") for name, op in
-            (("24_le", "pack24_ll"), ("24_be", "pack24_bl"), ("16_be", "16_bl"), ("32_be", "32_bl"))]
+CHANNEL_ROOTS = ("flac_enc_unpack", "flac_enc_stereo", "flac_enc_wasted")
+SETTINGS_ROOTS = tuple("flac_enc_" + part for part in
+                       ("depth", "layout", "rate", "profile", "block", "frame_limit", "streaminfo"))
+FRAME_ROOTS = ("flac_enc_planes", "flac_enc_measure", "flac_enc_serialize", "flac_enc_packet", "flac_enc_digest")
+MODULES = (("channels", CHANNEL_ROOTS), ("settings", SETTINGS_ROOTS), ("frame", FRAME_ROOTS),
+           ("write", ("flac_write_subframe",)), ("model", ("flac_subframe_model",)))
+REGISTERED_ROOTS = tuple(name for _, roots in MODULES for name in roots)
 
 
 def library(link, native, cc, vive_root, external):
@@ -23,20 +30,39 @@ def library(link, native, cc, vive_root, external):
     include.mkdir(parents=True, exist_ok=True)
     for header in ("flac_encode_vive.h", "flac_encode_adapter.h"):
         shutil.copyfile(HERE / header, include / header)
+    settings = vive_root / "ports/ffmpeg/flac/encode"
+    lpc = vive_root / "ports/ffmpeg/lpc"
+    for header in ("settings.h", "settings_adapter.h"):
+        shutil.copyfile(settings / header, include / ("flac_enc_" + header))
+    shutil.copyfile(settings / "frame_bridge.h", include / "frame_bridge.h")
+    for header in ("lpc_arithmetic.h", "lpc_rounding.h"):
+        shutil.copyfile(lpc / header, include / header)
     archive = link / "libvive_flac_encode.a"
     if external:
         shutil.copyfile(external, archive)
         return
     objects = []
-    for name, module, entry in EXPORTS:
-        source, obj = link / (name + ".c"), link / (name + ".o")
-        with source.open("w") as out:
-            subprocess.run([native, "export", vive_root / "ports/ffmpeg" / module, entry, "vive_" + name],
-                           stdout=out, check=True, cwd=vive_root / "core")
-        subprocess.run([cc, "-std=c11", "-O3", "-fPIC", "-I", vive_root / "core/runtime",
-                        "-include", include / "flac_encode_vive.h", "-c", source, "-o", obj], check=True)
-        objects.append(obj)
-    subprocess.run(["ar", "rcs", archive, *objects], check=True)
+    for module, names in MODULES:
+        source = settings / (module + ".vive")
+        grants = ()
+        arithmetic_flags = ()
+        if module == "frame":
+            grants = ("--trust-foreign-module", source)
+        elif module == "model":
+            grants = ("--trust-foreign-module", lpc / "lpc_math.vive",
+                      "--trust-asm-module", lpc / "lpc_rvv.vive")
+            # FFmpeg evaluates LPC's native floating expressions with these
+            # options. They affect the exception flags seen by AVCodec callers.
+            arithmetic_flags = ("-fno-math-errno", "-fno-signed-zeros")
+        for unit in export_sources(native, link, [(source, names)], grants=grants):
+            obj = unit.with_suffix(".o")
+            subprocess.run([cc, "-std=c11", "-O3", "-fPIC", *arithmetic_flags, "-I", vive_root / "core/runtime",
+                            "-include", include / "flac_encode_vive.h", "-c", unit, "-o", obj], check=True)
+            objects.append(obj)
+    with tempfile.TemporaryDirectory(dir=link) as temp:
+        fresh = Path(temp) / archive.name
+        subprocess.run(["ar", "rcs", fresh, *objects], check=True)
+        fresh.replace(archive)
 
 
 def build(out, archive, mode, native, cc, jobs, vive_root, external):
@@ -56,8 +82,17 @@ def build(out, archive, mode, native, cc, jobs, vive_root, external):
         link = out / "link"
         library(link, native, cc, vive_root, external)
         patch = HERE / "flac_encode.patch"
-        if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src,
-                          env=env, capture_output=True).returncode:
+
+        def applies(*flags):
+            return subprocess.run(["git", "apply", "--check", *flags, patch], cwd=src,
+                                  env=env, capture_output=True).returncode == 0
+
+        if not applies("--reverse"):
+            if not applies():
+                stock_source = out / "src-stock"
+                prepare(stock_source, archive)
+                for relative in ("configure", "libavcodec/flacenc.c"):
+                    shutil.copyfile(stock_source / relative, src / relative)
             subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
         (src / "libavcodec/flacenc.c").touch()
         flags += ["--enable-version3", "--enable-libvive-flac-encode",

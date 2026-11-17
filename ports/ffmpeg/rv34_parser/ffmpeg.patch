@@ -1,0 +1,44 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-rv34-parser enable Surface RealVideo 3/4 picture parsing [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_rv34_parser
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_rv34_parser && { require libvive_rv34_parser rv34_parser.h vive_rv34_picture -lvive_rv34_parser;
++    avcodec_extralibs="$avcodec_extralibs libvive_rv34_parser_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/rv34_parser.c
++++ b/libavcodec/rv34_parser.c
+@@ -25,4 +25,5 @@
+  */
+ 
++#include "config.h"
+ #include "avcodec.h"
+ #include "parser_internal.h"
+@@ -34,4 +35,7 @@
+ } RV34ParseContext;
+ 
++#if CONFIG_LIBVIVE_RV34_PARSER
++#include <rv34_parser_adapter.h>
++#else
+ static const int rv_to_av_frame_type[4] = {
+     AV_PICTURE_TYPE_I, AV_PICTURE_TYPE_I, AV_PICTURE_TYPE_P, AV_PICTURE_TYPE_B,
+@@ -77,4 +81,6 @@
+ }
+ 
++#endif
++
+ const FFCodecParser ff_rv34_parser = {
+     PARSER_CODEC_LIST(AV_CODEC_ID_RV30, AV_CODEC_ID_RV40),

@@ -17,7 +17,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
-from flac_encode_build import EXPORTS, OUT, REPO
+from flac_encode_build import OUT, REGISTERED_ROOTS, REPO
 from flac_upstream_check import api as decode_api, batch, fate, observed, RELEASE, REVISION
 from qoi_upstream_check import link_line
 from flac_encode_precision_check import signal
@@ -66,14 +66,20 @@ def packet_api(exe, raw, ch, rate, block, cycles, target, bits=16, **env):
 def clients(root, temp, cc):
     executables, symbols = {}, {}
     probe = temp / "refusal.o"
-    run([cc, "-std=c11", "-O2", "-c", HERE / "flac_encode_refusal.c", "-o", probe])
+    run([cc, "-std=c11", "-O2", "-I", root / "link/include", "-c", HERE / "flac_encode_refusal.c", "-o", probe])
     for name in ("stock", "vive", "probe"):
         base = root / ("stock" if name == "stock" else "vive")
         if name != "probe":
-            nm = subprocess.check_output(["nm", "-u", base / "libavcodec/flacenc.o"], text=True)
-            required = ("vive_flac_encode_frame_bits", "vive_flac_encode_frame_mode")
-            assert all((symbol in nm) == (name == "vive") for symbol in required)
-            symbols[name] = all(symbol in nm for symbol in required)
+            def roots(path, flag):
+                output = subprocess.check_output(["nm", flag, path], text=True)
+                return {line.split()[-1].lstrip("_") for line in output.splitlines() if "vive_flac_" in line}
+            imports = roots(base / "libavcodec/flacenc.o", "-u")
+            actual = roots(base / "ffmpeg_g", "-g")
+            registered = {"vive_" + entry for entry in REGISTERED_ROOTS}
+            expected = registered if name == "vive" else set()
+            assert imports == expected, (name, imports ^ expected)
+            assert actual & registered == expected, (name, (actual & registered) ^ expected)
+            symbols[name] = sorted(imports)
         config = dict(row.split("=", 1) for row in (base / "ffbuild/config.mak").read_text().splitlines()
                       if "=" in row and not row.startswith("#"))
         cmd = [cc, "-std=c11", "-O3", "-I", base, "-I", (base / "src").resolve(),
@@ -143,6 +149,16 @@ def packet_sizes(stock, flac):
     return [int(p["size"]) for p in j.get("packets", ())]
 
 
+def compare_streams(stock, checked, case):
+    if stock == checked:
+        return
+    end = min(len(stock), len(checked))
+    at = next((i for i in range(end) if stock[i] != checked[i]), end)
+    raise AssertionError(f"{case}: first difference at byte {at}, "
+                         f"stock {stock[at:at+8].hex()} ({len(stock)} bytes), "
+                         f"checked {checked[at:at+8].hex()} ({len(checked)} bytes)")
+
+
 def corpus(root, apis, temp):
     stock = root / "stock"
     comparisons = []
@@ -155,11 +171,13 @@ def corpus(root, apis, temp):
         raw.write_bytes(pcm)
         info_by_mode = {}
         sizes = {}
+        encodings = {}
         for name in ("stock", "vive"):
             ff = root / name / "ffmpeg"
             path = temp / f"{name}-{ch}-{block}-{shape}.flac"
             succeeded(encode(ff, pcm, ch, rate, block, path))
             stream = path.read_bytes()
+            seekable = stream
             info = streaminfo(stream)
             assert (info["samples"], info["channels"], info["rate"], info["bits"]) == (total, ch, rate, 16)
             assert info["md5"] == hashlib.md5(pcm).hexdigest() and info["max_block"] == block
@@ -173,13 +191,17 @@ def corpus(root, apis, temp):
             out = temp / f"api-{name}-{ch}-{block}-{shape}.flac"
             _, _, frames, samples, payload, _ = map(int, succeeded(packet_api(apis[name], raw, ch, rate, block, 1, out)).split())
             assert (frames, samples, payload) == (len(packet_lengths), total, sum(packet_lengths))
-            assert streaminfo(out.read_bytes()) == info
-            independent(out.read_bytes(), pcm, ch, rate)
+            public = out.read_bytes()
+            assert streaminfo(public) == info
+            independent(public, pcm, ch, rate)
             stream = succeeded(encode(ff, pcm, ch, rate, block))
             live = streaminfo(stream)
             assert live["samples"] == 0 and live["md5"] == "00"*16
             assert stock_decode(stock / "ffmpeg", stream) == pcm
             independent(stream, pcm, ch, rate)
+            encodings[name] = (seekable, public, stream)
+        for label, baseline, actual in zip(("file", "avcodec", "pipe"), encodings["stock"], encodings["vive"]):
+            compare_streams(baseline, actual, (shape, ch, block, label))
         comparisons.append(dict(channels=ch, block_samples=block, samples=total, sample_rate=rate, signal=shape,
                                 pcm_bytes=len(pcm), payload_bytes=sizes, stream_min_max_file=info_by_mode,
                                 packets=(total + block - 1) // block))
@@ -191,61 +213,82 @@ def refusals(root, apis, temp):
     pcm = profile_input(2, 256, "texture")
     raw.write_bytes(pcm)
     errors = {}
-    for mode in ("refuse", "short", "zero", "tiny", "over", "wide-pcm"):
-        result = packet_api(apis["probe"], raw, 2, 44100, 256, 1, "-", VIVE_FLAC_ENCODE_PROBE=mode)
-        message = result.stderr.decode(errors="replace")
-        assert result.returncode == 23 and "published 0 packets" in message and "Vive FLAC encode 0" in message, message
-        wanted = "Invalid data" if mode == "refuse" else "external"
-        assert wanted.lower() in message.lower(), message
-        errors[mode] = "INVALIDDATA" if mode == "refuse" else "EXTERNAL"
+    result = packet_api(apis["probe"], raw, 2, 44100, 256, 1, "-")
+    assert result.returncode == 23 and b"published 0 packets" in result.stderr, result.stderr
+    assert b"Invalid data" in result.stderr and result.stderr.count(b"refused Vive FLAC unpack") == 1
+    errors["checked_unpack"] = "INVALIDDATA"
     for name in ("stock", "vive"):
         result = packet_api(apis[name], raw, 2, 44100, 256, 1, "-", VIVE_FLAC_ENCODE_DENY_HOST="1")
         message = result.stderr.decode(errors="replace")
         assert result.returncode == 23 and "published 0 packets" in message and "Cannot allocate memory" in message
     errors["host_packet_allocation"] = "ENOMEM from both AVCodec builds, zero packets issued"
     # The muxer already wrote the fLaC header. The failed encoder must add no audio frame.
-    cli = encode(apis["ffmpeg-probe"], pcm, 2, 44100, 256, VIVE_FLAC_ENCODE_PROBE="refuse")
-    assert cli.returncode and b"Vive FLAC encode 0" in cli.stderr
+    cli = encode(apis["ffmpeg-probe"], pcm, 2, 44100, 256)
+    assert cli.returncode and b"refused Vive FLAC unpack" in cli.stderr
     records = temp / "refusing.flac"; records.write_bytes(cli.stdout)
     assert not packet_sizes(root / "stock", records)
     return errors
 
 
 def selected_paths(root, apis, temp, samples):
-    empty = []
+    empty, seekable = [], []
     for mode in ("stock", "vive"):
         ff = root / mode / "ffmpeg"
         file = temp / ("empty-" + mode + ".flac")
         succeeded(encode(ff, b"", 1, 44100, 256, file))
         assert not packet_sizes(root / "stock", file)
+        seekable.append(file.read_bytes())
         empty.append(succeeded(encode(ff, b"", 1, 44100, 256)))
-    assert empty[0] == empty[1]
+    compare_streams(*seekable, "empty file")
+    compare_streams(*empty, "empty pipe")
     selected = {"empty_pipe_bytes":len(empty[0]), "empty_file_audio_packets":0}
     if samples:
         path = samples / "audio-reference/chorusnoise_2ch_44kHz_s16.wav"
         # fate-flac-rice-params uses the default encoder options on this file.
         result = subprocess.run([apis["ffmpeg-probe"], "-nostdin", "-v","error","-xerror",
                                  "-i", path, "-c:a","flac","-flags","+bitexact","-f","flac","pipe:1"],
-                                env=os.environ | {"VIVE_FLAC_ENCODE_PROBE":"refuse"}, capture_output=True)
-        assert result.returncode and b"Vive FLAC encode 0 ch=2" in result.stderr, result.stderr
+                                capture_output=True)
+        assert result.returncode and b"refused Vive FLAC unpack ch=2" in result.stderr, result.stderr
         selected["official_default_sample_reaches_vive"] = path.name
+        recordings = [
+            ("luckynight_2ch_44kHz_s16.wav", ("-compression_level", "12")),
+            ("divertimenti_2ch_96kHz_s24.wav", ("-lpc_type", "cholesky")),
+            ("drums_2ch_44kHz_s32_wastedbits.wav", ("-strict", "experimental")),
+        ]
+        for filename, options in recordings:
+            command = ["-nostdin", "-v", "error", "-xerror", "-i", samples / "audio-reference" / filename,
+                       "-c:a", "flac", "-frame_size", "1024", "-frames:a", "4", "-flags", "+bitexact",
+                       *options, "-f", "flac", "pipe:1"]
+            stock, actual = (subprocess.check_output([root / name / "ffmpeg", *command])
+                             for name in ("stock", "vive"))
+            compare_streams(stock, actual, (filename, options))
+        selected["official_recordings_compared"] = [name for name, _ in recordings]
     return selected
 
 
-def fallback(root, apis):
+def explicit_profiles(root, apis):
     rows = []
-    for ch, bits, options in [(2, 16, ("-compression_level", "0")), (2, 16, ("-compression_level", "5")),
-            (2, 16, ("-lpc_type", "fixed")), (2, 16, ("-lpc_type", "cholesky")),
-            (2, 16, ("-exact_rice_parameters", "1")),
-            (2, 16, ("-prediction_order_method", "log")), (2, 16, ("-min_partition_order", "1", "-max_partition_order", "3")),
-            (2, 16, ("-lpc_coeff_precision", "13")), (2, 16, ("-multi_dim_quant", "1")),
-            (3, 16, ("-compression_level", "5")), (2, 24, ("-ch_mode", "left_side", "-lpc_type", "fixed"))]:
+    profiles = [(2, 16, ("-compression_level", str(level))) for level in range(13)]
+    profiles.extend((2, 16, ("-prediction_order_method", method))
+                    for method in ("estimation", "2level", "4level", "8level", "search", "log"))
+    profiles.extend((2, 16, ("-lpc_type", predictor)) for predictor in ("none", "fixed", "levinson"))
+    profiles.extend([
+        (2, 16, ("-lpc_type", "cholesky", "-lpc_passes", "3")),
+        (2, 16, ("-exact_rice_parameters", "1")),
+        (2, 16, ("-min_partition_order", "1", "-max_partition_order", "3")),
+        (2, 24, ("-min_prediction_order", "2", "-max_prediction_order", "6")),
+        (2, 16, ("-lpc_coeff_precision", "13")),
+        (2, 16, ("-multi_dim_quant", "1")),
+        (3, 16, ("-compression_level", "5")),
+        (2, 24, ("-ch_mode", "left_side", "-lpc_type", "fixed")),
+    ])
+    for ch, bits, options in profiles:
         pcm = profile_input(ch, 517, "texture", bits)
         params = dict(ch=ch, rate=44100, block=256, bits=bits, options=options)
         baseline = succeeded(encode(root / "stock/ffmpeg", pcm, **params))
-        assert succeeded(encode(root / "vive/ffmpeg", pcm, **params)) == baseline
-        probe = encode(apis["ffmpeg-probe"], pcm, **params, VIVE_FLAC_ENCODE_PROBE="refuse")
-        assert succeeded(probe) == baseline and b"Vive FLAC" not in probe.stderr, (options, probe.stderr)
+        compare_streams(baseline, succeeded(encode(root / "vive/ffmpeg", pcm, **params)), options)
+        probe = encode(apis["ffmpeg-probe"], pcm, **params)
+        assert probe.returncode and b"refused Vive FLAC unpack" in probe.stderr, (options, probe.stderr)
         assert stock_decode(root / "stock/ffmpeg", baseline, bits) == pcm
         rows.append(dict(channels=ch, bits=bits, options=list(options)))
     return rows
@@ -262,7 +305,7 @@ def wide_case(root, apis, temp, depth, ch, block, total, mode, xiph):
     modes = {"indep": 1, "left_side": 8, "right_side": 9, "mid_side": 10}
     env = {"VIVE_FLAC_ENCODE_ASSIGNMENT": mode} if mode else {}
     options = (["-strict", "experimental"] if depth == 32 else []) + (["-ch_mode", mode] if mode else [])
-    assignments, probed = {}, {}
+    assignments, probed, encodings = {}, {}, {}
     for name in ("stock", "vive"):
         output = temp / f"wide-{name}.flac"
         result = packet_api(apis[name], raw, ch, 44100, block, 1, output, depth, VIVE_FLAC_ENCODE_TRACE="1", **env)
@@ -307,14 +350,18 @@ def wide_case(root, apis, temp, depth, ch, block, total, mode, xiph):
         assert streaminfo(live)["samples"] == 0
         if packets:
             assert stock_decode(root / "stock/ffmpeg", live, depth) == pcm
+        encodings[name] = (stream, live)
         if xiph:
             for data in (stream, live):
                 assert subprocess.check_output([xiph, "--totally-silent", "-d", "-c", "--force-raw-format",
                                                 "--endian=little", "--sign=signed", "-"], input=data) == pcm
+    for label, baseline, actual in zip(("avcodec", "pipe"), encodings["stock"], encodings["vive"]):
+        compare_streams(baseline, actual, (depth, ch, block, mode, label))
     if "probe" in apis:
-        result = packet_api(apis["probe"], raw, ch, 44100, block, 1, "-", depth, VIVE_FLAC_ENCODE_PROBE="refuse", **env)
-        marker = f"Vive FLAC encode 0 ch={ch} n={min(block, total)} mode=refuse bits={depth} assignment={modes[mode] if mode and ch == 2 else 0}"
-        assert result.returncode == 23 and result.stderr.count(marker.encode()) == 1 and b"published 0 packets" in result.stderr
+        result = packet_api(apis["probe"], raw, ch, 44100, block, 1, "-", depth, **env)
+        marker = f"refused Vive FLAC unpack ch={ch} plane=0 samples={min(block, total)} bits={depth}"
+        assert result.returncode == 23 and result.stderr.count(marker.encode()) == 1
+        assert b"published 0 packets" in result.stderr
     return dict(bits=depth, channels=ch, block=block, samples=total, mode=mode or "auto", assignments=assignments,
                 packets=count, stock_native_probe_packets=probed, xiph=bool(xiph))
 
@@ -335,58 +382,62 @@ def negotiated_depths(root):
         shift = wire - expected
         trimmed = [[(x >> shift) << shift for x in ch] for ch in planes]
         options = ["-bits_per_raw_sample", str(request)] + (["-strict", "experimental"] if experimental else [])
+        encodings = {}
         for name in ("stock", "vive"):
             stream = succeeded(encode(root / name / "ffmpeg", pcm, 2, 44100, 32, bits=wire, options=options))
+            encodings[name] = stream
             assert streaminfo(stream)["bits"] == expected
             assert stock_decode(root / "stock/ffmpeg", stream, wire) == sample_bytes(trimmed, wire, wire // 8)
+        compare_streams(encodings["stock"], encodings["vive"], (wire, request, experimental))
         rows.append(dict(input_bits=wire, requested_bits=request, experimental=experimental, encoded_bits=expected))
     return rows
 
 
-def pcm_packers(root, cc, temp):
-    maps = (("24_le", "little", 24), ("24_be", "big", 24), ("16_be", "big", 16), ("32_be", "big", 32))
-    lib = temp / "packers.so"
-    run([cc, "-shared", *(root / "link" / ("flac_pack" + name + ".o") for name, _, _ in maps), "-o", lib])
-    loaded = C.CDLL(str(lib))
-    for name, order, bits in maps:
-        samples = [-(1 << (bits-1)), (1 << (bits-1))-1, -2, 1, 0]
-        native = b"".join((((v << 8) | 0x5b).to_bytes(4, order, signed=True) if bits == 24 else
-                           v.to_bytes(bits//8, order, signed=True)) for v in samples)
-        expected = b"".join(v.to_bytes(bits//8, "little", signed=True) for v in samples)
-        func = getattr(loaded, "vive_flac_pack" + name)
-        func.argtypes = [C.c_void_p, C.c_size_t, C.c_void_p, C.c_size_t, C.c_uint64, C.POINTER(C.c_uint64)]
-        func.restype = C.c_bool
-        for short in (True, False):
-            out = (C.c_ubyte * (len(expected)+2))(*([0xa5]*(len(expected)+2)))
-            used = C.c_uint64(0xabcdef)
-            assert func(native, len(native), C.byref(out, 1), len(expected)-short, 0, C.byref(used)) == (not short)
-            if short:
-                assert bytes(out) == b"\xa5"*len(out) and used.value == 0xabcdef
-            else:
-                assert bytes(out) == b"\xa5" + expected + b"\xa5" and used.value == len(expected)
-    return dict(maps=[name for name, _, _ in maps], exact_fit=4, one_byte_short=4)
+def digest_inputs(root, cc, temp):
+    lib = temp / "digest.so"
+    run([cc, "-shared", root / "link/flac_enc_digest.o", "-o", lib])
+    digest = C.CDLL(str(lib)).vive_flac_enc_digest
+    word = C.c_uint64
+    digest.argtypes = [C.c_void_p, C.c_size_t, C.c_void_p, C.c_size_t, word, word,
+                       C.POINTER(word), C.POINTER(word), C.POINTER(word)]
+    digest.restype = C.c_bool
+    rows = []
+    for bits in (16, 24, 32):
+        samples = [-(1 << (bits - 1)), (1 << (bits - 1)) - 1, -2, 1, 0]
+        expected = b"".join(v.to_bytes(bits // 8, "little", signed=True) for v in samples)
+        size = len(expected)
+        for order in ("little", "big"):
+            big = order == "big"
+            native = b"".join(((v << 8) | 0x5b).to_bytes(4, order, signed=True)
+                              if bits == 24 else v.to_bytes(bits // 8, order, signed=True) for v in samples)
+            for capacity in (0, size - 1, size):
+                scratch = (C.c_ubyte * (size + 2))(*([0xa5] * (size + 2)))
+                reserve, used, copied = word(), word(), word()
+                assert digest(native, len(native), C.byref(scratch, 1) if capacity else None,
+                              capacity, bits, big, C.byref(reserve), C.byref(used), C.byref(copied))
+                if capacity < size and (bits != 16 or big):
+                    assert (reserve.value, used.value, copied.value) == (size, 0, 0)
+                    assert bytes(scratch) == b"\xa5" * (size + 2)
+                elif bits == 24 or big:
+                    assert (reserve.value, used.value, copied.value) == (0, size, 1)
+                    assert bytes(scratch) == b"\xa5" + expected + b"\xa5"
+                else:
+                    assert (reserve.value, used.value, copied.value) == (0, size, 0)
+                    assert native[:used.value] == expected and bytes(scratch) == b"\xa5" * (size + 2)
+            rows.append(dict(bits=bits, native_order=order, digest_bytes=size))
+    return rows
 
 
 def wide_refusals(apis, temp):
     raw = temp / "denial.s24le"
     raw.write_bytes(sample_bytes(signal(24, 8, "noise", 32), 24, 3))
-    untouched = {"VIVE_FLAC_ENCODE_CHECK_UNTOUCHED": "1"}
-    modes = ("refuse", "short", "zero", "tiny", "over", "wide-frame", "wide-pcm")
-    for mode in modes:
-        result = packet_api(apis["probe"], raw, 8, 44100, 32, 1, "-", 24, VIVE_FLAC_ENCODE_PROBE=mode, **untouched)
-        marker = f"Vive FLAC encode 0 ch=8 n=32 mode={mode} bits=24 assignment=0".encode()
-        assert result.returncode == 23 and result.stderr.count(marker) == 1 and b"published 0 packets" in result.stderr
-        assert b"packet unchanged and released" in result.stderr
     for fault, expected in (("DENY_HOST", b"Cannot allocate memory"), ("SHORT_FRAME", b"Invalid data")):
-        for name in ("probe", "vive"):
-            opts = {"VIVE_FLAC_ENCODE_" + fault: "1", "VIVE_FLAC_ENCODE_PROBE": "refuse"}
-            result = packet_api(apis[name], raw, 8, 44100, 32, 1, "-", 24, **opts)
-            assert result.returncode == 23 and expected in result.stderr and b"published 0 packets" in result.stderr
-            assert b"Vive FLAC encode" not in result.stderr
-    result = packet_api(apis["vive"], raw, 8, 44100, 32, 1, "-", 24, VIVE_FLAC_ENCODE_SHORT_PACKET="1", **untouched)
-    assert result.returncode == 23 and b"Invalid data" in result.stderr and b"packet unchanged and released" in result.stderr
-    return dict(bits=24, channels=8, forced=list(modes), calls_per_result=1, host_denial=True,
-                short_input_owner=True, short_packet_unchanged=True)
+        result = packet_api(apis["vive"], raw, 8, 44100, 32, 1, "-", 24,
+                            **{"VIVE_FLAC_ENCODE_" + fault: "1"})
+        assert result.returncode == 23 and expected in result.stderr and b"published 0 packets" in result.stderr
+    short = packet_api(apis["probe"], raw, 8, 44100, 32, 1, "-", 24, VIVE_FLAC_ENCODE_SHORT_FRAME="1")
+    assert short.returncode == 23 and b"Invalid data" in short.stderr and b"refused Vive FLAC unpack" not in short.stderr
+    return dict(bits=24, channels=8, host_denial=True, short_input_owner=True)
 
 
 def sanitize(root, cc, temp, vive_root, stock_apis):
@@ -398,14 +449,12 @@ def sanitize(root, cc, temp, vive_root, stock_apis):
     cmd[cmd.index("-MF") + 1] = str(temp / "encode.d")
     codec = temp / "san-codec.o"; cmd[cmd.index("-o") + 1] = str(codec)
     run([*cmd, *flags, "-Dav_fast_malloc=flac_test_scratch_alloc"], cwd=build)
-    checked, packers = [], []
-    for name, _, _ in EXPORTS:
+    checked = {}
+    for name in REGISTERED_ROOTS:
         obj = temp / ("san-" + name + ".o")
-        run([cc, "-O2", "-g", "-std=c11", *flags, "-I", vive_root / "core/runtime", "-c",
-             root / "link" / (name + ".c"), "-o", obj])
-        checked.append(str(obj))
-        if name.startswith("flac_pack"):
-            packers.append(str(obj))
+        run([cc, "-O2", "-g", "-std=c11", *flags, "-I", vive_root / "core/runtime",
+             "-include", root / "link/include/flac_encode_vive.h", "-c", root / "link" / (name + ".c"), "-o", obj])
+        checked[name] = str(obj)
     client = temp / "san-api.o"
     run([cc, "-O2", "-std=c11", *flags, "-I", build, "-I", (build / "src").resolve(),
          "-c", HERE / "flac_encode_api.c", "-o", client])
@@ -415,11 +464,13 @@ def sanitize(root, cc, temp, vive_root, stock_apis):
     pos = cmd.index("ffmpeg_g")
     cmd[pos:pos+1] = [str(exe), str(client), str(codec)]
     link = cmd.index("-lvive_flac_encode")
-    run([*cmd[:link], *checked, *cmd[link+1:], *flags], cwd=build)
+    run([*cmd[:link], *checked.values(), *cmd[link+1:], *flags], cwd=build)
     probe_obj, probe = temp / "san-probe.o", temp / "san-probe"
-    run([cc, "-std=c11", "-O2", *flags, "-c", HERE / "flac_encode_refusal.c", "-o", probe_obj])
+    run([cc, "-std=c11", "-O2", *flags, "-I", root / "link/include",
+         "-c", HERE / "flac_encode_refusal.c", "-o", probe_obj])
     cmd[pos] = str(probe)
-    run([*cmd[:link], probe_obj, *packers, *cmd[link+1:], *flags], cwd=build)
+    checked["flac_enc_unpack"] = str(probe_obj)
+    run([*cmd[:link], *checked.values(), *cmd[link+1:], *flags], cwd=build)
     for ch, block in CASES:
         pcm = profile_input(ch, block * 2 + 1, "texture")
         raw = temp / "san.raw"; raw.write_bytes(pcm)
@@ -433,12 +484,10 @@ def sanitize(root, cc, temp, vive_root, stock_apis):
                                 (32, 2, "right_side"), (32, 2, "mid_side"))]
     errors = wide_refusals(apis, temp)
     raw = temp / "denial.s24le"
-    for instrumented in (exe, probe):
-        result = packet_api(instrumented, raw, 8, 44100, 32, 1, "-", 24, VIVE_FLAC_ENCODE_DENY_SCRATCH="1",
-                            VIVE_FLAC_ENCODE_PROBE="refuse")
-        assert result.returncode == 23 and b"Cannot allocate memory" in result.stderr and b"published 0 packets" in result.stderr
-        assert result.stderr.count(b"FLAC scratch allocation denied") == 1 and b"Vive FLAC encode" not in result.stderr
-    return dict(instrumented=["registered FFmpeg flacenc.o", "checked frame exports and PCM packers", "AVCodec client"],
+    result = packet_api(exe, raw, 8, 44100, 32, 1, "-", 24, VIVE_FLAC_ENCODE_DENY_SCRATCH="1")
+    assert result.returncode == 23 and b"Cannot allocate memory" in result.stderr and b"published 0 packets" in result.stderr
+    assert result.stderr.count(b"FLAC scratch allocation denied") == 1
+    return dict(instrumented=["registered FFmpeg flacenc.o", "checked frame and digest exports", "AVCodec client"],
                 sanitizers=["address", "undefined"], pcm16_cases=4, wide_cases=wide, errors=errors, scratch_denial="ENOMEM")
 
 
@@ -462,6 +511,7 @@ def profile(apis, temp, pairs, target_samples):
                 elapsed, elapsed_cycles, packets, samples, payload, digest = map(int, succeeded(outcome).split())
                 assert (packets, samples) == (8*cycles,8*block*cycles)
                 timings[mode], ticks[mode], sizes[mode], digests[mode] = elapsed, elapsed_cycles or None, payload, digest
+            assert sizes["stock"] == sizes["vive"] and digests["stock"] == digests["vive"]
             observations.append(dict(pair=pair, channels=ch, frame_samples=block, order=list(modes),
                                      nanoseconds=timings, cpu_cycles=ticks, payload_bytes=sizes, sampled_crcs=digests, passes=cycles,
                                      packets=packets, source_samples_per_channel=samples))
@@ -512,7 +562,7 @@ def main():
         xiph = args.xiph.resolve() if args.xiph else None
         report = dict(ffmpeg_release=RELEASE, ffmpeg_revision=REVISION, source=args.source_label, configurations=configs, fate=results,
                       executable_bytes={name:(root/name/"ffmpeg").stat().st_size for name in ("stock","vive")},
-                      flacenc_object_uses_checked_export=symbols,
+                      registered_imports=symbols,
                       independent_decoder=f"libsndfile {soundfile.__libsndfile_version__} via soundfile {soundfile.__version__}",
                       os=f"{platform.system()} {platform.release()}", arch=platform.machine(),
                       cpu=(subprocess.check_output(["sysctl","-n","machdep.cpu.brand_string"],text=True).strip()
@@ -520,10 +570,10 @@ def main():
                       compiler=subprocess.check_output([args.cc,"--version"],text=True).splitlines()[0],
                       differential=corpus(root,apis,temp), errors=refusals(root,apis,temp),
                       selected_paths=selected_paths(root,apis,temp,args.samples),
-                      stock_fallbacks=fallback(root,apis),
+                      explicit_profiles=explicit_profiles(root,apis),
                       xiph=subprocess.check_output([xiph, "--version"], text=True).strip() if xiph else None,
                       wide=wide_shapes(root, apis, temp, xiph), wide_refusals=wide_refusals(apis, temp),
-                      negotiated_depths=negotiated_depths(root), pcm_packers=pcm_packers(root,args.cc,temp))
+                      negotiated_depths=negotiated_depths(root), digest_inputs=digest_inputs(root,args.cc,temp))
         if args.sanitize:
             report["sanitizers"] = sanitize(root,args.cc,temp,args.vive_root.resolve(),apis)
         if args.profile:

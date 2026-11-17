@@ -14,46 +14,14 @@ static void ff_tea_key(uint8_t *ctx, size_t size, const uint8_t *key,
                     v.middle, v.shared, big, HAVE_BIGENDIAN, tea, (uint32_t)rounds);
 }
 
-typedef struct FFTeaSpan {
-    const uint8_t *address;
-    size_t size, at;
-} FFTeaSpan;
-
-/* Assign compact offsets to the union of the key, input block, output block
- * and IV. Bytes at the same native address get the same checked place. */
-static size_t ff_tea_place(FFTeaSpan span[4])
-{
-    unsigned order[4] = { 0, 1, 2, 3 };
-    uintptr_t end = 0;
-    size_t used = 0;
-    for (int i = 1; i < 4; i++) {
-        int j = i;
-        while (j && (uintptr_t)span[order[j - 1]].address > (uintptr_t)span[i].address) {
-            order[j] = order[j - 1];
-            j--;
-        }
-        order[j] = i;
-    }
-    for (int i = 0; i < 4; i++) {
-        FFTeaSpan *s = &span[order[i]];
-        uintptr_t start = (uintptr_t)s->address;
-        if (!s->size)
-            continue;
-        s->at = start < end ? used - (end - start) : used;
-        used = FFMAX(used, s->at + s->size);
-        end = FFMAX(end, start + s->size);
-    }
-    return used;
-}
-
 static void ff_tea_block_alias(const uint8_t *ctx, size_t size, uint8_t *dst,
                                const uint8_t *src, uint8_t *iv, int decrypt, int xtea, int big)
 {
     /* AVTEA has sixteen uint32_t key slots and one int round count. XTEA
      * reads only the first four slots. Each other span is one cipher block. */
     uint8_t arena[sizeof(uint32_t[16]) + sizeof(int) + 3 * 8];
-    FFTeaSpan s[4] = {{ctx, size}, {src, 8}, {dst, 8}, {iv, iv ? 8 : 0}};
-    size_t length = ff_tea_place(s);
+    FFViveBlockSpan s[4] = {{ctx, size}, {src, 8}, {dst, 8}, {iv, iv ? 8 : 0}};
+    size_t length = ff_vive_place_block(s);
     memcpy(arena + s[0].at, ctx, size);
     memcpy(arena + s[1].at, src, 8);
     if (iv)

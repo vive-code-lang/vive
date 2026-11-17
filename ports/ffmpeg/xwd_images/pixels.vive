@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import wire.vive
+import ../avutil/systematic_palette.vive
+import ../../../core/std/byte_copy.vive
+import ../../../core/std/bit_reverse.vive
+
+places: word
+arithmetic wrapping
+
+map xwd_reverse_octets u8 u8 bits_reverse8
+
+# XImage numbers bits within bitmap units. A differing byte order
+# exchanges byte lanes in each unit, including its padded tail.
+fn xwd_decode_row src:bytes edit dst:mutbytes mode
+  width = dst.len
+  guard mode == 0 else ordered
+  invoke byte_copy_into src[0,width] dst ?
+  return
+  ordered:
+  guard mode == 1 else units
+  invoke xwd_reverse_octets src[0,width] dst _ ?
+  return
+  units:
+  lanes = mode >> 1
+  low = mode & 1
+  index = 0
+  loop:
+  guard index != width else done
+  at = index ^ lanes
+  value = src[at]
+  guard low != 0 else write
+  invoke bits_reverse8 value ?
+  write:
+  dst[index] = value
+  index += 1
+  goto loop
+  done:
+
+fn xwd_encode_row src:bytes edit dst:mutbytes
+  active = src.len
+  pitch = dst.len
+  invoke byte_copy_into src dst ?
+  pad = pitch - active
+  invoke byte_fill dst active pad 0 ?
+
+private fn xwd_read_color entry:bytes -> index color
+  let red, green, blue
+  stage(results)
+  bytes.read index entry XwdColor.pixel ?
+  guard index < 256
+  bytes.read red entry XwdColor.red ?
+  bytes.read green entry XwdColor.green ?
+  bytes.read blue entry XwdColor.blue ?
+  red &= 0xff00
+  red <<= 8
+  green &= 0xff00
+  blue >>= 8
+  color = red | green
+  color |= blue
+  color |= 0xff000000
+
+fn xwd_read_palette src:bytes edit out:mutbytes count big
+  let index, color
+  invoke write_u32_order out 0 big 0xff000000 ?
+  invoke byte_repeat_prefix out[0,1024] 4 ?
+  i = pos = 0
+  while i != count
+    invoke xwd_read_color src[pos,12] index color ?
+    at = index << 2
+    invoke write_u32_order out at big color ?
+    drop index
+    drop color
+    i += 1
+    add pos pos XwdColor.extent
+
+private fn xwd_write_color edit entry:mutbytes index color
+  red = color >> 8
+  red &= 0xff00
+  green = color & 0xff00
+  blue = color << 8
+  blue &= 0xff00
+  bytes.write entry XwdColor.pixel index ?
+  bytes.write entry XwdColor.red red ?
+  bytes.write entry XwdColor.green green ?
+  bytes.write entry XwdColor.blue blue ?
+  entry.u16be[10] = 0x700
+
+fn xwd_write_palette src:bytes edit out:mutbytes tag big
+  let color
+  fmt = tag - 3
+  i = pos = 0
+  loop:
+  guard i != 256 else done
+  guard tag == 2 else fixed
+  at = i << 2
+  invoke read_u32_order src at big color ?
+  goto entry
+  fixed:
+  invoke ff_systematic_rgb fmt i color ?
+  entry:
+  invoke xwd_write_color out[pos,12] i color ?
+  drop color
+  i += 1
+  add pos pos XwdColor.extent
+  goto loop
+  done:

@@ -1,0 +1,75 @@
+--- a/configure
++++ b/configure
+@@ -292,6 +292,7 @@
+   --enable-libtorch        enable Torch as one DNN backend [no]
+   --enable-libtwolame      enable MP2 encoding via libtwolame [no]
+   --enable-libuavs3d       enable AVS3 decoding via libuavs3d [no]
++  --enable-libvive-ape-format use Surface for the Monkey's Audio demuxer [no]
+   --enable-libv4l2         enable libv4l2/v4l-utils [no]
+   --enable-libvidstab      enable video stabilization using vid.stab [no]
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+@@ -2097,6 +2098,7 @@
+     libtorch
+     libtwolame
+     libuavs3d
++    libvive_ape_format
+     libv4l2
+     libvmaf
+     libvorbis
+@@ -7386,6 +7388,8 @@
+                              { check_lib libtwolame twolame.h twolame_encode_buffer_float32_interleaved -ltwolame ||
+                                die "ERROR: libtwolame must be installed and version must be >= 0.3.10"; }
+ enabled libuavs3d         && require_pkg_config libuavs3d "uavs3d >= 1.1.41" uavs3d.h uavs3d_decode
++enabled libvive_ape_format && { require libvive_ape_format ape_format_exports.h vive_ape_format_probe -lvive_ape_format;
++                                avformat_extralibs="$avformat_extralibs libvive_ape_format_extralibs"; }
+ enabled libv4l2           && require_pkg_config libv4l2 libv4l2 libv4l2.h v4l2_ioctl
+ enabled libvidstab        && require_pkg_config libvidstab "vidstab >= 0.98" vid.stab/libvidstab.h vsMotionDetectInit
+ enabled libvmaf           && require_pkg_config libvmaf "libvmaf >= 2.0.0" libvmaf.h vmaf_init
+--- a/libavformat/ape.c
++++ b/libavformat/ape.c
+@@ -57,6 +57,9 @@
+     uint32_t totalsamples;
+     int currentframe;
+     APEFrame *frames;
++#if CONFIG_LIBVIVE_APE_FORMAT
++    AVBufferRef *frame_storage;
++#endif
+ 
+     /* Info from Descriptor Block */
+     int16_t fileversion;
+@@ -81,6 +84,9 @@
+     uint32_t samplerate;
+ } APEContext;
+ 
++#if CONFIG_LIBVIVE_APE_FORMAT
++#include "ape_format_registered.h"
++#else
+ static int ape_probe(const AVProbeData * p)
+ {
+     int version = AV_RL16(p->buf+4);
+@@ -92,6 +98,8 @@
+ 
+     return AVPROBE_SCORE_MAX;
+ }
++
++#endif
+ 
+ static void ape_dumpinfo(AVFormatContext * s, APEContext * ape_ctx)
+ {
+@@ -141,6 +149,7 @@
+ #endif
+ }
+ 
++#if !CONFIG_LIBVIVE_APE_FORMAT
+ static int ape_read_header(AVFormatContext * s)
+ {
+     AVIOContext *pb = s->pb;
+@@ -446,6 +455,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ const FFInputFormat ff_ape_demuxer = {
+     .p.name         = "ape",
+     .p.long_name    = NULL_IF_CONFIG_SMALL("Monkey's Audio"),

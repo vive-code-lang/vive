@@ -12,7 +12,7 @@ bool vive_hevc_entry_offsets(const uint8_t *widths, size_t width_bytes,
                              const uint8_t *skipped, size_t skipped_bytes,
                              uint8_t *offsets, size_t offset_bytes, uint8_t *sizes, size_t size_bytes,
                              uint64_t start, uint64_t length, uint64_t big);
-bool vive_hevc_slice_entry(uint64_t job, uint64_t *status);
+bool vive_hevc_run_slice_segments(uint64_t job, uint64_t *status);
 bool vive_hevc_decode_row(uint64_t job, uint64_t row, uint64_t wave, uint64_t *status);
 
 /* Typed services called by the Surface workers. */

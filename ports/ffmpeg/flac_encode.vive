@@ -1,3 +1,4 @@
+import flac/encode/write_number.vive
 import flac_encode_subframe.vive
 import flac_framing.vive
 import ../../core/std/bit_writer.vive
@@ -9,40 +10,7 @@ places dst:mutbytes
 
 arithmetic wrapping
 
-# Fixed-block frame numbers use FLAC's canonical one- through six-byte coding.
 namespace enc
-
-private fn number_size number -> size
-  if number < 128 return 1
-  n, limit = 2, 2048
-  while number >= limit
-    limit <<= 5
-    n += 1
-  size = n
-
-private fn number edit dst edit at, number width
-  if width == 1
-    bytes.store dst at number ?
-    at += 1
-    return
-  left = width - 1
-  shift = left * 6
-  prefix = 8 - width
-  prefix = 255 << prefix
-  prefix &= 255
-  octet = number >> shift
-  octet ^= prefix
-  bytes.store dst at octet ?
-  repeat
-    at += 1
-    shift -= 6
-    octet = number >> shift
-    octet &= 63
-    octet += 128
-    bytes.store dst at octet ?
-    left -= 1
-  until !left
-  at += 1
 
 # Use the short codes for common media rates. Other representable rates carry
 # their value explicitly; rates outside those fields are inherited from STREAMINFO.

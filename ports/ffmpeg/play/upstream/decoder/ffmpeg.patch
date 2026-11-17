@@ -1,0 +1,103 @@
+--- a/configure
++++ b/configure
+@@ -222,4 +222,5 @@
+   --enable-libbluray       enable BluRay reading using libbluray [no]
+   --enable-libbs2b         enable bs2b DSP library [no]
++  --enable-libvive-ffplay-decoder  use the checked decoder drain protocol in FFplay [no]
+   --enable-libcaca         enable textual display using libcaca [no]
+   --enable-libcelt         enable CELT decoding via libcelt [no]
+@@ -2042,4 +2043,5 @@
+     libcaca
+     libcelt
++    libvive_ffplay_decoder
+     libcodec2
+     libdav1d
+@@ -7240,4 +7242,6 @@
+ enabled libaribcaption    && require_pkg_config libaribcaption "libaribcaption >= 1.1.1" "aribcaption/aribcaption.h" aribcc_context_alloc
+ enabled lv2               && require_pkg_config lv2 lilv-0 "lilv/lilv.h" lilv_world_new
++enabled libvive_ffplay_decoder && { require libvive_ffplay_decoder vive_ffplay_decoder.h vive_ffplay_decoder_video_pts -lvive_ffplay_decoder;
++                                    ffplay_extralibs="$ffplay_extralibs libvive_ffplay_decoder_extralibs"; }
+ enabled libiec61883       && require libiec61883 libiec61883/iec61883.h iec61883_cmp_connect -lraw1394 -lavc1394 -lrom1394 -liec61883
+ enabled libass            && require_pkg_config libass "libass >= 0.11.0" ass/ass.h ass_library_init
+--- a/fftools/ffplay.c
++++ b/fftools/ffplay.c
+@@ -566,5 +566,15 @@
+ }
+ 
++#if CONFIG_LIBVIVE_FFPLAY_DECODER
++#include "ffplay_decoder_bridge.h"
++#endif
++
+ static int decoder_init(Decoder *d, AVCodecContext *avctx, PacketQueue *queue, SDL_cond *empty_queue_cond) {
++#if CONFIG_LIBVIVE_FFPLAY_DECODER
++    uint64_t status;
++    if (!vive_ffplay_decoder_init((uintptr_t)d, (uintptr_t)avctx, (uintptr_t)queue,
++                                  (uintptr_t)empty_queue_cond, AVERROR(ENOMEM), &status)) return -1;
++    return (int)(int64_t)status;
++#else
+     memset(d, 0, sizeof(Decoder));
+     d->pkt = av_packet_alloc();
+@@ -577,7 +587,15 @@
+     d->pkt_serial = -1;
+     return 0;
++#endif
+ }
+ 
+ static int decoder_decode_frame(Decoder *d, AVFrame *frame, AVSubtitle *sub) {
++#if CONFIG_LIBVIVE_FFPLAY_DECODER
++    uint64_t status;
++    if (!vive_ffplay_decoder_frame((uintptr_t)d, (uintptr_t)frame, (uintptr_t)sub,
++                                   (uint64_t)(int64_t)decoder_reorder_pts, AVERROR(EAGAIN),
++                                   AVERROR_EOF, AVERROR(ENOMEM), &status)) return -1;
++    return (int)(int64_t)status;
++#else
+     int ret = AVERROR(EAGAIN);
+ 
+@@ -676,9 +694,15 @@
+         }
+     }
++#endif
+ }
+ 
+ static void decoder_destroy(Decoder *d) {
++#if CONFIG_LIBVIVE_FFPLAY_DECODER
++    vive_ffplay_decoder_destroy((uintptr_t)d);
++    return;
++#else
+     av_packet_free(&d->pkt);
+     avcodec_free_context(&d->avctx);
++#endif
+ }
+ 
+@@ -819,4 +843,8 @@
+ static void decoder_abort(Decoder *d, FrameQueue *fq)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_DECODER
++    vive_ffplay_decoder_abort((uintptr_t)d, (uintptr_t)fq);
++    return;
++#else
+     packet_queue_abort(d->queue);
+     frame_queue_signal(fq);
+@@ -824,4 +852,5 @@
+     d->decoder_tid = NULL;
+     packet_queue_flush(d->queue);
++#endif
+ }
+ 
+@@ -2205,4 +2234,10 @@
+ static int decoder_start(Decoder *d, int (*fn)(void *), const char *thread_name, void* arg)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_DECODER
++    FFPlayDecoderThread request = {d, fn, thread_name, arg};
++    uint64_t status;
++    if (!vive_ffplay_decoder_start((uintptr_t)d, (uintptr_t)&request, AVERROR(ENOMEM), &status)) return -1;
++    return (int)(int64_t)status;
++#else
+     packet_queue_start(d->queue);
+     d->decoder_tid = SDL_CreateThread(fn, thread_name, arg);
+@@ -2212,4 +2247,5 @@
+     }
+     return 0;
++#endif
+ }
+ 

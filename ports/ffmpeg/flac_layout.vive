@@ -19,6 +19,14 @@ arithmetic wrapping
 # A Vorbis vendor or comment is a little-endian length followed by bytes.
 namespace flac
 
+# A specified AVChannelLayout survives if the channel count matches. Both
+# registered callbacks use zero to leave the caller's speaker order untouched.
+fn select_layout channels previous specified -> mask
+  if specified
+    if channels == previous
+      return 0
+  mask = flac_layout_default[channels]
+
 private fn string src edit pos, stop -> text
   guard pos <= stop
   guard 4 <= stop - pos

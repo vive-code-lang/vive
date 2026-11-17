@@ -1,0 +1,14 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+fn ape_format_probe src:bytes -> score
+  if src.len < 4 return 0
+  if src.u32le[0] != 0x2043414d return 0
+  if src.len < 6 return 25
+  version = src.u16le[4]
+  if version < 3800 || version > 3990 return 25
+  return 100
+
+fn ape_packet_prefix dst:mutbytes header size blocks skip
+  guard header <= dst.len, size <= dst.len - header
+  write dst[0] u32le(blocks, skip)

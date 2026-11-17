@@ -1,0 +1,60 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/refstruct.c. A reference addresses the caller's payload;
+# the native adapter locates its aligned atomic header from that address.
+import ../../../../core/std/byte_ranges.vive
+places: word
+namespace refstruct
+
+extern c mem_new job extent -> ptr = ff_vive_rs_mem_new
+extern c mem_free ptr = ff_vive_rs_mem_free
+extern c paint ptr size = ff_vive_rs_paint
+extern c slot_get slot -> ptr = ff_vive_rs_slot_get
+extern c slot_set slot ptr = ff_vive_rs_slot_set
+extern c count_add ptr = ff_vive_rs_count_add
+extern c count_sub ptr -> before = ff_vive_rs_count_sub
+extern c count_read ptr -> count = ff_vive_rs_count_read
+extern c user_finalizer ptr = ff_vive_rs_user_finalizer
+extern c allocation_finalizer ptr = ff_vive_rs_allocation_finalizer
+
+fn zero edit bytes:mutbytes
+  n = bytes.len
+  byte_fill(edit bytes, 0, n, 0)?
+
+fn alloc job size flags header maximum -> result
+  guard size <= (maximum -% header) else absent
+  total = size +% header
+  mem_new job total ptr else absent
+  if (flags & 1) == 0
+    paint ptr size else release
+  return ptr
+  release:
+  mem_free ptr -> absent, absent
+  absent:
+  return 0
+
+fn hold ptr -> result
+  count_add ptr ?
+  return ptr
+
+fn exclusive ptr -> result
+  count = count_read(ptr)?
+  select.eq result count 1 1 0
+
+# Clear the public slot before the last callback observes the object.
+fn unref slot
+  ptr = slot_get(slot)?
+  if ptr == 0 return
+  slot_set slot 0 ?
+  prior = count_sub(ptr)?
+  if prior == 1
+    user_finalizer ptr -> release, release
+    release:
+    allocation_finalizer ptr either
+
+fn replace slot src
+  dst = slot_get(slot)?
+  if src == dst return
+  unref slot ?
+  if src != 0
+    ptr = hold(src)?
+    slot_set slot ptr ?

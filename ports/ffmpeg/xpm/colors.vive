@@ -1,0 +1,185 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Ordered XPM color data from FFmpeg n8.1.1, Copyright (c) 2012 Paul B Mahol and 2017 Paras Chadha.
+table xpm_names u8
+  "aliceblue" 0
+  "antiquewhite" 0
+  "aqua" 0
+  "aquamarine" 0
+  "azure" 0
+  "beige" 0
+  "bisque" 0
+  "black" 0
+  "blanchedalmond" 0
+  "blue" 0
+  "blueviolet" 0
+  "brown" 0
+  "burlywood" 0
+  "cadetblue" 0
+  "chartreuse" 0
+  "chocolate" 0
+  "coral" 0
+  "cornflowerblue" 0
+  "cornsilk" 0
+  "crimson" 0
+  "cyan" 0
+  "darkblue" 0
+  "darkcyan" 0
+  "darkgoldenrod" 0
+  "darkgray" 0
+  "darkgreen" 0
+  "darkkhaki" 0
+  "darkmagenta" 0
+  "darkolivegreen" 0
+  "darkorange" 0
+  "darkorchid" 0
+  "darkred" 0
+  "darksalmon" 0
+  "darkseagreen" 0
+  "darkslateblue" 0
+  "darkslategray" 0
+  "darkturquoise" 0
+  "darkviolet" 0
+  "deeppink" 0
+  "deepskyblue" 0
+  "dimgray" 0
+  "dodgerblue" 0
+  "firebrick" 0
+  "floralwhite" 0
+  "forestgreen" 0
+  "fuchsia" 0
+  "gainsboro" 0
+  "ghostwhite" 0
+  "gold" 0
+  "goldenrod" 0
+  "gray" 0
+  "green" 0
+  "greenyellow" 0
+  "honeydew" 0
+  "hotpink" 0
+  "indianred" 0
+  "indigo" 0
+  "ivory" 0
+  "khaki" 0
+  "lavender" 0
+  "lavenderblush" 0
+  "lawngreen" 0
+  "lemonchiffon" 0
+  "lightblue" 0
+  "lightcoral" 0
+  "lightcyan" 0
+  "lightgoldenrodyellow" 0
+  "lightgreen" 0
+  "lightgrey" 0
+  "lightpink" 0
+  "lightsalmon" 0
+  "lightseagreen" 0
+  "lightskyblue" 0
+  "lightslategray" 0
+  "lightsteelblue" 0
+  "lightyellow" 0
+  "lime" 0
+  "limegreen" 0
+  "linen" 0
+  "magenta" 0
+  "maroon" 0
+  "mediumaquamarine" 0
+  "mediumblue" 0
+  "mediumorchid" 0
+  "mediumpurple" 0
+  "mediumseagreen" 0
+  "mediumslateblue" 0
+  "mediumspringgreen" 0
+  "mediumturquoise" 0
+  "mediumvioletred" 0
+  "midnightblue" 0
+  "mintcream" 0
+  "mistyrose" 0
+  "moccasin" 0
+  "navajowhite" 0
+  "navy" 0
+  "none" 0
+  "oldlace" 0
+  "olive" 0
+  "olivedrab" 0
+  "orange" 0
+  "orangered" 0
+  "orchid" 0
+  "palegoldenrod" 0
+  "palegreen" 0
+  "paleturquoise" 0
+  "palevioletred" 0
+  "papayawhip" 0
+  "peachpuff" 0
+  "peru" 0
+  "pink" 0
+  "plum" 0
+  "powderblue" 0
+  "purple" 0
+  "red" 0
+  "rosybrown" 0
+  "royalblue" 0
+  "saddlebrown" 0
+  "salmon" 0
+  "sandybrown" 0
+  "seagreen" 0
+  "seashell" 0
+  "sienna" 0
+  "silver" 0
+  "skyblue" 0
+  "slateblue" 0
+  "slategray" 0
+  "snow" 0
+  "springgreen" 0
+  "steelblue" 0
+  "tan" 0
+  "teal" 0
+  "thistle" 0
+  "tomato" 0
+  "turquoise" 0
+  "violet" 0
+  "wheat" 0
+  "white" 0
+  "whitesmoke" 0
+  "yellow" 0
+  "yellowgreen" 0
+end
+
+table xpm_offsets u16
+  0 10 23 28 39 45 51 58 64 79 84 95
+  101 111 121 132 142 148 163 172 180 185 194 203
+  217 226 236 246 258 273 284 295 303 314 327 341
+  355 369 380 389 401 409 420 430 442 454 462 472
+  483 488 498 503 509 521 530 538 548 555 561 567
+  576 590 600 613 623 634 644 665 676 686 696 708
+  722 735 750 765 777 782 792 798 806 813 830 841
+  854 867 882 898 916 932 948 961 971 981 990 1002
+  1007 1012 1020 1026 1036 1043 1053 1060 1074 1084 1098 1112
+  1123 1133 1138 1143 1148 1159 1166 1170 1180 1190 1202 1209
+  1220 1229 1238 1245 1252 1260 1270 1280 1285 1297 1307 1311
+  1316 1324 1331 1341 1348 1354 1360 1371 1378
+end
+
+table xpm_argb u32
+  0xfff0f8ff 0xfffaebd7 0xff00ffff 0xff7fffd4 0xfff0ffff 0xfff5f5dc 0xffffe4c4
+  0xff000000 0xffffebcd 0xff0000ff 0xff8a2be2 0xffa52a2a 0xffdeb887 0xff5f9ea0
+  0xff7fff00 0xffd2691e 0xffff7f50 0xff6495ed 0xfffff8dc 0xffdc143c 0xff00ffff
+  0xff00008b 0xff008b8b 0xffb8860b 0xffa9a9a9 0xff006400 0xffbdb76b 0xff8b008b
+  0xff556b2f 0xffff8c00 0xff9932cc 0xff8b0000 0xffe9967a 0xff8fbc8f 0xff483d8b
+  0xff2f4f4f 0xff00ced1 0xff9400d3 0xffff1493 0xff00bfff 0xff696969 0xff1e90ff
+  0xffb22222 0xfffffaf0 0xff228b22 0xffff00ff 0xffdcdcdc 0xfff8f8ff 0xffffd700
+  0xffdaa520 0xffbebebe 0xff00ff00 0xffadff2f 0xfff0fff0 0xffff69b4 0xffcd5c5c
+  0xff4b0082 0xfffffff0 0xfff0e68c 0xffe6e6fa 0xfffff0f5 0xff7cfc00 0xfffffacd
+  0xffadd8e6 0xfff08080 0xffe0ffff 0xfffafad2 0xff90ee90 0xffd3d3d3 0xffffb6c1
+  0xffffa07a 0xff20b2aa 0xff87cefa 0xff778899 0xffb0c4de 0xffffffe0 0xff00ff00
+  0xff32cd32 0xfffaf0e6 0xffff00ff 0xffb03060 0xff66cdaa 0xff0000cd 0xffba55d3
+  0xff9370d8 0xff3cb371 0xff7b68ee 0xff00fa9a 0xff48d1cc 0xffc71585 0xff191970
+  0xfff5fffa 0xffffe4e1 0xffffe4b5 0xffffdead 0xff000080 0x00000000 0xfffdf5e6
+  0xff808000 0xff6b8e23 0xffffa500 0xffff4500 0xffda70d6 0xffeee8aa 0xff98fb98
+  0xffafeeee 0xffd87093 0xffffefd5 0xffffdab9 0xffcd853f 0xffffc0cb 0xffdda0dd
+  0xffb0e0e6 0xffa020f0 0xffff0000 0xffbc8f8f 0xff4169e1 0xff8b4513 0xfffa8072
+  0xfff4a460 0xff2e8b57 0xfffff5ee 0xffa0522d 0xffc0c0c0 0xff87ceeb 0xff6a5acd
+  0xff708090 0xfffffafa 0xff00ff7f 0xff4682b4 0xffd2b48c 0xff008080 0xffd8bfd8
+  0xffff6347 0xff40e0d0 0xffee82ee 0xfff5deb3 0xffffffff 0xfff5f5f5 0xffffff00
+  0xff9acd32
+end
+

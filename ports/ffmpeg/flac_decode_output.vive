@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import ../../core/std/byte_copy.vive
+
+places: word
+
+namespace flac
+
+fn decode_width bps requested -> width
+  if bps > 16
+    return 4
+  if requested > 2
+    return 4
+  return 2
+
+# FLAC reconstructs interleaved, left-aligned signed words. Publish one
+# FFmpeg output plane, with its negotiated lane width and native byte order.
+fn output_plane src:bytes edit dst:mutbytes channels plane planar input_width width big
+  lanes = src.len / input_width
+  first = 0
+  step = input_width
+  if planar
+    first = plane * input_width
+    step = channels * input_width
+    lanes = lanes / channels
+  guard lanes <= dst.len / width
+  if (step == width && input_width == width && big == 0)
+    byte_copy_into(src, edit dst)?
+    return
+  i = first
+  out = 0
+  while i < src.len
+    if input_width == 2
+      sample = src.u16le[i]
+      if width == 4
+        sample <<%= 16
+      goto write
+    sample = src.u32le[i]
+    write:
+    if width == 2
+      if big
+        dst.u16be[out] = sample
+      else
+        dst.u16le[out] = sample
+    else
+      if big
+        dst.u32be[out] = sample
+      else
+        dst.u32le[out] = sample
+    out += width
+    i += step

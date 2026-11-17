@@ -1,0 +1,74 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../../core/std/crc32.vive
+import ../../../../core/std/byte_layouts.vive
+import ../../../../core/std/byte_copy.vive
+
+places: word
+places src plane:bytes
+places dst:mutbytes
+arithmetic wrapping
+
+private fn ape_bias8 edit value
+  value = (value + 128) & 255
+
+private fn ape_low16 edit value
+  value &= 65535
+
+private fn ape_shift24 edit value
+  value = (value << 8) & 0xffffffff
+
+private map ape_to_u8_{I} I:U32Order u8 ape_bias8
+private map ape_to_s16_{I}_{O} I:U32Order O:U16Order ape_low16
+private map ape_to_s24_{I}_{O} I:U32Order O:U32Order ape_shift24
+
+fn ape_output_plane src dst count depth big
+  bytes = count << 2
+  static for (endian, map8, map16, map24) in [(0, ape_to_u8_l, ape_to_s16_l_l, ape_to_s24_l_l), (1, ape_to_u8_b, ape_to_s16_b_b, ape_to_s24_b_b)]
+    if big == endian
+      if depth == 8
+        invoke map8 src[0,bytes] dst _ ?
+        return
+      if depth == 16
+        invoke map16 src[0,bytes] dst _ ?
+        return
+      invoke map24 src[0,bytes] dst _ ?
+      return
+
+fn ape_decorrelate left right:mutbytes count big
+  for i in 0..count
+    at = i << 2
+    difference = left.u32(big)[at]
+    mid = right.u32(big)[at]
+    rounded = difference + (difference >> 31)
+    sar half rounded 1 32
+    sample = mid - half
+    left.u32(big)[at] = sample & 0xffffffff
+    right.u32(big)[at] = (sample + difference) & 0xffffffff
+
+private fn ape_sample_crc plane pos width stride skip big edit crc
+  if !big
+    at = pos + skip
+    invoke crc32_ieee_update plane[at,width] crc ?
+    return
+  at = pos + stride - skip
+  for i in 0..width
+    at -= 1
+    invoke crc32_ieee_update plane[at,1] crc ?
+
+# FLAC and APE store decoded 24-bit PCM in the high 24 bits of native i32.
+# APE's checksum sees the three sample bytes in little-endian wire order.
+fn ape_pcm_crc left right:bytes count depth channels big prior -> next
+  width = depth >> 3
+  stride = if depth == 24 then 4 else width
+  skip = if depth == 24 then 1 else 0
+  crc = prior
+  if channels
+    for i in 0..count
+      at = i * stride
+      ape_sample_crc(left, at, width, stride, skip, big, edit crc)?
+      if channels != 1
+        ape_sample_crc(right, at, width, stride, skip, big, edit crc)?
+  return crc
+
+fn ape_pseudo_copy left:bytes right:mutbytes bytes
+  invoke byte_copy left[0,bytes] right _ ?

@@ -1,0 +1,223 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 libavformat/ttaenc.c, Copyright (c) 2016 James Almer.
+
+places: word
+arithmetic wrapping
+
+resource TTASeekTable context:word
+resource TTAPacketToQueue context:word packet:word
+resource TTADequeued context:word
+
+extern c table_open job -> code = ff_vive_ttam_table_open
+extern c table_drop job = ff_vive_ttam_table_drop
+extern c begin_output job = ff_vive_ttam_begin_output
+extern c queue_put job packet -> status bytes duration = ff_vive_ttam_queue_put
+extern c table_word job value = ff_vive_ttam_table_word
+extern c output_word job value = ff_vive_ttam_output_word
+extern c output_crc job -> crc = ff_vive_ttam_output_crc
+extern c table_crc job -> crc = ff_vive_ttam_table_crc
+extern c flush_table job = ff_vive_ttam_flush_table
+extern c take_packet job -> present = ff_vive_ttam_take_packet
+extern c emit_packet job = ff_vive_ttam_emit_packet
+extern c unref_packet job = ff_vive_ttam_unref_packet
+extern c emit_tags job = ff_vive_ttam_tags
+
+fn tta_mux_init supported extra length hz invalid badarg -> frame status reason
+  let size rem code why
+  size = 0
+  code = 0
+  why = 0
+  guard supported == 1 else codec
+  guard extra != 0 else rate
+  guard 22 <= length else short
+  rate:
+  guard hz <= 0x7fffff else oversized
+  size = hz << 8
+  divmod size rem size 245 ?
+  goto done
+  codec:
+  code = badarg
+  why = 1
+  goto done
+  short:
+  code = invalid
+  why = 2
+  goto done
+  oversized:
+  code = badarg
+  why = 3
+  done:
+  frame = size
+  status = code
+  reason = why
+  return
+
+private fn drop_table take table:TTASeekTable
+  let job
+  unpack table job
+  invoke table_drop job either
+  return
+
+private fn header_bytes dst:mutbytes, extra:bytes, edit channels depth, hz
+  let n version
+  n = dst.len
+  guard 14 <= n
+  n = extra.len
+  guard n == 0 else versioned
+  version = 1
+  goto write
+  versioned:
+  version = extra.u16le[4]
+  write:
+  dst.u32le[0] = 0x31415454
+  dst.u16le[4] = version
+  channels &= 65535
+  dst.u16le[6] = channels
+  depth &= 65535
+  dst.u16le[8] = depth
+  dst.u32le[10] = hz
+  return
+
+private fn start_table take table:TTASeekTable
+  let job
+  unpack table job
+  invoke begin_output job ?
+  return
+
+fn tta_mux_header edit job, extra:bytes, edit channels depth hz, prefix:mutbytes, external -> status
+  let table:TTASeekTable, h code
+  invoke table_open job code ?
+  guard code == 0 else denied
+  h = job
+  pack table h
+  invoke header_bytes prefix extra channels depth hz else discard
+  invoke start_table table -> good, failed
+  good:
+  status = 0
+  return
+  denied:
+  status = code
+  return
+  discard:
+  invoke drop_table table either
+  failed:
+  status = external
+  return
+
+private fn try_queue edit item:TTAPacketToQueue -> code bytes duration
+  let h p rc n ns
+  unpack item h p
+  invoke queue_put h p rc n ns -> done, failed
+  done:
+  pack item h p
+  code = rc
+  bytes = n
+  duration = ns
+  return
+  failed:
+  pack item h p
+  fail
+
+private fn return_packet take item:TTAPacketToQueue
+  let job packet
+  unpack item job packet
+  return
+
+# The queue has moved the AVPacket into its own node by now. Its size is
+# recorded before accepting or reporting a second exceptional duration.
+private fn record_packet take item:TTAPacketToQueue, edit size
+  let job packet
+  unpack item job packet
+  invoke table_word job size ?
+  return
+
+fn tta_mux_packet job packet frame last total invalid external -> nextlast nexttotal status
+  let item:TTAPacketToQueue, h p rc size duration result nl nt
+  h = job
+  p = packet
+  nl = last
+  nt = total
+  pack item h p
+  invoke try_queue item rc size duration else host
+  guard rc == 0 else refused
+  invoke record_packet item size else bad_host
+  nt = total + duration
+  nt &= 0xffffffff
+  guard frame != duration else good
+  guard last == 0 else malformed
+  nl = 1
+  good:
+  result = 0
+  goto done
+  malformed:
+  result = invalid
+  goto done
+  refused:
+  result = rc
+  goto unclaimed
+  host:
+  result = external
+  unclaimed:
+  invoke return_packet item -> done, done
+  bad_host:
+  result = external
+  done:
+  nextlast = nl
+  nexttotal = nt
+  status = result
+  return
+
+private fn release take item:TTADequeued
+  let h
+  unpack item h
+  invoke unref_packet h either
+  return
+
+private fn emit take item:TTADequeued
+  let h
+  unpack item h
+  invoke emit_packet h either
+  invoke unref_packet h either
+  return
+
+private fn drain edit job, writing
+  let item:TTADequeued, h present
+  loop:
+  invoke take_packet job present ?
+  guard present != 0 else done
+  h = job
+  pack item h
+  guard writing == 0 else write
+  invoke release item -> next, next
+  write:
+  invoke emit item either
+  next:
+  drop present
+  goto loop
+  done:
+  return
+
+fn tta_mux_trailer edit job samples -> status
+  let crc
+  invoke output_word job samples ?
+  invoke output_crc job crc ?
+  crc ^= 0xffffffff
+  invoke output_word job crc ?
+  drop crc
+  invoke table_crc job crc ?
+  crc ^= 0xffffffff
+  invoke table_word job crc ?
+  invoke flush_table job ?
+  invoke drain job 1 ?
+  invoke emit_tags job ?
+  status = 0
+  return
+
+fn tta_mux_close edit job -> status
+  let table:TTASeekTable, h
+  h = job
+  pack table h
+  invoke drop_table table ?
+  invoke drain job 0 ?
+  status = 0
+  return

@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+resource AudioFrame shell:word
+places: word
+places frame:AudioFrame
+
+extern c allocate ctx source -> target samples ! why = vhp_allocate
+extern c convolve ctx source target -> left right ! why = vhp_convolve
+extern c warn_clipping ctx clipped samples = vhp_warn_clipping
+extern c free_frame raw = vhp_free
+extern c offer ctx raw -> status = vhp_offer
+
+private fn release take frame
+  unpack frame raw
+  free_frame raw either
+
+private fn forward ctx take frame -> status
+  unpack frame raw
+  offer .. ?
+
+private fn deliver ctx source -> status
+  let input output:AudioFrame, target samples left right why
+  raw = source
+  pack input raw
+  allocate .. why else free_input
+  raw = target
+  pack output raw
+  convolve .. why else free_both
+  clipped = left +% right
+  if clipped != 0
+    total = samples <<% 1
+    warn_clipping ctx clipped total else invalid
+  release input either
+  forward ctx output status ?
+  return
+  free_both:
+  release output either
+  free_input:
+  release input either
+  return why
+  invalid:
+  release output either
+  release input either
+  fail
+
+extern c output_status ctx -> code = vhp_output_status
+extern c stop_input ctx pad code = vhp_stop_input
+extern c finished ctx index -> done = vhp_ir_finished
+extern c queued ctx pad -> count = vhp_queued
+extern c save_length ctx index count longest = vhp_save_length
+extern c available ctx pad needed = vhp_available
+extern c finish_ir ctx index = vhp_finish_ir
+extern c request ctx pad = vhp_request
+extern c too_long ctx count limit -> status = vhp_too_long
+extern c empty_ir ctx index -> status = vhp_empty_ir
+extern c finish_collection ctx = vhp_finish_collection
+extern c convert ctx ! why = vhp_convert
+extern c take_main ctx -> source ! why = vhp_take_main
+extern c input_status ctx pad -> code pts = vhp_input_status
+extern c publish ctx code pts = vhp_publish
+extern c wanted ctx = vhp_wanted
+
+# Each HRIR stays in its input queue until conversion. Asking whether the
+# queue can supply one more sample distinguishes a growing response from one
+# that has reached EOF. A pending input requests its next frame and yields.
+fn headphone_activate ctx inputs irs complete have previous eof -> status
+  let code source why pts terminal time
+  output_status .. ?
+  if code != 0
+    for pad in 0..inputs
+      stop_input .. ?
+    return 0
+  if !complete
+    longest = previous
+    for index in 0..irs
+      done = finished(ctx, index)?
+      if done == 0
+        pad = index +% 1
+        count = queued(ctx, pad)?
+        if count > 65536
+          too_long ctx count 65536 status ?
+          return
+        longest = max(longest, count)
+        save_length .. ?
+        needed = count +% 1
+        if try invoke available(ctx, pad, needed)
+          finish_ir .. ?
+          if count == 0
+            empty_ir .. status ?
+            return
+        else
+          # The availability probe requires at least one queued sample. An
+          # empty terminal stream must observe its link status directly.
+          if count == 0
+            if try invoke input_status(ctx, pad, terminal, time)
+              if terminal != eof return terminal
+              empty_ir ctx index status ?
+              return
+          request .. ?
+          return 0
+    finish_collection .. ?
+    convert ctx why else native_error
+    goto main
+  if !have return eof
+  main:
+  take_main ctx source why else native_error
+  if source != 0
+    result = deliver(ctx, source)?
+    if (result >> 63) != 0 return result
+  drop(code)
+  input_status ctx 0 code pts else demand
+  publish .. ?
+  return 0
+  demand:
+  if try invoke wanted(ctx)
+    request ctx 0 ?
+  return 0
+  native_error:
+  return why

@@ -1,0 +1,57 @@
+--- a/configure
++++ b/configure
+@@ -238,6 +238,7 @@
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-ripemd  enable checked RIPEMD-128/160/256/320 streams [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
+@@ -2008,6 +2009,7 @@
+ "
+ 
+ EXTERNAL_LIBRARY_VERSION3_LIST="
++    libvive_ripemd
+     gmp
+     libaribb24
+     liblensfun
+@@ -7397,6 +7399,8 @@
+ 
+ enabled whisper           && require_pkg_config whisper "whisper >= 1.7.5" whisper.h whisper_init_from_file_with_params
+ 
++enabled libvive_ripemd && { require libvive_ripemd ripemd_vive.h vive_ripe_init -lvive_ripemd;
++                            avutil_extralibs="$avutil_extralibs libvive_ripemd_extralibs"; }
+ enabled libvpx            && {
+     enabled libvpx_vp8_decoder && {
+         check_pkg_config libvpx_vp8_decoder "vpx >= 1.4.0" "vpx/vpx_decoder.h vpx/vp8dx.h" vpx_codec_vp8_dx ||
+--- a/libavutil/ripemd.c
++++ b/libavutil/ripemd.c
+@@ -37,8 +37,12 @@
+     uint64_t count;       ///< number of bytes in buffer
+     uint8_t  buffer[64];  ///< 512-bit buffer of input values used in hash updating
+     uint32_t state[10];   ///< current hash value
++#if CONFIG_LIBVIVE_RIPEMD
++    uintptr_t mode;
++#else
+     /** function used to update hash for 512-bit input block */
+     void     (*transform)(uint32_t *state, const uint8_t buffer[64]);
++#endif
+ } AVRIPEMD;
+ 
+ const int av_ripemd_size = sizeof(AVRIPEMD);
+@@ -48,6 +52,9 @@
+     return av_mallocz(sizeof(struct AVRIPEMD));
+ }
+ 
++#if CONFIG_LIBVIVE_RIPEMD
++#include "ripemd_adapter.h"
++#else
+ static const uint32_t KA[4] = {
+     0x5a827999, 0x6ed9eba1, 0x8f1bbcdc, 0xa953fd4e
+ };
+@@ -557,3 +564,4 @@
+     for (i = 0; i < ctx->digest_len; i++)
+         AV_WL32(digest + i*4, ctx->state[i]);
+ }
++#endif

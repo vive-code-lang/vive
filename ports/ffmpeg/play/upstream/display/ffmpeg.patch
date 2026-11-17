@@ -1,0 +1,129 @@
+--- a/configure
++++ b/configure
+@@ -230,4 +230,5 @@
+   --enable-libdc1394       enable IIDC-1394 grabbing using libdc1394
+                            and libraw1394 [no]
++  --enable-libvive-ffplay-display  use checked display geometry and uploads in FFplay [no]
+   --enable-libdvdnav       enable libdvdnav, needed for DVD demuxing [no]
+   --enable-libdvdread      enable libdvdread, needed for DVD demuxing [no]
+@@ -2049,4 +2050,5 @@
+     libfreetype
+     libfribidi
++    libvive_ffplay_display
+     libharfbuzz
+     libglslang
+@@ -7247,4 +7249,6 @@
+                              { check_lib libcelt celt/celt.h celt_decoder_create_custom -lcelt0 ||
+                                die "ERROR: libcelt must be installed and version must be >= 0.11.0."; }
++enabled libvive_ffplay_display && { require libvive_ffplay_display vive_ffplay_display.h vive_ffplay_display_rect -lvive_ffplay_display;
++                                    ffplay_extralibs="$ffplay_extralibs libvive_ffplay_display_extralibs"; }
+ enabled libcaca           && require_pkg_config libcaca caca caca.h caca_create_canvas
+ enabled libcodec2         && require libcodec2 codec2/codec2.h codec2_create -lcodec2
+--- a/fftools/ffplay.c
++++ b/fftools/ffplay.c
+@@ -826,6 +826,13 @@
+ }
+ 
++#if CONFIG_LIBVIVE_FFPLAY_DISPLAY
++#include "ffplay_display_bridge.h"
++#endif
++
+ static inline void fill_rectangle(int x, int y, int w, int h)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_DISPLAY
++    vive_ffplay_display_fill(x, y, w, h);
++#else
+     SDL_Rect rect;
+     rect.x = x;
+@@ -835,8 +842,15 @@
+     if (w && h)
+         SDL_RenderFillRect(renderer, &rect);
++#endif
+ }
+ 
+ static int realloc_texture(SDL_Texture **texture, Uint32 new_format, int new_width, int new_height, SDL_BlendMode blendmode, int init_texture)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_DISPLAY
++    uint64_t status;
++    if (!vive_ffplay_display_allocate((uintptr_t)texture, new_format, new_width, new_height,
++                                      blendmode, init_texture, &status)) return -1;
++    return (int)(int64_t)status;
++#else
+     Uint32 format;
+     int access, w, h;
+@@ -859,4 +873,5 @@
+     }
+     return 0;
++#endif
+ }
+ 
+@@ -865,4 +880,10 @@
+                                    int pic_width, int pic_height, AVRational pic_sar)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_DISPLAY
++    uint64_t x, y, w, h;
++    if (vive_ffplay_display_rect(scr_xleft, scr_ytop, scr_width, scr_height, pic_width, pic_height,
++                                pic_sar.num, pic_sar.den, &x, &y, &w, &h))
++        *rect = (SDL_Rect){(int)x, (int)y, (int)w, (int)h};
++#else
+     AVRational aspect_ratio = pic_sar;
+     int64_t width, height, x, y;
+@@ -886,8 +907,16 @@
+     rect->w = FFMAX((int)width,  1);
+     rect->h = FFMAX((int)height, 1);
++#endif
+ }
+ 
+ static void get_sdl_pix_fmt_and_blendmode(int format, Uint32 *sdl_pix_fmt, SDL_BlendMode *sdl_blendmode)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_DISPLAY
++    uint64_t fmt, blend;
++    if (vive_ffplay_display_format(format, &fmt, &blend)) {
++        *sdl_pix_fmt = (Uint32)fmt;
++        *sdl_blendmode = (SDL_BlendMode)blend;
++    }
++#else
+     int i;
+     *sdl_blendmode = SDL_BLENDMODE_NONE;
+@@ -904,8 +933,17 @@
+         }
+     }
++#endif
+ }
+ 
+ static int upload_texture(SDL_Texture **tex, AVFrame *frame)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_DISPLAY
++    uint64_t result;
++    Uint32 format; SDL_BlendMode blend;
++    get_sdl_pix_fmt_and_blendmode(frame->format, &format, &blend);
++    if (!vive_ffplay_display_upload((uintptr_t)tex, (uintptr_t)frame, format, blend,
++                                   frame->width, frame->height, &result)) return -1;
++    return (int)(int64_t)result;
++#else
+     int ret = 0;
+     Uint32 sdl_pix_fmt;
+@@ -938,4 +976,5 @@
+     }
+     return ret;
++#endif
+ }
+ 
+@@ -1378,4 +1417,11 @@
+ static void set_default_window_size(int width, int height, AVRational sar)
+ {
++#if CONFIG_LIBVIVE_FFPLAY_DISPLAY
++    uint64_t w, h;
++    if (vive_ffplay_display_default_size(screen_width, screen_height, width, height, sar.num, sar.den, &w, &h)) {
++        default_width = (int)w;
++        default_height = (int)h;
++    }
++#else
+     SDL_Rect rect;
+     int max_width  = screen_width  ? screen_width  : INT_MAX;
+@@ -1386,4 +1432,5 @@
+     default_width  = rect.w;
+     default_height = rect.h;
++#endif
+ }
+ 

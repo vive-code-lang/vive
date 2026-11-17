@@ -100,7 +100,7 @@ Shared mutable memory also needs an ordering rule. A publisher writes a payload,
 
 ## Source algorithms and native support
 
-SHA-1 and SHA-256 go through the ordinary checked call graph. Portable builds compile the rounds from the port. An explicitly selected native module can execute ISA instructions with the same frame interface. The compiler prepares a checked library worker on its first use for a native byte scan and shares it across exports. For a packed transpose or fused multiply-add, the backend derives vector operations from the checked loop plan and leaves machine instruction selection to LLVM. [SHA-1](../ports/defradb/sha1/rounds.vive) · [SHA-256](../ports/defradb/sha256/rounds.vive) · [Scan lowering](Vive/Core/Native/ScanKernels.lean) · [Packed tiles](Vive/Core/Native/LoopAffine.lean)
+SHA-1 and SHA-256 go through the ordinary checked call graph. Portable builds share the standard library’s checked compression functions. Each accepts the caller’s chaining state and writable message schedule. An explicitly selected native module can execute ISA instructions with the same frame interface. The compiler prepares a checked library worker on its first use for a native byte scan and shares it across exports. For a packed transpose or fused multiply-add, the backend derives vector operations from the checked loop plan and leaves machine instruction selection to LLVM. [SHA-1](std/sha1_rounds.vive) · [SHA-2 compression](std/sha2_rounds.vive) · [Scan lowering](Vive/Core/Native/ScanKernels.lean) · [Packed tiles](Vive/Core/Native/LoopAffine.lean)
 
 Put algorithms, data structures, codecs and application policy in checked Vive
 libraries. Core provides the smallest set of operations needed to express and

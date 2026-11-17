@@ -1,0 +1,151 @@
+--- a/configure
++++ b/configure
+@@ -270,4 +270,5 @@
+   --enable-librabbitmq     enable RabbitMQ library [no]
+   --enable-librav1e        enable AV1 encoding via rav1e [no]
++  --enable-libvive-amplitude use checked audio amplitude filters [no]
+   --enable-librist         enable RIST via librist [no]
+   --enable-librsvg         enable SVG rasterization via librsvg [no]
+@@ -2078,4 +2079,5 @@
+     librabbitmq
+     librav1e
++    libvive_amplitude
+     librist
+     librsvg
+@@ -7362,4 +7364,5 @@
+ enabled librabbitmq       && require_pkg_config librabbitmq "librabbitmq >= 0.7.1" amqp.h amqp_new_connection
+ enabled librav1e          && require_pkg_config librav1e "rav1e >= 0.5.0" rav1e.h rav1e_context_new
++enabled libvive_amplitude  && require_headers amplitude.h
+ enabled librist           && require_pkg_config librist "librist >= 0.2.7" librist/librist.h rist_receiver_create
+ enabled librsvg           && require_pkg_config librsvg librsvg-2.0 librsvg-2.0/librsvg/rsvg.h rsvg_handle_new_from_data
+--- a/libavfilter/Makefile
++++ b/libavfilter/Makefile
+@@ -135,4 +135,16 @@
+ OBJS-$(CONFIG_CRYSTALIZER_FILTER)            += af_crystalizer.o
+ OBJS-$(CONFIG_DCSHIFT_FILTER)                += af_dcshift.o
++
++ifeq ($(CONFIG_LIBVIVE_AMPLITUDE),yes)
++OBJS                                           += vive_amp_amplitude_frame.o
++OBJS-$(CONFIG_ACONTRAST_FILTER)                += vive_amp_contrast_row.o
++OBJS-$(CONFIG_DCSHIFT_FILTER)                  += vive_amp_dcshift_row.o vive_amp_dcshift_threshold.o
++OBJS-$(CONFIG_ACRUSHER_FILTER)                 += vive_amp_crusher_audio.o vive_amp_crusher_config.o
++
++$(SUBDIR)vive_amp_%.o: CPPFLAGS += -DVIVE_AMPLITUDE_KERNEL='"amplitude_workers/vive_$*.c"'
++$(SUBDIR)vive_amp_%.o: $(SRC_PATH)/libavfilter/vive_amplitude_worker.c
++	$(COMPILE_C)
++endif
++
+ OBJS-$(CONFIG_DEESSER_FILTER)                += af_deesser.o
+ OBJS-$(CONFIG_DIALOGUENHANCE_FILTER)         += af_dialoguenhance.o
+--- /dev/null
++++ b/libavfilter/vive_amplitude_worker.c
+@@ -0,0 +1,3 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include <amplitude.h>
++#include VIVE_AMPLITUDE_KERNEL
+--- a/libavfilter/audio.c
++++ b/libavfilter/audio.c
+@@ -31,4 +31,8 @@
+ #include "filters.h"
+ #include "framepool.h"
++
++#if CONFIG_LIBVIVE_AMPLITUDE
++#include "amplitude_frame_io.h"
++#endif
+ 
+ const AVFilterPad ff_audio_default_filterpad[1] = {
+--- a/libavfilter/af_acontrast.c
++++ b/libavfilter/af_acontrast.c
+@@ -29,6 +29,8 @@
+     const AVClass *class;
+     float contrast;
++#if !CONFIG_LIBVIVE_AMPLITUDE
+     void (*filter)(void **dst, const void **src,
+                    int nb_samples, int channels, float contrast);
++#endif
+ } AudioContrastContext;
+ 
+@@ -43,4 +45,7 @@
+ AVFILTER_DEFINE_CLASS(acontrast);
+ 
++#if CONFIG_LIBVIVE_AMPLITUDE
++#include "contrast_adapter.h"
++#else
+ static void filter_flt(void **d, const void **s,
+                        int nb_samples, int channels,
+@@ -161,4 +166,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad inputs[] = {
+     {
+@@ -166,5 +173,7 @@
+         .type         = AVMEDIA_TYPE_AUDIO,
+         .filter_frame = filter_frame,
++#if !CONFIG_LIBVIVE_AMPLITUDE
+         .config_props = config_input,
++#endif
+     },
+ };
+--- a/libavfilter/af_dcshift.c
++++ b/libavfilter/af_dcshift.c
+@@ -44,4 +44,7 @@
+ AVFILTER_DEFINE_CLASS(dcshift);
+ 
++#if CONFIG_LIBVIVE_AMPLITUDE
++#include "dcshift_adapter.h"
++#else
+ static av_cold int init(AVFilterContext *ctx)
+ {
+@@ -115,4 +118,6 @@
+     return ff_filter_frame(outlink, out);
+ }
++#endif
++
+ static const AVFilterPad dcshift_inputs[] = {
+     {
+--- a/libavfilter/af_acrusher.c
++++ b/libavfilter/af_acrusher.c
+@@ -57,4 +57,7 @@
+     double lforate;
+ 
++#if CONFIG_LIBVIVE_AMPLITUDE
++    double vive_state[18];
++#else
+     double sqr;
+     double aa1;
+@@ -66,4 +69,5 @@
+ 
+     LFOContext lfo;
++#endif
+     SRContext *sr;
+ } ACrusherContext;
+@@ -91,4 +95,7 @@
+ AVFILTER_DEFINE_CLASS(acrusher);
+ 
++#if CONFIG_LIBVIVE_AMPLITUDE
++#include "crusher_frame.h"
++#else
+ static double samplereduction(ACrusherContext *s, SRContext *sr, double in)
+ {
+@@ -265,4 +272,6 @@
+ }
+ 
++#endif
++
+ static av_cold void uninit(AVFilterContext *ctx)
+ {
+@@ -272,4 +281,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_AMPLITUDE
+ static int config_input(AVFilterLink *inlink)
+ {
+@@ -305,4 +315,6 @@
+ }
+ 
++#endif
++
+ static int process_command(AVFilterContext *ctx, const char *cmd, const char *args,
+                            char *res, int res_len, int flags)

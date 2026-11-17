@@ -1,0 +1,24 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import frames.vive
+import samples.vive
+
+places: word
+arithmetic wrapping
+
+extern c warn_precision job = ff_vive_tta_enc_precision
+extern c configure job depth frame = ff_vive_tta_enc_configure
+
+# U8, S16 and S32 are the three AVSampleFormat inputs registered by TTA.
+# The last supplies 24 high-order sample bits and diagnoses wider requests.
+fn tta_encoder_start job format rate channels precision invalid -> status
+  if format > 2 return invalid
+  if format == 2 && (precision ^ 0x8000000000000000) > 0x8000000000000018
+    warn_precision job ?
+  kind = format + 1
+  let depth frame
+  invoke tta_encode_config kind rate channels depth frame else unsupported
+  configure job depth frame ?
+  invoke tta_encoder_open job channels status ?
+  return
+  unsupported:
+  return invalid

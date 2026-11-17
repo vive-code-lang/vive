@@ -1,0 +1,92 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/blowfish.c, copyright 2012 Samuel Pitoiset.
+import seed.vive
+import ../overlap_view.vive
+
+places: word
+arithmetic wrapping
+
+private fn mix ctx:mutbytes base x native -> out
+  a = ctx.u32(native)[base + 72 + ((x >> 24) << 2)]?
+  b = ctx.u32(native)[base + 1096 + (((x >> 16) & 255) << 2)]?
+  c = ctx.u32(native)[base + 2120 + (((x >> 8) & 255) << 2)]?
+  d = ctx.u32(native)[base + 3144 + ((x & 255) << 2)]?
+  return (((a + b) ^ c) + d) & 0xffffffff
+
+fn av_blowfish_rounds ctx:mutbytes base left right decrypt native -> low high
+  at, step = base, 4
+  if decrypt
+    at, step = base + 68, 0 - 4
+  x, y = left ^ ctx.u32(native)[at]?, right
+  for pair in 0..8
+    at += step
+    y ^= mix(ctx, base, x, native)? ^ ctx.u32(native)[at]?
+    at += step
+    x ^= mix(ctx, base, y, native)? ^ ctx.u32(native)[at]?
+  return y ^ ctx.u32(native)[at + step]?, x
+
+fn av_blowfish_key ctx:mutbytes prefix suffix:bytes middle shared native
+  # FFmpeg installs the S boxes before reading even the first key byte.
+  for i in 18..1042
+    ctx.u32(native)[i << 2] = blowfish_seed[i]?
+  key_len = prefix.len + shared + suffix.len
+  next = 0
+  for i in 0..18
+    value = 0
+    for j in 0..4
+      value = (value << 8) | ff_overlap_byte(prefix, suffix, ctx, middle, shared, next)?
+      next += 1
+      if next == key_len
+        next = 0
+    ctx.u32(native)[i << 2] = blowfish_seed[i]? ^ value
+  # Successive pairs replace the P array and then the S boxes. The next
+  # encryption reads the newly expanded schedule.
+  left, right = 0, 0
+  for pair in 0..521
+    left, right = av_blowfish_rounds(ctx, 0, left, right, 0, native)?
+    at = pair << 3
+    ctx.u32(native)[at] = left
+    ctx.u32(native)[at + 4] = right
+
+# An overlapping context or IV lives at its actual offset in the same
+# writable view as the output. Ordinary calls borrow the original buffers.
+fn av_blowfish_blocks ctx dst iv:mutbytes prefix suffix:bytes middle shared dst_at ctx_at iv_at alias count cbc decrypt native
+  for block in 0..count
+    pos = block << 3
+    at = dst_at + pos
+    if cbc && !decrypt
+      for i in 0..8
+        byte = ff_overlap_byte(prefix, suffix, dst, middle, shared, pos + i)?
+        if alias
+          byte ^= dst[iv_at + i]?
+        else
+          byte ^= iv[i]?
+        dst[at + i] = byte
+      left, right = dst.u32be[at]?, dst.u32be[at + 4]?
+    else
+      left = ff_overlap_word(prefix, suffix, dst, middle, shared, pos, 4, 1)?
+      right = ff_overlap_word(prefix, suffix, dst, middle, shared, pos + 4, 4, 1)?
+    if alias
+      low, high = av_blowfish_rounds(dst, ctx_at, left, right, decrypt, native)?
+    else
+      low, high = av_blowfish_rounds(ctx, 0, left, right, decrypt, native)?
+    if cbc && decrypt
+      if alias
+        low ^= dst.u32be[iv_at]?
+        high ^= dst.u32be[iv_at + 4]?
+        dst.u32be[iv_at] = left
+        dst.u32be[iv_at + 4] = right
+      else
+        low ^= iv.u32be[0]?
+        high ^= iv.u32be[4]?
+        iv.u32be[0] = left
+        iv.u32be[4] = right
+    dst.u32be[at] = low
+    dst.u32be[at + 4] = high
+    if cbc && !decrypt
+      if alias
+        dst.u32be[iv_at] = low
+        dst.u32be[iv_at + 4] = high
+      else
+        iv.u32be[0] = low
+        iv.u32be[4] = high

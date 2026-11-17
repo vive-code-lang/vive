@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/flacenc.c, Copyright (c) 2006 Justin Ruggles.
+import ../tables.vive
+import ../streaminfo.vive
+
+places: word
+arithmetic wrapping
+
+fn flac_enc_depth sampleBytes requested experimental -> bits code warning
+  if sampleBytes == 2 return 16, 4, 0
+  guard sampleBytes == 4
+  if (requested ^ 0x8000000000000000) < 0x8000000000000018 return 24, 6, 1
+  if requested == 24 return 24, 6, 0
+  if !experimental return 24, 6, 2
+  return 32, 7, 0
+
+# libavutil supplies its channel IDs in the public layout's actual order.
+# Three to six channels have named FLAC layouts. Other admitted counts use
+# the stream's fixed sample order without a layout diagnostic.
+fn flac_enc_layout ids:bytes channels unspecified -> message
+  guard 1 <= channels, channels <= 8
+  if channels < 3 return 0
+  if 6 < channels return 0
+  guard ids.u32le[0] == 0 else unknown
+  guard ids.u32le[4] == 1 else unknown
+  if channels != 4
+    guard ids.u32le[8] == 2 else unknown
+    if channels == 3 return 0
+  if channels == 6
+    guard ids.u32le[12] == 3 else unknown
+  at = (channels - 2) << 2
+  left = ids.u32le[at]
+  right = ids.u32le[at + 4]
+  if left == 4
+    if right == 5 return 0
+  if left == 9
+    if right == 10 return 0
+  unknown:
+  if unspecified return 1
+  return 2
+
+fn flac_enc_rate rate -> code extra
+  guard 0 < rate, rate < 1048576
+  index = 1
+  while index < 12
+    candidate = flac_rate_code[index]
+    if candidate == rate return index, 0
+    index += 1
+  if rate < 255000
+    divmod value rem rate 1000 ?
+    if !rem return 12, value
+  if rate < 655350
+    divmod value rem rate 10 ?
+    if !rem return 14, value
+  if rate < 65535 return 13, rate
+  return 0, 0
+
+private table flac_pred_min u8
+  2 0 0 1 1 1 1 1 1 1 1 1 1
+end
+private table flac_pred_max u8
+  3 4 4 6 8 8 8 8 12 12 12 32 32
+end
+private table flac_order_method u8
+  0 0 0 0 0 0 2 5 2 5 4 5 4
+end
+private table flac_part_max u8
+  2 2 3 3 3 8 8 8 8 8 8 8 8
+end
+
+# Partition ordering is checked before selecting level defaults. Predictor
+# ordering is checked after fixed predictors have clamped their orders.
+# The low byte of diagnostic identifies the error. The next two bytes carry
+# the original minimum and maximum orders when fixed prediction clamps them.
+fn flac_enc_profile requested kind low high method partLow partHigh -> level milliseconds predictor first last search pmin pmax diagnostic
+  resolved, lpc, minimum, maximum, order, partitionMin, partitionMax = requested, kind, low, high, method, partLow, partHigh
+  duration = notice = 0
+  if resolved >= 0x8000000000000000
+    resolved = 5
+  if 12 < resolved
+    notice = 1
+    goto done
+  duration = 105
+  if resolved < 3
+    duration = 27
+  if lpc == 0xffffffffffffffff
+    lpc = 2
+    if resolved < 3
+      lpc = 1
+  if minimum >= 0x8000000000000000
+    minimum = flac_pred_min[resolved]
+  if maximum >= 0x8000000000000000
+    maximum = flac_pred_max[resolved]
+  if order >= 0x8000000000000000
+    order = flac_order_method[resolved]
+  if (partitionMax ^ 0x8000000000000000) < (partitionMin ^ 0x8000000000000000)
+    notice = 2
+    goto done
+  if partitionMin >= 0x8000000000000000
+    partitionMin = 0
+    if resolved < 2
+      partitionMin = 2
+  if partitionMax >= 0x8000000000000000
+    partitionMax = flac_part_max[resolved]
+  if !lpc
+    minimum = maximum = 0
+  if lpc == 1
+    if 4 < minimum
+      notice = minimum << 8
+      minimum = 4
+    if 4 < maximum
+      notice |= maximum << 16
+      maximum = 4
+  if maximum < minimum
+    notice |= 3
+  done:
+  return resolved, duration, lpc, minimum, maximum, order, partitionMin, partitionMax, notice
+
+fn flac_enc_block rate milliseconds requested -> block
+  if requested != 0
+    if requested < 0x8000000000000000
+      guard 16 <= requested, requested <= 65535
+      return requested
+  target = rate * milliseconds / 1000
+  selected, index = 192, 1
+  while index < 16
+    size = flac_block_code[index]
+    if size <= target
+      selected = max(selected, size)
+    index += 1
+  return selected
+
+fn flac_enc_block_code count -> code extra
+  index = 0
+  while index < 16
+    size = flac_block_code[index]
+    if size == count return index, 0
+    index += 1
+  if count <= 256 return 6, count - 1
+  return 7, count - 1
+
+fn flac_enc_frame_limit block channels bits -> size
+  width = channels * bits
+  if channels == 2
+    width += 1
+  return 18 + (channels * ((bits + 14) >> 3)) + ((width * block + 7) >> 3)
+

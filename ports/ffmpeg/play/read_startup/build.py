@@ -11,7 +11,7 @@ from play.refresh.build import arguments, build, register_components
 from upstream.build import prepare
 
 
-def library(link, native, runtime, cc, source=None, flags=()):
+def library(link, native, runtime, cc, source=None, flags=(), *, local_exports=True):
     source = (source or HERE / 'startup.vive').resolve()
     header, adapter = 'vive_ffplay_read_startup.h', 'ffplay_read_startup_vive.h'
     link.mkdir(parents=True, exist_ok=True)
@@ -19,7 +19,8 @@ def library(link, native, runtime, cc, source=None, flags=()):
         shutil.copyfile(HERE / name, link / name)
     policy = (source, ('play_start_match', 'play_start_target', 'play_start_buffer'), ())
     presentation = (source, ('play_read_presentation',), (source,))
-    embed_exports(link / adapter, native, runtime, 'VIVE_FFPLAY_READ_STARTUP_ROOTS', header, [presentation])
+    if local_exports:
+        embed_exports(link / adapter, native, runtime, 'VIVE_FFPLAY_READ_STARTUP_ROOTS', header, [presentation])
     return archive_exports(link, native, runtime, cc, header, 'libvive_ffplay_read_startup.a',
                            [policy, presentation], flags)
 

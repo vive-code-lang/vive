@@ -10,7 +10,7 @@ from avutil.local_exports import archive_exports, embed_exports
 from play.refresh.build import arguments, build
 
 
-def library(link, native, runtime, cc, source=None, flags=()):
+def library(link, native, runtime, cc, source=None, flags=(), *, local_exports=True):
     source = (source or HERE / 'pause.vive').resolve()
     header, adapter = 'vive_ffplay_read_pause.h', 'ffplay_read_pause_vive.h'
     link.mkdir(parents=True, exist_ok=True)
@@ -18,7 +18,8 @@ def library(link, native, runtime, cc, source=None, flags=()):
         shutil.copyfile(HERE / filename, link / filename)
     match = (source, ('play_pause_match',), ())
     reader = (source, ('play_read_pause',), (source,))
-    embed_exports(link / adapter, native, runtime, 'VIVE_FFPLAY_READ_PAUSE_ROOTS', header, [reader])
+    if local_exports:
+        embed_exports(link / adapter, native, runtime, 'VIVE_FFPLAY_READ_PAUSE_ROOTS', header, [reader])
     return archive_exports(link, native, runtime, cc, header, 'libvive_ffplay_read_pause.a',
                            [match, reader], flags)
 

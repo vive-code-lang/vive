@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.264 CABAC luma residual scheduling, adapted from FFmpeg h264_cabac.c.
+# Copyright 2003 Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+extern c clear_dc job plane = ff_vive_avc_luma_clear_dc
+extern c clear_cache job block side = ff_vive_avc_luma_clear_cache
+extern c read_dc job plane category block = ff_vive_avc_luma_dc
+extern c read4 job category block bank qp skip = ff_vive_avc_luma_read4
+extern c read8 job category block bank qp = ff_vive_avc_luma_read8
+
+# 4:4:4 specifies separate context categories for each plane. The groups are
+# DC and AC of Intra16x16, then the ordinary 4x4 and 8x8 transforms.
+private table luma_category u8
+  0 6 10 1 7 11 2 8 12 5 9 13
+end
+
+fn avc_cabac_luma_residual job plane intra16 intra large pattern luma_qp cb_qp cr_qp
+  qp = luma_qp
+  if plane == 1
+    qp = cb_qp
+  if plane == 2
+    qp = cr_qp
+  first = plane << 4
+  if intra16 != 0
+    clear_dc job plane ?
+    category = plane
+    invoke luma_category category ?
+    index = 48 + plane
+    read_dc job plane category index ?
+    if (pattern & 15) == 0
+      clear_cache job first 4 ?
+      return
+    category = 3 + plane
+    invoke luma_category category ?
+    i = 0
+    while i < 16
+      index = first + i
+      read4 job category index plane qp 1 ?
+      i += 1
+    return
+
+  bank = plane
+  if intra == 0
+    bank += 3
+  category = 6 + plane
+  if large != 0
+    category += 3
+  invoke luma_category category ?
+  group = 0
+  while group < 4
+    first4 = first + (group << 2)
+    if (pattern & (1 << group)) == 0
+      clear_cache job first4 2 ?
+    else
+      if large != 0
+        read8 job category first4 bank qp ?
+      else
+        i = 0
+        while i < 4
+          index = first4 + i
+          read4 job category index bank qp 0 ?
+          i += 1
+    group += 1

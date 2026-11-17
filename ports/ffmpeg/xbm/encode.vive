@@ -1,0 +1,40 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+resource XbmPacket read owner:word
+places: word
+arithmetic wrapping
+
+extern c acquire job capacity width h ! code = ff_xbm_get_packet
+extern c header job w h -> at = ff_xbm_header
+extern c row job y width at group room last -> next remaining = ff_xbm_encode_row
+extern c finish job at -> end = ff_xbm_finish
+extern c publish job size = ff_xbm_publish_packet
+extern c discard job = ff_xbm_discard_packet
+
+fn xbm_encode_frame job w h invalid -> code
+  let at next remaining end, packet:XbmPacket
+  width = (w + 7) >> 3
+  group = min(width, 84)
+  lines = h
+  if width > group
+    lines = (width * h + group - 1) / group
+  capacity = lines * (group * 6 + 1) + 106
+  acquire job capacity width h code else done
+  owner = job
+  pack packet owner
+  header job w h at else cancel
+  room, y = group, 0
+  while y < h
+    last = y + 1 == h
+    row job y width at group room last next remaining else cancel
+    at, room = next, remaining
+    drop next, remaining
+    y += 1
+  finish job at end else cancel
+  unpack packet owner
+  code = 0
+  publish owner end -> done, done
+  cancel:
+  unpack packet owner
+  code = invalid
+  discard owner -> done, done
+  done:

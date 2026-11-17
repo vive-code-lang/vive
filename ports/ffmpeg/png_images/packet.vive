@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../png_encode.vive
+import ../../../core/std/byte_copy.vive
+
+places: word
+arithmetic wrapping
+namespace png_registered
+
+# The system zlib stream fills one 4096-byte buffer. Subsequent APNG
+# frames prepend the next sequence number to their compressed fdAT bytes.
+fn compressed src:bytes dst:mutbytes sequence frame_data -> written next
+  let copied
+  size = src.len
+  seq = sequence
+  if frame_data
+    dst.u32be[8] = sequence
+    seq = (seq + 1) & 0xffffffff
+    offset, length, kind = 12, size + 4, 0x66644154
+    goto payload
+  offset, length, kind = 8, size, 0x49444154
+  payload:
+  invoke byte_copy_bulk src dst[offset,size] copied ?
+  invoke png_encode_chunk dst kind length written ?
+  next = seq
+
+fn frame_control dst:mutbytes sequence w h x y num den disposal blend -> written
+  write dst[8] u32be(sequence, w, h, x, y) u16be(num, den) u8(disposal, blend)
+  invoke png_encode_chunk dst 0x6663544c 26 written ?

@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import text.vive
+import colors.vive
+import ../../../core/std/ascii.vive
+
+places: word
+arithmetic wrapping
+
+private fn xpm_name src:bytes at length -> argb
+  lo, hi = 0, 141
+  while lo < hi
+    mid = (lo + hi) >> 1
+    offset = xpm_offsets[mid]
+    i = 0
+    compare:
+    native = xpm_names[offset + i]
+    byte = 0
+    if i < length
+      byte = src[at + i]
+      if byte >= 65 && byte <= 90
+        byte += 32
+    if byte < native
+      hi = mid
+    else
+      if byte > native
+        lo = mid + 1
+      else
+        if byte == 0 return xpm_argb[mid]
+        i += 1
+        goto compare
+  return 0xff000000
+
+private fn xpm_nibble(edit byte)
+  tabulate u8 256
+  digit = 0
+  invoke ascii_radix_digit byte digit else invalid
+  if digit < 16
+    byte = digit
+    return
+  invalid:
+  byte = 0
+
+private fn xpm_color src:bytes at length -> argb
+  if length == 0 return 0xff000000
+  if src[at] != 35
+    return xpm_name(src, at, min(length, 99))?
+  digits = length - 1
+  guard digits in [3,4,6,8] else black
+  step = if digits < 5 then 8 else 4
+  color = if digits == 3 || digits == 6 then 255 else 0
+  pos = at + 1
+  while pos < at + length
+    byte = src[pos]
+    xpm_nibble(edit byte)?
+    if step == 8
+      byte <<= 4
+    color = (color << step) | byte
+    pos += 1
+  return color & 0xffffffff
+  black:
+  return 0xff000000
+
+fn xpm_read_palette src:bytes edit palette:mutbytes at colors cpp big -> after
+  pos, found, n = at, 0, src.len
+  while found < colors
+    quote = xpm_delimiter(src, pos, 34)?
+    key = quote + 1
+    guard key + cpp <= n
+    pos = key + cpp
+    search:
+    guard pos < n, src[pos] != 0
+    if pos + 1 >= n || src[pos] != 99 || src[pos + 1] != 32
+      pos += 1
+      goto search
+    pos += 2
+    end = pos
+    while end < n && src[end] != 0 && src[end] != 34 && src[end] != 32
+      end += 1
+    index = xpm_index(src, key, cpp)?
+    color = xpm_color(src, pos, end - pos)?
+    address = index << 2
+    if big
+      palette.u32be[address] = color
+    else
+      palette.u32le[address] = color
+    comma = xpm_delimiter(src, pos, 44)?
+    pos = comma + 1
+    guard pos < n
+    found += 1
+    drop quote, index, color, comma
+  return pos
+
+fn xpm_read_row src palette:bytes edit dst:mutbytes at cpp -> after
+  guard at < src.len
+  quote = xpm_delimiter(src, at, 34)?
+  pos = quote + 1
+  guard pos < src.len
+  out = 0
+  while out < dst.len
+    index = xpm_index(src, pos, cpp)?
+    color = palette.u32le[index << 2]
+    write dst[edit out] u32le(color)
+    pos += cpp
+    drop index
+  comma = xpm_delimiter(src, pos, 44)?
+  return comma + 1

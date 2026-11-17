@@ -91,7 +91,7 @@ extern c clear_offsets job = ff_vive_hentry_clear_offsets
 extern c execution_mode job -> threaded entries tile_rows tile_columns sync = ff_vive_hentry_mode
 extern c serial_decode job -> status = ff_vive_hentry_serial
 
-fn hevc_slice_entry job -> status
+fn hevc_run_slice_segments job -> status
   first, dependent, type, hardware, scc = slice_flags(job)?
   if first == 0 && dependent == 0
     increment_slice job ?

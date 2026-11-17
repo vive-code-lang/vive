@@ -1,0 +1,53 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c grain_frame job -> count width height depth sub_x sub_y range primary trc space = ff_vive_grain_frame
+extern c grain_entry job i -> kind width height luma chroma sub_x sub_y range primary trc space = ff_vive_grain_entry
+
+private fn compatible wanted actual unknown
+  guard wanted == unknown || actual == unknown || wanted == actual
+
+private fn grain_match job i w_limit h_limit depth sx sy fr fp ft fs -> width_order height_order
+  grain_entry job i kind width height luma chroma gx gy range primary trc space ?
+  w = width ^ 0x8000000000000000
+  h = height ^ 0x8000000000000000
+  guard width == 0 || w <= w_limit
+  guard height == 0 || h <= h_limit
+  static for (wanted, actual, unknown) in [(luma, depth, 0), (chroma, depth, 0), (range, fr, 0), (primary, fp, 2), (trc, ft, 2), (space, fs, 2)]
+    compatible wanted actual unknown
+  guard kind != 0
+  if kind == 1
+    guard gx == sx, gy == sy
+  else if kind == 2
+    guard (gx ^ 0x8000000000000000) <= (sx ^ 0x8000000000000000)
+    guard (gy ^ 0x8000000000000000) <= (sy ^ 0x8000000000000000)
+  return w, h
+
+fn film_grain_select job -> selected
+  grain_frame job n fw fh depth sx sy fr fp ft fs else missing
+  w_limit = fw ^ 0x8000000000000000
+  h_limit = fh ^ 0x8000000000000000
+  best = 0xffffffffffffffff
+  best_w = best_h = i = 0
+  entry:
+  guard i < n else done
+  grain_match job i w_limit h_limit depth sx sy fr fp ft fs w h else skip
+  # Selection is ordered. A candidate wins if either dimension improves;
+  # a tie retains the earliest compatible side-data entry.
+  if best == 0xffffffffffffffff || best_w < w || best_h < h
+    best, best_w, best_h = i, w, h
+  drop(w)
+  drop(h)
+  skip:
+  i +%= 1
+  goto entry
+  done:
+  return best
+  missing:
+  return 0xffffffffffffffff
+
+fn film_grain_defaults dst:mutbytes primaries trc space big
+  for i in 0..dst.len
+    dst[i] = 0
+  static for at in [primaries, trc, space]
+    dst.u32(big)[at] = 2

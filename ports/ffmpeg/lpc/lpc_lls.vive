@@ -1,0 +1,214 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/lls.c, Copyright 2006 Michael Niedermayer.
+import lpc_math.vive
+import lpc_rvv.vive
+
+places: word
+places work:mutbytes
+arithmetic wrapping
+
+# The upper triangle holds the accumulated normal equations. The lower
+# triangle holds their Cholesky factor, sharing the same storage as in LLS.
+private fn cov_index i j -> at = 9216 + ((i * 33 + j) << 3)
+private fn coeff_index row col -> at = (row * 32 + col) << 3
+private fn var_index i -> at = 17928 + (i << 3)
+private fn prev_index i -> at = 18192 + (i << 3)
+private fn ref_index i -> at = 8192 + (i << 3)
+
+# A partially vectorized ordered dot product rounds the bulk products before
+# adding them and contracts the scalar tail. A zero group uses one policy
+# for the entire reduction.
+private fn lls_separate_prefix length mode -> n
+  group = mode >> 8
+  if !group return 0
+  return length - (length % group)
+
+private fn lls_sub_product sum a b fused -> y
+  if fused
+    negative = a ^ 0x8000000000000000
+    return lpc_ffma(negative, b, sum)?
+  product = lpc_fmul(a, b)?
+  return lpc_fsub(sum, product)?
+
+# Each triangular solve subtracts an ordered dot product. The first row
+# can be a column of the covariance matrix; the second is always contiguous.
+private fn lls_sub_dot work initial left right stride length mode -> result
+  separate = lls_separate_prefix(length, mode)?
+  fused = mode & 1
+  sum = initial
+  k = 0
+  while k < length
+    a = work.u64le[left + k * stride]
+    b = work.u64le[right + (k << 3)]
+    if k < separate
+      # The ordered vector prefix rounds a negative product before adding
+      # it. Directed rounding distinguishes this from subtracting a product.
+      neg = a ^ 0x8000000000000000
+      product = lpc_fmul(neg, b)?
+      sum = lpc_fadd(sum, product)?
+    else
+      sum = lls_sub_product(sum, a, b, fused)?
+    k += 1
+  return sum
+
+fn lls_begin work order pass
+  i = 0
+  while i <= order
+    j = i
+    while j <= order
+      at = cov_index(i, j)?
+      work.u64le[at] = 0
+      j += 1
+    i += 1
+  if pass
+    i = 0
+    while i < order
+      at = coeff_index(order - 1, i)?
+      a = work.u64le[at]
+      # The initial Levinson estimate has the opposite sign convention.
+      if pass == 1
+        a ^= 0x8000000000000000
+      at = prev_index(i)?
+      work.u64le[at] = a
+      i += 1
+
+fn lls_evaluate work order mode -> sum
+  if mode & 8
+    at = 0
+    active = lpc_rvv_strip(order)?
+    for k in 0..active
+      work.u64le[8448 + (k << 3)] = 0
+    while at < order
+      vl = lpc_rvv_strip(order - at)?
+      for k in 0..vl
+        j = at + k
+        av = prev_index(j)?
+        a = work.u64le[av]
+        av = var_index(j + 1)?
+        b = work.u64le[av]
+        av = 8448 + (k << 3)
+        prior = work.u64le[av]
+        next = lpc_ffma(a, b, prior)?
+        work.u64le[av] = next
+      at += vl
+    width = active << 3
+    invoke lpc_rvv_sum(work[8448,width], reduced) ?
+    return reduced
+  partial = total = j = 0
+  fused = mode & 1
+  paired = mode & 4
+  if order < 4
+    paired = 0
+  separate = lls_separate_prefix(order, mode)?
+  while j < order
+    av = prev_index(j)?
+    coeff = work.u64le[av]
+    av = var_index(j + 1)?
+    sample = work.u64le[av]
+    if paired
+      term = lpc_fmul(coeff, sample)?
+      if j & 1
+        partial = lpc_fadd(partial, term)?
+      else
+        total = lpc_fadd(total, term)?
+    else
+      select.lt contract j separate 0 fused
+      total = lpc_fmad(coeff, sample, total, contract)?
+    j += 1
+  if paired
+    total = lpc_fadd(total, partial)?
+  return total
+
+fn lls_accumulate work order mode
+  i = 0
+  while i <= order
+    av = var_index(i)?
+    a = work.u64le[av]
+    j = i
+    while j <= order
+      bv = var_index(j)?
+      b = work.u64le[bv]
+      at = cov_index(i, j)?
+      prior = work.u64le[at]
+      next = lpc_fmad(a, b, prior, mode & 2)?
+      work.u64le[at] = next
+      j += 1
+    i += 1
+
+fn lls_solve work order mode
+  fused = mode & 1
+  i = 0
+  while i < order
+    j = i
+    while j < order
+      av = cov_index(i + 1, j + 1)?
+      sum = work.u64le[av]
+      left = cov_index(i + 1, 0)?
+      right = cov_index(j + 1, 0)?
+      sum = lls_sub_dot(work, sum, left, right, 8, i, mode)?
+      diag = cov_index(i + 1, i)?
+      if j == i
+        root = lpc_sqrt_pivot(sum)?
+        work.u64le[diag] = root
+      else
+        d = work.u64le[diag]
+        q = lpc_fdiv(sum, d)?
+        av = cov_index(j + 1, i)?
+        work.u64le[av] = q
+      j += 1
+    i += 1
+  # Forward substitution solves for y. Keep y in coefficient row zero
+  # until the last backward substitution consumes it.
+  i = 0
+  while i < order
+    yi = cov_index(0, i + 1)?
+    sum = work.u64le[yi]
+    left = cov_index(i + 1, 0)?
+    sum = lls_sub_dot(work, sum, left, 0, 8, i, mode)?
+    diag = cov_index(i + 1, i)?
+    d = work.u64le[diag]
+    q = lpc_fdiv(sum, d)?
+    work.u64le[i << 3] = q
+    i += 1
+  j = order
+  while j
+    j -= 1
+    i = j + 1
+    while i
+      i -= 1
+      sum = work.u64le[i << 3]
+      left = cov_index(i + 2, i)?
+      right = coeff_index(j, i + 1)?
+      sum = lls_sub_dot(work, sum, left, right, 264, j - i, mode)?
+      av = cov_index(i + 1, i)?
+      d = work.u64le[av]
+      q = lpc_fdiv(sum, d)?
+      bv = coeff_index(j, i)?
+      work.u64le[bv] = q
+    at = cov_index(0, 0)?
+    variance = work.u64le[at]
+    i = 0
+    while i <= j
+      av = cov_index(i + 1, i + 1)?
+      c = work.u64le[av]
+      bv = coeff_index(j, i)?
+      q = work.u64le[bv]
+      av = cov_index(0, i + 1)?
+      cy = work.u64le[av]
+      twice = lpc_fadd(cy, cy)?
+      sum = lpc_fmad(q, c, twice ^ 0x8000000000000000, fused)?
+      separate = lls_separate_prefix(i, mode)?
+      k = 0
+      while k < i
+        bv = coeff_index(j, k)?
+        b = work.u64le[bv]
+        av = cov_index(k + 1, i + 1)?
+        c = work.u64le[av]
+        twice = lpc_fadd(b, b)?
+        select.lt contract k separate 0 fused
+        sum = lpc_fmad(twice, c, sum, contract)?
+        k += 1
+      variance = lpc_fmad(q, sum, variance, fused)?
+      i += 1
+    av = ref_index(j)?
+    work.u64le[av] = variance

@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+
+resource SgiFrame read owner:word
+places: word
+arithmetic wrapping
+
+extern c acquire job w h channels unit ! reason = ff_sgi_get_frame
+extern c project job plane host_plane active height = ff_sgi_output
+extern c decode job plane y index rows unit rle = ff_sgi_decode_row
+extern c publish job = ff_sgi_publish_frame
+extern c discard job = ff_sgi_discard_frame
+
+fn sgi_decode_frame job, packet:bytes invalid -> code
+  let w h channels unit rle, frame:SgiFrame
+  sgi_header packet w h channels unit rle else bad
+  size = packet.len
+  active = w * unit
+  rows = channels * h
+  needed = if rle == 0 then rows * active else rows << 3
+  add needed needed SgiHeader.extent
+  guard needed <= size else bad
+  acquire job w h channels unit code else done
+  owner = job
+  pack frame owner
+  plane = 0
+  while plane < channels
+    host = plane
+    if channels != 1
+      select.eq host plane 0 2 host
+      select.eq host plane 1 0 host
+      select.eq host plane 2 1 host
+    project job plane host active h else cancel
+    plane += 1
+  plane, index = 0, 0
+  while plane < channels
+    y = h
+    while y
+      y -= 1
+      decode job plane y index rows unit rle else cancel
+      index += 1
+    plane += 1
+  code = size
+  unpack frame owner
+  publish owner -> done, done
+  cancel:
+  unpack frame owner
+  code = invalid
+  discard owner -> done, done
+  bad:
+  code = invalid
+  done:

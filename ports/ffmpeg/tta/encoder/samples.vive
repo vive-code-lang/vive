@@ -1,0 +1,215 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../filter.vive
+import ../../../../core/std/bit_packer.vive
+import ../../../../core/std/crc32.vive
+
+places: word
+arithmetic wrapping
+
+fn tta_encode_config kind rate channels -> depth frame
+  let v b rem
+  guard 1 <= kind
+  guard kind <= 3
+  guard 0 < channels
+  v = rate << 8
+  v &= 0xffffffff
+  sar v v 0 32
+  # FFmpeg's frame calculation uses signed int at this boundary.
+  guard v >= 0x80000000 else positive
+  v = 0 - v
+  divmod b rem v 245 ?
+  b = 0 - b
+  goto done
+  positive:
+  divmod b rem v 245 ?
+  done:
+  depth = kind
+  frame = b
+  return
+
+private fn get_sample src:bytes, at depth big -> sample
+  let v
+  guard depth == 1 else half_or
+  v = src[at]
+  sample = v - 128
+  return
+  half_or:
+  guard depth == 2 else full
+  guard big == 0 else big_half
+  v = src.u16le[at]
+  goto signed_half
+  big_half:
+  v = src.u16be[at]
+  signed_half:
+  sar sample v 0 16
+  return
+  full:
+  guard big == 0 else big_full
+  v = src.u32le[at]
+  goto signed_full
+  big_full:
+  v = src.u32be[at]
+  signed_full:
+  sar sample v 8 32
+  return
+
+private fn codeword dst:mutbytes, edit writer:LEBitWriter, state:mutbytes, residual room -> complete
+  let sign value k0 k border unary limit left mask part pos width low
+  sar sign residual 31 32
+  value = residual & 0xffffffff
+  guard sign == 0 else nonpositive
+  guard value != 0 else prepare
+  value <<= 1
+  value -= 1
+  goto prepare
+  nonpositive:
+  value = 0 - value
+  value <<= 1
+  prepare:
+  value &= 0xffffffff
+  k0 = state.u32le[8]
+  invoke tta_rice_update state[8,8] value ?
+  invoke tta_power k0 border ?
+  guard value < border else deep
+  unary = 0
+  k = k0
+  goto prefix
+  deep:
+  value -= border
+  k = state.u32le[16]
+  invoke tta_rice_update state[16,8] value ?
+  unary = value >> k
+  unary += 1
+  invoke bits_le_position writer pos ?
+  left = room - pos
+  limit = unary + 100
+  guard limit <= left else retry
+  prefix:
+  width = unary + 1
+  width += k
+  guard width <= 32 else long
+  mask = 1 << unary
+  low = mask - 1
+  mask = 1 << k
+  mask -= 1
+  part = value & mask
+  mask = unary + 1
+  part <<= mask
+  part |= low
+  invoke bits_le_append dst writer width part else retry
+  goto done
+  long:
+  guard 32 <= unary else residual
+  invoke bits_le_append dst writer 32 0xffffffff else retry
+  unary -= 32
+  goto long
+  residual:
+  mask = 1 << unary
+  part = mask - 1
+  width = unary + 1
+  invoke bits_le_append dst writer width part else retry
+  invoke bits_le_append dst writer k value else retry
+  done:
+  complete = 1
+  return
+  retry:
+  complete = 0
+  return
+
+private fn packed_rows src:bytes, states dst:mutbytes, channels, edit depth, samples, edit big, edit writer:LEBitWriter -> finished
+  let n cap stride size room i channel offset at total sample next delta saved predictor q shift value complete
+  guard 1 <= channels
+  guard channels <= 2147483647
+  guard 1 <= depth
+  guard depth <= 3
+  guard samples <= 2147483647
+  total = samples * channels
+  guard total <= 2147483647
+  select.eq stride depth 3 4 depth
+  size = total * stride
+  n = src.len
+  guard size <= n
+  size = channels * 120
+  n = states.len
+  guard size <= n
+  cap = dst.len
+  guard cap <= 2147483647
+  room = cap << 3
+  offset = 0
+  while offset != size
+    invoke tta_init_channel states[offset,120] 0 ?
+    offset += 120
+  start:
+  channel = 0
+  i = 0
+  at = 0
+  delta = 0
+  select.eq q depth 1 4 5
+  select.eq shift depth 2 9 10
+  while i != total
+    invoke get_sample src at depth big sample ?
+    at += stride
+    guard channels != 1 else predict
+    n = channel + 1
+    guard n != channels else last
+    invoke get_sample src at depth big next ?
+    delta = next - sample
+    drop next
+    sample = delta
+    goto predict
+    last:
+    sar value delta 31 32
+    value &= 1
+    value = delta + value
+    sar value value 1 32
+    sample -= value
+    predict:
+    offset = channel * 120
+    predictor = states.u32le[offset]
+    sar predictor predictor 0 32
+    saved = sample
+    invoke tta_store32 states offset saved ?
+    value = predictor << q
+    value -= predictor
+    value >>= q
+    sample -= value
+    invoke tta_filter states[offset,120] shift sample 1 ?
+    invoke codeword dst writer states[offset,120] sample room complete ?
+    drop sample
+    guard complete != 0 else more
+    drop complete
+    channel += 1
+    select.eq channel channel channels 0 channel
+    i += 1
+  complete_frame:
+  finished = 1
+  return
+  more:
+  finished = 0
+  return
+
+fn tta_pack src:bytes, states dst:mutbytes, edit channels depth samples big -> written retry
+  let writer:LEBitWriter, valid body size cap crc
+  invoke bits_le_begin 0 writer ?
+  invoke packed_rows src states dst channels depth samples big writer valid else invalid
+  guard valid != 0 else discard
+  invoke bits_le_finish dst writer body else discard
+  size = body + 4
+  cap = dst.len
+  guard size <= cap else more
+  crc = 0xffffffff
+  invoke crc32_ieee_update dst[0,body] crc ?
+  crc ^= 0xffffffff
+  dst.u32le[body] = crc
+  written = size
+  retry = 0
+  return
+  discard:
+  invoke bits_le_cancel writer either
+  more:
+  written = 0
+  retry = 1
+  return
+  invalid:
+  invoke bits_le_cancel writer either
+  fail

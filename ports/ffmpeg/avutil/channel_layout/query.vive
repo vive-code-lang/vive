@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/channel_layout.c, Copyright (c) 2006 Michael Niedermayer.
+import layout.vive
+import names.vive
+import catalog.vive
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+namespace channel
+
+fn index_string entries:bytes, order count mask stride big:word, src names:bytes, catalog_stride limit name_off -> result range
+  raised = 0
+  if order == 2
+    split = 0
+    while split < src.len
+      if src[split] == 64
+        size = min(split, 15)
+        id, raised = parse_range(src, 0, size, names, catalog_stride, limit)?
+        if id == 0xffffffff
+          guard size == 0 else missing
+        begin = split + 1
+        length = src.len - begin
+        guard length != 0, length < 16, count < 0x80000000 else full
+        i = 0
+        while i < count
+          equal = equals(src, begin, length, entries, i * stride + name_off)?
+          if equal != 0
+            if id == 0xffffffff return i, raised
+            actual = at(entries, order, count, mask, stride, big, i)?
+            if actual == id return i, raised
+          i += 1
+        goto full
+      split += 1
+  else
+    guard order == 1 else maybe_ambi
+    goto full
+    maybe_ambi:
+    guard order == 3 else missing
+  full:
+  id, large = parse(src, names, catalog_stride, limit)?
+  raised = (raised << 2) | large
+  if id == 0xffffffff
+    missing:
+    return 0xffffffff, raised
+  i = index(entries, order, count, mask, stride, big, id)?
+  return i, raised
+
+fn standard_lookup value count by_count -> index
+  i = 0
+  while i < count
+    candidate = channel_standard_masks[i]
+    if by_count != 0
+      candidate = bits_count_ones(candidate)?
+    if candidate == value return i
+    i += 1
+  return 0xffffffff
+
+fn mask_count mask -> count
+  guard mask != 0
+  count = bits_count_ones(mask)?
+
+fn setup_map dst:mutbytes count stride big -> ready
+  i = 0
+  while i < count
+    off = i * stride
+    if big == 0
+      dst.u32le[off] = 768
+    else
+      dst.u32be[off] = 768
+    i += 1
+  return 1
+
+fn populate entries:bytes, order count mask stride big:word, dst:mutbytes -> ready
+  i = 0
+  while i < count
+    id = at(entries, order, count, mask, stride, big, i)?
+    off = i * stride
+    if big == 0
+      dst.u32le[off] = id
+    else
+      dst.u32be[off] = id
+    i += 1
+  return 1
+
+
+fn copy_entries src:bytes edit dst:mutbytes
+  byte_copy_into(src, edit dst)?

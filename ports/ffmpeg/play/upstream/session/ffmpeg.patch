@@ -1,0 +1,65 @@
+--- a/configure
++++ b/configure
+@@ -337,4 +337,5 @@
+                            if gnutls, libtls or mbedtls is not used [no]
+   --enable-pocketsphinx    enable PocketSphinx, needed for asr filter [no]
++  --enable-libvive-ffplay-session use checked FFplay session and track lifetime management [no]
+   --disable-sndio          disable sndio support [autodetect]
+   --disable-schannel       disable SChannel SSP, needed for TLS support on
+@@ -2124,4 +2125,5 @@
+ "
+ 
++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_ffplay_session"
+ HWACCEL_AUTODETECT_LIBRARY_LIST="
+     amf
+@@ -7517,4 +7519,7 @@
+ fi
+ 
++enabled libvive_ffplay_session && { require libvive_ffplay_session vive_ffplay_session.h vive_play_session_volume -lvive_ffplay_session;
++                                    ffplay_extralibs="$ffplay_extralibs libvive_ffplay_session_extralibs"; }
++
+ if enabled sdl2; then
+     SDL2_CONFIG="${cross_prefix}sdl2-config"
+--- a/fftools/ffplay.c
++++ b/fftools/ffplay.c
+@@ -1250,4 +1250,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_FFPLAY_SESSION
++#include "ffplay_session_close.h"
++#else
+ static void stream_component_close(VideoState *is, int stream_index)
+ {
+@@ -1370,4 +1373,5 @@
+     exit(0);
+ }
++#endif /* CONFIG_LIBVIVE_FFPLAY_SESSION */
+ 
+ static void sigterm_handler(int sig)
+@@ -2649,4 +2653,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_FFPLAY_SESSION
++#include "ffplay_session_component.h"
++#else
+ static int create_hwaccel(AVBufferRef **device_ctx)
+ {
+@@ -2845,4 +2852,5 @@
+     return ret;
+ }
++#endif /* CONFIG_LIBVIVE_FFPLAY_SESSION */
+ 
+ static int decode_interrupt_cb(void *ctx)
+@@ -3226,3 +3234,6 @@
+ 
++#if CONFIG_LIBVIVE_FFPLAY_SESSION
++#include "ffplay_session_open.h"
++#else
+ static VideoState *stream_open(const char *filename,
+                                const AVInputFormat *iformat)
+@@ -3293,4 +3304,5 @@
+     return is;
+ }
++#endif /* CONFIG_LIBVIVE_FFPLAY_SESSION */
+ 
+ static void stream_cycle_channel(VideoState *is, int codec_type)

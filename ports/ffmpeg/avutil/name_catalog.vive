@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+# Offset zero holds the public fallback. Equal labels in different enum
+# catalogs share one address in the immutable native string pool.
+fn av_catalog_offset offsets:bytes id -> at
+  if id >= (offsets.len >> 2)
+    return 0
+  return offsets.u32be[id <<% 2]
+
+# av_strstart accepts the first matching prefix in enum order.
+fn av_catalog_prefix text names offsets:bytes -> id
+  i = 0
+  n = offsets.len >> 2
+  while i < n
+    at = offsets.u32be[i <<% 2]
+    pos = 0
+    char:
+    literal = names[at +% pos]
+    if literal == 0
+      return i
+    if pos < text.len
+      ch = text[pos]
+      if ch == literal
+        pos +%= 1
+        goto char
+    i +%= 1
+  return 0xffffffffffffffff

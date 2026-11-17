@@ -1,0 +1,205 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg Dynamic Range Meter, Copyright (c) 2018 Paul B Mahol.
+import ../../../../core/std/native/float_to_int.vive
+
+places: word
+places state:mutbytes
+arithmetic wrapping
+
+private ambient sample_count f32.from_u64
+private ambient unsigned f32.from_u32
+private ambient signed_value f32.from_i32
+private ambient rate_value f64.from_i32
+private ambient window_length f64.mul
+private ambient maximum f32.native_expr fmax(fabs(x0), x1)
+private ambient energy f32.native_expr x0 + x1 * x1
+private ambient block_rms f32.native_expr sqrt((bits(0x40000000) * x0) / x1)
+private ambient bin_scale f32.native_expr x0 * bits(0x47000000)
+private ambient top_fifth f32.native_expr bits(0x3e4ccccd) * x0
+private ambient bin_level f32.native_expr x0 / bits(0x47000000)
+private ambient rms_weight f32.native_expr x0 + (x1 * x1) * x2
+private ambient decibels f32.native_expr bits(0x41a00000) * log10(x0 / sqrt(x1 / x2))
+private ambient add f32.add
+private ambient average f32.div
+
+# Each channel stores two word counters, two binary32 accumulators and two
+# histograms covering the inclusive interval of normalized bins [0, 32768].
+fn drmeter_config seconds rate -> window stride
+  let duration hz scaled:f64
+  fp.from_bits duration seconds
+  invoke rate_value rate hz ?
+  invoke window_length duration hz scaled ?
+  native_f64_rint_i64 scaled window ?
+  stride = 24 + 2 * 32769 * 4
+
+private fn hist_addr base rms bin -> offset = base + 24 + (rms * 32769 + bin) * 4
+
+private fn histogram_add state base rms bin
+  at = hist_addr(base, rms, bin)?
+  count = state.u32le[at]?
+  state.u32le[at] = (count + 1) & 0xffffffff
+
+# lrintf uses the caller's rounding mode. Its long result is narrowed to the
+# signed int taken by av_clip before selecting a bin.
+private fn level_bin x:f32 -> bin:word
+  let scaled:f32
+  invoke bin_scale x scaled ?
+  raw = native_f32_rint_i64(scaled)?
+  index = raw & 0xffffffff
+  if index >= 0x80000000 return 0
+  return min(index, 32768)
+
+private fn finish_block state base count, peak sum:f32
+  let population rms:f32
+  invoke sample_count count population ?
+  invoke block_rms sum population rms ?
+  rms_bin = level_bin(rms)?
+  peak_bin = level_bin(peak)?
+  histogram_add state base 1 rms_bin ?
+  histogram_add state base 0 peak_bin ?
+  blocks = state.u64le[base + 8]?
+  state.u64le[base + 8] = blocks + 1
+
+fn drmeter_row src:bytes, state:mutbytes, first step items window big
+  let sample peak sum next:f32
+  count = state.u64le[0]?
+  saved_peak = state.u32le[16]?
+  saved_sum = state.u32le[20]?
+  fp.from_bits peak saved_peak ?
+  fp.from_bits sum saved_sum ?
+  at = first << 2
+  advance = step << 2
+  for i in 0..items
+    raw = src.u32(big)[at]?
+    fp.from_bits sample raw ?
+    invoke maximum sample peak next ?
+    peak = next
+    drop next
+    invoke energy sum sample next ?
+    sum = next
+    drop next, sample
+    count += 1
+    if count >= window
+      finish_block state 0 count peak sum ?
+      count = 0
+      fp.from_bits peak 0 ?
+      fp.from_bits sum 0 ?
+    at += advance
+  state.u64le[0] = count
+  state.u32le[16] = peak.bits
+  state.u32le[20] = sum.bits
+
+resource MeasuredAudio shell:word
+places owned:MeasuredAudio
+extern c inspect_channel ctx raw ch plane first step items window big = vdr_inspect_channel
+extern c send_frame ctx raw -> status = vdr_send_frame
+extern c free_frame raw = vdr_free_frame
+
+private fn forward ctx take owned -> status
+  unpack owned raw
+  send_frame .. ?
+
+private fn discard take owned
+  unpack owned raw
+  free_frame raw either
+
+fn drmeter_frame ctx raw items channels planar window big -> status
+  let owned
+  shell = raw
+  pack owned shell
+  for ch in 0..channels
+    plane = ch
+    first = 0
+    step = 1
+    if !planar
+      plane = 0
+      first = ch
+      step = channels
+    inspect_channel .. else abort
+  forward ctx owned status ?
+  return
+  abort:
+  discard owned either
+  fail
+
+extern c no_data ctx = vdr_no_data
+extern c print_channel ctx number bits = vdr_print_channel
+extern c print_overall ctx bits = vdr_print_overall
+
+# Second-largest block peak, with ties counted separately. A single block
+# leaves the initial full-scale bin selected, as in the original meter.
+private fn second_peak state base -> index
+  i = 32769
+  seen = 0
+  while i
+    i -= 1
+    at = hist_addr(base, 0, i)?
+    count = state.u32le[at]?
+    if count
+      if seen || count > 1 return i
+      seen = 1
+  return 32768
+
+# A tie crossing the loudest-fifth boundary contributes the entire RMS bin.
+private fn rms_total state base last -> sum:f32
+  let amplitude normalized weight next accumulated:f32
+  fp.from_bits accumulated 0 ?
+  if last >> 63 return accumulated
+  i = 32769
+  taken = 0
+  while i && taken < last
+    i -= 1
+    at = hist_addr(base, 1, i)?
+    count = state.u32le[at]?
+    if count
+      invoke unsigned i amplitude ?
+      invoke bin_level amplitude normalized ?
+      invoke unsigned count weight ?
+      invoke rms_weight accumulated normalized weight next ?
+      accumulated = next
+      drop amplitude, normalized, weight, next
+      taken += count
+  sum = accumulated
+
+private fn channel_dr state base count -> result:f32
+  let blocks fifth peak sum bin normalized weight last:f32
+  finished = state.u64le[base + 8]?
+  invoke sample_count finished blocks ?
+  invoke top_fifth blocks fifth ?
+  rounded = native_f32_rint_i64(fifth)?
+  sext target rounded 32
+  raw_peak = state.u32le[base + 16]?
+  raw_sum = state.u32le[base + 20]?
+  fp.from_bits peak raw_peak ?
+  fp.from_bits sum raw_sum ?
+  finish_block state base count peak sum ?
+  state.u64le[base] = 0
+  state.u64le[base + 16] = 0
+  level = second_peak(state, base)?
+  invoke unsigned level bin ?
+  invoke bin_level bin normalized ?
+  rms_total state base target weight ?
+  invoke signed_value target last ?
+  invoke decibels normalized weight last result ?
+
+fn drmeter_report ctx, state:mutbytes, channels stride
+  let total level sum population mean:f32
+  if !channels return
+  fp.from_bits total 0 ?
+  for ch in 0..channels
+    base = ch * stride
+    pending = state.u64le[base]?
+    if !pending
+      no_data ctx ?
+      return
+    channel_dr state base pending level ?
+    invoke add total level sum ?
+    total = sum
+    number = ch + 1
+    bits = level.bits
+    print_channel .. ?
+    drop level, sum
+  invoke unsigned channels population ?
+  invoke average total population mean ?
+  bits = mean.bits
+  print_overall .. ?

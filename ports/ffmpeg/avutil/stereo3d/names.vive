@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg stereo layout names, copyright 2013 Vittorio Giovara.
+table stereo_types u8
+  "2D" 0 "side by side" 0 "top and bottom" 0 "frame alternate" 0
+  "checkerboard" 0 "side by side (quincunx subsampling)" 0
+  "interleaved lines" 0 "interleaved columns" 0 "unspecified" 0
+end
+table stereo_views u8
+  "packed" 0 "left" 0 "right" 0 "unspecified" 0
+end
+table stereo_eyes u8
+  "none" 0 "left" 0 "right" 0
+end
+table stereo_fallback u8
+  "unknown" 0
+end

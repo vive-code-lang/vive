@@ -1,0 +1,345 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import lookup.vive
+import ../../../../core/std/byte_copy.vive
+
+# A pending key or value either becomes one entry's property or is freed.
+resource DictText ptr:word
+
+extern c duplicate source:word -> ptr:word = vive_dict_dup
+extern c release take ptr:word = vive_dict_release
+extern c table owner:word -> dictionary:word = vive_dict_table
+extern c create owner:word -> dictionary:word = vive_dict_create
+extern c dispose owner dictionary:word = vive_dict_dispose
+extern c reserve dictionary count:word = vive_dict_reserve
+extern c detach dictionary entry last:word -> key value:word = vive_dict_detach
+extern c install dictionary index count key value:word = vive_dict_install
+extern c value_at entry:word -> ptr:word = vive_dict_value
+extern c equal_text a b:word -> same:word = vive_dict_equal
+extern c text_len text:word -> size:word = vive_dict_len
+extern c resize_value entry size:word = vive_dict_resize_value
+extern c copy_one owner source index flags:word -> result:word = vive_dict_copy_one
+extern c append_suffix entry at source size:word = vive_dict_suffix
+
+fn dict_copy_bytes(edit src:bytes, edit dst:mutbytes) -> written:word
+  invoke byte_copy(src, dst, written) ?
+  return
+
+private fn dict_acquire(edit source:word, transfer:word) -> owned:DictText
+  let ptr absent adoptedPtr:word
+  guard source == 0 -> adopted, decision
+  decision:
+  guard transfer == 0 -> copy, adopted
+  adopted:
+  adoptedPtr = source
+  pack(owned, adoptedPtr)
+  return
+  copy:
+  invoke duplicate(source, ptr) else failed
+  pack(owned, ptr)
+  return
+  failed:
+  absent = 0
+  pack(owned, absent)
+  return
+
+private fn dict_borrow(edit owned:DictText) -> ptr:word
+  let raw:word
+  unpack(owned, raw)
+  ptr = raw
+  pack(owned, raw)
+  return
+
+private fn dict_drop(take owned:DictText)
+  let raw:word
+  unpack(owned, raw)
+  invoke release(raw) -> done, done
+  done:
+  return
+
+private fn dict_take_entry(edit dictionary entry last:word) -> name:DictText, data:DictText
+  let key value:word
+  invoke detach(dictionary, entry, last, key, value) ?
+  pack(name, key)
+  pack(data, value)
+  return
+
+private fn dict_keep_appended(take old:DictText, edit incoming:DictText)
+  let expanded raw:word
+  unpack(old, expanded)
+  unpack(incoming, raw)
+  invoke release(raw) -> keep, keep
+  keep:
+  pack(incoming, expanded)
+  return
+
+private fn dict_retire(edit dictionary entry last:word, appended:word, edit incoming:DictText)
+  let name data:DictText
+  invoke dict_take_entry(dictionary, entry, last, name, data) ?
+  guard appended == 0 -> discard, keep
+  discard:
+  invoke dict_drop(data) -> key, key
+  keep:
+  invoke dict_keep_appended(data, incoming) -> key, key
+  key:
+  invoke dict_drop(name) -> done, done
+  done:
+  return
+
+private fn dict_put(edit dictionary index count:word, edit name data:DictText)
+  let key value transferred empty:word
+  invoke dict_borrow(name, key) ?
+  invoke dict_borrow(data, value) ?
+  invoke install(dictionary, index, count, key, value) ?
+  empty = 0
+  unpack(name, transferred)
+  pack(name, empty)
+  unpack(data, transferred)
+  empty = 0
+  pack(data, empty)
+  return
+
+# MULTIKEY skips replacement. With DEDUP, only the same value of a matching
+# key suppresses insertion. Match-case and ignore-suffix apply to that search.
+private fn dict_select(edit dictionary key value flags width:word) -> found:word, duplicate:word
+  let previous entry flag other same:word
+  previous = 0
+  flag = flags & 64
+  guard flag == 0 -> single, multi
+  single:
+  invoke dict_find(dictionary, key, previous, width, flags, found) ?
+  duplicate = 0
+  return
+  multi:
+  flag = flags & 128
+  guard flag == 0 -> absent, search
+  search:
+  invoke dict_find(dictionary, key, previous, width, flags, entry) ?
+  guard entry == 0 -> absent, compare
+  compare:
+  invoke value_at(entry, other) ?
+  guard value == other -> repeated, nullable
+  nullable:
+  guard value == 0 -> next, readable
+  readable:
+  guard other == 0 -> next, spelling
+  spelling:
+  invoke equal_text(value, other, same) ?
+  guard same == 0 -> drop_match, repeated
+  drop_match:
+  drop(same)
+  next:
+  previous = entry
+  drop(entry)
+  drop(other)
+  goto search
+  repeated:
+  found = 0
+  duplicate = 1
+  return
+  absent:
+  found = 0
+  duplicate = 0
+  return
+
+private fn dict_append_value(edit entry incoming:word) -> status:word
+  let old n extra bytes total:word
+  invoke value_at(entry, old) ?
+  invoke text_len(old, n) ?
+  invoke text_len(incoming, extra) ?
+  bytes = extra +% 1
+  guard bytes == 0 -> no_memory, room
+  room:
+  total = n +% bytes
+  guard total < bytes -> no_memory, grow
+  grow:
+  invoke resize_value(entry, total) else no_memory
+  invoke append_suffix(entry, n, incoming, bytes) else invalid
+  status = 0
+  return
+  invalid:
+  status = 0xffffffea
+  return
+  no_memory:
+  status = 0xfffffff4
+  return
+
+# An empty deletion still creates and then destroys an empty dictionary.
+# Existing entries are removed by exchanging the final entry into their slot.
+private fn dict_apply(edit owner dictionary key value flags width:word, edit name data:DictText) -> status:word, skipped:word
+  let copyKey copyValue tag same d made base count flag last added next append result:word
+  guard key == 0 -> invalid, copies
+  copies:
+  invoke dict_borrow(name, copyKey) ?
+  invoke dict_borrow(data, copyValue) ?
+  guard copyKey == 0 -> no_memory, value_check
+  value_check:
+  guard value == 0 -> select, value_copy
+  value_copy:
+  guard copyValue == 0 -> no_memory, select
+  select:
+  invoke dict_select(dictionary, key, value, flags, width, tag, same) ?
+  guard same == 0 -> open, skipped_entry
+  open:
+  d = dictionary
+  guard d == 0 -> allocate, layout
+  allocate:
+  invoke create(owner, made) else no_memory
+  d = made
+  layout:
+  invoke dict_info(d, base, count) ?
+  guard tag == 0 -> missing, present
+  present:
+  flag = flags & 16
+  guard flag == 0 -> replace, skipped_entry
+  replace:
+  append = 0
+  guard copyValue == 0 -> retire, append_flag
+  append_flag:
+  flag = flags & 32
+  guard flag == 0 -> retire, combine
+  combine:
+  invoke dict_append_value(tag, copyValue, result) ?
+  guard result == 0 -> combined, failed_append
+  failed_append:
+  status = result
+  skipped = 0
+  return
+  combined:
+  append = 1
+  retire:
+  guard 0 < count
+  last = count -% 1
+  invoke dict_retire(d, tag, last, append, data) ?
+  added = last
+  goto insert
+  missing:
+  guard copyValue == 0 -> done, capacity
+  capacity:
+  guard count < 0x7fffffff -> grow, no_memory
+  grow:
+  next = count +% 1
+  invoke reserve(d, next) else no_memory
+  added = count
+  insert:
+  guard copyValue == 0 -> done, publish
+  publish:
+  next = added +% 1
+  invoke dict_put(d, added, next, name, data) ?
+  goto done
+  skipped_entry:
+  status = 0
+  skipped = 1
+  return
+  done:
+  status = 0
+  skipped = 0
+  return
+  no_memory:
+  status = 0xfffffff4
+  skipped = 0
+  return
+  invalid:
+  status = 0xffffffea
+  skipped = 0
+  return
+
+private fn dict_cleanup(edit owner:word)
+  let d base count:word
+  invoke table(owner, d) ?
+  guard d == 0 -> done, present
+  present:
+  invoke dict_info(d, base, count) ?
+  guard count == 0 -> empty, done
+  empty:
+  invoke dispose(owner, d) ?
+  done:
+  return
+
+fn dict_set(edit owner dictionary key value flags width:word) -> status:word
+  let takeKey takeValue:word, name data:DictText, result skipped code:word
+  takeValue = flags & 8
+  takeKey = flags & 4
+  guard takeValue == 0 -> acquire, both_flags
+  both_flags:
+  guard takeKey == 0 -> acquire, colliding
+  colliding:
+  guard key == value -> one_owner, acquire
+  one_owner:
+  takeValue = 0
+  acquire:
+  invoke dict_acquire(value, takeValue, data) ?
+  invoke dict_acquire(key, takeKey, name) else lost_key
+  invoke dict_apply(owner, dictionary, key, value, flags, width, name, data, result, skipped) else invalid
+  code = result
+  guard skipped == 0 -> cleanup, skip
+  skip:
+  invoke dict_drop(name) -> skip_value, skip_value
+  skip_value:
+  invoke dict_drop(data) -> done, done
+  invalid:
+  code = 0xffffffea
+  cleanup:
+  invoke dict_drop(data) -> empty, empty
+  empty:
+  invoke dict_cleanup(owner) else cleanup_failed
+  invoke dict_drop(name) -> done, done
+  done:
+  status = code
+  return
+  cleanup_failed:
+  invoke dict_drop(name) -> failed, failed
+  lost_key:
+  invoke dict_drop(data) -> failed, failed
+  failed:
+  fail
+
+fn dict_clear(edit owner:word, width:word) -> cleared:word
+  let d base count left last offset entry:word, name data:DictText
+  invoke table(owner, d) ?
+  guard d == 0 -> empty, fields
+  fields:
+  invoke dict_info(d, base, count) ?
+  left = count
+  loop:
+  guard left == 0 -> destroy, take
+  take:
+  last = left -% 1
+  offset = last *% width
+  entry = base +% offset
+  invoke dict_take_entry(d, entry, last, name, data) ?
+  invoke dict_drop(name) -> value, value
+  value:
+  invoke dict_drop(data) -> advance, advance
+  advance:
+  left = last
+  goto loop
+  destroy:
+  invoke dispose(owner, d) ?
+  cleared = count
+  return
+  empty:
+  cleared = 0
+  return
+
+# Source entries are borrowed. Snapshot the count and reopen each source
+# index after mutation, including when a MULTIKEY self-copy moves the array.
+fn dict_copy(edit owner source:word, flags:word) -> status:word
+  let base count index copying result:word
+  invoke dict_info(source, base, count) ?
+  copying = flags & 0xfffffff3
+  index = 0
+  loop:
+  guard index < count -> copy, done
+  copy:
+  invoke copy_one(owner, source, index, copying, result) ?
+  guard result == 0 -> next, failed
+  next:
+  drop(result)
+  index = index +% 1
+  goto loop
+  failed:
+  status = result
+  return
+  done:
+  status = 0
+  return

@@ -3,13 +3,15 @@ places: word
 places src:bytes
 
 # The range decoder carries its unread bit index, one-byte interval and code
-# value in one word. Normalization occurs when the next symbol is requested.
+# value in one word. The high bit selects FFmpeg's zero-filled range-coder
+# tail. Normalization occurs when the next symbol is requested.
 namespace vp8
 
 fn start src -> state = 0x8ff00 + Word(src[0])
 
 fn bit src edit state, prob -> bit
-  pos = state >> 16
+  zero_tail = state & 0x8000000000000000
+  pos = (state & 0x7fffffffffffffff) >> 16
   range = state >> 8 & 255
   value = state & 255
   while 128 > range
@@ -18,9 +20,10 @@ fn bit src edit state, prob -> bit
     if at >= size
       # Seven zero lookahead bits can resolve the final coded byte. Requesting
       # another full byte beyond the partition indicates truncated entropy.
-      size <<%= 3
-      size +%= 7
-      guard pos < size
+      if !zero_tail
+        size <<%= 3
+        size +%= 7
+        guard pos < size
       next = 0
       goto append
     next = src[at]
@@ -39,9 +42,17 @@ fn bit src edit state, prob -> bit
   range -%= split
   value -%= split
   save:
-  state = pos <<% 16
+  state = (pos <<% 16) | zero_tail
   range <<%= 8
   state = state +% range +% value
+
+# FFmpeg fetches the first three bytes, then two bytes per refill. Its
+# range-end observation becomes true after the last fetched bit normalizes.
+fn end_position bytes -> limit = max(3, bytes | 1) <<% 3
+
+fn at_end state limit -> reached
+  position = (state & 0x7fffffffffffffff) >> 16
+  return limit <= position
 
 signature vp8_signature src edit state, width -> value
 fn literal: vp8_signature

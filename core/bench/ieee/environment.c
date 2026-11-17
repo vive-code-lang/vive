@@ -24,6 +24,9 @@ bool vv_test_environment(uint64_t mode) {
     ++callbacks;
     assert(!fesetround(FE_UPWARD));
     flush_subnormals();
+#if defined(__riscv) && defined(__riscv_flen) && __riscv_flen >= 64
+    assert(!feraiseexcept(FE_INVALID));
+#endif
     return mode != 0;
 }
 
@@ -43,10 +46,15 @@ static void *check_thread(void *argument) {
     const uintptr_t mode = (uintptr_t)argument;
     fenv_t saved;
     assert(!fegetenv(&saved));
+#if defined(__riscv) && defined(__riscv_flen) && __riscv_flen >= 64
+    vv_ieee_restore(mode);
+    vv_ieee_status_restore(FE_DIVBYZERO);
+#else
     if (mode == 1) assert(!fesetround(FE_UPWARD));
     if (mode == 2) flush_subnormals();
 #if defined(__linux__) && defined(__x86_64__)
     if (mode == 3) feenableexcept(FE_INVALID);
+#endif
 #endif
     raw_transport();
     for (unsigned success = 0; success < 2; ++success) {
@@ -61,6 +69,15 @@ static void *check_thread(void *argument) {
             assert(!ok && out == 123 && bytes[0] == 7 && bytes[1] == 11);
             assert(!callbacks && !vv_ieee_admitted());
         }
+#if defined(__riscv) && defined(__riscv_flen) && __riscv_flen >= 64
+        assert(vv_ieee_save() == mode);
+        unsigned flags = vv_ieee_status_read();
+        assert(flags & FE_DIVBYZERO);
+        if (mode == 0)
+            assert(flags & FE_INVALID);
+        else
+            assert(flags == FE_DIVBYZERO);
+#endif
     }
     assert(!fesetenv(&saved));
     return NULL;
@@ -70,8 +87,11 @@ int main(void) {
     unsigned count = 3;
 #if defined(__linux__) && defined(__x86_64__)
     count = 4;
+#elif defined(__riscv) && defined(__riscv_flen) && __riscv_flen >= 64
+    /* Exercise every FRM encoding, including RMM and reserved encodings. */
+    count = 8;
 #endif
-    pthread_t threads[4];
+    pthread_t threads[8];
     for (uintptr_t i = 0; i < count; ++i)
         assert(!pthread_create(&threads[i], NULL, check_thread, (void *)i));
     for (unsigned i = 0; i < count; ++i) assert(!pthread_join(threads[i], NULL));

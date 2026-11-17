@@ -1,0 +1,41 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-stereo3d enable the Surface stereoscopic metadata API [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_stereo3d
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_stereo3d && { require libvive_stereo3d vive_stereo3d.h vive_stereo_name -lvive_stereo3d;
++    avutil_extralibs="$avutil_extralibs libvive_stereo3d_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavutil/stereo3d.c
++++ b/libavutil/stereo3d.c
+@@ -19,4 +19,5 @@
+  */
+ 
++#include "config.h"
+ #include <string.h>
+ 
+@@ -27,4 +28,7 @@
+ #include "stereo3d.h"
+ 
++#if CONFIG_LIBVIVE_STEREO3D
++#include <stereo3d_adapter.h>
++#else
+ static void get_defaults(AVStereo3D *stereo)
+ {
+@@ -150,2 +154,3 @@
+     return -1;
+ }
++#endif
