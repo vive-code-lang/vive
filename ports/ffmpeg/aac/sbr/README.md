@@ -13,4 +13,4 @@ python3 ports/ffmpeg/aac/sbr/tests/syntax.py "$STOCK" "$VIVE" "$LINK"
 make -C "$VIVE" fate-aac SAMPLES="$SAMPLES"
 ```
 
-Band construction, QMF and reconstruction kernels have their own entry points in FFmpeg.
+The frequency planner derives the high-, low-, noise- and limiter-band edges from the stream's sampling frequency and spectrum parameters. It constructs source patches for high-frequency generation. The floating profile uses the platform's binary32 logarithm and power functions. The fixed profile computes its specified integer logarithm and exponential recurrences. [Frequency tables and patch construction](bands.vive) · [Band arithmetic](bandmath.vive)

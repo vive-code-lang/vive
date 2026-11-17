@@ -28,6 +28,19 @@ def check(stock, checked, link, cc):
                             stock / 'libavcodec/libavcodec.a', stock / 'libavutil/libavutil.a',
                             '-lm', '-pthread', '-o', driver], check=True)
             subprocess.run([driver], check=True)
+            file = 'aacsbr_fixed.c' if fixed else 'aacsbr.c'
+            arithmetic = (source / 'libavcodec' / file).read_text()
+            start = 'static const int CONST_LN2' if fixed else 'static void make_bands('
+            math = arithmetic[arithmetic.index(start):arithmetic.index('/// Dequantization and stereo decoding')]
+            limiter = original[original.index('static int qsort_comparison_function_int16('):
+                               original.index('static unsigned int read_sbr_header(')]
+            bands = original[original.index('static int array_min_int16('):
+                             original.index('static av_always_inline void get_bits1_vector(')]
+            (work / 'stock_bands.inc').write_text(math + limiter + bands)
+            subprocess.run([*flags, f'-DUSE_FIXED={fixed}', here / 'bands_client.c',
+                            link / 'libvive_aac_sbr.a', stock / 'libavutil/libavutil.a',
+                            '-lm', '-pthread', '-o', driver], check=True)
+            subprocess.run([driver], check=True)
 
 
 if __name__ == '__main__':

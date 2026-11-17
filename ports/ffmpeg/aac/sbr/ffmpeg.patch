@@ -21,29 +21,45 @@
                                 require libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine -lmysofa $zlib_extralibs; }
 --- a/libavcodec/aacsbr_template.c
 +++ b/libavcodec/aacsbr_template.c
-@@ -186,4 +186,7 @@
+@@ -120,4 +120,7 @@
  }
  
++#if CONFIG_LIBVIVE_AAC_SBR
++#include <aac_sbr_bands_adapter.h>
++#else
+ static int qsort_comparison_function_int16(const void *a, const void *b)
+ {
+@@ -185,5 +188,9 @@
+     }
+ }
+-
++#endif
++
 +#if CONFIG_LIBVIVE_AAC_SBR
 +#include <aac_sbr_header_adapter.h>
 +#else
  static unsigned int read_sbr_header(SpectralBandReplication *sbr,
                                      GetBitContext *gb, int is_usac)
-@@ -246,4 +249,5 @@
+@@ -246,4 +253,7 @@
      return get_bits_count(gb) - cnt;
  }
++
++#if !CONFIG_LIBVIVE_AAC_SBR
 +#endif
  
  static int array_min_int16(const int16_t *array, int nel)
-@@ -622,4 +626,7 @@
+@@ -621,5 +631,9 @@
+     return 0;
  }
- 
+-
++#endif
++
 +#if CONFIG_LIBVIVE_AAC_SBR
 +#include <aac_sbr_spectral_adapter.h>
 +#else
  static av_always_inline void get_bits1_vector(GetBitContext *gb, uint8_t *vec,
                                                int elements)
-@@ -963,5 +970,9 @@
+@@ -963,5 +977,9 @@
      return 0;
  }
 -
@@ -54,7 +70,7 @@
 +#else
  static void read_sbr_extension(AACDecContext *ac, SpectralBandReplication *sbr,
                                 GetBitContext *gb,
-@@ -1354,4 +1365,5 @@
+@@ -1354,4 +1372,5 @@
  }
  #endif
 +#endif
@@ -76,3 +92,31 @@
 +#endif
  
  av_cold void ff_ps_init_common(void)
+--- a/libavcodec/aacsbr.c
++++ b/libavcodec/aacsbr.c
+@@ -65,4 +65,5 @@
+ static void aacsbr_func_ptr_init(AACSBRContext *c);
+ 
++#if !CONFIG_LIBVIVE_AAC_SBR
+ static void make_bands(int16_t* bands, int start, int stop, int num_bands)
+ {
+@@ -82,4 +83,5 @@
+     bands[num_bands-1] = stop - previous;
+ }
++#endif
+ 
+ /// Dequantization and stereo decoding (14496-3 sp04 p203)
+--- a/libavcodec/aacsbr_fixed.c
++++ b/libavcodec/aacsbr_fixed.c
+@@ -72,4 +72,5 @@
+ 
+ static void aacsbr_func_ptr_init(AACSBRContext *c);
++#if !CONFIG_LIBVIVE_AAC_SBR
+ static const int CONST_LN2       = Q31(0.6931471806/256);  // ln(2)/256
+ static const int CONST_RECIP_LN2 = Q31(0.7213475204);      // 0.5/ln(2)
+@@ -147,4 +148,5 @@
+     bands[num_bands-1] = stop - previous;
+ }
++#endif
+ 
+ /// Dequantization and stereo decoding (14496-3 sp04 p203)

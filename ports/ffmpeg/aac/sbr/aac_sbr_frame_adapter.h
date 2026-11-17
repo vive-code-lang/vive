@@ -91,7 +91,24 @@ SBR_ACTION(master)
 SBR_ACTION(derived)
 {
     FFViveSBRFrame *f = sbr_frame(handle);
-    return sbr_make_f_derived(f->ac, f->s) >= 0;
+    return sbr_derive_bands(f->ac, f->s) >= 0;
+}
+SBR_ACTION(patches)
+{
+    FFViveSBRFrame *f = sbr_frame(handle);
+    return sbr_hf_calc_npatches(f->ac, f->s) >= 0;
+}
+SBR_ACTION(limiter)
+{
+    sbr_make_f_tablelim(sbr_frame(handle)->s);
+    return true;
+}
+SBR_ACTION(reset_noise_indices)
+{
+    SBRData *d = sbr_frame(handle)->s->data;
+    d[0].f_indexnoise = 0;
+    d[1].f_indexnoise = 0;
+    return true;
 }
 SBR_SERVICE(grid, uint64_t ch)
 {

@@ -28,6 +28,9 @@ static for mode in [float, fixed]
   extern c header_{mode} job usac -> count = ff_vive_sbr_{mode}_header
   extern c master_{mode} job = ff_vive_sbr_{mode}_master
   extern c derived_{mode} job = ff_vive_sbr_{mode}_derived
+  extern c patches_{mode} job = ff_vive_sbr_{mode}_patches
+  extern c limiter_{mode} job = ff_vive_sbr_{mode}_limiter
+  extern c reset_noise_indices_{mode} job = ff_vive_sbr_{mode}_reset_noise_indices
   extern c grid_{mode} job channel = ff_vive_sbr_{mode}_grid
   extern c deltas_{mode} job channel independent = ff_vive_sbr_{mode}_deltas
   extern c inverse_{mode} job channel = ff_vive_sbr_{mode}_inverse
@@ -41,6 +44,9 @@ static for mode in [float, fixed]
   private fn reset_tables_{mode} job
     master_{mode} job else invalid
     derived_{mode} job else invalid
+    patches_{mode} job else invalid
+    limiter_{mode} job ?
+    reset_noise_indices_{mode} job ?
     return
     invalid:
     diagnostic_{mode} job 0 0 0 ?
