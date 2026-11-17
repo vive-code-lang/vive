@@ -148,8 +148,25 @@ static void write_case(int buffer, int direct, int seek, int fail)
     free_io(&io);
 }
 
+static void short_probes(void)
+{
+    static const uint8_t signature[] = { 'D', 'K', 'I', 'F', 0, 0, 32, 0 };
+    uint8_t padded[sizeof(signature) + AVPROBE_PADDING_SIZE] = { 0 };
+    const AVInputFormat *ivf = av_find_input_format("ivf");
+    for (int n = 0; n <= (int)sizeof(signature); ++n) {
+        int score = 0;
+        memcpy(padded, signature, n);
+        AVProbeData p = { .filename = "", .buf = padded, .buf_size = n };
+        const AVInputFormat *format = av_probe_input_format3(&p, 1, &score);
+        printf("probe %d %d %d\n", n, format == ivf, score);
+        if (n >= 7)
+            av_assert0(format == ivf && score == AVPROBE_SCORE_MAX - 2);
+    }
+}
+
 int main(void)
 {
+    short_probes();
     uint8_t data[76] = {0};
     memcpy(data, "DKIF\0\0\x20\0VP80", 12);
     AV_WL16(data + 12, 17); AV_WL16(data + 14, 15);
