@@ -1,0 +1,91 @@
+--- a/configure
++++ b/configure
+@@ -281,4 +281,5 @@
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
++  --enable-libvive-riff-codec use checked RIFF codec headers and identifiers [no]
+   --enable-libssh          enable SFTP protocol via libssh [no]
+   --enable-libsvtav1       enable AV1 encoding via SVT [no]
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_riff_codec
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_riff_codec && { require libvive_riff_codec riff_codec/abi.h vive_riff_guid_read_result -lvive_riff_codec;
++                                avformat_extralibs="$avformat_extralibs libvive_riff_codec_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/riffdec.c
++++ b/libavformat/riffdec.c
+@@ -20,4 +20,5 @@
+  */
+ 
++#include "config.h"
+ #include "libavutil/avassert.h"
+ #include "libavutil/dict.h"
+@@ -31,4 +32,7 @@
+ #include "riff.h"
+ 
++#if CONFIG_LIBVIVE_RIFF_CODEC
++#include <riff_codec/read_guid.h>
++#else
+ int ff_get_guid(AVIOContext *s, ff_asf_guid *g)
+ {
+@@ -51,4 +55,5 @@
+     return AV_CODEC_ID_NONE;
+ }
++#endif
+ 
+ /* We could be given one of the three possible structures here:
+@@ -236,4 +241,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_RIFF_CODEC
++#include <riff_codec/read_bitmap.h>
++#else
+ int ff_get_bmp_header(AVIOContext *pb, AVStream *st, uint32_t *size)
+ {
+@@ -254,4 +262,5 @@
+     return tag1;
+ }
++#endif
+ 
+ int ff_read_riff_info(AVFormatContext *s, int64_t size)
+--- a/libavformat/riffenc.c
++++ b/libavformat/riffenc.c
+@@ -20,4 +20,5 @@
+  */
+ 
++#include "config.h"
+ #include "libavutil/channel_layout.h"
+ #include "libavutil/dict.h"
+@@ -226,4 +227,7 @@
+ 
+ /* BITMAPINFOHEADER header */
++#if CONFIG_LIBVIVE_RIFF_CODEC
++#include <riff_codec/write_bitmap.h>
++#else
+ void ff_put_bmp_header(AVIOContext *pb, AVCodecParameters *par,
+                        int for_asf, int ignore_extradata, int rgb_frame_is_flipped)
+@@ -314,4 +318,5 @@
+     *au_rate  /= gcd;
+ }
++#endif
+ 
+ void ff_riff_write_info_tag(AVIOContext *pb, const char *tag, const char *str)
+@@ -369,4 +374,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_RIFF_CODEC
++#include <riff_codec/write_guid.h>
++#else
+ void ff_put_guid(AVIOContext *s, const ff_asf_guid *g)
+ {
+@@ -384,2 +392,3 @@
+     return NULL;
+ }
++#endif
