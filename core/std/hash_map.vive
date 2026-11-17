@@ -1,12 +1,8 @@
-frame Map data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old
-  expose key value
-  state capacity key
-end
-
-frame Set data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old
-  expose key value
-  state capacity key
-end
+static for collection in [Map, Set]
+  frame collection data:owner key:word value:word mask:word hash:word group:word pos:word shift:word tag:word bits:word tmp:word ctrl:word count:word scan:word lanes:word saved_hash:word saved_value:word old
+    expose key value
+    state capacity key
+  end
 
 # Eight buckets share a control word of eight byte tags and a count of entries
 # displaced past the group. Payload pairs follow the control area in the same owner.

@@ -1,12 +1,8 @@
-frame Deque data:owner value:word index:word length:word mask:word head:word slot:word cursor:word
-  expose value index
-  state capacity index
-end
-
-frame Vector data:owner value:word index:word length:word mask:word head:word slot:word cursor:word
-  expose value index
-  state capacity index
-end
+static for collection in [Deque, Vector]
+  frame collection data:owner value:word index:word length:word mask:word head:word slot:word cursor:word
+    expose value index
+    state capacity index
+  end
 
 # Growable ring. The owner carries the allocation, and length, mask and head
 # are its private descriptor. Element i lives at (head+i)&mask.
