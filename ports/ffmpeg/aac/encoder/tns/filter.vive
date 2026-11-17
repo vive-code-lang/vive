@@ -1,0 +1,220 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 AAC encoder temporal noise shaping, aacenc_tns.c.
+import ../../dsp_words.vive
+import ../quant_state/metrics/scalar.vive
+places: word
+arithmetic wrapping
+
+extern c write_field job width value = ff_vive_aacet_put
+extern c bands job window -> filters = ff_vive_aacet_bands
+extern c params job window filter -> length order direction = ff_vive_aacet_params
+extern c coefficient job window filter index -> bits = ff_vive_aacet_index
+extern c set_index job window filter index value = ff_vive_aacet_set_index
+extern c spectral_offset job band -> offset = ff_vive_aacet_offset
+extern c filter_window job window filter start count reverse order -> ok = ff_vive_aacet_filter
+extern c lpc_gain job window offset size order -> gain = ff_vive_aacet_lpc
+extern c energy job band -> bits = ff_vive_aacet_energy
+extern c assign_count job window n = ff_vive_aacet_n
+extern c assign_filter job window filter direction order length = ff_vive_aacet_assign
+extern c reflection job index -> bits = ff_vive_aacet_reflection
+extern c quant_put job window filter index choice value = ff_vive_aacet_quant
+extern c publish job value = ff_vive_aacet_publish
+
+# Store compressed coefficient indices exactly when every value is representable.
+private fn compress job window filter order -> compressed
+  i = 0
+  while i < order
+    value = coefficient(job, window, filter, i)?
+    if 4 <= value && value <= 11 return 0
+    i += 1
+  i = 0
+  while i < order
+    value = coefficient(job, window, filter, i)?
+    if value > 11
+      value -= 8
+      set_index job window filter i value ?
+    i += 1
+  return 1
+
+fn aacet_encode job sequence windows present
+  if !present return
+  short = 0
+  if sequence == 2
+    short = 1
+  w = 0
+  while w < windows
+    nf = bands(job, w)?
+    nbits = 2 - short
+    write_field job nbits nf ?
+    if nf
+      write_field job 1 1 ?
+    f = 0
+    while f < nf
+      length, order, direction = params(job, w, f)?
+      lenbits = 6 - short * 2
+      write_field job lenbits length ?
+      orderbits = lenbits - 1
+      write_field job orderbits order ?
+      if order
+        write_field job 1 direction ?
+        packed = compress(job, w, f, order)?
+        write_field job 1 packed ?
+        bits = 4 - packed
+        i = 0
+        while i < order
+          coeff = coefficient(job, w, f, i)?
+          write_field job bits coeff ?
+          i += 1
+      f += 1
+    w += 1
+
+fn aacet_apply job windows bands_count max_sfb tns_limit
+  max_band = min(max_sfb, tns_limit)
+  w = 0
+  while w < windows
+    bottom = bands_count
+    n = bands(job, w)?
+    f = 0
+    while f < n
+      length, order, direction = params(job, w, f)?
+      top = bottom
+      bottom = 0
+      if top > length
+        bottom = top - length
+      if order
+        a = min(bottom, max_band)
+        b = min(top, max_band)
+        start = spectral_offset(job, a)?
+        end = spectral_offset(job, b)?
+        if end > start
+          count = end - start
+          start += w * 128
+          accepted = filter_window(job, w, f, start, count, direction, order)?
+          guard accepted != 0
+      f += 1
+    w += 1
+
+fn aacet_search job sequence windows bands_count max_sfb tns_limit minimum big, values:bytes
+  max_band = min(max_sfb, tns_limit)
+  start = min(minimum, max_band)
+  end = min(bands_count, max_band)
+  if end <= start
+    publish job 0 ?
+    return
+  from = spectral_offset(job, start)?
+  to = spectral_offset(job, end)?
+  if to <= from
+    publish job 0 ?
+    return
+  ncoef = to - from
+  span = end - start
+  order, nf = 12, 2
+  if sequence == 2
+    order, nf = 7, 1
+  present = w = 0
+  while w < windows
+    let left middle right v:f32
+    fp.from_bits left 0 ?
+    fp.from_bits middle 0 ?
+    fp.from_bits right 0 ?
+    g = start
+    while g < bands_count && g <= end
+      band = w * 16 + g
+      raw = energy(job, band)?
+      fp.from_bits v raw ?
+      mid = start + span / 2
+      if nf == 2
+        if g > mid
+          fp.add middle middle v
+        else
+          fp.add left left v
+      else
+        if g > (mid + span / 4)
+          fp.add right right v
+        else
+          if g > (mid - span / 4)
+            fp.add middle middle v
+          else
+            fp.add left left v
+      g += 1
+    gain = lpc_gain(job, w, from, ncoef, order)?
+    if 0x3ff6666660000000 <= gain && gain <= 0x3ff9fbe760000000
+      assign_count job w nf ?
+      f = 0
+      while f < nf
+        direction = 0
+        if sequence == 3
+          direction = 1
+        else
+          if sequence != 1
+            if f == 0
+              if left.bits < middle.bits
+                direction = 1
+            else
+              if middle.bits < left.bits
+                direction = 1
+        per = order / nf
+        length = span / nf
+        assign_filter job w f direction per length ?
+        i = 0
+        while i < per
+          index = f * per + i
+          value = reflection(job, index)?
+          choice = aac_qmetric_nearest(value,values,big)?
+          q = values.u32(big)[choice*4]
+          quant_put job w f i choice q ?
+          i += 1
+        f += 1
+      present = 1
+    w += 1
+  publish job present ?
+
+# Preserve the grouping of the C multiply-add. The native compiler selects
+# the appropriate contraction for the compilation target and its flags.
+private ambient add_product f32.native_expr x0 + x1 * x2
+
+private fn mul_add acc a b -> result
+  let av bv cv answer:f32
+  fp.from_bits av a ?
+  fp.from_bits bv b ?
+  fp.from_bits cv acc ?
+  invoke add_product cv av bv answer ?
+  return answer.bits
+
+fn aacet_kernel coefficients:mutbytes, previous reflection:bytes, scratch:mutbytes, base count reverse order big
+  i = 0
+  while i < order
+    sample = aac_dsp_load32(reflection, (i * 4), big)?
+    r = sample ^ 0x80000000
+    scratch.u32le[i * 4] = r
+    j = 0
+    while j < ((i + 1) / 2)
+      back = (i - j - 1) * 4
+      front = j * 4
+      a = scratch.u32le[front]
+      b = scratch.u32le[back]
+      x = mul_add(a, r, b)?
+      y = mul_add(b, r, a)?
+      scratch.u32le[front] = x
+      scratch.u32le[back] = y
+      j += 1
+    i += 1
+  m = 0
+  while m < count
+    index = base + m
+    if reverse
+      index = base + count - 1 - m
+    at = index * 4
+    current = aac_dsp_load32(coefficients, at, big)?
+    n = min(m, order)
+    i = 1
+    while i <= n
+      old = index - i
+      if reverse
+        old = index + i
+      x = aac_dsp_load32(previous, (old * 4), big)?
+      weight = scratch.u32le[(i - 1) * 4]
+      current = mul_add(current, weight, x)?
+      i += 1
+    invoke aac_dsp_store32 coefficients at big current ?
+    m += 1
