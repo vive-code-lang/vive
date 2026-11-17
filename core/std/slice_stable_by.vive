@@ -410,7 +410,7 @@ private fn cached_word_at(edit keys, val i) -> value
   buffer.borrow(pair, keys, i) ?
   key = &pair.key
   ref.word(value, key)
-  drop key, pair
+  drop pair
 
 arithmetic wrapping
 

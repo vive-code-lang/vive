@@ -182,8 +182,6 @@ fn policy_map_try_insert<K,V,P>(edit map, take key, take value:V) ! key, value, 
   duplicate = 0
   fail
   no_digest:
-  drop(query)
-  drop(state)
   duplicate = 0
   fail
   broken:

@@ -432,14 +432,13 @@ fn utf8_string_pop(edit text:Utf8String) -> scalar
   if try utf8_as_str(held, view)
     if try utf8_str_chars(held, ..)
       if try utf8_char_indices_next_back(held, ..)
-        drop chars, view, held
+        drop chars, view
         if try utf8_string_truncate(text, index)
           return
         drop(scalar)
         fail
       drop(chars)
     drop(view)
-  drop(held)
   fail
 
 # Decode just the selected scalar through the same cursor as chars(). Its
@@ -454,14 +453,12 @@ fn utf8_string_remove(edit text:Utf8String, val at) -> scalar
   pack(chars, first, front, stop)
   if try utf8_char_indices_next(held, ..)
     unpack(chars, first, front, stop)
-    drop(held)
     if try utf8_string_delete_range(text, at, front)
       return
     drop(scalar)
     fail
   drop(chars)
   close:
-  drop(held)
   fail
 
 fn utf8_string_replace_range(edit text:Utf8String, val first stop, edit source, edit replacement:Utf8Str@source)

@@ -97,7 +97,6 @@ fn slice_chunks_mut_len<T>(edit iter:ref<SliceChunksMut<T>>) -> length
   bounds = &iter.bounds
   field = &bounds.left
   ref.word(length, field)
-  drop field, bounds
 
 private fn visit_next_exact<P,T>(edit iter, back, edit state)
   with edit iter as chunks start size
@@ -110,9 +109,7 @@ static for (operation, reverse) in [(slice_chunks_exact_mut_next, 0), (slice_chu
 fn slice_chunks_exact_mut_len<T>(edit iter:ref<SliceChunksExactMut<T>>) -> length
   chunks = &iter.chunks
   if try slice_chunks_mut_len(chunks, length)
-    drop(chunks)
     return
-  drop(chunks)
   fail
 
 fn slice_chunks_mut_close<T>(take iter:SliceChunksMut<T>) -> data ! iter

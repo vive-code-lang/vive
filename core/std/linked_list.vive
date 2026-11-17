@@ -390,10 +390,8 @@ fn list_contains<K:key>(edit list:LinkedList<K>, edit query:K) -> found
       goto done
     found = 0
     done:
-    drop(needle)
     return
     invalid:
-    drop(needle)
     fail
 
 fn list_len_ref<T>(edit list:ref<LinkedList<T>>) -> len
@@ -409,9 +407,7 @@ private fn list_read_node<T>(edit list:ref<LinkedList<T>>, node) -> item:ref<T>@
     entries = &list.entries
     index = node -% 1
     if try slots.borrow(item, entries, index)
-      drop(entries)
       return
-    drop(entries)
   fail
 
 static for (kind, variant) in [(front, first), (back, last)]
@@ -427,9 +423,7 @@ fn list_cursor_current<T>(edit cur:ref<ListCursor<T>>) -> item:ref<T>@cur
   list = &cur.list
   node = cur.node
   if try list_read_node(..)
-    drop(list)
     return
-  drop(list)
   fail
 
 # A shared walk follows list links even when freed arena slots have been reused.
@@ -439,10 +433,8 @@ fn list_iter<T>(edit list:ref<LinkedList<T>>) -> iter:ListIter<T>@list
   let field:ref<word>, front back
   field = &list.first
   ref.word(front, field)
-  drop(field)
   field = &list.last
   ref.word(back, field)
-  drop(field)
   list_len_ref(list, left)?
   pack(iter, ..)
 
@@ -463,13 +455,11 @@ private fn list_iter_step<T>(edit list:ref<LinkedList<T>>, edit iter:ListIter<T>
     at += direction
     links = &list.links
     if try ref.load(neighbor, links, at)
-      drop(links)
       list_read_node(..) else empty
       left -= 1
       select.eq(front, reverse, 0, neighbor, front)
       select.eq(back, reverse, 0, back, neighbor)
       return
-    drop(links)
     empty:
     fail
 

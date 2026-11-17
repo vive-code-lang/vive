@@ -36,9 +36,7 @@ fn vector_into_slice<T>(edit iter:ref<VectorIntoIter<T>>) -> view:slice<T>@iter
   cursor = &iter.cursor
   n = cursor.len
   if try slice.open(view, cursor, 0, n)
-    drop(cursor)
     return
-  drop(cursor)
   fail
 
 # Recover the remaining owners in their original order and capacity.
@@ -77,14 +75,11 @@ fn vector_drain_len<T>(edit drain:ref<VectorDrain<T>>) -> n
   inner = &drain.inner
   cursor = &inner.cursor
   n = cursor.len
-  drop cursor, inner
 
 fn vector_drain_slice<T>(edit drain:ref<VectorDrain<T>>) -> view:slice<T>@drain
   inner = &drain.inner
   if try vector_into_slice(inner, view)
-    drop(inner)
     return
-  drop(inner)
   fail
 
 static for (operation, worker) in [(vector_drain_next, vector_into_next), (vector_drain_next_back, vector_into_next_back)]

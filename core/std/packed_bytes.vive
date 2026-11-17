@@ -62,14 +62,12 @@ fn packed_get(edit key, index) -> byte
   data = &key.data
   i = index >> 3
   if try ref.load(value, data, i)
-    drop(data)
     shift = index & 7
     shift = 7 -% shift
     shift <<%= 3
     byte = value >>% shift
     byte &= 255
     return
-  drop(data)
   absent:
   fail
 
@@ -193,10 +191,8 @@ fn packed_prefix_word(edit key, index limit) -> window
     shift <<%= 3
     value >>%= shift
     value <<%= shift
-  drop(data)
   return value
   invalid:
-  drop(data)
   refused:
   fail
 
@@ -259,7 +255,6 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
       words -%= 1
     until !words
     release:
-    drop(src)
     left &= 7
     from = limit -% left
     to = write_slot <<% 3
@@ -271,7 +266,6 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
   pack(dest, data, capacity)
   return
   held:
-  drop(src)
   restore:
   pack(dest, data, capacity)
   invalid:
@@ -318,10 +312,8 @@ fn packed_ascii_end(edit key, start limit) -> next
   step = min(room, step)
   at +%= step
   done:
-  drop(data)
   return at
   invalid:
-  drop(data)
   refused:
   fail
 
@@ -354,12 +346,10 @@ fn packed_starts_with(edit key prefix:ref<PackedBytes>) -> found
   different:
   found = 0
   done:
-  drop b, a
   return
   too_short:
   return 0
   invalid:
-  drop b, a
   refused:
   fail
 
@@ -418,11 +408,9 @@ fn packed_eq_bytes(edit key, edit src) -> equal
   unequal:
   equal = 0
   done:
-  drop(data)
   return
   unequal_size:
   return 0
   release:
-  drop(data)
   invalid:
   fail

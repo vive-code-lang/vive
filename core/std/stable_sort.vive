@@ -15,7 +15,7 @@ private fn sort_compare<K,V>(edit vec, val i j, edit order)
       a = &left.key
       b = &right.key
       ref.cmp(order, a, b)
-      drop b, a, right, left
+      drop right, left
       return
     drop(left)
   fail

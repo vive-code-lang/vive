@@ -261,10 +261,8 @@ fn deque_get<T>(edit deq:ref<Deque<T>>, index) -> item:ref<T>@deq
   bucket += index
   deque_wrap(bucket, cap) either
   slots.borrow(item, cells, bucket) else missing
-  drop(cells)
   return
   missing:
-  drop(cells)
   fail
 
 fn deque_front<T>(edit deq:ref<Deque<T>>) -> item:ref<T>@deq
@@ -374,7 +372,6 @@ fn deque_runs<T>(edit deq:ref<Deque<T>>) -> first second:DequeRun<T>@deq
   cells = &deq.cells
   len = cells.len
   cap = cells.capacity
-  drop(cells)
   start = deq.head
   a = cap -% start
   a = min(len, a)
@@ -394,9 +391,7 @@ fn deque_run_get<T>(edit deq:ref<Deque<T>>, edit run:DequeRun<T>@deq, index) -> 
       pos = start +% index
       cells = &deq.cells
       if try slots.borrow(item, cells, pos)
-        drop(cells)
         return
-      drop(cells)
     fail
 
 # Select a physical run once. The binary-search loop holds a shared view of
@@ -436,13 +431,11 @@ private fn deque_bound<T>(edit data, edit key:ref<T>, limit) -> pos
     drop(item)
     mid = pos +% 1
     select.lt(pos, order, limit, mid, pos)
-  drop(cells)
   pos = pos -% base +% offset
   return
   bad_pos:
   drop(pos)
   invalid:
-  drop(cells)
   fail
 
 static for (kind, value) in [(lower, 1), (upper, 2)]
@@ -459,7 +452,6 @@ fn deque_iter<T>(edit deq:ref<Deque<T>>) -> iter
   cells = &deq.cells
   left = cells.len
   cap = cells.capacity
-  drop(cells)
   front = deq.head
   pack(iter, ..)
 
@@ -493,13 +485,11 @@ private fn deque_iter_step<T>(edit deq:ref<Deque<T>>, edit iter, reverse) -> ite
       borrow:
       cells = &deq.cells
       if try slots.borrow(item, cells, index)
-        drop(cells)
         left -%= 1
         if !reverse
           front +%= 1
           select.eq(front, front, cap, 0, front)
         return
-      drop(cells)
     fail
 
 static for (operation, reverse) in [(deque_iter_next, 0), (deque_iter_next_back, 1)]
@@ -538,12 +528,10 @@ fn deque_contains<T>(edit deq:ref<Deque<T>>, edit needle:ref<T>) -> found
   unpack(back, first, width)
   deque_contains_run(..) else closed
   done:
-  drop(cells)
   return
   refused:
   drop(back)
   closed:
-  drop(cells)
   fail
 
 # Drop the suffix in logical order without moving the retained prefix.
@@ -736,17 +724,13 @@ fn deque_filter_probe<T>(edit scan:ref<DequeFilter<T>>) -> item:ref<T>@scan
   let field:ref<word>, left pos
   field = &scan.left
   ref.word(left, field)
-  drop(field)
   guard left != 0 else exhausted
   borrow:
   field = &scan.read
   ref.word(pos, field)
-  drop(field)
   cells = &scan.cells
   if try slots.borrow(item, cells, pos)
-    drop(cells)
     return
-  drop(cells)
   exhausted:
   fail
 
@@ -907,7 +891,6 @@ fn deque_binary_search_by<T>(edit data) -> scan:DequeSearch<T>@data
   cells = &data.cells
   len = cells.len
   cap = cells.capacity
-  drop(cells)
   start = data.head
   size = cap - start
   size = min(len, size)
@@ -931,10 +914,8 @@ fn deque_search_probe<T>(edit data, take scan:DequeSearch<T>@data) -> pending, i
       read:
       cells = &data.cells
       if try slots.borrow(item, cells, middle)
-        drop(cells)
         pack(pending, ..)
         return
-      drop(cells)
     fail
 
 # The boundary comparison can finish immediately. Within the selected run,

@@ -7,7 +7,6 @@ fn deque_shrink_to<T>(edit deq:Deque<T>, minimum:word)
   root = &deq
   deque_capacity_ref(root, cap) else bad_read
   deque_len_ref(root, len) else bad_read
-  drop(root)
   guard cap != 0 else done
   target = max(len, minimum)
   guard (cap >> 1) >= target else done
@@ -21,7 +20,6 @@ fn deque_shrink_to<T>(edit deq:Deque<T>, minimum:word)
   release_new:
   deque_release_empty(fresh) -> refused, release_new
   bad_read:
-  drop(root)
   refused:
   fail
 

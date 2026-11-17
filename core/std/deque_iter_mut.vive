@@ -27,10 +27,8 @@ fn deque_iter_mut_len<T>(edit iter:ref<DequeIterMut<T>>) -> n
   let bound:ref<word>, first end
   bound = &iter.first
   ref.word(first, bound)
-  drop(bound)
   bound = &iter.end
   ref.word(end, bound)
-  drop(bound)
   n = end -% first
 
 # deque_open takes the resident out of its actual ring slot. The cursor

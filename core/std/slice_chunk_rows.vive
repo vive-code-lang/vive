@@ -49,9 +49,7 @@ fn slice_chunk_rows_len<T>(data, edit rows) -> n
   with edit rows as first ..
     meta = &shape
     if try chunk_row_count(meta, n)
-      drop(meta)
       return
-    drop(meta)
     fail
 
 fn slice_chunk_row<T>(edit data, edit rows, val index) -> row:slice<T>@data
@@ -59,12 +57,10 @@ fn slice_chunk_row<T>(edit data, edit rows, val index) -> row:slice<T>@data
   unpack(rows, first, shape)
   meta = &shape
   if try row_offset(meta, ..)
-    drop(meta)
     start = first +% start
     pack(rows, first, shape)
     slice.open(row, data, start, width) ?
     return
-  drop(meta)
   pack(rows, first, shape)
   fail
 

@@ -21,7 +21,6 @@ fn utf16_unit_read(edit unit:ref<Utf16Unit>) -> value
   high = &unit.high
   ref.u8(a, low)
   ref.u8(b, high)
-  drop high, low
   u8.to_word(lo, a)
   u8.to_word(hi, b)
   value = hi <<% 8

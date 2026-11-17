@@ -15,13 +15,12 @@ fn deque_as_mut_slices<T>(take deq:Deque<T>) -> pair ! deq
   deque_runs(view, a, b) else refused
   deque_run_len(view, a, first) else failed
   deque_run_len(view, b, second) else failed
-  drop a, b, view
+  drop a, b
   pack(pair, ..)
   return
   failed:
   drop a, b
   refused:
-  drop(view)
   fail
 
 fn deque_mut_slices_lengths<T>(edit pair:ref<DequeMutSlices<T>>) -> first second

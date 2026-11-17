@@ -51,10 +51,8 @@ fn byte_vector_capacity(edit vec:ref<ByteVector>) -> capacity
 fn byte_vector_slice(edit vec:ref<ByteVector>, val first count) -> part:slice<u8>@vec
   data = &vec.data
   slice.open(part, data, first, count) else refused
-  drop(data)
   return
   refused:
-  drop(data)
   fail
 
 private fn octet_at(edit part, val index) -> value
@@ -65,10 +63,9 @@ fn byte_vector_get(edit vec:ref<ByteVector>, index) -> byte
   data = &vec.data
   if try buffer.borrow(cell, data, index)
     ref.u8(value, cell)
-    drop cell, data
+    drop cell
     u8.to_word(byte, value)
     return
-  drop(data)
   fail
 
 # The numeric result is big-endian and left-aligned. A short suffix is
@@ -386,7 +383,6 @@ fn byte_vector_insert_word(edit vec, val at wire count)
   let n, byte:u8
   view = &vec
   byte_vector_len(view, n) else held
-  drop(view)
   guard at <= n else refused
   byte_vector_append_word(edit vec, wire, count)?
   guard at != n, count != 0 else done
@@ -409,7 +405,6 @@ fn byte_vector_insert_word(edit vec, val at wire count)
   pack(vec, data, cap)
   fail
   held:
-  drop(view)
   refused:
   fail
 
@@ -454,7 +449,6 @@ fn byte_vector_replace_range(edit vec, val first stop, edit source:slice<u8>)
   let data:buffer<u8>, cap n
   view = &vec
   byte_vector_len(view, n) else viewed
-  drop(view)
   guard first <= stop, stop <= n else refused
   width = source.len
   if width == 0
@@ -481,7 +475,6 @@ fn byte_vector_replace_range(edit vec, val first stop, edit source:slice<u8>)
   pack(vec, data, cap)
   fail
   viewed:
-  drop(view)
   refused:
   fail
 

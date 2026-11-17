@@ -51,7 +51,6 @@ fn row_vector_with_capacity<W,T>(take width:FixedWidth<W>, val capacity) -> tabl
   let size, data:Vector<T>
   shape = &width
   if try fixed_width(shape, size)
-    drop(shape)
     mulhi(high, size, capacity)
     guard high == 0 else refused
     cap = size *% capacity
@@ -59,7 +58,6 @@ fn row_vector_with_capacity<W,T>(take width:FixedWidth<W>, val capacity) -> tabl
     rows = 0
     pack(table, data, ..)
     return
-  drop(shape)
   refused:
   fail
 
@@ -78,9 +76,7 @@ fn row_vector_row<W,T>(edit table, val index) -> view:slice<T>@table
       offset = index *% size
       data = &table.storage
       if try slice.open(view, data, offset, size)
-        drop(data)
         return
-      drop(data)
       fail
     drop(width)
   fail
@@ -89,13 +85,11 @@ fn row_vector_capacity<W,T>(edit table) -> n
   let size, storage:ref<Vector<T>>
   width = &table.width
   if try fixed_width(width, size)
-    drop(width)
     if size != 0
       cap = table.storage.capacity
       n = cap / size
       return
     return 18446744073709551615
-  drop(width)
   fail
 
 # Once there is a nonempty backing, ordinary geometric growth preserves the

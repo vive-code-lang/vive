@@ -23,16 +23,12 @@ fn vector_extend_within_source<T>(edit edit:ref<VectorExtendWithin<T>>) -> item:
   let field:ref<word>, pos, stop
   field = &edit.next
   ref.word(pos, field)
-  drop(field)
   field = &edit.stop
   ref.word(stop, field)
-  drop(field)
   if pos < stop
     vec = &edit.vec
     if try buffer.borrow(item, vec, pos)
-      drop(vec)
       return
-    drop(vec)
   fail
 
 fn vector_extend_within_put<T>(edit edit, take clone:T) ! clone

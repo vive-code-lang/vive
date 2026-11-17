@@ -47,9 +47,7 @@ fn heap_as_slice<T>(edit heap:ref<BinaryHeap<T>>) -> view:slice<T>@heap
   len = cells.len
   zero = 0
   if try slice.open(view, cells, zero, len)
-    drop(cells)
     return
-  drop(cells)
   fail
 
 # Iteration uses the backing vector's order and borrows the original heap.
@@ -60,9 +58,7 @@ fn heap_iter<T>(edit heap:ref<BinaryHeap<T>>) -> iter
   cells = &heap.cells
   if try vector_iter(cells, inner)
     pack(iter, inner)
-    drop(cells)
     return
-  drop(cells)
   fail
 
 fn heap_iter_len<T>(edit heap:ref<BinaryHeap<T>>, edit iter) -> n
@@ -71,10 +67,8 @@ fn heap_iter_len<T>(edit heap:ref<BinaryHeap<T>>, edit iter) -> n
   unpack(iter, inner)
   if try vector_iter_len(cells, inner, n)
     pack(iter, inner)
-    drop(cells)
     return
   pack(iter, inner)
-  drop(cells)
   fail
 
 fn heap_iter_clone<T>(edit heap:ref<BinaryHeap<T>>, edit iter) -> copy:HeapIter<T>@heap
@@ -84,10 +78,8 @@ fn heap_iter_clone<T>(edit heap:ref<BinaryHeap<T>>, edit iter) -> copy:HeapIter<
   if try vector_iter_clone(cells, inner, other)
     pack(copy, other)
     pack(iter, inner)
-    drop(cells)
     return
   pack(iter, inner)
-  drop(cells)
   fail
 
 private fn heap_iter_step<T>(edit heap:ref<BinaryHeap<T>>, edit iter, val reverse) -> item:ref<T>@heap
@@ -99,11 +91,9 @@ private fn heap_iter_step<T>(edit heap:ref<BinaryHeap<T>>, edit iter, val revers
   vector_iter_next_back(cells, inner, item) -> found, empty
   found:
   pack(iter, inner)
-  drop(cells)
   return
   empty:
   pack(iter, inner)
-  drop(cells)
   fail
 
 static for (operation, reverse) in [(heap_iter_next, 0), (heap_iter_next_back, 1)]
@@ -143,9 +133,7 @@ fn heap_drain<T>(take heap) -> drain ! heap
 fn heap_drain_len<T>(edit drain:ref<HeapDrain<T>>) -> count
   inner = &drain.inner
   if try vector_drain_len(inner, count)
-    drop(inner)
     return
-  drop(inner)
   fail
 
 static for (operation, worker) in [(heap_drain_next, vector_drain_next), (heap_drain_next_back, vector_drain_next_back)]
@@ -255,9 +243,7 @@ fn heap_retain_item<T>(edit scan:ref<HeapRetain<T>>) -> item:ref<T>@scan
     pos -%= 1
     cells = &scan.cells
     if try buffer.borrow(item, cells, pos)
-      drop(cells)
       return
-    drop(cells)
   fail
 
 fn heap_retain_keep<T>(edit scan)
@@ -394,9 +380,7 @@ fn heap_peek<T>(edit heap:ref<BinaryHeap<T>>) -> item:ref<T>@heap
   cells = &heap.cells
   first = 0
   if try invoke vector_get(cells, first, item)
-    drop(cells)
     return
-  drop(cells)
   fail
 
 # A peek guard owns the heap until it is released, popped or opened for an edit.
@@ -411,9 +395,7 @@ fn heap_peek_mut<T>(take heap) -> guard ! heap
 fn heap_peek_mut_get<T>(edit guard:ref<HeapPeekMut<T>>) -> item:ref<T>@guard
   heap = &guard.heap
   if try heap_peek(..)
-    drop(heap)
     return
-  drop(heap)
   fail
 
 fn heap_peek_mut_release<T>(take guard) -> heap ! guard
