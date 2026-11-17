@@ -1,0 +1,194 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Derived from FFmpeg's Bayer converter, copyright 2011–2014 Peter Ross.
+places: word
+places src matrix:bytes
+arithmetic wrapping
+
+extern c noescape load_tile job row x reverse interior -> p0 p1 p2 p3 = ff_vive_sws_bayer_load
+extern c noescape publish job row x reverse count p0 p1 p2 p3 u v = ff_vive_sws_bayer_publish
+extern c noescape publish_channel job row x reverse count channel mask value = ff_vive_sws_bayer_channel
+
+namespace sws_bayer
+
+private fn sample src at unit big -> value
+  if unit == 1
+    return src[at]?
+  return src.u16(big)[at]?
+
+private fn tile_position base pitch unit site -> at
+  return base + (site >> 1) * pitch + (site & 1) * unit
+
+# The red site identifies the complete 2x2 mosaic. Its opposite diagonal
+# is blue and the other two samples are green. Boundary tiles retain those
+# red and blue samples and average green only at the two missing sites.
+private fn border src base pitch unit big red -> p0 p1 p2 p3
+  blue = red ^ 3
+  at = tile_position(base, pitch, unit, red)?
+  r = sample(src, at, unit, big)?
+  at = tile_position(base, pitch, unit, blue)?
+  b = sample(src, at, unit, big)?
+  first_green = red ^ 1
+  second_green = red ^ 2
+  at = tile_position(base, pitch, unit, first_green)?
+  first = sample(src, at, unit, big)?
+  at = tile_position(base, pitch, unit, second_green)?
+  second = sample(src, at, unit, big)?
+  average = (first + second) >> 1
+  rb = r | (b << 32)
+  static for (site, result) in [(0, p0), (1, p1), (2, p2), (3, p3)]
+    g = average
+    if site == first_green
+      g = first
+    if site == second_green
+      g = second
+    result = rb | (g << 16)
+
+# At green sites, color is interpolated along each axis. At red and blue
+# sites, green uses the four axial neighbors and the other primary uses the
+# four diagonal neighbors. Keep input precision through those averages.
+private fn pixel src base pitch unit big red site -> rgb
+  pos = tile_position(base, pitch, unit, site)?
+  center = sample(src, pos, unit, big)?
+  left = sample(src, pos - unit, unit, big)?
+  right = sample(src, pos + unit, unit, big)?
+  above = sample(src, pos - pitch, unit, big)?
+  below = sample(src, pos + pitch, unit, big)?
+  h = left + right
+  v = above + below
+  if site != red
+    if site != (red ^ 3)
+      r, b = h >> 1, v >> 1
+      if ((site ^ red) & 2) != 0
+        r, b = v >> 1, h >> 1
+      return r | (center << 16) | (b << 32)
+  a = sample(src, pos - pitch - unit, unit, big)?
+  b = sample(src, pos - pitch + unit, unit, big)?
+  c = sample(src, pos + pitch - unit, unit, big)?
+  d = sample(src, pos + pitch + unit, unit, big)?
+  opposite = (a + b + c + d) >> 2
+  g = (h + v) >> 2
+  if site == red
+    return center | (g << 16) | (opposite << 32)
+  return opposite | (g << 16) | (center << 32)
+
+fn tile src base pitch unit big red interior -> p0 p1 p2 p3
+  if interior == 0
+    invoke border src base pitch unit big red p0 p1 p2 p3 ?
+    return
+  static for (site, result) in [(0, a), (1, b), (2, c), (3, d)]
+    result = pixel(src, base, pitch, unit, big, red, site)?
+  return a, b, c, d
+
+private fn compact rgb drop_bits -> packed
+  n = rgb >> drop_bits
+  return (n & 255) | ((n >> 8) & 0xff00) | ((n >> 16) & 0xff0000)
+
+private fn rgb48 rgb big -> packed
+  if big == 0
+    return rgb
+  return ((rgb & 0x00ff00ff00ff) << 8) | ((rgb >> 8) & 0x00ff00ff00ff)
+
+# ff_rgb24toyv12 takes B,G,R bytes, and the original Bayer adapter exchanges
+# its U and V outputs. Preserve that public pixel mapping with the caller's
+# own Q15 matrix (including custom sws_setColorspaceDetails coefficients).
+private fn dot matrix big row r g b bias -> value
+  at = row * 12
+  c0 = matrix.u32(big)[at]
+  c1 = matrix.u32(big)[at + 4]
+  c2 = matrix.u32(big)[at + 8]
+  sum = (c0 * b + c1 * g + c2 * r) & 0xffffffff
+  return ((sum >> 15) + bias) & 255
+
+# A packed RGB destination can overlap its Bayer input. Reload between the
+# original channel assignments so a write remains visible to the next read.
+# A mask collects assignments that share one already-evaluated sample.
+private fn assign job row x reverse interior count site channel mask output drop_bits big
+  let p0 p1 p2 p3
+  invoke load_tile job row x reverse interior p0 p1 p2 p3 ?
+  rgb = p0
+  if site == 1
+    rgb = p1
+  if site == 2
+    rgb = p2
+  if site == 3
+    rgb = p3
+  value = (rgb >> (channel << 4)) & 65535
+  if output == 3
+    value >>= drop_bits
+  else
+    if big != 0
+      value = ((value & 255) << 8) | (value >> 8)
+  invoke publish_channel job row x reverse count channel mask value ?
+
+private fn ordered job row x reverse interior count output drop_bits big red
+  first = 0
+  if (red & 2) == 0
+    first = 2
+  last = 2 - first
+  if interior != 0
+    for site in 0..4
+      mark = 1 << site
+      static for channel in [first, 1, last]
+        invoke assign job row x reverse interior count site channel mark output drop_bits big ?
+    return
+  invoke assign job row x reverse interior count 0 first 15 output drop_bits big ?
+  if ((red ^ (red >> 1)) & 1) == 0
+    static for (site, mark) in [(1, 2), (0, 9), (2, 4)]
+      invoke assign job row x reverse interior count site 1 mark output drop_bits big ?
+  else
+    static for (site, mark) in [(0, 1), (3, 8), (1, 6)]
+      invoke assign job row x reverse interior count site 1 mark output drop_bits big ?
+  invoke assign job row x reverse interior count 0 last 15 output drop_bits big ?
+
+private fn pair job matrix row width reverse interpolate output drop_bits big red shared
+  x = 0
+  while x < width
+    interior = 0
+    if interpolate != 0
+      if x != 0
+        if x + 2 < width
+          interior = 1
+    count = min(2, width - x)
+    if shared != 0
+      invoke ordered job row x reverse interior count output drop_bits big red ?
+      goto advance
+    let p0 p1 p2 p3
+    invoke load_tile job row x reverse interior p0 p1 p2 p3 ?
+    u = v = 0
+    if output == 6
+      static for p in [p0, p1, p2, p3]
+        p = rgb48(p, big)?
+    else
+      static for p in [p0, p1, p2, p3]
+        p = compact(p, drop_bits)?
+      if output == 1
+        rr = gg = bb = 0
+        static for p in [p0, p1, p2, p3]
+          r = p & 255
+          g = (p >> 8) & 255
+          b = p >> 16
+          rr += r
+          gg += g
+          bb += b
+          p = dot(matrix, big, 0, r, g, b, 16)?
+        rr >>= 2
+        gg >>= 2
+        bb >>= 2
+        u = dot(matrix, big, 2, rr, gg, bb, 128)?
+        v = dot(matrix, big, 1, rr, gg, bb, 128)?
+    invoke publish job row x reverse count p0 p1 p2 p3 u v ?
+    drop p0, p1, p2, p3
+    advance:
+    x += 2
+
+fn run job matrix width rows output drop_bits big red shared
+  invoke pair job matrix 0 width 0 0 output drop_bits big red shared ?
+  row = 2
+  while row + 2 < rows
+    invoke pair job matrix row width 0 1 output drop_bits big red shared ?
+    row += 2
+  if row < rows
+    reverse = 0
+    if row + 1 == rows
+      reverse = 1
+    invoke pair job matrix row width reverse 0 output drop_bits big red shared ?
