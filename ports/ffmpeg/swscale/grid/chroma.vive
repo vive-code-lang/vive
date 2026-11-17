@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Sampling planes for FFmpeg 8.1.1, Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+extern c filter_taps filter axis -> luma chroma = ff_vive_swg_filter_taps
+extern c format ctx side -> traits h v = ff_vive_swg_format
+extern c options ctx -> flags dither = ff_vive_swg_options
+extern c first_grid ctx sx sy dx dy align = ff_vive_swg_first_grid
+extern c publish_flags ctx flags = ff_vive_swg_flags
+extern c publish_dither ctx dither = ff_vive_swg_dither
+extern c publish_grid ctx sx sy dx drop cw ch tw th = ff_vive_swg_grid
+extern c notice ctx event = ff_vive_swg_notice
+
+namespace swg
+
+# The descriptor supplies the four integer channel families with a packed
+# full-chroma writer, plus the byte palette and little-endian X2 encodings.
+private fn full_writer traits -> yes
+  if (traits & 26) != 0 return 1
+  if (traits & 4) != 0 return 0
+  depth = (traits >> 8) & 255
+  if depth != 8
+    if depth != 16 return 0
+  count = (traits >> 24) & 255
+  if count < 3 return 0
+  step = (traits >> 16) & 255
+  return step == (count * (depth >> 3))
+
+# The integer GBRAP32 reader shares samples horizontally; the float32
+# reader and the 9- through 16-bit planar readers produce a full grid.
+private fn half_reader traits -> yes
+  if (traits & 1) == 0 return 0
+  if (traits & 40) != 0 return 0
+  if (traits & 2) == 0 return 1
+  depth = (traits >> 8) & 255
+  if depth <= 8 return 1
+  if (traits & 4) != 0 return 0
+  return depth == 32
+
+private fn full ctx flags event -> updated
+  notice ctx event ?
+  f = flags | 8192
+  publish_flags ctx f ?
+  return f
+
+private fn ceil_shift size shift -> cells
+  return (size + ((1 << shift) - 1)) >> shift
+
+private fn filtered src dst axis -> yes
+  a, b = filter_taps(src,axis)?
+  c, d = filter_taps(dst,axis)?
+  # Each length comes from the signed C int in a public SwsVector.
+  if (a - 2) < 2147483646 return 1
+  if (b - 2) < 2147483646 return 1
+  if (c - 2) < 2147483646 return 1
+  return (d - 2) < 2147483646
+
+fn chroma ctx src_filter dst_filter sw sh dw dh -> mode horizontal vertical
+  h = filtered(src_filter,dst_filter,0)?
+  v = filtered(src_filter,dst_filter,1)?
+  source, sx, sy = format(ctx,0)?
+  dest, dx, dy = format(ctx,1)?
+  align = 1 << dy
+  first_grid ctx sx sy dx dy align ?
+  flags, dither = options(ctx)?
+  if (dest & 1) != 0
+    if (flags & 8192) == 0
+      if (dw & 1) != 0
+        flags = full(ctx,flags,0)?
+      if (sx | sy) == 0
+        if dither != 2
+          if (flags & 1) == 0
+            flags = full(ctx,flags,1)?
+  if dither == 1
+    if (flags & 0x800000) != 0
+      dither = 3
+      publish_dither ctx dither ?
+  if (dest & 8) != 0
+    if dither == 1
+      dither = 2
+      if (flags & 8192) != 0
+        dither = 3
+      publish_dither ctx dither ?
+    if (flags & 8192) == 0
+      if dither != 2
+        if dither <= 5
+          flags = full(ctx,flags,2)?
+    if (flags & 8192) != 0
+      if dither == 2
+        notice ctx 3 ?
+        dither = 3
+        publish_dither ctx dither ?
+  if (dest & 2) != 0
+    if (flags & 8192) == 0
+      flags = full(ctx,flags,4)?
+  if (dest & 1) != 0
+    if (flags & 8192) != 0
+      ok = full_writer(dest)?
+      if !ok
+        notice ctx 5 ?
+        flags ^= 8192
+        publish_flags ctx flags ?
+    if (flags & 8192) == 0
+      dx = 1
+  drop = (flags >> 16) & 3
+  sy += drop
+  if (sw & 1) == 0
+    if (flags & 16384) == 0
+      half = half_reader(source)?
+      if half
+        if (dw >> dx) <= (sw >> 1)
+          sx = 1
+        else
+          if (flags & 1) != 0
+            sx = 1
+  cw = ceil_shift(sw,sx)?
+  ch = ceil_shift(sh,sy)?
+  tw = ceil_shift(dw,dx)?
+  th = ceil_shift(dh,dy)?
+  publish_grid ctx sx sy dx drop cw ch tw th ?
+  return flags, h, v
