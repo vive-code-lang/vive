@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.256 / contract 268.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c4e3e97f09fc295b24a2a580b814f2f22621fd59`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.257 / contract 269.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `05af412ca0f5bb3aec144cd6c9dff857e13a86e3`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -294,7 +294,8 @@ unchanged. General owning alias chains and bound arguments are not admitted.
 
 Surface S-MODULE-015 additionally admits a private authored helper taking one
 exact stored named owning sum. Every alternative has one ordinary finalized
-owner and at most one scalar; extras and the result remain scalar contracts
+owner and at most one scalar in this all-owning base profile; S-MODULE-017
+separately extends its arm shape. Extras and the result remain scalar contracts
 (or a scalar Result output). The frontend requires an existing provider mapping,
 explicit take, exact Source nominal identity and original finalizer authority.
 Core uses its existing typed call masks, stored variant transfer and destructive
@@ -323,6 +324,20 @@ restoration and 40 Reference / 80 native observations at `35f39076e`. It changes
 no Core admission, ABI or provider grant and proves no general editor/native
 correspondence.
 [Surface public-policy rule](../../surface/spec/SPEC.md#s-module-016).
+
+Surface S-MODULE-017 extends the private/public stored-sum consumer profiles
+with empty or scalar-only arms while requiring some finalized ordinary owner
+alternative overall. Each arm retains at most two fields and one owner. Core's
+existing typed variant cases consume the envelope and activate only selected
+fields; a no-owner arm provides no resource for cleanup. The frontend retains
+exact stored identity, linear envelope transfer, selected payload guards and
+conditional finalizer obligations. Entirely scalar outcomes stay copyable.
+No Core instruction, case/exit semantics, representation, word ABI, grant or
+modeled-machine proof changes. The 20-method focused admission suite passes;
+independent Reference/native qualification is pending. Word/sentinel and held0
+observations alone would not establish native exact-finalizer counts or OS
+once-close behavior.
+[Surface optional-owner rule](../../surface/spec/SPEC.md#s-module-017).
 
 In a mixed package, `implements NAME in FORMALS` inherits the shared declaration’s types and exit frame. Core admits the instructions, checks promised word ranges and preserves checked loan origins and provider grants. Each caller uses the same logical procedure and stable worker symbol for either implementation language. A source or compiled import must supply the mandatory call contract. Optional optimization summaries grant no type, effect or worker authority. [Mixed package guide](../design/packages.md#mix-surface-and-core-procedures)
 

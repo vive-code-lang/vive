@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.256 / contract 268.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `c4e3e97f09fc295b24a2a580b814f2f22621fd59`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.257 / contract 269.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `05af412ca0f5bb3aec144cd6c9dff857e13a86e3`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -1540,7 +1540,8 @@ a closed value API. S-MODULE-013 admits bounded public Source-only contracts
 with same-module public owner payloads and explicit provider targets.
 S-MODULE-015 separately admits private consumers of an exact stored named owning
 sum; S-MODULE-016 publishes that bounded policy through a closed Source-only
-contract. Both use the same existing selected-arm ownership machinery.
+contract. S-MODULE-017 separately extends these consumers to optional-owner arms.
+All use the existing selected-arm ownership machinery.
 This adds no public owning ABI or normal-exit implicit settlement.
 [Consuming-input contract and finite evidence](../tests/resources/buffered-writer/uncertainty/README.md)
 The [guarded runtime gate](../tests/resources/buffered-writer/uncertainty/QUALIFIED.json)
@@ -4582,6 +4583,8 @@ finalizer and at most one numeric-domain or Bool scalar. The carrier MUST alread
 have a checked provider mapping to a stored Core nominal. A generated lookalike,
 physical layout equality or split-exit projection alone does not select this
 convention. Existing public closure and defining-module authority still apply.
+This all-owning-arm profile is retained; S-MODULE-017 separately extends the arm
+shape to empty/scalar-only alternatives without relaxing the other conditions.
 
 There MUST be exactly one such carrier input and no additional owning input.
 Additional parameters MUST have explicit scalar value contracts. The declared
@@ -4636,7 +4639,9 @@ This is the public counterpart of S-MODULE-015: it replaces only that profile's
 private-visibility condition. Its exact stored provider mapping, one explicit
 `take` carrier, one finalized ordinary owner per alternative, at most one
 numeric-domain or Bool companion, explicit scalar value extras and scalar or
-scalar-Result output requirements MUST still hold. No new carrier is synthesized.
+scalar-Result output requirements MUST still hold. S-MODULE-017 separately
+extends the all-owning arm shape to optional ownership; all other conditions
+remain. No new carrier is synthesized.
 
 Every public parameter/result and exposed dependency MUST satisfy public closure.
 An imported call MUST resolve to the original qualified policy and exact nominal
@@ -4680,6 +4685,51 @@ narrowed control has a distinct pre-flush argument-failure history. These finite
 transactions do not establish general editor correctness or captured facts-basis
 authority. No complete agent-cost, performance or native-refinement claim follows
 from sharing the policy.
+
+<a id="s-module-017"></a>
+**S-MODULE-017 - Stored sums with optional ownership.** Private S-MODULE-015 and
+closed public S-MODULE-016 consumers MAY additionally accept empty or scalar-only
+alternatives. The named sum MUST have at least one alternative containing an
+ordinary resource with a checked finalizer. Every alternative MUST contain at
+most two direct fields and at most one such owner; all other fields MUST be
+supported numeric-domain or Bool scalars. Entirely scalar sums retain their
+copyable value convention and MUST NOT acquire an owning input convention.
+
+The exact checked stored provider mapping, one explicit `take` input, explicit
+scalar value extras, scalar/scalar-Result output and authored Source body remain
+mandatory. The whole potentially owning envelope is linear even when its runtime
+arm is empty: it moves or is destructively matched once, never implicitly copied.
+A no-owner arm introduces no resource duty. Normal settlement and trap cleanup
+MUST select only the active resources; an empty or scalar-only arm MUST NOT cause
+an invented finalizer call. An owning arm retains its existing exact finalizer
+and normal settlement obligations before or after destructive matching.
+
+```vive
+finish(take held:Delivery,number:Value)->Result[Value,Code] {
+  match held {
+    Empty => { return Ok(number); }
+    Granted(ticket) => { return settle(ticket); }
+    Denied(reason) => { return Ok(reason); }
+  }
+}
+```
+
+Selected scalar payloads still require their declared guards. A scalar-only
+payload refinement trap publishes no result and has no selected resource to
+finalize. Nominal identity, original finalizer origin, public closure and provider
+binding authority are unchanged. This extension grants no nested/product/loan/
+pending payload, extra owning input, carrier inference or constructor permission.
+Unmapped lookalikes remain excluded; public owning entries still refuse `S_ENTRY`.
+There is no new ABI, default, representation or automatic normal-exit policy.
+
+The [optional-owner packet](../tests/modules/optional-owning-consumers/README.md)
+reuses the existing stored `Delivery` provider and matching control. The private
+and explicit public-facade baselines retain their earlier candidate refusals.
+The 20-method focused admission suite passes; independent Reference/native
+qualification remains pending. The original Ticket observer checks words,
+sentinels and Reference held elements, not exact native finalizer-call counts or
+external OS close behavior. Those limits are not removed by zero held elements.
+No native theorem, whole-agent cost or performance gain is established.
 
 <a id="s-module-006"></a>
 **S-MODULE-006 - Bounded read-only byte libraries.** The normal Bytes/count

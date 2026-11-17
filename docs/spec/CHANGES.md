@@ -1,5 +1,25 @@
 # Specification changes
 
+## Draft 257 / contract 269 — optional ownership in stored-sum inputs
+
+S-MODULE-017 extends private/public stored-sum consumers with empty/scalar-only
+arms while requiring at least one finalized ordinary owner arm overall. Existing
+two-field/one-owner arm bounds, exact mapped storage, explicit one take, scalar
+extras/output, Source bodies, public closure and finalizer authority remain.
+The potentially owning envelope stays linear even for Empty; all-scalar sums stay
+copyable. No-owner arms create no terminal duty; owning arms retain their exact
+selected cleanup. Nested/pending/extra-owner/inference/constructor/native-owning
+permissions are unchanged. S-MODULE-015/016 all-owning profiles and receipts remain.
+
+Both references and VC-003/VC-012 mappings record the bounded shape extension.
+Core uses the same typed cases, conditional cleanup, instructions, exits, storage,
+word ABI and grants. Implementation 67ae26ef9 passes the 20-method focused
+admission suite; independent Reference/native qualification remains pending.
+Existing Delivery storage/matching is retained separately. Words, sentinels and
+held0 do not establish native exact-finalizer counts or OS once-close behavior.
+No native theorem, whole-agent cost or performance improvement is claimed.
+Root assigns the paired edition and source review.
+
 ## Draft 256 / contract 268 — public stored owning-sum policies
 
 S-MODULE-016 publishes S-MODULE-015's exact stored-sum consumer as a closed
@@ -4514,3 +4534,5 @@ plus a separate narrowed control passes 40 Reference / 80 native observations at
 `35f39076e`. Input-evaluation/finalizer rules and Core contracts are unchanged;
 no edition/contract bump or interface-lock refresh is required for these finite
 receipts. General editor, captured-basis, cost and native-proof limits remain.
+
+Interface review at `05af412ca0f5bb3aec144cd6c9dff857e13a86e3`: Reviewed S-MODULE-017 optional-owner shape: existential ordinary owner with per-arm owner/field bounds, exact stored mapping, existing conditional cleanup and unchanged copyable sums, closure/modes/ABI
