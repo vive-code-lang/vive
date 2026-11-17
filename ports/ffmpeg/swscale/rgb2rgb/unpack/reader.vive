@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libswscale/rgb2rgb_template.c and its architecture-selected packed readers.
+places: word
+arithmetic wrapping
+
+private fn pitch value -> magnitude
+  if value >> 63 return 0 - value
+  return value
+
+# The x86 UYVY422 writers store whole pairs. With an odd width AVX512
+# follows its masked tail with one last 128-pixel block. Reproduce padding
+# stores only when the row pitches and actual byte views cover the block.
+fn sws_unpack_layout width height ss ys cs half mode -> pixels pairs bounded
+  samples = width
+  chroma = (width + 1) >> 1
+  bounded = mode == 2 && half != 0 && height == 1
+  if width & 1
+    # RVV writes one luma per source pixel and chroma only for complete pairs.
+    if mode == 5
+      chroma = width >> 1
+    if mode == 2
+      if width >= 32
+        chroma = width >> 1
+      else
+        bounded = 1
+    if mode == 3 || mode == 4
+      padded = if mode == 4 then width + 127 else width + 1
+      src = pitch(ss)?
+      lum = pitch(ys)?
+      chr = pitch(cs)?
+      if padded * 2 <= src && padded <= lum && padded >> 1 <= chr
+        samples = padded
+        chroma = padded >> 1
+      else
+        bounded = 1
+  return samples, chroma, bounded
+
+fn sws_unpack_yuv src:bytes edit y u v:mutbytes w h pixels pairs s0 y0 u0 v0 ss ys cs vs luma_byte half mode
+  chroma_byte = 1 - luma_byte
+  # AArch64 rewinds to the final complete vector at width - 32. When
+  # that position is odd, the chroma lanes start two bytes into a tuple.
+  shifted = pairs
+  if mode == 2 && w >= 32 && w & 1
+    shifted = (w - 32) >> 1
+  rounded = if mode == 1 then pairs & 0xfffffffffffffff8 else 0
+  nominal = (w + 1) >> 1
+  active = if pairs < nominal then pairs else nominal
+  for row in 0..h
+    at = s0 + row * ss
+    out = y0 + row * ys
+    chroma_row = row >> half
+    up = u0 + chroma_row * cs
+    vp = v0 + chroma_row * cs
+    if vp > v.len || active > v.len - vp
+      vp = v0 + chroma_row * vs
+    n = pixels
+    count = pairs
+    if n > w
+      if 2 * n > src.len - at || n > y.len - out || count > u.len - up || count > v.len - vp
+        n = w
+        count = nominal
+    for x in 0..n
+      y[out + x] = src[at + x * 2 + luma_byte]
+    if half == 0 || row & 1
+      for x in 0..count
+        pos = at + x * 4 + chroma_byte
+        if x >= shifted
+          pos += 2
+        a = src[pos]?
+        b = src[pos + 2]?
+        if half != 0
+          prev = pos - ss
+          c = src[prev]?
+          d = src[prev + 2]?
+          bias = x < rounded
+          a = (a + c + bias) >> 1
+          b = (b + d + bias) >> 1
+        u[up + x] = a
+        v[vp + x] = b
