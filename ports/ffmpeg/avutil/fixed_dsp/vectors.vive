@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: BSD-3-Clause AND LGPL-2.1-or-later
+# Derived from FFmpeg libavutil/fixed_dsp.c. See NOTICE.
+import ../../../../core/std/signed_arithmetic.vive
+
+places: word
+arithmetic wrapping
+
+# Each source consists of an immutable prefix, its overlap with dst, and an
+# immutable suffix. FFmpeg's aligned native vectors split on sample boundaries.
+private fn sample before after:bytes dst:mutbytes middle shared pos big -> out
+  if pos < before.len
+    return sext(before.u32(big)[pos]?, 32)
+  tail = pos - before.len
+  if tail < shared
+    return sext(dst.u32(big)[middle + tail]?, 32)
+  return sext(after.u32(big)[tail - shared]?, 32)
+
+private fn q31 product -> out
+  return sar(product + 0x40000000, 31, 64)
+
+# The reverse operation traverses only the right source backwards. A write
+# remains visible to later iterations when that source shares the destination.
+fn av_fixed_product dst:mutbytes a aa:bytes amid ash:word b bb:bytes bmid bsh:word c cc:bytes cmid csh kind big
+  n = dst.len >> 2
+  for i in 0..n
+    at = i << 2
+    right = at
+    if kind == 2
+      right = (n - 1 - i) << 2
+    x = sample(a, aa, dst, amid, ash, at, big)?
+    y = sample(b, bb, dst, bmid, bsh, right, big)?
+    value = q31(x * y)?
+    if kind == 1
+      z = sample(c, cc, dst, cmid, csh, at, big)?
+      value += z
+    dst.u32(big)[at] = value & 0xffffffff
+
+# The scaled window narrows its rounded result to C int before clipping.
+private fn scale16 value bias bits -> out
+  shifted = sext(sar(value + bias, bits, 64), 32)
+  clipped = i64_clamp(shifted, 0xffffffffffff8000, 0x7fff)?
+  return clipped & 0xffff
+
+fn av_fixed_window dst:mutbytes a aa:bytes amid ash:word b bb:bytes bmid bsh:word w ww:bytes wmid wsh n scaled bits big
+  bias = 0
+  if bits
+    bias = 1 << (bits - 1)
+  for i in 0..n
+    j = n - 1 - i
+    k = n + j
+    s0 = sample(a, aa, dst, amid, ash, i << 2, big)?
+    s1 = sample(b, bb, dst, bmid, bsh, j << 2, big)?
+    wi = sample(w, ww, dst, wmid, wsh, i << 2, big)?
+    wj = sample(w, ww, dst, wmid, wsh, k << 2, big)?
+    low = q31(s0 * wj - s1 * wi)?
+    high = q31(s0 * wi + s1 * wj)?
+    if scaled
+      low = scale16(low, bias, bits)?
+      high = scale16(high, bias, bits)?
+      dst.u16(big)[i << 1] = low
+      dst.u16(big)[k << 1] = high
+    else
+      dst.u32(big)[i << 2] = low & 0xffffffff
+      dst.u32(big)[k << 2] = high & 0xffffffff
+
+fn av_fixed_dot a b:bytes big -> out
+  sum = 0x40000000
+  for i in 0..a.len >> 2
+    at = i << 2
+    x = sext(a.u32(big)[at]?, 32)
+    y = sext(b.u32(big)[at]?, 32)
+    sum += x * y
+  return sar(sum, 31, 64) & 0xffffffff
+
+fn av_fixed_butterflies a b:mutbytes big
+  for i in 0..a.len >> 2
+    at = i << 2
+    x = a.u32(big)[at]?
+    y = b.u32(big)[at]?
+    a.u32(big)[at] = (x + y) & 0xffffffff
+    b.u32(big)[at] = (x - y) & 0xffffffff
