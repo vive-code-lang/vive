@@ -1,0 +1,107 @@
+--- a/configure
++++ b/configure
+@@ -292,6 +292,7 @@
+   --enable-libtorch        enable Torch as one DNN backend [no]
+   --enable-libtwolame      enable MP2 encoding via libtwolame [no]
+   --enable-libuavs3d       enable AVS3 decoding via libuavs3d [no]
++  --enable-libvive-als-transform use Vive for MPEG-4 ALS correlation, IEEE samples and MLZ [no]
+   --enable-libv4l2         enable libv4l2/v4l-utils [no]
+   --enable-libvidstab      enable video stabilization using vid.stab [no]
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+@@ -2097,6 +2098,7 @@
+     libtorch
+     libtwolame
+     libuavs3d
++    libvive_als_transform
+     libv4l2
+     libvmaf
+     libvorbis
+@@ -7386,6 +7388,8 @@
+                              { check_lib libtwolame twolame.h twolame_encode_buffer_float32_interleaved -ltwolame ||
+                                die "ERROR: libtwolame must be installed and version must be >= 0.3.10"; }
+ enabled libuavs3d         && require_pkg_config libuavs3d "uavs3d >= 1.1.41" uavs3d.h uavs3d_decode
++enabled libvive_als_transform && { require libvive_als_transform als_transform_exports.h vive_als_float_bits -lvive_als_transform;
++                                  avcodec_extralibs="$avcodec_extralibs libvive_als_transform_extralibs"; }
+ enabled libv4l2           && require_pkg_config libv4l2 libv4l2 libv4l2.h v4l2_ioctl
+ enabled libvidstab        && require_pkg_config libvidstab "vidstab >= 0.98" vid.stab/libvidstab.h vsMotionDetectInit
+ enabled libvmaf           && require_pkg_config libvmaf "libvmaf >= 2.0.0" libvmaf.h vmaf_init
+--- a/libavcodec/alsdec.c
++++ b/libavcodec/alsdec.c
+@@ -121,12 +121,14 @@
+ /** Inter-channel weighting factors for multi-channel correlation.
+  *  To be indexed by the Rice coded indices.
+  */
++#if !CONFIG_LIBVIVE_ALS_TRANSFORM
+ static const int16_t mcc_weightings[] = {
+     204,  192,  179,  166,  153,  140,  128,  115,
+     102,   89,   76,   64,   51,   38,   25,   12,
+       0,  -12,  -25,  -38,  -51,  -64,  -76,  -89,
+    -102, -115, -128, -140, -153, -166, -179, -192
+ };
++#endif
+ 
+ 
+ /** Tail codes used in arithmetic coding using block Gilbert-Moore codes.
+@@ -822,8 +824,13 @@
+             return AVERROR_PATCHWELCOME;
+         }
+ 
++        unsigned prediction_bits = avctx->bits_per_raw_sample;
++#if CONFIG_LIBVIVE_ALS_TRANSFORM
++        if (sconf->floating)
++            prediction_bits = 24;
++#endif
+         if (opt_order)
+-            bd->raw_samples[0] = decode_rice(gb, avctx->bits_per_raw_sample - 4);
++            bd->raw_samples[0] = decode_rice(gb, prediction_bits - 4);
+         if (opt_order > 1)
+             bd->raw_samples[1] = decode_rice(gb, FFMIN(s[0] + 3, ctx->s_max));
+         if (opt_order > 2)
+@@ -1234,6 +1241,9 @@
+     return ret;
+ }
+ 
++#if CONFIG_LIBVIVE_ALS_TRANSFORM
++#include "als_transform_registered.h"
++#else
+ static inline int als_weighting(GetBitContext *gb, int k, int off)
+ {
+     int idx = av_clip(decode_rice(gb, k) + off,
+@@ -1650,6 +1660,8 @@
+ }
+ 
+ 
++#endif
++
+ /** Read the frame data.
+  */
+ static int read_frame_data(ALSDecContext *ctx, unsigned int ra_frame)
+--- a/libavcodec/mlz.c
++++ b/libavcodec/mlz.c
+@@ -21,6 +21,9 @@
+ #include "libavutil/mem.h"
+ #include "mlz.h"
+ 
++#if CONFIG_LIBVIVE_ALS_TRANSFORM
++#include "als_mlz_registered.h"
++#else
+ av_cold int ff_mlz_init_dict(void *context, MLZ *mlz)
+ {
+     mlz->dict = av_mallocz(TABLE_SIZE * sizeof(*mlz->dict));
+@@ -204,3 +207,4 @@
+     }
+     return output_chars;
+ }
++#endif
+--- a/libavcodec/mlz.h
++++ b/libavcodec/mlz.h
+@@ -53,6 +53,9 @@
+     int freeze_flag;
+     MLZDict* dict;
+     void* context;
++#if CONFIG_LIBVIVE_ALS_TRANSFORM
++    unsigned bitstream_order;
++#endif
+ } MLZ;
+ 
+ /** Initialize the dictionary
