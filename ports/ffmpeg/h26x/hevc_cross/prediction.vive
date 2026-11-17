@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# HEVC range-extension cross-component prediction, FFmpeg hevcdec.c and cabac.c.
+import ../../../../core/std/byte_io.vive
+places: word
+arithmetic wrapping
+
+extern c magnitude_bit job index bin -> bit = ff_vive_hevc_cross_magnitude
+extern c sign_bit job index -> bit = ff_vive_hevc_cross_sign
+
+# Chroma components have independent CABAC contexts. The sign is coded only
+# when the unary magnitude is nonzero; magnitude four has no terminator.
+fn hevc_cross_begin job index permitted coded inter chroma_mode -> active scale
+  if permitted == 0 || coded == 0 || (inter == 0 && chroma_mode != 4)
+    return 0, 0
+  length = 0
+  while length < 4
+    bit = magnitude_bit(job, index, length)?
+    guard bit != 0 else sign
+    length += 1
+  sign:
+  if length == 0
+    return 1, 0
+  negative = sign_bit(job, index)?
+  factor = 1 << (length - 1)
+  if negative != 0
+    factor = 0 - factor
+  return 1, factor
+
+# The coded chroma block receives the prediction additively. An uncoded
+# chroma block receives the same prediction as its complete residual.
+fn hevc_cross_apply luma:bytes edit chroma:mutbytes scale add big
+  at = 0
+  while at < luma.len
+    y = read_i16_order(luma, at, big)?
+    product = y * scale
+    sar delta product 3 64
+    if add != 0
+      c = read_i16_order(chroma, at, big)?
+      delta += c
+    chroma.u16(big)[at] = delta & 65535
+    at += 2
