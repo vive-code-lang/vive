@@ -1,0 +1,23 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 coding and transform grid updates, from FFmpeg.
+places: word
+arithmetic wrapping
+
+# Coding records cover full grid cells. Transform records claim at least one
+# cell, including one-pixel-wide intra subpartitions.
+private fn fill_grid dst:mutbytes x y width height pitch value
+  for i in 0..height
+    start = (y + i) * pitch + x
+    for k in 0..width
+      dst[start + k] = value
+
+fn vvc_ctu_fill_coding dst:mutbytes x y width height log pitch value
+  fill_grid(dst, x >> log, y >> log, width >> log, height >> log, pitch, value)?
+
+fn vvc_ctu_fill_transform dst:mutbytes x y width height hs vs pitch value cover_tail
+  columns = max(1, (width << hs) >> 2)
+  active = height << vs
+  rows = max(1, active >> 2)
+  if cover_tail != 0
+    rows = (active + 3) >> 2
+  fill_grid(dst, x >> 2, y >> 2, columns, rows, pitch, value)?

@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import decode.vive
+places: word
+extern c copy_packet codec bytes size -> rc = ff_vive_vts_copy_packet
+extern c reset_packet codec = ff_vive_vts_reset_packet
+
+# The ProRes hardware decoder consumes the two interlaced fields together.
+fn vt_codec_packet codec bytes size paired first -> status
+  if paired != 0 && first == 0 return 0
+  return copy_packet(codec, bytes, size)?
+
+fn vt_codec_finish codec frame paired first clear no_sys invalid bad unknown external -> status
+  if paired != 0 && first == 0 return 0
+  rc = vt_session_end(codec, frame, no_sys, invalid, bad, unknown, external)?
+  if clear != 0
+    reset_packet .. ?
+  return rc

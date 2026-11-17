@@ -17,9 +17,7 @@ packages = (
             ("--enable-decoder=av1", "--enable-parser=av1", "--enable-demuxer=av1,obu",
              "--enable-muxer=mp4,matroska"),
             additional_callers=(
-                ("libavformat/av1", ("av1_config_header", "av1_config_next", "av1_config_prefix",
-                                     "av1_config_record", *av1.filters, "av1_obu_payload_bits", "av1_sequence_payload",
-                                     "av1_sequence_unit")),
+                ("libavformat/av1", av1.format_roots),
                 ("libavformat/av1dec", ("av1_annexb_probe", "av1_obu_probe", "av1_sized_obu_header")),
             )),
     Package("dnxhd", "dnxhd/ffmpeg.patch", "libavcodec/dnxhd_parser", ("dnxhd_frame_end",),

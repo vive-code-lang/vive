@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Derived from FFmpeg libavcodec/vvc/intra.c, copyright 2021 Nuo Mi.
+# Reconstruction of transform blocks in a VVC transform unit.
+import quant.vive
+import lfnst.vive
+
+places: word
+arithmetic wrapping
+
+extern c block_info job index -> component coded = ff_vive_it_info
+extern c tb_state job index -> skip width height max_x max_y bdpcm use_lfnst = ff_vive_it_state
+extern c modes job -> isp lfnst sbt horizontal position mip pred mts luma_mode chroma_mode = ff_vive_it_modes
+extern c mts_flags job -> enabled explicit_intra = ff_vive_it_mts
+extern c lmcs_enabled job -> enabled = ff_vive_it_use_lmcs
+extern c chroma_flags job -> residual_scale sign = ff_vive_it_chroma
+extern c run_bdpcm job index vertical = ff_vive_it_bdpcm
+extern c scan_extent job index x y = ff_vive_it_scan
+extern c inverse job index hor vert dct = ff_vive_it_transform
+extern c joint_residual job first second width height sign shift = ff_vive_it_joint
+extern c chroma_residual job index width height = ff_vive_it_lmcs
+extern c apply_act job = ff_vive_it_act
+extern c plane job index -> x y hs vs pixel_shift stride = ff_vive_it_plane
+extern c add_residual job index offset = ff_vive_it_add
+
+private fn transform_type job component w h isp lfnst sbt horizontal position mip pred mts intra no_split dct dst dct8 -> hor vert
+  if component != 0 || (isp != no_split && lfnst != 0) return dct,dct
+  enabled, explicit = mts_flags(job)?
+  implicit = isp != no_split || (sbt != 0 && max(w,h) <= 32)
+  if explicit == 0 && pred == intra && lfnst == 0 && mip == 0
+    implicit = 1
+  if enabled != 0 && implicit != 0
+    if sbt != 0
+      hor = if horizontal != 0 || position != 0 then dst else dct8
+      vert = if horizontal == 0 || position != 0 then dst else dct8
+    else
+      hor = if w >= 4 && w <= 16 then dst else dct
+      vert = if h >= 4 && h <= 16 then dst else dct
+    return
+  if mts == 0 return dct,dct
+  hor = if (mts&1) != 0 then dst else dct8
+  vert = if mts <= 2 then dst else dct8
+
+private fn chroma_prediction job index component w h joint coded_cb coded_cr first_component
+  if component == 0 return
+  lmcs = lmcs_enabled(job)?
+  if joint == 0 && lmcs == 0 return
+  residual_scale, negative = chroma_flags(job)?
+  scale = lmcs != 0 && residual_scale != 0 && w*h > 4
+  if joint != 0
+    other = 1+coded_cb-first_component
+    joint_residual(job,index,other,w,h,1-2*negative,coded_cb^coded_cr)?
+    if scale != 0
+      chroma_residual(job,index,w,h)?
+      chroma_residual(job,other,w,h)?
+  else
+    if scale != 0
+      chroma_residual(job,index,w,h)?
+
+fn vvc_it_unit job target count act joint coded_cb coded_cr first_component dct dst dct8 no_split intra vertical_mode
+  color = act != 0 && target == 0
+  for i in 0..count
+    component, coded = block_info(job,i)?
+    enabled = color != 0 || (act == 0 && (component != 0) == target)
+    if coded != 0 && enabled != 0
+      skip, w, h, max_x, max_y, bdpcm, use_lfnst = tb_state(job,i)?
+      isp, lfnst, sbt, horizontal, position, mip, pred, mts, luma_mode, chroma_mode = modes(job)?
+      if bdpcm != 0
+        mode = if component == 0 then luma_mode else chroma_mode
+        vertical = mode == vertical_mode
+        run_bdpcm(job,i,vertical)?
+        if vertical != 0
+          max_y = h-1
+        else
+          max_x = w-1
+        scan_extent(job,i,max_x,max_y)?
+      vvc_it_dequant(job,i)?
+      if skip == 0
+        if use_lfnst != 0
+          vvc_it_lfnst(job,i)?
+        hor, vert = transform_type(job,component,w,h,isp,lfnst,sbt,horizontal,position,mip,pred,mts,intra,no_split,dct,dst,dct8)?
+        inverse(job,i,hor,vert,dct)?
+      chroma_prediction(job,i,component,w,h,joint,coded_cb,coded_cr,first_component)?
+  if color != 0
+    apply_act(job)?
+  for i in 0..count
+    component, coded = block_info(job,i)?
+    if (component != 0) == target && (coded != 0 || act != 0 || (component != 0 && joint != 0))
+      x, y, hs, vs, shift, stride = plane(job,i)?
+      offset = (y>>vs)*stride+((x>>hs)<<shift)
+      add_residual(job,i,offset)?

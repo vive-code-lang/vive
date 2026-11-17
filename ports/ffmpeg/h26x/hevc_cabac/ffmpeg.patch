@@ -521,7 +521,19 @@
  #include "data.h"
 --- a/libavcodec/h264_cabac.c
 +++ b/libavcodec/h264_cabac.c
-@@ -40,7 +40,7 @@
+@@ -33,15 +33,19 @@
+ #include "libavutil/avassert.h"
+ #include "config.h"
+ #include "cabac.h"
++#include "h264dec.h"
++#if CONFIG_LIBVIVE_HEVC_CABAC
++#include <avc_cabac_input.h>
++#define FF_VIVE_CABAC_INPUT ff_vive_avc_slice_input
++#endif
+ #include "cabac_functions.h"
+-#include "h264dec.h"
+ #include "h264data.h"
+ #include "h264_mvpred.h"
  #include "mpegutils.h"
  
 -#if ARCH_X86
@@ -531,6 +543,17 @@
 +#elif !CONFIG_LIBVIVE_HEVC_CABAC && ARCH_LOONGARCH64
  #include "loongarch/h264_cabac.c"
  #endif
+ 
+@@ -1642,7 +1646,8 @@
+     uint8_t *last_coeff_ctx_base;
+     uint8_t *abs_level_m1_ctx_base;
+ 
+-#if !ARCH_X86
++/* Checked binary reads borrow this slice's backing RBSP allocation. */
++#if !ARCH_X86 && !CONFIG_LIBVIVE_HEVC_CABAC
+ #define CABAC_ON_STACK
+ #endif
+ #ifdef CABAC_ON_STACK
 --- a/libavcodec/vvc/cabac.c
 +++ b/libavcodec/vvc/cabac.c
 @@ -857,4 +857,19 @@
@@ -560,3 +583,22 @@
 +#endif
  
  #define GET_CABAC(ctx) vvc_get_cabac(&lc->ep->cc, lc->ep->cabac_state, ctx)
+--- a/libavcodec/h264_slice.c
++++ b/libavcodec/h264_slice.c
+@@ -33,11 +33,15 @@
+ #include "libavutil/timecode.h"
+ #include "decode.h"
+ #include "cabac.h"
+-#include "cabac_functions.h"
+ #include "error_resilience.h"
+ #include "avcodec.h"
+ #include "h264.h"
+ #include "h264dec.h"
++#if CONFIG_LIBVIVE_HEVC_CABAC
++#include <avc_cabac_input.h>
++#define FF_VIVE_CABAC_INPUT ff_vive_avc_slice_input
++#endif
++#include "cabac_functions.h"
+ #include "h264data.h"
+ #include "h264chroma.h"
+ #include "h264_ps.h"

@@ -1,0 +1,81 @@
+--- a/configure
++++ b/configure
+@@ -240,2 +240,3 @@
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-vvc-reconstruction-transform enable Surface VVC transform reconstruction [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+@@ -2052,2 +2053,3 @@
+     libglslang
++    libvive_vvc_reconstruction_transform
+     libgme
+@@ -7276,2 +7278,4 @@
+ fi
++enabled libvive_vvc_reconstruction_transform && { require libvive_vvc_reconstruction_transform vvc_intra_transform.h vive_vvc_it_scale_scan -lvive_vvc_intra_transform;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_reconstruction_transform_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+--- a/libavcodec/vvc/intra.c
++++ b/libavcodec/vvc/intra.c
+@@ -27,6 +27,10 @@
+ #include "intra.h"
+ #include "itx_1d.h"
+ 
++#if CONFIG_LIBVIVE_VVC_RECONSTRUCTION_TRANSFORM
++#include <vvc_intra_transform_adapter.h>
++#endif
++
+ #define POS(c_idx, x, y)    \
+     &fc->frame->data[c_idx][((y) >> fc->ps.sps->vshift[c_idx]) * fc->frame->linesize[c_idx] +   \
+         (((x) >> fc->ps.sps->hshift[c_idx]) << fc->ps.sps->pixel_shift)]
+@@ -36,6 +40,7 @@
+     return mode == INTRA_LT_CCLM || mode == INTRA_L_CCLM || mode == INTRA_T_CCLM;
+ }
+ 
++#if !CONFIG_LIBVIVE_VVC_RECONSTRUCTION_TRANSFORM
+ static int derive_ilfnst_pred_mode_intra(const VVCLocalContext *lc, const TransformBlock *tb)
+ {
+     const VVCFrameContext *fc = lc->fc;
+@@ -167,6 +172,7 @@
+     *trh = mts_to_trh[cu->mts_idx];
+     *trv = mts_to_trv[cu->mts_idx];
+ }
++#endif
+ 
+ static int add_reconstructed_area(VVCLocalContext *lc, const int ch_type, const int x0, const int y0, const int w, const int h)
+ {
+@@ -261,6 +267,12 @@
+     return 0;
+ }
+ 
++#if CONFIG_LIBVIVE_VVC_RECONSTRUCTION_TRANSFORM
++static void itransform(VVCLocalContext *lc, TransformUnit *tu, const int target_ch_type)
++{
++    checked_vvc_itransform(lc, tu, target_ch_type);
++}
++#else
+ static void scale_clip(int *coeff, const int nzw, const int w, const int h,
+     const int shift, const int log2_transform_range)
+ {
+@@ -316,6 +328,7 @@
+     }
+     tb->bd_offset = (1 << tb->bd_shift) >> 1;
+ }
++#endif
+ 
+ static const uint8_t rem6[63 + 8 * 6 + 1] = {
+     0,  1,  2,  3,  4,  5,  0,  1,  2,  3,  4,  5,  0,  1,  2,  3,  4,  5,  0,  1,  2,  3,  4,  5,
+@@ -338,6 +351,7 @@
+    { 57, 64, 72, 80, 90, 102 }
+ };
+ 
++#if !CONFIG_LIBVIVE_VVC_RECONSTRUCTION_TRANSFORM
+ //8.7.3 Scaling process for transform coefficients
+ static av_always_inline int derive_scale(const TransformBlock *tb, const int sh_dep_quant_used_flag)
+ {
+@@ -584,6 +598,7 @@
+ 
+     add_residual(lc, tu, target_ch_type);
+ }
++#endif
+ 
+ static int reconstruct(VVCLocalContext *lc)
+ {

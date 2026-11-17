@@ -1,8 +1,8 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 places: word
 
-extern c planar_double query -> code = vbs_format
-extern c layout query output channels mask -> code = vbs_layout
+extern c planar_double query -> code = ff_vive_virtualbass_format
+extern c layout query output channels mask -> code = ff_vive_virtualbass_layout
 
 # FFmpeg's channel masks put front-left and front-right in bits 0 and 1,
 # and the low-frequency speaker in bit 3.
@@ -15,10 +15,10 @@ fn virtualbass_formats query -> status
 
 resource AudioFrame raw:word
 places frame:AudioFrame
-extern c allocate link input -> raw = vbs_allocate
-extern c process link input output = vbs_process
-extern c free_shell raw = vbs_free
-extern c forward_shell link raw -> status = vbs_send
+extern c allocate link input -> raw = ff_vive_virtualbass_allocate
+extern c process link input output = ff_vive_virtualbass_process
+extern c free_shell raw = ff_vive_virtualbass_free
+extern c forward_shell link raw -> status = ff_vive_virtualbass_send
 
 private fn free take frame
   unpack frame raw

@@ -7,7 +7,9 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
+sys.path.insert(1, str(HERE.parent))
 from build import CACHE, REPO, prepare
+from native_exports import export_sources, native_order_procedures
 
 OUT = CACHE / "h264-idct-reconstruction"
 NAMES = ("h264_idct_add", "h264_idct_dc_add")
@@ -19,21 +21,27 @@ FLAGS = ["--disable-everything", "--disable-autodetect", "--disable-doc", "--dis
 
 
 def library(link, native, cc):
-    link.mkdir(parents=True, exist_ok=True)
+    procedures = native_order_procedures(cc, (*NAMES, *BLOCK_NAMES))
+    sources = (("h264_idct.vive", NAMES), ("h264_idct_blocks.vive", BLOCK_NAMES))
+    units = export_sources(native, link, [(HERE.parent / file, names) for file, names in sources],
+                           procedures=procedures)
     objects = []
-    for name in (*NAMES, *BLOCK_NAMES):
-        module = "h264_idct.vive" if name in NAMES else "h264_idct_blocks.vive"
-        source = link / (name + ".c")
-        with source.open("w") as output:
-            subprocess.run([native, "export", HERE.parent / module, name, "vive_" + name],
-                           check=True, stdout=output)
+    for source in units:
         obj = source.with_suffix(".o")
         subprocess.run([cc, "-std=c11", "-O3", "-fPIC", "-I", REPO / "core/runtime",
                         "-c", source, "-o", obj], check=True)
         objects.append(obj)
     archive = link / "libvive_h264_idct.a"
-    subprocess.run(["ar", "rcs", archive, *objects], check=True)
+    subprocess.run([os.environ.get("AR", "ar"), "rcs", archive, *objects], check=True)
     return archive
+
+
+def make_h264_decoder(target, jobs, env):
+    # FFmpeg's H.274 picture hash uses BswapDSP on big-endian targets. Its
+    # H.264-only configuration omits that object from the decoder dependencies.
+    config = (target / "config.h").read_text().splitlines()
+    deps = ["CONFIG_BSWAPDSP=yes"] if "#define HAVE_BIGENDIAN 1" in config else []
+    subprocess.run(["make", f"-j{jobs}", *deps, "ffmpeg"], cwd=target, env=env, check=True)
 
 
 def build(out, archive, mode, native, cc, jobs):
@@ -53,7 +61,7 @@ def build(out, archive, mode, native, cc, jobs):
         flags.extend(["--enable-version3", "--enable-libvive-h264-idct",
                       f"--extra-cflags=-I{HERE}", f"--extra-ldflags=-L{out / 'link'}"])
     subprocess.run([src / "configure", *flags], cwd=target, env=env, check=True)
-    subprocess.run(["make", f"-j{jobs}", "ffmpeg"], cwd=target, env=env, check=True)
+    make_h264_decoder(target, jobs, env)
     return target
 
 

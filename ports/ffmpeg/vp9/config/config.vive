@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The ISO VP Codec Configuration Record is shared by MOV and VideoToolbox.
+import ../../../../core/std/signed_divmod.vive
+places: word
+
+fn vpcc_chroma known x y left -> subsampling
+  if known != 0
+    if x == 1 && y == 1
+      if left != 0 return 0
+      return 1
+    if x == 1 && y == 0 return 2
+    if x == 0 && y == 0 return 3
+  return 0xffffffffffffffff
+
+fn vpcc_record profile level depth chroma full pri trc matrix, dst:mutbytes
+  dst.u32be[0] = 0x01000000
+  dst[4] = profile & 255
+  dst[5] = level & 255
+  dst[6] = ((depth <<% 4) | (chroma <<% 1) | full) & 255
+  dst[7] = pri & 255
+  dst[8] = trc & 255
+  dst[9] = matrix & 255
+  dst.u16be[10] = 0
+
+private fn vp9_level width height num den -> level
+  size = (width *% height) & 0xffffffff
+  if size == 0 || size >= 0x80000000 return 0
+  rate = 0
+  if den != 0
+    let quotient unused
+    product = size *% num
+    invoke signed_divmod product den quotient unused ?
+    rate = quotient
+  static for (value, samples, pixels) in [
+    (10, 829440, 36864), (11, 2764800, 73728), (20, 4608000, 122880),
+    (21, 9216000, 245760), (30, 20736000, 552960), (31, 36864000, 983040),
+    (40, 83558400, 2228224), (41, 160432128, 2228224), (50, 311951360, 8912896),
+    (51, 588251136, 8912896), (52, 1176502272, 8912896), (60, 1176502272, 35651584),
+    (61, 2353004544, 35651584), (62, 4706009088, 35651584)
+  ]
+    if size <= pixels && ((rate >> 63) != 0 || rate <= samples) return value
+  return 0
+
+extern c begin_header job -> status = ff_vive_vpcc_begin
+extern c bits job width -> value = ff_vive_vpcc_bits
+extern c report job reason = ff_vive_vpcc_report
+
+private fn sequence job previous existing -> profile depth
+  stage(results)
+  profile, depth = previous, existing
+  marker = bits(job,2)?
+  if marker != 2 return
+  low = bits(job,1)?
+  high = bits(job,1)?
+  profile = low | (high <<% 1)
+  if profile == 3
+    extra = bits(job,1)?
+    profile +%= extra
+  shown = bits(job,1)?
+  if shown != 0 return
+  inter = bits(job,1)?
+  visible = bits(job,1)?
+  let unused
+  invoke bits job 1 unused ?
+  if inter != 0
+    if visible != 0 return
+    intra = bits(job,1)?
+    if intra == 0 return
+  sync = bits(job,24)?
+  if sync != 0x498342 return
+  depth = 8
+  if 1 < profile
+    extra = bits(job,1)?
+    depth = 10 +% (extra <<% 1)
+
+fn vpcc_features job source_profile source_level width height num den unknown_profile unknown_level source_depth chroma length bad -> profile level depth status
+  stage(results)
+  profile, level, depth = source_profile, source_level, source_depth
+  if level == unknown_level
+    level = vp9_level(width,height,num,den)?
+  if (depth >> 63) != 0
+    invoke report job 0 ?
+  if (chroma >> 63) != 0
+    invoke report job 0 ?
+  if ((depth | chroma) >> 63) != 0 return profile, level, depth, bad
+  if length != 0 && (profile == unknown_profile || depth == 0)
+    status = begin_header(job)?
+    if (status >> 63) != 0 return
+    profile, depth = sequence(job,profile,depth)?
+  if profile == unknown_profile && depth != 0
+    profile = 0
+    if chroma > 1
+      profile = 1
+    if depth != 8
+      profile +%= 2
+  if profile == unknown_profile || depth == 0
+    invoke report job 1 ?
+  status = 0

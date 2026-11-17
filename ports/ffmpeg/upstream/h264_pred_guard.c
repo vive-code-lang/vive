@@ -20,6 +20,12 @@ static unsigned rnd(void)
     return state;
 }
 
+static void write_sample(uint8_t *p, unsigned unit, uint16_t value)
+{
+    if (unit == 1) *p = (uint8_t)value;
+    else memcpy(p, &value, sizeof(value));
+}
+
 static const int slots16[] = {VERT_PRED8x8, HOR_PRED8x8, DC_PRED8x8, PLANE_PRED8x8,
                               LEFT_DC_PRED8x8, TOP_DC_PRED8x8, DC_128_PRED8x8};
 
@@ -49,8 +55,7 @@ static void test_square(H264PredContext *c, H264PredContext *v, int depth, int m
     while ((uintptr_t)(expected - lo) & 31) ++expected;
     for (size_t i = 0; i < n; i += unit) {
         unsigned u = rnd() & ((1 << depth) - 1);
-        expected[i] = u;
-        if (unit == 2) expected[i + 1] = u >> 8;
+        write_sample(expected + i, unit, u);
     }
     memcpy(actual, expected, n);
     if (side == 16) {
@@ -70,8 +75,7 @@ static void test_square(H264PredContext *c, H264PredContext *v, int depth, int m
             }
             for (int i = 0; right && i < 4 * unit; i += unit) {
                 unsigned val = rnd() & ((1U << depth) - 1);
-                right[i] = val;
-                if (unit == 2) right[i+1] = val >> 8;
+                write_sample(right + i, unit, val);
             }
         }
         c->pred4x4[slots4[mode]](expected - lo, stock_right, stride);
@@ -113,8 +117,7 @@ static void test_chroma(H264PredContext *c, H264PredContext *v, int d, int h, in
     uint8_t *actual = malloc(n);
     for (int i = full_lo; i < full_hi; i += unit) {
         unsigned val = rnd() & ((1U<<d)-1);
-        dst[i] = val;
-        if (unit == 2) dst[i+1] = val>>8;
+        write_sample(dst + i, unit, val);
     }
     memcpy(actual, dst+lo, n);
     c->pred8x8[slots[mode]](dst, stride);
@@ -159,8 +162,7 @@ static void test_luma8(H264PredContext *stock, H264PredContext *view, int depth,
     uint8_t *actual=malloc(hi-lo);
     for(int at=all_lo;at<all_hi;at+=unit) {
         unsigned v=rnd()&((1U<<depth)-1);
-        dst[at]=v;
-        if(unit==2) dst[at+1]=v>>8;
+        write_sample(dst + at, unit, v);
     }
     memcpy(actual,dst+lo,hi-lo);
     stock->pred8x8l[slots4[mode]](dst,tl,tr,stride);
@@ -366,7 +368,7 @@ int main(void)
     for (int d = 0; d < 5; ++d) {
         H264PredContext stock = {0}, vive = {0};
         ff_h264_pred_init(&stock, AV_CODEC_ID_H264, depths[d], 1);
-        vive_h264_pred_init(&vive, depths[d], 1);
+        vive_h264_pred_init_codec(&vive, AV_CODEC_ID_H264, depths[d], 1);
         for (int m = 0; m < 7; ++m)
             for (int p = 0; p < 6; ++p)
                 for (int r = 0; r < 24; ++r) {
@@ -387,7 +389,7 @@ int main(void)
         for (int fmt=1; fmt<=2; ++fmt) {
             H264PredContext c={0}, v={0};
             ff_h264_pred_init(&c, AV_CODEC_ID_H264, d, fmt);
-            vive_h264_pred_init(&v, d, fmt);
+            vive_h264_pred_init_codec(&v, AV_CODEC_ID_H264, d, fmt);
             for (int m=0; m<11; ++m)
                 for (int st=-1; st<=1; st+=2)
                     for (int pitch=8; pitch<=32; pitch*=2)
@@ -401,7 +403,7 @@ int main(void)
         const int d=depths[di], unit=1+(d>8);
         H264PredContext c={0}, v={0};
         ff_h264_pred_init(&c,AV_CODEC_ID_H264,d,1);
-        vive_h264_pred_init(&v,d,1);
+        vive_h264_pred_init_codec(&v, AV_CODEC_ID_H264, d,1);
         for(int m=0; m<13; ++m) {
             if(m==3) continue;
             for(int flags=0; flags<4; ++flags)
@@ -417,7 +419,7 @@ int main(void)
         int d=depths[di],u=1+(d>8);
         H264PredContext c={0}, v={0};
         ff_h264_pred_init(&c,AV_CODEC_ID_H264,d,1);
-        vive_h264_pred_init(&v,d,1);
+        vive_h264_pred_init_codec(&v, AV_CODEC_ID_H264, d,1);
         for(int mode=0;mode<2;mode++)
             for(int st=-1;st<=1;st+=2)
                 for(int pitch=8;pitch<=32;pitch*=2)
@@ -430,7 +432,7 @@ int main(void)
                     }
         for(int count=4;count<=16;count*=2) {
             ff_h264_pred_init(&c,AV_CODEC_ID_H264,d,count==8?2:1);
-            vive_h264_pred_init(&v,d,count==8?2:1);
+            vive_h264_pred_init_codec(&v, AV_CODEC_ID_H264, d,count==8?2:1);
             for(int mode=0;mode<2;mode++)
                 for(int st=-1;st<=1;st+=2)
                     for(int pitch=16;pitch<=64;pitch*=2)

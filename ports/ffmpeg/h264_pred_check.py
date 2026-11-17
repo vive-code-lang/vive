@@ -15,7 +15,7 @@ sys.path[:0] = [str(UP), str(HERE)]
 from build import PIN, REPO
 from h264_idct_check import decode, link_line, run
 from h264_pred_streams.generate_lossless import FIXTURES, FRAMES, WIDTH, HEIGHT, source_pixels
-from h264_pred_build import ENTRIES, OUT
+from h264_pred_build import ENTRIES, H264_ENTRIES, OUT
 
 MODES = ("vertical", "horizontal", "dc", "plane", "left_dc", "top_dc", "midpoint",
          "down_left", "down_right", "vertical_right", "horizontal_down", "vertical_left", "horizontal_up")
@@ -52,8 +52,9 @@ def tracing(tmp, build, cc):
     objects = []
     for name in ENTRIES:
         obj = tmp / (name + "-trace.o")
+        interpose = [f"-Dvive_{name}=vive_traced_{name}"] if name in H264_ENTRIES else []
         run(cc, "-O3", "-std=c11", "-fPIC", "-I", REPO / "core/runtime",
-            f"-Dvive_{name}=vive_traced_{name}", "-c", build.parent / "link" / (name + ".c"), "-o", obj)
+            *interpose, "-c", build.parent / "link" / (name + ".c"), "-o", obj)
         objects.append(obj)
     run(cc, "-O3", "-std=c11", "-I", UP, "-c", UP / "h264_pred_capture.c", "-o", capture)
     run("ar", "rcs", archive, capture, *objects)

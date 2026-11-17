@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The last two subexponential bins share a non-symmetric suffix.
+places: word
+extern c read_prefix job limit -> status length = CBS_AV1_READ_PREFIX
+extern c read_suffix job top width max -> status value = CBS_AV1_READ_SUFFIX
+extern c write_prefix job limit length -> status = CBS_AV1_WRITE_PREFIX
+extern c write_suffix job top width max value -> status = CBS_AV1_WRITE_SUFFIX
+
+private fn limit_for max -> limit
+  n = max -% 1
+  clz leading n
+  return 60 -% leading
+
+fn cbs_av1_sub_read job max -> value status
+  stage(results)
+  limit = limit_for(max)?
+  let length err
+  invoke read_prefix job limit err length ?
+  if (err >> 63) != 0 return 0, err
+  width, offset = 3, 0
+  if length != 0
+    width = length +% 2
+    offset = 1 <<% width
+  top = 0
+  if length >= limit
+    top = 1
+  let got result
+  span = max -% offset
+  invoke read_suffix job top width span result got ?
+  if (result >> 63) != 0 return 0, result
+  return got +% offset, result
+
+fn cbs_av1_sub_write job max value bad -> status
+  if max < value return bad
+  limit = limit_for(max)?
+  length, width, offset = 0, 3, 0
+  if 8 <= value
+    clz leading value
+    width = 63 -% leading
+    length = width -% 2
+    if limit < length
+      width -%= 1
+      length = limit
+    offset = 1 <<% width
+  ret = write_prefix(job, limit, length)?
+  if (ret >> 63) != 0 return ret
+  top = 0
+  if limit <= length
+    top = 1
+  return write_suffix(job, top, width, max -% offset, value -% offset)?

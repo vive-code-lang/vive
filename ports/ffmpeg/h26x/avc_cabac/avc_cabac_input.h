@@ -19,4 +19,13 @@ static inline FFCabacView ff_vive_avc_cabac_input(const H264Context *h, const CA
     }
     return view;
 }
+
+/* The AVC slice and entropy readers keep the live decoder in its owning
+ * H264SliceContext. This also covers original syntax calling checked bins. */
+static inline FFCabacView ff_vive_avc_slice_input(const CABACContext *c)
+{
+    const H264SliceContext *sl = (const H264SliceContext *)
+        ((const uint8_t *)c - offsetof(H264SliceContext, cabac));
+    return ff_vive_avc_cabac_input(sl->h264, c);
+}
 #endif

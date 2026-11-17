@@ -6,9 +6,13 @@
 
 #include <cabac_cursor.h>
 
+#ifndef FF_VIVE_CABAC_INPUT
+#define FF_VIVE_CABAC_INPUT ff_vive_cabac_input
+#endif
+
 static inline int ff_vive_decision(CABACContext *c, uint8_t *probability)
 {
-    FFCabacView input = ff_vive_cabac_input(c);
+    FFCabacView input = FF_VIVE_CABAC_INPUT(c);
     uint64_t low, range, count, adapted, bin;
     av_assert0(vive_h26x_decision(input.data, input.size, (unsigned)c->low, c->range,
                *probability, input.end, ff_vive_cabac_read_mode(),
@@ -23,7 +27,7 @@ typedef bool (*FFViveBypass)(const uint8_t *, size_t, uint64_t, uint64_t, uint64
 
 static inline int ff_vive_bypass(CABACContext *c, int width, FFViveBypass worker)
 {
-    FFCabacView input = ff_vive_cabac_input(c);
+    FFCabacView input = FF_VIVE_CABAC_INPUT(c);
     uint64_t low, count, value;
     av_assert0(worker(input.data, input.size, (unsigned)c->low, c->range, width, input.end,
                       ff_vive_cabac_read_mode(), &low, &count, &value));
@@ -33,7 +37,7 @@ static inline int ff_vive_bypass(CABACContext *c, int width, FFViveBypass worker
 
 static inline int ff_vive_terminate(CABACContext *c)
 {
-    FFCabacView input = ff_vive_cabac_input(c);
+    FFCabacView input = FF_VIVE_CABAC_INPUT(c);
     uint64_t low, range, count, result;
     av_assert0(vive_h26x_terminate(input.data, input.size, (unsigned)c->low, c->range,
                c->bytestream - c->bytestream_start, input.end, ff_vive_cabac_read_mode(),

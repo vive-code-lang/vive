@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 VideoToolbox AV1. Jan Ekström, Ruslan Chernenko and Martin Storsjö.
+import ../av1_obu/write.vive
+places: word
+
+extern c bitstream_reset job = ff_vive_av1vt_reset
+extern c bitstream_append job i = ff_vive_av1vt_append
+extern c decode job -> status = ff_vive_av1vt_decode
+
+fn av1_vt_record profile level tier high twelve mono chroma_x chroma_y position present delay, seq:bytes, dst:mutbytes
+  header = av1_decoder_config_header(profile, level, tier, high, twelve, mono, chroma_x, chroma_y, position)?
+  if present != 0
+    header |= (present <<% 4) | delay
+  dst.u32be[0] = header
+  i = 0
+  while i < seq.len
+    dst[i +% 4] = seq[i]
+    i +%= 1
+
+fn av1_vt_submit job start end -> status
+  bitstream_reset .. ?
+  i = start
+  while i < end
+    bitstream_append .. ?
+    i +%= 1
+  return decode(job)?

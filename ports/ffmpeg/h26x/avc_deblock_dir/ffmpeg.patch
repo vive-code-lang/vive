@@ -1,0 +1,40 @@
+--- a/configure
++++ b/configure
+@@ -279,2 +279,3 @@
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
++  --enable-libvive-avc-deblock-dir enable Surface H.264 directional boundary planning [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+@@ -2086,2 +2087,3 @@
+     libsnappy
++    libvive_avc_deblock_dir
+     libsoxr
+@@ -7372,2 +7374,6 @@
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
++enabled libvive_avc_deblock_dir && { require_headers vive_avc_deblock_dir.h;
++    test_ldflags -lvive_avc_deblock_dir || die "ERROR: libvive_avc_deblock_dir not found";
++    libvive_avc_deblock_dir_extralibs="-lvive_avc_deblock_dir"
++    avcodec_extralibs="$avcodec_extralibs libvive_avc_deblock_dir_extralibs"; }
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+--- a/libavcodec/h264_loopfilter.c
++++ b/libavcodec/h264_loopfilter.c
+@@ -437,2 +437,5 @@
+ 
++#if CONFIG_LIBVIVE_AVC_DEBLOCK_DIR
++#include "avc_deblock_dir_adapter.h"
++#else
+ static int check_mv(H264SliceContext *sl, long b_idx, long bn_idx, int mvy_limit)
+@@ -466,2 +469,3 @@
+ }
++#endif
+ 
+@@ -475,2 +479,6 @@
+ {
++#if CONFIG_LIBVIVE_AVC_DEBLOCK_DIR
++    avc_filter_direction(h, sl, mb_x, mb_y, img_y, img_cb, img_cr, linesize, uvlinesize,
++                         mb_xy, mb_type, mvy_limit, first_vertical_edge_done, a, b, chroma, dir);
++#else
+     int edge;
+@@ -713,2 +721,3 @@
+     }
++#endif
+ }

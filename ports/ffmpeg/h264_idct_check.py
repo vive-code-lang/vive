@@ -76,11 +76,11 @@ def buffer_cases(k):
                     block = [0] * 16
                     block[idx] = value
                     pixels = bytes(rng.choice((0, 1, 127, 254, 255)) for _ in range(size))
-                    differential(k, dc, stride, pixels, struct.pack("<16h", *block), cp=1)
+                    differential(k, dc, stride, pixels, struct.pack("=16h", *block), cp=1)
                     cases += 1
             for _ in range(150):
                 block = [rng.randrange(-32768, 32768) for _ in range(16)]
-                differential(k, dc, stride, rng.randbytes(size), struct.pack("<16h", *block))
+                differential(k, dc, stride, rng.randbytes(size), struct.pack("=16h", *block))
                 cases += 1
     return cases
 
@@ -120,7 +120,8 @@ def trace_binary(tmp, build, cc):
     link = tmp / "trace"
     link.mkdir()
     objects = []
-    for name in NAMES:
+    traced = (*NAMES, "h264_idct_block")
+    for name in traced:
         obj = link / (name + ".o")
         run(cc, "-O3", "-std=c11", "-fPIC", "-I", REPO / "core/runtime",
             "-Dvive_" + name + "=vive_traced_" + name,
@@ -128,10 +129,8 @@ def trace_binary(tmp, build, cc):
         objects.append(obj)
     capture = link / "capture.o"
     run(cc, "-O3", "-std=c11", "-I", UP, "-c", UP / "h264_idct_capture.c", "-o", capture)
-    # This capture format observes the original 8-bit 4x4 entries. The newer
-    # reconstruction callbacks are still active and use their normal objects.
     objects.extend(obj for name in BLOCK_NAMES
-                   if (obj := build.parent / "link" / (name + ".o")).is_file())
+                   if name not in traced and (obj := build.parent / "link" / (name + ".o")).is_file())
     run("ar", "rcs", link / "libvive_h264_idct.a", capture, *objects)
     cmd = link_line(build)
     pos = cmd.index("ffmpeg_g")
@@ -171,7 +170,7 @@ def replay(k, records):
         pix, coeff = before[:16], before[16:]
         calls[dc] += 1
         strides.add(stride)
-        words = struct.unpack("<16h", coeff)
+        words = struct.unpack("=16h", coeff)
         positive += any(x > 0 for x in words)
         negative += any(x < 0 for x in words)
         ac += any(words[1:])

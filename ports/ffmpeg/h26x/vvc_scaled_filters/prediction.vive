@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# VVC reference-picture resampling. One horizontal result per needed source
+# sample row is retained until its last vertical filter use.
+places: word
+arithmetic wrapping
+
+private fn phase_offset position chroma taps -> offset
+  return ((position >> (6 - chroma)) & ((16 << chroma) - 1)) * taps
+
+private fn horizontal src hf:bytes edit ring:mutbytes origin stride row x dx width taps depth big chroma
+  unit = 1 + (depth != 8)
+  shift = depth - 8
+  pixels = origin + row * stride
+  target = ((row & (taps - 1)) * width) * 2
+  out = 0
+  fx = x
+  while out < width
+    start = pixels + (fx >> 10) * unit
+    coeff = phase_offset(fx, chroma, taps)?
+    sum = k = 0
+    while k < taps
+      sample = 0
+      if unit == 1
+        sample = Word(src[start + k])
+      else
+        sample = Word(src.u16(big)[start + 2 * k])
+      b = Word(hf[coeff + k])
+      sext gain b 8
+      sum += sample * gain
+      k += 1
+    sar normalized sum shift 64
+    ring.u16le[target + out * 2] = normalized & 65535
+    out += 1
+    fx += dx
+
+fn vvc_scaled_predict src hf vf:bytes edit ring:mutbytes edit dst:mutbytes origin target ss ds x y dx dy width height chroma depth big pixels denom weight offset
+  taps = 8 >> chroma
+  unit = 1 + (depth != 8)
+  shift = (14 - depth) + denom
+  rounding = 1 << (shift - 1)
+  bias = offset << (depth - 8)
+  maximum = (1 << depth) - 1
+  fy = y
+  row_target = target
+  next_row = out_y = 0
+  while out_y < height
+    first_row = fy >> 10
+    next_row = max(next_row, first_row)
+    while next_row < first_row + taps
+      horizontal(src, hf, edit ring, origin, ss, next_row, x, dx, width, taps, depth, big, chroma)?
+      next_row += 1
+    coeff = phase_offset(fy, chroma, taps)?
+    out_x = 0
+    while out_x < width
+      sum = k = 0
+      while k < taps
+        row = (first_row + k) & (taps - 1)
+        raw = Word(ring.u16le[(row * width + out_x) * 2])
+        sext sample raw 16
+        b = Word(vf[coeff + k])
+        sext gain b 8
+        sum += sample * gain
+        k += 1
+      sar prediction sum 6 64
+      if pixels == 0
+        dst.u16(big)[row_target + out_x * 2] = prediction & 65535
+      else
+        scaled = weight * prediction + rounding
+        sar rounded scaled shift 64
+        v = rounded + bias
+        if v >> 63
+          v = 0
+        else
+          v = min(v, maximum)
+        if unit == 1
+          dst[row_target + out_x] = v
+        else
+          dst.u16(big)[row_target + out_x * 2] = v
+      out_x += 1
+    out_y += 1
+    row_target += ds
+    fy += dy

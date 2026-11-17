@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from FFmpeg videotoolbox.c, copyright (c) 2012 Sebastien Zwickert.
+# Choose a decoded surface from the coded depth and chroma sampling.
+# The ABI maps the selected plane family and precision to an AVPixelFormat.
+places: word
+arithmetic wrapping
+
+fn vt_pixel_layout depth chroma_w chroma_h alpha wide16 high444 low444 high422 low422 high420 -> family precision
+  if alpha
+    return 3, depth > 8
+  if wide16 && depth > 10
+    if chroma_w == 0 return 2, 2
+    return 1, 2
+  if high444 && chroma_w == 0
+    if low444 && depth <= 8 return 2, 0
+    return 2, 1
+  if high422 && chroma_h == 0
+    if low422 && depth <= 8 return 1, 0
+    return 1, 1
+  if high420 && depth > 8 return 0, 1
+  return 0, 0

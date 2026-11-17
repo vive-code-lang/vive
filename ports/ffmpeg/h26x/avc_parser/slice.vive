@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # H.264 parser picture metadata, adapted from FFmpeg's h264_parser.c.
 # Copyright (c) 2003 Michael Niedermayer.
+import ../avc_slice_parameters.vive
 import ../golomb.vive
 import ../reader.vive
 import ../../bsf/padded_bits.vive
@@ -27,10 +28,6 @@ extern c presentation ctx repeat structure order = vaps_presentation
 extern c previous_field ctx number structure = vaps_previous_field
 extern c clock_inputs ctx -> present tick scale build = vaps_clock_inputs
 extern c frame_rate ctx numerator denominator = vaps_frame_rate
-
-private table picture_kind u8
-  2 3 1 6 5
-end
 
 # The nine FFmpeg native-endian YUV formats, grouped by sample depth.
 private fn pixel_format depth chroma -> fmt
@@ -87,17 +84,7 @@ private fn picture_order src:bytes ctx structure ref idr number start cap
   mode, width, present, zero, lsb, lower, d0, d1 = poc_inputs(ctx)?
   if idr
     discarded = h26x_ue_long(src, edit pos, cap)?
-  if mode == 0
-    lsb = ff_read_capped(src, edit pos, cap, width)?
-    if present == 1
-      if structure == 3
-        lower = h26x_se(src, edit pos, cap)?
-  if mode == 1
-    if zero == 0
-      d0 = h26x_se(src, edit pos, cap)?
-      if present == 1
-        if structure == 3
-          d1 = h26x_se(src, edit pos, cap)?
+  lsb, lower, d0, d1 = avc_slice_poc_fields(src, edit pos, cap, mode, width, present, zero, structure, lsb, lower, d0, d1)?
   top, bottom, msb, offset = compute_poc(ctx, pos, structure, lsb, lower, d0, d1)?
   reset = 0
   if ref
@@ -131,8 +118,7 @@ fn avc_parse_slice src:bytes ctx start cap idr ref recovery invalid
     idr_reset ctx ?
   discarded = h26x_ue_long(src, edit pos, cap)?
   kind = h26x_golomb31(src, edit pos, cap)?
-  kind = kind % 5
-  invoke picture_kind kind ?
+  kind = avc_slice_kind(kind % 5)?
   key = idr | recovery
   picture_type ctx kind key ?
   id = h26x_ue(src, edit pos, cap, invalid)?
@@ -156,12 +142,7 @@ fn avc_parse_slice src:bytes ctx start cap idr ref recovery invalid
       h = ch - top - bottom
   fmt = pixel_format(depth, chroma)?
   image ctx number cw ch w h fmt key ?
-  structure = 3
-  if frameonly == 0
-    flag = ff_read_capped(src, edit pos, cap, 1)?
-    if flag
-      flag = ff_read_capped(src, edit pos, cap, 1)?
-      structure = 1 + flag
+  structure = avc_slice_structure(src, edit pos, cap, frameonly)?
   picture_order src ctx structure ref idr number pos cap ?
   present, tick, scale, build = clock_inputs(ctx)?
   if present

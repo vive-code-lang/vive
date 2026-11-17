@@ -1,0 +1,59 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-h264-poc enable Surface H.264 picture order and profiles [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_h264_poc
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_h264_poc   && { require libvive_h264_poc vive_h264_poc.h vive_h264_profile -lvive_h264_poc;
++    avcodec_extralibs="$avcodec_extralibs libvive_h264_poc_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/h264_parse.c
++++ b/libavcodec/h264_parse.c
+@@ -278,8 +278,15 @@
+ }
+ 
++#if CONFIG_LIBVIVE_H264_POC
++#include <avc_poc_adapter.h>
++#endif
++
+ int ff_h264_init_poc(int pic_field_poc[2], int *pic_poc,
+                      const SPS *sps, H264POCContext *pc,
+                      int picture_structure, int nal_ref_idc)
+ {
++#if CONFIG_LIBVIVE_H264_POC
++    return ff_vive_h264_poc(pic_field_poc, pic_poc, sps, pc, picture_structure, nal_ref_idc);
++#else
+     const int max_frame_num = 1 << sps->log2_max_frame_num;
+     int64_t field_poc[2];
+@@ -363,4 +370,5 @@
+ 
+     return 0;
++#endif
+ }
+ 
+@@ -533,4 +541,7 @@
+ int ff_h264_get_profile(const SPS *sps)
+ {
++#if CONFIG_LIBVIVE_H264_POC
++    return ff_vive_h264_profile(sps);
++#else
+     int profile = sps->profile_idc;
+ 
+@@ -549,3 +560,4 @@
+ 
+     return profile;
+-}
++#endif
++}

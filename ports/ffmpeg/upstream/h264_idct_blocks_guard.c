@@ -58,9 +58,12 @@ static void fill_pixels(uint8_t *p, size_t n, int depth)
     const int unit = 1 + (depth > 8);
     for (size_t i = 0; i < n; i += unit) {
         unsigned v = sample() & ((1U << depth) - 1);
-        p[i] = v;
-        if (unit == 2)
-            p[i + 1] = v >> 8;
+        if (unit == 2) {
+            uint16_t pixel = v;
+            memcpy(p + i, &pixel, sizeof(pixel));
+        } else {
+            p[i] = v;
+        }
     }
 }
 
@@ -206,6 +209,56 @@ static int refusal_cases(void)
     return 18;
 }
 
+/* Full-range coefficients and independently populated NNZ entries distinguish
+ * signed-word transforms and adjacent-block scheduling from the scalar table. */
+static int installed_word_cases(int depth)
+{
+    H264DSPContext hw = {0};
+    ff_h264dsp_init(&hw, depth, 1);
+#if (ARCH_AARCH64 || ARCH_ARM) && HAVE_NEON
+    if (depth != 8 || hw.idct_add != ff_h264_idct_add_neon) return 0;
+#elif ARCH_X86 && HAVE_SSE2_EXTERNAL
+    if (depth == 8 && hw.idct8_add != ff_h264_idct8_add_8_sse2) return 0;
+    if (depth == 10 && hw.idct_add16 == ff_h264_idct_add16_10_c) return 0;
+#else
+    return 0;
+#endif
+    const int strides[] = {-43, -16, 16, 43};
+#if ARCH_X86_64
+    /* The x86-64 grouped assembly zero-extends its 32-bit block offsets. */
+    const int group_strides[] = {16, 24, 32, 43};
+#else
+    const int *group_strides = strides;
+#endif
+    int cases = 0;
+    for (int fmt = 1; fmt <= 2; ++fmt) {
+        ff_h264dsp_init(&hw, depth, fmt);
+        H264DSPContext checked = hw;
+        vive_h264dsp_idct_init(&checked, depth, fmt);
+        for (unsigned k = 0; k < FF_ARRAY_ELEMS(strides); k++) {
+            /* Aligned 16-bit pixels are part of x86's high-depth DSP ABI. */
+            int leaf_pitch = depth == 8 ? strides[k] : ((int)k + 1) * 16;
+            int group_pitch = depth == 8 ? group_strides[k] : ((int)k + 1) * 32;
+            for (int round = 0; round < 128; round++) {
+                if (fmt == 1) {
+                    for (int side = 4; side <= 8; side *= 2)
+                        for (int mode = 0; mode <= 1; mode++) {
+                            leaf(&hw, &checked, depth, side, mode, leaf_pitch);
+                            cases++;
+                        }
+                    for (int kind = 0; kind < 3; kind++) {
+                        grouped(&hw, &checked, depth, kind, group_pitch);
+                        cases++;
+                    }
+                }
+                grouped(&hw, &checked, depth, 2 + fmt, group_pitch);
+                cases++;
+            }
+        }
+    }
+    return cases;
+}
+
 int main(void)
 {
     const int depths[] = {8, 9, 10, 12, 14}, strides[] = {-31, -8, -3, 0, 1, 8, 16, 37};
@@ -244,6 +297,8 @@ int main(void)
             }
         }
     }
+    int installed = installed_word_cases(8) + installed_word_cases(10);
+    if (installed) printf("%d installed signed-word transform comparisons\n", installed);
     printf("%d leaf, %d grouped and %d DC dequant comparisons, %d untouched refusals\n",
            leaves, groups, dc_blocks, refusal_cases());
 }

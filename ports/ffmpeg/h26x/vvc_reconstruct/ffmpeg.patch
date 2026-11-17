@@ -1,0 +1,60 @@
+--- a/configure
++++ b/configure
+@@ -286,6 +286,7 @@
+   --enable-libtensorflow   enable TensorFlow as a DNN module backend
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-vvc-reconstruct enable checked VVC coding-tree reconstruction [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+                            if openssl, gnutls or mbedtls is not used [no]
+@@ -2092,6 +2093,7 @@
+     libsvtjpegxs
+     libtensorflow
+     libtesseract
++    libvive_vvc_reconstruct
+     libtheora
+     libtls
+     libtorch
+@@ -7378,6 +7380,8 @@
+ enabled libsvtjpegxs      && require_pkg_config libsvtjpegxs "SvtJpegxs >= 0.10.0" SvtJpegxsEnc.h svt_jpeg_xs_encoder_init
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_vvc_reconstruct && { require libvive_vvc_reconstruct vive_vvc_reconstruct.h vive_vvc_palette_scale -lvive_vvc_reconstruct;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_reconstruct_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+                              { enabled gpl && ! enabled nonfree && die "ERROR: LibreSSL is incompatible with the gpl"; }
+--- a/libavcodec/vvc/intra.c
++++ b/libavcodec/vvc/intra.c
+@@ -168,6 +168,7 @@
+     *trv = mts_to_trv[cu->mts_idx];
+ }
+ 
++#if !CONFIG_LIBVIVE_VVC_RECONSTRUCT
+ static int add_reconstructed_area(VVCLocalContext *lc, const int ch_type, const int x0, const int y0, const int w, const int h)
+ {
+     const VVCSPS *sps       = lc->fc->ps.sps;
+@@ -260,6 +261,7 @@
+     }
+     return 0;
+ }
++#endif
+ 
+ static void scale_clip(int *coeff, const int nzw, const int w, const int h,
+     const int shift, const int log2_transform_range)
+@@ -585,6 +587,9 @@
+     add_residual(lc, tu, target_ch_type);
+ }
+ 
++#if CONFIG_LIBVIVE_VVC_RECONSTRUCT
++#include <vvc_reconstruction_adapter.h>
++#else
+ static int reconstruct(VVCLocalContext *lc)
+ {
+     VVCFrameContext *fc = lc->fc;
+@@ -752,3 +757,4 @@
+     ff_vvc_ctu_free_cus(fc->tab.cus + rs);
+     return ret;
+ }
++#endif

@@ -19,13 +19,16 @@ def build_library(out, core, native, cc, flags, local):
     out.mkdir(exist_ok=True, parents=True)
     for header in HERE.glob("*.h"):
         shutil.copyfile(header, out / header.name)
+    conversion = core / "std/native/float_to_int.vive"
     groups = []
     for source, roots in ROOTS.items():
         module = HERE / source
         dependency = "gain.vive" if source == "row.vive" else "ownership.vive"
-        groups.append((module, roots, (module, HERE / dependency)))
+        grants = (module, HERE / dependency, conversion) if source == "row.vive" else (module, HERE / dependency)
+        groups.append((module, roots, grants))
     return archive_exports(out, native, core / "runtime", cc, "fade.h", "libvive_fade.a",
-                           groups, flags)
+                           groups, ("-O3", "-fno-math-errno", "-fno-signed-zeros", *flags),
+                           asm_modules={HERE / "row.vive": (conversion,)})
 
 
 def library(out, native, cc, runtime):

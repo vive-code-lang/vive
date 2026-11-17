@@ -1,0 +1,97 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from FFmpeg h264_loopfilter.c, copyright (c) 2003 Michael Niedermayer.
+# H.264 macroblock-adaptive frame/field deblocking.
+places: word
+arithmetic wrapping
+
+extern c mb_type ctx xy -> kind intra interlaced = vad_mb_type
+extern c left_neighbor ctx side -> xy kind intra interlaced dct8 = vad_left
+extern c cbp ctx xy -> pattern = vad_cbp
+extern c coefficient ctx xy at -> count = vad_coeff
+extern c quantizers ctx xy -> luma cb cr = vad_quants
+extern c filter_pair_edge ctx plane row stride_scale strengths qp a b chroma = vad_mbaff
+extern c filter_direction ctx xy kind limit first a b chroma dir = vad_direction
+
+# Eight boundary strengths belong to two different left neighbors. A field MB
+# uses two groups of four segments; a frame MB interleaves the two neighbors.
+private fn mbaff_strength nz:bytes ctx alternate odd cabac intra xy0 xy1 intra0 intra1 dct0 dct1 -> upper lower
+  if intra return 0x0004000400040004, 0x0004000400040004
+  first = second = 0
+  for lane in 0..8
+    neighbor = lane & 1
+    slot = lane >> 1
+    row = (odd << 1) + (lane >> 2)
+    bottom = odd
+    if alternate
+      neighbor = lane >> 2
+      slot = lane & 3
+      row = slot
+      bottom = lane & 2
+    xy, neighbor_intra, dct = xy0, intra0, dct0
+    if neighbor
+      xy, neighbor_intra, dct = xy1, intra1, dct1
+    strength = 4
+    if neighbor_intra == 0
+      nonzero = nz[12 + ((lane >> 1) << 3)]
+      if nonzero == 0
+        if cabac == 0
+          if dct
+            pattern = cbp(ctx, xy)?
+            mask = if bottom then 0x8000 else 0x2000
+            nonzero = pattern & mask
+            goto measured
+        at = 3 + (row << 2)
+        nonzero = coefficient(ctx, xy, at)?
+      measured:
+      strength = if nonzero then 2 else 1
+    encoded = strength << (slot << 4)
+    if neighbor
+      second |= encoded
+    else
+      first |= encoded
+  return first, second
+
+private fn boundary ctx plane format alternate upper lower current left right a b
+  stride = 2
+  row = 1
+  if alternate
+    stride, row = 1, 8
+    if plane
+      if format == 1
+        row = 4
+  chroma = 0
+  if plane
+    if format != 3
+      chroma = 1
+  qp = (current + left + 1) >> 1
+  filter_pair_edge ctx plane 0 stride upper qp a b chroma ?
+  qp = (current + right + 1) >> 1
+  filter_pair_edge ctx plane row stride lower qp a b chroma ?
+
+fn avc_deblock_mb nz:bytes ctx x y pitch depth alpha_offset beta_offset format gray mbaff alternate cabac
+  xy = x + y * pitch
+  kind, intra, interlaced = mb_type(ctx, xy)?
+  limit = if interlaced then 2 else 4
+  bias = 52 - (6 * (depth - 8))
+  a, b = bias + alpha_offset, bias + beta_offset
+  chroma = if format then 1 else 0
+  if gray
+    chroma = 0
+  first_edge = 0
+  guard mbaff else directions
+  left, type0, intra0, field0, dct0 = left_neighbor(ctx, 0)?
+  guard type0 != 0, interlaced != field0 else directions
+  right, type1, intra1, field1, dct1 = left_neighbor(ctx, 1)?
+  odd = y & 1
+  upper, lower = mbaff_strength(nz, ctx, alternate, odd, cabac, intra, left, right, intra0, intra1, dct0, dct1)?
+  cy, cb, cr = quantizers(ctx, xy)?
+  ly, lb, lr = quantizers(ctx, left)?
+  ry, rb, rr = quantizers(ctx, right)?
+  boundary ctx 0 format alternate upper lower cy ly ry a b ?
+  if chroma
+    boundary ctx 1 format alternate upper lower cb lb rb a b ?
+    boundary ctx 2 format alternate upper lower cr lr rr a b ?
+  first_edge = 1
+  directions:
+  filter_direction ctx xy kind limit first_edge a b chroma 0 ?
+  filter_direction ctx xy kind limit 0 a b chroma 1 ?

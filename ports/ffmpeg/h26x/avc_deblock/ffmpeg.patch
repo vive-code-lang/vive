@@ -1,0 +1,83 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-avc-deblock enable Surface H.264 deblocking decisions [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_avc_deblock
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_avc_deblock && { require libvive_avc_deblock vive_avc_deblock.h vive_avc_edge_thresholds -lvive_avc_deblock;
++    avcodec_extralibs="$avcodec_extralibs libvive_avc_deblock_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/h264_loopfilter.c
++++ b/libavcodec/h264_loopfilter.c
+@@ -35,4 +35,7 @@
+ 
+ /* Deblocking filter (p153) */
++#if CONFIG_LIBVIVE_AVC_DEBLOCK
++#include <avc_deblock_adapter.h>
++#else
+ static const uint8_t alpha_table[52*3] = {
+      0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,  0,
+@@ -232,4 +235,7 @@
+ }
+ 
++#endif
++
++#if !CONFIG_LIBVIVE_AVC_DEBLOCK
+ static av_always_inline void h264_filter_mb_fast_internal(const H264Context *h,
+                                                           H264SliceContext *sl,
+@@ -414,4 +420,6 @@
+ }
+ 
++#endif
++
+ void ff_h264_filter_mb_fast(const H264Context *h, H264SliceContext *sl,
+                             int mb_x, int mb_y, uint8_t *img_y,
+@@ -419,4 +427,7 @@
+                             unsigned int linesize, unsigned int uvlinesize)
+ {
++#if CONFIG_LIBVIVE_AVC_DEBLOCK
++    ff_h264_filter_mb(h, sl, mb_x, mb_y, img_y, img_cb, img_cr, linesize, uvlinesize);
++#else
+     av_assert2(!FRAME_MBAFF(h));
+     if (!h->h264dsp.loop_filter_strength || h->ps.pps->chroma_qp_diff) {
+@@ -433,4 +444,5 @@
+         h264_filter_mb_fast_internal(h, sl, mb_x, mb_y, img_y, img_cb, img_cr, linesize, uvlinesize, 0);
+     }
++#endif
+ #endif
+ }
+@@ -714,4 +726,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_AVC_DEBLOCK
++#include <avc_deblock_mb.h>
++#endif
++
+ void ff_h264_filter_mb(const H264Context *h, H264SliceContext *sl,
+                        int mb_x, int mb_y,
+@@ -719,4 +735,7 @@
+                        unsigned int linesize, unsigned int uvlinesize)
+ {
++#if CONFIG_LIBVIVE_AVC_DEBLOCK
++    ff_vive_avc_mb(h, sl, mb_x, mb_y, img_y, img_cb, img_cr, linesize, uvlinesize);
++#else
+     const int mb_xy= mb_x + mb_y*h->mb_stride;
+     const int mb_type = h->cur_pic.mb_type[mb_xy];
+@@ -845,3 +864,4 @@
+     filter_mb_dir(h, sl, mb_x, mb_y, img_y, img_cb, img_cr, linesize, uvlinesize, mb_xy, mb_type, mvy_limit, 0,                        a, b, chroma, 1);
+ #endif
+-}
++#endif
++}

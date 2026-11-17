@@ -4,10 +4,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
-#include "fade_math.h"
 #include "cross_host.h"
 
-bool vfade_llrint(uint64_t, uint64_t *);
 bool vfa_new(uint64_t, uint64_t, uint64_t *);
 bool vfa_free(uint64_t);
 bool vfa_send(uint64_t, uint64_t, uint64_t *);

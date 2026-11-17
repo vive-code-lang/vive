@@ -1,0 +1,48 @@
+--- a/configure
++++ b/configure
+@@ -262,6 +262,7 @@
+   --enable-libopencolorio  enable color management via OpenColorIO [no]
+   --enable-libopenvino     enable OpenVINO as a DNN module backend
+                            for DNN based filters like dnn_processing [no]
++  --enable-libvive-av1-nvdec  use checked NVDEC AV1 picture and tile submission [no]
+   --enable-libopus         enable Opus de/encoding via libopus [no]
+   --enable-libplacebo      enable libplacebo library [no]
+   --enable-libpulse        enable Pulseaudio input via libpulse [no]
+@@ -2070,6 +2071,7 @@
+     libopenjpeg
+     libopenmpt
+     libopenvino
++    libvive_av1_nvdec
+     libopus
+     libplacebo
+     libpulse
+@@ -7347,6 +7349,8 @@
+ enabled libopenvino       && { { check_pkg_config libopenvino openvino openvino/c/openvino.h ov_core_create && enable openvino2; } ||
+                                 { check_pkg_config libopenvino openvino c_api/ie_c_api.h ie_c_api_version ||
+                                   require libopenvino c_api/ie_c_api.h ie_c_api_version -linference_engine_c_api; } }
++enabled libvive_av1_nvdec && { require libvive_av1_nvdec av1_nv_api.h vive_av1_nv_extents -lvive_av1_nvdec;
++                               avcodec_extralibs="$avcodec_extralibs libvive_av1_nvdec_extralibs"; }
+ enabled libopus           && {
+     enabled libopus_decoder && {
+         require_pkg_config libopus opus opus_multistream.h opus_multistream_decoder_create
+--- a/libavcodec/nvdec_av1.c
++++ b/libavcodec/nvdec_av1.c
+@@ -29,6 +29,9 @@
+ #include "av1dec.h"
+ 
+ 
++#if CONFIG_LIBVIVE_AV1_NVDEC
++#include "av1_nv_adapter.h"
++#else
+ static int get_bit_depth_from_seq(const AV1RawSequenceHeader *seq)
+ {
+     if (seq->seq_profile == 2 && seq->color_config.high_bitdepth)
+@@ -333,6 +336,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ static int nvdec_av1_frame_params(AVCodecContext *avctx, AVBufferRef *hw_frames_ctx)
+ {
+     /* Maximum of 8 reference frames, but potentially stored twice due to film grain */

@@ -1,4 +1,5 @@
 #include "h264_pred.h"
+#include "libavutil/intreadwrite.h"
 #include <string.h>
 
 /* Describe the plane from its lowest addressed byte. Unavailable neighbors
@@ -24,10 +25,10 @@ static void vive_predict(uint8_t *dst, const uint8_t *right,
                                         (uint64_t)stride, depth, side, mode, &samples));
     } else {
         uint64_t packed = 0;
-        /* FFmpeg may supply a separate four-sample fallback or a pointer into
-         * the plane. Copy its native bytes once before borrowing the plane. */
+        /* Preserve the four samples' byte sequence in the low lanes. The
+         * pointer may refer to the plane or to a separate four-sample edge. */
         if (mode == 7 || mode == 11)
-            (memcpy)(&packed, right, 4 * unit);
+            packed = unit == 1 ? AV_RL32(right) : AV_RL64(right);
         av_assert0(vive_h264_pred_direction4(dst + lo, (size_t)(hi - lo), (uint64_t)-lo,
                                             (uint64_t)stride, depth, mode, packed, &samples));
     }
@@ -182,7 +183,7 @@ VIVE_PRED_DEPTH(10)
 VIVE_PRED_DEPTH(12)
 VIVE_PRED_DEPTH(14)
 
-static void vive_h264_pred_init(H264PredContext *h, int depth, int chroma)
+static void vive_h264_pred_base(H264PredContext *h, int codec, int depth, int chroma)
 {
 #define ADD(D,SLOT,GROUP,M)                                                      \
     h->pred4x4_add[SLOT]=vive_tile_ ## D ## _4_ ## M;                            \
@@ -206,7 +207,8 @@ static void vive_h264_pred_init(H264PredContext *h, int depth, int chroma)
         h->pred4x4[DC_PRED] = vive_pred4_ ## D ## _2; \
         h->pred4x4[LEFT_DC_PRED] = vive_pred4_ ## D ## _4; \
         h->pred4x4[TOP_DC_PRED] = vive_pred4_ ## D ## _5; \
-        h->pred4x4[DC_128_PRED] = vive_pred4_ ## D ## _6; \
+        if (D != 8 || codec != AV_CODEC_ID_VP8) \
+            h->pred4x4[DC_128_PRED] = vive_pred4_ ## D ## _6; \
         h->pred4x4[DIAG_DOWN_LEFT_PRED] = vive_pred4_ ## D ## _7; \
         h->pred4x4[DIAG_DOWN_RIGHT_PRED] = vive_pred4_ ## D ## _8; \
         h->pred4x4[VERT_RIGHT_PRED] = vive_pred4_ ## D ## _9; \
@@ -220,10 +222,12 @@ static void vive_h264_pred_init(H264PredContext *h, int depth, int chroma)
         CHR(D, LEFT_DC_PRED8x8, 4); \
         CHR(D, TOP_DC_PRED8x8, 5); \
         CHR(D, DC_128_PRED8x8, 6); \
-        CHR(D, ALZHEIMER_DC_L0T_PRED8x8, 7); \
-        CHR(D, ALZHEIMER_DC_0LT_PRED8x8, 8); \
-        CHR(D, ALZHEIMER_DC_L00_PRED8x8, 9); \
-        CHR(D, ALZHEIMER_DC_0L0_PRED8x8, 10); \
+        if (D != 8 || (codec != AV_CODEC_ID_RV40 && codec != AV_CODEC_ID_VP7 && codec != AV_CODEC_ID_VP8)) { \
+            CHR(D, ALZHEIMER_DC_L0T_PRED8x8, 7); \
+            CHR(D, ALZHEIMER_DC_0LT_PRED8x8, 8); \
+            CHR(D, ALZHEIMER_DC_L00_PRED8x8, 9); \
+            CHR(D, ALZHEIMER_DC_0L0_PRED8x8, 10); \
+        } \
         FL(D, VERT_PRED, 0); \
         FL(D, HOR_PRED, 1); \
         FL(D, DC_PRED, 2); \
@@ -262,3 +266,102 @@ static void vive_h264_pred_init(H264PredContext *h, int depth, int chroma)
 #undef VIVE_PRED_DEPTH
 #undef VIVE_PRED4
 #undef VIVE_PRED16
+
+/* Byte layout of FFmpeg's 8-bit codec-specific predictors. The mode
+ * selects the filter in Surface. This table describes only its input edges. */
+enum ViveCodecPrediction {
+    VIVE_SVQ_DIAG, VIVE_RV_DIAG, VIVE_RV_DIAG_SHORT, VIVE_RV_VL, VIVE_RV_VL_SHORT,
+    VIVE_RV_HU, VIVE_RV_HU_SHORT, VIVE_VP_VERT, VIVE_VP_HOR, VIVE_VP_VL,
+    VIVE_TRUE_MOTION, VIVE_DC_127, VIVE_DC_129, VIVE_DC_BOTH, VIVE_DC_LEFT,
+    VIVE_DC_TOP, VIVE_SVQ_PLANE, VIVE_RV_PLANE,
+};
+
+static void vive_codec_prediction(uint8_t *dst, const uint8_t *right, ptrdiff_t stride,
+                                  unsigned side, enum ViveCodecPrediction mode)
+{
+    enum { SIDE = 255 };
+    static const struct { uint8_t top, left, right, corner; } edges[] = {
+        [VIVE_SVQ_DIAG]      = {1,4,0,0},
+        [VIVE_RV_DIAG]       = {1,8,4,0}, [VIVE_RV_DIAG_SHORT] = {1,4,4,0},
+        [VIVE_RV_VL]         = {1,5,3,0}, [VIVE_RV_VL_SHORT]   = {1,4,3,0},
+        [VIVE_RV_HU]         = {1,7,4,0}, [VIVE_RV_HU_SHORT]   = {1,4,4,0},
+        [VIVE_VP_VERT]       = {1,0,1,1}, [VIVE_VP_HOR]        = {0,4,0,1},
+        [VIVE_VP_VL]         = {1,0,4,0}, [VIVE_TRUE_MOTION]   = {1,SIDE,0,1},
+        [VIVE_DC_BOTH]       = {1,8,0,0}, [VIVE_DC_LEFT]       = {0,8,0,0},
+        [VIVE_DC_TOP]        = {1,0,0,0},
+        [VIVE_SVQ_PLANE]     = {1,16,0,1}, [VIVE_RV_PLANE]     = {1,16,0,1},
+    };
+    ptrdiff_t last = (side - 1) * stride, lo = FFMIN(0, last), hi = FFMAX(0, last) + side;
+    const unsigned left = edges[mode].left == SIDE ? side : edges[mode].left;
+    if (left) {
+        last = (left - 1) * stride;
+        lo = FFMIN(lo, FFMIN(0, last) - 1);
+        hi = FFMAX(hi, last);
+    }
+    if (edges[mode].top || edges[mode].corner) {
+        lo = FFMIN(lo, -stride - edges[mode].corner);
+        hi = FFMAX(hi, -stride + (edges[mode].top ? side : 0));
+    }
+    uint8_t saved[4];
+    if (edges[mode].right)
+        memcpy(saved, right, edges[mode].right);
+    uint64_t written;
+    av_assert0(vive_h264_pred_codec(dst + lo, (size_t)(hi - lo), saved, edges[mode].right,
+                                   (uint64_t)-lo, (uint64_t)stride, side, mode, &written));
+}
+
+#define CODEC4(M) static void vive_pred4_##M(uint8_t *d, const uint8_t *r, ptrdiff_t s) \
+    { vive_codec_prediction(d, r, s, 4, M); }
+#define CODECSQUARE(S,M) static void vive_pred##S##_##M(uint8_t *d, ptrdiff_t s) \
+    { vive_codec_prediction(d, NULL, s, S, M); }
+CODEC4(VIVE_SVQ_DIAG) CODEC4(VIVE_RV_DIAG) CODEC4(VIVE_RV_DIAG_SHORT)
+CODEC4(VIVE_RV_VL) CODEC4(VIVE_RV_VL_SHORT) CODEC4(VIVE_RV_HU) CODEC4(VIVE_RV_HU_SHORT)
+CODEC4(VIVE_VP_VERT) CODEC4(VIVE_VP_HOR) CODEC4(VIVE_VP_VL)
+CODEC4(VIVE_TRUE_MOTION) CODEC4(VIVE_DC_127) CODEC4(VIVE_DC_129)
+CODECSQUARE(8,VIVE_TRUE_MOTION) CODECSQUARE(8,VIVE_DC_127) CODECSQUARE(8,VIVE_DC_129)
+CODECSQUARE(8,VIVE_DC_BOTH) CODECSQUARE(8,VIVE_DC_LEFT) CODECSQUARE(8,VIVE_DC_TOP)
+CODECSQUARE(16,VIVE_TRUE_MOTION) CODECSQUARE(16,VIVE_DC_127) CODECSQUARE(16,VIVE_DC_129)
+CODECSQUARE(16,VIVE_SVQ_PLANE) CODECSQUARE(16,VIVE_RV_PLANE)
+#undef CODEC4
+#undef CODECSQUARE
+
+static void vive_h264_pred_init_codec(H264PredContext *h, int codec, int depth, int chroma)
+{
+    vive_h264_pred_base(h, codec, FFMAX(8, depth), chroma);
+    if (depth > 8)
+        return;
+    if (codec == AV_CODEC_ID_SVQ3) {
+        h->pred4x4[DIAG_DOWN_LEFT_PRED] = vive_pred4_VIVE_SVQ_DIAG;
+        h->pred16x16[PLANE_PRED8x8] = vive_pred16_VIVE_SVQ_PLANE;
+    }
+    if (codec == AV_CODEC_ID_RV40 || codec == AV_CODEC_ID_VP7 || codec == AV_CODEC_ID_VP8) {
+        h->pred8x8[DC_PRED8x8] = vive_pred8_VIVE_DC_BOTH;
+        h->pred8x8[LEFT_DC_PRED8x8] = vive_pred8_VIVE_DC_LEFT;
+        h->pred8x8[TOP_DC_PRED8x8] = vive_pred8_VIVE_DC_TOP;
+    }
+    if (codec == AV_CODEC_ID_RV40) {
+        h->pred4x4[DIAG_DOWN_LEFT_PRED] = vive_pred4_VIVE_RV_DIAG;
+        h->pred4x4[DIAG_DOWN_LEFT_PRED_RV40_NODOWN] = vive_pred4_VIVE_RV_DIAG_SHORT;
+        h->pred4x4[VERT_LEFT_PRED] = vive_pred4_VIVE_RV_VL;
+        h->pred4x4[VERT_LEFT_PRED_RV40_NODOWN] = vive_pred4_VIVE_RV_VL_SHORT;
+        h->pred4x4[HOR_UP_PRED] = vive_pred4_VIVE_RV_HU;
+        h->pred4x4[HOR_UP_PRED_RV40_NODOWN] = vive_pred4_VIVE_RV_HU_SHORT;
+        h->pred16x16[PLANE_PRED8x8] = vive_pred16_VIVE_RV_PLANE;
+    }
+    if (codec == AV_CODEC_ID_VP7 || codec == AV_CODEC_ID_VP8) {
+        h->pred4x4[VERT_PRED] = vive_pred4_VIVE_VP_VERT;
+        h->pred4x4[HOR_PRED] = vive_pred4_VIVE_VP_HOR;
+        h->pred4x4[VERT_LEFT_PRED] = vive_pred4_VIVE_VP_VL;
+        h->pred4x4[TM_VP8_PRED] = vive_pred4_VIVE_TRUE_MOTION;
+        h->pred4x4[VERT_VP8_PRED] = vive_pred4_8_0;
+        h->pred4x4[HOR_VP8_PRED] = vive_pred4_8_1;
+        h->pred4x4[DC_127_PRED] = vive_pred4_VIVE_DC_127;
+        h->pred4x4[DC_129_PRED] = vive_pred4_VIVE_DC_129;
+        h->pred8x8[PLANE_PRED8x8] = vive_pred8_VIVE_TRUE_MOTION;
+        h->pred8x8[DC_127_PRED8x8] = vive_pred8_VIVE_DC_127;
+        h->pred8x8[DC_129_PRED8x8] = vive_pred8_VIVE_DC_129;
+        h->pred16x16[PLANE_PRED8x8] = vive_pred16_VIVE_TRUE_MOTION;
+        h->pred16x16[DC_127_PRED8x8] = vive_pred16_VIVE_DC_127;
+        h->pred16x16[DC_129_PRED8x8] = vive_pred16_VIVE_DC_129;
+    }
+}

@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AV1 tile group byte ranges; the last tile occupies the remaining payload.
+places: word
+extern c tile job n offset size row col = ff_vive_av1_tile
+
+fn av1_tiles job, src:bytes, cols width start last bad -> status
+  offset, n = 0, start
+  while n <= last
+    let row col
+    divmod row col n cols ?
+    size = src.len -% offset
+    if n != last
+      if size < width return bad
+      size, i = 0, 0
+      while i < width
+        b = src[offset]
+        size |= b <<% (i <<% 3)
+        offset +%= 1
+        i +%= 1
+      if src.len -% offset <= size return bad
+      size +%= 1
+    tile .. ?
+    offset +%= size
+    n +%= 1
+  return 0

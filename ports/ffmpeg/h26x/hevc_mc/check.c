@@ -95,6 +95,44 @@ int main(void)
                             count++;
                         }
     }
+    /* A two-axis filter finishes its horizontal scratch plane before writing
+     * any destination pixels. Equal and shifted source/destination must keep
+     * that read-before-write behaviour across the checked ABI boundary. */
+    for (int depth = 8; depth <= 12; depth++) {
+        if (depth == 11) continue;
+        HEVCDSPContext a, b;
+        ff_hevc_dsp_init(&a, depth);
+        b = a;
+        ff_vive_hevc_mc_init(&b, depth);
+        uint16_t first[80*24], second[80*24];
+        int16_t ref[64*8];
+        const int unit = 1 + (depth > 8);
+        for (int i = 0; i < 64*8; i++) ref[i] = rnd();
+        for (int c = 0; c < 2; c++)
+        for (int mode = 1; mode < 5; mode++)
+        for (int shift = -1; shift <= 1; shift++)
+        for (int rev = 0; rev < 2; rev++) {
+            for (int i = 0; i < 80*24; i++)
+                first[i] = unit == 1 ? rnd() : rnd() & ((1u << depth) - 1);
+            memcpy(second, first, sizeof(first));
+            int origin = ((rev ? 14 : 5)*80 + 8)*unit;
+            MotionCase v = { .w=16, .h=7, .i=5, .mx=1, .my=2, .ref=ref,
+                    .ds=(rev ? -80 : 80)*unit, .ss=(rev ? -80 : 80)*unit,
+                    .denom=2, .w0=-5, .w1=7, .o0=2, .o1=-3 };
+            v.src=(uint8_t *)first+origin;
+            v.dst=(uint8_t *)first+origin+shift*unit;
+            run(&a,&v,c,mode);
+            v.src=(uint8_t *)second+origin;
+            v.dst=(uint8_t *)second+origin+shift*unit;
+            run(&b,&v,c,mode);
+            if (memcmp(first,second,sizeof(first))) {
+                fprintf(stderr,"overlap depth %d chroma %d mode %d shift %d reverse %d\n",
+                        depth,c,mode,shift,rev);
+                return 1;
+            }
+            count++;
+        }
+    }
     printf("%d stock/Surface HEVC motion comparisons matched\n", count);
     return 0;
 }

@@ -19,9 +19,9 @@ static void vive_hevc_transform(int16_t *block, int size, int depth, int limit, 
 static void vive_hevc_add(uint8_t *pixels, const int16_t *coeffs, ptrdiff_t stride,
                           int size, int depth)
 {
-    size_t pitch = stride < 0 ? -stride : stride;
-    size_t tail = (size - 1) * pitch, origin = stride < 0 ? tail : 0;
-    av_assert0(vive_hevc_add_residual(pixels - origin, tail + size * (1 + (depth > 8)),
+    uint64_t origin, span;
+    av_assert0(vive_ff_plane_window(stride, size, size * (1 + (depth > 8)), &origin, &span));
+    av_assert0(vive_hevc_add_residual(pixels - origin, span,
                (const uint8_t *)coeffs, size * size * sizeof(*coeffs), origin, stride,
                size, depth, HAVE_BIGENDIAN));
 }
@@ -29,12 +29,11 @@ static void vive_hevc_add(uint8_t *pixels, const int16_t *coeffs, ptrdiff_t stri
 static void vive_hevc_copy_pcm(uint8_t *dst, ptrdiff_t stride, int w, int h,
                                GetBitContext *gb, int bits, int depth)
 {
-    const size_t pitch = stride < 0 ? -stride : stride;
-    size_t tail = h ? (h - 1) * pitch : 0, origin = stride < 0 ? tail : 0;
     const int start = get_bits_count(gb);
-    uint64_t end;
+    uint64_t origin, span, end;
+    av_assert0(vive_ff_plane_window(stride, h, w * (1 + (depth > 8)), &origin, &span));
     av_assert0(vive_hevc_pcm(gb->buffer, get_bits_bytesize(gb, 1), dst - origin,
-               tail + w * (1 + (depth > 8)), origin, stride, w, h, depth, bits,
+               span, origin, stride, w, h, depth, bits,
                start, HAVE_BIGENDIAN, &end));
     skip_bits_long(gb, end - start);
 }

@@ -1,0 +1,73 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 motion-vector arithmetic from FFmpeg, Copyright (c) 2023 Nuo Mi.
+import ../../../../core/std/signed_arithmetic.vive
+
+places: word
+arithmetic wrapping
+
+fn vvc_mv_round_component value left right -> result
+  if right == 0 return value << left
+  bias = (1 << (right - 1)) - (((value >> 31) & 1) == 0)
+  raw = value + bias
+  sar rounded raw right 32
+  return rounded << left
+
+fn vvc_mv_clip_component value -> result
+  sext signed value 32
+  return i64_clamp(signed, 0xfffffffffffe0000, 131071)?
+
+private fn compress value -> result
+  sar sign value 17 32
+  bits = ((value ^ sign) & 0xffffffff) | 31
+  clz leading bits
+  shift = 59 - leading
+  magnitude = 1 << shift
+  mask = 0 - max(1, magnitude >> 1)
+  rounded = (value + (magnitude >> 2)) & mask
+  sext result rounded 32
+
+private fn distance_ratio td tb -> factor
+  from = i64_clamp(td, 0xffffffffffffff80, 127)?
+  to = i64_clamp(tb, 0xffffffffffffff80, 127)?
+  magnitude = if (from >> 63) != 0 then 0 - from else from
+  reciprocal = (16384 + (magnitude >> 1)) / magnitude
+  if (from >> 63) != 0
+    reciprocal = 0 - reciprocal
+  raw = to * reciprocal + 32
+  sar rounded raw 6 32
+  return i64_clamp(rounded, 0xfffffffffffff000, 4095)?
+
+private fn scaled value factor -> result
+  product = factor * value
+  bias = 127 + ((product >> 31) & 1)
+  raw = product + bias
+  sar rounded raw 8 32
+  return vvc_mv_clip_component(rounded)?
+
+fn vvc_mv_scale x y td tb -> ox oy
+  factor = distance_ratio(td, tb)?
+  first = scaled(x, factor)?
+  second = scaled(y, factor)?
+  return first, second
+
+fn vvc_mv_round x y left right -> ox oy
+  first = vvc_mv_round_component(x, left, right)?
+  second = vvc_mv_round_component(y, left, right)?
+  return first, second
+
+fn vvc_mv_clip x y -> ox oy
+  first = vvc_mv_clip_component(x)?
+  second = vvc_mv_clip_component(y)?
+  return first, second
+
+fn vvc_mv_from_colocated x y cur_lt col_lt td tb -> valid ox oy
+  if cur_lt != col_lt return 0, 0, 0
+  # A short-term self-reference cannot supply a nonzero temporal scale.
+  if cur_lt == 0 && td == 0 && tb != 0 return 0, 0, 0
+  cx = compress(x)?
+  cy = compress(y)?
+  if cur_lt == 0 && td != tb
+    ox, oy = vvc_mv_scale(cx, cy, td, tb)?
+    return 1, ox, oy
+  ox, oy = vvc_mv_clip(cx, cy)?
+  return 1, ox, oy

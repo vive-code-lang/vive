@@ -6,8 +6,24 @@
 #include "hevc_mc.h"
 #endif
 
-/* A plane pointer is at the first displayed pixel, including for negative
- * strides. Expose the horizontal and vertical tap margins as part of its view. */
+/* Source and destination may overlap. The Surface worker invokes this binding
+ * after its last source read to acquire the destination borrow for composition. */
+typedef struct FFViveMotionTarget {
+    uint8_t *dst;
+    const int16_t *ref;
+    uint64_t origin, size, ref_size;
+    ptrdiff_t stride;
+    int w, h, depth, mode, denom, w0, w1, o0, o1;
+} FFViveMotionTarget;
+
+bool ff_vive_hevc_finish_motion(uint64_t job, const uint8_t *prediction, size_t size)
+{
+    const FFViveMotionTarget *t = (const FFViveMotionTarget *)(uintptr_t)job;
+    return vive_hevc_compose(prediction, size, (const uint8_t *)t->ref, t->ref_size,
+        t->dst - t->origin, t->size, t->origin, t->stride, t->w, t->h, t->depth,
+        HAVE_BIGENDIAN, t->mode, t->denom, t->w0, t->w1, t->o0, t->o1);
+}
+
 static void ff_vive_hevc_mc(uint8_t *dst, ptrdiff_t dstride, const uint8_t *src,
                             ptrdiff_t stride, const int16_t *ref, int w, int h,
                             int depth, int taps, int mx, int my, int mode,
@@ -15,23 +31,14 @@ static void ff_vive_hevc_mc(uint8_t *dst, ptrdiff_t dstride, const uint8_t *src,
 {
     uint8_t horizontal[(MAX_PB_SIZE + 7) * MAX_PB_SIZE * 2];
     uint8_t prediction[MAX_PB_SIZE * MAX_PB_SIZE * 4];
-    int unit = 1 + (depth > 8), extra_x = mx ? taps - 1 : 0, extra_y = my ? taps - 1 : 0;
-    size_t src_pitch = stride < 0 ? -stride : stride;
-    size_t src_tail = (h - 1 + extra_y) * src_pitch;
-    size_t src_origin = stride < 0 ? src_tail : 0;
-    size_t dst_pitch = dstride < 0 ? -dstride : dstride;
-    size_t dst_tail = (h - 1) * dst_pitch;
-    size_t dst_origin = dstride < 0 ? dst_tail : 0;
-    size_t psize = (size_t)w * h * 4;
-    size_t hsize = mx && my ? (size_t)w * (h + extra_y) * 2 : 0;
-    size_t rsize = ref ? ((h - 1) * MAX_PB_SIZE + w) * sizeof(*ref) : 0;
-    const uint8_t *first = src - (extra_x / 2) * unit - (extra_y / 2) * stride;
-    av_assert0(vive_hevc_predict(first - src_origin, src_tail + (w + extra_x) * unit,
-               horizontal, hsize, prediction, psize, src_origin, stride, w, h, depth,
-               HAVE_BIGENDIAN, taps, mx, my));
-    av_assert0(vive_hevc_compose(prediction, psize, (const uint8_t *)ref, rsize,
-               dst - dst_origin, dst_tail + w * (mode ? unit : 2), dst_origin, dstride,
-               w, h, depth, HAVE_BIGENDIAN, mode, denom, w0, w1, o0, o1));
+    FFViveMotionTarget target = { .dst=dst, .ref=ref, .stride=dstride, .w=w, .h=h, .depth=depth,
+                                  .mode=mode, .denom=denom, .w0=w0, .w1=w1, .o0=o0, .o1=o1 };
+    uint64_t back, src_size, first;
+    av_assert0(vive_hevc_motion_windows(stride, dstride, w, h, depth, taps, mx, my, mode,
+               &back, &src_size, &first, &target.origin, &target.size, &target.ref_size));
+    av_assert0(vive_hevc_motion_block((uintptr_t)&target, src - back, src_size,
+               horizontal, sizeof(horizontal), prediction, sizeof(prediction),
+               first, stride, w, h, depth, HAVE_BIGENDIAN, taps, mx, my));
 }
 
 /* HEVCDSPContext uses five public signatures for the same filters. A slot's

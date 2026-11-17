@@ -83,8 +83,12 @@ int main(void)
         for (unsigned i = 0; i < sizeof(strides) / sizeof(*strides); ++i)
             for (unsigned r = 0; r < 1024; ++r)
                 compare(&stock, &vive, r, strides[i], paired);
-        printf("%s %s 8192 grouped chroma comparisons\n",
-               enabled ? "configured" : "scalar", paired ? "signed-word" : "portable");
+        const char *precision = paired ? "paired signed-word" : "portable";
+#if (ARCH_AARCH64 || ARCH_ARM) && HAVE_NEON
+        if (stock.idct_add == ff_h264_idct_add_neon)
+            precision = "rounded signed-word";
+#endif
+        printf("%s %s 8192 grouped chroma comparisons\n", enabled ? "configured" : "scalar", precision);
     }
     return 0;
 }

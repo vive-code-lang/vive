@@ -2,13 +2,6 @@
 #include "fade.h"
 #include "libavutil/intfloat.h"
 
-/* Use the native math environment for the domain result of an overflowing PCM mix. */
-bool vfade_llrint(uint64_t input, uint64_t *raw)
-{
-    *raw = (uint64_t)llrint(av_int2double(input));
-    return true;
-}
-
 static AVFilterContext *fade_context(uint64_t raw)
 {
     return (AVFilterContext *)(uintptr_t)raw;

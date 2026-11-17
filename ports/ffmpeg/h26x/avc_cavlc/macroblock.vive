@@ -1,0 +1,118 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVC macroblock-layer syntax (FFmpeg h264_cavlc.c, Michael Niedermayer).
+import ../golomb.vive
+import ../avc_cabac/descriptors.vive
+import ../../bsf/padded_bits.vive
+
+places: word
+arithmetic wrapping
+
+extern c position job address = ff_vive_cavlc_mb_position
+extern c skip_counter job run = ff_vive_cavlc_mb_skip_counter
+extern c field_flag job field = ff_vive_cavlc_mb_field
+extern c decode_skipped job pos = ff_vive_cavlc_mb_skipped
+extern c clear_previous_skip job = ff_vive_cavlc_mb_clear_skip
+extern c intra_mode job mode = ff_vive_cavlc_mb_mode
+extern c mark_slice job = ff_vive_cavlc_mb_mark_slice
+extern c pcm_start job pos = ff_vive_cavlc_mb_pcm_start
+extern c pcm_done job flags = ff_vive_cavlc_mb_pcm_done
+extern c neighbors job flags = ff_vive_cavlc_mb_neighbors
+extern c caches job flags = ff_vive_cavlc_mb_caches
+extern c invalid_skip job run = ff_vive_cavlc_mb_invalid_skip
+extern c invalid_type job code = ff_vive_cavlc_mb_invalid_type
+extern c missing_pcm job = ff_vive_cavlc_mb_missing_pcm
+
+extern c publish_cursor job pos = ff_vive_cavlc_mb_cursor
+extern c read_intra job flags dct -> status updated = ff_vive_cavlc_mb_intra
+extern c read_inter job parts flags dct -> status updated allowed = ff_vive_cavlc_mb_inter
+extern c save_motion job flags = ff_vive_cavlc_mb_motion
+extern c read_residual job flags cbp dct -> status = ff_vive_cavlc_mb_residual
+
+fn avc_cavlc_pcm_bits chroma depth -> bits
+  samples = 256
+  if chroma != 0
+    samples += 64 << chroma
+  return samples * depth
+
+# Return zero for a completed macroblock (including skip and PCM), one for a
+# macroblock with more syntax, or the original signed FFmpeg error. Commit
+# the exact bit cursor at every exit, including refused skip runs and PCM.
+private fn avc_cavlc_begin src:bytes job start end cap invalid x y stride total picture slice mbaff previous field chroma depth -> next action mb pattern partitions
+  pos = start
+  position(job, x + y * stride)?
+  f = field
+  if picture != 1
+    run = previous
+    if run == 0xffffffff
+      run = h26x_ue_long(src, edit pos, cap)?
+      if total < run
+        invalid_skip job run ?
+        return pos, invalid, 0, 0, 0
+    skip_counter(job, run - 1)?
+    if run != 0
+      if mbaff != 0 && (y & 1) == 0 && run == 1
+        f = ff_read_capped(src, edit pos, cap, 1)?
+        field_flag job f ?
+      decode_skipped job pos ?
+      return pos, 0, 0, 0, 0
+  if mbaff != 0 && (y & 1) == 0
+    f = ff_read_capped(src, edit pos, cap, 1)?
+    field_flag job f ?
+  clear_previous_skip job ?
+  raw = h26x_ue(src, edit pos, cap, invalid)?
+  cbp = 0
+  if picture == 3
+    if raw < 23
+      flags, pieces = avc_b_block(raw)?
+      goto selected
+    raw -= 23
+  else if picture == 2
+    if raw < 5
+      flags, pieces = avc_p_block(raw)?
+      goto selected
+    raw -= 5
+  else if slice == 5 && raw != 0
+    raw -= 1
+  guard raw <= 25 else bad_type
+  flags, cbp, mode = avc_intra_block(raw)?
+  pieces = 0
+  intra_mode job mode ?
+  selected:
+  if f != 0
+    flags |= 128
+  mark_slice job ?
+  if (flags & 4) != 0
+    pos = min(cap, (pos + 7) & 0xfffffffffffffff8)
+    pcm_start job pos ?
+    size = avc_cavlc_pcm_bits(chroma, depth)?
+    if end < pos || (end - pos) < size
+      missing_pcm job ?
+      return pos, invalid, 0, 0, 0
+    pos += size
+    pcm_done job flags ?
+    return pos, 0, flags, cbp, pieces
+  neighbors job flags ?
+  caches job flags ?
+  return pos, 1, flags, cbp, pieces
+  bad_type:
+  invalid_type job raw ?
+  return pos, 0xffffffff, 0, 0, 0
+
+# Prediction can refine the macroblock type. A refused prediction leaves
+# its partial cache writes visible and never reaches residual decoding.
+fn avc_cavlc_decode src:bytes job start end cap invalid x y stride total picture slice mbaff previous field chroma depth dct -> result
+  next, action, flags, cbp, parts = avc_cavlc_begin(src, job, start, end, cap, invalid, x, y, stride, total, picture, slice, mbaff, previous, field, chroma, depth)?
+  publish_cursor job next ?
+  if action != 1
+    return action
+  allowed = dct
+  let status
+  if (flags & 7) != 0
+    status, flags = read_intra(job, flags, allowed)?
+  else
+    status, flags, allowed = read_inter(job, parts, flags, allowed)?
+  if status != 0
+    return 0xffffffff
+  if (flags & 120) != 0
+    save_motion job flags ?
+  return read_residual(job, flags, cbp, allowed)?

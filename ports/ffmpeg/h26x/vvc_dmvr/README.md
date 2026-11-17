@@ -1,0 +1,5 @@
+# VVC decoder-side motion-vector refinement
+
+The inter decoder refines pairs of reference motion vectors over a five-by-five search region. `search.vive` requests the two bilinear reference planes, discounts the center distortion, searches integer offsets, and interpolates an interior minimum to sixteenth-sample precision. The same worker decides whether bidirectional optical flow is useful for the resulting block. A second worker publishes the motion field at the decoder’s minimum prediction-unit spacing. FFmpeg supplies the registered bilinear/SAD primitives and motion-field storage.
+
+Build with `python3 build.py vive --archive FFmpeg-8.1.1.tar.gz --out OUT`. With an accompanying stock build, `python3 check.py STOCK/stock OUT/vive` compares the original and checked private operations, including exact SAD call order, reference sample positions, grid updates, and optical-flow eligibility. The VVC decoded-frame regressions run with `make -C OUT/vive SAMPLES=/path/to/fate-samples fate-vvc`.

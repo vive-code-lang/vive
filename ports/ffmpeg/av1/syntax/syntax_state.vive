@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import fields.vive
+
+places: word
+extern c state_value job field row col -> value = AV1_SYNTAX_STATE
+extern c update_value job field value = AV1_SYNTAX_UPDATE
+
+fn av1_coding_state job field row col -> value
+  return state_value(..)?
+fn av1_coding_update job field value
+  update_value(..)?

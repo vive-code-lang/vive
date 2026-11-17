@@ -1,0 +1,68 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from FFmpeg h264_loopfilter.c, copyright (c) 2003 Michael Niedermayer.
+# H.264 tables 8-16 and 8-17, used by the in-loop deblocking filter.
+places: word
+arithmetic wrapping
+
+private table avc_alpha u8
+  0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  4 4 5 6 7 8 9 10 12 13 15 17 20 22 25 28
+  32 36 40 45 50 56 63 71 80 90 101 113 127 144 162 182
+  203 226 255 255
+end
+
+private table avc_beta u8
+  0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  2 2 2 3 3 3 3 4 4 4 6 6 7 7 8 8
+  9 9 10 10 11 11 12 12 13 13 14 14 15 15 16 16
+  17 17 18 18
+end
+
+private table avc_clip u8
+  0 0 0 0 0 0 0 0 0 0 0 0
+  0 0 0 0 0 0 0 0 0 0 0 0
+  0 0 0 0 0 0 0 0 0 0 0 0
+  0 0 0 0 0 0 0 0 0 0 0 0
+  0 0 0 0 0 1 0 0 1 0 0 1
+  0 0 1 0 1 1 0 1 1 1 1 1
+  1 1 1 1 1 1 1 1 1 1 1 2
+  1 1 2 1 1 2 1 1 2 1 2 3
+  1 2 3 2 2 3 2 2 4 2 3 4
+  2 3 4 3 3 5 3 4 6 3 4 6
+  4 5 7 4 5 8 4 6 9 5 7 10
+  6 8 11 6 8 13 7 10 14 8 11 16
+  9 12 18 10 13 20 11 15 23 13 17 25
+end
+
+# The caller's QP and signed slice offsets address the middle copy of a
+# padded table. Saturation yields the index in the normative 52-value table.
+private fn qp_index qp offset -> index
+  entry = qp + offset
+  if entry <= 52 return 0
+  return min(entry - 52, 51)
+
+# Return 0 to skip, 1 for a normal edge, 2 for a strong edge. The four clip
+# values are packed in edge order. Strength zero disables that segment.
+fn avc_edge_thresholds strengths:bytes big step qp a b chroma intra -> mode alpha beta clips
+  index = qp_index(qp, a)?
+  low = index
+  high = qp_index(qp, b)?
+  invoke avc_alpha low ?
+  invoke avc_beta high ?
+  if low == 0 return 0, low, high, 0
+  if high == 0 return 0, low, high, 0
+  first = strengths.u16(big)[0]
+  if intra
+    if first >= 4 return 2, low, high, 0
+  packed = 0
+  for lane in 0..4
+    pos = (lane * step) << 1
+    strength = strengths.u16(big)[pos]
+    value = 255
+    if strength
+      value = index * 3 + strength - 1
+      invoke avc_clip value ?
+    value = (value + chroma) & 255
+    shift = lane << 3
+    packed |= value << shift
+  return 1, low, high, packed

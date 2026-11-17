@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# VVC motion-field storage from FFmpeg, copyright 2023 Nuo Mi.
+import ../vvc_mvs/field.vive
+places: word
+arithmetic wrapping
+
+# Native vectors contain two signed components. Metadata contains single bytes.
+fn vms_pack_vector x y big -> raw
+  lo = x & 0xffffffff
+  hi = y & 0xffffffff
+  if big != 0 return (lo << 32) | hi
+  return lo | (hi << 32)
+
+fn vms_metadata refs:bytes flags half bcw -> tail
+  lo = 0
+  hi = 0
+  if (flags & 1) != 0
+    lo = Word(refs[0])
+  if (flags & 2) != 0
+    hi = Word(refs[1]) << 8
+  return lo | hi | (half << 16) | (bcw << 24) | (flags << 32)
+
+fn vms_grid_fill dst:mutbytes x0 y0 w h stride big mv0 mv1 tail
+  if ((w | h) >> 63) != 0 return
+  dy = 0
+  while dy < h
+    row = ((y0 + dy) >> 2) * stride
+    dx = 0
+    while dx < w
+      at = (row + ((x0 + dx) >> 2)) * 24
+      dst.u64(big)[at] = mv0
+      dst.u64(big)[at + 8] = mv1
+      dst.u64le[at + 16] = tail
+      dx += 4
+    dy += 4
+
+fn vvc_mvf_fill dst:mutbytes field:bytes x y w h stride big
+  a = Word(field.u64(big)[0])
+  b = Word(field.u64(big)[8])
+  tail = Word(field.u64le[16])
+  vms_grid_fill(dst, x, y, w, h, stride, big, a, b, tail)?
+
+fn vvc_mvf_intra dst:mutbytes x0 y0 w h stride flags ciip
+  if ((w | h) >> 63) != 0 return
+  dy = 0
+  while dy < h
+    row = ((y0 + dy) >> 2) * stride
+    dx = 0
+    while dx < w
+      at = (row + ((x0 + dx) >> 2)) * 24
+      dst[at + 20] = flags
+      dst[at + 21] = ciip
+      dx += 4
+    dy += 4
+
+fn vvc_mvf_store dst:mutbytes controls refs:bytes x y w h stride flags half bcw big
+  a = 0
+  b = 0
+  if (flags & 1) != 0
+    a = Word(controls.u64(big)[0])
+  if (flags & 2) != 0
+    b = Word(controls.u64(big)[24])
+  tail = vms_metadata(refs, flags, half, bcw)?
+  vms_grid_fill(dst, x, y, w, h, stride, big, a, b, tail)?

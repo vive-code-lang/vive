@@ -1,0 +1,115 @@
+--- a/configure
++++ b/configure
+@@ -297,4 +297,5 @@
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
++  --enable-libvive-vt-frames enable checked CoreVideo frame mapping and transfers [no]
+   --enable-libvorbis       enable Vorbis en/decoding via libvorbis,
+                            native implementation exists [no]
+@@ -2100,4 +2101,5 @@
+     libv4l2
+     libvmaf
++    libvive_vt_frames
+     libvorbis
+     libvpx
+@@ -7393,4 +7395,6 @@
+ enabled libvo_amrwbenc    && { check_pkg_config libvo_amrwbenc vo-amrwbenc vo-amrwbenc/enc_if.h E_IF_init ||
+                                require libvo_amrwbenc vo-amrwbenc/enc_if.h E_IF_init -lvo-amrwbenc; }
++enabled libvive_vt_frames && { require libvive_vt_frames value-results/vive_vt_map_lock.h vive_vt_map_lock -lvive_vt_frames;
++                                avutil_extralibs="$avutil_extralibs libvive_vt_frames_extralibs"; }
+ enabled libvorbis         && require_pkg_config libvorbis vorbis vorbis/codec.h vorbis_info_init &&
+                              require_pkg_config libvorbisenc vorbisenc vorbis/vorbisenc.h vorbis_encode_init
+--- a/libavutil/hwcontext_videotoolbox.c
++++ b/libavutil/hwcontext_videotoolbox.c
+@@ -123,4 +123,7 @@
+ };
+ 
++#if CONFIG_LIBVIVE_VT_FRAMES
++#include "vt_frames_host.h"
++#else
+ static int vt_frames_get_constraints(AVHWDeviceContext *ctx,
+                                      const void *hwconfig,
+@@ -177,4 +180,6 @@
+ }
+ 
++#endif
++
+ uint32_t av_map_videotoolbox_format_from_pixfmt(enum AVPixelFormat pix_fmt)
+ {
+@@ -187,4 +192,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_VT_FRAMES
+ static int vt_pool_alloc(AVHWFramesContext *ctx)
+ {
+@@ -239,4 +245,6 @@
+ }
+ 
++#endif
++
+ static void videotoolbox_buffer_release(void *opaque, uint8_t *data)
+ {
+@@ -244,4 +252,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_VT_FRAMES
+ static AVBufferRef *vt_pool_alloc_buffer(void *opaque, size_t size)
+ {
+@@ -337,4 +346,6 @@
+ }
+ 
++#endif
++
+ static void vt_unmap(AVHWFramesContext *ctx, HWMapDescriptor *hwmap)
+ {
+@@ -344,4 +355,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_VT_FRAMES
++#include "vt_attachments_host.h"
++#else
+ static int vt_pixbuf_set_par(void *log_ctx,
+                              CVPixelBufferRef pixbuf, const AVFrame *src)
+@@ -541,4 +555,6 @@
+ }
+ 
++#endif
++
+ /**
+  * Copy all attachments for the specified mode from the given buffer.
+@@ -570,4 +586,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_VT_FRAMES
+ static int vt_pixbuf_set_colorspace(void *log_ctx,
+                                     CVPixelBufferRef pixbuf, const AVFrame *src)
+@@ -669,4 +686,6 @@
+ }
+ 
++#endif
++
+ int av_vt_pixbuf_set_attachments(void *log_ctx,
+                                  CVPixelBufferRef pixbuf, const AVFrame *src)
+@@ -675,4 +694,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_VT_FRAMES
++#include "vt_mapping_host.h"
++#else
+ static int vt_map_frame(AVHWFramesContext *ctx, AVFrame *dst, const AVFrame *src,
+                         int flags)
+@@ -821,4 +843,7 @@
+ }
+ 
++#endif
++
++#if !CONFIG_LIBVIVE_VT_FRAMES
+ static int vt_device_create(AVHWDeviceContext *ctx, const char *device,
+                             AVDictionary *opts, int flags)
+@@ -831,4 +856,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ const HWContextType ff_hwcontext_type_videotoolbox = {

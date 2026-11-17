@@ -1,0 +1,193 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 transform-unit syntax, after FFmpeg's VVC decoder.
+places: word
+arithmetic wrapping
+
+extern c allocate_tu frame -> tu = ff_vive_vctt_alloc
+extern c tail_of cu -> tail = ff_vive_vctt_tail
+extern c link_tu tail next = ff_vive_vctt_next
+extern c head_tu cu tu = ff_vive_vctt_head
+extern c setup_tu cu tu x y w h = ff_vive_vctt_setup
+extern c insert_tb job tu x y w h lw lh c size ch -> tb = ff_vive_vctt_block
+extern c tree_state job -> frame cu tree format hs vs limit split parts sbt = ff_vive_vctt_tree
+extern c sbt_layout job -> horizontal fourths position = ff_vive_vctt_sbt
+extern c unit_state job -> mode cw ch act joint skip max_ts = ff_vive_vctt_unit
+extern c qp_state job -> luma_enabled luma_done chroma_enabled chroma_done offset_last = ff_vive_vctt_qp_state
+extern c set_infer job value = ff_vive_vctt_infer
+extern c get_infer job -> infer = ff_vive_vctt_get_infer
+extern c cu_position job x y ch -> cx cy w h = ff_vive_vctt_cu_pos
+extern c read_cb job -> value = ff_vive_vctt_cb
+extern c read_cr job cb -> value = ff_vive_vctt_cr
+extern c read_y job -> value = ff_vive_vctt_y
+extern c put_cbf tu c value = ff_vive_vctt_cbf
+extern c qp_y job x y delta -> ret = ff_vive_vctt_qp_y
+extern c read_offset job -> value = ff_vive_vctt_offset
+extern c read_offset_index job -> value = ff_vive_vctt_offset_index
+extern c pick_offsets job index = ff_vive_vctt_pick_offsets
+extern c clear_offsets job = ff_vive_vctt_clear_offsets
+extern c read_joint job cb cr -> value = ff_vive_vctt_read_joint
+extern c put_joint tu joint = ff_vive_vctt_joint
+extern c block_count tu -> count = ff_vive_vctt_count
+extern c block_state job tu i -> tb c width height bdpcm coded = ff_vive_vctt_block_state
+extern c put_coeffs tb enabled = ff_vive_vctt_coeffs
+extern c put_ts tb value = ff_vive_vctt_ts
+extern c read_ts job chroma -> value = ff_vive_vctt_read_ts
+extern c residual job tb -> ret = ff_vive_vctt_residual
+extern c store_cbf job tb value = ff_vive_vctt_store_cbf
+extern c store_joint job tb value = ff_vive_vctt_store_joint
+extern c clear_coeffs tb count = ff_vive_vctt_clear
+extern c store_size frame tb = ff_vive_vctt_size
+
+fn vvc_ctu_add_tu frame cu x y w h -> handle
+  tu = allocate_tu(frame)?
+  if tu == 0 return 0
+  tail = tail_of(cu)?
+  if tail != 0
+    link_tu(tail, tu)?
+  else
+    head_tu(cu, tu)?
+  setup_tu(cu, tu, x, y, w, h)?
+  return tu
+
+fn vvc_ctu_add_tb job tu x y w h c -> tb
+  clz lw w
+  clz lh h
+  return insert_tb(job, tu, x, y, w, h, 63 - lw, 63 - lh, c, w * h, c != 0)?
+
+fn vvc_ctu_chroma_offsets job large coded
+  _, _, enabled, done, last = qp_state(job)?
+  if (large == 0 && coded == 0) || enabled == 0 || done != 0 return
+  read = read_offset(job)?
+  if read == 0
+    clear_offsets(job)?
+  else
+    index = 0
+    if last != 0
+      index = read_offset_index(job)?
+    pick_offsets(job, index)?
+
+private fn transform_coefficients job frame tu act sbt isp cb joint skip max_ts -> status
+  n = block_count(tu)?
+  for i in 0..n
+    tb, c, w, h, bdpcm, coded = block_state(job, tu, i)?
+    has = coded != 0 && (c != 2 || cb == 0 || joint == 0)
+    put_coeffs(tb, has)?
+    if has != 0
+      ts = bdpcm
+      if skip != 0 && bdpcm == 0 && max(w, h) <= max_ts && sbt == 0 && (c != 0 || isp == 0)
+        ts = read_ts(job, c != 0)?
+      put_ts(tb, ts)?
+      ret = residual(job, tb)?
+      if (ret >> 63) != 0 return ret
+      store_cbf(job, tb, coded)?
+    else if act != 0
+      clear_coeffs(tb, w * h)?
+    if c != 2
+      store_size(frame, tb)?
+    if c == 1
+      store_joint(job, tb, joint)?
+  return 0
+
+private fn parse_unit job frame cu x y w h i channel tree format hs vs limit split parts sbt invalid -> status
+  tu = vvc_ctu_add_tu(frame, cu, x, y, w, h)?
+  if tu == 0 return invalid
+  mode, cw, ch, act, joint_enabled, skip, max_ts = unit_state(job)?
+  large = max(cw, ch) > 64
+  isp = split != 0
+  last = isp != 0 && i + 1 == parts
+  uncoded = 0
+  if sbt != 0
+    _, _, pos = sbt_layout(job)?
+    uncoded = (i == 0 && pos != 0) || (i == 1 && pos == 0)
+  chroma = tree != 1 && format != 0 && (isp == 0 || last != 0)
+  cx = x
+  cy = y
+  tw = w
+  th = h
+  if tree == 0 && last != 0
+    cx, cy, tw, th = cu_position(job, x, y, channel)?
+  cb = 0
+  cr = 0
+  if chroma != 0 && uncoded == 0
+    cb = read_cb(job)?
+    put_cbf(tu, 1, cb)?
+    cr = read_cr(job, cb)?
+    put_cbf(tu, 2, cr)?
+  has_color = (cb | cr) != 0
+  if tree != 2
+    infer = get_infer(job)?
+    luma = 0
+    if uncoded == 0
+      flag = i + 1 < parts || infer == 0
+      if isp == 0
+        flag = (mode == 1 && act == 0) || has_color != 0 || max(cw, ch) > limit
+      luma = 1
+      if flag != 0
+        luma = read_y(job)?
+    if isp != 0
+      set_infer(job, infer != 0 && luma == 0)?
+    put_cbf(tu, 0, luma)?
+    enabled, done, _, _, _ = qp_state(job)?
+    r = qp_y(job, x, y, (large != 0 || luma != 0 || has_color != 0) && enabled != 0 && done == 0)?
+    if (r >> 63) != 0 return r
+    _ = vvc_ctu_add_tb(job, tu, x, y, w, h, 0)?
+  if tree != 1
+    vvc_ctu_chroma_offsets(job, large, has_color)?
+    if chroma != 0
+      _ = vvc_ctu_add_tb(job, tu, cx, cy, tw >> hs, th >> vs, 1)?
+      _ = vvc_ctu_add_tb(job, tu, cx, cy, tw >> hs, th >> vs, 2)?
+  joint = 0
+  if joint_enabled != 0 && chroma != 0 && ((mode == 1 && has_color != 0) || (cb != 0 && cr != 0))
+    joint = read_joint(job, cb, cr)?
+    put_joint(tu, joint)?
+  return transform_coefficients(job, frame, tu, act, sbt, isp, cb, joint, skip, max_ts)?
+
+private fn skip_unit job frame cu x y w h tree format hs vs invalid -> status
+  tu = vvc_ctu_add_tu(frame, cu, x, y, w, h)?
+  if tu == 0 return invalid
+  first = if tree == 2 then 1 else 0
+  end = if format != 0 && tree != 1 then 3 else 1
+  for c in first..end
+    bw = if c == 0 then w else w >> hs
+    bh = if c == 0 then h else h >> vs
+    tb = vvc_ctu_add_tb(job, tu, x, y, bw, bh, c)?
+    if c != 2
+      store_size(frame, tb)?
+  return 0
+
+fn vvc_ctu_transform job x y w h channel skipped invalid -> status
+  frame, cu, tree, format, hs, vs, limit, split, parts, sbt = tree_state(job)?
+  if skipped == 0
+    set_infer(job, 1)?
+  if skipped != 0 || (split == 0 && sbt == 0)
+    if max(w, h) > limit
+      vertical = w > limit && w > h
+      bw = if vertical then w >> 1 else w
+      bh = if vertical then h else h >> 1
+      ret = vvc_ctu_transform(job, x, y, bw, bh, channel, skipped, invalid)?
+      if ret != 0 return ret
+      return vvc_ctu_transform(job, x + (w - bw), y + (h - bh), bw, bh, channel, skipped, invalid)?
+    if skipped != 0 return skip_unit(job, frame, cu, x, y, w, h, tree, format, hs, vs, invalid)?
+    return parse_unit(job, frame, cu, x, y, w, h, 0, channel, tree, format, hs, vs, limit, split, parts, sbt, invalid)?
+  if sbt != 0
+    horizontal, fourths, _ = sbt_layout(job)?
+    bw = if horizontal then w else (w * fourths) >> 2
+    bh = if horizontal then (h * fourths) >> 2 else h
+    ret = parse_unit(job, frame, cu, x, y, bw, bh, 0, channel, tree, format, hs, vs, limit, split, parts, sbt, invalid)?
+    if ret != 0 return ret
+    nx = if horizontal then x else x + bw
+    ny = if horizontal then y + bh else y
+    return parse_unit(job, frame, cu, nx, ny, w - (nx - x), h - (ny - y), 1, channel, tree, format, hs, vs, limit, split, parts, sbt, invalid)?
+  bw = if split == 2 then w / parts else w
+  bh = if split == 1 then h / parts else h
+  for i in 0..parts
+    nx = if split == 2 then x + i * bw else x
+    ny = if split == 1 then y + i * bh else y
+    ret = parse_unit(job, frame, cu, nx, ny, bw, bh, i, 0, tree, format, hs, vs, limit, split, parts, sbt, invalid)?
+    if ret != 0 return ret
+  return 0
+
+fn vvc_ctu_isp_parts split w h -> count
+  if split == 0 return 1
+  if (w == 4 && h == 8) || (w == 8 && h == 4) return 2
+  return 4

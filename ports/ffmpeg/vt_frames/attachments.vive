@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg and CoreVideo exchange ISO colour code points. Known names retain
+# their native CF objects. New code points go through the current OS lookup.
+places: word
+extern c named_color kind code name -> value = ff_vive_vtf_color
+extern c attach_set pixel key value = ff_vive_vtf_attach_set
+extern c attach_remove pixel key = ff_vive_vtf_attach_remove
+extern c color_warning log_ctx kind code = ff_vive_vtf_color_warning
+extern c metadata frame -> num den matrix primaries trc loc = ff_vive_vtf_metadata
+extern c reduce_ratio num den -> numerator denominator = ff_vive_vtf_ratio
+extern c integer value -> item = ff_vive_vtf_cf_integer
+extern c float_number bits -> item = ff_vive_vtf_cf_float
+extern c aspect_dict -> dict = ff_vive_vtf_aspect_dict
+extern c aspect_entry dict axis value = ff_vive_vtf_aspect_entry
+extern c attachments pixel -> dict = ff_vive_vtf_copied_attachments
+extern c from_attachments dict -> colorspace = ff_vive_vtf_cg_space
+extern c release_cf value = ff_vive_vtf_attachment_release
+
+# Domains are matrix (0), primaries (1), transfer (2), and chroma location (3).
+# Native names are grouped by domain in the same order.
+fn vt_color_value kind code -> value
+  name = 0
+  if kind == 3
+    if code >= 1 && code <= 6
+      name = code +% 1
+  else
+    if code == 2 return 0
+    name = 1
+    if kind == 0
+      if code == 9 || code == 10
+        name = 8
+      else if code == 5 || code == 6
+        name = 9
+      else if code == 1
+        name = 10
+      else if code == 7
+        name = 11
+    else if kind == 1
+      if code == 9
+        name = 12
+      else if code == 1
+        name = 13
+      else if code == 6
+        name = 14
+      else if code == 5
+        name = 15
+    else
+      if code == 16
+        name = 16
+      else if code == 14 || code == 15
+        name = 17
+      else if code == 1
+        name = 18
+      else if code == 7
+        name = 19
+      else if code == 17
+        name = 20
+      else if code == 18
+        name = 21
+      else if code == 4 || code == 5
+        name = 22
+  if name == 0 return 0
+  return named_color(kind, code, name)?
+
+private fn named_attachment log_ctx pixel kind code
+  value = vt_color_value(kind, code)?
+  if value != 0
+    invoke attach_set pixel kind value ?
+  else
+    invoke attach_remove pixel kind ?
+    if kind != 3 && code != 2 && (kind != 0 || code != 0)
+      invoke color_warning log_ctx kind code ?
+
+private fn aspect pixel num den no_mem -> status
+  if num == 0
+    invoke attach_remove pixel 4 ?
+    return 0
+  let numerator denominator
+  reduce_ratio .. ?
+  n = integer(numerator)?
+  d = integer(denominator)?
+  dict = aspect_dict()?
+  if dict == 0 || n == 0 || d == 0
+    if dict != 0
+      invoke release_cf dict ?
+    if n != 0
+      invoke release_cf n ?
+    if d != 0
+      invoke release_cf d ?
+    return no_mem
+  invoke aspect_entry dict 0 n ?
+  invoke aspect_entry dict 1 d ?
+  invoke attach_set pixel 4 dict ?
+  invoke release_cf dict ?
+  invoke release_cf n ?
+  invoke release_cf d ?
+  return 0
+
+fn vt_set_attachments log_ctx pixel frame no_mem -> status
+  let num den matrix primaries trc loc
+  metadata .. ?
+  rc = aspect(pixel, num, den, no_mem)?
+  if (rc >> 63) != 0 return rc
+  invoke named_attachment log_ctx pixel 0 matrix ?
+  invoke named_attachment log_ctx pixel 1 primaries ?
+  invoke named_attachment log_ctx pixel 2 trc ?
+  if trc == 4 || trc == 5
+    bits = 0x400ccccd
+    if trc == 5
+      bits = 0x40333333
+    gamma = float_number(bits)?
+    invoke attach_set pixel 5 gamma ?
+    invoke release_cf gamma ?
+  else
+    invoke attach_remove pixel 5 ?
+  dict = attachments(pixel)?
+  colorspace = 0
+  if dict != 0
+    colorspace = from_attachments(dict)?
+    invoke release_cf dict ?
+  if colorspace != 0
+    invoke attach_set pixel 6 colorspace ?
+    invoke release_cf colorspace ?
+  else
+    invoke attach_remove pixel 6 ?
+  invoke named_attachment log_ctx pixel 3 loc ?
+  return 0

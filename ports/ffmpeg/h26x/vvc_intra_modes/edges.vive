@@ -1,0 +1,56 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# VVC reconstructed reference edges, Copyright (c) 2021 Nuo Mi.
+places: word
+arithmetic wrapping
+
+private fn signed_min a b -> result
+  bias = 0x8000000000000000
+  return if (a ^ bias) < (b ^ bias) then a else b
+
+private fn coord areas:bytes offset big -> val
+  native = Word(areas.u32(big)[offset])
+  sext val native 32
+
+# Search recent rectangles backwards. The decoder records them in coding
+# order, so an area entirely above and left of the sample ends the search.
+private fn covered areas:bytes along across axis big -> span
+  base = areas.len
+  while base >= 16
+    base -= 16
+    a = coord(areas, base + axis, big)?
+    b = coord(areas, base + (4 - axis), big)?
+    extent_a = coord(areas, base + axis + 8, big)?
+    extent_b = coord(areas, base + (4 - axis) + 8, big)?
+    end_a = a + extent_a
+    end_b = b + extent_b
+    bias = 0x8000000000000000
+    if (along ^ bias) < (end_a ^ bias)
+      if (a ^ bias) <= (along ^ bias) && (b ^ bias) <= (across ^ bias) && (across ^ bias) < (end_b ^ bias)
+        return end_a - along
+    else if (across ^ bias) >= (end_b ^ bias)
+      return 0
+  return 0
+
+# Along is horizontal for the top edge, vertical for the left edge.
+# A top CTB boundary may cross into another CTB up to the tile or WPP limit.
+fn vvc_intra_available areas:bytes top along across target ctb along_shift across_shift cu picture tile available wpp big -> count
+  sar block cu ctb 32
+  finish = (block + 1) << ctb
+  aligned = (across & ((1 << (ctb - across_shift)) - 1)) == 0
+  if aligned != 0 && available == 0 return 0
+  if aligned != 0 && top != 0
+    tile_end = tile >> along_shift
+    span = signed_min(target, tile_end - along)?
+    if wpp == 0 return span
+    return signed_min(span, (finish >> along_shift) - along)?
+  limit = signed_min(picture, finish)?
+  extent = signed_min(target, (limit >> along_shift) - along)?
+  if (extent >> 63) != 0 return 0
+  if aligned != 0 return extent
+  axis = if top != 0 then 0 else 4
+  progress = 0
+  while progress < extent
+    length = covered(areas, along + progress, across - 1, axis, big)?
+    if length == 0 return progress
+    progress += min(length, extent - progress)
+  return progress
