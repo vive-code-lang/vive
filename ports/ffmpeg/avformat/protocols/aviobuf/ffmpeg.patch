@@ -20,7 +20,7 @@
                                 die "ERROR: openal not found"; } &&
                               { test_cpp_condition "AL/al.h" "defined(AL_VERSION_1_1)" ||
                                 die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
-+enabled libvive_aviobuf && { require libvive_aviobuf vive_aviobuf.h vive_avio_buffered_word -lvive_aviobuf;
++enabled libvive_aviobuf && { require libvive_aviobuf vive_aviobuf.h vive_avio_buffer_word -lvive_aviobuf;
 +                             avformat_extralibs="$avformat_extralibs libvive_aviobuf_extralibs"; }
  enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
                                 check_lib opencl OpenCL/cl.h clEnqueueNDRangeKernel "-framework OpenCL" ||

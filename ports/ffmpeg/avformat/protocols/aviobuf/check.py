@@ -15,9 +15,20 @@ from avformat.protocols.aviobuf.build import ROOTS
 def main():
     p=argparse.ArgumentParser(description=__doc__)
     p.add_argument('build',type=Path)
+    p.add_argument('--delivery',choices=('external','co-compiled'),default='external')
     p.add_argument('--cc',default=os.environ.get('CC','clang'))
     a=p.parse_args();b=a.build.resolve()
-    verify_callbacks(b,{'aviobuf':ROOTS})
+    if a.delivery == 'external':
+        verify_callbacks(b, {'aviobuf': ROOTS})
+    else:
+        from upstream.provider_delivery import dependencies, qualify
+        unit = 'libavformat/aviobuf'
+        inputs = dependencies(b / 'vive', unit)
+        checked = next(path for path in inputs if path.name == 'checked.h' and path.parent.name == 'buffer_io_exports')
+        exports = {'vive_' + name: name for name in ROOTS}
+        entry = {'caller': unit, 'checked': str(checked), 'adapter': str(checked.parent.parent / 'buffer_io.h'),
+                 'modules': [{'exports': exports}]}
+        qualify(b / 'vive', {unit: set(exports)}, [{'co_compiled': [entry]}])
     wire=bytes(range(256))*300+b'partial end'
     with tempfile.TemporaryDirectory() as name:
         d=Path(name);rows=[];info=[]

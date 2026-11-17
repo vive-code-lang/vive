@@ -4,6 +4,7 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
 bool vive_avio_buf_printf(uint64_t, uint64_t *);
 bool vive_avio_buf_options(uint64_t, uint64_t *);
 bool vive_avio_buf_strings(uint64_t);
@@ -29,11 +30,9 @@ bool vive_url_buf_read(uint64_t, uint64_t, uint64_t, uint64_t *);
 bool vive_url_buf_feof(uint64_t, uint64_t *);
 bool vive_url_buf_flush(uint64_t);
 bool vive_url_buf_marker(uint64_t, uint64_t, uint64_t);
-bool vive_io_fill_buffer(uint64_t);
 bool vive_io_next_byte(uint64_t, uint64_t *);
 bool vive_url_buf_seek(uint64_t, uint64_t, uint64_t, uint64_t *);
 bool vive_url_buf_size(uint64_t, uint64_t *);
-bool vive_avio_buffered_word(const uint8_t *,size_t,uint64_t,uint64_t *);
 bool vive_avio_buffer_word(uint8_t *,size_t,uint64_t,uint64_t);
 bool vive_avio_buf_bprint(uint64_t,uint8_t *,size_t,uint64_t,uint64_t,uint64_t *);
 bool vive_avio_buf_read_print(uint64_t,uint8_t *,size_t,uint64_t,uint64_t *);
@@ -42,6 +41,7 @@ bool vive_avio_wire_lines(uint64_t,const uint8_t *,size_t,const uint8_t *,size_t
 bool vive_avio_wire_get_string(uint64_t,uint64_t,uint8_t *,size_t,uint64_t *);
 bool vive_avio_wire_get16(uint64_t,uint64_t,uint64_t,uint8_t *,size_t,uint64_t *);
 bool vive_avio_wire_put16(uint64_t,const uint8_t *,size_t,uint64_t,uint64_t *);
+#endif
 bool ff_vive_dyn_state(uint64_t ref,uint64_t *pos,uint64_t *size,uint64_t *cap);
 bool ff_vive_dyn_progress(uint64_t ref,uint64_t pos,uint64_t size);
 bool ff_vive_dyn_position(uint64_t ref,uint64_t pos);
