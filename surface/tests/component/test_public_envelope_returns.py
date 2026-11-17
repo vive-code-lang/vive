@@ -43,7 +43,8 @@ class PublicEnvelopeReturns(unittest.TestCase):
             else:
                 entry = sources.materialize(graph, repo=ROOT, treatment=treatment, client=client)
             # Keep all authored files alive through API/context/export requests.
-            yield load(graph/'writer_policy.vive' if policy else entry, self.provider), graph
+            provider = Provider.for_source(PROVIDER, self.provider.interface, output_directory=graph)
+            yield load(graph/'writer_policy.vive' if policy else entry, provider), graph
 
     def core_admits(self, core, graph, label):
         target = graph/(label+'.vive')
@@ -108,14 +109,14 @@ class PublicEnvelopeReturns(unittest.TestCase):
 
     def test_private_client_helper_can_return_imported_public_nominal_locally(self):
         with self.checked(local=True) as (checked, graph):
-            relay = checked.functions['client_a.local_relay']
+            relay = checked.functions['local_relay']
             self.assertEqual(relay['parameters'], [['report', 'writer_contract.WriteState']])
             self.assertEqual(relay['result'], 'writer_contract.WriteState')
             self.assertEqual(relay['access'], {'report':'take'})
             self.assertFalse(relay['public'])
             self.assertFalse(any(name.split('.')[-1] == 'local_relay'
                                  for name in checked.api()['functions']))
-            details = context.describe(checked, 'client_a.local_relay', dependencies=True)
+            details = context.describe(checked, 'local_relay', dependencies=True)
             for resource, finalizer in CASES['context_finalizers'].items():
                 self.assertEqual(details['resources'][resource]['trap_finalizer'], finalizer)
             for mode in ('inline', 'shared'):
