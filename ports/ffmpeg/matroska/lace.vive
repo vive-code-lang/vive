@@ -19,10 +19,7 @@ private fn mkv_piece(src, mode index limit, edit pos size)
     guard size <= 0x7fffffff
     guard byte == 255 -> xiph_byte, done
   guard mode == 3
-  v = 0
-  w = 0
-  ones = 0
-  max = 8
+  v, w, ones, max = 0, 0, 0, 8
   ebml_vint(src, pos, limit, max, edit v, edit w, edit ones)?
   pos += w
   if index == 0
@@ -67,10 +64,7 @@ private fn mkv_layout(src, start end mode align, edit count data)
     residue = size & mask
     guard residue == 0
     return
-  position = data
-  total = 0
-  size = 0
-  index = 0
+  position, total, size, index = data, 0, 0, 0
   last = count - 1
   while index != last
     mkv_piece(src, mode, index, end, edit position, edit size)?
@@ -101,8 +95,7 @@ fn mkv_laced_frames(src, start end mode channels allow time duration defaultNs s
   flags:
   if mode != 0
     guard allow == 1
-  count = 0
-  data = 0
+  count, data = 0, 0
   mkv_layout(src, start, end, mode, align, edit count, edit data)?
   needed = count * 32
   cap = table.len
@@ -120,8 +113,7 @@ fn mkv_laced_frames(src, start end mode channels allow time duration defaultNs s
   guard total <= 0x7fffffffffffffff
   if time != 0x8000000000000000
     guard time <= (0x7fffffffffffffff - total)
-  rnd = 0
-  at = data
+  rnd, at = 0, data
   read = start + 1
   static for field in [size, index, pos, before]
     field = 0
@@ -169,13 +161,9 @@ arithmetic checked
 # replaces either block trim on the first packet of that track.
 fn mkv_lace_trim(padding rate initial) -> skip discard present
   guard initial <= 0xffffffff
-  lead = 0
-  tail = 0
-  side = 0
+  lead, tail, side = 0, 0, 0
   guard padding != 0 else priming
-  side = 1
-  billion = 1000000000
-  near = 5
+  side, billion, near = 1, 1000000000, 5
   scaled = av_rescale_rnd(padding, rate, billion, near)?
   if (scaled >> 63) == 0
     guard scaled <= 0xffffffff
@@ -185,7 +173,5 @@ fn mkv_lace_trim(padding rate initial) -> skip discard present
   guard lead <= 0xffffffff
   priming:
   if initial != 0
-    side = 1
-    lead = initial
-    tail = 0
+    side, lead, tail = 1, initial, 0
   return lead, tail, side

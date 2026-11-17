@@ -128,8 +128,7 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
   peek(.., c) ?
   guard c == 60 else slash
   invoke character(job, 60) ?
-  pos = at
-  likely = 0
+  pos, likely = at, 0
   drop(c)
   goto less
   slash:
@@ -150,16 +149,13 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
     drop(c)
     goto scan
   buf[i] = 0
-  end = at
-  len = i
-  first = 0
+  end, len, first = at, i, 0
   while first < len
     b = buf[first]
     guard b == 32 else name_begin
     likely = 0
     first += 1
-  name = first
-  param = first
+  name, param = first, first
   goto classify
   name_begin:
   name = first
@@ -280,11 +276,7 @@ private fn brace(job, edit pos align missing)
 fn html_convert(job, edit tagbuf fonts:mutbytes, max)
   let i c used
   invoke byte_fill(fonts, 0, 136, 0) ?
-  pos = 0
-  line = 1
-  align = 0
-  missing = 0
-  depth = 0
+  pos, line, align, missing, depth = 0, 1, 0, 0, 0
   loop:
   invoke peek(job, pos, c) ?
   guard c != 0 else done

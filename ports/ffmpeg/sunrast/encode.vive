@@ -30,15 +30,10 @@ fn sun_encode_frame(job w h mode rle invalid) -> code
   owner = job
   pack(packet, owner)
   header(..) else cancel
-  at = start
-  y = 0
-  run = 0
-  seed = 0
+  at, y, run, seed = start, 0, 0, 0
   repeat
     row(job, y, at, seed, ..) else cancel
-    at = next
-    seed = saved
-    run = held
+    at, seed, run = next, saved, held
     drop next, saved, held
     y +%= 1
   until y >= h

@@ -9,9 +9,7 @@ places input:Y4MInput
 # write one packet; the checked retry ticket preserves the identical AVFrame.
 private fn encode_pump(edit input, take encoder, edit writer:EncodeWriter, edit empty:FrameShell, edit slot:PacketShell, limit) -> frames packets
   let frame:EncodeFrame, sent:SentFrame, retry:RetryFrame, packet:EncodedPacket, draining:DrainingMpeg4
-  accepted = 0
-  written = 0
-  input_ok = 1
+  accepted, written, input_ok = 0, 0, 1
   next:
   guard accepted != limit else flush
   read:
@@ -95,9 +93,7 @@ private fn encode_to_file(edit input, take encoder, limit) -> frames packets
   success = 1
   goto trailer
   interrupted:
-  success = 0
-  n = 0
-  m = 0
+  success, n, m = 0, 0, 0
   trailer:
   enc_trailer(..) else trailer_failed
   goto finish

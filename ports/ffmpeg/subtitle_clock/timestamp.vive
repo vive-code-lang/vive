@@ -36,8 +36,7 @@ private fn realtext_fields(src, max fields fraction, edit state stamp)
 # failed longer format can change errno before a shorter timestamp matches.
 fn realtext_clock(src, max) -> stamp effect
   let next signed large
-  state = 0
-  value = 0
+  state, value = 0, 0
   realtext_fields(.., 3, 1, state, value) -> done, three
   three:
   realtext_fields(.., 3, 0, state, value) -> done, two_fraction
@@ -80,36 +79,23 @@ private fn subviewer_pair(src, edit pos, max follows, edit state begin end a b)
   subviewer_clock_part(src, edit pos, max, follows, edit state, edit end, edit b)?
 
 fn subviewer_event_clock(src, max) -> pts duration matched effect
-  pos = 0
-  begin = 0
-  end = 0
-  a = 0
-  b = 0
-  state = 0
+  pos, begin, end, a, b, state = 0, 0, 0, 0, 0, 0
   subviewer_pair(src, pos, max, 0, ..) else miss
   guard a <= 3, b <= 3 else miss
   duration = (end - begin & 0xffffffff ^ 0x80000000) - 0x80000000
-  pts = begin
-  matched = 1
+  pts, matched = begin, 1
   goto done
   miss:
-  pts = 0
-  duration = 0
-  matched = 0
+  pts, duration, matched = 0, 0, 0
   done:
   effect = state
 
 fn subviewer_detect(src, max) -> score effect
-  state = 0
-  pos = 0
+  state, pos = 0, 0
   bytes.read(c, src, 0, u24be) else tagged
   select.eq(pos, c, 0xefbbbf, 3, 0)
   tagged:
-  start = pos
-  begin = 0
-  end = 0
-  a = 0
-  b = 0
+  start, begin, end, a, b = pos, 0, 0, 0, 0
   subviewer_pair(src, pos, max, 1, ..) else information
   bytes.load(c, src, pos) else information
   guard 0 < c else information

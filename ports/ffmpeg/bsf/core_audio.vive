@@ -129,8 +129,7 @@ fn bsf_eac3_core(packet) -> skip used
   tail = size -% span
   ac3_header(packet[span,tail], next, next_size)?
   guard next != 1 else empty
-  at = span
-  kept = tail
+  at, kept = span, tail
   goto done
   empty:
   kept = 0

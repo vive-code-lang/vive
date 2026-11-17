@@ -6,16 +6,14 @@ places: word
 # Anchor each SDL presentation to an absolute PTS to avoid interval rounding drift.
 fn play_video_stamp(edit frame fn fd) -> micros
   guard 0 < fn, 0 < fd, frame <= 0x7fffffffffffffff
-  million = 1000000
-  rounding = 5
+  million, rounding = 1000000, 5
   av_rescale_q_rnd(frame, fd, fn, 1, million, rounding, value)?
   guard value <= 0x7fffffffffffffff
   micros = value
 
 fn play_video_seek_tick(edit micros fn fd) -> frame
   guard 0 < fn, 0 < fd, micros <= 0x7fffffffffffffff
-  million = 1000000
-  rounding = 5
+  million, rounding = 1000000, 5
   av_rescale_q_rnd(micros, 1, million, fd, fn, rounding, value)?
   guard value <= 0x7fffffffffffffff
   frame = value
@@ -25,12 +23,10 @@ fn play_video_seek_tick(edit micros fn fd) -> frame
 # down to an even pixel, with a minimum of one, just like its default window.
 fn play_video_window(width aspect_n aspect_d) -> display
   guard width in 1..2147483648
-  n = aspect_n
-  d = aspect_d
+  n, d = aspect_n, aspect_d
   if n != 0
     guard d == 0 else scaled
-  n = 1
-  d = 1
+  n, d = 1, 1
   scaled:
   rnd = 5
   result = av_rescale_rnd(width, n, d, rnd)?

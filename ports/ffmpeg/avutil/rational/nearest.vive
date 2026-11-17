@@ -70,9 +70,7 @@ fn av_find_nearest_q_idx(n d, items:bytes, big) -> index
     drop(relative)
     goto advance
     keep:
-    choice = i
-    bestN = nextN
-    bestD = nextD
+    choice, bestN, bestD = i, nextN, nextD
     advance:
     i += 1
     off += 8

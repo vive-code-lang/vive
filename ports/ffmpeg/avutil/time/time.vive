@@ -25,10 +25,7 @@ private fn wide_quotient(hi lo c) -> out
   if hi == 0
     divmod(out, rem, lo, c) ?
     return
-  rem = hi
-  bits = lo
-  out = 0
-  left = 64
+  rem, bits, out, left = hi, lo, 0, 64
   repeat
     bit = bits >> 63
     bits <<%= 1
@@ -197,9 +194,7 @@ fn av_rescale_delta(edit inum iden ts fn fd duration last onum oden) -> out next
     av_rescale_q_rnd(ts, inum, iden, onum, oden, near, published)?
     goto done
     bounds:
-    down = 2
-    up = 3
-    copy = ts
+    down, up, copy = 2, 3, ts
     i64_checked_add(ts, copy, twice)?
     signed_sub(twice, 1, early)?
     i64_checked_add(twice, 1, late)?
@@ -237,7 +232,6 @@ fn av_rescale_delta(edit inum iden ts fn fd duration last onum oden) -> out next
     i64_checked_add(pos, dur, next)?
     av_rescale_q_rnd(pos, fn, fd, onum, oden, near, published)?
     done:
-    out = published
-    nextLast = next
+    out, nextLast = published, next
     return
   fail

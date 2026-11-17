@@ -7,27 +7,21 @@ places src:bytes
 arithmetic wrapping
 
 private fn mkv_document(src, start end)
-  id = 0x4282
-  a = 0
-  b = 0
-  word = 0
+  id, a, b, word = 0x4282, 0, 0, 0
   invoke ebml_find(src, start, end, id, a, b) ?
   guard b - a == 8
   word = src.u64be[a]
   guard word == 0x6d6174726f736b61
-  id = 0x42f7
-  fallback = 1
+  id, fallback = 0x42f7, 1
   invoke ebml_field(src, start, end, id, fallback, word) ?
   guard word == 1
   id = 0x4285
   invoke ebml_field(src, start, end, id, fallback, word) ?
   guard word in 1..5
-  id = 0x42f2
-  fallback = 4
+  id, fallback = 0x42f2, 4
   invoke ebml_field(src, start, end, id, fallback, word) ?
   guard word == 4
-  id = 0x42f3
-  fallback = 8
+  id, fallback = 0x42f3, 8
   invoke ebml_field(src, start, end, id, fallback, word) ?
   guard word == 8
 
@@ -40,8 +34,7 @@ private fn mkv_header(src, prefix) -> segmentEnd tracksStart tracksEnd scale med
   invoke ebml_element(src, cursor, n, tag, a, b, open) ?
   guard tag == 0x1a45dfa3, open == 0
   mkv_document(src, a, b)?
-  cursor = b
-  amount = 0
+  cursor, amount = b, 0
   invoke ebml_head(src, cursor, n, tag, a, amount, open) ?
   guard tag == 0x18538067
   limit = n
@@ -68,12 +61,10 @@ private fn mkv_header(src, prefix) -> segmentEnd tracksStart tracksEnd scale med
   if tag != 0x1549a966
     guard tag == 0x1654ae6b else advance
     guard ta == 0, a < b
-    ta = a
-    tb = b
+    ta, tb = a, b
     goto advance
   guard tick == 0
-  id = 0x2ad7b1
-  fallback = 1000000
+  id, fallback = 0x2ad7b1, 1000000
   invoke ebml_field(src, a, b, id, fallback, tick) ?
   guard tick in 1..0x8000000000000000
   id = 0x4489
@@ -123,8 +114,7 @@ fn mkv_track(src, edit cursor, limit) -> next number kind first second privateAt
   guard 0 < num
   id = 0x83
   invoke ebml_field(src, a, b, id, zero, type) ?
-  id = 0x9c
-  value = 1
+  id, value = 0x9c, 1
   invoke ebml_field(src, a, b, id, value, allowed) ?
   guard allowed <= 1
   id = 0x23e383
@@ -135,8 +125,7 @@ fn mkv_track(src, edit cursor, limit) -> next number kind first second privateAt
   id = 0x23314f
   invoke ebml_find(src, a, b, id, x, y) ?
   guard x == 0
-  id = 0x56aa
-  delay = 0
+  id, delay = 0x56aa, 0
   invoke ebml_field(src, a, b, id, zero, delay) ?
   guard delay <= 0x7fffffffffffffff
   id = 0x537f
@@ -145,15 +134,13 @@ fn mkv_track(src, edit cursor, limit) -> next number kind first second privateAt
   id = 0x63a2
   invoke ebml_find(src, a, b, id, x, y) ?
   length = y - x
-  private = x
-  id = 0x86
+  private, id = x, 0x86
   invoke ebml_find(src, a, b, id, x, y) ?
   mkv_codec(src, x, y, type, edit codec)?
   guard !(codec in [6, 7]) else codec_fields
   guard delay == 0
   codec_fields:
-  init = private
-  initSize = length
+  init, initSize = private, length
   if type == 1
     if codec == 3
       mkv_avc_private(src, private, length)?
@@ -175,8 +162,7 @@ fn mkv_track(src, edit cursor, limit) -> next number kind first second privateAt
   invoke ebml_field(src, subA, subB, id, zero, bits) ?
   if codec == 2
     guard bits == 16
-  id = 0x9f
-  value = 1
+  id, value = 0x9f, 1
   invoke ebml_field(src, subA, subB, id, value, height) ?
   guard height in 1..9
   id = 0xb5
@@ -209,9 +195,7 @@ fn mkv_known(src, start limit number, edit found)
   p = start
   static for field in [tag, a, b, open]
     field = 0
-  id = 0xd7
-  num = 0
-  found = 0
+  id, num, found = 0xd7, 0, 0
   next:
   if p != limit
     invoke ebml_element(src, p, limit, tag, a, b, open) ?

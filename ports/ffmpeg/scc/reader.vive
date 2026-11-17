@@ -31,8 +31,7 @@ fn scc_probe_reader(job) -> score
 
 fn scc_read_header(job)
   let n flag valid delta next count split p t span
-  have = 0
-  last = 0
+  have, last = 0, 0
   invoke stream(job, 1000) ?
   poll:
   line(.., n) ?
@@ -45,14 +44,11 @@ fn scc_read_header(job)
   packet:
   words(job, n, .., count, split) ?
   insert(..) ?
-  have = 1
-  last = stamp
+  have, last = 1, stamp
   if split != 0
     p, t, span = scc_split(pos, stamp, count)?
     duration(..) ?
-    pos = p
-    stamp = t
-    cursor = next
+    pos, stamp, cursor = p, t, next
     drop p, t, span, next, count, split
     goto packet
   drop next, count, split, cursor

@@ -15,8 +15,7 @@ private fn probe_aiff_chunk(src, pos) -> action body size available next
   total = src.len
   guard pos <= total
   guard 8 <= total - pos
-  header = 8
-  limit = 0x100000010
+  header, limit = 8, 0x100000010
   aiff_chunk(src[pos,header], limit, .., rest) ?
   body = pos + 8
   room = total - body
@@ -121,7 +120,5 @@ fn probe_aiff_packet(extent used align) -> length pts duration
     length += tail
     return
   guard used == bounded
-  pts = 0x8000000000000000
-  length = tail
-  duration = 0
+  pts, length, duration = 0x8000000000000000, tail, 0
   done:

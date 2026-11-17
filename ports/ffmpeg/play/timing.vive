@@ -26,16 +26,14 @@ fn play_audio_layout(rate channels) -> period packet_frames align
   block = v
   n = rate / 10
   play_floor_power(n, edit v)?
-  packet_frames = v
-  period = block
+  packet_frames, period = v, block
   align = channels * 2
 
 # A startup WAVE seek is in audio frame units. FFmpeg rescales the requested
 # microseconds to the stream clock, rounding halfway away from zero.
 fn play_seek_frame(micros rate) -> frame
   guard rate in 1..2147483648, micros <= 0x7fffffffffffffff
-  scale = 1000000
-  rnd = 5
+  scale, rnd = 1000000, 5
   target = av_rescale_rnd(micros, rate, scale, rnd)?
   guard target <= 0x7fffffffffffffff
   frame = target
@@ -86,18 +84,15 @@ fn play_audio_tick(at available request period rate) -> taken after clock_us
   guard count <= (0x7fffffffffffffff - at)
   stop = at + count
   frames = stop - period * 2
-  scale = 1000000
-  rounding = 5
+  scale, rounding = 1000000, 5
   clock_us = av_rescale_rnd(frames, scale, rate, rounding)?
-  after = stop
-  taken = count
+  after, taken = stop, count
 
 # Once the decoded queue is exhausted at EOF, give the device two whole
 # periods after the last submitted sample before authorizing normal autoexit.
 fn play_audio_drain(eof taken waited) -> next done
   guard eof <= 1, waited <= 2
-  value = 0
-  stop = 0
+  value, stop = 0, 0
   guard taken == 0, eof == 1 else publish
   value = waited
   if value < 2

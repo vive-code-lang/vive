@@ -56,8 +56,7 @@ fn probe_wave_stream(tag channels rate align big) -> codec bits batch
   if next <= limit
     frames = next
     goto next_power
-  codec = canonical
-  bits = depth
+  codec, bits = canonical, depth
   batch = frames * align
 
 # Consume one physical packet from an admitted WAVE data extent. The final
@@ -75,17 +74,13 @@ fn probe_wave_packet(src:bytes, origin size used batch align) -> pos length pts 
   stamp = used / align
   dt = n / align
   pos = origin + used
-  length = n
-  pts = stamp
-  duration = dt
+  length, pts, duration = n, stamp, dt
 
 # Libavformat uses picture reorder for MPEG-4 with B pictures. The initial
 # reference picture has no preceding reference PTS; use one packet duration.
 # INT64_MIN is AV_NOPTS_VALUE. All arithmetic on timestamps uses signed bits.
 fn probe_mkv_clock(video picture reorder anchors pts previous dt size rate channels scale) -> dts duration reference
-  clock = pts
-  span = dt
-  last = previous
+  clock, span, last = pts, dt, previous
   if video != 1
     guard dt == 0 else done
     divisor = channels * 2
@@ -94,8 +89,7 @@ fn probe_mkv_clock(video picture reorder anchors pts previous dt size rate chann
     divmod(max, rem, 0xffffffffffffffff, rate) ?
     guard scale <= max
     divisor = scale * rate
-    mode = 0
-    max = 1000000000
+    mode, max = 0, 1000000000
     scaled = av_rescale_rnd(samples, max, divisor, mode)?
     guard scaled <= 0x7fffffffffffffff
     span = scaled
@@ -118,8 +112,7 @@ fn probe_mkv_clock(video picture reorder anchors pts previous dt size rate chann
 fn probe_video_rate(nanos) -> num den
   if nanos != 0
     guard 60000000000000 >= nanos else zero
-    second = 1000000000
-    bound = 30000
+    second, bound = 1000000000, 30000
     invoke av_reduce(second, nanos, bound, num, den, _) ?
     return
   return 0, 0

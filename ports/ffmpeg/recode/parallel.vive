@@ -196,8 +196,7 @@ private fn par_decode_slots(edit tx, edit input, take d:Decoder, stream limit) -
   let empty:EmptyPacket, shell
   invoke packet_new(empty) else close_decoder
   invoke enc_frame(shell) else free_empty_decoder
-  n = 0
-  success = 1
+  n, success = 0, 1
   par_decode_feed(.., n) else feed_failed
   goto free_shell
   feed_failed:
@@ -278,9 +277,7 @@ private fn par_encode_slots(take rx, take e, edit w:EncodeWriter) -> frames pack
   invoke enc_frame(shell) else abort_encoder
   invoke enc_packet(slot) else abort_shell
   par_begin(rx) else abort_slots
-  n = 0
-  m = 0
-  success = 1
+  n, m, success = 0, 0, 1
   par_consume(..) else not_consumed
   goto flush
   not_consumed:
@@ -318,9 +315,7 @@ private fn par_encode_output(take rx, take e) -> frames packets
   success = 1
   goto trailer
   interrupted:
-  success = 0
-  n = 0
-  m = 0
+  success, n, m = 0, 0, 0
   trailer:
   invoke enc_trailer(w, ended) else trailer_failed
   goto finish

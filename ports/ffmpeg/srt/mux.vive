@@ -17,8 +17,7 @@ fn srt_header(ctx codec text subrip)
   invalid_codec(..) ?
   fail
   accepted:
-  ordinal = 1
-  scale = 1000
+  ordinal, scale = 1, 1000
   set_scale(..) ?
   publish_index(..) ?
 
@@ -53,8 +52,7 @@ private fn srt_int(edit dst, edit pos value, width)
 
 # Minutes and seconds undergo the pinned muxer's int32 narrowing before % 60.
 private fn srt_minsec(edit dst, edit pos, stamp divisor)
-  part = stamp
-  rem = 0
+  part, rem = stamp, 0
   srt_div(edit part, divisor, edit rem)?
   sar(part, part, 0, 32)
   modulus = 60
@@ -63,9 +61,7 @@ private fn srt_minsec(edit dst, edit pos, stamp divisor)
   srt_int(edit dst, edit pos, edit rem, width)?
 
 private fn srt_time(edit dst, edit pos, stamp)
-  part = stamp
-  rem = 0
-  divisor = 3600000
+  part, rem, divisor = stamp, 0, 3600000
   srt_div(edit part, divisor, edit rem)?
   width = 2
   srt_int(edit dst, edit pos, edit part, width)?
@@ -86,8 +82,7 @@ end
 private fn srt_position(edit dst, edit pos, side:bytes)
   n = side.len
   write dst[edit pos] u8(32)
-  i = 0
-  width = 3
+  i, width = 0, 3
   axes:
   axis = i
   invoke srt_axis(axis) else done
@@ -112,9 +107,7 @@ arithmetic wrapping
 # the checked prefix, the borrowed bytes verbatim, and the checked blank line.
 fn srt_packet(event ctx, edit dst, side:bytes, present ordinal stamp duration)
   guard stamp != 0x8000000000000000, 0x7fffffffffffffff >= duration else skip
-  pos = 0
-  width = 1
-  at = ordinal
+  pos, width, at = 0, 1, ordinal
   srt_int(edit dst, edit pos, edit at, width)?
   write dst[edit pos] u8(10)
   srt_time(edit dst, edit pos, stamp)?

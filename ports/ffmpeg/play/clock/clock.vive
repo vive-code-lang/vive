@@ -41,9 +41,7 @@ fn play_clock_set(pts serial now) -> base last drift new_serial
   fp.from_bits(t, now)
   fp.sub(delta, value, t)
   fp.bits(drift, delta)
-  base = pts
-  last = now
-  new_serial = serial
+  base, last, new_serial = pts, now, serial
 
 # Testing a signaling NaN in FFplay's isnan raises FE_INVALID, including when
 # the decision short-circuits before subtraction. Quiet the operand in this
@@ -103,15 +101,13 @@ fn play_target_delay(delay slave video master maximum) -> out diff
   fp.bits(bits, delta)
   mag = bits & 0x7fffffffffffffff
   guard mag <= 0x7ff0000000000000 else unchanged
-  k = 0
-  maxkey = 0
+  k, maxkey = 0, 0
   invoke play_key(mag, k) ?
   invoke play_key(maximum, maxkey) ?
   guard k < maxkey else unchanged
   delaykey = 0
   invoke play_key(delay, delaykey) ?
-  threshold = 0x3fb999999999999a
-  key = 0
+  threshold, key = 0x3fb999999999999a, 0
   invoke play_key(threshold, key) ?
   if delaykey < key
     threshold = delay
@@ -161,8 +157,7 @@ fn play_frame_duration(serial next_serial pts next_pts fallback maximum) -> out
   mag = bits & 0x7fffffffffffffff
   guard mag <= 0x7ff0000000000000, mag != 0, bits < 0x8000000000000000 else use_fallback
   guard maximum & 0x7fffffffffffffff <= 0x7ff0000000000000
-  key = 0
-  limit = 0
+  key, limit = 0, 0
   invoke play_key(bits, key) ?
   invoke play_key(maximum, limit) ?
   guard key <= limit else use_fallback

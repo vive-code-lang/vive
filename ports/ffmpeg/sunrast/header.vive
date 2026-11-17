@@ -86,12 +86,10 @@ fn sun_read_palette(src:bytes, edit dest:mutbytes, colors big)
 fn sun_write_header(edit dst:mutbytes, palette:bytes, w h depth kind big)
   n = palette.len
   if n == 0
-    map = 0
-    colors = 0
+    map, colors = 0, 0
     goto head
   guard n == 1024
-  map = 1
-  colors = 768
+  map, colors = 1, 768
   head:
   bytes.write(dst, RasterHeader.magic, 0x59a66a95) ?
   static for (source, target) in [(width, w), (height, h), (depth, depth), (type, kind), (map, map), (palette, colors)]

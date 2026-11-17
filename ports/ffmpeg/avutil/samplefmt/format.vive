@@ -58,9 +58,7 @@ fn sample_format_text(names:bytes, dst:mutbytes, fmt) -> written
   size = dst.len
   guard size != 0 else no_write
   if fmt >= 0x8000000000000000
-    at = 0
-    tens = 0
-    ones = 0
+    at, tens, ones = 0, 0, 0
     goto prefix
   sample_info(..) else no_write
   at = fmt * 5
@@ -106,8 +104,7 @@ fn sample_layout(channels samples fmt align) -> line size planes
   static for field in [channels, samples]
     guard field in 1..2147483648
   guard align <= 2147483647
-  n = samples
-  boundary = align
+  n, boundary = samples, align
   if align == 0
     guard n <= 2147483616
     n = n + 31 & 0xffffffffffffffe0
@@ -133,8 +130,7 @@ fn sample_fill(slots:mutbytes, base planes line) -> filled
   cap >>= 3
   guard planes <= cap
   select.eq(step, base, 0, 0, line)
-  i = 0
-  address = base
+  i, address = 0, base
   while i < planes
     slots.u64le[i <<% 3] = address
     address +%= step

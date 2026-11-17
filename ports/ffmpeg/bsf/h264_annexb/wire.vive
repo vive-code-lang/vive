@@ -44,10 +44,7 @@ fn annexb_config(src, job) -> width split total status
   length += 1
   count = src[5]
   count &= 31
-  cursor = 6
-  at = 0
-  boundary = 0
-  part = 0
+  cursor, at, boundary, part = 6, 0, 0, 0
   group:
   if count != 0
     read src[edit cursor] u16be(size)
@@ -76,8 +73,7 @@ fn annexb_config(src, job) -> width split total status
 private fn annexb_span(src, pos width, edit body size kind second)
   nal_length_span(src, pos, width, edit body, edit size)?
   n = src.len
-  kind = 0
-  second = 0
+  kind, second = 0, 0
   guard size != 0 else done
   kind = src[body]
   kind &= 31
@@ -105,24 +101,17 @@ fn annexb_plan(src, width job initial sps pps) -> changed total
   n = src.len
   static for field in [pos, body, size, kind, second]
     field = 0
-  first_s = 1
-  first_p = 1
-  state = initial
-  dirty = 0
-  prefix = 0
-  at = 0
+  first_s, first_p, state, dirty, prefix, at = 1, 1, initial, 0, 0, 0
   repeat
     annexb_span(src, pos, width, edit body, edit size, edit kind, edit second)?
     if kind != 7
       guard kind == 8 -> save_p, normal
     save_set(.., first_s, body, size) ?
-    first_s = 0
-    dirty = 1
+    first_s, dirty = 0, 1
     goto advance
     save_p:
     save_set(.., first_p, body, size) ?
-    first_p = 0
-    dirty = 1
+    first_p, dirty = 0, 1
     goto advance
     normal:
     guard dirty == 0, size != 0 else advance
@@ -147,30 +136,25 @@ fn annexb_decide(kind second state have_s have_p) -> next insert warning
   idr = state & 1
   s = state & 2
   p = state & 4
-  sets = 0
-  note = 0
+  sets, note = 0, 0
   if kind == 7
-    s = 2
-    idr = 1
+    s, idr = 2, 1
     goto finish
   on fail goto finish
   if kind == 8
-    p = 4
-    idr = 1
+    p, idr = 4, 1
     guard s == 0
     if have_s == 0
       note = 1
       goto finish
-    s = 2
-    sets = 1
+    s, sets = 2, 1
     goto finish
   if kind == 6
     guard second == 0
     flag = s + p
     guard flag == 0
     if have_s != 0
-      sets = 1
-      s = 2
+      sets, s = 1, 2
     guard have_p != 0
     sets += 2
     p = 4
@@ -193,13 +177,10 @@ fn annexb_decide(kind second state have_s have_p) -> next insert warning
     sets = 2
     goto finish
   guard kind == 1
-  idr = 1
-  s = 0
-  p = 0
+  idr, s, p = 1, 0, 0
   finish:
   next = idr + s + p
-  insert = sets
-  warning = note
+  insert, warning = sets, note
 
 fn annexb_walk(src sps pps:bytes, edit dst, width initial emit job) -> total final
   let next sets note
@@ -208,10 +189,7 @@ fn annexb_walk(src sps pps:bytes, edit dst, width initial emit job) -> total fin
   p = pps.len
   static for field in [pos, body, size, kind, second]
     field = 0
-  state = initial
-  zero = 0
-  prefix = 0
-  at = 0
+  state, zero, prefix, at = initial, 0, 0, 0
   repeat
     annexb_span(src, pos, width, edit body, edit size, edit kind, edit second)?
     if size != 0

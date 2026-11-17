@@ -12,8 +12,7 @@ arithmetic wrapping
 # Return 3 for an ignored style, 4 for a metadata header, 5 for INFORMATION
 # and 6 for a closing header. Styles may occur anywhere in a bracket line.
 private fn header_kind(text, edit kind)
-  i = 0
-  found = 0
+  i, found = 0, 0
   scan:
   bytes.load(c, text, i) else header
   if c == 91
@@ -54,9 +53,7 @@ fn subviewer_line(text, max) -> count kind pts span effect
   count = n
   select.eq(k, n, 0, 0, 1)
   select.eq(kind, hit, 1, 2, k)
-  pts = stamp
-  span = duration
-  effect = state
+  pts, span, effect = stamp, duration, state
 
 # Demuxer metadata has a 32-byte key and 128-byte value, including the NUL.
 # A long key stops at the original cursor, even without a closing bracket.
@@ -118,9 +115,7 @@ extern c free_print(job) = ff_vive_sv_free
 private fn lines(edit buffer:SubViewerBuffer, invalid nomem) -> status
   let raw kind pts duration found
   unpack(buffer, job)
-  fresh = 1
-  start = 0x8000000000000000
-  span = 0xffffffffffffffff
+  fresh, start, span = 1, 0x8000000000000000, 0xffffffffffffffff
   read:
   on fail goto broken
   line(..) ?
@@ -142,9 +137,7 @@ private fn lines(edit buffer:SubViewerBuffer, invalid nomem) -> status
       metadata(..) ?
       goto next
     if kind == 2
-      fresh = 1
-      start = pts
-      span = duration
+      fresh, start, span = 1, pts, duration
       tell(..) ?
       goto next
     guard kind != 0 else next

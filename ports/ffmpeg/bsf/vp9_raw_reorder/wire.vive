@@ -26,8 +26,7 @@ fn vp9_reorder_header(src:bytes) -> profile existing slot inter shown refresh re
     field = 0
   invoke reorder_take(bits, 2, v) ?
   if v != 2
-    why = 1
-    bad = v
+    why, bad = 1, v
     goto publish
   static for field in [low, high]
     invoke reorder_take(bits, 1, field) ?
@@ -51,8 +50,7 @@ fn vp9_reorder_header(src:bytes) -> profile existing slot inter shown refresh re
     flags = 255
     goto publish
     bad_sync:
-    why = 3
-    bad = v
+    why, bad = 3, v
     goto publish
   intra = 0
   if visible == 0

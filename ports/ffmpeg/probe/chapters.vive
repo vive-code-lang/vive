@@ -16,34 +16,26 @@ fn probe_segment_section(src, edit cursor, media seekable wanted) -> next body e
 # atom. Matroska times are nanoseconds regardless of the Segment timestamp scale.
 fn probe_chapter_atom(src, at limit, edit previous) -> id start stop high titleAt titleSize
   let a b next
-  zero = 0
-  none = 0x8000000000000000
-  tag = 0x73c4
-  uid = 0
+  zero, none, tag, uid = 0, 0x8000000000000000, 0x73c4, 0
   invoke ebml_field(src, at, limit, tag, zero, uid) ?
-  tag = 0x91
-  first = 0
+  tag, first = 0x91, 0
   invoke ebml_field(src, at, limit, tag, none, first) ?
-  tag = 0x92
-  last = 0
+  tag, last = 0x92, 0
   invoke ebml_field(src, at, limit, tag, none, last) ?
-  name = 0
-  length = 0
+  name, length = 0, 0
   guard uid != 0, first != none else skip
   if previous != 0
     guard first > previous else skip
   previous = first
   if last != none
     guard (last ^ 0x8000000000000000) >= (first ^ 0x8000000000000000) else skip
-  tag = 0x80
-  cursor = at
+  tag, cursor = 0x80, at
   next_display:
   next, a, b = probe_mkv_child(src, edit cursor, limit, tag)?
   if a != 0
     text = 0x85
     titleAt, titleSize = probe_mkv_text(src, a, b, text)?
-    name = titleAt
-    length = titleSize
+    name, length = titleAt, titleSize
     drop titleAt, titleSize
     cursor = next
     drop next, a, b
@@ -65,8 +57,7 @@ fn probe_chapter_end(start next, edit formatStart, duration rate) -> out
   select.eq(formatStart, formatStart, sign, 0, formatStart)
   us = duration + formatStart
   guard us != 0 else following
-  nearest = 5
-  divisor = 1000000
+  nearest, divisor = 5, 1000000
   out = av_rescale_rnd(us, rate, divisor, nearest)?
   end = out
   drop(out)
@@ -135,11 +126,9 @@ fn probe_wave_chapter_section(src, edit cursor, dataAt dataSize pipe, edit seen)
   id = src.u32le[pos]
   guard id == 0x6c746461 else scan
   start = pos + 4
-  stop = end
-  action = 2
+  stop, action = end, 2
   publish:
-  next = cursor
-  fmt = seen
+  next, fmt = cursor, seen
   return
   finish:
   return n, seen, 0, 0, 0

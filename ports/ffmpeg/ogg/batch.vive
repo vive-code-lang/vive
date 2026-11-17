@@ -16,8 +16,7 @@ private fn ogg_copy(src:bytes, dst:mutbytes, n)
   static for field in [src, dst]
     cap = field.len
     guard n <= cap
-  p = 0
-  left = n
+  p, left = 0, n
   while 8 <= left
     v = src.u64le[p]
     write dst[edit p] u64le(v)
@@ -78,13 +77,9 @@ fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next 
   laces = q + 1
   free = 255 - count
   if laces <= free
-    put = laces
-    terminal = 1
-    bytes = left
-    final = tail
+    put, terminal, bytes, final = laces, 1, left, tail
     goto check
-  put = free
-  terminal = 0
+  put, terminal = free, 0
   bytes = free * 255
   final = 255
   check:
@@ -115,8 +110,7 @@ fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next 
   full = eof * terminal
   result:
   next = pos + bytes
-  done = terminal
-  flush = full
+  done, flush = terminal, full
 
 # Frame the buffered laces and data, stamp its last completed packet, and
 # reset the page only after the full destination has been admitted.

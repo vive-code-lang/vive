@@ -66,8 +66,7 @@ fn av_d2q(bits max) -> n d
 
 private fn rat_log2_32(raw) -> out
   x = raw & 0xffffffff
-  step = 16
-  answer = 0
+  step, answer = 16, 0
   while step
     high = x >> step
     if high != 0

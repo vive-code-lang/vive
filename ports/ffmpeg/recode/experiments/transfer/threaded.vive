@@ -5,8 +5,7 @@ places: word
 fn producer(mode) -> sent
   let tx:TxFixture, first second:RecodePicture
   invoke claim_tx(tx) ?
-  id = 7
-  wait = 0
+  id, wait = 7, 0
   invoke fixture_picture(id, first) else fail_tx
   invoke send_t(tx, first, wait) else fail_first
   id = 18

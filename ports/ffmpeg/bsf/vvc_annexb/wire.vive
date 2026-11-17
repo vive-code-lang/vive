@@ -150,8 +150,7 @@ fn vvc_annexb_packet(src, width extra_size job) -> status
     vvc_span(src, pos, width, edit body, edit size, edit kind)?
     extra = 0
     guard inject != 0, kind != 20 else grow
-    extra = extra_size
-    inject = 0
+    extra, inject = extra_size, 0
     grow:
     guard (size + 4 + extra) <= 0x7fffffff
     grow_packet(job, body, .., rc) else failed

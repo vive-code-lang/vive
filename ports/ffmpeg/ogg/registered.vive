@@ -52,8 +52,7 @@ arithmetic wrapping
 # the page on which it finishes.
 fn ogg_opus_anchor(data:bytes, size, laces:bytes, granule last eos) -> coded anchor corrupt
   let samples extra
-  start = 0
-  scan = 0
+  start, scan = 0, 0
   guard eos == 0 else duration
   if last
     guard last == 0x8000000000000000 else duration
@@ -63,13 +62,9 @@ fn ogg_opus_anchor(data:bytes, size, laces:bytes, granule last eos) -> coded anc
   if scan == 0
     anchor = last
     publish:
-    coded = samples
-    corrupt = 0
+    coded, corrupt = samples, 0
     return
-  total = samples
-  pos = size
-  start = size
-  i = 0
+  total, pos, start, i = samples, size, size, 0
   n = laces.len
   next:
   if i != n
@@ -92,18 +87,14 @@ fn ogg_opus_anchor(data:bytes, size, laces:bytes, granule last eos) -> coded anc
 # LAST can each be AV_NOPTS_VALUE. The demuxer keeps the coded cursor even
 # when the last published packet is shortened.
 fn ogg_opus_clock(anchor current coded granule eos pre start) -> pts next visible trim origin
-  origin = start
-  pts = anchor
-  cursor = current
+  origin, pts, cursor = start, anchor, current
   if anchor != 0x8000000000000000
     if start == 0x8000000000000000
       origin = anchor
     cursor = anchor - pre
     pts = cursor
   cursor += coded
-  next = cursor
-  visible = coded
-  trim = 0
+  next, visible, trim = cursor, coded, 0
   guard eos != 0 else done
   skip = cursor - granule + pre
   guard skip != 0, skip < 0x8000000000000000 else done
@@ -112,6 +103,5 @@ fn ogg_opus_clock(anchor current coded granule eos pre start) -> pts next visibl
     visible = coded - skip
     return
   guard coded != 0 else done
-  trim = coded
-  visible = 1
+  trim, visible = coded, 1
   done:

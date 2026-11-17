@@ -12,8 +12,7 @@ fn scc_probe(decoded signature:bytes, maximum) -> score
 places line:bytes
 
 private fn scc_integer(line, at prior, edit next signed effect)
-  raw = 0
-  end = at
+  raw, end = 0, at
   ff_avscan_decimal(line, at, prior, edit end, edit raw, edit effect)?
   next = end
   sext(signed, raw, 32)
@@ -60,8 +59,7 @@ fn scc_time(line, previous) -> valid stamp delta effect
   time += f
   stamp = time
   delta = time - previous
-  valid = 1
-  effect = status
+  valid, effect = 1, status
   return
   ignored:
   return 0, 0, 0, status
@@ -79,8 +77,7 @@ private fn scc_nibble(c, edit value)
   value &= 255
 
 private fn scc_pair(text:bytes, at, edit byte)
-  hi = 0
-  lo = 0
+  hi, lo = 0, 0
   c = text[at]
   scc_nibble(c, edit hi)?
   c = text[at + 1]
@@ -93,10 +90,7 @@ fn scc_words(line, start, dst:mutbytes) -> next used split
   limit = line.len
   n = dst.len
   guard 4095 <= n
-  p = start
-  bytes = 0
-  first = 0
-  second = 0
+  p, bytes, first, second = start, 0, 0, 0
   words:
   guard bytes < 4095 else done
   space:
@@ -111,8 +105,7 @@ fn scc_words(line, start, dst:mutbytes) -> next used split
   if p < limit
     c = line[p]
     guard c == 32 -> delimiter, walk
-  end = p
-  save = p
+  end, save = p, p
   goto word_size
   delimiter:
   end = p

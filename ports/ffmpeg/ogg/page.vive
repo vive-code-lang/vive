@@ -8,8 +8,7 @@ places src:bytes
 # RFC 3533 uses the unreflected polynomial, initial register zero and no final XOR.
 # Bytes 22..25 are treated as zero even while verifying a stored CRC.
 private fn ogg_crc(src, end) -> sum
-  crc = 0
-  p = 0
+  crc, p = 0, 0
   while p != end
     guard p >= 22, p < 26 else load
     octet = 0
@@ -86,26 +85,19 @@ fn ogg_page_step(src, strict scanned) -> skip need size serial seq flags gp segm
   if skipped != 0
     guard strict == 0, scanned <= 65306, skipped <= (65306 -% scanned)
     examined = scanned +% skipped
-    skip = skipped
-    need = 0
+    skip, need = skipped, 0
     goto empty
   required, extent = ogg_page_need(src)?
   if extent == 0
-    examined = scanned
-    skip = 0
-    need = required
+    examined, skip, need = scanned, 0, required
     goto empty
   ogg_page_info(.., seq, flags, gp, segments, last, size) else corrupt
-  examined = 0
-  skip = 0
-  need = size
+  examined, skip, need = 0, 0, size
   body = segments +% 27
   return
   corrupt:
   guard strict == 0
-  examined = 0
-  skip = 4
-  need = 0
+  examined, skip, need = 0, 4, 0
   empty:
   static for field in [size, serial, seq, flags, gp, segments, last, body]
     field = 0
@@ -161,17 +153,11 @@ fn ogg_mux_page(src, edit dst:mutbytes, pos serial seq bos eos granule) -> next 
   guard granule <= 0x7fffffffffffffff
   left = n - pos
   if left >= 65025
-    count = 255
-    tail = 255
-    payload = 65025
-    g = 0xffffffffffffffff
-    done = 0
+    count, tail, payload, g, done = 255, 255, 65025, 0xffffffffffffffff, 0
     goto flags
   divmod(count, tail, left, 255) ?
   count += 1
-  payload = left
-  g = granule
-  done = 1
+  payload, g, done = left, granule, 1
   flags:
   if pos == 0
     f = bos << 1
@@ -192,17 +178,14 @@ fn ogg_mux_page(src, edit dst:mutbytes, pos serial seq bos eos granule) -> next 
     dst[at] = 255
     goto laces
   dst[at] = tail
-  p = pos
-  out = head
+  p, out = pos, head
   while out != total
     octet = src[p]
     dst[out] = octet
     p += 1
     out += 1
   next_seq = ogg_seal_page(edit dst, total, serial, seq, f, g, count)?
-  next = p
-  complete = done
-  written = total
+  next, complete, written = p, done, total
 
 # The caller has filled the lacing table and body. Seal exactly that page.
 fn ogg_seal_page(edit dst:mutbytes, total serial seq flags granule count) -> next

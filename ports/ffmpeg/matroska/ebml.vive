@@ -3,8 +3,7 @@ places: word
 # The first byte supplies the VINT width before its remaining bytes arrive.
 private fn ebml_width(byte maximum, edit marker width)
   guard maximum in 1..9, 0 < byte
-  marker = 128
-  width = 1
+  marker, width = 128, 1
   while byte < marker
     marker >>= 1
     width +%= 1
@@ -17,8 +16,7 @@ places src:bytes
 fn ebml_vint(src, pos end maximum, edit value width ones)
   guard pos < end
   byte = src[pos]
-  marker = 0
-  n = 0
+  marker, n = 0, 0
   ebml_width(byte, maximum, edit marker, edit n)?
   guard n <= (end -% pos)
   all = marker -% 1
@@ -33,8 +31,7 @@ fn ebml_vint(src, pos end maximum, edit value width ones)
     all ^= 255
     p +%= 1
     bits -%= 1
-  value = acc
-  width = n
+  value, width = acc, n
   if acc == all
     ones = 1
     return
@@ -43,10 +40,7 @@ fn ebml_vint(src, pos end maximum, edit value width ones)
 # Decode only the element header. A finite body need not have arrived yet.
 # Element IDs retain their width marker, including the assigned ID 0x80.
 fn ebml_head(src, pos limit, edit id body size unknown)
-  v = 0
-  w = 0
-  flag = 0
-  max = 4
+  v, w, flag, max = 0, 0, 0, 4
   ebml_vint(src, pos, limit, max, edit v, edit w, edit flag)?
   guard flag == 0
   mark = 1 <<% (w *% 7)
@@ -56,8 +50,7 @@ fn ebml_head(src, pos limit, edit id body size unknown)
   max = 8
   ebml_vint(src, at, limit, max, edit v, edit w, edit flag)?
   body = at +% w
-  unknown = flag
-  size = v
+  unknown, size = flag, v
 
 arithmetic wrapping
 
@@ -79,15 +72,12 @@ fn mkv_head_need(src) -> need tag size unknown
   required = 1
   guard n != 0 else more
   byte = src[0]
-  max = 4
-  marker = 0
-  idBytes = 0
+  max, marker, idBytes = 4, 0, 0
   ebml_width(byte, max, edit marker, edit idBytes)?
   required = idBytes + 1
   guard n >= required else more
   byte = src[idBytes]
-  max = 8
-  sizeBytes = 0
+  max, sizeBytes = 8, 0
   ebml_width(byte, max, edit marker, edit sizeBytes)?
   required = idBytes + sizeBytes
   guard n >= required else more
@@ -95,10 +85,7 @@ fn mkv_head_need(src) -> need tag size unknown
   static for field in [zero, id, body, length, open]
     field = 0
   ebml_head(src, zero, n, edit id, edit body, edit length, edit open)?
-  tag = id
-  size = length
-  unknown = open
-  need = required
+  tag, size, unknown, need = id, length, open, required
   return
   more:
   return required, 0, 0, 0
@@ -106,9 +93,7 @@ fn mkv_head_need(src) -> need tag size unknown
 # Scan the complete finite parent. A requested element appears at most once;
 # if absent, both returned offsets are zero. A real element body starts after its ID.
 fn ebml_find(src, start limit wanted, edit body end)
-  p = start
-  body = 0
-  end = 0
+  p, body, end = start, 0, 0
   static for field in [tag, a, b, open, found]
     field = 0
   while p != limit
@@ -116,15 +101,12 @@ fn ebml_find(src, start limit wanted, edit body end)
     guard open == 0
     if tag == wanted
       guard found == 0
-      found = 1
-      body = a
-      end = b
+      found, body, end = 1, a, b
     p = b
 
 fn ebml_uint(src, start end, edit value)
   guard start <= end, (end - start) <= 8
-  value = 0
-  p = start
+  value, p = 0, start
   while p != end
     byte = src[p]
     value <<= 8
@@ -132,8 +114,7 @@ fn ebml_uint(src, start end, edit value)
     p += 1
 
 fn ebml_field(src, start end id fallback, edit value)
-  a = 0
-  b = 0
+  a, b = 0, 0
   ebml_find(src, start, end, id, edit a, edit b)?
   if a == 0
     value = fallback
@@ -157,12 +138,10 @@ fn mkv_rate(src, start end, edit rate)
   raw = rate
   width = end - start
   if width == 4
-    bits = 23
-    bias = 127
+    bits, bias = 23, 127
     goto fields
   guard width == 8
-  bits = 52
-  bias = 1023
+  bits, bias = 52, 1023
   fields:
   exp = raw >> bits
   guard bias <= exp

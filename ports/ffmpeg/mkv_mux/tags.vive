@@ -26,14 +26,10 @@ fn mkv_duration_tag(edit dst, ticks) -> written
   guard ticks <= 0x7fffffffffffffff
   cursor = 0
   id = 0x67c8 # SimpleTag
-  width = 1
-  mark = 0
+  width, mark = 1, 0
   ebml_begin(edit dst, edit cursor, id, width, edit mark)?
   id = 0x45a3 # TagName = DURATION
-  n = 8
-  ch = 0x4455524154494f4e
-  zero = 0
-  spare = 0
+  n, ch, zero, spare = 8, 0x4455524154494f4e, 0, 0
   ebml_put_text(edit dst, edit cursor, id, n, ch, zero, spare)?
   id = 0x4487 # TagString, zero-padded UTF-8
   n = 32
@@ -41,8 +37,7 @@ fn mkv_duration_tag(edit dst, ticks) -> written
   divmod(seconds, millis, ticks, 1000) ?
   divmod(minutes, seconds, seconds, 60) ?
   divmod(hours, minutes, minutes, 60) ?
-  n = 2
-  test = hours
+  n, test = 2, hours
   while test >= 100
     test = test / 10
     n += 1
@@ -65,12 +60,9 @@ fn mkv_duration_tag(edit dst, ticks) -> written
   written = cursor
 
 private fn mkv_encoder_tag(edit dst, edit cursor, text:bytes)
-  id = 0x67c8
-  width = 8
-  mark = 0
+  id, width, mark = 0x67c8, 8, 0
   ebml_begin(edit dst, edit cursor, id, width, edit mark)?
-  id = 0x45a3
-  n = 7
+  id, n = 0x45a3, 7
   value = 0x454e434f444552 # ENCODER
   spare = 0
   ebml_put_text(edit dst, edit cursor, id, n, value, 0, spare)?
@@ -92,12 +84,10 @@ private fn mkv_track_tags(edit dst, edit cursor, uid, encoder:bytes, reserve, ed
   guard n != 0 else done
   tag:
   id = 0x7373 # Tag
-  width = 8
-  mark = 0
+  width, mark = 8, 0
   ebml_begin(edit dst, edit cursor, id, width, edit mark)?
   id = 0x63c0 # Targets
-  width = 1
-  target = 0
+  width, target = 1, 0
   ebml_begin(edit dst, edit cursor, id, width, edit target)?
   if uid != 0
     id = 0x63c5 # TagTrackUID
@@ -119,11 +109,9 @@ fn mkv_tags(edit dst, global video audio:bytes, seek) -> written video_pos audio
   guard seek <= 1
   cursor = 0
   id = 0x1254c367 # Tags
-  width = 8
-  mark = 0
+  width, mark = 8, 0
   ebml_begin(edit dst, edit cursor, id, width, edit mark)?
-  uid = 0
-  zero = 0
+  uid, zero = 0, 0
   static for (source, target, value, offset) in [(skip, global, zero, 1), (vpos, video, seek, 2)]
     source = 0
     mkv_track_tags(edit dst, edit cursor, uid, target, value, edit source)?

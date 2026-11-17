@@ -82,14 +82,12 @@ fn mkv_track_timing(src, cursor end scale rate) -> delayNs delayTicks skipSample
   id = 0x56aa
   ebml_field(src, start, stop, id, zero, edit ns)?
   guard ns <= 0x7fffffffffffffff, 0 < scale, scale <= 0x7fffffffffffffff, 0 < rate
-  billion = 1000000000
-  near = 5
+  billion, near = 1000000000, 5
   ticks = av_rescale_rnd(ns, 1, scale, near)?
   guard ticks <= 0x7fffffffffffffff
   samples = av_rescale_rnd(ns, rate, billion, near)?
   guard samples <= 0x7fffffff
-  id = 0x56bb
-  preroll = 0
+  id, preroll = 0x56bb, 0
   ebml_field(src, start, stop, id, zero, edit preroll)?
   guard preroll <= 0x7fffffffffffffff
   if preroll == 0

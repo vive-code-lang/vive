@@ -7,9 +7,7 @@ fn av_backptr(buf:mutbytes, back count) -> written
   if back != 0
     size = buf.len
     guard back <= size, count <= (size - back)
-    from = 0
-    to = back
-    left = count
+    from, to, left = 0, back, count
     while left
       octet = buf[from]
       buf[to] = octet

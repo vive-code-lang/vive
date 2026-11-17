@@ -34,8 +34,7 @@ private fn packet_field(src, edit at, mode ceiling, edit value complete separate
   classify:
   packet_space(..) ?
   guard space != 1 else skip
-  length = 0
-  phase = 0
+  length, phase = 0, 0
   token:
   packet_space(..) ?
   if space != 1
@@ -48,8 +47,7 @@ private fn packet_field(src, edit at, mode ceiling, edit value complete separate
     value = value * 10 + (byte - 48)
     guard value > ceiling else advance
     guard mode == 2
-    value = 0
-    phase = 2
+    value, phase = 0, 2
     goto advance
     suffix:
     if mode == 1
@@ -85,8 +83,7 @@ private fn packet_extent(k w h limit, edit size count)
 # at EOF. The raster decoder still sees digits inside those same comments.
 private fn packet_plain_end(src, at eof, edit stop closed comment)
   n = src.len
-  stop = at
-  closed = 1
+  stop, closed = at, 1
   while stop < n
     byte = src[stop]
     if comment == 1
@@ -105,8 +102,7 @@ private fn packet_plain_end(src, at eof, edit stop closed comment)
 # The plain pixel decoder skips arbitrary nondigits, reads one digit per PBM
 # sample, or takes at most five decimal digits plus one lookahead for PGM/PPM.
 private fn packet_digit(src, edit at, stop k limit closed, edit value got)
-  value = 0
-  got = 0
+  value, got = 0, 0
   skip:
   guard at < stop else done
   read src[edit at] u8(byte)
@@ -160,14 +156,12 @@ private fn packet_scan(src, eof recover) -> status kind width height maxval rast
   guard got == 1 else wait
   limit = 1
   guard !(k in [1, 4]) else extent
-  mode = 2
-  ceiling = 65535
+  mode, ceiling = 2, 65535
   packet_field(src, edit at, mode, ceiling, edit limit, edit got, edit sep)?
   guard got == 1 else wait
   extent:
   guard sep == 1
-  size = 0
-  count = 0
+  size, count = 0, 0
   packet_extent(k, w, h, limit, edit size, edit count)?
   if k >= 4
     stop = at + size
@@ -176,17 +170,13 @@ private fn packet_scan(src, eof recover) -> status kind width height maxval rast
     guard recover == 1, eof == 1 else wait
     stop = n
     goto ready
-  stop = 0
-  closed = 0
-  comment = 0
+  stop, closed, comment = 0, 0, 0
   packet_plain_end(src, at, eof, edit stop, edit closed, edit comment)?
   if recover == 1
     guard closed != 1 else ready
     result = comment + 2
     goto ready
-  cursor = at
-  i = 0
-  value = 0
+  cursor, i, value = at, 0, 0
   samples:
   if i < count
     packet_digit(src, edit cursor, stop, k, limit, closed, edit value, edit got)?
@@ -224,9 +214,7 @@ fn pnm_packet_recover(src, eof state) -> next_state consumed
     next_state = status - 1
     consumed = stop
     return
-  at = 0
-  stop = 0
-  closed = 0
+  at, stop, closed = 0, 0, 0
   comment = state - 1
   packet_plain_end(src, at, eof, edit stop, edit closed, edit comment)?
   if closed == 1
@@ -239,8 +227,7 @@ fn pnm_packet_recover(src, eof state) -> next_state consumed
 arithmetic checked
 
 private fn packet_plain_decode(src, edit at, stop, dst:mutbytes, k width height limit)
-  closed = 1
-  row = width
+  closed, row = 1, width
   if k == 3
     row *%= 3
   peak = 255
@@ -250,9 +237,7 @@ private fn packet_plain_decode(src, edit at, stop, dst:mutbytes, k width height 
   static for field in [y, out, value, got]
     field = 0
   while y < height
-    x = 0
-    acc = 0
-    mask = 128
+    x, acc, mask = 0, 0, 128
     pixel:
     packet_digit(src, edit at, stop, k, limit, closed, edit value, edit got)?
     guard got == 1
@@ -264,8 +249,7 @@ private fn packet_plain_decode(src, edit at, stop, dst:mutbytes, k width height 
       if mask != 0
         guard x == row else pixel
       write dst[edit out] u8(acc)
-      mask = 128
-      acc = 0
+      mask, acc = 128, 0
       goto next
     value = value *% peak +% half
     value = value / limit
@@ -333,8 +317,7 @@ fn pnm_packet_tail(src, eof continuing) -> discarded
 fn pnm_packet_cadence(eof seen missed a b c) -> previous current
   guard eof <= 1, seen <= 1
   if eof != 1
-    previous = 0
-    current = 1
+    previous, current = 0, 1
     guard seen != 0, missed != 0 else done
     if missed < 3240000
       previous = missed -% 1
@@ -345,11 +328,9 @@ fn pnm_packet_cadence(eof seen missed a b c) -> previous current
     return
   current = 0
   if a <= b
-    lo = a
-    hi = b
+    lo, hi = a, b
     goto median
-  lo = b
-  hi = a
+  lo, hi = b, a
   median:
   if c > lo
     guard hi <= c -> high, between

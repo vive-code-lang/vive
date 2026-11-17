@@ -22,8 +22,7 @@ fn subtitle_scan_decimal(src:bytes, edit pos, signed max continues, edit state v
     state = 1
     error:
     fail
-  pos = next
-  value = number
+  pos, value = next, number
   if overflow == 0
     return
     # A scanf field ending exactly at EOF caches the pre-conversion errno.

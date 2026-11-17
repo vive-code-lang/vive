@@ -9,12 +9,7 @@ fn mov_tfhd(src, default_duration default_size default_flags) -> track base_kind
   guard mask & 0xfffcffc4 == 0
   id = src.u32be[4]
   guard 0 < id
-  pos = 8
-  mode = 0
-  off = 0
-  d = default_duration
-  n = default_size
-  f = default_flags
+  pos, mode, off, d, n, f = 8, 0, 0, default_duration, default_size, default_flags
   if mask & 1 != 0
     off = src.u64be[pos]
     guard off <= 0x7fffffffffffffff
@@ -52,9 +47,7 @@ fn mov_trun(src) -> mask count offset first_flags start width
   f = src.u32be[0]
   guard f & 0xfefff0fa == 0
   n = src.u32be[4]
-  pos = 8
-  delta = 0
-  first = 0
+  pos, delta, first = 8, 0, 0
   if f & 1 != 0
     delta = src.u32be[pos]
     delta <<%= 32
@@ -75,11 +68,7 @@ fn mov_trun(src) -> mask count offset first_flags start width
   return f, n, delta, first, pos, stride
 
 fn mov_fragment_sample(src, mask pos default_duration default_size default_flags) -> duration size flags cts
-  at = pos
-  d = default_duration
-  n = default_size
-  f = default_flags
-  t = 0
+  at, d, n, f, t = pos, default_duration, default_size, default_flags, 0
   if mask & 0x100 != 0
     read src[edit at] u32be(d)
   if mask & 0x200 != 0

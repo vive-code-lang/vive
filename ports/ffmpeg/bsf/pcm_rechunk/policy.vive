@@ -15,8 +15,7 @@ fn rechunk_setup(channels rate bits fixed num den) -> width
   if num == 0
     minimum = fixed
     goto validate
-  frame = 1
-  round = 2
+  frame, round = 1, 2
   minimum = av_rescale_q_rnd(frame, rate, 1, num, den, round)?
   validate:
   guard 0 < minimum
@@ -32,8 +31,7 @@ fn rechunk_clock(n rate fixed num den) -> samples
   if num == 0
     return fixed
   next = n + 1
-  scale = 1
-  near = 5
+  scale, near = 1, 5
   static for (source, target) in [(a, next), (b, n)]
     source = av_rescale_q_rnd(target, rate, scale, num, den, near)?
   samples = a - b
@@ -57,8 +55,7 @@ fn rechunk_plan(incoming staged target) -> action bytes
 
 # Adjust known timestamps, including negative values represented in a word.
 fn rechunk_advance(pts dts count) -> next_pts next_dts
-  next_pts = pts
-  next_dts = dts
+  next_pts, next_dts = pts, dts
   if pts != 0x8000000000000000
     next_pts = pts + count
   if dts != 0x8000000000000000

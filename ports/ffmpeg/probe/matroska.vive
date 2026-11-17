@@ -20,17 +20,14 @@ fn probe_mkv_metadata(src, media) -> infoStart infoEnd
   cursor = b
   invoke ebml_element(src, cursor, n, id, a, b, open) ?
   guard id == 0x18538067, a <= media, media <= b
-  section = 0x1549a966
-  start = 0
-  end = 0
+  section, start, end = 0x1549a966, 0, 0
   invoke ebml_find(src, a, media, section, start, end) ?
   return start, end
 
 # Matroska textual fields are C strings when exposed by ffprobe. An absent
 # field is distinguished from a present empty value by its nonzero offset.
 fn probe_mkv_text(src, start stop id) -> at length
-  a = 0
-  b = 0
+  a, b = 0, 0
   invoke ebml_find(src, start, stop, id, a, b) ?
   cur = a
   next:
@@ -45,12 +42,9 @@ fn probe_mkv_text(src, start stop id) -> at length
 # Resolve each metadata target with the Matroska demuxer's precedence.
 # Scope 0 is global, 1 a stream, 2 a chapter, 3 an unreported attachment.
 fn probe_mkv_target(src, start stop) -> scope uid
-  id = 0x63c0
-  a = 0
-  b = 0
+  id, a, b = 0x63c0, 0, 0
   invoke ebml_find(src, start, stop, id, a, b) ?
-  value = 0
-  id = 0x63c6
+  value, id = 0, 0x63c6
   invoke ebml_field(src, a, b, id, 0, value) ?
   if value != 0
     kind = 3
@@ -73,19 +67,14 @@ private fn probe_flag(src, start stop id fallback bit, edit flags)
     flags +%= bit
 
 fn probe_mkv_track_info(src, start stop) -> uid flags
-  zero = 0
-  value = 0
-  id = 0x73c5
+  zero, value, id = 0, 0, 0x73c5
   invoke ebml_field(src, start, stop, id, zero, value) ?
-  out = 0
-  id = 0x88
-  bit = 1
+  out, id, bit = 0, 0x88, 1
   static for (source, offset, target, width) in [(fallback, 1, fallback, 0x55aa), (bit, 64, zero, 0x55af), (bit, 8, zero, 0x55ab), (bit, 128, zero, 0x55ac), (bit, 256, zero, 0x55ae)]
     source = offset
     probe_flag(src, start, stop, id, target, bit, edit out)?
     id = width
-  a = 0
-  b = 0
+  a, b = 0, 0
   invoke ebml_find(src, start, stop, id, a, b) ?
   guard a != 0 else done
   bit = 0
@@ -95,8 +84,7 @@ fn probe_mkv_track_info(src, start stop) -> uid flags
     goto done
   out +%= 2
   done:
-  flags = out
-  uid = value
+  flags, uid = out, value
 
 # Read the MPEG-4 Visual sequence profile/level indication from CodecPrivate.
 fn probe_m4v_profile(src, edit start, length) -> profile level
@@ -116,8 +104,7 @@ fn probe_m4v_profile(src, edit start, length) -> profile level
     guard code == 8 else done
     l = 0
     goto done
-  p = 16
-  l = 0
+  p, l = 16, 0
   done:
   return p, l
 
@@ -133,26 +120,20 @@ private fn probe_bits(src, edit pos, width, edit dst)
   dst = value
 
 private fn probe_vol_header(src) -> reorder aspectNum aspectDen
-  pos = 1
-  vo = 0
-  flag = 0
+  pos, vo, flag = 1, 0, 0
   static for (offset, source) in [(8, vo), (1, flag)]
     width = offset
     probe_bits(src, edit pos, width, edit source)?
   if flag != 0
     pos +%= 7
-  width = 4
-  aspect = 0
+  width, aspect = 4, 0
   probe_bits(src, edit pos, width, edit aspect)?
   if aspect == 15
-    width = 8
-    x = 0
-    y = 0
+    width, x, y = 8, 0, 0
     static for field in [x, y]
       probe_bits(src, edit pos, width, edit field)?
     goto control
-  x = aspect
-  y = aspect
+  x, y = aspect, aspect
   invoke probe_aspect_num(x) ?
   invoke probe_aspect_den(y) ?
   control:
@@ -171,8 +152,7 @@ private fn probe_vol_header(src) -> reorder aspectNum aspectDen
   probe_bits(src, edit pos, width, edit delay)?
   done:
   reorder = delay ^ 1
-  aspectNum = x
-  aspectDen = y
+  aspectNum, aspectDen = x, y
 
 # Vol control parameters declare picture reordering even if this file has
 # only one coded reference picture. Reading them never crosses CodecPrivate.
@@ -192,8 +172,6 @@ fn probe_m4v_vol(src, edit start, length) -> reorder aspectNum aspectDen
     left = end -% start
     probe_vol_header(src[start,left], delay, x, y)?
     goto done
-  delay = 0
-  x = 0
-  y = 1
+  delay, x, y = 0, 0, 1
   done:
   return delay, x, y

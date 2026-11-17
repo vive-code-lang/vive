@@ -42,8 +42,7 @@ private fn adts_pce(packet, start, edit dst) -> consumed side
   five *%= 5
   four *%= 4
   endpos = pos +% five +% four
-  pos = body
-  out = 16
+  pos, out = body, 16
   body_bits:
   left = endpos -% pos
   if left != 0
@@ -68,9 +67,7 @@ private fn adts_pce(packet, start, edit dst) -> consumed side
 # multiple blocks, and 4 when a first PCE is required but absent.
 fn bsf_adts_plan(packet, has_asc initialized, edit dst) -> skip side reason
   let consumed extra
-  used = 0
-  offered = 0
-  cause = 0
+  used, offered, cause = 0, 0, 0
   size = packet.len
   guard size >= 2 else short
   prefix = packet.u16be[0]
@@ -107,8 +104,7 @@ fn bsf_adts_plan(packet, has_asc initialized, edit dst) -> skip side reason
   tag >>= 5
   if tag == 5
     consumed, extra = adts_pce(packet, header, edit dst)?
-    used = consumed
-    offered = extra
+    used, offered = consumed, extra
     goto done
     short:
     cause = 1

@@ -17,13 +17,11 @@ fn mkv_next(video audio video_done audio_done video_dts audio_dts newest_dts) ->
     if audio == 1
       guard v <= a -> emit_video, emit_audio
     guard audio_done != 1 else emit_video
-    head = v
-    which = 1
+    head, which = v, 1
     goto backlog
   if audio == 1
     guard video_done != 1 else emit_audio
-    head = a
-    which = 2
+    head, which = a, 2
     backlog:
     last = newest_dts ^ 0x8000000000000000
     guard head <= last, 10000 < (last - head) else wait
@@ -47,11 +45,9 @@ fn mkv_cluster_plan(active base cluster_bytes pts key_video seekable) -> fresh n
   guard active != 0 else start
   mkv_relative(.., delta) else start
   if seekable == 1
-    limit = 5242880
-    time_limit = 5000
+    limit, time_limit = 5242880, 5000
     goto test
-  limit = 32768
-  time_limit = 1000
+  limit, time_limit = 32768, 1000
   test:
   guard limit >= cluster_bytes else start
   if key_video == 1
@@ -82,14 +78,12 @@ fn mkv_end_tick(prior pts duration) -> result
 
 fn mkv_segment_patch(edit dst:mutbytes, size) -> written
   guard size < 0xffffffffffffff
-  cursor = 0
-  width = 8
+  cursor, width = 0, 8
   invoke ebml_put_vint(dst, cursor, width, size) ?
   written = cursor
 
 fn mkv_duration_patch(edit dst:mutbytes, ticks) -> written
-  cursor = 0
-  id = 0x4489
+  cursor, id = 0, 0x4489
   invoke ebml_put_float(dst, cursor, id, ticks) ?
   written = cursor
 
