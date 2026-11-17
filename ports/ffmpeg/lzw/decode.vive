@@ -62,7 +62,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
   clear = 1 <<% minimum
   endcode = clear +% 1
   newcodes = clear +% 2
-  pm, pt = 0, 0
+  pt = pm = 0
   if previous < newcodes
     pt = previous & 255
     pm = pt <<% 12 | 0x100000
@@ -128,7 +128,7 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
     guard input_code == slot, previous < 4096 else stop
     extra = 1
     first = pm >> 12 & 255
-    cm, ct = 0, 0
+    ct = cm = 0
     goto learn
   guard input_code < newcodes else lookup
   first = input_code & 255

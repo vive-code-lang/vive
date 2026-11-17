@@ -58,8 +58,7 @@ fn mp3_entropy_rows(packet main:bytes, edit side first second work staged out:mu
     n = field.len
     guard need <= n
   gap = missing << 3
-  static for field in [grp, row, bits, skipped]
-    field = 0
+  skipped = bits = row = grp = 0
   repeat
     skip = bits < gap
     ch = 0

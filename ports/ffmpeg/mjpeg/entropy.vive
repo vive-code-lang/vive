@@ -49,8 +49,7 @@ fn jpeg_marker(src, edit pos tag)
 # table points to the sixteen code-length counts. Canonical codes and
 # symbols at each length are contiguous, even if that length has none.
 fn jpeg_huff(src, table, edit pos byte left symbol)
-  static for field in [length, code, first, bit, count]
-    field = 0
+  count = bit = first = code = length = 0
   symbols = 16
   level:
   jpeg_bit(src, edit pos, edit byte, edit left, edit bit)?
@@ -71,7 +70,7 @@ fn jpeg_huff(src, table, edit pos byte left symbol)
 arithmetic checked
 
 fn jpeg_extend(src, width, edit pos byte left value)
-  count, bit, value = 0, 0, 0
+  value = bit = count = 0
   guard width != 0 else done
   repeat
     jpeg_bit(src, edit pos, edit byte, edit left, edit bit)?
@@ -101,12 +100,12 @@ fn jpeg_coefficient(src, table k, edit value, edit block:owner)
   block[natural] = value
 
 fn jpeg_block(src, precision quant dc ac, edit predictor pos byte left, edit block:owner, edit nonzero)
-  zero, k = 0, 0
+  k = zero = 0
   repeat
     block[k] = zero
     k +%= 1
   until k >= 64
-  symbol, value = 0, 0
+  value = symbol = 0
   jpeg_huff(src, dc, edit pos, edit byte, edit left, edit symbol)?
   limit = precision +% 3
   guard symbol <= limit

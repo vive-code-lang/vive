@@ -71,7 +71,7 @@ fn vp8_prediction(edit img edge:mutbytes, stride x y dim mode)
   vp8_edges(img, edge, stride, x, y, dim)?
   max, dc = 255, 0
   guard mode == 0 else raster
-  sum, count, n = 0, 0, 0
+  n = count = sum = 0
   repeat
     if dim != 4
       guard x != 0 else check_top

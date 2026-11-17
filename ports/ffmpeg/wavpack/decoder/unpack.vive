@@ -68,9 +68,8 @@ fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, s
     wv_shift_bounds(edit lower, edit upper, declared)?
   primary = 0
   select.eq(secondary, extra, 0, 0, 32)
-  crc, crc2 = 0xffffffff, 0xffffffff
-  static for field in [count, offset, pos, code, rem, first, other]
-    field = 0
+  crc2 = crc = 0xffffffff
+  other = first = rem = code = pos = offset = count = 0
   loop:
   guard count < samples else verify
   residual_value(data, entropy, primary, primary_limit, primary_cap, 0, .., a, last) ?

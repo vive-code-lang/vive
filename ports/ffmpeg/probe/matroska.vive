@@ -13,8 +13,7 @@ fn probe_mkv_child(src, edit cursor, limit wanted) -> next body stop
 
 fn probe_mkv_metadata(src, media) -> infoStart infoEnd
   n = src.len
-  static for field in [cursor, id, a, b, open]
-    field = 0
+  open = b = a = id = cursor = 0
   invoke ebml_element(src, cursor, n, id, a, b, open) ?
   guard id == 0x1a45dfa3
   cursor = b
@@ -27,7 +26,7 @@ fn probe_mkv_metadata(src, media) -> infoStart infoEnd
 # Matroska textual fields are C strings when exposed by ffprobe. An absent
 # field is distinguished from a present empty value by its nonzero offset.
 fn probe_mkv_text(src, start stop id) -> at length
-  a, b = 0, 0
+  b = a = 0
   invoke ebml_find(src, start, stop, id, a, b) ?
   cur = a
   next:
@@ -74,7 +73,7 @@ fn probe_mkv_track_info(src, start stop) -> uid flags
     source = offset
     probe_flag(src, start, stop, id, target, bit, edit out)?
     id = width
-  a, b = 0, 0
+  b = a = 0
   invoke ebml_find(src, start, stop, id, a, b) ?
   guard a != 0 else done
   bit = 0
@@ -133,7 +132,7 @@ private fn probe_vol_header(src) -> reorder aspectNum aspectDen
     static for field in [x, y]
       probe_bits(src, edit pos, width, edit field)?
     goto control
-  x, y = aspect, aspect
+  y = x = aspect
   invoke probe_aspect_num(x) ?
   invoke probe_aspect_den(y) ?
   control:

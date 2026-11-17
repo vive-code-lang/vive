@@ -55,7 +55,7 @@ private fn enc_rate(rate) -> code width payload
   if rate == 96000
     code = 11
     known:
-    width, payload = 0, 0
+    payload = width = 0
     return
   unit = 1000
   divmod(q, r, rate, unit) ?
@@ -154,8 +154,7 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   modeA, widthA = 0, bps
   flac_encode_plan(pcm, stride, modeA, unit, count, widthA, kindA, riceA, lowA, bitsA)?
   modeB, widthB = 1, bps
-  static for field in [kindB, riceB, bitsB, lowB, assignment]
-    field = 0
+  assignment = lowB = bitsB = riceB = kindB = 0
   guard channels != 1 else measured
   flac_encode_plan(pcm, stride, modeB, unit, count, widthB, .., low, bits) ?
   kindB, riceB, bitsB, lowB = kind, rice, bits, low
@@ -202,7 +201,7 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   # Keep each selected kind and Rice parameter in one of eight slots within
   # two scalar words. Interleaved input is read directly; no plane is copied.
   assignment = channels -% 1
-  modeA, kinds, rices = 0, 0, 0
+  rices = kinds = modeA = 0
   pos = header <<% 3
   total = pos
   repeat

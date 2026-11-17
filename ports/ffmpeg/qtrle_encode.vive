@@ -88,7 +88,7 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
   best = 0x3fffffff
   next, bestAt, nextAt = best, width, width
   bulk = unit + 1
-  skip, repeat, neighbor = 0, 0, 0
+  neighbor = repeat = skip = 0
   repeat
     i -= 1
     if i + 127 < bestAt
@@ -122,7 +122,7 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
     skipcost -= 1
     goto repeated
     no_skip:
-    skip, skipcost = 0, 0
+    skipcost = skip = 0
     repeated:
     guard repeat != 0, here == neighbor else one
     repeat += 1

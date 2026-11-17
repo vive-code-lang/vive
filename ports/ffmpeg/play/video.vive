@@ -26,7 +26,7 @@ fn play_video_window(width aspect_n aspect_d) -> display
   n, d = aspect_n, aspect_d
   if n != 0
     guard d == 0 else scaled
-  n, d = 1, 1
+  d = n = 1
   scaled:
   rnd = 5
   result = av_rescale_rnd(width, n, d, rnd)?

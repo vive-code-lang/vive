@@ -22,8 +22,7 @@ arithmetic wrapping
 # Timestamp fields use FFmpeg's own %d conversion. The third separator is
 # a nonempty scanset of colons or semicolons, not a drop-frame time formula.
 fn scc_time(line, previous) -> valid stamp delta effect
-  static for field in [i, j, h, m, s, f, status, one, two]
-    field = 0
+  two = one = status = f = s = m = h = j = i = 0
   guard 13 < line.len else ignored
   invoke scc_integer(line, 0, 0, i, h, status) ?
   guard 0 < i else ignored
@@ -76,7 +75,7 @@ private fn scc_nibble(c, edit value)
   value &= 255
 
 private fn scc_pair(text:bytes, at, edit byte)
-  hi, lo = 0, 0
+  lo = hi = 0
   c = text[at]
   scc_nibble(c, edit hi)?
   c = text[at + 1]
@@ -101,7 +100,7 @@ fn scc_words(line, start, dst:mutbytes) -> next used split
   p += 1
   if p < limit
     guard line[p] == 32 -> delimiter, walk
-  end, save = p, p
+  save = end = p
   goto word_size
   delimiter:
   end = p

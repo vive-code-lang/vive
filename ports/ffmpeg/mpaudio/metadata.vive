@@ -14,8 +14,7 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
   layer, index, lsf, channels, modeExt, crc = mpa_codes(raw)?
   guard layer == 3
   select.eq(spf, lsf, 0, 1152, 576)
-  static for field in [kind, frames, declared, tagged, delay, padding]
-    field = 0
+  padding = delay = tagged = declared = frames = kind = 0
   # The Xing offset used by the raw demuxer depends on version and channels.
   # It does not add the protection word even in a CRC-protected header.
   select.eq(at, channels, 1, 17, 32)
@@ -69,7 +68,7 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
   read src[46] u32be(declared, frames)
   kind = 3
   totals:
-  ahead, discard, duration = 0, 0, 0
+  duration = discard = ahead = 0
   if tagged != 0
     ahead = delay +% 529
   total = frames *% spf

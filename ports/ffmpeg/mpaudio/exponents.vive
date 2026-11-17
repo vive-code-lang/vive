@@ -44,13 +44,12 @@ fn mp3_exponents(sf:bytes, edit dst:mutbytes, rate block mixed, edit gain scale,
   guard 40 <= n
   n = dst.len
   guard 1152 <= n
-  static for field in [pos, idx, band, last]
-    field = 0
+  last = band = idx = pos = 0
   longEnd, shortStart = 22, 13
   gain += 190
   scale += 1
   if block == 2
-    longEnd, shortStart = 0, 0
+    shortStart = longEnd = 0
     guard mixed != 0 else short_row
     select.le(longEnd, rate, 2, 8, 6)
     shortStart = 3

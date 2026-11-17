@@ -93,7 +93,7 @@ private fn encode_to_file(edit input, take encoder, limit) -> frames packets
   success = 1
   goto trailer
   interrupted:
-  success, n, m = 0, 0, 0
+  m = n = success = 0
   trailer:
   enc_trailer(..) else trailer_failed
   goto finish

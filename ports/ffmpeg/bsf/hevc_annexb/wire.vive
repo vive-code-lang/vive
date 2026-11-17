@@ -84,8 +84,7 @@ arithmetic wrapping
 # the insertion point to the first such set in this packet.
 private fn hevc_irap_ps(src, width) -> seen
   n = src.len
-  static for field in [pos, prior, body, size, kind]
-    field = 0
+  kind = size = body = prior = pos = 0
   unit:
   if pos < n
     hevc_span(src, pos, width, edit body, edit size, edit kind)?
@@ -106,8 +105,7 @@ fn hevc_annexb_packet(src, width extra_size job) -> status
   let rc
   seen = hevc_irap_ps(src, width)?
   n = src.len
-  static for field in [pos, body, size, kind, injected]
-    field = 0
+  injected = kind = size = body = pos = 0
   while pos < n
     hevc_span(src, pos, width, edit body, edit size, edit kind)?
     extra = 0

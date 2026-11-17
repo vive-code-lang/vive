@@ -44,7 +44,7 @@ private fn stereo_ms(edit left right, normalized big)
   end = left.len
   at, coeff = 0, 0x5a827a
   repeat
-    x, y = at, at
+    y = x = at
     stereo_get(left, edit x, big)?
     stereo_get(right, edit y, big)?
     sum = x +% y
@@ -123,7 +123,7 @@ fn mp3_stereo_fixed(edit left right, factors:bytes, rate block mixed lsf compres
     goto done
   stops, pos, longEnd, shortStart = 0, 2304, 22, 13
   guard block == 2 else long_row
-  longEnd, shortStart = 0, 0
+  shortStart = longEnd = 0
   if mixed != 0
     select.le(longEnd, rate, 2, 8, 6)
     shortStart = 3

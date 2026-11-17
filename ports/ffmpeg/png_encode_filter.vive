@@ -20,7 +20,7 @@ private fn png_encode_filter(row prior:bytes, scan:mutbytes, kind bpp) -> score
   repeat
     source = row[i]
     if kind != 0
-      left, corner = 0, 0
+      corner = left = 0
       guard i >= bpp else upper
       at = i -% bpp
       left = row[at]

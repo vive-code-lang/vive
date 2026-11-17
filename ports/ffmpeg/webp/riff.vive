@@ -33,8 +33,7 @@ fn webp_info(src:bytes) -> width height alpha payload count
   guard n == len
   guard src.u32be[8] == 0x57454250
   pos = 12
-  static for field in [extended, flags, seen, image, image_n, w, h, a, canvas_w, canvas_h]
-    field = 0
+  canvas_h = canvas_w = a = h = w = image_n = image = seen = flags = extended = 0
   while pos < len
     kind, size, data, next = webp_chunk(src, pos)?
     if kind == 0x56503858

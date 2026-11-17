@@ -78,7 +78,7 @@ fn biquad_taps_f32(src:bytes, edit dst:mutbytes, big)
   let bits, wide:f64, small:f32
   guard 24 <= src.len
   guard 12 <= dst.len
-  pos, to = 0, 0
+  to = pos = 0
   while pos < 24
     tap(src, pos, big, wide)?
     fp.convert(small, wide)

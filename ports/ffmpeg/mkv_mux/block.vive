@@ -61,8 +61,7 @@ places dst:mutbytes
 private fn mkv_lace_table(edit dst, edit cursor, sizes:span, mode emit, edit total)
   count = sizes.len
   guard 1 <= count, count <= 256, mode <= 3
-  static for field in [total, i, width, value, prev]
-    field = 0
+  prev = value = width = i = total = 0
   if mode == 0
     guard count == 1
     goto loop
@@ -117,7 +116,7 @@ fn mkv_block_prefix(edit dst, edit sizes:span, track pts base key mode) -> writt
   relative = mkv_relative(pts, base)?
   width = 0
   invoke mkv_number_width(track, width) ?
-  table, emit, total = 0, 0, 0
+  total = emit = table = 0
   mkv_lace_table(edit dst, edit table, sizes, mode, emit, edit total)?
   body = width + 3 + table
   guard body <= (0xfffffffffffffe - total)

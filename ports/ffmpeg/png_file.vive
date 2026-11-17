@@ -73,8 +73,7 @@ fn png_file_plan(src) -> width height layout interlace palette trans compressed 
   depth = format >> 8
   color = format & 255
   size = src.len
-  static for field in [trns, total, last, pal, entries, phase]
-    field = 0
+  phase = entries = pal = last = total = trns = 0
   pos = 33
   chunk:
   kind, n, data, next = png_file_chunk(src, pos)?

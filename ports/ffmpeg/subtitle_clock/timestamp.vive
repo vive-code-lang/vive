@@ -16,8 +16,7 @@ private fn clock_field(src, edit pos, max continues, edit state value)
 
 private fn realtext_fields(src, max fields fraction, edit state stamp)
   remaining = fields
-  static for field in [pos, value, total, cs]
-    field = 0
+  cs = total = value = pos = 0
   field:
   select.eq(following, remaining, 1, fraction, 1)
   clock_field(src, edit pos, max, following, edit state, edit value)?
@@ -36,7 +35,7 @@ private fn realtext_fields(src, max fields fraction, edit state stamp)
 # failed longer format can change errno before a shorter timestamp matches.
 fn realtext_clock(src, max) -> stamp effect
   let next signed large
-  state, value = 0, 0
+  value = state = 0
   realtext_fields(.., 3, 1, state, value) -> done, three
   three:
   realtext_fields(.., 3, 0, state, value) -> done, two_fraction
@@ -57,8 +56,7 @@ fn realtext_clock(src, max) -> stamp effect
 # SubViewer's %n includes the whitespace and sign consumed by the fractional
 # field. The native reader accepts only one, two or three consumed bytes.
 private fn subviewer_clock_part(src, edit pos, max follows, edit state millis width)
-  static for field in [h, m, s, ms]
-    field = 0
+  ms = s = m = h = 0
   static for field in [h, m]
     clock_field(.., 1, state, field) ?
     subtitle_scan_literal(src, edit pos, 58)?
@@ -79,19 +77,19 @@ private fn subviewer_pair(src, edit pos, max follows, edit state begin end a b)
   subviewer_clock_part(src, edit pos, max, follows, edit state, edit end, edit b)?
 
 fn subviewer_event_clock(src, max) -> pts duration matched effect
-  pos, begin, end, a, b, state = 0, 0, 0, 0, 0, 0
+  state = b = a = end = begin = pos = 0
   subviewer_pair(src, pos, max, 0, ..) else miss
   guard a <= 3, b <= 3 else miss
   duration = (end - begin & 0xffffffff ^ 0x80000000) - 0x80000000
   pts, matched = begin, 1
   goto done
   miss:
-  pts, duration, matched = 0, 0, 0
+  matched = duration = pts = 0
   done:
   effect = state
 
 fn subviewer_detect(src, max) -> score effect
-  state, pos = 0, 0
+  pos = state = 0
   bytes.read(c, src, 0, u24be) else tagged
   select.eq(pos, c, 0xefbbbf, 3, 0)
   tagged:

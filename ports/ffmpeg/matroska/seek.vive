@@ -11,7 +11,7 @@ arithmetic wrapping
 # at its microsecond precision, including .125, 1. and whole seconds.
 fn mkv_time_us(text:bytes) -> us
   n = text.len
-  p, value, seen = 0, 0, 0
+  seen = value = p = 0
   whole:
   if p != n
     read text[edit p] u8(digit)
@@ -48,8 +48,7 @@ fn mkv_time_us(text:bytes) -> us
 private fn mkv_cue_position(src:bytes, edit p, end track base limit, edit found offset)
   let next a b
   wanted, none = 0xb7, 0xffffffffffffffff
-  static for field in [num, pos, tag, body, stop, open, found]
-    field = 0
+  found = open = stop = body = tag = pos = num = 0
   scan:
   next, a, b = mkv_child(src, edit p, end, wanted)?
   guard a != 0 else done
@@ -75,8 +74,7 @@ private fn mkv_cue_position(src:bytes, edit p, end track base limit, edit found 
 fn mkv_seek_cue(src:bytes, media track target) -> anchor floor dynamic
   let next end after a b
   n = src.len
-  static for field in [at, tag, base, limit, open]
-    field = 0
+  open = limit = base = tag = at = 0
   invoke ebml_element(src, at, n, tag, base, limit, open) ?
   guard tag == 0x1a45dfa3
   at = limit
@@ -85,8 +83,7 @@ fn mkv_seek_cue(src:bytes, media track target) -> anchor floor dynamic
   zero, one, wanted = 0, 1, 0x1c53bb6b
   next, p, end = mkv_segment_section(src, edit zero, media, one, wanted)?
   chosen = media
-  static for field in [cut, seen, later, total]
-    field = 0
+  total = later = seen = cut = 0
   none, tick, found, offset = 0xffffffffffffffff, 0, 0, 0
   guard p != 0 else finish
   scan:

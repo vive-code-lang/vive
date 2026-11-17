@@ -60,7 +60,7 @@ fn gif_image_crop(src:bytes, first pitch, ref:bytes, prior step width height tra
   if right == 0
     xmin = width - 1
     ymin = height - 1
-    columns, rows = 1, 1
+    rows = columns = 1
     return xmin, ymin, columns, rows, method
   columns = right - xmin
   rows = bottom - ymin

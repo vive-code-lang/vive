@@ -73,7 +73,7 @@ fn ffv3_quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbyt
   bank, size, fill = 32, 32, 128
   while group != 5
     invoke ffv3_fill(state, bank, size, fill) ?
-    groups, pos = 0, 0
+    pos = groups = 0
     while pos != 128
       if write == 0
         encoded = 0

@@ -37,7 +37,7 @@ fn ogg_flac_select(edit page:bytes, serial flags ordinal wanted selected) -> tak
   guard n == 0 -> output, packet
   packet:
   start = n + 27
-  index, last, stamp = 0, 0, 0
+  stamp = last = index = 0
   invoke ogg_piece(page, index, start, last, stamp, next, len, done, gp) ?
   guard done == 1 else output
   guard 5 <= len else output
@@ -71,7 +71,7 @@ fn ogg_flac_chain(page:bytes, state:mutbytes, strict selected serial flags group
       return group, started, base, 2
   until selected != serial
   head = page[26] + 27
-  ix, last, stamp = 0, 0, 0
+  stamp = last = ix = 0
   invoke ogg_piece(page, ix, head, last, stamp, next, len, complete, gp) ?
   guard complete == 1
   ogg_flac_ident(page[head,len], strict, ch, .., block, headers) ?
@@ -175,7 +175,7 @@ fn ogg_flac_packet(packet:bytes, state:mutbytes, strict gp base) -> kind start s
     state.u64le[0] = (last + 1)
     state.u64le[40] = rem
     state.u64le[56] = 1
-    kind, start = 0, 0
+    start = kind = 0
     guard base == 0 else replacement_metadata
     size, pts, duration = n, 0, 0
     return
@@ -202,7 +202,7 @@ fn ogg_flac_pcm_footer(edit packet:mutbytes, strict) -> changed
   n = packet.len
   guard 2 <= n
   at = n - 2
-  start, seed = 0, 0
+  seed = start = 0
   invoke flac_crc16(packet, start, at, seed, crc) ?
   guard crc != packet.u16be[at] else unchanged
   packet.u16be[at] = crc

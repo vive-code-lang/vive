@@ -36,8 +36,7 @@ fn apng_plan(src) -> width height count plays first idat idat_end palette trans 
   color = layout & 255
   depth = layout >> 8
   size = src.len
-  static for field in [expected, loops, frames, sequence, control, mode, frame_bytes, default_at, default_end, default_bytes, phase, pal, trns, entries]
-    field = 0
+  entries = trns = pal = phase = default_bytes = default_end = default_at = frame_bytes = mode = control = sequence = frames = loops = expected = 0
   pos = 33
   chunk:
   kind, n, data, next = png_file_chunk(src, pos)?

@@ -31,8 +31,7 @@ places src:bytes
 fn dvd_header(src, last) -> state key bits rate channels bitrate block spb
   tag = src.u24le[0]
   tag &= 0xffffe0
-  static for field in [d, r, ch, br, kind]
-    field = 0
+  kind = br = ch = r = d = 0
   guard tag != last else empty
   d = tag >> 14 & 3
   d <<%= 2
@@ -47,7 +46,7 @@ fn dvd_header(src, last) -> state key bits rate channels bitrate block spb
   kind = 2
   goto done
   empty:
-  b, s = 0, 0
+  s = b = 0
   done:
   return kind, tag, d, r, ch, br, b, s
 
@@ -82,8 +81,7 @@ fn dvd_config(header:mutbytes, bits channels rate requested) -> allowed align bi
     header[2] = 128
     limit = 1
     goto done
-  static for field in [b, s, f, limit]
-    field = 0
+  limit = f = s = b = 0
   done:
   return limit, bytes, br, b, s, f
 
@@ -137,8 +135,7 @@ fn bd_header(src, big) -> stage bits rate mask bitrate assignment samples payloa
   d = h >> 6 & 3
   d = bd_bits[d]
   layout = h >> 12 & 15
-  static for field in [r, m, br, frames, used, eaten, level]
-    field = 0
+  level = eaten = used = frames = br = m = r = 0
   if d != 16
     guard d == 24 else done
   r = h >> 8 & 15

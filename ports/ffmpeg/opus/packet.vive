@@ -54,9 +54,8 @@ private fn opus_prefix(src, at size, edit pos end code count flags samples)
 # padding or frame lengths would be refused by a full packet parser.
 signature opus_signature(src, at size) -> samples
 fn opus_toc: opus_signature
-  pos, end = 0, 0
-  static for field in [code, count, flags, duration]
-    field = 0
+  end = pos = 0
+  duration = flags = count = code = 0
   opus_prefix(src, at, size, edit pos, edit end, edit code, edit count, edit flags, edit duration)?
   samples = duration
 
@@ -65,9 +64,8 @@ arithmetic wrapping
 # Validate explicit and implied frame lengths before publishing their coded
 # duration. Empty frame payloads are legal discontinuous transmission.
 fn opus_packet: opus_signature
-  pos, end = 0, 0
-  static for field in [code, count, flags, duration]
-    field = 0
+  end = pos = 0
+  duration = flags = count = code = 0
   opus_prefix(src, at, size, edit pos, edit end, edit code, edit count, edit flags, edit duration)?
   guard 0 < count, duration <= 5760
   if code >= 2

@@ -23,7 +23,7 @@ private fn webp_zero(bytes:mutbytes, size)
 private fn webp_build_tree(lens:bytes, edit tree:mutbytes, n)
   at = 64
   webp_zero(tree, at)?
-  used, single, i = 0, 0, 0
+  i = single = used = 0
   while i < n
     len = lens[i]
     if len != 0

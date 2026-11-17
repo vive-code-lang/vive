@@ -10,8 +10,7 @@ extern c scan_state(status) = ff_vive_html_scan_state
 fn html_attr(text:bytes, max) -> next kind offset width number
   n = text.len
   guard 0 < n
-  static for field in [p, code, start, count, value, scan]
-    field = 0
+  scan = value = count = start = code = p = 0
   bytes.read(magic, text, 0, u32be) else skip
   magic |= 0x20202020
   if magic != 0x73697a65
@@ -37,7 +36,7 @@ fn html_attr(text:bytes, max) -> next kind offset width number
   quoted = 1
   p +%= 1
   dispatch:
-  start, scan = p, p
+  scan = start = p
   if code == 1
     number_pos, status = p, 0
     subtitle_scan_decimal(text, number_pos, 0, max, 0, status, value) else refused

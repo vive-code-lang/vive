@@ -55,8 +55,7 @@ private fn enc_fold(edit value)
 # legal totals are below 2^48 for the 65,535-sample frame maximum.
 private fn enc_sums(src, stride mode unit n) -> s0 s1 s2 s3 s4
   let x
-  static for field in [i, at, h0, h1, h2, h3, z0, z1, z2, z3, z4]
-    field = 0
+  z4 = z3 = z2 = z1 = z0 = h3 = h2 = h1 = h0 = at = i = 0
   repeat
     enc_sample(.., x) ?
     a = x - h0
@@ -136,8 +135,7 @@ private fn enc_exact(src, stride mode unit n width order rice) -> bits
   cost = cost + payload + 18
   select.le(payload, rice, 14, 0, 1)
   cost += payload
-  static for field in [h0, h1, h2, h3, i, at]
-    field = 0
+  at = i = h3 = h2 = h1 = h0 = 0
   repeat
     enc_sample(.., x) ?
     enc_next(..) ?
@@ -155,7 +153,7 @@ private fn enc_exact(src, stride mode unit n width order rice) -> bits
 fn flac_encode_plan(src, stride mode unit n width) -> kind rice lower bits
   enc_sums(..) ?
   if s1 == 0
-    kind, rice = 0, 0
+    rice = kind = 0
     bits = width + 8
     lower = bits
     return
@@ -177,7 +175,7 @@ fn flac_encode_resolve(src, stride mode unit n width kind rice, edit lower bits)
   if lower != bits
     order = kind - 8
     enc_exact(.., actual) ?
-    lower, bits = actual, actual
+    bits = lower = actual
 
 fn flac_encode_subframe(src, edit dst:mutbytes, edit pos, stride mode unit n width kind rice)
   let x z
@@ -185,7 +183,7 @@ fn flac_encode_subframe(src, edit dst:mutbytes, edit pos, stride mode unit n wid
   field = 8
   on fail goto failed
   bits_write(.., field, header) ?
-  i, at = 0, 0
+  at = i = 0
   if kind == 0
     enc_sample(.., x) ?
     bits_write(.., x) -> done, failed
@@ -199,8 +197,7 @@ fn flac_encode_subframe(src, edit dst:mutbytes, edit pos, stride mode unit n wid
   guard i < n -> literal, done
   fixed:
   order = kind - 8
-  static for h in [h0, h1, h2, h3]
-    h = 0
+  h3 = h2 = h1 = h0 = 0
   while i < order
     enc_sample(.., x) ?
     enc_next(..) ?

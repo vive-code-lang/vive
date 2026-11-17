@@ -26,7 +26,7 @@ fn wv_channel_fields(data:bytes, base size previous) -> channels speakers consum
   start = 3
   mask:
   width = size - start
-  n, level = 0, 0
+  level = n = 0
   read_mask:
   guard n != width else done
   top = start + n + base

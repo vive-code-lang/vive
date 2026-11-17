@@ -22,7 +22,7 @@ fn imagepipe_stream(video audio registered pixel width height) -> codec is_video
   w, h = width, height
   goto select
   unspecified:
-  w, h = 0, 0
+  h = w = 0
   select:
   if video != 0
     codec = video

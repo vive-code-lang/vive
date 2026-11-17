@@ -45,7 +45,7 @@ fn mp3_reorder(edit hybrid scratch:mutbytes, rate block mixed) -> bands
   count = 0
   if block == 2
     guard 792 <= scratch.len
-    band, pos = 0, 0
+    pos = band = 0
     if mixed != 0
       band = 3
       select.eq(pos, rate, 8, 288, 144)

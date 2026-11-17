@@ -18,7 +18,7 @@ private fn bmp_rle_byte(src, edit pos value)
 private fn bmp_rle4_line(edit src, row, edit pos x move reason code)
   n = src.len
   width = row.len
-  op, value, delta = 0, 0, 0
+  delta = value = op = 0
   command:
   guard x <= width else outside
   guard pos < n else empty
@@ -134,7 +134,7 @@ private fn bmp_rle_line(edit src, edit row, depth, edit big pos x move reason co
   capacity = row.len
   unit = depth >> 3
   divmod(width, rest, capacity, unit) ?
-  op, count, color = 0, 0, 0
+  color = count = op = 0
   command:
   guard pos < n else exhausted
   read src[edit pos] u8(code)
@@ -205,7 +205,7 @@ fn bmp_decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at 
   initial, step = first, pitch
   left = prefix.len
   n = src.len
-  pos, x = 0, 0
+  x = pos = 0
   y = height - 1
   code, reason = 0, 9
   if depth != 4

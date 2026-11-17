@@ -134,7 +134,7 @@ private fn horizontal_sums(src, sums:mutbytes, at stride unit side)
   cap = rows * side * 4
   dst = sums.len
   if dst >= cap
-    y, dst = 0, 0
+    dst = y = 0
     first = at - stride - stride
     repeat
       pos, x = first, 0
@@ -213,7 +213,7 @@ fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) 
   guard prediction.len >= need
   dst = x + y
   if dst == 0
-    zero, op = 0, 0
+    op = zero = 0
     dense = side * unit
     transfer(src, edit prediction, at, zero, stride, dense, side, unit, op)?
     goto done
@@ -242,7 +242,7 @@ fn h264_qpel_predict(src, edit prediction sums:mutbytes, stride depth side x y) 
   horizontal_sums(src, sums, at, stride, unit, side)?
   start:
   maximum = (1 << depth) - 1
-  i, dst = 0, 0
+  dst = i = 0
   repeat
     pos, j = at, 0
     repeat
@@ -268,7 +268,7 @@ fn h264_qpel_write(prediction:bytes, edit dest:mutbytes, stride depth side avg) 
   width = side * unit
   need = width * side
   guard prediction.len >= need
-  top, left = 0, 0
+  left = top = 0
   at = origin(dest, stride, side, width, edit top, left)?
   src = 0
   transfer(prediction, edit dest, src, at, width, stride, side, unit, avg)?

@@ -138,7 +138,7 @@ private fn png_sub(edit src, edit dst, n, edit bpp)
   shift = bpp <<% 3
   back = 64 -% shift
   last = shift -% 8
-  carry, i = 0, 0
+  i = carry = 0
   group:
   guard i < limit else tail_test
   bytes.read(a, src, i, u64le) ?

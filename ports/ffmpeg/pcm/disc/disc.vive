@@ -65,7 +65,7 @@ fn dvd_decode: dvd_signature
   guard tail == 0
   divmod(slots, tail, room, native) ?
   guard groups <= slots
-  from, to = 0, 0
+  to = from = 0
   while from != n
     high = from
     low = lanes << 1
@@ -111,7 +111,7 @@ fn dvd_encode: dvd_signature
   guard tail == 0
   divmod(slots, tail, room, wire) ?
   guard groups <= slots
-  from, pos = 0, 0
+  pos = from = 0
   while from != n
     high = pos
     low = lanes <<% 1
@@ -156,7 +156,7 @@ private fn bluray_lane(layout slot) -> lane
 private fn bluray_transfer(src, edit dst, bits channels layout big encode) -> written
   guard 1 <= channels, channels <= 8
   if bits == 16
-    wireWidth, frameWidth = 2, 2
+    frameWidth = wireWidth = 2
     goto sizes
   guard bits == 24
   wireWidth, frameWidth = 3, 4
@@ -172,7 +172,7 @@ private fn bluray_transfer(src, edit dst, bits channels layout big encode) -> wr
   guard tail == 0
   divmod(slots, tail, room, dstStride) ?
   guard frames <= slots
-  base, wire = 0, 0
+  wire = base = 0
   while frames
     slot = 0
     while slot != physical

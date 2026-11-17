@@ -138,7 +138,7 @@ private fn jpeg_geometry(edit state)
   state[3] = layout
   state[5] = mh
   state[6] = mv
-  i, offset, base = 0, 0, 0
+  base = offset = i = 0
   repeat
     invoke jpeg_component(i, base) ?
     at = base + 1
@@ -174,7 +174,7 @@ private fn jpeg_lossless_sizes(edit state)
   w = w + mh - 1
   nx = w / mh
   n = state[2]?
-  total, base, i = 0, 0, 0
+  i = base = total = 0
   repeat
     invoke jpeg_component(i, base) ?
     at = base + 1
@@ -203,7 +203,7 @@ private fn jpeg_progressive_sizes(edit state)
   nx = w / mh
   ny = h / mv
   n = state[2]?
-  base, i, total = 0, 0, 0
+  total = i = base = 0
   repeat
     invoke jpeg_component(i, base) ?
     at = base + 1
@@ -223,7 +223,7 @@ private fn jpeg_progressive_sizes(edit state)
 # Frame component identifiers are arbitrary distinct bytes. Apply a color
 # interpretation to a named tuple only when every identifier matches.
 private fn jpeg_unique_component(edit state, count id)
-  i, base = 0, 0
+  base = i = 0
   search:
   if i != count
     invoke jpeg_component(i, base) ?
@@ -234,7 +234,7 @@ private fn jpeg_unique_component(edit state, count id)
 
 private fn jpeg_color_names(edit state, count profile)
   guard count != 1 else done
-  i, base = 0, 0
+  base = i = 0
   repeat
     invoke jpeg_component(i, base) ?
     id = state[base]?
@@ -298,7 +298,7 @@ private fn jpeg_sof(src, edit state, edit pos, end tag)
   state[1] = h
   state[2] = n
   state[8] = tag
-  i, units, base = 0, 0, 0
+  base = units = i = 0
   repeat
     invoke jpeg_component(i, base) ?
     id = src[pos]
@@ -313,7 +313,7 @@ private fn jpeg_sof(src, edit state, edit pos, end tag)
     guard n == 1 else store
     grayscale:
     # A noninterleaved grayscale MCU is one data unit regardless of its factors.
-    x, y = 1, 1
+    y = x = 1
     store:
     state[base +% 1] = x
     state[base +% 2] = y
@@ -494,7 +494,7 @@ private fn jpeg_dct_color_layout(edit state, n)
   w = state[0]?
   h = state[1]?
   size = w * h
-  base, i = 0, 0
+  i = base = 0
   repeat
     invoke jpeg_component(i, base) ?
     at = base + 1
@@ -580,7 +580,7 @@ private fn jpeg_sos(src, edit state, edit pos, end)
   state[80] = al
   state[81] = 0
   used = state[69]?
-  mask, base, i = 0, 0, 0
+  i = base = mask = 0
   repeat
     id = src[pos]
     index = 0

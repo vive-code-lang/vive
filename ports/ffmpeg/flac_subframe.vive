@@ -40,7 +40,7 @@ private fn flac_rice_partition(src, edit pos, param first stop, edit samples)
   mask -%= 1
   restart:
   next = pos >> 3
-  cache, held = 0, 0
+  held = cache = 0
   used = pos & 7
   guard used != 0 else load
   read src[edit next] u8(cache)
@@ -152,8 +152,7 @@ private fn flac_residual(src, edit pos, count order, edit samples)
 # many running differences must be added before the next sample is known.
 private fn flac_fixed(edit samples, count order bias span_size)
   i = order
-  static for field in [last, d1, d2, d3]
-    field = 0
+  d3 = d2 = d1 = last = 0
   guard order != 0 else loop
   j = order - 1
   drop(last)

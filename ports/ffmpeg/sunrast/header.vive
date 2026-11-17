@@ -86,7 +86,7 @@ fn sun_read_palette(src:bytes, edit dest:mutbytes, colors big)
 fn sun_write_header(edit dst:mutbytes, palette:bytes, w h depth kind big)
   n = palette.len
   if n == 0
-    map, colors = 0, 0
+    colors = map = 0
     goto head
   guard n == 1024
   map, colors = 1, 768

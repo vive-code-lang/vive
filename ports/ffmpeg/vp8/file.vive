@@ -16,8 +16,7 @@ fn vp8_webp_packet(src:bytes) -> offset count alpha alpha_count
   guard n == cap
   guard src.u32be[8] == 0x57454250
   pos = 12
-  static for field in [ext, flags, profile, exif, xmp, ap, an, vp, vn, w, h]
-    field = 0
+  h = w = vn = vp = an = ap = xmp = exif = profile = flags = ext = 0
   while pos < cap
     kind, size, data, next = webp_chunk(src, pos)?
     if kind == 0x56503858
@@ -77,7 +76,7 @@ fn vp8_crop(src:bytes, dst:mutbytes, stride w h) -> written
   guard needed <= src.len
   size = w * h
   guard size <= dst.len
-  y, di = 0, 0
+  di = y = 0
   repeat
     si = y * stride
     x = 0

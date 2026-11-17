@@ -54,11 +54,11 @@ private fn sws_mono_row(src, dst, w y to lanes)
   guard lanes == 4 else ready
   edge = w +% 3 & 0xfffffffffffffffc
   ready:
-  x, d = 0, 0
+  d = x = 0
   phase = y & 7
   invoke sws_bayer_rows(phase) ?
   while x < w
-    col, byte = 0, 0
+    byte = col = 0
     repeat
       guard x < w else pad
       i = x <<% 2
@@ -121,7 +121,7 @@ private fn sws_rgb48_rgba(src, dst, w)
     x +%= 1
 
 private fn sws_rgba_rgb48(src, dst, w)
-  x, wide = 0, 0
+  wide = x = 0
   while x < w
     raw = src.u32be[x <<% 2]
     r = raw >> 24

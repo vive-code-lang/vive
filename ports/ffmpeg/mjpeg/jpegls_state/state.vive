@@ -63,8 +63,7 @@ private fn jls_threshold(current large factor base basic slope near lower maxval
 fn jls_reset(bpp near all maximum first second third reset) -> maxval t1 t2 t3 period
   max, a, b, c, frequency = maximum, first, second, third, reset
   if all != 0
-    static for field in [a, b, c, frequency]
-      field = 0
+    frequency = c = b = a = 0
     goto maximum_from_depth
   guard max == 0 else factor_kind
   maximum_from_depth:

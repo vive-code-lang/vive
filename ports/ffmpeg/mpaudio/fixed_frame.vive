@@ -37,7 +37,7 @@ fn mp3_hybrid_frame(packet quant side first second small shifts mantissas wins:b
   mode = raw >> 6 & 3
   select.eq(grs, lsf, 0, 2, 1)
   guard concealedRows <= (grs *% channels)
-  big, gr = 0, 0
+  gr = big = 0
   repeat
     row = gr *% channels
     sideAt = row *% 32

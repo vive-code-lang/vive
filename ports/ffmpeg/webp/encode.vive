@@ -15,7 +15,7 @@ fn webp_plan(src palette:bytes, w h) -> bound colors alpha
   pixels = w *% h
   size = src.len
   pal = palette.len
-  entries, transparent = 0, 0
+  transparent = entries = 0
   if pal == 0
     max = pixels <<% 2
     guard max == size
@@ -75,7 +75,7 @@ private fn webp_sample(src:bytes, i mode w packing) -> pixel
   x = block <<% packing
   at +%= x
   width = 8 >>% packing
-  shift, packed, n = 0, 0, 0
+  n = packed = shift = 0
   index:
   index = src[at]
   index <<%= shift

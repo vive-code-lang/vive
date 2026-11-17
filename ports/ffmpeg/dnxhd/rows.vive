@@ -14,7 +14,7 @@ fn dnxhd_decode_rows(src:bytes, prefix width height interlaced capacity) -> colu
   mbh = height +% 15 >> 4
   if mbh == count
     pixels <<%= interlaced
-  failure_row, failure_offset = 0, 0
+  failure_offset = failure_row = 0
   invoke dnxhd_data_offset(count, start) ?
   guard count > 68 else check_height
   dnxhd_hr_prefix(prefix) -> check_height, classic_height

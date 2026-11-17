@@ -7,7 +7,7 @@ places: word
 # The optional channel record belongs to the initial block. FFmpeg writes
 # zero for unspecified layouts and for native masks wider than the record.
 fn wv_block_preamble(edit dst:mutbytes, index samples flags crc order speakers channels hz) -> used
-  layout, mask = 0, 0
+  mask = layout = 0
   guard flags & 2048 != 0 else rate
   if order != 0
     guard order == 1, speakers != 4, speakers != 3 else rate

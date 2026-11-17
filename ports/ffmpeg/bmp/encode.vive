@@ -73,7 +73,7 @@ private fn bmp_systematic(fmt index) -> color
   green = (index >> 1 & 3) *% 85
   goto pack
   gray:
-  red, green, blue = index, index, index
+  blue = green = red = index
   pack:
   red <<%= 16
   green <<%= 8
@@ -148,7 +148,7 @@ fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at 
   count = byte_copy_rows(prefix, suffix, edit dst, first, pitch, row, height, suffix_at)?
   return
   init:
-  y, pos = 0, 0
+  pos = y = 0
   while y < height
     if first < left
       invoke byte_copy_bulk(prefix[first,row], dst[pos,row], count) ?

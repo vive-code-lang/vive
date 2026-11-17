@@ -33,8 +33,7 @@ fn probe_aiff_header(src, pipe) -> codec channels rate frames tag bits align lay
   kind, formEnd = aiff_form(src)?
   formEnd += 12
   formEnd = min(total, formEnd)
-  static for field in [fmt, ch, hz, declared, fourcc, depth, stride, chan, sound, length]
-    field = 0
+  length = sound = chan = stride = depth = fourcc = declared = hz = ch = fmt = 0
   cursor = 12
   scan:
   pos = cursor

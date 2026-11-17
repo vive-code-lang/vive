@@ -5,7 +5,7 @@ fn allrgb_row(dst:mutbytes, y:word)
   guard y < 4096
   g = y & 255
   bank = y >> 8 <<% 4
-  x, pos = 0, 0
+  pos = x = 0
   while x < 4096
     r = x & 255
     b = x >> 8 | bank

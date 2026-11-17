@@ -90,8 +90,7 @@ fn wv_scan_float(edit left right:mutbytes, samples flags big) -> header checksum
     if !mono
       wv_float_peak(right, at, big, edit maximum, edit crc)?
     at += 4
-  static for field in [at, marks, seen, mag, shift]
-    field = 0
+  shift = mag = seen = marks = at = 0
   while at < size
     wv_float_normalize(edit left, at, big, maximum, edit seen, edit marks, edit mag)?
     if !mono

@@ -73,7 +73,7 @@ fn annexb_config(src, job) -> width split total status
 private fn annexb_span(src, pos width, edit body size kind second)
   nal_length_span(src, pos, width, edit body, edit size)?
   n = src.len
-  kind, second = 0, 0
+  second = kind = 0
   guard size != 0 else done
   kind = src[body]
   kind &= 31
@@ -99,8 +99,7 @@ private fn annexb_prefix(kind at, edit prefix)
 fn annexb_plan(src, width job initial sps pps) -> changed total
   let next sets note
   n = src.len
-  static for field in [pos, body, size, kind, second]
-    field = 0
+  second = kind = size = body = pos = 0
   first_s, first_p, state, dirty, prefix, at = 1, 1, initial, 0, 0, 0
   repeat
     annexb_span(src, pos, width, edit body, edit size, edit kind, edit second)?
@@ -136,7 +135,7 @@ fn annexb_decide(kind second state have_s have_p) -> next insert warning
   idr = state & 1
   s = state & 2
   p = state & 4
-  sets, note = 0, 0
+  note = sets = 0
   if kind == 7
     s, idr = 2, 1
     goto finish
@@ -187,8 +186,7 @@ fn annexb_walk(src sps pps:bytes, edit dst, width initial emit job) -> total fin
   n = src.len
   s = sps.len
   p = pps.len
-  static for field in [pos, body, size, kind, second]
-    field = 0
+  second = kind = size = body = pos = 0
   state, zero, prefix, at = initial, 0, 0, 0
   repeat
     annexb_span(src, pos, width, edit body, edit size, edit kind, edit second)?

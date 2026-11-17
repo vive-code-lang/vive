@@ -8,7 +8,7 @@ places src:bytes
 # RFC 3533 uses the unreflected polynomial, initial register zero and no final XOR.
 # Bytes 22..25 are treated as zero even while verifying a stored CRC.
 private fn ogg_crc(src, end) -> sum
-  crc, p = 0, 0
+  p = crc = 0
   while p != end
     guard p >= 22, p < 26 else load
     octet = 0
@@ -99,8 +99,7 @@ fn ogg_page_step(src, strict scanned) -> skip need size serial seq flags gp segm
   guard strict == 0
   examined, skip, need = 0, 4, 0
   empty:
-  static for field in [size, serial, seq, flags, gp, segments, last, body]
-    field = 0
+  body = last = segments = gp = flags = seq = serial = size = 0
 
 # One returned span is contiguous in this page. idx and pos are the next
 # lace index and payload cursor, initially 0 and 27+segments.

@@ -315,7 +315,7 @@ private fn par_encode_output(take rx, take e) -> frames packets
   success = 1
   goto trailer
   interrupted:
-  success, n, m = 0, 0, 0
+  m = n = success = 0
   trailer:
   invoke enc_trailer(w, ended) else trailer_failed
   goto finish

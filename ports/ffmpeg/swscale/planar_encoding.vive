@@ -57,7 +57,7 @@ fn sws_clamp_byte(edit value)
 
 fn sws_luma_plane(edit src, dst:mutbytes, edit layout range, w h s0 y0 ss ys bpp, edit yy, special)
   let r g b
-  zero, y = 0, 0
+  y = zero = 0
   while y < h
     rp = y * ss
     rp += s0
@@ -92,7 +92,7 @@ fn sws_rgb_samples(edit src, edit image:owner, edit layout, iw h s0 ss bpp, edit
   let nr ng nb
   select.eq(bias, half, 0, 4194560, 8389120)
   select.eq(shift, half, 0, 9, 10)
-  index, y = 0, 0
+  y = index = 0
   while y < h
     pos = y * ss
     pos += s0

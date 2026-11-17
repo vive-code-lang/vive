@@ -60,8 +60,7 @@ private fn cyuv_delta(table:bytes, index, edit pred)
   pred = pred +% delta & 255
 
 private fn cyuv_planar(packed yt ut vt:bytes, y u v:mutbytes, groups)
-  static for field in [at, ly, group, ypred, upred, vpred]
-    field = 0
+  vpred = upred = ypred = group = ly = at = 0
   repeat
     read packed[edit at] u24le(triple)
     first = triple & 255

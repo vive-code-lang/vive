@@ -26,7 +26,7 @@ fn webp_output_pixels(src:bytes, dst:mutbytes, w h layout) -> written
   select.lt(channels, layout, 4, 4, 3)
   select.le(channels, 6, layout, 1, channels)
   guard needed <= dst.len
-  at, to = 0, 0
+  to = at = 0
   repeat
     if layout == 6
       rgb = src[at] *% 0x010101

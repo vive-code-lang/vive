@@ -170,7 +170,7 @@ fn pcm_codec_frame(job kind requested channels count encode) -> status
     guard code == 0 else failed
     handle = job
     pack(item, handle)
-    i, offset = 0, 0
+    offset = i = 0
     copy:
     guard i < planes else complete
     drop(code)

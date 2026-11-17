@@ -125,7 +125,7 @@ private fn png_encode_copy_row(src:bytes, row)
 # Select pixels from the original raw row. Packed monochrome is MSB first;
 # every Adam7 output row starts a fresh byte and zeroes its own padding.
 private fn png_encode_gather(frame, row, base, edit x, dx cols bits)
-  dest, i = 0, 0
+  i = dest = 0
   if bits != 1
     bpp = bits >> 3
     wide_pixel:
@@ -140,7 +140,7 @@ private fn png_encode_gather(frame, row, base, edit x, dx cols bits)
     x +%= dx
     i +%= 1
     guard i < cols -> wide_pixel, done
-  packed, bit = 0, 0
+  bit = packed = 0
   mono_pixel:
   at = x >> 3
   value = frame[base +% at]
@@ -154,7 +154,7 @@ private fn png_encode_gather(frame, row, base, edit x, dx cols bits)
   if bit != 8
     guard i >= cols else mono_pixel
   write row[edit dest] u8(packed)
-  packed, bit = 0, 0
+  bit = packed = 0
   guard i >= cols else mono_pixel
   done:
 

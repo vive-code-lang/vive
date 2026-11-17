@@ -47,9 +47,8 @@ private fn copy_packets(edit input, edit writer:RemuxWriter, video audio video_o
   remux_packet(shell)?
   n = 0
   # Each output stream independently waits for a key packet unless -copyinkf allows startup.
-  video_started, audio_started = copyinkf, copyinkf
-  static for field in [video_next, audio_next, video_last, audio_last]
-    field = 0x8000000000000000
+  audio_started = video_started = copyinkf
+  audio_last = video_last = audio_next = video_next = 0x8000000000000000
   read:
   remux_read(..) else stopped
   if index != video
@@ -111,7 +110,7 @@ fn remux(audio_mode copyinkf) -> packets
   success = 1
   goto trailer
   interrupted:
-  n, success = 0, 0
+  success = n = 0
   trailer:
   remux_trailer(..) -> close_ended, trailer_failed
   trailer_failed:

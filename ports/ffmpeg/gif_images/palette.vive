@@ -33,7 +33,7 @@ fn gif_compact_palette(palette, map colors:mutbytes) -> count
   guard palette.len == 1024
   guard 1024 <= colors.len
   guard 256 <= map.len
-  i, used = 0, 0
+  used = i = 0
   repeat
     color = palette.u32le[i << 2]
     j = 0
@@ -54,7 +54,7 @@ fn gif_write_palette(dst:mutbytes, palette, count slots big)
   guard limit <= palette.len
   limit = slots * 3
   guard limit <= dst.len
-  i, out = 0, 0
+  out = i = 0
   while i < count
     color:
     at = i << 2

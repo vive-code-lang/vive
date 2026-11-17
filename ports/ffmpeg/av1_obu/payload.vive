@@ -26,8 +26,7 @@ private fn av1_field(src, edit pos, cap width, edit value)
 
 # The AV1 color syntax changes at 12-bit professional, monochrome and RGB.
 private fn av1_color(src, edit pos, cap profile) -> depth mono chroma_x chroma_y position description primaries transfer matrix range
-  static for field in [high, parsed_description, parsed_matrix, parsed_primaries, parsed_transfer, twelve, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_range]
-    field = 0
+  parsed_range = parsed_position = parsed_chroma_y = parsed_chroma_x = parsed_mono = twelve = parsed_transfer = parsed_primaries = parsed_matrix = parsed_description = high = 0
   av1_field(.., 1, high) ?
   guard profile == 2, high != 0 else depth_value
   av1_field(.., 1, twelve) ?
@@ -40,18 +39,18 @@ private fn av1_color(src, edit pos, cap profile) -> depth mono chroma_x chroma_y
     static for item in [parsed_primaries, parsed_transfer, parsed_matrix]
       av1_field(.., 8, item) ?
     goto layout
-  parsed_primaries, parsed_transfer, parsed_matrix = 2, 2, 2
+  parsed_matrix = parsed_transfer = parsed_primaries = 2
   layout:
   if parsed_mono == 1
     av1_field(.., 1, parsed_range) ?
-    parsed_chroma_x, parsed_chroma_y = 1, 1
+    parsed_chroma_y = parsed_chroma_x = 1
     goto done
   guard parsed_primaries == 1, parsed_transfer == 13 else color_range
   guard parsed_matrix != 0 else uv_delta
   color_range:
   av1_field(.., 1, parsed_range) ?
   if profile == 0
-    parsed_chroma_x, parsed_chroma_y = 1, 1
+    parsed_chroma_y = parsed_chroma_x = 1
     goto chroma_position
   guard profile != 1 else uv_delta
   if twelve == 0
@@ -69,7 +68,7 @@ private fn av1_color(src, edit pos, cap profile) -> depth mono chroma_x chroma_y
   return parsed_depth, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_description, parsed_primaries, parsed_transfer, parsed_matrix, parsed_range
 
 private fn av1_uvlc(src, edit pos, limit cap)
-  bit, zeros = 0, 0
+  zeros = bit = 0
   repeat
     guard pos != limit else suffix
     before = pos
@@ -82,8 +81,7 @@ private fn av1_uvlc(src, edit pos, limit cap)
     av1_advance(.., zeros) ?
 
 private fn av1_operating_points(src, edit pos, limit cap, edit level tier)
-  static for field in [flag, initial_display, last, op_level, op_tier, parsed_level, parsed_tier, model, delay_width]
-    field = 0
+  delay_width = model = parsed_tier = parsed_level = op_tier = op_level = last = initial_display = flag = 0
   av1_field(.., 1, flag) ?
   guard flag != 0 else display
   av1_advance(.., 64) ?
@@ -124,8 +122,7 @@ private fn av1_operating_points(src, edit pos, limit cap, edit level tier)
   level, tier = parsed_level, parsed_tier
 
 private fn av1_sequence_tools(src, edit pos, cap reduced)
-  static for field in [flag, height, order_hint, screen, width]
-    field = 0
+  width = screen = order_hint = height = flag = 0
   static for field in [width, height]
     av1_field(.., 4, field) ?
   n = width + height + 2
@@ -158,8 +155,7 @@ private fn av1_sequence_tools(src, edit pos, cap reduced)
 # logical length status separate from the thirteen fields.
 fn av1_sequence_payload(src, limit) -> profile level tier depth mono chroma_x chroma_y position description primaries transfer matrix range valid
   let parsed_depth parsed_mono parsed_chroma_x parsed_chroma_y parsed_position parsed_description parsed_primaries parsed_transfer parsed_matrix parsed_range
-  static for field in [parsed_level, parsed_profile, parsed_tier, reduced, pos]
-    field = 0
+  pos = reduced = parsed_tier = parsed_profile = parsed_level = 0
   cap = limit + 8
   av1_field(.., 3, parsed_profile) ?
   av1_advance(.., 1) ?

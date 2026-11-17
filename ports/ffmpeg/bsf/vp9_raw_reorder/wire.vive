@@ -22,8 +22,7 @@ private fn reorder_take(edit bits, width, edit target)
 fn vp9_reorder_header(src:bytes) -> profile existing slot inter shown refresh reason detail
   guard src.len <= 268435391
   bits = reorder_prefix(src)?
-  static for field in [v, low, high, resilient, p, show_old, at, kind, visible, flags, why, bad]
-    field = 0
+  bad = why = flags = visible = kind = at = show_old = p = resilient = high = low = v = 0
   invoke reorder_take(bits, 2, v) ?
   if v != 2
     why, bad = 1, v

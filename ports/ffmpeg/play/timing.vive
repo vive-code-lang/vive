@@ -92,7 +92,7 @@ fn play_audio_tick(at available request period rate) -> taken after clock_us
 # periods after the last submitted sample before authorizing normal autoexit.
 fn play_audio_drain(eof taken waited) -> next done
   guard eof <= 1, waited <= 2
-  value, stop = 0, 0
+  stop = value = 0
   guard taken == 0, eof == 1 else publish
   value = waited
   if value < 2

@@ -29,8 +29,7 @@ private fn mkv_document(src, start end)
 # raw big-endian IEEE bits. The time base for every packet is scale nanoseconds.
 private fn mkv_header(src, prefix) -> segmentEnd tracksStart tracksEnd scale mediaStart durationWidth durationBits
   n = src.len
-  static for field in [cursor, tag, a, b, open]
-    field = 0
+  open = b = a = tag = cursor = 0
   invoke ebml_element(src, cursor, n, tag, a, b, open) ?
   guard tag == 0x1a45dfa3, open == 0
   mkv_document(src, a, b)?
@@ -51,8 +50,7 @@ private fn mkv_header(src, prefix) -> segmentEnd tracksStart tracksEnd scale med
   publishedEnd = 0xffffffffffffffff
   metadata:
   cursor = a
-  static for field in [ta, tb, tick, width, bits, x, y]
-    field = 0
+  y = x = bits = width = tick = tb = ta = 0
   next:
   guard cursor != limit else publish
   invoke ebml_element(src, cursor, limit, tag, a, b, open) ?
@@ -101,8 +99,7 @@ fn mkv_open_prefix: open_signature
 fn mkv_track(src, edit cursor, limit) -> next number kind first second privateAt privateLen defaultNs allowLacing codecId bitDepth initAt initLen
   n = src.len
   guard cursor <= limit, limit <= n
-  static for field in [tag, a, b, open, zero, num, type, x, y, ns, width, height, subA, subB, private, length, allowed, codec, bits, init, initSize]
-    field = 0
+  initSize = init = bits = codec = allowed = length = private = subB = subA = height = width = ns = y = x = type = num = zero = open = b = a = tag = 0
   repeat
     guard cursor != limit else finish
     invoke ebml_element(src, cursor, limit, tag, a, b, open) ?
@@ -193,8 +190,7 @@ fn mkv_track(src, edit cursor, limit) -> next number kind first second privateAt
 # uses the same scan over each preceding prefix to reject duplicate numbers.
 fn mkv_known(src, start limit number, edit found)
   p = start
-  static for field in [tag, a, b, open]
-    field = 0
+  open = b = a = tag = 0
   id, num, found = 0xd7, 0, 0
   next:
   if p != limit
@@ -209,8 +205,7 @@ fn mkv_known(src, start limit number, edit found)
 fn mkv_select(src, start end) -> video audio
   let nx num kind first second private size ns allowed codec bits init initSize
   cur = start
-  static for field in [v, a, count, known]
-    field = 0
+  known = count = a = v = 0
   next:
   old = cur
   nx, num, kind, first, second, private, size, ns, allowed, codec, bits, init, initSize = mkv_track(src, edit cur, end)?

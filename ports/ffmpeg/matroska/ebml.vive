@@ -16,7 +16,7 @@ places src:bytes
 fn ebml_vint(src, pos end maximum, edit value width ones)
   guard pos < end
   byte = src[pos]
-  marker, n = 0, 0
+  n = marker = 0
   ebml_width(byte, maximum, edit marker, edit n)?
   guard n <= (end -% pos)
   all = marker -% 1
@@ -81,8 +81,7 @@ fn mkv_head_need(src) -> need tag size unknown
   required = idBytes + sizeBytes
   guard n >= required else more
   guard n == required
-  static for field in [zero, id, body, length, open]
-    field = 0
+  open = length = body = id = zero = 0
   ebml_head(src, zero, n, edit id, edit body, edit length, edit open)?
   tag, size, unknown, need = id, length, open, required
   return
@@ -93,8 +92,7 @@ fn mkv_head_need(src) -> need tag size unknown
 # if absent, both returned offsets are zero. A real element body starts after its ID.
 fn ebml_find(src, start limit wanted, edit body end)
   p, body, end = start, 0, 0
-  static for field in [tag, a, b, open, found]
-    field = 0
+  found = open = b = a = tag = 0
   while p != limit
     ebml_element(src, p, limit, edit tag, edit a, edit b, edit open)?
     guard open == 0
@@ -113,7 +111,7 @@ fn ebml_uint(src, start end, edit value)
     p += 1
 
 fn ebml_field(src, start end id fallback, edit value)
-  a, b = 0, 0
+  b = a = 0
   ebml_find(src, start, end, id, edit a, edit b)?
   if a == 0
     value = fallback

@@ -19,8 +19,7 @@ arithmetic wrapping
 # pnm_get has a 31-byte token and consumes the next character as lookahead.
 private fn packet_field(src, edit at, mode ceiling, edit value complete separated)
   n = src.len
-  static for field in [complete, separated, value, space]
-    field = 0
+  space = value = separated = complete = 0
   skip:
   guard at < 2147483647
   guard at < n else wait
@@ -34,7 +33,7 @@ private fn packet_field(src, edit at, mode ceiling, edit value complete separate
   classify:
   packet_space(..) ?
   guard space != 1 else skip
-  length, phase = 0, 0
+  phase = length = 0
   token:
   packet_space(..) ?
   if space != 1
@@ -102,7 +101,7 @@ private fn packet_plain_end(src, at eof, edit stop closed comment)
 # The plain pixel decoder skips arbitrary nondigits, reads one digit per PBM
 # sample, or takes at most five decimal digits plus one lookahead for PGM/PPM.
 private fn packet_digit(src, edit at, stop k limit closed, edit value got)
-  value, got = 0, 0
+  got = value = 0
   skip:
   guard at < stop else done
   read src[edit at] u8(byte)
@@ -138,8 +137,7 @@ private fn packet_scan(src, eof recover) -> status kind width height maxval rast
   k = src[1]
   guard 49 <= k, k <= 54
   k -= 48
-  static for field in [at, field, got, sep, mode, ceiling]
-    field = 0
+  ceiling = mode = sep = got = field = at = 0
   packet_field(src, edit at, mode, ceiling, edit field, edit got, edit sep)?
   guard got == 1 else wait
   w = 0
@@ -161,7 +159,7 @@ private fn packet_scan(src, eof recover) -> status kind width height maxval rast
   guard got == 1 else wait
   extent:
   guard sep == 1
-  size, count = 0, 0
+  count = size = 0
   packet_extent(k, w, h, limit, edit size, edit count)?
   if k >= 4
     stop = at + size
@@ -170,7 +168,7 @@ private fn packet_scan(src, eof recover) -> status kind width height maxval rast
     guard recover == 1, eof == 1 else wait
     stop = n
     goto ready
-  stop, closed, comment = 0, 0, 0
+  comment = closed = stop = 0
   packet_plain_end(src, at, eof, edit stop, edit closed, edit comment)?
   if recover == 1
     guard closed != 1 else ready
@@ -193,8 +191,7 @@ private fn packet_scan(src, eof recover) -> status kind width height maxval rast
   return result, k, w, h, limit, at, size, stop
   wait:
   guard eof == 0
-  static for field in [status, kind, width, height, maxval, raster, pixel_bytes, consumed]
-    field = 0
+  consumed = pixel_bytes = raster = maxval = height = width = kind = status = 0
 
 fn pnm_packet(src, eof) -> status kind width height maxval raster pixel_bytes consumed
   recover = 0
@@ -213,7 +210,7 @@ fn pnm_packet_recover(src, eof state) -> next_state consumed
     next_state = status - 1
     consumed = stop
     return
-  at, stop, closed = 0, 0, 0
+  closed = stop = at = 0
   comment = state - 1
   packet_plain_end(src, at, eof, edit stop, edit closed, edit comment)?
   next_state = if closed == 1 then 0 else comment + 1
@@ -229,8 +226,7 @@ private fn packet_plain_decode(src, edit at, stop, dst:mutbytes, k width height 
   if limit > 255
     peak = 65535
   half = limit >> 1
-  static for field in [y, out, value, got]
-    field = 0
+  got = value = out = y = 0
   while y < height
     x, acc, mask = 0, 0, 128
     pixel:

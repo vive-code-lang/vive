@@ -71,9 +71,9 @@ private fn mkv_duration_positive(text) -> us
   let first next scale fraction
   size = text.len
   ch = text[0]
-  start, outer, inner = 0, 0, 0
+  inner = outer = start = 0
   if ch == 45
-    outer, start = 1, 1
+    start = outer = 1
   i = start
   space:
   ch = text[i]

@@ -47,8 +47,7 @@ fn av_nearer_q(n d an ad bn bd) -> near
 # preceding AVRational elements as bytes; each native-endian field is bounded.
 fn av_find_nearest_q_idx(n d, items:bytes, big) -> index
   length = items.len
-  static for field in [i, off, choice, bestN, bestD]
-    field = 0
+  bestD = bestN = choice = off = i = 0
   while off != length
     dt = off + 4
     if !big

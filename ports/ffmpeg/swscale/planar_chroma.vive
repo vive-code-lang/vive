@@ -24,7 +24,7 @@ arithmetic wrapping
 # Keep U and V together in one word, with the signed 15-bit intermediate
 # used by stock's horizontal pass. Zero border taps need no source access.
 private fn chroma_horizontal(u v:bytes, edit mid plan:owner, ch dw u0 v0 us vs pitch taps)
-  idx, y = 0, 0
+  y = idx = 0
   while y < ch
     ru = y * us
     ru = ru + u0
@@ -35,7 +35,7 @@ private fn chroma_horizontal(u v:bytes, edit mid plan:owner, ch dw u0 v0 us vs p
       base = x * pitch
       first = plan[base]?
       cell = base + 1
-      j, su, sv = 0, 0, 0
+      sv = su = j = 0
       while j < taps
         c = plan[cell]?
         if c != 0
@@ -92,7 +92,7 @@ private fn chroma_vertical(yplane:bytes, edit dst:mutbytes, edit mid plan:owner,
     while x < width
       col = x >> 1
       select.eq(col, kind, 2, x, col)
-      su, sv, j = 0, 0, 0
+      j = sv = su = 0
       cell = base +% 1
       while j < taps
         c = plan[cell]?

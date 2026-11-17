@@ -60,11 +60,11 @@ fn apng_compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh 
   guard dispose <= 2
   over = ops & 255
   guard over <= 1, clear <= 255
-  i, dst_at = 0, 0
+  dst_at = i = 0
   apng_copy(canvas, i, out, edit dst_at, total)?
   dst_at = y *% w +% x <<% 2
   skip = w -% fw <<% 2
-  src_at, row = 0, 0
+  row = src_at = 0
   repeat
     col = 0
     repeat

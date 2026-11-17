@@ -9,8 +9,7 @@ places: word
 private fn ogg_registered_codec(src:bytes) -> kind channels rate bits
   let bound count skip gain
   n = src.len
-  static for field in [ch, hz, bps, type]
-    field = 0
+  type = bps = hz = ch = 0
   guard 4 <= n else output
   tag = src.u32be[0]
   if tag != 0x7f464c41
@@ -93,22 +92,20 @@ fn ogg_register(page:bytes, table:mutbytes, rows serial mode wanted best) -> nex
         index += 1
       i += 1
       goto scan
-    static for field in [kind, ch, hz, bps]
-      field = 0
+    bps = hz = ch = kind = 0
     new_rows = rows
     goto output
   guard rows < slots
   n = page[26]
   guard n != 0 else unidentified
   head = n + 27
-  idx, last, gp = 0, 0, 0
+  gp = last = idx = 0
   invoke ogg_piece(page, idx, head, last, gp, next, len, complete, stamp) ?
   guard complete != 0 else unidentified
   ogg_registered_codec(page[head,len], kind, ch, hz, bps)?
   goto select
   unidentified:
-  static for field in [kind, ch, hz, bps]
-    field = 0
+  bps = hz = ch = kind = 0
   select:
   if mode == 2
     guard wanted == rows -> selected, store

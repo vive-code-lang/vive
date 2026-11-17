@@ -45,8 +45,7 @@ fn mkv_seek_packet(src seconds:bytes, track) -> position payload length timestam
   if dynamic != 0
     guard 0 < floor, ticks == floor
   cursor = anchor
-  static for field in [bound, base, video, all]
-    field = 0
+  all = video = base = bound = 0
   packet:
   invoke mkv_packet_detail(src, limit, cursor, bound, base, video, track, tracks, trackEnd, all, next, stop, clock, tn, pts, key, pos, a, b, duration, lace, pad) ?
   if tn != 0

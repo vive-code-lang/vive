@@ -128,7 +128,7 @@ private fn application(job) -> stop
 
 private fn scan(job default_delay gflags) -> frames ticks
   let type subtype flags
-  images, duration = 0, 0
+  duration = images = 0
   palette(job, gflags)?
   record:
   invoke read(job, 1, type, _) ?
@@ -176,7 +176,7 @@ fn gif_demux_header(job seekable default_delay)
   aspect = screen >> 48
   open_stream(..) ?
   if seekable == 0
-    frames, duration = 0, 0
+    duration = frames = 0
     goto describe
   frames, duration = scan(job, default_delay, flags)?
   describe:

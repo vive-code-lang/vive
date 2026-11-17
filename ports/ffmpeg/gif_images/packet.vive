@@ -55,7 +55,7 @@ fn gif_image_write(edit dst, colors:bytes, count big left top width height dispo
   guard map.len != 0 else table
   transparent = map[alpha]
   table:
-  packed, slots = 0, 0
+  slots = packed = 0
   if count != 0
     guard count <= 256
     minimum = count
@@ -93,7 +93,7 @@ fn gif_write_subblocks(src:bytes, edit dst) -> size
   guard blocks < capacity
   capacity -= blocks
   guard n < capacity
-  at, out = 0, 0
+  out = at = 0
   while at != n
     take = n - at
     if take > 255

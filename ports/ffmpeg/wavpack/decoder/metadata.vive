@@ -22,7 +22,7 @@ fn wv_integer_fields(data, prior_extra prior_shift prior_and prior_or) -> extra 
   if v != 0
     a, move = 1, v
   guard move <= 31 else bad_shift
-  why, note = 0, 0
+  note = why = 0
   goto done
   bad_size:
   why, note = 1, size
@@ -52,7 +52,7 @@ fn wv_float_fields(data, prior_flags prior_shift prior_max prior_ready) -> flags
   return f, s, m, valid, why, note
 
 fn wv_dsd_fields(data) -> factor mode code
-  scale, kind = 0, 0
+  kind = scale = 0
   guard 2 <= data.len else short
   exponent = data.u8[0]
   guard exponent <= 30 else bad_rate

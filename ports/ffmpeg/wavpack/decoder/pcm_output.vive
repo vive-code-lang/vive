@@ -129,7 +129,7 @@ fn wv_float_sample(src, edit position, limit cap padding, edit sample, extra fla
     trim:
     v &= 0x007fffff
     goto commit
-  sign, exp, v = 0, 0, 0
+  v = exp = sign = 0
   guard extra != 0 else commit
   guard flags & 8 != 0 else commit
   wv_field(.., 1, cap, bits) ?

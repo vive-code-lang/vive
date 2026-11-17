@@ -22,7 +22,7 @@ fn probe_chapter_atom(src, at limit, edit previous) -> id start stop high titleA
   invoke ebml_field(src, at, limit, tag, none, first) ?
   tag, last = 0x92, 0
   invoke ebml_field(src, at, limit, tag, none, last) ?
-  name, length = 0, 0
+  length = name = 0
   guard uid != 0, first != none else skip
   if previous != 0
     guard first > previous else skip

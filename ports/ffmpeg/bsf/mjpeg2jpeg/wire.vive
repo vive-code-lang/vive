@@ -24,7 +24,7 @@ fn jfif_shape(src:bytes) -> skip size reason
   truncated:
   reason = 1
   invalid:
-  skip, size = 0, 0
+  size = skip = 0
 
 places dst:mutbytes
 

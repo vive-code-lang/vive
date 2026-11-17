@@ -17,7 +17,7 @@ private fn raw_probe(src, wide) -> score
   n = src.len
   limit = 9 +% wide
   base = wide <<% 4
-  pos, valid, invalid = 0, 0, 0
+  invalid = valid = pos = 0
   frame:
   guard pos < n else tally
   toc = src[pos]
@@ -91,7 +91,7 @@ fn amr_header(src, read) -> kind channels back valid
   wb:
   kind, used = 1, 9
   mono:
-  channels, valid = 1, 1
+  valid = channels = 1
   goto rewind
   nb_multi:
   bytes.read(channels, src, 12, u32le) else unknown

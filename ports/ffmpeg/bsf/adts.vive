@@ -67,7 +67,7 @@ private fn adts_pce(packet, start, edit dst) -> consumed side
 # multiple blocks, and 4 when a first PCE is required but absent.
 fn bsf_adts_plan(packet, has_asc initialized, edit dst) -> skip side reason
   let consumed extra
-  used, offered, cause = 0, 0, 0
+  cause = offered = used = 0
   size = packet.len
   guard size >= 2 else short
   prefix = packet.u16be[0]

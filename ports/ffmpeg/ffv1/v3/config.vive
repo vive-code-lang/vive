@@ -119,7 +119,7 @@ fn ffv3_config(src, edit dst rc, defs, edit trans state cfg qs initial:mutbytes,
     cfg.u32le[(model << 2) + 48] = contexts
     drop(contexts)
     model += 1
-  init_at, model = 0, 0
+  model = init_at = 0
   while model != count
     pos = (model << 2) + 48
     size = cfg.u32le[pos]

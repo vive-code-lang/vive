@@ -122,10 +122,10 @@ private fn dsd_probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup
   guard src[at] == 0
   at += 1
   rows:
-  row, pos, total = 0, 0, 0
+  total = pos = row = 0
   while row != bins
     offsets.u32le[row << 2] = total
-    symbol, tally = 0, 0
+    tally = symbol = 0
     while symbol != 256
       code = prob[pos]
       tally += code
@@ -192,7 +192,7 @@ fn wv_dsd_fast(src, edit left right prob sums lookup offsets:mutbytes, samples s
   pos = at + 4
   low, high = 0, 0xffffffff
   pack(area, pos, ..)
-  channel, p0, p1 = 0, 0, 0
+  p1 = p0 = channel = 0
   mask = bins - 1
   n = (stereo + 1) * samples
   output, crc = 0, 0xffffffff

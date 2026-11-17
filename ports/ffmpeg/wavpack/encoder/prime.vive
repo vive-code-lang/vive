@@ -52,7 +52,7 @@ fn wv_prime_words(src:bytes, edit state:mutbytes, samples reverse big)
     n = value >> 31
     if n != 0
       value = 0 -% value & 0xffffffff
-    begin, lane = 0, 0
+    lane = begin = 0
     median:
     current = state.u32le[lane <<% 2]
     sar(width, current, 4, 32)

@@ -142,7 +142,7 @@ private fn rec_output(edit input, take d, take e, stream limit) -> frames packet
   success = 1
   goto trailer
   interrupted:
-  success, n, m = 0, 0, 0
+  m = n = success = 0
   trailer:
   invoke enc_trailer(w, ended) else trailer_failed
   goto finish

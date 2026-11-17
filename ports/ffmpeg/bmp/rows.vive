@@ -106,7 +106,7 @@ fn bmp_decode_rows(src:bytes, edit prefix suffix:mutbytes, origin, edit pitch, s
   copy = max(copy, active)
   grid:
   byte_rows_readable(first, left, suffix_at, right, copy, height, pitch)?
-  pos, y = 0, 0
+  y = pos = 0
   while y < height
     line = stride
     guard !(bpp in [1, 4]) else source_row

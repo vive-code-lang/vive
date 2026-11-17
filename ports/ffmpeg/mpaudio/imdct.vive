@@ -259,7 +259,7 @@ fn mp3_imdct12_fixed(hybrid:bytes, edit out, big) -> written
 # Pass the old overlap straight through to output. Short blocks first
 # publish six samples this way. Inactive bands drain all 18 and clear them.
 private fn imdct_drain(edit buf out, big count clear)
-  i, zero = 0, 0
+  zero = i = 0
   repeat
     source = i << 4
     value = source
@@ -283,7 +283,7 @@ private fn imdct_short_hop(edit buf out, win tmp:bytes, big hop)
   readBase, writeBase = 0, 96
   next:
   at = i << 2
-  value, coeff = at, at
+  coeff = value = at
   imdct_get(tmp, edit value, big)?
   imdct_get(win, edit coeff, big)?
   imdct_product(edit value, coeff, hi)?
@@ -301,7 +301,7 @@ private fn imdct_short_hop(edit buf out, win tmp:bytes, big hop)
   imdct_put(out, at, big, value)?
   second_half:
   at = (i << 2) + 24
-  value, coeff = at, at
+  coeff = value = at
   imdct_get(tmp, edit value, big)?
   imdct_get(win, edit coeff, big)?
   imdct_product(edit value, coeff, hi)?

@@ -40,11 +40,11 @@ private fn mp3_side_row(src:bytes, edit pos, edit dst, row lsf rateIndex modeExt
       gain = gain -% 2 & 65535
     scale = flags >> 1
     if !split
-      block, mixed = 0, 0
+      mixed = block = 0
       t0 = body >> 17
       t1 = body >> 12 & 31
       t2 = body >> 7 & 31
-      g0, g1, g2 = 0, 0, 0
+      g2 = g1 = g0 = 0
       # Long region addresses select two cumulative scalefactor-band boundaries.
       band1 = (body >> 3 & 15) +% 1
       band2 = (body & 7) +% band1 +% 1

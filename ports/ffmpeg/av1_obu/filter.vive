@@ -22,14 +22,13 @@ fn av1_obu_filter_next(input:bytes) -> total start
     start = pos
     total = pos + width
     return
-  start, total = n, n
+  total = start = n
 
 # MOV borrows when all retained units occupy one contiguous region.
 fn av1_obu_filter_plan(input:bytes) -> size offset fragmented
   let end lead
   n = input.len
-  static for field in [pos, length, first_at, gap_seen]
-    field = 0
+  gap_seen = first_at = length = pos = 0
   scan:
   guard pos != n else done
   remaining = n - pos

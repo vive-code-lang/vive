@@ -21,7 +21,7 @@ places dst:mutbytes
 
 # Up to three little-endian ASCII words describe a standard visual tuple.
 private fn pam_tuple(id, edit a b c length)
-  b, c = 0, 0
+  c = b = 0
   if id == 1
     a = 0x4c41435359415247 # GRAYSCALE
     b, length = 0x45, 9
@@ -51,8 +51,7 @@ private fn pam_check_tuple(src, start stop depth maxval)
   if src[start] == 66
     guard maxval == 1, depth <= 2
     id = depth +% 4
-  static for field in [a, b, c, length]
-    field = 0
+  length = c = b = a = 0
   pam_tuple(id, edit a, edit b, edit c, edit length)?
   size = stop -% start
   guard size == length
@@ -133,8 +132,7 @@ fn pam_info(src) -> width height depth maxval raster_at pixel_bytes consumed
     goto fields
   cursor = 3
   fields:
-  static for field in [w, h, d, m, tu, tend, start, stop, after, val]
-    field = 0
+  val = after = stop = start = tend = tu = m = d = h = w = 0
   field:
   pnm_token(src, cursor, edit start, edit stop, edit after)?
   pam_key(src, start, stop, edit key)?
@@ -163,7 +161,7 @@ fn pam_info(src) -> width height depth maxval raster_at pixel_bytes consumed
     guard m == 0
     m = val
     goto field
-  pixels, payload = 0, 0
+  payload = pixels = 0
   pam_line_end(src, stop, edit cursor)?
   pam_layout(w, h, d, m, edit pixels, edit payload)?
   guard 0 < tu
@@ -193,7 +191,7 @@ private fn pam_copy(src, edit from, dst, edit to n)
 # A PAM monochrome raster uses one byte per pixel. Raw monob packs each
 # row separately, with its leftmost pixel in the high bit.
 private fn pam_pack_mono(src, edit from, dst, width height)
-  y, to = 0, 0
+  to = y = 0
   repeat
     x = 0
     repeat
@@ -278,8 +276,7 @@ private fn pam_put(dst, edit at text n)
 arithmetic wrapping
 
 private fn pam_write_tuple(edit dst, edit at, id)
-  static for field in [a, b, c, length]
-    field = 0
+  length = c = b = a = 0
   pam_tuple(id, edit a, edit b, edit c, edit length)?
   if length <= 8
     pam_put(dst, edit at, edit a, edit length)?
@@ -326,7 +323,7 @@ private fn pam_write_header(edit dst, edit at, w h d m id)
   pam_put(dst, edit at, edit text, edit n)?
 
 private fn pam_unpack_mono(src, dst, edit to, width height)
-  from, y = 0, 0
+  y = from = 0
   repeat
     x = 0
     group:
@@ -345,7 +342,7 @@ private fn pam_unpack_mono(src, dst, edit to, width height)
   until y >= height
 
 fn pam_encode(src, edit dst, width height depth maxval) -> written
-  pixels, payload = 0, 0
+  payload = pixels = 0
   pam_layout(width, height, depth, maxval, edit pixels, edit payload)?
   guard pixels <= src.len
   id = depth

@@ -114,7 +114,7 @@ fn webp_expand(src palette:bytes, dst:mutbytes, w h packing) -> written
   mask = 1 << width
   mask -= 1
   palette_n = palette.len
-  y, n = 0, 0
+  n = y = 0
   while y < h
     row:
     row = y * stride

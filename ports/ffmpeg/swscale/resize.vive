@@ -61,8 +61,7 @@ private fn resize_mono_row(src, dst, fmt sw dw xs y)
   if fmt != 1
     pad ^= 255
   drop(p)
-  static for field in [x, i, col, packed]
-    field = 0
+  packed = col = i = x = 0
   next:
   guard x < dw else tail
   resize_index(x, xs, sw, p)?
@@ -75,7 +74,7 @@ private fn resize_mono_row(src, dst, fmt sw dw xs y)
   col +%= 1
   guard col == 8 else next
   write dst[edit i] u8(packed)
-  col, packed = 0, 0
+  packed = col = 0
   goto next
   tail:
   if col == 0

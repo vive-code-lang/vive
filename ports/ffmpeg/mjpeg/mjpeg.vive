@@ -77,12 +77,12 @@ private fn jpeg_unit(src, edit state block, edit dst, base bx by, edit pos byte 
 private fn jpeg_mcu(src, edit state block coeff, edit dst, mx my, edit pos byte left)
   profile = state[8]?
   ns = state[67]?
-  i, base = 0, 0
+  base = i = 0
   repeat
     index = state[i + 356]?
     jpeg_component(..) ?
     if ns == 1
-      hf, vf = 1, 1
+      vf = hf = 1
       goto start
     at = base + 1
     hf = state[at]?
@@ -124,7 +124,7 @@ private fn jpeg_grid(edit state, edit cols rows)
     width = state[at]?
     at = base + 9
     height = state[at]?
-    mh, mv = 1, 1
+    mv = mh = 1
     goto grid
   width = state[0]?
   height = state[1]?
@@ -140,7 +140,7 @@ private fn jpeg_grid(edit state, edit cols rows)
   divmod(rows, rem, height, mv) ?
 
 private fn jpeg_scan(src, edit state block coeff, edit dst, edit pos)
-  cols, rows = 0, 0
+  rows = cols = 0
   jpeg_grid(edit state, edit cols, edit rows)?
   state[85] = 0
   ri = state[7]?
@@ -148,8 +148,7 @@ private fn jpeg_scan(src, edit state block coeff, edit dst, edit pos)
   if profile == 195
     divmod(count, x, ri, cols) ?
     guard x == 0 # T.81 H.1.1 requires an integral number of MCU rows per interval.
-  static for field in [rst, count, byte, left, y, marker]
-    field = 0
+  marker = y = left = byte = count = rst = 0
   repeat
     x = 0
     repeat
@@ -188,7 +187,7 @@ arithmetic checked
 # Progressive coefficients are dequantized exactly once, after the final scan.
 private fn jpeg_render(src, edit state block coeff, edit dst)
   n = state[2]?
-  i, base, start = 0, 0, 0
+  start = base = i = 0
   repeat
     at = i <<% 6
     at +%= 88
@@ -208,7 +207,7 @@ private fn jpeg_render(src, edit state block coeff, edit dst)
       bx = 0
       repeat
         jpeg_block_address(edit state, i, bx, by, edit start)?
-        ac, k = 0, 0
+        k = ac = 0
         repeat
           at = start +% k
           value = coeff[at]?

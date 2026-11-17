@@ -110,7 +110,7 @@ fn mkv_tags(edit dst, global video audio:bytes, seek) -> written video_pos audio
   id = 0x1254c367 # Tags
   width, mark = 8, 0
   ebml_begin(edit dst, edit cursor, id, width, edit mark)?
-  uid, zero = 0, 0
+  zero = uid = 0
   static for (source, target, value, offset) in [(skip, global, zero, 1), (vpos, video, seek, 2)]
     source = 0
     mkv_track_tags(edit dst, edit cursor, uid, target, value, edit source)?

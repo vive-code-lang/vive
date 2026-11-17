@@ -146,7 +146,7 @@ fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big) -> written
   width, row = 32, 0
   repeat
     half = width >> 1
-    group, neg = 0, 0
+    neg = group = 0
     repeat
       j = 0
       repeat

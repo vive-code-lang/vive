@@ -71,7 +71,7 @@ fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout
   guard form <= 0xffffffff
   sound = payload + 8
   if known != 1
-    form, frames, sound = 0, 0, 0
+    sound = frames = form = 0
   bytes.write(dst, AiffForm.id, 0x464f524d) ?
   bytes.write(dst, AiffForm.size, form) ?
   bytes.write(dst, AiffForm.kind, version) ?

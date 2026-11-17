@@ -161,7 +161,7 @@ private fn mkv_patch(edit writer)
 
 fn mkv_finish(ticket) -> complete
   let writer
-  v_end, a_end, terminal = 1, 1, 1
+  terminal = a_end = v_end = 1
   mkv_claim(..) ?
   mkv_drain_held(writer, v_end, a_end, done) else leave
   guard done == 1 else leave

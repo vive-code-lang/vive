@@ -23,7 +23,7 @@ fn mov_aac_edit_sample(at duration start limit preroll final) -> keep discard le
   guard at < preroll, final != 1, end <= preroll else include
   return 0, 0, 0, 0
   include:
-  skip, mark = 0, 0
+  mark = skip = 0
   if at < start
     guard end > start else drop_frame
     skip = start - at

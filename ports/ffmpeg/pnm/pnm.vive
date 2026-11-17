@@ -32,14 +32,13 @@ places src:bytes
 places dst:mutbytes
 
 private fn pnm_number(src, edit pos value)
-  start, stop, next = 0, 0, 0
+  next = stop = start = 0
   pnm_token(src, pos, edit start, edit stop, edit next)?
   pnm_uint(src, start, stop, edit value)?
   pos = next
 
 fn pnm_info(src) -> kind width height maxval raster pixel_bytes
-  static for field in [pos, start, stop, next]
-    field = 0
+  next = stop = start = pos = 0
   guard src[pos] == 80
   pnm_token(src, pos, edit start, edit stop, edit next)?
   guard stop == 2
@@ -78,9 +77,8 @@ fn pnm_copy(src, edit pos, dst, edit out, n)
 
 # Plain PBM permits adjacent digits. Its final byte on every row has zero padding.
 private fn pnm_plain_bitmap(src, pos, dst, width height)
-  static for field in [start, stop, following, following_next]
-    field = pos
-  y, out = 0, 0
+  following_next = following = stop = start = pos
+  out = y = 0
   while y < height
     x, acc, mask = 0, 0, 128
     pixel:

@@ -8,7 +8,7 @@ places src:bytes
 
 private fn gif_read_colors(colors:bytes, edit dst:mutbytes, big)
   n = colors.len
-  i, at = 0, 0
+  at = i = 0
   while i < n
     color = colors.u24be[i]
     color |= 0xff000000
@@ -23,7 +23,7 @@ fn gif_image_screen(src, edit palette:mutbytes, big) -> columns rows global back
   static for (source, target) in [(flags, packed), (index, background), (ratio, aspect)]
     bytes.read(source, src, GifScreen.target) ?
   gif_color_table_bytes(flags, size)?
-  bg, found = 0, 0
+  found = bg = 0
   if size != 0
     invoke gif_read_colors(src[13,size], palette, big) ?
     at = index <<% 2

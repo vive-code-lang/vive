@@ -300,7 +300,7 @@ fn qoi_encode_frame(edit src, edit dst, width height stride components reverse s
   goto next
   last_run:
   qoi_flush(..) ?
-  tag, i = 0, 0
+  i = tag = 0
   repeat
     qoi_put(.., tag) ?
     i += 1
@@ -322,5 +322,5 @@ fn qoi_encode(edit src, edit dst, width height) -> out
   components = 4
   guard n == (px * components)
   stride = width * components
-  reverse, space = 0, 0
+  space = reverse = 0
   out = qoi_encode_frame(edit src, edit dst, width, height, stride, components, reverse, space)?

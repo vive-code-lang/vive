@@ -212,8 +212,7 @@ fn aes3_unpack(src, edit dst, channels bits big mode) -> out action kind
   mask = 1 << bits
   mask -= 1
   shift = bits + 4
-  static for field in [at, written, quiet, state]
-    field = 0
+  state = quiet = written = at = 0
   burst = 32
   while at < length
     packed = get_pair(src, edit at, stride)?

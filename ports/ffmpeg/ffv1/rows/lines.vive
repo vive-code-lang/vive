@@ -237,7 +237,7 @@ fn ffv1_line_put(row top older q:bytes, edit bank dst, w cell big bits start, ed
     drop(result0)
     run_index = result1
     drop(result1)
-    run, mode = 0, 0
+    mode = run = 0
     guard diff < 0x8000000000000000 else emit
     diff -%= 1
     emit:

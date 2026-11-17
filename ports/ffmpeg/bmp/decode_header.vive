@@ -7,8 +7,7 @@ places: word
 # logical is the file extent. The file offsets and raster never use the padding.
 fn bmp_decode_header(src:bytes, logical) -> declared effective offset info width height depth comp red green blue alpha status
   let masks:bytes
-  static for field in [f, limit, start, dib, w, h, bpp, compression, r, g, b, a]
-    field = 0
+  a = b = g = r = compression = bpp = h = w = dib = start = limit = f = 0
   result = 1
   guard logical >= 14 else publish
   result = 2

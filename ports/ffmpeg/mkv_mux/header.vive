@@ -89,7 +89,7 @@ private fn mkv_video_track(edit dst, edit cursor, width height fps_num fps_den, 
   id = 0xae # TrackEntry
   extent, mark = 8, 0
   ebml_begin(edit dst, edit cursor, id, extent, edit mark)?
-  n, m = 1, 1
+  m = n = 1
   mkv_track_common(edit dst, edit cursor, n, m, 0)?
   id = 0x86 # V_MPEG4/ISO/ASP
   n, first, m, second = 8, 0x565f4d504547342f, 7, 0x49534f2f415350
@@ -130,7 +130,7 @@ private fn mkv_video_track(edit dst, edit cursor, width height fps_num fps_den, 
 private fn mkv_pcm_track(edit dst, edit cursor, lacing)
   id, extent, mark = 0xae, 1, 0
   ebml_begin(edit dst, edit cursor, id, extent, edit mark)?
-  n, m = 2, 2
+  m = n = 2
   mkv_track_common(edit dst, edit cursor, n, m, lacing)?
   id = 0x86 # A_PCM/INT/LIT
   n, first, m, second = 8, 0x415f50434d2f494e, 5, 0x542f4c4954

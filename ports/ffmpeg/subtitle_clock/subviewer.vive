@@ -12,7 +12,7 @@ arithmetic wrapping
 # Return 3 for an ignored style, 4 for a metadata header, 5 for INFORMATION
 # and 6 for a closing header. Styles may occur anywhere in a bracket line.
 private fn header_kind(text, edit kind)
-  i, found = 0, 0
+  found = i = 0
   scan:
   bytes.load(c, text, i) else header
   if c == 91

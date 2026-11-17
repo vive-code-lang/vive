@@ -95,7 +95,7 @@ arithmetic wrapping
 fn wv_median_fields(data, edit state, stereo)
   channels = stereo + 1
   guard data.len == channels * 6
-  ch, pos = 0, 0
+  pos = ch = 0
   while ch < channels
     at = ch * 28
     i = 0
@@ -109,7 +109,7 @@ fn wv_median_fields(data, edit state, stereo)
 fn wv_hybrid_fields(data, edit state, stereo bitrate)
   size = data.len
   channels = stereo + 1
-  pos, ch = 0, 0
+  ch = pos = 0
   if bitrate != 0
     repeat
       at = ch * 28 + 12

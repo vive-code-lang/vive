@@ -85,15 +85,14 @@ fn y4m_header(src, edit info:mutbytes) -> first
   pos = 9
   bytes.load(byte, src, pos) ?
   guard byte == 32
-  static for field in [width, height, fn, fd, an]
-    field = 0
+  an = fd = fn = height = width = 0
   ad, progressive, chroma = 2147483648, 0, 2
   skip:
   if pos < endpos
     bytes.load(key, src, pos) ?
     pos += 1
     guard key != 32 else skip
-    start, stop = pos, pos
+    stop = start = pos
     find_end:
     guard stop < endpos else dispatch
     bytes.load(byte, src, stop) ?
@@ -242,8 +241,7 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
   guard 10 <= cap else other
   endpos = cap - 1
   pos = 9
-  static for field in [progressive, chroma, fps, range, code]
-    field = 0
+  code = range = fps = chroma = progressive = 0
   tag:
   guard pos < endpos else done
   key:
@@ -251,7 +249,7 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
   pos += 1
   guard key != 32 else tag
   span:
-  start, stop = pos, pos
+  stop = start = pos
   scan:
   guard stop < endpos else dispatch
   bytes.load(byte, src, stop) ?

@@ -31,7 +31,7 @@ fn scc_probe_reader(job) -> score
 
 fn scc_read_header(job)
   let n flag valid delta next count split p t span
-  have, last = 0, 0
+  last = have = 0
   invoke stream(job, 1000) ?
   poll:
   line(.., n) ?

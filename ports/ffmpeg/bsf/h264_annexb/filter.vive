@@ -32,7 +32,7 @@ fn annexb_install(job) -> status
   pack(item, raw)
   parse_config(..) else broken
   guard rc < 0x8000000000000000 else abandon
-  part, zero = 0, 0
+  zero = part = 0
   drop(rc)
   config_set(.., zero, split, rc) else broken
   guard rc < 0x8000000000000000 else abandon

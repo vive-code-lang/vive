@@ -90,7 +90,7 @@ fn mkv_laced_frames(src, start end mode channels allow time duration defaultNs s
   align = if channels == 0 then 1 else channels * 2
   if mode != 0
     guard allow == 1
-  count, data = 0, 0
+  data = count = 0
   mkv_layout(src, start, end, mode, align, edit count, edit data)?
   needed = count * 32
   guard needed <= table.len
@@ -109,8 +109,7 @@ fn mkv_laced_frames(src, start end mode channels allow time duration defaultNs s
     guard time <= (0x7fffffffffffffff - total)
   rnd, at = 0, data
   read = start + 1
-  static for field in [size, index, pos, before]
-    field = 0
+  before = pos = index = size = 0
   last = count - 1
   while index != count
     if index == last
@@ -155,7 +154,7 @@ arithmetic checked
 # replaces either block trim on the first packet of that track.
 fn mkv_lace_trim(padding rate initial) -> skip discard present
   guard initial <= 0xffffffff
-  lead, tail, side = 0, 0, 0
+  side = tail = lead = 0
   guard padding != 0 else priming
   side, billion, near = 1, 1000000000, 5
   scaled = av_rescale_rnd(padding, rate, billion, near)?

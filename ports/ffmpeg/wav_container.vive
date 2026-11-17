@@ -182,8 +182,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   guard 12 <= cap
   kind, left = wav_container_start(src, strict)?
   pos = 12
-  static for field in [wide, table, rows, dsdata, facts]
-    field = 0
+  facts = dsdata = rows = table = wide = 0
   if kind != 1
     guard kind == 2 else bounded
   wide = 1
@@ -212,8 +211,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   drop(n)
   init:
   owner.new(used, marks) ?
-  static for field in [matched, fmt, data, fmt_size, data_len]
-    field = 0
+  data_len = fmt_size = data = fmt = matched = 0
   chunk:
   guard pos != end else finish
   room = end -% pos
@@ -366,7 +364,7 @@ fn wav_stream_step(src, edit table:mutbytes, kind strict left seen data64) -> ac
       guard left == 0xffffffffffffffff
     return 3, 0, 0, 0, seen
   id, raw = wav_chunk_head(src, kind)?
-  matched, slot = 0, 0
+  slot = matched = 0
   if id == 0x20746d66
     op = 1
     goto select

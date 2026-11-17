@@ -143,8 +143,7 @@ fn wav_demux(src:bytes, edit info:mutbytes) -> written
   at = 8
   read_le32(src, at, wave)?
   guard wave == 0x45564157
-  static for field in [fmt_pos, fmt_size, data_pos, data_size]
-    field = 0
+  data_size = data_pos = fmt_size = fmt_pos = 0
   pos = 12
   while pos != end_pos
     payload = pos + 8

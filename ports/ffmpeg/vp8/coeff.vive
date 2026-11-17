@@ -79,7 +79,7 @@ private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type conte
   p = cfg[node + 1]
   bit = vp8_bit(src, edit state, p)?
   if bit == 0
-    ctx, test_eob = 0, 0
+    test_eob = ctx = 0
     drop(bit)
     n += 1
     goto position
@@ -87,7 +87,7 @@ private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type conte
   drop(bit)
   bit = vp8_bit(src, edit state, p)?
   if bit == 0
-    magnitude, ctx = 1, 1
+    ctx = magnitude = 1
     goto sign
   magnitude = vp8_magnitude(src, cfg, edit state, node)?
   ctx = 2
@@ -106,7 +106,7 @@ private fn vp8_coeff_block(src cfg:bytes, coeff:mutbytes, edit state, type conte
   at = vp8_zigzag[at]
   at <<= 1
   coeff.u16le[at] = magnitude
-  nonzero, test_eob = 1, 1
+  test_eob = nonzero = 1
   drop bit, magnitude
   n += 1
   goto position

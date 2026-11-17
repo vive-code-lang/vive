@@ -143,7 +143,7 @@ private fn pred_layout_grid(plane:bytes, origin stride depth cols rows edges) ->
   guard pitch >= width
   guard unit - 1 & pitch == 0
   pred_rows(plane, origin, stride, rows, width)?
-  top, left = origin, origin
+  left = top = origin
   guard edges & 1 != 0 else left_edge
   if stride < 0x8000000000000000
     guard origin >= pitch
@@ -183,7 +183,7 @@ fn h264_pred_square(edit plane, origin stride depth side mode) -> out
     plane_rows = side
     pred_plane(edit plane, origin, top, left, stride, unit, depth, side, plane_rows)?
     goto done
-  a, b, value = 0, 0, 0
+  value = b = a = 0
   if mode == 6
     shift = depth -% 1
     value = 1 <<% shift
@@ -308,7 +308,7 @@ fn h264_pred_direction4(edit plane, origin stride depth mode right) -> out
   unit, top, left = pred_layout(plane, origin, stride, depth, side, edges)?
   bits = unit * 8
   select.eq(mask, unit, 1, 0xff, 0xffff)
-  topbits, leftbits, corner = 0, 0, 0
+  corner = leftbits = topbits = 0
   if edges & 4
     pos = top - unit
     drop(corner)
@@ -460,14 +460,14 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
   l0 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
   band = 1
   l1 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
-  l2, l3 = 0, 0
+  l3 = l2 = 0
   if height != 8
     drop l2, l3
     band = 2
     l2 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
     band = 3
     l3 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
-  top0, top1 = 0, 0
+  top1 = top0 = 0
   if edges & 1
     drop top0, top1
     next = unit
@@ -557,7 +557,7 @@ private fn pred8_filter_edge(plane:bytes, taps:mutbytes, start step unit first d
 # A two-tap interpolation rounds the mean; a three-tap interpolation rounds
 # (a + 2*b + c)/4. The horizontal modes reflect indices about the corner.
 private fn pred8_direction(taps:bytes, x y mode) -> value
-  mirror, two = 0, 0
+  two = mirror = 0
   if mode == 7
     first = x +% y +% 9
     goto taps
@@ -647,7 +647,7 @@ fn h264_pred_luma8(edit plane taps:mutbytes, origin stride depth mode tl tr) -> 
     pred_read(.., cz) ?
     corner = cz
     drop(cz)
-  st, sl = 0, 0
+  sl = st = 0
   if need_top
     drop(st)
     first, step = 9, 1
@@ -797,7 +797,7 @@ fn h264_pred_add_group(edit plane block:mutbytes, offsets:bytes, origin stride d
     i += 1
   until i >= count
   select.eq(unit, depth, 8, 1, 2)
-  plain, i, base = 0, 0, 0
+  base = i = plain = 0
   repeat
     off = pred_add_offset(offsets, plane, origin, i, count)?
     pred_add_pixels(plane, block[base,span], off, .., plain) ?

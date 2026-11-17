@@ -10,7 +10,7 @@ fn webp_pack(src:bytes, dst:mutbytes, layout:word) -> written:word
     v = size >> 2
     v = size -% v
   guard v <= cap
-  at, to = 0, 0
+  to = at = 0
   while at < size
     pixel = src.u32be[at]
     r = pixel >> 24

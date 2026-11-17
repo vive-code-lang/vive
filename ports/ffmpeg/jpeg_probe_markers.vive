@@ -12,7 +12,7 @@ fn jpeg_probe_step(marker, edit state, repeated_scan, edit event)
   if marker <= 0xc7
     guard marker != 0xc4 else done
     guard state == 0xd8
-    event, state = 0xc0, 0xc0
+    state = event = 0xc0
     return
   guard marker != 0xc8
   if marker == 0xda

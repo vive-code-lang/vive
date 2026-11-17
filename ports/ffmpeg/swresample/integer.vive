@@ -9,7 +9,7 @@ arithmetic wrapping
 # start and row are byte offsets into a planar input and a bank of signed Q15 taps.
 private fn swr_int_dot(src bank:bytes, start row taps unit big) -> dot
   select.eq(even, unit, 2, 16384, 536870912)
-  odd, i = 0, 0
+  i = odd = 0
   repeat
     offset = i * unit
     a = start + offset

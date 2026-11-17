@@ -101,7 +101,7 @@ fn imagepipe_read(job eof_set loop frame parser count number pts invalid range) 
           drop(pos)
           io_seek(..) else abandon
           guard pos <= 0x7fffffffffffffff else end_of_input
-          packet_pos, retry = 0, 0
+          retry = packet_pos = 0
           drop got, actual, act
           goto read
         guard act != 2 else end_of_input

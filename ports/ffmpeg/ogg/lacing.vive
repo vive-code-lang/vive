@@ -7,7 +7,7 @@ places: word
 fn ogg_lace_table(laces:bytes) -> size last
   n = laces.len
   guard n <= 255
-  total, terminator, i = 0, 0, 0
+  i = terminator = total = 0
   step:
   if i != n
     lace = laces[i]

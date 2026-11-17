@@ -107,7 +107,7 @@ fn allrgb_activate(ctx pts count duration num den once reset cached idle nomem e
         current = 0
       if current == 0
         new_frame(ctx, fresh) else exhausted
-        current, cache_token = fresh, fresh
+        cache_token = current = fresh
         pack(acquired, cache_token)
         invoke cache(acquired, ctx) ?
         drop(fresh)

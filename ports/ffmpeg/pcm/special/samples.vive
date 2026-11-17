@@ -106,7 +106,7 @@ private fn lxf_plane(src:bytes, edit dst:mutbytes, big) -> out
   capacity = dst.len
   divmod(capacity, remain, capacity, 8) ?
   guard count <= capacity
-  read, written = 0, 0
+  written = read = 0
   while read < length
     bytes.read(block, src, read, u32le) ?
     read +%= 4

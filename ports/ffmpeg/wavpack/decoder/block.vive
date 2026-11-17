@@ -71,7 +71,7 @@ fn wv_block_rate(flags custom factor) -> hz code
 fn wv_block_channel(offset stereo channels strict invalid) -> next action status
   guard offset < channels, stereo < (channels -% offset) else excess
   next = offset +% stereo +% 1
-  action, status = 0, 0
+  status = action = 0
   return
   excess:
   next = offset

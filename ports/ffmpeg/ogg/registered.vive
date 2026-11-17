@@ -51,7 +51,7 @@ arithmetic wrapping
 # the page on which it finishes.
 fn ogg_opus_anchor(data:bytes, size, laces:bytes, granule last eos) -> coded anchor corrupt
   let samples extra
-  start, scan = 0, 0
+  scan = start = 0
   guard eos == 0 else duration
   if last
     guard last == 0x8000000000000000 else duration

@@ -149,7 +149,7 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
     guard buf[first] == 32 else name_begin
     likely = 0
     first += 1
-  name, param = first, first
+  param = name = first
   goto classify
   name_begin:
   name = first

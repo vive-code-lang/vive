@@ -60,7 +60,7 @@ fn vp8_motion(src:bytes, edit tmp:mutbytes, dst:mutbytes, origin ss dest ds w h 
   static for field in [w, h]
     guard field in 1..17
   guard mx < 8, my < 8, linear <= 1
-  up, down = 0, 0
+  down = up = 0
   guard my != 0 else layout
   if linear == 0
     halo = my & 1

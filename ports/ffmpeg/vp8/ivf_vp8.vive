@@ -40,8 +40,7 @@ fn vp8_ivf_count(src, start, edit w h) -> frames keys shown first last pixels
   let pts data size next key ver show iw ih off part
   pos = start
   cap = src.len
-  static for field in [count, intra, visible, bytes, first_pts, last_pts]
-    field = 0
+  last_pts = first_pts = bytes = visible = intra = count = 0
   while pos != cap
     pts, data, size, next = vp8_ivf_packet(src, pos)?
     vp8_header(src[data,size], key, ver, show, iw, ih, off, part)?

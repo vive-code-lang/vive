@@ -82,7 +82,7 @@ private fn gif_expand_row(indices palette:bytes, alpha, dst:mutbytes)
   size = dst.len
   at = n << 2
   guard at <= size
-  x, at = 0, 0
+  at = x = 0
   guard alpha >= 256 else overlay
   opaque:
   guard x < n else done

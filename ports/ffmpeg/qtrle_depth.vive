@@ -59,7 +59,7 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
     goto header
   group = 1
   if bits == 16
-    coded, stride = 2, 2
+    stride = coded = 2
     goto header
   guard bits == 32
   stride = 4
@@ -83,7 +83,7 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
   pos = 14
   range:
   guard row != end else unchanged
-  changed, seen, col = 0, 0, 0
+  col = seen = changed = 0
   if paint != 0
     guard flipped <= 1
     bytes = width * stride

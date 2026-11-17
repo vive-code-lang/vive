@@ -24,8 +24,7 @@ private fn bgr_420(edit src, uplane vplane:mutbytes, w h s0 u0 v0 ss us vs, edit
     vp = vp +% v0
     x = 0
     while x < w
-      static for field in [sr, sg, sb, j]
-        field = 0
+      j = sb = sg = sr = 0
       while j < 2
         row = y +% j
         select.le(row, row, last, row, last)
@@ -76,7 +75,7 @@ private fn inverse_horizontal(edit image mid plan:owner, iw cw h pitch taps, edi
       first = plan[base]?
       first = first +% row
       cell = base +% 1
-      j, su, sv = 0, 0, 0
+      sv = su = j = 0
       while j < taps
         w = plan[cell]?
         if w != 0

@@ -25,7 +25,7 @@ private fn jpeg_scan_tag(src, edit pos byte)
 # consumes the whole view; stuffed zeroes and non-marker codes are skipped.
 fn jpeg_find_marker(src) -> used marker
   n = src.len
-  start, tag = 0, 0
+  tag = start = 0
   search:
   hit = byte_find(src, start, 255)?
   pos = hit
@@ -47,7 +47,7 @@ signature unescape_signature(src, edit dst:mutbytes, padding) -> used written
 fn jpeg_unescape: unescape_signature
   let copied
   n = src.len
-  start, out, tag = 0, 0, 0
+  tag = out = start = 0
   search:
   hit = byte_find(src, start, 255)?
   pos = hit
@@ -84,7 +84,7 @@ arithmetic checked
 # unaligned when the next run of verbatim bytes arrives.
 fn jpeg_unescape_ls: unescape_signature
   n = src.len
-  start, bits, tag = 0, 0, 0
+  tag = bits = start = 0
   search:
   hit = byte_find(src, start, 255)?
   pos = hit

@@ -101,7 +101,7 @@ fn play_target_delay(delay slave video master maximum) -> out diff
   bits = delta.bits
   mag = bits & 0x7fffffffffffffff
   guard mag <= 0x7ff0000000000000 else unchanged
-  k, maxkey = 0, 0
+  maxkey = k = 0
   invoke play_key(mag, k) ?
   invoke play_key(maximum, maxkey) ?
   guard k < maxkey else unchanged
@@ -157,7 +157,7 @@ fn play_frame_duration(serial next_serial pts next_pts fallback maximum) -> out
   mag = bits & 0x7fffffffffffffff
   guard mag <= 0x7ff0000000000000, mag != 0, bits < 0x8000000000000000 else use_fallback
   guard maximum & 0x7fffffffffffffff <= 0x7ff0000000000000
-  key, limit = 0, 0
+  limit = key = 0
   invoke play_key(bits, key) ?
   invoke play_key(maximum, limit) ?
   guard key <= limit else use_fallback

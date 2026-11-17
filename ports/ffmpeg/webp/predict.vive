@@ -7,8 +7,7 @@ private fn webp_average(edit a, b)
 # Modes 11..13 use all four channels for the select decision, or clamp the
 # full/half gradient independently for every channel.
 private fn webp_gradient(mode left top corner) -> predicted
-  static for field in [shift, sl, st, pixel]
-    field = 0
+  pixel = st = sl = shift = 0
   repeat
     l = left >>% shift & 255
     t = top >>% shift & 255
@@ -85,7 +84,7 @@ fn webp_restore_predict(img:mutbytes, map:bytes, w h tile) -> written
   stride = w << 2
   across = 1 << tile
   across = across + w - 1 >> tile
-  x, y, at = 0, 0, 0
+  at = y = x = 0
   while y < h
     column:
     if x < w

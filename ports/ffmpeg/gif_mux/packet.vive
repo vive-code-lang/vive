@@ -63,7 +63,7 @@ fn gif_mux_layout(src:bytes, first) -> prefix body delay trailer valid
   pos = found
   goto finish
   invalid:
-  status, pos = 0, 0
+  pos = status = 0
   finish:
   return head, start, pos, tail, status
 
