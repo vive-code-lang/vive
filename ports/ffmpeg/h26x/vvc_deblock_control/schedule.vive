@@ -1,0 +1,109 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 deblocking traversal and edge parameters, from FFmpeg.
+import thresholds.vive
+places: word
+arithmetic wrapping
+
+extern c bind_plane context component across0 along0 across_end along_end = ff_vive_vvd_component
+extern c brightness context x y -> level = ff_vive_vvd_ladf
+extern c noescape submit_edge context x y argument:word edge:mutbytes = ff_vive_vvd_filter
+
+fn vvc_deblock_ctu context x y width height ctb vertical chroma
+  right = min(x + ctb, width)
+  bottom = min(y + ctb, height)
+  count = if chroma != 0 then 3 else 1
+  for c in 0..count
+    if vertical != 0
+      bind_plane(context, c, x, y, right, bottom)?
+    else
+      bind_plane(context, c, y, x, bottom, right)?
+
+private fn index x y log stride -> at
+  return (x >> log) + (y >> log) * stride
+
+private fn qp_at qps:bytes i j bias -> qp
+  a = Word(qps[i])
+  b = Word(qps[j])
+  sext lhs a 8
+  sext rhs b 8
+  sum = lhs + rhs - 2 * bias + 1
+  sar qp sum 1 32
+
+private fn luma_offset context:word lows offsets:bytes x y minimum count big -> change
+  level = brightness(context, x, y)?
+  adj = minimum
+  i = 1
+  while i < count
+    if level <= Word(lows.u32(big)[i * 4]) return adj
+    raw = Word(offsets[i - 1])
+    sext adj raw 8
+    i += 1
+  return adj
+
+private fn save_lane edit edge:mutbytes lane b t np nq p q big
+  edge.u32(big)[lane * 4] = b
+  edge.u32(big)[16 + lane * 4] = t
+  edge[32 + lane] = np
+  edge[36 + lane] = nq
+  edge[40 + lane] = p
+  edge[44 + lane] = q
+
+fn vvc_deblock_plane edit edge:mutbytes strength qps lengths_p lengths_q sizes modes lows offsets:bytes context component vertical across0 along0 across_end along_end ctb across_shift along_shift qp_shift qp_stride cb_shift cb_stride tu_stride bias tc_offset beta_offset palette ladf minimum count big
+  grid = if component == 0 then 4 else 8 << across_shift
+  first = if across0 == 0 then grid else across0
+  lanes = 2 << along_shift
+  along = along0
+  while along < along_end
+    across = first
+    while across < across_end
+      horizontal_edge = vertical == 0 && (across % ctb) == 0
+      active = 0
+      for lane in 0..lanes
+        position = along + (lane << 2)
+        x = if vertical != 0 then across else position
+        y = if vertical != 0 then position else across
+        bs = 0
+        cell = 0
+        if position < along_end
+          cell = index(x, y, 2, tu_stride)?
+          bs = Word(strength[cell])
+        if bs == 0
+          save_lane(edit edge, lane, 0, 0, 0, 0, 0, 0, big)?
+        else
+          active = 1
+          px = x - vertical
+          py = y - (1 - vertical)
+          pi = index(px, py, qp_shift, qp_stride)?
+          qi = index(x, y, qp_shift, qp_stride)?
+          qp = qp_at(qps, pi, qi, bias)?
+          if component == 0 && ladf != 0
+            qp += luma_offset(context, lows, offsets, x, y, minimum, count, big)?
+          b, t = vvc_deblock_thresholds(qp, bs, tc_offset, beta_offset)?
+          p = 0
+          q = 0
+          if component == 0
+            p = Word(lengths_p[cell])
+            q = Word(lengths_q[cell])
+          else
+            prev = index(px, py, 2, tu_stride)?
+            if sizes[prev] >= 8 && sizes[cell] >= 8
+              q = 3
+              p = if horizontal_edge != 0 then 1 else 3
+            else
+              q = bs == 2
+              p = q
+          np = 0
+          nq = 0
+          if palette != 0
+            cp = index(px, py, cb_shift, cb_stride)?
+            cq = index(x, y, cb_shift, cb_stride)?
+            np = modes[cp] == 3
+            nq = modes[cq] == 3
+          save_lane(edit edge, lane, b, t, np, nq, p, q, big)?
+      if active != 0
+        x0 = if vertical != 0 then across else along
+        y0 = if vertical != 0 then along else across
+        argument = if component == 0 then horizontal_edge else along_shift
+        submit_edge(context, x0, y0, argument, edge)?
+      across += grid
+    along += 8 << along_shift
