@@ -1,0 +1,30 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 Matroska Block clock and default lace duration.
+import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/native/float_to_int.vive
+
+places: word
+arithmetic wrapping
+namespace mkv_block
+
+fn timecode cluster delta scale delay -> valid tick
+  if cluster == 0xffffffffffffffff return 0, 0x8000000000000000
+  if delta >= 0x8000000000000000 && cluster < (0 - delta) return 0, 0x8000000000000000
+  let source:f64
+  let divisor:f64
+  let scaled:f64
+  let base
+  invoke ambient_f64_from_u64 cluster source ?
+  fp.from_bits divisor scale
+  invoke ambient_f64_div source divisor scaled ?
+  invoke native_f64_trunc_u64 scaled base ?
+  return 1, base + delta - delay
+
+fn duration declared default sample_rate ac3 codec_rate frame_size laces timescale -> ticks
+  if declared != 0 return declared
+  if default == 0 return 0
+  if sample_rate == 0x40bf400000000000 && ac3 != 0 && (codec_rate != 8000 || frame_size == 0) return 0
+  return (default * laces) / timescale
+
+fn lace_duration duration index laces -> ticks
+  return (duration * (index + 1)) / laces - (duration * index) / laces

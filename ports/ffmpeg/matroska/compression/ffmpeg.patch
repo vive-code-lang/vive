@@ -1,0 +1,82 @@
+--- a/configure
++++ b/configure
+@@ -277,4 +277,5 @@
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
++  --enable-libvive-mkv-compression decode Matroska content compression in checked Vive [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+@@ -2009,4 +2010,5 @@
+ 
+ EXTERNAL_LIBRARY_VERSION3_LIST="
++    libvive_mkv_compression
+     gmp
+     libaribb24
+@@ -7370,4 +7372,6 @@
+ enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
++enabled libvive_mkv_compression  && { require libvive_mkv_compression mkv_compression.h vive_mkv_compression_zero -lvive_mkv_compression;
++                                avformat_extralibs="$avformat_extralibs libvive_mkv_compression_extralibs"; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+--- a/libavformat/matroskadec.c
++++ b/libavformat/matroskadec.c
+@@ -1659,4 +1659,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_MKV_COMPRESSION
++#include "mkv_compression_adapter.h"
++#endif
++
+ static MatroskaTrack *matroska_find_track_by_num(MatroskaDemuxContext *matroska,
+                                                  uint64_t num)
+@@ -1676,4 +1680,27 @@
+                                   MatroskaTrack *track)
+ {
++#if CONFIG_LIBVIVE_MKV_COMPRESSION
++    {
++        MkvDecompression state;
++        uint64_t status, length, replace;
++        state.coding = track->encodings.elem;
++        state.input = *buf;
++        state.input_size = *buf_size;
++        state.output = NULL;
++        uint64_t mode = state.coding->compression.algo;
++        if ((!CONFIG_ZLIB && mode == MATROSKA_TRACK_ENCODING_COMP_ZLIB) ||
++            (!CONFIG_BZLIB && mode == MATROSKA_TRACK_ENCODING_COMP_BZLIB))
++            mode = UINT_MAX;
++        if (!vive_mkv_compression_decode((uintptr_t)&state, (unsigned)*buf_size, mode, AV_INPUT_BUFFER_PADDING_SIZE,
++                                         AV_LZO_OUTPUT_PADDING, AVERROR_INVALIDDATA, AVERROR(ENOMEM),
++                                         &status, &length, &replace))
++            return AVERROR_BUG;
++        if (replace) {
++            *buf = state.output;
++            *buf_size = length;
++        }
++        return (int)(int64_t)status;
++    }
++#endif
+     MatroskaTrackEncoding *encodings = track->encodings.elem;
+     uint8_t *data = *buf;
+@@ -2039,4 +2066,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_MKV_COMPRESSION
++#include "mkv_encoding_adapter.h"
++#endif
++
+ static int matroska_parse_content_encodings(MatroskaTrackEncoding *encodings,
+                                             unsigned nb_encodings,
+@@ -2044,4 +2075,12 @@
+                                             char **key_id_base64, void *logctx)
+ {
++#if CONFIG_LIBVIVE_MKV_COMPRESSION
++    MkvContentEncoding state = { encodings, track, key_id_base64, logctx, NULL };
++    uint64_t status;
++    if (!vive_mkv_compression_track((uintptr_t)&state, nb_encodings, CONFIG_ZLIB, CONFIG_BZLIB,
++                                    AVERROR(ENOMEM), &status))
++        return AVERROR_BUG;
++    return (int)(int64_t)status;
++#endif
+     if (nb_encodings > 1) {
+         av_log(logctx, AV_LOG_ERROR,

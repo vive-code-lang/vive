@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 Matroska Video for Windows, QuickTime and native CodecPrivate.
+import quicktime.vive
+places: word
+arithmetic wrapping
+extern c tag_lookup host table tag -> id = ff_vive_mkv_vp_lookup
+extern c set_vfw host size bits tag codec = ff_vive_mkv_vp_vfw
+extern c qt_description host -> size depth = ff_vive_mkv_vp_qt_depth
+extern c unknown host tag = ff_vive_mkv_vp_unknown
+extern c palette host codec -> used = ff_vive_mkv_vp_palette
+extern c set_qt host codec tag bits palette = ff_vive_mkv_vp_qt
+extern c codec_offset host offset = ff_vive_mkv_vp_offset
+extern c codec_tag host tag = ff_vive_mkv_vp_set_tag
+extern c codec_size host size = ff_vive_mkv_vp_size
+namespace mkv_video_private
+
+table video_names u8
+  "V_MS/VFW/FOURCC" "V_QUICKTIME"
+end
+
+private fn name_is name:bytes at width -> yes
+  if name.len != width return 0
+  i = 0
+  while i < width
+    if name[i] != video_names[at + i] return 0
+    i += 1
+  return 1
+
+private fn windows host:word src:bytes
+  stored = src.len
+  size = src.u32le[0]
+  if (size & 1) != 0 && size == (stored - 1)
+    stored -= 1
+  bits, tag = src.u16le[14], src.u32le[16]
+  let code
+  tag_lookup host 2 tag code ?
+  if code == 0
+    drop(code)
+    tag_lookup host 1 tag code ?
+  set_vfw host stored bits tag code ?
+
+private fn quicktime host kind size padding -> result
+  let rc tag codec
+  invoke mkv_qt_read host kind size padding rc tag codec ?
+  if rc >= 0x8000000000000000 return rc
+  if codec == 0 && tag == 0x20494d53
+    tag = 0x33515653
+    drop(codec)
+    tag_lookup host 1 tag codec ?
+  if codec == 0
+    unknown host tag ?
+  let length depth
+  qt_description host length depth ?
+  palette_exists = 0
+  bits = 0xffffffffffffffff
+  if length >= 86
+    let selected
+    palette host codec selected ?
+    bits = depth
+    if selected != 0
+      bits &= 31
+      palette_exists = 1
+  set_qt host codec tag bits palette_exists ?
+  return 0
+
+fn read host kind padding codec rv10 rv20 rv30 rv40 prores vp9:word name src:bytes -> status
+  vfw = name_is(name, 0, 15)?
+  if vfw != 0 && src.len >= 40
+    windows host src ?
+    return 0
+  mov = name_is(name, 15, 11)?
+  if mov != 0 && src.len >= 21
+    n = src.len
+    return quicktime(host, kind, n, padding)?
+  if codec == rv10 || codec == rv20 || codec == rv30 || codec == rv40
+    codec_offset host 26 ?
+  if codec == prores && src.len == 4
+    tag = src.u32le[0]
+    codec_tag host tag ?
+  if codec == vp9
+    codec_size host 0 ?
+  return 0

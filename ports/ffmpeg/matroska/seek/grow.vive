@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c lookup host target -> index count = mkv_seek_probe
+extern c rewind_index host = mkv_seek_rewind
+extern c pump_cluster host = mkv_seek_pump
+
+# Cluster parsing may grow or reallocate the stream index. Borrow it anew on
+# every lookup. After an error or EOF, retain the index from the last lookup.
+fn mkv_seek_grow host timestamp first -> target selected
+  requested = timestamp
+  if (timestamp ^ 0x8000000000000000) < (first ^ 0x8000000000000000)
+    requested = first
+  rewound = 0
+  search:
+  lookup host requested index count ?
+  if index != 0xffffffffffffffff
+    if index != count -% 1 return requested, index
+  if rewound
+    pump_cluster host else finished
+  else
+    rewind_index host ?
+    rewound = 1
+  drop index, count
+  goto search
+  finished:
+  return requested, index

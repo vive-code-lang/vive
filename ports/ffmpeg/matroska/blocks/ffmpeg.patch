@@ -1,0 +1,111 @@
+--- a/configure
++++ b/configure
+@@ -248,4 +248,5 @@
+   --enable-libkvazaar      enable HEVC encoding via libkvazaar [no]
+   --enable-liblc3          enable LC3 de/encoding via liblc3 [no]
++  --enable-libvive-mkv-blocks use checked Matroska packet queue and frame buffers [no]
+   --enable-liblcevc-dec    enable LCEVC decoding via liblcevc-dec [no]
+   --enable-liblensfun      enable lensfun lens correction [no]
+@@ -2013,4 +2014,5 @@
+     liblensfun
+     libopencore_amrnb
++    libvive_mkv_blocks
+     libopencore_amrwb
+     libvo_amrwbenc
+@@ -7287,4 +7289,6 @@
+ enabled liblc3            && require_pkg_config liblc3 "lc3 >= 1.1.0" lc3.h lc3_hr_setup_encoder
+ enabled liblensfun        && require_pkg_config liblensfun lensfun lensfun.h lf_db_create
++enabled libvive_mkv_blocks && { require libvive_mkv_blocks mkv_blocks.h "" -lvive_mkv_blocks;
++                                avformat_extralibs="$avformat_extralibs libvive_mkv_blocks_extralibs"; }
+ enabled liblcevc_dec      && require_pkg_config liblcevc_dec "lcevc_dec >= 4.0.0" "LCEVC/lcevc_dec.h" LCEVC_CreateDecoder
+ 
+--- a/libavformat/matroskadec.c
++++ b/libavformat/matroskadec.c
+@@ -3467,4 +3467,12 @@
+ }
+ 
++#if CONFIG_LIBVIVE_MKV_BLOCKS
++#include "mkv_delivery_adapter.h"
++#else
++#define matroska_queue_put(q, p) avpriv_packet_list_put((q), (p), NULL, 0)
++#define matroska_queue_pop(q, p) (avpriv_packet_list_get((q), (p)) >= 0)
++#define matroska_queue_free avpriv_packet_list_free
++#endif
++
+ /*
+  * Put one packet in an application-supplied AVPacket struct.
+@@ -3474,9 +3482,8 @@
+                                    AVPacket *pkt)
+ {
+-    if (matroska->queue.head) {
++    if (matroska_queue_pop(&matroska->queue, pkt)) {
+         MatroskaTrack *tracks = matroska->tracks.elem;
+         MatroskaTrack *track;
+ 
+-        avpriv_packet_list_get(&matroska->queue, pkt);
+         track = &tracks[pkt->stream_index];
+         if (track->has_palette) {
+@@ -3500,5 +3507,5 @@
+ static void matroska_clear_queue(MatroskaDemuxContext *matroska)
+ {
+-    avpriv_packet_list_free(&matroska->queue);
++    matroska_queue_free(&matroska->queue);
+ }
+ 
+@@ -3666,5 +3673,5 @@
+         pkt->pos                  = pos;
+         pkt->stream_index         = st->index;
+-        ret = avpriv_packet_list_put(&matroska->queue, pkt, NULL, 0);
++        ret = matroska_queue_put(&matroska->queue, pkt);
+         if (ret < 0) {
+             av_packet_unref(pkt);
+@@ -3885,5 +3892,5 @@
+     pkt->pos = pos;
+ 
+-    err = avpriv_packet_list_put(&matroska->queue, pkt, NULL, 0);
++    err = matroska_queue_put(&matroska->queue, pkt);
+     if (err < 0) {
+         av_packet_unref(pkt);
+@@ -3984,4 +3991,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_MKV_BLOCKS
++#include "mkv_frame_adapter.h"
++#endif
++
+ static int matroska_parse_frame(MatroskaDemuxContext *matroska,
+                                 MatroskaTrack *track, AVStream *st,
+@@ -4035,4 +4046,9 @@
+     }
+ 
++#if CONFIG_LIBVIVE_MKV_BLOCKS
++    res = matroska_frame_buffer(buf, pkt_data, pkt_size, &pkt->buf);
++    if (res < 0)
++        return res;
++#else
+     if (!buf)
+         pkt->buf = av_buffer_create(pkt_data, pkt_size + AV_INPUT_BUFFER_PADDING_SIZE,
+@@ -4045,4 +4061,5 @@
+         goto fail;
+     }
++#endif
+ 
+     pkt->data         = pkt_data;
+@@ -4090,5 +4107,5 @@
+     pkt->duration = lace_duration;
+ 
+-    res = avpriv_packet_list_put(&matroska->queue, pkt, NULL, 0);
++    res = matroska_queue_put(&matroska->queue, pkt);
+     if (res < 0) {
+         av_packet_unref(pkt);
+@@ -4100,6 +4117,10 @@
+ no_output:
+ fail:
++#if CONFIG_LIBVIVE_MKV_BLOCKS
++    matroska_frame_buffer(buf, pkt_data, pkt_size, NULL);
++#else
+     if (!buf)
+         av_free(pkt_data);
++#endif
+     return res;
+ }

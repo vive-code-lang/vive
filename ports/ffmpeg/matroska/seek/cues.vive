@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../ebml.vive
+
+places: word
+places src:bytes
+
+# A borrowed, finite CuePoint. The final recognized element start also
+# advances the demuxer's resynchronization position exactly as a nested read.
+private fn position src start end edit track cluster relative ordinal last
+  cursor = start
+  track, cluster, relative, ordinal = 0, 0, 0, 1
+  tag = a = b = open = 0
+  while cursor < end
+    ebml_element(src, cursor, end, edit tag, edit a, edit b, edit open)?
+    guard !open
+    last = cursor
+    cursor = b
+    if tag == 0xf7
+      ebml_uint(src, a, b, edit track)?
+    else if tag == 0xf1
+      ebml_uint(src, a, b, edit cluster)?
+    else if tag == 0xf0
+      ebml_uint(src, a, b, edit relative)?
+    else if tag == 0x5378
+      ebml_uint(src, a, b, edit ordinal)?
+    else
+      guard tag in [0xb2, 0xec, 0xbf]
+
+fn mkv_cue_measure src -> stamp count sync
+  cursor = time = positions = 0
+  last = 0xffffffffffffffff
+  track = cluster = relative = ordinal = 0
+  tag = a = b = open = 0
+  end = src.len
+  while cursor < end
+    ebml_element(src, cursor, end, edit tag, edit a, edit b, edit open)?
+    guard !open
+    last = cursor
+    cursor = b
+    if tag == 0xb3
+      ebml_uint(src, a, b, edit time)?
+    else if tag == 0xb7
+      position(src, a, b, edit track, edit cluster, edit relative, edit ordinal, edit last)?
+      positions += 1
+    else
+      guard tag in [0xec, 0xbf]
+  return time, positions, last
+
+fn mkv_cue_next src cursor -> next track cluster relative block
+  end = src.len
+  p = cursor
+  tag = a = b = open = 0
+  while p < end
+    ebml_element(src, p, end, edit tag, edit a, edit b, edit open)?
+    guard !open
+    p = b
+    if tag == 0xb7
+      num = pos = rel = ordinal = last = 0
+      position(src, a, b, edit num, edit pos, edit rel, edit ordinal, edit last)?
+      return p, num, pos, rel, ordinal
+  fail

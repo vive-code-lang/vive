@@ -1,0 +1,139 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavformat/matroskadec.c, SeekHead navigation and deferred cue indexes.
+import ../../../../core/std/ambient_f64.vive
+places: word
+arithmetic wrapping
+private ambient greater f64.gt
+
+extern c cursor ctx -> id pos = ff_vive_mkv_seekhead_cursor
+extern c jump ctx target -> pos = ff_vive_mkv_seekhead_jump
+extern c active_levels ctx -> count = ff_vive_mkv_seekhead_depth
+extern c open_level ctx = ff_vive_mkv_seekhead_open
+extern c parse_segment ctx -> status = ff_vive_mkv_seekhead_parse
+extern c restore ctx id pos -> status = ff_vive_mkv_seekhead_restore
+extern c reach_heads ctx -> seekable base = ff_vive_mkv_seekhead_state
+extern c read_head ctx i -> end id relative = ff_vive_mkv_seekhead_row
+extern c find_element ctx id at -> row parsed = ff_vive_mkv_seekhead_find
+extern c save_element row position = ff_vive_mkv_seekhead_save
+extern c parsed row = ff_vive_mkv_seekhead_parsed
+extern c broken ctx = ff_vive_mkv_seekhead_broken
+extern c index_info ctx -> ignored count scale base = ff_vive_mkv_seekhead_index_info
+extern c index_row ctx i -> time count = ff_vive_mkv_seekhead_index_row
+extern c coordinate ctx i j -> number offset = ff_vive_mkv_seekhead_coordinate
+extern c track_stream ctx number -> stream = ff_vive_mkv_seekhead_track
+extern c record_index stream pos tick = ff_vive_mkv_seekhead_index
+extern c level_size ctx -> count = ff_vive_mkv_seekhead_level_size
+extern c level_row ctx i -> ref id pos read = ff_vive_mkv_seekhead_level_row
+extern c index_off ctx -> ignored = ff_vive_mkv_seekhead_ignore
+extern c diagnostic ctx event extra = ff_vive_mkv_seekhead_log
+
+namespace mkv_seekhead
+
+# Every attempted SeekHead read restores the parser's prior location and ID.
+# Preserve a read failure if restoring the position also failed.
+private fn visit ctx position maximum invalid eof_code -> result
+  let saved before at
+  cursor ctx saved before ?
+  jump ctx position at ?
+  status = 0
+  if at == position
+    let depth
+    active_levels ctx depth ?
+    if depth == maximum
+      diagnostic ctx 0 maximum ?
+      status = invalid
+    else
+      open_level ctx ?
+      let code
+      parse_segment ctx code ?
+      status = if code == 3 then eof_code else code
+  let restored
+  restore ctx saved before restored ?
+  if status >= 0x8000000000000000 return status
+  return restored
+
+fn execute ctx maximum invalid eof_code
+  let seekable base
+  reach_heads ctx seekable base ?
+  guard seekable != 0 else done
+  i = 0
+  next:
+  let finished id offset
+  read_head ctx i finished id offset ?
+  guard finished == 0 else done
+  i += 1
+  at = base + offset
+  if id <= 0xffffffff && (at ^ 0x8000000000000000) >= (base ^ 0x8000000000000000)
+    let row known
+    find_element ctx id at row known ?
+    if row != 0 && known == 0
+      save_element row at ?
+      if id != 0x1c53bb6b
+        result = visit(ctx, at, maximum, invalid, eof_code)?
+        if result >= 0x8000000000000000
+          broken ctx ?
+          return
+        parsed row ?
+        drop(result)
+    drop row, known
+  drop finished, id, offset, at
+  goto next
+  done:
+
+fn entries ctx
+  let ignored count scale base
+  index_info ctx ignored count scale base ?
+  guard ignored == 0 && count >= 2 && count < 0x8000000000000000 else done
+  let second positions
+  index_row ctx 1 second positions ?
+  let time:f64
+  let clock:f64
+  let range:f64
+  let bound:f64
+  let huge
+  invoke ambient_f64_from_u64 second time ?
+  invoke ambient_f64_from_u64 scale clock ?
+  invoke ambient_f64_from_u64 100000000000000 range ?
+  invoke ambient_f64_div range clock bound ?
+  invoke greater time bound huge ?
+  if huge != 0
+    diagnostic ctx 1 0 ?
+    return
+  i = 0
+  while i < count
+    let tick n
+    index_row ctx i tick n ?
+    j = 0
+    while j < n && n < 0x8000000000000000
+      let number relative stream
+      coordinate ctx i j number relative ?
+      track_stream ctx number stream ?
+      if stream != 0
+        pos = relative + base
+        record_index stream pos tick ?
+      drop number, relative, stream
+      j += 1
+    drop tick, n, j
+    i += 1
+  done:
+
+fn cues ctx maximum invalid eof_code
+  let off count
+  index_off ctx off ?
+  guard off == 0 else done
+  level_size ctx count ?
+  i = 0
+  while i < count && count < 0x8000000000000000
+    let row id pos marked
+    level_row ctx i row id pos marked ?
+    if id == 0x1c53bb6b && marked == 0
+      status = visit(ctx, pos, maximum, invalid, eof_code)?
+      if status >= 0x8000000000000000
+        broken ctx ?
+      parsed row ?
+      goto publish
+    drop row, id, pos, marked
+    i += 1
+  publish:
+  entries ctx ?
+  done:
