@@ -1,22 +1,13 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../../avutil/rational/reduce.vive
+import ../../h26x/pixel_aspect.vive
 places: word
 arithmetic wrapping
 
-# H.264 E.1 / H.265 E.1. The wire code is the index plus one.
-private table pixel_aspect u32
-  0x10001 0xc000b 0xa000b 0x10000b 0x280021 0x18000b 0x14000b
-  0x20000b 0x500021 0x12000b 0xf000b 0x400021 0xa00063 0x40003 0x30002 0x20001
-end
-
 fn metadata_aspect numerator denominator -> idc width height
   n, d, exact = av_reduce(numerator, denominator, 65535)?
-  ratio = n << 16 | d
-  i = 0
-  while i < 16
-    if pixel_aspect[i] == ratio return i + 1, n, d
-    i += 1
-  return 255, n, d
+  idc = h26x_defined_aspect(n, d)?
+  return idc, n, d
 
 fn metadata_colour_field option previous present inferred -> value
   if option != 0xffffffffffffffff return option

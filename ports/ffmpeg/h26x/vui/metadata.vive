@@ -2,19 +2,13 @@
 # H.264/HEVC VUI (FFmpeg h2645_vui.c, Michael Niedermayer, Guillaume Martres,
 # Mickael Raulet, Gildas Cocherel and Vittorio Giovara).
 import ../reader.vive
+import ../pixel_aspect.vive
 import ../../bsf/padded_bits.vive
 
 places: word
 places src:bytes
 places dst:mutbytes
 arithmetic wrapping
-
-# High and low halves hold the H.264 Table E-1 numerator and denominator.
-private table pixel_aspect u32
-  0x00000001 0x00010001 0x000c000b 0x000a000b 0x0010000b 0x00280021
-  0x0018000b 0x0014000b 0x0020000b 0x00500021 0x0012000b 0x000f000b
-  0x00400021 0x00a00063 0x00040003 0x00030002 0x00020001
-end
 
 private fn field dst edit mask, index value
   dst.u32le[index << 2] = value
@@ -29,10 +23,7 @@ private fn aspects src dst edit pos mask, cap -> warning
   index = ff_read_capped(src, edit pos, cap, 8)?
   field(dst, edit mask, 2, index)?
   if index < 17
-    pair = index
-    invoke pixel_aspect pair ?
-    num = pair >> 16
-    den = pair & 65535
+    num, den = h26x_aspect_ratio(index)?
     goto dimensions
   if index != 255
     return index
