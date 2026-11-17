@@ -3,9 +3,9 @@ places: word
 # The ABI carries the four native context fields in one word, independent of
 # host endianness: sum:u32, drift:i16, bias:i8, count:u8 (low to high).
 private fn rice_context(state bits) -> k drift bias count
-  guard 0 < bits, bits <= 19
+  guard bits in 1..20
   n = state >> 56
-  guard 0 < n, n <= 128
+  guard n in 1..129
   error = state & 0xffffffff
   magnitude = n
   shift = 0
@@ -107,7 +107,7 @@ private fn rice_suffix(src:bytes, start stop width) -> value
   pos = start
   left = width
   acc = 0
-  while left != 0
+  while left
     byte = src[pos >> 3]
     avail = pos & 7
     avail = 8 -% avail

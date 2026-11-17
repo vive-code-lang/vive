@@ -67,7 +67,7 @@ private fn ffv1_gray_init(q bank row top older, w key)
     static for (offset, width) in [(34, 4), (11, 3), (4, 2), (1, 1)]
       select.le(v, ix, offset, width, v)
     select.eq(v, ix, 0, 0, v)
-    if signed != 0
+    if signed
       v = 0 -% v
     ix = i >> 8
     mul = 0

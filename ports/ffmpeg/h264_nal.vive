@@ -144,7 +144,7 @@ fn h264_nal_bits(src, minimum skip) -> out
     tail +%= 1
     bit = byte & 1
     byte >>= 1
-  until bit != 0
+  until bit
   encode:
   guard size <= 0x0fffffff
   size <<%= 3

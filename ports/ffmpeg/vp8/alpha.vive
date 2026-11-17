@@ -12,7 +12,7 @@ fn vp8_alpha_info(src, w h) -> compression filter
   guard mode <= 1
   size = src.len
   guard 1 < size
-  if mode == 0
+  if !mode
     guard (w *% h +% 1) == size
   compression = mode
   v = header >> 2
@@ -46,7 +46,7 @@ fn vp8_alpha_image(src, dst:mutbytes, w h) -> written
     dst[at] = v
     i += 1
   until i >= n
-  if pad != 0
+  if pad
     at = total - 1
     dst[at] = 0
   written = total

@@ -15,7 +15,7 @@ fn vp9_frame_class(packet:bytes) -> profile key:word
   classify:
   # Either show_existing_frame or an inter frame makes a predicted picture.
   first &= mask
-  if first == 0
+  if !first
     key = 1
     return
   key = 0

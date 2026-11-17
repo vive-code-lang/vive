@@ -92,7 +92,7 @@ fn vp8_key_modes(src cfg:bytes, modes:mutbytes, start cols rows) -> next
           goto left_side
         t = modes[at -% (cols <<% 5) +% 16 +% x]
         left_side:
-        if x != 0
+        if x
           l = modes[at +% i +% 3]
           goto decide
         if mx == 0

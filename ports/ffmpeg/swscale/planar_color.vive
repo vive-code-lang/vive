@@ -147,7 +147,7 @@ fn sws_yuv_rgb(kind, edit y u v, cy, edit rv bu gu gv, off) -> rgb
 arithmetic checked
 
 fn sws_rgb_write(dst:mutbytes, layout pos, edit rgb)
-  if (layout & 1) != 0
+  if layout & 1
     red = rgb >> 16
     green = rgb & 65280
     blue = rgb & 255

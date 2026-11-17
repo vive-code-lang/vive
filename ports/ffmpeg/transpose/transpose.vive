@@ -86,7 +86,7 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   static for field in [srcPitch, dstPitch]
     guard field <= 0x80000000
   guard !(unit in [6, 8, 12, 16]) else shape
-  guard 0 < unit, unit <= 4
+  guard unit in 1..5
   shape:
   row = width * unit
   guard row <= srcPitch

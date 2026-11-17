@@ -29,7 +29,7 @@ fn biquad_normalize(edit a b:mutbytes, normalize big)
   fp.add(den, den, b2)
   fp.bits(mag, den)
   mag &= 0x7fffffffffffffff
-  guard 0x3eb0c6f7a0b5ed8d < mag, mag <= 0x7ff0000000000000 else save
+  guard mag in 0x3eb0c6f7a0b5ed8e..0x7ff0000000000001 else save
   fp.add(num, a0, a1)
   fp.add(num, num, a2)
   fp.div(factor, num, den)

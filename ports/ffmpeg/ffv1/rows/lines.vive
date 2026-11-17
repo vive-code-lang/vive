@@ -12,7 +12,7 @@ arithmetic wrapping
 private fn ffv1_sample(src, i cell big) -> value
   off = i * cell
   if cell == 2
-    if big == 0
+    if !big
       raw = src.u16le[off]
       goto signed16
     raw = src.u16be[off]
@@ -20,7 +20,7 @@ private fn ffv1_sample(src, i cell big) -> value
     sext(value, raw, 16)
     return
   guard cell == 4
-  if big == 0
+  if !big
     raw = src.u32le[off]
     goto signed32
   raw = src.u32be[off]
@@ -31,14 +31,14 @@ private fn ffv1_store_sample(dst, i cell big, edit v)
   off = i * cell
   if cell == 2
     v &= 65535
-    if big == 0
+    if !big
       dst.u16le[off] = v
       return
     dst.u16be[off] = v
     return
   guard cell == 4
   v &= 0xffffffff
-  if big == 0
+  if !big
     dst.u32le[off] = v
     return
   dst.u32be[off] = v
@@ -98,7 +98,7 @@ private fn ffv1_neighbors(row top:bytes, x cell big, q, tt) -> prediction ctx
 # In little-endian VlcState the four fields are already in the Rice ABI order.
 private fn ffv1_ctx_get(bank:bytes, context big) -> value
   off = context << 3
-  if big == 0
+  if !big
     return bank.u64le[off]
   read bank[edit off] u32be(acc)
   d = bank.u16be[off]
@@ -118,7 +118,7 @@ arithmetic checked
 
 private fn ffv1_ctx_set(bank, context big state)
   off = context <<% 3
-  if big == 0
+  if !big
     bank.u64le[off] = state
     return
   part = state & 0xffffffff
@@ -145,7 +145,7 @@ private fn ffv1_write_bits(dst, pos value n) -> end
   left = n
   size = dst.len
   cursor = pos
-  while left != 0
+  while left
     at = cursor >> 3
     guard at < size
     offset = cursor & 7
@@ -159,7 +159,7 @@ private fn ffv1_write_bits(dst, pos value n) -> end
     part &= mask
     shift = free -% count
     part <<%= shift
-    if offset != 0
+    if offset
       prefix = dst[at]
       prefix >>%= free
       prefix <<%= free
@@ -174,7 +174,7 @@ private fn ffv1_read_bits(src, pos stop n) -> value end
   guard pos <= stop, left <= (stop -% pos)
   cursor = pos
   acc = 0
-  while left != 0
+  while left
     octet = src[cursor >> 3]
     free = cursor & 7
     free = 8 -% free

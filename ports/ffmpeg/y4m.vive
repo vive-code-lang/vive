@@ -359,7 +359,7 @@ fn y4m_packet(header:bytes, base pos size) -> pts
 # Seek uses the same nominal packet size even for tagged inputs, as upstream
 # does. Backward seeks select the preceding packet, clamped to time zero.
 fn y4m_seek(base size pts backward) -> position
-  guard 0 < size, size <= 2147483641, base <= 0x7fffffffffffffff
+  guard size in 1..2147483642, base <= 0x7fffffffffffffff
   frame = pts
   if backward != 0 && pts != 0
     frame -= 1

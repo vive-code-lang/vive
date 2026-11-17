@@ -145,7 +145,7 @@ fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start m
   base = segment *% 12 +% 64
   state = start
   any = 0
-  if skip != 0
+  if skip
     static for field in [top, left]
       context.u64le[field] = 0
     guard lmode != 10 else done

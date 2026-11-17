@@ -269,7 +269,7 @@ private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one pha
   divmod(cutoff, rem, fone, 500) ?
   largest = 1
   i = dst
-  while i != 0
+  while i
     i = i -% 1
     weight_raw(.., count) ?
     select.lt(largest, largest, count, count, largest)
