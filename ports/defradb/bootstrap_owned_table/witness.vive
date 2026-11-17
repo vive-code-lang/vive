@@ -49,20 +49,18 @@ fn observe_all(edit a b, c d) -> result
   let table:Table, view:ref<Table>, acc
   populated(..) else refused
   view = &table
-  zero = 0
-  one = 1
   x = 0
   y = 1
-  agrees(view, zero, x, a, acc) else absent
-  agrees(view, zero, y, b, bit) else absent
+  agrees(view, 0, x, a, acc) else absent
+  agrees(view, 0, y, b, bit) else absent
   bit <<= 1
   acc += bit
   drop(bit)
-  agrees(view, one, x, c, bit) else absent
+  agrees(view, 1, x, c, bit) else absent
   bit <<= 2
   acc += bit
   drop(bit)
-  agrees(view, one, y, d, bit) else absent
+  agrees(view, 1, y, d, bit) else absent
   bit <<= 3
   result = acc + bit
   drop view, table

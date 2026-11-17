@@ -131,8 +131,7 @@ private fn point_distance(field candidate:bytes, row:mutbytes) -> distance
   diagonal = above
   goto option
   done:
-  slot = m * 8
-  distance = row.u64le[slot]
+  distance = row.u64le[m * 8]
 
 arithmetic checked
 

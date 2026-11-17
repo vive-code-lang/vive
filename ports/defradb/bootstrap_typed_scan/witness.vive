@@ -136,9 +136,8 @@ private fn observe(edit value:ref<Field>, aspect at) -> result
 
 fn scan_probe(edit left right token:bytes, edit scratch, stage operation start limit filter declared_kind operand_kind bits ordinal project aspect at) -> result
   let rows:TypedCollection, table:ref<TypedCollection>, declared operand:Field, schema field:ref<Field>, cursor:TypedScan, handle found
-  zero = 0
   fixture(..) ?
-  make_field(declared_kind, zero, left, declared) else release_rows
+  make_field(declared_kind, 0, left, declared) else release_rows
   make_field(operand_kind, bits, token, operand) else release_declared
   schema = &declared
   typed_scan_open(.., filter, schema, operand, cursor) else bad_plan

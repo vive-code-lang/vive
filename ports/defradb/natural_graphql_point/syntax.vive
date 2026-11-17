@@ -184,8 +184,7 @@ private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation s
   flag = 1
   query_at = value
   recorded:
-  had = seen & flag
-  guard had == 0 else unsupported
+  guard seen & flag == 0 else unsupported
   seen |= flag
   invoke span_space(json, value_end, member) ?
   ch = json[member]
@@ -194,8 +193,7 @@ private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation s
   drop pos, key_end, key_width, code, colon, value, value_end, value_kind, member
   goto next
   done:
-  had = seen & 1
-  guard had == 1 else malformed
+  guard seen & 1 == 1 else malformed
   return query_at, operation_at, 0
   unsupported:
   return 0, 0, 1

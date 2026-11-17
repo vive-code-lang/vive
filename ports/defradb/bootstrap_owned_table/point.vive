@@ -32,7 +32,6 @@ private fn read_table(edit table:Table, handle field) -> value
 # Phase 5 returns the updated first field after a full same-table history.
 fn point(edit target, which field phase, edit first, kept, edit next tail, reuse) -> result
   let table:Table, input:owner, saved actual
-  zero = 0
   outside = 2
   sibling = target ^ 1
   seeded(..) else refused
@@ -51,7 +50,7 @@ fn point(edit target, which field phase, edit first, kept, edit next tail, reuse
   guard phase == 1 else deleting
   goto read
   deleting:
-  invoke read_table(table, target, zero, saved) ?
+  invoke read_table(table, target, 0, saved) ?
   invoke table_delete(table, target) ?
   guard phase == 2 else vacant
   goto read
@@ -79,10 +78,10 @@ fn point(edit target, which field phase, edit first, kept, edit next tail, reuse
   goto finish
   verify:
   guard phase == 5
-  invoke read_table(table, target, zero, actual) ?
+  invoke read_table(table, target, 0, actual) ?
   guard actual == reuse
   drop(actual)
-  invoke read_table(table, sibling, zero, actual) ?
+  invoke read_table(table, sibling, 0, actual) ?
   guard actual == kept
   result = saved +% 0
   finish:
