@@ -10,6 +10,10 @@
 #include "libavutil/pixdesc.h"
 #include "libswscale/swscale_internal.h"
 
+#if ARCH_X86_64 && CONFIG_LIBVIVE_SWSCALE
+int probe_stock_filter_layout(SwsInternal *, int *, int, int16_t *, int);
+#endif
+
 static void word(int32_t n)
 {
     fwrite(&n, sizeof(n), 1, stdout);
@@ -37,7 +41,7 @@ static void horizontal(SwsInternal *c, const int16_t *filter, const int32_t *pos
         int *locations = av_memdup(pos, (size_t)(width + 3) * sizeof(*pos));
         int16_t *weights = av_memdup(filter, (size_t)(width + 3) * taps * sizeof(*filter));
         if (!locations || !weights ||
-            ff_shuffle_filter_coefficients(c, locations, taps, weights, width) < 0)
+            probe_stock_filter_layout(c, locations, taps, weights, width) < 0)
             abort();
         table(weights, locations, width, taps);
         av_free(locations);
