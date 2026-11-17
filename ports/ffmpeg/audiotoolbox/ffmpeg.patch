@@ -1,0 +1,38 @@
+--- a/configure
++++ b/configure
+@@ -259,4 +259,5 @@
+   --enable-libopenh264     enable H.264 encoding via OpenH264 [no]
+   --enable-libopenjpeg     enable JPEG 2000 encoding via OpenJPEG [no]
++  --enable-libvive-audiotoolbox  use checked AudioToolbox audio decoding [no]
+   --enable-libopenmpt      enable decoding tracked files via libopenmpt [no]
+   --enable-libopencolorio  enable color management via OpenColorIO [no]
+@@ -2069,4 +2070,5 @@
+     libopenh264
+     libopenjpeg
++    libvive_audiotoolbox
+     libopenmpt
+     libopenvino
+@@ -7344,4 +7346,6 @@
+ enabled libopenjpeg       && { check_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version ||
+                                { require_pkg_config libopenjpeg "libopenjp2 >= 2.1.0" openjpeg.h opj_version -DOPJ_STATIC && add_cppflags -DOPJ_STATIC; } }
++enabled libvive_audiotoolbox && { require libvive_audiotoolbox audiotoolbox_vive.h vive_at_format -lvive_audiotoolbox;
++                                 avcodec_extralibs="$avcodec_extralibs libvive_audiotoolbox_extralibs"; }
+ enabled libopenmpt        && require_pkg_config libopenmpt "libopenmpt >= 0.2.6557" libopenmpt/libopenmpt.h openmpt_module_create -lstdc++ && append libopenmpt_extralibs "-lstdc++"
+ enabled libopenvino       && { { check_pkg_config libopenvino openvino openvino/c/openvino.h ov_core_create && enable openvino2; } ||
+--- a/libavcodec/audiotoolboxdec.c
++++ b/libavcodec/audiotoolboxdec.c
+@@ -41,4 +41,7 @@
+ #endif
+ 
++#if CONFIG_LIBVIVE_AUDIOTOOLBOX
++#include <audiotoolbox_adapter.h>
++#else
+ typedef struct ATDecodeContext {
+     AVClass *av_class;
+@@ -587,4 +590,6 @@
+ }
+ 
++#endif
++
+ #define FFAT_DEC_CLASS(NAME) \
+     static const AVClass ffat_##NAME##_dec_class = { \
