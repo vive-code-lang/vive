@@ -1,0 +1,88 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Build the MSB lookup tables used by FFmpeg's explicit (code, length) VLCs.
+places: word
+arithmetic wrapping
+
+private fn radix src:bytes edit dst bins:mutbytes n shift
+  for i in 0..256
+    bins.u32le[i * 4] = 0
+  for i in 0..n
+    digit = (src.u32le[i * 8] >> shift) & 255
+    bins.u32le[digit * 4] = Word(bins.u32le[digit * 4]) + 1
+  next = 0
+  for i in 0..256
+    count = Word(bins.u32le[i * 4])
+    bins.u32le[i * 4] = next
+    next += count
+  for i in 0..n
+    digit = (src.u32le[i * 8] >> shift) & 255
+    at = Word(bins.u32le[digit * 4])
+    dst.u64le[at * 8] = src.u64le[i * 8]
+    bins.u32le[digit * 4] = at + 1
+
+private fn table edit cells:mutbytes start width big
+  for i in start..(start + (1 << width))
+    cells.u16(big)[4 * i] = 65535
+    cells.u16(big)[4 * i + 2] = 0
+
+private fn push stack:mutbytes depth base width skipped next end
+  at = depth * 20
+  stack.u32le[at] = base
+  stack.u32le[at + 4] = width
+  stack.u32le[at + 8] = skipped
+  stack.u32le[at + 12] = next
+  stack.u32le[at + 16] = end
+
+# Source pairs contain one- or two-byte native-endian codewords and lengths.
+# Each subtable receives the smallest sufficient lookup width within its parent width.
+fn ff_vlc_explicit pairs:bytes edit order twin bins stack cells:mutbytes, unit width first big -> finish
+  n = 0
+  for i in 0..(pairs.len / (2 * unit))
+    at = i * 2 * unit
+    length = if unit == 1 then Word(pairs[at + 1]) else Word(pairs.u16(big)[at + 2])
+    if length != 0
+      raw = if unit == 1 then Word(pairs[at]) else Word(pairs.u16(big)[at])
+      order.u64le[n * 8] = ((raw << (32 - length)) & 0xffffffff) | (i << 32) | (length << 48)
+      n += 1
+  radix(order, edit twin, edit bins, n, 0)?
+  radix(twin, edit order, edit bins, n, 8)?
+  radix(order, edit twin, edit bins, n, 16)?
+  radix(twin, edit order, edit bins, n, 24)?
+  table(edit cells, first, width, big)?
+  push(stack, 0, first, width, 0, 0, n)?
+  depth, tail = 1, first + (1 << width)
+  while depth
+    frame = (depth - 1) * 20
+    base = Word(stack.u32le[frame])
+    bits = Word(stack.u32le[frame + 4])
+    skip = Word(stack.u32le[frame + 8])
+    i = Word(stack.u32le[frame + 12])
+    end = Word(stack.u32le[frame + 16])
+    if i == end
+      depth -= 1
+    else
+      mask, shift = (1 << bits) - 1, 32 - skip - bits
+      code = Word(order.u32le[i * 8])
+      prefix = (code >> shift) & mask
+      remaining = Word(order[8 * i + 6]) - skip
+      if remaining <= bits
+        symbol = Word(order.u16le[i * 8 + 4])
+        for j in 0..(1 << (bits - remaining))
+          loc = 4 * (base + prefix + j)
+          cells.u16(big)[loc] = symbol
+          cells.u16(big)[loc + 2] = remaining
+        stack.u32le[frame + 12] = i + 1
+      else
+        j, maxlen = i + 1, remaining
+        while j < end && (Word(order.u32le[j * 8]) >> shift) == (code >> shift)
+          maxlen = max(maxlen, Word(order[j * 8 + 6]) - skip)
+          j += 1
+        sub = min(bits, maxlen - bits)
+        cells.u16(big)[4 * (base + prefix)] = tail - first
+        cells.u16(big)[4 * (base + prefix) + 2] = (0 - sub) & 65535
+        stack.u32le[frame + 12] = j
+        table(edit cells, tail, sub, big)?
+        push(stack, depth, tail, sub, skip + bits, i, j)?
+        tail += 1 << sub
+        depth += 1
+  return tail
