@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+places: word
+places src:bytes
+places dst history:mutbytes
+
+private ambient widen f64.from_f32
+private ambient nonnegative f32.le
+
+private fn sample_f32 bits -> value:f32
+  fp.from_bits value bits ?
+
+private fn sample_f64 bits -> value:f64
+  fp.from_bits value bits
+
+private fn wide_gain bits -> gain:f64
+  let narrow:f32
+  sample_f32 bits narrow ?
+  invoke widen narrow gain ?
+
+private fn crystal_inverse bits -> yes
+  let zero gain:f32, flag:word
+  fp.from_bits gain bits ?
+  fp.from_bits zero 0 ?
+  invoke nonnegative zero gain flag ?
+  if flag return 0
+  return 1
+
+static for (precision, layout, width, low, one, read_gain) in [
+  (f32, u32, 4, 0xbf800000, 0x3f800000, sample_f32),
+  (f64, u64, 8, 0xbff0000000000000, 0x3ff0000000000000, wide_gain)
+]
+  private ambient sharpen_{precision} precision.native_expr x0 + (x0 - x1) * x2
+  private ambient restore_{precision} precision.native_expr (x0 - x1 * x2) * x3
+  private ambient scale_{precision} precision.native_expr bits(one) / (-x0 + bits(one))
+  private ambient limit_{precision} precision.native_expr select(x0 > bits(low), select(x0 < bits(one), x0, bits(one)), bits(low))
+
+  # A planar call carries one history cell. Packed frames carry one cell
+  # per interleaved channel and wrap the history offset after each sample.
+  fn crystalizer_{precision} src dst history level clip big
+    let current prior gain scale next output:precision
+    guard width <= history.len, history.len & (width -% 1) == 0
+    guard dst.len % history.len == 0
+    if src.len != 0
+      guard src.len == dst.len
+    inverse = crystal_inverse(level)?
+    read_gain level gain ?
+    if inverse
+      invoke scale_{precision} gain scale ?
+    else
+      scale = gain
+    at = 0
+    lane = 0
+    while at < dst.len
+      if src.len == 0
+        bits = dst.layout(big)[at]?
+        goto decode
+      bits = src.layout(big)[at]?
+      decode:
+      previous = history.layout(big)[lane]?
+      sample_{precision} bits current ?
+      sample_{precision} previous prior ?
+      if inverse
+        invoke restore_{precision} current prior gain scale next ?
+        saved = next.bits
+      else
+        invoke sharpen_{precision} current prior gain next ?
+        saved = bits
+      history.layout(big)[lane] = saved
+      if clip
+        invoke limit_{precision} next output ?
+        result = output.bits
+        drop output
+      else
+        result = next.bits
+      dst.layout(big)[at] = result
+      drop current, prior, next
+      at +%= width
+      lane +%= width
+      if lane == history.len
+        lane = 0
