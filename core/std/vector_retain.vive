@@ -37,8 +37,7 @@ fn vector_retain_probe<T>(edit scan:ref<VectorRetain<T>>) -> item:ref<T>@scan
   cursor = &scan.cursor
   slice.open(first, cursor, 0, 1) else empty
   slice.get(item, first, 0) else release
-  drop(first)
-  drop(cursor)
+  drop first, cursor
   return
   release:
   drop(first)

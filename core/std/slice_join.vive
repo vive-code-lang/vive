@@ -119,8 +119,7 @@ fn slice_join_words(edit rows:slice<Vector<word>>, edit sep:slice<word>) -> dest
     buffer.len(length, inner)
     slice.open(contents, inner, 0, length) else bad_inner
     buffer.extend_from_slice(dest, contents) else bad_contents
-    drop(contents)
-    drop(inner)
+    drop contents, inner
     row +%= 1
   done:
   return
@@ -209,11 +208,9 @@ fn slice_join_finish<T>(rows, sep, take scan:SliceJoin<T>@rows&sep) -> dest:Vect
   let left:JoinRows<T>@rows, right:JoinSeparator<T>@sep
   with move scan as left right dest remaining in_gap
     guard remaining == 0
-    drop(left)
-    drop(right)
+    drop left, right
 
 fn slice_join_into_partial<T>(rows, sep, take scan:SliceJoin<T>@rows&sep) -> dest:Vector<T> ! scan
   let left:JoinRows<T>@rows, right:JoinSeparator<T>@sep, remaining in_gap
   unpack(scan, left, right, ..)
-  drop(left)
-  drop(right)
+  drop left, right

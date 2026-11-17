@@ -25,7 +25,7 @@ fn chained_capacity_grow(edit cap, val shift)
   divmod(max_slots, remainder, 0xffffffffffffffff, 3) ?
   guard cap <= (max_slots >>% shift)
   cap <<%= shift
-  select.lt(cap, cap, 4, 4, cap)
+  cap = max(cap, 4)
 
 fn chained_capacity_for(edit cap, need)
   shift = 1

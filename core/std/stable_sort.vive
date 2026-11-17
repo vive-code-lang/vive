@@ -117,10 +117,10 @@ fn vector_key_permutation<K,V>(edit vec) -> p:owner
     first = 0
     while first < n
       room = n -% first
-      select.lt(middle, width, room, width, room)
+      middle = min(width, room)
       middle = first +% middle
       room = n -% middle
-      select.lt(end, width, room, width, room)
+      end = min(width, room)
       end = middle +% end
       invoke sort_merge(vec, p, q, ..) else release_both
       first = end

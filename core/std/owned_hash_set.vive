@@ -162,7 +162,7 @@ fn set_shrink_to<K>(edit set, minimum)
     slots.capacity(cap, cells)
     if cap > minimum
       slots.len(live, cells)
-      select.lt(need, live, minimum, minimum, live)
+      need = max(live, minimum)
       cap = 0
       invoke chained_capacity_for(..) ?
       invoke set_rehash(.., cap) ?
@@ -245,7 +245,7 @@ fn set_replace<K>(edit set, take key) ! returned:HashSetReturned<K>
   slots.capacity(cap, cells)
   guard top < cap else insert
   at = mask +% 1
-  at = at +% top
+  at +%= top
   owner.store(meta, at, 0) else broken
   link = top +% 1
   owner.store(meta, pred, link) else broken
@@ -567,16 +567,14 @@ private fn set_lookup_bytes(edit set:ref<HashSet<PackedBytes>>, edit query:bytes
   invoke set_chain_key(.., idx, key) ?
   invoke packed_eq_bytes(key, query, equal) else invalid
   if equal != 1
-    drop(equal)
-    drop(key)
+    drop equal, key
     at = dirs +% idx
     drop(idx)
     goto probe
   pred = at
   return
   invalid:
-  drop(key)
-  drop(idx)
+  drop key, idx
   fail
 
 fn set_get<K>(edit set:ref<HashSet<K>>, edit query) -> key:ref<K>@set
@@ -691,8 +689,7 @@ fn set_drain_len<K>(edit drain:ref<HashSetDrain<K>>) -> count
   entries = &drain.entries
   cells = &entries.cells
   slots.len(count, cells)
-  drop(cells)
-  drop(entries)
+  drop cells, entries
 
 fn set_drain_next<K>(edit drain) -> key
   with edit drain as entries meta mask initial

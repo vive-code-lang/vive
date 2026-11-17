@@ -140,43 +140,43 @@ private fn map_grow cold(%Map)
   # Rebuild into a second owner. Keep the original map and arguments on refusal.
   guard mask < 72057594037927935 else failed
   tmp = mask +% 1
-  tmp = tmp *% 36
+  tmp *%= 36
   saved_hash = hash
   saved_value = value
   move(data, old)
   alloc(data, tmp) else restore
-  mask = mask *% 2
-  mask = mask +% 1
+  mask *%= 2
+  mask +%= 1
   scan = 0
   group_loop:
   tmp = mask >> 1
   if scan <= tmp
     pos = scan *% 2
     load(lanes, old, pos) else discard
-    lanes = lanes & 9259542123273814144
+    lanes &= 9259542123273814144
     while lanes != 0
       ctz(shift, lanes)
-      shift = shift & 56
+      shift &= 56
       # New group count equals the old two-word metadata area in words.
       pos = mask +% 1
       tmp = scan *% 16
-      pos = pos +% tmp
+      pos +%= tmp
       tmp = shift >> 2
-      pos = pos +% tmp
+      pos +%= tmp
       load(hash, old, pos) else discard
-      pos = pos +% 1
+      pos +%= 1
       load(value, old, pos) else discard
       invoke map_place() else discard
       tmp = lanes -% 1
-      lanes = lanes & tmp
-    scan = scan +% 1
+      lanes &= tmp
+    scan +%= 1
     goto group_loop
   release(old)
   hash = saved_hash
   value = saved_value
   return
   discard:
-  mask = mask >> 1
+  mask >>= 1
   release(data)
   restore:
   move(old, data)
@@ -205,7 +205,7 @@ fn map_get(%Map)
   invoke map_seek() else failed
   guard bits == 0 -> failed, found
   found:
-  pos = pos +% 1
+  pos +%= 1
   load(value, data, pos) else failed
   return
   failed:
@@ -215,23 +215,23 @@ fn map_erase(%Map)
   invoke map_seek() else failed
   guard bits == 0 -> failed, found
   found:
-  pos = pos +% 1
+  pos +%= 1
   load(value, data, pos) else failed
   pos = group *% 2
   shl(tmp, tag, shift)
-  ctrl = ctrl ^ tmp
+  ctrl ^= tmp
   store(data, pos, ctrl) else failed
   # Remove exactly this key's contribution to every preceding overflow count.
   scan = hash & mask
   while scan != group
     pos = scan *% 2
-    pos = pos +% 1
+    pos +%= 1
     load(tmp, data, pos) else failed
-    tmp = tmp -% 1
+    tmp -%= 1
     store(data, pos, tmp) else failed
-    scan = scan +% 1
-    scan = scan & mask
-  count = count -% 1
+    scan +%= 1
+    scan &= mask
+  count -%= 1
   return
   failed:
   fail

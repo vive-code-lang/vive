@@ -40,7 +40,7 @@ fn bits_read_le(src:bytes, edit pos, width) -> value
   byte = src[at]
   byte >>%= skip
   take = 8 -% skip
-  select.lt(take, left, take, left, take)
+  take = min(left, take)
   mask = 1 <<% take
   mask -%= 1
   byte &= mask

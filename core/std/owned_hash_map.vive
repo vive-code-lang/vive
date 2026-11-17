@@ -23,7 +23,7 @@ private fn hm_buckets(edit cap, need)
   if need > limit
     guard cap <= 9223372036854775807
     cap +%= cap
-    select.lt(cap, cap, 8, 8, cap)
+    cap = max(cap, 8)
     goto size
 
 # reserve counts live entries, rather than raw buckets.
@@ -147,7 +147,7 @@ fn map_shrink_to<K,V>(edit map, minimum)
     invoke hm_live_capacity(limit) either
     if limit > minimum
       slots.len(live, map.cells)
-      select.lt(need, live, minimum, minimum, live)
+      need = max(live, minimum)
       cap = 0
       invoke hm_buckets(..) ?
       invoke hm_rehash(map.cells, map.mask, cap) ?
@@ -371,8 +371,7 @@ private fn hm_lookup_bytes<V>(edit map:ref<HashMap<PackedBytes,V>>, edit query:b
   key = &bucket.key
   invoke packed_eq_bytes(key, query, equal) else invalid
   if equal != 1
-    drop(equal)
-    drop(bucket)
+    drop equal, bucket
     i = i +% 1 & mask
     goto probe
   pos = i
@@ -601,8 +600,7 @@ fn map_drain_finish_empty<K,V>(take drain) -> map ! drain
 fn map_drain_close<K,V>(take drain) -> map ! drain
   let key value
   while try invoke map_drain_next(..)
-    drop(key)
-    drop(value)
+    drop key, value
   invoke map_drain_finish_empty(..) ?
 
 # A filter owns the table until close. A visit owns its hole and resident key
@@ -754,8 +752,7 @@ private fn hm_disjoint_plan<K,V>(edit cells:ref<slots<HmBucket<K,V>>>, mask, edi
     j +%= 1
     goto distinct
     absent:
-    drop(hash)
-    drop(pos)
+    drop hash, pos
     marker = 0
     save:
     positions[i] = marker

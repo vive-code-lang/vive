@@ -52,7 +52,7 @@ fn bits_read: bits_signature
     n = src.len
     guard 8 <= n else fallback
     room = n -% 8
-    select.lt(at, room, at, room, at)
+    at = min(room, at)
     shift = at <<% 3
     bit = pos -% shift
     room = width +% bit

@@ -155,8 +155,7 @@ fn vector_order_at<T>(edit vec, a b, edit order)
   buffer.borrow(left, vec, a) else invalid
   buffer.borrow(right, vec, b) else release
   ref.cmp(order, left, right)
-  drop(right)
-  drop(left)
+  drop right, left
   return
   release:
   drop(left)

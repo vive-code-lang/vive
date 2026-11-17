@@ -299,8 +299,7 @@ private fn set_relation_merge<K>(edit left right:ref<BTreeMap<K,word>>, edit n m
   failed:
   yes = 0
   done:
-  drop(b)
-  drop(a)
+  drop b, a
   return
   bad_x:
   goto bad
@@ -490,8 +489,7 @@ private fn set_algebra_mode<K>(edit a b, request) -> mode
   right = &b.map
   invoke set_edge_order(left, 0, right, 1, lo) else bad
   invoke set_edge_order(left, 1, right, 0, hi) else bad
-  drop(right)
-  drop(left)
+  drop right, left
   guard lo != 2 else separated
   guard hi != 0 else separated
   if request != 1
@@ -522,8 +520,7 @@ private fn set_algebra_mode<K>(edit a b, request) -> mode
   ordinary:
   return request
   bad:
-  drop(right)
-  drop(left)
+  drop right, left
   fail
 
 private fn set_algebra_open<K>(edit a b, request) -> cursor
@@ -587,7 +584,7 @@ fn btree_set_algebra_size_hint<K>(a b, edit cursor) -> lower upper
         guard mode != 4 else left_bound
         guard mode != 5 else right_bound
         guard mode == 6 -> subtract, only_left
-      select.lt(lower, n, m, m, n)
+      lower = max(n, m)
       goto total
       either:
       lower = 0
@@ -596,7 +593,7 @@ fn btree_set_algebra_size_hint<K>(a b, edit cursor) -> lower upper
       goto done
       common:
       lower = 0
-      select.lt(upper, n, m, n, m)
+      upper = min(n, m)
       goto done
       subtract:
       lower = n -% m

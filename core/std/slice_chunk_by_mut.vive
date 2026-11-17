@@ -33,8 +33,7 @@ private fn adjacent_at<P,T>(edit view:slice<T>, edit policy, cut) -> together
   slice.get(left, view, previous) ?
   slice.get(right, view, cut) else held_left
   invoke chunk_mut_together(policy, left, right, together) else held_pair
-  drop(left)
-  drop(right)
+  drop left, right
   return
   held_pair:
   drop(right)
@@ -111,8 +110,7 @@ private fn visit_child_groups<P,T,V>(edit child, edit policy, edit visitor, edit
     drop(view)
     start = advance_group(edit first, edit end, size, back)?
     invoke slice_visit_mut_child_range(.., visitor) ?
-    drop(start)
-    drop(size)
+    drop start, size
   return
   held_view:
   drop(view)

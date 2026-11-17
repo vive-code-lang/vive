@@ -87,7 +87,7 @@ private fn order_median<T>(edit vec, lo hi, edit pivot)
   write = lo
   while group < hi
     length = hi -% group
-    select.lt(length, length, 5, length, 5)
+    length = min(length, 5)
     stop = group +% length
     invoke order_small(vec, group, stop) ?
     middle = (length >> 1) +% group

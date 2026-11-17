@@ -70,7 +70,7 @@ private fn utf8_window(val window room) -> used ! used, error:word
   used = 8
   return
   scalar_entry:
-  select.lt(limit, room, 8, room, 8)
+  limit = min(room, 8)
   used = 0
   scan:
   left = limit -% used
@@ -80,8 +80,8 @@ private fn utf8_window(val window room) -> used ! used, error:word
   if lead < 128
     mask = window & 0x8080808080808080
     clz(step, mask)
-    step = step >> 3
-    select.lt(step, left, step, left, step)
+    step >>= 3
+    step = min(left, step)
     goto advance
   consumed = 1
   guard lead < 194 -> malformed, lead_ok
@@ -95,8 +95,8 @@ private fn utf8_window(val window room) -> used ! used, error:word
     mask = window & 0xe0c0e0c0e0c0e0c0
     guard mask == 0xc080c080c080c080 else continuation
     mask = window & 0x1e001e001e001e00
-    mask = mask -% 0x0100010001000100
-    mask = mask & 0x8000800080008000
+    mask -%= 0x0100010001000100
+    mask &= 0x8000800080008000
     guard mask == 0 else continuation
     used = 8
     return
@@ -115,28 +115,28 @@ private fn utf8_window(val window room) -> used ! used, error:word
   # the number of valid bytes preceding its first invalid continuation.
   guard 1 < left else exhausted
   byte = window >> 48
-  byte = byte & 255
-  byte = byte -% low
-  high = high -% low
+  byte &= 255
+  byte -%= low
+  high -%= low
   guard byte <= high else malformed
   guard width == 2 -> scalar, third
   third:
   consumed = 2
   guard 2 < left else exhausted
   byte = window >> 40
-  byte = byte & 192
+  byte &= 192
   guard byte == 128 else malformed
   guard width == 3 -> scalar, fourth
   fourth:
   consumed = 3
   guard 3 < left else exhausted
   byte = window >> 32
-  byte = byte & 192
+  byte &= 192
   guard byte == 128 -> scalar, malformed
   scalar:
   step = width
   advance:
-  used = used +% step
+  used +%= step
   guard used == limit -> complete, more
   more:
   shl(shift, step, 3)
@@ -178,12 +178,11 @@ fn utf8_validate(edit src) -> valid ! valid, error:word
     invoke borrowed_prefix(src, valid, n, ..) else truncated
     invoke utf8_window(..) -> advance, invalid
     advance:
-    valid = valid +% used
-    drop(window)
-    drop(used)
+    valid +%= used
+    drop window, used
     goto scan
     invalid:
-    valid = valid +% used
+    valid +%= used
     fail
     truncated:
     error = 0
@@ -286,12 +285,11 @@ private fn validate_byte_vector(edit vec:ref<ByteVector>) -> valid ! valid, erro
     invoke byte_vector_prefix_word(vec, valid, window) else truncated
     invoke utf8_window(..) -> advance, invalid
     advance:
-    valid = valid +% used
-    drop(window)
-    drop(used)
+    valid +%= used
+    drop window, used
     goto scan
     invalid:
-    valid = valid +% used
+    valid +%= used
     fail
     truncated:
     error = 0
@@ -300,8 +298,7 @@ private fn validate_byte_vector(edit vec:ref<ByteVector>) -> valid ! valid, erro
 fn utf8_string_from_byte_vector(take vec:ByteVector) -> text ! vec, valid:word, error:word
   source = &vec
   invoke validate_byte_vector(source, ..) else invalid
-  drop(valid)
-  drop(source)
+  drop valid, source
   pack(text, vec)
   return
   invalid:
@@ -462,8 +459,7 @@ fn utf8_string_replace_from(edit text, val first stop, edit source:ref<Utf8Strin
   invoke byte_vector_replace_range(encoded, .., part) -> changed, unchanged
   changed:
   pack(text, encoded)
-  drop(part)
-  drop(input)
+  drop part, input
   return
   unchanged:
   pack(text, encoded)
@@ -549,12 +545,10 @@ fn utf8_string_equal_bytes(edit text:ref<Utf8String>, val start, edit pattern:re
   right = &pattern.encoded
   invoke byte_vector_equal_range(..) -> done, invalid
   done:
-  drop(right)
-  drop(left)
+  drop right, left
   return
   invalid:
-  drop(right)
-  drop(left)
+  drop right, left
   fail
 
 # The typed slice keeps the original string allocation borrowed, including

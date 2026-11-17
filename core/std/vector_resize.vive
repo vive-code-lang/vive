@@ -33,7 +33,7 @@ fn vector_resize_put<T>(edit edit, take item:T) -> remaining ! item
   guard need == 0 -> refused, append
   append:
   buffer.put(vec, item) else refused
-  need = need -% 1
+  need -%= 1
   remaining = need
   pack(edit, vec, need)
   return

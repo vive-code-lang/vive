@@ -68,8 +68,7 @@ fn byte_vector_get(edit vec:ref<ByteVector>, index) -> byte
   data = &vec.data
   buffer.borrow(cell, data, index) else held
   ref.u8(value, cell)
-  drop(cell)
-  drop(data)
+  drop cell, data
   u8.to_word(byte, value)
   return
   held:
@@ -83,7 +82,7 @@ fn byte_vector_prefix_word(edit vec:ref<ByteVector>, index) -> window
   size = byte_vector_len(edit vec)?
   guard index < size else refused
   width = size -% index
-  select.lt(width, width, 8, width, 8)
+  width = min(width, 8)
   invoke byte_vector_slice(vec, index, width, part) ?
   if width == 8
     slice.read(window, part, 0, u64be) else held
@@ -157,7 +156,7 @@ private fn octet_pair_position(edit part, val first second reverse) -> at
   select.eq(rank, reverse, 0, anchor, rank)
   guard rank > used else masks
   rank -%= 1
-  select.lt(used, used, rank, rank, used)
+  used = max(used, rank)
   masks:
   left = first *% 0x0101010101010101
   right = second *% 0x0101010101010101
@@ -329,8 +328,8 @@ private fn reserve_bytes(edit vec, val additional exact)
         next = needed
         goto grow
       next = cap +% cap
-      select.lt(next, next, needed, needed, next)
-      select.lt(next, next, 8, 8, next)
+      next = max(next, needed)
+      next = max(next, 8)
       grow:
       invoke rounded_capacity(next, rounded) ?
       buffer.reserve(data, rounded) ?
@@ -346,7 +345,7 @@ fn byte_vector_shrink_to(edit vec, val minimum)
   let physical
   with edit vec as data cap
     buffer.len(size, data)
-    select.lt(target, size, minimum, minimum, size)
+    target = max(size, minimum)
     guard target < cap else done
     invoke rounded_capacity(target, physical) ?
     buffer.shrink_to(data, physical) ?
@@ -531,16 +530,14 @@ fn byte_vector_equal_range(edit left:ref<ByteVector>, val start, edit right:ref<
     slice.read(x, a, i, u64be) else held
     slice.read(y, b, i, u64be) else held
     guard x == y else different
-    drop(x)
-    drop(y)
+    drop x, y
     i +%= 8
     goto next
   if remaining != 0
     slice.read(x, a, i, u8) else held
     slice.read(y, b, i, u8) else held
     guard x == y else different
-    drop(x)
-    drop(y)
+    drop x, y
     i +%= 1
     goto next
     different:
@@ -548,8 +545,7 @@ fn byte_vector_equal_range(edit left:ref<ByteVector>, val start, edit right:ref<
     goto ready
   equal = 1
   ready:
-  drop(b)
-  drop(a)
+  drop b, a
   return
   held:
   drop(b)
@@ -577,8 +573,7 @@ fn byte_vector_make_ascii_case_range(edit vec, val first stop upper)
       raw ^= toggle
       u8.from_word(byte, raw) else refused
       buffer.exchange(data, i, byte) else unplaced
-      drop(byte)
-      drop(raw)
+      drop byte, raw
       i +%= 1
     return
     unplaced:

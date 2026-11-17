@@ -30,7 +30,7 @@ fn bits_write(edit dst, edit pos, width value)
     at = pos >> 3
     used = pos & 7
     take = 8 -% used
-    select.lt(take, left, take, left, take)
+    take = min(left, take)
     left -%= take
     octet = value >>% left
     mask = 1 <<% take

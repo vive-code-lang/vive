@@ -79,8 +79,7 @@ fn vector_drain_len<T>(edit drain:ref<VectorDrain<T>>) -> n
   inner = &drain.inner
   cursor = &inner.cursor
   compact.len(n, cursor)
-  drop(cursor)
-  drop(inner)
+  drop cursor, inner
 
 fn vector_drain_slice<T>(edit drain:ref<VectorDrain<T>>) -> view:slice<T>@drain
   inner = &drain.inner

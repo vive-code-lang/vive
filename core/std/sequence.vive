@@ -77,7 +77,7 @@ fn seq_push_front(%Deque)
 private fn seq_position(%Deque)
   if index < length
     slot = head +% index
-    slot = slot & mask
+    slot &= mask
     return
   fail
 
@@ -101,9 +101,9 @@ fn seq_len(%Deque)
 fn seq_pop_back(%Deque)
   guard length == 0 -> failed, pop
   pop:
-  length = length -% 1
+  length -%= 1
   slot = head +% length
-  slot = slot & mask
+  slot &= mask
   load(value, data, slot) else failed
   return
   failed:
@@ -112,11 +112,11 @@ fn seq_pop_back(%Deque)
 fn seq_pop_front(%Deque)
   guard length == 0 -> failed, pop
   pop:
-  length = length -% 1
+  length -%= 1
   slot = head
   load(value, data, slot) else failed
-  head = head +% 1
-  head = head & mask
+  head +%= 1
+  head &= mask
   return
   failed:
   fail
@@ -139,7 +139,7 @@ fn vec_push(%Vector)
   invoke seq_grow() else failed
   store(data, length, value) else failed
   appended:
-  length = length +% 1
+  length +%= 1
   return
   failed:
   fail
@@ -147,7 +147,7 @@ fn vec_push(%Vector)
 fn vec_pop(%Vector)
   guard length == 0 -> failed, pop
   pop:
-  length = length -% 1
+  length -%= 1
   load(value, data, length) else failed
   return
   failed:

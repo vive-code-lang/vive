@@ -36,8 +36,7 @@ private fn slice_edge_match<T>(edit data pattern:slice<T>, back) -> same
     slice.get(a, data, at) else invalid
     slice.get(b, pattern, i) else release
     ref.eq(equal, a, b)
-    drop(a)
-    drop(b)
+    drop a, b
     guard equal != 0 else absent
     i +%= 1
   return 1
@@ -76,8 +75,7 @@ fn slice_is_sorted<T>(edit data:slice<T>) -> sorted
   slice.get(previous, data, j) else invalid
   slice.get(item, data, i) else release
   ref.cmp(order, previous, item)
-  drop(previous)
-  drop(item)
+  drop previous, item
   if order != 2
     i +%= 1
     goto next

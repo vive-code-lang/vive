@@ -34,8 +34,7 @@ fn deque_binary_search_by_key<P,T,K:ord>(edit data, edit policy, edit needle) ->
   invoke deque_binary_search_by(..) ?
   while try invoke deque_search_probe(..)
     invoke deque_project_order(..) else projection_refused
-    drop(item)
-    drop(key)
+    drop item, key
     invoke deque_search_answer(..) else pending_refused
     drop(order)
   invoke deque_search_result(..) else incomplete

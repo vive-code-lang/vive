@@ -16,7 +16,7 @@ fn deque_init<T>(?deq:Deque<T>, cap) -> deq
   guard cap <= size -> allocate, double
   double:
   guard size <= 9223372036854775807 else refused
-  size = size +% size
+  size +%= size
   goto round
   allocate:
   slots.init(cells, size) else refused
@@ -31,7 +31,7 @@ private fn deque_wrap(edit pos, cap)
   if pos < cap
     pos = pos
     return
-  pos = pos -% cap
+  pos -%= cap
   return
 
 places deq:Deque<T>
@@ -114,10 +114,10 @@ private fn deque_pop_end<T>(edit deq, ?item, front) -> item
   slots.capacity(cap, cells)
   if front != 0
     slots.take(cells, head, item) else empty
-    head = head +% 1
+    head +%= 1
     select.eq(head, head, cap, 0, head)
     goto done
-  len = len -% 1
+  len -%= 1
   pos = head +% len
   invoke deque_wrap(pos, cap) -> pos_wrapped, pos_wrapped
   pos_wrapped:
@@ -393,7 +393,7 @@ fn deque_runs<T>(edit deq:ref<Deque<T>>) -> first second:DequeRun<T>@deq
   ref.word(start, head)
   drop(head)
   a = cap -% start
-  select.lt(a, len, a, len, a)
+  a = min(len, a)
   b = len -% a
   zero = 0
   pack(first, start, a)
@@ -428,7 +428,7 @@ private fn deque_bound<T>(edit data, edit key:ref<T>, limit) -> pos
   ref.word(head, front)
   drop(front)
   first = cap -% head
-  select.lt(first, len, first, len, first)
+  first = min(len, first)
   guard first != len else left
   zero = 0
   slots.borrow(item, cells, zero) else invalid
@@ -881,9 +881,9 @@ private fn deque_drain_end<T>(edit drain, ?item, reverse) -> item
   pos_wrapped:
   slots.take(cells, pos, item) else empty
   if reverse == 0
-    front = front +% 1
+    front +%= 1
     goto done
-  back = back -% 1
+  back -%= 1
   done:
   pack(drain, ..)
   return
@@ -956,7 +956,7 @@ fn deque_binary_search_by<T>(edit data) -> scan:DequeSearch<T>@data
   ref.word(start, head)
   drop(head)
   size = cap -% start
-  select.lt(size, len, size, len, size)
+  size = min(len, size)
   back = len -% size
   offset = 0
   found = 0

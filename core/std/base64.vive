@@ -132,7 +132,7 @@ fn base64_store_prefix(dst, edit at, value count)
   guard 1 < count else done
   room = cap -% at
   size = count -% 1
-  select.lt(size, room, size, room, size)
+  size = min(room, size)
   guard size != 0 else done
   if size == 1
     datum = value >> 16
@@ -194,7 +194,7 @@ fn base64_decode_prefix(src, edit dst, table) -> consumed written
     field = 0
   groups = n >> 4
   divmod(fit, rem, cap, 12) ?
-  select.lt(groups, groups, fit, groups, fit)
+  groups = min(groups, fit)
   limit = groups <<% 4
   bulk:
   guard pos < limit else next
@@ -234,7 +234,7 @@ fn base64_decode_prefix(src, edit dst, table) -> consumed written
     shift -%= 8
     read +%= 1
   base64_read_quad(table, word, edit value, edit count)?
-  select.lt(count, left, count, left, count)
+  count = min(left, count)
   base64_store_prefix(dst, edit out, value, count)?
   pos +%= count
   done:

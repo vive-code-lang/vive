@@ -199,8 +199,7 @@ private fn first_shared_duplicate<P,T>(edit data:ref<Vector<T>>, edit policy) ->
   buffer.len(start, data)
   return
   refused:
-  drop(left)
-  drop(right)
+  drop left, right
   fail
 
 private fn match_shared_resident<P,T>(edit policy, edit later, edit earlier:ref<T>) -> same
@@ -237,8 +236,7 @@ fn vector_dedup_by_ref<P,T>(edit vec, edit policy)
   first_discard:
   invoke settle_vector_dedup_value(policy, later) -> read_first, failed_disposal
   changed:
-  drop(same)
-  drop(earlier_view)
+  drop same, earlier_view
   keep:
   compact.keep(cursor, earlier) -> advance, keep
   advance:

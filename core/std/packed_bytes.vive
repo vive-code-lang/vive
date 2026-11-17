@@ -165,7 +165,7 @@ fn packed_store_prefix(edit key:PackedBytes, val index wire count)
     slot = index >> 3
     offset = index & 7
     room = 8 -% offset
-    select.lt(first, count, room, count, room)
+    first = min(count, room)
     invoke replace_octets(.., first, wire) ?
     guard first != count else done
     rest = count -% first
@@ -235,7 +235,7 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
   offset = to & 7
   if offset != 0
     step = 8 -% offset
-    select.lt(step, left, step, left, step)
+    step = min(left, step)
     invoke packed_prefix_word(source, from, limit, wire) else restore
     write_slot = to >> 3
     invoke replace_octets(data, write_slot, offset, step, wire) else restore
@@ -326,12 +326,12 @@ fn packed_ascii_end(edit key, start limit) -> next
   value &= 0x8080808080808080
   if value == 0
     step = 8 -% skip
-    select.lt(step, room, step, room, step)
+    step = min(room, step)
     at +%= step
     goto scan
   clz(step, value)
   step >>= 3
-  select.lt(step, room, step, room, step)
+  step = min(room, step)
   at +%= step
   done:
   drop(data)
@@ -370,14 +370,12 @@ fn packed_starts_with(edit key prefix:ref<PackedBytes>) -> found
   different:
   found = 0
   done:
-  drop(b)
-  drop(a)
+  drop b, a
   return
   too_short:
   return 0
   invalid:
-  drop(b)
-  drop(a)
+  drop b, a
   refused:
   fail
 

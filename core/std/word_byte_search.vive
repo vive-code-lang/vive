@@ -44,8 +44,7 @@ private fn group_has_byte(edit group:slice<word>, val count repeated) -> any
     drop(cell)
     mask = word_byte_equal_lanes(value, repeated)?
     bits |= mask
-    drop(mask)
-    drop(value)
+    drop mask, value
     i +%= 1
   select.eq(any, bits, 0, 0, 1)
 
@@ -83,8 +82,7 @@ private fn find_words(edit words, val wanted reverse) -> at
     slice.open(group, words, start, 32) ?
     invoke group_has_byte(group, 32, ..) else held
     guard any != 1 else locate
-    drop(any)
-    drop(group)
+    drop any, group
     used +%= 32
     goto blocks
   select.eq(start, reverse, 0, used, 0)
@@ -147,8 +145,7 @@ fn word_byte_window_find_pair(edit words, edit view, val first second reverse) -
   a |= second
   if value == a
     return start
-  drop(a)
-  drop(value)
+  drop a, value
   select.eq(lead, reverse, 0, first, second)
   select.eq(other, reverse, 0, second, first)
   found = word_byte_window_find(edit words, edit view, lead, reverse)?
@@ -170,14 +167,14 @@ fn word_byte_window_find_pair(edit words, edit view, val first second reverse) -
   select.eq(rank, reverse, 0, found, rank)
   guard rank > used else masks
   rank -%= 1
-  select.lt(used, used, rank, rank, used)
+  used = max(used, rank)
   masks:
   left = first *% 0x0101010101010101
   right = second *% 0x0101010101010101
   group:
   remaining = positions -% used
   guard remaining != 0
-  select.lt(width, remaining, 8, remaining, 8)
+  width = min(remaining, 8)
   start = remaining -% width
   select.eq(start, reverse, 0, used, start)
   next = start +% 1

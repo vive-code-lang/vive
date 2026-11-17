@@ -101,7 +101,7 @@ private fn stable_in_place<P,T>(edit child, edit policy, val n)
   if room > width
     middle = first +% width
     room = n -% middle
-    select.lt(take, room, width, room, width)
+    take = min(room, width)
     end = middle +% take
     invoke stable_merge_runs<P,T>(..) ?
     first = end
@@ -196,10 +196,10 @@ private fn stable_index_plan<P,T>(edit data, edit policy, edit p q:owner, val n)
   first = 0
   while first < n
     room = n -% first
-    select.lt(middle, width, room, width, room)
+    middle = min(width, room)
     middle = first +% middle
     room = n -% middle
-    select.lt(end, width, room, width, room)
+    end = min(width, room)
     end = middle +% end
     invoke stable_merge_indices<P,T>(data, policy, p, q, ..) ?
     first = end
@@ -254,8 +254,7 @@ fn slice_sort_by<P,T>(edit child, edit policy)
     goto apply
   invoke stable_index_plan<P,T>(..) else bad_plan
   apply:
-  drop(q)
-  drop(data)
+  drop q, data
   invoke stable_apply<T>(..) else bad_apply
   drop(p)
   done:
@@ -274,8 +273,7 @@ fn slice_sort_by<P,T>(edit child, edit policy)
   invoke stable_in_place<P,T>(..) ?
   return
   bad_plan:
-  drop(p)
-  drop(q)
+  drop p, q
   bad_view:
   drop(data)
   fail
@@ -303,7 +301,7 @@ private fn cache_project_all<P,T,K:ord>(edit data, edit policy, edit keys:Vector
     pack(unit)
     pack(pending, key, unit)
     buffer.put(keys, pending) else unplaced
-    i = i +% 1
+    i +%= 1
   complete = 1
   return
   failed_item:
@@ -358,8 +356,7 @@ fn slice_sort_by_cached_key<P,T,K:ord>(edit child, edit policy)
     invoke apply_cached_plan<T>(..) ?
   return
   unplaced:
-  drop(pending)
-  drop(keys)
+  drop pending, keys
   close_view:
   drop(data)
   fail
@@ -423,8 +420,7 @@ private fn cached_word_at(edit keys, val i) -> value
   buffer.borrow(pair, keys, i) ?
   key = &pair.key
   ref.word(value, key)
-  drop(key)
-  drop(pair)
+  drop key, pair
 
 private fn cached_word_indices(edit keys) -> p
   let seed key count index
@@ -531,8 +527,7 @@ private fn cached_word_run(edit keys, val first n) -> stop reverse
   done:
   return
   refused:
-  drop(stop)
-  drop(reverse)
+  drop stop, reverse
   fail
 
 # Each source cursor names the next key in ascending order, even when its
@@ -562,11 +557,9 @@ private fn cached_merge_word_runs(edit keys, val middle n left_reverse right_rev
       invoke cached_word_at(keys, left, a) else failed
       invoke cached_word_at(keys, right, b) else failed
       if a <= b
-        drop(a)
-        drop(b)
+        drop a, b
         goto take_left
-      drop(a)
-      drop(b)
+      drop a, b
     owner.store(p, at, right) else failed
     j +%= 1
     goto stored

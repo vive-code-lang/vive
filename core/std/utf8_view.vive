@@ -559,22 +559,22 @@ private fn ascii_cached_edge(edit text, val lo hi reverse spaces, edit cache:Asc
     room = stop -% first
     if reverse == 0
       available = 8 -% lane
-      select.lt(available, room, available, room, available)
+      available = min(room, available)
       shift = lane <<% 3
       bits <<%= shift
       clz(run, bits)
       run >>= 3
-      select.lt(shift, run, available, run, available)
+      shift = min(run, available)
       first +%= shift
       guard run < available -> finish, scan
     available = lane +% 1
-    select.lt(available, room, available, room, available)
+    available = min(room, available)
     shift = 7 -% lane
     shift <<%= 3
     bits >>%= shift
     ctz(run, bits)
     run >>= 3
-    select.lt(shift, run, available, run, available)
+    shift = min(run, available)
     stop -%= shift
     guard run < available else scan
     finish:
@@ -715,7 +715,7 @@ fn utf8_lines_clone(text, edit iter) -> copy:Utf8Lines@text
 private fn line_feed(edit text, val start count reverse) -> offset
   let word
   guard count != 0
-  select.lt(width, count, 8, count, 8)
+  width = min(count, 8)
   rest = count -% width
   base = start +% rest
   select.eq(base, reverse, 0, start, base)
@@ -825,8 +825,7 @@ private fn unicode_space_edge(edit text, val lo hi reverse spaces) -> edge
   invoke utf8_char_indices_next_back(..) -> decoded, held
   decoded:
   invoke utf8_scalar_is_whitespace(scalar, space) else held_scalar
-  drop(scalar)
-  drop(index)
+  drop scalar, index
   unpack(chars, base, ..)
   select.eq(next, reverse, 0, front, back)
   classify:

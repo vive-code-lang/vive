@@ -36,7 +36,7 @@ private fn chunks_exact_new<T>(edit data, width reverse) -> iter
 private fn chunks_take<T>(edit data, edit front stop, width, edit short count, reverse back) -> view
   guard count != 0
   span = stop -% front
-  select.lt(size, span, width, span, width)
+  size = min(span, width)
   if back != 0
     select.eq(size, short, 0, size, short)
   right = reverse ^ back

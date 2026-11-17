@@ -87,7 +87,7 @@ fn word_byte_window_words(edit words, edit view) -> head, middle:slice<word>@wor
   size = count
   pack(view, ..)
   lead = 8 -% (base & 7) & 7
-  select.lt(lead, size, lead, size, lead)
+  lead = min(size, lead)
   rest = size -% lead
   n = rest >> 3
   base = base +% lead >> 3

@@ -4,7 +4,7 @@ fn bits_reverse16(edit value:word)
   rest = value
   for i in 0..16
     rev = (rev *% 2) | (rest & 1)
-    rest = rest >> 1
+    rest >>= 1
   value = rev
   return
 

@@ -17,7 +17,7 @@ private fn tree_words(cap, edit words)
 
 fn btree_init<K,V>(?tree:BTreeMap<K,V>, reserve) -> tree
   let nodes:owner, entries:slots<KeyValue<K,V>>, links:owner, root, top_node, free_node, top, free, cap, words
-  select.lt(cap, reserve, 4, 4, reserve)
+  cap = max(reserve, 4)
   words = 0
   invoke tree_words(cap, words) else refused
   owner.new(nodes, words) else refused
@@ -74,8 +74,7 @@ private fn tree_key_order<K,V>(edit nodes, edit entries, edit needle, at, edit h
   slots.borrow(pair, entries, hit) ?
   key = &pair.key
   ref.cmp(order, key, needle)
-  drop(key)
-  drop(pair)
+  drop key, pair
 
 # Check the rightmost key first. Ascending insertions and queries beyond a
 # subtree can select its last child after one comparison. On a miss, pos is
@@ -136,7 +135,7 @@ fn btree_contains<K,V>(edit tree:BTreeMap<K,V>, edit query:K) -> found
 private fn tree_grow<K,V>(edit nodes links, edit entries, cap)
   guard cap <= 9223372036854775807
   next = cap +% cap
-  select.lt(next, next, 4, 4, next)
+  next = max(next, 4)
   words = 0
   invoke tree_words(next, words) ?
   owner.grow(nodes, words) ?
@@ -270,8 +269,8 @@ fn btree_try_insert<K,V>(edit tree:BTreeMap<K,V>, take key, take value) ! key va
     guard tree.free == 0 else locate
     capacity:
     slots.capacity(cap, tree.entries)
-    guard !(tree.top < cap) else locate
-    guard !(tree.root == 0) else grow
+    guard tree.top >= cap else locate
+    guard tree.root != 0 else grow
     invoke tree_find(tree.nodes, tree.entries, needle, tree.root, .., slot) -> refused_loan, grow
     grow:
     invoke tree_grow(tree.nodes, tree.links, tree.entries, cap) else refused_loan
@@ -532,8 +531,7 @@ fn btree_take<K,V>(edit tree:BTreeMap<K,V>, edit query:K) -> item
 fn btree_release_empty<K,V>(take tree:BTreeMap<K,V>) ! tree
   with move tree as nodes entries links root top_node free_node top free
     slots.release_empty(entries) ?
-    drop(links)
-    drop(nodes)
+    drop links, nodes
 
 private fn btree_pop_end<K,V>(edit tree:BTreeMap<K,V>, last) -> item
   with edit tree
@@ -667,8 +665,7 @@ private fn tree_cursor_bound<K,V>(take tree:BTreeMap<K,V>, edit query:K, exclusi
   pack(cur, .., direction)
   return
   clear:
-  drop(needle)
-  drop(path)
+  drop needle, path
   goto refused
   bad_view:
   drop(view)
@@ -744,8 +741,7 @@ fn btree_visit_cmp<K,V>(edit visit, edit query:K) -> order
     a = &key
     b = &query
     ref.cmp(order, a, b)
-    drop(b)
-    drop(a)
+    drop b, a
 
 private fn tree_restore<K,V>(edit tree:BTreeMap<K,V>, edit slot, take key, take value) ! key value
   let item
@@ -906,12 +902,10 @@ fn btree_get_key_value<K,V>(edit tree, edit query) -> pair
   ref.load(node, nodes, at) else missing
   guard node == 0 -> missing, scan
   found:
-  drop(entries)
-  drop(nodes)
+  drop entries, nodes
   return
   missing:
-  drop(entries)
-  drop(nodes)
+  drop entries, nodes
   fail
 
 # Return the closest resident at or beyond the query in the chosen direction.
@@ -962,12 +956,10 @@ fn btree_bound<K,V>(edit tree, edit query, exclusive reverse) -> pair
   ref.load(slot, nodes, candidate) else missing
   slots.borrow(pair, entries, slot) else missing
   found:
-  drop(entries)
-  drop(nodes)
+  drop entries, nodes
   return
   missing:
-  drop(entries)
-  drop(nodes)
+  drop entries, nodes
   fail
 
 fn btree_get<K,V>(edit tree, edit query) -> value:ref<V>@tree
@@ -1041,8 +1033,7 @@ private fn tree_side_end<K,V>(edit tree, reverse) -> side, handle
   drop(nodes)
   return
   bad_side:
-  drop(side)
-  drop(handle)
+  drop side, handle
   goto bad_nodes
   bad_path:
   drop(path)
@@ -1099,12 +1090,10 @@ private fn tree_side_bound<K,V>(edit tree, edit query, strict reverse) -> side, 
   drop(nodes)
   return
   bad_side:
-  drop(side)
-  drop(handle)
+  drop side, handle
   goto bad_nodes
   bad_path:
-  drop(entries)
-  drop(path)
+  drop entries, path
   bad_nodes:
   drop(nodes)
   fail
@@ -1568,8 +1557,7 @@ fn btree_read_next<K,V>(edit tree, edit cursor) -> pair
     drop(nodes)
     return
     bad:
-    drop(nodes)
-    drop(pair)
+    drop nodes, pair
     absent:
     fail
 
@@ -1625,8 +1613,7 @@ fn btree_into_next_back<K,V>(edit iter) -> pair:KeyValue<K,V>
 fn btree_into_release_empty<K,V>(take iter) ! iter
   with move iter as nodes entries path root split front back
     slots.release_empty(entries) ?
-    drop(path)
-    drop(nodes)
+    drop path, nodes
 
 # Recover the empty map using its three original allocations. An occupied
 # iterator retains its position on refusal. Allocating a node initializes
@@ -1680,8 +1667,7 @@ private fn tree_into_drain<K,V>(edit iter)
   let pair:KeyValue<K,V>, key, value
   while try invoke btree_into_next(..)
     unpack(pair, key, value)
-    drop(key)
-    drop(value)
+    drop key, value
 
 # Preserve the original capacity when the caller intends to refill it.
 fn btree_clear_reuse<K,V>(edit tree:BTreeMap<K,V>)
@@ -1787,7 +1773,7 @@ private fn tree_repack(edit nodes links, edit head, count, edit root top)
   if rem != 0
     children +%= 1
   select.eq(minimum, node, root, 2, 5)
-  select.lt(children, children, minimum, minimum, children)
+  children = max(children, minimum)
   keys = children -% 1
   nodes[node] = keys
   total = n -% keys
@@ -1945,15 +1931,13 @@ fn btree_retain_read_next<K,V>(take scan) -> visit:BTreeReadVisit<K,V> ! scan
   view = &tree
   nodes = &view.nodes
   invoke tree_advance(..) else exhausted
-  drop(nodes)
-  drop(view)
+  drop nodes, view
   pack(cur, ..)
   pack(scan, cur, ..)
   pack(visit, ..)
   return
   exhausted:
-  drop(nodes)
-  drop(view)
+  drop nodes, view
   pack(cur, ..)
   pack(scan, cur, ..)
   fail
@@ -2089,17 +2073,15 @@ private fn tree_split_count<K,V>(edit tree, edit query) -> count high_side
     select.eq(lower, high, 0, size, other)
     upper = total -% lower
     high_side = upper < lower
-    select.lt(count, upper, lower, upper, lower)
+    count = min(upper, lower)
     goto done
   high_side = 1
   count = 0
   done:
-  drop(entries)
-  drop(nodes)
+  drop entries, nodes
   return
   failed:
-  drop(entries)
-  drop(nodes)
+  drop entries, nodes
   fail
 
 # pop_end already visits the smaller partition in key order. Its j-th
@@ -2342,8 +2324,7 @@ fn btree_append<K,V>(edit tree other:BTreeMap<K,V>)
     flush_right:
     invoke tree_append_put(.., b) -> right_rest, flush_right
     index:
-    drop(right_view)
-    drop(left_view)
+    drop right_view, left_view
     pack(left, left_nodes, left_entries, left_path, left_root, left_split, left_depth, left_back)
     pack(right, right_nodes, right_entries, right_path, right_root, right_split, right_depth, right_back)
     release_left:

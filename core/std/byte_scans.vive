@@ -25,7 +25,7 @@ fn ascii_prefix_length(data:bytes) -> count:word
 fn byte_common_prefix(a b:bytes) -> count:word
   n = a.len
   m = b.len
-  select.lt(n, n, m, n, m)
+  n = min(n, m)
   i = 0
   guard n != 0 else done
   x = a[0]
