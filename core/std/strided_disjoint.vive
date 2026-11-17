@@ -3,6 +3,8 @@ import strided_range.vive
 
 places: word
 
+arithmetic wrapping
+
 # The half-open address range covering rows in increasing address order.
 # A read may have overlapping rows. Empty views touch no address.
 fn byte_rows_end(base width rows pitch) -> end
@@ -12,7 +14,7 @@ fn byte_rows_end(base width rows pitch) -> end
   limit = 0xffffffffffffffff
   valid = byte_rows_within(base, limit, width, rows, pitch)?
   guard valid == 1
-  return base +% ((rows -% 1) *% pitch +% width)
+  return base + ((rows - 1) * pitch + width)
   empty:
   end = base
 
@@ -35,17 +37,17 @@ fn byte_rows_relation(left lwidth lrows lpitch right rwidth rrows rpitch) -> kin
   bn = rrows
   row:
   if a <= b
-    end = a +% lwidth
+    end = a + lwidth
     guard end <= b else overlap
-    an -%= 1
+    an -= 1
     guard an != 0 else interleaved
-    a +%= lpitch
+    a += lpitch
     goto row
-  end = b +% rwidth
+  end = b + rwidth
   guard end <= a else overlap
-  bn -%= 1
+  bn -= 1
   guard bn != 0 else interleaved
-  b +%= rpitch
+  b += rpitch
   goto row
   separate:
   return 0

@@ -166,25 +166,27 @@ private fn map_grow cold(%Map)
   failed:
   fail
 
+arithmetic wrapping
+
 fn map_put(%Map)
   invoke map_seek() ?
   if bits != 0
-    pos = pos +% 1
+    pos = pos + 1
     store(data, pos, value) ?
     return
-  tmp = mask +% 1
-  tmp = tmp *% 6
+  tmp = mask + 1
+  tmp = tmp * 6
   if !(count < tmp)
     invoke map_grow() ?
   invoke map_place() ?
-  count = count +% 1
+  count = count + 1
   return
 
 fn map_get(%Map)
   invoke map_seek() else failed
   guard bits == 0 -> failed, found
   found:
-  pos +%= 1
+  pos += 1
   load(value, data, pos) else failed
   return
   failed:
@@ -194,23 +196,23 @@ fn map_erase(%Map)
   invoke map_seek() else failed
   guard bits == 0 -> failed, found
   found:
-  pos +%= 1
+  pos += 1
   load(value, data, pos) else failed
-  pos = group *% 2
+  pos = group * 2
   shl(tmp, tag, shift)
   ctrl ^= tmp
   store(data, pos, ctrl) else failed
   # Remove exactly this key's contribution to every preceding overflow count.
   scan = hash & mask
   while scan != group
-    pos = scan *% 2
-    pos +%= 1
+    pos = scan * 2
+    pos += 1
     load(tmp, data, pos) else failed
-    tmp -%= 1
+    tmp -= 1
     store(data, pos, tmp) else failed
-    scan +%= 1
+    scan += 1
     scan &= mask
-  count -%= 1
+  count -= 1
   return
   failed:
   fail

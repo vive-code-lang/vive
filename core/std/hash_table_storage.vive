@@ -1,15 +1,17 @@
 places: word
 
+arithmetic wrapping
+
 # An owning chained table reserves two bucket heads and one link per slot.
 # Grow before transferring any resident. The directory is always a power of
 # two, so hashing into it requires only its mask.
 fn chained_storage<T>(?cells:slots<T>, ?meta:owner, cap, ?mask) -> cells meta mask
   let dirs words
-  dirs = cap +% cap
-  words = dirs +% cap
+  dirs = cap + cap
+  words = dirs + cap
   slots.init(cells, cap) else refused
   owner.new(meta, words) else release_cells
-  mask = dirs -% 1
+  mask = dirs - 1
   return
   release_cells:
   slots.release_empty(cells) else broken
@@ -23,8 +25,8 @@ fn chained_storage<T>(?cells:slots<T>, ?meta:owner, cap, ?mask) -> cells meta ma
 # Each limit is derived from the three metadata words per resident.
 fn chained_capacity_grow(edit cap, val shift)
   divmod(max_slots, remainder, 0xffffffffffffffff, 3) ?
-  guard cap <= (max_slots >>% shift)
-  cap <<%= shift
+  guard cap <= (max_slots >> shift)
+  cap <<= shift
   cap = max(cap, 4)
 
 fn chained_capacity_for(edit cap, need)

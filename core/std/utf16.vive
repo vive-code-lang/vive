@@ -16,6 +16,8 @@ private fn read_utf16_unit(edit data, val index) -> value
   absent:
   fail
 
+arithmetic wrapping
+
 private fn decode_utf16(edit data, val lossy) -> text
   let first second, scalar:Utf8Scalar
   slice.len(n, data)
@@ -23,16 +25,16 @@ private fn decode_utf16(edit data, val lossy) -> text
   i = 0
   while i < n
     invoke read_utf16_unit(data, i, first) else failed
-    i +%= 1
+    i += 1
     guard first >= 55296, 57343 >= first else basic
     guard first < 56320 else malformed
     invoke read_utf16_unit(data, i, second) else malformed
     guard second >= 56320, 57343 >= second else unpaired
-    i +%= 1
-    value = first -% 55296
-    value <<%= 10
-    second -%= 56320
-    value = value +% second +% 65536
+    i += 1
+    value = first - 55296
+    value <<= 10
+    second -= 56320
+    value = value + second + 65536
     drop(second)
     goto emit
     unpaired:

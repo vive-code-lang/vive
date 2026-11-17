@@ -4,6 +4,8 @@ places: word
 
 places src:bytes
 
+arithmetic wrapping
+
 fn ascii_skip_space(src, at, edit next)
   size = src.len
   pos = at
@@ -11,9 +13,9 @@ fn ascii_skip_space(src, at, edit next)
   guard pos < size else done
   c = src.u8[pos]
   guard c != 32 else space
-  guard (c -% 9) < 5 else done
+  guard (c - 9) < 5 else done
   space:
-  pos +%= 1
+  pos += 1
   goto loop
   done:
   next = pos
@@ -26,19 +28,19 @@ private fn ascii_scan_uint(src, at limit saturate) -> next value overflow
   large = 0
   loop:
   guard pos < size else finish
-  digit = (src.u8[pos]) -% 48
+  digit = (src.u8[pos]) - 48
   guard digit < 10 else finish
   guard n >= max_prefix else decimal
   guard n == max_prefix, digit <= last_digit else clamp
   decimal:
-  n = n *% 10 +% digit
+  n = n * 10 + digit
   goto advance
   clamp:
   if saturate != 0
     n = limit
     large = 1
     advance:
-    pos +%= 1
+    pos += 1
     goto loop
     finish:
     guard at < pos
@@ -55,11 +57,11 @@ fn ascii_uint_exact(src, at limit) -> next value
   next, value, overflow = ascii_scan_uint(src, at, limit, 0)?
 
 fn ascii_radix_digit(byte, edit value)
-  digit = byte -% 48
+  digit = byte - 48
   if digit >= 10
-    digit = (byte | 32) -% 97
+    digit = (byte | 32) - 97
     if digit < 26
-      value = digit +% 10
+      value = digit + 10
       return
     fail
   value = digit
@@ -78,7 +80,7 @@ fn ascii_decimal_width(value) -> digits
   digits = 0
   remaining = value
   repeat
-    digits +%= 1
+    digits += 1
     remaining /= 10
   until remaining == 0
 
@@ -87,13 +89,13 @@ fn ascii_decimal_width(value) -> digits
 fn ascii_write_decimal(dst:mutbytes, at value) -> end
   stop, remaining = at, value
   repeat
-    stop +%= 1
+    stop += 1
     remaining /= 10
   until remaining == 0
   pos, remaining = stop, value
   repeat
     divmod(remaining, digit, remaining, 10) ?
-    pos -%= 1
-    dst[pos] = digit +% 48
+    pos -= 1
+    dst[pos] = digit + 48
   until remaining == 0
   return stop

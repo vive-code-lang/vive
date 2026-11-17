@@ -5,10 +5,12 @@ private record LinkedList<T> entries:slots<T> links:owner first:word last:word t
 
 places: word
 
+arithmetic wrapping
+
 fn list_init<T>(?list:LinkedList<T>, capacity) -> list
   let entries:slots<T>, links:owner, words, first, last, top, free
   guard capacity <= 9223372036854775807 else refused
-  words = capacity +% capacity
+  words = capacity + capacity
   owner.new(links, words) else refused
   slots.init(entries, capacity) else clear
   static for source in [first, last, top, free]
@@ -55,13 +57,13 @@ private fn list_storage<T>(edit entries, edit links, capacity)
   grow:
   guard capacity <= 9223372036854775807
   if cap <= 4611686018427387903
-    next = cap +% cap
+    next = cap + cap
     next = max(next, 4)
     next = max(next, capacity)
     goto allocate
   next = capacity
   allocate:
-  words = next +% next
+  words = next + next
   owner.grow(links, words) ?
   slots.reserve(entries, next) ?
   done:
@@ -75,22 +77,22 @@ private fn list_connect(edit links, edit first last, left right)
   if left == 0
     first = right
     goto other
-  at = left -% 1
-  at <<%= 1
-  at +%= 1
+  at = left - 1
+  at <<= 1
+  at += 1
   links[at] = right
   other:
   if right == 0
     last = left
     return
-  at = right -% 1
-  at <<%= 1
+  at = right - 1
+  at <<= 1
   links[at] = left
 
 private fn list_neighbor(edit links, node direction, edit other)
-  at = node -% 1
-  at <<%= 1
-  at +%= direction
+  at = node - 1
+  at <<= 1
+  at += direction
   other = links[at]?
 
 private fn list_insert_between<T>(edit entries, edit links, edit first last top free, left right, take item) ! item
@@ -98,9 +100,9 @@ private fn list_insert_between<T>(edit entries, edit links, edit first last top 
   if free == 0
     slots.capacity(cap, entries)
     if top >= cap
-      next = top +% 1
+      next = top + 1
       invoke list_storage(.., next) ?
-    node = top +% 1
+    node = top + 1
     goto attach
   node = free
   direction = 1
@@ -108,7 +110,7 @@ private fn list_insert_between<T>(edit entries, edit links, edit first last top 
   attach:
   invoke list_connect(.., node) ?
   invoke list_connect(.., node, right) ?
-  index = node -% 1
+  index = node - 1
   slots.put(entries, index, item) ?
   select.eq(top, free, 0, node, top)
   free = next_free
@@ -118,6 +120,8 @@ private fn list_push_end<T>(edit list, take item, front) ! item
     select.eq(left, front, 0, last, 0)
     select.eq(right, front, 0, 0, first)
     invoke list_insert_between(..) ?
+
+arithmetic checked
 
 static for (kind, value) in [(front, 1), (back, 0)]
   fn list_push_{kind}<T>(edit list, take item) ! item
@@ -468,20 +472,22 @@ fn list_iter_len<T>(list:ref<LinkedList<T>>, edit iter:ListIter<T>@list) -> n
   with edit iter as front back left
     n = left
 
+arithmetic wrapping
+
 private fn list_iter_step<T>(edit list:ref<LinkedList<T>>, edit iter:ListIter<T>@list, reverse) -> item:ref<T>@list
   let neighbor, links:ref<owner>
   with edit iter as front back left
     guard left != 0 else empty
     select.eq(node, reverse, 0, front, back)
-    at = node -% 1
-    at <<%= 1
+    at = node - 1
+    at <<= 1
     direction = reverse == 0
-    at +%= direction
+    at += direction
     links = &list.links
     ref.load(neighbor, links, at) else missing
     drop(links)
     invoke list_read_node(..) else empty
-    left -%= 1
+    left -= 1
     select.eq(front, reverse, 0, neighbor, front)
     select.eq(back, reverse, 0, back, neighbor)
     return
@@ -524,13 +530,13 @@ private fn list_iter_mut_step<T>(take iter, reverse) -> held, item ! iter
       direction = reverse == 0
       neighbor = 0
       invoke list_neighbor(.., neighbor) else missing
-      index = node -% 1
+      index = node - 1
       slots.take(entries, index, item) else missing
       pack(list, ..)
       pack(visit, ..)
       select.eq(front, reverse, 0, neighbor, front)
       select.eq(back, reverse, 0, back, neighbor)
-      left -%= 1
+      left -= 1
       pack(held, ..)
       return
       missing:

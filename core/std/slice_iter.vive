@@ -15,13 +15,15 @@ fn slice_iter<T>(edit data) -> iter
   slice.len(stop, data)
   pack(iter, first, stop)
 
+arithmetic wrapping
+
 fn slice_iter_len<T>(data, edit iter) -> n
   with edit iter as first stop
-    n = stop -% first
+    n = stop - first
 
 fn slice_iter_as_slice<T>(edit data, edit iter) -> view:slice<T>@data
   with edit iter as first stop
-    left = stop -% first
+    left = stop - first
     slice.open(view, data, first, left) ?
 
 fn slice_iter_clone<T>(data, edit iter) -> copy:SliceIter<T>@data
@@ -34,13 +36,13 @@ fn slice_iter_clone<T>(data, edit iter) -> copy:SliceIter<T>@data
 
 private fn slice_iter_take<T>(edit data, edit iter, skip reverse) -> item
   with edit iter as first stop
-    guard skip < (stop -% first) else exhausted
+    guard skip < (stop - first) else exhausted
     if reverse == 0
-      index = first +% skip
+      index = first + skip
       slice.get(item, data, index) else invalid
-      first = index +% 1
+      first = index + 1
       goto done
-    index = stop -% skip -% 1
+    index = stop - skip - 1
     slice.get(item, data, index) else invalid
     stop = index
     done:

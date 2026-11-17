@@ -16,14 +16,16 @@ fn seq_init(%Deque.empty) -> %Deque
   clear(index)
   fail
 
+arithmetic wrapping
+
 # index is the minimum number of elements; the result is an empty ring.
 fn seq_with_capacity(%Deque.capacity) -> %Deque
   slot = 8
   while !(index <= slot)
     guard slot < 1152921504606846976 else refused
-    slot = slot *% 2
+    slot = slot * 2
   alloc(data, slot) else refused
-  mask = slot -% 1
+  mask = slot - 1
   static for source in [value, index, length, head, slot, cursor]
     source = 0
   return
@@ -34,35 +36,35 @@ fn seq_with_capacity(%Deque.capacity) -> %Deque
 private fn seq_grow(%Deque)
   # Extend the same owner, then move only the wrapped prefix to the new half.
   guard mask < 1152921504606846975
-  slot = mask +% 1
-  cursor = slot *% 2
+  slot = mask + 1
+  cursor = slot * 2
   grow(data, cursor) ?
   copy(data, slot, data, 0, head) ?
-  mask = cursor -% 1
+  mask = cursor - 1
   return
 
 fn seq_push_back(%Deque)
   if !(length <= mask)
     invoke seq_grow() ?
-  slot = head +% length
+  slot = head + length
   slot = slot & mask
   store(data, slot, value) ?
-  length = length +% 1
+  length = length + 1
   return
 
 fn seq_push_front(%Deque)
   if !(length <= mask)
     invoke seq_grow() ?
-  head = head -% 1
+  head = head - 1
   head = head & mask
   slot = head
   store(data, slot, value) ?
-  length = length +% 1
+  length = length + 1
   return
 
 private fn seq_position(%Deque)
   if index < length
-    slot = head +% index
+    slot = head + index
     slot &= mask
     return
   fail
@@ -83,8 +85,8 @@ fn seq_len(%Deque)
 fn seq_pop_back(%Deque)
   guard length == 0 -> failed, pop
   pop:
-  length -%= 1
-  slot = head +% length
+  length -= 1
+  slot = head + length
   slot &= mask
   load(value, data, slot) else failed
   return
@@ -94,10 +96,10 @@ fn seq_pop_back(%Deque)
 fn seq_pop_front(%Deque)
   guard length == 0 -> failed, pop
   pop:
-  length -%= 1
+  length -= 1
   slot = head
   load(value, data, slot) else failed
-  head +%= 1
+  head += 1
   head &= mask
   return
   failed:
@@ -121,13 +123,13 @@ fn vec_push(%Vector)
   invoke seq_grow() ?
   store(data, length, value) ?
   appended:
-  length +%= 1
+  length += 1
   return
 
 fn vec_pop(%Vector)
   guard length == 0 -> failed, pop
   pop:
-  length -%= 1
+  length -= 1
   load(value, data, length) else failed
   return
   failed:

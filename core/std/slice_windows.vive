@@ -9,12 +9,14 @@ places iter:SliceWindows<T>@data
 places data:slice<T>
 places view:slice<T>@data
 
+arithmetic wrapping
+
 fn slice_windows<T>(edit data, width) -> iter
   guard 0 < width
   slice.len(n, data)
   first = 0
   guard width <= n else empty
-  end = n -% width +% 1
+  end = n - width + 1
   goto build
   empty:
   end = 0
@@ -24,16 +26,16 @@ fn slice_windows<T>(edit data, width) -> iter
 
 fn slice_windows_len<T>(data, edit iter) -> n
   with edit iter as front end width
-    n = end -% front
+    n = end - front
 
 private fn slice_windows_step<T>(edit data, edit iter, reverse) -> view
   with edit iter as front end width
     guard front < end
-    index = end -% 1
+    index = end - 1
     select.eq(index, reverse, 0, front, index)
     slice.open(view, data, index, width) ?
     if reverse == 0
-      front +%= 1
+      front += 1
       goto done
     end = index
     done:

@@ -9,10 +9,12 @@ places order:RecordOrder@data
 places span:RecordSpanMut@data
 places data:mutbytes
 
+arithmetic wrapping
+
 fn record_span_mut(data, val first count width) -> span
   n = data.len
   guard first <= n, width != 0
-  room = n -% first
+  room = n - first
   divmod(limit, rem, room, width) ?
   guard count <= limit
   base = first
@@ -32,23 +34,23 @@ private fn record_swap_bytes(data, edit a b left)
     y = data.u64le[b]
     data.u64le[a] = y
     data.u64le[b] = x
-    left -%= 8
-    a +%= 8
-    b +%= 8
+    left -= 8
+    a += 8
+    b += 8
   tail:
   if left != 0
     x = data[a]
     y = data[b]
     data[a] = y
     data[b] = x
-    left -%= 1
-    a +%= 1
-    b +%= 1
+    left -= 1
+    a += 1
+    b += 1
     goto tail
 
 private fn record_exchange(edit data, val base width i j)
-  a = i *% width +% base
-  b = j *% width +% base
+  a = i * width + base
+  b = j * width + base
   left = width
   record_swap_bytes(data, edit a, edit b, edit left)?
 
@@ -63,7 +65,7 @@ fn record_span_swap(edit data, edit span, val i j)
 fn record_span_row(edit data, edit span, val i) -> row:bytes@data
   lt(i, span.count) ?
   set(width, span.width)
-  at = i *% width
+  at = i * width
   add(at, at, span.base)
   bytes.window(row, data, at, width) ?
 
@@ -85,10 +87,10 @@ private fn record_reverse(edit data, val base width count)
   hi = count
   next:
   guard lo < hi else done
-  hi -%= 1
+  hi -= 1
   guard lo < hi else done
   record_exchange(edit data, base, width, lo, hi)?
-  lo +%= 1
+  lo += 1
   goto next
   done:
 
@@ -102,6 +104,8 @@ fn record_sort_begin(data, take span) -> order ! span
   step = 5
   pack(progress, ..)
   pack(order, ..)
+
+arithmetic checked
 
 fn record_sort_probe(edit data, take order) -> compare ! order
   let next

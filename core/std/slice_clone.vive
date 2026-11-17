@@ -33,10 +33,12 @@ fn slice_clone_next<T>(edit data, take scan) -> slot, item:ref<T>@data ! scan
     slice.get(item, data, at) ?
     pack(slot, ..)
 
+arithmetic wrapping
+
 fn slice_clone_put<T>(data, take slot, take item:T) -> scan ! slot item
   with move slot as dest at count
     buffer.put(dest, item) ?
-    at +%= 1
+    at += 1
     pack(scan, ..)
 
 fn slice_clone_cancel<T>(data, take slot) -> scan ! slot
@@ -65,7 +67,7 @@ private record CloneFromVisit<T> anchored slice<T> fill:SliceFillVisit<T> at:wor
 fn slice_clone_from<T>(edit source, take dest:Vector<T>, val first stop) -> scan:CloneFrom<T>@source ! dest
   let fill:SliceFill<T>
   guard first <= stop
-  count = stop -% first
+  count = stop - first
   slice.len(len, source)
   guard count == len
   invoke slice_fill_with(dest, .., fill) ?
@@ -88,7 +90,7 @@ fn slice_clone_from_put<T>(source, take visit:CloneFromVisit<T>@source, take rep
   let fill:SliceFill<T>
   with move visit as current at
     invoke slice_fill_put(current, replacement, fill) ?
-    at +%= 1
+    at += 1
     pack(scan, ..)
 
 # Closing at any settled element preserves the rest of the destination.
@@ -104,7 +106,7 @@ fn slice_repeat_word(edit data:slice<word>, copies) -> vec:Vector<word>
   slice.len(width, data)
   mulhi(high, width, copies)
   guard high == 0 else refused
-  total = width *% copies
+  total = width * copies
   buffer.init(vec, total) else refused
   guard total != 0 else done
   round = 0
@@ -115,9 +117,9 @@ fn slice_repeat_word(edit data:slice<word>, copies) -> vec:Vector<word>
       ref.word(value, item)
       drop(item)
       buffer.put(vec, value) else discard
-      at +%= 1
+      at += 1
     until at >= width
-    round +%= 1
+    round += 1
   until round >= copies
   done:
   return

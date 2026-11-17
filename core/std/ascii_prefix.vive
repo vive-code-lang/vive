@@ -2,11 +2,13 @@
 
 places: word
 
+arithmetic wrapping
+
 private fn prefix_view(src pattern:bytes, fold, edit yes)
   n = pattern.len
   i = 0
   block:
-  left = n -% i
+  left = n - i
   guard left >= 8 else short
   a = src.u64le[i]
   b = pattern.u64le[i]
@@ -16,7 +18,7 @@ private fn prefix_view(src pattern:bytes, fold, edit yes)
     # A change outside the case bit cannot be an ASCII letter pair.
     letter = delta & 0xdfdfdfdfdfdfdfdf
     guard letter == 0 -> tail, miss
-  i +%= 8
+  i += 8
   guard i < n -> block, hit
   short:
   guard fold == 0 else tail
@@ -24,14 +26,14 @@ private fn prefix_view(src pattern:bytes, fold, edit yes)
     a = src.u32le[i]
     b = pattern.u32le[i]
     guard a == b else miss
-    i +%= 4
+    i += 4
     guard i != n else hit
-    left = n -% i
+    left = n - i
   guard left >= 2 else tail
   a = src.u16le[i]
   b = pattern.u16le[i]
   guard a == b else miss
-  i +%= 2
+  i += 2
   guard i != n else hit
   tail:
   a = src.u8[i]
@@ -40,10 +42,10 @@ private fn prefix_view(src pattern:bytes, fold, edit yes)
   guard fold != 0 else miss
   delta = a ^ b
   guard delta == 32 else miss
-  letter = (a & 0xdf) -% 65
+  letter = (a & 0xdf) - 65
   guard letter < 26 else miss
   next:
-  i +%= 1
+  i += 1
   guard i >= n else tail
   hit:
   yes = 1

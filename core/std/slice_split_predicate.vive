@@ -61,6 +61,8 @@ fn slice_split_next<T,D>(edit data, take it) -> scan ! it
 fn slice_split_next_back<T>(edit data, take it:SliceSplit<T,SplitBothEnds>@data) -> scan:SplitScan<T,SplitBothEnds>@data ! it
   invoke split_scan(.., 1, scan) ?
 
+arithmetic wrapping
+
 # A predicate can only answer a probe obtained for the same slice. At the
 # last bounded output or the end of the search, finish returns the remainder.
 fn slice_split_probe<T,D>(edit data, take scan) -> probe:SplitProbe<T,D>@data, item:ref<T>@data ! scan
@@ -72,7 +74,7 @@ fn slice_split_probe<T,D>(edit data, take scan) -> probe:SplitProbe<T,D>@data, i
     guard last != 1 else ready
     select.eq(limit, back, 0, end, first)
     guard pos != limit else ready
-    previous = pos -% 1
+    previous = pos - 1
     select.eq(i, back, 0, pos, previous)
     slice.get(item, data, i) else ready
     pack(bounds, first, end, left, reverse, capped)
@@ -85,7 +87,7 @@ fn slice_split_probe<T,D>(edit data, take scan) -> probe:SplitProbe<T,D>@data, i
 fn slice_split_answer<T,D>(data, take probe:SplitProbe<T,D>@data, yes) -> scan ! probe
   let bounds:SplitBounds, i back
   unpack(probe, bounds, i, back)
-  after = i +% 1
+  after = i + 1
   select.eq(pos, back, 0, after, i)
   select.eq(matched, yes, 0, 0, 1)
   select.eq(pos, matched, 1, i, pos)
@@ -106,14 +108,14 @@ fn slice_split_finish<T,D>(edit data, take scan) -> it, part ! scan
       next_end = end
       next_left = 0
       goto open
-    after = pos +% 1
+    after = pos + 1
     select.eq(start, back, 0, first, after)
     select.eq(stop, back, 0, pos, end)
     select.eq(next_first, back, 0, after, first)
     select.eq(next_end, back, 0, end, pos)
-    next_left = left -% capped
+    next_left = left - capped
     open:
-    len = stop -% start
+    len = stop - start
     slice.open(part, data, start, len) else pending
     pack(bounds, next_first, next_end, next_left, reverse, capped)
     pack(it, bounds)
@@ -141,14 +143,14 @@ private fn split_equal_part<T,D>(edit data, edit it, edit needle, other) -> part
   ref.eq(matched, resident, needle)
   drop(resident)
   guard matched == 0 else leave_window
-  pos +%= 1
+  pos += 1
   goto front
   leave_window:
   drop(window)
   goto finish
   tail:
   guard first < pos else finish
-  pos -%= 1
+  pos -= 1
   slice.get(resident, data, pos) else refused
   ref.eq(matched, resident, needle)
   drop(resident)

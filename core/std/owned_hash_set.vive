@@ -46,13 +46,15 @@ fn set_capacity_ref<K>(edit set:ref<HashSet<K>>) -> count
   slots.capacity(count, cells)
   drop(cells)
 
+arithmetic wrapping
+
 # Lookup cannot resume until all directory heads have been cleared.
 private fn set_zero_heads(edit meta, mask)
-  dirs = mask +% 1
+  dirs = mask + 1
   i = 0
   while i < dirs
     meta[i] = 0
-    i +%= 1
+    i += 1
 
 fn set_clear<K>(edit set)
   let cells meta mask
@@ -77,7 +79,7 @@ private fn set_chain_key<K>(edit cells:ref<slots<K>>, edit meta:ref<owner>, at) 
   let link
   ref.load(link, meta, at) else no_directory
   guard link != 0 else missing
-  slot = link -% 1
+  slot = link - 1
   slots.borrow(key, cells, slot) else broken
   return
   no_directory:
@@ -90,14 +92,14 @@ private fn set_chain_key<K>(edit cells:ref<slots<K>>, edit meta:ref<owner>, at) 
 
 private fn set_find_ref<K>(edit cells:ref<slots<K>>, edit meta:ref<owner>, mask, edit query, hash) -> pred idx, resident:ref<K>@cells ! pred
   let matches
-  dirs = mask +% 1
+  dirs = mask + 1
   pred = hash & mask
   probe:
   invoke set_chain_key(.., pred, idx, resident) ?
   ref.eq(matches, resident, query)
   if matches != 1
     drop(resident)
-    pred = dirs +% idx
+    pred = dirs + idx
     drop(idx)
     goto probe
 
@@ -115,7 +117,7 @@ private fn set_rehash<K>(edit cells, edit meta, edit mask top free, next_cap)
   slots.capacity(cap, cells)
   if next_cap != cap
     invoke chained_storage(fresh, nextmeta, next_cap, newmask) else refused
-    dirs = newmask +% 1
+    dirs = newmask + 1
     i = 0
     out = 0
     while i < top
@@ -124,13 +126,13 @@ private fn set_rehash<K>(edit cells, edit meta, edit mask top free, next_cap)
       slots.put(fresh, out, key) else broken_key
       head = hash & newmask
       owner.load(prev, nextmeta, head) else broken
-      link = out +% 1
+      link = out + 1
       owner.store(nextmeta, head, link) else broken
-      at = dirs +% out
+      at = dirs + out
       owner.store(nextmeta, at, prev) else broken
-      out +%= 1
+      out += 1
       advance:
-      i +%= 1
+      i += 1
     slots.release_empty(cells) else broken
     drop(meta)
     move(fresh, cells)
@@ -149,7 +151,7 @@ private fn set_rehash<K>(edit cells, edit meta, edit mask top free, next_cap)
 fn set_reserve<K>(edit set, additional)
   with edit set as cells meta mask top free
     slots.len(live, cells)
-    need = live +% additional
+    need = live + additional
     guard need >= live
     slots.capacity(cap, cells)
     invoke chained_capacity_for(..) ?
@@ -189,9 +191,9 @@ fn set_insert<K>(edit set, take item) -> inserted ! item
   absent:
   follow = 0
   if free != 0
-    i = free -% 1
-    dirs = mask +% 1
-    at = dirs +% i
+    i = free - 1
+    dirs = mask + 1
+    at = dirs + i
     owner.load(free, meta, at) else broken_item
     goto put
   slots.capacity(cap, cells)
@@ -203,12 +205,12 @@ fn set_insert<K>(edit set, take item) -> inserted ! item
     pred = hash & mask
     owner.load(follow, meta, pred) else broken_item
   i = top
-  top +%= 1
-  dirs = mask +% 1
-  at = dirs +% i
+  top += 1
+  dirs = mask + 1
+  at = dirs + i
   put:
   owner.store(meta, at, follow) else broken_item
-  link = i +% 1
+  link = i + 1
   owner.store(meta, pred, link) else broken_item
   slots.put(cells, i, item) else broken_item
   inserted = 1
@@ -242,10 +244,10 @@ fn set_replace<K>(edit set, take key) ! returned:HashSetReturned<K>
   guard free == 0 else insert
   slots.capacity(cap, cells)
   guard top < cap else insert
-  at = mask +% 1
-  at +%= top
+  at = mask + 1
+  at += top
   owner.store(meta, at, 0) else broken
-  link = top +% 1
+  link = top + 1
   owner.store(meta, pred, link) else broken
   slots.put(cells, top, key) else broken
   top = link
@@ -278,7 +280,7 @@ private fn set_unlink_at<K>(edit cells, edit meta, edit free, pred, edit slot, l
   owner.load(follow, meta, link_cell) else broken
   owner.store(meta, pred, follow) else broken
   owner.store(meta, link_cell, free) else broken
-  free = slot +% 1
+  free = slot + 1
   slots.take(cells, slot, key) else broken
   return
   broken:
@@ -287,7 +289,7 @@ private fn set_unlink_at<K>(edit cells, edit meta, edit free, pred, edit slot, l
 private fn set_take_at<K>(edit set, pred, edit slot) -> stored
   let cells, meta, mask top free
   unpack(set, ..)
-  at = mask +% 1 +% slot
+  at = mask + 1 + slot
   invoke set_unlink_at(.., at, stored) else broken
   pack(set, ..)
   return
@@ -318,7 +320,7 @@ fn set_cursor_next<K>(take cursor) -> visit:HashSetVisit<K> ! cursor
   scan:
   guard i < top else end_of_set
   pos = i
-  i +%= 1
+  i += 1
   slots.take(cells, pos, key) else scan
   pack(set, ..)
   pack(cursor, set, i)
@@ -356,7 +358,7 @@ fn set_filter<K>(take set) -> scan ! set
   let cells, meta, mask top free
   unpack(set, ..)
   slots.len(live, cells)
-  bucket = mask +% 1
+  bucket = mask + 1
   select.eq(bucket, live, 0, bucket, 0)
   pred = bucket
   pack(set, ..)
@@ -366,16 +368,16 @@ fn set_filter_next<K>(take scan) -> probe ! scan
   let set, cells, meta, mask top free bucket link
   unpack(scan, ..)
   unpack(set, ..)
-  dirs = mask +% 1
+  dirs = mask + 1
   seek:
   guard bucket < dirs else exhausted
   owner.load(link, meta, pred) else broken
   if link == 0
-    bucket +%= 1
+    bucket += 1
     pred = bucket
     goto seek
-  slot = link -% 1
-  link_cell = dirs +% slot
+  slot = link - 1
+  link_cell = dirs + slot
   static for source in [set, scan, probe]
     pack(source, ..)
   return
@@ -488,6 +490,8 @@ fn set_algebra_close<K>(take iter) -> left right ! iter
       return
     invoke set_cursor_close(cur, right) ?
     move(other, left)
+
+arithmetic checked
 
 static for (kind, value) in [(set_union, 0), (set_intersection, 1), (set_difference, 2), (set_symmetric_difference, 3)]
   fn kind<K>(take left right) -> iter ! left right
