@@ -154,7 +154,7 @@ logical-control = ( "with", ( "edit" | "move" ), CORE-NAME, [ "as", logical-fiel
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "match", expression, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;
-logical-arm = ( INT | STRING | "_" ), "=>", ( logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+logical-arm = ( INT, { "|", INT } | STRING, { "|", STRING } | "_" ), "=>", ( logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-local = "let", frame-local-place, { ",", frame-local-place }, ";" ;
 frame-local-place = CORE-NAME, [ "?" ], [ ":", frame-word ], [ "=", expression ] ;
 frame-conditional = "if", expression, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;

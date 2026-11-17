@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.237 / contract 249.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `47fd2bc43c6c8dc6528328fc4c1100bb390072d8`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.238 / contract 250.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9c8ef870bd93b5d1eee9036d6f66dd01de7ed580`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -69,7 +69,7 @@ A field sequence reads or writes consecutive packed words beginning at a byte of
 
 An operation can supply the condition of an `if`, `while` or `until` with `try`. For example, `while try invoke map_drain_next(..)` enters the body with the returned key and value. On refusal it exits the loop with the drain in its declared state. `if try slots.has(cells, pos)` takes the occupied branch on success and the vacant branch on refusal. Each condition executes its operation once. The Core checker validates both continuations and their live places. An explicit fault keeps its ordinary unwind behavior.
 
-A logical match over a named byte view accepts exact quoted byte strings and a final default arm. Matching includes the length and every byte, including embedded zeroes. The first equal arm executes. Empty views match `""`. The view may be mutable. A guard can test several predicates in order, as in `guard start <= end, end <= src.len else short`. The first false predicate takes the named refusal edge. Effects from earlier predicates remain observable. A failure while evaluating a predicate follows its own continuation.
+A logical match over a named byte view accepts exact quoted byte strings and a final default arm. Matching includes the length and every byte, including embedded zeroes. The first equal arm executes. Empty views match `""`. The view may be mutable. A guard can test several predicates in order, as in `guard start <= end, end <= src.len else short`. The first false predicate takes the named refusal edge. Effects from earlier predicates remain observable. A failure while evaluating a predicate follows its own continuation. Word and byte matches can give several literals the same arm. For example, `2 | 5 | 6 => 1` selects one result for three color-space identifiers, and `"Blob" | "Boolean" => 1` classifies either type name. The subject is evaluated once, the first matching arm runs once, and the default occupies its own arm.
 
 Logical procedures use checked word arithmetic by default. A file can select `arithmetic wrapping` or `arithmetic checked` for subsequent logical procedure bodies. The setting applies to unary minus, addition, subtraction, multiplication and shifts, including compound assignments. Wrapping operations use unsigned 64-bit results modulo 2⁶⁴ and take the shift count modulo 64. The explicit wrapping operator forms retain their meaning in either setting. Division by zero, byte bounds, call outcomes and ownership keep their existing checking rules. An imported procedure follows the setting in its own source file.
 
@@ -327,7 +327,7 @@ logical-control = ( "with", ( "edit" | "move" ), CORE-NAME, [ "as", logical-fiel
                   NEWLINE, INDENT, logical-statements, DEDENT
                 | "match", expression, NEWLINE, INDENT, logical-arm, { logical-arm }, DEDENT ;
 logical-field-bindings = CORE-NAME, { CORE-NAME } | { CORE-NAME }, "..", { CORE-NAME } ;
-logical-arm = ( INT | STRING | "_" ), "=>", ( logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
+logical-arm = ( INT, { "|", INT } | STRING, { "|", STRING } | "_" ), "=>", ( logical-line | NEWLINE, INDENT, logical-statements, DEDENT ) ;
 frame-local = "let", frame-local-place, { ",", frame-local-place }, ";" ;
 frame-local-place = CORE-NAME, [ "?" ], [ ":", frame-word ], [ "=", expression ] ;
 frame-conditional = "if", expression, frame-block, [ "else", ( frame-block | frame-conditional ) ] ;

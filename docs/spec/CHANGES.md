@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 238 / contract 250 — literal match alternatives
+
+S-FRAME-001 accepts alternatives of the subject’s literal kind in one match arm. The first matching arm determines the result. A shared statement body can have effects, and its subject is evaluated once.
+
 ## Draft 237 / contract 249 — nested place expressions
 
 S-FRAME-001 follows nested record fields from a shared root or from storage opened by a scoped edit. Property reads can select a nested buffer or sparse store. Borrowing a nested field preserves its address and owner. The Core checker resolves each field in the declaring module’s visibility scope.
@@ -4325,3 +4329,5 @@ Interface review at `b6eb759c13da02fd58d5e669541f0629d139f51c`: Reviewed conditi
 Interface review at `782360a268e7fac72ea97034b4859d71eb8a17e6`: Resolve Surface storage properties using the checked type, including mutable child length and declared fields.
 
 Interface review at `47fd2bc43c6c8dc6528328fc4c1100bb390072d8`: Review nested field and storage-property resolution from original and opened record places.
+
+Interface review at `9c8ef870bd93b5d1eee9036d6f66dd01de7ed580`: Review ordered literal alternatives within a single word or byte match arm.
