@@ -1,0 +1,38 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-qsv-rate use checked Quick Sync rate control negotiation [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_qsv_rate
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_qsv_rate && { require libvive_qsv_rate vive_qsv_rate.h vive_qsv_rate_control -lvive_qsv_rate;
++    avcodec_extralibs="$avcodec_extralibs libvive_qsv_rate_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/qsvenc.c
++++ b/libavcodec/qsvenc.c
+@@ -568,4 +568,7 @@
+ #endif
+ 
++#if CONFIG_LIBVIVE_QSV_RATE
++#include <rate_adapter.h>
++#else
+ static int select_rc_mode(AVCodecContext *avctx, QSVEncContext *q)
+ {
+@@ -665,4 +668,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ static int check_enc_param(AVCodecContext *avctx, QSVEncContext *q)
