@@ -1,0 +1,176 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libswresample/soxr_resample.c, Rob Sykes, 2012.
+import ../../avutil/samplefmt/format.vive
+import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/native/float_to_int.vive
+import ../../../../core/std/ieee_bits.vive
+
+places: word
+arithmetic wrapping
+
+extern c specs scratch sample recipe flags precision = ff_sx_specs
+extern c set_band scratch cutoff = ff_sx_set_band
+extern c release engine = ff_sx_release
+extern c open_engine scratch in_rate out_rate -> engine = ff_sx_create
+extern c error_log scratch = ff_sx_error_log
+extern c channels engine count -> error = ff_sx_channels
+extern c latch engine error -> result = ff_sx_latch
+extern c run engine src count dst capacity -> error consumed produced = ff_sx_process
+extern c latency engine -> delay = ff_sx_latency
+extern c flush_input engine = ff_sx_flush_input
+extern c drain_zero engine = ff_sx_drain_zero
+extern c buffered stream -> count planes index width planar = ff_sx_buffered
+extern c bind_plane stream plane source offset = ff_sx_bind_plane
+extern c submit_all engine stream count planar -> error = ff_sx_submit_all
+extern c clear_buffer stream = ff_sx_clear_buffer
+private ambient rounded_product f64.mul_add
+
+# libsoxr's scalar families are float32, float64, int32 and int16, in that order.
+# Its split-plane enumerators are four above the corresponding packed ones.
+private fn sample_type fmt -> sample
+  let width planar alt
+  sample_info fmt width planar alt else unsupported
+  select.eq packed planar 0 fmt alt
+  if packed == 1
+    family = 3
+  else if packed == 2
+    family = 2
+  else if packed == 3
+    family = 0
+  else if packed == 4
+    family = 1
+  else
+    goto unsupported
+  return family + (planar << 2)
+  unsupported:
+  return 0xffffffffffffffff
+
+private fn passband scratch raw legacy
+  if (raw & 0x7fffffffffffffff) == 0 return
+  let clamped percent result:f64
+  # The pin uses FFMAX(FFMIN(cutoff, .995), .8), including its NaN behavior.
+  upper = 0x3fefd70a3d70a3d7
+  lower = 0x3fe999999999999a
+  above_upper = f64_bits_ge(raw, upper)?
+  select.eq bounded above_upper 0 raw upper
+  above = f64_bits_ge(bounded, lower)?
+  select.eq bound above 0 lower bounded
+  if legacy != 0
+    fp.from_bits clamped bound
+    fp.from_bits percent 0x4059000000000000
+    result = ambient_f64_mul(clamped, percent)?
+    bound = result.bits
+  invoke set_band scratch bound ?
+
+fn swr_soxr_create scratch previous in_rate out_rate fmt cutoff precision cheby enhanced legacy -> handle
+  let p two four q:f64
+  sample = sample_type(fmt)?
+  fp.from_bits p precision
+  fp.from_bits two 0x4000000000000000
+  fp.from_bits four 0x4010000000000000
+  q = ambient_f64_sub(p, two)?
+  q = ambient_f64_div(q, four)?
+  recipe = ambient_f64_trunc_i64(q)?
+  select.eq flags cheby 0 0 enhanced
+  specs .. ?
+  passband scratch cutoff legacy ?
+  invoke release previous ?
+  made = open_engine(..)?
+  if made == 0
+    error_log .. ?
+  return made
+
+fn swr_soxr_destroy engine -> empty
+  release .. ?
+  return 0
+
+fn swr_soxr_initial () -> offset
+  return 0
+
+# The library latches channel-setup errors; an existing error consumes no input.
+fn swr_soxr_process engine nchan src count dst capacity -> rc used
+  error = channels(engine, nchan)?
+  failed = latch(engine, error)?
+  if failed != 0 return 0xffffffffffffffff, 0
+  let code consumed produced
+  run engine src count dst capacity code consumed produced ?
+  if code != 0 return 0xffffffffffffffff, consumed
+  return produced, consumed
+
+# libsoxr interprets null input as end of stream. The following zero-length
+# call supplies a real buffer and reveals the post-flush delay.
+private fn submit_buffer engine stream -> status
+  let count planes index width planar
+  buffered .. ?
+  if count == 0 return 0
+  error = channels(engine, planes)?
+  failed = latch(engine, error)?
+  if failed != 0 return 0xffffffffffffffff
+  if planar != 0
+    offset = index * width
+    plane = 0
+    while plane < planes
+      invoke bind_plane stream plane plane offset ?
+      plane += 1
+  else
+    offset = index * width * planes
+    invoke bind_plane stream 0 0 offset ?
+  status_raw = submit_all(..)?
+  if status_raw != 0 return 0xffffffffffffffff
+  clear_buffer .. ?
+  return 0
+
+# FFmpeg may still hold input after a short output buffer. After its EOS call
+# libsoxr no longer accepts samples, so hand over this queue first.
+fn swr_soxr_flush engine stream -> fixup status
+  let start finish:f64
+  code = submit_buffer(..)?
+  if code != 0 return 0, code
+  first = latency(..)?
+  flush_input .. ?
+  drain_zero .. ?
+  last = latency(..)?
+  fp.from_bits start first
+  fp.from_bits finish last
+  start = ambient_f64_sub(start, finish)?
+  return start.bits, 0
+
+private fn outstanding engine flushed fixup -> delayed:f64
+  let original correction:f64
+  bits = latency(..)?
+  fp.from_bits original bits
+  if flushed != 0
+    fp.from_bits correction fixup
+    return ambient_f64_add(original, correction)?
+  delayed = original
+
+fn swr_soxr_delay engine flushed fixup out_rate in_rate pending base -> samples
+  let span rate clock half queued input_rate biased:f64
+  span = outstanding(..)?
+  rate = ambient_f64_from_i64(out_rate)?
+  if pending != 0
+    queued = ambient_f64_from_i64(pending)?
+    input_rate = ambient_f64_from_i64(in_rate)?
+    queued = ambient_f64_mul(queued, rate)?
+    queued = ambient_f64_div(queued, input_rate)?
+    span = ambient_f64_add(span, queued)?
+  clock = ambient_f64_from_i64(base)?
+  fp.from_bits half 0x3fe0000000000000
+  span = ambient_f64_div(span, rate)?
+  invoke rounded_product span clock half biased ?
+  samples = native_f64_trunc_i64(biased)?
+
+fn swr_soxr_out_samples engine flushed fixup out_rate in_rate pending count -> samples
+  let span rate n delayed one half:f64
+  span = ambient_f64_from_i64(out_rate)?
+  rate = ambient_f64_from_i64(in_rate)?
+  n = ambient_f64_from_i64(count + pending)?
+  span = ambient_f64_div(span, rate)?
+  delayed = outstanding(..)?
+  fp.from_bits one 0x3ff0000000000000
+  fp.from_bits half 0x3fe0000000000000
+  let combined:f64
+  invoke rounded_product span n delayed combined ?
+  combined = ambient_f64_add(combined, one)?
+  combined = ambient_f64_add(combined, half)?
+  samples = native_f64_trunc_i64(combined)?
