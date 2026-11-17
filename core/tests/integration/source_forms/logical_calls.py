@@ -37,6 +37,34 @@ def observe(fn, *inputs):
 def main():
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
+type Backing<T> = slots<T>
+private record Stats len:word capacity:word
+private fn observe(table:ref<Backing<word>>, stats:ref<Stats>) -> stored reserved declared
+  return table.len, table.capacity, stats.len + stats.capacity
+fn caller(n) -> stored reserved declared
+  let table:Backing<word>, stats:Stats
+  slots.init(table, n) ?
+  if n != 0
+    value = 17
+    slots.put(table, 0, value) else cleanup
+  len, capacity = 40, 2
+  pack(stats, ..)
+  cells = &table
+  counts = &stats
+  observe(cells, counts, ..) else borrowed
+  drop counts, cells, stats, table
+  return
+  borrowed:
+  drop counts, cells, stats
+  cleanup:
+  drop(table)
+  fail
+""", [WORD])
+        for capacity in (0, 1, 8, 65):
+            assert observe(fn, capacity) == (int(capacity != 0), capacity, 42)
+
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
 private fn tick(edit calls, x) -> value
   calls +%= 1
   guard x != 7

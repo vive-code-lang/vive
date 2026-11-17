@@ -269,8 +269,8 @@ mutual
     | .field (.field (.name t) field) property => do
       let root ← resolve t.text
       let key := t.text ++ "." ++ field.text
-      let (view,ty,borrowed) ← if let some opened := (← get).projections[key]? then
-        pure (opened,(← placeType opened).getD "",false)
+      let (view,borrowed) ← if let some opened := (← get).projections[key]? then
+        pure (opened,false)
       else do
         let some owner ← placeType root | problem t "field access requires a typed record"
         let .ok ("ref",[record]) := Core.typeApplication owner | problem t "borrow the record or use with edit"
@@ -278,15 +278,9 @@ mutual
         let some ty := fields.lookup field.text | problem field "unknown record field"
         let tmp ← freshSlot ("ref<" ++ ty ++ ">")
         emit field.toSite ["ref.field",tmp,root,field.text]
-        pure (tmp,ty,true)
-      let (kind,_) ← liftM <| Core.typeApplication ty
-      let carrier ← match kind with
-        | "slots" => pure "slots"
-        | "Vector" | "buffer" => pure "buffer"
-        | _ => problem field "expected vector or sparse slots"
-      unless ["len","capacity"].contains property.text do problem property "expected len or capacity"
+        pure (tmp,true)
       let r ← resultPlace dest
-      emit property.toSite [carrier ++ "." ++ property.text,r,view]
+      emit property.toSite ["read place",r,view,property.text]
       if borrowed then emit property.toSite ["drop",view]
       return r
     | .field (.name t) field =>
@@ -294,11 +288,7 @@ mutual
         return ← assignWord field.toSite dest projected
       let root ← resolve t.text
       let r ← resultPlace dest
-      let ty ← placeType root
-      if field.text == "len" && ty.any (fun view => ["span","owner","ref<owner>","bytes","mutbytes"].contains view) then
-        let (_,carrier) ← viewRoot t
-        emit field.toSite [carrier ++ ".len",r,root]
-      else emit field.toSite ["read place",r,root,field.text]
+      emit field.toSite ["read place",r,root,field.text]
       return r
     | .index base s idx =>
       let r ← resultPlace dest
