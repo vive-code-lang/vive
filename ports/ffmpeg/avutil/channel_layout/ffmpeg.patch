@@ -1,0 +1,40 @@
+--- a/configure
++++ b/configure
+@@ -247,4 +247,5 @@
+   --enable-libklvanc       enable Kernel Labs VANC processing [no]
+   --enable-libkvazaar      enable HEVC encoding via libkvazaar [no]
++  --enable-libvive-channels enable checked AVChannel names and descriptions [no]
+   --enable-liblc3          enable LC3 de/encoding via liblc3 [no]
+   --enable-liblcevc-dec    enable LCEVC decoding via liblcevc-dec [no]
+@@ -2059,4 +2060,5 @@
+     libklvanc
+     libkvazaar
++    libvive_channels
+     liblc3
+     liblcevc_dec
+@@ -7285,4 +7287,6 @@
+ enabled libklvanc         && require libklvanc libklvanc/vanc.h klvanc_context_create -lklvanc
+ enabled libkvazaar        && require_pkg_config libkvazaar "kvazaar >= 2.0.0" kvazaar.h kvz_api_get
++enabled libvive_channels   && { require libvive_channels vive_channels.h vive_channel_parse -lvive_channels;
++                                avutil_extralibs="$avutil_extralibs libvive_channels_extralibs"; }
+ enabled liblc3            && require_pkg_config liblc3 "lc3 >= 1.1.0" lc3.h lc3_hr_setup_encoder
+ enabled liblensfun        && require_pkg_config liblensfun lensfun lensfun.h lf_db_create
+--- a/libavutil/channel_layout.c
++++ b/libavutil/channel_layout.c
+@@ -36,6 +36,10 @@
+ #include "mem.h"
+ #include "opt.h"
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_CHANNELS
++#include <channels_vive.h>
++#else
+ #define CHAN_IS_AMBI(x) ((x) >= AV_CHAN_AMBISONIC_BASE &&\
+                          (x) <= AV_CHAN_AMBISONIC_END)
+ 
+@@ -975,3 +979,5 @@
+         return AVERROR(EINVAL);
+     }
+ }
++
++#endif

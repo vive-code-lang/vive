@@ -1,0 +1,221 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/channel_layout.c, Copyright (c) 2006 Michael Niedermayer.
+import query.vive
+import names.vive
+import layout.vive
+import ../../../../core/std/ascii.vive
+import ../../../../core/std/bit_count.vive
+places: word
+arithmetic wrapping
+namespace channel
+
+# The native context owns two transient strings and the dynamic map supplied by
+# libavutil's option tokenizer. The original text remains available for numeric
+# fallback after an invalid list.
+extern c use_standard job i = ff_vive_channel_use_standard
+extern c zero_layout job = ff_vive_channel_zero_layout
+extern c set_fields job order count mask = ff_vive_channel_set_fields
+extern c set_count job count = ff_vive_channel_set_count
+extern c read_extra job at -> status order count mask = ff_vive_channel_read_extra
+extern c drop_extra job = ff_vive_channel_drop_extra
+extern c new_join job count = ff_vive_channel_new_join
+extern c fill_join job count -> accepted = ff_vive_channel_fill_join
+extern c uninit_job job = ff_vive_channel_uninit_job
+extern c open_list job end = ff_vive_channel_open_list
+extern c take_token job at -> code after keyed = ff_vive_channel_take_token
+extern c read_token job keyed -> id = ff_vive_channel_read_token
+extern c save_token job id keyed = ff_vive_channel_save_token
+extern c append_item job = ff_vive_channel_append_item
+extern c close_list job = ff_vive_channel_close_list
+extern c drop_items job = ff_vive_channel_drop_items
+extern c commit_items job -> n = ff_vive_channel_commit_items
+extern c canonicalize job requested flags = ff_vive_channel_canonicalize
+extern c set_errno clear event = ff_vive_channel_set_errno
+extern c set_default job count -> order = ff_vive_channel_set_default
+
+# FFmpeg's optional "%d channels (%[^)]" prefix permits whitespace wherever
+# the scanf format has a space. A closing parenthesis is validated after the
+# enclosed list has been recognized.
+private fn list_window src:bytes -> begin stop expected wrapped scan_event
+  end, value, event = number(src, 0, 10, 0xffffffffffffffff, 0xffffffffffffffff)?
+  if end == 0
+    pos = 0
+    ascii_skip_space(src, 0, edit pos)?
+    # av_sscanf reaches its integer scanner only for a nonempty field.
+    size = src.len
+    select.eq event pos size 0 3
+    goto plain
+  pos = end
+  ascii_skip_space(src, end, edit pos)?
+  guard (src.len - pos) >= 8 else plain
+  guard src.u64be[pos] == 0x6368616e6e656c73 else plain
+  at = pos + 8
+  ascii_skip_space(src, at, edit pos)?
+  guard pos < src.len, src[pos] == 40 else plain
+  first = pos + 1
+  next = first
+  while next < src.len
+    if src[next] == 41
+      goto closed
+    next += 1
+  closed:
+  guard first < next else plain
+  return first, next, value & 0xffffffff, 1, event
+  plain:
+  return 0, src.len, 0, 0, event
+
+private fn list job first end invalid nomem -> status count
+  at = first
+  n = 0
+  while at < end
+    code, after, keyed = take_token(job, at)?
+    if code != 0
+      drop_items job ?
+      return code, 0
+    id = read_token(job, keyed)?
+    save_token job id keyed ?
+    if id == 0xffffffff
+      drop_items job ?
+      return invalid, 0
+    append_item job else no_memory
+    n += 1
+    at = after + 1
+  if n == 0 return invalid, 0
+  n = commit_items(job)?
+  canonicalize job 0 2 ?
+  count, status = n, 0
+  return
+  no_memory:
+  return nomem, 0
+
+private fn ambisonic job:word, src:bytes limit invalid nomem -> status
+  end, number, overflow = number(src, 10, 0, limit, limit + 1)?
+  if overflow != 0
+    set_errno 0 overflow ?
+  order = number & 0xffffffff
+  guard order < 0x80000000 else bad
+  side = order + 1
+  guard side <= (2147483647 / side) else bad
+  if end < src.len
+    guard src[end] == 43 else bad
+  acn = side * side
+  set_fields job 3 acn 0 ?
+  if end == src.len return 0
+  at = end + 1
+  code, other, n, extra_mask = read_extra(job, at)?
+  if code != 0 return code
+  guard n < (2147483647 - acn) else invalid_extra
+  total = acn + n
+  if other == 1
+    set_fields job 3 total extra_mask ?
+  else
+    new_join job total else out_of_memory
+    accepted = fill_join(job, acn)?
+    if accepted == 0
+      uninit_job job ?
+      goto invalid_extra
+    set_count job total ?
+  drop_extra job ?
+  return 0
+  out_of_memory:
+  drop_extra job ?
+  return nomem
+  invalid_extra:
+  drop_extra job ?
+  bad:
+  return invalid
+
+fn from_text job:word, src standard_names:bytes, stride limit invalid nomem -> status
+  n = src.len
+  i = find(src, 0, n, standard_names, stride)?
+  if i != 0xffffffff
+    use_standard job i ?
+    return 0
+  zero_layout job ?
+  if n >= 10
+    if src.u64be[0] == 0x616d6269736f6e69
+      if src.u16be[8] == 0x6320
+        status = ambisonic(job, src, limit, invalid, nomem)?
+        return
+  begin, stop, expected, wrapped, scan_event = list_window(src)?
+  open_list job stop else no_memory
+  set_errno 0 scan_event ?
+  rc, count = list(job, begin, stop, invalid, nomem)?
+  close_list job ?
+  if rc == 0
+    if wrapped != 0
+      guard count == expected, (stop + 1) == n else bad_list
+    return 0
+  guard rc == invalid else host_error
+  at, mask, large = number(src, 0, 0, 0xffffffffffffffff, 0xffffffffffffffff)?
+  set_errno 1 large ?
+  if large == 0
+    if at == n
+      if mask != 0
+        pos = 0
+        while pos < n
+          if src[pos] == 45
+            goto decimal
+          pos += 1
+        count = bits_count_ones(mask)?
+        set_fields job 1 count mask ?
+        return 0
+  decimal:
+  at, parsed, large = number(src, 0, 10, limit, limit + 1)?
+  set_errno 1 large ?
+  channels = parsed & 0xffffffff
+  guard large == 0, channels != 0, channels < 0x80000000 else bad
+  left = n - at
+  if left == 1
+    if src[at] == 99
+      order = set_default(job, channels)?
+      if order == 1 return 0
+    guard src[at] == 67 else bad
+  else
+    guard left == 9 else bad
+    guard src.u64be[at] == 0x206368616e6e656c, src[at+8] == 115 else bad
+  set_fields job 0 channels 0 ?
+  return 0
+  bad_list:
+  uninit_job job ?
+  bad:
+  return invalid
+  no_memory:
+  return nomem
+  host_error:
+  return rc
+
+# Joining custom extra channels copies only their IDs and visible names. Opaque
+# pointers stay with the original map, and a second ambisonic prefix is refused.
+fn join entries:bytes, order count mask stride big name_off main:word, dst:mutbytes -> accepted
+  i = 0
+  while i < main
+    off = i * stride
+    id = 1024 + i
+    if big == 0
+      dst.u32le[off] = id
+    else
+      dst.u32be[off] = id
+    i += 1
+  j = 0
+  while j < count
+    id = at(entries, order, count, mask, stride, big, j)?
+    if (id - 1024) < 1024 return 0
+    off = (main + j) * stride
+    if big == 0
+      dst.u32le[off] = id
+    else
+      dst.u32be[off] = id
+    if order == 2
+      start = j * stride + name_off
+      if entries[start] != 0
+        pos = 0
+        while pos < 15
+          ch = entries[start+pos]
+          if ch == 0
+            goto copied
+          dst[off+name_off+pos] = ch
+          pos += 1
+    copied:
+    j += 1
+  return 1

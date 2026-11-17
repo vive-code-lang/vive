@@ -1,0 +1,142 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/channel_layout.c, Copyright (c) 2006 Michael Niedermayer.
+# Ordered libavutil channel identifiers, short names, and descriptions.
+table channel_catalog u8
+  0 "FL" 0 "front left" 0
+  1 "FR" 0 "front right" 0
+  2 "FC" 0 "front center" 0
+  3 "LFE" 0 "low frequency" 0
+  4 "BL" 0 "back left" 0
+  5 "BR" 0 "back right" 0
+  6 "FLC" 0 "front left-of-center" 0
+  7 "FRC" 0 "front right-of-center" 0
+  8 "BC" 0 "back center" 0
+  9 "SL" 0 "side left" 0
+  10 "SR" 0 "side right" 0
+  11 "TC" 0 "top center" 0
+  12 "TFL" 0 "top front left" 0
+  13 "TFC" 0 "top front center" 0
+  14 "TFR" 0 "top front right" 0
+  15 "TBL" 0 "top back left" 0
+  16 "TBC" 0 "top back center" 0
+  17 "TBR" 0 "top back right" 0
+  29 "DL" 0 "downmix left" 0
+  30 "DR" 0 "downmix right" 0
+  31 "WL" 0 "wide left" 0
+  32 "WR" 0 "wide right" 0
+  33 "SDL" 0 "surround direct left" 0
+  34 "SDR" 0 "surround direct right" 0
+  35 "LFE2" 0 "low frequency 2" 0
+  36 "TSL" 0 "top side left" 0
+  37 "TSR" 0 "top side right" 0
+  38 "BFC" 0 "bottom front center" 0
+  39 "BFL" 0 "bottom front left" 0
+  40 "BFR" 0 "bottom front right" 0
+  41 "SSL" 0 "side surround left" 0
+  42 "SSR" 0 "side surround right" 0
+  43 "TTL" 0 "top surround left" 0
+  44 "TTR" 0 "top surround right" 0
+  61 "BIL" 0 "binaural left" 0
+  62 "BIR" 0 "binaural right" 0
+end
+
+# The order is observable through the standard iterator and default selection.
+table channel_standard_names u8
+  "mono" 0
+  "stereo" 0
+  "2.1" 0
+  "3.0" 0
+  "3.0(back)" 0
+  "4.0" 0
+  "quad" 0
+  "quad(side)" 0
+  "3.1" 0
+  "5.0" 0
+  "5.0(side)" 0
+  "4.1" 0
+  "5.1" 0
+  "5.1(side)" 0
+  "6.0" 0
+  "6.0(front)" 0
+  "3.1.2" 0
+  "hexagonal" 0
+  "6.1" 0
+  "6.1(back)" 0
+  "6.1(front)" 0
+  "7.0" 0
+  "7.0(front)" 0
+  "7.1" 0
+  "7.1(wide)" 0
+  "7.1(wide-side)" 0
+  "5.1.2" 0
+  "5.1.2(back)" 0
+  "octagonal" 0
+  "cube" 0
+  "5.1.4" 0
+  "7.1.2" 0
+  "7.1.4" 0
+  "7.2.3" 0
+  "9.1.4" 0
+  "9.1.6" 0
+  "hexadecagonal" 0
+  "binaural" 0
+  "downmix" 0
+  "22.2" 0
+end
+
+table channel_standard_masks u64
+  0x4 # mono
+  0x3 # stereo
+  0xb # 2.1
+  0x7 # 3.0
+  0x103 # 3.0(back)
+  0x107 # 4.0
+  0x33 # quad
+  0x603 # quad(side)
+  0xf # 3.1
+  0x37 # 5.0
+  0x607 # 5.0(side)
+  0x10f # 4.1
+  0x3f # 5.1
+  0x60f # 5.1(side)
+  0x707 # 6.0
+  0x6c3 # 6.0(front)
+  0x500f # 3.1.2
+  0x137 # hexagonal
+  0x70f # 6.1
+  0x13f # 6.1(back)
+  0x6cb # 6.1(front)
+  0x637 # 7.0
+  0x6c7 # 7.0(front)
+  0x63f # 7.1
+  0xff # 7.1(wide)
+  0x6cf # 7.1(wide-side)
+  0x560f # 5.1.2
+  0x503f # 5.1.2(back)
+  0x737 # octagonal
+  0x2d033 # cube
+  0x2d60f # 5.1.4
+  0x563f # 7.1.2
+  0x2d63f # 7.1.4
+  0x80001563f # 7.2.3
+  0x2d6ff # 9.1.4
+  0x300002d6ff # 9.1.6
+  0x18003f737 # hexadecagonal
+  0x6000000000000000 # binaural
+  0x60000000 # downmix
+  0x1f80003ffff # 22.2
+end
+
+table channel_special u8
+  "NONE" 0 "none" 0
+  "UNK" 0 "unknown" 0
+  "UNSD" 0 "unused" 0
+  "USR" 0 "user " 0
+  "AMBI" 0 "ambisonic ACN " 0
+end
+
+table channel_fragments u8
+  " channels" 0
+  " channels (" 0
+  "ambisonic " 0
+end
