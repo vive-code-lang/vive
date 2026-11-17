@@ -1,0 +1,209 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's LPC window and autocorrelation, after Justin Ruggles, Loren Merritt,
+# Lynne and Rémi Denis-Courmont. The reduction order affects quantized LPCs.
+import lpc_math.vive
+import lpc_rvv.vive
+
+places: word
+arithmetic wrapping
+
+private fn lpc_weight x fused -> w
+  one = 0x3ff0000000000000
+  if fused
+    minus = x ^ 0x8000000000000000
+    return lpc_ffma(minus, x, one)?
+  square = lpc_fmul(x, x)?
+  return lpc_fsub(one, square)?
+
+private fn lpc_put_window samples:bytes edit window:mutbytes i big w
+  raw = samples.u32(big)[i << 2]
+  value = lpc_ffrom_s32(raw)?
+  value = lpc_fmul(value, w)?
+  window.u64le[i << 3] = value
+
+private fn lpc_window_pair samples:bytes edit window:mutbytes count i big w
+  other = count - 1 - i
+  lpc_put_window(.., i, big, w)?
+  lpc_put_window(.., other, big, w)?
+
+private fn lpc_welch_scalar samples:bytes edit window:mutbytes count big c fused
+  half = count >> 1
+  mid = lpc_ffrom_u(half)?
+  base = lpc_fsub(c, mid)?
+  for i in 0..half
+    k = lpc_ffrom_u(i)?
+    if count & 1
+      x = lpc_fsub(c, k)?
+      x = lpc_fsub(x, 0x3ff0000000000000)?
+      at = i
+    else
+      x = lpc_fadd(base, k)?
+      at = half - i - 1
+    w = lpc_weight(x, fused)?
+    lpc_window_pair(.., at, big, w)?
+
+# The x86 window advances its lanes by repeated addition. Its even-length
+# scalar tail revisits the final pair, including when the vector loop is empty.
+private fn lpc_welch_lanes samples:bytes edit window:mutbytes count big c lanes fused
+  half = count >> 1
+  mid = lpc_ffrom_u(half)?
+  step = lpc_ffrom_u(lanes)?
+  one = 0x3ff0000000000000
+  full = half - half % lanes
+  if half < lanes * 2
+    full = 0
+  tail = 0
+  for lane in 0..lanes
+    if count & 1
+      r = lane
+      k = lpc_ffrom_u(lane + 1)?
+      x = lpc_fsub(c, k)?
+    else
+      r = lanes - 1 - lane
+      k = lpc_ffrom_u(r)?
+      x = lpc_fadd(c, k)?
+      x = lpc_fsub(x, mid)?
+    while r < full
+      w = lpc_weight(x, fused)?
+      if count & 1
+        at = r
+        x = lpc_fsub(x, step)?
+      else
+        at = half - r - 1
+        x = lpc_fadd(x, step)?
+      lpc_window_pair(.., at, big, w)?
+      r += lanes
+    if lane == 0
+      tail = x
+  r = full
+  if (count & 1) == 0
+    tail = lpc_fsub(tail, step)?
+    tail = lpc_fadd(tail, one)?
+    tail = lpc_fsub(tail, one)?
+    if r
+      r -= 1
+    else
+      tail = lpc_fadd(tail, one)?
+  while r < half
+    w = lpc_weight(tail, fused)?
+    if count & 1
+      at = r
+      tail = lpc_fsub(tail, one)?
+    else
+      at = half - 1 - r
+      tail = lpc_fadd(tail, one)?
+    lpc_window_pair(.., at, big, w)?
+    r += 1
+
+# Each variable-length strip starts from the preceding strip's lane values.
+# The last two strips may be balanced by the implementation. Keep coordinates
+# in the window until both halves are ready to be multiplied by their samples.
+private fn lpc_welch_forward samples:bytes edit window:mutbytes count big c
+  half = count >> 1
+  mid = lpc_ffrom_u(half)?
+  base = lpc_fsub(c, 0x3ff0000000000000)?
+  right = lpc_fsub(c, mid)?
+  first_right = count - half
+  at = prior = step = 0
+  while at < half
+    lanes = lpc_rvv_strip(half - at)?
+    for lane in 0..lanes
+      if at
+        i = prior + lane
+        a = window.u64le[i << 3]
+        b = window.u64le[(first_right + i) << 3]
+        a = lpc_fsub(a, step)?
+        b = lpc_fadd(b, step)?
+      else
+        k = lpc_ffrom_u(lane)?
+        a = lpc_fsub(base, k)?
+        b = lpc_fadd(right, k)?
+      i = at + lane
+      window.u64le[i << 3] = a
+      window.u64le[(first_right + i) << 3] = b
+    prior = at
+    at += lanes
+    step = lpc_ffrom_u(lanes)?
+  for i in 0..half
+    j = first_right + i
+    a = window.u64le[i << 3]
+    b = window.u64le[j << 3]
+    w = lpc_weight(a, 0)?
+    lpc_put_window(.., i, big, w)?
+    w = lpc_weight(b, 0)?
+    lpc_put_window(.., j, big, w)?
+
+private fn lpc_dot window:bytes start stop lag fused edit sum
+  for i in start..stop
+    a = window.u64le[i << 3]
+    b = window.u64le[(i - lag) << 3]
+    if fused
+      sum = lpc_ffma(a, b, sum)?
+    else
+      product = lpc_fmul(a, b)?
+      sum = lpc_fadd(sum, product)?
+
+private fn lpc_dot_pair window:bytes count lag -> sum
+  even = 0x3ff0000000000000
+  odd = 0
+  for i in lag..count
+    a = window.u64le[i << 3]
+    b = window.u64le[(i - lag) << 3]
+    product = lpc_fmul(a, b)?
+    if i & 1
+      odd = lpc_fadd(odd, product)?
+    else
+      even = lpc_fadd(even, product)?
+  return lpc_fadd(even, odd)?
+
+# Window mode (low two bits) selects the scalar, two-lane, four-lane, or
+# variable-length window. The following bits select paired reduction,
+# contracted scalar math, and the variable-length fused reduction.
+fn ff_lpc_autocorr samples:bytes edit window autoc:mutbytes count max_order big mode
+  odd = count & 1
+  if odd
+    window.u64le[(count >> 1) << 3] = 0
+  if count > 1
+    n = lpc_ffrom_u(count - 1)?
+    c = lpc_fdiv(0x4000000000000000, n)?
+    profile = mode & 3
+    if profile == 0
+      fused = mode & 8
+      lpc_welch_scalar(..)?
+    else if profile == 3
+      lpc_welch_forward(..)?
+    else if count == 2
+      window.u64le[0] = 0
+      window.u64le[8] = 0
+    else
+      lanes = 1 << profile
+      fused = profile == 2
+      lpc_welch_lanes(..)?
+  ff_lpc_correlate(window, autoc, count, max_order, mode)?
+
+# Analyze an already-windowed array. The floating input path supplies its
+# Hann window here while integer LPC callers use the Welch construction.
+fn ff_lpc_correlate window:bytes autoc:mutbytes count max_order mode
+  stop = max_order + 1
+  for lag in 0..stop
+    sum = 0x3ff0000000000000
+    if mode & 4
+      sum = lpc_dot_pair(window, count, lag)?
+    else
+      start = lag
+      fused = mode & 24
+      # In the scalar contracted build, the final unpaired lag can form
+      # product batches while preserving ordered addition. The leading zero
+      # from the padded window counts as the first element of a batch.
+      if fused == 8
+        if lag == max_order
+          if (lag & 1) == 0
+            group = mode >> 16
+            if group
+              origin = lag - 1
+              end = count - (count - origin) % group
+              if end > start
+                lpc_dot(window, start, end, lag, 0, edit sum)?
+                start = end
+      lpc_dot(window, start, count, lag, fused, edit sum)?
+    autoc.u64le[lag << 3] = sum

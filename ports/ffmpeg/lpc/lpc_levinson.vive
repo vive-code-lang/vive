@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/lpc_functions.h and lpc.c, copyright 2006 Justin Ruggles.
+import lpc_math.vive
+
+places: word
+
+# Each row predicts one more sample. The diagonal is its reflection
+# coefficient. Keep earlier rows because order search can select any of them.
+fn ff_lpc_levinson work:mutbytes count fused group
+  error = work.u64le[8448]
+  i = 0
+  while i < count
+    row = i <<% 8
+    previous = row -% 256
+    value = work.u64le[8456 + (i <<% 3)]
+    reflection = value ^ 0x8000000000000000
+    separate = 0
+    if group
+      separate = i - (i % group)
+    j = 0
+    while j < i
+      contract = fused
+      if j < separate
+        contract = 0
+      coef = work.u64le[previous +% (j <<% 3)]
+      lag = work.u64le[8448 + ((i - j) <<% 3)]
+      if fused
+        reflection = lpc_fmad(coef ^ 0x8000000000000000, lag, reflection, contract)?
+      else
+        product = lpc_fmul(coef, lag)?
+        reflection = lpc_fsub(reflection, product)?
+      j += 1
+    reflection = lpc_normalize(reflection, error)?
+    if fused
+      factor = lpc_ffma(reflection, reflection, 0xbff0000000000000)?
+      error = lpc_fmul(error, factor)?
+      error ^= 0x8000000000000000
+    else
+      square = lpc_fmul(reflection, reflection)?
+      factor = lpc_fsub(0x3ff0000000000000, square)?
+      error = lpc_fmul(error, factor)?
+    work.u64le[row + (i <<% 3)] = reflection
+    work.u64le[8192 + (i <<% 3)] = reflection & 0x7fffffffffffffff
+    j = 0
+    while j < i
+      front = work.u64le[previous + (j <<% 3)]
+      rear = work.u64le[previous + ((i - 1 - j) <<% 3)]
+      updated = lpc_fmad(reflection, rear, front, fused)?
+      work.u64le[row + (j <<% 3)] = updated
+      j += 1
+    i += 1
+
+private fn quantize work coefs shifts:mutbytes index precision min_shift max_shift zero_shift big fused
+  row = index <<% 8
+  max_q = (1 <<% (precision - 1)) - 1
+  max_f = lpc_ffrom_u(max_q)?
+  maximum = j = 0
+  while j <= index
+    v = work.u64le[row + (j <<% 3)]
+    magnitude = v & 0x7fffffffffffffff
+    if !lpc_flt(magnitude, maximum)?
+      maximum = magnitude
+    j += 1
+  sh = max_shift
+  power = 0x3ff0000000000000 + (sh <<% 52)
+  scaled = lpc_fmul(maximum, power)?
+  if lpc_flt(scaled, 0x3ff0000000000000)?
+    shifts.u32(big)[index <<% 2] = zero_shift
+    j = 0
+    while j <= index
+      coefs.u32(big)[(index <<% 7) + (j <<% 2)] = 0
+      j += 1
+    return
+  scale_shift:
+  if sh > min_shift
+    if lpc_flt(max_f, scaled)?
+      sh -= 1
+      power -= 0x10000000000000
+      scaled = lpc_fmul(maximum, power)?
+      goto scale_shift
+  scale = 0x3ff0000000000000
+  if sh == 0
+    if lpc_flt(max_f, maximum)?
+      scale = lpc_fdiv(max_f, maximum)?
+  error = j = 0
+  while j <= index
+    v = work.u64le[row + (j <<% 3)]
+    if scale != 0x3ff0000000000000
+      v = lpc_fmul(v, scale)?
+    error = lpc_fmad(v ^ 0x8000000000000000, power, error, fused)?
+    signed = lpc_quant_integer(error)?
+    # av_clip accepts a signed int. Reuse the narrowing when converting
+    # the quantized coefficient back to binary64 for error feedback.
+    sext signed signed 32
+    if signed >= 0x8000000000000000
+      signed = max(signed, 0 -% max_q)
+    else
+      signed = min(signed, max_q)
+    coefs.u32(big)[(index <<% 7) + (j <<% 2)] = signed & 0xffffffff
+    quantized = lpc_ffrom_s32(signed)?
+    error = lpc_fsub(error, quantized)?
+    j += 1
+  shifts.u32(big)[index <<% 2] = sh
+
+fn ff_lpc_quantize work coefs shifts:mutbytes lo hi precision method min_shift max_shift zero_shift big fused -> order
+  choice = hi
+  if method == 0
+    while lo < choice
+      ref = work.u64le[8192 + ((choice - 1) <<% 3)]
+      if lpc_flt(0x3fb999999999999a, ref)?
+        goto selected
+      choice -= 1
+    selected:
+    if choice == 0 return 0
+    index = choice - 1
+    quantize work coefs shifts index precision min_shift max_shift zero_shift big fused ?
+    return choice
+  count = max(lo, 1)
+  while count <= hi
+    index = count - 1
+    quantize work coefs shifts index precision min_shift max_shift zero_shift big fused ?
+    count += 1
+  return choice
