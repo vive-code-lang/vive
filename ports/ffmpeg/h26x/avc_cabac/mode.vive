@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # AVC CABAC macroblock descriptors and residual quantizer decisions.
 import syntax.vive
-import descriptors.vive
+import ../avc_macroblock.vive
 import ../hevc_cabac/syntax.vive
 
 places: word

@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # AVC macroblock-layer syntax (FFmpeg h264_cavlc.c, Michael Niedermayer).
 import ../golomb.vive
-import ../avc_cabac/descriptors.vive
+import ../avc_macroblock.vive
 import ../../bsf/padded_bits.vive
 
 places: word
@@ -27,12 +27,6 @@ extern c read_intra job flags dct -> status updated = ff_vive_cavlc_mb_intra
 extern c read_inter job parts flags dct -> status updated allowed = ff_vive_cavlc_mb_inter
 extern c save_motion job flags = ff_vive_cavlc_mb_motion
 extern c read_residual job flags cbp dct -> status = ff_vive_cavlc_mb_residual
-
-fn avc_cavlc_pcm_bits chroma depth -> bits
-  samples = 256
-  if chroma != 0
-    samples += 64 << chroma
-  return samples * depth
 
 # Return zero for a completed macroblock (including skip and PCM), one for a
 # macroblock with more syntax, or the original signed FFmpeg error. Commit
@@ -84,7 +78,7 @@ private fn avc_cavlc_begin src:bytes job start end cap invalid x y stride total 
   if (flags & 4) != 0
     pos = min(cap, (pos + 7) & 0xfffffffffffffff8)
     pcm_start job pos ?
-    size = avc_cavlc_pcm_bits(chroma, depth)?
+    size = avc_pcm_bits(chroma, depth)?
     if end < pos || (end - pos) < size
       missing_pcm job ?
       return pos, invalid, 0, 0, 0

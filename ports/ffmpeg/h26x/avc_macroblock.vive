@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-# H.264 macroblock descriptors (FFmpeg h264data.c).
+# H.264 macroblock types and PCM geometry, shared by CABAC and CAVLC.
+# Descriptor tables are from FFmpeg h264data.c.
 places: word
 arithmetic wrapping
 
@@ -39,3 +40,10 @@ fn avc_intra_block code -> flags pattern prediction
   chroma = (i >> 2) % 3
   cbp = (i / 12) * 15 + (chroma << 4)
   return 2, cbp, mode
+
+# A macroblock holds 16 x 16 luma samples and up to two chroma planes.
+fn avc_pcm_bits chroma depth -> bits
+  samples = 256
+  if chroma != 0
+    samples += 64 << chroma
+  return samples * depth
