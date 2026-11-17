@@ -1,0 +1,115 @@
+--- a/configure
++++ b/configure
+@@ -264,4 +264,5 @@
+                            for DNN based filters like dnn_processing [no]
+   --enable-libopus         enable Opus de/encoding via libopus [no]
++  --enable-libvive-j2k-geometry use Surface JPEG 2000 geometry and contexts [no]
+   --enable-libplacebo      enable libplacebo library [no]
+   --enable-libpulse        enable Pulseaudio input via libpulse [no]
+@@ -2072,4 +2073,5 @@
+     libopenvino
+     libopus
++    libvive_j2k_geometry
+     libplacebo
+     libpulse
+@@ -7356,4 +7358,6 @@
+     }
+ }
++enabled libvive_j2k_geometry && { require libvive_j2k_geometry j2k_geometry.h vive_j2k_refinement_context -lvive_j2k_geometry;
++    avcodec_extralibs="$avcodec_extralibs libvive_j2k_geometry_extralibs"; }
+ enabled libplacebo        && require_pkg_config libplacebo "libplacebo >= 5.229.0" libplacebo/vulkan.h pl_vulkan_create
+ enabled libpulse          && require_pkg_config libpulse libpulse pulse/pulseaudio.h pa_context_new
+--- a/libavcodec/jpeg2000.c
++++ b/libavcodec/jpeg2000.c
+@@ -36,4 +36,7 @@
+ #include "jpeg2000.h"
+ 
++#if CONFIG_LIBVIVE_J2K_GEOMETRY
++#include <j2k_geometry_adapter.h>
++#else
+ #define SHL(a, n) ((n) >= 0 ? (a) << (n) : (a) >> -(n))
+ 
+@@ -650,2 +653,3 @@
+     av_freep(&comp->f_data);
+ }
++#endif
+--- a/libavcodec/jpeg2000.h
++++ b/libavcodec/jpeg2000.h
+@@ -242,13 +242,21 @@
+ 
+ /* misc tools */
++#if CONFIG_LIBVIVE_J2K_GEOMETRY
++int ff_jpeg2000_ceildivpow2(int a, int b);
++#else
+ static inline int ff_jpeg2000_ceildivpow2(int a, int b)
+ {
+     return -((-(int64_t)a) >> b);
+ }
+-
++#endif
++
++#if CONFIG_LIBVIVE_J2K_GEOMETRY
++int ff_jpeg2000_ceildiv(int a, int64_t b);
++#else
+ static inline int ff_jpeg2000_ceildiv(int a, int64_t b)
+ {
+     return (a + b - 1) / b;
+ }
++#endif
+ 
+ /* TIER-1 routines */
+@@ -266,8 +274,12 @@
+ /* Get context label (number in range[0..8]) of a coefficient for significance
+  * propagation and cleanup coding passes. */
++#if CONFIG_LIBVIVE_J2K_GEOMETRY
++int ff_jpeg2000_getsigctxno(int flag, int bandno);
++#else
+ static inline int ff_jpeg2000_getsigctxno(int flag, int bandno)
+ {
+     return ff_jpeg2000_sigctxno_lut[flag & 255][bandno];
+ }
++#endif
+ 
+ static const uint8_t refctxno_lut[2][2] = { { 14, 15 }, { 16, 16 } };
+@@ -275,8 +287,12 @@
+ /* Get context label (number in range[14..16]) of a coefficient for magnitude
+  * refinement pass. */
++#if CONFIG_LIBVIVE_J2K_GEOMETRY
++int ff_jpeg2000_getrefctxno(int flag);
++#else
+ static inline int ff_jpeg2000_getrefctxno(int flag)
+ {
+     return refctxno_lut[(flag >> 14) & 1][(flag & 255) != 0];
+ }
++#endif
+ 
+ extern uint8_t ff_jpeg2000_sgnctxno_lut[16][16];
+@@ -284,4 +300,7 @@
+ 
+ /* Get context label (number in range[9..13]) for sign decoding. */
++#if CONFIG_LIBVIVE_J2K_GEOMETRY
++int ff_jpeg2000_getsgnctxno(int flag, int *xorbit);
++#else
+ static inline int ff_jpeg2000_getsgnctxno(int flag, int *xorbit)
+ {
+@@ -289,4 +308,5 @@
+     return ff_jpeg2000_sgnctxno_lut[flag & 15][(flag >> 8) & 15];
+ }
++#endif
+ 
+ int ff_jpeg2000_init_component(Jpeg2000Component *comp,
+@@ -300,4 +320,8 @@
+ void ff_jpeg2000_cleanup(Jpeg2000Component *comp, Jpeg2000CodingStyle *codsty);
+ 
++#if CONFIG_LIBVIVE_J2K_GEOMETRY
++int ff_jpeg2000_needs_termination(int style, int passno);
++#define needs_termination ff_jpeg2000_needs_termination
++#else
+ static inline int needs_termination(int style, int passno) {
+     if (style & JPEG2000_CBLK_BYPASS) {
+@@ -316,4 +340,5 @@
+     return 0;
+ }
++#endif
+ 
+ void ff_tag_tree_zero(Jpeg2000TgtNode *t, int w, int h, int val);
