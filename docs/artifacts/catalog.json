@@ -3301,5 +3301,14 @@
       "bytes": 66868,
       "source_revision": "c49ee7a635173d04a17215f578526e080685c770"
     }
+  ],
+  "logical-surface-cursors-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-cursors-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 49697,
+      "source_revision": "361425a2ef6aa5be32e82ae593805b5f42bcd656"
+    }
   ]
 }

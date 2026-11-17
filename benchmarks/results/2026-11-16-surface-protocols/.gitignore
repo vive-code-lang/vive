@@ -695,3 +695,32 @@
 /collection-families/xeon-worker-check.json
 /collection-families/xeon-worker-runtime.json
 # end
+
+# evidence-2026-11-05/logical-surface-cursors-20261117.tar.gz
+/field-cursors/byte-tables.txt
+/field-cursors/conformance.txt
+/field-cursors/count.txt
+/field-cursors/crc/after.c
+/field-cursors/crc/before.c
+/field-cursors/crc/check.c
+/field-cursors/crc/clock.py
+/field-cursors/crc/m5.json
+/field-cursors/crc/xeon.json
+/field-cursors/cursor-caller.txt
+/field-cursors/cursor-differences.txt
+/field-cursors/cursor-equivalence.lean
+/field-cursors/cursor-modules.txt
+/field-cursors/map/check-m5.json
+/field-cursors/map/check-xeon.json
+/field-cursors/map/clock.c
+/field-cursors/map/layout-m5.json
+/field-cursors/map/layout-xeon.json
+/field-cursors/map/oracle.txt
+/field-cursors/map/rejected-settlement-xeon.json
+/field-cursors/map/suite-m5.json
+/field-cursors/map/suite-xeon.json
+/field-cursors/roots.txt
+/field-cursors/table-differences.txt
+/field-cursors/table-equivalence.lean
+/field-cursors/worker-controls.json
+# end
