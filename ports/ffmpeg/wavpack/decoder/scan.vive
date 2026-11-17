@@ -153,7 +153,7 @@ fn wv_scan_fields(job, data, edit pred entropy:mutbytes, logical stereo hybrid b
   correction:
   guard 4 < size else short_correction
   physical_extent(available, begin, .., extent) ?
-  invoke wv_extra_checksum(data[begin,extent], crc) ?
+  wv_extra_checksum(data[begin,extent], crc)?
   invoke correction_plane(job, begin, size, c) ?
   guard c == 0 else native_error
   drop(c)
@@ -178,7 +178,7 @@ fn wv_scan_fields(job, data, edit pred entropy:mutbytes, logical stereo hybrid b
   invoke trace(job, 15, 0, 0) ?
   goto invalid_record
   one_bit:
-  invoke wv_dsd_fields(data[begin,size], c, flag, why) ?
+  wv_dsd_fields(data[begin,size], c, flag, why)?
   if why == 0
     multiply = c
     kind = flag

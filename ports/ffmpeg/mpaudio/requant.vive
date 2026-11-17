@@ -19,7 +19,7 @@ fn mp3_large_value(shifts mantissas:bytes, mag exponent big) -> out
   if shift > 31
     return 0
   i <<%= 2
-  invoke mp3_fixed_u32(mantissas, i, big, mant) ?
+  mp3_fixed_u32(mantissas, i, big, mant)?
   half = 1 <<% shift
   half >>= 1
   mant = mant +% half & 0xffffffff

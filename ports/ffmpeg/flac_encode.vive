@@ -107,7 +107,7 @@ private fn enc_header(edit dst, count number numberWidth blockWidth rateCode rat
   enc_extra(.., blockWidth, extra) ?
   enc_extra(.., rateWidth, rateArg) ?
   start = 0
-  invoke flac_crc8(dst, start, at, crc) ?
+  flac_crc8(dst, start, at, crc)?
   bytes.store(dst, at, crc) ?
 
 # Encode one independently decodable frame. The returned extents describe
@@ -130,8 +130,8 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   needed = count *% stride
   n = pcm.len
   guard needed <= n
-  invoke enc_number_size(number, numberWidth) ?
-  invoke enc_rate(rate, rateCode, rateWidth, rateArg) ?
+  enc_number_size(number, numberWidth)?
+  enc_rate(rate, rateCode, rateWidth, rateArg)?
   select.le(blockWidth, count, 256, 1, 2)
   header = numberWidth +% 5 +% blockWidth +% rateWidth
   if requested == 0
@@ -154,13 +154,13 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   modeA = 8
   widthA = bps +% 1
   plan_pair:
-  invoke flac_encode_plan(pcm, stride, modeA, unit, count, widthA, kindA, riceA, lowA, bitsA) ?
-  invoke flac_encode_plan(pcm, stride, modeB, unit, count, widthB, kindB, riceB, lowB, bitsB) ?
+  flac_encode_plan(pcm, stride, modeA, unit, count, widthA, kindA, riceA, lowA, bitsA)?
+  flac_encode_plan(pcm, stride, modeB, unit, count, widthB, kindB, riceB, lowB, bitsB)?
   goto measured
   pair:
   modeA = 0
   widthA = bps
-  invoke flac_encode_plan(pcm, stride, modeA, unit, count, widthA, kindA, riceA, lowA, bitsA) ?
+  flac_encode_plan(pcm, stride, modeA, unit, count, widthA, kindA, riceA, lowA, bitsA)?
   modeB = 1
   widthB = bps
   static for field in [kindB, riceB, bitsB, lowB, assignment]
@@ -261,7 +261,7 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   footer = pos >> 3
   total = footer +% 2
   start = 0
-  invoke flac_crc16(dst, start, footer, zero, crc) ?
+  flac_crc16(dst, start, footer, zero, crc)?
   n = footer
   pad = 2
   invoke enc_extra(dst, n, pad, crc) ?

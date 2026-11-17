@@ -78,7 +78,7 @@ fn wv_term_weights(edit dst passes:mutbytes, count stride flags big) -> used
   pos = 2
   while index < count
     row = index * stride
-    invoke read_u32_order(passes, row, big, delta) ?
+    read_u32_order(passes, row, big, delta)?
     addr = row + 4
     read_u32_order(passes, addr, ..) ?
     n = value + 5 & 31

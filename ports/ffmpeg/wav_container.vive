@@ -200,7 +200,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   if kind != 1
     guard kind == 2 else bounded
   wide = 1
-  invoke wav_chunk_head(src[12,8], kind, id, raw) ?
+  wav_chunk_head(src[12,8], kind, id, raw)?
   guard id == 0x34367364
   pad = raw & 1
   pos = raw +% pad +% 20
@@ -223,7 +223,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   marks = rows +% 63 >> 6
   guard rows != 0 else init
   n = rows *% 12
-  invoke wav_validate_table(src[table,n], checked_count) ?
+  wav_validate_table(src[table,n], checked_count)?
   drop(n)
   init:
   owner.new(used, marks) ?
@@ -234,7 +234,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   room = end -% pos
   on fail goto fail
   guard 8 <= room
-  invoke wav_chunk_head(src[pos,8], kind, id, raw) ?
+  wav_chunk_head(src[pos,8], kind, id, raw)?
   payload = pos +% 8
   room -%= 8
   if id == 0x61746164
@@ -303,10 +303,10 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   if strict
     guard matched == rows
   if kind == 3
-    invoke wav_rifx_format(src, fmt, fmt_size, strict, code, channels, hz, frame, speakers) ?
+    wav_rifx_format(src, fmt, fmt_size, strict, code, channels, hz, frame, speakers)?
     endian = strict
     goto frame_unit
-  invoke wav_format_layout(src, fmt, fmt_size, code, channels, hz, frame, speakers) ?
+  wav_format_layout(src, fmt, fmt_size, code, channels, hz, frame, speakers)?
   endian = 0
   frame_unit:
   if code == 17

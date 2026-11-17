@@ -199,7 +199,7 @@ fn wv_pack_extra_float(left right:bytes, edit dst, samples flags mode maximum bi
   len = dst.len
   worst = samples *% channels *% 33 +% 7 >> 3
   total = 0
-  invoke bits_le_begin(0, writer) ?
+  bits_le_begin(0, writer)?
   on fail goto cancel
   if worst > len
     wv_float_bit_rows(.., 1, total) ?

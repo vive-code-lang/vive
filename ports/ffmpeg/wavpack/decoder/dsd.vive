@@ -399,12 +399,12 @@ fn wv_dsd_high(src, edit left right table, samples stereo expected extra extra_c
         dsd_high_bit(.., b) ?
       bits -= 1
     until 0 >= bits
-    invoke dsd_high_byte(a, value) ?
+    dsd_high_byte(a, value)?
     bytes.store(left, pos, value) ?
     crc = crc * 3 + value
     drop(value)
     if stereo
-      invoke dsd_high_byte(b, value) ?
+      dsd_high_byte(b, value)?
       bytes.store(right, pos, value) ?
       crc = crc * 3 + value
       drop(value)

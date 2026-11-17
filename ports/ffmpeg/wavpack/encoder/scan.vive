@@ -53,11 +53,11 @@ fn wv_scan_integer(edit left right:mutbytes, samples flags wide big previous_crc
   result = flags
   packed = 0
   while at < size
-    invoke read_u32_order(left, at, big, sample) ?
+    read_u32_order(left, at, big, sample)?
     wv_integer_sample(sample, wide, edit mag, edit any, edit every, edit unlike, edit crc)?
     drop(sample)
     if !mono
-      invoke read_u32_order(right, at, big, sample) ?
+      read_u32_order(right, at, big, sample)?
       wv_integer_sample(sample, wide, edit mag, edit any, edit every, edit unlike, edit crc)?
       drop(sample)
     guard wide == 0 else next

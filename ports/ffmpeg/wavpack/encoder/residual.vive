@@ -197,11 +197,11 @@ private fn wv_encode_rows(edit state dst, edit writer, left right:bytes, samples
   i = 0
   while i != samples
     at = i <<% 2
-    invoke read_u32_order(left, at, big, sample) ?
+    read_u32_order(left, at, big, sample)?
     wv_emit_sample(.., 24, sample) ?
     drop(sample)
     if stereo
-      invoke read_u32_order(right, at, big, sample) ?
+      read_u32_order(right, at, big, sample)?
       wv_emit_sample(.., 36, sample) ?
       drop(sample)
     i +%= 1
@@ -211,7 +211,7 @@ fn wv_encode_words(edit state dst, left right:bytes, samples stereo big) -> size
   let writer
   n = state.len
   guard 48 <= n
-  invoke bits_le_begin(0, writer) ?
+  bits_le_begin(0, writer)?
   wv_encode_rows(state[0,48], ..) else fail
   bits_le_finish(.., amount) else fail
   return amount

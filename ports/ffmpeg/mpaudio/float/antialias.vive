@@ -50,8 +50,8 @@ fn mp3_antialias_float(edit hybrid:mutbytes, scratch:mutbytes, block mixed big) 
     right = base
     j = 0
     repeat
-      invoke aa_float_read(hybrid, left, big, x) ?
-      invoke aa_float_read(hybrid, right, big, y) ?
+      aa_float_read(hybrid, left, big, x)?
+      aa_float_read(hybrid, right, big, y)?
       cs = j << 1
       ca = cs + 1
       invoke aa_float_coeff(cs) ?

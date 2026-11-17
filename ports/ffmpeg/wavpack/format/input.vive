@@ -59,7 +59,7 @@ private fn next_header(h eof invalid unsupported) -> status
   guard valid == 1 else bad
   guard 0x402 <= version, version <= 0x410 else newer
   guard seekable == 0, samples != 0 else accepted
-  invoke wv_file_needs_metadata(flags, channels, scan) ?
+  wv_file_needs_metadata(flags, channels, scan)?
   guard scan != 0 else accepted
   invoke diagnostic(h, 4, 0) ?
   return invalid
@@ -146,7 +146,7 @@ fn wv_file_open(h eof invalid unsupported external unknown) -> status
   pack(item, identity)
   drop(rc)
   on fail goto abandoned
-  invoke wv_file_needs_metadata(flags, 0, scan) ?
+  wv_file_needs_metadata(flags, 0, scan)?
   if scan == 0
     kind = 2
     off = 0

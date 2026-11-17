@@ -49,7 +49,7 @@ fn wv_prime_words(src:bytes, edit state:mutbytes, samples reverse big)
   count:
   i = 0
   repeat
-    invoke read_u32_order(src, at, big, raw) ?
+    read_u32_order(src, at, big, raw)?
     value = raw
     drop(raw)
     n = value >> 31
