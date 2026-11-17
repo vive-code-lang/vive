@@ -22,8 +22,9 @@ FLAGS = ("--enable-parser=h264", "--enable-decoder=h264", "--enable-demuxer=h264
 def library(out, core, native, cc, cflags=(), local_exports=False):
     headers = [HERE / (name + suffix) for name in ("lists", "marking", "reorder", "store", "syntax")
                for suffix in ("_adapter.h", "_api.h")]
-    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports,
-                                GROUPS, "vive_avc_dpb.h", "VIVE_AVC_DPB_LOCAL", extra_headers=headers)
+    return annexb_build.library(HERE, out, core, native, cc, cflags, local_exports, GROUPS,
+                                "vive_avc_dpb.h", "VIVE_AVC_DPB_LOCAL",
+                                extra_headers=(*headers, HERE.parent / "bit_context.h"))
 
 
 if __name__ == "__main__":

@@ -1,0 +1,28 @@
+--- a/configure
++++ b/configure
+@@ -288,2 +288,3 @@
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-hevc-qsv-control use checked HEVC Quick Sync frame and session controls [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+@@ -2094,2 +2095,3 @@
+     libtesseract
++    libvive_hevc_qsv_control
+     libtheora
+@@ -7380,2 +7382,4 @@
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_hevc_qsv_control && { require libvive_hevc_qsv_control vive_hevc_qsv_control.h "" -lvive_hevc_qsv_control;
++    avcodec_extralibs="$avcodec_extralibs libvive_hevc_qsv_control_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+--- a/libavcodec/qsvenc_hevc.c
++++ b/libavcodec/qsvenc_hevc.c
+@@ -165,2 +165,5 @@
+ 
++#if CONFIG_LIBVIVE_HEVC_QSV_CONTROL
++#include <qsv_control_adapter.h>
++#else
+ static int qsv_hevc_set_encode_ctrl(AVCodecContext *avctx,
+@@ -287,2 +290,4 @@
+ }
++
++#endif
+ 

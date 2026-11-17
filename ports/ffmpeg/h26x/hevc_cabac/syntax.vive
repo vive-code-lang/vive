@@ -107,10 +107,8 @@ private fn mv_component src:bytes edit pos low, range prefix end unchecked -> va
       return 0, 1
     suffix = suffix_bits(src, edit pos, edit low, range, k, end, unchecked)?
     magnitude = (1 << k) + suffix
-  sign = arithmetic_bypass(src, edit pos, edit low, range, end, unchecked)?
-  if sign != 0
-    magnitude = 0 - magnitude
-  return magnitude, 0
+  signed_value = arithmetic_signed(src, edit pos, edit low, range, end, unchecked, magnitude)?
+  return signed_value, 0
 
 fn hevc_mvd_syntax src:bytes edit states:mutbytes initial size greater0 greater1 end unchecked -> low range next x y errors
   l, r, p = initial, size, 0

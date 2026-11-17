@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg H.264 macroblock reconstruction, Copyright (c) 2003 Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+extern c amb_slice job index -> number = vv_amb_slice
+extern c amb_exchange job plane bank column saved pixel swap = vv_amb_exchange
+
+# One cache entry always holds eight 8- or 16-bit samples. The two
+# disjoint ranges can be exchanged byte-for-byte independently of endianness.
+fn avc_mb_exchange edit frame top:mutbytes, swap
+  offset = 0
+  while offset < frame.len
+    pixels = frame.u64le[offset]
+    saved = top.u64le[offset]
+    frame.u64le[offset] = saved
+    if swap
+      top.u64le[offset] = pixels
+    offset += 8
+
+private fn full_plane job plane bank offset left right exchange
+  next = offset + 8
+  if left
+    amb_exchange job plane bank 0xffffffffffffffff next 0xfffffffffffffff8 1 ?
+  amb_exchange job plane bank 0 offset 0 exchange ?
+  amb_exchange job plane bank 0 next 8 1 ?
+  if right
+    amb_exchange job plane bank 1 offset 16 1 ?
+
+fn avc_mb_border job simple mbaff field_mb field mx my xy stride width filter slice top exchange c444 gray
+  bank = 1
+  if !simple && mbaff
+    if my & 1
+      guard field_mb else done
+    else
+      bank = if field_mb then 0 else 1
+  if filter == 2
+    index = xy - 1 - (stride << field)
+    other = amb_slice(job, index)?
+    left = if other == slice then 1 else 0
+    enabled = top
+  else
+    left = if mx > 0 then 1 else 0
+    enabled = if my > field then 1 else 0
+  guard enabled else done
+  right = if mx + 1 < width then 1 else 0
+  full_plane job 0 bank 0 left right exchange ?
+  guard simple || !gray else done
+  if c444
+    full_plane job 1 bank 16 left right exchange ?
+    full_plane job 2 bank 32 left right exchange ?
+  else
+    if left
+      amb_exchange job 1 bank 0xffffffffffffffff 16 0xfffffffffffffff8 1 ?
+      amb_exchange job 2 bank 0xffffffffffffffff 24 0xfffffffffffffff8 1 ?
+    amb_exchange job 1 bank 0 16 0 1 ?
+    amb_exchange job 2 bank 0 24 0 1 ?
+  done:

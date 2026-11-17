@@ -1,0 +1,116 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# HEVC inter prediction units, FFmpeg hevc/hevcdec.c.
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+# CABAC symbols and motion-vector candidates are independent decoder services.
+extern c merge_flag job -> selected = ff_vive_inter_unit_merge_flag
+extern c merge_index job -> index = ff_vive_inter_unit_merge_index
+extern c derive_merge job index = ff_vive_inter_unit_merge
+extern c neighbours job = ff_vive_inter_unit_neighbours
+extern c direction job -> lists = ff_vive_inter_unit_direction
+extern c reference_index job count -> index = ff_vive_inter_unit_reference_index
+extern c difference job list -> x y = ff_vive_inter_unit_difference
+extern c zero_difference job = ff_vive_inter_unit_zero_difference
+extern c predictor job -> flag = ff_vive_inter_unit_predictor
+extern c derive_vector job list reference flags mvp -> x y = ff_vive_inter_unit_vector
+extern c put_vector job list x y = ff_vive_inter_unit_put_vector
+extern c publish job -> flags y0 y1 = ff_vive_inter_unit_publish
+extern c bind_reference job list -> available = ff_vive_inter_unit_bind
+extern c await_row job list row = ff_vive_inter_unit_wait
+extern c luma_uni job list x y w h = ff_vive_inter_unit_luma_uni
+extern c chroma_uni job list plane x y w h = ff_vive_inter_unit_chroma_uni
+extern c luma_bi job x y w h = ff_vive_inter_unit_luma_bi
+extern c chroma_bi job plane x y w h = ff_vive_inter_unit_chroma_bi
+
+fn hevc_inter_grid field:bytes edit grid:mutbytes x y w h log_pu pitch
+  width = w >> log_pu
+  height = h >> log_pu
+  origin = (y >> log_pu) * pitch + (x >> log_pu)
+  n = Word(field.len)
+  row = 0
+  while row < height
+    col = 0
+    while col < width
+      at = (origin + row * pitch + col) * n
+      invoke byte_copy_into field grid[at,n] ?
+      col += 1
+    row += 1
+
+private fn explicit_mv job bipred refs0 refs1 zero_l1
+  neighbours job ?
+  lists = 0
+  if bipred != 0
+    lists = direction(job)?
+  flags = list = 0
+  while list < 2
+    if lists == 2 || lists == list
+      refs = refs0
+      if list != 0
+        refs = refs1
+      index = 0
+      if refs != 0
+        index = reference_index(job, refs)?
+      flags |= 1 << list
+      if list == 1 && lists == 2 && zero_l1 != 0
+        zero_difference job ?
+        dx = dy = 0
+      else
+        dx, dy = difference(job, list)?
+      mvp = predictor(job)?
+      bx, by = derive_vector(job, list, index, flags, mvp)?
+      vx = (bx + dx) & 65535
+      vy = (by + dy) & 65535
+      put_vector job list vx vy ?
+    list += 1
+
+fn hevc_inter_unit job:word skip:bytes x y w h log_min_cb cb_pitch max_merge bipred refs0 refs1 zero_l1 threaded format hs vs
+  at = (y >> log_min_cb) * cb_pitch + (x >> log_min_cb)
+  merged = Word(skip[at])
+  if merged == 0
+    merged = merge_flag(job)?
+  if merged != 0
+    index = 0
+    if max_merge > 1
+      index = merge_index(job)?
+    derive_merge job index ?
+  else
+    explicit_mv(job, bipred, refs0, refs1, zero_l1)?
+  flags, mv0, mv1 = publish(job)?
+  list = 0
+  while list < 2
+    if ((flags >> list) & 1) != 0
+      have = bind_reference(job, list)?
+      if have == 0
+        return
+      if threaded != 0
+        delta = mv0
+        if list != 0
+          delta = mv1
+        sar delta delta 2 64
+        row = delta + y + h + 9
+        if (row >> 63) != 0
+          row = 0
+        await_row job list row ?
+    list += 1
+  if flags == 0
+    return
+  if flags == 3
+    luma_bi job x y w h ?
+  else
+    list = flags - 1
+    luma_uni job list x y w h ?
+  if format != 0
+    cx = x >> hs
+    cy = y >> vs
+    cw = w >> hs
+    ch = h >> vs
+    plane = 1
+    while plane <= 2
+      if flags == 3
+        chroma_bi job plane cx cy cw ch ?
+      else
+        list = flags - 1
+        chroma_uni job list plane cx cy cw ch ?
+      plane += 1

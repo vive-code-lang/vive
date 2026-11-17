@@ -1,0 +1,52 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-hevc-residual enable Surface HEVC coefficient entropy decoding [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_hevc_residual
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_hevc_residual && { require libvive_hevc_residual hevc_residual.h vive_hevc_residual_read -lvive_hevc_residual;
++                               avcodec_extralibs="$avcodec_extralibs libvive_hevc_residual_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/hevc/cabac.c
++++ b/libavcodec/hevc/cabac.c
+@@ -864,4 +864,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_HEVC_RESIDUAL
++static void checked_hevc_residual(HEVCLocalContext *, const HEVCPPS *, int, int, int, enum ScanType, int);
++#endif
++
+ static av_always_inline void last_significant_coeff_xy_prefix_decode(HEVCLocalContext *lc, int c_idx,
+                                                    int log2_size, int *last_scx_prefix, int *last_scy_prefix)
+@@ -984,4 +988,7 @@
+                                 int c_idx)
+ {
++#if CONFIG_LIBVIVE_HEVC_RESIDUAL
++    checked_hevc_residual(lc, pps, x0, y0, log2_trafo_size, scan_idx, c_idx);
++#else
+ #define GET_COORD(offset, n)                                    \
+     do {                                                        \
+@@ -1489,5 +1496,10 @@
+     }
+     s->hevcdsp.add_residual[log2_trafo_size-2](dst, coeffs, stride);
+-}
++#endif
++}
++
++#if CONFIG_LIBVIVE_HEVC_RESIDUAL
++#include <hevc_residual_adapter.h>
++#endif
+ 
+ void ff_hevc_hls_mvd_coding(HEVCLocalContext *lc, int x0, int y0, int log2_cb_size)

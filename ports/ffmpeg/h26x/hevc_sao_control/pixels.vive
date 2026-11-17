@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # HEVC coding-tree block cache and bypass restoration from FFmpeg.
 # Copyright 2012–2013 Guillaume Martres.
+import ../sao_cache.vive
 import ../../../../core/std/strided_copy.vive
 
 places: word
@@ -19,20 +20,7 @@ fn hevc_sao_blit src:bytes edit dst:mutbytes source ss target ds width height
 # Save the four unfiltered sides for coding-tree blocks not yet visited.
 # Each block row/column owns two cache lines within its component plane.
 fn hevc_sao_cache src:bytes edit horizontal vertical:mutbytes source stride x y width height plane_w plane_h cx cy shift
-  guard width != 0 && height != 0 else done
-  unit = 1 << shift
-  row = width << shift
-  top = (cy * 2 * plane_w + x) << shift
-  bottom = top + (plane_w << shift)
-  last_row = source + (height - 1) * stride
-  byte_blit_rows(src, edit horizontal, source, stride, top, row, row, 1)?
-  byte_blit_rows(src, edit horizontal, last_row, stride, bottom, row, row, 1)?
-  left = (cx * 2 * plane_h + y) << shift
-  right = left + (plane_h << shift)
-  last_col = source + row - unit
-  byte_blit_rows(src, edit vertical, source, stride, left, unit, unit, height)?
-  byte_blit_rows(src, edit vertical, last_col, stride, right, unit, unit, height)?
-  done:
+  sao_cache_save(.., 1, 1)?
 
 # The bypass map is indexed in luma prediction units. Its true entries
 # restore the corresponding rectangle at this component's subsampling.

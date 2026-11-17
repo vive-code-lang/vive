@@ -1,0 +1,205 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# HEVC frame start from FFmpeg, copyright 2012–2013 Guillaume Martres,
+# Mickael Raulet, Gildas Cocherel and Wassim Hamidouche.
+places: word
+arithmetic wrapping
+
+extern c initial ctx layer -> pps sps base vps_changed nal eos decode output = ff_vive_hstart_initial
+extern c reject ctx why -> status = ff_vive_hstart_error
+extern c set_sps ctx layer sps -> status = ff_vive_hstart_set_sps
+extern c retain_pps ctx pps = ff_vive_hstart_retain_pps
+extern c layer_sps layer -> sps = ff_vive_hstart_layer_sps
+extern c base_sps ctx -> sps = ff_vive_hstart_base_sps
+extern c format sps -> pixel width height signal = ff_vive_hstart_format
+extern c ranges -> limited full = ff_vive_hstart_ranges
+extern c is_alpha ctx -> alpha = ff_vive_hstart_alpha
+extern c clear_refs layer = ff_vive_hstart_clear_refs
+extern c export_params ctx sps = ff_vive_hstart_export_params
+extern c choose_format ctx sps -> status = ff_vive_hstart_choose_format
+extern c map_sizes layer sps -> bsw bsh tbw tbh puw puh = ff_vive_hstart_map_sizes
+extern c picture_size sps -> width height min_cb address_bytes = ff_vive_hstart_picture_size
+extern c fill_map layer kind length byte = ff_vive_hstart_fill
+extern c begin_picture ctx -> poc = ff_vive_hstart_begin
+extern c irap_state ctx no_rasl = ff_vive_hstart_irap
+extern c recovery_state ctx -> previous present distance temporal = ff_vive_hstart_recovery
+extern c set_recovery ctx poc = ff_vive_hstart_set_recovery
+extern c set_tid0 ctx poc = ff_vive_hstart_tid0
+extern c tiles pps -> enabled = ff_vive_hstart_tiles
+extern c first_column pps sps -> count shift = ff_vive_hstart_column
+extern c end_of_tile ctx end = ff_vive_hstart_tile_end
+extern c discard_prior ctx -> discard = ff_vive_hstart_discard
+extern c output_frames ctx decode output reorder maximum discard -> status = ff_vive_hstart_output
+extern c export_sei ctx -> status = ff_vive_hstart_export_sei
+extern c new_ref ctx layer poc -> status = ff_vive_hstart_new_ref
+extern c build_rps ctx layer -> status = ff_vive_hstart_rps
+extern c failed_rps ctx = ff_vive_hstart_failed_rps
+extern c set_key ctx key = ff_vive_hstart_key
+extern c grain_state ctx -> h274 aom exported hardware = ff_vive_hstart_grain
+extern c needs_grain ctx -> needed = ff_vive_hstart_needs_grain
+extern c grain_flag ctx need = ff_vive_hstart_grain_flag
+extern c attach_metadata ctx -> status = ff_vive_hstart_metadata
+extern c h274_supported ctx -> supported = ff_vive_hstart_h274
+extern c grain_selected ctx -> selected = ff_vive_hstart_selected
+extern c warn_grain ctx = ff_vive_hstart_grain_warning
+extern c grain_shape ctx = ff_vive_hstart_grain_shape
+extern c allocate_grain ctx -> status = ff_vive_hstart_alloc_grain
+extern c copy_props ctx -> status = ff_vive_hstart_props
+extern c slice_type ctx -> type = ff_vive_hstart_slice
+extern c picture_type ctx type = ff_vive_hstart_picture_type
+extern c delivery ctx sps -> decode output reorder maximum hardware = ff_vive_hstart_delivery
+extern c start_hardware ctx -> status = ff_vive_hstart_hardware
+extern c find_setup ctx -> index = ff_vive_hstart_find_setup
+extern c store_setup ctx index = ff_vive_hstart_store_setup
+extern c setup_index ctx -> index = ff_vive_hstart_setup_index
+extern c finish_setup ctx = ff_vive_hstart_finish
+extern c layer_frame layer -> ref = ff_vive_hstart_layer_frame
+extern c unref frame = ff_vive_hstart_unref
+extern c clear_current ctx layer = ff_vive_hstart_clear_current
+
+fn hevc_frame_fill edit dst:mutbytes byte
+  i = 0
+  while i < dst.len
+    dst[i] = byte
+    i += 1
+
+private fn check_secondary ctx sps -> status
+  primary = base_sps(ctx)?
+  if primary == 0
+    return reject(ctx, 1)?
+  pixel, width, height, signal = format(sps)?
+  base_pixel, base_width, base_height, _ = format(primary)?
+  limited, full = ranges()?
+  if base_pixel == full && pixel == limited && signal == 0
+    pixel = base_pixel
+  alpha = is_alpha(ctx)?
+  if alpha != 0 && base_pixel == limited && pixel == full
+    pixel = base_pixel
+  if pixel != base_pixel || width != base_width || height != base_height
+    return reject(ctx, 2)?
+  return 0
+
+private fn reset_maps layer sps
+  bsw, bsh, tbw, tbh, puw, puh = map_sizes(layer, sps)?
+  n = bsw * bsh
+  fill_map layer 0 n 0 ?
+  fill_map layer 1 n 0 ?
+  n = tbw * tbh
+  fill_map layer 2 n 0 ?
+  n = (puw + 1) * (puh + 1)
+  fill_map layer 3 n 0 ?
+  w, h, log, bytes = picture_size(sps)?
+  n = ((w >> log) + 1) * ((h >> log) + 1) * bytes
+  fill_map layer 4 n 255 ?
+
+private fn grain_frame ctx -> status
+  h274, aom, exported, hardware = grain_state(ctx)?
+  needed = 0
+  if (h274 != 0 || aom != 0) && exported == 0 && hardware == 0
+    needed = 1
+  grain_flag ctx needed ?
+  ret = attach_metadata(ctx)?
+  guard ret < 0x80000000 else error
+  needed = needs_grain(ctx)?
+  guard needed != 0 else ok
+  h274, _, _, _ = grain_state(ctx)?
+  if h274 != 0
+    supported = h274_supported(ctx)?
+    guard supported != 0 else unsupported
+  selected = grain_selected(ctx)?
+  guard selected != 0 else unsupported
+  grain_shape ctx ?
+  ret = allocate_grain(ctx)?
+  guard ret < 0x80000000 else error
+  return copy_props(ctx)?
+  unsupported:
+  warn_grain ctx ?
+  grain_flag ctx 0 ?
+  ok:
+  return 0
+  error:
+  return ret
+
+fn hevc_frame_start ctx layer nal_index -> status
+  pps, sps, base, changed, nal, eos, prev_decode, prev_output = initial(ctx, layer)?
+  idr = nal == 19 || nal == 20
+  bla = 16 <= nal && nal <= 18
+  irap = 16 <= nal && nal <= 23
+  sequence = base != 0 && (idr != 0 || bla != 0 || eos != 0)
+  if changed != 0 && base == 0
+    ret = reject(ctx, 0)?
+    set_sps ctx layer 0 _ ?
+    return ret
+  retain_pps ctx pps ?
+  active = layer_sps(layer)?
+  if active != sps
+    if base == 0
+      ret = check_secondary(ctx, sps)?
+      guard ret < 0x80000000 else early
+    clear_refs layer ?
+    ret = set_sps(ctx, layer, sps)?
+    guard ret < 0x80000000 else early
+    if base != 0
+      export_params ctx sps ?
+      ret = choose_format(ctx, sps)?
+      if ret >= 0x80000000
+        set_sps ctx layer 0 _ ?
+        return ret
+      sequence = 1
+  reset_maps layer sps ?
+  if idr != 0
+    clear_refs layer ?
+  poc = begin_picture(ctx)?
+  if irap != 0
+    suppress = idr != 0 || bla != 0 || (nal == 21 && eos != 0)
+    irap_state ctx suppress ?
+  previous, present, distance, temporal = recovery_state(ctx)?
+  if previous != 0x80000000 && present != 0
+    if previous == 0x7fffffff
+      mark = (poc + distance) & 0xffffffff
+      set_recovery ctx mark ?
+    else if (poc ^ 0x80000000) >= (previous ^ 0x80000000)
+      set_recovery ctx 0x80000000 ?
+  if temporal == 0 && nal != 0 && nal != 2 && nal != 4 && nal != 6 && nal != 7 && nal != 8 && nal != 9
+    set_tid0 ctx poc ?
+  tiled = tiles(pps)?
+  if tiled != 0
+    width, shift = first_column(pps, sps)?
+    end = width << shift
+    end_of_tile ctx end ?
+  if sequence != 0
+    discard = discard_prior(ctx)?
+    ret = output_frames(ctx, prev_decode, prev_output, 0, 0, discard)?
+    guard ret < 0x80000000 else early
+  ret = export_sei(ctx)?
+  guard ret < 0x80000000 else early
+  ret = new_ref(ctx, layer, poc)?
+  guard ret < 0x80000000 else unwind
+  ret = build_rps(ctx, layer)?
+  if ret >= 0x80000000
+    failed_rps ctx ?
+    goto unwind
+  set_key ctx irap ?
+  ret = grain_frame(ctx)?
+  guard ret < 0x80000000 else unwind
+  type = slice_type(ctx)?
+  picture_type(ctx, 3 - type)?
+  decode, output, reorder, maximum, hardware = delivery(ctx, sps)?
+  ret = output_frames(ctx, decode, output, reorder, maximum, 0)?
+  guard ret < 0x80000000 else unwind
+  if hardware != 0
+    ret = start_hardware(ctx)?
+    guard ret < 0x80000000 else unwind
+  if base != 0
+    index = find_setup(ctx)?
+    store_setup ctx index ?
+  index = setup_index(ctx)?
+  if nal_index >= index
+    finish_setup ctx ?
+  return 0
+  unwind:
+  frame = layer_frame(layer)?
+  if frame != 0
+    unref frame ?
+  clear_current ctx layer ?
+  early:
+  return ret

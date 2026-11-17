@@ -7,12 +7,10 @@
 #include "userdata_abi.h"
 #include "frame_abi.h"
 
-bool vive_h2645_sei_dispatch(const uint8_t *, size_t, uint64_t job, uint64_t type,
-                            uint64_t h264, uint64_t hevc, uint64_t *status);
-bool ff_vive_csei_bits(uint64_t job, uint64_t width, uint64_t *value);
-bool ff_vive_csei_skip(uint64_t job, uint64_t width);
-bool ff_vive_csei_ue(uint64_t job, uint64_t *value);
-bool ff_vive_csei_se(uint64_t job, uint64_t *value);
+bool vive_h2645_sei_dispatch(const uint8_t *, size_t, const uint8_t *, size_t,
+                             uint64_t job, uint64_t type, uint64_t h264, uint64_t hevc,
+                             uint64_t pos, uint64_t cap, uint64_t invalid,
+                             uint64_t *status, uint64_t *next);
 bool ff_vive_csei_advance(uint64_t job, uint64_t count);
 bool ff_vive_csei_orientation(uint64_t job, uint64_t present);
 bool ff_vive_csei_flip(uint64_t job, uint64_t h, uint64_t v, uint64_t angle);

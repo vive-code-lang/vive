@@ -157,13 +157,13 @@ bool vdpl_trace(uint64_t h, uint64_t r, uint64_t list)
 
 static void pic_as_field(H264Ref *pic, const int parity)
 {
-    av_assert0(vive_avc_dpb_field((uintptr_t)pic, parity));
+    vive_avc_dpb_field((uintptr_t)pic, parity);
 }
 
 static int mismatches_ref(const H264Context *h, const H264Picture *pic)
 {
     uint64_t mismatch;
-    av_assert0(vive_avc_dpb_mismatch((uintptr_t)h->cur_pic_ptr, (uintptr_t)pic, &mismatch));
+    vive_avc_dpb_mismatch((uintptr_t)h->cur_pic_ptr, (uintptr_t)pic, &mismatch);
     return mismatch != 0;
 }
 
@@ -183,6 +183,5 @@ static void h264_initialise_ref_list(H264Context *h, H264SliceContext *sl)
 
 static void h264_fill_mbaff_ref_list(H264SliceContext *sl)
 {
-    av_assert0(vive_avc_dpb_mbaff_lists((uintptr_t)sl, sl->list_count, sl->ref_count[0],
-                                       sl->ref_count[1]));
+    vive_avc_dpb_mbaff_lists((uintptr_t)sl, sl->list_count, sl->ref_count[0], sl->ref_count[1]);
 }

@@ -1,0 +1,51 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-hevc-inter-unit enable Surface HEVC inter prediction units [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_hevc_inter_unit
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_hevc_inter_unit && { require libvive_hevc_inter_unit hevc_inter_unit.h vive_hevc_inter_grid -lvive_hevc_inter_unit;
++                               avcodec_extralibs="$avcodec_extralibs libvive_hevc_inter_unit_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/hevc/hevcdec.c
++++ b/libavcodec/hevc/hevcdec.c
+@@ -2033,10 +2033,14 @@
+                                                          s->sh.chroma_offset_l0[current_mv->ref_idx[0]][cidx],
+                                                          s->sh.chroma_offset_l1[current_mv->ref_idx[1]][cidx],
+                                                          _mx1, _my1, block_w);
+ }
+ 
++#if CONFIG_LIBVIVE_HEVC_INTER_UNIT
++#include <hevc_inter_unit_adapter.h>
++#define hls_prediction_unit ff_vive_prediction_unit
++#else
+ static void hevc_await_progress(const HEVCContext *s, const HEVCFrame *ref,
+                                 const Mv *mv, int y0, int height)
+ {
+     if (s->avctx->active_thread_type == FF_THREAD_FRAME ) {
+         int y = FFMAX(0, (mv->y >> 2) + y0 + height + 9);
+@@ -2216,10 +2220,12 @@
+             chroma_mc_bi(lc, pps, sps, dst2, linesize[2], ref0->f, ref1->f,
+                          x0_c, y0_c, nPbW_c, nPbH_c, &current_mv, 1);
+         }
+     }
+ }
++
++#endif
+ 
+ /**
+  * 8.4.1
+  */
+ static int luma_intra_pred_mode(HEVCLocalContext *lc, const HEVCLayerContext *l,

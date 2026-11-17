@@ -1,7 +1,6 @@
 """Compare CABAC results and state after every AVC/HEVC/VVC arithmetic operation."""
 import argparse
 import json
-import os
 from pathlib import Path
 import struct
 import subprocess
@@ -15,15 +14,13 @@ ROW = struct.Struct("=" + "i" * len(FIELDS))
 
 
 def compile_client(source, build, output, archive, *, unchecked=False):
-    src = build / "src"
-    cc = os.environ.get("CC", "cc")
     gc = "-Wl,-dead_strip" if sys.platform == "darwin" else "-Wl,--gc-sections"
-    cmd = [cc, "-std=c11", "-O2", "-ffunction-sections", "-fdata-sections", "-DHAVE_AV_CONFIG_H",
-           "-I", build, "-I", src, "-I", src / "libavcodec", "-I", build.parent / "link"]
-    if unchecked:
-        cmd.append("-DUNCHECKED_BITSTREAM_READER=1")
-    subprocess.run([*cmd, source, build / "libavcodec/cabac.o", *archive,
-                    build / "libavutil/libavutil.a", "-lm", "-pthread", gc, "-o", output], check=True)
+    flags = ["-DUNCHECKED_BITSTREAM_READER=1"] if unchecked else []
+    flags.extend("-I" + str(lib.parent) for lib in archive)
+    subprocess.run(["make", "-s", "-f", "Makefile", "-f", HERE / "common.mk",
+                    f"CHECK_SOURCE={source}", f"CHECK_BIN={output}", f"CHECK_GC={gc}",
+                    f"CHECK_LIB={' '.join(map(str, archive))}", f"CHECK_CPPFLAGS={' '.join(flags)}", output],
+                   cwd=build, check=True)
 
 
 def compare_traces(stock, vive, work, unchecked):

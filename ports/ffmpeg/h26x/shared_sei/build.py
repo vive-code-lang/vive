@@ -20,6 +20,7 @@ def library(out, native, cc, runtime, flags=()):
     for name in ("vive_shared_sei.h", "shared_sei_adapter.h", "userdata_abi.h", "userdata_adapter.h",
                  "context_adapter.h", "output_adapter.h", "frame_abi.h", "frame_adapter.h"):
         copyfile(HERE / name, headers / name)
+    copyfile(HERE.parent / "bit_context.h", headers / "h26x_bit_context.h")
     context = HERE / "context.vive"
     side = HERE / "side_data.vive"
     frame = HERE / "frame.vive"

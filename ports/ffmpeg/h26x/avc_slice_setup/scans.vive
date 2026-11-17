@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVC coefficient scan order, FFmpeg libavcodec/h264_slice.c.
+# Copyright (c) 2003 Michael Niedermayer.
+import ../avc_ps/tables.vive
+places: word
+arithmetic wrapping
+
+private table avc_field4 u8
+  0 4 1 8 12 5 9 13 2 6 10 14 3 7 11 15
+end
+private table avc_field8 u8
+  0 8 16 1 9 24 32 17 2 25 40 48 56 33 10 3
+  18 41 49 57 26 11 4 19 34 42 50 58 27 12 5 20
+  35 43 51 59 28 13 6 21 36 44 52 60 29 14 22 37
+  45 53 61 30 7 15 38 46 54 62 23 31 39 47 55 63
+end
+
+# Coefficient matrices are stored transposed for the DSP. Transform bypass
+# keeps raster order for QP zero. CAVLC interleaves the four 4x4 subblocks.
+fn avc_slice_scan edit normal qzero:mutbytes, field cavlc bypass
+  width = if normal.len == 16 then 4 else 8
+  log = if width == 4 then 2 else 3
+  mask = width - 1
+  i = 0
+  while i < normal.len
+    index = i
+    if cavlc
+      index = ((i & 15) << 2) + (i >> 4)
+    if width == 4
+      if field
+        invoke avc_field4 index ?
+      else
+        invoke avc_scan4 index ?
+    else
+      if field
+        invoke avc_field8 index ?
+      else
+        invoke avc_scan8 index ?
+    swapped = (index >> log) | ((index & mask) << log)
+    normal[i] = swapped
+    qzero[i] = if bypass then index else swapped
+    i += 1

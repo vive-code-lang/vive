@@ -5,6 +5,7 @@
 #include "libavcodec/cabac_functions.h"
 #include "libavcodec/defs.h"
 #include "hevc_cabac.h"
+#include "cabac_cursor.h"
 
 static uint32_t state = 0x124c9813;
 static unsigned random_word(void)
@@ -21,9 +22,10 @@ static void mismatch(int seed, int step, const char *what)
 
 int main(void)
 {
+    const unsigned mode = ff_vive_cabac_read_mode();
     unsigned transitions = 0, invalid = 0, exhausted = 0;
     for (int run = 0; run < 2048; run++) {
-        uint8_t data[130 + AV_INPUT_BUFFER_PADDING_SIZE] = { 0 };
+        uint8_t data[130 + 2 * 256 * 16 + AV_INPUT_BUFFER_PADDING_SIZE] = { 0 };
         int size = run & 127;
         uint8_t *src = data + (run & 1);
         for (int i = 0; i < size; i++) src[i] = random_word();
@@ -39,32 +41,38 @@ int main(void)
         uint8_t context = run & 127;
         for (int i = 0; i < 256; i++) {
             ptrdiff_t rem = size - (ptrdiff_t)used;
-            const size_t readable = rem + AV_INPUT_BUFFER_PADDING_SIZE;
+            const size_t readable = sizeof(data) - (src - data) - used;
             const uint64_t end = rem > 0 ? rem : 0;
             uint64_t nl, nr = range, consumed, result, expected = 0;
-            unsigned choice = random_word() % 13;
+            unsigned choice = random_word() % 14;
             if (choice < 7) {
                 uint64_t updated;
-                if (!vive_h26x_decision(src+used, readable, low, range, context, end, 0,
+                if (!vive_h26x_decision(src+used, readable, low, range, context, end, mode,
                                         &nl, &nr, &consumed, &updated, &result))
                     mismatch(run, i, "decision refused");
                 expected = get_cabac(&ref, &context);
                 if (context != updated) mismatch(run, i, "probability transition");
             } else if (choice < 10) {
                 int bits = random_word() % 17;
-                if (!vive_h26x_bypass_field(src+used, readable, low, range, bits, end, 0,
+                if (!vive_h26x_bypass_field(src+used, readable, low, range, bits, end, mode,
                                             &nl, &consumed, &result))
                     mismatch(run, i, "field refused");
                 for (int k = 0; k < bits; k++)
                     expected = (expected << 1) | get_cabac_bypass(&ref);
             } else if (choice < 12) {
                 int limit = random_word() % 13;
-                if (!vive_h26x_bypass_unary(src+used, readable, low, range, limit, end, 0,
+                if (!vive_h26x_bypass_unary(src+used, readable, low, range, limit, end, mode,
                                             &nl, &consumed, &result))
                     mismatch(run, i, "unary refused");
                 while (expected < limit && get_cabac_bypass(&ref)) expected++;
+            } else if (choice == 12) {
+                int signed_one = (int)(random_word() & 65535) - 32768;
+                if (!vive_h26x_bypass_sign(src + used, readable, low, range, signed_one, end, mode,
+                                           &nl, &consumed, &result))
+                    mismatch(run, i, "signed bypass refused");
+                expected = (uint64_t)(int64_t)get_cabac_bypass_sign(&ref, signed_one);
             } else {
-                if (!vive_h26x_terminate(src+used, readable, low, range, used, end, 0,
+                if (!vive_h26x_terminate(src+used, readable, low, range, used, end, mode,
                                          &nl, &nr, &consumed, &result))
                     mismatch(run, i, "termination refused");
                 expected = get_cabac_terminate(&ref);
@@ -77,7 +85,7 @@ int main(void)
                 used != (size_t)(ref.bytestream-src))
                 mismatch(run, i, "decoded bit, low, range or cursor");
             if (used >= (unsigned)size) exhausted++;
-            if (choice == 12 && result) break;
+            if (choice == 13 && result) break;
         }
     }
     printf("%u CABAC transitions matched stock, %u at/past the nominal end and %u invalid starts\n",

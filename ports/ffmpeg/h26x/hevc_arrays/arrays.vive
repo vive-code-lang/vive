@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg HEVC per-layer picture storage, 2012–2013 HEVC decoder authors.
+places: word
+arithmetic wrapping
+
+extern c dimensions sps -> width height min_cb ctb_w ctb_h = ff_vive_harray_dimensions
+extern c minimum_blocks sps -> cbw cbh tbw tbh puw puh = ff_vive_harray_blocks
+extern c sao_info sps -> enabled chroma wide = ff_vive_harray_sao
+extern c subsampling sps plane -> horizontal vertical = ff_vive_harray_subsampling
+extern c store_boundaries layer width height = ff_vive_harray_boundaries
+extern c acquire layer field elements zero -> ok = ff_vive_harray_acquire
+extern c release layer field = ff_vive_harray_release
+extern c forget_layer layer = ff_vive_harray_forget_layer
+extern c forget_vps ctx = ff_vive_harray_forget_vps
+extern c activate ctx sps = ff_vive_harray_activate
+extern c retain_sets ctx layer sps = ff_vive_harray_retain
+
+fn hevc_picture_geometry width height min_cb -> picture bs_w bs_h
+  return ((width >> min_cb) + 1) * ((height >> min_cb) + 1), (width >> 2) + 1, (height >> 2) + 1
+
+# The three colour planes each have horizontal and vertical SAO buffers.
+# The final two resources are native reference-counted pools.
+fn hevc_release_arrays layer
+  static for field in [0, 1, 2, 3, 5, 4, 6, 9, 8, 7, 10, 11, 14, 15, 16, 17, 18, 19, 12, 13]
+    release layer field ?
+
+private fn allocate_arrays layer sps
+  width, height, shift, cols, rows = dimensions(sps)?
+  cbw, cbh, tbw, tbh, puw, puh = minimum_blocks(sps)?
+  picture, bs_w, bs_h = hevc_picture_geometry(width, height, shift)?
+  ctbs = cols * rows
+  pus = puw * puh
+  store_boundaries layer bs_w bs_h ?
+  # Complete each allocation group before considering failure. The paired
+  # resources and all earlier resources are visible during rollback.
+  a = acquire(layer, 0, ctbs, 1)?
+  b = acquire(layer, 1, ctbs, 1)?
+  guard (a & b) != 0 else undo
+  cbs = cbw * cbh
+  a = acquire(layer, 2, cbs, 0)?
+  b = acquire(layer, 3, cbs, 0)?
+  guard (a & b) != 0 else undo
+  a = acquire(layer, 4, tbw * tbh, 0)?
+  b = acquire(layer, 5, pus, 1)?
+  c = acquire(layer, 6, (puw + 1) * (puh + 1), 0)?
+  guard (a & b & c) != 0 else undo
+  a = acquire(layer, 7, ctbs, 1)?
+  b = acquire(layer, 8, picture, 0)?
+  c = acquire(layer, 9, picture, 1)?
+  guard (a & b & c) != 0 else undo
+  edges = bs_w * bs_h
+  a = acquire(layer, 10, edges, 1)?
+  b = acquire(layer, 11, edges, 1)?
+  guard (a & b) != 0 else undo
+  a = acquire(layer, 12, pus, 0)?
+  b = acquire(layer, 13, ctbs, 0)?
+  guard (a & b) != 0 else undo
+  enabled, chroma, wide = sao_info(sps)?
+  if enabled != 0
+    planes = if chroma == 0 then 1 else 3
+    i = 0
+    while i < planes
+      sx, sy = subsampling(sps, i)?
+      h = ((width >> sx) * 2 * rows) << wide
+      v = ((height >> sy) * 2 * cols) << wide
+      slot = 14 + (i << 1)
+      a = acquire(layer, slot, h, 1)?
+      b = acquire(layer, slot + 1, v, 1)?
+      guard (a & b) != 0 else undo
+      i += 1
+  return
+  undo:
+  hevc_release_arrays layer ?
+  fail
+
+# Removing an SPS releases both active references. Once storage is ready,
+# initialize the DSP tables before publishing the new layer and video sets.
+fn hevc_activate_sps ctx layer sps
+  hevc_release_arrays layer ?
+  forget_layer layer ?
+  forget_vps ctx ?
+  if sps == 0
+    return
+  allocate_arrays layer sps else failed
+  activate ctx sps ?
+  retain_sets ctx layer sps ?
+  return
+  failed:
+  hevc_release_arrays layer ?
+  forget_layer layer ?
+  fail

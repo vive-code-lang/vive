@@ -12,14 +12,25 @@
 #define UNCHECKED_BITSTREAM_READER !CONFIG_SAFE_BITSTREAM_READER
 #endif
 
-/* FFmpeg's AArch64 decision reader keeps the cursor at end even when
- * bypass/termination and the independent VVC reader may consume padding. */
+/* The pinned native readers can keep a refill cursor at the nominal end
+ * independently for ordinary context bins and bypass bins. A signed bypass,
+ * termination and VVC's probability reader follow the translation unit. */
+enum {
+    FF_VIVE_CABAC_UNCHECKED = 1,
+    FF_VIVE_CABAC_HOLD_DECISION = 2,
+    FF_VIVE_CABAC_HOLD_BYPASS = 4,
+};
+
 static inline unsigned ff_vive_cabac_read_mode(void)
 {
+    if (!UNCHECKED_BITSTREAM_READER)
+        return 0;
 #if ARCH_AARCH64 && HAVE_INLINE_ASM
-    return UNCHECKED_BITSTREAM_READER ? 2 : 0;
+    return FF_VIVE_CABAC_UNCHECKED | FF_VIVE_CABAC_HOLD_DECISION;
+#elif ARCH_X86 && HAVE_INLINE_ASM && (!defined(BROKEN_COMPILER) || !BROKEN_COMPILER)
+    return FF_VIVE_CABAC_UNCHECKED | FF_VIVE_CABAC_HOLD_BYPASS;
 #else
-    return UNCHECKED_BITSTREAM_READER;
+    return FF_VIVE_CABAC_UNCHECKED;
 #endif
 }
 

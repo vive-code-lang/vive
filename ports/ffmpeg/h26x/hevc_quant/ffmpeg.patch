@@ -1,0 +1,100 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-hevc-quant enable Surface HEVC residual inverse quantization [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_hevc_quant
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_hevc_quant && { require libvive_hevc_quant vive_hevc_quant.h vive_hevc_quant_plan -lvive_hevc_quant;
++    avcodec_extralibs="$avcodec_extralibs libvive_hevc_quant_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/hevc/cabac.c
++++ b/libavcodec/hevc/cabac.c
+@@ -979,4 +979,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_HEVC_QUANT
++#include <hevc_quant_adapter.h>
++#endif
++
+ void ff_hevc_hls_residual_coding(HEVCLocalContext *lc, const HEVCPPS *pps,
+                                  int x0, int y0,
+@@ -1016,8 +1020,12 @@
+     int trafo_size = 1 << log2_trafo_size;
+     int i;
++#if CONFIG_LIBVIVE_HEVC_QUANT
++    FFViveHEVCQuant quant;
++#else
+     int qp,shift,add,scale,scale_m;
+     static const uint8_t level_scale[] = { 40, 45, 51, 57, 64, 72 };
+     const uint8_t *scale_matrix = NULL;
+     uint8_t dc_scale;
++#endif
+     int pred_mode_intra = (c_idx == 0) ? lc->tu.intra_pred_mode :
+                                          lc->tu.intra_pred_mode_c;
+@@ -1025,4 +1033,10 @@
+     memset(coeffs, 0, trafo_size * trafo_size * sizeof(int16_t));
+ 
++#if CONFIG_LIBVIVE_HEVC_QUANT
++    if (!lc->cu.cu_transquant_bypass_flag && pps->transform_skip_enabled_flag &&
++        log2_trafo_size <= pps->log2_max_transform_skip_block_size)
++        transform_skip_flag = hevc_transform_skip_flag_decode(lc, c_idx);
++    quant = prepare_quant(lc, pps, log2_trafo_size, c_idx, transform_skip_flag);
++#else
+     // Derive QP for dequant
+     if (!lc->cu.cu_transquant_bypass_flag) {
+@@ -1101,4 +1115,5 @@
+         dc_scale     = 0;
+     }
++#endif
+ 
+     if (lc->cu.pred_mode == MODE_INTER && sps->explicit_rdpcm_enabled &&
+@@ -1179,5 +1194,8 @@
+     for (i = num_last_subset; i >= 0; i--) {
+         int n, m;
+-        int x_cg, y_cg, x_c, y_c, pos;
++        int x_cg, y_cg, x_c, y_c;
++#if !CONFIG_LIBVIVE_HEVC_QUANT
++        int pos;
++#endif
+         int implicit_non_zero_coeff = 0;
+         int64_t trans_coeff_level;
+@@ -1305,4 +1323,8 @@
+ 
+         if (n_end) {
++#if CONFIG_LIBVIVE_HEVC_QUANT
++            int64_t levels[16];
++            uint16_t positions[16];
++#endif
+             int first_nz_pos_in_cg;
+             int last_nz_pos_in_cg;
+@@ -1409,4 +1431,8 @@
+                     trans_coeff_level = -trans_coeff_level;
+                 coeff_sign_flag <<= 1;
++#if CONFIG_LIBVIVE_HEVC_QUANT
++                levels[m] = trans_coeff_level;
++                positions[m] = y_c * trafo_size + x_c;
++#else
+                 if(!lc->cu.cu_transquant_bypass_flag) {
+                     if (sps->scaling_list_enabled && !(transform_skip_flag && log2_trafo_size > 2)) {
+@@ -1433,5 +1459,9 @@
+                 }
+                 coeffs[y_c * trafo_size + x_c] = trans_coeff_level;
++#endif
+             }
++#if CONFIG_LIBVIVE_HEVC_QUANT
++            scatter_quant(&quant, levels, positions, n_end, coeffs, log2_trafo_size);
++#endif
+         }
+     }
