@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg URL decoding, Copyright (c) 2012 Antti Seppälä, and libavformat's
+# AVOption query syntax. A malformed percent triplet copies all three bytes.
+import ../../../../avutil/overlap_view.vive
+
+places: word
+places prefix suffix:bytes
+places dst:mutbytes
+places name val:mutbytes
+arithmetic wrapping
+
+private fn hex_digit ch -> digit
+  if ch >= 48 && ch <= 57 return ch - 48
+  low = ch | 32
+  if low >= 97 && low <= 102 return low - 87
+  return 16
+
+fn url_percent_decode prefix suffix edit dst, middle shared plus terminate -> written
+  size = prefix.len + shared + suffix.len
+  guard size <= dst.len
+  if terminate != 0
+    guard size < dst.len
+  i, out = 0, 0
+  while i < size
+    ch = ff_overlap_byte(prefix, suffix, dst, middle, shared, i)?
+    i += 1
+    if ch == 37 && size - i >= 2
+      a = ff_overlap_byte(prefix, suffix, dst, middle, shared, i)?
+      b = ff_overlap_byte(prefix, suffix, dst, middle, shared, i + 1)?
+      hi = hex_digit(a)?
+      lo = hex_digit(b)?
+      i += 2
+      if hi < 16 && lo < 16
+        write dst[edit out] u8((hi << 4) | lo)
+      else
+        write dst[edit out] u8(37, a, b)
+    else
+      if ch == 43 && plus != 0
+        ch = 32
+      write dst[edit out] u8(ch)
+  if terminate != 0
+    dst[out] = 0
+  return out
+
+private fn decode_field src:bytes edit dst -> used
+  url_percent_decode src src[0,0] dst 0 0 1 1 used ?
+
+extern c noescape lookup job, name:bytes -> found boolean = ff_vive_query_lookup
+extern c set_flag job -> status = ff_vive_query_flag
+extern c noescape set_value job, val:bytes -> status = ff_vive_query_value
+extern c query_log job which at size = ff_vive_query_notice
+
+fn url_query_options job, src:bytes edit name val, allow_unknown missing invalid -> status
+  pos, size = 0, src.len
+  if size != 0 && src[0] == 63
+    pos = 1
+  while pos < size
+    start = pos
+    while pos < size
+      ch = src[pos]
+      guard ch != 61, ch != 38 else key
+      pos += 1
+    key:
+    width = pos - start
+    decode_field src[start,width] name used else unknown
+    found, boolean = lookup(job, name)?
+    if found == 0
+      drop used
+      goto unknown
+    if pos == size || src[pos] == 38
+      # Some protocols declare the otherwise boolean listen flag as a
+      # tri-state AV_OPT_TYPE_INT. Match the same decoded C string.
+      if boolean == 0
+        guard used >= 6 else needs_value
+        guard name.u32be[0] == 0x6c697374, name.u16be[4] == 0x656e, name[6] == 0 else needs_value
+      outcome = set_flag(job)?
+      if outcome >> 63 != 0 return outcome
+      drop used
+      goto next
+    drop used
+    pos += 1
+    start = pos
+    while pos < size
+      guard src[pos] != 38 else value
+      pos += 1
+    value:
+    amount = pos - start
+    decode_field src[start,amount] val length else too_long
+    drop length
+    outcome = set_value(job, val)?
+    if outcome >> 63 != 0 return outcome
+    goto next
+    unknown:
+    if allow_unknown == 0
+      query_log job 0 start width ?
+      return missing
+    query_log job 1 start width ?
+    while pos < size
+      guard src[pos] != 38 else next
+      pos += 1
+    next:
+    if pos < size
+      pos += 1
+  return 0
+  needs_value:
+  query_log job 2 0 0 ?
+  return invalid
+  too_long:
+  query_log job 3 0 0 ?
+  return invalid
