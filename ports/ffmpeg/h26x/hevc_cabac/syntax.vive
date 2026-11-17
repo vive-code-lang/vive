@@ -151,3 +151,37 @@ fn hevc_inter_direction src:bytes edit states:mutbytes initial size base width h
       return l, r, p, 2
   single = context_bit(src, edit states, edit p, edit l, edit r, base + 4, end, unchecked)?
   return l, r, p, single
+
+# Transform skip and explicit RDPCM share a context per component class.
+fn hevc_component_context base plane -> index
+  return base + (plane != 0)
+
+# The split flag uses reverse transform size. Coded-block flags use the
+# root/non-root distinction for luma and the full depth for chroma.
+fn hevc_transform_flag src:bytes edit states:mutbytes initial size base kind level plane end unchecked -> low range next value
+  l, r, p = initial, size, 0
+  if kind == 0
+    index = base + 5 - level
+  else
+    if kind == 1
+      delta = if plane == 0 then (level == 0) else level
+      index = base + delta
+    else
+      index = hevc_component_context(base, plane)?
+  bit = context_bit(src, edit states, edit p, edit l, edit r, index, end, unchecked)?
+  return l, r, p, bit
+
+# Each chroma component has four magnitude bins and a sign bin.
+fn hevc_rescale_context base component sign -> index
+  if sign
+    return base + component
+  return base + 4 * component
+
+fn hevc_rescale_syntax src:bytes edit states:mutbytes initial size base component sign limit end unchecked -> low range next value
+  l, r, p = initial, size, 0
+  index = hevc_rescale_context(base, component, sign)?
+  if sign
+    bit = context_bit(src, edit states, edit p, edit l, edit r, index, end, unchecked)?
+    return l, r, p, bit
+  count = unary_bits(src, edit states, edit p, edit l, edit r, index, limit, limit, limit - 1, end, unchecked)?
+  return l, r, p, count

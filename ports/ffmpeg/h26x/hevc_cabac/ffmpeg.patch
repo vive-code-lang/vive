@@ -602,3 +602,77 @@
  #include "h264data.h"
  #include "h264chroma.h"
  #include "h264_ps.h"
+--- a/libavcodec/hevc/cabac.c
++++ b/libavcodec/hevc/cabac.c
+@@ -950,30 +950,54 @@
+ int ff_hevc_split_transform_flag_decode(HEVCLocalContext *lc, int log2_trafo_size)
+ {
++#if CONFIG_LIBVIVE_HEVC_CABAC
++    return ff_vive_syntax(lc, SPLIT_TRANSFORM_FLAG_OFFSET, FF_VIVE_SPLIT_TRANSFORM, log2_trafo_size, 0, vive_hevc_transform_flag);
++#else
+     return GET_CABAC(SPLIT_TRANSFORM_FLAG_OFFSET + 5 - log2_trafo_size);
++#endif
+ }
+ 
+ int ff_hevc_cbf_cb_cr_decode(HEVCLocalContext *lc, int trafo_depth)
+ {
++#if CONFIG_LIBVIVE_HEVC_CABAC
++    return ff_vive_syntax(lc, CBF_CB_CR_OFFSET, FF_VIVE_CODED_BLOCK, trafo_depth, 1, vive_hevc_transform_flag);
++#else
+     return GET_CABAC(CBF_CB_CR_OFFSET + trafo_depth);
++#endif
+ }
+ 
+ int ff_hevc_cbf_luma_decode(HEVCLocalContext *lc, int trafo_depth)
+ {
++#if CONFIG_LIBVIVE_HEVC_CABAC
++    return ff_vive_syntax(lc, CBF_LUMA_OFFSET, FF_VIVE_CODED_BLOCK, trafo_depth, 0, vive_hevc_transform_flag);
++#else
+     return GET_CABAC(CBF_LUMA_OFFSET + !trafo_depth);
++#endif
+ }
+ 
+ static int hevc_transform_skip_flag_decode(HEVCLocalContext *lc, int c_idx)
+ {
++#if CONFIG_LIBVIVE_HEVC_CABAC
++    return ff_vive_syntax(lc, TRANSFORM_SKIP_FLAG_OFFSET, FF_VIVE_COMPONENT_FLAG, 0, c_idx, vive_hevc_transform_flag);
++#else
+     return GET_CABAC(TRANSFORM_SKIP_FLAG_OFFSET + !!c_idx);
++#endif
+ }
+ 
+ static int explicit_rdpcm_flag_decode(HEVCLocalContext *lc, int c_idx)
+ {
++#if CONFIG_LIBVIVE_HEVC_CABAC
++    return ff_vive_syntax(lc, EXPLICIT_RDPCM_FLAG_OFFSET, FF_VIVE_COMPONENT_FLAG, 0, c_idx, vive_hevc_transform_flag);
++#else
+     return GET_CABAC(EXPLICIT_RDPCM_FLAG_OFFSET + !!c_idx);
++#endif
+ }
+ 
+ static int explicit_rdpcm_dir_flag_decode(HEVCLocalContext *lc, int c_idx)
+ {
++#if CONFIG_LIBVIVE_HEVC_CABAC
++    return ff_vive_syntax(lc, EXPLICIT_RDPCM_DIR_FLAG_OFFSET, FF_VIVE_COMPONENT_FLAG, 0, c_idx, vive_hevc_transform_flag);
++#else
+     return GET_CABAC(EXPLICIT_RDPCM_DIR_FLAG_OFFSET + !!c_idx);
++#endif
+ }
+ 
+@@ -981,5 +1005,5 @@
+ {
+ #if CONFIG_LIBVIVE_HEVC_CABAC
+-    return ff_vive_syntax(lc, LOG2_RES_SCALE_ABS_OFFSET + 4 * idx, 4, 4, 3, vive_hevc_unary_syntax);
++    return ff_vive_syntax(lc, LOG2_RES_SCALE_ABS_OFFSET, idx, 0, 4, vive_hevc_rescale_syntax);
+ #else
+     int i =0;
+@@ -994,5 +1018,9 @@
+ int ff_hevc_res_scale_sign_flag(HEVCLocalContext *lc, int idx)
+ {
++#if CONFIG_LIBVIVE_HEVC_CABAC
++    return ff_vive_syntax(lc, RES_SCALE_SIGN_FLAG_OFFSET, idx, 1, 0, vive_hevc_rescale_syntax);
++#else
+     return GET_CABAC(RES_SCALE_SIGN_FLAG_OFFSET + idx);
++#endif
+ }
+ 

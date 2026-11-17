@@ -13,13 +13,13 @@ fn hevc_residual_read src:bytes edit states stats coeffs levels positions errors
   l = initial
   r = size
   skip = dpcm = dir = 0
-  component = chroma != 0
+  transform_context = hevc_component_context(ctx, chroma)?
   if bypass == 0 && skip_enabled != 0 && log_size <= skip_limit
-    skip = context_bit(src, edit states, edit p, edit l, edit r, ctx + component, end, unchecked)?
+    skip = context_bit(src, edit states, edit p, edit l, edit r, transform_context, end, unchecked)?
   if intra == 0 && explicit != 0 && (skip | bypass) != 0
-    dpcm = context_bit(src, edit states, edit p, edit l, edit r, ctx + 2 + component, end, unchecked)?
+    dpcm = context_bit(src, edit states, edit p, edit l, edit r, transform_context + 2, end, unchecked)?
     if dpcm != 0
-      dir = context_bit(src, edit states, edit p, edit l, edit r, ctx + 4 + component, end, unchecked)?
+      dir = context_bit(src, edit states, edit p, edit l, edit r, transform_context + 4, end, unchecked)?
   x, y = residual_last(src, edit states, edit p, edit l, edit r, ctx, log_size, chroma, scan, end, unchecked)?
   side = 1 << (log_size - 2)
   last = residual_scan_rank(x >> 2, y >> 2, side, scan)?
