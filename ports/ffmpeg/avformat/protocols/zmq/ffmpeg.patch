@@ -1,0 +1,67 @@
+--- a/configure
++++ b/configure
+@@ -342,6 +342,7 @@
+   --disable-sdl2           disable sdl2 [autodetect]
+   --disable-securetransport disable Secure Transport, needed for TLS support
+                            on OSX if openssl and gnutls are not used [autodetect]
++  --enable-libvive-url-zmq use checked zmq URL procedures [no]
+   --enable-vapoursynth     enable VapourSynth demuxer [no]
+   --enable-whisper         enable whisper filter [no]
+   --disable-xlib           disable xlib [autodetect]
+@@ -2115,6 +2116,7 @@
+     mediacodec
+     ohcodec
+     openal
++    libvive_url_zmq
+     opengl
+     openssl
+     pocketsphinx
+@@ -7467,6 +7469,8 @@
+                                die "ERROR: openal not found"; } &&
+                              { test_cpp_condition "AL/al.h" "defined(AL_VERSION_1_1)" ||
+                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
++enabled libvive_url_zmq && { require libvive_url_zmq vive_url_zmq.h vive_url_zmq_scheme -lvive_url_zmq;
++                                 avformat_extralibs="$avformat_extralibs libvive_url_zmq_extralibs"; }
+ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
+                                check_lib opencl OpenCL/cl.h clEnqueueNDRangeKernel "-framework OpenCL" ||
+                                check_lib opencl CL/cl.h clEnqueueNDRangeKernel -lOpenCL ||
+--- a/libavformat/libzmq.c
++++ b/libavformat/libzmq.c
+@@ -19,6 +19,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include <zmq.h>
+ #include "url.h"
+ #include "network.h"
+@@ -31,7 +32,11 @@
+ typedef struct ZMQContext {
+     const AVClass *class;
+     void *context;
++#if CONFIG_LIBVIVE_URL_ZMQ
++    void *publish, *subscribe;
++#else
+     void *socket;
++#endif
+     int   pkt_size;
+     int   pkt_size_overflow; /*keep track of the largest packet during overflow*/
+ } ZMQContext;
+@@ -44,6 +49,9 @@
+     { NULL }
+ };
+ 
++#if CONFIG_LIBVIVE_URL_ZMQ
++#include <zmq_protocol.h>
++#else
+ static int zmq_proto_wait(URLContext *h, void *socket, int write)
+ {
+     int ret;
+@@ -188,6 +196,7 @@
+     return 0;
+ }
+ 
++#endif
+ static const AVClass zmq_context_class = {
+     .class_name = "zmq",
+     .item_name  = av_default_item_name,
