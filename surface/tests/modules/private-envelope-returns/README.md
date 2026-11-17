@@ -29,3 +29,5 @@ This adds no public owning return, constructor, inferred result, alias/direct-ca
 return convention or native owner ABI. The earlier full 2,843-test checkpoint
 belongs to `87b71c89c`, before this feature; no fresh full, performance, deployment
 or whole-agent token claim follows from this gate.
+
+[Verified retained evidence](../../../../docs/research/results/private-envelope-returns-linux-20261117.json) contains the original baseline, build, focused and runtime receipts.

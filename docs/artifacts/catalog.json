@@ -3769,5 +3769,15 @@
       "inventory": "docs/artifacts/inventories/optional-owning-consumers-full-linux-20261117.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "private-envelope-returns-linux-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "private-envelope-returns-linux-20261117.tar.gz",
+      "bytes": 127735,
+      "directory": ".research-cache/evidence/pattern-in-scope/private-envelope-returns-linux-20261117",
+      "inventory": "docs/artifacts/inventories/private-envelope-returns-linux-20261117.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

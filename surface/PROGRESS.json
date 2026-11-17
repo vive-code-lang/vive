@@ -1217,7 +1217,9 @@
       "compile_cells": 4,
       "actual_exit": 0,
       "guide": "surface/tests/modules/private-envelope-returns/CONTRACT.md",
-      "limits": "Nine contexts reuse three normal stimuli plus separate guard positions. Native words/sentinels/canaries do not measure exact finalizer/free/helper-entry/OS counts. No fresh full or cost/performance claim."
+      "limits": "Nine contexts reuse three normal stimuli plus separate guard positions. Native words/sentinels/canaries do not measure exact finalizer/free/helper-entry/OS counts. No fresh full or cost/performance claim.",
+      "evidence": "docs/research/results/private-envelope-returns-linux-20261117.json",
+      "retention": "Verified immutable private Release/download/inventory/restore/optimized saved-reader"
     }
   },
   "history": {

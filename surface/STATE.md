@@ -14,7 +14,7 @@ helper-entry or OS observer exists in this gate.
 The helper explicitly takes and returns the exact mapped private envelope by its
 original formal name after scalar work. Existing custody and lowering transfer
 it intact. Public returns, constructors, direct returned calls, aliases and inferred
-results remain excluded. Paired D258/C270 records this bounded profile. Immutable evidence is being retained.
+results remain excluded. Paired D258/C270 records this bounded profile. Immutable baseline/build/focused/runtime evidence is verified and catalogued.
 
 Next publish #440, then inspect direct returned helper calls as a bounded reuse
 improvement. Keep expected behavior independent; reuse Delivery/provider rather
