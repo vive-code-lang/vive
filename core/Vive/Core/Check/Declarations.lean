@@ -186,7 +186,8 @@ private def checkDecl (p : Program) (d : Proc) (concreteImage : Bool) : Result U
         if !s.live && !operands.contains s.name then throw s!"assembly output '{s.name}' needs an operand"
   else if let some (.ambient op) := d.nativeLeaf then
     let slots := d.args.map fun s => (s.ty, s.live, d.liveOnExit true s, d.liveOnExit false s)
-    unless slots == ((← op.inputs).map fun t => (t,true,true,true)) ++ [(op.result,false,true,false)] do
+    let outputs := op.outputNames.map fun _ => (op.result,false,true,false)
+    unless slots == ((← op.inputs).map fun t => (t,true,true,true)) ++ outputs do
       throw "invalid ambient floating instruction signature"
   else if let some symbol := d.foreignSymbol then
     Foreign.checkDeclaration d symbol p.records

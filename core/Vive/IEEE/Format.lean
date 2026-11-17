@@ -84,8 +84,9 @@ where
 
 def Expression.inputs (e : Expression) : List Nat := (e.bindings .binary64).map Prod.fst
 
-def Expression.argumentKinds (p : Precision) (e : Expression) : Except String (Array InputKind) := do
-  let uses := e.bindings p
+def Expression.argumentKinds (p : Precision) (first : Expression) (rest : List Expression := []) :
+    Except String (Array InputKind) := do
+  let uses := (first :: rest).flatMap (·.bindings p)
   let gap := "ambient expression inputs must be numbered consecutively from x0"
   let mut slots := Array.replicate uses.length (none : Option InputKind)
   for (i,kind) in uses do

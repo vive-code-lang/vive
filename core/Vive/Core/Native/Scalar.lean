@@ -68,6 +68,33 @@ private def truncateSigned (p : IEEE.Precision) (wide : Bool) (x : String) : Lis
   return ([s!"  if ({x} >= UINT64_C({negative}) || ({x} >= UINT64_C({positive}) && {x} < UINT64_C({sign}))) return false;"],
           cast ++ fpLoad p x)
 
+/-- Each native expression runs at the scalar ABI of its inputs. Grouped
+    results share a call, so a driver can select paired math-library routines. -/
+private def expressionCallBody (p : IEEE.Precision) (first : IEEE.Expression)
+    (rest : List IEEE.Expression) (policy : ExpressionPolicy) (symbol prototype : String)
+    (kinds : Array IEEE.InputKind) (input : Nat → String) (guards : List String) : String := Id.run do
+  let ty := (IEEE.InputKind.fp p).cType
+  let arg := fun (i : Nat) => s!"x{i}"
+  let params := kinds.toList.zipIdx.map fun (kind,i) => kind.cType ++ " " ++ arg i
+  let params := if params.isEmpty then "void" else String.intercalate ", " params
+  let scope := if policy == .strictCall then "VV_IEEE_CONTRACT_" else "VV_IEEE_NATIVE_"
+  let call := symbol ++ "_fp_expr(" ++ String.intercalate ", " ((List.range kinds.size).map input) ++ ")"
+  let render := fun (e : IEEE.Expression) => e.render p arg (fpLiteral p)
+  let (resultType, fields, evaluate, publish) := if rest.isEmpty then
+    (ty, [], ["  return " ++ render first ++ ";"], [s!"  *a{kinds.size} = {fpBits p call};"])
+  else Id.run do
+    let aggregate := "struct " ++ symbol ++ "_fp_results"
+    let formulas := (first :: rest).zipIdx
+    let members := formulas.map fun (_,i) => s!"  {ty} r{i};"
+    let fill := formulas.map fun (e,i) => s!"  values.r{i} = {render e};"
+    let outputs := formulas.map fun (_,i) => s!"  *a{kinds.size+i} = {fpBits p s!"values.r{i}"};"
+    return (aggregate, [aggregate ++ " {"] ++ members ++ ["};"],
+            [s!"  {aggregate} values;"] ++ fill ++ ["  return values;"],
+            [s!"  const {aggregate} values = {call};"] ++ outputs)
+  return String.intercalate "\n" ([scope ++ "BEGIN"] ++ fields ++
+    [s!"static VV_IEEE_NATIVE_LEAF {resultType} {symbol}_fp_expr({params}) " ++ "{"] ++ evaluate ++
+    ["}", scope ++ "END", prototype ++ " {"] ++ guards ++ publish ++ ["  return true;", "}"])
+
 /-- Operands and results are IEEE bit patterns. Check integer conversions before
     executing them; the host's rounding mode and sticky exceptions are observable. -/
 def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → String) : Result String := do
@@ -86,36 +113,28 @@ def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → 
     | .u32 => guards := s!"  if ({v} > UINT32_MAX) return false;" :: guards
     | .i32 => guards := s!"  if ({v} > INT32_MAX && {v} < UINT64_C(0xffffffff80000000)) return false;" :: guards
     | _ => pure ()
-  let mut definition := []
-  let (checks, expr) := match op with
-    | .fromU32 p | .fromI32 p | .fromU64 p | .fromI64 p => ([], fpBits p (fpCast p (input 0)))
-    | .convert p q => ([], scalarExpression operand id (.convert p q 0))
-    | .binary p fn => ([], scalarExpression operand id (.binary p fn 0 1))
-    | .compare p fn => ([], s!"({fpLoad p x} {fn.symbol} {fpLoad p (operand 1)})")
-    | .expression p formula =>
-      ([], fpBits p (formula.render p input (fpLiteral p)))
-    | .expressionCall p .. =>
-      let inputs := List.range kinds.size
-      ([], fpBits p ((symbol ++ "_fp_expr(") ++
-                      String.intercalate ", " (inputs.map input) ++ ")"))
-    | .fma p => ([], scalarExpression operand id (.fma p 0 1 2))
-    | .sqrt p => ([], scalarExpression operand id (.sqrt p 0))
-    | .rint p => ([], fpBits p ((if p == IEEE.Precision.binary32 then "rintf(" else "rint(") ++ fpLoad p x ++ ")"))
-    | .truncI32 p => truncateSigned p false x
-    | .truncI64 p => truncateSigned p true x
-  let body := [prototype ++ " {"] ++ guards.reverse ++ checks ++ [s!"  *a{kinds.size} = {expr};", "  return true;", "}"]
-  if let .expressionCall p formula policy := op then
-    -- The scalar ABI gives the native compiler the original FP operands and
-    -- keeps the selected expression policy independent of its checked caller.
-    let ty := (IEEE.InputKind.fp p).cType
-    let arg := fun (i : Nat) => s!"x{i}"
-    let params := kinds.toList.zipIdx.map fun (kind,i) => kind.cType ++ " " ++ arg i
-    let params := if params.isEmpty then "void" else String.intercalate ", " params
-    let scope := if policy == .strictCall then "VV_IEEE_CONTRACT_" else "VV_IEEE_NATIVE_"
-    definition := [scope ++ "BEGIN", s!"static VV_IEEE_NATIVE_LEAF {ty} {symbol}_fp_expr({params}) " ++ "{",
-                   "  return " ++ formula.render p arg (fpLiteral p) ++ ";", "}", scope ++ "END"]
-  if op matches .expression .. then
-    return String.intercalate "\n" (["VV_IEEE_CONTRACT_BEGIN"] ++ body ++ ["VV_IEEE_CONTRACT_END"])
-  return String.intercalate "\n" (definition ++ body)
+  let emit := fun (checks : List String) (expr : String) =>
+    let body := [prototype ++ " {"] ++ guards.reverse ++ checks ++
+      [s!"  *a{kinds.size} = {expr};", "  return true;", "}"]
+    if op matches .expression .. then
+      String.intercalate "\n" (["VV_IEEE_CONTRACT_BEGIN"] ++ body ++ ["VV_IEEE_CONTRACT_END"])
+    else String.intercalate "\n" body
+  match op with
+  | .expressionCall p first rest policy =>
+    return expressionCallBody p first rest policy symbol prototype kinds input guards.reverse
+  | .fromU32 p | .fromI32 p | .fromU64 p | .fromI64 p =>
+    return emit [] (fpBits p (fpCast p (input 0)))
+  | .convert p q => return emit [] (scalarExpression operand id (.convert p q 0))
+  | .binary p fn => return emit [] (scalarExpression operand id (.binary p fn 0 1))
+  | .compare p fn => return emit [] s!"({fpLoad p x} {fn.symbol} {fpLoad p (operand 1)})"
+  | .expression p formula => return emit [] (fpBits p (formula.render p input (fpLiteral p)))
+  | .fma p => return emit [] (scalarExpression operand id (.fma p 0 1 2))
+  | .sqrt p => return emit [] (scalarExpression operand id (.sqrt p 0))
+  | .rint p =>
+    let fn := if p == .binary32 then "rintf(" else "rint("
+    return emit [] (fpBits p (fn ++ fpLoad p x ++ ")"))
+  | .truncI32 p | .truncI64 p =>
+    let (checks,expr) := truncateSigned p (op matches .truncI64 _) x
+    return emit checks expr
 
 end Vive.Core.Native
