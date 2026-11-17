@@ -1,0 +1,476 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Adapted from FFmpeg libavcodec/adpcm.c, copyright 2001–2003 the FFmpeg project.
+# CD-ROM XA decoder by BERO. THP decoder by Marco Gerards.
+places: word
+places src extra:bytes
+places dst:mutbytes
+arithmetic wrapping
+
+private table sony_recent u8
+  0 60 115 98 122
+end
+private table sony_older u8
+  0 0 52 55 60
+end
+
+private fn pcm16 value -> clipped
+  biased = value ^ 0x8000000000000000
+  clipped = max(0x7fffffffffff8000, min(0x8000000000007fff, biased)) ^ 0x8000000000000000
+
+# Some upstream formats consume a partial channel group from AVPacket's zero padding.
+private fn padded_byte src offset -> value
+  if offset >= src.len return 0
+  return src[offset]
+
+# Modes follow enum ViveConsoleCodec in decode.h. The buffer request may include
+# an unwritten tail. THP's coded sample count applies after allocation.
+fn console_packet src, mode channels align has_extra -> allocated samples used rounds span
+  size = src.len
+  guard 0 < size, size <= 0x3fffffff, 0 < channels
+  consumed, blocks, width = size, 1, 0
+  if mode == 0
+    unit = 16 * channels
+    divmod groups rest size unit ?
+    count_out = groups * 28
+    block_bytes = max(align, unit)
+    divmod blocks rest size block_bytes ?
+    divmod width rest block_bytes unit ?
+    consumed = blocks * block_bytes
+    goto finish
+  if mode == 1
+    payload = size - 1
+    divmod count rest payload channels ?
+    count_out = count * 2
+    divmod blocks rest size align ?
+    payload = align - 1
+    divmod width rest payload channels ?
+    consumed = min(size, blocks * channels * (width + 1))
+    goto finish
+  if mode == 2
+    groups = size >> 7
+    total = groups * 224
+    divmod count_out rest total channels ?
+    goto finish
+  if mode == 3
+    unit = 21 * channels
+    divmod groups rest size unit ?
+    count_out = groups * 32
+    goto finish
+  if mode == 4
+    unit = 9 * channels
+    divmod groups rest size unit ?
+    count_out = groups * 16
+    goto finish
+  if mode == 5
+    groups = size >> 5
+    count_out = groups * 28
+    consumed = groups * 32
+    goto finish
+  if mode == 6 || mode == 7
+    if has_extra
+      # The upstream estimate multiplies in 32-bit signed arithmetic.
+      product = size * 14 & 0xffffffff
+      guard product < 0x80000000
+      unit = 8 * channels
+      divmod count_out rest product unit ?
+      goto thp_span
+    skip = 8 + channels * 36
+    guard skip <= size
+    payload = size - skip
+    divmod bytes rest payload channels ?
+    capacity = (bytes >> 3) * 14
+    tail = bytes & 7
+    if tail > 1
+      capacity += (tail - 1) * 2
+    order = mode == 6
+    count_out = src.u32(order)[4]
+    guard 0 < count_out, count_out <= capacity
+    goto thp_wire
+    thp_span:
+    guard 0 < count_out
+    capacity = count_out
+    skip = 0
+    thp_wire:
+    divmod groups tail count_out 14 ?
+    width = groups * 8
+    if tail != 0
+      width += 1 + ((tail + 1) >> 1)
+    consumed = min(size, skip + width * channels)
+    return capacity, count_out, consumed, blocks, width
+  if mode == 8
+    divmod groups rest size 9 ?
+    count_out = groups * 16
+    goto finish
+  # MTAF contains one 16-byte header and two nibble streams per channel pair.
+  if align != 0
+    size = min(size, align)
+  skip = channels * 8
+  guard skip < size
+  payload = (size - skip) * 2
+  divmod count_out rest payload channels ?
+  width = (count_out + 1) >> 1
+  consumed = min(src.len, skip + width * channels)
+  finish:
+  guard 0 < count_out
+  return count_out, count_out, consumed, blocks, width
+
+# Sony PSX stores runs of 16-byte units per channel. PSXC uses one variable-size
+# unit per channel. On a bad filter, earlier units retain their predictor history.
+private fn playstation src edit dst, mode channels lane round span big edit last older -> valid
+  units = span
+  width, count, prefix = 16, 28, 2
+  if mode == 1
+    units, width, count, prefix = 1, span + 1, span * 2, 1
+  start = (round * channels + lane) * units * width
+  at = round * units * count * 2
+  for block in 0..units
+    header = padded_byte(src, start)?
+    filter = header >> 4
+    if filter >= 5 return 0
+    a, b = filter, filter
+    invoke sony_recent a ?
+    invoke sony_older b ?
+    shift = header & 15
+    flag = 0
+    if mode == 0
+      flag = src[start + 1] & 7
+    for n in 0..count
+      sample = 0
+      if flag < 7
+        byte = padded_byte(src, start + prefix + (n >> 1))?
+        nibble = byte >> ((n & 1) << 2)
+        nibble = ((nibble & 15) ^ 8) - 8
+        nibble <<= 12
+        sar nibble nibble shift 64
+        predicted = last * a - older * b
+        if predicted >> 63
+          predicted += 63
+        sar predicted predicted 6 64
+        sample = nibble + predicted
+      clipped = pcm16(sample)?
+      dst.u16(big)[at] = clipped & 65535
+      older, last = last, sample
+      at += 2
+    start += width
+  return 1
+
+private fn cdrom_xa src edit dst, channels lane big edit last older
+  at = 0
+  base = 0
+  while base + 128 <= src.len
+    group = lane
+    while group < 8
+      header = src[base + 4 + group]
+      shift = header & 15
+      filter = header >> 4
+      if filter >= 5 || ((group & 1) && shift > 12)
+        filter = 0
+      shift = 12 - min(12, shift)
+      a, b = filter, filter
+      invoke sony_recent a ?
+      invoke sony_older b ?
+      pos = base + 16 + (group >> 1)
+      for n in 0..28
+        nibble = src[pos] >> ((group & 1) << 2)
+        nibble = ((nibble & 15) ^ 8) - 8
+        predicted = last * a - older * b + 32
+        sar predicted predicted 6 64
+        sample = pcm16((nibble << shift) + predicted)?
+        dst.u16(big)[at] = sample & 65535
+        older, last = last, sample
+        at += 2
+        pos += 4
+      group += channels
+    base += 128
+
+private fn konami_xmd src edit dst, channels lane big
+  at = 0
+  base = 0
+  stride = 21 * channels
+  while base + stride <= src.len
+    pos = base + lane * 21
+    older = src.u16le[pos]
+    recent = src.u16le[pos + 2]
+    scale = src.u16le[pos + 4]
+    dst.u16(big)[at] = older
+    dst.u16(big)[at + 2] = recent
+    sext older older 16
+    sext recent recent 16
+    at += 4
+    for n in 0..30
+      nibble = src[pos + 6 + (n >> 1)] >> ((n & 1) << 2)
+      nibble = ((nibble & 15) ^ 8) - 8
+      predicted = recent * 3667 - older * 1642
+      sar predicted predicted 11 64
+      sample = nibble * scale + predicted
+      dst.u16(big)[at] = sample & 65535
+      older = recent
+      sext recent sample 16
+      at += 2
+    base += stride
+
+private table afc_recent u16
+  0 2048 0 1024 4096 3584 3072 4608 4200 4800 5120 2048 1024 64512 64512 63488
+end
+private table afc_older u16
+  0 0 2048 1024 63488 64000 64512 62976 63288 63236 62464 63488 64512 1024 0 0
+end
+
+# AFC and THP use signed coefficients in units of 1/2048. They keep clipped
+# PCM in the predictor and read the high nibble of each byte first.
+private fn nintendo_block src edit dst, start count a b exponent big edit at recent previous
+  for n in 0..count
+    byte = padded_byte(src, start + 1 + (n >> 1))?
+    nibble = (byte >> (4 - ((n & 1) << 2)) & 15 ^ 8) - 8
+    predicted = recent * a + previous * b
+    sar predicted predicted 11 64
+    sample = pcm16(predicted + (nibble << exponent))?
+    dst.u16(big)[at] = sample & 65535
+    previous, recent = recent, sample
+    at += 2
+
+private fn nintendo_afc src extra edit dst, channels lane samples big edit recent previous
+  blocks = 1
+  units = samples >> 4
+  if extra.len == 1
+    group = extra[0]
+    if group != 0
+      units = group >> 4
+      divmod blocks rest samples group ?
+  for block in 0..blocks
+    at = block * 32
+    start = (block * channels + lane) * units * 9
+    for unit in 0..units
+      header = src[start]
+      a = header & 15
+      b = a
+      invoke afc_recent a ?
+      invoke afc_older b ?
+      sext a a 16
+      sext b b 16
+      exponent = header >> 4
+      nintendo_block(src, edit dst, start, 16, a, b, exponent, big, edit at, edit recent, edit previous)?
+      start += 9
+
+# DTK keeps the unclipped 6-fractional-bit history. Both stereo channels share
+# the same 28 payload bytes and select different nibbles.
+private fn nintendo_dtk src edit dst, lane big edit recent previous
+  at = 0
+  base = 0
+  while base + 32 <= src.len
+    header = src[base + lane]
+    filter = header >> 4
+    shift = header & 15
+    if filter > 3
+      filter = 0
+    a, b = filter, filter
+    invoke sony_recent a ?
+    invoke sony_older b ?
+    for n in 0..28
+      predicted = recent * a - previous * b + 32
+      sar predicted predicted 6 64
+      biased = predicted ^ 0x8000000000000000
+      predicted = max(0x7fffffffffe00000, min(0x80000000001fffff, biased)) ^ 0x8000000000000000
+      byte = src[base + 4 + n]
+      nibble = ((byte >> (lane << 2) & 15) ^ 8) - 8
+      bits = nibble << 12
+      sar bits bits shift 64
+      previous, recent = recent, (bits << 6) + predicted
+      sar value recent 6 64
+      sample = pcm16(value)?
+      dst.u16(big)[at] = sample & 65535
+      at += 2
+    base += 32
+
+# THP carries its coefficient table either in codec extradata or before the
+# channel histories in every packet. Only the first packet after flush seeds
+# those histories. The final block may contain fewer than 14 samples.
+private fn nintendo_thp src extra edit dst, mode channels lane span samples has_extra has_status big edit recent previous -> valid
+  order = mode == 6
+  start = lane * span
+  origin = lane * 32
+  if has_extra
+    if extra.len < 32 * channels return 0
+  else
+    origin += 8
+    start += 8 + channels * 36
+    if has_status == 0
+      pos = 8 + channels * 32 + lane * 4
+      first = src.u16(order)[pos]
+      second = src.u16(order)[pos + 2]
+      sext recent first 16
+      sext previous second 16
+  at = 0
+  remaining = samples
+  while remaining != 0
+    header = padded_byte(src, start)?
+    pos = origin + ((header >> 4 & 7) << 2)
+    if has_extra
+      a = extra.u16(order)[pos]
+      b = extra.u16(order)[pos + 2]
+    else
+      a = src.u16(order)[pos]
+      b = src.u16(order)[pos + 2]
+    sext a a 16
+    sext b b 16
+    exponent = header & 15
+    count = min(14, remaining)
+    nintendo_block(src, edit dst, start, count, a, b, exponent, big, edit at, edit recent, edit previous)?
+    remaining -= count
+    start += 8
+  return 1
+
+# N64 reads optional VADPCM codebooks as big-endian signed words. The 8.1.1
+# decoder always uses the first pair of order-two vectors. An incomplete
+# coefficient word is zero, as in FFmpeg's checked bytestream reader.
+private fn n64_coef extra, entries index -> value
+  pos = 6 + index * 2
+  if entries == 0 || pos + 2 > extra.len return 0
+  wire = extra.u16be[pos]
+  sext value wire 16
+
+private fn n64_code src, start index shift -> value
+  byte = src[start + 1 + (index >> 1)]
+  nibble = ((byte >> (4 - ((index & 1) << 2)) & 15) ^ 8) - 8
+  value = nibble << shift
+
+private fn nintendo_n64 src extra edit dst, has_extra big edit recent previous -> valid
+  entries = 0
+  if has_extra
+    if extra.len < 4 return 0
+    version = extra.u16be[0]
+    order = extra.u16be[2]
+    if version != 1 || order != 2 return 0
+    if extra.len >= 6
+      entries = extra.u16be[4]
+    if entries > 8 return 0
+  start = 0
+  at = 0
+  while start + 9 <= src.len
+    shift = src[start] >> 4
+    for half in 0..2
+      next_recent, next_prior = recent, previous
+      for i in 0..8
+        index = (half << 3) + i
+        code = n64_code(..)?
+        first = n64_coef(extra, entries, i)?
+        second = n64_coef(extra, entries, 8 + i)?
+        sum = (code << 11) + first * previous + second * recent
+        for j in 0..i
+          earlier = n64_code(src, start, (half << 3) + j, shift)?
+          coefficient = n64_coef(extra, entries, 7 + i - j)?
+          sum += earlier * coefficient
+        # The unsigned accumulator wraps to 32 bits before signed division.
+        sext sum sum 32
+        if sum >> 63
+          sum += 2047
+        sar sum sum 11 64
+        sample = pcm16(sum)?
+        dst.u16(big)[at] = sample & 65535
+        if i == 6
+          next_prior = sample
+        if i == 7
+          next_recent = sample
+        at += 2
+      recent, previous = next_recent, next_prior
+    start += 9
+  return 1
+
+private table mtaf_delta u16
+  1 5 9 13 16 20 24 28
+  2 6 11 15 20 24 29 33
+  2 7 13 18 23 28 34 39
+  3 9 15 21 28 34 40 46
+  3 11 18 26 33 41 48 56
+  4 13 22 31 40 49 58 67
+  5 16 26 37 48 59 69 80
+  6 19 31 44 57 70 82 95
+  7 22 38 53 68 83 99 114
+  9 27 45 63 81 99 117 135
+  10 32 53 75 96 118 139 161
+  12 38 64 90 115 141 167 193
+  15 45 76 106 137 167 198 228
+  18 54 91 127 164 200 237 273
+  21 65 108 152 195 239 282 326
+  25 77 129 181 232 284 336 388
+  30 92 153 215 276 338 399 461
+  36 109 183 256 329 402 476 549
+  43 130 218 305 392 479 567 654
+  52 156 260 364 468 572 676 780
+  62 186 310 434 558 682 806 930
+  73 221 368 516 663 811 958 1106
+  87 263 439 615 790 966 1142 1318
+  104 314 523 733 942 1152 1361 1571
+  124 374 623 873 1122 1372 1621 1871
+  148 445 743 1040 1337 1634 1932 2229
+  177 531 885 1239 1593 1947 2301 2655
+  210 632 1053 1475 1896 2318 2739 3161
+  251 753 1255 1757 2260 2762 3264 3766
+  299 897 1495 2093 2692 3290 3888 4486
+  356 1068 1781 2493 3206 3918 4631 5343
+  424 1273 2121 2970 3819 4668 5516 6365
+end
+
+private table mtaf_adjust u8
+  0 0 0 0 3 5 7 9
+end
+
+private fn mtaf_lane src edit dst, lane span big edit recent previous
+  pair = lane >> 1
+  side = lane & 1
+  header = pair * (16 + 2 * span)
+  shift_at = header + 4 + 2 * side
+  seed_at = header + 8 + 4 * side
+  step = padded_byte(src, shift_at)?
+  step &= 31
+  lo = padded_byte(src, seed_at)?
+  hi = padded_byte(src, seed_at + 1)?
+  word = lo | (hi << 8)
+  sext value word 16
+  start = header + 16 + side * span
+  at = 0
+  for i in 0..span
+    byte = padded_byte(src, start + i)?
+    for n in 0..2
+      code = byte >> (n << 2) & 15
+      magnitude = code & 7
+      delta = step * 8 + magnitude
+      invoke mtaf_delta delta ?
+      if code < 8
+        value += delta
+      else
+        value -= delta
+      value = pcm16(value)?
+      adjust = magnitude
+      invoke mtaf_adjust adjust ?
+      step = min(31, max(1, step + adjust) - 1)
+      if at + 2 <= dst.len
+        dst.u16(big)[at] = value & 65535
+      at += 2
+  recent, previous = value, step
+
+fn console_plane src extra edit dst, mode channels lane round span samples has_extra has_status big history prior -> last older valid
+  recent, previous = history, prior
+  if mode <= 1
+    ok = playstation(src, edit dst, mode, channels, lane, round, span, big, edit recent, edit previous)?
+    return recent, previous, ok
+  if mode == 2
+    cdrom_xa(src, edit dst, channels, lane, big, edit recent, edit previous)?
+    return recent, previous, 1
+  if mode == 3
+    konami_xmd(..)?
+    return recent, previous, 1
+  if mode == 4
+    nintendo_afc(src, extra, edit dst, channels, lane, samples, big, edit recent, edit previous)?
+    return recent, previous, 1
+  if mode == 5
+    nintendo_dtk(src, edit dst, lane, big, edit recent, edit previous)?
+    return recent, previous, 1
+  if mode == 6 || mode == 7
+    ok = nintendo_thp(src, extra, edit dst, mode, channels, lane, span, samples, has_extra, has_status, big, edit recent, edit previous)?
+    return recent, previous, ok
+  if mode == 8
+    ok = nintendo_n64(src, extra, edit dst, has_extra, big, edit recent, edit previous)?
+    return recent, previous, ok
+  mtaf_lane(src, edit dst, lane, span, big, edit recent, edit previous)?
+  return recent, previous, 1
