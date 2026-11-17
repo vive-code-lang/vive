@@ -2,6 +2,22 @@
  * Including the pinned source exposes both static helpers to the same probe. */
 #include "libavcodec/h2645_parse.c"
 
+static int prefix_diagnostics;
+static void prefix_log(void *ctx, int level, const char *fmt, va_list args)
+{
+    prefix_diagnostics += level == AV_LOG_ERROR;
+}
+
+int probe_length(const uint8_t *data, int size, int width, int *cursor, int *diagnostics)
+{
+    prefix_diagnostics = 0;
+    av_log_set_callback(prefix_log);
+    int result = get_nalsize(width, data, size, cursor, NULL);
+    av_log_set_callback(av_log_default_callback);
+    *diagnostics = prefix_diagnostics;
+    return result;
+}
+
 static void setup(H2645RBSP *rbsp, H2645NAL *nal, int n, int track)
 {
     rbsp->rbsp_buffer_alloc_size = n + AV_INPUT_BUFFER_PADDING_SIZE + 11;

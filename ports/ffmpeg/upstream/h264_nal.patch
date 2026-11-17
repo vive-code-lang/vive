@@ -78,3 +78,38 @@
 +#endif
  }
  
+--- a/libavcodec/h2645_parse.h
++++ b/libavcodec/h2645_parse.h
+@@ -22,6 +22,7 @@
+ #define AVCODEC_H2645_PARSE_H
+ 
+ #include <stdint.h>
++#include "config.h"
+ 
+ #include "libavutil/buffer.h"
+ #include "libavutil/error.h"
+@@ -123,9 +124,16 @@
+  */
+ void ff_h2645_packet_uninit(H2645Packet *pkt);
+ 
++#if CONFIG_LIBVIVE_NAL
++int ff_vive_h2645_nal_length(int width, const uint8_t *buf, int size, int *cursor, void *logctx);
++#endif
++
+ static inline int get_nalsize(int nal_length_size, const uint8_t *buf,
+                               int buf_size, int *buf_index, void *logctx)
+ {
++#if CONFIG_LIBVIVE_NAL
++    return ff_vive_h2645_nal_length(nal_length_size, buf, buf_size, buf_index, logctx);
++#else
+     int i, nalsize = 0;
+ 
+     if (*buf_index >= buf_size - nal_length_size) {
+@@ -141,6 +149,7 @@
+         return AVERROR_INVALIDDATA;
+     }
+     return nalsize;
++#endif
+ }
+ 
+ #endif /* AVCODEC_H2645_PARSE_H */

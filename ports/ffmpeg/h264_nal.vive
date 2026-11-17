@@ -50,6 +50,27 @@ fn h264_nal_next src -> out
     pos += 3
   return pos
 
+# Length-prefixed packets need both a complete prefix and a payload byte.
+# A short prefix leaves the cursor untouched. A complete but invalid length
+# consumes its prefix, and the caller can report the actual size and space.
+fn h264_nal_length src at width -> end size error
+  pos = at
+  value = 0
+  guard at < src.len, width < (src.len - at) else short
+  i = 0
+  while i < width
+    value = ((value << 8) | src[pos]) & 0xffffffff
+    pos += 1
+    i += 1
+  guard value != 0, value <= 0x7fffffff, value <= (src.len - pos) else invalid
+  return pos, value, 0
+  invalid:
+  return pos, value, 2
+  short:
+  if width >> 63
+    return pos, 0, 2
+  return pos, value, 1
+
 # Low 32 bits = consumed raw bytes; high 32 = RBSP bytes. Equal sizes allow
 # the host to borrow the input. FFmpeg's packet lengths are signed 32-bit.
 fn h264_nal_plan src -> out

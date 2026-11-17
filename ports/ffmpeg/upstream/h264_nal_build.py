@@ -11,7 +11,8 @@ sys.path.insert(0, str(HERE))
 from build import CACHE, REPO, prepare
 
 OUT = CACHE / "vive-h264-nal-substitution"
-NAMES = ("h264_nal_next", "h264_nal_plan", "h264_nal_unpack", "h264_nal_bits", "h264_nal_materialize")
+NAMES = ("h264_nal_next", "h264_nal_length", "h264_nal_plan", "h264_nal_unpack",
+         "h264_nal_bits", "h264_nal_materialize")
 FLAGS = [
     "--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug",
     "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe", "--enable-protocol=file,pipe",

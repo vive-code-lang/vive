@@ -4,6 +4,18 @@
 
 #include "h264_nal.h"
 
+int ff_vive_h2645_nal_length(int width, const uint8_t *buf, int length, int *cursor, void *logctx)
+{
+    uint64_t end, size, error;
+    if (!vive_h264_nal_length(buf, length, *cursor, (int64_t)width, &end, &size, &error))
+        return AVERROR_INVALIDDATA;
+    *cursor = end;
+    if (error == 2)
+        av_log(logctx, AV_LOG_ERROR, "Invalid NAL unit size (%d > %d).\n", (int)(int32_t)size, length - *cursor);
+    return error ? AVERROR_INVALIDDATA : (int)size;
+}
+
+
 /* The FFmpeg caller owns the input and the RBSP workspace. Keep the original
  * source pointer for a borrowed NAL after the Surface call returns. */
 typedef struct FFViveExtract {

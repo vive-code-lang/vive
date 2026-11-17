@@ -4,11 +4,12 @@ FFmpeg 8.1.1 uses Surface to locate Annex B start codes, extract NAL payloads an
 
 ## Buffer interface
 
-The payload reader and its storage policy use five checked entry points.
+The packet reader and its storage policy use six checked entry points.
 
 | Export | Result |
 | --- | --- |
 | `vive_h264_nal_next` | Byte offset after the first `00 00 01`, or the input length. |
+| `vive_h264_nal_length` | Length prefix, resulting cursor and error kind. A complete invalid prefix advances the cursor. A short prefix leaves it in place. The AVC parser and common packet splitter share this reader. |
 | `vive_h264_nal_plan` | Low 32 bits hold consumed raw bytes. High 32 bits hold unescaped bytes. The input must fit FFmpeg’s signed packet length. |
 | `vive_h264_nal_unpack` | Copies the raw prefix selected by the planner into a disjoint destination. Returns its unescaped length. When requested, a second disjoint view receives LE32 offsets of the decoded byte immediately before each escape. Both destinations are scratch until success. |
 | `vive_h264_nal_bits` | Useful bits after the specified header minimum and trailing-zero policy. |
