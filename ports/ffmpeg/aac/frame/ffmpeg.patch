@@ -1,0 +1,90 @@
+--- a/configure
++++ b/configure
+@@ -220,4 +220,5 @@
+   --enable-libass          enable libass subtitles rendering,
+                            needed for subtitles and ass filter [no]
++  --enable-libvive-aac-frame use checked AAC access unit decoding [no]
+   --enable-libbluray       enable BluRay reading using libbluray [no]
+   --enable-libbs2b         enable bs2b DSP library [no]
+@@ -2038,4 +2039,5 @@
+     libaribcaption
+     libass
++    libvive_aac_frame
+     libbluray
+     libbs2b
+@@ -7242,4 +7244,6 @@
+ enabled libiec61883       && require libiec61883 libiec61883/iec61883.h iec61883_cmp_connect -lraw1394 -lavc1394 -lrom1394 -liec61883
+ enabled libass            && require_pkg_config libass "libass >= 0.11.0" ass/ass.h ass_library_init
++enabled libvive_aac_frame && { require libvive_aac_frame vive_aac_frame.h vive_aac_frame_bytes -lvive_aac_frame
++                               avcodec_extralibs="$avcodec_extralibs libvive_aac_frame_extralibs"; }
+ enabled libbluray         && require_pkg_config libbluray libbluray libbluray/bluray.h bd_open
+ enabled libbs2b           && require_pkg_config libbs2b libbs2b bs2b.h bs2b_open
+--- a/libavcodec/aac/aacdec.c
++++ b/libavcodec/aac/aacdec.c
+@@ -1695,4 +1695,7 @@
+  * @return  Returns error status. 0 - OK, !0 - error
+  */
++#if CONFIG_LIBVIVE_AAC_FRAME
++#include "aac_channel_adapter.h"
++#else
+ int ff_aac_decode_ics(AACDecContext *ac, SingleChannelElement *sce,
+                       GetBitContext *gb, int common_window, int scale_flag)
+@@ -1829,4 +1832,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ /**
+@@ -2038,4 +2043,7 @@
+  * Convert spectral data to samples, applying all supported tools as appropriate.
+  */
++#if CONFIG_LIBVIVE_AAC_FRAME
++#include "aac_synthesis_adapter.h"
++#else
+ static void spectral_to_sample(AACDecContext *ac, int samples)
+ {
+@@ -2103,4 +2111,6 @@
+ }
+ 
++#endif
++
+ static int parse_adts_frame_header(AACDecContext *ac, GetBitContext *gb)
+ {
+@@ -2165,4 +2175,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_AAC_FRAME
++#include "aac_frame_adapter.h"
++#else
+ static int aac_decode_er_frame(AVCodecContext *avctx, AVFrame *frame,
+                                int *got_frame_ptr, GetBitContext *gb)
+@@ -2531,4 +2544,6 @@
+     return buf_size > buf_offset ? buf_consumed : buf_size;
+ }
++
++#endif
+ 
+ #if CONFIG_AAC_LATM_DECODER
+--- a/libavcodec/aac/aacdec_latm.h
++++ b/libavcodec/aac/aacdec_latm.h
+@@ -257,4 +257,7 @@
+                              int *got_frame_ptr, AVPacket *avpkt)
+ {
++#if CONFIG_LIBVIVE_AAC_FRAME
++    return checked_latm_frame(avctx, out, got_frame_ptr, avpkt);
++#else
+     struct LATMContext *latmctx = avctx->priv_data;
+     int                 muxlength, err;
+@@ -313,5 +316,10 @@
+ 
+     return muxlength;
+-}
++#endif
++}
++
++#if CONFIG_LIBVIVE_AAC_FRAME
++#include "aac_frame_latm_adapter.h"
++#endif
+ 
+ static av_cold int latm_decode_init(AVCodecContext *avctx)
