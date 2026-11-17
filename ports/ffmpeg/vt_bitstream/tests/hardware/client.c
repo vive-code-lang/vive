@@ -24,6 +24,7 @@ static enum AVPixelFormat format(AVCodecContext *c, const enum AVPixelFormat *p)
 
 struct Result {
     unsigned frames, hardware;
+    int allow_software;
     uint64_t bytes;
 };
 
@@ -42,8 +43,7 @@ static int emit(AVCodecContext *c, AVFrame *frame, AVFrame *plain, struct Result
     }
     int hw = CFGetTypeID(property) == CFBooleanGetTypeID() && CFBooleanGetValue(property);
     CFRelease(property);
-    if (!hw) return AVERROR_EXTERNAL;
-    result->hardware++;
+    if (!hw && !result->allow_software) return AVERROR_EXTERNAL;
     int status = av_hwframe_transfer_data(plain, frame, 0);
     if (status < 0) return status;
     int size = av_image_get_buffer_size(plain->format, plain->width, plain->height, 1);
@@ -62,6 +62,7 @@ static int emit(AVCodecContext *c, AVFrame *frame, AVFrame *plain, struct Result
             fwrite(buffer, 1, size, stdout) != (size_t)size) written = AVERROR(EIO);
         else {
             result->frames++;
+            result->hardware += hw;
             result->bytes += size;
         }
     }
@@ -83,15 +84,15 @@ static int drain(AVCodecContext *c, AVFrame *frame, AVFrame *plain, struct Resul
 
 int main(int argc, char **argv)
 {
-    if (argc != 2) return 1;
-    struct Result result = { 0 };
+    struct Result result = { .allow_software = argc == 3 && !strcmp(argv[1], "--allow-software") };
+    if (argc != 2 && !result.allow_software) return 1;
     AVFormatContext *input = NULL;
     AVCodecContext *c = NULL;
     AVBufferRef *device = NULL;
     AVPacket *packet = av_packet_alloc();
     AVFrame *frame = av_frame_alloc(), *plain = av_frame_alloc();
     av_log_set_level(AV_LOG_ERROR);
-    int rc = avformat_open_input(&input, argv[1], NULL, NULL);
+    int rc = avformat_open_input(&input, argv[argc - 1], NULL, NULL);
     if (rc < 0 || (rc = avformat_find_stream_info(input, NULL)) < 0) goto done;
     const AVCodec *decoder = NULL;
     int stream = av_find_best_stream(input, AVMEDIA_TYPE_VIDEO, -1, -1, &decoder, 0);
