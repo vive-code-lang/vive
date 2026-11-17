@@ -71,8 +71,7 @@ fn ffv1_slice_seal(edit dst:mutbytes, payload index version ec ref) -> used
   if checksum != 0
     write dst[edit at] u8(0)
     crc = ffv1_slice_crc(dst, at, ref)?
-    select.eq(mask, ref, 0, 0, 0x8cd88196)
-    crc ^= mask
+    crc ^= if ref then 0x8cd88196 else 0
     write dst[edit at] u32le(crc)
   used = at
 
