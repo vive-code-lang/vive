@@ -1,5 +1,10 @@
 # Specification changes
 
+## Draft 263 / contract 275 — native floating expression boundaries
+
+VC-013 adds exact-bit constants, ordered selection, homogeneous unary and binary platform math calls, and scalar evaluation policies to native floating expressions. A checked caller can request a strict scalar function boundary, the native driver's policy at that boundary, or an eligible native loop. Floating operands can be read repeatedly without a copy. A generated local include restores its surrounding host's floating compilation settings. Existing strict ambient expressions and ordinary Core floating arithmetic keep their prior evaluation rules. The [native differential](../../core/tests/integration/ambient_f32/check.py) exercises individual return bits, exception flags, four rounding modes, target contraction and caller-side arithmetic.
+
+
 ## Draft 262 / contract 274 — nested stored owning call arguments
 
 S-MODULE-021 permits a direct checked procedure-call result in an existing
