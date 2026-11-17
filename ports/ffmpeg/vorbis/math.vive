@@ -42,7 +42,7 @@ fn vlt x y -> value
   fp.from_bits fy y ?
   return vlt_op(fx, fy)?
 
-private ambient vmsub_op f32.native_expr x0 - x1 * x2
+private ambient vmsub_op f32.expr x0 - x1 * x2
 fn vmsub x y z -> value
   let fx fy fz r:f32
   fp.from_bits fx x ?
