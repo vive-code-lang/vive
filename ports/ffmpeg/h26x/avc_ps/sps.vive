@@ -1,0 +1,353 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVC sequence parameter sets, FFmpeg libavcodec/h264_ps.c.
+# Copyright (c) 2003 Michael Niedermayer.
+import ../golomb.vive
+import ../reader.vive
+import ../../bsf/padded_bits.vive
+
+places: word
+places src:bytes
+arithmetic wrapping
+
+extern c sps_new job -> available = ff_vive_asps_new
+extern c sps_drop job = ff_vive_asps_drop
+extern c sps_same job id -> same = ff_vive_asps_same
+extern c sps_install job id = ff_vive_asps_install
+extern c sps_options job -> tag ignore_crop strict debug = ff_vive_asps_options
+extern c sps_save job count = ff_vive_asps_save
+extern c sps_append job at byte = ff_vive_asps_append
+extern c sps_defaults job id profile level flags offset range matrix flat = ff_vive_asps_defaults
+extern c sps_format job chroma luma depth transform = ff_vive_asps_format
+extern c sps_scaling job at present -> next result = ff_vive_asps_scaling
+extern c sps_scaling_present job present = ff_vive_asps_scaling_present
+extern c sps_poc job frame mode = ff_vive_asps_poc
+extern c sps_lsb job width = ff_vive_asps_lsb
+extern c sps_cycle job zero nonref top count = ff_vive_asps_cycle
+extern c sps_ref_offset job i delta = ff_vive_asps_ref_offset
+extern c sps_geometry job refs gaps width height frame aff = ff_vive_asps_geometry
+extern c sps_image job width height -> result = ff_vive_asps_image
+extern c sps_crop job direct crop left right top bottom = ff_vive_asps_crop
+extern c sps_vui_present job present = ff_vive_asps_vui_present
+extern c sps_common_vui job at -> next = ff_vive_asps_common_vui
+extern c sps_clock job present tick scale fixed = ff_vive_asps_clock
+extern c sps_cpb job i rate size = ff_vive_asps_cpb
+extern c sps_hrd_state job count mask scale initial removal output offset = ff_vive_asps_hrd_state
+extern c sps_vui_flags job nal vcl structure = ff_vive_asps_vui_flags
+extern c sps_restriction job restrict reorder buffering = ff_vive_asps_restriction
+extern c sps_set_reorder job reorder = ff_vive_asps_set_reorder
+extern c sps_summary job -> restrict sar = ff_vive_asps_summary
+extern c sps_default_sar job den = ff_vive_asps_default_sar
+extern c sps_debug job = ff_vive_asps_debug
+extern c sps_overread job present warn excess = ff_vive_asps_overread
+extern c sps_log job reason a b c d e f = ff_vive_asps_log
+
+private fn sps_profile_extended profile -> high
+  match profile
+    100 | 110 | 122 | 244 | 44 | 83 | 86 | 118 | 128 | 138 | 144 => 1
+    _ => 0
+
+private fn sps_dpb_capacity level -> mbs
+  match level
+    10 => 396
+    11 => 900
+    12 | 13 | 20 => 2376
+    21 => 4752
+    22 | 30 => 8100
+    31 => 18000
+    32 => 20480
+    40 | 41 => 32768
+    42 => 34816
+    50 => 110400
+    51 | 52 => 184320
+    _ => 0
+
+private fn sps_signed_long src edit pos, cap -> value
+  encoded = h26x_ue_long(src, edit pos, cap)?
+  magnitude = encoded >> 1
+  if encoded & 1 return (magnitude + 1) & 0xffffffff
+  return (0 - magnitude) & 0xffffffff
+
+private fn sps_hrd src edit pos, job cap -> ok
+  raw = h26x_golomb31(src, edit pos, cap)?
+  count = raw + 1
+  if count > 32
+    sps_log job 16 count 0 0 0 0 0 ?
+    return 0
+  scale = ff_read_capped(src, edit pos, cap, 4)?
+  pos = min(cap, pos + 4)
+  i = mask = 0
+  while i < count
+    raw_rate = h26x_ue_long(src, edit pos, cap)?
+    raw_size = h26x_ue_long(src, edit pos, cap)?
+    bit = ff_read_capped(src, edit pos, cap, 1)?
+    mask |= bit << i
+    rate = (raw_rate + 1) & 0xffffffff
+    size = (raw_size + 1) & 0xffffffff
+    sps_cpb job i rate size ?
+    i += 1
+  initial = ff_read_capped(src, edit pos, cap, 5)?
+  initial += 1
+  removal = ff_read_capped(src, edit pos, cap, 5)?
+  removal += 1
+  output = ff_read_capped(src, edit pos, cap, 5)?
+  output += 1
+  offset = ff_read_capped(src, edit pos, cap, 5)?
+  sps_hrd_state job count mask scale initial removal output offset ?
+  return 1
+
+private fn sps_vui src edit pos, job cap end -> ok
+  next = sps_common_vui(job, pos)?
+  pos = next
+  peek = pos
+  bit = bsf_read_padded(src, edit peek, 1)?
+  if bit != 0 && end < pos + 10
+    left = end - pos
+    sps_log job 17 left 0 0 0 0 0 ?
+    return 1
+  timing = ff_read_capped(src, edit pos, cap, 1)?
+  tick = scale = fixed = 0
+  if timing
+    tick = ff_read_capped(src, edit pos, cap, 32)?
+    scale = ff_read_capped(src, edit pos, cap, 32)?
+    if !tick || !scale
+      sps_log job 18 scale tick 0 0 0 0 ?
+      timing = tick = scale = 0
+    fixed = ff_read_capped(src, edit pos, cap, 1)?
+  sps_clock job timing tick scale fixed ?
+  nal = ff_read_capped(src, edit pos, cap, 1)?
+  if nal
+    parsed = sps_hrd(src, edit pos, job, cap)?
+    if !parsed return 0
+  vcl = ff_read_capped(src, edit pos, cap, 1)?
+  if vcl
+    parsed = sps_hrd(src, edit pos, job, cap)?
+    if !parsed return 0
+  if nal || vcl
+    pos = min(cap, pos + 1)
+  structure = ff_read_capped(src, edit pos, cap, 1)?
+  sps_vui_flags job nal vcl structure ?
+  if pos == end return 1
+  restrict = ff_read_capped(src, edit pos, cap, 1)?
+  if !restrict return 1
+  pos = min(cap, pos + 1)
+  i = 0
+  while i < 4
+    ignored = h26x_golomb31(src, edit pos, cap)?
+    i += 1
+  reorder = h26x_golomb31(src, edit pos, cap)?
+  buffering = h26x_golomb31(src, edit pos, cap)?
+  if end < pos
+    reorder = restrict = 0
+  if reorder > 16
+    sps_log job 19 reorder 0 0 0 0 0 ?
+    sps_restriction job restrict 16 buffering ?
+    return 0
+  sps_restriction job restrict reorder buffering ?
+  return 1
+
+private fn sps_format_parse src edit pos, job cap profile -> chroma ok
+  extended = sps_profile_extended(profile)?
+  if !extended
+    sps_format job 1 8 8 0 ?
+    return 1, 1
+  kind = h26x_golomb31(src, edit pos, cap)?
+  if kind > 3
+    sps_log job 2 kind 0 0 0 0 0 ?
+    return 0, 0
+  if kind == 3
+    separate = ff_read_capped(src, edit pos, cap, 1)?
+    if separate
+      sps_log job 3 0 0 0 0 0 0 ?
+      return 0, 0
+  luma = h26x_golomb31(src, edit pos, cap)?
+  luma += 8
+  depth = h26x_golomb31(src, edit pos, cap)?
+  depth += 8
+  if luma != depth
+    sps_log job 4 0 0 0 0 0 0 ?
+    return 0, 0
+  if depth > 14
+    sps_log job 5 luma depth 0 0 0 0 ?
+    return 0, 0
+  transform = ff_read_capped(src, edit pos, cap, 1)?
+  sps_format job kind luma depth transform ?
+  present = ff_read_capped(src, edit pos, cap, 1)?
+  let next result
+  sps_scaling job pos present next result ?
+  pos = next
+  if result >= 0x8000000000000000 return 0, 0
+  sps_scaling_present job result ?
+  return kind, 1
+
+private fn sps_order src edit pos, job cap invalid -> ok
+  raw = h26x_golomb31(src, edit pos, cap)?
+  if raw > 12
+    sps_log job 6 raw 0 0 0 0 0 ?
+    return 0
+  bits = raw + 4
+  mode = h26x_golomb31(src, edit pos, cap)?
+  sps_poc job bits mode ?
+  if mode == 0
+    raw = h26x_golomb31(src, edit pos, cap)?
+    if raw > 12
+      sps_log job 7 raw 0 0 0 0 0 ?
+      return 0
+    bits = raw + 4
+    sps_lsb job bits ?
+  if mode == 1
+    zero = ff_read_capped(src, edit pos, cap, 1)?
+    nonref = sps_signed_long(src, edit pos, cap)?
+    top = sps_signed_long(src, edit pos, cap)?
+    if nonref == 0x80000000 || top == 0x80000000
+      sps_log job 8 0 0 0 0 0 0 ?
+      return 0
+    count = h26x_ue(src, edit pos, cap, invalid)?
+    if count >= 256
+      sps_log job 9 count 0 0 0 0 0 ?
+      return 0
+    sps_cycle job zero nonref top count ?
+    i = 0
+    while i < count
+      delta = sps_signed_long(src, edit pos, cap)?
+      if delta == 0x80000000
+        sps_log job 10 0 0 0 0 0 0 ?
+        return 0
+      sps_ref_offset job i delta ?
+      i += 1
+  if mode > 2
+    sps_log job 11 mode 0 0 0 0 0 ?
+    return 0
+  return 1
+
+private fn sps_crop_parse src edit pos, job cap invalid chroma frame width height ignore -> ok
+  direct = ff_read_capped(src, edit pos, cap, 1)?
+  crop = ff_read_capped(src, edit pos, cap, 1)?
+  left = right = top = bottom = 0
+  if crop
+    left = h26x_ue(src, edit pos, cap, invalid)?
+    right = h26x_ue(src, edit pos, cap, invalid)?
+    top = h26x_ue(src, edit pos, cap, invalid)?
+    bottom = h26x_ue(src, edit pos, cap, invalid)?
+    if ignore
+      sps_log job 15 left right top bottom 0 0 ?
+      left = right = top = bottom = 0
+    else
+      sx = if chroma == 1 || chroma == 2 then 2 else 1
+      sy = 2 - frame
+      if chroma == 1
+        sy <<= 1
+      xlimit = 0x1fffffff / sx
+      ylimit = 0x1fffffff / sy
+      if left > xlimit || right > xlimit || top > ylimit || bottom > ylimit
+        goto bad_crop
+      if (left + right) * sx >= width || (top + bottom) * sy >= height
+        goto bad_crop
+      left *= sx
+      right *= sx
+      top *= sy
+      bottom *= sy
+  sps_crop job direct crop left right top bottom ?
+  return 1
+  bad_crop:
+  sps_log job 20 left right top bottom width height ?
+  return 0
+
+private fn sps_parse src edit pos, job end cap ignore invalid -> id ok
+  let tag ignore_crop strict debug
+  sps_options job tag ignore_crop strict debug ?
+  # Retain the whole RBSP, including a restored stop byte for aligned lengths.
+  stored = (end + 7) >> 3
+  if stored > 4096
+    sps_log job 0 0 0 0 0 0 0 ?
+    stored = 4096
+  sps_save job stored ?
+  if (end & 7) == 0 && stored < 4096
+    sps_append job stored 128 ?
+  profile = ff_read_capped(src, edit pos, cap, 8)?
+  flags = i = 0
+  while i < 6
+    bit = ff_read_capped(src, edit pos, cap, 1)?
+    flags |= bit << i
+    i += 1
+  pos = min(cap, pos + 2)
+  level = ff_read_capped(src, edit pos, cap, 8)?
+  number = h26x_golomb31(src, edit pos, cap)?
+  if number >= 32
+    sps_log job 1 number 0 0 0 0 0 ?
+    return 0, 0
+  sps_defaults job number profile level flags 24 0xffffffffffffffff 2 16 ?
+  let chroma valid
+  chroma, valid = sps_format_parse(src, edit pos, job, cap, profile)?
+  if !valid return 0, 0
+  valid = sps_order(src, edit pos, job, cap, invalid)?
+  if !valid return 0, 0
+  refs = h26x_golomb31(src, edit pos, cap)?
+  if tag == 0x32564d53
+    refs = max(2, refs)
+  if refs > 16
+    sps_log job 12 refs 0 0 0 0 0 ?
+    return 0, 0
+  gaps = ff_read_capped(src, edit pos, cap, 1)?
+  width = h26x_ue(src, edit pos, cap, invalid)?
+  width = (width + 1) & 0xffffffff
+  height = h26x_ue(src, edit pos, cap, invalid)?
+  height = (height + 1) & 0xffffffff
+  frame = ff_read_capped(src, edit pos, cap, 1)?
+  if height >= 0x3fffffff
+    sps_log job 13 0 0 0 0 0 0 ?
+    return 0, 0
+  height *= 2 - frame
+  aff = 0
+  if !frame
+    aff = ff_read_capped(src, edit pos, cap, 1)?
+  if width >= 0x7ffffff || height >= 0x7ffffff
+    goto bad_image
+  w = width << 4
+  h = height << 4
+  checked = sps_image(job, w, h)?
+  if checked != 0
+    goto bad_image
+  sps_geometry job refs gaps width height frame aff ?
+  valid = sps_crop_parse(src, edit pos, job, cap, invalid, chroma, frame, w, h, ignore_crop)?
+  if !valid return 0, 0
+  vui = ff_read_capped(src, edit pos, cap, 1)?
+  sps_vui_present job vui ?
+  if vui
+    valid = sps_vui(src, edit pos, job, cap, end)?
+    if !valid return 0, 0
+  if end < pos
+    excess = pos - end
+    sps_overread job vui ignore excess ?
+    if !ignore return 0, 0
+  let restrict sar
+  sps_summary job restrict sar ?
+  if !restrict && (refs || strict)
+    reorder = 15
+    capacity = sps_dpb_capacity(level)?
+    if capacity != 0
+      reorder = min(reorder, capacity / (width * height))
+    sps_set_reorder job reorder ?
+  if !sar
+    sps_default_sar job 1 ?
+  if debug
+    sps_debug job ?
+  return number, 1
+  bad_image:
+  sps_log job 14 0 0 0 0 0 0 ?
+  return 0, 0
+
+fn avc_ps_sps src job start end cap ignore invalid oom -> next status
+  pos = start
+  available = sps_new(job)?
+  if !available return pos, oom
+  let id valid
+  id, valid = sps_parse(src, edit pos, job, end, cap, ignore, invalid)?
+  if !valid
+    sps_drop job ?
+    return pos, invalid
+  same = sps_same(job, id)?
+  if same
+    sps_drop job ?
+  else
+    sps_install job id ?
+  return pos, 0
