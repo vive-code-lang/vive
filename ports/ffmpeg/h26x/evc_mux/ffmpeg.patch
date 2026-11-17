@@ -1,0 +1,42 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-evc-mux    enable Surface EVC container configuration [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_evc_mux
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_evc_mux && { require libvive_evc_mux vive_evc_mux.h vive_evc_mux_group -lvive_evc_mux;
++    avformat_extralibs="$avformat_extralibs libvive_evc_mux_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/evc.c
++++ b/libavformat/evc.c
+@@ -20,4 +20,5 @@
+  */
+ 
++#include "config.h"
+ #include "libavutil/mem.h"
+ #include "libavcodec/get_bits.h"
+@@ -26,4 +27,8 @@
+ #include "avio.h"
+ #include "evc.h"
++
++#if CONFIG_LIBVIVE_EVC_MUX
++#include <evc_mux_adapter.h>
++#else
+ 
+ // @see ISO/IEC 14496-15:2021 Coding of audio-visual objects - Part 15: section 12.3.3.1
+@@ -384,2 +389,3 @@
+     return ret;
+ }
++#endif
