@@ -1,0 +1,3 @@
+Adapted from FFmpeg 8.1.1 libavdevice/v4l2.c.
+Copyright (c) 2000, 2001 Fabrice Bellard and (c) 2006 Luca Abeni.
+Licensed under LGPL-2.1-or-later.

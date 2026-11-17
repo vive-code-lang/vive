@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+# The decimal stream index is optional. With no conversion, sscanf's %n
+# leaves the suffix immediately after "out".
+fn lavfi_label name:bytes, count -> index captions problem
+  stage(results)
+  index, captions, problem = 0, 0, 0
+  if name.len < 3
+    problem = 1
+    return
+  if name.u24be[0] != 0x6f7574
+    problem = 1
+    return
+  start, pos = 3, 3
+  while pos < name.len
+    char = name[pos]
+    if char != 32 && (char < 9 || 13 < char)
+      goto sign
+    pos +%= 1
+  sign:
+  negative = 0
+  if pos < name.len
+    char = name[pos]
+    if char == 43 || char == 45
+      negative = if char == 45 then 1 else 0
+      pos +%= 1
+  digits, value = pos, 0
+  while pos < name.len
+    char = name[pos]
+    if char < 48 || 57 < char
+      goto suffix
+    value = (value *% 10 +% char -% 48) & 0xffffffff
+    pos +%= 1
+  suffix:
+  if pos != digits
+    index = if negative == 0 then value else (0 -% value) & 0xffffffff
+    start = pos
+  if start < name.len
+    if name.len -% start != 6
+      problem = 2
+      return
+    if name.u32be[start] != 0x2b737562 || name.u16be[start +% 4] != 0x6363
+      problem = 2
+      return
+    captions = 1
+  if count <= index
+    problem = 3

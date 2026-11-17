@@ -1,0 +1,48 @@
+--- a/configure
++++ b/configure
+@@ -318,6 +318,7 @@
+   --enable-libxml2         enable XML parsing using the C library libxml2, needed
+                            for dash and imf demuxing support [no]
+   --enable-libzimg         enable z.lib, needed for zscale filter [no]
++  --enable-libvive-openal-capture use checked OpenAL capture [no]
+   --enable-libzmq          enable message passing via libzmq [no]
+   --enable-libzvbi         enable teletext support via libzvbi [no]
+   --enable-lv2             enable LV2 audio filtering [no]
+@@ -2109,6 +2110,7 @@
+     libxeveb
+     libxml2
+     libzimg
++    libvive_openal_capture
+     libzmq
+     libzvbi
+     lv2
+@@ -7439,6 +7441,8 @@
+ enabled libxeveb          && require_pkg_config libxeveb "xeveb >= 0.5.1" "xeve.h" xeve_encode
+ enabled libxvid           && require libxvid xvid.h xvid_global -lxvidcore
+ enabled libzimg           && require_pkg_config libzimg "zimg >= 2.7.0" zimg.h zimg_get_api_version
++enabled libvive_openal_capture && { require libvive_openal_capture vive_oal.h vive_oal_format -lvive_oal;
++                                  avdevice_extralibs="$avdevice_extralibs libvive_openal_capture_extralibs"; }
+ enabled libzmq            && require_pkg_config libzmq "libzmq >= 4.2.1" zmq.h zmq_ctx_new
+ enabled libzvbi           && require_pkg_config libzvbi zvbi-0.2 libzvbi.h vbi_decoder_new &&
+                              { test_cpp_condition libzvbi.h "VBI_VERSION_MAJOR > 0 || VBI_VERSION_MINOR > 2 || VBI_VERSION_MINOR == 2 && VBI_VERSION_MICRO >= 28" ||
+--- a/libavdevice/openal-dec.c
++++ b/libavdevice/openal-dec.c
+@@ -48,6 +48,9 @@
+     int list_devices;
+ } al_data;
+ 
++#if CONFIG_LIBVIVE_OPENAL_CAPTURE
++#include <openal_capture.h>
++#else
+ typedef struct {
+     ALCenum al_fmt;
+     enum AVCodecID codec_id;
+@@ -229,6 +232,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ #define OFFSET(x) offsetof(al_data, x)
+ 
+ static const AVOption options[] = {

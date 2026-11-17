@@ -1,0 +1,3 @@
+Adapted from FFmpeg 8.1.1 libavdevice/v4l2-common.c and v4l2enc.c.
+The latter is Copyright (c) 2013 Clément Bœsch.
+Licensed under LGPL-2.1-or-later.

@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+extern c stream job -> st = ff_sio_stream
+extern c connect job -> code = ff_sio_record_connect
+extern c describe job stream = ff_sio_describe
+extern c allocate job pkt -> code = ff_sio_allocate
+extern c read job pkt -> n end = ff_sio_read
+extern c discard_packet pkt = ff_sio_drop
+extern c positions job -> hw sw width channels rate now = ff_sio_positions
+extern c publish job pkt size sw pts = ff_sio_publish
+extern c disconnect job = ff_sio_record_close
+
+fn sndio_input_open job nomem -> code
+  st = stream(job)?
+  if st == 0 return nomem
+  ret = connect(job)?
+  if ret != 0 return ret
+  describe job st ?
+  return 0
+
+fn sndio_input_packet job pkt eof -> code
+  ret = allocate(job,pkt)?
+  if ret != 0 return ret
+  n, end = read(job,pkt)?
+  if n == 0 || end
+    discard_packet pkt ?
+    return eof
+  hw, sw, width, channels, rate, now = positions(job)?
+  den = width * channels * rate
+  behind = hw - sw
+  # The playback clock can run behind the application's cursor.
+  if behind < 0x8000000000000000
+    pts = now - behind * 1000000 / den
+  else
+    pts = now + (0 - behind) * 1000000 / den
+  publish(job,pkt,n,sw+n,pts)?
+  return 0
+
+fn sndio_input_close job -> code
+  disconnect job ?
+  return 0

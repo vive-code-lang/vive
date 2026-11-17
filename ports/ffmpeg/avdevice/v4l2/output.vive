@@ -1,0 +1,46 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+extern c open_fd job -> code = ff_vive_v4l2_out_open
+extern c streams job -> count = ff_vive_v4l2_out_streams
+extern c stream job -> video raw pixel codec = ff_vive_v4l2_out_stream
+extern c resolve pixel codec -> format = ff_vive_v4l2_out_resolve
+extern c get_format job -> code = ff_vive_v4l2_out_get
+extern c set_format job format -> code = ff_vive_v4l2_out_set
+extern c close_fd job = ff_vive_v4l2_out_close
+extern c write_frame job pkt -> code = ff_vive_v4l2_out_write
+
+fn v4l2_output_open job none invalid -> status
+  stage(results)
+  status = open_fd(job)?
+  if status != 0 return
+  count = streams(job)?
+  if count != 1
+    goto invalid_format
+  video, raw, pixel, codec = stream(job)?
+  if video == 0
+    goto invalid_format
+  if raw == 0
+    pixel = none
+  format = resolve(pixel, codec)?
+  if format == 0
+    goto invalid_format
+  status = get_format(job)?
+  if status != 0
+    goto failed
+  status = set_format(job, format)?
+  if status == 0 return
+  goto failed
+  invalid_format:
+  status = invalid
+  failed:
+  close_fd job ?
+
+fn v4l2_output_frame job pkt size ioerr -> status
+  written = write_frame(job, pkt)?
+  if 0x8000000000000000 <= written return written
+  if written == size return 0
+  return ioerr
+
+fn v4l2_output_close job -> status
+  close_fd job ?
+  return 0

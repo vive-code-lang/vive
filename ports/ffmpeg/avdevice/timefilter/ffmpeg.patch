@@ -1,0 +1,48 @@
+--- a/configure
++++ b/configure
+@@ -318,6 +318,7 @@
+   --enable-libxml2         enable XML parsing using the C library libxml2, needed
+                            for dash and imf demuxing support [no]
+   --enable-libzimg         enable z.lib, needed for zscale filter [no]
++  --enable-libvive-device-timefilter use checked device clock tracking [no]
+   --enable-libzmq          enable message passing via libzmq [no]
+   --enable-libzvbi         enable teletext support via libzvbi [no]
+   --enable-lv2             enable LV2 audio filtering [no]
+@@ -2109,6 +2110,7 @@
+     libxeveb
+     libxml2
+     libzimg
++    libvive_device_timefilter
+     libzmq
+     libzvbi
+     lv2
+@@ -7439,6 +7441,8 @@
+ enabled libxeveb          && require_pkg_config libxeveb "xeveb >= 0.5.1" "xeve.h" xeve_encode
+ enabled libxvid           && require libxvid xvid.h xvid_global -lxvidcore
+ enabled libzimg           && require_pkg_config libzimg "zimg >= 2.7.0" zimg.h zimg_get_api_version
++enabled libvive_device_timefilter && { require libvive_device_timefilter vive_timefilter.h vive_timefilter_eval -lvive_timefilter;
++                                  avdevice_extralibs="$avdevice_extralibs libvive_device_timefilter_extralibs"; }
+ enabled libzmq            && require_pkg_config libzmq "libzmq >= 4.2.1" zmq.h zmq_ctx_new
+ enabled libzvbi           && require_pkg_config libzvbi zvbi-0.2 libzvbi.h vbi_decoder_new &&
+                              { test_cpp_condition libzvbi.h "VBI_VERSION_MAJOR > 0 || VBI_VERSION_MINOR > 2 || VBI_VERSION_MINOR == 2 && VBI_VERSION_MICRO >= 28" ||
+--- a/libavdevice/timefilter.c
++++ b/libavdevice/timefilter.c
+@@ -31,6 +31,11 @@
+ 
+ #include "timefilter.h"
+ 
++#include "config.h"
++
++#if CONFIG_LIBVIVE_DEVICE_TIMEFILTER
++#include <timefilter_device.h>
++#else
+ struct TimeFilter {
+     // Delay Locked Loop data. These variables refer to mathematical
+     // concepts described in: http://www.kokkinizita.net/papers/usingdll.pdf
+@@ -93,3 +98,6 @@
+ {
+     return self->cycle_time + self->clock_period * delta;
+ }
++
++#endif
++

@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c entry output index -> format category = ff_vive_device_entry
+extern c install inputs outputs = ff_vive_device_install
+
+fn device_category actual generic requested -> accepts
+  if actual == generic || actual == requested return 1
+  return 0
+
+# libavformat owns the atomic registry. The two arrays and their static
+# format descriptors remain valid for the lifetime of the process.
+fn device_register inputs outputs
+  install inputs outputs ?
+
+fn device_next output previous generic requested -> result
+  index = 0
+  scanning = if previous == 0 then 1 else 0
+  while 1 == 1
+    format, category = entry(output, index)?
+    if format == 0 return 0
+    if scanning != 0
+      accepts = device_category(category, generic, requested)?
+      if accepts != 0 return format
+    if format == previous
+      scanning = 1
+    index +%= 1
+  return 0

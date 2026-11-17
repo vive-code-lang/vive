@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+extern c stream job -> st = ff_vctrl_stream
+extern c connect job -> fd = ff_vctrl_connect
+extern c config job -> channel list_formats list_standards requested_width requested_height = ff_vctrl_config
+extern c channel job set -> code = ff_vctrl_channel
+extern c input job -> code = ff_vctrl_input
+extern c display job list_format list_standards = ff_vctrl_display
+extern c option_pixel job st -> code pixel = ff_vctrl_option_pixel
+extern c default_dimensions job -> code = ff_vctrl_default_dimensions
+extern c setup job pixel -> code wire codec = ff_vctrl_setup
+extern c descriptor job codec wire -> code = ff_vctrl_descriptor
+extern c timing job -> code = ff_vctrl_timing
+extern c frame_shape job st wire codec = ff_vctrl_frame_shape
+extern c make_pool job -> code = ff_vctrl_make_pool
+extern c start job -> code = ff_vctrl_start
+extern c ready job st wire codec = ff_vctrl_ready
+extern c close_fd job fd = ff_vctrl_close_fd
+
+fn v4ctrl_header job nomem listed -> status
+  st = stream(job)?
+  if st == 0 return nomem
+  fd = connect(job)?
+  if 0x8000000000000000 <= fd return fd
+  channel_id, formats, standards, width, height = config(job)?
+  chosen = if channel_id == 0xffffffffffffffff then 0 else 1
+  code = channel(job, chosen)?
+  if code != 0
+    goto failed
+  code = input(job)?
+  if code != 0
+    goto failed
+  if formats != 0 || standards != 0
+    display job formats standards ?
+    code = listed
+    goto failed
+  code, pixel = option_pixel(job, st)?
+  if code != 0
+    goto failed
+  if width == 0 && height == 0
+    code = default_dimensions(job)?
+    if code != 0
+      goto failed
+  code, wire, codec = setup(job, pixel)?
+  if code != 0
+    goto failed
+  code = descriptor(job, codec, wire)?
+  if code != 0
+    goto failed
+  code = timing(job)?
+  if code != 0
+    goto failed
+  frame_shape job st wire codec ?
+  code = make_pool(job)?
+  if code != 0
+    goto failed
+  code = start(job)?
+  if code != 0
+    goto failed
+  ready job st wire codec ?
+  return 0
+  failed:
+  close_fd job fd ?
+  return code

@@ -1,0 +1,95 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+# Each sample is a word's worth of wire bytes (including packed 24-bit).
+# Interleaving preserves their bit pattern and therefore their byte order.
+fn avf_interleave src:bytes edit dst:mutbytes, channels width -> valid
+  if channels == 0 || width == 0 || 8 < width || src.len != dst.len return 0
+  frame = channels * width
+  if src.len % frame != 0 return 0
+  samples = src.len / frame
+  sample = 0
+  while sample < samples
+    channel = 0
+    while channel < channels
+      from = (channel * samples + sample) * width
+      to = (sample * channels + channel) * width
+      byte = 0
+      while byte < width
+        dst[to + byte] = src[from + byte]
+        byte += 1
+      channel += 1
+    sample += 1
+  return 1
+
+extern c acquire job -> video audio quit = ff_avf_acquire
+extern c release job = ff_avf_release
+extern c payload job sample -> image block size = ff_avf_payload
+extern c layout job -> planar channels width capacity = ff_avf_layout
+extern c allocate job bytes -> ok = ff_avf_allocate
+extern c scratch job bytes -> ok = ff_avf_scratch
+extern c copy_audio job block temporary -> ok = ff_avf_copy_audio
+extern c interleave job channels width -> ok = ff_avf_planes
+extern c video_copy job image -> code = ff_avf_video_copy
+extern c timing job sample audio = ff_avf_timing
+extern c pop job audio = ff_avf_pop
+extern c discard job = ff_avf_discard
+
+fn avf_packet job again eof invalid ioerr nomem -> result
+  video, audio, quit = acquire(job)?
+  if video == 0 && audio == 0
+    release job ?
+    if quit return eof
+    return again
+  is_audio = if video == 0 then 1 else 0
+  sample = if is_audio == 0 then video else audio
+  image, block, size = payload(job, sample)?
+  if size > 2147483647
+    code = invalid
+    goto release_sample
+  if is_audio != 0 && (block == 0 || size == 0)
+    code = ioerr
+    goto release_sample
+  if is_audio == 0 && image == 0 && block == 0
+    code = invalid
+    goto release_sample
+  ok = allocate(job, size)?
+  if ok == 0
+    release job ?
+    return ioerr
+  timing job sample is_audio ?
+  if image != 0 && is_audio == 0
+    code = video_copy(job, image)?
+    if 0x8000000000000000 <= code
+      goto packet_failed
+    goto complete
+  if is_audio == 0
+    ok = copy_audio(job, block, 0)?
+  else
+    planar, channels, width, capacity = layout(job)?
+    if planar == 0
+      ok = copy_audio(job, block, 0)?
+    else
+      if capacity < size
+        ok = scratch(job, size)?
+        if ok == 0
+          discard job ?
+          release job ?
+          return nomem
+      ok = copy_audio(job, block, 1)?
+      if ok != 0
+        ok = interleave(job, channels, width)?
+  if ok == 0
+    code = ioerr
+    goto packet_failed
+  complete:
+  pop job is_audio ?
+  release job ?
+  return 0
+  packet_failed:
+  discard job ?
+  release_sample:
+  pop job is_audio ?
+  release job ?
+  return code

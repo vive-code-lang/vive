@@ -1,0 +1,39 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c prepare -> format = ff_vive_devctx_allocate
+extern c clear_slot slot = ff_vive_devctx_clear
+extern c find_format name -> device = ff_vive_devctx_find
+extern c inspect device -> allowed private_size = ff_vive_devctx_inspect
+extern c bind format device = ff_vive_devctx_bind
+extern c allocate_private format size -> ok = ff_vive_devctx_private
+extern c defaults format = ff_vive_devctx_defaults
+extern c free_context format = ff_vive_devctx_free
+extern c publish slot format = ff_vive_devctx_publish
+
+fn device_input_context slot supplied name invalid nomem -> status
+  clear_slot slot ?
+  if supplied == 0 && name == 0 return invalid
+  format = prepare()?
+  if format == 0 return nomem
+  device = supplied
+  if device == 0
+    device = find_format(name)?
+  if device == 0
+    goto invalid_input
+  let allowed private_size
+  inspect device allowed private_size ?
+  if allowed == 0
+    goto invalid_input
+  bind format device ?
+  if 0 < private_size && private_size < 0x8000000000000000
+    ok = allocate_private(format, private_size)?
+    if ok == 0
+      free_context format ?
+      return nomem
+    defaults format ?
+  publish slot format ?
+  return 0
+  invalid_input:
+  free_context format ?
+  return invalid

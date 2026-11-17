@@ -1,0 +1,4 @@
+The device registration, list and control APIs and filter-graph input are adapted
+from FFmpeg 8.1.1 libavdevice/alldevices.c, avdevice.c, utils.c and lavfi.c.
+The filter-device implementation is Copyright (c) 2011 Stefano Sabatini.
+Licensed under LGPL-2.1-or-later.

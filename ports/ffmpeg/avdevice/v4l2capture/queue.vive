@@ -1,0 +1,107 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c request job -> code count = ff_vc_request
+extern c attach job count -> code = ff_vc_attach
+extern c query job index -> code planes size expected offset = ff_vc_query
+extern c map_buffer job index size offset -> code = ff_vc_map
+extern c cancel job = ff_vc_cancel
+extern c queue job index -> code = ff_vc_queue
+extern c stream_on job -> code = ff_vc_stream_on
+extern c stream_off job = ff_vc_stream_off
+extern c release_pool job = ff_vc_release_pool
+
+fn v4cap_map job nomem unsupported -> status
+  code, count = request(job)?
+  if code != 0 return code
+  if count < 2 return nomem
+  code = attach(job, count)?
+  if code != 0 return code
+  index = 0
+  while index < count
+    code, planes, size, expected, offset = query(job, index)?
+    if code != 0
+      goto failed
+    if planes != 1
+      code = unsupported
+      goto failed
+    if 0 < expected && expected < 0x8000000000000000 && size < expected
+      code = nomem
+      goto failed
+    code = map_buffer(job, index, size, offset)?
+    if code != 0
+      goto failed
+    index += 1
+  return 0
+  failed:
+  cancel job ?
+  return code
+
+fn v4cap_start job count -> status
+  index = 0
+  while index < count
+    code = queue(job, index)?
+    if code != 0
+      cancel job ?
+      return code
+    index += 1
+  code = stream_on(job)?
+  if code != 0
+    cancel job ?
+  return code
+
+fn v4cap_close job
+  stream_off job ?
+  release_pool job ?
+
+extern c dequeue item -> code = ff_vc_dequeue
+extern c frame item -> index count used bad capacity expected variable = ff_vc_frame
+extern c claim item -> queued = ff_vc_claim
+extern c learn_size item expected = ff_vc_learn
+extern c own_packet item bytes -> code = ff_vc_copy
+extern c lend_packet item bytes -> code = ff_vc_lend
+extern c requeue item -> code = ff_vc_requeue
+extern c discard item = ff_vc_discard
+extern c stamp item = ff_vc_stamp
+
+# Keep the driver supplied with buffers when clients retain packet references.
+fn v4cap_should_copy count queued -> yes
+  if queued <= max(count / 8, 1) return 1
+  return 0
+
+fn v4cap_packet item interrupted invalid -> status
+  retry:
+  code = dequeue(item)?
+  if code == interrupted
+    goto retry
+  if code != 0 return code
+  index, count, used, bad, capacity, expected, variable = frame(item)?
+  if count <= index return invalid
+  queued = claim(item)?
+  if bad != 0 || capacity < used
+    used = 0
+  else
+    if variable != 0
+      learn_size item used ?
+    else
+      if 0 < expected && expected < 0x8000000000000000 && expected != used
+        used = 0
+  copy = v4cap_should_copy(count, queued)?
+  if copy != 0
+    code = own_packet(item, used)?
+    if code != 0
+      goto packet_failed
+    code = requeue(item)?
+    if code != 0
+      discard item ?
+      return code
+  else
+    code = lend_packet(item, used)?
+    if code != 0
+      goto packet_failed
+  stamp item ?
+  return used
+  packet_failed:
+  requeue(item)?
+  return code
