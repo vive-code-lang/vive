@@ -1,0 +1,91 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg n8.1.1 fftools/ffmpeg_demux.c
+places: word
+arithmetic wrapping
+
+extern c decoder_name opts log format stream -> name kind id = vds_codec_name
+extern c find_decoder name kind output -> code = vds_codec_find
+extern c named_decoder stream output -> recast current selected = vds_codec_named
+extern c recast_stream stream kind = vds_codec_recast
+extern c next_codec cursor -> codec next = vds_codec_next
+extern c codec_id codec -> id = vds_codec_id
+extern c is_decoder codec -> yes = vds_codec_is_decoder
+extern c hardware codec index -> config device = vds_codec_config
+extern c select_hardware log output codec device = vds_codec_select_hardware
+extern c default_decoder id output = vds_codec_default
+extern c layout par -> unspecified channels = vds_layout_read
+extern c default_layout par channels -> unspecified = vds_layout_default
+extern c report_layout stream par = vds_layout_report
+extern c next_stream prev -> stream = vds_codec_next_stream
+extern c selection stream -> kind discard user_discard = vds_codec_selection
+extern c orientation opts format ist -> rotation hflip vflip = vds_matrix_options
+extern c add_matrix ist -> data = vds_matrix_storage
+extern c matrix_failure ist = vds_matrix_failure
+extern c rotate data bits = vds_matrix_rotate
+extern c flip data hflip vflip = vds_matrix_flip
+extern c force_matrix ist = vds_matrix_force
+
+fn ffmpeg_ds_choose_decoder opts log format stream accel device output video generic none -> result
+  name, kind, id = decoder_name(opts, log, format, stream)?
+  if name
+    code = find_decoder(name, kind, output)?
+    if code >> 63 return code
+    recast, current, selected = named_decoder(stream, output)?
+    if recast && current != selected
+      recast_stream(stream, selected)?
+    return 0
+  if kind == video && accel == generic && device != none
+    cursor = 0
+    while 1
+      codec, cursor = next_codec(cursor)?
+      if codec == 0
+        break
+      if codec_id(codec)? == id && is_decoder(codec)?
+        i = 0
+        while 1
+          config, candidate = hardware(codec, i)?
+          if config == 0
+            break
+          if candidate == device
+            select_hardware(log, output, codec, device)?
+            return 0
+          i += 1
+  default_decoder(id, output)?
+  return 0
+
+fn ffmpeg_ds_guess_layout stream par limit -> result
+  unspecified, channels = layout(par)?
+  if unspecified
+    if (channels ^ 0x8000000000000000) > (limit ^ 0x8000000000000000) return 0
+    unspecified = default_layout(par, channels)?
+    if unspecified return 0
+    report_layout(stream, par)?
+  return 1
+
+fn ffmpeg_ds_unused requested discard_all -> result
+  stream = next_stream(0)?
+  while stream
+    kind, discard, user_discard = selection(stream)?
+    if kind == requested && discard != 0 && user_discard != discard_all return stream
+    stream = next_stream(stream)?
+  return 0
+
+fn ffmpeg_ds_display_matrix opts format ist no_memory -> result
+  rotation, h, v = orientation(opts, format, ist)?
+  missing = 0xffffffffffffffff
+  if rotation == 0x7fefffffffffffff && h == missing && v == missing return 0
+  data = add_matrix(ist)?
+  if data == 0
+    matrix_failure(ist)?
+    return no_memory
+  angle = 0x8000000000000000
+  if rotation != 0x7fefffffffffffff
+    angle = rotation ^ 0x8000000000000000
+  if h == missing
+    h = 0
+  if v == missing
+    v = 0
+  rotate(data, angle)?
+  flip(data, h, v)?
+  force_matrix(ist)?
+  return 0
