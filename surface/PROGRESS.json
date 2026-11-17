@@ -99,7 +99,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "112518708ac64f2e81d1721285791b66cdfad5ce",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Review and integrate Jeff arithmetic4a when published, pairedD263/C275, fresh affected build/checks; then S022 D264/C276 and checkpoint publication. Continue iteration-local ordinary resource design.",
+  "next_milestone": "Implement narrow iteration-local ordinary acquisition using frozen112518 packet and old-tool control/refusal baseline; preserve settlement on all ordinary edges and actual cyclic Core qualification.",
   "milestones": [
     {
       "id": "S0",
@@ -601,12 +601,12 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Public-envelope returned Source-call composition passes focused/runtime/full gates with retained evidence. Integrate incoming ambient arithmetic source and D263, then publish S022 D264/C276.",
+    "status": "S022 public returned-call composition qualified; paired D264/C276 includes reviewed D263 native expression clauses. Next iteration-local ordinary resource acquisition.",
     "current_Core": {
-      "source_revision": "5e3266e100a9a083c51a0b824da6cabd89470508",
-      "build": "All five tools build0,34.974328577 seconds, stable HEAD.",
-      "limits": "Focused44, representative48 Reference/96native and full2867 pass at recorded pins. Later merged retained-FP-input5b1 source has not yet been rebuilt locally; larger FP4a source not yet available on GitHub as last fetch.",
-      "evidence": "docs/research/results/public-envelope-call-returns-linux-20261117.json"
+      "source_revision": "048d9780dae4f8a8eadc1ee840c0819409f12cea",
+      "build": "Fresh all-five-tool build0,366.425292658s, stable HEAD.",
+      "limits": "Separate GCC/Clang ambient fixtures0, affected44 tests0 and reserved-symbol admission0. Old full2867 and owning runtime48/96 remain at cd266/tools5e326; no new full/native theorem claim.",
+      "evidence": "docs/research/results/native-expression-integration-linux-20261117.json"
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -679,10 +679,11 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Review and integrate Jeff arithmetic4a when published, pairedD263/C275, fresh affected build/checks; then S022 D264/C276 and checkpoint publication. Continue iteration-local ordinary resource design.",
-      "design": "surface/design/public-envelope-call-returns.md",
-      "coordination": "D263 reserved Jeff, S022 D264; exact4a fetch returned128 notourref before publication.",
-      "constraints": "Preserve completed qualification pins and upstream history; never relabel full2867/runtime as new FP validation."
+      "task": "Implement narrow iteration-local ordinary acquisition using frozen112518 packet and old-tool control/refusal baseline; preserve settlement on all ordinary edges and actual cyclic Core qualification.",
+      "design": "surface/design/iteration-local-owners.md",
+      "packet": "112518708ac64f2e81d1721285791b66cdfad5ce",
+      "baseline": "Oldtools048d unrolledAPI0/countS_RESOURCE2/whileS_RESOURCE2, outerexit0.",
+      "constraints": "Standalone private ordinary family, scalar/scalarResult entry, outermost loopBODY direct acquisition match only. No incoming/carried owner, nestedbody, header/helper/using/pending/stored/publicimported widening."
     },
     "retention": {
       "verified": [
@@ -1346,7 +1347,9 @@
       "retired_executables": 16,
       "retired_allocated_bytes": 512000,
       "evidence": "docs/research/results/public-envelope-call-returns-linux-20261117.json",
-      "limits": "Representative public/imported runtime only; other visibility profiles/chain Source/Core-only. Old frozen refusal and additive qualification separate. No package/editor/whole-agent/native theorem gain."
+      "limits": "Representative public/imported runtime only; other visibility profiles/chain Source/Core-only. Old frozen refusal and additive qualification separate. No package/editor/whole-agent/native theorem gain.",
+      "edition": "0.1-draft.264",
+      "contract_revision": 276
     }
   },
   "history": {

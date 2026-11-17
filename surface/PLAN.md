@@ -103,10 +103,18 @@ native-order traces. [Retained evidence](../docs/research/results/nested-owning-
 preserves reused writer/chain contexts and the failed old-tool baseline separately.
 No complete-task/token/performance gain follows from removing a binding.
 
-Next implement [public-envelope returned Source calls](design/public-envelope-call-returns.md),
-reusing checked nominal/mode/origin and ordinary visibility authority. The
-independent packet and four-profile old-tool baseline precede implementation.
-Broader loop-carried duties and protocol phases remain separate planned work.
+S-MODULE-022 [public-envelope returned Source calls](design/public-envelope-call-returns.md)
+now qualify: tools5e326/focused44 pass, representative48 Reference/96 native and
+full2867 pass atcd266. [Verified evidence](../docs/research/results/public-envelope-call-returns-linux-20261117.json)
+keeps Source-only visibility/chain controls and the historical refusal distinct.
+Paired D264 includes reviewed native expression boundaries; its separate GCC/
+Clang/focused integration is not a fresh full suite or whole-agent gain.
+
+Next implement [iteration-local ordinary acquisition](design/iteration-local-owners.md)
+from frozen112518: direct outermost loop-body acquisition, complete settlement on
+all ordinary edges, one private family/scalar boundary and no carried new duty.
+Independent handles/events and actual cyclic Core are required. Broader nested,
+imported/public, pending, loop-carried and protocol phase work remains separate.
 
 ## Shared lowering mechanisms: next implementation
 
