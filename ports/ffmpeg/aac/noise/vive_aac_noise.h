@@ -10,7 +10,9 @@ bool vive_aac_pulse_read(const uint8_t *,size_t,uint64_t,uint64_t,const uint8_t 
 typedef bool ViveAACPulse(const uint8_t *,size_t,const uint8_t *,size_t,uint64_t,const uint8_t *,size_t,
     const uint8_t *,size_t,uint64_t,const uint8_t *,size_t,uint8_t *,size_t,uint64_t);
 extern ViveAACPulse vive_aac_pulse_float,vive_aac_pulse_fixed;
-bool vive_aac_noise_fixed(uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t *,uint64_t *,uint64_t *);
+bool vive_aac_noise_fixed(uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t *,uint64_t *,uint64_t *);
 bool vive_aac_noise_float(uint8_t *,size_t,uint64_t,uint64_t,uint64_t,uint64_t,uint64_t *,uint64_t *,uint64_t *);
-bool ff_vive_aac_noise_root(uint64_t,uint64_t,uint64_t *);
+bool ff_vive_aac_noise_float_power(uint64_t, const uint8_t *, size_t, uint64_t, uint64_t *);
+bool ff_vive_aac_noise_fixed_power(uint64_t, const uint8_t *, size_t, uint64_t, uint64_t *);
+bool ff_vive_aac_noise_float_scale(uint64_t, uint8_t *, size_t, uint64_t);
 #endif
