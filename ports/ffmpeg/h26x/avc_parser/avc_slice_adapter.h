@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 /* FFmpeg's parser structs and bit-reader ABI. Picture policy lives in slice.vive. */
 #include "avc_slice_api.h"
+#include "bit_context.h"
 
 typedef struct AVCSliceArgs {
     AVCodecParserContext *parser;
@@ -23,24 +24,6 @@ bool vaps_idr_reset(uint64_t ctx)
     return true;
 }
 
-#define AVC_SLICE_READER(name, op) \
-bool vaps_##name(uint64_t ctx, uint64_t *value) \
-{ \
-    *value = op(&avc_slice_args(ctx)->nal->gb); \
-    return true; \
-}
-AVC_SLICE_READER(ue_long, get_ue_golomb_long)
-AVC_SLICE_READER(ue31, get_ue_golomb_31)
-AVC_SLICE_READER(ue, get_ue_golomb)
-AVC_SLICE_READER(se, get_se_golomb)
-#undef AVC_SLICE_READER
-
-bool vaps_bits(uint64_t ctx, uint64_t count, uint64_t *value)
-{
-    *value = get_bits(&avc_slice_args(ctx)->nal->gb, count);
-    return true;
-}
-
 bool vaps_picture_type(uint64_t ctx, uint64_t kind, uint64_t key)
 {
     AVCodecParserContext *s = avc_slice_args(ctx)->parser;
@@ -49,14 +32,16 @@ bool vaps_picture_type(uint64_t ctx, uint64_t kind, uint64_t key)
     return true;
 }
 
-bool vaps_pps_range_error(uint64_t ctx, uint64_t id)
+bool vaps_pps_range_error(uint64_t ctx, uint64_t id, uint64_t position)
 {
+    ff_vive_h26x_at(&avc_slice_args(ctx)->nal->gb, position);
     av_log(avc_slice_args(ctx)->codec, AV_LOG_ERROR, "pps_id %u out of range\n", (unsigned)id);
     return true;
 }
 
-bool vaps_select_pps(uint64_t ctx, uint64_t id)
+bool vaps_select_pps(uint64_t ctx, uint64_t id, uint64_t position)
 {
+    ff_vive_h26x_at(&avc_slice_args(ctx)->nal->gb, position);
     AVCSliceArgs *args = avc_slice_args(ctx);
     H264ParamSets *ps = &args->priv->ps;
     if (!ps->pps_list[id]) {
@@ -128,13 +113,14 @@ bool vaps_poc_inputs(uint64_t ctx, uint64_t *mode, uint64_t *width, uint64_t *pr
     return true;
 }
 
-bool vaps_compute_poc(uint64_t ctx, uint64_t structure, uint64_t lsb, uint64_t lower,
+bool vaps_compute_poc(uint64_t ctx, uint64_t position, uint64_t structure, uint64_t lsb, uint64_t lower,
                       uint64_t d0, uint64_t d1, uint64_t *top, uint64_t *bottom,
                       uint64_t *msb, uint64_t *frameoffset)
 {
     AVCSliceArgs *args = avc_slice_args(ctx);
     H264ParseContext *p = args->priv;
     int field_poc[2] = { INT_MAX, INT_MAX };
+    ff_vive_h26x_at(&args->nal->gb, position);
     p->picture_structure = structure;
     p->poc.poc_lsb = lsb;
     p->poc.delta_poc_bottom = lower;
@@ -247,6 +233,9 @@ static int avc_parse_slice(AVCodecParserContext *s, AVCodecContext *avctx, H2645
 {
     H264ParseContext *p = s->priv_data;
     AVCSliceArgs args = { s, avctx, p, nal };
-    return vive_avc_parse_slice((uintptr_t)&args, nal->type == H264_NAL_IDR_SLICE,
-                                nal->ref_idc, p->sei.recovery_point.recovery_frame_cnt >= 0) ? 0 : -1;
+    FFViveH26xBits bits = ff_vive_h26x_bits(&nal->gb);
+    return vive_avc_parse_slice(bits.data, bits.bytes, (uintptr_t)&args, bits.pos, bits.limit,
+                                nal->type == H264_NAL_IDR_SLICE, nal->ref_idc,
+                                p->sei.recovery_point.recovery_frame_cnt >= 0,
+                                (uint32_t)AVERROR_INVALIDDATA) ? 0 : -1;
 }

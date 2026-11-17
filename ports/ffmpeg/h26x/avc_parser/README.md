@@ -15,9 +15,10 @@ between calls to `av_parser_parse2`.
 - [Reference marking](mmco.vive) walks reference list edits and memory
   management operations and recognizes the reset that changes picture order.
 
-The C adapter projects FFmpeg objects and exposes its bit reader, common
-parameter-set and SEI decoders, reference-count service, allocator, logging
-and buffered-frame API. Pictures still run through the configured H.264
+The parser borrows the padded NAL bytes and reads slice fields and Exp-Golomb
+values directly in Surface. The C adapter synchronizes the bit position when
+calling FFmpeg's shared parameter-set, reference-count and SEI services. It
+also supplies allocation, logging and the buffered-frame API. Pictures still run through the configured H.264
 decoder. The port preserves its registered parser ABI and works alongside
 the independent H.264/HEVC NAL and decoder providers.
 
@@ -57,7 +58,7 @@ s="$out/stock"
 cc -std=c17 -O2 -I"$s" -I"$s/src" -I"$port" "$port/packet_clock_check.c" \
    "$out/link/libvive_avc_parser.a" "$s/libavutil/libavutil.a" -lm -o "$out/clock"
 "$out/clock"
-cc -std=c17 -O2 -DHAVE_AV_CONFIG_H -I"$s" -I"$s/src" -I"$port" "$port/mmco_check.c" \
+cc -std=c17 -O2 -DHAVE_AV_CONFIG_H -I"$s" -I"$s/src" -I"$port" -I"$port/.." "$port/mmco_check.c" \
    "$out/link/libvive_avc_parser.a" "$s/libavcodec/libavcodec.a" "$s/libavutil/libavutil.a" \
    -lpthread -lm -lz -o "$out/mmco"
 "$out/mmco"

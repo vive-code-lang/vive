@@ -56,18 +56,12 @@ bool vv_avcp_extract(uint64_t h, uint64_t offset, uint64_t length, uint64_t *con
     return true;
 }
 
-bool vv_avcp_header(uint64_t h, uint64_t *byte)
+bool vv_avcp_start_nal(uint64_t h, uint64_t ref, uint64_t kind)
 {
     H2645NAL *nal = &avcp(h)->nal;
     if (init_get_bits8(&nal->gb, nal->data, nal->size) < 0)
         return false;
-    *byte = get_bits(&nal->gb, 8);
-    return true;
-}
-
-bool vv_avcp_tag(uint64_t h, uint64_t ref, uint64_t kind)
-{
-    H2645NAL *nal = &avcp(h)->nal;
+    skip_bits_long(&nal->gb, 8);
     nal->ref_idc = ref;
     nal->type = kind;
     return true;
