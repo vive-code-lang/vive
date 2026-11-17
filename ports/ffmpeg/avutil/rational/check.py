@@ -90,11 +90,19 @@ def direct(stock, checked):
     if len(expected) != len(actual) or len(rows) != len(actual):
         raise ValueError((len(rows), len(expected), len(actual)))
     exact = distances = 0
-    # Upstream negates INT_MIN as a signed int on these binary32 inputs.
-    # Pin the checked result and record any compiler-dependent stock result.
-    signed_edges = {(-2**31, d): bits for d, bits in (
-        (-2**31 + 1, 0xff800000), (-1, 0xfe800000), (1, 0xfe800000),
-        (2, 0xfe800000), (2**31 - 1, 0xff800000))}
+    # Negating a signed INT_MIN in the upstream C is undefined. Compute the
+    # selected word from wide magnitudes and the normalized int32 sign.
+    def overflow_word(n, d):
+        if not n:
+            return 0
+        if not d:
+            return 0x7f800000
+        num = (-n if d < 0 else n) & 0xffffffff
+        magnitude = abs(n) / abs(d)
+        return int.from_bytes(struct.pack('>f', -magnitude if num >> 31 else magnitude), 'big')
+
+    signed_edges = {(row[1], row[2]): overflow_word(row[1], row[2]) for row in rows
+                    if row[0] == 'f' and -(2**31) in row[1:3]}
     stock_edges = []
     for row, left, right in zip(rows, expected, actual):
         if left != right:
@@ -150,7 +158,7 @@ def environments(stock, checked, float_mutant):
     for mode in modes:
         args = (bits, 2147483647, mode, 0)
         direct, = queries(checked,[('x',*args)])
-        assert direct == (b'1 3 2' if mode==0 else b'0 123 456'), (mode,direct)
+        assert direct == b'1 3 2', (mode,direct)
         original, = queries(stock,[('s',*args)])
         admitted, = queries(checked,[('s',*args)])
         assert original == admitted and original.startswith(b'3 2 1 '), (mode,original,admitted)
@@ -158,11 +166,9 @@ def environments(stock, checked, float_mutant):
         assert queries(stock,float_bits)==queries(checked,float_bits)
         if float_mutant:
             mutated, = queries(float_mutant,[('d',*args)])
-            assert mutated == (b'1 1 1' if mode==0 else b'3 2 1'), (mode,mutated)
-        status.append(dict(environment=labels[mode], checked_export_accepted=mode==0,
+            assert mutated == b'1 1 1', (mode,mutated)
+        status.append(dict(environment=labels[mode], checked_export_accepted=True,
                            cleared_or_preserved_flags_match=True))
-        if mode:
-            status[-1]['refused_output_sentinels_intact'] = True
     stock_indices = queries(stock,lists)
     for order in ('B','L'):
         assert stock_indices == queries(checked,[(order,*r[1:]) for r in lists])

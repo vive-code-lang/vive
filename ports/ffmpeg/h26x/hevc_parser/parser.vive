@@ -1,6 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg HEVC parser, copyright 2012–2013 Guillaume Martres.
 import framing.vive
+import ../reader.vive
+import ../golomb.vive
+import ../../bsf/padded_bits.vive
 places: word
 arithmetic wrapping
 
@@ -22,9 +25,7 @@ extern c decode_sei job = ff_vive_hevc_parser_sei
 extern c repeat_picture job count = ff_vive_hevc_parser_repeat
 extern c structure job value = ff_vive_hevc_parser_structure
 extern c key_picture job = ff_vive_hevc_parser_key
-extern c read_bits job width -> value = ff_vive_hevc_parser_bits
-extern c read_pps_id job -> value = ff_vive_hevc_parser_pps_id
-extern c read_slice_type job -> value = ff_vive_hevc_parser_slice_type
+extern c inspect_slice job kind temporal timing -> outcome = ff_vive_hevc_parser_slice
 extern c lookup_pps job id -> exists = ff_vive_hevc_parser_lookup
 extern c geometry job -> width height left right top bottom = ff_vive_hevc_parser_geometry
 extern c set_geometry job width height = ff_vive_hevc_parser_set_geometry
@@ -39,13 +40,14 @@ extern c bad_address job value = ff_vive_hevc_parser_bad_address
 extern c bad_type job value = ff_vive_hevc_parser_bad_type
 extern c missing_picture job = ff_vive_hevc_parser_missing
 
-private fn slice_header job kind temporal timing -> dependent
-  first = read_bits(job, 1)?
+fn hevc_slice_syntax src:bytes job kind temporal timing cap invalid start -> next outcome
+  pos = start
+  first = ff_read_capped(src, edit pos, cap, 1)?
   structure job timing ?
   if 16 <= kind && kind <= 23
     key_picture job ?
-    read_bits job 1 _ ?
-  id = read_pps_id(job)?
+    ignored = ff_read_capped(src, edit pos, cap, 1)?
+  id = h26x_ue(src, edit pos, cap, invalid)?
   guard id < 64 else no_pps
   exists = lookup_pps(job, id)?
   guard exists != 0 else no_pps
@@ -67,41 +69,41 @@ private fn slice_header job kind temporal timing -> dependent
     enabled, columns, rows = slice_placement(job)?
     part = 0
     if enabled != 0
-      part = read_bits(job, 1)?
+      part = ff_read_capped(src, edit pos, cap, 1)?
     count = columns * rows
     last = count - 1
     clz zeros last
-    addr = read_bits(job, (64 - zeros))?
+    addr = ff_read_capped(src, edit pos, cap, (64 - zeros))?
     guard addr < count else invalid_address
     if part != 0
-      return 1
+      return pos, 1
   extra, output, plane, bits, previous = slice_flags(job)?
-  read_bits job extra _ ?
-  style = read_slice_type(job)?
+  ignored = ff_read_capped(src, edit pos, cap, extra)?
+  style = h26x_golomb31(src, edit pos, cap)?
   guard style < 3 else invalid_type
   picture_type(job, 3 - style)?
   if output != 0
-    read_bits job 1 _ ?
+    ignored = ff_read_capped(src, edit pos, cap, 1)?
   if plane != 0
-    read_bits job 2 _ ?
+    ignored = ff_read_capped(src, edit pos, cap, 2)?
   poc = 0
   if kind != 19 && kind != 20
-    low = read_bits(job, bits)?
+    low = ff_read_capped(src, edit pos, cap, bits)?
     poc = hevc_picture_order(bits, previous, low, kind)?
   update = 0
   if temporal == 0 && kind != 0 && kind != 2 && kind != 4 && kind != 6 && kind != 8 && kind != 7 && kind != 9
     update = 1
   store_poc job poc update ?
-  return 0
+  return pos, 0
   no_pps:
   bad_pps job id ?
-  fail
+  return pos, 2
   invalid_address:
   bad_address job addr ?
-  fail
+  return pos, 2
   invalid_type:
   bad_type job style ?
-  fail
+  return pos, 2
 
 private fn inspect_picture job
   picture_defaults job 1 0 0 ?
@@ -124,8 +126,8 @@ private fn inspect_picture job
       else if kind <= 9 || (16 <= kind && kind <= 21)
         if timing == 7 || timing == 8
           repeat_picture(job, timing - 6)?
-        dependent = slice_header(job, kind, temporal, timing)?
-        if dependent == 0
+        outcome = inspect_slice(job, kind, temporal, timing)?
+        if outcome != 1
           return
   missing_picture job ?
 

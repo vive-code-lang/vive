@@ -35,4 +35,17 @@ static inline FFViveOverlapView ff_vive_overlap_view(const uint8_t *src, size_t 
         v.suffix = src + v.before + v.shared;
     return v;
 }
+
+/* An aliased write can replace the C string's original NUL. Include the
+ * entire overlapping output range so any subsequent tail reads are disjoint
+ * from the write loan. length excludes the NUL. */
+static inline FFViveOverlapView ff_vive_overlap_cstring(const uint8_t *src, size_t length,
+                                            uint8_t *dst, size_t room, uintptr_t *tail)
+{
+    FFViveOverlapView v = ff_vive_overlap_view(src, length + 1, dst, room);
+    if (v.shared && !v.after)
+        v.shared = room - v.middle;
+    *tail = (uintptr_t)src + v.before + v.shared + v.after;
+    return v;
+}
 #endif

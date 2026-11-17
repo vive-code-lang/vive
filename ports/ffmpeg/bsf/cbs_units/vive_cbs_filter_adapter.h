@@ -77,7 +77,7 @@ bool ff_vive_cbs_retry(uint64_t ref)
 static int filter_units_init(AVBSFContext *bsf)
 {
     FilterUnitsContext *s = bsf->priv_data;
-    ViveCBSJob j = { bsf, NULL, &s->cbc, &s->cbc, &s->fragment, AVERROR(EINVAL) };
+    ViveCBSJob j = ff_vive_cbs_begin(bsf, NULL, &s->cbc, &s->cbc, &s->fragment);
     uint64_t mode, count;
     if (!vive_cbs_units_init((uintptr_t)&j, !!s->pass_types, !!s->remove_types,
                              s->discard == AVDISCARD_NONE, !!bsf->par_in->extradata,
@@ -92,7 +92,7 @@ static int filter_units_init(AVBSFContext *bsf)
 static int filter_units_filter(AVBSFContext *bsf, AVPacket *pkt)
 {
     FilterUnitsContext *s = bsf->priv_data;
-    ViveCBSJob j = { bsf, pkt, &s->cbc, &s->cbc, &s->fragment, AVERROR(EINVAL) };
+    ViveCBSJob j = ff_vive_cbs_begin(bsf, pkt, &s->cbc, &s->cbc, &s->fragment);
     return vive_cbs_units_packet((uintptr_t)&j, s->passthrough ? 3 : s->mode,
                                  s->nb_types) ? 0 : j.error;
 }

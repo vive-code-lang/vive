@@ -2,10 +2,12 @@
 #define _GNU_SOURCE
 #define _POSIX_C_SOURCE 200809L
 #include "media_io.h"
+#include "standalone/input.h"
 
 #include <errno.h>
 #include <fcntl.h>
 #include <limits.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <strings.h>
@@ -16,6 +18,38 @@
 #ifdef VIVE_PARALLEL_RECODE
 #include "recode/parallel.h"
 #endif
+
+struct ImageDestination;
+struct ImageMember {
+    const char *pattern;
+    const struct ImageDestination *dest;
+    char name[PATH_MAX];
+};
+
+bool vive_ff_image_sequence(uint64_t job, uint64_t start, uint64_t search, uint64_t duration,
+                            uint64_t *status, uint64_t *first);
+bool vive_ff_image_members(uint64_t job, uint64_t first, uint64_t count, uint64_t split_planes);
+
+bool ff_cli_image_filename(uint64_t job, uint64_t number, uint64_t numbered)
+{
+    struct ImageMember *path = (struct ImageMember *)(uintptr_t)job;
+    if (numbered) {
+        if (av_get_frame_filename2(path->name, sizeof path->name, path->pattern, (int)number, 0) == 0)
+            return true;
+    } else if (strlen(path->pattern) < sizeof path->name) {
+        strcpy(path->name, path->pattern);
+        return true;
+    }
+    errno = ENAMETOOLONG;
+    return false;
+}
+
+bool ff_cli_image_readable(uint64_t job, uint64_t *found)
+{
+    const struct ImageMember *path = (const struct ImageMember *)(uintptr_t)job;
+    *found = avio_check(path->name, AVIO_FLAG_READ) > 0;
+    return true;
+}
 
 /* image2 may choose a sequence or a literal file with a '%' in its name.
    Keep its resolved mode and extent without borrowing the format context. */
@@ -31,18 +65,16 @@ static int image_inputs(AVFormatContext *ctx, struct ViveImageInputs *images)
     if (mode != sequence->default_val.i64) return 0;
     if (av_opt_get_int(ctx->priv_data, "start_number", 0, &start) < 0 ||
         av_opt_get_int(ctx->priv_data, "start_number_range", 0, &search) < 0) return AVERROR(EINVAL);
-    char member[PATH_MAX];
-    for (int64_t n = start; n < start + search && n <= INT_MAX; ++n) {
-        if (av_get_frame_filename2(member, sizeof member, ctx->url, (int)n, 0) < 0) return AVERROR(ENAMETOOLONG);
-        if (avio_check(member, AVIO_FLAG_READ) > 0) {
-            int64_t count = ctx->streams[0]->duration;
-            if (count < 1 || count - 1 > INT_MAX - n) return AVERROR(EINVAL);
-            images->first = (int)n;
-            images->count = count;
-            return 0;
-        }
-    }
-    return AVERROR(ENOENT);
+    struct ImageMember path = {.pattern = ctx->url};
+    uint64_t status, first;
+    int64_t duration = ctx->streams[0]->duration;
+    if (!vive_ff_image_sequence((uintptr_t)&path, start, search, duration, &status, &first))
+        return AVERROR(errno);
+    if (status == 1) return AVERROR(ENOENT);
+    if (status == 2) return AVERROR(EINVAL);
+    images->first = (int)first;
+    images->count = duration;
+    return 0;
 }
 
 static const char *vive_media_path(const char *url)
@@ -79,6 +111,33 @@ static bool same_file(struct ViveFileIdentity a, struct ViveFileIdentity b)
     return a.device == b.device && a.inode == b.inode;
 }
 
+static int read_replay(void *opaque, uint8_t *buffer, int size)
+{
+    struct ViveMediaInput *input = opaque;
+    if (input->prefix == EOF) return avio_read_partial(input->replay_source, buffer, size);
+    buffer[0] = (uint8_t)input->prefix;
+    input->prefix = EOF;
+    return 1;
+}
+
+/* Only a pipe inspected during command selection needs this reader. Keep the
+   original AVIO source so its short reads, cancellation and close still apply. */
+static int replay_stdin(AVFormatContext *ctx, struct ViveMediaInput *input, AVIOContext **pb)
+{
+    int byte = ff_cli_take_stdin_prefix();
+    if (byte == EOF) return 0;
+    int size = (*pb)->buffer_size;
+    uint8_t *buffer = av_malloc(size);
+    if (!buffer) return AVERROR(ENOMEM);
+    AVIOContext *replay = avio_alloc_context(buffer, size, 0, input, read_replay, NULL, NULL);
+    if (!replay) { av_free(buffer); return AVERROR(ENOMEM); }
+    input->prefix = byte;
+    input->replay_source = *pb;
+    *pb = input->replay = replay;
+    ctx->flags |= AVFMT_FLAG_CUSTOM_IO;
+    return 0;
+}
+
 /* The demuxer requests the original URL (or a named image member). Bind
    the identity to the very descriptor handed to FFmpeg's fd/pipe protocol. */
 static int open_input_io(AVFormatContext *ctx, AVIOContext **pb, const char *url,
@@ -86,11 +145,11 @@ static int open_input_io(AVFormatContext *ctx, AVIOContext **pb, const char *url
 {
     struct ViveMediaInput *input = ctx->opaque;
     bool pipe = !strncmp(url, "pipe:", 5);
-    int fd;
+    int fd, original = -1;
     *pb = NULL;
     if (flags & AVIO_FLAG_WRITE) return AVERROR(EACCES);
     if (pipe) {
-        int original = pipe_source_fd(url);
+        original = pipe_source_fd(url);
         if (original < 0) return AVERROR(errno);
         fd = dup(original);
     } else {
@@ -124,12 +183,18 @@ static int open_input_io(AVFormatContext *ctx, AVIOContext **pb, const char *url
             input->opened[input->count++] = identity(&st);
         }
     }
+    if (rc >= 0 && original == STDIN_FILENO) rc = replay_stdin(ctx, input, pb);
     if (rc < 0) avio_closep(pb);
     return rc;
 }
 
 static void release_input(struct ViveMediaInput *input)
 {
+    if (input->replay) {
+        av_freep(&input->replay->buffer);
+        avio_context_free(&input->replay);
+        avio_closep(&input->replay_source);
+    }
     av_freep(&input->opened);
     input->active = NULL;
     input->capacity = input->count = 0;
@@ -270,30 +335,23 @@ static int check_image(const char *member, const struct ImageDestination *dest)
     return rc;
 }
 
+bool ff_cli_image_inspect(uint64_t job, uint64_t plane, uint64_t *absent)
+{
+    struct ImageMember *path = (struct ImageMember *)(uintptr_t)job;
+    if (plane) path->name[strlen(path->name) - 1] = (char)plane;
+    if (check_image(path->name, path->dest) == 0) {
+        *absent = 0;
+        return true;
+    }
+    *absent = errno == ENOENT;
+    return *absent;
+}
+
 static int check_image_members(const char *input, const struct ViveImageInputs *images,
                                const struct ImageDestination *dest)
 {
-    char member[PATH_MAX];
-    for (int64_t i = 0; i < (images->count ? images->count : 1); ++i) {
-        if (images->count) {
-            if (av_get_frame_filename2(member, sizeof member, input, images->first + i, 0) < 0) {
-                errno = ENAMETOOLONG;
-                return -1;
-            }
-        } else {
-            if (strlen(input) >= sizeof member) { errno = ENAMETOOLONG; return -1; }
-            strcpy(member, input);
-        }
-        if (check_image(member, dest) < 0 && (!images->count || errno != ENOENT)) return -1;
-        if (images->split_planes) {
-            char *suffix = member + strlen(member) - 1;
-            for (char plane = 'U'; plane <= 'V'; ++plane) {
-                *suffix = plane;
-                if (check_image(member, dest) < 0 && errno != ENOENT) return -1;
-            }
-        }
-    }
-    return 0;
+    struct ImageMember path = {.pattern = input, .dest = dest};
+    return vive_ff_image_members((uintptr_t)&path, images->first, images->count, images->split_planes) ? 0 : -1;
 }
 
 static int open_named_output(const char *input, const char *path, bool overwrite,

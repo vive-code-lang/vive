@@ -18,7 +18,7 @@ def u(value, width):
 
 
 def extension(*, mask=0x4000, split=0, layer=1, aux=1, view=0, direct=1,
-              sets=2, extra=0, max_sub=(1, 1), profiles=1, index=0, rep=0,
+              sets=2, extra=0, max_sub=(1, 1), profiles=1, profile_flags=(), index=0, rep=0,
               depth=(10, 10), chroma=1, crop=False, dpb_skip=False, dep=(2, 2),
               trailing=0, vui=0, prefix="", add_olss=0, mode=0, included=3):
     count = mask.bit_count()
@@ -37,7 +37,12 @@ def extension(*, mask=0x4000, split=0, layer=1, aux=1, view=0, direct=1,
         bits += ue(extra) + ("1" if extra else "")
     bits += "1" + u(max_sub[0] - 1, 3) + u(max_sub[1] - 1, 3)
     bits += "1" + u(3, 3) + "1" + ue(profiles - 1)
-    bits += ("0" + u(120, 8)) * max(0, profiles - 2)
+    for i in range(max(0, profiles - 2)):
+        signalled = i < len(profile_flags) and profile_flags[i]
+        bits += u(signalled, 1)
+        if signalled:
+            bits += u(1, 8) + u(1 << 30, 32) + "0" * 48
+        bits += u(120, 8)
     bits += ue(add_olss) + u(mode, 2)
     if sets == 1:
         bits += "0"
@@ -83,6 +88,15 @@ def corpus():
                      dict(dep=(33, 0)), dict(dep=(4, 3)), dict(dep=(32, 0x80000001)),
                      dict(trailing=4097), dict(trailing=3, vui=1), dict(included=0)):
         yield record(extension(**settings), sets=settings.get("sets", 2), included=settings.get("included", 3))
+    # These PTLs force a native reader to re-enter Surface at a non-byte
+    # boundary after a complete profile, and to refuse inside that profile.
+    nested = extension(profiles=4, profile_flags=(True, False), index=3)
+    yield record(nested)
+    for end in range(44, 180, 3):
+        sample = bytearray(record(nested[:end]))
+        if end % 8:
+            sample[-1] |= (1 << (8 - end % 8)) - 1
+        yield bytes(sample)
     for end in range(len(standard) + 1):
         yield record(standard[:end])
     for i in range(len(standard)):

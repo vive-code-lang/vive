@@ -2,18 +2,14 @@
 # HEVC-specific SEI payloads from Guillaume Martres, Gildas Cocherel
 # and Vittorio Giovara's FFmpeg implementation (2012–2013).
 import framing.vive
+import ../golomb.vive
+import ../../bsf/padded_bits.vive
 places: word
 arithmetic wrapping
 
-extern c begin_message job at length = ff_vive_hsei_begin
-extern c read_bits job width -> value = ff_vive_hsei_bits
-extern c read_wide job width -> value = ff_vive_hsei_wide
-extern c ue job -> value = ff_vive_hsei_ue
-extern c ue_long job -> value = ff_vive_hsei_ue_long
-extern c se job -> value = ff_vive_hsei_se
 extern c sps_info job -> present timing = ff_vive_hsei_sps
-extern c hash_bytes job at length = ff_vive_hsei_hash
-extern c common job kind -> status = ff_vive_hsei_common
+extern c noescape hash_bytes src:bytes job = ff_vive_hsei_hash
+extern c noescape common src:bytes job kind length -> status = ff_vive_hsei_common
 extern c log_message job event value = ff_vive_hsei_log
 extern c set_picture job value = ff_vive_hsei_picture
 extern c set_active job value = ff_vive_hsei_active
@@ -51,96 +47,107 @@ extern c put_mantissa_ref_viewing_distance job i value = ff_vive_hsei_mantissa_r
 extern c put_additional_shift_present_flag job i value = ff_vive_hsei_additional_shift_present_flag
 extern c put_num_sample_shift job i value = ff_vive_hsei_num_sample_shift
 
-private fn time_code job
-  clocks = read_bits(job, 2)?
+private fn time_code src:bytes job cap
+  pos = 0
+  clocks = ff_read_capped(src, edit pos, cap, 2)?
   put_num_clock_ts job clocks ?
   i = 0
   while i < clocks
-    flag = read_bits(job, 1)?
+    flag = ff_read_capped(src, edit pos, cap, 1)?
     put_clock_timestamp_flag job i flag ?
     if flag != 0
       static for (setter, width) in [(put_units_field_based_flag, 1), (put_counting_type, 5)]
-        value = read_bits(job, width)?
+        value = ff_read_capped(src, edit pos, cap, width)?
         setter job i value ?
-      full = read_bits(job, 1)?
+      full = ff_read_capped(src, edit pos, cap, 1)?
       put_full_timestamp_flag job i full ?
       static for (setter, width) in [(put_discontinuity_flag, 1), (put_cnt_dropped_flag, 1), (put_n_frames, 9)]
-        value = read_bits(job, width)?
+        value = ff_read_capped(src, edit pos, cap, width)?
         setter job i value ?
       more = 1
       static for (set_flag, set_value, width, limit) in [(put_seconds_flag, put_seconds_value, 6, 59), (put_minutes_flag, put_minutes_value, 6, 59), (put_hours_flag, put_hours_value, 5, 23)]
         if more != 0
           if full == 0
-            more = read_bits(job, 1)?
+            more = ff_read_capped(src, edit pos, cap, 1)?
             set_flag job i more ?
           if more != 0
-            raw = read_bits(job, width)?
+            raw = ff_read_capped(src, edit pos, cap, width)?
             value = min(raw, limit)
             set_value job i value ?
-      length = read_bits(job, 5)?
+      length = ff_read_capped(src, edit pos, cap, 5)?
       put_time_offset_length job i length ?
       if length != 0
-        value = read_bits(job, length)?
+        value = ff_read_capped(src, edit pos, cap, length)?
         put_time_offset_value job i value ?
     i += 1
   put_timecode_present job 1 ?
+
+# GetBitContext caps the cursor between the high and low words of a wide read.
+private fn read_wide src:bytes edit pos, cap width -> value
+  if width <= 32
+    return ff_read_capped(src, edit pos, cap, width)?
+  top = ff_read_capped(src, edit pos, cap, width - 32)?
+  low = ff_read_capped(src, edit pos, cap, 32)?
+  return (top << 32) | low
 
 private fn mantissa_length exponent precision -> length
   biased = max(exponent, 1) + precision
   return max(biased, 31) - 31
 
-private fn display_info job
+private fn display_info src:bytes job cap
+  pos = 0
   # The precision fields in the public HEVC SEI record are uint8_t;
   # the decoder reads them back at that width before validating them.
-  raw = ue(job)?
+  raw = h26x_ue(src, edit pos, cap, 0 - 0x41444e49)?
   precision = raw & 255
   put_prec_ref_display_width job precision ?
   guard precision <= 31
-  distance = read_bits(job, 1)?
+  distance = ff_read_capped(src, edit pos, cap, 1)?
   put_ref_viewing_distance_flag job distance ?
   dist_precision = 0
   if distance != 0
-    raw = ue(job)?
+    raw = h26x_ue(src, edit pos, cap, 0 - 0x41444e49)?
     dist_precision = raw & 255
     put_prec_ref_viewing_dist job dist_precision ?
     guard dist_precision <= 31
-  count = ue(job)?
+  count = h26x_ue(src, edit pos, cap, 0 - 0x41444e49)?
   guard count <= 31
   count += 1
   put_num_ref_displays job count ?
   i = 0
   while i < count
     static for setter in [put_left_view_id, put_right_view_id]
-      id = ue(job)?
+      id = h26x_ue(src, edit pos, cap, 0 - 0x41444e49)?
       setter job i id ?
-    exponent = read_bits(job, 6)?
+    exponent = ff_read_capped(src, edit pos, cap, 6)?
     put_exponent_ref_display_width job i exponent ?
     guard exponent <= 62
     length = mantissa_length(exponent, precision)?
-    value = read_wide(job, length)?
+    value = read_wide(src, edit pos, cap, length)?
     put_mantissa_ref_display_width job i value ?
     if distance != 0
-      exponent = read_bits(job, 6)?
+      exponent = ff_read_capped(src, edit pos, cap, 6)?
       put_exponent_ref_viewing_distance job i exponent ?
       guard exponent <= 62
       length = mantissa_length(exponent, dist_precision)?
-      value = read_wide(job, length)?
+      value = read_wide(src, edit pos, cap, length)?
       put_mantissa_ref_viewing_distance job i value ?
-    shift = read_bits(job, 1)?
+    shift = ff_read_capped(src, edit pos, cap, 1)?
     put_additional_shift_present_flag job i shift ?
     if shift != 0
-      raw = read_bits(job, 10)?
+      raw = ff_read_capped(src, edit pos, cap, 10)?
       put_num_sample_shift(job, i, raw - 512)?
     i += 1
-  extension = read_bits(job, 1)?
+  extension = ff_read_capped(src, edit pos, cap, 1)?
   put_three_dimensional_reference_displays_extension_flag job extension ?
   put_display_present job 1 ?
 
-private fn picture_timing job
+private fn picture_timing src:bytes job cap
+  pos = 0
   present, timing = sps_info(job)?
   guard present != 0
   if timing != 0
-    raw = read_bits(job, 4)?
+    raw = ff_read_capped(src, edit pos, cap, 4)?
     structure = 0
     if raw == 2 || raw == 10 || raw == 12
       structure = 2
@@ -150,65 +157,80 @@ private fn picture_timing job
       structure = raw
     set_picture job structure ?
 
-private fn active_params job
-  read_bits job 6 _ ?
-  count = ue_long(job)?
+private fn active_params src:bytes job cap
+  pos = 0
+  ff_read_capped src pos cap 6 _ ?
+  count = h26x_ue_long(src, edit pos, cap)?
   if count > 15
     log_message job 1 count ?
     fail
-  id = ue_long(job)?
+  id = h26x_ue_long(src, edit pos, cap)?
   if id >= 16
     log_message job 2 id ?
     fail
   set_active job id ?
 
-private fn recovery job
-  count = se(job)?
+private fn recovery src:bytes job cap
+  pos = 0
+  count = h26x_se(src, edit pos, cap)?
   guard count <= 32767 || count >= 0xffffffffffff8000
-  exact = read_bits(job, 1)?
-  broken = read_bits(job, 1)?
+  exact = ff_read_capped(src, edit pos, cap, 1)?
+  broken = ff_read_capped(src, edit pos, cap, 1)?
   set_recovery job count exact broken ?
 
-private fn picture_hash src:bytes job at length
+private fn picture_hash src:bytes job length
   # FFmpeg treats an empty byte reader as a zero hash type. A short MD5
   # overwrites just the available prefix of the three retained plane hashes.
   if length == 0
-    hash_bytes job at 0 ?
+    invoke hash_bytes src[0,0] job ?
     return
-  kind = src[at]
+  kind = src[0]
   if kind == 0
     size = min(length - 1, 48)
-    hash_bytes(job, at + 1, size)?
+    invoke hash_bytes src[1,size] job ?
 
-fn hevc_sei_decode src:bytes job nal -> status
-  cursor = 0
-  message:
-  log_message job 0 0 ?
-  kind, begin, length = hevc_sei_header(src, cursor)?
-  begin_message job begin length ?
+private fn payload src:bytes job nal kind length cap -> status
   if nal == 39
     if kind == 256
-      picture_hash src job begin length ?
+      picture_hash src job length ?
     else if kind == 1
-      picture_timing job ?
+      picture_timing src job cap ?
     else if kind == 6
-      recovery job ?
+      recovery src job cap ?
     else if kind == 129
-      active_params job ?
+      active_params src job cap ?
     else if kind == 136
-      time_code job ?
+      time_code src job cap ?
     else if kind == 176
-      display_info job ?
+      display_info src job cap ?
     else
-      result = common(job, kind)?
+      result = common(src, job, kind, length)?
       if result >= 0x8000000000000000
         return result
       if result == 1
         log_message job 3 kind ?
   else if kind == 132
-    picture_hash src job begin length ?
+    picture_hash src job length ?
   else
     log_message job 4 kind ?
+  return 1
+
+private fn next_message src:bytes size padding unchecked job nal edit cursor -> status
+  log_message job 0 0 ?
+  invoke hevc_sei_header src[0,size] cursor kind begin length ?
+  # A truncated field can read into the next message or the NAL padding.
+  # The framing reader stops at the NAL end; the payload reader sees its padded view.
+  span = length + padding
+  cap = if unchecked != 0 then 0xffffffffffffffff else ((length << 3) + 8)
+  invoke payload src[begin,span] job nal kind length cap result ?
   cursor = begin + length
-  guard cursor >= src.len else message
+  return result
+
+fn hevc_sei_decode src:bytes size padding unchecked job nal -> status
+  cursor = 0
+  message:
+  result = next_message(src, size, padding, unchecked, job, nal, edit cursor)?
+  if result >= 0x8000000000000000
+    return result
+  guard cursor >= size else message
   return 1

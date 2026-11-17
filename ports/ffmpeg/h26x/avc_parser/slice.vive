@@ -1,22 +1,21 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # H.264 parser picture metadata, adapted from FFmpeg's h264_parser.c.
 # Copyright (c) 2003 Michael Niedermayer.
+import ../golomb.vive
+import ../reader.vive
+import ../../bsf/padded_bits.vive
+
 places: word
 arithmetic wrapping
 
 extern c idr_reset ctx = vaps_idr_reset
-extern c ue_long ctx -> value = vaps_ue_long
-extern c ue31 ctx -> value = vaps_ue31
-extern c ue ctx -> value = vaps_ue
-extern c se ctx -> value = vaps_se
-extern c bits ctx count -> value = vaps_bits
 extern c picture_type ctx kind key = vaps_picture_type
-extern c pps_range_error ctx id = vaps_pps_range_error
-extern c select_pps ctx id = vaps_select_pps
+extern c pps_range_error ctx id position = vaps_pps_range_error
+extern c select_pps ctx id position = vaps_select_pps
 extern c coding ctx -> mbw mbh left right top bottom depth chroma framebits frameonly refs listrefs = vaps_coding
 extern c image ctx number cw ch w h fmt key = vaps_image
 extern c poc_inputs ctx -> mode width present zero lsb lower d0 d1 = vaps_poc_inputs
-extern c compute_poc ctx structure lsb lower d0 d1 -> top bottom msb frameoffset = vaps_compute_poc
+extern c compute_poc ctx position structure lsb lower d0 d1 -> top bottom msb frameoffset = vaps_compute_poc
 extern c mmco ctx -> reset = vaps_mmco
 extern c previous_frame ctx number offset = vaps_previous_frame
 extern c previous_ref ctx msb lsb = vaps_previous_ref
@@ -83,22 +82,23 @@ private fn display ctx structure number top bottom
     previous_field ctx number structure ?
   presentation ctx repeat structure order ?
 
-private fn picture_order ctx structure ref idr number
+private fn picture_order src:bytes ctx structure ref idr number start cap
+  pos = start
   mode, width, present, zero, lsb, lower, d0, d1 = poc_inputs(ctx)?
   if idr
-    discarded = ue_long(ctx)?
+    discarded = h26x_ue_long(src, edit pos, cap)?
   if mode == 0
-    lsb = bits(ctx, width)?
+    lsb = ff_read_capped(src, edit pos, cap, width)?
     if present == 1
       if structure == 3
-        lower = se(ctx)?
+        lower = h26x_se(src, edit pos, cap)?
   if mode == 1
     if zero == 0
-      d0 = se(ctx)?
+      d0 = h26x_se(src, edit pos, cap)?
       if present == 1
         if structure == 3
-          d1 = se(ctx)?
-  top, bottom, msb, offset = compute_poc(ctx, structure, lsb, lower, d0, d1)?
+          d1 = h26x_se(src, edit pos, cap)?
+  top, bottom, msb, offset = compute_poc(ctx, pos, structure, lsb, lower, d0, d1)?
   reset = 0
   if ref
     if idr == 0
@@ -125,26 +125,27 @@ private fn picture_order ctx structure ref idr number
   clear_timing ctx ?
   goto present_picture
 
-fn avc_parse_slice ctx idr ref recovery
+fn avc_parse_slice src:bytes ctx start cap idr ref recovery invalid
+  pos = start
   if idr
     idr_reset ctx ?
-  discarded = ue_long(ctx)?
-  kind = ue31(ctx)?
+  discarded = h26x_ue_long(src, edit pos, cap)?
+  kind = h26x_golomb31(src, edit pos, cap)?
   kind = kind % 5
   invoke picture_kind kind ?
   key = idr | recovery
   picture_type ctx kind key ?
-  id = ue(ctx)?
+  id = h26x_ue(src, edit pos, cap, invalid)?
   if id >= 256
-    pps_range_error ctx id ?
+    pps_range_error ctx id pos ?
     fail
-  select_pps ctx id ?
+  select_pps ctx id pos ?
   mbw, mbh, left, right, top, bottom, depth, chroma, framebits, frameonly, refs, listrefs = coding(ctx)?
   if kind == 1
     if refs <= 1
       if listrefs <= 1
         key = 1
-  number = bits(ctx, framebits)?
+  number = ff_read_capped(src, edit pos, cap, framebits)?
   cw = mbw << 4
   ch = mbh << 4
   w = cw
@@ -157,11 +158,11 @@ fn avc_parse_slice ctx idr ref recovery
   image ctx number cw ch w h fmt key ?
   structure = 3
   if frameonly == 0
-    flag = bits(ctx, 1)?
+    flag = ff_read_capped(src, edit pos, cap, 1)?
     if flag
-      flag = bits(ctx, 1)?
+      flag = ff_read_capped(src, edit pos, cap, 1)?
       structure = 1 + flag
-  picture_order ctx structure ref idr number ?
+  picture_order src ctx structure ref idr number pos cap ?
   present, tick, scale, build = clock_inputs(ctx)?
   if present
     if build < 44

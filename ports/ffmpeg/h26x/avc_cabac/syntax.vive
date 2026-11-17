@@ -1,0 +1,230 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVC CABAC syntax, adapted from FFmpeg libavcodec/h264_cabac.c.
+import ../hevc_cabac/syntax.vive
+import ../hevc_cabac/arithmetic.vive
+
+places: word
+places src:bytes
+places states:mutbytes
+arithmetic wrapping
+
+private fn bin src edit states, edit p l r, end unchecked index -> v
+  return context_bit(src, edit states, edit p, edit l, edit r, index, end, unchecked)?
+
+private fn bypass src edit p l, r end unchecked -> v
+  return arithmetic_bypass(src, edit p, edit l, r, end, unchecked)?
+
+private fn intra4 src edit states, edit p l r, end unchecked prediction -> mode
+  same = bin(.., 68)?
+  if same return prediction
+  m = bin(.., 69)?
+  b = bin(.., 69)?
+  m += b << 1
+  b = bin(.., 69)?
+  m += b << 2
+  if m >= prediction
+    m += 1
+  return m
+
+private fn chroma_mode src edit states, edit p l r, end unchecked left top -> mode
+  index = 64 + (left != 0) + (top != 0)
+  b = bin(.., index)?
+  if b == 0 return 0
+  b = bin(.., 67)?
+  if b == 0 return 1
+  b = bin(.., 67)?
+  return 2 + b
+
+private fn luma_pattern src edit states, edit p l r, end unchecked left top -> pattern
+  ctx = !(left & 2) + (2 * !(top & 4))
+  a = bin(.., 73 + ctx)?
+  ctx = !a + (2 * !(top & 8))
+  b = bin(.., 73 + ctx)?
+  ctx = !(left & 8) + (2 * !a)
+  c = bin(.., 73 + ctx)?
+  ctx = !c + (2 * !b)
+  d = bin(.., 73 + ctx)?
+  return a | (b << 1) | (c << 2) | (d << 3)
+
+private fn chroma_pattern src edit states, edit p l r, end unchecked left top -> pattern
+  a = (left >> 4) & 3
+  b = (top >> 4) & 3
+  ctx = (a != 0) + (2 * (b != 0))
+  present = bin(.., 77 + ctx)?
+  if present == 0 return 0
+  ctx = (a == 2) + (2 * (b == 2))
+  ac = bin(.., 81 + ctx)?
+  return 1 + ac
+
+private fn p_sub src edit states, edit p l r, end unchecked -> mode
+  b = bin(.., 21)?
+  if b != 0 return 0
+  b = bin(.., 22)?
+  if b == 0 return 1
+  b = bin(.., 23)?
+  return 3 - b
+
+private fn b_sub src edit states, edit p l r, end unchecked -> mode
+  b = bin(.., 36)?
+  if b == 0 return 0
+  b = bin(.., 37)?
+  if b == 0
+    b = bin(.., 39)?
+    return 1 + b
+  kind = 3
+  b = bin(.., 38)?
+  if b != 0
+    b = bin(.., 39)?
+    if b != 0
+      b = bin(.., 39)?
+      return 11 + b
+    kind += 4
+  high = bin(.., 39)?
+  low = bin(.., 39)?
+  return kind + (2 * high) + low
+
+# Positive neighboring reference indices condition the first unary bit. In a
+# B slice a direct-coded neighbor contributes no reference-index context.
+private fn ref_index src edit states, edit p l r, end unchecked left top direct_left direct_top b_slice -> ref
+  a = if left in 1..128 then 1 else 0
+  b = if top in 1..128 then 2 else 0
+  if b_slice
+    if (direct_left & 128) != 0
+      a = 0
+    if (direct_top & 128) != 0
+      b = 0
+  ctx = a + b
+  n = 0
+  while n < 32
+    more = bin(.., 54 + ctx)?
+    if more == 0 return n
+    n += 1
+    ctx = (ctx >> 2) + 4
+  return 0xffffffffffffffff
+
+private fn motion_delta src edit states, edit p l r, end unchecked base neighbors -> delta absolute
+  ctx = base + (neighbors > 2) + (neighbors > 32)
+  nonzero = bin(.., ctx)?
+  if nonzero == 0 return 0, 0
+  m = 1
+  ctx = base + 3
+  while m < 9
+    more = bin(.., ctx)?
+    guard more != 0 else sign
+    if m < 4
+      ctx += 1
+    m += 1
+  length = 3
+  prefix:
+  more = bypass(..)?
+  if more != 0
+    m += 1 << length
+    length += 1
+    if length > 24 return 0xffffffff80000000, 0
+    goto prefix
+  while length != 0
+    length -= 1
+    bit = bypass(..)?
+    m += bit << length
+  sign:
+  negative = bypass(..)?
+  magnitude = min(m, 70)
+  if negative != 0 return 0 - m, magnitude
+  return m, magnitude
+
+static for (name, decode) in [(avc_cabac_p_sub, p_sub), (avc_cabac_b_sub, b_sub)]
+  fn name src edit states, initial size end unchecked -> low range next value
+    l, r, p = initial, size, 0
+    v = decode(..)?
+    return l, r, p, v
+
+fn avc_cabac_intra4 src edit states, initial size end unchecked prediction -> low range next value
+  l, r, p = initial, size, 0
+  v = intra4(..)?
+  return l, r, p, v
+
+static for (name, decode) in [(avc_cabac_luma_pattern, luma_pattern), (avc_cabac_chroma_pattern, chroma_pattern), (avc_cabac_chroma_mode, chroma_mode)]
+  fn name src edit states, initial size end unchecked left top -> low range next value
+    l, r, p = initial, size, 0
+    v = decode(..)?
+    return l, r, p, v
+
+fn avc_cabac_ref src edit states, initial size end unchecked left top direct_left direct_top b_slice -> low range next value
+  l, r, p = initial, size, 0
+  v = ref_index(..)?
+  return l, r, p, v
+
+fn avc_cabac_mvd src edit states, initial size end unchecked base neighbors -> low range next value magnitude
+  l, r, p = initial, size, 0
+  v, m = motion_delta(..)?
+  return l, r, p, v, m
+
+fn avc_cabac_field src edit states, initial size end unchecked field x neighbor_type neighbor_slice slice -> low range next value
+  l, r, p = initial, size, 0
+  ctx = field & (x != 0)
+  if neighbor_slice == slice
+    ctx += (neighbor_type >> 7) & 1
+  flag = bin(.., 70 + ctx)?
+  return l, r, p, flag
+
+fn avc_cabac_intra_type src edit states, initial size end unchecked base intra left top stream_offset -> low range next value
+  l, r, p = initial, size, 0
+  index = base
+  if intra
+    index += ((left & 6) != 0) + ((top & 6) != 0)
+  wants_16 = bin(.., index)?
+  if wants_16 == 0 return l, r, p, 0
+  available = end - min(end, p)
+  start = stream_offset + p
+  span = src.len - p
+  h26x_terminate src[p,span] l r start available unchecked tl tr used terminal ?
+  l, r, p = tl, tr, p + used
+  if terminal != 0 return l, r, p, 25
+  index = base + 2 * intra
+  has_luma = bin(.., index + 1)?
+  has_chroma = bin(.., index + 2)?
+  kind = 1 + 12 * has_luma
+  if has_chroma != 0
+    ac = bin(.., index + 2 + intra)?
+    kind += 4 + 4 * ac
+  high = bin(.., index + 3 + intra)?
+  low_bit = bin(.., index + 3 + 2 * intra)?
+  return l, r, p, kind + 2 * high + low_bit
+
+extern c slice_at job address -> number = ff_vive_avc_cabac_slice
+extern c type_at job address -> mask = ff_vive_avc_cabac_type
+
+private fn present_neighbor job address slice -> present
+  number = slice_at(job, address)?
+  if number != slice return 0
+  flags = type_at(job, address)?
+  return (flags & 0x20000) == 0
+
+fn avc_cabac_skip src edit states, initial size end unchecked job x y xy stride aff field picture slice b_slice -> low range next value
+  l, r, p = initial, size, 0
+  if aff != 0
+    pair = x + (y & 0xfffffffffffffffe) * stride
+    a = pair - 1
+    if (y & 1) != 0
+      number = slice_at(job, a)?
+      if number == slice
+        mask = type_at(job, a)?
+        if field == ((mask >> 7) & 1)
+          a += stride
+    if field != 0
+      b = pair - stride
+      if (y & 1) == 0
+        number = slice_at(job, b)?
+        if number == slice
+          mask = type_at(job, b)?
+          if (mask & 128) != 0
+            b -= stride
+    else
+      b = x + (y - 1) * stride
+  else
+    a = xy - 1
+    b = xy - (stride << picture)
+  left = present_neighbor(job, a, slice)?
+  top = present_neighbor(job, b, slice)?
+  flag = bin(.., 11 + left + top + 13 * b_slice)?
+  return l, r, p, flag

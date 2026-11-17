@@ -1,0 +1,35 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's public decoder also accepts historical five- and six-byte UTF-8
+# encodings when requested. Structural failures leave the old scalar intact.
+places: word
+arithmetic wrapping
+
+fn ff_utf8_scalar src:bytes at flags -> width value assigned valid
+  if at >= src.len return 0, 0, 0, 1
+  lead = src[at]
+  cp = lead
+  n = 1
+  if lead >= 128
+    if lead < 0xc0 || 0xfe <= lead return 1, 0, 0, 0
+    n, mask, least = 2, 31, 0x80
+    while lead & (mask + 1)
+      n += 1
+      mask >>= 1
+      least = if n == 3 then 0x800 else least << 5
+    if src.len - at < n return 1, 0, 0, 0
+    cp = lead & mask
+    i = 1
+    while i < n
+      b = src[at + i]
+      if (b & 192) != 128 return 1, 0, 0, 0
+      cp = (cp << 6) | (b & 63)
+      i += 1
+    if cp < least return n, 0, 0, 0
+  if 0x10ffff < cp && !(flags & 1) return n, cp, 1, 0
+  if cp in [0xfffe, 0xffff]
+    if !(flags & 2) return n, cp, 1, 0
+  if 0xd800 <= cp && cp <= 0xdfff
+    if !(flags & 4) return n, cp, 1, 0
+  if cp < 32 && (flags & 8)
+    if !(cp in [9, 10, 13]) return n, cp, 1, 0
+  return n, cp, 1, 1

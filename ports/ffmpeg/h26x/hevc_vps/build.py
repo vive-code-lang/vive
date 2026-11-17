@@ -9,7 +9,8 @@ from avutil.local_exports import archive_exports
 from bsf import annexb_build
 
 PARAMETERS = ("hevc_ptl", "hevc_hrd")
-ROOTS = (*PARAMETERS, "hevc_decode_vps")
+VPS = ("hevc_decode_vps", "hevc_vps_equal")
+ROOTS = (*PARAMETERS, *VPS)
 FLAGS = ("--enable-parser=hevc", "--enable-decoder=hevc", "--enable-demuxer=hevc,mov,mpegts",
          "--enable-encoder=rawvideo", "--enable-muxer=framecrc,framemd5,rawvideo")
 
@@ -18,11 +19,11 @@ def library(out, native, cc, runtime, flags=()):
     out.mkdir(parents=True, exist_ok=True)
     for name in ("vive_hevc_vps.h", "ptl_hrd_adapter.h", "vps_adapter.h"):
         copyfile(HERE / name, out / name)
+    copyfile(HERE.parent / "bit_context.h", out / "h26x_bit_context.h")
     source = HERE / "parameters.vive"
     vps = HERE / "vps.vive"
-    reader = HERE / "reader.vive"
     return archive_exports(out, native, runtime, cc, "vive_hevc_vps.h", "libvive_hevc_vps.a",
-                           [(source, PARAMETERS, (source, reader)), (vps, ("hevc_decode_vps",), (vps, reader))], flags)
+                           [(source, PARAMETERS, (source,)), (vps, VPS, (vps,))], flags)
 
 
 if __name__ == "__main__":

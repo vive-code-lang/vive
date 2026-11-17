@@ -1,0 +1,41 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-shared-sei enable common Surface H.264, HEVC and VVC SEI [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_shared_sei
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_shared_sei && { require libvive_shared_sei shared_sei/vive_shared_sei.h "" -lvive_shared_sei;
++    avcodec_extralibs="$avcodec_extralibs libvive_shared_sei_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/h2645_sei.c
++++ b/libavcodec/h2645_sei.c
+@@ -24,4 +24,5 @@
+  */
+ 
++#include "config.h"
+ #include "config_components.h"
+ 
+@@ -49,4 +50,7 @@
+ #define IS_VVC(codec_id)  (CONFIG_VVC_SEI  && (CONFIG_H264_SEI || CONFIG_HEVC_SEI) ? codec_id == AV_CODEC_ID_VVC  : CONFIG_VVC_SEI )
+ 
++#if CONFIG_LIBVIVE_SHARED_SEI
++#include <shared_sei/shared_sei_adapter.h>
++#else
+ #if CONFIG_HEVC_SEI
+ static int decode_registered_user_data_dynamic_hdr_plus(HEVCSEIDynamicHDRPlus *s,
+@@ -955,2 +959,3 @@
+     ff_aom_uninit_film_grain_params(&s->aom_film_grain);
+ }
++#endif

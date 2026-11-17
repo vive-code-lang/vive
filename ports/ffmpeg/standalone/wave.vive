@@ -1,0 +1,54 @@
+import format.vive
+import ../adpcm_ima.vive
+import ../wave/output.vive
+
+places: word
+
+# Preserve the finite-header stdout convention for the original S16/G.711
+# command. Other unseekable outputs use WAVE's unknown-length header.
+fn ff_wave_open source channels codec mode unseekable -> open
+  if mode == 0xffffffffffffffff
+    if codec == 6 || codec == 7 return 0
+    if codec == 1 && channels <= 2
+      if source in [1,6,7,17] return 0
+  return unseekable
+
+# The sink for a filtered pipe can patch a seekable header when it finishes.
+# Unfiltered input with an unknown extent first spools the decoded WAVE data.
+# The route numbers name the host operations in standalone/command.h.
+fn ff_audio_route source mux codec channels mode filtered inputStream outputStream -> route
+  if source == 8 && inputStream
+    if mux != 8 return 0
+    if filtered return 1
+    return 2
+  if mux == 256 && source != 8 return 3
+  if source == 256 return 4
+  if mux == 8 && source != 8
+    ff_wave_open source channels codec mode outputStream open?
+    if open return 5
+  if source == 8 || mux == 8 return 6
+  return 7
+
+fn ff_wave_header dst:mutbytes mode codec channels rate mask bytes -> written
+  ff_audio_format codec width _?
+  tag = if codec == 6 || codec == 7 then codec else 1
+  rf64 = if mode == 0xffffffffffffffff then 0 else mode
+  bits = width << 3
+  invoke wav_cli_header dst rf64 tag channels rate bits mask bytes written ?
+
+fn ff_wave_payload from to channels align size gain -> bytes
+  if from == 17
+    guard gain == 256
+    ima_wav_pcm_bytes size align channels pcm?
+    samples = pcm >> 1
+    goto output
+  ff_audio_format from width carrier?
+  if gain != 256
+    guard carrier == 1
+  stride = width * channels
+  divmod frames tail size stride ?
+  guard !tail
+  samples = frames * channels
+  output:
+  ff_audio_format to outWidth _?
+  return samples * outWidth

@@ -1,0 +1,41 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-format-metadata use checked metadata conversion [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_format_metadata
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_format_metadata && { require libvive_format_metadata format_metadata/abi.h vive_format_metadata_equal -lvive_format_metadata;
++    avformat_extralibs="$avformat_extralibs libvive_format_metadata_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavformat/metadata.c
++++ b/libavformat/metadata.c
+@@ -19,4 +19,5 @@
+  */
+ 
++#include "config.h"
+ #include "avformat.h"
+ #include "metadata.h"
+@@ -24,4 +25,7 @@
+ #include "libavutil/avstring.h"
+ 
++#if CONFIG_LIBVIVE_FORMAT_METADATA
++#include <format_metadata/host.h>
++#else
+ void ff_metadata_conv(AVDictionary **pm, const AVMetadataConv *d_conv,
+                                        const AVMetadataConv *s_conv)
+@@ -69,2 +73,3 @@
+         ff_metadata_conv(&ctx->programs[i]->metadata, d_conv, s_conv);
+ }
++#endif

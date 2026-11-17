@@ -9,6 +9,10 @@
 #ifndef VIVE_FFMPEG_HOST_PROTOTYPES_ONLY
 bool vive_hevc_parse_packet(const uint8_t *src, size_t size, uint64_t job,
                             uint64_t *consumed);
+bool vive_hevc_slice_syntax(const uint8_t *src, size_t size, uint64_t job,
+                            uint64_t kind, uint64_t temporal, uint64_t timing,
+                            uint64_t limit, uint64_t invalid, uint64_t start, uint64_t *pos,
+                            uint64_t *outcome);
 bool vive_hevc_picture_order(uint64_t bits, uint64_t previous, uint64_t low,
                              uint64_t kind, uint64_t *poc);
 #endif
@@ -32,9 +36,8 @@ bool ff_vive_hevc_parser_sei(uint64_t job);
 bool ff_vive_hevc_parser_repeat(uint64_t job, uint64_t count);
 bool ff_vive_hevc_parser_structure(uint64_t job, uint64_t value);
 bool ff_vive_hevc_parser_key(uint64_t job);
-bool ff_vive_hevc_parser_bits(uint64_t job, uint64_t width, uint64_t *value);
-bool ff_vive_hevc_parser_pps_id(uint64_t job, uint64_t *value);
-bool ff_vive_hevc_parser_slice_type(uint64_t job, uint64_t *value);
+bool ff_vive_hevc_parser_slice(uint64_t job, uint64_t kind, uint64_t temporal,
+                               uint64_t timing, uint64_t *outcome);
 bool ff_vive_hevc_parser_lookup(uint64_t job, uint64_t id, uint64_t *exists);
 bool ff_vive_hevc_parser_geometry(uint64_t job, uint64_t *width, uint64_t *height, uint64_t *left,
                                   uint64_t *right, uint64_t *top, uint64_t *bottom);

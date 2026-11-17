@@ -1,20 +1,27 @@
-# Registered Layer III binary32 DSP on x86-64
+# Registered Layer III binary32 DSP
 
-FFmpeg 8.1.1's registered `mp3float` decoder can use Vive for spectral
-requantization, antialiasing and the 32-sample synthesis window. The profile uses the rounding order of
-the pinned GCC x86-64 build. Each antialias butterfly rounds its two products
-before adding or subtracting. The SSE window accumulates four partial sums,
-whereas the scalar window accumulates samples in the order of the upstream C
-routine.
+Both registered Layer III decoders share the checked packet reader. In
+`mp3float`, Surface also requantizes the spectral coefficients, computes
+antialias butterflies, and applies the 32-sample synthesis window. Upstream
+still computes float stereo, IMDCT and DCT32 and owns the public frames.
+
+The scalar build probe measures whether the FFmpeg C compiler contracts a
+multiply and add, and whether it negates a completed dot product. These choices
+affect rounding and the sign of an exactly zero sample. The probe honors
+`CFLAGS`. Cross builds can run it with `TARGET_EXEC`. When the target
+executable cannot run, FFmpeg retains its scalar window and antialias
+callbacks. The checked window also implements the x86 SSE partial sums and
+the AArch64 NEON order, which alternates two fused products at each tap.
+[Arithmetic probe](scalar_order.c) · [Checked window](window.vive)
 
 The decoder's selected DCT32 supplies a new block. Checked code reads
 that block and the previous ring history without modifying either. The adapter
 commits both copies of the block, the next ring offset and the strided PCM
 only after the whole slot succeeds. FFmpeg retains its original callbacks for
-a refused floating environment. Stereo, IMDCT and DCT32 remain upstream.
-[Requantization](requant.vive) · [Butterfly](butterfly.vive) · [Window](window.vive) · [Registration](registered.patch)
+a refused floating environment.
+[Requantization](requant.vive) · [Butterfly](butterfly.vive) · [Window](window.vive) · [Registration](../registered.patch)
 
-On Linux x86-64, 19 MPEG-1/2/2.5 files matched stock in 152 public decoder
+In the original Linux x86-64 qualification, 19 MPEG-1/2/2.5 files matched stock in 152 public decoder
 comparisons and 76 FFmpeg commands. These covered fixed and float decoders,
 packed and planar frames, hardware dispatch and forced scalar dispatch.
 The public client compared packet positions, clocks, skip/discard metadata,
@@ -62,23 +69,20 @@ and output remained byte-exact. [Direct controls](registered_dsp_probe.c) ·
 The original arm64 study used the IEEE scalar-region prototype at `3d11f3dd`.
 Its captured `compl.bit` coefficient pair distinguishes a fused low result
 of `c3c56f64` from the x86 split result `c3c56f63`. Both ordinary binary32
-procedures reproduce that distinction. The checked arm64 FFmpeg run belongs
-to the separate region study. [ARM arithmetic](antialias.md)
+procedures reproduce that distinction. The original arm64 region experiment remains available independently. [ARM arithmetic](antialias.md)
 
-To reproduce, set `STOCK` to an unmodified 8.1.1 build with the MP3 decoders
-and PCM muxers, `FIXED` to the built Core at `e7c2ebc4`, `FLOAT` to the
-built Core at `f48c20ca`, and `WORK` to an isolated directory. Use the
-absolute Core directories containing `.lake/build/bin/nativeC` and `runtime`.
-The Linux corpus uses FFmpeg's seven MP3 conformance streams, the extra-overread
-sample, three minimp3 intensity vectors at `ea99364f`, one authored intensity
-stream and seven LAME 3.100 encodes. [Fixture preparation](../registered.md)
+## Reproduce the registered checks
+
+Use the current Core checkout for both decoders. `SAMPLES` contains the seven
+upstream MP3 conformance streams, extra-overread sample, three minimp3
+intensity vectors and the LAME inputs. The grader also generates a synthetic
+8 kHz intensity-stereo stream. [Fixture preparation](../registered.md)
 
 ```sh
-python3 ports/ffmpeg/mpaudio/build.py --mode vive --archive "$FFMPEG_ARCHIVE" \
-  --native-c "$FIXED/.lake/build/bin/nativeC" --runtime "$FIXED/runtime" \
-  --float-core "$FLOAT" --out "$WORK/release"
-python3 ports/ffmpeg/mpaudio/float/check.py --stock "$STOCK" \
-  --checked "$WORK/release/vive" --float-core "$FLOAT" \
-  --float-revision f48c20ca7404696cc14e44456789ba74cd2b1ce2 \
-  --samples "$SAMPLES" --work "$WORK/check" --report "$WORK/results.json"
+python3 ports/ffmpeg/mpaudio/build.py --mode both --archive "$FFMPEG_ARCHIVE" \
+  --native-c "$CORE/.lake/build/bin/nativeC" --out "$WORK/release"
+python3 ports/ffmpeg/mpaudio/float/check.py --stock "$WORK/release/stock" \
+  --checked "$WORK/release/vive" --float-core "$CORE" \
+  --float-revision "$COMPILER_REVISION" --samples "$SAMPLES" \
+  --work "$WORK/check" --report "$WORK/results.json"
 ```

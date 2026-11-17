@@ -1,0 +1,74 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-hevc-block-syntax enable Surface HEVC SAO and PCM syntax [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_hevc_block_syntax
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_hevc_block_syntax && { require libvive_hevc_block_syntax hevc_block_syntax.h vive_hevc_mark_span -lvive_hevc_block_syntax;
++    avcodec_extralibs="$avcodec_extralibs libvive_hevc_block_syntax_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/hevc/hevcdec.c
++++ b/libavcodec/hevc/hevcdec.c
+@@ -1207,8 +1207,15 @@
+ } while (0)
+ 
++#if CONFIG_LIBVIVE_HEVC_BLOCK_SYNTAX
++#include <hevc_block_syntax_adapter.h>
++#endif
++
+ static void hls_sao_param(HEVCLocalContext *lc, const HEVCLayerContext *l,
+                           const HEVCPPS *pps, const HEVCSPS *sps,
+                           int rx, int ry)
+ {
++#if CONFIG_LIBVIVE_HEVC_BLOCK_SYNTAX
++    ff_vive_hsao_params(lc, l, pps, sps, rx, ry);
++#else
+     const HEVCContext *const s = lc->parent;
+     int sao_merge_left_flag = 0;
+@@ -1278,4 +1285,5 @@
+         }
+     }
++#endif
+ }
+ 
+@@ -1514,4 +1522,8 @@
+                                   int x0, int y0, int log2_cb_size)
+ {
++#if CONFIG_LIBVIVE_HEVC_BLOCK_SYNTAX
++    av_assert0(vive_hevc_mark_bypass((uintptr_t)is_pcm, sps->min_pu_width, x0, y0, log2_cb_size,
++               sps->log2_min_pu_size, sps->width, sps->height));
++#else
+     int cb_size          = 1 << log2_cb_size;
+     int log2_min_pu_size = sps->log2_min_pu_size;
+@@ -1525,4 +1537,5 @@
+         for (i = (x0 >> log2_min_pu_size); i < (x_end >> log2_min_pu_size); i++)
+             is_pcm[i + j * min_pu_width] = 2;
++#endif
+ }
+ 
+@@ -1658,4 +1671,7 @@
+                           const HEVCPPS *pps, int x0, int y0, int log2_cb_size)
+ {
++#if CONFIG_LIBVIVE_HEVC_BLOCK_SYNTAX
++    return ff_vive_hpcm_block(lc, l, pps, x0, y0, log2_cb_size);
++#else
+     const HEVCContext *const s = lc->parent;
+     const HEVCSPS   *const sps = pps->sps;
+@@ -1697,4 +1713,5 @@
+ 
+     return 0;
++#endif
+ }
+ 

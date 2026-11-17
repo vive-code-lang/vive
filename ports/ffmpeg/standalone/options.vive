@@ -1,0 +1,195 @@
+import ../../../core/std/ascii.vive
+import ../../../core/std/byte_io.vive
+import ../fftools/argv.vive
+import format.vive
+
+places: word
+
+private fn option text:bytes -> kind
+  match text
+    "-y" => 1
+    "-bitexact" => 2
+    "-f" => 3
+    "-i" => 4
+    "-ar" => 5
+    "-ac" => 6
+    "-c:a" => 7
+    "-af" | "-filter:a" => 8
+    "-rf64" => 9
+    "-v" | "-loglevel" => 10
+    _ => 0
+
+private fn format text:bytes -> codec
+  match text
+    "s16le" | "pcm_s16le" => 1
+    "alaw" | "pcm_alaw" => 6
+    "mulaw" | "pcm_mulaw" => 7
+    "wav" => 8
+    "flac" => 256
+    "s24be" | "pcm_s24be" => 257
+    "s32le" | "pcm_s32le" => 258
+    "u8" | "pcm_u8" => 259
+    "s24le" | "pcm_s24le" => 260
+    _ => fail
+
+private fn rf64_mode text:bytes -> mode
+  match text
+    "never" | "0" => 0
+    "always" | "1" => 1
+    "auto" | "-1" => 2
+    _ => fail
+
+# The original raw rate and channel options accept strtoul's decimal spelling.
+# An invalid value sets the field to zero. A later occurrence may replace it.
+private fn number text:bytes -> value
+  start = 0
+  invoke ascii_skip_space text 0 start ?
+  guard start < text.len else invalid
+  first = text[start]
+  negative = first == 45
+  if negative || first == 43
+    start +%= 1
+  ascii_uint_exact text start 0xffffffffffffffff end n else invalid
+  guard end == text.len else invalid
+  if negative
+    n = 0 -% n
+  guard n <= 0xffffffff else invalid
+  return n
+  invalid:
+  return 0
+
+# strtod supplies the platform's numeric lexical rules, including hexadecimal
+# floats. The checked filter owns its spelling, binary64 scaling and rounding.
+extern c noescape parse_float z:bytes -> bits consumed = ff_cli_parse_double
+
+private fn volume text:bytes -> gain
+  guard text.at(0,"volume=")
+  at = 7
+  if text.at(7,"volume=")
+    at = 14
+  length = text.len -% at
+  invoke parse_float text[at,length] bits used ?
+  end = at +% used
+  guard end +% 17 == text.len, text.at(end,":precision=fixed")
+  guard bits < 0x7ff0000000000000 || bits == 0x8000000000000000
+  let factor scale half rounded:f64
+  fp.from_bits factor bits
+  fp.from_bits scale 0x4070000000000000
+  fp.from_bits half 0x3fe0000000000000
+  rounded = factor * scale + half
+  raw = rounded.bits
+  guard raw < 0x41e0000000000000
+  if raw < 0x3ff0000000000000 return 0
+  mantissa = (raw & 0xfffffffffffff) | 0x10000000000000
+  return mantissa >> (1075 -% (raw >> 52))
+
+private fn video_format text:bytes -> route
+  match text
+    "yuv4mpegpipe" => 2
+    "rawvideo" | "image2pipe" | "image2" => 1
+    _ => 0
+
+# A YUV4MPEG endpoint owns conversion to or from rawvideo. The image
+# command handles the other rawvideo and image2 command lines.
+fn ff_cli_video args:bytes -> route
+  selected, formatNext, pos = 0, 0, 0
+  while pos < args.len
+    ff_argv_span args pos size stop?
+    if formatNext
+      invoke video_format args[pos,size] kind ?
+      if kind == 2 return 2
+      selected |= kind
+      drop(kind)
+    formatNext = size == 2 && args.at(pos,"-f")
+    pos = stop
+    drop size, stop
+  return selected
+
+# argv[1..] arrives as consecutive NUL-terminated fields. Input and output are
+# returned as argv indices, so paths stay with the host. The flag bits request
+# overwrite, bit-exact metadata, and the volume filter respectively.
+fn ff_audio_options args:bytes -> inputArg outputArg inputFormat sampleRate channelCount outputFormat outputCodec rf64Mode fixedGain options
+  input, output, source, rate, channels = 0, 0, 8, 44100, 1
+  mux, codec, rf64, gain, flags = 0, 0, 0xffffffffffffffff, 256, 0
+  pos, index = 0, 1
+  next:
+  if pos < args.len
+    ff_argv_span args pos size stop?
+    invoke option args[pos,size] kind ?
+    if kind == 0
+      guard input, !output
+      if size > 1
+        guard args[pos] != 45
+      output = index
+      goto single
+    if kind <= 2
+      flags |= kind
+      goto single
+    guard stop < args.len
+    ff_argv_span args stop bytes after?
+    if kind == 3
+      invoke format args[stop,bytes] tag ?
+      if input
+        mux = tag
+      else
+        source = tag
+      drop(tag)
+      goto pair
+    if kind == 4
+      guard !input
+      input = index +% 1
+      goto pair
+    if kind <= 6
+      guard !input
+      invoke number args[stop,bytes] n ?
+      if kind == 5
+        rate = n
+      else
+        channels = n
+      drop(n)
+      goto pair
+    if kind == 10
+      guard bytes == 5, args.at(stop,"error")
+      goto pair
+    guard input
+    if kind == 7
+      invoke format args[stop,bytes] tag ?
+      guard tag != 8
+      codec = tag
+      drop(tag)
+      goto pair
+    if kind == 8
+      size = bytes +% 1
+      invoke volume args[stop,size] n ?
+      gain = n
+      drop(n)
+      flags |= 4
+      goto pair
+    invoke rf64_mode args[stop,bytes] mode ?
+    rf64 = mode
+    drop(mode)
+    pair:
+    pos, index = after, index +% 2
+    drop bytes, after
+    goto advance
+    single:
+    pos, index = stop, index +% 1
+    advance:
+    drop size, stop, kind
+    goto next
+  guard input, output, mux, rate, channels, channels <= 8
+  if !codec
+    codec = if mux == 8 then 1 else mux
+  if flags & 4
+    guard source == 8, mux == 8, codec == 1 || codec == 6 || codec == 7
+    if rf64 == 0xffffffffffffffff
+      rf64 = 0
+  if mux != 8
+    guard codec == mux, rf64 == 0xffffffffffffffff
+    if mux == 256 && source != 8
+      guard source != 6, source != 7
+      ff_audio_format source _ _?
+    goto ready
+  guard codec != 257
+  ready:
+  return input, output, source, rate, channels, mux, codec, rf64, gain, flags

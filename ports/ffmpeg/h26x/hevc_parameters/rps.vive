@@ -1,15 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # Short-term reference picture sets, adapted from FFmpeg libavcodec/hevc/ps.c.
+import ../golomb.vive
+import ../../bsf/padded_bits.vive
 places: word
 places deltas fields:mutbytes
 arithmetic wrapping
-
-# The FFmpeg bitreader retains its cursor on success and refusal alike.
-extern c bit job -> v = ff_vive_rps_bit
-extern c ue job -> v = ff_vive_rps_ue
-extern c previous job -> count = ff_vive_rps_previous
-extern c indexed job slot -> count = ff_vive_rps_indexed
-extern c reference_delta job slot -> value = ff_vive_rps_delta
 
 private fn load_delta deltas at big -> value
   offset = at << 2
@@ -62,41 +57,48 @@ private fn order_deltas deltas big count negative flags -> used
 
 # fields transports only the narrow and bitfield members in ShortTermRPS.
 # The signed displacement array stays in the original decoder object.
-fn hevc_short_term_rps job total first slice big edit fields deltas -> used error detail
+fn hevc_short_term_rps src:bytes start cap:word refs:bytes stride count_at total first slice big edit fields deltas -> next used error detail
+  at = start
   pred = 0
   if first == 0 && total != 0
-    pred = bit(job)?
+    pred = ff_read_capped(src, edit at, cap, 1)?
   fields[7] = pred
   mask = 0
   if pred != 0
     if slice != 0
-      n = ue(job)?
+      n = h26x_ue_long(src, edit at, cap)?
       index = (n + 1) & 255
       fields[0] = index
       guard index <= total else invalid_index
-      count = indexed(job, total - index)?
+      base = (total - index) * stride
+      count = refs[base + count_at]
       fields[3] = count
       goto predict
-    count = previous(job)?
+    base = 0
+    count = refs[count_at]
     predict:
-    sign = bit(job)?
+    sign = ff_read_capped(src, edit at, cap, 1)?
     fields[6] = sign
-    n = ue(job)?
+    n = h26x_ue_long(src, edit at, cap)?
     magnitude = (n + 1) & 65535
     fields.u16le[4] = magnitude
     guard magnitude <= 32768 else invalid_magnitude
     offset = if sign == 0 then magnitude else (0 - magnitude)
     i = k = neg = 0
     while i <= count
-      take = bit(job)?
+      take = ff_read_capped(src, edit at, cap, 1)?
       add = 0
       if take == 0
-        add = bit(job)?
+        add = ff_read_capped(src, edit at, cap, 1)?
       fields[8] = add
       if take != 0 || add != 0
         value = offset
         if i < count
-          prior = reference_delta(job, i)?
+          p = base + (i << 2)
+          if big != 0
+            prior = refs.u32be[p]
+          else
+            prior = refs.u32le[p]
           value += prior
         store_delta(deltas, k, big, value)?
         if (value & 0x80000000) != 0
@@ -108,17 +110,17 @@ fn hevc_short_term_rps job total first slice big edit fields deltas -> used erro
     fields[1] = neg
     fields[2] = k
     mask = order_deltas(deltas, big, k, neg, mask)?
-    return mask, 0, 0
-  n = ue(job)?
+    return at, mask, 0, 0
+  n = h26x_ue_long(src, edit at, cap)?
   neg = n & 255
   fields[1] = neg
-  pos = ue(job)?
-  guard neg < 16 && pos < 16 else too_many
-  count = neg + pos
+  positive = h26x_ue_long(src, edit at, cap)?
+  guard neg < 16 && positive < 16 else too_many
+  count = neg + positive
   fields[2] = count
   value = i = 0
   while i < count
-    n = ue(job)?
+    n = h26x_ue_long(src, edit at, cap)?
     step = (n + 1) & 0xffffffff
     guard 1 <= step && step <= 32768 else invalid_step
     if i < neg
@@ -128,17 +130,17 @@ fn hevc_short_term_rps job total first slice big edit fields deltas -> used erro
         value = 0
       value += step
     store_delta(deltas, i, big, value)?
-    take = bit(job)?
+    take = ff_read_capped(src, edit at, cap, 1)?
     mask |= take << i
     i += 1
-  return mask, 0, 0
+  return at, mask, 0, 0
   invalid_index:
-  return 0, 1, index
+  return at, 0, 1, index
   invalid_magnitude:
-  return 0, 2, magnitude
+  return at, 0, 2, magnitude
   invalid_count:
-  return 0, 3, k
+  return at, 0, 3, k
   too_many:
-  return 0, 4, 0
+  return at, 0, 4, 0
   invalid_step:
-  return mask, 5, step
+  return at, mask, 5, step

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+fn avc_pic_num encoded picture field -> number structure
+  id = encoded & 0xffffffff
+  parity = picture
+  if field
+    if id & 1 == 0
+      parity ^= 3
+    sar id id 1 32
+  return id & 0xffffffff, parity

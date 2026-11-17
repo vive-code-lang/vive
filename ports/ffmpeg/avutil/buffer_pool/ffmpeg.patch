@@ -1,0 +1,27 @@
+--- a/configure
++++ b/configure
+@@ -319,2 +319,3 @@
+                            for dash and imf demuxing support [no]
++  --enable-libvive-buffer-pool  use checked Vive AVBufferPool lifetimes [no]
+   --enable-libzimg         enable z.lib, needed for zscale filter [no]
+@@ -2110,2 +2111,3 @@
+     libxml2
++    libvive_buffer_pool
+     libzimg
+@@ -7440,2 +7443,4 @@
+ enabled libxvid           && require libxvid xvid.h xvid_global -lxvidcore
++enabled libvive_buffer_pool && { require libvive_buffer_pool vive_buffer_pool.h vive_pool_last_release -lvive_buffer_pool;
++                         avutil_extralibs="$avutil_extralibs libvive_buffer_pool_extralibs"; }
+ enabled libzimg           && require_pkg_config libzimg "zimg >= 2.7.0" zimg.h zimg_get_api_version
+--- a/libavutil/buffer.c
++++ b/libavutil/buffer.c
+@@ -258,2 +258,6 @@
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_BUFFER_POOL
++#include <buffer_pool_vive.h>
++#else
+ AVBufferPool *av_buffer_pool_init2(size_t size, void *opaque,
+@@ -422 +426,2 @@
+ }
++#endif

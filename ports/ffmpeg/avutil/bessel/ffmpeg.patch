@@ -1,0 +1,39 @@
+--- a/configure
++++ b/configure
+@@ -232,6 +232,7 @@
+   --enable-libdvdnav       enable libdvdnav, needed for DVD demuxing [no]
+   --enable-libdvdread      enable libdvdread, needed for DVD demuxing [no]
+   --enable-libfdk-aac      enable AAC de/encoding via libfdk-aac [no]
++  --enable-libvive-bessel  use checked modified Bessel I0 arithmetic [no]
+   --enable-libflite        enable flite (voice synthesis) support via libflite [no]
+   --enable-libfontconfig   enable libfontconfig, useful for drawtext filter [no]
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
+@@ -2008,6 +2009,7 @@
+ "
+ 
+ EXTERNAL_LIBRARY_VERSION3_LIST="
++    libvive_bessel
+     gmp
+     libaribb24
+     liblensfun
+@@ -7397,6 +7399,8 @@
+ 
+ enabled whisper           && require_pkg_config whisper "whisper >= 1.7.5" whisper.h whisper_init_from_file_with_params
+ 
++enabled libvive_bessel && { require libvive_bessel bessel_vive.h vive_bessel_i0 -lvive_bessel -lm;
++                            avutil_extralibs="$avutil_extralibs libvive_bessel_extralibs"; }
+ enabled libvpx            && {
+     enabled libvpx_vp8_decoder && {
+         check_pkg_config libvpx_vp8_decoder "vpx >= 1.4.0" "vpx/vpx_decoder.h vpx/vp8dx.h" vpx_codec_vp8_dx ||
+--- a/libavutil/mathematics.c
++++ b/libavutil/mathematics.c
+@@ -257,1 +257,4 @@
++#if CONFIG_LIBVIVE_BESSEL
++#include "bessel_adapter.h"
++#else
+ double av_bessel_i0(double x) {
+@@ -316,3 +319,4 @@
+         return factor * r;
+     }
+ }
++#endif

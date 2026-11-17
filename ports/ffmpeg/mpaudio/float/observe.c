@@ -105,8 +105,8 @@ bool __wrap_vive_mp3_float_window(const uint8_t *hist, size_t nh, const uint8_t 
         for (size_t i = 0; i < no; i++) assert(out[i] == 0x5c);
         denied[1]++;
     } else if (active) {
-        assert(ok && path <= 2 && *count == 32);
-        window_calls[path]++;
+        assert(ok && path <= 6 && *count == 32);
+        window_calls[path == 4 ? 1 : path >= 3 ? 0 : path]++;
     }
     return ok;
 }

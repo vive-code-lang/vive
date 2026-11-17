@@ -1,0 +1,44 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-ogg-flac enable Surface Ogg FLAC stream callbacks [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_ogg_flac
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_ogg_flac   && { require libvive_ogg_flac vive_ogg_flac.h vive_ogg_flac_mapping_kind -lvive_ogg_flac;
++    avformat_extralibs="$avformat_extralibs libvive_ogg_flac_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/oggparseflac.c
++++ b/libavformat/oggparseflac.c
+@@ -19,4 +19,5 @@
+  */
+ 
++#include "config.h"
+ #include <stdlib.h>
+ #include "libavcodec/avcodec.h"
+@@ -31,4 +32,7 @@
+ #define OGG_FLAC_MAGIC_SIZE sizeof(OGG_FLAC_MAGIC)-1
+ 
++#if CONFIG_LIBVIVE_OGG_FLAC
++#include <ogg_flac_adapter.h>
++#else
+ static int
+ flac_header (AVFormatContext * s, int idx)
+@@ -157,4 +161,6 @@
+ }
+ 
++#endif
++
+ const struct ogg_codec ff_flac_codec = {
+     .magic = OGG_FLAC_MAGIC,

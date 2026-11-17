@@ -1,5 +1,6 @@
 """Compare HEVC picture parameter sets, packet consumption and reference pictures with FFmpeg."""
 import argparse
+import random
 import shlex
 import shutil
 import struct
@@ -119,6 +120,8 @@ def compare(probes):
             n, = struct.unpack_from("=I", original.stdout, at)
             at += 4 + n
         assert original.stdout[start:at] == actual.stdout[start:at], (name, ret, cursor, exists, same)
+        if name in ("variable", "range 5", "multilayer 1", "depth table", "SCC 128/0/2/10", "all extensions"):
+            assert ret == 0 and exists and not same, name
         if name in ("duplicate", "refs L0", "refs L1"):
             assert ret == 0 and exists and same
         if name in ("alloc refused", "copy refused"):
@@ -127,10 +130,38 @@ def compare(probes):
     print(f"{len(corpus)} PPS calls matched including fields, cursor, diagnostics and object identity", flush=True)
 
 
-def fate(stock, exe, samples, out):
+def compare_mutations(probes):
+    rng = random.Random(2390811)
+    data = bytearray()
+    count = 0
+    for _, raw, profile, y, c, slot, limit in cases():
+        if limit or len(raw) < 2:
+            continue
+        for _ in range(72):
+            edited = list(raw)
+            for _ in range(rng.randrange(1, 6)):
+                at = rng.randrange(len(edited))
+                edited[at] = str(int(edited[at]) ^ 1)
+            if rng.randrange(3) == 0:
+                edited = edited[:rng.randrange(len(edited))]
+            offset = rng.randrange(8)
+            bits = "".join(rng.choice("01") for _ in range(offset)) + "".join(edited)
+            size = (len(bits) + 7) // 8
+            data.extend(struct.pack("=7I", len(bits), offset, profile, y, c, slot, 0))
+            data.extend(int(bits.ljust(size * 8, "0") or "0", 2).to_bytes(size, "big"))
+            count += 1
+    a, b = (subprocess.run([probe], input=data, capture_output=True, check=True) for probe in probes)
+    assert (a.stdout, a.stderr) == (b.stdout, b.stderr), "mutated PPS state or diagnostics differ"
+    print(f"{count} mutated and truncated PPS calls matched", flush=True)
+
+
+def fate(stock, exe, samples, out, full):
     names = ("PPS_A_qualcomm_7", "TILES_A_Cisco_2", "TILES_B_Cisco_1", "WPP_A_ericsson_MAIN10_2",
              "WPP_HIGH_TP_444_8BIT_RExt_Apple_2", "SLIST_C_Sony_3", "TSKIP_A_MS_3")
     targets = ["fate-hevc-conformance-" + name for name in names]
+    if full:
+        listing = subprocess.check_output(["make", "fate-list", "SAMPLES=" + str(samples.resolve())], cwd=stock, text=True)
+        targets = [target for target in listing.split() if target.startswith("fate-hevc-conformance-")]
     recipe = subprocess.check_output(["make", "-n", *targets, "SAMPLES=" + str(samples.resolve())], cwd=stock, text=True)
     commands = [shlex.split(line) for line in recipe.splitlines() if "fate-run.sh fate-" in line]
     assert {command[1] for command in commands} == set(targets)
@@ -153,6 +184,7 @@ def main():
     p.add_argument("--native", type=Path, default=PORT.parents[1] / "core/.lake/build/bin/nativeC")
     p.add_argument("--cc", default="cc")
     p.add_argument("--fate-samples", type=Path)
+    p.add_argument("--full", action="store_true", help="mutate fixture histories and run all configured HEVC conformance references")
     args = p.parse_args()
     stock, out = args.stock.resolve(), args.out.resolve()
     source = (stock / "src").resolve()
@@ -179,8 +211,10 @@ def main():
         relink(stock, obj, probe, libs, probe=True)
         probes.append(probe)
     compare(probes)
+    if args.full:
+        compare_mutations(probes)
     if args.fate_samples:
-        fate(stock, exe, args.fate_samples, out)
+        fate(stock, exe, args.fate_samples, out, args.full)
 
 
 if __name__ == "__main__":

@@ -1,0 +1,110 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavutil/avstring.c, quoted token and destructive strtok grammars.
+places: word
+places src terms:bytes
+places dst:mutbytes
+
+# A delimiter can be any nonzero octet. Literal sets can pass the four words
+# directly; public C string callers construct them once per call.
+fn ff_token_delimiters terms -> a b c d
+  i = m0 = m1 = m2 = m3 = 0
+  while i < terms.len
+    ch = terms[i]
+    bit = 1 << (ch & 63)
+    if ch < 64
+      m0 |= bit
+    else if ch < 128
+      m1 |= bit
+    else if ch < 192
+      m2 |= bit
+    else
+      m3 |= bit
+    i += 1
+  return m0, m1, m2, m3
+
+private fn member ch a b c d -> found
+  mask = d
+  if ch < 64
+    mask = a
+  else if ch < 128
+    mask = b
+  else if ch < 192
+    mask = c
+  return (mask >> (ch & 63)) & 1
+
+private fn whitespace ch -> found
+  if ch in [9, 10, 13, 32] return 1
+  return 0
+
+# End points at the unconsumed delimiter or the end of the input. A closing
+# quote or an escaped byte protects all preceding trailing whitespace.
+fn ff_token_copy src at a b c d edit dst -> end length
+  pos, used, protected = at, 0, 0
+  while pos < src.len
+    space = whitespace(src[pos])?
+    guard space != 0 else scan
+    pos += 1
+  scan:
+  while pos < src.len
+    ch = src[pos]
+    guard ch != 0 else trim
+    stop = member(ch, a, b, c, d)?
+    guard stop == 0 else trim
+    pos += 1
+    if ch == 92 && pos < src.len
+      next = src[pos]
+      if next != 0
+        write dst[edit used] u8(next)
+        pos += 1
+        protected = used
+        goto scan
+    if ch == 39
+      while pos < src.len
+        next = src[pos]
+        guard next != 0 else trim
+        pos += 1
+        if next == 39
+          protected = used
+          goto scan
+        write dst[edit used] u8(next)
+      goto trim
+    write dst[edit used] u8(ch)
+  trim:
+  dst[used] = 0
+  while protected < used
+    last = used - 1
+    space = whitespace(dst[last])?
+    guard space != 0 else done
+    dst[last] = 0
+    used = last
+  done:
+  return pos, used
+
+fn ff_av_get_token src terms edit dst -> end length
+  a, b, c, d = ff_token_delimiters(terms)?
+  end, length = ff_token_copy(src, 0, a, b, c, d, edit dst)?
+
+# UINT64_MAX represents a null result or null save pointer at the ABI.
+fn ff_av_strtok edit dst, a b c d -> start next
+  pos = 0
+  while pos < dst.len
+    ch = dst[pos]
+    guard ch != 0 else empty
+    stop = member(ch, a, b, c, d)?
+    guard stop != 0 else token
+    pos += 1
+  empty:
+  return 0xffffffffffffffff, 0xffffffffffffffff
+  token:
+  first = pos
+  pos += 1
+  while pos < dst.len
+    ch = dst[pos]
+    guard ch != 0 else last
+    stop = member(ch, a, b, c, d)?
+    if stop != 0
+      dst[pos] = 0
+      return first, pos + 1
+    pos += 1
+  last:
+  return first, 0xffffffffffffffff

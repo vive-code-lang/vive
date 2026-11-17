@@ -1,19 +1,13 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../bsf/padded_bits.vive
 places: word
+arithmetic wrapping
 
-extern c host_read reader width -> value = ff_vive_vps_read
-extern c host_skip reader width = ff_vive_vps_skip
-extern c host_left reader -> available = ff_vive_vps_left
-extern c host_ue reader -> value = ff_vive_vps_ue
-
-fn vps_bits reader width -> value
-  value = host_read(reader, width)?
-
-fn vps_skip reader width
-  host_skip reader width ?
-
-fn vps_left reader -> available
-  available = host_left(reader)?
-
-fn vps_ue reader -> value
-  value = host_ue(reader)?
+# FFmpeg's wide MSB-first read uses a separate capped read for its low
+# 32 bits. An interior field of at most 32 bits needs one reader step.
+fn vps_bits src:bytes edit pos, cap width -> value
+  if width <= 32
+    return ff_read_capped(src, edit pos, cap, width)?
+  hi = ff_read_capped(src, edit pos, cap, width - 32)?
+  lo = ff_read_capped(src, edit pos, cap, 32)?
+  return (hi << 32) | lo

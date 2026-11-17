@@ -18,6 +18,9 @@ intend to port. Pass extra flags as `--cflag=-DNAME=value` or
 header selects architecture intrinsics. Retain the source's copyright and
 license notice in the maintained Surface file.
 
+For DSP loops, typed buffer reads and writes, nullable inputs, and overlapping
+source and destination ranges, use the [buffer lifter](BUFFER_LOOPS.md).
+
 The supported subset is pure integer arithmetic on 8-, 16-, 32- and 64-bit
 types, including typedefs, constant and parameter reads, integer casts,
 bitwise operations, shifts, comparisons, if/else, returns and direct calls.

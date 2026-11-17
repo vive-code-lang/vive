@@ -1,0 +1,172 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.264/HEVC/VVC common supplementary enhancement information.
+places: word
+arithmetic wrapping
+
+extern c bits job width -> value = ff_vive_csei_bits
+extern c skip job width = ff_vive_csei_skip
+extern c ue_long job -> value = ff_vive_csei_ue
+extern c se_long job -> value = ff_vive_csei_se
+extern c advance_bytes job count = ff_vive_csei_advance
+extern c orientation job present = ff_vive_csei_orientation
+extern c set_orientation job h v angle = ff_vive_csei_flip
+extern c pack_begin job id cancel present = ff_vive_csei_pack_begin
+extern c pack_fields job arrangement sampling interpretation frame0 = ff_vive_csei_pack_fields
+extern c pack_period job period = ff_vive_csei_pack_period
+extern c set_transfer job value = ff_vive_csei_transfer
+extern c light job max_light avg_light = ff_vive_csei_light
+extern c primary job i x y = ff_vive_csei_primary
+extern c mastering job wx wy maximum minimum = ff_vive_csei_mastering
+extern c illumination job value = ff_vive_csei_illumination
+extern c ambient_x job value = ff_vive_csei_ambient_x
+extern c ambient_y job value = ff_vive_csei_ambient_y
+extern c ambient_present job = ff_vive_csei_ambient_present
+
+extern c drop_grain job = ff_vive_csei_drop_grain
+extern c new_grain job -> status = ff_vive_csei_new_grain
+extern c grain_model job model separate = ff_vive_csei_grain_model
+extern c grain_colour job luma chroma full primaries trc matrix = ff_vive_csei_grain_colour
+extern c grain_blend job blend scale = ff_vive_csei_grain_blend
+extern c grain_component job c present = ff_vive_csei_grain_component
+extern c grain_counts job c intervals values = ff_vive_csei_grain_counts
+extern c grain_interval job c i low high = ff_vive_csei_grain_interval
+extern c grain_value job c i j value = ff_vive_csei_grain_value
+extern c grain_period job period = ff_vive_csei_grain_period
+extern c grain_persistence job flag = ff_vive_csei_grain_persistence
+extern c grain_present job = ff_vive_csei_grain_present
+
+fn sei_orientation job
+  cancel = bits(job, 1)?
+  orientation(job, 1 - cancel)?
+  if cancel == 0
+    horizontal = bits(job, 1)?
+    vertical = bits(job, 1)?
+    angle = bits(job, 16)?
+    set_orientation job horizontal vertical angle ?
+
+fn sei_packing job h264
+  id = ue_long(job)?
+  cancel = bits(job, 1)?
+  pack_begin(job, id, cancel, 1 - cancel)?
+  if cancel == 0
+    arrangement = bits(job, 7)?
+    sampling = bits(job, 1)?
+    interpretation = bits(job, 6)?
+    skip job 3 ?
+    frame0 = bits(job, 1)?
+    pack_fields job arrangement sampling interpretation frame0 ?
+    skip job 2 ?
+    if sampling == 0 && arrangement != 5
+      skip job 16 ?
+    skip job 8 ?
+    if h264 != 0
+      period = ue_long(job)?
+      pack_period job period ?
+    else
+      skip job 1 ?
+  skip job 1 ?
+
+fn sei_grain job h264 -> status
+  drop_grain job ?
+  code = new_grain(job)?
+  if code != 0
+    return code
+  cancel = bits(job, 1)?
+  if cancel != 0
+    return 0
+  model = bits(job, 2)?
+  separate = bits(job, 1)?
+  grain_model job model separate ?
+  if separate != 0
+    luma = bits(job, 3)?
+    chroma = bits(job, 3)?
+    full = bits(job, 1)?
+    primaries = bits(job, 8)?
+    trc = bits(job, 8)?
+    matrix = bits(job, 8)?
+    grain_colour(job, luma + 8, chroma + 8, full, primaries, trc, matrix)?
+  blend = bits(job, 2)?
+  scale = bits(job, 4)?
+  grain_blend job blend scale ?
+  mask = 0
+  c = 0
+  while c < 3
+    present = bits(job, 1)?
+    grain_component job c present ?
+    mask |= (present << c)
+    c += 1
+  c = 0
+  while c < 3
+    if ((mask >> c) & 1) != 0
+      raw = bits(job, 8)?
+      intervals = raw + 1
+      raw = bits(job, 3)?
+      values = raw + 1
+      grain_counts job c intervals values ?
+      guard values <= 6
+      i = 0
+      while i < intervals
+        low = bits(job, 8)?
+        high = bits(job, 8)?
+        grain_interval job c i low high ?
+        j = 0
+        while j < values
+          value = se_long(job)?
+          grain_value job c i j value ?
+          j += 1
+        i += 1
+    c += 1
+  if h264 != 0
+    period = ue_long(job)?
+    grain_period job period ?
+  else
+    flag = bits(job, 1)?
+    grain_persistence job flag ?
+  grain_present job ?
+  return 0
+
+fn sei_mastering src:bytes job
+  guard 24 <= src.len
+  i = 0
+  while i < 3
+    at = i << 2
+    x = src.u16be[at]
+    y = src.u16be[at + 2]
+    primary job i x y ?
+    i += 1
+  wx = src.u16be[12]
+  wy = src.u16be[14]
+  maximum = src.u32be[16]
+  minimum = src.u32be[20]
+  mastering job wx wy maximum minimum ?
+  advance_bytes job 24 ?
+
+fn sei_content_light src:bytes job
+  guard 4 <= src.len
+  maximum = src.u16be[0]
+  average = src.u16be[2]
+  light job maximum average ?
+  advance_bytes job 4 ?
+
+# Invalid ambient coordinates still advance the reader and update the
+# field that failed. Unread coordinates retain their previous values.
+fn sei_ambient src:bytes job
+  guard 8 <= src.len
+  lux = src.u32be[0]
+  illumination job lux ?
+  advance_bytes job 4 ?
+  guard lux != 0
+  x = src.u16be[4]
+  ambient_x job x ?
+  advance_bytes job 2 ?
+  guard x <= 50000
+  y = src.u16be[6]
+  ambient_y job y ?
+  advance_bytes job 2 ?
+  guard y <= 50000
+  ambient_present job ?
+
+fn sei_transfer src:bytes job
+  value = src[0]
+  set_transfer job value ?
+  advance_bytes job 1 ?

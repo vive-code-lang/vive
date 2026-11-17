@@ -5,7 +5,12 @@ import argparse
 import math
 import re
 import subprocess
+import sys
 import zlib
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE.parents[1]))
+from upstream.avclient import client_link
 
 NOPTS = -(1 << 63)
 MASK = (1 << 32) - 1
@@ -123,12 +128,22 @@ def cases():
 
 
 def build(root, archive, work, name, cc):
+    root = root.resolve()
     exe = work / (name + "-client")
-    subprocess.run([cc, "-std=c11", "-O2", "-I", root, "-I", root / "src",
-                    Path(__file__).with_name("client.c"), root / "libavcodec/libavcodec.a",
-                    root / "libavutil/libavutil.a", *archive, "-lm", "-pthread", "-o", exe], check=True)
+    if (root / "ffprobe").is_file():
+        # The registry pulls in every compiled BSF, including its external libraries.
+        link = client_link(root)[1:]
+        link[link.index("ffprobe_g")] = str(exe)
+        if archive:
+            link = [str(archive.resolve()) if arg == "-lvive_bsf_tools" else arg for arg in link]
+    else:
+        link = ["libavcodec/libavcodec.a", "libavutil/libavutil.a"]
+        if archive:
+            link.append(archive.resolve())
+        link += ["-lm", "-pthread", "-o", exe]
+    subprocess.run([cc, "-std=c11", "-O2", "-I.", "-Isrc", HERE / "client.c", *link],
+                   cwd=root, check=True)
     return exe
-
 
 def execute(program, case, work, label, *, check=True):
     stem = label + "-" + case.name.replace(" ", "-")
@@ -262,9 +277,9 @@ def main():
     args = parser.parse_args()
     work = args.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
-    programs = [("stock", build(args.stock, [], work, "stock", args.cc))]
+    programs = [("stock", build(args.stock, None, work, "stock", args.cc))]
     if args.checked:
-        programs.append(("checked", build(args.checked, [args.archive], work, "checked", args.cc)))
+        programs.append(("checked", build(args.checked, args.archive, work, "checked", args.cc)))
     selected = list(cases())
     for case in selected:
         traces = []

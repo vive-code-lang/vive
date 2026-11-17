@@ -9,7 +9,7 @@ from bsf import annexb_build
 GROUPS = {"framing.vive": ("avc_frame_end",), "mmco.vive": ("avc_mmco_reset",),
           "slice.vive": ("avc_parse_slice",), "packet.vive": ("avc_packet_nals", "avc_packet_parse", "avc_packet_init", "avc_packet_close")}
 HEADERS = ("avc_mmco_api.h", "avc_mmco_adapter.h", "avc_slice_api.h", "avc_slice_adapter.h",
-           "avc_packet.h", "avc_packet_adapter.h")
+           "avc_packet.h", "avc_packet_adapter.h", "../bit_context.h")
 FLAGS = ("--enable-parser=h264", "--enable-decoder=h264", "--enable-demuxer=h264,mov",
          "--enable-muxer=framecrc,framemd5,rawvideo")
 

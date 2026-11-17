@@ -43,6 +43,15 @@ def make_command(build, target, *opts):
     return cmd
 
 
+def compile_command(build, source):
+    config = (build / "ffbuild/config.mak").read_text().splitlines()
+    prefix = next(line.removeprefix("SRC_PATH=") for line in config if line.startswith("SRC_PATH="))
+    command = make_command(build, str(Path(source).with_suffix(".o")), "-W", str(Path(prefix) / source))
+    # The recipe may spell the compiler input through the build's src symlink.
+    actual = next(arg for arg in command if arg == source or arg.endswith("/" + source))
+    return command, actual
+
+
 def link_shadow(build, tmp, template, entries, cc, runtime):
     src = (build/"src/libavcodec").resolve()
     traced = tmp/"shadow-template.c"
@@ -54,8 +63,8 @@ def link_shadow(build, tmp, template, entries, cc, runtime):
         text = (src/(stem+".c")).read_text().replace('"mpegaudiodec_template.c"', f'"{traced}"')
         c.write_text(text)
         target = "libavcodec/"+stem+".o"
-        cmd = make_command(build,target,"-B")
-        cmd[cmd.index("src/libavcodec/"+stem+".c")] = str(c)
+        cmd, original = compile_command(build, "libavcodec/" + stem + ".c")
+        cmd[cmd.index(original)] = str(c)
         cmd = [str(obj) if s == target else str(tmp/(stem+".d")) if s.endswith(stem+".d") else s for s in cmd]
         assert cmd[cmd.index("-o")+1] == str(obj)
         subprocess.run([cmd[0], "-I"+str(src), *cmd[1:]],cwd=build,check=True)

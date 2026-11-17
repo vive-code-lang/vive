@@ -1,4 +1,4 @@
-"""Checked TrueHD access-unit trimming with the active FFmpeg MLP CRC table."""
+"""Checked TrueHD access-unit trimming with the shared MLP initialization state."""
 from pathlib import Path
 from shutil import copyfile
 from avutil.local_exports import archive_exports

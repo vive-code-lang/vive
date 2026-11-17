@@ -1,0 +1,25 @@
+--- a/libavformat/flac_picture.c
++++ b/libavformat/flac_picture.c
+@@ -19,6 +19,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "libavutil/intreadwrite.h"
+ #include "libavcodec/bytestream.h"
+ #include "libavcodec/png.h"
+@@ -29,6 +30,9 @@
+ #include "id3v2.h"
+ #include "internal.h"
+ 
++#if CONFIG_LIBVIVE_FLAC_FORMAT
++#include <flac_format/demux_picture_host.h>
++#else
+ #define MAX_TRUNC_PICTURE_SIZE (500 * 1024 * 1024)
+ 
+ int ff_flac_parse_picture(AVFormatContext *s, uint8_t **bufp, int buf_size,
+@@ -188,3 +192,4 @@
+ 
+     return ret;
+ }
++#endif

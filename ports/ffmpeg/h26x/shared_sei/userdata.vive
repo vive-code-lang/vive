@@ -1,0 +1,167 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.264 and HEVC user data from FFmpeg 8.1.1, libavcodec/h2645_sei.c.
+import ../../../../core/std/ascii_signed.vive
+places: word
+arithmetic wrapping
+
+extern c ud_advance job amount = ff_vive_ud_advance
+extern c ud_errors -> invalid nomem = ff_vive_ud_errors
+extern c ud_hevc_support -> enabled = ff_vive_ud_hevc_support
+extern c ud_unsupported job country provider = ff_vive_ud_unsupported
+extern c ud_unknown_atsc job identifier = ff_vive_ud_unknown_atsc
+extern c ud_set_afd job value = ff_vive_ud_set_afd
+extern c ud_aux_payload job grain -> error = ff_vive_ud_aux_payload
+extern c ud_unref job family = ff_vive_ud_unref
+extern c ud_alloc size -> ref = ff_vive_ud_alloc
+extern c ud_copy job ref size = ff_vive_ud_copy
+extern c ud_set_lcevc job ref = ff_vive_ud_set_lcevc
+extern c ud_hdr_alloc family -> ptr size = ff_vive_ud_hdr_alloc
+extern c ud_hdr_parse job family ptr -> error = ff_vive_ud_hdr_parse
+extern c ud_hdr_install job family ptr size -> ref = ff_vive_ud_hdr_install
+extern c ud_free ptr = ff_vive_ud_free
+extern c ud_reserve job -> ok = ff_vive_ud_reserve
+extern c ud_append job ref size = ff_vive_ud_append
+extern c ud_build job value = ff_vive_ud_build
+
+# Preserve the old HDR buffer if parsing fails. Once parsing succeeds the
+# old reference is released even if wrapping the replacement fails.
+private fn ud_hdr job family nomem -> status
+  ptr, size = ud_hdr_alloc(family)?
+  if ptr == 0
+    return nomem
+  err = ud_hdr_parse(job, family, ptr)?
+  if err >= 0x8000000000000000
+    ud_free ptr ?
+    return err
+  ud_unref job family ?
+  ref = ud_hdr_install(job, family, ptr, size)?
+  if ref == 0
+    ud_free ptr ?
+    return nomem
+  return 0
+
+private fn ud_registered src:bytes job hevc invalid nomem -> status
+  n = src.len
+  at, provider = 0, 0xffffffffffffffff
+  guard n >= 3 else bad
+  country = src[0]
+  at = 1
+  if country == 0xff
+    guard n >= 4 else bad
+    at = 2
+  if country == 0xb5
+    provider = src.u16be[1]
+    at = 3
+    if provider == 0x31
+      guard n >= 7 else bad
+      identifier = src.u32be[at]
+      at = 7
+      if identifier == 0x44544731
+        guard at < n else bad
+        flags = src[at]
+        at += 1
+        if (flags & 64) != 0
+          guard at < n else bad
+          afd = src[at] & 15
+          at += 1
+          ud_set_afd job afd ?
+        goto done
+      if identifier == 0x47413934
+        ud_advance job at ?
+        return ud_aux_payload(job, 0)?
+      ud_unknown_atsc job identifier ?
+    if hevc != 0 && provider == 0x5890
+      guard n >= 5 else bad
+      oriented = src[at]
+      at += 1
+      if oriented == 1
+        ud_advance job at ?
+        return ud_aux_payload(job, 1)?
+    if hevc != 0 && provider == 0x3c
+      guard n >= 6 else bad
+      oriented = src.u16be[at]
+      app = src[at + 2]
+      at += 3
+      if oriented == 1 && app == 4
+        ud_advance job at ?
+        return ud_hdr(job, 1, nomem)?
+  else if country == 0xb4
+    at = 2
+    guard n >= 4 else bad
+    provider = src.u16be[at]
+    at = 4
+    if provider == 0x5000
+      guard n >= 6 else bad
+      ud_advance job at ?
+      size = n - at
+      ud_unref job 0 ?
+      ref = ud_alloc(size)?
+      if ref == 0
+        return nomem
+      ud_set_lcevc job ref ?
+      ud_copy job ref size ?
+      return 0
+  else if country == 0x26
+    # In an HEVC-enabled build the country consumes the provider even
+    # for AVC. The HDR Vivid decoder itself is selected only for HEVC.
+    enabled = ud_hevc_support()?
+    if enabled != 0
+      provider = src.u16be[1]
+      at = 3
+      if hevc != 0 && provider == 4
+        guard n >= 5 else bad
+        oriented = src.u16be[at]
+        at += 2
+        if oriented == 5
+          ud_advance job at ?
+          return ud_hdr(job, 2, nomem)?
+  ud_unsupported job country provider ?
+  done:
+  ud_advance job at ?
+  return 0
+  bad:
+  ud_advance job at ?
+  return invalid
+
+# sscanf's two whitespace directives also accept empty runs. The 0000
+# exception, on the other hand, uses the exact original sixteen text bytes.
+private fn ud_x264_build src:bytes job
+  guard src.len >= 20 else done
+  guard src.u32be[16] == 0x78323634 else done
+  pos = 20
+  invoke ascii_skip_space src 20 pos ?
+  guard pos < src.len else done
+  guard src[pos] == 45 else done
+  after = pos + 1
+  invoke ascii_skip_space src after pos ?
+  guard 4 <= (src.len - pos) else done
+  guard src.u32be[pos] == 0x636f7265 else done
+  after = pos + 4
+  end, value, overflow = ascii_signed(src, after, 10)?
+  guard end != after else done
+  build = value & 0xffffffff
+  guard build != 0, build <= 0x7fffffff else done
+  if build == 1 && src.len >= 32
+    if src.u64be[16] == 0x78323634202d2063 && src.u64be[24] == 0x6f72652030303030
+      build = 67
+  ud_build job build ?
+  done:
+
+fn common_sei_userdata src:bytes job kind h264 hevc -> status
+  invalid, nomem = ud_errors()?
+  if kind == 4
+    return ud_registered(src, job, hevc, invalid, nomem)?
+  size = src.len
+  if size < 16 || size >= 0x7ffffffe
+    return invalid
+  ok = ud_reserve(job)?
+  if ok == 0
+    return nomem
+  ref = ud_alloc(size + 1)?
+  if ref == 0
+    return nomem
+  ud_copy job ref size ?
+  ud_append job ref size ?
+  if h264 != 0
+    ud_x264_build src job ?
+  return 0

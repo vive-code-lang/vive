@@ -21,7 +21,7 @@ EXPORTS = {"mpa_header":"frame", "mp3_side_info":"side_info",
            "mp3_synth_fixed":"synthesis"}
 
 
-def library(out, native, cc, runtime=None):
+def library(out, native, cc, runtime=None, *, float_core=None):
     runtime = runtime or ROOT/"core/runtime"
     inc = out/"include"
     inc.mkdir(parents=True, exist_ok=True)
@@ -36,7 +36,13 @@ def library(out, native, cc, runtime=None):
         subprocess.run([cc,"-std=c11","-O3","-fPIC","-I",runtime,"-include",inc/"vive_mpaudio.h",
                         "-c",source,"-o",obj],check=True)
         objects.append(obj)
-    subprocess.run(["ar","rcs",out/"libvive_mpaudio.a",*objects],check=True)
+    archive = out / "libvive_mpaudio.a"
+    subprocess.run(["ar", "rcs", archive, *objects], check=True)
+    if float_core:
+        add_float_dsp(out, float_core, cc)
+    else:
+        add_float_dsp(out, runtime.parent, cc, native=native, runtime=runtime)
+    return archive
 
 
 def build(out, mode, native, cc, archive, jobs, float_core=None, runtime=None):
@@ -54,21 +60,11 @@ def build(out, mode, native, cc, archive, jobs, float_core=None, runtime=None):
     env = os.environ | {"GIT_CEILING_DIRECTORIES":str(out)}
     if mode == "vive":
         link = out/"link"
-        library(link,native,cc,runtime)
+        library(link, native, cc, runtime, float_core=float_core)
         patch = HERE/"registered.patch"
-        float_patch = HERE/"float/registered.patch"
-        def applied(path):
-            return subprocess.run(["git","apply","--reverse","--check",path],cwd=src,env=env,capture_output=True).returncode == 0
-        if applied(float_patch):
-            if not float_core:
-                raise ValueError("use a separate build directory for the fixed profile")
-        else:
-            if not applied(patch):
-                subprocess.run(["git","apply",patch],cwd=src,env=env,check=True)
-            if float_core:
-                subprocess.run(["git","apply",float_patch],cwd=src,env=env,check=True)
-        if float_core:
-            add_float_dsp(link,float_core,cc)
+        if subprocess.run(["git", "apply", "--reverse", "--check", patch], cwd=src,
+                          env=env, capture_output=True).returncode:
+            subprocess.run(["git", "apply", patch], cwd=src, env=env, check=True)
         (src/"libavcodec/mpegaudiodec_template.c").touch()
         flags += ["--enable-version3","--enable-libvive-mpaudio",f"--extra-cflags=-I{link/'include'}",
                   f"--extra-ldflags=-L{link}"]
@@ -83,7 +79,7 @@ if __name__ == "__main__":
     p.add_argument("--native-c",type=Path,default=ROOT/"core/.lake/build/bin/nativeC")
     p.add_argument("--runtime",type=Path,help="runtime headers for the fixed-point compiler")
     p.add_argument("--mode",choices=("stock","vive","both"),default="both")
-    p.add_argument("--float-core",type=Path, help="Core with ordinary binary32 support for the qualified x86-64 DSP profile")
+    p.add_argument("--float-core",type=Path, help="use a separate Core toolchain for binary32 DSP")
     p.add_argument("--cc",default=os.environ.get("CC","cc"))
     p.add_argument("-j",type=int,default=8)
     args=p.parse_args()

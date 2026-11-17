@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import pixels.vive
+import neighbors.vive
+import filter.vive
+
+places: word
+
+fn hevc_intra edit frame top left:mutbytes mvf zs:bytes origin stride x0 y0 width height hs vs log_size depth big log_tb mask log_pu pu_w pu_h mv_size flag_off chroma flags constrained mode format disabled strong
+  hevc_intra_neighbors(frame, mvf, zs, edit top, edit left, ..)?
+  hevc_intra_filter(edit top, edit left, log_size, depth, big, mode, chroma, format, disabled, strong)?
+  hevc_intra_predict(top, left, edit frame, origin, stride, log_size, depth, big, mode, chroma, 1)?

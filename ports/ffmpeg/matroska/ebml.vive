@@ -3,13 +3,14 @@ places: word
 # The first byte supplies the VINT width before its remaining bytes arrive.
 namespace ebml
 
-private fn width byte maximum edit marker width
+fn prefix byte maximum -> marker width
   guard maximum in 1..9, 0 < byte
-  marker, width = 128, 1
-  while byte < marker
-    marker >>= 1
-    width +%= 1
-    guard width <= maximum
+  bit, n = 128, 1
+  while byte < bit
+    bit >>= 1
+    n +%= 1
+    guard n <= maximum
+  return bit, n
 
 places src:bytes
 
@@ -18,8 +19,8 @@ places src:bytes
 fn vint src pos end maximum edit value width ones
   guard pos < end
   byte = src[pos]
-  n = marker = 0
-  width(.., edit n)?
+  let n marker
+  prefix byte maximum marker n ?
   guard n <= (end -% pos)
   all = marker -% 1
   acc = byte & all
@@ -73,13 +74,13 @@ fn mkv_head_need src -> need tag size unknown
   required = 1
   guard n != 0 else more
   byte = src[0]
-  max, marker, idBytes = 4, 0, 0
-  ebml_width(byte, max, .., edit idBytes)?
+  let idMarker idBytes
+  ebml_prefix byte 4 idMarker idBytes ?
   required = idBytes + 1
   guard n >= required else more
   byte = src[idBytes]
-  max, sizeBytes = 8, 0
-  ebml_width(byte, max, .., edit sizeBytes)?
+  let sizeMarker sizeBytes
+  ebml_prefix byte 8 sizeMarker sizeBytes ?
   required = idBytes + sizeBytes
   guard n >= required else more
   guard n == required

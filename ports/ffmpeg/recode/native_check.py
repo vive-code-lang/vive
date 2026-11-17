@@ -24,6 +24,7 @@ def check(app_build, ffmpeg, source, sanitize, host_source):
     host = [PORT/'recode/native_check.c', *(host_source/name for name in
             ('encode/host.c', 'transcode/host.c', 'media_io.c', 'recode/host.c'))]
     objects = [app_build / (name + '.o') for name in ('encode_mpeg4', 'range_luma', 'range_chroma', 'recode_mpeg4')]
+    objects += list(app_build.glob("libvive_media_io.a"))
     with TemporaryDirectory(prefix='vive-recode-native-') as tmp:
         tmp = Path(tmp)
         exe = tmp/'probe'

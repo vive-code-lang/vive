@@ -49,21 +49,10 @@ def target_types(clang, flags):
     return table
 
 
-class Module:
-    def __init__(self, ast, integers, roots, prefix):
-        declarations = ast["inner"]
-        self.types = integers.copy()
-        for n in declarations:
-            if n["kind"] == "TypedefDecl" and n.get("type"):
-                underlying = self.spelling(n)
-                if underlying in self.types:
-                    self.types[n["name"]] = self.types[underlying]
-        self.definitions = {n["name"]: n for n in declarations if n["kind"] == "FunctionDecl"
-                            and any(s["kind"] == "CompoundStmt" for s in n.get("inner", []))}
-        self.roots = dict(roots)
-        self.prefix = prefix
-        self.bodies = {}
-        self.visiting = set()
+class IntegerExpressions:
+    def __init__(self, types, resolve_call):
+        self.types = types
+        self.resolve_call = resolve_call
 
     @staticmethod
     def spelling(node):
@@ -75,9 +64,6 @@ class Module:
             return self.types[spelling.removeprefix("const ")]
         except KeyError:
             raise ValueError(f"unsupported C type {spelling}") from None
-
-    def name(self, c_name):
-        return self.prefix + self.roots.get(c_name, c_name)
 
     def expression(self, n, bits=64):
         """Only extend a C value when the consumer observes its high bits."""
@@ -107,10 +93,9 @@ class Module:
             decl = fn["inner"][0].get("referencedDecl", {})
             if decl.get("kind") != "FunctionDecl":
                 raise ValueError("indirect call")
-            target = decl["name"]
-            self.function(target)
+            target = self.resolve_call(decl["name"])
             args = ", ".join(self.expression(arg) for arg in children[1:])
-            return f"{self.name(target)}({args})?"
+            return f"{target}({args})?"
         op = n.get("opcode")
         if kind == "UnaryOperator":
             if op == "!":
@@ -137,6 +122,30 @@ class Module:
                         else f"({s} ^ 0x8000000000000000)" for s in (l, r))
             return f"({l} {op} {r})"
         raise ValueError(f"unsupported {kind} {op or n.get('castKind', '')}".rstrip())
+
+
+class Module(IntegerExpressions):
+    def __init__(self, ast, integers, roots, prefix):
+        declarations = ast["inner"]
+        super().__init__(integers.copy(), self.reference)
+        for n in declarations:
+            if n["kind"] == "TypedefDecl" and n.get("type"):
+                underlying = self.spelling(n)
+                if underlying in self.types:
+                    self.types[n["name"]] = self.types[underlying]
+        self.definitions = {n["name"]: n for n in declarations if n["kind"] == "FunctionDecl"
+                            and any(s["kind"] == "CompoundStmt" for s in n.get("inner", []))}
+        self.roots = dict(roots)
+        self.prefix = prefix
+        self.bodies = {}
+        self.visiting = set()
+
+    def name(self, c_name):
+        return self.prefix + self.roots.get(c_name, c_name)
+
+    def reference(self, c_name):
+        self.function(c_name)
+        return self.name(c_name)
 
     def statement(self, n, indent="  "):
         children = n.get("inner", [])

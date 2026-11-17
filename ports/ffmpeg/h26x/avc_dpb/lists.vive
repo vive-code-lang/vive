@@ -1,0 +1,223 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVC reference-list construction from FFmpeg's h264_refs.c.
+# Copyright (c) 2003 Michael Niedermayer.
+places: word
+places order:mutbytes
+arithmetic wrapping
+
+extern c picture h long slot -> pic = vdpl_picture
+extern c properties pic -> mask number poc = vdpl_properties
+extern c field_poc pic bottom -> poc = vdpl_field_poc
+extern c frame_stride pic plane -> stride = vdpl_frame_stride
+extern c shape pic -> width height format = vdpl_shape
+extern c storage pic -> buffer = vdpl_storage
+extern c set_number pic id = vdpl_number
+extern c entry sl list index -> ref = vdpl_entry
+extern c default_entry h list -> ref = vdpl_default
+extern c parent ref -> pic = vdpl_parent
+extern c project ref pic = vdpl_project
+extern c copy_entry dest src = vdpl_copy
+extern c swap_entry a b = vdpl_swap
+extern c zero_entries ref count = vdpl_zero
+extern c ref_stride ref plane -> stride = vdpl_stride
+extern c set_plane ref plane delta stride = vdpl_plane
+extern c set_field ref parity poc = vdpl_field
+extern c set_ref_id ref id = vdpl_ref_id
+extern c discard h = vdpl_discard
+extern c trace_entry h ref list = vdpl_trace
+
+fn avc_dpb_field ref parity
+  pic = parent(ref)?
+  bottom = parity == 2
+  plane = 0
+  while plane < 3
+    stride = ref_stride(ref, plane)?
+    delta = 0
+    if bottom
+      delta = stride
+    set_plane(ref, plane, delta, stride * 2)?
+    plane += 1
+  poc = field_poc(pic, bottom)?
+  set_field(ref, parity, poc)?
+
+fn avc_dpb_mismatch a b -> mismatch
+  w, h, f = shape(a)?
+  x, y, g = shape(b)?
+  return (w ^ x) | (h ^ y) | (f ^ g)
+
+# Sort one side of the current picture order count. Ascending picks the
+# first picture at a duplicate POC; descending picks the last. The extreme
+# value used by each search as its end marker is never output.
+private fn sort_side h order count key descending start -> end
+  limit, out = key, start
+  search:
+  best = 0xffffffff
+  if descending
+    best = 0
+  index, candidate = 0, 0
+  while index < count
+    pic = picture(h, 0, index)?
+    mask, number, poc = properties(pic)?
+    value = poc ^ 0x80000000
+    if descending
+      if value <= limit
+        if value >= best
+          best, candidate = value, index
+    else
+      if value > limit
+        if value < best
+          best, candidate = value, index
+    index += 1
+  if descending
+    guard best != 0 else done
+    limit = best - 1
+  else
+    guard best != 0xffffffff else done
+    limit = best
+  order[out] = candidate
+  out += 1
+  goto search
+  done:
+  return out
+
+# The two field cursors advance independently through the same picture list.
+# A frame matches its own field mask and never the complementary mask zero.
+private fn append_next h sl order list count long sorted parity same from at -> cursor next
+  i = from
+  while i < count
+    slot = i
+    if sorted
+      slot = order[i]
+    i += 1
+    pic = picture(h, long, slot)?
+    if pic
+      mask, number, poc = properties(pic)?
+      if mask & parity
+        guard at < 48
+        id = number
+        if long
+          id = slot
+        set_number pic id ?
+        ref = entry(sl, list, at)?
+        project ref pic ?
+        if parity != 3
+          avc_dpb_field ref parity ?
+          set_ref_id(ref, id * 2 + same)?
+        return i, at + 1
+  return count, at
+
+private fn append_list h sl order list count long sorted parity at -> end
+  a, b, out = 0, 0, at
+  other = parity ^ 3
+  again:
+  a, out = append_next(h, sl, order, list, count, long, sorted, parity, 1, a, out)?
+  b, out = append_next(h, sl, order, list, count, long, sorted, other, 0, b, out)?
+  if a < count
+    goto again
+  if b < count
+    goto again
+  return out
+
+private fn distinguish_lists sl count
+  guard count > 1 else done
+  index = 0
+  while index < count
+    a = entry(sl, 0, index)?
+    b = entry(sl, 1, index)?
+    x = parent(a)?
+    y = parent(b)?
+    ax = storage(x)?
+    by = storage(y)?
+    guard ax == by else done
+    index += 1
+  a = entry(sl, 1, 0)?
+  b = entry(sl, 1, 1)?
+  swap_entry a b ?
+  done:
+
+fn avc_dpb_initial_lists h sl order current shorts parity field is_b list_count refs0 refs1 trace
+  key, first_len = 0, 0
+  if is_b
+    mask, number, poc = properties(current)?
+    if field
+      poc = field_poc(current, parity == 2)?
+    key = poc ^ 0x80000000
+  total = 1 + is_b
+  list = 0
+  while list < total
+    len = shorts
+    if is_b
+      split = sort_side(h, order, shorts, key, 1 ^ list, 0)?
+      len = sort_side(h, order, shorts, key, list, split)?
+    used = append_list(h, sl, order, list, len, 0, is_b, parity, 0)?
+    used = append_list(h, sl, order, list, 16, 1, 0, parity, used)?
+    guard used <= 32
+    tail = entry(sl, list, used)?
+    zero_entries(tail, 32 - used)?
+    if list == 0
+      first_len = used
+    else
+      if first_len == used
+        distinguish_lists sl used ?
+    list += 1
+  if trace
+    list = 0
+    while list < total
+      n = refs0
+      if list
+        n = refs1
+      index = 0
+      while index < n
+        r = entry(sl, list, index)?
+        trace_entry h r list ?
+        index += 1
+      list += 1
+  list = 0
+  while list < total
+    n = refs0
+    if list
+      n = refs1
+    index = 0
+    while index < n
+      r = entry(sl, list, index)?
+      pic = parent(r)?
+      if pic
+        mismatch = avc_dpb_mismatch(current, pic)?
+        if mismatch
+          discard h ?
+          zero_entries r 1 ?
+      index += 1
+    list += 1
+  list = 0
+  while list < list_count
+    dest = default_entry(h, list)?
+    r = entry(sl, list, 0)?
+    copy_entry dest r ?
+    list += 1
+
+fn avc_dpb_mbaff_lists sl list_count refs0 refs1
+  list = 0
+  while list < list_count
+    n = refs0
+    if list
+      n = refs1
+    index = 0
+    while index < n
+      origin = entry(sl, list, index)?
+      dest = 16 + 2 * index
+      top = entry(sl, list, dest)?
+      bottom = entry(sl, list, dest + 1)?
+      copy_entry top origin ?
+      avc_dpb_field top 1 ?
+      copy_entry bottom top ?
+      pic = parent(origin)?
+      plane = 0
+      while plane < 3
+        step = frame_stride(pic, plane)?
+        stride = ref_stride(bottom, plane)?
+        set_plane bottom plane step stride ?
+        plane += 1
+      poc = field_poc(pic, 1)?
+      set_field bottom 2 poc ?
+      index += 1
+    list += 1

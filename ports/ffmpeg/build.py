@@ -69,6 +69,12 @@ def main():
     library = out / "libvive_g711.a"
     subprocess.run(["ar", "rcs", library, *codecs], check=True)
     formats = export("wav", ["wav_demux", "wav_format", "wav_format_layout"])
+    standalone = PORT / "standalone"
+    formats += export("format", ["ff_wave_source", "ff_audio_frame"], standalone)
+    formats += export("stream", ["ff_audio_write"], standalone, standalone / "stream.vive")
+    formats += export("wave", ["ff_audio_route", "ff_wave_open", "ff_wave_header",
+                               "ff_wave_payload"], standalone)
+    formats += export("options", ["ff_audio_options", "ff_cli_video"], standalone, standalone / "options.vive")
     formats += export("volume", ["volume_s16le"])
     formats += export("info", ["wav_info_next", "wav_info_header", "wav_info_encode"], PORT / "wave")
     formats += export("wav_mux", ["wav_header", "wav_header_bits", "wav_header_layout"])
@@ -104,6 +110,15 @@ def main():
              PORT / "mpaudio/spectrum.c", PORT / "mpaudio/stream.c", mp3_tables]
     libraries = [library]
     if not args.audio_only:
+        input_object = out / "ff_cli_input.o"
+        subprocess.run([args.cc, *flags, "-c", standalone / "input.c", "-o", input_object], check=True)
+        io_objects = [input_object]
+        if args.ffmpeg_build:
+            io_objects += export("image_members", ["ff_image_sequence", "ff_image_members"],
+                                 standalone, standalone / "image_members.vive")
+        io_library = out / "libvive_media_io.a"
+        subprocess.run(["ar", "rcs", io_library, *io_objects], check=True)
+        libraries.append(io_library)
         from avi.build import EXPORTS as AVI_EXPORTS
         formats += export("index", AVI_EXPORTS, PORT / "avi")
         host += [PORT / "avi/command.c", PORT / "avi/reader.c", PORT / "avi/writer.c"]

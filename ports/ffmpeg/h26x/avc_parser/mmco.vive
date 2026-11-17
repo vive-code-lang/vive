@@ -1,71 +1,79 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # AVC parser reference marking, adapted from FFmpeg's h264_parser.c.
-places: word
+import ../golomb.vive
+import ../reader.vive
+import ../../bsf/padded_bits.vive
 
-extern c flag reader -> value = ff_vive_avc_mmco_bit
-extern c skip_ue reader = ff_vive_avc_mmco_skip_ue
-extern c skip_long_ue reader = ff_vive_avc_mmco_skip_long_ue
-extern c ue31 reader -> value = ff_vive_avc_mmco_ue31
-extern c bits_remain reader = ff_vive_avc_mmco_bits_remain
-extern c ref_counts reader -> lists l0 l1 = ff_vive_avc_mmco_ref_counts
-extern c weights reader = ff_vive_avc_mmco_weights
+places: word
+arithmetic wrapping
+
+extern c ref_counts reader position -> after accepted lists l0 l1 = ff_vive_avc_mmco_ref_counts
+extern c weights reader position -> after = ff_vive_avc_mmco_weights
 extern c report reader cause value = ff_vive_avc_mmco_report
 
-private fn list_modifications reader count
-  enabled = flag(reader)?
+private fn list_modifications src:bytes reader edit pos, cap count -> valid
+  enabled = ff_read_capped(src, edit pos, cap, 1)?
   guard enabled != 0 else done
   index = 0
   next:
-  idc = ue31(reader)?
+  idc = h26x_golomb31(src, edit pos, cap)?
   guard idc != 3 else done
   if idc > 3
     report reader 0 idc ?
-    fail
-  skip_long_ue reader ?
+    return 0
+  arg = h26x_ue_long(src, edit pos, cap)?
+  drop(arg)
   if index >= count
     report reader 1 index ?
-    fail
-  index +%= 1
+    return 0
+  index += 1
   goto next
   done:
+  return 1
 
-fn avc_mmco_reset reader kind redundant weighted bipred limit -> reset
+# Return the bit cursor on all parser exits, including refused ref-list/MMCO
+# syntax. The common ref-count and pred-weight services synchronize at calls.
+fn avc_mmco_reset src:bytes reader start end cap kind redundant weighted bipred limit -> next reset
+  pos = start
   if redundant != 0
-    skip_ue reader ?
+    arg = h26x_ue(src, edit pos, cap, 0)?
+    drop(arg)
   if kind == 3
-    direct = flag(reader)?
-    drop(direct)
-  lists, l0, l1 = ref_counts(reader)?
+    arg = ff_read_capped(src, edit pos, cap, 1)?
+    drop(arg)
+  after, accepted, lists, l0, l1 = ref_counts(reader, pos)?
+  pos = after
+  guard accepted != 0 else invalid
   if lists != 0
-    list_modifications reader l0 ?
+    ok = list_modifications(src, reader, edit pos, cap, l0)?
+    guard ok != 0 else invalid
     if lists == 2
-      list_modifications reader l1 ?
-  if kind == 2
-    if weighted != 0
-      weights reader ?
-  if kind == 3
-    if bipred == 1
-      weights reader ?
+      ok = list_modifications(src, reader, edit pos, cap, l1)?
+      guard ok != 0 else invalid
+  if kind == 2 && weighted != 0 || kind == 3 && bipred == 1
+    after = weights(reader, pos)?
+    pos = after
 
-  enabled = flag(reader)?
+  enabled = ff_read_capped(src, edit pos, cap, 1)?
   guard enabled != 0 else done
   step = 0
   while step < limit
-    bits_remain reader ?
-    op = ue31(reader)?
+    guard pos < end else invalid
+    op = h26x_golomb31(src, edit pos, cap)?
     guard op != 0 else done
     if op == 5
-      return 1
+      return pos, 1
     if op > 6
       report reader 2 op ?
-      fail
-    if op == 1
-      skip_long_ue reader ?
-    if op == 3
-      skip_long_ue reader ?
-    if op != 1
-      arg = ue31(reader)?
+      goto invalid
+    if op == 1 || op == 3
+      arg = h26x_ue_long(src, edit pos, cap)?
       drop(arg)
-    step +%= 1
+    if op != 1
+      arg = h26x_golomb31(src, edit pos, cap)?
+      drop(arg)
+    step += 1
   done:
-  return 0
+  return pos, 0
+  invalid:
+  return pos, 2

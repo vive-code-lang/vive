@@ -3,6 +3,7 @@
  * Mickael Raulet and Gildas Cocherel, and 2013 Vittorio Giovara.
  */
 #include <vive_hevc_vps_extension.h>
+#include <h26x_bit_context.h>
 
 typedef struct ViveVPSExt {
     GetBitContext *bits;
@@ -27,40 +28,14 @@ bool ff_vive_vx_inputs(uint64_t address, uint64_t *layers, uint64_t *sets,
     return true;
 }
 
-bool ff_vive_vx_bits(uint64_t addr, uint64_t width, uint64_t *value)
-{
-    GetBitContext *gb = vx_job(addr)->bits;
-    *value = width == 1 ? get_bits1(gb) : get_bits_long(gb, width);
-    return true;
-}
-
-#define VX_READ(name, operation) \
-    bool ff_vive_vx_##name(uint64_t addr, uint64_t *value) { \
-        *value = (uint32_t)operation(vx_job(addr)->bits); \
-        return true; \
-    }
-VX_READ(ue, get_ue_golomb)
-VX_READ(ue31, get_ue_golomb_31)
-VX_READ(ue_long, get_ue_golomb_long)
-#undef VX_READ
-
-bool ff_vive_vx_align(uint64_t addr)
-{
-    align_get_bits(vx_job(addr)->bits);
-    return true;
-}
-
-bool ff_vive_vx_skip(uint64_t addr, uint64_t width)
-{
-    skip_bits_long(vx_job(addr)->bits, width);
-    return true;
-}
-
-bool ff_vive_vx_profile(uint64_t addr, uint64_t present, uint64_t *valid)
+bool ff_vive_vx_profile(uint64_t addr, uint64_t pos, uint64_t present,
+                        uint64_t *next, uint64_t *valid)
 {
     ViveVPSExt *job = vx_job(addr);
+    ff_vive_h26x_at(job->bits, pos);
     *valid = parse_ptl(job->bits, job->log, present, &job->profile,
                        job->vps->vps_max_sub_layers) >= 0;
+    *next = get_bits_count(job->bits);
     return true;
 }
 
@@ -174,8 +149,11 @@ static int decode_vps_ext(GetBitContext *gb, AVCodecContext *avctx, HEVCVPS *vps
                           uint64_t layer1_id_included)
 {
     ViveVPSExt job = { .bits = gb, .log = avctx, .vps = vps };
-    uint64_t status;
-    if (!vive_hevc_vps_extension((uintptr_t)&job, layer1_id_included, &status))
+    FFViveH26xBits in = ff_vive_h26x_bits(gb);
+    uint64_t status, next;
+    if (!vive_hevc_vps_extension(in.data, in.bytes, in.pos, in.limit, (uint32_t)AVERROR_INVALIDDATA,
+                                 (uintptr_t)&job, layer1_id_included, &status, &next))
         return AVERROR_INVALIDDATA;
+    ff_vive_h26x_at(gb, next);
     return status == 2 ? AVERROR_PATCHWELCOME : status == 1 ? AVERROR_INVALIDDATA : 0;
 }
