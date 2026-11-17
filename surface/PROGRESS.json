@@ -99,7 +99,7 @@
   "research_map": "surface/RESEARCH.md",
   "reviewed_core_revision": "82150a15f61c8881e9b9337051e61655427b2a88",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
-  "next_milestone": "Baseline frozen d99f897a5 nested owning-call arguments, then implement checked operand temporary duties and lowering through both Source routes; qualify independent cleanup and observable order.",
+  "next_milestone": "Implement and qualify exact public-envelope returned Source calls after original-tool four-profile baseline; preserve normal visibility and original formal authority.",
   "milestones": [
     {
       "id": "S0",
@@ -601,12 +601,12 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Public-envelope editor and FP integration complete with verified evidence; nested owning-call packet frozen, implementation active.",
+    "status": "S-MODULE-021 nested owning-call arguments qualified with retained evidence; public-envelope returned Source-call composition is next.",
     "current_Core": {
-      "source_revision": "ab122f2fd84175cd4cd53960b325d8ac6f2735c8",
-      "build": "All five tools build exit0,362.679960501 seconds, stable HEAD.",
-      "limits": "Ambient native differential, focused33 and separate saved-snapshot replay pass0; no fresh full suite. Later merged ports/spec text change no core/Vive/runtime/std source.",
-      "evidence": "docs/research/results/ambient-fp-integration-linux-20261117.json"
+      "source_revision": "69fc44e9b95de4ac979cc1c0cd2cc76e174dbe29",
+      "build": "All five tools build0,76.407969263 seconds, stable HEAD.",
+      "limits": "Affected37 methods and independent176 Reference/352native gate pass. Latest full2856 remains at e7be1a941; no fresh full suite.",
+      "evidence": "docs/research/results/nested-owning-call-arguments-linux-20261117.json"
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -689,9 +689,11 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Baseline frozen d99f897a5 nested owning-call arguments, then implement checked operand temporary duties and lowering through both Source routes; qualify independent cleanup and observable order.",
-      "design": "surface/design/owning-call-arguments.md",
-      "constraints": "Preserve exact left-to-right single evaluation, selected cleanup before later arguments, Source ownership/type/origin authority and existing private/public/refusal controls. No new grammar or ABI selected."
+      "task": "Implement and qualify exact public-envelope returned Source calls after original-tool four-profile baseline; preserve normal visibility and original formal authority.",
+      "design": "surface/design/public-envelope-call-returns.md",
+      "packet": "0caf9e9928423492acdac92b647052967c177adb",
+      "baseline": "8 APIs:4control0/4candidate expected S_UNSUPPORTED2, tools69fc",
+      "constraints": "Exact checked stored nominal, original take formal, scalar extras/prefix; public imported or local private checked Source callee. No Core representation/ABI or provider grant change."
     },
     "retention": {
       "verified": [
@@ -1314,6 +1316,27 @@
       },
       "evidence": "docs/research/results/public-envelope-editor-linux-20261117.json",
       "limits": "Actual four candidate snapshots,16pre-target publications,two reused actor stimuli; no old unflushed control, new history, entry timing, fresh full, cost or native theorem."
+    },
+    "nested_owning_call_arguments": {
+      "rule": "S-MODULE-021",
+      "edition": "0.1-draft.262",
+      "contract_revision": 274,
+      "implementation": "69fc44e9b95de4ac979cc1c0cd2cc76e174dbe29",
+      "qualification": "82150a15f61c8881e9b9337051e61655427b2a88",
+      "actual_exit": 0,
+      "focused": 37,
+      "Reference": 176,
+      "native": 352,
+      "commands": 1034,
+      "expected_exits": {
+        "0": 1006,
+        "1": 20,
+        "2": 8
+      },
+      "retired_executables": 40,
+      "retired_allocated_bytes": 1261568,
+      "evidence": "docs/research/results/nested-owning-call-arguments-linux-20261117.json",
+      "limits": "Writer/chain repeat10 reused contexts each; separate4 native-order traces. No fresh full suite, whole-task gain or native theorem."
     }
   },
   "history": {

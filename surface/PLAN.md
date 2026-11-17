@@ -95,14 +95,18 @@ The first failed harness run and later port-merge checks remain separate in
 Next complete the frozen normal-editor transaction and actual saved-phase replay,
 preserving public closure, declaring finalizers, native S_ENTRY and actor outcomes.
 
-A prospective next candidate, after #442 and its normal-editor integration, is
-[owning results as ordinary call arguments](design/owning-call-arguments.md).
-Reuse existing call syntax and exact stored-envelope signatures; checked
-per-call temporaries must preserve single evaluation, left-to-right argument
-order, selected cleanup before later arguments, and old-name/duplicate-take
-refusals. This is an unimplemented Source design, not new admission or a rule
-edition; freeze independent behavior before implementation. Do not infer token,
-performance or complete-task gains from removing a manual binding.
+S-MODULE-021 now qualifies [nested owning call actuals](design/owning-call-arguments.md)
+under #444: checked operand temporaries protect returned envelopes before later
+arguments and transfer once at invocation. Tools69fc build and focused37 pass;
+finite runtime82150 passes176 Reference/352 native, including separate exact
+native-order traces. [Retained evidence](../docs/research/results/nested-owning-call-arguments-linux-20261117.json)
+preserves reused writer/chain contexts and the failed old-tool baseline separately.
+No complete-task/token/performance gain follows from removing a binding.
+
+Next implement [public-envelope returned Source calls](design/public-envelope-call-returns.md),
+reusing checked nominal/mode/origin and ordinary visibility authority. The
+independent packet and four-profile old-tool baseline precede implementation.
+Broader loop-carried duties and protocol phases remain separate planned work.
 
 ## Shared lowering mechanisms: next implementation
 
