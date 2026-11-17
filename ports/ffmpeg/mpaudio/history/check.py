@@ -19,25 +19,57 @@ def observed(build, out):
     src = (build/'src/libavcodec').resolve()
     out.mkdir(parents=True, exist_ok=True)
     text = (src/'mpegaudiodec_template.c').read_text()
-    init = 'static av_cold int decode_ctx_init'
-    text = text.replace(init, '#include "'+str(HERE/'observe.h')+'"\n'+init, 1)
-    for pos in ('pos', 'i'):
-        call = f'switch_buffer(s, &{pos}, &end_pos, &end_pos2);'
-        assert call in text
-        text = text.replace(call, '''{
-            int was_pending = s->in_gb.buffer != NULL;
-            '''+call+f'''
-            history_observe(s, was_pending && !s->in_gb.buffer ? 'S' : 'X',
-                            {pos}, end_pos, end_pos2);
-        }}''')
+    struct_end = '} MPADecodeContext;'
+    assert text.count(struct_end) == 1
+    text = text.replace(struct_end, struct_end+'\n#include "'+str(HERE/'observe.h')+'"')
+    wrapper = '''
+static void switch_buffer(MPADecodeContext *s, int *pos, int *end, int *whole)
+{
+    int pending = s->in_gb.buffer != NULL;
+    history_actual_switch(s, pos, end, whole);
+    history_observe(s, pending && !s->in_gb.buffer ? 'S' : 'X', *pos, *end, *whole);
+}
+'''
+    checked = '#define CONFIG_LIBVIVE_MPAUDIO 1' in (build/'config.h').read_text()
+    history = '#include "vive_mpa_history_adapter.h"'
+    if checked and history in text:
+        text = text.replace(history, '#define switch_buffer history_actual_switch\n'+history+
+                            '\n#undef switch_buffer\n'+wrapper)
+    else:
+        match = re.search(r'static void switch_buffer\([^;]+?\)\n\{', text)
+        assert match
+        end = text.index('\n}\n',match.end())+3
+        text = (text[:match.start()] + text[match.start():end].replace('void switch_buffer(', 'void history_actual_switch(', 1)
+                + wrapper + text[end:])
     begin = '    for (; gr < nb_granules; gr++)'
     finish = '    if(nb_frames < 0)'
     decode = '        nb_frames = mp_decode_layer3(s);'
-    assert text.count(begin) == text.count(finish) == 1
-    assert text.count(decode) == 1
-    text = text.replace(decode, decode+'\n        history_inject(s, buf + HEADER_SIZE, buf_size - HEADER_SIZE, &nb_frames);')
-    text = text.replace(begin, "    history_observe(s, 'B', gr, main_data_begin, nb_granules);\n"+begin)
-    text = text.replace(finish, "    if (s->layer == 3) history_observe(s, 'F', nb_frames, buf_size, 0);\n"+finish)
+    decoder = '#include "vive_mpa_decoder_adapter.h"'
+    if checked and decoder in text:
+        cmd, _ = compile_command(build,'libavcodec/mpegaudiodec_fixed.c')
+        includes = [Path(token[2:]) for token in cmd if token.startswith('-I') and len(token) > 2]
+        header = next(p/'vive_mpa_decoder_adapter.h' for p in includes if (p/'vive_mpa_decoder_adapter.h').exists())
+        bindings = header.read_text()
+        call = 'return history_begin(decoder_ctx(host), back, granules, 1, first);'
+        assert bindings.count(call) == 1
+        bindings = bindings.replace(call, '''int status = history_begin(decoder_ctx(host), back, granules, 1, first);
+    if (status >= 0) history_observe(decoder_ctx(host), 'B', *first, back, granules);
+    return status;''')
+        call = 'return history_finish(job->s, job->packet + HEADER_SIZE, job->size - HEADER_SIZE, slots);'
+        assert bindings.count(call) == 1
+        bindings = bindings.replace(call, '''int observed_slots = slots;
+    history_inject(job->s, job->packet + HEADER_SIZE, job->size - HEADER_SIZE, &observed_slots);
+    int status = history_finish(job->s, job->packet + HEADER_SIZE, job->size - HEADER_SIZE, observed_slots);
+    history_observe(job->s, 'F', observed_slots, job->size, 0);
+    return status < 0 ? status : (observed_slots != slots ? observed_slots : 0);''')
+        traced_binding = out/'decoder.h'
+        traced_binding.write_text(bindings)
+        text = text.replace(decoder, '#include "'+str(traced_binding)+'"')
+    else:
+        assert text.count(begin) == text.count(finish) == text.count(decode) == 1
+        text = text.replace(decode, decode+'\n        history_inject(s, buf + HEADER_SIZE, buf_size - HEADER_SIZE, &nb_frames);')
+        text = text.replace(begin, "    history_observe(s, 'B', gr, main_data_begin, nb_granules);\n"+begin)
+        text = text.replace(finish, "    if (s->layer == 3) history_observe(s, 'F', nb_frames, buf_size, 0);\n"+finish)
     template = out/'observed.c'
     template.write_text(text)
     objects = []
