@@ -70,8 +70,7 @@ private fn wv_flush_words(edit dst, edit writer, edit state)
   guard width != 0 else done
   data = state.u64le[0]
   data <<%= n
-  mask = (1 <<% ones) -% 1
-  prefix = data | mask
+  prefix = data | (1 <<% ones) -% 1
   bits_le_append(.., prefix) else slow
   static for index in [8, 16]
     state.u32le[index] = 0
@@ -139,8 +138,7 @@ private fn wv_residual_tail(state, sample, edit sign, low high)
   prefix = code >> 1 <<% count
   bits |= prefix
   count +%= n
-  bit = (code & 1) <<% count
-  bits |= bit
+  bits |= (code & 1) <<% count
   count +%= 1
   sign_bit:
   sign <<%= count
@@ -186,8 +184,7 @@ private fn wv_emit_sample(edit dst, edit writer, edit state, channel, edit sampl
   no_hold:
   state.u32le[16] = 0
   range:
-  one = ones <<% 1 & 0xffffffff
-  state.u32le[8] = one
+  state.u32le[8] = ones <<% 1 & 0xffffffff
   wv_residual_tail(state, sample, edit sign, low, high)?
   if state.u32le[16] == 0
     wv_flush_words(edit dst, edit writer, edit state)?

@@ -168,8 +168,7 @@ private fn bluray_transfer(src, edit dst, bits channels layout big encode) -> wr
   guard bits == 24
   wireWidth, frameWidth = 3, 4
   sizes:
-  tail = channels & 1
-  physical = channels +% tail
+  physical = channels +% (channels & 1)
   wireStride = physical *% wireWidth
   frameStride = channels *% frameWidth
   select.eq(srcStride, encode, 1, frameStride, wireStride)

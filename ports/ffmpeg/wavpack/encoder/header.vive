@@ -52,10 +52,8 @@ fn wv_block_extra_info(edit dst:mutbytes, flags floatflags shift exponent sent z
     wv_short_record(dst, at, 9, 4)?
     pos = at +% 2
     field = sent & 255
-    n = (zeros & 255) <<% 8
-    field |= n
-    n = (ones & 255) <<% 16
-    field |= n
+    field |= (zeros & 255) <<% 8
+    field |= (ones & 255) <<% 16
     field |= dups <<% 24
     dst.u32le[pos] = field
   used = size

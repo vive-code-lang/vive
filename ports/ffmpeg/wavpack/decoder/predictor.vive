@@ -73,8 +73,7 @@ private fn ordinary(edit state, side term delta pos narrow input) -> sample
   predictor, slot = history(state, start, term, pos)?
   off = (side <<% 2) +% 8
   reconstructed = advance(state, off, delta, predictor, input, narrow, 0)?
-  off = (slot <<% 2) +% start
-  state.u32le[off] = reconstructed
+  state.u32le[(slot <<% 2) +% start] = reconstructed
   sample = reconstructed
 
 private fn crossed(edit state, term delta narrow left right) -> l r

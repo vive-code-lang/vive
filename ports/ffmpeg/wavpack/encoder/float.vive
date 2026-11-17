@@ -122,8 +122,7 @@ fn wv_scan_float(edit left right:mutbytes, samples flags big) -> header checksum
   header_bits:
   result = flags & 0xff83ffff
   clz(n, mag)
-  n = 64 - n << 18
-  result |= n
+  result |= 64 - n << 18
   packed = shift << 8
   packed = packed | (maximum << 16) | marks
   header, checksum, fields = result, crc, packed

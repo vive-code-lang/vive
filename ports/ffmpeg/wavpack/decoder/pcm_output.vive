@@ -125,8 +125,7 @@ fn wv_float_sample(src, edit position, limit cap padding, edit sample, extra fla
     v |= bits
     goto trim
     ones:
-    mask = (1 <<% shift) -% 1
-    v |= mask
+    v |= (1 <<% shift) -% 1
     trim:
     v &= 0x007fffff
     goto commit

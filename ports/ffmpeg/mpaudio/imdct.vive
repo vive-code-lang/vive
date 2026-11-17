@@ -363,8 +363,7 @@ fn mp3_imdct_fixed(edit hybrid buf out, wins:bytes, edit tmp, block mixed big) -
   repeat
     h = band *% 72
     b = (band >> 2) *% 288
-    at = (band & 3) <<% 2
-    b +%= at
+    b +%= (band & 3) <<% 2
     o = band <<% 2
     if band < limit
       row = (band & 1) <<% 2

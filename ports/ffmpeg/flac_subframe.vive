@@ -171,8 +171,7 @@ private fn flac_fixed(edit samples, count order bias span_size)
   j -= 1
   d = samples[j]?
   old2 = c - d
-  old2 = old1 - old2
-  d3 = d2 - old2
+  d3 = d2 - (old1 - old2)
   loop:
   if i < count
     value = samples[i]?

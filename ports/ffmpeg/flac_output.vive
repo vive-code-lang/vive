@@ -56,16 +56,14 @@ arithmetic wrapping
 private fn output_comment(dst:mutbytes, mask, edit digits)
   field = digits + 0x84000034
   write dst[42] u32be(field) u32le(4) u32be(0x56697665) u32le(1)
-  field = digits + 36
-  dst.u32le[58] = field
+  dst.u32le[58] = digits + 36
   index = 0
   repeat
     c = index
     invoke flac_mask_tag(c) ?
     if c >= 97
       c -= 32
-    at = index + 62
-    dst[at] = c
+    dst[index + 62] = c
     index += 1
   until index >= 34
   dst.u16be[96] = 0x3078
@@ -99,10 +97,8 @@ fn flac_output_header(edit dst:mutbytes, digest:bytes, channels rate bits, edit 
   bytes.read(first, digest, 0, u64be) ?
   bytes.read(second, digest, 8, u64be) ?
   fields = rate << 44
-  ch = channels - 1 << 41
-  fields ^= ch
-  width = bits - 1 << 36
-  fields = fields ^ width ^ total
+  fields ^= channels - 1 << 41
+  fields = fields ^ bits - 1 << 36 ^ total
   bytes.write(dst, 0, u32be, 0x664c6143) ?
   bytes.write(dst, 4, u32be, marker) ?
   static for index in [8, 10]

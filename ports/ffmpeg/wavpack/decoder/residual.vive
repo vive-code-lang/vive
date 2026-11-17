@@ -64,8 +64,7 @@ private fn wv_bitrate(state, at) -> rate level
   delta = state.u32le[at +% 24]
   sum = acc +% delta
   guard sum <= 0xffffffff
-  off = at +% 20
-  state.u32le[off] = sum
+  state.u32le[at +% 20] = sum
   slow = state.u32le[at +% 12]
   decay = level_decay(slow)?
   rate = sum >> 16
@@ -79,13 +78,11 @@ private fn install_limit(state, at mode bitrate level)
   sext(input, input, 32)
   if (input >> 63) == 0
     guard 0 >= input else decode
-  off = 16 +% at
-  state.u32le[off] = 0
+  state.u32le[16 +% at] = 0
   return
   decode:
   value = wv_exp2(input)?
-  off = at +% 16
-  state.u32le[off] = value
+  state.u32le[at +% 16] = value
 
 private fn wv_error_limits(edit state, stereo hybrid_rate)
   let left ll right rl
@@ -208,8 +205,7 @@ private fn decode_channel(data, edit channel, edit pos, limit symbol hybrid_rate
     level = channel.u32le[12]
     logarithm = wv_log2(ret)?
     decay = level_decay(level)?
-    level = level + logarithm - decay
-    channel.u32le[12] = level
+    channel.u32le[12] = level + logarithm - decay
   if sign != 0
     ret ^= 0xffffffff
   sample = ret & 0xffffffff

@@ -156,8 +156,7 @@ fn wav_rifx_format(src, base size strict) -> tag channels rate align mask
   codec:
   if code == 1
     guard 8 <= bits, bits <= 32
-    expected = bits & 7
-    guard expected == 0
+    guard bits & 7 == 0
     width = bits >> 3
     goto framing
   if code != 6
@@ -165,10 +164,8 @@ fn wav_rifx_format(src, base size strict) -> tag channels rate align mask
   guard ch <= 2, bits == 8
   width = 1
   framing:
-  expected = width *% ch
-  guard expected == block
-  expected = hz *% block
-  guard expected == average
+  guard width *% ch == block
+  guard hz *% block == average
   return code, ch, hz, block, 0
 
 signature wav_signature(edit src) -> tag ch rate align mask offset size big
@@ -196,8 +193,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   wide = 1
   wav_chunk_head(src[12,8], kind, id, raw)?
   guard id == 0x34367364
-  pad = raw & 1
-  pos = raw +% pad +% 20
+  pos = raw +% (raw & 1) +% 20
   guard pos <= cap
   drop left, dsdata, facts, rows
   wav_ds64(src[20,raw], raw, .., dsdata, facts, rows) ?
@@ -207,8 +203,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   if left == 0xffffffffffffffff
     end = cap
     goto allocate
-  room = cap -% pos
-  guard left <= room
+  guard left <= cap -% pos
   end = pos +% left
   allocate:
   if !strict

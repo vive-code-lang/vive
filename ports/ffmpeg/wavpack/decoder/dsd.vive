@@ -131,8 +131,7 @@ private fn dsd_probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup
   rows:
   row, pos, total = 0, 0, 0
   while row != bins
-    n = row << 2
-    offsets.u32le[n] = total
+    offsets.u32le[row << 2] = total
     symbol, tally = 0, 0
     while symbol != 256
       code = prob[pos]
@@ -269,8 +268,7 @@ private fn dsd_prob_table(table, initial rate_shift)
   dsd_decay(edit value, edit count)?
   i = 0
   while i != 128
-    at = i <<% 2
-    table.u32le[at] = value
+    table.u32le[i <<% 2] = value
     at = 255 -% i
     at <<%= 2
     table.u32le[at] = (0x100ffff -% value)

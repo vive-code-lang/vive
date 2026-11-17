@@ -18,8 +18,7 @@ fn wav_info_next(src, edit pos, dataAt dataBytes) -> start end next
   magic = src.u32be[0]
   scan:
   guard pos <= n
-  room = n - pos
-  guard room >= 8 else done
+  guard n - pos >= 8 else done
   id = src.u32be[pos]
   at = pos + 4
   p = pos + 8
@@ -31,8 +30,7 @@ fn wav_info_next(src, edit pos, dataAt dataBytes) -> start end next
     goto extent
   size = src.u32le[at]
   extent:
-  room = n - p
-  guard room >= size else done
+  guard n - p >= size else done
   tail = p + size
   pos = tail + (size & 1)
   guard n >= pos else done
@@ -175,8 +173,7 @@ private fn wav_info_read(edit entries:Vector<WaveInfoEntry>, edit src)
   list:
   if pos != n
     read src[edit pos] u64le(size)
-    end = n - pos
-    guard size <= end
+    guard size <= n - pos
     end = pos + size
     item:
     guard pos != end else list
@@ -188,8 +185,7 @@ private fn wav_info_read(edit entries:Vector<WaveInfoEntry>, edit src)
     if id != 0
       # riffdec reads the physical pad into its NUL-terminated dictionary value.
       guard len == declared else store
-      byte = len & 1
-      guard byte != 0 else store
+      guard len & 1 != 0 else store
       pad:
       byte = src[pos - 1]
       guard byte != 0 else store
@@ -274,8 +270,7 @@ private fn wav_info_render(edit entries:ref<Vector<WaveInfoEntry>>, edit dst, ex
     wav_info_list(dst[0,pos], start)?
     guard pipe != 0 else sized
     # ff_end_tag can backpatch a pipe until its first 32 KiB AVIO buffer flushes.
-    start = prefix + pos
-    guard start >= 32768 else sized
+    guard prefix + pos >= 32768 else sized
     dst.u32le[4] = 0xffffffff
     sized:
     return pos

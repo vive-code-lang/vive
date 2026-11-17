@@ -127,8 +127,7 @@ private fn synth_add(tmp:mutbytes, left right)
   b = right <<% 2
   x = tmp.u32le[a]
   y = tmp.u32le[b]
-  x = x +% y & 0xffffffff
-  tmp.u32le[a] = x
+  tmp.u32le[a] = x +% y & 0xffffffff
 
 # Five decreasing-width butterfly passes, followed by the pinned DCT32
 # accumulation chains and bit-reversed stores. tmp is always little-endian.

@@ -103,8 +103,7 @@ private fn enc_consider(n width order total, edit best kind rice)
     cost = (param + 1) * count + fixed
     select.le(extra, param, 14, 0, 1)
     cost += extra
-    extra = total >> param
-    cost += extra
+    cost += total >> param
     if cost < best
       best = cost
       kind = order + 8
@@ -169,8 +168,7 @@ fn flac_encode_plan(src, stride mode unit n width) -> kind rice lower bits
   guard choice >= 8, k != 0 else done
   # The quotient of the sum overestimates the sum of the quotients by 0..(N-1).
   # N is the number of residuals, so this also covers a single residual.
-  order = choice - 8
-  lower = best - (n - order - 1)
+  lower = best - (n - (choice - 8) - 1)
   done:
 
 # Collapse the interval only if a capacity or stereo decision needs it.

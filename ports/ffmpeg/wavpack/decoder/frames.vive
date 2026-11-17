@@ -44,10 +44,8 @@ private fn publish_frame(take item:WavPackFrame)
 # follows its allocation. PCM packets and already-completed epochs skip it.
 private fn failed_progress(h)
   state(.., flags) ?
-  bit = flags & 8
-  if bit
-    bit = flags & 1
-    if bit
+  if flags & 8
+    if flags & 1
       wait_previous(..) ?
     signal_current(..) ?
 
@@ -87,14 +85,11 @@ fn wv_receive(job, packet:bytes, declared invalid external) -> result
   finish:
   state(job, ..) else aborted
   guard coded == channels else missing
-  bit = pending & 4
-  guard bit != 0 else publish
-  bit = pending & 1
-  if bit
+  guard pending & 4 != 0 else publish
+  if pending & 1
     wait_previous(job) else aborted
   translate(job, channels, 0, 4, 1) else aborted
-  bit = pending & 2
-  guard bit != 0 else publish
+  guard pending & 2 != 0 else publish
   signal_current(job) else aborted
   publish:
   publish_frame(frame) else external_result

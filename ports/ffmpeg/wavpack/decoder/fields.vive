@@ -132,8 +132,7 @@ fn wv_hybrid_fields(data, edit state, stereo bitrate)
   ch += 1
   guard ch < channels -> delta, done
   clear:
-  at = ch * 28 + 24
-  state.u32le[at] = 0
+  state.u32le[ch * 28 + 24] = 0
   ch += 1
   guard ch >= channels else clear
   done:

@@ -45,8 +45,7 @@ fn wv_encoder_block(channels channel fmt depth hz) -> next flags
   term += 7
   term <<= 18
   header |= term
-  step = channels - channel
-  if step == 1
+  if channels - channel == 1
     header |= 4
     step = 1
     goto mark
@@ -121,8 +120,7 @@ fn wv_encoder_frame(job channels samples fmt depth hz, edit index, padding inval
       input(.., 0, code) ?
       guard code == 0 else failed
       drop(code)
-      remaining = next - channel
-      if remaining == 2
+      if next - channel == 2
         remaining = channel + 1
         invoke input(job, remaining, 1, code) ?
         guard code == 0 else failed
