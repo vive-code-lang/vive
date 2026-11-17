@@ -60,6 +60,7 @@ fn bmp_decode_header(src:bytes, logical) -> declared effective offset info width
 fn bmp_decode_format(bpp comp offset dib red green blue alpha) -> format status
   fmt = 14
   result = 0
+  on fail goto bad_mask
   if bpp != 32
     if bpp != 24
       guard bpp != 16 else depth16
@@ -86,33 +87,33 @@ fn bmp_decode_format(bpp comp offset dib red green blue alpha) -> format status
     if comp != 0
       guard comp == 3 else unsupported_format
       if red == 0xf800
-        guard green == 0x07e0, blue == 0x001f else bad_mask
+        guard green == 0x07e0, blue == 0x001f
         fmt = 10
         goto done
       guard red == 0x7c00 else mr444
-      guard green == 0x03e0, blue == 0x001f else bad_mask
+      guard green == 0x03e0, blue == 0x001f
     fmt = 9
     goto done
     mr444:
-    guard red == 0x0f00, green == 0x00f0, blue == 0x000f else bad_mask
+    guard red == 0x0f00, green == 0x00f0, blue == 0x000f
     fmt = 11
     goto done
   if comp != 3
     fmt = 0
     goto done
   if red == 0xff000000
-    guard green == 0x00ff0000, blue == 0x0000ff00 else bad_mask
+    guard green == 0x00ff0000, blue == 0x0000ff00
     select.eq(fmt, alpha, 0, 3, 2)
     goto done
   if red == 0x00ff0000
-    guard green == 0x0000ff00, blue == 0x000000ff else bad_mask
+    guard green == 0x0000ff00, blue == 0x000000ff
     fmt = alpha == 0
     goto done
   if red == 0x0000ff00
-    guard green == 0x00ff0000, blue == 0xff000000 else bad_mask
+    guard green == 0x00ff0000, blue == 0xff000000
     select.eq(fmt, alpha, 0, 5, 4)
     goto done
-  guard red == 0x000000ff, green == 0x0000ff00, blue == 0x00ff0000 else bad_mask
+  guard red == 0x000000ff, green == 0x0000ff00, blue == 0x00ff0000
   select.eq(fmt, alpha, 0, 7, 6)
   goto done
   bad_mask:

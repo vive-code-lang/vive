@@ -34,14 +34,15 @@ private fn events(edit buffer:RealTextBuffer, edit duration, invalid nomem) -> s
   let n kind found has_end pts end
   unpack(buffer, job)
   read:
-  chunk(..) else broken
+  on fail goto broken
+  chunk(..) ?
   if n != 0
     guard n < 0x8000000000000000 else native_error
     if kind == 2
-      present(..) else broken
-      guard found == 0 else broken
+      present(..) ?
+      guard found == 0
       drop(found)
-      attr_clock(job, 0, found, span) else broken
+      invoke attr_clock(job, 0, found, span) ?
       if found != 0
         sext(duration, span, 32)
       save_header(..) else allocation
@@ -52,8 +53,8 @@ private fn events(edit buffer:RealTextBuffer, edit duration, invalid nomem) -> s
       goto reset
     insert(job, 0) else allocation
     # The native demuxer reads end before begin, including their errno effects.
-    attr_clock(job, 1, has_end, end) else broken
-    attr_clock(job, 2, found, pts) else broken
+    invoke attr_clock(job, 1, has_end, end) ?
+    invoke attr_clock(job, 2, found, pts) ?
     span = duration
     guard has_end != 0 else emit
     high = end ^ 0x8000000000000000
@@ -62,13 +63,13 @@ private fn events(edit buffer:RealTextBuffer, edit duration, invalid nomem) -> s
     guard high <= 0x7fffffffffffffff else emit
     span = high
     emit:
-    stamp(.., span) else broken
+    stamp(.., span) ?
     drop has_end, end, found, pts, span
     reset:
-    clear(..) else broken
+    clear(..) ?
     drop n, kind
     goto read
-  finish(..) else broken
+  finish(..) ?
   code = 0
   goto done
   native_error:

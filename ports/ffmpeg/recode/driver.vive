@@ -15,14 +15,15 @@ private fn rec_feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:
   guard accepted == limit -> close_active, read_packet
   read_packet:
   invoke rec_read_packet(input, empty, p, index, why) else read_event
+  on fail goto bad_active
   if index != stream
     drop(index)
-    invoke discard_packet(p, empty) else bad_active
+    invoke discard_packet(p, empty) ?
     goto read
   drop(index)
   rec_submit_packet(..) -> sent_packet, not_sent
   sent_packet:
-  invoke release_sent(sent, empty) else bad_active
+  invoke release_sent(sent, empty) ?
   goto read
   not_sent:
   guard why == 1 else abandon_pending
@@ -31,7 +32,7 @@ private fn rec_feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:
   rec_submit_frame(.., issue) else abandon_retry
   if accepted != limit
     rec_retry_packet(..) -> sent_packet, not_sent
-  invoke rec_drop_retry(..) else bad_active
+  invoke rec_drop_retry(..) ?
   goto close_active
   abandon_pending:
   invoke rec_drop_pending(..) -> bad_active, bad_active
@@ -62,7 +63,7 @@ private fn rec_feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:
   flush_refused:
   guard why == 1 else maybe_eof
   drop(why)
-  invoke rec_decode_frame(d, shell, decoded, why) else bad_active
+  invoke rec_decode_frame(d, shell, decoded, why) ?
   rec_submit_frame(.., issue) else classify_active
   guard accepted == limit -> close_active, flush
 

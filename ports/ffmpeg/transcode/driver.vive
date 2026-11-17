@@ -35,14 +35,15 @@ private fn pump(edit input, edit decoder, edit output, edit empty:EmptyPacket, e
   total = 0
   read:
   packet_read(..) else input_ended
+  on fail goto failed
   if index != chosen
     drop(index)
-    discard_packet(..) else failed
+    discard_packet(..) ?
     goto read
   drop(index)
   send:
   packet_send(..) else not_sent
-  release_sent(..) else failed
+  release_sent(..) ?
   goto read
   not_sent:
   if why == 1
@@ -50,11 +51,11 @@ private fn pump(edit input, edit decoder, edit output, edit empty:EmptyPacket, e
     emit_one(..) else discard_error
     total += 1
     guard total == limit else send
-    discard_packet(..) else failed
+    discard_packet(..) ?
     goto done
     discard_error:
     discard_packet(..) -> failed, failed
-  discard_packet(..) else failed
+  discard_packet(..) ?
   goto finish_prefix
 
   # An input error does not turn into a successful EOF. Emit only already available frames.
@@ -63,7 +64,7 @@ private fn pump(edit input, edit decoder, edit output, edit empty:EmptyPacket, e
   finish_prefix:
   drop(why)
   error_frames:
-  emit_one(..) else failed
+  emit_one(..) ?
   total += 1
   guard total == limit -> failed, error_frames
 
@@ -83,16 +84,16 @@ private fn pump(edit input, edit decoder, edit output, edit empty:EmptyPacket, e
   not_flushed:
   if why == 1
     drop(why)
-    emit_one(..) else failed
+    emit_one(..) ?
     total += 1
     guard total == limit -> done, flush
-  guard why == 0 else failed
+  guard why == 0
   drop(why)
   drain:
   if try emit_one(..)
     total += 1
     guard total == limit -> done, drain
-  guard why == 0 else failed
+  guard why == 0
   done:
   return total
   failed:

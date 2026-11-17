@@ -261,14 +261,15 @@ fn sws_gray_resize(edit src:bytes, edit dst:mutbytes, fmt mode sw sh dw dh ss ds
   while channel < channels
     guard fmt == 2, dw < sw else horizontal
     gray8_fits(xplan, .., px, nx, groups) else horizontal
-    gray8_pack(xplan, dw, px, groups) else drop_mid
-    gray8_horizontal(src, mid, xplan, .., px, groups) else drop_mid
+    on fail goto drop_mid
+    invoke gray8_pack(xplan, dw, px, groups) ?
+    gray8_horizontal(src, mid, xplan, .., px, groups) ?
     drop(groups)
     goto vertical
     horizontal:
-    gray_horizontal(src, mid, xplan, sh, dw, ss, px, nx, ..) else drop_mid
+    gray_horizontal(src, mid, xplan, sh, dw, ss, px, nx, ..) ?
     vertical:
-    gray_vertical(dst, mid, yplan, dw, dh, ds, py, ny, ..) else drop_mid
+    gray_vertical(dst, mid, yplan, dw, dh, ds, py, ny, ..) ?
     channel += 1
   drop mid, yplan, xplan
   return

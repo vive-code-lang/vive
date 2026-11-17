@@ -146,41 +146,42 @@ fn wv_file_open(h eof invalid unsupported external unknown) -> status
   identity = h
   pack(item, identity)
   drop(rc)
-  wv_file_needs_metadata(flags, 0, scan) else abandoned
+  on fail goto abandoned
+  invoke wv_file_needs_metadata(flags, 0, scan) ?
   if scan == 0
     kind = 2
     off = 0
     goto stream_parameters
   kind = 1
   amount = size + 32
-  reserve(h, amount, 0, off, rc) else abandoned
+  invoke reserve(h, amount, 0, off, rc) ?
   guard rc == 0 else rejected
   drop(rc)
-  read_payload(h, off, size, 1, .., rc) else abandoned
+  read_payload(h, off, size, 1, .., rc) ?
   guard rc == 0 else rejected
   drop(rc)
   stream_parameters:
   primary = 1
-  inspect(h, off, primary, .., rc) else abandoned
+  inspect(h, off, primary, .., rc) ?
   guard rc == 0 else rejected
   select.eq(duration, total, 0xffffffff, unknown, total)
   drop(rc)
-  declare(.., 2, 64, 0, 1, rc) else abandoned
+  declare(.., 2, 64, 0, 1, rc) ?
   guard rc == 0 else rejected
-  layout(..) else abandoned
+  layout(..) ?
   if mask == 0
-    assign_channels(h, channels) else abandoned
+    invoke assign_channels(h, channels) ?
     goto after_layout
-  assign_speakers(..) else abandoned
+  assign_speakers(..) ?
   after_layout:
-  position(h, end, tag) else abandoned
-  saved(.., mark, seekable) else abandoned
+  invoke position(h, end, tag) ?
+  saved(.., mark, seekable) ?
   guard seekable != 0 else finish
   tags:
-  tags(..) else abandoned
+  tags(..) ?
   if count == 0
-    id3(..) else abandoned
-  restore(h, end) else abandoned
+    id3(..) ?
+  invoke restore(h, end) ?
   finish:
   firstdata = pos + 32
   save_first(..) else external_result

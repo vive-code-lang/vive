@@ -36,13 +36,14 @@ fn sun_decode_frame(job, src:bytes, invalid unsupported) -> code
   acquire(job, code) else done
   owner = job
   pack(frame, owner)
-  project(job, 0, ..) else cancel
+  on fail goto cancel
+  project(job, 0, ..) ?
   if mode != 2
     writable(job, 1, code) else drop_error
     goto setup
-  project(job, 1, 1024, 1) else cancel
+  invoke project(job, 1, 1024, 1) ?
   writable(job, 2, code) else drop_error
-  colors(job, n) else cancel
+  invoke colors(job, n) ?
   setup:
   at = start
   held = 0
@@ -53,7 +54,7 @@ fn sun_decode_frame(job, src:bytes, invalid unsupported) -> code
   at = h *% pitch +% start
   goto finish
   rows:
-  row(..) else cancel
+  row(..) ?
   at = next
   held = left
   seed = value
@@ -61,7 +62,7 @@ fn sun_decode_frame(job, src:bytes, invalid unsupported) -> code
   y +%= 1
   guard y >= h else rows
   finish:
-  guard held == 0 else cancel
+  guard held == 0
   code = at
   unpack(frame, owner)
   publish(owner) -> done, done

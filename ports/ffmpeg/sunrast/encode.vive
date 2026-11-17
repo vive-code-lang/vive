@@ -14,17 +14,18 @@ extern c discard(job) = ff_sun_packet_drop
 
 fn sun_encode_frame(job w h mode rle invalid) -> code
   let len pitch raw next saved held, packet:RasterPacket
-  guard 0 < w, 0 < h, 0 < mode, mode <= 4 else bad
+  on fail goto bad
+  guard 0 < w, 0 < h, 0 < mode, mode <= 4
   select.eq(depth, mode, 4, 24, 8)
   select.eq(depth, mode, 1, 1, depth)
-  sun_layout(.., len, pitch) else bad
+  sun_layout(.., len, pitch) ?
   select.eq(pal, mode, 2, 1024, 0)
-  input(job, len, h, pal) else bad
+  invoke input(job, len, h, pal) ?
   select.eq(start, pal, 0, 32, 800)
   kind = rle +% 1
-  invoke byte_extent(h, pitch, 2147483583, raw) else bad
+  invoke byte_extent(h, pitch, 2147483583, raw) ?
   cap = raw *% kind +% start
-  guard cap <= 2147483583 else bad
+  guard cap <= 2147483583
   acquire(job, cap, code) else done
   owner = job
   pack(packet, owner)

@@ -298,14 +298,15 @@ private fn flac_lpc(edit src, edit pos, count, edit order, edit samples, bias sp
   guard shift <= 15
   owner.new(coeffs, order) ?
   i = 0
+  on fail goto release
   repeat
-    bits_signed(.., prec, coeff) else release
-    owner.store(coeffs, i, coeff) else release
+    bits_signed(.., prec, coeff) ?
+    owner.store(coeffs, i, coeff) ?
     drop(coeff)
     i += 1
   until i >= order
-  flac_residual(..) else release
-  flac_lpc_predict(..) else release
+  flac_residual(..) ?
+  flac_lpc_predict(..) ?
   drop(coeffs)
   return
   release:

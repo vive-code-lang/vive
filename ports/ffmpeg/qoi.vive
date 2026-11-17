@@ -124,8 +124,9 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
   written = 0
   pos = 14
   chunk:
+  on fail goto discard
   if written < limit
-    qoi_next(.., op) else discard
+    qoi_next(.., op) ?
     run = 1
     if op != 0xfe
       guard op != 0xff else rgba
@@ -133,14 +134,14 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
       guard op >= 0x80 else diff
       guard op < 0xc0 -> luma, repeated
     static for item in [r, g, b]
-      qoi_next(.., item) else discard
+      qoi_next(.., item) ?
     goto ready
     rgba:
     static for item in [r, g, b, a]
-      qoi_next(.., item) else discard
+      qoi_next(.., item) ?
     goto ready
     index:
-    owner.load(tmp, table, op) else discard
+    owner.load(tmp, table, op) ?
     r = tmp >> 24
     g = tmp >> 16 & 0xff
     b = tmp >> 8 & 0xff
@@ -154,7 +155,7 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
     b = b +% (op & 0x03) -% 2 & 0xff
     goto ready
     luma:
-    qoi_next(..) else discard
+    qoi_next(..) ?
     dg = (op & 0x3f) -% 32
     tmp = byte >> 4
     r = r +% dg +% tmp -% 8 & 0xff
@@ -164,19 +165,19 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
     repeated:
     run = op -% 0xbf
     ready:
-    guard run *% components +% written <= limit else discard
-    qoi_pack(..) else discard
-    qoi_hash(..) else discard
-    owner.store(table, slot, px) else discard
+    guard run *% components +% written <= limit
+    qoi_pack(..) ?
+    qoi_hash(..) ?
+    owner.store(table, slot, px) ?
     drop slot, px
     alpha = a
     guard ch == 3 else emit
     alpha = 0xff
     emit:
     static for field in [r, g, b]
-      qoi_put(dst, offset, field) else discard
+      invoke qoi_put(dst, offset, field) ?
     if components != 3
-      qoi_put(dst, offset, alpha) else discard
+      invoke qoi_put(dst, offset, alpha) ?
     written +%= components
     left -%= 1
     guard left == 0, written != limit else continued
@@ -190,7 +191,7 @@ private fn qoi_decode_rows(edit src, edit dst, width height ch stride components
     continued:
     run -%= 1
     guard run == 0 -> chunk, emit
-  guard pos == end else discard
+  guard pos == end
   drop(table)
   return written
   discard:
@@ -289,10 +290,11 @@ fn qoi_encode_frame(edit src, edit dst, width height stride components reverse s
   owner.new(table, 64) else failed
   pos = 0
   tag = 0x716f6966
+  on fail goto discard
   static for item in [tag, width, height]
-    qoi_write_be32(.., item) else discard
-  qoi_put(.., components) else discard
-  qoi_put(.., space) else discard
+    qoi_write_be32(.., item) ?
+  qoi_put(.., components) ?
+  qoi_put(.., space) ?
   r = 0
   g = 0
   b = 0
@@ -309,18 +311,18 @@ fn qoi_encode_frame(edit src, edit dst, width height stride components reverse s
   next:
   guard done < pixels else last_run
   static for item in [r, g, b]
-    qoi_next(src, cursor, size, item) else discard
+    invoke qoi_next(src, cursor, size, item) ?
   if components != 3
-    qoi_next(src, cursor, size, a) else discard
-  qoi_pack(..) else discard
+    invoke qoi_next(src, cursor, size, a) ?
+  qoi_pack(..) ?
   if prev == px
     drop(px)
     run += 1
     guard run == 62 else advance
-    qoi_flush(..) else discard
+    qoi_flush(..) ?
     goto advance
-  qoi_flush(..) else discard
-  qoi_changed(..) else discard
+  qoi_flush(..) ?
+  qoi_changed(..) ?
   prev = px
   drop(px)
   pr = r
@@ -341,15 +343,15 @@ fn qoi_encode_frame(edit src, edit dst, width height stride components reverse s
   left = width
   goto next
   last_run:
-  qoi_flush(..) else discard
+  qoi_flush(..) ?
   tag = 0
   i = 0
   repeat
-    qoi_put(.., tag) else discard
+    qoi_put(.., tag) ?
     i += 1
   until i >= 7
   tag = 1
-  qoi_put(.., tag) else discard
+  qoi_put(.., tag) ?
   drop(table)
   return pos
   discard:
