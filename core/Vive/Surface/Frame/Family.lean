@@ -28,9 +28,14 @@ def familyHeader : Parse Family := do
         let t ← Surface.take
         if t.text.startsWith "\"" then
           if let .error e := Core.ByteLiterals.decode t.text then Surface.syntaxError t e
-        else unless Identifier.valid t.text || t.text.front.isDigit do
-          Surface.syntaxError t "expected a symbol, integer, or byte literal"
-        row := row.push t.text
+          row := row.push t.text
+        else if Identifier.valid t.text then
+          let mut symbol := t.text
+          while ← Surface.accept "." do
+            symbol := symbol ++ "." ++ (← Surface.identifier).text
+          row := row.push symbol
+        else if t.text.front.isDigit then row := row.push t.text
+        else Surface.syntaxError t "expected a symbol, integer, or byte literal"
       if tuple then Surface.expect ")"
       rows := rows.push row
       if ← Surface.accept "]" then break

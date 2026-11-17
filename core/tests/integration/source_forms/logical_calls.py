@@ -37,6 +37,20 @@ def observe(fn, *inputs):
 def main():
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
+fn caller(xb yb) -> sum difference input
+  let x y result:f64
+  fp.from_bits(x, xb)
+  fp.from_bits(y, yb)
+  static for (op, dst) in [(fp.add, sum), (fp.sub, difference)]
+    op(result, x, y)
+    dst = result.bits
+  input = y.bits
+""", [WORD, WORD])
+        assert observe(fn, 0x4008000000000000, 0x3ff0000000000000) == (
+            0x4010000000000000, 0x4000000000000000, 0x3ff0000000000000)
+
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
 private fn product<T:float>(x y:T) -> out:T = x * y
 private fn compute(val xb yb:word) -> out:f32
   let x y:f32
