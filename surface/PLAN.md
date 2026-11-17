@@ -525,3 +525,15 @@ its recorded pins. Source/cache13 and native/archive20 gates are separately
 qualified. The frozen56f6 old-tools refusal remains the pre-change baseline.
 Next finish pairedD275 after canonical peer273/274 and publish the checkpoint.
 No open generic ABI/kind system, performance or whole-agent gain follows.
+
+## Following slice: reusable public Source schemes
+
+The [bounded design](design/public-numeric-schemes.md) reuses exact closed
+instantiation across captured Source imports. It requires explicit deferred
+public definitions, fail-closed definition-level purity/name/graph checks,
+separate scheme API/context and full body-dependency freshness. Private unused
+refusals, public concrete ABI and instance budgets remain. Freeze independent
+client/control histories before implementation. Contextual literal probes
+rejected an earlier overbroad hypothesis; preserve that counterexample instead
+of promising universal all-domain bodies. Source scheme reuse is not a generic
+compiled-artifact ABI or a measured token/performance gain.
