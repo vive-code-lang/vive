@@ -1,0 +1,6 @@
+module generic_max;
+pub domain Count = 0..2;
+pub domain Byte = 0..255;
+bump[T](n:T)->T { return n+1; }
+pub run_count(n:Count)->Count { return bump(n); }
+pub run_byte(n:Byte)->Byte { return bump(n); }

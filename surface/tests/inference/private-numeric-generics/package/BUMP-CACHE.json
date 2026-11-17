@@ -1,0 +1,16 @@
+{
+ "schema":"private-template-body-bound-cache-1",
+ "status":"independent additive pre-target forecast; no execution",
+ "source":"bump-cache.vive",
+ "manifest":"vive.toml (unchanged existing package manifest, modulegeneric_max/source.vive)",
+ "source_change":{"replace_exact":"pub run_count(n:Count)->Count { return bump(n); }","with":"pub run_count(n:Byte)->Byte { return bump(n); }"},
+ "private_body_unchanged":"bump[T](n:T)->T { return n+1; }",
+ "existing_Byte_instance":"pub run_byte(n:Byte)->Byte { return bump(n); }",
+ "steps":[
+  {"id":"initial-Count","source":"original","entry":"generic_max.run_count","inputs":[2],"expected_exit":0,"expected":{"status":"err","result":null}},
+  {"id":"caller-Byte","source":"changed","entry":"generic_max.run_count","inputs":[2],"expected_exit":0,"expected":{"status":"ok","result":3}},
+  {"id":"restored-Count","source":"original","entry":"generic_max.run_count","inputs":[2],"expected_exit":0,"expected":{"status":"err","result":null}}
+ ],
+ "causality":"Input2 is valid in BOTH Count0..2 andByte0..255. Count's private bump intermediate3 traps, Byte's3 fits. Byte instance already exists in the initial program; only run_count's parameter/result contract changes. Therefore results exercise private instantiated-body bounds/context invalidation rather than only rejecting a changed public input.",
+ "limits":["One fresh owned cache reused for exactly three actual package Reference runs; each run may auto-admit, no extra check process required.","Explicit prebuilt VIVE_PACKAGE_CORE only; no compiler/native/archive/build action.","Both source variants retain exactly the same private body and existing Byte wrapper; restore original exact bytes.","No guessed hit counts, cache-corruption theorem, physical lifecycle/order/timing or token/performance claim.","Additive fixture only; previous22PLAN/originalmax sources/oracles and receipts remain unchanged."]
+}
