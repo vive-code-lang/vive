@@ -4,6 +4,8 @@
 #include <stdbool.h>
 #include <stddef.h>
 #include <stdint.h>
+#include "avc_cabac_residual.h"
+#include "avc_cabac_residual_luma.h"
 
 bool ff_vive_avc_cabac_slice(uint64_t picture, uint64_t address, uint64_t *slice);
 bool ff_vive_avc_cabac_type(uint64_t picture, uint64_t address, uint64_t *type);

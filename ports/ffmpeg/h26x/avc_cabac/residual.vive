@@ -1,0 +1,169 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# AVC CABAC residuals from FFmpeg h264_cabac.c, copyright 2003 Michael Niedermayer.
+import ../hevc_cabac/arithmetic.vive
+import ../hevc_cabac/syntax.vive
+
+places: word
+arithmetic wrapping
+
+private table cbf_base u16
+  85 89 93 97 101 1012 460 464 468 1016 472 476 480 1020
+end
+private table significant_base u16
+  105 120 134 149 152 402 484 499 513 660 528 543 557 718
+  277 292 306 321 324 436 776 791 805 675 820 835 849 733
+end
+private table last_base u16
+  166 181 195 210 213 417 572 587 601 690 616 631 645 748
+  338 353 367 382 385 451 864 879 893 699 908 923 937 757
+end
+private table absolute_base u16
+  227 237 247 257 266 426 952 962 972 708 982 992 1002 766
+end
+private table significant_8x8 u8
+  0 1 2 3 4 5 5 4 4 3 3 4 4 4 5 5
+  4 4 4 4 3 3 6 7 7 7 8 9 10 9 8 7
+  7 6 11 12 13 11 6 7 8 9 14 10 9 8 6 11
+  12 13 11 6 9 14 10 9 11 12 13 11 14 10 12
+  0 1 1 2 2 3 3 4 5 6 7 7 7 8 4 5
+  6 9 10 10 8 11 12 11 9 9 10 10 8 11 12 11
+  9 9 10 10 8 11 12 11 9 9 10 10 8 13 13 9
+  9 10 10 8 13 13 9 9 10 10 14 14 14 14 14
+end
+private table last_8x8 u8
+  0 1 1 1 1 1 1 1 1 1 1 1 1 1 1 1
+  2 2 2 2 2 2 2 2 2 2 2 2 2 2 2 2
+  3 3 3 3 3 3 3 3 4 4 4 4 4 4 4 4
+  5 5 5 5 6 6 6 6 7 7 7 7 8 8 8
+end
+
+private fn residual_cbf cache:bytes cat n at dc left top -> ctx
+  if dc != 0
+    if cat == 3
+      shift = 6 + n - 49
+    else
+      shift = 8 + n - 48
+    a = (left >> shift) & 1
+    b = (top >> shift) & 1
+  else
+    a = cache[at - 1] != 0
+    b = cache[at - 8] != 0
+  base = cat
+  invoke cbf_base base ?
+  return base + a + (b << 1)
+
+# A bit marks each significant coefficient's scan position. The last flag
+# terminates before the implicit final position; levels are read in reverse.
+private fn residual_significance src:bytes edit states:mutbytes edit pos lo r, cap unchecked field cat size chroma422 -> mask count
+  slot = field * 14 + cat
+  sig, last = slot, slot
+  invoke significant_base sig ?
+  invoke last_base last ?
+  i = bits = hits = 0
+  while i < (size - 1)
+    a, b = i, i
+    if size == 64
+      a += field * 63
+      invoke significant_8x8 a ?
+      invoke last_8x8 b ?
+    else if chroma422 != 0
+      a = min(2, i >> 1)
+      b = a
+    found = context_bit(src, edit states, edit pos, edit lo, edit r, sig + a, cap, unchecked)?
+    if found != 0
+      bits |= 1 << i
+      hits += 1
+      stop = context_bit(src, edit states, edit pos, edit lo, edit r, last + b, cap, unchecked)?
+      if stop != 0 return bits, hits
+    i += 1
+  return bits | (1 << i), hits + 1
+
+# Node zero through three counts preceding unit levels. Nodes four through
+# seven instead track the occurrence of earlier magnitudes greater than one.
+private fn residual_level src:bytes edit states:mutbytes edit pos lo r node, cap unchecked base chroma422 -> value
+  first = if node < 4 then node + 1 else 0
+  greater = context_bit(src, edit states, edit pos, edit lo, edit r, base + first, cap, unchecked)?
+  magnitude = 1
+  if greater == 0
+    if node < 3
+      node += 1
+    goto sign
+  index = max(5, node + 2)
+  if node < 4
+    index = 5
+  else if chroma422 != 0
+    index = min(8, index)
+  node = if node < 4 then 4 else min(7, node + 1)
+  magnitude = 2
+  while magnitude < 15
+    more = context_bit(src, edit states, edit pos, edit lo, edit r, base + index, cap, unchecked)?
+    guard more != 0 else sign
+    magnitude += 1
+  width = 0
+  prefix:
+  one = arithmetic_bypass(src, edit pos, edit lo, r, cap, unchecked)?
+  if one != 0 && width < 23
+    width += 1
+    goto prefix
+  magnitude = 1
+  while width != 0
+    one = arithmetic_bypass(src, edit pos, edit lo, r, cap, unchecked)?
+    magnitude = (magnitude << 1) | one
+    width -= 1
+  magnitude += 14
+  sign:
+  negative = arithmetic_bypass(src, edit pos, edit lo, r, cap, unchecked)?
+  if negative != 0 return 0 - magnitude
+  return magnitude
+
+private fn residual_count edit cache:mutbytes at size count
+  cache[at] = count
+  if size == 64
+    cache[at + 1] = count
+    cache[at + 8] = count
+    cache[at + 9] = count
+
+fn avc_cabac_residual src:bytes edit states cache block:mutbytes scan quant:bytes initial range end unchecked field cat n at size dc chroma422 chroma444 shift big left top -> low span consumed cbp
+  lo, r, pos, flag = initial, range, 0, 0
+  if dc != 0 || cat != 5 || chroma444 != 0
+    ctx = residual_cbf(cache, cat, n, at, dc, left, top)?
+    present = context_bit(src, edit states, edit pos, edit lo, edit r, ctx, end, unchecked)?
+    if present == 0
+      residual_count(edit cache, at, size, 0)?
+      return lo, r, pos, flag
+  mask, count = residual_significance(src, edit states, edit pos, edit lo, edit r, end, unchecked, field, cat, size, chroma422)?
+  residual_count(edit cache, at, size, count)?
+  if dc != 0
+    if cat == 3
+      flag = 0x40 << (n - 49)
+    else
+      flag = 0x100 << (n - 48)
+  base = cat
+  invoke absolute_base base ?
+  node = 0
+  while mask != 0
+    clz leading mask
+    i = 63 - leading
+    mask ^= 1 << i
+    j = scan[i]
+    level = residual_level(src, edit states, edit pos, edit lo, edit r, edit node, end, unchecked, base, chroma422)?
+    if dc == 0
+      atq = j << 2
+      if big == 0
+        q = Word(quant.u32le[atq])
+      else
+        q = Word(quant.u32be[atq])
+      rounded = (level * q + 32) & 0xffffffff
+      sar level rounded 6 32
+    address = j << (shift + 1)
+    if shift == 0
+      if big == 0
+        block.u16le[address] = level & 0xffff
+      else
+        block.u16be[address] = level & 0xffff
+    else
+      if big == 0
+        block.u32le[address] = level & 0xffffffff
+      else
+        block.u32be[address] = level & 0xffffffff
+  return lo, r, pos, flag
