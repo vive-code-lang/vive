@@ -1,0 +1,38 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Common AVC partition geometry in FFmpeg's eight-slot-wide prediction cache.
+places: word
+arithmetic wrapping
+
+fn avc_partition_slot index -> slot
+  return 12 + (index & 1) + ((index & 2) << 2) + ((index & 4) >> 1) + ((index & 8) << 1)
+
+fn avc_macro_partitions mode -> predictor width height step count
+  if mode & 8 return 0, 4, 4, 0, 1
+  if mode & 16 return 1, 4, 2, 8, 2
+  return 2, 2, 4, 4, 2
+
+fn avc_sub_dimensions mode -> width height
+  width = if mode & 24 then 2 else 1
+  height = if mode & 40 then 2 else 1
+
+fn avc_sub_transform types direct8 -> allowed
+  mask = if direct8 then 0x70 else 0x170
+  for part in 0..4
+    if (types >> (part << 4)) & mask return 0
+  return 1
+
+fn avc_ref_rectangle edit dst:mutbytes at width height value first
+  for row in 0..height
+    start = if row == 0 then first else 0
+    for col in start..width
+      dst[at + row * 8 + col] = value & 255
+
+fn avc_mv_rectangle edit dst:mutbytes at width height x y big
+  vx, vy = x & 65535, y & 65535
+  for row in 0..height
+    for col in 0..width
+      pos = (at + row * 8 + col) << 2
+      if big
+        write dst[pos] u16be(vx, vy)
+      else
+        write dst[pos] u16le(vx, vy)

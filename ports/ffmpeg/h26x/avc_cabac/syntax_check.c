@@ -4,6 +4,7 @@
 #include <string.h>
 #include "libavcodec/h264_cabac.c"
 #define ff_h264_init_cabac_states checked_init
+static void checked_init(const H264Context *h, H264SliceContext *sl);
 #define decode_cabac_field_decoding_flag checked_field
 #define decode_cabac_intra_mb_type checked_intra
 #define decode_cabac_mb_skip checked_skip
@@ -16,6 +17,42 @@
 #define decode_cabac_mb_ref checked_ref
 #define decode_cabac_mb_mvd checked_mvd
 #include "avc_cabac_adapter.h"
+
+/* These three public Surface procedures are inlined into larger production
+ * workers. The direct oracle exports them individually. */
+#define AVC_PROBE_INPUT const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t, uint64_t, uint64_t
+#define AVC_PROBE_OUTPUT uint64_t *, uint64_t *, uint64_t *, uint64_t *
+bool vive_avc_cabac_intra4(AVC_PROBE_INPUT, uint64_t, AVC_PROBE_OUTPUT);
+bool vive_avc_cabac_intra_type(AVC_PROBE_INPUT, uint64_t, uint64_t, uint64_t, uint64_t, uint64_t, AVC_PROBE_OUTPUT);
+FFViveAvcNeighbors vive_avc_cabac_chroma_mode;
+#undef AVC_PROBE_INPUT
+#undef AVC_PROBE_OUTPUT
+static int decode_cabac_intra_mb_type(H264SliceContext *sl, int base, int intra)
+{
+    AVCBinResult io = { .input = ff_vive_avc_cabac_input(sl->h264, &sl->cabac) };
+    av_assert0(vive_avc_cabac_intra_type(AVC_INPUT(sl, io), base, intra, sl->left_type[LTOP],
+                                        sl->top_type, sl->cabac.bytestream - sl->cabac.bytestream_start,
+                                        AVC_OUTPUT(io)));
+    return avc_cabac_result(sl, &io);
+}
+
+static int decode_cabac_mb_intra4x4_pred_mode(H264SliceContext *sl, int prediction)
+{
+    AVCBinResult io = { .input = ff_vive_avc_cabac_input(sl->h264, &sl->cabac) };
+    av_assert0(vive_avc_cabac_intra4(AVC_INPUT(sl, io), prediction, AVC_OUTPUT(io)));
+    return avc_cabac_result(sl, &io);
+}
+
+static int decode_cabac_mb_chroma_pre_mode(const H264Context *h, H264SliceContext *sl)
+{
+    AVCBinResult io = { .input = ff_vive_avc_cabac_input(sl->h264, &sl->cabac) };
+    unsigned left = sl->left_type[LTOP] ? h->chroma_pred_mode_table[sl->left_mb_xy[0]] : 0;
+    unsigned top = sl->top_type ? h->chroma_pred_mode_table[sl->top_mb_xy] : 0;
+    av_assert0(vive_avc_cabac_chroma_mode(AVC_INPUT(sl, io), left, top, AVC_OUTPUT(io)));
+    return avc_cabac_result(sl, &io);
+}
+
+
 #undef ff_h264_init_cabac_states
 #undef decode_cabac_field_decoding_flag
 #undef decode_cabac_intra_mb_type

@@ -40,15 +40,6 @@ static int decode_cabac_field_decoding_flag(const H264Context *h, H264SliceConte
     return avc_cabac_result(sl, &io);
 }
 
-static int decode_cabac_intra_mb_type(H264SliceContext *sl, int base, int intra)
-{
-    AVCBinResult io = { .input = ff_vive_avc_cabac_input(sl->h264, &sl->cabac) };
-    av_assert0(vive_avc_cabac_intra_type(AVC_INPUT(sl, io), base, intra, sl->left_type[LTOP],
-                                        sl->top_type, sl->cabac.bytestream - sl->cabac.bytestream_start,
-                                        AVC_OUTPUT(io)));
-    return avc_cabac_result(sl, &io);
-}
-
 bool ff_vive_avc_cabac_slice(uint64_t picture, uint64_t address, uint64_t *slice)
 {
     const H264Context *h = (const H264Context *)(uintptr_t)picture;
@@ -70,22 +61,6 @@ static int decode_cabac_mb_skip(const H264Context *h, H264SliceContext *sl, int 
                                   h->mb_stride, FRAME_MBAFF(h), MB_FIELD(sl), FIELD_PICTURE(h),
                                   sl->slice_num, sl->slice_type_nos == AV_PICTURE_TYPE_B,
                                   AVC_OUTPUT(io)));
-    return avc_cabac_result(sl, &io);
-}
-
-static int decode_cabac_mb_intra4x4_pred_mode(H264SliceContext *sl, int prediction)
-{
-    AVCBinResult io = { .input = ff_vive_avc_cabac_input(sl->h264, &sl->cabac) };
-    av_assert0(vive_avc_cabac_intra4(AVC_INPUT(sl, io), prediction, AVC_OUTPUT(io)));
-    return avc_cabac_result(sl, &io);
-}
-
-static int decode_cabac_mb_chroma_pre_mode(const H264Context *h, H264SliceContext *sl)
-{
-    AVCBinResult io = { .input = ff_vive_avc_cabac_input(sl->h264, &sl->cabac) };
-    unsigned left = sl->left_type[LTOP] ? h->chroma_pred_mode_table[sl->left_mb_xy[0]] : 0;
-    unsigned top = sl->top_type ? h->chroma_pred_mode_table[sl->top_mb_xy] : 0;
-    av_assert0(vive_avc_cabac_chroma_mode(AVC_INPUT(sl, io), left, top, AVC_OUTPUT(io)));
     return avc_cabac_result(sl, &io);
 }
 

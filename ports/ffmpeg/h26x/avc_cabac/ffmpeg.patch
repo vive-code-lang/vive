@@ -21,47 +21,19 @@
  enabled libvidstab        && require_pkg_config libvidstab "vidstab >= 0.98" vid.stab/libvidstab.h vsMotionDetectInit
 --- a/libavcodec/h264_cabac.c
 +++ b/libavcodec/h264_cabac.c
-@@ -48,4 +48,5 @@
+@@ -48,4 +48,11 @@
  /* Cabac pre state table */
  
-+#if !CONFIG_LIBVIVE_AVC_CABAC
- static const int8_t cabac_context_init_I[1024][2] =
- {
-@@ -1281,4 +1282,8 @@
- }
- 
-+#else
-+#include <avc_cabac_adapter.h>
-+#endif
-+
- static av_always_inline uint16_t pack8to16(unsigned a, unsigned b)
- {
-@@ -1290,4 +1295,5 @@
- }
- 
-+#if !CONFIG_LIBVIVE_AVC_CABAC
- static int decode_cabac_field_decoding_flag(const H264Context *h, H264SliceContext *sl)
- {
-@@ -1541,4 +1547,6 @@
- }
- 
-+#endif
-+
- #define DECODE_CABAC_MB_MVD(sl, list,  n )\
- {\
-@@ -1556,4 +1564,8 @@
- }
- 
 +#if CONFIG_LIBVIVE_AVC_CABAC
++#include <avc_cabac_adapter.h>
 +#include <avc_cabac_residual_adapter.h>
 +#include <avc_cabac_residual_luma_adapter.h>
++#include <avc_cabac_prediction_adapter.h>
++#include <avc_cabac_control_adapter.h>
 +#else
- static av_always_inline int get_cabac_cbf_ctx(H264SliceContext *sl,
-                                               int cat, int idx, int max_coeff,
-@@ -1914,4 +1926,6 @@
+ static const int8_t cabac_context_init_I[1024][2] =
+ {
+@@ -2498,2 +2505,3 @@
+     return 0;
  }
- 
 +#endif
-+
- /**
-  * Decode a macroblock.
