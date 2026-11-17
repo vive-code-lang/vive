@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Registered ISO object types. Each codec name is NUL-terminated, followed by its byte.
+# Duplicate entries retain the precedence of FFmpeg 8.1.1 (libavformat/isom.c).
+table mp4_object_types u8
+  "MOV_TEXT" 0 0x08
+  "MPEG4" 0 0x20
+  "H264" 0 0x21
+  "HEVC" 0 0x23
+  "VVC" 0 0x33
+  "AAC" 0 0x40
+  "MP4ALS" 0 0x40
+  "MPEG2VIDEO" 0 0x61
+  "MPEG2VIDEO" 0 0x60
+  "MPEG2VIDEO" 0 0x62
+  "MPEG2VIDEO" 0 0x63
+  "MPEG2VIDEO" 0 0x64
+  "MPEG2VIDEO" 0 0x65
+  "AAC" 0 0x66
+  "AAC" 0 0x67
+  "AAC" 0 0x68
+  "MP3" 0 0x69
+  "MP2" 0 0x69
+  "MPEG1VIDEO" 0 0x6A
+  "MP3" 0 0x6B
+  "MJPEG" 0 0x6C
+  "PNG" 0 0x6D
+  "JPEG2000" 0 0x6E
+  "VC1" 0 0xA3
+  "DIRAC" 0 0xA4
+  "AC3" 0 0xA5
+  "EAC3" 0 0xA6
+  "DTS" 0 0xA9
+  "OPUS" 0 0xAD
+  "VP9" 0 0xB1
+  "TSCC2" 0 0xD0
+  "EVRC" 0 0xD1
+  "VORBIS" 0 0xDD
+  "DVD_SUBTITLE" 0 0xE0
+  "QCELP" 0 0xE1
+  "MPEG4SYSTEMS" 0 0x01
+  "MPEG4SYSTEMS" 0 0x02
+end
