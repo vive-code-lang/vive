@@ -1,0 +1,596 @@
+--- a/fftools/ffmpeg_mux.c
++++ b/fftools/ffmpeg_mux.c
+@@ -50,13 +50,9 @@
+ 
++#include "ffmux_output_packet.h"
++#include "ffmux_output_report.h"
++
+ static int64_t filesize(AVIOContext *pb)
+ {
+-    int64_t ret = -1;
+-
+-    if (pb) {
+-        ret = avio_size(pb);
+-        if (ret <= 0) // FIXME improve avio_size() so it works with non seekable output too
+-            ret = avio_tell(pb);
+-    }
+-
+-    return ret;
++    uint64_t size;
++    return vive_ffmpeg_mux_filesize((uintptr_t)pb, &size) ? (int64_t)size : -1;
+ }
+@@ -65,65 +61,8 @@
+ {
+-    static const char *desc[] = {
+-        [LATENCY_PROBE_DEMUX]       = "demux",
+-        [LATENCY_PROBE_DEC_PRE]     = "decode",
+-        [LATENCY_PROBE_DEC_POST]    = "decode",
+-        [LATENCY_PROBE_FILTER_PRE]  = "filter",
+-        [LATENCY_PROBE_FILTER_POST] = "filter",
+-        [LATENCY_PROBE_ENC_PRE]     = "encode",
+-        [LATENCY_PROBE_ENC_POST]    = "encode",
+-        [LATENCY_PROBE_NB]          = "mux",
++    char latency[512] = "";
++    FFMuxLatency job = {
++        pkt->opaque_ref ? (FrameData *)pkt->opaque_ref->data : NULL,
++        latency, sizeof(latency)
+     };
+-
+-    char latency[512];
+-
+-    *latency = 0;
+-    if (pkt->opaque_ref) {
+-        const FrameData *fd = (FrameData*)pkt->opaque_ref->data;
+-        int64_t         now = av_gettime_relative();
+-        int64_t       total = INT64_MIN;
+-
+-        int next;
+-
+-        for (unsigned i = 0; i < FF_ARRAY_ELEMS(fd->wallclock); i = next) {
+-            int64_t val = fd->wallclock[i];
+-
+-            next = i + 1;
+-
+-            if (val == INT64_MIN)
+-                continue;
+-
+-            if (total == INT64_MIN) {
+-                total = now - val;
+-                snprintf(latency, sizeof(latency), "total:%gms", total / 1e3);
+-            }
+-
+-            // find the next valid entry
+-            for (; next <= FF_ARRAY_ELEMS(fd->wallclock); next++) {
+-                int64_t val_next = (next == FF_ARRAY_ELEMS(fd->wallclock)) ?
+-                                   now : fd->wallclock[next];
+-                int64_t diff;
+-
+-                if (val_next == INT64_MIN)
+-                    continue;
+-                diff = val_next - val;
+-
+-                // print those stages that take at least 5% of total
+-                if (100. * diff > 5. * total) {
+-                    av_strlcat(latency, ", ", sizeof(latency));
+-
+-                    if (!strcmp(desc[i], desc[next]))
+-                        av_strlcat(latency, desc[i], sizeof(latency));
+-                    else
+-                        av_strlcatf(latency, sizeof(latency), "%s-%s:",
+-                                    desc[i], desc[next]);
+-
+-                    av_strlcatf(latency, sizeof(latency), " %gms/%d%%",
+-                                diff / 1e3, (int)(100. * diff / total));
+-                }
+-
+-                break;
+-            }
+-
+-        }
+-    }
++    vive_ffmpeg_mux_latency((uintptr_t)&job, !!pkt->opaque_ref, LATENCY_PROBE_NB);
+ 
+@@ -142,23 +81,9 @@
+ #if FFMPEG_OPT_VSYNC_DROP
+-    if (ost->type == AVMEDIA_TYPE_VIDEO && ms->ts_drop)
+-        pkt->pts = pkt->dts = AV_NOPTS_VALUE;
++    const int drop = ms->ts_drop;
++#else
++    const int drop = 0;
+ #endif
+-
+-    // rescale timestamps to the stream timebase
+-    if (ost->type == AVMEDIA_TYPE_AUDIO && !ost->enc) {
+-        // use av_rescale_delta() for streamcopying audio, to preserve
+-        // accuracy with coarse input timebases
+-        int duration = av_get_audio_frame_duration2(ost->st->codecpar, pkt->size);
+-
+-        if (!duration)
+-            duration = ost->st->codecpar->frame_size;
+-
+-        pkt->dts = av_rescale_delta(pkt->time_base, pkt->dts,
+-                                    (AVRational){1, ost->st->codecpar->sample_rate}, duration,
+-                                    &ms->ts_rescale_delta_last, ost->st->time_base);
+-        pkt->pts = pkt->dts;
+-
+-        pkt->duration = av_rescale_q(pkt->duration, pkt->time_base, ost->st->time_base);
+-    } else
+-        av_packet_rescale_ts(pkt, pkt->time_base, ost->st->time_base);
++    if (!vive_ffmpeg_mux_rescale((uintptr_t)ms, (uintptr_t)pkt, ost->type,
++                                 !!ost->enc, !!drop))
++        return AVERROR_BUG;
+     pkt->time_base = ost->st->time_base;
+@@ -210,38 +135,6 @@
+ {
+-    MuxStream *ms = ms_from_ost(ost);
+-    AVFormatContext *s = mux->fc;
+-    int64_t fs;
+-    uint64_t frame_num;
+-    int ret;
+-
+-    fs = filesize(s->pb);
+-    atomic_store(&mux->last_filesize, fs);
+-    if (fs >= mux->limit_filesize) {
+-        ret = AVERROR_EOF;
+-        goto fail;
+-    }
+-
+-    ret = mux_fixup_ts(mux, ms, pkt);
+-    if (ret < 0)
+-        goto fail;
+-
+-    ms->data_size_mux += pkt->size;
+-    frame_num = atomic_fetch_add(&ost->packets_written, 1);
+-
+-    pkt->stream_index = ost->index;
+-
+-    if (ms->stats.io)
+-        enc_stats_write(ost, &ms->stats, NULL, pkt, frame_num);
+-
+-    ret = av_interleaved_write_frame(s, pkt);
+-    if (ret < 0) {
+-        av_log(ost, AV_LOG_ERROR,
+-               "Error submitting a packet to the muxer: %s\n",
+-               av_err2str(ret));
+-        goto fail;
+-    }
+-
+-    return 0;
+-fail:
+-    av_packet_unref(pkt);
++    FFMuxOutputPacket job = { mux, ms_from_ost(ost), pkt };
++    uint64_t status;
++    int ret = vive_ffmpeg_mux_write((uintptr_t)&job, (uint64_t)(int64_t)AVERROR_EOF, &status)
++              ? (int)status : AVERROR_BUG;
+     return ret;
+@@ -381,6 +274,3 @@
+ {
+-    av_packet_free(&mt->pkt);
+-    av_packet_free(&mt->fix_sub_duration_pkt);
+-
+-    memset(mt, 0, sizeof(*mt));
++    vive_ffmpeg_mux_thread_close((uintptr_t)mt);
+ }
+@@ -389,16 +279,5 @@
+ {
+-    memset(mt, 0, sizeof(*mt));
+-
+-    mt->pkt = av_packet_alloc();
+-    if (!mt->pkt)
+-        goto fail;
+-
+-    mt->fix_sub_duration_pkt = av_packet_alloc();
+-    if (!mt->fix_sub_duration_pkt)
+-        goto fail;
+-
+-    return 0;
+-
+-fail:
+-    mux_thread_uninit(mt);
++    uint64_t status;
++    if (vive_ffmpeg_mux_thread_open((uintptr_t)mt, (uint64_t)(int64_t)AVERROR(ENOMEM), &status))
++        return (int)status;
+     return AVERROR(ENOMEM);
+@@ -506,48 +385,12 @@
+ 
++#include "ffmux_output_lifecycle.h"
++
+ int print_sdp(const char *filename)
+ {
+-    char sdp[16384];
+-    int j = 0, ret;
+-    AVIOContext *sdp_pb;
+-    AVFormatContext **avc;
+-
+-    avc = av_malloc_array(nb_output_files, sizeof(*avc));
+-    if (!avc)
+-        return AVERROR(ENOMEM);
+-    for (int i = 0; i < nb_output_files; i++) {
+-        Muxer *mux = mux_from_of(output_files[i]);
+-
+-        if (!strcmp(mux->fc->oformat->name, "rtp")) {
+-            avc[j] = mux->fc;
+-            j++;
+-        }
+-    }
+-
+-    if (!j) {
+-        av_log(NULL, AV_LOG_ERROR, "No output streams in the SDP.\n");
+-        ret = AVERROR(EINVAL);
+-        goto fail;
+-    }
+-
+-    ret = av_sdp_create(avc, j, sdp, sizeof(sdp));
+-    if (ret < 0)
+-        goto fail;
+-
+-    if (!filename) {
+-        printf("SDP:\n%s\n", sdp);
+-        fflush(stdout);
+-    } else {
+-        ret = avio_open2(&sdp_pb, filename, AVIO_FLAG_WRITE, &int_cb, NULL);
+-        if (ret < 0) {
+-            av_log(NULL, AV_LOG_ERROR, "Failed to open sdp file '%s'\n", filename);
+-            goto fail;
+-        }
+-
+-        avio_print(sdp_pb, sdp);
+-        avio_closep(&sdp_pb);
+-    }
+-
+-fail:
+-    av_freep(&avc);
+-    return ret;
++    FFMLSDP job;
++    uint64_t status;
++    return vive_ffmpeg_mux_sdp((uintptr_t)&job, nb_output_files, (uintptr_t)filename,
++                               (uint64_t)(int64_t)AVERROR(ENOMEM),
++                               (uint64_t)(int64_t)AVERROR(EINVAL), &status)
++           ? (int)status : AVERROR_BUG;
+ }
+@@ -556,134 +399,12 @@
+ {
+-    Muxer     *mux = arg;
+-    OutputFile *of = &mux->of;
+-    AVFormatContext *fc = mux->fc;
+-    int ret;
+-
+-    ret = avformat_write_header(fc, &mux->opts);
+-    if (ret < 0) {
+-        av_log(mux, AV_LOG_ERROR, "Could not write header (incorrect codec "
+-               "parameters ?): %s\n", av_err2str(ret));
+-        return ret;
+-    }
+-    //assert_avoptions(of->opts);
+-    mux->header_written = 1;
+-
+-    av_dump_format(fc, of->index, fc->url, 1);
+-    atomic_fetch_add(&nb_output_dumped, 1);
+-
+-    return 0;
+-}
+-
+-static int bsf_init(MuxStream *ms)
+-{
+-    OutputStream *ost = &ms->ost;
+-    AVBSFContext *ctx = ms->bsf_ctx;
+-    int ret;
+-
+-    if (!ctx)
+-        return avcodec_parameters_copy(ost->st->codecpar, ms->par_in);
+-
+-    ret = avcodec_parameters_copy(ctx->par_in, ms->par_in);
+-    if (ret < 0)
+-        return ret;
+-
+-    ctx->time_base_in = ost->st->time_base;
+-
+-    ret = av_bsf_init(ctx);
+-    if (ret < 0) {
+-        av_log(ms, AV_LOG_ERROR, "Error initializing bitstream filter: %s\n",
+-               ctx->filter->name);
+-        return ret;
+-    }
+-
+-    ret = avcodec_parameters_copy(ost->st->codecpar, ctx->par_out);
+-    if (ret < 0)
+-        return ret;
+-    ost->st->time_base = ctx->time_base_out;
+-
+-    ms->bsf_pkt = av_packet_alloc();
+-    if (!ms->bsf_pkt)
+-        return AVERROR(ENOMEM);
+-
+-    return 0;
+-}
+-
+-int of_stream_init(OutputFile *of, OutputStream *ost,
+-                   const AVCodecContext *enc_ctx)
+-{
+-    Muxer *mux = mux_from_of(of);
+-    MuxStream *ms = ms_from_ost(ost);
+-    int ret;
+-
+-    if (enc_ctx) {
+-        // use upstream time base unless it has been overridden previously
+-        if (ost->st->time_base.num <= 0 || ost->st->time_base.den <= 0)
+-            ost->st->time_base = av_add_q(enc_ctx->time_base, (AVRational){0, 1});
+-
+-        ost->st->avg_frame_rate = enc_ctx->framerate;
+-        ost->st->sample_aspect_ratio = enc_ctx->sample_aspect_ratio;
+-
+-        ret = avcodec_parameters_from_context(ms->par_in, enc_ctx);
+-        if (ret < 0) {
+-            av_log(ost, AV_LOG_FATAL,
+-                   "Error initializing the output stream codec parameters.\n");
+-            return ret;
+-        }
+-    }
+-
+-    /* initialize bitstream filters for the output stream
+-     * needs to be done here, because the codec id for streamcopy is not
+-     * known until now */
+-    ret = bsf_init(ms);
+-    if (ret < 0)
+-        return ret;
+-
+-    if (ms->stream_duration) {
+-        ost->st->duration = av_rescale_q(ms->stream_duration, ms->stream_duration_tb,
+-                                         ost->st->time_base);
+-    }
+-
+-    if (ms->sch_idx >= 0)
+-        return sch_mux_stream_ready(mux->sch, of->index, ms->sch_idx);
+-
+-    return 0;
+-}
+-
+-static int check_written(OutputFile *of)
+-{
+-    int64_t total_packets_written = 0;
+-    int pass1_used = 1;
+-    int ret = 0;
+-
+-    for (int i = 0; i < of->nb_streams; i++) {
+-        OutputStream *ost = of->streams[i];
+-        uint64_t packets_written = atomic_load(&ost->packets_written);
+-
+-        total_packets_written += packets_written;
+-
+-        if (ost->enc &&
+-            (ost->enc->enc_ctx->flags & (AV_CODEC_FLAG_PASS1 | AV_CODEC_FLAG_PASS2))
+-             != AV_CODEC_FLAG_PASS1)
+-            pass1_used = 0;
+-
+-        if (!packets_written &&
+-            (abort_on_flags & ABORT_ON_FLAG_EMPTY_OUTPUT_STREAM)) {
+-            av_log(ost, AV_LOG_FATAL, "Empty output stream\n");
+-            ret = err_merge(ret, AVERROR(EINVAL));
+-        }
+-    }
+-
+-    if (!total_packets_written) {
+-        int level = AV_LOG_WARNING;
+-
+-        if (abort_on_flags & ABORT_ON_FLAG_EMPTY_OUTPUT) {
+-            ret = err_merge(ret, AVERROR(EINVAL));
+-            level = AV_LOG_FATAL;
+-        }
+-
+-        av_log(of, level, "Output file is empty, nothing was encoded%s\n",
+-               pass1_used ? "" : "(check -ss / -t / -frames parameters if used)");
+-    }
+-
+-    return ret;
++    uint64_t status;
++    return vive_ffmpeg_mux_header((uintptr_t)arg, &status) ? (int)status : AVERROR_BUG;
++}
++
++int of_stream_init(OutputFile *of, OutputStream *ost, const AVCodecContext *enc_ctx)
++{
++    uint64_t status;
++    return vive_ffmpeg_mux_stream_init((uintptr_t)mux_from_of(of), (uintptr_t)ms_from_ost(ost),
++                                       (uintptr_t)enc_ctx, (uint64_t)(int64_t)AVERROR(ENOMEM), &status)
++           ? (int)status : AVERROR_BUG;
+ }
+@@ -692,64 +413,3 @@
+ {
+-    OutputFile *of = &mux->of;
+-    uint64_t total_packets = 0, total_size = 0;
+-    uint64_t video_size = 0, audio_size = 0, subtitle_size = 0,
+-             extra_size = 0, other_size = 0;
+-
+-    uint8_t overhead[16] = "unknown";
+-    int64_t file_size = of_filesize(of);
+-
+-    av_log(of, AV_LOG_VERBOSE, "Output file #%d (%s):\n",
+-           of->index, of->url);
+-
+-    for (int j = 0; j < of->nb_streams; j++) {
+-        OutputStream *ost = of->streams[j];
+-        MuxStream     *ms = ms_from_ost(ost);
+-        const AVCodecParameters *par = ost->st->codecpar;
+-        const  enum AVMediaType type = par->codec_type;
+-        const uint64_t s = ms->data_size_mux;
+-
+-        switch (type) {
+-        case AVMEDIA_TYPE_VIDEO:    video_size    += s; break;
+-        case AVMEDIA_TYPE_AUDIO:    audio_size    += s; break;
+-        case AVMEDIA_TYPE_SUBTITLE: subtitle_size += s; break;
+-        default:                    other_size    += s; break;
+-        }
+-
+-        extra_size    += par->extradata_size;
+-        total_size    += s;
+-        total_packets += atomic_load(&ost->packets_written);
+-
+-        av_log(of, AV_LOG_VERBOSE, "  Output stream #%d:%d (%s): ",
+-               of->index, j, av_get_media_type_string(type));
+-        if (ost->enc) {
+-            av_log(of, AV_LOG_VERBOSE, "%"PRIu64" frames encoded",
+-                   ost->enc->frames_encoded);
+-            if (type == AVMEDIA_TYPE_AUDIO)
+-                av_log(of, AV_LOG_VERBOSE, " (%"PRIu64" samples)", ost->enc->samples_encoded);
+-            av_log(of, AV_LOG_VERBOSE, "; ");
+-        }
+-
+-        av_log(of, AV_LOG_VERBOSE, "%"PRIu64" packets muxed (%"PRIu64" bytes); ",
+-               atomic_load(&ost->packets_written), s);
+-
+-        av_log(of, AV_LOG_VERBOSE, "\n");
+-    }
+-
+-    av_log(of, AV_LOG_VERBOSE, "  Total: %"PRIu64" packets (%"PRIu64" bytes) muxed\n",
+-           total_packets, total_size);
+-
+-    if (total_size && file_size > 0 && file_size >= total_size) {
+-        snprintf(overhead, sizeof(overhead), "%f%%",
+-                 100.0 * (file_size - total_size) / total_size);
+-    }
+-
+-    av_log(of, AV_LOG_INFO,
+-           "video:%1.0fKiB audio:%1.0fKiB subtitle:%1.0fKiB other streams:%1.0fKiB "
+-           "global headers:%1.0fKiB muxing overhead: %s\n",
+-           video_size    / 1024.0,
+-           audio_size    / 1024.0,
+-           subtitle_size / 1024.0,
+-           other_size    / 1024.0,
+-           extra_size    / 1024.0,
+-           overhead);
++    vive_ffmpeg_mux_report((uintptr_t)mux, mux->of.nb_streams, of_filesize(&mux->of));
+ }
+@@ -758,102 +418,7 @@
+ {
+-    Muxer *mux = mux_from_of(of);
+-    AVFormatContext *fc = mux->fc;
+-    int ret, mux_result = 0;
+-
+-    if (!mux->header_written) {
+-        av_log(mux, AV_LOG_ERROR,
+-               "Nothing was written into output file, because "
+-               "at least one of its streams received no packets.\n");
+-        return AVERROR(EINVAL);
+-    }
+-
+-    ret = av_write_trailer(fc);
+-    if (ret < 0) {
+-        av_log(mux, AV_LOG_ERROR, "Error writing trailer: %s\n", av_err2str(ret));
+-        mux_result = err_merge(mux_result, ret);
+-    }
+-
+-    mux->last_filesize = filesize(fc->pb);
+-
+-    if (!(fc->oformat->flags & AVFMT_NOFILE)) {
+-        ret = avio_closep(&fc->pb);
+-        if (ret < 0) {
+-            av_log(mux, AV_LOG_ERROR, "Error closing file: %s\n", av_err2str(ret));
+-            mux_result = err_merge(mux_result, ret);
+-        }
+-    }
+-
+-    mux_final_stats(mux);
+-
+-    // check whether anything was actually written
+-    ret = check_written(of);
+-    mux_result = err_merge(mux_result, ret);
+-
+-    return mux_result;
+-}
+-
+-static void enc_stats_uninit(EncStats *es)
+-{
+-    for (int i = 0; i < es->nb_components; i++)
+-        av_freep(&es->components[i].str);
+-    av_freep(&es->components);
+-
+-    if (es->lock_initialized)
+-        pthread_mutex_destroy(&es->lock);
+-    es->lock_initialized = 0;
+-}
+-
+-static void ost_free(OutputStream **post)
+-{
+-    OutputStream *ost = *post;
+-    MuxStream *ms;
+-
+-    if (!ost)
+-        return;
+-    ms = ms_from_ost(ost);
+-
+-    enc_free(&ost->enc);
+-    fg_free(&ost->fg_simple);
+-
+-    if (ost->logfile) {
+-        if (fclose(ost->logfile))
+-            av_log(ms, AV_LOG_ERROR,
+-                   "Error closing logfile, loss of information possible: %s\n",
+-                   av_err2str(AVERROR(errno)));
+-        ost->logfile = NULL;
+-    }
+-
+-    avcodec_parameters_free(&ms->par_in);
+-
+-    av_bsf_free(&ms->bsf_ctx);
+-    av_packet_free(&ms->bsf_pkt);
+-
+-    av_packet_free(&ms->pkt);
+-
+-    av_freep(&ost->kf.pts);
+-    av_expr_free(ost->kf.pexpr);
+-
+-    av_freep(&ost->logfile_prefix);
+-
+-    av_freep(&ost->attachment_filename);
+-
+-    enc_stats_uninit(&ost->enc_stats_pre);
+-    enc_stats_uninit(&ost->enc_stats_post);
+-    enc_stats_uninit(&ms->stats);
+-
+-    av_freep(post);
+-}
+-
+-static void fc_close(AVFormatContext **pfc)
+-{
+-    AVFormatContext *fc = *pfc;
+-
+-    if (!fc)
+-        return;
+-
+-    if (!(fc->oformat->flags & AVFMT_NOFILE))
+-        avio_closep(&fc->pb);
+-    avformat_free_context(fc);
+-
+-    *pfc = NULL;
++    uint64_t status;
++    return vive_ffmpeg_mux_trailer((uintptr_t)mux_from_of(of),
++                                   (uint64_t)(int64_t)AVERROR(EINVAL),
++                                   (uint64_t)(int64_t)AVERROR_EOF, &status)
++           ? (int)status : AVERROR_BUG;
+ }
+@@ -862,25 +427,3 @@
+ {
+-    OutputFile *of = *pof;
+-    Muxer *mux;
+-
+-    if (!of)
+-        return;
+-    mux = mux_from_of(of);
+-
+-    sq_free(&mux->sq_mux);
+-
+-    for (int i = 0; i < of->nb_streams; i++)
+-        ost_free(&of->streams[i]);
+-    av_freep(&of->streams);
+-
+-    av_freep(&mux->sch_stream_idx);
+-
+-    av_dict_free(&mux->opts);
+-    av_dict_free(&mux->enc_opts_used);
+-
+-    av_packet_free(&mux->sq_pkt);
+-
+-    fc_close(&mux->fc);
+-
+-    av_freep(pof);
++    vive_ffmpeg_mux_release((uintptr_t)pof);
+ }

@@ -9,8 +9,7 @@
  static int mux_fixup_ts(Muxer *mux, MuxStream *ms, AVPacket *pkt)
  {
      OutputStream *ost = &ms->ost;
-@@ -163,41 +165,8 @@
-         av_packet_rescale_ts(pkt, pkt->time_base, ost->st->time_base);
+@@ -164,40 +166,7 @@
      pkt->time_base = ost->st->time_base;
  
 -    if (!(mux->fc->oformat->flags & AVFMT_NOTIMESTAMPS)) {
