@@ -1,0 +1,190 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../vvc_cabac/bins.vive
+import ../vvc_cabac/contexts.vive
+places: word
+arithmetic wrapping
+
+extern c neighbors lc table -> left top = ff_vcp_neighbors
+extern c luma_cell lc -> x y unit_shift stride = ff_vcp_luma_cell
+extern c luma_at lc index -> mode = ff_vcp_luma_at
+
+static for flag in [
+  pred_mode_plt_flag, intra_bdpcm_luma_flag, intra_bdpcm_luma_dir_flag,
+  intra_bdpcm_chroma_flag, intra_bdpcm_chroma_dir_flag, intra_subpartitions_mode_flag,
+  intra_luma_mpm_flag, cclm_mode_flag, palette_transpose_flag, copy_above_palette_indices_flag,
+  general_merge_flag, mmvd_merge_flag, mmvd_cand_flag, ciip_flag, cu_affine_type_flag,
+  sym_mvd_flag, abs_mvd_greater0_flag, abs_mvd_greater1_flag, mvp_lx_flag
+]
+  fn vcp_{flag} lc -> bit
+    return vcb_decision(lc, vcb_ctx_{flag}()?)?
+
+fn vcp_bypass_flag lc -> bit
+  return vcb_bypass(lc)?
+
+fn vcp_pred_mode_flag lc table -> bit
+  left, top = neighbors(lc, table)?
+  inc = left == 1 || top == 1
+  return vcb_decision(lc, vcb_ctx_pred_mode_flag()? + inc)?
+
+fn vcp_pred_mode_ibc_flag lc table -> bit
+  left, top = neighbors(lc, table)?
+  inc = (left == 4) + (top == 4)
+  return vcb_decision(lc, vcb_ctx_pred_mode_ibc_flag()? + inc)?
+
+fn vcp_cu_skip_flag lc table -> bit
+  left, top = neighbors(lc, table)?
+  return vcb_decision(lc, vcb_ctx_cu_skip_flag()? + ((left + top) & 255))?
+
+fn vcp_intra_mip_flag lc table width height -> bit
+  base = vcb_ctx_intra_mip_flag()?
+  if 2 * height < width || 2 * width < height
+    return vcb_decision(lc, base + 3)?
+  left, top = neighbors(lc, table)?
+  return vcb_decision(lc, base + (left & 1) + (top & 1))?
+
+fn vcp_mip_maximum width height -> maximum
+  if width == 4 && height == 4 return 15
+  if width == 4 || height == 4 || (width == 8 && height == 8) return 7
+  return 5
+
+fn vcp_intra_mip_mode lc width height -> mode
+  return vcb_truncated(lc, vcp_mip_maximum(width, height)?)?
+
+# A context-coded unary prefix may switch to bypass bins at a fixed depth.
+# Reaching the maximum consumes no terminating zero.
+private fn bypass_ones lc start maximum -> index
+  i = start
+  while i < maximum
+    if vcb_bypass(lc)? == 0 return i
+    i += 1
+  return i
+
+private fn context_ones lc base maximum -> index
+  i = 0
+  while i < maximum
+    if vcb_decision(lc, base + i)? == 0 return i
+    i += 1
+  return i
+
+private fn merge_index lc base maximum -> index
+  if vcb_decision(lc, base)? == 0 return 0
+  if maximum >> 63 return 1
+  return bypass_ones(lc, 1, maximum)?
+
+fn vcp_intra_luma_ref_idx lc -> index
+  return context_ones(lc, vcb_ctx_intra_luma_ref_idx()?, 2)?
+
+fn vcp_isp_split_type lc split -> kind
+  if split == 0 return 0
+  return 1 + vcb_decision(lc, vcb_ctx_intra_subpartitions_split_flag()?)?
+
+fn vcp_intra_luma_not_planar_flag lc split -> bit
+  return vcb_decision(lc, vcb_ctx_intra_luma_not_planar_flag()? + (split == 0))?
+
+fn vcp_intra_luma_mpm_idx lc -> index
+  return bypass_ones(lc, 0, 4)?
+
+fn vcp_intra_luma_mpm_remainder lc -> mode
+  return vcb_truncated(lc, 60)?
+
+fn vcp_cclm_mode_idx lc -> mode
+  if vcb_decision(lc, vcb_ctx_cclm_mode_idx()?) == 0 return 0
+  return 1 + vcb_bypass(lc)?
+
+fn vcp_intra_chroma_pred_mode lc -> mode
+  if vcb_decision(lc, vcb_ctx_intra_chroma_pred_mode()?) == 0 return 4
+  return vcb_bits(lc, 2)?
+
+fn vcp_palette_count lc maximum -> count
+  return vcb_egk(lc, 0, maximum)?
+
+fn vcp_new_palette_entries lc depth -> entry
+  return vcb_bits(lc, depth)?
+
+fn vcp_run_copy_flag lc previous_type previous position -> bit
+  distance = min(position - previous - 1, 4)
+  inc = if previous_type == 1 then 5 + ((distance + 1) >> 1) else distance
+  return vcb_decision(lc, vcb_ctx_run_copy_flag()? + inc)?
+
+fn vcp_palette_idx_idc lc maximum adjust -> index
+  return vcb_truncated(lc, maximum - adjust)?
+
+fn vcp_palette_escape_val lc maximum -> sample
+  return vcb_egk(lc, 5, maximum)?
+
+private fn inter_flag lc merge affine base -> bit
+  left_merge, top_merge = neighbors(lc, merge)?
+  left_affine, top_affine = neighbors(lc, affine)?
+  inc = (left_merge != 0 || left_affine != 0) + top_merge + top_affine
+  return vcb_decision(lc, base + inc)?
+
+fn vcp_merge_subblock_flag lc merge affine -> bit
+  return inter_flag(lc, merge, affine, vcb_ctx_merge_subblock_flag()?)?
+
+fn vcp_inter_affine_flag lc merge affine -> bit
+  return inter_flag(lc, merge, affine, vcb_ctx_inter_affine_flag()?)?
+
+fn vcp_merge_subblock_idx lc count -> index
+  return merge_index(lc, vcb_ctx_merge_subblock_idx()?, count - 1)?
+
+fn vcp_regular_merge_flag lc skip -> bit
+  return vcb_decision(lc, vcb_ctx_regular_merge_flag()? + (skip == 0))?
+
+fn vcp_mmvd_offset_coding lc fullpel -> dx dy
+  order = merge_index(lc, vcb_ctx_mmvd_distance_idx()?, 7)?
+  shift = if fullpel then 4 else 2
+  distance = 1 << (order + shift)
+  direction = vcb_bits(lc, 2)?
+  step = if (direction & 1) != 0 then 0 - distance else distance
+  if direction < 2 return step, 0
+  return 0, step
+
+fn vcp_merge_idx lc tree pred ibc regular -> index
+  mode = pred
+  if tree == 2
+    x, y, unit_shift, stride = luma_cell(lc)?
+    at = (y >> unit_shift) * stride + (x >> unit_shift)
+    mode = luma_at(lc, at)?
+  count = if mode == 4 then ibc else regular
+  return merge_index(lc, vcb_ctx_merge_idx()?, count - 1)?
+
+fn vcp_merge_gpm_partition_idx lc -> index
+  return vcb_bits(lc, 6)?
+
+fn vcp_merge_gpm_idx lc count idx -> index
+  return merge_index(lc, vcb_ctx_merge_idx()?, count - idx - 1)?
+
+fn vcp_pred_flag lc is_b width height -> directions
+  if is_b == 0 return 1
+  base = vcb_ctx_inter_pred_idc()?
+  if 12 < width + height
+    clz zw width
+    clz zh height
+    log_area = (63 - zw) + (63 - zh)
+    inc = 7 - ((1 + log_area) >> 1)
+    if vcb_decision(lc, base + inc)? return 3
+  return 1 + vcb_decision(lc, base + 5)?
+
+fn vcp_ref_idx_lx lc count -> index
+  if count < 2 return 0
+  maximum = count - 1
+  prefix = context_ones(lc, vcb_ctx_ref_idx_lx()?, min(maximum, 2))?
+  if prefix == 2 return bypass_ones(lc, prefix, maximum)?
+  return prefix
+
+fn vcp_abs_mvd_minus2 lc -> magnitude
+  return vcb_limited_egk(lc, 1, 15, 17)?
+
+fn vcp_amvr_shift lc affine mode present -> shift
+  if present == 0 return 2
+  if mode != 4
+    if vcb_decision(lc, vcb_ctx_amvr_flag()? + affine)? == 0 return 2
+  base = vcb_ctx_amvr_precision_idx()?
+  if affine return 4 * vcb_decision(lc, base + 2)?
+  if mode == 4 return 4 + 2 * vcb_decision(lc, base + 1)?
+  if vcb_decision(lc, base)? == 0 return 3
+  return 4 + 2 * vcb_decision(lc, base + 1)?
+
+fn vcp_bcw_idx lc no_backward -> index
+  maximum = if no_backward then 4 else 2
+  return merge_index(lc, vcb_ctx_bcw_idx()?, maximum)?

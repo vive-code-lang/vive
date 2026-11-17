@@ -1,0 +1,38 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-vvc-cabac-prediction use Surface for VVC prediction CABAC syntax [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_vvc_cabac_prediction
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_vvc_cabac_prediction && { require libvive_vvc_cabac_prediction vive_vvc_cabac_prediction.h vive_vcp_mip_maximum -lvive_vvc_cabac_prediction;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_cabac_prediction_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/vvc/cabac.c
++++ b/libavcodec/vvc/cabac.c
+@@ -1235,4 +1235,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_VVC_CABAC_PREDICTION
++#include <vvc_prediction_adapter.h>
++#else
+ int ff_vvc_pred_mode_flag(VVCLocalContext *lc, const int is_chroma)
+ {
+@@ -1684,4 +1687,6 @@
+     return i;
+ }
++
++#endif
+ 
+ int ff_vvc_tu_cb_coded_flag(VVCLocalContext *lc)
