@@ -101,15 +101,9 @@ class IterationLocalOwners(unittest.TestCase):
             path = LEGACY/'acquirers/top-level'/(treatment+'.vive')
             with self.subTest(preheader=treatment),self.checked(path.read_text(),legacy=True):
                 pass
-        # Direct settlement alone does not widen the enclosing output profile:
-        # the original Report-returning row remains a refusal, not a skipped test.
-        report_row = next(row for row in json.loads((LEGACY/'rejections/cases.json').read_text())['cases']
-                          if row['id']=='acquire-without-entry-owner-in-loop')
-        report_source, = report_row['files'].values()
-        with self.assertRaises(Diagnostic) as caught:
-            with self.checked(report_source,legacy=True):
-                pass
-        self.assertIn(caught.exception.code,('S_RESOURCE','S_SCOPE','S_UNSUPPORTED'),str(caught.exception))
+        # The exact frozen Report row has separate additive admission coverage
+        # in test_iteration_local_outcomes. Initial S013 JSON/receipts stay frozen;
+        # the named all-scalar output extension does not adopt helper/header cases.
         frozen = json.loads((LEGACY/'acquirers/refusals.json').read_text())['cases']
         wanted = set(NEGATIVES['historical_controls'][0]['ids'])
         self.assertEqual(len(wanted),5)

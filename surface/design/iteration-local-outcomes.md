@@ -30,3 +30,11 @@ selected match and multiple nominal permissions plus fresh-writer traces. This
 output composition supplies none of that authority. No novelty, proof, token,
 performance or whole-task gain is established; the minimum whole-task gate stays
 open. Future integration uses Conventional Commits.
+
+## Development checkpoint
+
+The implementation extends only the enclosing output predicate: scalar and
+scalar-Result remain eligible; a named output requires a real canonical sum
+whose every arm field is scalar. It grants no record, nested-outcome, host or
+owning output. Existing body/family/custody rules and lowering are unchanged.
+Fresh build, focused and representative three-word runtime gates remain pending.

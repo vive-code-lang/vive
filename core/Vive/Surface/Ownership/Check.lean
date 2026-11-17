@@ -96,6 +96,17 @@ private def operandTemp? (c : Walk) (outer : Token) (index : Nat) (formal : Ty)
   guard (signature.result == formal)
   return {identity := (outer.toSite.key,index), source := arg.site, ty := formal, producer}
 
+/-- Only declared all-scalar named sums extend the enclosing publication
+    boundary. Missing names, records and general copyability grant nothing. -/
+@[noinline] private def iterationResultAllowed (types : TypeEnv) (result : Ty) : Bool := Id.run do
+  if types.isScalar result then return true
+  match result with
+  | .result good bad => return types.isScalar good && types.isScalar bad
+  | .named name =>
+    let some arms := types.sums[name]? | return false
+    return arms.all (fun (_,fields) => fields.all types.isScalar)
+  | _ => return false
+
 /-- This grants only a checked ordinary acquisition's direct match. It does
     not relax transitive helper acquisition, stored bindings or loop headers. -/
 @[noinline] private def iterationMatchAcquire? (c : Walk) (live : List Duty) (e : Expr) : Option IterationAcquire := Id.run do
@@ -109,10 +120,7 @@ private def operandTemp? (c : Walk) (outer : Token) (index : Nat) (formal : Ty)
   unless checked.params.all (fun (_,ty) => c.model.types.isScalar ty) do return none
   unless c.fn.params.all (fun p => p.mode == .value) do return none
   if checked.effects.contains "spawn" then return none
-  let scalarResult := match c.result with
-    | .result ok bad => c.model.types.isScalar ok && c.model.types.isScalar bad
-    | ty => c.model.types.isScalar ty
-  unless scalarResult do return none
+  unless iterationResultAllowed c.model.types c.result do return none
   let .call target _ := e | return none
   unless c.directAcquires.contains target.text do return none
   let some info := checked.exprs[e.site.key]? | return none
