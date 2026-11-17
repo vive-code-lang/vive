@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 230 / contract 242 — offsets for literal table rows
+
+VC-016 admits a companion offset table for variable-length literal rows. It starts at zero and records the cumulative element count after each data row. It has the same visibility and checked lookup behavior as an ordinary table. S-FRAME-001 can call either declaration through its ordinary frame.
+
 ## Draft 229 / contract 241 — logical foreign bindings and record destructuring
 
 S-FRAME-001 admits a private C symbol with the same signature, ordered vacant places and exit payloads as an authored procedure. Failure-only outputs can inherit their place type. Unpacking a locally declared record can bind a fresh place at its field type. Static families accept quoted byte literals and multiline rows. Core continues to enforce the declaring-module grant, foreign ABI, transfer mode, field ownership and exit occupancy.
@@ -4277,3 +4281,5 @@ Interface review at `92bd466ce9179154ec38369b5087af696d81da10`: Review the order
 Interface review at `9789c2d0edae185538fdbc4f323ad06bf5c378f8`: Review field projection for local mobile resources and record aliases in S-FRAME-001
 
 Interface review at `92de4397bb05257a9a5ab6f608aae60e59e13238`: Review logical provider frames, typed destructuring and static byte families
+
+Interface review at `41c528589dd5f2d05d374ebde87e9b65946236d4`: Review checked offset tables derived from source rows
