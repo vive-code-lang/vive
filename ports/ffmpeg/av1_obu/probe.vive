@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ./header.vive
+import ./annex.vive
 
 places: word
 
@@ -47,11 +48,20 @@ fn av1_obu_probe(input)
 # Annex B has an outer, strictly terminated 32-bit length in addition to the
 # optional payload size inside the OBU.
 private fn annex_length input at edit value next
-  let length after
-  length, after = av1_obu_payload_size(..)?
-  guard length <= 0xffffffff
-  guard input[after - 1] < 0x80
-  value, next = length, after
+  acc, i, cursor = 0, 0, at
+  repeat
+    byte = input[cursor]
+    let updated action
+    invoke av1_annex_digit acc i byte updated action ?
+    guard action != 2
+    cursor += 1
+    if action == 1
+      value, next = updated, cursor
+      return
+    acc = updated
+    drop updated, action
+    i += 1
+  until i == 8
 
 private fn annex_unit input edit kind size
   let total start body tag temporal spatial

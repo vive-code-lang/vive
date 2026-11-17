@@ -68,10 +68,12 @@ class NativeLibrary:
     groups: tuple
     value_roots: tuple = ()
     procedures: dict = field(default_factory=dict)
+    host_headers: tuple[str, ...] = ()
 
     def build(self, out, core, native, cc, local_exports=True, *, flags=()):
         out.mkdir(parents=True, exist_ok=True)
-        shutil.copyfile(self.directory / self.header, out / self.header)
+        for name in (self.header, *self.host_headers):
+            shutil.copyfile(self.directory / name, out / name)
         adapter = out / self.adapter
         shutil.copyfile(self.directory / self.adapter, adapter)
         options = dict(procedures=self.procedures, value_roots=self.value_roots)
