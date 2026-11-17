@@ -74,14 +74,30 @@ def typeRef (names : Names) (s : Scope) : TypeRef → Except String TypeRef
   | .host t => pure (.host t)
   | .result ok err => do return .result (← typeName names s ok) (← typeName names s err)
 
-private def annotation (names : Names) (s : Scope) (t : Token) : Except String Token := do
+/-- A template binder is lexical type syntax, never a global domain declaration.
+    Free references still pass through the ordinary visibility/name authority. -/
+private def scopedTypeName (names : Names) (s : Scope) (parameters : Array Token)
+    (t : Token) : Except String Token :=
+  if parameters.any (·.text == t.text) then pure t else typeName names s t
+
+private def scopedTypeRef (names : Names) (s : Scope) (parameters : Array Token) :
+    TypeRef → Except String TypeRef
+  | .named t => .named <$> scopedTypeName names s parameters t
+  | .host t => pure (.host t)
+  | .result ok err => do
+    let ok ← scopedTypeName names s parameters ok
+    let err ← scopedTypeName names s parameters err
+    return .result ok err
+
+private def annotation (names : Names) (s : Scope) (parameters : Array Token)
+    (t : Token) : Except String Token := do
   -- Syntax retains the structured spelling for local annotations as a single token.
   if t.text.startsWith "Result[" then
     if let [ok,err] := ((t.text.drop 7).dropRight 1).splitOn "," then
-      let ty ← typeRef names s (.result {t with text := ok} {t with text := err})
+      let ty ← scopedTypeRef names s parameters (.result {t with text := ok} {t with text := err})
       return {t with text := ty.spelling}
   if t.text.startsWith "host " then return t
-  typeName names s t
+  scopedTypeName names s parameters t
 
 def functionName (names : Names) (s : Scope) (t : Token) : Except String Token := do
   let (owner,n,d) ← member names s t
@@ -98,9 +114,11 @@ private def callName (names : Names) (s : Scope) (t : Token) : Except String Tok
   if tag then return {t with text := names.canonical owner.unit.parsed.name.text n false,constructorName := some t.text}
   s.problem t "S_NAME" s!"unknown function {t.text}"
 
-private def rewrite (ns : Names) (s : Scope) : NameRewrite where
-  call := callName ns s
-  annotation := annotation ns s
+private def rewrite (ns : Names) (s : Scope) (parameters : Array Token) : NameRewrite where
+  call := fun t =>
+    if parameters.any (·.text == t.text) then pure {t with constructorName := some t.text}
+    else callName ns s t
+  annotation := annotation ns s parameters
   field e _ := do
     if let .name t := e then
       if s.imports.contains t.text then s.problem t "S_UNSUPPORTED" "imported members are types or direct calls in this profile"
@@ -115,7 +133,7 @@ def declaration (ns : Names) (s : Scope) (d : Decl) : Except String Decl := do
     | .projection ms ty => do pure <| .projection (ms.map (key · false)) (← typeRef ns s ty)
     | .implements .. => s.problem d.name "S_SIGNATURE" "implements requires a package interface"
     | .function f => do
-      let params ← f.params.mapM fun p => do return {p with type := ← p.type.mapM (typeRef ns s)}
+      let params ← f.params.mapM fun p => do return {p with type := ← p.type.mapM (scopedTypeRef ns s f.typeParameters)}
       let body ← match f.body with
         | .framed p lines => do
           let ls ← lines.mapM fun ln => do
@@ -123,12 +141,12 @@ def declaration (ns : Names) (s : Scope) (d : Decl) : Except String Decl := do
               return (← functionName ns s ((Site.atPosition ln.number ln.column).token n)).text
             return {ln with words}
           pure (.framed p ls)
-        | .statements b => do pure <| .statements (← b.mapM (rewrite ns s).stmt)
+        | .statements b => do pure <| .statements (← b.mapM (rewrite ns s f.typeParameters).stmt)
         | .forwarding t bs => do
           unless t.text.contains '.' do s.problem t "S_FORWARD" "forwarding requires an imported public function"
           pure <| .forwarding (← functionName ns s t) bs
         | other => pure other
-      pure <| .function {f with params, result := ← f.result.mapM (typeRef ns s), body}
+      pure <| .function {f with params, result := ← f.result.mapM (scopedTypeRef ns s f.typeParameters), body}
   return {d with value, name := key d.name (isType d.value)}
 
 end Resolve

@@ -97,8 +97,10 @@ def declaration (heads : StatementHeads) (d : Decl) : Json :=
   | .sum vs => decl "sum" [("variants",.arr <|
       vs.map fun (n,ts) => Json.mkObj [("tag",token n),("payload",.arr (ts.map ty))])]
   | .resource f => decl "resource" [("finalizer",optional token f)]
-  | .function f => decl "function" [("params",.arr (f.params.map param)),("result",optional ty f.result),
-      ("effects",optional tokens f.effects),("exits",.arr (f.exits.map exitDecl)),("body",fnBody heads f.body)]
+  | .function f =>
+    let parameters := if f.typeParameters.isEmpty then [] else [("type_parameters",tokens f.typeParameters)]
+    decl "function" (parameters ++ [("params",.arr (f.params.map param)),("result",optional ty f.result),
+      ("effects",optional tokens f.effects),("exits",.arr (f.exits.map exitDecl)),("body",fnBody heads f.body)])
   | .implements ns ss => decl "implements" [("params",tokens ns),("body",fnBody heads (.statements ss))]
   | .projection ns t => decl "projection" [("members",tokens ns),("result",ty t)]
 

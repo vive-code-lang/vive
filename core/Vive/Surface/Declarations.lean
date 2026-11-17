@@ -42,6 +42,8 @@ inductive FunctionBody where
   deriving Inhabited, Repr
 
 structure FunctionDecl where
+  /-- Reserved numeric template header; executable admission requires instance elaboration. -/
+  typeParameters : Array Token := #[]
   params : Array ParamDecl := #[]
   result : Option TypeRef := none
   effects : Option (Array Token) := none
@@ -250,8 +252,16 @@ private def functionDecl (isPublic : Bool) (start : Nat) (role : ModuleRole) : P
       expect ")"
     expect ";"
     return {body := .forwarding target bindings}
-  if (← peek).text == "[" then parseError (← peek) "S_UNSUPPORTED" "generic declarations are outside scalar-0"
-  if (← peek).text == "(" then
+  let typeParameters ← if ← accept "[" then do
+    let at_ ← peek
+    unless !isPublic && role == .source do
+      parseError at_ "S_UNSUPPORTED" "numeric template headers require a private Source definition"
+    let binder ← identifier
+    unless ← accept "]" do
+      parseError (← peek) "S_UNSUPPORTED" "numeric template headers require exactly one type parameter"
+    pure #[binder]
+  else pure #[]
+  if typeParameters.isEmpty && (← peek).text == "(" then
     let c ← get
     let close ← balancedEnd "(" ")"
     if c.tokens[close]?.any (·.text == "=") then
@@ -260,12 +270,22 @@ private def functionDecl (isPublic : Bool) (start : Nat) (role : ModuleRole) : P
   let params ← parseParams isPublic
   unless ← accept "->" do parseError (← peek) "S_UNSUPPORTED" "an explicit return contract is required"
   let result ← typeRef
+  if let some binder := typeParameters[0]? then
+    for p in params do
+      unless p.mode == .value && (match p.type with
+        | some (.named ty) => ty.text == binder.text
+        | _ => false) do
+        parseError p.name "S_UNSUPPORTED" "numeric template parameters require explicit binder types and value access"
+    unless (match result with | .named ty => ty.text == binder.text | _ => false) do
+      parseError binder "S_UNSUPPORTED" "numeric template result must be its explicit type parameter"
+    unless (← peek).text == "{" do
+      parseError (← peek) "S_UNSUPPORTED" "numeric template headers require an ordinary body without effects or provider binding"
   let effectStart ← peek
   let effects ← parseEffects
   let exits ← if role == .interface then parseExits else pure #[]
   if role != .interface && effects.isSome && ["=",";"].contains (← peek).text then
     parseError effectStart "S_EFFECT" "effect annotations require an ordinary function body"
-  let mut f : FunctionDecl := {params,result := some result,effects,exits}
+  let mut f : FunctionDecl := {typeParameters,params,result := some result,effects,exits}
   if ← accept "=" then
     let target ← identifier
     let mut args := #[]

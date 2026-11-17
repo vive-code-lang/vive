@@ -41,6 +41,10 @@ def environment (sources : Array (String × ParsedModule)) (imports : TypeEnv :=
       | .record fs => env := {env with records := env.records.insert n (fs.map fun (f,r) => (f.text,env.resolve r))}
       | .sum arms => env := {env with sums := env.sums.insert n (arms.map fun (t,fs) => (t.text,fs.map env.resolve))}
       | .function f =>
+        -- Parsing a scoped binder is not permission to erase it to a domain or
+        -- enter the existing monomorphic signature/provider/lowering pipeline.
+        if let some binder := f.typeParameters[0]? then
+          failAt path binder.toSite "S_UNSUPPORTED" "numeric template instantiation is not implemented"
         if let some result := f.result then
           validateType env path d.name.toSite (env.resolve result)
           for p in f.params do
