@@ -8,7 +8,7 @@ places: word
 private fn resize_extent(length stride active h) -> stop
   guard active <= stride, active <= length
   space = length -% active
-  divmod(space, rest, space, stride) ?
+  space = space / stride
   rows = h -% 1
   guard rows <= space
   stop = rows *% stride +% active

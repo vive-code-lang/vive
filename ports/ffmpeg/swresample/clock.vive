@@ -23,23 +23,23 @@ fn swr_fir_window(src bank:bytes, dst:mutbytes, count taps stride phases phase f
   # possible bank rows before the first write, even for an untrusted caller.
   last = count - 1
   movement = last * remainder + fraction
-  divmod(q, unused, movement, denom) ?
+  q = movement / denom
   movement = last * step + phase + q
-  divmod(last, unused, movement, phases) ?
+  last = movement / phases
   need = last + taps
   n = src.len
-  divmod(n, unused, n, unit) ?
+  n = n / unit
   guard need <= n
   if logical != 1
     # The returned consume count also advances FFmpeg's input pointer.
     movement = count * remainder + fraction
-    divmod(q, unused, movement, denom) ?
+    q = movement / denom
     movement = count * step + phase + q
-    divmod(need, unused, movement, phases) ?
+    need = movement / phases
     guard need <= n
   need = (phases + linear) * stride
   n = bank.len
-  divmod(n, unused, n, unit) ?
+  n = n / unit
   guard need <= n
   divmod(source, start, phase, phases) ?
 

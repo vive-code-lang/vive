@@ -31,7 +31,7 @@ fn bmp_encode_layout(fmt width height) -> row stride header packet
   start +%= 54
   # The original FFmpeg allocation API reserves its own packet padding.
   size = 0x7fffffbf -% start
-  divmod(size, remainder, size, height) ?
+  size = size / height
   guard padded <= size
   size = padded *% height +% start
   return bytes, padded, start, size
@@ -149,7 +149,7 @@ fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at 
   byte_rows_readable(first, left, suffix_at, right, row, height, pitch)?
   guard row <= stride
   cap = dst.len
-  divmod(rows, rest, cap, stride) ?
+  rows = cap / stride
   guard height <= rows
   pad = stride - row
   guard pad == 0, big16 == 0 else init

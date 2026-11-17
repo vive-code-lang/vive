@@ -27,7 +27,7 @@ private fn mc_span(plane:bytes, origin stride rows cols unit)
   pitch = 0 - stride
   select.lt(room, stride, 0x8000000000000000, room, origin)
   select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
-  divmod(q, rem, room, last) ?
+  q = room / last
   guard q >= pitch
   done:
 

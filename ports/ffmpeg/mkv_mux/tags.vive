@@ -44,7 +44,7 @@ fn mkv_duration_tag(edit dst, ticks) -> written
   n = 2
   test = hours
   while test >= 100
-    divmod(test, rem, test, 10) ?
+    test = test / 10
     n += 1
   mkv_digits(dst, edit cursor, hours, n)?
   ch = 58

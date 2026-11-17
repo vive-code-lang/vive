@@ -157,7 +157,7 @@ fn apng_frame(src, pos) -> next width height x y delay ops ticks
     den = 15
   num *%= 100000
   num +%= den >> 1
-  divmod(duration, rem, num, den) ?
+  duration = num / den
   at = pos +% 38
   scan:
   kind, n, data, stop = png_file_chunk(src, at)?

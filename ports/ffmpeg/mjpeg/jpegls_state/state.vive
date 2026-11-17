@@ -8,7 +8,7 @@ fn jls_parameters(maxval near) -> twonear range qbpp bpp limit seed
   step = near <<% 1
   step +%= 1
   n = maxval +% step -% 1
-  divmod(q, unused, n, step) ?
+  q = n / step
   twonear = step
   clz(leading, q)
   bits = 64 -% leading
@@ -55,7 +55,7 @@ private fn jls_threshold(current large factor base basic slope near lower maxval
   if large != 0
     candidate = (basic -% base) *% factor +% base +% scaled
     goto clip
-  divmod(candidate, unused, basic, factor) ?
+  candidate = basic / factor
   candidate +%= scaled
   candidate = max(candidate, base)
   clip:

@@ -12,7 +12,7 @@ private fn jpeg_lossless_address(edit state:owner, index x y, edit address)
   cols = state[at]?
   at = index +% 368
   rows = state[at]?
-  divmod(quotient, row, y, rows) ?
+  row = y % rows
   address = row *% cols +% x +% offset
 
 private fn jpeg_lossless_predict(edit state ring:owner, index base x y, edit pred)

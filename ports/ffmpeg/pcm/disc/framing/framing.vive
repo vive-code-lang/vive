@@ -102,7 +102,7 @@ fn dvd_send(samples spb block) -> blocks packet
 fn dvd_receive(bytes carry block spb) -> samples prefix joined direct tail_at tail_size
   guard carry < block
   total = bytes + carry
-  divmod(count, rem, total, block) ?
+  count = total / block
   want = block - carry
   head = min(bytes, want)
   select.eq(head, carry, 0, 0, head)

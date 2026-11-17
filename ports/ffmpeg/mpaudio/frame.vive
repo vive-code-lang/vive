@@ -64,7 +64,7 @@ fn mpa_header(src:bytes, info:mutbytes) -> frame
   if kbps != 0
     select.eq(multiplier, layer, 1, 12000, 144000)
     numerator = kbps *% multiplier
-    divmod(size, rem, numerator, denominator) ?
+    size = numerator / denominator
     size +%= pad
     select.eq(multiplier, layer, 1, 4, 1)
     size *%= multiplier

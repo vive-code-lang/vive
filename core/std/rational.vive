@@ -15,6 +15,6 @@ fn word_fraction(num den) -> n d
   let divisor
   guard 0 < den
   invoke word_gcd(num, den, divisor) ?
-  divmod(quotient, remainder, num, divisor) ?
-  divmod(d, remainder, den, divisor) ?
+  quotient = num / divisor
+  d = den / divisor
   n = quotient

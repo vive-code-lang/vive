@@ -13,7 +13,7 @@ fn gif_screen_write(edit dst, palette:bytes, big width height global background 
   aspect = 0
   guard den != 0 else header
   divided = num * 64
-  divmod(divided, rem, divided, den) ?
+  divided = divided / den
   guard divided >= 15, divided <= 270 else header
   aspect = divided - 15
   header:

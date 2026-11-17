@@ -118,7 +118,7 @@ private fn origin(plane:bytes, stride rows width_bytes, edit top, left) -> out
   guard size >= width_bytes
   room = size - width_bytes
   last = rows - 1
-  divmod(limit, rem, room, last) ?
+  limit = room / last
   pitch = 0 - stride
   select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
   guard limit >= pitch

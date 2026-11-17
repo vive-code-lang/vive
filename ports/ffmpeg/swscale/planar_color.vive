@@ -3,7 +3,6 @@ places: word
 # Stock uses four 16.16 inverse chroma coefficients for each matrix. Prepare
 # the selected table or fixed-point representation once per frame.
 private fn planar_coefficient(edit value cy, kind)
-  let rest
   if kind != 0
     value +%= 4
     sar(value, value, 3, 64)
@@ -11,14 +10,14 @@ private fn planar_coefficient(edit value cy, kind)
   value <<%= 16
   value +%= 32768
   if value < 0x8000000000000000
-    divmod(value, rest, value, cy) ?
+    value = value / cy
     return
   value = 0 -% value
-  divmod(value, rest, value, cy) ?
+  value = value / cy
   value = 0 -% value
 
 fn sws_yuv_matrix(matrix range, edit kind) -> cy r b gu gv off
-  let rest mcy mr mb mgu mgv moff
+  let mcy mr mb mgu mgv moff
   if matrix != 1
     guard matrix == 2 -> rec601, other
     other:
@@ -48,7 +47,7 @@ fn sws_yuv_matrix(matrix range, edit kind) -> cy r b gu gv off
     mcy = 65536
     static for field in [mr, mb, mgu, mgv]
       field *%= 224
-      divmod(field, rest, field, 255) ?
+      field = field / 255
     moff = 0
     goto prepare
   mcy = 76309

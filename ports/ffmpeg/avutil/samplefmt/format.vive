@@ -119,7 +119,7 @@ fn sample_layout(channels samples fmt align) -> line size planes
   overhead = channels * boundary
   guard overhead <= 2147483647
   limit = 2147483647 - overhead
-  divmod(limit, rem, limit, width) ?
+  limit = limit / width
   product = channels * n
   guard product <= limit
   select.eq(source, planar, 1, n, product)

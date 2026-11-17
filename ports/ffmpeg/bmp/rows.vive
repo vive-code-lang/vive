@@ -12,7 +12,7 @@ fn bmp_decode_palette(src:bytes, edit dst:mutbytes, dib offset depth big) -> res
   count = 1 <<% depth
   reason = 0
   if dib < 36
-    divmod(count, end, available, 3) ?
+    count = available / 3
     count = min(count, 256)
     goto entry_width
   declared = src.u32le[46]

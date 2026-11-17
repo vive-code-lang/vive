@@ -19,7 +19,7 @@ private fn apng_over(front back) -> pixel
   inv = 255 - fa
   bw = inv * ba
   alpha = bw + 127
-  divmod(alpha, rem, alpha, 255) ?
+  alpha = alpha / 255
   alpha = fa + alpha
   if ba == 255
     fw = fa
@@ -41,7 +41,7 @@ private fn apng_over(front back) -> pixel
     v = f + b
     if ba == 255
       v += 127
-    divmod(v, rem, v, den) ?
+    v = v / den
     v &= 255
     v <<= shift
     color += v

@@ -16,14 +16,14 @@ private fn weight_abs(edit v)
   v -%= sign
 
 private fn weight_div(v den) -> result
-  let n d sign unused q
+  let n d sign q
   sign = v ^ den
   sar(sign, sign, 63, 64)
   n = v
   d = den
   invoke weight_abs(n) ?
   invoke weight_abs(d) ?
-  divmod(q, unused, n, d) ?
+  q = n / d
   q ^= sign
   result = q -% sign
 
@@ -62,7 +62,7 @@ private fn weight_kernel(distance mode fone, edit scale) -> out
 
 # The table stores a source position and up to a four-word-aligned support per destination.
 private fn sws_weight_shape(edit src dst step, mode) -> fs pitch
-  let factor size rem limit align
+  let factor size limit align
   if mode == 0
     fs = 1
     pitch = 5
@@ -76,7 +76,7 @@ private fn sws_weight_shape(edit src dst step, mode) -> fs pitch
   size = factor *% src
   size = size +% dst
   size = size -% 1
-  divmod(size, rem, size, dst) ?
+  size = size / dst
   select.le(size, step, 65536, factor, size)
   size = size +% 1
   select.lt(limit, src, 3, 3, src)

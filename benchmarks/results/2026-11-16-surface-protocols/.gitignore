@@ -637,3 +637,28 @@
 /logical-branches/utf8-compare/xeon.txt
 /logical-branches/worker-c.json
 # end
+
+# evidence-2026-11-05/logical-surface-call-edges-20261117.tar.gz
+/logical-call-edges/caller.txt
+/logical-call-edges/changed-roots.txt
+/logical-call-edges/check.lean
+/logical-call-edges/checked-differences.txt
+/logical-call-edges/count.txt
+/logical-call-edges/paired-specs.txt
+/logical-call-edges/roots.txt
+/logical-call-edges/set-algebra.txt
+/logical-call-edges/set-checked-differences.txt
+/logical-call-edges/workers.json
+# end
+
+# evidence-2026-11-05/logical-surface-divisions-20261117.tar.gz
+/word-divisions/after.c
+/word-divisions/before.c
+/word-divisions/changed-roots.txt
+/word-divisions/comparison.lean
+/word-divisions/count.txt
+/word-divisions/differences.txt
+/word-divisions/m5.json
+/word-divisions/roots.txt
+/word-divisions/xeon.json
+# end

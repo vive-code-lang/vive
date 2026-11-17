@@ -92,15 +92,15 @@ fn apng_fraction(num den) -> out_num out_den
 # Select frames for a raw CFR sink (0), VFR APNG (1) or passthrough (2).
 # Timestamps are in 1/100000 s. Compare rational positions before rounding.
 fn apng_schedule(pts duration next, edit fn, fd mode) -> count previous start
-  let unit p end base delta scale threshold frames prior at rem
+  let unit p end base delta scale threshold frames prior at
   guard 0 < fn, 0 < fd, mode <= 2, fd <= 0x7fffffff
   unit = fd * 100000
   # Keep scaled positions and all tenth-of-a-frame thresholds in one word.
-  divmod(threshold, rem, 0x0fffffffffffffff, fn) ?
+  threshold = 0x0fffffffffffffff / fn
   guard pts <= threshold
   scale = threshold - pts
   guard duration <= scale
-  divmod(threshold, rem, 0x0fffffffffffffff, unit) ?
+  threshold = 0x0fffffffffffffff / unit
   guard next <= threshold
   p = pts * fn
   end = duration * fn
@@ -136,7 +136,7 @@ fn apng_schedule(pts duration next, edit fn, fd mode) -> count previous start
   shl(scale, delta, 1)
   scale = scale + unit
   shl(threshold, unit, 1)
-  divmod(frames, rem, scale, threshold) ?
+  frames = scale / threshold
   guard base < p -> prior_lead, done
   prior_lead:
   delta = p - base
@@ -146,13 +146,13 @@ fn apng_schedule(pts duration next, edit fn, fd mode) -> count previous start
   prior_count:
   scale = scale - unit
   threshold = unit * 10
-  divmod(prior, rem, scale, threshold) ?
+  prior = scale / threshold
   goto done
   stamp:
   shl(scale, p, 1)
   scale = scale + unit
   shl(threshold, unit, 1)
-  divmod(at, rem, scale, threshold) ?
+  at = scale / threshold
   goto done
   drop:
   frames = 0
@@ -176,7 +176,7 @@ fn apng_mux_interval(last next rate scale) -> stamp num den
   at = last + 1
   select.lt(at, last, next, next, at)
   tick = at - last
-  divmod(limit, rem, 0xffffffffffffffff, scale) ?
+  limit = 0xffffffffffffffff / scale
   guard tick <= limit
   tick *= scale
   n, d = apng_fraction(tick, rate)?
@@ -252,7 +252,7 @@ private fn packet_ticks(num den) -> ticks
 
 fn apng_raw_clock(index rate scale) -> pts duration
   let a b
-  divmod(bound, r, 184467440737095, scale) ?
+  bound = 184467440737095 / scale
   guard index < bound
   start = index *% scale
   stop = start +% scale
@@ -269,7 +269,7 @@ fn apng_packet_clock(num den max_fps default_fps pts) -> duration next
   select.eq(d, den, 0, 100, den)
   if n != 0
     guard max_fps != 0 else convert
-    divmod(fps, rem, d, n) ?
+    fps = d / n
     guard max_fps < fps else convert
   n = 1
   d = default_fps

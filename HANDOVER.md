@@ -14,6 +14,8 @@ one-take-owner/scalar-extra and stored-nominal rules remain. Bound arguments,
 helper targets/chains, incoming owning sums and native owning entries stay
 excluded. [Contract and qualification](surface/tests/modules/public-owning-returns/ALIASES.json)
 
+Peer production checkpoint: Production at `62f5f18bb` uses 678,983 eligible Surface tokens, including the shared transpose module, against 846,883 in Core. The 2× target remains open by 255,542 tokens. All 682 roots admit. Of 36 workers covering 117 benchmark cases, 35 matched the preceding C and the remaining worker matched its assembly on both targets. B-tree set ranges passed 5,760 Rust-oracle histories and 2,144 resource and refusal traces. Actual private HTTP dispatch and three request entry points were measured separately on M5 and Xeon. Matroska keeps its previously timed decoder. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#ordered-guards-owned-ranges-and-protocol-patterns)
+
 All five developer tools build at `fe3a44bec` (actual/supervisor0,185.264s).
 At that same source pin,64 focused methods pass normal and optimized Python;
 alias execution passes186 expected commands (184zero/two missing-grant1),

@@ -34,7 +34,7 @@ private fn sws_extent(length stride row height) -> out
   guard row <= stride, row <= length
   room = length -% row
   last = height -% 1
-  divmod(rows, rem, room, stride) ?
+  rows = room / stride
   guard last <= rows
   out = last *% stride +% row
 

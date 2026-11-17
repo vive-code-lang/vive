@@ -14,7 +14,7 @@ fn sws_planar_shape(w h)
 # The three input views and output view each start at their own lowest physical
 # address. A negative stride puts logical row zero at the end of the view.
 fn sws_plane_extent(length, edit stride, row h) -> first extent
-  let mag n rem rest last
+  let mag n rest last
   guard 0 < h, 0 < row
   mag = stride
   guard stride < 0x8000000000000000 else negative
@@ -25,7 +25,7 @@ fn sws_plane_extent(length, edit stride, row h) -> first extent
   verify:
   guard row <= mag, row <= length
   n = length - row
-  divmod(n, rem, n, mag) ?
+  n = n / mag
   rest = h - 1
   guard rest <= n
   last = rest * mag

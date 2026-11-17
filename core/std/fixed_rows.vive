@@ -104,7 +104,7 @@ fn row_vector_capacity<W,T>(edit table) -> n
       storage = &table.storage
       buffer.capacity(cap, storage)
       drop(storage)
-      divmod(n, unused, cap, size) ?
+      n = cap / size
       return
     return 18446744073709551615
   drop(width)
