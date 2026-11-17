@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c unit_type job index -> kind = ff_vive_dovi_unit
+extern c metadata_type job index -> kind = ff_vive_dovi_metadata_type
+extern c country_size job index -> country length = ff_vive_dovi_t35
+extern c provider_code job index -> provider code = ff_vive_dovi_provider
+extern c delete_unit job index = ff_vive_dovi_delete
+extern c hevc_source job index -> capacity writable = ff_vive_dovi_hevc_source
+extern c av1_source job index = ff_vive_dovi_av1_source
+extern c parse job = ff_vive_dovi_parse
+extern c metadata job -> present = ff_vive_dovi_metadata
+extern c generate job flags = ff_vive_dovi_generate
+extern c reset_decoder job = ff_vive_dovi_reset_decoder
+extern c reset_encoder job = ff_vive_dovi_reset_encoder
+extern c rewrite_hevc job inplace = ff_vive_dovi_rewrite_hevc
+extern c rewrite_av1 job = ff_vive_dovi_rewrite_av1
+extern c length job -> size = ff_vive_dovi_length
+
+# Codec-level RPU parsing and generation maintain separate prediction contexts.
+# A metadata-free RPU produces an empty replacement and keeps both contexts.
+private fn update job flags nonkey
+  parse job else decode_error
+  metadata job present else decode_error
+  if present == 0 return
+  mode = flags
+  if nonkey != 0
+    mode |= 4
+  generate job mode else encode_error
+  return
+  decode_error:
+  reset_decoder job ?
+  fail
+  encode_error:
+  reset_encoder job ?
+  fail
+
+fn enh_dovi_hevc job count strip nonkey
+  if count == 0 return
+  last = count - 1
+  kind = unit_type(job, last)?
+  if kind != 62
+    if kind != 63 return
+  if strip != 0
+    delete_unit job last ?
+    return
+  if kind == 63 return
+  capacity, writable = hevc_source(job, last)?
+  update job 0 nonkey ?
+  size = length(job)?
+  if size + 3 <= capacity
+    if writable != 0
+      rewrite_hevc job 1 ?
+      return
+  rewrite_hevc job 0 ?
+  done:
+
+fn enh_dovi_av1 job count strip nonkey
+  for i in 0..count
+    kind = unit_type(job, i)?
+    if kind == 5
+      kind = metadata_type(job, i)?
+      if kind == 4
+        country, size = country_size(job, i)?
+        if country == 0xb5
+          if size >= 6
+            provider, code = provider_code(job, i)?
+            if provider == 0x3b
+              if code == 0x800
+                if strip != 0
+                  delete_unit job i ?
+                  return
+                av1_source job i ?
+                update job 2 nonkey ?
+                rewrite_av1 job ?
+                return
+
+extern c remove_config job = ff_vive_dovi_remove_config
+extern c load_config job compression -> present profile = ff_vive_dovi_load_config
+extern c synthesize_config job = ff_vive_dovi_synthesize
+extern c install_config job = ff_vive_dovi_install_config
+extern c reject_config job reason = ff_vive_dovi_reject_config
+
+fn enh_dovi_config job compression strip
+  if compression == 2
+    reject_config job 0 ?
+    fail
+  if strip != 0
+    remove_config job ?
+    return
+  present, profile = load_config(job, compression)?
+  if present == 0
+    synthesize_config job ?
+    return
+  if compression != 0
+    if profile < 8
+      reject_config job 1 ?
+      fail
+  install_config job ?
