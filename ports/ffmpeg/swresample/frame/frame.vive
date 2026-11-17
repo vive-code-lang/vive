@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libswresample/swresample_frame.c, Luca Barbato and Michael Niedermayer, 2014.
+import ../../../../core/std/signed_divmod.vive
+
+places: word
+arithmetic wrapping
+
+extern c close_ctx ctx = ff_swrf_close
+extern c initialized ctx -> yes = ff_swrf_initialized
+extern c initialize ctx -> rc = ff_swrf_init
+extern c copy_layout scratch frame -> rc = ff_swrf_copy_layout
+extern c release_layout scratch = ff_swrf_release_layout
+extern c set_layout ctx direction scratch -> rc = ff_swrf_set_layout
+extern c set_number ctx option value -> rc = ff_swrf_set_number
+extern c config_error ctx = ff_swrf_config_error
+extern c frame_format frame -> format rate = ff_swrf_format
+extern c current ctx direction scratch -> different actual_format actual_rate = ff_swrf_current
+extern c rates ctx -> in_rate out_rate = ff_swrf_rates
+extern c frame_view frame -> data samples = ff_swrf_view
+extern c output_storage dst -> bytes unit planar channels = ff_swrf_storage
+extern c set_samples dst samples = ff_swrf_set_samples
+extern c delay ctx rate -> queued = ff_swrf_delay
+extern c allocate dst -> rc = ff_swrf_allocate
+extern c convert ctx output capacity input count -> rc = ff_swrf_convert
+
+# Direction 0 sets the input format and rate, direction 1 the output pair.
+private fn configure_side ctx frame direction scratch -> rc
+  let format rate
+  if frame == 0 return 0
+  status = copy_layout(..)?
+  if status >> 63 return status
+  status = set_layout(..)?
+  if status >> 63 return status
+  frame_format .. ?
+  option = direction << 1
+  status = set_number(ctx, option, format)?
+  if status >> 63 return status
+  option += 1
+  rc = set_number(ctx, option, rate)?
+
+fn swr_frame_config ctx dst src scratch -> rc
+  close_ctx .. ?
+  status = configure_side(ctx, src, 0, scratch)?
+  if !(status >> 63)
+    status = configure_side(ctx, dst, 1, scratch)?
+  if status >> 63
+    config_error .. ?
+  release_layout .. ?
+  return status
+
+# A failed layout copy takes priority over a previously detected format change.
+private fn match_side ctx frame direction scratch change edit mask -> rc
+  let format rate different actual_format actual_rate
+  if frame == 0 return 0
+  status = copy_layout(..)?
+  if status >> 63 return status
+  current .. ?
+  frame_format .. ?
+  if different != 0 || actual_format != format || actual_rate != rate
+    mask |= change
+  return 0
+
+private fn quotient numerator denominator -> value
+  let remainder
+  signed_divmod numerator denominator value remainder ?
+
+private fn optional_view frame -> data samples
+  if frame == 0 return 0, 0
+  frame_view .. ?
+
+private fn prepare_output ctx dst src -> rc
+  let bytes unit planar channels output samples in_rate out_rate queued data count
+  output_storage .. ?
+  if bytes == 0
+    rates .. ?
+    delay(ctx, out_rate, queued)?
+    samples = queued + 3
+    if src != 0
+      frame_view src data count ?
+      scaled = count * out_rate
+      extra = quotient(scaled, in_rate)?
+      samples += extra
+    set_samples .. ?
+    status = allocate(..)?
+    return status
+  frame_view dst output samples ?
+  if samples != 0 return 0
+  samples = quotient(bytes, unit)?
+  if planar == 0
+    samples = quotient(samples, channels)?
+  set_samples .. ?
+  return 0
+
+fn swr_frame_convert ctx dst src scratch input_change output_change -> rc
+  let yes input count output capacity mask
+  initialized .. ?
+  if yes == 0
+    status = swr_frame_config(..)?
+    if status >> 63 return status
+    status = initialize(..)?
+    if status >> 63 return status
+  else
+    mask = 0
+    status = match_side(ctx, src, 0, scratch, input_change, edit mask)?
+    if status >> 63 return status
+    status = match_side(ctx, dst, 1, scratch, output_change, edit mask)?
+    if status >> 63 return status
+    release_layout .. ?
+    if mask != 0 return mask
+  if dst != 0
+    status = prepare_output(..)?
+    if status >> 63
+      if yes == 0
+        close_ctx .. ?
+      return status
+  optional_view dst output capacity ?
+  optional_view src input count ?
+  status = convert(..)?
+  if status >> 63
+    if dst != 0
+      invoke set_samples dst 0 ?
+    return status
+  if dst != 0
+    invoke set_samples dst status ?
+  return 0
