@@ -33,7 +33,25 @@ class Package:
 
 def discover_packages():
     names = sorted(item.name for item in iter_modules(__path__))
-    return tuple(import_module(f"{__name__}.{name}").package for name in names)
+    result = []
+    for name in names:
+        module = import_module(f"{__name__}.{name}")
+        if hasattr(module, "packages"):
+            result.extend(module.packages)
+        else:
+            result.append(module.package)
+    return tuple(result)
+
+
+def external_archive(build):
+    """Use an adapter's separately linked roots so the registered caller can be inspected."""
+    def library(link, compiler, cc, runtime):
+        return build(link, runtime.parent, compiler, cc, local_exports=False)
+    return library
+
+
+def roots(groups):
+    return tuple(name for group in groups.values() for name in group)
 
 
 def add_native_options(flags, packages):
