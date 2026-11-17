@@ -58,6 +58,9 @@ def Callable.successResults (c : Callable) : List Source.Formal :=
 
 abbrev Callables := Std.HashMap String Callable
 
+/-- Immutable literal tables, with the endpoint table when rows are declared. -/
+abbrev Tables := Std.HashMap String (Option String)
+
 structure OpenRecord where
   root : String
   parts : List String
@@ -76,6 +79,7 @@ def PlaceTypes.lookup (p : PlaceTypes) (name : String) := p.named[name]? <|> p.d
 structure State where
   placeTypes : PlaceTypes := {}
   calls : Callables := {}
+  tables : Tables := {}
   matchStack : List MatchContext := []
   logical : Option LogicalExits := none
   shapes : RecordShapes := {}

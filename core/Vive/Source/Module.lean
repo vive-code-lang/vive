@@ -34,14 +34,17 @@ private def expand (file : Option String) (source : String) : Except String (Opt
 structure FrameInterface where
   calls : Surface.Frame.Callables := {}
   shapes : Surface.Frame.RecordShapes := {}
+  tables : Surface.Frame.Tables := {}
   deriving Inhabited
 
 private def FrameInterface.includeProvider (env provider : FrameInterface) : FrameInterface :=
   {calls := provider.calls.fold (fun m n c => m.insert n c) env.calls,
-   shapes := provider.shapes.fold (fun m n s => m.insert n s) env.shapes}
+   shapes := provider.shapes.fold (fun m n s => m.insert n s) env.shapes,
+   tables := provider.tables.fold (fun m n rows => m.insert n rows) env.tables}
 
 private def frameHeaders (source : String) (file : Option String) (exportedOnly := false) : Except String FrameInterface := do
   let mut shapes := {}
+  let mut tables := {}
   let mut calls := {}
   let mut signatures : Surface.Frame.Logical.Signatures := {}
   let mut defaults : Surface.Frame.PlaceTypes := {}
@@ -56,6 +59,12 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
     if exportedOnly && ["record ","mobile record ","variant ","mobile variant ","type "].any
         (fun k => (slice.dropPrefix? k.toSubstring).isSome) then
       shapes := Surface.Frame.RecordShapes.add shapes (lineTokens slice)
+    else if ["table ","private table "].any (fun k => (slice.dropPrefix? k.toSubstring).isSome) then
+      let raw := lineTokens slice
+      match (if raw.head? == some "private" then raw.drop 1 else raw) with
+      | ["table",n,_] => tables := tables.insert n none
+      | ["table",n,_,"offsets",offsets,_] => tables := (tables.insert n (some offsets)).insert offsets none
+      | _ => pure ()
     else if isPlaceDeclaration slice then
       defaults ← Surface.Frame.Logical.placeTypes (file.getD "<source>") line slice.toString defaults
     else if (slice.dropPrefix? "signature ".toSubstring).isSome then
@@ -72,7 +81,7 @@ private def frameHeaders (source : String) (file : Option String) (exportedOnly 
       let frame ← Signature.parse (if args.head? == some "cold" then args.drop 1 else args)
       let d ← Core.declaredProc n
       calls := calls.insert d.name ⟨d.params,frame,none,[],none⟩
-  return {calls, shapes}
+  return {calls, shapes, tables}
 
 /-- Offset zero begins the first row. Each endpoint counts elements of the
     declared width, including every decoded byte of a u8 string. -/
@@ -94,9 +103,7 @@ private def finishBlock (result : Module) (d : Declaration) : Except String Modu
 
 private def parseCoreBody (source : String) (file : Option String := none) (imports : FrameInterface := {}) : Except String Module := do
   let path := file.getD "<source>"
-  let calls ← if hasLogical source then do
-    pure ((← frameHeaders source file).calls.fold (fun env name c => env.insert name c) imports.calls)
-    else pure imports.calls
+  let interface ← if hasLogical source then imports.includeProvider <$> frameHeaders source file else pure imports
   let mut result : Module := { file }
   let mut shapes := imports.shapes
   let mut framePlaces : Std.HashMap String (List Formal) := {}
@@ -169,7 +176,7 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
         if !row.trim.isEmpty && !row.front.isWhitespace && row.front != '#' then break
         pos := ⟨endPos.byteIdx+1⟩
         number := number + 1
-      let d ← Surface.Frame.Logical.lower path file header (source.extract start pos) first shapes calls framePlaces defaults arithmetic
+      let d ← Surface.Frame.Logical.lower path file header (source.extract start pos) first shapes interface.calls framePlaces defaults arithmetic interface.tables
       result := {result with declarations := result.declarations.push d}
       continue
     let words := if current.any (fun d => d.words.head? == some "asm") && slice.trimLeft.front == '|' then

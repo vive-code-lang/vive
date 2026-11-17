@@ -498,7 +498,7 @@ end
     checked by ordinary Core admission after this structured body is lowered. -/
 def lower (path : String) (file : Option String) (signature : Source.Signature)
     (tokens : Array Token) (logical : Option LogicalExits := none) (shapes : RecordShapes := {}) (calls : Callables := {}) (inferred : Array Token := #[])
-    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) : Except String (Array Source.Line) := do
+    (groupFormals : List Source.Formal := []) (placeTypes : PlaceTypes := {}) (tables : Tables := {}) : Except String (Array Source.Line) := do
   let formals := signature.formals ++ groupFormals
   let scope := inferred.foldl (fun s n => s.insert n.text) (Std.HashSet.ofList (formals.map (·.name)))
   let types := inferred.foldl (fun s n => s.insert n.text "word")
@@ -525,7 +525,7 @@ def lower (path : String) (file : Option String) (signature : Source.Signature)
         for n in l.clearFailure do emit start ["clear",n]
         emit start ["return","err"]
   let inferredAt := inferred.foldl (fun m n => m.insert n.text n.line) ({} : Std.HashMap String Nat)
-  let (_,s) ← Pass.finish run {cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome},signature,file,types,scope,reserved,logical,shapes,calls,placeTypes,inferredAt}
+  let (_,s) ← Pass.finish run {cursor := {path,tokens,placeNames := scope,logicalFrame := logical.isSome},signature,file,types,scope,reserved,logical,shapes,calls,tables,placeTypes,inferredAt}
   let locals := inferred.filterMap (fun n => if s.inferredAt.contains n.text then some (n.text ++ ":word") else none) ++ s.locals
   if locals.isEmpty then return s.lines
   return #[⟨start.line,"locals" :: locals.toList,file,start.column⟩] ++ s.lines

@@ -36,6 +36,37 @@ def observe(fn, *inputs):
 
 def main():
     with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
+        (work / "data.vive").write_text('table values u16 offsets starts u8\n  257 2\n  5 8 13\nend\n')
+        fn = export(work, """import data.vive
+places: word
+private table letters u8 offsets boundaries u8
+  "x"
+  ""
+  "ab"
+end
+private fn visit(index, edit seen total)
+  for value in values.rows[index]
+    seen +%= 1
+    if value == 2
+      continue
+    total +%= value
+private fn read(index, edit byte)
+  byte = letters[index]
+fn caller(index) -> seen total byte
+  seen, total, byte = 0, 0, 99
+  on fail goto done
+  visit(index, edit seen, edit total)?
+  for value in letters.rows[index]
+    total +%= value
+  read(index *% 4, edit byte)?
+  done:
+""", [WORD])
+        for index, expected in [(0, (2, 377, 120)), (1, (3, 26, 99)),
+                                (2, (0, 0, 99)), (2**64 - 1, (0, 0, 99))]:
+            assert observe(fn, index) == expected
+
+    with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
 fn caller(xb yb) -> sum difference input
   let x y result:f64

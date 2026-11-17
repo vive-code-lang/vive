@@ -426,7 +426,7 @@ private def inferredWords (tokens : Array Token) (inputs outputs : List Paramete
 def lower (path : String) (file : Option String) (h : Header) (source : String)
     (firstLine : Nat) (shapes : RecordShapes) (calls : Callables)
     (framePlaces : Std.HashMap String (List Source.Formal) := {}) (defaults : PlaceTypes := {})
-    (arithmetic : WordArithmetic := .checked) : Except String Source.Declaration := do
+    (arithmetic : WordArithmetic := .checked) (tables : Tables := {}) : Except String Source.Declaration := do
   let procedure := h.declaration.procedure.get!
   let sig := procedure.frame
   let tokens ← if h.expression.isEmpty then lexFrame path source firstLine else do
@@ -453,7 +453,7 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
     | _ => []
   let places := h.inputs ++ groupFormals.map (fun f => ⟨f.name,f.type.getD "", ""⟩)
   let inferred := inferredWords tokens places (sig.formals.filter (!·.live) |>.map fun f => ⟨f.name,f.type.getD "word",""⟩)
-  let body ← Frame.lower path file sig (← layout path tokens) (some logical) shapes calls inferred groupFormals defaults
+  let body ← Frame.lower path file sig (← layout path tokens) (some logical) shapes calls inferred groupFormals defaults tables
   return {h.declaration with body}
 
 end Vive.Surface.Frame.Logical
