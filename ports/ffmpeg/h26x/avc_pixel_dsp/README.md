@@ -20,6 +20,8 @@ for test in check weight_check; do
 done
 ```
 
+[edge_words.vive](edge_words.vive) preserves the native 10-bit deblocking writes when a damaged picture contains samples wider than its advertised depth. NEON filters chroma in groups of eight and clips the center samples in every stored lane. SSE2 and AVX also store clipped centers for inactive lanes in luma and chroma. The scalar implementation touches only samples that pass its tests. The FFmpeg callback acts deterministically on its actual storage. [Direct storage comparison](storage_check.c) · [Registration and damaged-frame results](storage-qualification.json)
+
 The direct differentials compare complete planes with the original FFmpeg callbacks. They exercise strict deblocking thresholds, MBAFF, chroma geometry, signed weight and offset extremes, chroma and luma rounding, empty blocks, forward and backward predictor overlap, high-depth odd byte pitches and both byte orders.
 
 The checked inverse transforms and pixel callbacks can initialize the whole H.264 DSP table together. With both features enabled, the decoder skips construction of the original pixel kernels. Partial configurations retain FFmpeg’s normal dispatch for the other callback family. The native start-code finder and the optional loop-filter strength callback remain independent. [Object and dispatch measurements](dispatch-qualification.json)
