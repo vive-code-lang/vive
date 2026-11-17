@@ -1,0 +1,65 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c host_header job -> kind = ff_csl_nal
+fn header job -> kind
+  kind = host_header(job)?
+
+extern c host_select_pps job id -> sps = ff_csl_pps
+fn select_pps job id -> sps
+  sps = host_select_pps(job, id)?
+
+extern c host_select_sps job id = ff_csl_sps
+fn select_sps job id
+  host_select_sps job id ?
+
+extern c host_own_rps job count = ff_csl_embedded
+fn own_rps job count
+  host_own_rps job count ?
+
+extern c host_sps_rps job index = ff_csl_rps
+fn sps_rps job index
+  host_sps_rps job index ?
+
+extern c host_rps_counts job -> negative positive = ff_csl_counts
+fn rps_counts job -> negative positive
+  negative, positive = host_rps_counts(job)?
+
+extern c host_rps_negative job i -> used = ff_csl_negative
+fn rps_negative job i -> used
+  used = host_rps_negative(job, i)?
+
+extern c host_rps_positive job i -> used = ff_csl_positive
+fn rps_positive job i -> used
+  used = host_rps_positive(job, i)?
+
+extern c host_rps_long_term job i -> used = ff_csl_long
+fn rps_long_term job i -> used
+  used = host_rps_long_term(job, i)?
+
+extern c host_no_slot job = ff_csl_no_slot
+fn no_slot job
+  host_no_slot job ?
+
+extern c host_excess_entries job count = ff_csl_excess
+fn excess_entries job count
+  host_excess_entries job count ?
+
+extern c host_align job = ff_csl_align
+fn align job
+  host_align job ?
+
+
+# FFmpeg uses av_log2(n - 1) + 1, including its one-bit encoding for n = 1.
+fn index_width count -> width
+  last = (count - 1) & 0xffffffff
+  clz leading last
+  return max(1, 64 - leading)
+
+# Coding-tree block shape is shared by slice addresses and entry-point limits.
+fn hevc_cbs_slice_grid width height minimum difference -> rows count
+  size = 1 << (3 + minimum + difference)
+  cols = (width + size - 1) / size
+  rows = (height + size - 1) / size
+  count = (cols * rows) & 0xffffffff
