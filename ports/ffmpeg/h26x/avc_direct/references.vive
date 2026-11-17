@@ -1,0 +1,188 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg H.264 direct motion, Copyright (c) 2003 Michael Niedermayer.
+import ../../../../core/std/signed_arithmetic.vive
+import ../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+extern c direct_refs job list -> count = vv_avd_refs
+extern c direct_ref_poc job list i -> poc = vv_avd_ref_poc
+extern c direct_ref_long job i -> flag = vv_avd_ref_long
+extern c direct_current_poc job field -> poc = vv_avd_current_poc
+extern c direct_col_poc job field -> poc = vv_avd_col_poc
+extern c direct_put_scale job field i value = vv_avd_put_scale
+extern c direct_report job event = vv_avd_report
+extern c direct_ref_key job list i -> frame flag = vv_avd_ref_key
+extern c direct_ref_bits job list i -> flag = vv_avd_ref_bits
+extern c direct_current_count job field list count = vv_avd_current_count
+extern c direct_current_key job field list i key = vv_avd_current_key
+extern c direct_mirror_field job = vv_avd_mirror_field
+extern c direct_set_mbaff job value = vv_avd_set_mbaff
+extern c direct_check_mbaff job value = vv_avd_check_mbaff
+extern c direct_col_mbaff job -> flag = vv_avd_col_mbaff
+extern c direct_col_count job field list -> count = vv_avd_col_count
+extern c direct_col_key job field list i -> key = vv_avd_col_key
+extern c direct_parity job value = vv_avd_parity
+extern c direct_fieldoff job value = vv_avd_fieldoff
+extern c direct_zero_map job field list = vv_avd_zero_map
+extern c direct_map_at job field list i value = vv_avd_map_at
+
+private fn avd_abs value -> mag
+  if value >= 0x8000000000000000 return 0 - value
+  return value
+
+# The signed reciprocal rounds toward zero before the final arithmetic shift.
+# Report separately the two POC differences which FFmpeg traces as i32 overflows.
+fn avc_direct_scale poc poc0 poc1 long -> scale events
+  delta = poc1 - poc0
+  flags = if delta + 0x80000000 > 0xffffffff then 1 else 0
+  narrow = word_sign_extend(delta, 32)?
+  td = i64_clamp(narrow, 0xffffffffffffff80, 127)?
+  if !td || long return 256, flags
+  diff = poc - poc0
+  if diff + 0x80000000 > 0xffffffff
+    flags |= 2
+  narrow = word_sign_extend(diff, 32)?
+  tb = i64_clamp(narrow, 0xffffffffffffff80, 127)?
+  magnitude = avd_abs(td)?
+  numerator = 16384 + (magnitude >> 1)
+  let tx unused
+  signed_divmod numerator td tx unused ?
+  value = tb * tx + 32
+  sar value value 6 64
+  clipped = i64_clamp(value, 0xfffffffffffffc00, 1023)?
+  return clipped, flags
+
+private fn avd_distance job i poc poc1 -> scale
+  poc0 = direct_ref_poc(job, 0, i)?
+  long = 0
+  if poc0 != poc1
+    long = direct_ref_long(job, i)?
+  value, flags = avc_direct_scale(poc, poc0, poc1, long)?
+  if flags & 1
+    direct_report job 0 ?
+  if flags & 2
+    direct_report job 1 ?
+  return value
+
+fn avc_direct_distances job structure mbaff
+  selector = 2
+  if structure != 3
+    selector = if structure == 2 then 1 else 0
+  frame_poc = direct_current_poc(job, selector)?
+  ref_poc = direct_ref_poc(job, 1, 0)?
+  count = direct_refs(job, 0)?
+  if mbaff
+    f = 0
+    while f < 2
+      fpoc = direct_current_poc(job, f)?
+      rpoc = direct_col_poc(job, f)?
+      i = 0
+      while i < (count << 1)
+        v = avd_distance(job, i + 16, fpoc, rpoc)?
+        dest = i ^ f
+        direct_put_scale job f dest v ?
+        i += 1
+      f += 1
+  i = 0
+  while i < count
+    v = avd_distance(job, i, frame_poc, ref_poc)?
+    direct_put_scale job 2 i v ?
+    i += 1
+
+private fn avd_key job list i -> value
+  let frame flag
+  direct_ref_key .. ?
+  value = ((frame << 2) + (flag & 3)) & 0xffffffff
+
+# Map each colocated reference into the active L0 list by (frame, field).
+# Bank two is the frame map. Banks zero and one serve MBAFF fields.
+private fn avd_map job list bank field colfield field_bank structure count col_mbaff
+  start = if field_bank then 16 else 0
+  end = if field_bank then (16 + count * 2) else count
+  interl = field_bank
+  if structure != 3
+    interl = 1
+  direct_zero_map job bank list ?
+  past = direct_col_count(job, colfield, list)?
+  parity = 0
+  while parity < 2
+    old = 0
+    while old < past
+      key = direct_col_key(job, colfield, list, old)?
+      if !interl
+        key |= 3
+      else
+        if (key & 3) == 3
+          key = (key & 0xfffffffc) + parity + 1
+      j = start
+      while j < end
+        compare = avd_key(job, 0, j)?
+        if compare == key
+          ref = if field_bank then ((j - 16) ^ field) else j
+          if col_mbaff
+            dest = 16 + 2 * old + (parity ^ field)
+            direct_map_at job bank list dest ref ?
+          if parity == field || !interl
+            direct_map_at job bank list old ref ?
+          goto next_old
+        j += 1
+      next_old:
+      old += 1
+    parity += 1
+
+fn avc_direct_lists job structure mbaff finished slice_num lists slice_kind spatial
+  bit = direct_ref_bits(job, 1, 0)?
+  field = (structure & 1) ^ 1
+  colfield = (bit & 1) ^ 1
+  if !finished
+    list = 0
+    while list < lists
+      count = direct_refs(job, list)?
+      direct_current_count job field list count ?
+      j = 0
+      while j < count
+        key = avd_key(job, list, j)?
+        direct_current_key job field list j key ?
+        j += 1
+      list += 1
+    if structure == 3
+      direct_mirror_field job ?
+    if !slice_num
+      direct_set_mbaff job mbaff ?
+    else
+      direct_check_mbaff job mbaff ?
+  direct_fieldoff job 0 ?
+  guard lists == 2 else done
+  n1 = direct_refs(job, 1)?
+  guard n1 != 0 else done
+  col_mbaff = direct_col_mbaff(job)?
+  if structure == 3
+    top = direct_col_poc(job, 0)?
+    bottom = direct_col_poc(job, 1)?
+    if top == 0x7fffffff && bottom == 0x7fffffff
+      direct_report job 2 ?
+      field = 1
+    else
+      current = direct_current_poc(job, 2)?
+      td = avd_abs(top - current)?
+      bd = avd_abs(bottom - current)?
+      field = if td >= bd then 1 else 0
+    colfield = field
+    direct_parity job field ?
+  else
+    if !(structure & bit) && !col_mbaff
+      offset = 2 * bit - 3
+      direct_fieldoff job offset ?
+  guard slice_kind == 3, !spatial else done
+  count = direct_refs(job, 0)?
+  list = 0
+  while list < 2
+    avd_map job list 2 field colfield 0 structure count col_mbaff ?
+    if mbaff
+      f = 0
+      while f < 2
+        avd_map job list f f f 1 structure count col_mbaff ?
+        f += 1
+    list += 1
+  done:
