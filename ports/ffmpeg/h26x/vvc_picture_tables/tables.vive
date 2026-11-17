@@ -1,0 +1,221 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Storage shapes are in elements; FFmpeg supplies the typed spatial fields.
+places: word
+arithmetic wrapping
+extern c ctu_shape job -> count logsize old_count old_square = ff_vive_vtab_ctu
+extern c grid_shape job scale -> w h previous = ff_vive_vtab_grid
+extern c picture_shape job -> w h cw ch format wide = ff_vive_vtab_picture
+extern c old_picture job -> w h cw ch format wide = ff_vive_vtab_old_picture
+extern c shifts job plane -> x y = ff_vive_vtab_shifts
+extern c ibc_state job -> side enabled = ff_vive_vtab_ibc
+extern c set_ibc_width job width = ff_vive_vtab_set_ibc
+extern c table job field i j elements = ff_vive_vtab_table
+extern c describe_cus job n = ff_vive_vtab_bind_cus
+extern c describe_slice_indices job n = ff_vive_vtab_bind_slice
+extern c describe_pixel_planes job plane vertical alf side n = ff_vive_vtab_bind_pixel
+extern c describe_ibc job plane n = ff_vive_vtab_bind_ibc
+extern c owner_count job n = ff_vive_vtab_owner_count
+extern c release_table job i = ff_vive_vtab_release
+extern c allocate_table job i zero -> ok = ff_vive_vtab_allocate
+extern c zero_table job i = ff_vive_vtab_zero
+extern c list_count job -> count = ff_vive_vtab_count
+extern c clear_list job = ff_vive_vtab_clear
+extern c old_coding_units job -> count = ff_vive_vtab_cus
+extern c free_ctu job i = ff_vive_vtab_free_ctu
+extern c init_slices job count = ff_vive_vtab_init_slices
+extern c drop_pool job motion = ff_vive_vtab_drop_pool
+extern c new_pool job motion elements -> ok = ff_vive_vtab_new_pool
+extern c publish_sizes job count square cb pu tu = ff_vive_vtab_publish
+extern c clear_sizes job = ff_vive_vtab_clear_sizes
+
+private fn apply_tables job operation zero changed nomem -> status
+  n = list_count(job)?
+  if operation == 2 || (operation == 0 && changed != 0)
+    i = 0
+    while i < n
+      release_table job i ?
+      i += 1
+  if operation == 0 && changed != 0
+    i = 0
+    while i < n
+      # The first CTU table stores CodingUnit owners; it must be clear even
+      # if a later allocation fails before the dimensions are published.
+      clear = if changed == 2 && i == 0 then 1 else zero
+      ok = allocate_table(job, i, clear)?
+      if ok == 0
+        return nomem
+      if changed == 2 && i == 0
+        next, logsize, old_n, old_area = ctu_shape(job)?
+        owner_count job next ?
+      i += 1
+  else if operation == 1 && zero != 0
+    i = 0
+    while i < n
+      zero_table job i ?
+      i += 1
+  clear_list job ?
+  return 0
+
+private fn changed x y -> yes
+  return if x == y then 0 else 1
+
+private fn walk job op nomem -> status
+  n, logsize, old_n, old_area = ctu_shape(job)?
+  square = if logsize == 0 then 0 else 1 << (2 * logsize)
+  describe_cus job n ?
+  static for field in [1, 2, 3, 4]
+    table job field 0 0 n ?
+  describe_slice_indices job n ?
+  table(job, 6, 0, 0, n * square * 3)?
+  diff = if n != old_n || square != old_area then 2 else 0
+  error = apply_tables(job, op, 0, diff, nomem)?
+  if error != 0
+    return error
+  w, h, old = grid_shape(job, 0)?
+  cb = w * h
+  diff = changed(cb, old)?
+  table job 7 0 0 cb ?
+  static for i in [0,1]
+    table job 8 i 0 cb ?
+  error = apply_tables(job, op, 1, diff, nomem)?
+  if error != 0
+    return error
+  table job 9 0 0 cb ?
+  table job 10 0 0 cb ?
+  static for i in [0,1]
+    static for field in [11,12,13,14]
+      table job field i 0 cb ?
+    table(job, 15, i, 0, cb * 3)?
+    table job 16 i 0 cb ?
+    table job 17 i 0 cb ?
+  table job 18 0 0 cb ?
+  error = apply_tables(job, op, 0, diff, nomem)?
+  if error != 0
+    return error
+  w, h, old = grid_shape(job, 1)?
+  pu = w * h
+  diff = changed(pu, old)?
+  table job 19 0 0 pu ?
+  error = apply_tables(job, op, 1, diff, nomem)?
+  if error != 0
+    return error
+  static for field in [20,21,22]
+    table job field 0 0 pu ?
+  error = apply_tables(job, op, 0, diff, nomem)?
+  if error != 0
+    return error
+  w, h, old = grid_shape(job, 2)?
+  tu = w * h
+  diff = changed(tu, old)?
+  table job 23 0 0 tu ?
+  static for c in [0,1,2]
+    table job 24 c 0 tu ?
+    table job 25 0 c tu ?
+    table job 25 1 c tu ?
+  error = apply_tables(job, op, 1, diff, nomem)?
+  if error != 0
+    return error
+  static for c in [0,1]
+    table job 26 c 0 tu ?
+    table job 27 c 0 tu ?
+  static for direction in [0,1]
+    table job 28 direction 0 tu ?
+    table job 29 direction 0 tu ?
+  static for c in [1,2]
+    table job 18 c 0 tu ?
+  error = apply_tables(job, op, 0, diff, nomem)?
+  if error != 0
+    return error
+  w, h, cw, ch, colour, wide = picture_shape(job)?
+  ow, oh, ocw, och, old_colour, old_wide = old_picture(job)?
+  planes = if colour == 0 then 1 else 3
+  c = 0
+  while c < planes
+    hs, vs = shifts(job, c)?
+    describe_pixel_planes(job, c, 0, 0, 0, ((w >> hs) * 2 * ch) << wide)?
+    describe_pixel_planes(job, c, 1, 0, 0, ((h >> vs) * 2 * cw) << wide)?
+    c += 1
+  c = 0
+  while c < planes
+    hs, vs = shifts(job, c)?
+    border = if c == 0 then 3 else 2
+    static for side in [0,1]
+      describe_pixel_planes(job, c, 0, 1, side, ((w >> hs) * border * ch) << wide)?
+      describe_pixel_planes(job, c, 1, 1, side, (h >> vs) * 8 * cw)?
+    c += 1
+  if planes == 1 && (op == 2 || old_colour != 0)
+    static for i in [1,2]
+      describe_pixel_planes job i 0 0 0 0 ?
+      describe_pixel_planes job i 1 0 0 0 ?
+    static for i in [1,2]
+      static for side in [0,1]
+        describe_pixel_planes job i 0 1 side 0 ?
+        describe_pixel_planes job i 1 1 side 0 ?
+  diff = if colour != old_colour || w != ow || h != oh || cw != ocw || ch != och || wide != old_wide then 1 else 0
+  error = apply_tables(job, op, 0, diff, nomem)?
+  if error != 0
+    return error
+  static for (shift, field) in [(5,34),(6,35)]
+    round = (1 << shift) - 1
+    gx, gy = (w + round) >> shift, (h + round) >> shift
+    table(job, field, 0, 0, gx * gy)?
+    if shift == 5
+      table(job, field, 1, 0, gx * gy)?
+    diff = if gx != ((ow + round) >> shift) || gy != ((oh + round) >> shift) then 1 else 0
+    error = apply_tables(job, op, 1, diff, nomem)?
+    if error != 0
+      return error
+  side, use_ibc = ibc_state(job)?
+  width = 0
+  if side != 0
+    width = 32768 / side
+  set_ibc_width job width ?
+  static for i in [0,1,2]
+    hs, vs = shifts(job, i)?
+    describe_ibc(job, i, (((width * side * ch) << wide) >> hs) >> vs)?
+  # The cached CTU size is an area, the SPS also provides its side length.
+  diff = if colour != old_colour || ch != och || side * side != old_area || wide != old_wide then 1 else 0
+  return apply_tables(job, op, use_ibc, diff, nomem)?
+
+private fn release_coding_units job
+  count = old_coding_units(job)?
+  i = 0
+  while i < count
+    free_ctu job i ?
+    i += 1
+
+fn vvc_table_prepare job nomem -> status
+  release_coding_units job ?
+  count, logsize, old_n, old_area = ctu_shape(job)?
+  error = walk(job, 0, nomem)?
+  if error != 0
+    return error
+  w, h, old_cb = grid_shape(job, 0)?
+  cb = w * h
+  w, h, old_pu = grid_shape(job, 1)?
+  pu = w * h
+  w, h, old_tu = grid_shape(job, 2)?
+  tu = w * h
+  init_slices job count ?
+  if old_n != count
+    drop_pool job 0 ?
+    ok = new_pool(job, 0, count)?
+    if ok == 0
+      return nomem
+  if old_pu != pu
+    drop_pool job 1 ?
+    ok = new_pool(job, 1, pu)?
+    if ok == 0
+      return nomem
+  publish_sizes(job, count, 1 << (2 * logsize), cb, pu, tu)?
+  return 0
+
+fn vvc_table_zero job -> status
+  return walk(job, 1, 0)?
+
+fn vvc_table_free job
+  release_coding_units job ?
+  status = walk(job, 2, 0)?
+  drop_pool job 0 ?
+  drop_pool job 1 ?
+  clear_sizes job ?
