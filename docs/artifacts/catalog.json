@@ -3218,5 +3218,15 @@
       "bytes": 138443,
       "source_revision": "c56196cbe0a411f572cbe153d9d636471f44b8f4"
     }
+  ],
+  "logical-assignment-faults-linux-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-assignment-faults-linux-20261117.tar.gz",
+      "bytes": 57095,
+      "directory": ".research-cache/evidence/pattern-in-scope/logical-assignment-faults-linux-20261117",
+      "inventory": "docs/artifacts/inventories/logical-assignment-faults-linux-20261117.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

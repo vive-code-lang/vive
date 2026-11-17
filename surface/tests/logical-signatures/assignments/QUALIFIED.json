@@ -46,7 +46,11 @@
     "status_only_would_detect": 0,
     "retired_libraries": 6,
     "allocated_bytes_recovered": 98304,
-    "retention": "pending verified release publication; separate from original positive replay"
+    "retention": {
+      "status": "release/download/isolated-restore/saved-reader verified",
+      "group": "logical-assignment-faults-linux-20261117",
+      "summary": "docs/research/results/logical-assignment-faults-linux-20261117.json"
+    }
   },
   "retention": {
     "status": "release/download/isolated-restore/saved-inspection verified",

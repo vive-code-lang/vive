@@ -124,5 +124,6 @@ check survives, demonstrating why the destination value must also be observed.
 The six owned libraries were retired after inspection (96KiB allocated).
 [Fault recipes](FAULTS.json) and [receiver](faults.py) remain separate from the
 positive Source compiler evidence. They test oracle sensitivity, not exhaustive
-compiler correctness, a new rollback rule or a numeric default. Raw retention
-is pending separately from the verified original Source replay.
+compiler correctness, a new rollback rule or a numeric default. [Fault receipts and restoration](../../../../docs/research/results/logical-assignment-faults-linux-20261117.json)
+are independently release/download/restore verified; the original positive Source
+replay remains separately retained.
