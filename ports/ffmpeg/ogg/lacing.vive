@@ -18,8 +18,7 @@ fn ogg_lace_table(laces:bytes) -> size last
     guard lace != 255 else step
     terminator = i
     goto step
-  size = total
-  last = terminator
+  return total, terminator
 
 # Return the first packet piece at index, including all remaining laces
 # when the packet continues onto another page. At the end there is no piece.

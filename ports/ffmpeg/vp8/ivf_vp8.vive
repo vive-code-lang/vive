@@ -22,12 +22,7 @@ fn vp8_ivf_info(src) -> width height rate scale declared start
   guard tag == 0x30385056
   static for field in [w, h, r, s]
     guard 0 < field
-  width = w
-  height = h
-  rate = r
-  scale = s
-  declared = n
-  start = pos
+  return w, h, r, s, n, pos
 
 fn vp8_ivf_packet(src, pos) -> timestamp data size next
   let n pts
@@ -75,9 +70,4 @@ fn vp8_ivf_count(src, start, edit w h) -> frames keys shown first last pixels
       bytes = tmp
     pos = next
     drop next, pts, data, size, key, ver, show, iw, ih, off, part
-  frames = count
-  keys = intra
-  shown = visible
-  first = first_pts
-  last = last_pts
-  pixels = bytes
+  return count, intra, visible, first_pts, last_pts, bytes

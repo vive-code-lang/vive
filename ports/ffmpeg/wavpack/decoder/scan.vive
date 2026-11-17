@@ -231,10 +231,4 @@ fn wv_scan_fields(job, data, edit pred entropy:mutbytes, logical stereo hybrid b
   native_error:
   rc = c
   finish:
-  channels = chan
-  mask = speakers
-  custom = rate
-  factor = multiply
-  mode = kind
-  dsd = got_dsd
-  status = rc
+  return chan, speakers, rate, multiply, kind, got_dsd, rc

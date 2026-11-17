@@ -82,9 +82,7 @@ private fn mp3_lsf_plan(edit sf, intensity block mixed) -> counts widths pre
   invoke mp3_lsf_counts(row) ?
   groups = row
   slen = mp3_lsf_widths(edit sf, edit class)?
-  counts = groups
-  widths = slen
-  pre = flag
+  return groups, slen, flag
 
 private fn mp3_mpeg1_plan(edit sf, block mixed) -> counts widths span
   invoke mp3_slen_pair(sf) ?
@@ -141,12 +139,7 @@ private fn mp3_sf_plan(lsf, edit sf, block mixed scfsi intensity initial) -> cou
   costW = w
   costM = mask
   cost = mp3_sf_bits(edit costC, edit costW, edit costM)?
-  counts = c
-  widths = w
-  span = s
-  pre = flag
-  copy = mask
-  bits = cost
+  return c, w, s, flag, mask, cost
 
 fn mp3_scalefactor_bits(lsf, edit sf, block mixed scfsi intensity) -> required
   let counts widths span pre copy bits
@@ -212,5 +205,4 @@ fn mp3_scalefactors(src prev:bytes, dst:mutbytes, edit pos, part lsf, edit sf, b
     dst[at] = 0
     at +%= 1
     goto padding
-  next = pos
-  preflag = pre
+  return pos, pre

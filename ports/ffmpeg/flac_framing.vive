@@ -59,11 +59,7 @@ fn flac_stream_fields(src) -> channels rate bps maxBlock header
   bits = bits_read(src, edit p, width)?
   bits +%= 1
   guard 4 <= bits
-  channels = ch
-  rate = hz
-  bps = bits
-  maxBlock = bound
-  header = firstHeader
+  return ch, hz, bits, bound, firstHeader
 
 # This entry checks all metadata boundaries before publishing the four words.
 fn flac_stream_info(src, edit info:mutbytes) -> out

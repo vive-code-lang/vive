@@ -52,8 +52,7 @@ private fn gif_graphics_control(body:bytes) -> alpha method
   kind = flags >> 2 & 7
   if kind > 3
     kind = 0
-  alpha = index
-  method = kind
+  return index, kind
 
 fn gif_next_image(src, start) -> descriptor alpha disposal eof
   let next trans method
@@ -87,21 +86,14 @@ fn gif_next_image(src, start) -> descriptor alpha disposal eof
     goto blocks
     end_stream:
     stop = 1
-  descriptor = at
-  alpha = index
-  disposal = kind
-  eof = stop
+  return at, index, kind, stop
 
 private fn gif_dimensions(body:bytes) -> left top w h flags
   bytes.read(x, body, GifImageBody.left) ?
   bytes.read(y, body, GifImageBody.top) ?
   static for field in [width, height, packed]
     bytes.read(field, body, GifImageBody.field) ?
-  left = x
-  top = y
-  w = width
-  h = height
-  flags = packed
+  return x, y, width, height, packed
 
 fn gif_image_descriptor(src, start columns rows global, edit palette:mutbytes, big) -> left top read_width draw_width draw_height local interlace minimum after
   let x y w h flags bytes

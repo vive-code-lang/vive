@@ -63,10 +63,7 @@ fn scc_time(line, previous) -> valid stamp delta effect
   effect = status
   return
   ignored:
-  valid = 0
-  stamp = 0
-  delta = 0
-  effect = status
+  return 0, 0, 0, status
 
 # The original byte converter accepts every byte, including non-hex input.
 private fn scc_nibble(c, edit value)
@@ -143,9 +140,7 @@ fn scc_words(line, start, dst:mutbytes) -> next used split
   boundary:
   return token, bytes, 1
   done:
-  next = limit
-  used = bytes
-  split = 0
+  return limit, bytes, 0
 
 fn scc_split(pos ts bytes) -> nextpos nextpts duration
   d = bytes *% 11

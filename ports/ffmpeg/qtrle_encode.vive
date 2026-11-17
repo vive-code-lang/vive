@@ -34,10 +34,7 @@ private fn qtre_layout(width height depth) -> groups unit work bound
   marks = height *% 2
   limit = limit +% marks +% 16
   guard limit <= 0x7fffffff
-  groups = g
-  unit = u
-  work = scratch
-  bound = limit
+  return g, u, scratch, limit
 
 fn qtrle_encode_sizes(width height depth) -> work bound
   let groups unit
@@ -316,5 +313,4 @@ fn qtrle_encode(src prev, edit work dst:mutbytes, width height pitch flipped old
   dst[pos] = 0
   n = pos +% 1
   dst.u32be[0] = n
-  size = n
-  key = intra
+  return n, intra

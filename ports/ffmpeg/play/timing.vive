@@ -121,5 +121,4 @@ fn play_audio_drain(eof taken waited) -> next done
   completed:
   stop = 1
   publish:
-  next = value
-  done = stop
+  return value, stop

@@ -60,7 +60,4 @@ fn swr_point(src:bytes, dst:mutbytes, frames limit width index fraction denom in
   until i >= n
   return n, consumed, 0, frac
   empty:
-  produced = 0
-  used = 0
-  phase = index
-  tail = fraction
+  return 0, 0, index, fraction

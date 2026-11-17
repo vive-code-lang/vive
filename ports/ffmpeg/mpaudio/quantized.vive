@@ -73,5 +73,4 @@ fn mp3_quantized(src row:bytes, start limit, edit work out:mutbytes) -> terms co
     work.u16le[at] = 0
     at +%= 2
   invoke mp3_publish_samples(work[0,1152], out[0,1152], published) ?
-  terms = used
-  coded = pos
+  return used, pos

@@ -127,6 +127,4 @@ fn bsf_adts_plan(packet, has_asc initialized, edit dst) -> skip side reason
     goto done
   cause = 4
   done:
-  skip = used
-  side = offered
-  reason = cause
+  return used, offered, cause

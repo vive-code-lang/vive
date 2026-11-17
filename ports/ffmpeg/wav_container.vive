@@ -39,8 +39,7 @@ fn wav_container_start(src, strict) -> kind left
   open:
   n = 0xffffffffffffffff
   done:
-  kind = k
-  left = n
+  return k, n
 
 fn wav_chunk_head(src, kind) -> tag size
   k = src.u32le[0]
@@ -49,8 +48,7 @@ fn wav_chunk_head(src, kind) -> tag size
     goto done
   n = src.u32le[4]
   done:
-  tag = k
-  size = n
+  return k, n
 
 # Validate ds64's fixed prefix and table extent before an entry is read.
 # riff/data zero are FFmpeg's unpatched nonseekable header. The strict reader
@@ -83,10 +81,7 @@ fn wav_ds64(src, size strict) -> left data samples rows
   guard n == 0 else done
   n = 0xffffffffffffffff
   done:
-  left = rem
-  data = n
-  samples = count
-  rows = entries
+  return rem, n, count, entries
 
 # The ordered table includes occurrences of non-data chunks. ID ordering
 # across different names is unrestricted. Repeated names match by occurrence.
@@ -188,11 +183,7 @@ fn wav_rifx_format(src, base size strict) -> tag channels rate align mask
   guard expected == block
   expected = hz *% block
   guard expected == average
-  tag = code
-  channels = ch
-  rate = hz
-  align = block
-  mask = 0
+  return code, ch, hz, block, 0
 
 signature wav_signature(edit src) -> tag ch rate align mask offset size big
 static for (kind, value) in [(demux, 1), (ffmpeg, 0)]
@@ -412,8 +403,7 @@ private fn wav_table_find(table:mutbytes, id) -> at n
     goto next
   value = table.u64le[pos +% 4]
   guard value <= 0x7fffffffffffffff
-  at = pos
-  n = value
+  return pos, value
 
 fn wav_stream_step(src, edit table:mutbytes, kind strict left seen data64) -> action length pad next flags
   let id raw found_slot
@@ -498,11 +488,7 @@ fn wav_stream_step(src, edit table:mutbytes, kind strict left seen data64) -> ac
   guard matched == 1 else publish
   table.u32le[slot] = 0
   publish:
-  action = op
-  length = n
-  pad = p
-  next = rest
-  flags = after
+  return op, n, p, rest, after
 
 
 fn wav_validate_table(table:bytes) -> entries
@@ -529,5 +515,4 @@ fn wav_wire_audio(kind strict samples tag channels align wire) -> n unit
   quantum = align
   measured:
   amount = wav_payload_extent(kind, strict, samples, wire, quantum)?
-  n = amount
-  unit = quantum
+  return amount, quantum

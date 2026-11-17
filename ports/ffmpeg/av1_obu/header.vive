@@ -24,8 +24,7 @@ fn av1_obu_payload_size(input, at) -> value next
   shift +%= 7
   goto group
   done:
-  value = acc
-  next = pos
+  return acc, pos
 
 # The returned interval is one AV1 OBU in the input, including its header.
 fn av1_obu_header(input) -> total start payload kind temporal spatial

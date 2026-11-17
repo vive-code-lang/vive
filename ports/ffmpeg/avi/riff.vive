@@ -18,9 +18,7 @@ fn avi_chunk(src, left) -> tag size span
   extent = n +% (n & 1) +% 8
   guard extent <= left
   done:
-  tag = id
-  size = n
-  span = extent
+  return id, n, extent
 
 fn avi_track(src) -> kind scale rate start unit
   n = src.len
@@ -38,11 +36,7 @@ fn avi_track(src) -> kind scale rate start unit
   guard 0 < u
   k = 2
   done:
-  kind = k
-  scale = a
-  rate = b
-  start = c
-  unit = u
+  return k, a, b, c, u
 
 fn avi_video(src) -> codec_out width height private_len
   n = src.len
@@ -66,10 +60,7 @@ fn avi_video(src) -> codec_out width height private_len
   guard codec == 0x49343230
   guard extra == 0
   publish:
-  codec_out = codec
-  width = w
-  height = h
-  private_len = extra
+  return codec, w, h, extra
 
 fn avi_pcm(src, unit) -> channels rate depth
   let tag ch hz align
@@ -79,9 +70,7 @@ fn avi_pcm(src, unit) -> channels rate depth
   guard tag == 1
   guard unit == align
   bits = src.u16le[14]
-  channels = ch
-  rate = hz
-  depth = bits
+  return ch, hz, bits
 
 fn avi_stream_tag(tag) -> track kind
   a = tag >> 24
@@ -102,8 +91,7 @@ fn avi_stream_tag(tag) -> track kind
   guard suffix == 0x7762
   k = 2
   done:
-  track = id
-  kind = k
+  return id, k
 
 # Match avidec's PCM splitting. A zero-byte video chunk advances one frame.
 fn avi_packet(unit remaining clock) -> len duration next
@@ -125,9 +113,7 @@ fn avi_packet(unit remaining clock) -> len duration next
   done:
   end = clock +% step
   guard clock <= end
-  len = n
-  duration = step
-  next = end
+  return n, step, end
 
 # The first FFV1 range-coded bit starts in state 128 with range 0xff00.
 private fn avi_ffv1_key(src) -> key

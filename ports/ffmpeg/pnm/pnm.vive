@@ -79,12 +79,7 @@ fn pnm_info(src) -> kind width height maxval raster pixel_bytes
   minimum *%= 3
   check:
   guard minimum <= span
-  kind = k
-  width = w
-  height = h
-  maxval = limit
-  raster = pos
-  pixel_bytes = size
+  return k, w, h, limit, pos, size
 
 fn pnm_copy(src, edit pos, dst, edit out, n)
   i = 0

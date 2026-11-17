@@ -53,8 +53,7 @@ fn rechunk_plan(incoming staged target) -> action bytes
     return 3, target
     whole:
     return 4, incoming
-  action = 0
-  bytes = 0
+  return 0, 0
 
 # Adjust known timestamps, including negative values represented in a word.
 fn rechunk_advance(pts dts count) -> next_pts next_dts

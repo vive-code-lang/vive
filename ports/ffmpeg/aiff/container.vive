@@ -136,11 +136,7 @@ fn aiff_comm(src, kind size) -> codec channels rate frames tag
   code = depth +% 7 >> 3
   rounded, align, default_tag = aiff_pcm(code, ch)?
   publish:
-  codec = code
-  channels = ch
-  rate = hz
-  frames = n
-  tag = id
+  return code, ch, hz, n, id
 
 fn aiff_sound(src, size) -> skip length
   read src[0] u32be(offset, block)

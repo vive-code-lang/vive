@@ -157,6 +157,4 @@ fn ogg_batch_seal(edit state dst:mutbytes, serial seq eos) -> next written granu
   static for index in [0, 8]
     state.u64le[index] = 0
   write state[16] u64le(gp, 0xffffffffffffffff, 0)
-  next = advance
-  written = size
-  granule = gp
+  return advance, size, gp

@@ -255,6 +255,4 @@ fn sws_rgb_planar(edit src, edit y u v:mutbytes, edit sub layout matrix range lo
   invoke inverse_chroma(..) ?
   luma:
   invoke sws_luma_plane(src, y, ..) ?
-  yw = ye
-  uw = ue
-  vw = ve
+  return ye, ue, ve

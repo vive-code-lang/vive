@@ -28,11 +28,7 @@ fn av1_select_config_obu(input:bytes, kinds forbidden) -> end begin payload_at p
     payload_bytes = body
     tag = kind
     return
-  end = n
-  begin = n
-  payload_at = n
-  payload_bytes = 0
-  tag = 0
+  return n, n, n, 0, 0
 
 fn av1_sequence_unit(input:bytes) -> payload_at payload_bytes
   invoke av1_select_config_obu(input, 0x2, 0, _, _, .., _) ?

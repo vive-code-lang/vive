@@ -15,8 +15,7 @@ private fn residual_value(data:bytes, edit state:mutbytes, edit cursor, limit ca
   select.lt(cursor, cap, after, cap, after)
   return v, last
   stopped:
-  value = 0
-  terminal = 1
+  return 0, 1
 
 private fn store_sample(edit dst:mutbytes, at mode big value)
   if mode == 0
@@ -143,7 +142,4 @@ fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, s
   invalid:
   code |= 1
   done:
-  result = code
-  remaining = rem
-  detail_l = first
-  detail_r = other
+  return code, rem, first, other

@@ -115,11 +115,7 @@ fn mkv_track_timing(src, cursor end scale rate) -> delayNs delayTicks skipSample
   lead = av_rescale_rnd(preroll, seekRate, billion, near)?
   guard lead <= 0x7fffffff
   publish:
-  delayNs = ns
-  delayTicks = ticks
-  skipSamples = samples
-  prerollNs = preroll
-  prerollSamples = lead
+  return ns, ticks, samples, preroll, lead
 
 fn mkv_track_delay(src, cursor end scale rate) -> delayNs delayTicks skipSamples
   let prerollNs prerollSamples

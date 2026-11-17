@@ -22,8 +22,7 @@ fn imagepipe_size(eof frame_size parser queried extent) -> action size
       guard amount <= 0x7fffffff
       return 0, amount
     return 1, 0
-  action = 2
-  size = 0
+  return 2, 0
 
 # Reading EOF can rewind once in loop mode. A zero-length read also ends the
 # input. Other AVIO errors keep their original value, and short reads publish
@@ -37,8 +36,7 @@ fn imagepipe_finish(count can_rewind) -> action value
       eof:
       return 2, 0
     return 3, count
-  action = 0
-  value = count
+  return 0, count
 
 # The successful allocation creates one outstanding packet. Only publication or
 # disposal consumes it. AVIO performs reads/seeks; its status stays a signed

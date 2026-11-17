@@ -236,8 +236,7 @@ private fn flac_lpc_tap(edit samples coeffs:owner, order tap) -> coeff history
     clean:
     drop(coeff)
     fail
-  coeff = 0
-  history = 0
+  return 0, 0
 
 private fn flac_lpc_short: lpc_signature
   let residual

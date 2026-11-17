@@ -46,12 +46,7 @@ fn mov_tfhd(src, default_duration default_size default_flags) -> track base_kind
     pos +%= 4
   bytes = src.len
   guard pos == bytes
-  track = id
-  base_kind = mode
-  base = off
-  duration = d
-  size = n
-  flags = f
+  return id, mode, off, d, n, f
 
 fn mov_tfdt(src) -> base
   version = Word(src.u32be[0])
@@ -94,12 +89,7 @@ fn mov_trun(src) -> mask count offset first_flags start width
   need = stride *% n +% pos
   available = src.len
   guard need == available
-  mask = f
-  count = n
-  offset = delta
-  first_flags = first
-  start = pos
-  width = stride
+  return f, n, delta, first, pos, stride
 
 fn mov_fragment_sample(src, mask pos default_duration default_size default_flags) -> duration size flags cts
   at = pos
@@ -127,10 +117,7 @@ fn mov_fragment_sample(src, mask pos default_duration default_size default_flags
   t <<%= 32
   sar(t, t, 32, 64)
   done:
-  duration = d
-  size = n
-  flags = f
-  cts = t
+  return d, n, f, t
 
 fn mov_adts(dst:mutbytes, hz_index channels payload) -> written
   cap = dst.len

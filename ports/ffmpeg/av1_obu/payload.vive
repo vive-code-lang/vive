@@ -73,16 +73,7 @@ private fn av1_color(src, edit pos, cap profile) -> depth mono chroma_x chroma_y
   uv_delta:
   invoke av1_advance(.., 1) ?
   done:
-  depth = parsed_depth
-  mono = parsed_mono
-  chroma_x = parsed_chroma_x
-  chroma_y = parsed_chroma_y
-  position = parsed_position
-  description = parsed_description
-  primaries = parsed_primaries
-  transfer = parsed_transfer
-  matrix = parsed_matrix
-  range = parsed_range
+  return parsed_depth, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_description, parsed_primaries, parsed_transfer, parsed_matrix, parsed_range
 
 private fn av1_uvlc(src, edit pos, limit cap)
   bit = 0
@@ -195,17 +186,4 @@ fn av1_sequence_payload(src, limit) -> profile level tier depth mono chroma_x ch
   parsed_depth, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_description, parsed_primaries, parsed_transfer, parsed_matrix, parsed_range = av1_color(src, edit pos, cap, parsed_profile)?
   invoke av1_advance(.., 1) ?
   parsed_valid = pos == limit
-  profile = parsed_profile
-  level = parsed_level
-  tier = parsed_tier
-  depth = parsed_depth
-  mono = parsed_mono
-  chroma_x = parsed_chroma_x
-  chroma_y = parsed_chroma_y
-  position = parsed_position
-  description = parsed_description
-  primaries = parsed_primaries
-  transfer = parsed_transfer
-  matrix = parsed_matrix
-  range = parsed_range
-  valid = parsed_valid
+  return parsed_profile, parsed_level, parsed_tier, parsed_depth, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_description, parsed_primaries, parsed_transfer, parsed_matrix, parsed_range, parsed_valid

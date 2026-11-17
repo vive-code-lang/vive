@@ -26,9 +26,7 @@ fn jpeg_quant_header(src:bytes) -> action wide id
   ready:
   code = 1
   done:
-  action = code
-  wide = precision
-  id = table
+  return code, precision, table
 
 private foreign trusted nounwind proc zero c ff_vive_jpeg_quant_zero in job:word used:word explode:word ok = err =
 

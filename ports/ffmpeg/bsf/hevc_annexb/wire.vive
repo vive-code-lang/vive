@@ -68,9 +68,7 @@ fn hevc_annexb_config(src, job) -> width total status
     arrays -%= 1
   return length, used, 0
   failed:
-  width = 0
-  total = 0
-  status = rc
+  return 0, 0, rc
 
 private fn hevc_span(src, pos width, edit body size kind)
   nal_length_span(src, pos, width, edit body, edit size)?

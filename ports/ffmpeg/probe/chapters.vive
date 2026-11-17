@@ -54,12 +54,7 @@ fn probe_chapter_atom(src, at limit, edit previous) -> id start stop high titleA
     goto next_display
     skip:
     uid = 0
-  id = uid
-  start = first
-  stop = last
-  high = previous
-  titleAt = name
-  titleSize = length
+  return uid, first, last, previous, name, length
 
 # An absent end is the earlier positive next start or the end of the entire
 # presentation. Without either bound, use the chapter's own starting time.
@@ -153,17 +148,12 @@ fn probe_wave_chapter_section(src, edit cursor, dataAt dataSize pipe, edit seen)
   fmt = seen
   return
   finish:
-  next = n
-  fmt = seen
-  action = 0
-  start = 0
-  stop = 0
+  return n, seen, 0, 0, 0
 
 fn probe_wave_cue(point:bytes) -> id stamp
   uid = point.u32le[0]
   sample = point.u32le[20]
-  id = uid
-  stamp = sample
+  return uid, sample
 
 # FFmpeg consumes consecutive labl chunks and publishes up to 511 bytes of
 # text for the matching previously encountered cue ID.
@@ -203,7 +193,4 @@ fn probe_wave_label(src, edit cursor, limit) -> next id text length
   select.lt(count, count, 511, count, 511)
   return cursor, uid, at, count
   done:
-  next = limit
-  id = 0
-  text = 0
-  length = 0
+  return limit, 0, 0, 0

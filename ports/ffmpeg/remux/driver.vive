@@ -28,8 +28,7 @@ private fn select_streams(edit input, mode) -> video audio
   guard v < count
   if mode == 2
     guard a < count
-  video = v
-  audio = a
+  return v, a
 
 # Output stream order follows the mapping request, even if audio appears first in the input.
 private fn configure(edit input, video audio) -> config:RemuxConfig, video_out audio_out

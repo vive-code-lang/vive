@@ -104,8 +104,7 @@ private fn crossed(edit state, term delta narrow left right) -> l r
   finish:
   x = advance(state, 8, delta, old, left, narrow, 1)?
   state.u32le[48] = x
-  l = x
-  r = y
+  return x, y
 
 # Offsets are relative to one checked 80-byte decorrelation pass.
 private fn decorrelate(edit pass:mutbytes, pos stereo narrow, edit left right)

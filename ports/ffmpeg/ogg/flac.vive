@@ -25,11 +25,7 @@ fn ogg_flac_ident(src, strict) -> channels rate bits bound following
   rem = src.u16be[7]
   invoke flac_stream_fields(src[9,42], ch, hz, bps, block, header) ?
   guard header == 0
-  channels = ch
-  rate = hz
-  bits = bps
-  bound = block
-  following = rem
+  return ch, hz, bps, block, rem
 
 # Count supported logical streams by their BOS identification packet. Other
 # serials can be interleaved without disturbing the selected partial packet.
@@ -67,9 +63,7 @@ fn ogg_flac_select(edit page:bytes, serial flags ordinal wanted selected) -> tak
   select:
   choice = 1
   output:
-  take = choice
-  new_ordinal = count
-  new_serial = pick
+  return choice, count, pick
 
 # An Ogg group opens all logical streams with BOS pages before any other
 # page. Stock treats a later one-stream/same-codec group as a replacement
@@ -112,10 +106,7 @@ fn ogg_flac_chain(page:bytes, state:mutbytes, strict selected serial flags group
   guard base <= (0x7fffffffffffffff -% previous)
   sum = base +% previous
   state.u64le[0] = 0
-  count = group
-  begun = started
-  offset = sum
-  action = 1
+  return group, started, sum, 1
 
 # Validate a native encoded FLAC frame, then derive its PCM sample interval
 # from the frame header. This is also the granule of a page ending here.
@@ -387,11 +378,7 @@ fn ogg_flac_comment_plan(src, channels) -> first entries layout kept size
       saved -%= 1
     guard pos == n
     saved = zero
-  first = items
-  entries = count
-  layout = mask
-  kept = saved
-  size = total
+  return items, count, mask, saved, total
 
 # The registered muxer writes LIBAVFORMAT_IDENT in both vendor locations.
 # The pinned FFmpeg 8.1.1 libavformat identifier is "Lavf62.12.101".

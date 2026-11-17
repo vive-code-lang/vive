@@ -29,8 +29,7 @@ fn ffv1_gray_kind(src) -> key bits
     v = src.u16be[16]
     guard v == 0xcd9a
     return 1, 144
-  key = 0
-  bits = 8
+  return 0, 8
 
 private fn ffv1_gray_init(q bank row top older, w key)
   let cell

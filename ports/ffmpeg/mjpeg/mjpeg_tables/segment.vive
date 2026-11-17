@@ -21,10 +21,7 @@ fn jpeg_marker_length(src:bytes) -> used declared payload valid
   body = length -% 2
   accepted = 1
   done:
-  used = cursor
-  declared = length
-  payload = body
-  valid = accepted
+  return cursor, length, body, accepted
 
 # A DRI segment contains exactly two bytes describing the restart interval.
 fn jpeg_restart(src:bytes) -> used interval valid
@@ -39,6 +36,4 @@ fn jpeg_restart(src:bytes) -> used interval valid
   ready = 1
   cursor = 4
   done:
-  used = cursor
-  interval = value
-  valid = ready
+  return cursor, value, ready

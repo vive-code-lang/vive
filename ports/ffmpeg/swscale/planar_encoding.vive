@@ -20,9 +20,7 @@ fn sws_rgb_matrix(matrix) -> yy uu vv
   vv = 0xfad8ccef3838
   return
   rec601:
-  yy = 0x0c88408720de
-  uu = 0x3838dac8ecff
-  vv = 0xf6e4d0e33838
+  return 0x0c88408720de, 0x3838dac8ecff, 0xf6e4d0e33838
 
 places src:bytes
 

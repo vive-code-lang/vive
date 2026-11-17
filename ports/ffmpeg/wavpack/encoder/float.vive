@@ -28,8 +28,7 @@ private fn wv_float_value(mant exp maximum) -> value shift
     goto result
   n = 0
   result:
-  value = n
-  shift = count
+  return n, count
 
 places writer:LEBitWriter
 places dst:mutbytes

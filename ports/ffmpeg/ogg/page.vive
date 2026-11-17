@@ -92,13 +92,7 @@ fn ogg_page_info(src, strict) -> serial sequence flags granule segments last siz
     goto done
   guard gp <= 0x7fffffffffffffff
   done:
-  serial = sid
-  sequence = seq
-  flags = f
-  granule = gp
-  segments = n
-  last = final
-  size = extent
+  return sid, seq, f, gp, n, final, extent
 
 # One buffered-reader decision. On either a partial capture pattern or partial
 # page, retain the prefix and request need bytes. A tolerant reader drops a
@@ -152,10 +146,7 @@ fn ogg_piece(src, idx pos last gp) -> next bytes complete stamp
   reported = gp
   output:
   guard count <= room
-  next = i
-  bytes = count
-  complete = done
-  stamp = reported
+  return i, count, done, reported
 
 # A stream expects modulo-2^32 sequence numbers. The default FFmpeg reader
 # ignores sequence gaps; it also joins a pending packet without the CONT bit.

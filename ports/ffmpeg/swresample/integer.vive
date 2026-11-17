@@ -122,6 +122,4 @@ fn swr_fir_integer(src bank:bytes, edit dst:mutbytes, count taps stride phases p
     i +%= 1
   until i >= count
   finish:
-  used = source
-  next = index
-  tail = f
+  return source, index, f

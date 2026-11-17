@@ -101,10 +101,7 @@ fn mkv_head_need(src) -> need tag size unknown
   need = required
   return
   more:
-  need = required
-  tag = 0
-  size = 0
-  unknown = 0
+  return required, 0, 0, 0
 
 # Scan the complete finite parent. A requested element appears at most once;
 # if absent, both returned offsets are zero. A real element body starts after its ID.

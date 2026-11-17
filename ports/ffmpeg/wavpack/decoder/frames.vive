@@ -155,5 +155,4 @@ fn wv_packet_view(declared data buffered offset capacity padding) -> logical phy
   size = 0
   extent = 0
   done:
-  logical = size
-  physical = extent
+  return size, extent

@@ -193,5 +193,4 @@ fn vp8_key_config(src:bytes, edit cfg:mutbytes) -> next parts
   if flag != 0
     v = vp8_literal(src, edit state, width)?
     cfg[8] = v
-  next = state
-  parts = count
+  return state, count

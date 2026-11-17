@@ -20,10 +20,7 @@ fn webp_chunk(src:bytes, pos) -> kind size data next
     pad = src[stop]
     guard pad == 0
     stop +%= 1
-  kind = type
-  size = n
-  data = at
-  next = stop
+  return type, n, at, stop
 
 # Static VP8L file. Preserve the VP8L alpha hint independently of VP8X and
 # treat unknown chunk data as opaque. Animation and lossy image chunks have

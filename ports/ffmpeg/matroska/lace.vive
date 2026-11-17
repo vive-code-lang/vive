@@ -195,6 +195,4 @@ fn mkv_lace_trim(padding rate initial) -> skip discard present
     side = 1
     lead = initial
     tail = 0
-  skip = lead
-  discard = tail
-  present = side
+  return lead, tail, side

@@ -71,9 +71,4 @@ fn bmp_parse_frame(src:bytes, index, edit state phase size left) -> saved_state 
   guard field < phase else done
   end_phase = phase -% field
   done:
-  saved_state = state
-  before_join = phase
-  after_join = end_phase
-  file_size = size
-  remaining = left
-  boundary = next
+  return state, phase, end_phase, size, left, next

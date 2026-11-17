@@ -56,8 +56,7 @@ fn cyuv_plane(extent first pitch width rows base packet readable) -> low step
     first_byte -%= (rows -% 1) *% stride
   invoke byte_rows_relation(first_byte, width, rows, stride, packet, readable, 1, 0, relation) ?
   guard relation < 2
-  low = first_byte
-  step = stride
+  return first_byte, stride
 
 fn cyuv_disjoint(left lwidth lpitch right rwidth rpitch rows)
   let relation

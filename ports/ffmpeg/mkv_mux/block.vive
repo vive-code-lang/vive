@@ -163,5 +163,4 @@ fn mkv_cluster(edit dst, base) -> written size_at
   ebml_put_unknown(edit dst, edit cursor, width)?
   id = 0xe7
   ebml_put_uint(edit dst, edit cursor, id, base)?
-  written = cursor
-  size_at = mark
+  return cursor, mark

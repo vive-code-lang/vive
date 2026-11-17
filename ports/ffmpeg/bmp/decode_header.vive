@@ -58,19 +58,7 @@ fn bmp_decode_header(src:bytes, logical) -> declared effective offset info width
   valid:
   result = 0
   publish:
-  declared = f
-  effective = limit
-  offset = start
-  info = dib
-  width = w
-  height = h
-  depth = bpp
-  comp = compression
-  red = r
-  green = g
-  blue = b
-  alpha = a
-  status = result
+  return f, limit, start, dib, w, h, bpp, compression, r, g, b, a, result
 
 # Numerical tags are independent of FFmpeg's native-endian pixel-format enum.
 fn bmp_decode_format(bpp comp offset dib red green blue alpha) -> format status
@@ -164,5 +152,4 @@ fn bmp_decode_layout(width height depth comp bytes) -> stride short
   total = row *% height
   guard total <= bytes
   done:
-  stride = row
-  short = missing
+  return row, missing

@@ -43,9 +43,7 @@ fn wav_info_next(src, edit pos, dataAt dataBytes) -> start end next
   next = pos
   return
   done:
-  start = 0
-  end = 0
-  next = n
+  return 0, 0, n
 
 # Add the serialized LIST to the RIFF or ds64 file size. Data and fact
 # describe PCM only; their sizes are unchanged by ancillary metadata.
@@ -231,8 +229,7 @@ private fn wav_info_field(dst, edit pos, key n) -> at next
   dst[tail] = 0
   if pad != 0
     dst[end] = 0
-  at = start
-  next = after
+  return start, after
 
 private fn wav_info_write_value(edit dst, edit pos, key, edit item:ref<WaveInfoEntry>)
   let value:ref<PackedBytes>, n at next byte

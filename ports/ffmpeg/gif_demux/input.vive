@@ -167,8 +167,7 @@ private fn scan(job default_delay gflags) -> frames ticks
   drop(type)
   goto record
   done:
-  frames = images
-  ticks = duration
+  return images, duration
 
 fn gif_demux_header(job seekable default_delay)
   let begin screen

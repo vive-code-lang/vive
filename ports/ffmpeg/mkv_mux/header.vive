@@ -204,9 +204,4 @@ fn mkv_header(edit dst, uid codec_private:bytes, width height fps_num fps_den kn
   mkv_video_track(edit dst, edit cursor, width, height, fps_num, fps_den, codec_private)?
   mkv_pcm_track(edit dst, edit cursor, lacing)?
   ebml_end(edit dst, cursor, extent, tracks)?
-  written = cursor
-  segment_size = segment
-  duration_pos = duration
-  seek_pos = seek
-  info_pos = info_at
-  tracks_pos = tracks_at
+  return cursor, segment, duration, seek, info_at, tracks_at

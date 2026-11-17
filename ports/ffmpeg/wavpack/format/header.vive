@@ -32,12 +32,7 @@ fn wv_file_block(data) -> payload version total pts samples flags
   invoke declared_block(data, p) ?
   v = data.u16le[8]
   read data[12] u32le(n, at, count, mode)
-  payload = p
-  version = v
-  total = n
-  pts = at
-  samples = count
-  flags = mode
+  return p, v, n, at, count, mode
 
 # Inspect metadata from the held first block. Using its actual bytes also
 # permits a custom-rate or multi-block recording to arrive over a pipe.
@@ -115,10 +110,7 @@ fn wv_file_parameters(data, body first flags, edit prev_rate prev_count prev_mas
   guard dsd == 0 else commit
   guard requested == prev_rate
   commit:
-  hz = prev_rate
-  channels = prev_count
-  speakers = prev_mask
-  bits = prev_depth
+  return prev_rate, prev_count, prev_mask, prev_depth
 
 fn wv_file_cookie(dst:mutbytes, version)
   dst.u16le[0] = version

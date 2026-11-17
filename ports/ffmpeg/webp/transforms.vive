@@ -47,12 +47,7 @@ fn webp_transform_header(src:bytes, start seen w h) -> kind scale aux_w aux_h en
   encoded = w +% unit
   encoded >>%= tile
   done:
-  kind = type
-  scale = tile
-  aux_w = x
-  aux_h = y
-  encoded_w = encoded
-  next = pos
+  return type, tile, x, y, encoded, pos
 
 # Color products use signed bytes and an arithmetic shift. Only the low eight
 # result bits affect the channel, so unsigned two's-complement arithmetic suffices.
