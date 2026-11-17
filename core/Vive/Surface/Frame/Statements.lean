@@ -266,6 +266,51 @@ private def tupleAssign : Compile Unit := do
     let dst ← if (← get).types.contains dst then pure dst else declare n "word"
     emit n.toSite ["set",dst,tmp]
 
+/-- Byte literals of different lengths cannot match the same view. Dispatch
+    on its extent once, then test same-length arms in their authored order. -/
+private def byteMatch (site : Site) (subject : String) (body : Compile Unit) : Compile Unit := do
+  expect "{"
+  let choose ← freshLabel
+  let done_ ← freshLabel
+  emit site ["jump",choose]
+  let mut widths := #[]
+  let mut arms : Std.HashMap Nat (Array (Token × String)) := {}
+  let mut defaultArm := none
+  while !(← accept "}") do
+    expect "case"
+    let pattern ← take
+    if defaultArm.isSome then problem pattern "unreachable case after default"
+    let target ← freshLabel
+    if pattern.text == "_" then defaultArm := some target
+    else
+      let bytes ← liftM <| Core.ByteLiterals.decode pattern.text
+      if !arms.contains bytes.size then widths := widths.push bytes.size
+      arms := arms.insert bytes.size ((arms.getD bytes.size #[]).push (pattern,target))
+    expect "=>"
+    emit pattern.toSite [target ++ ":"]
+    body
+    if ← fallsThrough then emit site ["jump",done_]
+  let some fallback := defaultArm | problem (site.token "match") "byte match requires a default case"
+  emit site [choose ++ ":"]
+  let count ← freshWord
+  let equal ← freshWord
+  emit site ["bytes.len",count,subject]
+  let ordered := widths.qsort (· < ·)
+  if ordered.size > 1 then
+    let delta ← freshWord
+    emit site ["sub",delta,count,toString ordered[0]!]
+    emit site ["le",delta,toString (ordered.back! - ordered[0]!),"else",fallback]
+  for width in ordered do
+    let next ← freshLabel
+    emit site ["eq",count,toString width,"else",next]
+    for (pattern,target) in arms[width]! do
+      emit pattern.toSite ["bytes.equal",equal,subject,pattern.text]
+      emit pattern.toSite ["eq",equal,"0","else",target]
+    emit site ["jump",fallback]
+    emit site [next ++ ":"]
+  emit site ["jump",fallback]
+  emit site [done_ ++ ":"]
+
 mutual
   private partial def statement : Compile Unit := do
     let t ← peek
@@ -317,8 +362,13 @@ mutual
       modify fun s => {s with recoveryLabel := some (handler,s.opened.length)}
     else if logical.isSome && t.text == "match" && next != "(" then
       discard take
+      let source ← syntaxP Surface.expression
+      if let .name n := source then
+        let view ← resolve n.text
+        if (← placeType view).any (fun ty => ty == "bytes" || ty == "mutbytes") then
+          return ← byteMatch t.toSite view block
       let subject ← freshWord
-      expressionInto subject
+      expressionTo subject source
       let done_ ← freshLabel
       let next_ ← freshLabel
       let outer := (← get).matchStack

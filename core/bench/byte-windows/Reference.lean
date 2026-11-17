@@ -63,6 +63,10 @@ def main (args : List String) : IO Unit := do
       throw <| IO.userError s!"byte visitor did not preserve its outcome or caller storage: {repr r}"
   let p ← Vive.Compiler.load "bench/byte-windows/reference.vive"
   let original : List UInt8 := [10,20,30,40,50,60,70]
+  let tags : List UInt8 := [79,75,79,0]
+  for (at_,n,result) in ([(0,2,some 1),(1,2,some 0),(2,2,some 3),(2,1,some 4),
+      (4,0,some 2),(3,2,none)] : List (UInt64 × UInt64 × Option UInt64)) do
+    expect p "tag" [.mutbytes (bytes tags),.word at_,.word n] result [tags]
   let full := HostInput.mutbytes (bytes original)
   let nested := fun (mode : UInt64) => [full, .word 2, .word 4, .word mode]
   expect p "nested" (nested 0) (some 13) [[201,20,161,18,52,60,70]] 1

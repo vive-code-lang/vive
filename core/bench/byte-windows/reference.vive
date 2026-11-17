@@ -171,3 +171,13 @@ proc logical_edge in full:mutbytes pos:word n:word out?:word ok = out err =
 failed:
   return err
 end
+
+fn tag(src:mutbytes, at n:word) -> code:word
+  let field:bytes
+  bytes.window(field, src, at, n) ?
+  match field
+    "OK" => 1
+    "" => 2
+    "O\x00" => 3
+    "O" => 4
+    _ => 0
