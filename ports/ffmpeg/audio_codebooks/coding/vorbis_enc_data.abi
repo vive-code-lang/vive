@@ -1,0 +1,6 @@
+# FFmpeg n8.1.1 (239f2c733de417201d7ad3b3b8b0d9b63285b2b1), libavcodec/vorbis_enc_data.h.
+# copyright (c) 2006 Oded Shimon <ods15@ods15.dyndns.org>
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+vorbis_enc_data_0	codebooks	uint8_t	4788	static	0
+vorbis_enc_data_0	quant_tables	uint8_t	125	static	0

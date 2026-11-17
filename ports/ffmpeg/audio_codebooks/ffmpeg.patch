@@ -1,0 +1,254 @@
+--- a/configure
++++ b/configure
+@@ -235,6 +235,7 @@
+   --enable-libflite        enable flite (voice synthesis) support via libflite [no]
+   --enable-libfontconfig   enable libfontconfig, useful for drawtext filter [no]
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
++  --enable-libvive-audio-codebooks use checked audio codebooks [no]
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
+@@ -2047,6 +2048,7 @@
+     libflite
+     libfontconfig
+     libfreetype
++    libvive_audio_codebooks
+     libfribidi
+     libharfbuzz
+     libglslang
+@@ -7262,6 +7264,7 @@
+ enabled fontconfig        && enable libfontconfig
+ enabled libfontconfig     && require_pkg_config libfontconfig fontconfig "fontconfig/fontconfig.h" FcInit
+ enabled libfreetype       && require_pkg_config libfreetype freetype2 "ft2build.h FT_FREETYPE_H" FT_Init_FreeType
++enabled libvive_audio_codebooks && require_headers audio_codebooks/on2avcdata_0.h
+ enabled libfribidi        && require_pkg_config libfribidi fribidi fribidi.h fribidi_version_info
+ enabled libharfbuzz       && require_pkg_config libharfbuzz harfbuzz hb.h hb_buffer_create
+ if enabled libglslang; then
+--- a/libavcodec/dcadata.c
++++ b/libavcodec/dcadata.c
+@@ -20,6 +20,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include <stdint.h>
+ 
+ #include "libavutil/mem_internal.h"
+@@ -29,6 +30,9 @@
+ 
+ /* Generic tables */
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODEBOOKS
++#include <audio_codebooks/dcadata_0.h>
++#else
+ const uint32_t ff_dca_bit_rates[32] = {
+       32000,   56000,   64000,   96000,  112000, 128000,
+      192000,  224000,  256000,  320000,  384000,
+@@ -7319,6 +7323,7 @@
+     +1.693738625E-007,
+     +1.390191784E-007
+ };
++#endif
+ 
+ /* pre-scale lfe fir coefficients
+  *
+@@ -7336,6 +7341,9 @@
+  *
+  * so all values in T get included. */
+ #define SCALE(c) ((c) / (256.0f * 32768.0f))
++#if CONFIG_LIBVIVE_AUDIO_CODEBOOKS
++#include <audio_codebooks/dcadata_1.h>
++#else
+ DECLARE_ALIGNED(16, const float, ff_dca_lfe_fir_64)[256] = {
+     SCALE(2.658434386830777e-4), SCALE(9.029330685734748e-3),
+     SCALE(7.939263433218002e-2), SCALE(2.425158768892288e-1),
+@@ -7545,8 +7553,12 @@
+     SCALE(0.01645922661), SCALE(0.47423094511), SCALE(0.49038675427), SCALE(0.01890186779),
+     SCALE(0.01724460535), SCALE(0.47964480519), SCALE(0.48503074050), SCALE(0.01805862412),
+ };
++#endif
+ #undef SCALE
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODEBOOKS
++#include <audio_codebooks/dcadata_2.h>
++#else
+ DECLARE_ALIGNED(16, const float, ff_dca_fir_64bands)[1024] = {
+     /* Bank 0 */
+     -7.1279389866041690e-8, -7.0950903150874990e-8,
+@@ -9194,3 +9206,4 @@
+     { -0.99591690, 1.9956781, 1.0, -1.9993745 },
+     { -0.99872285, 1.9984550, 1.0, -1.9994639 }
+ };
++#endif
+--- a/libavcodec/on2avcdata.c
++++ b/libavcodec/on2avcdata.c
+@@ -20,8 +20,12 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "on2avcdata.h"
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODEBOOKS
++#include <audio_codebooks/on2avcdata_0.h>
++#else
+ static const int on2avc_swb_start_long[] = {
+       0,   4,   8,  12,  16,  20,  24,  28,  32,  36,  40,  48,  56,  64,
+      72,  80,  88,  96, 108, 120, 132, 144, 156, 172, 188, 204, 224, 244,
+@@ -87,6 +91,7 @@
+     680, 688, 696, 704, 712, 720, 728, 736, 744, 752, 760, 768, 784, 800,
+     816, 832, 864, 896, 960, 1024
+ };
++#endif
+ 
+ const On2AVCMode ff_on2avc_modes_40[8] = {
+     { 1, 49, on2avc_swb_start_long },
+@@ -110,6 +115,9 @@
+     { 1, 49, on2avc_swb_start_long },
+ };
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODEBOOKS
++#include <audio_codebooks/on2avcdata_1.h>
++#else
+ const uint8_t ff_on2avc_scale_diff_syms[ON2AVC_SCALE_DIFFS] = {
+     60,  59,  63,  53,  67,  50,  71,  74,  76,  79,  41,  81,  70,  48,  77,
+     44,  95,  86,  88,  15,  16,  17,  18,  19,  20,  21,  22,  23,  24,  100,
+@@ -131,6 +139,7 @@
+     15, 15, 16, 16, 14, 15, 16, 19, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20, 20,
+     20, 20, 20, 3,  4,  5,  5
+ };
++#endif
+ 
+ #define ON2AVC_CB_1_2_CODES    41
+ #define ON2AVC_CB_3_4_CODES   313
+@@ -143,6 +152,9 @@
+ #define ON2AVC_CB_14_CODES    729
+ #define ON2AVC_CB_15_CODES   1089
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODEBOOKS
++#include <audio_codebooks/on2avcdata_2.h>
++#else
+ const uint8_t ff_on2avc_cb_lens[] = {
+     /* Codebook 1 - 41 entries */
+     1,  6,  6,  6,  6,  6,  8,  8,  9,  9,  9,  9,  6,  6,  6,  6,  6,  6,  6,
+@@ -3088,6 +3100,7 @@
+     { 0.0,              0.0,            0.004271808,    0.016111206,   -0.0079929986,
+      -0.099339873,     -0.041293536,    0.31028851,     0.17727433,    -0.92756648 }
+ };
++#endif
+ 
+ const double * const ff_on2avc_tabs_4_10_1[4] = {
+     tabs_4_10[0], tabs_4_10[1], tabs_4_10[2], tabs_4_10[3]
+@@ -3097,6 +3110,9 @@
+     tabs_4_10[4], tabs_4_10[5], tabs_4_10[6], tabs_4_10[7]
+ };
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODEBOOKS
++#include <audio_codebooks/on2avcdata_3.h>
++#else
+ static const double tabs_9_20[9 * 2][20] = {
+     { 0.20265566, 0.6892313,   0.64164786,  0.066309055,  -0.23597194,
+      -0.10432145, 0.027402007, 0.02147583, -0.0011571443, -0.0016923795,
+@@ -3171,6 +3187,7 @@
+       -0.0014266369, 0.00055627748, 0.020644778, -0.025065139, -0.10169917,
+       0.22783, 0.058894795, -0.61350902, 0.69559873, -0.27013783, }
+ };
++#endif
+ 
+ const double * const ff_on2avc_tabs_9_20_1[9] = {
+     tabs_9_20[0], tabs_9_20[1], tabs_9_20[2], tabs_9_20[3], tabs_9_20[4],
+@@ -3182,6 +3199,9 @@
+     tabs_9_20[14], tabs_9_20[15], tabs_9_20[16], tabs_9_20[17]
+ };
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODEBOOKS
++#include <audio_codebooks/on2avcdata_4.h>
++#else
+ static const double tabs_19_40[19 * 2][40] = {
+     { 0.56930638, 0.68416675, 0.20290636, -0.29270057, -0.25598083, 0.030953821, 0.11394564, 0.022880839,
+       -0.028207704, -0.012215512, 0.003721839, 0.003276676, 0.00026276625, -0.00056233677, -0.00035737156, 0.000045825146,
+@@ -3374,6 +3394,7 @@
+       0.00004672424, -0.000067456818, -0.00044153822, 0.00071430062, 0.0027532286, -0.0056688462, -0.010727074, 0.031800916,
+       0.019871848, -0.11989559, 0.036659135, 0.26632201, -0.3057397, -0.23220335, 0.68741352, -0.54024027, }
+ };
++#endif
+ 
+ const double * const ff_on2avc_tabs_19_40_1[19] = {
+     tabs_19_40[ 0], tabs_19_40[ 1], tabs_19_40[ 2], tabs_19_40[ 3],
+@@ -3391,6 +3412,9 @@
+     tabs_19_40[35], tabs_19_40[36], tabs_19_40[37],
+ };
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODEBOOKS
++#include <audio_codebooks/on2avcdata_5.h>
++#else
+ static const double tabs_20_84[20 * 4][84] = {
+     { -0.10690582, 0.094662183, 0.31757963, 0.48370235, 0.53678916, 0.46705598, 0.31621123, 0.15326227,
+       0.038302765, -0.0054998811, 0.0073520352, 0.043879657, 0.067374408, 0.060077687, 0.027405389, -0.009983873000000001,
+@@ -4273,6 +4297,7 @@
+       -0.027087963, 0.12330761, -0.18331454, 0.17796109, -0.049807749, -0.14814388, 0.33642099, -0.49016986,
+       0.51434408, -0.41486443, 0.27672635, -0.10432054, },
+ };
++#endif
+ 
+ const double * const ff_on2avc_tabs_20_84_1[20] = {
+     tabs_20_84[ 0], tabs_20_84[ 1], tabs_20_84[ 2], tabs_20_84[ 3],
+@@ -4306,6 +4331,9 @@
+     tabs_20_84[76], tabs_20_84[77], tabs_20_84[78], tabs_20_84[79]
+ };
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODEBOOKS
++#include <audio_codebooks/on2avcdata_6.h>
++#else
+ const float ff_on2avc_ctab_1[2048] = {
+     2.0, -4.4408921e-16, 1.998863, -0.067429408, 1.9954522, -0.13479699, 1.9897684, -0.20204064,
+     1.9818133, -0.26909772, 1.9715892, -0.33590481, 1.9590992, -0.40239748, 1.9443476, -0.46851003,
+@@ -4829,3 +4857,4 @@
+     1.998325, 0.080440246, 1.9987197, 0.070189148, 1.9990598, 0.060014058, 1.9993461, 0.049905833,
+     1.9995795, 0.039854541, 1.9997605, 0.029849617, 1.9998894, 0.019879945, 1.9999666, 0.0099340044,
+ };
++#endif
+--- a/libavcodec/vorbis_data.c
++++ b/libavcodec/vorbis_data.c
+@@ -18,11 +18,15 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "libavutil/channel_layout.h"
+ #include "libavutil/mem_internal.h"
+ 
+ #include "vorbis_data.h"
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODEBOOKS
++#include <audio_codebooks/vorbis_data_0.h>
++#else
+ const uint8_t ff_vorbis_channel_layout_offsets[8][8] = {
+     { 0 },
+     { 0, 1 },
+@@ -33,6 +37,7 @@
+     { 0, 2, 1, 6, 5, 3, 4 },
+     { 0, 2, 1, 7, 5, 6, 3, 4 },
+ };
++#endif
+ 
+ const AVChannelLayout ff_vorbis_ch_layouts[9] = {
+     AV_CHANNEL_LAYOUT_MONO,
+@@ -50,6 +55,9 @@
+     { 0 }
+ };
+ 
++#if CONFIG_LIBVIVE_AUDIO_CODEBOOKS
++#include <audio_codebooks/vorbis_data_1.h>
++#else
+ DECLARE_ALIGNED(16, static const float, vwin64)[32] = {
+     0.0009460463F, 0.0085006468F, 0.0235352254F, 0.0458950567F,
+     0.0753351908F, 0.1115073077F, 0.1539457973F, 0.2020557475F,
+@@ -2180,6 +2188,7 @@
+     0.64356699F,    0.68538959F,    0.72993007F,    0.77736504F,
+     0.82788260F,    0.88168307F,    0.9389798F,     1.F,
+ };
++#endif
+ 
+ const float * const ff_vorbis_vwin[8] = {
+       vwin64,  vwin128,  vwin256,  vwin512,

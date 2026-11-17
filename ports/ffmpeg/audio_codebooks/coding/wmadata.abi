@@ -1,0 +1,27 @@
+# FFmpeg n8.1.1 (239f2c733de417201d7ad3b3b8b0d9b63285b2b1), libavcodec/wmadata.h.
+# copyright (c) 2002 The FFmpeg Project
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+wmadata_0	exponent_band_22050	uint8_t	3x25	static	0
+wmadata_0	exponent_band_32000	uint8_t	3x25	static	0
+wmadata_0	exponent_band_44100	uint8_t	3x25	static	0
+wmadata_0	ff_wma_hgain_hufftab	uint8_t	37x2	extern	0
+wmadata_0	ff_wma_lsp_codebook	float	10x16	extern	0
+wmadata_0	coef0_huffcodes	uint32_t	666	static	0
+wmadata_0	coef0_huffbits	uint8_t	666	static	0
+wmadata_0	coef1_huffcodes	uint32_t	555	static	0
+wmadata_0	coef1_huffbits	uint8_t	555	static	0
+wmadata_0	coef2_huffcodes	uint32_t	1336	static	0
+wmadata_0	coef2_huffbits	uint8_t	1336	static	0
+wmadata_0	coef3_huffcodes	uint32_t	1072	static	0
+wmadata_0	coef3_huffbits	uint8_t	1072	static	0
+wmadata_0	coef4_huffcodes	uint32_t	476	static	0
+wmadata_0	coef4_huffbits	uint8_t	476	static	0
+wmadata_0	coef5_huffcodes	uint32_t	435	static	0
+wmadata_0	coef5_huffbits	uint8_t	435	static	0
+wmadata_0	levels0	uint16_t	60	static	0
+wmadata_0	levels1	uint16_t	40	static	0
+wmadata_0	levels2	uint16_t	340	static	0
+wmadata_0	levels3	uint16_t	180	static	0
+wmadata_0	levels4	uint16_t	70	static	0
+wmadata_0	levels5	uint16_t	40	static	0
