@@ -1,0 +1,123 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg vectorscope, Copyright (c) 2015 Paul B Mahol.
+places: word
+arithmetic wrapping
+
+extern c formats_in job use_subsampled -> code = vsc_formats_in
+extern c format_at job i -> rgb depth = vsc_format_at
+extern c formats_out job rgb index -> code = vsc_formats_out
+extern c allocate job -> good = vsc_allocate
+extern c release job = vsc_release
+extern c submit job -> code = vsc_submit
+extern c clear_plane job plane size color = vsc_clear_plane
+extern c projection job width height hs vs px py pd mode yuv size intensity low high = vsc_projection
+extern c envelope job plane size kind = vsc_envelope
+extern c finish job size mode yuv px py pd tint0 tint1 ft0 ft1 = vsc_finish
+extern c graticule job p size px py pd type flags op colorspace = vsc_graticule
+extern c flip job p size = vsc_flip
+
+private ambient multiply f32.native_expr x0 * from_i32(x1)
+private ambient tint f32.native_expr bits(0x3f000000) * (x0 + bits(0x3f800000)) * from_i32(x1)
+private ambient trunc f32.trunc_i32
+
+private fn chroma_axes x y -> yes = (x == 1 && y == 2) || (x == 2 && y == 1)
+
+fn vectorscope_formats job x y count bound again -> status
+  if !count return again
+  if !bound
+    code = formats_in(job,chroma_axes(x,y)?)?
+    if code >> 63 return code
+  format_at job 0 first depth ?
+  for i in 1..count
+    format_at job i rgb bits ?
+    if rgb != first || bits != depth return again
+    drop rgb, bits
+  if depth != 8 && depth != 9 && depth != 10 && depth != 12 return again
+  index = if depth == 12 then 3 else depth - 8
+  formats_out job first index status ?
+
+private fn scaled value top tint_mode -> result
+  let f v:f32
+  fp.from_bits f value ?
+  if tint_mode
+    invoke tint f top v ?
+  else
+    invoke multiply f top v ?
+  invoke trunc v result ?
+
+fn vectorscope_config state:mutbytes width height depth yuv neutral hs vs px py mode lthreshold hthreshold -> size valid
+  n = 1 << depth
+  top = n - 1
+  lo = scaled(lthreshold,top,0)?
+  hi = scaled(hthreshold,top,0)?
+  if lo > hi return n, 0
+  pd = 0
+  if !(mode == 0 && yuv) && px != py
+    pd = 3 - px - py
+  sx = if px == 1 || px == 2 then hs else 0
+  sy = if py == 1 || py == 2 then vs else 0
+  xwidth = (width + (1 << sx) - 1) >> sx
+  yheight = (height + (1 << sy) - 1) >> sy
+  state.u64le[0] = n
+  state.u64le[8] = width
+  state.u64le[16] = height
+  state.u64le[24] = hs
+  state.u64le[32] = vs
+  state.u64le[40] = xwidth
+  state.u64le[48] = yheight
+  state.u64le[56] = px
+  state.u64le[64] = py
+  state.u64le[72] = pd
+  state.u64le[80] = depth
+  state.u64le[88] = yuv
+  state.u64le[96] = lo
+  state.u64le[104] = hi
+  state.u64le[112] = if neutral then n >> 1 else 0
+  return n, 1
+
+fn vectorscope_frame state:bytes job mode fintensity bgopacity ft0 ft1 env type op flags color_option frame_space planes oom -> code
+  if !allocate(job)?
+    release job ?
+    return oom
+  size = state.u64le[0]
+  top = size - 1
+  px = state.u64le[56]
+  py = state.u64le[64]
+  pd = state.u64le[72]
+  yuv = state.u64le[88]
+  neutral = state.u64le[112]
+  alpha = scaled(bgopacity,top,0)?
+  for p in 0..planes
+    bg = if p == 0 then 0 else if p == 3 then alpha else neutral
+    if (mode == 1 || mode == 5) && p == pd
+      bg = 0
+    clear_plane job p size bg ?
+  w = state.u64le[40]
+  h = state.u64le[48]
+  hs, vs = 0, 0
+  if mode == 4
+    w = state.u64le[8]
+    h = state.u64le[16]
+    hs = state.u64le[24]
+    vs = state.u64le[32]
+  intensity = scaled(fintensity,top,0)?
+  low = state.u64le[96]
+  high = state.u64le[104]
+  projection job w h hs vs px py pd mode yuv size intensity low high ?
+  if env
+    plane = if mode == 1 || !yuv then pd else 0
+    envelope job plane size env ?
+  if planes == 4 || mode == 0 || mode == 1 || mode == 5
+    t0 = scaled(ft0,top,1)?
+    t1 = scaled(ft1,top,1)?
+    finish job size mode yuv px py pd t0 t1 ft0 ft1 ?
+  if yuv && type
+    depth = state.u64le[80]
+    c = if color_option then color_option - 1 else if frame_space == 5 || frame_space == 6 then 0 else 1
+    cs = ((depth - 8) * 2) + c
+    for p in 0..planes
+      graticule job p size px py pd type flags op cs ?
+  for p in 0..planes
+    flip job p size ?
+  release job ?
+  submit job code ?

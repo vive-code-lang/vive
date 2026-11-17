@@ -1,0 +1,67 @@
+--- a/configure
++++ b/configure
+@@ -295,4 +295,5 @@
+   --enable-libv4l2         enable libv4l2/v4l-utils [no]
+   --enable-libvidstab      enable video stabilization using vid.stab [no]
++  --enable-libvive-video-vectorscope use checked video vectorscope analysis [no]
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
+@@ -2099,4 +2100,5 @@
+     libuavs3d
+     libv4l2
++    libvive_video_vectorscope
+     libvmaf
+     libvorbis
+@@ -7389,4 +7391,6 @@
+ enabled libv4l2           && require_pkg_config libv4l2 libv4l2 libv4l2.h v4l2_ioctl
+ enabled libvidstab        && require_pkg_config libvidstab "vidstab >= 0.98" vid.stab/libvidstab.h vsMotionDetectInit
++enabled libvive_video_vectorscope && { require libvive_video_vectorscope vive_video_vectorscope/video_vectorscope.h vive_vectorscope_fill -lvive_video_vectorscope -lm;
++                                       avfilter_extralibs="$avfilter_extralibs libvive_video_vectorscope_extralibs"; }
+ enabled libvmaf           && require_pkg_config libvmaf "libvmaf >= 2.0.0" libvmaf.h vmaf_init
+ enabled libvmaf           && check_pkg_config libvmaf_cuda "libvmaf >= 2.0.0" libvmaf_cuda.h vmaf_cuda_state_init
+--- a/libavfilter/vf_vectorscope.c
++++ b/libavfilter/vf_vectorscope.c
+@@ -19,4 +19,7 @@
+  */
+ 
++#include "config.h"
++#include "libavutil/intfloat.h"
++#include "libavutil/intreadwrite.h"
+ #include "libavutil/avassert.h"
+ #include "libavutil/intreadwrite.h"
+@@ -53,4 +56,7 @@
+     int intensity;
+     float fintensity;
++#if CONFIG_LIBVIVE_VIDEO_VECTORSCOPE
++    uint8_t checked[120];
++#endif
+     uint16_t bg_color[4];
+     float ftint[2];
+@@ -210,4 +216,5 @@
+ };
+ 
++#if !CONFIG_LIBVIVE_VIDEO_VECTORSCOPE
+ static int query_formats(AVFilterContext *ctx)
+ {
+@@ -814,4 +821,6 @@
+     "R", "B", "Cy", "Yl", "G", "Mg",
+ };
++
++#endif
+ 
+ const static uint16_t positions[][14][3] = {
+@@ -869,4 +878,7 @@
+ };
+ 
++#if CONFIG_LIBVIVE_VIDEO_VECTORSCOPE
++#include "vive_video_vectorscope/adapter.h"
++#else
+ static void draw_dots(uint8_t *dst, int L, int v, float o)
+ {
+@@ -1572,4 +1584,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad inputs[] = {
+     {

@@ -1,0 +1,104 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg vectorscope, Copyright (c) 2015 Paul B Mahol.
+import planes.vive
+import ../scope_samples.vive
+import ../../../../core/std/byte_ranges.vive
+places: word
+arithmetic wrapping
+
+private ambient tint_value f32.native_expr from_i32(x0) + from_i32(x0) * x1
+private ambient cone f64.native_expr from_i32(x0) * bits(0x3ff6a09e667f3bcd) - hypot(from_i32(x1) - from_i32(x0),from_i32(x2) - from_i32(x0))
+private ambient trunc_f32 f32.trunc_i32
+private ambient trunc_f64 f64.trunc_i32
+
+fn vectorscope_fill dst:mutbytes size stride value wide big
+  for y in 0..size
+    if !wide
+      byte_fill(edit dst,y * stride,size,value)?
+    else
+      for x in 0..size
+        dst.u16(big)[y * stride + (x << 1)] = value
+
+private fn distance a b -> d = if a > b then a - b else b - a
+
+fn vectorscope_project sx sy sd layout:bytes out0 out1 out2:mutbytes width height hs vs px py pd mode yuv size intensity tmin tmax big
+  wide = size > 256
+  top = size - 1
+  mid = size >> 1
+  xbase = layout.u64le[0]
+  xstep = layout.u64le[8]
+  ybase = layout.u64le[16]
+  ystep = layout.u64le[24]
+  zbase = layout.u64le[32]
+  zstep = layout.u64le[40]
+  dststep = layout.u64le[48]
+  for row in 0..height
+    chroma_row = row >> vs
+    xx = xbase + chroma_row * xstep
+    yy = ybase + chroma_row * ystep
+    zz = zbase + row * zstep
+    for col in 0..width
+      chroma = (col >> hs) << wide
+      x = min(top,scope_load(sx,xx + chroma,wide,big)?)
+      y = min(top,scope_load(sy,yy + chroma,wide,big)?)
+      z = scope_load(sd,zz + (col << wide),wide,big)?
+      if z >= tmin && z <= tmax
+        pos = y * dststep + (x << wide)
+        old = vector_channel(out0,out1,out2,pd,pos,wide,big)?
+        if mode == 2
+          if !old
+            value = if yuv then distance(mid,x)? + distance(mid,y)? else min(top,x + y)
+            vector_set out0 out1 out2 pd pos wide big value ?
+        else
+          value = if mode == 4 then max(old,z) else min(top,old + intensity)
+          vector_set out0 out1 out2 pd pos wide big value ?
+        if mode >= 2 && mode <= 4
+          vector_set out0 out1 out2 px pos wide big x ?
+          vector_set out0 out1 out2 py pos wide big y ?
+
+private fn tinted current raw top -> value
+  let tint level:f32
+  fp.from_bits tint raw ?
+  invoke tint_value current tint level ?
+  signed = trunc_f32(level)?
+  if signed >> 63 return 0
+  return min(top,signed)
+
+fn vectorscope_finish a b c alpha:mutbytes layout:bytes size mode yuv px py pd tint0 tint1 ft0 ft1 big
+  wide = size > 256
+  top = size - 1
+  mid = size >> 1
+  stride = layout.u64le[0]
+  for row in 0..size
+    for col in 0..size
+      at = row * stride + (col << wide)
+      current = vector_channel(a,b,c,pd,at,wide,big)?
+      if alpha.len && current
+        scope_store alpha at wide big top ?
+      if mode == 0 && yuv && (tint0 != mid || tint1 != mid)
+        if current
+          scope_store b at wide big tint0 ?
+          scope_store c at wide big tint1 ?
+      if mode == 0 && !yuv && current
+        x = tinted(current,ft0,top)?
+        vector_set a b c px at wide big x ?
+        again = vector_channel(a,b,c,pd,at,wide,big)?
+        y = tinted(again,ft1,top)?
+        vector_set a b c py at wide big y ?
+      if mode == 1 || mode == 5
+        xd, yd, dd = at, at, at
+        if !wide
+          xs = layout.u64le[px * 8]
+          ys = layout.u64le[py * 8]
+          ds = layout.u64le[pd * 8]
+          xd, yd, dd = row * xs + col, row * ys + col, row * ds + col
+        if !vector_channel(a,b,c,pd,dd,wide,big)?
+          vector_set a b c px xd wide big col ?
+          vector_set a b c py yd wide big row ?
+          level = mid
+          if mode == 5
+            let radial:f64
+            invoke cone mid row col radial ?
+            level = trunc_f64(radial)?
+            drop radial
+          vector_set a b c pd dd wide big level ?
