@@ -25,10 +25,15 @@ private fn read_samples src edit pos, length width edit samples
     drop(value)
     i +%= 1
 
-private fn rice_value src edit pos, param -> value
+private fn rice_value src edit pos, param limit escape -> value
   # Folded residuals are at most 0xfffffffe: -2^31 is forbidden.
-  limit = 0xfffffffe >>% param
   q = bits_unary_bounded(.., limit)?
+  if q == escape
+    # The pinned signed Golomb reader uses a one-bit terminal escape.
+    last = bits_read(.., 1)?
+    if last
+      return 1
+    return 0xffffffffffffffff
   r = bits_read(.., param)?
   folded = (q <<% param) +% r
   guard folded <= 0xfffffffe
@@ -39,8 +44,13 @@ private fn rice_value src edit pos, param -> value
 # A checked MSB-first cache is shared by every Rice codeword in the partition.
 # next is the index of the first byte outside the cache. held counts valid high
 # bits, so next * 8 - held is always the position of the next encoded bit.
-private fn rice_partition src edit pos, param first stop edit samples
+private fn rice_partition src edit pos, param first stop edit samples, stream_bps
   i = first
+  limit = 0xfffffffe >>% param
+  escape = 0xffffffffffffffff
+  if stream_bps
+    escape = if param <= 1 then 2147483646 else limit +% 1
+    limit = escape
   n = src.len
   # Eight times any source byte position must fit in a word.
   guard n <= 0x1fffffffffffffff else generic
@@ -75,7 +85,7 @@ private fn rice_partition src edit pos, param first stop edit samples
     held +%= 32
   clz q cache
   length = q +% 1 +% param
-  if length <= held
+  if length <= held && q < escape
     shift = 64 -% length
     folded = cache >>% shift
     folded &= mask
@@ -117,7 +127,7 @@ arithmetic wrapping
 
 # The first partition omits warm-up samples. An escaped partition may use a
 # zero-bit literal, in which case it supplies zeros without consuming bits.
-private fn residual src edit pos, count order edit samples
+private fn residual src edit pos, count order edit samples, stream_bps
   method = bits_read(.., 2)?
   guard method <= 1
   param_bits = 4 + method
@@ -145,7 +155,7 @@ private fn residual src edit pos, count order edit samples
     drop(literal)
     goto next
   guard i != end_pos else next
-  rice_partition(.., i, end_pos, edit samples)?
+  rice_partition(src, edit pos, param, i, end_pos, edit samples, stream_bps)?
   i = end_pos
   next:
   drop(param)

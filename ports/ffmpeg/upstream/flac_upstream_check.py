@@ -17,7 +17,7 @@ import tempfile
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 from flac_build import OUT, REGISTERED, REPO
-from flac_predict_check import check as check_predictors, pack
+from flac_predict_check import check as check_predictors, check_rice_escapes, pack
 from qoi_upstream_check import link_line
 sys.path.insert(0, str(HERE.parent))
 from flac_check import crc, footer, raw_frame, stream_for
@@ -778,6 +778,7 @@ def main():
                       output_planes=plane_layouts(root, args.cc, temp),
                       partition_boundary=partition_results,
                       predictors=check_predictors(root / "stock/ffmpeg", root / "vive/ffmpeg"),
+                      rice_escapes=check_rice_escapes(root / "stock/ffmpeg", root / "vive/ffmpeg"),
                       packet_routes=packet_routes(clients, temp))
         if args.sanitize:
             report["sanitizers"] = sanitize(root, args.cc, temp, fixtures, args.vive_root.resolve(), partition_fixtures)
