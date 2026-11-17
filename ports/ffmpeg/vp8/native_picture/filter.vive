@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../filter.vive
+import ../reconstruct.vive
+
+namespace vp8
+
+places: word
+arithmetic wrapping
+
+fn native_filter_strength levels modes refs:bytes base sharp segmented absolute adjust segment mode reference skip -> level interior inner
+  strength = base
+  if segmented != 0
+    delta = levels[segment]
+    sext delta delta 8
+    if absolute != 0
+      strength = 0
+    strength += delta
+  if adjust != 0
+    ref_delta = refs[reference]
+    mode_delta = modes[mode]
+    sext ref_delta ref_delta 8
+    sext mode_delta mode_delta 8
+    strength += ref_delta + mode_delta
+  maximum = 63
+  invoke vp8_clip strength maximum ?
+  interior = filter_interior(strength, sharp)?
+  inner = 1
+  if skip != 0
+    if mode != 4
+      if mode != 7
+        inner = 0
+  return strength, interior, inner
+
+fn native_filter_plane img:mutbytes base stride dim mx my level interior key simple inner
+  if level == 0 return
+  hev = filter_hev(level, key)?
+  filter_plane_at(edit img, ..)?
+
+# Coefficients consumed by residual_add are cleared. On a big-endian host,
+# convert exactly those words in place before feeding the shared transform.
+fn native_idct_block image coeff:mutbytes pos stride count big
+  if count == 0 return
+  dc = if count == 1 then 1 else 0
+  if big != 0
+    words = if dc == 1 then 1 else 16
+    for i in 0..words
+      at = i << 1
+      value = coeff.u16be[at]
+      coeff.u16le[at] = value
+  written = residual_add(image, edit coeff, pos, stride, dc)?
+
+# Groups of four DC-only blocks consume all four DC words, including zero
+# lanes. Mixed groups consume only the lanes carrying residuals.
+fn native_idct_plane image coeff:mutbytes counts:bytes pos stride across big
+  groups = (across * across) >> 2
+  for g in 0..groups
+    lanes = counts.u32le[g << 2]
+    if lanes != 0
+      grouped = (lanes & 0xfefefefe) == 0
+      for i in 0..4
+        cell = (g << 2) + i
+        x, y = cell % across, cell / across
+        at = pos + (x << 2) + (y << 2) * stride
+        count = if grouped != 0 then 1 else lanes & 255
+        offset = cell << 5
+        invoke vp8_native_idct_block image coeff[offset,32] at stride count big ?
+        lanes >>= 8

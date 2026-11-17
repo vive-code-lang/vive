@@ -1,0 +1,199 @@
+import inter_probabilities.vive
+import range.vive
+import control.vive
+import mv.vive
+import modes.vive
+import split_mv.vive
+
+table vp8_inter_bmode_prob u8
+  120 90 79 133 87 85 80 111 151
+end
+
+places: word
+arithmetic wrapping
+namespace vp8
+
+fn key_mode_defaults cfg:mutbytes
+  i = 0
+  repeat
+    cfg[1184 + i] = vp8_inter_defaults[i]
+    i += 1
+  until i >= 46
+
+private fn ref_update src:bytes edit state, refresh original -> out
+  if refresh != 0 return 0
+  copy = literal(src, edit state, 2)?
+  other = 5 - original
+  select.eq other copy 2 other original
+  select.eq out copy 1 1 other
+
+private fn mode_probs src:bytes cfg:mutbytes edit state, start count
+  at, n = start, count
+  flag = bit(src, edit state, 128)?
+  guard flag != 0 else done
+  repeat
+    value = literal(src, edit state, 8)?
+    cfg[at] = value
+    drop(value)
+    at += 1
+    n -= 1
+  until n == 0
+  done:
+
+fn read_inter_config src:bytes cfg:mutbytes zero_tail -> next parts
+  state = start(src)?
+  state |= zero_tail
+  segments(src, cfg, edit state)?
+  filter_header(src, cfg, edit state)?
+  exponent = literal(src, edit state, 2)?
+  count = 1 << exponent
+  cfg[9] = count
+  quantizers(src, cfg, edit state)?
+  gold = bit(src, edit state, 128)?
+  alt = bit(src, edit state, 128)?
+  golden = ref_update(src, edit state, gold, 2)?
+  alternate = ref_update(src, edit state, alt, 3)?
+  cfg[11] = golden
+  cfg[12] = alternate
+  static for at in [53, 54, 10, 13]
+    value = bit(src, edit state, 128)?
+    cfg[at] = value
+    drop(value)
+  token_header(src, cfg, edit state, 0)?
+  static for at in [14, 15, 52]
+    value = literal(src, edit state, 8)?
+    cfg[at] = value
+    drop(value)
+  mode_probs(src, cfg, edit state, 1184, 4)?
+  mode_probs(src, cfg, edit state, 1188, 3)?
+  i = 0
+  repeat
+    probability = vp8_mv_updates[i]
+    flag = bit(src, edit state, probability)?
+    if flag != 0
+      value = literal(src, edit state, 7)?
+      value <<= 1
+      cfg[i + 1192] = max(1, value)
+      drop(value)
+    drop(flag)
+    i += 1
+  until i >= 38
+  return state, count
+
+private fn inter_intra src cfg:bytes mb:mutbytes edit state
+  luma = 0
+  probability = cfg[1184]
+  b = bit(src, edit state, probability)?
+  if b != 0
+    drop(b)
+    probability = cfg[1185]
+    b = bit(src, edit state, probability)?
+    select.eq at b 0 1186 1187
+    probability = cfg[at]
+    v = bit(src, edit state, probability)?
+    if b == 0
+      select.eq luma v 0 2 3
+      goto save
+    select.eq luma v 0 1 10
+  save:
+  mb[2] = luma
+  if luma == 10
+    k = 0
+    repeat
+      node = 0
+      repeat
+        drop(b)
+        probability = vp8_inter_bmode_prob[node]
+        b = bit(src, edit state, probability)?
+        node = vp8_btree[(node << 1) + b]
+      until node >= 128
+      mb[k + 4] = node - 128
+      k += 1
+    until k >= 16
+  chroma = 0
+  drop(b)
+  probability = cfg[1188]
+  b = bit(src, edit state, probability)?
+  if b != 0
+    chroma = 2
+    drop(b)
+    probability = cfg[1189]
+    b = bit(src, edit state, probability)?
+    if b != 0
+      drop(b)
+      probability = cfg[1190]
+      b = bit(src, edit state, probability)?
+      select.eq chroma b 0 3 1
+  mb[3] = chroma
+  mb.u16le[21] = 0
+
+fn inter_config src:bytes cfg:mutbytes -> next parts
+  invoke vp8_read_inter_config src cfg 0 next parts ?
+
+fn inter_mode src cfg prior:bytes modes scratch vectors:mutbytes edit state, x y cols rows mb
+  at = mb << 5
+  id = 0
+  if cfg[1] != 0
+    probability = cfg[32]
+    branch = bit(src, edit state, probability)?
+    probability = cfg[branch + 33]
+    leaf = bit(src, edit state, probability)?
+    id = (branch << 1) + leaf
+    drop branch, leaf
+    goto save
+  if cfg[0] != 0
+    id = prior[at]
+  save:
+  modes[at] = id
+  skip = 0
+  if cfg[7] != 0
+    drop(skip)
+    probability = cfg[8]
+    skip = bit(src, edit state, probability)?
+  modes[at + 1] = skip
+  drop(skip)
+  probability = cfg[14]
+  inter = bit(src, edit state, probability)?
+  if inter == 0
+    invoke vp8_inter_intra src cfg modes[at,32] state ?
+    uniform_vectors(vectors, mb, 0)?
+    goto advance
+  probability = cfg[15]
+  other = bit(src, edit state, probability)?
+  ref = 1
+  if other != 0
+    probability = cfg[52]
+    alt = bit(src, edit state, probability)?
+    ref = 2 + alt
+    drop(alt)
+  drop(other)
+  modes[at + 21] = ref
+  mode, mv = mv_mode(src, cfg, modes, scratch, edit state, at, x, y, cols, rows, ref)?
+  modes[at + 22] = mode
+  if mode == 3
+    last = split_vectors(src, cfg, vectors, edit state, x, y, cols, mb, mv)?
+    mv = last
+    modes[at + 2] = 10
+    drop(last)
+    goto record
+  uniform_vectors(vectors, mb, mv)?
+  modes[at + 2] = 0
+  record:
+  modes.u32le[at + 24] = mv
+  drop mode, mv
+  advance:
+  drop(inter)
+
+fn inter_modes src cfg prior:bytes modes scratch vectors:mutbytes initial cols rows -> wrote
+  state = initial
+  mb, y = 0, 0
+  repeat
+    x = 0
+    repeat
+      inter_mode(..)?
+      mb += 1
+      x += 1
+    until x >= cols
+    y += 1
+  until y >= rows
+  wrote = mb

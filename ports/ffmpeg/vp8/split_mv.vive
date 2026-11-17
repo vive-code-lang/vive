@@ -1,0 +1,95 @@
+import range.vive
+import mv.vive
+
+table vp8_submv_probs u8
+  147 136 18   106 145 1   179 121 1   223 1 34   208 1 1
+end
+
+places: word
+arithmetic wrapping
+namespace vp8
+
+private fn submv src cfg:bytes edit state, left above base -> mv
+  if left == above
+    select.eq row left 0 4 3
+    goto first
+  select.eq row left 0 1 0
+  select.eq row above 0 2 row
+  first:
+  node = row * 3
+  probability = vp8_submv_probs[node]
+  bit = vp8_bit(src, edit state, probability)?
+  if bit == 0 return left
+  drop(bit)
+  probability = vp8_submv_probs[node + 1]
+  bit = vp8_bit(src, edit state, probability)?
+  if bit == 0 return above
+  drop(bit)
+  probability = vp8_submv_probs[node + 2]
+  bit = vp8_bit(src, edit state, probability)?
+  if bit == 0 return 0
+  candidate = base
+  mv_add(src, cfg, edit state, edit candidate)?
+  return candidate
+
+fn split_vectors src cfg:bytes vectors:mutbytes edit state, mx my cols mb base -> last
+  bit = vp8_bit(src, edit state, 110)?
+  if bit == 0
+    wide, high = 1, 1
+    goto groups
+  drop(bit)
+  bit = vp8_bit(src, edit state, 111)?
+  if bit == 0
+    wide, high = 2, 2
+    goto groups
+  drop(bit)
+  bit = vp8_bit(src, edit state, 150)?
+  select.eq wide bit 0 4 2
+  select.eq high bit 0 2 4
+  groups:
+  begin = mb << 6
+  y = 0
+  repeat
+    x = 0
+    repeat
+      at = begin + (((y << 2) + x) << 2)
+      left = 0
+      if x != 0
+        left = vectors.u32le[at - 4]
+        goto top
+      if mx != 0
+        left = vectors.u32le[at - 52]
+      top:
+      above = 0
+      if y != 0
+        above = vectors.u32le[at - 16]
+        goto decode
+      if my != 0
+        above = vectors.u32le[at - (cols << 6) + 48]
+      decode:
+      mv = submv(..)?
+      value = mv
+      row = 0
+      repeat
+        col = 0
+        repeat
+          off = at + (((row << 2) + col) << 2)
+          vectors.u32le[off] = mv
+          col += 1
+        until col >= wide
+        row += 1
+      until row >= high
+      drop(mv)
+      x += wide
+    until x >= 4
+    y += high
+  until y >= 4
+  last = value
+
+fn uniform_vectors vectors:mutbytes index mv
+  at = index << 6
+  stop = at + 64
+  both = mv | (mv << 32)
+  repeat
+    write vectors[edit at] u64le(both)
+  until at >= stop

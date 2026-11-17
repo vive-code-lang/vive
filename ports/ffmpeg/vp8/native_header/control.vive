@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../native_bits.vive
+import ../tables.vive
+
+places: word
+arithmetic wrapping
+
+# Missing segmentation features reset to zero. Missing loop-filter deltas persist.
+private fn vp8_segment_deltas src:bytes dst:mutbytes edit high count code pos, at width retain
+  for index in 0..4
+    present = vp8_cursor_bit(.., 128)?
+    if present != 0
+      value = vp8_cursor_signed(.., width)?
+      dst[at + index] = value & 255
+    else
+      if retain == 0
+        dst[at + index] = 0
+
+fn vp8_native_picture_control src:bytes seg probs filter deltas:mutbytes initial_high initial_count initial_code -> range progress
+  high, count, code = initial_high, initial_count, initial_code
+  pos = 0
+  enabled = vp8_cursor_bit(.., 128)?
+  seg[0] = enabled
+  if enabled == 0
+    seg[2] = 0
+  else
+    update_map = vp8_cursor_bit(.., 128)?
+    update = vp8_cursor_bit(.., 128)?
+    seg[2] = update_map
+    seg[3] = update
+    if update != 0
+      absolute = vp8_cursor_bit(.., 128)?
+      seg[1] = absolute
+      vp8_segment_deltas(src, seg, edit high, edit count, edit code, edit pos, 4, 7, 0)?
+      vp8_segment_deltas(src, seg, edit high, edit count, edit code, edit pos, 8, 6, 0)?
+    if update_map != 0
+      for index in 0..3
+        present = vp8_cursor_bit(.., 128)?
+        v = 255
+        if present != 0
+          v = vp8_cursor_literal(.., 8)?
+        probs[index] = v
+  simple = vp8_cursor_bit(.., 128)?
+  level = vp8_cursor_literal(.., 6)?
+  sharp = vp8_cursor_literal(.., 3)?
+  filter[0] = simple
+  filter[1] = level
+  filter[2] = sharp
+  adjust = vp8_cursor_bit(.., 128)?
+  deltas[0] = adjust
+  if adjust != 0
+    update = vp8_cursor_bit(.., 128)?
+    deltas[1] = update
+    if update != 0
+      vp8_segment_deltas(src, deltas, edit high, edit count, edit code, edit pos, 10, 6, 1)?
+      vp8_segment_deltas(src, deltas, edit high, edit count, edit code, edit pos, 6, 6, 1)?
+  a, b = vp8_cursor_result(high, count, code, pos, 0, 0)?
+  return a, b

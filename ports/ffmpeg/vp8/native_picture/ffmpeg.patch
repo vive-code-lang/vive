@@ -1,0 +1,863 @@
+--- a/configure
++++ b/configure
+@@ -329,4 +329,5 @@
+   --enable-mediafoundation enable encoding via MediaFoundation [auto]
+   --disable-metal          disable Apple Metal framework [autodetect]
++  --enable-libvive-vp8-native-picture use checked VP8 picture storage, workers and prediction [no]
+   --enable-libmysofa       enable libmysofa, needed for sofalizer filter [no]
+   --enable-ohcodec         enable OpenHarmony Codec support [no]
+@@ -2022,4 +2023,6 @@
+     libsmbclient
+ "
++
++EXTERNAL_LIBRARY_VERSION3_LIST="$EXTERNAL_LIBRARY_VERSION3_LIST libvive_vp8_native_picture"
+ 
+ EXTERNAL_LIBRARY_LIST="
+@@ -7325,4 +7328,6 @@
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+ enabled libmpeghdec       && require_pkg_config libmpeghdec "mpeghdec >= 3.0.0" mpeghdec/mpeghdecoder.h mpeghdecoder_init
++enabled libvive_vp8_native_picture && { require libvive_vp8_native_picture vp8_native_picture_vive.h vive_vp8_native_picture_row -lvive_vp8_native_picture &&
++                                      avcodec_extralibs="$avcodec_extralibs libvive_vp8_native_picture_extralibs"; }
+ enabled libmysofa         && { check_pkg_config libmysofa libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine ||
+                                require libmysofa mysofa.h mysofa_neighborhood_init_withstepdefine -lmysofa $zlib_extralibs; }
+--- a/libavcodec/vp8.c
++++ b/libavcodec/vp8.c
+@@ -40,7 +40,14 @@
+ #include "thread.h"
+ #include "vp8.h"
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++#include "vp8_native_picture_vive.h"
++#endif
+ #include "vp89_rac.h"
+ #include "vp8data.h"
+ #include "vpx_rac.h"
++
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++#include "vp8_picture_filter.h"
++#endif
+ 
+ #if ARCH_ARM
+@@ -193,12 +200,45 @@
+ }
+ 
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++#include "vp8_picture_layout_adapter.h"
++#endif
++
++typedef struct VP8RowOrigin {
++    unsigned block, segment;
++    ptrdiff_t y, uv;
++} VP8RowOrigin;
++
++static av_always_inline VP8RowOrigin vp78_row_origin(const VP8Context *s, int row, int full,
++                                                     ptrdiff_t pitch, ptrdiff_t uv_pitch, int is_vp7)
++{
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++    if (!is_vp7) {
++        uint64_t block, segment, y, uv;
++        av_assert0(vive_vp8_native_picture_row(s->mb_width, s->mb_height, full, row, pitch, uv_pitch,
++                                               &block, &segment, &y, &uv));
++        return (VP8RowOrigin){ block, segment, (ptrdiff_t)y, (ptrdiff_t)uv };
++    }
++#endif
++    return (VP8RowOrigin){ full ? (s->mb_width + 1) * (row + 1) + 1
++                                : (s->mb_height - row - 1) * 2 + 1,
++                           row * s->mb_width, 16 * row * pitch, 8 * row * uv_pitch };
++}
++
+ static av_always_inline
+ int update_dimensions(VP8Context *s, int width, int height, int is_vp7)
+ {
+     AVCodecContext *avctx = s->avctx;
+-    int i, ret, dim_reset = 0;
+-
+-    if (width  != s->avctx->width || ((width+15)/16 != s->mb_width || (height+15)/16 != s->mb_height) && s->macroblocks_base ||
+-        height != s->avctx->height) {
++    int i, ret, reset, dim_reset = 0;
++    size_t blocks, top_modes, borders;
++
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++    if (!is_vp7)
++        reset = vive_vp8_reset_dimensions(s, width, height);
++    else
++#endif
++        reset = width != avctx->width || height != avctx->height ||
++                (((width + 15) / 16 != s->mb_width || (height + 15) / 16 != s->mb_height) &&
++                 s->macroblocks_base);
++    if (reset) {
+         vp8_decode_flush_impl(s->avctx, 1);
+ 
+@@ -218,18 +258,23 @@
+     }
+ 
+-    s->mb_width  = (s->avctx->coded_width  + 15) / 16;
+-    s->mb_height = (s->avctx->coded_height + 15) / 16;
+-
+-    s->mb_layout = is_vp7 || avctx->active_thread_type == FF_THREAD_SLICE &&
+-                   avctx->thread_count > 1;
+-    if (!s->mb_layout) { // Frame threading and one thread
+-        s->macroblocks_base       = av_mallocz((s->mb_width + s->mb_height * 2 + 1) *
+-                                               sizeof(*s->macroblocks));
+-        s->intra4x4_pred_mode_top = av_mallocz(s->mb_width * 4);
+-    } else // Sliced threading
+-        s->macroblocks_base = av_mallocz((s->mb_width + 2) * (s->mb_height + 2) *
+-                                         sizeof(*s->macroblocks));
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++    if (!is_vp7)
++        vive_vp8_buffer_layout(s, &blocks, &top_modes, &borders);
++    else
++#endif
++    {
++        s->mb_width  = (avctx->coded_width  + 15) / 16;
++        s->mb_height = (avctx->coded_height + 15) / 16;
++        s->mb_layout = is_vp7 || (avctx->active_thread_type == FF_THREAD_SLICE && avctx->thread_count > 1);
++        blocks = s->mb_layout ? (s->mb_width + 2) * (s->mb_height + 2)
++                              : s->mb_width + s->mb_height * 2 + 1;
++        top_modes = s->mb_width * 4;
++        borders = s->mb_width + 1;
++    }
++    s->macroblocks_base = av_mallocz(blocks * sizeof(*s->macroblocks));
++    if (!s->mb_layout)
++        s->intra4x4_pred_mode_top = av_mallocz(top_modes);
+     s->top_nnz     = av_mallocz(s->mb_width * sizeof(*s->top_nnz));
+-    s->top_border  = av_mallocz((s->mb_width + 1) * sizeof(*s->top_border));
++    s->top_border  = av_mallocz(borders * sizeof(*s->top_border));
+     s->thread_data = av_mallocz(MAX_THREADS * sizeof(VP8ThreadData));
+ 
+@@ -1561,9 +1606,20 @@
+ }
+ 
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++#include "vp8_picture_border.h"
++#endif
++
+ static av_always_inline
+-void backup_mb_border(uint8_t *top_border, const uint8_t *src_y,
++void backup_mb_border(int is_vp7, uint8_t *top_border, const uint8_t *src_y,
+                       const uint8_t *src_cb, const uint8_t *src_cr,
+                       ptrdiff_t linesize, ptrdiff_t uvlinesize, int simple)
+ {
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++    if (!is_vp7) {
++        vive_vp8_backup_border(top_border, src_y, src_cb, src_cr,
++                               linesize, uvlinesize, simple);
++        return;
++    }
++#endif
+     AV_COPY128(top_border, src_y + 15 * linesize);
+     if (!simple) {
+@@ -1574,8 +1630,15 @@
+ 
+ static av_always_inline
+-void xchg_mb_border(uint8_t *top_border, uint8_t *src_y, uint8_t *src_cb,
++void xchg_mb_border(int is_vp7, uint8_t *top_border, uint8_t *src_y, uint8_t *src_cb,
+                     uint8_t *src_cr, ptrdiff_t linesize, ptrdiff_t uvlinesize, int mb_x,
+                     int mb_y, int mb_width, int simple, int xchg)
+ {
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++    if (!is_vp7) {
++        vive_vp8_exchange_border(top_border, src_y, src_cb, src_cr, linesize,
++                                 uvlinesize, mb_x, mb_y, mb_width, simple, xchg);
++        return;
++    }
++#endif
+     uint8_t *top_border_m1 = top_border - 32;     // for TL prediction
+     src_y  -= linesize;
+@@ -1687,21 +1750,47 @@
+ }
+ 
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++#include "intra_vp8.h"
++#endif
++
+ static av_always_inline
+-void intra_predict(VP8Context *s, VP8ThreadData *td, uint8_t *const dst[3],
++int intra_predict(VP8Context *s, VP8ThreadData *td, uint8_t *const dst[3],
+                    VP8Macroblock *mb, int mb_x, int mb_y, int is_vp7)
+ {
+     int x, y, mode, nnz;
+     uint32_t tr;
++    int wide = mb->mode < MODE_I4x4;
++    int extend = mb_y && mb_x == s->mb_width - 1;
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++    uint8_t blocks[32];
++    uint64_t summary;
++    if (!is_vp7) {
++        if (!vive_vp8_native_intra_edges(mb->intra4x4_pred_mode_mb, sizeof(mb->intra4x4_pred_mode_mb),
++                                        blocks, sizeof(blocks), mb->mode, mb->chroma_pred_mode,
++                                        mb_x, mb_y, s->mb_width, &summary))
++            return AVERROR_INVALIDDATA;
++        wide = summary & 256;
++        extend = summary & 512;
++    }
++#endif
+ 
+     /* for the first row, we need to run xchg_mb_border to init the top edge
+      * to 127 otherwise, skip it if we aren't going to deblock */
+     if (mb_y && (s->deblock_filter || !mb_y) && td->thread_nr == 0)
+-        xchg_mb_border(s->top_border[mb_x + 1], dst[0], dst[1], dst[2],
++        xchg_mb_border(is_vp7, s->top_border[mb_x + 1], dst[0], dst[1], dst[2],
+                        s->linesize, s->uvlinesize, mb_x, mb_y, s->mb_width,
+                        s->filter.simple, 1);
+ 
+-    if (mb->mode < MODE_I4x4) {
+-        mode = check_intra_pred8x8_mode_emuedge(mb->mode, mb_x, mb_y, is_vp7);
+-        s->hpc.pred16x16[mode](dst[0], s->linesize);
++    if (wide) {
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++        if (!is_vp7) {
++            if (!vp8_intra_wide(dst[0], s->linesize, 16, summary & 15, mb_x, mb_y))
++                return AVERROR_INVALIDDATA;
++        } else
++#endif
++        {
++            mode = check_intra_pred8x8_mode_emuedge(mb->mode, mb_x, mb_y, is_vp7);
++            s->hpc.pred16x16[mode](dst[0], s->linesize);
++        }
+     } else {
+         uint8_t *ptr = dst[0];
+@@ -1717,5 +1806,5 @@
+         // if we're on the right edge of the frame, said edge is extended
+         // from the top macroblock
+-        if (mb_y && mb_x == s->mb_width - 1) {
++        if (extend) {
+             tr       = tr_right[-1] * 0x01010101u;
+             tr_right = (uint8_t *) &tr;
+@@ -1733,46 +1822,60 @@
+                 LOCAL_ALIGNED(4, uint8_t, copy_dst, [5 * 8]);
+ 
+-                if ((y == 0 || x == 3) && mb_y == 0) {
+-                    topright = tr_top;
+-                } else if (x == 3)
+-                    topright = tr_right;
+-
+-                mode = check_intra_pred4x4_mode_emuedge(intra4x4[x], mb_x + x,
+-                                                        mb_y + y, &copy, is_vp7);
+-                if (copy) {
+-                    dst      = copy_dst + 12;
+-                    linesize = 8;
+-                    if (!(mb_y + y)) {
+-                        copy_dst[3] = lo;
+-                        AV_WN32A(copy_dst + 4, lo * 0x01010101U);
+-                    } else {
+-                        AV_COPY32(copy_dst + 4, ptr + 4 * x - s->linesize);
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++                if (!is_vp7) {
++                    unsigned plan = AV_RL16(blocks + 2 * (4 * y + x));
++                    if (!vp8_intra_small(dst, linesize, plan, topright, tr_top, tr_right))
++                        return AVERROR_INVALIDDATA;
++                } else
++#endif
++                {
++                    if ((y == 0 || x == 3) && mb_y == 0) {
++                        topright = tr_top;
++                    } else if (x == 3)
++                        topright = tr_right;
++
++                    mode = check_intra_pred4x4_mode_emuedge(intra4x4[x], mb_x + x,
++                                                            mb_y + y, &copy, is_vp7);
++                    if (copy) {
++                        dst      = copy_dst + 12;
++                        linesize = 8;
++                        if (!(mb_y + y)) {
++                            copy_dst[3] = lo;
++                            AV_WN32A(copy_dst + 4, lo * 0x01010101U);
++                        } else {
++                            AV_COPY32(copy_dst + 4, ptr + 4 * x - s->linesize);
++                            if (!(mb_x + x)) {
++                                copy_dst[3] = hi;
++                            } else {
++                                copy_dst[3] = ptr[4 * x - s->linesize - 1];
++                            }
++                        }
+                         if (!(mb_x + x)) {
+-                            copy_dst[3] = hi;
++                            copy_dst[11] =
++                            copy_dst[19] =
++                            copy_dst[27] =
++                            copy_dst[35] = hi;
+                         } else {
+-                            copy_dst[3] = ptr[4 * x - s->linesize - 1];
++                            copy_dst[11] = ptr[4 * x                   - 1];
++                            copy_dst[19] = ptr[4 * x + s->linesize     - 1];
++                            copy_dst[27] = ptr[4 * x + s->linesize * 2 - 1];
++                            copy_dst[35] = ptr[4 * x + s->linesize * 3 - 1];
+                         }
+                     }
+-                    if (!(mb_x + x)) {
+-                        copy_dst[11] =
+-                        copy_dst[19] =
+-                        copy_dst[27] =
+-                        copy_dst[35] = hi;
+-                    } else {
+-                        copy_dst[11] = ptr[4 * x                   - 1];
+-                        copy_dst[19] = ptr[4 * x + s->linesize     - 1];
+-                        copy_dst[27] = ptr[4 * x + s->linesize * 2 - 1];
+-                        copy_dst[35] = ptr[4 * x + s->linesize * 3 - 1];
++                    s->hpc.pred4x4[mode](dst, topright, linesize);
++                    if (copy) {
++                        AV_COPY32(ptr + 4 * x,                   copy_dst + 12);
++                        AV_COPY32(ptr + 4 * x + s->linesize,     copy_dst + 20);
++                        AV_COPY32(ptr + 4 * x + s->linesize * 2, copy_dst + 28);
++                        AV_COPY32(ptr + 4 * x + s->linesize * 3, copy_dst + 36);
+                     }
+                 }
+-                s->hpc.pred4x4[mode](dst, topright, linesize);
+-                if (copy) {
+-                    AV_COPY32(ptr + 4 * x,                   copy_dst + 12);
+-                    AV_COPY32(ptr + 4 * x + s->linesize,     copy_dst + 20);
+-                    AV_COPY32(ptr + 4 * x + s->linesize * 2, copy_dst + 28);
+-                    AV_COPY32(ptr + 4 * x + s->linesize * 3, copy_dst + 36);
+-                }
+ 
+                 nnz = td->non_zero_count_cache[y][x];
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++                if (!is_vp7)
++                    vive_vp8_picture_idct4(ptr + 4 * x, s->linesize, td->block[y][x], nnz);
++                else
++#endif
+                 if (nnz) {
+                     if (nnz == 1)
+@@ -1791,13 +1894,24 @@
+     }
+ 
+-    mode = check_intra_pred8x8_mode_emuedge(mb->chroma_pred_mode,
+-                                            mb_x, mb_y, is_vp7);
+-    s->hpc.pred8x8[mode](dst[1], s->uvlinesize);
+-    s->hpc.pred8x8[mode](dst[2], s->uvlinesize);
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++    if (!is_vp7) {
++        mode = summary >> 4 & 15;
++        if (!vp8_intra_wide(dst[1], s->uvlinesize, 8, mode, mb_x, mb_y) ||
++            !vp8_intra_wide(dst[2], s->uvlinesize, 8, mode, mb_x, mb_y))
++            return AVERROR_INVALIDDATA;
++    } else
++#endif
++    {
++        mode = check_intra_pred8x8_mode_emuedge(mb->chroma_pred_mode,
++                                                mb_x, mb_y, is_vp7);
++        s->hpc.pred8x8[mode](dst[1], s->uvlinesize);
++        s->hpc.pred8x8[mode](dst[2], s->uvlinesize);
++    }
+ 
+     if (mb_y && (s->deblock_filter || !mb_y) && td->thread_nr == 0)
+-        xchg_mb_border(s->top_border[mb_x + 1], dst[0], dst[1], dst[2],
++        xchg_mb_border(is_vp7, s->top_border[mb_x + 1], dst[0], dst[1], dst[2],
+                        s->linesize, s->uvlinesize, mb_x, mb_y, s->mb_width,
+                        s->filter.simple, 0);
++    return 0;
+ }
+ 
+@@ -2147,4 +2261,10 @@
+     int interior_limit, filter_level;
+ 
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++    if (!is_vp7) {
++        vive_vp8_picture_strength(s, mb, f);
++        return;
++    }
++#endif
+     if (s->segmentation.enabled) {
+         filter_level = s->segmentation.filter_level[mb->segment];
+@@ -2295,4 +2415,57 @@
+ 
+ #define MARGIN (16 << 2)
++
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++#include "vp8_native_picture_vive.h"
++#endif
++
++typedef struct VP8RowWorkers {
++    int coefficient, previous, following;
++} VP8RowWorkers;
++
++static av_always_inline void vp78_axis_bounds(int extent, int coordinate, int *low, int *high, int is_vp7)
++{
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++    if (!is_vp7) {
++        uint64_t min, max;
++        av_assert0(vive_vp8_axis_bounds(extent, coordinate, &min, &max));
++        *low = (int64_t)min;
++        *high = (int64_t)max;
++        return;
++    }
++#endif
++    *low = -MARGIN - 64 * coordinate;
++    *high = ((extent - 1) << 6) + MARGIN - 64 * coordinate;
++}
++
++static av_always_inline void vp78_advance_bounds(int step, int *low, int *high, int is_vp7)
++{
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++    if (!is_vp7) {
++        uint64_t min, max;
++        av_assert0(vive_vp8_axis_advance(*low, *high, step, &min, &max));
++        *low = (int64_t)min;
++        *high = (int64_t)max;
++        return;
++    }
++#endif
++    *low -= 64 * step;
++    *high -= 64 * step;
++}
++
++static av_always_inline VP8RowWorkers vp78_row_workers(const VP8Context *s, int row, int job, int worker, int is_vp7)
++{
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++    if (!is_vp7) {
++        uint64_t coeff, prev, next;
++        av_assert0(vive_vp8_row_workers(row, s->mb_height, job, worker, s->num_jobs,
++                                       s->num_coeff_partitions, &coeff, &prev, &next));
++        return (VP8RowWorkers){ coeff, prev, next };
++    }
++#endif
++    return (VP8RowWorkers){ row & (s->num_coeff_partitions - 1),
++                           row ? (job + s->num_jobs - 1) % s->num_jobs : worker,
++                           row + 1 < s->mb_height ? (job + 1) % s->num_jobs : worker };
++}
+ static av_always_inline
+ int vp78_decode_mv_mb_modes(AVCodecContext *avctx, VP8Frame *curframe,
+@@ -2302,15 +2475,13 @@
+     int mb_x, mb_y;
+ 
+-    s->mv_bounds.mv_min.y = -MARGIN;
+-    s->mv_bounds.mv_max.y = ((s->mb_height - 1) << 6) + MARGIN;
++    vp78_axis_bounds(s->mb_height, 0, &s->mv_bounds.mv_min.y, &s->mv_bounds.mv_max.y, is_vp7);
+     for (mb_y = 0; mb_y < s->mb_height; mb_y++) {
+-        VP8Macroblock *mb = s->macroblocks_base +
+-                            ((s->mb_width + 1) * (mb_y + 1) + 1);
+-        int mb_xy = mb_y * s->mb_width;
++        VP8RowOrigin origin = vp78_row_origin(s, mb_y, 1, 0, 0, is_vp7);
++        VP8Macroblock *mb = s->macroblocks_base + origin.block;
++        int mb_xy = origin.segment;
+ 
+         AV_WN32A(s->intra4x4_pred_mode_left, DC_PRED * 0x01010101);
+ 
+-        s->mv_bounds.mv_min.x = -MARGIN;
+-        s->mv_bounds.mv_max.x = ((s->mb_width - 1) << 6) + MARGIN;
++        vp78_axis_bounds(s->mb_width, 0, &s->mv_bounds.mv_min.x, &s->mv_bounds.mv_max.x, is_vp7);
+ 
+         for (mb_x = 0; mb_x < s->mb_width; mb_x++, mb_xy++, mb++) {
+@@ -2324,9 +2495,7 @@
+                            prev_frame && prev_frame->seg_map ?
+                            prev_frame->seg_map + mb_xy : NULL, 1, is_vp7);
+-            s->mv_bounds.mv_min.x -= 64;
+-            s->mv_bounds.mv_max.x -= 64;
+-        }
+-        s->mv_bounds.mv_min.y -= 64;
+-        s->mv_bounds.mv_max.y -= 64;
++            vp78_advance_bounds(1, &s->mv_bounds.mv_min.x, &s->mv_bounds.mv_max.x, is_vp7);
++        }
++        vp78_advance_bounds(1, &s->mv_bounds.mv_min.y, &s->mv_bounds.mv_max.y, is_vp7);
+     }
+     return 0;
+@@ -2389,15 +2558,17 @@
+     VP8ThreadData *prev_td, *next_td, *td = &s->thread_data[threadnr];
+     int mb_y = atomic_load(&td->thread_mb_pos) >> 16;
+-    int mb_x, mb_xy = mb_y * s->mb_width;
++    VP8RowOrigin origin = vp78_row_origin(s, mb_y, s->mb_layout, s->linesize, s->uvlinesize, is_vp7);
++    int mb_x, mb_xy = origin.segment;
+     int num_jobs = s->num_jobs;
+     const VP8Frame *prev_frame = s->prev_frame;
+     VP8Frame *curframe = s->curframe;
+-    VPXRangeCoder *coeff_c  = &s->coeff_partition[mb_y & (s->num_coeff_partitions - 1)];
+-
+-    VP8Macroblock *mb;
++    VP8RowWorkers workers = vp78_row_workers(s, mb_y, jobnr, threadnr, is_vp7);
++    VPXRangeCoder *coeff_c = &s->coeff_partition[workers.coefficient];
++
++    VP8Macroblock *mb = s->macroblocks_base + origin.block;
+     uint8_t *dst[3] = {
+-        curframe->tf.f->data[0] + 16 * mb_y * s->linesize,
+-        curframe->tf.f->data[1] +  8 * mb_y * s->uvlinesize,
+-        curframe->tf.f->data[2] +  8 * mb_y * s->uvlinesize
++        curframe->tf.f->data[0] + origin.y,
++        curframe->tf.f->data[1] + origin.uv,
++        curframe->tf.f->data[2] + origin.uv
+     };
+ 
+@@ -2405,15 +2576,7 @@
+          return AVERROR_INVALIDDATA;
+ 
+-    if (mb_y == 0)
+-        prev_td = td;
+-    else
+-        prev_td = &s->thread_data[(jobnr + num_jobs - 1) % num_jobs];
+-    if (mb_y == s->mb_height - 1)
+-        next_td = td;
+-    else
+-        next_td = &s->thread_data[(jobnr + 1) % num_jobs];
+-    if (s->mb_layout == 1)
+-        mb = s->macroblocks_base + ((s->mb_width + 1) * (mb_y + 1) + 1);
+-    else {
++    prev_td = &s->thread_data[workers.previous];
++    next_td = &s->thread_data[workers.following];
++    if (!s->mb_layout) {
+         // Make sure the previous frame has read its segmentation map,
+         // if we reuse the same map.
+@@ -2421,5 +2584,4 @@
+             !s->segmentation.update_map)
+             ff_progress_frame_await(&prev_frame->tf, mb_y);
+-        mb = s->macroblocks + (s->mb_height - mb_y - 1) * 2;
+         memset(mb - 1, 0, sizeof(*mb)); // zero left macroblock
+         AV_WN32A(s->intra4x4_pred_mode_left, DC_PRED * 0x01010101);
+@@ -2429,6 +2591,5 @@
+         memset(td->left_nnz, 0, sizeof(td->left_nnz));
+ 
+-    td->mv_bounds.mv_min.x = -MARGIN;
+-    td->mv_bounds.mv_max.x = ((s->mb_width - 1) << 6) + MARGIN;
++    vp78_axis_bounds(s->mb_width, 0, &td->mv_bounds.mv_min.x, &td->mv_bounds.mv_max.x, is_vp7);
+ 
+     for (mb_x = 0; mb_x < s->mb_width; mb_x++, mb_xy++, mb++) {
+@@ -2466,7 +2627,9 @@
+         }
+ 
+-        if (mb->mode <= MODE_I4x4)
+-            intra_predict(s, td, dst, mb, mb_x, mb_y, is_vp7);
+-        else
++        if (mb->mode <= MODE_I4x4) {
++            int ret = intra_predict(s, td, dst, mb, mb_x, mb_y, is_vp7);
++            if (ret < 0)
++                return ret;
++        } else
+             inter_predict(s, td, dst, mb, mb_x, mb_y);
+ 
+@@ -2474,5 +2637,10 @@
+ 
+         if (!mb->skip) {
+-            idct_mb(s, td, dst, mb);
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++            if (!is_vp7)
++                vive_vp8_picture_idct(s, td, dst, mb);
++            else
++#endif
++                idct_mb(s, td, dst, mb);
+         } else {
+             AV_ZERO64(td->left_nnz);
+@@ -2492,8 +2660,8 @@
+         if (s->deblock_filter && num_jobs != 1 && threadnr == num_jobs - 1) {
+             if (s->filter.simple)
+-                backup_mb_border(s->top_border[mb_x + 1], dst[0],
++                backup_mb_border(is_vp7, s->top_border[mb_x + 1], dst[0],
+                                  NULL, NULL, s->linesize, 0, 1);
+             else
+-                backup_mb_border(s->top_border[mb_x + 1], dst[0],
++                backup_mb_border(is_vp7, s->top_border[mb_x + 1], dst[0],
+                                  dst[1], dst[2], s->linesize, s->uvlinesize, 0);
+         }
+@@ -2504,6 +2672,5 @@
+         dst[1]      += 8;
+         dst[2]      += 8;
+-        td->mv_bounds.mv_min.x -= 64;
+-        td->mv_bounds.mv_max.x -= 64;
++        vp78_advance_bounds(1, &td->mv_bounds.mv_min.x, &td->mv_bounds.mv_max.x, is_vp7);
+ 
+         if (mb_x == s->mb_width + 1) {
+@@ -2523,19 +2690,15 @@
+     int mb_x, mb_y = atomic_load(&td->thread_mb_pos) >> 16, num_jobs = s->num_jobs;
+     AVFrame *curframe = s->curframe->tf.f;
++    VP8RowWorkers workers = vp78_row_workers(s, mb_y, jobnr, threadnr, is_vp7);
+     VP8ThreadData *prev_td, *next_td;
++    VP8RowOrigin origin = vp78_row_origin(s, mb_y, s->mb_layout, s->linesize, s->uvlinesize, is_vp7);
+     uint8_t *dst[3] = {
+-        curframe->data[0] + 16 * mb_y * s->linesize,
+-        curframe->data[1] +  8 * mb_y * s->uvlinesize,
+-        curframe->data[2] +  8 * mb_y * s->uvlinesize
++        curframe->data[0] + origin.y,
++        curframe->data[1] + origin.uv,
++        curframe->data[2] + origin.uv
+     };
+ 
+-    if (mb_y == 0)
+-        prev_td = td;
+-    else
+-        prev_td = &s->thread_data[(jobnr + num_jobs - 1) % num_jobs];
+-    if (mb_y == s->mb_height - 1)
+-        next_td = td;
+-    else
+-        next_td = &s->thread_data[(jobnr + 1) % num_jobs];
++    prev_td = &s->thread_data[workers.previous];
++    next_td = &s->thread_data[workers.following];
+ 
+     for (mb_x = 0; mb_x < s->mb_width; mb_x++) {
+@@ -2550,11 +2713,16 @@
+         if (num_jobs == 1) {
+             if (s->filter.simple)
+-                backup_mb_border(s->top_border[mb_x + 1], dst[0],
++                backup_mb_border(is_vp7, s->top_border[mb_x + 1], dst[0],
+                                  NULL, NULL, s->linesize, 0, 1);
+             else
+-                backup_mb_border(s->top_border[mb_x + 1], dst[0],
++                backup_mb_border(is_vp7, s->top_border[mb_x + 1], dst[0],
+                                  dst[1], dst[2], s->linesize, s->uvlinesize, 0);
+         }
+ 
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++        if (!is_vp7)
++            vive_vp8_picture_filter(s, dst, f, mb_x, mb_y);
++        else
++#endif
+         if (s->filter.simple)
+             filter_mb_simple(s, dst[0], f, mb_x, mb_y);
+@@ -2581,6 +2749,5 @@
+ 
+     td->thread_nr = threadnr;
+-    td->mv_bounds.mv_min.y   = -MARGIN - 64 * threadnr;
+-    td->mv_bounds.mv_max.y   = ((s->mb_height - 1) << 6) + MARGIN - 64 * threadnr;
++    vp78_axis_bounds(s->mb_height, threadnr, &td->mv_bounds.mv_min.y, &td->mv_bounds.mv_max.y, is_vp7);
+     for (mb_y = jobnr; mb_y < s->mb_height; mb_y += num_jobs) {
+         atomic_store(&td->thread_mb_pos, mb_y << 16);
+@@ -2594,6 +2761,5 @@
+         update_pos(td, mb_y, INT_MAX & 0xFFFF);
+ 
+-        td->mv_bounds.mv_min.y -= 64 * num_jobs;
+-        td->mv_bounds.mv_max.y -= 64 * num_jobs;
++        vp78_advance_bounds(num_jobs, &td->mv_bounds.mv_min.y, &td->mv_bounds.mv_max.y, is_vp7);
+ 
+         if (avctx->active_thread_type == FF_THREAD_FRAME)
+@@ -2615,4 +2781,8 @@
+     return vp78_decode_mb_row_sliced(avctx, tdata, jobnr, threadnr, IS_VP8);
+ }
++
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++#include "vp8_frame_slots_adapter.h"
++#endif
+ 
+ static av_always_inline
+@@ -2623,4 +2793,8 @@
+     int ret, i, referenced, num_jobs;
+     enum AVDiscard skip_thresh;
++    int skip_picture, missing_refs;
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++    ViveVP8FrameSlots slots;
++#endif
+     VP8Frame *av_uninit(curframe), *prev_frame;
+ 
+@@ -2650,26 +2824,46 @@
+     prev_frame = s->framep[VP8_FRAME_CURRENT];
+ 
+-    referenced = s->update_last || s->update_golden == VP8_FRAME_CURRENT ||
+-                 s->update_altref == VP8_FRAME_CURRENT;
+-
+-    skip_thresh = !referenced ? AVDISCARD_NONREF
+-                              : !s->keyframe ? AVDISCARD_NONKEY
+-                                             : AVDISCARD_ALL;
+-
+-    if (avctx->skip_frame >= skip_thresh) {
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++    if (!is_vp7) {
++        slots = vive_vp8_picture_slots(s, avctx);
++        referenced = slots.plan & 1;
++        skip_picture = (slots.plan >> 1) & 1;
++    } else
++#endif
++    {
++        referenced = s->update_last || s->update_golden == VP8_FRAME_CURRENT ||
++                     s->update_altref == VP8_FRAME_CURRENT;
++
++        skip_thresh = !referenced ? AVDISCARD_NONREF
++                                  : !s->keyframe ? AVDISCARD_NONKEY
++                                                 : AVDISCARD_ALL;
++        skip_picture = avctx->skip_frame >= skip_thresh;
++    }
++
++    if (skip_picture) {
+         s->invisible = 1;
+         memcpy(&s->next_framep[0], &s->framep[0], sizeof(s->framep[0]) * 4);
+         goto skip_decode;
+     }
+-    s->deblock_filter = s->filter.level && avctx->skip_loop_filter < skip_thresh;
+-
+-    // release no longer referenced frames
+-    for (i = 0; i < 5; i++)
+-        if (s->frames[i].tf.f &&
+-            &s->frames[i] != prev_frame &&
+-            &s->frames[i] != s->framep[VP8_FRAME_PREVIOUS] &&
+-            &s->frames[i] != s->framep[VP8_FRAME_GOLDEN]   &&
+-            &s->frames[i] != s->framep[VP8_FRAME_ALTREF])
+-            vp8_release_frame(&s->frames[i]);
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++    if (!is_vp7) {
++        s->deblock_filter = (slots.plan >> 2) & 1;
++        for (i = 0; i < 5; i++)
++            if (s->frames[i].tf.f && (slots.plan & (1U << (8+i))))
++                vp8_release_frame(&s->frames[i]);
++    } else
++#endif
++    {
++        s->deblock_filter = s->filter.level && avctx->skip_loop_filter < skip_thresh;
++
++        // release no longer referenced frames
++        for (i = 0; i < 5; i++)
++            if (s->frames[i].tf.f &&
++                &s->frames[i] != prev_frame &&
++                &s->frames[i] != s->framep[VP8_FRAME_PREVIOUS] &&
++                &s->frames[i] != s->framep[VP8_FRAME_GOLDEN]   &&
++                &s->frames[i] != s->framep[VP8_FRAME_ALTREF])
++                vp8_release_frame(&s->frames[i]);
++    }
+ 
+     if (!s->colorspace)
+@@ -2684,7 +2878,13 @@
+      * junk if we didn't start decode on a keyframe. So just don't display
+      * anything rather than junk. */
+-    if (!s->keyframe && (!s->framep[VP8_FRAME_PREVIOUS] ||
+-                         !s->framep[VP8_FRAME_GOLDEN]   ||
+-                         !s->framep[VP8_FRAME_ALTREF])) {
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++    if (!is_vp7)
++        missing_refs = (slots.plan >> 3) & 1;
++    else
++#endif
++        missing_refs = !s->keyframe && (!s->framep[VP8_FRAME_PREVIOUS] ||
++                                        !s->framep[VP8_FRAME_GOLDEN]   ||
++                                        !s->framep[VP8_FRAME_ALTREF]);
++    if (missing_refs) {
+         av_log(avctx, AV_LOG_WARNING,
+                "Discarding interframe without a prior keyframe!\n");
+@@ -2693,5 +2893,10 @@
+     }
+ 
+-    curframe = vp8_find_free_buffer(s);
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++    if (!is_vp7)
++        curframe = &s->frames[(slots.plan >> 16) & 7];
++    else
++#endif
++        curframe = vp8_find_free_buffer(s);
+     if ((ret = vp8_alloc_frame(s, curframe, referenced)) < 0)
+         goto err;
+@@ -2704,21 +2909,28 @@
+                                             : AV_PICTURE_TYPE_P;
+ 
+-    // check if golden and altref are swapped
+-    if (s->update_altref != VP8_FRAME_NONE)
+-        s->next_framep[VP8_FRAME_ALTREF] = s->framep[s->update_altref];
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++    if (!is_vp7)
++        vive_vp8_publish_slots(s, slots.next);
+     else
+-        s->next_framep[VP8_FRAME_ALTREF] = s->framep[VP8_FRAME_ALTREF];
+-
+-    if (s->update_golden != VP8_FRAME_NONE)
+-        s->next_framep[VP8_FRAME_GOLDEN] = s->framep[s->update_golden];
+-    else
+-        s->next_framep[VP8_FRAME_GOLDEN] = s->framep[VP8_FRAME_GOLDEN];
+-
+-    if (s->update_last)
+-        s->next_framep[VP8_FRAME_PREVIOUS] = curframe;
+-    else
+-        s->next_framep[VP8_FRAME_PREVIOUS] = s->framep[VP8_FRAME_PREVIOUS];
+-
+-    s->next_framep[VP8_FRAME_CURRENT] = curframe;
++#endif
++    {
++        // check if golden and altref are swapped
++        if (s->update_altref != VP8_FRAME_NONE)
++            s->next_framep[VP8_FRAME_ALTREF] = s->framep[s->update_altref];
++        else
++            s->next_framep[VP8_FRAME_ALTREF] = s->framep[VP8_FRAME_ALTREF];
++
++        if (s->update_golden != VP8_FRAME_NONE)
++            s->next_framep[VP8_FRAME_GOLDEN] = s->framep[s->update_golden];
++        else
++            s->next_framep[VP8_FRAME_GOLDEN] = s->framep[VP8_FRAME_GOLDEN];
++
++        if (s->update_last)
++            s->next_framep[VP8_FRAME_PREVIOUS] = curframe;
++        else
++            s->next_framep[VP8_FRAME_PREVIOUS] = s->framep[VP8_FRAME_PREVIOUS];
++
++        s->next_framep[VP8_FRAME_CURRENT] = curframe;
++    }
+ 
+     if (!is_vp7 && !s->actually_webp)
+@@ -2768,13 +2980,22 @@
+         }
+ 
+-        if (avctx->active_thread_type == FF_THREAD_FRAME)
+-            num_jobs = 1;
+-        else
+-            num_jobs = FFMIN(s->num_coeff_partitions, avctx->thread_count);
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++        if (!is_vp7) {
++            uint64_t jobs;
++            av_assert0(vive_vp8_picture_workers(avctx->active_thread_type == FF_THREAD_FRAME,
++                                               s->num_coeff_partitions, avctx->thread_count, &jobs));
++            num_jobs = jobs;
++        } else
++#endif
++        {
++            if (avctx->active_thread_type == FF_THREAD_FRAME)
++                num_jobs = 1;
++            else
++                num_jobs = FFMIN(s->num_coeff_partitions, avctx->thread_count);
++        }
+         s->num_jobs   = num_jobs;
+         s->curframe   = curframe;
+         s->prev_frame = prev_frame;
+-        s->mv_bounds.mv_min.y   = -MARGIN;
+-        s->mv_bounds.mv_max.y   = ((s->mb_height - 1) << 6) + MARGIN;
++        vp78_axis_bounds(s->mb_height, 0, &s->mv_bounds.mv_min.y, &s->mv_bounds.mv_max.y, is_vp7);
+         for (i = 0; i < MAX_THREADS; i++) {
+             VP8ThreadData *td = &s->thread_data[i];
+@@ -2796,6 +3017,14 @@
+     // if future frames don't use the updated probabilities,
+     // reset them to the values we saved
+-    if (!s->update_probabilities)
+-        s->prob[0] = s->prob[1];
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++    if (!is_vp7) {
++        uint64_t bank;
++        av_assert0(vive_vp8_entropy_bank(s->update_probabilities, &bank));
++        if (bank)
++            s->prob[0] = s->prob[bank];
++    } else
++#endif
++        if (!s->update_probabilities)
++            s->prob[0] = s->prob[1];
+ 
+     if (!s->invisible) {
+@@ -2882,6 +3111,19 @@
+     VP8Context *s = dst->priv_data, *s_src = src->priv_data;
+ 
+-    if (s->macroblocks_base &&
+-        (s_src->mb_width != s->mb_width || s_src->mb_height != s->mb_height)) {
++    uint64_t reset, bank;
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++    uint64_t roles[4];
++    if (!vive_vp8_native_thread_context(s_src->mb_width, s_src->mb_height, s->mb_width, s->mb_height,
++                                       !!s->macroblocks_base, s_src->update_probabilities,
++                                       (uintptr_t)s_src->frames, sizeof(s_src->frames[0]),
++                                       (uintptr_t)s_src->next_framep[0], (uintptr_t)s_src->next_framep[1],
++                                       (uintptr_t)s_src->next_framep[2], (uintptr_t)s_src->next_framep[3],
++                                       &reset, &bank, &roles[0], &roles[1], &roles[2], &roles[3]))
++        return AVERROR_INVALIDDATA;
++#else
++    reset = s->macroblocks_base && (s_src->mb_width != s->mb_width || s_src->mb_height != s->mb_height);
++    bank = !s_src->update_probabilities;
++#endif
++    if (reset) {
+         free_buffers(s);
+         s->mb_width  = s_src->mb_width;
+@@ -2890,5 +3132,5 @@
+ 
+     s->pix_fmt      = s_src->pix_fmt;
+-    s->prob[0]      = s_src->prob[!s_src->update_probabilities];
++    s->prob[0]      = s_src->prob[bank];
+     s->segmentation = s_src->segmentation;
+     s->lf_delta     = s_src->lf_delta;
+@@ -2898,8 +3140,13 @@
+         vp8_replace_frame(&s->frames[i], &s_src->frames[i]);
+ 
++#if CONFIG_LIBVIVE_VP8_NATIVE_PICTURE
++    for (unsigned i = 0; i < 4; i++)
++        s->framep[i] = roles[i] == 255 ? NULL : &s->frames[roles[i]];
++#else
+     s->framep[0] = REBASE(s_src->next_framep[0]);
+     s->framep[1] = REBASE(s_src->next_framep[1]);
+     s->framep[2] = REBASE(s_src->next_framep[2]);
+     s->framep[3] = REBASE(s_src->next_framep[3]);
++#endif
+ 
+     return 0;
