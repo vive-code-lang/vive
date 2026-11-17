@@ -8,8 +8,7 @@ import tempfile
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1]))
-from avutil.backptr.build import recipe
-from h26x.hevc_scaling.check import relink
+from upstream.native_probe import recipe, relink
 
 
 def probe(build, out, checked):
