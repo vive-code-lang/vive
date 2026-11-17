@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+# FFmpeg points at display row zero. A borrowed byte view begins at the
+# lowest address covered by the rows, including when they overlap.
+fn ff_plane_window stride rows rowbytes -> origin span
+  if rows == 0 || rowbytes == 0 return 0, 0
+  last = (rows-1)*stride
+  if (last >> 63) != 0
+    return 0-last, 0-last+rowbytes
+  return 0, last+rowbytes

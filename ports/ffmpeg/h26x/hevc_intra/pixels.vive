@@ -1,5 +1,6 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # HEVC intra prediction (H.265 8.4.4), from FFmpeg's implementation by Guillaume Martres.
+import layout.vive
 places: word
 arithmetic wrapping
 
@@ -49,24 +50,26 @@ private fn angular main side:bytes edit dst:mutbytes origin major minor n unit d
       if fraction != 0
         b = reference(main, side, i + 1, unit, big, inv)?
         a = ((32 - fraction) * a + fraction * b + 16) >> 5
-      if angle == 0 && chroma == 0 && n < 32 && col == 0
-        b = hevc_sample(side, (row + 1) * unit, unit, big)?
-        c = hevc_sample(side, 0, unit, big)?
-        diff = b - c
-        sar diff diff 1 64
-        a += diff
-        ceiling = (1 << depth) - 1
-        if a > ceiling
-          select.lt a a 0x8000000000000000 ceiling 0
       hevc_put(edit dst, origin + row * major + col * minor, unit, big, a)?
       col += 1
     row += 1
 
+  if angle == 0 && chroma == 0 && n < 32
+    first = hevc_sample(main,unit,unit,big)?
+    corner = hevc_sample(side,0,unit,big)?
+    ceiling = (1<<depth)-1
+    for edge in 0..n
+      neighbor = hevc_sample(side,(edge+1)*unit,unit,big)?
+      diff = neighbor-corner
+      sar diff diff 1 64
+      value = first+diff
+      if value > ceiling
+        select.lt value value 0x8000000000000000 ceiling 0
+      hevc_put(edit dst,origin+edge*major,unit,big,value)?
+
 fn hevc_intra_predict top left:bytes edit dst:mutbytes origin stride log_size depth big mode chroma bias
   n = 1 << log_size
-  unit = 1
-  if depth > 8
-    unit = 2
+  unit = hevc_sample_bytes(depth)?
   if mode >= 18
     angular(top, left, edit dst, origin, stride, unit, n, unit, depth, big, mode - 26, chroma)?
     return
@@ -98,22 +101,17 @@ fn hevc_intra_predict top left:bytes edit dst:mutbytes origin stride log_size de
     sum += v + l
     i += 1
   dc = sum >> shift
-  y = 0
-  while y < n
-    x = 0
-    while x < n
-      v = dc
-      if chroma == 0 && n < 32
-        if y == 0
-          t = hevc_sample(top, (bias + x) * unit, unit, big)?
-          v = (dc * 3 + t + 2) >> 2
-          if x == 0
-            l = hevc_sample(left, bias * unit, unit, big)?
-            v = (dc * 2 + t + l + 2) >> 2
-        else
-          if x == 0
-            l = hevc_sample(left, (bias + y) * unit, unit, big)?
-            v = (dc * 3 + l + 2) >> 2
-      hevc_put(edit dst, origin + y * stride + x * unit, unit, big, v)?
-      x += 1
-    y += 1
+  for y in 0..n
+    for x in 0..n
+      hevc_put(edit dst, origin+y*stride+x*unit, unit, big, dc)?
+  if chroma == 0 && n < 32
+    first = bias*unit
+    t = hevc_sample(top,first,unit,big)?
+    l = hevc_sample(left,first,unit,big)?
+    hevc_put(edit dst,origin,unit,big,(dc*2+t+l+2)>>2)?
+    for x in 1..n
+      t = hevc_sample(top,(bias+x)*unit,unit,big)?
+      hevc_put(edit dst,origin+x*unit,unit,big,(dc*3+t+2)>>2)?
+    for y in 1..n
+      l = hevc_sample(left,(bias+y)*unit,unit,big)?
+      hevc_put(edit dst,origin+y*stride,unit,big,(dc*3+l+2)>>2)?
