@@ -1,6 +1,7 @@
 """Build one FFmpeg with all checked media callbacks, and a matching stock control."""
 
 import argparse
+from collections.abc import Mapping
 import json
 import os
 from pathlib import Path
@@ -43,12 +44,13 @@ from h264_mc_chroma.native_build import NAMES as CHROMA_NAMES, library as chroma
 from bsf.build import library as bsf_library
 from swresample.build import library as swr_library, SWR_CALLERS, SWR_CONFIGURED_ROOTS, SWR_PATCHES
 from transpose.build import library as transpose_library
-from mpaudio.build import library as mpaudio_library, MPEG_REGISTERED_CALLERS, MPEG_CONFIGURED_ROOTS, MPEG_CALLER_CONDITIONS
+from mpaudio.build import library as mpaudio_library, MPEG_REGISTERED_CALLERS, MPEG_CONFIGURED_ROOTS, MPEG_CALLER_CONDITIONS, MPEG_OPTIONAL_PATCHES
 from ffv1.build import library as ffv1_library
 from ffv1.rows.build import library as ffv1_rows_library
 from fftools.build import library as fftools_library
-from upstream.provider_install import install as install_providers
 from upstream.packages import add_native_options, discover_packages
+from upstream.provider_delivery import declaration, qualify
+from upstream.provider_install import install as install_providers
 
 PACKAGES = discover_packages()
 
@@ -68,7 +70,7 @@ PATCH_BASE = {"disc-framing": "disc-pcm", "ffv1-rows": "ffv1-rice"}
 NATIVE_PREREQUISITES = ("../srt/native-device-packet", "../srt/native-end-time", "../swscale/frame-backing")
 CODEC_PATCHES = ("qtrle_encode",)
 UPSTREAM_FIXES = ("checkasm-library-deps", "img2dec-local-close", "../avformat/packet/ffmpeg", "subtitle-decoder-header", "srt-readorder", "sami-readorder",
-                  *SWR_PATCHES, *(fix for package in PACKAGES for fix in package.upstream_fixes))
+                  *SWR_PATCHES, *MPEG_OPTIONAL_PATCHES, *(fix for package in PACKAGES for fix in package.upstream_fixes))
 # Objects with actual calls, used also to refresh dependencies on the external archives.
 PCM_ENDIAN = "_l" if sys.byteorder == "little" else "_b"
 DISC_CALLERS = ("pcm-dvd", "pcm-dvdenc", "pcm-bluray", "pcm-blurayenc")
@@ -78,20 +80,23 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
                               *PCM_MAPS, *PCM_CODEC_NAMES, *(x for x in SPECIAL_ENTRIES if x == "sga_decode_u8" or x.endswith(PCM_ENDIAN))),
            **{"libavcodec/" + unit: (entry, *framing) for unit, entry, framing in zip(DISC_CALLERS, DISC_ENTRIES, DISC_FRAMING)},
            "libavcodec/s302m": ("aes3_header", "aes3_unpack"), "libavcodec/s302menc": ("aes3_format", "aes3_pack", "aes3_packet_size"),
-           "libavcodec/ffv1dec": ("ffv1_rice_get", "ffv1_line_get", "ffv1_range_predict", "ffv1_range_restore",
-                                  "ffv1_slice_count", "ffv1_slice_tail", "ffv1_slice_crc"),
+           "libavcodec/ffv1dec": ("ffv1_packet_rice_get", "ffv1_packet_line_get", "ffv1_range_predict", "ffv1_range_restore",
+                                  "ffv1_packet_slice_count", "ffv1_packet_slice", "ffv1_slice_crc"),
            "libavcodec/ffv1enc": ("ffv1_rice_put", "ffv1_line_put", "ffv1_range_predict", "ffv1_range_difference", "ffv1_slice_seal"),
            "libavcodec/qoidec": ("qoi_header", "qoi_info", "qoi_decode_frame"),
            "libavcodec/qoienc": ("qoi_encode_frame",),
-           "libavcodec/adpcm": () if "adpcm_family" in PATCHES else ("decode_ima_wav_plane",),
+           "libavcodec/adpcm": (),
            "libavcodec/flacdec": FLAC_DECODE_ROOTS, "libavcodec/h2645_parse": NAL_NAMES,
            "libavcodec/h264dsp": (*IDCT_NAMES, *BLOCK_NAMES),
            "libavcodec/h264pred": PRED_NAMES, "libavcodec/h264_cavlc": ("h264_registered_coefficients",),
-           "libavcodec/h264_slice": CHROMA_NAMES,
+           "libavcodec/h264chroma": CHROMA_NAMES,
            "libavcodec/pngdec": PNG_ENTRIES, "libavcodec/flacenc": FLAC_ENCODE_ROOTS,
            "libavcodec/qtrle": ("qtrle_rgb24_pass", "qtrle_depth_pass"),
            "libavcodec/qtrleenc": ("qtrle_encode_sizes", "qtrle_encode", "qtrle_history_new", "qtrle_history_update", "qtrle_history_close"),
            "libavcodec/bsf/chomp": ("bsf_filter_chomp",), "libavcodec/bsf/dump_extradata": ("bsf_filter_dump",),
+           "libavcodec/bsf/aac_adtstoasc": ("bsf_adts_plan", "bsf_filter_transform"),
+           "libavcodec/bsf/dca_core": ("bsf_dts_core", "bsf_filter_transform"),
+           "libavcodec/bsf/eac3_core": ("bsf_eac3_core", "bsf_filter_transform"),
            "libavcodec/bsf/movsub": ("bsf_filter_text2mov", "bsf_filter_mov2text"),
            "libavcodec/bsf/imx_dump_header": ("bsf_filter_imx",),
            "libavcodec/bsf": ("bsf_chomp", "bsf_prefix", "bsf_prepend", "bsf_movtext_slice", "bsf_textmov_write", "bsf_imx_write"),
@@ -103,7 +108,11 @@ CALLERS = {"libavcodec/pcm": ("decode_alaw", "encode_alaw", "decode_mulaw", "enc
            "libavfilter/af_volume": VOLUME_ROOTS,
            "libavfilter/settb": ("settb_config", "settb_activate"),
            "libavfilter/vsrc_testsrc": ("allrgb_row", "allyuv_row", "allrgb_init", "allrgb_config",
-                                        "allrgb_activate", "allrgb_paint", "allrgb_uninit")}
+                                        "testsrc_activate", "allrgb_paint", "testsrc_uninit",
+                                        "hald_side", "hald_paint", "hald_samples", "chart_dimensions", "chart_paint", "spectrum_row", "spectrum_paint", "bars_paint", "bar_fill",
+                                        "zone_lut", "zone_slice", "zone_samples", "ramp_line", "ramp_paint",
+                                        "classic_paint", "classic_row", "motion_noise", "motion_paint")}
+BASE_CALLERS = dict(CALLERS)
 for package in PACKAGES:
     for caller, roots in ((package.caller, package.roots), *package.additional_callers):
         CALLERS[caller] = (*CALLERS.get(caller, ()), *roots)
@@ -128,7 +137,13 @@ def apply_patches(stock, src, out, *, features=None, patches=None):
         directory = Path(tmp)
         base, merged = stock / "configure", directory / "combined"
         shutil.copyfile(base, merged)
-        for feature, patch_name in (PATCHES if features is None else features).items():
+        selected = PATCHES if features is None else features
+        variants = dict(selected)
+        for package in PACKAGES:
+            if package.feature in selected:
+                for path in package.configure_patches:
+                    variants[path] = "../" + path.removesuffix(".patch")
+        for feature, patch_name in variants.items():
             patch = HERE / (patch_name + ".patch")
             variant = directory / "configure"
             shutil.copyfile(base, variant)
@@ -191,7 +206,7 @@ def configure_providers(configure, features, packages):
     return ["--enable-libvive-" + name for name in features if name not in source_only]
 
 
-def libraries(out, compiler, cc, jobs=1):
+def libraries(out, compiler, cc, jobs=1, *, delivery="external"):
     generations = out / "native-libraries"
     generations.mkdir(exist_ok=True)
     link = Path(tempfile.mkdtemp(prefix="build-", dir=generations))
@@ -202,7 +217,7 @@ def libraries(out, compiler, cc, jobs=1):
                     nal_library, idct_library, pred_library, chroma_library, png_library, qtrle_library):
         library(link, compiler, cc)
     bsf_library(link, compiler, cc, ROOT / "core/runtime")
-    mpaudio_library(link, compiler, cc)
+    mpaudio_library(link, compiler, cc, ffmpeg_source=out / "src-stock")
     pcm_codec_library(link, compiler, ROOT / "core/runtime", cc)
     disc_pcm_library(link, ROOT / "core", cc, native=compiler)
     disc_framing_library(link, ROOT / "core", cc, native=compiler)
@@ -218,7 +233,7 @@ def libraries(out, compiler, cc, jobs=1):
     flac_library(link, compiler, cc, ROOT)
     flac_encoder_library(link, compiler, cc, ROOT, None)
     volume_library(link, compiler, cc, PORT / "volume.vive")
-    install_providers(PACKAGES, PORT, link, compiler, cc, ROOT / "core/runtime", jobs)
+    install_providers(PACKAGES, PORT, link, compiler, cc, ROOT / "core/runtime", jobs, delivery=delivery)
     active = out / "link"
     if active.is_dir() and not active.is_symlink():
         active.rename(generations / ("prior-" + link.name))
@@ -233,7 +248,7 @@ def libraries(out, compiler, cc, jobs=1):
     return link
 
 
-def symbols(target, mode, *, callers=None, patches=None):
+def symbols(target, mode, *, callers=None, patches=None, packages=None, manifest=None, local_evidence=None, jobs=1):
     found = {}
     added_units = set()
     if mode == "stock":
@@ -253,29 +268,42 @@ def symbols(target, mode, *, callers=None, patches=None):
     for unit, flags in MPEG_CALLER_CONDITIONS.items():
         conditions.setdefault(unit, []).append(flags)
     configured = {"libavcodec/adpcm": [("!CONFIG_LIBVIVE_ADPCM_FAMILY", "decode_ima_wav_plane")]}
-    for package in PACKAGES:
-        configured.setdefault(package.caller, []).extend(package.configured_roots)
-        for unit, flags in package.caller_conditions:
+    providers = (manifest["providers"] if manifest is not None else
+                 [declaration(p) for p in (PACKAGES if packages is None else packages)])
+    for provider in providers:
+        for unit, flags in provider["conditions"]:
             conditions.setdefault(unit, []).append(flags)
-        for unit, flags, roots in package.caller_features:
+        for unit, flags, roots in provider["configured"]:
             configured.setdefault(unit, []).extend((flags, root) for root in roots)
     for unit, roots in (*SWR_CONFIGURED_ROOTS.items(), *MPEG_CONFIGURED_ROOTS.items()):
         configured.setdefault(unit, []).extend(roots)
-    for unit in CALLERS if callers is None else callers:
-        expected = CALLERS[unit]
-        if unit in added_units:
+    expected_by_unit = CALLERS
+    if isinstance(callers, Mapping):
+        expected_by_unit = callers
+    elif manifest is not None:
+        expected_by_unit = dict(BASE_CALLERS)
+        for provider in providers:
+            for unit, names in provider["callers"].items():
+                expected_by_unit[unit] = (*expected_by_unit.get(unit, ()), *names)
+            for unit, _, _ in provider["configured"]:
+                expected_by_unit.setdefault(unit, ())
+    expected = {}
+    for unit in expected_by_unit if callers is None else callers:
+        if unit in added_units or (unit in conditions and not any(map(enabled_flag, conditions[unit]))):
             continue
-        if unit in conditions and not any(map(enabled_flag, conditions[unit])):
-            continue
+        roots = set(expected_by_unit[unit])
+        roots.update(name for flag, name in configured.get(unit, ()) if enabled_flag(flag))
+        expected[unit] = {"vive_" + root for root in roots} if mode == "vive" else set()
+    local = qualify(target, expected, providers, jobs) if mode == "vive" else {}
+    if local_evidence is not None:
+        local_evidence.update(local)
+    for unit, roots in expected.items():
         lines = subprocess.check_output(["nm", "-u", target / (unit + ".o")], text=True).splitlines()
-        seen = {line.split()[-1].lstrip("_") for line in lines if line.split()}
-        selected = {s for s in seen if s.startswith("vive_")}
-        enabled = mode == "vive"
-        wanted = {"vive_" + x for x in expected} if enabled else set()
-        if enabled:
-            wanted.update("vive_" + root for flag, root in configured.get(unit, ()) if enabled_flag(flag))
+        selected = {name for line in lines if line.split()
+                    if (name := line.split()[-1].lstrip("_")).startswith("vive_")}
+        wanted = roots - set(local[unit]["roots"]) if unit in local else roots
         if selected != wanted:
-            raise RuntimeError(f"{unit}: found {sorted(selected)}, expected {sorted(wanted)}")
+            raise RuntimeError(f"{unit}: found {sorted(selected)}, expected {sorted(wanted)} external roots")
         found[unit] = sorted(selected)
     return found
 
@@ -288,6 +316,14 @@ def registered(exe):
         inventory[kind] = sorted(line.split()[1] for line in table.splitlines() if line.strip())
     bsfs = subprocess.check_output([exe, "-hide_banner", "-bsfs"], text=True).split("Bitstream filters:\n", 1)[1]
     inventory["bsfs"] = sorted(line.strip() for line in bsfs.splitlines() if line.strip())
+    protocols = subprocess.check_output([exe, "-hide_banner", "-protocols"], text=True)
+    inputs, outputs = protocols.split("Input:\n", 1)[1].split("Output:\n")
+    inventory["input_protocols"] = sorted(inputs.split())
+    inventory["output_protocols"] = sorted(outputs.split())
+    devices = subprocess.check_output([exe, "-hide_banner", "-devices"], text=True).split("---\n", 1)[1]
+    rows = [(line[:3], line[3:].split()[0]) for line in devices.splitlines() if line.strip()]
+    inventory["input_devices"] = sorted(name for flags, name in rows if "D" in flags)
+    inventory["output_devices"] = sorted(name for flags, name in rows if "E" in flags)
     return inventory
 
 
@@ -309,6 +345,12 @@ def build(args):
     out.mkdir(parents=True, exist_ok=True)
     stock = out / "src-stock"
     prepare(stock, archive)
+    if args.mode == "prepare":
+        candidate = out / "src-vive"
+        prepare(candidate, archive)
+        apply_patches(stock, candidate, out)
+        return {"ffmpeg_revision": REVISION, "vive_revision": args.vive_revision,
+                "source": str(candidate), "composed_providers": list(PATCHES)}
     env = {**os.environ, "GIT_CEILING_DIRECTORIES": str(out)}
     if args.sdl_prefix:
         env["PKG_CONFIG_PATH"] = os.pathsep.join(filter(None, (
@@ -336,28 +378,33 @@ def build(args):
             flags = [*configure_args(), "--enable-demuxer=h264,hevc,mov,image_png_pipe,apng", "--enable-muxer=mov,apng",
                      "--enable-decoder=" + pcm_decoders, "--enable-encoder=" + pcm_encoders,
                      "--enable-demuxer=" + pcm_wire, "--enable-muxer=" + pcm_wire,
-                     "--enable-decoder=h264,hevc,png,apng,qtrle", "--enable-encoder=png,apng,qtrle", "--enable-parser=h264,hevc,png",
-                     "--enable-filter=asetnsamples,asplit,aperms,transpose,atrim,settb,asettb,allrgb,allyuv", "--enable-indev=lavfi",
-                     "--enable-protocol=md5", "--enable-bsf=chomp,dump_extradata,mov2textsub,text2movsub,imx_dump_header",
+                     "--enable-decoder=h264,hevc,png,apng,qtrle", "--enable-encoder=png,apng,qtrle,mp2,mp2fixed", "--enable-parser=h264,hevc,png",
+                     "--enable-filter=asetnsamples,asplit,aperms,transpose,atrim,settb,asettb,allrgb,allyuv,xstack", "--enable-indev=lavfi",
+                     "--enable-protocol=md5", "--enable-bsfs",
                      "--enable-demuxer=data,mp3,mpegts,matroska,srt", "--enable-muxer=data,mpegts,matroska",
-                     "--enable-decoder=mp3,mp3float,s302m,ffv1,movtext,srt,subrip",
+                     "--enable-decoder=mp1,mp1float,mp2,mp2float,mp3,mp3float,mp3adu,mp3adufloat,mp3on4,mp3on4float,s302m,ffv1,movtext,srt,subrip",
                      "--enable-encoder=s302m,ffv1,movtext", "--enable-parser=mpegaudio"]
+            if args.gpl:
+                flags += ["--enable-decoder=ahx", "--enable-parser=ahx"]
             add_native_options(flags, PACKAGES)
         flags = [flag for flag in flags if flag not in ("--enable-ffplay", "--disable-ffplay")]
         flags += ["--enable-sdl2", "--enable-ffplay"] if ffplay else ["--disable-ffplay"]
         flags += [f"--cc={args.cc}", "--enable-version3", "--enable-zlib"]
-        if mode == "stock":
-            pkg_config = shutil.which("pkg-config")
-            for package in PACKAGES:
-                for flag, module in package.stock_pkgconfig:
-                    if pkg_config and subprocess.run([pkg_config, "--exists", module], env=env).returncode == 0:
-                        flags.append(flag)
+        if args.gpl:
+            flags.append("--enable-gpl")
+        pkg_config = shutil.which("pkg-config")
+        if pkg_config:
+            dependencies = dict.fromkeys(dep for package in PACKAGES for dep in (
+                *package.native_pkgconfig, *(package.native_gpl_pkgconfig if args.gpl else ()),
+                *(package.stock_pkgconfig if mode == "stock" else ())))
+            for flag, module in dependencies:
+                if flag not in flags and subprocess.run([pkg_config, "--exists", module], env=env).returncode == 0:
+                    flags.append(flag)
         ldflags = list(sdl_rpath)
         if mode == "vive":
             apply_patches(stock, src, out)
-            link = libraries(out, args.native_c.resolve(), args.cc, args.jobs)
-            for unit in CALLERS:
-                (src / (unit + ".c")).touch()
+            link = libraries(out, args.native_c.resolve(), args.cc, args.jobs,
+                             delivery=getattr(args, "provider_delivery", "external"))
             includes = [link / "provider-headers", link / "include", link, HERE, *(PORT / name for name in ("pcm", "pcm/codec", "pcm/special", "pcm/disc", "pcm/disc/framing", "pcm/s302m",
                         "h264_entropy", "h264_mc_chroma", "bsf", "swresample", "transpose", "ffv1", "ffv1/rows", "fftools")),
                         *(PORT / package.directory for package in PACKAGES)]
@@ -370,12 +417,16 @@ def build(args):
         (target / "fftools/resources").mkdir(parents=True, exist_ok=True)
         run("make", f"-j{args.jobs}", *programs, cwd=target, env=env)
         registry = tool_registries(target)
+        manifest = json.loads((link / "provider-delivery.json").read_text()) if mode == "vive" else None
+        co_compiled = {}
         receipt["builds"][mode] = {**{name + "_bytes": (target / name).stat().st_size for name in programs},
-            "programs": programs, "callback_imports": symbols(target, mode),
+            "programs": programs, "callback_imports": symbols(target, mode, manifest=manifest, local_evidence=co_compiled, jobs=args.jobs),
             "registered": {key: len(names) for key, names in registry.items()},
             "ffprobe_registered_names_match_ffmpeg": True}
         if mode == "vive":
             receipt["builds"][mode]["upstream_fixes"] = list(UPSTREAM_FIXES)
+            receipt["builds"][mode]["provider_manifest"] = str(link / "provider-delivery.json")
+            receipt["builds"][mode]["co_compiled"] = co_compiled
         if mode == "vive" and (out / "stock/ffmpeg").is_file():
             if registry != tool_registries(out / "stock"):
                 raise RuntimeError("stock and substituted FFmpeg report different available components")
@@ -385,7 +436,10 @@ def build(args):
 
 if __name__ == "__main__":
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument("--mode", choices=("stock", "vive", "both"), default="both")
+    p.add_argument("--provider-delivery", choices=("co-compiled", "external"), default="co-compiled",
+                   help="compile eligible checked procedures with their FFmpeg caller, or use external archives")
+    p.add_argument("--mode", choices=("stock", "vive", "both", "prepare"), default="both",
+                   help="select the executable build, or compose the checked source without compiling")
     p.add_argument("--profile", choices=("checked", "builtin"), default="checked",
                    help="build just the acceptance dependencies, or the default built-in FFmpeg software components")
     p.add_argument("--archive", type=Path, default=CACHE / "n8.1.1.tar.gz")
@@ -395,6 +449,7 @@ if __name__ == "__main__":
     p.add_argument("--ffplay", action=argparse.BooleanOptionalAction, default=None,
                    help="build and compare ffplay (default: when SDL2 is installed)")
     p.add_argument("--sdl-prefix", type=Path, help="use SDL2 installed under this prefix")
+    p.add_argument("--gpl", action="store_true", help="also build FFmpeg components under its GPL option")
     p.add_argument("-j", "--jobs", type=int, default=min(os.cpu_count() or 1, 8))
     p.add_argument("--vive-revision", help="Git revision of the supplied checked media sources")
     p.add_argument("--report", type=Path)

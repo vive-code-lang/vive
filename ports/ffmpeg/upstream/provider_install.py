@@ -1,9 +1,13 @@
 """Install each checked FFmpeg provider with its own private include directory."""
 from collections import defaultdict
 from concurrent.futures import ThreadPoolExecutor
+import json
 import os
 import re
 import shutil
+from time import perf_counter
+
+from .provider_delivery import declaration, embed
 
 
 INCLUDE = re.compile(r'^(\s*#\s*include\s*)[<"]([^">]+)[">]', re.MULTILINE)
@@ -12,6 +16,7 @@ INCLUDE = re.compile(r'^(\s*#\s*include\s*)[<"]([^">]+)[">]', re.MULTILINE)
 def entry_headers(package, port):
     """Headers that the provider asks FFmpeg or its configure probe to include."""
     names = set()
+    namespaces = set()
     folder = port / package.directory
     for patch in [port / package.patch, *(folder / name for name in package.native_patches)]:
         for line in patch.read_text().splitlines():
@@ -22,9 +27,13 @@ def entry_headers(package, port):
                 names.add(include[2])
             elif re.match(r"^\+\s*#\s*define\s+", line):
                 names.update(re.findall(r'[<"]([\w./-]+\.h)[>"]', line))
+            elif "CPPFLAGS" in line:
+                names.update(re.findall(r"(?:^|\s)-include\s+([\w./-]+)", line))
+                # FFmpeg compiles one generated source per make stem ($*).
+                namespaces.update(re.findall(r'"([\w.-]+)/[^"\s]*\$\*[^"\s]*\.c"', line))
             elif re.search(r"\b(?:require(?:_headers)?|check_(?:func_)?headers)\s", line):
                 names.update(re.findall(r"\b[\w./-]+\.h\b", line))
-    return names
+    return names, namespaces
 
 
 def bind_includes(header, *search):
@@ -44,46 +53,58 @@ def bind_includes(header, *search):
         header.write_text(bound)
 
 
-def install(packages, port, link, compiler, cc, runtime, jobs=1):
+def install(packages, port, link, compiler, cc, runtime, jobs=1, *, delivery="external"):
+    if delivery not in ("external", "co-compiled"):
+        raise ValueError(f"unknown provider delivery {delivery!r}")
     public = link / "provider-headers"
     public.mkdir(exist_ok=True)
     headers = defaultdict(list)
     namespaces = defaultdict(set)
     archives = {}
+    records = []
     def build(package):
         source = port / package.directory
         directory = link / "providers" / package.feature
         directory.mkdir(parents=True, exist_ok=True)
+        started = perf_counter()
         package.library(directory, compiler, cc, runtime)
+        record = declaration(package)
+        record["external_build_seconds"] = perf_counter() - started
+        if delivery == "co-compiled" and package.co_compiled:
+            started = perf_counter()
+            record["co_compiled"] = [{"caller": unit, **embed(owner, directory, compiler, runtime, port)}
+                                     for unit, owner in package.co_compiled]
+            record["local_export_seconds"] = perf_counter() - started
         for original in source.glob("*.h"):
             header = directory / original.name
             if not header.exists():
                 shutil.copyfile(original, header)
-        entries = entry_headers(package, port)
+        entries, make_namespaces = entry_headers(package, port)
         interface = {h.name: h for h in directory.glob("*.h")}
         include = directory / "include"
         interface.update({h.relative_to(include).as_posix(): h for h in include.rglob("*.h")})
-        exported_dirs = {}
+        # Preprocessor includes may name generated .inc or .c files as well as headers.
         for name in entries:
-            prefix, sep, _ = name.partition("/")
-            if sep and prefix not in (".", ".."):
-                for base in (include, directory):
-                    if (base / name).is_file():
-                        exported_dirs[prefix] = base / prefix
-                        break
+            for base in (include, directory):
+                path = base / name
+                if path.is_file():
+                    interface.setdefault(name, path)
+                    break
+        exported_dirs = {name: directory / name for name in make_namespaces if (directory / name).is_dir()}
         private = set(interface.values())
         for namespace in exported_dirs.values():
             private.update(namespace.rglob("*.h"))
         for header in private:
             bind_includes(header, include, directory, source)
-        return source, entries, interface, exported_dirs, [*directory.glob("*.a"), *(directory / "lib").glob("*.a")]
+        return record, source, entries, interface, exported_dirs, [*directory.glob("*.a"), *(directory / "lib").glob("*.a")]
 
     failures = []
     with ThreadPoolExecutor(max_workers=jobs) as workers:
         results = [(package.feature, workers.submit(build, package)) for package in packages]
         for feature, result in results:
             try:
-                source, entries, interface, exported_dirs, libraries = result.result()
+                record, source, entries, interface, exported_dirs, libraries = result.result()
+                records.append(record)
             except Exception as error:
                 failures.append((feature, error))
                 continue
@@ -123,3 +144,6 @@ def install(packages, port, link, compiler, cc, runtime, jobs=1):
         destination = link / name
         destination.unlink(missing_ok=True)
         destination.symlink_to(os.path.relpath(path, link))
+    manifest = {"delivery": delivery, "compiler": str(compiler), "cc": str(cc), "providers": records}
+    (link / "provider-delivery.json").write_text(json.dumps(manifest, indent=2) + "\n")
+    return manifest
