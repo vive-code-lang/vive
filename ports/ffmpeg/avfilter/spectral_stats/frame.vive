@@ -1,0 +1,131 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+resource SpectralFrame raw:word
+places owned:SpectralFrame
+
+extern c window ctx -> hop = vss_window
+extern c tables ctx = vss_tables
+extern c allocate_channel ctx ch -> status = vss_allocate_channel
+extern c history ctx = vss_history
+extern c free_channel ctx ch = vss_free_channel
+extern c free_storage ctx = vss_free_storage
+extern c prepare ctx input ch = vss_prepare
+extern c transform ctx ch = vss_transform
+extern c analyze ctx input ch = vss_analyze
+extern c execute ctx input jobs = vss_execute
+extern c report ctx output ch = vss_report
+extern c writable input -> yes = vss_writable
+extern c allocate ctx input -> output = vss_allocate
+extern c copy_props input output -> status = vss_copy_props
+extern c copy_samples input output -> status = vss_copy_samples
+extern c release raw = vss_release
+extern c forward ctx raw -> status = vss_forward
+extern c back_status ctx -> status = vss_back_status
+extern c stop ctx status = vss_stop
+extern c consume ctx hop -> input status = vss_consume
+extern c queued ctx -> count = vss_queued
+extern c ready ctx = vss_ready
+extern c ack ctx -> known status pts = vss_ack
+extern c finish ctx status pts = vss_finish
+extern c wanted ctx -> yes = vss_wanted
+extern c request ctx = vss_request
+
+fn spectral_stats_config ctx channels oom invalid -> status
+  window ctx hop else refused
+  if !hop return invalid
+  tables ctx else refused
+  for ch in 0..channels
+    code = allocate_channel(ctx,ch)?
+    if code return code
+  history ctx else refused
+  return 0
+  refused:
+  return oom
+
+fn spectral_stats_uninit ctx channels
+  for ch in 0..channels
+    free_channel ctx ch ?
+  free_storage ctx ?
+
+fn spectral_stats_slice ctx input channels part jobs
+  first = channels * part / jobs
+  stop_at = channels * (part + 1) / jobs
+  for ch in first..stop_at
+    prepare ctx input ch ?
+    transform ctx ch ?
+    analyze ctx input ch ?
+
+private fn discard take owned
+  unpack owned raw
+  release raw either
+
+private fn deliver ctx take owned -> status
+  unpack owned raw
+  forward ctx raw status ?
+
+private fn measure ctx input output channels threads
+  jobs = min(channels,threads)
+  execute ctx input jobs ?
+  for ch in 0..channels
+    report ctx output ch ?
+
+private fn process ctx input channels threads oom -> status
+  let original output:SpectralFrame
+  raw = input
+  pack original raw
+  writable input inplace else bad_input
+  if inplace
+    measure ctx input input channels threads else bad_input
+    deliver ctx original status ?
+    return
+  allocate ctx input replacement else no_frame
+  raw = replacement
+  pack output raw
+  copy_props input replacement code else bad_both
+  if code >> 63
+    goto refused
+  drop code
+  copy_samples input replacement code else bad_both
+  if code >> 63
+    goto refused
+  measure ctx input replacement channels threads else bad_both
+  discard original either
+  deliver ctx output status ?
+  return
+  refused:
+  discard output either
+  discard original either
+  return code
+  no_frame:
+  discard original either
+  return oom
+  bad_both:
+  discard output either
+  bad_input:
+  discard original either
+  fail
+
+fn spectral_stats_activate ctx hop channels threads oom not_ready -> status
+  closed = back_status(ctx)?
+  if closed
+    stop ctx closed ?
+    return 0
+  consume ctx hop input code ?
+  if code >> 63 return code
+  if code
+    result = process(ctx,input,channels,threads,oom)?
+    if result >> 63 return result
+  count = queued(ctx)?
+  if count >= hop
+    ready ctx ?
+    return 0
+  ack ctx known finish_status stamp ?
+  if known
+    finish ctx finish_status stamp ?
+    return 0
+  pull = wanted(ctx)?
+  if pull
+    request ctx ?
+    return 0
+  return not_ready
