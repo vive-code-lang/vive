@@ -21,6 +21,8 @@ At Vive `94d4da86`, **0 of 2,304 configurable FFmpeg roles have cleared full-sou
 
 <!-- /inventory-summary -->
 
+`inventory_objects.py` reads the compiler’s dependency files from a configured build. It shows which original C translation units used a changed source or a provider header and which still compiled entirely from upstream source. This complements the registry inventory above. An unchanged caller can use a ported library, and a changed source can still contain native algorithms. [Build and interpretation](../upstream/media.md#inspect-native-source-inputs)
+
 The unit is one configurable upstream role and name. A codec with an encoder and decoder contributes two roles. The four mandatory graph filters `abuffer`, `buffer`, `abuffersink` and `buffersink` sit outside the 593 configurable filters. All four still use FFmpeg. The generator reconciles the eleven configure lists with their upstream declarations. [Configure](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/configure)
 
 A source-owned component implements its setup, options, media operation, errors and teardown. A qualified callback ran inside its registered FFmpeg path. A standalone qualification ran the comparable profile through a separate caller. A registered, unqualified entry has a checked call site and still needs a matched execution result for that role. Each name receives one status. Its record preserves overlapping claims, the source files and the qualification scope. A native fixture codec or dependency enabled during configure supplies no credit.
@@ -38,6 +40,48 @@ The source language is a separate question. Core and Surface both compile to che
 | Frame filters | `settb` and `asettb` rescale frames and EOF timestamps. `allrgb` controls frame demand, the cached image and teardown. `allyuv` runs checked rows with a native path for overlapping planes. FFmpeg retains graph negotiation and AVOptions. [Time-base qualification](../avfilter/settb/qualification-linux.json) · [Color-source ownership](../avfilter/testsrc/allrgb-ownership.md) |
 
 The historical benchmark collection also rebuilds FFmpeg products from pinned source snapshots and patches. Some of those providers never shipped in this port. The inventory counts an implementation when the maintained tree contains its source and registered or standalone path. [Historical product receivers](../../../benchmarks/studies/ffmpeg/reservation_products/README.md)
+
+## Find the implementation work
+
+The source map traces all 2,304 roles to their upstream descriptor definitions, direct Makefile objects or objects selected by configure. At the coverage revision above they form 1,622 distinct sets of source files. A shared file points to work that can be developed together. Each role still needs its own execution evidence. The map also lists transitive helpers, architecture-specific objects, alternative providers and which roles select each dependency. [Source-map tool](../inventory_work.py)
+
+The optional MIPS object `libavcodec/mips/mpegvideoenc_mmi.o` has no matching source in the pinned tree. The map preserves the upstream object name. GPU program objects resolve to their original OpenCL, CUDA, Metal and GLSL sources. [MIPS build rules](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/mips/Makefile)
+
+| Work to share | Where to start |
+| --- | --- |
+| ADPCM packet and predictor logic | 57 decoder registrations compile the same decoder and data files. Ten encoders use a separate writer and the shared data. Group variants by their actual predictor, nibble order and block layout, then exercise each registered format. [Decoder](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/adpcm.c) · [Encoder](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/adpcmenc.c) |
+| Raw audio and elementary output | 21 raw PCM input formats share the packet and seek code. Another 21 outputs share the PCM and elementary writer objects. The individual registration tracks its own codec, I/O and error behavior. [Raw input](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavformat/pcmdec.c) · [Checked PCM packet handling](../pcm/format/README.md) · [Elementary writer evidence](../rawformat/encode/README.md) |
+| Filter lifecycle and samples | 16 sources share `vsrc_testsrc.c`, including `allrgb` and `allyuv`. Twelve biquad names share one filter file. Compare setup, frame ownership and teardown once for the common path, then exercise each source's drawing routine or filter's coefficients. [Color-source boundary](../avfilter/testsrc/allrgb-ownership.md) · [Biquad source](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavfilter/af_biquads.c) |
+| Platform decoder adapters | AudioToolbox has 15 decoder names in one source file, Android MediaCodec has 11, CUVID has 10, and V4L2 M2M has nine. Track session and buffer handling separately from the decoder implemented by the platform. For example, the H.264 CUVID adapter requires CUVID and selects the H.264 Annex B filter. The H.264 VAAPI accelerator selects the software decoder. [CUVID wrapper](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavcodec/cuviddec.c) · [Upstream feature selection](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/configure) |
+| Protocol backends | TLS has six alternative implementations in the pinned source. Its configure rule accepts a TLS library or platform provider and selects TCP. A result on one TLS backend applies to that backend. The same query distinguishes native device requirements, such as AVFoundation, Core Media and Core Video for macOS capture. [Protocol sources](https://github.com/FFmpeg/FFmpeg/tree/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavformat) · [AVFoundation capture](https://github.com/FFmpeg/FFmpeg/blob/239f2c733de417201d7ad3b3b8b0d9b63285b2b1/libavdevice/avfoundation.m) |
+
+### Recover an existing implementation
+
+Across the FFmpeg studies the index reads 178 standalone Vive files, 387 plain patches and five compressed patches. It groups files by their original port directory or, when the original path is unavailable, their study. A group may contain just one procedure. Of the groups indexed at this revision, 141 include a physical Vive source or an entire source file added by a patch, 22 contain edits requiring a base file, two refer to source snapshots alone, and seven contain only adapters or test harnesses with identifiable upstream sites. The report gives the exact paths and manifests, identifies control files separately, lists quoted native entry points, and records upstream build switches. [Recovery indexer](../inventory_recovery.py)
+
+Retained Vive source or a Vive delta connects to 56 roles through a descriptor named in the patch or a unique upstream source file. Another 196 roles share a touched file. A shared codec or muxer file leaves the specific role open. When a study retained only updates to Vive code, the map also identifies callers in a sibling patch from the pinned production tree. Those are leads for recovery. Stock arms, fixture encoders, compiler issuers and native adapters carry no port credit. For a selected provider, inspect the recorded alternate build branches and follow on-input fallback in the actual callback. The source index cannot establish which branch a production binary executed.
+
+| Reusable source | Evidence to inspect before integrating |
+| --- | --- |
+| SGI, XWD and PCX | SGI and XWD retain codec implementation directories with both encode and decode sources and upstream patches. PCX retains an ordered patch set. Its driver patch adds the decoder and edits the header reader. [SGI source](../../../benchmarks/studies/ffmpeg/reservation_products/images/sgi/source/ports/ffmpeg/sgi_images) · [XWD source](../../../benchmarks/studies/ffmpeg/reservation_products/images/xwd/source/ports/ffmpeg/xwd_images) · [PCX manifest](../../../benchmarks/studies/ffmpeg/reservation_products/images/pcx/study.json) |
+| ProRes and Smacker | The ProRes decoder study retains separate frame, coefficient, alpha and DSP providers. Smacker's demux index and packet work has its own registration. Its audio and video decoders also share an upstream codec file, so identify the affected codec callback before promoting either. [ProRes manifest](../../../benchmarks/studies/ffmpeg/reservation_products/video/prores-family/study.json) · [Smacker sources](../../../benchmarks/studies/ffmpeg/reservation_products/smacker) |
+| Threshold and checksum output | The threshold study's patch adds checked sources and touches its unique registered filter file. The checksum study maps retained files to `ports/ffmpeg/hashenc`. Its shared upstream muxer source requires a per-name caller review. [Threshold patch](../../../benchmarks/studies/ffmpeg/reservation_products/filters/sources/aggregate/threshold.patch) · [Checksum manifest](../../../benchmarks/studies/ffmpeg/reservation_products/formats/checksum-muxers/study.json) |
+
+Build the complete map once in scratch. Subsequent queries read the saved JSON. The existing study stager restores base files and applies patches in manifest order.
+
+```sh
+tool=ports/ffmpeg/inventory_work.py
+map=/tmp/vive-ffmpeg-work.json
+python3 "$tool" --archive "$FFMPEG_ARCHIVE" --out "$map"
+python3 "$tool" --map "$map" --summary
+python3 "$tool" --map "$map" --groups --status unported
+python3 "$tool" --map "$map" --shared --status unported
+python3 "$tool" --map "$map" --component encoders:sgi
+python3 "$tool" --map "$map" --component protocols:tls
+python3 "$tool" --map "$map" --source libavcodec/h264_cabac.c
+python3 "$tool" --map "$map" --study images/pcx
+python3 benchmarks/studies/ffmpeg/reservation_products/prepare.py stage pcx --sources /tmp/vive-port-sources
+```
 
 ## Executable configurations
 

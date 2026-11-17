@@ -1,8 +1,13 @@
 # Checked media inside FFmpeg
 
-`media_build.py` builds stock and Vive-backed `ffmpeg` and `ffprobe` with the same upstream source, compiler and enabled components. The recorded Linux build includes checked PCM and FLAC paths, PNG and QOI, H.264 transforms and chroma interpolation, MP3 packet and spectral operations, FFV1 rows, four bitstream filters, transpose, resampling and command-line option grouping. System zlib handles PNG compression. Upstream FFmpeg supplies the remaining parts of these codecs, libraries and commands. [Linux release and FATE results](../results/combined/127e50cc-linux/)
+`media_build.py` builds stock and Surface-backed FFmpeg commands from the same pinned FFmpeg source with the same native compiler and component options. It builds `ffmpeg` and `ffprobe` on both sides and includes `ffplay` when SDL2 is available. The build report records each program, compares its registries and inspects the actual FFmpeg objects that call Surface. The port inventory records how much of each component runs in Surface. [Port inventory](../results/inventory.md)
 
 From the repository root, build the Core compiler and fetch the pinned FFmpeg archive with `reference.py`. Then run the paired build and file comparisons. `--profile checked` selects the dependencies used by the acceptance suite. `--profile builtin` keeps FFmpeg’s default built-in software components, with external library autodetection off. Each profile has its own ignored output directory. Pass `--out` to choose a different one and `--mode stock` or `--mode vive` to build one side separately.
+
+Use `--ffplay --sdl-prefix PATH` to build against a particular SDL2 installation. Add `--gpl` to exercise components FFmpeg puts behind its GPL configure option. `--mode prepare` applies the provider patches to the pinned source and reports source conflicts before building libraries.
+
+Each provider has its own include directory. FFmpeg includes that provider's public header, which resolves private headers alongside their owner. `--out` contains a `link` shortcut to the most recent complete set of native libraries. The compiler and linker use the specific set built for their invocation.
+
 
 ```sh
 (cd core && lake build nativeC)
@@ -18,6 +23,36 @@ python3 ports/ffmpeg/upstream/media_check.py \
 The builder merges the feature registrations against the upstream `configure` and applies the component patches in dependency order. It reconstructs shared source files from stock so an interrupted build can resume after a dependent patch changed the context of an earlier one. It checks the actual Vive imports in each listed FFmpeg object and requires matching public component names from `ffmpeg` and `ffprobe` across both builds. `--report PATH` writes a machine-readable build or acceptance receipt. The original license terms and upstream notices apply. [Upstream notices](licenses/) · [Vive license](../../../LICENSE)
 
 The Vive-backed build also carries a local FFmpeg 8.1.1 fix for two numbered-image read failures. On an unsuccessful format probe or an excessive packet size, the image2 demuxer returns the original error through its existing cleanup path and closes the image files it opened. The stock control uses the original pinned source. [FFmpeg source patch](img2dec-local-close.patch) · [Reproducer and per-query descriptor counts](../results/io/image2/)
+
+## Inspect native source inputs
+
+Run the object inventory against the exact pristine release, patched sources, compiled objects, and installed provider include directories used for the product.
+
+```sh
+python3 ports/ffmpeg/inventory_objects.py --stock "$out/src-stock" --source "$out/src-vive" \
+  --build "$out/vive" --provider-root "$out/link" --provider-root ports/ffmpeg \
+  --out /tmp/vive-ffmpeg-objects.json
+```
+
+Each row names one original C translation unit in the build. The tool compares the source and headers listed by that object's compiler dependency file to their upstream versions. A provider header or changed source records a substitution. A local implementation with unchanged source can still call checked functions elsewhere. The inventory marks missing dependencies unknown. Assembly, platform objects and configurations excluded from this build need their own audit.
+
+## Provider delivery
+
+`--provider-delivery co-compiled` is the default. A provider can register its
+`NativeLibrary` for an FFmpeg compilation unit through `Package.co_compiled`.
+Clang then sees the checked procedures and their native callbacks together.
+Other providers use their external archives. Use `--provider-delivery external`
+to keep every registered checked call visible as an external symbol.
+
+The build report keeps the actual external imports and co-compiled evidence
+separate. The install records the source module and procedure for each local
+export. Its FFmpeg object must depend on the installed adapter and the generated
+checked header. A qualification compile uses the optimized build’s preprocessed input and
+disables inlining so its private callable roots can be counted. The optimized object
+shipped in FFmpeg keeps its usual flags. The receipt times external library
+builds, local exports and per-object qualification separately. The delivery test runs external and
+mixed builds, then substitutes a checked registry predicate while keeping the
+original external archive installed. [Delivery qualification](tests/provider_delivery/check.py)
 
 ## Nine-library release at `c44f848`
 
