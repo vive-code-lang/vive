@@ -90,12 +90,13 @@ def main():
     from ogg.modules import MODULES as OGG_MODULES
     for module, entries in OGG_MODULES.items():
         formats += export(module, entries, PORT / "ogg")
-    from mpaudio.fixed_build import EXPORTS as FIXED_MP3_EXPORTS, emit_c
+    from mpaudio.fixed_build import EXPORTS as FIXED_MP3_EXPORTS
+    from mpaudio.fixed_tablegen import emit_c, generator
     flags.append("-DVIVE_WITH_FIXED_MPA")
     for module, entries in FIXED_MP3_EXPORTS.items():
         formats += export(module, entries, PORT / "mpaudio")
     mp3_tables = out / "mp3_fixed_tables.c"
-    emit_c(mp3_tables)
+    emit_c(mp3_tables, generator(native, out / "tablegen"))
     formats += export("adpcm_ima", ["ima_wav_pcm_bytes", "decode_ima_wav_block"])
     formats += export("flac_framing", ["flac_stream_info", "flac_total_samples", "flac_channel_mask"])
     formats += export("flac", ["flac_frame"])
