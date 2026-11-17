@@ -1,0 +1,54 @@
+--- a/configure
++++ b/configure
+@@ -301,4 +301,5 @@
+   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
+   --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
++  --enable-libvive-fir-eq-source use checked FIR equalizer design [no]
+   --enable-libwebp         enable WebP encoding via libwebp [no]
+   --enable-libx264         enable H.264 encoding via x264 [no]
+@@ -2103,4 +2104,5 @@
+     libvpx
+     libvvenc
++    libvive_fir_eq_source
+     libwebp
+     libxevd
+@@ -7421,4 +7423,6 @@
+ 
+ enabled libvvenc          && require_pkg_config libvvenc "libvvenc >= 1.6.1" "vvenc/vvenc.h" vvenc_get_version
++enabled libvive_fir_eq_source && { require libvive_fir_eq_source fir_eq_source.h vive_fir_eq_bands -lvive_fir_eq_source;
++                                  avfilter_extralibs="$avfilter_extralibs libvive_fir_eq_source_extralibs"; }
+ enabled libwebp           && {
+     enabled libwebp_encoder      && require_pkg_config libwebp "libwebp >= 0.2.0" webp/encode.h WebPGetEncoderVersion
+--- a/libavfilter/asrc_afirsrc.c
++++ b/libavfilter/asrc_afirsrc.c
+@@ -383,4 +383,7 @@
+ AVFILTER_DEFINE_CLASS(afireqsrc);
+ 
++#if CONFIG_LIBVIVE_FIR_EQ_SOURCE
++#include "fir_eq_adapter.h"
++#else
+ static void eq_interp(AVComplexFloat *complexf,
+                       const float *freq,
+@@ -571,4 +574,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad afireqsrc_outputs[] = {
+     {
+@@ -584,7 +589,15 @@
+     .p.priv_class  = &afireqsrc_class,
+     .uninit        = uninit,
++#if CONFIG_LIBVIVE_FIR_EQ_SOURCE
++    .activate      = afireqsrc_fir_activate,
++#else
+     .activate      = activate,
++#endif
+     .priv_size     = sizeof(AudioFIRSourceContext),
+     FILTER_OUTPUTS(afireqsrc_outputs),
++#if CONFIG_LIBVIVE_FIR_EQ_SOURCE
++    FILTER_QUERY_FUNC2(afireqsrc_fir_query),
++#else
+     FILTER_QUERY_FUNC2(query_formats),
++#endif
+ };
