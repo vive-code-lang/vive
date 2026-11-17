@@ -1,0 +1,58 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-dovi    use the Surface Dolby Vision RPU decoder [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_dovi
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_dovi     && { require libvive_dovi vive_dovi.h vive_dovi_hevc_profile -lvive_dovi;
++    avcodec_extralibs="$avcodec_extralibs libvive_dovi_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/dovi_rpu.c
++++ b/libavcodec/dovi_rpu.c
+@@ -28,4 +28,8 @@
+ #include "libavutil/refstruct.h"
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_DOVI
++#include <vive_dovi_context_adapter.h>
++#else
+ void ff_dovi_ctx_unref(DOVIContext *s)
+ {
+@@ -92,4 +96,6 @@
+ }
+ 
++#endif
++
+ const AVDOVIColorMetadata ff_dovi_color_default = {
+     .dm_metadata_id     = 0,
+--- a/libavcodec/dovi_rpudec.c
++++ b/libavcodec/dovi_rpudec.c
+@@ -31,4 +31,12 @@
+ #include "libavutil/refstruct.h"
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_DOVI
++#include <vive_dovi_metadata_adapter.h>
++#include <vive_dovi_mapping_adapter.h>
++#include <vive_dovi_extensions_adapter.h>
++#include <vive_dovi_rpu_adapter.h>
++#include <vive_dovi_color_adapter.h>
++#else
+ int ff_dovi_get_metadata(DOVIContext *s, AVDOVIMetadata **out_metadata)
+ {
+@@ -743,2 +751,3 @@
+     return 0;
+ }
++#endif

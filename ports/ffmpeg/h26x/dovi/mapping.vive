@@ -1,0 +1,156 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Dolby Vision reshaping, polynomial and multivariate regression coefficients.
+places: word
+arithmetic wrapping
+
+extern c map_read gb width -> value = ff_vive_dvmap_read
+extern c map_ue31 gb -> value = ff_vive_dvmap_ue31
+extern c map_ue gb -> value = ff_vive_dvmap_ue
+extern c map_se gb -> value = ff_vive_dvmap_se
+private ambient scale_coefficient f32.mul
+extern c map_float_integer bits signed_result -> value = ff_vive_dvmap_float_integer
+extern c map_format ctx -> float_coeff shift bl_depth el_depth = ff_vive_dvmap_format
+extern c map_at ctx id -> mapping = ff_vive_dvmap_at
+extern c map_alloc ctx id -> mapping = ff_vive_dvmap_alloc
+extern c map_select ctx mapping = ff_vive_dvmap_select
+extern c map_label mapping id space chroma = ff_vive_dvmap_label
+extern c map_pieces mapping c -> count = ff_vive_dvmap_pieces
+extern c map_pivot_count mapping c n = ff_vive_dvmap_pivot_count
+extern c map_pivot mapping c i value = ff_vive_dvmap_pivot
+extern c map_nlq_method mapping method = ff_vive_dvmap_nlq_method
+extern c map_nlq_pivot mapping i value = ff_vive_dvmap_nlq_pivot
+extern c map_partitions mapping x y = ff_vive_dvmap_partitions
+extern c map_method mapping c i method = ff_vive_dvmap_method
+extern c map_poly_order mapping c i order = ff_vive_dvmap_poly_order
+extern c map_poly_coef mapping c i k value = ff_vive_dvmap_poly_coef
+extern c map_mmr_order mapping c i order = ff_vive_dvmap_mmr_order
+extern c map_mmr_constant mapping c i value = ff_vive_dvmap_mmr_constant
+extern c map_mmr_coef mapping c i j k value = ff_vive_dvmap_mmr_coef
+extern c map_nlq mapping c offset maximum slope threshold = ff_vive_dvmap_nlq
+extern c bad_prev_id ctx value -> status = ff_vive_dvmap_bad_prev_id
+extern c missing_id ctx value -> status = ff_vive_dvmap_missing_id
+extern c bad_map_id ctx value -> status = ff_vive_dvmap_bad_id
+extern c no_map_memory ctx -> status = ff_vive_dvmap_no_memory
+extern c bad_pivots ctx value -> status = ff_vive_dvmap_bad_pivots
+extern c bad_nlq ctx value -> status = ff_vive_dvmap_bad_nlq
+extern c bad_method ctx value -> status = ff_vive_dvmap_bad_method
+extern c bad_poly ctx value -> status = ff_vive_dvmap_bad_poly
+extern c linear_unsupported ctx -> status = ff_vive_dvmap_linear_unsupported
+extern c bad_mmr ctx value -> status = ff_vive_dvmap_bad_mmr
+
+private fn coefficient gb float_coeff shift signed_result -> value
+  if float_coeff != 0
+    bits = map_read(gb, 32)?
+    let input scale scaled:f32
+    fp.from_bits input bits ?
+    # The denominator is an exact binary32 power of two.
+    scale_bits = (127 + shift) << 23
+    fp.from_bits scale scale_bits ?
+    invoke scale_coefficient input scale scaled ?
+    return map_float_integer(scaled.bits, signed_result)?
+  if signed_result != 0
+    integer = map_se(gb)?
+  else
+    integer = map_ue(gb)?
+  fraction = map_read(gb, shift)?
+  return (integer << shift) | fraction
+
+private fn next_pivot gb depth previous -> pivot
+  delta = map_read(gb, depth)?
+  sum = previous + delta
+  if 65535 < sum return 65535
+  return sum
+
+private fn reshaping_pieces ctx gb mapping float_coeff shift -> status
+  for c in 0..3
+    pieces = map_pieces(mapping, c)?
+    for i in 0..pieces
+      method = map_ue31(gb)?
+      if 1 < method return bad_method(ctx, method)?
+      map_method mapping c i method ?
+      if method == 0
+        power = map_ue31(gb)?
+        if 1 < power return bad_poly(ctx, power)?
+        order = power + 1
+        map_poly_order mapping c i order ?
+        if power == 0
+          linear = map_read(gb, 1)?
+          if linear != 0 return linear_unsupported(ctx)?
+        n = order + 1
+        for k in 0..n
+          value = coefficient(gb, float_coeff, shift, 1)?
+          map_poly_coef mapping c i k value ?
+      else
+        power = map_read(gb, 2)?
+        if 2 < power return bad_mmr(ctx, power)?
+        order = power + 1
+        map_mmr_order mapping c i order ?
+        value = coefficient(gb, float_coeff, shift, 1)?
+        map_mmr_constant mapping c i value ?
+        for j in 0..order
+          for k in 0..7
+            value = coefficient(gb, float_coeff, shift, 1)?
+            map_mmr_coef mapping c i j k value ?
+  return 0
+
+fn dovi_mapping ctx gb previous use_nlq -> status
+  id = map_ue31(gb)?
+  if previous != 0
+    if 15 < id return bad_prev_id(ctx, id)?
+    mapping = map_at(ctx, id)?
+    if mapping == 0
+      id = 0
+      mapping = map_at(ctx, id)?
+    if mapping == 0 return missing_id(ctx, id)?
+    map_select ctx mapping ?
+    return 0
+
+  if 15 < id return bad_map_id(ctx, id)?
+  mapping = map_at(ctx, id)?
+  if mapping == 0
+    mapping = map_alloc(ctx, id)?
+    if mapping == 0 return no_map_memory(ctx)?
+  map_select ctx mapping ?
+  space = map_ue31(gb)?
+  chroma = map_ue31(gb)?
+  map_label mapping id space chroma ?
+
+  float_coeff, shift, bl_depth, el_depth = map_format(ctx)?
+  for c in 0..3
+    extra = map_ue31(gb)?
+    if 7 < extra return bad_pivots(ctx, extra)?
+    count = extra + 2
+    map_pivot_count mapping c count ?
+    pivot = 0
+    for i in 0..count
+      pivot = next_pivot(gb, bl_depth, pivot)?
+      map_pivot mapping c i pivot ?
+
+  if use_nlq != 0
+    method = map_read(gb, 3)?
+    map_nlq_method mapping method ?
+    pivot = 0
+    for i in 0..2
+      pivot = next_pivot(gb, bl_depth, pivot)?
+      map_nlq_pivot mapping i pivot ?
+    if method != 0 return bad_nlq(ctx, method)?
+  else
+    none = 0 - 1
+    map_nlq_method mapping none ?
+
+  x = map_ue(gb)?
+  y = map_ue(gb)?
+  x += 1
+  y += 1
+  map_partitions mapping x y ?
+
+  parsed = reshaping_pieces(ctx, gb, mapping, float_coeff, shift)?
+  if parsed != 0 return parsed
+  if use_nlq != 0
+    for c in 0..3
+      offset = map_read(gb, el_depth)?
+      maximum = coefficient(gb, float_coeff, shift, 0)?
+      slope = coefficient(gb, float_coeff, shift, 0)?
+      threshold = coefficient(gb, float_coeff, shift, 0)?
+      map_nlq mapping c offset maximum slope threshold ?
+  return 0
