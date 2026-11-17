@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg a3dscope, Copyright (c) 2022 Paul B Mahol.
+import ../../../../core/std/native/float_to_int.vive
+places: word
+arithmetic wrapping
+
+private ambient times_pi f64.native_expr from_f32(x0) * bits(0x400921fb54442d18)
+private ambient narrow f32.from_f64
+private ambient sin_cos f32.native_expr [sin(x0), cos(x0)]
+private ambient tint f32.native_expr bits(0x43000000) + bits(0x42fe0000) * x0
+private ambient green f32.native_expr bits(0x43000000) + bits(0x42fe0000) * x0 / x1
+private ambient lateral f32.native_expr x0 - x1 * bits(0x3f000000)
+private ambient distance f32.native_expr bits(0xbdcccccd) + from_i32(x0) * x1
+private ambient point_component f32.native_expr x0*x3 + x1*x4 + x2*x5 + x6
+private ambient screen f32.native_expr (x0 / x1) * x2 + x2
+private ambient color_level f32.native_expr from_i32(x0) * x1
+private ambient positive f32.lt
+
+private fn read_value src:bytes i big -> value:f32
+  raw = src.u32(big)[i << 2]?
+  fp.from_bits value raw ?
+
+private fn component matrix:bytes, col big, x y z:f32 -> result:f32
+  let a b c d:f32
+  invoke read_value matrix col big a ?
+  second = col + 4
+  invoke read_value matrix second big b ?
+  third = col + 8
+  invoke read_value matrix third big c ?
+  fourth = col + 12
+  invoke read_value matrix fourth big d ?
+  invoke point_component x y z a b c d result ?
+
+private fn palette ch chans -> red green_word blue lateral_bits
+  let k count divisor theta sine cosine ratio hue y one:f32
+  let wide:f64
+  fp.of_word k ch
+  fp.of_word count chans
+  fp.from_bits one 0x3f800000 ?
+  divisor = count - one
+  ratio = k / divisor
+  invoke times_pi ratio wide ?
+  invoke narrow wide theta ?
+  invoke sin_cos theta sine cosine ?
+  invoke tint sine hue ?
+  invoke native_f32_trunc_i32 hue r ?
+  drop hue
+  invoke green k divisor hue ?
+  invoke native_f32_trunc_i32 hue g ?
+  drop hue
+  invoke tint cosine hue ?
+  invoke native_f32_trunc_i32 hue b ?
+  invoke lateral k divisor y ?
+  return r, g, b, y.bits
+
+private fn rgba red green_word blue, depth:f32 -> pixel
+  let value:f32
+  invoke color_level red depth value ?
+  invoke native_f32_trunc_i32 value r ?
+  drop value
+  invoke color_level green_word depth value ?
+  invoke native_f32_trunc_i32 value g ?
+  drop value
+  invoke color_level blue depth value ?
+  invoke native_f32_trunc_i32 value b ?
+  drop value
+  invoke color_level 255 depth value ?
+  invoke native_f32_trunc_i32 value a ?
+  pixel = (r & 255) | ((g & 255) << 8) | ((b & 255) << 16) | ((a & 255) << 24)
+
+fn a3dscope_plot signal matrix:bytes edit pixels:mutbytes width height origin stride ch channels hop age big
+  let hw hh half scale n one zero y z x cx cy cw screen_x screen_y depth:f32
+  w = width - 1
+  h = height - 1
+  fp.of_word hw w
+  fp.of_word hh h
+  fp.from_bits half 0x3f000000 ?
+  fp.from_bits one 0x3f800000 ?
+  fp.from_bits zero 0 ?
+  hw *= half
+  hh *= half
+  fp.of_word n hop
+  scale = one / n
+  invoke palette ch channels red green_word blue lateral_bits ?
+  fp.from_bits y lateral_bits ?
+  i = signal.len >> 2
+  distance_index = hop * age
+  while i
+    i -= 1
+    negative = 0 - distance_index
+    invoke distance negative scale z ?
+    invoke read_value signal i big x ?
+    invoke component matrix 0 big x y z cx ?
+    invoke component matrix 1 big x y z cy ?
+    invoke component matrix 3 big x y z cw ?
+    invoke screen cx cw hw screen_x ?
+    invoke screen cy cw hh screen_y ?
+    invoke native_f32_trunc_i32 screen_x px ?
+    invoke native_f32_trunc_i32 screen_y py ?
+    if px < width && py < height
+      depth = one / cw
+      if !positive(zero, depth)?
+        drop depth
+        fp.from_bits depth 0 ?
+      if positive(one, depth)?
+        drop depth
+        fp.from_bits depth 0x3f800000 ?
+      invoke rgba red green_word blue depth color ?
+      pos = origin + py * stride + (px << 2)
+      pixels.u32le[pos] = color
+      drop depth, color
+    distance_index += 1
+    drop z, x, cx, cy, cw, screen_x, screen_y, px, py

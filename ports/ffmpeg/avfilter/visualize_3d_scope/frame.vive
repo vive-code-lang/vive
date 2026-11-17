@@ -1,0 +1,58 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg a3dscope, Copyright (c) 2022 Paul B Mahol.
+import ../../../../core/std/byte_ranges.vive
+places: word
+arithmetic wrapping
+
+extern c allocate job = v3d_allocate
+extern c keep job input = v3d_keep
+extern c metadata job input = v3d_metadata
+extern c clear job = v3d_clear
+extern c camera job = v3d_camera
+extern c channels job age -> number = v3d_channels
+extern c plot job age channel = v3d_plot
+extern c context job -> ctx = v3d_context
+extern c free_slot ctx index = v3d_free_slot
+extern c move_slot ctx from to = v3d_move_slot
+extern c release_raw frame = v3d_release_raw
+extern c release_output job = v3d_release_output
+extern c deliver job -> status = v3d_deliver
+
+fn a3dscope_clear edit pixels:mutbytes width height origin stride
+  row = width << 2
+  for y in 0..height
+    byte_fill(edit pixels, origin + y * stride, row, 0)?
+
+fn a3dscope_close ctx
+  for i in 0..60
+    invoke free_slot ctx i either
+
+fn a3dscope_picture job input length oom -> status
+  invoke allocate job else exhausted
+  invoke context job ctx ?
+  invoke keep job input either
+  invoke metadata job input either
+  invoke clear job else refused
+  invoke camera job else refused
+  age = length
+  while age
+    age -= 1
+    invoke channels job age count else refused
+    for ch in 0..count
+      invoke plot job age ch else refused
+    drop count
+  invoke free_slot ctx 59 either
+  i = 59
+  while i
+    prev = i - 1
+    invoke move_slot ctx prev i either
+    i = prev
+  invoke deliver job status ?
+  return
+  refused:
+  invoke free_slot ctx 0 either
+  invoke release_output job either
+  fail
+  exhausted:
+  invoke release_raw input either
+  return oom
