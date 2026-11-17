@@ -1,0 +1,84 @@
+--- a/configure
++++ b/configure
+@@ -281,4 +281,5 @@
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
++  --enable-libvive-caf     use checked CAF demuxing and muxing [no]
+   --enable-libssh          enable SFTP protocol via libssh [no]
+   --enable-libsvtav1       enable AV1 encoding via SVT [no]
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_caf
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_caf       && { require libvive_caf caf/input_abi.h vive_caf_demux_probe -lvive_caf;
++                               avformat_extralibs="$avformat_extralibs libvive_caf_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/caf.c
++++ b/libavformat/caf.c
+@@ -25,4 +25,5 @@
+  */
+ 
++#include "config.h"
+ #include "avformat.h"
+ #include "internal.h"
+@@ -32,4 +33,7 @@
+  * Known codec tags for CAF
+  */
++#if CONFIG_LIBVIVE_CAF
++#include <caf/tags.h>
++#else
+ const AVCodecTag ff_codec_caf_tags[] = {
+     { AV_CODEC_ID_AAC,             MKTAG('a','a','c',' ') },
+@@ -81,2 +85,3 @@
+ 
+ const AVCodecTag *const ff_caf_codec_tags_list[] = { ff_codec_caf_tags, NULL };
++#endif
+--- a/libavformat/cafdec.c
++++ b/libavformat/cafdec.c
+@@ -26,4 +26,5 @@
+  */
+ 
++#include "config.h"
+ #include <inttypes.h>
+ 
+@@ -57,4 +58,9 @@
+ } CafContext;
+ 
++#if CONFIG_LIBVIVE_CAF
++#include <caf/packets_host.h>
++#include <caf/demux_host.h>
++#include <caf/demux_format.h>
++#else
+ static int probe(const AVProbeData *p)
+ {
+@@ -594,2 +600,3 @@
+     .read_seek      = read_seek,
+ };
++#endif
+--- a/libavformat/cafenc.c
++++ b/libavformat/cafenc.c
+@@ -20,4 +20,5 @@
+  */
+ 
++#include "config.h"
+ #include <stdint.h>
+ 
+@@ -43,4 +44,8 @@
+ } CAFContext;
+ 
++#if CONFIG_LIBVIVE_CAF
++#include <caf/mux_host.h>
++#include <caf/mux_format.h>
++#else
+ static uint32_t codec_flags(enum AVCodecID codec_id) {
+     switch (codec_id) {
+@@ -336,2 +341,3 @@
+     .p.codec_tag    = ff_caf_codec_tags_list,
+ };
++#endif

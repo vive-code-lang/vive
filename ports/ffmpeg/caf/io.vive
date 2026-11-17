@@ -1,0 +1,36 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# CAF reader's AVIO interface. Word statuses preserve signed FFmpeg errors.
+places: word
+arithmetic wrapping
+extern c native_cd_uint job width -> value = ff_vive_cafd_uint
+extern c native_cd_tell job -> offset = ff_vive_cafd_tell
+extern c native_cd_eof job -> eof = ff_vive_cafd_eof
+extern c native_cd_seekable job -> yes = ff_vive_cafd_seekable
+extern c native_cd_skip job offset = ff_vive_cafd_skip
+extern c native_cd_seek job offset = ff_vive_cafd_seek
+extern c native_cd_error job -> error = ff_vive_cafd_error
+extern c native_cd_log job reason a b = ff_vive_cafd_log
+
+fn cd_uint job width -> value
+  return native_cd_uint(job, width)?
+
+fn cd_tell job -> offset
+  return native_cd_tell(job)?
+
+fn cd_eof job -> eof
+  return native_cd_eof(job)?
+
+fn cd_seekable job -> yes
+  return native_cd_seekable(job)?
+
+fn cd_skip job offset
+  native_cd_skip(job, offset)?
+
+fn cd_seek job offset
+  native_cd_seek(job, offset)?
+
+fn cd_error job -> error
+  return native_cd_error(job)?
+
+fn cd_log job reason a b
+  native_cd_log(job, reason, a, b)?
