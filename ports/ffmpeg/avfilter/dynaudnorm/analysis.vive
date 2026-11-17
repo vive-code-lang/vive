@@ -1,0 +1,155 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import history.vive
+import samples.vive
+import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/byte_ranges.vive
+places opts weights:bytes
+places channels_data:mutbytes
+places: word
+arithmetic wrapping
+
+extern c bypass job channel -> skip = vdyn_bypass
+extern c measure_plane job channel mask peak energy -> p s = vdyn_measure
+extern c dc_plane job channel old first skip -> after = vdyn_dc
+extern c compress_plane job channel from to = vdyn_compress
+extern c slide_window job channel length advance = vdyn_slide
+extern c select_window job use -> samples = vdyn_select_window
+extern c evaluate job channel counter channels time rate peak -> gain = vdyn_evaluate
+extern c run_stats job jobs = vdyn_parallel_analysis
+extern c update_channel job channel = vdyn_update_channel
+extern c amplify_channel job channel = vdyn_amplify_channel
+extern c amplify_plane job channel previous next = vdyn_amplify
+
+fn dyna_window src:bytes, window:mutbytes, length advance:word
+  if length == advance
+    byte_count = min(length << 3,src.len)
+    invoke byte_copy_into src[0,byte_count] window[0,byte_count] ?
+    return
+  offset = (length - advance) << 3
+  byte_move(edit window,advance << 3,0,offset)?
+  size = src.len
+  invoke byte_copy_into src[0,size] window[offset,size] ?
+  tail = (advance << 3) - size
+  byte_fill(edit window,offset + size,tail,0)?
+
+private fn collect job first end mask -> peak energy
+  p = 0x3cb0000000000000
+  s = 0
+  for ch in first..end
+    measure_plane job ch mask p s next_peak next_energy ?
+    p, s = next_peak, next_energy
+    drop next_peak, next_energy
+  return p, s
+
+private fn expression job which sn channels rate peak -> value
+  let ch counter total hz t:f64
+  ambient_f64_from_i32 which ch ?
+  ambient_f64_from_i64 sn counter ?
+  ambient_f64_from_u32 channels total ?
+  ambient_f64_from_u32 rate hz ?
+  ambient_f64_div counter hz t ?
+  ch_bits, count_bits, total_bits = ch.bits, counter.bits, total.bits
+  time_bits, hz_bits = t.bits, hz.bits
+  evaluate job ch_bits count_bits total_bits time_bits hz_bits peak value ?
+
+private fn local_gain job opts which n channels sn rate -> gain gate
+  first = 0
+  end = channels
+  if which != 0xffffffffffffffff
+    first = which
+    end = which + 1
+  goal_rms = opts.u64le[8]?
+  mask = 1
+  if goal_rms > 0x3cb0000000000000
+    mask = 3
+  collect job first end mask peak energy ?
+  expr = opts.u64le[72]?
+  value = 0
+  if expr
+    value = expression(job,which,sn,channels,rate,peak)?
+  count = (end - first) * n
+  target = opts.u64le[0]?
+  max_gain = opts.u64le[16]?
+  threshold = opts.u64le[32]?
+  dyna_local_gain peak energy count target goal_rms max_gain threshold value expr gain gate ?
+
+fn dyna_update_one job, channel:mutbytes, weights opts:bytes, which n channels sn rate:word
+  local_gain job opts which n channels sn rate gain gate ?
+  size = opts.u64le[40]?
+  alternate = opts.u64le[48]?
+  dyna_history_update channel weights size alternate gain gate ?
+
+fn dyna_emit_one job, channel:mutbytes, which enabled:word
+  dyna_pop_gain channel previous after ?
+  bypass job which skip ?
+  if enabled && !skip
+    amplify_plane job which previous after ?
+
+fn dyna_slice job mode channels id jobs
+  first = (channels * id) / jobs
+  end = (channels * (id + 1)) / jobs
+  for ch in first..end
+    if mode
+      amplify_channel job ch ?
+    else
+      update_channel job ch ?
+
+private fn apply_dc job channels_data channels span first
+  for ch in 0..channels
+    at = ch * span + 8
+    old = channels_data.u64le[at]?
+    bypass job ch skip ?
+    dc_plane job ch old first skip after ?
+    channels_data.u64le[at] = after
+    drop skip, after
+
+private fn compression job channels_data channels span count first factor coupled
+  if coupled
+    old = channels_data.u64le[16]?
+    collect job 0 channels 2 unused energy ?
+    n = channels * count
+    dyna_compression_setup energy n factor old first 1 after prev actual ?
+    channels_data.u64le[16] = after
+    for ch in 0..channels
+      bypass job ch skip ?
+      if !skip
+        compress_plane job ch prev actual ?
+      drop skip
+    return
+  for ch in 0..channels
+    at = ch * span + 16
+    old = channels_data.u64le[at]?
+    end = ch + 1
+    collect job ch end 2 ignored power ?
+    dyna_compression_setup power count factor old first 0 new old_actual new_actual ?
+    channels_data.u64le[at] = new
+    bypass job ch excluded ?
+    if !excluded
+      compress_plane job ch old_actual new_actual ?
+    drop ignored, power, new, old_actual, new_actual, excluded
+
+fn dyna_analysis job channels_data weights opts count channels length advance sn rate threads
+  span = channels_data.len / channels
+  invoke dyna_history_count channels_data[0,span] 0 stored ?
+  first = stored == 0
+  dc = opts.u64le[64]?
+  if dc
+    apply_dc job channels_data channels span first ?
+  factor = opts.u64le[24]?
+  coupled = opts.u64le[56]?
+  if factor > 0x3cb0000000000000
+    compression job channels_data channels span count first factor coupled ?
+  for ch in 0..channels
+    slide_window job ch length advance ?
+  use = length != advance
+  select_window job use n ?
+  if coupled
+    local_gain job opts 0xffffffffffffffff n channels sn rate gain gate ?
+    size = opts.u64le[40]?
+    alternate = opts.u64le[48]?
+    for ch in 0..channels
+      at = ch * span
+      invoke dyna_history_update channels_data[at,span] weights size alternate gain gate ?
+    return
+  jobs = min(channels,threads)
+  run_stats job jobs ?
