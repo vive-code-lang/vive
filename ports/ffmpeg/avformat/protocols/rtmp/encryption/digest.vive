@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# RTMP handshakes authenticate all but the 32-byte digest field.
+places: word
+places dst:mutbytes
+arithmetic wrapping
+
+extern c noescape hmac_open key:bytes -> ctx = ff_vive_rtmpe_hmac_open
+extern c noescape hmac_feed ctx, part:bytes = ff_vive_rtmpe_hmac_feed
+extern c noescape hmac_close ctx edit dst = ff_vive_rtmpe_hmac_close
+
+fn rtmp_digest_pos data:bytes off modulo added -> pos
+  return ((data[off] + data[off + 1] + data[off + 2] + data[off + 3]) % modulo) + added
+
+fn rtmp_digest data key:bytes edit dst, gap no_memory -> status
+  ctx = hmac_open(key)?
+  if ctx == 0 return no_memory
+  if gap != 0 && gap >> 63 == 0
+    invoke hmac_feed(ctx, data[0,gap]) ?
+    tail = gap + 32
+    length = data.len - tail
+    invoke hmac_feed(ctx, data[tail,length]) ?
+  else
+    hmac_feed ctx data ?
+  hmac_close(ctx, edit dst)?
+  return 0

@@ -1,0 +1,115 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../http/text.vive
+places: word
+arithmetic wrapping
+extern c tracked_id job index -> same = ff_vive_rtmp_tracked_id
+extern c tracked_take job index = ff_vive_rtmp_tracked_take
+extern c tracked_grow job capacity -> result = ff_vive_rtmp_tracked_grow
+extern c tracked_save job = ff_vive_rtmp_tracked_save
+fn rtmp_track_add job used capacity no_mem -> result
+  if used + 1 > capacity
+    ret = tracked_grow(job, (used + 1) * 2)?
+    if ret >> 63 != 0 return ret
+  tracked_save job else failed
+  return 0
+  failed:
+  return no_mem
+fn rtmp_track_find job count
+  at = 0
+  while at < count
+    if tracked_id(job, at)? != 0
+      tracked_take job at ?
+      return
+    at += 1
+extern c track_packet job -> result = ff_vive_rtmp_track_packet
+extern c packet_wire job -> result = ff_vive_rtmp_packet_wire
+extern c packet_dispose job = ff_vive_rtmp_packet_dispose
+fn rtmp_send job type track -> result
+  ret = 0
+  if type == 20 && track != 0
+    ret = track_packet(job)?
+  if ret >> 63 == 0
+    ret = packet_wire(job)?
+  packet_dispose job ?
+  return ret
+
+extern c follow job command use_subscribe -> result = ff_vive_rtmp_follow
+extern c number_response job duration = ff_vive_rtmp_number_response
+fn rtmp_result job, method:bytes input live subscribe -> result
+  if http_equal(method, "connect", 0)? != 0
+    if input == 0
+      released = follow(job, 0, 0)?
+      if released >> 63 != 0 return released
+      published = follow(job, 1, 0)?
+      if published >> 63 != 0 return published
+    else
+      window = follow(job, 13, 0)?
+      if window >> 63 != 0 return window
+    made = follow(job, 3, 0)?
+    if made >> 63 != 0 return made
+    if input != 0 && (subscribe != 0 || live == 0xffffffffffffffff)
+      return follow(job, 15, subscribe)?
+    return made
+  if http_equal(method, "createStream", 0)? != 0
+    number_response job 0 ?
+    if input == 0 return follow(job, 10, 0)?
+    if live != 0xffffffffffffffff
+      length = follow(job, 5, 0)?
+      if length >> 63 != 0 return length
+    played = follow(job, 7, 0)?
+    if played >> 63 != 0 return played
+    return follow(job, 6, 0)?
+  if http_equal(method, "getStreamLength", 0)? != 0
+    number_response job 1 ?
+  return 0
+
+extern c action job code -> status = ff_vive_rtmp_invoke_action
+fn rtmp_invoke job, data:bytes -> result
+  if data.len < 3 return 0
+  at, width = 3, 0
+  if data[0] == 2
+    width = data.u16be[1]
+  else if data[0] == 12 && data.len >= 5
+    width, at = data.u32be[1], 5
+  else
+    return 0
+  if width > data.len - at return 0
+  static for (name, code) in [("_error",0),("_result",1),("onStatus",2),("onBWDone",3),("releaseStream",4),("FCPublish",4),("publish",4),("play",4),("_checkbw",4),("createStream",4)]
+    invoke http_equal(data[at,width], name, 0, eq) ?
+    if eq != 0 return action(job, code)?
+  return 0
+
+fn rtmp_status_code code:bytes -> state
+  static for (name, phase) in [("NetStream.Play.Start",3),("NetStream.Play.Stop",8),("NetStream.Play.UnpublishNotify",8),("NetStream.Publish.Start",5),("NetStream.Seek.Notify",3)]
+    if http_equal(code, name, 0)? != 0 return phase
+  return 0
+extern c description job -> found = ff_vive_rtmp_description
+extern c auth_failure job -> status = ff_vive_rtmp_auth_failure
+extern c invoke_retry job = ff_vive_rtmp_invoke_retry
+extern c report_error job level = ff_vive_rtmp_report_error
+fn rtmp_invoke_failure job, method:bytes live unknown -> result
+  if description(job)? == 0 return 0
+  ret, level = unknown, 0
+  static for historical in ["_checkbw","releaseStream","FCSubscribe","FCPublish"]
+    if http_equal(method, historical, 0)? != 0
+      report_error job 1 ?
+      return 0
+  if http_equal(method, "getStreamLength", 0)? != 0
+    level = if live == 0 then 1 else 2
+    ret = 0
+  else if http_equal(method, "connect", 0)? != 0
+    ret = auth_failure(job)?
+    if ret == 0
+      invoke_retry job ?
+      level = 3
+  report_error job level ?
+  return ret
+
+# A result contains the command, transaction number, null placeholder and a
+# number. FFmpeg's byte reader returns zero when an eight-byte payload is short.
+fn rtmp_numeric_result data:bytes invalid -> status bits
+  if data.len < 10 || data[0] != 2 || data.u16be[1] != 7 return invalid, 0
+  invoke http_equal(data[3,7], "_result", 0, match) ?
+  if match == 0 || data.len < 21 || data[10] != 0 || data[19] != 5 || data[20] != 0 return invalid, 0
+  if data.len < 29 return 0, 0
+  return 0, data.u64be[21]

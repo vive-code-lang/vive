@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../http/text.vive
+places: word
+arithmetic wrapping
+
+extern c noescape hs_read job edit dst:mutbytes -> result = ff_vive_rtmp_hs_read
+extern c noescape hs_write job, src:bytes -> result = ff_vive_rtmp_hs_write
+extern c noescape hs_random job edit dst:mutbytes secure = ff_vive_rtmp_hs_random
+extern c hs_notice job event value = ff_vive_rtmp_hs_notice
+extern c hs_digest job src start length skipped key key_at key_len output at -> result = ff_vive_rtmp_hs_digest
+extern c hs_encrypt job stage value -> result = ff_vive_rtmp_hs_encrypt
+extern c hs_proof job -> result = ff_vive_rtmp_hs_proof
+
+private fn digest_at data:bytes base -> offset
+  read = base + 1
+  sum = data[read] + data[read + 1] + data[read + 2] + data[read + 3]
+  return base + 4 + sum % 728
+
+# Buffer IDs identify the three flight buffers, digest scratch, signature and
+# protocol keys in the order declared by the native handshake frame.
+private fn validate job, server:bytes digest:bytes base -> offset
+  pos = digest_at(server, base)?
+  ret = hs_digest(job, 1, 1, 1536, pos, 6, 0, 36, 3, 0)?
+  if ret >> 63 != 0 return ret
+  at = pos + 1
+  invoke http_equal(server[at,32], digest, 0, same) ?
+  if same == 0 return 0
+  return pos
+
+fn rtmp_client_handshake job edit hello server challenge digest signature:mutbytes, secure input swf io_error -> result
+  hello[0] = 3
+  hello.u32be[1] = 0
+  hello.u32be[5] = 0x09007c02
+  invoke hs_random(job, hello[9,1528], 0) ?
+  base = 8
+  if secure != 0
+    hello[0] = 6
+    hello.u32be[5] = 0x80000302
+    base = 772
+    r = hs_encrypt(job, 0, 0)?
+    if r >> 63 != 0 return r
+  client = digest_at(hello, base)?
+  ret = hs_digest(job, 0, 1, 1536, client, 5, 0, 30, 0, client + 1)?
+  if ret >> 63 != 0 return ret
+  ret = hs_write(job, hello)?
+  if ret >> 63 != 0
+    hs_notice job 0 0 ?
+    return ret
+  ret = hs_read(job, edit server)?
+  if ret >> 63 == 0
+    ret = hs_read(job, edit challenge)?
+  if ret >> 63 != 0
+    hs_notice job 1 0 ?
+    return ret
+  hs_notice job 2 0 ?
+  if input != 0 && server[5] >= 3
+    kind = 0
+    offset = validate(job, server, digest, 772)?
+    if offset == 0
+      kind = 1
+      offset = validate(job, server, digest, 8)?
+    if offset >> 63 != 0 return offset
+    if offset == 0
+      hs_notice job 3 0 ?
+      return io_error
+    if swf != 0
+      ret = hs_proof(job)?
+      if ret >> 63 != 0 return ret
+    ret = hs_digest(job, 0, client + 1, 32, 0, 6, 0, 68, 3, 0)?
+    if ret >> 63 != 0 return ret
+    ret = hs_digest(job, 2, 0, 1504, 0, 3, 0, 32, 4, 0)?
+    if ret >> 63 != 0 return ret
+    if secure != 0
+      ret = hs_encrypt(job, 1, kind)?
+      if ret >> 63 != 0 return ret
+      ret = hs_encrypt(job, 2, server[0])?
+      if ret >> 63 != 0 return ret
+    invoke http_equal(challenge[1504,32], signature, 0, verified) ?
+    if verified == 0
+      hs_notice job 4 0 ?
+      return io_error
+    invoke hs_random(job, hello[0,1536], 0) ?
+    ret = hs_digest(job, 1, offset + 1, 32, 0, 5, 0, 62, 3, 0)?
+    if ret >> 63 != 0 return ret
+    ret = hs_digest(job, 0, 0, 1504, 0, 3, 0, 32, 0, 1504)?
+    if ret >> 63 != 0 return ret
+    if secure != 0
+      ret = hs_encrypt(job, 3, server[0])?
+      if ret >> 63 != 0 return ret
+    invoke hs_write(job, hello[0,1536], sent) ?
+    ret = sent
+  else
+    if secure != 0
+      ret = hs_encrypt(job, 1, 1)?
+      if ret >> 63 != 0 return ret
+      if server[0] == 9
+        ret = hs_encrypt(job, 2, 9)?
+        if ret >> 63 != 0 return ret
+    invoke hs_write(job, server[1,1536], echoed) ?
+    ret = echoed
+  if ret >> 63 != 0 return ret
+  if secure != 0
+    ret = hs_encrypt(job, 4, 0)?
+    if ret >> 63 != 0 return ret
+  return 0
+
+private fn receive job edit data:mutbytes io_error invalid -> result
+  n = hs_read(job, edit data)?
+  if n >> 63 != 0 || n == 0 return io_error
+  if n != data.len
+    hs_notice job 8 n ?
+    return invalid
+  return 0
+
+private fn send job, data:bytes io_error -> result
+  n = hs_write(job, data)?
+  if n != data.len
+    hs_notice job 9 n ?
+    return io_error
+  return 0
+
+fn rtmp_server_handshake job edit client server scratch:mutbytes, io_error invalid -> result
+  invoke hs_read(job, scratch[0,1], version) ?
+  if version == 0 || version >> 63 != 0
+    hs_notice job 5 0 ?
+    return io_error
+  if scratch[0] != 3
+    hs_notice job 6 0 ?
+    return io_error
+  invoke hs_write(job, scratch[0,1], replied) ?
+  if replied == 0 || replied >> 63 != 0
+    hs_notice job 7 0 ?
+    return io_error
+  ret = receive(job, edit client, io_error, invalid)?
+  if ret != 0
+    hs_notice job 10 0 ?
+    return ret
+  epoch = client.u32be[0]
+  server.u32be[0] = epoch
+  server.u32be[4] = 0
+  invoke hs_random(job, server[8,1528], 1) ?
+  ret = send(job, server, io_error)?
+  if ret != 0
+    hs_notice job 11 0 ?
+    return ret
+  client.u32be[4] = 0
+  ret = send(job, client, io_error)?
+  if ret != 0
+    hs_notice job 12 0 ?
+    return ret
+  ret = receive(job, edit scratch, io_error, invalid)?
+  if ret != 0
+    hs_notice job 13 0 ?
+    return ret
+  if scratch.u32be[0] != epoch
+    hs_notice job 14 0 ?
+  invoke http_equal(scratch[8,1528], server[8,1528], 0, equal) ?
+  if equal == 0
+    hs_notice job 15 0 ?
+  return 0

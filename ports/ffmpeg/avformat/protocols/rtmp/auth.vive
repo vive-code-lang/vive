@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../http/text.vive
+import ../../../../../core/std/byte_search.vive
+places: word
+arithmetic wrapping
+extern c auth_note job event at = ff_vive_rtmp_auth_note
+extern c auth_field job key pos = ff_vive_rtmp_auth_field
+extern c auth_setup job -> result = ff_vive_rtmp_auth_setup
+extern c auth_md5 job op key = ff_vive_rtmp_auth_md5
+extern c noescape auth_literal job output, src:bytes = ff_vive_rtmp_auth_literal
+extern c auth_value job output key = ff_vive_rtmp_auth_value
+extern c auth_reset job = ff_vive_rtmp_auth_reset
+extern c auth_mode job begin width = ff_vive_rtmp_auth_mode
+extern c auth_complete job = ff_vive_rtmp_auth_complete
+extern c auth_data job -> opaque challenge nonce = ff_vive_rtmp_auth_data
+
+private fn append job, text:bytes
+  auth_literal(job, 1, text)?
+private fn hash job, text:bytes
+  auth_literal(job, 0, text)?
+private fn adobe job opaque challenge
+  auth_md5 job 0 0 ?
+  auth_value job 0 1 ?
+  auth_value job 0 2 ?
+  auth_value job 0 9 ?
+  auth_md5 job 1 6 ?
+  auth_md5 job 0 0 ?
+  auth_value job 0 6 ?
+  if opaque != 0
+    auth_value job 0 3 ?
+  else if challenge != 0
+    auth_value job 0 4 ?
+  auth_value job 0 8 ?
+  auth_md5 job 1 6 ?
+  append(job, "?authmod=adobe&user=")?
+  auth_value job 1 1 ?
+  append(job, "&challenge=")?
+  auth_value job 1 8 ?
+  append(job, "&response=")?
+  auth_value job 1 6 ?
+  if opaque != 0
+    append(job, "&opaque=")?
+    auth_value job 1 3 ?
+
+private fn llnw job, app:bytes nonce
+  auth_md5 job 0 0 ?
+  auth_value job 0 1 ?
+  hash(job, ":live:")?
+  auth_value job 0 9 ?
+  auth_md5 job 2 6 ?
+  auth_md5 job 0 0 ?
+  hash(job, "publish:/")?
+  hash(job, app)?
+  if byte_find(app, 0, 47)? == app.len
+    hash(job, "/_definst_")?
+  auth_md5 job 2 7 ?
+  auth_md5 job 0 0 ?
+  auth_value job 0 6 ?
+  hash(job, ":")?
+  if nonce != 0
+    auth_value job 0 5 ?
+  hash(job, ":00000001:")?
+  auth_value job 0 8 ?
+  hash(job, ":auth:")?
+  auth_value job 0 7 ?
+  auth_md5 job 2 6 ?
+  append(job, "?authmod=llnw&user=")?
+  auth_value job 1 1 ?
+  append(job, "&nonce=")?
+  if nonce != 0
+    auth_value job 1 5 ?
+  else
+    append(job, "(null)")?
+  append(job, "&cnonce=")?
+  auth_value job 1 8 ?
+  append(job, "&nc=00000001&response=")?
+  auth_value job 1 6 ?
+
+fn rtmp_authenticate job, desc app:bytes edit query:mutbytes, has_user has_password tried unknown -> result
+  found = http_find(desc, 0, "authmod=adobe", 0)?
+  if found == desc.len
+    found = http_find(desc, 0, "authmod=llnw", 0)?
+  if found == desc.len
+    auth_note job 0 0 ?
+    return unknown
+  m = found + 8
+  stop = byte_find(desc, m, 32)?
+  width = min(stop - m, 14)
+  auth_mode job m width ?
+  if has_user == 0 || has_password == 0
+    auth_note job 1 0 ?
+    return unknown
+  if http_find(desc, 0, "?reason=authfailed", 0)? < desc.len
+    auth_note job 2 0 ?
+    return unknown
+  if http_find(desc, 0, "?reason=nosuchuser", 0)? < desc.len
+    auth_note job 3 0 ?
+    return unknown
+  if tried != 0
+    auth_note job 4 0 ?
+    return unknown
+  auth_reset job ?
+  if http_find(desc, 0, "code=403 need auth", 0)? < desc.len
+    append(job, "?authmod=")?
+    auth_value job 1 0 ?
+    append(job, "&user=")?
+    auth_value job 1 10 ?
+    return 0
+  reason = http_find(desc, 0, "?reason=needauth", 0)?
+  if reason == desc.len
+    auth_note job 5 0 ?
+    return unknown
+  start = reason + 1
+  amt = desc.len - start
+  invoke http_append(query, 0, desc[start,amt], end) ?
+  at = 0
+  while at <= end
+    sep = at
+    eq = at
+    while sep < end
+      guard query[sep] != 0 && query[sep] != 38 else segment
+      sep += 1
+    segment:
+    while eq < end
+      guard query[eq] != 0 && query[eq] != 61 else equals
+      eq += 1
+    equals:
+    has_next = if sep < end && query[sep] == 38 then 1 else 0
+    has_value = if eq < end && query[eq] == 61 then 1 else 0
+    if has_next != 0
+      query[sep] = 0
+    if has_value != 0
+      query[eq] = 0
+      n = min(eq, sep) - at
+      code = 0
+      static for (key, id) in [("user",1),("salt",2),("opaque",3),("challenge",4),("nonce",5)]
+        invoke http_equal(query[at,n], key, 0, equal) ?
+        if equal != 0
+          code = id
+        drop equal
+      if code == 0
+        auth_note job 6 at ?
+      else
+        auth_field(job, code, eq + 1)?
+    else
+      auth_note job 7 at ?
+    if has_next == 0
+      goto parsed
+    at = sep + 1
+  parsed:
+  ret = auth_setup(job)?
+  if ret >> 63 != 0 return ret
+  auth_data job opaque challenge nonce ?
+  invoke http_equal(desc[m,width], "adobe", 0, use_adobe) ?
+  if use_adobe != 0
+    adobe job opaque challenge ?
+  else
+    llnw(job, app, nonce)?
+  auth_complete job ?
+  return 0
