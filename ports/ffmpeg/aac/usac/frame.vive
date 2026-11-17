@@ -1,0 +1,77 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# USAC frame control, adapted from FFmpeg 8.1.1, copyright 2024 Lynne.
+places: word
+arithmetic wrapping
+
+extern c frame_begin job -> independent elements = ff_vive_usac_frame_begin
+extern c frame_element job index -> kind = ff_vive_usac_frame_element
+extern c frame_core job index kind id independent channels ! reason = ff_vive_usac_frame_core
+extern c frame_extension job index ! reason = ff_vive_usac_frame_extension
+extern c frame_output job -> short ratio_index configured data = ff_vive_usac_frame_output
+extern c frame_lock job samples = ff_vive_usac_frame_lock
+extern c frame_publish job samples independent = ff_vive_usac_frame_publish
+extern c frame_missing job -> reason = ff_vive_usac_frame_missing
+extern c frame_mono job -> mode stereo = ff_vive_usac_frame_mono
+extern c frame_alias job lane = ff_vive_usac_frame_alias
+extern c reset_elements job -> elements = ff_vive_usac_reset_elements
+extern c reset_kind job index -> kind = ff_vive_usac_reset_kind
+extern c reset_channels job index kind id channels = ff_vive_usac_reset_channels
+
+private fn frame_slot kind edit single pair lfe -> id channels
+  if kind == 0
+    temp = single
+    single += 1
+    return temp, 1
+  if kind == 1
+    temp = pair
+    pair += 1
+    return temp, 2
+  temp = lfe
+  lfe += 1
+  return temp, 1
+
+fn usac_reset job
+  elements = reset_elements(job)?
+  single = pair = lfe = i = 0
+  while i < elements
+    kind = reset_kind(job, i)?
+    if kind != 3
+      frame_slot kind single pair lfe id channels ?
+      reset_channels job i kind id channels ?
+      drop id, channels
+    i += 1
+
+fn usac_frame job -> status
+  frame_begin job independent elements ?
+  single = pair = lfe = i = 0
+  # Preroll may replace the current output configuration and element count.
+  while i < elements
+    kind = frame_element(job, i)?
+    if kind == 3
+      frame_extension job i status else done
+    else
+      frame_slot kind single pair lfe id channels ?
+      frame_core job i kind id independent channels status else done
+      drop id, channels
+    i += 1
+    elements = reset_elements(job)?
+  frame_output job short ratio_index configured data ?
+  samples = 0
+  if single || pair || lfe
+    samples = if short then 768 else 1024
+    if ratio_index == 2
+      samples = samples * 8 / 3
+    if ratio_index == 3
+      samples *= 2
+    if configured
+      frame_lock job samples ?
+  if samples && !data
+    return frame_missing(job)?
+  frame_publish job samples independent ?
+  if single == 2
+    frame_mono job mode stereo ?
+    if stereo && mode in [1, 2]
+      lane = 2 - mode
+      frame_alias job lane ?
+  status = 0
+  done:
