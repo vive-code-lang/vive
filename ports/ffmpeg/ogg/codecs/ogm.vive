@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-import integer.vive
+import ../../../../core/std/ascii_signed.vive
 
 # Kinds are data, ignored header, video, audio, text and Vorbis comment.
 # The offset/size pair borrows the four-byte WAV tag or the comment body.
@@ -66,7 +66,7 @@ fn ogg_ogm_header(packet:bytes) -> kind:word, tag:word, offset:word, size:word
 
 fn ogg_ogm_audio_tag(edit field:bytes) -> tag:word
   let next value overflow:word
-  invoke ff_integer_base(field, 0, 0x7fffffffffffffff, 0, 16, next, value, overflow) ?
+  invoke ascii_signed(field, 0, 16, next, value, overflow) ?
   tag = value & 0xffffffff
   return
 

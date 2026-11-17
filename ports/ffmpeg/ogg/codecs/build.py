@@ -10,7 +10,7 @@ HERE = Path(__file__).resolve().parent
 MODULES = {
     'celt': {'celt_controller': ('read',)},
     'dirac': {'dirac_controller': ('read', 'read_old', 'granule', 'old_granule')},
-    'ogm': {'ogm': ('header', 'audio_tag', 'parser', 'clock', 'format', 'packet', 'dshow')},
+    'ogm': {'ogm_controller': ('read', 'read_dshow', 'payload')},
     'skeleton': {'skeleton_controller': ('read',)},
     'speex': {'speex_controller': ('read', 'timing')},
     'theora': {'theora_controller': ('read', 'position', 'timing', 'extra')},
