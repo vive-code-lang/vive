@@ -3392,5 +3392,14 @@
       "bytes": 39466,
       "source_revision": "91d17843b6a31b900574bc94b9a9d08c75aff8cf"
     }
+  ],
+  "logical-surface-row-copies-scalar-uses-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-row-copies-scalar-uses-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 94397,
+      "source_revision": "ce3702bf6f4dccaeaeb42153fbba894130b14ff5"
+    }
   ]
 }

@@ -887,3 +887,26 @@
 /field-recovery/summary.json
 /field-recovery/xeon-objects.txt
 # end
+
+# evidence-2026-11-05/logical-surface-row-copies-scalar-uses-20261117.tar.gz
+/row-copies/admission.txt
+/row-copies/changed-suite-workers.json
+/row-copies/complete-count.txt
+/row-copies/composed-objects.json
+/row-copies/exports.json
+/row-copies/initial-objects.json
+/row-copies/m5-objects.json
+/row-copies/m5-suite.json
+/row-copies/maintained-rows.json
+/row-copies/objects.py
+/row-copies/rectangle-clock.c
+/row-copies/rectangle-measurements.py
+/row-copies/rectangle-trial.py
+/row-copies/registered-admission.json
+/row-copies/root-cohorts.txt
+/row-copies/separate-check-m5.json
+/row-copies/separate-check-xeon.json
+/row-copies/uses.lean
+/row-copies/xeon-objects.json
+/row-copies/xeon-suite.json
+# end
