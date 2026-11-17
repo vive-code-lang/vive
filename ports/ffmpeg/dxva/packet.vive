@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../../core/std/byte_copy.vive
+
+places: word
+arithmetic wrapping
+
+# Legacy decoder buffers include up to the next 128-byte boundary, including
+# a full padding unit for aligned payloads. D3D12 submits the original size.
+fn dxva_write_bitstream packet:bytes, output:mutbytes, padded -> written fits
+  n = packet.len
+  if n > output.len return 0, 0
+  invoke byte_copy_into(packet, output[0,n]) ?
+  end = n
+  if padded != 0
+    end += min(128 - (n & 127), output.len - n)
+    for i in n..end
+      output[i] = 0
+  return end, 1
