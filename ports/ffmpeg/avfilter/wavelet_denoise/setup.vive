@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import banks.vive
+places: word
+arithmetic wrapping
+
+private ambient available_levels f64.native_expr log(from_i32(x0) / (from_i32(x1) - bits(0x3ff0000000000000))) / bits(0x3fe62e42fefa39ef)
+private ambient nearest f64.rint
+private ambient integer f64.trunc_i32
+
+extern c wavelet_dimensions job taps levels history = vwt_dimensions
+extern c wavelet_frame_storage job bank samples = vwt_frame_storage
+extern c wavelet_channels job channels = vwt_channels
+extern c wavelet_channel_storage job channel bank count = vwt_channel_storage
+extern c wavelet_channel_limits job channel maximum minimum ring = vwt_channel_limits
+extern c wavelet_drop_frame job bank = vwt_drop_frame
+extern c wavelet_drop_channel job channel bank level = vwt_drop_channel
+extern c wavelet_drop_channels job = vwt_drop_channels
+
+fn afwtdn_config job wavelet samples requested channels -> error
+  taps = afwtdn_taps(wavelet)?
+  let available rounded:f64
+  invoke available_levels samples taps available ?
+  invoke nearest available rounded ?
+  invoke integer rounded maximum ?
+  levels = min(requested, maximum)
+  factor = (1 << levels) - 1
+  longest = factor * (taps - 1)
+  minimum = factor * (taps - 2)
+  ring = 1
+  while ring <= taps
+    ring = ring << 1
+  wavelet_dimensions job taps levels longest ?
+  for bank in 0..5
+    count = if bank == 2 then samples else 13
+    wavelet_frame_storage job bank count else failed
+  wavelet_channels job channels else failed
+  for ch in 0..channels
+    wavelet_channel_limits job ch longest minimum ring ?
+    for bank in 0..9
+      count = levels + 1
+      if bank == 4 || bank == 5
+        count = ring
+      if bank >= 7
+        count = longest
+      wavelet_channel_storage job ch bank count else failed
+  return 0
+  failed:
+  return 12
+
+fn afwtdn_release job channels levels
+  for bank in 0..5
+    wavelet_drop_frame job bank ?
+  for ch in 0..channels
+    for lev in 0..(levels + 1)
+      wavelet_drop_channel job ch 9 lev ?
+      wavelet_drop_channel job ch 10 lev ?
+    for bank in 0..9
+      wavelet_drop_channel job ch bank 0 ?
+    for bank in 11..14
+      wavelet_drop_channel job ch bank 0 ?
+  wavelet_drop_channels job ?
