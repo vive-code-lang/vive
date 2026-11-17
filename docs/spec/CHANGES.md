@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 224 / contract 236 — explicit word arithmetic for logical procedures
+
+S-FRAME-001 admits a lexical choice of checked or wrapping 64-bit arithmetic. The frontend emits the existing Core word operations. Source modules choose their own semantics independently of the importer.
+
 ## Draft 223 / contract 235 — byte-pattern matches and ordered guards
 
 S-FRAME-001 accepts exact byte-string arms over a borrowed byte view and ordered predicates that share a guard exit. VC-007 provides equality over byte views with the same read-only effects as word-slice equality.
@@ -4231,3 +4235,5 @@ Interface review at `7230f2f19065ad46ce45651498702a74c56b9204`: Review packed re
 Interface review at `3396ae2166b1be2bc7370b32a963152a40025a3c`: Review direct structured operation outcomes and ordered independent scalar publication
 
 Interface review at `d052ab0c859ab746b21cbe3458363762ab876ebe`: Review checked byte-view equality, exact quoted pattern matches and ordered guards.
+
+Interface review at `05c8773435f4444f39c76ec30e01cbaf4c617c2b`: Review lexical checked and wrapping word arithmetic in logical Surface procedures.
