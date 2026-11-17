@@ -1,0 +1,81 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 regular inter prediction and combined inter/intra prediction.
+places: word
+arithmetic wrapping
+
+extern c reference job list -> available scaled = ff_vive_vipm_reference
+extern c component_shift job c -> hs vs = ff_vive_vipm_shift
+extern c select_plane job c x y use_tmp = ff_vive_vipm_plane
+extern c predict_one job list c x y w h = ff_vive_vipm_one
+extern c predict_one_scaled job list c x y w h = ff_vive_vipm_one_scaled
+extern c predict_both job c x y w h optical = ff_vive_vipm_both
+extern c predict_both_scaled job c x y w h = ff_vive_vipm_both_scaled
+extern c neighbour_state job -> ctb left up log stride = ff_vive_vipm_neighbours
+extern c grid_flag job index -> flag = ff_vive_vipm_grid
+extern c predict_intra job x y w h c = ff_vive_vipm_intra
+extern c map_inter job w h = ff_vive_vipm_map_inter
+extern c blend job w h weight = ff_vive_vipm_blend
+
+# Bind the active reference list entries in order. A missing later list keeps
+# the first binding in place, matching the decoder's partial result.
+fn vvc_inter_refs job flags -> ok scaled
+  mask = 0
+  for list in 0..2
+    bit = 1 << list
+    if (flags & bit) != 0
+      found, resized = reference(job, list)?
+      if found == 0 return 0, mask
+      if resized != 0
+        mask |= bit
+  return 1, mask
+
+fn vvc_ciip_sides x y ctb left up -> sides
+  mask = (1 << ctb) - 1
+  horizontal = left != 0 || (x & mask) != 0
+  vertical = up != 0 || (y & mask) != 0
+  return horizontal | (vertical << 1)
+
+private fn ciip_weight job x y w h -> weight
+  ctb, left, up, log, pitch = neighbour_state(job)?
+  sides = vvc_ciip_sides(x, y, ctb, left, up)?
+  n = 1
+  if (sides & 2) != 0
+    index = ((y - 1) >> log) * pitch + ((x + w - 1) >> log)
+    f = grid_flag(job, index)?
+    if f == 0
+      n += 1
+  if (sides & 1) != 0
+    index = ((y + h - 1) >> log) * pitch + ((x - 1) >> log)
+    f = grid_flag(job, index)?
+    if f == 0
+      n += 1
+  return n
+
+fn vvc_inter_regular job x0 y0 bw bh optical first flags chroma ciip lmcs
+  ready, scaled = vvc_inter_refs(job, flags)?
+  if ready == 0 return
+  end = if chroma != 0 then 3 else 1
+  for c in first..end
+    hs, vs = component_shift(job, c)?
+    x = x0 >> hs
+    y = y0 >> vs
+    w = bw >> hs
+    h = bh >> vs
+    combine = ciip != 0 && (c == 0 || w > 2)
+    select_plane(job, c, x, y, combine)?
+    if flags == 3
+      if scaled
+        predict_both_scaled(job, c, x, y, w, h)?
+      else
+        predict_both(job, c, x, y, w, h, c == 0 && optical != 0)?
+    else
+      if scaled
+        predict_one_scaled(job, flags - 1, c, x, y, w, h)?
+      else
+        predict_one(job, flags - 1, c, x, y, w, h)?
+    if combine
+      weight = ciip_weight(job, x0, y0, bw, bh)?
+      predict_intra(job, x0, y0, bw, bh, c)?
+      if c == 0 && lmcs != 0
+        map_inter(job, w, h)?
+      blend(job, w, h, weight)?
