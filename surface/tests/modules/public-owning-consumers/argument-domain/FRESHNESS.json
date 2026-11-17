@@ -1,0 +1,59 @@
+{
+  "schema": "public-policy-domain-freshness-1",
+  "status": "Prospective normal-tool expectations; unrun",
+  "phase": "narrowed-policy-before-client-body-edit",
+  "recipe": "Use unchanged parent sources.materialize; add sibling client_b from sources.client_source; narrow only writer_policy Guard once.",
+  "policy_change": {
+    "path": "writer_policy.vive",
+    "old": "pub domain Guard = 0..1;",
+    "new": "pub domain Guard = 0..0;",
+    "count": 1
+  },
+  "unchanged": [
+    "client_a.vive bytes",
+    "client_b.vive bytes",
+    "writer_contract.vive bytes",
+    "provider source/closure",
+    "public finish parameter names/types/modes and Result type",
+    "private Tiny and all policy body statements"
+  ],
+  "initial": {
+    "inspect_entries": {
+      "client_a.vive": "run",
+      "client_b.vive": "run",
+      "writer_policy.vive": "finish"
+    },
+    "capture": [
+      "body",
+      "revision",
+      "revision_scope",
+      "provider identity/context",
+      "selected API/fingerprint"
+    ]
+  },
+  "after_narrowing": {
+    "client_api": "Both complete selected run APIs AND fingerprints equal their initial values; client Guard remains0..1.",
+    "policy_api": "Only reachable writer_policy.Guard domain changes0..1 to0..0; finish contract names/modes/result, owning closure and private-finalizer origins retained; policy fingerprint changes.",
+    "source_graph_revision": "Fresh provider-bound inspection of each client root returns a different revision despite unchanged root bytes and API.",
+    "reference_and_native": "Only the eight CASES rows apply at this exact snapshot, before any client body edit."
+  },
+  "stale_apply": {
+    "expected_exit": 2,
+    "code": "E_STALE",
+    "expected": "Using either saved initial root revision with a valid brace-delimited replacement refuses; preserve ALL current graph/provider bytes unchanged."
+  },
+  "restore": {
+    "expected": "Restoring exact source bytes can restore the old content-based revision; no monotonic revision claim."
+  },
+  "tools_receiver": {
+    "owner": "PublicConsumerTools",
+    "initial_scope": "candidate graph, both clients, inspect/apply/API/Core admission only",
+    "bookmarks": [
+      "before",
+      "narrowed-policy-before-client-body-edit",
+      "client-a-edited",
+      "restored"
+    ],
+    "no_runtime_credit": "Edited/restored phases require separately frozen oracles; these CASES are not their expectations."
+  }
+}

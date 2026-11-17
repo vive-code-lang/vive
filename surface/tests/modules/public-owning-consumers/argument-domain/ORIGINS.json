@@ -1,0 +1,47 @@
+{
+  "status": "Source/contract attribution only, not target or runtime evidence",
+  "qualified_parent_source_pin": "c4e3e97f09fc295b24a2a580b814f2f22621fd59",
+  "parent_recipe": "surface/tests/modules/public-owning-consumers/sources.py",
+  "policy_hashes": {
+    "control": {
+      "before_sha256": "401ccba04adc92e2c83b907be947005ba29d6181b46c6fb1bc60114d122695fa",
+      "narrowed_sha256": "858e44da5d888fd93d2dee22adccd1eaf47ead7fa7bc45c7e308f0eaacd517c5"
+    },
+    "candidate": {
+      "before_sha256": "e71ba1567319c7a701f91b265565f2377fc932399ee751cdbb5caa4497384061",
+      "narrowed_sha256": "0c06ca10cbd0ced72d9635ee0511a69722b4b41ea2f1eed9ea1e38314e9d69cb"
+    }
+  },
+  "inputs": {
+    "surface/tests/modules/public-owning-consumers/sources.py": {
+      "sha256": "8e966b796213793d462c4f8345d290e5bd45383711a5c2ad20ab902a2605f301"
+    },
+    "surface/tests/modules/public-owning-consumers/CASES.json": {
+      "sha256": "c854ef47e33e974eb0b04508b3731916de05e6c4012359b1976c404a9f4aca5d"
+    },
+    "surface/tests/modules/public-owning-contracts/sources.py": {
+      "sha256": "760fdbff60e1be2ee1149628c4edc54fdbcf83bd966765f49d8c5ddca0ce9020",
+      "git_blob": "96e030511a80c56d34f4d79a89dd1c4f741568e6"
+    },
+    "surface/tests/resources/buffered-writer/uncertainty/writer_actor.c": {
+      "sha256": "2614b857f41c46d9b9f69a78b6a0bef6eb694b530e5db771a02f7291172ce24a",
+      "git_blob": "6bbeca2ab61c04f9e76a7e43e9ef99b02a480c68"
+    },
+    "surface/tests/resources/buffered-writer/uncertainty/writer_actor.h": {
+      "sha256": "e59803aae97fa0ee96b1311a600b1494a595cf869595a73d42fa0081fdd94022",
+      "git_blob": "fefc2dabc249c76e0595dc6d6582ce2e876f6199"
+    },
+    "surface/tests/resources/buffered-writer/uncertainty/host.c": {
+      "sha256": "7f6b7554d9f6b555d3b92c2003d4cb5e4eb3f7ef27ac95af705c313b6154a9ff",
+      "git_blob": "4537efd85bfcbaf3e2618d2163bea3b49a7d48b2"
+    },
+    "surface/tests/resources/buffered-writer/uncertainty/provider.vive": {
+      "sha256": "282544aff1c7c5ba7896c38f33a8be76e41bba72206e833d6482a00f6a56895c",
+      "git_blob": "8de394c793594b7694ca65ab748ffdaa5731caf7"
+    },
+    "surface/tests/resources/buffered-writer/uncertainty/model.py": {
+      "sha256": "dd1ff57f6afcf742ce84a09612532eb696592df2ee94cd036d4f759eaacb01f5"
+    }
+  },
+  "independence": "All three actor objects manually authored from the operation contracts and writer_actor.c event/count rules; no report, generated Core/C or observed target supplies an oracle."
+}

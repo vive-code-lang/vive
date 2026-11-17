@@ -1,0 +1,22 @@
+module writer_policy;
+import writer_contract as w;
+pub domain Guard = 0..0;
+domain Tiny = 0..0;
+
+pub finish(take report:w.WriteState,gate:Guard,post:Bool)->Result[w.DoneValue,w.Code] {
+  if !post { checked := Tiny(gate); }
+  match report {
+    Cleaned(clean) => {
+      if post { checked := Tiny(gate); }
+      return w.close_clean(clean);
+    }
+    DirtyLeft(dirty,cause) => {
+      if post { checked := Tiny(gate); }
+      return w.discard_dirty(dirty);
+    }
+    NoReceipt(unknown,cause) => {
+      if post { checked := Tiny(gate); }
+      return w.release_unknown(unknown);
+    }
+  }
+}

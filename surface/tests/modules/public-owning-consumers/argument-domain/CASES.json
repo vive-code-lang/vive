@@ -1,0 +1,616 @@
+{
+  "schema": "public-policy-argument-domain-1",
+  "status": "Independent literals from operation contracts and actor source; target/runtime/tool gate unrun",
+  "input_order": [
+    "a",
+    "b",
+    "post",
+    "gate"
+  ],
+  "phase": "narrowed-policy-before-client-body-edit",
+  "native_actors": {
+    "control-unflushed-discard": {
+      "writer_identity": "W17",
+      "handle": 17,
+      "fd": -1,
+      "final_live": false,
+      "phase": "Dead",
+      "file_observed": true,
+      "queue": [],
+      "sink": [],
+      "discarded": [
+        17,
+        33
+      ],
+      "released_tracking_bytes": [],
+      "known_pending_after_selection": [],
+      "safe_replay_suffix": null,
+      "actual_write_requests": [],
+      "actual_write_results": [],
+      "events": [
+        "open:W17",
+        "queue:W17:17,33",
+        "discard:W17:17,33:ok"
+      ],
+      "custody_path": [
+        "Clean",
+        "Dirty",
+        "Dead"
+      ],
+      "states": [
+        [
+          "Clean",
+          []
+        ],
+        [
+          "Dirty",
+          [
+            17,
+            33
+          ]
+        ],
+        [
+          "Dead",
+          []
+        ]
+      ],
+      "state_identities": [
+        17,
+        17,
+        17
+      ],
+      "state_liveness": [
+        true,
+        true,
+        false
+      ],
+      "terminal_count": 1,
+      "counts": {
+        "open_attempts": 1,
+        "writer_opens": 1,
+        "queue_calls": 1,
+        "flush_outcome_calls": 0,
+        "retry_calls": 0,
+        "resolve_calls": 0,
+        "release_calls": 0,
+        "dirty_discard_calls": 1,
+        "unknown_release_calls": 0,
+        "clean_close_calls": 0,
+        "write_attempts": 0,
+        "writes": 0,
+        "close_attempts": 1,
+        "closes": 1,
+        "observer_opens": 1,
+        "observer_closes": 1
+      }
+    },
+    "candidate-clean-close": {
+      "writer_identity": "W17",
+      "handle": 17,
+      "fd": -1,
+      "final_live": false,
+      "phase": "Dead",
+      "file_observed": true,
+      "queue": [],
+      "sink": [
+        17,
+        33
+      ],
+      "discarded": [],
+      "released_tracking_bytes": [],
+      "known_pending_after_selection": [],
+      "safe_replay_suffix": null,
+      "actual_write_requests": [
+        [
+          17,
+          33
+        ]
+      ],
+      "actual_write_results": [
+        2
+      ],
+      "events": [
+        "open:W17",
+        "queue:W17:17,33",
+        "write:W17:17,33",
+        "cleaned:W17",
+        "close:W17:ok"
+      ],
+      "custody_path": [
+        "Clean",
+        "Dirty",
+        "Dirty",
+        "Clean",
+        "Dead"
+      ],
+      "states": [
+        [
+          "Clean",
+          []
+        ],
+        [
+          "Dirty",
+          [
+            17,
+            33
+          ]
+        ],
+        [
+          "Dirty",
+          []
+        ],
+        [
+          "Clean",
+          []
+        ],
+        [
+          "Dead",
+          []
+        ]
+      ],
+      "state_identities": [
+        17,
+        17,
+        17,
+        17,
+        17
+      ],
+      "state_liveness": [
+        true,
+        true,
+        true,
+        true,
+        false
+      ],
+      "terminal_count": 1,
+      "counts": {
+        "open_attempts": 1,
+        "writer_opens": 1,
+        "queue_calls": 1,
+        "flush_outcome_calls": 1,
+        "retry_calls": 0,
+        "resolve_calls": 0,
+        "release_calls": 0,
+        "dirty_discard_calls": 0,
+        "unknown_release_calls": 0,
+        "clean_close_calls": 1,
+        "write_attempts": 1,
+        "writes": 1,
+        "close_attempts": 1,
+        "closes": 1,
+        "observer_opens": 1,
+        "observer_closes": 1
+      }
+    },
+    "candidate-unknown-release-err7": {
+      "writer_identity": "W17",
+      "handle": 17,
+      "fd": -1,
+      "final_live": false,
+      "phase": "Dead",
+      "file_observed": true,
+      "queue": [],
+      "sink": [
+        17
+      ],
+      "discarded": [],
+      "released_tracking_bytes": [
+        17,
+        33
+      ],
+      "known_pending_after_selection": [],
+      "safe_replay_suffix": null,
+      "actual_write_requests": [
+        [
+          17
+        ]
+      ],
+      "actual_write_results": [
+        1
+      ],
+      "events": [
+        "open:W17",
+        "queue:W17:17,33",
+        "write-unreceipted:W17:17",
+        "unknown:W17:0",
+        "release:W17:err7"
+      ],
+      "custody_path": [
+        "Clean",
+        "Dirty",
+        "Dirty",
+        "Uncertain",
+        "Dead"
+      ],
+      "states": [
+        [
+          "Clean",
+          []
+        ],
+        [
+          "Dirty",
+          [
+            17,
+            33
+          ]
+        ],
+        [
+          "Dirty",
+          [
+            17,
+            33
+          ]
+        ],
+        [
+          "Uncertain",
+          [
+            17,
+            33
+          ]
+        ],
+        [
+          "Dead",
+          []
+        ]
+      ],
+      "state_identities": [
+        17,
+        17,
+        17,
+        17,
+        17
+      ],
+      "state_liveness": [
+        true,
+        true,
+        true,
+        true,
+        false
+      ],
+      "terminal_count": 1,
+      "counts": {
+        "open_attempts": 1,
+        "writer_opens": 1,
+        "queue_calls": 1,
+        "flush_outcome_calls": 1,
+        "retry_calls": 0,
+        "resolve_calls": 0,
+        "release_calls": 1,
+        "dirty_discard_calls": 0,
+        "unknown_release_calls": 1,
+        "clean_close_calls": 0,
+        "write_attempts": 1,
+        "writes": 1,
+        "close_attempts": 1,
+        "closes": 1,
+        "observer_opens": 1,
+        "observer_closes": 1
+      }
+    }
+  },
+  "rows": [
+    {
+      "id": "control-a-clean-argument-guard",
+      "treatment": "control",
+      "client": "a",
+      "actor_scenario": 0,
+      "phase": "narrowed-policy-before-client-body-edit",
+      "inputs": [
+        17,
+        33,
+        0,
+        1
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "Cleaned",
+          "write_prefix": 2
+        },
+        "close": {
+          "ok": 0
+        },
+        "discard": {
+          "ok": 0
+        }
+      },
+      "model_flags": {},
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          987654321
+        ],
+        "actor_ref": "control-unflushed-discard"
+      }
+    },
+    {
+      "id": "control-a-unknown-partial-err7-argument-guard",
+      "treatment": "control",
+      "client": "a",
+      "actor_scenario": 4,
+      "phase": "narrowed-policy-before-client-body-edit",
+      "inputs": [
+        17,
+        33,
+        0,
+        1
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "NoReceipt",
+          "write_prefix": 1,
+          "code": 0
+        },
+        "discard": {
+          "ok": 0
+        },
+        "release": {
+          "err": 7
+        }
+      },
+      "model_flags": {},
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          987654321
+        ],
+        "actor_ref": "control-unflushed-discard"
+      }
+    },
+    {
+      "id": "control-b-clean-argument-guard",
+      "treatment": "control",
+      "client": "b",
+      "actor_scenario": 0,
+      "phase": "narrowed-policy-before-client-body-edit",
+      "inputs": [
+        17,
+        33,
+        0,
+        1
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "Cleaned",
+          "write_prefix": 2
+        },
+        "close": {
+          "ok": 0
+        },
+        "discard": {
+          "ok": 0
+        }
+      },
+      "model_flags": {},
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          987654321
+        ],
+        "actor_ref": "control-unflushed-discard"
+      }
+    },
+    {
+      "id": "control-b-unknown-partial-err7-argument-guard",
+      "treatment": "control",
+      "client": "b",
+      "actor_scenario": 4,
+      "phase": "narrowed-policy-before-client-body-edit",
+      "inputs": [
+        17,
+        33,
+        0,
+        1
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "NoReceipt",
+          "write_prefix": 1,
+          "code": 0
+        },
+        "discard": {
+          "ok": 0
+        },
+        "release": {
+          "err": 7
+        }
+      },
+      "model_flags": {},
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          987654321
+        ],
+        "actor_ref": "control-unflushed-discard"
+      }
+    },
+    {
+      "id": "candidate-a-clean-argument-guard",
+      "treatment": "candidate",
+      "client": "a",
+      "actor_scenario": 0,
+      "phase": "narrowed-policy-before-client-body-edit",
+      "inputs": [
+        17,
+        33,
+        0,
+        1
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "Cleaned",
+          "write_prefix": 2
+        },
+        "close": {
+          "ok": 0
+        },
+        "discard": {
+          "ok": 0
+        }
+      },
+      "model_flags": {},
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          987654321
+        ],
+        "actor_ref": "candidate-clean-close"
+      }
+    },
+    {
+      "id": "candidate-a-unknown-partial-err7-argument-guard",
+      "treatment": "candidate",
+      "client": "a",
+      "actor_scenario": 4,
+      "phase": "narrowed-policy-before-client-body-edit",
+      "inputs": [
+        17,
+        33,
+        0,
+        1
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "NoReceipt",
+          "write_prefix": 1,
+          "code": 0
+        },
+        "discard": {
+          "ok": 0
+        },
+        "release": {
+          "err": 7
+        }
+      },
+      "model_flags": {},
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          987654321
+        ],
+        "actor_ref": "candidate-unknown-release-err7"
+      }
+    },
+    {
+      "id": "candidate-b-clean-argument-guard",
+      "treatment": "candidate",
+      "client": "b",
+      "actor_scenario": 0,
+      "phase": "narrowed-policy-before-client-body-edit",
+      "inputs": [
+        17,
+        33,
+        0,
+        1
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "Cleaned",
+          "write_prefix": 2
+        },
+        "close": {
+          "ok": 0
+        },
+        "discard": {
+          "ok": 0
+        }
+      },
+      "model_flags": {},
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          987654321
+        ],
+        "actor_ref": "candidate-clean-close"
+      }
+    },
+    {
+      "id": "candidate-b-unknown-partial-err7-argument-guard",
+      "treatment": "candidate",
+      "client": "b",
+      "actor_scenario": 4,
+      "phase": "narrowed-policy-before-client-body-edit",
+      "inputs": [
+        17,
+        33,
+        0,
+        1
+      ],
+      "actions": {
+        "flush_outcome": {
+          "arm": "NoReceipt",
+          "write_prefix": 1,
+          "code": 0
+        },
+        "discard": {
+          "ok": 0
+        },
+        "release": {
+          "err": 7
+        }
+      },
+      "model_flags": {},
+      "expected_reference": {
+        "ok": false,
+        "words": [],
+        "elements_held": 0
+      },
+      "expected_native": {
+        "ok": false,
+        "words": [],
+        "raw_words": [
+          987654321
+        ],
+        "actor_ref": "candidate-unknown-release-err7"
+      }
+    }
+  ],
+  "actor_lookup": "Replace only expected_native.actor_ref with the complete native_actors object under actor; no target values contribute.",
+  "limits": [
+    "Two retained actor stimuli, eight treatment/client/source contexts; no independent new writer histories.",
+    "Every row is a caller argument-conversion trap, never normal clientA7/clientB0 completion.",
+    "No helper-entry marker: counts alone do not establish caller-versus-callee timing.",
+    "Reference observes scalar result and liveness, not file bytes/events or native cleanup attribution."
+  ]
+}
