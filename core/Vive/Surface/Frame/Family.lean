@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Frame.Operands
+import Vive.Core.ByteLiterals
 
 namespace Vive.Surface.Frame
 
@@ -25,13 +26,15 @@ def familyHeader : Parse Family := do
       for i in [:names.size] do
         if i > 0 then Surface.expect ","
         let t ← Surface.take
-        unless Identifier.valid t.text || t.text.front.isDigit do Surface.syntaxError t "expected a symbol or integer"
+        if t.text.startsWith "\"" then
+          if let .error e := Core.ByteLiterals.decode t.text then Surface.syntaxError t e
+        else unless Identifier.valid t.text || t.text.front.isDigit do
+          Surface.syntaxError t "expected a symbol, integer, or byte literal"
         row := row.push t.text
       if tuple then Surface.expect ")"
       rows := rows.push row
       if ← Surface.accept "]" then break
       Surface.expect ","
-  Surface.expect "<eof>"
   return ⟨names,rows⟩
 
 /-- Substitute only complete authored identifiers and explicit {name}
@@ -83,7 +86,15 @@ def expandFamilies (path source : String) : Except String (Option Expansion) := 
     if !line.startsWith "static for " then
       rows := rows.push line; origins := origins.push (i+1); i := i+1
     else
-      let (f,_) ← Pass.finish familyHeader {path,tokens := ← lexFrame path line (i+1)}
+      let lineNumber := i+1
+      let mut tokens ← lexFrame path line lineNumber
+      if tokens[tokens.size-2]?.any (·.text == "[") then
+        i := i+1
+        while i < lines.size && !lines[i]!.trimLeft.startsWith "]" do i := i+1
+        if i == lines.size then failAt path (Site.atPosition lineNumber 1) "S_SYNTAX" "unterminated family rows"
+        let header := String.intercalate "\n" (lines.extract (lineNumber-1) (i+1)).toList
+        tokens ← lexFrame path header lineNumber
+      let (f,_) ← Pass.finish (familyHeader <* Surface.expect "<eof>") {path,tokens}
       expanded := true
       let first := i+1
       i := first
