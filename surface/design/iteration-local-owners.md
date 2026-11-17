@@ -1,16 +1,16 @@
 # Iteration-local ordinary ownership
 
-Prospective Source mechanism after #445, not admission, implementation, a new
-rule/edition or measured result. A direct ordinary acquisition Result match may
+Implemented bounded S-OWNER-013 after #445. The [paired rule](../spec/SPEC.md#s-owner-013)
+and [verified evidence](../../docs/research/results/iteration-local-owners-linux-20261117.json)
+state its admission and finite qualification. A direct ordinary acquisition Result match may
 create one finalizable private owner in a loop BODY if every ordinary back,
 break, continue and return edge settles it. Start in one standalone private
 family with scalar boundary/no incoming owner. Existing syntax, exact modes and
 Core/provider authority remain unchanged. No duty is carried between iterations.
 
 Ownership.Check already joins continuing branches and compares loop body/transfer
-states with entry; return and acquisition-arm checks reject abandonment. Candidate
-admission must distinguish BODY from loop headers/conditions/active inner count
-endpoints rather than deleting c.loops restrictions globally. Keep transitive
+states with entry; return and acquisition-arm checks reject abandonment. Admission distinguishes BODY from loop headers/conditions/active inner count
+endpoints without deleting the general loop restrictions. Keep transitive
 acquiring helpers, using/pattern/stored/nested owning bindings, pending resources,
 loans, tasks, extra owners and imported/public count profiles excluded. Preserve
 existing once-only top-level acquiring preheaders. Complete direct matched body
@@ -44,5 +44,9 @@ The checker grants a capability only for the exact direct match scrutinee in an
 outermost loop body. It requires empty loop-entry/current custody and the
 standalone private-family/scalar boundary above; acquisition arguments and arms
 do not inherit the capability. Existing joins/returns/control edges retain their
-settlement checks. Lowering is unchanged. Fresh tool build, actual cyclic Core
-admission and the independent Reference/native trace gate remain pending.
+settlement checks. Lowering is unchanged. Corrected tools at `c04400e97` build;
+76 focused methods pass at `76c9108d3`. Actual cyclic Core precedes the runtime
+at `41100bd28`: 54 Reference/108 native observations across nine contexts, with
+exact native events/handles and guarded Result publication. Interrupted compile,
+bounded probes and the first test-category failure remain separate. No fresh
+full suite or real-file/OS lifecycle theorem follows.

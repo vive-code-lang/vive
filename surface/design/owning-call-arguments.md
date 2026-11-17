@@ -1,13 +1,14 @@
 # Owning results as ordinary call arguments
 
-This Source-specific candidate follows #442 and its normal-editor integration.
-It is prospective design, not syntax or semantic admission, implementation, a
-new rule/edition, or runtime evidence. The inspected source checkpoint is
-`e7be1a941`, with compiler code at `9d5c39fa4`; no target was run for this intake.
+S-MODULE-021 implements this bounded Source mechanism after #442 and its editor
+integration. The [paired rule](../spec/SPEC.md#s-module-021) states its limits;
+[verified evidence](../../docs/research/results/nested-owning-call-arguments-linux-20261117.json)
+records the finite qualification. The original intake inspected `e7be1a941` /
+compiler `9d5c39fa4` without running a target; that chronology remains historical.
 
 The useful case is an existing stored envelope passed directly to an ordinary
-consumer: `finish(relay(report,Guard(0)),Guard(gate),post)`. The proposed first
-slice materializes only an already checked stored named owning result in an
+consumer: `finish(relay(report,Guard(0)),Guard(gate),post)`. The implemented profile
+materializes only an already checked stored named owning result in an
 existing explicit take position. Exact signatures, Source nominal identity,
 provider mapping, public closure, finalizer origins and import authority remain
 binding. No callee-name or leaf-body exception is needed. Existing callgraph
@@ -102,6 +103,8 @@ return the exact mapped stored nominal expected by an explicit take formal.
 Each successful physical result receives temporary custody before the next
 argument evaluates, then transfers at the outer invocation. This changes no
 grammar, Core representation or native owning ABI. Shared and inline Core
-admission, independent actor cleanup and observable ordering remain required
-before claiming qualification. The historical prebuilt baseline rejects nested
-candidates with S_RESOURCE; controls and semantic refusal neighbors remain.
+admission and the independent actor/order gate pass at their recorded pins:
+37 focused methods, 176 Reference and 352 native observations, including separate
+exact native-order traces. These repeat ten writer contexts and four trace rows;
+no whole-agent or native theorem follows. The old prebuilt baseline remains an
+expected refusal, with its original secondary test errors retained separately.
