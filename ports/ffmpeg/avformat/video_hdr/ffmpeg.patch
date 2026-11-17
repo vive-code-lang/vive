@@ -1,0 +1,121 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-video-hdr enable the Surface static HDR video metadata [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_video_hdr
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_video_hdr && { require libvive_video_hdr vive_video_hdr.h "" -lvive_video_hdr;
++    avformat_extralibs="$avformat_extralibs libvive_video_hdr_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/mov.c
++++ b/libavformat/mov.c
+@@ -6450,4 +6450,7 @@
+ 
++#if CONFIG_LIBVIVE_VIDEO_HDR
++#include <video_hdr/mov_read.h>
++#else
+ static int mov_read_smdm(MOVContext *c, AVIOContext *pb, MOVAtom atom)
+ {
+     MOVStreamContext *sc;
+@@ -6620,13 +6623,14 @@
+     if (sc->ambient){
+         av_log(c->fc, AV_LOG_WARNING, "Ignoring duplicate AMVE\n");
+         return 0;
+     }
+     sc->ambient = av_ambient_viewing_environment_alloc(&sc->ambient_size);
+     if (!sc->ambient)
+         return AVERROR(ENOMEM);
+     sc->ambient->ambient_illuminance  = av_make_q(avio_rb32(pb), illuminance_den);
+     sc->ambient->ambient_light_x = av_make_q(avio_rb16(pb), ambient_den);
+     sc->ambient->ambient_light_y = av_make_q(avio_rb16(pb), ambient_den);
+     return 0;
+ }
++#endif
+ 
+--- a/libavformat/movenc.c
++++ b/libavformat/movenc.c
+@@ -2628,4 +2628,7 @@
+ 
++#if CONFIG_LIBVIVE_VIDEO_HDR
++#include <video_hdr/mov_write.h>
++#else
+ static int mov_write_clli_tag(AVIOContext *pb, MOVTrack *track)
+ {
+     const AVPacketSideData *side_data;
+@@ -2694,13 +2697,14 @@
+ 
+     ambient = (const AVAmbientViewingEnvironment*)side_data->data;
+     if (!ambient || !ambient->ambient_illuminance.num)
+         return 0;
+ 
+     avio_wb32(pb, 16); // size
+     ffio_wfourcc(pb, "amve");
+     avio_wb32(pb, rescale_rational(ambient->ambient_illuminance, illuminance_den));
+     avio_wb16(pb, rescale_rational(ambient->ambient_light_x, ambient_den));
+     avio_wb16(pb, rescale_rational(ambient->ambient_light_y, ambient_den));
+     return 16;
+ }
++#endif
+ 
+--- a/libavformat/matroskadec.c
++++ b/libavformat/matroskadec.c
+@@ -2278,4 +2278,7 @@
+ 
++#if CONFIG_LIBVIVE_VIDEO_HDR
++#include <video_hdr/mkv_read.h>
++#else
+ static int mkv_parse_video_color(AVStream *st, const MatroskaTrack *track) {
+     const MatroskaTrackVideoColor *color = track->video.color.elem;
+     const MatroskaMasteringMeta *mastering_meta;
+@@ -2349,13 +2352,14 @@
+             metadata->white_point[0] = av_d2q(mastering_meta->white_x, INT_MAX);
+             metadata->white_point[1] = av_d2q(mastering_meta->white_y, INT_MAX);
+             metadata->has_primaries = 1;
+         }
+         if (has_mastering_luminance) {
+             metadata->max_luminance = av_d2q(mastering_meta->max_luminance, INT_MAX);
+             metadata->min_luminance = av_d2q(mastering_meta->min_luminance.el.f, INT_MAX);
+             metadata->has_luminance = 1;
+         }
+     }
+     return 0;
+ }
++#endif
+ 
+--- a/libavformat/matroskaenc.c
++++ b/libavformat/matroskaenc.c
+@@ -1371,4 +1371,7 @@
+ #define MAX_VIDEO_COLOR_ELEMS 20
++#if CONFIG_LIBVIVE_VIDEO_HDR
++#include <video_hdr/mkv_write.h>
++#else
+ static void mkv_write_video_color(EbmlWriter *writer, const AVStream *st,
+                                   const AVCodecParameters *par)
+ {
+@@ -1441,13 +1444,14 @@
+         }
+         if (metadata->has_luminance) {
+             ebml_writer_add_float(writer, MATROSKA_ID_VIDEOCOLOR_LUMINANCEMAX,
+                                   av_q2d(metadata->max_luminance));
+             ebml_writer_add_float(writer, MATROSKA_ID_VIDEOCOLOR_LUMINANCEMIN,
+                                   av_q2d(metadata->min_luminance));
+         }
+         ebml_writer_close_or_discard_master(writer);
+     }
+ 
+     ebml_writer_close_or_discard_master(writer);
+ }
++#endif
+ 

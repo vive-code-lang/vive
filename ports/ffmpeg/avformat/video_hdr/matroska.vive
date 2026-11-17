@@ -1,0 +1,117 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Static Colour metadata in Matroska tracks.
+import ../../../../core/std/ambient_f64.vive
+places: word
+
+private ambient less f64.lt
+private ambient at_most f64.le
+extern c coordinate job id -> bits = ff_vive_vhdr_mkv_coord
+extern c color_field job id value = ff_vive_vhdr_mkv_set_color
+extern c color_location job x y = ff_vive_vhdr_mkv_set_location
+extern c new_metadata group -> raw size = ff_vive_vhdr_mkv_alloc
+extern c attach job group raw size = ff_vive_vhdr_mkv_attach
+extern c release raw = ff_vive_vhdr_mkv_release
+extern c light_fields raw cll fall = ff_vive_vhdr_mkv_set_light
+extern c assign_coordinate raw i bits = ff_vive_vhdr_mkv_setq
+extern c master_flags raw primaries luminance = ff_vive_vhdr_mkv_master_flags
+
+private fn allocate_data job group -> raw
+  new_metadata group p size ?
+  attach job group p size else refused
+  return p
+  refused:
+  release p ?
+  fail
+
+fn mkv_hdr_read job space primaries transfer range horizontal vertical cll fall has_min nomem -> status
+  let zero value low high:f64
+  fp.from_bits zero 0
+  coords = 1
+  for i in 0..8
+    x = coordinate(job, i)?
+    fp.from_bits value x
+    good = less(zero, value)?
+    if good == 0
+      coords = 0
+      break
+  hi = coordinate(job, 8)?
+  lo = coordinate(job, 9)?
+  fp.from_bits high hi
+  fp.from_bits low lo
+  lum = 0
+  if less(low, high)? != 0
+    if at_most(zero, low)? != 0 && has_min != 0
+      lum = 1
+  if space != 3
+    color_field job 0 space ?
+  if primaries != 3 && primaries != 0
+    color_field job 1 primaries ?
+  if transfer != 3 && transfer != 0
+    color_field job 2 transfer ?
+  if range != 0 && range <= 2
+    color_field job 3 range ?
+  if horizontal in 1..3 && vertical in 1..3
+    x = (horizontal -% 1) <<% 7
+    y = (vertical -% 1) <<% 7
+    color_location job x y ?
+  if cll != 0 && fall != 0
+    allocate_data job 1 light else refused
+    light_fields light cll fall ?
+  if (coords | lum) != 0
+    allocate_data job 0 master else refused
+    if coords != 0
+      for i in 0..8
+        x = coordinate(job, i)?
+        assign_coordinate master i x ?
+    if lum != 0
+      assign_coordinate master 8 hi ?
+      assign_coordinate master 9 lo ?
+    master_flags master coords lum ?
+  return 0
+  refused:
+  return nomem
+
+extern c emit_uint job id word = ff_vive_vhdr_mkv_uint
+extern c emit_float job id bits = ff_vive_vhdr_mkv_float
+extern c master_element job open = ff_vive_vhdr_mkv_element
+extern c location_pos loc -> x y = ff_vive_vhdr_mkv_location
+extern c side_data job group -> raw = ff_vive_vhdr_mkv_packet
+extern c read_flags raw -> primaries luminance = ff_vive_vhdr_mkv_flags
+extern c read_light raw -> cll fall = ff_vive_vhdr_mkv_light
+extern c read_ratio raw id -> num den = ff_vive_vhdr_mkv_getq
+
+private fn emit_coordinate job master i
+  raw_num, raw_den = read_ratio(master, i)?
+  sext n raw_num 32
+  sext d raw_den 32
+  let num den result:f64
+  ambient_f64_from_i32 n num ?
+  ambient_f64_from_i32 d den ?
+  ambient_f64_div num den result ?
+  id = 0x55d1 +% i
+  emit_float job id result.bits ?
+
+fn mkv_hdr_write job transfer space primary range loc trc_count space_count primary_count range_count last_location
+  static for (kind, end, unspecified, id) in [(transfer, trc_count, 2, 0x55ba), (space, space_count, 2, 0x55b1), (primary, primary_count, 2, 0x55bb), (range, range_count, 0, 0x55b9)]
+    if kind != unspecified && kind < end
+      emit_uint job id kind ?
+  if loc != 0 && loc <= last_location
+    x, y = location_pos(loc)?
+    emit_uint(job, 0x55b7, (x >> 7) +% 1)?
+    emit_uint(job, 0x55b8, (y >> 7) +% 1)?
+  light = side_data(job, 1)?
+  if light != 0
+    cll, fall = read_light(light)?
+    emit_uint job 0x55bc cll ?
+    emit_uint job 0x55bd fall ?
+  master = side_data(job, 0)?
+  if master != 0
+    master_element job 1 ?
+    coords, lum = read_flags(master)?
+    if coords != 0
+      for i in 0..8
+        emit_coordinate job master i ?
+    if lum != 0
+      emit_coordinate job master 8 ?
+      emit_coordinate job master 9 ?
+    master_element job 0 ?
