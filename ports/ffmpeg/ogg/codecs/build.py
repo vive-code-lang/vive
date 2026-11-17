@@ -12,7 +12,7 @@ MODULES = {
     'dirac': {'dirac': ('header', 'timebase', 'granule', 'old_header', 'old_granule')},
     'ogm': {'ogm': ('header', 'audio_tag', 'parser', 'clock', 'format', 'packet', 'dshow')},
     'skeleton': {'skeleton_controller': ('read',)},
-    'speex': {'speex': ('header', 'packet')},
+    'speex': {'speex_controller': ('read', 'timing')},
     'theora': {'theora': ('header', 'ident', 'extra_size', 'extra', 'granule', 'packet', 'anchor')},
     'vorbis': {'vorbis_headers': ('ident', 'header', 'comment_trim'), 'vorbis_modes': ('modes', 'frame'),
                'vorbis_packet': ('anchor', 'final'), 'vorbis_extra': ('extra_size', 'extra')},
