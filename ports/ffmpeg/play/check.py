@@ -67,7 +67,7 @@ def capture(exe, stock, src, wire, fmt, opt, prefix, shim, dest, events=None):
     for suffix in ('.raw','.tsv'): Path(str(dest)+suffix).unlink(missing_ok=True)
     cmd=[exe,'-hide_banner','-nodisp','-autoexit','-nostats','-v','info' if stock else 'error']
     if stock: cmd+=['-af','aformat=sample_fmts=s16,ashowinfo']
-    cmd+=[*opt,'-f',fmt,src]
+    cmd += [*opt,*(['-f',fmt] if fmt else []),src]
     with tempfile.TemporaryFile() as log:
         t0=time.monotonic_ns()
         p=subprocess.run(cmd,input=wire,stdout=subprocess.PIPE,stderr=log,timeout=8,
@@ -130,7 +130,7 @@ def audio_case(work, ncase, rate, channels, frames, width, opts, begin, end,
         expected=b''.join(struct.pack('<h',int(v[0]*gain/128)) for v in struct.iter_unpack('<h',expected))
     out={}
     for arm,exe in [('stock',ARGS.stock),('vive',ARGS.vive)]:
-        p,data,rows,spec,_=capture(exe,arm=='stock','-' if pipe else str(path),wire if pipe else None,fmt,
+        p,data,rows,spec,_=capture(exe,arm=='stock','-' if pipe else str(path),wire if pipe else None,fmt if pipe else None,
                 opts,ARGS.sdl_prefix,ARGS.shim,work/(ncase+'-'+arm))
         assert p.returncode==0 and spec and not p.stdout,(ncase,arm,p.returncode,p.stderr[-300:])
         period=max(512,2*(1<<max(0,(rate//30).bit_length()-1)))
@@ -198,10 +198,13 @@ def main():
                 rows.append(audio_case(work,'flac'+str(width)+('-pipe' if pipe else '-file'),8000,2,4096,width,[],
                                        0,4096,fmt='flac',pipe=pipe))
         direct=work/'clock-check'
-        clocks=sorted(ARGS.vive.parent.glob('play_*.o'))
+        direct_entries=['audio_layout','audio_tick','audio_drain','allowed','event_range',
+                        'seek_frame','wave_seek_bound','duration']
+        if ARGS.video: direct_entries+=['video_stamp','video_seek_tick']
+        clocks=[ARGS.vive.parent/('play_'+name+'.o') for name in direct_entries]
         subprocess.run([ARGS.cc,'-std=c11',*(['-DVIVE_PLAY_VIDEO'] if ARGS.video else []),
             *(['-fsanitize=address,undefined','-fno-sanitize-recover=all'] if ARGS.sanitize else []),
-            HERE/'clock_check.c',*clocks,'-o',direct],check=True)
+            HERE/'clock_check.c',*clocks,'-lm','-o',direct],check=True)
         clock_run=subprocess.run([direct],capture_output=True,check=True);clean(clock_run.stderr)
         from control_check import refusals,live_pipe,event_controls,flac_seeks,stalled_writer,public_clocks
         version=subprocess.check_output([ARGS.vive,'-version'],env=shim_env(ARGS.sdl_prefix),text=True).strip()

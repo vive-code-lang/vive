@@ -25,11 +25,12 @@ struct PlayColor *play_color_open(int w,int h,int cw,int ch,unsigned range) {
 fail:
     play_color_close(p);return NULL;
 }
-bool play_color_frame(struct PlayColor *p,const uint8_t *data,const uint8_t **rgb,int *pitch) {
+bool play_color_upload(struct PlayColor *p,SDL_Texture *texture,const uint8_t *data,size_t bytes) {
+    (void)bytes;
     for(int i=0;i<3;i++) {
         int w=i?p->cw:p->input->width,h=i?p->ch:p->input->height;
         for(int row=0;row<h;row++,data+=w) memcpy(p->input->data[i]+row*p->input->linesize[i],data,(size_t)w);
     }
     if(sws_scale_frame(p->scale,p->rgb,p->input)<0) return false;
-    *rgb=p->rgb->data[0];*pitch=p->rgb->linesize[0];return true;
+    return !SDL_UpdateTexture(texture,NULL,p->rgb->data[0],p->rgb->linesize[0]);
 }

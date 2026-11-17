@@ -5,6 +5,7 @@ import platform
 from pathlib import Path
 import shlex
 import subprocess
+import tempfile
 
 HERE=Path(__file__).resolve().parent
 PORT=HERE.parent
@@ -12,18 +13,32 @@ ROOT=PORT.parents[1]
 CORE=ROOT/'core'
 EXPORTS={
     HERE/'timing.vive': ('play_audio_layout','play_seek_frame','play_wave_seek_bound','play_event_range','play_audio_tick','play_audio_drain'),
+    HERE/'transport.vive': ('play_allowed',),
+    HERE/'audio_loop.vive': ('play_audio_run',),
+    HERE/'source.vive': tuple('ffplay_input_'+name for name in ('select','open','packet','seek')),
+    HERE/'options.vive': ('play_options',),
+    HERE/'audio_device.vive': tuple('play_queue_'+name for name in ('origin','take','append','end','status','clock','pause')),
     HERE/'duration.vive': ('play_duration',),
-    PORT/'wav_container.vive': ('wav_container_start','wav_ds64_size','wav_ds64','wav_stream_step',
-                                'wav_wire_audio','wav_rifx_format'),
-    PORT/'wav.vive': ('wav_format_layout',),
     PORT/'wav_pcm.vive': ('wav_pcm_convert',),
     PORT/'flac_stream.vive': ('flac_stream_start','flac_stream_block','flac_stream_layout','flac_stream_packet'),
     PORT/'flac.vive': ('flac_frame',),
 }
 VIDEO_EXPORTS={
+    HERE/'video_loop.vive': ('play_video_run',),
     HERE/'video.vive': ('play_video_stamp','play_video_seek_tick','play_video_window'),
-    PORT/'y4m.vive': ('y4m_select','y4m_size','y4m_plane','y4m_packet','y4m_frame','y4m_seek'),
+    HERE/'video_input.vive': ('play_video_header','play_video_position','play_video_packet'),
 }
+FOREIGN_MODULES={
+    'transport.vive': ('transport.vive',),
+    'audio_loop.vive': ('transport.vive','audio_loop.vive'),
+    'video_loop.vive': ('transport.vive','video_loop.vive'),
+    'video_input.vive': ('video_input.vive',),
+    'source.vive': ('source.vive',),
+}
+
+
+def has_checked_color():
+    return (platform.system(),platform.machine()) in {('Darwin','arm64'),('Linux','x86_64')}
 
 
 def sdl_flags(prefix):
@@ -53,14 +68,14 @@ def main():
     if a.sanitize: flags += ['-g','-fsanitize=address,undefined','-fno-sanitize-recover=all','-fno-omit-frame-pointer']
     objects=[]
     exports=dict(EXPORTS)
-    hosts=[HERE/'player.c',HERE/'source.c',HERE/'pull.c',PORT/'flac_stream.c']
+    hosts=[HERE/'player.c',HERE/'source.c',HERE/'pull.c',HERE/'device.c',PORT/'flac_stream.c']
     extra=[]
-    checked_color=platform.system()=='Darwin' and platform.machine()=='arm64'
+    checked_color=has_checked_color()
     mode='audio only'
     if not a.audio_only and (checked_color or a.reference_dir):
         exports.update(VIDEO_EXPORTS);hosts.append(HERE/'video.c');flags+=['-DVIVE_PLAY_VIDEO']
         if checked_color:
-            exports[PORT/'swscale/planar.vive']=('sws_planar_rgb',)
+            exports[HERE/'pixels.vive']=('play_video_pixels',)
             hosts.append(HERE/'color_checked.c');flags+=['-DVIVE_PLAY_CHECKED_COLOR']
             mode='checked planar RGB'
         else:
@@ -71,13 +86,18 @@ def main():
             extra+=[stock/('lib'+lib)/('lib'+lib+'.a') for lib in libs]
             for lib in libs:extra+=shlex.split(cfg['EXTRALIBS-'+lib])
             mode='native libswscale fallback'
-    for module,entries in exports.items():
-        for entry in entries:
-            c=out/(entry+'.c');obj=c.with_suffix('.o')
-            with c.open('w') as f:
-                subprocess.run([a.native_c.resolve(),'export',module,entry,'vive_'+entry],stdout=f,check=True)
-            subprocess.run([a.cc,*flags,'-c',c,'-o',obj],check=True)
-            objects.append(obj)
+    with tempfile.TemporaryDirectory(dir=out) as generated:
+        for module,entries in exports.items():
+            grants=[arg for dep in FOREIGN_MODULES.get(module.name,()) for arg in ('--trust-foreign-module',HERE/dep)]
+            roots=[arg for entry in entries for arg in (entry,'vive_'+entry)]
+            subprocess.run([a.native_c.resolve(),'export-many',module,generated,*roots,*grants],check=True)
+            sources=[]
+            for entry in entries:
+                c=out/(entry+'.c')
+                (Path(generated)/('vive_'+entry+'.c')).replace(c)
+                sources.append(c)
+                objects.append(c.with_suffix('.o'))
+            subprocess.run([a.cc,*flags,'-c',*sources],cwd=out,check=True)
     exe=out/'vive-ffplay'
     subprocess.run([a.cc,*flags,*hosts,*objects,*extra,*sdl,'-pthread','-lm','-o',exe],check=True)
     print(f'{exe} (SDL {version}; {mode})')

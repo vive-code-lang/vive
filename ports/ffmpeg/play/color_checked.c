@@ -2,37 +2,33 @@
 #include "../swscale/planar.h"
 #include <stdlib.h>
 
-enum { MATRIX_UNSPECIFIED=2, CHROMA_UNSPECIFIED=0 };
-
+bool vive_play_video_pixels(const uint8_t *,size_t,uint8_t *,size_t,uint64_t,uint64_t,uint64_t,
+                            uint64_t,uint64_t,uint64_t,uint64_t);
 struct PlayColor {
-    int w,h,cw;
-    unsigned range;
-    size_t ybytes,cbytes,rgbbytes;
-    uint8_t *rgb;
+    int w,h,cw,ch;
+    unsigned range,arithmetic;
 };
 struct PlayColor *play_color_open(int w,int h,int cw,int ch,unsigned range) {
     struct PlayColor *p=calloc(1,sizeof *p);
     if(!p) return NULL;
-    p->w=w;p->h=h;p->cw=cw;p->range=range;
-    p->ybytes=(size_t)w*h;p->cbytes=(size_t)cw*ch;p->rgbbytes=4*p->ybytes;
-    /* Match the initialized RGB0 destination on an odd-width direct path,
-     * where the pinned scalar converter leaves the last pixel untouched. */
-    p->rgb=calloc(1,p->rgbbytes);
-    if(!p->rgb) { free(p);return NULL; }
+    p->w=w;p->h=h;p->cw=cw;p->ch=ch;p->range=range;
+#if defined(__x86_64__)
+    /* FFmpeg's direct MMXEXT and SSSE3 kernels round chroma differently. */
+    p->arithmetic=__builtin_cpu_supports("ssse3")?VIVE_SWS_X86_SSSE3:VIVE_SWS_X86_MMXEXT;
+#else
+    p->arithmetic=VIVE_SWS_AARCH64;
+#endif
     return p;
 }
 
-bool play_color_frame(struct PlayColor *p,const uint8_t *y,const uint8_t **rgb,int *pitch) {
-    const uint8_t *u=y+p->ybytes,*v=u+p->cbytes;
-    uint64_t written;
-    /* ffplay's automatic scale has unspecified matrix and chroma location,
-     * independent of the input header's valid C420jpeg/C420mpeg2 siting. */
-    if(!vive_sws_planar_rgb(y,p->ybytes,u,p->cbytes,v,p->cbytes,p->rgb,p->rgbbytes,
-               VIVE_SWS_YUV420P,VIVE_SWS_RGB0,MATRIX_UNSPECIFIED,p->range,CHROMA_UNSPECIFIED,VIVE_SWS_AARCH64,
-               p->w,p->h,p->w,p->cw,p->cw,4*p->w,&written) || written!=p->rgbbytes) return false;
-    *rgb=p->rgb;*pitch=4*p->w;
-    return true;
+bool play_color_upload(struct PlayColor *p,SDL_Texture *texture,const uint8_t *frame,size_t bytes) {
+    void *pixels; int pitch;
+    if (SDL_LockTexture(texture,NULL,&pixels,&pitch)) return false;
+    size_t extent=(size_t)(p->h-1)*pitch+4*(size_t)p->w;
+    bool ok=vive_play_video_pixels(frame,bytes,pixels,extent,p->w,p->h,p->cw,p->ch,
+                                   p->range,p->arithmetic,(unsigned)pitch);
+    SDL_UnlockTexture(texture);
+    return ok;
 }
-void play_color_close(struct PlayColor *p) {
-    if(p) { free(p->rgb);free(p); }
-}
+
+void play_color_close(struct PlayColor *p) { free(p); }

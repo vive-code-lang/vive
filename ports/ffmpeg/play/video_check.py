@@ -59,7 +59,7 @@ def video_checks(args,work,extended=False,*,only=()):
                 for ext in ('.rgb','.screen','.tsv'):Path(str(dest)+ext).unlink(missing_ok=True)
                 cmd=[exe,'-hide_banner','-an','-autoexit','-nostats','-v','info' if arm=='stock' else 'error']
                 if arm=='stock': cmd+=['-vf','showinfo']
-                cmd += [*opt,'-f','yuv4mpegpipe','-' if pipe else str(src)]
+                cmd += [*opt,*(['-f','yuv4mpegpipe','-'] if pipe else [str(src)])]
                 with tempfile.TemporaryFile() as log:
                     run=subprocess.run(cmd,input=wire if pipe else None,stdout=subprocess.PIPE,stderr=log,timeout=7,
                                        env={**shim_env(args.sdl_prefix,args.shim,dest),'VIVE_PLAY_READBACK':'1'})
