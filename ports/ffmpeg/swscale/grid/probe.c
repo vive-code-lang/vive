@@ -11,6 +11,7 @@
 static unsigned notifications;
 static void geometry_log(void *opaque, int level, const char *fmt, va_list ap)
 {
+    if (level <= AV_LOG_PANIC) { vfprintf(stderr,fmt,ap); return; }
     if (!strstr(fmt,"chroma") && !strstr(fmt,"chroma interpolation") && !strstr(fmt,"no MMXEXT scaler"))
         return;
     if (!strstr(fmt,"Forcing") && !strstr(fmt,"Desired dithering") && !strstr(fmt,"Ordered dither")
@@ -44,25 +45,27 @@ static void grid(int sf, int df, int sw, int sh, int dw, int dh, int flags, int 
 
 int main(int argc, char **argv)
 {
-    if (argc!=2) return 2;
+    if (argc!=3) return 2;
+    int ordinary = !strcmp(argv[2],"ordinary");
     if (!atoi(argv[1])) av_force_cpu_flags(0);
     av_log_set_level(AV_LOG_DEBUG);
     av_log_set_callback(geometry_log);
     const AVPixFmtDescriptor *desc=NULL;
-    int sf, df;
     while ((desc=av_pix_fmt_desc_next(desc))) {
         enum AVPixelFormat fmt=av_pix_fmt_desc_get_id(desc);
-        if (sws_isSupportedInput(fmt)) {
+        int yaf = fmt == AV_PIX_FMT_YAF32LE || fmt == AV_PIX_FMT_YAF32BE;
+        if (sws_isSupportedInput(fmt) && (ordinary ? !yaf : !strcmp(desc->name,argv[2]))) {
             grid(fmt,AV_PIX_FMT_YUV420P,32,19,23,13,SWS_BILINEAR,SWS_DITHER_AUTO,0);
             grid(fmt,AV_PIX_FMT_YUV444P,32,17,64,25,SWS_FAST_BILINEAR,SWS_DITHER_BAYER,0);
             grid(fmt,AV_PIX_FMT_RGB24,33,17,32,11,SWS_BICUBIC|SWS_FULL_CHR_H_INP,SWS_DITHER_ED,0);
         }
-        if (sws_isSupportedOutput(fmt)) {
+        if (ordinary && sws_isSupportedOutput(fmt)) {
             grid(AV_PIX_FMT_YUV420P,fmt,32,17,23,13,SWS_BILINEAR,SWS_DITHER_AUTO,0);
             grid(AV_PIX_FMT_YUV444P,fmt,32,17,64,25,SWS_FAST_BILINEAR|SWS_FULL_CHR_H_INT,SWS_DITHER_BAYER,1);
             grid(AV_PIX_FMT_RGB24,fmt,32,17,24,11,SWS_BICUBIC,SWS_DITHER_AUTO,0);
         }
     }
+    if (!ordinary) return 0;
     const int formats[]={AV_PIX_FMT_BGR4_BYTE,AV_PIX_FMT_RGB4_BYTE,AV_PIX_FMT_BGR8,AV_PIX_FMT_RGB8,
                          AV_PIX_FMT_RGB565LE,AV_PIX_FMT_RGB24,AV_PIX_FMT_GBRP,AV_PIX_FMT_YUV420P};
     for (int i=0;i<8;i++) for (int d=0;d<SWS_DITHER_NB;d++) for (int k=0;k<4;k++) {

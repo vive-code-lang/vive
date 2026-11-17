@@ -4,6 +4,20 @@ arithmetic wrapping
 
 namespace swg
 
+# Chroma location is in 256ths of a luma pixel. The two automatic
+# sentinels center the sampling cell before converting to its own grid.
+fn origin shift pos -> offset
+  value = pos
+  if pos == 0xffffffff
+    goto center
+  if (pos & 0x80000000) != 0
+    if pos <= 0xfffffdff
+      center:
+      value = (128 << shift) - 128
+  value = (value + 128) & 0xffffffff
+  sext signed value 32
+  sar offset signed shift 64
+
 private fn step source dest -> fixed
   return ((source << 16) + (dest >> 1)) / dest
 
