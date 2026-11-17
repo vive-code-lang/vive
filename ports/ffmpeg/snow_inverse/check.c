@@ -6,6 +6,7 @@
 #include "config.h"
 #include "libavutil/internal.h"
 #include "libavutil/cpu.h"
+#include "libavutil/emms.h"
 #include "libavutil/mem.h"
 #include "libavcodec/me_cmp.h"
 #include "libavcodec/snow_dwt.h"
@@ -130,10 +131,24 @@ static void inverse(unsigned trial)
 }
 int main(void)
 {
+    int native_flags = av_get_cpu_flags();
     av_force_cpu_flags(0);
     ff_dwt_init(&implementations);
+    SnowDWTContext portable = implementations;
     pool_trials();
     for (unsigned i = 0; i < 384; i++) inverse(i);
-    fprintf(stderr,"9 pool allocation/reuse cases, 384 full and buffered inverse transforms, %d DSP callbacks\n",calls);
+    fprintf(stderr, "9 pool allocation/reuse cases, 384 full and buffered inverse transforms, %d DSP callbacks", calls);
+    av_force_cpu_flags(native_flags);
+    ff_dwt_init(&implementations);
+    if (implementations.horizontal_compose97i != portable.horizontal_compose97i ||
+        implementations.vertical_compose97i != portable.vertical_compose97i) {
+        calls = 0;
+        for (unsigned i = 0; i < 384; i++) {
+            inverse(i);
+            emms_c();
+        }
+        fprintf(stderr, ", 384 native inverses with %d DSP callbacks", calls);
+    }
+    fputc('\n', stderr);
     return ferror(stdout) != 0;
 }

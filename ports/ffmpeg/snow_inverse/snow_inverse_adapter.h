@@ -98,3 +98,18 @@ void ff_spatial_idwt(IDWTELEM *buffer, IDWTELEM *temp, int width, int height,
     SnowInverseRows rows = { .levels = states, .base = buffer, .temp = temp };
     vive_snow_inverse_picture((uintptr_t)&rows, width, height, stride, type, levels);
 }
+
+#include "snow_inverse_dsp.h"
+void ff_vive_snow_compose97_packed_row(IDWTELEM *row, IDWTELEM *work, int width)
+{
+    size_t size = width * sizeof(*row);
+    vive_snow_inverse_packed_row((uint8_t *)row, size, (uint8_t *)work, size, width, HAVE_BIGENDIAN);
+}
+void ff_vive_snow_compose97_packed_vertical(IDWTELEM *a, IDWTELEM *b, IDWTELEM *c, IDWTELEM *d,
+                                            IDWTELEM *e, IDWTELEM *f, int width)
+{
+    size_t n = width * sizeof(*a);
+    vive_snow_inverse_packed_vertical((const uint8_t *)a, n, (const uint8_t *)f, n, (uint8_t *)b, n,
+                                      (uint8_t *)c, n, (uint8_t *)d, n, (uint8_t *)e, n,
+                                      width, HAVE_BIGENDIAN);
+}

@@ -91,3 +91,84 @@ fn snow_inverse_row edit data temp:mutbytes width kind big
       delta *= 3
     sar delta delta 1 64
     data.u16(big)[4 * x + 2] = (c + delta) & 65535
+
+# FFmpeg's MMXEXT implementation wraps intermediate sums to 16 bits before
+# shifting. Corrupt residuals can expose this difference from the wide scalar
+# lift. Interior lanes use that arithmetic; the original scalar tails stay wide.
+private fn lane16 value -> result
+  n = value & 65535
+  if n & 32768 return n | 0xffffffffffff0000
+  return n
+
+private fn fixed_lift a b current stage packed -> result
+  if !packed return update(current,a + b,0,stage)?
+  if stage == 0
+    n = lane16(a + b - 1)?
+    product = n * (0 - 24576)
+    sar delta product 16 64
+    return current + delta
+  if stage == 1 return current - a - b
+  if stage == 2
+    # Bias signed lanes to unsigned and reproduce the rounded mean.
+    first,second = (a + 32775) & 65535,(b + 32768) & 65535
+    mean = ((first + second + 1) >> 1) - 32768
+    sar half mean 1 64
+    sum = lane16(half + current)?
+    sar delta sum 2 64
+    return current + delta
+  sum = lane16(a + b)?
+  sar half sum 1 64
+  return current + sum + half
+
+fn snow_inverse_packed_row edit data temp:mutbytes width big
+  low,high = (width + 1) >> 1,width >> 1
+  end_low = ((high - 1) >> 3) << 3
+  end_high = ((low - 1) >> 3) << 3
+  # The packed halves stay in place until the last high-pass writes the work row.
+  for phase in 0..2
+    stage = phase * 2
+    for x in 0..low
+      left = x - (x != 0)
+      a = s16(data,low + left,big)?
+      b = s16(data,low + min(x,high - 1),big)?
+      c = s16(data,x,big)?
+      v = fixed_lift(a,b,c,stage,x != 0 && x <= end_low)?
+      data.u16(big)[2 * x] = v & 65535
+    for x in 0..high
+      a = s16(data,x,big)?
+      b = s16(data,min(x + 1,low - 1),big)?
+      c = s16(data,low + x,big)?
+      v = fixed_lift(a,b,c,stage + 1,x < end_high)?
+      if phase
+        temp.u16(big)[2 * x] = v & 65535
+      else
+        data.u16(big)[2 * (low + x)] = v & 65535
+  i = width
+  while i
+    i -= 1
+    if i & 1
+      v = temp.u16(big)[2 * (i >> 1)]
+    else
+      v = data.u16(big)[2 * (i >> 1)]
+    data.u16(big)[2 * i] = v
+
+private fn fixed_at upper lower:bytes edit target:mutbytes x stage packed big
+  a = s16(upper,x,big)?
+  b = s16(lower,x,big)?
+  c = s16(target,x,big)?
+  # In the vertical kernel the newly reconstructed lower neighbor receives
+  # the rounding bias in the packed average.
+  if stage == 2
+    v = fixed_lift(b,a,c,stage,packed)?
+  else
+    v = fixed_lift(a,b,c,stage,packed)?
+  target.u16(big)[2 * x] = v & 65535
+
+fn snow_inverse_packed_vertical b0 b5:bytes edit b1 b2 b3 b4:mutbytes width big
+  end = (width >> 4) << 4
+  for x in 0..width
+    packed = x < end
+    fixed_at(b3,b5,edit b4,x,0,packed,big)?
+    fixed_at(b2,b4,edit b3,x,1,packed,big)?
+    fixed_at(b1,b3,edit b2,x,2,packed,big)?
+    fixed_at(b0,b2,edit b1,x,3,packed,big)?
