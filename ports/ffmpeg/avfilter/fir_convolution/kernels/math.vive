@@ -1,0 +1,182 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's partitioned FIR filter, Copyright (c) 2017 Paul B Mahol.
+# RISC-V accumulation order, Copyright (c) 2023 Institute of Software Chinese Academy of Sciences (ISCAS).
+places: word
+arithmetic wrapping
+
+private ambient inverse32 f64.native_expr bits(0x3ff0000000000000) / from_f32(x0)
+private ambient from_double32 f32.from_f64
+private ambient from_single64 f64.from_f32
+private ambient inverse64 f64.native_expr bits(0x3ff0000000000000) / x0
+
+private fn gain_f32 bits -> value:f32
+  fp.from_bits value bits ?
+private fn gain_f64 bits -> value:f64
+  let gain:f32
+  fp.from_bits gain bits ?
+  invoke from_single64 gain value ?
+private fn reciprocal_f32 x:f32 -> y:f32
+  let wide:f64
+  invoke inverse32 x wide ?
+  invoke from_double32 wide y ?
+private fn reciprocal_f64 x:f64 -> y:f64
+  invoke inverse64 x y ?
+
+private fn decode_f32 bits -> x:f32
+  fp.from_bits x bits ?
+private fn decode_f64 bits -> x:f64
+  fp.from_bits x bits
+
+static for (kind, layout, shift, one) in [(f32, u32, 2, 0x3f800000), (f64, u64, 3, 0x3ff0000000000000)]
+  private ambient {kind}_power kind.native_expr pow(fabs(x0), x1)
+  private ambient {kind}_pow kind.native_expr pow(x0, x1)
+  private ambient {kind}_real kind.native_expr x0 + (x1 * x2 - x3 * x4)
+  private ambient {kind}_imag kind.native_expr x0 + (x1 * x2 + x3 * x4)
+  private ambient {kind}_tail kind.native_expr x0 + x1 * x2
+  private ambient {kind}_blend kind.native_expr x0 * x1 + x2 * x3
+
+  private fn read_{kind} src:bytes i big -> x:kind
+    bits = src.layout(big)[i << shift]?
+    invoke decode_{kind} bits x ?
+  private fn write_{kind} edit dst:mutbytes, i big, x:kind
+    dst.layout(big)[i << shift] = x.bits
+
+  fn afir_gain_{kind} samples:bytes count norm big -> result
+    let sum value exponent term inverse total:kind
+    if (norm & 0x7fffffff) != 0 && (norm >> 31) != 0 return one
+    invoke decode_{kind} 0 sum ?
+    if !(norm & 0x7fffffff)
+      for i in 0..count
+        invoke read_{kind} samples i big value ?
+        sum += value
+        drop value
+      invoke reciprocal_{kind} sum inverse ?
+      return inverse.bits
+    invoke gain_{kind} norm exponent ?
+    for i in 0..count
+      invoke read_{kind} samples i big value ?
+      invoke {kind}_power value exponent term ?
+      sum += term
+      drop value, term
+    invoke reciprocal_{kind} exponent inverse ?
+    invoke {kind}_pow sum inverse total ?
+    drop inverse
+    invoke reciprocal_{kind} total inverse ?
+    result = inverse.bits
+
+  fn afir_scale_{kind} edit time:mutbytes channel_gain ir_gain big -> changed gain_bits
+    let own factor value:kind
+    if channel_gain == one && ir_gain == 0x3f800000 return 0, one
+    invoke decode_{kind} channel_gain own ?
+    invoke gain_{kind} ir_gain factor ?
+    own *= factor
+    for i in 0..(time.len >> shift)
+      bits = time.layout(big)[i << shift]?
+      invoke decode_{kind} bits value ?
+      value *= own
+      invoke write_{kind} time i big value ?
+      drop value
+    return 1, own.bits
+
+  fn afir_input_{kind} samples:bytes edit dst:mutbytes gain big
+    let value factor:kind
+    invoke gain_{kind} gain factor ?
+    for i in 0..(samples.len >> shift)
+      invoke read_{kind} samples i big value ?
+      value *= factor
+      invoke write_{kind} dst i big value ?
+      drop value
+
+  fn afir_add_{kind} samples:bytes edit dst:mutbytes big
+    let value sum:kind
+    for i in 0..(samples.len >> shift)
+      invoke read_{kind} samples i big value ?
+      bits = dst.layout(big)[i << shift]?
+      invoke decode_{kind} bits sum ?
+      sum += value
+      invoke write_{kind} dst i big sum ?
+      drop value, sum
+
+  fn afir_blend_{kind} fade_out a fade_in b:bytes edit dst:mutbytes big
+    let a_gain start b_gain finish y:kind
+    for i in 0..(dst.len >> shift)
+      invoke read_{kind} fade_out i big a_gain ?
+      invoke read_{kind} a i big start ?
+      invoke read_{kind} fade_in i big b_gain ?
+      invoke read_{kind} b i big finish ?
+      invoke {kind}_blend a_gain start b_gain finish y ?
+      invoke write_{kind} dst i big y ?
+      drop a_gain, start, b_gain, finish, y
+
+  # C's scalar expression follows the compilation unit's contraction policy.
+  # SSE3/AVX multiply before adding; FMA3 forms a fused complex product.
+  # RVV accumulates directly in each destination lane with two fused steps.
+  fn afir_multiply_{kind} transform coeff:bytes edit dst:mutbytes bins mode big
+    let re im cr ci sr si x y part cross:kind
+    for i in 0..bins
+      real = i << 1
+      imag = real + 1
+      invoke read_{kind} transform real big re ?
+      invoke read_{kind} transform imag big im ?
+      invoke read_{kind} coeff real big cr ?
+      invoke read_{kind} coeff imag big ci ?
+      rb = dst.layout(big)[real << shift]?
+      ib = dst.layout(big)[imag << shift]?
+      invoke decode_{kind} rb sr ?
+      invoke decode_{kind} ib si ?
+      if mode == 1
+        x = re * cr
+        part = im * ci
+        x -= part
+        x += sr
+        y = re * ci
+        part = im * cr
+        y += part
+        y += si
+      else
+        if mode == 2
+          part = im * ci
+          part = -part
+          fp.fma x re cr part
+          x += sr
+          part = re * ci
+          fp.fma y im cr part
+          y += si
+        else
+          if mode == 3
+            fp.fma part re cr sr
+            cross = -im
+            fp.fma x cross ci part
+            fp.fma part im cr si
+            fp.fma y re ci part
+          else
+            invoke {kind}_real sr re cr im ci x ?
+            invoke {kind}_imag si re ci im cr y ?
+      invoke write_{kind} dst real big x ?
+      invoke write_{kind} dst imag big y ?
+      drop re, im, cr, ci, sr, si, x, y
+    real = bins << 1
+    invoke read_{kind} transform real big re ?
+    invoke read_{kind} coeff real big cr ?
+    rb = dst.layout(big)[real << shift]?
+    invoke decode_{kind} rb sr ?
+    if mode == 1 || mode == 2
+      x = re * cr
+      x += sr
+    else
+      if mode == 3
+        fp.fma x re cr sr
+      else
+        invoke {kind}_tail sr re cr x ?
+    invoke write_{kind} dst real big x ?
+
+static for (kind, layout, shift) in [(f32, u32, 2), (f64, u64, 3)]
+  fn afir_output_{kind} edit dst:mutbytes gain big
+    let factor value:kind
+    invoke gain_{kind} gain factor ?
+    for i in 0..(dst.len >> shift)
+      bits = dst.layout(big)[i << shift]?
+      invoke decode_{kind} bits value ?
+      value *= factor
+      invoke write_{kind} dst i big value ?
+      drop value
