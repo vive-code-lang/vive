@@ -19,8 +19,8 @@ COMPONENTS = (FILTERS, "--enable-filter=afireqsrc,aformat,aresample",
 
 def build_library(out, core, native, cc, flags, local):
     install_headers(out)
-    for header in ("fir_design_source.h", "fir_design_adapter.h"):
-        shutil.copyfile(HERE / header, out / header)
+    for header in (HERE / "fir_design_source.h", HERE / "fir_design_adapter.h", FIR / "vive_fir_points.h"):
+        shutil.copyfile(header, out / header.name)
     design, stream, window = HERE / "design.vive", HERE / "stream.vive", FIR / "window.vive"
     groups = ((design, DESIGN, (design,)), (stream, STREAM, (stream,)),
               (window, ("afirsrc_window",), (window, HERE.parents[1] / "avutil/bessel/bessel.vive")))
