@@ -1,0 +1,105 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-vvc-intra-pixels enable Surface VVC intra prediction [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_vvc_intra_pixels
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_vvc_intra_pixels && { require libvive_vvc_intra_pixels vive_vvc_intra_pixels.h vive_vvc_intra_planar -lvive_vvc_intra_pixels;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_intra_pixels_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/vvc/data.c
++++ b/libavcodec/vvc/data.c
+@@ -23,2 +23,6 @@
+ #include "libavutil/avassert.h"
++#include "config.h"
++#if CONFIG_LIBVIVE_VVC_INTRA_PIXELS
++#include <vive_vvc_intra_pixels.h>
++#endif
+ 
+@@ -310,2 +314,5 @@
+ static const uint8_t mip_matrix_4x4[16][16][4] = {
++#if CONFIG_LIBVIVE_VVC_INTRA_PIXELS
++#include <vvc_intra_pixels/mip_matrix_4x4.inc>
++#else
+     {
+@@ -598,2 +605,3 @@
+     }
++#endif
+ };
+@@ -601,2 +609,5 @@
+ static const uint8_t mip_matrix_8x8[8][16][8] = {
++#if CONFIG_LIBVIVE_VVC_INTRA_PIXELS
++#include <vvc_intra_pixels/mip_matrix_8x8.inc>
++#else
+     {
+@@ -745,2 +756,3 @@
+     }
++#endif
+ };
+@@ -748,2 +760,5 @@
+ static const uint8_t mip_matrix_16x16[6][64][7] = {
++#if CONFIG_LIBVIVE_VVC_INTRA_PIXELS
++#include <vvc_intra_pixels/mip_matrix_16x16.inc>
++#else
+     {
+@@ -1144,2 +1159,3 @@
+     }
++#endif
+ };
+@@ -1149,2 +1165,10 @@
+     av_assert0(size_id < 3);
++#if CONFIG_LIBVIVE_VVC_INTRA_PIXELS
++    static const uint8_t *const bank[] = {
++        (const uint8_t *)&mip_matrix_4x4, (const uint8_t *)&mip_matrix_8x8, (const uint8_t *)&mip_matrix_16x16,
++    };
++    uint64_t table, offset;
++    av_assert0(vive_vvc_intra_mip_address((uint32_t)size_id, (uint32_t)mode_id, &table, &offset));
++    return bank[table] + offset;
++#else
+     if (size_id == 0)
+@@ -1154,2 +1178,3 @@
+     return &mip_matrix_16x16[mode_id][0][0];
++#endif
+ }
+@@ -2006,2 +2031,5 @@
+ const int8_t ff_vvc_intra_luma_filter[VVC_INTRA_LUMA_TYPES][VVC_INTRA_LUMA_FACTS][VVC_INTRA_LUMA_TAPS] = {
++#if CONFIG_LIBVIVE_VVC_INTRA_PIXELS
++#include <vvc_intra_pixels/ff_vvc_intra_luma_filter.inc>
++#else
+     {
+@@ -2074,2 +2102,3 @@
+     }
++#endif
+ };
+--- a/libavcodec/vvc/intra_template.c
++++ b/libavcodec/vvc/intra_template.c
+@@ -682,6 +682,9 @@
+     }
+ }
+ 
++#if CONFIG_LIBVIVE_VVC_INTRA_PIXELS
++#include <vvc_intra_pixels/template.h>
++#else
+ //8.4.5.2.11 Specification of INTRA_PLANAR intra prediction mode
+ static av_always_inline void FUNC(pred_planar)(uint8_t *_src, const uint8_t *_top,
+     const uint8_t *_left, const int w, const int h, const ptrdiff_t stride)
+@@ -999,6 +1002,7 @@
+             inv_angle_sum += inv_angle;
+     }
+ }
++#endif
+ 
+ static void FUNC(ff_vvc_intra_dsp_init)(VVCIntraDSPContext *const intra)
+ {

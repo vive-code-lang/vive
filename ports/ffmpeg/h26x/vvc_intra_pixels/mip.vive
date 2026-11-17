@@ -1,0 +1,79 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.266 matrix-based intra prediction in the sample domain.
+import pixels.vive
+import ../vvc_intra_modes/modes.vive
+places: word
+arithmetic wrapping
+
+private fn mip_dimensions class -> boundary side taps bytes
+  boundary = if class == 0 then 2 else 4
+  side = if class == 2 then 8 else 4
+  taps = 2 * boundary - (class == 2)
+  return boundary, side, taps, side * side * taps
+
+fn vvc_intra_mip_source w h -> class bytes
+  class = vvc_intra_mip_size(w, h)?
+  boundary, side, taps, bytes = mip_dimensions(class)?
+  return class, bytes
+
+fn vvc_intra_mip_address size mode -> bank offset
+  bank = if size < 2 then size else 2
+  boundary, side, taps, bytes = mip_dimensions(bank)?
+  return bank, mode * bytes
+
+private fn downsample src:bytes work:mutbytes first boundary extent depth big
+  group = extent / boundary
+  for i in 0..boundary
+    total = 0
+    for k in 0..group
+      total += vvi_load(src, i * group + k, depth, big)?
+    work.u64le[(first + i) << 3] = (total + (group >> 1)) / group
+
+private fn expand_line dst:mutbytes edge:bytes origin step next lines factor edge_at edge_step count depth big
+  for i in 0..lines
+    start = origin + i * next
+    before = vvi_load(edge, edge_at + i * edge_step, depth, big)?
+    for j in 0..count
+      base = start + (j * factor) * step
+      after = vvi_load(dst, base + (factor - 1) * step, depth, big)?
+      for k in 1..factor
+        mid = ((factor - k) * before + k * after + (factor >> 1)) / factor
+        vvi_store(dst, base + (k - 1) * step, depth, big, mid)?
+      before = after
+
+fn vvc_intra_mip dst work:mutbytes top left matrix:bytes w h stride origin depth big class transpose
+  boundary, count, taps, bytes = mip_dimensions(class)?
+  skip = 2 * boundary - taps
+  xscale = w / count
+  yscale = h / count
+  first = if transpose then boundary else 0
+  second = boundary - first
+  downsample top work first boundary w depth big ?
+  downsample left work second boundary h depth big ?
+  offset = work.u64le[0]
+  sum = (1 << (depth - 1)) - offset
+  if skip != 0
+    sum = work.u64le[8] - offset
+  work.u64le[0] = sum
+  for i in 1..taps
+    value = work.u64le[(i + skip) << 3] - offset
+    work.u64le[i << 3] = value
+    sum += value
+  bias = 32 - 32 * sum
+  first_pixel = origin + (yscale - 1) * stride + xscale - 1
+  for y in 0..count
+    for x in 0..count
+      start = (y * count + x) * taps
+      dot = bias
+      for i in 0..taps
+        dot += work.u64le[i << 3] * matrix[start + i]
+      sar residual dot 6 64
+      value = vvi_clip(offset + residual, depth)?
+      dx = if transpose then y else x
+      dy = if transpose then x else y
+      at = first_pixel + dy * yscale * stride + dx * xscale
+      vvi_store(dst, at, depth, big, value)?
+  if xscale > 1
+    expand_line(dst, left, origin + (yscale - 1) * stride, 1, stride * yscale, count, xscale, yscale - 1, yscale, count, depth, big)?
+  if yscale > 1
+    expand_line(dst, top, origin, stride, 1, w, yscale, 0, 1, count, depth, big)?
