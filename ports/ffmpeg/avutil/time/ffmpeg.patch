@@ -1,0 +1,48 @@
+--- a/configure
++++ b/configure
+@@ -298,6 +298,7 @@
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
+   --enable-libvorbis       enable Vorbis en/decoding via libvorbis,
+                            native implementation exists [no]
++  --enable-libvive-timestamps use checked public timestamp arithmetic [no]
+   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
+   --enable-libvvenc        enable H.266/VVC encoding via vvenc [no]
+   --enable-libwebp         enable WebP encoding via libwebp [no]
+@@ -2008,6 +2009,7 @@
+ "
+ 
+ EXTERNAL_LIBRARY_VERSION3_LIST="
++    libvive_timestamps
+     gmp
+     libaribb24
+     liblensfun
+@@ -7397,6 +7399,8 @@
+ 
+ enabled whisper           && require_pkg_config whisper "whisper >= 1.7.5" whisper.h whisper_init_from_file_with_params
+ 
++enabled libvive_timestamps && { require libvive_timestamps time_api.h vive_av_compare_mod -lvive_timestamps;
++                                avutil_extralibs="$avutil_extralibs libvive_timestamps_extralibs"; }
+ enabled libvpx            && {
+     enabled libvpx_vp8_decoder && {
+         check_pkg_config libvpx_vp8_decoder "vpx >= 1.4.0" "vpx/vpx_decoder.h vpx/vp8dx.h" vpx_codec_vp8_dx ||
+--- a/libavutil/mathematics.c
++++ b/libavutil/mathematics.c
+@@ -32,6 +32,9 @@
+ #include "libavutil/common.h"
+ #include "avassert.h"
+ 
++#if CONFIG_LIBVIVE_TIMESTAMPS
++#include "mathematics_vive.h"
++#else
+ /* Stein's binary GCD algorithm:
+  * https://en.wikipedia.org/wiki/Binary_GCD_algorithm */
+ int64_t av_gcd(int64_t a, int64_t b) {
+@@ -213,6 +216,8 @@
+         return av_sat_add64(av_rescale_q(old + 1, inc_tb, ts_tb), ts - old_ts);
+     }
+ }
++
++#endif
+ 
+ static inline double eval_poly(const double *coeff, int size, double x) {
+     double sum = coeff[size-1];
