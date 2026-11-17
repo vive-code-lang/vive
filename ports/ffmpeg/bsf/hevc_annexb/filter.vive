@@ -12,18 +12,20 @@ private foreign trusted nounwind proc parse c ff_vive_hevc_parse in job:word wid
 private foreign trusted nounwind proc install c ff_vive_hevc_install in job:word width:word size:word ok = err =
 private foreign trusted nounwind proc free_header c ff_vive_hevc_free_header in job:word ok = err =
 
-private fn accept_header(take header:Header, width size:word)
-  let h:word
+places: word
+
+private fn accept_header(take header:Header, width size)
+  let h
   unpack(header, h)
   invoke install(h, width, size) ?
 
 private fn discard_header(take header:Header)
-  let h:word
+  let h
   unpack(header, h)
   invoke free_header(h) ?
 
-fn hevc_annexb_install(job:word) -> status:word
-  let header:Header, width size:word
+fn hevc_annexb_install(job) -> status
+  let header:Header, width size
   h = job
   pack(header, h)
   invoke parse(job, width, size, status) -> accept, refuse
@@ -41,25 +43,25 @@ private foreign trusted nounwind proc free_input c ff_vive_hevc_free_input in jo
 private foreign trusted nounwind proc discard c ff_vive_hevc_discard in job:word ok = err =
 
 private fn release_input(take input:Detached)
-  let h:word
+  let h
   unpack(input, h)
   invoke free_input(h) ?
 
 private fn pass_input(take input:Detached)
-  let h:word
+  let h
   unpack(input, h)
   invoke forward(h) ?
   invoke free_input(h) ?
 
 private fn release_output(take out:Staged)
-  let h:word
+  let h
   unpack(out, h)
   invoke discard(h) ?
 
 # The output can own several grown NALs before a later length or allocation is
 # refused. Publication consumes the staged reference only after property copy.
 private fn finish(take out:Staged) ! out, rc:word
-  let h:word
+  let h
   unpack(out, h)
   invoke rewrite(h, rc) -> props, retained
   props:
@@ -70,7 +72,7 @@ private fn finish(take out:Staged) ! out, rc:word
   pack(out, h)
   fail
 
-fn hevc_annexb_filter(job parsed:word) -> status:word
+fn hevc_annexb_filter(job parsed) -> status
   let input:Detached, out:Staged
   invoke receive(job, status) -> owner, refused
   owner:

@@ -1,14 +1,15 @@
 import stages.vive
 
+places: word
+
 places d:Decoder
 places e:Mpeg4Encoder
 places input:RecodeInput
-places frames limit packets stream:word
 
 # Feed the two codecs in one process. The decoder is closed on both exits.
 # On source failure the output is still usable; fatal=1 forbids further writes.
-private fn rec_feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:EmptyPacket, edit shell:FrameShell, edit slot:PacketShell, stream limit, edit accepted written:word) ! fatal:word
-  let p:Packet, sent:SentPacket, pending:RecodePending, retry:RecodeRetry, decoded:RecodePicture, drain:RecodeDraining, index:word, why:word, issue:word, source_ok:word
+private fn rec_feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:EmptyPacket, edit shell:FrameShell, edit slot:PacketShell, stream limit, edit accepted written) ! fatal:word
+  let p:Packet, sent:SentPacket, pending:RecodePending, retry:RecodeRetry, decoded:RecodePicture, drain:RecodeDraining, index, why, issue, source_ok
   source_ok = 1
   read:
   guard accepted == limit -> close_active, read_packet
@@ -95,7 +96,7 @@ private fn rec_feed(edit input, take d, edit e, edit w:EncodeWriter, edit empty:
   guard source_ok == 1 else upstream_error
 
 private fn rec_codecs(edit input, take d, take e, edit w:EncodeWriter, stream limit) -> frames packets
-  let empty:EmptyPacket, shell:FrameShell, slot:PacketShell, fatal:word
+  let empty:EmptyPacket, shell:FrameShell, slot:PacketShell, fatal
   invoke packet_new(empty) else close_codecs
   invoke enc_frame(shell) else free_empty_codecs
   invoke enc_packet(slot) else free_shell_codecs
@@ -164,7 +165,7 @@ private fn rec_output(edit input, take d, take e, stream limit) -> frames packet
   fail
 
 fn recode_mpeg4(limit) -> frames packets
-  let input:RecodeInput, stream n m:word, d:Decoder, e:Mpeg4Encoder
+  let input, stream n m, d, e
   invoke rec_input(input) ?
   invoke rec_select_decoder(input, stream, d) else close_input
   invoke rec_encoder(input, stream, e) else close_decoder

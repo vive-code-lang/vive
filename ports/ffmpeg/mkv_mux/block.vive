@@ -1,8 +1,10 @@
 import ebml.vive
 
+places: word
+
 # The timestamp in a Block is a signed 16-bit difference from the unsigned
 # Cluster Timestamp. Word inputs carry signed PTS in two's complement.
-fn mkv_relative(pts base:word) -> out:word
+fn mkv_relative(pts base) -> out
   guard base <= 0x7fffffffffffffff
   if pts > 0x7fffffffffffffff
     magnitude = 0 -% pts
@@ -19,22 +21,20 @@ fn mkv_relative(pts base:word) -> out:word
   out = (pts -% base) & 65535
 
 # The same size bits as a size VINT, but the all-ones payload is usable.
-private proc mkv_number_width in value:word width:word ok = err =
-surface -> width {
-  n:Word := 1;
-  cap:Word := 127;
-  while value > cap {
-    if n == 8 { return; }
-    cap = cap *% 128 +% 127;
-    n = n +% 1;
-  }
-  return n;
-}
-end
+private fn mkv_number_width(value, edit width)
+  n = 1
+  cap = 127
+  while value > cap
+    if n == 8
+      fail
+    cap = cap *% 128 +% 127
+    n = n +% 1
+  width = n
+  return
 
 # A signed lace VINT has a width-dependent bias: a one-byte delta fits
 # -63 through +64. The last frame is inferred from the Block payload size.
-private fn mkv_lace_delta(prev current:word, edit width encoded:word)
+private fn mkv_lace_delta(prev current, edit width encoded)
   n = 1
   bias = 63
   loop:
@@ -61,7 +61,7 @@ places dst:mutbytes
 
 # mode bits follow the SimpleBlock encoding: 0 single, 1 Xiph, 2 fixed,
 # 3 EBML. A dry pass counts the lace table before its parent size is written.
-private fn mkv_lace_table(edit dst, edit cursor:word, sizes:span, mode emit:word, edit total:word)
+private fn mkv_lace_table(edit dst, edit cursor, sizes:span, mode emit, edit total)
   count = sizes.len
   guard 1 <= count
   guard count <= 256
@@ -122,8 +122,8 @@ private fn mkv_lace_table(edit dst, edit cursor:word, sizes:span, mode emit:word
 
 # Produce the prefix; packet payloads follow verbatim without being copied
 # into this staging array. Only key frames receive the keyframe bit.
-fn mkv_block_prefix(edit dst, edit sizes:span, track pts base key mode:word) -> written:word
-  let relative:word
+fn mkv_block_prefix(edit dst, edit sizes:span, track pts base key mode) -> written
+  let relative
   guard 1 <= track
   guard key <= 1
   relative = mkv_relative(pts, base)?
@@ -153,7 +153,7 @@ fn mkv_block_prefix(edit dst, edit sizes:span, track pts base key mode:word) -> 
 
 # Streaming Clusters retain the unknown length. A seekable sink replaces the
 # same eight bytes once it knows where the next Cluster or trailer begins.
-fn mkv_cluster(edit dst, base:word) -> written size_at:word
+fn mkv_cluster(edit dst, base) -> written size_at
   guard base <= 0x7fffffffffffffff
   cursor = 0
   id = 0x1f43b675

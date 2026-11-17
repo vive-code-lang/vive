@@ -1,6 +1,8 @@
 import fixture.vive
 
-fn producer(mode:word) -> sent:word
+places: word
+
+fn producer(mode) -> sent
   let tx:TxFixture, first second:RecodePicture
   invoke claim_tx(tx) ?
   id = 7
@@ -29,8 +31,8 @@ fn producer(mode:word) -> sent:word
   invoke close_t(tx) either
   fail
 
-fn consumer(mode:word) -> received:word
-  let rx:RxFixture, p:RecodePicture, n:word
+fn consumer(mode) -> received
+  let rx:RxFixture, p:RecodePicture, n
   invoke claim_rx(rx) ?
   if mode != 2
     guard mode == 1 -> cancel, first

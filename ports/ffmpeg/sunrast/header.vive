@@ -3,13 +3,15 @@ import ../../../core/std/byte_ranges.vive
 
 bytefields RasterHeader 32 magic:u32be@0 width:u32be@4 height:u32be@8 depth:u32be@12 length:u32be@16 type:u32be@20 map:u32be@24 palette:u32be@28
 
-fn sun_layout(w depth:word) -> row pitch:word
+places: word
+
+fn sun_layout(w depth) -> row pitch
   guard w <= 0x7fffffff
   row = w *% depth +% 7 >> 3
   pitch = (row & 1) +% row
 
-fn sun_header(edit src:bytes, invalid unsupported:word) -> w h depth mode kind colors start:word ! reason:word
-  let tag:word, cmap:word, n:word, size:word, spare:word
+fn sun_header(edit src:bytes, invalid unsupported) -> w h depth mode kind colors start ! reason:word
+  let tag cmap n size spare
   stage(results)
   size = src.len
   reason = invalid
@@ -59,7 +61,7 @@ fn sun_header(edit src:bytes, invalid unsupported:word) -> w h depth mode kind c
   bad:
   fail
 
-fn sun_read_palette(src:bytes, edit dest:mutbytes, colors big:word)
+fn sun_read_palette(src:bytes, edit dest:mutbytes, colors big)
   i = 0
   while i != colors
     r = src[i]
@@ -81,7 +83,7 @@ fn sun_read_palette(src:bytes, edit dest:mutbytes, colors big:word)
   value = 1024 -% pos
   invoke byte_fill(dest, pos, value, 0) ?
 
-fn sun_write_header(edit dst:mutbytes, palette:bytes, w h depth kind big:word)
+fn sun_write_header(edit dst:mutbytes, palette:bytes, w h depth kind big)
   n = palette.len
   if n == 0
     map = 0
@@ -118,6 +120,6 @@ fn sun_write_header(edit dst:mutbytes, palette:bytes, w h depth kind big:word)
   guard i >= 256 else next
   done:
 
-fn sun_finish(edit dst:mutbytes, start:word, edit end:word)
+fn sun_finish(edit dst:mutbytes, start, edit end)
   end -%= start
   bytes.write(dst, RasterHeader.length, end) ?

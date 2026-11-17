@@ -1,9 +1,11 @@
 import ../avutil/time/time.vive
 
+places: word
+
 # A progressive raw picture carries one tick of the stream's rational time base.
 # Anchor each SDL presentation to an absolute PTS to avoid interval rounding drift.
-fn play_video_stamp(edit frame fn fd:word) -> micros:word
-  let million:word, one:word, rounding:word, value:word
+fn play_video_stamp(edit frame fn fd) -> micros
+  let million one rounding value
   guard 0 < fn
   guard 0 < fd
   guard frame <= 0x7fffffffffffffff
@@ -14,8 +16,8 @@ fn play_video_stamp(edit frame fn fd:word) -> micros:word
   guard value <= 0x7fffffffffffffff
   micros = value
 
-fn play_video_seek_tick(edit micros fn fd:word) -> frame:word
-  let million:word, one:word, rounding:word, value:word
+fn play_video_seek_tick(edit micros fn fd) -> frame
+  let million one rounding value
   guard 0 < fn
   guard 0 < fd
   guard micros <= 0x7fffffffffffffff
@@ -29,7 +31,7 @@ fn play_video_seek_tick(edit micros fn fd:word) -> frame:word
 # FFplay keeps the original frame height when no window size was requested.
 # The display rectangle includes the sample aspect ratio and rounds width
 # down to an even pixel, with a minimum of one, just like its default window.
-fn play_video_window(width aspect_n aspect_d:word) -> display:word
+fn play_video_window(width aspect_n aspect_d) -> display
   guard 0 < width
   guard width <= 2147483647
   n = aspect_n

@@ -12,8 +12,10 @@ private foreign trusted nounwind proc insert c ff_vive_scc_insert in job:word po
 private foreign trusted nounwind proc duration c ff_vive_scc_duration in job:word span:word ok = err =
 private foreign trusted nounwind proc finalize c ff_vive_scc_finalize in job:word ok = err =
 
-fn scc_probe_reader(job:word) -> score:word
-  let c hit:word
+places: word
+
+fn scc_probe_reader(job) -> score
+  let c hit
   poll:
   invoke peek(job, c) ?
   guard c != 13 else consume
@@ -28,8 +30,8 @@ fn scc_probe_reader(job:word) -> score:word
   invoke prefix(job, hit) ?
   score = hit
 
-fn scc_read_header(job:word)
-  let n flag valid delta next count split p t span:word
+fn scc_read_header(job)
+  let n flag valid delta next count split p t span
   have = 0
   last = 0
   invoke stream(job, 1000) ?

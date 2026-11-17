@@ -3,11 +3,13 @@ import ../../../core/std/byte_ranges.vive
 import ../../../core/std/byte_search.vive
 import ../../../core/std/byte_difference.vive
 
+places: word
+
 places src:bytes
 places dst:mutbytes
 
 # A palettized 1/4-bit row expands only to its declared pixel width.
-fn sun_index_byte(dst, index value depth:word)
+fn sun_index_byte(dst, index value depth)
   select.eq(bits, depth, 1, 8, 2)
   select.eq(mask, depth, 1, 1, 15)
   pixel = index *% bits
@@ -22,8 +24,8 @@ fn sun_index_byte(dst, index value depth:word)
     dst[pixel] = v
     pixel +%= 1
 
-fn sun_literals(src, edit dst, col len expand:word)
-  let copied:word
+fn sun_literals(src, edit dst, col len expand)
+  let copied
   guard col < len else done
   n = src.len
   room = len -% col
@@ -41,7 +43,7 @@ fn sun_literals(src, edit dst, col len expand:word)
   goto next
   done:
 
-fn sun_repeats(edit dst, col len expand n value:word)
+fn sun_repeats(edit dst, col len expand n value)
   guard col < len else done
   room = len -% col
   select.lt(count, n, room, n, room)
@@ -58,8 +60,8 @@ fn sun_repeats(edit dst, col len expand n value:word)
   done:
 
 # Counts include the odd-byte file pad; that byte never becomes an image pixel.
-fn sun_decode_row(src, edit dst, at held seed len pitch expand rle:word) -> next left value:word
-  let n:word
+fn sun_decode_row(src, edit dst, at held seed len pitch expand rle) -> next left value
+  let n
   stage(results)
   size = src.len
   next = at
@@ -100,7 +102,7 @@ fn sun_decode_row(src, edit dst, at held seed len pitch expand rle:word) -> next
     col +%= take
     goto loop
 
-fn sun_token(dst, at value run:word) -> next:word
+fn sun_token(dst, at value run) -> next
   stage(results)
   next = at
   guard 2 >= run else encoded
@@ -125,7 +127,7 @@ fn sun_token(dst, at value run:word) -> next:word
 # Every lane in a literal block must differ from the escape byte and must
 # not start a run of three equal bytes. Two trailing bytes stay with the
 # scalar writer so runs can extend into row padding or the next scanline.
-private fn sun_literal_prefix(src, first:word) -> count:word
+private fn sun_literal_prefix(src, first) -> count
   stage(results)
   len = src.len
   at = first
@@ -157,8 +159,8 @@ private fn sun_literal_prefix(src, first:word) -> count:word
 
 # Keep the pending run between rows. The RLE writer repeats the last byte
 # into the file pad, whereas the raw writer emits a zero.
-fn sun_encode_row(src, edit dst, at value run rle:word) -> next saved held:word
-  let k copied span equal after:word
+fn sun_encode_row(src, edit dst, at value run rle) -> next saved held
+  let k copied span equal after
   stage(results)
   len = src.len
   pad = len & 1

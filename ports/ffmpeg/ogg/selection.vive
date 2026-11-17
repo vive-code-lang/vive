@@ -1,11 +1,13 @@
 import flac.vive
 import ../opus/packet.vive
 
+places: word
+
 # Admission uses the initial complete packet. Opus and other registered audio
 # codecs occupy audio indexes even though this adapter decodes only FLAC.
 # Kind 0 is non-audio/unknown, 1 FLAC, 2 Opus, 3 Vorbis, 4 Speex, 5 legacy.
-private fn ogg_registered_codec(src:bytes) -> kind channels rate bits:word
-  let bound count skip gain:word
+private fn ogg_registered_codec(src:bytes) -> kind channels rate bits
+  let bound count skip gain
   n = src.len
   static for field in [ch, hz, bps, type]
     field = 0
@@ -87,8 +89,8 @@ private fn ogg_registered_codec(src:bytes) -> kind channels rate bits:word
 # table stores a serial and codec-kind word for each registered physical
 # stream, including unsupported video/data. Repeated BOS does not increment
 # either index. Modes are automatic (0), 0:a:N (1), or absolute 0:N (2).
-fn ogg_register(page:bytes, table:mutbytes, rows serial mode wanted best:word) -> next_rows choose score codec audio_index channels rate bits:word
-  let next len complete stamp:word
+fn ogg_register(page:bytes, table:mutbytes, rows serial mode wanted best) -> next_rows choose score codec audio_index channels rate bits
+  let next len complete stamp
   cap = table.len
   divmod(slots, tail, cap, 16) ?
   guard rows <= slots

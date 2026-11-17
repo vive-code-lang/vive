@@ -2,11 +2,11 @@
 # FFmpeg libavutil/rational.c, Copyright (c) 2003 Michael Niedermayer.
 import reduce.vive
 
-places a b c d den n:word
+places: word
 
 signature av_signature(a b c d) -> n den
 fn av_mul_q: av_signature
-  let exact:word
+  let exact
   num = a *% c
   prod = b *% d
   max = 2147483647
@@ -16,7 +16,7 @@ fn av_div_q(a b c d) -> n den
   n, den = av_mul_q(a, b, d, c)?
 
 fn av_add_q: av_signature
-  let exact:word
+  let exact
   num = a *% d
   num +%= c *% b
   prod = b *% d

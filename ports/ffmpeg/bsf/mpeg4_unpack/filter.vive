@@ -14,11 +14,12 @@ private foreign trusted nounwind proc writable c ff_vive_unpack_writable in job:
 private foreign trusted nounwind proc notice c ff_vive_unpack_notice in job:word event:word count:word ok = err =
 private foreign trusted nounwind proc config_notice c ff_vive_unpack_config_notice in job:word ok = err =
 
+places: word
+
 places item:SavedVop
-places job:word
 
 fn unpack_config(src:bytes, edit dst:mutbytes, job)
-  let marker count second:word
+  let marker count second
   marker, count, second = unpack_scan(src)?
   n = src.len
   if marker < n
@@ -26,29 +27,29 @@ fn unpack_config(src:bytes, edit dst:mutbytes, job)
     unpack_clear_marker(dst, marker)?
 
 private fn pull(job) -> item
-  let raw:word
+  let raw
   invoke take(job, raw) ?
   pack(item, raw)
 
 private fn save(job, take item)
-  let raw:word
+  let raw
   unpack(item, raw)
   invoke store(job, raw) ?
 
 private fn discard(take item)
-  let raw:word
+  let raw
   unpack(item, raw)
   invoke release(raw) ?
 
 fn unpack_flush(job)
-  let item:SavedVop
+  let item
   invoke pull(..) -> stored, empty
   stored:
   invoke discard(item) -> empty, empty
   empty:
 
-fn unpack_packet(job size marker count second:word) -> status:word
-  let item:SavedVop, raw incoming length:word
+fn unpack_packet(job size marker count second) -> status
+  let item, raw incoming length
   if second < size
     invoke pull(..) -> replace, new_tail
     replace:

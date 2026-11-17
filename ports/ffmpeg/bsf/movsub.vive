@@ -3,8 +3,10 @@ import ../../../core/std/byte_io.vive
 
 private map bsf_copy_text u8 u8 word_identity
 
+places: word
+
 # A timed-text sample can have trailing style boxes. The declared text may also be truncated.
-fn bsf_movtext_slice(packet:bytes) -> skip used:word
+fn bsf_movtext_slice(packet:bytes) -> skip used
   count = packet.u16be[0]
   room = packet.len -% 2
   skip = 2
@@ -13,15 +15,13 @@ fn bsf_movtext_slice(packet:bytes) -> skip used:word
     return
   used = room
 
-proc bsf_textmov_size in size:word total?:word ok = total err =
-surface {
-  if size > 65535 { return; }
-  return size + 2;
-}
-end
+fn bsf_textmov_size(size) -> total
+  if size > 65535
+    fail
+  return size + 2
 
-fn bsf_textmov_write(packet:bytes, edit dst:mutbytes) -> written:word
-  let total copied:word
+fn bsf_textmov_write(packet:bytes, edit dst:mutbytes) -> written
+  let total copied
   size = packet.len
   invoke bsf_textmov_size(..) ?
   cap = dst.len

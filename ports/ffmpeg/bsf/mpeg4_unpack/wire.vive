@@ -2,9 +2,11 @@
 # MPEG-4 userdata and VOP start codes from FFmpeg's mpeg4_unpack_bframes.c.
 import ../../../../core/std/byte_search.vive
 
+places: word
+
 # The first p/NUL pair among the 255 positions following this user-data code wins.
 # A later user-data block may replace the previous marker.
-private fn unpack_marker(src:bytes, cursor:word, edit marker:word)
+private fn unpack_marker(src:bytes, cursor, edit marker)
   n = src.len
   limit = cursor +% 255
   position = cursor
@@ -24,8 +26,8 @@ private fn unpack_marker(src:bytes, cursor:word, edit marker:word)
   done:
 
 # Missing positions use the length, which is outside the packet.
-fn unpack_scan(src:bytes) -> marker count second:word ! marker count second
-  let at:word
+fn unpack_scan(src:bytes) -> marker count second ! marker count second
+  let at
   n = src.len
   marker = n
   second = n
@@ -57,5 +59,5 @@ fn unpack_scan(src:bytes) -> marker count second:word ! marker count second
   goto loop
   done:
 
-fn unpack_clear_marker(data:mutbytes, position:word)
+fn unpack_clear_marker(data:mutbytes, position)
   data[position] = 0

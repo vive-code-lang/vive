@@ -10,15 +10,17 @@ private foreign trusted nounwind proc text c ff_vive_scc_text in job:word ok = e
 private foreign trusted nounwind proc count_field c ff_vive_scc_count in job:word value:word ok = err =
 private foreign trusted nounwind proc previous c ff_vive_scc_previous in job:word h:word m:word s:word f:word ok = err =
 
-fn scc_writer_begin(job:word)
+places: word
+
+fn scc_writer_begin(job)
   invoke clock(job, 1000) ?
   invoke signature(job) ?
   invoke previous(job, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff, 0xffffffffffffffff) ?
   invoke inside_field(job, 0) ?
 
 # FFmpeg's write callback may inspect its muxer while a stamp or word is sent.
-fn scc_writer_packet(job:word, src:bytes, edit stamp word:mutbytes, pts oldh oldm olds oldf inside oldcount:word)
-  let next found space newcount size h m s f close:word
+fn scc_writer_packet(job, src:bytes, edit stamp word:mutbytes, pts oldh oldm olds oldf inside oldcount)
+  let next found space newcount size h m s f close
   pos = 0
   count = oldcount
   next, found, space, newcount = scc_word(src, pos, pts, count, word)?

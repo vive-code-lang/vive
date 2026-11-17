@@ -2,10 +2,12 @@
 # FFmpeg libavcodec/bsf/hevc_mp4toannexb.c, Copyright (c) 2015 Anton Khirnov.
 import ../nal_framing.vive
 
+places: word
+
 places src:bytes
 
 # The HEVC registry forwards every header shorter than the 23-byte hvcC prefix.
-fn hevc_annexb_existing(src) -> pass:word
+fn hevc_annexb_existing(src) -> pass
   n = src.len
   if n < 23
     return 1
@@ -16,8 +18,8 @@ private foreign trusted nounwind proc bad_type c ff_vive_hevc_bad_type in job:wo
 
 # FFmpeg's bounded byte cursor returns zero and consumes the remaining tail for
 # a truncated count. A truncated NAL length cannot denote an empty unit.
-fn hevc_annexb_config(src, job:word) -> width total status:word
-  let rc:word
+fn hevc_annexb_config(src, job) -> width total status
+  let rc
   n = src.len
   length = src[21]
   length &= 3
@@ -72,23 +74,23 @@ fn hevc_annexb_config(src, job:word) -> width total status:word
   total = 0
   status = rc
 
-private fn hevc_span(src, pos width:word, edit body size kind:word)
+private fn hevc_span(src, pos width, edit body size kind)
   nal_length_span(src, pos, width, edit body, edit size)?
   guard 2 <= size
   kind = src[body]
   kind = kind >> 1 & 63
 
-private fn ps(kind:word)
+private fn ps(kind)
   guard 32 <= kind
   guard kind <= 34
 
-private fn irap(kind:word)
+private fn irap(kind)
   guard 16 <= kind
   guard kind <= 23
 
 # The first pass stops at the first IRAP. A preceding VPS, SPS or PPS moves
 # the insertion point to the first such set in this packet.
-private fn hevc_irap_ps(src, width:word) -> seen:word
+private fn hevc_irap_ps(src, width) -> seen
   n = src.len
   static for field in [pos, prior, body, size, kind]
     field = 0
@@ -109,8 +111,8 @@ private fn hevc_irap_ps(src, width:word) -> seen:word
 
 private foreign trusted nounwind proc grow_packet c ff_vive_hevc_grow_packet in job:word at:word size:word extra:word failure?:word ok = err = failure
 
-fn hevc_annexb_packet(src, width extra_size job:word) -> status:word
-  let seen rc:word
+fn hevc_annexb_packet(src, width extra_size job) -> status
+  let seen rc
   seen = hevc_irap_ps(src, width)?
   n = src.len
   static for field in [pos, body, size, kind, injected]
@@ -135,8 +137,8 @@ fn hevc_annexb_packet(src, width extra_size job:word) -> status:word
   failed:
   status = rc
 
-fn hevc_annexb_emit(src extra:bytes, edit dst:mutbytes) -> used:word
-  let copied written:word
+fn hevc_annexb_emit(src extra:bytes, edit dst:mutbytes) -> used
+  let copied written
   prefix = extra.len
   n = src.len +% 4
   invoke byte_copy(extra, dst[0,prefix], copied) ?

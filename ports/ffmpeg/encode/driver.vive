@@ -1,13 +1,14 @@
 import codec.vive
 
+places: word
+
 places encoder:Mpeg4Encoder
 places input:Y4MInput
-places frames limit packets:word
 
 # Fill the encoder until send is refused. Each retry must first receive and
 # write one packet; the checked retry ticket preserves the identical AVFrame.
 private fn encode_pump(edit input, take encoder, edit writer:EncodeWriter, edit empty:FrameShell, edit slot:PacketShell, limit) -> frames packets
-  let frame:EncodeFrame, sent:SentFrame, retry:RetryFrame, packet:EncodedPacket, draining:DrainingMpeg4, why:word
+  let frame:EncodeFrame, sent:SentFrame, retry:RetryFrame, packet:EncodedPacket, draining:DrainingMpeg4, why
   accepted = 0
   written = 0
   input_ok = 1
@@ -66,7 +67,7 @@ private fn encode_pump(edit input, take encoder, edit writer:EncodeWriter, edit 
   fail
 
 private fn encode_frames(edit input, take encoder, edit writer:EncodeWriter, limit) -> frames packets
-  let frame:FrameShell, slot:PacketShell, n m:word
+  let frame:FrameShell, slot:PacketShell, n m
   invoke enc_frame(frame) else close_encoder
   invoke enc_packet(slot) else close_frame_encoder
   invoke encode_pump(.., frame, slot, limit, n, m) else free_both
@@ -115,7 +116,7 @@ private fn encode_to_file(edit input, take encoder, limit) -> frames packets
 
 # UINT64_MAX means all frames. Limit zero still writes a header and trailer.
 fn encode_mpeg4(limit) -> frames packets
-  let input:Y4MInput, encoder:Mpeg4Encoder, n m:word
+  let input, encoder, n m
   invoke enc_input(input) ?
   invoke enc_open(..) else close_input
   invoke encode_to_file(.., n, m) else close_input

@@ -5,8 +5,10 @@ private foreign trusted nounwind proc codec c ff_vive_ircam_codec in job:word li
 private foreign trusted nounwind proc excessive_channels c ff_vive_ircam_excessive_channels in job:word ok = err =
 private foreign trusted nounwind proc publish c ff_vive_ircam_publish in job:word id:word channels:word rate:word bits:word alignment:word pad:word ok = err =
 
-fn ircam_open(job:word, data:bytes, little channel_limit:word)
-  let input_rate:f32, rate id bits:word
+places: word
+
+fn ircam_open(job, data:bytes, little channel_limit)
+  let input_rate:f32, rate id bits
   if little == 0
     rate_bits = data.u32be[0]
     channels = data.u32be[4]

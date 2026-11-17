@@ -2,22 +2,24 @@
 # custody check. The real media resource is separately instantiated unchanged.
 resource Picture y:owner u:owner
 
+places: word
+
 places picture:Picture
 
-fn fixture_picture(edit id:word) -> picture
+fn fixture_picture(edit id) -> picture
   let y u:owner
   v = id +% 100
   owner.from(y, id) ?
   owner.from(u, v) else release_y
-  pack(picture, y, u)
+  pack(picture, ..)
   return
   release_y:
   drop(y)
   fail
 
-fn fixture_inspect_retire(take picture) -> out:word
-  let y u:owner, id buffered:word
-  unpack(picture, y, u)
+fn fixture_inspect_retire(take picture) -> out
+  let y u:owner, id buffered
+  unpack(picture, ..)
   owner.load(id, y, 0) else failed
   owner.load(buffered, u, 0) else failed
   out = id +% buffered
@@ -30,5 +32,5 @@ fn fixture_inspect_retire(take picture) -> out:word
   fail
 
 fn fixture_cancel(take picture)
-  let ignored:word
+  let ignored
   invoke fixture_inspect_retire(picture, ignored) ?

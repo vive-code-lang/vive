@@ -14,18 +14,20 @@ private foreign trusted nounwind proc unref_output c ff_vive_mja_unref_output in
 private foreign trusted nounwind proc move_input c ff_vive_mja_move_input in raw:word ok = err =
 private foreign trusted nounwind proc notice c ff_vive_mja_notice in raw:word existing:word ok = err =
 
+places: word
+
 private fn release_input(take item:JpegInput)
-  let raw:word
+  let raw
   unpack(item, raw)
   invoke free_input(raw) ?
 
 private fn release_output(take item:JpegOutput)
-  let raw:word
+  let raw
   unpack(item, raw)
   invoke unref_output(raw) ?
 
-fn mjpega_filter(job:word) -> status:word
-  let input:JpegInput, output:JpegOutput, raw length size action quant huff frame scan data:word
+fn mjpega_filter(job) -> status
+  let input:JpegInput, output:JpegOutput, raw length size action quant huff frame scan data
   invoke receive(job, raw, length, status) -> received, reported
   received:
   pack(input, raw)

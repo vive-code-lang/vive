@@ -2,13 +2,15 @@
 # FFmpeg 8.1.1 chomp and dump_extra bitstream filter semantics.
 import ../../../core/std/byte_search.vive
 
+places: word
+
 places extra packet:bytes
 
-fn bsf_chomp(packet) -> used:word = byte_trim_end(packet, 0)?
+fn bsf_chomp(packet) -> used = byte_trim_end(packet, 0)?
 
 # Decide whether extradata needs to precede a packet. Slice offsets also
 # allow the Matroska reader to use this policy without copying either input.
-private fn bsf_prefix_views(packet extra, frequency flags:word) -> prefix:word
+private fn bsf_prefix_views(packet extra, frequency flags) -> prefix
   guard frequency != 1 else active
   guard frequency == 0 else unchanged
   guard (flags & 1) != 0 else unchanged
@@ -31,7 +33,7 @@ private fn bsf_prefix_views(packet extra, frequency flags:word) -> prefix:word
   unchanged:
   prefix = 0
 
-fn bsf_prefix(packet, at size:word, extra, start length frequency flags:word) -> prefix:word
+fn bsf_prefix(packet, at size, extra, start length frequency flags) -> prefix
   invoke bsf_prefix_views(packet[at,size], extra[start,length], ..) ?
 
 private fn bsf_copy(src:bytes, dst:mutbytes)
@@ -45,7 +47,7 @@ private fn bsf_copy(src:bytes, dst:mutbytes)
   guard i >= size else copy
   done:
 
-fn bsf_prepend(extra packet, edit dst:mutbytes) -> used:word
+fn bsf_prepend(extra packet, edit dst:mutbytes) -> used
   cap = dst.len
   length = extra.len
   size = packet.len

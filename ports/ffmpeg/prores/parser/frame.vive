@@ -2,9 +2,11 @@
 # FFmpeg libavcodec/prores_parser.c.
 import ../../../../core/std/word_align.vive
 
+places: word
+
 # Zero preserves the existing format. Subtract one from a nonzero index
 # to obtain its alpha, 4:4:4 and 12-bit flags.
-private fn prores_pixel(tag flags:word, edit alpha:word) -> pixel:word
+private fn prores_pixel(tag flags, edit alpha) -> pixel
   chroma = flags >> 6
   guard 2 <= chroma else unchanged
   alpha &= 15
@@ -32,7 +34,7 @@ private fn prores_pixel(tag flags:word, edit alpha:word) -> pixel:word
 
 # A recognized header always supplies geometry. An unrecognized pixel
 # format or interlace code preserves only that part of the previous frame.
-fn prores_frame_fields(packet:bytes, tag:word) -> width height coded_width coded_height interlace pixel:word
+fn prores_frame_fields(packet:bytes, tag) -> width height coded_width coded_height interlace pixel
   stage(results)
   n = packet.len
   guard 28 <= n

@@ -3,17 +3,13 @@
 # constant final rounding into one shift preserves the pinned scaler's bytes.
 # Y spans 16..235. Chroma spans 16..240. Codes 37 and 218 distinguish this
 # fixed-point conversion from rounding 224*x/255 to the nearest integer.
-private proc limit_luma in sample:word ok = err =
-surface -> sample {
-  return (sample *% 14071 +% 270391) >> 14;
-}
-end
+private fn limit_luma(edit sample:word)
+  sample = (sample *% 14071 +% 270391) >> 14
+  return
 
-private proc limit_chroma in sample:word ok = err =
-surface -> sample {
-  return (sample *% 14393 +% 270201) >> 14;
-}
-end
+private fn limit_chroma(edit sample:word)
+  sample = (sample *% 14393 +% 270201) >> 14
+  return
 
 map range_luma inplace u8 limit_luma
 map range_chroma inplace u8 limit_chroma

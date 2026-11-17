@@ -38,6 +38,8 @@ private foreign trusted nounwind proc raw_output_close c ve_output_close in h:wo
 private foreign trusted nounwind proc raw_encoder_close c ve_encoder_close in h:word ok - err -
 private foreign trusted nounwind proc raw_input_close c ve_input_close in h:word ok - err -
 
+places: word
+
 places frame:EncodeFrame
 places writer:EncodeWriter
 places packet:EncodedPacket
@@ -47,27 +49,26 @@ places empty:PacketShell
 places access:ParallelAccess
 places picture:RecodePicture
 places input:Y4MInput
-places job:word
 
 fn enc_input() -> input
-  let h:word
+  let h
   invoke raw_input(h) ?
   pack(input, h)
 
 fn enc_output() -> setup:EncodeSetup
-  let h:word
+  let h
   invoke raw_output(h) ?
   pack(setup, h)
 
 static for (kind, typeName) in [(frame, Frame), (packet, Packet)]
   fn enc_{kind}() -> kind:{typeName}Shell
-    let h:word
+    let h
     invoke raw_{kind}(h) ?
     pack(kind, h)
 
 # The fixed profile accepts progressive native YUV420P and a positive frame rate.
 fn enc_open(edit input) -> encoder
-  let i e w h yuv progressive num den:word
+  let i e w h yuv progressive num den
   unpack(input, i)
   invoke raw_info(i, w, h, yuv, progressive, num, den) else failed
   guard yuv == 1 else failed
@@ -85,7 +86,7 @@ fn enc_open(edit input) -> encoder
   fail
 
 fn enc_header(edit encoder, take setup:EncodeSetup) -> writer ! setup
-  let e o:word
+  let e o
   unpack(encoder, e)
   unpack(setup, o)
   invoke raw_header(e, o) else failed
@@ -99,7 +100,7 @@ fn enc_header(edit encoder, take setup:EncodeSetup) -> writer ! setup
 
 # Reason on refused reads/sends/receives: 0 EOF, 1 EAGAIN, 2 hard error.
 fn enc_read(edit input, take empty:FrameShell) -> frame ! empty, why:word
-  let i:word, f:word
+  let i f
   unpack(input, i)
   unpack(empty, f)
   invoke raw_read(i, f, why) else failed
@@ -113,23 +114,20 @@ fn enc_read(edit input, take empty:FrameShell) -> frame ! empty, why:word
 
 # send_frame never owns the caller's reference. Success leaves an accepted
 # frame that can only be released. A refusal retains the exact frame and codec.
-proc enc_send in encoder:Mpeg4Encoder frame:EncodeFrame sent?:SentFrame retry?:RetryFrame why?:word ok encoder sent err retry why
-surface frame {
-  let e:word, f:word;
-  unpack(encoder, e);
-  unpack(frame, f);
-  invoke raw_send(e, f, why) else retained;
-  pack(encoder, e);
-  pack(sent, f);
-  return ok;
-retained:
-  pack(retry, e, f);
-  return err;
-}
-end
+fn enc_send(take encoder, take frame, ?sent:SentFrame, ?retry:RetryFrame, ?why) -> encoder sent ! retry why
+  let e f
+  unpack(encoder, e)
+  unpack(frame, f)
+  invoke raw_send(e, f, why) else retained
+  pack(encoder, e)
+  pack(sent, f)
+  return
+  retained:
+  pack(retry, e, f)
+  fail
 
 fn enc_retry_receive(take retry:RetryFrame, take empty) -> encoder, frame, packet ! retry, empty, why:word
-  let e:word, f:word, p:word
+  let e f p
   unpack(retry, e, f)
   unpack(empty, p)
   invoke raw_receive(e, p, why) else retained
@@ -143,7 +141,7 @@ fn enc_retry_receive(take retry:RetryFrame, take empty) -> encoder, frame, packe
   fail
 
 fn enc_cancel_send(take retry:RetryFrame) -> encoder, empty:FrameShell ! encoder empty
-  let e f:word
+  let e f
   unpack(retry, e, f)
   invoke raw_frame_unref(f) else failed
   pack(encoder, e)
@@ -155,7 +153,7 @@ fn enc_cancel_send(take retry:RetryFrame) -> encoder, empty:FrameShell ! encoder
   fail
 
 fn enc_flush(take encoder) -> draining:DrainingMpeg4 ! encoder, why:word
-  let e:word
+  let e
   unpack(encoder, e)
   invoke raw_flush(e, why) else failed
   pack(draining, e)
@@ -165,7 +163,7 @@ fn enc_flush(take encoder) -> draining:DrainingMpeg4 ! encoder, why:word
   fail
 
 fn enc_receive(edit encoder, take empty) -> packet ! empty, why:word
-  let e:word, p:word
+  let e p
   unpack(encoder, e)
   unpack(empty, p)
   invoke raw_receive(e, p, why) else failed
@@ -178,7 +176,7 @@ fn enc_receive(edit encoder, take empty) -> packet ! empty, why:word
   fail
 
 fn enc_drain(edit encoder:DrainingMpeg4, take empty) -> packet ! empty, why:word
-  let e:word, p:word
+  let e p
   unpack(encoder, e)
   unpack(empty, p)
   invoke raw_receive(e, p, why) else failed
@@ -191,7 +189,7 @@ fn enc_drain(edit encoder:DrainingMpeg4, take empty) -> packet ! empty, why:word
   fail
 
 fn enc_release_sent(take held:SentFrame) -> empty:FrameShell ! empty
-  let h:word
+  let h
   unpack(held, h)
   invoke raw_frame_unref(h) else failed
   pack(empty, h)
@@ -201,7 +199,7 @@ fn enc_release_sent(take held:SentFrame) -> empty:FrameShell ! empty
   fail
 
 fn enc_drop_frame(take held:EncodeFrame) -> empty:FrameShell ! empty
-  let h:word
+  let h
   unpack(held, h)
   invoke raw_frame_unref(h) else failed
   pack(empty, h)
@@ -211,7 +209,7 @@ fn enc_drop_frame(take held:EncodeFrame) -> empty:FrameShell ! empty
   fail
 
 fn enc_drop_packet(take held:EncodedPacket) -> empty ! empty
-  let h:word
+  let h
   unpack(held, h)
   invoke raw_packet_unref(h) else failed
   pack(empty, h)
@@ -223,7 +221,7 @@ fn enc_drop_packet(take held:EncodedPacket) -> empty ! empty
 # Each received packet carries its own reference and source time base. A mux
 # write consumes it even on failure and returns an empty shell on both exits.
 fn enc_write(edit writer, take packet) -> empty ! empty
-  let o p:word
+  let o p
   unpack(writer, o)
   unpack(packet, p)
   invoke raw_write(o, p) else failed
@@ -236,7 +234,7 @@ fn enc_write(edit writer, take packet) -> empty ! empty
   fail
 
 fn enc_trailer(take writer) -> ended:EncodeEnded ! ended
-  let o:word
+  let o
   unpack(writer, o)
   invoke raw_trailer(o) else failed
   pack(ended, o)
@@ -247,28 +245,28 @@ fn enc_trailer(take writer) -> ended:EncodeEnded ! ended
 
 static for (kind, typeName) in [(frame, Frame), (packet, Packet)]
   fn enc_free_{kind}(take owned:{typeName}Shell)
-    let h:word
+    let h
     unpack(owned, h)
     invoke raw_{kind}_free(h) ?
 
 static for (kind, typeName) in [(input, Y4MInput), (encoder, Mpeg4Encoder)]
   fn enc_close_{kind}(take owned:typeName)
-    let h:word
+    let h
     unpack(owned, h)
     invoke raw_{kind}_close(h) ?
 
 fn enc_close_draining(take owned:DrainingMpeg4)
-  let h:word
+  let h
   unpack(owned, h)
   invoke raw_encoder_close(h) ?
 
 fn enc_abort_setup(take owned:EncodeSetup)
-  let h:word
+  let h
   unpack(owned, h)
   invoke raw_output_close(h) ?
 
 fn enc_close_output(take owned:EncodeEnded)
-  let h:word
+  let h
   unpack(owned, h)
   invoke raw_output_close(h) ?
 
@@ -283,12 +281,12 @@ private foreign trusted nounwind proc rec_raw_send c vr_send in e:word f:word wh
 # These two endpoints require the live authority of the decoder's defining
 # module. A caller cannot invent either a decoder or an input pointer.
 fn rec_gate_open(access:RecodeAccess, input stream:word) -> encoder
-  let e:word
+  let e
   invoke rec_raw_encoder(input, stream, e) ?
   pack(encoder, e)
 
-fn rec_gate_receive(access:RecodeAccess, edit d:word, take shell) -> picture ! shell, why:word
-  let f:word
+fn rec_gate_receive(access:RecodeAccess, edit d, take shell) -> picture ! shell, why:word
+  let f
   unpack(shell, f)
   invoke rec_raw_receive(d, f, why) else failed
   pack(picture, f)
@@ -297,8 +295,8 @@ fn rec_gate_receive(access:RecodeAccess, edit d:word, take shell) -> picture ! s
   pack(shell, f)
   fail
 
-fn rec_prepare_frame(edit encoder, take decoded:RecodePicture, edit index:word) -> frame ! shell:FrameShell
-  let e:word, f:word
+fn rec_prepare_frame(edit encoder, take decoded:RecodePicture, edit index) -> frame ! shell:FrameShell
+  let e f
   unpack(encoder, e)
   unpack(decoded, f)
   invoke rec_raw_prepare(e, f, index) else incompatible
@@ -312,20 +310,17 @@ fn rec_prepare_frame(edit encoder, take decoded:RecodePicture, edit index:word) 
   pack(shell, f)
   fail
 
-proc rec_send_frame in encoder:Mpeg4Encoder frame:EncodeFrame sent?:SentFrame retry?:RetryFrame why?:word ok encoder sent err retry why
-surface frame {
-  let e:word, f:word;
-  unpack(encoder, e);
-  unpack(frame, f);
-  invoke rec_raw_send(e, f, why) else retained;
-  pack(encoder, e);
-  pack(sent, f);
-  return ok;
-retained:
-  pack(retry, e, f);
-  return err;
-}
-end
+fn rec_send_frame(take encoder, take frame, ?sent:SentFrame, ?retry:RetryFrame, ?why) -> encoder sent ! retry why
+  let e f
+  unpack(encoder, e)
+  unpack(frame, f)
+  invoke rec_raw_send(e, f, why) else retained
+  pack(encoder, e)
+  pack(sent, f)
+  return
+  retained:
+  pack(retry, e, f)
+  fail
 
 # Only a worker inside the closed role can mint ParallelAccess.
 private foreign trusted nounwind proc par_raw_offer c vp_offer in job:word picture:word empty?:word ok = empty err =
@@ -334,7 +329,7 @@ private foreign trusted nounwind proc par_raw_take_audio c vp_take_audio in job:
 private foreign trusted nounwind proc par_raw_write_audio c ve_write_audio in output:word packet:word ok = err =
 
 fn par_gate_take_audio(access, job, take writer, take empty) -> audio:PendingAudio ! writer empty
-  let h o:word
+  let h o
   unpack(writer, o)
   unpack(empty, h)
   invoke par_raw_take_audio(job, o, h) else retained
@@ -347,7 +342,7 @@ fn par_gate_take_audio(access, job, take writer, take empty) -> audio:PendingAud
   fail
 
 fn enc_write_audio(take audio:PendingAudio) -> writer, empty ! writer empty
-  let o p:word
+  let o p
   unpack(audio, writer, p)
   unpack(writer, o)
   invoke par_raw_write_audio(o, p) else failed
@@ -360,13 +355,13 @@ fn enc_write_audio(take audio:PendingAudio) -> writer, empty ! writer empty
   fail
 
 fn par_gate_offer(access, job, take picture) -> shell ! picture
-  let spare:word
+  let spare
   with move picture as full
     invoke par_raw_offer(job, full, spare) ?
     pack(shell, spare)
 
 fn par_gate_take(access, edit job, take shell) -> picture ! shell, why:word
-  let spare:word, full:word
+  let spare full
   unpack(shell, spare)
   invoke par_raw_take(job, spare, full, why) else retained
   pack(picture, full)
@@ -376,7 +371,7 @@ fn par_gate_take(access, edit job, take shell) -> picture ! shell, why:word
   fail
 
 fn par_drop_picture(take picture) -> shell ! shell
-  let f:word
+  let f
   unpack(picture, f)
   invoke raw_frame_unref(f) else failed
   pack(shell, f)

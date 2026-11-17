@@ -1,12 +1,13 @@
 import ebml.vive
 
+places: word
+
 places dst:mutbytes
-places cursor:word
 
 # A tag's duration is expressed in decimal hours, minutes and seconds. The
 # input ticks are milliseconds. Integer formatting keeps the final nine
 # decimal places exact, including for long-running recordings.
-private fn mkv_digits(dst, edit cursor, value width:word)
+private fn mkv_digits(dst, edit cursor, value width)
   cap = dst.len
   guard cursor <= cap
   guard width <= (cap -% cursor)
@@ -20,7 +21,7 @@ private fn mkv_digits(dst, edit cursor, value width:word)
   guard rest == 0
   cursor +%= width
 
-fn mkv_duration_tag(edit dst, ticks:word) -> written:word
+fn mkv_duration_tag(edit dst, ticks) -> written
   guard ticks <= 0x7fffffffffffffff
   cursor = 0
   id = 0x67c8 # SimpleTag
@@ -88,7 +89,7 @@ private fn mkv_encoder_tag(edit dst, edit cursor, text:bytes)
   close:
   ebml_end(edit dst, cursor, width, mark)?
 
-private fn mkv_track_tags(edit dst, edit cursor, uid:word, encoder:bytes, reserve:word, edit patch:word)
+private fn mkv_track_tags(edit dst, edit cursor, uid, encoder:bytes, reserve, edit patch)
   patch = 0
   n = encoder.len
   guard uid != 0 else tag
@@ -120,7 +121,7 @@ private fn mkv_track_tags(edit dst, edit cursor, uid:word, encoder:bytes, reserv
   ebml_end(edit dst, cursor, width, mark)?
   done:
 
-fn mkv_tags(edit dst, global video audio:bytes, seek:word) -> written video_pos audio_pos:word
+fn mkv_tags(edit dst, global video audio:bytes, seek) -> written video_pos audio_pos
   guard seek <= 1
   cursor = 0
   id = 0x1254c367 # Tags

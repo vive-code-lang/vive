@@ -2,8 +2,10 @@
 # FFmpeg libavcodec/bsf/vp9_raw_reorder.c.
 import ../padded_bits.vive
 
-private fn reorder_prefix(src:bytes) -> bits:word
-  let tail:word
+places: word
+
+private fn reorder_prefix(src:bytes) -> bits
+  let tail
   bytes.read(bits, src, 0, u64be) else short
   return
   short:
@@ -11,13 +13,13 @@ private fn reorder_prefix(src:bytes) -> bits:word
   invoke bsf_read_padded(src, pos, 56, tail) ?
   bits = tail <<% 8
 
-private fn reorder_take(edit bits:word, width:word, edit target:word)
+private fn reorder_take(edit bits, width, edit target)
   target = bits >>% (64 -% width)
   bits <<%= width
 
 # At most 52 uncompressed-header bits determine reference and display order.
 # A short packet is zero-padded once, using only its declared bytes.
-fn vp9_reorder_header(src:bytes) -> profile existing slot inter shown refresh reason detail:word
+fn vp9_reorder_header(src:bytes) -> profile existing slot inter shown refresh reason detail
   n = src.len
   guard n <= 268435391
   bits = reorder_prefix(src)?
@@ -86,7 +88,7 @@ fn vp9_reorder_header(src:bytes) -> profile existing slot inter shown refresh re
   detail = bad
 
 # Encode the two-byte show-existing frame for a previously retained slot.
-fn vp9_reorder_show(dst:mutbytes, profile slot:word)
+fn vp9_reorder_show(dst:mutbytes, profile slot)
   guard profile <= 3
   guard slot <= 7
   low = profile & 1
@@ -102,7 +104,7 @@ fn vp9_reorder_show(dst:mutbytes, profile slot:word)
 
 # A raw input packet may not carry a VP9 superframe marker. FFmpeg maps the
 # empty and superframe cases to its two distinct public errors before allocation.
-fn vp9_reorder_input(packet:bytes) -> kind:word
+fn vp9_reorder_input(packet:bytes) -> kind
   size = packet.len
   if size == 0
     return 1

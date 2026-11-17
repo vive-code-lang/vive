@@ -4,22 +4,22 @@
 import ../rational/reduce.vive
 import ../../../../core/std/signed_arithmetic.vive
 
-places a b c out:word
+places: word
 
-private fn i32(x:word) -> out
+private fn i32(x) -> out
   out = x <<% 32
   sar(out, out, 32, 64)
 
-private fn magnitude(x:word) -> out
+private fn magnitude(x) -> out
   if x < 0x8000000000000000 return x
   return 0 -% x
 
-private fn signed_less(x y:word) -> out
+private fn signed_less(x y) -> out
   if (x ^ 0x8000000000000000) < (y ^ 0x8000000000000000) return 1
   return 0
 
 # Unsigned 64 x 64 -> (hi,lo), carried in base 2^32 without a wider native type.
-private fn product(a b) -> hi lo:word
+private fn product(a b) -> hi lo
   a0 = a & 4294967295
   a1 = a >> 32
   b0 = b & 4294967295
@@ -41,7 +41,7 @@ private fn product(a b) -> hi lo:word
 
 # Divide a two-limb numerator with high limb < c <= INT64_MAX. Each partial
 # remainder is below c, so shifting it plus the next bit fits an unsigned word.
-private fn wide_quotient(hi lo c:word) -> out
+private fn wide_quotient(hi lo c) -> out
   if hi == 0
     divmod(out, rem, lo, c) ?
     return
@@ -61,8 +61,8 @@ private fn wide_quotient(hi lo c:word) -> out
   left -%= 1
   guard left == 0 else loop
 
-private fn positive_rescale(a b c mode:word) -> out
-  let hi lo:word
+private fn positive_rescale(a b c mode) -> out
+  let hi lo
   if mode == 5
     bias = c >> 1
     goto multiply
@@ -82,8 +82,8 @@ private fn positive_rescale(a b c mode:word) -> out
   out = 9223372036854775808
   done:
 
-fn av_rescale_rnd(a b c rnd:word) -> out
-  let scaled:word
+fn av_rescale_rnd(a b c rnd) -> out
+  let scaled
   guard c != 0 else invalid
   guard c <= 9223372036854775807 else invalid
   guard b <= 9223372036854775807 else invalid
@@ -107,8 +107,8 @@ fn av_rescale_rnd(a b c rnd:word) -> out
   invalid:
   out = 9223372036854775808
 
-private fn factors(sn sd dn dd:word) -> b c
-  let sn32 sd32 dn32 dd32:word
+private fn factors(sn sd dn dd) -> b c
+  let sn32 sd32 dn32 dd32
   sn32 = i32(sn)?
   sd32 = i32(sd)?
   dn32 = i32(dn)?
@@ -116,13 +116,13 @@ private fn factors(sn sd dn dd:word) -> b c
   b = sn32 *% dd32
   c = dn32 *% sd32
 
-fn av_rescale_q_rnd(a sn sd dn dd rnd:word) -> out
-  let b c:word
+fn av_rescale_q_rnd(a sn sd dn dd rnd) -> out
+  let b c
   b, c = factors(sn, sd, dn, dd)?
   out = av_rescale_rnd(a, b, c, rnd)?
 
-fn av_compare_ts(ta an ad tb bn bd:word) -> out
-  let a b less rx ry later:word
+fn av_compare_ts(ta an ad tb bn bd) -> out
+  let a b less rx ry later
   a, b = factors(an, ad, bn, bd)?
   invoke magnitude(ta, x) ?
   invoke magnitude(tb, y) ?
@@ -151,8 +151,8 @@ fn av_compare_ts(ta an ad tb bn bd:word) -> out
   out = 1
 
 # Multiply an AVRational numerator by its step before bounded reduction.
-private fn scaled_fraction(num den inc:word) -> rn rd:word
-  let x y k exact:word
+private fn scaled_fraction(num den inc) -> rn rd
+  let x y k exact
   x = i32(num)?
   y = i32(den)?
   k = i32(inc)?
@@ -162,16 +162,14 @@ private fn scaled_fraction(num den inc:word) -> rn rd:word
 
 # Check the signed intermediates used by the stateful functions. The two-word
 # rescale above handles its own sentinel as part of the published FFmpeg API.
-private proc signed_sub in a:word b:word out?:word ok = out err =
-surface {
-  diff := a -% b;
-  if ((a ^ b) & (a ^ diff)) >= 0x8000000000000000 { return; }
-  return diff;
-}
-end
+private fn signed_sub(a b) -> out
+  diff = a -% b
+  if ((a ^ b) & (a ^ diff)) >= 0x8000000000000000
+    fail
+  return diff
 
-fn av_add_stable(tn td ts inum iden inc:word) -> out
-  let n d m scale ma da less smaller old oldTs next offset:word
+fn av_add_stable(tn td ts inum iden inc) -> out
+  let n d m scale ma da less smaller old oldTs next offset
   if inc == 1
     n = i32(inum)?
     d = i32(iden)?
@@ -211,8 +209,8 @@ fn av_add_stable(tn td ts inum iden inc:word) -> out
   fail
 
 # last and nextLast are separate words so a refused call cannot modify state.
-fn av_rescale_delta(edit inum iden ts fn fd duration last onum oden:word) -> out nextLast:word
-  let dur:word, near:word, down:word, up:word, one:word, left:word, right:word, less:word, copy:word, twice:word, early:word, late:word, a:word, b:word, rounded:word, plus:word, lowTwice:word, highTwice:word, lo:word, hi:word, below:word, above:word, pos:word, base:word, published:word, next:word
+fn av_rescale_delta(edit inum iden ts fn fd duration last onum oden) -> out nextLast
+  let dur near down up one left right less copy twice early late a b rounded plus lowTwice highTwice lo hi below above pos base published next
   if ts != 9223372036854775808
     invoke i32(duration, dur) ?
     guard dur <= 2147483647

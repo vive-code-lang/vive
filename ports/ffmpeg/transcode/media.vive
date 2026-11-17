@@ -31,12 +31,14 @@ private foreign trusted nounwind proc raw_output_close c vt_output_close in h:wo
 private foreign trusted nounwind proc raw_decoder_close c vt_decoder_close in h:word ok - err -
 private foreign trusted nounwind proc raw_input_close c vt_input_close in h:word ok - err -
 
+places: word
+
 fn input_open() -> input:Input
-  let h:word
+  let h
   invoke raw_input(h) ?
   pack(input, h)
 
-fn stream_count(edit input:Input) -> count:word
+fn stream_count(edit input:Input) -> count
   with edit input as h
     invoke raw_streams(h, count) ?
 
@@ -45,14 +47,13 @@ places empty:EmptyPacket
 places packet:Packet
 places access:ParallelAccess
 places input:RecodeInput
-places index job stream:word
 
-fn stream_video(edit input:Input, index) -> video:word
+fn stream_video(edit input:Input, index) -> video
   with edit input as h
     invoke raw_video(h, index, video) ?
 
 fn decoder_open(edit input:Input, index) -> decoder
-  let i d:word
+  let i d
   unpack(input, i)
   invoke raw_decoder(i, index, d) else failed
   pack(input, i)
@@ -63,18 +64,18 @@ fn decoder_open(edit input:Input, index) -> decoder
   fail
 
 fn output_open() -> output:Output
-  let h:word
+  let h
   invoke raw_output(h) ?
   pack(output, h)
 
 static for (kind, typeName) in [(packet, Packet), (frame, Frame)]
   fn {kind}_new() -> empty:Empty{typeName}
-    let h:word
+    let h
     invoke raw_{kind}(h) ?
     pack(empty, h)
 
 fn packet_read(edit input:Input, take empty) -> packet, index ! empty, why:word
-  let i:word, p:word
+  let i p
   unpack(input, i)
   unpack(empty, p)
   invoke raw_read(i, p, index, why) else failed
@@ -88,7 +89,7 @@ fn packet_read(edit input:Input, take empty) -> packet, index ! empty, why:word
 
 # A refused send retains the pending packet, an accepted send cannot be retried.
 fn packet_send(edit decoder, take packet) -> sent:SentPacket ! packet, why:word
-  let d:word, p:word
+  let d p
   unpack(decoder, d)
   unpack(packet, p)
   invoke raw_send(d, p, why) else retained
@@ -100,7 +101,7 @@ fn packet_send(edit decoder, take packet) -> sent:SentPacket ! packet, why:word
   pack(packet, p)
   fail
 
-private fn unref_handle(take h:word) -> empty ! empty
+private fn unref_handle(take h) -> empty ! empty
   invoke raw_packet_unref(h) else failed
   pack(empty, h)
   return
@@ -109,17 +110,17 @@ private fn unref_handle(take h:word) -> empty ! empty
   fail
 
 fn discard_packet(take packet) -> empty ! empty
-  let h:word
+  let h
   unpack(packet, h)
   invoke unref_handle(..) ?
 
 fn release_sent(take sent:SentPacket) -> empty ! empty
-  let h:word
+  let h
   unpack(sent, h)
   invoke unref_handle(..) ?
 
 fn decoder_flush(edit decoder) ! why:word
-  let h:word
+  let h
   unpack(decoder, h)
   invoke raw_flush(h, why) else failed
   pack(decoder, h)
@@ -129,7 +130,7 @@ fn decoder_flush(edit decoder) ! why:word
   fail
 
 fn frame_receive(edit decoder, take empty:EmptyFrame) -> frame:Frame ! empty, why:word
-  let d:word, f:word
+  let d f
   unpack(decoder, d)
   unpack(empty, f)
   invoke raw_receive(d, f, why) else failed
@@ -142,8 +143,8 @@ fn frame_receive(edit decoder, take empty:EmptyFrame) -> frame:Frame ! empty, wh
   fail
 
 # A write failure may leave a visible prefix. Always unref the frame before returning.
-fn frame_output(edit output:Output, take frame:Frame, fmt:word) -> empty:EmptyFrame ! empty
-  let o f:word
+fn frame_output(edit output:Output, take frame:Frame, fmt) -> empty:EmptyFrame ! empty
+  let o f
   unpack(output, o)
   unpack(frame, f)
   invoke raw_write(o, f, fmt) else write_failed
@@ -160,13 +161,13 @@ fn frame_output(edit output:Output, take frame:Frame, fmt:word) -> empty:EmptyFr
 
 static for (kind, typeName) in [(packet, Packet), (frame, Frame)]
   fn {kind}_free(take empty:Empty{typeName})
-    let h:word
+    let h
     unpack(empty, h)
     invoke raw_{kind}_free(h) ?
 
 static for (kind, typeName) in [(output, Output), (decoder, Decoder), (input, Input)]
   fn {kind}_close(take kind:typeName)
-    let h:word
+    let h
     unpack(kind, h)
     invoke raw_{kind}_close(h) ?
 
@@ -180,19 +181,19 @@ private foreign trusted nounwind proc rec_raw_input c vr_input_open in i?:word o
 private foreign trusted nounwind proc rec_raw_close c vr_input_close in i:word ok - err -
 
 fn rec_input() -> input
-  let handle:word, inner:Input
+  let handle, inner:Input
   invoke rec_raw_input(handle) ?
   pack(inner, handle)
   pack(input, inner)
 
 fn rec_close_input(take input)
-  let handle:word, inner:Input
+  let handle, inner:Input
   unpack(input, inner)
   unpack(inner, handle)
   invoke rec_raw_close(handle) ?
 
 fn rec_select_decoder(edit input) -> stream, decoder
-  let count video:word
+  let count video
   with edit input as inner
     invoke stream_count(inner, count) ?
     i = 0
@@ -217,7 +218,7 @@ fn rec_read_packet(edit input, take empty) -> packet, index ! empty, why:word
   fail
 
 fn rec_encoder(edit input, stream) -> encoder:Mpeg4Encoder
-  let handle:word, access:RecodeAccess
+  let handle, access:RecodeAccess
   with edit input as inner
     unpack(inner, handle)
     pack(access)
@@ -231,7 +232,7 @@ fn rec_encoder(edit input, stream) -> encoder:Mpeg4Encoder
     fail
 
 fn rec_decode_frame(edit decoder, take shell:FrameShell) -> picture:RecodePicture ! shell, why:word
-  let d:word, access:RecodeAccess
+  let d, access:RecodeAccess
   unpack(decoder, d)
   pack(access)
   invoke rec_gate_receive(..) else failed
@@ -251,7 +252,7 @@ private foreign trusted nounwind proc par_raw_offer_audio c vp_offer_audio in jo
 # A successful offer moves the audio reference out of the producer's shell.
 # If the receiver closed, the still-full packet must be released here.
 fn par_gate_route(access, job index, take packet) -> empty ! empty
-  let selected h:word
+  let selected h
   invoke par_raw_audio(job, index, selected) else refused
   if selected == 0
     invoke discard_packet(..) ?
@@ -269,7 +270,7 @@ fn par_gate_route(access, job index, take packet) -> empty ! empty
 # The native rendezvous holds the decoder before its first read. The encoder
 # can inspect this same opened stream only until it releases the producer.
 fn par_gate_ready(access, job, edit input, stream)
-  let h:word
+  let h
   with edit input as inner
     unpack(inner, h)
     invoke par_raw_ready(job, h, stream) else failed
@@ -280,7 +281,7 @@ fn par_gate_ready(access, job, edit input, stream)
     fail
 
 fn par_gate_encoder(access, job) -> encoder:Mpeg4Encoder
-  let h stream:word, selected:RecodeAccess
+  let h stream, selected:RecodeAccess
   invoke par_raw_source(job, h, stream) ?
   pack(selected)
   invoke rec_gate_open(selected, h, ..) else failed

@@ -1,8 +1,10 @@
 import page.vive
 
+places: word
+
 # Per in-progress page: lace count, body bytes, start and last sample
 # granules, CONT flags, 255 laces and 65,025 body bytes.
-fn ogg_batch_init(state:mutbytes) -> capacity:word
+fn ogg_batch_init(state:mutbytes) -> capacity
   n = state.len
   guard 65320 <= n
   static for index in [0, 8, 16]
@@ -11,7 +13,7 @@ fn ogg_batch_init(state:mutbytes) -> capacity:word
   state.u64le[32] = 0
   capacity = 65025
 
-private fn ogg_copy(src:bytes, dst:mutbytes, n:word)
+private fn ogg_copy(src:bytes, dst:mutbytes, n)
   static for field in [src, dst]
     cap = field.len
     guard n <= cap
@@ -34,18 +36,14 @@ private fn ogg_copy(src:bytes, dst:mutbytes, n:word)
 
 # FFmpeg compares independently rounded microsecond times, including a
 # start granule of -1 after an entirely unfinished page.
-proc ogg_sample_time in samples:word rate:word out?:word ok = out err =
-surface {
-  if rate > 0xfffff { return; }
-  seconds := samples / rate;
-  if seconds > 9223372036853 { return; }
-  remaining := samples % rate;
-  return seconds * 1000000 + (remaining * 1000000 + (rate >> 1)) / rate;
-}
-end
+fn ogg_sample_time(samples rate) -> out
+  guard rate <= 0xfffff
+  divmod(seconds, remaining, samples, rate) ?
+  guard seconds <= 9223372036853
+  return seconds *% 1000000 +% (remaining *% 1000000 +% (rate >> 1)) / rate
 
-private fn ogg_page_due(start end rate span:word) -> due:word
-  let a b:word
+private fn ogg_page_due(start end rate span) -> due
+  let a b
   guard span != 0 else no
   guard end != 0xffffffffffffffff else no
   invoke ogg_sample_time(end, rate, b) ?
@@ -67,8 +65,8 @@ private fn ogg_page_due(start end rate span:word) -> due:word
 # packet. Otherwise consume as many laces as fit, possibly across pages.
 # If pos and next are equal, either a zero terminator was consumed or the
 # previous page must be flushed before this packet can be retried.
-fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof:word) -> next done flush:word
-  let due:word
+fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next done flush
+  let due
   cap = state.len
   guard 65320 <= cap
   n = src.len
@@ -139,8 +137,8 @@ fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof:word) -> 
 
 # Frame the buffered laces and data, stamp its last completed packet, and
 # reset the page only after the full destination has been admitted.
-fn ogg_batch_seal(edit state dst:mutbytes, serial seq eos:word) -> next written granule:word
-  let advance:word
+fn ogg_batch_seal(edit state dst:mutbytes, serial seq eos) -> next written granule
+  let advance
   cap = state.len
   guard 65320 <= cap
   guard eos <= 1

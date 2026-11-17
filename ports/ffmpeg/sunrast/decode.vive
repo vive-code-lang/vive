@@ -11,8 +11,10 @@ private foreign trusted nounwind proc row c ff_sun_read_row in job:word y:word a
 private foreign trusted nounwind proc publish c ff_sun_frame_publish in job:word ok = err =
 private foreign trusted nounwind proc discard c ff_sun_frame_drop in job:word ok = err =
 
-fn sun_decode_frame(job:word, src:bytes, invalid unsupported:word) -> code:word
-  let w h depth mode kind n start len pitch next left value:word, frame:RasterFrame
+places: word
+
+fn sun_decode_frame(job, src:bytes, invalid unsupported) -> code
+  let w h depth mode kind n start len pitch next left value, frame:RasterFrame
   invoke sun_header(.., n, start, code) else done
   invoke configure(job, w, h, mode, code) else done
   invoke sun_layout(.., len, pitch) else bad

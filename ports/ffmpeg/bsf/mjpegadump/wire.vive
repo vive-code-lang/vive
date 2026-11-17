@@ -3,9 +3,11 @@
 import ../../../../core/std/byte_search.vive
 import ../../../../core/std/byte_copy.vive
 
+places: word
+
 # 0 = missing scan, 1 = write the directory, 2 = existing MJPEG-A packet.
-fn mjpega_plan(src:bytes) -> action quant huff frame scan data:word ! action quant huff frame scan data
-  let pos:word
+fn mjpega_plan(src:bytes) -> action quant huff frame scan data ! action quant huff frame scan data
+  let pos
   n = src.len
   static for field in [action, quant, huff, frame, scan, data, cursor]
     field = 0
@@ -48,10 +50,10 @@ fn mjpega_plan(src:bytes) -> action quant huff frame scan data:word ! action qua
     data = scan +% size
     action = 1
 
-fn mjpega_size(n:word) -> size:word = n +% 44
+fn mjpega_size(n) -> size = n +% 44
 
-fn mjpega_write(src:bytes, edit dst:mutbytes, quant huff frame scan data:word)
-  let size copied:word
+fn mjpega_write(src:bytes, edit dst:mutbytes, quant huff frame scan data)
+  let size copied
   n = src.len
   invoke mjpega_size(..) ?
   dst.u32be[0] = 0xffd8ffe1

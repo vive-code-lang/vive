@@ -1,10 +1,12 @@
 import ../wav.vive
 import ../matroska/aac_ffv1.vive
 
+places: word
+
 places src:bytes
 
 # Tags are written here as wire-order ASCII and little-endian lengths as words.
-fn avi_chunk(src, left:word) -> tag size span:word
+fn avi_chunk(src, left) -> tag size span
   id = src.u32be[0]
   n = src.u32le[4]
   guard 8 <= left
@@ -21,7 +23,7 @@ fn avi_chunk(src, left:word) -> tag size span:word
   size = n
   span = extent
 
-fn avi_track(src) -> kind scale rate start unit:word
+fn avi_track(src) -> kind scale rate start unit
   n = src.len
   guard 56 <= n
   id = src.u32be[0]
@@ -45,7 +47,7 @@ fn avi_track(src) -> kind scale rate start unit:word
   start = c
   unit = u
 
-fn avi_video(src) -> codec_out width height private_len:word
+fn avi_video(src) -> codec_out width height private_len
   n = src.len
   declared = src.u32le[0]
   guard 40 <= declared
@@ -73,8 +75,8 @@ fn avi_video(src) -> codec_out width height private_len:word
   height = h
   private_len = extra
 
-fn avi_pcm(src, unit:word) -> channels rate depth:word
-  let tag ch hz align:word
+fn avi_pcm(src, unit) -> channels rate depth
+  let tag ch hz align
   n = src.len
   at = 0
   tag, ch, hz, align = wav_format(src, at, n)?
@@ -85,7 +87,7 @@ fn avi_pcm(src, unit:word) -> channels rate depth:word
   rate = hz
   depth = bits
 
-fn avi_stream_tag(tag:word) -> track kind:word
+fn avi_stream_tag(tag) -> track kind
   a = tag >> 24
   b = tag >> 16 & 255
   static for field in [a, b]
@@ -108,7 +110,7 @@ fn avi_stream_tag(tag:word) -> track kind:word
   kind = k
 
 # Match avidec's PCM splitting. A zero-byte video chunk advances one frame.
-fn avi_packet(unit remaining clock:word) -> len duration next:word
+fn avi_packet(unit remaining clock) -> len duration next
   n = remaining
   guard unit > 1 else length
   if unit < 32
@@ -132,13 +134,13 @@ fn avi_packet(unit remaining clock:word) -> len duration next:word
   next = end
 
 # The first FFV1 range-coded bit starts in state 128 with range 0xff00.
-private fn avi_ffv1_key(src) -> key:word
+private fn avi_ffv1_key(src) -> key
   if Word(src.u16be[0]) < 0x7f80 return 0
   return 1
 
 # Convert clocks across streams using libavutil's near-inf rounding rule.
-fn avi_rescale(stamp source_scale source_rate dest_scale dest_rate:word) -> value:word
-  let result:word
+fn avi_rescale(stamp source_scale source_rate dest_scale dest_rate) -> value
+  let result
   guard stamp <= 0x7fffffffffffffff
   static for field in [source_scale, source_rate, dest_scale, dest_rate]
     guard 0 < field
@@ -154,8 +156,8 @@ fn avi_rescale(stamp source_scale source_rate dest_scale dest_rate:word) -> valu
   value = result
 
 # MJPEG and I420 are intra-only. AVI carries complete raw planar pictures.
-fn avi_video_packet(src, codec width height:word) -> key:word
-  let result:word
+fn avi_video_packet(src, codec width height) -> key
+  let result
   if codec == 0x46465631
     invoke avi_ffv1_key(src, result) ?
     return result

@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 
+places: word
+
 # A page has at most 255 laces. A value below 255 terminates a packet,
 # including the zero lace after a packet with length divisible by 255.
-fn ogg_lace_table(laces:bytes) -> size last:word
+fn ogg_lace_table(laces:bytes) -> size last
   n = laces.len
   guard n <= 255
   total = 0
@@ -21,7 +23,7 @@ fn ogg_lace_table(laces:bytes) -> size last:word
 
 # Return the first packet piece at index, including all remaining laces
 # when the packet continues onto another page. At the end there is no piece.
-fn ogg_lace_span(laces:bytes, index:word) -> next size complete:word
+fn ogg_lace_span(laces:bytes, index) -> next size complete
   n = laces.len
   guard n <= 255
   guard index <= n

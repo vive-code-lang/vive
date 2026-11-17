@@ -5,11 +5,13 @@ private table mkv_aac_rate u32
   96000 88200 64000 48000 44100 32000 24000 22050 16000 12000 11025 8000 7350
 end
 
+places: word
+
 places src:bytes
 
 # AAC-LC GASpecificConfig, indexed frequency, standard channel configuration,
 # 1024-sample frames. FFmpeg also writes a three-byte implicit SBR-off extension.
-fn mkv_aac_private(src, at size rate channels:word)
+fn mkv_aac_private(src, at size rate channels)
   if size != 2
     guard size == 5
     cell = at +% 2
@@ -35,7 +37,7 @@ fn mkv_aac_private(src, at size rate channels:word)
 
 # RFC 9043 section 4.3. Check the whole configuration record's IEEE CRC
 # before lending it to the codec. Versions 0 and 1 carry no private header.
-fn mkv_ffv1_private(src, at size:word)
+fn mkv_ffv1_private(src, at size)
   if size != 0
     guard 4 < size
     pos = at
@@ -59,7 +61,7 @@ fn mkv_ffv1_private(src, at size:word)
 
 # Resolve the rate supplied to libavformat before an audio decoder opens.
 # The input is the body of one TrackEntry, not the enclosing Tracks span.
-fn mkv_track_audio_rate(src, start stop:word) -> outRate:word
+fn mkv_track_audio_rate(src, start stop) -> outRate
   id = 0xe1
   static for field in [audio, audioEnd, a, b]
     field = 0
@@ -80,8 +82,8 @@ fn mkv_track_audio_rate(src, start stop:word) -> outRate:word
 
 # A/V demux clocks are in Segment ticks; decoders consume priming in samples.
 # cursor..end contains the just-returned TrackEntry and any preceding siblings.
-fn mkv_track_timing(src, cursor end scale rate:word) -> delayNs delayTicks skipSamples prerollNs prerollSamples:word
-  let ticks samples seekRate:word
+fn mkv_track_timing(src, cursor end scale rate) -> delayNs delayTicks skipSamples prerollNs prerollSamples
+  let ticks samples seekRate
   id = 0xae
   static for field in [start, stop, zero, ns]
     field = 0
@@ -119,6 +121,6 @@ fn mkv_track_timing(src, cursor end scale rate:word) -> delayNs delayTicks skipS
   prerollNs = preroll
   prerollSamples = lead
 
-fn mkv_track_delay(src, cursor end scale rate:word) -> delayNs delayTicks skipSamples:word
-  let prerollNs prerollSamples:word
+fn mkv_track_delay(src, cursor end scale rate) -> delayNs delayTicks skipSamples
+  let prerollNs prerollSamples
   delayNs, delayTicks, skipSamples, prerollNs, prerollSamples = mkv_track_timing(src, cursor, end, scale, rate)?

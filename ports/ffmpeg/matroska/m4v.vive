@@ -1,9 +1,11 @@
 import ../bsf/packet.vive
 
+places: word
+
 # Stream copy starts with a key picture unless the user asks for initial
 # non-key packets. On the one-VOP-per-packet ASP profile, the two bits after
 # 00 00 01 b6 identify an intra-coded picture, as in the MPEG-4 parser.
-fn mkv_m4v_picture(src:bytes, edit pos:word, length:word) -> kind:word
+fn mkv_m4v_picture(src:bytes, edit pos, length) -> kind
   n = src.len
   guard pos <= n
   left = n -% pos
@@ -26,8 +28,8 @@ fn mkv_m4v_picture(src:bytes, edit pos:word, length:word) -> kind:word
 
 # Mode 0 is a raw MPEG-4 copy. dump_extra mode 1 runs on key frames, mode 2 on
 # all frames. If a packet already begins with CodecPrivate, never duplicate it.
-fn mkv_m4v_views(src private:bytes, at size privateAt privateLen:word, edit key:word, started mode:word) -> emit prefix:word
-  let kind:word
+fn mkv_m4v_views(src private:bytes, at size privateAt privateLen, edit key, started mode) -> emit prefix
+  let kind
   n = src.len
   guard at <= n
   room = n -% at
@@ -61,5 +63,5 @@ fn mkv_m4v_views(src private:bytes, at size privateAt privateLen:word, edit key:
   emit = 0
   prefix = 0
 
-fn mkv_m4v_copy(src:bytes, at size privateAt privateLen:word, edit key:word, started mode:word) -> emit prefix:word
+fn mkv_m4v_copy(src:bytes, at size privateAt privateLen, edit key, started mode) -> emit prefix
   emit, prefix = mkv_m4v_views(src, src, at, size, privateAt, privateLen, edit key, started, mode)?
