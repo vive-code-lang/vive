@@ -1,0 +1,191 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg silencedetect, Clément Bœsch (2012).
+import ../../avutil/time/time.vive
+import ../../../../core/std/ambient_f64.vive
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/native/float_to_int.vive
+
+places: word
+places src:bytes
+places state:mutbytes
+arithmetic wrapping
+
+fn silence_config kind bits micros rate channels -> scaled duration storage
+  ticks = av_rescale_rnd(micros, rate, 1000000, 5)?
+  bytes = channels * 24
+  if kind >= 2 return bits, ticks, bytes
+  let noise gain product:f64
+  fp.from_bits noise bits
+  limit = if kind == 0 then 32767 else 2147483647
+  ambient_f64_from_u32 limit gain ?
+  ambient_f64_mul noise gain product ?
+  encoded = product.bits
+  return encoded, ticks, bytes
+
+# FFmpeg's x86 worker compares an S16 sample with the low signed halfword
+# of CVTTSD2SI. The AArch64 worker compares with the whole FCVTZS word.
+# The two are identical for every value defined by the C conversion.
+private asm proc x86_s16_limit in raw:word result?:word ok = result err =
+  target x86_64
+  | movswq %w[raw], %[result]
+end
+
+# The registered filter converts its configured f64 noise at frame entry.
+# C promotes the signed sample threshold to int during comparison.
+private fn frame_cutoff kind bits -> threshold
+  let narrowed
+  if kind == 3 return bits
+  let wide:f64, narrow:f32
+  fp.from_bits wide bits
+  if kind == 2
+    ambient_f32_from_f64 wide narrow ?
+    threshold = narrow.bits
+    return
+  native_f64_trunc_i32 wide converted else unbounded
+  if kind == 0 && converted > 32767
+    if try invoke x86_s16_limit(converted, narrowed)
+      converted = narrowed
+  if converted >> 63 return 0
+  return converted
+  unbounded:
+  # Other CPUs may have no specified result for a float-to-int overflow.
+  # Such a positive option exceeds the magnitude of every signed sample.
+  return 0x80000001
+
+static for (name, sign, mask) in [(s16, 0x8000, 0xffff), (s32, 0x80000000, 0xffffffff)]
+  private fn below_{name} raw cutoff -> yes
+    value = raw
+    if raw & sign
+      value = (0 - raw) & mask
+    yes = value < cutoff
+
+private ambient less32 f32.lt
+private ambient less64 f64.lt
+
+private fn below_f32 raw cutoff -> yes
+  let sample bound:f32
+  bits = raw & 0x7fffffff
+  fp.from_bits sample bits ?
+  fp.from_bits bound cutoff ?
+  invoke less32 sample bound yes ?
+
+private fn below_f64 raw cutoff -> yes
+  let sample bound:f64
+  bits = raw & 0x7fffffffffffffff
+  fp.from_bits sample bits
+  fp.from_bits bound cutoff
+  invoke less64 sample bound yes ?
+
+# Each bit records the strict, open interval test (-noise, noise) for one
+# sample. Floating comparisons use the caller's treatment of subnormals.
+static for (name, layout, width, below) in [
+  (s16, u16, 2, below_s16),
+  (s32, u32, 4, below_s32),
+  (f32, u32, 4, below_f32),
+  (f64, u64, 8, below_f64)
+]
+  private fn mask_{name} src cutoff first step count big -> result
+    at = first * width
+    stride = step * width
+    bits = 0
+    for i in 0..count
+      raw = src.layout(big)[at]?
+      yes = below(raw, cutoff)?
+      bits |= yes <<% i
+      at += stride
+    return bits
+
+fn silence_mask src kind cutoff first step count big -> result
+  guard count <= 64
+  if kind == 0
+    mask_s16 .. result ?
+    return
+  if kind == 1
+    mask_s32 .. result ?
+    return
+  if kind == 2
+    mask_f32 .. result ?
+    return
+  mask_f64 .. result ?
+
+extern c classify ctx channel first length cutoff -> bits = vsi_classify
+extern c publish ctx event key stamp span = vsi_publish
+extern c forward ctx -> status = vsi_forward
+
+# One record per channel: consecutive sample count, start PTS xor INT64_MIN,
+# then the current sample mask. In all-channel mode record zero holds the run.
+private fn note ctx state slot key quiet position pts rate num den duration notify
+  offset = slot * 24
+  marked = state.u64le[offset + 8]?
+  if quiet
+    if marked return
+    pending = state.u64le[offset]?
+    pending += 1
+    state.u64le[offset] = pending
+    if pending < notify return
+    relative = position + 1 - duration
+    delta = av_rescale_q_rnd(relative, 1, rate, num, den, 5)?
+    stamp = pts + delta
+    state.u64le[offset + 8] = stamp ^ 0x8000000000000000
+    invoke publish ctx 0 key stamp 0 ?
+    return
+  if marked
+    delta = av_rescale_q_rnd(position, 1, rate, num, den, 5)?
+    stamp = pts + delta
+    span = stamp - (marked ^ 0x8000000000000000)
+    invoke publish ctx 1 key stamp span ?
+  state.u64le[offset] = 0
+  state.u64le[offset + 8] = 0
+
+fn silence_frame ctx state channels mono samples rate previous pts num den duration kind configured -> frame_end status
+  cutoff = frame_cutoff(kind, configured)?
+  runs = 1
+  notify = duration * channels
+  if mono
+    runs = channels
+    notify = duration
+  if previous != 0
+    if previous != rate
+      for slot in 0..runs
+        offset = slot * 24
+        pending = state.u64le[offset]?
+        pending *= rate
+        pending /= previous
+        state.u64le[offset] = pending
+  delta = av_rescale_q_rnd(samples, 1, rate, num, den, 5)?
+  ending = pts + delta
+  first = 0
+  while first < samples
+    length = samples - first
+    if length > 64
+      length = 64
+    for channel in 0..channels
+      bits = classify(ctx, channel, first, length, cutoff)?
+      state.u64le[channel * 24 + 16] = bits
+    for i in 0..length
+      position = first + i
+      for channel in 0..channels
+        mask = state.u64le[channel * 24 + 16]?
+        quiet = mask >> i & 1
+        slot = 0
+        key = 0
+        if mono
+          slot = channel
+          key = channel + 1
+        note .. ?
+    first += length
+  ret = forward(ctx)?
+  return ending, ret
+
+fn silence_flush ctx state channels mono ending
+  runs = 1
+  if mono
+    runs = channels
+  for slot in 0..runs
+    marked = state.u64le[slot * 24 + 8]?
+    if marked
+      key = 0
+      if mono
+        key = slot + 1
+      span = ending - (marked ^ 0x8000000000000000)
+      invoke publish ctx 1 key ending span ?
