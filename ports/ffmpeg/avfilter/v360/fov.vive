@@ -1,0 +1,170 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg v360 projection equations, Copyright (c) 2019 Eugene Lyapustin.
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+places: word
+arithmetic wrapping
+
+# Radian and degree conversion preserves the C promotion at pi.
+private ambient half_turn f64.native_expr from_f32(x0) * bits(0x400921fb54442d18) / bits(0x4076800000000000)
+private ambient quarter_turn f64.native_expr from_f32(x0) * bits(0x400921fb54442d18) / bits(0x4086800000000000)
+private ambient to_degrees f64.native_expr from_f32(x0) / bits(0x400921fb54442d18)
+private ambient radians_180 f64.native_expr from_f32(x0) * bits(0x400921fb54442d18) / bits(0x4066800000000000)
+private ambient half f32.native_expr x0 * bits(0x3f000000)
+private ambient clip_359 f32.native_expr select(x0 > bits(0x43b38000),bits(0x43b38000),x0)
+private ambient clip_180 f32.native_expr select(x0 > bits(0x43340000),bits(0x43340000),x0)
+private ambient tangent f32.native_expr tan(x0)
+private ambient sine f32.native_expr sin(x0)
+private ambient over_180 f32.native_expr x0 / bits(0x43340000)
+private ambient over_360 f32.native_expr x0 / bits(0x43b40000)
+private ambient ratio f32.native_expr x0 / x1
+private ambient radius f32.native_expr hypot(from_i32(x0),from_i32(x1))
+private ambient dual_radius f32.native_expr hypot(from_i32(x0) * bits(0x3f000000),from_i32(x1))
+private ambient ortho_arc f32.native_expr asin(from_i32(x0) * bits(0x3f000000) * x1) * bits(0x43b40000)
+private ambient solid_arc f32.native_expr bits(0x40000000) * asin(from_i32(x0) * bits(0x3f000000) / x1) * bits(0x43b40000)
+private ambient stereo_arc f32.native_expr bits(0x40000000) * atan2(from_i32(x0) * bits(0x3f000000),x1) * bits(0x43b40000)
+private ambient flat_arc f32.native_expr atan2(x1 * from_i32(x0),x2) * bits(0x43b40000)
+private ambient fish_arc f32.native_expr from_i32(x0) / x1 * x2
+private ambient dual_arc f32.native_expr bits(0x3f000000) * from_i32(x0) / x1 * x2
+private ambient obtuse f32.native_expr x0 > bits(0x43340000)
+private ambient supplement f32.native_expr bits(0x43340000) - x0
+private ambient positive_turn f32.native_expr select(x0 < bits(0x00000000),x0 + bits(0x43b40000),x0)
+private ambient override_dimension f32.native_expr from_i32(x0) / x1 * x2
+
+private fn scalar bits -> value:f32
+  fp.from_bits value bits ?
+
+private fn degrees v:f32 -> value:f32
+  let wide:f64
+  wide = to_degrees(v)?
+  value = ambient_f32_from_f64(wide)?
+
+private fn radian_half v:f32 -> value:f32
+  let wide:f64
+  wide = half_turn(v)?
+  value = ambient_f32_from_f64(wide)?
+
+private fn radian_quarter v:f32 -> value:f32
+  let wide:f64
+  wide = quarter_turn(v)?
+  value = ambient_f32_from_f64(wide)?
+
+private fn flat_tangent angle:f32 -> value:f32
+  let a:f32, wide:f64
+  a = half(angle)?
+  wide = radians_180(a)?
+  a = ambient_f32_from_f64(wide)?
+  value = tangent(a)?
+
+private fn diagonal kind:word, ang:f32, w h:word -> horizontal vertical
+  let r d a b len score horizontal_f vertical_f:f32
+  if !kind
+    a = half(ang)?
+    return ang.bits,a.bits
+  if kind == 5 || kind == 13
+    if kind == 5
+      d = dual_radius(w,h)?
+      a = dual_arc(w,d,ang)?
+    else
+      d = radius(w,h)?
+      a = fish_arc(w,d,ang)?
+    b = fish_arc(h,d,ang)?
+    return a.bits,b.bits
+  r = radius(w,h)?
+  if kind == 21 || kind == 22 || kind == 8
+    d = half(r)?
+    if kind == 22
+      score = radian_half(ang)?
+      score = sine(score)?
+      len = ratio(score,d)?
+      a = ortho_arc(w,len)?
+      b = ortho_arc(h,len)?
+    else
+      score = radian_quarter(ang)?
+      if kind == 21
+        score = sine(score)?
+        len = ratio(d,score)?
+        a = solid_arc(w,len)?
+        b = solid_arc(h,len)?
+      else
+        score = tangent(score)?
+        len = ratio(d,score)?
+        a = stereo_arc(w,len)?
+        b = stereo_arc(h,len)?
+    horizontal_f = degrees(a)?
+    vertical_f = degrees(b)?
+    if kind == 22 && obtuse(ang)?
+      horizontal_f = supplement(horizontal_f)?
+      vertical_f = supplement(vertical_f)?
+  else
+    score = clip_359(ang)?
+    len = flat_tangent(score)?
+    a = flat_arc(w,len,r)?
+    b = flat_arc(h,len,r)?
+    horizontal_f = degrees(a)?
+    vertical_f = degrees(b)?
+    horizontal_f = positive_turn(horizontal_f)?
+    vertical_f = positive_turn(vertical_f)?
+  return horizontal_f.bits,vertical_f.bits
+
+private fn axis_range kind input vertical:word, fov:f32 -> result:f32
+  let angle:f32
+  if kind == 8
+    angle = clip_359(fov)?
+    angle = radian_quarter(angle)?
+    result = tangent(angle)?
+  else if kind == 21
+    if input
+      angle = clip_359(fov)?
+    else
+      angle = fov
+    angle = radian_quarter(angle)?
+    result = sine(angle)?
+  else if kind == 22
+    angle = clip_180(fov)?
+    angle = radian_half(angle)?
+    result = sine(angle)?
+  else if kind == 4 || (kind == 15 && vertical)
+    result = flat_tangent(fov)?
+  else if kind == 13 || kind == 5 || (kind == 24 && vertical)
+    if kind == 5 && input
+      result = over_360(fov)?
+    else
+      result = over_180(fov)?
+  else
+    result = radian_half(fov)?
+
+fn v360_fov kind input horizontal vertical diag width height -> out_h out_v range_h range_v
+  let h v d a b:f32
+  x,y = horizontal,vertical
+  if kind == 4 || kind == 15
+    default_x,default_y = 0x42b40000,0x42340000
+  else if kind == 5 || kind == 8 || kind == 13 || kind == 21 || kind == 22
+    default_x,default_y = 0x43340000,0x43340000
+  else
+    default_x,default_y = 0x43b40000,0x43340000
+  if !(x & 0x7fffffff)
+    x = default_x
+  if !(y & 0x7fffffff)
+    y = default_y
+  if (diag & 0x7fffffff) && !(diag >> 31)
+    d = scalar(diag)?
+    x,y = diagonal(kind,d,width,height)?
+  if !kind || kind == 4 || kind == 5 || kind == 8 || kind == 13 || kind == 15 || kind == 21 || kind == 22 || kind == 24
+    h = scalar(x)?
+    v = scalar(y)?
+    a = axis_range(kind,input,0,h)?
+    b = axis_range(kind,input,1,v)?
+    return x,y,a.bits,b.bits
+  return x,y,0,0
+
+fn v360_flat_dimension n from to -> other
+  let a b c:f32
+  a = scalar(from)?
+  b = scalar(to)?
+  a = radian_half(a)?
+  b = radian_half(b)?
+  a = tangent(a)?
+  b = tangent(b)?
+  c = override_dimension(n,a,b)?
+  other = ambient_f32_trunc_i32(c)?

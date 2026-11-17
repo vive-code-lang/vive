@@ -1,0 +1,1007 @@
+--- a/configure
++++ b/configure
+@@ -317,4 +317,5 @@
+                            native MPEG-4/Xvid encoder exists [no]
+   --enable-libxml2         enable XML parsing using the C library libxml2, needed
++  --enable-libvive-v360    use checked video projection workers [no]
+                            for dash and imf demuxing support [no]
+   --enable-libzimg         enable z.lib, needed for zscale filter [no]
+@@ -2109,4 +2110,5 @@
+     libxeveb
+     libxml2
++    libvive_v360
+     libzimg
+     libzmq
+@@ -7445,4 +7447,5 @@
+                                enabled gpl || die "ERROR: libzvbi requires version 0.2.28 or --enable-gpl."; }
+ enabled libxml2           && require_pkg_config libxml2 libxml-2.0 libxml2/libxml/xmlversion.h xmlCheckVersion
++enabled libvive_v360 && require_headers vive_v360/v360.h
+ enabled mbedtls           && { check_pkg_config mbedtls mbedtls mbedtls/x509_crt.h mbedtls_x509_crt_init ||
+                                check_pkg_config mbedtls mbedtls mbedtls/ssl.h mbedtls_ssl_init ||
+--- a/libavfilter/Makefile
++++ b/libavfilter/Makefile
+@@ -560,4 +560,21 @@
+ OBJS-$(CONFIG_USPP_FILTER)                   += vf_uspp.o qp_table.o
+ OBJS-$(CONFIG_V360_FILTER)                   += vf_v360.o
++ifeq ($(CONFIG_LIBVIVE_V360),yes)
++OBJS-$(CONFIG_V360_FILTER)                   += checked_v360_kernel.o
++OBJS-$(CONFIG_V360_FILTER)                   += checked_v360_interpolation.o
++OBJS-$(CONFIG_V360_FILTER)                   += checked_v360_remap_row.o
++OBJS-$(CONFIG_V360_FILTER)                   += checked_v360_remap_slice.o
++OBJS-$(CONFIG_V360_FILTER)                   += checked_v360_project.o
++OBJS-$(CONFIG_V360_FILTER)                   += checked_v360_unproject.o
++OBJS-$(CONFIG_V360_FILTER)                   += checked_v360_cube_project.o
++OBJS-$(CONFIG_V360_FILTER)                   += checked_v360_cube_unproject.o
++OBJS-$(CONFIG_V360_FILTER)                   += checked_v360_atlas_project.o
++OBJS-$(CONFIG_V360_FILTER)                   += checked_v360_atlas_unproject.o
++OBJS-$(CONFIG_V360_FILTER)                   += checked_v360_rotation.o
++OBJS-$(CONFIG_V360_FILTER)                   += checked_v360_map_plane.o
++$(SUBDIR)checked_v360_%.o: CPPFLAGS += -DV360_WORKER='"vive_v360/v360_$*.c"'
++$(SUBDIR)checked_v360_%.o: $(SRC_PATH)/libavfilter/vive_v360_worker.c
++	$(COMPILE_C)
++endif
+ OBJS-$(CONFIG_VAGUEDENOISER_FILTER)          += vf_vaguedenoiser.o
+ OBJS-$(CONFIG_VARBLUR_FILTER)                += vf_varblur.o framesync.o
+--- /dev/null
++++ b/libavfilter/vive_v360_worker.c
+@@ -0,0 +1,3 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "vive_v360/v360.h"
++#include V360_WORKER
+--- a/libavfilter/vf_v360.c
++++ b/libavfilter/vf_v360.c
+@@ -257,4 +257,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_V360
++#include "vive_v360/adapter.h"
++#else
+ #define DEFINE_REMAP1_LINE(bits, div)                                                    \
+ static void remap1_##bits##bit_line_c(uint8_t *dst, int width, const uint8_t *const src, \
+@@ -745,4 +748,6 @@
+ }
+ 
++#endif
++
+ /**
+  * Modulo operation with only positive remainders.
+@@ -753,4 +758,5 @@
+  * @return positive remainder of (a / b)
+  */
++#if !CONFIG_LIBVIVE_V360
+ static inline int mod(int a, int b)
+ {
+@@ -762,4 +768,5 @@
+     }
+ }
++#endif
+ 
+ /**
+@@ -769,4 +776,5 @@
+  * @param h input height
+  */
++#if !CONFIG_LIBVIVE_V360
+ static inline int reflecty(int y, int h)
+ {
+@@ -779,4 +787,5 @@
+     return av_clip(y, 0, h - 1);
+ }
++#endif
+ 
+ /**
+@@ -788,4 +797,5 @@
+  * @param h input height
+  */
++#if !CONFIG_LIBVIVE_V360
+ static inline int ereflectx(int x, int y, int w, int h)
+ {
+@@ -795,4 +805,5 @@
+     return mod(x, w);
+ }
++#endif
+ 
+ /**
+@@ -804,4 +815,5 @@
+  * @param h input height
+  */
++#if !CONFIG_LIBVIVE_V360
+ static inline int reflectx(int x, int y, int w, int h)
+ {
+@@ -811,4 +823,5 @@
+     return mod(x, w);
+ }
++#endif
+ 
+ /**
+@@ -984,4 +997,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_V360
+ static inline void rotate_cube_face(float *uf, float *vf, int rotation)
+ {
+@@ -1009,5 +1023,7 @@
+     }
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_V360
+ static inline void rotate_cube_face_inverse(float *uf, float *vf, int rotation)
+ {
+@@ -1035,4 +1051,5 @@
+     }
+ }
++#endif
+ 
+ /**
+@@ -1041,4 +1058,5 @@
+  * @param vec vector
+  */
++#if !CONFIG_LIBVIVE_V360
+ static void offset_vector(float *vec, float h_offset, float v_offset)
+ {
+@@ -1046,4 +1064,5 @@
+     vec[1] += v_offset;
+ }
++#endif
+ 
+ /**
+@@ -1052,4 +1071,5 @@
+  * @param vec vector
+  */
++#if !CONFIG_LIBVIVE_V360
+ static void normalize_vector(float *vec)
+ {
+@@ -1060,4 +1080,5 @@
+     vec[2] /= norm;
+ }
++#endif
+ 
+ /**
+@@ -1073,4 +1094,5 @@
+  * @param scaleh scale for vf
+  */
++#if !CONFIG_LIBVIVE_V360
+ static void cube_to_xyz(const V360Context *s,
+                         float uf, float vf, int face,
+@@ -1124,4 +1146,5 @@
+     vec[2] = l_z;
+ }
++#endif
+ 
+ /**
+@@ -1135,4 +1158,5 @@
+  * @param direction direction of view
+  */
++#if !CONFIG_LIBVIVE_V360
+ static void xyz_to_cube(const V360Context *s,
+                         const float *vec,
+@@ -1197,4 +1221,5 @@
+     rotate_cube_face(uf, vf, s->in_cubemap_face_rotation[face]);
+ }
++#endif
+ 
+ /**
+@@ -1210,4 +1235,5 @@
+  * @param face face position on cubemap
+  */
++#if !CONFIG_LIBVIVE_V360
+ static void process_cube_coordinates(const V360Context *s,
+                                      float uf, float vf, int direction,
+@@ -1391,14 +1417,19 @@
+     rotate_cube_face(new_uf, new_vf, s->in_cubemap_face_rotation[*face]);
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_V360
+ static av_always_inline float scale(float x, float s)
+ {
+     return (0.5f * x + 0.5f) * (s - 1.f);
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_V360
+ static av_always_inline float rescale(int x, float s)
+ {
+     return (2.f * x + 1.f) / s - 1.f;
+ }
++#endif
+ 
+ /**
+@@ -1412,4 +1443,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define cube3x2_to_xyz checked_cube_project
++#else
+ static int cube3x2_to_xyz(const V360Context *s,
+                           int i, int j, int width, int height,
+@@ -1438,4 +1472,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -1451,4 +1486,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_cube3x2 checked_cube_unproject
++#else
+ static int xyz_to_cube3x2(const V360Context *s,
+                           const float *vec, int width, int height,
+@@ -1529,4 +1567,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -1540,4 +1579,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define cube1x6_to_xyz checked_cube_project
++#else
+ static int cube1x6_to_xyz(const V360Context *s,
+                           int i, int j, int width, int height,
+@@ -1562,4 +1604,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -1573,4 +1616,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define cube6x1_to_xyz checked_cube_project
++#else
+ static int cube6x1_to_xyz(const V360Context *s,
+                           int i, int j, int width, int height,
+@@ -1595,4 +1641,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -1608,4 +1655,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_cube1x6 checked_cube_unproject
++#else
+ static int xyz_to_cube1x6(const V360Context *s,
+                           const float *vec, int width, int height,
+@@ -1675,4 +1725,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -1688,4 +1739,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_cube6x1 checked_cube_unproject
++#else
+ static int xyz_to_cube6x1(const V360Context *s,
+                           const float *vec, int width, int height,
+@@ -1755,4 +1809,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -1783,4 +1838,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define equirect_to_xyz checked_project
++#else
+ static int equirect_to_xyz(const V360Context *s,
+                            int i, int j, int width, int height,
+@@ -1801,4 +1859,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -1812,4 +1871,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define hequirect_to_xyz checked_project
++#else
+ static int hequirect_to_xyz(const V360Context *s,
+                             int i, int j, int width, int height,
+@@ -1830,4 +1892,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -1858,4 +1921,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define stereographic_to_xyz checked_project
++#else
+ static int stereographic_to_xyz(const V360Context *s,
+                                 int i, int j, int width, int height,
+@@ -1874,4 +1940,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -1904,4 +1971,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_stereographic checked_unproject
++#else
+ static int xyz_to_stereographic(const V360Context *s,
+                                 const float *vec, int width, int height,
+@@ -1934,4 +2004,5 @@
+     return visible;
+ }
++#endif
+ 
+ /**
+@@ -1962,4 +2033,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define equisolid_to_xyz checked_project
++#else
+ static int equisolid_to_xyz(const V360Context *s,
+                             int i, int j, int width, int height,
+@@ -1978,4 +2052,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -2008,4 +2083,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_equisolid checked_unproject
++#else
+ static int xyz_to_equisolid(const V360Context *s,
+                             const float *vec, int width, int height,
+@@ -2038,4 +2116,5 @@
+     return visible;
+ }
++#endif
+ 
+ /**
+@@ -2066,4 +2145,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define orthographic_to_xyz checked_project
++#else
+ static int orthographic_to_xyz(const V360Context *s,
+                                int i, int j, int width, int height,
+@@ -2089,4 +2171,5 @@
+     }
+ }
++#endif
+ 
+ /**
+@@ -2119,4 +2202,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_orthographic checked_unproject
++#else
+ static int xyz_to_orthographic(const V360Context *s,
+                                const float *vec, int width, int height,
+@@ -2149,4 +2235,5 @@
+     return visible;
+ }
++#endif
+ 
+ /**
+@@ -2179,4 +2266,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_equirect checked_unproject
++#else
+ static int xyz_to_equirect(const V360Context *s,
+                            const float *vec, int width, int height,
+@@ -2207,4 +2297,5 @@
+     return visible;
+ }
++#endif
+ 
+ /**
+@@ -2220,4 +2311,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_hequirect checked_unproject
++#else
+ static int xyz_to_hequirect(const V360Context *s,
+                             const float *vec, int width, int height,
+@@ -2247,4 +2341,5 @@
+     return visible;
+ }
++#endif
+ 
+ /**
+@@ -2277,4 +2372,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_flat checked_unproject
++#else
+ static int xyz_to_flat(const V360Context *s,
+                        const float *vec, int width, int height,
+@@ -2311,4 +2409,5 @@
+     return visible;
+ }
++#endif
+ 
+ /**
+@@ -2324,4 +2423,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_mercator checked_unproject
++#else
+ static int xyz_to_mercator(const V360Context *s,
+                            const float *vec, int width, int height,
+@@ -2349,4 +2451,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -2360,4 +2463,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define mercator_to_xyz checked_project
++#else
+ static int mercator_to_xyz(const V360Context *s,
+                            int i, int j, int width, int height,
+@@ -2379,4 +2485,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -2392,4 +2499,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_ball checked_unproject
++#else
+ static int xyz_to_ball(const V360Context *s,
+                        const float *vec, int width, int height,
+@@ -2418,4 +2528,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -2429,4 +2540,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define ball_to_xyz checked_project
++#else
+ static int ball_to_xyz(const V360Context *s,
+                        int i, int j, int width, int height,
+@@ -2452,4 +2566,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -2463,4 +2578,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define hammer_to_xyz checked_project
++#else
+ static int hammer_to_xyz(const V360Context *s,
+                          int i, int j, int width, int height,
+@@ -2489,4 +2607,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -2502,4 +2621,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_hammer checked_unproject
++#else
+ static int xyz_to_hammer(const V360Context *s,
+                          const float *vec, int width, int height,
+@@ -2530,4 +2652,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -2541,4 +2664,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define sinusoidal_to_xyz checked_project
++#else
+ static int sinusoidal_to_xyz(const V360Context *s,
+                              int i, int j, int width, int height,
+@@ -2559,4 +2685,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -2572,4 +2699,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_sinusoidal checked_unproject
++#else
+ static int xyz_to_sinusoidal(const V360Context *s,
+                              const float *vec, int width, int height,
+@@ -2597,4 +2727,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -2664,4 +2795,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define eac_to_xyz checked_cube_project
++#else
+ static int eac_to_xyz(const V360Context *s,
+                       int i, int j, int width, int height,
+@@ -2754,4 +2888,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -2767,4 +2902,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_eac checked_cube_unproject
++#else
+ static int xyz_to_eac(const V360Context *s,
+                       const float *vec, int width, int height,
+@@ -2814,4 +2952,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -2842,4 +2981,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define flat_to_xyz checked_project
++#else
+ static int flat_to_xyz(const V360Context *s,
+                        int i, int j, int width, int height,
+@@ -2855,4 +2997,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -2883,4 +3026,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define fisheye_to_xyz checked_project
++#else
+ static int fisheye_to_xyz(const V360Context *s,
+                           int i, int j, int width, int height,
+@@ -2904,4 +3050,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -2934,4 +3081,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_fisheye checked_unproject
++#else
+ static int xyz_to_fisheye(const V360Context *s,
+                           const float *vec, int width, int height,
+@@ -2966,4 +3116,5 @@
+     return visible;
+ }
++#endif
+ 
+ /**
+@@ -2977,4 +3128,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define pannini_to_xyz checked_project
++#else
+ static int pannini_to_xyz(const V360Context *s,
+                           int i, int j, int width, int height,
+@@ -2998,4 +3152,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -3011,4 +3166,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_pannini checked_unproject
++#else
+ static int xyz_to_pannini(const V360Context *s,
+                           const float *vec, int width, int height,
+@@ -3044,4 +3202,5 @@
+     return visible;
+ }
++#endif
+ 
+ /**
+@@ -3072,4 +3231,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define cylindrical_to_xyz checked_project
++#else
+ static int cylindrical_to_xyz(const V360Context *s,
+                               int i, int j, int width, int height,
+@@ -3093,4 +3255,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -3123,4 +3286,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_cylindrical checked_unproject
++#else
+ static int xyz_to_cylindrical(const V360Context *s,
+                               const float *vec, int width, int height,
+@@ -3152,4 +3318,5 @@
+     return visible;
+ }
++#endif
+ 
+ /**
+@@ -3197,4 +3364,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define cylindricalea_to_xyz checked_project
++#else
+ static int cylindricalea_to_xyz(const V360Context *s,
+                                 int i, int j, int width, int height,
+@@ -3218,4 +3388,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -3231,4 +3402,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_cylindricalea checked_unproject
++#else
+ static int xyz_to_cylindricalea(const V360Context *s,
+                                 const float *vec, int width, int height,
+@@ -3260,4 +3434,5 @@
+     return visible;
+ }
++#endif
+ 
+ /**
+@@ -3271,4 +3446,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define perspective_to_xyz checked_project
++#else
+ static int perspective_to_xyz(const V360Context *s,
+                               int i, int j, int width, int height,
+@@ -3306,4 +3484,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -3317,4 +3496,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define tetrahedron_to_xyz checked_project
++#else
+ static int tetrahedron_to_xyz(const V360Context *s,
+                               int i, int j, int width, int height,
+@@ -3330,4 +3512,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -3343,4 +3526,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_tetrahedron checked_unproject
++#else
+ static int xyz_to_tetrahedron(const V360Context *s,
+                               const float *vec, int width, int height,
+@@ -3387,4 +3573,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -3415,4 +3602,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define dfisheye_to_xyz checked_atlas_project
++#else
+ static int dfisheye_to_xyz(const V360Context *s,
+                            int i, int j, int width, int height,
+@@ -3441,4 +3631,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -3454,4 +3645,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_dfisheye checked_atlas_unproject
++#else
+ static int xyz_to_dfisheye(const V360Context *s,
+                            const float *vec, int width, int height,
+@@ -3493,4 +3687,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -3504,4 +3699,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define barrel_to_xyz checked_atlas_project
++#else
+ static int barrel_to_xyz(const V360Context *s,
+                          int i, int j, int width, int height,
+@@ -3563,4 +3761,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -3576,4 +3775,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_barrel checked_atlas_unproject
++#else
+ static int xyz_to_barrel(const V360Context *s,
+                          const float *vec, int width, int height,
+@@ -3635,4 +3837,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -3648,4 +3851,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_barrelsplit checked_atlas_unproject
++#else
+ static int xyz_to_barrelsplit(const V360Context *s,
+                               const float *vec, int width, int height,
+@@ -3733,4 +3939,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -3744,4 +3951,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define barrelsplit_to_xyz checked_atlas_project
++#else
+ static int barrelsplit_to_xyz(const V360Context *s,
+                               int i, int j, int width, int height,
+@@ -3808,4 +4018,5 @@
+     return ret;
+ }
++#endif
+ 
+ /**
+@@ -3819,4 +4030,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define tspyramid_to_xyz checked_atlas_project
++#else
+ static int tspyramid_to_xyz(const V360Context *s,
+                             int i, int j, int width, int height,
+@@ -3864,4 +4078,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -3877,4 +4092,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_tspyramid checked_atlas_unproject
++#else
+ static int xyz_to_tspyramid(const V360Context *s,
+                             const float *vec, int width, int height,
+@@ -3934,4 +4152,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -3945,4 +4164,7 @@
+  * @param vec coordinates on sphere
+  */
++#if CONFIG_LIBVIVE_V360
++#define octahedron_to_xyz checked_project
++#else
+ static int octahedron_to_xyz(const V360Context *s,
+                              int i, int j, int width, int height,
+@@ -3965,4 +4187,5 @@
+     return 1;
+ }
++#endif
+ 
+ /**
+@@ -3978,4 +4201,7 @@
+  * @param dv vertical relative coordinate
+  */
++#if CONFIG_LIBVIVE_V360
++#define xyz_to_octahedron checked_unproject
++#else
+ static int xyz_to_octahedron(const V360Context *s,
+                              const float *vec, int width, int height,
+@@ -4014,5 +4240,7 @@
+     return 1;
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_V360
+ static void multiply_quaternion(float c[4], const float a[4], const float b[4])
+ {
+@@ -4022,5 +4250,7 @@
+     c[3] = a[3] * b[0] + a[0] * b[3] + a[1] * b[2] - a[2] * b[1];
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_V360
+ static void conjugate_quaternion(float d[4], const float q[4])
+ {
+@@ -4030,8 +4260,12 @@
+     d[3] = -q[3];
+ }
++#endif
+ 
+ /**
+  * Calculate rotation quaternion for yaw/pitch/roll angles.
+  */
++#if CONFIG_LIBVIVE_V360
++#define calculate_rotation checked_rotation
++#else
+ static inline void calculate_rotation(float yaw, float pitch, float roll,
+                                       float rot_quaternion[2][4],
+@@ -4062,4 +4296,5 @@
+     conjugate_quaternion(rot_quaternion[1], rot_quaternion[0]);
+ }
++#endif
+ 
+ /**
+@@ -4069,4 +4304,5 @@
+  * @param vec vector
+  */
++#if !CONFIG_LIBVIVE_V360
+ static inline void rotate(const float rot_quaternion[2][4],
+                           float *vec)
+@@ -4086,4 +4322,5 @@
+     vec[2] = rqv[3];
+ }
++#endif
+ 
+ static inline void set_mirror_modifier(int h_flip, int v_flip, int d_flip,
+@@ -4095,4 +4332,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_V360
+ static inline void mirror(const float *modifier, float *vec)
+ {
+@@ -4101,5 +4339,7 @@
+     vec[2] *= modifier[2];
+ }
+-
++#endif
++
++#if !CONFIG_LIBVIVE_V360
+ static inline void input_flip(int16_t u[4][4], int16_t v[4][4], int w, int h, int hflip, int vflip)
+ {
+@@ -4118,4 +4358,5 @@
+     }
+ }
++#endif
+ 
+ static int allocate_plane(V360Context *s, int sizeof_uv, int sizeof_ker, int sizeof_mask, int p)
+@@ -4235,4 +4476,7 @@
+ 
+ // Calculate remap data
++#if CONFIG_LIBVIVE_V360
++#define v360_slice checked_build_map
++#else
+ static int v360_slice(AVFilterContext *ctx, void *arg, int jobnr, int nb_jobs)
+ {
+@@ -4280,5 +4524,9 @@
+                 input_flip(rmap.u, rmap.v, in_width, in_height, s->ih_flip, s->iv_flip);
+                 av_assert1(!isnan(du) && !isnan(dv));
++#if CONFIG_LIBVIVE_V360
++                checked_kernel(s, du, dv, &rmap, u, v, ker);
++#else
+                 s->calculate_kernel(du, dv, &rmap, u, v, ker);
++#endif
+ 
+                 if (!p && r->mask) {
+@@ -4295,4 +4543,5 @@
+     return 0;
+ }
++#endif
+ 
+ static int config_output(AVFilterLink *outlink)
+@@ -4320,4 +4569,14 @@
+     s->max_value = (1 << depth) - 1;
+ 
++#if CONFIG_LIBVIVE_V360
++    {
++        uint64_t side, samples, weight_bytes;
++        av_assert0(vive_v360_interpolation(s->interp, &side, &samples, &weight_bytes));
++        s->elements = samples;
++        sizeof_uv = samples * sizeof(int16_t);
++        sizeof_ker = weight_bytes;
++        s->remap_slice = checked_remap;
++    }
++#else
+     switch (s->interp) {
+     case NEAREST:
+@@ -4381,4 +4640,5 @@
+     }
+ 
++#endif
+     ff_v360_init(s, depth);
+ 

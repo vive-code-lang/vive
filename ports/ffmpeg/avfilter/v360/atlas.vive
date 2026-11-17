@@ -1,0 +1,329 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg v360 projection equations, Copyright (c) 2019 Eugene Lyapustin.
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+import cube.vive
+import unproject.vive
+places: word
+arithmetic wrapping
+
+# Pixel centers and padded regions in the dual-fisheye, barrel and pyramid atlases.
+private ambient centered f32.native_expr (bits(0x40000000) * from_i32(x0) + bits(0x3f800000)) / from_i32(x1) - bits(0x3f800000)
+private ambient centered_float f32.native_expr (bits(0x40000000) * from_i32(x0) + bits(0x3f800000)) / x1 - bits(0x3f800000)
+private ambient normalized f32.native_expr (from_i32(x0) + bits(0x3f000000)) / from_i32(x1)
+private ambient pixel f32.native_expr (bits(0x3f000000) * x0 + bits(0x3f000000)) * (from_i32(x1) - bits(0x3f800000))
+private ambient pixel_float f32.native_expr (bits(0x3f000000) * x0 + bits(0x3f000000)) * (x1 - bits(0x3f800000))
+private ambient multiply f32.native_expr x0 * x1
+private ambient divide f32.native_expr x0 / x1
+private ambient minus_ratio f32.native_expr -x0 / x1
+private ambient negative f32.native_expr x0 < bits(0x00000000)
+private ambient nonnegative f32.native_expr x0 >= bits(0x00000000)
+private ambient half_width f32.native_expr from_i32(x0) * bits(0x3f000000)
+private ambient floor_index f32.native_expr lrint(floor(x0))
+private ambient pixel_fraction f32.native_expr x0 - from_i32(x1)
+private ambient extent f32.native_expr from_i32(x0) / from_i32(x1)
+private ambient wide_equator f32.native_expr from_i32(x0) * bits(0x40000000) / bits(0x40400000)
+private ambient relative_padding f32.native_expr bits(0x3f800000) - x0
+private ambient fixed_padding f32.native_expr bits(0x3f800000) - from_i32(x0) / x1
+private ambient unit f32.native_expr (x0 + bits(0x3f800000)) * bits(0x3f000000)
+private ambient azimuth f32.native_expr atan2(x0,x1)
+private ambient latitude f32.native_expr asin(x0)
+private ambient to_pixels f32.native_expr x0 * from_i32(x1)
+
+# Dual fisheye and the central cylindrical strip of the barrel.
+private ambient radius f32.native_expr hypot(x0,x1)
+private ambient nonzero f32.native_expr select(x0 > bits(0x00000000),x0,bits(0x3f800000))
+private ambient complement f32.native_expr bits(0x3f800000) - x0
+private ambient hemisphere_angle f64.native_expr from_f32(x0) * bits(0x3ff921fb54442d18) * from_f32(x1)
+private ambient dual_x f32.native_expr x0 * x1 * x2 / x3
+private ambient dual_y f32.native_expr x0 * x1 / x2
+private ambient dual_tilt f32.native_expr acos(fabs(x0))
+private ambient pi_fraction f64.native_expr from_f32(x0) / bits(0x400921fb54442d18)
+private ambient dual_position f32.native_expr x0 * (x1 / x2) / x3
+private ambient reverse_eye f32.native_expr x0 - x1 - bits(0x3f800000)
+private ambient barrel_lon f64.native_expr from_f32(x0) * bits(0x400921fb54442d18) / from_f32(x1)
+private ambient barrel_lat f32.native_expr x0 * bits(0x3f490fdb) / x1
+private ambient barrel_inside f32.native_expr x0 > -bits(0x3f490fdb) && x0 < bits(0x3f490fdb)
+private ambient barrel_norm_h f64.native_expr (from_f32(x0) / bits(0x400921fb54442d18) * from_f32(x1) + bits(0x3ff0000000000000)) * from_i32(x2) / bits(0x4000000000000000)
+private ambient barrel_norm_v f32.native_expr (x0 / bits(0x3f490fdb) * x1 + bits(0x3f800000)) * from_i32(x2) / bits(0x40000000)
+private ambient barrel_cap f32.native_expr bits(0x3f000000) * from_i32(x0) * (x1 * x2 + bits(0x3f800000))
+
+# Split-barrel equator and four polar tiles.
+private ambient equator_x f32.native_expr x0 < bits(0x40000000) / bits(0x40400000)
+private ambient back_half f32.native_expr floor(x0 * bits(0x40000000))
+private ambient cap_face f32.native_expr floor(x0 * bits(0x40800000))
+private ambient split_lon f32.native_expr (bits(0x40400000) / bits(0x40000000) * x0 - bits(0x3f000000)) / x1 - x2
+private ambient split_lat f32.native_expr (x0 - bits(0x3e800000) - bits(0x3f000000) * x2) / x1
+private ambient times_pi f64.native_expr from_f32(x0) * bits(0x400921fb54442d18)
+private ambient cap_u f32.native_expr x0 * bits(0x40400000) - bits(0x40000000)
+private ambient cap_front f32.native_expr (bits(0x3f000000) - bits(0x40000000) * x0) / x1 + x2
+private ambient cap_back f32.native_expr (x0 * bits(0x40000000) - bits(0x3fc00000)) / x1 + bits(0x40400000) - x2
+private ambient cap_x f32.native_expr (bits(0x3f000000) - x0) / x1
+private ambient cap_y f32.native_expr bits(0x3f000000) * x0
+private ambient cap_z f32.native_expr (x0 - bits(0x3f000000)) * x1 / x2
+private ambient cap_visible f32.native_expr (x0 * x0 * x1 * x1 + x2 * x2 * x3 * x3) < bits(0x3f000000) * bits(0x3f000000)
+private ambient split_inside f32.native_expr x0 >= -bits(0x3f490fdb) && x0 <= bits(0x3f490fdb)
+private ambient back_longitude f64.native_expr from_f32(x0) >= bits(0x3ff921fb54442d18) || from_f32(x0) < -bits(0x3ff921fb54442d18)
+private ambient angle_mod f32.native_expr fmod(x0,bits(0x3fc90fdb))
+private ambient divide_half_pi f64.native_expr from_f32(x0) / bits(0x3ff921fb54442d18)
+private ambient divide_quarter_pi f64.native_expr from_f32(x0) / (bits(0x400921fb54442d18) / bits(0x4010000000000000))
+private ambient back_seam f32.native_expr select(x0 >= bits(0x00000000),fmod(x0 - bits(0x3f800000),bits(0x3f800000)),fmod(x0 + bits(0x3f800000),bits(0x3f800000)))
+private ambient split_pixel_x f32.native_expr (x0 * x1 + bits(0x3f800000)) * from_i32(x2) / bits(0x40400000)
+private ambient split_pixel_y f32.native_expr (x0 * x1 + bits(0x3f800000)) * from_i32(x2) / bits(0x40800000)
+private ambient scaled_ratio f32.native_expr x0 / x1 * x2
+private ambient front_top f64.native_expr from_f32(x0) <= bits(0x0000000000000000) && from_f32(x0) >= -bits(0x3ff921fb54442d18) && from_f32(x1) <= bits(0x3ff921fb54442d18) && from_f32(x1) >= -bits(0x3ff921fb54442d18)
+private ambient front_bottom f64.native_expr from_f32(x0) >= bits(0x0000000000000000) && from_f32(x0) <= bits(0x3ff921fb54442d18) && from_f32(x1) <= bits(0x3ff921fb54442d18) && from_f32(x1) >= -bits(0x3ff921fb54442d18)
+private ambient back_top f64.native_expr from_f32(x0) <= bits(0x0000000000000000) && from_f32(x0) >= -bits(0x3ff921fb54442d18)
+private ambient front_top_v f32.native_expr -(x0 + bits(0x3f800000)) * x1 + bits(0x3f800000)
+private ambient front_bottom_v f32.native_expr -(x0 - bits(0x3f800000)) * x1
+private ambient back_top_v f32.native_expr (x0 - bits(0x3f800000)) * x1 + bits(0x3f800000)
+private ambient back_bottom_v f32.native_expr (x0 + bits(0x3f800000)) * x1
+private ambient split_cap_pixel_x f32.native_expr bits(0x3f000000) * from_i32(x0) / bits(0x40400000) * (x1 + bits(0x3f800000))
+private ambient split_cap_pixel_y f32.native_expr x0 * (from_i32(x1) * bits(0x3e800000))
+
+private ambient is_pyramid_front f32.native_expr x0 < bits(0x3f000000)
+private ambient pyramid_ray_front f32.native_expr [x0 * bits(0x40800000) - bits(0x3f800000),(x1 * bits(0x40000000) - bits(0x3f800000)),bits(0x3f800000)]
+private ambient is_pyramid_back f32.native_expr x0 >= bits(0x3f300000) && x0 < bits(0x3f500000) && x1 >= bits(0x3ec00000) && x1 < bits(0x3f200000)
+private ambient pyramid_ray_back f32.native_expr [-(x0 - bits(0x3f300000)) * bits(0x41800000) + bits(0x3f800000),(x1 - bits(0x3ec00000)) * bits(0x41000000) - bits(0x3f800000),-bits(0x3f800000)]
+private ambient is_pyramid_right f32.native_expr bits(0x3f000000) <= x0 && x0 < bits(0x3f300000) && ((bits(0x00000000) <= x1 && x1 < bits(0x3ec00000) && x1 >= bits(0x40000000) * (x0 - bits(0x3f000000))) || (bits(0x3ec00000) <= x1 && x1 < bits(0x3f200000)) || (bits(0x3f200000) <= x1 && x1 < bits(0x3f800000) && x1 <= bits(0x40000000) * (bits(0x3f800000) - x0)))
+private ambient pyramid_ray_right f32.native_expr [bits(0x3f800000),bits(0x40000000) * (x1 - bits(0x40000000) * x0 + bits(0x3f800000)) / (bits(0x40400000) - bits(0x40800000) * x0) - bits(0x3f800000),-bits(0x40000000) * (x0 - bits(0x3f000000)) / bits(0x3e400000) + bits(0x3f800000)]
+private ambient is_pyramid_left f32.native_expr bits(0x3f500000) <= x0 && x0 < bits(0x3f800000) && ((bits(0x00000000) <= x1 && x1 < bits(0x3ec00000) && x0 >= (bits(0x3f800000) - x1 / bits(0x40000000))) || (bits(0x3ec00000) <= x1 && x1 < bits(0x3f200000)) || (bits(0x3f200000) <= x1 && x1 < bits(0x3f800000) && x1 <= (bits(0x40000000) * x0 - bits(0x3f800000))))
+private ambient pyramid_ray_left f32.native_expr [-bits(0x3f800000),bits(0x40000000) * (x1 + bits(0x40000000) * x0 - bits(0x40000000)) / (bits(0x40800000) * x0 - bits(0x40400000)) - bits(0x3f800000),bits(0x40000000) * (x0 - bits(0x3f500000)) / bits(0x3e400000) - bits(0x3f800000)]
+private ambient is_pyramid_top f32.native_expr bits(0x00000000) <= x1 && x1 < bits(0x3ec00000) && ((bits(0x3f000000) <= x0 && x0 < bits(0x3f500000) && x1 < bits(0x40000000) * (x0 - bits(0x3f000000))) || (bits(0x3f300000) <= x0 && x0 < bits(0x3f500000)) || (bits(0x3f500000) <= x0 && x0 < bits(0x3f800000) && x0 < (bits(0x3f800000) - x1 / bits(0x40000000))))
+private ambient pyramid_ray_top f32.native_expr [bits(0x40000000) * (bits(0x3f800000) - x0 - bits(0x3f000000) * x1) / (bits(0x3f000000) - x1) - bits(0x3f800000),-bits(0x3f800000),bits(0x40000000) * (bits(0x3ec00000) - x1) / bits(0x3ec00000) - bits(0x3f800000)]
+private ambient pyramid_ray_bottom f32.native_expr [bits(0x40000000) * (bits(0x3f000000) - x0 + bits(0x3f000000) * x1) / (x1 - bits(0x3f000000)) - bits(0x3f800000),bits(0x3f800000),-bits(0x40000000) * (bits(0x3f800000) - x1) / bits(0x3ec00000) + bits(0x3f800000)]
+private ambient pyramid_inverse_up f32.native_expr [bits(0x3e400000) * x1 - bits(0x3ec00000) * x0 * x1 - bits(0x3e000000) * x0 + bits(0x3f500000),bits(0x3ec00000) - bits(0x3ec00000) * x1]
+private ambient pyramid_inverse_front f32.native_expr [bits(0x3f000000) * x0,x1]
+private ambient pyramid_inverse_down f32.native_expr [bits(0x3f800000) - bits(0x3e400000) * x1 - bits(0x3f000000) * x0 + bits(0x3ec00000) * x0 * x1,bits(0x3f800000) - bits(0x3ec00000) * x1]
+private ambient pyramid_inverse_left f32.native_expr [bits(0x3e400000) * x0 + bits(0x3f500000),bits(0x3e800000) * x1 + bits(0x3f400000) * x0 * x1 - bits(0x3ec00000) * x0 + bits(0x3ec00000)]
+private ambient pyramid_inverse_right f32.native_expr [bits(0x3e400000) * x0 + bits(0x3f000000),bits(0x3ec00000) * x0 - bits(0x3f400000) * x0 * x1 + x1]
+private ambient pyramid_inverse_back f32.native_expr [bits(0x3e000000) * x0 + bits(0x3f300000),bits(0x3e800000) * x1 + bits(0x3ec00000)]
+private ambient sin_cos f32.native_expr [sin(x0),cos(x0)]
+private ambient sphere f32.native_expr [cos(x1) * sin(x0),sin(x1),cos(x1) * cos(x0)]
+
+private fn padding fixed pad:word, ext:f32 -> value:f32
+  if fixed
+    value = fixed_padding(fixed,ext)?
+  else
+    let fraction:f32
+    fp.from_bits fraction pad ?
+    value = relative_padding(fraction)?
+
+private fn pyramid_ray x y:f32 -> vx vy vz valid
+  let a b c:f32
+  if is_pyramid_front(x)?
+    invoke pyramid_ray_front x y a b c ?
+  else if is_pyramid_back(x,y)?
+    invoke pyramid_ray_back x y a b c ?
+  else if is_pyramid_right(x,y)?
+    invoke pyramid_ray_right x y a b c ?
+  else if is_pyramid_left(x,y)?
+    invoke pyramid_ray_left x y a b c ?
+  else if is_pyramid_top(x,y)?
+    invoke pyramid_ray_top x y a b c ?
+  else
+    invoke pyramid_ray_bottom x y a b c ?
+  return a.bits,b.bits,c.bits,1
+
+fn v360_atlas_project kind i j width height range_h range_v fixed pad -> vx vy vz valid
+  let x y u v fx fy fz ext sw sh ax ay scale dir r d lon lat sn cs back face:f32, wide:f64
+  if kind == 5
+    ext = half_width(width)?
+    if i >= (width + 1) / 2
+      ei = i - (width + 1) / 2
+      fp.from_bits dir 0x3f800000 ?
+    else
+      ei = i
+      fp.from_bits dir 0xbf800000 ?
+    fp.from_bits sw range_h ?
+    fp.from_bits sh range_v ?
+    x = centered_float(ei,ext)?
+    y = centered(j,height)?
+    u = multiply(sw,x)?
+    v = multiply(sh,y)?
+    r = radius(u,v)?
+    d = nonzero(r)?
+    y = complement(r)?
+    wide = hemisphere_angle(dir,y)?
+    lat = ambient_f32_from_f64(wide)?
+    invoke sin_cos lat sn cs ?
+    fx = dual_x(cs,dir,u,d)?
+    fy = dual_y(cs,v,d)?
+    return fx.bits,fy.bits,sn.bits,1
+  if kind == 6
+    fp.from_bits scale 0x3f7d70a4 ?
+    equator = 4 * width / 5
+    if i < equator
+      x = centered(i,equator)?
+      y = centered(j,height)?
+      wide = barrel_lon(x,scale)?
+      lon = ambient_f32_from_f64(wide)?
+      lat = barrel_lat(y,scale)?
+      invoke sphere lon lat fx fy fz ?
+      return fx.bits,fy.bits,fz.bits,1
+    ew,eh = width / 5,height / 2
+    x = centered(i - 4 * ew,ew)?
+    u = divide(x,scale)?
+    if j < eh
+      y = centered(j,eh)?
+      v = divide(y,scale)?
+      return u.bits,0xbf800000,v.bits,1
+    y = centered(j - eh,eh)?
+    v = divide(y,scale)?
+    return u.bits,0x3f800000,v.bits ^ 0x80000000,1
+  x = normalized(i,width)?
+  y = normalized(j,height)?
+  if kind == 19
+    invoke pyramid_ray x y vx vy vz valid ?
+    return
+  if equator_x(x)?
+    ax = wide_equator(width)?
+    ay = extent(height,2)?
+    sw = padding(fixed,pad,ax)?
+    sh = padding(fixed,pad,ay)?
+    back = back_half(y)?
+    u = split_lon(x,sw,back)?
+    v = split_lat(y,sh,back)?
+    wide = times_pi(u)?
+    lon = ambient_f32_from_f64(wide)?
+    wide = times_pi(v)?
+    lat = ambient_f32_from_f64(wide)?
+    invoke sphere lon lat fx fy fz ?
+    return fx.bits,fy.bits,fz.bits,1
+  ax = extent(width,3)?
+  ay = extent(height,4)?
+  sw = padding(fixed,pad,ax)?
+  sh = padding(fixed,pad,ay)?
+  face = cap_face(y)?
+  cap = floor_index(face)?
+  if cap & 1
+    fp.from_bits dir 0x3f800000 ?
+  else
+    fp.from_bits dir 0xbf800000 ?
+  u = cap_u(x)?
+  if cap < 2
+    u = complement(u)?
+    v = cap_front(y,sh,face)?
+  else
+    v = cap_back(y,sh,face)?
+  fx = cap_x(u,sw)?
+  fy = cap_y(dir)?
+  fz = cap_z(v,dir,sh)?
+  mask = cap_visible(fx,sw,fz,sh)?
+  return fx.bits,fy.bits,fz.bits,mask
+
+fn v360_atlas_unproject order turns:bytes, u v:mutbytes, kind xb yb zb width height range_h range_v fixed pad big -> du dv
+  let x y z uf vf sw sh scale phi theta ax ay r d ehf ewf a b c:f32, wide:f64
+  fp.from_bits x xb ?
+  fp.from_bits y yb ?
+  fp.from_bits z zb ?
+  offset_x,offset_y,boundary = 0,0,0
+  if kind == 5
+    ew,eh = width / 2,height
+    ewf = half_width(width)?
+    r = radius(x,y)?
+    d = nonzero(r)?
+    a = dual_tilt(z)?
+    wide = pi_fraction(a)?
+    theta = ambient_f32_from_f64(wide)?
+    fp.from_bits sw range_h ?
+    fp.from_bits sh range_v ?
+    ax = dual_position(theta,x,d,sw)?
+    ay = dual_position(theta,y,d,sh)?
+    uf = pixel_float(ax,ewf)?
+    vf = pixel(ay,height)?
+    if nonnegative(z)?
+      offset_x = (width + 1) / 2
+    else
+      uf = reverse_eye(ewf,uf)?
+  else if kind == 19
+    dir,ub,vb = v360_cube_coordinates(order,turns,xb,yb,zb,big)?
+    fp.from_bits ax ub ?
+    fp.from_bits ay vb ?
+    ax = unit(ax)?
+    ay = unit(ay)?
+    if dir == 0
+      invoke pyramid_inverse_right ax ay a b ?
+    else if dir == 1
+      invoke pyramid_inverse_left ax ay a b ?
+    else if dir == 2
+      invoke pyramid_inverse_up ax ay a b ?
+    else if dir == 3
+      invoke pyramid_inverse_down ax ay a b ?
+    else if dir == 4
+      invoke pyramid_inverse_front ax ay a b ?
+    else
+      invoke pyramid_inverse_back ax ay a b ?
+    ew,eh,boundary = width,height,2
+    uf = to_pixels(a,width)?
+    vf = to_pixels(b,height)?
+  else
+    phi = azimuth(x,z)?
+    theta = latitude(y)?
+    if kind == 6
+      fp.from_bits scale 0x3f7d70a4 ?
+      if barrel_inside(theta)?
+        ew,eh = 4 * width / 5,height
+        wide = barrel_norm_h(phi,scale,ew)?
+        uf = ambient_f32_from_f64(wide)?
+        vf = barrel_norm_v(theta,scale,eh)?
+      else
+        ew,eh = width / 5,height / 2
+        offset_x = 4 * ew
+        if negative(theta)?
+          a = minus_ratio(x,y)?
+        else
+          a = divide(x,y)?
+          offset_y = eh
+        b = minus_ratio(z,y)?
+        uf = barrel_cap(ew,a,scale)?
+        vf = barrel_cap(eh,b,scale)?
+    else if split_inside(theta)?
+      ew,eh = width / 3 * 2,height / 2
+      ewf = wide_equator(width)?
+      ehf = extent(height,2)?
+      sw = padding(fixed,pad,ewf)?
+      sh = padding(fixed,pad,ehf)?
+      if back_longitude(phi)?
+        offset_y = eh
+      a = angle_mod(phi)?
+      wide = divide_half_pi(a)?
+      a = ambient_f32_from_f64(wide)?
+      wide = divide_quarter_pi(theta)?
+      b = ambient_f32_from_f64(wide)?
+      if offset_y
+        a = back_seam(a)?
+      uf = split_pixel_x(a,sw,width)?
+      vf = split_pixel_y(b,sh,height)?
+    else
+      ew,eh = width / 3,height / 4
+      offset_x = 2 * ew
+      ewf = extent(width,3)?
+      ehf = extent(height,4)?
+      sw = padding(fixed,pad,ewf)?
+      sh = padding(fixed,pad,ehf)?
+      ax = scaled_ratio(x,y,sw)?
+      ay = scaled_ratio(z,y,sh)?
+      bits = ax.bits
+      if front_top(theta,phi)?
+        bits ^= 0x80000000
+        b = front_top_v(ay,sh)?
+      else if front_bottom(theta,phi)?
+        b = front_bottom_v(ay,sh)?
+        offset_y = height / 4
+      else if back_top(theta)?
+        b = back_top_v(ay,sh)?
+        offset_y = height / 2
+      else
+        bits ^= 0x80000000
+        b = back_bottom_v(ay,sh)?
+        offset_y = height * 3 / 4
+      fp.from_bits a bits ?
+      uf = split_cap_pixel_x(width,a)?
+      vf = split_cap_pixel_y(b,height)?
+  ux = floor_index(uf)?
+  vy = floor_index(vf)?
+  ax = pixel_fraction(uf,ux)?
+  ay = pixel_fraction(vf,vy)?
+  invoke v360_grid u v ux vy ew eh boundary 0 offset_x offset_y big ?
+  return ax.bits,ay.bits
