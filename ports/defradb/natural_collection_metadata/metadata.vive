@@ -19,8 +19,7 @@ private fn metadata_copy(text:bytes, edit out, at) -> next
 # Each checked definition record is u16be body size, CID36, then its body.
 private fn metadata_field_id(records, ordinal, edit out, at) -> next
   let width
-  pos = 0
-  index = 0
+  pos, index = 0, 0
   while index < ordinal
     size = records.u16be[pos]
     pos = pos + 38 + size

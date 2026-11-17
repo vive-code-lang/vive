@@ -58,14 +58,12 @@ private fn field_bonus(conditions:bytes, field) -> covered bonus
 private fn index_shape(fields conditions:bytes, unique) -> score wide
   let match_result bonus_result
   size = fields.len
-  value = 0
-  overflow = 0
+  value, overflow = 0, 0
   guard size != 0 else done
   name = fields.u64le[0]
   eligible = first_field_eligible(conditions, name)?
   guard eligible != 0 else done
-  at = 0
-  position = 0
+  at, position = 0, 0
   loop:
   guard at < size else unique_bonus
   name = fields.u64le[at]
@@ -114,17 +112,14 @@ fn rank_select(indexes conditions:bytes) -> selected wide
     saw_wide |= overflow
     guard shape != 0 else next
     if shape_best < shape
-      shape_best = shape
-      shape_ordinal = ordinal
+      shape_best, shape_ordinal = shape, ordinal
     if !(flags & 4)
       missing = 1
       goto next
     guard count_ordinal != 0, count >= count_best else replace_count
     guard count == count_best, count_shape < shape else next
     replace_count:
-    count_best = count
-    count_shape = shape
-    count_ordinal = ordinal
+    count_best, count_shape, count_ordinal = count, shape, ordinal
     next:
     at = end
     goto loop

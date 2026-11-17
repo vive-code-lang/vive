@@ -41,8 +41,7 @@ private fn check_block(row, slot, edit work)
 # Its 30-byte header is the native producer's existing generation_at layout.
 private fn prior_generation(past, count, doc:bytes, edit old:mutbytes)
   let base start width height copied
-  slot = 0
-  pos = 30
+  slot, pos = 0, 30
   repeat
     base, start, width, height = store_latest(past, count, doc, slot)?
     old.u64be[slot * 8] = height
@@ -166,8 +165,7 @@ fn store_admit(past, count, edit row scratch:mutbytes, replay) -> decision posit
   store_retry(.., repeat) ?
   if repeat != count
     guard replay == 0
-    ticket = repeat
-    code = 1
+    ticket, code = repeat, 1
     goto finish
   store_find_record(.., 1, 17, row[0,0], binding, last_bind) ?
   if op == 17

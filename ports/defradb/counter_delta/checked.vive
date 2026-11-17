@@ -17,8 +17,7 @@ fn checked_value(val expected actual, val allow_decrement:bool, data:bytes) -> r
     infinity = 4095 <<% 52
     size:
     length = data.len
-    i = 0
-    octet = 0
+    i, octet = 0, 0
     guard length == width else bad_width
     repeat
       bytes.load(octet, data, i) else bad_width

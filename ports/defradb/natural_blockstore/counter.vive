@@ -174,8 +174,7 @@ fn store_pn_admit(past, count, edit row work post:mutbytes, replay) -> verdict p
     invoke pn_equal(row[334,1138], past[source,1138]) else conflict
     latest = last * 1476
     invoke expand_pn(past[seed,1476], past[latest,1476], post) ?
-    result = 1
-    ticket = first
+    result, ticket = 1, first
     goto finish
   guard kind == 0x0202
   guard ew == 0 else bad_children

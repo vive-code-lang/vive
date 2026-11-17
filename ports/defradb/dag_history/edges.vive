@@ -21,8 +21,7 @@ private fn history_key(input, at) -> token value_at
   major, size, text = read_head(input, at)?
   guard major == 3
   value_pos = text + size
-  entry = 0
-  code = 1
+  entry, code = 0, 1
   candidate:
   guard code <= 10 else unknown
   width = entry
@@ -85,9 +84,7 @@ private fn history_groups(input) -> heads links
   let major token val
   major, count, pos = read_head(input, 0)?
   guard major == 5, 1 <= count, count <= 3
-  seen_delta = 0
-  head_pos = 0
-  link_pos = 0
+  seen_delta, head_pos, link_pos = 0, 0, 0
   while count
     token, val = history_key(input, pos)?
     if token == 1

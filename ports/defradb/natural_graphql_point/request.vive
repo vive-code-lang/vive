@@ -115,9 +115,7 @@ private fn point_arguments(src, at, edit out, first) -> next flags field_at
   selected |= 8
   ready:
   guard offset | limit == 0, events == event_start else window_data
-  next = current
-  field_at = first
-  flags = selected
+  next, field_at, flags = current, first, selected
   return
   window_data:
   width = events - event_start
@@ -125,8 +123,7 @@ private fn point_arguments(src, at, edit out, first) -> next flags field_at
   cursor = first + 2
   write out[edit cursor] u64le(offset)
   out.u64le[cursor] = limit
-  next = current
-  field_at = events
+  next, field_at = current, events
   flags = selected | 128
 
 # Entries retain every source occurrence for validation, including ties. Order
@@ -158,17 +155,14 @@ private fn point_insert(key field:bytes, ordinal, edit out, first end) -> next
 
 private fn point_fields(src, at, edit out, first) -> next written
   let pos key width field size after end
-  current = at
-  used = first
-  ordinal = 0
+  current, used, ordinal = at, first, 0
   scan:
   invoke sdl_skip(src, current, pos) ?
   guard src[pos] != 125 else done
   field:
   invoke graphql_selection(src, pos, key, width, field, size, after) ?
   point_insert(src[key,width], src[field,size], .., used, end) ?
-  current = after
-  used = end
+  current, used = after, end
   ordinal += 1
   drop pos, key, width, field, size, after, end
   goto scan

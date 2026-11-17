@@ -22,8 +22,7 @@ places out:mutbytes
 arithmetic wrapping
 
 private fn reply_text(first end_at, out, at)
-  i = first
-  pos = at
+  i, pos = first, at
   while i < end_at
     octet = i
     invoke reply_octets(octet) ?
@@ -45,8 +44,7 @@ fn natural_collection_name_conflict(name:bytes, edit out) -> status written
   invoke byte_copy(name, out[43,width], copied) ?
   after = copied + 43
   reply_text(43, 46, out, after)?
-  written = required
-  status = 409
+  written, status = required, 409
 
 # The single-collection route still requires a complete bindable declaration.
 fn natural_collection_duplicate(sdl:bytes, edit out work:mutbytes) -> status written
@@ -60,8 +58,7 @@ fn natural_collection_invalid(edit out) -> status written
   cap = out.len
   guard 35 <= cap
   reply_text(46, 81, out, 0)?
-  written = 35
-  status = 400
+  written, status = 35, 400
 
 fn natural_collection_list_start(edit out) -> written
   cap = out.len

@@ -70,9 +70,7 @@ fn typed_scan_next_visible(edit collection, edit cursor, inclusive) -> found han
     found = 1
     goto finish
     exhausted:
-    remaining = 0
-    found = 0
-    handle = 0
+    remaining, found, handle = 0, 0, 0
     finish:
     drop(needle)
     return

@@ -24,11 +24,9 @@ fn json_integer(src:bytes, at) -> next bits
   pos = at
   if ch == 45
     pos += 1
-    negative = 1
-    limit = 0x8000000000000000
+    negative, limit = 1, 0x8000000000000000
     goto number
-  negative = 0
-  limit = 0x7fffffffffffffff
+  negative, limit = 0, 0x7fffffffffffffff
   number:
   ch = src[pos]
   if ch == 48
@@ -101,8 +99,7 @@ private fn json_members(src layout:bytes, edit work:mutbytes) -> first second
   at = pos + 1
   drop(pos)
   json_space(.., pos) ?
-  a = 0
-  b = 0
+  a, b = 0, 0
   ch = src[pos]
   guard ch != 125 else close
   member:

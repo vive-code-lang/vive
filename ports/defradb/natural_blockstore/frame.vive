@@ -165,9 +165,7 @@ fn store_find_record(past, count family kind, doc:bytes) -> first last
   let same
   store_size(past, count)?
   n = doc.len
-  a = count
-  b = count
-  i = 0
+  a, b, i = count, count, 0
   while i != count
     base = i * 1476
     guard past[base + 3] == family else advance
@@ -192,8 +190,7 @@ fn store_record_header(row) -> command width doc previous
   guard row.u8[3] == 1
   opcode = row.u8[4]
   n = row.u8[2]
-  command = 3
-  width = n
+  command, width = 3, n
   select.eq(doc, opcode, 17, 0, 258)
   if opcode != 17
     select.eq(previous, opcode, 18, 0, 298)

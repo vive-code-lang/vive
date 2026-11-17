@@ -116,9 +116,7 @@ private fn span_token(src, at, edit work:mutbytes) -> next kind
 fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind nesting reason
   guard src.len <= 4096
   cap = scratch.len
-  pos = first
-  depth = 0
-  root = 0
+  pos, depth, root = first, 0, 0
   value:
   bytes.load(ch, src, pos) else empty_value
   if diagnostic != 0

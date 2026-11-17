@@ -44,12 +44,7 @@ private fn copy_and_clear(edit first second:TypedDocument, edit at, edit scratch
 
 private fn populate(edit src scratch:mutbytes, bits limit) -> rows:Stored
   let first second:TypedDocument, field:Field
-  cap = 5
-  zero = 0
-  one = 1
-  two = 2
-  three = 3
-  flag = 0
+  cap, zero, one, two, three, flag = 5, 0, 1, 2, 3, 0
   size = src.len
   guard zero < size else refused
   suffix = size -% 1

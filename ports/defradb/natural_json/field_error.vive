@@ -66,10 +66,7 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
     fail
     root_error:
     return 4, kind, 0
-  last = 8
-  got = 0
-  key_at = 0
-  detail_len = 0
+  last, got, key_at, detail_len = 8, 0, 0, 0
   at = pos + 1
   drop(pos)
   json_space(.., pos) ?
@@ -97,18 +94,14 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   guard tag != 0 else remember
   guard tag == 1, kind == 4 else typed
   int_issue(src, pos, end, numeric, suffix) else delimiter
-  last = numeric
-  got = suffix
-  key_at = pos
+  last, got, key_at = numeric, suffix, pos
   detail_len = end - pos
   drop numeric, suffix
   goto delimiter
   typed:
   json_type_matches(tag, kind) -> delimiter, remember
   remember:
-  last = tag
-  got = kind
-  key_at = member_at
+  last, got, key_at = tag, kind, member_at
   delimiter:
   drop(pos)
   json_space(src, end, pos)?
@@ -135,5 +128,4 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   reason:
   field_width = 0
   done:
-  expected = last
-  actual = got
+  expected, actual = last, got

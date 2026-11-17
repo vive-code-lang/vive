@@ -9,6 +9,4 @@ fn rest_schema(sdl:bytes, edit bind records work:mutbytes) -> bound name_at name
   next = keyword +% width
   invoke sdl_name(sdl, next, collection, length) ?
   natural_schema_version_prefix(bind, version_prefix)?
-  bound = written
-  name_at = collection
-  name_len = length
+  bound, name_at, name_len = written, collection, length

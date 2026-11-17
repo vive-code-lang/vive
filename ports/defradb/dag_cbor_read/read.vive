@@ -46,8 +46,7 @@ fn read_head(input, at) -> major argument next
 fn item_end(input, at) -> endpos
   let major nextpos frame length
   size = input.len
-  pos = at
-  pending = 1
+  pos, pending = at, 1
   repeat
     begin = pos
     major, arg, nextpos = read_head(input, pos)?

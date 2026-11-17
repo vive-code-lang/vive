@@ -3,8 +3,7 @@ places: word
 # Reflected IEEE CRC-32 over the complete supplied byte slice.
 fn crc32(data:bytes) -> value
   length = data.len
-  crc = 0xffffffff
-  pos = 0
+  crc, pos = 0xffffffff, 0
   while pos < length
     crc ^= data[pos]
     bits = 8

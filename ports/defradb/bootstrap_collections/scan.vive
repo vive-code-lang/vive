@@ -5,10 +5,7 @@ places: word
 # Field zero is the fixture's explicit ordinal. Field one can be missing.
 private fn seeded(initial, edit tied, peer) -> registry:Registry
   let input short:owner
-  left = 0
-  right = 1
-  row0 = 0
-  row1 = 1
+  left, right, row0, row1 = 0, 1, 0, 1
   registry_create(registry) else failed
   collection_create(registry, left) else drop_registry
   collection_create(registry, right) else drop_registry
@@ -34,10 +31,7 @@ private fn seeded(initial, edit tied, peer) -> registry:Registry
 
 private fn history(phase initial, edit tied, peer reuse) -> registry:Registry
   let input:owner
-  left = 0
-  right = 1
-  row0 = 0
-  row1 = 1
+  left, right, row0, row1 = 0, 1, 0, 1
   if phase == 7
     registry_create(registry) else failed
     return
@@ -115,15 +109,7 @@ fn observe(phase selector start field filtered filter_field expected ordinal ini
 # Capture an equality match, delete its lower neighbor, then scan over the hole.
 fn main() -> result
   let registry:Registry, view:ref<Registry>
-  initial = 11
-  tied = 29
-  peer = 71
-  left = 0
-  start = 0
-  field = 1
-  key = 1
-  on = 1
-  off = 0
+  initial, tied, peer, left, start, field, key, on, off = 11, 29, 71, 0, 0, 1, 1, 1, 0
   seeded(..) else failed
   view = &registry
   on fail goto drop_view

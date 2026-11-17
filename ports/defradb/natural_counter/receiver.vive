@@ -26,8 +26,7 @@ fn pn_seed(version name root_cid root field_cid field:bytes, edit scratch output
   if link_width == 0
     n = field.len
     guard n == 0 else bad_link
-    present = 0
-    amount = 0
+    present, amount = 0, 0
     goto prepare
   pn_equal(root[linked,36], field_cid) else bad_link
   pn_claim(field_cid, field, scratch[34,136], scratch[170,36]) else bad_field_cid

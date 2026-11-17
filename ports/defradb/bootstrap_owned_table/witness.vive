@@ -7,8 +7,7 @@ private fn populated(edit a b, c d) -> table:Table
   let input:owner
   table_create(table) else refused
   owner.from(input, a, b) else drop_table
-  first = 0
-  second = 1
+  first, second = 0, 1
   on fail goto drop_both
   invoke table_insert(table, first, input) ?
   owner.store(input, 0, c) ?
@@ -48,8 +47,7 @@ fn observe_all(edit a b, c d) -> result
   let table:Table, view:ref<Table>
   populated(..) else refused
   view = &table
-  x = 0
-  y = 1
+  x, y = 0, 1
   agrees(view, 0, x, a, acc) else absent
   agrees(view, 0, y, b, bit) else absent
   bit <<= 1
@@ -70,8 +68,5 @@ fn observe_all(edit a b, c d) -> result
   fail
 
 fn main() -> result
-  a = 11
-  b = 13
-  c = 29
-  d = 31
+  a, b, c, d = 11, 13, 29, 31
   result = observe_all(edit a, edit b, c, d)?

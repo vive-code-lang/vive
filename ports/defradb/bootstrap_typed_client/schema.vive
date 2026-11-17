@@ -7,8 +7,7 @@ fn declare_schema(current, edit body:bytes, count) -> schema ! reason:word
   guard current == 0 else too_late
   n = body.len
   guard count == 4, n == 11 else invalid
-  at = 3
-  schema = 0
+  at, schema = 3, 0
   while at < n
     on fail goto discard
     bytes.load(slot, body, at) ?

@@ -5,10 +5,7 @@ places: word
 # A sparse row owns an integer, a boolean, one explicit null and UTF-8 text.
 private fn make_row(edit text:bytes, bits flag, edit null_slot) -> doc:TypedDocument
   let field:Field
-  capacity = 5
-  zero = 0
-  one = 1
-  three = 3
+  capacity, zero, one, three = 5, 0, 1, 3
   invoke document_new(capacity, doc) ?
   invoke field_integer(bits, field) else discard
   on fail goto discard_field
@@ -51,38 +48,30 @@ private fn write_row(edit rows:TypedCollection, edit handle, edit text:bytes, bi
 
 private fn poison(bytes:mutbytes)
   length = bytes.len
-  i = 0
-  value = 42
+  i, value = 0, 42
   while i < length
     write bytes[edit i] u8(value)
 
 # Stages cover insert, short-scratch update, successful update, delete and reuse.
 private fn scenario(edit src scratch:mutbytes, stage) -> rows:TypedCollection, accepted
   let changed
-  zero = 0
-  one = 1
-  two = 2
-  four = 4
+  zero, one, two, four = 0, 1, 2, 4
   size = src.len
   guard one < size, stage <= four else refused
   suffix = size -% one
   typed_collection_new(rows)?
-  bits = 18446744073709551609
-  flag = 0
-  update = 0
+  bits, flag, update = 18446744073709551609, 0, 0
   on fail goto discard
   write_row(rows, zero, src[1,suffix], .., two, scratch, update, changed) ?
   guard changed == 1
   drop(changed)
-  bits = 0
-  flag = 1
+  bits, flag = 0, 1
   write_row(rows, one, src[0,one], .., four, scratch, update, changed) ?
   guard changed == 1
   status = changed
   drop(changed)
   guard stage != 0 else finish
-  bits = 18446744073709551607
-  update = 1
+  bits, update = 18446744073709551607, 1
   if stage == 1
     write_row(rows, zero, src, .., four, scratch[0,zero], update, changed) ?
     goto observed
@@ -94,9 +83,7 @@ private fn scenario(edit src scratch:mutbytes, stage) -> rows:TypedCollection, a
   status = 1
   guard stage != 3 else finish
   drop(changed)
-  bits = 83
-  flag = 0
-  update = 0
+  bits, flag, update = 83, 0, 0
   write_row(rows, zero, src[0,zero], .., two, scratch, update, changed) ?
   status = changed
   finish:

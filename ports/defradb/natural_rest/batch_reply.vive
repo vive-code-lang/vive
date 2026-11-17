@@ -7,8 +7,7 @@ arithmetic wrapping
 fn rest_batch_ids(ids:bytes, edit out:mutbytes) -> written:word
   let copied:word
   size = ids.len
-  start = 0
-  at = 1
+  start, at = 0, 1
   out[0] = 91
   while start < size
     if start != 0

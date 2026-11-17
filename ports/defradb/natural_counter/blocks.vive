@@ -79,9 +79,7 @@ fn pn_genesis_link(root version name keys:bytes, edit sort canonical:mutbytes) -
   guard major == 4
   pn_child(.., 0, keys, a, aw, af) ?
   if count == 1
-    b = a
-    bw = aw
-    bf = af
+    b, bw, bf = a, aw, af
     goto rebuild
   guard count == 2
   pn_child(.., 1, keys, b, bw, bf) ?
@@ -96,18 +94,15 @@ fn pn_genesis_link(root version name keys:bytes, edit sort canonical:mutbytes) -
   invoke pn_equal(root, canonical[0,n]) ?
   invoke byte_equal(root[a,aw], name, same) ?
   if same == 1
-    selected = af
-    width = 36
+    selected, width = af, 36
     goto done
   drop(same)
   guard count == 2 else absent
   invoke byte_equal(root[b,bw], name, same) ?
   guard same == 1 else absent
-  selected = bf
-  width = 36
+  selected, width = bf, 36
   goto done
   absent:
-  selected = 0
-  width = 0
+  selected, width = 0, 0
   done:
   return selected, width

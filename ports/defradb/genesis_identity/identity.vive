@@ -10,8 +10,7 @@ end
 
 private fn docid_text(uuid:bytes, text:mutbytes)
   text.u32be[0] = 0x6261652d
-  i = 0
-  at = 4
+  i, at = 0, 4
   while i < 16
     guard !(i in [4, 6, 8]) else hyphen
     guard i == 10 else digits

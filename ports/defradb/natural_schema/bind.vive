@@ -51,14 +51,11 @@ private fn bind_collection(sdl, edit bind records scratch identity member_cids:m
   sdl_collection_header(sdl, 0, collection_at, collection_width, pos)?
   schema_field(docid_name, 0, 1, records, 0, .., member_cids[0,36], record_at) ?
   bind.u16be[1] = 0x0111
-  binding_at = 63
-  member_at = 36
-  count = 0
+  binding_at, member_at, count = 63, 36, 0
   repeat
     guard count < 2
     mapped_field(sdl, pos, .., member_cids[member_at,36], next, bound, stored) ?
-    binding_at = bound
-    record_at = stored
+    binding_at, record_at = bound, stored
     drop bound, stored
     member_at += 36
     count += 1

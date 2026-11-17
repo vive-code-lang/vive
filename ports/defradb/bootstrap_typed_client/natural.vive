@@ -61,9 +61,7 @@ arithmetic wrapping
 # A retired identity still occupies its handle. Two is the end sentinel.
 private fn natural_find(edit rows:ref<TypedCollection>, id:bytes, edit temp) -> found vacant deleted
   let doc:ref<TypedDocument>, field:ref<Field>, size equal status
-  at = 0
-  free = 2
-  inclusive = 1
+  at, free, inclusive = 0, 2, 1
   next:
   if at < 2
     invoke typed_collection_get_visible(rows, at, inclusive, doc) else empty
@@ -83,13 +81,9 @@ private fn natural_find(edit rows:ref<TypedCollection>, id:bytes, edit temp) -> 
       at += 1
       goto next
     invoke typed_collection_deleted(rows, at, status) ?
-    deleted = status
-    found = at
-    vacant = free
+    deleted, found, vacant = status, at, free
     return
-  deleted = 0
-  found = 2
-  vacant = free
+  deleted, found, vacant = 0, 2, free
   return
   invalid_field:
   drop(field)
@@ -284,12 +278,10 @@ private fn natural_history_read(edit histories:ref<slots<NaturalHistory>>, handl
 
 # Decode the point selector before looking up either a resident or stored row.
 private fn natural_selector(op, body, n) -> slot which offset id_at
-  start = 0
-  block = 0
+  start, block = 0, 0
   if op == 25
     guard n == 42
-    doc = 2
-    choice = 0
+    doc, choice = 2, 0
     goto valid
   bytes.load(choice, body, 2) ?
   if op == 21

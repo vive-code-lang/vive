@@ -20,8 +20,7 @@ places: word
 places output:mutbytes
 
 private fn field_token(output, at first stop) -> next
-  pos = at
-  i = first
+  pos, i = at, first
   while i < stop
     value = i
     invoke field_octet(value) ?

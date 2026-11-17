@@ -21,17 +21,11 @@ fn natural_entry(edit layout body:bytes, limit, edit at) -> slot kind bits name_
     guard width == 1
     drop(tag)
     natural_mapping_field(layout, s, tag, pos, len) else outside
-    k = 3
-    num = 0
+    k, num = 3, 0
     goto decoded
   natural_scalar(layout, s, body, value, width, k, num, pos, len, reason) -> decoded, refused
   decoded:
-  slot = s
-  kind = k
-  bits = num
-  name_at = pos
-  name_size = len
-  next = end
+  slot, kind, bits, name_at, name_size, next = s, k, num, pos, len, end
   text_at = value + 1
   text_size = width - 1
   return

@@ -5,10 +5,7 @@ places: word
 # Reuse one caller-owned buffer in both tables, then drop it before any get.
 private fn populated(edit a b, c d) -> registry:Registry
   let input:owner
-  left = 0
-  right = 1
-  row = 0
-  extra = 1
+  left, right, row, extra = 0, 1, 0, 1
   registry_create(registry) else failed
   collection_create(registry, left) else drop_registry
   collection_create(registry, right) else drop_registry
@@ -64,15 +61,7 @@ private fn match_absent(edit view:ref<Registry>, selector row field, edit mask)
 
 fn observe_all(edit a b, c d) -> result
   let registry:Registry, view:ref<Registry>
-  left = 0
-  right = 1
-  invalid = 2
-  row = 0
-  extra = 1
-  x = 0
-  y = 1
-  marker = 97
-  mask = 0
+  left, right, invalid, row, extra, x, y, marker, mask = 0, 1, 2, 0, 1, 0, 1, 97, 0
   populated(..) else failed
   view = &registry
   on fail goto close
@@ -92,8 +81,5 @@ fn observe_all(edit a b, c d) -> result
   fail
 
 fn main() -> result
-  a = 11
-  b = 13
-  c = 29
-  d = 31
+  a, b, c, d = 11, 13, 29, 31
   result = observe_all(edit a, edit b, c, d)?

@@ -23,8 +23,7 @@ arithmetic wrapping
 # Build the entire replacement before publishing it to the collection.
 private fn read_document(edit schema, edit body) -> doc:TypedDocument ! reason:word
   size = body.len
-  i = 3
-  cap = 4
+  i, cap = 3, 4
   invoke document_new(cap, doc) else unavailable
   while i < size
     on fail goto malformed

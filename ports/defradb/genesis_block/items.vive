@@ -65,9 +65,7 @@ private fn cbor_key_at(output, cursor first count) -> next
   guard cursor <= room
   room -= cursor
   guard count <= room
-  index = first
-  pos = cursor
-  left = count
+  index, pos, left = first, cursor, count
   copy:
   if left == 0
     return pos

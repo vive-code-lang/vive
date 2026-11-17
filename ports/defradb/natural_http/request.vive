@@ -71,8 +71,7 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
   pos = path + 19
   if pos == tail
     guard op == 2
-    code = 6
-    end = tail
+    code, end = 6, tail
     goto no_id
   end = line[pos]
   if end == 47
@@ -83,11 +82,9 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
   invoke http_exact(line[pos,6], "?name=", same) ?
   guard same == 1
   pos += 6
-  selector = pos
-  metadata = 1
+  selector, metadata = pos, 1
   guard pos == tail else name_start
-  code = 7
-  end = tail
+  code, end = 7, tail
   goto no_id
   name_start:
   name, width = sdl_name(line, pos)?
@@ -101,8 +98,7 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
   select.eq(code, match, 1, op, 5)
   guard op == 1 else with_id
   no_id:
-  id = 0
-  width = 0
+  id, width = 0, 0
   goto suffix
   with_id:
   drop(same)
@@ -132,19 +128,16 @@ private fn http_token_byte(ch)
 private fn http_field(line) -> kind value_at value_len
   size = line.len
   first = line[0] | 32
-  role = 0
-  known = 0
+  role, known = 0, 0
   if first == 104
     invoke ascii_prefix(line, 0, "host:", 1, known) ?
     if known
-      role = 1
-      split = 4
+      role, split = 1, 4
       goto value_start
   if first == 99
     invoke ascii_prefix(line, 0, "content-length:", 1, known) ?
     if known
-      role = 2
-      split = 14
+      role, split = 2, 14
       goto value_start
   if first == 116
     invoke ascii_prefix(line, 0, "transfer-encoding:", 1, known) ?
@@ -158,8 +151,7 @@ private fn http_field(line) -> kind value_at value_len
     i += 1
   value_start:
   i = split + 1
-  start = size
-  last = size
+  start, last = size, size
   scan:
   guard i < size else done
   ch = line[i]
@@ -174,8 +166,7 @@ private fn http_field(line) -> kind value_at value_len
     i += 1
     goto scan
     done:
-    kind = role
-    value_at = start
+    kind, value_at = role, start
     value_len = last - start
     return
   fail
@@ -193,9 +184,7 @@ private fn http_host(host:bytes)
     guard ch == 93
     pos = 5
     goto optional_port
-  pos = 0
-  label = 0
-  dash = 0
+  pos, label, dash = 0, 0, 0
   scan:
   guard pos < size else finish_name
   ch = host[pos]
@@ -231,10 +220,7 @@ private fn http_host(host:bytes)
 # accepts one Host, at most one Content-Length and no Transfer-Encoding.
 private fn http_body_length(header:bytes, start method) -> length
   let kind val count next n
-  at = start
-  host = 0
-  has_length = 0
-  body = 0
+  at, host, has_length, body = start, 0, 0, 0
   line:
   lf = byte_find(header, at, 10)?
   width = (lf - 1) - at
@@ -251,8 +237,7 @@ private fn http_body_length(header:bytes, start method) -> length
       pos = at + val
       ascii_uint_exact(header[pos,count], 0, 4096, next, n)?
       guard next == count
-      body = n
-      has_length = 1
+      body, has_length = n, 1
       drop next, n
       goto advance
     advance:
@@ -344,8 +329,7 @@ end
 private fn catalog_word(encoded:bytes, start width) -> same
   let next value
   n = encoded.len
-  i = 0
-  j = 0
+  i, j = 0, 0
   while i < n
     guard j < width else different
     next, value = http_query_octet(encoded, i)?
@@ -363,9 +347,7 @@ private fn catalog_word(encoded:bytes, start width) -> same
 private fn catalog_bool(text) -> value
   let next octet
   size = text.len
-  pos = 0
-  used = 0
-  bits = 0
+  pos, used, bits = 0, 0, 0
   while pos < size
     guard used < 5
     next, octet = http_query_octet(text, pos)?
@@ -425,16 +407,14 @@ private fn catalog_options(line, start tail) -> code selector count inactive ver
     catalog_word(line[at,key], 0, 4, same)?
     if same == 1
       guard found == 0 else advance
-      found = value_at
-      length = value_size
+      found, length = value_at, value_size
       goto advance
     drop(same)
     catalog_word(line[at,key], 4, 12, same)?
     if same == 1
       guard have_flag == 0 else advance
       catalog_bool(line[value_at,value_size], flag) else bad_bool
-      include = flag
-      have_flag = 1
+      include, have_flag = flag, 1
       drop(flag)
       goto advance
       bad_bool:
@@ -443,14 +423,12 @@ private fn catalog_options(line, start tail) -> code selector count inactive ver
     catalog_word(line[at,key], 16, 10, same)?
     if same == 1
       guard version == 0 else advance
-      version = value_at
-      version_size = value_size
+      version, version_size = value_at, value_size
       goto advance
     drop(same)
     catalog_word(line[at,key], 26, 13, same)?
     guard same == 1, collection == 0 else advance
-    collection = value_at
-    collection_size = value_size
+    collection, collection_size = value_at, value_size
     advance:
     drop(same)
     skip_pair:
@@ -470,8 +448,7 @@ private fn http_query_valid(text)
 fn natural_http_query_name(text, out:mutbytes) -> written
   let next value
   size = text.len
-  pos = 0
-  i = 0
+  pos, i = 0, 0
   while pos < size
     next, value = http_query_octet(text, pos)?
     write out[edit i] u8(value)
@@ -499,9 +476,7 @@ private fn http_registry_route(line) -> method action id_at id_len show_deleted 
   invoke http_exact(line[path,path_len], "/api/v1/graphql", same) ?
   if same == 1
     guard op == 1
-    code = 9
-    selector = 0
-    count = 0
+    code, selector, count = 9, 0, 0
     goto result
   drop(same)
   invoke http_exact(line[path,19], "/api/v0/collections", same) ?
@@ -520,11 +495,9 @@ private fn http_registry_route(line) -> method action id_at id_len show_deleted 
     name, width = sdl_name(line, pos)?
     guard name == pos
     http_route(line, line[name,width], 1, ..) ?
-    collection_at = name
-    collection_len = width
+    collection_at, collection_len = name, width
     return
-  selector = 0
-  count = 0
+  selector, count = 0, 0
   if op == 1
     guard v1 == 1, pos == tail
     code = 8
@@ -539,10 +512,7 @@ private fn http_registry_route(line) -> method action id_at id_len show_deleted 
   static for field in [show_deleted, id_at, id_len, collection_at, collection_len]
     field = 0
   finish:
-  method = op
-  action = code
-  selector_at = selector
-  selector_len = count
+  method, action, selector_at, selector_len = op, code, selector, count
 
 fn natural_http_dynamic_request(wire) -> method id_at id_len body_at body_len show_deleted selector_at selector_len collection_at collection_len
   let op action id ids visible selector width name name_len body

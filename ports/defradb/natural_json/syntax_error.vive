@@ -69,8 +69,7 @@ private fn syntax_atom(token, out, at) -> next
 # Each ancestor wraps its parseObject/parseArray failure and the failed child.
 # A missing delimiter in the innermost container has no child-value wrapper.
 private fn syntax_context(stack:bytes, depth issue, edit out, at) -> next
-  i = 0
-  pos = at
+  i, pos = 0, at
   again:
   guard i < depth else done
   frame = stack[i]

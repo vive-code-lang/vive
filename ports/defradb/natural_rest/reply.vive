@@ -36,8 +36,7 @@ places out:mutbytes
 arithmetic wrapping
 
 private fn reply_text(first stop, out, at) -> next
-  i = first
-  pos = at
+  i, pos = first, at
   while i < stop
     octet = i
     invoke rest_text(octet) ?

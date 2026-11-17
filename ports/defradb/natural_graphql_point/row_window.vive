@@ -33,8 +33,7 @@ fn graphql_int32_literal(src:bytes, start, edit scratch:mutbytes) -> next bound 
     guard 10 <= ch - 48
   guard end == integral else wrong
   ch = src[start]
-  digits = start
-  limit = 0x7fffffff
+  digits, limit = start, 0x7fffffff
   if ch == 45
     digits += 1
     limit = 0x80000000
@@ -46,14 +45,12 @@ fn graphql_int32_literal(src:bytes, start, edit scratch:mutbytes) -> next bound 
     goto numeric
   bound = magnitude
   numeric:
-  kind = 4
-  next = end
+  kind, next = 4, end
   return
   wrong:
   kind = 16
   invalid:
-  bound = 0xffffffffffffffff
-  next = end
+  bound, next = 0xffffffffffffffff, end
 
 # An invalid list literal is stored as source. Printing reuses the same
 # scalar parser, Go string quoting and GraphQL separators during preflight.
@@ -90,8 +87,7 @@ private fn window_list(src:bytes, start, edit work out:mutbytes, print) -> next 
     used += added
     drop(added)
     advance:
-    first = 0
-    pos = after
+    first, pos = 0, after
     drop at, after, value, kind
     goto scan
   if print != 0
@@ -117,15 +113,13 @@ fn row_window_argument(src:bytes, colon argument ordinal duplicate, edit out:mut
     # The nonprinting path only needs scratch for decoding a string element.
     window_list(.., out[first,room], out[0,0], 0, after, copied) ?
     drop(copied)
-    value = 0
-    mode = 3
+    value, mode = 0, 3
     goto source
   graphql_int32_literal(.., out[first,room], after, value, kind) ?
   if kind != 4
     guard kind == 0 else invalid
     value = 0
-  mode = 0
-  width = 0
+  mode, width = 0, 0
   goto event
   invalid:
   if kind == 80
@@ -151,5 +145,4 @@ fn row_window_argument(src:bytes, colon argument ordinal duplicate, edit out:mut
   out.u16le[pos] = width
   end = first + width
   done:
-  next = after
-  bound = value
+  next, bound = after, value

@@ -9,8 +9,7 @@ fn encode_uvarint(val value:word) -> prefix payload width:word ! prefix payload 
     width = 1
     return
   # Values above 2287 occupy at least two payload bytes.
-  payload = value
-  width = 2
+  payload, width = value, 2
   high = value >> 16
   while high
     width +%= 1

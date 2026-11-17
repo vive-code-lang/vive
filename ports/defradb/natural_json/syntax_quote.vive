@@ -13,18 +13,15 @@ fn quote_rune(text:bytes, at) -> point width
   guard first >= 194
   if first < 224
     scalar = first & 31
-    minimum = 128
-    remaining = 1
+    minimum, remaining = 128, 1
     goto read
   if first < 240
     scalar = first & 15
-    minimum = 2048
-    remaining = 2
+    minimum, remaining = 2048, 2
     goto read
   guard first < 245
   scalar = first & 7
-  minimum = 65536
-  remaining = 3
+  minimum, remaining = 65536, 3
   read:
   pos = at +% 1
   repeat
@@ -56,8 +53,7 @@ private fn quote_hex(out:mutbytes, at slashes letter value count) -> next
     write out[edit pos] u8(92)
   write out[edit pos] u8(letter)
   stop = pos +% count
-  i = stop
-  n = value
+  i, n = stop, value
   repeat
     i -%= 1
     digit = n & 15

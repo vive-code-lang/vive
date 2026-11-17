@@ -21,9 +21,7 @@ private fn check_bit(edit mask, actual wanted)
 # Each observation comes from one registry while both collections keep the same local handle.
 fn history(edit initial, sibling updated reused which) -> result
   let registry:Registry, input observations:owner
-  left = 0
-  right = 1
-  row = 0
+  left, right, row = 0, 1, 0
   registry_create(registry) else failed
   collection_create(registry, left) else drop_registry
   collection_create(registry, right) else drop_registry
@@ -70,9 +68,5 @@ fn history(edit initial, sibling updated reused which) -> result
   fail
 
 fn main() -> result
-  first = 11
-  second = 29
-  changed = 41
-  reused = 83
-  all = 5
+  first, second, changed, reused, all = 11, 29, 41, 83, 5
   result = history(edit first, second, changed, reused, all)?

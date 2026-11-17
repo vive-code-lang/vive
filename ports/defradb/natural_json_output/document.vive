@@ -63,9 +63,7 @@ private fn first_slot(layout, count) -> first
 # the implicit _docID key, and lowercase names sort after it.
 private fn fields(layout, count first upper, row, aw b bw, edit out, at) -> next
   let kind name n end
-  i = 0
-  slot = first
-  start = at
+  i, slot, start = 0, first, at
   repeat
     kind, name, n = natural_mapping_field(layout, slot)?
     if layout[name] < 95

@@ -103,8 +103,7 @@ fn natural_scalar(edit layout, edit slot, edit frame:bytes, edit offset, size) -
   if tag == 3
     payload = size - 1
     invoke valid_utf8(frame[start,payload]) ?
-    k = 0
-    number = 0
+    k, number = 0, 0
     goto decoded
   if tag == 2
     guard size == 2
@@ -116,10 +115,7 @@ fn natural_scalar(edit layout, edit slot, edit frame:bytes, edit offset, size) -
   bytes.read(number, frame, start, u64be) ?
   k = 1
   decoded:
-  kind = k
-  bits = number
-  name_at = pos
-  name_size = len
+  kind, bits, name_at, name_size = k, number, pos, len
   return
   outside:
   reason = 4

@@ -21,8 +21,7 @@ places frame_a frame_b name_a name_b:bytes
 places output:mutbytes
 
 private fn composite_token(output, at start size) -> next
-  i = 0
-  pos = at
+  i, pos = 0, at
   while i < size
     value = start +% i
     invoke composite_octet(value) ?

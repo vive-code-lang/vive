@@ -56,10 +56,7 @@ fn field_cid_order(frames:bytes, edit work:mutbytes) -> count index_at
     at += 36
   source = n * 59
   target = n * 67
-  index = source
-  i = 0
-  at = 0
-  text_at = 0
+  index, i, at, text_at = source, 0, 0, 0
   while i < n
     cid_text(frames[at,36], work[text_at,59], _)?
     work.u64le[index] = i
@@ -83,8 +80,7 @@ fn field_cid_order(frames:bytes, edit work:mutbytes) -> count index_at
       merge_runs:
       field_merge(edit work, source, target, first, middle, stop)?
       first = stop
-    swap = source
-    source = target
+    swap, source = source, target
     target = swap
     width <<= 1
   return n, source

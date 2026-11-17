@@ -15,8 +15,7 @@ fn natural_json_batch_members(src:bytes, edit scratch:mutbytes, spans:mutbytes) 
   other:
   return 0, 0
   open:
-  members = 0
-  used = 0
+  members, used = 0, 0
   at = pos + 1
   drop(pos)
   span_space(.., pos) ?

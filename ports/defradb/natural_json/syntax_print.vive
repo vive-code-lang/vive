@@ -177,8 +177,7 @@ private table print_boundary u32
 end
 
 fn syntax_printable(point:word) -> printable:word
-  low = 0
-  high = 1420
+  low, high = 0, 1420
   search:
   guard low < high else done
   mid = low +% high >> 1
