@@ -14,7 +14,7 @@ one-take-owner/scalar-extra and stored-nominal rules remain. Bound arguments,
 helper targets/chains, incoming owning sums and native owning entries stay
 excluded. [Contract and qualification](surface/tests/modules/public-owning-returns/ALIASES.json)
 
-Peer production checkpoint: All 682 roots admit at `2baab2836`. They use 655,740 eligible Surface tokens against 846,883 Core tokens (1.2915×), leaving 232,299 tokens to reach 2×. The nested B-tree retain paths passed map, set and owning Rust oracles, including allocation refusal and cleanup. The five suite workers with changed C reproduced the previous M5 and Xeon machine text and passed ten paired runtime cases. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#nested-b-tree-ownership)
+Peer production checkpoint: All 682 roots admit at `c0089d3b1`. They use 655,318 eligible Surface tokens against 846,883 Core tokens, leaving 231,877 tokens to reach 2×. Layer III fixed and float decoding now share the requantizer. All 28 targeted workloads improved on M5 and Xeon, and all other suite workers reproduced their prior C. The preceding B-tree and provider qualifications are recorded alongside the new measurement. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#shared-mpeg-layer-iii-requantization)
 
 All five developer tools build at `fe3a44bec` (actual/supervisor0,185.264s).
 At that same source pin,64 focused methods pass normal and optimized Python;
