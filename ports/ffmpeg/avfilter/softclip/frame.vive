@@ -1,0 +1,21 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../transform_frame.vive
+places: word
+arithmetic wrapping
+instantiate TransformAudioFrame(sc_owned,vsc)
+
+extern c shape job capacity samples workers = vsc_shape
+extern c channel job ch = vsc_channel
+
+fn sc_frame job input samples channels os writable threads oom -> status
+  expanded = samples * os
+  workers = min(channels,threads)
+  shape job expanded samples workers ?
+  reuse = writable && os == 1
+  sc_owned job input reuse oom status ?
+
+fn sc_slice job channels index workers
+  first = channels * index / workers
+  end = channels * (index + 1) / workers
+  for ch in first..end
+    channel job ch ?
