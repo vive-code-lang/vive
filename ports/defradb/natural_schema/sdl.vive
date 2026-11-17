@@ -92,27 +92,9 @@ fn sdl_scalar(name) -> scalar tag
 # or an aggregate. An unrecognized identifier remains available.
 private fn sdl_name_class(name) -> kind
   match name
-    "Blob" => 1
-    "Boolean" => 1
-    "DateTime" => 1
-    "Float" => 1
-    "Float32" => 1
-    "Float64" => 1
-    "ID" => 1
-    "Int" => 1
-    "JSON" => 1
-    "String" => 1
-    "Any" => 2
-    "Query" => 2
-    "Mutation" => 2
-    "Subscription" => 2
-    "AVG" => 3
-    "COUNT" => 3
-    "GROUP" => 3
-    "MAX" => 3
-    "MIN" => 3
-    "SIMILARITY" => 3
-    "SUM" => 3
+    "Blob" | "Boolean" | "DateTime" | "Float" | "Float32" | "Float64" | "ID" | "Int" | "JSON" | "String" => 1
+    "Any" | "Query" | "Mutation" | "Subscription" => 2
+    "AVG" | "COUNT" | "GROUP" | "MAX" | "MIN" | "SIMILARITY" | "SUM" => 3
     _ => 0
 
 fn sdl_available(name, group)
