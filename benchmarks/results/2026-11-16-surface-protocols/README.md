@@ -87,3 +87,24 @@ At `a38268270`, 452 procedures across 239 modules use structured loops in place 
 At `3396ae216`, 15 loops and nine branches use an operation's actual success or refusal as their condition. These include draining a hash map, locating a vacant bucket and testing membership in a B-tree. The checked instructions, slot occupancy and unwind order matched for all 24 procedures. A Core caller verifies both live outputs on refusal through an ordinary tuple call and through a structured condition.
 
 Another 255 procedures in 150 modules now return already-computed values together. Surface can publish a disjoint word or literal directly. A cyclic assignment still snapshots its operands before the first write. All 255 converted procedures produced identical checked instructions and unwind states to their previous assignment sequence when compiled with the new frontend. Of the 36 suite C exports, 35 stayed identical across the frontend and source changes. The AV1 header worker had identical machine text on M5 and Xeon, and its four benchmark arms passed. The corpus contains 699,235 eligible tokens against 846,883 in Core. The 2× gap is 275,794 tokens.
+
+## Ordered guards, owned ranges and protocol patterns
+
+Revision [b3d4a2656](https://github.com/vive-code-lang/vive/tree/b3d4a26568c096244e181545a29e2fc3078c832e) uses **690,135 eligible Surface tokens**, down from 699,235. The Core baseline remains 846,883. All 682 roots admitted, including the two recode roots with their generated providers. Re-exporting all 36 suite workers for 117 cases produced the same C as the preceding qualified workers. These workers were compared byte for byte. This round timed the changed HTTP path separately.
+
+The frontend emits predicates in source order when a guard shares one exit. Across 357 modules, 2,280 previously separate predicates now form 961 groups. Another 195 modules use direct min/max expressions, compound updates or ordered drops. Multi-column static rows and typed field lists describe repeated operations in 85 modules. For each retained source edit in these cohorts we compared the checked instructions, live places and unwind order. Five B-tree set range/iterator procedures open the owning record with `with edit` and restore it on their exits. Their checked instructions, occupancy and unwind order matched. Native B-tree set results matched Rust on 5,760 histories. A further 2,144 traces covered resource effects, refusal and retry. The reference executor checked 51 histories.
+
+The private DefraDB HTTP method parser now matches four byte literals. Native checks included 180 method boundary and single-bit mutation cases plus 4,563 truncated and complete request observations across the normal, stock and dynamic entry points on each host. The table shows median candidate/control **runtime** ratios for 27 alternating paired blocks at the private worker used by the request parsers. The harness passes checked views directly.
+
+| Distribution | M5 Max | Xeon Platinum 8573C |
+| --- | ---: | ---: |
+| Recognized methods | 0.693 | 0.823 |
+| Same-length wrong final byte | 0.669 | 0.891 |
+| Too short for any method | 1.000 | 1.000 |
+| Mixed recognized and unrecognized | 0.728 | 0.918 |
+
+The three public request parsers also ran 24 paired blocks on complete, rejected and mixed traffic. Their nine median ratios ranged from 0.920 to 1.025 on M5 and 0.891 to 0.991 on Xeon. The 1.025 M5 stock-parser result had a paired bootstrap interval of 0.96–1.06. A synthetic public method export was sensitive to link order on Xeon. Its independently linked short-input call took 1.049× the control. Production exposes the full request entry points and calls the private method worker internally.
+
+Two candidate migrations exceeded the runtime budget. Replacing the shared byte-prefix loop with exact view equality slowed the Xeon SVG probe to 1.643× on complete inputs and 1.338× on mixed inputs. Rewriting the Matroska decoder as one tag match reached 1.114× on wrong-track inputs on M5 and 1.059× on Xeon. Both production sources retain their qualified implementations.
+
+The M5 two-export package had median **build times** of 392.95 ms in Core and 380.47 ms in Surface. No-op builds took 201.00 and 211.19 ms. After an observable decoder edit, **rebuild times** were 338.77 and 339.79 ms. Each figure covers ten paired samples. Restore the paired samples, generated units, harnesses and comparison receipts with `python3 scripts/artifacts.py restore logical-surface-patterns-20261117 --from release`.
