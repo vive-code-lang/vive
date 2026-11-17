@@ -48,3 +48,12 @@ only, without removing refinements, cleanup, provider text or factoring helpers.
 Punctuation/byte counts are not provider tokens or a 2x/whole-agent claim. Root
 owns implementation, tests/specs and later execution. Suggested future subject:
 `test(surface): freeze explicit return match arms`.
+
+## Bounded implementation
+
+The parser now accepts only a block or one explicit return after an arm arrow.
+The short form becomes the existing one-statement arm, with the same logical
+scope/depth and authored return-token site. Existing return elaboration, range
+checks, ownership transfer, cleanup and Core lowering remain unchanged. No
+match expression, implicit return or arbitrary short statement is introduced.
+Implementation qualification is pending; the original parser refusal is retained.

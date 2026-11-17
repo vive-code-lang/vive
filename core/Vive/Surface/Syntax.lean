@@ -496,7 +496,17 @@ mutual
       let mut arms := #[]
       while !(← closeBlock opening) do
         let tag ← identifier; let payload ← patternPayloads; expect "=>"
-        arms := arms.push (tag,payload,← block (depth+1))
+        let body ← if (← peek).text == "{" then block (depth+1) else do
+          unless (← peek).text == "return" do
+            syntaxError (← peek) "expected a block or explicit return after '=>'"
+          -- The omitted braces still introduce the same logical arm scope.
+          checkDepth (depth+1) 32 "block"
+          let parent := (← get).blockDepth
+          modify fun c => {c with blockDepth := depth+1}
+          let terminal ← statement (depth+1)
+          modify fun c => {c with blockDepth := parent}
+          pure #[terminal]
+        arms := arms.push (tag,payload,body)
       return .matchValue t e arms
     | "(" =>
       discard take
