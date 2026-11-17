@@ -65,14 +65,30 @@ private def resultPlace (dest : Option String) : Compile String :=
   | some name => pure name
   | none => freshWord
 
+private def floatType? (place : String) : Compile (Option String) := do
+  let ty ← placeType place
+  return ty.filter fun t => t == "f32" || t == "f64"
+
+private def floatResult (site : Site) (ty : String) (dest : Option String)
+    (operation : String) (args : List String) : Compile String := do
+  let out ← match dest with | some dst => pure dst | none => freshSlot ty
+  emit site (operation :: out :: args)
+  return out
+
 private def assignWord (s : Site) (dest : Option String) (value : String) : Compile String := do
   if let some place := dest then
-    emit s ["set",place,value]
+    let op := if (← floatType? value).isSome then "dup" else "set"
+    emit s [op,place,value]
     return place
   return value
 
 private def arithmetic (t : Token) (x y : String) (dest : Option String := none) : Compile String := do
   let s := t.toSite
+  if let some ty ← floatType? x then
+    let operation ← match t.text with
+      | "+" => pure "fp.add" | "-" => pure "fp.sub" | "*" => pure "fp.mul" | "/" => pure "fp.div"
+      | _ => problem t "expected a floating arithmetic operator"
+    return ← floatResult s ty dest operation [x,y]
   let op := if (← get).logical.any (·.arithmetic == .wrapping) &&
       ["+","-","*","<<",">>"].contains t.text then t.text ++ "%" else t.text
   -- Checked addition observes the sum before it can publish the assignment.
@@ -256,7 +272,9 @@ mutual
         let r ← resultPlace dest
         emit op.toSite ["select.eq",r,x,"0","1","0"]
         return r
-      | "-" => return ← arithmetic op "0" x dest
+      | "-" =>
+        if let some ty ← floatType? x then return ← floatResult op.toSite ty dest "fp.neg" [x]
+        return ← arithmetic op "0" x dest
       | _ => problem op "unknown unary word operator"
     | .binary op lhs rhs =>
       if op.text == "&&" || op.text == "||" then
@@ -271,6 +289,10 @@ mutual
       arithmetic op (← word lhs) (← word rhs) dest
     | .field base field => do
       let place ← resolvePlace field base
+      if field.text == "bits" && place.fields.isEmpty && (← floatType? place.root).isSome then
+        let r ← resultPlace dest
+        emit field.toSite ["fp.bits",r,place.root]
+        return r
       if let .name name := base then
         if let some opened := (← get).projections[name.text ++ "." ++ field.text]? then
           return ← assignWord field.toSite dest opened

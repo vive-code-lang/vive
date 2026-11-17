@@ -37,6 +37,30 @@ def observe(fn, *inputs):
 def main():
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
+private fn compute(val xb yb:word) -> out:f32
+  let x y:f32
+  fp.from_bits(x, xb) ?
+  fp.from_bits(y, yb) ?
+  out = (x + y) * -y
+fn caller(val xb yb) -> narrow wide negzero
+  let result:f32, x y z copy:f64
+  result = compute(xb, yb)?
+  narrow = result.bits
+  fp.of_word(x, 5)
+  fp.of_word(y, 2)
+  z = x / y - y
+  wide = z.bits
+  fp.of_word(z, 0)
+  z = -z
+  copy = z
+  negzero = copy.bits
+""", [WORD, WORD])
+        assert observe(fn, 0x3fc00000, 0x40000000) == (
+            0xc0e00000, 0x3fe0000000000000, 0x8000000000000000)
+        assert observe(fn, 0x4b800000, 0x3f800000)[0] == 0xcb800000
+
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
 private fn pair<A,B>(val x) -> a b = x, x
 fn caller(val input) -> first second less
   if input
