@@ -1,0 +1,72 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavformat/matroskadec.c, enqueue, deliver and clear.
+resource EmptyEntry node:word
+resource PacketEntry node:word
+places: word
+
+extern c allocate -> node = vmqd_allocate
+extern c cancel node = vmqd_cancel
+extern c ref_packet source -> status = vmqd_ref
+extern c move_packet node source = vmqd_move
+extern c link_node previous node = vmqd_link
+extern c deliver node dest -> next = vmqd_take
+extern c release node -> next = vmqd_release
+
+private fn cancel_entry take slot:EmptyEntry
+  unpack slot node
+  cancel node either
+
+private fn append first last take entry:PacketEntry -> front back
+  unpack entry node
+  if first
+    link_node last node ?
+    return first, node
+  return node, node
+
+# Commit the queue only after the original packet has become refcounted.
+fn mkv_queue_push first last source oom -> front back status
+  let slot:EmptyEntry, entry:PacketEntry
+  allocate node else unavailable
+  pack slot node
+  ref_packet source code else cancel_oom
+  if code
+    cancel_entry slot either
+    return first, last, code
+  node = slot.node
+  move_packet node source else cancel_oom
+  unpack slot node
+  pack entry node
+  append first last entry front back ?
+  return front, back, 0
+  cancel_oom:
+  invoke cancel_entry slot -> unavailable, unavailable
+  unavailable:
+  return first, last, oom
+
+private fn pop_entry take entry:PacketEntry, dest -> next
+  unpack entry node
+  deliver node dest next ?
+
+fn mkv_queue_pop first last dest -> front back found
+  if !first return 0, 0, 0
+  let entry:PacketEntry
+  node = first
+  pack entry node
+  pop_entry entry dest next ?
+  if !next return 0, 0, 1
+  return next, last, 1
+
+private fn drop_entry take entry:PacketEntry -> next
+  unpack entry node
+  release node next ?
+
+fn mkv_queue_clear first -> empty
+  cursor = first
+  while cursor
+    let entry:PacketEntry
+    node = cursor
+    pack entry node
+    drop_entry entry next ?
+    cursor = next
+    drop next
+  return 0
