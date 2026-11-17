@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+fn scope_load src:bytes at wide big -> value
+  if wide return src.u16(big)[at]?
+  return src[at]?
+
+fn scope_store dst:mutbytes at wide big value
+  if wide
+    dst.u16(big)[at] = value & 65535
+  else
+    dst[at] = value & 255
