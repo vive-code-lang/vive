@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavcodec/put_bits.h. The scalar state is transported by PutBitContext.
+places: word
+arithmetic wrapping
+
+# Append a right-aligned code to the native 32- or 64-bit MSB accumulator.
+# FFmpeg advances the buffer pointer only when a whole word fits, but it
+# consumes the bit count on every call. The host reports failed flushes.
+fn ff_msb_put dst:mutbytes edit at edit cache edit free edit overflow, word_bits width code
+  if width < free
+    cache = (cache << width) | code
+    free -= width
+    return
+  word = (cache << free) | (code >> (width - free))
+  bytes = word_bits >> 3
+  if bytes <= dst.len - at
+    if word_bits == 64
+      dst.u64be[at] = word
+    else
+      dst.u32be[at] = word & 0xffffffff
+    at += bytes
+  else
+    overflow += 1
+  free += word_bits - width
+  cache = code
