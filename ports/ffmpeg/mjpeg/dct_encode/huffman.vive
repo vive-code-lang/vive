@@ -1,0 +1,190 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg optimal JPEG Huffman coding, Copyright (c) 2016 William Ma, Ted Ying
+# and Jerry Jiang. Equal frequencies retain FFmpeg's AV_QSORT partition order.
+# AV_QSORT is Copyright (c) 2012 Michael Niedermayer.
+import ../../../../core/std/byte_ranges.vive
+
+places: word
+arithmetic wrapping
+namespace jpeg_dct
+
+private fn weight rank:mutbytes i -> frequency = rank.u64le[i << 3] >> 16
+
+private fn swap rank:mutbytes a b
+  x = a << 3
+  y = b << 3
+  before = rank.u64le[x]
+  after = rank.u64le[y]
+  rank.u64le[x] = after
+  rank.u64le[y] = before
+
+private fn rank_symbols rank stack:mutbytes count
+  stack.u16le[0] = 0
+  stack.u16le[2] = count - 1
+  sp = 1
+  while sp
+    sp -= 1
+    off = sp << 2
+    start = stack.u16le[off]
+    endpos = stack.u16le[off + 2]
+    partition:
+    guard start < endpos else finished
+    first = weight(rank, start)?
+    last = weight(rank, endpos)?
+    if start + 1 == endpos
+      if last < first
+        swap rank start endpos ?
+      goto finished
+    mid = start + ((endpos - start) >> 1)
+    middle = weight(rank, mid)?
+    ordered = 0
+    if last < first
+      if middle < last
+        swap rank start mid ?
+        goto lo_done
+      swap rank start endpos ?
+      goto lo_done
+    if middle < first
+      swap rank start mid ?
+      goto lo_done
+    ordered = 1
+    lo_done:
+    middle = weight(rank, mid)?
+    last = weight(rank, endpos)?
+    if last < middle
+      swap rank mid endpos ?
+      ordered = 0
+    guard start + 2 != endpos else finished
+    axis = endpos - 1
+    swap rank axis mid ?
+    pivot = weight(rank, axis)?
+    left = start + 1
+    right = endpos - 2
+    while left <= right
+      while left <= right
+        p = weight(rank, left)?
+        guard p < pivot else backwards
+        left += 1
+      backwards:
+      while left <= right
+        p = weight(rank, right)?
+        guard pivot < p else exchange
+        right -= 1
+      exchange:
+      if left <= right
+        swap rank left right ?
+        left += 1
+        right -= 1
+    swap rank axis left ?
+    if ordered
+      if mid == left
+        goto check_order
+      if mid + 1 == left
+        check_order:
+        i = start
+        while i < endpos
+          p = weight(rank, i)?
+          q = weight(rank, i + 1)?
+          guard p <= q else divide
+          i += 1
+        goto finished
+    divide:
+    off = sp << 2
+    sp += 1
+    if endpos - left < left - start
+      stack.u16le[off] = start
+      stack.u16le[off + 2] = right
+      start = left + 1
+      goto partition
+    stack.u16le[off] = left + 1
+    stack.u16le[off + 2] = endpos
+    endpos = right
+    goto partition
+    finished:
+
+# Each package consumes the next pair at the preceding level. A selected
+# prefix therefore expands to another prefix. Recording a symbol or a pair
+# marker per node suffices to recover every code length.
+private fn code_lengths rank weights nodes depths:mutbytes count limit
+  previous = level = 0
+  while level < limit
+    table = (level & 1) * 514
+    prior = 514 - table
+    i = j = next = 0
+    merge:
+    if j + 1 < previous
+      off = (prior + j) << 3
+      a = weights.u64le[off]
+      b = weights.u64le[off + 8]
+      merged = a + b
+      if i < count
+        p = weight(rank, i)?
+        if p < merged
+          goto leaf
+      tag = 257
+      prob = merged
+      j += 2
+      goto save
+    guard i < count else layer_done
+    leaf:
+    entry = rank.u64le[i << 3]
+    tag = entry & 0xffff
+    prob = entry >> 16
+    i += 1
+    save:
+    nodes.u16le[((level * 514) + next) << 1] = tag
+    weights.u64le[(table + next) << 3] = prob
+    next += 1
+    goto merge
+    layer_done:
+    previous = next
+    level += 1
+  invoke byte_fill depths 0 257 0 ?
+  take_count = min(count - 1, previous >> 1) << 1
+  while level
+    level -= 1
+    next = i = 0
+    while i < take_count
+      tag = nodes.u16le[(level * 514 + i) << 1]
+      if tag == 257
+        next += 2
+        goto advance
+      d = depths[tag]
+      depths[tag] = d + 1
+      advance:
+      i += 1
+    take_count = next
+
+# Sort the (frequency, symbol) pairs and compute their bounded code lengths.
+# The 16-level encoder and the shorter upstream examples share this solve.
+fn length_histogram rank stack weights nodes depths bits:mutbytes count limit
+  rank_symbols rank stack count ?
+  code_lengths rank weights nodes depths count limit ?
+  span = limit + 1
+  invoke byte_fill bits 0 span 0 ?
+  for i in 0..256
+    d = depths[i]
+    n = bits[d]
+    bits[d] = (n + 1) & 255
+
+fn optimal counts:bytes edit bits values rank stack weights nodes depths:mutbytes, big
+  count = i = 0
+  while i < 256
+    if big
+      p = counts.u32be[i << 2]
+      goto ranked
+    p = counts.u32le[i << 2]
+    ranked:
+    if p
+      rank.u64le[count << 3] = (p << 16) | i
+      count += 1
+    i += 1
+  # The extra zero-weight symbol keeps the all-ones code unassigned.
+  rank.u64le[count << 3] = 256
+  total = count + 1
+  length_histogram rank stack weights nodes depths bits total 16 ?
+  i = 0
+  while i < count
+    v = rank.u64le[(count - i) << 3]
+    values[i] = v & 255
+    i += 1

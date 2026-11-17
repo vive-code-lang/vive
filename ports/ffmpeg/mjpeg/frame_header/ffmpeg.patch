@@ -1,0 +1,36 @@
+--- a/configure
++++ b/configure
+@@ -240,2 +240,3 @@
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-mjpeg-sof  use checked MJPEG frame header and format policy [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+@@ -2052,2 +2053,3 @@
+     libglslang
++    libvive_mjpeg_sof
+     libgme
+@@ -7463,2 +7465,4 @@
+                                die "ERROR: missing native_media libs"; }
++enabled libvive_mjpeg_sof && { require libvive_mjpeg_sof sof_vive.h vive_mjpeg_sof_clear_palette -lvive_mjpeg_sof;
++                              avcodec_extralibs="$avcodec_extralibs libvive_mjpeg_sof_extralibs"; }
+ enabled openal            && { check_pkg_config openal "openal >= 1.1" "AL/al.h" alGetError ||
+--- a/libavcodec/mjpegdec.c
++++ b/libavcodec/mjpegdec.c
+@@ -306,5 +306,8 @@
+ 
++#if CONFIG_LIBVIVE_MJPEG_SOF
++#include "sof_adapter.h"
++#else
+ int ff_mjpeg_decode_sof(MJpegDecodeContext *s)
+ {
+     int len, nb_components, i, width, height, bits, ret, size_change;
+     unsigned pix_fmt_id;
+@@ -828,8 +831,9 @@
+                                    s->raw_image_buffer_size);
+         if (ret < 0)
+             return ret;
+     }
+ 
+     return 0;
+ }
++#endif
+ 

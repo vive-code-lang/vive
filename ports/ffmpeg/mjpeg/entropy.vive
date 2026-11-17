@@ -1,4 +1,5 @@
 import default_huffman.vive
+import amplitude.vive
 
 # The quantization table and entropy coefficients both use T.81's diagonal
 # scan. The inverse transform needs row-major frequency coordinates.
@@ -78,11 +79,7 @@ fn extend src width edit pos byte left value
     value +%= bit
     count +%= 1
   until count >= width
-  threshold = 1 <<% width
-  bit = threshold >> 1
-  guard value < bit else done
-  threshold -%= 1
-  value -%= threshold
+  value = jpeg_amplitude(value, width)?
   done:
 
 fn coefficient src table k edit value edit block:owner

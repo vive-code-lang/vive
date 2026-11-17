@@ -42,6 +42,7 @@ bool ff_vive_jls_interrupt(uint64_t job, uint64_t exponent, uint64_t *error)
     return true;
 }
 
+#if !defined(CONFIG_LIBVIVE_JPEGLS_DECODE) || !CONFIG_LIBVIVE_JPEGLS_DECODE
 static int jls_decode_sample_rows(MJpegDecodeContext *s, JLSState *state,
                                   const uint8_t *zero, int *decoded_height)
 {
@@ -73,3 +74,4 @@ static int jls_decode_sample_rows(MJpegDecodeContext *s, JLSState *state,
     }
     return 0;
 }
+#endif

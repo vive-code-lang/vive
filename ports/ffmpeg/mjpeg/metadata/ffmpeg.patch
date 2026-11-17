@@ -1,0 +1,43 @@
+--- a/configure
++++ b/configure
+@@ -241,2 +241,3 @@
+   --enable-libgme          enable Game Music Emu via libgme [no]
++  --enable-libvive-mjpeg-metadata  parse MJPEG APP, COM and Avid metadata in checked Vive [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2052,2 +2053,3 @@
+     libglslang
++    libvive_mjpeg_metadata
+     libgme
+@@ -7463,2 +7465,4 @@
+                                die "ERROR: missing native_media libs"; }
++enabled libvive_mjpeg_metadata && { require libvive_mjpeg_metadata jpeg_meta_vive.h vive_mjpeg_meta_copy -lvive_mjpeg_metadata;
++                                   avcodec_extralibs="$avcodec_extralibs libvive_mjpeg_metadata_extralibs"; }
+ enabled openal            && { check_pkg_config openal "openal >= 1.1" "AL/al.h" alGetError ||
+--- a/libavcodec/mjpegdec.c
++++ b/libavcodec/mjpegdec.c
+@@ -103,2 +103,5 @@
+ 
++#if CONFIG_LIBVIVE_MJPEG_METADATA
++#include "jpeg_avid_adapter.h"
++#else
+ static void parse_avid(MJpegDecodeContext *s, uint8_t *buf, int len)
+@@ -109,5 +112,6 @@
+         s->interlace_polarity = 0;
+     if (s->avctx->debug & FF_DEBUG_PICT_INFO)
+         av_log(s->avctx, AV_LOG_INFO, "AVID: len:%d %d\n", len, len > 12 ? buf[12] : -1);
+ }
++#endif
+ 
+@@ -1845,2 +1849,5 @@
+ 
++#if CONFIG_LIBVIVE_MJPEG_METADATA
++#include "jpeg_meta_adapter.h"
++#else
+ static int mjpeg_decode_app(MJpegDecodeContext *s, int start_code)
+@@ -2188,5 +2195,6 @@
+     av_free(cbuf);
+ 
+     return 0;
+ }
++#endif
+ 

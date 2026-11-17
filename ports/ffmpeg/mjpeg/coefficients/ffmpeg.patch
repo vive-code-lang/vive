@@ -1,0 +1,44 @@
+--- a/configure
++++ b/configure
+@@ -241,2 +241,3 @@
+   --enable-libgme          enable Game Music Emu via libgme [no]
++  --enable-libvive-mjpeg-coefficients  decode JPEG DCT coefficients in checked Vive [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2053,2 +2054,3 @@
+     libgme
++    libvive_mjpeg_coefficients
+     libgsm
+@@ -7463,2 +7465,4 @@
+                                die "ERROR: missing native_media libs"; }
++enabled libvive_mjpeg_coefficients && { require libvive_mjpeg_coefficients jdct_vive.h vive_mjpeg_dct_refine_dc -lvive_mjpeg_coefficients;
++                                       avcodec_extralibs="$avcodec_extralibs libvive_mjpeg_coefficients_extralibs"; }
+ enabled openal            && { check_pkg_config openal "openal >= 1.1" "AL/al.h" alGetError ||
+--- a/libavcodec/mjpegdec.c
++++ b/libavcodec/mjpegdec.c
+@@ -835,2 +835,5 @@
+ 
++#if CONFIG_LIBVIVE_MJPEG_COEFFICIENTS
++#include "jdct_adapter.h"
++#else
+ static inline int mjpeg_decode_dc(MJpegDecodeContext *s, int dc_index, int *val)
+@@ -1078,2 +1081,3 @@
+ #undef ZERO_RUN
++#endif
+ 
+@@ -1561,6 +1565,14 @@
+                         int16_t *block = s->blocks[c][block_idx];
+-                        if (Ah)
++                        if (Ah) {
++#if CONFIG_LIBVIVE_MJPEG_COEFFICIENTS
++                            uint64_t refined;
++                            if (!vive_mjpeg_dct_refine_dc((uint16_t)block[0], s->quant_matrixes[s->quant_sindex[i]][0],
++                                                          Al, get_bits1(&s->gb), &refined))
++                                return AVERROR_INVALIDDATA;
++                            block[0] = (int16_t)refined;
++#else
+                             block[0] += get_bits1(&s->gb) *
+                                         s->quant_matrixes[s->quant_sindex[i]][0] << Al;
+-                        else if (decode_dc_progressive(s, block, i, s->dc_index[i],
++#endif
++                        } else if (decode_dc_progressive(s, block, i, s->dc_index[i],
+                                                        s->quant_matrixes[s->quant_sindex[i]],

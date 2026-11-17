@@ -1,4 +1,5 @@
 """Relink one changed checked provider in the original libavcodec caller."""
+import shutil
 import subprocess
 
 from avutil.rational.build import recipe
@@ -6,10 +7,14 @@ from bsf.annexb_build import library, SAN
 from bsf.annexb_controls import edit, relink, source_tree
 
 
-def changed_binary(product, source, core, work, groups, change, unit, cc, local, sanitize):
+def changed_binary(product, source, core, work, groups, change, unit, cc, local, sanitize, imports=()):
     provider = source.name
     header = provider+"_vive.h"
     changed = source_tree(work, source, (provider+"_adapter.h", header, *groups))
+    for dependency in imports:
+        target = changed / dependency
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(source / dependency, target)
     file, before, after = change
     edit(changed/file, before, after)
     archive = library(changed, work/"link", core, core/".lake/build/bin/nativeC", cc,

@@ -12,8 +12,7 @@ def run(argv, data):
 
 
 def worker_logs(stderr):
-    # Filter and encoder teardown messages can arrive in either order when
-    # a nonseekable late-index MOV ends before its first video packet.
+    # Filter and encoder workers report teardown independently after a failed decode.
     lines = stderr.splitlines(keepends=True)
     prefixes = (b"[vf#", b"[vost#")
     return ([s for s in lines if not s.startswith(prefixes)],
@@ -41,8 +40,8 @@ def grade(stock, vive, sources):
                                 "-f","rawvideo","pipe:1"],data)
                     cases.append((probe,pixels))
                 same_order = cases[0][1][2] == cases[1][1][2]
-                late_index = source.name == "mjpegb_part.mov" and route == "pipe"
-                if late_index:
+                failed = cases[0][1][0] != 0
+                if failed:
                     assert cases[0][0] == cases[1][0] and cases[0][1][:2] == cases[1][1][:2]
                     assert worker_logs(cases[0][1][2]) == worker_logs(cases[1][1][2])
                 else:
@@ -53,7 +52,7 @@ def grade(stock, vive, sources):
                     assert len(frame_rows)==3 and rc==pr==0 and raw
                 results.append(dict(file=source.name,route=route,seek=seek,probe_status=pr,
                                     frames=len(frame_rows),decode_status=rc,decoded_bytes=len(raw)))
-                if late_index:
+                if failed:
                     results[-1]["identical_stderr_order"] = same_order
     return results
 

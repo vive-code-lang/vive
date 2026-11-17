@@ -19,10 +19,11 @@ if __name__ == "__main__":
     work = a.work.resolve()
     work.mkdir(parents=True, exist_ok=True)
     obj = work/"original-jpegls.o"
-    renames = ["--redefine-sym", "ff_jpegls_init_state=original_init",
-               "--redefine-sym", "ff_jpegls_reset_coding_parameters=original_reset"]
-    subprocess.run(["objcopy", *renames, a.stock/"libavcodec/jpegls.o", obj], check=True)
     cmd = client_link(a.vive.resolve())
+    subprocess.run([cmd[0], "-std=gnu11", "-O2", "-DHAVE_AV_CONFIG_H", "-I.", "-Isrc",
+                    "-Dff_jpegls_init_state=original_init",
+                    "-Dff_jpegls_reset_coding_parameters=original_reset",
+                    "-c", "src/libavcodec/jpegls.c", "-o", obj], cwd=a.stock, check=True)
     exe = work/"state-check"
     cmd[cmd.index("ffprobe_g")] = str(exe)
     cmd[1:1] = [*(SAN if a.sanitize else ()), "-O2", "-I.", "-Isrc", str(HERE/"state_check.c")]

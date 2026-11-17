@@ -1,4 +1,5 @@
 import entropy.vive
+import lossless_scan/prediction.vive
 
 places: word
 
@@ -49,20 +50,7 @@ private fn predict edit state ring:owner index base x y edit pred
     return
   address(.., rx, ry, edit at)?
   c = ring[at]?
-  if code == 3
-    pred = c
-    return
-  if code == 4
-    pred = a +% b -% c
-    return
-  if code == 5
-    tmp = b -% c
-    sar tmp tmp 1 64
-    pred = a +% tmp
-    return
-  tmp = a -% c
-  sar tmp tmp 1 64
-  pred = b +% tmp
+  pred = predictor(code, a, b, c)?
 
 arithmetic wrapping
 

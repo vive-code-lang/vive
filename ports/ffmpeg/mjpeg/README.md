@@ -1,4 +1,18 @@
-# Standalone MJPEG/JPEG decoder
+# JPEG codecs
+
+The registered FFmpeg codecs and the standalone pixel decoder share Surface algorithms for marker search, coefficients, prediction and color conversion. The registered codecs retain FFmpeg's packet, frame, threading and hardware callback interfaces. The [combined media build](../upstream) selects their Surface providers.
+
+| Registered path | Surface implementation |
+| --- | --- |
+| Decoder setup and packet dispatch | [Streaming parser](parser), [Huffman tables and lifecycle](lifecycle), [marker loop and field delivery](packet), [SOF](frame_header), [SOS](scan_header), [APP and COM](metadata) |
+| DCT and lossless decoding | [Coefficient readers](coefficients), [scan and block traversal](dct_scan), [lossless RGB and planar scans](lossless_scan), [frame output](frame_output) |
+| JPEG-LS | [Image and extension decoding](jpegls_decode), [packet encoding](jpegls_encode) |
+| Container-specific decoding | [MJPEG-B and Media 100](mjpegb), [MxPEG](mxpeg), [SMV frame splitting](smv) |
+| JPEG encoding | [MJPEG and AMV](dct_encode), [predictive lossless JPEG](lossless_encode), [shared headers and entropy writer](writer) |
+
+JPEG shares [frame buffering](../parser_combine), [forward DCT](../fdctdsp), [inverse DCT](../idctdsp), [reference-tile copying](../hpel) and the [output bit cursor](../avcodec/put_bits.vive) with other codecs. FFmpeg's ABI adapters bind those Surface procedures to the configured callback tables and packet buffers.
+
+## Standalone pixel decoder
 
 The checked decoder reads one Huffman JPEG image and returns native grayscale, YCbCr, planar RGB(A), or packed lossless RGB(A) pixels. It accepts eight-bit baseline (SOF0), eight- and twelve-bit extended sequential (SOF1) and progressive (SOF2), and two- through sixteen-bit predictive lossless (SOF3) frames. An eight-bit MJPEG stream may omit standard Huffman tables.
 

@@ -1,0 +1,111 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c chroma job -> code hshift vshift = ff_vive_out_chroma
+extern c hrow job plane y width scale wide = ff_vive_out_hrow
+extern c vplane job plane width height scale = ff_vive_out_vplane
+extern c flip job plane height = ff_vive_out_flip
+extern c swap job first second = ff_vive_out_swap
+extern c inks job y width ycck = ff_vive_out_inks
+extern c stereo job = ff_vive_out_stereo
+extern c icc_size job index -> size = ff_vive_out_icc_size
+extern c icc_alloc job total -> code allocated = ff_vive_out_icc_alloc
+extern c icc_copy job index offset = ff_vive_out_icc_copy
+extern c exif job = ff_vive_out_exif
+extern c crop job height top = ff_vive_out_crop
+
+namespace mjpeg_output
+
+private fn dimension size plane shift -> result
+  if plane == 0 return size
+  if plane >= 3 return size
+  return (size + (1 << shift) - 1) >> shift
+
+# Scale every component horizontally before the vertical pass reads it.
+# Decoder rows can have a different pitch and orientation from delivered rows.
+fn frame job width height pic_width pic_height frame_height components wide horizontal vertical flipped rgb format adobe has_stereo iccnum iccread has_exif crop_tag coded orig display lowres -> result
+  hshift = vshift = 0
+  if horizontal != 0
+    goto sampling
+  if vertical != 0
+    goto sampling
+  if flipped == 0
+    goto colors
+  if rgb != 0
+    goto colors
+  sampling:
+  code, hshift, vshift = chroma(job)?
+  if code != 0 return code
+  p = 0
+  while p < components
+    scale = (horizontal >> (p * 8)) & 255
+    if scale != 0
+      w = dimension(width, p, hshift)?
+      h = dimension(height, p, vshift)?
+      if ((vertical >> (p * 8)) & 255) == 1
+        h = (h + 1) >> 1
+      y = 0
+      while y < h
+        invoke hrow job p y w scale wide ?
+        y += 1
+    p += 1
+  p = 0
+  while p < components
+    scale = (vertical >> (p * 8)) & 255
+    if scale != 0
+      w = dimension(width, p, hshift)?
+      h = dimension(height, p, vshift)?
+      invoke vplane job p w h scale ?
+    p += 1
+  if flipped != 0
+    if rgb == 0
+      p = 0
+      while p < components
+        h = dimension(frame_height, p, vshift)?
+        invoke flip job p h ?
+        p += 1
+  colors:
+  if format == 1
+    invoke swap job 0 2 ?
+    invoke swap job 0 1 ?
+  if format == 2
+    if adobe == 0
+      goto convert
+  if format == 3
+    if adobe == 2
+      goto convert
+  goto auxiliary
+  convert:
+  ycck = if adobe == 2 then 1 else 0
+  y = 0
+  while y < pic_height
+    invoke inks job y pic_width ycck ?
+    y += 1
+  auxiliary:
+  if has_stereo != 0
+    invoke stereo job ?
+  if iccnum != 0
+    if iccnum == iccread
+      total = index = 0
+      while index < iccnum
+        size = icc_size(job, index)?
+        total += size
+        index += 1
+      code, allocated = icc_alloc(job, total)?
+      if code >= 0x8000000000000000 return code
+      if allocated != 0
+        offset = index = 0
+        while index < iccnum
+          invoke icc_copy job index offset ?
+          size = icc_size(job, index)?
+          offset += size
+          index += 1
+  if has_exif != 0
+    invoke exif job ?
+  if crop_tag != 0
+    if coded > orig
+      rows = (coded + (1 << lowres) - 1) >> lowres
+      top = rows - display
+      invoke crop job rows top ?
+  return 0

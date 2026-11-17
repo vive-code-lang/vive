@@ -1,0 +1,78 @@
+--- a/libavcodec/mpegvideo_enc.c
++++ b/libavcodec/mpegvideo_enc.c
+@@ -1953,7 +1953,7 @@
+             pkt->size = avctx->internal->byte_buffer_size;
+         }
+         if (ret < 0)
+-            return -1;
++            return ret;
+ 
+         frame_end(m);
+ 
+@@ -2850,7 +2850,7 @@
+     return 0;
+ }
+ 
+-static void write_slice_end(MPVEncContext *const s)
++static int write_slice_end(MPVEncContext *const s)
+ {
+     if (CONFIG_MPEG4_ENCODER && s->c.codec_id == AV_CODEC_ID_MPEG4) {
+         if (s->partitioned_frame)
+@@ -2859,7 +2859,9 @@
+         ff_mpeg4_stuffing(&s->pb);
+     } else if ((CONFIG_MJPEG_ENCODER || CONFIG_AMV_ENCODER) &&
+                s->c.out_format == FMT_MJPEG) {
+-        ff_mjpeg_encode_stuffing(s);
++        int ret = ff_mjpeg_encode_stuffing(s);
++        if (ret < 0)
++            return ret;
+     } else if (CONFIG_SPEEDHQ_ENCODER && s->c.out_format == FMT_SPEEDHQ) {
+         ff_speedhq_end_slice(s);
+     }
+@@ -2868,6 +2870,7 @@
+ 
+     if ((s->c.avctx->flags & AV_CODEC_FLAG_PASS1) && !s->partitioned_frame)
+         s->misc_bits+= get_bits_diff(s);
++    return 0;
+ }
+ 
+ static void write_mb_info(MPVEncContext *const s)
+@@ -3069,7 +3072,9 @@
+ 
+                 if(is_gob_start){
+                     if (s->c.start_mb_y != mb_y || mb_x != 0) {
+-                        write_slice_end(s);
++                        int ret = write_slice_end(s);
++                        if (ret < 0)
++                            return ret;
+ 
+                         if (CONFIG_MPEG4_ENCODER && s->c.codec_id == AV_CODEC_ID_MPEG4 && s->partitioned_frame)
+                             ff_mpeg4_init_partitions(s);
+@@ -3573,9 +3578,7 @@
+         ff_msmpeg4_encode_ext_header(s);
+ #endif
+ 
+-    write_slice_end(s);
+-
+-    return 0;
++    return write_slice_end(s);
+ }
+ 
+ #define ADD(field)   dst->field += src->field;
+@@ -3898,8 +3901,14 @@
+     for(i=1; i<context_count; i++){
+         update_duplicate_context_after_me(s->c.enc_contexts[i], s);
+     }
+-    s->c.avctx->execute(s->c.avctx, encode_thread, &s->c.enc_contexts[0],
+-                        NULL, context_count, sizeof(void*));
++    int slice_status[MAX_THREADS];
++    ret = s->c.avctx->execute(s->c.avctx, encode_thread, &s->c.enc_contexts[0],
++                              slice_status, context_count, sizeof(void *));
++    if (ret < 0)
++        return ret;
++    for (int slice = 0; slice < context_count; slice++)
++        if (slice_status[slice] < 0)
++            return slice_status[slice];
+     for(i=1; i<context_count; i++){
+         if (s->pb.buf_end == s->c.enc_contexts[i]->pb.buf)
+             set_put_bits_buffer_size(&s->pb, FFMIN(s->c.enc_contexts[i]->pb.buf_end - s->pb.buf, INT_MAX/8-BUF_BITS));

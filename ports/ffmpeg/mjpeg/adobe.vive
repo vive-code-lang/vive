@@ -1,4 +1,5 @@
 import header.vive
+import frame_output/pixels.vive
 
 # FFmpeg 8.1.1's native color/upsampling rules are in libavcodec/mjpegdec.c.
 # Copyright 2000–2001 Fabrice Bellard, 2003 Alex Beregszaszi,
@@ -168,24 +169,11 @@ fn adobe_output edit state edit dst
     at = q +% area
     k = dst[at]
     dst[at] = 255
-    if layout == 14
-      k *%= 257
-      static for field in [r, g, b]
-        field = field *% k >> 16
-      dst[i] = g
-      dst[p] = b
-      dst[q] = r
-      goto next
-    k *%= 257
-    r = (255 -% r) *% k >> 16
-    static for field in [g, b]
-      field = (128 -% field) *% k
-      sar field field 16 64
-      field +%= 128
-    dst[i] = r
-    dst[p] = g
-    dst[q] = b
-    next:
+    mode = if layout == 14 then 0 else 1
+    x, y, z = mjpeg_output_ink(r, g, b, k, mode)?
+    dst[i] = x
+    dst[p] = y
+    dst[q] = z
     i +%= 1
   until i >= area
   done:

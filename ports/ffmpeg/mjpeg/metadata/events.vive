@@ -1,0 +1,12 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+static for (event, key) in [
+  (stub, 0), (marker, 1), (avi, 2), (jfif, 3),
+  (adobe, 4), (ljif, 5), (unknown_color, 6), (mismatched_ljif, 7),
+  (colr, 8), (xfrm, 9), (jps, 10), (duplicate_exif, 11),
+  (failed_exif, 12), (apple, 13), (bad_icc_name, 14), (bad_icc_sequence, 15),
+  (bad_icc_count, 16), (changed_icc_count, 17), (large_icc_sequence, 18), (duplicate_icc, 19),
+  (icc_table_nomem, 20), (icc_chunk_nomem, 21), (excess_icc, 22), (overrun, 23)
+]
+  table jpeg_event_{event} u8
+    key
+  end
