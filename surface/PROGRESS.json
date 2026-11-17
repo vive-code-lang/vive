@@ -601,7 +601,7 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Exact owning-provider aliases pass64 component methods normal/-O and32Reference/64native,186expected commands atfe3. Assignmentfault retention is verified. Continue upstream spec reconciliation, then private package inference #434.",
+    "status": "Internal private word inference passes solver/package/Reference/native with verified replay evidence; source saving4tokens only. Logical readonly effects are next:12 frozen cases and a pre-fix baseline with5missing refusals; reviewed implementation patch awaits build. No production inference hook selected.",
     "current_Core": {
       "source_revision": "fe3a44bec2a915749b6de7d25b27ca13e55fe0d2",
       "build": "All five developer tools build actual/supervisor0,185.264104s, stableHEAD.",
@@ -711,7 +711,7 @@
         "private-owning-modules-linux-20261116"
       ],
       "pending": null,
-      "catalog_groups": 294,
+      "catalog_groups": 296,
       "public_owning_contracts": "docs/research/results/public-owning-contracts-linux-20261116.json",
       "factored_writer": "docs/research/results/factored-writer-linux-20261116.json",
       "package_owning_reuse": "docs/research/results/package-owning-reuse-linux-20261116.json",
@@ -1031,6 +1031,13 @@
       "candidate_status": "Internal solver/package and matched12Reference/24native per lane pass. Four fixture tokens saved, no production hook. Eight post-model controls pass; original Lean CLI type failure preserved.",
       "qualification": "surface/tests/inference/private-package/QUALIFIED.json",
       "retention": "verified private Release/download/restore"
+    },
+    "readonly_effects": {
+      "corpus": "surface/tests/readonly-effects/CONTRACT.md",
+      "packet_revision": "dbf0b3666",
+      "state": "Independent corpus frozen; prebuiltfe3 baseline observes5missing refusals, not a passing target gate. Implementation review complete; source patch/build unrun.",
+      "owner": "Shahzad/Codex",
+      "trust": "Source requests must be checked by existing ScalarInputs.acceptsReadOnly, never become proof/compiled permissions. Explicit Core proc and val ABI remain unchanged."
     }
   },
   "history": {
