@@ -1,0 +1,126 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Wideband Single-bit Data, FFmpeg copyright 2014 Peter Ross.
+places: word
+arithmetic wrapping
+
+resource WSDText handle:word
+extern c field job width -> value = ff_vive_wsd_field
+extern c skip job count = ff_vive_wsd_skip
+extern c seek job pos -> status = ff_vive_wsd_seek
+extern c stream job -> status = ff_vive_wsd_stream
+extern c report job kind value = ff_vive_wsd_report
+extern c timecode job value = ff_vive_wsd_timecode
+extern c audio job = ff_vive_wsd_audio
+extern c set_rate job rate = ff_vive_wsd_rate
+extern c current_rate job -> rate = ff_vive_wsd_current_rate
+extern c dimensions job channels bitrate = ff_vive_wsd_dimensions
+extern c set_layout job value = ff_vive_wsd_layout
+extern c text_new job size -> present = ff_vive_wsd_text_new
+extern c text_read job size -> status = ff_vive_wsd_text_read
+extern c text_nonblank job size -> nonblank = ff_vive_wsd_text_nonblank
+extern c text_commit job tag = ff_vive_wsd_text_commit
+extern c text_free job = ff_vive_wsd_text_free
+
+fn wsd_probe data:bytes strength -> score
+  if data.len < 45 return 0
+  if data.u32be[0] != 0x31626974 return 0
+  if !data.u32be[36] || !data[44] return 0
+  if data.u32be[20] < 128 || data.u32be[24] < 128 return 0
+  return strength
+
+# Space-filled fields are absent. Embedded zeroes retain libavutil's C string
+# semantics when the allocation is transferred to the dictionary.
+fn wsd_text edit data:mutbytes, size -> keep
+  for i in 0..size
+    if data[i] != 32
+      data[size] = 0
+      return 1
+  return 0
+
+private fn wsd_field_text take owned:WSDText, tag size
+  unpack owned job
+  code = text_read(job, size)?
+  if !(code >> 63)
+    keep = text_nonblank(job, size)?
+    if keep
+      text_commit(job, tag)?
+      return
+  text_free(job)?
+
+private table text_sizes u16
+  128 128 128 128 128 32 32 32 512 512
+end
+
+private fn wsd_metadata job
+  for tag in 0..10
+    size = text_sizes[tag]
+    present = text_new(job, size + 1)?
+    if present
+      let owned:WSDText
+      raw = job
+      pack owned raw
+      invoke wsd_field_text owned tag size ?
+
+private fn wsd_channel job bit -> mask
+  match bit
+    2 => return 32
+    3 =>
+      report(job, 1, bit)?
+    4 => return 256
+    5 =>
+      report(job, 2, bit)?
+    6 => return 16
+    24 => return 8
+    26 => return 2
+    27 => return 128
+    28 => return 4
+    29 => return 64
+    30 => return 1
+    _ =>
+      report(job, 3, bit)?
+  return 0
+
+fn wsd_header job invalid -> status
+  result = stream(job)?
+  if result return result
+  skip(job, 8)?
+  version = field(job, 1)?
+  report(job, 0, version)?
+  skip(job, 11)?
+  if version < 16
+    text = 128
+    data = 2048
+    skip(job, 8)?
+  else
+    text = field(job, 4)?
+    data = field(job, 4)?
+  skip(job, 4)?
+  stamp = field(job, 4)?
+  timecode(job, stamp & 0xffffff)?
+  audio(job)?
+  hz = field(job, 4)?
+  rate = hz >> 3
+  set_rate(job, rate)?
+  skip(job, 4)?
+  channels = field(job, 1)?
+  channels &= 15
+  active_rate = current_rate(job)?
+  dimensions(job, channels, channels * active_rate * 8)?
+  if !channels return invalid
+  skip(job, 3)?
+  assignment = field(job, 4)?
+  if !(assignment & 1)
+    mask = 0
+    for bit in 1..32
+      if (assignment >> bit) & 1
+        channel = wsd_channel(job, bit)?
+        mask |= channel
+    set_layout(job, mask)?
+  skip(job, 16)?
+  emphasis = field(job, 4)?
+  if emphasis
+    report(job, 4, emphasis)?
+  found = seek(job, text)?
+  if !(found >> 63)
+    wsd_metadata(job)?
+  return seek(job, data)?
