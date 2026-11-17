@@ -37,6 +37,41 @@ def observe(fn, *inputs):
 def main():
     with tempfile.TemporaryDirectory() as directory:
         fn = export(Path(directory), """places: word
+private record Leaf cells:slots<word> used:word
+private record Branch leaf:Leaf
+private record Tree branch:Branch
+private fn sizes(tree:ref<Tree>) -> used live reserved
+  return tree.branch.leaf.used, tree.branch.leaf.cells.len, tree.branch.leaf.cells.capacity
+fn caller(n) -> used live reserved
+  let cells:slots<word>, leaf:Leaf, branch:Branch, tree:Tree
+  slots.init(cells, n) ?
+  if n
+    marker = 1
+    slots.put(cells, 0, marker) else empty
+  tag = 4
+  pack(leaf, cells, tag)
+  pack(branch, leaf)
+  pack(tree, branch)
+  measured = 0
+  with edit tree
+    measured = tree.branch.leaf.used
+  root = &tree
+  sizes(root, ..) else bad_root
+  used +%= measured
+  drop root, tree
+  return
+  bad_root:
+  drop root, tree
+  fail
+  empty:
+  drop(cells)
+  fail
+""", [WORD])
+        for capacity in (0, 8):
+            assert observe(fn, capacity) == (8, int(capacity != 0), capacity)
+
+    with tempfile.TemporaryDirectory() as directory:
+        fn = export(Path(directory), """places: word
 type Backing<T> = slots<T>
 private record Stats len:word capacity:word
 private fn observe(table:ref<Backing<word>>, stats:ref<Stats>) -> stored reserved declared

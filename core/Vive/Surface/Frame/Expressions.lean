@@ -192,12 +192,12 @@ private def writeBytes (t : Token) (dst at_ src : String) (dest : Option String)
   mark s done_
   return out
 
-private def placePath : Expr → Option (Token × List String)
-  | .name n => some (n,[])
-  | .field e n => do
-    let (root,fields) ← placePath e
-    return (root,fields ++ [n.text])
-  | _ => none
+private def placePath (e : Expr) : Option (Token × List String) := collect e []
+where
+  collect : Expr → List String → Option (Token × List String)
+    | .name n, fields => some (n,fields)
+    | .field base field, fields => collect base (field.text :: fields)
+    | _, _ => none
 
 private structure Place where
   root : String
@@ -205,8 +205,11 @@ private structure Place where
 
 private def resolvePlace (t : Token) (arg : Expr) : Compile Place := do
   let some (base,fields) := placePath arg | problem t "expected an addressable place"
-  if let some opened := (← get).projections[String.intercalate "." (base.text :: fields)]? then
-    return ⟨opened,[]⟩
+  match fields with
+  | first :: rest =>
+    if let some opened := (← get).projections[base.text ++ "." ++ first]? then
+      return ⟨opened,rest⟩
+  | [] => pure ()
   return ⟨← resolve base.text,fields⟩
 
 private def Place.borrowType (place : Place) (t : Token) : Compile String := do
@@ -266,29 +269,19 @@ mutual
         mark op.toSite no; emit op.toSite ["set",r,"0"]; mark op.toSite done_
         return r
       arithmetic op (← word lhs) (← word rhs) dest
-    | .field (.field (.name t) field) property => do
-      let root ← resolve t.text
-      let key := t.text ++ "." ++ field.text
-      let (view,borrowed) ← if let some opened := (← get).projections[key]? then
-        pure (opened,false)
-      else do
-        let some owner ← placeType root | problem t "field access requires a typed record"
-        let .ok ("ref",[record]) := Core.typeApplication owner | problem t "borrow the record or use with edit"
-        let fields ← liftM <| (← get).shapes.fields record
-        let some ty := fields.lookup field.text | problem field "unknown record field"
-        let tmp ← freshSlot ("ref<" ++ ty ++ ">")
-        emit field.toSite ["ref.field",tmp,root,field.text]
-        pure (tmp,true)
+    | .field base field => do
+      let place ← resolvePlace field base
+      if let .name name := base then
+        if let some opened := (← get).projections[name.text ++ "." ++ field.text]? then
+          return ← assignWord field.toSite dest opened
       let r ← resultPlace dest
-      emit property.toSite ["read place",r,view,property.text]
-      if borrowed then emit property.toSite ["drop",view]
-      return r
-    | .field (.name t) field =>
-      if let some projected := (← get).projections[t.text ++ "." ++ field.text]? then
-        return ← assignWord field.toSite dest projected
-      let root ← resolve t.text
-      let r ← resultPlace dest
-      emit field.toSite ["read place",r,root,field.text]
+      if place.fields.isEmpty || !["len","capacity"].contains field.text then
+        emit field.toSite (["read place",r,place.root] ++ place.fields ++ [field.text])
+      else
+        let view ← freshSlot (← place.borrowType field)
+        emit field.toSite (["borrow place",view,place.root] ++ place.fields)
+        emit field.toSite ["read place",r,view,field.text]
+        emit field.toSite ["drop",view]
       return r
     | .index base s idx =>
       let r ← resultPlace dest
