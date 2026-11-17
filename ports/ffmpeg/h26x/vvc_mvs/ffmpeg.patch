@@ -1,0 +1,98 @@
+--- a/configure
++++ b/configure
+@@ -286,6 +286,7 @@
+   --enable-libtensorflow   enable TensorFlow as a DNN module backend
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-vvc-mvs enable checked VVC motion candidate prediction [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+                            if openssl, gnutls or mbedtls is not used [no]
+@@ -2092,6 +2093,7 @@
+     libsvtjpegxs
+     libtensorflow
+     libtesseract
++    libvive_vvc_mvs
+     libtheora
+     libtls
+     libtorch
+@@ -7378,6 +7380,8 @@
+ enabled libsvtjpegxs      && require_pkg_config libsvtjpegxs "SvtJpegxs >= 0.10.0" SvtJpegxsEnc.h svt_jpeg_xs_encoder_init
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_vvc_mvs && { require libvive_vvc_mvs vive_vvc_mvs.h vive_vvc_mv_index -lvive_vvc_mvs;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_mvs_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+                              { enabled gpl && ! enabled nonfree && die "ERROR: LibreSSL is incompatible with the gpl"; }
+--- a/libavcodec/vvc/mvs.c
++++ b/libavcodec/vvc/mvs.c
+@@ -27,6 +27,9 @@
+ 
+ #define IS_SAME_MV(a, b) (AV_RN64A(a) == AV_RN64A(b))
+ 
++#if CONFIG_LIBVIVE_VVC_MVS
++#include <vvc_mvs/native_field.h>
++#else
+ //check if the two luma locations belong to the same motion estimation region
+ static av_always_inline int is_same_mer(const VVCFrameContext *fc, const int xN, const int yN, const int xP, const int yP)
+ {
+@@ -52,6 +55,7 @@
+     }
+     return 1;
+ }
++#endif
+ 
+ // 8.5.2.15 Temporal motion buffer compression process for collocated motion vectors
+ static av_always_inline void mv_compression(Mv *motion)
+@@ -549,6 +553,9 @@
+     const VVCLocalContext *lc;
+ } NeighbourContext;
+ 
++#if CONFIG_LIBVIVE_VVC_MVS
++#include <vvc_mvs/neighbours.h>
++#else
+ static int is_available(const VVCFrameContext *fc, const int x0, const int y0)
+ {
+     const VVCSPS *sps      = fc->ps.sps;
+@@ -636,6 +643,7 @@
+     }
+     return n->available;
+ }
++#endif
+ 
+ static const MvField *mv_merge_candidate(const VVCLocalContext *lc, const int x_cand, const int y_cand)
+ {
+@@ -1624,6 +1632,9 @@
+         mvp(lc, mvp_lx_flag[L1], L1, mi->ref_idx, amvr_shift, &mi->mv[L1][0]);
+ }
+ 
++#if CONFIG_LIBVIVE_VVC_MVS
++#include <vvc_mvs/ibc.h>
++#else
+ static int ibc_spatial_candidates(const VVCLocalContext *lc, const int merge_idx, Mv *const cand_list, int *nb_merge_cand)
+ {
+     const CodingUnit *cu      = lc->cu;
+@@ -1746,6 +1757,7 @@
+     ibc_merge_candidates(lc, merge_idx, mv);
+     return ibc_check_mv(lc, mv);
+ }
++#endif
+ 
+ static int affine_mvp_constructed_cp(NeighbourContext *ctx,
+     const NeighbourIdx *neighbour, const int num_neighbour,
+@@ -1903,6 +1915,9 @@
+     mv->y = av_clip(mv->y, -(1 << 17), (1 << 17) - 1);
+ }
+ 
++#if CONFIG_LIBVIVE_VVC_MVS
++#include <vvc_mvs/history.h>
++#else
+ //8.5.2.1 Derivation process for motion vector components and reference indices
+ static av_always_inline int is_greater_mer(const VVCFrameContext *fc, const int x0, const int y0, const int x0_br, const int y0_br)
+ {
+@@ -1964,3 +1979,4 @@
+ 
+     return &TAB_MVF(x0, y0);
+ }
++#endif
