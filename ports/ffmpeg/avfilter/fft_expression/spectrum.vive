@@ -1,0 +1,99 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavfilter/af_afftfilt.c.
+import ../../../../core/std/byte_copy.vive
+import ../../../../core/std/byte_ranges.vive
+import ../../../../core/std/native/float_to_int.vive
+import ../fir_sources/window.vive
+import ../analysis_window.vive
+places: word
+arithmetic wrapping
+
+private ambient window_scale f32.native_expr sqrt(x0 / from_i32(x1))
+private ambient hop_length f32.native_expr from_i32(x0) * (bits(0x3f800000) - x1)
+private ambient overlap_gain f32.native_expr sqrt(bits(0x3f800000) - x0)
+private ambient overlap_add f32.region_expr x0 * x1 * x2 + x3
+private ambient to_word f32.trunc_i32
+
+fn spectral_window lut:mutbytes kind requested big -> hop factor
+  size = lut.len / 4
+  recommended = fir_window(lut, kind, big)?
+  let overlap step scale:f32
+  if requested == 0x3f800000
+    fp.from_bits overlap recommended ?
+  else
+    fp.from_bits overlap requested ?
+  for i in 0..size
+    at = i * 4
+    let weight normalized:f32
+    bits = lut.u32(big)[at]?
+    fp.from_bits weight bits ?
+    normalized = window_scale(weight, size)?
+    lut.u32(big)[at] = normalized.bits
+  step = hop_length(size, overlap)?
+  count = to_word(step)?
+  scale = overlap_gain(overlap)?
+  return count, scale.bits
+
+# The history includes past samples and enough zero padding to cover the last
+# short frame. The transform receives interleaved complex pairs.
+fn spectral_prepare input lut:bytes, window pairs:mutbytes, hop big
+  analysis_window_fft input lut window pairs hop big ?
+
+# FFmpeg passes doubles to AVExpr, including single-precision FFT components.
+# Each callback sees the original forward spectra from every channel.
+extern c evaluate job channel bin real imag -> re im = vfe_evaluate
+
+fn spectral_evaluate spectrum:bytes, edit output:mutbytes, job channel disabled big
+  if disabled
+    let copied
+    invoke byte_copy(spectrum, output, copied) ?
+    return
+  size = spectrum.len / 8
+  half = size / 2
+  for n in 0..(half + 1)
+    real = spectrum.u32(big)[n * 8]?
+    imag = spectrum.u32(big)[n * 8 + 4]?
+    re, im = evaluate(job, channel, n, real, imag)?
+    output.u32(big)[n * 8] = re
+    output.u32(big)[n * 8 + 4] = im
+  # Extend the positive spectrum by Hermitian symmetry. For an even
+  # length the unique Nyquist bin is already present; for an odd length
+  # the first negative bin mirrors the highest positive one.
+  for n in (half + 1)..size
+    source = size - n
+    re = output.u32(big)[source * 8]?
+    im = output.u32(big)[source * 8 + 4]?
+    output.u32(big)[n * 8] = re
+    output.u32(big)[n * 8 + 4] = im ^ 0x80000000
+
+static for (tag, layout) in [(le, u32le), (be, u32be)]
+  private fn overlap_{tag} spectrum lut:bytes, edit history:mutbytes, count factor
+    let gain:f32
+    fp.from_bits gain factor ?
+    for i in 0..count
+      let val w last out:f32
+      re = spectrum.layout[i * 8]?
+      coeff = lut.layout[i * 4]?
+      buf = history.layout[i * 4]?
+      fp.from_bits val re ?
+      fp.from_bits w coeff ?
+      fp.from_bits last buf ?
+      out = overlap_add(w, val, gain, last)?
+      history.layout[i * 4] = out.bits
+
+fn spectral_overlap spectrum lut:bytes, edit history:mutbytes, hop factor big
+  byte_move(edit history, hop * 4, 0, lut.len)?
+  count = lut.len / 4
+  if big
+    overlap_be(spectrum, lut, edit history, count, factor)?
+  else
+    overlap_le(spectrum, lut, edit history, count, factor)?
+
+# Native floating-to-int semantics matter for user-provided bin expressions.
+fn spectral_index bits max -> bounded
+  let number:f64
+  fp.from_bits number bits
+  word = native_f64_trunc_i32(number)?
+  if word >> 63 return 0
+  if word > max return max
+  return word

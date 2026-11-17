@@ -1,0 +1,147 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+resource AudioFrame raw:word
+places frame:AudioFrame
+
+extern c init_tables ctx -> status = vfe_tables
+extern c init_plan ctx channel inverse -> status = vfe_plan
+extern c init_channel ctx channel = vfe_channel
+extern c noescape compile_expr ctx channel part:word, text:bytes, start length -> status = vfe_compile
+extern c init_window ctx -> status = vfe_window
+extern c free_channel ctx channel = vfe_free_channel
+extern c free_global ctx = vfe_free_global
+
+# av_strtok skips empty fields and repeats the last expression for the
+# remaining channels. A wholly empty option uses the literal 1.
+private fn expressions ctx channels part, text:bytes -> status
+  pos = 0
+  last = 0
+  count = 0
+  for ch in 0..channels
+    while pos < text.len && text[pos] == 124
+      pos += 1
+    if pos < text.len
+      last = pos
+      while pos < text.len && text[pos] != 124
+        pos += 1
+      count = pos - last
+    code = compile_expr(ctx, ch, part, text, last, count)?
+    if code >> 63 return code
+  return 0
+
+fn spectral_setup real imag:bytes ctx channels oom -> status
+  code = init_tables(ctx)?
+  if code >> 63 return code
+  static for inverse in [0, 1]
+    for ch in 0..channels
+      result = init_plan(ctx, ch, inverse)?
+      if result >> 63 return result
+  for ch in 0..channels
+    init_channel ctx ch else missing
+  ret = expressions(ctx, channels, 0, real)?
+  if ret >> 63 return ret
+  ret = expressions(ctx, channels, 1, imag)?
+  if ret >> 63 return ret
+  init_window ctx status ?
+  return
+  missing:
+  return oom
+
+fn spectral_destroy ctx channels
+  for ch in 0..channels
+    free_channel ctx ch ?
+  free_global ctx ?
+
+extern c prepare_plane ctx input channel = vfe_prepare
+extern c execute ctx input phase jobs = vfe_execute
+extern c forward_fft ctx channel = vfe_forward
+extern c edit_spectrum job channel = vfe_bins
+extern c inverse_fft ctx channel = vfe_inverse
+extern c add_window ctx channel = vfe_overlap
+extern c allocate ctx input -> raw = vfe_allocate
+extern c output_plane ctx output channel = vfe_copy
+extern c free_shell raw = vfe_release
+extern c send_shell ctx raw -> status = vfe_send
+
+fn spectral_slice ctx job channels slice slices phase
+  first = channels * slice / slices
+  end = channels * (slice + 1) / slices
+  for ch in first..end
+    if phase == 0
+      forward_fft ctx ch ?
+    else
+      if phase == 1
+        edit_spectrum job ch ?
+      else
+        inverse_fft ctx ch ?
+        add_window ctx ch ?
+
+private fn release take frame
+  unpack frame raw
+  free_shell raw either
+
+private fn deliver ctx take frame -> status
+  unpack frame raw
+  send_shell .. ?
+
+private fn process ctx input channels threads oom -> status
+  let original replacement:AudioFrame, raw
+  raw = input
+  pack original raw
+  for ch in 0..channels
+    prepare_plane ctx input ch else invalid
+  jobs = if channels < threads then channels else threads
+  # Evaluate all channel expressions against the complete forward spectrum
+  # before inverse transforms overwrite it.
+  execute ctx input 0 jobs else invalid
+  execute ctx input 1 jobs else invalid
+  execute ctx input 2 jobs else invalid
+  allocate ctx input raw else nomem
+  output = raw
+  pack replacement raw
+  for ch in 0..channels
+    output_plane ctx output ch else failed_both
+  let sent
+  deliver ctx replacement sent else invalid
+  release original either
+  if sent >> 63 return sent
+  return 0
+  failed_both:
+  release replacement either
+  invalid:
+  release original either
+  fail
+  nomem:
+  release original either
+  return oom
+
+extern c downstream ctx -> status = vfe_downstream
+extern c stop ctx status = vfe_stop
+extern c consume ctx hop -> input status = vfe_consume
+extern c acknowledgment ctx -> yes code pts = vfe_ack
+extern c finished ctx code pts = vfe_finish
+extern c wanted ctx -> yes = vfe_wanted
+extern c request ctx = vfe_request
+
+fn spectral_activate ctx channels threads hop oom not_ready -> status
+  code = downstream(ctx)?
+  if code
+    stop ctx code ?
+    return 0
+  let input count
+  consume ctx hop input count ?
+  if count >> 63 return count
+  if count
+    rc = process(ctx, input, channels, threads, oom)?
+    if rc >> 63 return rc
+  let yes reason pts
+  acknowledgment ctx yes reason pts ?
+  if yes
+    finished ctx reason pts ?
+    return 0
+  need = wanted(ctx)?
+  if need
+    request ctx ?
+    return 0
+  return not_ready
