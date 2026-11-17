@@ -1,0 +1,121 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.264 picture lifetime and field completion (FFmpeg h264_picture.c).
+import ../../../../core/std/byte_copy.vive
+places: word
+places src layout thread:bytes
+places dst:mutbytes
+arithmetic wrapping
+
+# Each entry describes the source offset, destination offset and byte count
+# of a native field. The thread-frame alias names an embedded object.
+fn avc_picture_view src dst layout thread big clear thread_at
+  if clear
+    i = 0
+    while i < dst.len
+      dst[i] = 0
+      i += 1
+  guard src.len != 0 else done
+  i = 0
+  while i < layout.len
+    from = layout.u32(big)[i]?
+    to = layout.u32(big)[i + 4]?
+    size = layout.u32(big)[i + 8]?
+    invoke byte_copy_into(src[from,size], dst[to,size]) ?
+    i += 12
+  if thread.len
+    size = thread.len
+    invoke byte_copy_into(thread, dst[thread_at,size]) ?
+  done:
+
+extern c buffered pic -> present = ff_avcp_buffered
+extern c drop_thread pic = ff_avcp_drop_thread
+extern c drop_grain pic = ff_avcp_drop_grain
+extern c drop_member pic field = ff_avcp_drop_member
+extern c clear_picture pic = ff_avcp_clear
+extern c ref_thread target source -> status = ff_avcp_ref_thread
+extern c replace_thread target source -> status = ff_avcp_replace_thread
+extern c needs_grain pic -> needed = ff_avcp_needs_grain
+extern c ref_grain target source -> status = ff_avcp_ref_grain
+extern c replace_member target source field = ff_avcp_replace_member
+extern c copy_values target source = ff_avcp_copy_values
+
+fn avc_picture_unref pic
+  present = buffered(pic)?
+  guard present else done
+  drop_thread pic ?
+  drop_grain pic ?
+  # Drop the hardware backing before the per-macroblock references.
+  static for field in [7, 0, 1, 2, 3, 4, 5, 6, 8]
+    drop_member pic field ?
+  clear_picture pic ?
+  done:
+
+fn avc_picture_ref target source replace -> status
+  if replace
+    present = buffered(source)?
+    if !present
+      avc_picture_unref target ?
+      return 0
+    rc = replace_thread(target, source)?
+  else
+    rc = ref_thread(target, source)?
+  guard rc < 0x80000000 else unwind
+  grain = needs_grain(source)?
+  if grain
+    if replace
+      drop_grain target ?
+    rc = ref_grain(target, source)?
+    guard rc < 0x80000000 else unwind
+  static for field in [0, 1, 2, 3, 4, 5, 6, 7, 8]
+    replace_member target source field ?
+  if target != source
+    copy_values target source ?
+  return 0
+  unwind:
+  avc_picture_unref target ?
+  return rc
+
+extern c start_field ctx -> current threaded droppable = ff_avcp_start_field
+extern c mark_picture ctx -> status = ff_avcp_mark
+extern c prev_poc ctx = ff_avcp_prev_poc
+extern c prev_frame ctx = ff_avcp_prev_frame
+extern c hardware ctx -> present = ff_avcp_hardware
+extern c end_hardware ctx -> status = ff_avcp_end_hardware
+extern c hardware_error ctx = ff_avcp_hardware_error
+extern c grain_state ctx current -> needed field first = ff_avcp_grain_state
+extern c grain_data current -> params = ff_avcp_grain_data
+extern c apply_grain current params -> status = ff_avcp_apply_grain
+extern c grain_error ctx current status = ff_avcp_grain_error
+extern c progress_state ctx -> droppable bottom = ff_avcp_progress_state
+extern c report_progress current bottom = ff_avcp_progress
+extern c end_field ctx = ff_avcp_end_field
+
+fn avc_picture_field_end ctx setup invalid -> status
+  current, threaded, droppable = start_field(ctx)?
+  rc = 0
+  if setup || !threaded
+    if !droppable
+      rc = mark_picture(ctx)?
+      prev_poc ctx ?
+    prev_frame ctx ?
+  hw = hardware(ctx)?
+  if hw
+    rc = end_hardware(ctx)?
+    if rc >= 0x80000000
+      hardware_error ctx ?
+  else if !setup
+    grain, field, first = grain_state(ctx, current)?
+    if grain && (!field || !first)
+      params = grain_data(current)?
+      rc = invalid
+      if params
+        rc = apply_grain(current, params)?
+      if rc >= 0x80000000
+        grain_error ctx current rc ?
+        rc = 0
+  if !setup
+    drop_frame, bottom = progress_state(ctx)?
+    if !drop_frame
+      report_progress current bottom ?
+  end_field ctx ?
+  return rc

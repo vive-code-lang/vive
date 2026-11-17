@@ -1,0 +1,36 @@
+--- a/configure
++++ b/configure
+@@ -295,4 +295,5 @@
+   --enable-libv4l2         enable libv4l2/v4l-utils [no]
+   --enable-libvidstab      enable video stabilization using vid.stab [no]
++  --enable-libvive-avc-picture use Surface for H.264 picture lifetime and field completion [no]
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
+@@ -2099,4 +2100,5 @@
+     libuavs3d
+     libv4l2
++    libvive_avc_picture
+     libvmaf
+     libvorbis
+@@ -7389,4 +7391,6 @@
+ enabled libv4l2           && require_pkg_config libv4l2 libv4l2 libv4l2.h v4l2_ioctl
+ enabled libvidstab        && require_pkg_config libvidstab "vidstab >= 0.98" vid.stab/libvidstab.h vsMotionDetectInit
++enabled libvive_avc_picture && { require libvive_avc_picture vive_avc_picture.h vive_avc_picture_view -lvive_avc_picture;
++    avcodec_extralibs="$avcodec_extralibs libvive_avc_picture_extralibs"; }
+ enabled libvmaf           && require_pkg_config libvmaf "libvmaf >= 2.0.0" libvmaf.h vmaf_init
+ enabled libvmaf           && check_pkg_config libvmaf_cuda "libvmaf >= 2.0.0" libvmaf_cuda.h vmaf_cuda_state_init
+--- a/libavcodec/h264_picture.c
++++ b/libavcodec/h264_picture.c
+@@ -36,4 +36,8 @@
+ #include "libavutil/refstruct.h"
+ #include "threadframe.h"
++
++#if CONFIG_LIBVIVE_AVC_PICTURE
++#include <avc_picture_adapter.h>
++#else
+ 
+ void ff_h264_unref_picture(H264Picture *pic)
+@@ -233,2 +237,3 @@
+     return err;
+ }
++#endif
