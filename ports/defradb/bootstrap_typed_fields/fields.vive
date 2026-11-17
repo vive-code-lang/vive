@@ -31,7 +31,7 @@ fn field_text(edit src:bytes, limit) -> field:Field
   size = src.len
   guard size <= limit
   valid_utf8(src)?
-  invoke packed_field(..) ?
+  packed_field(..) ?
 
 places field:ref<Field>
 
@@ -53,12 +53,12 @@ private fn text_ref(edit field) -> text:ref<PackedBytes>@field
 
 fn text_length(edit field) -> size
   let text:ref<PackedBytes>
-  invoke text_ref(..) ?
+  text_ref(..) ?
   size = packed_len(edit text)?
 
 fn text_byte(edit field, index) -> byte
   let text:ref<PackedBytes>
-  invoke text_ref(..) ?
+  text_ref(..) ?
   byte = packed_get(edit text, index)?
 
 fn field_copy(edit source:ref<Field>, edit scratch:mutbytes) -> copy:Field

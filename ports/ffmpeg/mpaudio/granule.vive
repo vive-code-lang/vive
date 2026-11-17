@@ -82,9 +82,9 @@ fn mp3_entropy_rows(packet main:bytes, edit side first second work staged out:mu
       intensity = modeExt & 1
       select.eq(intensity, ch, 1, intensity, 0)
       if grp == 0
-        invoke mp3_read_granule(main, side[at,32], second[bank,40], first[bank,40], work, staged[dest,1152], pos, .., term, pre, words) ?
+        mp3_read_granule(main, side[at,32], second[bank,40], first[bank,40], work, staged[dest,1152], pos, .., term, pre, words) ?
         goto remember
-      invoke mp3_read_granule(main, side[at,32], first[bank,40], second[bank,40], work, staged[dest,1152], pos, .., term, pre, words) ?
+      mp3_read_granule(main, side[at,32], first[bank,40], second[bank,40], work, staged[dest,1152], pos, .., term, pre, words) ?
       remember:
       side[at + 16] = pre
       drop pre, words, term

@@ -43,7 +43,7 @@ fn settb_config(ctx src_num src_den rate invalid) -> result
 fn settb_pts(pts sn sd dn dd) -> out traced
   if sd != 0
     guard (sn *% dd) != (dn *% sd) else same
-  invoke av_rescale_q_rnd(pts, .., 5, out) ?
+  av_rescale_q_rnd(pts, .., 5, out) ?
   traced = 1
   return
   same:
@@ -88,13 +88,13 @@ private fn changed_pts(ctx pts sn sd dn dd) -> out
 private fn forward(take frame, raw ctx sn sd dn dd bug) -> rc
   let pts duration next length
   invoke fields(raw, pts, duration) else refused
-  invoke changed_pts(.., next) else refused
-  invoke av_rescale_q_rnd(duration, .., 5, length) else refused
+  changed_pts(.., next) else refused
+  av_rescale_q_rnd(duration, .., 5, length) else refused
   invoke set_stamp(raw, next, length) else refused
-  invoke emit(..) ?
+  emit(..) ?
   return
   refused:
-  invoke discard(frame) either
+  discard(frame) either
   rc = bug
 
 fn settb_activate(ctx sn sd dn dd idle bug) -> rc
@@ -106,7 +106,7 @@ fn settb_activate(ctx sn sd dn dd idle bug) -> rc
     if count != 0
       token = raw
       pack(frame, token)
-      invoke forward(..) ?
+      forward(..) ?
       return
     invoke ack(ctx, code, pts, done) ?
     if done != 0

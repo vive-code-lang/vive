@@ -132,7 +132,7 @@ fn graphql_document_id(src, at, edit out) -> next empty
   ch = src[start]
   if ch == 34
     invoke json_string(src, start, out, end, size) ?
-    invoke docid_text_valid(out[0,size]) -> found, missing
+    docid_text_valid(out[0,size]) -> found, missing
   end, integer_end = span_number(src, start)?
   guard integer_end == end
   bytes.load(ch, src, end) else missing
@@ -151,7 +151,7 @@ fn graphql_document_id(src, at, edit out) -> next empty
 private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation status
   let span kind tail pos key_end key_width code colon value value_end value_kind child
   n = json.len
-  invoke json_value_span(json, 0, work, span, kind) else malformed
+  json_value_span(json, 0, work, span, kind) else malformed
   invoke span_space(json, span, tail) ?
   guard tail == n, kind == 6 else malformed
   invoke span_space(json, 0, start) ?

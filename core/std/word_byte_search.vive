@@ -82,7 +82,7 @@ private fn find_words(edit words, val wanted reverse) -> at
     start = remaining - 32
     select.eq(start, reverse, 0, used, start)
     slice.open(group, words, start, 32) ?
-    invoke group_has_byte(group, 32, ..) else held
+    group_has_byte(group, 32, ..) else held
     guard any != 1 else locate
     drop any, group
     used += 32
@@ -90,7 +90,7 @@ private fn find_words(edit words, val wanted reverse) -> at
   select.eq(start, reverse, 0, used, 0)
   slice.open(group, words, start, remaining) ?
   locate:
-  invoke group_find_byte(.., index) else held
+  group_find_byte(.., index) else held
   at = start << 3
   at += index
   drop(group)
@@ -104,15 +104,15 @@ private fn find_words(edit words, val wanted reverse) -> at
 fn word_byte_window_find(edit words, edit view, val wanted reverse) -> at
   let head tail hit, middle:slice<word>
   guard wanted < 256 else absent
-  invoke word_byte_window_words(..) ?
+  word_byte_window_words(..) ?
   slice.len(n, middle)
   back = n << 3
   back = head + back
   select.eq(first, reverse, 0, 0, back)
   select.eq(count, reverse, 0, head, tail)
-  invoke scan_edge(.., hit) -> edge_hit, scan_words
+  scan_edge(.., hit) -> edge_hit, scan_words
   scan_words:
-  invoke find_words(middle, .., hit) -> center_hit, last_edge
+  find_words(middle, .., hit) -> center_hit, last_edge
   center_hit:
   at = head + hit
   drop(middle)
@@ -120,7 +120,7 @@ fn word_byte_window_find(edit words, edit view, val wanted reverse) -> at
   last_edge:
   select.eq(first, reverse, 0, back, 0)
   select.eq(count, reverse, 0, tail, head)
-  invoke scan_edge(.., hit) -> edge_hit, held
+  scan_edge(.., hit) -> edge_hit, held
   edge_hit:
   at = hit
   drop(middle)

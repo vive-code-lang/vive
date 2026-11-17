@@ -9,9 +9,9 @@ private fn populated(edit a b, c d) -> registry:Registry
   right = 1
   row = 0
   extra = 1
-  invoke registry_create(registry) else failed
-  invoke collection_create(registry, left) else drop_registry
-  invoke collection_create(registry, right) else drop_registry
+  registry_create(registry) else failed
+  collection_create(registry, left) else drop_registry
+  collection_create(registry, right) else drop_registry
   owner.from(input, a, b) else drop_registry
   invoke collection_insert(registry, left, row, input) else drop_both
   owner.store(input, 0, c) else drop_both
@@ -25,9 +25,9 @@ private fn populated(edit a b, c d) -> registry:Registry
   invoke collection_insert(registry, left, row, input) -> drop_both, occupied_row
   occupied_row:
   drop(input)
-  invoke collection_create(registry, left) -> drop_registry, duplicate_left
+  collection_create(registry, left) -> drop_registry, duplicate_left
   duplicate_left:
-  invoke collection_create(registry, right) -> drop_registry, ready
+  collection_create(registry, right) -> drop_registry, ready
   ready:
   return
   drop_both:
@@ -39,9 +39,9 @@ private fn populated(edit a b, c d) -> registry:Registry
 
 fn observe(edit a b, c d selector handle field) -> result
   let registry:Registry, view:ref<Registry>
-  if try invoke populated(..)
+  if try populated(..)
     view = &registry
-    if try invoke collection_get(view, .., result)
+    if try collection_get(view, .., result)
       drop view, registry
       return
     drop view, registry
@@ -50,7 +50,7 @@ fn observe(edit a b, c d selector handle field) -> result
 private fn match_field(edit view:ref<Registry>, selector row field expected, edit mask)
   let value
   mask <<%= 1
-  invoke collection_get(view, selector, row, ..) else done
+  collection_get(view, selector, row, ..) else done
   guard value == expected else done
   mask +%= 1
   done:
@@ -58,7 +58,7 @@ private fn match_field(edit view:ref<Registry>, selector row field expected, edi
 private fn match_absent(edit view:ref<Registry>, selector row field, edit mask)
   let value
   mask <<%= 1
-  if try invoke collection_get(view, selector, row, ..)
+  if try collection_get(view, selector, row, ..)
     return
   mask +%= 1
 
@@ -73,15 +73,15 @@ fn observe_all(edit a b, c d) -> result
   y = 1
   marker = 97
   mask = 0
-  invoke populated(..) else failed
+  populated(..) else failed
   view = &registry
-  invoke match_field(view, left, row, x, a, mask) else close
-  invoke match_field(view, left, row, y, b, mask) else close
-  invoke match_field(view, right, row, x, c, mask) else close
-  invoke match_field(view, right, row, y, d, mask) else close
-  invoke match_field(view, left, extra, x, marker, mask) else close
-  invoke match_absent(view, right, extra, x, mask) else close
-  invoke match_absent(view, invalid, row, x, mask) else close
+  match_field(view, left, row, x, a, mask) else close
+  match_field(view, left, row, y, b, mask) else close
+  match_field(view, right, row, x, c, mask) else close
+  match_field(view, right, row, y, d, mask) else close
+  match_field(view, left, extra, x, marker, mask) else close
+  match_absent(view, right, extra, x, mask) else close
+  match_absent(view, invalid, row, x, mask) else close
   result = mask
   drop view, registry
   return

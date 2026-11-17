@@ -58,7 +58,7 @@ fn record_span_swap(edit data, edit span, val i j)
   with edit span as base count width
     guard i < count, j < count
     if i != j
-      invoke record_exchange(..) ?
+      record_exchange(..) ?
 
 # Row construction checks a whole window. Its byte offsets are relative to the
 # row, and its lifetime is tied to the caller's original descriptor.
@@ -71,7 +71,7 @@ fn record_span_row(edit data, edit span, val i) -> row:bytes@data
 
 fn record_span_u32le(edit data, edit span, val i field) -> value
   let row:bytes
-  invoke record_span_row(..) ?
+  record_span_row(..) ?
   value = row.u32le[field]
 
 # Start with the input run (5 undecided, 6 nondecreasing, 7 strictly descending).
@@ -117,7 +117,7 @@ fn record_sort_probe(edit data, take order) -> compare ! order
         right = next
         goto request
       guard step == 7 else complete
-      invoke record_reverse(..) else pending
+      record_reverse(..) else pending
       goto complete
     guard step == 0 else large
     insertion:
@@ -139,7 +139,7 @@ fn record_sort_probe(edit data, take order) -> compare ! order
       goto children
     guard limit > 1 else complete
     boundary = limit -% 1
-    invoke record_exchange(.., 0, boundary) else pending
+    record_exchange(.., 0, boundary) else pending
     limit = boundary
     root = 0
     step = 2
@@ -193,7 +193,7 @@ fn record_sort_answer(edit data, take compare, val relation) -> order ! compare
       goto swap_neighbor
     guard relation != 2 else extend_run
     guard count <= 16 else start_heap
-    invoke record_reverse(.., next) else refused
+    record_reverse(.., next) else refused
     root = next
     step = 0
     goto ready
@@ -210,7 +210,7 @@ fn record_sort_answer(edit data, take compare, val relation) -> order ! compare
     root = next
     goto ready
     swap_neighbor:
-    invoke record_exchange(.., left, right) else refused
+    record_exchange(.., left, right) else refused
     root = left
     goto ready
   if step == 2
@@ -220,7 +220,7 @@ fn record_sort_answer(edit data, take compare, val relation) -> order ! compare
   if relation != 0
     step = 1
     goto ready
-  invoke record_exchange(.., left, right) else refused
+  record_exchange(.., left, right) else refused
   root = right
   step = 2
   ready:

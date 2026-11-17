@@ -8,11 +8,11 @@ fn main(?rows input:owner, ?at value mask:word) -> mask
   at = 0
   store(input, 0, 11) else failed_both
   store(input, 1, 13) else failed_both
-  invoke insert_pair() else failed_both
+  insert_pair() else failed_both
   store(input, 0, 29) else failed_both
   store(input, 1, 31) else failed_both
   at = 2
-  invoke insert_pair() else failed_both
+  insert_pair() else failed_both
   store(input, 0, 253) else failed_both
   store(input, 1, 254) else failed_both
   release(input)

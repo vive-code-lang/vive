@@ -31,7 +31,7 @@ fn write_u32_order(dst, offset big value)
 # outside [-32768, 32767] before touching the destination.
 fn read_i16_order(src, offset big) -> value
   let bits
-  invoke read_u16_order(.., bits) ?
+  read_u16_order(.., bits) ?
   sext(value, bits, 16)
 
 fn write_i16_order(dst, offset value big)

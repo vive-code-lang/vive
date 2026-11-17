@@ -41,16 +41,16 @@ fn slice_fill_put<T>(take visit:SliceFillVisit<T>, take item) -> scan ! visit it
 # The producer supplies the replacement before the old element leaves its slot.
 fn slice_fill_replace<T>(edit scan, edit item)
   let visit:SliceFillVisit<T>, old:T
-  invoke slice_fill_visit(.., old) ?
+  slice_fill_visit(.., old) ?
   put:
-  invoke slice_fill_put(..) -> replaced, put
+  slice_fill_put(..) -> replaced, put
   replaced:
   move(old, item)
 
 fn slice_fill_finish<T>(take scan) -> vec ! vec
   let cursor:compact<T>, left
   unpack(scan, ..)
-  invoke compact_finish(cursor, vec) either
+  compact_finish(cursor, vec) either
 
 resource SliceFillClone<T> scan:SliceFill<T> seed:T
 resource SliceFillCloneVisit<T> visit:SliceFillVisit<T> seed:T
@@ -58,7 +58,7 @@ resource SliceFillCloneVisit<T> visit:SliceFillVisit<T> seed:T
 # The seed stays inside the clone cursor until the final assignment or cancellation.
 fn slice_fill<T>(take vec, edit first stop, take seed:T) -> edit ! vec, seed
   let scan
-  invoke slice_fill_with(..) ?
+  slice_fill_with(..) ?
   pack(edit, ..)
   return
 
@@ -67,11 +67,11 @@ fn slice_fill_clone_next<T>(take edit) -> visit:SliceFillCloneVisit<T>, old:T ! 
   let scan, seed:T, left, current:SliceFillVisit<T>
   unpack(edit, ..)
   anchor = &scan
-  invoke slice_fill_remaining(anchor, left) else no_count
+  slice_fill_remaining(anchor, left) else no_count
   drop(anchor)
   guard left <= 1 -> last, next
   next:
-  invoke slice_fill_visit(scan, current, old) else last
+  slice_fill_visit(scan, current, old) else last
   pack(visit, current, seed)
   return
   no_count:
@@ -85,7 +85,7 @@ fn slice_fill_seed<T>(edit visit:ref<SliceFillCloneVisit<T>>) -> seed:ref<T>@vis
 fn slice_fill_clone_put<T>(take visit:SliceFillCloneVisit<T>, take old:T) -> edit ! visit, old
   let current:SliceFillVisit<T>, scan, seed:T
   unpack(visit, current, seed)
-  if try invoke slice_fill_put(current, old, scan)
+  if try slice_fill_put(current, old, scan)
     pack(edit, scan, seed)
     return
   pack(visit, current, seed)
@@ -94,7 +94,7 @@ fn slice_fill_clone_put<T>(take visit:SliceFillCloneVisit<T>, take old:T) -> edi
 fn slice_fill_cancel<T>(take edit) -> vec, seed:T ! vec, seed
   let scan
   unpack(edit, ..)
-  invoke slice_fill_finish(..) -> done, done
+  slice_fill_finish(..) -> done, done
   done:
 
 # Move the original seed into the last destination. On an empty range the
@@ -103,12 +103,12 @@ fn slice_fill_last<T>(take edit) -> vec, retired:T ! edit
   let scan left
   unpack(edit, scan, retired)
   anchor = &scan
-  invoke slice_fill_remaining(anchor, left) else no_count
+  slice_fill_remaining(anchor, left) else no_count
   drop(anchor)
   guard left <= 1 else restore
   if left != 0
-    invoke slice_fill_replace(scan, retired) else restore
-  invoke slice_fill_finish(..) -> done, done
+    slice_fill_replace(scan, retired) else restore
+  slice_fill_finish(..) -> done, done
   done:
   return
   no_count:

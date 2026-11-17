@@ -9,7 +9,7 @@ static for collection in [Deque, Vector]
 
 fn seq_init(%Deque.empty) -> %Deque
   index = 0
-  invoke seq_with_capacity() -> ready, refused
+  seq_with_capacity() -> ready, refused
   ready:
   return
   refused:

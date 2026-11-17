@@ -49,7 +49,7 @@ static for (kind, value) in [(split, 0), (rsplit, 1)]
     invoke open_split(text, view, pat, needle, value, 1, 18446744073709551615, iter) ?
 
 fn utf8_str_split_inclusive: str_signature
-  invoke open_split(.., 0, 2, 18446744073709551615, iter) ?
+  open_split(.., 0, 2, 18446744073709551615, iter) ?
 
 # A high bit identifies a separator in this exact eight-byte window. After
 # yielding it, shift the remaining hits to the beginning of the next view.
@@ -91,7 +91,7 @@ fn utf8_split_next(edit text pat, edit iter) -> item:Utf8Str@text
       invoke utf8_str_step_boundary(text, hay, edge, reverse, at) -> matched, tail
     if width == 1
       guard reverse == 0 else one_octet
-      invoke front_ascii_hits(..) -> buffered, one_octet
+      front_ascii_hits(..) -> buffered, one_octet
       buffered:
       pending = rest
       drop(rest)
@@ -101,7 +101,7 @@ fn utf8_split_next(edit text pat, edit iter) -> item:Utf8Str@text
       pending = 0
       invoke utf8_str_take_ascii_segment(text, hay, key, reverse, kind, at, item) -> placed, tail
     guard width >= 3, width <= 8 else literal
-    invoke utf8_str_short_edge(text, hay, .., at) -> matched, literal
+    utf8_str_short_edge(text, hay, .., at) -> matched, literal
     literal:
     if reverse == 0
       invoke utf8_str_find(text, hay, pat, pattern, at) -> matched, tail

@@ -26,7 +26,7 @@ private fn schema_field(name:bytes, crdt scalar, edit records, at, edit scratch 
   cap = records.len
   guard body <= cap
   space = cap - body
-  invoke scalar_field_definition(.., 1, 0, 0, name[0,0], records[body,space], scratch, identity, size) ?
+  scalar_field_definition(.., 1, 0, 0, name[0,0], records[body,space], scratch, identity, size) ?
   invoke byte_copy(identity[0,36], member, copied) ?
   next = schema_record(edit records, at, size, identity)?
 
@@ -34,8 +34,8 @@ private fn schema_field(name:bytes, crdt scalar, edit records, at, edit scratch 
 private fn mapped_field(sdl, at, edit bind:mutbytes, binding_at, edit records, record_at, edit scratch identity member:mutbytes) -> next bound stored
   let field_at field_width kind_at kind_width scalar tag record_end copied
   field_at, field_width, kind_at, kind_width = sdl_field_tokens(sdl, at)?
-  invoke sdl_scalar(sdl[kind_at,kind_width], ..) ?
-  invoke schema_field(sdl[field_at,field_width], 1, scalar, records, record_at, .., record_end) ?
+  sdl_scalar(sdl[kind_at,kind_width], ..) ?
+  schema_field(sdl[field_at,field_width], 1, scalar, records, record_at, .., record_end) ?
   bind[binding_at] = tag
   pos = binding_at + 1
   bind[pos] = field_width
@@ -51,14 +51,14 @@ private fn mapped_field(sdl, at, edit bind:mutbytes, binding_at, edit records, r
 private fn bind_collection(sdl, edit bind records scratch identity member_cids:mutbytes, docid_name:bytes) -> written record_bytes
   let collection_at collection_width next bound stored following copied size packed_size
   invoke sdl_collection_header(sdl, 0, collection_at, collection_width, pos) ?
-  invoke schema_field(docid_name, 0, 1, records, 0, .., member_cids[0,36], record_at) ?
+  schema_field(docid_name, 0, 1, records, 0, .., member_cids[0,36], record_at) ?
   bind.u16be[1] = 0x0111
   binding_at = 63
   member_at = 36
   count = 0
   repeat
     guard count < 2
-    invoke mapped_field(sdl, pos, .., member_cids[member_at,36], next, bound, stored) ?
+    mapped_field(sdl, pos, .., member_cids[member_at,36], next, bound, stored) ?
     binding_at = bound
     record_at = stored
     drop bound, stored
@@ -90,7 +90,7 @@ private fn bind_collection(sdl, edit bind records scratch identity member_cids:m
 fn natural_schema_binding(sdl, edit bind records work:mutbytes) -> written record_bytes
   invoke valid_utf8(sdl) ?
   write work[459] u32be(0x5f646f63) u16be(0x4944)
-  invoke bind_collection(.., work[0,256], work[256,95], work[351,108], work[459,6], written, record_bytes) ?
+  bind_collection(.., work[0,256], work[256,95], work[351,108], work[459,6], written, record_bytes) ?
 
 # Registry order follows the textual VersionID in each binding frame.
 fn natural_schema_version_prefix(bind:bytes) -> prefix = Word(bind.u64be[11])

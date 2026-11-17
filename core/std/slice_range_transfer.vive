@@ -20,7 +20,7 @@ fn vector_swap_with_slice<T>(edit left:Vector<T>, edit a, b, edit right:Vector<T
   let count, lc rc:compact<T>, x y:T
   buffer.len(ln, left)
   buffer.len(rn, right)
-  invoke swap_count(.., ln, c, d, rn, count) else invalid
+  swap_count(.., ln, c, d, rn, count) else invalid
   guard count != 0 else done
   open:
   compact.open(lc, left, a) else invalid
@@ -34,16 +34,16 @@ fn vector_swap_with_slice<T>(edit left:Vector<T>, edit a, b, edit right:Vector<T
     compact.keep(rc, x) else put_right
     count -= 1
   until count == 0
-  invoke compact_finish(lc, left) either
-  invoke compact_finish(rc, right) -> done, done
+  compact_finish(lc, left) either
+  compact_finish(rc, right) -> done, done
   done:
   return
   replace_left:
   compact.keep(lc, x) else replace_left
   restore_both:
-  invoke compact_finish(rc, right) -> restore_left, restore_left
+  compact_finish(rc, right) -> restore_left, restore_left
   restore_left:
-  invoke compact_finish(lc, left) -> invalid, invalid
+  compact_finish(lc, left) -> invalid, invalid
   invalid:
   fail
 
@@ -53,7 +53,7 @@ places vec:Vector<T>
 fn vector_swap_disjoint_slices<T>(edit vec, a b c d)
   let count
   buffer.len(n, vec)
-  invoke swap_count(.., n, c, d, n, count) ?
+  swap_count(.., n, c, d, n, count) ?
   if count != 0
     if b > c
       guard d <= a

@@ -34,7 +34,7 @@ private fn enc_sample(src, at mode unit) -> value
   ix = at
   value = enc_pcm_at(src, ix, unit)?
   ix += unit
-  if try invoke enc_pcm_at(src, ix, unit, right)
+  if try enc_pcm_at(src, ix, unit, right)
     if mode == 8
       value -= right
       return
@@ -58,7 +58,7 @@ private fn enc_sums(src, stride mode unit n) -> s0 s1 s2 s3 s4
   static for field in [i, at, h0, h1, h2, h3, z0, z1, z2, z3, z4]
     field = 0
   repeat
-    invoke enc_sample(.., x) ?
+    enc_sample(.., x) ?
     a = x - h0
     b = a - h1
     c = b - h2
@@ -128,7 +128,7 @@ private fn enc_next(x order, edit h0 h1 h2 h3) -> z
   h3 = c
   static for (offset, source, target) in [(0, x, a), (2, b, z), (3, c, z), (4, d, z)]
     select.eq(z, order, offset, source, target)
-  invoke enc_fold(z) -> done, impossible
+  enc_fold(z) -> done, impossible
   done:
   return
   impossible:
@@ -147,8 +147,8 @@ private fn enc_exact(src, stride mode unit n width order rice) -> bits
   static for field in [h0, h1, h2, h3, i, at]
     field = 0
   repeat
-    invoke enc_sample(.., x) ?
-    invoke enc_next(..) ?
+    enc_sample(.., x) ?
+    enc_next(..) ?
     drop(x)
     if i >= order
       z >>= rice
@@ -162,7 +162,7 @@ private fn enc_exact(src, stride mode unit n width order rice) -> bits
 # kind is the six-bit RFC subframe type: 0 constant, 1 verbatim, 8..12 fixed.
 fn flac_encode_plan(src, stride mode unit n width) -> kind rice lower bits
   let s0 s1 s2 s3 s4
-  invoke enc_sums(..) ?
+  enc_sums(..) ?
   if s1 == 0
     kind = 0
     rice = 0
@@ -174,7 +174,7 @@ fn flac_encode_plan(src, stride mode unit n width) -> kind rice lower bits
   k = 0
   static for (offset, source) in [(0, s0), (1, s1), (2, s2), (3, s3), (4, s4)]
     order = offset
-    invoke enc_consider(.., source, best, choice, k) ?
+    enc_consider(.., source, best, choice, k) ?
   kind = choice
   rice = k
   bits = best
@@ -191,7 +191,7 @@ fn flac_encode_resolve(src, stride mode unit n width kind rice, edit lower bits)
   let actual
   if lower != bits
     order = kind - 8
-    invoke enc_exact(.., actual) ?
+    enc_exact(.., actual) ?
     lower = actual
     bits = actual
 
@@ -199,16 +199,16 @@ fn flac_encode_subframe(src, edit dst:mutbytes, edit pos, stride mode unit n wid
   let x z
   header = kind << 1
   field = 8
-  invoke bits_write(.., field, header) else failed
+  bits_write(.., field, header) else failed
   i = 0
   at = 0
   if kind == 0
-    invoke enc_sample(.., x) else failed
-    invoke bits_write(.., x) -> done, failed
+    enc_sample(.., x) else failed
+    bits_write(.., x) -> done, failed
   guard kind == 1 else fixed
   literal:
-  invoke enc_sample(.., x) else failed
-  invoke bits_write(.., x) else failed
+  enc_sample(.., x) else failed
+  bits_write(.., x) else failed
   drop(x)
   i += 1
   at += stride
@@ -218,9 +218,9 @@ fn flac_encode_subframe(src, edit dst:mutbytes, edit pos, stride mode unit n wid
   static for h in [h0, h1, h2, h3]
     h = 0
   while i < order
-    invoke enc_sample(.., x) else failed
-    invoke enc_next(..) else failed
-    invoke bits_write(.., x) else failed
+    enc_sample(.., x) else failed
+    enc_next(..) else failed
+    bits_write(.., x) else failed
     drop x, z
     i += 1
     at += stride
@@ -232,14 +232,14 @@ fn flac_encode_subframe(src, edit dst:mutbytes, edit pos, stride mode unit n wid
   field = 11
   header = rice + 512
   emit_rice:
-  invoke bits_write(.., field, header) else failed
+  bits_write(.., field, header) else failed
   repeat
-    invoke enc_sample(.., x) else failed
-    invoke enc_next(..) else failed
+    enc_sample(.., x) else failed
+    enc_next(..) else failed
     drop(x)
     q = z >> rice
-    invoke bits_write_unary(.., q) else failed
-    invoke bits_write(.., rice, z) else failed
+    bits_write_unary(.., q) else failed
+    bits_write(.., rice, z) else failed
     drop(z)
     i += 1
     at += stride

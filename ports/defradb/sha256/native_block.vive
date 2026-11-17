@@ -7,7 +7,7 @@ fn sha256_try_blocks(edit context:mutbytes, input:bytes)
   sha256_blocks(edit context, input)?
 
 fn sha256_compress(edit context:mutbytes)
-  invoke sha256_resident(context) -> done, portable
+  sha256_resident(context) -> done, portable
   portable:
   sha256_compress_portable(edit context)?
   done:

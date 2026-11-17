@@ -23,7 +23,7 @@ fn wv_mux_samples(data:bytes, declared) -> count
 # the muxer accepts the first valid header and copies every supplied byte.
 fn wv_mux_packet(context packet, data:bytes, declared running invalid) -> status
   let samples
-  if try invoke wv_mux_samples(.., samples)
+  if try wv_mux_samples(.., samples)
     next = running +% samples
     invoke set_count(context, next) ?
     invoke write(context, packet) ?

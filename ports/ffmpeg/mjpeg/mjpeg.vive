@@ -86,7 +86,7 @@ private fn jpeg_mcu(src, edit state block coeff, edit dst, mx my, edit pos byte 
   base = 0
   repeat
     index = state[i + 356]?
-    invoke jpeg_component(..) ?
+    jpeg_component(..) ?
     if ns == 1
       hf = 1
       vf = 1
@@ -128,7 +128,7 @@ private fn jpeg_grid(edit state, edit cols rows)
   if ns == 1
     index = state[356]?
     base = 0
-    invoke jpeg_component(..) ?
+    jpeg_component(..) ?
     at = base + 8
     width = state[at]?
     at = base + 9
@@ -251,7 +251,7 @@ fn mjpeg_info(edit src) -> width height layout pixel_bytes
   owner.new(state, 390) ?
   invoke jpeg_defaults(state) else cleanup
   pos = 2
-  invoke jpeg_headers(..) else cleanup
+  jpeg_headers(..) else cleanup
   guard tag == 218 else cleanup
   owner.load(w, state, 0) else cleanup
   owner.load(h, state, 1) else cleanup
@@ -273,20 +273,20 @@ private fn jpeg_decode_method(edit src, edit dst, method) -> written consumed
   owner.new(block, 128) else release_state
   cap = dst.len
   pos = 2
-  invoke jpeg_headers(..) else release_block
+  jpeg_headers(..) else release_block
   guard tag == 218 else release_block
   owner.load(size, state, 4) else release_block
   guard size <= cap else release_block
-  invoke jpeg_prepare_alpha(..) else release_block
+  jpeg_prepare_alpha(..) else release_block
   owner.load(amount, state, 76) else release_block
   owner.new(coeff, amount) else release_block
   repeat
-    invoke jpeg_scan(..) else cleanup
-    invoke jpeg_headers(..) else cleanup
+    jpeg_scan(..) else cleanup
+    jpeg_headers(..) else cleanup
   until tag != 218
   owner.load(profile, state, 8) else cleanup
   if profile == 194
-    invoke jpeg_render(..) else cleanup
+    jpeg_render(..) else cleanup
     goto color
   owner.load(count, state, 2) else cleanup
   mask = 1 <<% count
@@ -294,7 +294,7 @@ private fn jpeg_decode_method(edit src, edit dst, method) -> written consumed
   owner.load(done, state, 69) else cleanup
   guard done == mask else cleanup
   color:
-  invoke jpeg_adobe_output(..) else cleanup
+  jpeg_adobe_output(..) else cleanup
   drop coeff, block, state
   return size, pos
   cleanup:

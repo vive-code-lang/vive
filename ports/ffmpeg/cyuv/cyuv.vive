@@ -134,4 +134,4 @@ fn cyuv_row(packet:bytes, edit y u v:mutbytes, width height line mode aura)
   ytable = 16
   utable = 32
   expand:
-  invoke cyuv_planar(packet[at,row], packet[ytable,16], packet[utable,16], packet[32,16], ..) ?
+  cyuv_planar(packet[at,row], packet[ytable,16], packet[utable,16], packet[32,16], ..) ?

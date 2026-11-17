@@ -149,7 +149,7 @@ fn json_scalar_value(declared, data:bytes, edit out, at) -> next
     argument -= 20
     return json_boolean(argument, out, at)?
   guard major == 3, argument <= 64, (payload + argument) == width
-  invoke json_string(data[payload,argument], ..) ?
+  json_string(data[payload,argument], ..) ?
   return
   integer:
   guard declared == 1

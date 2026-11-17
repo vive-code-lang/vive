@@ -144,7 +144,7 @@ fn vp8_key_config(src:bytes, edit cfg:mutbytes) -> next parts
   until i >= 128
   cfg[2] = 1
   cfg.u24le[32] = 0xffffff
-  invoke vp8_start(..) ?
+  vp8_start(..) ?
   width = 2
   v = vp8_literal(src, edit state, width)?
   vp8_segments(src, cfg, edit state)?

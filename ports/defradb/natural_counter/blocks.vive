@@ -79,14 +79,14 @@ fn pn_genesis_link(root version name keys:bytes, edit sort canonical:mutbytes) -
   invoke map_value(root, 0, keys[21,5], links, end) ?
   major, count, start = read_head(root, links)?
   guard major == 4
-  invoke pn_child(.., 0, keys, a, aw, af) ?
+  pn_child(.., 0, keys, a, aw, af) ?
   if count == 1
     b = a
     bw = aw
     bf = af
     goto rebuild
   guard count == 2
-  invoke pn_child(.., 1, keys, b, bw, bf) ?
+  pn_child(.., 1, keys, b, bw, bf) ?
   invoke byte_equal(root[a,aw], root[b,bw], same) ?
   guard same == 0
   drop(same)

@@ -44,7 +44,7 @@ private fn deque_mut_step<T>(take iter, val reverse) -> held, item ! iter
   guard first < end else exhausted
   last = end -% 1
   select.eq(pos, reverse, 0, first, last)
-  invoke deque_open(deq, pos, entry, item) else exhausted
+  deque_open(deq, pos, entry, item) else exhausted
   if reverse == 0
     first +%= 1
     goto ready
@@ -57,15 +57,15 @@ private fn deque_mut_step<T>(take iter, val reverse) -> held, item ! iter
   fail
 
 fn deque_iter_mut_next<T>(take iter) -> held, item ! iter
-  invoke deque_mut_step(iter, 0, ..) ?
+  deque_mut_step(iter, 0, ..) ?
 
 fn deque_iter_mut_next_back<T>(take iter) -> held, item ! iter
-  invoke deque_mut_step(iter, 1, ..) ?
+  deque_mut_step(iter, 1, ..) ?
 
 fn deque_iter_mut_put<T>(take held, take item) -> iter ! held item
   let deq:Deque<T>
   with move held as entry first end
-    invoke deque_close(..) ?
+    deque_close(..) ?
     pack(iter, ..)
 
 fn deque_iter_mut_close<T>(take iter) -> deq:Deque<T> ! iter

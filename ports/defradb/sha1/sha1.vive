@@ -59,10 +59,10 @@ fn sha1_final(edit context, digest:mutbytes)
   context[pos] = 0x80
   pos = pos + 1
   if !(pos <= 84)
-    invoke sha1_zero(.., 92) ?
+    sha1_zero(.., 92) ?
     invoke sha1_compress(context) ?
     pos = 28
-  invoke sha1_zero(.., 84) ?
+  sha1_zero(.., 84) ?
   bits = count << 3
   context.u64be[84] = bits
   invoke sha1_compress(context) ?

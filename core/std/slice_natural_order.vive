@@ -14,7 +14,7 @@ fn slice_sort<T:ord>(edit child)
   let state:NaturalSliceOrder
   pack(state)
   policy = &state
-  if try invoke slice_sort_by(..)
+  if try slice_sort_by(..)
     drop(state)
     return
   drop(state)
@@ -24,7 +24,7 @@ fn slice_sort_unstable<T:ord>(edit child)
   let state:NaturalSliceOrder
   pack(state)
   policy = &state
-  if try invoke slice_sort_unstable_by(..)
+  if try slice_sort_unstable_by(..)
     drop(state)
     return
   drop(state)
@@ -34,7 +34,7 @@ fn slice_select_nth_unstable<T:ord>(edit child, val rank:word)
   let state:NaturalSliceOrder
   pack(state)
   policy = &state
-  if try invoke slice_select_nth_unstable_by(..)
+  if try slice_select_nth_unstable_by(..)
     drop(state)
     return
   drop(state)

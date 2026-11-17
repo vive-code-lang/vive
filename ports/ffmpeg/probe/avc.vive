@@ -261,7 +261,7 @@ fn probe_avc_info(src, edit rbsp positions:mutbytes) -> profile constraint level
   guard count == 1
   pos = 8
   track = 0
-  invoke h264_nal_unpack(src[pos,size], rbsp, .., used) ?
+  h264_nal_unpack(src[pos,size], rbsp, .., used) ?
   byte = rbsp[0]
   byte &= 31
   guard byte == 7

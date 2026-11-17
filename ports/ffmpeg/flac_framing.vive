@@ -111,7 +111,7 @@ private fn flac_crc8_entry(edit value)
   top = 128
   mask = 255
   polynomial = 0x07
-  invoke flac_remainder(value, ..) -> done, failed
+  flac_remainder(value, ..) -> done, failed
   done:
   return
   failed:

@@ -19,11 +19,11 @@ fn natural_entry(edit layout body:bytes, limit, edit at) -> slot kind bits name_
   if tag == 0
     guard width == 1 else malformed
     drop(tag)
-    invoke natural_mapping_field(layout, s, tag, pos, len) else outside
+    natural_mapping_field(layout, s, tag, pos, len) else outside
     k = 3
     num = 0
     goto decoded
-  invoke natural_scalar(layout, s, body, value, width, k, num, pos, len, reason) -> decoded, refused
+  natural_scalar(layout, s, body, value, width, k, num, pos, len, reason) -> decoded, refused
   decoded:
   slot = s
   kind = k
@@ -55,7 +55,7 @@ fn natural_genesis(edit layout body:bytes, edit work:mutbytes) -> first_slot a_s
       field = 0
     next = 3
     goto only
-  invoke natural_entry(.., n, 3, slot_a, kind_a, bits_a, name_a, length_a, text_a, width_a, next, reason) -> first, refused
+  natural_entry(.., n, 3, slot_a, kind_a, bits_a, name_a, length_a, text_a, width_a, next, reason) -> first, refused
   first:
   guard count == 2 -> another, only
   only:
@@ -64,7 +64,7 @@ fn natural_genesis(edit layout body:bytes, edit work:mutbytes) -> first_slot a_s
   end = next
   goto finish
   another:
-  invoke natural_entry(.., n, next, second, kind_b, bits_b, name_b, length_b, text_b, width_b, end, reason) -> distinct, refused
+  natural_entry(.., n, next, second, kind_b, bits_b, name_b, length_b, text_b, width_b, end, reason) -> distinct, refused
   distinct:
   guard second == slot_a -> duplicate, finish
   duplicate:
@@ -72,7 +72,7 @@ fn natural_genesis(edit layout body:bytes, edit work:mutbytes) -> first_slot a_s
   fail
   finish:
   guard end == n else malformed
-  invoke document_genesis(layout[1,59], count, layout[name_a,length_a], kind_a, bits_a, body[text_a,width_a], layout[name_b,length_b], kind_b, bits_b, body[text_b,width_b], work[0,80], work[80,320], work[400,320], work[720,384], work[1104,208], work[1312,151], ..) else unavailable
+  document_genesis(layout[1,59], count, layout[name_a,length_a], kind_a, bits_a, body[text_a,width_a], layout[name_b,length_b], kind_b, bits_b, body[text_b,width_b], work[0,80], work[80,320], work[400,320], work[720,384], work[1104,208], work[1312,151], ..) else unavailable
   first_slot = slot_a
   return
   refused:

@@ -117,7 +117,7 @@ fn ff_cli_split(host argc) -> status
   escaped = 0
   token:
   if i < argc
-    invoke split_token(.., why) else failed
+    split_token(.., why) else failed
     i = out
     escaped = literal
     drop out, literal

@@ -111,7 +111,7 @@ fn ogg_page_step(src, strict scanned) -> skip need size serial seq flags gp segm
     skip = 0
     need = required
     goto empty
-  invoke ogg_page_info(.., seq, flags, gp, segments, last, size) -> ready, corrupt
+  ogg_page_info(.., seq, flags, gp, segments, last, size) -> ready, corrupt
   ready:
   examined = 0
   skip = 0

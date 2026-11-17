@@ -269,9 +269,9 @@ private fn flac_lpc_short: lpc_signature
 private fn flac_lpc_predict: lpc_signature
   let coeff past residual
   if order == 1
-    invoke flac_lpc_order1(..) -> done, invalid
+    flac_lpc_order1(..) -> done, invalid
   if order <= 8
-    invoke flac_lpc_short(..) -> done, invalid
+    flac_lpc_short(..) -> done, invalid
   i = order
   while i < count
     j = 0
@@ -310,13 +310,13 @@ private fn flac_lpc(edit src, edit pos, count, edit order, edit samples, bias sp
   owner.new(coeffs, order) ?
   i = 0
   repeat
-    invoke bits_signed(.., prec, coeff) else release
+    bits_signed(.., prec, coeff) else release
     owner.store(coeffs, i, coeff) else release
     drop(coeff)
     i += 1
   until i >= order
-  invoke flac_residual(..) else release
-  invoke flac_lpc_predict(..) else release
+  flac_residual(..) else release
+  flac_lpc_predict(..) else release
   drop(coeffs)
   return
   release:

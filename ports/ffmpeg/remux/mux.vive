@@ -125,7 +125,7 @@ fn remux_clock_packet(edit pending, edit next)
   with edit pending as i p
     invoke raw_clock_inputs(i, p, pts, dts, lead, duration, audio_frame, field) ?
     following = next
-    invoke remux_dts_step(following, ..) ?
+    remux_dts_step(following, ..) ?
     if dts == 0x8000000000000000
       invoke raw_set_dts(i, p, estimate) ?
     next = following
@@ -195,7 +195,7 @@ fn remux_mux_times(edit previous pts dts, nonstrict)
 fn remux_write(take mapped:RemuxMapped, ?input, ?writer, ?shell, edit previous) -> input writer shell ! input writer shell
   let i o p pts dts nonstrict
   unpack(mapped, i, o, p, ..)
-  if try invoke remux_mux_times(previous, pts, dts, nonstrict)
+  if try remux_mux_times(previous, pts, dts, nonstrict)
     invoke raw_write(o, p, pts, dts) else failed
     pack(input, i)
     pack(writer, o)

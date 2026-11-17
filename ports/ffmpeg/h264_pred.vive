@@ -39,7 +39,7 @@ private fn pred_sum(plane:bytes, start step side unit) -> sum
   i = 0
   at = start
   repeat
-    invoke pred_read(.., v) ?
+    pred_read(.., v) ?
     total += v
     drop(v)
     at += step
@@ -110,10 +110,10 @@ private fn pred_plane(edit plane, origin top left stride unit depth cols rows)
   v = pred_gradient(plane, at, stride, unit, ry)?
   at = cols -% 1
   at = unit *% at +% top
-  invoke pred_read(.., hi) ?
+  pred_read(.., hi) ?
   at = rows -% 1
   at = stride *% at +% left
-  invoke pred_read(.., lo) ?
+  pred_read(.., lo) ?
   a = (hi +% lo +% 1) *% 16
   b = hx *% h
   a -%= b
@@ -131,7 +131,7 @@ private fn pred_plane(edit plane, origin top left stride unit depth cols rows)
       sar(sample, b, 5, 32)
       hi = min(cap, sample)
       select.lt(sample, sample, 0x8000000000000000, hi, 0)
-      invoke pred_write(.., sample) ?
+      pred_write(.., sample) ?
       at +%= unit
       b +%= h
       col +%= 1
@@ -307,16 +307,16 @@ private fn edge4(primary secondary extra corner index bits mask) -> value
 private fn directional_pixel(edit primary secondary extra corner, recipe, edit bits mask) -> val
   let index a b c
   index = recipe & 15
-  invoke edge4(.., a) ?
+  edge4(.., a) ?
   index = index +% 1
-  invoke edge4(.., b) ?
+  edge4(.., b) ?
   if !(recipe < 16)
     a = a +% b
     a = a +% 1
     val = a >> 1
     return
   index = index +% 1
-  invoke edge4(.., c) ?
+  edge4(.., c) ?
   a = a +% c
   b = b *% 2
   a = a +% b
@@ -387,8 +387,8 @@ fn h264_pred_direction4(edit plane, origin stride depth mode right) -> out
     col = 0
     repeat
       invoke dir4_taps(index, =>, recipe) ?
-      invoke directional_pixel(.., v) ?
-      invoke pred_write(.., v) ?
+      directional_pixel(.., v) ?
+      pred_write(.., v) ?
       drop(v)
       at += unit
       index += 1
@@ -581,7 +581,7 @@ private fn pred8_filter_edge(plane:bytes, taps:mutbytes, start step unit first d
   repeat
     ix = min(last, i)
     at = ix *% step +% start
-    invoke pred_read(.., b) ?
+    pred_read(.., b) ?
     if last < i
       tmp = b
       goto publish
@@ -589,12 +589,12 @@ private fn pred8_filter_edge(plane:bytes, taps:mutbytes, start step unit first d
       select.eq(a, has_corner, 0, b, corner)
       goto following
     at -%= step
-    invoke pred_read(.., a) ?
+    pred_read(.., a) ?
     following:
     ix = i +% 1
     ix = min(last, ix)
     at = ix *% step +% start
-    invoke pred_read(.., c) ?
+    pred_read(.., c) ?
     tmp = b *% 2 +% a +% c +% 2 >> 2
     drop a, c
     publish:
@@ -706,7 +706,7 @@ fn h264_pred_luma8(edit plane taps:mutbytes, origin stride depth mode tl tr) -> 
     guard n >= pitch
     at = pitch -% unit +% origin
     read_corner:
-    invoke pred_read(.., cz) ?
+    pred_read(.., cz) ?
     corner = cz
     drop(cz)
   st = 0
@@ -757,7 +757,7 @@ fn h264_pred_luma8(edit plane taps:mutbytes, origin stride depth mode tl tr) -> 
         goto write
       val = dc
       write:
-      invoke pred_write(..) ?
+      pred_write(..) ?
       drop(val)
       at +%= unit
       x +%= 1
@@ -881,7 +881,7 @@ fn h264_pred_add_group(edit plane block:mutbytes, offsets:bytes, origin stride d
   base = 0
   repeat
     off = pred_add_offset(offsets, plane, origin, i, count)?
-    invoke pred_add_pixels(plane, block[base,span], off, .., plain) ?
+    pred_add_pixels(plane, block[base,span], off, .., plain) ?
     drop(off)
     base += span
     i += 1

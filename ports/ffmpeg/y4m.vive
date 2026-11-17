@@ -53,12 +53,12 @@ private fn y4m_number(src, edit pos, stop, edit value)
   guard start < pos
 
 private fn y4m_pair(src, edit pos, stop, edit num den)
-  invoke y4m_number(.., num) ?
+  y4m_number(.., num) ?
   guard pos < stop
   bytes.load(byte, src, pos) ?
   guard byte == 58
   pos += 1
-  invoke y4m_number(.., den) ?
+  y4m_number(.., den) ?
   guard pos == stop
 
 # Compare a short ASCII token as a big-endian word; reject a suffix.
@@ -81,12 +81,12 @@ fn y4m_header(src, edit info:mutbytes) -> first
   guard 28 <= cap
   pos = 0
   limit = 128
-  invoke y4m_line(src, pos, ..) ?
+  y4m_line(src, pos, ..) ?
   endpos = next - 1
   guard 9 < endpos
   stop = 8
   code = 0
-  invoke y4m_token(..) ?
+  y4m_token(..) ?
   guard code == 0x595556344d504547 # YUV4MPEG
   bytes.load(byte, src, pos) ?
   guard byte == 50 # 2
@@ -114,28 +114,28 @@ fn y4m_header(src, edit info:mutbytes) -> first
     dispatch:
     if key == 87
       guard width == 0
-      invoke y4m_number(.., width) ?
+      y4m_number(.., width) ?
       guard 0 < width
       goto complete
     if key == 72
       guard height == 0
-      invoke y4m_number(.., height) ?
+      y4m_number(.., height) ?
       guard 0 < height
       goto complete
     if key == 70
       guard fn == 0
-      invoke y4m_pair(.., fn, fd) ?
+      y4m_pair(.., fn, fd) ?
       guard 0 < fn, 0 < fd
       goto complete
     if key == 73
       guard progressive == 0
-      invoke y4m_token(..) ?
+      y4m_token(..) ?
       guard code == 112 # p
       progressive = 1
       goto complete
     if key == 65
       guard ad == 2147483648
-      invoke y4m_pair(.., an, ad) ?
+      y4m_pair(.., an, ad) ?
       if an == 0
         guard ad <= 1
         ad = 0
@@ -144,7 +144,7 @@ fn y4m_header(src, edit info:mutbytes) -> first
       goto complete
     if key == 67
       guard chroma == 2
-      invoke y4m_token(..) ?
+      y4m_token(..) ?
       guard code == 0x343230 -> center, jpeg # 420
       jpeg:
       guard code == 0x3432306a706567 -> center, mpeg2 # 420jpeg
@@ -162,7 +162,7 @@ fn y4m_header(src, edit info:mutbytes) -> first
     guard pos == stop
     goto skip
   guard 0 < fn, progressive == 1, chroma <= 1
-  invoke y4m_size(..) ?
+  y4m_size(..) ?
   if ad == 2147483648
     ad = 0
   static for (offset, source) in [(0, width), (4, height), (8, fn), (12, fd), (16, an), (20, ad), (24, chroma)]
@@ -173,7 +173,7 @@ fn y4m_header(src, edit info:mutbytes) -> first
 private fn y4m_marker(src, pos) -> payload
   let next prefix
   limit = 80
-  invoke y4m_line(src, pos, ..) ?
+  y4m_line(src, pos, ..) ?
   guard 6 <= (next - pos)
   invoke read_le32(src, pos, prefix) ?
   guard prefix == 0x4d415246 # FRAM
@@ -189,7 +189,7 @@ private fn y4m_marker(src, pos) -> payload
 fn y4m_frame(src, pos size) -> payload
   let next
   guard 0 < size
-  invoke y4m_marker(.., next) ?
+  y4m_marker(.., next) ?
   cap = src.len
   cap -= next
   guard size <= cap
@@ -279,12 +279,12 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
   goto scan
   dispatch:
   if key == 73
-    invoke y4m_token(..) else other
+    y4m_token(..) else other
     guard code == 112 else other # Ip
     progressive = 1
     goto advance
   if key == 67
-    invoke y4m_token(..) else other
+    y4m_token(..) else other
     guard code != 0x343230, code != 0x3432306a706567 else selected_color
     guard code == 0x3432306d70656732 else other
     selected_color:
@@ -301,14 +301,14 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
   span = stop - start
   guard 11 <= span else advance
   prefix = start + 8
-  invoke y4m_token(.., prefix, code) ?
+  y4m_token(.., prefix, code) ?
   guard code == 0x434f4c4f5252414e -> color_tail, advance # COLORRAN
   color_tail:
   prefix = start + 11
-  invoke y4m_token(.., prefix, code) ?
+  y4m_token(.., prefix, code) ?
   guard code == 0x47453d -> range_value, advance # GE=
   range_value:
-  invoke y4m_token(..) else other
+  y4m_token(..) else other
   if code == 0x46554c4c # FULL
     range = 2
     goto advance
@@ -321,7 +321,7 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
   guard progressive == 1, chroma == 1, fps == 1 else other
   cap = info.len
   guard 32 <= cap
-  invoke y4m_header(..) ?
+  y4m_header(..) ?
   at = 28
   invoke write_le32(info, at, range) ?
   return first

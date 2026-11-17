@@ -84,13 +84,13 @@ fn png_encode_prefix(frame, edit dst:mutbytes, w h layout adam little) -> writte
   dst[28] = adam
   kind = 0x49484452
   size = 13
-  invoke png_encode_chunk(dst[8,25], .., n) ?
+  png_encode_chunk(dst[8,25], .., n) ?
   drop(n)
   write dst[41] u32be(0, 1)
   dst[49] = 0
   kind = 0x70485973
   size = 9
-  invoke png_encode_chunk(dst[33,21], .., n) ?
+  png_encode_chunk(dst[33,21], .., n) ?
   drop(n)
   pos = 54
   guard layout == 0x0803 else finish
@@ -118,13 +118,13 @@ fn png_encode_prefix(frame, edit dst:mutbytes, w h layout adam little) -> writte
   drop(n)
   kind = 0x504c5445
   size = 768
-  invoke png_encode_chunk(dst[54,780], .., n) ?
+  png_encode_chunk(dst[54,780], .., n) ?
   pos +%= n
   drop(n)
   guard last != 0 else finish
   kind = 0x74524e53
   size = 256
-  invoke png_encode_chunk(dst[pos,268], .., n) ?
+  png_encode_chunk(dst[pos,268], .., n) ?
   pos +%= n
   finish:
   written = pos

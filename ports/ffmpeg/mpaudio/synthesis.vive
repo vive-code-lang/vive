@@ -140,7 +140,7 @@ fn mp3_dct32_fixed(band:bytes, edit out tmp:mutbytes, big) -> written
   guard big <= 1
   at = 0
   repeat
-    invoke synth_read(band, .., x) ?
+    synth_read(band, .., x) ?
     tmp.u32le[at] = x
     drop(x)
     at +%= 4
@@ -228,7 +228,7 @@ private fn synth_dot(history:bytes, pos window big) -> value
   k = 0
   total = 0
   repeat
-    invoke synth_read(history, .., x) ?
+    synth_read(history, .., x) ?
     coeff = w
     invoke synth_window(coeff) ?
     static for field in [coeff, x]
@@ -270,7 +270,7 @@ fn mp3_synth_fixed(band:bytes, edit history tmp pcm:mutbytes, offset dither stri
   n = pcm.len
   guard (stride * 62 + 2) <= n
   src = offset << 2
-  invoke mp3_dct32_fixed(band, history[src,128], .., count) ?
+  mp3_dct32_fixed(band, history[src,128], .., count) ?
   dst = src + 2048
   k = 0
   repeat

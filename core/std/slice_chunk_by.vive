@@ -33,11 +33,11 @@ private fn group_start<T>(data, take groups, take back) -> scan ! groups back
 
 fn slice_chunk_by_next<T>(edit data, take groups) -> scan ! groups
   back = 0
-  invoke group_start(..) ?
+  group_start(..) ?
 
 fn slice_chunk_by_next_back<T>(edit data, take groups) -> scan ! groups
   back = 1
-  invoke group_start(..) ?
+  group_start(..) ?
 
 # The two residents are always passed in their original left-to-right order.
 fn slice_chunk_by_probe<T>(edit data, take scan) -> probe:GroupProbe<T>@data, left right:ref<T>@data ! scan

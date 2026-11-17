@@ -76,7 +76,7 @@ fn wv_receive(job, packet:bytes, declared invalid external) -> result
   guard 32 < left else finish
   offset = pos +% 4
   bytes.read(field, packet, offset, u32le) else aborted
-  invoke wv_block_extent(field, left, extent, valid) else aborted
+  wv_block_extent(field, left, extent, valid) else aborted
   offset = pos +% 20
   guard valid == 1 else bad_size
   invoke decode_block(job, block, offset, extent, rc) else aborted
@@ -102,7 +102,7 @@ fn wv_receive(job, packet:bytes, declared invalid external) -> result
   guard bit != 0 else publish
   invoke signal_current(job) else aborted
   publish:
-  invoke publish_frame(frame) else external_result
+  publish_frame(frame) else external_result
   return total
   missing:
   invoke diagnostic(job, 2, 0, 0, 0) else aborted
@@ -112,11 +112,11 @@ fn wv_receive(job, packet:bytes, declared invalid external) -> result
   block_failed:
   status = rc
   cancel:
-  invoke failed_progress(job) else aborted
-  invoke release_frame(frame) else external_result
+  failed_progress(job) else aborted
+  release_frame(frame) else external_result
   return status
   aborted:
-  invoke release_frame(frame) -> external_result, external_result
+  release_frame(frame) -> external_result, external_result
   external_result:
   return external
   bad_samples:

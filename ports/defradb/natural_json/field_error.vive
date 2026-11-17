@@ -36,7 +36,7 @@ private fn int_issue(src:bytes, start end) -> code tail
     pos += 1
     goto scan
     whole:
-    invoke json_integer(src, start, stop, value) -> valid, range
+    json_integer(src, start, stop, value) -> valid, range
     valid:
     fail
   width = pos - start
@@ -74,13 +74,13 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   detail_len = 0
   at = pos + 1
   drop(pos)
-  invoke json_space(.., pos) ?
+  json_space(.., pos) ?
   ch = src[pos]
   guard ch != 125 else close
   member:
   member_at = pos
   end, width = json_string(src, pos, edit work)?
-  invoke json_field_slot(layout, work[0,width], slot, tag) -> known, unknown
+  json_field_slot(layout, work[0,width], slot, tag) -> known, unknown
   unknown:
   tag = 0
   goto colon
@@ -93,12 +93,12 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   guard ch == 58
   at = pos + 1
   drop(pos)
-  invoke json_space(.., pos) ?
+  json_space(.., pos) ?
   drop(end)
   end, kind = json_value_span(src, pos, edit work)?
   guard tag != 0 else remember
   guard tag == 1, kind == 4 else typed
-  invoke int_issue(src, pos, end, numeric, suffix) -> number_error, delimiter
+  int_issue(src, pos, end, numeric, suffix) -> number_error, delimiter
   number_error:
   last = numeric
   got = suffix
@@ -107,7 +107,7 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   drop numeric, suffix
   goto delimiter
   typed:
-  invoke json_type_matches(tag, kind) -> delimiter, remember
+  json_type_matches(tag, kind) -> delimiter, remember
   remember:
   last = tag
   got = kind
@@ -121,12 +121,12 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   guard ch == 44
   at = pos + 1
   drop pos, width, tag, kind, member_at
-  invoke json_space(.., pos) ?
+  json_space(.., pos) ?
   goto member
   close:
   at = pos + 1
   drop(pos)
-  invoke json_space(.., pos) ?
+  json_space(.., pos) ?
   guard pos == n, last < 8
   if last != 0
     guard 5 <= last else reason

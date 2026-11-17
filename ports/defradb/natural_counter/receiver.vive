@@ -20,8 +20,8 @@ fn pn_seed(version name root_cid root field_cid field:bytes, edit scratch output
   guard 0 < name_width, name_width <= 31 else invalid
   invoke pn_keys(scratch[0,34]) ?
   invoke genesis_identity(root, scratch[34,136], scratch[170,151]) else bad_root
-  invoke pn_equal(root_cid, scratch[170,36]) else bad_root
-  invoke pn_genesis_link(.., scratch[0,34], scratch[1025,208], scratch[641,384], linked, link_width) else invalid
+  pn_equal(root_cid, scratch[170,36]) else bad_root
+  pn_genesis_link(.., scratch[0,34], scratch[1025,208], scratch[641,384], linked, link_width) else invalid
   claimed = field_cid.len
   guard claimed == link_width else bad_link
   if link_width == 0
@@ -30,13 +30,13 @@ fn pn_seed(version name root_cid root field_cid field:bytes, edit scratch output
     present = 0
     amount = 0
     goto prepare
-  invoke pn_equal(root[linked,36], field_cid) else bad_link
-  invoke pn_claim(field_cid, field, scratch[34,136], scratch[170,36]) else bad_field_cid
-  invoke pn_operands(field, scratch[0,34], amount, nonce) else bad_field
+  pn_equal(root[linked,36], field_cid) else bad_link
+  pn_claim(field_cid, field, scratch[34,136], scratch[170,36]) else bad_field_cid
+  pn_operands(field, scratch[0,34], amount, nonce) else bad_field
   guard nonce == 0 else bad_field
   invoke cbor_int_at(scratch[1025,16], 0, amount, data_size) else bad_field
   invoke counter_delta_block(1, name, version, scratch[1025,data_size], 0, 1, scratch[321,320], field_size) else bad_field
-  invoke pn_equal(field, scratch[321,field_size]) else bad_field
+  pn_equal(field, scratch[321,field_size]) else bad_field
   present = 1
   prepare:
   invoke byte_fill(scratch[1233,357], 0, 357, 0) ?
@@ -110,13 +110,13 @@ fn pn_receive(old field_cid field root_cid root:bytes, edit scratch output:mutby
   bytes.load(base, old, 10) else invalid
   guard base <= 1 else invalid
   field_width = base *% 36
-  invoke pn_claim(field_cid, field, scratch[34,136], scratch[170,36]) else bad_field_cid
-  invoke pn_claim(root_cid, root, scratch[34,136], scratch[170,36]) else bad_root_cid
+  pn_claim(field_cid, field, scratch[34,136], scratch[170,36]) else bad_field_cid
+  pn_claim(root_cid, root, scratch[34,136], scratch[170,36]) else bad_root_cid
   invoke pn_keys(scratch[0,34]) ?
-  invoke pn_operands(field, scratch[0,34], ..) else bad_field
+  pn_operands(field, scratch[0,34], ..) else bad_field
   invoke document_counter_increment(old[11,59], old[70,name_width], delta, nonce, old[137,field_width], base, old[101,36], 1, scratch[321,320], scratch[641,384], scratch[1025,208], f, r) else bad_field
-  invoke pn_equal(field, scratch[321,f]) else bad_field
-  invoke pn_equal(root, scratch[641,r]) else bad_link
+  pn_equal(field, scratch[321,f]) else bad_field
+  pn_equal(root, scratch[641,r]) else bad_link
   invoke pn_seen(old[213,72], count, field_cid, known) ?
   if known != 1
     guard count < 2 else full

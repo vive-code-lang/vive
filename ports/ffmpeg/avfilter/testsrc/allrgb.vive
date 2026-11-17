@@ -83,10 +83,10 @@ private fn deliver(take frame, raw ctx pts count once key_flag interlaced pictur
     goto transfer
   invoke advance_limit(ctx, next_count) else cleanup
   transfer:
-  invoke emit(..) ?
+  emit(..) ?
   return
   cleanup:
-  invoke discard(frame) either
+  discard(frame) either
   result = bug
 
 fn allrgb_activate(ctx pts count duration num den once reset cached idle nomem eof key_flag interlaced picture bug) -> result
@@ -95,7 +95,7 @@ fn allrgb_activate(ctx pts count duration num den once reset cached idle nomem e
   if want != 0
     sign = duration >> 63
     guard sign == 0 else choose
-    invoke av_rescale_q_rnd(pts, num, den, 1, 1000000, 5, micros) else choose
+    av_rescale_q_rnd(pts, num, den, 1, 1000000, 5, micros) else choose
     sign = micros >> 63
     if sign == 0
       guard duration > micros else eof_reached
@@ -125,7 +125,7 @@ fn allrgb_activate(ctx pts count duration num den once reset cached idle nomem e
     acquired_frame:
     token = raw
     pack(frame, token)
-    invoke deliver(..) ?
+    deliver(..) ?
     return
   return idle
   exhausted:

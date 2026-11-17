@@ -11,7 +11,7 @@ places: word
 # plus padding. A terminal residual stops both channels at the same sample.
 private fn residual_value(data:bytes, edit state:mutbytes, edit cursor, limit cap channel stereo hybrid bitrate) -> value terminal
   let v after last
-  if try invoke wv_residual(data, state, cursor, .., bitrate, v, after, last)
+  if try wv_residual(data, state, cursor, .., bitrate, v, after, last)
     cursor = min(cap, after)
     return v, last
   return 0, 1
@@ -79,13 +79,13 @@ fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, s
     field = 0
   loop:
   guard count < samples else verify
-  invoke residual_value(data, entropy, primary, primary_limit, primary_cap, 0, .., a, last) ?
+  residual_value(data, entropy, primary, primary_limit, primary_cap, 0, .., a, last) ?
   guard last == 0 else terminal
   drop(last)
   if stereo == 0
     b = 0
     goto predict
-  invoke residual_value(data, entropy, primary, primary_limit, primary_cap, 1, .., b, last) ?
+  residual_value(data, entropy, primary, primary_limit, primary_cap, 1, .., b, last) ?
   guard last == 0 else terminal
   drop(last)
   predict:
@@ -100,10 +100,10 @@ fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, s
     guard stereo != 0 else advance
     store_sample(edit right, offset, mode, big, r)?
     goto advance
-  invoke emit_sample(side, left, offset, mode, extension, big, secondary, side_limit, side_cap, padding, l, extra, extra_width, mask_and, mask_or, shift, hybrid, lower, upper, .., crc2) else invalid
+  emit_sample(side, left, offset, mode, extension, big, secondary, side_limit, side_cap, padding, l, extra, extra_width, mask_and, mask_or, shift, hybrid, lower, upper, .., crc2) else invalid
   drop(l)
   guard stereo != 0 else advance
-  invoke emit_sample(side, right, offset, mode, extension, big, secondary, side_limit, side_cap, padding, r, extra, extra_width, mask_and, mask_or, shift, hybrid, lower, upper, .., crc2) else invalid
+  emit_sample(side, right, offset, mode, extension, big, secondary, side_limit, side_cap, padding, r, extra, extra_width, mask_and, mask_or, shift, hybrid, lower, upper, .., crc2) else invalid
   advance:
   drop(r)
   pos = pos +% 1 & 7

@@ -22,7 +22,7 @@ private fn sha1_schedule(edit ring:mutbytes, edit round value)
   let index part offset w
   w = 0
   part = 0
-  invoke sha1_schedule_at(.., w) ?
+  sha1_schedule_at(.., w) ?
   if !(round < 16)
     static for item in [3, 8, 14]
       index = round - item
@@ -44,7 +44,7 @@ private fn sha1_accumulate(context:mutbytes, offset, edit value)
 private fn sha1_round(edit ring:mutbytes, edit round, a, edit b, c d, edit e)
   let w f k temp
   w = 0
-  invoke sha1_schedule(.., w) ?
+  sha1_schedule(.., w) ?
   if !(round < 20)
     guard round < 40 -> parity1, late
     late:
@@ -83,7 +83,7 @@ fn sha1_compress_portable(edit context:mutbytes)
   # Five rounds rotate the working words back to their original positions.
   round = 0
   while round < 80
-    invoke sha1_round(context[28,64], ..) ?
+    sha1_round(context[28,64], ..) ?
     static for (source, target, value, field, lane) in [(e, a, b, c, d), (d, e, a, b, c), (c, d, e, a, b), (b, c, d, e, a)]
       round += 1
       invoke sha1_round(context[28,64], round, source, target, value, field, lane) ?

@@ -45,7 +45,7 @@ fn vector_into_slice<T>(edit iter:ref<VectorIntoIter<T>>) -> view:slice<T>@iter
 fn vector_into_remaining<T>(take iter) -> vec ! vec
   let cursor:compact<T>
   unpack(iter, cursor)
-  invoke compact_finish(cursor, vec) either
+  compact_finish(cursor, vec) either
 
 fn vector_into_release_empty<T>(take iter) ! iter
   let left vec
@@ -68,7 +68,7 @@ fn vector_drain<T>(take vec, first end) -> drain ! vec
   let cursor:compact<T>, inner:VectorIntoIter<T>
   buffer.len(size, vec)
   # [prefix, selected, tail] becomes [prefix, tail, selected].
-  invoke vector_rotate(.., end, size) ?
+  vector_rotate(.., end, size) ?
   keep = size -% (end -% first)
   compact.open(cursor, vec, keep) ?
   pack(inner, cursor)
@@ -82,7 +82,7 @@ fn vector_drain_len<T>(edit drain:ref<VectorDrain<T>>) -> n
 
 fn vector_drain_slice<T>(edit drain:ref<VectorDrain<T>>) -> view:slice<T>@drain
   inner = &drain.inner
-  if try invoke vector_into_slice(inner, view)
+  if try vector_into_slice(inner, view)
     drop(inner)
     return
   drop(inner)
@@ -101,10 +101,10 @@ fn vector_drain_finish_empty<T>(take drain) -> vec ! drain
   with move drain as inner
     invoke vector_into_len(inner, count) ?
     guard count == 0
-    invoke vector_into_remaining(inner, vec) either
+    vector_into_remaining(inner, vec) either
 
 fn vector_drain_close<T>(take drain) -> vec ! drain
   let item
-  while try invoke vector_drain_next(..)
+  while try vector_drain_next(..)
     drop(item)
-  invoke vector_drain_finish_empty(..) ?
+  vector_drain_finish_empty(..) ?

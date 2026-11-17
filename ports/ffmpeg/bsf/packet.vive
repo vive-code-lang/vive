@@ -33,7 +33,7 @@ private fn bsf_prefix_views(packet extra, frequency flags) -> prefix
   prefix = 0
 
 fn bsf_prefix(packet, at size, extra, start length frequency flags) -> prefix
-  invoke bsf_prefix_views(packet[at,size], extra[start,length], ..) ?
+  bsf_prefix_views(packet[at,size], extra[start,length], ..) ?
 
 private fn bsf_copy(src:bytes, dst:mutbytes)
   size = src.len

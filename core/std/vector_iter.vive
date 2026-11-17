@@ -35,7 +35,7 @@ private fn vector_iter_step<T>(edit vec, edit iter, reverse:word) -> item
     done:
 
 fn vector_iter_next<T>(edit vec, edit iter) -> item
-  invoke vector_iter_step(.., 0, item) ?
+  vector_iter_step(.., 0, item) ?
 
 fn vector_iter_next_back<T>(edit vec, edit iter) -> item
-  invoke vector_iter_step(.., 1, item) ?
+  vector_iter_step(.., 1, item) ?

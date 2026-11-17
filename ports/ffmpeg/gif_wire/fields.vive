@@ -46,7 +46,7 @@ fn gif_subblocks_end(data, start) -> after
 
 # Both identifiers carry the two-byte animation repeat count.
 fn gif_loop_application_id(data)
-  invoke gif_netscape_id(data) -> valid, animexts
+  gif_netscape_id(data) -> valid, animexts
   animexts:
   length = data.len
   eq(length, GifAppId.extent) ?

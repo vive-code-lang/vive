@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 226 / contract 238 — integrated frame calls and owning aliases
+
+Combine explicit frame-call spelling from peer draft225 with the independently qualified exact provider-alias addition. Preserve their distinct admission profiles and source/runtime pins; no native owning ABI or default convention change follows.
+
 ## Draft 225 / contract 237 — combine independent admission additions
 
 This edition preserves both parallel draft223/contract235 changes: exact owning-provider aliases and byte-pattern/ordered-guard support. Draft224 lexical-arithmetic support is also integrated, preserving its explicit checked/wrapping scopes and independent peer evidence. Alias runtime stays qualified at fe3a44bec, independently from later byte-pattern source.
@@ -7,6 +11,10 @@ This edition preserves both parallel draft223/contract235 changes: exact owning-
 ## Draft 223 / contract 235 — exact owning-provider aliases
 
 S-MODULE-014 admits a zero-binding forwarding declaration to an immediate public explicit provider with an existing stored owning outcome. It copies the exact checked contract and retains the one ordinary take-owner/scalar-extra gate. Bound arguments, authored-helper targets/chains and incoming owning outcomes remain excluded. Core uses the same calls, exit masks, variants and finalizers; no instruction, ABI, grant or native proof changes. Alias-specific qualification remains separate from earlier explicit-helper receipts.
+## Draft 225 / contract 237 — frame calls with visible signatures
+
+S-FRAME-001 resolves an ordinary procedure as a frame call when its explicit continuation, forwarding operands or operation condition select that convention. The physical argument positions, loan origins and refusal payloads retain their Core meaning.
+
 ## Draft 224 / contract 236 — explicit word arithmetic for logical procedures
 
 S-FRAME-001 admits a lexical choice of checked or wrapping 64-bit arithmetic. The frontend emits the existing Core word operations. Source modules choose their own semantics independently of the importer.
@@ -4248,3 +4256,4 @@ Interface review at `d6665cdd90e952819fb08e087b04e98a2c2e8023`: Reviewed merged 
 Interface review at `05c8773435f4444f39c76ec30e01cbaf4c617c2b`: Review lexical checked and wrapping word arithmetic in logical Surface procedures.
 
 Interface review at `f75ca7aa5d6b494342d7cd255949a3c898827bd0`: Reviewed combined explicit lexical arithmetic and provider-alias admission; preserve checked default, both explicit wrapping scopes and the fe3 alias runtime pin
+Interface review at `65c137e4fffd885dc7c0e30bf66456ec9c8014f8`: Review declared frame calls with explicit outcomes or forwarded places.

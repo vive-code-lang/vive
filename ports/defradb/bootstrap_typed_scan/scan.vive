@@ -40,7 +40,7 @@ fn typed_scan_next_visible(edit collection, edit cursor, inclusive) -> found han
     needle = &operand
     guard remaining != 0 else exhausted
     seek:
-    invoke typed_collection_next_visible(collection, next, ..) else exhausted
+    typed_collection_next_visible(collection, next, ..) else exhausted
     guard mode != 0 else accept
     invoke document_get(doc, key, resident) else missing
     if mode == 2
@@ -89,7 +89,7 @@ fn typed_scan_next(edit collection, edit cursor) -> found handle
 # A matched row may have an absent projected slot or an occupied null Field.
 fn typed_scan_project_visible(edit collection, edit handle, slot inclusive) -> projected:ref<Field>@collection
   let doc:ref<TypedDocument>
-  if try invoke typed_collection_get_visible(..)
+  if try typed_collection_get_visible(..)
     if try invoke document_get(doc, slot, projected)
       drop(doc)
       return
@@ -98,4 +98,4 @@ fn typed_scan_project_visible(edit collection, edit handle, slot inclusive) -> p
 
 fn typed_scan_project(edit collection, edit handle, slot) -> projected:ref<Field>@collection
   inclusive = 0
-  invoke typed_scan_project_visible(..) ?
+  typed_scan_project_visible(..) ?

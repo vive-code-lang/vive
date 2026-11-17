@@ -143,6 +143,6 @@ fn link_frame(input, at) -> start length
   guard marker == 0
   payload += 1
   size -= 1
-  invoke decode(input[payload,size], .., digest, digest_len, consumed) ?
+  decode(input[payload,size], .., digest, digest_len, consumed) ?
   guard status == 0, consumed == size
   return payload, size

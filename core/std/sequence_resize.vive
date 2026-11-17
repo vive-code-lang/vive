@@ -51,8 +51,8 @@ resource ResizeClone<C,T> collection:C seed:T remaining:word
 
 fn vector_resize<T>(take vec:Vector<T>, edit target, take seed) -> edit:ResizeClone<Vector<T>,T>, remaining ! vec, seed
   let growth:VectorResize<T>, need
-  invoke vector_resize_with(.., growth, need) ?
-  invoke vector_resize_finish(growth, vec) -> ready, ready
+  vector_resize_with(.., growth, need) ?
+  vector_resize_finish(growth, vec) -> ready, ready
   ready:
   remaining = need
   pack(edit, vec, seed, need)
@@ -60,8 +60,8 @@ fn vector_resize<T>(take vec:Vector<T>, edit target, take seed) -> edit:ResizeCl
 
 fn deque_resize<T>(take ring, edit target, take seed) -> edit:ResizeClone<Deque<T>,T>, remaining ! ring, seed
   let growth:DequeResize<T>, need
-  invoke deque_resize_with(.., growth, need) ?
-  invoke deque_resize_finish(growth, ring) -> ready, ready
+  deque_resize_with(.., growth, need) ?
+  deque_resize_finish(growth, ring) -> ready, ready
   ready:
   remaining = need
   pack(edit, ring, seed, need)

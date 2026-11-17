@@ -28,7 +28,7 @@ private fn realtext_fields(src, max fields fraction, edit state stamp)
     goto field
   if fraction != 0
     subtitle_scan_literal(src, edit pos, 46)?
-    invoke clock_field(.., 0, state, cs) ?
+    clock_field(.., 0, state, cs) ?
   total *= 100
   stamp = total + cs
 
@@ -38,15 +38,15 @@ fn realtext_clock(src, max) -> stamp effect
   let next signed large
   state = 0
   value = 0
-  invoke realtext_fields(.., 3, 1, state, value) -> done, three
+  realtext_fields(.., 3, 1, state, value) -> done, three
   three:
-  invoke realtext_fields(.., 3, 0, state, value) -> done, two_fraction
+  realtext_fields(.., 3, 0, state, value) -> done, two_fraction
   two_fraction:
-  invoke realtext_fields(.., 2, 1, state, value) -> done, two
+  realtext_fields(.., 2, 1, state, value) -> done, two
   two:
-  invoke realtext_fields(.., 2, 0, state, value) -> done, one
+  realtext_fields(.., 2, 0, state, value) -> done, one
   one:
-  invoke realtext_fields(.., 1, 1, state, value) -> done, fallback
+  realtext_fields(.., 1, 1, state, value) -> done, fallback
   fallback:
   invoke ascii_signed(src, 0, 10, next, signed, large) ?
   value = signed * 100
@@ -61,9 +61,9 @@ private fn subviewer_clock_part(src, edit pos, max follows, edit state millis wi
   static for field in [h, m, s, ms]
     field = 0
   static for field in [h, m]
-    invoke clock_field(.., 1, state, field) ?
+    clock_field(.., 1, state, field) ?
     subtitle_scan_literal(src, edit pos, 58)?
-  invoke clock_field(.., 1, state, s) ?
+  clock_field(.., 1, state, s) ?
   subtitle_scan_literal(src, edit pos, 46)?
   at = pos
   clock_field(src, edit pos, max, follows, edit state, edit ms)?
@@ -75,7 +75,7 @@ private fn subviewer_clock_part(src, edit pos, max follows, edit state millis wi
   millis += ms
 
 private fn subviewer_pair(src, edit pos, max follows, edit state begin end a b)
-  invoke subviewer_clock_part(.., 1, state, begin, a) ?
+  subviewer_clock_part(.., 1, state, begin, a) ?
   subtitle_scan_literal(src, edit pos, 44)?
   subviewer_clock_part(src, edit pos, max, follows, edit state, edit end, edit b)?
 
@@ -86,7 +86,7 @@ fn subviewer_event_clock(src, max) -> pts duration matched effect
   a = 0
   b = 0
   state = 0
-  invoke subviewer_pair(src, pos, max, 0, ..) else miss
+  subviewer_pair(src, pos, max, 0, ..) else miss
   guard a <= 3, b <= 3 else miss
   duration = (end - begin & 0xffffffff ^ 0x80000000) - 0x80000000
   pts = begin
@@ -110,7 +110,7 @@ fn subviewer_detect(src, max) -> score effect
   end = 0
   a = 0
   b = 0
-  invoke subviewer_pair(src, pos, max, 1, ..) else information
+  subviewer_pair(src, pos, max, 1, ..) else information
   bytes.load(c, src, pos) else information
   guard 0 < c else information
   score = 50

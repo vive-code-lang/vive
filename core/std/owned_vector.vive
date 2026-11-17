@@ -27,7 +27,7 @@ private fn vector_room<T>(edit vec)
   buffer.len(len, vec)
   buffer.capacity(cap, vec)
   if len >= cap
-    invoke vector_growth(..) ?
+    vector_growth(..) ?
     buffer.reserve(vec, next) ?
 
 # Reserve room for additional elements without changing the live prefix.
@@ -37,7 +37,7 @@ fn vector_reserve<T>(edit vec, additional)
   guard len <= required
   buffer.capacity(cap, vec)
   if required > cap
-    invoke vector_growth(..) -> choose, exact
+    vector_growth(..) -> choose, exact
     choose:
     guard required > next else reserve
     exact:
@@ -71,7 +71,7 @@ fn vector_insert<T>(edit vec, index, take item) ! item
   buffer.len(len, vec)
   guard index <= len
   invoke vector_room(vec) ?
-  invoke vector_insert_reserved(..) ?
+  vector_insert_reserved(..) ?
 
 # Open one vacancy at the requested element, then carry each unread owner
 # directly into that vacancy through the ordinary compaction library.
@@ -82,7 +82,7 @@ fn vector_remove<T>(edit vec, edit index) -> item
   compact.open(cur, vec, index) else absent
   compact.next(cur, item) -> finish, restore
   finish:
-  invoke compact_finish(..) either
+  compact_finish(..) either
   return
   restore:
   compact.close(vec, cur) -> absent, restore
@@ -125,7 +125,7 @@ fn vector_truncate<T>(edit vec, edit length)
 
 fn vector_clear<T>(edit vec)
   zero = 0
-  invoke vector_truncate(vec, zero) either
+  vector_truncate(vec, zero) either
 
 # Exchange one initialized element with the caller's live item. On refusal
 # the caller still holds its original item and the vector is unchanged.

@@ -23,7 +23,7 @@ fn vector_extract_if<T>(take vec, edit first, end) -> scan ! vec
 fn vector_retain<T>(take vec) -> scan ! vec
   first = 0
   buffer.len(n, vec)
-  invoke vector_extract_if(.., n, scan) ?
+  vector_extract_if(.., n, scan) ?
 
 # Read the next original slot before the caller decides whether to move it.
 fn vector_retain_probe<T>(edit scan:ref<VectorRetain<T>>) -> item:ref<T>@scan
@@ -67,16 +67,16 @@ fn vector_retain_omit<T>(take visit) -> scan ! scan
 
 fn vector_retain_keep<T>(edit scan)
   let visit item
-  invoke vector_retain_visit(..) ?
-  invoke vector_retain_refill(..) either
+  vector_retain_visit(..) ?
+  vector_retain_refill(..) either
 
 fn vector_retain_remove<T>(edit scan) -> item
   let visit
-  invoke vector_retain_visit(..) ?
-  invoke vector_retain_omit(..) either
+  vector_retain_visit(..) ?
+  vector_retain_omit(..) either
 
 # Recover the untouched prefix, kept elements and every unvisited suffix owner.
 fn vector_retain_finish<T>(take scan) -> vec ! vec
   let cursor:compact<T>, left
   unpack(scan, ..)
-  invoke compact_finish(cursor, vec) either
+  compact_finish(cursor, vec) either

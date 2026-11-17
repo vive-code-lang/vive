@@ -10,7 +10,7 @@ fn observe(val x) -> first second ! first second
   first, second = pair(x)?
 
 fn observe_choice(val x) -> first second ! first second
-  if try invoke pair(first, x, second)
+  if try pair(first, x, second)
     return
   fail
 
@@ -30,7 +30,7 @@ fn recover_owned(val x:word) -> result:word
   left = x
   right = 1
   pack(pair, left, right)
-  invoke bump(..) ?
+  bump(..) ?
   view = &pair
   let field:ref<word>
   field = first_field(view)?

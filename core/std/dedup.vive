@@ -39,7 +39,7 @@ private fn first_duplicate<T>(edit data:ref<Vector<T>>) -> start
 fn vector_dedup<T>(edit vec:Vector<T>)
   let cur:compact<T>, first item:T, same start
   whole = &vec
-  invoke first_duplicate(whole, start) else unique
+  first_duplicate(whole, start) else unique
   drop(whole)
   compact.open(cur, vec, start) else refused
   compact.next(cur, first) else finish
@@ -61,13 +61,13 @@ fn vector_dedup<T>(edit vec:Vector<T>)
   drop(prior)
   compact.keep(cur, first) else held_first
   finish:
-  invoke compact_finish(..) either
+  compact_finish(..) either
   return
   held_both:
   drop(item)
   held_first:
   drop(first)
-  invoke compact_finish(..) -> refused, refused
+  compact_finish(..) -> refused, refused
   refused:
   fail
   unique:

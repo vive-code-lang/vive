@@ -22,7 +22,7 @@ fn ff_packet_take(take item) -> packet status flags
 
 private fn finish(take item, corrupt) -> result
   let packet status flags
-  invoke ff_packet_take(..) ?
+  ff_packet_take(..) ?
   flags &= corrupt ^ 0xffffffffffffffff
   stream = 0
   invoke publish(packet, flags, stream) ?
@@ -30,5 +30,5 @@ private fn finish(take item, corrupt) -> result
 
 fn ff_packet_read(io packet size corrupt) -> result
   let pending:PacketRead
-  invoke ff_packet_receive(.., pending) ?
-  invoke finish(pending, ..) ?
+  ff_packet_receive(.., pending) ?
+  finish(pending, ..) ?

@@ -15,7 +15,7 @@ fn cbor_head(major value, output:mutbytes) -> written
   let size
   guard major < 7
   capacity = output.len
-  invoke cbor_head_size(..) ?
+  cbor_head_size(..) ?
   guard size <= capacity
   initial = major <<% 5
   if size != 1

@@ -106,7 +106,7 @@ private fn mkv_lace_table(edit dst, edit cursor, sizes:span, mode emit, edit tot
       goto next
     if i == 0
       value = size
-      invoke mkv_number_width(..) ?
+      mkv_number_width(..) ?
       goto encoded
     mkv_lace_delta(prev, size, edit width, edit value)?
     encoded:

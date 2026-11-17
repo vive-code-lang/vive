@@ -198,11 +198,11 @@ fn imagepipe_xwd: imagepipe_signatures
   bytes.read(v, src, 28, u32be) else miss
   guard v <= 1 else miss
   bytes.read(v, src, 32, u32be) else miss
-  invoke imagepipe_xwd_unit(v) else miss
+  imagepipe_xwd_unit(v) else miss
   bytes.read(v, src, 36, u32be) else miss
   guard v <= 1 else miss
   bytes.read(pad, src, 40, u32be) else miss
-  invoke imagepipe_xwd_unit(pad) else miss
+  imagepipe_xwd_unit(pad) else miss
   bytes.read(bpp, src, 44, u32be) else miss
   guard 0 < bpp, bpp <= 32 else miss
   bytes.read(v, src, 68, u32be) else miss

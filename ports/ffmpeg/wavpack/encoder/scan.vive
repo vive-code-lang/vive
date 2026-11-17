@@ -27,7 +27,7 @@ arithmetic wrapping
 fn wv_shift_plane(edit plane:mutbytes, size shift big)
   at = 0
   while at < size
-    invoke read_u32_order(plane, at, ..) ?
+    read_u32_order(plane, at, ..) ?
     sar(value, value, shift, 32)
     value &= 0xffffffff
     write_u32_order(plane, at, big, value)?

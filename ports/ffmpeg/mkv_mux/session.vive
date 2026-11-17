@@ -69,7 +69,7 @@ private fn mkv_emit(take packet:MkvQueuedPacket, track pts base key size fresh s
   unpack(packet, writer, h)
   unpack(writer, job)
   if fresh != 0
-    invoke mkv_close_cluster(job) else discard
+    mkv_close_cluster(job) else discard
     invoke io_cluster(job, base) else discard
   # The transport consumes the native reference on both exits.
   invoke io_block(job, h, track, pts, base, key, size, block_at) else refused
@@ -93,10 +93,10 @@ private fn mkv_one(edit writer, track)
   pack(writer, job)
   pack(packet, writer, h)
   guard track == 2, size == 0 else timestamp
-  invoke mkv_discard(..) ?
+  mkv_discard(..) ?
   return
   timestamp:
-  invoke mkv_end_tick(prior_track, .., track_ticks) else discard
+  mkv_end_tick(prior_track, .., track_ticks) else discard
   if prior < track_ticks
     ticks = track_ticks
     goto kind
@@ -107,11 +107,11 @@ private fn mkv_one(edit writer, track)
     goto choose
   video_key = 0
   choose:
-  invoke mkv_cluster_plan(active, base, bytes, pts, video_key, ..) else discard
-  invoke mkv_emit(packet, track, pts, next_base, key, size, fresh, seekable, ..) ?
+  mkv_cluster_plan(active, base, bytes, pts, video_key, ..) else discard
+  mkv_emit(packet, track, pts, next_base, key, size, fresh, seekable, ..) ?
   return
   discard:
-  invoke mkv_discard(..) -> failed, failed
+  mkv_discard(..) -> failed, failed
   restore:
   pack(writer, job)
   failed:
@@ -144,11 +144,11 @@ private fn mkv_drain_held(edit writer, video_done audio_done) -> completed
 fn mkv_drain(ticket video_done audio_done) -> completed
   let writer done
   terminal = 0
-  invoke mkv_claim(..) ?
-  if try invoke mkv_drain_held(.., done)
-    invoke mkv_release(..) ?
+  mkv_claim(..) ?
+  if try mkv_drain_held(.., done)
+    mkv_release(..) ?
     return done
-  invoke mkv_release(..) either
+  mkv_release(..) either
   fail
 
 private fn mkv_patch(edit writer)
@@ -176,12 +176,12 @@ fn mkv_finish(ticket) -> complete
   v_end = 1
   a_end = 1
   terminal = 1
-  invoke mkv_claim(..) ?
-  invoke mkv_drain_held(writer, v_end, a_end, done) else leave
+  mkv_claim(..) ?
+  mkv_drain_held(writer, v_end, a_end, done) else leave
   guard done == 1 else leave
-  invoke mkv_patch(writer) else leave
-  invoke mkv_release(..) ?
+  mkv_patch(writer) else leave
+  mkv_release(..) ?
   return 1
   leave:
-  invoke mkv_release(..) either
+  mkv_release(..) either
   fail

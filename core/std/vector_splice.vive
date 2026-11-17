@@ -51,14 +51,14 @@ fn vector_splice<T>(take vec:Vector<T>, val first, val stop, take replacement:Ve
   invoke vector_rotate(vec, stop, length, end) else rotate
   drain:
   cut = 0
-  invoke vector_drain(replacement, cut, removed, drain) else drain
+  vector_drain(replacement, cut, removed, drain) else drain
   mode = 0
   pack(splice, drain, vec, cut, mode)
   return
 
 fn vector_splice_len<T>(edit splice:ref<VectorSplice<T>>) -> count
   drain = &splice.removed
-  if try invoke vector_drain_len(drain, count)
+  if try vector_drain_len(drain, count)
     drop(drain)
     return
   drop(drain)
@@ -68,11 +68,11 @@ places splice:VectorSplice<T>
 
 fn vector_splice_next<T>(edit splice) -> item:T
   with edit splice as drain other cut mode
-    invoke vector_drain_next(..) ?
+    vector_drain_next(..) ?
 
 fn vector_splice_next_back<T>(edit splice) -> item:T
   with edit splice as drain other cut mode
-    invoke vector_drain_next_back(..) ?
+    vector_drain_next_back(..) ?
 
 fn vector_splice_finish_empty<T>(take splice) -> vec:Vector<T> ! splice
   let recovered:Vector<T>
@@ -85,7 +85,7 @@ fn vector_splice_finish_empty<T>(take splice) -> vec:Vector<T> ! splice
     move(recovered, vec)
     buffer.len(middle, vec)
     append:
-    invoke vector_append(vec, other) else append
+    vector_append(vec, other) else append
     buffer.len(end, vec)
     rotate:
     invoke vector_rotate(vec, cut, middle, end) else rotate
@@ -95,6 +95,6 @@ fn vector_splice_finish_empty<T>(take splice) -> vec:Vector<T> ! splice
 # A caller with mandatory elements must consume the removed owners itself.
 fn vector_splice_close<T>(take splice) -> vec:Vector<T> ! splice
   let item:T
-  while try invoke vector_splice_next(..)
+  while try vector_splice_next(..)
     drop(item)
-  invoke vector_splice_finish_empty(..) ?
+  vector_splice_finish_empty(..) ?

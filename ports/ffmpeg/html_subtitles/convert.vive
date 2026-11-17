@@ -57,7 +57,7 @@ private fn open_font(job, edit stack:mutbytes, depth, params:bytes, n max)
   i = 0
   while i < n
     j = n - i
-    invoke html_attr(params[i,j], .., start, count, number) ?
+    html_attr(params[i,j], .., start, count, number) ?
     off = i + start
     if kind == 1
       at = dst + 128
@@ -195,7 +195,7 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
       guard depth < 15 else eaten
       tmp = len - param
       width = tmp + 1
-      invoke open_font(.., buf[param,width], tmp, max) ?
+      open_font(.., buf[param,width], tmp, max) ?
       depth += 1
       goto eaten
     guard 0 < depth else eaten

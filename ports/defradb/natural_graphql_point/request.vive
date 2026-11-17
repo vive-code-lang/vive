@@ -172,7 +172,7 @@ private fn point_fields(src, at, edit out, first) -> next written
   guard ch != 125 else done
   field:
   invoke graphql_selection(src, pos, key, width, field, size, after) ?
-  invoke point_insert(src[key,width], src[field,size], .., used, end) ?
+  point_insert(src[key,width], src[field,size], .., used, end) ?
   current = after
   used = end
   ordinal += 1
@@ -199,7 +199,7 @@ private fn point_graphql(src, selector_width, edit out) -> written
   capacity = out.len
   guard 0 < capacity
   room = capacity - 1
-  invoke point_root(.., field, size, after, out[1,room], following, used, flags) ?
+  point_root(.., field, size, after, out[1,room], following, used, flags) ?
   invoke graphql_operation_end(src, following) ?
   out[0] = flags
   written = used + 1
@@ -217,6 +217,6 @@ fn natural_graphql_point_request(json:bytes, edit work plan:mutbytes) -> written
   invoke graphql_request_query(json, work, plan, width, selector_width, parsed) ?
   if parsed != 0
     return 0, parsed
-  if try invoke point_graphql(work[0,width], selector_width, plan, result)
+  if try point_graphql(work[0,width], selector_width, plan, result)
     return result, 0
   return 0, 1

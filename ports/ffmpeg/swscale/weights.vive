@@ -117,7 +117,7 @@ private fn weight_raw(edit table:owner, edit src, dst step, edit mode, fs pitch 
     if !(step <= 65536)
       diff = diff * dst
       divmod(diff, unused, diff, src) ?
-    invoke weight_kernel(diff, .., coef) ?
+    weight_kernel(diff, .., coef) ?
     cell = base + j
     cell = cell + 1
     table[cell] = coef
@@ -274,7 +274,7 @@ private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one pha
   i = dst
   while i != 0
     i = i -% 1
-    invoke weight_raw(.., count) ?
+    weight_raw(.., count) ?
     select.lt(largest, largest, count, count, largest)
     drop(count)
   if one == 16384
@@ -292,7 +292,7 @@ private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one pha
   i = 0
   while i < dst
     base = i *% pitch
-    invoke weight_normalize(.., largest, base, one) else release
+    weight_normalize(.., largest, base, one) else release
     i = i +% 1
   drop(work)
   taps = largest
@@ -305,10 +305,10 @@ private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one pha
 # before publishing either the table or its dimensions.
 fn sws_axis_phase(edit src dst step mode unit phase) -> plan:owner, pitch taps
   let fs, row, count, n, working:owner
-  invoke sws_weight_shape(.., row) ?
+  sws_weight_shape(.., row) ?
   n = dst *% row
   owner.new(working, n) ?
-  if try invoke sws_weights(working, .., row, unit, phase, count)
+  if try sws_weights(working, .., row, unit, phase, count)
     move(working, plan)
     pitch = row
     taps = count
@@ -319,4 +319,4 @@ fn sws_axis_phase(edit src dst step mode unit phase) -> plan:owner, pitch taps
 fn sws_axis(edit src dst step mode unit) -> plan:owner, pitch taps
   let phase
   phase = step -% 65536
-  invoke sws_axis_phase(..) ?
+  sws_axis_phase(..) ?

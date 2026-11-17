@@ -20,7 +20,7 @@ fn vector_append<T>(edit vec donor:Vector<T>)
   guard count != 0 else done
   invoke vector_reserve(vec, count) ?
   compact.open(cursor, donor)
-  invoke move_reserved(cursor, vec, donor) -> done, done
+  move_reserved(cursor, vec, donor) -> done, done
   done:
 
 fn vector_split_off<T>(edit vec, edit at:word) -> suffix:Vector<T>
@@ -30,7 +30,7 @@ fn vector_split_off<T>(edit vec, edit at:word) -> suffix:Vector<T>
   count = len -% at
   buffer.init(suffix, count) else refused
   compact.open(cursor, vec, at) else release
-  invoke move_reserved(cursor, suffix, vec) either
+  move_reserved(cursor, suffix, vec) either
   return
   release:
   buffer.release_empty(suffix) -> refused, release

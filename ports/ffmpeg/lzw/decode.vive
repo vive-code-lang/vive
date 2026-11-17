@@ -274,4 +274,4 @@ fn lzw_decode_tail(edit state, src) -> consumed
 # Keep the persisted control fields, 4,096 dictionary entries and reverse
 # stack in one owner. The checker verifies their three fixed, disjoint views.
 fn lzw_decode(edit state, src, edit dst) -> produced
-  invoke lzw_decode_rows(state[0,24], state[32,49152], state[49184,4096], ..) ?
+  lzw_decode_rows(state[0,24], state[32,49152], state[49184,4096], ..) ?

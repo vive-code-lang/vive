@@ -13,7 +13,7 @@ places: word
 
 fn map_init(%Map.empty) -> %Map
   key = 0
-  invoke map_with_capacity() -> ready, refused
+  map_with_capacity() -> ready, refused
   ready:
   return
   refused:
@@ -59,7 +59,7 @@ private fn map_address(mask group, edit pos, shift, edit tmp)
 
 signature map_signature(edit data, key value mask hash, edit group pos shift tag bits tmp ctrl)
 private fn map_seek: map_signature
-  invoke map_hash(..) ?
+  map_hash(..) ?
   tag = (hash >> 57) +% 128
   group = hash & mask
   probe:
@@ -74,7 +74,7 @@ private fn map_seek: map_signature
   while bits != 0
     ctz(shift, bits)
     shift &= 56
-    invoke map_address(..) ?
+    map_address(..) ?
     load(tmp, data, pos) ?
     guard tmp != hash else found
     tmp = bits -% 1
@@ -112,7 +112,7 @@ private fn map_place: map_signature
   tmp = tag <<% shift
   ctrl ^= tmp
   store(data, pos, ctrl) ?
-  invoke map_address(..) ?
+  map_address(..) ?
   store(data, pos, hash) ?
   pos +%= 1
   store(data, pos, value) ?
@@ -147,7 +147,7 @@ private fn map_grow cold(%Map)
       load(hash, old, pos) else discard
       pos +%= 1
       load(value, old, pos) else discard
-      invoke map_place() else discard
+      map_place() else discard
       tmp = lanes -% 1
       lanes &= tmp
     scan +%= 1
@@ -183,7 +183,7 @@ fn map_put(%Map)
   return
 
 fn map_get(%Map)
-  invoke map_seek() else failed
+  map_seek() else failed
   guard bits == 0 -> failed, found
   found:
   pos += 1
@@ -193,7 +193,7 @@ fn map_get(%Map)
   fail
 
 fn map_erase(%Map)
-  invoke map_seek() else failed
+  map_seek() else failed
   guard bits == 0 -> failed, found
   found:
   pos += 1

@@ -44,7 +44,7 @@ fn html_attr(text:bytes, max) -> next kind offset width number
   if code == 1
     number_pos = p
     status = 0
-    invoke subtitle_scan_decimal(text, number_pos, 0, max, 0, status, value) -> parsed, refused
+    subtitle_scan_decimal(text, number_pos, 0, max, 0, status, value) -> parsed, refused
     parsed:
     invoke scan_state(status) ?
     value &= 0xffffffff

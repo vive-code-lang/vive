@@ -13,10 +13,33 @@ private def forwardPlaces (site : Token) (args fields : List String) : Compile (
     problem site "expected one forwarded argument range within the declared places"
   return before ++ (fields.drop before.length).take (fields.length-before.length-after.length) ++ after
 
+/-- An explicit outcome edge or a forwarded place range selects the physical
+    calling convention. A range inside a view projection remains an expression. -/
+def physicalArguments : Compile Bool := do
+  let cursor := (← get).cursor
+  let ts := cursor.tokens
+  let mut i := cursor.pos + 1
+  while ts[i]?.any (fun t => t.text != "(" && t.text != ";" && t.text != "<eof>") do i := i+1
+  unless ts[i]?.any (·.text == "(") do return false
+  let mut depth := 1
+  i := i+1
+  while i < ts.size do
+    let t := ts[i]!.text
+    if t == ".." && depth == 1 && ["(",","].contains ts[i-1]!.text &&
+        ts[i+1]?.any (fun n => n.text == ")" || n.text == ",") then return true
+    if ["(","["].contains t then depth := depth+1
+    if [")","]"].contains t then
+      depth := depth-1
+      if depth == 0 then return ts[i+1]?.any (fun n => ["else","->","either"].contains n.text)
+    if t == ";" || t == "<eof>" then return false
+    i := i+1
+  return false
+
 def operationHead : Compile (Site × List String) := do
   let start ← peek
-  let invoke ← accept "invoke"
+  let explicit ← accept "invoke"
   let op ← wordsUntil ["("]
+  let invoke := explicit || ((← get).logical.isSome && (← get).calls.contains (Source.Targets.name op))
   let args ← arguments
   let raw ← if invoke && args.contains ".." then do
     let some call ← lookupCall (start.toSite.token op) | problem start s!"unknown signature for {op}"

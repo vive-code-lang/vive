@@ -9,7 +9,7 @@ places: word
 # immediately resumes encoding from the same quantized value as the decoder.
 private fn history_one(dst:mutbytes, edit pos, edit passes:mutbytes, source big)
   let value log restore
-  invoke read_u32_order(passes, source, ..) ?
+  read_u32_order(passes, source, ..) ?
   sign = value >> 31
   if sign != 0
     number = 0 -% value & 0xffffffff
@@ -38,7 +38,7 @@ fn wv_history_record(edit dst passes:mutbytes, count stride flags big) -> used
   shape = 0
   term = 0
   if count != 0
-    invoke read_u32_order(passes, 4, ..) ?
+    read_u32_order(passes, 4, ..) ?
     term = value
     drop(value)
     if (term >> 31) != 0
@@ -64,14 +64,14 @@ fn wv_history_record(edit dst passes:mutbytes, count stride flags big) -> used
   select:
   if shape == 1
     static for index in [16, 48]
-      invoke history_one(.., index, big) ?
+      history_one(.., index, big) ?
     goto later
   if shape == 2
     static for index in [16, 20]
-      invoke history_one(.., index, big) ?
+      history_one(.., index, big) ?
     guard channels != 1 else later
     static for index in [48, 52]
-      invoke history_one(.., index, big) ?
+      history_one(.., index, big) ?
     goto later
   i = 0
   while i < term

@@ -34,12 +34,12 @@ static for (kind, value) in [(split, 0), (rsplit, 1)]
 fn slice_splitn<T>(edit data, limit) -> it:SliceSplit<T,SplitAtMost>@data
   yes = 1
   no = 0
-  invoke split_open(.., no, yes, it) ?
+  split_open(.., no, yes, it) ?
 
 fn slice_rsplitn<T>(edit data, limit) -> it:SliceSplit<T,SplitAtMost>@data
   reverse = 1
   capped = 1
-  invoke split_open(.., reverse, capped, it) ?
+  split_open(.., reverse, capped, it) ?
 
 private fn split_scan<T,D>(data, take it, other) -> scan ! it
   let first end left reverse capped
@@ -56,10 +56,10 @@ private fn split_scan<T,D>(data, take it, other) -> scan ! it
     fail
 
 fn slice_split_next<T,D>(edit data, take it) -> scan ! it
-  invoke split_scan(.., 0, scan) ?
+  split_scan(.., 0, scan) ?
 
 fn slice_split_next_back<T>(edit data, take it:SliceSplit<T,SplitBothEnds>@data) -> scan:SplitScan<T,SplitBothEnds>@data ! it
-  invoke split_scan(.., 1, scan) ?
+  split_scan(.., 1, scan) ?
 
 arithmetic wrapping
 
@@ -158,7 +158,7 @@ private fn split_equal_part<T,D>(edit data, edit it, edit needle, other) -> part
   finish:
   pack(bounds, first, end, left, reverse, capped)
   pack(scan, bounds, pos, ..)
-  invoke slice_split_finish(..) -> done, restore
+  slice_split_finish(..) -> done, restore
   done:
   return
   restore:
@@ -171,7 +171,7 @@ private fn split_equal_part<T,D>(edit data, edit it, edit needle, other) -> part
   fail
 
 fn slice_split_next_equal<T,D>(edit data, edit it, edit needle) -> part
-  invoke split_equal_part(.., 0, part) ?
+  split_equal_part(.., 0, part) ?
 
 fn slice_split_next_back_equal<T>(edit data, edit it:SliceSplit<T,SplitBothEnds>@data, edit needle) -> part
-  invoke split_equal_part(.., 1, part) ?
+  split_equal_part(.., 1, part) ?

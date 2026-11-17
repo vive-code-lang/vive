@@ -161,25 +161,25 @@ private fn chomp6(edit dst, edit pos level factor older previous current)
 private fn byte3(edit dst, edit pos index level, byte)
   current = 0
   code = byte & 7
-  invoke table_delta(.., 0, current) ?
+  table_delta(.., 0, current) ?
   chomp3(edit dst, edit pos, edit level, edit current)?
   code = byte >> 3 & 3
-  invoke table_delta(.., 1, current) ?
+  table_delta(.., 1, current) ?
   chomp3(edit dst, edit pos, edit level, edit current)?
   code = byte >> 5
-  invoke table_delta(.., 0, current) ?
+  table_delta(.., 0, current) ?
   chomp3(edit dst, edit pos, edit level, edit current)?
 
 private fn byte6(edit dst, edit pos index level factor older previous, byte)
   current = 0
   code = byte >> 5
-  invoke table_delta(.., 0, current) ?
+  table_delta(.., 0, current) ?
   chomp6(edit dst, edit pos, edit level, edit factor, edit older, edit previous, edit current)?
   code = byte >> 3 & 3
-  invoke table_delta(.., 1, current) ?
+  table_delta(.., 1, current) ?
   chomp6(edit dst, edit pos, edit level, edit factor, edit older, edit previous, edit current)?
   code = byte & 7
-  invoke table_delta(.., 0, current) ?
+  table_delta(.., 0, current) ?
   chomp6(edit dst, edit pos, edit level, edit factor, edit older, edit previous, edit current)?
 
 fn mace_channels(channels)

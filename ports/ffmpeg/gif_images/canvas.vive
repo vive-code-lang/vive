@@ -116,7 +116,7 @@ fn gif_paint_row(edit canvas:mutbytes, first pitch left top width height ordinal
   dx = left << 2
   bytes = width << 2
   at = byte_row_offset(first, n, pitch, absolute, dx, bytes)?
-  invoke gif_expand_row(indices[0,width], .., canvas[at,bytes]) ?
+  gif_expand_row(indices[0,width], .., canvas[at,bytes]) ?
 
 # Frames returned by a custom allocator may share a storage object. Their
 # active rows must remain separate while the consumer retains the old frame.

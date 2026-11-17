@@ -73,19 +73,19 @@ private fn mc_filter(source, at sx sy unit a b c d) -> value
   drop(sample)
   if b != 0
     pos = at +% sx
-    invoke mc_load(source, .., sample) ?
+    mc_load(source, .., sample) ?
     sample = b *% sample
     total +%= sample
     drop(sample)
   if c != 0
     pos = at +% sy
-    invoke mc_load(source, .., sample) ?
+    mc_load(source, .., sample) ?
     sample = c *% sample
     total +%= sample
     drop(sample)
   if d != 0
     pos = at +% sy +% sx
-    invoke mc_load(source, .., sample) ?
+    mc_load(source, .., sample) ?
     sample = d *% sample
     total +%= sample
   total +%= 32

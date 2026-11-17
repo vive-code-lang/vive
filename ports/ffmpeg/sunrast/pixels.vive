@@ -64,7 +64,7 @@ fn sun_decode_row(src, edit dst, at held seed len pitch expand rle) -> next left
   left = held
   value = seed
   if rle == 0
-    invoke sun_literals(src[at,pitch], dst, 0, ..) ?
+    sun_literals(src[at,pitch], dst, 0, ..) ?
     next = at + pitch
     return
   col = 0
@@ -77,7 +77,7 @@ fn sun_decode_row(src, edit dst, at held seed len pitch expand rle) -> next left
       limit = min(limit, other)
       invoke byte_find(src[next,limit], 0, 128, n) ?
       if n != 0
-        invoke sun_literals(src[next,n], ..) ?
+        sun_literals(src[next,n], ..) ?
         col += n
         next += n
         drop(n)

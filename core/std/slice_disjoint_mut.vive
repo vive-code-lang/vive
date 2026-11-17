@@ -13,10 +13,10 @@ fn slice_get_disjoint_inclusive_mut<P,T>(edit child, val a b c d, edit state)
   guard a <= b, c <= d, b < n, d < n
   end_a = b +% 1
   end_c = d +% 1
-  invoke slice_get_disjoint_mut(.., end_a, c, end_c, state) ?
+  slice_get_disjoint_mut(.., end_a, c, end_c, state) ?
 
 fn slice_get_disjoint_indices_mut<P,T>(edit child, val a b, edit state)
-  invoke slice_get_disjoint_inclusive_mut(.., a, b, b, state) ?
+  slice_get_disjoint_inclusive_mut(.., a, b, b, state) ?
 
 # Both visitors receive the singleton first and its disjoint remainder second.
 fn slice_split_first_mut<P,T>(edit child, edit state)

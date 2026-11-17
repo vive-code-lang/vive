@@ -43,7 +43,7 @@ fn document_inherit(source:ref<TypedDocument>, edit scratch:mutbytes, take draft
   slots.has(owned, pos) -> advance, copy_field
   copy_field:
   slots.borrow(original, fields, pos) else discard
-  invoke field_copy(original, scratch, cloned) else copy_failed
+  field_copy(original, scratch, cloned) else copy_failed
   drop(original)
   slots.put(owned, pos, cloned) else put_failed
   advance:
@@ -69,4 +69,4 @@ fn document_copy(edit source:ref<TypedDocument>, edit scratch:mutbytes) -> copy:
   slots.capacity(capacity, fields)
   drop(fields)
   invoke document_new(capacity, copy) ?
-  invoke document_inherit(.., copy) ?
+  document_inherit(.., copy) ?

@@ -70,7 +70,7 @@ fn bits_read: bits_signature
   guard bit == 0 -> done, failed
   fallback:
   guard width <= 8 else next
-  invoke bits_peek_u8(.., small_value) else failed
+  bits_peek_u8(.., small_value) else failed
   value = small_value
   pos +%= width
   return
@@ -107,7 +107,7 @@ fn bits_read_bounded(src, edit pos, limit width) -> value
 # Move the field's sign bit to bit 63 and shift it back arithmetically.
 # A successful zero-width read already has value zero.
 fn bits_signed: bits_signature
-  invoke bits_read(.., raw) ?
+  bits_read(.., raw) ?
   shift = 64 -% width
   raw <<%= shift
   sar(value, raw, shift, 64)
@@ -177,14 +177,14 @@ fn bits_unary_bounded(src, edit pos, maximum) -> value
   let ready
   cur = pos
   zeros = 0
-  invoke bits_unary_continue(src, cur, ..) ?
+  bits_unary_continue(src, cur, ..) ?
   guard ready == 1
   pos = cur
   return zeros
 
 fn bits_unary(src, edit pos) -> value
   maximum = 0xffffffffffffffff
-  invoke bits_unary_bounded(..) -> done, failed
+  bits_unary_bounded(..) -> done, failed
   done:
   return
   failed:

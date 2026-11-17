@@ -7,7 +7,7 @@ fn backward_next_export(edit data:owner) -> result:word ! result
   load(result, data, 1) else refused
   load(indexed, data, 2) else refused
   load(count, data, 3) else refused
-  invoke backward_next(with, bounded, result, indexed, count, action) -> done, failed
+  backward_next(with, bounded, result, indexed, count, action) -> done, failed
   done:
   move(action, result)
   return

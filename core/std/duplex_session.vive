@@ -25,23 +25,23 @@ fn dialog_right<Tag,Element,L,R,Out,In>(take tail:DialogPlan<L,R,Out,In>) -> pla
 
 fn dialog_open<L,R,Out,In>(take plan:DialogPlan<L,R,Out,In>) -> left:DialogPeer<L,Out,In>, right:DialogPeer<R,In,Out> ! plan
   let tx:SessionSender<Out>, rx:SessionReceiver<Out>, back_tx:SessionSender<In>, back_rx:SessionReceiver<In>
-  invoke session_open(..) ?
-  invoke session_open(back_tx, back_rx) else close_first_sender
+  session_open(..) ?
+  session_open(back_tx, back_rx) else close_first_sender
   drop(plan)
   pack(left, tx, back_rx)
   pack(right, back_tx, rx)
   return
   # Neither end of the fresh, empty first queue has been published.
   close_first_sender:
-  invoke session_abort_sender(tx) else close_first_sender
+  session_abort_sender(tx) else close_first_sender
   close_first_receiver:
-  invoke session_abort_receiver(rx) else close_first_receiver
+  session_abort_receiver(rx) else close_first_receiver
   fail
 
 fn dialog_send<Tag,Element,Tail,Out,In>(take peer:DialogPeer<DialogSend<Tail>,SessionNext<Tag,Element,Out>,In>, take message, wait:word) -> next:DialogPeer<Tail,Out,In> ! peer message
   let tx:SessionSender<SessionNext<Tag,Element,Out>>, rx:SessionReceiver<In>, advanced:SessionSender<Out>
   unpack(peer, tx, rx)
-  if try invoke session_send(.., advanced)
+  if try session_send(.., advanced)
     pack(next, advanced, rx)
     return
   pack(peer, tx, rx)
@@ -50,7 +50,7 @@ fn dialog_send<Tag,Element,Tail,Out,In>(take peer:DialogPeer<DialogSend<Tail>,Se
 fn dialog_receive<Tag,Element,Tail,Out,In>(take peer:DialogPeer<DialogReceive<Tail>,Out,SessionNext<Tag,Element,In>>, wait:word) -> next:DialogPeer<Tail,Out,In>, message ! peer
   let tx:SessionSender<Out>, rx:SessionReceiver<SessionNext<Tag,Element,In>>, advanced:SessionReceiver<In>
   unpack(peer, tx, rx)
-  if try invoke session_receive(.., advanced, message)
+  if try session_receive(.., advanced, message)
     pack(next, tx, advanced)
     return
   pack(peer, tx, rx)
@@ -60,20 +60,20 @@ fn dialog_receive<Tag,Element,Tail,Out,In>(take peer:DialogPeer<DialogReceive<Ta
 fn dialog_stop<Turn,Out,In>(take peer:DialogPeer<Turn,Out,In>) -> drain:DialogDrain<In> ! peer
   let tx:SessionSender<Out>, rx:SessionReceiver<In>
   unpack(peer, tx, rx)
-  if try invoke session_abort_sender(tx)
+  if try session_abort_sender(tx)
     pack(drain, rx)
     return
   pack(peer, tx, rx)
   fail
 
 fn dialog_finish(take peer:DialogPeer<DialogEnd,SessionEnd,SessionEnd>) -> drain:DialogDrain<SessionEnd> ! peer
-  invoke dialog_stop(..) ?
+  dialog_stop(..) ?
 
 fn dialog_drain<Tag,Element,In>(take drain:DialogDrain<SessionNext<Tag,Element,In>>) -> next:DialogDrain<In>, message ! drain
   let rx:SessionReceiver<SessionNext<Tag,Element,In>>, advanced:SessionReceiver<In>
   unpack(drain, rx)
   wait = 0
-  if try invoke session_receive(.., advanced, message)
+  if try session_receive(.., advanced, message)
     pack(next, advanced)
     return
   pack(drain, rx)
@@ -82,7 +82,7 @@ fn dialog_drain<Tag,Element,In>(take drain:DialogDrain<SessionNext<Tag,Element,I
 fn dialog_close<In>(take drain:DialogDrain<In>) ! drain
   let rx:SessionReceiver<In>
   unpack(drain, rx)
-  if try invoke session_abort_receiver(rx)
+  if try session_abort_receiver(rx)
     return
   pack(drain, rx)
   fail

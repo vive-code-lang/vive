@@ -346,27 +346,27 @@ fn sws_rgb_resize(edit src, edit dst, fmt mode sw sh dw dh ss ds xs ys)
     rgb_point(src, edit dst, fmt, sw, sh, dw, dh, ss, ds, xs, ys, cw, cx, half, bpp)?
     return
   unit = 16384
-  invoke sws_axis(sw, dw, xs, .., xplan, px, nx) ?
-  invoke sws_axis(cw, dw, cx, .., chroma, pc, nc) else drop_x
+  sws_axis(sw, dw, xs, .., xplan, px, nx) ?
+  sws_axis(cw, dw, cx, .., chroma, pc, nc) else drop_x
   unit = 4096
-  invoke sws_axis(sh, dh, ys, .., yplan, py, ny) else drop_c
+  sws_axis(sh, dh, ys, .., yplan, py, ny) else drop_c
   n = sw *% sh
   owner.new(image, n) else drop_y
-  invoke rgb_input(.., ss, half, bpp) else drop_image
+  rgb_input(.., ss, half, bpp) else drop_image
   n = dw *% sh
   n <<%= 2
   owner.new(mid, n) else drop_image
   lane = 0
   unit = 1
-  invoke rgb_horizontal(image, mid, xplan, .., px, nx, unit, lane, fmt) else drop_mid
+  rgb_horizontal(image, mid, xplan, .., px, nx, unit, lane, fmt) else drop_mid
   lane = 1
-  invoke rgb_horizontal(image, mid, chroma, .., pc, nc, step, lane, fmt) else drop_mid
+  rgb_horizontal(image, mid, chroma, .., pc, nc, step, lane, fmt) else drop_mid
   lane = 2
-  invoke rgb_horizontal(image, mid, chroma, .., pc, nc, step, lane, fmt) else drop_mid
+  rgb_horizontal(image, mid, chroma, .., pc, nc, step, lane, fmt) else drop_mid
   if fmt == 6
     lane = 3
-    invoke rgb_horizontal(image, mid, xplan, .., px, nx, unit, lane, fmt) else drop_mid
-  invoke rgb_vertical(dst, mid, yplan, .., ds, py, ny, bpp) else drop_mid
+    rgb_horizontal(image, mid, xplan, .., px, nx, unit, lane, fmt) else drop_mid
+  rgb_vertical(dst, mid, yplan, .., ds, py, ny, bpp) else drop_mid
   drop mid, image, yplan, chroma, xplan
   return
   drop_mid:

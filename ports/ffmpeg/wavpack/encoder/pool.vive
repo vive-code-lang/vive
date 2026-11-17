@@ -36,7 +36,7 @@ fn wv_term_planes(job terms flags samples invalid nomem) -> code
   while row < rows
     channel = 0
     while channel < channels
-      invoke fit_pool_slot(job, 0, .., status) ?
+      fit_pool_slot(job, 0, .., status) ?
       guard status == 0 else refused
       drop(status)
       channel += 1
@@ -59,10 +59,10 @@ fn wv_search_planes(job flags samples invalid nomem) -> code
     while row < 2
       channel = 0
       while channel < channels
-        invoke fit_pool_slot(job, 1, 0, .., status) ?
+        fit_pool_slot(job, 1, 0, .., status) ?
         guard status == 0 else refused
         drop(status)
-        invoke fit_pool_slot(job, 2, .., status) ?
+        fit_pool_slot(job, 2, .., status) ?
         guard status == 0 else refused
         drop(status)
         channel += 1

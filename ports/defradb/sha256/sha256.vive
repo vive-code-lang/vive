@@ -29,7 +29,7 @@ fn sha256_update(edit context, input:bytes)
   aligned:
   full_bytes = size - at & 0xffffffffffffffc0
   guard full_bytes != 0 else next
-  invoke sha256_try_blocks(context, input[at,full_bytes]) -> consumed, next
+  sha256_try_blocks(context, input[at,full_bytes]) -> consumed, next
   consumed:
   at += full_bytes
   next:

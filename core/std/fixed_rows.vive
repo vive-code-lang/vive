@@ -58,7 +58,7 @@ fn fixed_array_into_vector<W,T>(take array:FixedArray<W,T>) -> data:Vector<T>
 fn row_vector_with_capacity<W,T>(take width:FixedWidth<W>, val capacity) -> table:RowVector<W,T> ! width
   let size, data:Vector<T>
   shape = &width
-  if try invoke fixed_width(shape, size)
+  if try fixed_width(shape, size)
     drop(shape)
     mulhi(high, size, capacity)
     guard high == 0 else refused
@@ -82,8 +82,8 @@ fn row_vector_row<W,T>(edit table, val index) -> view:slice<T>@table
   let count size, width, data:ref<Vector<T>>
   invoke row_vector_len(table, count) ?
   if index < count
-    invoke row_vector_width(..) ?
-    if try invoke fixed_width(width, size)
+    row_vector_width(..) ?
+    if try fixed_width(width, size)
       drop(width)
       offset = index *% size
       data = &table.storage
@@ -98,7 +98,7 @@ fn row_vector_row<W,T>(edit table, val index) -> view:slice<T>@table
 fn row_vector_capacity<W,T>(edit table) -> n
   let size, storage:ref<Vector<T>>
   width = &table.width
-  if try invoke fixed_width(width, size)
+  if try fixed_width(width, size)
     drop(width)
     if size != 0
       storage = &table.storage
@@ -121,7 +121,7 @@ fn row_vector_push<W,T>(edit table:RowVector<W,T>, take row:FixedArray<W,T>) ! r
     if cap == 0
       buffer.len(size, items)
       buffer.reserve(data, size) else restore
-    invoke vector_append(data, items) else restore
+    vector_append(data, items) else restore
     release:
     buffer.release_empty(items) -> added, release
     added:

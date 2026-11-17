@@ -134,7 +134,7 @@ private fn lxf_plane(src:bytes, edit dst:mutbytes, big) -> out
 signature decode_signature(src:bytes, edit dst:mutbytes) -> out
 fn lxf_decode_l: decode_signature
   big = 0
-  invoke lxf_plane(..) ?
+  lxf_plane(..) ?
 
 fn lxf_decode_b: decode_signature
   big = 1

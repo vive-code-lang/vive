@@ -5,14 +5,14 @@ places: word
 # Both inserts borrow the contents of one reusable owner. Drop it before reads.
 private fn populated(edit a b, c d) -> table:Table
   let input:owner
-  invoke table_create(table) else refused
+  table_create(table) else refused
   owner.from(input, a, b) else drop_table
   first = 0
   second = 1
-  invoke table_insert(table, first, input) else drop_both
+  table_insert(table, first, input) else drop_both
   owner.store(input, 0, c) else drop_both
   owner.store(input, 1, d) else drop_both
-  invoke table_insert(table, second, input) else drop_both
+  table_insert(table, second, input) else drop_both
   owner.store(input, 0, 253) else drop_both
   owner.store(input, 1, 254) else drop_both
   drop(input)
@@ -26,9 +26,9 @@ private fn populated(edit a b, c d) -> table:Table
 
 fn observe(edit a b, c d handle field) -> result
   let table:Table, view:ref<Table>
-  if try invoke populated(..)
+  if try populated(..)
     view = &table
-    if try invoke table_get(view, .., result)
+    if try table_get(view, .., result)
       drop view, table
       return
     drop view, table
@@ -36,7 +36,7 @@ fn observe(edit a b, c d handle field) -> result
 
 private fn agrees(edit view:ref<Table>, handle field expected) -> bit
   let value
-  invoke table_get(view, ..) ?
+  table_get(view, ..) ?
   if value == expected
     return 1
   return 0
@@ -46,22 +46,22 @@ arithmetic wrapping
 # Four independent equalities from one live table; bit 0 corresponds to 0.0.
 fn observe_all(edit a b, c d) -> result
   let table:Table, view:ref<Table>, acc
-  invoke populated(..) else refused
+  populated(..) else refused
   view = &table
   zero = 0
   one = 1
   x = 0
   y = 1
-  invoke agrees(view, zero, x, a, acc) else absent
-  invoke agrees(view, zero, y, b, bit) else absent
+  agrees(view, zero, x, a, acc) else absent
+  agrees(view, zero, y, b, bit) else absent
   bit <<= 1
   acc += bit
   drop(bit)
-  invoke agrees(view, one, x, c, bit) else absent
+  agrees(view, one, x, c, bit) else absent
   bit <<= 2
   acc += bit
   drop(bit)
-  invoke agrees(view, one, y, d, bit) else absent
+  agrees(view, one, y, d, bit) else absent
   bit <<= 3
   result = acc + bit
   drop view, table

@@ -132,7 +132,7 @@ private fn syntax_tail(src, start, edit work out:mutbytes, at) -> next
   size = src.len
   width = size - start
   if width <= 80
-    invoke syntax_quote(src[start,width], ..) ?
+    syntax_quote(src[start,width], ..) ?
     return
   invoke byte_copy(src[start,40], work[0,40], copied) ?
   guard copied == 40
@@ -142,7 +142,7 @@ private fn syntax_tail(src, start, edit work out:mutbytes, at) -> next
   final = size - 40
   invoke byte_copy(src[final,40], work[43,40], copied) ?
   guard copied == 40
-  invoke syntax_quote(work[0,83], ..) ?
+  syntax_quote(work[0,83], ..) ?
 
 # Return a complete ordinary REST JSON error entity, including the final LF.
 # A valid document, unsupported token error, or short output returns err.

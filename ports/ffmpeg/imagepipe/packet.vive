@@ -84,12 +84,12 @@ fn imagepipe_read(job eof_set loop frame parser count number pts invalid range) 
   drop(eof)
   invoke io_eof(job, eof) ?
   size_packet:
-  invoke imagepipe_size(eof, frame, parser, 0, 0, act, size) else bad
+  imagepipe_size(eof, frame, parser, 0, 0, act, size) else bad
   if act != 2
     if act != 0
       invoke io_extent(job, extent) ?
       drop act, size
-      invoke imagepipe_size(eof, frame, parser, 1, extent, act, size) else bad
+      imagepipe_size(eof, frame, parser, 1, extent, act, size) else bad
     drop(act)
     invoke allocate(job, size, code, pos) ?
     if code == 0
@@ -99,8 +99,8 @@ fn imagepipe_read(job eof_set loop frame parser count number pts invalid range) 
       retry = loop
       failure = invalid
       read:
-      invoke read_packet(.., got) else abandon
-      invoke imagepipe_finish(got, retry, act, actual) else abandon
+      read_packet(.., got) else abandon
+      imagepipe_finish(got, retry, act, actual) else abandon
       if act != 0
         if act == 1
           drop(pos)
@@ -120,12 +120,12 @@ fn imagepipe_read(job eof_set loop frame parser count number pts invalid range) 
       next_count = count +% 1
       next_number = number +% 1
       next_pts = pts +% 1
-      invoke publish_packet(packet, actual, packet_pos, next_count, next_number, next_pts) either
+      publish_packet(packet, actual, packet_pos, next_count, next_number, next_pts) either
       return 0
       overflow:
       failure = range
       abandon:
-      invoke discard_packet(packet) either
+      discard_packet(packet) either
       return failure
     return code
   return 0xffffffffdfb9b0bb

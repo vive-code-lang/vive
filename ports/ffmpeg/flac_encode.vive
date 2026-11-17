@@ -103,10 +103,10 @@ private fn enc_header(edit dst, count number numberWidth blockWidth rateCode rat
   octet +%= depthCode
   bytes.store(dst, 3, octet) ?
   at = 4
-  invoke enc_number(.., numberWidth) ?
+  enc_number(.., numberWidth) ?
   extra = count -% 1
-  invoke enc_extra(.., blockWidth, extra) ?
-  invoke enc_extra(.., rateWidth, rateArg) ?
+  enc_extra(.., blockWidth, extra) ?
+  enc_extra(.., rateWidth, rateArg) ?
   start = 0
   invoke flac_crc8(dst, start, at, crc) ?
   bytes.store(dst, at, crc) ?
@@ -167,7 +167,7 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   static for field in [kindB, riceB, bitsB, lowB, assignment]
     field = 0
   guard channels != 1 else measured
-  invoke flac_encode_plan(pcm, stride, modeB, unit, count, widthB, .., low, bits) ?
+  flac_encode_plan(pcm, stride, modeB, unit, count, widthB, .., low, bits) ?
   kindB = kind
   riceB = rice
   bitsB = bits
@@ -175,7 +175,7 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   drop low, kind, rice, bits
   modeB = 8
   widthB = bps +% 1
-  invoke flac_encode_plan(pcm, stride, modeB, unit, count, widthB, .., low, bits) ?
+  flac_encode_plan(pcm, stride, modeB, unit, count, widthB, .., low, bits) ?
   # Choose from the intervals when they are disjoint. The original tie
   # rule keeps the independent right channel on equal exact sizes.
   if bits >= lowB
@@ -184,7 +184,7 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
     rightWidth = bps
     invoke flac_encode_resolve(pcm, stride, rightMode, unit, count, rightWidth, kindB, riceB, lowB, bitsB) ?
     guard bitsB > low else independent
-    invoke flac_encode_resolve(pcm, stride, modeB, unit, count, widthB, .., low, bits) ?
+    flac_encode_resolve(pcm, stride, modeB, unit, count, widthB, .., low, bits) ?
     guard bits < bitsB else independent
   assignment = 8
   kindB = kind
@@ -213,10 +213,10 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
     guard channels != 1 else preflight
     invoke flac_encode_resolve(pcm, stride, modeB, unit, count, widthB, kindB, riceB, lowB, bitsB) ?
     goto preflight
-  invoke enc_header(..) ?
-  invoke flac_encode_subframe(pcm, .., modeA, unit, count, widthA, kindA, riceA) ?
+  enc_header(..) ?
+  flac_encode_subframe(pcm, .., modeA, unit, count, widthA, kindA, riceA) ?
   guard channels != 1 else finish
-  invoke flac_encode_subframe(pcm, .., modeB, unit, count, widthB, kindB, riceB) ?
+  flac_encode_subframe(pcm, .., modeB, unit, count, widthB, kindB, riceB) ?
   goto finish
   many:
   # Keep each selected kind and Rice parameter in one of eight slots within
@@ -244,12 +244,12 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   total = footer +% 2
   n = dst.len
   guard total <= n
-  invoke enc_header(..) ?
+  enc_header(..) ?
   modeA = 0
   repeat
     kind = kinds & 15
     rice = rices & 31
-    invoke flac_encode_subframe(pcm, .., modeA, unit, count, bps, kind, rice) ?
+    flac_encode_subframe(pcm, .., modeA, unit, count, bps, kind, rice) ?
     drop kind, rice
     kinds >>= 4
     rices >>= 5
@@ -258,7 +258,7 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   finish:
   pad = 0 -% pos & 7
   zero = 0
-  invoke bits_write(.., pad, zero) ?
+  bits_write(.., pad, zero) ?
   footer = pos >> 3
   total = footer +% 2
   start = 0

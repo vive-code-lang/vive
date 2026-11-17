@@ -9,9 +9,9 @@ private fn seeded(initial, edit tied, peer) -> registry:Registry
   right = 1
   row0 = 0
   row1 = 1
-  invoke registry_create(registry) else failed
-  invoke collection_create(registry, left) else drop_registry
-  invoke collection_create(registry, right) else drop_registry
+  registry_create(registry) else failed
+  collection_create(registry, left) else drop_registry
+  collection_create(registry, right) else drop_registry
   owner.from(input, right, tied) else drop_registry
   invoke collection_insert(registry, left, row1, input) else drop_input
   owner.store(input, 0, left) else drop_input
@@ -38,9 +38,9 @@ private fn history(phase initial, edit tied, peer reuse) -> registry:Registry
   row0 = 0
   row1 = 1
   if phase == 7
-    invoke registry_create(registry) else failed
+    registry_create(registry) else failed
     return
-  invoke seeded(..) else failed
+  seeded(..) else failed
   if phase == 0
     return
   owner.from(input, left, tied) else drop_registry
@@ -48,7 +48,7 @@ private fn history(phase initial, edit tied, peer reuse) -> registry:Registry
   guard phase == 1 else erase
   goto finish
   erase:
-  invoke collection_delete(registry, left, row0) else drop_input
+  collection_delete(registry, left, row0) else drop_input
   guard phase == 2 else replace
   goto finish
   replace:
@@ -63,13 +63,13 @@ private fn history(phase initial, edit tied, peer reuse) -> registry:Registry
   guard phase == 4 else erase_peer
   goto finish
   erase_peer:
-  invoke collection_delete(registry, right, row0) else drop_input
+  collection_delete(registry, right, row0) else drop_input
   guard phase == 5 else empty_left
   goto finish
   empty_left:
   guard phase == 6 else drop_input
-  invoke collection_delete(registry, left, row0) else drop_input
-  invoke collection_delete(registry, left, row1) else drop_input
+  collection_delete(registry, left, row0) else drop_input
+  collection_delete(registry, left, row1) else drop_input
   finish:
   drop(input)
   return
@@ -85,11 +85,11 @@ arithmetic wrapping
 # Visit successive matches on the same borrowed registry.
 fn scan_probe(phase selector start field filtered filter_field expected ordinal initial, edit tied, peer reuse) -> handle present value
   let registry:Registry, view:ref<Registry>
-  if try invoke history(..)
+  if try history(..)
     view = &registry
     cursor = start + 0
     remaining = ordinal + 0
-    while try invoke collection_next(view, selector, cursor, ..)
+    while try collection_next(view, selector, cursor, ..)
       if remaining == 0
         drop view, registry
         return
@@ -102,7 +102,7 @@ fn scan_probe(phase selector start field filtered filter_field expected ordinal 
 # The CLI's reference entry exposes one scalar output at a time.
 fn observe(phase selector start field filtered filter_field expected ordinal initial, edit tied, peer reuse which) -> result
   let handle present value
-  invoke scan_probe(..) ?
+  scan_probe(..) ?
   if which == 0
     return handle + 0
   if which == 1
@@ -122,13 +122,13 @@ fn main() -> result
   key = 1
   on = 1
   off = 0
-  invoke seeded(..) else failed
+  seeded(..) else failed
   view = &registry
-  invoke collection_next(view, left, .., on, key, tied, handle, present, first) else drop_view
+  collection_next(view, left, .., on, key, tied, handle, present, first) else drop_view
   drop view, handle, present
-  invoke collection_delete(registry, left, start) else drop_registry
+  collection_delete(registry, left, start) else drop_registry
   view = &registry
-  invoke collection_next(view, left, .., off, key, tied, handle, present, after) else drop_view
+  collection_next(view, left, .., off, key, tied, handle, present, after) else drop_view
   guard handle == 1, after == tied else drop_view
   result = first + 0
   drop view, registry

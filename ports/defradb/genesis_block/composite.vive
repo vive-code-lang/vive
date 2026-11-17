@@ -60,7 +60,7 @@ fn composite_delta_block(entries, version:bytes, priority status, edit output) -
 
 fn composite_one_link(edit output, cursor, name frame:bytes) -> written
   let item
-  invoke cbor_links_at(.., 1, item) ?
+  cbor_links_at(.., 1, item) ?
   written = cbor_named_link_at(edit output, item, name, frame)?
 
 # Compare the canonical base32 spellings of two document block CIDs.
@@ -91,7 +91,7 @@ fn composite_links(edit output, cursor count, name_a frame_a name_b frame_b, edi
 fn genesis_composite(version:bytes, count, name_a frame_a name_b frame_b, edit order_work output:mutbytes) -> written
   let links
   if count == 0
-    invoke composite_delta_block(1, version, 1, 1, ..) ?
+    composite_delta_block(1, version, 1, 1, ..) ?
     return
   if count != 1
     guard count == 2

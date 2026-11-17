@@ -52,7 +52,7 @@ fn typed_registry_new() -> registry
   slots.init(entries, 2) else failed
   pack(registry, entries)
   zero = 0
-  invoke create_collection(registry, zero, code) else release
+  create_collection(registry, zero, code) else release
   guard code == 0 else release
   return
   release:
@@ -93,7 +93,7 @@ private fn copy_registry(edit source:ref<TypedRegistry>, edit scratch) -> staged
   slots.find(scope, entries, at, capacity)
   guard scope < capacity else complete
   slots.borrow(entry, entries, scope) else missing
-  invoke copy_entry(entry, scratch, copied) else discard
+  copy_entry(entry, scratch, copied) else discard
   drop(entry)
   slots.put(target, scope, copied) else invalid
   at = scope +% 1
@@ -123,15 +123,15 @@ private fn scoped_write_member(edit staged:TypedRegistry, edit member:bytes, edi
   unpack(staged, entries)
   slots.take(entries, scope, entry) else missing
   unpack(entry, ..)
-  invoke apply_write_member(data, schema, member[1,size], ..) -> applied, failed
+  apply_write_member(data, schema, member[1,size], ..) -> applied, failed
   applied:
   guard code == 0, schema == 0 else store
   schema = 256
   store:
-  invoke restore(.., staged) else invalid
+  restore(.., staged) else invalid
   return
   failed:
-  invoke restore(.., staged) else invalid
+  restore(.., staged) else invalid
   fail
   missing:
   pack(staged, entries)
@@ -146,7 +146,7 @@ private fn cross_batch(edit registry, edit body, edit count, edit scratch) -> co
   let staged:TypedRegistry
   guard 0 < count else malformed
   view = &registry
-  invoke copy_registry(view, ..) -> ready, unavailable
+  copy_registry(view, ..) -> ready, unavailable
   unavailable:
   drop(view)
   return 3
@@ -158,7 +158,7 @@ private fn cross_batch(edit registry, edit body, edit count, edit scratch) -> co
     bytes.load(width, body, at) else bad_frame
     at += 1
     guard width <= (size - at) else bad_frame
-    invoke scoped_write_member(staged, body[at,width], ..) else failed
+    scoped_write_member(staged, body[at,width], ..) else failed
     guard code == 0 else reject
     drop(code)
     at += width
@@ -191,17 +191,17 @@ private fn apply_to(edit registry, edit scope, edit body, edit scratch out) -> s
   unpack(registry, entries)
   slots.take(entries, scope, entry) else missing
   unpack(entry, ..)
-  invoke apply_command(data, ..) -> applied, failed
+  apply_command(data, ..) -> applied, failed
   applied:
-  invoke restore(.., next_schema, data, registry) else invalid
+  restore(.., next_schema, data, registry) else invalid
   return
   failed:
-  invoke restore(..) else invalid
+  restore(..) else invalid
   goto discard_effective
   missing:
   pack(registry, entries)
   code = 15
-  invoke status_reply(..) else discard_effective
+  status_reply(..) else discard_effective
   return
   discard_effective:
   drop(effective)
@@ -229,7 +229,7 @@ fn apply_registry(edit registry, edit body, edit scratch out) -> size effective
   scoped:
   scope = body[2]
   inner = n - 3
-  invoke apply_to(registry, scope, body[3,inner], ..) ?
+  apply_to(registry, scope, body[3,inner], ..) ?
   return
   lifecycle:
   guard n == 3 else malformed

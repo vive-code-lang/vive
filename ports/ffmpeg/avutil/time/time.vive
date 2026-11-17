@@ -127,7 +127,7 @@ fn av_compare_ts(ta an ad tb bn bd) -> out
   x = ta * a
   y = tb * b
   guard x != y else equal
-  invoke signed_less(.., less) ?
+  signed_less(.., less) ?
   guard less == 1 -> before, after
   scaled:
   down = 2

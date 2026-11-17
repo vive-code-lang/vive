@@ -190,20 +190,20 @@ fn pcm_codec_frame(job kind requested channels count encode) -> status
     copy:
     guard i < planes else complete
     drop(code)
-    invoke copy_plane(item, i, offset, span, native_span, ..) else conversion_error
+    copy_plane(item, i, offset, span, native_span, ..) else conversion_error
     if code == 0
       offset += span
       i += 1
       goto copy
       complete:
-      invoke deliver(item) either
+      deliver(item) either
       if encode == 0
         return bytes
       return 0
       conversion_error:
-      invoke release(item) either
+      release(item) either
       fail
-    invoke release(item) -> failed, failed
+    release(item) -> failed, failed
     failed:
     return code
   reason = 1

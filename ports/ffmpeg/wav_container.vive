@@ -214,7 +214,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   pos = raw +% pad +% 20
   guard pos <= cap
   drop left, dsdata, facts, rows
-  invoke wav_ds64(src[20,raw], raw, .., dsdata, facts, rows) ?
+  wav_ds64(src[20,raw], raw, .., dsdata, facts, rows) ?
   table = 48
   drop id, raw
   bounded:
@@ -241,7 +241,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   guard pos != end else finish
   room = end -% pos
   guard 8 <= room else fail
-  invoke wav_chunk_head(src[pos,8], kind, id, raw) else fail
+  wav_chunk_head(src[pos,8], kind, id, raw) else fail
   payload = pos +% 8
   room -%= 8
   if id == 0x61746164
@@ -264,7 +264,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   guard raw == 0xffffffff else declared
   guard wide == 1 else fail
   guard strict != 0 else literal
-  invoke wav_match_entry(src, table, rows, .., n) else fail
+  wav_match_entry(src, table, rows, .., n) else fail
   matched +%= 1
   goto sized
   declared:
@@ -283,7 +283,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
     next = end
     goto classify
   room -%= n
-  invoke wav_chunk_pad(.., n, calculated_pad) else fail
+  wav_chunk_pad(.., n, calculated_pad) else fail
   move(calculated_pad, pad)
   if pad > room
     guard wide == 1, strict == 0, id == 0x61746164 else fail
@@ -310,10 +310,10 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   if strict != 0
     guard matched == rows else fail
   if kind == 3
-    invoke wav_rifx_format(src, fmt, fmt_size, strict, code, channels, hz, frame, speakers) else fail
+    wav_rifx_format(src, fmt, fmt_size, strict, code, channels, hz, frame, speakers) else fail
     endian = strict
     goto frame_unit
-  invoke wav_format_layout(src, fmt, fmt_size, code, channels, hz, frame, speakers) else fail
+  wav_format_layout(src, fmt, fmt_size, code, channels, hz, frame, speakers) else fail
   endian = 0
   frame_unit:
   if code == 17
@@ -324,7 +324,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   if audio_result == 0
     out_bytes = data_len
     goto publish
-  invoke wav_payload_extent(.., facts, data_len, unit, out_bytes) else fail
+  wav_payload_extent(.., facts, data_len, unit, out_bytes) else fail
   guard strict == 0, data_len != 0 else publish
   guard 0 < out_bytes else fail
   publish:

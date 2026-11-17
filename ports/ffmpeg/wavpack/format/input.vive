@@ -154,7 +154,7 @@ fn wv_file_open(h eof invalid unsupported external unknown) -> status
   identity = h
   pack(item, identity)
   drop(rc)
-  invoke wv_file_needs_metadata(flags, 0, scan) else abandoned
+  wv_file_needs_metadata(flags, 0, scan) else abandoned
   if scan == 0
     kind = 2
     off = 0
@@ -164,12 +164,12 @@ fn wv_file_open(h eof invalid unsupported external unknown) -> status
   invoke reserve(h, amount, 0, off, rc) else abandoned
   guard rc == 0 else rejected
   drop(rc)
-  invoke read_payload(h, off, size, 1, .., rc) else abandoned
+  read_payload(h, off, size, 1, .., rc) else abandoned
   guard rc == 0 else rejected
   drop(rc)
   stream_parameters:
   primary = 1
-  invoke inspect(h, off, primary, .., rc) else abandoned
+  inspect(h, off, primary, .., rc) else abandoned
   guard rc == 0 else rejected
   select.eq(duration, total, 0xffffffff, unknown, total)
   drop(rc)
@@ -191,14 +191,14 @@ fn wv_file_open(h eof invalid unsupported external unknown) -> status
   invoke restore(h, end) else abandoned
   finish:
   firstdata = pos + 32
-  invoke save_first(..) else external_result
+  save_first(..) else external_result
   return 0
   rejected:
-  invoke drop_packet(item) else external_result
+  drop_packet(item) else external_result
   failed:
   return rc
   abandoned:
-  invoke drop_packet(item) -> external_result, external_result
+  drop_packet(item) -> external_result, external_result
   external_result:
   status = external
 
@@ -229,17 +229,17 @@ fn wv_file_read(h eof invalid unsupported external) -> status
   pack(item, identity)
   guard rc == 0 else rejected
   drop(rc)
-  invoke read_payload(h, off, size, 1, .., rc) else abandoned
+  read_payload(h, off, size, 1, .., rc) else abandoned
   guard rc == 0 else rejected
   drop(rc)
   primary = 0
-  invoke inspect(h, off, primary, .., rc) else abandoned
+  inspect(h, off, primary, .., rc) else abandoned
   guard rc == 0 else rejected
   drop rc, off
   tail:
   if 0 >= (flags & 0x1000)
     drop pos, size, samples, flags, pts, total, version
-    invoke next_header(.., rc) else abandoned
+    next_header(.., rc) else abandoned
     guard rc == 0 else rejected
     invoke fields(h, pos, size, samples, flags, pts, total, version) else abandoned
     amount = size + 32
@@ -247,22 +247,22 @@ fn wv_file_read(h eof invalid unsupported external) -> status
     invoke reserve(h, amount, 1, off, rc) else abandoned
     guard rc == 0 else rejected
     drop(rc)
-    invoke read_payload(h, off, size, 0, .., rc) else abandoned
+    read_payload(h, off, size, 0, .., rc) else abandoned
     guard rc == 0 else rejected
     drop(rc)
     primary = 0
-    invoke inspect(h, off, primary, .., rc) else abandoned
+    inspect(h, off, primary, .., rc) else abandoned
     guard rc == 0 else rejected
     drop rc, off
     goto tail
-  invoke put_packet(item, start, ..) else external_result
+  put_packet(item, start, ..) else external_result
   return 0
   rejected:
-  invoke return_partial(item) else external_result
+  return_partial(item) else external_result
   failed:
   return rc
   abandoned:
-  invoke drop_packet(item) -> external_result, external_result
+  drop_packet(item) -> external_result, external_result
   external_result:
   status = external
 

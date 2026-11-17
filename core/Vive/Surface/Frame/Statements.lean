@@ -426,8 +426,10 @@ mutual
         if !consume && (← fallsThrough) then emit t.toSite record.pack
         modify fun s => {s with opened := st.opened, projections := st.projections}
     else if logical.isSome && ["(","<"].contains next && (← get).calls.contains t.text then
-      discard <| expressionValue (← syntaxP Surface.expression)
-      expect ";"
+      if ← physicalArguments then operation
+      else
+        discard <| expressionValue (← syntaxP Surface.expression)
+        expect ";"
     else if t.text == "{" then block
     else if !(← structured? block) then
       if let some l := logical then

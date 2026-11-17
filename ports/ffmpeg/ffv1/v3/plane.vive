@@ -51,11 +51,11 @@ private fn ffv3_range_row(src:bytes, edit dst rc:mutbytes, table q:bytes, edit b
     base = ctx << 5
     if write == 0
       diff = ffv3_get_symbol(src, edit rc, table, edit bank, base, signed)?
-      invoke ffv1_range_restore(diff, .., val) ?
+      ffv1_range_restore(diff, .., val) ?
       row.u16le[at] = val
       goto advance
     val = row.u16le[at]
-    invoke ffv1_range_difference(val, ..) ?
+    ffv1_range_difference(val, ..) ?
     ffv3_put_symbol(edit dst, edit rc, table, edit bank, base, diff, signed)?
     advance:
     drop val, diff, pred, sign, ctx

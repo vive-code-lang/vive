@@ -36,7 +36,7 @@ fn biquad_frame(link input eof) -> status
   if flagged == 0
     invoke prepare_layout(link, why) -> geometry, layout_failed
     layout_failed:
-    invoke release(original) either
+    release(original) either
     return why
     geometry:
     invoke geometry(link, input, writable, block) else abort_original
@@ -53,19 +53,19 @@ fn biquad_frame(link input eof) -> status
   invoke channels(link, input, out, eof, empty) else abort_both
   if block != 0
     invoke timestamp(link, input, out) else abort_both
-  invoke release(original) either
+  release(original) either
   if block != 0
     guard empty == 0 else park
   invoke forward(link, replacement, status) ?
   return
   park:
-  invoke release(replacement) either
+  release(replacement) either
   invoke ready(link) ?
   return 0
   abort_both:
-  invoke release(replacement) -> abort_original, abort_original
+  release(replacement) -> abort_original, abort_original
   abort_original:
-  invoke release(original) either
+  release(original) either
   fail
 
 private foreign trusted nounwind proc output_status c vbi_output_status in link:word code?:word ok = code err =
@@ -96,7 +96,7 @@ fn biquad_activate(link block not_ready) -> why
   if raw != 0
     pack(frame, raw)
     flag = 0
-    invoke run_frame(.., flag, why) ?
+    run_frame(.., flag, why) ?
     return
   guard block != 0 else acknowledge
   invoke queued(link, samples) ?
@@ -114,7 +114,7 @@ fn biquad_activate(link block not_ready) -> why
   flush:
   pack(frame, raw)
   flag = 1
-  invoke run_frame(.., flag, result) ?
+  run_frame(.., flag, result) ?
   finish:
   invoke publish_status(link, code, pts) ?
   return result

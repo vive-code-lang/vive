@@ -70,7 +70,7 @@ private fn list_storage<T>(edit entries, edit links, capacity)
 
 fn list_reserve<T>(edit list, capacity)
   with edit list as entries links first last top free
-    invoke list_storage(..) ?
+    list_storage(..) ?
 
 # Join adjacent handles, updating the head or tail when a neighbor is absent.
 private fn list_connect(edit links, edit first last, left right)
@@ -101,15 +101,15 @@ private fn list_insert_between<T>(edit entries, edit links, edit first last top 
     slots.capacity(cap, entries)
     if top >= cap
       next = top + 1
-      invoke list_storage(.., next) ?
+      list_storage(.., next) ?
     node = top + 1
     goto attach
   node = free
   direction = 1
-  invoke list_neighbor(.., next_free) ?
+  list_neighbor(.., next_free) ?
   attach:
-  invoke list_connect(.., node) ?
-  invoke list_connect(.., node, right) ?
+  list_connect(.., node) ?
+  list_connect(.., node, right) ?
   index = node - 1
   slots.put(entries, index, item) ?
   select.eq(top, free, 0, node, top)
@@ -119,7 +119,7 @@ private fn list_push_end<T>(edit list, take item, front) ! item
   with edit list as entries links first last top free
     select.eq(left, front, 0, last, 0)
     select.eq(right, front, 0, 0, first)
-    invoke list_insert_between(..) ?
+    list_insert_between(..) ?
 
 arithmetic checked
 
@@ -137,11 +137,11 @@ private fn list_unlink(edit links, edit first last, free node, edit right)
   left = links[at]?
   at +%= 1
   right = links[at]?
-  invoke list_connect(..) ?
+  list_connect(..) ?
   links[at] = free
 
 private fn list_extract<T>(edit entries, edit links, edit first last free, node, edit right) -> item
-  invoke list_unlink(..) ?
+  list_unlink(..) ?
   index = node -% 1
   slots.take(entries, index, item) ?
   free = node
@@ -150,7 +150,7 @@ private fn list_pop_end<T>(edit list, front) -> item
   with edit list as entries links first last top free
     select.eq(node, front, 0, last, first)
     right = 0
-    invoke list_extract(..) ?
+    list_extract(..) ?
 
 static for (kind, value) in [(front, 1), (back, 0)]
   fn list_pop_{kind}<T>(edit list) -> item
@@ -179,7 +179,7 @@ fn list_cursor_step<T>(edit cur, reverse)
     guard node != 0 else outside
     direction = reverse == 0
     next = 0
-    invoke list_neighbor(.., next) else outside
+    list_neighbor(.., next) else outside
     node = next
     guard node != 0 else outside
     pack(list, ..)
@@ -202,14 +202,14 @@ fn list_cursor_insert<T>(edit cur, take item, before) ! item
       left = node
       right = 0
       direction = 1
-      invoke list_neighbor(.., right) else refused
+      list_neighbor(.., right) else refused
       goto attach
     right = node
     left = 0
     direction = 0
-    invoke list_neighbor(.., left) else refused
+    list_neighbor(.., left) else refused
     attach:
-    invoke list_insert_between(..) else refused
+    list_insert_between(..) else refused
     pack(list, ..)
     return
     refused:
@@ -221,7 +221,7 @@ fn list_cursor_remove<T>(edit cur) -> item
   unpack(cur, ..)
   unpack(list, ..)
   right = 0
-  if try invoke list_extract(..)
+  if try list_extract(..)
     pack(list, ..)
     pack(cur, list, right)
     return
@@ -269,14 +269,14 @@ fn list_extract_if<T>(take list) -> scan ! list
 
 fn list_extract_next<T>(take scan) -> visit, item ! scan
   with move scan as cur
-    invoke list_cursor_open(..) ?
+    list_cursor_open(..) ?
 
 fn list_extract_keep<T>(take visit, take item) -> scan ! visit item
   let entries, links, first last top free, cur
   with move visit as list node
     unpack(list, ..)
     right = 0
-    invoke list_neighbor(.., 1, right) else retained
+    list_neighbor(.., 1, right) else retained
     index = node -% 1
     slots.put(entries, index, item) else retained
     pack(list, ..)
@@ -292,7 +292,7 @@ fn list_extract_take<T>(take visit) -> scan ! visit
   with move visit as list node
     unpack(list, ..)
     right = 0
-    if try invoke list_unlink(..)
+    if try list_unlink(..)
       pack(list, .., node)
       pack(cur, list, right)
       pack(scan, cur)
@@ -332,7 +332,7 @@ private fn list_transfer_one<T>(edit src dst:LinkedList<T>, reverse)
 private fn list_transfer<T>(edit src dst:LinkedList<T>, count reverse)
   remaining = count
   while remaining != 0
-    invoke list_transfer_one(..) ?
+    list_transfer_one(..) ?
     remaining -%= 1
 
 # Keep the larger arena's live sequence. Moving the receiver in reverse
@@ -357,27 +357,27 @@ fn list_append<T>(edit list donor:LinkedList<T>)
 
 fn list_split_off<T>(edit list, at) -> suffix:LinkedList<T>
   let n
-  invoke list_len(list, n) else refused
+  list_len(list, n) else refused
   guard at <= n else refused
   tail = n -% at
   count = min(at, tail)
-  invoke list_init(suffix, count) else refused
+  list_init(suffix, count) else refused
   if at < tail
     reverse = 0
-    invoke list_transfer(list, suffix, ..) else restore_prefix
-    invoke list_swap(list, suffix) else restore_prefix
+    list_transfer(list, suffix, ..) else restore_prefix
+    list_swap(list, suffix) else restore_prefix
     return
   reverse = 1
-  invoke list_transfer(list, suffix, ..) else restore_suffix
+  list_transfer(list, suffix, ..) else restore_suffix
   return
   restore_prefix:
-  invoke list_append(suffix, list) else restore_prefix
-  invoke list_swap(list, suffix) else restore_prefix
+  list_append(suffix, list) else restore_prefix
+  list_swap(list, suffix) else restore_prefix
   goto release
   restore_suffix:
-  invoke list_append(list, suffix) else restore_suffix
+  list_append(list, suffix) else restore_suffix
   release:
-  invoke list_release_empty(suffix) else restore_suffix
+  list_release_empty(suffix) else restore_suffix
   refused:
   fail
 
@@ -395,7 +395,7 @@ fn list_contains<K:key>(edit list:LinkedList<K>, edit query:K) -> found
       ref.cmp(order, candidate, needle)
       drop(candidate)
       if order != 1
-        invoke list_neighbor(.., next) else invalid
+        list_neighbor(.., next) else invalid
         node = next
         goto again
       found = 1
@@ -443,7 +443,7 @@ fn list_cursor_current<T>(edit cur:ref<ListCursor<T>>) -> item:ref<T>@cur
   field = &cur.node
   ref.word(node, field)
   drop(field)
-  if try invoke list_read_node(..)
+  if try list_read_node(..)
     drop(list)
     return
   drop(list)
@@ -481,7 +481,7 @@ private fn list_iter_step<T>(edit list:ref<LinkedList<T>>, edit iter:ListIter<T>
     links = &list.links
     if try ref.load(neighbor, links, at)
       drop(links)
-      invoke list_read_node(..) else empty
+      list_read_node(..) else empty
       left -= 1
       select.eq(front, reverse, 0, neighbor, front)
       select.eq(back, reverse, 0, back, neighbor)
@@ -491,10 +491,10 @@ private fn list_iter_step<T>(edit list:ref<LinkedList<T>>, edit iter:ListIter<T>
     fail
 
 fn list_iter_next<T>(edit list:ref<LinkedList<T>>, edit iter:ListIter<T>@list) -> item:ref<T>@list
-  invoke list_iter_step(.., 0, item) ?
+  list_iter_step(.., 0, item) ?
 
 fn list_iter_next_back<T>(edit list:ref<LinkedList<T>>, edit iter:ListIter<T>@list) -> item:ref<T>@list
-  invoke list_iter_step(.., 1, item) ?
+  list_iter_step(.., 1, item) ?
 
 # The two ends share a remaining count. Each visit holds the list until the
 # caller fills the vacated slot, so mixed ends cannot yield a value twice.
@@ -523,7 +523,7 @@ private fn list_iter_mut_step<T>(take iter, reverse) -> held, item ! iter
       select.eq(node, reverse, 0, front, back)
       direction = reverse == 0
       neighbor = 0
-      invoke list_neighbor(.., neighbor) else missing
+      list_neighbor(.., neighbor) else missing
       index = node - 1
       slots.take(entries, index, item) else missing
       pack(list, ..)
@@ -538,15 +538,15 @@ private fn list_iter_mut_step<T>(take iter, reverse) -> held, item ! iter
     fail
 
 fn list_iter_mut_next<T>(take iter) -> held, item ! iter
-  invoke list_iter_mut_step(iter, 0, ..) ?
+  list_iter_mut_step(iter, 0, ..) ?
 
 fn list_iter_mut_next_back<T>(take iter) -> held, item ! iter
-  invoke list_iter_mut_step(iter, 1, ..) ?
+  list_iter_mut_step(iter, 1, ..) ?
 
 fn list_iter_mut_put<T>(take held, take item) -> iter ! held item
   let cur list node
   with move held as visit front back left
-    invoke list_visit_close(..) ?
+    list_visit_close(..) ?
     unpack(cur, ..)
     pack(iter, ..)
 

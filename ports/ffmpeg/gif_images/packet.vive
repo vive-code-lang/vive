@@ -86,9 +86,9 @@ fn gif_image_write(edit dst, colors:bytes, count big left top width height dispo
   invoke gif_control_write(dst[3,4], disposal, transparent) ?
   dst[7] = 0
   dst[8] = 44
-  invoke gif_descriptor_write(dst[9,9], ..) ?
+  gif_descriptor_write(dst[9,9], ..) ?
   if slots != 0
-    invoke gif_write_palette(dst[18,bytes], colors, ..) ?
+    gif_write_palette(dst[18,bytes], colors, ..) ?
   dst[at] = 8
   size = extent
 

@@ -113,20 +113,20 @@ private fn release_output<Phase>(take out:BsfOutput<Phase>)
 private fn slice_packet(policy) -> status
   let input size
   kind = 0
-  invoke acquire_inline(.., status) else done
-  if try invoke trim(.., status)
+  acquire_inline(.., status) else done
+  if try trim(.., status)
     return 0
-  invoke release_input(input) -> done, done
+  release_input(input) -> done, done
   done:
 
 private fn rewrite_packet<Shell>(edit input:BsfPacket<Shell>, edit size policy) ! status:word
   let out:BsfAllocated, copied:BsfWithProperties
-  invoke allocate(.., status) else failed
-  if try invoke copy_props(.., status)
-    if try invoke fill(.., status)
+  allocate(.., status) else failed
+  if try copy_props(.., status)
+    if try fill(.., status)
       return
-    invoke release_output(copied) -> failed, failed
-  invoke release_output(out) -> failed, failed
+    release_output(copied) -> failed, failed
+  release_output(out) -> failed, failed
   failed:
   fail
 
@@ -143,18 +143,18 @@ fn bsf_filter_mov2text: filter_signature
 fn bsf_filter_dump(frequency) -> status
   let input, prefix size
   kind = 1
-  invoke acquire_inline(.., status) else done
+  acquire_inline(.., status) else done
   invoke io_prefix(input.h, frequency, prefix, status) else discard
   if prefix == 0
-    invoke forward(input) -> success, success
+    forward(input) -> success, success
   size +%= prefix
   policy = 0
-  invoke rewrite_packet(..) else discard
-  invoke release_input(input) -> success, success
+  rewrite_packet(..) else discard
+  release_input(input) -> success, success
   success:
   return 0
   discard:
-  invoke release_input(input) -> done, done
+  release_input(input) -> done, done
   done:
 
 # An in-place transform retains the caller-owned shell and releases the payload on error.
@@ -164,34 +164,34 @@ fn bsf_filter_transform: filter_signature
 
 fn bsf_filter_text2mov: filter_signature
   let input:BsfDetached, size total
-  invoke acquire_heap(.., status) else done
-  invoke bsf_textmov_size(..) else invalid
+  acquire_heap(.., status) else done
+  bsf_textmov_size(..) else invalid
   policy = 1
-  invoke rewrite_packet(input, total, ..) else discard
-  invoke free_input(input) either
+  rewrite_packet(input, total, ..) else discard
+  free_input(input) either
   status = 0
   done:
   return
   discard:
-  invoke free_input(input) -> done, done
+  free_input(input) -> done, done
   invalid:
-  invoke free_input(input) either
+  free_input(input) either
   fail
 
 # The MXF writer fills the packet before FFmpeg copies side data and timestamps.
 
 fn bsf_filter_imx: filter_signature
   let input:BsfDetached, out:BsfAllocated, copied:BsfWithProperties, size published
-  invoke acquire_heap(.., status) else done
+  acquire_heap(.., status) else done
   size +%= 20
-  invoke allocate(.., status) else finish
+  allocate(.., status) else finish
   invoke io_imx_fill(input.h, out.h, status) else discard_output
-  invoke copy_props(.., status) else discard_output
+  copy_props(.., status) else discard_output
   unpack(copied, published)
   status = 0
   goto finish
   discard_output:
-  invoke release_output(out) -> finish, finish
+  release_output(out) -> finish, finish
   finish:
-  invoke free_input(input) -> done, done
+  free_input(input) -> done, done
   done:

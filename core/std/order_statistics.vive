@@ -111,9 +111,9 @@ private fn order_deterministic<T>(edit vec, first end nth)
   right = 0
   again:
   width = hi - lo
-  invoke order_small_partition(width) -> small, partition
+  order_small_partition(width) -> small, partition
   partition:
-  invoke order_median(..) ?
+  order_median(..) ?
   invoke order_partition(vec, lo, hi, pivot, left, right) ?
   if nth >= left
     guard nth < right -> done, after
@@ -139,7 +139,7 @@ fn vector_select_nth<T>(edit vec, nth)
   right = 0
   again:
   width = hi - lo
-  invoke order_small_partition(width) -> small, choose
+  order_small_partition(width) -> small, choose
   choose:
   if width <= budget
     budget -= width
@@ -168,7 +168,7 @@ private fn order_sort_range<T>(edit vec, first end depth)
   right = 0
   again:
   width = hi - lo
-  invoke order_small_partition(width) -> small, check_depth
+  order_small_partition(width) -> small, check_depth
   check_depth:
   if budget != 0
     budget -= 1
@@ -212,7 +212,7 @@ private fn order_single_run<T>(edit vec, end, edit handled)
     complete:
     guard opposite != 2 else ordered
     first = 0
-    invoke vector_reverse(..) ?
+    vector_reverse(..) ?
     ordered:
     handled = 1
     return
@@ -224,11 +224,11 @@ fn vector_sort_unstable<T>(edit vec)
   first = 0
   buffer.len(end, vec)
   handled = 0
-  invoke order_single_run(..) ?
+  order_single_run(..) ?
   if handled == 0
     width = end
     depth = 0
     while width > 1
       width >>= 1
       depth +%= 2
-    invoke order_sort_range(..) ?
+    order_sort_range(..) ?

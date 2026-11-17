@@ -19,7 +19,7 @@ fn natural_json_batch_members(src:bytes, edit scratch:mutbytes, spans:mutbytes) 
   used = 0
   at = pos + 1
   drop(pos)
-  invoke span_space(.., pos) ?
+  span_space(.., pos) ?
   ch = src[pos]
   guard ch != 93 else close
   member:
@@ -40,11 +40,11 @@ fn natural_json_batch_members(src:bytes, edit scratch:mutbytes, spans:mutbytes) 
   guard ch == 44
   at = pos + 1
   drop(pos)
-  invoke span_space(.., pos) ?
+  span_space(.., pos) ?
   goto member
   close:
   at = pos + 1
   drop(pos)
-  invoke span_space(.., pos) ?
+  span_space(.., pos) ?
   guard pos == size
   return 1, members

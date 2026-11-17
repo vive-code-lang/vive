@@ -102,15 +102,15 @@ fn webp_pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile) ->
       group = meta.u32be[at]
       group = group >> 8 & 65535
     base = group *% bank
-    invoke webp_symbol(.., trees[base,green], symbol) ?
+    webp_symbol(.., trees[base,green], symbol) ?
     if symbol < 256
       g = symbol
       at = base +% green
       tree_size = 576
       static for field in [r, b]
-        invoke webp_symbol(.., trees[at,tree_size], field) ?
+        webp_symbol(.., trees[at,tree_size], field) ?
         at +%= tree_size
-      invoke webp_symbol(.., trees[at,tree_size], a) ?
+      webp_symbol(.., trees[at,tree_size], a) ?
       pixel = a <<% 24
       r <<%= 16
       pixel +%= r
@@ -132,7 +132,7 @@ fn webp_pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile) ->
     at = base +% green +% 1728
     tree_size = 144
     drop(symbol)
-    invoke webp_symbol(.., trees[at,tree_size], symbol) ?
+    webp_symbol(.., trees[at,tree_size], symbol) ?
     distance = webp_prefix(src, edit pos, symbol)?
     decoded_distance = webp_distance(distance, w)?
     guard decoded_distance <= i

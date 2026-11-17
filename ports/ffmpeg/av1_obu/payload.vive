@@ -20,42 +20,42 @@ places src:bytes
 # FFmpeg consumes the padded value on both complete and truncated fields.
 private fn av1_field(src, edit pos, cap width, edit value)
   let field
-  invoke bits_peek_u8(.., field) else advance
+  bits_peek_u8(.., field) else advance
   advance:
   value = field
-  invoke av1_advance(..) ?
+  av1_advance(..) ?
 
 # The AV1 color syntax changes at 12-bit professional, monochrome and RGB.
 private fn av1_color(src, edit pos, cap profile) -> depth mono chroma_x chroma_y position description primaries transfer matrix range
   static for field in [high, parsed_description, parsed_matrix, parsed_primaries, parsed_transfer, twelve, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_range]
     field = 0
-  invoke av1_field(.., 1, high) ?
+  av1_field(.., 1, high) ?
   guard profile == 2, high != 0 else depth_value
-  invoke av1_field(.., 1, twelve) ?
+  av1_field(.., 1, twelve) ?
   depth_value:
   parsed_depth = high + twelve
   parsed_depth <<= 1
   parsed_depth += 8
   if profile != 1
-    invoke av1_field(.., 1, parsed_mono) ?
-  invoke av1_field(.., 1, parsed_description) ?
+    av1_field(.., 1, parsed_mono) ?
+  av1_field(.., 1, parsed_description) ?
   if parsed_description != 0
     static for item in [parsed_primaries, parsed_transfer, parsed_matrix]
-      invoke av1_field(.., 8, item) ?
+      av1_field(.., 8, item) ?
     goto layout
   parsed_primaries = 2
   parsed_transfer = 2
   parsed_matrix = 2
   layout:
   if parsed_mono == 1
-    invoke av1_field(.., 1, parsed_range) ?
+    av1_field(.., 1, parsed_range) ?
     parsed_chroma_x = 1
     parsed_chroma_y = 1
     goto done
   guard parsed_primaries == 1, parsed_transfer == 13 else color_range
   guard parsed_matrix != 0 else uv_delta
   color_range:
-  invoke av1_field(.., 1, parsed_range) ?
+  av1_field(.., 1, parsed_range) ?
   if profile == 0
     parsed_chroma_x = 1
     parsed_chroma_y = 1
@@ -64,14 +64,14 @@ private fn av1_color(src, edit pos, cap profile) -> depth mono chroma_x chroma_y
   if twelve == 0
     parsed_chroma_x = 1
     goto uv_delta
-  invoke av1_field(.., 1, parsed_chroma_x) ?
+  av1_field(.., 1, parsed_chroma_x) ?
   guard parsed_chroma_x != 0 else uv_delta
-  invoke av1_field(.., 1, parsed_chroma_y) ?
+  av1_field(.., 1, parsed_chroma_y) ?
   guard parsed_chroma_y != 0 else uv_delta
   chroma_position:
-  invoke av1_field(.., 2, parsed_position) ?
+  av1_field(.., 2, parsed_position) ?
   uv_delta:
-  invoke av1_advance(.., 1) ?
+  av1_advance(.., 1) ?
   done:
   return parsed_depth, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_description, parsed_primaries, parsed_transfer, parsed_matrix, parsed_range
 
@@ -81,49 +81,49 @@ private fn av1_uvlc(src, edit pos, limit cap)
   repeat
     guard pos != limit else suffix
     before = pos
-    invoke av1_field(.., 1, bit) ?
+    av1_field(.., 1, bit) ?
     guard bit != 1 else suffix
     zeros += 1
   until before >= pos
   suffix:
   if zeros < 32
-    invoke av1_advance(.., zeros) ?
+    av1_advance(.., zeros) ?
 
 private fn av1_operating_points(src, edit pos, limit cap, edit level tier)
   static for field in [flag, initial_display, last, op_level, op_tier, parsed_level, parsed_tier, model, delay_width]
     field = 0
-  invoke av1_field(.., 1, flag) ?
+  av1_field(.., 1, flag) ?
   guard flag != 0 else display
-  invoke av1_advance(.., 64) ?
-  invoke av1_field(.., 1, flag) ?
+  av1_advance(.., 64) ?
+  av1_field(.., 1, flag) ?
   if flag != 0
     av1_uvlc(src, edit pos, limit, cap)?
-  invoke av1_field(.., 1, model) ?
+  av1_field(.., 1, model) ?
   guard model != 0 else display
-  invoke av1_field(.., 5, delay_width) ?
+  av1_field(.., 5, delay_width) ?
   delay_width += 1
-  invoke av1_advance(.., 42) ?
+  av1_advance(.., 42) ?
   display:
-  invoke av1_field(.., 1, initial_display) ?
-  invoke av1_field(.., 5, last) ?
+  av1_field(.., 1, initial_display) ?
+  av1_field(.., 5, last) ?
   i = 0
   point:
-  invoke av1_advance(.., 12) ?
-  invoke av1_field(.., 5, op_level) ?
+  av1_advance(.., 12) ?
+  av1_field(.., 5, op_level) ?
   op_tier = 0
   if 7 < op_level
-    invoke av1_field(.., 1, op_tier) ?
+    av1_field(.., 1, op_tier) ?
   guard model != 0 else display_flag
-  invoke av1_field(.., 1, flag) ?
+  av1_field(.., 1, flag) ?
   guard flag != 0 else display_flag
   n = delay_width << 1
   n += 1
-  invoke av1_advance(.., n) ?
+  av1_advance(.., n) ?
   display_flag:
   guard initial_display != 0 else keep
-  invoke av1_field(.., 1, flag) ?
+  av1_field(.., 1, flag) ?
   guard flag != 0 else keep
-  invoke av1_advance(.., 4) ?
+  av1_advance(.., 4) ?
   keep:
   if i == 0
     parsed_level = op_level
@@ -138,32 +138,32 @@ private fn av1_sequence_tools(src, edit pos, cap reduced)
   static for field in [flag, height, order_hint, screen, width]
     field = 0
   static for field in [width, height]
-    invoke av1_field(.., 4, field) ?
+    av1_field(.., 4, field) ?
   n = width + height + 2
-  invoke av1_advance(.., n) ?
+  av1_advance(.., n) ?
   guard reduced != 1 else intra
-  invoke av1_field(.., 1, flag) ?
+  av1_field(.., 1, flag) ?
   guard flag != 0 else intra
-  invoke av1_advance(.., 7) ?
+  av1_advance(.., 7) ?
   intra:
-  invoke av1_advance(.., 3) ?
+  av1_advance(.., 3) ?
   guard reduced != 1 else restoration
-  invoke av1_advance(.., 4) ?
-  invoke av1_field(.., 1, order_hint) ?
+  av1_advance(.., 4) ?
+  av1_field(.., 1, order_hint) ?
   if order_hint != 0
-    invoke av1_advance(.., 2) ?
-  invoke av1_field(.., 1, screen) ?
+    av1_advance(.., 2) ?
+  av1_field(.., 1, screen) ?
   if screen != 1
-    invoke av1_field(.., 1, screen) ?
+    av1_field(.., 1, screen) ?
     guard screen != 0 else order_width
-  invoke av1_field(.., 1, flag) ?
+  av1_field(.., 1, flag) ?
   guard flag == 0 else order_width
-  invoke av1_advance(.., 1) ?
+  av1_advance(.., 1) ?
   order_width:
   guard order_hint != 0 else restoration
-  invoke av1_advance(.., 3) ?
+  av1_advance(.., 3) ?
   restoration:
-  invoke av1_advance(.., 3) ?
+  av1_advance(.., 3) ?
 
 # A truncated sequence still publishes its parsed parameters. Keep the final
 # logical length status separate from the thirteen fields.
@@ -172,17 +172,17 @@ fn av1_sequence_payload(src, limit) -> profile level tier depth mono chroma_x ch
   static for field in [parsed_level, parsed_profile, parsed_tier, reduced, pos]
     field = 0
   cap = limit + 8
-  invoke av1_field(.., 3, parsed_profile) ?
-  invoke av1_advance(.., 1) ?
-  invoke av1_field(.., 1, reduced) ?
+  av1_field(.., 3, parsed_profile) ?
+  av1_advance(.., 1) ?
+  av1_field(.., 1, reduced) ?
   if reduced == 1
-    invoke av1_field(.., 5, parsed_level) ?
+    av1_field(.., 5, parsed_level) ?
     parsed_tier = 0
     goto tools
   av1_operating_points(src, edit pos, limit, cap, edit parsed_level, edit parsed_tier)?
   tools:
   av1_sequence_tools(src, edit pos, cap, reduced)?
   parsed_depth, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_description, parsed_primaries, parsed_transfer, parsed_matrix, parsed_range = av1_color(src, edit pos, cap, parsed_profile)?
-  invoke av1_advance(.., 1) ?
+  av1_advance(.., 1) ?
   parsed_valid = pos == limit
   return parsed_profile, parsed_level, parsed_tier, parsed_depth, parsed_mono, parsed_chroma_x, parsed_chroma_y, parsed_position, parsed_description, parsed_primaries, parsed_transfer, parsed_matrix, parsed_range, parsed_valid

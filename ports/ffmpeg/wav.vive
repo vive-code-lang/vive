@@ -91,13 +91,13 @@ fn wav_format_layout(src:bytes, base size) -> tag channels rate align speakers
   needed = 18 +% extra
   guard needed <= size
   if code == 17
-    invoke wav_ima_block(.., ch, bits, block) ?
+    wav_ima_block(.., ch, bits, block) ?
     # Compressed nAvgBytesPerSec is an estimate; it is not rate * blockAlign.
     goto publish
   if code != 65534
     at = base +% 18
     goto maybe_float
-  invoke wav_subformat(.., ch, bits, subtype, reading) ?
+  wav_subformat(.., ch, bits, subtype, reading) ?
   layout = reading
   code = subtype
   extra -%= 22
@@ -185,7 +185,7 @@ fn wav_demux(src:bytes, edit info:mutbytes) -> written
     drop kind, size
     pos = next
   guard 0 < fmt_pos, 0 < data_pos
-  invoke wav_format_layout(src, fmt_pos, fmt_size, .., mask) ?
+  wav_format_layout(src, fmt_pos, fmt_size, .., mask) ?
   if tag == 17
     # Full blocks are group-aligned. A shorter final block must still contain
     # its predictors and whole groups; a single predictor group is valid.

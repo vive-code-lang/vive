@@ -83,7 +83,7 @@ fn byte_equal(left right:bytes) -> equal
   n = left.len
   m = right.len
   if n == m
-    invoke byte_compare(..) ?
+    byte_compare(..) ?
     equal = order == 1
     return
   equal = 0

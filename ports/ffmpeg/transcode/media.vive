@@ -108,12 +108,12 @@ private fn unref_handle(take h) -> empty ! empty
 fn discard_packet(take packet) -> empty ! empty
   let h
   unpack(packet, h)
-  invoke unref_handle(..) ?
+  unref_handle(..) ?
 
 fn release_sent(take sent:SentPacket) -> empty ! empty
   let h
   unpack(sent, h)
-  invoke unref_handle(..) ?
+  unref_handle(..) ?
 
 fn decoder_flush(edit decoder) ! why:word
   let h
@@ -203,7 +203,7 @@ fn rec_select_decoder(edit input) -> stream, decoder
 fn rec_read_packet(edit input, take empty) -> packet, index ! empty, why:word
   let inner:Input
   unpack(input, inner)
-  if try invoke packet_read(inner, ..)
+  if try packet_read(inner, ..)
     pack(input, inner)
     return
   pack(input, inner)
@@ -214,7 +214,7 @@ fn rec_encoder(edit input, stream) -> encoder:Mpeg4Encoder
   with edit input as inner
     unpack(inner, handle)
     pack(access)
-    if try invoke rec_gate_open(access, handle, ..)
+    if try rec_gate_open(access, handle, ..)
       unpack(access)
       pack(inner, handle)
       return
@@ -226,7 +226,7 @@ fn rec_decode_frame(edit decoder, take shell:FrameShell) -> picture:RecodePictur
   let d, access:RecodeAccess
   unpack(decoder, d)
   pack(access)
-  if try invoke rec_gate_receive(..)
+  if try rec_gate_receive(..)
     unpack(access)
     pack(decoder, d)
     return
@@ -245,14 +245,14 @@ fn par_gate_route(access, job index, take packet) -> empty ! empty
   let selected h
   if try invoke par_raw_audio(job, index, selected)
     if selected == 0
-      invoke discard_packet(..) ?
+      discard_packet(..) ?
       return
     unpack(packet, h)
     if try invoke par_raw_offer_audio(job, h)
       pack(empty, h)
       return
     pack(packet, h)
-  invoke discard_packet(..) either
+  discard_packet(..) either
   fail
 
 # The native rendezvous holds the decoder before its first read. The encoder
@@ -271,7 +271,7 @@ fn par_gate_encoder(access, job) -> encoder:Mpeg4Encoder
   let h stream, selected:RecodeAccess
   invoke par_raw_source(job, h, stream) ?
   pack(selected)
-  if try invoke rec_gate_open(selected, h, ..)
+  if try rec_gate_open(selected, h, ..)
     unpack(selected)
     return
   unpack(selected)

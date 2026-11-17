@@ -59,16 +59,16 @@ fn qtrle_history_new(take slot) -> count
 
 fn qtrle_history_update(take slot picture) -> status
   let vacant:QtreVacant, previous fresh:QtrePrevious, empty, why
-  invoke qth_take(.., previous, empty) else absent
-  invoke qth_reference(..) else retain
+  qth_take(.., previous, empty) else absent
+  qth_reference(..) else retain
   drop(picture)
-  invoke qth_clear(previous, empty) else cleared
+  qth_clear(previous, empty) else cleared
   cleared:
   invoke qth_put(vacant, fresh, empty) ?
   return 0
   retain:
   drop(picture)
-  if try invoke qth_put(vacant, previous, empty)
+  if try qth_put(vacant, previous, empty)
     move(why, status)
     return
   drop(why)
@@ -79,7 +79,7 @@ fn qtrle_history_update(take slot picture) -> status
 
 fn qtrle_history_close(take slot) -> count
   let vacant:QtreVacant, previous:QtrePrevious, empty, p e
-  invoke qth_take(.., previous, empty) else absent
+  qth_take(.., previous, empty) else absent
   unpack(previous, p)
   invoke raw_free(p) else second
   second:

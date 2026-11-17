@@ -108,10 +108,10 @@ private fn decode_plane(packet, edit dst, shared offset size begin capacity orig
 fn eightbps_plane(packet, edit dst, origin stride height plane start) -> next
   size = packet.len
   cap = dst.len
-  invoke decode_plane(packet, dst, 0, 0, size, 0, cap, ..) ?
+  decode_plane(packet, dst, 0, 0, size, 0, cap, ..) ?
 
 fn eightbps_owned_plane(empty:bytes, edit dst, offset size begin capacity origin stride height plane start) -> next
-  invoke decode_plane(empty, dst, 1, ..) ?
+  decode_plane(empty, dst, 1, ..) ?
 
 fn eightbps_palette(src:bytes, edit dst)
   let written

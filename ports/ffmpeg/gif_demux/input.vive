@@ -73,14 +73,14 @@ private fn finish_comment(job, take token:Comment)
   invoke close_comment(token, 1) ?
   return
   stop:
-  invoke close_comment(token, 0) either
+  close_comment(token, 0) either
   fail
 private fn comment(job)
   let token:Comment
   invoke comment_start(job) ?
   owner = job
   pack(token, owner)
-  invoke finish_comment(..) ?
+  finish_comment(..) ?
 
 private fn graphic_control(job default_delay) -> elapsed
   let n data
