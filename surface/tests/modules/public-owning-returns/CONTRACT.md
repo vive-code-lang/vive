@@ -125,7 +125,12 @@ excluded. Private provider visibility and defining-module finalizer authority
 are unchanged. The original forwarding refusal recipe stays frozen in
 `sources.EXCLUDED`; current additive tests distinguish it from remaining refusals.
 
-Component and alias-specific runtime qualification are pending. The earlier
+The [alias qualification](ALIASES.json) passes64 component methods per Python
+mode and186 expected runtime commands (184zero/two missing-grant1), with
+32Reference/64native observations across inline/shared and O0/O2. The local
+five-tool build and runtime share producing revision `fe3a44bec`; runner and
+supervisor exit0 with stableHEAD. These repeat the six original histories and
+two cleanup controls, not new independent cohorts. Raw retention is pending. The earlier
 explicit-helper entry marker is not an observation of an alias's authored body:
 an alias has no such body. Reused file/event and selected-owner cleanup histories
 must be checked through actual alias lowering before runtime credit.

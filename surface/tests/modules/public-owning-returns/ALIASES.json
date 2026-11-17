@@ -1,0 +1,62 @@
+{
+  "schema": "owning-provider-alias-qualification/1",
+  "status": "finite standalone Source/Core/Reference/native pass",
+  "implementation_revision": "a1f9720ad95a0e1b335f22746eb8922499cd9bdb",
+  "producing_revision": "fe3a44bec2a915749b6de7d25b27ca13e55fe0d2",
+  "compiled_tools_source": "fe3a44bec2a915749b6de7d25b27ca13e55fe0d2",
+  "developer_build": {
+    "actual_exit": 0,
+    "supervisor_exit": 0,
+    "HEAD_stable": true,
+    "seconds": 185.2641039940063,
+    "tools": [
+      "vive",
+      "nativeC",
+      "packageCore",
+      "surfaceCompiler",
+      "declarations"
+    ]
+  },
+  "components": {
+    "methods_per_mode": 64,
+    "normal_exit": 0,
+    "optimized_exit": 0,
+    "supervisor_exit": 0,
+    "HEAD_stable": true
+  },
+  "runtime": {
+    "runner_exit": 0,
+    "supervisor_exit": 0,
+    "HEAD_stable": true,
+    "commands": 186,
+    "expected_exits": {
+      "0": 184,
+      "1": 2
+    },
+    "Reference": 32,
+    "native_O0_O2": 64,
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "grant_refusals": 2,
+    "retired_owned_products": 12,
+    "allocated_bytes_recovered": 339968
+  },
+  "cohorts": "Six original writer histories plus two selected cleanup controls reused across private/public aliases, call modes and native optimizations; repetitions are not independent histories. CloseErr7 remains separate.",
+  "observations": [
+    "Exact bytes/file events and terminal effects; public value alone is insufficient.",
+    "Consumed refusal has only provider discard; selected Code64 cleanup releases Uncertain once and never old Dirty.",
+    "Alias client has no entry marker; unused native marker remains0, not alias helper-entry timing evidence.",
+    "Exact public API, copied take mode, nominal result and defining finalizers preserved in component controls; native owning entry still S_ENTRY."
+  ],
+  "retention": {
+    "status": "pending independently verified publication",
+    "group": "owning-provider-alias-linux-20261117"
+  },
+  "limits": [
+    "No general owning alias chain, bound argument, inferred carrier, incoming owning sum or native owning ABI.",
+    "No native theorem, whole-agent token ratio, binary-size or runtime/compile speedup claim.",
+    "Build is local incremental source-pinned evidence, not clean-room SDK qualification."
+  ]
+}

@@ -601,11 +601,11 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Logical Source and matched Core exit/assignment acceptance is complete with verified retained evidence; #433 closed. Continue assignment fault controls, then a coordinated bounded compiler mechanism. Broader language/minimum2x gates remain open.",
+    "status": "Exact owning-provider aliases pass64 component methods normal/-O and32Reference/64native,186expected commands atfe3. Assignmentfault retention is verified. Continue upstream spec reconciliation, then private package inference #434.",
     "current_Core": {
-      "source_revision": "2aa35762d07c4cc426d77371067b4386a15546c0",
-      "build": "Local incremental vive/nativeC build actual/supervisor0,655.155516s, stableHEAD.",
-      "limits": "Local vive/nativeC build association at2aa, not a clean-room SDK or native theorem. Current source integrates bf0ad13b8/D221C233; later loans/protocols require deliberate local rebuild before new qualification."
+      "source_revision": "fe3a44bec2a915749b6de7d25b27ca13e55fe0d2",
+      "build": "All five developer tools build actual/supervisor0,185.264104s, stableHEAD.",
+      "limits": "Local incremental source association; later peer byte-pattern/arithmetic source needs separate intake/build qualification."
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -661,7 +661,8 @@
       "private_owning_modules": "surface/tests/modules/private-owning-variants/QUALIFIED.json",
       "public_owning_contracts": "surface/tests/modules/public-owning-contracts/QUALIFIED.json",
       "logical_exit_baseline": "surface/tests/logical-signatures/QUALIFIED.json",
-      "logical_assignment": "surface/tests/logical-signatures/assignments/QUALIFIED.json"
+      "logical_assignment": "surface/tests/logical-signatures/assignments/QUALIFIED.json",
+      "owning_provider_alias": "surface/tests/modules/public-owning-returns/ALIASES.json"
     },
     "imported_effect_correction": {
       "implementation": "34358e6d3",
@@ -710,7 +711,7 @@
         "private-owning-modules-linux-20261116"
       ],
       "pending": null,
-      "catalog_groups": 280,
+      "catalog_groups": 281,
       "public_owning_contracts": "docs/research/results/public-owning-contracts-linux-20261116.json",
       "factored_writer": "docs/research/results/factored-writer-linux-20261116.json",
       "package_owning_reuse": "docs/research/results/package-owning-reuse-linux-20261116.json",
@@ -718,7 +719,8 @@
       "owning_return_edits": "docs/research/results/owning-return-edits-linux-20261116.json",
       "owning_edit_cost_proxy": "docs/research/results/owning-edit-cost-proxy-20261116.json",
       "logical_exit_baseline": "docs/research/results/logical-exit-baseline-linux-20261116.json",
-      "logical_Source_replay": "docs/research/results/logical-source-replay-linux-20261116.json"
+      "logical_Source_replay": "docs/research/results/logical-source-replay-linux-20261116.json",
+      "logical_assignment_faults": "docs/research/results/logical-assignment-faults-linux-20261117.json"
     },
     "atlas": {
       "port": 8791,
@@ -743,7 +745,8 @@
       "factored_writer_allocated_bytes_recovered": 897024,
       "normal_helper_edit_allocated_bytes_recovered": 147456,
       "logical_exit_baseline_allocated_bytes_recovered": 32768,
-      "logical_fault_allocated_bytes_recovered": 262144
+      "logical_fault_allocated_bytes_recovered": 262144,
+      "owning_alias_allocated_bytes_recovered": 339968
     },
     "peer_controls": {
       "mixed_width_native": "surface/tests/concurrency/result-workers/STATUS.md#mixed-width-workers",
