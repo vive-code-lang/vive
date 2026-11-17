@@ -2,8 +2,11 @@
 
 Both registered Layer III decoders share the checked packet reader. In
 `mp3float`, Surface also requantizes the spectral coefficients, computes joint stereo,
-antialias butterflies and DCT32, and applies the 32-sample synthesis window. Fixed and float stereo share the band traversal and cutoffs. Each uses
-its own sample arithmetic. Upstream still computes float IMDCT and owns the public frames. [Stereo](../stereo.vive)
+antialias butterflies, the hybrid inverse transform and DCT32, and applies the
+32-sample synthesis window. Fixed and float stereo share the band traversal and cutoffs. Each uses
+its own sample arithmetic. The hybrid transform advances each overlap buffer on
+normal and concealed granules. FFmpeg owns the public frames.
+[Stereo](../stereo.vive) · [Hybrid IMDCT](imdct/granule.vive)
 
 The scalar build probe measures whether the FFmpeg C compiler contracts a
 multiply and add, and whether it negates a completed dot product. These choices

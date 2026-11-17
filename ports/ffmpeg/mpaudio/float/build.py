@@ -17,6 +17,7 @@ REGISTERED = {
     "mp3_antialias_float": ("antialias", HERE / "antialias.vive"),
     "mp3_requant_float": ("requant", HERE / "requant.vive"),
     "mp3_stereo_float": ("stereo", HERE.parent / "stereo.vive"),
+    "mp3_imdct_float": ("imdct", HERE / "imdct/granule.vive"),
     "mp3_dct32_float": ("dct32", HERE / "dct32/dct32.vive"),
     "mp3_float_window": ("window", HERE / "window.vive"),
 }

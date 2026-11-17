@@ -17,6 +17,7 @@ __attribute__((constructor)) static void select_cpu(void)
 static unsigned alias_calls[3], window_calls[3], denied[3], requant_calls, positive_escapes, negative_escapes;
 static unsigned stereo_calls, stereo_refused, dct_calls[3], dct_refused;
 static uint64_t intensity_lines;
+static unsigned hybrid_calls[2], hybrid_refused;
 static bool active;
 
 void mpa_probe_begin(void) { active = true; }
@@ -27,6 +28,7 @@ void mpa_probe_end(void)
     fprintf(stderr, "REQUANT %u %u %u %u\n", requant_calls, positive_escapes, negative_escapes, denied[2]);
     fprintf(stderr, "STEREO %u %llu %u\n", stereo_calls, (unsigned long long)intensity_lines, stereo_refused);
     fprintf(stderr, "DCT %u %u %u %u\n", dct_calls[0], dct_calls[1], dct_calls[2], dct_refused);
+    fprintf(stderr, "HYBRID %u %u %u\n", hybrid_calls[0], hybrid_calls[1], hybrid_refused);
     active = false;
 }
 
@@ -117,6 +119,38 @@ bool __wrap_vive_mp3_antialias_float(uint8_t *plane, size_t len, uint8_t *scratc
     } else if (active) {
         assert(ok);
         alias_calls[*count == 0 ? 0 : *count == 1 ? 1 : 2]++;
+    }
+    return ok;
+}
+
+bool __real_vive_mp3_imdct_float(uint8_t *, size_t, uint8_t *, size_t, uint8_t *, size_t,
+                                 const uint8_t *, size_t, uint8_t *, size_t, uint64_t, uint64_t,
+                                 uint64_t, uint64_t, uint64_t, uint64_t *);
+bool __wrap_vive_mp3_imdct_float(uint8_t *in, size_t n, uint8_t *overlap, size_t nh,
+                                 uint8_t *out, size_t no, const uint8_t *windows, size_t nw,
+                                 uint8_t *scratch, size_t ns, uint64_t block, uint64_t mixed,
+                                 uint64_t big, uint64_t packed, uint64_t fused, uint64_t *bands)
+{
+    const bool reject = active && !hybrid_refused && getenv("VIVE_FLOAT_REFUSE");
+    uint8_t saved_in[2304], saved_history[2304], saved_out[2304];
+    if (reject) {
+        assert(n == sizeof(saved_in) && nh == sizeof(saved_history) && no == sizeof(saved_out));
+        memcpy(saved_in, in, n);
+        memcpy(saved_history, overlap, nh);
+        memcpy(saved_out, out, no);
+        *bands = 107;
+        assert(!fesetround(FE_UPWARD));
+    }
+    bool ok = __real_vive_mp3_imdct_float(in, n, overlap, nh, out, no, windows, nw, scratch, ns,
+                                          block, mixed, big, packed, fused, bands);
+    if (reject) {
+        assert(!fesetround(FE_TONEAREST));
+        assert(!ok && *bands == 107 && !memcmp(saved_in, in, n) &&
+               !memcmp(saved_history, overlap, nh) && !memcmp(saved_out, out, no));
+        hybrid_refused++;
+    } else if (active) {
+        assert(ok && *bands <= 32 && packed < 2);
+        hybrid_calls[packed]++;
     }
     return ok;
 }

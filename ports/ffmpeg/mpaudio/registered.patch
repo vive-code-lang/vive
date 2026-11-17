@@ -123,7 +123,18 @@
      skip_bits_long(&s->gb, bits_left);
  
      i = get_bits_count(&s->gb);
-@@ -1217,6 +1268,17 @@
+@@ -1132,6 +1183,10 @@
+ static void compute_imdct(MPADecodeContext *s, GranuleDef *g,
+                           INTFLOAT *sb_samples, INTFLOAT *mdct_buf)
+ {
++#if CONFIG_LIBVIVE_MPAUDIO && USE_FLOATS
++    if (vive_mp3_float_hybrid(s, g, sb_samples, mdct_buf))
++        return;
++#endif
+     INTFLOAT *win, *out_ptr, *ptr, *buf, *ptr1;
+     INTFLOAT out2[12];
+     int i, j, mdct_long_end, sblimit;
+@@ -1217,6 +1272,17 @@
      int16_t exponents[576]; //FIXME try INTFLOAT
      int ret;
  
@@ -141,7 +152,7 @@
      /* read side info */
      if (s->lsf) {
          ret = handle_crc(s, ((s->nb_channels == 1) ? 8*9  : 8*17));
-@@ -1299,6 +1361,9 @@
+@@ -1299,6 +1365,9 @@
          }
      }
  
@@ -151,7 +162,7 @@
      if (!s->adu_mode) {
          int skip;
          const uint8_t *ptr = s->gb.buffer + (get_bits_count(&s->gb) >> 3);
-@@ -1318,7 +1383,14 @@
+@@ -1318,7 +1387,14 @@
                  g = &s->granules[ch][gr];
                  s->last_buf_size += g->part2_3_length;
                  memset(g->sb_hybrid, 0, sizeof(g->sb_hybrid));
@@ -167,7 +178,7 @@
              }
          }
          skip = s->last_buf_size - 8 * main_data_begin;
-@@ -1339,6 +1411,15 @@
+@@ -1339,6 +1415,15 @@
          for (ch = 0; ch < s->nb_channels; ch++) {
              g = &s->granules[ch][gr];
              bits_pos = get_bits_count(&s->gb);
@@ -183,7 +194,7 @@
  
              if (!s->lsf) {
                  uint8_t *sc;
-@@ -1446,21 +1527,60 @@
+@@ -1446,21 +1531,60 @@
                      g->scale_factors[j] = 0;
              }
  
@@ -251,7 +262,7 @@
          }
      } /* gr */
      if (get_bits_count(&s->gb) < 0)
-@@ -1531,6 +1651,9 @@
+@@ -1531,6 +1655,9 @@
          samples = (OUT_INT **)s->frame->extended_data;
      }
  
@@ -261,7 +272,7 @@
      /* apply the synthesis filter */
      for (ch = 0; ch < s->nb_channels; ch++) {
          int sample_stride;
-@@ -1542,11 +1665,20 @@
+@@ -1542,11 +1669,20 @@
              sample_stride = s->nb_channels;
          }
          for (i = 0; i < nb_frames; i++) {
@@ -287,7 +298,7 @@
              samples_ptr += 32 * sample_stride;
          }
      }
-@@ -1578,7 +1710,11 @@
+@@ -1578,7 +1714,11 @@
          av_log(avctx, AV_LOG_DEBUG, "discarding ID3 tag\n");
          return buf_size + skipped;
      }

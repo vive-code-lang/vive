@@ -1,0 +1,357 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG Layer III inverse transforms and overlap from FFmpeg 8.1.1,
+# libavcodec/mpegaudiodec_template.c, mpegaudiodsp_template.c and x86/imdct36.asm.
+# Copyright (c) 2001, 2002 Fabrice Bellard, (c) 2011 Vitor Sessak and the FFmpeg contributors.
+# See ../../../upstream/licenses/COPYING.LGPLv2.1.
+
+places: word
+arithmetic wrapping
+
+namespace hybridf
+
+private fn load src:bytes index big -> value:f32
+  at = index << 2
+  bits = if big == 0 then src.u32le[at] else src.u32be[at]
+  fp.from_bits value bits ?
+
+private fn store dst:mutbytes index big:word, value:f32
+  at = index << 2
+  bits = value.bits
+  if big == 0
+    dst.u32le[at] = bits
+    return
+  dst.u32be[at] = bits
+
+# One multiply-add in the scalar reference. x, y and z have already
+# rounded to binary32 before this operation.
+private fn madd x y z:f32 fused -> result:f32
+  if fused != 0
+    fp.fma result x y z
+    return
+  result = x * y
+  result += z
+
+# The two descending additions preceding the long transform. The scalar
+# callback publishes these coefficients to the input plane; the vector
+# callbacks keep them in registers. Stage before touching either view.
+private fn prefix src:bytes work:mutbytes big column
+  let x y z zero:f32
+  fp.from_bits zero 0 ?
+  i = 0
+  repeat
+    x = load(src, i, big)?
+    if i != 0
+      y = load(src, i - 1, big)?
+      x += y
+    if i >= 3
+      if (i & 1) != 0
+        y = load(src, i - 2, big)?
+        z = load(src, i - 3, big)?
+        y += z
+        x += y
+    if column != 0
+      if (i & 1) == 0
+        x += zero
+      else
+        if i == 1
+          x += zero
+    store(work, i, 0, x)?
+    i += 1
+  until i == 18
+
+# Even and odd nine-point transforms produce interleaved intermediate rows.
+private fn nine src:bytes tmp:mutbytes parity fused grouped
+  let a b c d e f g h k t0 t1 t2 t3 v half c1 c2 c3 c4 c5 c7 c8:f32
+  static for (field, index) in [(a, 0), (b, 2), (c, 4), (d, 6), (e, 8), (f, 10), (g, 12), (h, 14), (k, 16)]
+    field = load(src, index + parity, 0)?
+  static for (field, bits) in [(half, 0x3f000000), (c1, 0x3f7c1c5c), (c2, 0x3f708fb2), (c3, 0x3f5db3d7), (c4, 0xbf441b7d), (c5, 0xbf248dbb), (c7, 0xbeaf1d44), (c8, 0xbe31d0d4)]
+    fp.from_bits field bits ?
+  t2 = e + k - c
+  t3 = madd(g, half, a, fused)?
+  t1 = a - g
+  v = -t2
+  v = madd(v, half, t1, fused)?
+  store(tmp, 6 + parity, 0, v)?
+  v = t1 + t2
+  store(tmp, 16 + parity, 0, v)?
+
+  t0 = (c + e) * c2
+  t1 = (e - k) * c8
+  t2 = (c + k) * c4
+  static for (index, first, second, x, y) in [(10, sub, sub, t0, t2), (2, add, add, t0, t1), (14, add, sub, t2, t1)]
+    fp.first v t3 x
+    fp.second v v y
+    store(tmp, index + parity, 0, v)?
+
+  v = f + h - b
+  t0 = -c3
+  v *= t0
+  if grouped != 0
+    if parity == 0
+      v = (b - (h + f)) * c3
+  store(tmp, 4 + parity, 0, v)?
+  t2 = (b + f) * c1
+  t3 = (f - h) * c7
+  t0 = d * c3
+  t1 = (b + h) * c5
+  v = t2 + t3 + t0
+  if grouped != 0
+    if parity != 0
+      v = t0 + t3 + t2
+  store(tmp, parity, 0, v)?
+  static for (index, first, second, x, y) in [(12, add, sub, t2, t1), (8, sub, sub, t3, t1)]
+    fp.first v x y
+    fp.second v v t0
+    store(tmp, index + parity, 0, v)?
+
+# The single-column transform used after a group of four factors the
+# products differently. Keep its components until the final butterfly.
+private fn column_nine src:bytes tmp:mutbytes parity
+  let a b c d e f g h k half c1 c2 c3 c4 c5 c7 c8:f32
+  static for (field, index) in [(a, 0), (b, 2), (c, 4), (d, 6), (e, 8), (f, 10), (g, 12), (h, 14), (k, 16)]
+    field = load(src, index + parity, 0)?
+  static for (field, bits) in [(half, 0x3f000000), (c1, 0x3f7c1c5c), (c2, 0x3f708fb2), (c3, 0x3f5db3d7), (c4, 0x3f441b7d), (c5, 0x3f248dbb), (c7, 0x3eaf1d44), (c8, 0x3e31d0d4)]
+    fp.from_bits field bits ?
+  let m p r t z w d4 d5 delta term zero v:f32
+  fp.from_bits zero 0 ?
+  m = (zero + d) * c3
+  p = (b + f) * c1
+  r = (h - f) * c7
+  t = a + (g * half)
+  z = (c + e) * c2
+  w = (k - e) * c8
+  d4 = (k + c) * c4
+  d5 = -(b * c5) - (h * c5)
+  delta = a - g
+
+  v = m + p + r
+  store(tmp, parity, 0, v)?
+  v = t + z + w
+  store(tmp, 2 + parity, 0, v)?
+  v = ((b - h) * c3) - (f * c3)
+  v += zero
+  store(tmp, 4 + parity, 0, v)?
+  v = delta - (e * half) + ((c - k) * half)
+  store(tmp, 6 + parity, 0, v)?
+  term = m + d5 - r
+  v = -term
+  store(tmp, 8 + parity, 0, v)?
+  v = -z + d4 + t
+  store(tmp, 10 + parity, 0, v)?
+  v = p - m + d5
+  store(tmp, 12 + parity, 0, v)?
+  v = t - d4 - w
+  store(tmp, 14 + parity, 0, v)?
+  v = delta - (c - k) + e
+  store(tmp, 16 + parity, 0, v)?
+
+private table hybridf_rotation u32
+  0x3f007d2b 0x3f0483ee 0x3f0d3b7d 0x3f1c4257 0x3f3504f3
+  0x3f5f2944 0x3f976fd9 0x3ff746ea 0x40b79454
+end
+
+private fn finish_sample history out:mutbytes win:bytes sample big fused:word, current next:f32
+  let coeff previous result:f32
+  coeff = load(win, sample, big)?
+  previous = load(history, sample << 2, big)?
+  result = madd(current, coeff, previous, fused)?
+  store(out, sample << 5, big, result)?
+  coeff = load(win, 20 + sample, big)?
+  result = next * coeff
+  store(history, sample << 2, big, result)?
+
+private fn long_band input history out:mutbytes win:bytes work tmp:mutbytes big order fused
+  let a b c d s0 s1 r current next:f32
+  column = if order == 2 then 1 else 0
+  prefix(input, work, big, column)?
+  if order == 0
+    i = 0
+    repeat
+      a = load(work, i, 0)?
+      store(input, i, big, a)?
+      i += 1
+    until i == 18
+  static for parity in [0, 1]
+    if column != 0
+      column_nine(work, tmp, parity)?
+    else
+      nine(work, tmp, parity, fused, order)?
+  j = 0
+  repeat
+    at = j << 2
+    a = load(tmp, at, 0)?
+    b = load(tmp, at + 1, 0)?
+    c = load(tmp, at + 2, 0)?
+    d = load(tmp, at + 3, 0)?
+    s0 = c + a
+    s1 = d + b
+    bits = hybridf_rotation[j]
+    fp.from_bits r bits ?
+    s1 *= r
+    current = s0 - s1
+    next = s0 + s1
+    finish_sample(history, out, win, 9 + j, big, fused, current, next)?
+    finish_sample(history, out, win, 8 - j, big, fused, current, next)?
+    bits = hybridf_rotation[8 - j]
+    fp.from_bits r bits ?
+    if column != 0
+      if j >= 2
+        # The final two single-column rotations negate their difference
+        # after it rounds, which preserves the sign of exact cancellation.
+        s0 = a - c
+        s1 = (b - d) * r
+        current = s1 - s0
+        next = -s0 - s1
+        goto low_pair
+    s0 = c - a
+    s1 = (d - b) * r
+    current = s0 - s1
+    next = s0 + s1
+    low_pair:
+    finish_sample(history, out, win, 17 - j, big, fused, current, next)?
+    finish_sample(history, out, win, j, big, fused, current, next)?
+    j += 1
+  until j == 4
+  a = load(tmp, 16, 0)?
+  b = load(tmp, 17, 0)?
+  bits = hybridf_rotation[4]
+  fp.from_bits r bits ?
+  b *= r
+  current = a - b
+  next = a + b
+  finish_sample(history, out, win, 13, big, fused, current, next)?
+  finish_sample(history, out, win, 4, big, fused, current, next)?
+
+private fn short_pair tmp:mutbytes left right:word, value:f32
+  store(tmp, left, 0, value)?
+  store(tmp, right, 0, value)?
+
+# A short window takes every third line in one subband.
+private fn short_transform src:bytes tmp:mutbytes hop big fused
+  let a b c d e f t1 t2 x y v half two cos30 sqrt_half r5 r6:f32
+  static for (field, pos) in [(a, 0), (b, 3), (c, 6), (d, 9), (e, 12), (f, 15)]
+    field = load(src, pos + hop, big)?
+  static for (field, bits) in [(half, 0x3f000000), (two, 0x40000000), (cos30, 0x3f5db3d7), (sqrt_half, 0x3f3504f3), (r5, 0x3e8483ee), (r6, 0x3f7746ea)]
+    fp.from_bits field bits ?
+  f += e
+  e += d
+  d += c
+  c += b
+  b += a
+  f += d
+  d += b
+  c *= cos30
+  v = two * cos30
+  d *= v
+  t1 = a - e
+  t2 = (b - f) * sqrt_half
+  x = t1 + t2
+  y = t1 - t2
+  short_pair(tmp, 7, 10, x)?
+  short_pair(tmp, 1, 4, y)?
+  a = madd(e, half, a, fused)?
+  e = a + c
+  f = madd(b, two, f, fused)?
+  b = (f + d) * r5
+  x = e + b
+  y = e - b
+  short_pair(tmp, 8, 9, x)?
+  short_pair(tmp, 2, 3, y)?
+  a -= c
+  f = (f - d) * r6
+  x = a - f
+  y = a + f
+  short_pair(tmp, 0, 5, x)?
+  short_pair(tmp, 6, 11, y)?
+
+private fn drain history out:mutbytes count clear big
+  i = 0
+  repeat
+    at = i << 4
+    bits = if big == 0 then history.u32le[at] else history.u32be[at]
+    dest = i << 7
+    if big == 0
+      out.u32le[dest] = bits
+    else
+      out.u32be[dest] = bits
+    if clear != 0
+      history.u32le[at] = 0
+    i += 1
+  until i == count
+
+private fn short_band input:bytes history out:mutbytes win:bytes tmp:mutbytes big fused
+  let x y w prev next:f32
+  drain(history, out, 6, 0, big)?
+  hop = 0
+  repeat
+    short_transform(input, tmp, hop, big, fused)?
+    i = 0
+    repeat
+      x = load(tmp, i, 0)?
+      w = load(win, i, big)?
+      h = if hop == 2 then 0 else (hop + 1) * 6
+      prev = load(history, (h + i) << 2, big)?
+      y = madd(x, w, prev, fused)?
+      if hop == 2
+        store(history, i << 2, big, y)?
+        history.u32le[(12 + i) << 4] = 0
+      else
+        store(out, (h + i) << 5, big, y)?
+      x = load(tmp, 6 + i, 0)?
+      w = load(win, 6 + i, big)?
+      next = x * w
+      h = if hop == 0 then 12 else (hop - 1) * 6
+      store(history, (h + i) << 2, big, next)?
+      i += 1
+    until i == 6
+    hop += 1
+  until hop == 3
+
+namespace
+
+# Each granule consumes the overlap left by the previous granule. Eight
+# 40-word rows supplied by FFmpeg already include the odd-band inversion.
+fn mp3_imdct_float edit input history out:mutbytes wins:bytes edit scratch:mutbytes block mixed big packed fused -> active
+  guard block <= 3, mixed <= 1, big <= 1, packed <= 1, fused <= 1
+  static for span in [input, history, out]
+    guard 2304 <= span.len
+  guard 1280 <= wins.len, 144 <= scratch.len
+  limit = 32
+  at = 2304
+  while at > 144
+    at -= 4
+    # The reference tests the spectral bit pattern, including negative zero.
+    if input.u32le[at] != 0
+      limit = at / 72 + 1
+      goto plan
+  limit = 2
+  plan:
+  longs = if block == 2 then mixed << 1 else limit
+  grouped = longs - (longs & 3)
+  band = 0
+  repeat
+    b = (band >> 2) * 288 + ((band & 3) << 2)
+    o = band << 2
+    if band < limit
+      h = band * 72
+      row = (band & 1) << 2
+      if band < longs
+        kind = block
+        if mixed != 0
+          if band < 2
+            kind = 0
+        w = (row + kind) * 160
+        order = 0
+        contract = fused
+        if packed != 0
+          order = if band < grouped then 1 else 2
+          contract = 0
+        invoke hybridf_long_band input[h,72] history[b,276] out[o,2180] wins[w,160] scratch[0,72] scratch[72,72] big order contract ?
+      else
+        w = (row + 2) * 160
+        invoke hybridf_short_band input[h,72] history[b,276] out[o,2180] wins[w,160] scratch[0,48] big fused ?
+    else
+      invoke hybridf_drain history[b,276] out[o,2180] 18 1 big ?
+    band += 1
+  until band == 32
+  active = limit
