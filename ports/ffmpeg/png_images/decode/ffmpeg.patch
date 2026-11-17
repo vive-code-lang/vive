@@ -1,0 +1,423 @@
+--- a/configure
++++ b/configure
+@@ -263,4 +263,5 @@
+   --enable-libopenvino     enable OpenVINO as a DNN module backend
+                            for DNN based filters like dnn_processing [no]
++  --enable-libvive-png-decoder use checked PNG and APNG decoding [no]
+   --enable-libopus         enable Opus de/encoding via libopus [no]
+   --enable-libplacebo      enable libplacebo library [no]
+@@ -2071,4 +2072,5 @@
+     libopenmpt
+     libopenvino
++    libvive_png_decoder
+     libopus
+     libplacebo
+@@ -7348,4 +7350,6 @@
+                                 { check_pkg_config libopenvino openvino c_api/ie_c_api.h ie_c_api_version ||
+                                   require libopenvino c_api/ie_c_api.h ie_c_api_version -linference_engine_c_api; } }
++enabled libvive_png_decoder && { require libvive_png_decoder vive_png_decoder.h vive_png_decoder_writable -lvive_png_decoder;
++                                 avcodec_extralibs="$avcodec_extralibs libvive_png_decoder_extralibs"; }
+ enabled libopus           && {
+     enabled libopus_decoder && {
+--- a/libavcodec/pngdec.c
++++ b/libavcodec/pngdec.c
+@@ -48,4 +48,5 @@
+ #include "zlib_wrapper.h"
+ 
++#include "config.h"
+ #include <zlib.h>
+ 
+@@ -131,4 +132,10 @@
+ } PNGDecContext;
+ 
++#if CONFIG_LIBVIVE_PNG_DECODER
++#include "libavutil/avstring.h"
++#include <vive_png_decode.inc>
++#endif
++
++#if !CONFIG_LIBVIVE_PNG_DECODER
+ /* Mask to determine which pixels are valid in a pass */
+ static const uint8_t png_pass_mask[NB_PASSES] = {
+@@ -218,4 +225,6 @@
+     }
+ }
++
++#endif
+ 
+ #define UNROLL1(bpp, op)                                                      \
+@@ -312,4 +321,5 @@
+ }
+ 
++#if !CONFIG_LIBVIVE_PNG_DECODER
+ /* This used to be called "deloco" in FFmpeg
+  * and is actually an inverse reversible colorspace transformation */
+@@ -328,4 +338,7 @@
+ YUV2RGB(rgb16, uint16_t)
+ 
++#endif
++
++#if !CONFIG_LIBVIVE_PNG_DECODER
+ static int percent_missing(PNGDecContext *s)
+ {
+@@ -450,4 +463,6 @@
+ }
+ 
++#endif
++
+ static int decode_zbuf(AVBPrint *bp, const uint8_t *data,
+                        const uint8_t *data_end, void *logctx)
+@@ -492,4 +507,9 @@
+ }
+ 
++#if CONFIG_LIBVIVE_PNG_DECODER
++#define decode_text_chunk png_text
++#define decode_ihdr_chunk png_header
++#define decode_phys_chunk png_density
++#else
+ static char *iso88591_to_utf8(const char *in, size_t size_in)
+ {
+@@ -733,4 +753,6 @@
+ }
+ 
++#endif
++
+ static int decode_exif_chunk(AVCodecContext *avctx, PNGDecContext *s,
+                              GetByteContext *gb)
+@@ -760,5 +782,14 @@
+     int ret;
+ 
+-    if (s->have_cicp) {
++#if CONFIG_LIBVIVE_PNG_DECODER
++    struct vive_png_registered_color_fields_result fields = vive_png_registered_color_fields(s->have_cicp,
++                            !!s->iccp_data, s->have_srgb, s->have_chrm, s->gamma);
++    if (!fields.ok)
++        return AVERROR_INVALIDDATA;
++    const int source = fields.out_source;
++#else
++    const int source = s->have_cicp ? 1 : s->iccp_data ? 2 : s->have_srgb ? 3 : s->have_chrm ? 4 : 0;
++#endif
++    if (source == 1) {
+         if (s->cicp_primaries >= AVCOL_PRI_NB)
+             av_log(avctx, AV_LOG_WARNING, "unrecognized cICP primaries\n");
+@@ -776,5 +807,5 @@
+             avctx->color_range = frame->color_range = AVCOL_RANGE_UNSPECIFIED;
+         }
+-    } else if (s->iccp_data) {
++    } else if (source == 2) {
+         AVFrameSideData *sd;
+         ret = ff_frame_new_side_data(avctx, frame, AV_FRAME_DATA_ICC_PROFILE,
+@@ -786,8 +817,8 @@
+             av_dict_set(&sd->metadata, "name", s->iccp_name, 0);
+         }
+-    } else if (s->have_srgb) {
++    } else if (source == 3) {
+         avctx->color_primaries = frame->color_primaries = AVCOL_PRI_BT709;
+         avctx->color_trc = frame->color_trc = AVCOL_TRC_IEC61966_2_1;
+-    } else if (s->have_chrm) {
++    } else if (source == 4) {
+         AVColorPrimariesDesc desc;
+         enum AVColorPrimaries prim;
+@@ -807,4 +838,13 @@
+     }
+ 
++#if CONFIG_LIBVIVE_PNG_DECODER
++    if (fields.out_clear_gamma)
++        av_dict_set(&s->frame_metadata, "gamma", NULL, 0);
++    else if (fields.out_transfer) {
++        static const enum AVColorTransferCharacteristic transfer[] = { AVCOL_TRC_UNSPECIFIED, AVCOL_TRC_GAMMA22,
++                       AVCOL_TRC_GAMMA28, AVCOL_TRC_SMPTE428, AVCOL_TRC_LINEAR };
++        avctx->color_trc = frame->color_trc = transfer[fields.out_transfer];
++    }
++#else
+     /* these chunks override gAMA */
+     if (s->iccp_data || s->have_srgb || s->have_cicp) {
+@@ -830,4 +870,6 @@
+     }
+ 
++#endif
++
+     /* PNG only supports RGB */
+     avctx->colorspace = frame->colorspace = AVCOL_SPC_RGB;
+@@ -885,5 +927,5 @@
+ 
+ static int decode_idat_chunk(AVCodecContext *avctx, PNGDecContext *s,
+-                             GetByteContext *gb, AVFrame *p)
++                             GetByteContext *gb, AVFrame *p, const AVPacket *pkt)
+ {
+     int ret;
+@@ -902,4 +944,8 @@
+             return ret;
+ 
++#if CONFIG_LIBVIVE_PNG_DECODER
++        if ((ret = png_select_format(avctx, s)) < 0)
++            return ret;
++#else
+         s->channels       = ff_png_get_nb_channels(s->color_type);
+         s->bits_per_pixel = s->bit_depth * s->channels;
+@@ -971,4 +1017,5 @@
+         }
+ 
++#endif
+         /* PNG spec mandates independent alpha channel */
+         if (s->color_type == PNG_COLOR_TYPE_RGB_ALPHA ||
+@@ -1054,5 +1101,9 @@
+         s->bpp -= byte_depth;
+ 
++#if CONFIG_LIBVIVE_PNG_DECODER
++    ret = png_registered_inflate(s, gb, p, pkt);
++#else
+     ret = png_decode_idat(s, gb, p->data[0], p->linesize[0]);
++#endif
+ 
+     if (s->has_trns && s->color_type != PNG_COLOR_TYPE_PALETTE)
+@@ -1065,4 +1116,9 @@
+ }
+ 
++#if CONFIG_LIBVIVE_PNG_DECODER
++#define decode_plte_chunk(ctx, state, gb) png_checked_plte(state, gb)
++#define decode_trns_chunk(ctx, state, gb) png_checked_trns(state, gb)
++#define decode_fctl_chunk png_checked_fctl
++#else
+ static int decode_plte_chunk(AVCodecContext *avctx, PNGDecContext *s,
+                              GetByteContext *gb)
+@@ -1136,4 +1192,10 @@
+ }
+ 
++#endif
++
++#if CONFIG_LIBVIVE_PNG_DECODER
++#define decode_iccp_chunk png_icc
++#define decode_sbit_chunk(ctx, state, gb) png_significant(state, gb)
++#else
+ static int decode_iccp_chunk(PNGDecContext *s, GetByteContext *gb)
+ {
+@@ -1209,4 +1271,7 @@
+ }
+ 
++#endif
++
++#if !CONFIG_LIBVIVE_PNG_DECODER
+ static void handle_small_bpp(PNGDecContext *s, AVFrame *p)
+ {
+@@ -1480,15 +1545,60 @@
+ }
+ 
++#endif
++
+ static int decode_frame_common(AVCodecContext *avctx, PNGDecContext *s,
+                                AVFrame *p, const AVPacket *avpkt)
+ {
++#if !CONFIG_LIBVIVE_PNG_DECODER
+     const AVCRC *crc_tab = av_crc_get_table(AV_CRC_32_IEEE_LE);
++#endif
+     uint32_t tag, length;
+     int decode_next_dat = 0;
+-    int i, ret;
++#if !CONFIG_LIBVIVE_PNG_DECODER
++    int i;
++#endif
++    int ret;
+ 
+     for (;;) {
+         GetByteContext gb_chunk;
+ 
++#if CONFIG_LIBVIVE_PNG_DECODER
++        const int animated = avctx->codec_id == AV_CODEC_ID_APNG;
++        const int skip = !animated && avctx->skip_frame == AVDISCARD_ALL;
++        const size_t available = bytestream2_get_bytes_left(&s->gb);
++        if (!available) {
++            struct vive_png_registered_end_packet_result end = vive_png_registered_end_packet(animated,
++                    skip, !!(s->pic_state & PNG_IDAT), !!(s->pic_state & PNG_ALLIMAGE),
++                    avctx->strict_std_compliance <= FF_COMPLIANCE_NORMAL);
++            if (end.ok && !end.out_action)
++                return 0;
++            if (end.ok && end.out_action == 1)
++                goto exit_loop;
++            ret = AVERROR_INVALIDDATA;
++            goto fail;
++        }
++        struct vive_png_registered_wire_result wire = vive_png_registered_wire(s->gb.buffer, available,
++                skip, !!(avctx->err_recognition & (AV_EF_CRCCHECK|AV_EF_IGNORE_ERR)), !!(avctx->err_recognition & AV_EF_EXPLODE),
++                animated, decode_next_dat, !!(s->pic_state & PNG_IDAT), !!(s->pic_state & PNG_ALLIMAGE));
++        if (!wire.ok || wire.out_action == 3) {
++            av_log(avctx, AV_LOG_ERROR, "%s\n", wire.ok ? "CRC mismatch in chunk, quitting" : "chunk too big");
++            ret = AVERROR_INVALIDDATA;
++            goto fail;
++        }
++        length = wire.out_size;
++        tag = wire.out_tag;
++        bytestream2_init(&gb_chunk, s->gb.buffer + wire.out_payload, length);
++        bytestream2_skip(&s->gb, wire.out_next);
++        if (wire.out_action >= 4) {
++            if (wire.out_action == 5)
++                av_log(avctx, AV_LOG_ERROR, "IEND without all image\n");
++            goto exit_loop;
++        }
++        if (wire.out_action) {
++            if (wire.out_action == 2)
++                av_log(avctx, AV_LOG_ERROR, "CRC mismatch in chunk, skipping\n");
++            continue;
++        }
++#else
+         length = bytestream2_get_bytes_left(&s->gb);
+         if (length <= 0) {
+@@ -1560,4 +1670,6 @@
+         }
+ 
++#endif
++
+         switch (tag) {
+         case MKTAG('I', 'H', 'D', 'R'):
+@@ -1569,4 +1681,15 @@
+                 goto fail;
+             break;
++#if CONFIG_LIBVIVE_PNG_DECODER
++        case MKTAG('f','c','T','L'):
++            if ((ret = png_checked_fctl(avctx, s, &gb_chunk)) < 0)
++                goto fail;
++            decode_next_dat = 1;
++            break;
++        case MKTAG('I','D','A','T'):
++            if ((ret = decode_idat_chunk(avctx, s, &gb_chunk, p, avpkt)) < 0)
++                goto fail;
++            break;
++#else
+         case MKTAG('f', 'c', 'T', 'L'):
+             if (!CONFIG_APNG_DECODER || avctx->codec_id != AV_CODEC_ID_APNG)
+@@ -1588,7 +1711,8 @@
+             if (CONFIG_APNG_DECODER && avctx->codec_id == AV_CODEC_ID_APNG && !decode_next_dat)
+                 continue;
+-            if ((ret = decode_idat_chunk(avctx, s, &gb_chunk, p)) < 0)
++            if ((ret = decode_idat_chunk(avctx, s, &gb_chunk, p, avpkt)) < 0)
+                 goto fail;
+             break;
++#endif
+         case MKTAG('P', 'L', 'T', 'E'):
+             decode_plte_chunk(avctx, s, &gb_chunk);
+@@ -1605,4 +1729,26 @@
+                 av_log(avctx, AV_LOG_WARNING, "Broken zTXt chunk\n");
+             break;
++#if CONFIG_LIBVIVE_PNG_DECODER
++        case MKTAG('s','T','E','R'):
++        case MKTAG('c','I','C','P'):
++        case MKTAG('s','R','G','B'):
++        case MKTAG('c','H','R','M'):
++        case MKTAG('g','A','M','A'):
++        case MKTAG('c','L','L','I'):
++        case MKTAG('c','L','L','i'):
++        case MKTAG('m','D','C','V'):
++        case MKTAG('m','D','C','v'):
++            if ((ret = png_color_tag(avctx, s, tag, &gb_chunk)) < 0)
++                goto fail;
++            break;
++        case MKTAG('i','C','C','P'):
++            if ((ret = png_icc(s, &gb_chunk)) < 0)
++                goto fail;
++            break;
++        case MKTAG('s','B','I','T'):
++            if ((ret = png_significant(s, &gb_chunk)) < 0)
++                goto fail;
++            break;
++#else
+         case MKTAG('s', 'T', 'E', 'R'): {
+             int mode = bytestream2_get_byte(&gb_chunk);
+@@ -1695,4 +1841,5 @@
+             s->mdcv_min_lum = bytestream2_get_be32u(&gb_chunk);
+             break;
++#endif
+         case MKTAG('e', 'X', 'I', 'f'):
+             ret = decode_exif_chunk(avctx, s, &gb_chunk);
+@@ -1700,4 +1847,5 @@
+                 goto fail;
+             break;
++#if !CONFIG_LIBVIVE_PNG_DECODER
+         case MKTAG('I', 'E', 'N', 'D'):
+             if (!(s->pic_state & PNG_ALLIMAGE))
+@@ -1708,4 +1856,5 @@
+             }
+             goto exit_loop;
++#endif
+         }
+     }
+@@ -1720,11 +1869,22 @@
+     }
+ 
++#if CONFIG_LIBVIVE_PNG_DECODER
++    struct vive_png_registered_damage_result damage = vive_png_registered_damage(s->interlace_type,
++            s->pass, s->y, s->cur_h, avctx->discard_damaged_percentage);
++    if (!damage.ok || damage.out_reject) {
++#else
+     if (percent_missing(s) > avctx->discard_damaged_percentage) {
++#endif
+         ret = AVERROR_INVALIDDATA;
+         goto fail;
+     }
+ 
++#if CONFIG_LIBVIVE_PNG_DECODER
++    if (s->bits_per_pixel <= 4 && (ret = png_checked_unpack(s, p, avpkt)) < 0)
++        goto fail;
++#else
+     if (s->bits_per_pixel <= 4)
+         handle_small_bpp(s, p);
++#endif
+ 
+     if (s->exif_data) {
+@@ -1739,4 +1899,8 @@
+     }
+ 
++#if CONFIG_LIBVIVE_PNG_DECODER
++    if ((ret = png_checked_alpha(avctx, s, p, avpkt)) < 0)
++        goto fail;
++#else
+     if (s->color_type == PNG_COLOR_TYPE_PALETTE && avctx->codec_id == AV_CODEC_ID_APNG) {
+         for (int y = 0; y < s->height; y++) {
+@@ -1799,5 +1963,15 @@
+     }
+ 
++#endif
++
+     /* handle P-frames only if a predecessor frame is available */
++#if CONFIG_LIBVIVE_PNG_DECODER
++    const AVFrame *previous = s->last_picture.f;
++    struct vive_png_registered_previous_mode_result mode = vive_png_registered_previous_mode(
++            previous && previous->width == p->width && previous->height == p->height && previous->format == p->format,
++            !!(avpkt->flags & AV_PKT_FLAG_KEY), avctx->codec_tag == AV_RL32("MPNG"), avctx->codec_id == AV_CODEC_ID_APNG);
++    if (!mode.ok || (mode.out_action && (ret = png_checked_previous(avctx, s, p, avpkt)) < 0))
++        goto fail;
++#else
+     if (s->last_picture.f) {
+         if (   !(avpkt->flags & AV_PKT_FLAG_KEY) && avctx->codec_tag != AV_RL32("MPNG")
+@@ -1814,6 +1988,13 @@
+         }
+     }
++#endif
++#if CONFIG_LIBVIVE_PNG_DECODER
++    if (CONFIG_APNG_DECODER && s->dispose_op == APNG_DISPOSE_OP_BACKGROUND &&
++        (ret = png_checked_clear(s, p, avpkt)) < 0)
++        goto fail;
++#else
+     if (CONFIG_APNG_DECODER && s->dispose_op == APNG_DISPOSE_OP_BACKGROUND)
+         apng_reset_background(s, p);
++#endif
+ 
+     ret = 0;
+@@ -1879,6 +2060,9 @@
+     /* check signature */
+     sig = bytestream2_get_be64(&s->gb);
+-    if (sig != PNGSIG &&
+-        sig != MNGSIG) {
++#if CONFIG_LIBVIVE_PNG_DECODER
++    if (!vive_png_registered_signature(buf, buf_size).ok) {
++#else
++    if (sig != PNGSIG && sig != MNGSIG) {
++#endif
+         av_log(avctx, AV_LOG_ERROR, "Invalid PNG signature 0x%08"PRIX64".\n", sig);
+         return AVERROR_INVALIDDATA;
+@@ -2012,5 +2196,6 @@
+     s->avctx = avctx;
+ 
+-    ff_pngdsp_init(&s->dsp);
++    if (!CONFIG_LIBVIVE_PNG_DECODER)
++        ff_pngdsp_init(&s->dsp);
+ 
+     return ff_inflate_init(&s->zstream, avctx);

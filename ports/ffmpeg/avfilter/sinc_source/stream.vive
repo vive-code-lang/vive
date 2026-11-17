@@ -1,0 +1,4 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../fir_sources/stream.vive
+
+instantiate FirStream(sincsrc)

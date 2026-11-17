@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 # FFmpeg FLAC packet handling, copyright 2003 Alex Beregszaszi.
 import flac_decode_header.vive
+import flac_framing.vive
 import flac_decode_output.vive
 import flac_layout.vive
 
@@ -14,10 +15,10 @@ extern c set_rate job rate = ff_vive_flac_set_rate
 extern c set_depth job bps = ff_vive_flac_set_depth
 extern c set_format job width = ff_vive_flac_set_format
 extern c reserve_pcm job channels max_block -> status = ff_vive_flac_reserve
-extern c noescape reconstruct job src expected channels bps block assignment first crc_mode buggy -> pcm_used consumed crc_action = ff_vive_flac_reconstruct
+extern c noescape reconstruct job src expected channels bps block assignment first crc_mode buggy -> pcm_used consumed crc_action overread failure value1 value2 = ff_vive_flac_reconstruct
 extern c request_frame job block -> status width planar = ff_vive_flac_request_frame
 extern c deliver_plane job pcm_used channels plane planar input_width width = ff_vive_flac_deliver_plane
-extern c diagnose job crc = ff_vive_flac_diagnose
+extern c diagnose job event first second = ff_vive_flac_diagnose
 
 namespace flac
 
@@ -27,17 +28,24 @@ private fn set_channels job channels
   if mask
     install_layout(..)?
 
-# Nine bytes in the private decoder context retain ready, channels, depth,
-# the 16-bit block bound and the 20-bit rate. C only holds the storage.
+# The private context holds readiness, channels, depth, the block bound,
+# sample rate and STREAMINFO’s maximum encoded frame size. C only holds the storage.
 fn decoder_open job src edit state, inline_header requested invalid -> status
-  max_block, max_frame, rate, channels, bps, samples, stage = decode_streaminfo(src, inline_header)?
+  let at extra error
+  invoke streaminfo_offset src inline_header at extra error else bad_envelope
+  if extra
+    diagnose(job, 28, 0 -% extra, 0)?
+  max_block, max_frame, rate, channels, bps, samples, stage, field = streaminfo_fields(..)?
   state.u16le[3] = max_block
   if stage == 1
+    diagnose(job, 29, field, 0)?
     return invalid
   state[1] = channels
   state[2] = bps
   state.u32le[5] = rate
+  state.u24le[9] = max_frame
   if stage
+    diagnose(job, 30, field, 0)?
     return invalid
   set_rate(..)?
   set_depth(..)?
@@ -49,25 +57,31 @@ fn decoder_open job src edit state, inline_header requested invalid -> status
   set_format(..)?
   state[0] = 1
   return 0
+  bad_envelope:
+  if error
+    diagnose(job, error, 0, 0)?
+  return invalid
 
 fn decoder_receive job src edit state, requested crc_mode buggy invalid external -> result published
   ready = state[0]
   kind = packet_kind(src, ready)?
   if !kind
     return src.len, 0
+  if kind >= 4
+    event = kind + 27
+    diagnose(job, event, 0, 0)?
+    return src.len, 0
   if kind != 3
     if kind == 1
       rc = decoder_open(job, src, edit state, 1, requested, invalid)?
       if rc
+        diagnose(job, 25, 0, 0)?
         return rc, 0
     consumed = metadata_bytes(src)?
     return consumed, 0
 
-  if try invoke decode_header(src, first, block, assignment, channels, header_rate, header_bps, number, variable)
-    goto audio
-  diagnose(job, 0)?
-  return invalid, 0
-  audio:
+  let first block assignment channels header_rate header_bps number variable issue arg
+  invoke flac_inspect_frame_fields src 0 0 first block assignment channels header_rate header_bps number variable issue arg else bad_header
   old_channels = state[1]
   old_bps = state[2]
   old_max = state.u16le[3]
@@ -78,9 +92,12 @@ fn decoder_receive job src edit state, requested crc_mode buggy invalid external
     if old_channels != channels
       rc = reserve_pcm(job, channels, old_max)?
       if rc
+        diagnose(job, 6, 0, 0)?
         return rc, 0
   bps, rate, max_block, stage = frame_context(..)?
   if stage == 1
+    event = if old_bps then 3 else 2
+    diagnose(job, event, 0, 0)?
     return invalid, 0
   if !old_bps
     state[2] = bps
@@ -89,21 +106,38 @@ fn decoder_receive job src edit state, requested crc_mode buggy invalid external
     set_format(..)?
   state.u16le[3] = max_block
   if stage
+    event = if stage == 2 then 4 else 5
+    diagnose(job, event, block, max_block)?
     return invalid, 0
   state.u32le[5] = rate
   set_rate(..)?
   if !ready
     rc = reserve_pcm(..)?
     if rc
+      diagnose(job, 6, 0, 0)?
       return rc, 0
     state[0] = 1
+    max_frame = state.u24le[9]
+    static for (event, value) in [(34, max_block), (35, max_frame), (36, rate), (37, channels), (38, bps)]
+      diagnose(job, event, value, 0)?
 
   input_width = decode_width(bps, 0)?
   expected = block * channels * input_width
-  pcm_used, consumed, crc_action = reconstruct(..)?
-  guard pcm_used == expected, 0 < consumed, consumed <= src.len else bad_counts
+  if try invoke reconstruct(job, src, expected, channels, bps, block, assignment, first, crc_mode, buggy, pcm_used, consumed, crc_action, overread, problem, value1, value2)
+    goto decoded
+  diagnose(job, 6, 0, 0)?
+  return invalid, 0
+  decoded:
+  if problem
+    diagnose(job, problem, value1, value2)?
+    return invalid, 0
+  guard pcm_used == expected, 0 < consumed else bad_counts
+  if overread
+    guard overread == 1, consumed == src.len + 1 else bad_counts
+  else
+    guard consumed <= src.len else bad_counts
   if crc_action
-    diagnose(job, 1)?
+    diagnose(job, 1, 0, 0)?
     if crc_action == 2
       return invalid, 0
   rc, width, planar = request_frame(..)?
@@ -114,6 +148,14 @@ fn decoder_receive job src edit state, requested crc_mode buggy invalid external
   while plane < planes
     deliver_plane(..)?
     plane += 1
+  if overread
+    diagnose(job, 24, overread, 0)?
+    return invalid, 0
+  if consumed < src.len
+    diagnose(job, 33, src.len - consumed, src.len)?
   return consumed, 1
+  bad_header:
+  diagnose(job, issue, arg, 0)?
+  return invalid, 0
   bad_counts:
   return external, 0

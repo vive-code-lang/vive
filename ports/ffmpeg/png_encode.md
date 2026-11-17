@@ -1,5 +1,7 @@
 # Streaming static PNG encoder
 
+The native FFmpeg encoders also write ancillary metadata and select APNG difference frames and disposal methods. [Registered headers and animation](png_images/write/README.md)
+
 See [static PNG decoding](png_file.md) for the reverse command, [APNG](apng/CLI.md) for animation, and [the upstream PNG integration](upstream/png.md) for the separate FFmpeg build.
 
 The encoder writes one static PNG from a caller-owned rawvideo frame. It

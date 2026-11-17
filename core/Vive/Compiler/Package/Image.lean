@@ -120,6 +120,7 @@ deriving instance ToJson, FromJson for Core.MapSpec
 deriving instance ToJson, FromJson for Core.ForeignMode
 deriving instance ToJson, FromJson for Core.ChildWindow
 deriving instance ToJson, FromJson for IEEE.Comparison
+deriving instance ToJson, FromJson for IEEE.InputKind
 deriving instance ToJson, FromJson for IEEE.Expression
 deriving instance ToJson, FromJson for Core.ExpressionPolicy
 deriving instance ToJson, FromJson for Core.AmbientOp

@@ -164,6 +164,12 @@ fn crc16 src start stop seed -> out
     goto next
   out = acc
 
+# Fold the single zero byte read past the physical packet by GetBitContext.
+fn crc16_zero seed -> out
+  index = seed >> 8
+  crc16_slice(edit index)?
+  out = ((seed <<% 8) & 65535) ^ index
+
 fn frame_footer src start footer -> out
   pos, width = footer, 2
   stored = uint(.., width)?
@@ -253,41 +259,53 @@ end
 
 # Both decoder entry points use the same wire fields. A zero depth or rate
 # identifies a value inherited from the surrounding stream.
-fn read_frame_fields src start canonical -> first block assignment channels rate bps number strategy
+fn inspect_frame_fields src start canonical -> first block assignment channels rate bps number strategy ! issue detail
+  issue, detail = 7, 0
+  on fail goto invalid
   pos, width = start, 2
   raw = uint(.., width)?
   variable = raw & 1
-  code = raw >> 1
-  guard code == 0x7ffc
+  guard raw >> 1 == 0x7ffc else invalid
   read src[edit pos] u8(raw)
   bcode = raw >> 4
   rcode = raw & 15
   read src[edit pos] u8(raw)
-  guard raw & 1 == 0
-  depth = (raw >> 1) & 7
-  guard depth != 3
-  decoded_depth = flac_depth_code[depth]
   mode = raw >> 4
-  if mode < 8
-    n = mode +% 1
-    goto coded_number
-  guard mode <= 10
-  n = 2
-  coded_number:
+  issue, detail = 8, mode
+  guard mode <= 10 else invalid
+  n = if mode < 8 then mode +% 1 else 2
+  depth = (raw >> 1) & 7
+  issue, detail = 9, depth
+  guard depth != 3 else invalid
+  decoded_depth = flac_depth_code[depth]
+  issue = 10
+  guard raw & 1 == 0 else invalid
+  issue = 11
   num = number(..)?
   if canonical
     if !variable
-      guard num <= 0x7fffffff
+      guard num <= 0x7fffffff else invalid
+  issue = 12
   count = block_size(.., bcode)?
+  issue, detail = 13, rcode
   hz = rate_value(.., rcode)?
   if canonical
     if rcode
-      guard hz != 0
+      guard hz != 0 else invalid
+  issue = 14
   crc = crc8(.., pos)?
-  guard crc == src[pos]
-  block, assignment, strategy, number = count, mode, variable, num
-  channels, rate, bps = n, hz, decoded_depth
-  first = pos +% 1
+  guard crc == src[pos] else invalid
+  drop issue, detail
+  return pos +% 1, count, mode, n, hz, decoded_depth, num, variable
+  invalid:
+  fail
+
+fn read_frame_fields src start canonical -> first block assignment channels rate bps number strategy
+  let issue detail
+  inspect_frame_fields src start canonical first block assignment channels rate bps number strategy issue detail else invalid
+  return
+  invalid:
+  fail
 
 # Validate the standalone decoder's stream contract before publishing PCM.
 fn parse_frame_header src start channels rate bps maxBlock -> block assignment strategy number first

@@ -465,24 +465,32 @@ def AmbientOp.operation? (spelling : String) : Option AmbientOp := do
     else none
 
 def AmbientOp.regionExpression? : AmbientOp → Option (IEEE.Precision × IEEE.Expression)
-  | .expressionCall p formula .region => some (p,formula)
+  | .expressionCall p formula .region => do
+    let kinds ← (formula.argumentKinds p).toOption
+    guard (kinds.all (· == .fp p))
+    return (p,formula)
   | _ => none
 
-def AmbientOp.inputs : AmbientOp → List Ty
-  | .fromU32 _ | .fromI32 _ | .fromU64 _ | .fromI64 _ => [.word]
-  | .binary p _ | .compare p _ => [.fp p, .fp p]
-  | .expression p e | .expressionCall p e _ =>
-    List.replicate (e.inputs.foldl (fun n i => max n (i+1)) 0) (.fp p)
-  | .fma p => [.fp p, .fp p, .fp p]
-  | .convert p _ | .truncI32 p | .truncI64 p | .rint p | .sqrt p => [.fp p]
+def AmbientOp.argumentKinds : AmbientOp → Result (Array IEEE.InputKind)
+  | .fromU32 _ => pure #[.u32] | .fromI32 _ => pure #[.i32]
+  | .fromU64 _ => pure #[.u64] | .fromI64 _ => pure #[.i64]
+  | .binary p _ | .compare p _ => pure #[.fp p, .fp p]
+  | .expression p e | .expressionCall p e _ => e.argumentKinds p
+  | .fma p => pure #[.fp p, .fp p, .fp p]
+  | .convert p _ | .truncI32 p | .truncI64 p | .rint p | .sqrt p => pure #[.fp p]
+
+def AmbientOp.inputs (op : AmbientOp) : Result (List Ty) := do
+  return (← op.argumentKinds).toList.map fun
+    | .fp p => .fp p
+    | _ => .word
 
 def AmbientOp.result : AmbientOp → Ty
   | .truncI32 _ | .truncI64 _ | .compare .. => .word
   | .fromU32 p | .fromI32 p | .fromU64 p | .fromI64 p | .convert _ p | .binary p _ |
     .expression p _ | .expressionCall p .. | .fma p | .sqrt p | .rint p => .fp p
 
-def AmbientOp.signature (op : AmbientOp) : List String :=
-  (op.inputs.zipIdx.map fun (t,i) => s!"x{i}:{t.spelling}") ++ ["result?:" ++ op.result.spelling]
+def AmbientOp.signature (op : AmbientOp) : Result (List String) := do
+  return ((← op.inputs).zipIdx.map fun (t,i) => s!"x{i}:{t.spelling}") ++ ["result?:" ++ op.result.spelling]
 
 /-- Internal native call to an independently admitted concrete worker. The
     package linker issues these only after specialization and grant checking. -/

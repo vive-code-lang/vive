@@ -1,0 +1,68 @@
+--- a/configure
++++ b/configure
+@@ -286,4 +286,5 @@
+   --enable-libtensorflow   enable TensorFlow as a DNN module backend
+                            for DNN based filters like sr [no]
++  --enable-libvive-fir-design-source use checked FIR frequency-response design [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+@@ -2092,4 +2093,5 @@
+     libsvtjpegxs
+     libtensorflow
++    libvive_fir_design_source
+     libtesseract
+     libtheora
+@@ -7378,4 +7380,6 @@
+ enabled libsvtjpegxs      && require_pkg_config libsvtjpegxs "SvtJpegxs >= 0.10.0" SvtJpegxsEnc.h svt_jpeg_xs_encoder_init
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
++enabled libvive_fir_design_source && { require libvive_fir_design_source fir_design_source.h vive_fir_design_points -lvive_fir_design_source;
++                                      avfilter_extralibs="$avfilter_extralibs libvive_fir_design_source_extralibs"; }
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+--- a/libavfilter/asrc_afirsrc.c
++++ b/libavfilter/asrc_afirsrc.c
+@@ -88,4 +88,5 @@
+ AVFILTER_DEFINE_CLASS(afirsrc);
+ 
++#if !CONFIG_LIBVIVE_FIR_DESIGN_SOURCE
+ static av_cold int init(AVFilterContext *ctx)
+ {
+@@ -99,4 +100,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ static av_cold void uninit(AVFilterContext *ctx)
+@@ -163,4 +166,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_FIR_DESIGN_SOURCE
++#include "fir_design_adapter.h"
++#else
+ static void lininterp(AVComplexFloat *complexf,
+                       const float *freq,
+@@ -263,4 +269,6 @@
+     return 0;
+ }
++
++#endif
+ 
+ static int activate(AVFilterContext *ctx)
+@@ -304,8 +312,16 @@
+     .init          = init,
+     .uninit        = uninit,
++#if CONFIG_LIBVIVE_FIR_DESIGN_SOURCE
++    .activate      = afirsrc_fir_activate,
++#else
+     .activate      = activate,
++#endif
+     .priv_size     = sizeof(AudioFIRSourceContext),
+     FILTER_OUTPUTS(afirsrc_outputs),
++#if CONFIG_LIBVIVE_FIR_DESIGN_SOURCE
++    FILTER_QUERY_FUNC2(afirsrc_fir_query),
++#else
+     FILTER_QUERY_FUNC2(query_formats),
++#endif
+ };
+ 

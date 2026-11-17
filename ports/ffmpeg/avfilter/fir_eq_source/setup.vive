@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg afireqsrc, Copyright (c) 2020 Paul B Mahol.
+import ../fir_sources/points.vive
+instantiate FirPointReader(vfe)
+
+places: word
+arithmetic wrapping
+
+extern c preset_bands host = vfe_preset_bands
+extern c free_bands host = vfe_free_bands
+extern c preset_gains host = vfe_preset_gains
+extern c counts host -> bands gains = vfe_counts
+extern c invalid_points host = vfe_invalid_points
+extern c prepare_bands host size -> factor = vfe_prepare_bands
+extern c reserve_work host aligned = vfe_reserve_work
+extern c inverse_plan host size -> status = vfe_inverse_plan
+extern c reserve_taps host count = vfe_reserve_taps
+extern c response host size aligned factor -> status = vfe_response
+extern c start_clock host = vfe_start_clock
+
+fn fir_eq_config host count preset alignment invalid oom -> status
+  if preset >> 63
+    for column in 0..2
+      code = vfe_parse(host, column, invalid, oom)?
+      if code return code
+  else
+    preset_bands .. else exhausted
+    code = vfe_parse(host, 0, invalid, oom)?
+    free_bands .. ?
+    if code return code
+    preset_gains .. else exhausted
+  counts host bands gains ?
+  if bands != gains || bands < 2
+    invalid_points .. ?
+    return invalid
+  size = count << 1
+  factor = prepare_bands(host, size)?
+  aligned = (size + alignment - 1) & (0 - alignment)
+  reserve_work .. else exhausted
+  code = inverse_plan(host, size)?
+  if code >> 63 return code
+  reserve_taps .. else exhausted
+  code = response(host, size, aligned, factor)?
+  if code >> 63 return code
+  start_clock .. ?
+  return 0
+  exhausted:
+  return oom

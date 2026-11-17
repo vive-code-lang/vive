@@ -1,0 +1,232 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The section schema determines the nesting level of a parameter definition:
+# an audio element, submix or submix element can each own parameters.
+import output.vive
+places: word
+arithmetic wrapping
+namespace ffprobe_component
+
+extern c child section -> section_id = ff_vive_component_child
+extern c open out id data = ff_vive_component_open
+extern c noescape labeled out id, caption:bytes = ff_vive_component_labeled
+extern c close out = ff_vive_component_close
+extern c grid group -> count coded_width coded_height x y width height = ff_vive_component_grid
+extern c offset group index -> stream x y = ff_vive_component_offset
+
+extern c definition ptr -> count kind id rate duration block_duration = ff_vive_component_definition
+extern c subblock definition index -> block = ff_vive_component_subblock
+extern c gain block -> duration animation start_n start_d end_n end_d control_n control_d relative_n relative_d = ff_vive_component_gain
+extern c demix block -> duration mode = ff_vive_component_demix
+extern c recon block -> duration = ff_vive_component_recon
+extern c audio_element group -> count kind default_w demixing reconstruction = ff_vive_component_audio_element
+extern c layer group index -> ptr channel_layout = ff_vive_component_layer
+extern c layer_gain ptr -> flags num den = ff_vive_component_layer_gain
+extern c ambisonics ptr -> mode = ff_vive_component_ambisonics
+extern c matrix_size ptr -> count = ff_vive_component_matrix_size
+extern c matrix_value layer index -> num den = ff_vive_component_matrix_value
+extern c matrix_start buffer = ff_vive_component_matrix_start
+extern c matrix_space buffer = ff_vive_component_matrix_space
+extern c matrix_ratio buffer num den = ff_vive_component_matrix_ratio
+extern c matrix_text buffer -> address = ff_vive_component_matrix_text
+extern c noescape layout_text out, key:bytes, layout = ff_vive_component_layout_text
+
+extern c presentation group -> count annotations = ff_vive_component_presentation
+extern c submix_at group i -> submix = ff_vive_component_submix_at
+extern c submix_info submix -> elements layouts gain_num gain_den output_config = ff_vive_component_submix_info
+extern c element_info submix i -> id gain_num gain_den mode annotations config = ff_vive_component_element_info
+extern c layout_info submix i -> system integrated_n integrated_d digital_n digital_d peak_n peak_d dialogue_n dialogue_d album_n album_d = ff_vive_component_layout_info
+extern c next_annotation dict prev -> entry key address = ff_vive_component_next_annotation
+extern c annotation out key value = ff_vive_component_annotation
+
+private fn tile_grid out group section
+  open(out, section, group)?
+  count, coded_width, coded_height, x, y, width, height = grid(group)?
+  static for (key, value) in [
+    ("nb_tiles\x00", count), ("coded_width\x00", coded_width), ("coded_height\x00", coded_height),
+    ("horizontal_offset\x00", x), ("vertical_offset\x00", y), ("width\x00", width), ("height\x00", height)
+  ]
+    ffprobe_field_integer(out, key, value)?
+  list = child(section)?
+  item = child(list)?
+  open(out, list, 0)?
+  i = 0
+  while i < count
+    labeled(out, item, "tile_offset\x00")?
+    stream, dx, dy = offset(group, i)?
+    ffprobe_field_integer(out, "stream_index\x00", stream)?
+    ffprobe_field_integer(out, "tile_horizontal_offset\x00", dx)?
+    ffprobe_field_integer(out, "tile_vertical_offset\x00", dy)?
+    close(out)?
+    i += 1
+  close(out)?
+  close(out)?
+
+private fn parameters out ptr section, name:bytes
+  list = child(section)?
+  item = child(list)?
+  count, kind, id, rate, duration, block_duration = definition(ptr)?
+  labeled(out, section, "IAMF Param Definition\x00")?
+  ffprobe_field_text(out, "name\x00", name, 0)?
+  static for (key, value) in [
+    ("nb_subblocks\x00", count), ("type\x00", kind), ("parameter_id\x00", id),
+    ("parameter_rate\x00", rate), ("duration\x00", duration), ("constant_subblock_duration\x00", block_duration)
+  ]
+    ffprobe_field_integer(out, key, value)?
+  if count
+    open(out, list, 0)?
+    i = 0
+    while i < count
+      block = subblock(ptr, i)?
+      if kind == 0
+        labeled(out, item, "IAMF Mix Gain Parameters\x00")?
+        ticks, animation, sn, sd, en, ed, cn, cd, rn, rd = gain(block)?
+        ffprobe_field_integer(out, "subblock_duration\x00", ticks)?
+        ffprobe_field_integer(out, "animation_type\x00", animation)?
+        static for (key, num, den) in [
+          ("start_point_value\x00", sn, sd), ("end_point_value\x00", en, ed),
+          ("control_point_value\x00", cn, cd), ("control_point_relative_time\x00", rn, rd)
+        ]
+          ffprobe_field_ratio(out, key, num, den, 47)?
+        close(out)?
+      if kind == 1
+        labeled(out, item, "IAMF Demixing Info\x00")?
+        ticks, mode = demix(block)?
+        ffprobe_field_integer(out, "subblock_duration\x00", ticks)?
+        ffprobe_field_integer(out, "dmixp_mode\x00", mode)?
+        close(out)?
+      if kind == 2
+        labeled(out, item, "IAMF Recon Gain\x00")?
+        ticks = recon(block)?
+        ffprobe_field_integer(out, "subblock_duration\x00", ticks)?
+        close(out)?
+      i += 1
+    close(out)?
+  close(out)?
+
+private fn demixing_matrix out layer count buffer
+  matrix_start(buffer)?
+  i = 0
+  while i < count
+    if i
+      matrix_space(buffer)?
+    num, den = matrix_value(layer, i)?
+    matrix_ratio(buffer, num, den)?
+    i += 1
+  text = matrix_text(buffer)?
+  ffprobe_field_string(out, "demixing_matrix\x00", text, 0)?
+
+private fn audio out group section buffer
+  open(out, section, group)?
+  count, kind, default_w, demixing, reconstruction = audio_element(group)?
+  ffprobe_field_integer(out, "nb_layers\x00", count)?
+  ffprobe_field_integer(out, "audio_element_type\x00", kind)?
+  ffprobe_field_integer(out, "default_w\x00", default_w)?
+  list = child(section)?
+  item = child(list)?
+  open(out, list, 0)?
+  i = 0
+  while i < count
+    labeled(out, item, "IAMF Audio Layer\x00")?
+    pic, layout = layer(group, i)?
+    layout_text(out, "channel_layout\x00", layout)?
+    if kind == 0
+      flags, num, den = layer_gain(pic)?
+      ffprobe_field_integer(out, "output_gain_flags\x00", flags)?
+      ffprobe_field_ratio(out, "output_gain\x00", num, den, 47)?
+    if kind == 1
+      mode = ambisonics(pic)?
+      ffprobe_field_integer(out, "ambisonics_mode\x00", mode)?
+      if mode == 1
+        n = matrix_size(pic)?
+        demixing_matrix(out, pic, n, buffer)?
+    close(out)?
+    i += 1
+  if demixing
+    parameters(out, demixing, item, "demixing_info\x00")?
+  if reconstruction
+    parameters(out, reconstruction, item, "recon_gain_info\x00")?
+  close(out)?
+  close(out)?
+
+private fn annotations out section dict
+  if !dict return
+  labeled(out, section, "IAMF Annotations\x00")?
+  prev = 0
+  while 1
+    entry, key, value = next_annotation(dict, prev)?
+    if !entry
+      goto end_entries
+    annotation(out, key, value)?
+    prev = entry
+  end_entries:
+  close(out)?
+
+private fn submix out mix section
+  labeled(out, section, "IAMF Submix\x00")?
+  elements, layouts, gn, gd, output = submix_info(mix)?
+  ffprobe_field_integer(out, "nb_elements\x00", elements)?
+  ffprobe_field_integer(out, "nb_layouts\x00", layouts)?
+  ffprobe_field_ratio(out, "default_mix_gain\x00", gn, gd, 47)?
+  list = child(section)?
+  item = child(list)?
+  configs = child(item)?
+  config = child(configs)?
+  open(out, list, 0)?
+  i = 0
+  while i < elements
+    labeled(out, item, "IAMF Submix Element\x00")?
+    id, num, den, mode, dict, params = element_info(mix, i)?
+    ffprobe_field_integer(out, "stream_id\x00", id)?
+    ffprobe_field_ratio(out, "default_mix_gain\x00", num, den, 47)?
+    ffprobe_field_integer(out, "headphones_rendering_mode\x00", mode)?
+    open(out, configs, 0)?
+    annotations(out, config, dict)?
+    if params
+      parameters(out, params, config, "element_mix_config\x00")?
+    close(out)?
+    close(out)?
+    i += 1
+  if output
+    parameters(out, output, item, "output_mix_config\x00")?
+  i = 0
+  while i < layouts
+    labeled(out, item, "IAMF Submix Layout\x00")?
+    system, inum, iden, dn, dd, tn, td, cn, cd, an, ad = layout_info(mix, i)?
+    layout_text(out, "sound_system\x00", system)?
+    static for (key, num, den) in [
+      ("integrated_loudness\x00", inum, iden), ("digital_peak\x00", dn, dd),
+      ("true_peak\x00", tn, td), ("dialogue_anchored_loudness\x00", cn, cd),
+      ("album_anchored_loudness\x00", an, ad)
+    ]
+      ffprobe_field_ratio(out, key, num, den, 47)?
+    close(out)?
+    i += 1
+  close(out)?
+  close(out)?
+
+private fn mix_presentation out group section
+  open(out, section, group)?
+  count, dict = presentation(group)?
+  ffprobe_field_integer(out, "nb_submixes\x00", count)?
+  list = child(section)?
+  item = child(list)?
+  open(out, list, 0)?
+  annotations(out, item, dict)?
+  i = 0
+  while i < count
+    mix = submix_at(group, i)?
+    submix(out, mix, item)?
+    i += 1
+  close(out)?
+  close(out)?
+
+fn report out group kind section buffer
+  open(out, section, 0)?
+  item = child(section)?
+  if kind == 3
+    tile_grid(out, group, item)?
+  if kind == 1
+    audio(out, group, item, buffer)?
+  if kind == 2
+    mix_presentation(out, group, item)?
+  close(out)?

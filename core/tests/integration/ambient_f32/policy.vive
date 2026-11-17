@@ -6,6 +6,9 @@ private ambient abs_sum f64.native_expr x0 + select(x1 >= bits(0), x1, -x1)
 private ambient strict_step f64.expr select(x0 >= bits(0), x0 + x1, x0 / x1)
 private ambient strict_call f64.call_expr sqrt(select(x0 < bits(0), bits(0x3ff0000000000000), x0)) + x1
 private ambient length f64.hypot
+private ambient native_count f64.native_expr from_u64(x0)
+private ambient mixed_sum f64.native_expr from_i64(x0) + from_f32(x1)
+private ambient narrow_words f64.expr from_i32(x0) + from_u32(x1)
 
 fn policy which a b -> out
   let x y result:f64
@@ -19,6 +22,15 @@ fn policy which a b -> out
     invoke strict_step x y result ?
   else if which == 3
     invoke strict_call x y result ?
-  else
+  else if which == 4
     invoke length x y result ?
+  else if which == 5
+    invoke native_count a result ?
+  else if which == 6
+    let small:f32
+    raw = b & 0xffffffff
+    fp.from_bits small raw ?
+    invoke mixed_sum a small result ?
+  else
+    invoke narrow_words a b result ?
   return result.bits

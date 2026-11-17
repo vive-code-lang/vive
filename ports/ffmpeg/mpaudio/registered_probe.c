@@ -5,7 +5,7 @@
 #include <stdlib.h>
 #include <string.h>
 #define vive_mpa_header real_vive_mpa_header
-#define vive_mp3_side_info real_vive_mp3_side_info
+#define vive_mp3_side_fields real_vive_mp3_side_fields
 #define vive_mp3_reorder real_vive_mp3_reorder
 #define vive_mp3_antialias_fixed real_vive_mp3_antialias_fixed
 #define vive_mp3_scalefactor_bits real_vive_mp3_scalefactor_bits
@@ -26,7 +26,7 @@
 #undef vive_mp3_huff_try
 #undef vive_mp3_exponents
 #undef vive_mpa_header
-#undef vive_mp3_side_info
+#undef vive_mp3_side_fields
 #undef vive_mp3_reorder
 #undef vive_mp3_antialias_fixed
 
@@ -66,10 +66,12 @@ bool vive_mpa_header(const uint8_t *p, size_t n, uint8_t *i, size_t cap, uint64_
     if (ok && fault("frame-count")) *bytes = UINT64_C(1) << 40;
     return ok;
 }
-bool vive_mp3_side_info(const uint8_t *p, size_t n, uint8_t *rows, size_t cap, uint64_t *end, uint64_t *back) {
+bool vive_mp3_side_fields(const uint8_t *p, size_t n, uint8_t *rows, size_t cap, uint64_t rate,
+                          uint64_t channels, uint64_t mode, uint64_t crc, uint64_t *end, uint64_t *back,
+                          uint64_t *reason, uint64_t *cursor, uint64_t *complete) {
     if (active) fprintf(stderr,"CALL S\n");
     if (fault("side")) return false;
-    bool ok = real_vive_mp3_side_info(p,n,rows,cap,end,back);
+    bool ok = real_vive_mp3_side_fields(p,n,rows,cap,rate,channels,mode,crc,end,back,reason,cursor,complete);
     if (ok && active) fprintf(stderr,"SIDE %llu %llu\n",(unsigned long long)*end,(unsigned long long)*back);
     if (ok && fault("side-offset")) *end = UINT64_C(1) << 40;
     if (ok && fault("backstep")) *back = 513;

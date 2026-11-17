@@ -1,0 +1,219 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../../png_file.vive
+places: word
+arithmetic wrapping
+namespace png_registered
+
+fn signature src:bytes -> first
+  magic = src.u64be[0]
+  if magic != 0x89504e470d0a1a0a
+    guard magic == 0x8a4d4e470d0a1a0a
+  first = 8
+
+# The registered decoder optionally checks each CRC and skips corrupt chunks
+# unless EXPLODE is set. Return the little-endian tag used by FFmpeg's switch.
+fn wire src:bytes skip check explode animated ready data_seen complete -> tag payload size next action
+  let kind n pos after
+  invoke png_file_chunk src 0 kind n pos after ?
+  if check
+    end = n + 8
+    invoke png_file_crc src 4 end else bad_crc
+  if skip
+    static for allowed in [0x49484452,0x70485973,0x74455874,0x49444154,0x74524e53,0x73524742,0x63494350,0x6348524d,0x67414d41]
+      if kind == allowed
+        goto keep
+    return 0, pos, n, after, 1
+  keep:
+  if kind == 0x6663544c
+    if !animated return 0, pos, n, after, 1
+  if kind == 0x66644154
+    if !animated return 0, pos, n, after, 1
+    guard ready, n >= 4
+    return 0x54414449, pos+4, n-4, after, 0
+  if kind == 0x49444154
+    if animated
+      if !ready return 0, pos, n, after, 1
+  if kind == 0x49454e44
+    if complete return 0, pos, n, after, 4
+    guard data_seen
+    return 0, pos, n, after, 5
+  return src.u32le[4], pos, n, after, 0
+  bad_crc:
+  return 0, pos, n, after, 2 + explode
+
+fn end_packet animated skip has_data complete normal -> action
+  if skip return 0
+  if animated return has_data
+  if complete
+    if normal return 1
+  return 2
+
+fn header src:bytes duplicate has_data -> w h depth color filter interlace error
+  guard src.len == 13, duplicate == 0, has_data == 0
+  width, height, bits = src.u32be[0], src.u32be[4], src[8]
+  color_type, compression, transform, adam = src[9], src[10], src[11], src[12]
+  if bits == 0
+    goto invalid
+  if bits > 16
+    goto invalid
+  if (bits & (bits-1)) != 0
+    invalid:
+    return width, height, 8, color_type, transform, adam, 1
+  if compression != 0 return width, height, bits, color_type, transform, adam, 2
+  return width, height, bits, color_type, transform, adam, 0
+
+private fn maybe32 src:bytes at -> value
+  if (at+4) <= src.len return src.u32be[at]
+  return 0
+
+private fn maybe8 src:bytes at -> value
+  if at < src.len return src[at]
+  return 0
+
+fn density src:bytes have_data -> num den
+  guard have_data == 0
+  n = maybe32(src,0)?
+  d = maybe32(src,4)?
+  if (n | d) >= 0x80000000 return 0, 1
+  return n, d
+
+fn significant src:bytes depth color have_header have_data -> bits
+  guard have_header != 0
+  if have_data return 0
+  channels = if (color & 3) == 2 then 3 else 1
+  if (color & 4) != 0
+    channels += 1
+  maximum = depth
+  if (color & 1) != 0
+    channels, maximum = 3, 8
+  if src.len < channels return 0
+  n, at = 0, 0
+  repeat
+    n = max(n, src[at])
+    at += 1
+  until at >= channels
+  if n > maximum return 0
+  return n
+
+# Decode both spec PNG layouts and the additional combinations accepted by
+# pngdec. The format number indexes the adapter's explicit AVPixelFormat map.
+fn image_layout depth color has_trns animated width -> channels bits step row format status
+  components = if (color & 3) == 2 then 3 else 1
+  if (color & 4) != 0
+    components += 1
+  raw = components * depth
+  bytes, row_bytes = (raw+7) >> 3, (width*raw+7) >> 3
+  if depth == 2
+    goto low
+  if depth == 4
+    goto low
+  if depth == 8
+    low:
+    if color == 2
+      fmt = 4
+      goto image
+    if color == 6
+      fmt = 6
+      goto image
+    if color == 0
+      fmt = 1
+      goto image
+  if depth == 16
+    if color == 0
+      fmt = 2
+      goto image
+    if color == 2
+      fmt = 5
+      goto image
+    if color == 6
+      fmt = 7
+      goto image
+  if color == 3
+    if raw <= 8
+      fmt = if animated then 6 else 3
+      goto image
+  if depth == 1
+    if raw == 1
+      if !animated
+        fmt = 0
+        goto image
+  if color == 4
+    if depth == 8
+      fmt = 8
+      goto image
+    if depth == 16
+      fmt = 9
+      goto image
+  return components, raw, bytes, row_bytes, 0, 1
+  image:
+  if has_trns
+    if color != 3
+      if fmt == 4
+        fmt = 6
+        goto alpha
+      if fmt == 5
+        fmt = 7
+        goto alpha
+      if fmt == 1
+        fmt = 8
+        goto alpha
+      if fmt == 2
+        fmt = 9
+        goto alpha
+      return components, raw, bytes, row_bytes, fmt, 2
+      alpha:
+      bytes += if depth > 8 then 2 else 1
+  return components, raw, bytes, row_bytes, fmt, 0
+
+fn chromaticity src:bytes -> wp_x wp_y rx ry gx gy bx by
+  static for (v, i) in [(aa,0),(bb,4),(cc,8),(dd,12),(ee,16),(ff,20),(gg,24),(hh,28)]
+    v = maybe32(src,i)?
+  return aa, bb, cc, dd, ee, ff, gg, hh
+
+fn mastering src:bytes -> rx ry gx gy bx by wp_x wp_y top bottom
+  guard src.len == 24
+  return src.u16be[0], src.u16be[2], src.u16be[4], src.u16be[6], src.u16be[8], src.u16be[10], src.u16be[12], src.u16be[14], src.u32be[16], src.u32be[20]
+
+fn light src:bytes -> maximum average
+  guard src.len == 8
+  return src.u32be[0], src.u32be[4]
+
+fn cicp src:bytes -> primaries transfer matrix range
+  static for (v, i) in [(a,0),(b,1),(c,2),(d,3)]
+    v = maybe8(src,i)?
+  return a, b, c, d
+
+fn gamma src:bytes -> exponent = maybe32(src,0)?
+
+# Select the color source used by the native descriptor API, and the
+# transfer override applied in the absence of cICP, sRGB and ICC.
+fn color_fields cicp icc srgb chrm value -> source clear_gamma transfer
+  if cicp return 1, 1, 0
+  if icc return 2, 1, 0
+  if srgb return 3, 1, 0
+  choice = if chrm then 4 else 0
+  curve = 0
+  if value in 45356..45555
+    curve = 1
+  if value in 35615..35814
+    curve = 2
+  if value in 38363..38562
+    curve = 3
+  if value in 99901..100100
+    curve = 4
+  return choice, 0, curve
+
+
+fn previous_mode compatible key mpng animated -> action
+  if !compatible return 0
+  if key return 0
+  if mpng return 0
+  return 1 + animated
+
+fn damage interlace pass row height threshold -> reject
+  if interlace
+    present = 100 * pass / 6
+  else
+    guard height != 0
+    present = 100 * row / height
+  return (100-present) > threshold

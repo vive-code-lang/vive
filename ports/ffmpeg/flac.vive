@@ -7,23 +7,32 @@ places: word
 
 # RFC 9639 §§9.2–9.3. A frame ends on a byte boundary followed by a big-endian
 # CRC-16. src begins at the sync word and may contain further complete frames.
-private fn flac_end src:bytes edit pos, crc_mode strict -> consumed crc_action
+private fn flac_end src:bytes edit pos, crc_mode strict -> consumed crc_action overread
   let padding
-  gap = 0 -% pos & 7
-  if gap
-    invoke bits_read src pos gap padding ?
-    if strict
-      guard padding == 0
-  footer = pos >> 3
-  guard footer +% 2 <= src.len
+  if strict
+    gap = 0 -% pos & 7
+    if gap
+      invoke bits_read src pos gap padding ?
+      guard !padding
+  footer = (pos +% 7) >> 3
+  n = src.len
   end = footer +% 2
+  if strict
+    guard end <= n
+  else
+    # The pinned bit reader advances at most eight bits beyond the packet.
+    end = min(end, n +% 1)
+  extra = end > n
   action = 0
-  if crc_mode != 0
-    crc = flac_crc16(src, 0, end, 0)?
+  if crc_mode
+    stop = min(end, n)
+    crc = flac_crc16(src, 0, stop, 0)?
+    if extra
+      crc = flac_crc16_zero(crc)?
     if crc
-      guard strict == 0
+      guard !strict
       action = crc_mode
-  return end, action
+  return end, action, extra
 
 # Undo interchannel decorrelation into the two private sample owners. Check
 # both complete planes before publishing a byte to the borrowed destination.
@@ -129,35 +138,45 @@ private fn collect_plane edit plane packed:owner count channel channels
     at += channels
     i += 1
 
-private fn coded_subframe edit src:bytes edit pos, block width edit samples:owner bps buggy strict
+private fn coded_subframe edit src:bytes edit pos, block width edit samples:owner bps buggy strict ! issue a b
   stream_bps = if strict then 0 else bps
-  subframe_av(edit src, edit pos, block, width, edit samples, stream_bps, buggy)?
+  invoke subframe_diagnostic src pos block width samples stream_bps buggy issue a b else rejected
+  return
+  rejected:
+  fail
 
-private fn surround edit src:bytes edit dst:mutbytes edit pos block, channels bps target crc_mode buggy strict saturate -> consumed crc_action
+private fn surround edit src:bytes edit dst:mutbytes edit pos block, channels bps target crc_mode buggy strict saturate -> consumed crc_action overread ! issue arg1 arg2
   let plane packed:owner
+  on fail goto generic
   total = block * channels
   owner.new plane block ?
   owner.new packed total else drop_plane
   channel = 0
   on fail goto drop_packed
   repeat
-    coded_subframe(edit src, edit pos, block, bps, edit plane, bps, buggy, strict)?
+    invoke coded_subframe src pos block bps plane bps buggy strict issue arg1 arg2 else rejected
     collect_plane .. block channel channels ?
     channel += 1
   until channel >= channels
-  used, action = flac_end(src, edit pos, crc_mode, strict)?
+  used, action, extra = flac_end(src, edit pos, crc_mode, strict)?
   write_plane dst packed total .. ?
   drop packed, plane
-  return used, action
+  return used, action, extra
+  rejected:
+  drop packed, plane
+  fail
   drop_packed:
   drop(packed)
   drop_plane:
   drop(plane)
+  generic:
+  issue = arg1 = arg2 = 0
   fail
 
 # Decode one admitted frame into left-aligned interleaved S16LE or S32LE.
-private fn frame_samples edit src:bytes edit dst:mutbytes channels bps edit block, assignment first crc_mode buggy strict packing -> pcmBytes consumedBytes crc_action
+private fn frame_samples edit src:bytes edit dst:mutbytes channels bps edit block, assignment first crc_mode buggy strict packing -> pcmBytes consumedBytes crc_action overread ! issue arg1 arg2
   let a b:owner
+  on fail goto generic
   guard 1 <= bps, bps <= 32, 1 <= channels, channels <= 8, 1 <= block, block <= 65535, first <= src.len
   sampleBytes = if bps <= 16 then 2 else 4
   target = sampleBytes << 3
@@ -167,8 +186,8 @@ private fn frame_samples edit src:bytes edit dst:mutbytes channels bps edit bloc
   saturate = saturates(..)?
   if channels > 2
     length = block
-    consumed, action = surround(edit src, edit dst, edit pos, edit length, channels, bps, target, crc_mode, buggy, strict, saturate)?
-    return pcm, consumed, action
+    invoke surround src dst pos length channels bps target crc_mode buggy strict saturate consumed action extra issue arg1 arg2 else rejected
+    return pcm, consumed, action, extra
   widthB = widthA = bps
   if assignment == 9
     widthA += 1
@@ -178,34 +197,51 @@ private fn frame_samples edit src:bytes edit dst:mutbytes channels bps edit bloc
   allocate:
   owner.new a block ?
   on fail goto drop_a
-  coded_subframe(edit src, edit pos, block, widthA, edit a, bps, buggy, strict)?
+  invoke coded_subframe src pos block widthA a bps buggy strict issue arg1 arg2 else rejected_a
   if channels == 1
-    consumed, action = flac_end(src, edit pos, crc_mode, strict)?
+    consumed, action, extra = flac_end(src, edit pos, crc_mode, strict)?
     write_plane dst a block .. ?
     drop(a)
-    return pcm, consumed, action
+    return pcm, consumed, action, extra
   owner.new b block ?
   on fail goto drop_b
-  coded_subframe(edit src, edit pos, block, widthB, edit b, bps, buggy, strict)?
-  consumed, action = flac_end(src, edit pos, crc_mode, strict)?
+  invoke coded_subframe src pos block widthB b bps buggy strict issue arg1 arg2 else rejected_b
+  consumed, action, extra = flac_end(src, edit pos, crc_mode, strict)?
   stereo a b block .. ?
   write_stereo .. block bps target saturate ?
   drop b, a
-  return pcm, consumed, action
+  return pcm, consumed, action, extra
+  rejected_b:
+  drop(b)
+  rejected_a:
+  drop(a)
+  rejected:
+  fail
   drop_b:
   drop(b)
   drop_a:
   drop(a)
+  generic:
+  issue = arg1 = arg2 = 0
   fail
 
 # libavcodec may ignore a bad footer, report it, or reject the packet.
-fn decode_body edit src:bytes edit dst:mutbytes channels bps count assignment first crc_mode buggy packing -> pcmBytes consumedBytes crc_action
+fn decode_body edit src:bytes edit dst:mutbytes channels bps count assignment first crc_mode buggy packing -> pcmBytes consumedBytes crc_action overread issue arg1 arg2
+  let output used action extra reason x y
   block = count
-  pcmBytes, consumedBytes, crc_action = frame_samples(.., 0, packing)?
+  invoke frame_samples src dst channels bps block assignment first crc_mode buggy 0 packing output used action extra reason x y else rejected
+  return output, used, action, extra, 0, 0, 0
+  rejected:
+  event = if reason then reason else 6
+  return 0, 0, 0, 0, event, x, y
 
 # Standalone RFC decoding checks both CRCs, sample precision and zero padding.
 fn frame edit src:bytes edit dst:mutbytes channels rate bps maxBlock -> pcmBytes consumedBytes
   guard 4 <= bps, bps <= 32, 1 <= channels, channels <= 8, maxBlock <= 65535
   start = 0
   block, assignment, strategy, number, first = parse_frame_header(..)?
-  pcmBytes, consumedBytes, action = frame_samples(.., 2, 0, 1, 0)?
+  let action extra issue arg1 arg2
+  invoke frame_samples src dst channels bps block assignment first 2 0 1 0 pcmBytes consumedBytes action extra issue arg1 arg2 else rejected
+  return
+  rejected:
+  fail

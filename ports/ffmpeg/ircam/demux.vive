@@ -18,7 +18,7 @@ fn ircam_open job, data:bytes little channel_limit
   # Positive binary32 encodings below 2^31 are all finite and round in range.
   guard rate_bits < 0x4f000000
   fp.from_bits input_rate rate_bits ?
-  rate = ambient_f32_round_i32(edit input_rate)?
+  rate = ambient_f32_round_i32(input_rate)?
   guard 0 < rate, 0 < channels
   if channels > channel_limit
     excessive_channels .. ?

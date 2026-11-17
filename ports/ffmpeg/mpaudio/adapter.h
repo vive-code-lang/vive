@@ -22,7 +22,7 @@ static int vive_mp3_side_bytes(const MPADecodeContext *s)
 
 static int vive_mp3_admitted(const MPADecodeContext *s, int payload_bytes)
 {
-    return s->layer == 3 && s->avctx->codec_id == AV_CODEC_ID_MP3 && !s->adu_mode &&
+    return s->layer == 3 &&
            payload_bytes >= 2 * s->error_protection + vive_mp3_side_bytes(s);
 }
 
@@ -32,19 +32,30 @@ static int vive_mp3_granules(MPADecodeContext *s, int *granules, int *backstep)
     const uint8_t *wire = s->gb.buffer - HEADER_SIZE;
     size_t bytes = HEADER_SIZE + (s->gb.size_in_bits >> 3);
     int side = vive_mp3_side_bytes(s);
-    uint64_t offset, back;
+    uint64_t offset, back, reason, cursor, complete;
     int ret;
     ret = handle_crc(s, side * 8);
-    if (ret < 0)
+    if (ret < 0) {
+        int prefix = s->lsf ? 8 + s->nb_channels : (s->nb_channels == 1 ? 18 : 20);
+        skip_bits_long(&s->gb, prefix);
         return ret;
-    if (!vive_mp3_side_info(wire, bytes, rows, sizeof(rows), &offset, &back))
+    }
+    if (!vive_mp3_side_fields(wire, bytes, rows, sizeof(rows), s->sample_rate_index,
+                              s->nb_channels, s->mode_ext, s->error_protection,
+                              &offset, &back, &reason, &cursor, &complete))
         return AVERROR_INVALIDDATA;
     if (offset != HEADER_SIZE + 2 * s->error_protection + side || back > BACKSTEP_SIZE)
         return AVERROR_EXTERNAL;
     *backstep = back;
     *granules = s->lsf ? 1 : 2;
+    skip_bits_long(&s->gb, (int)(cursor - HEADER_SIZE * 8) - get_bits_count(&s->gb));
     for (int gr = 0; gr < *granules; ++gr) {
         for (int ch = 0; ch < s->nb_channels; ++ch) {
+            if (gr * s->nb_channels + ch == complete) {
+                av_log(s->avctx, AV_LOG_ERROR, "%s\n",
+                       reason == 1 ? "big_values too big" : "invalid block type");
+                return AVERROR_INVALIDDATA;
+            }
             const uint8_t *r = rows + 32 * (gr * s->nb_channels + ch);
             GranuleDef *g = &s->granules[ch][gr];
             g->part2_3_length     = AV_RL16(r);
@@ -64,9 +75,10 @@ static int vive_mp3_granules(MPADecodeContext *s, int *granules, int *backstep)
             g->scfsi              = r[19];
             g->short_start        = r[26];
             g->long_end           = r[27];
+            if (s->sample_rate_index == 8 && g->block_type == 2 && g->switch_point)
+                avpriv_request_sample(s->avctx, "switch point in 8khz");
         }
     }
-    skip_bits_long(&s->gb, (offset - HEADER_SIZE) * 8 - get_bits_count(&s->gb));
     return 0;
 }
 

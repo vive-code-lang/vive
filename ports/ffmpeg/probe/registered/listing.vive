@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+namespace ffprobe
+
+extern c noescape stdout_text text:bytes = ff_vive_listing_text
+extern c stdout_z address = ff_vive_listing_string
+extern c stdout_char c = ff_vive_listing_char
+extern c section_info node -> flags name unique = ff_vive_listing_info
+extern c child_id node edge -> id = ff_vive_probe_child
+
+fn list_sections stack:mutbytes root
+  stdout_text("Sections:\nW... = Section is a wrapper (contains other sections, no local entries)\n.A.. = Section contains an array of elements of the same type\n..V. = Section may contain a variable number of fields with variable keys\n...T = Section contain a unique type\nFLAGS NAME/UNIQUE_NAME\n----\n")?
+  node, depth = root, 0
+  enter:
+  flags, name, unique = section_info(node)?
+  static for (mask, code) in [(1,87), (2,65), (4,86), (8,84)]
+    c = if flags & mask then code else 46
+    stdout_char(c)?
+  n = if depth then depth / 2 else 1
+  while n
+    stdout_char(32)?
+    n -= 1
+  stdout_text("  ")?
+  stdout_z(name)?
+  if unique
+    stdout_char(47)?
+    stdout_z(unique)?
+  stdout_char(10)?
+  edge = 0
+  next:
+  child = child_id(node, edge)?
+  if child != 0xffffffffffffffff
+    write stack[depth] u32le(node, edge + 1)
+    depth += 8
+    node = child
+    goto enter
+  if depth
+    depth -= 8
+    read stack[depth] u32le(node, edge)
+    goto next

@@ -1,0 +1,66 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-ogg-mux use Surface Ogg muxing [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_ogg_mux
+     libtheora
+     libtls
+@@ -7379,4 +7381,7 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_ogg_mux   && { require libvive_ogg_mux ogg_mux/headers_abi.h vive_ogg_mux_header_prefix -lvive_ogg_mux;
++    avcodec_extralibs="$avcodec_extralibs libvive_ogg_mux_extralibs";
++    avformat_extralibs="$avformat_extralibs libvive_ogg_mux_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/oggenc.c
++++ b/libavformat/oggenc.c
+@@ -20,4 +20,5 @@
+  */
+ 
++#include "config.h"
+ #include "config_components.h"
+ 
+@@ -91,4 +92,11 @@
+ static int ogg_write_trailer(AVFormatContext *s);
+ 
++#if CONFIG_LIBVIVE_OGG_MUX
++#include <ogg_mux/pages_host.h>
++#include <ogg_mux/headers_host.h>
++#include <ogg_mux/streams_host.h>
++#include <ogg_mux/packets_host.h>
++#include <ogg_mux/formats.h>
++#else
+ static const AVOption options[] = {
+     { "serial_offset", "serial number offset",
+@@ -942,2 +950,3 @@
+ };
+ #endif
++#endif
+--- a/libavcodec/xiph.c
++++ b/libavcodec/xiph.c
+@@ -19,4 +19,5 @@
+  */
+ 
++#include "config.h"
+ #include <limits.h>
+ #include "libavutil/error.h"
+@@ -24,4 +25,7 @@
+ #include "xiph.h"
+ 
++#if CONFIG_LIBVIVE_OGG_MUX
++#include <ogg_mux/xiph_host.h>
++#else
+ int avpriv_split_xiph_headers(const uint8_t *extradata, int extradata_size,
+                           int first_header_size, const uint8_t *header_start[3],
+@@ -64,2 +68,3 @@
+     return 0;
+ }
++#endif

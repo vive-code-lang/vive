@@ -1,5 +1,7 @@
 # Static PNG decoding in the standalone Vive media CLI
 
+The native FFmpeg PNG and APNG decoders also expose original-depth frames, per-frame metadata and animation composition. [Registered decoding](png_images/decode/README.md)
+
 See [PNG encoding](png_encode.md) for the reverse command and [the upstream PNG integration](upstream/png.md) for the separate FFmpeg build.
 
 The standalone decoder accepts all 15 static PNG color type and bit depth

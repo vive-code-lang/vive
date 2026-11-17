@@ -19,11 +19,13 @@ private fn put16(dst, edit at, val)
 # Both branches of window_switching occupy 22 bits. Keep this row in locals
 # until its Huffman bounds and block type are known. The first pass does only
 # the admission work, so an invalid final row cannot publish earlier rows.
-private fn side_row src:bytes edit pos edit dst, row lsf rateIndex modeExt scfsi publish
+private fn side_row src:bytes edit pos edit dst, row lsf rateIndex modeExt scfsi publish -> reason
   let prefix flags body tail
   invoke bits_read src pos 29 prefix ?
   big = prefix >> 8 & 511
-  guard big <= 288
+  if big > 288
+    pos -%= 8
+    return 1
   select.eq width lsf 0 5 10
   invoke bits_read src pos width flags ?
   split = flags & 1
@@ -31,8 +33,9 @@ private fn side_row src:bytes edit pos edit dst, row lsf rateIndex modeExt scfsi
   select.eq width lsf 0 3 2
   invoke bits_read src pos width tail ?
   block = body >> 20
-  if split
-    guard 0 < block
+  if split && !block
+    pos -%= 20 +% width
+    return 2
   if publish != 0
     part = prefix >> 17
     gain = prefix & 255
@@ -90,15 +93,14 @@ private fn side_row src:bytes edit pos edit dst, row lsf rateIndex modeExt scfsi
     static for field in [shortStart, longEnd]
       put8 .. field ?
     dst.u32le[at] = 0
+  return 0
 
 # Output rows are granule-major and channel-minor. Side information occupies
 # 17/32 bytes in MPEG-1 or 9/17 in MPEG-2/2.5, after header and optional CRC.
-fn side_info src:bytes edit dst -> mainOffset backstep
-  let layer rateIndex lsf channels modeExt crc
+private fn read_side src:bytes edit dst, rateIndex channels modeExt crc atomic -> mainOffset backstep reason cursor complete
+  guard rateIndex <= 8, 1 <= channels, channels <= 2, modeExt <= 3, crc <= 1
+  lsf = if rateIndex < 3 then 0 else 1
   let back
-  raw = src.u32be[0]
-  layer, rateIndex, lsf, channels, modeExt, crc = mpa_codes(raw)?
-  guard layer == 3
   start = (crc <<% 1) +% 4
   if lsf == 0
     select.eq side channels 1 17 32
@@ -122,7 +124,8 @@ fn side_info src:bytes edit dst -> mainOffset backstep
     goto first_row
   reuse = 0
   first_row:
-  first, publish = pos, 0
+  first = pos
+  publish = if atomic then 0 else 1
   begin_pass:
   pos, row = first, 0
   repeat
@@ -133,10 +136,28 @@ fn side_info src:bytes edit dst -> mainOffset backstep
       mask >>= 4
       mask_low:
       mask &= 15
-    side_row(.., mask, publish)?
+    invoke side_row src pos dst row lsf rateIndex modeExt mask publish why ?
+    if why return stop, back, why, pos, row
+    drop why
     row +%= 1
   until row >= rows
   if publish == 0
     publish = 1
     goto begin_pass
-  return stop, back
+  return stop, back, 0, pos, rows
+
+# The registered ABI preserves the bitreader position on malformed input;
+# earlier completed rows may request an MPEG-2.5 mixed-block diagnostic.
+fn side_fields src:bytes edit dst, rateIndex channels modeExt crc -> mainOffset backstep reason cursor complete
+  atomic = 0
+  read_side(..)?
+
+# A self-contained elementary-stream packet carries its own canonical header.
+# ADUs and MPEG-4 members supply the restored fields separately.
+fn side_info src:bytes edit dst -> mainOffset backstep
+  raw = src.u32be[0]
+  layer, rateIndex, lsf, channels, modeExt, crc = mpa_codes(raw)?
+  guard layer == 3
+  invoke read_side src dst rateIndex channels modeExt crc 1 start back why cursor complete ?
+  guard !why
+  return start, back

@@ -48,6 +48,12 @@ def main():
                             "--trust-foreign-module", policy], stdout=output, check=True)
         subprocess.run([*cc, "-I", work, "-I", CORE / "runtime", HERE / "embed.c", "-lm", "-o", binary], check=True)
         subprocess.run([binary], check=True)
+        conflict = work / "conflict.vive"
+        conflict.write_text("places: word\nprivate ambient mixed f64.native_expr x0 + from_u64(x0)\n"
+                            "fn entry raw -> out = raw\n")
+        checked = subprocess.run([CORE / ".lake/build/bin/vive", "check", conflict],
+                                 capture_output=True, text=True)
+        assert checked.returncode == 1 and "x0 has conflicting scalar types" in checked.stderr
 
 
 if __name__ == "__main__":

@@ -1,0 +1,9 @@
+The checked Ogg muxer and FFmpeg host interface adapt FFmpeg 8.1.1
+libavformat/oggenc.c, copyright (c) 2007 Baptiste Coudurier.
+The shared Xiph header splitter adapts libavcodec/xiph.c, copyright (C)
+2007 The FFmpeg Project. These components are licensed under the GNU Lesser
+General Public License, version 2.1 or later.
+
+The page ownership and allocation-error behavior, signed clock rules and
+serial-collision qualification build on this project's earlier registered
+Ogg work, retained at a8a2e0dd3acf11e9aec66296d569c1103a82d1f4.

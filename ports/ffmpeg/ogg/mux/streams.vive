@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Ogg mux stream setup and Xiph header packets, FFmpeg 8.1.1.
+import pages.vive
+
+places: word
+places extra head:bytes
+places dst:mutbytes
+arithmetic wrapping
+
+extern c os_state ctx index -> stream kind audio rate extra_size allocated = ff_vive_os_state
+extern c os_rate stream num den = ff_vive_os_rate
+extern c os_own stream -> allocated = ff_vive_os_own
+extern c os_clear stream = ff_vive_os_clear
+extern c os_release stream index = ff_vive_os_release
+extern c os_random -> serial = ff_vive_os_random
+extern c os_serial ctx index -> serial = ff_vive_os_serial
+extern c os_prepare ctx stream index serial = ff_vive_os_prepare
+extern c os_build ctx stream kind chapters -> status = ff_vive_os_build
+extern c os_split stream first -> status = ff_vive_os_split
+extern c os_xiph_comment ctx stream kind framing -> status = ff_vive_os_xiph_comment
+extern c os_theora ctx stream -> status = ff_vive_os_theora
+extern c os_log ctx index reason = ff_vive_os_log
+
+namespace ogg_mux_stream
+
+fn xiph_prefix kind edit dst
+  if kind == 4
+    write dst[0] u8(3) u32be(0x766f7262) u16be(0x6973)
+  else
+    write dst[0] u8(0x81) u32be(0x7468656f) u16be(0x7261)
+
+fn theora_info head old_num old_den -> num den shift revision change
+  d = head.u32be[22]
+  n = head.u32be[26]
+  s = (head[40] & 3) << 3 | head[41] >> 5
+  v = head[9]
+  update = 1
+  if (old_num & 0xffffffff) == n
+    if (old_den & 0xffffffff) == d
+      update = 0
+  return n, d, s, v, update
+
+private fn cleanup stream kind
+  # Vorbis and Theora borrow header 0 from extradata. Header 1 is always owned.
+  if kind < 4
+    os_release(stream, 0)?
+  os_release(stream, 1)?
+
+private fn serial_number ctx index -> serial
+  draw:
+  candidate = os_random()?
+  for i in 0..index
+    other = os_serial(ctx, i)?
+    if candidate == other
+      goto draw
+  return candidate
+
+fn init ctx streams bitexact offset invalid -> status
+  for i in 0..streams
+    st, kind, audio, rate, size, owned = os_state(ctx, i)?
+    if audio != 0
+      if kind == 2
+        os_rate(st, 1, 48000)?
+      else
+        os_rate(st, 1, rate)?
+    if kind >= 6
+      os_log(ctx, i, 6)?
+      return 0 - 22
+    if size == 0
+      if kind != 3
+        os_log(ctx, i, 7)?
+        return invalid
+    if owned == 0
+      ok = os_own(st)?
+      if !ok return 0 - 12
+    else
+      cleanup(st, kind)?
+      os_clear(st)?
+    serial = (offset + i) & 0xffffffff
+    if !bitexact
+      serial = serial_number(ctx, i)?
+    os_prepare(ctx, st, i, serial)?
+    if kind < 4
+      select.eq chapters kind 2 1 0
+      made = os_build(ctx, st, kind, chapters)?
+      if made != 0
+        os_log(ctx, i, kind)?
+        return made
+    else
+      select.eq first kind 4 30 42
+      parsed = os_split(st, first)?
+      if parsed != 0
+        os_log(ctx, i, 8)?
+        return invalid
+      select.eq framing kind 4 1 0
+      result = os_xiph_comment(ctx, st, kind, framing)?
+      if result != 0 return result
+      if kind == 5
+        set = os_theora(ctx, st)?
+        if set != 0 return set
+  return 0
+
+fn close ctx streams
+  for i in 0..streams
+    st, kind, audio, rate, size, owned = os_state(ctx, i)?
+    if owned != 0
+      cleanup(st, kind)?
+  ogg_mux_page_destroy(ctx)?
