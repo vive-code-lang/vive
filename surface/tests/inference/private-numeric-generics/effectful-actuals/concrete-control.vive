@@ -1,0 +1,33 @@
+module template_actuals;
+pub domain Gate = 0..1;
+pub domain Byte = 0..255;
+domain Tag = 0..255;
+domain Done = 0..0;
+domain Tiny = 0..0;
+stamp(tag:Tag)->Result[Done,Done] = arg_stamp;
+mark(tag:Tag)->Done {
+  match stamp(tag) {
+    Ok(value) => { return value; }
+    Err(value) => { return value; }
+  }
+}
+left()->Byte { seen := mark(10); return 17; }
+right_before(gate:Gate)->Byte {
+  checked:Tiny := Tiny(gate);
+  seen := mark(20);
+  return 33;
+}
+right_after(gate:Gate)->Byte {
+  seen := mark(20);
+  checked:Tiny := Tiny(gate);
+  return 33;
+}
+max_byte(a:Byte,b:Byte)->Byte { if a<b { return b; } return a; }
+pub run_single(gate:Gate)->Byte { return max_byte(left(),right_before(gate)); }
+pub run_repeated(gate:Gate)->Byte {
+  first := max_byte(left(),right_before(gate));
+  second := max_byte(left(),right_before(gate));
+  if first==second { return first; }
+  return second;
+}
+pub run_after(gate:Gate)->Byte { return max_byte(left(),right_after(gate)); }

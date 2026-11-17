@@ -1,0 +1,17 @@
+{
+ "schema":"private-numeric-template-effectful-actuals-1",
+ "status":"independent four-history freeze before any targets; no implementation change presumed",
+ "treatments":{"candidate":"candidate.vive","concrete-control":"concrete-control.vive"},
+ "api_literal":{"profile":"scalar-0","module":"template_actuals","domains":{"Gate":[0,1],"Byte":[0,255],"Tag":[0,255],"Done":[0,0],"Tiny":[0,0]},"functions":{"run_single":{"parameters":[["gate","Gate"]],"result":"Byte"},"run_repeated":{"parameters":[["gate","Gate"]],"result":"Byte"},"run_after":{"parameters":[["gate","Gate"]],"result":"Byte"}}},
+ "api_limits":"Full standalone inventory includes private numeric Tag/Done/Tiny domains under existing Driver.Request policy; both Source treatments have identical inventory. Callable signatures remain concrete.",
+ "arities":{"run_single":1,"run_repeated":1,"run_after":1},
+ "native_memory":{"output_words":1,"sentinel":"18446744073709551614","canaries":["1234605616436508552","9833440827789222417"]},
+ "rows":[
+  {"id":"single-left-right","entry":"run_single","inputs":[0],"expected":{"ok":true,"words":[33],"elements_held":0},"native":{"ok":true,"words":[33],"raw_words":[33],"trace":{"tags":[10,20],"overflow":false}}},
+  {"id":"repeated-actuals-not-memoized","entry":"run_repeated","inputs":[0],"expected":{"ok":true,"words":[33],"elements_held":0},"native":{"ok":true,"words":[33],"raw_words":[33],"trace":{"tags":[10,20,10,20],"overflow":false}}},
+  {"id":"later-actual-trap-before-stamp","entry":"run_single","inputs":[1],"expected":{"ok":false,"words":[],"elements_held":0},"native":{"ok":false,"words":[],"raw_words":["18446744073709551614"],"trace":{"tags":[10],"overflow":false}}},
+  {"id":"later-actual-trap-after-stamp","entry":"run_after","inputs":[1],"expected":{"ok":false,"words":[],"elements_held":0},"native":{"ok":false,"words":[],"raw_words":["18446744073709551614"],"trace":{"tags":[10,20],"overflow":false}}}
+ ],
+ "expected_scope":{"histories":4,"treatments":2,"call_modes":["inline","shared"],"optimizations":["0","2"],"Reference_observations":16,"native_observations":32,"entry_mode_cells":12,"Core_graphs":24,"owned_ELFs":24},
+ "limits":["Only caller callback effects/prefixes/counts are observed; no pure callee entry marker or post-call observer.","Repeated pure helper may be inlined/shared/optimized, but evaluating each authored actual must retain its host effects.","Result[Done0,Done0] is the existing provider protocol; native callback returns0/true, Source helpers then return constant Byte17/33. No callback Byte/result/refusal stimulus is invented.","Reference stub is pure and establishes publication/held0 only, never native trace order.","No writer actor, ownership/lifecycle, host layout, malformed callback, callback Err lifecycle, package/cache/editor, new FFI/runtime/syntax/admission, token/performance/native proof claim.","Original max/arithmetic/editor/package fixtures, oracles and existing trace actor/provider bytes remain unchanged."]
+}
