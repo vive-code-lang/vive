@@ -1,3 +1,4 @@
+import ../sha_stream.vive
 import block.vive
 
 places: word
@@ -14,32 +15,11 @@ fn start(context)
 
 arithmetic wrapping
 
-fn update(edit context, input:bytes)
-  guard 92 <= context.len
-  size = input.len
-  count = context.u64be[20]
-  guard count <= 0x1fffffffffffffff
-  guard size <= 0x1fffffffffffffff - count
-  pos = (count & 63) + 28
-  count += size
-  context.u64be[20] = count
-  at = 0
-  next:
-  guard at < size else done
-  octet = input[at]
-  context[pos] = octet
-  at += 1
-  pos += 1
-  guard pos < 92 -> next, full
-  full:
-  invoke compress context ?
-  pos = 28
-  goto next
-  done:
+namespace
 
-private fn zero context edit pos, limit
-  while pos < limit
-    write context[edit pos] u8(0)
+instantiate ShaStream(sha1, 92, 20, 28, false)
+
+namespace sha1
 
 fn final(edit context, digest:mutbytes)
   guard 92 <= context.len
