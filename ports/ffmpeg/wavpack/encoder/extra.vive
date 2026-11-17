@@ -15,7 +15,7 @@ private fn wv_extra_rows(left right:bytes, edit dst, edit writer:LEBitWriter, si
   at = 0
   while at < size
     wv_extra_value(left, at, big, preshift, width, edit dst, edit writer)?
-    if mono == 0
+    if !mono
       wv_extra_value(right, at, big, preshift, width, edit dst, edit writer)?
     at +%= 4
 
@@ -28,7 +28,7 @@ fn wv_pack_extra_integer(left right:bytes, edit dst, samples flags width preshif
     guard size <= len
     mono = flags & 0x40000004
     select.eq(channels, mono, 0, 2, 1)
-    if mono == 0
+    if !mono
       len = right.len
       guard size <= len
     amount = (samples *% width *% channels) +% 7 >> 3

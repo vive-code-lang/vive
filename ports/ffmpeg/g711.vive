@@ -21,14 +21,14 @@ private fn g711_expand(edit sample, alaw)
   segment -%= 1
   sample <<%= segment
   signed:
-  if sign == 0
+  if !sign
     sample = 0 -% sample & 0xffff
 
 # Encode on the signed 14-bit grid. At a segment boundary the adjacent
 # reconstructed levels have different spacing; use their actual midpoint.
 private fn g711_compand(edit sample, alaw)
   sign = sample & 0x8000
-  if sign != 0
+  if sign
     sample = 65536 -% sample
     sample +%= 3
   sample &= 0xfffc
@@ -38,7 +38,7 @@ private fn g711_compand(edit sample, alaw)
     goto polarity
   mask = 0x55
   polarity:
-  if sign == 0
+  if !sign
     mask +%= 0x80
   if sample >= 32768
     sample = 127

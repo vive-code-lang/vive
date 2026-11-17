@@ -58,7 +58,7 @@ fn pcm_codec_bytes(src:bytes, edit dst:mutbytes, kind encode host_big) -> writte
   biased = kind & 32
   mask = 0
   if width != 3
-    if biased == 0
+    if !biased
       guard width != 1, swap != 0 else copy
       if width == 2
         invoke byte_swap16(src, dst, written) ?
@@ -95,7 +95,7 @@ fn pcm_codec_bytes(src:bytes, edit dst:mutbytes, kind encode host_big) -> writte
     return
     copy:
     return byte_copy(src, edit dst)?
-  if biased != 0
+  if biased
     mask = 0x800000
   if encode == 0
     if input_big == 0
@@ -164,7 +164,7 @@ fn pcm_codec_frame(job kind requested channels count encode) -> status
       guard count == 0 else short_packet
     bytes = count - remainder
     setup:
-    if (kind & 64) != 0
+    if kind & 64
       planes = channels
       lanes = frames
       goto spans

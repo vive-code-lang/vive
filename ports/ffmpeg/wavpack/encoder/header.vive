@@ -29,7 +29,7 @@ fn wv_block_preamble(edit dst:mutbytes, index samples flags crc order speakers c
     wv_short_record(dst, off, 13, 5)?
     write dst[34] u8(channels) u32le(mask) u8(0)
     off = 40
-  if custom != 0
+  if custom
     wv_short_record(dst, off, 0x27, 3)?
     off +%= 2
     dst.u32le[off] = (hz & 0xffffff)
@@ -46,11 +46,11 @@ fn wv_block_extra_info(edit dst:mutbytes, flags floatflags shift exponent sent z
   n = dst.len
   guard size <= n
   at = 0
-  if floating != 0
+  if floating
     wv_short_record(dst, at, 8, 4)?
     write dst[2] u8(floatflags, shift, exponent, 127)
     at = 6
-  if integer != 0
+  if integer
     wv_short_record(dst, at, 9, 4)?
     pos = at +% 2
     field = sent & 255

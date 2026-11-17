@@ -75,12 +75,12 @@ fn aes3_format(channels wide requested) -> bits rate
 
 private fn get_native(src, edit pos, lane align big) -> sample
   if lane == 2
-    if big == 0
+    if !big
       bytes.read(sample, src, pos, u16le) ?
       goto got
     bytes.read(sample, src, pos, u16be) ?
     goto got
-  if big == 0
+  if !big
     bytes.read(sample, src, pos, u32le) ?
     goto got
   bytes.read(sample, src, pos, u32be) ?
@@ -91,12 +91,12 @@ private fn get_native(src, edit pos, lane align big) -> sample
 private fn put_native(edit dst, edit pos, lane align big, edit sample)
   sample <<= align
   if lane == 2
-    if big == 0
+    if !big
       bytes.write(dst, pos, u16le, sample) ?
       goto done
     bytes.write(dst, pos, u16be, sample) ?
     goto done
-  if big == 0
+  if !big
     bytes.write(dst, pos, u32le, sample) ?
     goto done
   bytes.write(dst, pos, u32be, sample) ?
@@ -114,7 +114,7 @@ private fn put_pair(edit dst, edit pos, stride, edit value)
     pos +%= 1
     value >>= 8
     count -%= 1
-  until count == 0
+  until !count
 
 arithmetic wrapping
 
@@ -130,7 +130,7 @@ private fn get_pair(src, edit pos, stride) -> value
     pos += 1
     shift += 8
     count -= 1
-  until count == 0
+  until !count
   return packed
 
 fn aes3_pack(src, edit dst, channels bits big, edit phase) -> out next

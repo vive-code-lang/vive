@@ -9,7 +9,7 @@ places: word
 private fn flac_end(src:bytes, edit pos) -> consumed
   let padding
   gap = 0 -% pos & 7
-  if gap != 0
+  if gap
     invoke bits_read(src, pos, gap, padding) ?
     guard padding == 0
   footer = pos >> 3

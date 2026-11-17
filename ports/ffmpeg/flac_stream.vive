@@ -90,7 +90,7 @@ fn flac_stream_packet(src, edit state:mutbytes, channels rate bps maxBlock) -> u
     subflags:
     work = value & 1
     drop(value)
-    if work != 0
+    if work
       stage = 2
       zeros = 0
       wasted:

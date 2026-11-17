@@ -113,7 +113,7 @@ private fn read_payload(h offset size first eof invalid) -> status
   payload(..) ?
   if rc != size
     if rc >= 0x8000000000000000
-      if first != 0
+      if first
         guard rc != eof else malformed
       return rc
     guard first == 0 else malformed
@@ -262,7 +262,7 @@ fn wv_file_read(h eof invalid unsupported external) -> status
 fn wv_file_close(h)
   let present end seekable, item
   saved(..) ?
-  if present != 0
+  if present
     recover(..) ?
     identity = h
     pack(item, identity)

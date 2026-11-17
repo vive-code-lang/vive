@@ -95,7 +95,7 @@ private fn flac_mask_number: mask_signature
   repeat
     bits &= bits - 1
     count += 1
-  until bits == 0
+  until !bits
   guard count == channels
   mask = value
 
@@ -132,7 +132,7 @@ fn flac_channel_mask(src, channels) -> out
   header = src[4]
   pos = 42
   next:
-  if (header & 128) == 0
+  if !(header & 128)
     read src[edit pos] u8(header)
     bytes.read(len, src, pos, u24be) ?
     pos += 3

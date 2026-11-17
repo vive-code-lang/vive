@@ -37,14 +37,14 @@ private fn mp3_lsf_widths(edit sf class) -> packed
   repeat
     radix = class & 15
     digit = 0
-    if radix != 0
+    if radix
       divmod(q, digit, sf, radix) ?
       sf = q
     widths <<%= 4
     widths +%= digit
     class >>= 4
     steps -%= 1
-  until steps == 0
+  until !steps
   widths <<%= 4
   packed = widths +% sf
 
@@ -103,7 +103,7 @@ private fn mp3_sf_bits(edit counts widths copy) -> bits
   sum = 0
   step = 4
   repeat
-    if (copy & 8) == 0
+    if !(copy & 8)
       n = counts & 255
       n *%= widths & 15
       sum +%= n
@@ -111,7 +111,7 @@ private fn mp3_sf_bits(edit counts widths copy) -> bits
     widths >>= 4
     copy <<%= 1
     step -%= 1
-  until step == 0
+  until !step
   bits = sum
 
 # The registered decoder can inspect the same exact transmission cost
@@ -191,7 +191,7 @@ fn mp3_scalefactors(src prev:bytes, dst:mutbytes, edit pos, part lsf, edit sf, b
     widths >>= 4
     copy <<%= 1
     groups -%= 1
-  until groups == 0
+  until !groups
   padding:
   if at < span
     write dst[edit at] u8(0)

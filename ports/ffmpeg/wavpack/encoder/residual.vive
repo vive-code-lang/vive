@@ -176,7 +176,7 @@ private fn wv_emit_sample(edit dst, edit writer, edit state, channel, edit sampl
   wv_flush_words(edit dst, edit writer, edit state)?
   value:
   sign = sample >> 31 & 1
-  if sign != 0
+  if sign
     sample ^= 0xffffffff
   ones, low, high = wv_interval(edit state, channel, sample)?
   held = state.u32le[16]
@@ -208,7 +208,7 @@ private fn wv_encode_rows(edit state dst, edit writer, left right:bytes, samples
     invoke read_u32_order(left, at, big, sample) ?
     wv_emit_sample(.., 24, sample) ?
     drop(sample)
-    if stereo != 0
+    if stereo
       invoke read_u32_order(right, at, big, sample) ?
       wv_emit_sample(.., 36, sample) ?
       drop(sample)

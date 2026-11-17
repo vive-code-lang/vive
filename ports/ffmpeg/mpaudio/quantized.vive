@@ -9,7 +9,7 @@ places: word
 # when they cover all 576 frequencies. Positions are local until success.
 private fn mp3_pairs(src:bytes, edit pos, limit book, edit pairs, work:mutbytes, edit at)
   let next
-  while pairs != 0
+  while pairs
     next, x, y = mp3_huff_pair(src, pos, limit, book)?
     pos = next
     drop(next)

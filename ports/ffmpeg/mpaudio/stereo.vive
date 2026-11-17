@@ -20,14 +20,14 @@ end
 places: word
 
 private fn stereo_get(src:bytes, edit at, big)
-  if big == 0
+  if !big
     at = src.u32le[at]
     return
   at = src.u32be[at]
 
 private fn stereo_put(dst:mutbytes, at big x)
   bits = x & 0xffffffff
-  if big == 0
+  if !big
     dst.u32le[at] = bits
     return
   dst.u32be[at] = bits
@@ -120,7 +120,7 @@ fn mp3_stereo_fixed(edit left right, factors:bytes, rate block mixed lsf compres
   n = factors.len
   guard 40 <= n
   count = 0
-  if (mode & 1) == 0
+  if !(mode & 1)
     guard mode != 0 else done
     normalized = 0
     stereo_ms(left[0,2304], right[0,2304], ..) ?
@@ -170,6 +170,6 @@ fn mp3_stereo_fixed(edit left right, factors:bytes, rate block mixed lsf compres
     sf = factors[idx]
     stereo_band(left[begin,width], right[begin,width], .., count) ?
     pos = begin
-  until band == 0
+  until !band
   done:
   intensityLines = count

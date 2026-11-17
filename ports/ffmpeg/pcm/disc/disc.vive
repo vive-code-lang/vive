@@ -6,21 +6,21 @@ places dst:mutbytes
 # Frame words use AV_SAMPLE_FMT_S16 or S32. Only the packet is always big-endian.
 private fn frame_load(src, at bits big) -> x
   if bits == 16
-    if big == 0
+    if !big
       return src.u16le[at]
     return src.u16be[at]
-  if big == 0
+  if !big
     return src.u32le[at]
   x = src.u32be[at]
 
 private fn frame_store(dst, at bits big x)
   if bits == 16
-    if big == 0
+    if !big
       dst.u16le[at] = x
       return
     dst.u16be[at] = x
     return
-  if big == 0
+  if !big
     dst.u32le[at] = x
     return
   dst.u32be[at] = x
@@ -88,7 +88,7 @@ fn dvd_decode: dvd_signature
         low += 1
         goto store
       tail = lane & 1
-      if tail == 0
+      if !tail
         extra &= 240
         extra <<= 8
         goto store
@@ -186,7 +186,7 @@ private fn bluray_transfer(src, edit dst, bits channels layout big encode) -> wr
   guard frames <= slots
   base = 0
   wire = 0
-  while frames != 0
+  while frames
     slot = 0
     while slot != physical
       if slot >= channels

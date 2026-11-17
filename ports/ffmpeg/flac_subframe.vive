@@ -327,7 +327,7 @@ fn flac_subframe(edit src, edit pos, count bps, edit samples)
   guard head < 128
   kind = head >> 1
   wasted = 0
-  if (head & 1) != 0
+  if head & 1
     guard 2 <= bps
     bits = bps -% 2
     zeroes = bits_unary_bounded(src, edit p, bits)?

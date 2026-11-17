@@ -19,7 +19,7 @@ private fn flac_uint(src, edit pos, octets) -> value
     acc += raw
     at += 1
     left -= 1
-  until left == 0
+  until !left
   pos = at
   value = acc
 
@@ -70,7 +70,7 @@ fn flac_stream_info(src, edit info:mutbytes) -> out
   n = src.len
   p = 42
   metadata:
-  if (header & 128) == 0
+  if !(header & 128)
     read src[edit p] u8(header)
     kind = header & 127
     guard 0 < kind, kind < 127
@@ -102,7 +102,7 @@ private fn flac_remainder(edit state, top mask polynomial)
     if carry != 0
       state ^= polynomial
     count -= 1
-  until count == 0
+  until !count
 
 private fn flac_crc8_entry(edit value)
   tabulate(u8, 256)
@@ -211,7 +211,7 @@ private fn flac_number(src, edit pos) -> value
   mask = 128
   count = 0
   prefix:
-  if (first & mask) != 0
+  if first & mask
     count +%= 1
     guard count <= 7
     mask >>= 1
@@ -228,7 +228,7 @@ private fn flac_number(src, edit pos) -> value
     raw +%= octet
     cur +%= 1
     left -%= 1
-  until left == 0
+  until !left
   limit = count
   invoke flac_number_min(limit) ?
   guard limit <= raw
@@ -305,7 +305,7 @@ fn flac_parse_frame_header(src, start channels rate bps maxBlock) -> block assig
   read src[edit pos] u8(raw)
   depth = raw & 15
   guard depth & 1 == 0
-  if depth != 0
+  if depth
     depth >>= 1
     invoke flac_depth_code(depth) ?
     guard depth == bps
@@ -316,7 +316,7 @@ fn flac_parse_frame_header(src, start channels rate bps maxBlock) -> block assig
   guard channels == 2, mode <= 10
   coded_number:
   num = flac_number(src, edit pos)?
-  if variable == 0
+  if !variable
     guard num <= 0x7fffffff
   count = flac_block_size(src, edit pos, bcode)?
   guard count <= maxBlock

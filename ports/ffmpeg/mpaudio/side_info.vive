@@ -31,7 +31,7 @@ private fn mp3_side_row(src:bytes, edit pos, edit dst, row lsf rateIndex modeExt
   select.eq(width, lsf, 0, 3, 2)
   invoke bits_read(src, pos, width, tail) ?
   block = body >> 20
-  if split != 0
+  if split
     guard 0 < block
   if publish != 0
     part = prefix >> 17
@@ -39,7 +39,7 @@ private fn mp3_side_row(src:bytes, edit pos, edit dst, row lsf rateIndex modeExt
     if modeExt == 2
       gain = gain -% 2 & 65535
     scale = flags >> 1
-    if split == 0
+    if !split
       block = 0
       mixed = 0
       t0 = body >> 17

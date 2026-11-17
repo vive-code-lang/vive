@@ -20,7 +20,7 @@ fn mpa_codes(raw) -> layer rateIndex lsf channels modeExt crc
     select.eq(shift, ver, 3, 0, 1)
     select.eq(shift, ver, 0, 2, shift)
     layerCode = raw >> 17 & 3
-    guard 0 < layerCode
+    guard layerCode
     code = raw >> 12 & 15
     guard code < 15
     code = raw >> 10 & 3
@@ -61,7 +61,7 @@ fn mpa_header(src:bytes, info:mutbytes) -> frame
     samples >>%= lsf
     denominator <<%= lsf
   size = 0
-  if kbps != 0
+  if kbps
     select.eq(multiplier, layer, 1, 12000, 144000)
     size = (kbps *% multiplier) / denominator
     size +%= pad

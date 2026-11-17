@@ -32,7 +32,7 @@ private fn vidc_decode(edit sample)
   fraction +%= 132
   fraction <<%= segment
   fraction -%= 132
-  if (sample & 1) != 0
+  if sample & 1
     fraction = 0 -% fraction
   sample = fraction & 0xffff
 
@@ -69,7 +69,7 @@ private fn scale_float(edit sample shift)
     guard fraction != 0 else done
     sample = sample & 0xffbfffff ^ 0x400000
     return
-  if exponent != 0
+  if exponent
     if shift < exponent
       shift <<%= 23
       sample -%= shift
@@ -119,7 +119,7 @@ private fn lxf_plane(src:bytes, edit dst:mutbytes, big) -> out
     second = block >> 20
     invoke expand20(first) ?
     invoke expand20(second) ?
-    if big == 0
+    if !big
       bytes.write(dst, written, u32le, first) ?
       written +%= 4
       bytes.write(dst, written, u32le, second) ?

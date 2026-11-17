@@ -14,7 +14,7 @@ fn wv_record(src:bytes, pos) -> id start size padded next status
   at +%= 1
   bytes.read(units, src, at, u8) else short
   at +%= 1
-  if (tag & 0x80) != 0
+  if tag & 0x80
     bytes.read(high, src, at, u16le) else short
     high <<%= 8
     units |= high

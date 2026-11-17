@@ -99,12 +99,12 @@ end
 places: word
 
 private fn synth_read(src:bytes, at big) -> value
-  if big == 0 return Word(src.u32le[at])
+  if !big return Word(src.u32le[at])
   return Word(src.u32be[at])
 
 private fn synth_put(dst:mutbytes, at big value)
   bits = value & 0xffffffff
-  if big == 0
+  if !big
     dst.u32le[at] = bits
     return
   dst.u32be[at] = bits
@@ -247,7 +247,7 @@ private fn synth_sample(out:mutbytes, j stride big total) -> residual
   v &= 0xffff
   at = j * stride
   at <<= 1
-  if big == 0
+  if !big
     out.u16le[at] = v
     goto done
   out.u16be[at] = v

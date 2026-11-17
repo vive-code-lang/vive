@@ -91,7 +91,7 @@ private fn wv_error_limits(edit state, stereo hybrid_rate)
   let left ll right rl
   left, ll = wv_bitrate(state, 0)?
   l = left
-  if stereo == 0
+  if !stereo
     install_limit(state, 0, hybrid_rate, l, ll)?
     return
   right, rl = wv_bitrate(state, 28)?

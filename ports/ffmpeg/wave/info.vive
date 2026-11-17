@@ -111,7 +111,7 @@ private fn wav_info_codes(edit id) -> raw mux
     raw <<%= 8
     raw +%= byte
     n -%= 1
-  until n == 0
+  until !n
   # A generic date and both native track spellings are four bytes long.
   if raw == 0x44415445
     mux = 0x49435244
@@ -222,7 +222,7 @@ private fn wav_info_field(dst, edit pos, key n) -> at next
   write dst[edit pos] u32be(key)
   dst.u32le[pos] = length
   dst[tail] = 0
-  if pad != 0
+  if pad
     dst[end] = 0
   return start, after
 
@@ -280,7 +280,7 @@ private fn wav_info_render(edit entries:ref<Vector<WaveInfoEntry>>, edit dst, ex
   found = 1
   goto keys
   finish:
-  if found != 0
+  if found
     invoke wav_info_list(dst[0,pos], start) ?
     guard pipe != 0 else sized
     # ff_end_tag can backpatch a pipe until its first 32 KiB AVIO buffer flushes.

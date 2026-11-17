@@ -55,7 +55,7 @@ fn wav_chunk_head(src, kind) -> tag size
 fn wav_ds64(src, size strict) -> left data samples rows
   guard 24 <= size
   read src[0] u64le(riff, n, count)
-  if strict == 0
+  if !strict
     # wavdec reads only dataSize and sampleCount, both as signed offsets.
     # It ignores ds64's outer size and optional table, even on malformed input.
     static for field in [n, count]
@@ -217,7 +217,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   guard left <= room
   end = pos +% left
   allocate:
-  if strict == 0
+  if !strict
     marks = 0
     goto init
   marks = rows +% 63 >> 6
@@ -242,7 +242,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
     if pipe != 0
       guard 0 < fmt
     guard wide != 0 else declared
-    if strict != 0
+    if strict
       guard raw == 0xffffffff else declared
     n = dsdata
     guard n != 0xffffffffffffffff else last
@@ -300,7 +300,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   goto chunk
   finish:
   guard 0 < fmt, 0 < data
-  if strict != 0
+  if strict
     guard matched == rows
   if kind == 3
     invoke wav_rifx_format(src, fmt, fmt_size, strict, code, channels, hz, frame, speakers) ?
@@ -407,7 +407,7 @@ fn wav_stream_step(src, edit table:mutbytes, kind strict left seen data64) -> ac
   after = seen ^ op
   guard kind != 3 else declared
   if op == 2
-    if strict != 0
+    if strict
       guard raw == 0xffffffff else declared
     n = data64
     guard n != 0xffffffffffffffff else open
