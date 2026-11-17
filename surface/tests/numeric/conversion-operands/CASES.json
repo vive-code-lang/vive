@@ -1,0 +1,20 @@
+{
+ "schema":"conversion-operands-1",
+ "status":"independent literals before any targets for this packet",
+ "api_literal":{"profile":"scalar-0","module":"conversion_operands","domains":{"Count":[0,2],"Form":[0,2],"Byte":[0,255]},"functions":{"run":{"parameters":[["i","Count"],["form","Form"]],"result":"Byte"}}},
+ "forms":{"0":"short:17+Byte(i)","1":"explicit:Byte(17)+Byte(i)","2":"original Count intermediate:Byte(17+i)"},
+ "sentinel":18446744073709551614,
+ "canaries":[1234605616436508552,9833440827789222417],
+ "rows":[
+  {"id":"short-zero","inputs":[0,0],"expected":{"ok":true,"words":[17],"elements_held":0}},
+  {"id":"short-one","inputs":[1,0],"expected":{"ok":true,"words":[18],"elements_held":0}},
+  {"id":"short-two","inputs":[2,0],"expected":{"ok":true,"words":[19],"elements_held":0}},
+  {"id":"explicit-zero","inputs":[0,1],"expected":{"ok":true,"words":[17],"elements_held":0}},
+  {"id":"explicit-one","inputs":[1,1],"expected":{"ok":true,"words":[18],"elements_held":0}},
+  {"id":"explicit-two","inputs":[2,1],"expected":{"ok":true,"words":[19],"elements_held":0}},
+  {"id":"count-trap-zero","inputs":[0,2],"expected":{"ok":false,"words":[],"elements_held":0}},
+  {"id":"count-trap-one","inputs":[1,2],"expected":{"ok":false,"words":[],"elements_held":0}},
+  {"id":"count-trap-two","inputs":[2,2],"expected":{"ok":false,"words":[],"elements_held":0}}
+ ],
+ "limits":["Existing Source policy only: conversion defaults an unresolved operand but cannot repair prior Count arithmetic.","Original fully explicit phase recipe, five frozen blobs and failure receipts are unchanged.","No new range diagnostic/context propagation/cast/numeric semantics/generic inference or token/performance claim.","One scalar entry, two input words and one output pointer; no ownership, actors, grants, new Core instruction or production runtime.","Nine histories repeated across two call modes and native optimizations are observations, not new histories."]
+}

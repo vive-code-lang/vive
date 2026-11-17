@@ -1,0 +1,9 @@
+module conversion_operands;
+pub domain Count = 0..2;
+pub domain Form = 0..2;
+pub domain Byte = 0..255;
+pub run(i:Count,form:Form)->Byte {
+  if form==0 { return 17+Byte(i); }
+  if form==1 { return Byte(17)+Byte(i); }
+  return Byte(17+i);
+}
