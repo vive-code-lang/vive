@@ -18,6 +18,9 @@ private def ambientExpr (p : IEEE.Precision) : Vive.Surface.Expr → Result IEEE
     if let some kind := IEEE.InputKind.conversion? t.text then
       let #[.name n] := args | throw s!"expected {t.text}(positional input)"
       return .convertInput kind (← inputIndex n.text)
+    if let some fn := IEEE.mathIndex? IEEE.exponentMath t.text then
+      let #[x, .name exponent] := args | throw s!"expected {t.text}(value, signed-i32 input)"
+      return .mathExponent fn (← ambientExpr p x) (← inputIndex exponent.text)
     if let some fn := IEEE.mathIndex? IEEE.integerMath t.text then
       let #[x] := args | throw s!"expected {t.text}(value)"
       return .mathInteger fn (← ambientExpr p x)

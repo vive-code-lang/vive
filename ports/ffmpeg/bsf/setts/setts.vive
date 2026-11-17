@@ -14,7 +14,7 @@ extern c timestamps packet -> pts dts duration = ff_vive_setts_timestamps
 extern c position packet -> pos = ff_vive_setts_position
 extern c expressions ctx -> common duration pts dts has_pts has_dts = ff_vive_setts_expressions
 extern c expression_value ctx expr -> bits = ff_vive_setts_evaluate
-extern c rounded bits -> integer = ff_vive_setts_llrint
+private ambient rounded f64.llrint
 extern c unref packet = ff_vive_setts_unref
 extern c move dst src = ff_vive_setts_move
 extern c reference dst src -> status = ff_vive_setts_reference
@@ -79,8 +79,10 @@ private fn clock_row edit vars:mutbytes big first packet active sn sd dn dd
 
 # llrint also specifies the host result for NaN and values outside int64.
 private fn evaluate ctx expr -> integer
+  let value:f64
   bits = expression_value(ctx, expr)?
-  return rounded(bits)?
+  fp.from_bits value bits
+  return rounded(value)?
 
 # TS begins at current DTS for both the shared and duration expressions. Each
 # override reads its own input timestamp. AVExpr keeps separate registers per

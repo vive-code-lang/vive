@@ -55,7 +55,7 @@ def scalarExpression (place : α → String) (word : β → String) (op : Scalar
     let fn := if p == .binary32 then "fmaf(" else "fma("
     return fpBits p (fn ++ String.intercalate ", " ([i,j,k].map (load p)) ++ ")")
 
-private inductive Truncation where | i32 | i64 | u64
+private inductive Truncation where | i32 | i64 | u32 | u64
 
 /-- Test representations so refusal cannot disturb the exception flags. The
     negative bound includes fractions whose integer part is still in range. -/
@@ -64,6 +64,7 @@ private def truncateInteger (p : IEEE.Precision) (target : Truncation) (x : Stri
   let (signed, magnitudeBits, cast) := match target with
     | .i32 => (true, 31, "(uint64_t)(int64_t)(int32_t)")
     | .i64 => (true, 63, "(uint64_t)(int64_t)")
+    | .u32 => (false, 32, "(uint64_t)(uint32_t)")
     | .u64 => (false, 64, "(uint64_t)")
   let sign := 2^(p.width - 1)
   let power := fun e => (p.bias.toNat + e) * 2^p.fractionBits
@@ -155,6 +156,7 @@ def ambientBody (op : AmbientOp) (symbol prototype : String) (operand : Nat → 
     return emit [] (fpBits p (fn ++ fpLoad p x ++ ")"))
   | .truncI32 p => return truncate p .i32
   | .truncI64 p => return truncate p .i64
+  | .truncU32 p => return truncate p .u32
   | .truncU64 p => return truncate p .u64
 
 end Vive.Core.Native

@@ -54,14 +54,16 @@ static bool reference(unsigned op, uint64_t bits, double b, double c, double d, 
         *out = op == 23 ? (uint64_t)lrintf(f32(bits)) : (uint64_t)llrintf(f32(bits));
         return true;
     case 19:
-        if (((bits >> 52) & 2047) == 2047 || !(a > -1 && a < 0x1p64)) return false;
-        *out = (uint64_t)a;
+    case 25:
+        if (((bits >> 52) & 2047) == 2047 || !(a > -1 && a < (op == 19 ? 0x1p64 : 0x1p32))) return false;
+        *out = op == 19 ? (uint64_t)a : (uint32_t)a;
         return true;
-    case 20: {
+    case 20:
+    case 26: {
         if (bits > UINT32_MAX || ((bits >> 23) & 255) == 255) return false;
         float value = f32(bits);
-        if (!(value > -1 && value < 0x1p64f)) return false;
-        *out = (uint64_t)value;
+        if (!(value > -1 && value < (op == 20 ? 0x1p64f : 0x1p32f))) return false;
+        *out = op == 20 ? (uint64_t)value : (uint32_t)value;
         return true;
     }
     default:
@@ -88,9 +90,9 @@ void check_wide(void) {
         UINT64_C(0x7ff0000000000000), UINT64_C(0x7ff8000000001234),
         UINT64_C(0x7ff0000000001234), raw64(-0x1p63), raw64(0x1p63),
         raw64(-2147483648.75), raw64(-2147483649.0), raw64(2147483647.75),
-        raw64(2147483648.0), raw64(0x1.fffffffffffffp63), raw64(0x1p64),
+        raw64(2147483648.0), raw64(0x1.fffffffffffffp31), raw64(0x1p32), raw64(0x1.fffffffffffffp63), raw64(0x1p64),
         raw64(-0x1.fffffffffffffp-1), raw64(-1.0),
-        raw32(-0.5f), raw32(-1.0f), raw32(0x1p31f), raw32(0x1.fffffep63f), raw32(0x1p64f),
+        raw32(-0.5f), raw32(-1.0f), raw32(0x1p31f), raw32(0x1.fffffep31f), raw32(0x1p32f), raw32(0x1.fffffep63f), raw32(0x1p64f),
         UINT32_C(0x7f800001), raw64(1.0 + 0x1p-24), raw64(1.0 + 0x1p-52), raw64(-2.5),
     };
     const double partners[][3] = {
@@ -100,7 +102,7 @@ void check_wide(void) {
     const int modes[] = {FE_TONEAREST, FE_UPWARD, FE_DOWNWARD, FE_TOWARDZERO};
     for (unsigned m=0; m<sizeof(modes)/sizeof(*modes); ++m) {
         assert(fesetround(modes[m]) == 0);
-        for (unsigned op=0; op<25; ++op)
+        for (unsigned op=0; op<27; ++op)
             for (size_t i=0; i<sizeof(cases)/sizeof(*cases); ++i)
                 for (size_t j=0; j<sizeof(partners)/sizeof(*partners); ++j) {
                     double b=partners[j][0], c=partners[j][1], d=partners[j][2];

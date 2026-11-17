@@ -4,7 +4,7 @@ The registered `setts` bitstream filter holds one packet of lookahead. [Surface 
 
 The filter evaluates the shared timestamp and duration expressions with `TS` set to the current DTS. A PTS override sees the current PTS in `TS`. A DTS override sees the current DTS. A flush clears FFmpeg's queued input. The filter retains its buffered current packet, timestamp history and AVExpr registers. At EOF it can still emit that current packet using the empty receive shell for the next timestamps.
 
-The [native adapter](setts_adapter.h) binds FFmpeg's opaque AVExpr parser and evaluator, host `llrint`, packet allocation, field access and reference operations. FFmpeg owns option registration and closes the packet shells and expression trees. The checked packet worker decides which references to move or copy and releases the output reference if saving the previous output fails.
+The [native adapter](setts_adapter.h) binds FFmpeg's opaque AVExpr parser and evaluator, host packet allocation, field access and reference operations. FFmpeg owns option registration and closes the packet shells and expression trees. Surface rounds the expression results with `f64.llrint`. The checked packet worker decides which references to move or copy and releases the output reference if saving the previous output fails.
 
 ## Reproduce the comparison
 

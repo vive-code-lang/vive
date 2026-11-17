@@ -22,10 +22,15 @@ def clients(build, out, cc, exports, checked):
                 if "=" in line)
     src = (build / "src").resolve()
     include = ["-I", build, "-I", src, "-I", src / "libavcodec", "-I", src / "compat/stdbit"]
-    libs = [build / "libavcodec/libavcodec.a", build / "libavutil/libavutil.a"]
+    components = ["avcodec"]
+    if (build / "libswresample/libswresample.a").is_file():
+        components.append("swresample")
+    components.append("avutil")
+    libs = [build / f"lib{name}/lib{name}.a" for name in components]
     if checked:
         include += ["-I", exports]
-    libs.extend(shlex.split(make["EXTRALIBS-avcodec"] + " " + make["EXTRALIBS-avutil"]))
+    for name in components:
+        libs.extend(shlex.split(make.get("EXTRALIBS-" + name, "")))
     tag = "checked" if checked else "stock"
     base = [cc, "-std=c17", *include]
     result = {}

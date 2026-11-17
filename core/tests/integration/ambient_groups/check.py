@@ -14,15 +14,16 @@ def check(native, cc):
         out = Path(temp)
         subprocess.run([native, "export-many", module, out, "circle_bits", "vive_circle_bits",
                         "position_bits", "vive_position_bits", "below_bits", "vive_below_bits",
-                        "envelope_bits", "vive_envelope_bits", "--trust-foreign-module", module], check=True)
+                        "envelope_bits", "vive_envelope_bits", "scaled_bits", "vive_scaled_bits", "--trust-foreign-module", module], check=True)
         for options in ([], ["-fno-math-errno", "-fno-signed-zeros"]):
             binary = out / "check"
             subprocess.run([cc, "-std=c11", "-O3", *options, "-I", CORE / "runtime",
-                            *sorted(out.glob("vive_*.c")), HERE / "check.c",
+                            *sorted(out.glob("vive_*.c")), HERE / "check.c", HERE / "scale_oracle.c",
                             "-lm", "-o", binary], check=True)
             subprocess.run([binary], check=True)
         for formulas, message in (("[x0, from_u32(x0)]", "conflicting scalar types"),
                                   ("[x0, x2]", "numbered consecutively"),
+                                  ("scalbn(x0, x0)", "conflicting scalar types"),
                                   ("[x0 * (x0 < x1)]", "expected floating operands"),
                                   ("[x0 && x1]", "expected predicate operands"),
                                   ("[select(x0 == x1, x0, x0 < x1)]", "same scalar type")):

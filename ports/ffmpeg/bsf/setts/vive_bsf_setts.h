@@ -29,7 +29,6 @@ bool ff_vive_setts_position(uint64_t, uint64_t *);
 bool ff_vive_setts_timestamps(uint64_t, uint64_t *, uint64_t *, uint64_t *);
 bool ff_vive_setts_expressions(uint64_t, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *, uint64_t *);
 bool ff_vive_setts_evaluate(uint64_t, uint64_t, uint64_t *);
-bool ff_vive_setts_llrint(uint64_t, uint64_t *);
 bool ff_vive_setts_unref(uint64_t);
 bool ff_vive_setts_reference(uint64_t, uint64_t, uint64_t *);
 bool ff_vive_setts_stamp(uint64_t, uint64_t, uint64_t, uint64_t);

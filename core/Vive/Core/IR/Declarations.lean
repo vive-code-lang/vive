@@ -426,7 +426,7 @@ inductive AmbientOp where
   | expressionCall (p : IEEE.Precision) (formula : IEEE.Expression) (policy : ExpressionPolicy)
   | expressionGroup (p : IEEE.Precision) (first second : IEEE.Expression) (rest : List IEEE.Expression)
   | fma (p : IEEE.Precision) | sqrt (p : IEEE.Precision) | rint (p : IEEE.Precision)
-  | truncI32 (p : IEEE.Precision) | truncI64 (p : IEEE.Precision) | truncU64 (p : IEEE.Precision)
+  | truncI32 (p : IEEE.Precision) | truncI64 (p : IEEE.Precision) | truncU32 (p : IEEE.Precision) | truncU64 (p : IEEE.Precision)
   deriving Repr, Inhabited
 
 def AmbientOp.operation? (spelling : String) : Option AmbientOp := do
@@ -458,6 +458,7 @@ def AmbientOp.operation? (spelling : String) : Option AmbientOp := do
   | "rint" => some (.rint p)
   | "trunc_i32" => some (.truncI32 p)
   | "trunc_i64" => some (.truncI64 p)
+  | "trunc_u32" => some (.truncU32 p)
   | "trunc_u64" => some (.truncU64 p)
   | _ =>
     if let some fn := IEEE.mathIndex? IEEE.integerMath name then
@@ -482,7 +483,7 @@ def AmbientOp.argumentKinds : AmbientOp → Result (Array IEEE.InputKind)
   | .expression p e | .expressionCall p e _ => e.argumentKinds p
   | .expressionGroup p first second rest => first.argumentKinds p (second :: rest)
   | .fma p => pure #[.fp p, .fp p, .fp p]
-  | .convert p _ | .truncI32 p | .truncI64 p | .truncU64 p | .rint p | .sqrt p => pure #[.fp p]
+  | .convert p _ | .truncI32 p | .truncI64 p | .truncU32 p | .truncU64 p | .rint p | .sqrt p => pure #[.fp p]
 
 def AmbientOp.inputs (op : AmbientOp) : Result (List Ty) := do
   return (← op.argumentKinds).toList.map fun
@@ -495,7 +496,7 @@ private def expressionResult (p : IEEE.Precision) (e : IEEE.Expression) : Result
 def AmbientOp.outputs : AmbientOp → Result (List Ty)
   | .expression p e | .expressionCall p e _ => return [← expressionResult p e]
   | .expressionGroup p first second rest => (first :: second :: rest).mapM (expressionResult p)
-  | .truncI32 _ | .truncI64 _ | .truncU64 _ | .compare .. => pure [.word]
+  | .truncI32 _ | .truncI64 _ | .truncU32 _ | .truncU64 _ | .compare .. => pure [.word]
   | .fromU32 p | .fromI32 p | .fromU64 p | .fromI64 p | .convert _ p | .binary p _ |
     .fma p | .sqrt p | .rint p => pure [.fp p]
 

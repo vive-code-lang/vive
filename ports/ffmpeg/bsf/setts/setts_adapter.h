@@ -86,12 +86,6 @@ bool ff_vive_setts_evaluate(uint64_t context, uint64_t expression, uint64_t *val
     return true;
 }
 
-bool ff_vive_setts_llrint(uint64_t bits, uint64_t *value)
-{
-    *value = llrint(av_int2double(bits));
-    return true;
-}
-
 bool ff_vive_setts_move(uint64_t dst, uint64_t src)
 {
     av_packet_move_ref((AVPacket *)(uintptr_t)dst, (AVPacket *)(uintptr_t)src);

@@ -1,5 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception */
 #include <fenv.h>
+#include <errno.h>
+#include <limits.h>
 #include <math.h>
 #include <stdbool.h>
 #include <stdint.h>
@@ -76,6 +78,35 @@ static int predicates(void)
     return 0;
 }
 
+bool vive_scaled_bits(uint64_t, uint64_t, uint64_t, uint64_t *, uint64_t *);
+
+void reference_scale(float, double, int, float *, double *);
+
+static bool exponent_calls(void)
+{
+    const int exponents[] = {INT_MIN, -1075, -149, -1, 0, 1, 24, 128, 1024, INT_MAX};
+    const double values[] = {0.0, -0.0, 0.625, -1.5, INFINITY};
+    for (size_t i = 0; i < sizeof(values) / sizeof(*values); ++i) {
+        for (size_t j = 0; j < sizeof(exponents) / sizeof(*exponents); ++j) {
+            uint64_t a, b;
+            float expect_small;
+            double expect_wide;
+            float x = (float)values[i];
+            int n = exponents[j];
+            feclearexcept(FE_ALL_EXCEPT); errno = EDOM;
+            reference_scale(x, values[i], n, &expect_small, &expect_wide);
+            int error = errno, flags = fetestexcept(FE_ALL_EXCEPT);
+            feclearexcept(FE_ALL_EXCEPT); errno = EDOM;
+            if (!vive_scaled_bits(float_bits(x), double_bits(values[i]), (uint64_t)(int64_t)n, &a, &b) ||
+                a != float_bits(expect_small) || b != double_bits(expect_wide) || errno != error || fetestexcept(FE_ALL_EXCEPT) != flags)
+                return false;
+        }
+    }
+    uint64_t a = 123, b = 456;
+    return !vive_scaled_bits(float_bits(1), double_bits(1), UINT64_C(0x80000000), &a, &b) &&
+           a == 123 && b == 456;
+}
+
 int main(void)
 {
     uint32_t state = 811;
@@ -102,6 +133,7 @@ int main(void)
         a != double_bits(y + 123) || b != double_bits(x * y + z) || c != double_bits(x - 123))
         return 3;
     if (predicates()) return 4;
-    puts("4097 sine/cosine pairs, mixed result tuples and 72 native predicate observations matched");
+    if (!exponent_calls()) return 5;
+    puts("4097 sine/cosine pairs, mixed result tuples and 72 native predicate observations and 50 signed-exponent pairs matched");
     return 0;
 }

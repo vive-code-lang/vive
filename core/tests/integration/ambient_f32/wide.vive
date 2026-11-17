@@ -76,4 +76,11 @@ fn evaluate64 op a b c d -> out
       fp.from_bits small a ?
       invoke leaf small out ?
       return
+  if op == 25
+    invoke ambient_f64_trunc_u32 w out ?
+    return
+  if op == 26
+    fp.from_bits small a ?
+    invoke ambient_f32_trunc_u32 small out ?
+    return
   invoke ambient_f64_trunc_i64 w out ?
