@@ -116,11 +116,7 @@ fn bits_unary_continue(src, edit pos, maximum, edit zeros) -> ready
 
   # last is the final bit where a one can be consumed without wrapping.
   room = maximum -% zeros
-  if room <= (0xfffffffffffffffe -% pos)
-    last = pos +% room
-    goto physical
-  last = 0xfffffffffffffffe
-  physical:
+  last = if room <= (0xfffffffffffffffe -% pos) then pos +% room else 0xfffffffffffffffe
   stop = (last >> 3) +% 1
   if stop > n
     stop = n

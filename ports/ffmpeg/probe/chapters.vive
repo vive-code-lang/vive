@@ -87,11 +87,7 @@ fn probe_wave_chapter_section(src, edit cursor, dataAt dataSize pipe, edit seen)
   guard n - cursor >= 8 else finish
   id = src.u32le[cursor]
   pos = cursor + 4
-  if kind == 3
-    size = src.u32be[pos]
-    goto extent
-  size = src.u32le[pos]
-  extent:
+  size = if kind == 3 then src.u32be[pos] else src.u32le[pos]
   pos = cursor + 8
   if pos == dataAt
     guard pipe != 1 else finish

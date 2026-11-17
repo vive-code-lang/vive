@@ -57,11 +57,7 @@ fn mkv_cluster_plan(active base cluster_bytes pts key_video seekable) -> fresh n
   keep:
   return 0, base
   start:
-  if pts > 0x7fffffffffffffff
-    candidate = 0
-    goto validate
-  candidate = pts
-  validate:
+  candidate = if pts > 0x7fffffffffffffff then 0 else pts
   first_delta = mkv_relative(pts, candidate)?
   return 1, candidate
 

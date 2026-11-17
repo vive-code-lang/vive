@@ -42,11 +42,7 @@ private fn avc_scaling(src, edit pos, limit lists)
       fail
     sign = raw & 1
     raw >>= 1
-    if !sign
-      next = last -% raw
-      goto mask
-    next = last +% raw +% 1
-    mask:
+    next = if !sign then last -% raw else last +% raw +% 1
     next &= 255
     guard next != 0 else step
     last = next

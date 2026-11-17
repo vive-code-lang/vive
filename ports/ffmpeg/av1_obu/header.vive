@@ -56,11 +56,7 @@ fn av1_sized_obu_header(input) -> span payload kind
   let start size
   header = input[0]
   guard header & 0x82 == 2
-  if header & 4 == 0
-    pos = 1
-    goto length
-  pos = 2
-  length:
+  pos = if header & 4 == 0 then 1 else 2
   size, start = av1_obu_payload_size(input, pos)?
   total = start +% size
   guard total <= 0x7fffffff

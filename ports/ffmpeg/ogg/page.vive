@@ -159,11 +159,7 @@ fn ogg_mux_page(src, edit dst:mutbytes, pos serial seq bos eos granule) -> next 
   count += 1
   payload, g, done = left, granule, 1
   flags:
-  if pos == 0
-    f = bos << 1
-    goto last
-  f = 1
-  last:
+  f = if pos == 0 then bos << 1 else 1
   if done
     f += eos << 2
   head = count + 27

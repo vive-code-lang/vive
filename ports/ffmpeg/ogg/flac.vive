@@ -97,11 +97,7 @@ fn ogg_flac_range(packet:bytes, channels rate bits bound verify) -> pts duration
   guard first <= footer
   if verify != 0
     invoke flac_frame_footer(packet, zero, footer, stop) ?
-  if strategy == 0
-    start = number * bound
-    goto output
-  start = number
-  output:
+  start = if strategy == 0 then number * bound else number
   pts, duration = start, samples
   end = start + samples
 
@@ -228,11 +224,7 @@ fn ogg_flac_finish(state:bytes, strict pending eos) -> samples
 fn ogg_flac_shape(state:bytes) -> channels rate bits block capacity
   guard state.u64le[0] == 2
   read state[8] u64le(ch, hz, bps, max)
-  if bps <= 16
-    width = 2
-    goto output
-  width = 4
-  output:
+  width = if bps <= 16 then 2 else 4
   capacity = (width * ch) * max
   channels, rate, bits, block = ch, hz, bps, max
 

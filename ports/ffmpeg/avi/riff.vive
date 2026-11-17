@@ -87,11 +87,7 @@ fn avi_stream_tag(tag) -> track kind
 fn avi_packet(unit remaining clock) -> len duration next
   n = remaining
   guard unit > 1 else length
-  if unit < 32
-    cap = unit *% 1024
-    goto clamp
-  cap = unit
-  clamp:
+  cap = if unit < 32 then unit *% 1024 else unit
   guard n > cap else length
   n = cap
   length:

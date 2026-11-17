@@ -17,11 +17,7 @@ fn probe_wave_meta(src:bytes, dataAt) -> declared listStart listEnd
   guard 8 <= limit - pos
   id = src.u32be[pos]
   at = pos + 4
-  if magic == 0x52494658
-    length = src.u32be[at]
-    goto body
-  length = src.u32le[at]
-  body:
+  length = if magic == 0x52494658 then src.u32be[at] else src.u32le[at]
   at = pos + 8
   # Optional metadata must not impose a stricter admission rule than the
   # checked container reader (RF64 may encode ancillary sizes in its table).

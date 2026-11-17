@@ -93,16 +93,8 @@ private fn mkv_one(edit writer, track)
   return
   timestamp:
   mkv_end_tick(prior_track, .., track_ticks) else discard
-  if prior < track_ticks
-    ticks = track_ticks
-    goto kind
-  ticks = prior
-  kind:
-  if track == 1
-    video_key = key
-    goto choose
-  video_key = 0
-  choose:
+  ticks = if prior < track_ticks then track_ticks else prior
+  video_key = if track == 1 then key else 0
   mkv_cluster_plan(active, base, bytes, pts, video_key, ..) else discard
   mkv_emit(packet, track, pts, next_base, key, size, fresh, seekable, ..) ?
   return

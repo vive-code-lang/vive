@@ -29,11 +29,7 @@ fn bmp_decode_palette(src:bytes, edit dst:mutbytes, dib offset depth big) -> res
   i, at, out = 0, start, 0
   entry:
   guard i < count else done
-  if step == 3
-    color = src.u24le[at]
-    goto value
-  color = src.u32le[at]
-  value:
+  color = if step == 3 then src.u24le[at] else src.u32le[at]
   color |= 0xff000000
   invoke write_u32_order(dst, out, big, color) ?
   at +%= step

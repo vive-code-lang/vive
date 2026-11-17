@@ -69,11 +69,7 @@ fn wav_stream_extent(tag channels align length) -> frame
   if length == 0xffffffffffffffff
     invoke wav_eof_linear(tag) ?
     return align
-  if tag == 17
-    unit = channels * 4
-    goto check
-  unit = align
-  check:
+  unit = if tag == 17 then channels * 4 else align
   divmod(frames, tail, length, unit) ?
   guard tail == 0
   return unit

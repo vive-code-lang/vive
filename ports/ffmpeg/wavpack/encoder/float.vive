@@ -15,11 +15,7 @@ private fn wv_float_value(mant exp maximum) -> value shift
     count = maximum -% exp
     n = mant | 0x800000
     goto reduce
-  if maximum == 0
-    count = 0
-    goto fraction
-  count = maximum -% 1
-  fraction:
+  count = if maximum == 0 then 0 else maximum -% 1
   n = mant
   reduce:
   if count < 25

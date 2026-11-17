@@ -88,11 +88,7 @@ fn png_encode_prefix(frame, edit dst:mutbytes, w h layout adam little) -> writte
   index = stride *% h
   rgb_at, alpha_at, last, n = 62, 842, 0, 0
   repeat
-    if little
-      entry = frame.u32le[index]
-      goto channels
-    entry = frame.u32be[index]
-    channels:
+    entry = if little then frame.u32le[index] else frame.u32be[index]
     alpha = entry >> 24
     dst.u24be[rgb_at] = (entry & 0xffffff)
     dst[alpha_at] = alpha

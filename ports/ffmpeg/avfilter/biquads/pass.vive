@@ -44,11 +44,7 @@ fn biquad_pass_coefficients(edit a b, high poles trig_bits alpha_bits big)
   fp.from_bits(a1, 0xc000000000000000)
   a1 *= trig
   a2 = one - alpha
-  if high != 1
-    b1 = one - trig
-    goto double_store
-  b1 = one + trig
-  double_store:
+  b1 = if high != 1 then one - trig else one + trig
   b0 = b1 / two_bits
   if high == 1
     b1 = -b1

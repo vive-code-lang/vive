@@ -36,9 +36,7 @@ fn observe(edit a b, c d handle field) -> result
 
 private fn agrees(edit view:ref<Table>, handle field expected) -> bit
   table_get(view, ..) ?
-  if value == expected
-    return 1
-  return 0
+  return (if value == expected then 1 else 0)
 
 arithmetic wrapping
 

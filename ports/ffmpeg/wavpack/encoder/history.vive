@@ -10,17 +10,9 @@ places: word
 private fn history_one(dst:mutbytes, edit pos, edit passes:mutbytes, source big)
   read_u32_order(passes, source, ..) ?
   sign = value >> 31
-  if sign != 0
-    number = 0 -% value & 0xffffffff
-    goto quantize
-  number = value
-  quantize:
+  number = if sign != 0 then 0 -% value & 0xffffffff else value
   log = wv_log2(number)?
-  if sign != 0
-    code = 0 -% log & 0xffff
-    goto emit
-  code = log
-  emit:
+  code = if sign != 0 then 0 -% log & 0xffff else log
   restore = wv_exp2(code)?
   dst.u16le[pos] = code
   write_u32_order(passes, source, big, restore)?

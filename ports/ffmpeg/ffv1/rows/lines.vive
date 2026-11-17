@@ -12,19 +12,11 @@ arithmetic wrapping
 private fn ffv1_sample(src, i cell big) -> value
   off = i * cell
   if cell == 2
-    if !big
-      raw = src.u16le[off]
-      goto signed16
-    raw = src.u16be[off]
-    signed16:
+    raw = if !big then src.u16le[off] else src.u16be[off]
     sext(value, raw, 16)
     return
   guard cell == 4
-  if !big
-    raw = src.u32le[off]
-    goto signed32
-  raw = src.u32be[off]
-  signed32:
+  raw = if !big then src.u32le[off] else src.u32be[off]
   sext(value, raw, 32)
 
 private fn ffv1_store_sample(dst, i cell big, edit v)

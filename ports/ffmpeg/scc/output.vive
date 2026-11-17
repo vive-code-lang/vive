@@ -79,11 +79,7 @@ fn scc_word(data:bytes, start pts count, out) -> next found space nextcount
       scc_hex(lo, edit ch)?
       out.u8[width] = ch
     next, found = p, 1
-    if (count & 0xffffffff) -% 1 < 0x7fffffff
-      space = 1
-      goto advance
-    space = 0
-    advance:
+    space = if (count & 0xffffffff) -% 1 < 0x7fffffff then 1 else 0
     i = count +% 1
     sext(nextcount, i, 32)
     return

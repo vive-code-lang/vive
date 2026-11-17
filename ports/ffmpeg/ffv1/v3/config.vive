@@ -76,11 +76,7 @@ private fn ffv3_initial_io(src, edit dst rc, defs, edit state initial:mutbytes, 
   while at != end
     slot = at - off
     bank = ((slot & 31) << 5) + 64
-    if slot < 32
-      pred = 128
-      goto difference
-    pred = initial[at - 32]
-    difference:
+    pred = if slot < 32 then 128 else initial[at - 32]
     diff = initial[at] - pred
     sext(diff, diff, 8)
     invoke ffv3_io(src, dst, rc, defs, state, write, kind, bank, diff) ?

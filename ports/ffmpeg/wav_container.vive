@@ -42,11 +42,7 @@ fn wav_container_start(src, strict) -> kind left
 
 fn wav_chunk_head(src, kind) -> tag size
   k = src.u32le[0]
-  if kind == 3
-    n = src.u32be[4]
-    goto done
-  n = src.u32le[4]
-  done:
+  n = if kind == 3 then src.u32be[4] else src.u32le[4]
   return k, n
 
 # Validate ds64's fixed prefix and table extent before an entry is read.
@@ -293,11 +289,7 @@ private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate alig
   wav_format_layout(src, fmt, fmt_size, code, channels, hz, frame, speakers)?
   endian = 0
   frame_unit:
-  if code == 17
-    unit = channels *% 4
-    goto measure
-  unit = frame
-  measure:
+  unit = if code == 17 then channels *% 4 else frame
   if audio_result == 0
     out_bytes = data_len
     goto publish
@@ -451,10 +443,6 @@ fn wav_validate_table(table:bytes) -> entries
 fn wav_wire_audio(kind strict samples tag channels align wire) -> n unit
   if wire == 0xffffffffffffffff
     wav_eof_linear(tag)?
-  if tag == 17
-    quantum = channels * 4
-    goto measured
-  quantum = align
-  measured:
+  quantum = if tag == 17 then channels * 4 else align
   amount = wav_payload_extent(kind, strict, samples, wire, quantum)?
   return amount, quantum

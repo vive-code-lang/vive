@@ -215,11 +215,7 @@ private fn natural_piece(source:bytes, offset, edit out) -> size
   n = source.len
   guard offset <= n else outside
   remaining = n - offset
-  if remaining < 128
-    width = remaining
-    goto emit
-  width = 128
-  emit:
+  width = if remaining < 128 then remaining else 128
   write out[0] u16be(0, n)
   byte_copy(source[offset,width], out[4,width], copied)?
   return width + 4

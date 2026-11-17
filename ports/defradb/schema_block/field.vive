@@ -35,11 +35,7 @@ fn field_prefix(name:bytes, crdt priority governed immutable, previous:bytes, ha
   guard crdt <= 255, governed <= 1, immutable <= 1
   committed = governed & immutable
   fields = 3 +% has_kind +% committed
-  if previous.len == 0
-    entries = 1
-    goto begin
-  entries = 2
-  begin:
+  entries = if previous.len == 0 then 1 else 2
   invoke cbor_head_at(output, 0, 5, entries, at) ?
   invoke cbor_delta_key_at(output, at, delta) ?
   variant = field_token(output, delta, 0, 17)?

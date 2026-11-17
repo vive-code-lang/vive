@@ -22,11 +22,7 @@ arithmetic wrapping
 private fn vp8_edges(img:bytes, edge:mutbytes, stride x y dim)
   n = 0
   repeat
-    if x == 0
-      value = 129
-      goto save_left
-    value = img[(y + n) * stride + x - 1]
-    save_left:
+    value = if x == 0 then 129 else img[(y + n) * stride + x - 1]
     write edge[edit n] u8(value)
   until n >= dim
   if y == 0

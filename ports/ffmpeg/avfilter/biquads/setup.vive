@@ -9,11 +9,7 @@ extern c configure(ctx) -> why = vbi_configure
 
 # Named precision selects one planar sample format. Auto offers them all.
 fn biquad_formats(ctx input output precision) -> why
-  if precision < 4
-    mask = 1 <<% precision
-    goto offer
-  mask = 15
-  offer:
+  mask = if precision < 4 then 1 <<% precision else 15
   set_formats(..) ?
 
 # Return 0 to filter, 1 to pass frames through, and 2 to reject a command.

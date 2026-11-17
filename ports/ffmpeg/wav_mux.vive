@@ -41,11 +41,7 @@ end
 
 fn wav_header(edit dst, format channels rate size) -> out
   guard size <= 0xffffffff
-  if format == 1
-    bits = 16
-    goto write
-  bits = 8
-  write:
+  bits = if format == 1 then 16 else 8
   out = wav_header_bits(edit dst, format, channels, rate, bits, size)?
 
 fn wav_header_bits(edit dst, format channels rate bits size) -> out

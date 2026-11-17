@@ -46,9 +46,7 @@ private fn qtre_plane(src, height row pitch flipped)
   guard extent <= src.len
 
 private fn qtre_offset(y height pitch flipped) -> at
-  if flipped == 0
-    return y * pitch
-  return (height - y - 1) * pitch
+  return (if flipped == 0 then y * pitch else (height - y - 1) * pitch)
 
 private fn qtre_equal(src prev, a b count) -> equal
   left, cur, old = count, a, b

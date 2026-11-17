@@ -137,11 +137,7 @@ fn flac_frame(edit src:bytes, edit dst:mutbytes, channels rate bps maxBlock) -> 
   start = 0
   block, assignment, strategy, number, first = flac_parse_frame_header(src, start, channels, rate, bps, maxBlock)?
   guard 1 <= block, block <= maxBlock
-  if bps <= 16
-    sampleBytes = 2
-    goto size
-  sampleBytes = 4
-  size:
+  sampleBytes = if bps <= 16 then 2 else 4
   target = sampleBytes << 3
   pcm = block * (channels * sampleBytes)
   guard pcm <= dst.len

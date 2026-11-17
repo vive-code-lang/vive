@@ -33,11 +33,7 @@ fn av_d2q(bits max) -> n d
   if 0x7ff0000000000000 >= mag
     guard 0x41e0000000400000 >= mag else infinity
     exp = mag >> 52
-    if exp <= 1023
-      shift = 62
-      goto compute
-    shift = 1085 -% exp
-    compute:
+    shift = if exp <= 1023 then 62 else 1085 -% exp
     den = 1 <<% shift
     fp.from_bits(value, bits)
     fp.of_word(scale, den)

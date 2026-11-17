@@ -61,9 +61,7 @@ private fn qoi_layout(w h components stride reverse cap) -> first
   guard row <= stride
   offset = (h - 1) * stride
   guard (offset + row) <= cap
-  if !reverse
-    return 0
-  return offset
+  return (if !reverse then 0 else offset)
 
 private fn qoi_pack(r g b a) -> px
   return (((r * 256 + g) * 256 + b) * 256) + a

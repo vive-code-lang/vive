@@ -14,11 +14,7 @@ private fn dot8(history dct win:bytes, p w step subtract initial) -> result
   pos, coeff, i = p, w, 0
   repeat
     at = pos << 2
-    if pos < 32
-      sample = dct.u32le[at]
-      goto weight_at
-    sample = history.u32le[at]
-    weight_at:
+    sample = if pos < 32 then dct.u32le[at] else history.u32le[at]
     weight = win.u32le[coeff << 2]
     fp.from_bits(x, sample) ?
     fp.from_bits(y, weight) ?

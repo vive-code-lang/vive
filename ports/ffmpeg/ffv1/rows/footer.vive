@@ -42,11 +42,7 @@ fn ffv1_slice_tail(src, end index version ec) -> start total payload
   footer = tag + checksum
   guard footer <= end
   at = end - footer
-  if tag == 0
-    n = at
-    goto range
-  n = src.u24be[at]
-  range:
+  n = if tag == 0 then at else src.u24be[at]
   span = n + footer
   guard span <= end
   first = end - span

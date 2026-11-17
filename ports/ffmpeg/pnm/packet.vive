@@ -216,11 +216,7 @@ fn pnm_packet_recover(src, eof state) -> next_state consumed
   at, stop, closed = 0, 0, 0
   comment = state - 1
   packet_plain_end(src, at, eof, edit stop, edit closed, edit comment)?
-  if closed == 1
-    next_state = 0
-    goto done
-  next_state = comment + 1
-  done:
+  next_state = if closed == 1 then 0 else comment + 1
   consumed = stop
 
 arithmetic checked

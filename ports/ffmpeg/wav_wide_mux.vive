@@ -68,11 +68,7 @@ private fn wav_wide_header(edit dst, style tag channels rate bits, edit mask, si
     align = channels *% (bits >> 3)
     divmod(frames, tail, size, align) ?
     guard tail == 0
-    if style <= 2
-      pad = size & 1
-      goto file_size
-    pad = wav_ffmpeg_pad(size)?
-    file_size:
+    pad = if style <= 2 then size & 1 else wav_ffmpeg_pad(size)?
     guard size <= (0x7fffffffffffffff -% base -% pad)
     bytes = size +% pad
     body = base +% bytes

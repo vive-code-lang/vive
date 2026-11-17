@@ -49,20 +49,12 @@ private fn pred_sum(plane:bytes, start step side unit) -> sum
 private fn pred_row(plane, dest top width pattern copy)
   pos, src = dest, top
   if width == 4
-    if copy == 1
-      v = plane.u32le[src]
-      goto put4
-    v = pattern & 0xffffffff
-    put4:
+    v = if copy == 1 then plane.u32le[src] else pattern & 0xffffffff
     plane.u32le[pos] = v
     return
   off = 0
   repeat
-    if copy == 1
-      v = plane.u64le[src]
-      goto put8
-    v = pattern
-    put8:
+    v = if copy == 1 then plane.u64le[src] else pattern
     plane.u64le[pos] = v
     drop(v)
     static for field in [pos, src, off]

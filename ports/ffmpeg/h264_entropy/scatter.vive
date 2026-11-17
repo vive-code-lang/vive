@@ -31,11 +31,7 @@ fn h264_cavlc_apply(raw scan factors:bytes, plane:mutbytes, maximum wide big:wor
     off = index *% unit
     if fs != 0
       at = index <<% 2
-      if !big
-        factor = factors.u32le[at]
-        goto scale
-      factor = factors.u32be[at]
-      scale:
+      factor = if !big then factors.u32le[at] else factors.u32be[at]
       # Stock applies the multiplication/add in uint32, then shifts signed int32.
       value = value *% factor +% 32
       sar(value, value, 6, 32)

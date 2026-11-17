@@ -8,11 +8,7 @@ places: word
 # table. Only scores of magnitudes at least 256 can stop a predictor search.
 private fn score_sample(plane:bytes, at big limit, edit sum) -> prune
   read_u32_order(plane, at, big, sample)?
-  if (sample >> 31) != 0
-    value = 0 -% sample & 0xffffffff
-    goto score
-  value = sample
-  score:
+  value = if (sample >> 31) != 0 then 0 -% sample & 0xffffffff else sample
   clz(bits, value)
   bits = 64 -% bits
   rounded = (value >> 9) +% value

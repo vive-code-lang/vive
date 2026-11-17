@@ -28,9 +28,7 @@ private fn jls_gradient(a b near t1 t2 t3) -> value
     select.lt(level, distance, t1, 1, 2)
     select.lt(level, distance, t2, level, 3)
     select.lt(level, distance, t3, level, 4)
-    if !negative
-      return level
-    return 0 - level
+    return (if !negative then level else 0 - level)
   value = 0
 
 private fn jls_color_context(left above diagonal right shift near t1 t2 t3) -> ctx pred
@@ -138,11 +136,7 @@ private fn jls_interrupt_sample(job left above shift exponent near maxval span) 
   b = above >> shift
   b &= 255
   interruption_error(.., decoded) ?
-  if b < a
-    error = 0 - decoded
-    goto finish
-  error = decoded
-  finish:
+  error = if b < a then 0 - decoded else decoded
   out = jls_reconstruct(b, error, near, maxval, span)?
 
 # In sample interleave all three gradients must be zero before entering a

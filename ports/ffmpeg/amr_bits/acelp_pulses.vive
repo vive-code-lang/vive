@@ -11,11 +11,7 @@ places x y:mutbytes
 
 # The other pulse flips the base sign when it precedes the base position.
 private fn acelp_write_pair(edit x y, big base_at other_at base other negative)
-  if !negative
-    base_y = 0x3f800000
-    goto polarity
-  base_y = 0xbf800000
-  polarity:
+  base_y = if !negative then 0x3f800000 else 0xbf800000
   other_y = base_y
   if other < base
     other_y ^= 0x80000000

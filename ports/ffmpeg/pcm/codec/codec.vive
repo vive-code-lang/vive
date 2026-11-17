@@ -62,11 +62,7 @@ fn pcm_codec_bytes(src:bytes, edit dst:mutbytes, kind encode host_big) -> writte
         return
       invoke byte_swap64(src, dst, written) ?
       return
-    if input_big != 0
-      mask = 0x80
-      goto mapped
-    mask = 1 <<% (width *% 8 -% 1)
-    mapped:
+    mask = if input_big != 0 then 0x80 else 1 <<% (width *% 8 -% 1)
     if width == 1
       invoke pcm_u8(src, dst, mask, written) ?
       return

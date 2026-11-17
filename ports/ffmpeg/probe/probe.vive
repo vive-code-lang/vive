@@ -66,11 +66,7 @@ fn probe_wave_packet(src:bytes, origin size used batch align) -> pos length pts 
   guard origin <= total
   guard size <= total - origin, used < size, 0 < batch
   left = size - used
-  if batch >= left
-    n = left
-    goto clock
-  n = batch
-  clock:
+  n = if batch >= left then left else batch
   stamp = used / align
   dt = n / align
   pos = origin + used

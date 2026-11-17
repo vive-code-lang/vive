@@ -39,11 +39,7 @@ fn graphql_int32_literal(src:bytes, start, edit scratch:mutbytes) -> next bound 
   used, magnitude, overflow = ascii_uint(src, digits, limit)?
   guard used == end
   guard overflow == 0 else wrong
-  if ch == 45
-    bound = 0 - magnitude
-    goto numeric
-  bound = magnitude
-  numeric:
+  bound = if ch == 45 then 0 - magnitude else magnitude
   kind, next = 4, end
   return
   wrong:

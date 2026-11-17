@@ -6,9 +6,7 @@ places: word
 private fn pixel_size(depth) -> unit
   if depth > 14 || ((Word(1) << depth) & 0x5700) == 0
     fail
-  if depth == 8
-    return 1
-  return 2
+  return (if depth == 8 then 1 else 2)
 
 places data:bytes
 places block dst pixels:mutbytes
@@ -32,11 +30,7 @@ private fn put_coeff(data:mutbytes, pos unit, edit val)
 arithmetic wrapping
 
 private fn add_sample(pixels, pos unit maxval delta)
-  if unit == 1
-    sample = pixels[pos]
-    goto clip
-  sample = pixels.u16le[pos]
-  clip:
+  sample = if unit == 1 then pixels[pos] else pixels.u16le[pos]
   sar(clipped, delta, 6, 32)
   sample += clipped
   clipped = min(maxval, sample)

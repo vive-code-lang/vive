@@ -526,16 +526,8 @@ private fn cached_merge_word_runs(edit keys, val middle n left_reverse right_rev
   end_right = n - 1
   width = n - middle
   while at < n
-    if left_reverse == 0
-      left = i
-      goto right_position
-    left = end_left - i
-    right_position:
-    if right_reverse == 0
-      right = middle + j
-      goto select_run
-    right = end_right - j
-    select_run:
+    left = if left_reverse == 0 then i else end_left - i
+    right = if right_reverse == 0 then middle + j else end_right - j
     if i != middle
       guard j != width else take_left
       cached_word_at(keys, left, a) else failed
