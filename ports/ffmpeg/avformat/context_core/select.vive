@@ -1,0 +1,175 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavformat/avformat.c, Copyright (c) 2000–2002 Fabrice Bellard.
+places: word
+arithmetic wrapping
+
+# Native callers retain these string addresses for the lifetime of libavformat.
+table format_group_title_data u8
+  "IAMF Audio Element" 0
+  "IAMF Mix Presentation" 0
+  "Tile Grid" 0
+  "LCEVC (Split video and enhancement)" 0
+end
+
+
+extern c fsel_counts ctx -> streams programs = ff_vive_fsel_counts
+extern c fsel_stream ctx index -> handle = ff_vive_fsel_stream
+extern c fsel_program ctx index -> handle = ff_vive_fsel_program
+extern c fsel_details program -> id members = ff_vive_fsel_details
+extern c fsel_member program index -> stream_index = ff_vive_fsel_member
+extern c fsel_new_program ctx id = ff_vive_fsel_new_program
+extern c fsel_allocate -> program = ff_vive_fsel_allocate
+extern c fsel_publish ctx program -> status = ff_vive_fsel_publish
+extern c fsel_free program = ff_vive_fsel_free
+extern c fsel_init program id discard version missing wrap = ff_vive_fsel_init
+extern c fsel_invalid_index ctx index = ff_vive_fsel_invalid_index
+extern c fsel_grow program count -> entries = ff_vive_fsel_grow
+extern c fsel_append program entries count stream_index = ff_vive_fsel_append
+extern c fsel_selection stream -> media codec disposition frames discard = ff_vive_fsel_selection
+extern c fsel_format stream -> width height rate channels bitrate = ff_vive_fsel_format
+extern c fsel_overrides ctx -> video audio subtitle = ff_vive_fsel_overrides
+extern c fsel_lookup codec -> handle = ff_vive_fsel_lookup
+extern c fsel_errors -> no_stream no_decoder = ff_vive_fsel_errors
+
+namespace format_select
+
+fn group_name kind count -> index
+  if kind < count return kind
+  return 0
+
+private fn contains program count stream_index -> yes
+  for i in 0..count
+    member = fsel_member(program, i)?
+    if member == stream_index return 1
+  return 0
+
+fn program ctx id -> handle
+  fsel_new_program(ctx, id)?
+  streams, programs = fsel_counts(ctx)?
+  existing = 0
+  for i in 0..programs
+    candidate = fsel_program(ctx, i)?
+    number, members = fsel_details(candidate)?
+    if number == id
+      existing = candidate
+  if existing return existing
+  fresh = fsel_allocate()?
+  if !fresh return 0
+  ret = fsel_publish(ctx, fresh)?
+  if ret >> 63
+    fsel_free(fresh)?
+    return 0
+  fsel_init(fresh, id, 0xfffffffffffffff0, 0xffffffffffffffff, 0x8000000000000000, 0)?
+  return fresh
+
+fn add ctx id stream_index
+  streams, programs = fsel_counts(ctx)?
+  if stream_index >= streams
+    fsel_invalid_index(ctx, stream_index)?
+    return
+  for i in 0..programs
+    p = fsel_program(ctx, i)?
+    number, count = fsel_details(p)?
+    if number == id
+      if contains(p, count, stream_index)? return
+      entries = fsel_grow(p, count + 1)?
+      if entries
+        fsel_append(p, entries, count, stream_index)?
+      return
+
+fn next_program ctx last stream_index -> handle
+  streams, count = fsel_counts(ctx)?
+  previous = last
+  for i in 0..count
+    p = fsel_program(ctx, i)?
+    if p == previous
+      previous = 0
+    else if !previous
+      id, members = fsel_details(p)?
+      if contains(p, members, stream_index)? return p
+  return 0
+
+fn default_stream ctx -> index
+  streams, programs = fsel_counts(ctx)?
+  if !streams return 0xffffffffffffffff
+  best, chosen = 0xffffffff80000000, 0
+  for i in 0..streams
+    st = fsel_stream(ctx, i)?
+    media, codec, disposition, frames, discard = fsel_selection(st)?
+    width, height, rate, channels, bitrate = fsel_format(st)?
+    score = 0
+    if !media
+      score = 25
+      if disposition & 0x400
+        score -= 400
+      if width && height
+        score += 50
+    else if media == 1 && rate
+      score = 50
+    if frames
+      score += 12
+    if discard != 48
+      score += 200
+    if (score ^ 0x8000000000000000) > (best ^ 0x8000000000000000)
+      best, chosen = score, i
+  return chosen
+
+private fn find_decoder ctx media codec -> decoder
+  video, audio, subtitle = fsel_overrides(ctx)?
+  if !media && video return video
+  if media == 1 && audio return audio
+  if media == 3 && subtitle return subtitle
+  return fsel_lookup(codec)?
+
+fn decoder ctx stream id -> result
+  media, codec, disposition, frames, discard = fsel_selection(stream)?
+  return find_decoder(ctx, media, id)?
+
+# FFmpeg orders streams lexicographically. The first five decoded frames
+# establish confidence; above that, bitrate breaks the tie before frame count.
+private fn preferred score multi bitrate frames old_score old_multi old_rate old_frames -> yes
+  sign = 0x8000000000000000
+  if score != old_score return (score ^ sign) > (old_score ^ sign)
+  if multi != old_multi return (multi ^ sign) > (old_multi ^ sign)
+  if bitrate != old_rate return (bitrate ^ sign) > (old_rate ^ sign)
+  return (frames ^ sign) > (old_frames ^ sign)
+
+fn best ctx kind wanted related decode -> index selected_codec
+  no_stream, no_decoder = fsel_errors()?
+  ret, chosen = no_stream, 0
+  count, programs = fsel_counts(ctx)?
+  p = 0
+  if !(related >> 63) && wanted >> 63
+    p = next_program(ctx, 0, related)?
+    if p
+      id, count = fsel_details(p)?
+  none = 0xffffffffffffffff
+  old_score, old_multi, old_rate, old_frames = none, none, none, none
+  for i in 0..count
+    at = i
+    if p
+      at = fsel_member(p, i)?
+    st = fsel_stream(ctx, at)?
+    media, id, disposition, frames, discard = fsel_selection(st)?
+    if media != kind || (!(wanted >> 63) && wanted != at)
+      continue
+    width, height, rate, channels, bitrate = fsel_format(st)?
+    if media == 1 && (!channels || !rate)
+      continue
+    codec = 0
+    if decode
+      codec = find_decoder(ctx, media, id)?
+      if !codec
+        if ret >> 63
+          ret = no_decoder
+        continue
+    score = !(disposition & 0x180)
+    if disposition & 1
+      score += 1
+    multi = frames
+    if !(frames >> 63) && frames > 5
+      multi = 5
+    if preferred(score, multi, bitrate, frames, old_score, old_multi, old_rate, old_frames)?
+      ret, chosen = at, codec
+      old_score, old_multi, old_rate, old_frames = score, multi, bitrate, frames
+  return ret, chosen

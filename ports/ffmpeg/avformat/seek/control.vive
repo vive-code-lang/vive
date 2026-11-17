@@ -1,0 +1,247 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavformat/seek.c, copyright (c) 2000–2002 Fabrice Bellard.
+import ../../avutil/time/time.vive
+import ../../../../core/std/signed_arithmetic.vive
+places: word
+arithmetic wrapping
+
+extern c caps ctx -> old ranged timestamp flags = ff_vive_sctl_caps
+extern c stream_count ctx -> n = ff_vive_sctl_stream_count
+extern c seek_any ctx -> any = ff_vive_sctl_seek_any
+extern c errors -> invalid again = ff_vive_sctl_errors
+extern c default_stream ctx -> ordinal = ff_vive_sctl_default_stream
+extern c stream_at ctx ordinal -> stream = ff_vive_sctl_stream_at
+extern c time_base stream -> num den = ff_vive_sctl_time_base
+extern c read_seek ctx ordinal target flags -> status = ff_vive_sctl_read_seek
+extern c read_range ctx ordinal lower target upper flags -> status = ff_vive_sctl_read_range
+extern c binary_seek ctx ordinal target flags -> status = ff_vive_sctl_binary_seek
+extern c queue_pictures ctx -> status = ff_vive_sctl_queue_pictures
+extern c data_offset ctx -> offset = ff_vive_sctl_data_offset
+extern c io_size ctx -> size = ff_vive_sctl_io_size
+extern c io_seek ctx offset -> pos = ff_vive_sctl_io_seek
+extern c repositioned ctx = ff_vive_sctl_repositioned
+extern c find_index stream target flags -> index = ff_vive_sctl_find_index
+extern c index_count stream -> n = ff_vive_sctl_index_count
+extern c index_entry stream index -> entry = ff_vive_sctl_index_entry
+extern c entry_position entry -> pos = ff_vive_sctl_entry_position
+extern c entry_time entry -> ticks = ff_vive_sctl_entry_time
+extern c update_dts ctx stream ticks = ff_vive_sctl_update_dts
+extern c read_packet_handle ctx -> packet = ff_vive_sctl_packet
+extern c read_packet ctx packet -> status = ff_vive_sctl_read_packet
+extern c packet_fields packet -> ordinal dts flags = ff_vive_sctl_packet_fields
+extern c unref_packet packet = ff_vive_sctl_unref_packet
+extern c cd_graphics stream -> yes = ff_vive_sctl_cd_graphics
+extern c missing_keys ctx count = ff_vive_sctl_missing_keys
+extern c flush_packets ctx = ff_vive_sctl_flush_packets
+extern c get_parser stream -> parser = ff_vive_sctl_get_parser
+extern c close_parser stream parser = ff_vive_sctl_close_parser
+extern c first_dts stream -> ticks = ff_vive_sctl_first_dts
+extern c reset_stream ctx stream missing current -> delay_count = ff_vive_sctl_reset_stream
+extern c set_delay stream i value = ff_vive_sctl_set_delay
+extern c skip_samples stream value = ff_vive_sctl_skip_samples
+extern c interval_load slot -> value = ff_vive_sctl_interval_load
+extern c interval_store slot value = ff_vive_sctl_interval_store
+
+namespace seek_control
+
+private fn before a b -> yes
+  if (a ^ 0x8000000000000000) < (b ^ 0x8000000000000000) return 1
+  return 0
+
+fn flush ctx -> status
+  flush_packets(ctx)?
+  i = 0
+  next:
+  n = stream_count(ctx)?
+  if i >= n return 0
+  stream = stream_at(ctx, i)?
+  parser = get_parser(stream)?
+  if parser
+    close_parser(stream, parser)?
+  first = first_dts(stream)?
+  missing = 0x8000000000000000
+  current = missing
+  if first == missing
+    current = 0x7ffeffffffffffff
+  delays = reset_stream(ctx, stream, missing, current)?
+  delay = 0
+  while delay < delays
+    set_delay(stream, delay, missing)?
+    delay += 1
+  skip_samples(stream, 0)?
+  i += 1
+  goto next
+
+private fn byte_seek ctx requested -> status
+  offset = requested
+  lower = data_offset(ctx)?
+  size = io_size(ctx)?
+  upper = size - 1
+  if before(offset, lower)?
+    offset = lower
+  else if before(upper, offset)?
+    offset = upper
+  ignored = io_seek(ctx, offset)?
+  repositioned(ctx)?
+  return 0
+
+private fn indexed_seek ctx stream index -> status
+  entry = index_entry(stream, index)?
+  position = entry_position(entry)?
+  result = io_seek(ctx, position)?
+  if result >> 63 return result
+  repositioned(ctx)?
+  ticks = entry_time(entry)?
+  update_dts(ctx, stream, ticks)?
+  return 0
+
+private fn scan_packets ctx stream ordinal target packet
+  bad, again = errors()?
+  unref_packet(packet)?
+  nonkeys = 0
+  read:
+  status = read_packet(ctx, packet)?
+  if status == again
+    goto read
+  if status >> 63 return
+  packet_stream, dts, flags = packet_fields(packet)?
+  if packet_stream == ordinal && before(target, dts)?
+    if flags & 1
+      goto done
+    nonkeys += 1
+    if nonkeys > 1001
+      extended = cd_graphics(stream)?
+      if !extended
+        missing_keys(ctx, nonkeys)?
+        goto done
+  unref_packet(packet)?
+  goto read
+  done:
+  unref_packet(packet)?
+
+private fn generic_seek ctx ordinal target flags -> status
+  stream = stream_at(ctx, ordinal)?
+  index = find_index(stream, target, flags)?
+  count = index_count(stream)?
+  if index >> 63 && count
+    first = index_entry(stream, 0)?
+    start = entry_time(first)?
+    if before(target, start)? return 0xffffffffffffffff
+  if index >> 63 || index == count - 1
+    packet = read_packet_handle(ctx)?
+    if count
+      result = indexed_seek(ctx, stream, count - 1)?
+      if result >> 63 return word_sign_extend(result, 32)?
+    else
+      pos = data_offset(ctx)?
+      result = io_seek(ctx, pos)?
+      if result >> 63 return word_sign_extend(result, 32)?
+      repositioned(ctx)?
+    scan_packets(ctx, stream, ordinal, target, packet)?
+    index = find_index(stream, target, flags)?
+  if index >> 63 return 0xffffffffffffffff
+  ignored = flush(ctx)?
+  old, range, timestamp, feature = caps(ctx)?
+  if old
+    result = read_seek(ctx, ordinal, target, flags)?
+    if !(result >> 63) return 0
+  result = indexed_seek(ctx, stream, index)?
+  return word_sign_extend(result, 32)?
+
+private fn legacy_seek ctx input_stream input_target flags -> status
+  ordinal, target = input_stream, input_target
+  if flags & 2
+    old, range, timestamp, feature = caps(ctx)?
+    if feature & 0x8000 return 0xffffffffffffffff
+    ignored = flush(ctx)?
+    return byte_seek(ctx, target)?
+  if ordinal >> 63
+    ordinal = default_stream(ctx)?
+    if ordinal >> 63 return 0xffffffffffffffff
+    stream = stream_at(ctx, ordinal)?
+    num, den = time_base(stream)?
+    target = av_rescale_rnd(target, den, num * 1000000, 5)?
+  old, range, timestamp, feature = caps(ctx)?
+  if old
+    ignored = flush(ctx)?
+    result = read_seek(ctx, ordinal, target, flags)?
+    if !(result >> 63) return 0
+  old, range, timestamp, feature = caps(ctx)?
+  if timestamp && !(feature & 0x2000)
+    ignored = flush(ctx)?
+    return binary_seek(ctx, ordinal, target, flags)?
+  if !(feature & 0x4000)
+    ignored = flush(ctx)?
+    return generic_seek(ctx, ordinal, target, flags)?
+  return 0xffffffffffffffff
+
+private fn queue_success ctx result -> status
+  if result >> 63 return result
+  return queue_pictures(ctx)?
+
+private fn range_args ctx ordinal input_flags -> status normalized
+  flags = input_flags
+  n = stream_count(ctx)?
+  n = word_sign_extend(n, 32)?
+  if before(ordinal, 0xffffffffffffffff)? || !before(ordinal, n)?
+    invalid, again = errors()?
+    return invalid, flags
+  any = seek_any(ctx)?
+  if before(0, any)?
+    flags |= 4
+  return 0, flags & 0xfffffffffffffffe
+
+private fn ranged_seek ctx input_stream min_ts ts max_ts flags -> status
+  ordinal, lower, target, upper = input_stream, min_ts, ts, max_ts
+  ignored = flush(ctx)?
+  n = stream_count(ctx)?
+  if ordinal == 0xffffffffffffffff && n == 1
+    stream = stream_at(ctx, 0)?
+    num, den = time_base(stream)?
+    divisor = num * 1000000
+    target = av_rescale_rnd(target, den, divisor, 5)?
+    lower = av_rescale_rnd(lower, den, divisor, 8195)?
+    upper = av_rescale_rnd(upper, den, divisor, 8194)?
+    ordinal = 0
+  result = read_range(ctx, ordinal, lower, target, upper, flags)?
+  return queue_success(ctx, result)?
+
+fn frame ctx ordinal target input_flags -> status
+  flags = input_flags
+  old, range, timestamp, feature = caps(ctx)?
+  if range && !old
+    backward = flags & 1
+    result, flags = range_args(ctx, ordinal, flags)?
+    if result >> 63 return result
+    if backward
+      return ranged_seek(ctx, ordinal, 0x8000000000000000, target, target, flags)?
+    return ranged_seek(ctx, ordinal, target, target, 0x7fffffffffffffff, flags)?
+  result = legacy_seek(ctx, ordinal, target, flags)?
+  return queue_success(ctx, result)?
+
+fn file ctx ordinal lower target upper input_flags -> status
+  flags = input_flags
+  if before(target, lower)? || before(upper, target)? return 0xffffffffffffffff
+  result, flags = range_args(ctx, ordinal, flags)?
+  if result >> 63 return result
+  old, range, timestamp, feature = caps(ctx)?
+  if range return ranged_seek(ctx, ordinal, lower, target, upper, flags)?
+  direction, boundary = 0, lower
+  if target - lower > upper - target
+    direction, boundary = 1, upper
+  result = frame(ctx, ordinal, target, flags | direction)?
+  if result >> 63 && target != lower && target != upper
+    result = frame(ctx, ordinal, boundary, flags | direction)?
+    if !(result >> 63)
+      result = frame(ctx, ordinal, target, flags | (direction ^ 1))?
+  return result
+
+private fn scale_slot slot sn sd dn dd rounding
+  value = interval_load(slot)?
+  scaled = av_rescale_q_rnd(value, sn, sd, dn, dd, rounding)?
+  interval_store(slot, scaled)?
+
+fn rescale_interval sn sd dn dd lower target upper
+  scale_slot(target, sn, sd, dn, dd, 5)?
+  scale_slot(lower, sn, sd, dn, dd, 8195)?
+  scale_slot(upper, sn, sd, dn, dd, 8194)?

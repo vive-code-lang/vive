@@ -1,0 +1,200 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 libavformat/hlsplaylist.c, Luca Barbato and Akamai Technologies.
+places: word
+arithmetic wrapping
+extern c noescape put io, text:bytes = ff_vive_hls_put
+extern c string io ptr = ff_vive_hls_string
+extern c nonempty ptr -> yes = ff_vive_hls_nonempty
+extern c number io value width = ff_vive_hls_number
+extern c real_number io value = ff_vive_hls_real
+extern c log_sequence value = ff_vive_hls_log_sequence
+extern c log_bandwidth io = ff_vive_hls_log_bandwidth
+extern c clock_fields clock secs -> valid_date valid_zone = ff_vive_hls_clock_fields
+extern c fallback_offset clock secs -> wrong = ff_vive_hls_offset
+extern c clock_text io clock zone = ff_vive_hls_clock_text
+extern c set_epoch clock value = ff_vive_hls_set_epoch
+private ambient add_time f64.add
+private ambient difference f64.sub
+private ambient scale f64.mul
+private ambient seconds_to_real f64.from_i64
+private ambient truncate f64.trunc_i64
+private ambient round_even f64.rint
+
+namespace hls_write
+
+private fn yes_no io yes
+  if yes
+    put(io, "YES")?
+  else
+    put(io, "NO")?
+
+fn version io version
+  if !io return
+  put(io, "#EXTM3U\n#EXT-X-VERSION:")?
+  number(io, version, 0)?
+  put(io, "\n")?
+
+fn audio io group file lang id default channels
+  if !io || !group || !file return
+  put(io, "#EXT-X-MEDIA:TYPE=AUDIO,GROUP-ID=\"group_")?
+  string(io, group)?
+  put(io, "\",NAME=\"audio_")?
+  number(io, id, 0)?
+  put(io, "\",DEFAULT=")?
+  yes_no(io, default)?
+  if lang
+    put(io, ",LANGUAGE=\"")?
+    string(io, lang)?
+    put(io, "\"")?
+  if channels
+    put(io, ",CHANNELS=\"")?
+    number(io, channels, 0)?
+    put(io, "\"")?
+  put(io, ",URI=\"")?
+  string(io, file)?
+  put(io, "\"\n")?
+
+fn subtitle io group file lang name id default
+  if !io || !file return
+  put(io, "#EXT-X-MEDIA:TYPE=SUBTITLES,GROUP-ID=\"")?
+  string(io, group)?
+  put(io, "\",NAME=\"")?
+  if name
+    string(io, name)?
+  else
+    put(io, "subtitle_")?
+    number(io, id, 0)?
+  put(io, "\",DEFAULT=")?
+  yes_no(io, default)?
+  if lang
+    put(io, ",LANGUAGE=\"")?
+    string(io, lang)?
+    put(io, "\"")?
+  put(io, ",URI=\"")?
+  string(io, file)?
+  put(io, "\"\n")?
+
+fn stream io bandwidth avg width height file codecs audio_group cc_group sub_group
+  if !io || !file return
+  if !bandwidth
+    log_bandwidth(io)?
+    return
+  put(io, "#EXT-X-STREAM-INF:BANDWIDTH=")?
+  number(io, bandwidth, 0)?
+  if avg
+    put(io, ",AVERAGE-BANDWIDTH=")?
+    number(io, avg, 0)?
+  if width != 0 && width >> 63 == 0 && height != 0 && height >> 63 == 0
+    put(io, ",RESOLUTION=")?
+    number(io, width, 0)?
+    put(io, "x")?
+    number(io, height, 0)?
+  static for (field, label) in [(codecs,",CODECS=\""),(audio_group,",AUDIO=\"group_"),(cc_group,",CLOSED-CAPTIONS=\""),(sub_group,",SUBTITLES=\"")]
+    if nonempty(field)?
+      put(io, label)?
+      string(io, field)?
+      put(io, "\"")?
+  put(io, "\n")?
+  string(io, file)?
+  put(io, "\n\n")?
+
+fn header io rev cache target sequence kind iframe
+  if !io return
+  version(io, rev)?
+  if cache <= 1
+    put(io, "#EXT-X-ALLOW-CACHE:")?
+    yes_no(io, cache)?
+    put(io, "\n")?
+  put(io, "#EXT-X-TARGETDURATION:")?
+  number(io, target, 0)?
+  put(io, "\n#EXT-X-MEDIA-SEQUENCE:")?
+  number(io, sequence, 0)?
+  put(io, "\n")?
+  log_sequence(sequence)?
+  if kind == 1
+    put(io, "#EXT-X-PLAYLIST-TYPE:EVENT\n")?
+  else if kind == 2
+    put(io, "#EXT-X-PLAYLIST-TYPE:VOD\n")?
+  if iframe
+    put(io, "#EXT-X-I-FRAMES-ONLY\n")?
+
+fn init io file range size pos
+  put(io, "#EXT-X-MAP:URI=\"")?
+  string(io, file)?
+  put(io, "\"")?
+  if range
+    put(io, ",BYTERANGE=\"")?
+    number(io, size, 0)?
+    put(io, "@")?
+    number(io, pos, 0)?
+    put(io, "\"")?
+  put(io, "\n")?
+
+private fn program_date io clock epoch elapsed -> success
+  let t dt integral fract factor scaled near next:f64
+  fp.from_bits t epoch
+  fp.from_bits dt elapsed
+  fp.from_bits factor 0x408f400000000000
+  sec = truncate(t)?
+  invoke seconds_to_real sec integral ?
+  invoke difference t integral fract ?
+  invoke scale factor fract scaled ?
+  invoke round_even scaled near ?
+  ms = truncate(near)?
+  if ms >> 63
+    ms = 0
+  ms = min(ms, 999)
+  date_ok, zone_ok = clock_fields(clock, sec)?
+  if !date_ok return 0
+  put(io, "#EXT-X-PROGRAM-DATE-TIME:")?
+  clock_text(io, clock, 0)?
+  put(io, ".")?
+  number(io, ms, 3)?
+  if zone_ok
+    clock_text(io, clock, 1)?
+  else
+    wrong = fallback_offset(clock, sec)?
+    delta = wrong - sec
+    if delta == 0 || delta >> 63
+      put(io, "+")?
+      delta = 0 - delta
+    else
+      put(io, "-")?
+    minutes = (delta + 30) / 60
+    number(io, minutes / 60, 2)?
+    number(io, minutes % 60, 2)?
+  put(io, "\n")?
+  invoke add_time t dt next ?
+  set_epoch(clock, next.bits)?
+  return 1
+
+fn entry io discont range elapsed round size pos base file clock epoch keysize keypos iframe invalid unknown -> status
+  let duration rounded:f64
+  if !io || !file return invalid
+  if discont
+    put(io, "#EXT-X-DISCONTINUITY\n")?
+  put(io, "#EXTINF:")?
+  if round
+    fp.from_bits duration elapsed
+    invoke round_even duration rounded ?
+    value = truncate(rounded)?
+    number(io, value, 0)?
+  else
+    real_number(io, elapsed)?
+  put(io, ",\n")?
+  if range
+    put(io, "#EXT-X-BYTERANGE:")?
+    number(io, if iframe then keysize else size, 0)?
+    put(io, "@")?
+    number(io, if iframe then keypos else pos, 0)?
+    put(io, "\n")?
+  if clock && !program_date(io, clock, epoch, elapsed)? return unknown
+  if base
+    string(io, base)?
+  string(io, file)?
+  put(io, "\n")?
+  return 0
+
+fn endlist io
+  if io
+    put(io, "#EXT-X-ENDLIST\n")?

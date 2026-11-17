@@ -1,0 +1,85 @@
+--- a/configure
++++ b/configure
+@@ -277,6 +277,7 @@
+   --enable-libshine        enable fixed-point MP3 encoding via libshine [no]
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
++  --enable-libvive-cvg     use checked Argonaut CVG input and output [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
+@@ -2084,6 +2085,7 @@
+     libshine
+     libsmbclient
+     libsnappy
++    libvive_cvg
+     libsoxr
+     libspeex
+     libsrt
+@@ -7370,6 +7372,8 @@
+ enabled libsmbclient      && { check_pkg_config libsmbclient smbclient libsmbclient.h smbc_init ||
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
++enabled libvive_cvg && { require libvive_cvg vive_cvg.h vive_cvg_probe -lvive_cvg;
++                         avformat_extralibs="$avformat_extralibs libvive_cvg_extralibs"; }
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
+ enabled libspeex          && require_pkg_config libspeex speex speex/speex.h speex_decoder_init
+--- a/libavformat/Makefile
++++ b/libavformat/Makefile
+@@ -131,6 +131,7 @@
+ OBJS-$(CONFIG_ARGO_ASF_DEMUXER)          += argo_asf.o
+ OBJS-$(CONFIG_ARGO_ASF_MUXER)            += argo_asf.o
+ OBJS-$(CONFIG_ARGO_BRP_DEMUXER)          += argo_brp.o argo_asf.o
++OBJS-$(CONFIG_LIBVIVE_CVG)               += psx_vive.o
+ OBJS-$(CONFIG_ARGO_CVG_DEMUXER)          += argo_cvg.o
+ OBJS-$(CONFIG_ARGO_CVG_MUXER)            += argo_cvg.o
+ OBJS-$(CONFIG_ASF_DEMUXER)               += asfdec_f.o asf.o asfcrypt.o \
+--- a/libavformat/argo_cvg.c
++++ b/libavformat/argo_cvg.c
+@@ -20,6 +20,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "config_components.h"
+ 
+ #include "libavutil/avstring.h"
+@@ -65,6 +66,9 @@
+ } ArgoCVGMuxContext;
+ 
+ #if CONFIG_ARGO_CVG_DEMUXER
++#if CONFIG_LIBVIVE_CVG
++#include <cvg_input.h>
++#else
+ /* "Special" files that are played at a different rate. */
+ //  FILE(NAME, SIZE, LOOP, REVERB, CHECKSUM, SAMPLE_RATE)
+ #define OVERRIDE_FILES(FILE)                               \
+@@ -265,6 +269,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ const FFInputFormat ff_argo_cvg_demuxer = {
+     .p.name         = "argo_cvg",
+     .p.long_name    = NULL_IF_CONFIG_SMALL("Argonaut Games CVG"),
+@@ -277,6 +283,9 @@
+ #endif
+ 
+ #if CONFIG_ARGO_CVG_MUXER
++#if CONFIG_LIBVIVE_CVG
++#include <cvg_output.h>
++#else
+ static int argo_cvg_write_init(AVFormatContext *s)
+ {
+     ArgoCVGMuxContext *ctx = s->priv_data;
+@@ -358,6 +367,8 @@
+     avio_wl32(s->pb, (uint32_t)ctx->size);
+     return 0;
+ }
++
++#endif
+ 
+ static const AVOption argo_cvg_options[] = {
+     {

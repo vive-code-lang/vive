@@ -50,7 +50,7 @@ int main(int argc, char **argv)
     int size = fread(head, 1, sizeof(head), file);
     for (int prefix = 0; prefix <= size; prefix++) {
         uint8_t padded[sizeof(head) + AVPROBE_PADDING_SIZE] = { 0 };
-        AVProbeData p = { .filename = "", .buf = padded, .buf_size = prefix };
+        AVProbeData p = { .filename = argv[2], .buf = padded, .buf_size = prefix };
         memcpy(padded, head, prefix);
         printf("probe %d %d\n", prefix, demux->read_probe(&p));
     }
@@ -62,6 +62,7 @@ int main(int argc, char **argv)
     else if (avio_open(&io, argv[2], AVIO_FLAG_READ) < 0)
         return 2;
     s->pb = io;
+    s->url = av_strdup(argv[2]);
     s->iformat = format;
     s->priv_data = av_mallocz(demux->priv_data_size);
     if (!strcmp(argv[3], "nomem"))

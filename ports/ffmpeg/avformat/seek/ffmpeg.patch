@@ -1,0 +1,45 @@
+--- a/configure
++++ b/configure
+@@ -281,4 +281,5 @@
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
++  --enable-libvive-format-seek use checked libavformat seeking and indexes [no]
+   --enable-libssh          enable SFTP protocol via libssh [no]
+   --enable-libsvtav1       enable AV1 encoding via SVT [no]
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_format_seek
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_format_seek && { require libvive_format_seek format_seek/index_abi.h vive_seek_index_entry -lvive_format_seek;
++                                 avformat_extralibs="$avformat_extralibs libvive_format_seek_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/seek.c
++++ b/libavformat/seek.c
+@@ -20,4 +20,5 @@
+  */
+ 
++#include "config.h"
+ #include <stdint.h>
+ 
+@@ -34,4 +35,11 @@
+ #include "demux.h"
+ #include "internal.h"
++
++#if CONFIG_LIBVIVE_FORMAT_SEEK
++#include <format_seek/index_host.h>
++#include <format_seek/buffers_host.h>
++#include <format_seek/binary_host.h>
++#include <format_seek/control_host.h>
++#else
+ 
+ void avpriv_update_cur_dts(AVFormatContext *s, AVStream *ref_st, int64_t timestamp)
+@@ -759,2 +767,3 @@
+                                AV_ROUND_DOWN | AV_ROUND_PASS_MINMAX);
+ }
++#endif

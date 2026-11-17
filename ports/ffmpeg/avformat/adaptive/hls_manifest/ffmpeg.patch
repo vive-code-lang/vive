@@ -1,0 +1,154 @@
+--- a/configure
++++ b/configure
+@@ -342,6 +342,7 @@
+   --disable-sdl2           disable sdl2 [autodetect]
+   --disable-securetransport disable Secure Transport, needed for TLS support
+                            on OSX if openssl and gnutls are not used [autodetect]
++  --enable-libvive-hls-manifest use checked HLS playlist parsing [no]
+   --enable-vapoursynth     enable VapourSynth demuxer [no]
+   --enable-whisper         enable whisper filter [no]
+   --disable-xlib           disable xlib [autodetect]
+@@ -2115,6 +2116,7 @@
+     mediacodec
+     ohcodec
+     openal
++    libvive_hls_manifest
+     opengl
+     openssl
+     pocketsphinx
+@@ -7467,6 +7469,10 @@
+                                die "ERROR: openal not found"; } &&
+                              { test_cpp_condition "AL/al.h" "defined(AL_VERSION_1_1)" ||
+                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
++enabled libvive_hls_manifest && { require_headers vive_hls_manifest.h;
++    test_ldflags -lvive_hls_manifest || die "ERROR: libvive_hls_manifest not found";
++    libvive_hls_manifest_extralibs="-lvive_hls_manifest";
++    avformat_extralibs="$avformat_extralibs libvive_hls_manifest_extralibs"; }
+ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
+                                check_lib opencl OpenCL/cl.h clEnqueueNDRangeKernel "-framework OpenCL" ||
+                                check_lib opencl CL/cl.h clEnqueueNDRangeKernel -lOpenCL ||
+--- a/libavformat/hls.c
++++ b/libavformat/hls.c
+@@ -374,6 +374,7 @@
+     return var;
+ }
+ 
++#if !CONFIG_LIBVIVE_HLS_MANIFEST
+ static void handle_variant_args(struct variant_info *info, const char *key,
+                                 int key_len, char **dest, int *dest_len)
+ {
+@@ -391,6 +392,7 @@
+         *dest_len = sizeof(info->subtitles);
+     }
+ }
++#endif
+ 
+ struct key_info {
+      char uri[MAX_URL_SIZE];
+@@ -398,6 +400,7 @@
+      char iv[35];
+ };
+ 
++#if !CONFIG_LIBVIVE_HLS_MANIFEST
+ static void handle_key_args(struct key_info *info, const char *key,
+                             int key_len, char **dest, int *dest_len)
+ {
+@@ -412,6 +415,7 @@
+         *dest_len = sizeof(info->iv);
+     }
+ }
++#endif
+ 
+ struct init_section_info {
+     char uri[MAX_URL_SIZE];
+@@ -462,6 +466,7 @@
+     return sec;
+ }
+ 
++#if !CONFIG_LIBVIVE_HLS_MANIFEST
+ static void handle_init_section_args(void *context, const char *key,
+                                      int key_len, char **dest, int *dest_len)
+ {
+@@ -474,6 +479,7 @@
+         *dest_len = sizeof(info->byterange);
+     }
+ }
++#endif
+ 
+ struct rendition_info {
+     char type[16];
+@@ -574,6 +580,7 @@
+     return rend;
+ }
+ 
++#if !CONFIG_LIBVIVE_HLS_MANIFEST
+ static void handle_rendition_args(void *vinfo, const char *key,
+                                   int key_len, char **dest, int *dest_len)
+ {
+@@ -613,6 +620,7 @@
+      * - INSTREAM-ID: EIA-608 closed caption number ("CC1".."CC4")
+      */
+ }
++#endif
+ 
+ /* used by parse_playlist to allocate a new variant+playlist when the
+  * playlist is detected to be a Media Playlist (not Master Playlist)
+@@ -782,10 +790,19 @@
+     return 0;
+ }
+ 
++#if CONFIG_LIBVIVE_HLS_MANIFEST
++#include <hls_manifest_host.h>
++#endif
++
+ static int parse_playlist(HLSContext *c, const char *url,
+                           struct playlist *pls, AVIOContext *in)
+ {
+-    int ret = 0, is_segment = 0, is_variant = 0;
++    int ret = 0;
++    int close_in = 0;
++    uint8_t *new_url = NULL;
++    int is_http = av_strstart(url, "http", NULL);
++#if !CONFIG_LIBVIVE_HLS_MANIFEST
++    int is_segment = 0, is_variant = 0;
+     int64_t duration = 0;
+     enum KeyType key_type = KEY_NONE;
+     uint8_t iv[16] = "";
+@@ -793,18 +810,16 @@
+     char key[MAX_URL_SIZE] = "";
+     char line[MAX_URL_SIZE];
+     const char *ptr;
+-    int close_in = 0;
+     int64_t seg_offset = 0;
+     int64_t seg_size = -1;
+-    uint8_t *new_url = NULL;
+     struct variant_info variant_info;
+     char tmp_str[MAX_URL_SIZE];
+     struct segment *cur_init_section = NULL;
+-    int is_http = av_strstart(url, "http", NULL);
+     struct segment **prev_segments = NULL;
+     int prev_n_segments = 0;
+     int64_t prev_start_seq_no = -1;
+ 
++#endif
+     if (is_http && !in && c->http_persistent && c->playlist_pb) {
+         in = c->playlist_pb;
+         ret = open_url_keepalive(c->ctx, &c->playlist_pb, url, NULL);
+@@ -840,6 +855,9 @@
+     if (av_opt_get(in, "location", AV_OPT_SEARCH_CHILDREN, &new_url) >= 0)
+         url = new_url;
+ 
++#if CONFIG_LIBVIVE_HLS_MANIFEST
++    ret = hls_manifest_read(c, url, pls, in);
++#else
+     ff_get_chomp_line(in, line, sizeof(line));
+     if (strcmp(line, "#EXTM3U")) {
+         ret = AVERROR_INVALIDDATA;
+@@ -1103,6 +1121,7 @@
+         pls->last_load_time = av_gettime_relative();
+ 
+ fail:
++#endif
+     av_free(new_url);
+     if (close_in)
+         ff_format_io_close(c->ctx, &in);

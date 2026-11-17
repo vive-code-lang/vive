@@ -1,0 +1,126 @@
+--- a/configure
++++ b/configure
+@@ -285,6 +285,7 @@
+   --enable-libsvtjpegxs    enable JPEGXS encoding/decoding via SVT [no]
+   --enable-libtensorflow   enable TensorFlow as a DNN module backend
+                            for DNN based filters like sr [no]
++  --enable-libvive-game-banks use checked FMOD and RedSpark demuxers [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2091,6 +2092,7 @@
+     libsvtav1
+     libsvtjpegxs
+     libtensorflow
++    libvive_game_banks
+     libtesseract
+     libtheora
+     libtls
+@@ -7377,6 +7379,8 @@
+ enabled libsvtav1         && require_pkg_config libsvtav1 "SvtAv1Enc >= 0.9.0" EbSvtAv1Enc.h svt_av1_enc_init_handle
+ enabled libsvtjpegxs      && require_pkg_config libsvtjpegxs "SvtJpegxs >= 0.10.0" SvtJpegxsEnc.h svt_jpeg_xs_encoder_init
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
++enabled libvive_game_banks && { require libvive_game_banks vive_game_banks.h vive_fsb_probe -lvive_game_banks;
++                                avformat_extralibs="$avformat_extralibs libvive_game_banks_extralibs"; }
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavformat/Makefile
++++ b/libavformat/Makefile
+@@ -514,6 +514,7 @@
+ OBJS-$(CONFIG_RCWT_DEMUXER)              += rcwtdec.o subtitles.o
+ OBJS-$(CONFIG_RCWT_MUXER)                += rcwtenc.o subtitles.o
+ OBJS-$(CONFIG_REALTEXT_DEMUXER)          += realtextdec.o subtitles.o
++OBJS-$(CONFIG_LIBVIVE_GAME_BANKS)        += psx_vive.o
+ OBJS-$(CONFIG_REDSPARK_DEMUXER)          += redspark.o
+ OBJS-$(CONFIG_RKA_DEMUXER)               += rka.o apetag.o img2.o
+ OBJS-$(CONFIG_RL2_DEMUXER)               += rl2.o
+--- a/libavformat/psx_vive.c
++++ b/libavformat/psx_vive.c
+@@ -1,6 +1,9 @@
+ /* SPDX-License-Identifier: LGPL-2.1-or-later */
+ #include "config.h"
+ #include <psx_io.h>
+-#if CONFIG_LIBVIVE_GAME_AUDIO
++#if CONFIG_LIBVIVE_GAME_AUDIO || CONFIG_LIBVIVE_GAME_BANKS
+ #include <game_io.h>
+ #endif
++#if CONFIG_LIBVIVE_GAME_BANKS
++#include <bank_io.h>
++#endif
+--- a/libavformat/fsb.c
++++ b/libavformat/fsb.c
+@@ -19,6 +19,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "libavutil/avassert.h"
+ #include "libavutil/intreadwrite.h"
+ #include "avformat.h"
+@@ -26,6 +27,11 @@
+ #include "demux.h"
+ #include "internal.h"
+ 
++#if CONFIG_LIBVIVE_GAME_BANKS
++#include <vive_game_banks.h>
++#include <game_callbacks.h>
++FF_GAME_DEMUXER(fsb, fsb_packet)
++#else
+ static int fsb_probe(const AVProbeData *p)
+ {
+     if (memcmp(p->buf, "FSB", 3) || p->buf[3] - '0' < 1 || p->buf[3] - '0' > 5)
+@@ -200,10 +206,15 @@
+     return ret;
+ }
+ 
++#endif
++
+ const FFInputFormat ff_fsb_demuxer = {
+     .p.name         = "fsb",
+     .p.long_name    = NULL_IF_CONFIG_SMALL("FMOD Sample Bank"),
+     .p.extensions   = "fsb",
++#if CONFIG_LIBVIVE_GAME_BANKS
++    .priv_data_size  = sizeof(uint64_t),
++#endif
+     .p.flags        = AVFMT_GENERIC_INDEX,
+     .read_probe  = fsb_probe,
+     .read_header = fsb_read_header,
+--- a/libavformat/redspark.c
++++ b/libavformat/redspark.c
+@@ -19,6 +19,7 @@
+  * Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA 02110-1301 USA
+  */
+ 
++#include "config.h"
+ #include "libavcodec/bytestream.h"
+ #include "libavutil/intreadwrite.h"
+ #include "avformat.h"
+@@ -26,6 +27,9 @@
+ #include "demux.h"
+ #include "internal.h"
+ 
++#if CONFIG_LIBVIVE_GAME_BANKS
++#include <redspark_callbacks.h>
++#else
+ #define HEADER_SIZE 4096
+ #define rol(value, bits) (((value) << (bits)) | ((value) >> (32 - (bits))))
+ 
+@@ -151,11 +155,17 @@
+     return ret;
+ }
+ 
++#endif
++
+ const FFInputFormat ff_redspark_demuxer = {
+     .p.name         =   "redspark",
+     .p.long_name    =   NULL_IF_CONFIG_SMALL("RedSpark"),
+     .p.extensions   =   "rsd",
++#if CONFIG_LIBVIVE_GAME_BANKS
++    .priv_data_size = sizeof(uint64_t),
++#else
+     .priv_data_size =   sizeof(RedSparkContext),
++#endif
+     .read_probe     =   redspark_probe,
+     .read_header    =   redspark_read_header,
+     .read_packet    =   redspark_read_packet,

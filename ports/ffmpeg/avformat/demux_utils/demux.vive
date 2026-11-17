@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavformat/demux_utils.c, copyright (c) 2000–2002 Fabrice Bellard.
+places: word
+arithmetic wrapping
+
+extern c parser_get stream -> parser = ff_vive_du_parser_get
+extern c parser_set stream kind = ff_vive_du_parser_set
+extern c chapter_state ctx -> count monotonic = ff_vive_du_chapter_state
+extern c set_monotonic ctx value = ff_vive_du_set_monotonic
+extern c chapter_at ctx ordinal -> chapter id = ff_vive_du_chapter_at
+extern c new_chapter -> chapter = ff_vive_du_new_chapter
+extern c add_chapter ctx chapter -> result = ff_vive_du_add_chapter
+extern c free_chapter chapter = ff_vive_du_free_chapter
+extern c chapter_title chapter title = ff_vive_du_chapter_title
+extern c chapter_values chapter id num den start end = ff_vive_du_chapter_values
+extern c chapter_error ctx start end = ff_vive_du_chapter_error
+extern c stream_count ctx -> count = ff_vive_du_stream_count
+extern c stream_at ctx ordinal -> stream = ff_vive_du_stream_at
+extern c stream_id stream -> id = ff_vive_du_stream_id
+extern c picture_state stream -> disposition discard size = ff_vive_du_picture_state
+extern c picture_warning ctx ordinal = ff_vive_du_picture_warning
+extern c enqueue ctx stream -> result = ff_vive_du_enqueue
+extern c create_stream ctx -> stream = ff_vive_du_create_stream
+extern c remove_stream ctx stream = ff_vive_du_remove_stream
+extern c clear_picture stream source = ff_vive_du_clear_picture
+extern c buffer_size source -> size = ff_vive_du_buffer_size
+extern c take_buffer stream source size = ff_vive_du_take_buffer
+extern c read_picture io stream size -> result = ff_vive_du_read_picture
+extern c mark_picture stream disposition media_type flags = ff_vive_du_mark_picture
+extern c side_data packet size -> pointer = ff_vive_du_side_data
+extern c noescape copy_to dest, source:bytes = ff_vive_du_copy
+extern c control_state ctx -> callback io = ff_vive_du_control_state
+extern c control_play ctx action -> status = ff_vive_du_control_play
+extern c io_pause io paused -> status = ff_vive_du_io_pause
+extern c has_command ctx -> callback = ff_vive_du_has_command
+extern c invoke_command ctx direction id payload -> status = ff_vive_du_invoke_command
+extern c allocate_extra par size -> result dest = ff_vive_du_allocate_extra
+extern c io_read io dest size -> status = ff_vive_du_io_read
+extern c clear_extra par = ff_vive_du_clear_extra
+extern c extra_warning context size = ff_vive_du_extra_warning
+
+namespace demux_utils
+
+private fn signed_less a b -> yes
+  if (a ^ 0x8000000000000000) < (b ^ 0x8000000000000000) return 1
+  return 0
+
+fn parser stream -> value
+  return parser_get(stream)?
+
+fn need_parsing stream kind
+  parser_set(stream, kind)?
+
+fn chapter ctx id num den start finish title -> result
+  if finish != 0x8000000000000000 && signed_less(finish, start)?
+    chapter_error(ctx, start, finish)?
+    return 0
+  count, monotonic = chapter_state(ctx)?
+  if !count
+    set_monotonic(ctx, 1)?
+  else
+    last, last_id = chapter_at(ctx, count - 1)?
+    if !monotonic || !signed_less(last_id, id)?
+      pos = count
+      while pos
+        pos -= 1
+        found, existing = chapter_at(ctx, pos)?
+        if existing == id
+          selected = found
+          goto fill
+      set_monotonic(ctx, 0)?
+  selected = new_chapter()?
+  if !selected return 0
+  added = add_chapter(ctx, selected)?
+  if added >> 63
+    free_chapter(selected)?
+    return 0
+  fill:
+  chapter_title(selected, title)?
+  chapter_values(selected, id, num, den, start, finish)?
+  return selected
+
+fn find_stream ctx id -> ordinal
+  n = stream_count(ctx)?
+  i = 0
+  while i < n
+    stream = stream_at(ctx, i)?
+    current = stream_id(stream)?
+    if current == id return i
+    i += 1
+  return 0xffffffffffffffff
+
+fn queue_pictures ctx -> status
+  i = 0
+  next:
+  n = stream_count(ctx)?
+  if i >= n return 0
+  stream = stream_at(ctx, i)?
+  disposition, discard, size = picture_state(stream)?
+  if (disposition & 0x400) && signed_less(discard, 48)?
+    if !size || size >> 63
+      picture_warning(ctx, i)?
+    else
+      result = enqueue(ctx, stream)?
+      if result >> 63 return result
+  i += 1
+  goto next
+
+fn add_picture ctx existing io source size padding nomem -> status
+  stream = existing
+  if !stream
+    stream = create_stream(ctx)?
+    if !stream return nomem
+  if source
+    clear_picture(stream, source)?
+    size_with_padding = buffer_size(source)?
+    take_buffer(stream, source, size_with_padding - padding)?
+  else
+    result = read_picture(io, stream, size)?
+    if result >> 63
+      if !existing
+        remove_stream(ctx, stream)?
+      return result
+  mark_picture(stream, 0x400, 0, 1)?
+  return 0
+
+fn encode_change edit scratch:mutbytes rate width height -> used
+  flags, length = 0, 4
+  if rate
+    flags |= 4
+    scratch.u32le[length] = rate & 0xffffffff
+    length += 4
+  if width || height
+    flags |= 8
+    scratch.u32le[length] = width & 0xffffffff
+    scratch.u32le[length + 4] = height & 0xffffffff
+    length += 8
+  scratch.u32le[0] = flags
+  return length
+
+fn attach_change packet, data:bytes invalid nomem -> status
+  if !packet return invalid
+  dest = side_data(packet, data.len)?
+  if !dest return nomem
+  copy_to(dest, data)?
+  return 0
+
+fn playback ctx paused unsupported -> result
+  callback, io = control_state(ctx)?
+  if callback return control_play(ctx, paused)?
+  if io return io_pause(io, paused)?
+  return unsupported
+
+fn command ctx direction id payload unsupported -> result
+  callback = has_command(ctx)?
+  if callback return invoke_command(ctx, direction, id, payload)?
+  return unsupported
+
+fn read_extra context par io size -> status
+  result, dest = allocate_extra(par, size)?
+  if result >> 63 return result
+  result = io_read(io, dest, size)?
+  if result >> 63
+    clear_extra(par)?
+    extra_warning(context, size)?
+  return result
+
+private fn avci_header par, data:bytes -> status
+  result, dest = allocate_extra(par, data.len)?
+  if result >> 63 return result
+  copy_to(dest, data)?
+  return 0
+
+# Each AVC-Intra profile has one fixed Annex B sequence and picture parameter set.
+fn avci par width field_order -> status
+  if width == 1920
+    if field_order == 1 return avci_header(par, "\x00\x00\x00\x01\x67\x7a\x10\x29\xb6\xd4\x20\x22\x33\x19\xc6\x63\x23\x21\x01\x11\x98\xce\x33\x19\x18\x21\x02\x56\xb9\x3d\x7d\x7e\x4f\xe3\x3f\x11\xf1\x9e\x08\xb8\x8c\x54\x43\xc0\x78\x02\x27\xe2\x70\x1e\x30\x10\x10\x14\x00\x00\x03\x00\x04\x00\x00\x03\x00\xca\x10\x00\x00\x00\x00\x00\x00\x00\x00\x00\x00\x01\x68\xce\x33\x48\xd0")?
+    return avci_header(par, "\x00\x00\x00\x01\x67\x7a\x10\x29\xb6\xd4\x20\x22\x33\x19\xc6\x63\x23\x21\x01\x11\x98\xce\x33\x19\x18\x21\x03\x3a\x46\x65\x6a\x65\x24\xad\xe9\x12\x32\x14\x1a\x26\x34\xad\xa4\x41\x82\x23\x01\x50\x2b\x1a\x24\x69\x48\x30\x40\x2e\x11\x12\x08\xc6\x8c\x04\x41\x28\x4c\x34\xf0\x1e\x01\x13\xf2\xe0\x3c\x60\x20\x20\x28\x00\x00\x03\x00\x08\x00\x00\x03\x01\x94\x20\x00\x00\x00\x01\x68\xce\x33\x48\xd0")?
+  if width == 1440
+    if field_order == 1 return avci_header(par, "\x00\x00\x00\x01\x67\x6e\x10\x28\xa6\xd4\x20\x32\x33\x0c\x71\x18\x88\x62\x10\x19\x19\x86\x38\x8c\x44\x30\x21\x02\x56\x4e\x6f\x37\xcd\xf9\xbf\x81\x6b\xf3\x7c\xde\x6e\x6c\xd3\x3c\x05\xa0\x22\x7e\x5f\xfc\x00\x0c\x00\x13\x8c\x04\x04\x05\x00\x00\x03\x00\x01\x00\x00\x03\x00\x32\x84\x00\x00\x00\x00\x00\x00\x01\x68\xee\x31\x12\x11")?
+    return avci_header(par, "\x00\x00\x00\x01\x67\x6e\x10\x28\xa6\xd4\x20\x32\x33\x0c\x71\x18\x88\x62\x10\x19\x19\x86\x38\x8c\x44\x30\x21\x02\x56\x4e\x6e\x61\x87\x3e\x73\x4d\x98\x0c\x03\x06\x9c\x0b\x73\xe6\xc0\xb5\x18\x63\x0d\x39\xe0\x5b\x02\xd4\xc6\x19\x1a\x79\x8c\x32\x34\x24\xf0\x16\x81\x13\xf7\xff\x80\x02\x00\x01\xf1\x80\x80\x80\xa0\x00\x00\x03\x00\x20\x00\x00\x06\x50\x80\x00\x00\x00\x00\x01\x68\xee\x31\x12\x11")?
+  if width == 1280 return avci_header(par, "\x00\x00\x00\x01\x67\x7a\x10\x29\xb6\xd4\x20\x2a\x33\x1d\xc7\x62\xa1\x08\x40\x54\x66\x3b\x8e\xc5\x42\x02\x10\x25\x64\x2c\x89\xe8\x85\xe4\x21\x4b\x90\x83\x06\x95\xd1\x06\x46\x97\x20\xc8\xd7\x43\x08\x11\xc2\x1e\x4c\x91\x0f\x01\x40\x16\xec\x07\x8c\x04\x04\x05\x00\x00\x03\x00\x01\x00\x00\x03\x00\x64\x84\x00\x00\x00\x00\x00\x00\x00\x00\x01\x68\xce\x31\x12\x11")?
+  if width == 960 return avci_header(par, "\x00\x00\x00\x01\x67\x6e\x10\x20\xa6\xd4\x20\x32\x33\x0c\x71\x18\x88\x62\x10\x19\x19\x86\x38\x8c\x44\x30\x21\x02\x56\x4e\x6f\x37\xcd\xf9\xbf\x81\x6b\xf3\x7c\xde\x6e\x6c\xd3\x3c\x0f\x01\x6e\xff\xc0\x00\xc0\x01\x38\xc0\x40\x40\x50\x00\x00\x03\x00\x10\x00\x00\x06\x48\x40\x00\x00\x00\x00\x00\x00\x00\x00\x01\x68\xee\x31\x12\x11")?
+  return 0

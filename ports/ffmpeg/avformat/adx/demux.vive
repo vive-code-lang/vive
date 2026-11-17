@@ -1,0 +1,90 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's CRI ADX demuxer, Copyright (c) 2011 Justin Ruggles.
+import ../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+extern c new_stream format -> stream = ff_vive_cri_new_stream
+extern c read_word format -> value = ff_vive_cri_word
+extern c store_header_size format size = ff_vive_cri_store_header_size
+extern c relative_seek format offset = ff_vive_cri_relative_seek
+extern c load_extra format size -> rc length = ff_vive_cri_load_extra
+extern c noescape copy_extra format edit dst:mutbytes = ff_vive_cri_copy_extra
+extern c stream_rate format rate = ff_vive_cri_rate
+extern c audio_channels format channels = ff_vive_cri_channels
+extern c log_error format kind detail = ff_vive_cri_log
+extern c bitrate format value = ff_vive_cri_bitrate
+extern c configure format stream codec numerator rate = ff_vive_cri_configure
+extern c raw_partial format packet -> rc = ff_vive_cri_raw_partial
+extern c end_of_input format -> ended = ff_vive_cri_end
+extern c packet_position format packet = ff_vive_cri_packet_position
+extern c read_packet_data format packet size -> rc position = ff_vive_cri_packet_data
+extern c trim packet length = ff_vive_cri_trim
+extern c stamp packet pts duration = ff_vive_cri_stamp
+
+namespace cri
+
+fn probe data:bytes maxScore -> score
+  if data.len < 12 return 0
+  if data.u16be[0] != 0x8000 return 0
+  offset = data.u16be[2]
+  if offset < 8 || offset > data.len - 4 return 0
+  if data.u32be[offset - 2] != 0x28632943 return 0
+  if data.u16be[offset + 2] != 0x5249 return 0
+  return maxScore * 3 / 4
+
+fn read_header format adx ahx nomem invalid, prefix:mutbytes -> status
+  stream = new_stream(format)?
+  if !stream return nomem
+  magic = read_word(format)?
+  if magic != 0x8000 return invalid
+  offset = read_word(format)?
+  size = offset + 4
+  store_header_size(format, size)?
+  # The upstream reader attempts to rewind even on nonseekable AVIO. Buffered
+  # rewinds can succeed, and the subsequent read supplies the error otherwise.
+  relative_seek(format, 0 - 4)?
+  rc, length = load_extra(format, size)?
+  if rc >> 63 return rc
+  if length < 12
+    log_error(format, 0, 0)?
+    return invalid
+  invoke copy_extra format prefix[0,12] ?
+  channels = prefix[7]
+  rate = prefix.u32be[8]
+  stream_rate(format, rate)?
+  if !channels
+    log_error(format, 1, channels)?
+    return invalid
+  if !rate || rate >> 31
+    log_error(format, 2, rate)?
+    return invalid
+  audio_channels(format, channels)?
+  encoding = prefix[4]
+  if encoding == 3
+    bps = rate * channels * 18 * 8 / 32
+    bitrate(format, bps)?
+    configure(format, stream, adx, 32, rate)?
+    return 0
+  if encoding == 16
+    configure(format, stream, ahx, 1, rate)?
+    return 0
+  log_error(format, 3, encoding)?
+  return invalid
+
+fn read_packet format packet codec ahx channels headerSize eof invalid -> status
+  if codec == ahx return raw_partial(format, packet)?
+  ended = end_of_input(format)?
+  if ended return eof
+  block = 18 * channels
+  packet_position(format, packet)?
+  rc, pos = read_packet_data(format, packet, block * 128)?
+  if rc >> 63 return rc
+  if rc < block return invalid
+  divmod blocks tail rc block ?
+  if tail
+    trim(packet, rc - tail)?
+  delta = pos - headerSize
+  invoke signed_divmod delta block pts _ ?
+  stamp(packet, pts, blocks)?
+  return 0

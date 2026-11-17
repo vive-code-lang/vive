@@ -10,7 +10,7 @@ from bsf import annexb_build
 
 ROOTS = ("format_nal_start", "format_nal_mp4", "format_nal_rbsp", "format_nal_list", "format_nal_packet")
 FLAGS = ("--enable-muxer=mov,mp4,matroska", "--enable-demuxer=h264,hevc",
-         "--enable-parser=h264,hevc", "--enable-decoder=h264,hevc")
+         "--enable-parser=h264,hevc", "--enable-decoder=h264,hevc", "--enable-bsf=extract_extradata")
 
 
 def library(out, native, cc, runtime, flags=()):

@@ -1,0 +1,266 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c new_audio job = ff_vive_psx_new_audio
+extern c describe job codec channels rate align = ff_vive_game_audio
+extern c layout job channels = ff_vive_game_layout
+extern c bits job width = ff_vive_game_bits
+extern c duration job samples = ff_vive_psx_duration
+extern c frame_samples job size -> samples = ff_vive_psx_frame_samples
+extern c raw_parser job = ff_vive_psx_raw_parser
+extern c unsupported job reason value = ff_vive_game_unsupported
+extern c read32 job big -> value = ff_vive_psx_read32
+extern c skip job count = ff_vive_psx_skip
+extern c seek job pos -> result = ff_vive_psx_seek
+extern c tell job -> pos = ff_vive_psx_tell
+extern c stream_block job -> align channels = ff_vive_psx_stream_block
+extern c get_packet job size -> status = ff_vive_psx_get_packet
+extern c packet_stream job stream = ff_vive_psx_packet_stream
+extern c eof job -> ended = ff_vive_psx_eof
+extern c eof_status -> status = ff_vive_psx_eof_status
+extern c new_packet job size -> status = ff_vive_psx_new_packet
+extern c extra job size = ff_vive_game_extra
+extern c extra16le job offset value = ff_vive_game_extra16le
+extern c extra_read job offset size = ff_vive_game_extra_read
+extern c put_byte job offset = ff_vive_game_packet_byte
+extern c save_plan job mode stride = ff_vive_genh_save
+extern c plan job -> mode stride = ff_vive_genh_load
+
+private fn skip_to job offset
+  pos = tell(job)?
+  skip(job, offset -% pos)?
+
+private fn reject job reason value
+  unsupported job reason value ?
+  fail
+
+fn msf_header job
+  skip job 4 ?
+  new_audio job ?
+  mode = read32(job, 1)?
+  channels = read32(job, 1)?
+  guard 0 < channels, channels < 2097151
+  size = read32(job, 1)?
+  rate = read32(job, 1)?
+  guard 0 < rate, rate <= 0x7fffffff
+  align = 0
+  if mode < 2
+    codec = if mode == 0 then 3 else 4
+    goto publish
+  if mode == 3
+    codec, align = 0, 16 *% channels
+    goto publish
+  if mode == 7
+    codec = 2
+    raw_parser job ?
+    goto publish
+  if mode < 4 || 6 < mode
+    reject job 0 mode ?
+  guard channels <= 31
+  stride = if mode == 4 then 96 else 152
+  if mode == 6
+    stride = 192
+  codec, align = 5, stride *% channels
+  extra job 14 ?
+  joint = if mode == 4 then 1 else 0
+  extra16le job 0 1 ?
+  extra16le(job, 2, channels *% 2048)?
+  extra16le job 4 0 ?
+  extra16le job 6 joint ?
+  extra16le job 8 joint ?
+  extra16le job 10 1 ?
+  extra16le job 12 0 ?
+  publish:
+  describe job codec channels rate align ?
+  samples = frame_samples(job, size)?
+  duration job samples ?
+  skip_to job 64 ?
+
+fn msf_packet job -> status
+  let align channels
+  stream_block job align channels ?
+  size = if align == 0 then 1024 *% channels else align
+  get_packet job size status ?
+
+fn musx_header job
+  skip job 8 ?
+  version = read32(job, 0)?
+  if version < 4 || (6 < version && version != 10 && version != 201)
+    reject job 1 version ?
+  skip job 4 ?
+  new_audio job ?
+  channels, rate, codec, stride, offset = 2, 32000, 0, 128, 2048
+  if version == 201
+    skip job 8 ?
+    offset = read32(job, 0)?
+    goto publish
+  platform = read32(job, 0)?
+  if version != 10
+    skip job 20 ?
+    if platform == 0x5f5f4347 # GC__
+      codec, stride = 6, 32
+      offset = read32(job, 1)?
+      goto publish
+    if platform == 0x5f5f4258 # XB__
+      codec, stride, rate = 6, 32, 44100
+      goto legacy_offset
+    if platform != 0x5f325350 # PS2_
+      reject job 2 platform ?
+    legacy_offset:
+    offset = read32(job, 0)?
+    goto publish
+  if platform == 0x5f325350 # PS2_
+    goto publish
+  if platform == 0x5f505350 # PSP_
+    rate = 32768
+    goto publish
+  codec, stride = 6, 32
+  if platform == 0x5f5f4558 # XE__
+    goto publish
+  if platform != 0x5f335350 && platform != 0x5f494957
+    reject job 2 platform ?
+  skip job 44 ?
+  coding = read32(job, 0)?
+  if coding != 0x34544144 && coding != 0x38544144 # DAT4 or DAT8
+    if platform == 0x5f494957
+      reject job 3 coding ?
+    rate = 44100
+    goto publish
+  skip job 4 ?
+  channels = read32(job, 0)?
+  guard 0 < channels, channels <= 0x3ffffff
+  rate = read32(job, 0)?
+  publish:
+  describe(job, codec, channels, rate, channels *% stride)?
+  seek job offset _ ?
+
+fn game_block_packet job -> status
+  let align
+  stream_block job align _ ?
+  get_packet job align status ?
+
+fn genh_header job
+  skip job 4 ?
+  new_audio job ?
+  channels = read32(job, 0)?
+  guard 0 < channels, channels <= 0x7fffffff
+  stride = read32(job, 0)?
+  guard stride <= 0x7fffffff / channels
+  align = stride *% channels
+  rate = read32(job, 0)?
+  guard rate <= 0x7fffffff
+  skip job 4 ?
+  samples = read32(job, 0)?
+  tag = read32(job, 0)?
+  mode = 0
+  if tag == 0
+    codec = 0
+    goto header_size
+  if tag == 1 || tag == 11
+    guard channels <= 0x7fffffff / 36
+    align, codec = 36 *% channels, 7
+    bits job 4 ?
+    goto header_size
+  if tag == 2
+    codec = 8
+    goto header_size
+  if tag == 3
+    codec = if align == 0 then 3 else 9
+    goto header_size
+  if tag == 4
+    codec = if align == 0 then 4 else 1
+    goto header_size
+  if tag == 5
+    codec = if align == 0 then 11 else 10
+    goto header_size
+  if tag == 6
+    guard align <= 0x7fffffff / 1024
+    codec, mode = 12, 2
+    goto header_size
+  if tag == 7
+    codec = 13
+    extra job 2 ?
+    extra16le job 0 3 ?
+    goto header_size
+  if tag == 10
+    codec = 14
+    goto header_size
+  if tag == 12
+    codec = 15
+    goto header_size
+  if tag == 13
+    codec = 16
+    goto header_size
+  if tag == 17
+    codec = 17
+    goto header_size
+  reject job 4 tag ?
+  # No codec is published on the error edge.
+  fail
+  header_size:
+  start = read32(job, 0)?
+  header = read32(job, 0)?
+  guard header <= start
+  if header == 0
+    start = 2048
+  left = read32(job, 0)?
+  right = read32(job, 0)?
+  dsp = read32(job, 0)?
+  coef_type = read32(job, 0)?
+  read32 job 0 _ ?
+  read32 job 0 _ ?
+  if codec == 15
+    if 2 < channels
+      reject job 5 channels ?
+    extra(job, 32 *% channels)?
+    if (coef_type & 1) != 0
+      reject job 6 coef_type ?
+    ch = 0
+    while ch < channels
+      origin = if ch == 0 then left else right
+      position = seek(job, origin)?
+      guard position == origin
+      extra_read(job, ch *% 32, 32)?
+      ch +%= 1
+    if dsp == 1
+      guard stride == 1 || stride == 2 || stride == 4
+      align = 8 *% channels
+      if 1 < channels
+        mode = 1
+  guard align != 0
+  describe job codec channels rate align ?
+  if channels <= 2
+    layout job channels ?
+  duration job samples ?
+  save_plan job mode stride ?
+  skip_to job start ?
+
+fn genh_packet job -> status
+  let align channels mode stride
+  stream_block job align channels ?
+  plan job mode stride ?
+  if mode == 1
+    ended = eof(job)?
+    if ended != 0
+      code = eof_status()?
+      return code
+    ret = new_packet(job, align)?
+    if 0x8000000000000000 <= ret return ret
+    offset = 0
+    while offset < 8
+      ch = 0
+      while ch < channels
+        base = ch *% 8 +% offset
+        i = 0
+        while i < stride
+          put_byte(job, base +% i)?
+          i +%= 1
+        ch +%= 1
+      offset +%= stride
+    ret = 0
+    goto publish
+  size = if mode == 2 then align *% 1024 else align
+  ret = get_packet(job, size)?
+  publish:
+  packet_stream job 0 ?
+  return ret
