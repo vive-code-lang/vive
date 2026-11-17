@@ -1,0 +1,48 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+resource AudioFrame raw:word
+places frame:AudioFrame
+
+extern c packed_double query -> status = vpu_format
+extern c stereo query -> status = vpu_stereo
+extern c allocate link input -> raw = vpu_output
+extern c render link input output = vpu_render
+extern c release_shell raw = vpu_free
+extern c send_shell link raw -> status = vpu_send
+
+fn pulsator_formats query -> status
+  fmt = packed_double(query)?
+  if fmt >> 63 return fmt
+  stereo query status ?
+
+private fn release take frame
+  unpack frame raw
+  release_shell raw either
+
+private fn send link take frame -> status
+  unpack frame raw
+  send_shell .. ?
+
+fn pulsator_frame link input writable oom -> status
+  let original copy:AudioFrame, raw
+  raw = input
+  pack original raw
+  if writable
+    render link input input else bad_input
+    send link original status ?
+    return
+  allocate link input raw else no_output
+  output = raw
+  pack copy raw
+  render .. else bad_copy
+  release original either
+  send link copy status ?
+  return
+  bad_copy:
+  release copy either
+  bad_input:
+  release original either
+  fail
+  no_output:
+  release original either
+  return oom
