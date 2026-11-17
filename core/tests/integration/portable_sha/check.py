@@ -2,6 +2,7 @@
 import argparse
 import ctypes
 from pathlib import Path
+import shutil
 import subprocess
 import tempfile
 
@@ -66,6 +67,7 @@ def check_stream(tmp, name, source, compiler, cc):
             expected = bytes(map(int, output.split(",")))
             assert result == (ok == "true") and data == b"\xa7"*9 + expected + b"\xa7"*8, (name, opt, row)
             assert inputs == b"\x61"*5 + input_bytes + b"\x61"*7
+    return tuple(rows)
 
 
 def main():
@@ -73,22 +75,34 @@ def main():
     parser.add_argument("--native-c", type=Path, default=CORE / ".lake/build/bin/nativeC")
     parser.add_argument("--cc", default="clang")
     args = parser.parse_args()
-    original = (PORT / "sha256/rounds.vive").read_text()
     with tempfile.TemporaryDirectory(prefix="vive-sha-frames-") as name:
-        tmp = Path(name)
+        root = Path(name)
+        (root / "core").mkdir()
+        (root / "core/std").symlink_to(CORE / "std", target_is_directory=True)
+        port = root / "ports/defradb"
         for family in ("sha1", "sha256"):
+            directory = port / family
+            directory.mkdir(parents=True)
             source = (PORT / family / "rounds.vive").read_text()
-            check_variant(tmp, family, source, family + "_compress_portable", args.native_c.resolve(), args.cc, family)
-        reset = "  call sha256_compress context ?\n  set pos 40\n"
+            (directory / "rounds.vive").write_text(source)
+            check_variant(directory, family, source, family + "_compress_portable",
+                          args.native_c.resolve(), args.cc, family)
+
+        directory = port / "sha256"
+        family = (PORT / "sha_stream.vive").read_text()
         stream = (PORT / "sha256/sha256.vive").read_text()
-        (tmp / "block.vive").write_text((PORT / "sha256/block.vive").read_text())
-        for name, source, rounds in (
-            ("stream", stream, original),
-            ("shifted-reset", stream.replace(reset, reset.replace("pos 40", "pos 41")), original),
-            ("observable-write", stream.replace(reset, reset + "  bytes.write context 32 u32be 235 ?\n"), original),
+        shutil.copyfile(PORT / "sha256/block.vive", directory / "block.vive")
+        reset = "    pos = blockAt\n"
+        traces = []
+        for variant, body in (
+            ("stream", family),
+            ("shifted-reset", family.replace(reset, "    pos = blockAt + 1\n")),
+            ("observable-write", family.replace(reset, reset + "    context.u32be[countAt] = 235\n")),
         ):
-            (tmp / "rounds.vive").write_text(rounds)
-            check_stream(tmp, name, source, args.native_c.resolve(), args.cc)
+            (port / "sha_stream.vive").write_text(body)
+            traces.append(check_stream(directory, variant, stream, args.native_c.resolve(), args.cc))
+        if len(set(traces)) != 3:
+            raise ValueError("the stream controls must produce distinct observed frame states")
     print("Both portable compressions matched all 48 reference frames at -O2 and -Os.")
     print("Three stream variants matched the reference on normal and refused updates.")
 
