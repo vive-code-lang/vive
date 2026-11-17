@@ -22,6 +22,18 @@ statuses (294 zero/eight trust1/eight S_ENTRY2), retiring16 executables
 are not inferred. See the [finite evidence](../research/results/public-envelope-call-returns-linux-20261117.json);
 no history inflation, helper-entry timing, performance, cost or native theorem claim.
 
+## Draft 263 / contract 275 — private native expression boundaries
+
+Reviewed sources4a131e840 and5b1ac01d2 add exact representation constants,
+conditional/native math expressions, private scalar call policies, scoped host
+floating controls and retained floating inputs. Public word-bit ABI/grants remain.
+The region tag uses scalar native fallback in this revision; additional region
+fusion/RV64D support is not claimed. Conflicting reserved math C symbols now
+refuse native export; rename the provider symbol. Paired D264 preserves these
+clauses alongside S022. Local build/GCC/Clang/focused44 and collision controls
+pass at048d; [retained evidence](../research/results/native-expression-integration-linux-20261117.json)
+records scope and coverage gaps. Earlier full2867 is not a new FP qualification.
+
 ## Draft 262 / contract 274 — nested stored owning call arguments
 
 S-MODULE-021 permits a direct checked procedure-call result in an existing
