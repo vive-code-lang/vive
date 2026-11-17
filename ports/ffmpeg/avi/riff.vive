@@ -44,8 +44,7 @@ fn avi_video(src) -> codec_out width height private_len
   guard 0 < w, 0 < h
   static for field in [w, h]
     guard field <= 0x7fffffff
-  planes = src.u16le[12]
-  guard planes == 1
+  guard src.u16le[12] == 1
   codec = src.u32be[16]
   extra = n -% 40
   if codec == 0x46465631
@@ -136,15 +135,13 @@ fn avi_video_packet(src, codec width height) -> key
     invoke avi_ffv1_key(src, result) ?
     return result
   if codec == 0x4d4a5047
-    marker = src.u16be[0]
-    guard marker == 0xffd8
+    guard src.u16be[0] == 0xffd8
     goto intra
   guard codec == 0x49343230
   y = width *% height
   u = width +% 1 >> 1
   u *%= height +% 1 >> 1
   y = y +% u +% u
-  n = src.len
-  guard n == y
+  guard src.len == y
   intra:
   key = 1

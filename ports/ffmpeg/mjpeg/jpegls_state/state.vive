@@ -30,13 +30,11 @@ private fn jls_fill32(dst:mutbytes, big value)
   guard big == 0 else native_big
   little:
   guard at < n else done
-  dst.u32le[at] = value
-  at +%= 4
+  write dst[edit at] u32le(value)
   goto little
   native_big:
   guard at < n else done
-  dst.u32be[at] = value
-  at +%= 4
+  write dst[edit at] u32be(value)
   goto native_big
   done:
 

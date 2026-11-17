@@ -6,7 +6,6 @@ places: word
 # Read and write share the same field order and probability bank. Public entry
 # points always select one direction and keep input and output storage distinct.
 fn ffv3_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbytes, write kind at, edit value)
-  let v
   if kind != 2
     signed = kind
     if write == 0

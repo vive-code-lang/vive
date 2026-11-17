@@ -122,6 +122,5 @@ fn slice_split_mut_next_back<P,T,V>(edit iter:SliceSplitMut<P,T,MutableSplitEnds
   invoke split_mut_visit(iter, 1, visitor) ?
 
 fn slice_split_mut_close<P,T,D>(take iter) -> data, policy ! iter
-  let bounds:MutableSplitBounds
   unpack(iter, ..)
   drop(bounds)

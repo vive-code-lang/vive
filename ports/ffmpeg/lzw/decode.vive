@@ -101,21 +101,18 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
       guard block == 0 else gif_byte
       block = 0
       guard pos < size else gif_byte
-      block = src[pos]
-      pos +%= 1
+      read src[edit pos] u8(block)
       gif_byte:
       octet = 0
       if pos < size
-        octet = src[pos]
-        pos +%= 1
+        read src[edit pos] u8(octet)
       octet <<%= bits
       cache |= octet
       block = block -% 1 & 0xffffffff
       goto available
     octet = 0
     if pos < size
-      octet = src[pos]
-      pos +%= 1
+      read src[edit pos] u8(octet)
     cache <<%= 8
     cache |= octet
     available:
@@ -225,12 +222,10 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
   shift = part <<% 3
   suffix = ct >>% shift
   suffix &= 255
-  stack[pending] = suffix
-  pending +%= 1
+  write stack[edit pending] u8(suffix)
   guard 0 < part -> short_chunk, stack_parent
   full_stack:
-  stack.u64be[pending] = ct
-  pending +%= 8
+  write stack[edit pending] u64be(ct)
   stack_parent:
   head = cm & 4095
   guard head != 0 else drain
@@ -260,8 +255,7 @@ fn lzw_decode_tail(edit state, src) -> consumed
   guard 0 < block, block < 0x80000000, pos < n else save
   guard block < (n -% pos) else end
   pos +%= block
-  block = src[pos]
-  pos +%= 1
+  read src[edit pos] u8(block)
   goto more
   end:
   pos = n

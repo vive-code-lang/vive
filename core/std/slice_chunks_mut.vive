@@ -93,11 +93,9 @@ private fn visit_next_chunk<P,T>(edit iter:SliceChunksMut<T>, back, edit state)
     next_chunk(..) ?
     slice_visit_mut_range(..) ?
 
-fn slice_chunks_mut_next<P,T>(edit iter:SliceChunksMut<T>, edit state)
-  invoke visit_next_chunk(iter, 0, state) ?
-
-fn slice_chunks_mut_next_back<P,T>(edit iter:SliceChunksMut<T>, edit state)
-  invoke visit_next_chunk(iter, 1, state) ?
+static for (operation, reverse) in [(slice_chunks_mut_next, 0), (slice_chunks_mut_next_back, 1)]
+  fn operation<P,T>(edit iter:SliceChunksMut<T>, edit state)
+    invoke visit_next_chunk(iter, reverse, state) ?
 
 fn slice_chunks_mut_len<T>(edit iter:ref<SliceChunksMut<T>>) -> length
   bounds = &iter.bounds
@@ -109,11 +107,9 @@ private fn visit_next_exact<P,T>(edit iter, back, edit state)
   with edit iter as chunks start size
     visit_next_chunk(chunks, ..) ?
 
-fn slice_chunks_exact_mut_next<P,T>(edit iter, edit state)
-  invoke visit_next_exact(iter, 0, state) ?
-
-fn slice_chunks_exact_mut_next_back<P,T>(edit iter, edit state)
-  invoke visit_next_exact(iter, 1, state) ?
+static for (operation, reverse) in [(slice_chunks_exact_mut_next, 0), (slice_chunks_exact_mut_next_back, 1)]
+  fn operation<P,T>(edit iter, edit state)
+    invoke visit_next_exact(iter, reverse, state) ?
 
 fn slice_chunks_exact_mut_len<T>(edit iter:ref<SliceChunksExactMut<T>>) -> length
   chunks = &iter.chunks
@@ -124,7 +120,6 @@ fn slice_chunks_exact_mut_len<T>(edit iter:ref<SliceChunksExactMut<T>>) -> lengt
   fail
 
 fn slice_chunks_mut_close<T>(take iter:SliceChunksMut<T>) -> data ! iter
-  let bounds:ChunkBounds
   unpack(iter, ..)
   drop(bounds)
 
@@ -135,7 +130,6 @@ fn slice_chunks_exact_mut_close<T>(take iter) -> data ! iter
 # Taking the remainder consumes the iterator even if its visitor refuses.
 # Both exits return the original storage, including edits already made.
 fn slice_chunks_exact_mut_remainder<P,T>(take iter, edit state) -> data ! data
-  let chunks:SliceChunksMut<T>, bounds:ChunkBounds, start size
   unpack(iter, chunks, start, size)
   unpack(chunks, ..)
   drop(bounds)

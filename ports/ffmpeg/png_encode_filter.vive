@@ -58,7 +58,6 @@ private fn png_encode_filter(row prior:bytes, scan:mutbytes, kind bpp) -> score
 # filter byte. The first filter wins ties. Reuse one scan buffer for trials
 # and regenerate the winner, keeping workspace independent of filter mode.
 fn png_encode_choose(row prior:bytes, edit scan:mutbytes, mode bpp) -> score
-  let cost
   if mode != 5
     return png_encode_filter(row, prior, scan, mode, bpp)?
   trial = 0

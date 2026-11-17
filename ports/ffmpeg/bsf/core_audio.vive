@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import ../../../core/std/bit_reader.vive
+import padded_bits.vive
 
 places: word
 
@@ -29,23 +29,6 @@ fn bsf_dts_core(packet) -> skip used
 private table ac3_rates u16
   32 40 48 56 64 80 96 112 128 160 192 224 256 320 384 448 512 576 640
 end
-
-# The AVPacket bit-reader supplies zero padding after its logical end. Read
-# only the available portion and extend its field in registers.
-private fn core_bits(packet, edit pos, width) -> value
-  let raw
-  limit = packet.len
-  limit <<%= 3
-  if pos < limit
-    available = limit -% pos
-    real = min(available, width)
-    cur = pos
-    raw = bits_read(packet, edit cur, real)?
-    value = raw <<% (width -% real)
-    goto advance
-  value = 0
-  advance:
-  pos +%= width
 
 private fn core_octet(packet, pos) -> value
   if try bytes.load(value, packet, pos)
@@ -79,22 +62,21 @@ private fn bit_count(edit bits) -> count
 # Only the dependent channel map can invalidate the remaining metadata.
 # Six of its locations denote pairs of distinct speakers (A/52 Table E2.16).
 private fn eac3_map(packet, mode)
-  let flag map singles count
   pos = 45
   select.eq(channels, mode, 0, 2, 1)
   repeat
     pos +%= 5
     width = 1
-    flag = core_bits(packet, edit pos, width)?
+    flag = bsf_read_padded(packet, edit pos, width)?
     if flag != 0
       pos +%= 8
     drop(flag)
     channels -%= 1
   until channels == 0
-  flag = core_bits(packet, edit pos, width)?
+  flag = bsf_read_padded(packet, edit pos, width)?
   if flag != 0
     width = 16
-    map = core_bits(packet, edit pos, width)?
+    map = bsf_read_padded(packet, edit pos, width)?
     pairs = map & 0x674
     count = bit_count(edit pairs)?
     singles = bit_count(edit map)?
@@ -104,12 +86,9 @@ private fn eac3_map(packet, mode)
 # Read just the header decisions used by eac3_core. Normal AC-3 frames are
 # convertible independent frames. E-AC-3's substream id must be zero.
 private fn ac3_header(packet) -> kind span
-  let id ratecode
   # FFmpeg's signed bit count leaves 64 bytes of lookahead below INT_MAX.
-  length = packet.len
-  guard length < 268435392
-  sync = packet.u16be[0]
-  guard sync == 0x0b77
+  guard packet.len < 268435392
+  guard packet.u16be[0] == 0x0b77
   at = 5
   id = core_octet(packet, at)?
   id >>= 3

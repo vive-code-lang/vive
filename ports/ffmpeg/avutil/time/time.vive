@@ -3,6 +3,7 @@
 # (2003), Copyright Michael Niedermayer. See ../../upstream/licenses/COPYING.LGPLv2.1.
 import ../rational/reduce.vive
 import ../../../../core/std/signed_arithmetic.vive
+import ../../../../core/std/word_product.vive
 
 places: word
 
@@ -17,27 +18,6 @@ private fn magnitude(x) -> out
 private fn signed_less(x y) -> out
   if (x ^ 0x8000000000000000) < (y ^ 0x8000000000000000) return 1
   return 0
-
-# Unsigned 64 x 64 -> (hi,lo), carried in base 2^32 without a wider native type.
-private fn product(a b) -> hi lo
-  a0 = a & 4294967295
-  a1 = a >> 32
-  b0 = b & 4294967295
-  b1 = b >> 32
-  p = a0 *% b0
-  lo = p & 4294967295
-  carry = p >> 32
-  mid = a1 *% b0 +% carry
-  hi = mid >> 32
-  mid &= 4294967295
-  p = a0 *% b1
-  mid +%= p
-  carry = mid >> 32
-  hi +%= carry
-  p = a1 *% b1
-  hi +%= p
-  mid <<%= 32
-  lo ^= mid
 
 # Divide a two-limb numerator with high limb < c <= INT64_MAX. Each partial
 # remainder is below c, so shifting it plus the next bit fits an unsigned word.
@@ -62,7 +42,6 @@ private fn wide_quotient(hi lo c) -> out
   until left == 0
 
 private fn positive_rescale(a b c mode) -> out
-  let hi lo
   if mode == 5
     bias = c >> 1
     goto multiply
@@ -82,7 +61,6 @@ private fn positive_rescale(a b c mode) -> out
   done:
 
 fn av_rescale_rnd(a b c rnd) -> out
-  let scaled
   guard c != 0, c <= 9223372036854775807, b <= 9223372036854775807 else invalid
   mode = rnd & 4294959103
   guard mode <= 5, mode != 4 else invalid
@@ -105,7 +83,6 @@ fn av_rescale_rnd(a b c rnd) -> out
 arithmetic wrapping
 
 private fn factors(sn sd dn dd) -> b c
-  let sn32 sd32 dn32 dd32
   sn32 = i32(sn)?
   sd32 = i32(sd)?
   dn32 = i32(dn)?
@@ -119,7 +96,7 @@ fn av_rescale_q_rnd(a sn sd dn dd rnd) -> out
   out = av_rescale_rnd(a, b, c, rnd)?
 
 fn av_compare_ts(ta an ad tb bn bd) -> out
-  let a b less rx ry later
+  let a b less later
   a, b = factors(an, ad, bn, bd)?
   invoke magnitude(ta, x) ?
   invoke magnitude(tb, y) ?
@@ -146,7 +123,7 @@ fn av_compare_ts(ta an ad tb bn bd) -> out
 
 # Multiply an AVRational numerator by its step before bounded reduction.
 private fn scaled_fraction(num den inc) -> rn rd
-  let x y k exact
+  let exact
   x = i32(num)?
   y = i32(den)?
   k = i32(inc)?
@@ -163,7 +140,7 @@ private fn signed_sub(a b) -> out
   return diff
 
 fn av_add_stable(tn td ts inum iden inc) -> out
-  let n d m scale ma da less smaller old oldTs next offset
+  let m scale ma da less smaller offset
   if inc == 1
     n = i32(inum)?
     d = i32(iden)?
@@ -202,7 +179,7 @@ fn av_add_stable(tn td ts inum iden inc) -> out
 
 # last and nextLast are separate words so a refused call cannot modify state.
 fn av_rescale_delta(edit inum iden ts fn fd duration last onum oden) -> out nextLast
-  let dur near down up one left right less copy twice early late a b rounded plus lowTwice highTwice lo hi below above pos base published next
+  let dur left right less twice early late rounded plus lowTwice highTwice lo hi below above base published next
   if ts != 9223372036854775808
     invoke i32(duration, dur) ?
     guard dur <= 2147483647

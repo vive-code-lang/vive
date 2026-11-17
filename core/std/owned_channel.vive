@@ -3,59 +3,53 @@
 mobile resource BufferSender<T> id:word
 mobile resource BufferReceiver<T> id:word
 
-private foreign trusted threadsafe nounwind proc channel_new_raw c vv_owned_channel_new in id?:word ok id err -
-private foreign trusted transfer nounwind proc channel_send_raw<T> c vv_owned_channel_send in id:word data:buffer<T> wait:word ok id wait err =
-private foreign trusted transfer nounwind proc channel_receive_raw<T> c vv_owned_channel_receive in id:word data?:buffer<T> wait:word ok = data err =
-private foreign trusted threadsafe nounwind proc channel_select_raw c vv_owned_channel_select in id:word right:word wait:word ok = err =
-private foreign trusted threadsafe nounwind proc channel_offer_raw c vv_owned_channel_offer in id:word right?:word wait:word ok = right err =
-private foreign trusted threadsafe nounwind proc channel_end_send_raw c vv_owned_channel_end_send in id:word ok = err =
-private foreign trusted threadsafe nounwind proc channel_end_receive_raw c vv_owned_channel_end_receive in id:word ok = err =
-
 places: word
+
+extern c threadsafe channel_new_raw() -> id = vv_owned_channel_new
+extern c transfer channel_send_raw<T>(id, take data:buffer<T>, wait) ! data = vv_owned_channel_send
+extern c transfer channel_receive_raw<T>(id, ?data:buffer<T>, wait) -> data = vv_owned_channel_receive
+extern c threadsafe channel_select_raw(id right wait) = vv_owned_channel_select
+extern c threadsafe channel_offer_raw(id, ?right, wait) -> right = vv_owned_channel_offer
+extern c threadsafe channel_end_send_raw(id) = vv_owned_channel_end_send
+extern c threadsafe channel_end_receive_raw(id) = vv_owned_channel_end_receive
 
 places tx:BufferSender<T>
 
 fn buffer_channel<T>() -> tx, rx:BufferReceiver<T>
   let id
-  invoke channel_new_raw(id) ?
+  channel_new_raw(..) ?
   other = id
   pack(tx, id)
   pack(rx, other)
 
 fn buffer_send<T>(edit tx, take data:buffer<T>, wait) ! data
   let id
-  unpack(tx, id)
-  if try invoke channel_send_raw(id, data, wait)
-    pack(tx, id)
-    return
-  pack(tx, id)
-  fail
+  with edit tx as id
+    if try invoke channel_send_raw(id, data, wait)
+      return
+    fail
 
 fn buffer_receive<T>(edit rx:BufferReceiver<T>, ?data:buffer<T>, wait) -> data
   let id
-  unpack(rx, id)
-  if try invoke channel_receive_raw(id, data, wait)
-    pack(rx, id)
-    return
-  pack(rx, id)
-  fail
+  with edit rx as id
+    if try invoke channel_receive_raw(id, data, wait)
+      return
+    fail
 
 fn buffer_sender_close<T>(take tx) ! tx
   let id
-  unpack(tx, id)
-  if try invoke channel_end_send_raw(id)
-    return
-  pack(tx, id)
-  fail
+  with move tx as id
+    if try invoke channel_end_send_raw(id)
+      return
+    fail
 
 # A queued buffer must be received before the receiver can be retired.
 fn buffer_receiver_close<T>(take rx:BufferReceiver<T>) ! rx
   let id
-  unpack(rx, id)
-  if try invoke channel_end_receive_raw(id)
-    return
-  pack(rx, id)
-  fail
+  with move rx as id
+    if try invoke channel_end_receive_raw(id)
+      return
+    fail
 
 # A peer can advance past a message only by transferring the element type
 # named at its current step. The one-slot provider never inspects an element.
@@ -68,62 +62,49 @@ mobile resource WireOffered<L,R> id:word right:word
 
 fn wire_open<P>() -> tx:WireSender<P>, rx:WireReceiver<P>
   let id
-  invoke channel_new_raw(id) ?
+  channel_new_raw(..) ?
   other = id
   pack(tx, id)
   pack(rx, other)
 
 fn wire_send<Tag,Element,Tail>(take tx:WireSender<WireStep<Tag,Element,Tail>>, take data:buffer<Element>, wait) -> next:WireSender<Tail> ! tx data
   let id
-  unpack(tx, id)
-  if try invoke channel_send_raw(id, data, wait)
-    pack(next, id)
-    return
-  pack(tx, id)
-  fail
+  with move tx as id
+    if try invoke channel_send_raw(id, data, wait)
+      pack(next, id)
+      return
+    fail
 
 fn wire_receive<Tag,Element,Tail>(take rx:WireReceiver<WireStep<Tag,Element,Tail>>, wait) -> next:WireReceiver<Tail>, data:buffer<Element> ! rx
   let id
-  unpack(rx, id)
-  if try invoke channel_receive_raw(id, data, wait)
-    pack(next, id)
-    return
-  pack(rx, id)
-  fail
+  with move rx as id
+    if try invoke channel_receive_raw(id, data, wait)
+      pack(next, id)
+      return
+    fail
 
-fn wire_left<L,R>(take tx:WireSender<WireChoice<L,R>>, wait) -> next:WireSender<L> ! tx
-  let id
-  unpack(tx, id)
-  right = 0
-  if try invoke channel_select_raw(id, right, wait)
-    pack(next, id)
-    return
-  pack(tx, id)
-  fail
-
-fn wire_right<L,R>(take tx:WireSender<WireChoice<L,R>>, wait) -> next:WireSender<R> ! tx
-  let id
-  unpack(tx, id)
-  right = 1
-  if try invoke channel_select_raw(id, right, wait)
-    pack(next, id)
-    return
-  pack(tx, id)
-  fail
+static for (operation, Kind, value) in [(wire_left, L, 0), (wire_right, R, 1)]
+  fn operation<L,R>(take tx:WireSender<WireChoice<L,R>>, wait) -> next:WireSender<Kind> ! tx
+    let id
+    unpack(tx, id)
+    right = value
+    if try invoke channel_select_raw(id, right, wait)
+      pack(next, id)
+      return
+    pack(tx, id)
+    fail
 
 # Refusal leaves the unselected receiver live. Only a received label can produce an offer.
 fn wire_offer<L,R>(take rx:WireReceiver<WireChoice<L,R>>, wait) -> offered:WireOffered<L,R> ! rx
   let id right
-  unpack(rx, id)
-  if try invoke channel_offer_raw(id, right, wait)
-    pack(offered, id, right)
-    return
-  pack(rx, id)
-  fail
+  with move rx as id
+    if try invoke channel_offer_raw(id, right, wait)
+      pack(offered, id, right)
+      return
+    fail
 
 # Both exits consume the offer. The chosen continuation owns the same receiving endpoint.
 fn wire_match<L,R>(take offered:WireOffered<L,R>) -> left:WireReceiver<L> ! right:WireReceiver<R>
-  let id tag
   unpack(offered, id, tag)
   if tag == 0
     pack(left, id)
@@ -133,16 +114,14 @@ fn wire_match<L,R>(take offered:WireOffered<L,R>) -> left:WireReceiver<L> ! righ
 
 fn wire_abort_sender<P>(take tx:WireSender<P>) ! tx
   let id
-  unpack(tx, id)
-  if try invoke channel_end_send_raw(id)
-    return
-  pack(tx, id)
-  fail
+  with move tx as id
+    if try invoke channel_end_send_raw(id)
+      return
+    fail
 
 fn wire_abort_receiver<P>(take rx:WireReceiver<P>) ! rx
   let id
-  unpack(rx, id)
-  if try invoke channel_end_receive_raw(id)
-    return
-  pack(rx, id)
-  fail
+  with move rx as id
+    if try invoke channel_end_receive_raw(id)
+      return
+    fail

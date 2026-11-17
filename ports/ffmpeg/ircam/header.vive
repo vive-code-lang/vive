@@ -53,8 +53,7 @@ fn ircam_probe(data:bytes)
   i = 8
   loop:
   guard i < size
-  b = data[i]
-  guard b == 0 else found
+  guard data[i] == 0 else found
   i +%= 1
   goto loop
   found:

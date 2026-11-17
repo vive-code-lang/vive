@@ -54,8 +54,7 @@ fn byte_vector_capacity(edit vec:ref<ByteVector>) -> capacity
 
 fn byte_vector_slice(edit vec:ref<ByteVector>, val first count) -> part:slice<u8>@vec
   data = &vec.data
-  slice.open(part, data, first, count) -> done, refused
-  done:
+  slice.open(part, data, first, count) else refused
   drop(data)
   return
   refused:
@@ -79,7 +78,7 @@ fn byte_vector_get(edit vec:ref<ByteVector>, index) -> byte
 # The numeric result is big-endian and left-aligned. A short suffix is
 # padded with zero bits without reading past the end of its borrowed slice.
 fn byte_vector_prefix_word(edit vec:ref<ByteVector>, index) -> window
-  let part size
+  let part
   size = byte_vector_len(edit vec)?
   guard index < size else refused
   width = size - index
@@ -125,7 +124,7 @@ private fn octet_pair_mask(edit part, val pos left right) -> mask
 # A candidate must contain both octets. Search for the leading one in the
 # traversal direction, then skip starts preceding the first possible partner.
 private fn octet_pair_position(edit part, val first second reverse) -> at
-  let value anchor mask lane, needle:u8
+  let value lane, needle:u8
   slice.len(size, part)
   starts = size - 1
   pos = starts - 1
@@ -262,7 +261,7 @@ fn byte_slice_ascii_prefix(edit part) -> prefix
 arithmetic wrapping
 
 fn byte_vector_ascii_end(edit vec:ref<ByteVector>, start) -> next
-  let size prefix, part
+  let prefix, part
   size = byte_vector_len(edit vec)?
   if start <= size
     count = size - start
@@ -274,7 +273,7 @@ fn byte_vector_ascii_end(edit vec:ref<ByteVector>, start) -> next
   fail
 
 fn byte_vector_write(edit vec:ref<ByteVector>, edit out:mutbytes, offset)
-  let size byte, part
+  let byte, part
   size = byte_vector_len(edit vec)?
   cap = out.len
   guard offset <= cap, size <= (cap - offset) else refused
@@ -306,8 +305,7 @@ fn byte_vector_write(edit vec:ref<ByteVector>, edit out:mutbytes, offset)
 
 fn byte_vector_truncate(edit vec, edit length)
   with edit vec as data cap
-    vector_truncate(data, length) -> done, refused
-    done:
+    vector_truncate(data, length) else refused
     return
     refused:
     fail
@@ -350,7 +348,6 @@ fn byte_vector_shrink_to(edit vec, val minimum)
 
 signature vector_signature(edit vec, val first stop)
 fn byte_vector_extend_within: vector_signature
-  let data:buffer<u8>, cap
   unpack(vec, data, cap)
   buffer.len(size, data)
   guard first <= stop, stop <= size else restore
@@ -392,7 +389,7 @@ fn byte_vector_append_word(edit vec, val wire count)
 # Insert up to one left-aligned wire word. Reserve and publish the new length
 # before moving the original suffix; all remaining writes are in that extent.
 fn byte_vector_insert_word(edit vec, val at wire count)
-  let n cap, data:buffer<u8>, byte:u8
+  let n, byte:u8
   view = &vec
   byte_vector_len(view, n) else held
   drop(view)
@@ -501,12 +498,11 @@ fn byte_vector_push(edit vec, byte)
   byte_vector_append_word(edit vec, wire, 1)?
 
 fn byte_vector_extend_range(edit vec, edit source:ref<ByteVector>, val start count)
-  let data:buffer<u8>, cap, part
+  let part
   byte_vector_slice(source, start, ..) ?
   byte_vector_reserve(vec, count) else held
   unpack(vec, data, cap)
-  buffer.extend_from_slice(data, part) -> ready, restore
-  ready:
+  buffer.extend_from_slice(data, part) else restore
   pack(vec, data, cap)
   drop(part)
   return

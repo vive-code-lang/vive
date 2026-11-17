@@ -9,13 +9,10 @@ places iter:DequeIntoIter<T>
 fn deque_into_iter<T>(take deq:Deque<T>) -> iter ! deq
   pack(iter, deq)
 
-fn deque_into_next<T>(edit iter) -> item:T
-  with edit iter as deq
-    invoke deque_pop_front(..) ?
-
-fn deque_into_next_back<T>(edit iter) -> item:T
-  with edit iter as deq
-    invoke deque_pop_back(..) ?
+static for (operation, worker) in [(deque_into_next, deque_pop_front), (deque_into_next_back, deque_pop_back)]
+  fn operation<T>(edit iter) -> item:T
+    with edit iter as deq
+      invoke worker(..) ?
 
 fn deque_into_len<T>(edit iter) -> n:word
   with edit iter as deq

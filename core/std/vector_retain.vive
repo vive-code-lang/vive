@@ -53,15 +53,12 @@ fn vector_retain_visit<T>(take scan) -> visit, item ! scan
 
 # Only a successful compact.next produces a visit, so its keep has a vacancy.
 fn vector_retain_refill<T>(take visit, take item) -> scan ! scan
-  let cursor:compact<T>, left
   unpack(visit, ..)
   refill:
-  compact.keep(cursor, item) -> done, refill
-  done:
+  compact.keep(cursor, item) else refill
   pack(scan, ..)
 
 fn vector_retain_omit<T>(take visit) -> scan ! scan
-  let cursor:compact<T>, left
   unpack(visit, ..)
   pack(scan, ..)
 
@@ -77,6 +74,5 @@ fn vector_retain_remove<T>(edit scan) -> item
 
 # Recover the untouched prefix, kept elements and every unvisited suffix owner.
 fn vector_retain_finish<T>(take scan) -> vec ! vec
-  let cursor:compact<T>, left
   unpack(scan, ..)
   compact_finish(cursor, vec) either

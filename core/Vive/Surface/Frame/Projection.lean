@@ -21,8 +21,32 @@ private def fieldList (tokens : List String) : Option (List (String × String)) 
     shape := shape.push (key,ty)
   return shape.toList
 
+partial def specializeType (bindings : List (String × String)) (ty : String) : Except String String := do
+  if let some actual := bindings.lookup ty then return actual
+  let (name,args) ← Core.typeApplication ty
+  if args.isEmpty then return ty
+  return name ++ "<" ++ String.intercalate "," (← args.mapM (specializeType bindings)) ++ ">"
+
+/-- Bind a previously declared shape at its actual generic arguments.
+    Aliases preserve field names and loan origins when used for projection. -/
+private def RecordShape.bind (shape : RecordShape) (args : List String) :
+    Except String RecordShape := do
+  unless shape.parameters.length == args.length do throw "wrong number of record type arguments"
+  let bindings := shape.parameters.zip args
+  let fields := fun (xs : List (String × String)) => xs.mapM fun (n,ty) => do
+    return (n, ← specializeType bindings ty)
+  let mut alternatives := {}
+  for (tag,fs) in shape.alternatives do alternatives := alternatives.insert tag (← fields fs)
+  return { fields := ← fields shape.fields, parameters := [], alternatives }
+
 def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShapes := Id.run do
-  let words := if ["sealed","private"].contains (words.headD "") then words.drop 1 else words
+  let (_,_,words) := Source.recordModifiers words
+  if let ["type",lhs,"=",rhs] := words then
+    let .ok (alias,params) := Core.declaredName lhs | return shapes
+    let .ok (target,args) := Core.typeApplication rhs | return shapes
+    let some shape := shapes[target]? | return shapes
+    let .ok resolved := shape.bind args | return shapes
+    return shapes.insert alias {resolved with parameters := params}
   let kind :: type :: fields := words | return shapes
   unless ["record","resource","variant"].contains kind do return shapes
   let .ok (name,params) := Core.typeApplication type | return shapes
@@ -36,12 +60,6 @@ def RecordShapes.add (shapes : RecordShapes) (words : List String) : RecordShape
     return shapes.insert name ⟨params,[],cases⟩
   let some shape := fieldList tokens | return shapes
   return shapes.insert name ⟨params,shape,{}⟩
-
-partial def specializeType (bindings : List (String × String)) (ty : String) : Except String String := do
-  if let some actual := bindings.lookup ty then return actual
-  let (name,args) ← Core.typeApplication ty
-  if args.isEmpty then return ty
-  return name ++ "<" ++ String.intercalate "," (← args.mapM (specializeType bindings)) ++ ">"
 
 def RecordShapes.fields (shapes : RecordShapes) (ty : String) (tag : Option String := none) : Except String (List (String × String)) := do
   let (name,args) ← Core.typeApplication ((ty.splitOn "@").head!)

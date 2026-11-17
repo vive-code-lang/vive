@@ -91,8 +91,7 @@ fn utf8_split_next(edit text pat, edit iter) -> item:Utf8Str@text
       invoke utf8_str_step_boundary(text, hay, edge, reverse, at) -> matched, tail
     if width == 1
       guard reverse == 0 else one_octet
-      front_ascii_hits(..) -> buffered, one_octet
-      buffered:
+      front_ascii_hits(..) else one_octet
       pending = rest
       drop(rest)
       after = at +% 1

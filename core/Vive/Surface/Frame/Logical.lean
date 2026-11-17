@@ -99,6 +99,8 @@ private def parseHeader (file : Option String) (defaults : PlaceTypes) : Parse H
       failure := failure.push field
       if ← Surface.accept ":" then
         errorOutputs := errorOutputs.push ⟨field,← parseWord [",","=","<eof>"],""⟩
+      else if !byName.contains field && !outputs.any (·.name == field) then
+        if let some ty := defaults.lookup field then errorOutputs := errorOutputs.push ⟨field,ty,""⟩
       discard <| Surface.accept ","
       if ["=","<eof>"].contains (← Surface.peek).text then break
   let returned := inputs.filter (·.mode == "take")
@@ -149,12 +151,34 @@ def signature (path : String) (line : Nat) (text : String) (defaults : PlaceType
 def header (path : String) (file : Option String) (line : Nat) (text : String)
     (signatures : Signatures := {}) (defaults : PlaceTypes := {}) : Except String Header := do
   let mut tokens ← lexFrame path text line
+  let mut provider := none
+  if tokens[0]!.text == "extern" then
+    let site := tokens[0]!
+    unless tokens[1]!.text == "c" do failAt path site.toSite "S_SIGNATURE" "expected extern c"
+    let binding := tokens.size-3
+    unless tokens[binding]!.text == "=" && Identifier.valid tokens[binding+1]!.text do
+      failAt path site.toSite "S_SIGNATURE" "expected = followed by a C symbol"
+    let mode := if Identifier.valid tokens[3]!.text then tokens[2]!.text else ""
+    let (start, contract) := match mode with
+      | "noescape" => (3, ["nounwind", mode])
+      | "threadsafe" | "transfer" => (3, [mode, "nounwind"])
+      | _ => (2, ["nounwind"])
+    provider := some (contract, tokens[binding+1]!.text)
+    tokens := #[site.toSite.token "private", site.toSite.token "fn"] ++
+      tokens.extract start binding ++ #[tokens.back!]
   let i := if ["private","policy"].contains tokens[0]!.text then 3 else 2
   if tokens[i]?.any (·.text == ":") then
     let site := tokens[i+1]!
     let some sig := signatures[site.text]? | failAt path site.toSite "S_SIGNATURE" s!"unknown signature '{site.text}'"
     tokens := tokens.extract 0 i ++ sig ++ tokens.extract (i+2) tokens.size
-  return (← Pass.finish (parseHeader file defaults) {path,tokens}).1
+  let h := (← Pass.finish (parseHeader file defaults) {path,tokens}).1
+  let some (contract, externalName) := provider | return h
+  let proc := h.declaration.procedure.get!
+  if proc.cold || !h.expression.isEmpty then
+    failAt path tokens[0]!.toSite "S_SIGNATURE" "foreign procedures take a signature and a C symbol"
+  let words := ["private","foreign","trusted"] ++ contract ++ ["proc",proc.name,"c",externalName] ++
+    h.declaration.header.words.drop 3
+  return {h with declaration := {h.declaration with header := {h.declaration.header with words}}}
 
 /-- A value-producing arm has the same evaluation and publication rules as
     the corresponding statement in that branch. Tuple destinations are bound
@@ -179,11 +203,9 @@ private def expandStatic (path : String) (tokens : Array Token) : Except String 
     let head := tokens[i]!
     if head.text != "static" || tokens[i+1]!.text != "for" then
       result := result.push head; i := i+1; continue
-    let mut first := i + 1
-    while first < tokens.size-1 && tokens[first]!.line == head.line do first := first+1
-    let header := (tokens.extract i first).push (head.toSite.token "<eof>")
-    let (family,_) ← Pass.finish familyHeader {path,tokens := header}
-    if first >= tokens.size-1 || tokens[first]!.column <= head.column || tokens[first]!.line == head.line then
+    let (family,cursor) ← Pass.finish familyHeader {path,tokens,pos := i}
+    let first := cursor.pos
+    if first >= tokens.size-1 || tokens[first]!.column <= head.column || tokens[first]!.line == tokens[first-1]!.line then
       failAt path head.toSite "S_SYNTAX" "static for requires an indented body"
     let shift := tokens[first]!.column - head.column
     let mut stop := first

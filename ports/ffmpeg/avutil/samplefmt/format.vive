@@ -52,7 +52,7 @@ fn sample_find(names input:bytes) -> fmt
   goto search
 
 private table sample_header u8
-  110 97 109 101 32 32 32 100 101 112 116 104
+  "name   depth"
 end
 
 # Native snprintf produces twelve visible bytes and a trailing zero.
@@ -96,8 +96,7 @@ fn sample_format_text(names:bytes, dst:mutbytes, fmt) -> written
     ch = index
     invoke sample_header(ch) ?
     store:
-    dst[index] = ch
-    index += 1
+    write dst[edit index] u8(ch)
   ch = 0
   dst[stop] = ch
   return stop + 1

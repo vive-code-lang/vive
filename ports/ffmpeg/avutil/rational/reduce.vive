@@ -38,7 +38,7 @@ private fn rat_gcd(a b) -> g
 # Build continued-fraction convergents until either term reaches the limit.
 # The previous convergent wins an exact tie with the bounded final candidate.
 fn av_reduce(num den max) -> rn rd exact
-  let gcdValue quo residue
+  let quo residue
   limitKey = max ^ 9223372036854775808
   s = (num ^ den) >> 63
   sar(p, num, 63, 64)
@@ -120,7 +120,7 @@ fn av_reduce(num den max) -> rn rd exact
     rn = 0 -% rn
 
 fn av_gcd_q(an ad bn bd max defN defD) -> n d
-  let g q rem
+  let q rem
   g = rat_gcd(ad, bd)?
   guard g != 0 else fallback
   q, rem = rat_divmod(ad, g)?

@@ -30,7 +30,6 @@ places row:mutbytes
 # A raw frame has one contiguous plane. PAL8 appends 256 native-order ARGB
 # words. All multibyte gray/RGB/alpha samples are already in PNG byte order.
 fn png_encode_plan(frame, w h layout pred adam) -> stride
-  let bits
   guard 0 < w, 0 < h
   static for field in [w, h]
     guard field <= 0x4000000
@@ -43,12 +42,11 @@ fn png_encode_plan(frame, w h layout pred adam) -> stride
   expected = n *% h
   if layout == 0x0803
     expected +%= 1024
-  actual = frame.len
-  guard actual == expected
+  guard frame.len == expected
   stride = n
 
 fn png_encode_pass(w h layout pass) -> rows rowbytes
-  let bits x y dx dy cols height
+  let x y dx dy height
   bits = png_file_bits(layout)?
   x, y, dx, dy, cols, height = png_encode_geometry(w, h, pass)?
   cols = cols *% bits +% 7
@@ -74,7 +72,6 @@ fn png_encode_chunk(edit chunk:mutbytes, kind size) -> written
 # Include the physical aspect-ratio default emitted for an untagged rawvideo
 # source. Indexed frames supply 256 RGB entries and an optional 256-entry tRNS.
 fn png_encode_prefix(frame, edit dst:mutbytes, w h layout adam little) -> written
-  let stride
   pred = 0
   stride = png_encode_plan(frame, w, h, layout, pred, adam)?
   cap = dst.len
@@ -134,13 +131,11 @@ private fn png_encode_copy_row(src:bytes, row)
   i = 0
   while 8 <= (size -% i)
     value = src.u64le[i]
-    row.u64le[i] = value
-    i +%= 8
+    write row[edit i] u64le(value)
   tail:
   if i != size
     value = src[i]
-    row[i] = value
-    i +%= 1
+    write row[edit i] u8(value)
     goto tail
 
 # Select pixels from the original raw row. Packed monochrome is MSB first;
@@ -180,15 +175,14 @@ private fn png_encode_gather(frame, row, base, edit x, dx cols bits)
   x +%= dx
   if bit != 8
     guard i >= cols else mono_pixel
-  row[dest] = packed
-  dest +%= 1
+  write row[edit dest] u8(packed)
   packed = 0
   bit = 0
   guard i >= cols else mono_pixel
   done:
 
 fn png_encode_row(frame, edit row, prior:bytes, edit scan:mutbytes, w h layout pass index pred) -> written
-  let bits x y dx dy cols rows cost
+  let x dx dy cols rows
   bits = png_file_bits(layout)?
   x, y, dx, dy, cols, rows = png_encode_geometry(w, h, pass)?
   guard index < rows, pred <= 5

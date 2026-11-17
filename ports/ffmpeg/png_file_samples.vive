@@ -16,7 +16,7 @@ fn png_file_bits(layout) -> bits
     guard color == 3 -> invalid, valid
   if color != 0
     guard color == 3
-  guard depth != 1, depth != 2 else valid
+  guard !(depth in [1, 2]) else valid
   guard depth == 4
   valid:
   return channels *% depth
@@ -40,8 +40,7 @@ private fn png_file_sample(row:bytes, bit depth) -> sample
 # Both the RGB transparency key and the pixel are compared at source depth.
 # No legal gray or RGB key can collide with the sentinel.
 fn png_file_key(trans:bytes, layout ffmpeg) -> key
-  size = trans.len
-  guard size != 0 else opaque
+  guard trans.len != 0 else opaque
   color = layout & 255
   guard color != 3 else opaque
   depth = layout >> 8
@@ -85,8 +84,7 @@ private fn png_file_clip_rgb(edit channel)
 
 private fn png_file_rgb16(row:bytes, edit at, color key) -> pixel
   static for field in [r, g]
-    field = row.u16be[at]
-    at +%= 2
+    read row[edit at] u16be(field)
   b = row.u16be[at]
   if color == 6
     at +%= 2
@@ -133,7 +131,6 @@ private fn png_file_rgb16(row:bytes, edit at, color key) -> pixel
   pixel = rs +% a
 
 fn png_file_pixel(row pal trans:bytes, bit layout key) -> pixel
-  let raw
   at = bit >> 3
   if layout == 0x0806
     return row.u32be[at]
@@ -174,8 +171,7 @@ fn png_file_pixel(row pal trans:bytes, bit layout key) -> pixel
     goto repeat_gray
   size = 1 <<% depth
   size -%= 1
-  scale = 255 / size
-  raw *%= scale
+  raw *%= 255 / size
   repeat_gray:
   rgb = raw *% 0x010101
   emit:

@@ -13,9 +13,9 @@ end
 
 # The numeric seam accepts only raw words. Its source is the typed pair
 # in antialias_regions.vive and it admits the current thread's FP state.
-private foreign trusted nounwind proc aa_float_pair c vive_mp3_aa_pair in x:word y:word cs:word ca:word lo?:word hi?:word ok = lo hi err =
-
 places: word
+
+extern c aa_float_pair(x y cs ca) -> lo hi = vive_mp3_aa_pair
 
 private fn aa_float_read(data:bytes, at big) -> value
   if big == 0 return Word(data.u32le[at])
@@ -56,10 +56,9 @@ fn mp3_antialias_float(edit hybrid:mutbytes, scratch:mutbytes, block mixed big) 
       ca = cs + 1
       invoke aa_float_coeff(cs) ?
       invoke aa_float_coeff(ca) ?
-      invoke aa_float_pair(x, y, cs, ca, lo, hi) ?
+      aa_float_pair(..) ?
       static for field in [lo, hi]
-        scratch.u32le[at] = field
-        at += 4
+        write scratch[edit at] u32le(field)
       drop x, y, lo, hi
       left -= 4
       right += 4
@@ -77,8 +76,7 @@ fn mp3_antialias_float(edit hybrid:mutbytes, scratch:mutbytes, block mixed big) 
     j = 0
     repeat
       static for field in [lo, hi]
-        field = scratch.u32le[at]
-        at += 4
+        read scratch[edit at] u32le(field)
       aa_float_write(hybrid, left, big, lo)?
       aa_float_write(hybrid, right, big, hi)?
       drop lo, hi

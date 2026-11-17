@@ -12,8 +12,7 @@ fn png_file_crc(src, start end)
     size = end -% start
     invoke crc32_ieee_update(src[start,size], crc) ?
   crc ^= 0xffffffff
-  stored = src.u32be[end]
-  guard stored == crc
+  guard src.u32be[end] == crc
 
 private fn png_file_ihdr(src) -> width height layout interlace
   let bits
@@ -56,8 +55,7 @@ fn png_file_chunk(src, pos) -> kind count data next
   n = src.u32be[pos]
   guard n <= 0x7fffffff, n <= avail
   p = pos +% 4
-  t = src.u32be[p]
-  p +%= 4
+  read src[edit p] u32be(t)
   kind = t
   count = n
   data = p
@@ -76,7 +74,7 @@ fn png_file_name(kind)
 # Validate every chunk before granting sizes for compression or a result.
 # phase is 0 before IDAT, 1 inside its contiguous run, and 2 after it.
 fn png_file_plan(src) -> width height layout interlace palette trans compressed filtered rowBytes lastIDAT
-  let w h format inter bits limit stride
+  let w h format inter bits stride
   let kind n data next
   w, h, format, inter = png_file_ihdr(src)?
   invoke png_file_bits(format, bits) ?

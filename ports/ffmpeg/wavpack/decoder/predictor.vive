@@ -73,7 +73,7 @@ private fn advance(state, at delta prediction input narrow clip) -> sample
   sample = reconstructed
 
 private fn ordinary(edit state, side term delta pos narrow input) -> sample
-  let predictor slot reconstructed
+  let predictor slot
   start = side <<% 5
   start +%= 16
   predictor, slot = history(state, start, term, pos)?
@@ -86,7 +86,6 @@ private fn ordinary(edit state, side term delta pos narrow input) -> sample
   sample = reconstructed
 
 private fn crossed(edit state, term delta narrow left right) -> l r
-  let x y
   if term == 0xffffffff
     pred = state.u32le[16]
     x = advance(state, 8, delta, pred, left, narrow, 1)?
@@ -132,7 +131,6 @@ private fn absolute32(value) -> result
 arithmetic wrapping
 
 fn wv_predict(edit state, terms pos stereo narrow joint left right checksum) -> l r crc valid
-  let a b
   guard terms <= 16, pos < 8
   end = terms * 80
   bytes = state.len

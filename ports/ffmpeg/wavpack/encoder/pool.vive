@@ -3,9 +3,9 @@ import plane.vive
 
 # The projection returns a temporary address of the original pointer/capacity
 # field. Each resize or drop settles that field before projecting another one.
-private foreign trusted nounwind proc pool_slot c ff_vive_wv_pool_slot in job:word kind:word row:word channel:word slot?:word ok = slot err =
-
 places: word
+
+extern c pool_slot(job kind row channel) -> slot = ff_vive_wv_pool_slot
 
 # Native takes these selectors by value. The explicit copies keep its ABI
 # from writing back into a caller's literal or the active loop counters.
@@ -17,7 +17,6 @@ private fn project_slot(job kind row channel) -> slot
 
 
 private fn fit_pool_slot(job kind row channel bytes invalid nomem) -> code
-  let slot
   slot = project_slot(job, kind, row, channel)?
   code = wv_fit_work_plane(slot, bytes, invalid, nomem)?
 
@@ -73,7 +72,6 @@ fn wv_search_planes(job flags samples invalid nomem) -> code
   code = status
 
 private fn drop_slot(job kind row channel)
-  let slot
   slot = project_slot(job, kind, row, channel)?
   wv_release_work_plane(slot)?
 

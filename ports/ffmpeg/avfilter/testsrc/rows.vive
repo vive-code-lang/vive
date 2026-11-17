@@ -12,8 +12,7 @@ fn allrgb_row(dst:mutbytes, y:word)
     r = x & 255
     b = x >> 8 | bank
     static for field in [r, g, b]
-      dst[pos] = field
-      pos +%= 1
+      write dst[edit pos] u8(field)
     x +%= 1
 
 fn allyuv_row(luma u v:mutbytes, y:word)
@@ -39,5 +38,4 @@ fn allyuv_row(luma u v:mutbytes, y:word)
   value = y >> 4
   x = 0
   while x < 4096
-    v[x] = value
-    x +%= 1
+    write v[edit x] u8(value)

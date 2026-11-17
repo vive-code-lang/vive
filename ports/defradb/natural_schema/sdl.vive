@@ -15,11 +15,10 @@ fn sdl_skip(text, at) -> next
   scan:
   guard pos < size else finish
   ch = text[pos]
-  guard ch != 32, ch != 9, ch != 10, ch != 13, ch != 44 else advance
+  guard !(ch in [32, 9, 10, 13, 44]) else advance
   guard ch != 35 else comment
   guard ch == 239 else finish
-  pair = text.u16be[pos + 1]
-  guard pair == 0xbbbf else finish
+  guard text.u16be[pos + 1] == 0xbbbf else finish
   pos += 3
   goto scan
   comment:
@@ -36,7 +35,6 @@ fn sdl_skip(text, at) -> next
 
 # Natural slot names start with a letter and have at most 31 ASCII characters.
 fn sdl_name(text, at) -> start width
-  let first
   first = sdl_skip(text, at)?
   ch = text[first]
   lower = ch | 32
@@ -60,10 +58,8 @@ fn sdl_name(text, at) -> start width
   return first, count
 
 fn sdl_punct(text, at expected) -> next
-  let pos
   pos = sdl_skip(text, at)?
-  ch = text[pos]
-  guard ch == expected
+  guard text[pos] == expected
   next = pos + 1
 
 # Schema scalar-kind IDs and natural client value tags have separate encodings.
@@ -96,28 +92,28 @@ fn sdl_scalar(name) -> scalar tag
 # aggregate fields. Bit 7 marks an aggregate field, bit 6 a reserved type
 # which Go does not accept as a database field kind. Zero ends the table.
 private table sdl_predefined u8
-  0x43 0x41 0x6e 0x79  # Any
-  0x04 0x42 0x6c 0x6f 0x62  # Blob
-  0x07 0x42 0x6f 0x6f 0x6c 0x65 0x61 0x6e  # Boolean
-  0x08 0x44 0x61 0x74 0x65 0x54 0x69 0x6d 0x65  # DateTime
-  0x05 0x46 0x6c 0x6f 0x61 0x74  # Float
-  0x07 0x46 0x6c 0x6f 0x61 0x74 0x33 0x32  # Float32
-  0x07 0x46 0x6c 0x6f 0x61 0x74 0x36 0x34  # Float64
-  0x02 0x49 0x44  # ID
-  0x03 0x49 0x6e 0x74  # Int
-  0x04 0x4a 0x53 0x4f 0x4e  # JSON
-  0x06 0x53 0x74 0x72 0x69 0x6e 0x67  # String
-  0x45 0x51 0x75 0x65 0x72 0x79  # Query
-  0x48 0x4d 0x75 0x74 0x61 0x74 0x69 0x6f 0x6e  # Mutation
-  0x4c 0x53 0x75 0x62 0x73 0x63 0x72 0x69 0x70 0x74 0x69 0x6f 0x6e  # Subscription
-  0x83 0x41 0x56 0x47  # AVG
-  0x85 0x43 0x4f 0x55 0x4e 0x54  # COUNT
-  0x85 0x47 0x52 0x4f 0x55 0x50  # GROUP
-  0x83 0x4d 0x41 0x58  # MAX
-  0x83 0x4d 0x49 0x4e  # MIN
-  0x8a 0x53 0x49 0x4d 0x49 0x4c 0x41 0x52 0x49 0x54 0x59  # SIMILARITY
-  0x83 0x53 0x55 0x4d  # SUM
-  0
+  "CAny"  # Any
+  "\x04Blob"  # Blob
+  "\x07Boolean"  # Boolean
+  "\x08DateTime"  # DateTime
+  "\x05Float"  # Float
+  "\x07Float32"  # Float32
+  "\x07Float64"  # Float64
+  "\x02ID"  # ID
+  "\x03Int"  # Int
+  "\x04JSON"  # JSON
+  "\x06String"  # String
+  "EQuery"  # Query
+  "HMutation"  # Mutation
+  "LSubscription"  # Subscription
+  "\x83AVG"  # AVG
+  "\x85COUNT"  # COUNT
+  "\x85GROUP"  # GROUP
+  "\x83MAX"  # MAX
+  "\x83MIN"  # MIN
+  "\x8aSIMILARITY"  # SIMILARITY
+  "\x83SUM"  # SUM
+  "\0"
 end
 
 private fn sdl_not_listed(name, mask group)
@@ -136,8 +132,7 @@ private fn sdl_not_listed(name, mask group)
     guard i < length
     expected = at + i
     invoke sdl_predefined(expected) ?
-    ch = name[i]
-    guard ch == expected else skip
+    guard name[i] == expected else skip
     i += 1
     goto compare
     skip:
@@ -154,11 +149,10 @@ fn sdl_unresolved_kind(name)
 
 # Read the common type keyword, available collection name and opening brace.
 fn sdl_collection_header(text, at) -> name_at name_len next
-  let keyword width name length body:word
+  let keyword width name length:word
   keyword, width = sdl_name(text, at)?
   guard width == 4
-  key = text.u32be[keyword]
-  guard key == 0x74797065
+  guard text.u32be[keyword] == 0x74797065
   pos = keyword + width
   name, length = sdl_name(text, pos)?
   invoke sdl_available(text[name,length], 0) ?
@@ -168,7 +162,7 @@ fn sdl_collection_header(text, at) -> name_at name_len next
 
 # Read field and kind names without resolving the kind in a collection registry.
 fn sdl_field_tokens(text, at) -> field_at field_len kind_at kind_len
-  let colon name length kind width:word
+  let name length kind width:word
   name, length = sdl_name(text, at)?
   invoke sdl_available(text[name,length], 128) ?
   pos = name + length
@@ -179,15 +173,14 @@ fn sdl_field_tokens(text, at) -> field_at field_len kind_at kind_len
 # The end of the input marks an absent second field. Retaining field starts
 # lets the error renderer inspect a single slot after validating the declaration.
 fn sdl_declaration_layout(text, at) -> next name_at name_len first second
-  let fa fw ka kw after fb bw kb tw same name length stop:word
+  let fa fw ka kw fb bw kb tw same name length:word
   size = text.len
   guard size <= 4096
   name, length, pos = sdl_collection_header(text, at)?
   fa, fw, ka, kw = sdl_field_tokens(text, pos)?
   pos = ka + kw
   after = sdl_skip(text, pos)?
-  ch = text[after]
-  if ch == 125
+  if text[after] == 125
     second_field = size
     closing = after + 1
     goto trailing

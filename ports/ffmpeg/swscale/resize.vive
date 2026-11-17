@@ -25,8 +25,7 @@ private fn resize_copy(src, dst, width)
   i = 0
   while i < width
     byte = src[i]
-    dst[i] = byte
-    i +%= 1
+    write dst[edit i] u8(byte)
 
 # RGBA's output alpha follows the full-range packed-RGB path during scaling.
 private fn resize_pixel(src, dst, fmt read write)
@@ -79,8 +78,7 @@ private fn resize_mono_row(src, dst, fmt sw dw xs y)
   x +%= 1
   col +%= 1
   guard col == 8 else next
-  dst[i] = packed
-  i +%= 1
+  write dst[edit i] u8(packed)
   col = 0
   packed = 0
   goto next
@@ -107,7 +105,7 @@ private fn resize_point_row(src, edit dst, fmt sw dw xs bpp)
     x +%= 1
 
 fn sws_resize(edit src, edit dst, fmt filter sw sh dw dh ss ds) -> written
-  let srow drow read end bpp xs ys pos
+  let xs ys pos
   guard filter <= 2
   static for field in [sw, sh, dw, dh]
     guard field <= 8192
@@ -168,7 +166,7 @@ fn sws_resize(edit src, edit dst, fmt filter sw sh dw dh ss ds) -> written
     tmp = dw & 7
     guard tmp == 0
     goto gray
-  guard fmt != 2, fmt != 3 else gray
+  guard !(fmt in [2, 3]) else gray
   guard 7 <= fmt else color
   goto gray
   color:

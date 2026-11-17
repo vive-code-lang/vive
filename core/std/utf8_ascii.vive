@@ -53,8 +53,7 @@ fn utf8_str_eq_ignore_ascii_case(edit left:ref<Utf8String>, edit a:Utf8Str@left,
   let x y:slice<u8>
   invoke utf8_str_as_bytes(left, a, x) ?
   utf8_str_as_bytes(right, b, y) else held_left
-  equal_ascii_bytes(x, y, equal) -> done, held_both
-  done:
+  equal_ascii_bytes(x, y, equal) else held_both
   drop y, x
   return
   held_both:

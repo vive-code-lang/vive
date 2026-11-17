@@ -13,7 +13,6 @@ places block coeff state:owner
 arithmetic wrapping
 
 private fn jpeg_store_block(edit state block, dst, base bx by ac)
-  let width height offset precision
   precision = state[11]?
   at = base + 8
   width = state[at]?
@@ -66,7 +65,7 @@ private fn jpeg_store_block(edit state block, dst, base bx by ac)
   done:
 
 private fn jpeg_unit(src, edit state block, edit dst, base bx by, edit pos byte left)
-  let quant dc ac pred precision
+  let quant dc ac
   precision = state[11]?
   at = base + 3
   static for (source, target, offset) in [(quant, quant, 16), (quant, base, 4), (dc, base, 5), (ac, base, 6)]
@@ -79,7 +78,6 @@ private fn jpeg_unit(src, edit state block, edit dst, base bx by, edit pos byte 
   jpeg_store_block(edit state, edit block, dst, base, bx, by, nz)?
 
 private fn jpeg_mcu(src, edit state block coeff, edit dst, mx my, edit pos byte left)
-  let ns index profile
   profile = state[8]?
   ns = state[67]?
   i = 0
@@ -123,9 +121,7 @@ private fn jpeg_mcu(src, edit state block coeff, edit dst, mx my, edit pos byte 
   done:
 
 private fn jpeg_grid(edit state, edit cols rows)
-  let ns index width height
-  ns = state[67]?
-  if ns == 1
+  if state[67]? == 1
     index = state[356]?
     base = 0
     jpeg_component(..) ?
@@ -151,7 +147,6 @@ private fn jpeg_grid(edit state, edit cols rows)
   divmod(rows, rem, height, mv) ?
 
 private fn jpeg_scan(src, edit state block coeff, edit dst, edit pos)
-  let ri mask done eob profile
   cols = 0
   rows = 0
   jpeg_grid(edit state, edit cols, edit rows)?
@@ -200,8 +195,6 @@ arithmetic checked
 
 # Progressive coefficients are dequantized exactly once, after the final scan.
 private fn jpeg_render(src, edit state block coeff, edit dst)
-  let n width height
-  let value quant
   n = state[2]?
   i = 0
   base = 0
@@ -308,13 +301,10 @@ private fn jpeg_decode_method(edit src, edit dst, method) -> written consumed
 # The public command selects the pinned integer transform. The equation export
 # permits the same entropy/scan path to be checked against the mathematical IDCT.
 signature decode_signature(edit src, edit dst) -> written consumed
-fn mjpeg_decode: decode_signature
-  method = 0
-  written, consumed = jpeg_decode_method(edit src, edit dst, method)?
-
-fn mjpeg_decode_equation: decode_signature
-  method = 1
-  written, consumed = jpeg_decode_method(edit src, edit dst, method)?
+static for (operation, value) in [(mjpeg_decode, 0), (mjpeg_decode_equation, 1)]
+  fn operation: decode_signature
+    method = value
+    written, consumed = jpeg_decode_method(edit src, edit dst, method)?
 
 # Compare the portable simple-IDCT separately from a platform's auto selection.
 fn mjpeg_decode_scalar: decode_signature

@@ -5,12 +5,12 @@ import stages.vive
 resource ParallelAccess
 resource ParallelTx job:word
 resource ParallelRx job:word
-private foreign trusted nounwind proc par_raw_alive c vp_dec_alive in job:word ok = err =
-private foreign trusted nounwind proc par_raw_start c vp_enc_start in job:word ok = err =
-private foreign trusted nounwind proc par_raw_dec_done c vp_dec_done in job:word success:word ok = err =
-private foreign trusted nounwind proc par_raw_enc_done c vp_enc_done in job:word success:word ok = err =
-
 places: word
+
+extern c par_raw_alive(job) = vp_dec_alive
+extern c par_raw_start(job) = vp_enc_start
+extern c par_raw_dec_done(job success) = vp_dec_done
+extern c par_raw_enc_done(job success) = vp_enc_done
 
 places shell:FrameShell
 places e:Mpeg4Encoder
@@ -74,7 +74,7 @@ private fn par_offer(edit tx, take picture:RecodePicture) -> shell ! picture
     fail
 
 private fn par_take(edit rx, take shell) -> picture:RecodePicture ! shell, why:word
-  let access:ParallelAccess, job
+  let access:ParallelAccess
   unpack(rx, job)
   pack(access)
   invoke par_gate_take(access, job, shell, picture, why) else refused
@@ -88,21 +88,19 @@ private fn par_take(edit rx, take shell) -> picture:RecodePicture ! shell, why:w
 
 private fn par_alive(edit tx)
   with edit tx as job
-    invoke par_raw_alive(job) ?
+    par_raw_alive(..) ?
 
 private fn par_begin(edit rx)
   with edit rx as job
-    invoke par_raw_start(job) ?
+    par_raw_start(..) ?
 
 private fn par_close_tx(take tx, success)
-  let job
   unpack(tx, job)
-  invoke par_raw_dec_done(job, success) ?
+  par_raw_dec_done(..) ?
 
 private fn par_close_rx(take rx, success)
-  let job
   unpack(rx, job)
-  invoke par_raw_enc_done(job, success) ?
+  par_raw_enc_done(..) ?
 
 # A refused offer leaves the original picture with this worker. Return its
 # now-empty shell on either exit; only a successful transfer advances the cap.
@@ -245,7 +243,7 @@ fn parallel_decode(job limit) -> offered
 # The encoder receives an original decoded shell, including its timing and
 # plane references. rec_submit_frame retains it throughout a send retry.
 private fn par_consume(take rx, edit e, edit w:EncodeWriter, edit slot:PacketShell, edit shell, edit n m) ! fatal:word
-  let pic:RecodePicture, audio:PendingAudio, why, issue, terminal_status
+  let pic:RecodePicture, audio:PendingAudio, why
   next:
   par_take(.., pic, why) else terminal
   rec_submit_frame(.., pic, shell, n, m, issue) else refused
@@ -257,8 +255,7 @@ private fn par_consume(take rx, edit e, edit w:EncodeWriter, edit slot:PacketShe
     invoke enc_write_audio(audio, w, slot) else cancelled
     goto next
   if why != 0
-    guard why == 2 -> upstream_error, cancelled
-    upstream_error:
+    guard why == 2 else cancelled
     issue = 0
     goto refused
     cancelled:
@@ -317,8 +314,7 @@ private fn par_encode_output(take rx, take e) -> frames packets
   let setup:EncodeSetup, w:EncodeWriter, ended:EncodeEnded
   invoke enc_output(setup) else abort_encoder
   invoke enc_header(e, setup, w) else abort_setup
-  par_encode_slots(.., n, m) -> encoded, interrupted
-  encoded:
+  par_encode_slots(.., n, m) else interrupted
   success = 1
   goto trailer
   interrupted:

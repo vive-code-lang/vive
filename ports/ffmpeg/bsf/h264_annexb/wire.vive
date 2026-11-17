@@ -23,8 +23,7 @@ private fn annexb_put(src, edit dst, edit at, prefix emit)
     if prefix == 4
       dst.u32be[at] = 1
       goto copy
-    dst.u16be[at] = 0
-    at += 2
+    write dst[edit at] u16be(0)
     dst[at] = 1
     copy:
     invoke byte_copy(src, dst[padded,size], copied) ?
@@ -32,7 +31,7 @@ private fn annexb_put(src, edit dst, edit at, prefix emit)
 
 # FFmpeg grows the partially built header after each validated SPS/PPS.
 # A later malformed length and an earlier allocation failure have distinct results.
-private foreign trusted nounwind proc grow_config c ff_vive_annexb_grow in job:word at:word size:word used:word rc?:word ok = rc err =
+extern c grow_config(job at size used) -> rc = ff_vive_annexb_grow
 
 fn annexb_config_unit(src, edit dst) -> used = nal_copy_start4(src, edit dst)?
 
@@ -51,8 +50,7 @@ fn annexb_config(src, job) -> width split total status
   part = 0
   group:
   if count != 0
-    size = src.u16be[cursor]
-    cursor += 2
+    read src[edit cursor] u16be(size)
     remaining = n - cursor
     guard size <= remaining
     if part == 0
@@ -67,8 +65,7 @@ fn annexb_config(src, job) -> width split total status
     goto group
   if part == 0
     boundary = at
-    count = src[cursor]
-    cursor += 1
+    read src[edit cursor] u8(count)
     part = 1
     goto group
   return length, boundary, at, 0
@@ -89,8 +86,8 @@ private fn annexb_span(src, pos width, edit body size kind second)
   second = src[after]
   done:
 
-private foreign trusted nounwind proc save_set c ff_vive_annexb_save in job:word kind:word first:word at:word size:word ok = err =
-private foreign trusted nounwind proc warn c ff_vive_annexb_warn in job:word kind:word ok = err =
+extern c save_set(job kind first at size) = ff_vive_annexb_save
+extern c warn(job kind) = ff_vive_annexb_warn
 
 # In-band parameter sets and the first output NAL carry a four-byte start code.
 private fn annexb_prefix(kind at, edit prefix)
@@ -118,12 +115,12 @@ fn annexb_plan(src, width job initial sps pps) -> changed total
     annexb_span(src, pos, width, edit body, edit size, edit kind, edit second)?
     if kind != 7
       guard kind == 8 -> save_p, normal
-    invoke save_set(job, kind, first_s, body, size) ?
+    save_set(.., first_s, body, size) ?
     first_s = 0
     dirty = 1
     goto advance
     save_p:
-    invoke save_set(job, kind, first_p, body, size) ?
+    save_set(.., first_p, body, size) ?
     first_p = 0
     dirty = 1
     goto advance

@@ -117,12 +117,10 @@ private fn dsd_probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup
   pos = 0
   read:
   guard pos < stop else terminator
-  code = src[at]
-  at += 1
+  read src[edit at] u8(code)
   if maximum >= code
     guard 0 < code
-    prob[pos] = code
-    pos += 1
+    write prob[edit pos] u8(code)
     goto read
   n = code - maximum
   end = stop - pos
@@ -158,7 +156,6 @@ private fn dsd_probabilities(src, edit prob:mutbytes, sums:mutbytes, edit lookup
   next = at
 
 private fn dsd_fast_code(src prob sums lookup offsets:bytes, edit interval, row) -> symbol
-  let at
   unpack(interval, at, ..)
   base = row << 8
   cell = base + 255
@@ -201,7 +198,6 @@ private fn dsd_fast_code(src prob sums lookup offsets:bytes, edit interval, row)
   fail
 
 private fn dsd_range_done(take interval)
-  let at low high code
   unpack(interval, at, ..)
 
 fn wv_dsd_fast(src, edit left right prob sums lookup offsets:mutbytes, samples stereo expected extra extra_crc strict) -> result
@@ -258,8 +254,7 @@ resource WvDsdFilter first:word second:word third:word fourth:word fifth:word si
 private fn dsd_filter(src, start) -> filter
   at = start
   static for field in [a, b, c, d, e]
-    field = src[at]
-    at += 1
+    read src[edit at] u8(field)
   factor = src.u16le[at]
   sext(factor, factor, 16)
   static for field in [a, b, c, d, e]
@@ -270,7 +265,6 @@ private fn dsd_filter(src, start) -> filter
   pack(filter, a, b, c, d, e, f, factor, pred, byte)
 
 private fn dsd_filter_done(take filter)
-  let a b c d e f factor pred byte
   unpack(filter, a, b, c, d, e, f, factor, pred, byte)
 
 private fn dsd_decay(edit value iterations)
@@ -306,7 +300,6 @@ private fn dsd_prob_table(table, initial rate_shift)
     i +%= 1
 
 private fn dsd_high_bit(src, edit table, edit range:WvDsdRange, edit filter)
-  let at code a b c d e f factor
   unpack(range, at, ..)
   unpack(filter, a, b, c, d, e, f, factor, pred, byte)
   index = pred >> 8 & 255

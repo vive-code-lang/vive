@@ -2,9 +2,9 @@
 import pass.vive
 import sample_io.vive
 
-private foreign trusted nounwind proc shelf_sqrt c vbi_square_root in input:word bits?:word ok = bits err =
-
 places: word
+
+extern c shelf_sqrt(input) -> bits = vbi_square_root
 
 private fn pair_room(a b:bytes)
   static for field in [a, b]

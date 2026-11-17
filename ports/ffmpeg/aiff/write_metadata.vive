@@ -2,17 +2,17 @@
 # FFmpeg 8.1.1 libavformat/aiffenc.c, Copyright (c) 2006 Patrick Guimond.
 import metadata.vive
 
-private foreign trusted nounwind proc lookup c ff_vive_aiff_lookup in format:word which:word value?:word n?:word ok = value n err =
-private foreign trusted nounwind proc write_chunk c ff_vive_aiff_write_chunk in format:word tag:word value:word stored:word ok = err =
-
 places: word
+
+extern c lookup(format which) -> value n = ff_vive_aiff_lookup
+extern c write_chunk(format tag value stored) = ff_vive_aiff_write_chunk
 
 private fn write_field(format which)
   let value n tag stored
-  invoke lookup(format, which, value, n) ?
+  lookup(..) ?
   if value != 0
     tag, stored = aiff_metadata_fields(which, n)?
-    invoke write_chunk(format, tag, value, stored) ?
+    write_chunk(..) ?
 
 fn aiff_write_metadata(format)
   static for item in [0, 1, 2, 3]

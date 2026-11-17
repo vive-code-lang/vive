@@ -9,7 +9,7 @@ arithmetic wrapping
 # Locate the low address of the signed row grid within an actual AVBufferRef
 # and reject active writes into either the AVPacket or its decoder padding.
 fn decoder_writable_plane(extent offset pitch width rows base packet readable) -> low step
-  let fits relation
+  let relation
   guard 0 < width, 0 < rows
   fits = byte_rows_within(offset, extent, width, rows, pitch)?
   guard fits == 1
@@ -24,6 +24,5 @@ fn decoder_writable_plane(extent offset pitch width rows base packet readable) -
   return address, stride
 
 fn decoder_planes_disjoint(left lwidth lpitch right rwidth rpitch rows)
-  let relation
   relation = byte_rows_relation(left, lwidth, rows, lpitch, right, rwidth, rows, rpitch)?
   guard relation < 2

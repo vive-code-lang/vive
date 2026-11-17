@@ -76,7 +76,6 @@ private fn ima_nibble(edit predictor index, code)
   done:
 
 private fn ima_channel(src, edit dst, channel channels n offset stride)
-  let predictor
   header = channel <<% 2
   invoke read_le16(src, header, predictor) ?
   index_at = header +% 2

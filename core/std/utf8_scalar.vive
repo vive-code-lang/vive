@@ -19,7 +19,6 @@ fn utf8_scalar_value(edit scalar) -> value
 
 # The first byte occupies the high end of wire, as in a byte-vector window.
 fn utf8_scalar_encode(edit scalar) -> wire width
-  let code
   code = utf8_scalar_value(edit scalar)?
   if code < 128
     wire = code <<% 56
@@ -54,14 +53,13 @@ fn utf8_scalar_encode(edit scalar) -> wire width
 # Unicode White_Space in Rust 1.88 includes vertical tab, NEL and the
 # nonbreaking spaces. The narrower ASCII predicate has a different set.
 fn utf8_scalar_is_whitespace(edit scalar) -> yes
-  let code
   code = utf8_scalar_value(edit scalar)?
   if code < 128
     guard code != 32 else space
     distance = code -% 9
     return distance < 5
   if code < 0x2000
-    guard code != 0x85, code != 0xa0 else space
+    guard !(code in [0x85, 0xa0]) else space
     return code == 0x1680
   guard code > 0x200a else space
   distance = code -% 0x2028

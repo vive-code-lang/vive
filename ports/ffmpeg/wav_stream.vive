@@ -20,8 +20,7 @@ fn wav_stream_start(src:bytes) -> remaining
 # seen is a bitset in the same order. A finite RIFF must contain each
 # complete chunk, including its mandatory padding, before the next header.
 fn wav_stream_chunk(src:bytes, left seen) -> action length pad next flags
-  available = src.len
-  if available == 0
+  if src.len == 0
     guard seen == 3
     if left != 0
       guard left == 0xffffffffffffffff
@@ -64,7 +63,7 @@ fn wav_stream_chunk(src:bytes, left seen) -> action length pad next flags
 # Check data length before publishing anything. IMA accepts a shorter final
 # block only in whole four-byte channel groups.
 fn wav_eof_linear(tag)
-  guard tag != 1, tag != 6 else accept
+  guard !(tag in [1, 6]) else accept
   guard tag == 7
   accept:
 

@@ -98,11 +98,9 @@ private fn mkv_lace_table(edit dst, edit cursor, sizes:span, mode emit, edit tot
       guard chunks < room
       octet = 255
       while chunks != 0
-        dst[cursor] = octet
-        cursor += 1
+        write dst[edit cursor] u8(octet)
         chunks -= 1
-      dst[cursor] = remainder
-      cursor += 1
+      write dst[edit cursor] u8(remainder)
       goto next
     if i == 0
       value = size
@@ -122,7 +120,6 @@ private fn mkv_lace_table(edit dst, edit cursor, sizes:span, mode emit, edit tot
 # Produce the prefix; packet payloads follow verbatim without being copied
 # into this staging array. Only key frames receive the keyframe bit.
 fn mkv_block_prefix(edit dst, edit sizes:span, track pts base key mode) -> written
-  let relative
   guard 1 <= track, key <= 1
   relative = mkv_relative(pts, base)?
   width = 0
@@ -143,8 +140,7 @@ fn mkv_block_prefix(edit dst, edit sizes:span, track pts base key mode) -> writt
   flags = key << 7
   octets = mode << 1
   flags ^= octets
-  dst[cursor] = flags
-  cursor += 1
+  write dst[edit cursor] u8(flags)
   emit = 1
   mkv_lace_table(edit dst, edit cursor, sizes, mode, emit, edit total)?
   written = cursor

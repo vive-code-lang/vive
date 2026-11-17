@@ -88,14 +88,11 @@ private fn chunk_mut_visit<P,T,V>(edit iter, back, edit visitor)
     pack(bounds, first, end)
     fail
 
-fn slice_chunk_by_mut_next<P,T,V>(edit iter, edit visitor)
-  invoke chunk_mut_visit(iter, 0, visitor) ?
-
-fn slice_chunk_by_mut_next_back<P,T,V>(edit iter, edit visitor)
-  invoke chunk_mut_visit(iter, 1, visitor) ?
+static for (operation, reverse) in [(slice_chunk_by_mut_next, 0), (slice_chunk_by_mut_next_back, 1)]
+  fn operation<P,T,V>(edit iter, edit visitor)
+    invoke chunk_mut_visit(iter, reverse, visitor) ?
 
 fn slice_chunk_by_mut_close<P,T>(take iter) -> data:buffer<T>, policy ! iter
-  let bounds:MutableGroupBounds
   unpack(iter, ..)
   drop(bounds)
 
@@ -115,8 +112,6 @@ private fn visit_child_groups<P,T,V>(edit child, edit policy, edit visitor, edit
   drop(view)
   fail
 
-fn slice_chunk_by_mut_visit<P,T,V>(edit child, edit policy, edit visitor)
-  visit_child_groups(.., 0) ?
-
-fn slice_chunk_by_mut_visit_back<P,T,V>(edit child, edit policy, edit visitor)
-  visit_child_groups(.., 1) ?
+static for (operation, reverse) in [(slice_chunk_by_mut_visit, 0), (slice_chunk_by_mut_visit_back, 1)]
+  fn operation<P,T,V>(edit child, edit policy, edit visitor)
+    visit_child_groups(.., reverse) ?

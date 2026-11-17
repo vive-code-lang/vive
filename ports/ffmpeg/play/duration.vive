@@ -69,8 +69,7 @@ fn play_duration(src:bytes) -> micros
   suffix:
   unit = 1000000
   if pos != stop
-    byte = src[pos]
-    pos += 1
+    read src[edit pos] u8(byte)
     if byte != 115
       if byte == 109
         unit = 1000

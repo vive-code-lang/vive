@@ -143,7 +143,7 @@ private fn stable_run_end<P,T>(edit data, edit policy, val first end) -> stop ba
 # Merge original positions through one shared view; equal keys take the
 # left input first. No element moves while comparison can still refuse.
 private fn stable_merge_indices<P,T>(edit data, edit policy, edit src dst:owner, val first middle end)
-  let left right order
+  let order
   i = first
   j = middle
   out = first
@@ -210,7 +210,6 @@ private fn stable_index_plan<P,T>(edit data, edit policy, edit p q:owner, val n)
 
 # The plan maps destination to source. A cycle of k owners takes k-1 swaps.
 private fn stable_apply<T>(edit child, edit p, val n)
-  let source
   first = 0
   while first < n
     at = first
@@ -320,7 +319,6 @@ private fn cached_order_plan<K>(edit keys:Vector<KeyValue<K,CacheUnit>>) -> plan
   pack(plan, direction, indices)
 
 private fn apply_cached_plan<T>(edit child, take plan)
-  let direction, indices:owner
   unpack(plan, direction, indices)
   if direction != 2
     drop(indices)
@@ -422,7 +420,7 @@ private fn cached_word_at(edit keys, val i) -> value
 arithmetic wrapping
 
 private fn cached_word_indices(edit keys) -> p
-  let seed key count index
+  let key index
   buffer.len(n, keys)
   guard n <= 9223372036854775679 else refused
   bins = n + n

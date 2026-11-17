@@ -27,15 +27,13 @@ private fn qtrle_group(src, dst, source at visible bits big)
   pos = source
   out = at
   packed_byte:
-  byte = src[pos]
-  pos += 1
+  read src[edit pos] u8(byte)
   shift = 8
   pixel:
   shift -= bits
   index = byte >> shift
   index &= mask
-  dst[out] = index
-  out += 1
+  write dst[edit out] u8(index)
   left -= 1
   if left != 0
     guard shift == 0 -> packed_byte, pixel
@@ -110,8 +108,7 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
   line:
   guard row != end else finish
   guard pos < stop
-  skip = src[pos]
-  pos += 1
+  read src[edit pos] u8(skip)
   if skip == 0
     guard pos == stop
     goto finish
@@ -119,15 +116,13 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
   guard col <= groups
   command:
   guard pos < stop
-  op = src[pos]
-  pos += 1
+  read src[edit pos] u8(op)
   if op == 255
     row += 1
     goto line
   guard op == 0 else length
   guard pos < stop
-  skip = src[pos]
-  pos += 1
+  read src[edit pos] u8(skip)
   guard 0 < skip
   skip -= 1
   col += skip
@@ -141,8 +136,7 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
   remain = stop - pos
   guard 2 <= remain
   static for field in [skip, op]
-    field = src[pos]
-    pos += 1
+    read src[edit pos] u8(field)
   guard op != 0 else finish
   if skip >= 128
     guard seen != 0 else mono_first
@@ -210,7 +204,6 @@ fn qtrle_depth_pass(src, edit dst, width height pitch flipped depth big paint) -
   out = 0
 
 fn qtrle_depth(src, edit dst, width height pitch flipped depth big) -> out
-  let kind
   paint = 0
   kind = qtrle_depth_pass(src, edit dst, width, height, pitch, flipped, depth, big, paint)?
   if kind != 0

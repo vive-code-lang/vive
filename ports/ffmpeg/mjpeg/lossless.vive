@@ -5,25 +5,20 @@ places: word
 # T.81 Annex H. One signed Huffman residual reconstructs one transformed
 # sample. Coded padding remains in a small row ring until its MCU is done.
 private fn jpeg_lossless_address(edit state:owner, index x y, edit address)
-  let cols rows offset
   at = index +% 360
   offset = state[at]?
   at = index +% 364
   cols = state[at]?
   at = index +% 368
   rows = state[at]?
-  row = y % rows
-  address = row *% cols +% x +% offset
+  address = (y % rows) *% cols +% x +% offset
 
 private fn jpeg_lossless_predict(edit state ring:owner, index base x y, edit pred)
-  let start_y vf n code a b c precision pt
   at = 0
   start_y = state[85]?
-  n = state[67]?
-  if n != 1
+  if state[67]? != 1
     at = base +% 2
-    vf = state[at]?
-    start_y *%= vf
+    start_y *%= state[at]?
   if y == start_y
     if x == 0
       precision = state[11]?
@@ -74,7 +69,6 @@ private fn jpeg_lossless_predict(edit state ring:owner, index base x y, edit pre
 arithmetic wrapping
 
 fn jpeg_lossless_unit(src:bytes, edit state ring:owner, dst:mutbytes, index base x y, edit pos byte left)
-  let dc precision pt width height
   at = base + 4
   dc = state[at]?
   category = 0
@@ -125,7 +119,6 @@ fn jpeg_lossless_unit(src:bytes, edit state ring:owner, dst:mutbytes, index base
 # FFmpeg's 9-bit lossless RGB uses a reversible Y, B-G, R-G transform.
 # Its native packed views are BGR24 and ABGR. Alpha is the fourth component.
 fn jpeg_lossless_color(edit state ring:owner, dst:mutbytes, x y)
-  let n precision pt width
   at = 0
   n = state[2]?
   width = state[0]?
@@ -169,17 +162,14 @@ fn jpeg_lossless_color(edit state ring:owner, dst:mutbytes, x y)
     value = ring[at]?
     value <<= pt
     value &= 255
-    dst[address] = value
-    address += 1
+    write dst[edit address] u8(value)
   value = c1 + c2 - 512
   sar(value, value, 2, 64)
   green = c0 - value
   value = c1 + green & 255
-  dst[address] = value
-  address += 1
+  write dst[edit address] u8(value)
   value = green & 255
-  dst[address] = value
-  address += 1
+  write dst[edit address] u8(value)
   value = c2 + green & 255
   dst[address] = value
   done:

@@ -49,7 +49,7 @@ private fn mapped_field(sdl, at, edit bind:mutbytes, binding_at, edit records, r
 # collection definition. Scratch is 256 constructor bytes, 95 identity bytes,
 # three 36-byte member CIDs and the six literal bytes of the implicit name.
 private fn bind_collection(sdl, edit bind records scratch identity member_cids:mutbytes, docid_name:bytes) -> written record_bytes
-  let collection_at collection_width next bound stored following copied size packed_size
+  let collection_at collection_width next bound stored copied size
   invoke sdl_collection_header(sdl, 0, collection_at, collection_width, pos) ?
   schema_field(docid_name, 0, 1, records, 0, .., member_cids[0,36], record_at) ?
   bind.u16be[1] = 0x0111

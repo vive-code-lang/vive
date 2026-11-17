@@ -2,8 +2,7 @@
 # FFmpeg libavcodec/vp9_parser.c: one byte determines both public fields.
 fn vp9_frame_class(packet:bytes) -> profile key:word
   stage(results)
-  n = packet.len
-  guard n <= 268435391
+  guard packet.len <= 268435391
   first = packet[0]
   profile = first >> 5 & 1
   high = first >> 3 & 2

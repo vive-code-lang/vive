@@ -22,8 +22,7 @@ fn pn_seed(version name root_cid root field_cid field:bytes, edit scratch output
   invoke genesis_identity(root, scratch[34,136], scratch[170,151]) else bad_root
   pn_equal(root_cid, scratch[170,36]) else bad_root
   pn_genesis_link(.., scratch[0,34], scratch[1025,208], scratch[641,384], linked, link_width) else invalid
-  claimed = field_cid.len
-  guard claimed == link_width else bad_link
+  guard field_cid.len == link_width else bad_link
   if link_width == 0
     n = field.len
     guard n == 0 else bad_link

@@ -63,7 +63,7 @@ fn mov_sizes(src, compact) -> count fixed bits
     goto done
   guard compact == 1
   depth = src[7]
-  guard depth != 4, depth != 8 else permitted
+  guard !(depth in [4, 8]) else permitted
   guard depth == 16
   permitted:
   sample = 0
@@ -84,16 +84,14 @@ arithmetic wrapping
 fn mov_stsc(src, index) -> first samples
   at = index * 12 + 8
   static for field in [a, n]
-    field = src.u32be[at]
-    at += 4
+    read src[edit at] u32be(field)
   desc = src.u32be[at]
   guard 0 < a, 0 < n, desc == 1
   return a, n
 
 fn mov_runs(src, index) -> count value
   at = index * 8 + 8
-  n = src.u32be[at]
-  at += 4
+  read src[edit at] u32be(n)
   v = src.u32be[at]
   guard 0 < n
   return n, v
@@ -120,8 +118,7 @@ fn mov_edit(src, index) -> duration media_time
     need = n * 12 + 8
     guard size == need
     at = index * 12 + 8
-    d = src.u32be[at]
-    at += 4
+    read src[edit at] u32be(d)
     t = src.u32be[at]
     t <<= 32
     sar(t, t, 32, 64)
@@ -132,16 +129,13 @@ fn mov_edit(src, index) -> duration media_time
   guard size == need
   at = index * 20 + 8
   static for field in [d, t]
-    field = src.u64be[at]
-    at += 8
+    read src[edit at] u64be(field)
   check:
-  rate = src.u32be[at]
-  guard rate == 0x10000
+  guard src.u32be[at] == 0x10000
   return d, t
 
 fn mov_video_desc(src) -> width height
-  reference = src.u16be[6]
-  guard reference == 1
+  guard src.u16be[6] == 1
   read src[24] u16be(w, h)
   guard 0 < w, 0 < h
   return w, h
@@ -163,8 +157,7 @@ fn mov_descriptor(src, at limit) -> tag body end
   remaining = 4
   octet:
   guard pos < limit
-  b = src[pos]
-  pos += 1
+  read src[edit pos] u8(b)
   digit = b & 127
   n <<= 7
   n += digit

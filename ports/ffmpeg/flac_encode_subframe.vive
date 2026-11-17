@@ -128,8 +128,7 @@ private fn enc_next(x order, edit h0 h1 h2 h3) -> z
   h3 = c
   static for (offset, source, target) in [(0, x, a), (2, b, z), (3, c, z), (4, d, z)]
     select.eq(z, order, offset, source, target)
-  enc_fold(z) -> done, impossible
-  done:
+  enc_fold(z) else impossible
   return
   impossible:
   drop(z)

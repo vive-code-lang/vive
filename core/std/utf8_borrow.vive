@@ -9,7 +9,6 @@ places view:BorrowedStr@data
 places data:bytes
 
 fn utf8_from_bytes(edit data) -> view ! valid:word, error:word
-  let first
   utf8_validate(data, ..) ?
   first = 0
   pack(view, first, valid)
@@ -22,7 +21,6 @@ fn utf8_borrow_len(data, edit view) -> size
     size = stop - first
 
 fn utf8_borrow_is_empty(data, edit view) -> empty
-  let size
   size = utf8_borrow_len(data, edit view)?
   empty = size == 0
 

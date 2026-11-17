@@ -3302,5 +3302,50 @@
       "inventory": "docs/artifacts/inventories/private-word-inference-linux-20261117.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "logical-surface-collections-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-collections-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 66868,
+      "source_revision": "c49ee7a635173d04a17215f578526e080685c770"
+    }
+  ],
+  "logical-surface-cursors-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-cursors-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 49697,
+      "source_revision": "361425a2ef6aa5be32e82ae593805b5f42bcd656"
+    }
+  ],
+  "logical-surface-settlement-20261117": [
+    {
+      "asset": "logical-surface-settlement-20261117.tar.gz",
+      "tag": "evidence-2026-11-05",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 2180,
+      "source_revision": "9789c2d0edae185538fdbc4f323ad06bf5c378f8"
+    }
+  ],
+  "logical-surface-adjacent-values-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-adjacent-values-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 56211,
+      "source_revision": "20fdfd8344d0c85d317b17a77584e988a0aeba21"
+    }
+  ],
+  "logical-surface-provider-fields-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-provider-fields-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 189135,
+      "source_revision": "92de4397bb05257a9a5ab6f608aae60e59e13238"
+    }
   ]
 }

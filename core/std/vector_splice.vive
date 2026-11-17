@@ -66,13 +66,10 @@ fn vector_splice_len<T>(edit splice:ref<VectorSplice<T>>) -> count
 
 places splice:VectorSplice<T>
 
-fn vector_splice_next<T>(edit splice) -> item:T
-  with edit splice as drain other cut mode
-    vector_drain_next(..) ?
-
-fn vector_splice_next_back<T>(edit splice) -> item:T
-  with edit splice as drain other cut mode
-    vector_drain_next_back(..) ?
+static for (operation, worker) in [(vector_splice_next, vector_drain_next), (vector_splice_next_back, vector_drain_next_back)]
+  fn operation<T>(edit splice) -> item:T
+    with edit splice as drain other cut mode
+      worker(..) ?
 
 fn vector_splice_finish_empty<T>(take splice) -> vec:Vector<T> ! splice
   let recovered:Vector<T>

@@ -1,5 +1,17 @@
 # Specification changes
 
+## Draft 229 / contract 241 — logical foreign bindings and record destructuring
+
+S-FRAME-001 admits a private C symbol with the same signature, ordered vacant places and exit payloads as an authored procedure. Failure-only outputs can inherit their place type. Unpacking a locally declared record can bind a fresh place at its field type. Static families accept quoted byte literals and multiline rows. Core continues to enforce the declaring-module grant, foreign ABI, transfer mode, field ownership and exit occupancy.
+
+## Draft 228 / contract 240 — projection through local record aliases
+
+S-FRAME-001 resolves the fields of mobile records and resources and previously declared local aliases to those types. A generic alias substitutes its arguments into the underlying fields and variant payloads. Core checks the same places and ownership transfers.
+
+## Draft 227 / contract 239 — advancing field cursors
+
+S-FRAME-001 allows ordered packed field reads and writes to advance a mutable word offset after each successful access. A refusal publishes exactly the processed prefix and its endpoint. The existing Core byte operation establishes that each accepted endpoint fits a word.
+
 ## Draft 226 / contract 238 — integrated frame calls and owning aliases
 
 Combine explicit frame-call spelling from peer draft225 with the independently qualified exact provider-alias addition. Preserve their distinct admission profiles and source/runtime pins; no native owning ABI or default convention change follows.
@@ -4259,3 +4271,9 @@ Interface review at `f75ca7aa5d6b494342d7cd255949a3c898827bd0`: Reviewed combine
 Interface review at `65c137e4fffd885dc7c0e30bf66456ec9c8014f8`: Review declared frame calls with explicit outcomes or forwarded places.
 
 Interface review at `679d4868282634c4d4f16e3729ad4d5a79230cc4`: Reviewed integrated explicit frame-call resolution and exact owning-provider aliases; preserve all source-pinned runtime cohorts and ABI boundaries
+
+Interface review at `92bd466ce9179154ec38369b5087af696d81da10`: Review the ordered field cursor and per-field failure publication in S-FRAME-001
+
+Interface review at `9789c2d0edae185538fdbc4f323ad06bf5c378f8`: Review field projection for local mobile resources and record aliases in S-FRAME-001
+
+Interface review at `92de4397bb05257a9a5ab6f608aae60e59e13238`: Review logical provider frames, typed destructuring and static byte families

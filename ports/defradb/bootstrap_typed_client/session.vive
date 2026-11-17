@@ -9,14 +9,14 @@ places: word
 # Only the checked program decides whether a response represents an accepted
 # mutation. A replayed read or refused operation invalidates the journal.
 private fn record_action(mode op, response:bytes) -> action
-  guard mode != 0, mode != 4 else answer
+  guard !(mode in [0, 4]) else answer
   bytes.read(reason, response, 0, u16be) else failed
   guard reason == 0 else not_mutation
-  guard op != 1, op != 3, op != 4, op != 6, op != 7, op != 8, op != 9, op != 11, op != 12, op != 14 else mutation
-  guard op != 15, op != 17, op != 18, op != 20, op != 24 else mutation
+  guard !(op in [1, 3, 4, 6, 7, 8, 9, 11, 12, 14]) else mutation
+  guard !(op in [15, 17, 18, 20, 24]) else mutation
   guard op == 25 else not_mutation
   mutation:
-  guard mode != 1, mode != 3 else replayed
+  guard !(mode in [1, 3]) else replayed
   return 2
   not_mutation:
   if mode != 1
@@ -30,7 +30,7 @@ private fn record_action(mode op, response:bytes) -> action
   action = 1
 
 private fn dispatch(mode, edit registry:TypedRegistry, edit receipts:slots<PackedBytes>, edit natural:slots<NaturalCollection>, edit body:bytes, edit scratch out:mutbytes) -> size effective
-  let ignored reply
+  let ignored
   bytes.load(version, body, 0) else other
   guard version == 1 else other
   bytes.load(op, body, 1) else other
@@ -48,8 +48,7 @@ private fn dispatch(mode, edit registry:TypedRegistry, edit receipts:slots<Packe
     guard op <= 34 else unavailable
     if op == 32
       reply = apply_natural(mode, edit natural, op, edit body, edit scratch, edit out)?
-      reason = out.u16be[0]
-      guard reason != 0 else group_done
+      guard out.u16be[0] != 0 else group_done
       invoke store_group_control(35, 0, ignored) ?
       goto group_done
     invoke canonical_group_request(op, body, out, reply) ?
@@ -99,11 +98,10 @@ fn session_apply(edit state:slots<ClientState>, mode, edit body:bytes, edit scra
 # Framed clients use reason 7 for both absent and deleted point mutations.
 private fn frame_point_status(body:bytes, out:mutbytes)
   bytes.read(command, body, 0, u16be) else done
-  guard command != 0x0114, command != 0x0118 else retired
+  guard !(command in [0x0114, 0x0118]) else retired
   guard command == 0x0119 else done
   retired:
-  reason = out.u16be[0]
-  guard reason == 20 else done
+  guard out.u16be[0] == 20 else done
   out.u16be[0] = 7
   done:
 

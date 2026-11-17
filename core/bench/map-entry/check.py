@@ -19,7 +19,7 @@ MASK = (1 << 64) - 1
 
 def expected(n, target, mode, retry, deny):
     table = {}
-    h, cap, attempts = 7, 8, 0
+    h, cap, attempts = 7, 0, 0
     events = []
 
     def allocate():
@@ -52,12 +52,10 @@ def expected(n, target, mode, retry, deny):
                     settle(item)
                     return True
                 assert allocate()
-            cap *= 2
+            cap = max(8, 2 * cap)
         table[rank] = item
         return True
 
-    if not allocate():
-        return False, 0, attempts, []
     built = all(place(i, i + 10) for i in range(n))
     if built:
         if mode == 2:
@@ -118,9 +116,10 @@ def reject(tmp):
         ('resource Pending tag:word\nproc bad in m:HashMap<word,Pending> ok - err -\n  drop m\n'
          '  return ok\nend', 'no implicit disposer'),
         ('proc bad in entry:MapVacant<word,word> value:word ok - err -\n'
-         '  locals view:ref<MapVacant<word,word>> key:ref<word> map:HashMap<word,word>\n'
+         '  locals view:ref<MapVacant<word,word>> key:ref<word> map:HashMap<word,word> observed:word\n'
          '  ref.local view entry\n  call map_vacant_key<word,word> view key else miss\n'
-         '  drop view\n  call map_vacant_insert<word,word> entry value map -> miss miss\n'
+         '  drop view\n  call map_vacant_insert<word,word> entry value map else refused\n'
+         '  ref.word observed key\n  fault\nrefused:\n  fault\n'
          'miss:\n  fault\nend', 'live read span or reference'),
     ]
     for body, reason in invalid:
@@ -132,7 +131,7 @@ def reject(tmp):
 def main(sanitize):
     assert digest([0,0]) == digest([1,1099511628275])
     with tempfile.TemporaryDirectory() as directory:
-        tmp = Path(directory)
+        tmp = Path(directory).resolve()
         reject(tmp)
         n, refs = check(HERE / 'pending.vive', 'entry_trace', cases(), expected, sanitize, tmp)
         keys = identity(tmp, sanitize)

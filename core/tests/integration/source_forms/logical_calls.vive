@@ -14,7 +14,8 @@ fn observe_choice(val x) -> first second ! first second
     return
   fail
 
-private record WordPair a:word b:word
+private mobile record PairStorage<A,B> a:A b:B
+type WordPair = PairStorage<word,word>
 
 fn bump(edit pair:WordPair) -> marker:word
   on fail return 7
@@ -52,6 +53,13 @@ fn read_field_prefix(src:bytes, edit at) -> first second ! first second
   first = 91
   second = 92
   read src[at] u16le(at) u16le(first) u16le(second)
+
+fn read_cursor(src:bytes, edit at) -> first second ! first second
+  first, second = 91, 92
+  read src[edit at] u8(first) u16be(second)
+
+fn write_cursor(dst:mutbytes, edit at)
+  write dst[edit at] u8(17) u16be(at)
 
 fn cycle_words(val x) -> first second
   first = x

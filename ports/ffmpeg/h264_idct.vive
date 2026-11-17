@@ -56,7 +56,7 @@ private fn add_pixel(edit pixels:mutbytes, at residual)
 
 signature idct_signature(edit pixels block:mutbytes, stride) -> out
 fn h264_idct_add: idct_signature
-  let origin bias a b c d
+  let origin a b c d
   geometry(..) ?
   pos = 0
   coefficient(.., bias) ?
@@ -92,7 +92,6 @@ fn h264_idct_add: idct_signature
   return 16
 
 fn h264_idct_dc_add: idct_signature
-  let origin dc
   geometry(..) ?
   pos = 0
   coefficient(.., dc) ?

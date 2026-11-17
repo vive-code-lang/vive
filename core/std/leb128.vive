@@ -8,8 +8,7 @@ fn uleb32_write(dst:mutbytes, offset value:word) -> next:word
   byte = remaining & 0x7f
   if remaining >= 0x80
     byte |= 0x80
-    dst[at] = byte
-    at +%= 1
+    write dst[edit at] u8(byte)
     remaining >>= 7
     goto group
   dst[at] = byte

@@ -18,7 +18,6 @@ arithmetic wrapping
 
 # A Vorbis vendor or comment is a little-endian length followed by bytes.
 private fn flac_string(src, edit pos, stop) -> text
-  let n
   guard pos <= stop
   left = stop - pos
   guard 4 <= left
@@ -104,7 +103,7 @@ private fn flac_mask_number: mask_signature
   mask = value
 
 private fn flac_comment_layout(src, edit pos, stop channels, edit mask)
-  let item count candidate
+  let candidate
   item = flac_string(src, edit pos, stop)?
   drop(item)
   guard 4 <= (stop - pos)
@@ -113,8 +112,7 @@ private fn flac_comment_layout(src, edit pos, stop channels, edit mask)
   next:
   guard count != 0 else done
   item = flac_string(src, edit pos, stop)?
-  flac_mask_comment(src, item, pos, channels, candidate) -> recognized, skip
-  recognized:
+  flac_mask_comment(src, item, pos, channels, candidate) else skip
   # FFmpeg joins duplicate comment values with a semicolon; its integer
   # parser therefore sees only the first nonempty mask value.
   guard candidate != 0 else done
@@ -138,8 +136,7 @@ fn flac_channel_mask(src, channels) -> out
   pos = 42
   next:
   if (header & 128) == 0
-    header = src[pos]
-    pos += 1
+    read src[edit pos] u8(header)
     bytes.read(len, src, pos, u24be) ?
     pos += 3
     guard len <= (n - pos)

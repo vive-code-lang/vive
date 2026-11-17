@@ -27,8 +27,7 @@ private fn mc_span(plane:bytes, origin stride rows cols unit)
   pitch = 0 - stride
   select.lt(room, stride, 0x8000000000000000, room, origin)
   select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
-  q = room / last
-  guard q >= pitch
+  guard (room / last) >= pitch
   done:
 
 # Source support grows by one column/row only for a nonzero phase on that axis.
@@ -37,7 +36,7 @@ private fn mc_geometry(stride depth width height x y avg) -> unit cols rows sx s
   bit = 1 << depth
   bit &= 0x5700
   guard bit != 0
-  guard width != 2, width != 4 else sample_unit
+  guard !(width in [2, 4]) else sample_unit
   guard width == 8
   sample_unit:
   select.eq(u, depth, 8, 1, 2)
@@ -119,7 +118,7 @@ private fn mc_pack_store(plane:mutbytes, at length value)
 # For integer motion, copy or rounded-average whole native samples in a word.
 # The lane mask blocks bits from crossing a pixel boundary during the shift.
 private fn mc_integer(source, edit target, edit so doff, stride width height unit avg)
-  let a b
+  let b
   bytes = width *% unit
   length = min(bytes, 8)
   select.eq(mask, unit, 1, 0x7f7f7f7f7f7f7f7f, 0x7fff7fff7fff7fff)
@@ -154,7 +153,7 @@ arithmetic wrapping
 
 # Distinct reference and output planes keep their original borrow modes.
 fn h264_mc_chroma(source, edit target, edit so doff, stride depth width height x y avg) -> out
-  let unit cols rows sx sy a b c d value
+  let unit cols rows sx sy a b c d
   unit, cols, rows, sx, sy = mc_geometry(stride, depth, width, height, x, y, avg)?
   mc_span(source, so, stride, rows, cols, unit)?
   mc_span(target, doff, stride, height, width, unit)?
@@ -189,7 +188,7 @@ fn h264_mc_chroma(source, edit target, edit so doff, stride depth width height x
 # Interleaved field views can share an allocation. A single exclusive plane
 # preserves per-pixel read/write order even when their physical extents intersect.
 fn h264_mc_chroma_shared(edit plane:mutbytes, so doff stride depth width height x y avg) -> out
-  let unit cols rows sx sy a b c d value
+  let unit cols rows sx sy a b c d
   unit, cols, rows, sx, sy = mc_geometry(stride, depth, width, height, x, y, avg)?
   mc_span(plane, so, stride, rows, cols, unit)?
   mc_span(plane, doff, stride, height, width, unit)?

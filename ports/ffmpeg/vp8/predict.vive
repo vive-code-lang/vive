@@ -29,8 +29,7 @@ private fn vp8_edges(img:bytes, edge:mutbytes, stride x y dim)
     at = row * stride + x - 1
     value = img[at]
     save_left:
-    edge[n] = value
-    n += 1
+    write edge[edit n] u8(value)
   until n >= dim
   if y == 0
     value = 127

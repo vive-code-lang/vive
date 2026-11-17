@@ -57,7 +57,6 @@ private fn set_zero_heads(edit meta, mask)
     i += 1
 
 fn set_clear<K>(edit set)
-  let cells meta mask
   unpack(set, ..)
   slots.len(live, cells)
   if live != 0
@@ -178,11 +177,10 @@ fn set_contains<K>(edit set, edit query:K) -> found
       found = 0
 
 fn set_insert<K>(edit set, take item) -> inserted ! item
-  let cells, meta, mask top free hash
+  let hash
   unpack(set, ..)
   value.hash(hash, item)
-  set_find(.., i) -> duplicate, absent
-  duplicate:
+  set_find(.., i) else absent
   drop(item)
   inserted = 0
   goto done
@@ -226,7 +224,7 @@ fn set_insert<K>(edit set, take item) -> inserted ! item
 private record HashSetReturned<K> replaced:word key:K
 
 fn set_replace<K>(edit set, take key) ! returned:HashSetReturned<K>
-  let cells, meta, mask, top, free, hash, pred, i, old:K, replaced, inserted, cap, at, link
+  let cells, meta, mask, free, hash, pred, i, old:K, inserted
   unpack(set, ..)
   value.hash(hash, key)
   if try set_find(.., key, hash, pred, i)
@@ -263,7 +261,6 @@ fn set_replace<K>(edit set, take key) ! returned:HashSetReturned<K>
   fault()
 
 fn set_replace_result<K>(take returned:HashSetReturned<K>) -> key ! key
-  let replaced
   unpack(returned, ..)
   if replaced != 0
     return
@@ -283,7 +280,6 @@ private fn set_unlink_at<K>(edit cells, edit meta, edit free, pred, edit slot, l
   fault()
 
 private fn set_take_at<K>(edit set, pred, edit slot) -> stored
-  let cells, meta, mask top free
   unpack(set, ..)
   at = mask + 1 + slot
   if try set_unlink_at(.., at, stored)
@@ -309,7 +305,7 @@ fn set_cursor<K>(take set) -> cursor ! set
   pack(cursor, ..)
 
 fn set_cursor_next<K>(take cursor) -> visit:HashSetVisit<K> ! cursor
-  let set, cells, meta, mask top free i, key
+  let set, cells, meta, mask top free, key
   unpack(cursor, set, i)
   unpack(set, ..)
   scan:
@@ -339,7 +335,6 @@ fn set_visit_close<K>(take visit:HashSetVisit<K>) -> cursor ! visit
     fail
 
 fn set_cursor_close<K>(take cursor) -> set ! cursor
-  let next
   unpack(cursor, ..)
 
 # A predicate scan owns the set. Its probe lends the key from the actual slot.
@@ -348,7 +343,6 @@ private record HashSetFilter<K> set:HashSet<K> bucket:word pred:word
 private record HashSetProbe<K> scan:HashSetFilter<K> slot:word link_cell:word
 
 fn set_filter<K>(take set) -> scan ! set
-  let cells, meta, mask top free
   unpack(set, ..)
   slots.len(live, cells)
   bucket = mask + 1
@@ -358,7 +352,7 @@ fn set_filter<K>(take set) -> scan ! set
   pack(scan, ..)
 
 fn set_filter_next<K>(take scan) -> probe ! scan
-  let set, cells, meta, mask top free bucket link
+  let link
   unpack(scan, ..)
   unpack(set, ..)
   dirs = mask + 1
@@ -395,7 +389,6 @@ fn set_filter_item<K>(edit probe:ref<HashSetProbe<K>>) -> item:ref<K>@probe
   fault()
 
 fn set_filter_keep<K>(take probe) -> scan ! scan
-  let set, bucket pred slot link_cell
   unpack(probe, ..)
   unpack(scan, ..)
   pack(scan, .., link_cell)
@@ -411,7 +404,6 @@ fn set_filter_take<K>(take probe) -> scan, item ! probe
   fault()
 
 fn set_filter_close<K>(take scan) -> set ! set
-  let bucket pred
   unpack(scan, ..)
 
 # Lazy binary operations keep both arenas alive. The first pass visits the
@@ -633,7 +625,6 @@ private record HashSetIntoIter<K> cells:slots<K> next:word
 
 # Only the key backing is needed once lookup and mutation are finished.
 fn set_into_iter<K>(take set) -> iter:HashSetIntoIter<K> ! set
-  let cells, meta, mask top free
   unpack(set, ..)
   drop(meta)
   next = 0

@@ -78,8 +78,7 @@ private fn mkv_avc_sets(src, edit at, end, edit count, nalType)
   while count != 0
     room = end - at
     guard 2 <= room
-    len = src.u16be[at]
-    at += 2
+    read src[edit at] u16be(len)
     room = end - at
     guard 0 < len, len <= room
     first = src[at]

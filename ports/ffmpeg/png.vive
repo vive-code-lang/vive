@@ -16,7 +16,6 @@ private fn png_row_shape(n capacity kind bpp)
 # Paeth chooses the closer neighbour on either side of the upper-left
 # value. Comparing 3*c with a+b+min or a+b+max avoids signed subtraction.
 private fn png_paeth(edit a b c) -> prediction
-  let lo hi sum triple near_hi near_lo
   lo = min(a, b)
   hi = max(a, b)
   sum = a +% b
@@ -30,7 +29,6 @@ places src:bytes
 places dst:mutbytes
 
 private fn png_pixel(kind, edit left above corner value)
-  let prediction
   if kind != 0
     if kind == 1
       prediction = left
@@ -50,7 +48,6 @@ private fn png_pixel(kind, edit left above corner value)
 # An empty previous view denotes the first row. For all other rows the
 # filtered source, prior reconstructed row and output are disjoint loans.
 private fn png_general(edit src previous:bytes, edit dst, edit kind bpp) -> written
-  let n cap previous_n limit lane i left above corner value
   n = src.len
   cap = dst.len
   png_row_shape(n, cap, ..) ?
@@ -117,12 +114,10 @@ private map png_copy u8 u8 png_identity
 
 # Add the first n residual bytes into an initialized plane.
 private fn png_add_plane(edit src, edit dst, n)
-  let i limit a b out
   limit = n -% (n & 7)
   i = 0
   group:
-  guard i < limit -> full, tail_test
-  full:
+  guard i < limit else tail_test
   bytes.read(a, src, i, u64le) ?
   bytes.read(b, dst, i, u64le) ?
   png_add8(.., out) ?
@@ -144,7 +139,7 @@ private fn png_add_plane(edit src, edit dst, n)
 # Reconstruct eight adjacent bytes using a parallel prefix sum. The carry
 # contains the last bpp reconstructed bytes, oldest at its low end.
 private fn png_sub(edit src, edit dst, n, edit bpp)
-  let i limit carry shift back last a b x y distance
+  let y
   limit = n -% (n & 7)
   shift = bpp <<% 3
   back = 64 -% shift
@@ -152,8 +147,7 @@ private fn png_sub(edit src, edit dst, n, edit bpp)
   carry = 0
   i = 0
   group:
-  guard i < limit -> full, tail_test
-  full:
+  guard i < limit else tail_test
   bytes.read(a, src, i, u64le) ?
   invoke png_add8(a, carry, x) ?
   drop(a)
@@ -184,7 +178,7 @@ private fn png_sub(edit src, edit dst, n, edit bpp)
     goto tail_test
 
 fn png_unfilter(edit src previous:bytes, edit dst, edit kind bpp) -> written
-  let n cap prev scratch
+  let scratch
   n = src.len
   cap = dst.len
   png_row_shape(n, cap, ..) ?
@@ -196,8 +190,7 @@ fn png_unfilter(edit src previous:bytes, edit dst, edit kind bpp) -> written
   guard kind == 1 -> sub, other_prior
   other_prior:
   if kind != 2
-    guard kind == 4 -> paeth, predict
-    paeth:
+    guard kind == 4 else predict
     guard prev == 0 -> sub, predict
     predict:
     guard prev == n else fallback
@@ -221,7 +214,6 @@ fn png_unfilter(edit src previous:bytes, edit dst, edit kind bpp) -> written
   png_general(..) ?
 
 fn png_unfilter_inplace(edit src, edit row:mutbytes, edit kind bpp) -> written
-  let n cap
   n = src.len
   cap = row.len
   png_row_shape(n, cap, ..) ?

@@ -13,8 +13,7 @@ end
 
 fn dnxhd_frame_size(cid width height:word) -> size:word
   index = cid -% 1235
-  invoke dnxhd_frame_blocks(index) -> classic, hr
-  classic:
+  invoke dnxhd_frame_blocks(index) else hr
   guard 0 < index
   size = index <<% 12
   return

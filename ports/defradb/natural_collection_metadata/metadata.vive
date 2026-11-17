@@ -31,7 +31,7 @@ private fn metadata_field_id(records, ordinal, edit out, at) -> next
 
 # Ordinal zero is the implicit ID. User ordinals follow SDL declaration order.
 private fn metadata_field(layout records, ordinal, edit out, at) -> next
-  let pos name_at name_len tag
+  let name_at name_len tag
   metadata_literal(4, .., pos) ?
   after = metadata_field_id(records, ordinal, edit out, pos)?
   drop(pos)
@@ -60,7 +60,7 @@ private fn metadata_user_order(layout) -> first second
   select.eq(second, order, 2, 1, 2)
 
 private fn metadata_users(layout records, edit out, at) -> next
-  let first second after
+  let first second
   count = layout[0]
   out[at] = 44
   pos = at + 1
@@ -74,7 +74,6 @@ private fn metadata_users(layout records, edit out, at) -> next
   next = metadata_field(layout, records, second, edit out, pos)?
 
 private fn metadata_collection(name layout records:bytes, edit out) -> written
-  let pos after
   invoke metadata_literal(0, out, 0, pos) ?
   after = metadata_copy(name, edit out, pos)?
   static for index in [1, 2]

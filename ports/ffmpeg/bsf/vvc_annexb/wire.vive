@@ -7,15 +7,13 @@ places: word
 places src:bytes
 
 fn vvc_annexb_existing(src) -> pass
-  n = src.len
-  if n < 23
+  if src.len < 23
     return 1
   pass = nal_start_coded(src)?
 
 # FFmpeg's bytestream2 integer reads return zero and consume a short tail.
 private fn octet(src, edit pos value)
-  bytes.load(value, src, pos) -> have, short
-  have:
+  bytes.load(value, src, pos) else short
   pos +%= 1
   return
   short:
@@ -23,8 +21,7 @@ private fn octet(src, edit pos value)
   value = 0
 
 private fn u16(src, edit pos value)
-  bytes.read(value, src, pos, u16be) -> have, short
-  have:
+  bytes.read(value, src, pos, u16be) else short
   pos +%= 2
   return
   short:
@@ -37,10 +34,10 @@ private fn skip(src, edit pos, size)
   if pos > n
     pos = n
 
-private foreign trusted nounwind proc log_ptl c ff_vive_vvc_ptl in job:word format:word depth:word constraints:word profile:word level:word flags:word width:word height:word rate:word ok = err =
-private foreign trusted nounwind proc log_array c ff_vive_vvc_array in job:word kind:word count:word ok = err =
-private foreign trusted nounwind proc bad_type c ff_vive_vvc_bad_type in job:word kind:word ok = err =
-private foreign trusted nounwind proc grow_header c ff_vive_vvc_grow_header in job:word at:word size:word used:word failure?:word ok = err = failure
+extern c log_ptl(job format depth constraints profile level flags width height rate) = ff_vive_vvc_ptl
+extern c log_array(job kind count) = ff_vive_vvc_array
+extern c bad_type(job kind) = ff_vive_vvc_bad_type
+extern c grow_header(job at size used) ! failure = ff_vive_vvc_grow_header
 
 private fn vvc_ptl(src, edit pos, job)
   static for field in [format, depth, constraints, profile, level, flags, width, height, rate, profiles]
@@ -54,8 +51,7 @@ private fn vvc_ptl(src, edit pos, job)
   if constraints > 1
     size = constraints -% 1
     skip(src, edit pos, size)?
-  layers = format >> 4 & 7
-  if layers > 1
+  if (format >> 4 & 7) > 1
     # The original consumes the presence byte, but no sublayer level bytes.
     skip(src, edit pos, 1)?
   octet(src, edit pos, edit profiles)?
@@ -63,7 +59,7 @@ private fn vvc_ptl(src, edit pos, job)
   skip(src, edit pos, size)?
   static for field in [width, height, rate]
     u16(src, edit pos, edit field)?
-  invoke log_ptl(job, format, depth, constraints, profile, level, flags, width, height, rate) ?
+  log_ptl(..) ?
 
 private fn allowed(kind)
   if kind >= 12
@@ -94,10 +90,10 @@ fn vvc_annexb_config(src, job) -> width total status
     normal:
     u16(src, edit pos, edit count)?
     validate:
-    invoke log_array(job, kind, count) ?
+    log_array(..) ?
     allowed(kind) -> unit, invalid
     invalid:
-    invoke bad_type(job, kind) ?
+    bad_type(..) ?
     fail
     unit:
     if count != 0
@@ -107,8 +103,7 @@ fn vvc_annexb_config(src, job) -> width total status
       guard size <= room
       room = 0xffffffffffffffff -% used
       guard (size +% 68) <= room
-      invoke grow_header(job, pos, size, used, rc) -> append, failed
-      append:
+      grow_header(job, pos, .., rc) else failed
       pos +%= size
       used = used +% size +% 4
       count -%= 1
@@ -141,7 +136,7 @@ private fn has_irap(src, width) -> found
     return 1
   found = 0
 
-private foreign trusted nounwind proc grow_packet c ff_vive_vvc_grow_packet in job:word at:word size:word extra:word failure?:word ok = err = failure
+extern c grow_packet(job at size extra) ! failure = ff_vive_vvc_grow_packet
 
 # When any IRAP occurs, insert before the first non-AUD, including a picture
 # header or SEI that precedes the IRAP itself. Leave all leading AUDs in place.
@@ -159,8 +154,7 @@ fn vvc_annexb_packet(src, width extra_size job) -> status
     inject = 0
     grow:
     guard (size + 4 + extra) <= 0x7fffffff
-    invoke grow_packet(job, body, size, extra, rc) -> next, failed
-    next:
+    grow_packet(job, body, .., rc) else failed
     pos = body + size
   return 0
   failed:

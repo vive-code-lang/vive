@@ -19,7 +19,6 @@ private fn flac_end(src:bytes, edit pos) -> consumed
 # Undo interchannel decorrelation into the two private sample owners. Check
 # both complete planes before publishing a byte to the borrowed destination.
 private fn flac_stereo(edit a b:owner, count assignment bps)
-  let left
   # The two independent subframes already fit their coded precision.
   guard assignment != 1 else done
   span = 1 <<% bps
@@ -99,7 +98,6 @@ arithmetic wrapping
 # Independent surround channels arrive as whole subframes. Keep the interleaved
 # output private until every channel and the frame footer have been accepted.
 private fn flac_collect_plane(edit plane packed:owner, count channel channels)
-  let sample
   i = 0
   at = channel
   while i < count
@@ -135,7 +133,7 @@ private fn flac_surround(edit src:bytes, edit dst:mutbytes, edit pos block, chan
 # leaves the destination and both host result words untouched.
 fn flac_frame(edit src:bytes, edit dst:mutbytes, channels rate bps maxBlock) -> pcmBytes consumedBytes
   let block assignment strategy number first
-  let consumed, a b:owner
+  let a b:owner
   guard 4 <= bps, bps <= 32, 1 <= channels, channels <= 8, maxBlock <= 65535
   start = 0
   block, assignment, strategy, number, first = flac_parse_frame_header(src, start, channels, rate, bps, maxBlock)?

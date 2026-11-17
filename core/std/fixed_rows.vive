@@ -35,15 +35,11 @@ private fn next_width<W>(edit width, val bit) -> n
   n = old <<% 1
   n +%= bit
 
-fn width_even<W>(edit width) -> result:FixedWidth<WidthEven<W>>
-  let n
-  invoke next_width(width, 0, n) ?
-  pack(result, n)
-
-fn width_odd<W>(edit width) -> result:FixedWidth<WidthOdd<W>>
-  let n
-  invoke next_width(width, 1, n) ?
-  pack(result, n)
+static for (operation, Kind, value) in [(width_even, WidthEven, 0), (width_odd, WidthOdd, 1)]
+  fn operation<W>(edit width) -> result:FixedWidth<Kind<W>>
+    let n
+    invoke next_width(width, value, n) ?
+    pack(result, n)
 
 fn fixed_array<W,T>(edit width, take data:Vector<T>) -> array:FixedArray<W,T> ! data
   let n
@@ -123,8 +119,7 @@ fn row_vector_push<W,T>(edit table:RowVector<W,T>, take row:FixedArray<W,T>) ! r
       buffer.reserve(data, size) else restore
     vector_append(data, items) else restore
     release:
-    buffer.release_empty(items) -> added, release
-    added:
+    buffer.release_empty(items) else release
     rows +%= 1
     return
     restore:
@@ -133,6 +128,5 @@ fn row_vector_push<W,T>(edit table:RowVector<W,T>, take row:FixedArray<W,T>) ! r
     fail
 
 fn vector_into_flattened<W,T>(take table:RowVector<W,T>) -> flat:Vector<T>
-  let width:FixedWidth<W>, rows
   unpack(table, flat, ..)
   drop(width)

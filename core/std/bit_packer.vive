@@ -65,5 +65,4 @@ fn bits_le_finish(edit dst:mutbytes, take writer) -> bytes ! writer
     return next
 
 fn bits_le_cancel(take writer)
-  let next cache held
   unpack(writer, ..)

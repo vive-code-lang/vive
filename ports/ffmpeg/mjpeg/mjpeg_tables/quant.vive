@@ -27,7 +27,7 @@ fn jpeg_quant_header(src:bytes) -> action wide id
   done:
   return code, precision, table
 
-private foreign trusted nounwind proc zero c ff_vive_jpeg_quant_zero in job:word used:word explode:word ok = err =
+extern c zero(job used explode) = ff_vive_jpeg_quant_zero
 
 fn jpeg_quant_values(src:bytes, dst:mutbytes, wide big explode job) -> used scale refused
   pos = 0
@@ -35,11 +35,9 @@ fn jpeg_quant_values(src:bytes, dst:mutbytes, wide big explode job) -> used scal
   i = 0
   repeat
     if wide == 0
-      value = src[pos]
-      pos +%= 1
+      read src[edit pos] u8(value)
       goto store
-    value = src.u16be[pos]
-    pos +%= 2
+    read src[edit pos] u16be(value)
     store:
     at = i <<% 1
     if big == 0

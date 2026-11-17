@@ -41,8 +41,7 @@ private fn bsf_copy(src:bytes, dst:mutbytes)
   if size != 0
     repeat
       value = src[i]
-      dst[i] = value
-      i += 1
+      write dst[edit i] u8(value)
     until i >= size
 
 fn bsf_prepend(extra packet, edit dst:mutbytes) -> used

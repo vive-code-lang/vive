@@ -141,15 +141,13 @@ fn bmp_encode_palette(src:bytes, edit dst, fmt big)
 # Both views name the same input plane with the output packet excluded. A
 # codec allocator can put that packet in a stride gap between the input rows.
 fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at row stride height big16)
-  let count
   first = origin + ((height - 1) * pitch)
   pitch = 0 - pitch
   left = prefix.len
   right = suffix.len
   byte_rows_readable(first, left, suffix_at, right, row, height, pitch)?
   guard row <= stride
-  cap = dst.len
-  rows = cap / stride
+  rows = dst.len / stride
   guard height <= rows
   pad = stride - row
   guard pad == 0, big16 == 0 else init
@@ -172,8 +170,7 @@ fn bmp_encode_rows(prefix suffix:bytes, edit dst, origin, edit pitch, suffix_at 
     pair:
     guard at < end else padding
     value = dst.u16be[at]
-    dst.u16le[at] = value
-    at += 2
+    write dst[edit at] u16le(value)
     goto pair
     # BMP alignment leaves at most three trailing bytes. Fill just that suffix.
     padding:

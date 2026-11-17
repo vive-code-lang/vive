@@ -98,11 +98,9 @@ fn ogg_register(page:bytes, table:mutbytes, rows serial mode wanted best) -> nex
   scan:
   if i != rows
     at = i << 4
-    seen = table.u64le[at]
-    if seen != serial
+    if table.u64le[at] != serial
       at += 8
-      prior = table.u64le[at]
-      if prior != 0
+      if table.u64le[at] != 0
         index += 1
       i += 1
       goto scan
@@ -137,8 +135,7 @@ fn ogg_register(page:bytes, table:mutbytes, rows serial mode wanted best) -> nex
   take = 1
   store:
   at = rows << 4
-  table.u64le[at] = serial
-  at += 8
+  write table[edit at] u64le(serial)
   table.u64le[at] = kind
   new_rows = rows + 1
   output:

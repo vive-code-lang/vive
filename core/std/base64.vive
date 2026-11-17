@@ -131,17 +131,14 @@ fn base64_store_prefix(dst, edit at, value count)
   guard size != 0 else done
   if size == 1
     datum = value >> 16
-    dst[at] = datum
-    at +%= 1
+    write dst[edit at] u8(datum)
     goto done
   datum = value >> 8
-  dst.u16be[at] = datum
-  at +%= 2
+  write dst[edit at] u16be(datum)
   guard size == 2 else third
   goto done
   third:
-  dst[at] = (value & 255)
-  at +%= 1
+  write dst[edit at] u8((value & 255))
   done:
 
 fn base64_full_from_bytes(src table) -> value
@@ -191,8 +188,7 @@ fn base64_decode_prefix(src, edit dst, table) -> consumed written
   limit = groups <<% 4
   bulk:
   guard pos < limit else next
-  base64_decode_four(src[pos,16], dst[out,12], table[0,256]) -> advance, next
-  advance:
+  base64_decode_four(src[pos,16], dst[out,12], table[0,256]) else next
   pos +%= 16
   out +%= 12
   goto bulk

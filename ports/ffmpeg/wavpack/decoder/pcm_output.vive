@@ -38,7 +38,6 @@ fn wv_clip_shift(edit value, hybrid minimum maximum post)
   value &= 0xffffffff
 
 fn wv_integer_sample(src, edit position, limit, edit sample, extra width mask_and mask_or, edit shift, hybrid, edit minimum maximum post, flags, edit checksum) -> value next crc
-  let low
   sample &= 0xffffffff
   declared = flags >> 13 & 31
   align = post -% declared

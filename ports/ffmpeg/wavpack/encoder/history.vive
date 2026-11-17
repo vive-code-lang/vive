@@ -8,7 +8,7 @@ places: word
 # FFmpeg sends each predictor history as a signed WavPack logarithm, then
 # immediately resumes encoding from the same quantized value as the decoder.
 private fn history_one(dst:mutbytes, edit pos, edit passes:mutbytes, source big)
-  let value log restore
+  let value
   read_u32_order(passes, source, ..) ?
   sign = value >> 31
   if sign != 0
@@ -88,8 +88,7 @@ fn wv_history_record(edit dst passes:mutbytes, count stride flags big) -> used
     a = row *% stride +% 16
     end = a +% 64
     while a < end
-      passes.u64le[a] = 0
-      a +%= 8
+      write passes[edit a] u64le(0)
     row +%= 1
   done:
   used = total

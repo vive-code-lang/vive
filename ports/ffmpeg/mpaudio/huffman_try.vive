@@ -7,7 +7,7 @@ places: word
 # share every bit of decoding logic. An incomplete read publishes the original
 # position and zero lanes, permitting the caller's explicit recovery policy.
 fn mp3_huff_try(src:bytes, start limit book) -> complete next values
-  let pos x
+  let pos
   guard start <= limit, book < 34
   if book < 32
     mp3_huff_pair(.., pos, x, y) else incomplete

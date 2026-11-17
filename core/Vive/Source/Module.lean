@@ -8,7 +8,7 @@ import Vive.Surface.Frame.Family
 namespace Vive.Source
 
 private def logicalHead (s : Substring) :=
-  ["fn ","private fn ","policy fn "].any fun k => (s.dropPrefix? k.toSubstring).isSome
+  ["fn ","private fn ","policy fn ","extern "].any fun k => (s.dropPrefix? k.toSubstring).isSome
 
 /-- Plain files avoid signature collection entirely. A logical procedure may
     call a later definition, so bind its frame before lowering its body. -/
@@ -40,7 +40,7 @@ private def callables (source : String) (file : Option String) (exportedOnly := 
     let slice : Substring := ⟨source,pos,stop⟩
     pos := ⟨stop.byteIdx+1⟩
     line := line+1
-    if exportedOnly && (slice.dropPrefix? "private ".toSubstring).isSome then continue
+    if exportedOnly && ["private ","extern "].any (fun k => (slice.dropPrefix? k.toSubstring).isSome) then continue
     if isPlaceDeclaration slice then
       defaults ← Surface.Frame.Logical.placeTypes (file.getD "<source>") line slice.toString defaults
     else if (slice.dropPrefix? "signature ".toSubstring).isSome then
@@ -125,6 +125,9 @@ private def parseCoreBody (source : String) (file : Option String := none) (impo
       continue
     if current.isNone && logicalHead slice then
       let header ← Surface.Frame.Logical.header path file number slice.toString signatures defaults
+      if header.declaration.words.head? == some "foreign" then
+        result := {result with declarations := result.declarations.push {header.declaration with procedure := none}}
+        continue
       let start := pos
       let first := number + 1
       while !source.atEnd pos do

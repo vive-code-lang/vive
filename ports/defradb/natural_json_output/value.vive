@@ -8,7 +8,7 @@ private table control_escape u8
 end
 
 private table hex_digit u8
-  48 49 50 51 52 53 54 55 56 57 97 98 99 100 101 102
+  "0123456789abcdef"
 end
 
 places: word
@@ -36,14 +36,12 @@ signature string_signature(text:bytes, edit out, at) -> next
 arithmetic wrapping
 
 fn json_string_content: string_signature
-  let after
   n = text.len
   pos = at
   i = 0
   again:
   guard i < n else finish
-  ch = text[i]
-  i += 1
+  read text[edit i] u8(ch)
   if ch < 32
     short = ch
     invoke control_escape(short) ?
@@ -53,11 +51,10 @@ fn json_string_content: string_signature
   short = ch
   pair:
   short |= 0x5c00
-  out.u16be[pos] = short
-  pos += 2
+  write out[edit pos] u16be(short)
   goto again
   html:
-  guard ch != 38, ch != 60 else hex
+  guard !(ch in [38, 60]) else hex
   guard ch == 62 else separator
   hex:
   after = escaped_code(ch, out, pos)?
@@ -77,14 +74,12 @@ fn json_string_content: string_signature
   i += 2
   goto again
   copy:
-  out[pos] = ch
-  pos += 1
+  write out[edit pos] u8(ch)
   goto again
   finish:
   next = pos
 
 fn json_string: string_signature
-  let endpos
   valid_utf8(text)?
   out[at] = 34
   start = at + 1
@@ -109,8 +104,7 @@ fn json_integer(major argument, out, at) -> next
   repeat
     divmod(quotient, digit, magnitude, 10) ?
     digit += 48
-    out[pos] = digit
-    pos += 1
+    write out[edit pos] u8(digit)
     magnitude = quotient
   until 0 >= magnitude
   left = start
@@ -139,7 +133,7 @@ fn json_boolean(flag, out, at) -> next
   next = endpos + 1
 
 fn json_scalar_value(declared, data:bytes, edit out, at) -> next
-  let major argument payload
+  let major payload
   width = data.len
   major, argument, payload = read_head(data, 0)?
   if declared != 3

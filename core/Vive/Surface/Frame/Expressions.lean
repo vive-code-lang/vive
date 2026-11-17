@@ -474,7 +474,8 @@ def expressionInto (dest : String) : Compile Unit := do
 
 /-- Read or write consecutive byte fields. The starting offset is evaluated
     once. Each individual access can refuse after the preceding fields became
-    visible. A successful access proves that its end fits the view extent. -/
+    visible. An edited cursor advances after each successful field, whose
+    complete extent is already known to fit the view. -/
 def fieldSequence : Compile Unit := do
   let action ← take
   let reading := action.text == "read"
@@ -484,9 +485,20 @@ def fieldSequence : Compile Unit := do
   expect "["
   let e ← syntaxP Surface.expression
   expect "]"
-  let start ← match e with
-    | .literal .. => expressionValue e
-    | _ => do
+  let cursor ← match e with
+    | .unary op arg => do
+      if op.text != "edit" then pure none else
+        let .name n := arg | problem op "an advancing offset must be a word place"
+        if (← get).logical.any (·.readOnly.contains n.text) then
+          problem n "advancing an input offset requires an edit parameter"
+        let place ← resolve n.text
+        unless (← placeType place) == some "word" do problem n "expected a word offset"
+        pure (some place)
+    | _ => pure none
+  let start ← match cursor, e with
+    | some place, _ => pure place
+    | _, .literal .. => expressionValue e
+    | _, _ => do
       let slot ← freshWord
       expressionTo slot e
       pure slot
@@ -508,11 +520,13 @@ def fieldSequence : Compile Unit := do
           problem field "assignment requires an edit parameter"
         let n ← resolve field.text
         let n ← if (← get).types.contains n then pure n else declare field "word"
+        if cursor == some n then problem field "the cursor and field destination must be distinct"
         emit field.toSite ["bytes.read",n,root,index,layout.text,"?"]
       else
         let v ← operand
         emit layout.toSite ["bytes.write",root,index,layout.text,v,"?"]
-      offset := offset + format.bytes
+      if cursor.isSome then emit layout.toSite ["add",start,start,toString format.bytes]
+      else offset := offset + format.bytes
       if ← accept ")" then break
       expect ","
     if ← accept ";" then break
@@ -556,6 +570,16 @@ private def guardPredicate (e : Expr) (refusal : List String) : Compile Unit := 
   let (predicate,negated) := match e with
     | .unary op inner => if op.text == "!" then (inner,true) else (e,false)
     | _ => (e,false)
+  if negated then
+    if let .call t args := predicate then
+      if t.text == "in []" then
+        if let ["else",target] := refusal then
+          let subject ← word args[0]!
+          for member in args.extract 1 args.size do
+            let next ← freshLabel
+            emit t.toSite ["eq",subject,← word member,"->",target,next]
+            mark t.toSite next
+          return
   if let .binary t lhs rhs := predicate then
     if let some cmp := comparison? t.text then
       let (op,x,y) := cmp.operands (← word lhs) (← word rhs)

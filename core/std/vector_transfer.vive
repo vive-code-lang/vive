@@ -11,8 +11,7 @@ private fn move_reserved<T>(take cursor:compact<T>, edit dst:Vector<T>) -> src:V
   put:
   buffer.put(dst, item) -> next, put
   close:
-  compact.close(src, cursor) -> done, close
-  done:
+  compact.close(src, cursor) else close
 
 fn vector_append<T>(edit vec donor:Vector<T>)
   let cursor:compact<T>

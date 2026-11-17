@@ -23,8 +23,7 @@ fn sun_index_byte(dst, index value depth)
     shift -= depth
     v = value >> shift
     v &= mask
-    dst[pixel] = v
-    pixel += 1
+    write dst[edit pixel] u8(v)
 
 fn sun_literals(src, edit dst, col len expand)
   let copied
@@ -84,13 +83,11 @@ fn sun_decode_row(src, edit dst, at held seed len pitch expand rle) -> next left
         goto loop
       drop(n)
       next += 1
-      tag = src[next]
-      next += 1
+      read src[edit next] u8(tag)
       value = 128
       left = tag + 1
       guard tag != 0 else loop
-      value = src[next]
-      next += 1
+      read src[edit next] u8(value)
       goto loop
     take = min(left, limit)
     sun_repeats(edit dst, col, len, expand, take, value)?
@@ -102,21 +99,16 @@ fn sun_token(dst, at value run) -> next
   stage(results)
   next = at
   guard 2 >= run, value != 128 else encoded
-  dst[next] = value
-  next += 1
+  write dst[edit next] u8(value)
   guard run != 1 else done
-  dst[next] = value
-  next += 1
+  write dst[edit next] u8(value)
   return
   encoded:
-  dst[next] = 128
-  next += 1
+  write dst[edit next] u8(128)
   tag = run - 1
-  dst[next] = tag
-  next += 1
+  write dst[edit next] u8(tag)
   guard tag != 0 else done
-  dst[next] = value
-  next += 1
+  write dst[edit next] u8(value)
   done:
 
 arithmetic checked
@@ -159,7 +151,7 @@ arithmetic wrapping
 # Keep the pending run between rows. The RLE writer repeats the last byte
 # into the file pad, whereas the raw writer emits a zero.
 fn sun_encode_row(src, edit dst, at value run rle) -> next saved held
-  let k copied span equal after
+  let copied equal after
   stage(results)
   len = src.len
   pad = len & 1
@@ -171,8 +163,7 @@ fn sun_encode_row(src, edit dst, at value run rle) -> next saved held
     invoke byte_copy_bulk(src, dst[next,len], copied) ?
     next += len
     guard pad != 0 else done
-    dst[next] = 0
-    next += 1
+    write dst[edit next] u8(0)
     return
   i = 0
   last = len - 1

@@ -17,7 +17,6 @@ private fn planar_coefficient(edit value cy, kind)
   value = 0 -% value
 
 fn sws_yuv_matrix(matrix range, edit kind) -> cy r b gu gv off
-  let mcy mr mb mgu mgv moff
   if matrix != 1
     guard matrix == 2 -> rec601, other
     other:
@@ -80,7 +79,6 @@ private fn planar_clip(edit value)
 arithmetic wrapping
 
 private fn planar_delta(edit c, sample) -> delta
-  let neutral
   delta = sample * c
   sar(delta, delta, 16, 64)
   sar(neutral, c, 9, 64)
@@ -89,7 +87,6 @@ private fn planar_delta(edit c, sample) -> delta
 # kind 0 is FFmpeg's integer lookup, 1 its AArch64 direct integer transform,
 # and 2 its full-chroma filtered transform. All return the same RGB word layout.
 fn sws_yuv_rgb(kind, edit y u v, cy, edit rv bu gu gv, off) -> rgb
-  let r g b t shift
   if kind != 0
     guard kind == 1 -> fast, full
   invoke planar_clip(u) ?
@@ -151,7 +148,6 @@ fn sws_yuv_rgb(kind, edit y u v, cy, edit rv bu gu gv, off) -> rgb
 arithmetic checked
 
 fn sws_rgb_write(dst:mutbytes, layout pos, edit rgb)
-  let red green blue
   if (layout & 1) != 0
     red = rgb >> 16
     green = rgb & 65280

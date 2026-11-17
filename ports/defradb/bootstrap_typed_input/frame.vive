@@ -5,7 +5,6 @@ places: word
 # One input view contains one kind byte and at most 64 payload bytes.
 # Ordinary refusal returns a reason. Unsupported kinds retain their tag.
 fn decode_field(edit frame:bytes) -> field:Field ! reason:word
-  let size tag payload bits
   size = frame.len
   guard size <= 65 else too_large
   bytes.load(tag, frame, 0) else malformed
@@ -31,8 +30,7 @@ fn decode_field(edit frame:bytes) -> field:Field ! reason:word
   invoke field_boolean(bits, field) else unavailable
   return
   text:
-  invoke field_text(frame[1,payload], 64, field) -> accepted, text_refused
-  accepted:
+  invoke field_text(frame[1,payload], 64, field) else text_refused
   return
   text_refused:
   invoke valid_utf8(frame[1,payload]) -> unavailable, malformed
@@ -53,8 +51,7 @@ fn decode_field(edit frame:bytes) -> field:Field ! reason:word
 # only when the destination is empty and in range.
 fn put_frame(edit doc:TypedDocument, edit slot, edit frame:bytes) ! reason:word
   let field:Field
-  decode_field(..) -> insert, refused
-  insert:
+  decode_field(..) else refused
   if try document_put(doc, slot, field)
     return
   drop(field)

@@ -32,7 +32,7 @@ fn deque_mut_slices_lengths<T>(edit pair:ref<DequeMutSlices<T>>) -> first second
     drop(field)
 
 private fn deque_mut_slice_open<T>(take pair, val side, val index) -> held:DequeMutSliceVisit<T>, item:T ! pair
-  let deq:Deque<T>, first, second, pos, entry:DequeEntry<T>
+  let pos, entry:DequeEntry<T>
   unpack(pair, ..)
   if side == 0
     guard index < first else refused
@@ -48,13 +48,10 @@ private fn deque_mut_slice_open<T>(take pair, val side, val index) -> held:Deque
   pack(pair, ..)
   fail
 
-fn deque_mut_first_open<T>(take pair, val index) -> held:DequeMutSliceVisit<T>, item:T ! pair
-  invoke deque_mut_slice_open(pair, 0, index, held, item) ?
-  return
-
-fn deque_mut_second_open<T>(take pair, val index) -> held:DequeMutSliceVisit<T>, item:T ! pair
-  invoke deque_mut_slice_open(pair, 1, index, held, item) ?
-  return
+static for (operation, value) in [(deque_mut_first_open, 0), (deque_mut_second_open, 1)]
+  fn operation<T>(take pair, val index) -> held:DequeMutSliceVisit<T>, item:T ! pair
+    invoke deque_mut_slice_open(pair, value, index, held, item) ?
+    return
 
 fn deque_mut_slices_put<T>(take held:DequeMutSliceVisit<T>, take item:T) -> pair ! held item
   let deq:Deque<T>
@@ -63,5 +60,4 @@ fn deque_mut_slices_put<T>(take held:DequeMutSliceVisit<T>, take item:T) -> pair
     pack(pair, ..)
 
 fn deque_mut_slices_close<T>(take pair) -> deq:Deque<T> ! pair
-  let first second
   unpack(pair, ..)

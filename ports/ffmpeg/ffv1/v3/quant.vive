@@ -38,7 +38,6 @@ private fn ffv3_quant_level(depth shape input) -> value
 
 # One table has five groups of 256 signed little-endian 16-bit entries.
 fn ffv3_quant_defaults(q:mutbytes, depth model)
-  let val
   guard model <= 1
   select.eq(levels, depth, 8, 11, 9)
   group = 0

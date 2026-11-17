@@ -24,8 +24,7 @@ private fn mp3_reorder_band(hybrid scratch:mutbytes, edit pos width)
     y = hybrid.u32le[b]
     z = hybrid.u32le[c]
     static for field in [x, y, z]
-      scratch.u32le[at] = field
-      at += 4
+      write scratch[edit at] u32le(field)
     static for field in [a, b, c]
       field += 4
     width -= 1
@@ -34,8 +33,7 @@ private fn mp3_reorder_band(hybrid scratch:mutbytes, edit pos width)
   at = 0
   repeat
     x = scratch.u32le[at]
-    hybrid.u32le[pos] = x
-    pos += 4
+    write hybrid[edit pos] u32le(x)
     at += 4
   until at >= end
 
@@ -104,7 +102,7 @@ arithmetic wrapping
 # A pure short block has no such boundary. Mixed short blocks have one,
 # including at 8 kHz, exactly as in FFmpeg's fixed scalar decoder.
 fn mp3_antialias_fixed(edit hybrid:mutbytes, block mixed big) -> boundaries
-  let x y mid
+  let x y
   guard block <= 3, mixed <= 1, big <= 1
   n = hybrid.len
   guard 2304 <= n

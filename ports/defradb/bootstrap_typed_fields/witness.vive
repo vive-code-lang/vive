@@ -24,8 +24,7 @@ private fn overwrite(dst:mutbytes, byte)
   n = dst.len
   i = 0
   while i < n
-    dst[i] = byte
-    i +%= 1
+    write dst[edit i] u8(byte)
 
 # Copy the source field into the second document, then clear the original.
 private fn copy_and_clear(edit first second:TypedDocument, edit at, edit scratch:mutbytes)

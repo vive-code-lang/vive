@@ -11,14 +11,12 @@ places: word
 private fn mp3_silent_spectrum(buf:mutbytes)
   at = 0
   repeat
-    buf.u32le[at] = 0
-    at +%= 4
+    write buf[edit at] u32le(0)
   until at >= 2304
 
 # Reorder and antialias admitted coefficients, then run the inverse hybrid
 # filterbank with the channel's previous overlap and the fixed MDCT window.
 private fn mp3_inverse(row:bytes, edit buf overlap sb:mutbytes, wins:bytes, edit tmp:mutbytes, rate concealed big)
-  let n
   block = row[8]
   mixed = row[9]
   if concealed == 0
@@ -86,10 +84,8 @@ fn mp3_hybrid_frame(packet quant side first second small shifts mantissas wins:b
 arithmetic wrapping
 
 private fn mp3_joint(side:bytes, at, rightSF:bytes, edit left right:mutbytes, rate lsf ext big)
-  let count
   i = at + 8
-  block = side[i]
-  i += 1
+  read side[edit i] u8(block)
   mixed = side[i]
   i = at + 6
   compression = side.u16le[i]

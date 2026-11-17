@@ -107,7 +107,7 @@ fn dvd_decode: dvd_signature
 arithmetic checked
 
 fn dvd_encode: dvd_signature
-  let lanes wire native sample
+  let lanes wire native
   if bits == 16
     tail = 1
     return dvd_s16(src, edit dst, big, tail)?
@@ -163,7 +163,6 @@ private fn bluray_lane(layout slot) -> lane
   lane = slot
 
 private fn bluray_transfer(src, edit dst, bits channels layout big encode) -> written
-  let lane
   guard 1 <= channels, channels <= 8
   if bits == 16
     wireWidth = 2

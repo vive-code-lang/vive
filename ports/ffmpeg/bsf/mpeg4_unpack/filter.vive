@@ -4,17 +4,17 @@ import wire.vive
 
 resource SavedVop handle:word
 
-private foreign trusted nounwind proc take c ff_vive_unpack_take in job:word raw?:word ok = raw err =
-private foreign trusted nounwind proc store c ff_vive_unpack_store in job:word raw:word ok = err =
-private foreign trusted nounwind proc release c ff_vive_unpack_release in raw:word ok = err =
-private foreign trusted nounwind proc tail c ff_vive_unpack_tail in job:word at:word raw?:word error?:word ok = raw err = error
-private foreign trusted nounwind proc exchange c ff_vive_unpack_exchange in job:word raw:word next?:word size?:word ok = next size err =
-private foreign trusted nounwind proc truncate_packet c ff_vive_unpack_truncate in job:word at:word ok = err =
-private foreign trusted nounwind proc writable c ff_vive_unpack_writable in job:word at:word error?:word ok = err = error
-private foreign trusted nounwind proc notice c ff_vive_unpack_notice in job:word event:word count:word ok = err =
-private foreign trusted nounwind proc config_notice c ff_vive_unpack_config_notice in job:word ok = err =
-
 places: word
+
+extern c take(job) -> raw = ff_vive_unpack_take
+extern c store(job raw) = ff_vive_unpack_store
+extern c release(raw) = ff_vive_unpack_release
+extern c tail(job at) -> raw ! error = ff_vive_unpack_tail
+extern c exchange(job raw) -> next size = ff_vive_unpack_exchange
+extern c truncate_packet(job at) = ff_vive_unpack_truncate
+extern c writable(job at) ! error = ff_vive_unpack_writable
+extern c notice(job event count) = ff_vive_unpack_notice
+extern c config_notice(job) = ff_vive_unpack_config_notice
 
 places item:SavedVop
 
@@ -23,67 +23,61 @@ fn unpack_config(src:bytes, edit dst:mutbytes, job)
   marker, count, second = unpack_scan(src)?
   n = src.len
   if marker < n
-    invoke config_notice(job) ?
+    config_notice(..) ?
     unpack_clear_marker(dst, marker)?
 
 private fn pull(job) -> item
   let raw
-  invoke take(job, raw) ?
+  take(..) ?
   pack(item, raw)
 
 private fn save(job, take item)
-  let raw
   unpack(item, raw)
-  invoke store(job, raw) ?
+  store(..) ?
 
 private fn discard(take item)
-  let raw
   unpack(item, raw)
-  invoke release(raw) ?
+  release(..) ?
 
 fn unpack_flush(job)
   let item
-  pull(..) -> stored, empty
-  stored:
+  pull(..) else empty
   discard(item) -> empty, empty
   empty:
 
 fn unpack_packet(job size marker count second) -> status
   let item, raw incoming length
   if second < size
-    pull(..) -> replace, new_tail
-    replace:
+    pull(..) else new_tail
     event = 0
-    invoke notice(job, event, count) either
+    notice(..) either
     discard(item) -> new_tail, new_tail
     new_tail:
-    invoke tail(job, second, raw, status) -> acquired, failed
-    acquired:
+    tail(job, second, raw, status) else failed
     pack(item, raw)
     save(..) ?
     guard 2 < count else split
     event = 1
-    invoke notice(job, event, count) -> split, split
+    notice(..) -> split, split
     split:
     invoke truncate_packet(job, second) ?
     goto done
 
   guard count == 1 else marker_check
-  pull(..) -> handoff, marker_check
-  handoff:
+  pull(..) else marker_check
   unpack(item, raw)
-  invoke exchange(job, raw, incoming, length) ?
+  exchange(.., incoming, length) ?
   pack(item, incoming)
   if length <= 19
     event = 2
-    invoke notice(job, event, count) either
+    notice(..) either
     discard(item) -> done, done
   save(..) ?
   goto done
 
   marker_check:
   guard marker < size else done
-  invoke writable(job, marker, status) -> done, failed
+  writable(job, marker, status) -> done, failed
   done:
   status = 0
   failed:

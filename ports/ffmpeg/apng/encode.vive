@@ -39,7 +39,7 @@ fn apng_encode_control(edit dst, w h fw fh x y num den dispose blend seq default
 # Consume one chunk from a freshly encoded static frame. The initial image
 # retains IDAT and later frames prepend their next sequence number to fdAT.
 fn apng_encode_data(src:bytes, pos, edit dst, seq frame_data) -> next after written
-  let n data stop total
+  let data stop total
   invoke png_file_chunk(src, pos, kind, n, data, stop) ?
   following = seq
   if kind != 0x49444154

@@ -59,8 +59,7 @@ private fn amr_running_rate(size total count) -> sum blocks rate
   guard total < (0xffffffffffffffff -% size)
   bytes = total +% size
   frames = count +% 1
-  average = bytes / frames
-  rate = average *% 400
+  rate = (bytes / frames) *% 400
   sum = bytes
   blocks = frames
 
@@ -74,8 +73,7 @@ fn amr_packet(src:bytes, wide channels complete missing, edit rate, state:mutbyt
   next, channel, carry, duration = amr_frame_plan(src, wide, channels, cursor, saved, complete, missing)?
   guard complete == 0, next != missing else write
   read state[40] u64le(total, count)
-  amr_running_rate(next, .., updated) -> changed, write
-  changed:
+  amr_running_rate(next, .., updated) else write
   rate = updated
   write state[40] u64le(sum, blocks)
   write:

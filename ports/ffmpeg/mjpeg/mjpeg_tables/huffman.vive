@@ -19,8 +19,7 @@ fn jpeg_huff_header(src:bytes) -> action kind id count used
   table = tag & 15
   guard table < 4 else invalid
   repeat
-    value = src[pos]
-    total +%= value
+    total +%= src[pos]
     pos +%= 1
   until pos >= 17
   guard total <= 256, total <= (n -% pos) else invalid

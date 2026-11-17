@@ -269,7 +269,7 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   guard first <= end, end <= width, dir <= 3, srcNeg <= 1, dstNeg <= 1
   static for field in [srcPitch, dstPitch]
     guard field <= 0x80000000
-  guard unit != 6, unit != 8, unit != 12, unit != 16 else shape
+  guard !(unit in [6, 8, 12, 16]) else shape
   guard 0 < unit, unit <= 4
   shape:
   row = width * unit
@@ -312,7 +312,7 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   dstBase = k * dstPitch
   dstStep = 0 - dstPitch
   begin:
-  guard unit != 2, unit != 3, unit != 4 else small_tile
+  guard !(unit in [2, 3, 4]) else small_tile
   tile = 8
   goto begin_tiles
   small_tile:

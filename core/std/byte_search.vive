@@ -12,8 +12,7 @@ fn byte_find(src, start value) -> at
   pos = start
   scan:
   guard pos < n else absent
-  byte = src[pos]
-  if byte != value
+  if src[pos] != value
     pos +%= 1
     goto scan
   return pos
@@ -51,7 +50,6 @@ fn byte_trim_end(src, value) -> used
 # Return the last equal byte, or the view length. Each high bit in hits
 # marks an exactly equal lane. The masked addition cannot carry between bytes.
 fn byte_rfind(src, value) -> at
-  let hits
   n = src.len
   guard value < 256 else absent
   end = n

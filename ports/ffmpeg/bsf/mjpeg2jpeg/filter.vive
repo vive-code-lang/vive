@@ -4,45 +4,39 @@ import wire.vive
 resource JfifInput handle:word
 resource JfifOutput handle:word
 
-private foreign trusted nounwind proc fetch c ff_vive_jfif_fetch in job:word raw?:word error?:word ok = raw err = error
-private foreign trusted nounwind proc shape c ff_vive_jfif_shape in job:word skip?:word size?:word reason?:word ok = skip size reason err =
-private foreign trusted nounwind proc reserve c ff_vive_jfif_reserve in job:word size:word raw?:word error?:word ok = raw err = error
-private foreign trusted nounwind proc write c ff_vive_jfif_write in job:word skip:word ok = err =
-private foreign trusted nounwind proc copy_props c ff_vive_jfif_props in job:word error?:word ok = err = error
-private foreign trusted nounwind proc free_input c ff_vive_jfif_free in raw:word ok = err =
-private foreign trusted nounwind proc unref_output c ff_vive_jfif_unref in raw:word ok = err =
-private foreign trusted nounwind proc log_invalid c ff_vive_jfif_log in job:word reason:word ok = err =
-
 places: word
 
+extern c fetch(job) -> raw ! error = ff_vive_jfif_fetch
+extern c shape(job) -> skip size reason = ff_vive_jfif_shape
+extern c reserve(job size) -> raw ! error = ff_vive_jfif_reserve
+extern c write(job skip) = ff_vive_jfif_write
+extern c copy_props(job) ! error = ff_vive_jfif_props
+extern c free_input(raw) = ff_vive_jfif_free
+extern c unref_output(raw) = ff_vive_jfif_unref
+extern c log_invalid(job reason) = ff_vive_jfif_log
+
 private fn free(take item:JfifInput)
-  let raw
   unpack(item, raw)
-  invoke free_input(raw) ?
+  free_input(..) ?
 
 private fn discard(take item:JfifOutput)
-  let raw
   unpack(item, raw)
-  invoke unref_output(raw) ?
+  unref_output(..) ?
 
 fn jfif_filter(job) -> status
   let input:JfifInput, output:JfifOutput, raw skip size reason
-  invoke fetch(job, raw, status) -> received, done
-  received:
+  fetch(.., status) else done
   pack(input, raw)
-  invoke shape(job, skip, size, reason) -> valid, invalid
-  valid:
+  shape(..) else invalid
   if reason != 0
-    invoke log_invalid(job, reason) -> invalid, invalid
+    log_invalid(..) -> invalid, invalid
     invalid:
     status = 0 -% 1094995529
-    invoke unref_output(job) -> release, release
-  invoke reserve(job, size, raw, status) -> reserved, release
-  reserved:
+    unref_output(job) -> release, release
+  reserve(.., status) else release
   pack(output, raw)
-  invoke write(job, skip) -> copy, inconsistent
-  copy:
-  invoke copy_props(job, status) -> publish, failed
+  write(..) else inconsistent
+  copy_props(job, status) -> publish, failed
   inconsistent:
   status = 0 -% 1094995529
   failed:

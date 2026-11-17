@@ -56,7 +56,7 @@ private fn gif_graphics_control(body:bytes) -> alpha method
 arithmetic wrapping
 
 fn gif_next_image(src, start) -> descriptor alpha disposal eof
-  let next trans method
+  let trans method
   n = src.len
   at = start
   index = 256
@@ -64,13 +64,11 @@ fn gif_next_image(src, start) -> descriptor alpha disposal eof
   stop = 0
   blocks:
   guard at < n else end_stream
-  tag = src[at]
-  at += 1
+  read src[edit at] u8(tag)
   if tag != 44
     guard tag != 59 else end_stream
     guard tag == 33
-    label = src[at]
-    at += 1
+    read src[edit at] u8(label)
     size = src[at]
     guard label == 249, size == 4 else skip
     body = at + 1
@@ -123,8 +121,7 @@ fn gif_image_descriptor(src, start columns rows global, edit palette:mutbytes, b
   room = rows - y
   if height > room
     height = room
-  bits = src[at]
-  at += 1
+  read src[edit at] u8(bits)
   n = src.len
   guard at < n
   left = x

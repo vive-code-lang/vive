@@ -1,3 +1,4 @@
+import ../../../../core/std/crc32_step.vive
 places: word
 
 places src:bytes
@@ -11,19 +12,6 @@ private fn ffv1_swap32(v) -> out
   b <<%= 8
   out = a +% b +% (v >> 8 & 0xff00) +% (v >> 24)
 
-private fn ffv1_crc_entry(edit v)
-  tabulate(u32, 256)
-  v <<%= 24
-  n = 8
-  repeat
-    high = v & 0x80000000
-    v <<%= 1
-    if high != 0
-      v ^= 0x04c11db7
-    n -%= 1
-  until n == 0
-  v &= 0xffffffff
-
 fn ffv1_slice_crc(src, size ref) -> out
   len = src.len
   guard size <= len, ref <= 0xffffffff
@@ -32,7 +20,7 @@ fn ffv1_slice_crc(src, size ref) -> out
   while pos != size
     octet = src[pos]
     ix = crc >> 24 ^ octet
-    ffv1_crc_entry(edit ix)?
+    crc32_ieee_msb_entry(edit ix)?
     crc <<%= 8
     crc = (crc ^ ix) & 0xffffffff
     pos +%= 1
@@ -71,7 +59,7 @@ fn ffv1_slice_tail(src, end index version ec) -> start total payload
   return first, span, n
 
 fn ffv1_slice_seal(edit dst:mutbytes, payload index version ec ref) -> used
-  let tag checksum crc
+  let tag checksum
   size = dst.len
   guard payload <= size, ref <= 0xffffffff
   tag, checksum = ffv1_footer_words(index, version, ec)?
@@ -79,16 +67,13 @@ fn ffv1_slice_seal(edit dst:mutbytes, payload index version ec ref) -> used
   at = payload
   if tag != 0
     guard payload <= 0xffffff
-    dst.u24be[at] = payload
-    at += 3
+    write dst[edit at] u24be(payload)
   if checksum != 0
-    dst[at] = 0
-    at += 1
+    write dst[edit at] u8(0)
     crc = ffv1_slice_crc(dst, at, ref)?
     select.eq(mask, ref, 0, 0, 0x8cd88196)
     crc ^= mask
-    dst.u32le[at] = crc
-    at += 4
+    write dst[edit at] u32le(crc)
   used = at
 
 # Versions 3 and 4 locate every slice backwards, including slice zero.

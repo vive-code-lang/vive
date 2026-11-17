@@ -4,36 +4,35 @@ import header.vive
 
 resource WvFilePacket native:word
 
-private foreign trusted nounwind proc position c ff_vive_wvf_position in h:word pos?:word tag?:word ok = pos tag err =
-private record WvFileFetch count:word valid:word version:word seekable:word samples:word flags:word channels:word
-private foreign trusted nounwind proc fetch c ff_vive_wvf_fetch in h:word pos:word row?:WvFileFetch ok = row err =
-private foreign trusted nounwind proc fields c ff_vive_wvf_fields in h:word pos?:word size?:word samples?:word flags?:word pts?:word total?:word version?:word ok = pos size samples flags pts total version err =
-private foreign trusted nounwind proc diagnostic c ff_vive_wvf_log in h:word event:word detail:word ok = err =
-private foreign trusted nounwind proc skip c ff_vive_wvf_skip in h:word amount:word ok = err =
-private foreign trusted nounwind proc reserve c ff_vive_wvf_reserve in h:word size:word append:word offset?:word rc?:word ok = offset rc err =
-private foreign trusted nounwind proc payload c ff_vive_wvf_payload in h:word offset:word size:word rc?:word ok = rc err =
-private foreign trusted nounwind proc parameters c ff_vive_wvf_parameters in h:word body:word first:word valid?:word ok = valid err =
-private foreign trusted nounwind proc declare c ff_vive_wvf_stream in h:word version:word duration:word cookie:word precision:word start:word numerator:word rc?:word ok = rc err =
-private foreign trusted nounwind proc layout c ff_vive_wvf_layout in h:word channels?:word mask?:word ok = channels mask err =
-private foreign trusted nounwind proc assign_speakers c ff_vive_wvf_speakers in h:word mask:word ok = err =
-private foreign trusted nounwind proc assign_channels c ff_vive_wvf_channels in h:word count:word ok = err =
-private foreign trusted nounwind proc saved c ff_vive_wvf_saved in h:word present?:word end?:word seekable?:word ok = present end seekable err =
-private foreign trusted nounwind proc tags c ff_vive_wvf_tags in h:word count?:word ok = count err =
-private foreign trusted nounwind proc id3 c ff_vive_wvf_id3 in h:word ok = err =
-private foreign trusted nounwind proc restore c ff_vive_wvf_restore in h:word pos:word ok = err =
-private foreign trusted nounwind proc park c ff_vive_wvf_park in h:word pos:word firstdata:word kind:word ok = err =
-private foreign trusted nounwind proc recover c ff_vive_wvf_recover in h:word ok = err =
-private foreign trusted nounwind proc discard_saved c ff_vive_wvf_discard_saved in h:word ok = err =
-private foreign trusted nounwind proc release c ff_vive_wvf_release in h:word ok = err =
-private foreign trusted nounwind proc back c ff_vive_wvf_return in h:word ok = err =
-private foreign trusted nounwind proc publish c ff_vive_wvf_publish in h:word pos:word pts:word duration:word stream:word ok = err =
-
 places: word
+
+extern c position(h) -> pos tag = ff_vive_wvf_position
+private record WvFileFetch count:word valid:word version:word seekable:word samples:word flags:word channels:word
+extern c fetch(h pos) -> row:WvFileFetch = ff_vive_wvf_fetch
+extern c fields(h) -> pos size samples flags pts total version = ff_vive_wvf_fields
+extern c diagnostic(h event detail) = ff_vive_wvf_log
+extern c skip(h amount) = ff_vive_wvf_skip
+extern c reserve(h size append) -> offset rc = ff_vive_wvf_reserve
+extern c payload(h offset size) -> rc = ff_vive_wvf_payload
+extern c parameters(h body first) -> valid = ff_vive_wvf_parameters
+extern c declare(h version duration cookie precision start numerator) -> rc = ff_vive_wvf_stream
+extern c layout(h) -> channels mask = ff_vive_wvf_layout
+extern c assign_speakers(h mask) = ff_vive_wvf_speakers
+extern c assign_channels(h count) = ff_vive_wvf_channels
+extern c saved(h) -> present end seekable = ff_vive_wvf_saved
+extern c tags(h) -> count = ff_vive_wvf_tags
+extern c id3(h) = ff_vive_wvf_id3
+extern c restore(h pos) = ff_vive_wvf_restore
+extern c park(h pos firstdata kind) = ff_vive_wvf_park
+extern c recover(h) = ff_vive_wvf_recover
+extern c discard_saved(h) = ff_vive_wvf_discard_saved
+extern c release(h) = ff_vive_wvf_release
+extern c back(h) = ff_vive_wvf_return
+extern c publish(h pos pts duration stream) = ff_vive_wvf_publish
 
 arithmetic wrapping
 
 fn wv_file_packet_prefix(header:bytes, edit dst:mutbytes, payload)
-  let count
   size = header.len
   guard size == 32
   size = dst.len
@@ -48,11 +47,11 @@ places item:WvFilePacket
 # Header length and version failures are distinct from an AVIO error and an
 # APE tag marks the end of audio even when the underlying I/O can still read.
 private fn next_header(h eof invalid unsupported) -> status
-  let pos tag read valid version seekable samples flags channels scan, row:WvFileFetch
-  invoke position(h, pos, tag) ?
+  let pos tag scan, row:WvFileFetch
+  position(..) ?
   if tag != 0
     guard pos < tag else end
-  invoke fetch(h, pos, row) ?
+  fetch(..) ?
   unpack(row, read, ..)
   if read != 32
     guard read >= 0x8000000000000000 else end
@@ -76,49 +75,42 @@ private fn next_header(h eof invalid unsupported) -> status
   status = eof
 
 private fn drop_packet(take item)
-  let h
   unpack(item, h)
-  invoke release(h) ?
+  release(..) ?
 
 private fn return_partial(take item)
-  let h
   unpack(item, h)
-  invoke back(h) -> sent, refused
-  sent:
+  back(..) else refused
   return
   refused:
-  invoke release(h) either
+  release(..) either
   fail
 
 private fn save_first(take item, end firstdata kind)
-  let h
   unpack(item, h)
-  invoke park(h, end, firstdata, kind) -> sent, refused
-  sent:
+  park(h, end, ..) else refused
   return
   refused:
-  invoke release(h) either
+  release(..) either
   fail
 
 private fn put_packet(take item, pos pts samples)
-  let h
   unpack(item, h)
   duration = samples
   if samples > 0x7fffffff
-    invoke diagnostic(h, 2, samples) else refused
+    diagnostic(h, 2, samples) else refused
     duration = 0
-  invoke publish(h, pos, pts, duration, 0) -> sent, refused
-  sent:
+  publish(.., 0) else refused
   return
   refused:
-  invoke release(h) either
+  release(..) either
   fail
 
 # Initial short reads follow ffio_read_size. Secondary short reads in a multi-
 # block packet follow avio_read and return EOF. Both keep actual I/O errors.
 private fn read_payload(h offset size first eof invalid) -> status
   let rc
-  invoke payload(h, offset, size, rc) ?
+  payload(..) ?
   if rc != size
     if rc >= 0x8000000000000000
       if first != 0
@@ -134,7 +126,7 @@ private fn inspect(h offset first samples invalid) -> status
   let valid
   if samples != 0
     body = offset + 32
-    invoke parameters(h, body, first, valid) ?
+    parameters(..) ?
     guard valid == 1 else bad
   return 0
   bad:
@@ -142,11 +134,11 @@ private fn inspect(h offset first samples invalid) -> status
   status = invalid
 
 fn wv_file_open(h eof invalid unsupported external unknown) -> status
-  let item, rc pos size samples flags pts total version end tag present mark seekable count channels mask scan
+  let item, pos size samples flags pts total version end tag present mark seekable count channels mask scan
   headers:
   rc = next_header(h, eof, invalid, unsupported)?
   guard rc == 0 else failed
-  invoke fields(h, pos, size, samples, flags, pts, total, version) ?
+  fields(..) ?
   if samples == 0
     invoke skip(h, size) ?
     drop rc, pos, size, samples, flags, pts, total, version
@@ -161,7 +153,7 @@ fn wv_file_open(h eof invalid unsupported external unknown) -> status
     goto stream_parameters
   kind = 1
   amount = size + 32
-  invoke reserve(h, amount, 0, off, rc) else abandoned
+  reserve(h, amount, 0, off, rc) else abandoned
   guard rc == 0 else rejected
   drop(rc)
   read_payload(h, off, size, 1, .., rc) else abandoned
@@ -173,22 +165,22 @@ fn wv_file_open(h eof invalid unsupported external unknown) -> status
   guard rc == 0 else rejected
   select.eq(duration, total, 0xffffffff, unknown, total)
   drop(rc)
-  invoke declare(h, version, duration, 2, 64, 0, 1, rc) else abandoned
+  declare(.., 2, 64, 0, 1, rc) else abandoned
   guard rc == 0 else rejected
-  invoke layout(h, channels, mask) else abandoned
+  layout(..) else abandoned
   if mask == 0
-    invoke assign_channels(h, channels) else abandoned
+    assign_channels(h, channels) else abandoned
     goto after_layout
-  invoke assign_speakers(h, mask) else abandoned
+  assign_speakers(..) else abandoned
   after_layout:
-  invoke position(h, end, tag) else abandoned
-  invoke saved(h, present, mark, seekable) else abandoned
+  position(h, end, tag) else abandoned
+  saved(.., mark, seekable) else abandoned
   guard seekable != 0 else finish
   tags:
-  invoke tags(h, count) else abandoned
+  tags(..) else abandoned
   if count == 0
-    invoke id3(h) else abandoned
-  invoke restore(h, end) else abandoned
+    id3(..) else abandoned
+  restore(h, end) else abandoned
   finish:
   firstdata = pos + 32
   save_first(..) else external_result
@@ -203,25 +195,25 @@ fn wv_file_open(h eof invalid unsupported external unknown) -> status
   status = external
 
 fn wv_file_read(h eof invalid unsupported external) -> status
-  let item, rc pos size samples flags pts total version off now tag present end seekable
-  invoke saved(h, present, end, seekable) ?
+  let item, pos size samples flags pts total version off now tag present end seekable
+  saved(..) ?
   guard present != 0 else first
   invoke position(h, now, tag) ?
   if now != end
-    invoke discard_saved(h) ?
+    discard_saved(..) ?
     goto first
-  invoke recover(h) ?
+  recover(..) ?
   if present != 2
     identity = h
     pack(item, identity)
-    invoke fields(h, pos, size, samples, flags, pts, total, version) else abandoned
+    fields(..) else abandoned
     start = pos
     goto tail
     first:
     rc = next_header(h, eof, invalid, unsupported)?
     guard rc == 0 else failed
     drop(rc)
-  invoke fields(h, pos, size, samples, flags, pts, total, version) ?
+  fields(..) ?
   start = pos
   amount = size + 32
   invoke reserve(h, amount, 0, off, rc) ?
@@ -241,10 +233,10 @@ fn wv_file_read(h eof invalid unsupported external) -> status
     drop pos, size, samples, flags, pts, total, version
     next_header(.., rc) else abandoned
     guard rc == 0 else rejected
-    invoke fields(h, pos, size, samples, flags, pts, total, version) else abandoned
+    fields(..) else abandoned
     amount = size + 32
     drop(rc)
-    invoke reserve(h, amount, 1, off, rc) else abandoned
+    reserve(h, amount, 1, off, rc) else abandoned
     guard rc == 0 else rejected
     drop(rc)
     read_payload(h, off, size, 0, .., rc) else abandoned
@@ -268,9 +260,9 @@ fn wv_file_read(h eof invalid unsupported external) -> status
 
 fn wv_file_close(h)
   let present end seekable, item
-  invoke saved(h, present, end, seekable) ?
+  saved(..) ?
   if present != 0
-    invoke recover(h) ?
+    recover(..) ?
     identity = h
     pack(item, identity)
     invoke drop_packet(item) ?

@@ -167,8 +167,7 @@ private fn imdct36_band(edit hybrid buf out, win, edit tmp, big)
   s3 = 0
   butterfly:
   at = j << 4
-  a = tmp.u32le[at]
-  at += 4
+  read tmp[edit at] u32le(a)
   b = tmp.u32le[at]
   coeff = j
   invoke imdct_cos_high(coeff) ?
@@ -378,8 +377,7 @@ private fn imdct_limit(hybrid:bytes) -> count
   base = 2232
   scan:
   at -= 4
-  x = hybrid.u32le[at]
-  guard x == 0 else done
+  guard hybrid.u32le[at] == 0 else done
   guard at == base else scan
   bands -= 1
   guard bands != 2 else done
@@ -395,7 +393,6 @@ arithmetic checked
 # fixed window table has eight 40-word rows with frequency inversion
 # already folded into rows 4..7.
 fn mp3_imdct_fixed(edit hybrid buf out, wins:bytes, edit tmp, block mixed big) -> active
-  let limit
   guard block <= 3, mixed <= 1, big <= 1
   static for field in [hybrid, buf, out]
     n = field.len

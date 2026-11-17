@@ -107,8 +107,7 @@ fn gif_write_subblocks(src:bytes, edit dst) -> size
     take = n - at
     if take > 255
       take = 255
-    dst[out] = take
-    out += 1
+    write dst[edit out] u8(take)
     invoke byte_copy_into(src[at,take], dst[out,take]) ?
     at += take
     out += take
@@ -126,13 +125,11 @@ fn gif_transform_row(cur ref map:bytes, transparent, dst)
   while x < n
     value = cur[x]
     guard transparent < 256 else map_color
-    old = ref[x]
-    guard old == value else map_color
+    guard ref[x] == value else map_color
     value = transparent
     goto store
     map_color:
     guard tables != 0 else store
     value = map[value]
     store:
-    dst[x] = value
-    x += 1
+    write dst[edit x] u8(value)

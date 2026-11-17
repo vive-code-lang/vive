@@ -27,7 +27,7 @@ fn bmp_decode_header(src:bytes, logical) -> declared effective offset info width
   result = 4
   guard start < limit else publish
   if dib != 12
-    guard dib != 40, dib != 56, dib != 64, dib != 108 else wide
+    guard !(dib in [40, 56, 64, 108]) else wide
     result = 5
     guard dib == 124 else publish
     wide:
@@ -64,7 +64,7 @@ fn bmp_decode_format(bpp comp offset dib red green blue alpha) -> format status
     if bpp != 24
       guard bpp != 16 else depth16
       if bpp != 8
-        guard bpp != 4, bpp != 1 else indexed
+        guard !(bpp in [4, 1]) else indexed
         result = 10
         goto done
         indexed:
@@ -129,7 +129,7 @@ fn bmp_decode_layout(width height depth comp bytes) -> stride short
   row = bits +% 31 >> 5
   row <<%= 2
   missing = 0
-  guard comp != 1, comp != 2 else done
+  guard !(comp in [1, 2]) else done
   total = row *% height
   guard total > bytes else done
   missing = 1

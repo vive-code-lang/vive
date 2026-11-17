@@ -53,8 +53,7 @@ private fn annex_length(input, at, edit value next)
   let length after
   length, after = av1_obu_payload_size(input, at)?
   guard length <= 0xffffffff
-  octet = input[after - 1]
-  guard octet < 0x80
+  guard input[after - 1] < 0x80
   value = length
   next = after
 

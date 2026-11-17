@@ -69,8 +69,7 @@ private fn bmp_decode_row(src:bytes, edit dst:mutbytes, bpp big)
   shift = 7 -% bits
   color >>%= shift
   color &= 1
-  dst[i] = color
-  i +%= 1
+  write dst[edit i] u8(color)
   goto bit
   indexed:
   i = 0
@@ -81,8 +80,7 @@ private fn bmp_decode_row(src:bytes, edit dst:mutbytes, bpp big)
     select.eq(shift, bits, 0, 4, 0)
     color >>%= shift
     color &= 15
-    dst[i] = color
-    i +%= 1
+    write dst[edit i] u8(color)
   done:
 
 # Work in allocation offsets until the signed rows are proven readable. The
@@ -123,7 +121,7 @@ fn bmp_decode_rows(src:bytes, edit prefix suffix:mutbytes, origin, edit pitch, s
   y = 0
   while y < height
     line = stride
-    guard bpp != 1, bpp != 4 else source_row
+    guard !(bpp in [1, 4]) else source_row
     line = copy
     source_row:
     if first < left
@@ -150,8 +148,7 @@ fn bmp_alpha_present(src:bytes, edit first, pitch width height) -> found
   at = first + 3
   x = 0
   while x < width
-    byte = src[at]
-    guard byte == 0 else present
+    guard src[at] == 0 else present
     at += 4
     x += 1
   first += pitch

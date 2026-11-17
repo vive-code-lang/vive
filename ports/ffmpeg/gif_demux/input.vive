@@ -4,22 +4,22 @@ import ../gif_wire/fields.vive
 
 # Positive short reads return their exact byte count. The low-order available
 # octets are placed in the word; absent bytes are zero as in avio_rl16.
-private foreign trusted nounwind proc read c ff_vive_gifd_read in job:word count:word value?:word got?:word ok = value got err =
-private foreign trusted nounwind proc app_id c ff_vive_gifd_app_id in job:word recognized?:word got?:word ok = recognized got err =
-private foreign trusted nounwind proc block_window c ff_vive_gifd_block_window in job:word pending?:word ended?:word ok = pending ended err =
-private foreign trusted nounwind proc next c ff_vive_gifd_next in job:word value?:word ok = value err =
-private foreign trusted nounwind proc seekback c ff_vive_gifd_seekback in job:word count:word ok = err =
-private foreign trusted nounwind proc position c ff_vive_gifd_tell in job:word pos?:word ok = pos err =
-private foreign trusted nounwind proc seek c ff_vive_gifd_seek in job:word pos:word ok = err =
-private foreign trusted nounwind proc skip c ff_vive_gifd_skip in job:word count:word reached?:word ok = reached err =
-private foreign trusted nounwind proc open_stream c ff_vive_gifd_stream in job:word ok = err =
-private foreign trusted nounwind proc publish c ff_vive_gifd_publish in job:word width:word height:word aspect:word frames:word duration:word rate_num:word rate_den:word reduce:word ok = err =
-private foreign trusted nounwind proc loop_count c ff_vive_gifd_loop in job:word raw:word iters:word ok = err =
-private foreign trusted nounwind proc comment_start c ff_vive_gifd_comment_start in job:word ok = err =
-private foreign trusted nounwind proc comment_read c ff_vive_gifd_comment_read in job:word size:word ok = err =
-private foreign trusted nounwind proc comment_end c ff_vive_gifd_comment_end in job:word keep:word ok = err =
-
 places: word
+
+extern c read(job count) -> value got = ff_vive_gifd_read
+extern c app_id(job) -> recognized got = ff_vive_gifd_app_id
+extern c block_window(job) -> pending ended = ff_vive_gifd_block_window
+extern c next(job) -> value = ff_vive_gifd_next
+extern c seekback(job count) = ff_vive_gifd_seekback
+extern c position(job) -> pos = ff_vive_gifd_tell
+extern c seek(job pos) = ff_vive_gifd_seek
+extern c skip(job count) -> reached = ff_vive_gifd_skip
+extern c open_stream(job) = ff_vive_gifd_stream
+extern c publish(job width height aspect frames duration rate_num rate_den reduce) = ff_vive_gifd_publish
+extern c loop_count(job raw iters) = ff_vive_gifd_loop
+extern c comment_start(job) = ff_vive_gifd_comment_start
+extern c comment_read(job size) = ff_vive_gifd_comment_read
+extern c comment_end(job keep) = ff_vive_gifd_comment_end
 
 private fn signature(job) -> begin
   let b pos
@@ -34,7 +34,7 @@ private fn signature(job) -> begin
     guard window != 0x474946383761 else found
   until window == 0x474946383961
   found:
-  invoke position(job, pos) ?
+  position(..) ?
   sub(begin, pos, GifSignature.extent)
 
 private fn palette(job flags)
@@ -46,7 +46,7 @@ private fn palette(job flags)
 private fn blocks(job)
   let pending ended reached
   again:
-  invoke block_window(job, pending, ended) ?
+  block_window(..) ?
   guard ended != 1 else done
   drop(ended)
   if pending != 0
@@ -59,15 +59,14 @@ private fn blocks(job)
 
 resource Comment owner:word
 private fn close_comment(take token:Comment, keep)
-  let job
   unpack(token, job)
-  invoke comment_end(job, keep) ?
+  comment_end(..) ?
 private fn finish_comment(job, take token:Comment)
   let size
   block:
-  invoke read(job, 1, size, _) else stop
+  read(job, 1, size, _) else stop
   if size != 0
-    invoke comment_read(job, size) else stop
+    comment_read(..) else stop
     drop(size)
     goto block
   invoke close_comment(token, 1) ?
@@ -77,7 +76,7 @@ private fn finish_comment(job, take token:Comment)
   fail
 private fn comment(job)
   let token:Comment
-  invoke comment_start(job) ?
+  comment_start(..) ?
   owner = job
   pack(token, owner)
   finish_comment(..) ?
@@ -85,8 +84,7 @@ private fn comment(job)
 private fn graphic_control(job default_delay) -> elapsed
   let n data
   invoke read(job, 1, n, _) ?
-  eq(n, GifControlBody.extent) -> control, other
-  control:
+  eq(n, GifControlBody.extent) else other
   invoke read(job, 4, data, _) ?
   delay = data >> 8 & 65535
   select.eq(delay, delay, 0, default_delay, delay)
@@ -109,9 +107,8 @@ private fn application(job) -> stop
   invoke skip(job, n, _) ?
   goto tail
   identifier:
-  invoke app_id(job, recognized, got) ?
-  eq(got, GifAppId.extent) -> known, end_record
-  known:
+  app_id(..) ?
+  eq(got, GifAppId.extent) else end_record
   guard recognized == 1 else tail
   drop(n)
   invoke read(job, 1, n, _) ?
@@ -130,7 +127,7 @@ private fn application(job) -> stop
   stop = 1
 
 private fn scan(job default_delay gflags) -> frames ticks
-  let type subtype elapsed stop flags
+  let type subtype flags
   images = 0
   duration = 0
   palette(job, gflags)?
@@ -170,7 +167,7 @@ private fn scan(job default_delay gflags) -> frames ticks
   return images, duration
 
 fn gif_demux_header(job seekable default_delay)
-  let begin screen
+  let screen
   begin = signature(job)?
   invoke read(job, 7, screen, _) ?
   width = screen & 65535
@@ -178,7 +175,7 @@ fn gif_demux_header(job seekable default_delay)
   guard 0 < width, 0 < height
   flags = screen >> 32 & 255
   aspect = screen >> 48
-  invoke open_stream(job) ?
+  open_stream(..) ?
   if seekable == 0
     frames = 0
     duration = 0
@@ -197,4 +194,4 @@ fn gif_demux_header(job seekable default_delay)
   select.eq(num, duration, 0, 0, 100)
   reduce = 0
   store:
-  invoke publish(job, width, height, aspect, frames, duration, num, den, reduce) ?
+  publish(.., num, den, reduce) ?

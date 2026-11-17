@@ -89,15 +89,13 @@ fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout
     mask = layout
     invoke aiff_layout_tag(layout) ?
     invoke aiff_layout_mask(mask) ?
-    dst.u32be[pos] = 0x4348414e
-    pos += 4
+    write dst[edit pos] u32be(0x4348414e)
     dst.u32be[pos] = 12
     static for field in [layout, mask]
       pos += 4
       dst.u32be[pos] = field
     pos += 4
-    dst.u32be[pos] = 0
-    pos += 4
+    write dst[edit pos] u32be(0)
   aiff_copy(dst, pos, tags)?
   pos += n
   dst.u32be[pos] = 0x434f4d4d
@@ -106,8 +104,7 @@ fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout
     size = 24
   static for (offset, source, target) in [(4, size, channels), (2, frames, bits)]
     pos += offset
-    dst.u32be[pos] = source
-    pos += 4
+    write dst[edit pos] u32be(source)
     dst.u16be[pos] = target
   pos += 2
   exp = 16446
@@ -115,18 +112,9 @@ fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout
   while 0x8000000000000000 > mant
     mant <<= 1
     exp -= 1
-  dst.u16be[pos] = exp
-  pos += 2
-  dst.u64be[pos] = mant
-  pos += 8
+  write dst[edit pos] u16be(exp) u64be(mant)
   if version != 0x41494646
-    dst.u32be[pos] = tag
-    pos += 4
-    dst.u16be[pos] = 0
-    pos += 2
-  dst.u32be[pos] = 0x53534e44
-  pos += 4
-  dst.u32be[pos] = sound
-  pos += 4
+    write dst[edit pos] u32be(tag) u16be(0)
+  write dst[edit pos] u32be(0x53534e44, sound)
   dst.u64be[pos] = 0
   written = header

@@ -9,8 +9,7 @@ static for collection in [Deque, Vector]
 
 fn seq_init(%Deque.empty) -> %Deque
   index = 0
-  seq_with_capacity() -> ready, refused
-  ready:
+  seq_with_capacity() else refused
   return
   refused:
   clear(index)
@@ -136,16 +135,14 @@ fn vec_pop(%Vector)
   fail
 
 fn vec_get(%Vector)
-  guard index < length -> element, failed
-  element:
+  guard index < length else failed
   load(value, data, index) else failed
   return
   failed:
   fail
 
 fn vec_set(%Vector)
-  guard index < length -> element, failed
-  element:
+  guard index < length else failed
   store(data, index, value) else failed
   return
   failed:

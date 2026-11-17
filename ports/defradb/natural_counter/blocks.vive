@@ -6,9 +6,9 @@ import ../../../core/std/byte_copy.vive
 
 # delta, counter, data, nonce, links, name, link
 private table pn_key_byte u8
-  0x64 0x65 0x6c 0x74 0x61   0x63 0x6f 0x75 0x6e 0x74 0x65 0x72
-  0x64 0x61 0x74 0x61        0x6e 0x6f 0x6e 0x63 0x65
-  0x6c 0x69 0x6e 0x6b 0x73   0x6e 0x61 0x6d 0x65   0x6c 0x69 0x6e 0x6b
+  "deltacounter"
+  "datanonce"
+  "linksnamelink"
 end
 
 places: word
@@ -18,8 +18,7 @@ fn pn_keys(buffer:mutbytes)
   repeat
     value = at
     invoke pn_key_byte(value) ?
-    buffer[at] = value
-    at +%= 1
+    write buffer[edit at] u8(value)
   until at >= 34
 
 fn pn_equal(a b:bytes)
@@ -43,7 +42,7 @@ private fn pn_i64(body:bytes, at end) -> value
 # The stored delta is one signed CBOR integer inside a byte string. The nonce
 # is a separate signed integer. Canonical re-encoding checks the full envelope.
 fn pn_operands(field keys:bytes) -> delta nonce
-  let outer counter data inner end amount at token
+  let outer counter data inner end at
   invoke map_value(field, 0, keys[0,5], outer, end) ?
   drop(end)
   invoke map_value(field, outer, keys[5,7], counter, end) ?
@@ -68,8 +67,7 @@ private fn pn_child(root:bytes, links index, keys:bytes) -> name_at name_size fr
   invoke map_value(root, item, keys[30,4], link, end) ?
   frame, length = link_frame(root, link)?
   guard length == 36
-  prefix = root.u32be[frame]
-  guard prefix == 0x01711220
+  guard root.u32be[frame] == 0x01711220
   return text, width, frame
 
 # Authenticate the complete active genesis composite by rebuilding its canonical

@@ -27,7 +27,6 @@ private fn wv_unary(data, edit pos) -> value
 
 # A unary extension stores the leading one implicitly.
 private fn wv_run(data, edit pos, limit n) -> value
-  let low
   if n < 2
     guard pos <= limit
     return n
@@ -38,7 +37,7 @@ private fn wv_run(data, edit pos, limit n) -> value
   value = low | (1 << width)
 
 private fn wv_tail(data, edit pos, maximum) -> value
-  let v bit
+  let bit
   if maximum != 0
     clz(width, maximum)
     width = 63 - width
@@ -64,7 +63,6 @@ private fn level_decay(level) -> value
 arithmetic checked
 
 private fn wv_bitrate(state, at) -> rate level
-  let decay
   off = at +% 20
   acc = state.u32le[off]
   off = at +% 24
@@ -80,7 +78,6 @@ private fn wv_bitrate(state, at) -> rate level
   level = decay
 
 private fn install_limit(state, at mode bitrate level)
-  let value
   if mode == 0
     input = bitrate
     goto decode
@@ -204,7 +201,7 @@ private fn wv_midpoint(data, edit pos, limit, edit base addend, allowed) -> valu
 
 # One channel keeps its three median estimates, level, error limit and bitrate in 28 bytes.
 private fn decode_channel(data, edit channel, edit pos, limit symbol hybrid_rate) -> sample
-  let base span value sign decay logarithm
+  let base span sign
   base, span = wv_range(edit channel, symbol)?
   allowed = channel.u32le[16]
   if allowed == 0

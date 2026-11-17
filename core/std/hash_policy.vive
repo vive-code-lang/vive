@@ -119,7 +119,7 @@ fn policy_map_capacity<K,V,P>(edit map:ref<PolicyMap<K,V,P>>) -> cap
 
 # pred names the word linking to the matched cell, or to zero at the chain end.
 private fn policy_find<K,V,P>(edit map:ref<PolicyMap<K,V,P>>, edit query, hash) -> pred i, cell:ref<PolicyCell<K,V>>@map ! pred
-  let mask link
+  let link
   mask = map.mask
   dirs = mask +% 1
   pred = hash & mask
@@ -150,8 +150,7 @@ fn policy_map_try_insert<K,V,P>(edit map, take key, take value:V) ! key, value, 
   state = &map
   query = &key
   policy_digest(state, query, hash) else no_digest
-  policy_find(state, .., resident) -> duplicate_key, vacant
-  duplicate_key:
+  policy_find(state, .., resident) else vacant
   duplicate = 1
   fail
   vacant:

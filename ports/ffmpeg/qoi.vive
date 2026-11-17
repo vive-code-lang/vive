@@ -104,7 +104,6 @@ arithmetic checked
 # Decode directly into the caller's scanlines. RGB-declared frames expand
 # to opaque RGBA; internal alpha always participates in decoding and hashing.
 private fn qoi_decode_rows(edit src, edit dst, width height ch stride components reverse) -> out
-  let row
   let slot px, table:owner
   size = src.len
   guard 23 <= size else failed
@@ -236,10 +235,9 @@ private fn qoi_flush(edit dst, edit pos run)
 # For a changed pixel choose INDEX, then a one- or two-byte difference,
 # then RGB(A). Adding the bias modulo 256 covers wraparound differences.
 private fn qoi_changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb pa)
-  let slot old
+  let slot
   qoi_hash(..) ?
-  old = table[slot]?
-  if old == px
+  if table[slot]? == px
     qoi_put(.., slot) ?
     return
   table[slot] = px
@@ -283,7 +281,7 @@ private fn qoi_changed(edit dst, edit pos, edit table:owner, px r g b a pr pg pb
 
 # Encode RGB24 or RGBA, keeping FFmpeg's row padding outside the stream.
 fn qoi_encode_frame(edit src, edit dst, width height stride components reverse space) -> out
-  let pixels row
+  let pixels
   let px, table:owner
   qoi_extent(..) else failed
   size = src.len

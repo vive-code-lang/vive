@@ -2,10 +2,10 @@ import entropy.vive
 import lossless.vive
 
 private table jpeg_rgb_ids u8
-  82 71 66
+  "RGB"
 end
 private table jpeg_cmyk_ids u8
-  67 77 89 75
+  "CMYK"
 end
 
 places: word
@@ -38,8 +38,7 @@ signature jpeg_signature(src, edit state, edit pos, end)
 private fn jpeg_dqt: jpeg_signature
   repeat
     guard pos < end
-    spec = src[pos]
-    pos +%= 1
+    read src[edit pos] u8(spec)
     id = spec & 15
     guard id <= 3
     wide = spec >> 4
@@ -52,11 +51,9 @@ private fn jpeg_dqt: jpeg_signature
     i = 0
     repeat
       if wide == 0
-        value = src[pos]
-        pos +%= 1
+        read src[edit pos] u8(value)
       else
-        value = src.u16be[pos]
-        pos +%= 2
+        read src[edit pos] u16be(value)
       guard 0 < value
       i +%= 1
     until i >= 64
@@ -65,8 +62,7 @@ private fn jpeg_dqt: jpeg_signature
 private fn jpeg_dht: jpeg_signature
   repeat
     guard pos < end
-    spec = src[pos]
-    pos +%= 1
+    read src[edit pos] u8(spec)
     id = spec & 15
     guard id <= 3
     kind = spec >> 4
@@ -96,8 +92,6 @@ private fn jpeg_dht: jpeg_signature
 arithmetic wrapping
 
 private fn jpeg_geometry(edit state)
-  let w h n mh mv ch cv
-  let ph pv
   w = state[0]?
   h = state[1]?
   n = state[2]?
@@ -188,7 +182,6 @@ private fn jpeg_geometry(edit state)
 # A lossless data unit is one sample. Preserve only the MCU's component
 # rows and their previous row, including right-edge coded padding.
 private fn jpeg_lossless_sizes(edit state)
-  let w mh n hf vf
   w = state[0]?
   mh = state[5]?
   w = w + mh - 1
@@ -214,7 +207,6 @@ private fn jpeg_lossless_sizes(edit state)
   state[76] = total
 
 private fn jpeg_progressive_sizes(edit state)
-  let w h n hf vf
   w = state[0]?
   h = state[1]?
   mh = state[5]?
@@ -250,7 +242,6 @@ private fn jpeg_progressive_sizes(edit state)
 # Frame component identifiers are arbitrary distinct bytes. Apply a color
 # interpretation to a named tuple only when every identifier matches.
 private fn jpeg_unique_component(edit state, count id)
-  let other
   i = 0
   base = 0
   search:
@@ -263,7 +254,6 @@ private fn jpeg_unique_component(edit state, count id)
     fail
 
 private fn jpeg_color_names(edit state, count profile)
-  let id
   guard count != 1 else done
   i = 0
   base = 0
@@ -301,8 +291,7 @@ private fn jpeg_sof(src, edit state, edit pos, end tag)
   state[11] = value
   pos +%= 1
   static for field in [h, w]
-    field = src.u16be[pos]
-    pos +%= 2
+    read src[edit pos] u16be(field)
   guard 0 < w, 0 < h
   x = w +% 128
   y = h +% 128
@@ -325,9 +314,8 @@ private fn jpeg_sof(src, edit state, edit pos, end tag)
   packet_extent:
   x = src.len
   guard value <= x
-  n = src[pos]
-  pos +%= 1
-  guard n != 1, n != 3 else shape
+  read src[edit pos] u8(n)
+  guard !(n in [1, 3]) else shape
   guard n == 4
   shape:
   guard (n *% 3 +% pos) == end
@@ -344,8 +332,7 @@ private fn jpeg_sof(src, edit state, edit pos, end tag)
     jpeg_unique_component(edit state, i, id)?
     state[base] = id
     pos +%= 1
-    spec = src[pos]
-    pos +%= 1
+    read src[edit pos] u8(spec)
     x = spec >> 4
     y = spec & 15
     static for field in [x, y]
@@ -384,7 +371,6 @@ private fn jpeg_sof(src, edit state, edit pos, end tag)
 # A progressive band is introduced once, after its component DC scan. Each
 # refinement advances the same band's prior approximation by exactly one bit.
 private fn jpeg_progression(edit state, index ss se ah al)
-  let old
   start = index <<% 6
   start +%= 88
   if ss != 0
@@ -404,7 +390,6 @@ private fn jpeg_progression(edit state, index ss se ah al)
   until k > se
 
 private fn jpeg_huffman_offset(edit state, slot, edit offset)
-  let precision
   offset = state[slot]?
   guard 0 < offset
   if offset <= 4
@@ -412,18 +397,15 @@ private fn jpeg_huffman_offset(edit state, slot, edit offset)
     guard precision == 8 # Annex K only defines defaults for eight-bit samples.
 
 private fn jpeg_select(src, edit state, profile index base spec ss ah)
-  let id quant
   offset = 0
   guard profile != 195 else selectors
   at = base +% 3
-  id = state[at]?
-  at = id +% 16
+  at = state[at]? +% 16
   quant = state[at]?
   guard 0 < quant
   if profile == 192
     at = quant -% 1
-    byte = src[at]
-    guard byte < 16
+    guard src[at] < 16
   at = index +% 352
   offset = state[at]?
   guard offset == 0 else selectors
@@ -446,7 +428,7 @@ private fn jpeg_select(src, edit state, profile index base spec ss ah)
   jpeg_huffman_offset(edit state, at, edit offset)?
   at = base +% 4
   state[at] = offset
-  guard profile != 195, profile != 194 else done
+  guard !(profile in [195, 194]) else done
   ac_table:
   at = ac +% 24
   jpeg_huffman_offset(edit state, at, edit offset)?
@@ -459,7 +441,6 @@ arithmetic wrapping
 # Admit the pinned stock native DCT views. Layout is finalized at SOS because
 # APP14 can follow SOF. Four-component Adobe outputs use four full-sized planes.
 private fn jpeg_dct_color_layout(edit state, n)
-  let adobe id precision w h hf vf mh mv
   at = state[86]?
   guard at == 0 else done
   state[86] = 1
@@ -478,7 +459,7 @@ private fn jpeg_dct_color_layout(edit state, n)
       # Explicit RGB with 4:2:2 sampling is interpolated to full GBR. The
       # 4:2:0 stream retains its native YUV layout in pinned FFmpeg.
       guard id == 1 else done
-      guard mode != 2, mode != 16 else rgb8
+      guard !(mode in [2, 16]) else rgb8
       guard mode == 6 else done
       fail
     mode = 13
@@ -577,12 +558,10 @@ private fn jpeg_dct_color_layout(edit state, n)
 
 # Scan IDs are labels. RGB and CMYK use ASCII component names in many files.
 private fn jpeg_scan_component(edit state, n id, edit index base)
-  let named
   index = 0
   search:
   jpeg_component(..) ?
-  named = state[base]?
-  if named != id
+  if state[base]? != id
     index += 1
     guard index < n
     goto search
@@ -591,9 +570,7 @@ private fn jpeg_scan_component(edit state, n id, edit index base)
 # It does not rescale the samples. Above eight bits the native storage already
 # has one shared YUV format name, independent of color range.
 private fn jpeg_range_layout(edit state)
-  let flag mode
-  flag = state[87]?
-  guard flag != 0 else done
+  guard state[87]? != 0 else done
   mode = state[3]?
   guard 1 <= mode else done
   if mode <= 3
@@ -609,8 +586,6 @@ private fn jpeg_range_layout(edit state)
 arithmetic checked
 
 private fn jpeg_sos(src, edit state, edit pos, end)
-  let n
-  let used tag
   n = state[2]?
   tag = state[8]?
   ns = src[pos]
@@ -621,8 +596,7 @@ private fn jpeg_sos(src, edit state, edit pos, end)
   byte = at +% 3
   guard byte == end
   static for field in [ss, se]
-    field = src[at]
-    at +%= 1
+    read src[edit at] u8(field)
   byte = src[at]
   ah = byte >> 4
   al = byte & 15
@@ -675,8 +649,7 @@ private fn jpeg_sos(src, edit state, edit pos, end)
     at = base +% 6
     state[at] = 0
     pos +%= 1
-    spec = src[pos]
-    pos +%= 1
+    read src[edit pos] u8(spec)
     jpeg_select(src, edit state, tag, index, base, spec, ss, ah)?
     i +%= 1
   until i >= ns
@@ -719,14 +692,12 @@ private fn jpeg_adobe(src, edit state, pos end)
   done:
 
 private fn jpeg_comment(src, edit state, pos end)
-  let frame
   frame = state[8]?
   guard frame == 0 -> read, done # Stock chooses native color range at SOF.
   read:
   n = end - pos
   guard n >= 9 else done
-  word = src.u64be[pos]
-  guard word == 0x43533d4954553630 else done
+  guard src.u64be[pos] == 0x43533d4954553630 else done
   at = pos + 8
   byte = src[at]
   guard byte == 49 else done
@@ -758,7 +729,7 @@ fn jpeg_headers(src, edit state, edit pos tag)
     if tag == 196
       jpeg_dht(src, edit state, edit data, end)?
       goto next
-    guard tag != 192, tag != 193, tag != 194 else sof
+    guard !(tag in [192, 193, 194]) else sof
     guard tag == 195 else check_dri
     sof:
     jpeg_sof(src, edit state, edit data, end, tag)?

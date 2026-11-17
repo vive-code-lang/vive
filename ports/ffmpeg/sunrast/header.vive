@@ -11,7 +11,7 @@ fn sun_layout(w depth) -> row pitch
   pitch = (row & 1) +% row
 
 fn sun_header(edit src:bytes, invalid unsupported) -> w h depth mode kind colors start ! reason:word
-  let tag cmap n size spare
+  let spare
   stage(results)
   size = src.len
   reason = invalid

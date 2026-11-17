@@ -17,7 +17,7 @@ private fn natural_status(out, code) -> size
   size = 2
 
 private fn natural_bind(mode, edit store:slots<NaturalCollection>, edit layout, edit out) -> size
-  let mapping:PackedBytes, rows, histories, entry:NaturalCollection, ordinal base
+  let mapping:PackedBytes, rows, histories, entry:NaturalCollection, ordinal
   slots.has(store, 0) -> occupied, check
   check:
   invoke natural_mapping_valid(layout) else invalid
@@ -66,8 +66,7 @@ private fn natural_find(edit rows:ref<TypedCollection>, id:bytes, edit temp) -> 
   inclusive = 1
   next:
   if at < 2
-    invoke typed_collection_get_visible(rows, at, inclusive, doc) -> inspect, empty
-    inspect:
+    invoke typed_collection_get_visible(rows, at, inclusive, doc) else empty
     identity_slot = 2
     invoke document_get(doc, identity_slot, field) else invalid_doc
     invoke emit_value(field, temp, size) else invalid_field
@@ -102,8 +101,7 @@ private fn natural_find(edit rows:ref<TypedCollection>, id:bytes, edit temp) -> 
 # origin and initial generation are allocated before the row is published.
 private fn natural_insert(mode, edit rows, edit histories, edit layout body, edit temp command work image transfer out) -> size
   let first a b parent handle vacant deleted copied ordinal, origin:NaturalHistory
-  invoke natural_genesis(layout, body, work, first, a, b, parent, reason) -> identify, refused
-  identify:
+  invoke natural_genesis(layout, body, work, first, a, b, parent, reason) else refused
   view = &rows
   natural_find(view, work[1423,40], temp, handle, ..) else release_view
   drop(view)
@@ -240,8 +238,7 @@ private fn natural_preimage(edit histories:ref<slots<NaturalHistory>>, handle, e
   slots.borrow(history, histories, handle) else impossible
   invoke natural_creation_request(history, original, length) else invalid
   drop(history)
-  invoke natural_genesis(layout, original[0,length], work, first, a, b, parent, reason) -> select, impossible
-  select:
+  invoke natural_genesis(layout, original[0,length], work, first, a, b, parent, reason) else impossible
   if which != 2
     if which != first
       guard which < 2, 0 < b else missing
@@ -328,10 +325,10 @@ private fn natural_point(mode, edit rows, edit histories, edit layout, op, edit 
   drop(view)
   guard handle < 2 else missing_row
   if op != 21
-    guard op != 22, op != 23 else read_generation
+    guard !(op in [22, 23]) else read_generation
     if op != 26
       guard deleted == 0 else retired_row
-      guard op != 25, op != 24 else mutate
+      guard !(op in [25, 24]) else mutate
     count = layout[0]
     guard slot < count else missing_field
     guard op != 20 else mutate
@@ -365,7 +362,7 @@ private fn natural_point(mode, edit rows, edit histories, edit layout, op, edit 
   drop(view)
   fail
   retired_row:
-  guard op != 20, op != 24 else retired
+  guard !(op in [20, 24]) else retired
   guard op == 25 else missing_row
   retired:
   reason = 20
@@ -392,8 +389,7 @@ private fn natural_operation(mode, edit rows, edit histories, op, edit body, edi
 private fn natural_projection_key(layout, op, body, edit work id:mutbytes) -> reason
   let slot which offset at a b parent code copied
   if op == 18
-    invoke natural_genesis(layout, body, work, slot, a, b, parent, code) -> derived, refused
-    derived:
+    invoke natural_genesis(layout, body, work, slot, a, b, parent, code) else refused
     invoke byte_copy(work[1423,40], id, copied) ?
     goto ready
   n = body.len
@@ -441,7 +437,7 @@ private fn natural_project(edit rows, edit histories, op, edit body, edit scratc
   reason = 0
 
 fn apply_natural(mode, edit store:slots<NaturalCollection>, op, edit body, edit scratch out) -> size
-  let entry:NaturalCollection, layout:PackedBytes, rows, histories, mapping:ref<PackedBytes>, reply code
+  let entry:NaturalCollection, mapping:ref<PackedBytes>, reply code
   n = body.len
   guard 3 <= n else malformed
   if op == 17

@@ -14,8 +14,7 @@ fn deque_shrink_to<T>(edit deq:Deque<T>, minimum:word)
   deque_init(fresh, target) else refused
   deque_append(fresh, deq) -> release_old, release_new
   release_old:
-  deque_release_empty(deq) -> install, release_old
-  install:
+  deque_release_empty(deq) else release_old
   move(fresh, deq)
   done:
   return

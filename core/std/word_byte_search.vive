@@ -5,7 +5,6 @@ places: word
 
 # Each set high bit identifies exactly one of the five ASCII whitespace bytes.
 fn word_ascii_space_lanes(val value) -> mask
-  let tab lf ff cr space
   tab = word_byte_equal_lanes(value, 0x0909090909090909)?
   lf = word_byte_equal_lanes(value, 0x0a0a0a0a0a0a0a0a)?
   ff = word_byte_equal_lanes(value, 0x0c0c0c0c0c0c0c0c)?
@@ -22,7 +21,6 @@ places words:slice<word>
 arithmetic wrapping
 
 private fn scan_edge(edit words, edit view, val first count wanted reverse) -> at
-  let value
   i = 0
   next:
   guard i < count
@@ -112,8 +110,7 @@ fn word_byte_window_find(edit words, edit view, val wanted reverse) -> at
   select.eq(count, reverse, 0, head, tail)
   scan_edge(.., hit) -> edge_hit, scan_words
   scan_words:
-  find_words(middle, .., hit) -> center_hit, last_edge
-  center_hit:
+  find_words(middle, .., hit) else last_edge
   at = head + hit
   drop(middle)
   return
@@ -135,7 +132,6 @@ arithmetic checked
 # Match neighboring bytes with two overlapping reads. Their lane masks
 # describe the same candidate starts. The final mask discards padded lanes.
 fn word_byte_window_find_pair(edit words, edit view, val first second reverse) -> at
-  let size x y b lane found value
   guard first < 256, second < 256
   size = word_byte_window_len(words, edit view)?
   guard 2 <= size

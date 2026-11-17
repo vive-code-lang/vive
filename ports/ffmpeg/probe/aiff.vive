@@ -104,8 +104,7 @@ fn probe_aiff_text(src, edit cursor, limit) -> next key at length
     find_nul:
     guard offset != count else found
     room = body + offset
-    byte = src[room]
-    guard byte != 0 else found
+    guard src[room] != 0 else found
     offset += 1
     goto find_nul
     found:

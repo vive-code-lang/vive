@@ -11,31 +11,31 @@ resource SentPacket h:word
 resource EmptyFrame h:word
 resource Frame h:word
 
-private foreign trusted nounwind proc raw_input c vt_input_open in h?:word ok h err -
-private foreign trusted nounwind proc raw_streams c vt_input_streams in h:word n?:word ok = n err =
-private foreign trusted nounwind proc raw_video c vt_stream_video in h:word index:word video?:word ok = video err =
-private foreign trusted nounwind proc raw_decoder c vt_decoder_open in input:word index:word h?:word ok = h err =
-private foreign trusted nounwind proc raw_output c vt_output_open in h?:word ok h err -
-private foreign trusted nounwind proc raw_packet c vt_packet_alloc in h?:word ok h err -
-private foreign trusted nounwind proc raw_frame c vt_frame_alloc in h?:word ok h err -
-private foreign trusted nounwind proc raw_read c vt_read in input:word packet:word index?:word why?:word ok = index err = why
-private foreign trusted nounwind proc raw_send c vt_send in decoder:word packet:word why?:word ok = err = why
-private foreign trusted nounwind proc raw_flush c vt_send_eof in decoder:word why?:word ok = err = why
-private foreign trusted nounwind proc raw_receive c vt_receive in decoder:word frame:word why?:word ok = err = why
-private foreign trusted nounwind proc raw_write c vt_write in output:word frame:word fmt:word ok = err =
-private foreign trusted nounwind proc raw_packet_unref c vt_packet_unref in h:word ok = err =
-private foreign trusted nounwind proc raw_frame_unref c vt_frame_unref in h:word ok = err =
-private foreign trusted nounwind proc raw_packet_free c vt_packet_free in h:word ok - err -
-private foreign trusted nounwind proc raw_frame_free c vt_frame_free in h:word ok - err -
-private foreign trusted nounwind proc raw_output_close c vt_output_close in h:word ok - err -
-private foreign trusted nounwind proc raw_decoder_close c vt_decoder_close in h:word ok - err -
-private foreign trusted nounwind proc raw_input_close c vt_input_close in h:word ok - err -
-
 places: word
+
+extern c raw_input() -> h = vt_input_open
+extern c raw_streams(h) -> n = vt_input_streams
+extern c raw_video(h index) -> video = vt_stream_video
+extern c raw_decoder(input index) -> h = vt_decoder_open
+extern c raw_output() -> h = vt_output_open
+extern c raw_packet() -> h = vt_packet_alloc
+extern c raw_frame() -> h = vt_frame_alloc
+extern c raw_read(input packet) -> index ! why = vt_read
+extern c raw_send(decoder packet) ! why = vt_send
+extern c raw_flush(decoder) ! why = vt_send_eof
+extern c raw_receive(decoder frame) ! why = vt_receive
+extern c raw_write(output frame fmt) = vt_write
+extern c raw_packet_unref(h) = vt_packet_unref
+extern c raw_frame_unref(h) = vt_frame_unref
+extern c raw_packet_free(take h) = vt_packet_free
+extern c raw_frame_free(take h) = vt_frame_free
+extern c raw_output_close(take h) = vt_output_close
+extern c raw_decoder_close(take h) = vt_decoder_close
+extern c raw_input_close(take h) = vt_input_close
 
 fn input_open() -> input:Input
   let h
-  invoke raw_input(h) ?
+  raw_input(..) ?
   pack(input, h)
 
 fn stream_count(edit input:Input) -> count
@@ -50,10 +50,10 @@ places input:RecodeInput
 
 fn stream_video(edit input:Input, index) -> video
   with edit input as h
-    invoke raw_video(h, index, video) ?
+    raw_video(..) ?
 
 fn decoder_open(edit input:Input, index) -> decoder
-  let i d
+  let d
   unpack(input, i)
   if try invoke raw_decoder(i, index, d)
     pack(input, i)
@@ -64,7 +64,7 @@ fn decoder_open(edit input:Input, index) -> decoder
 
 fn output_open() -> output:Output
   let h
-  invoke raw_output(h) ?
+  raw_output(..) ?
   pack(output, h)
 
 static for (kind, typeName) in [(packet, Packet), (frame, Frame)]
@@ -74,7 +74,6 @@ static for (kind, typeName) in [(packet, Packet), (frame, Frame)]
     pack(empty, h)
 
 fn packet_read(edit input:Input, take empty) -> packet, index ! empty, why:word
-  let i p
   unpack(input, i)
   unpack(empty, p)
   if try invoke raw_read(i, p, index, why)
@@ -87,7 +86,6 @@ fn packet_read(edit input:Input, take empty) -> packet, index ! empty, why:word
 
 # A refused send retains the pending packet, an accepted send cannot be retried.
 fn packet_send(edit decoder, take packet) -> sent:SentPacket ! packet, why:word
-  let d p
   unpack(decoder, d)
   unpack(packet, p)
   if try invoke raw_send(d, p, why)
@@ -106,26 +104,21 @@ private fn unref_handle(take h) -> empty ! empty
   fail
 
 fn discard_packet(take packet) -> empty ! empty
-  let h
   unpack(packet, h)
   unref_handle(..) ?
 
 fn release_sent(take sent:SentPacket) -> empty ! empty
-  let h
   unpack(sent, h)
   unref_handle(..) ?
 
 fn decoder_flush(edit decoder) ! why:word
   let h
-  unpack(decoder, h)
-  if try invoke raw_flush(h, why)
-    pack(decoder, h)
-    return
-  pack(decoder, h)
-  fail
+  with edit decoder as h
+    if try invoke raw_flush(h, why)
+      return
+    fail
 
 fn frame_receive(edit decoder, take empty:EmptyFrame) -> frame:Frame ! empty, why:word
-  let d f
   unpack(decoder, d)
   unpack(empty, f)
   if try invoke raw_receive(d, f, why)
@@ -138,16 +131,15 @@ fn frame_receive(edit decoder, take empty:EmptyFrame) -> frame:Frame ! empty, wh
 
 # A write failure may leave a visible prefix. Always unref the frame before returning.
 fn frame_output(edit output:Output, take frame:Frame, fmt) -> empty:EmptyFrame ! empty
-  let o f
   unpack(output, o)
   unpack(frame, f)
   if try invoke raw_write(o, f, fmt)
     pack(output, o)
-    invoke raw_frame_unref(f) else unref_failed
+    raw_frame_unref(f) else unref_failed
     pack(empty, f)
     return
   pack(output, o)
-  invoke raw_frame_unref(f) -> unref_failed, unref_failed
+  raw_frame_unref(f) -> unref_failed, unref_failed
   unref_failed:
   pack(empty, f)
   fail
@@ -170,8 +162,8 @@ resource RecodeAccess
 # The registered input owns a different command's file-identity state. Keep
 # its ordinary decoder input inside this opaque wrapper for discovery/reads.
 resource RecodeInput inner:Input
-private foreign trusted nounwind proc rec_raw_input c vr_input_open in i?:word ok i err -
-private foreign trusted nounwind proc rec_raw_close c vr_input_close in i:word ok - err -
+extern c rec_raw_input() -> i = vr_input_open
+extern c rec_raw_close(take i) = vr_input_close
 
 fn rec_input() -> input
   let handle, inner:Input
@@ -180,7 +172,6 @@ fn rec_input() -> input
   pack(input, inner)
 
 fn rec_close_input(take input)
-  let handle, inner:Input
   unpack(input, inner)
   unpack(inner, handle)
   invoke rec_raw_close(handle) ?
@@ -202,12 +193,10 @@ fn rec_select_decoder(edit input) -> stream, decoder
 
 fn rec_read_packet(edit input, take empty) -> packet, index ! empty, why:word
   let inner:Input
-  unpack(input, inner)
-  if try packet_read(inner, ..)
-    pack(input, inner)
-    return
-  pack(input, inner)
-  fail
+  with edit input as inner
+    if try packet_read(inner, ..)
+      return
+    fail
 
 fn rec_encoder(edit input, stream) -> encoder:Mpeg4Encoder
   let handle, access:RecodeAccess
@@ -224,20 +213,18 @@ fn rec_encoder(edit input, stream) -> encoder:Mpeg4Encoder
 
 fn rec_decode_frame(edit decoder, take shell:FrameShell) -> picture:RecodePicture ! shell, why:word
   let d, access:RecodeAccess
-  unpack(decoder, d)
-  pack(access)
-  if try rec_gate_receive(..)
+  with edit decoder as d
+    pack(access)
+    if try rec_gate_receive(..)
+      unpack(access)
+      return
     unpack(access)
-    pack(decoder, d)
-    return
-  unpack(access)
-  pack(decoder, d)
-  fail
+    fail
 
-private foreign trusted nounwind proc par_raw_ready c vp_dec_ready in job:word input:word stream:word ok = err =
-private foreign trusted nounwind proc par_raw_source c vp_enc_source in job:word input?:word stream?:word ok = input stream err =
-private foreign trusted nounwind proc par_raw_audio c vp_is_audio in job:word index:word selected?:word ok = selected err =
-private foreign trusted nounwind proc par_raw_offer_audio c vp_offer_audio in job:word packet:word ok = err =
+extern c par_raw_ready(job input stream:word) = vp_dec_ready
+extern c par_raw_source(job) -> input stream:word = vp_enc_source
+extern c par_raw_audio(job index) -> selected = vp_is_audio
+extern c par_raw_offer_audio(job packet:word) = vp_offer_audio
 
 # A successful offer moves the audio reference out of the producer's shell.
 # If the receiver closed, the still-full packet must be released here.

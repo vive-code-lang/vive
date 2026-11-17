@@ -132,7 +132,6 @@ private fn rgb_input(src, edit image:owner, fmt sw sh stride half bpp)
     y += 1
 
 private fn rgb_horizontal(edit image mid plan:owner, dw sw sh pitch taps step lane fmt)
-  let first weight
   select.eq(shift, fmt, 5, 11, 13)
   select.eq(limit, fmt, 5, 524287, 32767)
   bit = 3 - lane
@@ -205,8 +204,7 @@ private fn rgb_store(dst, fmt, edit pos yy u v a, bias)
   if fmt == 5
     r <<= 16
     r += g
-    dst.u32be[pos] = r
-    pos += 4
+    write dst[edit pos] u32be(r)
     dst.u16be[pos] = b
     return
   static for field in [g, b]
@@ -227,7 +225,6 @@ arithmetic checked
 # Nearest selects luma and chroma on independent 16.16 grids. Convert only
 # the output's selected pixels. A half-width chroma cell reads its two neighbors.
 private fn rgb_point(src, edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp)
-  let p
   lastx = sw -% 1
   lastc = cw -% 1
   lasty = sh -% 1
@@ -276,7 +273,6 @@ private fn rgb_point(src, edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp)
 arithmetic wrapping
 
 private fn rgb_vertical(edit dst, edit mid plan:owner, fmt dw dh stride pitch taps bpp)
-  let first val w
   y = 0
   while y < dh
     base = y * pitch

@@ -10,8 +10,7 @@ places packet:bytes
 fn ogg_opus_ident(packet) -> channels pre
   size = packet.len
   guard 19 <= size
-  version = packet[8]
-  guard version < 16
+  guard packet[8] < 16
   ch = packet[9]
   skip = packet.u16le[10]
   return ch, skip
@@ -21,8 +20,7 @@ fn ogg_opus_ident(packet) -> channels pre
 fn ogg_opus_header(packet, bos pending) -> kind
   if bos == 0
     guard pending != 0 else audio
-    magic = packet.u64be[0]
-    guard magic == 0x4f70757354616773
+    guard packet.u64be[0] == 0x4f70757354616773
     return 2
   return 1
   audio:
@@ -75,8 +73,7 @@ fn ogg_opus_anchor(data:bytes, size, laces:bytes, granule last eos) -> coded anc
   n = laces.len
   next:
   if i != n
-    lace = laces[i]
-    i += 1
+    read laces[edit i] u8(lace)
     pos += lace
     guard lace != 255, start != pos else next
     len = pos - start

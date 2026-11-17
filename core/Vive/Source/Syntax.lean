@@ -59,6 +59,16 @@ def lineEnd (s : String) (i : Nat) : Nat :=
   else i
 termination_by s.utf8ByteSize - i
 
+/-- Record modifiers shared by declaration admission and field projection. -/
+def recordModifiers (source : List String) : Bool × Bool × List String :=
+  let (isPrivate, words) := match source with
+    | "sealed" :: "variant" :: rest => (true, "variant" :: rest)
+    | "private" :: rest => (true, rest)
+    | rest => (false, rest)
+  match words with
+  | "mobile" :: rest => (isPrivate, true, rest)
+  | rest => (isPrivate, false, rest)
+
 /-- Split the optional borrow origin and derivations from the record's
     field declarations. Both the checked frontend and Surface place lookup
     consume this spelling. -/

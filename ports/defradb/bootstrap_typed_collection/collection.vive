@@ -12,7 +12,7 @@ fn typed_collection_new() -> collection:TypedCollection
 
 # An independent collection copy owns every row and its variable-width fields.
 fn typed_collection_copy(edit source:ref<TypedCollection>, edit scratch:mutbytes) -> staged:TypedCollection
-  let handle retired, doc:ref<TypedDocument>, rows:slots<TypedDocument>, mask:ref<word>
+  let handle, doc:ref<TypedDocument>, mask:ref<word>
   typed_collection_new(staged) else failed
   start = 0
   inclusive = 1

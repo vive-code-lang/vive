@@ -2,11 +2,11 @@
 
 # The existing FFmpeg entropy reader and regular/run contexts are shared with
 # the line-interleaved decoder. The checked row owns all image accesses.
-private foreign trusted nounwind proc entropy_bits c ff_vive_jls_bits in job:word width:word value?:word ok = value err =
-private foreign trusted nounwind proc regular_error c ff_vive_jls_regular in job:word context:word bias?:word errval?:word ok = bias errval err =
-private foreign trusted nounwind proc interruption_error c ff_vive_jls_interrupt in job:word exponent:word errval?:word ok = errval err =
-
 places: word
+
+extern c entropy_bits(job width) -> value = ff_vive_jls_bits
+extern c regular_error(job context) -> bias errval = ff_vive_jls_regular
+extern c interruption_error(job exponent) -> errval = ff_vive_jls_interrupt
 
 arithmetic wrapping
 
@@ -144,7 +144,7 @@ private fn jls_interrupt_sample(job left above shift exponent near maxval span) 
   a &= 255
   b = above >> shift
   b &= 255
-  invoke interruption_error(job, exponent, decoded) ?
+  interruption_error(.., decoded) ?
   if b < a
     error = 0 - decoded
     goto finish
@@ -155,7 +155,7 @@ private fn jls_interrupt_sample(job left above shift exponent near maxval span) 
 # In sample interleave all three gradients must be zero before entering a
 # run. Its interruption always uses run context zero, once per component.
 fn jls_sample_line(last:bytes, dst:mutbytes, job edge near t1 t2 t3 maxval span prior_index) -> next_index
-  let q0 q1 q2 p0 p1 p2 x y z count exponent
+  let q0 q1 q2 p0 p1 p2 x y z exponent
   n = dst.len
   index = prior_index
   at = 0
@@ -190,8 +190,7 @@ fn jls_sample_line(last:bytes, dst:mutbytes, job edge near t1 t2 t3 maxval span 
   drop(count)
   end = at + end
   while at < end
-    dst.u24le[at] = left
-    at += 3
+    write dst[edit at] u24le(left)
   guard at < n else finish
   above = last.u24le[at]
   jls_run_exponent(..) ?

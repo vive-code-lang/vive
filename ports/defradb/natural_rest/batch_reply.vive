@@ -12,17 +12,13 @@ fn rest_batch_ids(ids:bytes, edit out:mutbytes) -> written:word
   out[0] = 91
   while start < size
     if start != 0
-      out[at] = 44
-      at += 1
-    out[at] = 34
-    at += 1
+      write out[edit at] u8(44)
+    write out[edit at] u8(34)
     invoke byte_copy(ids[start,40], out[at,40], copied) ?
     at += copied
     start += copied
     drop(copied)
-    out[at] = 34
-    at += 1
-  out[at] = 93
-  at += 1
+    write out[edit at] u8(34)
+  write out[edit at] u8(93)
   out[at] = 10
   written = at + 1

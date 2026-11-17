@@ -1,9 +1,9 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
 import ../subtitles/scan.vive
 
-private foreign trusted nounwind proc scan_state c ff_vive_html_scan_state in status:word ok = err =
-
 places: word
+
+extern c scan_state(status) = ff_vive_html_scan_state
 
 # Return the next font attribute and its bounded value. FFmpeg owns the shared
 # color-name table and the output buffer.
@@ -44,13 +44,12 @@ fn html_attr(text:bytes, max) -> next kind offset width number
   if code == 1
     number_pos = p
     status = 0
-    subtitle_scan_decimal(text, number_pos, 0, max, 0, status, value) -> parsed, refused
-    parsed:
-    invoke scan_state(status) ?
+    subtitle_scan_decimal(text, number_pos, 0, max, 0, status, value) else refused
+    scan_state(..) ?
     value &= 0xffffffff
     goto skip
     refused:
-    invoke scan_state(status) ?
+    scan_state(..) ?
     value_bad:
     code = 0
     goto skip
@@ -67,7 +66,7 @@ fn html_attr(text:bytes, max) -> next kind offset width number
   color_tail:
   guard p < n else color_done
   ch = text[p]
-  guard ch != 34, ch != 32, ch != 62 else color_done
+  guard !(ch in [34, 32, 62]) else color_done
   p +%= 1
   goto color_tail
   color_done:
@@ -87,8 +86,7 @@ fn html_attr(text:bytes, max) -> next kind offset width number
   scan = p
   skip:
   if scan < n
-    ch = text[scan]
-    scan +%= 1
+    read text[edit scan] u8(ch)
     guard ch == 32 else skip
   return scan, code, start, count, value
 

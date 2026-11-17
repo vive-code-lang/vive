@@ -179,8 +179,7 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
     code = step
     save:
     at = i * 8
-    work.u32le[at] = cost
-    at += 4
+    write work[edit at] u32le(cost)
     code <<= 8
     code += step
     work.u16be[at] = code
@@ -208,8 +207,7 @@ private fn qtre_emit(src work:bytes, dst:mutbytes, base width unit depth, edit p
     choice = work.u16be[at]
     code = choice >> 8
     step = choice & 255
-    dst[pos] = code
-    pos +%= 1
+    write dst[edit pos] u8(code)
     if code == 0
       value = step +% 1
       dst[pos] = value
@@ -245,7 +243,7 @@ arithmetic wrapping
 # Plan the changed row range and emit a complete packet before the adapter
 # publishes it or replaces the previous AVFrame reference.
 fn qtrle_encode(src prev, edit work dst:mutbytes, width height pitch flipped oldPitch oldFlip depth ordinal gop) -> size key
-  let groups unit scratch bound a same newPos
+  let groups unit scratch bound a
   groups, unit, scratch, bound = qtre_layout(width, height, depth)?
   n = work.len
   guard scratch <= n

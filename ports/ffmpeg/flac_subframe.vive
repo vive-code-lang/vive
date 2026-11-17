@@ -8,7 +8,6 @@ places samples:owner
 # RFC 9639 §9.2. Samples and coefficients use sign-extended machine words.
 # Until wasted bits are restored, prediction operates at the coded precision.
 private fn flac_read_samples(src, edit pos, length width, edit samples)
-  let value
   i = 0
   while i < length
     value = bits_signed(src, edit pos, width)?
@@ -17,7 +16,6 @@ private fn flac_read_samples(src, edit pos, length width, edit samples)
     i +%= 1
 
 private fn flac_rice_value(src, edit pos, param) -> value
-  let q r
   # Folded residuals are at most 0xfffffffe: -2^31 is forbidden.
   limit = 0xfffffffe >>% param
   q = bits_unary_bounded(src, edit pos, limit)?
@@ -46,8 +44,7 @@ private fn flac_rice_partition(src, edit pos, param first stop, edit samples)
   held = 0
   used = pos & 7
   guard used != 0 else load
-  cache = src[next]
-  next +%= 1
+  read src[edit next] u8(cache)
   shift = used +% 56
   cache <<%= shift
   held = 8 -% used
@@ -55,8 +52,7 @@ private fn flac_rice_partition(src, edit pos, param first stop, edit samples)
   if 32 > held
     at = next +% 3
     guard at < n else tail
-    word4 = src[next]
-    next +%= 1
+    read src[edit next] u8(word4)
     octet = src[next]
     word4 <<%= 8
     word4 +%= octet
@@ -115,8 +111,6 @@ arithmetic wrapping
 # The first partition omits warm-up samples. An escaped partition may use a
 # zero-bit literal, in which case it supplies zeros without consuming bits.
 private fn flac_residual(src, edit pos, count order, edit samples)
-  let method po
-  let param literal value
   width = 2
   method = bits_read(src, edit pos, width)?
   guard method <= 1
@@ -159,7 +153,6 @@ private fn flac_residual(src, edit pos, count order, edit samples)
 # Fixed predictions integrate successive differences. The order selects how
 # many running differences must be added before the next sample is known.
 private fn flac_fixed(edit samples, count order bias span_size)
-  let b c d
   i = order
   static for field in [last, d1, d2, d3]
     field = 0
@@ -207,8 +200,6 @@ private fn flac_fixed(edit samples, count order bias span_size)
 # with 15-bit signed coefficients the dot product fits in a signed word.
 signature lpc_signature(edit samples coeffs:owner, count order shift bias span_size)
 private fn flac_lpc_order1: lpc_signature
-  let residual
-  let c0
   at = order - 1
   c0 = coeffs[0]?
   w0 = samples[at]?
@@ -237,7 +228,6 @@ private fn flac_lpc_tap(edit samples coeffs:owner, order tap) -> coeff history
   return 0, 0
 
 private fn flac_lpc_short: lpc_signature
-  let residual
   let c0 c1 c2 c3 c4 c5 c6 c7
   at = 0
   static for (source, target, offset) in [(c0, w0, 1), (c1, w1, 2), (c2, w2, 3), (c3, w3, 4), (c4, w4, 5), (c5, w5, 6), (c6, w6, 7)]
@@ -267,7 +257,6 @@ private fn flac_lpc_short: lpc_signature
     i += 1
 
 private fn flac_lpc_predict: lpc_signature
-  let coeff past residual
   if order == 1
     flac_lpc_order1(..) -> done, invalid
   if order <= 8
@@ -299,7 +288,7 @@ private fn flac_lpc_predict: lpc_signature
   fail
 
 private fn flac_lpc(edit src, edit pos, count, edit order, edit samples, bias span_size)
-  let prec shift coeff, coeffs:owner
+  let coeff, coeffs:owner
   field = 4
   prec = bits_read(src, edit pos, field)?
   guard prec < 15
@@ -328,7 +317,6 @@ arithmetic checked
 # Decode into caller-owned scratch. A refusal preserves its owner and the
 # original cursor. The caller publishes no samples until the frame is valid.
 fn flac_subframe(edit src, edit pos, count bps, edit samples)
-  let head zeroes
   guard 1 <= count, count <= 65535, 1 <= bps, bps <= 33
   capacity = samples.len
   guard count <= capacity

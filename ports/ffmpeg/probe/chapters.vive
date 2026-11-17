@@ -155,8 +155,7 @@ fn probe_wave_label(src, edit cursor, limit) -> next id text length
   guard cursor <= limit
   room = limit - cursor
   guard room >= 8 else done
-  kind = src.u32le[cursor]
-  guard kind == 0x6c62616c else done
+  guard src.u32le[cursor] == 0x6c62616c else done
   at = cursor + 4
   size = src.u32le[at]
   at = cursor + 8
@@ -164,8 +163,7 @@ fn probe_wave_label(src, edit cursor, limit) -> next id text length
   end = src.len
   room = end - at
   guard room >= 4 else done
-  uid = src.u32le[at]
-  at += 4
+  read src[edit at] u32le(uid)
   room = end - at
   size -= 4
   select.lt(size, 0x7fffffff, size, 0, size)
@@ -174,8 +172,7 @@ fn probe_wave_label(src, edit cursor, limit) -> next id text length
   pos = at
   search:
   if pos != end
-    c = src[pos]
-    if c != 0
+    if src[pos] != 0
       pos += 1
       goto search
     cursor = pos + 1

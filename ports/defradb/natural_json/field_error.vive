@@ -36,14 +36,12 @@ private fn int_issue(src:bytes, start end) -> code tail
     pos += 1
     goto scan
     whole:
-    json_integer(src, start, stop, value) -> valid, range
-    valid:
+    json_integer(src, start, stop, value) else range
     fail
   width = pos - start
   if width <= 18
     return 5, width
-  invoke ascii_uint_exact(src, digits, 0xffffffffffffffff, stop, value) -> syntax, range
-  syntax:
+  invoke ascii_uint_exact(src, digits, 0xffffffffffffffff, stop, value) else range
   return 7, 0
   range:
   return 6, 0
@@ -98,8 +96,7 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   end, kind = json_value_span(src, pos, edit work)?
   guard tag != 0 else remember
   guard tag == 1, kind == 4 else typed
-  int_issue(src, pos, end, numeric, suffix) -> number_error, delimiter
-  number_error:
+  int_issue(src, pos, end, numeric, suffix) else delimiter
   last = numeric
   got = suffix
   key_at = pos

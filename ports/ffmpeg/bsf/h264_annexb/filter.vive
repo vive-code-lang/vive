@@ -8,22 +8,20 @@ type AnnexOutput = AnnexPacket<Allocated>
 
 # A codec header under construction must be installed or freed.
 resource AnnexConfig job:word
-private foreign trusted nounwind proc parse_config c ff_vive_annexb_config_parse in job:word width?:word split?:word size?:word rc?:word ok = width split size rc err =
-private foreign trusted nounwind proc config_set c ff_vive_annexb_config_set in job:word part:word at:word size:word rc?:word ok = rc err =
-private foreign trusted nounwind proc config_drop c ff_vive_annexb_config_drop in job:word ok = err =
-private foreign trusted nounwind proc config_publish c ff_vive_annexb_config_publish in job:word size:word width:word ok = err =
-
 places: word
 
+extern c parse_config(job) -> width split size rc = ff_vive_annexb_config_parse
+extern c config_set(job part at size) -> rc = ff_vive_annexb_config_set
+extern c config_drop(job) = ff_vive_annexb_config_drop
+extern c config_publish(job size width) = ff_vive_annexb_config_publish
+
 private fn drop_config(take item:AnnexConfig)
-  let h
   unpack(item, h)
   invoke config_drop(h) ?
 
 private fn publish_config(take item:AnnexConfig, size width)
-  let h
   unpack(item, h)
-  invoke config_publish(h, size, width) ?
+  config_publish(h, ..) ?
 
 
 # The published header and both old caches stay valid until both replacements
@@ -32,20 +30,17 @@ fn annexb_install(job) -> status
   let width split size rc, item:AnnexConfig
   raw = job
   pack(item, raw)
-  invoke parse_config(job, width, split, size, rc) -> parsed, broken
-  parsed:
+  parse_config(..) else broken
   guard rc < 0x8000000000000000 else abandon
   part = 0
   zero = 0
   drop(rc)
-  invoke config_set(job, part, zero, split, rc) -> sps_copied, broken
-  sps_copied:
+  config_set(.., zero, split, rc) else broken
   guard rc < 0x8000000000000000 else abandon
   part = 1
   tail = size -% split
   drop(rc)
-  invoke config_set(job, part, split, tail, rc) -> pps_copied, broken
-  pps_copied:
+  config_set(.., split, tail, rc) else broken
   guard rc < 0x8000000000000000 else abandon
   publish_config(..) ?
   return 0
@@ -57,43 +52,38 @@ fn annexb_install(job) -> status
   failed:
   status = rc
 
-private foreign trusted nounwind proc receive c ff_vive_annexb_receive in job:word rc?:word ok = rc err =
-private foreign trusted nounwind proc prepare c ff_vive_annexb_prepare in job:word parsed?:word rc?:word ok = parsed rc err =
-private foreign trusted nounwind proc forward c ff_vive_annexb_forward in job:word ok = err =
-private foreign trusted nounwind proc measure c ff_vive_annexb_measure in job:word size?:word rc?:word ok = size rc err =
-private foreign trusted nounwind proc allocate c ff_vive_annexb_allocate in job:word size:word rc?:word ok = rc err =
-private foreign trusted nounwind proc render c ff_vive_annexb_render in job:word rc?:word ok = rc err =
-private foreign trusted nounwind proc copy_props c ff_vive_annexb_props in job:word rc?:word ok = rc err =
-private foreign trusted nounwind proc free_packet c ff_vive_annexb_free in job:word ok = err =
-private foreign trusted nounwind proc unref_out c ff_vive_annexb_unref in job:word ok = err =
+extern c receive(job) -> rc = ff_vive_annexb_receive
+extern c prepare(job) -> parsed rc = ff_vive_annexb_prepare
+extern c forward(job) = ff_vive_annexb_forward
+extern c measure(job) -> size rc = ff_vive_annexb_measure
+extern c allocate(job size) -> rc = ff_vive_annexb_allocate
+extern c render(job) -> rc = ff_vive_annexb_render
+extern c copy_props(job) -> rc = ff_vive_annexb_props
+extern c free_packet(job) = ff_vive_annexb_free
+extern c unref_out(job) = ff_vive_annexb_unref
 
 private fn release_input(take input:AnnexInput)
-  let h
   unpack(input, h)
   invoke free_packet(h) ?
 
 private fn move_input(take input:AnnexInput)
-  let h
   unpack(input, h)
   invoke forward(h) ?
   invoke free_packet(h) ?
 
 private fn release_output(take out:AnnexOutput)
-  let h
   unpack(out, h)
   invoke unref_out(h) ?
 
 # A newly allocated output may become publishable only after its bytes and
 # properties both succeed. Refusals retain the output for the unref edge.
 private fn finish_output(take out:AnnexOutput) -> rc ! out rc
-  let h wire
+  let wire
   unpack(out, h)
-  invoke render(h, wire) -> test_render, broken
-  test_render:
+  render(h, wire) else broken
   guard wire < 0x8000000000000000 else retained
   drop(wire)
-  invoke copy_props(h, wire) -> test_props, broken
-  test_props:
+  copy_props(h, wire) else broken
   guard wire < 0x8000000000000000 else retained
   return 0
   retained:
@@ -107,30 +97,26 @@ private fn finish_output(take out:AnnexOutput) -> rc ! out rc
 
 fn annexb_filter(job) -> status
   let input:AnnexInput, out:AnnexOutput, size parsed rc
-  invoke receive(job, rc) ?
+  receive(..) ?
   guard rc < 0x8000000000000000 else error
   h = job
   pack(input, h)
   drop(rc)
-  invoke prepare(job, parsed, rc) -> prepared, broken
-  prepared:
+  prepare(..) else broken
   guard rc < 0x8000000000000000 else discard
   if parsed == 0
     invoke move_input(input) ?
     return 0
   drop(rc)
-  invoke measure(job, size, rc) -> planned, broken
-  planned:
+  measure(..) else broken
   guard rc < 0x8000000000000000 else discard
   drop(rc)
-  invoke allocate(job, size, rc) -> allocated, broken
-  allocated:
+  allocate(..) else broken
   guard rc < 0x8000000000000000 else discard
   h = job
   pack(out, h)
   drop(rc)
-  finish_output(..) -> publish, release
-  publish:
+  finish_output(..) else release
   invoke release_input(input) ?
   return 0
   release:
@@ -146,10 +132,9 @@ fn annexb_filter(job) -> status
 # The two cached groups are independently owned, including partially initialized
 # filter contexts. Flush only resets the IDR flags and retains both buffers.
 resource AnnexCache owner:word part:word
-private foreign trusted nounwind proc release_set c ff_vive_annexb_release_set in job:word part:word ok = err =
+extern c release_set(job part) = ff_vive_annexb_release_set
 
 private fn release_cache(take entry:AnnexCache)
-  let h part
   unpack(entry, h, part)
   invoke release_set(h, part) ?
 

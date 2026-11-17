@@ -116,6 +116,35 @@ end
         for x in (0, 1, 2**63, mask):
             for shift in (0, 63, 64, 65):
                 assert observe(fn, x, shift) == ((x + 1) & mask, ((x * 3 - 1) << (shift % 64)) & mask, x != mask)
+    with tempfile.TemporaryDirectory() as directory:
+        for writing in (False, True):
+            work = Path(directory).resolve() / ("write" if writing else "read")
+            work.mkdir()
+            source = os.path.relpath(Path(__file__).with_suffix(".vive").resolve(), work)
+            ty = "mutbytes" if writing else "bytes"
+            operation = "write_cursor view at" if writing else "read_cursor view at first second"
+            summarize = "set observed at" if writing else "mul observed first 65536\n  add observed observed second"
+            locals_ = "" if writing else "  locals first:word second:word\n"
+            fn = export(work, f"""import {source}
+proc caller in view:{ty} observed?:word cursor?:word accepted?:word ok = observed cursor accepted err =
+  locals at:word
+{locals_}  set at 1
+  call {operation} -> yes no
+yes: set accepted 1
+  jump done
+no: set accepted 0
+done: set cursor at
+  {summarize}
+  return ok
+end
+""", [BYTE, c.c_size_t])
+            for size in range(6):
+                data = (c.c_uint8 * 5)(77, 7, 8, 9, 88)
+                cursor = 4 if size >= 4 else 2 if size >= 2 else 1
+                value = cursor if writing else (7 if size >= 2 else 91) * 65536 + (0x0809 if size >= 4 else 92)
+                assert observe(fn, data, size) == (value, cursor, size >= 4)
+                if writing:
+                    assert list(data) == [77, 17 if size >= 2 else 7, 0 if size >= 4 else 8, 2 if size >= 4 else 9, 88]
     print("Core callers observed both tuple outputs and partial decoder results on refusal.")
 
 

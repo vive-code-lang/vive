@@ -105,12 +105,8 @@ private structure RecordSource where
   mobile : Bool
 
 private def recordHeader (origin : String) (ln : Line) : Result RecordSource := do
-  let (isPrivate, words) := match ln.words with
-    | "sealed" :: "variant" :: ws => (true, "variant" :: ws)
-    | "private" :: ws => (true, ws)
-    | ws => (false, ws)
-  let mobile := words.head? == some "mobile"
-  let kind :: raw :: fields := (if mobile then words.drop 1 else words) | throw "expected a record or resource declaration"
+  let (isPrivate,mobile,words) := Vive.Source.recordModifiers ln.words
+  let kind :: raw :: fields := words | throw "expected a record or resource declaration"
   let isResource := kind == "resource"
   let isHostOwned := kind == "opaque"
   let (name, params) ← declaredName raw

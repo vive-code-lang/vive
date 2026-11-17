@@ -1,24 +1,12 @@
+import ../../../core/std/crc32_step.vive
 import lacing.vive
 
 places: word
 
-# RFC 3533 uses the unreflected polynomial, initial register zero, no final xor.
-private fn ogg_crc_entry(edit v)
-  tabulate(u32, 256)
-  v <<%= 24
-  n = 8
-  repeat
-    high = v & 0x80000000
-    v <<%= 1
-    if high != 0
-      v ^= 0x04c11db7
-    n -%= 1
-  until n == 0
-  v &= 0xffffffff
-
 places src:bytes
 
-# Bytes 22..25 are always treated as zero, even while verifying a stored CRC.
+# RFC 3533 uses the unreflected polynomial, initial register zero and no final XOR.
+# Bytes 22..25 are treated as zero even while verifying a stored CRC.
 private fn ogg_crc(src, end) -> sum
   crc = 0
   p = 0
@@ -30,7 +18,7 @@ private fn ogg_crc(src, end) -> sum
     octet = src[p]
     fold:
     ix = crc >> 24 ^ octet
-    ogg_crc_entry(edit ix)?
+    crc32_ieee_msb_entry(edit ix)?
     crc <<%= 8
     crc = (crc ^ ix) & 0xffffffff
     p +%= 1
@@ -42,8 +30,7 @@ fn ogg_sync(src) -> skip
   i = 0
   scan:
   guard (n -% i) >= 4 else done
-  tag = src.u32le[i]
-  guard tag != 0x5367674f else done
+  guard src.u32le[i] != 0x5367674f else done
   i +%= 1
   goto scan
   done:
@@ -56,8 +43,7 @@ fn ogg_page_need(src) -> need size
   n = src.len
   if 27 > n
     return 27, 0
-  tag = src.u32le[0]
-  guard tag == 0x5367674f
+  guard src.u32le[0] == 0x5367674f
   count = src[26]
   head = count +% 27
   if head > n
@@ -73,11 +59,10 @@ fn ogg_page_need(src) -> need size
 # last is one past the final terminating lace, or zero. Only that packet
 # receives the page's granule; a page may end with a later partial packet.
 fn ogg_page_info(src, strict) -> serial sequence flags granule segments last size
-  let need extent crc body final
+  let need extent body final
   need, extent = ogg_page_need(src)?
   guard 0 < extent
-  version = src[4]
-  guard version == 0
+  guard src[4] == 0
   f = src[5]
   read src[6] u64le(gp) u32le(sid, seq, stored)
   crc = ogg_crc(src, extent)?
@@ -97,7 +82,7 @@ fn ogg_page_info(src, strict) -> serial sequence flags granule segments last siz
 # page, retain the prefix and request need bytes. A tolerant reader drops a
 # bad candidate's first byte and scans again, including inside its old body.
 fn ogg_page_step(src, strict scanned) -> skip need size serial seq flags gp segments last body examined
-  let skipped required extent
+  let required extent
   skipped = ogg_sync(src)?
   if skipped != 0
     guard strict == 0, scanned <= 65306, skipped <= (65306 -% scanned)
@@ -111,8 +96,7 @@ fn ogg_page_step(src, strict scanned) -> skip need size serial seq flags gp segm
     skip = 0
     need = required
     goto empty
-  ogg_page_info(.., seq, flags, gp, segments, last, size) -> ready, corrupt
-  ready:
+  ogg_page_info(.., seq, flags, gp, segments, last, size) else corrupt
   examined = 0
   skip = 0
   need = size
@@ -225,7 +209,6 @@ fn ogg_mux_page(src, edit dst:mutbytes, pos serial seq bos eos granule) -> next 
 
 # The caller has filled the lacing table and body. Seal exactly that page.
 fn ogg_seal_page(edit dst:mutbytes, total serial seq flags granule count) -> next
-  let crc
   cap = dst.len
   guard total <= cap, count <= 255, (count + 27) <= total, serial <= 0xffffffff, seq <= 0xffffffff
   guard flags <= 7

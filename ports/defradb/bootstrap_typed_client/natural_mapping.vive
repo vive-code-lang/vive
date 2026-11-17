@@ -7,12 +7,9 @@ arithmetic wrapping
 
 # A 36-byte CIDv1/DAG-CBOR/SHA2-256 frame has 58 unpadded base32 digits.
 private fn natural_version(text:bytes)
-  size = text.len
-  guard size == 59
-  prefix = text.u32be[0]
-  guard prefix == 0x62616679
-  part = text.u16be[4]
-  guard part == 0x7265
+  guard text.len == 59
+  guard text.u32be[0] == 0x62616679
+  guard text.u16be[4] == 0x7265
   ch = text[6]
   guard ch == 105
   ch = text[7]
@@ -62,8 +59,7 @@ fn natural_mapping_field(layout, slot) -> tag start width
     guard slot == 1
     len = layout[61]
     at = 62 + len
-  t = layout[at]
-  at += 1
+  read layout[edit at] u8(t)
   len = layout[at]
   pos = at + 1
   end = pos + len
@@ -98,7 +94,7 @@ fn natural_mapping_valid(layout)
 
 # Decode one mapped public field without allocating an owned row.
 fn natural_scalar(edit layout, edit slot, edit frame:bytes, edit offset, size) -> kind bits name_at name_size ! reason:word
-  let declared tag payload pos len number k start
+  let declared pos len
   natural_mapping_field(.., declared, pos, len) else outside
   guard size <= 65 else wide
   guard 0 < size else malformed

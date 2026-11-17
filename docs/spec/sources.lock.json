@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "679d4868282634c4d4f16e3729ad4d5a79230cc4",
+  "reviewed_commit": "92de4397bb05257a9a5ab6f608aae60e59e13238",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2587,5 +2587,5 @@
       "path": "core/Vive/Surface/Resolve/Contracts.lean"
     }
   ],
-  "review_reason": "Reviewed integrated explicit frame-call resolution and exact owning-provider aliases; preserve all source-pinned runtime cohorts and ABI boundaries"
+  "review_reason": "Review logical provider frames, typed destructuring and static byte families"
 }

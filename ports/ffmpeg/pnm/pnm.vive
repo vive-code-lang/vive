@@ -14,7 +14,7 @@ fn pnm_layout(kind width height limit, edit size)
   color:
   guard 0 < limit, limit <= 65535
   row = width
-  guard kind != 3, kind != 6 else rgb
+  guard !(kind in [3, 6]) else rgb
   guard kind != 2 else depth
   guard kind == 5
   goto depth
@@ -42,8 +42,7 @@ private fn pnm_number(src, edit pos value)
 fn pnm_info(src) -> kind width height maxval raster pixel_bytes
   static for field in [pos, start, stop, next]
     field = 0
-  byte = src[pos]
-  guard byte == 80
+  guard src[pos] == 80
   pnm_token(src, pos, edit start, edit stop, edit next)?
   guard stop == 2
   pos = 1
@@ -56,7 +55,7 @@ fn pnm_info(src) -> kind width height maxval raster pixel_bytes
   static for field in [w, h]
     pnm_number(src, edit pos, edit field)?
   limit = 1
-  guard k != 1, k != 4 else dimensions
+  guard !(k in [1, 4]) else dimensions
   pnm_number(src, edit pos, edit limit)?
   dimensions:
   size = 0
@@ -105,13 +104,11 @@ private fn pnm_plain_bitmap(src, pos, dst, width height)
     mask >>= 1
     if x != width
       guard mask == 0 else pixel
-      dst[out] = acc
-      out +%= 1
+      write dst[edit out] u8(acc)
       acc = 0
       mask = 128
       goto pixel
-    dst[out] = acc
-    out +%= 1
+    write dst[edit out] u8(acc)
     y +%= 1
 
 # Plain PGM/PPM normalize by the exact ratio. For raw samples FFmpeg uses a
@@ -197,8 +194,7 @@ fn pnm_encode(src, edit dst, kind width height bits) -> written
   extent:
   size = 0
   pnm_layout(kind, width, height, limit, edit size)?
-  n = src.len
-  guard n == size
+  guard src.len == size
   pos = 0
   dst[pos] = 80
   pos = 1
@@ -208,12 +204,10 @@ fn pnm_encode(src, edit dst, kind width height bits) -> written
   pos = 3
   static for (source, offset) in [(width, 32), (height, 10)]
     pnm_put_uint(dst, edit pos, source)?
-    dst[pos] = offset
-    pos +%= 1
+    write dst[edit pos] u8(offset)
   if kind != 4
     pnm_put_uint(dst, edit pos, limit)?
-    dst[pos] = 10
-    pos +%= 1
+    write dst[edit pos] u8(10)
   cap = dst.len
   guard pos <= cap, size <= (cap -% pos)
   start = 0

@@ -42,7 +42,6 @@ fn slice_clone_put<T>(data, take slot, take item:T) -> scan ! slot item
     pack(scan, ..)
 
 fn slice_clone_cancel<T>(data, take slot) -> scan ! slot
-  let dest:Vector<T>, at count
   unpack(slot, ..)
   pack(scan, ..)
 
@@ -55,7 +54,6 @@ fn slice_clone_finish<T>(data, take scan) -> vec ! scan
     fail
 
 fn slice_clone_into_partial<T>(data, take scan) -> vec ! scan
-  let at count
   unpack(scan, vec, ..)
 
 # Clone from an equal-length source into an existing destination interval.
@@ -93,7 +91,6 @@ fn slice_clone_from_put<T>(source, take visit:CloneFromVisit<T>@source, take rep
 
 # Closing at any settled element preserves the rest of the destination.
 fn slice_clone_from_finish<T>(source, take scan:CloneFrom<T>@source) -> dest:Vector<T> ! dest
-  let fill:SliceFill<T>, at
   unpack(scan, ..)
   invoke slice_fill_finish(fill, dest) ?
 

@@ -93,8 +93,7 @@ private fn sws_mono_row(src, dst, w y to lanes)
     guard to == 0 else put
     byte ^= 255
     put:
-    dst[d] = byte
-    d +%= 1
+    write dst[edit d] u8(byte)
 
 
 private fn sws_expand_mono(src, dst, from w)
@@ -115,7 +114,6 @@ private fn sws_expand_mono(src, dst, from w)
     x +%= 1
 
 private fn sws_rgb48_rgba(src, dst, w)
-  let p
   x = 0
   wide = 1
   while x < w
@@ -132,7 +130,6 @@ private fn sws_rgb48_rgba(src, dst, w)
     x +%= 1
 
 private fn sws_rgba_rgb48(src, dst, w)
-  let p
   x = 0
   wide = 0
   while x < w
@@ -144,8 +141,7 @@ private fn sws_rgba_rgb48(src, dst, w)
     p = sws_wide_rgb(r, g, b, wide)?
     i = x *% 6
     raw = p >> 16
-    dst.u32be[i] = raw
-    i +%= 4
+    write dst[edit i] u32be(raw)
     raw = p & 65535
     dst.u16be[i] = raw
     drop(p)
@@ -213,7 +209,6 @@ private fn sws_row(src, edit dst, from to w y lanes)
   invoke sws_rgba_ya16(src, dst, n) ?
 
 fn sws_image_lanes(src, edit dst, from to width height src_stride dst_stride lanes) -> written
-  let sr dr read end
   guard lanes == 1 else four_lanes
   goto dimensions
   four_lanes:

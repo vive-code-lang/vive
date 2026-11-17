@@ -42,7 +42,6 @@ fn pcm_packet_size(align bits rate channels declared) -> size
 arithmetic checked
 
 fn pcm_seek_position(align bits channels bitrate rate num den timestamp backward offset) -> position current
-  let count
   if align == 0
     block = bits *% channels >> 3
     goto byte_rate

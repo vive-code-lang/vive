@@ -9,8 +9,7 @@ private fn read_varint(input:bytes, edit pos value reason:word)
   reason = 0
   next:
   if pos < size
-    octet = input[pos]
-    pos += 1
+    read input[edit pos] u8(octet)
     part = octet & 127
     part <<= shift
     value |= part

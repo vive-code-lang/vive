@@ -75,8 +75,7 @@ fn mp3_entropy_rows(packet main:bytes, edit side first second work staged out:mu
         zeroAt = dest
         zeroEnd = dest + 1152
         zero_band:
-        staged.u16le[zeroAt] = 0
-        zeroAt += 2
+        write staged[edit zeroAt] u16le(0)
         guard zeroAt < zeroEnd -> zero_band, advance
       pos = bits - gap
       intensity = modeExt & 1

@@ -12,7 +12,6 @@ arithmetic wrapping
 
 # The declared wire kind becomes an actual Field exemplar for typed_scan_open.
 private fn declared_field(tag, edit frame:bytes) -> field:Field ! reason:word
-  let zero
   zero = 0
   if tag != 0
     guard tag == 1 -> integer, boolean_tag
@@ -61,7 +60,7 @@ private fn append_match(edit collection, edit handle, slot inclusive, edit out, 
   fail
 
 private fn write_matches(edit collection, edit cursor:TypedScan, project inclusive, edit out) -> code size
-  let next found handle
+  let found handle
   count = 0
   at = 3
   next_row:

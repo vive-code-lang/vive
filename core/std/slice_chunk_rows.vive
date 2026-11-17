@@ -25,7 +25,6 @@ fn chunk_row_count(edit shape) -> n
   drop(count)
 
 private fn row_offset(edit shape, val index) -> start width
-  let count
   count = chunk_row_count(edit shape)?
   guard index < count
   size = &shape.width
@@ -60,7 +59,7 @@ fn slice_chunk_rows_len<T>(data, edit rows) -> n
     fail
 
 fn slice_chunk_row<T>(edit data, edit rows, val index) -> row:slice<T>@data
-  let first width, shape:ChunkRowShape
+  let width
   unpack(rows, first, shape)
   meta = &shape
   if try row_offset(meta, ..)

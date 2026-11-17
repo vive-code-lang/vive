@@ -1,5 +1,7 @@
-private foreign trusted nounwind proc choose c vf_choose in mode:word first?:word kept:word second?:word common?:word unused?:word ok common kept first mode err common second mode
-private foreign trusted nounwind proc sample c vf_sample in left:word right:word kept?:word ok left right kept err left right
+places: word
+
+extern c choose(mode, ?first, take kept, ?second common unused) -> common kept first ! common second = vf_choose
+extern c sample(left right) -> kept = vf_sample
 
 proc ordinary_outputs in mode:word result?:word common?:word ok mode result common err mode
   locals kept:word first:word second:word unused:word
@@ -17,7 +19,7 @@ refused:
 end
 
 private record Metrics first:word second:word
-private foreign trusted nounwind proc measure c vf_measure in mode:word row?:Metrics detail?:word ok mode row err mode detail
+extern c measure(mode) -> row:Metrics ! detail = vf_measure
 
 proc recorded_outputs in mode:word result?:word ok = result err =
   locals row?:Metrics other?:word detail?:word

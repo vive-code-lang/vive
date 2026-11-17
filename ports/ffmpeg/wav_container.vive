@@ -10,8 +10,7 @@ places src:bytes
 # the first 12 bytes. Wide containers get their real bound from ds64.
 fn wav_container_start(src, strict) -> kind left
   tag = src.u32le[0]
-  form = src.u32le[8]
-  guard form == 0x45564157
+  guard src.u32le[8] == 0x45564157
   if tag != 0x46464952
     if tag != 0x34364652
       guard tag == 0x34365742 -> bw64, rifx
@@ -67,7 +66,7 @@ fn wav_ds64(src, size strict) -> left data samples rows
   guard 28 <= size
   entries = src.u32le[24]
   guard (entries *% 12 +% 28) <= size
-  guard riff != 0, riff != 0xffffffffffffffff else open
+  guard !(riff in [0, 0xffffffffffffffff]) else open
   guard riff <= 0x7fffffffffffffff
   lower = size +% (size & 1) +% 12
   guard lower <= riff
@@ -84,7 +83,6 @@ fn wav_ds64(src, size strict) -> left data samples rows
 # The ordered table includes occurrences of non-data chunks. ID ordering
 # across different names is unrestricted. Repeated names match by occurrence.
 private fn wav_match_entry(src, pos entries, edit used:owner, id) -> result
-  let mark
   i = 0
   posn = pos
   scan:
@@ -156,8 +154,7 @@ fn wav_rifx_format(src, base size strict) -> tag channels rate align mask
   # checked classic PCM extension with no private payload.
   guard strict == 1, 18 <= size
   at = base +% 16
-  extra = src.u16be[at]
-  guard extra == 0
+  guard src.u16be[at] == 0
   codec:
   if code == 1
     guard 8 <= bits, bits <= 32
@@ -184,17 +181,12 @@ static for (kind, value) in [(demux, 1), (ffmpeg, 0)]
     pipe = 0
     tag, ch, rate, align, mask, offset, size, big = wav_scan_info(edit src, strict, pipe, audio)?
 
-fn wav_ffmpeg_pipe_info: wav_signature
-  strict = 0
-  audio = 0
-  pipe = 1
-  tag, ch, rate, align, mask, offset, size, big = wav_scan_info(edit src, strict, pipe, audio)?
-
-fn wav_ffmpeg_audio_info: wav_signature
-  strict = 0
-  audio = 1
-  pipe = 0
-  tag, ch, rate, align, mask, offset, size, big = wav_scan_info(edit src, strict, pipe, audio)?
+static for (operation, value, flag) in [(wav_ffmpeg_pipe_info, 0, 1), (wav_ffmpeg_audio_info, 1, 0)]
+  fn operation: wav_signature
+    strict = 0
+    audio = value
+    pipe = flag
+    tag, ch, rate, align, mask, offset, size, big = wav_scan_info(edit src, strict, pipe, audio)?
 
 private fn wav_scan_info(edit src, strict pipe audio_result) -> tag ch rate align mask offset size big
   let kind left id raw calculated_pad checked_count, used:owner
@@ -392,8 +384,7 @@ fn wav_stream_step(src, edit table:mutbytes, kind strict left seen data64) -> ac
   if kind == 0
     action, length, pad, next, flags = wav_stream_chunk(src, left, seen)?
     return
-  available = src.len
-  if available == 0
+  if src.len == 0
     guard seen == 3
     if left != 0
       guard left == 0xffffffffffffffff
@@ -480,7 +471,6 @@ fn wav_validate_table(table:bytes) -> entries
   divmod(entries, id, pos, 12) ?
 
 fn wav_wire_audio(kind strict samples tag channels align wire) -> n unit
-  let amount
   if wire == 0xffffffffffffffff
     wav_eof_linear(tag)?
   if tag == 17

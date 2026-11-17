@@ -6,7 +6,6 @@ places: word
 
 signature biquad_signature(s x a1 a2 b0 b1 b2, edit w1 w2) -> out
 fn biquad_dii: biquad_signature
-  let p w term head
   p = biquad_mul(s, a1, w1)?
   head = biquad_add(s, x, p)?
   term = biquad_mul(s, a2, w2)?
@@ -19,7 +18,6 @@ fn biquad_dii: biquad_signature
   w1 = w
 
 fn biquad_tdii: biquad_signature
-  let p q y first second
   p = biquad_mul(s, b0, x)?
   y = biquad_add(s, p, w1)?
   drop(p)
@@ -36,7 +34,6 @@ fn biquad_tdii: biquad_signature
 # The transposed direct form I feeds its updated input into both the dry
 # mix and the disabled path; its four histories are distinct.
 fn biquad_tdi(s x a1 a2 b0 b1 b2, edit h1 h2 h3 h4) -> out dry_input
-  let p t1 t2 t3 t4 dry_value
   dry_value = biquad_add(s, x, h1)?
   p = biquad_mul(s, dry_value, a1)?
   t1 = biquad_add(s, p, h2)?
@@ -55,7 +52,6 @@ fn biquad_tdi(s x a1 a2 b0 b1 b2, edit h1 h2 h3 h4) -> out dry_input
   h4 = t4
 
 fn biquad_svf(s x a1 a2 b0 b1 b2, edit h0 h1) -> out
-  let p q first second y
   p = biquad_mul(s, b2, x)?
   y = biquad_add(s, p, h0)?
   q = biquad_product_sum(s, b0, x, a1, h0)?
@@ -66,7 +62,7 @@ fn biquad_svf(s x a1 a2 b0 b1 b2, edit h0 h1) -> out
   h1 = second
 
 fn biquad_lattice(s x k0 k1 v0 v1 v2, edit h0 h1) -> out
-  let p q t t1 t0 s1 accum term
+  let accum
   p = biquad_mul(s, k1, h0)?
   t = biquad_sub(s, x, p)?
   q = biquad_mul(s, t, k1)?
@@ -90,7 +86,6 @@ fn biquad_lattice(s x k0 k1 v0 v1 v2, edit h0 h1) -> out
   h1 = t0
 
 fn biquad_zdf(s x a0 a1 a2 m0 m1 m2 factor, edit h0 h1) -> out
-  let p q v3 v1 v2 tail next0 next1
   v3 = biquad_sub(s, x, h1)?
   v1 = biquad_product_sum(s, a0, h0, a1, v3)?
   p = biquad_mul(s, a1, h0)?

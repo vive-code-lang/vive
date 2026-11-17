@@ -41,34 +41,31 @@ fn imagepipe_finish(count can_rewind) -> action value
 # disposal consumes it. AVIO performs reads/seeks; its status stays a signed
 # FFmpeg code represented in a word at the host boundary.
 resource ImagePacket handle:word
-private foreign trusted nounwind proc io_eof c ff_vive_img_eof in job:word eof?:word ok = eof err =
-private foreign trusted nounwind proc io_seek c ff_vive_img_seek in job:word pos?:word ok = pos err =
-private foreign trusted nounwind proc io_extent c ff_vive_img_extent in job:word size?:word ok = size err =
-private foreign trusted nounwind proc allocate c ff_vive_img_alloc in job:word size:word code?:word pos?:word ok = code pos err =
-private foreign trusted nounwind proc read_bytes c ff_vive_img_read in job:word size:word count?:word ok = count err =
-private foreign trusted nounwind proc publish c ff_vive_img_publish in job:word size:word pos:word stream:word key:word count:word number:word pts:word ok = err =
-private foreign trusted nounwind proc dispose c ff_vive_img_dispose in job:word ok = err =
+extern c io_eof(job) -> eof = ff_vive_img_eof
+extern c io_seek(job) -> pos = ff_vive_img_seek
+extern c io_extent(job) -> size = ff_vive_img_extent
+extern c allocate(job size) -> code pos = ff_vive_img_alloc
+extern c read_bytes(job size) -> count = ff_vive_img_read
+extern c publish(job size pos stream key count number pts) = ff_vive_img_publish
+extern c dispose(job) = ff_vive_img_dispose
 
 places packet:ImagePacket
 
 private fn read_packet(edit packet, size) -> count
   let got
   with edit packet as job
-    invoke read_bytes(job, size, got) -> read, failed
-    read:
+    read_bytes(.., got) else failed
     return got
     failed:
     fail
 
 private fn publish_packet(take packet, size pos count number pts)
-  let job
   unpack(packet, job)
-  invoke publish(job, size, pos, 0, 1, count, number, pts) either
+  publish(.., 0, 1, count, number, pts) either
 
 private fn discard_packet(take packet)
-  let job
   unpack(packet, job)
-  invoke dispose(job) either
+  dispose(..) either
 
 fn imagepipe_read(job eof_set loop frame parser count number pts invalid range) -> status
   let packet, pos extent act size code got actual
@@ -76,13 +73,13 @@ fn imagepipe_read(job eof_set loop frame parser count number pts invalid range) 
   if eof_set == 0
     eof = 0
     goto size_packet
-  invoke io_eof(job, eof) ?
+  io_eof(..) ?
   guard eof != 0 else size_packet
   if loop != 0
-    invoke io_seek(job, pos) ?
+    io_seek(..) ?
     drop(pos)
   drop(eof)
-  invoke io_eof(job, eof) ?
+  io_eof(..) ?
   size_packet:
   imagepipe_size(eof, frame, parser, 0, 0, act, size) else bad
   if act != 2
@@ -91,7 +88,7 @@ fn imagepipe_read(job eof_set loop frame parser count number pts invalid range) 
       drop act, size
       imagepipe_size(eof, frame, parser, 1, extent, act, size) else bad
     drop(act)
-    invoke allocate(job, size, code, pos) ?
+    allocate(..) ?
     if code == 0
       handle = job
       pack(packet, handle)
@@ -104,7 +101,7 @@ fn imagepipe_read(job eof_set loop frame parser count number pts invalid range) 
       if act != 0
         if act == 1
           drop(pos)
-          invoke io_seek(job, pos) else abandon
+          io_seek(..) else abandon
           guard pos <= 0x7fffffffffffffff else end_of_input
           packet_pos = 0
           retry = 0

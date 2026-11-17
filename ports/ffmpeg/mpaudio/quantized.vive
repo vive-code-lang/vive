@@ -8,7 +8,7 @@ places: word
 # Decode one band of big_values pairs. Zero books need no input bits, even
 # when they cover all 576 frequencies. Positions are local until success.
 private fn mp3_pairs(src:bytes, edit pos, limit book, edit pairs, work:mutbytes, edit at)
-  let next x y
+  let next
   while pairs != 0
     next, x, y = mp3_huff_pair(src, pos, limit, book)?
     pos = next
@@ -16,8 +16,7 @@ private fn mp3_pairs(src:bytes, edit pos, limit book, edit pairs, work:mutbytes,
     x &= 65535
     y &= 65535
     static for field in [x, y]
-      work.u16le[at] = field
-      at +%= 2
+      write work[edit at] u16le(field)
     drop x, y
     pairs -%= 1
 
@@ -27,7 +26,7 @@ private fn mp3_pairs(src:bytes, edit pos, limit book, edit pairs, work:mutbytes,
 # copied from caller-owned work to out. work may change on failure.
 fn mp3_quantized(src row:bytes, start limit, edit work out:mutbytes) -> terms coded
   let zero
-  let next packed published
+  let next published
   static for field in [work, out]
     n = field.len
     guard 1152 <= n
@@ -57,8 +56,7 @@ fn mp3_quantized(src row:bytes, start limit, edit work out:mutbytes) -> terms co
   repeat
     sext(value, packed, 8)
     value &= 65535
-    work.u16le[at] = value
-    at +%= 2
+    write work[edit at] u16le(value)
     packed >>= 8
     count -%= 1
   until 0 >= count
@@ -67,7 +65,6 @@ fn mp3_quantized(src row:bytes, start limit, edit work out:mutbytes) -> terms co
   tail:
   used = at >> 1
   while at < 1152
-    work.u16le[at] = 0
-    at +%= 2
+    write work[edit at] u16le(0)
   invoke mp3_publish_samples(work[0,1152], out[0,1152], published) ?
   return used, pos

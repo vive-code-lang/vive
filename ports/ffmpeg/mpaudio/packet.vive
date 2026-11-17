@@ -8,7 +8,6 @@ arithmetic wrapping
 # for more prefix bytes, 1 is audio, 2 is ID3v2, 3 is terminal ID3v1, and 4 is ID3v2 with a footer.
 # extent counts bytes from the current boundary, including the header.
 fn mpa_prefix(src:bytes, edit info:mutbytes) -> kind extent
-  let frame
   n = src.len
   if n < 3
     return 0, 3
@@ -29,8 +28,7 @@ fn mpa_prefix(src:bytes, edit info:mutbytes) -> kind extent
     return 0, 10
   major = src[3]
   guard 2 <= major, major <= 4
-  minor = src[4]
-  guard minor < 255
+  guard src[4] < 255
   flags = src[5]
   select.eq(valid, major, 2, 0xc0, 0xe0)
   select.eq(valid, major, 4, 0xf0, valid)
@@ -55,10 +53,8 @@ fn mpa_prefix(src:bytes, edit info:mutbytes) -> kind extent
 
 # Compare a v2.4 footer to the first tag header (marker is reversed).
 fn mpa_footer(head foot:bytes) -> length
-  marker = foot.u24be[0]
-  guard marker == 0x334449
-  version = foot[3]
-  guard version == 4
+  guard foot.u24be[0] == 0x334449
+  guard foot[3] == 4
   fields = head.u24be[3]
   a = foot.u24be[3]
   guard fields == a

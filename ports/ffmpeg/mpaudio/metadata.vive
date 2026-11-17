@@ -32,16 +32,13 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
   kind = 2
   read_flags:
   at +%= 4
-  flags = src.u32be[at]
-  at +%= 4
+  read src[edit at] u32be(flags)
   flag = flags & 1
   if flag != 0
-    frames = src.u32be[at]
-    at +%= 4
+    read src[edit at] u32be(frames)
   flag = flags & 2
   guard flag != 0 else toc
-  declared = src.u32be[at]
-  at +%= 4
+  read src[edit at] u32be(declared)
   guard declared != 0 else toc
   # FFmpeg loses the declared frame count for a concatenated stream and on a
   # pipe with a size-bearing Xing tag. It still applies the encoder delay.
@@ -60,7 +57,7 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
     at +%= 4
     guard at <= n
   bytes.read(marker, src, at, u32be) else vbri
-  guard marker != 0x4c414d45, marker != 0x4c617666 else lame
+  guard !(marker in [0x4c414d45, 0x4c617666]) else lame
   guard marker == 0x4c617663 else vbri
   lame:
   # Nine-byte encoder name, revision, lowpass, gain fields, flags and bitrate
@@ -129,7 +126,6 @@ fn mp3_clock(samples rate) -> ticks
 # version transition. The fourth consecutive new header confirms the change.
 # PCM still carries its actual current rate. No packet payload is inspected.
 fn mp3_parser_clock(packet:bytes, samples rate prior waiting duration tick) -> shape nextWait active following
-  let clock
   guard waiting <= 3
   header = (packet.u32be[0]) & 0xfffe0c00
   wait = waiting

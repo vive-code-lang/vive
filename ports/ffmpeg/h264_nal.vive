@@ -58,8 +58,7 @@ fn h264_nal_next(src) -> out
 # the host to borrow the input. FFmpeg's packet lengths are signed 32-bit.
 fn h264_nal_plan(src) -> out
   let kind
-  n = src.len
-  guard n <= 0x7fffffff
+  guard src.len <= 0x7fffffff
   pos = 0
   mode = 0
   removed = 0

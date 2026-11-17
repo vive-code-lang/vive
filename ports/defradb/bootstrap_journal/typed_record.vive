@@ -6,8 +6,7 @@ fn crc32(data:bytes) -> value
   crc = 0xffffffff
   pos = 0
   while pos < length
-    octet = data[pos]
-    crc ^= octet
+    crc ^= data[pos]
     bits = 8
     repeat
       low = crc & 1
@@ -23,8 +22,7 @@ fn crc32(data:bytes) -> value
 # Status 1 means a misplaced record. Status 2 means its checksum does not match.
 fn typed_record(edit data:mutbytes, position writing) -> status
   let checksum
-  length = data.len
-  guard length == 262, position <= 65535
+  guard data.len == 262, position <= 65535
   if writing != 0
     data.u16be[0] = position
     goto calculate

@@ -11,14 +11,13 @@ private fn first_field_eligible(conditions:bytes, field) -> usable
   at = 0
   loop:
   guard at < size else absent
-  name = conditions.u64le[at]
-  guard name == field else next
+  guard conditions.u64le[at] == field else next
   tag_at = at + 8
   op = conditions[tag_at]
   guard 0 < op, op < 13 else next
   tag_at += 1
   wrapper = conditions[tag_at]
-  guard wrapper != 0, wrapper != 19, wrapper != 20 else found
+  guard !(wrapper in [0, 19, 20]) else found
   next:
   at += 10
   goto loop
@@ -34,15 +33,13 @@ private fn field_bonus(conditions:bytes, field) -> covered bonus
   static for field in [at, seen, equality, membership, range]
     field = 0
   while at < size
-    name = conditions.u64le[at]
-    guard name == field else next
+    guard conditions.u64le[at] == field else next
     seen = 1
     tag_at = at + 8
     op = conditions[tag_at]
     if op == 1
       tag_at += 1
-      wrapper = conditions[tag_at]
-      guard wrapper != 21 else next
+      guard conditions[tag_at] != 21 else next
       equality = 5
       goto next
     if op == 7
@@ -59,7 +56,7 @@ private fn field_bonus(conditions:bytes, field) -> covered bonus
 # overflow, at 10 - position. The caller observes that subtraction under its
 # own overflow-check setting. The remaining score always follows wrapping u32.
 private fn index_shape(fields conditions:bytes, unique) -> score wide
-  let eligible match_result bonus_result
+  let match_result bonus_result
   size = fields.len
   value = 0
   overflow = 0
@@ -104,8 +101,7 @@ fn rank_select(indexes conditions:bytes) -> selected wide
   flags = indexes[at]
   at += 1
   static for field in [count, width]
-    field = indexes.u64le[at]
-    at += 8
+    read indexes[edit at] u64le(field)
   end = size - at
   if end >= width
     end = at + width

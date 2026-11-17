@@ -8,41 +8,38 @@ places: word
 fn play_pause_match(text:bytes, url) -> matched
   hit = 0
   if url == 0
-    size = text.len
-    guard size == 4 else done
+    guard text.len == 4 else done
     invoke ascii_prefix(text, 0, "rtsp", 0, hit) ?
     goto done
   invoke ascii_prefix(text, 0, "mmsh:", 0, hit) ?
   done:
   matched = hit
 
-private foreign trusted nounwind proc remember c vive_ffplay_pause_remember in frame:word ok = err =
-private foreign trusted nounwind proc paused c vive_ffplay_pause_paused in frame:word ok = err =
-private foreign trusted nounwind proc pause c vive_ffplay_pause_read in frame:word ok = err =
-private foreign trusted nounwind proc play c vive_ffplay_pause_play in frame:word ok = err =
-private foreign trusted nounwind proc can_wait c vive_ffplay_pause_can_wait in frame:word ok = err =
-private foreign trusted nounwind proc rtsp c vive_ffplay_pause_rtsp in frame:word ok = err =
-private foreign trusted nounwind proc mmsh c vive_ffplay_pause_mmsh in frame:word ok = err =
-private foreign trusted nounwind proc delay c vive_ffplay_pause_delay in frame:word ok = err =
+extern c remember(frame) = vive_ffplay_pause_remember
+extern c paused(frame) = vive_ffplay_pause_paused
+extern c pause(frame) = vive_ffplay_pause_read
+extern c play(frame) = vive_ffplay_pause_play
+extern c can_wait(frame) = vive_ffplay_pause_can_wait
+extern c rtsp(frame) = vive_ffplay_pause_rtsp
+extern c mmsh(frame) = vive_ffplay_pause_mmsh
+extern c delay(frame) = vive_ffplay_pause_delay
 
 # Re-read the shared pause state after the AVFormat callback. An SDL key can
 # change it while av_read_pause waits for a response from the remote server.
 fn play_read_pause(frame current previous) -> defer
   guard current != previous else wait_policy
-  invoke remember(frame) either
-  invoke paused(frame) -> stop, resume
-  stop:
-  invoke pause(frame) -> wait_policy, wait_policy
+  remember(..) either
+  paused(..) else resume
+  pause(..) -> wait_policy, wait_policy
   resume:
-  invoke play(frame) -> wait_policy, wait_policy
+  play(..) -> wait_policy, wait_policy
   wait_policy:
-  invoke can_wait(frame) -> demuxer, read
-  demuxer:
-  invoke rtsp(frame) -> sleep, url
+  can_wait(..) else read
+  rtsp(..) -> sleep, url
   url:
-  invoke mmsh(frame) -> sleep, read
+  mmsh(..) -> sleep, read
   sleep:
-  invoke delay(frame) either
+  delay(..) either
   return 1
   read:
   defer = 0

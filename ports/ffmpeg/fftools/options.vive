@@ -27,27 +27,24 @@ fn ff_cli_key(key:bytes) -> start length
 
 # The caller owns argv and its option registry. A lookup caches one OptionDef
 # or group index until the next token. Native leaves also retain libav's errors.
-private foreign trusted nounwind proc read_token c ffcli_read in host:word i:word a?:word b?:word c?:word ok = a b c err =
-private foreign trusted nounwind proc lookup c ffcli_lookup in host:word i:word role?:word ok = role err =
-private foreign trusted nounwind proc close_group c ffcli_group in host:word arg:word named:word why?:word ok = err = why
-private foreign trusted nounwind proc add_option c ffcli_add in host:word i:word value:word why?:word ok = err = why
-private foreign trusted nounwind proc av_option c ffcli_avopt in host:word i:word matched?:word why?:word ok = matched err = why
-private foreign trusted nounwind proc lookup_negative c ffcli_negative in host:word i:word found?:word ok = found err =
-private foreign trusted nounwind proc diagnostic c ffcli_error in host:word i:word missing:word why?:word ok = why err =
+extern c read_token(host i) -> a b c = ffcli_read
+extern c lookup(host i) -> role = ffcli_lookup
+extern c close_group(host arg named) ! why = ffcli_group
+extern c add_option(host i value) ! why = ffcli_add
+extern c av_option(host i) -> matched ! why = ffcli_avopt
+extern c lookup_negative(host i) -> found = ffcli_negative
+extern c diagnostic(host i missing) -> why = ffcli_error
 
 
 # Roles: unknown, named group, flag, required argument, optional exit argument.
 # add_option's value selects the next argv entry (2), true (1) or false (0).
 private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status:word
-  let next a b c role flag matched neg
-  invoke read_token(host, i, a, b, c) else invalid
+  let a b c role matched neg
+  read_token(..) else invalid
   next = i + 1
-  guard a == 45 -> dash, output
-  dash:
-  guard b == 45 -> double, ordinary
-  double:
-  guard c == 0 -> marker, ordinary
-  marker:
+  guard a == 45 else output
+  guard b == 45 else ordinary
+  guard c == 0 else ordinary
   literal = 1
   out = next
   return
@@ -57,42 +54,37 @@ private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status
   guard b == 0 -> output, option
   output:
   flag = 0
-  invoke close_group(host, i, flag, status) else failed
+  close_group(host, i, flag, status) else failed
   goto one
   option:
-  invoke lookup(host, i, role) else invalid
+  lookup(..) else invalid
   if role != 0
     if role == 1
-      guard next < argc -> group, missing
-      group:
+      guard next < argc else missing
       flag = 1
-      invoke close_group(host, next, flag, status) else failed
+      close_group(host, next, flag, status) else failed
       goto two
     if role == 2
       flag = 1
-      invoke add_option(host, i, flag, status) else failed
+      add_option(.., flag, status) else failed
       goto one
-    guard role == 3 -> need_arg, arg
-    need_arg:
+    guard role == 3 else arg
     guard next < argc -> arg, missing
     arg:
     flag = 2
-    invoke add_option(host, i, flag, status) else failed
+    add_option(.., flag, status) else failed
     goto two
-  guard next < argc -> av, negative
-  av:
-  invoke av_option(host, i, matched, status) else failed
+  guard next < argc else negative
+  av_option(.., status) else failed
   guard matched == 1 -> two, negative
   negative:
-  guard b == 110 -> maybe_no, unknown
-  maybe_no:
-  guard c == 111 -> negated, unknown
-  negated:
-  invoke lookup_negative(host, i, neg) else invalid
+  guard b == 110 else unknown
+  guard c == 111 else unknown
+  lookup_negative(.., neg) else invalid
   guard neg == 0 -> unknown, disable
   disable:
   flag = 0
-  invoke add_option(host, i, flag, status) else failed
+  add_option(.., flag, status) else failed
   goto one
   missing:
   flag = 1
@@ -100,7 +92,7 @@ private fn split_token(edit host, argc, edit i, escaped) -> out literal ! status
   unknown:
   flag = 0
   report:
-  invoke diagnostic(host, i, flag, status) else invalid
+  diagnostic(.., flag, status) else invalid
   failed:
   fail
   invalid:
@@ -128,9 +120,9 @@ fn ff_cli_split(host argc) -> status
 
 # Apply each group in argument order. The option registry provides its flags
 # and primitive setter. A failed setter ends the group before the next write.
-private foreign trusted nounwind proc option_flags c ffcli_flags in host:word i:word flags?:word ok = flags err =
-private foreign trusted nounwind proc write_option c ffcli_write in host:word i:word why?:word ok = err = why
-private foreign trusted nounwind proc wrong_group c ffcli_wrong_group in host:word i:word why?:word ok = why err =
+extern c option_flags(host i) -> flags = ffcli_flags
+extern c write_option(host i) ! why = ffcli_write
+extern c wrong_group(host i) -> why = ffcli_wrong_group
 
 fn ff_cli_apply(host count group) -> status
   let flags why
@@ -138,24 +130,24 @@ fn ff_cli_apply(host count group) -> status
   next:
   if i != count
     if group != 0
-      invoke option_flags(host, i, flags) ?
+      option_flags(..) ?
       shared = group & flags
       drop(flags)
       guard shared != 0 else refuse
-    invoke write_option(host, i, why) else failed
+    write_option(..) else failed
     i += 1
     goto next
     refuse:
-    invoke wrong_group(host, i, status) ?
+    wrong_group(.., status) ?
     return
     failed:
     return why
   status = 0
 
 # ffprobe and ffplay share a flat argv list. Their -- is permanent.
-private foreign trusted nounwind proc flat_head c ffcli_flat_head in host:word i:word a?:word b?:word c?:word ok = a b c err =
-private foreign trusted nounwind proc flat_option c ffcli_flat_option in host:word i:word used?:word why?:word ok = used err = why
-private foreign trusted nounwind proc flat_operand c ffcli_flat_operand in host:word i:word why?:word ok = err = why
+extern c flat_head(host i) -> a b c = ffcli_flat_head
+extern c flat_option(host i) -> used ! why = ffcli_flat_option
+extern c flat_operand(host i) ! why = ffcli_flat_operand
 
 fn ff_cli_flat(host argc) -> status
   let a b c used why
@@ -163,18 +155,18 @@ fn ff_cli_flat(host argc) -> status
   literal = 0
   next:
   if i < argc
-    invoke flat_head(host, i, a, b, c) ?
+    flat_head(..) ?
     guard literal != 1, a == 45, b != 0 else operand
     guard b == 45, c == 0 else option
     literal = 1
     goto advance
     option:
-    invoke flat_option(host, i, used, why) else failed
+    flat_option(..) else failed
     i += used
     drop(used)
     goto advance
     operand:
-    invoke flat_operand(host, i, why) else failed
+    flat_operand(..) else failed
     advance:
     drop a, b, c
     i += 1

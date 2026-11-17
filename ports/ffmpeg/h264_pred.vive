@@ -30,8 +30,7 @@ private fn pred_rows(plane:bytes, start stride rows width)
     pitch = 0 - stride
     select.lt(room, stride, 0x8000000000000000, room, start)
     select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
-    limit = room / last
-    guard limit >= pitch
+    guard (room / last) >= pitch
 
 private fn pred_sum(plane:bytes, start step side unit) -> sum
   let v
@@ -74,7 +73,7 @@ private fn pred_row(plane, dest top width pattern copy)
   until off >= width
 
 private fn pred_gradient(plane:bytes, center step unit radius) -> slope
-  let hi lo
+  let lo
   total = 0
   k = 1
   repeat
@@ -98,7 +97,7 @@ private fn pred_gradient(plane:bytes, center step unit radius) -> slope
 arithmetic checked
 
 private fn pred_plane(edit plane, origin top left stride unit depth cols rows)
-  let h v lo
+  let lo
   pixel_step = unit
   rx = cols >> 1
   ry = rows >> 1
@@ -194,7 +193,7 @@ arithmetic checked
 # Modes: vertical, horizontal, combined DC, plane, left DC, top DC, midpoint.
 # origin is the offset of the first destination sample in the admitted plane.
 fn h264_pred_square(edit plane, origin stride depth side mode) -> out
-  let unit top left
+  let unit top
   if side != 16
     guard side == 4, mode != 3
   guard 6 >= mode
@@ -305,7 +304,7 @@ private fn edge4(primary secondary extra corner index bits mask) -> value
   value &= mask
 
 private fn directional_pixel(edit primary secondary extra corner, recipe, edit bits mask) -> val
-  let index a b c
+  let c
   index = recipe & 15
   edge4(.., a) ?
   index = index +% 1
@@ -456,7 +455,7 @@ private fn chroma_dc_values(band mode midpoint left top0 top1) -> a b
 arithmetic wrapping
 
 fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
-  let edges unit top left l0 l1 b count
+  let edges unit top
   if height != 8
     guard height == 16
   guard 10 >= mode
@@ -489,7 +488,7 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
   effective = mode
   tight = 0
   guard height == 16, width == stride else initial_band
-  guard mode != 4, mode != 10 else split_halves
+  guard !(mode in [4, 10]) else split_halves
   guard mode == 9 else initial_band
   # The reference writes the upper two left-DC bands, reads the lower
   # two, then paints over band 1. With pitch == width, row 8's left
@@ -772,7 +771,6 @@ arithmetic wrapping
 # Lossless vertical/horizontal residuals accumulate along a column/row. The
 # implicit conversion to FFmpeg's pixel type wraps at 8 or 16 storage bits.
 private fn pred_add_pixels(edit plane, block:mutbytes, origin stride unit side mode filtered)
-  let v
   cb = unit * 2
   select.eq(mask, unit, 1, 255, 65535)
   select.eq(inner, mode, 0, stride, unit)
@@ -814,7 +812,7 @@ private fn pred_add_pixels(edit plane, block:mutbytes, origin stride unit side m
 # When the filter is enabled, h264_pred_luma8 snapshots all boundary samples.
 # The first pixel of each resulting row/column supplies its lossless seed.
 fn h264_pred_add(edit plane block scratch:mutbytes, origin stride depth side mode filtered tl tr) -> out
-  let unit top left first
+  let unit top left
   guard 1 >= mode else failed
   if side == 4
     guard filtered == 0 -> geometry, failed
@@ -824,8 +822,7 @@ fn h264_pred_add(edit plane block scratch:mutbytes, origin stride depth side mod
   unit, top, left = pred_layout(plane, origin, stride, depth, side, edges)?
   samples = side * side
   size = samples * unit * 2
-  n = block.len
-  guard n >= size else failed
+  guard block.len >= size else failed
   if filtered != 0
     first = h264_pred_luma8(edit plane, edit scratch, origin, stride, depth, mode, tl, tr)?
   pred_add_pixels(edit plane, block, origin, stride, unit, side, mode, filtered)?
@@ -855,11 +852,11 @@ private fn pred_add_offset(offsets plane:bytes, origin index count) -> start
 # Validate the entire group before updating any tile. Groups of 4/8 chroma
 # or 16 luma coefficients are applied in the reference's dependency order.
 fn h264_pred_add_group(edit plane block:mutbytes, offsets:bytes, origin stride depth count mode) -> out
-  let at off top left
+  let top left
   guard 1 >= mode
   n = plane.len
   guard n >= origin
-  guard count != 4, count != 8 else begin
+  guard !(count in [4, 8]) else begin
   guard count == 16
   begin:
   select.eq(edges, mode, 0, 1, 2)

@@ -50,7 +50,6 @@ private fn mp3_lsf_widths(edit sf class) -> packed
 
 
 private fn mp3_lsf_plan(edit sf, intensity block mixed) -> counts widths pre
-  let slen
   guard sf <= 511
   flag = 0
   if intensity == 0
@@ -118,7 +117,7 @@ private fn mp3_sf_bits(edit counts widths copy) -> bits
 # The registered decoder can inspect the same exact transmission cost
 # before choosing the pinned decoder's malformed-granule concealment path.
 private fn mp3_sf_plan(lsf, edit sf, block mixed scfsi intensity initial) -> counts widths span pre copy bits
-  let c w cost
+  let c w
   guard lsf <= 1, block <= 3, mixed <= 1, scfsi <= 15, intensity <= 1, initial <= 1
   mask = 0
   if lsf == 0
@@ -146,7 +145,7 @@ fn mp3_scalefactor_bits(lsf, edit sf, block mixed scfsi intensity) -> required
 # granule only for MPEG-1 long SCFSI. Check every input extent and the
 # declared part2_3 bit budget before writing the first destination factor.
 fn mp3_scalefactors(src prev:bytes, dst:mutbytes, edit pos, part lsf, edit sf, block mixed scfsi intensity initial) -> next preflag
-  let counts widths span pre bits
+  let span pre bits
   guard part <= 4095
   raw = dst.len
   guard 40 <= raw
@@ -177,8 +176,7 @@ fn mp3_scalefactors(src prev:bytes, dst:mutbytes, edit pos, part lsf, edit sf, b
     remaining -%= 1
     guard remaining == 0 -> advance, read
     zero:
-    dst[at] = 0
-    at +%= 1
+    write dst[edit at] u8(0)
     remaining -%= 1
     guard remaining == 0 -> advance, zero
     repeat_previous:
@@ -196,7 +194,6 @@ fn mp3_scalefactors(src prev:bytes, dst:mutbytes, edit pos, part lsf, edit sf, b
   until groups == 0
   padding:
   if at < span
-    dst[at] = 0
-    at +%= 1
+    write dst[edit at] u8(0)
     goto padding
   return pos, pre

@@ -91,8 +91,7 @@ private fn encode_to_file(edit input, take encoder, limit) -> frames packets
   let setup:EncodeSetup, writer:EncodeWriter, ended:EncodeEnded
   enc_output(setup) else close_encoder
   enc_header(..) else close_setup
-  encode_frames(.., n, m) -> encoded, interrupted
-  encoded:
+  encode_frames(.., n, m) else interrupted
   success = 1
   goto trailer
   interrupted:

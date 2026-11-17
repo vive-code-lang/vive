@@ -97,11 +97,10 @@ private fn ffv3_initial_io(src, edit dst rc, defs, edit state initial:mutbytes, 
     sext(diff, diff, 8)
     invoke ffv3_io(src, dst, rc, defs, state, write, kind, bank, diff) ?
     val = pred + diff & 255
-    initial[at] = val
-    at += 1
+    write initial[edit at] u8(val)
 
 fn ffv3_config(src, edit dst rc, defs, edit trans state cfg qs initial:mutbytes, write width height) -> used
-  let contexts crc stop
+  let stop
   guard write <= 1
   zero = 0
   fill = 128
@@ -153,11 +152,9 @@ fn ffv3_config(src, edit dst rc, defs, edit trans state cfg qs initial:mutbytes,
   kind = 0
   off = 80
   invoke ffv3_field(src, dst, rc, defs, state, cfg, write, kind, off) ?
-  ec = cfg.u32le[off]
-  guard ec <= 1
+  guard cfg.u32le[off] <= 1
   seed = 0
-  micro = cfg.u32le[4]
-  if micro >= 3
+  if cfg.u32le[4] >= 3
     off = 84
     invoke ffv3_field(src, dst, rc, defs, state, cfg, write, kind, off) ?
     fill = cfg.u32le[off]

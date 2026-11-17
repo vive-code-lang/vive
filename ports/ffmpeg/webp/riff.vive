@@ -17,8 +17,7 @@ fn webp_chunk(src:bytes, pos) -> kind size data next
   at +%= 4
   stop = at +% n
   if odd != 0
-    pad = src[stop]
-    guard pad == 0
+    guard src[stop] == 0
     stop +%= 1
   return type, n, at, stop
 

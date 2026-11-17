@@ -285,7 +285,7 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
     goto advance
   if key == 67
     y4m_token(..) else other
-    guard code != 0x343230, code != 0x3432306a706567 else selected_color
+    guard !(code in [0x343230, 0x3432306a706567]) else selected_color
     guard code == 0x3432306d70656732 else other
     selected_color:
     chroma = 1
@@ -294,7 +294,7 @@ fn y4m_select(src, edit info:mutbytes) -> chosen
     fps = 1
     goto advance
   if key != 88
-    guard key != 87, key != 72 else advance
+    guard !(key in [87, 72]) else advance
     guard key == 65 else other
     goto advance
   # Other vendor tags have no effect on a stream's explicit C420 layout.
@@ -353,11 +353,9 @@ fn y4m_packet(header:bytes, base pos size) -> pts
   let next
   zero = 0
   invoke y4m_marker(header, zero, next) ?
-  n = header.len
-  guard n == next, 0 < size, size <= 2147483641, base <= pos, pos <= 0x7fffffffffffffff
+  guard header.len == next, 0 < size, size <= 2147483641, base <= pos, pos <= 0x7fffffffffffffff
   stride = size + 6
-  delta = pos - base
-  pts = delta / stride
+  pts = (pos - base) / stride
 
 # Seek uses the same nominal packet size even for tagged inputs, as upstream
 # does. Backward seeks select the preceding packet, clamped to time zero.
@@ -375,7 +373,6 @@ arithmetic checked
 # Return rows in the high word and bytes per row in the low word, so native
 # AVFrame strides may be positive, padded or negative without repacking.
 fn y4m_plane(width height index) -> dimensions
-  let size
   size = y4m_size(width, height)?
   guard index <= 2
   w = width

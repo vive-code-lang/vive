@@ -4,17 +4,15 @@ import ../genesis_block/linear.vive
 # Canonical DAG-CBOR field-definition tokens.
 private table field_octet u8
   # {"fieldDefinition": ...}
-  0xa1 0x6f 0x66 0x69 0x65 0x6c 0x64 0x44 0x65 0x66 0x69 0x6e 0x69 0x74 0x69 0x6f 0x6e
+  "\xa1ofieldDefinition"
   # "crdt", "name"
-  0x64 0x63 0x72 0x64 0x74
-  0x64 0x6e 0x61 0x6d 0x65
+  "dcrdtdname"
   # "immutable": true
-  0x69 0x69 0x6d 0x6d 0x75 0x74 0x61 0x62 0x6c 0x65 0xf5
+  "iimmutable\xf5"
   # "scalarKind"
-  0x6a 0x73 0x63 0x61 0x6c 0x61 0x72 0x4b 0x69 0x6e 0x64
+  "jscalarKind"
   # "relativeID", "collectionID"
-  0x6a 0x72 0x65 0x6c 0x61 0x74 0x69 0x76 0x65 0x49 0x44
-  0x6c 0x63 0x6f 0x6c 0x6c 0x65 0x63 0x74 0x69 0x6f 0x6e 0x49 0x44
+  "jrelativeIDlcollectionID"
 end
 
 places: word
@@ -34,12 +32,11 @@ private fn field_token(output, at first stop) -> next
 
 # Field kind chooses zero or one extra property. Governance gates immutable in every kind.
 fn field_prefix(name:bytes, crdt priority governed immutable, previous:bytes, has_kind, edit output) -> next
-  let at delta variant map crdt_at after_crdt name_at after_name after_priority
+  let at delta map after_crdt after_name after_priority
   guard crdt <= 255, governed <= 1, immutable <= 1
   committed = governed & immutable
   fields = 3 +% has_kind +% committed
-  head_size = previous.len
-  if head_size == 0
+  if previous.len == 0
     entries = 1
     goto begin
   entries = 2
@@ -58,24 +55,20 @@ fn field_prefix(name:bytes, crdt priority governed immutable, previous:bytes, ha
   next = after_priority
 
 fn field_scalar_at(edit output, at scalar) -> next
-  let value
   value = field_token(output, at, 38, 49)?
   invoke cbor_head_at(output, value, 0, scalar, next) ?
 
 fn field_relative_at(edit output, at relative) -> next
-  let value
   value = field_token(output, at, 49, 60)?
   invoke cbor_int_at(output, value, relative, next) ?
 
 fn field_collection_at(edit output, at, collection_id:bytes) -> next
-  let value
   value = field_token(output, at, 60, 73)?
   invoke cbor_text_at(output, value, collection_id, next) ?
 
 fn finish_field(edit output, after_delta, previous:bytes, edit work identity:mutbytes) -> written
   let text_len
-  head_size = previous.len
-  if head_size == 0
+  if previous.len == 0
     size = after_delta
     goto identify
   size = previous_head_at(edit output, after_delta, previous, edit work)?

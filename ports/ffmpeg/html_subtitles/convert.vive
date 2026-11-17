@@ -3,15 +3,15 @@ import ./font.vive
 import ../../../core/std/byte_ranges.vive
 import ../../../core/std/byte_search.vive
 
-private foreign trusted nounwind proc peek c ff_vive_html_peek in job:word at:word value?:word ok = value err =
-private foreign trusted nounwind proc character c ff_vive_html_character in job:word value:word ok = err =
-private foreign trusted nounwind proc output c ff_vive_html_output in job:word kind:word value:word offset:word ok = err =
-private foreign trusted nounwind noescape proc color c ff_vive_html_color in job:word tail:bytes size:word rgb?:word ok = rgb err =
-private foreign trusted nounwind proc available c ff_vive_html_available in job:word used?:word ok = used err =
-private foreign trusted nounwind proc out_byte c ff_vive_html_out_byte in job:word at:word value?:word ok = value err =
-private foreign trusted nounwind proc shorten c ff_vive_html_shorten in job:word at:word ok = err =
-
 places: word
+
+extern c peek(job at) -> value = ff_vive_html_peek
+extern c character(job value) = ff_vive_html_character
+extern c output(job kind value offset) = ff_vive_html_output
+extern c noescape color(job, tail:bytes, size) -> rgb = ff_vive_html_color
+extern c available(job) -> used = ff_vive_html_available
+extern c out_byte(job at) -> value = ff_vive_html_out_byte
+extern c shorten(job at) = ff_vive_html_shorten
 
 arithmetic wrapping
 
@@ -34,11 +34,11 @@ private fn finish(job)
   loop:
   guard 2 <= n else trim
   at = n - 1
-  invoke out_byte(job, at, c) ?
+  out_byte(.., c) ?
   guard c == 78 else trim
   drop(c)
   at = n - 2
-  invoke out_byte(job, at, c) ?
+  out_byte(.., c) ?
   guard c == 92 else trim
   n = at
   drop(c)
@@ -66,8 +66,7 @@ private fn open_font(job, edit stack:mutbytes, depth, params:bytes, n max)
       goto advance
     if kind == 2
       at = n - off + 1
-      invoke color(job, params[off,at], count, rgb) -> set_color, advance
-      set_color:
+      invoke color(job, params[off,at], count, rgb) else advance
       at = dst + 132
       c = rgb | 0xff000000
       stack.u32le[at] = c
@@ -129,7 +128,7 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
   likely = 1
   less:
   at = pos + 1
-  invoke peek(job, at, c) ?
+  peek(.., c) ?
   guard c == 60 else slash
   invoke character(job, 60) ?
   pos = at
@@ -146,8 +145,8 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
   scan:
   guard i < 128 else raw
   at = base + i
-  invoke peek(job, at, c) ?
-  guard c != 0, c != 60 else raw
+  peek(.., c) ?
+  guard !(c in [0, 60]) else raw
   if c != 62
     buf[i] = c
     i += 1
@@ -205,7 +204,7 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
   guard width == 1 else br
   lower = buf[first]
   lower |= 32
-  guard lower != 98, lower != 105, lower != 115 else style
+  guard !(lower in [98, 105, 115]) else style
   guard lower == 117 else unknown
   style:
   tmp = closing << 8
@@ -237,22 +236,22 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
 private fn brace(job, edit pos align missing)
   let second third c colon_byte look
   at = pos + 1
-  invoke peek(job, at, second) ?
+  peek(.., second) ?
   guard second == 92 else candidate
   at = pos + 2
-  invoke peek(job, at, third) ?
+  peek(.., third) ?
   guard third == 97 else candidate
   at = pos + 3
-  invoke peek(job, at, c) ?
+  peek(.., c) ?
   guard c == 110 else candidate
   drop(c)
   at = pos + 4
-  invoke peek(job, at, c) ?
+  peek(.., c) ?
   t = c - 48
   guard t < 10 else candidate
   drop(c)
   at = pos + 5
-  invoke peek(job, at, c) ?
+  peek(.., c) ?
   guard c == 125 else candidate
   align += 1
   candidate:
@@ -264,12 +263,12 @@ private fn brace(job, edit pos align missing)
   guard second == 80 else raw
   colon:
   at = pos + 2
-  invoke peek(job, at, colon_byte) ?
+  peek(.., colon_byte) ?
   guard colon_byte == 58 else raw
   find:
   at = pos + 2
   scan:
-  invoke peek(job, at, look) ?
+  peek(.., look) ?
   if look != 125
     if look != 0
       at += 1
@@ -295,8 +294,7 @@ fn html_convert(job, edit tagbuf fonts:mutbytes, max)
   guard c != 13 else step
   if c == 10
     guard line != 1 else done
-    invoke available(job, used) -> spaces, write_break
-    spaces:
+    available(..) else write_break
     trim_spaces(job, edit used)?
     drop(used)
     write_break:
@@ -316,7 +314,7 @@ fn html_convert(job, edit tagbuf fonts:mutbytes, max)
   observed:
   drop(c)
   invoke peek(job, pos, c) ?
-  guard c != 32, c != 13, c != 10 else step
+  guard !(c in [32, 13, 10]) else step
   line = 0
   step:
   pos += 1

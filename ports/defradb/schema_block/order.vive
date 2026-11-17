@@ -39,8 +39,7 @@ private fn field_merge(edit work:mutbytes, source target first middle stop)
     chosen = a
     left += 8
     emit:
-    work.u64le[out] = chosen
-    out += 8
+    write work[edit out] u64le(chosen)
 
 # Store each canonical 59-byte CID text once. Its offsets stay fixed while
 # the two index vectors alternate as the source and target of each pass.
@@ -54,8 +53,7 @@ fn field_cid_order(frames:bytes, edit work:mutbytes) -> count index_at
   guard n <= available
   at = 0
   while at < size
-    prefix = frames.u32be[at]
-    guard prefix == 0x01711220
+    guard frames.u32be[at] == 0x01711220
     at += 36
   source = n * 59
   target = n * 67

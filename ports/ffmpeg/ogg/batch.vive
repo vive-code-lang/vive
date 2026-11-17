@@ -20,14 +20,12 @@ private fn ogg_copy(src:bytes, dst:mutbytes, n)
   left = n
   while 8 <= left
     v = src.u64le[p]
-    dst.u64le[p] = v
-    p +%= 8
+    write dst[edit p] u64le(v)
     left -%= 8
   tail:
   if left != 0
     v = src[p]
-    dst[p] = v
-    p +%= 1
+    write dst[edit p] u8(v)
     left -%= 1
     goto tail
 
@@ -64,7 +62,6 @@ private fn ogg_page_due(start end rate span) -> due
 # If pos and next are equal, either a zero terminator was consumed or the
 # previous page must be flushed before this packet can be retried.
 fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next done flush
-  let due
   cap = state.len
   guard 65320 <= cap
   n = src.len
@@ -105,8 +102,7 @@ fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next 
   lace:
   i += 1
   if i != put
-    state[at] = 255
-    at += 1
+    write state[edit at] u8(255)
     goto lace
   state[at] = final
   to = used + 295
@@ -126,7 +122,6 @@ fn ogg_batch_add(src:bytes, edit state:mutbytes, pos end rate span eof) -> next 
 # Frame the buffered laces and data, stamp its last completed packet, and
 # reset the page only after the full destination has been admitted.
 fn ogg_batch_seal(edit state dst:mutbytes, serial seq eos) -> next written granule
-  let advance
   cap = state.len
   guard 65320 <= cap, eos <= 1, serial <= 0xffffffff, seq <= 0xffffffff
   count = state.u64le[0]

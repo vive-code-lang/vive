@@ -17,8 +17,7 @@ fn merge_action(val stage priority incoming_priority:word, current incoming:byte
     i +%= 1
     goto next
     apply:
-    size = incoming.len
-    guard size == 0 -> delete_value, write_value
+    guard incoming.len == 0 -> delete_value, write_value
   return 0
   read_value:
   return 1
