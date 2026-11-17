@@ -56,6 +56,8 @@ private fn natural_bind(mode, edit store:slots<NaturalCollection>, edit layout, 
   impossible:
   fault()
 
+arithmetic wrapping
+
 # A retired identity still occupies its handle. Two is the end sentinel.
 private fn natural_find(edit rows:ref<TypedCollection>, id:bytes, edit temp) -> found vacant deleted
   let doc:ref<TypedDocument>, field:ref<Field>, size equal status
@@ -79,7 +81,7 @@ private fn natural_find(edit rows:ref<TypedCollection>, id:bytes, edit temp) -> 
       guard free == 2 else advance
       free = at
       advance:
-      at +%= 1
+      at += 1
       goto next
     invoke typed_collection_deleted(rows, at, status) ?
     deleted = status
@@ -108,18 +110,18 @@ private fn natural_insert(mode, edit rows, edit histories, edit layout body, edi
   if handle >= 2
     guard vacant < 2 else full
     n = body.len
-    entries = n -% 3
+    entries = n - 3
     command.u16be[0] = 0x0101
     command[2] = vacant
     invoke byte_copy(body[3,entries], command[3,entries], copied) ?
     drop(copied)
     command.u16be[n] = 0x0229
-    end = n +% 2
+    end = n + 2
     command[end] = 3
-    end +%= 1
+    end += 1
     invoke byte_copy(work[1423,40], command[end,40], copied) ?
     drop(copied)
-    end +%= 40
+    end += 40
     out.u16be[0] = 0
     invoke byte_copy(work[1423,40], out[2,40], copied) ?
     drop(copied)
@@ -163,19 +165,19 @@ private fn natural_mutate(mode, edit rows, edit histories, edit layout, op, edit
   command.u16be[0] = 0x0107
   if op == 20
     bytes.load(width, body, 43) else malformed
-    end = width +% 44
+    end = width + 44
     guard n == end else malformed
     command[3] = slot
     command[4] = width
     invoke byte_copy(body[44,width], command[5,width], copied) ?
-    end = width +% 5
+    end = width + 5
     count = 1
     goto prepare
   guard slot <= 2 else malformed
   count = slot
-  entries = n -% 43
+  entries = n - 43
   invoke byte_copy(body[43,entries], command[3,entries], copied) ?
-  end = entries +% 3
+  end = entries + 3
   prepare:
   slots.borrow(source, histories, handle) else impossible
   invoke natural_generation(source, 0, old, length) else release_source
@@ -221,7 +223,7 @@ private fn natural_piece(source:bytes, offset, edit out) -> size
   let copied
   n = source.len
   guard offset <= n else outside
-  remaining = n -% offset
+  remaining = n - offset
   if remaining < 128
     width = remaining
     goto emit
@@ -229,7 +231,7 @@ private fn natural_piece(source:bytes, offset, edit out) -> size
   emit:
   write out[0] u16be(0, n)
   invoke byte_copy(source[offset,width], out[4,width], copied) ?
-  return width +% 4
+  return width + 4
   outside:
   size = natural_status(out, 1)?
 
@@ -271,7 +273,7 @@ private fn natural_history_read(edit histories:ref<slots<NaturalHistory>>, handl
     write out[0] u16be(0) u64be(h)
     invoke document_block_cid(image[at,width], work[0,136], out[10,36]) ?
     invoke cid_text(out[10,36], out[46,59], text) ?
-    return 46 +% text
+    return 46 + text
   invoke natural_piece(image[at,width], ..) ?
   return
   missing:
@@ -314,6 +316,8 @@ private fn natural_selector(op, body, n) -> slot which offset id_at
   doc = 3
   valid:
   return choice, block, start, doc
+
+arithmetic checked
 
 private fn natural_point(mode, edit rows, edit histories, edit layout, op, edit body, edit temp command original work old image transfer out:mutbytes) -> size
   let slot which offset id_at handle unused deleted width, view:ref<TypedCollection>, source:ref<slots<NaturalHistory>>

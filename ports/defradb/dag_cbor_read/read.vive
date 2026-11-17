@@ -86,6 +86,8 @@ fn item_end(input, at) -> endpos
   until pending == 0
   endpos = pos
 
+arithmetic wrapping
+
 # Look up a text key in a structurally complete map with unique keys.
 fn map_value(input, at, key:bytes) -> result limit
   let major count size start order nextpos
@@ -97,12 +99,12 @@ fn map_value(input, at, key:bytes) -> result limit
   major, size, start = read_head(input, pos)?
   guard major == 3
   invoke byte_compare(input[start,size], key, order) ?
-  pos = start +% size
+  pos = start + size
   if order != 1
     nextpos = item_end(input, pos)?
     pos = nextpos
     drop nextpos, major, size, start, order
-    count -%= 1
+    count -= 1
     goto entry
   limit = item_end(input, pos)?
   result = pos
@@ -116,7 +118,7 @@ fn array_value(input, at index) -> result limit
     nextpos = item_end(input, pos)?
     pos = nextpos
     drop(nextpos)
-    skip -%= 1
+    skip -= 1
   limit = item_end(input, pos)?
   result = pos
 
@@ -126,7 +128,7 @@ fn embedded_value(input, at) -> result limit
   major, size, start = read_head(input, at)?
   guard major == 2
   finish = item_end(input, start)?
-  guard (finish -% start) == size
+  guard (finish - start) == size
   return start, finish
 
 # Tag 42 wraps one byte string containing a zero prefix and one entire CID.
@@ -139,8 +141,8 @@ fn link_frame(input, at) -> start length
   guard major == 2, 0 < size
   marker = input[payload]
   guard marker == 0
-  payload +%= 1
-  size -%= 1
+  payload += 1
+  size -= 1
   invoke decode(input[payload,size], .., digest, digest_len, consumed) ?
   guard status == 0, consumed == size
   return payload, size

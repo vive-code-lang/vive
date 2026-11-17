@@ -16,6 +16,8 @@ places: word
 places members previous:bytes
 places identity output work:mutbytes
 
+arithmetic wrapping
+
 private fn collection_token(output, at first stop) -> next
   pos = at
   i = first
@@ -23,8 +25,8 @@ private fn collection_token(output, at first stop) -> next
     value = i
     invoke collection_octet(value) ?
     output[pos] = value
-    i +%= 1
-    pos +%= 1
+    i += 1
+    pos += 1
   next = pos
 
 # Root entries are ordered delta, heads, links. Empty heads and links are omitted.
@@ -36,12 +38,12 @@ private fn definition_delta(previous members, edit output) -> delta
   guard head_size == 0 else add_head
   goto count_links
   add_head:
-  entries +%= 1
+  entries += 1
   count_links:
   guard member_size == 0 else add_links
   goto begin
   add_links:
-  entries +%= 1
+  entries += 1
   begin:
   invoke cbor_head_at(output, 0, 5, entries, at) ?
   invoke cbor_delta_key_at(output, at, delta) ?
@@ -63,12 +65,12 @@ private fn finish_definition(previous members, edit output, after_delta, edit wo
   invoke cbor_links_at(output, after_head, count, size) ?
   i = 0
   while i < count
-    member_at = (work.u64le[index_at]) *% 36
+    member_at = (work.u64le[index_at]) * 36
     invoke cbor_named_link_at(output, size, members[0,0], members[member_at,36], next) ?
     size = next
     drop(next)
-    index_at +%= 8
-    i +%= 1
+    index_at += 8
+    i += 1
   identify:
   invoke document_block_cid(output[0,size], work, identity[0,36]) ?
   invoke cid_text(identity[0,36], identity[36,59], text_size) ?
@@ -79,7 +81,7 @@ fn collection_definition(has_name, name:bytes, priority, previous fields:bytes, 
   guard has_name <= 1
   delta = definition_delta(previous, fields, edit output)?
   variant = collection_token(output, delta, 0, 22)?
-  properties = has_name +% 1
+  properties = has_name + 1
   invoke cbor_head_at(output, variant, 5, properties, item) ?
   if has_name == 1
     name_at = collection_token(output, item, 22, 27)?

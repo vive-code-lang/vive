@@ -3,6 +3,8 @@ import instructions.vive
 import sha256.vive
 
 
+arithmetic wrapping
+
 # The instruction leaf consumes complete blocks. The stream owns its byte
 # count, buffered prefix and suffix, refusal behavior and final padding.
 fn sha256_update_native(edit context:mutbytes, input:bytes)
@@ -11,23 +13,23 @@ fn sha256_update_native(edit context:mutbytes, input:bytes)
   count = context.u64be[32]
   guard count <= 0x1fffffffffffffff
   size = input.len
-  guard size <= (0x1fffffffffffffff -% count)
-  prefix = 0 -% count & 63
+  guard size <= (0x1fffffffffffffff - count)
+  prefix = 0 - count & 63
   guard prefix <= size else portable
-  body = size -% prefix & 0xffffffffffffffc0
+  body = size - prefix & 0xffffffffffffffc0
   guard 0 < body else portable
   if prefix != 0
     invoke sha256_update(context, input[0,prefix]) ?
   invoke sha256_blocks(context[0,104], input[prefix,body]) -> consumed, fallback
   consumed:
-  stop = prefix +% body
-  count +%= stop
+  stop = prefix + body
+  count += stop
   context.u64be[32] = count
-  tail = size -% stop
+  tail = size - stop
   invoke sha256_update(context, input[stop,tail]) ?
   return
   fallback:
-  tail = size -% prefix
+  tail = size - prefix
   invoke sha256_update(context, input[prefix,tail]) ?
   return
   portable:

@@ -33,6 +33,8 @@ private fn escaped_code(value, out, at) -> next
 
 # Append a previously validated UTF-8 slice inside an open JSON string.
 signature string_signature(text:bytes, edit out, at) -> next
+arithmetic wrapping
+
 fn json_string_content: string_signature
   let after
   n = text.len
@@ -41,7 +43,7 @@ fn json_string_content: string_signature
   again:
   guard i < n else finish
   ch = text[i]
-  i +%= 1
+  i += 1
   if ch < 32
     short = ch
     invoke control_escape(short) ?
@@ -53,7 +55,7 @@ fn json_string_content: string_signature
   pair:
   short |= 0x5c00
   out.u16be[pos] = short
-  pos +%= 2
+  pos += 2
   goto again
   html:
   guard ch != 38, ch != 60 else hex
@@ -70,15 +72,15 @@ fn json_string_content: string_signature
   guard two != 0x80a8 else line
   guard two == 0x80a9 else copy
   line:
-  scalar = (two & 1) +% 0x2028
+  scalar = (two & 1) + 0x2028
   after = escaped_code(scalar, out, pos)?
   pos = after
   drop(after)
-  i +%= 2
+  i += 2
   goto again
   copy:
   out[pos] = ch
-  pos +%= 1
+  pos += 1
   goto again
   finish:
   next = pos
@@ -87,10 +89,10 @@ fn json_string: string_signature
   let endpos
   valid_utf8(text)?
   out[at] = 34
-  start = at +% 1
+  start = at + 1
   endpos = json_string_content(text, edit out, start)?
   out[endpos] = 34
-  next = endpos +% 1
+  next = endpos + 1
 
 # The CBOR argument of a negative integer is -(value + 1). Its magnitude
 # fits an unsigned word even for the signed minimum.
@@ -99,8 +101,8 @@ fn json_integer(major argument, out, at) -> next
   if major != 0
     guard major == 1
     out[at] = 45
-    start = at +% 1
-    magnitude = argument +% 1
+    start = at + 1
+    magnitude = argument + 1
     goto begin
   start = at
   magnitude = argument
@@ -108,20 +110,20 @@ fn json_integer(major argument, out, at) -> next
   pos = start
   repeat
     divmod(quotient, digit, magnitude, 10) ?
-    digit +%= 48
+    digit += 48
     out[pos] = digit
-    pos +%= 1
+    pos += 1
     magnitude = quotient
   until 0 >= magnitude
   left = start
-  right = pos -% 1
+  right = pos - 1
   while left < right
     a = out[left]
     b = out[right]
     out[left] = b
     out[right] = a
-    left +%= 1
-    right -%= 1
+    left += 1
+    right -= 1
   next = pos
 
 fn json_scalar_present(data:bytes) -> present
@@ -131,12 +133,12 @@ fn json_scalar_present(data:bytes) -> present
 fn json_boolean(flag, out, at) -> next
   if flag == 1
     out.u32be[at] = 0x74727565
-    return at +% 4
+    return at + 4
   guard flag == 0
   out.u32be[at] = 0x66616c73
-  endpos = at +% 4
+  endpos = at + 4
   out[endpos] = 101
-  next = endpos +% 1
+  next = endpos + 1
 
 fn json_scalar_value(declared, data:bytes, edit out, at) -> next
   let major argument payload
@@ -146,9 +148,9 @@ fn json_scalar_value(declared, data:bytes, edit out, at) -> next
     guard payload == width
     guard declared == 2 else integer
     guard major == 7, 20 <= argument
-    argument -%= 20
+    argument -= 20
     return json_boolean(argument, out, at)?
-  guard major == 3, argument <= 64, (payload +% argument) == width
+  guard major == 3, argument <= 64, (payload + argument) == width
   invoke json_string(data[payload,argument], ..) ?
   return
   integer:

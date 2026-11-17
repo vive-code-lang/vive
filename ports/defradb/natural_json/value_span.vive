@@ -4,19 +4,21 @@ import ../bootstrap_typed_fields/utf8.vive
 
 places: word
 
+arithmetic wrapping
+
 fn span_space(src:bytes, at) -> next
   pos = at
   while pos < Word(src.len)
     ch = Word(src[pos])
     if ch != 32 && ch != 9 && ch != 10 && ch != 13
       break
-    pos +%= 1
+    pos += 1
   return pos
 
 private fn span_digits(src:bytes, at) -> next
   pos = at
-  while pos < Word(src.len) && Word(src[pos]) -% 48 < 10
-    pos +%= 1
+  while pos < Word(src.len) && Word(src[pos]) - 48 < 10
+    pos += 1
   if at < pos
     return pos
   fail
@@ -29,12 +31,12 @@ fn span_number(src, at) -> next integer_end
   pos = at
   ch = src[pos]
   if ch == 45
-    pos +%= 1
+    pos += 1
     ch = src[pos]
   if ch == 48
-    pos +%= 1
+    pos += 1
     goto fraction
-  guard (ch -% 49) < 9
+  guard (ch - 49) < 9
   invoke span_digits(src, pos, end) ?
   pos = end
   drop(end)
@@ -42,19 +44,19 @@ fn span_number(src, at) -> next integer_end
   integral = pos
   bytes.load(ch, src, pos) else done
   if ch == 46
-    pos +%= 1
+    pos += 1
     invoke span_digits(src, pos, end) ?
     pos = end
     drop(end)
     bytes.load(ch, src, pos) else done
   ch |= 32
   guard ch == 101 else done
-  pos +%= 1
+  pos += 1
   ch = src[pos]
   guard ch != 43 else sign
   guard ch == 45 else digits
   sign:
-  pos +%= 1
+  pos += 1
   digits:
   invoke span_digits(src, pos, end) ?
   pos = end
@@ -74,22 +76,22 @@ private fn span_token(src, at, edit work:mutbytes) -> next kind
     guard ch == 91 -> array, number
   mark = src.u32be[at]
   guard mark == 0x6e756c6c
-  next = at +% 4
+  next = at + 4
   kind = 1
   return
   truth:
   mark = src.u32be[at]
   guard mark == 0x74727565
-  next = at +% 4
+  next = at + 4
   kind = 2
   return
   falsity:
   mark = src.u32be[at]
   guard mark == 0x66616c73
-  tail = at +% 4
+  tail = at + 4
   ch = src[tail]
   guard ch == 101
-  next = tail +% 1
+  next = tail + 1
   kind = 3
   return
   number:
@@ -101,11 +103,11 @@ private fn span_token(src, at, edit work:mutbytes) -> next kind
   kind = 5
   return
   object:
-  next = at +% 1
+  next = at + 1
   kind = 6
   return
   array:
-  next = at +% 1
+  next = at + 1
   kind = 7
 
 # Walk from the first token without consuming an enclosing delimiter. The first
@@ -125,7 +127,7 @@ fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind ne
   bytes.load(ch, src, pos) else empty_value
   if diagnostic != 0
     guard depth < 300
-  room = cap -% depth
+  room = cap - depth
   invoke span_token(src, pos, scratch[depth,room], end, token) else bad_token
   pos = end
   drop(end)
@@ -133,7 +135,7 @@ fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind ne
   # fastjson consumes an entire run of number bytes even for spellings such as
   # 01 and 1-2. A strict prefix must never become a false structural error.
   bytes.load(ch, src, pos) else recorded
-  width = ch -% 48
+  width = ch - 48
   guard 10 <= width
   drop(width)
   guard ch != 46, ch != 45, ch != 43 else unsupported
@@ -148,7 +150,7 @@ fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind ne
     drop(token)
     goto completed
   scratch[depth] = token
-  depth +%= 1
+  depth += 1
   parent = token
   drop(token)
   invoke span_space(src, pos, end) ?
@@ -161,7 +163,7 @@ fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind ne
   key:
   bytes.load(ch, src, pos) else missing_key
   guard ch == 34 else missing_key
-  room = cap -% depth
+  room = cap - depth
   invoke json_string(src, pos, scratch[depth,room], end, width) ?
   pos = end
   drop end, width
@@ -170,7 +172,7 @@ fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind ne
   drop(end)
   bytes.load(ch, src, pos) else missing_colon
   guard ch == 58 else missing_colon
-  pos +%= 1
+  pos += 1
   skip_value:
   invoke span_space(src, pos, end) ?
   pos = end
@@ -182,22 +184,22 @@ fn json_span_walk(src, first, edit scratch:mutbytes, diagnostic) -> next kind ne
     pos = end
     drop(end)
     bytes.load(ch, src, pos) else value_eof
-    parent = scratch[depth -% 1]
+    parent = scratch[depth - 1]
     if parent == 6
       guard ch != 125 else close
       guard ch == 44 else missing_comma
-      pos +%= 1
+      pos += 1
       invoke span_space(src, pos, end) ?
       pos = end
       drop(end)
       goto key
     guard ch != 93 else close
     guard ch == 44 else missing_comma
-    pos +%= 1
+    pos += 1
     goto skip_value
     close:
-    depth -%= 1
-    pos +%= 1
+    depth -= 1
+    pos += 1
     goto completed
     bad_token:
     if ch != 125
@@ -242,6 +244,6 @@ fn json_value_span(src, at, edit scratch:mutbytes) -> next kind
   invoke span_space(src, pos, end) ?
   guard pos < end
   finish:
-  width = pos -% first
+  width = pos - first
   invoke valid_utf8(src[first,width]) ?
   return pos, root

@@ -11,31 +11,33 @@ fn sha256_start(context)
   guard 104 <= capacity
   write context[0] u32be(0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19) u64be(0)
 
+arithmetic wrapping
+
 fn sha256_update(edit context, input:bytes)
   capacity = context.len
   guard 104 <= capacity
   size = input.len
   count = context.u64be[32]
   guard count <= 0x1fffffffffffffff
-  room = 0x1fffffffffffffff -% count
+  room = 0x1fffffffffffffff - count
   guard size <= room
-  pos = (count & 63) +% 40
-  count +%= size
+  pos = (count & 63) + 40
+  count += size
   context.u64be[32] = count
   at = 0
   guard pos == 40 else next
   aligned:
-  full_bytes = size -% at & 0xffffffffffffffc0
+  full_bytes = size - at & 0xffffffffffffffc0
   guard full_bytes != 0 else next
   invoke sha256_try_blocks(context, input[at,full_bytes]) -> consumed, next
   consumed:
-  at +%= full_bytes
+  at += full_bytes
   next:
   guard at < size else done
   octet = input[at]
   context[pos] = octet
-  at +%= 1
-  pos +%= 1
+  at += 1
+  pos += 1
   guard pos >= 104 else next
   sha256_compress(edit context)?
   pos = 40
@@ -45,22 +47,22 @@ fn sha256_update(edit context, input:bytes)
 private fn sha256_zero(context, edit pos:word, limit:word)
   while pos < limit
     context[pos] = 0
-    pos +%= 1
+    pos += 1
 
 fn sha256_pad(edit context)
   capacity = context.len
   guard 104 <= capacity
   count = context.u64be[32]
   guard count <= 0x1fffffffffffffff
-  pos = (count & 63) +% 40
+  pos = (count & 63) + 40
   context[pos] = 0x80
-  pos +%= 1
+  pos += 1
   if pos > 96
     sha256_zero(context, edit pos, 104)?
     sha256_compress(edit context)?
     pos = 40
   sha256_zero(context, edit pos, 96)?
-  bits = count <<% 3
+  bits = count << 3
   context.u64be[96] = bits
 
 fn sha256_copy_digest(context:bytes, digest:mutbytes)
@@ -68,7 +70,7 @@ fn sha256_copy_digest(context:bytes, digest:mutbytes)
   while pos < 32
     value = context.u32be[pos]
     digest.u32be[pos] = value
-    pos +%= 4
+    pos += 4
 
 
 fn sha256_final(edit context digest:mutbytes)

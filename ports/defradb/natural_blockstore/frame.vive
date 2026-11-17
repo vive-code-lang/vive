@@ -7,18 +7,20 @@ places: word
 
 places past row:bytes
 
+arithmetic wrapping
+
 # [ordinal:u16, command length:u8, command:255, DocID:40, previous:36,
 #  field0:{CID:36,length:u16,body:320}, field1:{...}, root:{...,body:384}, crc:u32].
 private fn slot_layout(slot) -> cid start cap
   guard slot <= 2
-  cid = slot *% 358 +% 334
-  start = cid +% 38
+  cid = slot * 358 + 334
+  start = cid + 38
   select.eq(cap, slot, 2, 384, 320)
 
 fn block_slot(row, slot) -> cid start width
   let c body cap
   c, body, cap = slot_layout(slot)?
-  n = row.u16be[body -% 2]
+  n = row.u16be[body - 2]
   guard n <= cap
   return c, body, n
 
@@ -33,7 +35,7 @@ fn store_block(edit row:mutbytes, slot, key body:bytes)
     return
   guard keys == 36, size <= cap
   invoke byte_copy_into(key, row[cid,36]) ?
-  row.u16be[start -% 2] = size
+  row.u16be[start - 2] = size
   invoke byte_copy_into(body, row[start,size]) ?
 
 fn store_header(edit row:mutbytes, command docid previous:bytes)
@@ -64,7 +66,7 @@ fn store_pn_header(edit row:mutbytes, kind, docid version name:bytes)
 private fn store_size(past, count)
   guard count <= 4096
   n = past.len
-  guard n == (count *% 1476)
+  guard n == (count * 1476)
 
 fn store_zero(span:bytes)
   size = span.len
@@ -72,7 +74,7 @@ fn store_zero(span:bytes)
   while at != size
     v = span[at]
     guard v == 0
-    at +%= 1
+    at += 1
 
 fn record_envelope(edit row:mutbytes, position replay)
   n = row.len
@@ -100,24 +102,24 @@ fn store_body(past, count, key:bytes) -> at width
   guard n == 36
   i = 0
   while i != count
-    base = i *% 1476
+    base = i * 1476
     slot = 0
     repeat
       invoke block_slot(past[base,1476], slot, c, start, size) ?
       guard size != 0 else advance
-      c +%= base
+      c += base
       invoke byte_equal(past[c,36], key, same) ?
       if same != 1
         drop(same)
         goto advance
-      at = base +% start
+      at = base + start
       width = size
       return
       advance:
       drop c, start, size
-      slot +%= 1
+      slot += 1
     until slot >= 3
-    i +%= 1
+    i += 1
   return 0, 0
 
 # Return the latest written body of a document's slot, its own local clock,
@@ -130,22 +132,22 @@ fn store_latest(past, count, doc:bytes, slot) -> base_out at width height
   static for field in [i, last, body, length, clock]
     field = 0
   while i != count
-    base = i *% 1476
-    pos = base +% 3
+    base = i * 1476
+    pos = base + 3
     family = past[pos]
     if family == 1
-      pos = base +% 258
+      pos = base + 258
       invoke byte_equal(past[pos,40], doc, same) ?
       if same != 0
         invoke block_slot(past[base,1476], .., size) ?
         if size != 0
           last = base
-          body = base +% start
+          body = base + start
           length = size
-          clock +%= 1
+          clock += 1
         drop cid, start, size
       drop(same)
-    i +%= 1
+    i += 1
   return last, body, length, clock
 
 # Retry identity is the complete normalized accepted batch, independently of
@@ -156,11 +158,11 @@ fn store_retry(past, count, row) -> position
   i = 0
   next:
   guard i != count else done
-  offset = (i *% 1476) +% 2
+  offset = (i * 1476) + 2
   invoke byte_equal(past[offset,1470], row[2,1470], same) ?
   guard same != 1 else done
   drop(same)
-  i +%= 1
+  i += 1
   goto next
   done:
   position = i
@@ -175,17 +177,17 @@ fn store_find_record(past, count family kind, doc:bytes) -> first last
   b = count
   i = 0
   while i != count
-    base = i *% 1476
-    pos = base +% 3
+    base = i * 1476
+    pos = base + 3
     v = past[pos]
     guard v == family else advance
     guard kind != 0 else check_doc
-    pos = base +% 4
+    pos = base + 4
     op = past[pos]
     guard op == kind else advance
     check_doc:
     if n != 0
-      pos = base +% 258
+      pos = base + 258
       invoke byte_equal(past[pos,40], doc, same) ?
       if same != 1
         drop(same)
@@ -195,7 +197,7 @@ fn store_find_record(past, count family kind, doc:bytes) -> first last
       a = i
     b = i
     advance:
-    i +%= 1
+    i += 1
   return a, b
 
 # Offsets borrow storage in an admitted record. Zero marks an absent identity.

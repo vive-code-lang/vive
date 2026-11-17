@@ -3,6 +3,8 @@ import ../bootstrap_typed_fields/utf8.vive
 
 places: word
 
+arithmetic wrapping
+
 # A 36-byte CIDv1/DAG-CBOR/SHA2-256 frame has 58 unpadded base32 digits.
 private fn natural_version(text:bytes)
   size = text.len
@@ -20,13 +22,13 @@ private fn natural_version(text:bytes)
   ch = text[at]
   if 97 <= ch
     guard ch <= 122
-    digit = ch -% 97
+    digit = ch - 97
     goto complete
   guard 50 <= ch, ch <= 55
-  digit = ch -% 24
+  digit = ch - 24
   complete:
   if at != 58
-    at +%= 1
+    at += 1
     goto next
   guard (digit & 3) == 0
 
@@ -46,7 +48,7 @@ private fn natural_name(name:bytes)
     other:
     guard 0 < i, 48 <= ch, ch <= 57
     advance:
-    i +%= 1
+    i += 1
   until i >= n
 
 places layout:bytes
@@ -59,12 +61,12 @@ fn natural_mapping_field(layout, slot) -> tag start width
   if slot != 0
     guard slot == 1
     len = layout[61]
-    at = 62 +% len
+    at = 62 + len
   t = layout[at]
-  at +%= 1
+  at += 1
   len = layout[at]
-  pos = at +% 1
-  end = pos +% len
+  pos = at + 1
+  end = pos + len
   n = layout.len
   guard end <= n
   return t, pos, len
@@ -84,13 +86,13 @@ fn natural_mapping_valid(layout)
   count = layout[0]
   invoke natural_mapping_item(layout, 0, a, aw) ?
   if count == 1
-    end = a +% aw
+    end = a + aw
     goto done
   guard count == 2
   invoke natural_mapping_item(layout, 1, b, bw) ?
   invoke byte_equal(layout[a,aw], layout[b,bw], same) ?
   guard same == 0
-  end = b +% bw
+  end = b + bw
   done:
   guard end == n
 
@@ -101,10 +103,10 @@ fn natural_scalar(edit layout, edit slot, edit frame:bytes, edit offset, size) -
   guard size <= 65 else wide
   guard 0 < size else malformed
   bytes.load(tag, frame, offset) else malformed
-  start = offset +% 1
+  start = offset + 1
   guard declared == tag else wrong
   if tag == 3
-    payload = size -% 1
+    payload = size - 1
     invoke valid_utf8(frame[start,payload]) else malformed
     k = 0
     number = 0

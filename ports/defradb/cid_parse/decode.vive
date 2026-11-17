@@ -1,3 +1,5 @@
+arithmetic wrapping
+
 # Match unsigned-varint 0.8's read_u64: a nonzero terminating tenth byte is
 # shifted at bit 63 with u64 arithmetic. A continued tenth byte refuses.
 private fn read_varint(input:bytes, edit pos value reason:word)
@@ -8,13 +10,13 @@ private fn read_varint(input:bytes, edit pos value reason:word)
   next:
   guard pos < size else eof
   octet = input[pos]
-  pos +%= 1
+  pos += 1
   part = octet & 127
-  part <<%= shift
+  part <<= shift
   value |= part
   if octet >= 128
     guard shift != 63 else invalid
-    shift +%= 7
+    shift += 7
     goto next
   guard octet == 0 else done
   guard shift == 0 -> done, invalid
@@ -54,7 +56,7 @@ fn decode(input:bytes) -> status version codec hash offset length consumed:word
   why = 5
   extent:
   remaining = input.len
-  remaining -%= pos
+  remaining -= pos
   guard size <= remaining -> complete, failed
   invalid_multihash:
   why = 5
@@ -64,6 +66,6 @@ fn decode(input:bytes) -> status version codec hash offset length consumed:word
   goto result
   complete:
   why = 0
-  endpos = pos +% size
+  endpos = pos + size
   result:
   return why, v, c, h, pos, size, endpos

@@ -59,18 +59,20 @@ places: word
 
 places out work:mutbytes
 
+arithmetic wrapping
+
 private fn point_literal(part, out, at) -> next
   first = part
   invoke point_message_offsets(first) ?
-  stop = part +% 1
+  stop = part + 1
   invoke point_message_offsets(stop) ?
   pos = at
   while first < stop
     ch = first
     invoke point_message_bytes(ch) ?
     out[pos] = ch
-    first +%= 1
-    pos +%= 1
+    first += 1
+    pos += 1
   next = pos
 
 private fn point_name(name:bytes, quoted, edit out, at) -> next
@@ -79,12 +81,12 @@ private fn point_name(name:bytes, quoted, edit out, at) -> next
   pos = at
   if quoted != 0
     out[pos] = 34
-    pos +%= 1
+    pos += 1
   invoke byte_copy(name, out[pos,n], copied) ?
-  pos +%= copied
+  pos += copied
   if quoted != 0
     out[pos] = 34
-    pos +%= 1
+    pos += 1
   next = pos
 
 private fn point_message_object(raw:bytes, edit out) -> written
@@ -93,7 +95,7 @@ private fn point_message_object(raw:bytes, edit out) -> written
   out[10] = 58
   end = json_string(raw, edit out, 11)?
   out[end] = 125
-  written = end +% 1
+  written = end + 1
 
 # The pinned Go validator compares bytes. Its transposition condition is
 # unreachable. Keep one DP row and the previous diagonal for ordinary edits.
@@ -102,31 +104,31 @@ private fn point_distance(field candidate:bytes, row:mutbytes) -> distance
   m = candidate.len
   j = 0
   while j <= m
-    slot = j *% 8
+    slot = j * 8
     row.u64le[slot] = j
-    j +%= 1
+    j += 1
   i = 0
   repeat
     guard i < n else done
     field_byte = field[i]
     diagonal = i
-    i +%= 1
+    i += 1
     left = i
     row.u64le[0] = left
     j = 0
     option:
   until j < m
   candidate_byte = candidate[j]
-  j +%= 1
-  slot = j *% 8
+  j += 1
+  slot = j * 8
   above = row.u64le[slot]
   select.eq(change, field_byte, candidate_byte, 0, 1)
-  cell = diagonal +% change
-  next = left +% 1
+  cell = diagonal + change
+  next = left + 1
   guard next < cell else delete
   cell = next
   delete:
-  next = above +% 1
+  next = above + 1
   guard next < cell else save
   cell = next
   save:
@@ -135,8 +137,10 @@ private fn point_distance(field candidate:bytes, row:mutbytes) -> distance
   diagonal = above
   goto option
   done:
-  slot = m *% 8
+  slot = m * 8
   distance = row.u64le[slot]
+
+arithmetic checked
 
 # Go's suggestionListResult.Swap exchanges names, leaving distances at their
 # original positions. For up to twelve eligible names sort.Sort uses insertion.
@@ -191,6 +195,8 @@ private fn point_suggestions(field names:bytes, edit work) -> count
     cursor = next
   count = used
 
+arithmetic wrapping
+
 # names contains consecutive u16le byte lengths and registered GraphQL names.
 # Preserve the caller's candidate iteration order for tied or irregular sorts.
 fn point_unknown(field parent names:bytes, edit work out) -> written
@@ -211,7 +217,7 @@ fn point_unknown(field parent names:bytes, edit work out) -> written
     limit:
     count = 5
     ready:
-    last = count -% 1
+    last = count - 1
     i = 0
     repeat
       if i != 0
@@ -225,17 +231,17 @@ fn point_unknown(field parent names:bytes, edit work out) -> written
         separated:
         pos = after
         drop(after)
-      name_at = work.u64le[i *% 16]
+      name_at = work.u64le[i * 16]
       width = names.u16le[name_at]
-      name_at +%= 2
+      name_at += 2
       invoke point_name(names[name_at,width], 1, work, pos, after) ?
       pos = after
       drop(after)
-      i +%= 1
+      i += 1
     until i >= count
     after = point_literal(7, work, pos)?
     pos = after
-  raw_size = pos -% 192
+  raw_size = pos - 192
   invoke point_message_object(work[192,raw_size], ..) ?
 
 # The host has already found a shared response key with different source fields
@@ -269,7 +275,7 @@ fn point_conflict(alias left right:bytes, edit work out) -> written
 fn point_int_error(literal:bytes, argument kind, edit work out) -> written
   let width after copied
   guard 0 < argument, argument <= 2
-  name = argument +% 19
+  name = argument + 19
   if kind == 2
     pos = point_literal(18, work, 0)?
     after = point_literal(name, work, pos)?
@@ -288,10 +294,10 @@ fn point_int_error(literal:bytes, argument kind, edit work out) -> written
   drop(pos)
   pos = point_literal(15, out, after)?
   invoke byte_copy(work[0,width], out[pos,width], copied) ?
-  pos +%= copied
+  pos += copied
   drop(after)
   after = point_literal(16, out, pos)?
   drop(copied)
   invoke byte_copy(work[0,width], out[after,width], copied) ?
-  pos = after +% copied
+  pos = after + copied
   written = point_literal(17, out, pos)?

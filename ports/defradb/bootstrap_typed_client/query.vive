@@ -8,6 +8,8 @@ places: word
 places out:mutbytes
 places collection:ref<TypedCollection>
 
+arithmetic wrapping
+
 # The declared wire kind becomes an actual Field exemplar for typed_scan_open.
 private fn declared_field(tag, edit frame:bytes) -> field:Field ! reason:word
   let zero
@@ -29,7 +31,7 @@ private fn declared_field(tag, edit frame:bytes) -> field:Field ! reason:word
   invoke field_boolean(zero, field) else unavailable
   return
   unsupported:
-  reason = tag +% 256
+  reason = tag + 256
   fail
   unavailable:
   reason = 3
@@ -42,19 +44,19 @@ private fn append_match(edit collection, edit handle, slot inclusive, edit out, 
   out[at] = handle
   field_at = at
   if inclusive != 0
-    field_at = at +% 1
+    field_at = at + 1
     invoke typed_collection_deleted(collection, handle, deleted) ?
     out[field_at] = deleted
-  width_pos = field_at +% 1
+  width_pos = field_at + 1
   invoke typed_scan_project_visible(..) else missing
-  room = out.len -% field_at
+  room = out.len - field_at
   invoke emit_value(projected, out[field_at,room], span) else release
   drop(projected)
-  out[width_pos] = (span -% 2)
-  return field_at +% span
+  out[width_pos] = (span - 2)
+  return field_at + span
   missing:
   out[width_pos] = 0
-  return field_at +% 2
+  return field_at + 2
   release:
   drop(projected)
   fail
@@ -69,7 +71,7 @@ private fn write_matches(edit collection, edit cursor:TypedScan, project inclusi
     next = append_match(edit collection, edit handle, project, inclusive, edit out, at)?
     at = next
     drop next, handle, found
-    count +%= 1
+    count += 1
     goto next_row
   out[2] = count
   return 0, at
@@ -124,7 +126,7 @@ fn apply_query_with_schema(edit collection, layout, edit body:bytes, start, edit
     bytes.load(key, body, 6) else malformed
     guard key < 4 else bad_slot
     bytes.load(tag, body, 7) else malformed
-    width = n -% 8
+    width = n - 8
     invoke run_query(collection, layout, body[8,width], ..) ?
     return
   guard n == 6 else malformed

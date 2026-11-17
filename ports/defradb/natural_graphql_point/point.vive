@@ -22,6 +22,8 @@ fn point_scan_stream(live retired:bytes) -> stream
   take_retired:
   stream = 1
 
+arithmetic wrapping
+
 # Resolve before document lookup. A valid layout returns 3 for an unknown name.
 fn point_field(layout name:bytes) -> selection
   let tag start width same
@@ -51,10 +53,10 @@ fn point_field(layout name:bytes) -> selection
   invoke byte_equal(layout[start,width], name, same) ?
   if same != 1
     drop tag, start, width, same
-    slot +%= 1
+    slot += 1
     guard slot >= count else again
     return 3
-  selection = slot +% 1
+  selection = slot + 1
 
 # The host selects a row using its visibility policy. The unframed op29
 # payload is deleted | ordinal:u64be | lenA | cborA | lenB | cborB.
@@ -69,11 +71,11 @@ fn point_value(layout collection doc row:bytes, selection, edit out:mutbytes, at
   guard deleted <= 1
   a_width = row[9]
   guard a_width <= 66
-  b = 10 +% a_width
+  b = 10 + a_width
   b_width = row[b]
   guard b_width <= 66
-  b +%= 1
-  guard n == (b +% b_width)
+  b += 1
+  guard n == (b + b_width)
   guard count == 1 else select
   guard b_width == 0
   select:
@@ -87,12 +89,12 @@ fn point_value(layout collection doc row:bytes, selection, edit out:mutbytes, at
   return json_string(doc, edit out, at)?
   scalar:
   guard selection <= count
-  slot = selection -% 1
+  slot = selection - 1
   declared, name, name_width = natural_mapping_field(layout, slot)?
   select.eq(start, slot, 0, 10, b)
   select.eq(width, slot, 0, a_width, b_width)
   invoke json_scalar_present(row[start,width], present) ?
   if present == 0
     out.u32be[at] = 0x6e756c6c
-    return at +% 4
+    return at + 4
   invoke json_scalar_value(declared, row[start,width], ..) ?

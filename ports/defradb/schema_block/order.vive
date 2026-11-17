@@ -4,26 +4,28 @@ import ../../../core/std/byte_order.vive
 
 places: word
 
+arithmetic wrapping
+
 # Merge two sorted runs of input indices. Choosing the left index on equality
 # preserves the order of equal CIDs even when they meet in different runs.
 private fn field_merge(edit work:mutbytes, source target first middle stop)
   let ordering
-  left = first <<% 3
-  out = target +% left
-  left = source +% left
-  split = middle <<% 3
-  split = source +% split
+  left = first << 3
+  out = target + left
+  left = source + left
+  split = middle << 3
+  split = source + split
   right = split
-  endpos = stop <<% 3
-  limit = target +% endpos
-  endpos = source +% endpos
+  endpos = stop << 3
+  limit = target + endpos
+  endpos = source + endpos
   while out < limit
     guard left < split else only_right
     a = work.u64le[left]
     guard right < endpos else take_left
     b = work.u64le[right]
-    key_a = a *% 59
-    key_b = b *% 59
+    key_a = a * 59
+    key_b = b * 59
     invoke byte_compare(work[key_a,59], work[key_b,59], ordering) ?
     chosen = ordering
     drop(ordering)
@@ -32,14 +34,14 @@ private fn field_merge(edit work:mutbytes, source target first middle stop)
     b = work.u64le[right]
     take_right:
     chosen = b
-    right +%= 8
+    right += 8
     goto emit
     take_left:
     chosen = a
-    left +%= 8
+    left += 8
     emit:
     work.u64le[out] = chosen
-    out +%= 8
+    out += 8
 
 # Store each canonical 59-byte CID text once. Its offsets stay fixed while
 # the two index vectors alternate as the source and target of each pass.
@@ -55,9 +57,9 @@ fn field_cid_order(frames:bytes, edit work:mutbytes) -> count index_at
   while at < size
     prefix = frames.u32be[at]
     guard prefix == 0x01711220
-    at +%= 36
-  source = n *% 59
-  target = n *% 67
+    at += 36
+  source = n * 59
+  target = n * 67
   index = source
   i = 0
   at = 0
@@ -66,17 +68,17 @@ fn field_cid_order(frames:bytes, edit work:mutbytes) -> count index_at
     invoke cid_text(frames[at,36], work[text_at,59], written) ?
     drop(written)
     work.u64le[index] = i
-    at +%= 36
-    text_at +%= 59
-    index +%= 8
-    i +%= 1
+    at += 36
+    text_at += 59
+    index += 8
+    i += 1
   width = 1
   while width < n
     first = 0
     while first < n
-      middle = first +% width
+      middle = first + width
       guard middle <= n else short_left
-      stop = middle +% width
+      stop = middle + width
       guard stop <= n else short_right
       goto merge_runs
       short_left:
@@ -89,5 +91,5 @@ fn field_cid_order(frames:bytes, edit work:mutbytes) -> count index_at
     swap = source
     source = target
     target = swap
-    width <<%= 1
+    width <<= 1
   return n, source

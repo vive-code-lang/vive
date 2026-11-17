@@ -3,15 +3,17 @@ import ../genesis_block/create.vive
 
 places: word
 
+arithmetic wrapping
+
 fn natural_entry(edit layout body:bytes, limit, edit at) -> slot kind bits name_at name_size text_at text_size next ! reason:word
   let width value s k num pos len end tag
-  end = at +% 2
+  end = at + 2
   guard end <= limit else malformed
   bytes.load(s, body, at) else malformed
-  value = at +% 1
+  value = at + 1
   bytes.load(width, body, value) else malformed
-  value +%= 1
-  end = value +% width
+  value += 1
+  end = value + width
   guard end <= limit, 0 < width else malformed
   bytes.load(tag, body, value) else malformed
   if tag == 0
@@ -29,8 +31,8 @@ fn natural_entry(edit layout body:bytes, limit, edit at) -> slot kind bits name_
   name_at = pos
   name_size = len
   next = end
-  text_at = value +% 1
-  text_size = width -% 1
+  text_at = value + 1
+  text_size = width - 1
   return
   outside:
   reason = 4

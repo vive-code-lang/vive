@@ -6,6 +6,8 @@ import ../natural_json/syntax_quote.vive
 
 places: word
 
+arithmetic wrapping
+
 # Read a nullable signed Int and retain invalid scalar tokens for the GraphQL errors.
 fn graphql_int32_literal(src:bytes, start, edit scratch:mutbytes) -> next bound kind
   let first width integral used magnitude overflow
@@ -15,11 +17,11 @@ fn graphql_int32_literal(src:bytes, start, edit scratch:mutbytes) -> next bound 
     kind = 80
     goto invalid
   guard ch != 45 else number
-  mark = ch -% 48
+  mark = ch - 48
   guard mark >= 10 else number
   word:
   first, width = graphql_name(src, start)?
-  end = first +% width
+  end = first + width
   guard width == 4 else wrong
   mark = src.u32be[first]
   guard mark == 0x6e756c6c else wrong
@@ -29,7 +31,7 @@ fn graphql_int32_literal(src:bytes, start, edit scratch:mutbytes) -> next bound 
   invoke span_number(src, start, end, integral) ?
   # Leading-zero forms cannot be split into two adjacent number tokens.
   bytes.load(ch, src, end) else integral_check
-  mark = ch -% 48
+  mark = ch - 48
   guard 10 <= mark
   integral_check:
   guard end == integral else wrong
@@ -37,13 +39,13 @@ fn graphql_int32_literal(src:bytes, start, edit scratch:mutbytes) -> next bound 
   digits = start
   limit = 0x7fffffff
   if ch == 45
-    digits +%= 1
+    digits += 1
     limit = 0x80000000
   used, magnitude, overflow = ascii_uint(src, digits, limit)?
   guard used == end
   guard overflow == 0 else wrong
   if ch == 45
-    bound = 0 -% magnitude
+    bound = 0 - magnitude
     goto numeric
   bound = magnitude
   numeric:
@@ -74,7 +76,7 @@ private fn window_list(src:bytes, start, edit work out:mutbytes, print) -> next 
     guard print != 0 else advance
     if first != 1
       out.u16be[used] = 0x2c20
-      used +%= 2
+      used += 2
     if kind == 80
       drop(after)
       invoke json_string(src, at, work, after, width) ?
@@ -86,18 +88,18 @@ private fn window_list(src:bytes, start, edit work out:mutbytes, print) -> next 
     if kind == 0
       # The pinned AST printer spells this list element <nil>. Go JSON escapes its angles.
       out.u64be[used] = 0x5c75303033636e69
-      used +%= 8
+      used += 8
       out.u32be[used] = 0x6c5c7530
-      used +%= 4
+      used += 4
       out.u16be[used] = 0x3033
-      used +%= 2
+      used += 2
       out[used] = 101
-      used +%= 1
+      used += 1
       goto advance
-    width = after -% at
+    width = after - at
     invoke byte_copy(src[at,width], out[used,width], added) ?
     drop(width)
-    used +%= added
+    used += added
     drop(added)
     advance:
     first = 0
@@ -106,8 +108,8 @@ private fn window_list(src:bytes, start, edit work out:mutbytes, print) -> next 
     goto scan
   if print != 0
     out[used] = 93
-    used +%= 1
-  next = at +% 1
+    used += 1
+  next = at + 1
   written = used
 
 fn point_window_list(literal:bytes, edit work out:mutbytes) -> written
@@ -122,9 +124,9 @@ fn row_window_argument(src:bytes, colon argument ordinal duplicate, edit out:mut
   let start after kind copied
   invoke sdl_skip(src, colon, start) ?
   cap = out.len
-  first = events +% 6
+  first = events + 6
   guard first <= cap
-  room = cap -% first
+  room = cap - first
   ch = src[start]
   if ch == 91
     # The nonprinting path only needs scratch for decoding a string element.
@@ -148,7 +150,7 @@ fn row_window_argument(src:bytes, colon argument ordinal duplicate, edit out:mut
     goto invalid_bound
   mode = 1
   source:
-  width = after -% start
+  width = after - start
   invoke byte_copy(src[start,width], out[first,width], copied) ?
   invalid_bound:
   value = 0
@@ -159,13 +161,13 @@ fn row_window_argument(src:bytes, colon argument ordinal duplicate, edit out:mut
     end = events
     goto done
   out[events] = argument
-  pos = events +% 1
+  pos = events + 1
   out[pos] = mode
-  pos +%= 1
+  pos += 1
   out.u16le[pos] = ordinal
-  pos +%= 2
+  pos += 2
   out.u16le[pos] = width
-  end = first +% width
+  end = first + width
   done:
   next = after
   bound = value

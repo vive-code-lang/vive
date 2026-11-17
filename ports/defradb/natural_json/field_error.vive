@@ -18,26 +18,28 @@ private fn json_type_matches(tag actual)
   no:
   fail
 
+arithmetic wrapping
+
 # fastjson uses its short digit loop up to position 18 and strconv thereafter.
 private fn int_issue(src:bytes, start end) -> code tail
   let value stop
   ch = src[start]
   digits = start
   if ch == 45
-    digits = start +% 1
+    digits = start + 1
   pos = digits
   scan:
   guard pos < end else whole
   ch = src[pos]
-  ch -%= 48
+  ch -= 48
   if ch < 10
-    pos +%= 1
+    pos += 1
     goto scan
     whole:
     invoke json_integer(src, start, stop, value) -> valid, range
     valid:
     fail
-  width = pos -% start
+  width = pos - start
   if width <= 18
     return 5, width
   invoke ascii_uint_exact(src, digits, 0xffffffffffffffff, stop, value) -> syntax, range
@@ -70,7 +72,7 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   got = 0
   key_at = 0
   detail_len = 0
-  at = pos +% 1
+  at = pos + 1
   drop(pos)
   invoke json_space(.., pos) ?
   ch = src[pos]
@@ -89,7 +91,7 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   invoke json_space(src, end, pos) ?
   ch = src[pos]
   guard ch == 58
-  at = pos +% 1
+  at = pos + 1
   drop(pos)
   invoke json_space(.., pos) ?
   drop(end)
@@ -101,7 +103,7 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   last = numeric
   got = suffix
   key_at = pos
-  detail_len = end -% pos
+  detail_len = end - pos
   drop numeric, suffix
   goto delimiter
   typed:
@@ -117,12 +119,12 @@ fn natural_json_field_error(layout src:bytes, batch_root, edit work field:mutbyt
   ch = src[pos]
   guard ch != 125 else close
   guard ch == 44
-  at = pos +% 1
+  at = pos + 1
   drop pos, width, tag, kind, member_at
   invoke json_space(.., pos) ?
   goto member
   close:
-  at = pos +% 1
+  at = pos + 1
   drop(pos)
   invoke json_space(.., pos) ?
   guard pos == n, last < 8

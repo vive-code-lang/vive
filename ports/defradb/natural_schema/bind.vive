@@ -10,20 +10,22 @@ places: word
 places sdl:bytes
 places records:mutbytes
 
+arithmetic wrapping
+
 # Each diagnostic record is u16be body size, the 36-byte CID, then the body.
 private fn schema_record(edit records, at size, identity:bytes) -> next
   let copied
   records.u16be[at] = size
-  frame = at +% 2
+  frame = at + 2
   invoke byte_copy(identity[0,36], records[frame,36], copied) ?
-  next = (at +% 38) +% size
+  next = (at + 38) + size
 
 private fn schema_field(name:bytes, crdt scalar, edit records, at, edit scratch identity member:mutbytes) -> next
   let size copied
-  body = at +% 38
+  body = at + 38
   cap = records.len
   guard body <= cap
-  space = cap -% body
+  space = cap - body
   invoke scalar_field_definition(.., 1, 0, 0, name[0,0], records[body,space], scratch, identity, size) ?
   invoke byte_copy(identity[0,36], member, copied) ?
   next = schema_record(edit records, at, size, identity)?
@@ -35,12 +37,12 @@ private fn mapped_field(sdl, at, edit bind:mutbytes, binding_at, edit records, r
   invoke sdl_scalar(sdl[kind_at,kind_width], ..) ?
   invoke schema_field(sdl[field_at,field_width], 1, scalar, records, record_at, .., record_end) ?
   bind[binding_at] = tag
-  pos = binding_at +% 1
+  pos = binding_at + 1
   bind[pos] = field_width
-  name_at = pos +% 1
+  name_at = pos + 1
   invoke byte_copy(sdl[field_at,field_width], bind[name_at,field_width], copied) ?
-  next = kind_at +% kind_width
-  bound = name_at +% copied
+  next = kind_at + kind_width
+  bound = name_at + copied
   stored = record_end
 
 # Complete framed opcode 17 plus the actual implicit field, user fields and
@@ -60,29 +62,29 @@ private fn bind_collection(sdl, edit bind records scratch identity member_cids:m
     binding_at = bound
     record_at = stored
     drop bound, stored
-    member_at +%= 36
-    count +%= 1
+    member_at += 36
+    count += 1
     following = sdl_skip(sdl, next)?
     drop(next)
     pos = following
     drop(following)
     ch = sdl[pos]
   until ch == 125
-  pos +%= 1
+  pos += 1
   following = sdl_skip(sdl, pos)?
   input_size = sdl.len
   guard following == input_size
-  body = record_at +% 38
+  body = record_at + 38
   cap = records.len
   guard body <= cap
-  space = cap -% body
+  space = cap - body
   invoke collection_definition(1, sdl[collection_at,collection_width], 1, sdl[0,0], member_cids[0,member_at], records[body,space], scratch, identity, size) ?
   packed_size = schema_record(edit records, record_at, size, identity)?
   bind[3] = count
   invoke byte_copy(identity[36,59], bind[4,59], copied) ?
-  layout_size = binding_at -% 3
+  layout_size = binding_at - 3
   invoke natural_mapping_valid(bind[3,layout_size]) ?
-  bind[0] = (binding_at -% 1)
+  bind[0] = (binding_at - 1)
   return binding_at, packed_size
 
 fn natural_schema_binding(sdl, edit bind records work:mutbytes) -> written record_bytes

@@ -10,6 +10,8 @@ end
 
 places: word
 
+arithmetic wrapping
+
 fn snapshot_begin(target:bytes, edit state:mutbytes)
   let copied
   width = target.len
@@ -21,8 +23,8 @@ fn snapshot_begin(target:bytes, edit state:mutbytes)
   repeat
     key = at
     invoke key_octet(key) ?
-    state[180 +% at] = key
-    at +%= 1
+    state[180 + at] = key
+    at += 1
   until at >= 12
 
 # Keep the newest field value encountered on the requested ancestry.
@@ -39,7 +41,7 @@ private fn snapshot_field(body keys:bytes, edit slot:mutbytes)
   invoke map_value(body, lww, keys[8,4], data, end) ?
   drop(end)
   at, end = embedded_value(body, data)?
-  width = end -% at
+  width = end - at
   guard width <= 66
   invoke byte_copy(body[at,width], slot[1,width], copied) ?
   slot[0] = width
@@ -116,13 +118,13 @@ fn snapshot_result(state:bytes, show_deleted, edit output:mutbytes) -> size
   if deleted != 0
     guard show_deleted == 1 else empty
   invoke byte_copy(state[1,9], output[0,9], copied) ?
-  a_size = state[46] +% 1
+  a_size = state[46] + 1
   drop(copied)
   invoke byte_copy(state[46,a_size], output[9,a_size], copied) ?
-  at = 9 +% a_size
-  b_size = state[113] +% 1
+  at = 9 + a_size
+  b_size = state[113] + 1
   drop(copied)
   invoke byte_copy(state[113,b_size], output[at,b_size], copied) ?
-  return at +% b_size
+  return at + b_size
   empty:
   size = 0

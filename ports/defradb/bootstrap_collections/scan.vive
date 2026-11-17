@@ -83,21 +83,23 @@ private fn history(phase initial, edit tied, peer reuse) -> registry:Registry
   failed:
   fail
 
+arithmetic wrapping
+
 # Visit successive matches on the same borrowed registry.
 fn scan_probe(phase selector start field filtered filter_field expected ordinal initial, edit tied, peer reuse) -> handle present value
   let registry:Registry, view:ref<Registry>
   invoke history(..) else failed
   view = &registry
-  cursor = start +% 0
-  remaining = ordinal +% 0
+  cursor = start + 0
+  remaining = ordinal + 0
   while try invoke collection_next(view, selector, cursor, ..)
     guard remaining == 0 else advance
     drop view, registry
     return
     advance:
-    cursor = handle +% 1
+    cursor = handle + 1
     drop handle, present, value
-    remaining -%= 1
+    remaining -= 1
   drop view, registry
   failed:
   fail
@@ -107,13 +109,13 @@ fn observe(phase selector start field filtered filter_field expected ordinal ini
   let handle present value
   invoke scan_probe(..) ?
   guard which == 0 else presence
-  return handle +% 0
+  return handle + 0
   presence:
   guard which == 1 else selected
-  return present +% 0
+  return present + 0
   selected:
   guard which == 2
-  return value +% 0
+  return value + 0
 
 # Capture an equality match, delete its lower neighbor, then scan over the hole.
 fn main() -> result
@@ -135,7 +137,7 @@ fn main() -> result
   view = &registry
   invoke collection_next(view, left, .., off, key, tied, handle, present, after) else drop_view
   guard handle == 1, after == tied else drop_view
-  result = first +% 0
+  result = first + 0
   drop view, registry
   return
   drop_view:

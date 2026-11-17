@@ -32,6 +32,8 @@ private fn point_argument(name:bytes) -> kind
 places src:bytes
 places out:mutbytes
 
+arithmetic wrapping
+
 private fn point_boolean(src, at) -> next value
   let first size
   invoke graphql_name(src, at, first, size) ?
@@ -41,11 +43,11 @@ private fn point_boolean(src, at) -> next value
     value = 1
     goto done
   guard size == 5, word == 0x66616c73
-  word = src[first +% 4]
+  word = src[first + 4]
   guard word == 101
   value = 0
   done:
-  next = first +% size
+  next = first + size
 
 # A zero window needs no bytes. Argument diagnostics precede the field records.
 private fn point_arguments(src, at, edit out, first) -> next flags field_at
@@ -53,14 +55,14 @@ private fn point_arguments(src, at, edit out, first) -> next flags field_at
   invoke sdl_skip(src, at, current) ?
   ch = src[current]
   cap = out.len
-  event_start = first +% 18
+  event_start = first + 18
   guard event_start <= cap
   events = event_start
   static for field in [seen, selected, offset, limit, ordinal]
     field = 0
   guard ch != 123 else collection
   guard ch == 40
-  current +%= 1
+  current += 1
   scan:
   invoke sdl_skip(src, current, pos) ?
   ch = src[pos]
@@ -69,12 +71,12 @@ private fn point_arguments(src, at, edit out, first) -> next flags field_at
     invoke point_argument(src[key,width], kind) ?
     duplicate = seen & kind
     seen |= kind
-    end = key +% width
+    end = key + width
     invoke sdl_punct(src, end, 58, colon) ?
     if 4 > kind
       guard duplicate == 0
       if kind == 1
-        room = cap -% events
+        room = cap - events
         invoke graphql_document_id(src, colon, out[events,room], after, value) else null
         invoke byte_move(out, events, 0, 40) ?
         selected |= value
@@ -84,12 +86,12 @@ private fn point_arguments(src, at, edit out, first) -> next flags field_at
         guard value == 4
         value = src.u32be[after]
         guard value == 0x6e756c6c # null
-        after +%= 4
+        after += 4
         invoke byte_fill(out, 0, 40, 0) ?
         selected |= 8
         goto more
       after, value = point_boolean(src, colon)?
-      value <<%= 1
+      value <<= 1
       selected |= value
       goto more
     select.eq(tag, kind, 4, 1, 2)
@@ -102,11 +104,11 @@ private fn point_arguments(src, at, edit out, first) -> next flags field_at
     offset = value
     more:
     current = after
-    ordinal +%= 1
+    ordinal += 1
     drop pos, key, width, kind, colon, after, value
     goto scan
   guard 0 < seen
-  current = pos +% 1
+  current = pos + 1
   duplicate = seen & 1
   guard duplicate != 1 else ready
   collection:
@@ -120,11 +122,11 @@ private fn point_arguments(src, at, edit out, first) -> next flags field_at
   flags = selected
   return
   window_data:
-  width = events -% event_start
+  width = events - event_start
   out.u16le[first] = width
-  cursor = first +% 2
+  cursor = first + 2
   out.u64le[cursor] = offset
-  cursor +%= 8
+  cursor += 8
   out.u64le[cursor] = limit
   next = current
   field_at = events
@@ -136,28 +138,28 @@ private fn point_insert(key field:bytes, ordinal, edit out, first end) -> next
   let order after_key after_field
   key_size = key.len
   field_size = field.len
-  extent = key_size +% field_size +% 6
+  extent = key_size + field_size + 6
   pos = first
   scan:
   guard pos < end else insert
-  at = pos +% 2
+  at = pos + 2
   count = out.u16le[at]
-  at +%= 2
+  at += 2
   invoke byte_compare(key, out[at,count], order) ?
   guard order != 0 else insert
-  at +%= count
+  at += count
   count = out.u16le[at]
-  at +%= 2
-  pos = at +% count
+  at += 2
+  pos = at + count
   drop(order)
   goto scan
   insert:
   invoke graphql_open_gap(out, pos, end, extent) ?
   out.u16le[pos] = ordinal
-  at = pos +% 2
+  at = pos + 2
   invoke graphql_put_name(key, out, at, after_key) ?
   invoke graphql_put_name(field, out, after_key, after_field) ?
-  next = end +% extent
+  next = end + extent
 
 private fn point_fields(src, at, edit out, first) -> next written
   let pos key width field size after end
@@ -173,12 +175,12 @@ private fn point_fields(src, at, edit out, first) -> next written
   invoke point_insert(src[key,width], src[field,size], .., used, end) ?
   current = after
   used = end
-  ordinal +%= 1
+  ordinal += 1
   drop pos, key, width, field, size, after, end
   goto scan
   done:
   guard 0 < ordinal
-  next = pos +% 1
+  next = pos + 1
   written = used
 
 private fn point_root(src, key width name size at, edit out) -> next written flags
@@ -196,11 +198,11 @@ private fn point_graphql(src, selector_width, edit out) -> written
   invoke graphql_selection(src, open, key, width, field, size, after) ?
   capacity = out.len
   guard 0 < capacity
-  room = capacity -% 1
+  room = capacity - 1
   invoke point_root(.., field, size, after, out[1,room], following, used, flags) ?
   invoke graphql_operation_end(src, following) ?
   out[0] = flags
-  written = used +% 1
+  written = used + 1
 
 fn natural_graphql_point_request(json:bytes, edit work plan:mutbytes) -> written status
   let width selector_width parsed result
@@ -208,8 +210,8 @@ fn natural_graphql_point_request(json:bytes, edit work plan:mutbytes) -> written
   guard n <= 4096
   cap = work.len
   guard n <= cap
-  required = n <<% 2
-  required +%= 160
+  required = n << 2
+  required += 160
   cap = plan.len
   guard required <= cap
   invoke graphql_request_query(json, work, plan, width, selector_width, parsed) ?

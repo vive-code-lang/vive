@@ -1,6 +1,8 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import value_span.vive
 
+arithmetic wrapping
+
 # Each record contains the big-endian u16 offset and length of one complete
 # array member followed by its JSON kind. Other roots use the ordinary route.
 fn natural_json_batch_members(src:bytes, edit scratch:mutbytes, spans:mutbytes) -> array count:word
@@ -15,33 +17,33 @@ fn natural_json_batch_members(src:bytes, edit scratch:mutbytes, spans:mutbytes) 
   open:
   members = 0
   used = 0
-  at = pos +% 1
+  at = pos + 1
   drop(pos)
   invoke span_space(.., pos) ?
   ch = src[pos]
   guard ch != 93 else close
   member:
   end, kind = json_value_span(src, pos, edit scratch)?
-  width = end -% pos
+  width = end - pos
   static for field in [pos, width]
     spans.u16be[used] = field
-    used +%= 2
+    used += 2
   spans[used] = kind
   drop(kind)
-  used +%= 1
-  members +%= 1
+  used += 1
+  members += 1
   drop(pos)
   invoke span_space(src, end, pos) ?
   drop(end)
   ch = src[pos]
   guard ch != 93 else close
   guard ch == 44
-  at = pos +% 1
+  at = pos + 1
   drop(pos)
   invoke span_space(.., pos) ?
   goto member
   close:
-  at = pos +% 1
+  at = pos + 1
   drop(pos)
   invoke span_space(.., pos) ?
   guard pos == size

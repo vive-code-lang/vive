@@ -7,37 +7,39 @@ places: word
 
 places output:mutbytes
 
+arithmetic wrapping
+
 fn cbor_head_at(edit output, cursor major value) -> next
   let size
   room = output.len
   guard cursor <= room
-  room -%= cursor
+  room -= cursor
   invoke cbor_head(.., output[cursor,room], size) ?
-  next = cursor +% size
+  next = cursor + size
 
 signature cbor_signature(edit output, cursor, input:bytes) -> next
 fn cbor_raw_at: cbor_signature
   let size
   room = output.len
   guard cursor <= room
-  room -%= cursor
+  room -= cursor
   invoke byte_copy(input, output[cursor,room], size) ?
-  next = cursor +% size
+  next = cursor + size
 
 # Subtract the header and payload separately so a requested extent cannot wrap.
 fn cbor_item_room(room value payload) -> rest
   let head
   invoke cbor_head_size(value, head) ?
   guard head <= room
-  left = room -% head
+  left = room - head
   guard payload <= left
-  rest = left -% payload
+  rest = left - payload
 
 private fn cbor_string_at(edit output, cursor major, input:bytes) -> next
   let remaining start
   room = output.len
   guard cursor <= room
-  room -%= cursor
+  room -= cursor
   size = input.len
   remaining = cbor_item_room(room, size, size)?
   start = cbor_head_at(edit output, cursor, major, size)?
@@ -65,7 +67,7 @@ end
 private fn cbor_key_at(output, cursor first count) -> next
   room = output.len
   guard cursor <= room
-  room -%= cursor
+  room -= cursor
   guard count <= room
   index = first
   pos = cursor
@@ -77,9 +79,9 @@ private fn cbor_key_at(output, cursor first count) -> next
   octet = index
   invoke cbor_key_octet(octet) ?
   output[pos] = octet
-  index +%= 1
-  pos +%= 1
-  left -%= 1
+  index += 1
+  pos += 1
+  left -= 1
   goto copy
 
 # Verify the complete key/value extent before exposing a keyed item's first byte.
@@ -88,7 +90,7 @@ private fn cbor_entry_key(edit output, cursor first count value payload) -> next
   room = output.len
   static for field in [cursor, count]
     guard field <= room
-    room -%= field
+    room -= field
   rest = cbor_item_room(room, value, payload)?
   next = cbor_key_at(output, cursor, first, count)?
 
@@ -136,10 +138,10 @@ fn cbor_cid_at: cbor_signatures
   let tagged marker
   invoke cbor_head_at(.., 6, 42, tagged) ?
   size = frame.len
-  size +%= 1
+  size += 1
   invoke cbor_head_at(output, tagged, 2, size, marker) ?
   output[marker] = 0
-  first = marker +% 1
+  first = marker + 1
   next = cbor_raw_at(edit output, first, frame)?
 
 fn cbor_heads_at(edit output, cursor count) -> item

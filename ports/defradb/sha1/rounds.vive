@@ -1,11 +1,13 @@
 # SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 places: word
 
+arithmetic wrapping
+
 private fn sha1_rotate(edit value count)
   let left right shift
-  left = value <<% count
-  shift = 32 -% count
-  right = value >>% shift
+  left = value << count
+  shift = 32 - count
+  right = value >> shift
   value = left | right
   value &= 0xffffffff
 
@@ -13,7 +15,7 @@ private fn sha1_rotate(edit value count)
 private fn sha1_schedule_at(ring:bytes, round, edit value)
   let offset
   offset = round & 15
-  offset <<%= 2
+  offset <<= 2
   value = ring.u32be[offset]
 
 private fn sha1_schedule(edit ring:mutbytes, edit round value)
@@ -23,19 +25,19 @@ private fn sha1_schedule(edit ring:mutbytes, edit round value)
   invoke sha1_schedule_at(.., w) ?
   if !(round < 16)
     static for item in [3, 8, 14]
-      index = round -% item
+      index = round - item
       invoke sha1_schedule_at(ring, index, part) ?
       w = w ^ part
     invoke sha1_rotate(w, 1) ?
     offset = round & 15
-    offset <<%= 2
+    offset <<= 2
     ring.u32be[offset] = w
   value = w
 
 private fn sha1_accumulate(context:mutbytes, offset, edit value)
   let old
   old = context.u32be[offset]
-  value +%= old
+  value += old
   value &= 0xffffffff
   context.u32be[offset] = value
 
@@ -71,7 +73,7 @@ private fn sha1_round(edit ring:mutbytes, edit round, a, edit b, c d, edit e)
   temp = a
   invoke sha1_rotate(temp, 5) ?
   static for field in [f, e, k, w]
-    temp = temp +% field
+    temp = temp + field
   invoke sha1_rotate(b, 30) ?
   e = temp & 0xffffffff
 
@@ -83,8 +85,8 @@ fn sha1_compress_portable(edit context:mutbytes)
   while round < 80
     invoke sha1_round(context[28,64], ..) ?
     static for (source, target, value, field, lane) in [(e, a, b, c, d), (d, e, a, b, c), (c, d, e, a, b), (b, c, d, e, a)]
-      round +%= 1
+      round += 1
       invoke sha1_round(context[28,64], round, source, target, value, field, lane) ?
-    round +%= 1
+    round += 1
   static for (offset, source) in [(0, a), (4, b), (8, c), (12, d), (16, e)]
     invoke sha1_accumulate(context, offset, source) ?

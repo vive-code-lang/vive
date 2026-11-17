@@ -22,6 +22,8 @@ private fn put_varint(output:mutbytes, edit at, value)
   output[at] = octet
   at +%= 1
 
+arithmetic wrapping
+
 # Write the binary form of a typed CID<64>. Validate the entire result extent
 # before writing any bytes so a failed append preserves the caller's buffer.
 fn encode(version codec hash, digest:bytes, edit output:mutbytes) -> written
@@ -33,21 +35,21 @@ fn encode(version codec hash, digest:bytes, edit output:mutbytes) -> written
     guard codec == 0x70, hash == 0x12, size == 32, 34 <= capacity
     goto multihash
   guard version == 1
-  need = size +% 2
+  need = size + 2
   invoke count_varint(codec, need) ?
   invoke count_varint(hash, need) ?
   guard need <= capacity
   output[at] = 1
-  at +%= 1
+  at += 1
   put_varint(output, edit at, codec)?
   multihash:
   put_varint(output, edit at, hash)?
   output[at] = size
-  at +%= 1
+  at += 1
   i = 0
   while i < size
     octet = digest[i]
     output[at] = octet
-    at +%= 1
-    i +%= 1
+    at += 1
+    i += 1
   written = at

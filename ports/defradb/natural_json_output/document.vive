@@ -17,13 +17,15 @@ places: word
 places layout row:bytes
 places out:mutbytes
 
+arithmetic wrapping
+
 private fn not_found(out) -> size
   i = 0
   repeat
     value = i
     invoke error_octet(value) ?
     out[i] = value
-    i +%= 1
+    i += 1
   until i >= 59
   size = i
 
@@ -31,7 +33,7 @@ private fn delimiter(out, at) -> start
   if at == 1
     return at
   out[at] = 44
-  start = at +% 1
+  start = at + 1
 
 private fn emit_field(name:bytes, declared, data:bytes, edit out, at) -> next
   let present copied
@@ -40,12 +42,12 @@ private fn emit_field(name:bytes, declared, data:bytes, edit out, at) -> next
     return at
   pos = delimiter(out, at)?
   out[pos] = 34
-  key = pos +% 1
+  key = pos + 1
   key_size = name.len
   invoke byte_copy(name, out[key,key_size], copied) ?
-  pos = key +% copied
+  pos = key + copied
   out.u16be[pos] = 0x223a
-  value = pos +% 2
+  value = pos + 2
   next = json_scalar_value(declared, data, edit out, value)?
 
 private fn first_slot(layout, count) -> first
@@ -79,7 +81,7 @@ private fn fields(layout, count first upper, row, aw b bw, edit out, at) -> next
     drop(end)
     advance:
     drop kind, name, n
-    i +%= 1
+    i += 1
     slot ^= 1
   until i >= count
   next = start
@@ -99,11 +101,11 @@ fn rest_document_with_visibility(layout doc row:bytes, show_deleted, edit out) -
   guard deleted <= 1
   aw = row[9]
   guard aw <= 66
-  b = 10 +% aw
+  b = 10 + aw
   bw = row[b]
   guard bw <= 66
-  b +%= 1
-  guard n == (b +% bw)
+  b += 1
+  guard n == (b + bw)
   if count != 2
     guard bw == 0
   guard deleted > show_deleted else document
@@ -118,13 +120,13 @@ fn rest_document_with_visibility(layout doc row:bytes, show_deleted, edit out) -
   key = delimiter(out, pos)?
   drop(pos)
   out.u64be[key] = 0x225f646f63494422
-  start = key +% 8
+  start = key + 8
   out[start] = 58
-  start +%= 1
+  start += 1
   value = json_string(doc, edit out, start)?
   pos = fields(layout, count, first, 0, row, aw, b, bw, edit out, value)?
   out.u16be[pos] = 0x7d0a
-  size = pos +% 2
+  size = pos + 2
   status = 200
 
 # Preserve the original ordinary GET entry for static and direct Vive callers.

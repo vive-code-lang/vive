@@ -116,12 +116,14 @@ private fn copy_registry(edit source:ref<TypedRegistry>, edit scratch) -> staged
   invalid:
   fault()
 
+arithmetic wrapping
+
 private fn scoped_write_member(edit staged:TypedRegistry, edit member:bytes, edit scratch) -> code
   let entries:slots<CollectionEntry>, entry:CollectionEntry, data:TypedCollection
   size = member.len
   guard 4 <= size else malformed
   scope = member[0]
-  size -%= 1
+  size -= 1
   unpack(staged, entries)
   slots.take(entries, scope, entry) else missing
   unpack(entry, ..)
@@ -158,13 +160,13 @@ private fn cross_batch(edit registry, edit body, edit count, edit scratch) -> co
   at = 3
   while count != 0
     bytes.load(width, body, at) else bad_frame
-    at +%= 1
-    guard width <= (size -% at) else bad_frame
+    at += 1
+    guard width <= (size - at) else bad_frame
     invoke scoped_write_member(staged, body[at,width], ..) else failed
     guard code == 0 else reject
     drop(code)
-    at +%= width
-    count -%= 1
+    at += width
+    count -= 1
   guard at == size else bad_frame
   drop(registry)
   move(staged, registry)
@@ -230,7 +232,7 @@ fn apply_registry(edit registry, edit body, edit scratch out) -> size effective
   return
   scoped:
   scope = body[2]
-  inner = n -% 3
+  inner = n - 3
   invoke apply_to(registry, scope, body[3,inner], ..) ?
   return
   lifecycle:

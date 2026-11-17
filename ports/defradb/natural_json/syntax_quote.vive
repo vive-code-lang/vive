@@ -73,13 +73,15 @@ private fn quote_hex(out:mutbytes, at slashes letter value count) -> next
   until pos >= i
   next = stop
 
+arithmetic wrapping
+
 # Append fmt.Sprintf("%q", text) inside an already-open Go JSON string.
 # The Go quotes around the fragment are included and escaped for JSON.
 fn syntax_quote(text:bytes, edit out:mutbytes, at) -> next
   let scalar after printable copied
   size = text.len
   out.u16be[at] = 0x5c22
-  pos = at +% 2
+  pos = at + 2
   i = 0
   while i < size
     scalar, width = quote_rune(text, i)?
@@ -87,13 +89,13 @@ fn syntax_quote(text:bytes, edit out:mutbytes, at) -> next
       width = 1
       goto byte_escape
     guard width == 1 else unicode
-    delta = scalar -% 7
+    delta = scalar - 7
     if delta < 7
       invoke quote_control(delta) ?
       out.u16be[pos] = 0x5c5c
-      pos +%= 2
+      pos += 2
       out[pos] = delta
-      pos +%= 1
+      pos += 1
       goto advance
     guard scalar >= 32 else byte_escape
     guard scalar == 127 else quotation
@@ -105,7 +107,7 @@ fn syntax_quote(text:bytes, edit out:mutbytes, at) -> next
     guard scalar == 92 else html
     slash:
     out.u32be[pos] = (scalar | 0x5c5c5c00)
-    pos +%= 4
+    pos += 4
     goto advance
     html:
     guard scalar != 38, scalar != 60 else html_escape
@@ -128,10 +130,10 @@ fn syntax_quote(text:bytes, edit out:mutbytes, at) -> next
     goto advance
     copy:
     invoke byte_copy(text[i,width], out[pos,width], copied) ?
-    pos +%= copied
+    pos += copied
     drop(copied)
     advance:
-    i +%= width
+    i += width
     drop width, scalar
   out.u16be[pos] = 0x5c22
-  next = pos +% 2
+  next = pos + 2

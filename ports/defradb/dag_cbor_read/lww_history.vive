@@ -17,6 +17,8 @@ places: word
 
 places input:bytes
 
+arithmetic wrapping
+
 private fn lww_literal(input, at first stop) -> next
   pos = at
   i = first
@@ -25,8 +27,8 @@ private fn lww_literal(input, at first stop) -> next
     expected = i
     invoke lww_history_octet(expected) ?
     guard actual == expected
-    i +%= 1
-    pos +%= 1
+    i += 1
+    pos += 1
   next = pos
 
 # Data stays opaque. Metadata text takes the ASCII subset of valid UTF-8.
@@ -34,14 +36,14 @@ private fn lww_string_end(input, at kind) -> next
   let major length pos
   major, length, pos = read_head(input, at)?
   guard major == kind
-  room = input.len -% pos
+  room = input.len - pos
   guard length <= room
-  endpos = pos +% length
+  endpos = pos + length
   guard kind != 2 else done
   while pos < endpos
     octet = input[pos]
     guard octet < 128
-    pos +%= 1
+    pos += 1
   done:
   next = endpos
 
@@ -70,5 +72,5 @@ fn lww_history(input) -> priority head_start head_length
   frame, length = link_frame(input, link)?
   guard length == 36
   prefix = input.u32be[frame]
-  guard prefix == 0x01711220, (frame +% length) == size
+  guard prefix == 0x01711220, (frame + length) == size
   return value, frame, length

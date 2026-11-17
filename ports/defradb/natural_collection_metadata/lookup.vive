@@ -24,6 +24,8 @@ private table version_missing_text u8
   123 34 101 114 114 111 114 34 58 34 102 97 105 108 101 100 32 116 111 32 103 101 116 32 99 111 108 108 101 99 116 105 111 110 32 98 121 32 118 101 114 115 105 111 110 32 73 68 58 32 99 111 108 108 101 99 116 105 111 110 32 110 111 116 32 102 111 117 110 100 46 32 86 101 114 115 105 111 110 73 68 58 32
 end
 
+arithmetic wrapping
+
 # encoding/json emits an escaped replacement for each malformed input byte.
 # Valid text, including an actual U+FFFD, follows the usual JSON string rules.
 fn catalog_version_missing(id:bytes, edit out:mutbytes) -> written
@@ -33,7 +35,7 @@ fn catalog_version_missing(id:bytes, edit out:mutbytes) -> written
     byte = pos
     invoke version_missing_text(byte) ?
     out[pos] = byte
-    pos +%= 1
+    pos += 1
   n = id.len
   at = 0
   start = 0
@@ -41,23 +43,23 @@ fn catalog_version_missing(id:bytes, edit out:mutbytes) -> written
   guard at < n else suffix
   scalar, width = quote_rune(id, at)?
   if width != 0
-    at +%= width
+    at += width
     drop scalar, width
     goto scan
-  run = at -% start
+  run = at - start
   invoke json_string_content(id[start,run], out, pos, next) ?
   out.u32be[next] = 0x5c756666
-  pos = next +% 4
+  pos = next + 4
   out.u16be[pos] = 0x6664
-  pos +%= 2
-  at +%= 1
+  pos += 2
+  at += 1
   start = at
   drop next, scalar, width
   goto scan
   suffix:
-  run = n -% start
+  run = n - start
   invoke json_string_content(id[start,run], out, pos, next) ?
   out.u16be[next] = 0x227d
-  pos = next +% 2
+  pos = next + 2
   out[pos] = 10
-  written = pos +% 1
+  written = pos + 1

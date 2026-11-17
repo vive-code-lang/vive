@@ -44,6 +44,8 @@ private fn agrees(edit view:ref<Table>, handle field expected) -> bit
   differs:
   return 0
 
+arithmetic wrapping
+
 # Four independent equalities from one live table; bit 0 corresponds to 0.0.
 fn observe_all(edit a b, c d) -> result
   let table:Table, view:ref<Table>, acc
@@ -55,16 +57,16 @@ fn observe_all(edit a b, c d) -> result
   y = 1
   invoke agrees(view, zero, x, a, acc) else absent
   invoke agrees(view, zero, y, b, bit) else absent
-  bit <<%= 1
-  acc +%= bit
+  bit <<= 1
+  acc += bit
   drop(bit)
   invoke agrees(view, one, x, c, bit) else absent
-  bit <<%= 2
-  acc +%= bit
+  bit <<= 2
+  acc += bit
   drop(bit)
   invoke agrees(view, one, y, d, bit) else absent
-  bit <<%= 3
-  result = acc +% bit
+  bit <<= 3
+  result = acc + bit
   drop view, table
   return
   absent:

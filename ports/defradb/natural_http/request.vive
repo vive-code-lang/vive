@@ -26,6 +26,8 @@ places: word
 
 places collection line text wire:bytes
 
+arithmetic wrapping
+
 # Compare a bounded byte view with one of the fixed protocol words.
 private fn http_word(text, first width fold) -> same
   size = text.len
@@ -33,13 +35,13 @@ private fn http_word(text, first width fold) -> same
   i = 0
   while i < width
     ch = text[i]
-    expected = first +% i
+    expected = first + i
     invoke http_words(expected) ?
     guard fold != 0, 65 <= ch, ch <= 90 else compare
-    ch +%= 32
+    ch += 32
     compare:
     guard ch == expected else different
-    i +%= 1
+    i += 1
   return 1
   different:
   same = 0
@@ -53,10 +55,10 @@ private fn http_head_end(wire) -> end
   lf = byte_find(wire, start, 10)?
   guard lf < size else incomplete
   guard lf < 8192, start < lf
-  cr = lf -% 1
+  cr = lf - 1
   ch = wire[cr]
   guard ch == 13
-  next = lf +% 1
+  next = lf + 1
   if start != cr
     start = next
     drop(lf)
@@ -80,12 +82,12 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
   size = line.len
   stop = byte_find(line, 0, 32)?
   invoke http_method(line[0,stop], op) ?
-  path = stop +% 1
+  path = stop + 1
   guard 9 <= size
-  tail = size -% 9
+  tail = size - 9
   pos = line[tail]
   guard pos == 32
-  version = tail +% 1
+  version = tail + 1
   invoke http_word(line[version,8], 48, 8, 0, same) ?
   guard same == 1
   drop(same)
@@ -93,14 +95,14 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
     field = 0
   invoke http_word(line[path,20], 18, 20, 0, same) ?
   if same == 1
-    pos = path +% 20
+    pos = path + 20
     goto name_start
   guard stock == 1
   drop(same)
   invoke http_word(line[path,19], 91, 19, 0, same) ?
   guard same == 1
   v1 = 1
-  pos = path +% 19
+  pos = path + 19
   if pos == tail
     guard op == 2
     code = 6
@@ -108,13 +110,13 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
     goto no_id
   end = line[pos]
   if end == 47
-    pos +%= 1
+    pos += 1
     goto name_start
   guard op == 2
   drop(same)
   invoke http_word(line[pos,6], 110, 6, 0, same) ?
   guard same == 1
-  pos +%= 6
+  pos += 6
   selector = pos
   metadata = 1
   guard pos == tail else name_start
@@ -125,7 +127,7 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
   name, width = sdl_name(line, pos)?
   guard name == pos
   invoke byte_equal(line[pos,width], collection, match) ?
-  end = pos +% width
+  end = pos + width
   if metadata == 1
     selector_size = width
     select.eq(code, match, 1, 6, 7)
@@ -140,16 +142,16 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
   drop(same)
   invoke http_word(line[end,10], 38, 10, 0, same) ?
   guard same == 1
-  id = end +% 10
+  id = end + 10
   width = 40
   invoke docid_text_valid(line[id,40]) ?
-  end = id +% 40
+  end = id + 40
   guard end != tail else suffix
   guard v1 == 1, op == 2
   drop(same)
   invoke http_word(line[end,18], 116, 18, 0, same) ?
   guard same == 1
-  end +%= 18
+  end += 18
   visible = 1
   suffix:
   guard end == tail
@@ -158,7 +160,7 @@ private fn http_route(line collection, stock) -> method action id_at id_len show
 # RFC token characters for field names. Reject whitespace before the colon
 # and control bytes in values so ignored headers cannot hide another line.
 private fn http_token_byte(ch)
-  guard ((ch | 32) -% 97) >= 26, (ch -% 48) >= 10, ch != 33 else yes
+  guard ((ch | 32) - 97) >= 26, (ch - 48) >= 10, ch != 33 else yes
   guard 35 <= ch else star
   guard ch > 39 else yes
   star:
@@ -180,8 +182,8 @@ private fn http_field(line) -> colon value_at value_len
   while i < split
     ch = line[i]
     http_token_byte(ch)?
-    i +%= 1
-  i = split +% 1
+    i += 1
+  i = split + 1
   start = size
   last = size
   scan:
@@ -193,14 +195,14 @@ private fn http_field(line) -> colon value_at value_len
     guard ch != 32 else advance
     if start == size
       start = i
-    last = i +% 1
+    last = i + 1
     advance:
-    i +%= 1
+    i += 1
     goto scan
     done:
     colon = split
     value_at = start
-    value_len = last -% start
+    value_len = last - start
     return
   fail
 
@@ -227,19 +229,19 @@ private fn http_host(host:bytes)
   if ch == 46
     guard 0 < label, dash == 0
     label = 0
-    pos +%= 1
+    pos += 1
     goto scan
   if ch == 45
     guard 0 < label
     dash = 1
     goto advance
-  if ((ch | 32) -% 97) >= 26
-    guard (ch -% 48) < 10
+  if ((ch | 32) - 97) >= 26
+    guard (ch - 48) < 10
   dash = 0
   advance:
-  label +%= 1
+  label += 1
   guard label <= 63
-  pos +%= 1
+  pos += 1
   goto scan
   finish_name:
   guard 0 < pos, pos <= 254, dash == 0
@@ -247,7 +249,7 @@ private fn http_host(host:bytes)
   if pos != size
     ch = host[pos]
     guard ch == 58
-    pos +%= 1
+    pos += 1
     invoke ascii_uint_exact(host, pos, 65535, next, port) ?
     guard next == size
 
@@ -261,14 +263,14 @@ private fn http_body_length(header:bytes, start method) -> length
   body = 0
   line:
   lf = byte_find(header, at, 10)?
-  width = (lf -% 1) -% at
+  width = (lf - 1) - at
   if width != 0
     invoke http_field(header[at,width], name, val, count) ?
     if name == 4
       invoke http_word(header[at,name], 87, 4, 1, same) ?
       guard same == 1 else known
       guard host == 0
-      pos = at +% val
+      pos = at + val
       invoke http_host(header[pos,count]) ?
       host = 1
       goto known
@@ -276,7 +278,7 @@ private fn http_body_length(header:bytes, start method) -> length
       invoke http_word(header[at,name], 56, 14, 1, same) ?
       guard same == 1 else known
       guard has_length == 0
-      pos = at +% val
+      pos = at + val
       invoke ascii_uint_exact(header[pos,count], 0, 4096, next, n) ?
       guard next == count
       body = n
@@ -289,7 +291,7 @@ private fn http_body_length(header:bytes, start method) -> length
     known:
     drop(same)
     advance:
-    at = lf +% 1
+    at = lf + 1
     drop lf, name, val, count
     goto line
   guard host == 1
@@ -312,11 +314,11 @@ private fn http_decode(wire collection, stock) -> method id_at id_len body_at bo
   head = http_head_end(wire)?
   guard head != 0 else pending
   lf = byte_find(wire, 0, 10)?
-  cr = lf -% 1
+  cr = lf - 1
   invoke http_route(wire[0,cr], .., op, action, id, ids, visible, selector, width) ?
-  start = lf +% 1
+  start = lf + 1
   invoke http_body_length(wire[0,head], start, op, body) ?
-  end = head +% body
+  end = head + body
   guard size >= end else pending
   guard size == end
   return action, id, ids, head, body, visible, selector, width
@@ -334,13 +336,13 @@ fn natural_http_stock_request(wire collection) -> method id_at id_len body_at bo
   invoke http_decode(wire, collection, 1, ..) ?
 
 private fn http_hex(byte) -> value
-  digit = byte -% 48
+  digit = byte - 48
   if digit < 10
     return digit
-  letter = (byte | 32) -% 97
+  letter = (byte | 32) - 97
   if letter >= 6
     fail
-  return letter +% 10
+  return letter + 10
 
 # Decode one form-query octet. An unescaped ampersand separates parameters,
 # and Go discards a parameter containing an unescaped semicolon.
@@ -358,17 +360,17 @@ private fn http_query_octet(text, at) -> next value
     fail
     plain:
     value = ch
-    next = at +% 1
+    next = at + 1
     return
-  pos = at +% 1
+  pos = at + 1
   ch = text[pos]
   invoke http_hex(ch, high) ?
-  pos +%= 1
+  pos += 1
   ch = text[pos]
   invoke http_hex(ch, low) ?
-  high <<%= 4
+  high <<= 4
   value = high | low
-  next = pos +% 1
+  next = pos + 1
 
 private table catalog_query_words u8
   110 97 109 101  # name
@@ -385,11 +387,11 @@ private fn catalog_word(encoded:bytes, start width) -> same
   while i < n
     guard j < width else different
     next, value = http_query_octet(encoded, i)?
-    expected = start +% j
+    expected = start + j
     invoke catalog_query_words(expected) ?
     guard value == expected else different
     i = next
-    j +%= 1
+    j += 1
     drop next, value
   return j == width
   different:
@@ -405,9 +407,9 @@ private fn catalog_bool(text) -> value
   while pos < size
     guard used < 5
     next, octet = http_query_octet(text, pos)?
-    bits <<%= 8
+    bits <<= 8
     bits |= octet
-    used +%= 1
+    used += 1
     pos = next
     drop next, octet
   if used == 1
@@ -435,7 +437,7 @@ private fn catalog_options(line, start tail) -> code selector count inactive ver
   let pair key same flag
   ch = line[start]
   guard ch == 63
-  at = start +% 1
+  at = start + 1
   static for field in [found, length, include, have_flag, version, version_size, collection, collection_size]
     field = 0
   raw:
@@ -443,20 +445,20 @@ private fn catalog_options(line, start tail) -> code selector count inactive ver
   ch = line[at]
   guard 32 < ch
   if ch != 127
-    at +%= 1
+    at += 1
     goto raw
   fail
   begin:
-  at = start +% 1
+  at = start + 1
   while at < tail
-    width = tail -% at
+    width = tail - at
     invoke byte_find(line[at,width], 0, 38, pair) ?
-    end = at +% pair
+    end = at + pair
     invoke byte_find(line[at,pair], 0, 61, key) ?
-    value_at = at +% key
+    value_at = at + key
     if value_at < end
-      value_at +%= 1
-    value_size = end -% value_at
+      value_at += 1
+    value_size = end - value_at
     invoke http_query_valid(line[at,key]) else skip_pair
     invoke http_query_valid(line[value_at,value_size]) else skip_pair
     invoke catalog_word(line[at,key], 0, 4, same) ?
@@ -491,7 +493,7 @@ private fn catalog_options(line, start tail) -> code selector count inactive ver
     advance:
     drop(same)
     skip_pair:
-    at = end +% 1
+    at = end + 1
     drop pair, key
   return 6, found, length, include, version, version_size, collection, collection_size
 
@@ -512,7 +514,7 @@ fn natural_http_query_name(text, out:mutbytes) -> written
   while pos < size
     next, value = http_query_octet(text, pos)?
     out[i] = value
-    i +%= 1
+    i += 1
     pos = next
     drop next, value
   written = i
@@ -522,18 +524,18 @@ private fn http_registry_route(line) -> method action id_at id_len show_deleted 
   let space op same name width
   space = byte_find(line, 0, 32)?
   invoke http_method(line[0,space], op) ?
-  path = space +% 1
+  path = space + 1
   size = line.len
   guard 9 <= size
-  tail = size -% 9
+  tail = size - 9
   guard path <= tail
   ch = line[tail]
   guard ch == 32
-  version = tail +% 1
+  version = tail + 1
   invoke http_word(line[version,8], 48, 8, 0, same) ?
   guard same == 1
   drop(same)
-  path_len = tail -% path
+  path_len = tail - path
   invoke http_word(line[path,path_len], 134, 15, 0, same) ?
   if same == 1
     guard op == 1
@@ -551,10 +553,10 @@ private fn http_registry_route(line) -> method action id_at id_len show_deleted 
   guard same == 1
   v1 = 1
   target:
-  pos = path +% 19
+  pos = path + 19
   ch = line[pos]
   if ch == 47
-    pos +%= 1
+    pos += 1
     name, width = sdl_name(line, pos)?
     guard name == pos
     invoke http_route(line, line[name,width], 1, ..) ?
@@ -589,11 +591,11 @@ fn natural_http_dynamic_request(wire) -> method id_at id_len body_at body_len sh
   head = http_head_end(wire)?
   guard head != 0 else pending
   lf = byte_find(wire, 0, 10)?
-  cr = lf -% 1
+  cr = lf - 1
   invoke http_registry_route(wire[0,cr], op, action, id, ids, visible, selector, width, name, name_len) ?
-  start = lf +% 1
+  start = lf + 1
   invoke http_body_length(wire[0,head], start, op, body) ?
-  end = head +% body
+  end = head + body
   guard size >= end else pending
   guard size == end
   return action, id, ids, head, body, visible, selector, width, name, name_len

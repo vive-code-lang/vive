@@ -6,6 +6,8 @@ places: word
 
 places name text:bytes
 
+arithmetic wrapping
+
 # Ignore GraphQL separators, the UTF-8 byte order mark and line comments.
 fn sdl_skip(text, at) -> next
   size = text.len
@@ -16,18 +18,18 @@ fn sdl_skip(text, at) -> next
   guard ch != 32, ch != 9, ch != 10, ch != 13, ch != 44 else advance
   guard ch != 35 else comment
   guard ch == 239 else finish
-  pair = text.u16be[pos +% 1]
+  pair = text.u16be[pos + 1]
   guard pair == 0xbbbf else finish
-  pos +%= 3
+  pos += 3
   goto scan
   comment:
-  pos +%= 1
+  pos += 1
   guard pos < size else finish
   ch = text[pos]
   guard ch != 10 else advance
   guard ch == 13 else comment
   advance:
-  pos +%= 1
+  pos += 1
   goto scan
   finish:
   next = pos
@@ -40,7 +42,7 @@ fn sdl_name(text, at) -> start width
   lower = ch | 32
   guard 97 <= lower, lower <= 122
   size = text.len
-  pos = first +% 1
+  pos = first + 1
   scan:
   guard pos < size else finish
   ch = text[pos]
@@ -51,10 +53,10 @@ fn sdl_name(text, at) -> start width
   guard ch != 95 else advance
   guard 48 <= ch, ch <= 57 else finish
   advance:
-  pos +%= 1
+  pos += 1
   goto scan
   finish:
-  count = pos -% first
+  count = pos - first
   guard count <= 31
   return first, count
 
@@ -63,7 +65,7 @@ fn sdl_punct(text, at expected) -> next
   pos = sdl_skip(text, at)?
   ch = text[pos]
   guard ch == expected
-  next = pos +% 1
+  next = pos + 1
 
 # Schema scalar-kind IDs and natural client value tags have separate encodings.
 fn sdl_scalar(name) -> scalar tag
@@ -128,19 +130,19 @@ private fn sdl_not_listed(name, mask group)
   if header != 0
     class = header & mask
     length = header & 63
-    at +%= 1
+    at += 1
     guard class == group, width == length else skip
     i = 0
     compare:
     guard i < length
-    expected = at +% i
+    expected = at + i
     invoke sdl_predefined(expected) ?
     ch = name[i]
     guard ch == expected else skip
-    i +%= 1
+    i += 1
     goto compare
     skip:
-    at +%= length
+    at += length
     goto entry
 
 fn sdl_available(name, group)
@@ -158,10 +160,10 @@ fn sdl_collection_header(text, at) -> name_at name_len next
   guard width == 4
   key = text.u32be[keyword]
   guard key == 0x74797065
-  pos = keyword +% width
+  pos = keyword + width
   name, length = sdl_name(text, pos)?
   invoke sdl_available(text[name,length], 0) ?
-  pos = name +% length
+  pos = name + length
   body = sdl_punct(text, pos, 123)?
   return name, length, body
 
@@ -170,7 +172,7 @@ fn sdl_field_tokens(text, at) -> field_at field_len kind_at kind_len
   let colon name length kind width:word
   name, length = sdl_name(text, at)?
   invoke sdl_available(text[name,length], 128) ?
-  pos = name +% length
+  pos = name + length
   colon = sdl_punct(text, pos, 58)?
   kind, width = sdl_name(text, colon)?
   return name, length, kind, width
@@ -183,22 +185,22 @@ fn sdl_declaration_layout(text, at) -> next name_at name_len first second
   guard size <= 4096
   name, length, pos = sdl_collection_header(text, at)?
   fa, fw, ka, kw = sdl_field_tokens(text, pos)?
-  pos = ka +% kw
+  pos = ka + kw
   after = sdl_skip(text, pos)?
   ch = text[after]
   if ch == 125
     second_field = size
-    closing = after +% 1
+    closing = after + 1
     goto trailing
   fb, bw, kb, tw = sdl_field_tokens(text, after)?
   invoke byte_equal(text[fa,fw], text[fb,bw], same) ?
   guard same == 0
   second_field = fb
-  pos = kb +% tw
+  pos = kb + tw
   closing = sdl_punct(text, pos, 125)?
   trailing:
   stop = sdl_skip(text, closing)?
-  width = stop -% at
+  width = stop - at
   invoke valid_utf8(text[at,width]) ?
   return stop, name, length, fa, second_field
 

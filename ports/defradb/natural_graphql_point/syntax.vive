@@ -18,24 +18,26 @@ places: word
 places src:bytes
 places out:mutbytes
 
+arithmetic wrapping
+
 fn graphql_name(src, at) -> first width
   let start
   start = sdl_skip(src, at)?
   pos = start
   scan:
   bytes.load(ch, src, pos) else done
-  guard ch != 95, ((ch | 32) -% 97) >= 26 else advance
+  guard ch != 95, ((ch | 32) - 97) >= 26 else advance
   guard pos != start else done
   digit:
-  digit = ch -% 48
+  digit = ch - 48
   guard digit < 10 else done
   advance:
-  pos +%= 1
+  pos += 1
   goto scan
   done:
   guard start < pos
   first = start
-  width = pos -% start
+  width = pos - start
 
 private fn graphql_word(name:bytes) -> code
   size = name.len
@@ -44,17 +46,17 @@ private fn graphql_word(name:bytes) -> code
   guard i < 3 else unknown
   start = i
   invoke graphql_word_offsets(start) ?
-  i +%= 1
+  i += 1
   end = i
   invoke graphql_word_offsets(end) ?
-  guard (end -% start) == size else next
+  guard (end - start) == size else next
   at = 0
   while at < size
-    match = start +% at
+    match = start + at
     invoke graphql_words(match) ?
     ch = name[at]
     guard ch == match else next
-    at +%= 1
+    at += 1
   return i
   unknown:
   code = 0
@@ -62,13 +64,13 @@ private fn graphql_word(name:bytes) -> code
 fn graphql_selection(src, at) -> key width field field_width next
   let start size pos
   start, size = graphql_name(src, at)?
-  after = start +% size
+  after = start + size
   pos = sdl_skip(src, after)?
   bytes.load(ch, src, pos) else simple
   guard ch == 58 else simple
-  after = pos +% 1
+  after = pos + 1
   field, field_width = graphql_name(src, after)?
-  next = field +% field_width
+  next = field + field_width
   goto done
   simple:
   field = start
@@ -82,15 +84,15 @@ fn graphql_put_name(name:bytes, edit out, at) -> next
   let copied
   size = name.len
   out.u16le[at] = size
-  pos = at +% 2
+  pos = at + 2
   invoke byte_copy(name, out[pos,size], copied) ?
-  next = pos +% size
+  next = pos + size
 
 fn graphql_open_gap(out, at end width)
   from = end
   while at < from
-    from -%= 1
-    to = from +% width
+    from -= 1
+    to = from + width
     ch = out[from]
     out[to] = ch
 
@@ -103,7 +105,7 @@ fn graphql_operation(src selector:bytes) -> open
     name, size = graphql_name(src, at)?
     invoke graphql_word(src[name,size], keyword) ?
     guard keyword == 1
-    after = name +% size
+    after = name + size
     pos = sdl_skip(src, after)?
     ch = src[pos]
     if ch != 123
@@ -111,12 +113,12 @@ fn graphql_operation(src selector:bytes) -> open
       if selector_width != 0
         invoke byte_equal(src[operation,operation_width], selector, same) ?
         guard same == 1
-      after = operation +% operation_width
+      after = operation + operation_width
       return sdl_punct(src, after, 123)?
     guard selector_width == 0
-    return pos +% 1
+    return pos + 1
   guard selector_width == 0
-  open = at +% 1
+  open = at + 1
 
 fn graphql_operation_end(src, at)
   let close end
@@ -135,7 +137,7 @@ fn graphql_document_id(src, at, edit out) -> next empty
   end, integer_end = span_number(src, start)?
   guard integer_end == end
   bytes.load(ch, src, end) else missing
-  digit = ch -% 48
+  digit = ch - 48
   guard 10 <= digit # a second digit after a leading zero is invalid
   goto missing
   found:
@@ -144,7 +146,7 @@ fn graphql_document_id(src, at, edit out) -> next empty
   i = 0
   while i < 40
     out[i] = 0
-    i +%= 1
+    i += 1
   return end, 1
 
 private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation status
@@ -154,7 +156,7 @@ private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation s
   invoke span_space(json, span, tail) ?
   guard tail == n, kind == 6 else malformed
   invoke span_space(json, 0, start) ?
-  start +%= 1
+  start += 1
   seen = 0
   query_at = 0
   operation_at = 0
@@ -165,7 +167,7 @@ private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation s
   invoke json_string(json, pos, work, key_end, key_width) ?
   invoke graphql_word(work[0,key_width], code) ?
   invoke span_space(json, key_end, colon) ?
-  colon +%= 1
+  colon += 1
   invoke span_space(json, colon, value) ?
   value_end, value_kind = json_value_span(json, value, edit work)?
   if code != 1
@@ -174,7 +176,7 @@ private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation s
       flag = 4
       guard value_kind != 1 else recorded
       guard value_kind == 6 else unsupported
-      member = value +% 1
+      member = value + 1
       invoke span_space(json, member, child) ?
       marker = json[child]
       guard marker == 125 else unsupported
@@ -195,7 +197,7 @@ private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation s
   invoke span_space(json, value_end, member) ?
   ch = json[member]
   guard ch != 125 else done
-  start = member +% 1
+  start = member + 1
   drop pos, key_end, key_width, code, colon, value, value_end, value_kind, member
   goto next
   done:
