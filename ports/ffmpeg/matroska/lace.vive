@@ -148,6 +148,66 @@ fn laced_frames src start end mode channels allow time duration defaultNs scale 
 fn laces src start end mode channels allow time duration defaultNs scale edit table:mutbytes -> out
   out = laced_frames(.., 0, table)?
 
+# FFmpeg's packet reader consumes the size descriptors before borrowing each
+# frame. Its output is an array of native uint32_t values.
+private fn block_size sizes:mutbytes, index value big
+  at = index << 2
+  if big != 0
+    sizes.u32be[at] = value
+  else
+    sizes.u32le[at] = value
+
+# FFmpeg distinguishes a bad first VINT byte from a short integer. Only the
+# error path reopens the VINT so valid descriptors are parsed once.
+private fn lace_error src pos end -> problem detail
+  if pos >= end return 3, end
+  if src[pos] == 0 return 2, pos
+  value = width = all = 0
+  invoke ebml_vint src pos end 8 value width all else truncated
+  return 1, 0
+  truncated:
+  return 3, end
+
+fn block_sizes src mode big, sizes:mutbytes -> count consumed problem detail
+  end = src.len
+  if mode == 0
+    block_size sizes 0 end big ?
+    return 1, 0, 0, 0
+  if end == 0 return 0, 0, 1, 0
+  frames = Word(src[0]) + 1
+  pos = 1
+  if mode == 2
+    span = end - 1
+    divmod value remainder span frames ?
+    if remainder != 0 return frames, 0, 1, 0
+    i = 0
+    while i < frames
+      block_size sizes i value big ?
+      i += 1
+    return frames, 1, 0, 0
+  descriptors = frames - 1
+  # An EBML block with count zero still carries the first unsigned size.
+  if mode == 3 && descriptors == 0
+    descriptors = 1
+  index = size = total = 0
+  while index < descriptors
+    start = pos
+    invoke piece src mode index end pos size else invalid_piece
+    block_size sizes index size big ?
+    total += size
+    index += 1
+  room = end - pos
+  if room < total return frames, 0, 1, 0
+  value = room - total
+  index = frames - 1
+  block_size sizes index value big ?
+  return frames, pos, 0, 0
+  invalid_piece:
+  if mode != 3 return frames, 0, 1, 0
+  let why where
+  lace_error src start end why where ?
+  return frames, 0, why, where
+
 arithmetic checked
 
 # Convert a signed BlockGroup DiscardPadding to the packet's two sample trims.
