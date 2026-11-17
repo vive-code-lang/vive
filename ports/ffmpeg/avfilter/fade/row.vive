@@ -1,0 +1,108 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg libavfilter/af_afade.c, Copyright (c) 2013–2015 Paul B Mahol.
+import gain.vive
+import ../../../../core/std/int_float.vive
+
+places: word
+arithmetic wrapping
+
+private ambient integer_part f64.trunc_i32
+private ambient mix_samples f64.expr x0*x1 + x2*x3
+extern c round_wide bits -> raw = vfade_llrint
+
+# A full-scale crossfade can exceed the signed PCM range. Use the native
+# math library's domain result for overflowing conversions. Scaling Q32.0
+# to Q32.32 gives llrint the same signed range as the destination.
+private fn encode_pcm edit value:f64 precision -> raw
+  let whole, scale wide:f64
+  invoke integer_part value whole else overflow
+  goto narrow
+  overflow:
+  fp.from_bits scale 0x41f0000000000000
+  wide = value * scale
+  bits = wide.bits
+  converted = round_wide(bits)?
+  whole = converted >> 32
+  narrow:
+  if precision == 16 return whole & 65535
+  return whole & 0xffffffff
+
+static for (kind, precision) in [(s16, 16), (s32, 32)]
+  private fn decode_{kind} raw -> value:f64
+    sext signed raw precision
+    i64_to_f64 signed value ?
+
+  private fn encode_{kind} edit value:f64 -> raw
+    encode_pcm value precision raw ?
+
+private fn decode_f32 raw -> value:f64
+  let narrow:f32
+  fp.from_bits narrow raw ?
+  fp.convert value narrow
+
+private fn decode_f64 raw -> value:f64
+  fp.from_bits value raw
+
+private fn encode_f32 edit value:f64 -> raw
+  let narrow:f32
+  fp.convert narrow value
+  raw = narrow.bits
+
+private fn encode_f64 edit value:f64 -> raw = value.bits
+
+# Apply one gain to every channel at the same sample time. A planar AVFrame
+# supplies one lane per borrowed plane; a packed frame supplies all channels.
+static for (kind, layout, width) in [(s16, u16, 2), (s32, u32, 4), (f32, u32, 4), (f64, u64, 8)]
+  private fn plane_{kind} left right:bytes edit dst:mutbytes lanes big mode start step range curve0 curve1 silence unity
+    let g0 g1 value other combined:f64
+    at = 0
+    time = 0
+    index = start
+    fp.from_bits g1 0
+    while at < dst.len
+      gain0 = unity
+      if mode == 1
+        gain0 = fade_gain(curve0, index, range, silence, unity)?
+      if mode == 2
+        reverse = range - 1 - time
+        gain0 = fade_gain(curve0, reverse, range, 0, 0x3ff0000000000000)?
+        gain1 = fade_gain(curve1, time, range, 0, 0x3ff0000000000000)?
+        fp.from_bits g1 gain1
+      fp.from_bits g0 gain0
+      for channel in 0..lanes
+        if left.len == 0
+          raw = dst.layout(big)[at]?
+          goto sample
+        raw = left.layout(big)[at]?
+        sample:
+        decode_{kind} raw value ?
+        if mode == 2
+          raw = right.layout(big)[at]?
+          decode_{kind} raw other ?
+          invoke mix_samples value g0 other g1 combined ?
+          value = combined
+          drop other, combined
+        else
+          value *= g0
+        encode_{kind} value result ?
+        dst.layout(big)[at] = result
+        drop value, result
+        at += width
+      time += 1
+      index += step
+
+fn fade_row left right:bytes edit dst:mutbytes format lanes big mode start step range curve0 curve1 silence unity
+  guard lanes != 0, format < 4, mode <= 2
+  if left.len != 0
+    guard left.len == dst.len
+  if mode == 2
+    guard right.len == dst.len
+  static for (code, worker, width) in [(0, plane_s16, 2), (1, plane_s32, 4), (2, plane_f32, 4), (3, plane_f64, 8)]
+    if format == code
+      guard dst.len % width == 0
+      elements = dst.len / width
+      guard elements % lanes == 0
+      if mode == 2
+        guard elements / lanes == range
+      worker .. ?
+      return

@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import delimiter.vive
+import sps.vive
+import ../../avutil/rational/reduce.vive
+
+instantiate AccessDelimiter(h265, 35, false)
+instantiate SequenceMetadata(h265, true)
+
+places: word
+arithmetic wrapping
+
+extern c hevc_count job -> count = ff_meta_h265_count
+extern c hevc_content job i -> ref = ff_meta_h265_content
+extern c vps_level_info ref -> ptl dpb hrd = ff_meta_h265_vps_info
+extern c sps_level_info ref -> ptl dpb hrd width height = ff_meta_h265_sps_info
+extern c pps_level_info ref -> enabled rows cols = ff_meta_h265_pps_info
+extern c hrd_info ref -> nal vcl nal_rate vcl_rate scale = ff_meta_h265_hrd
+extern c guess_level job ptl rate width height rows cols dpb -> level = ff_meta_h265_guess
+extern c level_fallback job = ff_meta_h265_warn
+extern c vps_time ref num den = ff_meta_h265_vps_time
+extern c vps_poc ref ticks = ff_meta_h265_vps_poc
+extern c vps_clear_poc ref = ff_meta_h265_vps_clear
+extern c vps_level ref level = ff_meta_h265_vps_level
+extern c sps_level ref level = ff_meta_h265_sps_level
+
+private fn hevc_guess job count -> level
+  ptl = hrd = dpb = width = height = rows = cols = i = 0
+  while i < count
+    kind = unit_type(job, i)?
+    ref = hevc_content(job, i)?
+    if kind == 32
+      ptl, dpb, new_hrd = vps_level_info(ref)?
+      if new_hrd != 0
+        hrd = new_hrd
+    if kind == 33
+      ptl, dpb, new_hrd, width, height = sps_level_info(ref)?
+      if new_hrd != 0
+        hrd = new_hrd
+    if kind == 34
+      enabled, r, c = pps_level_info(ref)?
+      if enabled != 0
+        rows, cols = r, c
+    i += 1
+  rate = 0
+  if hrd != 0
+    nal, vcl, nr, vr, scale = hrd_info(hrd)?
+    if nal != 0
+      rate = (nr + 1 & 0xffffffff) << (scale + 6)
+      goto guessed
+    if vcl != 0
+      rate = (vr + 1 & 0xffffffff) << (scale + 6)
+      rate = rate * 11 / 10
+  guessed:
+  return guess_level(job, ptl, rate, width, height, rows, cols, dpb)?
+
+private fn hevc_level job requested guessed -> level
+  if requested != 0xffffffffffffffff return requested
+  if guessed != 0 return guessed
+  level_fallback job ?
+  return 255
+
+private fn hevc_update_vps job ref
+  sn, sd, tn, td = ratios(job)?
+  if tn == 0 return
+  if td == 0 return
+  num, den, exact = av_reduce(tn, td, 0xffffffff)?
+  vps_time ref num den ?
+  ticks = ticks_option(job)?
+  if ticks == 0
+    vps_clear_poc ref ?
+  if ticks < 0x8000000000000000
+    if ticks > 0
+      previous = ticks - 1
+      vps_poc ref previous ?
+
+fn h265_metadata_fragment job before packet aud requested prior
+  guess = prior
+  h265_metadata_delimiter job before packet aud ?
+  count = hevc_count(job)?
+  if requested == 0xffffffffffffffff
+    if guess == 0
+      guess = hevc_guess(job, count)?
+  i = 0
+  while i < count
+    kind = unit_type(job, i)?
+    if kind == 32
+      ref = hevc_content(job, i)?
+      hevc_update_vps job ref ?
+      if requested != 0xfffffffffffffffe
+        level = hevc_level(job, requested, guess)?
+        vps_level ref level ?
+    if kind == 33
+      ref = hevc_content(job, i)?
+      h265_metadata_vui job ref ?
+      if requested != 0xfffffffffffffffe
+        level = hevc_level(job, requested, guess)?
+        sps_level ref level ?
+    i += 1

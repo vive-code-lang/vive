@@ -2,14 +2,17 @@
 import argparse
 import os
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from vp8.native_build import CACHE, HERE, ROOT, prepare, export_library
+from avutil.local_exports import archive_exports
+from vp8.native_build import CACHE, HERE, ROOT, prepare
 
-NAMES = ("ivf_probe", "ivf_stream_fields", "ivf_packet_fields", "ivf_mux_mode",
-         "ivf_write_header", "ivf_write_packet", "ivf_trailer")
+DEMUX = ("ivf_input_probe", "ivf_input_header", "ivf_input_packet")
+MUX = ("ivf_output_init", "ivf_output_header", "ivf_output_packet", "ivf_output_trailer")
+NAMES = DEMUX + MUX
 FLAGS = (
     "--disable-everything", "--disable-autodetect", "--disable-doc", "--disable-debug",
     "--disable-ffplay", "--enable-ffmpeg", "--enable-ffprobe", "--enable-protocol=file,pipe",
@@ -20,9 +23,12 @@ FLAGS = (
 )
 
 
-def library(link, native, cc, runtime=None):
-    return export_library(link, native, cc, runtime, "libvive_ivf.a",
-                          ((name, HERE / "ivf.vive") for name in NAMES))
+def library(link, native, cc, runtime=None, source=HERE):
+    link.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(HERE / "ivf_vive.h", link / "ivf_vive.h")
+    callbacks = source / "ivf_callbacks.vive"
+    return archive_exports(link, native, runtime or ROOT / "core/runtime", cc, "ivf_vive.h",
+                           "libvive_ivf.a", ((callbacks, NAMES, (callbacks,)),))
 
 
 def build(out, archive, native, cc, runtime, jobs, stock=False):

@@ -1,0 +1,158 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg af_adelay.c, Copyright (c) 2013 Paul B Mahol
+
+resource DelayFrame shell:word
+places: word
+places frame:DelayFrame
+arithmetic wrapping
+
+extern c downstream ctx -> code = vdl_downstream
+extern c stop_input ctx code = vdl_stop_input
+extern c consume ctx -> shell ! why = vdl_consume
+extern c current_input ctx -> disabled tail = vdl_current_input
+extern c acknowledge ctx -> code pts = vdl_acknowledge
+extern c at_eof ctx = vdl_at_eof
+extern c set_eof ctx pts = vdl_set_eof
+extern c wants_frame ctx = vdl_wants_frame
+extern c request ctx = vdl_request
+extern c rescale_pts ctx pts -> next = vdl_rescale_pts
+extern c read_pts input -> pts = vdl_read_pts
+extern c clock_set ctx next = vdl_clock_set
+extern c stamp ctx shell pts -> duration = vdl_stamp
+extern c blank ctx samples -> shell = vdl_blank
+extern c silence ctx shell = vdl_silence
+extern c remaining ctx padding tail = vdl_remaining
+extern c copy_shell ctx input -> shell = vdl_copy_shell
+extern c clear_pending ctx = vdl_clear_pending
+extern c row ctx input output channel = vdl_row
+extern c release_shell shell = vdl_release_shell
+extern c send_shell ctx shell -> status = vdl_send_shell
+
+private fn release take frame
+  unpack frame shell
+  release_shell shell either
+
+private fn forward ctx take frame -> status
+  unpack frame shell
+  send_shell .. ?
+
+private fn clock_frame ctx shell pts base
+  let duration
+  stamp .. ?
+  next = base + duration
+  clock_set .. ?
+
+private fn emit_frame ctx input disabled configured channels offset oom -> status
+  let original replacement:DelayFrame, shell pts next
+  shell = input
+  pack original shell
+  if disabled || !configured
+    clear_pending .. else abort_input
+    forward ctx original status ?
+    return
+  read_pts .. else abort_input
+  rescale_pts .. else abort_input
+  clock_set .. else abort_input
+  copy_shell .. else no_output
+  output = shell
+  pack replacement shell
+  channel = 0
+  while channel < channels
+    row .. else abort_both
+    channel += 1
+  pts = next + offset
+  clock_frame ctx output pts next else abort_both
+  release original either
+  clear_pending .. else abort_output
+  forward ctx replacement status ?
+  return
+  no_output:
+  clear_pending .. else abort_input
+  release original either
+  return oom
+  abort_both:
+  release replacement either
+  abort_input:
+  clear_pending ctx either
+  release original either
+  fail
+  abort_output:
+  release replacement either
+  fail
+
+# The first common delay is emitted as whole silent frames. Per-channel
+# delay lines then drain by filtering silence after the input reaches EOF.
+fn adelay_activate ctx pending configured channels padding offset clock eof no_pts eof_code oom not_ready -> status
+  let code pts shell fresh next disabled tail, frame:DelayFrame
+  downstream .. ?
+  if code
+    stop_input .. ?
+    return 0
+  input = pending
+  if !input
+    consume ctx fresh status else reported
+    input = fresh
+  # Consuming the input applies queued commands and updates its timeline flag.
+  current_input .. ?
+  drop code
+  acknowledge .. ?
+  ended = eof
+  if code == eof_code
+    ended = 1
+    at_eof .. ?
+  next = clock
+  if clock == no_pts && pts != no_pts
+    drop next
+    rescale_pts .. ?
+    clock_set .. ?
+  if !padding
+    if input
+      emit_frame .. status ?
+      return
+    if !ended
+      wants_frame ctx else stall
+      request ctx ?
+      return 0
+    if !tail
+      set_eof ctx next ?
+      return 0
+  samples = padding
+  if !samples
+    samples = tail
+  if samples > 2048
+    samples = 2048
+  blank .. else no_output
+  raw = shell
+  pack frame shell
+  pad_left, tail_left = padding, tail
+  if padding
+    pad_left -= samples
+  else
+    tail_left -= samples
+  remaining ctx pad_left tail_left else abort
+  silence ctx raw else abort
+  clock_frame ctx raw next next else abort
+  if padding
+    forward ctx frame status ?
+    return
+  unpack frame input_raw
+  emit_frame ctx input_raw disabled configured channels offset oom status ?
+  reported:
+  return
+  no_output:
+  return oom
+  stall:
+  return not_ready
+  abort:
+  release frame either
+  fail
+
+extern c release_history ctx channel = vdl_release_history
+extern c release_channels ctx = vdl_release_channels
+
+fn adelay_uninit ctx count
+  channel = 0
+  while channel < count
+    release_history .. ?
+    channel += 1
+  release_channels .. ?

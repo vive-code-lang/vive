@@ -1,0 +1,75 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.264 neighbor availability and DC-mode substitution, from FFmpeg h264_parse.c.
+places: word
+places cache:mutbytes
+
+# A zero preserves the cache entry; 255 rejects the requested direction.
+private table top4 u8
+  255 0 9 255 255 255 255 255 0 0 0 0
+end
+private table left4 u8
+  0 255 10 0 255 255 255 0 255 11 0 0
+end
+private table left_edge u16
+  0x8000 0x2000 0x80 0x20
+end
+
+private fn update_cache cache at top -> invalid
+  mode = cache[at]
+  if top
+    invoke top4 mode ?
+  else
+    invoke left4 mode ?
+  if mode == 255
+    return 1
+  if mode != 0
+    cache[at] = mode
+  return 0
+
+fn avc_intra4_modes cache top left -> fault
+  if top & 0x8000 == 0
+    col = 0
+    while col < 4
+      bad = update_cache(cache, col, 1)?
+      if bad
+        return 1
+      col +%= 1
+  if left & 0x8888 != 0x8888
+    row = 0
+    while row < 4
+      mask = row
+      invoke left_edge mask ?
+      if left & mask == 0
+        bad = update_cache(cache, row << 3, 0)?
+        if bad
+          return 2
+      row +%= 1
+  return 0
+
+private table top_block u8
+  4 1 255 255
+end
+private table left_block u8
+  5 255 2 255 6
+end
+
+fn avc_intra_mode top left value chroma -> selected fault
+  guard value < 4 else invalid_mode
+  mode = value
+  if top & 0x8000 == 0
+    invoke top_block mode ?
+    if mode == 255
+      return 0, 2
+  edge = left & 0x8080
+  if edge != 0x8080
+    invoke left_block mode ?
+    if mode == 255
+      return 0, 3
+    if chroma
+      if edge
+        missing = (left & 0x8000) == 0
+        dc = mode == 6
+        mode = 7 +% missing +% (dc << 1)
+  return mode, 0
+  invalid_mode:
+  return 0, 1

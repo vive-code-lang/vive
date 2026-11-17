@@ -1,0 +1,37 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c unref buffer = ff_vive_rbsp_unref
+extern c free_data buffer = ff_vive_rbsp_free
+extern c allocate buffer capacity = ff_vive_rbsp_allocate
+extern c create_ref buffer capacity = ff_vive_rbsp_reference
+extern c set_capacity buffer capacity = ff_vive_rbsp_capacity
+extern c zero_padding buffer offset = ff_vive_rbsp_zero
+
+fn h26x_release_storage buffer shared
+  if shared
+    unref buffer ?
+  else
+    free_data buffer ?
+
+fn h26x_rbsp_refresh buffer required valid capacity shared use_ref
+  guard valid else refused_size
+  if capacity == 0
+    zero_padding buffer required ?
+    return
+  h26x_release_storage buffer shared ?
+  allocate buffer capacity else no_data
+  set_capacity buffer capacity ?
+  if use_ref
+    create_ref buffer capacity else no_ref
+  return
+  refused_size:
+  set_capacity buffer 0 ?
+  h26x_release_storage buffer shared ?
+  return
+  no_ref:
+  set_capacity buffer 0 ?
+  free_data buffer ?
+  return
+  no_data:
+  set_capacity buffer 0 ?

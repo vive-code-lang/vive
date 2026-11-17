@@ -1,0 +1,36 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-hevc-filter-schedule enable Surface HEVC loop filter scheduling [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_hevc_filter_schedule
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_hevc_filter_schedule && { require libvive_hevc_filter_schedule hevc_filter_schedule.h vive_hevc_filter_schedule -lvive_hevc_filter_schedule;
++    avcodec_extralibs="$avcodec_extralibs libvive_hevc_filter_schedule_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/hevc/filter.c
++++ b/libavcodec/hevc/filter.c
+@@ -870,4 +870,8 @@
+ #undef CR
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_HEVC_FILTER_SCHEDULE
++#include <hevc_filter_schedule_adapter.h>
++#else
+ void ff_hevc_hls_filter(HEVCLocalContext *lc, const HEVCLayerContext *l,
+                         const HEVCPPS *pps,
+@@ -923,2 +927,3 @@
+         ff_hevc_hls_filter(lc, l, pps, x_ctb - ctb_size, y_ctb, ctb_size);
+ }
++#endif

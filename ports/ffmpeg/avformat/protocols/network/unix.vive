@@ -1,0 +1,66 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg Unix socket protocol, Copyright (c) 2013 Luca Barbato.
+import ../../../../../core/std/signed_arithmetic.vive
+
+places: word
+arithmetic wrapping
+
+extern c socket_address job start = ff_vive_unix_address
+extern c new_socket job -> descriptor = ff_vive_unix_socket
+extern c save_timeout job duration = ff_vive_unix_timeout
+extern c bind_datagram job descriptor -> code = ff_vive_unix_bind
+extern c accept_socket job descriptor timeout -> code = ff_vive_unix_listen
+extern c connect_socket job descriptor timeout -> code = ff_vive_unix_connect
+extern c publish_socket job fd packet = ff_vive_unix_publish
+extern c unlink_socket job = ff_vive_unix_unlink
+extern c close_socket fd = ff_vive_unix_close
+extern c wait_socket job writing -> code = ff_vive_unix_wait
+extern c socket_transfer job writing -> code = ff_vive_unix_transfer
+
+fn url_unix_open job, name:bytes old_timeout rw_timeout listening kind pkt_size old_packet busy -> status
+  start = 0
+  if name.len >= 5
+    if name.u32be[0] == 0x756e6978 && name[4] == 58
+      start = 5
+  socket_address .. ?
+  fd = new_socket(job)?
+  if fd >> 63 != 0 return fd
+  timeout = old_timeout
+  if timeout >> 63 != 0 && rw_timeout != 0
+    # rw_timeout is a nonnegative microsecond AVOption. The socket stores
+    # the converted delay in a signed int, just as the protocol option does.
+    timeout = word_sign_extend(rw_timeout / 1000, 32)?
+    save_timeout job timeout ?
+  if listening != 0
+    if kind == 1
+      result = bind_datagram(job, fd)?
+      goto connected
+    result = accept_socket(job, fd, timeout)?
+    if result >> 63 == 0
+      fd = result
+    goto connected
+  result = connect_socket(job, fd, timeout)?
+  connected:
+  if result >> 63 != 0
+    if listening != 0 && result != busy
+      unlink_socket job ?
+    close_socket fd ?
+    return result
+  packet = old_packet
+  if (kind == 1 || kind == 2) && pkt_size != 0
+    packet = pkt_size
+  publish_socket .. ?
+  return 0
+
+fn url_unix_io job nonblocking writing stream eof -> status
+  if nonblocking == 0
+    ready = wait_socket(..)?
+    if ready >> 63 != 0 return ready
+  result = socket_transfer(..)?
+  if writing == 0 && stream != 0 && result == 0 return eof
+  return result
+
+fn url_unix_close job fd listening
+  if listening != 0
+    unlink_socket job ?
+  close_socket fd ?

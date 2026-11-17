@@ -1,0 +1,46 @@
+--- a/configure
++++ b/configure
+@@ -286,4 +286,5 @@
+   --enable-libtensorflow   enable TensorFlow as a DNN module backend
+                            for DNN based filters like sr [no]
++  --enable-libvive-avc-parser enable checked H.264 access-unit parsing [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+@@ -2092,4 +2093,5 @@
+     libsvtjpegxs
+     libtensorflow
++    libvive_avc_parser
+     libtesseract
+     libtheora
+@@ -7378,4 +7380,6 @@
+ enabled libsvtjpegxs      && require_pkg_config libsvtjpegxs "SvtJpegxs >= 0.10.0" SvtJpegxsEnc.h svt_jpeg_xs_encoder_init
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
++enabled libvive_avc_parser && { require libvive_avc_parser vive_avc_parser.h vive_avc_frame_end -lvive_avc_parser;
++    avcodec_extralibs="$avcodec_extralibs libvive_avc_parser_extralibs"; }
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+--- a/libavcodec/h264_parser.c
++++ b/libavcodec/h264_parser.c
+@@ -56,5 +56,7 @@
+     ParseContext pc;
+     H264ParamSets ps;
++#if !CONFIG_LIBVIVE_AVC_PARSER
+     H264DSPContext h264dsp;
++#endif
+     H264POCContext poc;
+     H264SEIContext sei;
+@@ -70,4 +72,7 @@
+ } H264ParseContext;
+ 
++#if CONFIG_LIBVIVE_AVC_PARSER
++#include <avc_parser_adapter.h>
++#else
+ static int find_start_code(const uint8_t *buf, int buf_size,
+                                   int buf_index, int next_avc)
+@@ -691,4 +696,6 @@
+ }
+ 
++#endif
++
+ const FFCodecParser ff_h264_parser = {
+     PARSER_CODEC_LIST(AV_CODEC_ID_H264),

@@ -1,0 +1,121 @@
+--- a/configure
++++ b/configure
+@@ -342,6 +342,7 @@
+   --disable-sdl2           disable sdl2 [autodetect]
+   --disable-securetransport disable Secure Transport, needed for TLS support
+                            on OSX if openssl and gnutls are not used [autodetect]
++  --enable-libvive-url-network use checked socket protocol callbacks [no]
+   --enable-vapoursynth     enable VapourSynth demuxer [no]
+   --enable-whisper         enable whisper filter [no]
+   --disable-xlib           disable xlib [autodetect]
+@@ -2115,6 +2116,7 @@
+     mediacodec
+     ohcodec
+     openal
++    libvive_url_network
+     opengl
+     openssl
+     pocketsphinx
+@@ -7467,6 +7469,8 @@
+                                die "ERROR: openal not found"; } &&
+                              { test_cpp_condition "AL/al.h" "defined(AL_VERSION_1_1)" ||
+                                die "ERROR: openal must be installed and version must be 1.1 or compatible"; }
++enabled libvive_url_network && { require libvive_url_network vive_url_network.h vive_url_gopher_request -lvive_url_network;
++                                 avformat_extralibs="$avformat_extralibs libvive_url_network_extralibs"; }
+ enabled opencl            && { check_pkg_config opencl OpenCL CL/cl.h clEnqueueNDRangeKernel ||
+                                check_lib opencl OpenCL/cl.h clEnqueueNDRangeKernel "-framework OpenCL" ||
+                                check_lib opencl CL/cl.h clEnqueueNDRangeKernel -lOpenCL ||
+--- a/libavformat/unix.c
++++ b/libavformat/unix.c
+@@ -25,6 +25,7 @@
+  * Unix socket url_protocol
+  */
+ 
++#include "config.h"
+ #include "libavutil/avstring.h"
+ #include "libavutil/opt.h"
+ #include "os_support.h"
+@@ -62,6 +63,9 @@
+     .version    = LIBAVUTIL_VERSION_INT,
+ };
+ 
++#if CONFIG_LIBVIVE_URL_NETWORK
++#include <unix_protocol.h>
++#else
+ static int unix_open(URLContext *h, const char *filename, int flags)
+ {
+     UnixContext *s = h->priv_data;
+@@ -113,7 +117,9 @@
+         closesocket(fd);
+     return ret;
+ }
++#endif
+ 
++#if !CONFIG_LIBVIVE_URL_NETWORK
+ static int unix_read(URLContext *h, uint8_t *buf, int size)
+ {
+     UnixContext *s = h->priv_data;
+@@ -129,7 +135,9 @@
+         return AVERROR_EOF;
+     return ret < 0 ? ff_neterrno() : ret;
+ }
++#endif
+ 
++#if !CONFIG_LIBVIVE_URL_NETWORK
+ static int unix_write(URLContext *h, const uint8_t *buf, int size)
+ {
+     UnixContext *s = h->priv_data;
+@@ -143,7 +151,9 @@
+     ret = send(s->fd, buf, size, MSG_NOSIGNAL);
+     return ret < 0 ? ff_neterrno() : ret;
+ }
++#endif
+ 
++#if !CONFIG_LIBVIVE_URL_NETWORK
+ static int unix_close(URLContext *h)
+ {
+     UnixContext *s = h->priv_data;
+@@ -152,6 +162,7 @@
+     closesocket(s->fd);
+     return 0;
+ }
++#endif
+ 
+ static int unix_get_file_handle(URLContext *h)
+ {
+--- a/libavformat/gopher.c
++++ b/libavformat/gopher.c
+@@ -42,6 +42,9 @@
+     return ffurl_write(s->hd, buf, size);
+ }
+ 
++#if CONFIG_LIBVIVE_URL_NETWORK
++#include <gopher_protocol.h>
++#else
+ static int gopher_connect(URLContext *h, const char *path)
+ {
+     char buffer[1024];
+@@ -71,6 +74,7 @@
+ 
+     return 0;
+ }
++#endif
+ 
+ static int gopher_close(URLContext *h)
+ {
+@@ -79,6 +83,7 @@
+     return 0;
+ }
+ 
++#if !CONFIG_LIBVIVE_URL_NETWORK
+ static int gopher_open(URLContext *h, const char *uri, int flags)
+ {
+     GopherContext *s = h->priv_data;
+@@ -113,6 +118,7 @@
+     gopher_close(h);
+     return err;
+ }
++#endif
+ 
+ static int gopher_read(URLContext *h, uint8_t *buf, int size)
+ {

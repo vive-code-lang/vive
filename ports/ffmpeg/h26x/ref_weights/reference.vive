@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.264 active reference counts and weighted prediction (FFmpeg h264_parse.c).
+places: word
+places dst luma chroma:mutbytes
+arithmetic wrapping
+
+# These preserve the pinned GetBitContext's read position, including on
+# truncated Golomb codes. Read signed results as their 32-bit representation.
+extern c bit reader -> value = ff_vive_ref_bit
+extern c ue reader -> value = ff_vive_ref_ue
+extern c ue31 reader -> value = ff_vive_ref_ue31
+extern c se reader -> value = ff_vive_ref_se
+extern c overflow reader ignored first second maximum = ff_vive_ref_overflow
+extern c denominator reader plane value = ff_vive_weight_denominator
+extern c bad_denom reader plane value = ff_vive_weight_bad_denom
+extern c clear_flags reader list = ff_vive_weight_clear_flags
+extern c flag reader list plane = ff_vive_weight_flag
+extern c finish reader use color = ff_vive_weight_finish
+
+fn avc_ref_counts reader kind frame first second -> lists l0 l1
+  if kind == 1
+    return 0, 0, 0
+  n0, n1 = first, second
+  count = 1
+  if kind == 3
+    count = 2
+  override = bit(reader)?
+  if override
+    value = ue(reader)?
+    n0 = (value + 1) & 0xffffffff
+    n1 = 1
+    if count == 2
+      value = ue(reader)?
+      n1 = (value + 1) & 0xffffffff
+  maximum = 31
+  if frame
+    maximum = 15
+  a = (n0 - 1) & 0xffffffff
+  b = (n1 - 1) & 0xffffffff
+  guard a <= maximum else refused
+  if b > maximum
+    guard count == 1 else refused
+    overflow reader 1 a b maximum ?
+    n1 = 0
+  return count, n0, n1
+  refused:
+  overflow reader 0 a b maximum ?
+  fail
+
+private fn default_weight reader plane -> weight
+  value = ue31(reader)?
+  if value > 7
+    bad_denom reader plane value ?
+    value = 0
+  denominator reader plane value ?
+  return 1 << value
+
+private fn coefficient reader dst at big enabled plane base -> different valid
+  a, b, good = base, 0, 1
+  if enabled
+    a = se(reader)?
+    b = se(reader)?
+    low_a = (a + 128) & 0xffffffff
+    low_b = (b + 128) & 0xffffffff
+    good = (low_a | low_b) <= 255
+    if !good
+      if plane
+        a, b = base, 0
+  dst.u32(big)[at] = a
+  dst.u32(big)[at + 4] = b
+  changed = (a ^ base) | b
+  return changed, good
+
+# Each frame reference also supplies two field references for MBAFF.
+private fn mirror dst source first stride
+  pair = dst.u64le[source]
+  dst.u64le[first] = pair
+  dst.u64le[first + stride] = pair
+
+fn avc_ref_weights reader luma chroma, first second kind frame color big
+  ybase = default_weight(reader, 0)?
+  cbase = 0
+  if color
+    cbase = default_weight(reader, 1)?
+  list = use_y = use_c = 0
+  while list < 2
+    clear_flags reader list ?
+    count = first
+    if list
+      count = second
+    i = 0
+    while i < count
+      at = ((i << 1) + list) << 3
+      active = bit(reader)?
+      changed, good = coefficient(reader, luma, at, big, active, 0, ybase)?
+      guard good != 0 else refused
+      if changed
+        use_y = 1
+        flag reader list 0 ?
+      if color
+        active = bit(reader)?
+        component = 0
+        while component < 2
+          c = (at << 1) + (component << 3)
+          changed, good = coefficient(reader, chroma, c, big, active, 1, cbase)?
+          guard good != 0 else refused
+          if changed
+            use_c = 1
+            flag reader list 1 ?
+          component += 1
+      if frame
+        target = (((16 + (i << 1)) << 1) + list) << 3
+        mirror luma at target 16 ?
+        if color
+          a = at << 1
+          d = target << 1
+          mirror chroma a d 32 ?
+          mirror(chroma, a + 8, d + 8, 32)?
+      i += 1
+    guard kind == 3 else complete
+    list += 1
+  complete:
+  finish(reader, use_y | use_c, use_c)?
+  return
+  refused:
+  finish reader use_y use_c ?
+  fail

@@ -1,5 +1,8 @@
 # Specification changes
 
+## Draft 261 / contract 273 — ambient floating operations
+
+VC-013 extends private native arithmetic to binary64, current-mode casts, comparisons, integral rounding and mandatory fused multiply-add. A closed expression over typed FP inputs can use the host compiler’s contraction settings. The portable operations and their nearest-even admission retain their existing semantics. See the [native environment differential](../../core/tests/integration/ambient_f32/check.py).
 ## Draft 260 / contract 272 — public-nominal formal returns
 
 S-MODULE-020 permits private/public Source helpers to return their original take

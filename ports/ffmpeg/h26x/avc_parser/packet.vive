@@ -1,0 +1,180 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# H.264 parser, Copyright (c) 2003 Michael Niedermayer.
+import ../../../../core/std/signed_arithmetic.vive
+import ../../h264_nal.vive
+import ../../avutil/rational/rational.vive
+import ../../avutil/time/time.vive
+
+places: word
+arithmetic wrapping
+
+# These services access the current H2645NAL and parameter-set handles.
+extern c packet_defaults call pict key structure unset = vv_avcp_defaults
+extern c packet_reserve call size = vv_avcp_reserve
+extern c packet_release call = vv_avcp_release
+extern c packet_extract call offset size -> consumed = vv_avcp_extract
+extern c packet_header call -> byte = vv_avcp_header
+extern c packet_tag call ref kind = vv_avcp_tag
+extern c packet_sps call = vv_avcp_sps
+extern c packet_pps call = vv_avcp_pps
+extern c packet_sei call = vv_avcp_sei
+extern c packet_slice call = vv_avcp_slice
+extern c packet_bad_size call size remaining = vv_avcp_bad_size
+extern c packet_missing call size = vv_avcp_missing
+
+fn avc_packet_nals src:bytes call avc width oom -> status
+  let cursor limit
+  cursor = 0
+  size = src.len
+  limit = if avc then 0 else size
+  packet_defaults call 1 0 0 0xffffffffffffffff ?
+  guard size != 0 else empty
+  packet_reserve call size else unavailable
+  next:
+  if cursor >= limit
+    guard width < (size - cursor) else exhausted
+    count = 0
+    repeat_width = width
+    while repeat_width != 0
+      octet = src[cursor]
+      count = (count << 8 | octet) & 0xffffffff
+      cursor += 1
+      repeat_width -= 1
+    remaining = size - cursor
+    guard count != 0, count <= remaining else invalid_size
+    limit = cursor + count
+  else
+    span = limit - cursor
+    h264_nal_next src[cursor,span] ahead ?
+    cursor += ahead
+    drop(ahead)
+    guard cursor < size else exhausted
+    guard cursor < limit else next
+  first = src[cursor]
+  tag = first & 31
+  length = limit - cursor
+  if tag == 1 || tag == 5
+    # Disposable and IDR slices cannot contain memory management commands.
+    cap = if tag == 5 || !(first & 96) then 60 else 1000
+    length = min(length, cap)
+  packet_extract call cursor length consumed else exhausted
+  cursor += consumed
+  drop(consumed)
+  packet_header call byte else error
+  kind = byte & 31
+  ref = byte >> 5 & 3
+  drop(byte)
+  packet_tag call ref kind ?
+  if kind == 7
+    packet_sps call ?
+  if kind == 8
+    packet_pps call ?
+  if kind == 6
+    packet_sei call ?
+  if kind == 1 || kind == 5
+    goto picture
+  goto next
+  picture:
+  packet_slice call else error
+  goto success
+  invalid_size:
+  packet_bad_size call count remaining ?
+  exhausted:
+  if size >= 4
+    tag4 = src.u32be[0]
+    if tag4 == 0x51323634
+      goto success
+  packet_missing call size ?
+  error:
+  packet_release call ?
+  return 0xffffffffffffffff
+  success:
+  packet_release call ?
+  empty:
+  return 0
+  unavailable:
+  return oom
+
+# The native packet handle carries borrowed input and the FFmpeg-owned
+# combined frame. Only ff_combine_frame can change that pointer and length.
+extern c packet_first call = vv_avcp_first
+extern c packet_extra call = vv_avcp_extra
+extern c packet_boundary call -> next = vv_avcp_boundary
+extern c packet_combine call next = vv_avcp_combine
+extern c packet_replay call next = vv_avcp_replay
+extern c packet_no_output call -> size = vv_avcp_no_output
+extern c packet_visit call = vv_avcp_visit
+extern c packet_timing call -> rate_num rate_den time_num time_den cpb dpb sync = vv_avcp_timing
+extern c packet_publish_timing call sync cpb dpb flags = vv_avcp_publish_timing
+extern c packet_stamps call -> dts pts reference = vv_avcp_stamps
+extern c packet_publish_stamps call dts pts reference = vv_avcp_publish_stamps
+extern c packet_output call = vv_avcp_output
+
+private fn avc_packet_clock call input_flags
+  flags = input_flags
+  let rate_num rate_den time_num time_den cpb dpb sync
+  packet_timing .. ?
+  if flags & 2
+    flags &= 1
+  if cpb >= 0x8000000000000000
+    cpb = dpb = sync = 0xffffffff80000000
+  packet_publish_timing .. ?
+  guard sync < 0x8000000000000000 else done
+  # The time base is the reciprocal of twice the frame rate.
+  n, d = 0, 1
+  if rate_num != 0
+    d, n = av_mul_q(rate_num, rate_den, 2, 1)?
+  denominator = d * time_num
+  guard denominator != 0, denominator < 0x8000000000000000 else done
+  numerator = n * time_den
+  let dts pts reference
+  packet_stamps .. ?
+  no_stamp = 0x8000000000000000
+  if dts != no_stamp
+    delta = av_rescale_rnd(cpb, numerator, denominator, 5)?
+    reference = i64_saturating_sub(dts, delta)?
+  else
+    if reference != no_stamp
+      delta = av_rescale_rnd(cpb, numerator, denominator, 5)?
+      dts = i64_saturating_add(reference, delta)?
+  if reference != no_stamp && pts == no_stamp
+    delta = av_rescale_rnd(dpb, numerator, denominator, 5)?
+    candidate = dts + delta
+    saturated = i64_saturating_add(dts, delta)?
+    if saturated == candidate
+      pts = candidate
+  if sync != 0
+    reference = dts
+  packet_publish_stamps .. ?
+  done:
+
+fn avc_packet_parse call size flags first extra -> next
+  if !first
+    packet_first .. ?
+    if extra != 0
+      packet_extra .. ?
+  position = size
+  if !(flags & 1)
+    position = packet_boundary(call)?
+    packet_combine call position else partial
+    if position >= 0x8000000000000000 && position != 0xffffffffffffff9c
+      packet_replay call position ?
+  packet_visit call ?
+  avc_packet_clock call flags ?
+  packet_output call ?
+  return position
+  partial:
+  next = packet_no_output(call)?
+
+extern c packet_seed parser reference last = vv_avcp_seed
+extern c packet_drop_buffer parser = vv_avcp_drop_buffer
+extern c packet_drop_sei parser = vv_avcp_drop_sei
+extern c packet_drop_parameters parser = vv_avcp_drop_parameters
+
+fn avc_packet_init parser
+  packet_seed parser 0x8000000000000000 0x7fffffff ?
+
+fn avc_packet_close parser
+  packet_drop_buffer .. ?
+  packet_drop_sei .. ?
+  packet_drop_parameters .. ?

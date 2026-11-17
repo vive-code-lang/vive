@@ -1,0 +1,148 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# StereoTools by Krzysztof Foltman, Markus Schmidt and Thor Harald Johansen.
+import sample.vive
+
+places: word
+extern c soft_atan bits -> result = ff_vst_atan
+private ambient matrix f64.expr x0 * x1 * x2 + x3 * x4 * x5
+private ambient spread f64.expr x0 + x1 * x0 - x1 * x2
+private ambient rotate_sub f64.expr x0 * x1 - x2 * x3
+private ambient rotate_add f64.expr x0 * x1 + x2 * x3
+
+private fn stereo_image mode, edit l r sl ml slft srgt mlft mrgt opposite:f64
+  let a b half:f64
+  fp.from_bits half 0x3fe0000000000000
+  if mode == 3
+    r = l
+    return
+  if mode == 4
+    l = r
+    return
+  if mode == 5
+    l = (l + r) * half
+    r = l
+    return
+  if mode == 10
+    l = (l - r) * half
+    r = l
+    return
+  if mode == 1
+    a = l * slft
+    b = r * srgt
+    l = half * (a + b) * ml
+    r = half * (a - b) * sl
+    return
+  if mode == 6
+    a = l
+    l = r
+    r = a
+  if mode == 0 || mode == 6
+    a = (l + r) * half
+    b = (l - r) * half
+  else
+    a = l
+    b = r
+  let sum diff:f64
+  invoke matrix a ml mlft b sl slft sum ?
+  invoke matrix a ml mrgt b sl opposite diff ?
+  if mode == 7
+    l, r = sum, sum
+    return
+  if mode == 8
+    l, r = diff, diff
+    return
+  if mode == 9
+    l, r = diff, sum
+    return
+  l, r = sum, diff
+
+private fn clip shape inv:f64 edit x:f64
+  let v:f64
+  v = x * shape
+  raw = soft_atan(v.bits)?
+  fp.from_bits v raw
+  x = inv * v
+
+private fn read_pair data:bytes offset big -> l r
+  a = data.u64(big)[offset]?
+  b = data.u64(big)[offset +% 8]?
+  l, r = a, b
+
+fn stereotools_process src plan:bytes edit dst ring:mutbytes start mode flags disabled big -> next
+  let level_in level_out sl ml base slft srgt mlft mrgt il ir ol oright cs sn inv shape:f64
+  let l r a b one opposite mute_l mute_r phase_l phase_r:f64
+  static for (name, offset) in [(level_in,0), (level_out,8), (sl,16), (ml,24), (base,32), (slft,40), (srgt,48), (mlft,56), (mrgt,64), (il,72), (ir,80), (ol,88), (oright,96), (cs,104), (sn,112), (inv,120), (shape,128)]
+    stereo_coefficient plan offset big name ?
+  # Side panning has opposite polarity on the right speaker. Its sign
+  # belongs to the coefficient, including when the sample is a NaN.
+  opposite = -srgt
+  fp.of_word one 1
+  mute_l, mute_r, phase_l, phase_r = one, one, one, one
+  if flags & 2
+    fp.of_word mute_l 0
+  if flags & 4
+    fp.of_word mute_r 0
+  if flags & 8
+    phase_l = -one
+  if flags & 16
+    phase_r = -one
+  side = plan.u64(big)[136]?
+  nbuf = plan.u64(big)[144]?
+  back = nbuf <<% 3
+  guard ring.len != 0, ring.len & 15 == 0, back < ring.len
+  guard dst.len & 15 == 0, src.len == 0 || src.len == dst.len
+  pos = start <<% 3
+  at = 0
+  while at < dst.len
+    if src.len == 0
+      read_pair dst at big left right ?
+      goto process
+    read_pair src at big left right ?
+    process:
+    fp.from_bits l left
+    fp.from_bits r right
+    l *= level_in
+    r *= level_in
+    l *= il
+    r *= ir
+    if flags & 1
+      invoke clip shape inv r ?
+      invoke clip shape inv l ?
+    invoke stereo_image mode l r sl ml slft srgt mlft mrgt opposite ?
+    l *= mute_l
+    r *= mute_r
+    l *= phase_l
+    r *= phase_r
+    ring.u64(big)[pos] = l.bits
+    ring.u64(big)[pos +% 8] = r.bits
+    if side != 0
+      rewind = pos
+      if rewind < back
+        rewind +%= ring.len
+      rewind -%= back
+      if side == 1
+        bits = ring.u64(big)[rewind +% 8]?
+        fp.from_bits r bits
+      else
+        bits = ring.u64(big)[rewind]?
+        fp.from_bits l bits
+    invoke spread l base r a ?
+    invoke spread r base l b ?
+    drop l, r
+    invoke rotate_sub a cs b sn l ?
+    invoke rotate_add a sn b cs r ?
+    pos +%= 16
+    if pos == ring.len
+      pos = 0
+    l *= ol
+    r *= oright
+    l *= level_out
+    r *= level_out
+    if !disabled
+      left = l.bits
+      right = r.bits
+    dst.u64(big)[at] = left
+    dst.u64(big)[at +% 8] = right
+    drop left, right, a, b
+    at +%= 16
+  next = pos >> 3

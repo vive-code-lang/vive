@@ -1,0 +1,214 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# HEVC-specific SEI payloads from Guillaume Martres, Gildas Cocherel
+# and Vittorio Giovara's FFmpeg implementation (2012–2013).
+import framing.vive
+places: word
+arithmetic wrapping
+
+extern c begin_message job at length = ff_vive_hsei_begin
+extern c read_bits job width -> value = ff_vive_hsei_bits
+extern c read_wide job width -> value = ff_vive_hsei_wide
+extern c ue job -> value = ff_vive_hsei_ue
+extern c ue_long job -> value = ff_vive_hsei_ue_long
+extern c se job -> value = ff_vive_hsei_se
+extern c sps_info job -> present timing = ff_vive_hsei_sps
+extern c hash_bytes job at length = ff_vive_hsei_hash
+extern c common job kind -> status = ff_vive_hsei_common
+extern c log_message job event value = ff_vive_hsei_log
+extern c set_picture job value = ff_vive_hsei_picture
+extern c set_active job value = ff_vive_hsei_active
+extern c set_recovery job count exact broken = ff_vive_hsei_recovery
+
+extern c put_num_clock_ts job value = ff_vive_hsei_num_clock_ts
+extern c put_prec_ref_display_width job value = ff_vive_hsei_prec_ref_display_width
+extern c put_ref_viewing_distance_flag job value = ff_vive_hsei_ref_viewing_distance_flag
+extern c put_prec_ref_viewing_dist job value = ff_vive_hsei_prec_ref_viewing_dist
+extern c put_num_ref_displays job value = ff_vive_hsei_num_ref_displays
+extern c put_three_dimensional_reference_displays_extension_flag job value = ff_vive_hsei_three_dimensional_reference_displays_extension_flag
+extern c put_timecode_present job value = ff_vive_hsei_timecode_present
+extern c put_display_present job value = ff_vive_hsei_display_present
+extern c put_clock_timestamp_flag job i value = ff_vive_hsei_clock_timestamp_flag
+extern c put_units_field_based_flag job i value = ff_vive_hsei_units_field_based_flag
+extern c put_counting_type job i value = ff_vive_hsei_counting_type
+extern c put_full_timestamp_flag job i value = ff_vive_hsei_full_timestamp_flag
+extern c put_discontinuity_flag job i value = ff_vive_hsei_discontinuity_flag
+extern c put_cnt_dropped_flag job i value = ff_vive_hsei_cnt_dropped_flag
+extern c put_n_frames job i value = ff_vive_hsei_n_frames
+extern c put_seconds_flag job i value = ff_vive_hsei_seconds_flag
+extern c put_minutes_flag job i value = ff_vive_hsei_minutes_flag
+extern c put_hours_flag job i value = ff_vive_hsei_hours_flag
+extern c put_seconds_value job i value = ff_vive_hsei_seconds_value
+extern c put_minutes_value job i value = ff_vive_hsei_minutes_value
+extern c put_hours_value job i value = ff_vive_hsei_hours_value
+extern c put_time_offset_length job i value = ff_vive_hsei_time_offset_length
+extern c put_time_offset_value job i value = ff_vive_hsei_time_offset_value
+extern c put_left_view_id job i value = ff_vive_hsei_left_view_id
+extern c put_right_view_id job i value = ff_vive_hsei_right_view_id
+extern c put_exponent_ref_display_width job i value = ff_vive_hsei_exponent_ref_display_width
+extern c put_exponent_ref_viewing_distance job i value = ff_vive_hsei_exponent_ref_viewing_distance
+extern c put_mantissa_ref_display_width job i value = ff_vive_hsei_mantissa_ref_display_width
+extern c put_mantissa_ref_viewing_distance job i value = ff_vive_hsei_mantissa_ref_viewing_distance
+extern c put_additional_shift_present_flag job i value = ff_vive_hsei_additional_shift_present_flag
+extern c put_num_sample_shift job i value = ff_vive_hsei_num_sample_shift
+
+private fn time_code job
+  clocks = read_bits(job, 2)?
+  put_num_clock_ts job clocks ?
+  i = 0
+  while i < clocks
+    flag = read_bits(job, 1)?
+    put_clock_timestamp_flag job i flag ?
+    if flag != 0
+      static for (setter, width) in [(put_units_field_based_flag, 1), (put_counting_type, 5)]
+        value = read_bits(job, width)?
+        setter job i value ?
+      full = read_bits(job, 1)?
+      put_full_timestamp_flag job i full ?
+      static for (setter, width) in [(put_discontinuity_flag, 1), (put_cnt_dropped_flag, 1), (put_n_frames, 9)]
+        value = read_bits(job, width)?
+        setter job i value ?
+      more = 1
+      static for (set_flag, set_value, width, limit) in [(put_seconds_flag, put_seconds_value, 6, 59), (put_minutes_flag, put_minutes_value, 6, 59), (put_hours_flag, put_hours_value, 5, 23)]
+        if more != 0
+          if full == 0
+            more = read_bits(job, 1)?
+            set_flag job i more ?
+          if more != 0
+            raw = read_bits(job, width)?
+            value = min(raw, limit)
+            set_value job i value ?
+      length = read_bits(job, 5)?
+      put_time_offset_length job i length ?
+      if length != 0
+        value = read_bits(job, length)?
+        put_time_offset_value job i value ?
+    i += 1
+  put_timecode_present job 1 ?
+
+private fn mantissa_length exponent precision -> length
+  biased = max(exponent, 1) + precision
+  return max(biased, 31) - 31
+
+private fn display_info job
+  # The precision fields in the public HEVC SEI record are uint8_t;
+  # the decoder reads them back at that width before validating them.
+  raw = ue(job)?
+  precision = raw & 255
+  put_prec_ref_display_width job precision ?
+  guard precision <= 31
+  distance = read_bits(job, 1)?
+  put_ref_viewing_distance_flag job distance ?
+  dist_precision = 0
+  if distance != 0
+    raw = ue(job)?
+    dist_precision = raw & 255
+    put_prec_ref_viewing_dist job dist_precision ?
+    guard dist_precision <= 31
+  count = ue(job)?
+  guard count <= 31
+  count += 1
+  put_num_ref_displays job count ?
+  i = 0
+  while i < count
+    static for setter in [put_left_view_id, put_right_view_id]
+      id = ue(job)?
+      setter job i id ?
+    exponent = read_bits(job, 6)?
+    put_exponent_ref_display_width job i exponent ?
+    guard exponent <= 62
+    length = mantissa_length(exponent, precision)?
+    value = read_wide(job, length)?
+    put_mantissa_ref_display_width job i value ?
+    if distance != 0
+      exponent = read_bits(job, 6)?
+      put_exponent_ref_viewing_distance job i exponent ?
+      guard exponent <= 62
+      length = mantissa_length(exponent, dist_precision)?
+      value = read_wide(job, length)?
+      put_mantissa_ref_viewing_distance job i value ?
+    shift = read_bits(job, 1)?
+    put_additional_shift_present_flag job i shift ?
+    if shift != 0
+      raw = read_bits(job, 10)?
+      put_num_sample_shift(job, i, raw - 512)?
+    i += 1
+  extension = read_bits(job, 1)?
+  put_three_dimensional_reference_displays_extension_flag job extension ?
+  put_display_present job 1 ?
+
+private fn picture_timing job
+  present, timing = sps_info(job)?
+  guard present != 0
+  if timing != 0
+    raw = read_bits(job, 4)?
+    structure = 0
+    if raw == 2 || raw == 10 || raw == 12
+      structure = 2
+    else if raw == 1 || raw == 9 || raw == 11
+      structure = 1
+    else if raw == 7 || raw == 8
+      structure = raw
+    set_picture job structure ?
+
+private fn active_params job
+  read_bits job 6 _ ?
+  count = ue_long(job)?
+  if count > 15
+    log_message job 1 count ?
+    fail
+  id = ue_long(job)?
+  if id >= 16
+    log_message job 2 id ?
+    fail
+  set_active job id ?
+
+private fn recovery job
+  count = se(job)?
+  guard count <= 32767 || count >= 0xffffffffffff8000
+  exact = read_bits(job, 1)?
+  broken = read_bits(job, 1)?
+  set_recovery job count exact broken ?
+
+private fn picture_hash src:bytes job at length
+  # FFmpeg treats an empty byte reader as a zero hash type. A short MD5
+  # overwrites just the available prefix of the three retained plane hashes.
+  if length == 0
+    hash_bytes job at 0 ?
+    return
+  kind = src[at]
+  if kind == 0
+    size = min(length - 1, 48)
+    hash_bytes(job, at + 1, size)?
+
+fn hevc_sei_decode src:bytes job nal -> status
+  cursor = 0
+  message:
+  log_message job 0 0 ?
+  kind, begin, length = hevc_sei_header(src, cursor)?
+  begin_message job begin length ?
+  if nal == 39
+    if kind == 256
+      picture_hash src job begin length ?
+    else if kind == 1
+      picture_timing job ?
+    else if kind == 6
+      recovery job ?
+    else if kind == 129
+      active_params job ?
+    else if kind == 136
+      time_code job ?
+    else if kind == 176
+      display_info job ?
+    else
+      result = common(job, kind)?
+      if result >= 0x8000000000000000
+        return result
+      if result == 1
+        log_message job 3 kind ?
+  else if kind == 132
+    picture_hash src job begin length ?
+  else
+    log_message job 4 kind ?
+  cursor = begin + length
+  guard cursor >= src.len else message
+  return 1

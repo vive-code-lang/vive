@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# TrueHD core access units, from FFmpeg's truehd_core.c by Paul B Mahol
+# and the major sync header layout in mlp_parse.c by Ian Caulfield.
+import ../../../../core/std/byte_copy.vive
+places: word
+arithmetic wrapping
+
+extern c store_stream_count job count = ff_vive_truehd_store_streams
+extern c major_error job reason = ff_vive_truehd_major_error
+extern c writable_slice job offset size = ff_vive_truehd_writable
+extern c publish_header job used = ff_vive_truehd_publish
+
+# MLP's CRC is seeded with zero. Its table belongs to the FFmpeg process:
+# the shared MLP parser or decoder initializes it, including for BSF callers.
+fn bsf_truehd_checksum source table:bytes big -> value
+  end = source.len - 2
+  i = crc = 0
+  while i < end
+    entry = ((crc ^ source[i]) & 255) * 4
+    crc = table.u32(big)[entry] ^ (crc >> 8)
+    i += 1
+  return (crc ^ source.u16le[end]) & 65535
+
+fn bsf_truehd_copy source:bytes edit destination:mutbytes
+  invoke byte_copy_into source destination ?
+
+private fn major job, packet table:bytes, big -> size streams
+  guard packet.len >= 32 else short
+  n = 28
+  if (packet[29] & 1) != 0
+    n += 2 + (packet[30] >> 4) * 2
+  guard packet.len >= 4 + n else short
+  final = n - 2
+  bsf_truehd_checksum packet[4,final] table big checksum?
+  guard checksum == packet.u16le[4 + final] else bad_crc
+  count = packet[20] >> 4
+  store_stream_count job count ?
+  return n, count
+  short:
+  major_error job 0 ?
+  fail
+  bad_crc:
+  major_error job 1 ?
+  fail
+
+# The first three substreams are the core. Reuse their contiguous directory
+# from the source packet, including each optional 16-bit field.
+fn bsf_truehd_filter job, packet table:bytes edit scratch:mutbytes, big cached
+  n = packet.len
+  guard n >= 4, n - 4 <= 268435391
+  declared = (packet.u16be[0] & 0xfff) * 2
+  guard declared >= 4, declared <= n
+  length = 0
+  count = cached
+  if n >= 8
+    if packet.u32be[4] == 0xf8726fba
+      length, count = major(job, packet, table, big)?
+  guard count <= 4
+  at = begin = 4 + length
+  kept = last = i = 0
+  while i < count
+    # A short final directory can only place the end at or beyond the packet.
+    # FFmpeg's zero-padded bit reader passes that packet through.
+    if n - at < 2 return
+    entry = packet.u16be[at]
+    at += 2
+    if (entry & 0x8000) != 0
+      if n - at < 2 return
+      at += 2
+    if i < 3
+      last = (entry & 0xfff) * 2
+      kept = at - begin
+    i += 1
+  if at + last >= declared return
+  fixed = 0
+  if length
+    fixed = 28
+    invoke byte_copy_into packet[4,28] scratch[4,28] ?
+    scratch[20] = (packet[20] & 12) | (min(count, 3) << 4)
+    scratch[21] = packet[21] & 127
+    scratch[29] = packet[29] & 254
+    bsf_truehd_checksum scratch[4,26] table big checksum?
+    scratch.u16le[30] = checksum
+  directory = 4 + fixed
+  invoke byte_copy_into packet[begin,kept] scratch[directory,kept] ?
+  used = directory + kept
+  size = used + last
+  dts = packet.u16be[2]
+  parity = dts ^ (size / 2)
+  i = 0
+  while i < kept
+    parity ^= packet.u16be[begin + i]
+    i += 2
+  parity ^= parity >> 8
+  parity ^= parity >> 4
+  scratch.u16be[0] = (((parity ^ 15) & 15) << 12) | (size / 2)
+  scratch.u16be[2] = dts
+  # Shrinking before requesting a writable reference makes FFmpeg copy only
+  # the retained audio payload when the incoming buffer has another owner.
+  shift = at - used
+  writable_slice job shift size ?
+  publish_header job used ?

@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Based on FFmpeg's noise bitstream filter by Michael Niedermayer.
+places: word
+arithmetic wrapping
+private ambient truncate_i32 f64.trunc_i32
+
+extern c parse_option job source = ff_vive_noise_parse
+extern c reject_wrapped job = ff_vive_noise_wrapped
+extern c prefer_expression job = ff_vive_noise_prefer_expression
+extern c packet_variables job index next pts dts = ff_vive_noise_variables
+extern c evaluate job drop -> bits = ff_vive_noise_evaluate
+extern c report job amount dropping = ff_vive_noise_report
+extern c discard job = ff_vive_noise_discard
+extern c writable job = ff_vive_noise_writable
+extern c read_packet job state -> next = ff_vive_noise_read
+extern c write_packet job state amount -> next = ff_vive_noise_write
+
+# The default amount only injects noise when neither drop option is present.
+# Wrapped frames can be dropped, but writing into their payload is unsupported.
+fn bsf_noise_init job, amount:bytes, supplied dropping legacy wrapped
+  source = 0
+  zero = 0
+  if !supplied
+    source = 1
+    if (dropping | legacy) != 0
+      source = 2
+      zero = 1
+  if supplied
+    if amount.len == 1
+      if amount[0] == 48
+        zero = 1
+  if wrapped
+    if !zero
+      reject_wrapped job ?
+      fail
+  parse_option job source ?
+  if dropping
+    if legacy
+      prefer_expression job ?
+    parse_option job 3 ?
+
+private fn integer bits -> value
+  let x:f64
+  fp.from_bits x bits
+  invoke truncate_i32 x value ?
+
+# Propagate IEEE NaN, signed zero and a negative selection exactly as the
+# expression language exposes them. A positive fractional drop is true.
+private fn decision bits state dropping -> value
+  mag = bits & 0x7fffffffffffffff
+  if mag > 0x7ff0000000000000 return 0
+  if mag == 0 return 0
+  if bits >= 0x8000000000000000
+    if !dropping return (state % 10001) + 1
+    signed = integer(bits)?
+    divisor = (0 - signed) & 0xffffffff
+    rest = state % divisor
+    if rest == 0 return 1
+    return 0
+  if dropping return 1
+  n = integer(bits)?
+  return n & 0xffffffff
+
+private fn advance state byte -> next
+  return (state + byte + 1) & 0xffffffff
+
+fn bsf_noise_read packet:bytes initial -> state
+  s = initial
+  i = 0
+  while i < packet.len
+    s = advance(s, packet[i])?
+    i += 1
+  return s
+
+fn bsf_noise_write packet:mutbytes initial amount -> state
+  s = initial
+  i = 0
+  while i < packet.len
+    s = advance(s, packet[i])?
+    if (s % amount) == 0
+      packet[i] = s & 255
+    i += 1
+  return s
+
+fn bsf_noise_packet job index state dropping legacy missing_pts missing_dts -> next lost
+  following = (index + 1) & 0xffffffff
+  packet_variables job index following missing_pts missing_dts ?
+  amount_bits = evaluate(job, 0)?
+  amount = decision(amount_bits, state, 0)?
+  drop = 0
+  if dropping
+    drop_bits = evaluate(job, 1)?
+    drop = decision(drop_bits, state, 1)?
+  if legacy
+    residue = state % legacy
+    select.eq drop residue 0 1 0
+  report job amount drop ?
+  if drop
+    discard job ?
+    return (state + 1) & 0xffffffff, 1
+  if amount
+    writable job ?
+    updated = write_packet(job, state, amount)?
+    return updated, 0
+  updated = read_packet(job, state)?
+  return updated, 0

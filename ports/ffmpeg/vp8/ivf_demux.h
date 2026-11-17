@@ -1,58 +1,87 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 #include "ivf_vive.h"
-#include "libavutil/avassert.h"
 
-static int probe(const AVProbeData *p)
+bool ff_vive_ivf_r8(uint64_t io, uint64_t *byte)
 {
-    uint64_t matched;
-    av_assert0(vive_ivf_probe(p->buf, p->buf_size, &matched));
-    return matched ? AVPROBE_SCORE_MAX - 2 : 0;
+    *byte = avio_r8((AVIOContext *)(uintptr_t)io);
+    return true;
 }
 
-static int read_header(AVFormatContext *s)
+bool ff_vive_ivf_skip(uint64_t io, uint64_t count)
 {
-    uint8_t fields[20];
-    uint64_t tag, width, height, rate, scale, count;
-    AVStream *st;
-    for (int i = 0; i < 8; i++)
-        avio_r8(s->pb);
-    st = avformat_new_stream(s, NULL);
-    if (!st)
-        return AVERROR(ENOMEM);
-    /* avio_rl* reads zero at EOF. Keep the stream fields present on a short
-     * explicitly selected header, including the invalid frame rate diagnostic. */
-    for (int i = 0; i < sizeof(fields); i++)
-        fields[i] = avio_r8(s->pb);
-    av_assert0(vive_ivf_stream_fields(fields, sizeof(fields), &tag, &width, &height,
-                                      &rate, &scale, &count));
-    avio_skip(s->pb, 4);
+    avio_skip((AVIOContext *)(uintptr_t)io, count);
+    return true;
+}
+
+bool ff_vive_ivf_stream(uint64_t format, uint64_t *stream)
+{
+    *stream = (uintptr_t)avformat_new_stream((AVFormatContext *)(uintptr_t)format, NULL);
+    return true;
+}
+
+bool ff_vive_ivf_fields(uint64_t stream, uint64_t tag, uint64_t width, uint64_t height, uint64_t frames)
+{
+    AVStream *st = (AVStream *)(uintptr_t)stream;
     st->codecpar->codec_type = AVMEDIA_TYPE_VIDEO;
     st->codecpar->codec_tag = tag;
     st->codecpar->codec_id = ff_codec_get_id(ff_codec_bmp_tags, tag);
     st->codecpar->width = width;
     st->codecpar->height = height;
-    st->nb_frames = count;
-    st->duration = count;
+    st->nb_frames = frames;
+    st->duration = frames;
     ffstream(st)->need_parsing = AVSTREAM_PARSE_HEADERS;
-    if (!rate || !scale) {
-        av_log(s, AV_LOG_ERROR, "Invalid frame rate\n");
-        return AVERROR_INVALIDDATA;
-    }
-    avpriv_set_pts_info(st, 64, scale, rate);
-    return 0;
+    return true;
+}
+
+bool ff_vive_ivf_time(uint64_t stream, uint64_t scale, uint64_t rate)
+{
+    avpriv_set_pts_info((AVStream *)(uintptr_t)stream, 64, scale, rate);
+    return true;
+}
+
+bool ff_vive_ivf_rate_error(uint64_t format)
+{
+    av_log((void *)(uintptr_t)format, AV_LOG_ERROR, "Invalid frame rate\n");
+    return true;
+}
+
+bool ff_vive_ivf_get(uint64_t io, uint64_t packet, uint64_t size, uint64_t *status, uint64_t *pos)
+{
+    AVPacket *pkt = (AVPacket *)(uintptr_t)packet;
+    *status = av_get_packet((AVIOContext *)(uintptr_t)io, pkt, (int)(uint32_t)size);
+    *pos = pkt->pos;
+    return true;
+}
+
+bool ff_vive_ivf_publish(uint64_t packet, uint64_t index, uint64_t pts, uint64_t pos)
+{
+    AVPacket *pkt = (AVPacket *)(uintptr_t)packet;
+    pkt->stream_index = index;
+    pkt->pts = pts;
+    pkt->pos = pos;
+    return true;
+}
+
+static int probe(const AVProbeData *p)
+{
+    uint64_t score;
+    /* AVProbeData supplies zero padding beyond buf_size. */
+    return vive_ivf_input_probe(p->buf, 8, AVPROBE_SCORE_MAX, &score) ? (int)score : 0;
+}
+
+static int read_header(AVFormatContext *s)
+{
+    uint8_t wire[20];
+    uint64_t status;
+    return vive_ivf_input_header((uintptr_t)s, (uintptr_t)s->pb, wire, sizeof(wire),
+                                 AVERROR(ENOMEM), AVERROR_INVALIDDATA, &status)
+           ? (int)(int64_t)status : AVERROR_BUG;
 }
 
 static int read_packet(AVFormatContext *s, AVPacket *pkt)
 {
-    uint8_t header[12];
-    uint64_t size, pts;
-    int ret;
-    for (int i = 0; i < sizeof(header); i++)
-        header[i] = avio_r8(s->pb);
-    av_assert0(vive_ivf_packet_fields(header, sizeof(header), &size, &pts));
-    ret = av_get_packet(s->pb, pkt, (int)(uint32_t)size);
-    pkt->stream_index = 0;
-    pkt->pts = pts;
-    pkt->pos -= sizeof(header);
-    return ret;
+    uint8_t wire[12];
+    uint64_t status;
+    return vive_ivf_input_packet((uintptr_t)s->pb, (uintptr_t)pkt, wire, sizeof(wire), &status)
+           ? (int)(int64_t)status : AVERROR_BUG;
 }

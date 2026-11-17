@@ -1,0 +1,98 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Stereo widening from FFmpeg, copyright 2012 VLC authors and VideoLAN
+# (Sukrit Sangwan), 2015 The FFmpeg Project.
+import ../../../../core/std/ambient_f32.vive
+
+places: word
+places src:bytes
+places dst delay:mutbytes
+
+private ambient widen_difference f32.expr x0 + x1 * (x2 - x0)
+private ambient delayed_mix f32.expr x0 * x1 - x2 * x3 - x4 * x5
+
+private fn pair src offset big -> left right
+  a = src.u32(big)[offset]?
+  b = src.u32(big)[offset +% 4]?
+  left, right = a, b
+
+# A writable input is the destination itself. An empty source view identifies
+# that case, so no write view ever aliases a borrowed input view.
+private fn input_pair src backing:bytes offset big -> left right
+  if src.len == 0
+    pair backing offset big left right ?
+    return
+  pair src offset big left right ?
+
+private fn clip_unit bits -> result
+  magnitude = bits & 0x7fffffff
+  if magnitude <= 0x3f800000 return bits
+  if magnitude > 0x7f800000 return 0xbf800000
+  result = bits & 0x80000000 | 0x3f800000
+
+fn extrastereo src dst multiplier clip big
+  let offset left right, l r yl yr mid half mult:f32
+  guard src.len == 0 || src.len == dst.len, dst.len & 7 == 0
+  fp.from_bits half 0x3f000000 ?
+  fp.from_bits mult multiplier ?
+  offset = 0
+  while offset < dst.len
+    input_pair src dst offset big left right ?
+    fp.from_bits l left ?
+    fp.from_bits r right ?
+    mid = (l + r) * half
+    invoke widen_difference mid mult l yl ?
+    invoke widen_difference mid mult r yr ?
+    left = yl.bits
+    right = yr.bits
+    if clip
+      left = clip_unit(left)?
+      right = clip_unit(right)?
+    dst.u32(big)[offset] = left
+    dst.u32(big)[offset +% 4] = right
+    drop left, right, yl, yr
+    offset +%= 8
+
+fn stereo_delay_size milliseconds rate -> frames
+  let ms hz samples thousand length:f32
+  fp.from_bits ms milliseconds ?
+  ambient_f32_from_u32 rate hz ?
+  ambient_f32_mul ms hz samples ?
+  fp.from_bits thousand 0x447a0000 ?
+  length = samples / thousand
+  count = ambient_f32_round_i32(edit length)?
+  guard count != 0
+  frames = count
+
+fn stereowiden src dst delay cursor mix cross feedback disabled big -> next
+  let offset left right, l r yl yr delayed_left delayed_right dry c f:f32
+  guard src.len == 0 || src.len == dst.len, dst.len & 7 == 0
+  guard delay.len != 0, delay.len & 7 == 0, cursor <= delay.len, cursor & 7 == 0
+  fp.from_bits dry mix ?
+  fp.from_bits c cross ?
+  fp.from_bits f feedback ?
+  offset = 0
+  pos = cursor
+  while offset < dst.len
+    if pos == delay.len
+      pos = 0
+    input_pair src dst offset big left right ?
+    fp.from_bits l left ?
+    fp.from_bits r right ?
+    if !disabled
+      oldl = delay.u32(big)[pos]?
+      oldr = delay.u32(big)[pos +% 4]?
+      fp.from_bits delayed_left oldl ?
+      fp.from_bits delayed_right oldr ?
+      invoke delayed_mix dry l c r f delayed_right yl ?
+      invoke delayed_mix dry r c l f delayed_left yr ?
+      l = yl
+      r = yr
+      drop yl, yr
+    dst.u32(big)[offset] = l.bits
+    dst.u32(big)[offset +% 4] = r.bits
+    delay.u32(big)[pos] = left
+    delay.u32(big)[pos +% 4] = right
+    drop left, right
+    offset +%= 8
+    pos +%= 8
+  next = pos

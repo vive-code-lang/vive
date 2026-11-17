@@ -1,0 +1,48 @@
+--- a/configure
++++ b/configure
+@@ -242,4 +242,5 @@
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+   --enable-libiec61883     enable iec61883 via libiec61883 [no]
++  --enable-libvive-delay   use checked multichannel audio delay [no]
+   --enable-libilbc         enable iLBC de/encoding via libilbc [no]
+   --enable-libjack         enable JACK audio sound server [no]
+@@ -2054,4 +2055,5 @@
+     libgsm
+     libiec61883
++    libvive_delay
+     libilbc
+     libjack
+@@ -7280,4 +7282,6 @@
+                                    check_lib libgsm "${gsm_hdr}" gsm_create -lgsm && break;
+                                done || die "ERROR: libgsm not found"; }
++enabled libvive_delay     && { require libvive_delay delay.h vive_adelay_row -lvive_delay;
++                               avfilter_extralibs="$avfilter_extralibs libvive_delay_extralibs"; }
+ enabled libilbc           && require libilbc ilbc.h WebRtcIlbcfix_InitDecode -lilbc $pthreads_extralibs
+ enabled libjxl            && require_pkg_config libjxl "libjxl >= 0.7.0" jxl/decode.h JxlDecoderVersion &&
+--- a/libavfilter/af_adelay.c
++++ b/libavfilter/af_adelay.c
+@@ -50,7 +50,9 @@
+     AVFrame *input;
+ 
++#if !CONFIG_LIBVIVE_DELAY
+     void (*delay_channel)(ChanDelay *d, int nb_samples,
+                           const uint8_t *src, uint8_t *dst);
+     int (*resize_channel_samples)(ChanDelay *d, int64_t new_delay);
++#endif
+ } AudioDelayContext;
+ 
+@@ -66,4 +68,7 @@
+ AVFILTER_DEFINE_CLASS(adelay);
+ 
++#if CONFIG_LIBVIVE_DELAY
++#include "delay_adapter.h"
++#else
+ #define DELAY(name, type, fill)                                           \
+ static void delay_channel_## name ##p(ChanDelay *d, int nb_samples,       \
+@@ -458,4 +463,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad adelay_inputs[] = {
+     {

@@ -1,0 +1,64 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-hevc-parser enable the checked HEVC parser and picture order [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_hevc_parser
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_hevc_parser && { require libvive_hevc_parser vive_hevc_parser.h vive_hevc_picture_order -lvive_hevc_parser;
++    avcodec_extralibs="$avcodec_extralibs libvive_hevc_parser_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/hevc/parser.c
++++ b/libavcodec/hevc/parser.c
+@@ -21,4 +21,5 @@
+  */
+ 
++#include "config.h"
+ #include "libavutil/common.h"
+ #include "libavutil/mem.h"
+@@ -53,4 +54,7 @@
+ } HEVCParserContext;
+ 
++#if CONFIG_LIBVIVE_HEVC_PARSER
++#include <hevc_parser_adapter.h>
++#else
+ static int hevc_parse_slice_header(AVCodecParserContext *s, H2645NAL *nal,
+                                    AVCodecContext *avctx)
+@@ -343,4 +347,6 @@
+ }
+ 
++#endif
++
+ static void hevc_parser_close(AVCodecParserContext *s)
+ {
+--- a/libavcodec/hevc/ps.c
++++ b/libavcodec/hevc/ps.c
+@@ -2452,4 +2452,13 @@
+ }
+ 
++#if CONFIG_LIBVIVE_HEVC_PARSER
++#include <vive_hevc_parser.h>
++int ff_hevc_compute_poc2(unsigned bits, int previous, int low, int type)
++{
++    uint64_t poc;
++    vive_hevc_picture_order(bits, (int64_t)previous, low, type, &poc);
++    return (int)poc;
++}
++#else
+ int ff_hevc_compute_poc2(unsigned log2_max_poc_lsb, int pocTid0, int poc_lsb, int nal_unit_type)
+ {
+@@ -2474,2 +2483,3 @@
+     return poc_msb + poc_lsb;
+ }
++#endif

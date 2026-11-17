@@ -1,0 +1,16 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../golomb.vive
+import ../reader.vive
+places: word
+
+fn h26x_golomb_probe src:bytes start cap kind invalid -> value next
+  pos = start
+  if kind == 0
+    result = h26x_ue(src, edit pos, cap, invalid)?
+  else if kind == 1
+    result = h26x_ue_long(src, edit pos, cap)?
+  else if kind == 2
+    result = h26x_se(src, edit pos, cap)?
+  else
+    result = h26x_golomb31(src, edit pos, cap)?
+  return result, pos

@@ -1,0 +1,41 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-hevc-sei enable the Surface HEVC SEI reader [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_hevc_sei
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_hevc_sei && { require libvive_hevc_sei vive_hevc_sei.h vive_hevc_sei_header -lvive_hevc_sei;
++    avcodec_extralibs="$avcodec_extralibs libvive_hevc_sei_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/hevc/sei.c
++++ b/libavcodec/hevc/sei.c
+@@ -23,4 +23,5 @@
+  */
+ 
++#include "config.h"
+ #include "bytestream.h"
+ #include "golomb.h"
+@@ -28,4 +29,7 @@
+ #include "sei.h"
+ 
++#if CONFIG_LIBVIVE_HEVC_SEI
++#include <hevc_sei_adapter.h>
++#else
+ static int decode_nal_sei_decoded_picture_hash(HEVCSEIPictureHash *s,
+                                                GetByteContext *gb)
+@@ -318,2 +322,3 @@
+     return 1;
+ }
++#endif

@@ -1,6 +1,8 @@
 # Integer timestamp arithmetic
 
-Import `time.vive` or link its generated C interface to use five checked FFmpeg timestamp operations. A caller can import the module into a checked program or link the generated C symbols declared in `time_api.h`. The routines allocate no memory and call no foreign functions. The differential test alone links libavutil.
+The combined FFmpeg build uses Surface for the integer functions in `libavutil/mathematics.c`. Public callers keep their original `AVRational`, timestamp, rounding and state-pointer API. The adapter expands rational fields into words. Surface supplies GCD, modular difference, rescaling, clock comparison and accumulation. These operations allocate no memory and call no foreign functions.
+
+Surface callers can import `time.vive` directly. Its checked entry points report overflow without publishing partial state. The public FFmpeg entry points select its wrapping integer arithmetic where the historical API admits a result past the signed range. Both use the same rescaling, stable-add and delta calculations.
 
 | Checked function | Result |
 | --- | --- |
@@ -9,6 +11,8 @@ Import `time.vive` or link its generated C interface to use five checked FFmpeg 
 | `av_compare_ts` | Returns signed −1, 0 or +1 in the pinned comparison order. |
 | `av_add_stable` | Advances a timestamp by a rational increment without accumulating rounding drift. |
 | `av_rescale_delta` | Returns an output timestamp and the next sample-clock state. Keep one state per stream and initialize it to `INT64_MIN`. |
+
+Run `python3 ports/ffmpeg/avutil/compare_client.py ports/ffmpeg/avutil/time/registered.c --stock "$BUILD/stock" --vive "$BUILD/vive" --work /tmp/vive-timestamps` against the combined FFmpeg build to compare returned timestamps and mutated sample clocks at the signed boundaries.
 
 The C ABI passes timestamps as two’s-complement words and reads each rational numerator, denominator and rounding enum from its low 32 bits. An invalid rescale, or one whose positive magnitude exceeds `INT64_MAX`, produces FFmpeg’s `INT64_MIN` sentinel. Without the pass flag, FFmpeg first clamps the magnitude of a negative `INT64_MIN` to `INT64_MAX`. The stdlib’s unsigned word product supplies both halves of the multiplication. Rescale adds its rounding bias with carry and divides the two-word numerator without signed intermediate overflow.
 

@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c drop_sps object = ff_vive_pps_drop_sps
+static for field in [column_width, row_height, col_bd, row_bd, col_idxX, ctb_addr_rs_to_ts, ctb_addr_ts_to_rs, tile_pos_rs, tile_id, min_tb_addr_zs_tab, data]
+  extern c free_{field} object = ff_vive_pps_free_{field}
+
+fn hevc_pps_close object
+  drop_sps object ?
+  static for free in [free_column_width, free_row_height, free_col_bd, free_row_bd, free_col_idxX, free_ctb_addr_rs_to_ts, free_ctb_addr_ts_to_rs, free_tile_pos_rs, free_tile_id, free_min_tb_addr_zs_tab, free_data]
+    free object ?

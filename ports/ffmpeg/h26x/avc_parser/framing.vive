@@ -1,0 +1,106 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg H.264 parser, copyright (c) 2003 Michael Niedermayer.
+places: word
+arithmetic wrapping
+
+# Read the first_mb_in_slice Exp-Golomb code. FFmpeg waits for one bit beyond
+# the codeword, or six collected octets, before committing a macroblock.
+private fn first_mb history:bytes count -> value ready
+  packed = i = 0
+  while i < count
+    packed = (packed << 8) | history[i]
+    i += 1
+  bits = count << 3
+  aligned = packed << (64 - bits)
+  clz zeros aligned
+  zeros = min(zeros, 31)
+  width = (zeros << 1) + 1
+  mask = (1 << (zeros + 1)) - 1
+  code = (aligned >> (64 - width)) & mask
+  value = (code - 1) & 0xffffffff
+  ready = 0
+  if width < bits || count == 6
+    ready = 1
+
+# data includes the AV_INPUT_BUFFER_PADDING_SIZE readable bytes supplied by
+# av_parser_parse2. Only an AVC length split at the very end consults padding.
+fn avc_frame_end data:bytes edit history:mutbytes size avc length_width saved seen used previous -> final_state final_active final_count final_mb offset bad_size left
+  state, active, count, mb = saved, seen, used, previous
+  bad, remaining = 0xffffffffffffffff, 0
+  if 13 < state
+    state = 7
+  limit = size
+  if avc != 0
+    limit = 0
+  i = 0
+  scan:
+  guard i < size else exhausted
+  if limit <= i
+    i = limit
+    n = j = 0
+    while j < length_width
+      n = (n << 8) | data[i]
+      i += 1
+      j += 1
+    if n == 0 || size < i || size - i < n
+      # The original parser leaves the Annex B automaton unchanged on a bad
+      # length, preserving slice history already consumed in this invocation.
+      state, next, bad, remaining = saved, size, n, size - i
+      goto done
+    limit = i + n
+    state = 5
+  if state == 7
+    while i < limit
+      guard data[i] != 0 else zero
+      i += 1
+    goto advance
+    zero:
+    state = 2
+    goto advance
+  octet = data[i]
+  if state <= 2
+    if octet == 1
+      state ^= 5
+      goto advance
+    if octet == 0
+      state >>= 1
+      goto advance
+    state = 7
+    goto advance
+  if state <= 5
+    kind = octet & 31
+    if 6 <= kind && kind <= 9
+      if active != 0
+        i += 1
+        goto boundary
+    if kind == 1 || kind == 2 || kind == 5
+      state += 8
+      goto advance
+    state = 7
+    goto advance
+  history[count] = octet
+  count += 1
+  value, ready = first_mb(history, count)?
+  guard ready != 0 else advance
+  last = mb
+  mb = value
+  if active != 0 && mb <= last
+    i = i - count + 1
+    count = 0
+    goto boundary
+  active, count, state = 1, 0, 7
+  advance:
+  i += 1
+  goto scan
+  boundary:
+  next = i - (state & 5)
+  state, active = 7, 0
+  if avc != 0
+    next = limit
+  goto done
+  exhausted:
+  next = 0xffffffffffffff9c
+  if avc != 0
+    next = limit
+  done:
+  return state, active, count, mb, next, bad, remaining

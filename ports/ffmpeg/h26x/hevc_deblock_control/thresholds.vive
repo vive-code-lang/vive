@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# HEVC filter control from FFmpeg, copyright 2012–2013 Guillaume Martres,
+# 2013 Seppo Tomperi and 2013 Wassim Hamidouche.
+import ../../../../core/std/signed_divmod.vive
+places: word
+arithmetic wrapping
+
+private table hevc_tc u8
+  0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0
+  1 1 1 1 1 1 1 1 1 2 2 2 2 3 3 3 3 4
+  4 4 5 5 6 6 7 8 9 10 11 13 14 16 18 20 22 24
+end
+private table hevc_beta u8
+  0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 6 7
+  8 9 10 11 12 13 14 15 16 17 18 20 22 24 26 28 30 32
+  34 36 38 40 42 44 46 48 50 52 54 56 58 60 62 64
+end
+private table hevc_chroma_qp u8
+  29 30 31 32 33 33 34 34 35 35 36 36 37 37
+end
+
+private fn clipped_index value limit -> idx
+  if value >= 0x8000000000000000
+    return 0
+  return min(value, limit)
+
+fn luma_beta qp offset -> beta
+  index = clipped_index(qp + offset, 51)?
+  invoke hevc_beta index ?
+  return index
+
+fn luma_tc qp strength offset -> tc
+  if strength == 0
+    return 0
+  index = clipped_index(qp + 2 * (strength - 1) + (offset & 0xfffffffffffffffe), 53)?
+  invoke hevc_tc index ?
+  return index
+
+fn chroma_tc qp component_offset format strength offset -> tc
+  if strength != 2
+    return 0
+  index = clipped_index(qp + component_offset, 57)?
+  if format == 1
+    if 43 < index
+      index -= 6
+    else if 30 <= index
+      index -= 30
+      invoke hevc_chroma_qp index ?
+  else
+    index = min(index, 51)
+  index = clipped_index(index + 2 + offset, 53)?
+  invoke hevc_tc index ?
+  return index
+
+fn signed_qp qps:bytes index -> qp
+  byte = qps[index]
+  if 128 <= byte
+    return byte - 256
+  return byte
+
+fn hevc_predict_qp qps:bytes x y log_ctb group_depth log_cb columns first coded slice previous delta offset -> next_first qp
+  size = 1 << log_ctb
+  mask = (1 << (log_ctb - group_depth)) - 1
+  gx = x - (x & mask)
+  gy = y - (y & mask)
+  upcoming, predicted = first, previous
+  if first != 0 || (gx == 0 && gy == 0)
+    upcoming = if coded == 0 then 1 else 0
+    predicted = slice
+  a = b = predicted
+  origin = (gx >> log_cb) + (gy >> log_cb) * columns
+  if (x & (size - 1)) != 0 && (gx & (size - 1)) != 0
+    a = signed_qp(qps, origin - 1)?
+  if (y & (size - 1)) != 0 && (gy & (size - 1)) != 0
+    b = signed_qp(qps, origin - columns)?
+  predicted = a + b + 1
+  sar predicted predicted 1 64
+  if delta == 0
+    return upcoming, predicted
+  period = 52 + offset
+  _, rest = signed_divmod(predicted + delta + 52 + 2 * offset, period)?
+  if rest >= 0x8000000000000000
+    rest += period
+  return upcoming, rest - offset

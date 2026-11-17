@@ -1,0 +1,255 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# HEVC multilayer VPS syntax from FFmpeg libavcodec/hevc/ps.c.
+places: word
+arithmetic wrapping
+
+extern c bits job width -> value = ff_vive_vx_bits
+extern c ue job -> value = ff_vive_vx_ue
+extern c ue31 job -> value = ff_vive_vx_ue31
+extern c ue_long job -> value = ff_vive_vx_ue_long
+extern c align_reader job = ff_vive_vx_align
+extern c skip job width = ff_vive_vx_skip
+extern c profile job present -> valid = ff_vive_vx_profile
+extern c notice job code first second = ff_vive_vx_notice
+extern c inputs job -> layers sets base_id extra = ff_vive_vx_inputs
+extern c layer_count job value = ff_vive_vx_layer_count
+extern c scalability job mask = ff_vive_vx_scalability
+extern c map_layer job id = ff_vive_vx_map_layer
+extern c view_id job i id = ff_vive_vx_view_id
+extern c direct_ref job value = ff_vive_vx_direct_ref
+extern c extra_sets job value = ff_vive_vx_extra_sets
+extern c output_sets job value = ff_vive_vx_output_sets
+extern c ref_layers_active job value = ff_vive_vx_ref_layers_active
+extern c output_layers job value = ff_vive_vx_output_layers
+extern c geometry job width height = ff_vive_vx_geometry
+extern c chroma job value = ff_vive_vx_chroma
+extern c separate_plane job value = ff_vive_vx_separate_plane
+extern c depth job y uv = ff_vive_vx_depth
+extern c window job left right top bottom = ff_vive_vx_window
+extern c prediction job maximum aligned = ff_vive_vx_prediction
+extern c no_poc job value = ff_vive_vx_no_poc
+extern c dpb job buffering reorder latency = ff_vive_vx_dpb
+
+# Error classes are success, invalid bitstream and unsupported extension.
+private fn invalid job code first second -> status
+  notice job code first second ?
+  return 1
+
+private fn unsupported job code first second -> status
+  notice job code first second ?
+  return 2
+
+private fn count_bits value -> count
+  n = 0
+  rest = value
+  while rest != 0
+    rest &= rest - 1
+    n += 1
+  return n
+
+private fn representation job -> status
+  n = ue31(job)?
+  guard n == 0 else extra_formats
+  width = bits(job, 16)?
+  height = bits(job, 16)?
+  geometry job width height ?
+  present = bits(job, 1)?
+  guard present != 0 else missing
+  fmt = bits(job, 2)?
+  chroma job fmt ?
+  if fmt == 3
+    flag = bits(job, 1)?
+    separate_plane job flag ?
+  luma = bits(job, 4)?
+  uv = bits(job, 4)?
+  luma += 8
+  uv += 8
+  depth job luma uv ?
+  guard luma <= 16 && luma == uv else bad_depth
+  crop = bits(job, 1)?
+  if crop != 0
+    h = if fmt == 1 || fmt == 2 then 2 else 1
+    v = if fmt == 1 then 2 else 1
+    l = ue(job)?
+    r = ue(job)?
+    t = ue(job)?
+    b = ue(job)?
+    window(job, l * h, r * h, t * v, b * v)?
+  return 0
+  extra_formats:
+  return invalid(job, 12, 0, 0)?
+  missing:
+  return invalid(job, 13, 0, 0)?
+  bad_depth:
+  return unsupported(job, 14, luma, uv)?
+
+private fn buffer_sizes job sublayers outputs
+  selective = bits(job, 1)?
+  j = 0
+  while j < sublayers
+    present = 1
+    if j != 0 && selective != 0
+      present = bits(job, 1)?
+    if present != 0
+      k = buffering = 0
+      while k < outputs
+        n = ue_long(job)?
+        buffering = n + 1
+        k += 1
+      reorder = ue_long(job)?
+      latency = ue_long(job)?
+      dpb(job, buffering, reorder, latency - 1)?
+    j += 1
+
+fn hevc_vps_extension job included -> status
+  layers, sets, base_id, extra = inputs(job)?
+  if layers == 1
+    notice job 1 0 0 ?
+    return 0
+  if layers > 2
+    return unsupported(job, 2, layers, 0)?
+  if sets > 2
+    return unsupported(job, 3, sets, 0)?
+  align_reader job ?
+  layer_count job 2 ?
+  valid = profile(job, 0)?
+  if valid == 0
+    return 1
+  split = bits(job, 1)?
+  mask = bits(job, 16)?
+  scalability job mask ?
+  if mask == 0
+    return invalid(job, 4, 0, 0)?
+  if (mask & 0x5000) == 0
+    ctz lowest mask
+    return unsupported(job, 5, 15 - lowest, 0)?
+  count = count_bits(mask)?
+  if count > 1
+    notice job 6 0 0 ?
+  # Sixteen lengths fit in sixteen nibbles. In splitting mode the final
+  # length is inferred and none of the dimension values are read.
+  packed = i = 0
+  while i < (count - split)
+    n = bits(job, 3)?
+    packed |= (n + 1) << (i * 4)
+    i += 1
+  optional = bits(job, 1)?
+  id = 1
+  if optional != 0
+    id = bits(job, 6)?
+    guard id < 63 else invalid_layer
+  map_layer job id ?
+  mv = mask & 0x4000
+  if split == 0
+    auxiliary = if mv != 0 then 1 else 0
+    i = aux = 0
+    while i < count
+      n = packed & 15
+      dimension = bits(job, n)?
+      if i == auxiliary
+        aux = dimension
+      packed >>= 4
+      i += 1
+    if (mask & 0x1000) != 0 && aux != 1
+      return unsupported(job, 8, aux, 0)?
+  width = bits(job, 4)?
+  if width != 0
+    views = if mv != 0 then 2 else 1
+    i = 0
+    while i < views
+      v = bits(job, width)?
+      view_id job i v ?
+      i += 1
+  direct = bits(job, 1)?
+  direct_ref job direct ?
+  if direct == 0
+    n = ue(job)?
+    extra = n & 255
+    extra_sets job extra ?
+    if extra > 1
+      return unsupported(job, 9, extra, 0)?
+    if extra != 0
+      highest = bits(job, 1)?
+      if highest == 0
+        return 2
+  total = (sets + extra) & 255
+  output_sets job total ?
+  guard total == 2 else invalid_data
+  present = bits(job, 1)?
+  sublayers = 1
+  if present != 0
+    a = bits(job, 3)?
+    b = bits(job, 3)?
+    sublayers = max(a, b) + 1
+  present = bits(job, 1)?
+  if present != 0
+    skip job 3 ?
+  active = bits(job, 1)?
+  ref_layers_active job active ?
+  n = ue(job)?
+  profiles = (n + 1) & 0xffffffff
+  i = 2
+  while profiles <= 0x7fffffff && i < profiles
+    optional = bits(job, 1)?
+    valid = profile(job, optional)?
+    if valid == 0
+      return 1
+    i += 1
+  additional = ue(job)?
+  if additional != 0
+    return unsupported(job, 10, additional, 0)?
+  mode = bits(job, 2)?
+  if mode != 0
+    return unsupported(job, 11, mode, 0)?
+  expected = (1 << base_id) | (1 << id)
+  if included != 0 && included != expected
+    return unsupported(job, 19, 0, 0)?
+  outputs = 1
+  ols = 2
+  if included != 0
+    outputs = 2
+    ols = 3
+  output_layers job ols ?
+  if sets == 1
+    skip job 1 ?
+  if 1 < profiles && profiles <= 0x7fffffff
+    last = profiles - 1
+    clz leading last
+    width = 64 - leading
+    j = 0
+    while j < outputs
+      index = bits(job, width)?
+      if index >= profiles
+        return invalid(job, 20, index, 0)?
+      j += 1
+  result = representation(job)?
+  if result != 0
+    return result
+  maximum = bits(job, 1)?
+  aligned = bits(job, 1)?
+  prediction job maximum aligned ?
+  if direct == 0
+    absent = bits(job, 1)?
+    no_poc(job, absent << 1)?
+  buffer_sizes job sublayers outputs ?
+  n = ue31(job)?
+  width = n + 2
+  if width > 32
+    return invalid(job, 15, width, 0)?
+  all = bits(job, 1)?
+  if all != 0
+    kind = bits(job, width)?
+    if 2 < kind && kind <= 0x7fffffff
+      return unsupported(job, 16, kind, 0)?
+  length = ue(job)?
+  if length > 4096
+    return invalid(job, 17, length, 0)?
+  skip(job, length * 8)?
+  vui = bits(job, 1)?
+  if vui != 0
+    notice job 18 0 0 ?
+  return 0
+  invalid_data:
+  return 1
+  invalid_layer:
+  return invalid(job, 7, id, 0)?
