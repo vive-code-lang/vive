@@ -1,0 +1,156 @@
+--- a/configure
++++ b/configure
+@@ -278,4 +278,5 @@
+   --enable-libsmbclient    enable Samba protocol via libsmbclient [no]
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
++  --enable-libvive-swscale-rgb-shuffle use checked packed RGB conversion [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+@@ -2085,4 +2086,5 @@
+     libsmbclient
+     libsnappy
++    libvive_swscale_rgb_shuffle
+     libsoxr
+     libspeex
+@@ -7371,4 +7373,6 @@
+                                require libsmbclient libsmbclient.h smbc_init -lsmbclient; }
+ enabled libsnappy         && require libsnappy snappy-c.h snappy_compress -lsnappy -lstdc++
++enabled libvive_swscale_rgb_shuffle && { require libvive_swscale_rgb_shuffle vive_swscale_rgb_shuffle.h vive_sws_rgb_packed -lvive_swscale_rgb_shuffle;
++                                         swscale_extralibs="$swscale_extralibs libvive_swscale_rgb_shuffle_extralibs"; }
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
+--- a/libswscale/rgb2rgb.c
++++ b/libswscale/rgb2rgb.c
+@@ -125,4 +125,11 @@
+  */
+ 
++#if CONFIG_LIBVIVE_SWSCALE_RGB_SHUFFLE
++#include <swscale_rgb_shuffle_adapter.h>
++#else
++#define VIVE_RGB_DIRECT(input,output,reverse) ((void)0)
++#define VIVE_RGB_WIDE(input,output,reverse,swap) ((void)0)
++#endif
++
+ av_cold void ff_sws_rgb2rgb_init(void)
+ {
+@@ -137,8 +144,12 @@
+     rgb2rgb_init_loongarch();
+ #endif
++#if CONFIG_LIBVIVE_SWSCALE_RGB_SHUFFLE
++    vive_rgb_shuffle_init();
++#endif
+ }
+ 
+ void rgb32to24(const uint8_t *src, uint8_t *dst, int src_size)
+ {
++    VIVE_RGB_DIRECT(32, 24, 0);
+     int i, num_pixels = src_size >> 2;
+ 
+@@ -159,4 +170,5 @@
+ void rgb24to32(const uint8_t *src, uint8_t *dst, int src_size)
+ {
++    VIVE_RGB_DIRECT(24, 32, 0);
+     int i;
+ 
+@@ -179,4 +191,5 @@
+ void rgb16tobgr32(const uint8_t *src, uint8_t *dst, int src_size)
+ {
++    VIVE_RGB_DIRECT(16, 32, 1);
+     uint8_t *d          = dst;
+     const uint16_t *s   = (const uint16_t *)src;
+@@ -201,4 +214,5 @@
+ void rgb12to15(const uint8_t *src, uint8_t *dst, int src_size)
+ {
++    VIVE_RGB_DIRECT(12, 15, 0);
+     uint16_t rgb, r, g, b;
+     uint16_t *d         = (uint16_t *)dst;
+@@ -220,4 +234,5 @@
+ void rgb16to24(const uint8_t *src, uint8_t *dst, int src_size)
+ {
++    VIVE_RGB_DIRECT(16, 24, 0);
+     uint8_t *d          = dst;
+     const uint16_t *s   = (const uint16_t *)src;
+@@ -234,4 +249,5 @@
+ void rgb16tobgr16(const uint8_t *src, uint8_t *dst, int src_size)
+ {
++    VIVE_RGB_DIRECT(16, 16, 1);
+     int i, num_pixels = src_size >> 1;
+ 
+@@ -244,4 +260,5 @@
+ void rgb16tobgr15(const uint8_t *src, uint8_t *dst, int src_size)
+ {
++    VIVE_RGB_DIRECT(16, 15, 1);
+     int i, num_pixels = src_size >> 1;
+ 
+@@ -254,4 +271,5 @@
+ void rgb15tobgr32(const uint8_t *src, uint8_t *dst, int src_size)
+ {
++    VIVE_RGB_DIRECT(15, 32, 1);
+     uint8_t *d          = dst;
+     const uint16_t *s   = (const uint16_t *)src;
+@@ -276,4 +294,5 @@
+ void rgb15to24(const uint8_t *src, uint8_t *dst, int src_size)
+ {
++    VIVE_RGB_DIRECT(15, 24, 0);
+     uint8_t *d          = dst;
+     const uint16_t *s   = (const uint16_t *)src;
+@@ -290,4 +309,5 @@
+ void rgb15tobgr16(const uint8_t *src, uint8_t *dst, int src_size)
+ {
++    VIVE_RGB_DIRECT(15, 16, 1);
+     int i, num_pixels = src_size >> 1;
+ 
+@@ -300,4 +320,5 @@
+ void rgb15tobgr15(const uint8_t *src, uint8_t *dst, int src_size)
+ {
++    VIVE_RGB_DIRECT(15, 15, 1);
+     int i, num_pixels = src_size >> 1;
+ 
+@@ -311,4 +332,5 @@
+ void rgb12tobgr12(const uint8_t *src, uint8_t *dst, int src_size)
+ {
++    VIVE_RGB_DIRECT(12, 12, 1);
+     uint16_t *d = (uint16_t *)dst;
+     const uint16_t *s = (const uint16_t *)src;
+@@ -325,4 +347,5 @@
+                                  uint8_t *dst, int src_size)            \
+ {                                                                       \
++    VIVE_RGB_WIDE(48, 48, 1, swap);                                     \
+     uint16_t *d = (uint16_t *)dst;                                      \
+     const uint16_t *s = (const uint16_t *)src;                          \
+@@ -343,4 +366,5 @@
+                                  uint8_t *dst, int src_size)            \
+ {                                                                       \
++    VIVE_RGB_WIDE(64, 48, 1, swap);                                     \
+     uint16_t *d = (uint16_t *)dst;                                      \
+     const uint16_t *s = (const uint16_t *)src;                          \
+@@ -361,4 +385,5 @@
+                               uint8_t *dst, int src_size)               \
+ {                                                                       \
++    VIVE_RGB_WIDE(64, 48, 0, swap);                                     \
+     uint16_t *d = (uint16_t *)dst;                                      \
+     const uint16_t *s = (const uint16_t *)src;                          \
+@@ -379,4 +404,5 @@
+                                  uint8_t *dst, int src_size)            \
+ {                                                                       \
++    VIVE_RGB_WIDE(48, 64, 1, swap);                                     \
+     uint16_t *d = (uint16_t *)dst;                                      \
+     const uint16_t *s = (const uint16_t *)src;                          \
+@@ -398,4 +424,5 @@
+                               uint8_t *dst, int src_size)               \
+ {                                                                       \
++    VIVE_RGB_WIDE(48, 64, 0, swap);                                     \
+     uint16_t *d = (uint16_t *)dst;                                      \
+     const uint16_t *s = (const uint16_t *)src;                          \
+@@ -417,4 +444,5 @@
+                                              uint8_t *dst, int src_size)            \
+ {                                                                                   \
++    VIVE_RGB_WIDE(30, bits, 0, swap);                                   \
+     uint16_t *d = (uint16_t *)dst;                                                  \
+     const uint32_t *s = (const uint32_t *)src;                                      \
+@@ -446,4 +474,5 @@
+                                              uint8_t *dst, int src_size)            \
+ {                                                                                   \
++    VIVE_RGB_WIDE(30, bits, 1, swap);                                   \
+     uint16_t *d = (uint16_t *)dst;                                                  \
+     const uint32_t *s = (const uint32_t *)src;                                      \
