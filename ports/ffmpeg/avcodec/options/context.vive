@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+namespace cx
+
+extern c new_context -> ctx = ff_vive_cx_new
+extern c take_context slot -> ctx = ff_vive_cx_take
+extern c free_shell ctx = ff_vive_cx_free
+extern c set_identity ctx codec = ff_vive_cx_identity
+extern c set_defaults ctx flags = ff_vive_cx_defaults
+extern c clear_layout ctx = ff_vive_cx_clear_layout
+extern c initial_values ctx ratio_num ratio_den order format = ff_vive_cx_initial_values
+extern c set_callbacks ctx = ff_vive_cx_callbacks
+extern c private_size codec -> bytes = ff_vive_cx_private_size
+extern c new_private ctx bytes -> data = ff_vive_cx_new_private
+extern c private_class codec -> cls = ff_vive_cx_private_class
+extern c init_private data cls = ff_vive_cx_init_private
+extern c overrides codec -> array = ff_vive_cx_overrides
+extern c override_at array index -> key value = ff_vive_cx_override_at
+extern c apply_override ctx key value -> status = ff_vive_cx_apply_override
+extern c allocation_error -> status = ff_vive_cx_nomem
+extern c require_override status = ff_vive_cx_require_override
+extern c close_codec ctx = ff_vive_cx_close
+extern c release_extradata ctx = ff_vive_cx_release_extradata
+extern c release_subtitle_header ctx = ff_vive_cx_release_subtitle_header
+extern c release_intra_matrix ctx = ff_vive_cx_release_intra_matrix
+extern c release_chroma_intra_matrix ctx = ff_vive_cx_release_chroma_intra_matrix
+extern c release_inter_matrix ctx = ff_vive_cx_release_inter_matrix
+extern c release_rc_override ctx = ff_vive_cx_release_rc_override
+extern c active_codec ctx -> codec = ff_vive_cx_codec
+extern c codec_name codec -> name = ff_vive_cx_name
+extern c null_name -> name = ff_vive_cx_null_name
+extern c private_object ctx -> data = ff_vive_cx_private
+extern c next_codec iterator -> codec = ff_vive_cx_next
+extern c decoder codec -> yes = ff_vive_cx_decoder
+
+fn media_flags media -> flags
+  # AVMediaType and AVOption parameter flags are part of the FFmpeg ABI.
+  if media == 0 return 16
+  if media == 1 return 8
+  if media == 3 return 32
+  return 0
+
+fn release ctx
+  close_codec ctx ?
+  static for dispose in [release_extradata, release_subtitle_header, release_intra_matrix, release_chroma_intra_matrix, release_inter_matrix, release_rc_override]
+    dispose ctx ?
+  clear_layout ctx ?
+  free_shell ctx ?
+
+fn allocate codec flags -> object
+  ctx = new_context()?
+  if ctx == 0 return 0
+  set_identity ctx codec ?
+  set_defaults ctx flags ?
+  clear_layout ctx ?
+  initial_values ctx 0 1 0 0xffffffffffffffff ?
+  set_callbacks ctx ?
+  if codec == 0 return ctx
+  size = private_size(codec)?
+  if size != 0
+    data = new_private(ctx, size)?
+    if data == 0
+      goto failed
+    cls = private_class(codec)?
+    if cls != 0
+      init_private data cls ?
+  entries = overrides(codec)?
+  if entries == 0 return ctx
+  i = 0
+  next:
+  key, value = override_at(entries, i)?
+  if key == 0 return ctx
+  result = apply_override(ctx, key, value)?
+  if result != 0
+    refused = allocation_error()?
+    if result == refused
+      goto failed
+    require_override result ?
+  i += 1
+  goto next
+  failed:
+  release ctx ?
+  return 0
+
+fn free slot
+  ctx = take_context(slot)?
+  if ctx != 0
+    release ctx ?
+
+fn name ctx -> text
+  if ctx != 0
+    codec = active_codec(ctx)?
+    if codec != 0
+      text = codec_name(codec)?
+      return
+  text = null_name()?
+
+fn child ctx previous -> object
+  if previous != 0 return 0
+  codec = active_codec(ctx)?
+  if codec == 0 return 0
+  cls = private_class(codec)?
+  if cls == 0 return 0
+  object = private_object(ctx)?
+
+fn child_class iterator -> cls
+  again:
+  codec = next_codec(iterator)?
+  if codec == 0 return 0
+  candidate = private_class(codec)?
+  if candidate != 0 return candidate
+  goto again
+
+fn category ctx encoding decoding -> value
+  codec = active_codec(ctx)?
+  if codec != 0
+    yes = decoder(codec)?
+    if yes != 0 return decoding
+  return encoding

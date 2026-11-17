@@ -1,0 +1,15 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2001 Fabrice Bellard, 2002-2004 Michael Niedermayer.
+# Option order, duplicate spellings, aliases and nullable help are visible through av_opt_next.
+static for (row, field, kind, initial, lo, hi, flags, guard, present, label, help, unit) in [
+  (r000, x, int, int_0, limit_0, limit_int_max, use_0, always, 1, "x", "", ""),
+  (r001, y, int, int_0, limit_0, limit_int_max, use_0, always, 1, "y", "", ""),
+  (r002, w, int, int_0, limit_0, limit_int_max, use_0, always, 1, "w", "", ""),
+  (r003, h, int, int_0, limit_0, limit_int_max, use_0, always, 1, "h", "", ""),
+  (r004, type, int, int_0, limit_0, limit_int_max, use_0, always, 1, "type", "", ""),
+  (r005, flags, flags, int_0, limit_0, limit_1, use_0, always, 3, "flags", "", "flags"),
+  (r006, flags, flags, int_0, limit_0, limit_1, use_0, always, 1, "forced", "", "")
+]
+  table subtitle_{row}__{field}__{kind}__{initial}__{lo}__{hi}__{flags}__{guard} u8
+    present label 0 help 0 unit 0
+  end
