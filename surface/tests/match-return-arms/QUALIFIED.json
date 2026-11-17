@@ -70,7 +70,11 @@
       }
     }
   ],
-  "retention": "Pending immutable publication; original /tmp receipts retained",
+  "retention": {
+    "status": "Verified private release, fresh download, every-member inventory, isolated standard restore and optimized saved reader",
+    "evidence": "docs/research/results/explicit-return-arms-linux-20261117.json",
+    "group": "explicit-return-arms-linux-20261117"
+  },
   "limits": [
     "No match expression or implicit return",
     "No new Core instruction, ABI or resource authority",

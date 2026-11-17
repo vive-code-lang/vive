@@ -1114,7 +1114,7 @@
     "explicit_return_arms": {
       "issue": 436,
       "rule": "S-OUTCOME-014",
-      "status": "Finite scalar/owner composition and full2835 tests passed; immutable retention in progress",
+      "status": "Qualified scalar/owner composition/full2835 checkpoint, immutable release/download/restore verified",
       "qualified_source": "0999ace92e40e8c7dd899fab5d49232480e05242",
       "tools_source": "e6ffd9486a7e6c613fb46f95221d4d64127ea114",
       "qualification": "surface/tests/match-return-arms/QUALIFIED.json",
@@ -1139,7 +1139,8 @@
         "tests": 2835,
         "actual_exit": 0,
         "stable_head": true
-      }
+      },
+      "evidence": "docs/research/results/explicit-return-arms-linux-20261117.json"
     }
   },
   "history": {

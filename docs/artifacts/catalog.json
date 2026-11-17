@@ -3719,5 +3719,15 @@
       "bytes": 3500578,
       "source_revision": "4bd14ac37bb0dd609cbc48e1ffd684cd5b9a9811"
     }
+  ],
+  "explicit-return-arms-linux-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "explicit-return-arms-linux-20261117.tar.gz",
+      "bytes": 308464,
+      "directory": ".research-cache/evidence/pattern-in-scope/explicit-return-arms-linux-20261117",
+      "inventory": "docs/artifacts/inventories/explicit-return-arms-linux-20261117.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }

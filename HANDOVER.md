@@ -24,7 +24,8 @@ baseline observer-message and first constructor-diagnostic test failures.
 Paired D255/C267 is committed at `8335117ec`. Latest peer `dc0dc8a5c` is integrated
 without compiler/runtime-source changes after the qualified tools. The full 2,835-test Surface checkpoint passes at `7b3c66b82` (actual exit 0,
 unchanged HEAD, 466.989s unittest / 471.096s supervised). The guard is released.
-Immutable retention is in progress; read .local instructions for any newer guard.
+[Immutable evidence](docs/research/results/explicit-return-arms-linux-20261117.json)
+is release/download/restore verified; read .local instructions for any newer guard.
 
 The earlier private word-header and S-MODULE-015 stored-sum consumers are published
 with verified immutable evidence. Their original full-suite/682-root receipts
