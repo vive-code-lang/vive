@@ -1,0 +1,42 @@
+{
+ "schema":"private-numeric-template-package-plan-1",
+ "status":"independent postfix forecast; no target run by this packet",
+ "original_packet":"87032dd6d46a63b06922f5a6af6174695d0b0f53",
+ "original_sources":{"candidate":"../candidate.vive","concrete":"../concrete-control.vive"},
+ "manifest":"vive.toml",
+ "owned_layout":{"candidate":"ownedpkg/source.vive","candidate_cache":"candidate-cache","concrete":"controlpkg/source.vive","concrete_cache":"control-cache"},
+ "source_variants":{
+  "original":"exact original candidate.vive bytes copied from pinned Git, never rewritten in repository",
+  "min":{"replace_exact":"{\n  if a<b { return b; }\n  return a;\n}","with":"{\n  if a<b { return a; }\n  return b;\n}"},
+  "wide-count":{"replace_exact":"pub run_count(a:Count,b:Count)->Count { return max(a,b); }","with":"pub run_count(a:Byte,b:Byte)->Byte { return max(a,b); }"},
+  "lexical-shadow":"lexical-shadow.vive new additive Source; T0 global must not capture either snapshot:T or T(a)"
+ },
+ "commands_expected_exit":0,
+ "steps":[
+  {"id":"concrete-check","lane":"control","source":"concrete","command":"check"},
+  {"id":"concrete-run","lane":"control","source":"concrete","command":"run","entry":"generic_max.run_count","inputs":[0,2],"expected":{"status":"ok","result":2}},
+  {"id":"cold-check","source":"original","command":"check"},
+  {"id":"warm-check","source":"original","command":"check"},
+  {"id":"initial-interface","source":"original","command":"interface","expected":"record actual interface; no guessed field/cache-counter oracle"},
+  {"id":"original-run","source":"original","command":"run","entry":"generic_max.run_count","inputs":[0,2],"expected":{"status":"ok","result":2}},
+  {"id":"min-check","source":"min","command":"check"},
+  {"id":"min-run","source":"min","command":"run","entry":"generic_max.run_count","inputs":[0,2],"expected":{"status":"ok","result":0}},
+  {"id":"body-restored-check","source":"original","command":"check"},
+  {"id":"body-restored-run","source":"original","command":"run","entry":"generic_max.run_count","inputs":[0,2],"expected":{"status":"ok","result":2}},
+  {"id":"caller-domain-check","source":"wide-count","command":"check"},
+  {"id":"caller-domain-interface","source":"wide-count","command":"interface","expected":"record actual interface and authored changed signature; no guessed schema"},
+  {"id":"caller-domain-run","source":"wide-count","command":"run","entry":"generic_max.run_count","inputs":[0,255],"expected":{"status":"ok","result":255}},
+  {"id":"caller-restored-check","source":"original","command":"check"},
+  {"id":"caller-restored-invalid-input","source":"original","command":"run","entry":"generic_max.run_count","inputs":[0,255],"expected":{"status":"err","result":null}},
+  {"id":"caller-restored-valid-input","source":"original","command":"run","entry":"generic_max.run_count","inputs":[0,2],"expected":{"status":"ok","result":2}},
+  {"id":"shadow-check","source":"lexical-shadow","command":"check"},
+  {"id":"shadow-interface","source":"lexical-shadow","command":"interface","expected":"record actual interface; no guessed schema"},
+  {"id":"shadow-count","source":"lexical-shadow","command":"run","entry":"generic_max.run_count","inputs":[2],"expected":{"status":"ok","result":2}},
+  {"id":"shadow-byte","source":"lexical-shadow","command":"run","entry":"generic_max.run_byte","inputs":[255],"expected":{"status":"ok","result":255}},
+  {"id":"final-restored-check","source":"original","command":"check"},
+  {"id":"final-restored-run","source":"original","command":"run","entry":"generic_max.run_count","inputs":[0,2],"expected":{"status":"ok","result":2}}
+ ],
+ "observations":{"package_check":"save actual JSON statistics, no exact cache hit/miss assertion","cache":"save actual file sizes and optional maintained read-only artifact generation summary; no broad cache audit or corruption claim","interface":"capture actual output only until schema expectations are separately frozen"},
+ "baseline":{"receipt":"/tmp/vive-private-template-package-baseline-20261117/report.json","root_reported_revision":"8aa59d1f0","tools":"a6741efad9de1a837d1b00fc2aebc53bdd832214","candidate_check":1,"concrete_check":0,"concrete_run":{"exit":0,"value":{"status":"ok","result":2}},"limits":"Root baseline retained separately; this new postfix/source-shadow plan is not retroactive baseline evidence"},
+ "limits":["Private scalar Source package route only; exact modulegeneric_max and explicit prebuilt VIVE_PACKAGE_CORE.","One owned candidate cache reused for all original/min/wide/shadow/restored phases; no exact hit counts promised.","No native/archive/generic public ABI/strong corruption/compiler proof/cost/token or whole-agent claim.","Global T0 lexical shadow must be checked with nonzero2 and255 so a captured T0 cannot falsely pass.","Original candidate/concrete/CASES/word outputs and earlier evidence remain immutable."]
+}

@@ -1,0 +1,10 @@
+module generic_max;
+domain T = 0..0;
+pub domain Count = 0..2;
+pub domain Byte = 0..255;
+same[T](a:T)->T {
+  snapshot:T := T(a);
+  return snapshot;
+}
+pub run_count(a:Count)->Count { return same(a); }
+pub run_byte(a:Byte)->Byte { return same(a); }

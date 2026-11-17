@@ -1,0 +1,11 @@
+[package]
+name = "numeric_templates"
+version = "1"
+
+[[module]]
+name = "generic_max"
+surface = ["source.vive"]
+
+[exports]
+"generic_max.run_count" = "vive_generic_count"
+"generic_max.run_byte" = "vive_generic_byte"
