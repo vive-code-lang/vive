@@ -1,0 +1,343 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Recording, dependency ownership, and submission from FFmpeg libavutil/vulkan.c.
+places: word
+arithmetic wrapping
+namespace vkexec
+
+extern c counts e -> bufs soft frames waits signals mirrors = ff_vive_vke_counts
+extern c grow_bufs e count = ff_vive_vke_grow_bufs
+extern c grow_soft e count = ff_vive_vke_grow_soft
+extern c grow_frames e count = ff_vive_vke_grow_frames
+extern c grow_lock e count = ff_vive_vke_grow_lock
+extern c grow_update e count = ff_vive_vke_grow_update
+extern c grow_layout e count = ff_vive_vke_grow_layout
+extern c grow_queue e count = ff_vive_vke_grow_queue
+extern c grow_access e count = ff_vive_vke_grow_access
+extern c grow_wait e count = ff_vive_vke_grow_wait
+extern c grow_signal e count = ff_vive_vke_grow_signal
+extern c grow_mirror e count = ff_vive_vke_grow_mirror
+extern c buffer_at table index -> held = ff_vive_vke_buffer_at
+extern c buffer_ref raw -> held = ff_vive_vke_buffer_ref
+extern c put_buffer e ptr = ff_vive_vke_put_buffer
+extern c count_buffer e = ff_vive_vke_count_buffer
+extern c buffer_unref held = ff_vive_vke_buffer_unref
+extern c release_buffer e i = ff_vive_vke_release_buffer
+extern c clear_bufs e = ff_vive_vke_clear_bufs
+extern c clone_frame f -> held = ff_vive_vke_clone_frame
+extern c put_soft e raw = ff_vive_vke_put_soft
+extern c count_soft e = ff_vive_vke_count_soft
+extern c release_soft e i = ff_vive_vke_release_soft
+extern c clear_soft e = ff_vive_vke_clear_soft
+extern c clear_sync e = ff_vive_vke_clear_sync
+
+extern c semaphore table i -> sem = ff_vive_vke_semaphore
+extern c wait_entry e sem value stages = ff_vive_vke_wait_entry
+extern c signal_entry e sem value stages = ff_vive_vke_signal_entry
+extern c mirror_entry e address = ff_vive_vke_mirror_entry
+extern c temp_alloc size -> data = ff_vive_vke_temp_alloc
+extern c temp_sems data -> table n = ff_vive_vke_temp_sems
+extern c temp_put data i sem = ff_vive_vke_temp_put
+extern c temp_count data n = ff_vive_vke_temp_count
+extern c temp_wrap ctx data size -> held = ff_vive_vke_temp_wrap
+extern c temp_free data = ff_vive_vke_temp_free
+extern c destroy ctx sem = ff_vive_vke_destroy
+
+extern c picture f -> raw = ff_vive_vke_picture
+extern c picture_buffer f -> held = ff_vive_vke_picture_buffer
+extern c has_image raw i -> yes = ff_vive_vke_has_image
+extern c input_frame e j -> f = ff_vive_vke_input_frame
+extern c frame_state e j -> f locked updated = ff_vive_vke_frame_state
+extern c set_frame e f = ff_vive_vke_set_frame
+extern c lock_frame f = ff_vive_vke_lock_frame
+extern c unlock_frame f = ff_vive_vke_unlock_frame
+extern c count_frame e = ff_vive_vke_count_frame
+extern c clear_lock e j = ff_vive_vke_clear_lock
+extern c clear_update e j = ff_vive_vke_clear_update
+extern c per_image raw i -> sem value destination = ff_vive_vke_per_image
+extern c mark_barrier e j barrier = ff_vive_vke_mark_barrier
+extern c bump_barrier ptr = ff_vive_vke_bump_barrier
+extern c apply_barrier e j raw i = ff_vive_vke_apply_barrier
+extern c mirror_out sem_out val_out sem value = ff_vive_vke_mirror_out
+extern c bump_mirror e i = ff_vive_vke_bump_mirror
+
+extern c wait_fence ctx e = ff_vive_vke_wait_fence
+extern c reset_fence ctx e = ff_vive_vke_reset_fence
+extern c begin ctx e -> code = ff_vive_vke_begin
+extern c queries e -> count = ff_vive_vke_queries
+extern c reset_queries ctx e = ff_vive_vke_reset_queries
+extern c end_commands ctx e -> code = ff_vive_vke_end_commands
+extern c lock_queue ctx e = ff_vive_vke_lock_queue
+extern c queue_submit ctx e job -> code = ff_vive_vke_queue_submit
+extern c unlock_queue ctx e = ff_vive_vke_unlock_queue
+extern c fence_state e -> state = ff_vive_vke_fence_state
+extern c mark_fence e state = ff_vive_vke_mark_fence
+extern c diagnostic ctx phase code = ff_vive_vke_diagnostic
+
+fn discard e
+  i = 0
+  bufs:
+  n, _, _, _, _, _ = counts(e)?
+  guard i < n else soft_start
+  release_buffer(e, i)?
+  i += 1
+  goto bufs
+  soft_start:
+  clear_bufs(e)?
+  i = 0
+  soft:
+  _, n, _, _, _, _ = counts(e)?
+  guard i < n else frames_start
+  release_soft(e, i)?
+  i += 1
+  goto soft
+  frames_start:
+  clear_soft(e)?
+  i = 0
+  frames:
+  _, _, n, _, _, _ = counts(e)?
+  guard i < n else done
+  f, locked, _ = frame_state(e, i)?
+  if locked != 0
+    unlock_frame(f)?
+    clear_lock(e, i)?
+  clear_update(e, i)?
+  i += 1
+  goto frames
+  done:
+  clear_sync(e)?
+
+private fn no_memory e nomem -> status
+  discard(e)?
+  return nomem
+
+fn buffers e table count retain nomem -> status
+  n, _, _, _, _, _ = counts(e)?
+  requested = n + count
+  grow_bufs e requested else failed
+  if count >= 0x8000000000000000 return 0
+  for i in 0..count
+    ref = buffer_at(table, i)?
+    if ref != 0
+      if retain != 0
+        ref = buffer_ref(ref)?
+      put_buffer(e, ref)?
+      guard ref != 0 else failed
+      count_buffer(e)?
+  return 0
+  failed:
+  return no_memory(e, nomem)?
+
+fn softframe e frame nomem -> status
+  _, n, _, _, _, _ = counts(e)?
+  next = n + 1
+  grow_soft e next else failed
+  held = clone_frame(frame)?
+  put_soft(e, held)?
+  guard held != 0 else failed
+  count_soft(e)?
+  return 0
+  failed:
+  return no_memory(e, nomem)?
+
+fn wait_sem e sem value stages nomem -> status
+  _, _, _, n, _, _ = counts(e)?
+  next = n + 1
+  grow_wait e next else failed
+  wait_entry(e, sem, value, stages)?
+  return 0
+  failed:
+  return no_memory(e, nomem)?
+
+private fn destroy_list ctx table n
+  for i in 0..n
+    sem = semaphore(table, i)?
+    destroy(ctx, sem)?
+
+fn destroy_temp ctx data
+  table, n = temp_sems(data)?
+  destroy_list(ctx, table, n)?
+  temp_free(data)?
+
+fn binary ctx e table n stages wait header stride nomem -> status
+  if wait == 0
+    if n >= 0x8000000000000000 return 0
+    for i in 0..n
+      _, _, _, _, used, _ = counts(e)?
+      next = used + 1
+      grow_signal e next else exhausted
+      sem = semaphore(table, i)?
+      signal_entry(e, sem, 0, stages)?
+    return 0
+  span = header + stride * n
+  data = temp_alloc(span)?
+  guard data != 0 else destroy_input
+  for i in 0..n
+    sem = semaphore(table, i)?
+    temp_put(data, i, sem)?
+  temp_count(data, n)?
+  ref = temp_wrap(ctx, data, span)?
+  if ref == 0
+    temp_free(data)?
+    goto destroy_input
+  used, _, _, _, _, _ = counts(e)?
+  next = used + 1
+  grow_bufs e next else drop_temp
+  put_buffer(e, ref)?
+  count_buffer(e)?
+  for i in 0..n
+    sem = semaphore(table, i)?
+    rc = wait_sem(e, sem, 0, stages, nomem)?
+    if rc != 0 return rc
+  return 0
+  drop_temp:
+  discard(e)?
+  buffer_unref(ref)?
+  return nomem
+  destroy_input:
+  destroy_list(ctx, table, n)?
+  return nomem
+  exhausted:
+  return no_memory(e, nomem)?
+
+private fn images raw limit -> n
+  for i in 0..limit
+    yes = has_image(raw, i)?
+    if yes == 0 return i
+  return limit
+
+private fn find_frame e raw -> index count
+  _, _, n, _, _, _ = counts(e)?
+  for i in 0..n
+    f = input_frame(e, i)?
+    held = picture(f)?
+    if held == raw return i, n
+  return n, n
+
+private fn frame_storage e n
+  grow_layout e n ?
+  grow_queue e n ?
+  grow_access e n ?
+  grow_lock e n ?
+  grow_update e n ?
+  grow_frames e n ?
+
+fn frame e f wait_stage signal_stage limit nomem -> status
+  raw = picture(f)?
+  nimages = images(raw, limit)?
+  i, n = find_frame(e, raw)?
+  if i < n return 1
+  next = n + 1
+  frame_storage e next else failed
+  buf = picture_buffer(f)?
+  if buf != 0
+    used, _, _, _, _, _ = counts(e)?
+    next = used + 1
+    grow_bufs e next else failed
+    ref = buffer_ref(buf)?
+    put_buffer(e, ref)?
+    guard ref != 0 else failed
+    count_buffer(e)?
+  set_frame(e, f)?
+  lock_frame(f)?
+  count_frame(e)?
+  for j in 0..nimages
+    _, _, _, waits, signals, mirrors = counts(e)?
+    nw = waits + 1
+    ns = signals + 1
+    nm = mirrors + 1
+    grow_wait e nw else failed
+    grow_signal e ns else failed
+    grow_mirror e nm else failed
+    sem, value, addr = per_image(raw, j)?
+    wait_entry(e, sem, value, wait_stage)?
+    signal_entry(e, sem, value + 1, signal_stage)?
+    mirror_entry(e, addr)?
+  return 0
+  failed:
+  return no_memory(e, nomem)?
+
+fn update e f barrier counter
+  raw = picture(f)?
+  idx, n = find_frame(e, raw)?
+  guard idx < n
+  if counter != 0
+    _, _, marked = frame_state(e, idx)?
+    if marked == 0
+      bump_barrier(counter)?
+  mark_barrier(e, idx, barrier)?
+
+fn mirror e output dst f invalid nomem -> status
+  raw = picture(f)?
+  idx, n = find_frame(e, raw)?
+  if idx == n return invalid
+  _, _, _, _, _, used = counts(e)?
+  next = used + 1
+  grow_mirror e next else failed
+  sem, value, _ = per_image(raw, 0)?
+  mirror_out(output, dst, sem, value)?
+  mirror_entry(e, dst)?
+  return 0
+  failed:
+  return no_memory(e, nomem)?
+
+# The private fence slot distinguishes a fresh signalled fence (0), a
+# submitted fence (1), and a reset fence with no queued submission (2).
+# Waiting on the last kind would deadlock after an abandoned recording.
+private fn await_queued ctx e
+  state = fence_state(e)?
+  if state != 2
+    wait_fence(ctx, e)?
+
+fn wait ctx e
+  await_queued(ctx, e)?
+  discard(e)?
+
+fn start ctx e external -> status
+  await_queued(ctx, e)?
+  reset_fence(ctx, e)?
+  mark_fence(e, 2)?
+  discard(e)?
+  code = begin(ctx, e)?
+  if code != 0
+    diagnostic(ctx, 0, code)?
+    return external
+  n = queries(e)?
+  if n != 0
+    reset_queries(ctx, e)?
+  return 0
+
+fn submit ctx e job limit external -> status
+  code = end_commands(ctx, e)?
+  if code != 0
+    diagnostic(ctx, 1, code)?
+    goto failed
+  lock_queue(ctx, e)?
+  code = queue_submit(ctx, e, job)?
+  unlock_queue(ctx, e)?
+  if code != 0
+    diagnostic(ctx, 2, code)?
+    goto failed
+  _, _, _, _, _, mirrors = counts(e)?
+  for j in 0..mirrors
+    bump_mirror(e, j)?
+  j = 0
+  unlock_next:
+  _, _, n, _, _, _ = counts(e)?
+  guard j < n else done
+  f, locked, marked = frame_state(e, j)?
+  if locked != 0
+    if marked != 0
+      raw = picture(f)?
+      parts = images(raw, limit)?
+      for i in 0..parts
+        apply_barrier(e, j, raw, i)?
+    unlock_frame(f)?
+    clear_lock(e, j)?
+  j += 1
+  goto unlock_next
+  done:
+  mark_fence(e, 1)?
+  return 0
+  failed:
+  discard(e)?
+  return external
