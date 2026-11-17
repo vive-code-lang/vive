@@ -22,6 +22,7 @@ spec.loader.exec_module(first)
 RESIDUAL = ('stock','packed','compact','compact-macro','compact-strip','compact-window')
 MAINTAINED = ('stock','packed','maintained-plain','maintained-read','maintained-write','maintained-both')
 WILLIAMS = (0,1,5,2,4,3)
+TILE_STUDY_REF = '5ba1455500fbf9a50b4f0ddfac0b8647d1a47ff5'
 PRODUCTION_REF = '1162154bc891b13998faf14e6df19abe87513bf7'
 
 
@@ -30,9 +31,13 @@ def apply_delta(source, patch):
 
 
 def source_inputs(a,p):
-    inputs={'packed':(DISPATCH/'packed.vive').read_bytes()}
+    def study_source(path):
+        relative = path.relative_to(ROOT).as_posix()
+        return subprocess.check_output(['git', 'show', f'{TILE_STUDY_REF}:{relative}'], cwd=ROOT)
+
+    inputs={'packed':study_source(DISPATCH/'packed.vive')}
     if a.family=='residual':
-        inputs['compact']=(HERE/'compact.vive').read_bytes()
+        inputs['compact']=study_source(HERE/'compact.vive')
         deltas=(('compact','compact-macro'),('compact-macro','compact-strip'),('compact-strip','compact-window'))
     else:
         inputs['maintained-write']=subprocess.check_output(['git','show',
