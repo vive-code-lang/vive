@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.248 / contract 260.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `ab0b244bb357c9f950c5d6995668775f6507c7da`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.249 / contract 261.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `9aa4c44f47062a647a9d7d027e6869d5246a6d83`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -42,6 +42,8 @@ A procedure can declare a type parameter, use it in the physical layout, and cal
 A physical module can define an indented logical procedure using `fn`. A parameter group gives several places one type and mode. An ordinary input retains its place on both exits. `edit` allows an in-place update, `val` requests value transport and `take` consumes the place on success. The ordered list after `->` names the values returned on success. An output declared there is vacant on entry. A previously declared `take` parameter may also be returned. A `?place:Type` parameter reserves a vacant position anywhere in the caller’s frame. Its inclusion in each exit determines whether that exit publishes a value. A reserved place omitted from both exits provides scratch storage. The list after `!` names outputs or consumed inputs that must be live on refusal. A typed place after `!` introduces a fresh failure-only output. For example, B-tree entry returns an occupied handle and its value on success, and a vacant handle on refusal. A lexical `signature name(...)` shares an interface among `fn name: signature` declarations in the same physical module. Ordinary Core callers and package exports use the resulting physical signature directly.
 
 `namespace lane` qualifies each subsequent logical procedure in the file. For example, `fn advance(x)` declares `lane_advance`. A short procedure call in this scope first resolves to a visible procedure in `lane`, then to its enclosing module. Existing fully qualified names address the same procedures, including from Core and importing modules. A bare `namespace` resumes unqualified declarations. Places, types, labels, record fields, and an external provider's C symbol retain their declared names. An imported module does not inherit the caller's namespace.
+
+A top-level `fragment Name(parameters)` defines a reusable sequence of source lines. An indented `expand Name(arguments)` inserts them at the call site before locals and control flow are elaborated. Parameters and arguments follow the declaration-family substitution rules. A fragment can use the caller's places, labels, arithmetic mode and refusal continuation. Each direct importer can expand it, and a fragment can expand another visible fragment. Recursive expansion is rejected at the recursive use. Within an assembly leaf, pipe-prefixed lines retain their assembler text exactly. Execution and native-library exports use the owning procedure's existing frame.
 
 Ordinary concrete scalar inputs of a logical `fn` MUST satisfy the checked
 readonly effect contract. Explicit physical operations and calls obey the same
@@ -194,6 +196,8 @@ The EBNF uses quoted terminals, comma for concatenation, `|` for alternatives, `
 program = value-program | frame-module | logical-program ;
 logical-program = logical-declaration, { logical-declaration } ;
 logical-declaration = "namespace", [ CORE-NAME ], NEWLINE
+                    | "fragment", CORE-NAME, "(", [ CORE-NAME, { ",", CORE-NAME } ], ")", NEWLINE,
+                      INDENT, logical-line, { logical-line }, DEDENT
                     | family-member
                     | "family", CORE-NAME, "(", CORE-NAME, { ",", CORE-NAME }, ")", NEWLINE,
                       INDENT, family-member, { family-member }, DEDENT
@@ -334,7 +338,8 @@ logical-value = expression ;
 logical-field-offset = "edit", CORE-NAME | expression ;
 logical-field-group = CORE-NAME, "(", expression-list, ")" ;
 logical-condition = expression | "try", [ "invoke" ], frame-word, frame-arguments ;
-logical-line = ( ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
+logical-line = ( "expand", CORE-NAME, "(", [ family-constant, { ",", family-constant } ], ")"
+                 | ( "read" | "write" ), CORE-NAME, "[", logical-field-offset, "]", logical-field-group, { logical-field-group }
                  | place, { ",", place }, "=", ( expression-list | logical-value ), [ "or", "return", [ expression-list ] ]
                  | CORE-NAME, "=", CORE-NAME, "=", { CORE-NAME, "=" }, expression
                  | place, binary-op, "=", expression

@@ -1,5 +1,9 @@
 # Specification changes
 
+## Draft 249 / contract 261 — statement fragments
+
+S-FRAME-001 admits local and imported statement fragments in the caller’s lexical scope. Expansion preserves the caller’s ownership and failure obligations and rejects recursive references.
+
 ## Draft 248 / contract 260 — procedure namespaces
 
 S-FRAME-001 resolves short procedure names in the active namespace and publishes ordinary qualified Core symbols. Place and label lookup keep their own scopes.
@@ -4403,3 +4407,5 @@ Interface review at `cde9d46ba4425bd73b2baa11eac9d14712505dd9`: S-FRAME-001 qual
 Interface review at `223926a284c920b774468355e7977d194cefa700`: S-FRAME-001 evaluates a chained word assignment once and preserves every destination on refusal
 
 Interface review at `ab0b244bb357c9f950c5d6995668775f6507c7da`: Reviewed S-FRAME-001 lexical procedure namespaces, Core caller linkage and 383 production modules
+
+Interface review at `9aa4c44f47062a647a9d7d027e6869d5246a6d83`: Reviewed S-FRAME-001 statement fragments, nested caller recovery and native ownership
