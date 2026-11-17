@@ -87,8 +87,7 @@ private fn write_packed_prefix: packed_prefix_signature
   pos = 0
   while i < full
     ref.load(value, data, i) ?
-    dest.u64be[pos] = value
-    pos +%= 8
+    write dest[edit pos] u64be(value)
     i +%= 1
   tail = size & 7
   if tail != 0

@@ -74,8 +74,7 @@ private fn byte_fill_view(data, value)
     return
   i = 0
   while i < n
-    data[i] = value
-    i += 1
+    write data[edit i] u8(value)
 
 # Fill a checked subwindow with one byte. A bad value or range leaves all
 # bytes untouched. The implementation does not read the existing contents.
