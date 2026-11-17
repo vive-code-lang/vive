@@ -3,6 +3,22 @@ import Vive.Surface.Types
 
 namespace Vive.Surface.Ownership
 
+/-- A bounded incoming named envelope: each selected alternative owns exactly
+    one ordinary finalizable resource, with at most one scalar companion.
+    This shape alone grants no provider identity or transfer authority. -/
+def namedOwnerShape (env : TypeEnv) (ty : Ty) : Bool := Id.run do
+  let .named n := ty | return false
+  let some arms := env.sums[n]? | return false
+  return !arms.isEmpty && arms.all fun (_,fields) =>
+    fields.size ≤ 2 &&
+    (fields.filter (fun t => (env.resources[t.spelling]?).any Option.isSome)).size == 1 &&
+    fields.all (fun t => env.isScalar t || (env.resources[t.spelling]?).any Option.isSome)
+
+/-- Only an already checked stored provider mapping selects this convention.
+    Result/product carriers and generated lookalike layouts do not qualify. -/
+def storedNamedOwner (env : TypeEnv) (ty : Ty) : Bool :=
+  env.ownerTypes.contains ty.spelling && namedOwnerShape env ty
+
 /-- A scoped failure can keep its primary error or replace it with a terminal's error.
     Explicitly consuming an owner removes its obligation under either policy. -/
 inductive FailurePolicy where

@@ -3,6 +3,7 @@ import Vive.Surface.Elaboration.Constants
 import Vive.Surface.Elaboration.Environment
 import Vive.Surface.Elaboration.PrivateInputs
 import Vive.Surface.Elaboration.Patterns
+import Vive.Surface.Ownership.Model
 
 namespace Vive.Surface.Elaboration
 
@@ -44,7 +45,9 @@ private def formals (w : Work) : Solve Signature := do
         let ownedProductResult := match t with
           | .result ok _ => (env.fields ok)[0]?.any (fun f => env.isResource f.2)
           | _ => false
-        if env.isOutcome t && !ownedProductResult then
+        let storedOwnerInput := Ownership.storedNamedOwner env t &&
+          p.mode == .take && !w.decl.isPublic && (fn.body matches .statements _)
+        if env.isOutcome t && !ownedProductResult && !storedOwnerInput then
           if (env.alternatives t).any (·.2.any env.isResource) then
             atSite p.name.toSite "S_RESOURCE" "an owning alternative requires a destructive match"
           if nativeProvider || p.mode != .value then

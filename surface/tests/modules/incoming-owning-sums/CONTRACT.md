@@ -6,7 +6,8 @@ requires explicit conversion to local Score (`S_TYPE`, wrapper exit 2). The
 candidate refused at the intended incoming-outcome guard (`S_UNSUPPORTED`,
 wrapper exit 2). Both fixtures now convert their three root error-code returns
 with `Score(code)`; expected values, events and policy are unchanged. The original
-source and receipt remain retained; corrected admission is not yet run. No stable
+source and receipt remain retained; corrected admission at `1e0dff852` passes five control commands and three
+expected candidate refusals (receiver exit 0). No stable
 feature/error ID is reserved.
 Suggested future subject: `test(surface): freeze incoming owning-sum consumers`.
 
@@ -24,6 +25,18 @@ it to its helper. The match policy, guard location relative to the match, exact
 terminal calls and output mapping are identical. Neither duplicates policy or
 retries/replays/resolves. This control currently uses existing mechanisms; its
 admission is a frozen expectation, not an observed pass.
+
+## Bounded implementation and qualification
+
+The Surface gate now recognizes exactly one explicit private `take` input of an
+already checked stored named outcome. Each alternative has one ordinary resource
+with an existing finalizer and at most one scalar. Extra parameters and output
+are explicitly scalar (or scalar Result output). The provider mapping is required
+after preparation; a same-layout nominal is not interchangeable. Existing
+destructive matching, transfer and selected trap cleanup perform the work.
+Public/native owning entry, inferred carriers, extra owners, nested products and
+new finalizer authority remain excluded. These are implementation conditions;
+the new profile and runtime targets remain unrun until recorded below.
 
 ## Materialization and current-versus-proposed admission
 

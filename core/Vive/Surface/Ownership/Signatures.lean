@@ -20,7 +20,8 @@ private def scalarReturn (env : TypeEnv) : Ty → Bool
     with a synchronous finalizer admits one incoming owner per call. -/
 def ordinaryInputs (env : TypeEnv) (path : String) (name : Token) (params : Array (String × Ty)) :
     Except String Unit := do
-  if (params.filter (fun (_,t) => (env.resources[t.spelling]?).any Option.isSome)).size > 1 then
+  if (params.filter (fun (_,t) => (env.resources[t.spelling]?).any Option.isSome ||
+      namedOwnerShape env t)).size > 1 then
     failAt path name.toSite "S_RESOURCE" "a Surface call supports at most one ordinary owner"
 
 /-- Recognize only a final direct call after ordinary bindings/assignments.
@@ -86,6 +87,23 @@ private def directStoredReturn (m : CheckedModule) (publicNames : Std.HashSet St
 private def checkFunction (env : TypeEnv) (path : String) (d : Decl) (f : FunctionDecl)
     (isPublic : Bool) : Except String Unit := do
   let some result := f.result.map env.resolve | return
+  let namedInputs := f.params.filter (fun p => p.type.any (fun t => namedOwnerShape env (env.resolve t)))
+  unless namedInputs.isEmpty do
+    if isPublic then failAt path d.name.toSite "S_VISIBILITY" "stored owning inputs require private visibility"
+    unless f.body matches .statements _ do
+      failAt path d.name.toSite "S_UNSUPPORTED" "stored owning inputs require a Source body"
+    unless namedInputs.size == 1 do
+      failAt path d.name.toSite "S_RESOURCE" "a consuming helper admits exactly one stored owner input"
+    let input := namedInputs[0]!
+    unless input.mode == .take do
+      failAt path input.name.toSite "S_RESOURCE" "owning input requires explicit take"
+    for p in f.params do
+      unless p.name.text == input.name.text do
+        unless p.mode == .value && p.type.any (fun t => env.isScalar (env.resolve t)) do
+          failAt path p.name.toSite "S_UNSUPPORTED" "stored owning helpers require explicit scalar value extras"
+    unless scalarReturn env result do
+      failAt path d.name.toSite "S_UNSUPPORTED" "stored owning helpers require scalar or scalar Result output"
+    return
   if (directCallReturn? f).isSome &&
       (env.alternatives result).any (fun (_,fields) => fields.any env.isResource) then
     ordinaryInputs env path d.name (f.params.filterMap fun p =>
@@ -149,16 +167,18 @@ def resolved (m : CheckedModule) (publicNames : Std.HashSet String := {}) : Exce
   for f in m.functions do
     let .function decl := f.decl.value | continue
     for p in f.params do
-      if publicOwning p.2 then
-        failAt f.path f.decl.name.toSite "S_UNSUPPORTED" "owning outcome parameters require a separate Source carrier profile"
+      if publicOwning p.2 || namedOwnerShape env p.2 then
+        unless storedNamedOwner env p.2 && !f.decl.isPublic &&
+            !publicNames.contains f.decl.name.text && (decl.body matches .statements _) do
+          failAt f.path f.decl.name.toSite "S_UNSUPPORTED" "owning outcome inputs require an exact stored private Source contract"
     if (decl.body matches .statements _) && publicOwning f.result then
       directStoredReturn m publicNames f decl
     let productBoundary := (productChild env f.result).isSome || f.params.any fun (_,t) =>
-      (productChild env t).isSome || carrier env t
+      (productChild env t).isSome || carrier env t || namedOwnerShape env t
     for p in decl.params, (_,t) in f.params do
       if p.type.isNone then
         if env.isResource t then failAt f.path p.name.toSite "S_RESOURCE" "owner inputs require an explicit resource type and access mode"
-        if (productChild env t).isSome || carrier env t then
+        if (productChild env t).isSome || carrier env t || namedOwnerShape env t then
           failAt f.path p.name.toSite "S_INFERENCE" "a consuming product input requires an explicit contract"
         if productBoundary && !env.isScalar t then
           failAt f.path p.name.toSite "S_UNSUPPORTED" "consuming product helpers require scalar extra inputs"
