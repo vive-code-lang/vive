@@ -2,7 +2,6 @@
 #ifndef VIVE_FIR_DESIGN_SOURCE_H
 #define VIVE_FIR_DESIGN_SOURCE_H
 #include "vive_fir_stream.h"
-#include "windows_io.h"
 #include "bessel_vive.h"
 
 VIVE_FIR_API(afirsrc);

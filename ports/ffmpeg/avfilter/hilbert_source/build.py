@@ -2,7 +2,7 @@
 from pathlib import Path
 import shutil
 
-from avfilter.fir_sources.support import add_window_math, install_headers
+from avfilter.fir_sources.support import install_headers
 from avutil.local_exports import archive_exports
 from bsf import annexb_build
 
@@ -22,12 +22,11 @@ def build_library(out, core, native, cc, flags, local):
     impulse = HERE / "hilbert.vive"
     window = HERE.parent / "fir_sources/window.vive"
     bessel = HERE.parents[1] / "avutil/bessel/bessel.vive"
-    archive = archive_exports(
+    return archive_exports(
         out, native, core / "runtime", cc, "hilbert_source.h", "libvive_hilbert_source.a",
         ((stream, DRIVER, (stream,)), (impulse, HILBERT, (impulse, window, bessel))),
         ("-O3", "-fno-math-errno", "-fno-signed-zeros", *flags),
     )
-    return add_window_math(archive, cc, flags)
 
 
 def library(out, native, cc, runtime):

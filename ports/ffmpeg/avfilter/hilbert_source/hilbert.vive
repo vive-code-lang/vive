@@ -4,7 +4,7 @@ import ../fir_sources/window.vive
 import ../../../../core/std/int_float.vive
 places: word
 
-extern c hilbert_cos bits -> value = vfir_cos32
+private ambient hilbert_cos f32.native_expr cos(x0)
 
 fn hilbert_odd taps
   guard taps & 1
@@ -25,15 +25,13 @@ fn hilbert_impulse dst:mutbytes kind big
       invoke i64_to_f64 k angle ?
       angle *= pi
       fp.convert phase angle
-      raw = phase.bits
-      bits = hilbert_cos(raw)?
-      fp.from_bits cosine bits ?
+      invoke hilbert_cos phase cosine ?
       gain = one - cosine
       gain /= phase
       bits = dst.u32(big)[at]
       fp.from_bits tap bits ?
       tap *= gain
       dst.u32(big)[at] = tap.bits
-      drop angle
+      drop angle, cosine
     else
       dst.u32(big)[at] = 0

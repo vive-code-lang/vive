@@ -2,7 +2,6 @@
 #ifndef VIVE_FIR_SOURCES_H
 #define VIVE_FIR_SOURCES_H
 #include "vive_fir_stream.h"
-#include "windows_io.h"
 VIVE_FIR_API(fir_coeff);
 bool vfdelay_first(uint64_t, uint64_t);
 bool vfdelay_copy(uint64_t, uint64_t);
