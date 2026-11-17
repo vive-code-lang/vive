@@ -14,7 +14,10 @@ FLAGS = ("--enable-decoder=vvc", "--enable-parser=vvc", "--enable-demuxer=vvc,mo
 
 
 def library(out, native, cc, runtime):
-    # The combined build has already installed the shared workers and headers.
+    # Both codecs link the same DSP archive. Install the callback's typed
+    # headers in this provider's private include directory as well.
+    for header in ("sao_callbacks.h", "hevc_filter.h"):
+        copyfile(HERE.parent / "hevc_filter" / header, out / header)
     copyfile(HERE / "vvc_sao_adapter.h", out / "vvc_sao_adapter.h")
     return out / "libvive_hevc_dsp.a"
 
