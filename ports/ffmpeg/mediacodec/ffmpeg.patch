@@ -1,0 +1,236 @@
+--- a/configure
++++ b/configure
+@@ -192,4 +192,6 @@
+   Note that only the system libraries are auto-detected. All the other external
+   libraries must be explicitly enabled.
++
++  --enable-libvive-mediacodec-format use checked Android MediaCodec format negotiation [no]
+ 
+   Also note that the following help text describes the purpose of the libraries
+@@ -2143,4 +2145,6 @@
+     v4l2_m2m
+ "
++
++EXTERNAL_LIBRARY_LIST="$EXTERNAL_LIBRARY_LIST libvive_mediacodec_format"
+ 
+ # catchall list of things that require external libs to link
+@@ -7322,4 +7326,7 @@
+ fi
+ 
++enabled libvive_mediacodec_format && { require libvive_mediacodec_format mediacodec_format.h vive_media_codec_profile -lvive_mediacodec_format;
++                            avcodec_extralibs="$avcodec_extralibs libvive_mediacodec_format_extralibs"; }
++
+ enabled libmodplug        && require_pkg_config libmodplug libmodplug libmodplug/modplug.h ModPlug_Load
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+--- a/libavcodec/mediacodec_wrapper.c
++++ b/libavcodec/mediacodec_wrapper.c
+@@ -307,4 +307,7 @@
+ } while (0)
+ 
++#if CONFIG_LIBVIVE_MEDIACODEC_FORMAT
++#include <vive_mediacodec_wrapper.h>
++#else
+ int ff_AMediaCodecProfile_getProfileFromAVCodecContext(AVCodecContext *avctx)
+ {
+@@ -467,4 +470,5 @@
+     return -1;
+ }
++#endif
+ 
+ char *ff_AMediaCodecList_getCodecNameByType(const char *mime, int profile, int encoder, void *log_ctx)
+--- a/libavcodec/mediacodecenc.c
++++ b/libavcodec/mediacodecenc.c
+@@ -359,4 +359,7 @@
+ static int mediacodec_generate_extradata(AVCodecContext *avctx);
+ 
++#if CONFIG_LIBVIVE_MEDIACODEC_FORMAT
++#include <vive_mediacodec_encode.h>
++#else
+ static void mediacodec_set_qp_range(AVCodecContext *avctx,
+                                     FFAMediaFormat *format)
+@@ -391,4 +394,5 @@
+         ff_AMediaFormat_setInt32(format, "video-qp-b-max", s->qp_b_max);
+ }
++#endif
+ 
+ static av_cold int mediacodec_init(AVCodecContext *avctx)
+@@ -398,5 +402,7 @@
+     FFAMediaFormat *format = NULL;
+     int ret;
++#if !CONFIG_LIBVIVE_MEDIACODEC_FORMAT
+     int gop;
++#endif
+ 
+     // Init async state first, so we can do cleanup safely on error path.
+@@ -448,4 +454,13 @@
+ 
+     ff_AMediaFormat_setString(format, "mime", codec_mime);
++#if CONFIG_LIBVIVE_MEDIACODEC_FORMAT
++    uint64_t width, height, warn;
++    av_assert0(vive_media_codec_dimensions(VIVE_ANDROID_CODEC_IDS, avctx->codec_id,
++               avctx->pix_fmt == AV_PIX_FMT_MEDIACODEC, avctx->width, avctx->height, &width, &height, &warn));
++    s->width = width;
++    s->height = height;
++    if (warn)
++        av_log(avctx, AV_LOG_WARNING, "Video size %dx%d isn't align to 16, it may have device compatibility issue\n", s->width, s->height);
++#else
+     // Workaround the alignment requirement of mediacodec. We can't do it
+     // silently for AV_PIX_FMT_MEDIACODEC.
+@@ -463,4 +478,6 @@
+                     s->width, s->height);
+     }
++#endif
++
+     ff_AMediaFormat_setInt32(format, "width", s->width);
+     ff_AMediaFormat_setInt32(format, "height", s->height);
+@@ -518,4 +535,9 @@
+         ff_AMediaFormat_setInt32(format, "color-transfer", ret);
+ 
++#if CONFIG_LIBVIVE_MEDIACODEC_FORMAT
++    ret = android_encoder_options(avctx, format);
++    if (ret < 0)
++        goto bailout;
++#else
+     if (avctx->bit_rate)
+         ff_AMediaFormat_setInt32(format, "bitrate", avctx->bit_rate);
+@@ -570,4 +592,5 @@
+     if (s->operating_rate > 0)
+         ff_AMediaFormat_setInt32(format, "operating-rate", s->operating_rate);
++#endif
+ 
+     ret = ff_AMediaCodec_getConfigureFlagEncode(s->codec);
+@@ -706,4 +729,14 @@
+ 
+     if (out_info.flags & ff_AMediaCodec_getBufferFlagCodecConfig(codec)) {
++#if CONFIG_LIBVIVE_MEDIACODEC_FORMAT
++        uint64_t offset, count, ignore;
++        av_assert0(vive_media_codec_config_slice(avctx->codec_id, AV_CODEC_ID_AV1, out_info.size, &offset, &count, &ignore));
++        if (ignore) {
++            ff_AMediaCodec_releaseOutputBuffer(codec, index, false);
++            return mediacodec_receive(avctx, pkt);
++        }
++        out_info.offset += offset;
++        out_info.size = count;
++#else
+         if (avctx->codec_id == AV_CODEC_ID_AV1) {
+             // Skip AV1CodecConfigurationRecord without configOBUs
+@@ -715,4 +748,5 @@
+             out_info.offset += 4;
+         }
++#endif
+ 
+         ret = av_reallocp(&s->extradata, out_info.size);
+@@ -727,4 +761,11 @@
+     }
+ 
++#if CONFIG_LIBVIVE_MEDIACODEC_FORMAT
++    ret = android_packetize(avctx, pkt, out_buf + out_info.offset, out_info.size);
++    if (ret < 0)
++        goto bailout;
++    extradata_size = s->extradata_size;
++    s->extradata_size = 0;
++#else
+     ret = ff_get_encode_buffer(avctx, pkt, out_info.size + s->extradata_size, 0);
+     if (ret < 0)
+@@ -737,4 +778,6 @@
+     }
+     memcpy(pkt->data + extradata_size, out_buf + out_info.offset, out_info.size);
++#endif
++
+     pkt->pts = av_rescale_q(out_info.presentationTimeUs, AV_TIME_BASE_Q, avctx->time_base);
+     if (s->pts_as_dts)
+@@ -1002,4 +1045,7 @@
+     }
+ 
++#if CONFIG_LIBVIVE_MEDIACODEC_FORMAT
++    av_freep(&s->extradata);
++#endif
+     av_bsf_free(&s->bsf);
+     av_frame_free(&s->frame);
+--- a/libavcodec/mediacodecdec.c
++++ b/libavcodec/mediacodecdec.c
+@@ -306,4 +306,8 @@
+ #endif
+ 
++#if CONFIG_LIBVIVE_MEDIACODEC_FORMAT
++#include <mediacodec_format.h>
++#endif
++
+ static av_cold int mediacodec_decode_init(AVCodecContext *avctx)
+ {
+@@ -432,4 +436,10 @@
+     ff_AMediaFormat_setString(format, "mime", codec_mime);
+ 
++#if CONFIG_LIBVIVE_MEDIACODEC_FORMAT
++    const int video = avctx->codec_type == AVMEDIA_TYPE_VIDEO;
++    av_assert0(vive_media_codec_decoder_fields((uintptr_t)format, video,
++               video ? avctx->width : avctx->ch_layout.nb_channels, video ? avctx->height : avctx->sample_rate,
++               s->operating_rate));
++#else
+     if (avctx->codec_type == AVMEDIA_TYPE_VIDEO) {
+         ff_AMediaFormat_setInt32(format, "width", avctx->width);
+@@ -441,4 +451,5 @@
+     if (s->operating_rate > 0)
+         ff_AMediaFormat_setInt32(format, "operating-rate", s->operating_rate);
++#endif
+ 
+     s->ctx = av_mallocz(sizeof(*s->ctx));
+--- a/libavcodec/mediacodecdec_common.c
++++ b/libavcodec/mediacodecdec_common.c
+@@ -984,4 +984,8 @@
+ }
+ 
++#if CONFIG_LIBVIVE_MEDIACODEC_FORMAT
++#include <mediacodec_format.h>
++#endif
++
+ int ff_mediacodec_dec_receive(AVCodecContext *avctx, MediaCodecDecContext *s,
+                               AVFrame *frame, bool wait)
+@@ -1011,4 +1015,9 @@
+     }
+ 
++#if CONFIG_LIBVIVE_MEDIACODEC_FORMAT
++    unsigned event;
++read_buffer:
++    event = 0;
++#endif
+     index = ff_AMediaCodec_dequeueOutputBuffer(codec, &info, output_dequeue_timeout_us);
+     if (index >= 0) {
+@@ -1080,4 +1089,7 @@
+         ff_AMediaCodec_cleanOutputBuffers(codec);
+     } else if (ff_AMediaCodec_infoTryAgainLater(codec, index)) {
++#if CONFIG_LIBVIVE_MEDIACODEC_FORMAT
++        event = 1;
++#endif
+         if (s->draining) {
+             av_log(avctx, AV_LOG_ERROR, "Failed to dequeue output buffer within %" PRIi64 "ms "
+@@ -1089,10 +1101,27 @@
+     } else {
+         av_log(avctx, AV_LOG_ERROR, "Failed to dequeue output buffer (status=%zd)\n", index);
++#if CONFIG_LIBVIVE_MEDIACODEC_FORMAT
++        event = 2;
++#else
+         return AVERROR_EXTERNAL;
+-    }
+-
++#endif
++    }
++
++#if CONFIG_LIBVIVE_MEDIACODEC_FORMAT
++    uint64_t retry, result, finished;
++    av_assert0(vive_media_codec_output_event(s->draining, s->eos, event, AVERROR(EAGAIN), AVERROR_EOF,
++               AVERROR(ETIMEDOUT), AVERROR_EXTERNAL, &retry, &result, &finished));
++    if (finished) {
++        s->draining = 1;
++        s->eos = 1;
++    }
++    if (retry)
++        goto read_buffer;
++    return (int)result;
++#else
+     if (s->draining && s->eos)
+         return AVERROR_EOF;
+     return AVERROR(EAGAIN);
++#endif
+ }
+ 

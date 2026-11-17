@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg profiles to Android MediaCodecInfo.CodecProfileLevel bit flags.
+places: word
+arithmetic wrapping
+
+fn media_codec_profile codecs:bytes big codec profile -> android
+  if codec == codecs.u32(big)[0]
+    if profile < 4 return 1 << profile
+  if codec == codecs.u32(big)[4]
+    # MPEG-4 Simple Face Animation uses SimpleFBA. Android reserves bit 6
+    # for SimpleFace and does not expose MPEG-4 Simple Studio.
+    if profile < 6 return 1 << profile
+    if profile < 14 return 2 << profile
+    if profile == 15 return 0x8000
+  if codec == codecs.u32(big)[8]
+    if profile == 66 return 1
+    if profile == 578 return 0x10000
+    if profile == 77 return 2
+    if profile == 88 return 4
+    if profile == 100 return 8
+    if profile == 110 || profile == 2158 return 16
+    if profile == 122 || profile == 2170 return 32
+    if profile == 144 || profile == 244 || profile == 2292 return 64
+  if codec == codecs.u32(big)[12]
+    if profile >= 1 && profile <= 3 return 1 << (profile - 1)
+  if codec == codecs.u32(big)[16] && profile == 0 return 1
+
+  return 0xffffffffffffffff
+
+fn media_codec_dimensions codecs:bytes big codec surface width height -> columns rows warn
+  if surface == 0 && (codec == codecs.u32(big)[8] || codec == codecs.u32(big)[12])
+    return (width + 15) & 0xfffffffffffffff0, (height + 15) & 0xfffffffffffffff0, 0
+  return width, height, ((width | height) & 15) != 0
