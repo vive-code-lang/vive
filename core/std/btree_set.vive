@@ -150,38 +150,23 @@ fn btree_set_range<K>(edit set, edit lower:ref<K>, lower_strict, edit upper:ref<
 fn btree_set_range_next<K>(edit set, edit range) -> key
   let inner:BTreeRange<K,word>@map, pair:ref<KeyValue<K,word>>
   map = &set.map
-  unpack(range, inner)
-  invoke btree_range_next(map, inner, pair) else empty
-  key = &pair.key
-  pack(range, inner)
-  return
-  empty:
-  pack(range, inner)
-  fail
+  with edit range as inner
+    invoke btree_range_next(map, inner, pair) ?
+    key = &pair.key
 
 fn btree_set_range_next_back<K>(edit set, edit range) -> key
   let inner:BTreeRange<K,word>@map, pair:ref<KeyValue<K,word>>
   map = &set.map
-  unpack(range, inner)
-  invoke btree_range_next_back(map, inner, pair) else empty
-  key = &pair.key
-  pack(range, inner)
-  return
-  empty:
-  pack(range, inner)
-  fail
+  with edit range as inner
+    invoke btree_range_next_back(map, inner, pair) ?
+    key = &pair.key
 
 fn btree_set_range_try_clone<K>(edit set, edit range) -> copy:BTreeSetRange<K>@set
   let inner other:BTreeRange<K,word>@map
   map = &set.map
-  unpack(range, inner)
-  invoke btree_range_try_clone(map, inner, other) else refused
-  pack(copy, other)
-  pack(range, inner)
-  return
-  refused:
-  pack(range, inner)
-  fail
+  with edit range as inner
+    invoke btree_range_try_clone(map, inner, other) ?
+    pack(copy, other)
 
 private record BTreeSetIter<K> anchored BTreeSet<K> via map inner:BTreeIter<K,word>
 
@@ -194,25 +179,15 @@ fn btree_set_iter<K>(edit set) -> iter
 fn btree_set_iter_len<K>(edit set, edit iter) -> n
   let inner:BTreeIter<K,word>@map
   map = &set.map
-  unpack(iter, inner)
-  invoke btree_iter_len(map, inner, n) else refused
-  pack(iter, inner)
-  return
-  refused:
-  pack(iter, inner)
-  fail
+  with edit iter as inner
+    invoke btree_iter_len(map, inner, n) ?
 
 fn btree_set_iter_try_clone<K>(edit set, edit iter) -> copy:BTreeSetIter<K>@set
   let inner other:BTreeIter<K,word>@map
   map = &set.map
-  unpack(iter, inner)
-  invoke btree_iter_try_clone(map, inner, other) else refused
-  pack(copy, other)
-  pack(iter, inner)
-  return
-  refused:
-  pack(iter, inner)
-  fail
+  with edit iter as inner
+    invoke btree_iter_try_clone(map, inner, other) ?
+    pack(copy, other)
 
 private fn set_iter_step<K>(edit set, edit iter, val reverse) -> key
   let inner:BTreeIter<K,word>@map, pair:ref<KeyValue<K,word>>
