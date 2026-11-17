@@ -37,6 +37,31 @@ def observe(fn, *inputs):
 def main():
     with tempfile.TemporaryDirectory() as directory:
         work = Path(directory)
+        fn = export(work, """places: word
+private fn fold(edit acc, x)
+  acc +%= x
+private fn touch(x) -> y ! y
+  y = 19
+  guard x != 0
+  y = x
+fn caller(x) -> packed acc accepted
+  lo, high, acc, accepted = 0, 0, 1, 0
+  static for (dst, factor) in [(lo, 2), (high, 3)]
+    select.eq dst x 0 1 factor
+  pack:
+  packed = lo *% 10 +% high
+  invoke fold acc packed ?
+  touch x y else refusal
+  accepted = y
+  return
+  refusal:
+  accepted = y
+""", [WORD])
+        assert observe(fn, 0) == (11, 12, 19)
+        assert observe(fn, 5) == (23, 24, 5)
+
+    with tempfile.TemporaryDirectory() as directory:
+        work = Path(directory)
         (work / "walk.vive").write_text("""fragment Next(position)
   position +%= 1
 fragment Read(source, position, output)

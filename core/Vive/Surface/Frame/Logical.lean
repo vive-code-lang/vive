@@ -262,6 +262,55 @@ private partial def expandStatic (path : String) (tokens : Array Token) : Except
     i := stop
   return result.push tokens.back!
 
+/-- Statement operands can be separated by whitespace when each is a single
+    place, literal, or forwarded range. Keep selectors, windows and generic
+    arguments attached to their root. The normal call binder owns the modes,
+    fresh results and failure continuation in either spelling. -/
+private def placeCalls (tokens : Array Token) : Array Token := Id.run do
+  let mut result := #[]
+  let mut copied := 0
+  let mut i := 0
+  while i+1 < tokens.size do
+    let first := tokens[i]!
+    let start := i
+    i := i+1
+    while i+1 < tokens.size && tokens[i]!.line == first.line do i := i+1
+    let head := if first.text == "invoke" then start+1 else start
+    if head >= i || !Identifier.valid tokens[head]!.text then continue
+    if head == start && ["let","if","else","while","for","with","guard","on","return","fail",
+        "goto","static","expand","read","write","drop","clear","match","case","retry","repeat","until",
+        "break","continue","yield","unpack!","split","parallel"].contains first.text then continue
+    let adjacent := fun (a b : Token) => b.column == a.column + a.text.length
+    let mut j := head+1
+    while j < i && adjacent tokens[j-1]! tokens[j]! && tokens[j]!.text != "(" do j := j+1
+    if j >= i then continue
+    let arg := tokens[j]!.text
+    if (!Identifier.valid arg && !arg.front.isDigit && arg != ".." && !arg.startsWith "\"") ||
+        ["in","then","else","or","either"].contains arg then continue
+    -- Mixed expression statements and ordinary type/field declarations have
+    -- punctuation between top-level values. Leave those to their own parser.
+    let firstArg := j
+    let mut out := #[]
+    let mut valid := true
+    while j < i do
+      let t := tokens[j]!
+      if ["?","else","->","either","or"].contains t.text then break
+      if !Identifier.valid t.text && !t.text.front.isDigit && t.text != ".." &&
+          !t.text.startsWith "\"" then valid := false; break
+      if !out.isEmpty then out := out.push (t.toSite.token ",")
+      out := out.push t
+      j := j+1
+      while j < i && adjacent tokens[j-1]! tokens[j]! &&
+          !["?","->",";","{","}"].contains tokens[j]!.text do
+        out := out.push tokens[j]!
+        j := j+1
+    if !valid || (j < i && !["?","else","->","either","or"].contains tokens[j]!.text) then continue
+    result := result ++ tokens.extract copied firstArg
+    result := (result.push (tokens[firstArg]!.toSite.token "(")) ++ out
+    result := result.push (tokens[j-1]!.toSite.token ")")
+    copied := j
+  return if copied == 0 then tokens else result ++ tokens.extract copied tokens.size
+
 private def operators (tokens : Array Token) : Array Token := Id.run do
   let mut out := #[]
   let mut i := 0
@@ -481,7 +530,7 @@ def lower (path : String) (file : Option String) (h : Header) (source : String)
     clearSuccess := cleanup (h.outputs.map (·.name)), clearFailure := cleanup h.failure
     readOnly := (h.inputs.filter fun p => p.mode.isEmpty && ["word","bool"].contains p.ty).map (·.name)
   }
-  let tokens ← expandStatic path tokens
+  let tokens ← expandStatic path (placeCalls tokens)
   let groupFormals := sig.entry.flatMap fun field => match field with
     | .group marker => framePlaces.getD ((marker.drop 1).splitOn ".").head! []
     | _ => []
