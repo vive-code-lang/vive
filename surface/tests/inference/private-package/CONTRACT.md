@@ -1,7 +1,9 @@
 # Internal private type-hole experiment: tree_words
 
-Status: proposed experiment, not a language change. No parser, package checker,
-solver, Core/Reference/native execution or build has run for this packet.
+Status: the bounded internal solver/package/Reference/native experiment now
+passes as recorded in [QUALIFIED.json](QUALIFIED.json). This is not a production
+parser or language-default change. The pre-execution packet below retains its
+original static findings and admission obligations; later results follow at the end.
 
 ## Real control and exact missing case
 
@@ -202,3 +204,9 @@ not a production or minimum2x result. Keep this adapter internal: no production
 parser hook, implicit access/exit policy, nominal-layout inference or new default
 is selected. Continue only with representative contracts that justify broader
 inference, retaining explicit public boundaries and compile/repair costs.
+
+[Verified replay and restoration](../../../../docs/research/results/private-word-inference-linux-20261117.json)
+retain original/corrected failures, package/source association, the post-model
+controls and both runtime lanes. Before inferring edit modes, qualify the common
+logical readonly rule across explicit operations and both callee exits; the
+ordinary-assignment refusal here does not establish that wider property.

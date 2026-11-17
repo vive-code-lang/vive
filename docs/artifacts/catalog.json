@@ -3292,5 +3292,15 @@
       "bytes": 38032,
       "source_revision": "62f5f18bbc6097b61b51de87815863a17489725a"
     }
+  ],
+  "private-word-inference-linux-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "private-word-inference-linux-20261117.tar.gz",
+      "bytes": 100842,
+      "directory": ".research-cache/evidence/pattern-in-scope/private-word-inference-linux-20261117",
+      "inventory": "docs/artifacts/inventories/private-word-inference-linux-20261117.json",
+      "restore_format": "evidence-cache-v1"
+    }
   ]
 }
