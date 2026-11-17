@@ -873,3 +873,17 @@
 /ssa-expressions/xeon-machine.txt
 /ssa-expressions/xeon.json
 # end
+
+# evidence-2026-11-05/logical-surface-imported-fields-recovery-20261117.tar.gz
+/field-recovery/caller.txt
+/field-recovery/cohorts.txt
+/field-recovery/compare-lowering.lean
+/field-recovery/counts.txt
+/field-recovery/exports.json
+/field-recovery/m5-objects.txt
+/field-recovery/objects.py
+/field-recovery/roots.txt
+/field-recovery/snapshot-comparison.py
+/field-recovery/summary.json
+/field-recovery/xeon-objects.txt
+# end
