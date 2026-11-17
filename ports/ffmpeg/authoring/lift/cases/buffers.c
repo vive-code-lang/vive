@@ -127,15 +127,29 @@ static void fixed_dsp(int big)
     av_free(f);
 }
 
+void check_blocks(int big);
+
 int main(void)
 {
     const uint16_t endian = 1;
     int big = *(const uint8_t *)&endian == 0;
-    struct Lanes s = {{1, 3, 5, 7}, 0x12345678};
+    struct Lanes s = {{{1, 3, 5, 7}, {9, 11, 13, 15}}, 0x12345678};
     uint64_t value = 9;
-    CHECK(vive_lane((uint8_t *)&s, sizeof(s), 3, big, &value) && value == 7);
-    CHECK(!vive_lane((uint8_t *)&s, sizeof(s), 4, big, &value) && value == 7);
-    CHECK(vive_missing_lane(4, big, &value) && value == 17);
+    CHECK(vive_lane((uint8_t *)&s, sizeof(s), 1, 3, big, &value) && value == 15);
+    CHECK(!vive_lane((uint8_t *)&s, sizeof(s), 0, 4, big, &value) && value == 15);
+    CHECK(!vive_lane((uint8_t *)&s, sizeof(s), 2, 0, big, &value) && value == 15);
+    CHECK(vive_missing_lane(0, 4, big, &value) && value == 17);
+    for (int64_t a = -17; a <= 17; a++)
+        for (int64_t b = -7; b <= 7; b++) {
+            int64_t outputs[2] = {0};
+            if (b) {
+                CHECK(vive_signed_results(a, b, SPAN(outputs), big));
+                CHECK(outputs[0] == a / b && outputs[1] == a % b);
+            } else {
+                CHECK(!vive_signed_results(a, b, SPAN(outputs), big));
+            }
+        }
+    check_blocks(big);
     rc4(big);
     fixed_dsp(big);
     puts("native public RC4 state/stream and all seven portable fixed-DSP workers match");
