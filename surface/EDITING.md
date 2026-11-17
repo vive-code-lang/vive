@@ -26,6 +26,13 @@ Bodyless Core binding declarations have no editable body. Both inspection and
 replacement reject them with `E_ENTRY`; they cannot accidentally select a later
 function's body.
 
+For a [private numeric template](tests/inference/private-numeric-generics/normal-tools/QUALIFIED.md),
+select the original authored function name for `inspect`/`apply`. Validation checks
+every demanded closed instance before publication. Generated instance names are
+not editable source and refuse `E_ENTRY`. Rich context still selects a concrete
+function and exposes one authored template body with its closed-instance origins;
+the original template is not itself a rich-context or callable API entry.
+
 ## Selected function context
 
 The separate read-only context query checks the complete module, then returns an
