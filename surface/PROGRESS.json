@@ -676,8 +676,8 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Qualify exact owning-provider forwarding aliases, then bounded private package helper inference under #434.",
-      "status": "Alias build/components/runtime and both new evidence groups are verified. Shared specs reconciled; continue private-helper inference #434. Local tools remainfe3 until deliberate later-source rebuild.",
+      "task": "Execute the frozen private word-type inference controls and internal adapter under #434; preserve explicit modes/exits and independent literals.",
+      "status": "Packetdfc5c73ec frozen. Explicit Core and typed package admission pass; original type-hole Source refuses missing cap type as expected. Adapter/Reference/native/cost gates pending. Latest shared checkpointd82d9a484 is published and verified.",
       "design": "surface/design/token-syntax/README.md",
       "constraints": "Preserve exact custody/refinements, duplicated requests and failures, all unknown costs, original peer evidence and fair Core comparison. Minimum2x remains open.",
       "issue": "https://github.com/vive-code-lang/vive/issues/434"
@@ -1016,6 +1016,18 @@
       "contract_revision": 233,
       "local_fresh_build": false,
       "scope": "Latest logical declaration/protocol/loan updates imported; local qualifying replay remains pinned to compiled2aa."
+    },
+    "private_signature_experiment": {
+      "issue": 434,
+      "packet": "dfc5c73ecec674e2190aa5bcff8462a9673b491b",
+      "guide": "surface/tests/inference/private-package/CONTRACT.md",
+      "cases": 6,
+      "control_admission_exit": 0,
+      "package_admission_exit": 0,
+      "original_type_hole_exit": 1,
+      "expected_diagnostic": "S_SYNTAX: missing type for cap",
+      "tools_source": "fe3a44bec2a915749b6de7d25b27ca13e55fe0d2",
+      "candidate_status": "internal adapter unrun; no production syntax/default change"
     }
   },
   "history": {
