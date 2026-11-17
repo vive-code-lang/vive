@@ -1,0 +1,93 @@
+{
+  "reference": {
+    "project": "FFmpeg",
+    "release": "8.1.1",
+    "revision": "239f2c733de417201d7ad3b3b8b0d9b63285b2b1"
+  },
+  "host": "Darwin arm64, Apple clang 21.0.0",
+  "registered_packets": {
+    "exit": 0,
+    "comparison": "The stock client used the original all-codec archive. The Vive client linked adpcm.o with the eleven checked FFCodec callbacks ahead of that archive.",
+    "configurations": 46,
+    "packet_calls": 736,
+    "frames": 588,
+    "injected_allocation_refusals": 46,
+    "codecs": {
+      "adpcm_ima_wav": {
+        "configurations": 16,
+        "frames": 220
+      },
+      "adpcm_ima_xbox": {
+        "configurations": 4,
+        "frames": 52
+      },
+      "adpcm_ima_dk3": {
+        "configurations": 4,
+        "frames": 44
+      },
+      "adpcm_ima_qt": {
+        "configurations": 2,
+        "frames": 26
+      },
+      "adpcm_ima_dk4": {
+        "configurations": 4,
+        "frames": 52
+      },
+      "adpcm_ima_dat4": {
+        "configurations": 5,
+        "frames": 62
+      },
+      "adpcm_ima_rad": {
+        "configurations": 4,
+        "frames": 48
+      },
+      "adpcm_ima_smjpeg": {
+        "configurations": 2,
+        "frames": 24
+      },
+      "adpcm_ima_iss": {
+        "configurations": 2,
+        "frames": 24
+      },
+      "adpcm_ima_amv": {
+        "configurations": 1,
+        "frames": 12
+      },
+      "adpcm_4xm": {
+        "configurations": 2,
+        "frames": 24
+      }
+    },
+    "diagnostics": {
+      "invalid_sample_count": 141,
+      "invalid_step_index": 191,
+      "odd_amv_nibble": 6,
+      "dat4_overread": 9
+    }
+  },
+  "fate": {
+    "exit": 0,
+    "receipts": {
+      "stock": [
+        "adpcm-ima-dk3:0::",
+        "adpcm-ima-dk4:0::"
+      ],
+      "vive": [
+        "adpcm-ima-dk3:0::",
+        "adpcm-ima-dk4:0::"
+      ]
+    }
+  },
+  "amv_media": {
+    "exit": 0,
+    "fixture": "amv/MTV_high_res_320x240_sample_Penguin_Joke_MTV_from_WMV.amv",
+    "duration_seconds": 10,
+    "matching_pcm_bytes": 441000
+  },
+  "standalone_wav": {
+    "command": "ports/ffmpeg/adpcm_check.py --sanitize",
+    "exit": 0,
+    "blocks": 2878,
+    "refusal_and_rollback_cases": 16
+  }
+}

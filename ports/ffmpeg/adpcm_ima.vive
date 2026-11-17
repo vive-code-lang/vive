@@ -1,19 +1,4 @@
-import ../../core/std/byte_io.vive
-
-# The 89 step sizes from IMA Digital Audio Working Group, Recommended Practices
-# for Enhancing Digital Audio Compatibility in Multimedia Systems, rev. 3.00,
-# section 6.1 (1992): https://www.cs.columbia.edu/~hgs/audio/dvi/IMA_ADPCM.pdf
-private table ima_step u16
-  7 8 9 10 11 12 13 14 16 17
-  19 21 23 25 28 31 34 37 41 45
-  50 55 60 66 73 80 88 97 107 118
-  130 143 157 173 190 209 230 253 279 307
-  337 371 408 449 494 544 598 658 724 796
-  876 963 1060 1166 1282 1411 1552 1707 1878 2066
-  2272 2499 2749 3024 3327 3660 4026 4428 4871 5358
-  5894 6484 7132 7845 8630 9493 10442 11487 12635 13899
-  15289 16818 18500 20350 22385 24623 27086 29794 32767
-end
+import adpcm/ima_blocks/wav4.vive
 
 places: word
 
@@ -41,68 +26,6 @@ fn wav_pcm_bytes size block channels -> out
   guard packed <= (0xffffffffffffffff -% first >> 2)
   packed <<%= 2
   return packed +% first
-
-# Bias the signed predictor by 32768 so clipping to [-32768,32767] becomes
-# unsigned clipping to [0,65535]. The three shifts round independently.
-private fn nibble(edit predictor index, code)
-  step = index
-  invoke ima_step step ?
-  delta = step >> 3
-  flag = code & 1
-  static for (offset, width) in [(2, 1), (1, 2)]
-    part = (step >> offset) *% flag
-    delta +%= part
-    flag = code >> width & 1
-  delta +%= step *% flag
-  if !(code & 8)
-    predictor +%= delta
-    guard predictor > 65535 else adjust
-    predictor = 65535
-    goto adjust
-  if delta <= predictor
-    predictor -%= delta
-    goto adjust
-  predictor = 0
-  adjust:
-  magnitude = code & 7
-  if magnitude <= 3
-    guard index != 0 else done
-    index -%= 1
-    goto done
-  index +%= magnitude -% 3 <<% 1
-  guard index > 88 else done
-  index = 88
-  done:
-
-private fn channel src edit dst, channel channels n offset stride
-  header = channel <<% 2
-  read_le16 src header predictor?
-  index_at = header +% 2
-  bytes.load index src index_at ?
-  write_at = offset
-  invoke write_le16 dst write_at predictor ?
-  predictor ^= 0x8000
-  period = channels <<% 2
-  skip = period -% 4
-  pos = period +% header
-  write_at +%= stride
-  while pos < n
-    group_end = pos +% 4
-    repeat
-      bytes.load octet src pos ?
-      code = octet & 15
-      nibble .. ?
-      pcm = predictor ^ 0x8000
-      invoke write_le16 dst write_at pcm ?
-      write_at +%= stride
-      code = octet >> 4
-      nibble .. ?
-      pcm = predictor ^ 0x8000
-      invoke write_le16 dst write_at pcm ?
-      write_at +%= stride
-      pos +%= 1
-    until pos >= group_end
-    pos +%= skip
 
 # Input starts with one predictor/index/reserved header per channel, followed
 # by four-byte groups for each channel. Check every index, including the other
@@ -141,7 +64,7 @@ fn wav_block src edit dst, channels -> out
   c = 0
   repeat
     at = c << 1
-    ima_channel .. c channels n at frame ?
+    last, next = ima_wav4_channel(src, edit dst, c, channels, n, at, frame, 0)?
     c += 1
   until c >= channels
   return required
@@ -156,5 +79,5 @@ fn wav_plane src edit dst, channels channel -> out
   first = 2
   ima_required capacity first own required?
   at = 0
-  ima_channel .. at first ?
+  last, next = ima_wav4_channel(src, edit dst, channel, channels, n, at, first, 0)?
   return required

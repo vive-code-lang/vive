@@ -1,0 +1,70 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# IMA WAV variable-width codes and the Xbox block layout in FFmpeg 8.1.1.
+import common.vive
+import wav4.vive
+
+private table ima_wide_rise u8
+  1 2 4 6 8 10 13 16
+end
+places: word
+arithmetic wrapping
+
+private fn wav_code(edit predictor index, code bits)
+  step = ima_step_size(index)?
+  shift = bits - 1
+  sign_bit = 1 << shift
+  magnitude = code & (sign_bit - 1)
+  delta = step >> shift
+  i = 0
+  while i < shift
+    delta += (step >> (shift - 1 - i)) * (magnitude >> i & 1)
+    i += 1
+  ima_apply_delta(edit predictor, delta, code & sign_bit)?
+  if magnitude < (sign_bit >> 1)
+    index -= min(1, index)
+    return
+  rise = 2
+  if bits == 3
+    rise = magnitude - 1
+  if bits == 5
+    rise = ima_wide_rise[magnitude - 8]
+  index = min(88, index + rise)
+
+# The byte stream for one plane spans all four-byte channel stripes.
+private fn wav_byte src:bytes, channels lane logical -> octet
+  group = logical >> 2
+  at = (((group + 1) * channels + lane) << 2) + (logical & 3)
+  return src[at]
+
+fn ima_wav_lane src:bytes edit dst:mutbytes, xbox bits channels lane big samples -> last next
+  if bits == 4 && !xbox
+    size = (1 + ((samples - 1) >> 3)) * (channels << 2)
+    last4, next4 = ima_wav4_channel(src, edit dst, lane, channels, size, 0, 2, big)?
+    return last4, next4
+  offset = lane << 2
+  initial = src.u16le[offset]
+  predictor = initial ^ 0x8000
+  index = src[offset + 2]
+  if xbox
+    index = src.u16le[offset + 2]
+  if index > 88 return initial, index
+  dst.u16(big)[0] = initial
+  mask = (1 << bits) - 1
+  bit = 0
+  i = 1
+  while i < samples
+    logical = bit >> 3
+    low = bit & 7
+    octet = wav_byte(..)?
+    if low + bits > 8
+      extra = wav_byte(src, channels, lane, logical + 1)?
+      octet |= extra << 8
+    code = octet >> low & mask
+    if xbox
+      ima_multiply(edit predictor, edit index, code, 3)?
+    else
+      wav_code(edit predictor, edit index, code, bits)?
+    dst.u16(big)[i << 1] = predictor ^ 0x8000
+    bit += bits
+    i += 1
+  return predictor ^ 0x8000, index
