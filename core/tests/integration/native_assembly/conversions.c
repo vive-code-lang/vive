@@ -56,8 +56,13 @@ static void expect(unsigned width, unsigned op, uint64_t bits, int64_t value, in
         return;
     }
 #endif
-#if defined(COMPARE_ABI_ROUNDING) && !defined(VIVE_DISABLE_ASM)
-    if (op == 2) {
+#ifdef COMPARE_ABI_ROUNDING
+#ifdef VIVE_DISABLE_ASM
+    const bool machine_round = false;
+#else
+    const bool machine_round = true;
+#endif
+    if (op == 2 && (machine_round || raised != FE_INVALID)) {
         int flags = fetestexcept(FE_ALL_EXCEPT);
         feclearexcept(FE_ALL_EXCEPT);
         feraiseexcept(FE_DIVBYZERO);
@@ -71,7 +76,8 @@ static void expect(unsigned width, unsigned op, uint64_t bits, int64_t value, in
             memcpy(&input, &bits, sizeof(input));
             value = abi_rint(input);
         }
-        assert(ok && out == (uint64_t)value && flags == fetestexcept(FE_ALL_EXCEPT));
+        assert(ok && out == (uint64_t)value);
+        assert(machine_round ? flags == fetestexcept(FE_ALL_EXCEPT) : (flags & FE_DIVBYZERO) != 0);
         return;
     }
 #endif
