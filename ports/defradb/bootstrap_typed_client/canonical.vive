@@ -169,7 +169,7 @@ fn canonical_query(op, request, edit transfer out) -> size
 # A staged create uses the same genesis and generation image as a single
 # create. It returns the tentative identity without installing a resident row.
 fn canonical_stage_create(layout request:bytes, edit work image transfer out:mutbytes) -> size
-  let first a b parent n ticket copied
+  let first a b parent ticket copied
   bytes.read(command, request, 0, u16be) else malformed
   guard command == 0x0112 else malformed
   invoke natural_genesis(layout, request, work, first, a, b, parent, reason) -> stage, refusal

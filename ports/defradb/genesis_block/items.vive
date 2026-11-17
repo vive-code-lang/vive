@@ -36,7 +36,6 @@ fn cbor_item_room(room value payload) -> rest
   rest = left - payload
 
 private fn cbor_string_at(edit output, cursor major, input:bytes) -> next
-  let remaining start
   room = output.len
   guard cursor <= room
   room -= cursor
@@ -85,7 +84,6 @@ private fn cbor_key_at(output, cursor first count) -> next
 
 # Verify the complete key/value extent before exposing a keyed item's first byte.
 private fn cbor_entry_key(edit output, cursor first count value payload) -> next
-  let rest
   room = output.len
   static for field in [cursor, count]
     guard field <= room
@@ -104,7 +102,6 @@ fn cbor_int_at(edit output, cursor value) -> next
   cbor_head_at(.., 1, magnitude, next) ?
 
 fn cbor_nonce_at(edit output, cursor nonce) -> next
-  let at
   at = cbor_key_at(output, cursor, 56, 6)?
   next = cbor_int_at(edit output, at, nonce)?
 
@@ -144,7 +141,6 @@ fn cbor_cid_at: cbor_signatures
   next = cbor_raw_at(edit output, first, frame)?
 
 fn cbor_heads_at(edit output, cursor count) -> item
-  let array
   array = cbor_key_at(output, cursor, 50, 6)?
   invoke cbor_head_at(output, array, 4, count, item) ?
 

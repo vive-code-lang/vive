@@ -51,7 +51,7 @@ private fn point_boolean(src, at) -> next value
 
 # A zero window needs no bytes. Argument diagnostics precede the field records.
 private fn point_arguments(src, at, edit out, first) -> next flags field_at
-  let pos key kind colon after updated
+  let pos key kind colon updated
   invoke sdl_skip(src, at, current) ?
   ch = src[current]
   cap = out.len

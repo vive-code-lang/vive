@@ -6,7 +6,7 @@ places: word
 arithmetic wrapping
 
 fn natural_entry(edit layout body:bytes, limit, edit at) -> slot kind bits name_at name_size text_at text_size next ! reason:word
-  let width value s k num pos len end tag
+  let pos len
   end = at + 2
   guard end <= limit else malformed
   bytes.load(s, body, at) else malformed
@@ -46,7 +46,7 @@ fn natural_entry(edit layout body:bytes, limit, edit at) -> slot kind bits name_
 # composite at 720. Hash scratch starts at 1104. The 151-byte identity at 1312
 # contains the CID frame, its 59-byte text, the UUID and its 40-byte DocID.
 fn natural_genesis(edit layout body:bytes, edit work:mutbytes) -> first_slot a_size b_size parent_size ! reason:word
-  let slot_a count n kind_a bits_a name_a length_a text_a width_a kind_b bits_b name_b length_b text_b width_b second next end
+  let slot_a kind_a bits_a name_a length_a text_a width_a kind_b bits_b name_b length_b text_b width_b second
   n = body.len
   bytes.load(count, body, 2) else malformed
   guard count <= 2 else malformed

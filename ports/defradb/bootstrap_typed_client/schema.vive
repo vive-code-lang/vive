@@ -3,7 +3,7 @@ places: word
 # Zero permits a declaration. After a schema-less write, 256 retains the
 # dynamic mode permanently. A declared schema uses two kind bits per slot.
 fn declare_schema(current, edit body:bytes, count) -> schema ! reason:word
-  let n at slot kind shift previous
+  let shift
   guard current == 0 else too_late
   n = body.len
   guard count == 4, n == 11 else invalid

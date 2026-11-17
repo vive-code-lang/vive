@@ -5,7 +5,7 @@ places: word
 
 # Write a block map and its LWW delta. The caller appends any predecessor heads.
 fn lww_delta_block(entries, field version data:bytes, priority, edit output:mutbytes) -> written
-  let after_data after_priority after_field rest cursor delta_at data_end priority_end field_end
+  let cursor
   # Fifty-seven fixed bytes cover the maps and keys. Preflight every dynamic item.
   room = output.len
   guard 57 <= room

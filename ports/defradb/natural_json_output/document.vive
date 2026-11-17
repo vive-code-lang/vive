@@ -89,7 +89,6 @@ private fn fields(layout, count first upper, row, aw b bw, edit out, at) -> next
 # A visible op29 payload is deleted | ordinal:u64be | lenA | cborA | lenB | cborB.
 # Empty selections are always missing. A retained row is visible only when requested.
 fn rest_document_with_visibility(layout doc row:bytes, show_deleted, edit out) -> status size
-  let first pos key value
   guard show_deleted <= 1
   n = doc.len
   guard n == 40

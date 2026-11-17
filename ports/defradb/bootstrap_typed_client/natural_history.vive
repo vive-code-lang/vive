@@ -48,7 +48,6 @@ private fn generation_image(first:bytes, a, second:bytes, b, parent:bytes, h, ed
   size = at + p
 
 private fn generation_pack(first:bytes, a, second:bytes, b, parent:bytes, h, edit image) -> value:PackedBytes
-  let n
   n = generation_image(first, a, second, b, parent, h, edit image)?
   invoke packed_from(image, 0, n, value) ?
 
@@ -166,7 +165,7 @@ private fn natural_parent(version old:bytes, count, name_a:bytes, a, name_b:byte
   size = n
 
 fn natural_successor(edit layout command:bytes, edit length count, edit old, edit work image) -> generation:PackedBytes ! reason:word
-  let a name_a len_a next b name_b len_b end mask bit parent next_h ah aw bh bw
+  let a name_a len_a next bit parent next_h ah aw bh bw
   if count == 0
     guard length == 3 else malformed
     natural_composite_only(layout[1,59], old, 1, ..) else unavailable

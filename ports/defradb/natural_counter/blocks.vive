@@ -43,7 +43,7 @@ private fn pn_i64(body:bytes, at end) -> value
 # The stored delta is one signed CBOR integer inside a byte string. The nonce
 # is a separate signed integer. Canonical re-encoding checks the full envelope.
 fn pn_operands(field keys:bytes) -> delta nonce
-  let outer counter data inner end amount at token
+  let outer counter data inner end at
   invoke map_value(field, 0, keys[0,5], outer, end) ?
   drop(end)
   invoke map_value(field, outer, keys[5,7], counter, end) ?

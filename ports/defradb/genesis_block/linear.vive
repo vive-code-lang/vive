@@ -16,13 +16,12 @@ private fn canonical_head(input:bytes, edit frame:mutbytes) -> size
 
 
 fn previous_head_at(edit output:mutbytes, cursor, input:bytes, edit scratch:mutbytes) -> written
-  let width
   width = canonical_head(input, edit scratch)?
   invoke cbor_single_head_at(output, cursor, scratch[0,width], written) ?
 
 # Advance the document independently of the field heights and link just the writes.
 fn updated_links(version old_parent:bytes, document_priority count, name_a frame_a name_b frame_b:bytes, edit parent scratch:mutbytes) -> written
-  let delta_end links
+  let delta_end
   guard document_priority < 0xffffffffffffffff
   next = document_priority +% 1
   invoke composite_delta_block(3, version, next, 1, parent, delta_end) ?

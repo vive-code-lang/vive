@@ -31,7 +31,6 @@ private fn json_hex4(src, at) -> unit
 
 # Decode one UTF-16 escape, including a required low surrogate after a high one.
 private fn json_unicode(src, at) -> next scalar
-  let first second
   first = json_hex4(src, at)?
   pos = at + 4
   high = first - 0xd800
@@ -88,7 +87,7 @@ arithmetic wrapping
 
 # The enclosing document has already checked the raw input's UTF-8.
 fn json_string(src, start, edit dst:mutbytes) -> next width
-  let end point after
+  let end point
   ch = src[start]
   guard ch == 34
   at = start + 1

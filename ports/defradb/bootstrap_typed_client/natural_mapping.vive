@@ -98,7 +98,7 @@ fn natural_mapping_valid(layout)
 
 # Decode one mapped public field without allocating an owned row.
 fn natural_scalar(edit layout, edit slot, edit frame:bytes, edit offset, size) -> kind bits name_at name_size ! reason:word
-  let declared tag payload pos len number k start
+  let declared pos len
   natural_mapping_field(.., declared, pos, len) else outside
   guard size <= 65 else wide
   guard 0 < size else malformed

@@ -30,7 +30,7 @@ private fn record_action(mode op, response:bytes) -> action
   action = 1
 
 private fn dispatch(mode, edit registry:TypedRegistry, edit receipts:slots<PackedBytes>, edit natural:slots<NaturalCollection>, edit body:bytes, edit scratch out:mutbytes) -> size effective
-  let ignored reply
+  let ignored
   bytes.load(version, body, 0) else other
   guard version == 1 else other
   bytes.load(op, body, 1) else other

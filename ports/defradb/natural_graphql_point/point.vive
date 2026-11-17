@@ -8,7 +8,6 @@ places: word
 # Go's inclusive fetcher compares only the current DocID of each status stream.
 # Keep the live stream first on ties. An empty span is an exhausted stream.
 fn point_scan_stream(live retired:bytes) -> stream
-  let order
   live_size = live.len
   retired_size = retired.len
   if live_size == 0

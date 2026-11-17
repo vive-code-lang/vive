@@ -90,7 +90,7 @@ arithmetic wrapping
 
 # Look up a text key in a structurally complete map with unique keys.
 fn map_value(input, at, key:bytes) -> result limit
-  let major count size start order nextpos
+  let major size start order
   major, count, pos = read_head(input, at)?
   guard major == 5
   drop(major)
@@ -110,7 +110,7 @@ fn map_value(input, at, key:bytes) -> result limit
   result = pos
 
 fn array_value(input, at index) -> result limit
-  let major count nextpos
+  let major count
   major, count, pos = read_head(input, at)?
   guard major == 4, index < count
   skip = index
@@ -124,7 +124,7 @@ fn array_value(input, at index) -> result limit
 
 # A field delta's data is a byte string containing exactly one encoded value.
 fn embedded_value(input, at) -> result limit
-  let major size start finish
+  let major size start
   major, size, start = read_head(input, at)?
   guard major == 2
   finish = item_end(input, start)?
@@ -133,7 +133,7 @@ fn embedded_value(input, at) -> result limit
 
 # Tag 42 wraps one byte string containing a zero prefix and one entire CID.
 fn link_frame(input, at) -> start length
-  let major arg pos payload size status version codec hash digest digest_len consumed
+  let major arg pos status version codec hash digest digest_len consumed
   major, arg, pos = read_head(input, at)?
   guard major == 6, arg == 42
   drop(major)

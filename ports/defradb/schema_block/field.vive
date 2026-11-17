@@ -34,7 +34,7 @@ private fn field_token(output, at first stop) -> next
 
 # Field kind chooses zero or one extra property. Governance gates immutable in every kind.
 fn field_prefix(name:bytes, crdt priority governed immutable, previous:bytes, has_kind, edit output) -> next
-  let at delta variant map crdt_at after_crdt name_at after_name after_priority
+  let at delta map after_crdt after_name after_priority
   guard crdt <= 255, governed <= 1, immutable <= 1
   committed = governed & immutable
   fields = 3 +% has_kind +% committed
@@ -58,17 +58,14 @@ fn field_prefix(name:bytes, crdt priority governed immutable, previous:bytes, ha
   next = after_priority
 
 fn field_scalar_at(edit output, at scalar) -> next
-  let value
   value = field_token(output, at, 38, 49)?
   invoke cbor_head_at(output, value, 0, scalar, next) ?
 
 fn field_relative_at(edit output, at relative) -> next
-  let value
   value = field_token(output, at, 49, 60)?
   invoke cbor_int_at(output, value, relative, next) ?
 
 fn field_collection_at(edit output, at, collection_id:bytes) -> next
-  let value
   value = field_token(output, at, 60, 73)?
   invoke cbor_text_at(output, value, collection_id, next) ?
 

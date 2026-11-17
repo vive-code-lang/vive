@@ -50,7 +50,7 @@ private fn definition_delta(previous members, edit output) -> delta
 
 # Field and collection CIDs share the anonymous link encoding and CID text order.
 private fn finish_definition(previous members, edit output, after_delta, edit work identity) -> written
-  let count index_at next text_size
+  let count next text_size
   head_size = previous.len
   if head_size != 0
     after_head = previous_head_at(edit output, after_delta, previous, edit work)?
@@ -77,7 +77,7 @@ private fn finish_definition(previous members, edit output, after_delta, edit wo
   written = size
 
 fn collection_definition(has_name, name:bytes, priority, previous fields:bytes, edit output work identity) -> written
-  let delta variant item name_at after_priority
+  let item after_priority
   guard has_name <= 1
   delta = definition_delta(previous, fields, edit output)?
   variant = collection_token(output, delta, 0, 22)?
@@ -94,7 +94,7 @@ fn collection_definition(has_name, name:bytes, priority, previous fields:bytes, 
 
 # A circular schema group is identified by its collection-version CIDs.
 fn collection_set(priority, previous members, edit output work identity) -> written
-  let delta priority_at after_priority
+  let after_priority
   delta = definition_delta(previous, members, edit output)?
   priority_at = collection_token(output, delta, 27, 43)?
   invoke cbor_priority_at(output, priority_at, priority, after_priority) ?

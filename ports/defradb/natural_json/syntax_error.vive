@@ -83,7 +83,6 @@ private fn syntax_atom(token, out, at) -> next
 # Each ancestor wraps its parseObject/parseArray failure and the failed child.
 # A missing delimiter in the innermost container has no child-value wrapper.
 private fn syntax_context(stack:bytes, depth issue, edit out, at) -> next
-  let end
   i = 0
   pos = at
   again:
@@ -105,7 +104,6 @@ private fn syntax_context(stack:bytes, depth issue, edit out, at) -> next
   next = pos
 
 private fn syntax_reason(src, tail, stack:bytes, depth issue, edit out, at) -> next
-  let pos
   if issue == 1
     token = 7
     goto write
@@ -147,7 +145,7 @@ private fn syntax_tail(src, start, edit work out:mutbytes, at) -> next
 # Return a complete ordinary REST JSON error entity, including the final LF.
 # A valid document, unsupported token error, or short output returns err.
 fn natural_json_syntax_error(src, edit work out:mutbytes) -> written
-  let first tail kind depth issue end
+  let first tail kind depth issue
   size = src.len
   guard size <= 4096
   invoke span_space(src, 0, first) ?

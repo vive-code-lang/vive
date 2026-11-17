@@ -4,7 +4,6 @@ places: word
 arithmetic wrapping
 
 private fn sha1_rotate(edit value count)
-  let left right shift
   left = value << count
   shift = 32 - count
   right = value >> shift
@@ -13,13 +12,11 @@ private fn sha1_rotate(edit value count)
 
 
 private fn sha1_schedule_at(ring:bytes, round, edit value)
-  let offset
   offset = round & 15
   offset <<= 2
   value = ring.u32be[offset]
 
 private fn sha1_schedule(edit ring:mutbytes, edit round value)
-  let index part offset w
   w = 0
   part = 0
   sha1_schedule_at(.., w) ?
@@ -35,14 +32,12 @@ private fn sha1_schedule(edit ring:mutbytes, edit round value)
   value = w
 
 private fn sha1_accumulate(context:mutbytes, offset, edit value)
-  let old
   old = context.u32be[offset]
   value += old
   value &= 0xffffffff
   context.u32be[offset] = value
 
 private fn sha1_round(edit ring:mutbytes, edit round, a, edit b, c d, edit e)
-  let w f k temp
   w = 0
   sha1_schedule(.., w) ?
   if !(round < 20)
@@ -78,7 +73,7 @@ private fn sha1_round(edit ring:mutbytes, edit round, a, edit b, c d, edit e)
   e = temp & 0xffffffff
 
 fn sha1_compress_portable(edit context:mutbytes)
-  let a b c d e round
+  let a b c d e
   read context[0] u32be(a, b, c, d, e)
   # Five rounds rotate the working words back to their original positions.
   round = 0

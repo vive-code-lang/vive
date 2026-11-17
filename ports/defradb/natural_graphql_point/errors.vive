@@ -90,7 +90,6 @@ private fn point_name(name:bytes, quoted, edit out, at) -> next
   next = pos
 
 private fn point_message_object(raw:bytes, edit out) -> written
-  let end
   write out[0] u64be(0x7b226d6573736167) u16be(0x6522)
   out[10] = 58
   end = json_string(raw, edit out, 11)?
@@ -200,7 +199,6 @@ arithmetic wrapping
 # names contains consecutive u16le byte lengths and registered GraphQL names.
 # Preserve the caller's candidate iteration order for tied or irregular sorts.
 fn point_unknown(field parent names:bytes, edit work out) -> written
-  let after
   count = point_suggestions(field, names, edit work)?
   pos = point_literal(0, work, 192)?
   static for (source, offset) in [(field, 1), (parent, 2)]
@@ -247,7 +245,6 @@ fn point_unknown(field parent names:bytes, edit work out) -> written
 # The host has already found a shared response key with different source fields
 # or differing arguments on the same source field.
 fn point_conflict(alias left right:bytes, edit work out) -> written
-  let pos same
   pos = point_literal(8, work, 0)?
   after = point_name(alias, 1, edit work, pos)?
   drop(pos)
@@ -273,7 +270,7 @@ fn point_conflict(alias left right:bytes, edit work out) -> written
 # Argument 1 selects limit and 2 selects offset. A string token is decoded;
 # syntax_quote supplies the GraphQL printer's Go quotes inside the JSON message.
 fn point_int_error(literal:bytes, argument kind, edit work out) -> written
-  let width after copied
+  let copied
   guard 0 < argument, argument <= 2
   name = argument + 19
   if kind == 2

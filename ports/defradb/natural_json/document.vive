@@ -157,7 +157,7 @@ private fn json_emit_field(work:bytes, slot width, edit out:mutbytes, at) -> nex
 # Consume the SDL binder's framed request and emit one framed natural mutation.
 # An empty DocID selects create. A 40-byte DocID selects a multi-field patch.
 fn natural_json_command(bind doc src:bytes, edit work out:mutbytes) -> used
-  let a b after end copied
+  let a b copied
   n = src.len
   guard n <= 4096
   invoke valid_utf8(src) ?

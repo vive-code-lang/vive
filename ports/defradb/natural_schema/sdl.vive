@@ -36,7 +36,6 @@ fn sdl_skip(text, at) -> next
 
 # Natural slot names start with a letter and have at most 31 ASCII characters.
 fn sdl_name(text, at) -> start width
-  let first
   first = sdl_skip(text, at)?
   ch = text[first]
   lower = ch | 32
@@ -60,7 +59,6 @@ fn sdl_name(text, at) -> start width
   return first, count
 
 fn sdl_punct(text, at expected) -> next
-  let pos
   pos = sdl_skip(text, at)?
   ch = text[pos]
   guard ch == expected
@@ -154,7 +152,7 @@ fn sdl_unresolved_kind(name)
 
 # Read the common type keyword, available collection name and opening brace.
 fn sdl_collection_header(text, at) -> name_at name_len next
-  let keyword width name length body:word
+  let keyword width name length:word
   keyword, width = sdl_name(text, at)?
   guard width == 4
   key = text.u32be[keyword]
@@ -168,7 +166,7 @@ fn sdl_collection_header(text, at) -> name_at name_len next
 
 # Read field and kind names without resolving the kind in a collection registry.
 fn sdl_field_tokens(text, at) -> field_at field_len kind_at kind_len
-  let colon name length kind width:word
+  let name length kind width:word
   name, length = sdl_name(text, at)?
   invoke sdl_available(text[name,length], 128) ?
   pos = name + length
@@ -179,7 +177,7 @@ fn sdl_field_tokens(text, at) -> field_at field_len kind_at kind_len
 # The end of the input marks an absent second field. Retaining field starts
 # lets the error renderer inspect a single slot after validating the declaration.
 fn sdl_declaration_layout(text, at) -> next name_at name_len first second
-  let fa fw ka kw after fb bw kb tw same name length stop:word
+  let fa fw ka kw fb bw kb tw same name length:word
   size = text.len
   guard size <= 4096
   name, length, pos = sdl_collection_header(text, at)?

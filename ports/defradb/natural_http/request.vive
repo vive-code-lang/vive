@@ -48,7 +48,6 @@ private fn http_word(text, first width fold) -> same
 
 # Return the first byte of the body, or zero while the header is incomplete.
 private fn http_head_end(wire) -> end
-  let lf
   size = wire.len
   start = 0
   scan:
@@ -77,7 +76,7 @@ private fn http_method(text) -> method
 
 # The natural store uses the lowercase versioned UUID emitted by genesis_identity.
 private fn http_route(line collection, stock) -> method action id_at id_len show_deleted selector_at selector_len
-  let stop same op name match
+  let same op name match
   size = line.len
   stop = byte_find(line, 0, 32)?
   invoke http_method(line[0,stop], op) ?
@@ -171,7 +170,6 @@ private fn http_token_byte(ch)
 
 # Locate and validate the name and the trimmed value of one field line.
 private fn http_field(line) -> colon value_at value_len
-  let split
   size = line.len
   split = byte_find(line, 0, 58)?
   guard 0 < split, split < size
@@ -253,7 +251,7 @@ private fn http_host(host:bytes)
 # Parse framing fields once the entire head is available. This profile
 # accepts one Host, at most one Content-Length and no Transfer-Encoding.
 private fn http_body_length(header:bytes, start method) -> length
-  let lf name val count same next n
+  let name val count same next n
   at = start
   host = 0
   has_length = 0
@@ -304,7 +302,7 @@ private fn http_body_length(header:bytes, start method) -> length
 # A zero method is a valid incomplete prefix. Completed requests return
 # borrowed offsets into wire. A malformed or overlong request returns err.
 private fn http_decode(wire collection, stock) -> method id_at id_len body_at body_len show_deleted selector_at selector_len
-  let head lf op action id ids visible selector width body
+  let op action id ids visible selector width body
   size = wire.len
   guard size <= 12288
   head = http_head_end(wire)?
@@ -516,7 +514,7 @@ fn natural_http_query_name(text, out:mutbytes) -> written
 
 # Point document paths use the stock route and the collection in that path.
 private fn http_registry_route(line) -> method action id_at id_len show_deleted selector_at selector_len collection_at collection_len
-  let space op same name width
+  let op same name width
   space = byte_find(line, 0, 32)?
   invoke http_method(line[0,space], op) ?
   path = space + 1
@@ -580,7 +578,7 @@ private fn http_registry_route(line) -> method action id_at id_len show_deleted 
   selector_len = count
 
 fn natural_http_dynamic_request(wire) -> method id_at id_len body_at body_len show_deleted selector_at selector_len collection_at collection_len
-  let head lf op action id ids visible selector width name name_len body
+  let op action id ids visible selector width name name_len body
   size = wire.len
   guard size <= 12288
   head = http_head_end(wire)?

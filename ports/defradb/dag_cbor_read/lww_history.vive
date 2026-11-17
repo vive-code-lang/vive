@@ -33,7 +33,7 @@ private fn lww_literal(input, at first stop) -> next
 
 # Data stays opaque. Metadata text takes the ASCII subset of valid UTF-8.
 private fn lww_string_end(input, at kind) -> next
-  let major length pos
+  let major length
   major, length, pos = read_head(input, at)?
   guard major == kind
   room = input.len - pos
@@ -49,7 +49,7 @@ private fn lww_string_end(input, at kind) -> next
 # Return a priority and, for a linear update, the range of its predecessor's CID.
 # A refusal hands the original bytes back to the typed Rust decoder.
 fn lww_history(input) -> priority head_start head_length
-  let major count at data data_end priority_at value priority_end field field_end version version_end link frame length
+  let major count at value priority_end frame length
   major, count, at = read_head(input, 0)?
   guard major == 5
   drop(major)

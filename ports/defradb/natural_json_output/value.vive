@@ -36,7 +36,6 @@ signature string_signature(text:bytes, edit out, at) -> next
 arithmetic wrapping
 
 fn json_string_content: string_signature
-  let after
   n = text.len
   pos = at
   i = 0
@@ -84,7 +83,6 @@ fn json_string_content: string_signature
   next = pos
 
 fn json_string: string_signature
-  let endpos
   valid_utf8(text)?
   out[at] = 34
   start = at + 1
@@ -139,7 +137,7 @@ fn json_boolean(flag, out, at) -> next
   next = endpos + 1
 
 fn json_scalar_value(declared, data:bytes, edit out, at) -> next
-  let major argument payload
+  let major payload
   width = data.len
   major, argument, payload = read_head(data, 0)?
   if declared != 3

@@ -21,7 +21,6 @@ places out:mutbytes
 arithmetic wrapping
 
 fn graphql_name(src, at) -> first width
-  let start
   start = sdl_skip(src, at)?
   pos = start
   scan:
@@ -61,7 +60,7 @@ private fn graphql_word(name:bytes) -> code
   code = 0
 
 fn graphql_selection(src, at) -> key width field field_width next
-  let start size pos
+  let start size
   start, size = graphql_name(src, at)?
   after = start + size
   pos = sdl_skip(src, after)?
@@ -96,7 +95,7 @@ fn graphql_open_gap(out, at end width)
     out[to] = ch
 
 fn graphql_operation(src selector:bytes) -> open
-  let at pos name size keyword operation operation_width same
+  let name size keyword operation operation_width same
   selector_width = selector.len
   at = sdl_skip(src, 0)?
   ch = src[at]
@@ -120,14 +119,13 @@ fn graphql_operation(src selector:bytes) -> open
   open = at + 1
 
 fn graphql_operation_end(src, at)
-  let close end
   close = sdl_punct(src, at, 125)?
   end = sdl_skip(src, close)?
   size = src.len
   guard end == size
 
 fn graphql_document_id(src, at, edit out) -> next empty
-  let start end size integer_end
+  let end size integer_end
   start = sdl_skip(src, at)?
   ch = src[start]
   if ch == 34
@@ -149,7 +147,7 @@ fn graphql_document_id(src, at, edit out) -> next empty
   return end, 1
 
 private fn graphql_envelope(json:bytes, edit work:mutbytes) -> query operation status
-  let span kind tail pos key_end key_width code colon value value_end value_kind child
+  let span kind tail pos key_end key_width code value value_end value_kind child
   n = json.len
   json_value_span(json, 0, work, span, kind) else malformed
   invoke span_space(json, span, tail) ?

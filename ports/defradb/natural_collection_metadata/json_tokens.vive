@@ -53,7 +53,7 @@ end
 places: word
 
 fn metadata_literal(token, out:mutbytes, at) -> next
-  let first octet
+  let octet
   invoke metadata_offsets(token, =>, first) ?
   stop = token +% 1
   invoke metadata_offsets(stop) ?

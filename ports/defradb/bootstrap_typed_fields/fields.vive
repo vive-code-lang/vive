@@ -22,7 +22,7 @@ fn field_boolean(edit flag) -> field:Field
   return Boolean(move value)
 
 private fn packed_field(edit src:bytes) -> field:Field
-  let size, text:PackedBytes
+  let text:PackedBytes
   size = src.len
   invoke packed_from(src, 0, size, text) ?
   return Text(move text)

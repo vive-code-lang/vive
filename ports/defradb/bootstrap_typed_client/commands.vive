@@ -24,7 +24,6 @@ arithmetic wrapping
 
 # Build the entire replacement before publishing it to the collection.
 private fn read_document(edit schema, edit body) -> doc:TypedDocument ! reason:word
-  let size i slot width code cap
   size = body.len
   i = 3
   cap = 4

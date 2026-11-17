@@ -33,24 +33,21 @@ private fn composite_token(output, at start size) -> next
 
 # Child frames come from CIDv1(DAG-CBOR, SHA2-256) of a field block.
 fn cbor_named_link_at(edit output, at, name frame:bytes) -> next
-  let item frame_end name_at
   item = composite_token(output, at, 25, 6)?
   frame_end = cbor_cid_at(edit output, item, frame)?
   name_at = composite_token(output, frame_end, 31, 5)?
   next = cbor_text_at(edit output, name_at, name)?
 
 fn cbor_links_at(edit output, cursor count) -> item
-  let array
   array = composite_token(output, cursor, 19, 6)?
   invoke cbor_head_at(output, array, 4, count, item) ?
 
 private fn two_links(edit output, at, name_a frame_a name_b frame_b) -> next
-  let middle
   middle = cbor_named_link_at(edit output, at, name_a, frame_a)?
   next = cbor_named_link_at(edit output, middle, name_b, frame_b)?
 
 fn composite_delta_block(entries, version:bytes, priority status, edit output) -> written
-  let start delta status_at after_status after_priority
+  let start after_status
   invoke cbor_head_at(output, 0, 5, entries, start) ?
   delta = cbor_delta_key_at(edit output, start)?
   status_at = composite_token(output, delta, 0, 19)?
@@ -73,7 +70,6 @@ fn document_cid_order(a b:bytes, edit work:mutbytes) -> order
 # Lexical CID text is the primary block-link order in both original databases.
 # Rust orders equal CIDs by name. Distinct LWW fields have distinct child CIDs.
 fn composite_links(edit output, cursor count, name_a frame_a name_b frame_b, edit order_work:mutbytes) -> written
-  let at order name_order
   if count == 1
     return composite_one_link(edit output, cursor, name_a, frame_a)?
   guard count == 2

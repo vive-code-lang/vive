@@ -59,7 +59,7 @@ private fn field_bonus(conditions:bytes, field) -> covered bonus
 # overflow, at 10 - position. The caller observes that subtraction under its
 # own overflow-check setting. The remaining score always follows wrapping u32.
 private fn index_shape(fields conditions:bytes, unique) -> score wide
-  let eligible match_result bonus_result
+  let match_result bonus_result
   size = fields.len
   value = 0
   overflow = 0

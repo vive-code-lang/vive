@@ -96,7 +96,7 @@ fn record_envelope(edit row:mutbytes, position replay)
 
 # Locate any historic body. Zero width means absent; body starts are absolute.
 fn store_body(past, count, key:bytes) -> at width
-  let c start size same
+  let start size same
   store_size(past, count)?
   n = key.len
   guard n == 36

@@ -78,7 +78,7 @@ arithmetic wrapping
 # Append fmt.Sprintf("%q", text) inside an already-open Go JSON string.
 # The Go quotes around the fragment are included and escaped for JSON.
 fn syntax_quote(text:bytes, edit out:mutbytes, at) -> next
-  let scalar after printable copied
+  let scalar copied
   size = text.len
   out.u16be[at] = 0x5c22
   pos = at + 2

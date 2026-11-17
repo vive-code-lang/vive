@@ -47,7 +47,7 @@ private fn reply_text(first stop, out, at) -> next
   next = pos
 
 private fn id_entity(first stop tail tail_end, id:bytes, edit out) -> written
-  let at copied
+  let copied
   n = id.len
   guard n == 40
   at = reply_text(first, stop, out, 0)?
