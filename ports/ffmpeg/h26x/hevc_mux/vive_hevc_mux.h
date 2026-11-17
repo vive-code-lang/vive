@@ -9,11 +9,9 @@
 bool ff_vive_hmux_init(uint64_t job, uint64_t version, uint64_t width, uint64_t compatibility, uint64_t constraints, uint64_t segment);
 bool ff_vive_hmux_profile(uint64_t job, uint64_t space, uint64_t tier, uint64_t id, uint64_t compatibility, uint64_t constraints, uint64_t level);
 bool ff_vive_hmux_layout(uint64_t job, uint64_t segment, uint64_t parallel, uint64_t chroma, uint64_t luma, uint64_t depth, uint64_t rate, uint64_t constant, uint64_t layers, uint64_t nested, uint64_t width);
-bool ff_vive_hmux_bits(uint64_t job, uint64_t *status);
-bool ff_vive_hmux_take(uint64_t job, uint64_t width, uint64_t *value);
-bool ff_vive_hmux_cursor(uint64_t job, uint64_t *at, uint64_t *signed_remaining);
-bool ff_vive_hmux_advance(uint64_t job, uint64_t bytes);
-bool ff_vive_hmux_open_unit(uint64_t job, uint64_t pos, uint64_t length, uint64_t *status, uint64_t *type, uint64_t *layer);
+bool ff_vive_hmux_arrays(uint64_t job, uint64_t flags, uint64_t *status);
+bool ff_vive_hmux_open_unit(uint64_t job, uint64_t pos, uint64_t length, uint64_t header_bits,
+                           uint64_t *status, uint64_t *wire);
 bool ff_vive_hmux_release_unit(uint64_t job);
 bool ff_vive_hmux_alpha(uint64_t job, uint64_t *layer);
 bool ff_vive_hmux_reserve(uint64_t job, uint64_t slot, uint64_t *status, uint64_t *at);
@@ -36,6 +34,8 @@ bool ff_vive_hmux_dyn_close(uint64_t job);
 bool ff_vive_hmux_invalid(uint64_t *status);
 bool vive_hevc_mux_group(uint64_t declared, uint64_t *group);
 bool vive_hevc_mux_units(const uint8_t *src, size_t length, uint64_t job, uint64_t flags, uint64_t collect, uint64_t *status, uint64_t *filtered);
+bool vive_hevc_mux_arrays(const uint8_t *src, size_t readable, uint64_t job, uint64_t flags,
+                          uint64_t length, uint64_t limit, uint64_t *status);
 bool vive_hevc_mux_configuration(const uint8_t *src, size_t length, uint64_t job, uint64_t flags, uint64_t *status);
 bool vive_hevc_mux_sample(uint64_t job, uint64_t filter, uint64_t *status, uint64_t *filtered);
 bool vive_hevc_mux_sample_buffer(uint64_t job, uint64_t filter, uint64_t *status);
