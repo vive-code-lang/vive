@@ -3245,5 +3245,14 @@
       "bytes": 5876,
       "source_revision": "05c8773435f4444f39c76ec30e01cbaf4c617c2b"
     }
+  ],
+  "logical-surface-branches-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-branches-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 51186,
+      "source_revision": "2bfd13ad3310c022a57953f8b443e732f100a526"
+    }
   ]
 }
