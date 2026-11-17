@@ -1,0 +1,100 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# HEVC transform and prediction boundary strengths, from FFmpeg's HEVC filter.
+# Copyright 2012–2013 Guillaume Martres, 2013 Seppo Tomperi and Wassim Hamidouche.
+places: word
+arithmetic wrapping
+
+extern c pred tab index -> flags = ff_vive_hbs_pred
+extern c motion tab index refs list -> picture x y = ff_vive_hbs_motion
+extern c neighbor_refs frame x y -> refs = ff_vive_hbs_refs
+
+# Signed motion components can differ by at most three quarter-samples.
+private fn matches ap ax ay bp bx by
+  guard ap == bp, ax - bx + 3 <= 6, ay - by + 3 <= 6
+
+private fn inter tab curr other refs neighbors cur_flags other_flags -> strength
+  if cur_flags != 3 && other_flags != 3
+    ca = if (cur_flags & 1) != 0 then 0 else 1
+    cb = if (other_flags & 1) != 0 then 0 else 1
+    ap, ax, ay = motion(tab, curr, refs, ca)?
+    bp, bx, by = motion(tab, other, neighbors, cb)?
+    matches ap ax ay bp bx by else different
+    return 0
+  guard cur_flags == 3, other_flags == 3 else different
+  a0, ax0, ay0 = motion(tab, curr, refs, 0)?
+  a1, ax1, ay1 = motion(tab, curr, refs, 1)?
+  b0, bx0, by0 = motion(tab, other, neighbors, 0)?
+  b1, bx1, by1 = motion(tab, other, neighbors, 1)?
+  # Both lists predict the same samples if either pairing matches. When the
+  # reference pictures repeat, the vectors decide which pairing succeeds.
+  matches a0 ax0 ay0 b0 bx0 by0 else swapped
+  matches a1 ax1 ay1 b1 bx1 by1 else swapped
+  return 0
+  swapped:
+  matches a0 ax0 ay0 b1 bx1 by1 else different
+  matches a1 ax1 ay1 b0 bx0 by0 else different
+  return 0
+  different:
+  return 1
+
+private fn row_index x y shift width -> index
+  return (x >> shift) + (y >> shift) * width
+
+# Walk one edge at four-luma-sample intervals. (dx,dy) points along the
+# edge. Its transposition points across the edge from the neighbor to us.
+private fn edge tab refs neighbors:word cbf:bytes edit dst:mutbytes x y dx dy size outer pu_log tu_log pu_width tu_width bs_width
+  i = 0
+  while i < size
+    px = x + i * dx
+    py = y + i * dy
+    nx = px - dy
+    ny = py - dx
+    ci = row_index(px, py, pu_log, pu_width)?
+    ni = row_index(nx, ny, pu_log, pu_width)?
+    cf = pred(tab, ci)?
+    nf = pred(tab, ni)?
+    if outer != 0
+      if cf == 0 || nf == 0
+        bs = 2
+        goto write
+      ct = row_index(px, py, tu_log, tu_width)?
+      nt = row_index(nx, ny, tu_log, tu_width)?
+      cq = cbf[ct]
+      nq = cbf[nt]
+      if (cq | nq) != 0
+        bs = 1
+        goto write
+    bs = inter(tab, ci, ni, refs, neighbors, cf, nf)?
+    write:
+    pos = (px + py * bs_width) >> 2
+    dst[pos] = bs
+    i += 4
+
+private fn plane tab frame refs:word cbf:bytes edit dst:mutbytes x y dx dy axis size ctb pu_log tu_log pu_width tu_width bs_width flags slice_allowed tile_allowed inner
+  if axis != 0 && (axis & 7) == 0
+    if (axis & (ctb - 1)) == 0
+      if (flags & 1) != 0 && slice_allowed == 0
+        goto inside
+      if (flags & 2) != 0 && tile_allowed == 0
+        goto inside
+    neighbors = refs
+    if (flags & 1) != 0
+      neighbors = neighbor_refs(frame, x - dy, y - dx)?
+    edge(tab, refs, neighbors, cbf, edit dst, x, y, dx, dy, size, 1, pu_log, tu_log, pu_width, tu_width, bs_width)?
+  inside:
+  if inner != 0
+    offset = 8
+    while offset < size
+      edge(tab, refs, refs, cbf, edit dst, x + dy * offset, y + dx * offset, dx, dy, size, 0, pu_log, tu_log, pu_width, tu_width, bs_width)?
+      offset += 8
+
+fn hevc_boundary_strengths tab frame refs:word cbf:bytes edit horizontal vertical:mutbytes x0 y0 log_size pu_log tu_log ctb_log pu_width tu_width bs_width flags slice_allowed tile_allowed
+  start = row_index(x0, y0, pu_log, pu_width)?
+  flag = pred(tab, start)?
+  inner = 0
+  if log_size > pu_log && flag != 0
+    inner = 1
+  size = 1 << log_size
+  ctb = 1 << ctb_log
+  plane(tab, frame, refs, cbf, edit horizontal, x0, y0, 1, 0, y0, size, ctb, pu_log, tu_log, pu_width, tu_width, bs_width, flags >> 2, slice_allowed, tile_allowed, inner)?
+  plane(tab, frame, refs, cbf, edit vertical, x0, y0, 0, 1, x0, size, ctb, pu_log, tu_log, pu_width, tu_width, bs_width, flags, slice_allowed, tile_allowed, inner)?
