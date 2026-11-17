@@ -2,6 +2,12 @@
 import scan.vive
 import ../../../../core/std/bit_packer.vive
 
+fragment ReadFloatParts(source)
+  invoke read_u32_order source at big bits ?
+  mant = bits & 0x7fffff
+  exp = bits >> 23 & 255
+  sign = bits >> 31
+
 places: word
 
 # The WavPack representation carries a signed integer approximation in the
@@ -32,10 +38,7 @@ places dst:mutbytes
 
 private fn float_peak plane:bytes at big edit maximum crc
   let bits
-  invoke read_u32_order plane at big bits ?
-  mant = bits & 0x7fffff
-  exp = bits >> 23 & 255
-  sign = bits >> 31
+  expand ReadFloatParts(plane)
   crc *%= 27
   crc = crc +% (mant *% 9) +% exp *% 3 +% sign & 0xffffffff
   if exp != 255
@@ -45,10 +48,7 @@ private fn float_peak plane:bytes at big edit maximum crc
 # The format flags separately record exceptions and encoded zeroes.
 private fn float_normalize edit plane:mutbytes at big maximum edit seen marks magnitude
   let bits value shift
-  invoke read_u32_order plane at big bits ?
-  mant = bits & 0x7fffff
-  exp = bits >> 23 & 255
-  sign = bits >> 31
+  expand ReadFloatParts(plane)
   value, shift = float_value(mant, exp, maximum)?
   if exp == 255
     marks |= 32
@@ -134,10 +134,7 @@ arithmetic checked
 
 private fn bits src:bytes at big mode maximum edit dst edit writer, measure edit total
   let bits value shift
-  invoke read_u32_order src at big bits ?
-  mant = bits & 0x7fffff
-  exp = bits >> 23 & 255
-  sign = bits >> 31
+  expand ReadFloatParts(src)
   value, shift = value(mant, exp, maximum)?
   if exp == 255
     if !mant

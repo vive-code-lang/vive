@@ -2,6 +2,11 @@ import ../../core/std/bit_reader.vive
 import ../../core/std/byte_io.vive
 import flac_layout.vive
 
+fragment UpdateCrcLane(tableOffset, lane)
+  read src[edit p] u8(lane)
+  lane +%= tableOffset
+  crc16_slice(edit lane)?
+
 places: word
 
 places src:bytes
@@ -140,21 +145,11 @@ fn crc16 src start stop seed -> out
     read src[edit p] u8(octet)
     lane6 = (acc & 255 ^ octet) +% 0x600
     crc16_slice(edit lane6)?
-    read src[edit p] u8(lane5)
-    lane5 +%= 0x500
-    crc16_slice(edit lane5)?
-    read src[edit p] u8(lane4)
-    lane4 +%= 0x400
-    crc16_slice(edit lane4)?
-    read src[edit p] u8(lane3)
-    lane3 +%= 0x300
-    crc16_slice(edit lane3)?
-    read src[edit p] u8(lane2)
-    lane2 +%= 0x200
-    crc16_slice(edit lane2)?
-    read src[edit p] u8(lane1)
-    lane1 +%= 0x100
-    crc16_slice(edit lane1)?
+    expand UpdateCrcLane(0x500, lane5)
+    expand UpdateCrcLane(0x400, lane4)
+    expand UpdateCrcLane(0x300, lane3)
+    expand UpdateCrcLane(0x200, lane2)
+    expand UpdateCrcLane(0x100, lane1)
     read src[edit p] u8(lane0)
     crc16_slice(edit lane0)?
     acc = lane7 ^ lane6 ^ lane5 ^ lane4 ^ lane3 ^ lane2 ^ lane1 ^ lane0

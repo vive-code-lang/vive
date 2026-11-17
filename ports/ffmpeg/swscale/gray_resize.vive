@@ -1,5 +1,13 @@
 import weights.vive
 
+fragment AccumulateWeightedByte()
+  value = samples & 255
+  sext coeff weights 16
+  value *%= coeff
+  sum +%= value
+  samples >>= 8
+  weights >>= 16
+
 places: word
 
 # A gray sample enters the vertical filter with seven (8-bit) or three
@@ -181,24 +189,9 @@ private fn gray8_pack edit plan:owner dw pitch groups
 arithmetic checked
 
 private fn gray8_dot4(edit samples weights sum)
-  value = samples & 255
-  sext coeff weights 16
-  value *%= coeff
-  sum +%= value
-  samples >>= 8
-  weights >>= 16
-  value = samples & 255
-  sext coeff weights 16
-  value *%= coeff
-  sum +%= value
-  samples >>= 8
-  weights >>= 16
-  value = samples & 255
-  sext coeff weights 16
-  value *%= coeff
-  sum +%= value
-  samples >>= 8
-  weights >>= 16
+  expand AccumulateWeightedByte()
+  expand AccumulateWeightedByte()
+  expand AccumulateWeightedByte()
   value = samples & 255
   sext coeff weights 16
   value *%= coeff

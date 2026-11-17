@@ -3,6 +3,21 @@ import ../../tiled_slice.vive
 
 import row.vive
 
+fragment DecodeRgbTriplet(first, third, second)
+  a = src.u64le[s]
+  b = src.u32le[s +% 8]
+  first = a & 0xffffff
+  second = a >> 24 & 0xffffff
+  third = a >> 48
+  t = b & 255
+  t <<%= 16
+  third ^= t
+
+fragment ReadPackedRow(low, high)
+  low = src.u64le[s]
+  high = src.u64le[s + 8]
+  s += srcStep
+
 places: word
 
 places src:bytes
@@ -78,44 +93,16 @@ private fn square4_3: square8_1_signature
   d = d0 +% dstStep *% 3
   step = 0 -% dstStep
   unpack:
-  a = src.u64le[s]
-  b = src.u32le[s +% 8]
-  b0_0 = a & 0xffffff
-  b0_1 = a >> 24 & 0xffffff
-  b0_2 = a >> 48
-  t = b & 255
-  t <<%= 16
-  b0_2 ^= t
+  expand DecodeRgbTriplet(b0_0, b0_2, b0_1)
   b0_3 = b >> 8
   s +%= srcStep
-  a = src.u64le[s]
-  b = src.u32le[s +% 8]
-  b1_0 = a & 0xffffff
-  b1_1 = a >> 24 & 0xffffff
-  b1_2 = a >> 48
-  t = b & 255
-  t <<%= 16
-  b1_2 ^= t
+  expand DecodeRgbTriplet(b1_0, b1_2, b1_1)
   b1_3 = b >> 8
   s +%= srcStep
-  a = src.u64le[s]
-  b = src.u32le[s +% 8]
-  b2_0 = a & 0xffffff
-  b2_1 = a >> 24 & 0xffffff
-  b2_2 = a >> 48
-  t = b & 255
-  t <<%= 16
-  b2_2 ^= t
+  expand DecodeRgbTriplet(b2_0, b2_2, b2_1)
   b2_3 = b >> 8
   s +%= srcStep
-  a = src.u64le[s]
-  b = src.u32le[s +% 8]
-  b3_0 = a & 0xffffff
-  b3_1 = a >> 24 & 0xffffff
-  b3_2 = a >> 48
-  t = b & 255
-  t <<%= 16
-  b3_2 ^= t
+  expand DecodeRgbTriplet(b3_0, b3_2, b3_1)
   b3_3 = b >> 8
   static for (source, target, value, field) in [(b1_0, b0_0, b2_0, b3_0), (b1_1, b0_1, b2_1, b3_1), (b1_2, b0_2, b2_2, b3_2)]
     a = source <<% 24
@@ -148,15 +135,9 @@ private fn square4_4: square8_1_signature
   d = d0 + dstStep * 3
   step = 0 - dstStep
   unpack:
-  g0_0 = src.u64le[s]
-  g0_1 = src.u64le[s + 8]
-  s += srcStep
-  g1_0 = src.u64le[s]
-  g1_1 = src.u64le[s + 8]
-  s += srcStep
-  g2_0 = src.u64le[s]
-  g2_1 = src.u64le[s + 8]
-  s += srcStep
+  expand ReadPackedRow(g0_0, g0_1)
+  expand ReadPackedRow(g1_0, g1_1)
+  expand ReadPackedRow(g2_0, g2_1)
   g3_0 = src.u64le[s]
   g3_1 = src.u64le[s + 8]
   static for (source, target) in [(g0_0, g1_0), (g0_1, g1_1), (g2_0, g3_0), (g2_1, g3_1)]
