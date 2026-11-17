@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import codebooks.vive
+import ../bitstream/vlc_lengths.vive
+places: word
+arithmetic wrapping
+
+# Book 0 is the first intra row; 1..90 predict one intra mode, 91..110
+# predict pairs, and 111..123 encode P- and B-picture macroblock types.
+private fn shape id -> offset count width paired
+  if id == 0 return 0, 16, 7, 0
+  if id <= 90 return 16 + (id - 1) * 9, 9, 7, 0
+  if id <= 110 return 826 + (id - 91) * 81, 81, 9, 1
+  if id <= 117 return 2446 + (id - 111) * 8, 8, 7, 0
+  return 2502 + (id - 118) * 7, 7, 6, 0
+
+fn rv40_tables edit cells bases records:mutbytes big -> used
+  finish = 0
+  for id in 0..124
+    bases.u32le[id * 4] = finish
+    if id == 0 || id > 90 || (id % 10) != 0
+      offset, count, width, paired = shape(id)?
+      for n in 0..count
+        record = rv40_codeword[offset + n]
+        symbol = record & 255
+        if paired
+          a, b = symbol >> 4, symbol & 15
+          symbol = if big then (a << 8) | b else (b << 8) | a
+        records.u16le[4 * n] = symbol
+        records[4 * n + 2] = record >> 8
+      finish = ff_vlc_build2(records, edit cells, finish, count, width, big)?
+  return finish
