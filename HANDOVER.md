@@ -14,7 +14,7 @@ one-take-owner/scalar-extra and stored-nominal rules remain. Bound arguments,
 helper targets/chains, incoming owning sums and native owning entries stay
 excluded. [Contract and qualification](surface/tests/modules/public-owning-returns/ALIASES.json)
 
-Peer production checkpoint: All 682 production roots admit at `b3d8c2c3c`. The eligible corpus uses 642,785 Surface tokens against 846,883 Core (1.3175×), leaving 219,344 to reach 2×. The sixteen design examples use 3,911 / 7,962 (2.04×). Complete call frames at 838 sites in 225 modules retain identical checked instructions and generated C for all 36 standard workers. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#complete-frames-at-statement-calls)
+Peer production checkpoint: All 682 production roots admit at `0c8d8e970`. The eligible corpus uses 640,400 Surface tokens against 846,883 Core (1.3224×), leaving 216,959 to reach 2×. The sixteen design examples use 3,911 / 7,962 (2.04×). All 409 modules migrated to parallel scalar binding retain identical checked instructions. The 36 standard workers reproduce their prior C. [Corpus](surface/design/token-syntax/README.md) · [Measurements](benchmarks/results/2026-11-16-surface-protocols/README.md#parallel-scalar-bindings)
 
 All five developer tools build at `fe3a44bec` (actual/supervisor0,185.264s).
 At that same source pin,64 focused methods pass normal and optimized Python;

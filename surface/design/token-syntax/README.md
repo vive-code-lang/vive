@@ -6,13 +6,13 @@ The target is **at most 423,441 authored tokens** across the 682 physical produc
 
 ## Production measurements
 
-At the [production revision](https://github.com/vive-code-lang/vive/tree/b3d8c2c3cbbf613b6ae78b1b362ce8de2a13e752), the eligible corpus uses **642,785 tokens**, or **1.3175×** as compact as Core. Reaching 2× requires removing **219,344 more tokens**. All 682 roots pass admission. Every paired procedure uses a logical Surface declaration. The 16 design-sample modules take 3,911 tokens against 7,962 in Core, or 2.04×.
+At the [production revision](https://github.com/vive-code-lang/vive/tree/0c8d8e97015214cb4816125714f7a8cfd8b538cd), the eligible corpus uses **640,400 tokens**, or **1.3224×** as compact as Core. Reaching 2× requires removing **216,959 more tokens**. All 682 roots pass admission. Every paired procedure uses a logical Surface declaration. The 16 design-sample modules take 3,911 tokens against 7,962 in Core, or 2.04×.
 
 | Production files | Files | Core tokens | Surface tokens |
 | --- | ---: | ---: | ---: |
-| Stdlib | 136 | 194,810 | 142,916 |
-| DefraDB | 139 | 125,247 | 96,480 |
-| FFmpeg | 407 | 526,826 | 403,389 |
+| Stdlib | 136 | 194,810 | 142,597 |
+| DefraDB | 139 | 125,247 | 96,191 |
+| FFmpeg | 407 | 526,826 | 401,612 |
 
 Run `python3 surface/design/token-syntax/count.py --working-tree` to reproduce the count. It charges both shared transpose modules once across their importers, including their 1,742 eligible tokens. Direct calls now introduce typed result places. The 1,024-call compiler workload took 69.07 ms with inferred destinations and 71.31 ms with explicit local bindings. Scoped record bindings reproduced their explicit Core instructions in all 56 migrated modules. G.711, CRC and retained FFV1 row exports reproduced native objects on both targets. The 21-name schema registry matched 31,755 observations per host and improved all 18 timed comparisons on both hosts. The three HTTP parsers ran 24 paired blocks for complete, rejected and mixed requests per host. [Runtime, compile time and rebuild time](../../../benchmarks/results/2026-11-16-surface-protocols/README.md)
 

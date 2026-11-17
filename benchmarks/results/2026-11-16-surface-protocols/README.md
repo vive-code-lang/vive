@@ -322,3 +322,11 @@ Production removed redundant physical-call markers at **838 sites in 225 modules
 On M5 Max, 12 paired fresh-process measurements per size checked 64, 256 and 1,024 partial-result calls. Median explicit/ordinary call times in milliseconds were **28.45/28.90**, **36.67/37.19** and **70.68/72.05**. The extra 1.37 ms in the largest compiler workload is separate from native execution.
 
 The eligible corpus uses **642,785 / 846,883 tokens (1.3175×)**. Reaching 2× requires **219,344 fewer tokens**. The 16 design examples use **3,911 / 7,962 (2.04×)**. Restore the checked-code and compiler receipts with `python3 scripts/artifacts.py restore logical-surface-complete-frames-20261117 --from release`.
+
+## Parallel scalar bindings
+
+At [0c8d8e970](https://github.com/vive-code-lang/vive/tree/0c8d8e97015214cb4816125714f7a8cfd8b538cd), scalar expression tuples introduce locals in the same scope as ordinary assignments. Code on opposite sides of a branch can initialize the same destinations before a join. The frontend parses the first right-hand expression to distinguish a single call returning several values from a tuple of word expressions. The native caller exercised both branches, a generic call with two type arguments, and a comparison followed by another tuple element.
+
+The migration expressed **3,962 independent assignments as 1,577 tuples** across **409 modules**. The original trial found branch-local destinations that became unavailable after a join. After correcting scope, all 409 modules reproduced their checked instructions, slot types, ownership states and ordered unwind actions. The threaded recode driver used its maintained frame-binding fixture. All 682 roots passed and all 36 standard workers retained identical generated C across 117 cases.
+
+The eligible corpus uses **640,400 / 846,883 tokens (1.3224×)**, still **216,959 tokens** above the 2× budget. The 16 original design examples use **3,911 / 7,962 (2.04×)**. Restore the per-module observations with `python3 scripts/artifacts.py restore logical-surface-scalar-tuples-20261117 --from release`.

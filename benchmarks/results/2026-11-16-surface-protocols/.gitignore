@@ -1145,3 +1145,16 @@
 /complete-call-frames/spec.txt
 /complete-call-frames/suite.json
 # end
+
+# evidence-2026-11-05/logical-surface-scalar-tuples-20261117.tar.gz
+/scalar-tuples/Trial.lean
+/scalar-tuples/caller.txt
+/scalar-tuples/conformance.txt
+/scalar-tuples/count.txt
+/scalar-tuples/edits.json
+/scalar-tuples/final-report.json
+/scalar-tuples/initial-report.json
+/scalar-tuples/roots.txt
+/scalar-tuples/spec.txt
+/scalar-tuples/suite.json
+# end
