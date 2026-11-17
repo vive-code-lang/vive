@@ -24,8 +24,7 @@ fn byte_trim_end(src, value) -> used
   n = src.len
   guard n != 0 else done
   pos = n -% 1
-  lanes = src[pos]
-  guard lanes == value else done
+  guard src[pos] == value else done
   repeated = value *% 0x0101010101010101
   trimmed:
   n = pos
@@ -42,8 +41,7 @@ fn byte_trim_end(src, value) -> used
   guard n != 0 else done
   last:
   pos = n -% 1
-  lanes = src[pos]
-  guard lanes != value else trimmed
+  guard src[pos] != value else trimmed
   done:
   used = n
 
@@ -55,8 +53,7 @@ fn byte_rfind(src, value) -> at
   end = n
   guard end != 0 else absent
   pos = end -% 1
-  lanes = src[pos]
-  guard lanes != value else found
+  guard src[pos] != value else found
   repeated = value *% 0x0101010101010101
   word:
   if end >= 8
@@ -74,8 +71,7 @@ fn byte_rfind(src, value) -> at
     goto found
   guard end != 0 else absent
   pos = end -% 1
-  lanes = src[pos]
-  guard lanes == value else advance
+  guard src[pos] == value else advance
   found:
   return pos
   absent:

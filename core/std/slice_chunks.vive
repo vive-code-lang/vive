@@ -51,8 +51,7 @@ private fn chunks_take<T>(edit data, edit front stop, width, edit short count, r
 
 fn slice_chunks_exact_remainder<T>(edit data, edit iter) -> view
   with edit iter as .. count reverse
-    n = data.len
-    start = n -% remainder
+    start = data.len -% remainder
     select.eq(start, reverse, 0, start, 0)
     slice.open(view, data, start, remainder) ?
 

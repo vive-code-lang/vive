@@ -53,8 +53,7 @@ private fn policy_digest<K,V,P>(edit map:ref<PolicyMap<K,V,P>>, edit key:ref<K>)
 # Move each occupied chain directly into the new directory, using cached digests.
 private fn policy_rehash<K,V>(edit cells:slots<PolicyCell<K,V>>, edit meta:owner, edit mask top free, next_cap)
   let fresh:slots<PolicyCell<K,V>>, nextmeta:owner, cursor newmask prev hash, key:PolicyCell<K,V>, node:ref<PolicyCell<K,V>>
-  cap = cells.capacity
-  if next_cap != cap
+  if next_cap != cells.capacity
     chained_storage(fresh, nextmeta, next_cap, newmask) else refused
     dirs = newmask +% 1
     old_dirs = mask +% 1

@@ -15,8 +15,7 @@ fn base64_write_span(dst, alphabet, value)
   c = alphabet[i]
   i = value & 63
   d = alphabet[i]
-  i = dst.len
-  guard 4 <= i
+  guard 4 <= dst.len
   dst[0] = a
   dst[1] = b
   dst[2] = c
@@ -38,8 +37,7 @@ fn base64_encode_four(src, edit dst, alphabet)
 fn base64_encode(src, edit dst, alphabet) -> used
   n = src.len
   cap = dst.len
-  letters = alphabet.len
-  guard 64 <= letters
+  guard 64 <= alphabet.len
   divmod(groups, rest, n, 3) ?
   if rest != 0
     groups +%= 1
@@ -167,8 +165,7 @@ fn base64_decode_four(src, dst, table)
 fn base64_decode_prefix(src, edit dst, table) -> consumed written
   n = src.len
   cap = dst.len
-  symbols = table.len
-  guard 256 <= symbols
+  guard 256 <= table.len
   static for field in [pos, out, value, count]
     field = 0
   groups = n >> 4

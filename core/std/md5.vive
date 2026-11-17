@@ -102,8 +102,7 @@ private fn md5_copy(edit dst, edit at, src, edit pos count)
 # Opaque caller-owned state: four LE32 chaining words, the LE64 byte count,
 # and a 64-byte partial block. Start a new message by initializing 88 bytes.
 fn md5_init(edit ctx:mutbytes) -> written
-  cap = ctx.len
-  guard 88 <= cap
+  guard 88 <= ctx.len
   a, b, c, d = 0x67452301, 0xefcdab89, 0x98badcfe, 0x10325476
   md5_store(ctx, ..) ?
   bytes.write(ctx, 16, u64le, 0) ?
@@ -113,8 +112,7 @@ fn md5_init(edit ctx:mutbytes) -> written
 
 fn md5_update(edit ctx:mutbytes, src) -> consumed
   let a b c d
-  cap = ctx.len
-  guard 88 <= cap
+  guard 88 <= ctx.len
   size = src.len
   if size != 0
     md5_load(..) ?
@@ -147,10 +145,8 @@ fn md5_update(edit ctx:mutbytes, src) -> consumed
 # Finalization uses the context's partial block for padding and consumes that
 # context. The digest contains exactly 16 bytes. Initialize before reuse.
 fn md5_final(edit ctx digest:mutbytes) -> written
-  cap = ctx.len
-  guard 88 <= cap
-  cap = digest.len
-  guard 16 <= cap
+  guard 88 <= ctx.len
+  guard 16 <= digest.len
   md5_load(..) ?
   bytes.read(total, ctx, 16, u64le) ?
   base = 24

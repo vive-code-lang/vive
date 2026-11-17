@@ -35,8 +35,7 @@ fn set_len<K>(edit set) -> n
     n = cells.len
 
 fn set_is_empty<K>(edit set:ref<HashSet<K>>) -> empty
-  count = set.cells.len
-  empty = count == 0
+  empty = set.cells.len == 0
 
 fn set_capacity_ref<K>(edit set:ref<HashSet<K>>) -> count
   count = set.cells.capacity
@@ -53,8 +52,7 @@ private fn set_zero_heads(edit meta, mask)
 
 fn set_clear<K>(edit set)
   unpack(set, ..)
-  live = cells.len
-  if live != 0
+  if cells.len != 0
     sparse_clear(cells) either
     set_zero_heads(..) else broken
   top, free = 0, 0
@@ -75,8 +73,7 @@ private fn set_chain_key<K>(edit cells:ref<slots<K>>, edit meta:ref<owner>, at) 
     slot = link - 1
     slots.borrow(key, cells, slot) else broken
     return
-  cap = cells.capacity
-  guard cap == 0 else broken
+  guard cells.capacity == 0 else broken
   missing:
   fail
   broken:
@@ -106,8 +103,7 @@ private fn set_find<K>(edit cells, edit meta, mask, edit item, hash) -> pred idx
 # preserves the relative visit order while compacting holes left by removals.
 private fn set_rehash<K>(edit cells, edit meta, edit mask top free, next_cap)
   let fresh:slots<K>, nextmeta:owner, newmask prev hash, key
-  cap = cells.capacity
-  if next_cap != cap
+  if next_cap != cells.capacity
     chained_storage(fresh, nextmeta, next_cap, newmask) else refused
     dirs = newmask + 1
     i, out = 0, 0
@@ -148,8 +144,7 @@ fn set_reserve<K>(edit set, additional)
 
 fn set_shrink_to<K>(edit set, minimum)
   with edit set as ..
-    cap = cells.capacity
-    if cap > minimum
+    if cells.capacity > minimum
       live = cells.len
       need = max(live, minimum)
       cap = 0
@@ -229,8 +224,7 @@ fn set_replace<K>(edit set, take key) ! returned:HashSetReturned<K>
   # The miss already located the zero link. With spare dense storage,
   # install the key there without walking the same bucket a second time.
   guard free == 0 else insert
-  cap = cells.capacity
-  guard top < cap else insert
+  guard top < cells.capacity else insert
   at = mask + 1
   at += top
   owner.store(meta, at, 0) ?
@@ -613,8 +607,7 @@ fn set_into_iter<K>(take set) -> iter:HashSetIntoIter<K> ! set
 
 fn set_into_next<K>(edit iter:HashSetIntoIter<K>) -> key
   with edit iter as ..
-    count = cells.len
-    guard count != 0
+    guard cells.len != 0
     scan:
     at = next
     next +%= 1
@@ -653,8 +646,7 @@ fn set_drain_finish_empty<K>(take drain) -> set ! drain
   let next cells
   with move drain as ..
     unpack(entries, ..)
-    left = cells.len
-    guard left == 0 else pending
+    guard cells.len == 0 else pending
     if initial != 0
       set_zero_heads(..) else pending
     top, free = 0, 0

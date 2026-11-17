@@ -66,8 +66,7 @@ fn slice_clone_from<T>(edit source, take dest:Vector<T>, val first stop) -> scan
   let fill:SliceFill<T>
   guard first <= stop
   count = stop - first
-  len = source.len
-  guard count == len
+  guard count == source.len
   slice_fill_with(dest, .., fill) ?
   at = 0
   pack(scan, ..)

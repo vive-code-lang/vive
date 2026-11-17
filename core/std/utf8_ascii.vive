@@ -22,8 +22,7 @@ private fn fold_ascii_word(val raw) -> folded
 private fn equal_ascii_bytes(edit left right:slice<u8>) -> equal
   let a b first second
   n = left.len
-  m = right.len
-  guard n == m else different
+  guard n == right.len else different
   i = 0
   next:
   rest = n -% i

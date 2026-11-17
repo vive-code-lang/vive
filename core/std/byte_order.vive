@@ -7,8 +7,7 @@ arithmetic wrapping
 # Compare equal-length views. The last word can overlap because all earlier bytes match.
 private fn byte_compare_prefix(a b:bytes) -> result
   limit = a.len
-  m = b.len
-  guard limit == m
+  guard limit == b.len
   i = 0
   guard limit < 8 -> tail, first
   first:
@@ -73,8 +72,7 @@ fn byte_compare(left right:bytes) -> order
 fn byte_equal(left right:bytes) -> equal
   let order
   n = left.len
-  m = right.len
-  if n == m
+  if n == right.len
     byte_compare(..) ?
     equal = order == 1
     return

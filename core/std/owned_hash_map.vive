@@ -431,8 +431,7 @@ private fn hm_iter_bucket<K,V,M>(edit map:ref<HashMap<K,V>>, edit iter) -> bucke
       cells = &map.cells
       scan:
       if !ready
-        cap = cells.capacity
-        guard next_group < cap else exhausted
+        guard next_group < cells.capacity else exhausted
         slots.mask(ready, cells, next_group)
         next_group +%= 64
         goto scan
@@ -478,8 +477,7 @@ fn map_into_iter<K,V>(take map) -> iter:HashMapIntoIter<K,V> ! map
 fn map_into_next<K,V>(edit iter:HashMapIntoIter<K,V>) -> key, value
   let hash, bucket:HmBucket<K,V>
   with edit iter as ..
-    count = cells.len
-    guard count != 0
+    guard cells.len != 0
     scan:
     pos = next
     next +%= 1
@@ -543,8 +541,7 @@ fn map_drain_finish_empty<K,V>(take drain) -> map ! drain
   let cells next
   with move drain as ..
     unpack(entries, ..)
-    count = cells.len
-    if count == 0
+    if cells.len == 0
       mask = cells.capacity
       mask -%= 1
       pack(map, ..)
@@ -749,8 +746,7 @@ fn map_disjoint_close<K,V>(take held:MapDisjoint<K,V>, take values:slots<V>) -> 
   let cells, ticket:HmDisjointKey<K>, original:HmBucket<K,V>, key, value, mask pos tag
   with move held as .. n
     present = keys.len
-    returned = values.len
-    guard present == returned
+    guard present == values.len
     i = 0
     while i < n
       slots.has(keys, i) else advance_check

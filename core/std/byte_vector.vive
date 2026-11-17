@@ -116,8 +116,7 @@ private fn octet_pair_mask(edit part, val pos left right) -> mask
 # traversal direction, then skip starts preceding the first possible partner.
 private fn octet_pair_position(edit part, val first second reverse) -> at
   let value lane, needle:u8
-  size = part.len
-  starts = size - 1
+  starts = part.len - 1
   pos = starts - 1
   select.eq(pos, reverse, 0, 0, pos)
   expected = first << 8

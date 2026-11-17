@@ -29,8 +29,7 @@ fn slice_get<T>(edit data, index) -> item
   slice.get(item, data, index) ?
 
 fn slice_is_empty<T>(edit data) -> result
-  n = data.len
-  result = n == 0
+  result = data.len == 0
 
 fn slice_first<T>(edit data) -> item
   slice.get(item, data, 0) ?

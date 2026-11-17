@@ -107,8 +107,7 @@ private fn tree_find<K,V>(edit nodes, edit entries, edit needle, root, edit node
   tree_scan(..) -> found, descend
   descend:
   at = node + 10
-  child = nodes[at]?
-  guard child != 0
+  guard nodes[at] != 0
   at += pos
   child = nodes[at]?
   guard child != 0
@@ -161,8 +160,7 @@ private fn tree_split(edit nodes, edit top_node free_node, parent pos child)
   n = 4
   word_copy_within(nodes, .., n) ?
   src = child + 10
-  a = nodes[src]?
-  if a != 0
+  if nodes[src] != 0
     src = child + 15
     dst = right + 10
     n = 5
@@ -321,8 +319,7 @@ private fn tree_merge(edit nodes, parent pos left right, edit free_node)
   length = 4
   invoke word_copy_within(nodes, a, b, length) ?
   a = right + 10
-  value = nodes[a]?
-  if value != 0
+  if nodes[a] != 0
     b = left + 15
     length = 5
     invoke word_copy_within(nodes, a, b, length) ?
@@ -354,8 +351,7 @@ private fn tree_lend_left: lend_signature
   key = nodes[a]?
   nodes[at] = key
   a = child + 10
-  child0 = nodes[a]?
-  if child0 != 0
+  if nodes[a] != 0
     b = a + 1
     length = 5
     invoke word_copy_within(nodes, a, b, length) ?
@@ -394,22 +390,18 @@ private fn tree_prepare(edit nodes, parent pos, edit free_node child)
   let count left right n
   base = parent + 10 + pos
   child = nodes[base]?
-  n = nodes[child]?
-  if 4 >= n
+  if 4 >= nodes[child]
     guard pos != 0 else try_right
     a = base - 1
     left = nodes[a]?
-    n = nodes[left]?
-    guard 4 < n else try_right
+    guard 4 < nodes[left] else try_right
     tree_lend_left(.., left) ?
     return
     try_right:
-    count = nodes[parent]?
-    if pos < count
+    if pos < nodes[parent]
       a = base + 1
       right = nodes[a]?
-      n = nodes[right]?
-      if 4 < n
+      if 4 < nodes[right]
         tree_lend_right(.., right) ?
         return
       tree_merge(.., child, right, free_node) ?
@@ -450,18 +442,15 @@ private fn tree_delete<K,V>(edit nodes, edit entries, edit needle, root, edit fr
   goto next
   found:
   at = node + 10
-  left = nodes[at]?
-  if left == 0
+  if nodes[at] == 0
     tree_leaf_erase(..) ?
     return
   at += pos
   left = nodes[at]?
   at += 1
   right = nodes[at]?
-  count = nodes[left]?
-  if 4 >= count
-    count = nodes[right]?
-    guard 4 < count -> successor, merge
+  if 4 >= nodes[left]
+    guard 4 < nodes[right] -> successor, merge
   direction = 1
   invoke tree_extreme(nodes, left, direction, free_node, replacement) ?
   goto replace
@@ -518,8 +507,7 @@ fn btree_release_empty<K,V>(take tree:BTreeMap<K,V>) ! tree
 
 private fn btree_pop_end<K,V>(edit tree:BTreeMap<K,V>, last) -> item
   with edit tree as ..
-    n = entries.len
-    guard n != 0
+    guard entries.len != 0
     slot = 0
     invoke tree_extreme(nodes, root, last, free_node, slot) ?
     invoke tree_shrink_root(..) ?
@@ -801,8 +789,7 @@ fn btree_vacant_insert<K,V>(take entry:BTreeVacant<K,V>, take value) -> tree:BTr
     guard node != 0
     guard free == 0 else leaf
     capacity:
-    cap = entries.capacity
-    guard top < cap
+    guard top < entries.capacity
     leaf:
     owner.load(count, nodes, node) ?
     guard count < 9
@@ -1482,8 +1469,7 @@ resource BTreeIntoIter<K,V> nodes:owner entries:slots<KeyValue<K,V>> path:owner 
 fn btree_into_iter<K,V>(take tree:BTreeMap<K,V>) -> iter ! tree
   let nodes path, entries, root top_node free_node top free
   unpack(tree, nodes, entries, path, ..)
-  capacity = path.len
-  split = capacity >> 1
+  split = path.len >> 1
   front, back = 0, split
   pack(iter, ..)
 
@@ -1493,8 +1479,7 @@ fn btree_into_len<K,V>(edit iter:ref<BTreeIntoIter<K,V>>) -> left
 private fn tree_into_step<K,V>(edit iter, reverse) -> pair:KeyValue<K,V>
   let view:ref<owner>
   with edit iter as ..
-    count = entries.len
-    guard count != 0 else empty
+    guard entries.len != 0 else empty
     select.eq(depth, reverse, 0, front, back)
     select.eq(floor, reverse, 0, 0, split)
     view = &nodes
@@ -1527,8 +1512,7 @@ fn btree_into_release_empty<K,V>(take iter) ! iter
 # its count and first child before any stale words are read.
 fn btree_into_reuse_empty<K,V>(take iter) -> tree:BTreeMap<K,V> ! iter
   with move iter as ..
-    count = entries.len
-    guard count == 0
+    guard entries.len == 0
     if root != 0
       nodes[20] = 0
       nodes[30] = 0

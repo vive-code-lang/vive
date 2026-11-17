@@ -47,8 +47,7 @@ fn vector_into_remaining<T>(take iter) -> vec ! vec
 fn vector_into_release_empty<T>(take iter) ! iter
   let left vec
   with move iter as ..
-    left = cursor.len
-    guard left == 0 else retained
+    guard cursor.len == 0 else retained
     compact.close(vec, cursor) else retained
     buffer.release_empty(vec) -> done, restore
     restore:

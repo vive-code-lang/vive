@@ -211,8 +211,7 @@ fn deque_len<T>(edit deq) -> size
 # slot is filled again. Dropping the ticket destroys the remaining items.
 fn deque_open<T>(take deq, index) -> entry:DequeEntry<T>, item ! deq
   unpack(deq, ..)
-  len = cells.len
-  guard index < len else missing
+  guard index < cells.len else missing
   cap = cells.capacity
   bucket = head + index
   deque_wrap(bucket, cap) either
@@ -254,8 +253,7 @@ fn deque_capacity_ref<T>(edit deq:ref<Deque<T>>) -> cap
 
 fn deque_get<T>(edit deq:ref<Deque<T>>, index) -> item:ref<T>@deq
   cells = &deq.cells
-  len = cells.len
-  guard index < len else missing
+  guard index < cells.len else missing
   cap = cells.capacity
   bucket = deq.head
   bucket += index
@@ -846,8 +844,7 @@ fn deque_drain_finish_empty<T>(take drain) -> deq ! drain
     guard front == back
     width = stop - start
     guard width != 0 else done
-    count = cells.len
-    suffix = count - start
+    suffix = cells.len - start
     cap = cells.capacity
     if start < suffix
       source = head + start - 1

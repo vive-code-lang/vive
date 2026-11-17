@@ -35,8 +35,7 @@ static for (kind, value) in [(lower, 1), (upper, 2)]
 fn slice_binary_search<T>(edit data:slice<T>, edit key:ref<T>) -> pos found
   let item:ref<T>
   slice_lower_bound(..) else invalid
-  size = data.len
-  if pos < size
+  if pos < data.len
     slice.get(item, data, pos) else bad_pos
     ref.cmp(found, item, key)
     found = found == 1

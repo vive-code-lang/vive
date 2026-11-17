@@ -66,8 +66,7 @@ fn vector_insert_reserved<T>(edit vec, index, take item) ! item
   buffer.put(vec, item) ?
 
 fn vector_insert<T>(edit vec, index, take item) ! item
-  len = vec.len
-  guard index <= len
+  guard index <= vec.len
   invoke vector_room(vec) ?
   vector_insert_reserved(..) ?
 
@@ -75,8 +74,7 @@ fn vector_insert<T>(edit vec, index, take item) ! item
 # directly into that vacancy through the ordinary compaction library.
 fn vector_remove<T>(edit vec, edit index) -> item
   let cur:compact<T>
-  len = vec.len
-  guard index < len else absent
+  guard index < vec.len else absent
   compact.open(cur, vec, index) else absent
   compact.next(cur, item) else restore
   compact_finish(..) either
@@ -100,8 +98,7 @@ fn vector_pop<T>(edit vec) -> item
   fail
 
 fn vector_is_empty<T>(edit data:ref<Vector<T>>) -> empty
-  n = data.len
-  empty = n == 0
+  empty = data.len == 0
 
 fn vector_len<T>(edit vec) -> size = vec.len
 

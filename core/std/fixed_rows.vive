@@ -40,8 +40,7 @@ static for (operation, Kind, value) in [(width_even, WidthEven, 0), (width_odd, 
 
 fn fixed_array<W,T>(edit width, take data:Vector<T>) -> array:FixedArray<W,T> ! data
   fixed_width(width, n)?
-  len = data.len
-  guard len == n
+  guard data.len == n
   pack(array, data)
 
 fn fixed_array_into_vector<W,T>(take array:FixedArray<W,T>) -> data:Vector<T>
@@ -86,8 +85,7 @@ fn row_vector_capacity<W,T>(edit table) -> n
   width = &table.width
   if try fixed_width(width, size)
     if size != 0
-      cap = table.storage.capacity
-      n = cap / size
+      n = table.storage.capacity / size
       return
     return 18446744073709551615
   fail
@@ -99,8 +97,7 @@ fn row_vector_push<W,T>(edit table:RowVector<W,T>, take row:FixedArray<W,T>) ! r
   with edit table as data ..
     guard rows < 18446744073709551615 else full
     unpack(row, items)
-    cap = data.capacity
-    if cap == 0
+    if data.capacity == 0
       size = items.len
       buffer.reserve(data, size) else restore
     vector_append(data, items) else restore

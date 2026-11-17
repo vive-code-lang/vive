@@ -98,8 +98,7 @@ private fn list_neighbor(edit links, node direction, edit other)
 private fn list_insert_between<T>(edit entries, edit links, edit first last top free, left right, take item) ! item
   next_free = 0
   if free == 0
-    cap = entries.capacity
-    if top >= cap
+    if top >= entries.capacity
       next = top + 1
       list_storage(.., next) ?
     node = top + 1

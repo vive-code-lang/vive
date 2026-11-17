@@ -102,8 +102,7 @@ fn word_byte_window_find(edit words, edit view, val wanted reverse) -> at
   let head tail hit, middle:slice<word>
   guard wanted < 256 else absent
   word_byte_window_words(..) ?
-  n = middle.len
-  back = n << 3
+  back = middle.len << 3
   back = head + back
   select.eq(first, reverse, 0, 0, back)
   select.eq(count, reverse, 0, head, tail)
