@@ -8,8 +8,7 @@ places state:mutbytes
 private fn history(state, start term pos) -> prediction index
   if term & 0x80000000 == 0
     guard 8 >= term else recent
-  at = pos <<% 2
-  at +%= start
+  at = (pos <<% 2) +% start
   prediction = state.u32le[at]
   index = pos +% term & 7
   return
@@ -70,14 +69,11 @@ private fn advance(state, at delta prediction input narrow clip) -> sample
 
 private fn ordinary(edit state, side term delta pos narrow input) -> sample
   let predictor slot
-  start = side <<% 5
-  start +%= 16
+  start = (side <<% 5) +% 16
   predictor, slot = history(state, start, term, pos)?
-  off = side <<% 2
-  off +%= 8
+  off = (side <<% 2) +% 8
   reconstructed = advance(state, off, delta, predictor, input, narrow, 0)?
-  off = slot <<% 2
-  off +%= start
+  off = (slot <<% 2) +% start
   state.u32le[off] = reconstructed
   sample = reconstructed
 

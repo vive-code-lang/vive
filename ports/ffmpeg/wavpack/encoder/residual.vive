@@ -13,8 +13,7 @@ places dst state:mutbytes
 private fn wv_run_bits(edit dst, edit writer, count)
   clz(width, count)
   width = 64 -% width
-  ones = 1 <<% width
-  ones -%= 1
+  ones = (1 <<% width) -% 1
   bits_le_append(edit dst, edit writer, width, ones)?
   bits_le_append(.., 1, 0) ?
   if width > 1
@@ -36,8 +35,7 @@ private fn wv_flush_parts(edit dst, edit writer, state)
       wv_run_bits(edit dst, edit writer, one)?
       state.u32le[16] = 0
       goto reset
-    part = 1 <<% one
-    part -%= 1
+    part = (1 <<% one) -% 1
     bits_le_append(edit dst, edit writer, one, part)?
     reset:
     state.u32le[8] = 0
@@ -72,8 +70,7 @@ private fn wv_flush_words(edit dst, edit writer, edit state)
   guard width != 0 else done
   data = state.u64le[0]
   data <<%= n
-  mask = 1 <<% ones
-  mask -%= 1
+  mask = (1 <<% ones) -% 1
   prefix = data | mask
   bits_le_append(.., prefix) else slow
   static for index in [8, 16]
@@ -88,8 +85,7 @@ private fn wv_flush_words(edit dst, edit writer, edit state)
 
 # Each WavPack word can cross exactly three median intervals.
 private fn wv_interval_step(edit state, channel index remaining) -> crossed delta
-  off = index <<% 2
-  off +%= channel
+  off = (index <<% 2) +% channel
   width = (state.u32le[off]) >> 4
   width +%= 1
   select.lt(grow, remaining, width, 0, 1)
@@ -140,12 +136,10 @@ private fn wv_residual_tail(state, sample, edit sign, low high)
     count +%= n
     goto sign_bit
   code = code +% extra & 0xffffffff
-  prefix = code >> 1
-  prefix <<%= count
+  prefix = code >> 1 <<% count
   bits |= prefix
   count +%= n
-  bit = code & 1
-  bit <<%= count
+  bit = (code & 1) <<% count
   bits |= bit
   count +%= 1
   sign_bit:
@@ -192,8 +186,7 @@ private fn wv_emit_sample(edit dst, edit writer, edit state, channel, edit sampl
   no_hold:
   state.u32le[16] = 0
   range:
-  one = ones <<% 1
-  one &= 0xffffffff
+  one = ones <<% 1 & 0xffffffff
   state.u32le[8] = one
   wv_residual_tail(state, sample, edit sign, low, high)?
   if state.u32le[16] == 0

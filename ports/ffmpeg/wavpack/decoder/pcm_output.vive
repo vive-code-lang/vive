@@ -59,8 +59,7 @@ fn wv_integer_sample(src, edit position, limit, edit sample, extra width mask_an
   declared +%= move
   extend:
   bit = sample & mask_and | mask_or
-  v = sample +% bit
-  v <<%= shift
+  v = sample +% bit <<% shift
   v = v -% bit & 0xffffffff
   if extra != 0
     bit = (v & 65535) *% 3
@@ -83,8 +82,7 @@ fn wv_float_sample(src, edit position, limit cap padding, edit sample, extra fla
     guard position +% 33 <= (limit +% padding)
   sample &= 0xffffffff
   if sample != 0
-    v = sample <<% scale
-    v &= 0xffffffff
+    v = sample <<% scale & 0xffffffff
     sign = v >> 31
     if sign != 0
       v = 0 -% v & 0xffffffff
@@ -129,8 +127,7 @@ fn wv_float_sample(src, edit position, limit cap padding, edit sample, extra fla
     v |= bits
     goto trim
     ones:
-    mask = 1 <<% shift
-    mask -%= 1
+    mask = (1 <<% shift) -% 1
     v |= mask
     trim:
     v &= 0x007fffff

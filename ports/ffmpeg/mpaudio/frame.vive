@@ -63,8 +63,7 @@ fn mpa_header(src:bytes, info:mutbytes) -> frame
   size = 0
   if kbps
     select.eq(multiplier, layer, 1, 12000, 144000)
-    size = (kbps *% multiplier) / denominator
-    size +%= pad
+    size = (kbps *% multiplier) / denominator +% pad
     select.eq(multiplier, layer, 1, 4, 1)
     size *%= multiplier
   write info[0] u32le(layer, rate, bitrate, samples, channels, rateIndex, lsf, mode, modeExt, crc, version, pad)

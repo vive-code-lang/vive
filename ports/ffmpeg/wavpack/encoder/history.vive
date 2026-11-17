@@ -49,8 +49,7 @@ fn wv_history_record(edit dst passes:mutbytes, count stride flags big) -> used
       payload = channels <<% 2
       goto space
     shape = 3
-    payload = term *% channels
-    payload <<%= 1
+    payload = term *% channels <<% 1
     goto space
   payload = 0
   space:
@@ -74,8 +73,7 @@ fn wv_history_record(edit dst passes:mutbytes, count stride flags big) -> used
     goto later
   i = 0
   while i < term
-    a = i <<% 2
-    a +%= 16
+    a = (i <<% 2) +% 16
     history_one(dst, edit pos, edit passes, a, big)?
     if channels != 1
       b = a +% 32

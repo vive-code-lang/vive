@@ -64,8 +64,7 @@ private fn wv_float_normalize(edit plane:mutbytes, at big maximum, edit seen mar
     marks |= 24
     goto store
   guard shift != 0 else store
-  mask = 1 <<% shift
-  mask -%= 1
+  mask = (1 <<% shift) -% 1
   low = mant & mask
   if low == 0
     seen |= 1
@@ -126,8 +125,7 @@ fn wv_scan_float(edit left right:mutbytes, samples flags big) -> header checksum
   header_bits:
   result = flags & 0xff83ffff
   clz(n, mag)
-  n = 64 - n
-  n <<= 18
+  n = 64 - n << 18
   result |= n
   packed = shift << 8
   packed = packed | (maximum << 16) | marks

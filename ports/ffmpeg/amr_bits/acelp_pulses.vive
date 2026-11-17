@@ -44,8 +44,7 @@ private fn acelp_track(indices gray:bytes, edit x y, big track field_mask sign_b
 # Each input pair is two host-order 16-bit indices. The sign bit follows
 # the position field. Emit integer positions and the IEEE f32 signs in order.
 fn acelp_five_tracks(indices gray:bytes, bits big, edit x y)
-  sign_bit = 1
-  sign_bit <<= bits
+  sign_bit = 1 << bits
   field_mask = sign_bit - 1
   track = 0
   repeat

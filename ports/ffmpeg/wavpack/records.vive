@@ -40,8 +40,7 @@ fn wv_record(src:bytes, pos) -> id start size padded next status
 
 # A short metadata header stores its length in padded 16-bit words.
 fn wv_short_record(dst:mutbytes, at kind bytes)
-  odd = bytes & 1
-  odd <<%= 6
+  odd = (bytes & 1) <<% 6
   header = (bytes +% 1 >> 1) <<% 8
   header = header | kind | odd
   dst.u16le[at] = header
