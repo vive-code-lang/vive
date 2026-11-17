@@ -1,39 +1,17 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
-import ../config_bits.vive
+import ../syntax_bits.vive
+places: word
+arithmetic wrapping
 
-# Read the common-window two-bit mode and, for mode one, its transmitted mask.
-# Zero or a reserved mode retains the caller's previous maximum and mask.
-fn aac_stereo_read(edit data:bytes, start:word, edit cap:word, windows max_sfb previous:word, mask:mutbytes) -> end_pos:word, mode:word, stereo_sfb:word
-  let pos width value n i bit selected:word
-  pos = start
-  width = 2
-  invoke m4a_read(data, pos, cap, width, value) ?
-  guard value == 0 -> unchanged, reserved
-  reserved:
-  guard value == 3 -> unchanged, present
-  unchanged:
-  selected = previous
-  goto done
-  present:
-  selected = max_sfb
-  n = windows *% max_sfb
-  i = 0
-  width = 1
-  loop:
-  guard i < n else done
-  guard value == 1 -> read, all
-  read:
-  invoke m4a_read(data, pos, cap, width, bit) ?
-  goto store
-  all:
-  bit = 1
-  store:
-  mask[i] = bit
-  i = i +% 1
-  drop(bit)
-  goto loop
-  done:
-  stereo_sfb = selected
-  mode = value
-  end_pos = pos
-  return
+# Zero and reserved modes leave the previous band count and mask untouched.
+fn aac_stereo_read reader groups max_sfb previous:word, mask:mutbytes -> mode stereo_sfb
+  value = aac_syntax_bits(reader, 2)?
+  if !value || value == 3
+    return value, previous
+  count = groups * max_sfb
+  for i in 0..count
+    selected = 1
+    if value == 1
+      selected = aac_syntax_bits(reader, 1)?
+    mask[i] = selected
+  return value, max_sfb
