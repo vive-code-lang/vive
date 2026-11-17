@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "reviewed_commit": "a1a8af4091738d1dec85aa40034619c57707fa7e",
+  "reviewed_commit": "3672021abd9cd9462dc85a94515b0b55ff763192",
   "review_scope": "Manual interface/source review at the recorded Git revision; model, native and host trust boundaries remain separate. Git records source identity; no custom source hashes.",
   "files": [
     {
@@ -2660,7 +2660,10 @@
     },
     {
       "path": "core/Vive/Surface/Driver/Interface.lean"
+    },
+    {
+      "path": "core/Vive/Surface/SyntaxJson.lean"
     }
   ],
-  "review_reason": "Reviewed Source-only public numeric schemes, canonical auxiliary closure, lexical and pure-callee preflight, separate scheme API/context and legacy CheckedModule constructors atc702; added existing Interface/Context readers to review coverage. Retain targeted qualification and incomplete full separately"
+  "review_reason": "Reviewed b87 returned-match normalization, distinct authored-arrow return sites and outer statement heads, unchanged Scope/custody/lowering and depth budgets; include existing SyntaxJson reader in source coverage. Source/Core/native finite gates remain separate from unresolved full459"
 }

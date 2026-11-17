@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.276 / contract 288.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a1a8af4091738d1dec85aa40034619c57707fa7e`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.277 / contract 289.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3672021abd9cd9462dc85a94515b0b55ff763192`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -290,7 +290,9 @@ binding = [ "using" ], IDENT, [ ":", type ], ":=", expression, ";" ;
 host-capture = "view", IDENT, ":=", expression, ";" ;
 assignment = place, "=", expression, ";" ;
 place = IDENT, { ".", IDENT | "[", expression, "]" } ;
-return = "return", [ expression ], ";" ;
+return = "return", [ expression ], ";" | returned-match ;
+returned-match = "return", "match", expression, "{", returned-arm, { returned-arm }, "}", ";" ;
+returned-arm = pattern, "=>", expression, ";" ;
 conditional = "if", expression, block, [ "else", ( block | conditional ) ] ;
 loop = "while", expression, block ;
 count-iteration = "for", IDENT, "in", "0", "..", expression, block ;
@@ -2614,7 +2616,9 @@ Ordinary block arms retain their existing fallthrough and statement rules.
 
 This rule does not introduce a match expression, implicit return, bare expression
 arm, arbitrary unbraced statement, comma terminator or additional unbraced
-statements. Core/physical-frame grammar is unchanged. The
+statements. S-OUTCOME-015 separately shares an explicit outer return marker; an
+ordinary match still requires a block or explicit return after its arrow.
+Core/physical-frame grammar is unchanged. The
 [frozen packet](../tests/match-return-arms/CONTRACT.md) separates ordinary block
 controls, scalar expectations and reuse of owning-resource contexts. Parsing is
 implemented and qualifies at `0999ace92` / tools `e6ffd9486`: 37 focused methods,
@@ -2622,6 +2626,45 @@ implemented and qualifies at `0999ace92` / tools `e6ffd9486`: 37 focused methods
 52 Reference / 104 native owner-transfer composition replay over 13 reused
 contexts. Both call modes and O0/O2 pass. Full-task costs, native refinement and
 performance remain open; matched source pairs save six tokens only.
+
+<a id="s-outcome-015"></a>
+**S-OUTCOME-015 - Explicit returned match statement.** A Source return MAY share
+its explicit marker across an exhaustive match:
+
+```vive
+return match work {
+  Ok(value) => Out(value);
+  Err(code) => Out(code);
+};
+```
+
+Each arm MUST contain exactly one ordinary expression followed by `;`. The
+closing match brace MUST also be followed by `;`. This is a statement form,
+normalized to the existing match statement with one return in each arm; it is
+not a value-producing match expression. It MUST NOT make match available inside
+a binding, argument, parenthesized expression or arithmetic operand. Block arms,
+empty expressions, per-arm return statements, comma separators and nested match
+expressions are outside this compact form. Ordinary S-OUTCOME-014 matches remain
+available for explicit returning or multi-statement arms, including `return;`.
+
+The normalized arms MUST retain the same logical scope and nesting depth as
+ordinary arm blocks, including depth used by nested spawn bodies. Each derived
+return MUST have its own authored arm-arrow site so per-statement custody facts
+cannot collide between arms. The outer return marker, match token, actual arrows,
+payload names and expression sites MUST retain their provenance; normalization
+MUST NOT invent an authored per-arm return keyword. Existing parser depth budgets
+apply.
+
+The scrutinee is evaluated once and only the selected expression executes.
+Every arm remains subject to the function's ordinary exact return contract,
+exhaustiveness/payload rules, effects, custody, guards, cleanup and publication.
+A selected expression trap retains existing refusal behavior. No new type join,
+owner-return profile, native entry authority, Core instruction or ABI follows.
+The [complete example](examples/returned-match.vive) uses this form in an ordinary
+Source function. The [frozen packet](../tests/returned-match/CONTRACT.md) compares the existing
+explicit-return-arm control with this form over six literal scalar histories.
+At b87, all-five build exit0/163.294033s and65focused methods exit0/1.960s. At3672021ab/toolsb87,76commands exit0/24Reference48native observations cover six frozen histories;8ELFs retire131072allocatedbytes. First748d build failure remains. No new full; incomplete regression459 stays open. [Qualification](../tests/returned-match/QUALIFIED.md). No temporal side-effect observer, new owning-profile qualification,
+performance or whole-agent gain is implied by those scalar expectations.
 
 <a id="s-infer-002"></a>
 **S-INFER-002 - Exact private copyable inputs.** A private Surface function with a

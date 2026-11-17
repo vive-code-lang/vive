@@ -1,0 +1,36 @@
+{
+  "study": "Source candidate versus existing short-return Source control only",
+  "tiktoken": "0.12.0",
+  "counts": {
+    "cl100k_base": {
+      "candidate": 119,
+      "control": 120
+    },
+    "o200k_base": {
+      "candidate": 119,
+      "control": 120
+    }
+  },
+  "limits": "Not a fair direct-Core or whole-agent gate; inputs are already frozen/qualified source bytes; no target runs.",
+  "saved_C_comparison": {
+    "inline": {
+      "candidate_C_bytes": 1691,
+      "control_C_bytes": 1691,
+      "byte_identical": true
+    },
+    "shared": {
+      "candidate_C_bytes": 1973,
+      "control_C_bytes": 1973,
+      "byte_identical": true
+    }
+  },
+  "source_revision": "b5137e231ca4ed54b876fc7c837d55faaaa76a49",
+  "runtime_source": "3672021abd9cd9462dc85a94515b0b55ff763192",
+  "compiler_source": "b87ba9fbe3809599b1ff6271ace79a821444c564",
+  "inputs": [
+    "surface/tests/returned-match/candidate.vive",
+    "surface/tests/returned-match/control.vive"
+  ],
+  "count_method": "len(tiktoken.get_encoding(name).encode(full_UTF8_source_text)); no selected-body subtraction",
+  "saved_C_method": "Exact byte comparison of retained candidate/control native.c for each call mode; no code generation or execution repeated"
+}

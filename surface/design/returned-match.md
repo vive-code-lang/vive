@@ -19,6 +19,7 @@ The independent packet is frozen at `b5137e231` under
 tools `c702` meet their forecasts: control admission/API and emitted Core in both
 modes pass; candidate refuses S_SYNTAX. Six literal histories cover selected
 successes, unselected division/underflow, successful Err0 and selected traps.
-New-tool build, focused checks and Reference/native execution are still pending.
+The [qualification](../tests/returned-match/QUALIFIED.md) records the failed/fixed
+builds, 65 focused methods and 76 runtime commands at their exact pins.
 Keep #436's original ordinary bare-expression refusal intact. No source/token,
 performance, binary-size or native-proof claim follows from this syntax change.

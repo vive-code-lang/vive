@@ -97,7 +97,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
+  "reviewed_core_revision": "3672021abd9cd9462dc85a94515b0b55ff763192",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Import canonical peer D273/D274, generate paired D275 for closed scalar auxiliaries, deliberately extend review coverage to Solver/Expressions/PrivateInputs, regenerate/check and publish main checkpoint.",
   "milestones": [
@@ -257,15 +257,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.276",
-    "contract_revision": 288,
+    "edition": "0.1-draft.277",
+    "contract_revision": 289,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
+    "reviewed_core_revision": "3672021abd9cd9462dc85a94515b0b55ff763192",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -602,19 +602,19 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Public Source numeric schemes finite focused/runtime/editor gates passed; paired D276 static checks and verified evidence370 ready for publication. Incomplete broad regression remains open under459.",
+    "status": "Returned-match finite Source/Core/Reference/native gates pass; D277 static checks ready, verified371 metadata/publication pending. Broader regression459 remains incomplete.",
     "current_Core": {
-      "source_revision": "c7028d69614c3e241ed25ca941c9feb6ac328112",
+      "source_revision": "b87ba9fbe3809599b1ff6271ace79a821444c564",
       "build_exit": 0,
-      "build_seconds": 121.58428757102229,
-      "focused_methods": 75,
+      "build_seconds": 163.29403254401404,
+      "focused_methods": 65,
       "focused_exit": 0,
-      "focused_seconds": 13.102,
+      "focused_seconds": 1.96,
       "first_build": {
-        "revision": "aba5685964d8f642730b95363f4929c0c4412c25",
+        "revision": "748d3543ecbe086ca5bad5afdeb071fa796784a0",
         "actual_exit": 1,
-        "seconds": 98.65540235600201,
-        "correction": "Two legacy positional CheckedModule constructors changed to named fields"
+        "seconds": 8.568309318972751,
+        "correction": "Lean record-layout formatting only"
       }
     },
     "constraints": [
@@ -688,9 +688,9 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Publish D276 and verified evidence370; continue bounded language implementation. Diagnose broad regression under459 without a blind full rerun; shared-return-match candidate intake is scratch-only.",
-      "issue": "https://github.com/vive-code-lang/vive/issues/458",
-      "constraints": "Do not weaken IO2second budget, original fixtures or semantic guards. No generic native ABI, universal body proof or whole-agent gain."
+      "task": "Publish D277/verified371, then evaluate real value-producing match joins with no fabricated initializer and a separately frozen packet. Avoid another blind broad full;459 remains open.",
+      "issue": "https://github.com/vive-code-lang/vive/issues/460",
+      "constraints": "Preserve all baseline/failed-build receipts, custody/source identities and oldS014refusals; no new owning profile or token-performance claim."
     },
     "retention": {
       "verified": [
@@ -1760,6 +1760,27 @@
       "narrow_IO_unittest_seconds": 1.476,
       "issue": "https://github.com/vive-code-lang/vive/issues/459",
       "limit": "Inferred test mapping/replay do not establish original cause or full pass; earlier2917full remains separately pinned."
+    },
+    "returned_match": {
+      "issue": "https://github.com/vive-code-lang/vive/issues/460",
+      "packet": "b5137e231ca4ed54b876fc7c837d55faaaa76a49",
+      "runtime_revision": "3672021abd9cd9462dc85a94515b0b55ff763192",
+      "tools_source": "b87ba9fbe3809599b1ff6271ace79a821444c564",
+      "runtime_exit": 0,
+      "commands": 76,
+      "Reference": 24,
+      "native": 48,
+      "native_true_false": [
+        32,
+        16
+      ],
+      "histories": 6,
+      "cells": 4,
+      "retired_ELFs": 8,
+      "retired_allocated_bytes": 131072,
+      "guide": "surface/tests/returned-match/QUALIFIED.md",
+      "Source_cost": "surface/tests/returned-match/SOURCE-COST.json",
+      "limits": "Statement normalization only; no Expr.match/typejoin/IR/ABI/newowning/nativeproof/wholeagent gain. Distinct arrow return sites and original logical scopes retained."
     }
   },
   "history": {

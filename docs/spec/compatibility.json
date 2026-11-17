@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.276",
+  "edition": "0.1-draft.277",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 288,
-  "core_reviewed_commit": "a1a8af4091738d1dec85aa40034619c57707fa7e",
+  "contract_revision": 289,
+  "core_reviewed_commit": "3672021abd9cd9462dc85a94515b0b55ff763192",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -692,6 +692,23 @@
         "evidence_limits": "Build0/58.792s, firstfocused87failure only unusedsumhistorical forecast; separate483524 adoption preserves oldJSON. Corrected88 atcfee0/8.915s, runtime197expected193zero4trust1/32Reference64native/eightcontexts-sixinitial-twoactualByte256Code64/fourcells/eightELFs149544logical180224allocatedretired. Initialreceiverexactpinpreflight1beforetargets retained. Separate0833 authority89pass0/9.293s: unrolled valid split plan.storedNone/noStepmap +bothCore, countwhile refuse; no newruntime credit. While SourceAPI/Core only; full2874 remains pre-slice, no physicalresource/nativeproof/termination/performance/whole-task claim. Separatecb9 exact-producer90pass0/9.404s: OTHERunusedstoredprovider supplies sameStepmap; activeprovider split.storedNone stillrefusescountwhile afterunrolledSource/bothCorepositive. No additionalruntimehistory.",
         "producer_discriminator": "surface/tests/resources/iteration-local-transitions/PRODUCER-DISCRIMINATOR.json",
         "producer_revision": "cb9ef9315d02ce78caf85146a8fba3cb8ca1fdbd"
+      },
+      "returned_match": {
+        "status": "finite-source-core-reference-native-qualified",
+        "rule": "S-OUTCOME-015",
+        "guide": "surface/tests/returned-match/CONTRACT.md",
+        "source_tests": "surface/tests/component/test_returned_match.py",
+        "cases": "surface/tests/returned-match/CASES.json",
+        "negative_cases": "surface/tests/returned-match/NEGATIVES.json",
+        "origins": "surface/tests/returned-match/ORIGINS.json",
+        "scope": "Complete return match statement only, mandatory expression-arm and outer semicolons; normalizes to existing match/returns with distinct authored-arrow sites, actual outer return/match provenance and ordinary logical arm depth. Not an Expr.match or new owner-return profile; S-OUTCOME-014 ordinary bare-expression refusal remains.",
+        "core_compatibility": "Existing checked matches, returns, guards, selected cleanup and publication; no Core instruction, representation, frame grammar, ABI, provider grant or proof change.",
+        "evidence_limits": "At b87, all-five build exit0/163.294033s and65focused methods exit0/1.960s. At3672021ab/toolsb87,76commands exit0/24Reference48native observations cover six frozen histories;8ELFs retire131072allocatedbytes. First748d build failure remains. No new full; incomplete regression459 stays open. [Qualification](../tests/returned-match/QUALIFIED.md). Six manual scalar histories are not a temporal side-effect observer, new owner qualification or performance/whole-agent claim.",
+        "implementation_revision": "b87ba9fbe3809599b1ff6271ace79a821444c564",
+        "qualification_revision": "3672021abd9cd9462dc85a94515b0b55ff763192",
+        "tools_source": "b87ba9fbe3809599b1ff6271ace79a821444c564",
+        "qualification": "surface/tests/returned-match/QUALIFIED.md",
+        "example": "surface/spec/examples/returned-match.vive"
       }
     },
     {
@@ -8239,6 +8256,23 @@
       "evidence_limits": "Build0/58.792s, firstfocused87failure only unusedsumhistorical forecast; separate483524 adoption preserves oldJSON. Corrected88 atcfee0/8.915s, runtime197expected193zero4trust1/32Reference64native/eightcontexts-sixinitial-twoactualByte256Code64/fourcells/eightELFs149544logical180224allocatedretired. Initialreceiverexactpinpreflight1beforetargets retained. Separate0833 authority89pass0/9.293s: unrolled valid split plan.storedNone/noStepmap +bothCore, countwhile refuse; no newruntime credit. While SourceAPI/Core only; full2874 remains pre-slice, no physicalresource/nativeproof/termination/performance/whole-task claim. Separatecb9 exact-producer90pass0/9.404s: OTHERunusedstoredprovider supplies sameStepmap; activeprovider split.storedNone stillrefusescountwhile afterunrolledSource/bothCorepositive. No additionalruntimehistory.",
       "producer_discriminator": "surface/tests/resources/iteration-local-transitions/PRODUCER-DISCRIMINATOR.json",
       "producer_revision": "cb9ef9315d02ce78caf85146a8fba3cb8ca1fdbd"
+    },
+    "returned_match": {
+      "status": "finite-source-core-reference-native-qualified",
+      "rule": "S-OUTCOME-015",
+      "guide": "surface/tests/returned-match/CONTRACT.md",
+      "source_tests": "surface/tests/component/test_returned_match.py",
+      "cases": "surface/tests/returned-match/CASES.json",
+      "negative_cases": "surface/tests/returned-match/NEGATIVES.json",
+      "origins": "surface/tests/returned-match/ORIGINS.json",
+      "scope": "Complete return match statement only, mandatory expression-arm and outer semicolons; normalizes to existing match/returns with distinct authored-arrow sites, actual outer return/match provenance and ordinary logical arm depth. Not an Expr.match or new owner-return profile; S-OUTCOME-014 ordinary bare-expression refusal remains.",
+      "core_compatibility": "Existing checked matches, returns, guards, selected cleanup and publication; no Core instruction, representation, frame grammar, ABI, provider grant or proof change.",
+      "evidence_limits": "At b87, all-five build exit0/163.294033s and65focused methods exit0/1.960s. At3672021ab/toolsb87,76commands exit0/24Reference48native observations cover six frozen histories;8ELFs retire131072allocatedbytes. First748d build failure remains. No new full; incomplete regression459 stays open. [Qualification](../tests/returned-match/QUALIFIED.md). Six manual scalar histories are not a temporal side-effect observer, new owner qualification or performance/whole-agent claim.",
+      "implementation_revision": "b87ba9fbe3809599b1ff6271ace79a821444c564",
+      "qualification_revision": "3672021abd9cd9462dc85a94515b0b55ff763192",
+      "tools_source": "b87ba9fbe3809599b1ff6271ace79a821444c564",
+      "qualification": "surface/tests/returned-match/QUALIFIED.md",
+      "example": "surface/spec/examples/returned-match.vive"
     }
   }
 }

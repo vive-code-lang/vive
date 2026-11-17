@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.276 / contract 288.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a1a8af4091738d1dec85aa40034619c57707fa7e`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.277 / contract 289.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `3672021abd9cd9462dc85a94515b0b55ff763192`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -242,6 +242,16 @@ selected cleanup graph; no Core instruction, frame grammar, ABI or provider gran
 changes. Finite scalar and owner-transfer composition gates pass at `0999ace92`
 with tools `e6ffd9486`; no general frontend/native correspondence is established.
 [Surface arm rule](../../surface/spec/SPEC.md#s-outcome-014).
+
+Surface S-OUTCOME-015 separately normalizes a complete `return match` statement
+into the same match and ordinary per-arm returns. Mandatory arm and outer
+semicolons, distinct derived arrow sites, original marker provenance and normal
+logical arm depth are frontend obligations. Existing exact return/effect/custody
+checks, single scrutinee evaluation, selected-expression traps and output
+publication remain unchanged. Core needs no instruction, representation, frame
+syntax, ABI, grant or theorem extension. Finite Source qualification does not
+establish general frontend/native correspondence or admit a new owning profile.
+[Surface returned-match rule](../../surface/spec/SPEC.md#s-outcome-015).
 
 Surface S-MODULE-012 may link private module-local owning alternatives behind
 a closed value API. It reuses the existing checked formal masks, typed variants,
@@ -3514,6 +3524,7 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Surface/Elaboration/PrivateInputs.lean](../Vive/Surface/Elaboration/PrivateInputs.lean) |
 | [core/Vive/Surface/Authoring/Context.lean](../Vive/Surface/Authoring/Context.lean) |
 | [core/Vive/Surface/Driver/Interface.lean](../Vive/Surface/Driver/Interface.lean) |
+| [core/Vive/Surface/SyntaxJson.lean](../Vive/Surface/SyntaxJson.lean) |
 <!-- sources:end -->
 
 ## Qualification notes

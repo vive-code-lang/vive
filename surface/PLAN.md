@@ -557,3 +557,10 @@ ordinary semantic admission. Implement and qualify the six literal histories
 with targeted checks; retain #459 rather than repeating a blind broad regression
 at every small syntax step. General match expressions and owning-profile changes
 are separate decisions.
+
+Returned-match qualification now passes65focused methods and76runtime commands
+(24Reference/48native) at its recorded pins. The complete-file Source comparison
+is only119/120 tokens in both encodings, with byte-identical emitted C in each
+mode. Treat this as a bounded structured return form, not the mechanism for the
+minimum2x whole-agent target; that gate needs broader reusable mechanisms and
+failure-inclusive comparisons. Do not promote one-token savings into a gain.

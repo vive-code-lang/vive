@@ -11,7 +11,7 @@
 <nav aria-label="Language layers"><a class="layer-link" href="../../surface/spec/SPEC.html" aria-current="page">Surface</a><a class="layer-link" href="../../core/spec/SPEC.html">Core</a><button id="theme-toggle" class="theme-switch" type="button" hidden>Theme</button></nav></div></header>
 <div class="page-grid"><aside class="rail" aria-label="Reference navigation"><details id="chapter-navigation" open><summary>Chapters</summary><div class="rail-content"><div class="chapter-filter" hidden><label for="chapter-search">Find a chapter or rule</label><input id="chapter-search" type="search" placeholder="Ownership, VC-013, overflow" autocomplete="off"><p id="chapter-count" class="chapter-count" aria-live="polite"></p></div><ol class="chapters"><li><a href="#reading-this-specification">Reading this specification</a></li><li><a href="#physical-frame-procedures">Physical frame procedures</a></li><li><a href="#implemented-scalar-development-profile">Implemented scalar development profile</a></li><li><a href="#a-complete-source-example">A complete source example</a></li><li><a href="#source-text-and-grammar">Source text and grammar</a></li><li><a href="#values-domains-and-representation">Values, domains and representation</a></li><li><a href="#bindings-expressions-and-control-flow">Bindings, expressions and control flow</a></li><li><a href="#functions-outcomes-and-failure">Functions, outcomes and failure</a></li><li><a href="#ownership-and-finalization">Ownership and finalization</a></li><li><a href="#access-dependencies-and-validity">Access, dependencies and validity</a></li><li><a href="#records-sums-and-generic-code">Records, sums and generic code</a></li><li><a href="#tasks-observations-and-results">Tasks, observations and results</a></li><li><a href="#cancellation-and-quiescence">Cancellation and quiescence</a></li><li><a href="#communication-and-synchronization">Communication and synchronization</a></li><li><a href="#libraries-and-resource-protocols">Libraries and resource protocols</a></li><li><a href="#modules-effects-and-interfaces">Modules, effects and interfaces</a></li><li><a href="#host-data-and-foreign-calls">Host data and foreign calls</a></li><li><a href="#traversal-and-parallel-work">Traversal and parallel work</a></li><li><a href="#elaboration-and-admission">Elaboration and admission</a></li><li><a href="#optimization-and-observable-behavior">Optimization and observable behavior</a></li><li><a href="#deployment-and-implementation-limits">Deployment and implementation limits</a></li><li><a href="#diagnostics-and-tooling">Diagnostics and tooling</a></li><li><a href="#compilation-budgets-and-agent-cost">Compilation budgets and agent cost</a></li><li><a href="#compatibility-and-editions">Compatibility and editions</a></li><li><a href="#resource-coverage-appendix">Resource coverage appendix</a></li><li><a href="#recovered-feature-coverage-appendix">Recovered-feature coverage appendix</a></li><li><a href="#conformance-and-open-boundaries">Conformance and open boundaries</a></li><li><a href="#qualification-notes">Qualification notes</a></li></ol>
 <div class="rail-bottom"><a href="SPEC.md" download>Markdown source</a><a href="../../core/spec/SPEC.html">Companion Core spec</a><a href="../../docs/spec/README.md">Maintenance and checks</a></div></div></details></aside>
-<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.276 / contract 288<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/a1a8af4091738d1dec85aa40034619c57707fa7e">a1a8af4</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
+<main id="content"><header class="spec-hero"><p class="kicker">Vive language reference</p><h1>Surface</h1><p class="lead">The source language for expressing intent, values and responsibility.</p><p class="edition">S0 / 0.1-draft.277 / contract 289<br>Interface source reviewed at <a href="https://github.com/vive-code-lang/vive/commit/3672021abd9cd9462dc85a94515b0b55ff763192">3672021</a></p><img class="hero-fruit" src="../../assets/brand/logo/mark-light@2x.png" width="112" height="112" alt="Linked Yuzu partners"></header>
 <article class="spec-body"><p>Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.</p>
 <span class="diagram-scroll" tabindex="0" role="region" aria-label="Scrollable language diagram"><svg class="diagram" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 338" role="img" aria-labelledby="layers-svg-title layers-svg-desc">
 <title id="layers-svg-title">Surface and Core obligations</title><desc id="layers-svg-desc">Admission branches into modeled execution and separately validated native/host rendering.</desc>
@@ -234,7 +234,9 @@ binding = [ &quot;using&quot; ], IDENT, [ &quot;:&quot;, type ], &quot;:=&quot;,
 host-capture = &quot;view&quot;, IDENT, &quot;:=&quot;, expression, &quot;;&quot; ;
 assignment = place, &quot;=&quot;, expression, &quot;;&quot; ;
 place = IDENT, { &quot;.&quot;, IDENT | &quot;[&quot;, expression, &quot;]&quot; } ;
-return = &quot;return&quot;, [ expression ], &quot;;&quot; ;
+return = &quot;return&quot;, [ expression ], &quot;;&quot; | returned-match ;
+returned-match = &quot;return&quot;, &quot;match&quot;, expression, &quot;{&quot;, returned-arm, { returned-arm }, &quot;}&quot;, &quot;;&quot; ;
+returned-arm = pattern, &quot;=&gt;&quot;, expression, &quot;;&quot; ;
 conditional = &quot;if&quot;, expression, block, [ &quot;else&quot;, ( block | conditional ) ] ;
 loop = &quot;while&quot;, expression, block ;
 count-iteration = &quot;for&quot;, IDENT, &quot;in&quot;, &quot;0&quot;, &quot;..&quot;, expression, block ;
@@ -2313,7 +2315,9 @@ payload binding scope, ownership transfer and selected cleanup are unchanged.
 Ordinary block arms retain their existing fallthrough and statement rules.</p>
 <p>This rule does not introduce a match expression, implicit return, bare expression
 arm, arbitrary unbraced statement, comma terminator or additional unbraced
-statements. Core/physical-frame grammar is unchanged. The
+statements. S-OUTCOME-015 separately shares an explicit outer return marker; an
+ordinary match still requires a block or explicit return after its arrow.
+Core/physical-frame grammar is unchanged. The
 <a href="../tests/match-return-arms/CONTRACT.md">frozen packet</a> separates ordinary block
 controls, scalar expectations and reuse of owning-resource contexts. Parsing is
 implemented and qualifies at <code>0999ace92</code> / tools <code>e6ffd9486</code>: 37 focused methods,
@@ -2321,6 +2325,39 @@ implemented and qualifies at <code>0999ace92</code> / tools <code>e6ffd9486</cod
 52 Reference / 104 native owner-transfer composition replay over 13 reused
 contexts. Both call modes and O0/O2 pass. Full-task costs, native refinement and
 performance remain open; matched source pairs save six tokens only.</p>
+<p><a id="s-outcome-015"></a>
+<strong>S-OUTCOME-015 - Explicit returned match statement.</strong> A Source return MAY share
+its explicit marker across an exhaustive match:</p>
+<pre><code class="language-vive">return match work {
+  Ok(value) =&gt; Out(value);
+  Err(code) =&gt; Out(code);
+};
+</code></pre>
+<p>Each arm MUST contain exactly one ordinary expression followed by <code>;</code>. The
+closing match brace MUST also be followed by <code>;</code>. This is a statement form,
+normalized to the existing match statement with one return in each arm; it is
+not a value-producing match expression. It MUST NOT make match available inside
+a binding, argument, parenthesized expression or arithmetic operand. Block arms,
+empty expressions, per-arm return statements, comma separators and nested match
+expressions are outside this compact form. Ordinary S-OUTCOME-014 matches remain
+available for explicit returning or multi-statement arms, including <code>return;</code>.</p>
+<p>The normalized arms MUST retain the same logical scope and nesting depth as
+ordinary arm blocks, including depth used by nested spawn bodies. Each derived
+return MUST have its own authored arm-arrow site so per-statement custody facts
+cannot collide between arms. The outer return marker, match token, actual arrows,
+payload names and expression sites MUST retain their provenance; normalization
+MUST NOT invent an authored per-arm return keyword. Existing parser depth budgets
+apply.</p>
+<p>The scrutinee is evaluated once and only the selected expression executes.
+Every arm remains subject to the function's ordinary exact return contract,
+exhaustiveness/payload rules, effects, custody, guards, cleanup and publication.
+A selected expression trap retains existing refusal behavior. No new type join,
+owner-return profile, native entry authority, Core instruction or ABI follows.
+The <a href="examples/returned-match.vive">complete example</a> uses this form in an ordinary
+Source function. The <a href="../tests/returned-match/CONTRACT.md">frozen packet</a> compares the existing
+explicit-return-arm control with this form over six literal scalar histories.
+At b87, all-five build exit0/163.294033s and65focused methods exit0/1.960s. At3672021ab/toolsb87,76commands exit0/24Reference48native observations cover six frozen histories;8ELFs retire131072allocatedbytes. First748d build failure remains. No new full; incomplete regression459 stays open. <a href="../tests/returned-match/QUALIFIED.md">Qualification</a>. No temporal side-effect observer, new owning-profile qualification,
+performance or whole-agent gain is implied by those scalar expectations.</p>
 <p><a id="s-infer-002"></a>
 <strong>S-INFER-002 - Exact private copyable inputs.</strong> A private Surface function with a
 body MAY omit a copyable Result, named-outcome or closed record input annotation
@@ -6761,5 +6798,5 @@ owned-wrapper connector. The internal product generator remains experimental;
 <a href="../design/owned-wrappers.md">the SF-007 plan</a> separates representation, custody
 and the child's declared terminal policy.</p></section></article><footer class="endnote"><span>One language. Shared contracts.</span><a href="../../core/spec/SPEC.html">Read the Core specification</a></footer></main></div>
 <p id="reader-status" class="sr-only" role="status" aria-live="polite"></p>
-<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: a1a8af4091738d1dec85aa40034619c57707fa7e -->
+<!-- Generated from SPEC.md and the shared contract. Reviewed Git revision: 3672021abd9cd9462dc85a94515b0b55ff763192 -->
 </body></html>

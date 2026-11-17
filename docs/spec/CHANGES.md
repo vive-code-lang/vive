@@ -1,5 +1,21 @@
 # Specification changes
 
+## Draft 277 / contract 289 — explicit returned match statements
+
+S-OUTCOME-015 shares an explicit outer return marker across expression arms and
+normalizes directly to existing match/return statements. Each expression arm and
+the closing match require semicolons. Distinct authored-arrow sites preserve
+per-statement custody identities while outer return/match and expression origins
+remain available. Logical arm scope/depth and ordinary exact return, effect,
+exhaustiveness, guard, cleanup and publication checks remain.
+
+This is no Expr.match, binding/argument match, implicit general return or new
+owning-return profile. Existing S-OUTCOME-014 block/explicit-return arms and its
+bare-expression refusals remain. Both references, canonical Surface grammar and
+VC-003/profile mirrors record the bounded frontend form. Core instructions,
+frame syntax, representation, ABI, grants and theorem boundaries are unchanged.
+At b87, all-five build exit0/163.294033s and65focused methods exit0/1.960s. At3672021ab/toolsb87,76commands exit0/24Reference48native observations cover six frozen histories;8ELFs retire131072allocatedbytes. First748d build failure remains. No new full; incomplete regression459 stays open. [Qualification](../tests/returned-match/QUALIFIED.md).
+
 ## Draft 276 / contract 288 — public Source numeric schemes
 
 S-INFER-003 separately admits canonical public Source schemes with explicit
@@ -4924,3 +4940,5 @@ Interface review at `8a244dfc3cbac3df68c10d1e8385cc3881533454`: Reviewed e659 ch
 Interface review at `62b6cff75d5b17339f7bd08e9711523d13e3eb54`: Reviewed45a7 closed scalar auxiliary contracts, distinct T/closed constraint cells, private input discovery and exact nominal keys; expanded review coverage to three existing inference files. Finite runtime/full/package/archive evidence stays separately pinned
 
 Interface review at `a1a8af4091738d1dec85aa40034619c57707fa7e`: Reviewed Source-only public numeric schemes, canonical auxiliary closure, lexical and pure-callee preflight, separate scheme API/context and legacy CheckedModule constructors atc702; added existing Interface/Context readers to review coverage. Retain targeted qualification and incomplete full separately
+
+Interface review at `3672021abd9cd9462dc85a94515b0b55ff763192`: Reviewed b87 returned-match normalization, distinct authored-arrow return sites and outer statement heads, unchanged Scope/custody/lowering and depth budgets; include existing SyntaxJson reader in source coverage. Source/Core/native finite gates remain separate from unresolved full459
