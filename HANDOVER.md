@@ -31,7 +31,7 @@ costs 23 explicit / 16 default / 15 inferred tokens establish no whole-agent gai
 Paired draft 254 / contract 266 documents incoming sums; pending peer intake must
 preserve latest production changes and all catalog groups.
 
-Peer production checkpoint: All 682 roots pass at `f597864ae`. Surface uses 576,771 eligible tokens against 846,883 Core (1.4683×), leaving 153,330 for 2×. B-tree and hash-map ownership projections retained all 302 declarations and all 36 benchmark worker images at the C boundary. [Corpus](surface/design/token-syntax/README.md) · [Owning projections](benchmarks/results/2026-11-16-surface-protocols/README.md#owning-key-and-value-projections) · [Native clocks](benchmarks/results/2026-11-16-surface-protocols/README.md#native-runtime-after-hash-set-lookup-changes)
+Peer production checkpoint: At `4bd14ac37`, all 682 production modules pass. Surface uses 575,892 eligible tokens against 846,883 Core (1.4706×), leaving 152,451 for 2×. B-tree retain, split and append now reproduce the original native worker code on both machines. WavPack record dispatch passed 12,662 callback histories per host. [Corpus](surface/design/token-syntax/README.md) · [Native and compiler clocks](benchmarks/results/2026-11-16-surface-protocols/README.md#b-tree-traversal-and-wavpack-record-dispatch)
 
 ## Next implementation
 

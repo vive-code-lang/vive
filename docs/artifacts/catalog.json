@@ -3710,5 +3710,14 @@
       "inventory": "docs/artifacts/inventories/incoming-owning-sums-linux-20261117.json",
       "restore_format": "evidence-cache-v1"
     }
+  ],
+  "logical-surface-production-match-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-production-match-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 3500578,
+      "source_revision": "4bd14ac37bb0dd609cbc48e1ffd684cd5b9a9811"
+    }
   ]
 }
