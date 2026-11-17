@@ -1,0 +1,9 @@
+# MP3 variable-rate headers
+
+`mpa_demux_vbr_tags` reads Xing, Info and VBRI headers in the registered raw MP3 demuxer. It controls frame and byte counts, TOC entries, delay and padding, ReplayGain, encoder metadata, duration and bitrate. FFmpeg supplies AVIO and its streaming checksum, rational rescaling, index insertion, logging and stream storage. The in-memory MP3 reader uses the same Xing offsets, encoder recognition and size-mismatch calculation. [Surface reader](tags.vive) · [Host functions](tags.h) · [Shared fields](fields.vive)
+
+Run `check.py` against a stock FFmpeg 8.1.1 build with its static libraries and Makefiles. Pass the registered MPEG audio sample directory to `--samples` and the FATE sample root to `--fate`. `--vbri` adds the 8,192-byte Fraunhofer sample used in qualification. `--checked` selects an integrated ffprobe for the public comparisons. [Comparison driver](check.py) · [Pinned VBRI sample](https://github.com/quodlibet/mutagen/blob/48b3463d0ed70ba2b797ac9cc83983066ecf076a/tests/data/vbri.mp3)
+
+The driver compares each AVIO call and resulting cursor and checksum state, each underlying read and seek callback, warning text, private tag fields, public stream state, ReplayGain and every index entry. Public ffprobe comparisons cover files, pipes, TOC seeks and fast seeks, including packet hashes and timestamps. For truncated input it records the exit status and diagnostics from both executables.
+
+On 2026-11-17 the driver exited 0 on Apple M5 Max and F89 x86-64. Each host matched stock on 30 fixtures and 12,471 tagged-reader AVIO calls across 150 private traces. All 120 public comparisons also matched with the five checked demux roots registered together. Both ffprobes returned 0 for 104 cases and 1 for the 16 truncated-input cases. The valid-CRC gain fixture produced 100 TOC entries. A one-bit CRC change suppressed its encoder and ReplayGain metadata while retaining its delay and padding.

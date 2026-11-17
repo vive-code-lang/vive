@@ -372,24 +372,29 @@
  static int check(AVIOContext *pb, int64_t pos, uint32_t *header);
  
  /* mp3 read */
-@@ -129,6 +132,8 @@
-     else                   return 0;
+@@ -130,6 +133,11 @@
      //mpegps_mp3_unrecognized_format.mpg has max_frames=3
  }
-+
-+#endif
  
++#endif
++
++#if CONFIG_LIBVIVE_MPAUDIO
++#include "vive_mpa_demux_tags.h"
++#else
  static void read_xing_toc(AVFormatContext *s, int64_t filesize, int64_t duration)
  {
-@@ -369,6 +374,7 @@
+     int i;
+@@ -369,6 +377,9 @@
      return 0;
  }
  
++#endif
++
 +#if !CONFIG_LIBVIVE_MPAUDIO
  static int mp3_read_header(AVFormatContext *s)
  {
      FFFormatContext *const si = ffformatcontext(s);
-@@ -489,9 +495,7 @@
+@@ -489,9 +500,7 @@
          return CHECK_SEEK_FAILED;
  
      header = AV_RB32(&header_buf[0]);
@@ -400,7 +405,7 @@
          return CHECK_WRONG_HEADER;
  
      if (ret_header)
-@@ -602,6 +606,8 @@
+@@ -602,6 +611,8 @@
      return 0;
  }
  

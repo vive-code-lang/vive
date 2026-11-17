@@ -1,0 +1,169 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Xing, Info and VBRI tags from FFmpeg's libavformat/mp3dec.c.
+import ../../frame.vive
+import fields.vive
+places: word
+arithmetic wrapping
+
+extern c tag_begin job = ff_vive_mpa_tag_begin
+extern c tag_checksum job -> crc = ff_vive_mpa_tag_checksum
+extern c tag_byte job -> value = ff_vive_mpa_tag_byte
+extern c tag_word job -> value = ff_vive_mpa_tag_word
+extern c tag_triple job -> value = ff_vive_mpa_tag_triple
+extern c tag_dword job -> value = ff_vive_mpa_tag_dword
+extern c noescape tag_read job edit dest:mutbytes = ff_vive_mpa_tag_read
+extern c tag_size job -> size = ff_vive_mpa_tag_size
+extern c tag_tell job -> pos = ff_vive_mpa_tag_tell
+extern c tag_skip job bytes = ff_vive_mpa_tag_skip
+extern c tag_seek job pos = ff_vive_mpa_tag_seek
+extern c tag_scale value num den -> scaled = ff_vive_mpa_tag_scale
+extern c tag_ticks job value num den -> scaled = ff_vive_mpa_tag_ticks
+extern c tag_index job pos time = ff_vive_mpa_tag_index
+extern c tag_toc_option job -> use fast = ff_vive_mpa_tag_toc_option
+extern c tag_has_toc job = ff_vive_mpa_tag_has_toc
+extern c tag_cbr job cbr = ff_vive_mpa_tag_cbr
+extern c tag_counts job frames declared = ff_vive_mpa_tag_counts
+extern c tag_frame_duration job duration = ff_vive_mpa_tag_frame_duration
+extern c tag_delay job lead tail skip = ff_vive_mpa_tag_delay
+extern c tag_discard job first last = ff_vive_mpa_tag_discard
+extern c tag_start_time job -> start = ff_vive_mpa_tag_start_time
+extern c tag_start job ticks = ff_vive_mpa_tag_start
+extern c tag_warn job reason = ff_vive_mpa_tag_warn
+extern c tag_log_delay job lead tail = ff_vive_mpa_tag_log_delay
+extern c noescape tag_metadata job track peak album, version:bytes = ff_vive_mpa_tag_metadata
+extern c tag_padding job -> lead tail = ff_vive_mpa_tag_padding
+extern c tag_duration job ticks = ff_vive_mpa_tag_duration
+extern c tag_bitrate job bitrate = ff_vive_mpa_tag_bitrate
+
+namespace mpa_demux
+
+private fn xing_toc job declared duration
+  filesize = declared
+  use, fast = tag_toc_option(job)?
+  fill = (use || fast) && duration && !(duration >> 63)
+  if !filesize
+    filesize = tag_size(job)?
+    if !filesize || filesize >> 63
+      tag_warn(job, 0)?
+      fill = 0
+  i = 0
+  while i < 100
+    b = tag_byte(job)?
+    if fill
+      pos = tag_scale(b, filesize, 256)?
+      time = tag_scale(i, duration, 100)?
+      tag_index(job, pos, time)?
+    i += 1
+  if fill
+    tag_has_toc(job)?
+
+private fn info job rate spf lsf channels, version:mutbytes -> frameCount streamSize isCBR
+  frames, declared = 0, 0
+  size = tag_size(job)?
+  pos = tag_tell(job)?
+  # Upstream stores avio_size in uint64_t. A negative result on a pipe
+  # therefore participates in its concatenated-file check as a large size.
+  seen = if size >= pos then size - pos else 0
+  offset = mpa_tag_side_bytes(lsf, channels)?
+  tag_skip(job, offset)?
+  marker = tag_dword(job)?
+  cbr = marker == 0x496e666f
+  tag_cbr(job, cbr)?
+  if marker != 0x58696e67 && !cbr return frames, declared, cbr
+  flags = tag_dword(job)?
+  if flags & 1
+    frames = tag_dword(job)?
+    tag_counts(job, frames, declared)?
+  if flags & 2
+    declared = tag_dword(job)?
+    tag_counts(job, frames, declared)?
+  warning = mpa_tag_size_warning(seen, declared)?
+  if warning == 1
+    frames = 0
+    tag_counts(job, frames, declared)?
+  if warning
+    tag_warn(job, warning)?
+  if flags & 4
+    duration = tag_ticks(job, frames, spf, rate)?
+    xing_toc(job, declared, duration)?
+  if flags & 8
+    invoke tag_dword job _ ?
+  invoke tag_read job version[0,9] ?
+  invoke tag_byte job _ ?
+  invoke tag_byte job _ ?
+  rawPeak = tag_dword(job)?
+  peak = tag_scale(rawPeak, 100000, 1 << 23)?
+  radio = tag_word(job)?
+  track = mpa_tag_replaygain(radio, 1)?
+  audiophile = tag_word(job)?
+  album = mpa_tag_replaygain(audiophile, 2)?
+  invoke tag_byte job _ ?
+  invoke tag_byte job _ ?
+  packed = tag_triple(job)?
+  name = version.u32be[0]
+  tagged = mpa_tag_encoder_delay(name)?
+  if tagged
+    lead, tail = packed >> 12, packed & 4095
+    skip = lead + 529
+    tag_delay(job, lead, tail, skip)?
+    if frames
+      last = frames * spf
+      tag_discard(job, last + 529 - tail, last)?
+    start = tag_start_time(job)?
+    if !start
+      ticks = tag_ticks(job, skip, 1, rate)?
+      tag_start(job, ticks)?
+    tag_log_delay(job, lead, tail)?
+  invoke tag_byte job _ ?
+  invoke tag_byte job _ ?
+  invoke tag_word job _ ?
+  invoke tag_dword job _ ?
+  invoke tag_word job _ ?
+  crc = tag_checksum(job)?
+  stored = tag_word(job)?
+  if (crc & 65535) == stored
+    tag_metadata(job, track, peak, album, version)?
+  return frames, declared, cbr
+
+private fn vbri job base frames declared -> frameCount streamSize
+  tag_seek(job, base + 36)?
+  marker = tag_dword(job)?
+  if marker != 0x56425249 return frames, declared
+  revision = tag_word(job)?
+  if revision != 1 return frames, declared
+  tag_skip(job, 4)?
+  bytes = tag_dword(job)?
+  tag_counts(job, frames, bytes)?
+  count = tag_dword(job)?
+  tag_counts(job, count, bytes)?
+  return count, bytes
+
+fn vbr_tags job base, fields:mutbytes version:mutbytes -> status
+  tag_begin(job)?
+  raw = tag_dword(job)?
+  invoke mpa_header_fields raw fields frame else invalid
+  if fields.u32le[0] != 3
+    goto invalid
+  rate = fields.u32le[4]
+  spf = fields.u32le[12]
+  channels = fields.u32le[16]
+  lsf = fields.u32le[24]
+  tag_counts(job, 0, 0)?
+  duration = tag_ticks(job, spf, 1, rate)?
+  tag_frame_duration(job, duration)?
+  frames, declared, cbr = info(job, rate, spf, lsf, channels, version)?
+  count, bytes = vbri(job, base, frames, declared)?
+  if !count && !bytes
+    goto invalid
+  tag_seek(job, base + frame)?
+  if count
+    lead, tail = tag_padding(job)?
+    total = count * spf
+    duration = tag_ticks(job, total - lead - tail, 1, rate)?
+    tag_duration(job, duration)?
+    if bytes && !cbr
+      bitrate = tag_scale(bytes, 8 * rate, total)?
+      tag_bitrate(job, bitrate)?
+  return 0
+  invalid:
+  return 0 - 1
