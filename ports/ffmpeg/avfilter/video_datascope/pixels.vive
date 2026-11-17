@@ -1,0 +1,28 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg datascope, Copyright (c) 2016 Paul B Mahol.
+places: word
+arithmetic wrapping
+
+# FFmpeg reads all four lanes of packed inputs, including unused lanes.
+fn datascope_samples row:bytes offset lanes wide -> packed
+  result = 0
+  for i in 0..lanes
+    pos = offset + (i << wide)
+    if wide
+      v = row.u16le[pos]
+      result |= v << (i * 16)
+    else
+      v = row[pos]
+      result |= v << (i * 16)
+  return result
+
+fn datascope_reverse color:bytes edit reverse:mutbytes depth wide big
+  maximum = (1 << depth) - 1
+  threshold = if wide then (maximum + 1) >> 1 else 127
+  for i in 0..3
+    if wide
+      v = color.u16(big)[i * 2]?
+      reverse.u16(big)[i * 2] = if v > threshold then 0 else maximum
+    else
+      v = color[i]
+      reverse[i] = if v > threshold then 0 else 255

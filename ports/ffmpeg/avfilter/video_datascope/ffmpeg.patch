@@ -1,0 +1,72 @@
+--- a/configure
++++ b/configure
+@@ -294,4 +294,5 @@
+   --enable-libuavs3d       enable AVS3 decoding via libuavs3d [no]
+   --enable-libv4l2         enable libv4l2/v4l-utils [no]
++  --enable-libvive-video-datascope use checked pixel data scope filters [no]
+   --enable-libvidstab      enable video stabilization using vid.stab [no]
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+@@ -2098,4 +2099,5 @@
+     libtwolame
+     libuavs3d
++    libvive_video_datascope
+     libv4l2
+     libvmaf
+@@ -7388,4 +7390,6 @@
+ enabled libuavs3d         && require_pkg_config libuavs3d "uavs3d >= 1.1.41" uavs3d.h uavs3d_decode
+ enabled libv4l2           && require_pkg_config libv4l2 libv4l2 libv4l2.h v4l2_ioctl
++enabled libvive_video_datascope && { require libvive_video_datascope vive_video_datascope/video_datascope.h vive_datascope_samples -lvive_video_datascope;
++                                     avfilter_extralibs="$avfilter_extralibs libvive_video_datascope_extralibs"; }
+ enabled libvidstab        && require_pkg_config libvidstab "vidstab >= 0.98" vid.stab/libvidstab.h vsMotionDetectInit
+ enabled libvmaf           && require_pkg_config libvmaf "libvmaf >= 2.0.0" libvmaf.h vmaf_init
+--- a/libavfilter/vf_datascope.c
++++ b/libavfilter/vf_datascope.c
+@@ -19,4 +19,6 @@
+  */
+ 
++#include "config.h"
++#include "libavutil/avassert.h"
+ #include "libavutil/intreadwrite.h"
+ #include "libavutil/mem.h"
+@@ -86,4 +88,7 @@
+ }
+ 
++#if CONFIG_LIBVIVE_VIDEO_DATASCOPE
++#include "vive_video_datascope/common.h"
++#else
+ static void draw_text(FFDrawContext *draw, AVFrame *frame, FFDrawColor *color,
+                       int x0, int y0, const uint8_t *text, int vertical)
+@@ -173,4 +178,6 @@
+ }
+ 
++#endif
++
+ typedef struct ThreadData {
+     AVFrame *in, *out;
+@@ -178,4 +185,7 @@
+ } ThreadData;
+ 
++#if CONFIG_LIBVIVE_VIDEO_DATASCOPE
++#include "vive_video_datascope/data_adapter.h"
++#else
+ static int filter_color2(AVFilterContext *ctx, void *arg, int jobnr, int nb_jobs)
+ {
+@@ -382,4 +392,6 @@
+ }
+ 
++#endif
++
+ static int config_input(AVFilterLink *inlink)
+ {
+@@ -403,4 +415,5 @@
+     s->nb_comps = s->draw.desc->nb_components;
+ 
++#if !CONFIG_LIBVIVE_VIDEO_DATASCOPE
+     switch (s->mode) {
+     case 0: s->filter = filter_mono;   break;
+@@ -417,4 +430,5 @@
+     }
+ 
++#endif
+     return 0;
+ }
