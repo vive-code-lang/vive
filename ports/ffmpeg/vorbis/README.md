@@ -39,3 +39,22 @@ python3 -m vorbis.check capture --build "$STOCK" --samples "$SAMPLES" --out "$WO
 python3 -m vorbis.check capture --build "$WORK/build" --samples "$SAMPLES" --out "$WORK/candidate" --fate
 python3 -m vorbis.check compare "$WORK/ref" "$WORK/candidate" --out "$WORK/parity.json"
 ```
+
+## Results on November 17, 2026
+
+At Vive `596aa968f8764249ea82844578e0cac0650caba7` and FFmpeg `239f2c733de417201d7ad3b3b8b0d9b63285b2b1`, fresh FFmpeg configurations selected the `vorbis`, `audio-codebooks` and `audio-coding-tables` packages. All five Vorbis objects imported the expected checked procedures. Each host matched stock on 51,585,168 float PCM bytes from 21 Ogg inputs, their frame records, three Ogg encodes totaling 278,183 bytes and the packet timelines. Four additional encodes using independently generated noisy and silent intervals at 22.05–48 kHz also matched. The public API trace matched on 16,557 observations, including truncated setup and mode counts from 1 to 64.
+
+| Measurement | M5 Max, Apple Clang 21 | Xeon Platinum 8573C, Clang 18 |
+|---|---:|---:|
+| Vorbis FATE | 26/26 | 26/26 |
+| Full configured software FATE | 5,341/5,341 | 5,343/5,343 |
+| Edit, rebuild, relink and smoke, one job | 5.70 s | 6.47 s |
+| Same edit and smoke, parallel | 2.45 s | 2.15 s |
+| Music encode, stock / Surface | 129 / 213 ms | 259 / 446 ms |
+| Music decode, stock / Surface | 54 / 71 ms | 70 / 127 ms |
+
+Both full suites exited 0. Their scope is the three packages above with the rest of FFmpeg built from upstream. The [larger port checkpoint](../checkpoints/2026-11-17/README.md) has separate integration results.
+
+The edit measurement is the median of three runs of the smoke command per job setting, alternating equivalent expressions in the duration parser. It includes rebuilding the whole Vorbis archive with a warm compiler and configured FFmpeg. The parallel runs used 18 jobs on M5 and 96 on Xeon. The runtime measurements are wall-clock medians of seven paired FFmpeg process runs after warmup. Encode reads the FATE stereo `luckynight` WAV once. Decode reads the stock Ogg encode six times. Both write to the null muxer. The codebook distance calculation dominated encoder samples on M5. Making its multiply-subtract expression eligible for inlining reduced the encode time from 261 to 213 ms on M5 and from 506 to 446 ms on Xeon in separate runs. Stock remains faster in both directions.
+
+Restore the per-case results, parser traces, caller imports and timing observations with `python3 scripts/artifacts.py restore vorbis-811-registered-20261117 --from release`. All 21 files were restored and compared with the original records. [Evidence archive](https://github.com/vive-code-lang/vive/releases/download/evidence-2026-11-05/vorbis-811-registered-20261117.tar.gz)

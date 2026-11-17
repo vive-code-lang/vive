@@ -1,0 +1,23 @@
+# evidence-2026-11-05/vorbis-811-registered-20261117.tar.gz
+/apple/checked.json
+/apple/checked.trace
+/apple/fate.tsv
+/apple/final.json
+/apple/imports.json
+/apple/report.json
+/apple/stock.json
+/apple/stock.trace
+/intel/checked.json
+/intel/checked.trace
+/intel/fate.tsv
+/intel/final.json
+/intel/imports.json
+/intel/report.json
+/intel/stock.json
+/intel/stock.trace
+/qual.py
+/measure.py
+/terminal.py
+/test.sh
+/composition.log
+# end

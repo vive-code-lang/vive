@@ -4087,5 +4087,14 @@
       "bytes": 14013234,
       "source_revision": "863d1dd73dcda7df1e7c50cabc5e5e44451a6b89"
     }
+  ],
+  "vorbis-811-registered-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "vorbis-811-registered-20261117.tar.gz",
+      "directory": "ports/ffmpeg/vorbis/receipts",
+      "bytes": 1575206,
+      "source_revision": "596aa968f8764249ea82844578e0cac0650caba7"
+    }
   ]
 }

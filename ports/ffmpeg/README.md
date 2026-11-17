@@ -16,6 +16,7 @@ Start with the command path, then follow its component guide for the admitted fo
 
 | Implemented path | Supported inputs and outputs | Compatibility checks |
 |---|---|---|
+| [Built-in Vorbis I](vorbis/README.md) | Registered Surface encoder, decoder, shared DSP and packet duration parser | Matched stock on 21 decoded streams and seven encoded outputs. All 26 Vorbis FATE tests passed on M5 and Xeon. |
 | G.711 A-law and μ-law | Packed S16LE PCM to either law and back, mono or stereo | Both full sample domains, files/pipes, actual FFmpeg codec callbacks and upstream FATE |
 | RIFF/WAVE | Checked RIFF, RF64, BW64 and RIFX readers and writers distinguish stored bytes from complete decoded samples. | Stock file and pipe reads, finite/unknown sizes, odd pads and actual 64-bit AVIO boundaries. [WAVE comparison](wave/wide.md) |
 | Streaming WAVE | PCM16 from FFmpeg’s nonseekable WAVE muxer to PCM, either G.711 law or FLAC. The RIFF and data chunks may have unknown lengths. | All four outputs produced 4,096 stereo samples before input EOF. Finite streams preserve the next reader’s bytes. [Streaming commands and failures](wave/README.md#streaming-input) |
