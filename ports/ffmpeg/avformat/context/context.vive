@@ -1,4 +1,5 @@
 # SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (c) 2000, 2001, 2002 Fabrice Bellard.
 # FFmpeg format, stream and group construction. Handles cross the C ABI by value.
 places: word
 arithmetic wrapping
