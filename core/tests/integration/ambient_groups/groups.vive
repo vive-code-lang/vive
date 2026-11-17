@@ -6,7 +6,7 @@ private ambient coordinates f64.native_expr [x1 + from_u32(x2), x0 * x1 + from_f
 fn circle_bits angle -> sine cosine
   let x s c:f32
   fp.from_bits x angle ?
-  invoke circle x s c ?
+  s, c = circle(x)?
   sine, cosine = s.bits, c.bits
 
 fn position_bits first second count sample -> a b c
