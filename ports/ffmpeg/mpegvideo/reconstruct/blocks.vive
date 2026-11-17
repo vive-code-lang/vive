@@ -1,0 +1,101 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Shared per-macroblock reconstruction from FFmpeg libavcodec/mpegvideo_dec.c.
+import ../picture.vive
+places: word
+arithmetic wrapping
+
+fn mpv_mark_mb qtable skipped:mutbytes x y stride qscale was_skipped referenced
+  cell = y * stride + x
+  qtable[cell] = qscale & 255
+  skipped[cell] = was_skipped != 0 || referenced == 0
+
+# Frame-thread references use the furthest vertical motion vector in the
+# relevant partition. Non-frame pictures and sprite compensation wait for
+# the complete reference picture.
+private fn reference_row vectors:bytes direction mode frame sprite quarter row height big -> wait_for
+  if frame == 0 || sprite || mode > 2 return height - 1
+  n = 1
+  if mode == 1
+    n = 4
+  else if mode == 2
+    n = 2
+  maximum = 0
+  for i in 0..n
+    raw = sext(vectors.u32(big)[direction * 32 + i * 8 + 4]?, 32)
+    if raw >> 63
+      raw = 0 - raw
+    maximum = max(maximum, raw)
+  delta = ((maximum << (quarter == 0)) + 63) >> 6
+  target = row + delta
+  if target >> 63 return 0
+  return min(target, height - 1)
+
+fn mpv_prediction vectors:bytes intra direction exact no_round picture threads mode frame sprite quarter row height big -> forward backward waits last next
+  if intra return 0, 0, 0, 0, 0
+  first, second, mask = 0, 0, 0
+  op = 1
+  if exact == 0 && no_round && picture != 3
+    op = 2
+  if direction & 1
+    first = op
+    op = 3
+  if direction & 2
+    second = op
+  a, b = 0, 0
+  if threads && exact == 0
+    mask = direction & 3
+    if mask & 1
+      a = reference_row(vectors, 0, mode, frame, sprite, quarter, row, height, big)?
+    if mask & 2
+      b = reference_row(vectors, 1, mode, frame, sprite, quarter, row, height, big)?
+  return first, second, mask, a, b
+
+# Each row names an IDCT block, destination plane, byte offset and transform
+# stride. Uncoded inter blocks produce no callback. The geometry of the
+# dequantizing intra path follows the luma stride for 4:2:2 storage.
+fn mpv_residual last:bytes jobs:mutbytes intra qmode lowres exact early_format wmv2 studio gray cy cx interlaced luma chroma skip picture big -> operation count block_width stride offset
+  width = 8 >> lowres
+  dy = luma << interlaced
+  oy = luma * width
+  if interlaced
+    oy = luma
+  if intra && exact == 0 && studio return 4, 0, width, dy, oy
+  if intra == 0 && mpv_skip_picture(skip, picture)? return 0, 0, width, dy, oy
+  # 1 puts, 2 adds, 5 dequantizes then puts and 6 dequantizes then adds.
+  op, n = 1, 6
+  if intra
+    if early_format == 0
+      op = 5
+  else
+    op = 2
+    if exact == 0 && qmode
+      op = 6
+    else if exact == 0 && lowres == 0 && wmv2
+      return 3, 0, width, dy, oy
+  dc, oc = chroma, 0
+  if gray
+    n = 4
+  else if cy == 0 && op != 6
+    n = 8
+    if op == 5
+      dc = sar(dy, 1, 32)
+      oc = sar(oy, 1, 32)
+    else
+      dc = chroma << interlaced
+      oc = chroma * width
+      if interlaced
+        oc = chroma
+      if cx == 0
+        n = 12
+  used = 0
+  for i in 0..n
+    if intra || (last.u32(big)[i << 2]? & 0x80000000) == 0
+      plane, at, step = 0, (i & 1) * width + ((i >> 1) & 1) * oy, dy
+      if i >= 4
+        plane = 1 + (i & 1)
+        at = (((i - 4) >> 1) & 1) * oc + ((i - 4) >> 2) * width
+        step = dc
+      dest = used << 5
+      write jobs[dest] u64le(i, plane, at, step)
+      used += 1
+  return op, used, width, dy, oy

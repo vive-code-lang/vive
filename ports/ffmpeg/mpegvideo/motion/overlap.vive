@@ -1,0 +1,61 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# MPEG overlap weights, nearest valid neighbor substitution and chroma aggregation.
+places: word
+arithmetic wrapping
+
+# Top, left, right and bottom weights occupy successive two-bit fields.
+table mpv_overlap_weights u8
+  0x0a 0x06 0x06 0x06 0x12 0x12 0x12 0x22
+  0x09 0x09 0x06 0x06 0x12 0x12 0x21 0x21
+  0x09 0x09 0x05 0x05 0x11 0x11 0x21 0x21
+  0x09 0x09 0x05 0x05 0x11 0x11 0x21 0x21
+  0x48 0x48 0x44 0x44 0x50 0x50 0x60 0x60
+  0x48 0x48 0x44 0x44 0x50 0x50 0x60 0x60
+  0x48 0x48 0x84 0x84 0x90 0x90 0x60 0x60
+  0x88 0x84 0x84 0x84 0x90 0x90 0x90 0xa0
+end
+
+fn mpv_obmc_blend dst:mutbytes mid top left right bottom:bytes begin stride
+  for y in 0..8
+    for x in 0..8
+      p = begin + y * stride + x
+      packed = mpv_overlap_weights[(y << 3) + x]
+      a, b, c, d = packed & 3, (packed >> 2) & 3, (packed >> 4) & 3, packed >> 6
+      center = 8 - a - b - c - d
+      total = center * mid[p]? + a * top[p]? + b * left[p]? + c * right[p]? + d * bottom[p]?
+      dst[p] = (4 + total) >> 3
+
+fn mpv_obmc_cache types vectors:bytes neighbors:mutbytes x y width stride b8 big -> xsum ysum
+  cell = x + y * stride
+  upper, before, after = 0, 0, 0
+  if y
+    upper = (types.u32(big)[(cell - stride) << 2]? & 7) == 0
+  if x
+    before = (types.u32(big)[(cell - 1) << 2]? & 7) == 0
+  if x + 1 < width
+    after = (types.u32(big)[(cell + 1) << 2]? & 7) == 0
+  mx, my = 0, 0
+  for i in 0..4
+    dx, dy = i & 1, i >> 1
+    at = ((x << 1) + dx + ((y << 1) + dy) * b8) << 2
+    base = i * 20
+    center = vectors.u32(big)[at]?
+    unique = 1
+    for j in 0..5
+      cell_at = at
+      if j == 1 && (dy || upper)
+        cell_at -= b8 << 2
+      else if j == 2 && (dx || before)
+        cell_at -= 4
+      else if j == 3 && (dx == 0 || after)
+        cell_at += 4
+      else if j == 4 && dy == 0
+        cell_at += b8 << 2
+      raw = vectors.u32(big)[cell_at]?
+      neighbors.u32(big)[base + (j << 2)] = raw
+      if raw != center
+        unique |= 1 << j
+    neighbors[80 + i] = unique
+    mx += sext(vectors.u16(big)[at]?, 16)
+    my += sext(vectors.u16(big)[at + 2]?, 16)
+  return mx, my
