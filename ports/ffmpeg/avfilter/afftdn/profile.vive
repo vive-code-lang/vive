@@ -1,0 +1,563 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Noise profiling from FFmpeg af_afftdn, Copyright (c) 2018 Paul B Mahol.
+places: word
+arithmetic wrapping
+
+private ambient float_index f64.from_u32
+private ambient float_index32 f32.from_u32
+private ambient wide f64.from_f32
+private ambient narrow f32.from_f64
+private ambient trunc32 f32.trunc_i32
+private ambient trunc64 f64.trunc_i32
+private ambient rounded f64.rint
+private ambient divide32 f32.div
+private ambient norm32 f32.native_expr x0 * x0 + x1 * x1
+
+private ambient do_add f64.add
+private ambient do_subtract f64.sub
+private ambient do_multiply f64.mul
+private ambient do_divide f64.div
+private ambient do_maximum f64.native_expr fmax(x0, x1)
+private ambient do_mac f64.native_expr x0 + x1 * x2
+private ambient do_sub_product f64.native_expr x0 - x1 * x2
+private ambient do_norm f64.native_expr x0 * x0 + x1 * x1
+private ambient do_net_variance f64.native_expr x0 - (x1 * x1 + x2 * x2)
+private ambient do_windowed f64.native_expr x0 * x1 * bits(0x4160000000000000)
+private ambient do_noise_level f64.native_expr bits(0x4024000000000000) * log10(x0 / x1) - bits(0x4059000000000000)
+private ambient do_rolloff f64.native_expr bits(0x4024000000000000) * log(bits(0x3ff0000000000000) + x0 * x0) / bits(0x40026bb1bbb55516)
+private ambient do_next_centre f64.native_expr bits(0x3ff8000000000000) * x0 + bits(0x4014000000000000)
+private ambient do_lower_edge f64.native_expr x0 / bits(0x3ff3988e368f0846)
+private ambient do_upper_edge f64.native_expr x0 * bits(0x3ff3988e368f0846)
+private ambient do_edge_threshold f64.native_expr bits(0x3ff199999999999a) * x0
+private ambient do_clip_noise f64.native_expr select(x0 > bits(0xc038000000000000), select(x0 > bits(0x4038000000000000), bits(0x4038000000000000), x0), bits(0xc038000000000000))
+private ambient do_clip_floor f64.native_expr select(x0 > bits(0xc054000000000000), select(x0 > bits(0xc034000000000000), bits(0xc034000000000000), x0), bits(0xc054000000000000))
+private ambient do_extrapolate_at f64.native_expr bits(0x402e000000000000) + log(((bits(0x3fe0000000000000) * x0) / x1) / bits(0x3ff8000000000000)) / log(bits(0x3ff8000000000000))
+private ambient do_max_variance f64.native_expr x0 * exp((bits(0x4059000000000000) + x1) * bits(0x3fcd791c5f888824))
+private ambient do_band_variance f64.native_expr x0 * exp((x1 - bits(0x4000000000000000)) * bits(0x3fcd791c5f888824))
+private ambient do_max_gain f64.native_expr exp(x0 * bits(0x3fbd791c5f888824))
+private ambient do_gain_scale f64.native_expr bits(0x3ff0000000000000) / (x0 * x0)
+private ambient do_interpolated_variance f64.native_expr exp((x0 * x1 + x2 * x3) * bits(0x3fcd791c5f888824))
+private ambient do_reduction f64.native_expr fmax(x0 - x1 + bits(0x4059000000000000), bits(0x0000000000000000))
+
+static for operation in [rolloff, next_centre, lower_edge, upper_edge, edge_threshold, clip_noise, clip_floor, max_gain, gain_scale]
+  private fn operation a -> bits
+    let x y:f64
+    fp.from_bits x a
+    invoke do_{operation} x y ?
+    return y.bits
+
+static for operation in [add, subtract, multiply, divide, maximum, norm, windowed, noise_level, extrapolate_at, max_variance, band_variance, reduction]
+  private fn operation a b -> bits
+    let x y z:f64
+    fp.from_bits x a
+    fp.from_bits y b
+    invoke do_{operation} x y z ?
+    return z.bits
+
+static for operation in [mac, sub_product, net_variance]
+  private fn operation a b c -> bits
+    let x y z w:f64
+    fp.from_bits x a
+    fp.from_bits y b
+    fp.from_bits z c
+    invoke do_{operation} x y z w ?
+    return w.bits
+
+private fn interpolated_variance a b c d -> bits
+  let x y z w v:f64
+  fp.from_bits x a
+  fp.from_bits y b
+  fp.from_bits z c
+  fp.from_bits w d
+  invoke do_interpolated_variance x y z w v ?
+  return v.bits
+
+private fn real i -> bits
+  let x:f64
+  invoke float_index i x ?
+  return x.bits
+
+private fn widen raw -> bits
+  let x:f32, y:f64
+  fp.from_bits x raw ?
+  invoke wide x y ?
+  return y.bits
+
+private fn narrow_bits raw -> bits
+  let x:f64, y:f32
+  fp.from_bits x raw
+  invoke narrow x y ?
+  return y.bits
+
+private fn round_index raw -> index
+  let x y:f64
+  fp.from_bits x raw
+  invoke rounded x y ?
+  invoke trunc64 y index ?
+
+# FFmpeg converts the integer FFT-length product to float before dividing
+# by the float sample rate and truncating the resulting bin.
+private fn fft_bin length hz rate -> bin
+  let n d x:f32
+  product = length * hz
+  invoke float_index32 product n ?
+  fp.from_bits d rate ?
+  invoke divide32 n d x ?
+  invoke trunc32 x bin ?
+
+private fn at data:bytes i big -> bits
+  return Word(data.u64(big)[i << 3])
+
+private fn put data:mutbytes i big bits
+  data.u64(big)[i << 3] = bits
+
+private fn accumulate data:mutbytes i big amount
+  before = at(data, i, big)?
+  value = add(before, amount)?
+  put data i big value ?
+
+private fn zero_bands data:mutbytes big
+  for i in 0..15
+    put data i big 0 ?
+
+private fn reduce_mean data:mutbytes big
+  sum = 0
+  for i in 0..15
+    x = at(data, i, big)?
+    sum = add(sum, x)?
+  mean = divide(sum, 0x402e000000000000)?
+  for i in 0..15
+    x = at(data, i, big)?
+    y = subtract(x, mean)?
+    put data i big y ?
+
+# The 5-by-5 normal matrix is stored column-major.
+private ambient pivot_scale f64.region_expr x0 / x1
+private ambient eliminate f64.region_expr x0 - x1 * x2
+
+private fn solve matrix:bytes vector:mutbytes big
+  for i in 0..4
+    x = at(vector, i, big)?
+    for j in (i + 1)..5
+      d = at(matrix, i * 5 + j, big)?
+      y = at(vector, j, big)?
+      z = sub_product(y, d, x)?
+      put vector j big z ?
+  for reverse in 0..5
+    i = 4 - reverse
+    value = at(vector, i, big)?
+    for j in (i + 1)..5
+      a = at(matrix, j * 5 + i, big)?
+      b = at(vector, j, big)?
+      value = sub_product(value, a, b)?
+    pivot = at(matrix, i * 5 + i, big)?
+    result = divide(value, pivot)?
+    put vector i big result ?
+
+private fn fit a b data:bytes vector:mutbytes big
+  for j in 0..5
+    sum = 0
+    for k in 0..15
+      x = at(b, j * 15 + k, big)?
+      y = at(data, k, big)?
+      sum = mac(sum, x, y)?
+    put vector j big sum ?
+  invoke solve a vector big ?
+
+# Both orientations are evaluated separately. A native region keeps the
+# constant dimensions visible to the host compiler when it lowers pow.
+private ambient band_power f64.region_expr pow(x0, x1)
+private ambient add_power f64.region_expr x0 + pow(x1, x2)
+
+static for (tag,layout) in [(le,u64le), (be,u64be)]
+  private fn basis_{tag} b c:mutbytes
+    for degree in 0..5
+      for band in 0..15
+        let base exponent v:f64
+        invoke float_index band base ?
+        invoke float_index degree exponent ?
+        invoke band_power base exponent v ?
+        b.layout[(degree * 15 + band) * 8] = v.bits
+        drop base, exponent, v
+    for band in 0..15
+      for degree in 0..5
+        let base exponent v:f64
+        invoke float_index band base ?
+        invoke float_index degree exponent ?
+        invoke band_power base exponent v ?
+        c.layout[(band * 5 + degree) * 8] = v.bits
+        drop base, exponent, v
+
+static for (tag,layout) in [(le,u64le), (be,u64be)]
+  private fn normal_{tag} matrix:mutbytes
+    for j in 0..5
+      for k in 0..5
+        pos = (j + k * 5) * 8
+        matrix.layout[pos] = 0
+        for m in 0..15
+          let base exponent prev next:f64
+          prior = matrix.layout[pos]?
+          fp.from_bits prev prior
+          degree = j + k
+          invoke float_index degree exponent ?
+          invoke float_index m base ?
+          invoke add_power prev base exponent next ?
+          matrix.layout[pos] = next.bits
+          drop base, exponent, prev, next
+
+    for i in 0..4
+      j = 4
+      while j > i
+        let num pivot scale:f64
+        pos = (j + i * 5) * 8
+        raw = matrix.layout[pos]?
+        fp.from_bits num raw
+        raw = matrix.layout[(i + i * 5) * 8]?
+        fp.from_bits pivot raw
+        invoke pivot_scale num pivot scale ?
+        matrix.layout[pos] = scale.bits
+        k = 4
+        while k > i
+          let previous term next:f64
+          dst = (j + k * 5) * 8
+          raw = matrix.layout[dst]?
+          fp.from_bits previous raw
+          raw = matrix.layout[(i + k * 5) * 8]?
+          fp.from_bits term raw
+          invoke eliminate previous scale term next ?
+          matrix.layout[dst] = next.bits
+          drop previous, term, next
+          k -= 1
+        drop num, pivot, scale
+        j -= 1
+
+private fn matrices a b c:mutbytes big
+  if big
+    invoke normal_be a[0,200] ?
+    invoke basis_be b[0,600] c[0,600] ?
+  else
+    invoke normal_le a[0,200] ?
+    invoke basis_le b[0,600] c[0,600] ?
+
+private fn centres bands:mutbytes big
+  hz = 80
+  bands.u32(big)[0] = hz
+  for j in 1..15
+    prev = real(hz)?
+    next = next_centre(prev)?
+    hz = round_index(next)?
+    if hz < 1000
+      unit = 10
+      bias = 0
+    else if hz < 5000
+      unit = 50
+      bias = 20
+    else if hz < 15000
+      unit = 100
+      bias = 45
+    else
+      unit = 1000
+      bias = 495
+    total = hz + bias
+    divmod units remainder total unit ?
+    hz = units * unit
+    bands.u32(big)[j << 2] = hz
+
+private fn edges bands:bytes bounds:mutbytes length rate big -> count
+  # The sample rate is binary32. Dividing it by two is exact.
+  rate64 = widen(rate)?
+  half = multiply(rate64, 0x3fe0000000000000)?
+  let nyquist:f64
+  fp.from_bits nyquist half
+  invoke trunc64 nyquist limit ?
+  prev = seen = 0
+  for j in 0..16
+    i = min(j, 14)
+    hz = bands.u32(big)[i << 2]?
+    x = real(hz)?
+    if j == 15
+      y = upper_edge(x)?
+    else
+      y = lower_edge(x)?
+    freq = round_index(y)?
+    bin = fft_bin(length, min(freq, limit), rate)?
+    bin = min(length, bin)
+    bounds.u32(big)[j << 2] = bin
+    if j
+      p = real(prev)?
+      t = edge_threshold(p)?
+      edge = round_index(t)?
+      if bin > edge
+        seen += 1
+    prev = bin
+  bounds.u32(big)[64] = seen
+  return seen
+
+fn afftdn_profile_setup bands bounds a b c:mutbytes length rate big -> count
+  invoke centres bands big ?
+  invoke matrices a b c big ?
+  invoke edges bands bounds length rate big count ?
+
+private fn coloured_noise hz a b c -> db
+  x = divide(a, hz)?
+  y = divide(b, hz)?
+  z = divide(hz, c)?
+  low = rolloff(x)?
+  mid = rolloff(y)?
+  high = rolloff(z)?
+  # Preserve the source grouping (-low + mid) - high.
+  delta = add(low ^ 0x8000000000000000, mid)?
+  return subtract(delta, high)?
+
+# The scanner owns av_strdup, av_strtok and av_sscanf. A missing string or
+# allocation failure preserves the existing custom profile; a malformed token
+# terminates the list after logging, leaving the remaining bands zero.
+extern c custom_start host -> present = vap_custom_start
+extern c custom_next host -> found raw = vap_custom_next
+extern c custom_done host = vap_custom_done
+private fn custom noise:mutbytes host big
+  custom_start host present ?
+  if !present return
+  zero_bands noise big ?
+  for i in 0..15
+    custom_next host found raw ?
+    if !found
+      goto finished
+    value = widen(raw)?
+    clipped = clip_noise(value)?
+    put noise i big clipped ?
+    drop found, raw
+  finished:
+  custom_done host ?
+
+fn afftdn_profile_channel bands:bytes noise:mutbytes kind host big -> valid
+  if kind > 3 return 0
+  if kind == 3
+    custom noise host big ?
+  else if kind == 0
+    zero_bands noise big ?
+  else
+    select.eq a kind 1 0x4049000000000000 0x3ff0000000000000
+    select.eq b kind 1 0x407f480000000000 0x407f400000000000
+    select.eq c kind 1 0x40a09a0000000000 0x4202a05f20000000
+    for i in 0..15
+      hz = bands.u32(big)[i << 2]?
+      x = real(hz)?
+      db = coloured_noise(x, a, b, c)?
+      put noise i big db ?
+  invoke reduce_mean noise big ?
+  return 1
+
+private ambient unequal f64.ne
+private fn different a b -> result
+  let x y:f64
+  fp.from_bits x a
+  fp.from_bits y b
+  invoke unequal x y result ?
+
+private fn last_band a b noise bands:bytes vector:mutbytes rate big -> level
+  invoke fit a b noise vector big ?
+  last = bands.u32(big)[56]?
+  centre = real(last)?
+  hz = widen(rate)?
+  f = extrapolate_at(hz, centre)?
+  product = 0x3ff0000000000000
+  sum = 0
+  for i in 0..5
+    coefficient = at(vector, i, big)?
+    sum = mac(sum, product, coefficient)?
+    product = multiply(product, f)?
+  return sum
+
+private fn automatic_variance noise:bytes auto_var:mutbytes max_var big
+  for i in 0..15
+    db = at(noise, i, big)?
+    v = band_variance(max_var, db)?
+    put auto_var i big v ?
+
+private fn relative_variance bands noise a b:bytes vector rel:mutbytes length rate big
+  count = rel.len >> 3
+  left = right = k = width = lo = 0
+  hi = at(noise, 0, big)?
+  for i in 0..count
+    if i == right
+      left = right
+      lo = hi
+      if k >= 15
+        right = count
+        hi = last_band(a, b, noise, bands, vector, rate, big)?
+      else
+        hz = bands.u32(big)[k << 2]?
+        right = fft_bin(length, hz, rate)?
+        hi = at(noise, k, big)?
+      width = real(right - left)?
+      k += 1
+    upper = real(right - i)?
+    lower = real(i - left)?
+    w0 = divide(upper, width)?
+    w1 = divide(lower, width)?
+    v = interpolated_variance(lo, w0, hi, w1)?
+    put rel i big v ?
+
+# Configured floor, residual and reduction occupy the first three scalar slots,
+# followed by the last effective values, maximum gain/variance and gain scale.
+fn afftdn_profile_parameters bands noise a b:bytes vector auto_var rel abs_var min_var state:mutbytes length rate floor track update update_auto big
+  refresh = update
+  noise_floor = at(state, 0, big)?
+  residual = at(state, 1, big)?
+  configured = at(state, 2, big)?
+  last_floor = at(state, 3, big)?
+  if different(last_floor, noise_floor)?
+    last_floor = noise_floor
+  if track
+    last_floor = maximum(last_floor, residual)?
+  put state 3 big last_floor ?
+  max_var = max_variance(floor, last_floor)?
+  put state 7 big max_var ?
+  if update_auto
+    invoke automatic_variance noise auto_var max_var big ?
+  last_residual = at(state, 4, big)?
+  last_reduction = at(state, 5, big)?
+  gain = at(state, 6, big)?
+  if track
+    changed = different(last_residual, residual)?
+    if refresh || changed
+      refresh = 1
+      last_residual = residual
+      last_reduction = reduction(last_floor, last_residual)?
+      gain = max_gain(last_reduction)?
+  else
+    changed = different(configured, last_reduction)?
+    if refresh || changed
+      refresh = 1
+      last_reduction = configured
+      delta = subtract(last_floor, last_reduction)?
+      last_residual = clip_floor(delta)?
+      gain = max_gain(last_reduction)?
+  put state 4 big last_residual ?
+  put state 5 big last_reduction ?
+  put state 6 big gain ?
+  scale = gain_scale(gain)?
+  put state 8 big scale ?
+  if refresh
+    invoke relative_variance bands noise a b vector rel length rate big ?
+    invoke automatic_variance noise auto_var max_var big ?
+    for i in 0..(rel.len >> 3)
+      r = at(rel, i, big)?
+      v = multiply(max_var, r)?
+      absolute = maximum(v, 0x3ff0000000000000)?
+      low = multiply(scale, absolute)?
+      put abs_var i big absolute ?
+      put min_var i big low ?
+
+fn afftdn_sample_reset weights real_sum imag_sum variance:mutbytes big
+  zero_bands weights big ?
+  zero_bands real_sum big ?
+  zero_bands imag_sum big ?
+  zero_bands variance big ?
+
+fn afftdn_sample_window src window:bytes dst:mutbytes count padded single big
+  for i in 0..count
+    coefficient = at(window, i, big)?
+    if single
+      sample = src.u32(big)[i << 2]?
+      x = widen(sample)?
+      v = windowed(coefficient, x)?
+      bits = narrow_bits(v)?
+      dst.u32(big)[i << 2] = bits
+    else
+      x = at(src, i, big)?
+      v = windowed(coefficient, x)?
+      put dst i big v ?
+  for i in count..padded
+    if single
+      dst.u32(big)[i << 2] = 0
+    else
+      put dst i big 0 ?
+
+private fn complex_bin spectrum:bytes i single big -> re im energy
+  if single
+    let x y v:f32
+    at_re = spectrum.u32(big)[i << 3]?
+    at_im = spectrum.u32(big)[(i << 3) + 4]?
+    fp.from_bits x at_re ?
+    fp.from_bits y at_im ?
+    invoke norm32 x y v ?
+    r = widen(at_re)?
+    j = widen(at_im)?
+    e = widen(v.bits)?
+    return r, j, e
+  rr = at(spectrum, i * 2, big)?
+  ii = at(spectrum, i * 2 + 1, big)?
+  e = norm(rr, ii)?
+  return rr, ii, e
+
+private fn record_band weights real_sum imag_sum variance:mutbytes k bins r j v big
+  n = real(bins)?
+  accumulate weights k big n ?
+  accumulate real_sum k big r ?
+  accumulate imag_sum k big j ?
+  accumulate variance k big v ?
+
+fn afftdn_sample_accumulate spectrum bounds:bytes weights real_sum imag_sum variance:mutbytes length floor single big
+  start = bounds.u32(big)[0]?
+  last = bounds.u32(big)[60]?
+  end = min(length, last)
+  edge = next = start
+  r = j = v = k = 0
+  for i in start..(end + 1)
+    if i == next && i < end
+      if next > edge
+        record_band(weights, real_sum, imag_sum, variance, k - 1, next - edge, r, j, v, big)?
+      k += 1
+      edge = next
+      next = bounds.u32(big)[k << 2]?
+      if k == 15
+        next += 1
+      r = j = v = 0
+    re, im, power = complex_bin(spectrum, i, single, big)?
+    r = add(r, re)?
+    j = add(j, im)?
+    e = maximum(power, floor)?
+    v = add(v, e)?
+  record_band(weights, real_sum, imag_sum, variance, k - 1, next - edge, r, j, v, big)?
+
+private fn finish_capture weights:bytes real_sum imag_sum variance auto_var sample:mutbytes count floor big
+  for i in 0..count
+    n = at(weights, i, big)?
+    r = at(real_sum, i, big)?
+    j = at(imag_sum, i, big)?
+    v = at(variance, i, big)?
+    r = divide(r, n)?
+    j = divide(j, n)?
+    v = divide(v, n)?
+    v = net_variance(v, r, j)?
+    db = noise_level(v, floor)?
+    put real_sum i big r ?
+    put imag_sum i big j ?
+    put variance i big v ?
+    put auto_var i big v ?
+    put sample i big db ?
+  for i in count..15
+    prev = at(sample, i - 1, big)?
+    put sample i big prev ?
+
+extern c profile_log host mode bits = vap_profile_log
+fn afftdn_sample_finish a b c weights:bytes real_sum imag_sum variance auto_var sample vector noise:mutbytes count floor host big
+  invoke finish_capture weights real_sum imag_sum variance auto_var sample count floor big ?
+  invoke fit a b sample vector big ?
+  for m in 0..15
+    sum = 0
+    for n in 0..5
+      x = at(c, m * 5 + n, big)?
+      y = at(vector, n, big)?
+      sum = mac(sum, x, y)?
+    put noise m big sum ?
+  invoke reduce_mean noise big ?
+  profile_log host 0 0 ?
+  for i in 0..15
+    x = at(noise, i, big)?
+    y = clip_noise(x)?
+    put noise i big y ?
+    profile_log host 1 y ?
+  profile_log host 2 0 ?
