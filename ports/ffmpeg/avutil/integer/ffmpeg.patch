@@ -1,0 +1,46 @@
+--- a/configure
++++ b/configure
+@@ -296,6 +296,7 @@
+   --enable-libvidstab      enable video stabilization using vid.stab [no]
+   --enable-libvmaf         enable vmaf filter via libvmaf [no]
+   --enable-libvo-amrwbenc  enable AMR-WB encoding via libvo-amrwbenc [no]
++  --enable-libvive-avinteger use checked AVInteger arithmetic in libavutil [no]
+   --enable-libvorbis       enable Vorbis en/decoding via libvorbis,
+                            native implementation exists [no]
+   --enable-libvpx          enable VP8 and VP9 de/encoding via libvpx [no]
+@@ -2099,6 +2100,7 @@
+     libuavs3d
+     libv4l2
+     libvmaf
++    libvive_avinteger
+     libvorbis
+     libvpx
+     libvvenc
+@@ -7392,6 +7394,8 @@
+ enabled libvmaf           && check_pkg_config libvmaf_cuda "libvmaf >= 2.0.0" libvmaf_cuda.h vmaf_cuda_state_init
+ enabled libvo_amrwbenc    && { check_pkg_config libvo_amrwbenc vo-amrwbenc vo-amrwbenc/enc_if.h E_IF_init ||
+                                require libvo_amrwbenc vo-amrwbenc/enc_if.h E_IF_init -lvo-amrwbenc; }
++enabled libvive_avinteger       && { require libvive_avinteger vive_avinteger.h vive_avint_add -lvive_avinteger;
++                               avutil_extralibs="$avutil_extralibs libvive_avinteger_extralibs"; }
+ enabled libvorbis         && require_pkg_config libvorbis vorbis vorbis/codec.h vorbis_info_init &&
+                              require_pkg_config libvorbisenc vorbisenc vorbis/vorbisenc.h vorbis_encode_init
+ 
+--- a/libavutil/integer.c
++++ b/libavutil/integer.c
+@@ -31,6 +31,10 @@
+ #include "avassert.h"
+ #include "intmath.h"
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_AVINTEGER
++#include <vive_avinteger_adapter.h>
++#else
+ static const AVInteger zero_i;
+ 
+ AVInteger av_add_i(AVInteger a, AVInteger b){
+@@ -164,3 +168,5 @@
+         out = (out << 16) | a.v[i];
+     return out;
+ }
++
++#endif
