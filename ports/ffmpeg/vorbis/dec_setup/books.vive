@@ -1,0 +1,125 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Vorbis I decoder codebooks, adapted from FFmpeg by Denes Balatoni.
+import reader.vive
+import ../common.vive
+places: word
+arithmetic wrapping
+
+extern c book_storage work count -> ok = ff_vds_book_storage
+extern c book_format work index dimensions lookup = ff_vds_book_format
+extern c noescape book_vectors work index:word, lengths:mutbytes quant:bytes, entries used dimensions radix minimum delta sequence -> result = ff_vds_book_vectors
+extern c noescape book_vlc work index:word, lengths:bytes entries width depth -> result = ff_vds_book_vlc
+
+private ambient scaled f64.native_expr from_u32(x0) * x1
+private ambient narrow f32.from_f64
+private ambient coefficient f32.native_expr from_u32(x0) * x1 + x2 + x3
+
+# The 21-bit mantissa is exact in binary64. Every Vorbis exponent is
+# representable there, so narrowing once also handles binary32 subnormals.
+private fn unpack_float packed -> bits
+  let factor value:f64, out:f32
+  mantissa = packed & 0x1fffff
+  exponent = ((packed >> 21) & 1023) + 235
+  sign = (packed & 0x80000000) << 32
+  bits64 = (exponent << 52) | sign
+  fp.from_bits factor bits64
+  value = scaled(mantissa, factor)?
+  out = narrow(value)?
+  return out.bits
+
+private fn read_lengths ctx:word, lengths:mutbytes entries invalid -> used status
+  ordered = vds_bits(ctx, 1)?
+  if ordered
+    start = 0
+    length = vds_bits(ctx, 5)? + 1
+    while start < entries && length <= 32
+      bits = vds_width(entries-start)?
+      number = vds_bits(ctx, bits)?
+      end = start+number
+      for i in start..min(entries,end)
+        lengths[i] = length
+      start = end
+      length += 1
+    if start > entries return 0, invalid
+    return entries, 0
+  sparse = vds_bits(ctx, 1)?
+  count = 0
+  for i in 0..entries
+    present = 1
+    if sparse
+      present = vds_bits(ctx, 1)?
+    width = 0
+    if present
+      width = vds_bits(ctx, 5)? + 1
+      count += 1
+    lengths[i] = width
+  return count, 0
+
+# Type 1 enumerates the decoded symbol in the multiplicand radix. Sparse
+# books compact code lengths into the same symbol order as the vector rows.
+fn vds_expand_vectors lengths:mutbytes quant:bytes vectors:mutbytes entries used dimensions radix minimum delta sequence big -> valid
+  let base scale last result:f32
+  fp.from_bits base minimum ?
+  fp.from_bits scale delta ?
+  row = 0
+  for symbol in 0..entries
+    length = lengths[symbol]
+    if length
+      offset = symbol
+      fp.from_bits last 0 ?
+      for k in 0..dimensions
+        value = quant.u16(big)[2*(offset % radix)]
+        result = coefficient(value, scale, base, last)?
+        vectors.u32(big)[4*(row*dimensions+k)] = result.bits
+        if sequence
+          last = result
+        drop result
+        offset = offset/radix
+      drop last
+      lengths[row] = length
+      row += 1
+  return row == used
+
+private fn read_book ctx work index:word, lengths:mutbytes quant:mutbytes invalid big -> status
+  magic = vds_bits(ctx, 24)?
+  if magic != 0x564342 return invalid
+  dimensions = vds_bits(ctx, 16)? & 255
+  if !dimensions || dimensions > 16 return invalid
+  entries = vds_bits(ctx, 24)?
+  if entries > 65536 return invalid
+  used, length_status = read_lengths(ctx, lengths, entries, invalid)?
+  if length_status return length_status
+  lookup = vds_bits(ctx, 4)?
+  book_format(work, index, dimensions, lookup)?
+  if lookup == 1
+    radix = vorbis_nth_root(entries, dimensions)?
+    min_raw = vds_bits(ctx, 32)?
+    delta_raw = vds_bits(ctx, 32)?
+    minimum = unpack_float(min_raw)?
+    delta = unpack_float(delta_raw)?
+    width = vds_bits(ctx, 4)? + 1
+    sequence = vds_bits(ctx, 1)?
+    if (minimum & 0x7fffffff) >= 0x7f800000 || (delta & 0x7fffffff) >= 0x7f800000 return invalid
+    for j in 0..radix
+      value = vds_bits(ctx, width)?
+      quant.u16(big)[2*j] = value
+    ret = book_vectors(work, index, lengths, quant, entries, used, dimensions, radix, minimum, delta, sequence)?
+    if ret return ret
+    entries = used
+  else if lookup >= 2
+    return invalid
+  longest = 0
+  for i in 0..entries
+    longest = max(longest, lengths[i])
+  width = if longest > 24 then 11 else 8
+  depth = (longest+width-1)/width
+  return book_vlc(work, index, lengths, entries, width, depth)?
+
+fn vds_books ctx work:word, lengths:mutbytes quant:mutbytes invalid nomem big -> result
+  count = vds_bits(ctx, 8)? + 1
+  ok = book_storage(work, count)?
+  if !ok return nomem
+  for index in 0..count
+    status = read_book(ctx, work, index, lengths, quant, invalid, big)?
+    if status return status
+  return 0
