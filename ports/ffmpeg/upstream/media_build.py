@@ -15,6 +15,7 @@ PORT = HERE.parent
 ROOT = PORT.parents[1]
 sys.path.insert(0, str(HERE))
 from build import prepare
+from source_overlay import apply_source_patch, source_paths
 from flac_build import library as flac_library, REGISTERED as FLAC_DECODE_ROOTS
 from flac_encode_build import library as flac_encoder_library, REGISTERED_ROOTS as FLAC_ENCODE_ROOTS
 from h264_idct_build import NAMES as IDCT_NAMES, BLOCK_NAMES, library as idct_library
@@ -116,54 +117,6 @@ def source_patches():
     return [HERE / (name + ".patch") for name in names]
 
 
-def source_paths(patches, directory, env):
-    stats = run("git", "apply", "--numstat", "-z", "--exclude=configure", *patches,
-                cwd=directory, env=env, stdout=subprocess.PIPE, text=True).stdout
-    return {entry.split("\t", 2)[2] for entry in stats.split("\0") if entry}
-
-
-def apply_source_patch(stock, tree, patch, env):
-    command = ["git", "apply", "--exclude=configure", patch]
-    direct = subprocess.run(command, cwd=tree, env=env, capture_output=True)
-    if direct.returncode == 0:
-        return
-    # Two independently qualified replacements can change each other's patch
-    # context. Merge each change against its original upstream file. A real
-    # disagreement must be resolved in the provider patches.
-    paths = source_paths([patch], tree, env)
-    with tempfile.TemporaryDirectory(dir=tree.parent) as temp:
-        variant = Path(temp)
-        for name in paths:
-            (variant / name).parent.mkdir(parents=True, exist_ok=True)
-            if (stock / name).is_file():
-                shutil.copyfile(stock / name, variant / name)
-        base_apply = subprocess.run(command, cwd=variant, env=env, capture_output=True)
-        if base_apply.returncode:
-            raise ValueError(f"{patch}: {direct.stderr.decode()}{base_apply.stderr.decode()}")
-        replacements = {}
-        for name in paths:
-            base, current, incoming = stock / name, tree / name, variant / name
-            if all(path.is_file() for path in (base, current, incoming)):
-                merged = subprocess.run(["git", "merge-file", "-p", current, base, incoming],
-                                        stdout=subprocess.PIPE)
-                if merged.returncode:
-                    raise ValueError(f"{patch}: conflicting source changes in {name}")
-                replacements[current] = merged.stdout
-                continue
-            original, ours, theirs = (path.read_bytes() if path.is_file() else None
-                                      for path in (base, current, incoming))
-            if ours == theirs or theirs == original:
-                continue
-            if ours != original:
-                raise ValueError(f"{patch}: conflicting addition or removal of {name}")
-            replacements[current] = theirs
-        for current, contents in replacements.items():
-            if contents is None:
-                current.unlink()
-            else:
-                current.write_bytes(contents)
-
-
 def apply_patches(stock, src, out, *, features=None, patches=None):
     # Each option describes a change relative to stock configure or its named
     # prerequisite. Merge those changes without losing the other options.
@@ -193,10 +146,12 @@ def apply_patches(stock, src, out, *, features=None, patches=None):
             (directory / path).parent.mkdir(parents=True, exist_ok=True)
             if (stock / path).is_file():
                 shutil.copyfile(stock / path, directory / path)
+        bases = {HERE / (PATCHES[name] + ".patch"): (HERE / (PATCHES[parent] + ".patch"),)
+                 for name, parent in PATCH_BASE.items()}
         conflicts = []
         for patch in patches:
             try:
-                apply_source_patch(stock, directory, patch, env)
+                apply_source_patch(stock, directory, patch, env, bases.get(patch, ()))
             except ValueError as failure:
                 conflicts.append(str(failure))
         if conflicts:
