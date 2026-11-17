@@ -128,29 +128,6 @@ bool vfe_start_clock(uint64_t host)
     return true;
 }
 
-bool vfe_exp10(uint64_t x, uint64_t *out)
-{
-    *out = av_float2int(ff_exp10f(av_int2float(x)));
-    return true;
-}
-bool vfe_log(uint64_t x, uint64_t *out)
-{
-    *out = av_float2int(logf(av_int2float(x)));
-    return true;
-}
-bool vfe_exp(uint64_t x, uint64_t *out)
-{
-    *out = av_float2int(expf(av_int2float(x)));
-    return true;
-}
-bool vfe_trig(uint64_t x, uint64_t *cosine, uint64_t *sine)
-{
-    const float phase = av_int2float(x);
-    *cosine = av_float2int(cosf(phase));
-    *sine = av_float2int(sinf(phase));
-    return true;
-}
-
 static av_cold int config_eq_output(AVFilterLink *out)
 {
     AudioFIRSourceContext *s = out->src->priv;
