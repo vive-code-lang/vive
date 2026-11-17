@@ -47,6 +47,7 @@ from mpaudio.build import library as mpaudio_library, MPEG_REGISTERED_CALLERS
 from ffv1.build import library as ffv1_library
 from ffv1.rows.build import library as ffv1_rows_library
 from fftools.build import library as fftools_library
+from upstream.provider_install import install as install_providers
 from upstream.packages import add_native_options, discover_packages
 
 PACKAGES = discover_packages()
@@ -165,10 +166,11 @@ def apply_patches(stock, src, out, *, features=None, patches=None):
         shutil.copyfile(merged, src / "configure")
 
 
-def libraries(out, compiler, cc):
-    link = out / "link"
-    link.mkdir(exist_ok=True)
-    standalone = out / "standalone"
+def libraries(out, compiler, cc, jobs=1):
+    generations = out / "native-libraries"
+    generations.mkdir(exist_ok=True)
+    link = Path(tempfile.mkdtemp(prefix="build-", dir=generations))
+    standalone = link / "standalone"
     run(sys.executable, PORT / "build.py", "--audio-only", "--out", standalone, "--native-c", compiler, "--cc", cc)
     shutil.copyfile(standalone / "libvive_g711.a", link / "libvive_g711.a")
     for library in (qoi_library, ima_library, y4m_library, pcm24_library, linear_pcm_library, special_pcm_library,
@@ -191,8 +193,18 @@ def libraries(out, compiler, cc):
     flac_library(link, compiler, cc, ROOT)
     flac_encoder_library(link, compiler, cc, ROOT, None)
     volume_library(link, compiler, cc, PORT / "volume.vive")
-    for package in PACKAGES:
-        package.library(link, compiler, cc, ROOT / "core/runtime")
+    install_providers(PACKAGES, PORT, link, compiler, cc, ROOT / "core/runtime", jobs)
+    active = out / "link"
+    if active.is_dir() and not active.is_symlink():
+        active.rename(generations / ("prior-" + link.name))
+    pointer = link / "active"
+    pointer.symlink_to(os.path.relpath(link, out))
+    os.replace(pointer, active)
+    public_standalone = out / "standalone"
+    if public_standalone.is_dir() and not public_standalone.is_symlink():
+        public_standalone.rename(generations / ("standalone-" + link.name))
+    if not public_standalone.is_symlink():
+        public_standalone.symlink_to("link/standalone")
     return link
 
 
@@ -294,10 +306,10 @@ def build(args):
         ldflags = list(sdl_rpath)
         if mode == "vive":
             apply_patches(stock, src, out)
-            link = libraries(out, args.native_c.resolve(), args.cc)
+            link = libraries(out, args.native_c.resolve(), args.cc, args.jobs)
             for unit in CALLERS:
                 (src / (unit + ".c")).touch()
-            includes = [link / "include", link, HERE, *(PORT / name for name in ("pcm", "pcm/codec", "pcm/special", "pcm/disc", "pcm/disc/framing", "pcm/s302m",
+            includes = [link / "provider-headers", link / "include", link, HERE, *(PORT / name for name in ("pcm", "pcm/codec", "pcm/special", "pcm/disc", "pcm/disc/framing", "pcm/s302m",
                         "h264_entropy", "h264_mc_chroma", "bsf", "swresample", "transpose", "ffv1", "ffv1/rows", "fftools")),
                         *(PORT / package.directory for package in PACKAGES)]
             flags += [*("--enable-libvive-" + name for name in PATCHES),
