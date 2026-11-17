@@ -1,0 +1,15 @@
+--- a/libswscale/arm/rgb2yuv_neon_common.S
++++ b/libswscale/arm/rgb2yuv_neon_common.S
+@@ -171,9 +171,9 @@
+ 
+ .macro store_y8_16x1            dst, count
+ .ifc "\count",""
+-    vstmia      \dst!,  {y8x16}
+-.else
+-    vstmia      \dst,   {y8x16}
++    vst1.8      {y8x16}, [\dst]!
++.else
++    vst1.8      {y8x16}, [\dst]
+     add         \dst,   \dst,           \count
+ .endif
+ .endm

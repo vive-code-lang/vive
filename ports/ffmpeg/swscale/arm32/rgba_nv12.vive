@@ -1,0 +1,120 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Copyright (C) 2013 Xiaolei Yu
+# The two FFmpeg 8.1.1 rgbx_to_nv12_neon routines share the same 16x2 tile.
+places: word
+places current:mutbytes
+places scratch:mutbytes
+arithmetic wrapping
+namespace sws_arm_nv
+
+extern c read_plane job plane row x count -> value valid = ff_vive_arm_read
+extern c write_plane job plane row x value count = ff_vive_arm_write
+
+# The short-coefficient kernel first rounds each 15-bit weight to eight
+# fractional bits. Every output lane narrows to a byte and wraps its bias.
+private fn weight coeff accurate -> value
+  if accurate == 0
+    rounded = coeff + 64
+    sar reduced rounded 7 32
+    sext value reduced 16
+  else
+    sext value coeff 16
+
+private fn color r g b cr cg cb shift bias -> sample
+  round = 1 << (shift - 1)
+  sum = r * cr + g * cg + b * cb + round
+  return ((sum >> shift) + bias) & 255
+
+# Snapshot a row before publishing its luma. An overlapping output may
+# replace these pixels before the second input row is loaded.
+private fn read_row job row x edit scratch, buffer source_row -> low high
+  lo = hi = 0
+  for i in 0..8
+    pair, mask = read_plane(job, 0, row, (x + 2 * i) << 2, 8)?
+    if mask != 255
+      if source_row != 0
+        original, available = read_plane(job, 1, row, (x + 2 * i) << 2, 8)?
+        for byte in 0..8
+          if ((mask >> byte) & 1) == 0 && ((available >> byte) & 1) != 0
+            shift = byte << 3
+            pair |= original & (255 << shift)
+        mask |= available
+    scratch.u64le[buffer + (i << 3)] = pair
+    if i < 4
+      lo |= mask << (i << 3)
+    else
+      hi |= mask << ((i - 4) << 3)
+
+  return lo, hi
+
+private fn publish_luma job row x current base low high cr cg cb shift
+  for group in 0..2
+    valid = if group == 0 then low else high
+    values = 0
+    for i in 0..8
+      xx = (group << 3) + i
+      rgb = current.u32le[base + (xx << 2)]
+      r = rgb & 255
+      g = (rgb >> 8) & 255
+      b = (rgb >> 16) & 255
+      v = color(r, g, b, cr, cg, cb, shift, 16)?
+      values |= v << (i << 3)
+    if valid == 0xffffffff
+      write_plane(job, 0, row, x + (group << 3), values, 8)?
+    else
+      for i in 0..8
+        if ((valid >> (i << 2)) & 7) == 7
+          write_plane(job, 0, row, x + (group << 3) + i, (values >> (i << 3)) & 255, 1)?
+
+private fn field_sum pair shift -> value
+  return ((pair >> shift) & 255) + ((pair >> (32 + shift)) & 255)
+
+private fn publish_chroma job row x current low0 high0 low1 high1 ru gu bu rv gv bv shift
+  for group in 0..2
+    a = if group == 0 then low0 else high0
+    b = if group == 0 then low1 else high1
+    values = valid = 0
+    for i in 0..4
+      index = (group << 2) + i
+      off = index << 3
+      first = current.u64le[off]
+      second = current.u64le[64 + off]
+      all = (a >> (i << 3)) & (b >> (i << 3)) & 0x77
+      if all == 0x77
+        r = (field_sum(first, 0)? + field_sum(second, 0)? + 2) >> 2
+        g = (field_sum(first, 8)? + field_sum(second, 8)? + 2) >> 2
+        blue = (field_sum(first, 16)? + field_sum(second, 16)? + 2) >> 2
+        u = color(r, g, blue, ru, gu, bu, shift, 128)?
+        v = color(r, g, blue, rv, gv, bv, shift, 128)?
+        values |= (u | (v << 8)) << (i << 4)
+        valid |= 1 << i
+    if valid == 15
+      write_plane(job, 1, row >> 1, x + (group << 3), values, 8)?
+    else
+      for i in 0..4
+        if (valid >> i) & 1
+          write_plane(job, 1, row >> 1, x + (group << 3) + (i << 1), (values >> (i << 4)) & 65535, 2)?
+
+namespace sws_arm
+
+fn rgba_nv12 job edit scratch, width rows source_row accurate ry gy by ru gu bu rv gv bv
+  static for (input, out) in [(ry, ly), (gy, lg), (by, lb), (ru, ur), (gu, ug), (bu, ub), (rv, vr), (gv, vg), (bv, vb)]
+    out = sws_arm_nv_weight(input, accurate)?
+  shift = if accurate == 0 then 8 else 15
+  row = 0
+  while row < rows
+    x = 0
+    first = width & 15
+    while x < width
+      a, b = sws_arm_nv_read_row(job, row, x, edit scratch, 0, source_row)?
+      sws_arm_nv_publish_luma(job, row, x, scratch, 0, a, b, ly, lg, lb, shift)?
+      c, d = sws_arm_nv_read_row(job, row + 1, x, edit scratch, 64, source_row)?
+      sws_arm_nv_publish_luma(job, row + 1, x, scratch, 64, c, d, ly, lg, lb, shift)?
+      sws_arm_nv_publish_chroma(job, row, x, scratch, a, b, c, d, ur, ug, ub, vr, vg, vb, shift)?
+      # The first partial group still writes all 16 pixels, then advances
+      # only by the remainder. The next group replaces overlapping bytes.
+      if x == 0 && first != 0
+        x = first
+      else
+        x += 16
+    row += 2
