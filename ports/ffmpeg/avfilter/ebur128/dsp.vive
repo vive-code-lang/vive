@@ -1,0 +1,137 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's EBU R128 scanner. Each channel has a shelving and high-pass stage.
+import ../../../../core/std/ambient_f64.vive
+import channels.vive
+places: word
+arithmetic wrapping
+
+private ambient running_sum f64.native_expr (x1 - x2) + x0
+private ambient max_operand f64.native_expr select(x0 > x1,x0,x1)
+private ambient decibels f64.native_expr bits(0x4034000000000000) * log10(x0)
+
+private fn real raw -> x:f64
+  fp.from_bits x raw
+
+private fn avx_filter coeff:bytes, state:mutbytes, at base:word, x:f64 -> y:f64
+  let b0 b1 b2 a1 a2 d1 d2:f64
+  b0 = real(coeff.u64le[at])?
+  b1 = real(coeff.u64le[at + 8])?
+  b2 = real(coeff.u64le[at + 16])?
+  a1 = real(coeff.u64le[at + 24])?
+  a2 = real(coeff.u64le[at + 32])?
+  d1 = real(state.u64le[base])?
+  d2 = real(state.u64le[base + 8])?
+  let output z1 z2:f64
+  # FFmpeg's AVX worker rounds each product and subtracts feedback before
+  # adding the feed-forward term. Its result also applies to the odd tail.
+  let p0 p1 p2 f1 f2 partial:f64
+  ambient_f64_mul b0 x p0 ?
+  ambient_f64_add p0 d1 output ?
+  ambient_f64_mul a1 output f1 ?
+  ambient_f64_sub d2 f1 partial ?
+  ambient_f64_mul b1 x p1 ?
+  ambient_f64_add p1 partial z1 ?
+  ambient_f64_mul b2 x p2 ?
+  ambient_f64_mul a2 output f2 ?
+  ambient_f64_sub p2 f2 z2 ?
+  state.u64le[base] = z1.bits
+  state.u64le[base + 8] = z2.bits
+  return output
+
+private fn ring cache sum:mutbytes, index ch channels:word, bin:f64, big:word
+  pos = (index * channels + ch) << 3
+  i = ch << 3
+  let old running:f64
+  old = real(cache.u64(big)[pos])?
+  running = real(sum.u64(big)[i])?
+  let next:f64
+  invoke running_sum running bin old next ?
+  cache.u64(big)[pos] = bin.bits
+  sum.u64(big)[i] = next.bits
+
+fn ebu_pass src coeff:bytes, state short_cache long_cache sum_short sum_long cursors:mutbytes, channels avx big:word
+  pos_short = cursors.u64le[0]?
+  pos_long = cursors.u64le[8]?
+  stride = channels << 3
+  nshort = short_cache.len / stride
+  nlong = long_cache.len / stride
+  half = channels * 24
+  for i in 0..(src.len / stride)
+    input = i * stride
+    sa = pos_short * stride
+    la = pos_long * stride
+    if !avx
+      if big
+        invoke ebu_channels_big src[input,stride] coeff state[0,half] state[half,half] short_cache[sa,stride] long_cache[la,stride] sum_short sum_long channels ?
+      else
+        invoke ebu_channels_little src[input,stride] coeff state[0,half] state[half,half] short_cache[sa,stride] long_cache[la,stride] sum_short sum_long channels ?
+    else
+      for ch in 0..channels
+        base = ch * 24 + 8
+        let x:f64
+        x = real(src.u64(big)[i * stride + (ch << 3)])?
+        let y z square:f64
+        invoke avx_filter coeff state 0 base x y ?
+        after = base + half
+        invoke avx_filter coeff state 40 after y z ?
+        ambient_f64_mul z z square ?
+        ring short_cache sum_short pos_short ch channels square big ?
+        ring long_cache sum_long pos_long ch channels square big ?
+        drop x, y, z, square
+    pos_short += 1
+    if pos_short == nshort
+      pos_short = 0
+      cursors.u64le[16] = 1
+    pos_long += 1
+    if pos_long == nlong
+      pos_long = 0
+      cursors.u64le[24] = 1
+  cursors.u64le[0] = pos_short
+  cursors.u64le[8] = pos_long
+
+fn ebu_peak samples:bytes, peaks:mutbytes, channels big reset:word -> result
+  let global:f64
+  fp.from_bits global 0
+  stride = channels << 3
+  for ch in 0..channels
+    start = ch << 3
+    old = 0
+    if !reset
+      old = peaks.u64(big)[start]?
+    let best:f64
+    best = real(old)?
+    for i in 0..(samples.len / stride)
+      raw = samples.u64(big)[i * stride + start]?
+      let val next:f64
+      val = real(raw & 0x7fffffffffffffff)?
+      next = max_operand(best,val)?
+      best = next
+      drop next, val
+    peaks.u64(big)[start] = best.bits
+    let higher:f64
+    higher = max_operand(global,best)?
+    global = higher
+    drop best, higher
+  return global.bits
+
+fn ebu_merge_peaks now:bytes, history:mutbytes, raw big:word -> db
+  let maximum level:f64
+  maximum = real(raw)?
+  for ch in 0..(history.len >> 3)
+    at = ch << 3
+    let old latest candidate local:f64
+    old = real(history.u64(big)[at])?
+    latest = real(now.u64(big)[at])?
+    candidate = max_operand(maximum,old)?
+    local = max_operand(old,latest)?
+    maximum = candidate
+    history.u64(big)[at] = local.bits
+    drop candidate, local, old, latest
+  level = decibels(maximum)?
+  return level.bits
+
+fn ebu_db raw -> value
+  let peak level:f64
+  peak = real(raw)?
+  level = decibels(peak)?
+  return level.bits
