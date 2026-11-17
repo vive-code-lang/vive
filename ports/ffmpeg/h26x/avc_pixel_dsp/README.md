@@ -21,3 +21,5 @@ done
 ```
 
 The direct differentials compare complete planes with the original FFmpeg callbacks. They exercise strict deblocking thresholds, MBAFF, chroma geometry, signed weight and offset extremes, chroma and luma rounding, empty blocks, forward and backward predictor overlap, high-depth odd byte pitches and both byte orders.
+
+The checked inverse transforms and pixel callbacks can initialize the whole H.264 DSP table together. With both features enabled, the decoder skips construction of the original pixel kernels. Partial configurations retain FFmpeg’s normal dispatch for the other callback family. The native start-code finder and the optional loop-filter strength callback remain independent. [Object and dispatch measurements](dispatch-qualification.json)

@@ -157,8 +157,45 @@ VIVE_LUMA(vive_four8_round, 8, 10)
 VIVE_CHROMA(vive_420_round, 8, 11)
 #endif
 
+#if CONFIG_LIBVIVE_AVC_PIXEL_DSP && CONFIG_LIBVIVE_H264_IDCT
+#if ARCH_X86
+#include "libavutil/x86/cpu.h"
+#elif ARCH_ARM
+#include "libavutil/arm/cpu.h"
+#elif ARCH_AARCH64
+#include "libavutil/aarch64/cpu.h"
+#endif
+#endif
+
 static void vive_h264dsp_idct_init(H264DSPContext *c, int depth, int chroma)
 {
+#if CONFIG_LIBVIVE_AVC_PIXEL_DSP && CONFIG_LIBVIVE_H264_IDCT
+    /* The same configure and CPU predicates that select native arithmetic
+     * in FFmpeg 8.1.1, including av_force_cpu_flags overrides. */
+#if ARCH_X86
+    const int flags = av_get_cpu_flags();
+    const int avx = HAVE_X86ASM && EXTERNAL_AVX(flags);
+    const int sse2 = HAVE_X86ASM && EXTERNAL_SSE2(flags);
+    const int mmxext = HAVE_X86ASM && EXTERNAL_MMXEXT(flags);
+    const int packed10_groups = depth == 10 && (sse2 || avx);
+    const int packed10_four8 = packed10_groups;
+    const int packed10_dc4 = depth == 10 && (mmxext || avx);
+    const int packed10_dc8 = packed10_groups;
+    const int full_dc4 = depth == 10 && avx;
+#if HAVE_SSE2_EXTERNAL
+    const int packed_luma = depth == 8 && sse2;
+    const int paired_words = packed_luma && chroma <= 1;
+#endif
+#if HAVE_MMXEXT_EXTERNAL
+    const int packed_dc8 = depth == 8 && mmxext;
+#endif
+#if HAVE_MMX_EXTERNAL
+    const int packed_422 = depth == 8 && chroma > 1 && HAVE_X86ASM && EXTERNAL_MMX(flags);
+#endif
+#elif (ARCH_AARCH64 || ARCH_ARM) && HAVE_NEON
+    const int rounded_words = depth == 8 && have_neon(av_get_cpu_flags());
+#endif
+#else
 #if ARCH_X86
     const int packed10_groups = depth == 10 && c->idct_add16 && c->idct_add16 != ff_h264_idct_add16_10_c;
     const int packed10_four8 = depth == 10 && c->idct8_add4 && c->idct8_add4 != ff_h264_idct8_add4_10_c;
@@ -178,6 +215,7 @@ static void vive_h264dsp_idct_init(H264DSPContext *c, int depth, int chroma)
 #endif
 #if (ARCH_AARCH64 || ARCH_ARM) && HAVE_NEON
     const int rounded_words = c->idct_add == ff_h264_idct_add_neon;
+#endif
 #endif
 #define INSTALL(D)                                                          \
     case D:                                                                 \

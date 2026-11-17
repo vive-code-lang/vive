@@ -14,7 +14,7 @@ FLAGS = ("--enable-parser=h264", "--enable-decoder=h264", "--enable-demuxer=h264
 def build_library(out, core, native, cc, flags=(), local_exports=False):
     return annexb_build.library(HERE, out, core, native, cc, flags, local_exports, GROUPS,
                                 "vive_avc_pixel_dsp.h", "VIVE_AVC_PIXEL_DSP_LOCAL",
-                                extra_headers=(HERE.parents[1] / "avutil/overlap_view.h"))
+                                extra_headers=(HERE.parents[1] / "avutil/overlap_view.h", HERE / "avc_dsp_dispatch.h"))
 
 
 def library(out, compiler, cc, runtime):
