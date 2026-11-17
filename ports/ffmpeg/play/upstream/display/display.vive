@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c, Copyright (c) 2003 Fabrice Bellard.
+import ../../../avutil/time/time.vive
+import ../../../avutil/rational/reduce.vive
+
+places: word
+arithmetic wrapping
+extern c draw_box x y w h = ffplay_display_draw_box
+extern c format_constants() -> red red1 blue blue1 none blend unknown iyuv argb count = ffplay_display_constants
+extern c format_entry i -> format texture = ffplay_display_map
+extern c texture_handle slot -> handle = ffplay_display_handle
+extern c dimensions handle -> format w h = ffplay_display_dimensions
+extern c destroy_texture handle = ffplay_display_destroy
+extern c create_texture slot format w h -> handle = ffplay_display_create
+extern c set_blend handle mode = ffplay_display_blend
+extern c lock_texture handle -> address pitch = ffplay_display_lock
+extern c clear_bytes address count = ffplay_display_clear
+extern c unlock_texture handle = ffplay_display_unlock
+extern c log_texture w h format = ffplay_display_log
+extern c plane frame index -> data stride = ffplay_display_plane
+extern c update_packed handle data stride -> code = ffplay_display_update
+extern c update_yuv handle y ys u us v vs -> code = ffplay_display_update_yuv
+extern c mixed_error() = ffplay_display_mixed
+
+namespace ffplay_display
+
+private fn half_signed value -> result
+  if value >> 63 return 0 - ((0 - value) >> 1)
+  return value >> 1
+
+private fn at_least_one value -> dimension
+  n = value & 0xffffffff
+  if n == 0 || n >= 0x80000000 return 1
+  return n
+
+# Fit the source and its sample aspect ratio into a window. The stock
+# algorithm rounds scaled dimensions down to even integers before centering.
+fn rect left top screen_w screen_h pic_w pic_h sar_n sar_d -> x y w h
+  n, d = sar_n, sar_d
+  if n == 0 || ((n ^ d) >> 63)
+    n = d = 1
+  num, den, exact = av_reduce(n * pic_w, d * pic_h, 2147483647)?
+  height = screen_h
+  scaled = av_rescale_rnd(height, num, den, 5)?
+  width = scaled & 0xfffffffffffffffe
+  if (width ^ 0x8000000000000000) > (screen_w ^ 0x8000000000000000)
+    width = screen_w
+    scaled_h = av_rescale_rnd(width, den, num, 5)?
+    height = scaled_h & 0xfffffffffffffffe
+  horizontal = half_signed(screen_w - width)?
+  vertical = half_signed(screen_h - height)?
+  columns = at_least_one(width)?
+  rows = at_least_one(height)?
+  return left + horizontal, top + vertical, columns, rows
+
+fn default_size screen_w screen_h pic_w pic_h sar_n sar_d -> w h
+  max_w = if screen_w == 0 then 2147483647 else screen_w
+  max_h = if screen_h == 0 then 2147483647 else screen_h
+  if max_w == 2147483647 && max_h == 2147483647
+    max_h = pic_h
+  x, y, width, height = rect(0, 0, max_w, max_h, pic_w, pic_h, sar_n, sar_d)?
+  return width, height
+
+fn fill x y w h
+  if w != 0 && h != 0
+    draw_box(x, y, w, h)?
+
+# The numeric constants and texture map belong to the host SDL/FFmpeg ABI.
+# Array order decides the first match when several mappings share a format.
+fn format input -> texture mode
+  red, red1, blue, blue1, none, blend, unknown, iyuv, argb, count = format_constants()?
+  alpha = none
+  if input == red || input == red1 || input == blue || input == blue1
+    alpha = blend
+  for i in 0..count
+    codec, sdl = format_entry(i)?
+    if codec == input return sdl, alpha
+  return unknown, alpha
+
+fn allocate slot format w h blend initialize -> code
+  old = texture_handle(slot)?
+  if old != 0
+    dimensions old current width height else replace
+    if current == format && width == w && height == h return 0
+    replace:
+    destroy_texture(old)?
+  texture = create_texture(slot, format, w, h)?
+  if texture == 0 return 0xffffffffffffffff
+  set_blend texture blend else failed
+  if initialize != 0
+    lock_texture texture address pitch else failed
+    clear_bytes(address, pitch * h)?
+    unlock_texture(texture)?
+  log_texture(w, h, format)?
+  return 0
+  failed:
+  return 0xffffffffffffffff
+
+private fn rebase data stride rows -> origin pitch
+  return data + stride * (rows - 1), 0 - stride
+
+# A packed frame may have a negative pitch. For YUV420 all three pitches
+# must agree on direction before the SDL upload.
+fn upload slot frame sdl blend w h -> status
+  red, red1, blue, blue1, none, alpha, unknown, iyuv, argb, count = format_constants()?
+  selected = if sdl == unknown then argb else sdl
+  rc = allocate(slot, selected, w, h, blend, 0)?
+  if rc >> 63 return 0xffffffffffffffff
+  texture = texture_handle(slot)?
+  y, ys = plane(frame, 0)?
+  if sdl != iyuv
+    if ys >> 63
+      origin, pitch = rebase(y, ys, h)?
+      return update_packed(texture, origin, pitch)?
+    return update_packed(texture, y, ys)?
+  u, us = plane(frame, 1)?
+  v, vs = plane(frame, 2)?
+  if (ys & us & vs) >> 63
+    chroma_rows = (h + 1) >> 1
+    yd, yp = rebase(y, ys, h)?
+    ud, up = rebase(u, us, chroma_rows)?
+    vd, vp = rebase(v, vs, chroma_rows)?
+    return update_yuv(texture, yd, yp, ud, up, vd, vp)?
+  if ys == 0 || us == 0 || vs == 0 || ((ys | us | vs) >> 63)
+    mixed_error()?
+    return 0xffffffffffffffff
+  return update_yuv(texture, y, ys, u, us, v, vs)?

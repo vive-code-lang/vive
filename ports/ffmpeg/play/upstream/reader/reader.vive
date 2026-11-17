@@ -1,0 +1,26 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+import select.vive
+import loop.vive
+
+places: word
+
+extern c unpublished job = ffplay_reader_unpublished
+extern c close_input job = ffplay_reader_close_input
+extern c free_packet job = ffplay_reader_free_packet
+extern c quit job = ffplay_reader_quit
+extern c destroy_wait job = ffplay_reader_destroy_wait
+
+# An opened format context belongs to VideoState after publication. The reader
+# still owns its packet shell and its wait mutex on every ordinary exit.
+fn play_reader_run job eof_error
+  status = play_reader_open(job)?
+  if status == 0
+    status = play_reader_loop(job, eof_error)?
+  unpublished job else release
+  close_input(job)?
+  release:
+  free_packet(job)?
+  if status != 0
+    quit(job)?
+  destroy_wait(job)?

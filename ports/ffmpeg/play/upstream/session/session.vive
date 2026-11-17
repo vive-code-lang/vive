@@ -1,0 +1,199 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg 8.1.1 fftools/ffplay.c. Copyright (c) 2003 Fabrice Bellard.
+places: word
+arithmetic wrapping
+
+# Media kind values are the public AVMediaType enumeration: video 0, audio 1,
+# subtitle 3. Every session keeps one packet and decoded-frame queue per kind.
+extern c stream_type state index -> kind = ffplay_session_stream_type
+extern c stop_decoder state kind = ffplay_session_stop_decoder
+extern c destroy_decoder state kind = ffplay_session_destroy_decoder
+extern c close_audio() = ffplay_session_close_audio
+extern c free_resampler state = ffplay_session_free_resampler
+extern c free_audio state = ffplay_session_free_audio
+extern c has_transform state = ffplay_session_has_transform
+extern c free_transform state = ffplay_session_free_transform
+extern c discard_stream state index = ffplay_session_discard_stream
+extern c detach state kind = ffplay_session_detach
+extern c stop_reader state = ffplay_session_stop_reader
+extern c join_reader state = ffplay_session_join_reader
+extern c current_index state kind -> index = ffplay_session_current_index
+extern c close_input state = ffplay_session_close_input
+extern c destroy_packets state kind = ffplay_session_destroy_packets
+extern c free_empty_fifo state kind = ffplay_session_free_empty_fifo
+extern c packet_sync state kind -> mutex condition = ffplay_session_packet_sync
+extern c free_mutex mutex = ffplay_session_free_mutex
+extern c free_condition condition = ffplay_session_free_condition
+extern c destroy_frames state kind = ffplay_session_destroy_frames
+extern c destroy_condition state = ffplay_session_destroy_condition
+extern c free_scale state = ffplay_session_free_scale
+extern c free_filename state = ffplay_session_free_filename
+extern c texture state kind -> handle = ffplay_session_texture
+extern c destroy_texture handle = ffplay_session_destroy_texture
+extern c free_state state = ffplay_session_free_state
+
+namespace play_session
+
+fn component_close state index
+  stream_type state index kind else done
+  if kind == 1
+    stop_decoder(state, kind)?
+    close_audio()?
+    destroy_decoder(state, kind)?
+    free_resampler(state)?
+    free_audio(state)?
+    has_transform state else detached
+    free_transform(state)?
+    goto detached
+  if kind == 0 || kind == 3
+    stop_decoder(state, kind)?
+    destroy_decoder(state, kind)?
+    goto detached
+  discard_stream(state, index)?
+  return
+  detached:
+  discard_stream(state, index)?
+  detach(state, kind)?
+  done:
+
+fn close state
+  stop_reader(state)?
+  join_reader(state)?
+  static for kind in [1, 0, 3]
+    index = current_index(state, kind)?
+    if index < 0x8000000000000000
+      component_close(state, index)?
+  close_input(state)?
+  static for kind in [0, 1, 3]
+    destroy_packets(state, kind)?
+  static for kind in [0, 1, 3]
+    destroy_frames(state, kind)?
+  destroy_condition(state)?
+  free_scale(state)?
+  free_filename(state)?
+  static for layer in [0, 1, 2]
+    image = texture(state, layer)?
+    if image != 0
+      destroy_texture(image)?
+  free_state(state)?
+
+extern c new_state() -> state = ffplay_session_new_state
+extern c initialize_streams state = ffplay_session_initialize_streams
+extern c copy_filename state filename = ffplay_session_copy_filename
+extern c source_format state format = ffplay_session_source_format
+extern c init_frames state kind = ffplay_session_init_frames
+extern c init_packets state kind = ffplay_session_init_packets
+extern c init_condition state = ffplay_session_init_condition
+extern c init_clocks state = ffplay_session_init_clocks
+extern c startup_volume() -> volume limit = ffplay_session_startup_volume
+extern c warn_volume value below = ffplay_session_warn_volume
+extern c background_none state = ffplay_session_background_none
+extern c parse_color state = ffplay_session_parse_color
+extern c set_playback state volume = ffplay_session_set_playback
+extern c start_reader state = ffplay_session_start_reader
+
+# The first argument is a signed int channel percentage; the result uses the
+# device's mix scale. The warning names the endpoint the user exceeded.
+fn volume value limit -> scaled warning
+  clamped = value
+  dir = 0
+  if value >> 63
+    clamped, dir = 0, 1
+    goto scale
+  if value > 100
+    clamped, dir = 100, 2
+  scale:
+  return (clamped * limit) / 100, dir
+
+private fn initialize state filename format with_background, background:bytes
+  initialize_streams(state)?
+  copy_filename(state, filename)?
+  source_format(state, format)?
+  static for kind in [0, 3, 1]
+    init_frames(state, kind)?
+  static for kind in [0, 1, 3]
+    init_packets(state, kind)?
+  init_condition(state)?
+  init_clocks(state)?
+  value, limit = startup_volume()?
+  scaled, warning = volume(value, limit)?
+  if warning != 0
+    warn_volume(value, warning)?
+  if with_background != 0
+    if background.len == 4
+      if background.u32be[0] == 0x6e6f6e65
+        background_none(state)?
+        goto ready
+    if background.len == 5
+      if background.u32be[0] == 0x74696c65 && background[4] == 0x73
+        goto ready
+    parse_color(state)?
+  ready:
+  set_playback(state, scaled)?
+  start_reader(state)?
+
+resource PendingSession ptr:word
+
+private fn abort_open take owner:PendingSession
+  unpack owner state
+  # Before the reader starts there are no packets to flush. A failed queue
+  # constructor can own a FIFO or mutex before it acquires its condition.
+  static for kind in [0, 1, 3]
+    free_empty_fifo(state, kind)?
+    mutex, condition = packet_sync(state, kind)?
+    if mutex != 0
+      free_mutex(mutex)?
+    if condition != 0
+      free_condition(condition)?
+  static for kind in [0, 1, 3]
+    destroy_frames(state, kind)?
+  destroy_condition(state)?
+  free_filename(state)?
+  free_state(state)?
+
+fn open filename format with_background, background:bytes -> address
+  state = new_state()?
+  if state == 0 return 0
+  let owner:PendingSession
+  ptr = state
+  pack owner ptr
+  initialize state filename format with_background background else failed
+  unpack owner address
+  return
+  failed:
+  abort_open(move owner)?
+  return 0
+
+extern c display_objects() -> renderer vulkan window = ffplay_session_display_objects
+extern c drop_renderer handle = ffplay_session_drop_renderer
+extern c drop_vulkan handle = ffplay_session_drop_vulkan
+extern c drop_window handle = ffplay_session_drop_window
+extern c uninit_options() = ffplay_session_uninit_options
+extern c release_filters() = ffplay_session_release_filters
+extern c free_option kind = ffplay_session_free_option
+extern c close_network() = ffplay_session_close_network
+extern c status_on() = ffplay_session_status_on
+extern c newline() = ffplay_session_newline
+extern c quit_sdl() = ffplay_session_quit_sdl
+extern c finish_log() = ffplay_session_finish_log
+
+fn shutdown state
+  if state != 0
+    close(state)?
+  renderer, vulkan, window = display_objects()?
+  if renderer != 0
+    drop_renderer(renderer)?
+  if vulkan != 0
+    drop_vulkan(vulkan)?
+  if window != 0
+    drop_window(window)?
+  uninit_options()?
+  release_filters()?
+  static for kind in [0, 1, 2, 3]
+    free_option(kind)?
+  close_network()?
+  invoke status_on() else quit
+  newline()?
+  quit:
+  quit_sdl()?
+  finish_log()?

@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+namespace pd
+
+# A field has a storage word, a shift, and a distance to the next sample.
+# In byte streams the distance is in bytes. Small packed fields advance in
+# bits from the high end of a byte. Packed 32-bit words replace their field.
+fn field_layout flags step offset shift depth x -> at stride width big amount mode
+  if (flags & 4) != 0
+    if step < 0x8000000000000000
+      if step > 8 return 0, 4, 4, 1, offset, 2
+    skip = x * step + offset
+    sar first skip 3 64
+    return first, step, 1, 0, 8 - depth - (skip & 7), 1
+  big = flags & 1
+  at = x * step + offset
+  bits = shift + depth
+  if bits <= 8 return at + big, step, 1, big, shift, 0
+  if bits <= 16 return at, step, 2, big, shift, 0
+  return at, step, 4, big, shift, 0
+
+fn field_next at amount stride mode -> next shift
+  if mode != 1 return at + stride, amount
+  remaining = amount - stride
+  sar bytes remaining 3 64
+  return at - bytes, remaining & 7
+
+fn field_store edit bank:mutbytes, at width big amount mask mode value
+  bits = value << amount
+  if width == 1
+    old = bank[at]
+    bank[at] = (old | bits) & 255
+  else
+    if width == 2
+      old = Word(bank.u16(big)[at])
+      bank.u16(big)[at] = (old | bits) & 0xffff
+    else
+      old = Word(bank.u32(big)[at])
+      if mode == 2
+        old &= 0xffffffff ^ (mask << amount)
+      bank.u32(big)[at] = (old | bits) & 0xffffffff
