@@ -1,0 +1,134 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c make_decoder job = ff_vive_lcr_decoder
+extern c log_level job level = ff_vive_lcr_log_level
+extern c log_events job = ff_vive_lcr_log_events
+extern c register_log job = ff_vive_lcr_register_log
+extern c initialize job = ff_vive_lcr_initialize
+extern c initialized job = ff_vive_lcr_initialized
+extern c report job kind = ff_vive_lcr_report
+extern c destroy job = ff_vive_lcr_destroy
+extern c side_data job -> present = ff_vive_lcr_side_data
+extern c send_enhancement job = ff_vive_lcr_enhancement
+extern c picture_source job base -> width height left right top bottom = ff_vive_lcr_source
+extern c describe job width height = ff_vive_lcr_describe
+extern c base_props job = ff_vive_lcr_base_props
+extern c plane job index = ff_vive_lcr_plane
+extern c allocate_picture job = ff_vive_lcr_picture
+extern c clone job = ff_vive_lcr_clone
+extern c user_data job = ff_vive_lcr_user_data
+extern c send_base job = ff_vive_lcr_send_base
+extern c send_output job = ff_vive_lcr_send_output
+extern c free_picture job = ff_vive_lcr_free_picture
+extern c free_clone job = ff_vive_lcr_free_clone
+extern c receive_output job = ff_vive_lcr_receive_output
+extern c output_description job -> width height left right top bottom = ff_vive_lcr_output_desc
+extern c move_output job width height = ff_vive_lcr_move_output
+extern c receive_base job -> state = ff_vive_lcr_receive_base
+extern c get_clone job = ff_vive_lcr_get_clone
+extern c remove_enhancement job = ff_vive_lcr_remove
+
+# Base input excludes the storage crop. A returned picture reports its
+# visible size, so the FFmpeg storage extent adds that crop back.
+fn lcr_picture_size mode width height left right top bottom -> w h
+  if mode == 0
+    return width - left - right, height - top - bottom
+  if mode == 2
+    return width + left + right, height + top + bottom
+  return width, height
+
+private fn start job
+  make_decoder job else creation
+  log_level job 4 ?
+  log_events job ?
+  register_log job ?
+  initialize job else initialization
+  initialized job ?
+  return
+  creation:
+  report job 0 ?
+  fail
+  initialization:
+  report job 1 ?
+  destroy job ?
+  fail
+
+private fn allocate job base plane_count
+  w, h, left, right, top, bottom = picture_source(job, base)?
+  mode = 1 - base
+  width, height = lcr_picture_size(mode, w, h, left, right, top, bottom)?
+  describe job width height ?
+  if base
+    base_props job ?
+  i = 0
+  while i < plane_count
+    plane job i ?
+    i += 1
+  allocate_picture job ?
+
+# The base picture and its cloned AVFrame pass to the decoder together.
+# The output picture has no clone attached.
+private fn submit job planes external oom -> result
+  send_enhancement job else failed
+  allocate job 1 planes else failed
+  clone job else no_memory
+  user_data job else abandon_base
+  send_base job else abandon_base
+  allocate job 0 4 else failed
+  send_output job else abandon_output
+  return 0
+  no_memory:
+  free_picture job else ignored_memory
+  ignored_memory:
+  return oom
+  abandon_base:
+  free_picture job else drop_clone
+  drop_clone:
+  free_clone job ?
+  goto failed
+  abandon_output:
+  free_picture job else failed
+  failed:
+  return external
+
+private fn transfer job
+  receive_output job ?
+  output_description job w h left right top bottom else abandon
+  width, height = lcr_picture_size(2, w, h, left, right, top, bottom)?
+  move_output job width height ?
+  free_picture job ?
+  return
+  abandon:
+  free_picture job else failed
+  failed:
+  fail
+
+fn lcr_drain job
+  next:
+  state = receive_base(job)?
+  if state == 1
+    return
+  guard state == 0
+  get_clone job ?
+  free_clone job ?
+  free_picture job ?
+  drop(state)
+  goto next
+
+fn lcr_process job ready planes external oom -> result
+  if ready == 0
+    start job else failed
+  present = side_data(job)?
+  if present == 0
+    return 0
+  sent = submit(job, planes, external, oom)?
+  if sent
+    return sent
+  transfer job else failed
+  lcr_drain job else failed
+  remove_enhancement job ?
+  return 0
+  failed:
+  return external
