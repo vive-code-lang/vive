@@ -1,0 +1,113 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg FTP control protocol, Copyright (c) 2013 Lukasz Marek.
+import ../wire/line.vive
+import ../../../../../core/std/ascii_signed.vive
+
+places: word
+arithmetic wrapping
+
+extern c noescape refill job edit bytes:mutbytes -> size = ff_vive_ftp_control_read
+extern c noescape read_line job edit bytes:mutbytes -> status = ff_vive_ftp_read_line
+extern c noescape record_line job, text:bytes include = ff_vive_ftp_record_line
+
+# Consume a complete wire line even if the caller has room for only its prefix.
+fn url_ftp_line job edit dst:mutbytes buffer:mutbytes, first limit -> status next end
+  at, available, length = first, limit, 0
+  repeat:
+  if at == available
+    count = refill(job, edit buffer)?
+    if count == 0 return 0 - 1, at, available
+    if count >> 63 != 0 return count, at, available
+    at, available = 0, count
+  width = available - at
+  invoke url_line_chunk(buffer[at, width], dst, length, consumed, new_length, complete) ?
+  at += consumed
+  if complete != 0 return 0, at, available
+  length = new_length
+  drop consumed, new_length, complete
+  goto repeat
+
+fn url_ftp_code text:bytes -> code
+  if text.len < 3 return 0
+  value = 0
+  static for i in [0, 1, 2]
+    c = text[i]
+    if c < 48 || c > 57 return 0
+    value = value * 10 + (c - 48)
+  return value
+
+private fn accepts codes:bytes value -> yes
+  at = 0
+  while at + 3 <= codes.len
+    raw = (codes[at] - 48) * 100 + (codes[at + 1] - 48) * 10 + codes[at + 2] - 48
+    if raw == value return 1
+    at += 3
+  return 0
+
+# A multiline reply closes only with the same code followed by a space.
+fn url_ftp_reply job edit buf:mutbytes, accepted:bytes -> status
+  result, dash = 0, 0
+  repeat:
+  got = read_line(job, edit buf)?
+  if got >> 63 != 0 return got
+  size = byte_find(buf, 0, 0)?
+  code = url_ftp_code(buf)?
+  if result == 0
+    if code >= 500 || accepts(accepted, code)? != 0
+      result = code
+  collect = if result != 0 then 1 else 0
+  invoke record_line(job, buf[0, size], collect) ?
+  if result == 0
+    goto repeat
+  if size >= 4
+    ch = buf[3]
+    if dash == 0 && ch == 45
+      dash = code
+    else if code == dash && ch == 32
+      dash = 0
+  if dash != 0
+    goto repeat
+  return result
+
+# A PASV data socket connects back to the control host and uses only the
+# two port octets from the advertised endpoint.
+fn url_ftp_passive text:bytes extended -> valid port
+  start, stop = text.len, 0
+  while stop < text.len
+    c = text[stop]
+    if c == 41
+      goto fields
+    stop += 1
+    if c == 40
+      start = stop
+  return 0, 0
+  fields:
+  if start >= stop return 0, 0
+  if extended != 0
+    if stop - start < 5 return 0, 0
+    if text.u16be[start] != 0x7c7c || text[start + 2] != 124 || text[stop - 1] != 124 return 0, 0
+    end, value, overflow = ascii_signed(text, start + 3, 10)?
+    return 1, value
+  item, high, at = 0, 0, start
+  while at < stop
+    if text[at] == 44
+      at += 1
+    else
+      cut = min(byte_find(text, at, 44)?, stop)
+      width = cut - at
+      if item == 4
+        end, value, overflow = ascii_signed(text, at, 10)?
+        high = value * 256
+      if item == 5
+        end, low, overflow = ascii_signed(text, at, 10)?
+        return 1, high + low
+      item += 1
+      at += width
+  return 0, 0
+
+fn url_ftp_directory_name text:bytes -> found start size
+  first = byte_find(text, 0, 34)?
+  if first == text.len return 0, 0, 0
+  last = byte_find(text, first + 1, 34)?
+  if last == text.len return 0, 0, 0
+  return 1, first + 1, last - first - 1

@@ -1,0 +1,102 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The URL retains its transfer position when the underlying passive socket closes.
+import actions.vive
+import session.vive
+import commands.vive
+
+places: word
+arithmetic wrapping
+
+extern c streamed job value = ff_vive_ftp_set_streamed
+extern c transfer_state job -> state connected = ff_vive_ftp_state
+extern c set_position job pos = ff_vive_ftp_position
+extern c publish_progress job pos size = ff_vive_ftp_progress
+extern c transfer_bytes job write -> size = ff_vive_ftp_transfer
+extern c end_error job code = ff_vive_ftp_end_error
+extern c notice job kind = ff_vive_ftp_message
+
+fn url_ftp_open job writing write_seekable -> status
+  got = ftp_session(job)?
+  if got >> 63 != 0
+    notice job 0 ?
+    url_ftp_close job ?
+    return got
+  rest = url_ftp_restart(job, 0)?
+  if rest >> 63 != 0
+    streamed job 1 ?
+  else
+    ignored = url_ftp_filesize(job)?
+    if writing != 0 && write_seekable != 1
+      streamed job 1 ?
+  return 0
+
+fn url_ftp_seek job offset whence pos size streaming io_error invalid -> result
+  if whence == 65536 return size
+  target = offset
+  if whence == 1
+    target += pos
+  else if whence == 2
+    if size >> 63 != 0 return io_error
+    target += size
+  else if whence != 0
+    return invalid
+  if streaming != 0 return io_error
+  if target >> 63 != 0
+    notice job 1 ?
+    return invalid
+  if target != pos
+    got = ftp_abort_stream(job)?
+    if got >> 63 != 0 return got
+    set_position job target ?
+  return target
+
+private fn progress job pos size amount
+  next = pos + amount
+  larger = size
+  if (next ^ 0x8000000000000000) > (size ^ 0x8000000000000000)
+    larger = next
+  publish_progress job next larger ?
+
+# Data-connection states match FFmpeg's FTPState. Starting a transfer opens
+# one passive socket. A failed seekable download may reconnect and retry once.
+fn url_ftp_transfer job writing streaming pos size eof io_error -> status
+  tries = 0
+  retry:
+  state, connected = transfer_state(job)?
+  if writing == 0 && state == 6 return eof
+  if state == 5
+    got = ftp_data(job)?
+    if got >> 63 != 0 return got
+    state, connected = transfer_state(job)?
+  if state == 1
+    got = url_ftp_start(job, writing)?
+    if got >> 63 != 0 return got
+    state, connected = transfer_state(job)?
+  required = if writing != 0 then 3 else 2
+  if connected == 0 || state != required
+    event = if writing != 0 then 3 else 2
+    notice job event ?
+    return io_error
+  count = transfer_bytes(job, writing)?
+  if writing != 0
+    if count != 0 && count >> 63 == 0
+      progress job pos size count ?
+    return count
+  if count >> 63 == 0
+    progress job pos size count ?
+  if count == eof
+    reply = ftp_end_status(job)?
+    if reply == 226
+      ftp_disconnect_data job ?
+      ftp_set_state job 6 ?
+      return eof
+    end_error job reply ?
+    count = io_error
+  if (count == 0 || count >> 63 != 0) && streaming == 0
+    notice job 4 ?
+    got = ftp_abort_stream(job)?
+    if got >> 63 != 0 return got
+    if tries == 0
+      tries = 1
+      goto retry
+  return count
