@@ -3,16 +3,17 @@ import Vive.Surface.Types
 
 namespace Vive.Surface.Ownership
 
-/-- A bounded incoming named envelope: each selected alternative owns exactly
-    one ordinary finalizable resource, with at most one scalar companion.
+/-- A bounded incoming named envelope has at most two fields and one ordinary
+    finalizable resource per alternative. At least one alternative must own;
+    empty/scalar-only arms do not make the potentially owning envelope copyable.
     This shape alone grants no provider identity or transfer authority. -/
 def namedOwnerShape (env : TypeEnv) (ty : Ty) : Bool := Id.run do
   let .named n := ty | return false
   let some arms := env.sums[n]? | return false
-  return !arms.isEmpty && arms.all fun (_,fields) =>
-    fields.size ≤ 2 &&
-    (fields.filter (fun t => (env.resources[t.spelling]?).any Option.isSome)).size == 1 &&
-    fields.all (fun t => env.isScalar t || (env.resources[t.spelling]?).any Option.isSome)
+  let ordinary := fun (t : Ty) => (env.resources[t.spelling]?).any Option.isSome
+  return arms.any (fun (_,fields) => fields.any ordinary) && arms.all fun (_,fields) =>
+    fields.size ≤ 2 && (fields.filter ordinary).size ≤ 1 &&
+    fields.all (fun t => env.isScalar t || ordinary t)
 
 /-- Only an already checked stored provider mapping selects this convention.
     Result/product carriers and generated lookalike layouts do not qualify. -/
