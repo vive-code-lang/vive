@@ -3618,5 +3618,14 @@
       "bytes": 67096,
       "source_revision": "206ecef573dd86fe04b448b4b9b5da53df6f8e89"
     }
+  ],
+  "logical-surface-runtime-206ecef57-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-runtime-206ecef57-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 2138330,
+      "source_revision": "58b4d6403bdc4abaa0796fd2852b26ae15049cee"
+    }
   ]
 }

@@ -1494,3 +1494,46 @@
 /place-statements/suite.json
 /place-statements/transfer.txt
 # end
+
+# evidence-2026-11-05/logical-surface-runtime-206ecef57-20261117.tar.gz
+/runtime-206ecef57/m5/build.json
+/runtime-206ecef57/m5/m5-btree-append-interleaved-crossover.json
+/runtime-206ecef57/m5/m5-btree-retain-region-set-remove-crossover.json
+/runtime-206ecef57/m5/m5-hash-map-iter-owners-consume-sparse-crossover.json
+/runtime-206ecef57/m5/m5-hash-map-owned-reserved-crossover.json
+/runtime-206ecef57/m5/m5-hash-set-owned-reserved-crossover.json
+/runtime-206ecef57/m5/m5-heap-owner-clear-crossover.json
+/runtime-206ecef57/m5/m5-wrap-words-phase-rotate-crossover.json
+/runtime-206ecef57/m5/results.json
+/runtime-206ecef57/m5/verification.json
+/runtime-206ecef57/map/map-probe-directory/m5-crossovers.json
+/runtime-206ecef57/map/map-probe-directory/m5.txt
+/runtime-206ecef57/map/map-probe-directory/m5/check/verification.json
+/runtime-206ecef57/map/map-probe-directory/trial.py
+/runtime-206ecef57/map/map-probe-directory/xeon-check.json
+/runtime-206ecef57/map/map-probe-directory/xeon-crossovers.json
+/runtime-206ecef57/map/map-probe-directory/xeon.txt
+/runtime-206ecef57/map/map-probe-membership/m5-crossovers.json
+/runtime-206ecef57/map/map-probe-membership/m5.txt
+/runtime-206ecef57/map/map-probe-membership/m5/check/verification.json
+/runtime-206ecef57/map/map-probe-membership/trial.py
+/runtime-206ecef57/map/map-probe-membership/xeon-check.json
+/runtime-206ecef57/map/map-probe-membership/xeon-crossovers.json
+/runtime-206ecef57/map/map-probe-membership/xeon.txt
+/runtime-206ecef57/map/map-probe/m5-crossovers.json
+/runtime-206ecef57/map/map-probe/m5.txt
+/runtime-206ecef57/map/map-probe/m5/check/verification.json
+/runtime-206ecef57/map/map-probe/trial.py
+/runtime-206ecef57/map/map-probe/xeon-check.json
+/runtime-206ecef57/map/map-probe/xeon-crossovers.json
+/runtime-206ecef57/map/map-probe/xeon.txt
+/runtime-206ecef57/paired/manifest.json
+/runtime-206ecef57/wire/count.txt
+/runtime-206ecef57/wire/report.json
+/runtime-206ecef57/wire/roots.txt
+/runtime-206ecef57/wire/suite.json
+/runtime-206ecef57/xeon/build.json
+/runtime-206ecef57/xeon/results.json
+/runtime-206ecef57/xeon/verification.json
+/runtime-206ecef57/xeon/xeon-wrap-words-head-half-crossover.json
+# end

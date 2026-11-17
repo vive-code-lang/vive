@@ -476,3 +476,26 @@ At [206ecef57](https://github.com/vive-code-lang/vive/tree/206ecef573dd86fe04b44
 All 682 production roots passed, and all 36 complete benchmark C workers matched the preceding revision. In eight alternating checker runs on M5, median times for parenthesized/direct spellings were 26.45/25.78 ms at 64 helpers, 29.91/30.17 ms at 256, and 49.37/48.64 ms at 1,024. A one-helper edit checked and optimized one procedure in both packages, and the linked result moved from 2,023 to 2,024. Single edit-to-linked-product times were 360.8/349.2 ms. Neither no-op build checked or optimized a procedure.
 
 Production uses **594,388 / 846,883 eligible tokens (1.4248×)**. The 16 samples use 3,833 / 7,962. The corpus remains 170,947 tokens above the target. Restore per-module comparisons, qualification and timing samples with `python3 scripts/artifacts.py restore logical-surface-place-statements-20261117 --from release`.
+
+## Full native comparison after the call migration
+
+At [206ecef57](https://github.com/vive-code-lang/vive/tree/206ecef57), all 117 workloads passed checksum verification against original Core at `5829dba0b`, Clang C++ and Rust on M5 Max and Xeon Platinum 8573C. Sixteen interleaved blocks per case gave median Surface/Core runtime ratios of **0.9996 on M5 and 0.9998 on Xeon**. Xeon used the same prepared C and runtime headers as M5, with the unchanged runner implementation from `136910671`. The following 14 wire-field migrations at [58b4d6403](https://github.com/vive-code-lang/vive/tree/58b4d6403bdc4abaa0796fd2852b26ae15049cee) retained their exact checked graphs and all 36 timed C workers.
+
+Eight workloads had a changed native worker and a first-pass interval above Core. Each repeated with 32 blocks, three seeds and both arm orders. The following ratios are normalized Surface/Core medians across the six repeats.
+
+| Workload | M5 Max | Xeon |
+| --- | ---: | ---: |
+| Sparse consuming hash-map iteration | 0.9992 | |
+| Reserved owning hash map | 1.0215 | |
+| Reserved owning hash set | 1.0113 | |
+| Interleaved B-tree append | 0.9947 | |
+| B-tree set retain with removals | 1.0049 | |
+| Owning heap clear | 1.0060 | |
+| Wrapped word rotation phase | 1.0032 | |
+| Wrapped words with head halfway | | 0.9968 |
+
+Three M5 repeats for each reserved hash container put its interval above Core. Every interval for the B-tree retain and wrapped rotation repeat included 1. Two heap-clear repeats had lower endpoints above 1, with a third near 1.001. These are per-workload runtime measurements, separate from checker and rebuild timings. The first run's median across workloads cannot resolve individual regressions.
+
+A map candidate unified typed-key and borrowed-byte probing in one loop. It produced ratios of 0.9903 for M5 reserved and 0.9746 for Xeon reserved but cost 1.0565 on the M5 empty case. Checking directory existence before borrowed lookup, then checking it before owned membership, did not recover every M5 lifecycle. All three variants passed their native checksum checks and stayed out of production. Complete samples include those unfavorable outcomes.
+
+The corpus uses **594,308 / 846,883 tokens (1.4250×)**. The remaining budget difference is **170,867 tokens**. To inspect the timing samples, rejected map candidates and wire-field coverage, run `python3 scripts/artifacts.py restore logical-surface-runtime-206ecef57-20261117 --from release`.
