@@ -293,8 +293,7 @@ fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind
   height += 1
   low = (height - side) * pitch
   select.lt(low, stride, 0x8000000000000000, 0, low)
-  span = (side - 1) * pitch
-  span += side * unit
+  span = (side - 1) * pitch + (side * unit)
   limit = n - span
   i = pass = total = 0
   scan_slot:
@@ -425,8 +424,7 @@ fn h264_idct_chroma_dc(edit block, depth rows qmul) -> out
   step = unit * 32
   pitch = step * 2
   half = pitch * 2
-  n = rows * pitch - step
-  n += unit * 2
+  n = rows * pitch - step + (unit * 2)
   guard block.len >= n
   zero = 0
   u0, v0 = dc_pair(block, zero, step, unit)?

@@ -82,5 +82,4 @@ fn sparse_low(mode subframe index, edit signs) -> packed
   packed <<%= 4
   signs &= 15
   packed |= signs
-  packed <<%= 3
-  packed |= count
+  packed = packed <<% 3 | count

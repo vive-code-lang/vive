@@ -35,18 +35,13 @@ private fn gradient(a b near t1 t2 t3) -> value
 
 private fn color_context(left above diagonal right shift near t1 t2 t3) -> ctx pred
   let q0 q1 q2
-  a = left >> shift
-  a &= 255
-  b = above >> shift
-  b &= 255
-  c = diagonal >> shift
-  c &= 255
-  d = right >> shift
-  d &= 255
+  a = left >> shift & 255
+  b = above >> shift & 255
+  c = diagonal >> shift & 255
+  d = right >> shift & 255
   static for (source, target, value) in [(q0, d, b), (q1, b, c), (q2, c, a)]
     source = gradient(target, value, near, t1, t2, t3)?
-  value = q0 * 81
-  value += q1 * 9
+  value = q0 * 81 + (q1 * 9)
   ctx = value + q2
   lo = min(a, b)
   hi = max(a, b)
@@ -133,10 +128,8 @@ private fn run_length(job room, edit index) -> count
   count = done
 
 private fn interrupt_sample(job left above shift exponent near maxval span) -> out
-  a = left >> shift
-  a &= 255
-  b = above >> shift
-  b &= 255
+  a = left >> shift & 255
+  b = above >> shift & 255
   interruption_error(.., decoded) ?
   error = if b < a then 0 - decoded else decoded
   out = reconstruct(b, error, near, maxval, span)?
@@ -186,9 +179,7 @@ fn sample_line(last:bytes, dst:mutbytes, job edge near t1 t2 t3 maxval span prio
   guard index != 0 else store
   index -= 1
   store:
-  triplet = y << 8
-  triplet |= x
-  triplet |= z << 16
+  triplet = y << 8 | x | (z << 16)
   dst.u24le[at] = triplet
   drop q0, q1, q2, p0, p1, p2, x, y, z
   at += 3

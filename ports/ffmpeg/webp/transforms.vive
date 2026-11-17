@@ -59,9 +59,7 @@ private fn delta(factor channel) -> delta
 fn restore_color(img:mutbytes, map:bytes, w h tile) -> written
   let dr db extra
   count = w *% h
-  across = 1 <<% tile
-  across = across +% w -% 1
-  across >>%= tile
+  across = (1 <<% tile) +% w -% 1 >>% tile
   i = 0
   while i < count
     at = i <<% 2
@@ -76,8 +74,7 @@ fn restore_color(img:mutbytes, map:bytes, w h tile) -> written
     divmod(y, x, i, w) ?
     y >>%= tile
     x >>%= tile
-    index = y *% across +% x
-    index <<%= 2
+    index = y *% across +% x <<% 2
     coeff = map.u32be[index]
     factor = coeff
     delta(factor, g, dr)?
@@ -110,11 +107,9 @@ fn restore_palette(palette:mutbytes) -> written
 fn expand(src palette:bytes, dst:mutbytes, w h packing) -> written
   guard packing <= 3
   per = 1 << packing
-  stride = w + per - 1
-  stride >>= packing
+  stride = w + per - 1 >> packing
   width = 8 >> packing
-  mask = 1 << width
-  mask -= 1
+  mask = (1 << width) - 1
   palette_n = palette.len
   n = y = 0
   while y < h
@@ -122,10 +117,7 @@ fn expand(src palette:bytes, dst:mutbytes, w h packing) -> written
     row = y * stride
     x = 0
     while x < w
-      at = x >> packing
-      at += row
-      at <<= 2
-      at += 2
+      at = ((x >> packing) + row << 2) + 2
       index = src[at] >> (x & per - 1) * width
       index &= mask
       index <<= 2

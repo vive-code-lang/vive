@@ -40,14 +40,9 @@ private fn kernel(distance mode fone, edit scale) -> out
   ddd = dd *% distance
   ddd >>= 30
   if distance < 0x40000000
-    a = 140928618 *% ddd
-    a -%= 241591914 *% dd
-    a +%= 0x180000000000000
+    a = 140928618 *% ddd -% (241591914 *% dd) +% 0x180000000000000
   else
-    a = 301989870 *% dd
-    a -%= 60397974 *% ddd
-    a -%= 483183792 *% distance
-    a +%= 241591896 <<% 30
+    a = 301989870 *% dd -% (60397974 *% ddd) -% (483183792 *% distance) +% (241591896 <<% 30)
   div(a, scale, result)?
   out = result
   return
@@ -68,9 +63,7 @@ private fn sws_weight_shape(edit src dst step, mode) -> fs pitch
   guard mode == 2
   factor = 4
   size:
-  size = factor *% src
-  size = size +% dst
-  size = size -% 1
+  size = factor *% src +% dst -% 1
   size = size / dst
   select.le(size, step, 65536, factor, size)
   size = size +% 1
@@ -197,8 +190,7 @@ private fn normalize(edit table work:owner, edit src taps base one)
     tmp = src -% 1
     select.le(pos, pos, tmp, pos, tmp)
     idx = pos -% start
-    cell = base +% j
-    cell = cell +% 1
+    cell = base +% j +% 1
     v = table[cell]?
     prev = work[idx]?
     work[idx] = prev +% v

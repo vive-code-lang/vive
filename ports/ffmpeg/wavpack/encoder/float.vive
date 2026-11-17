@@ -37,8 +37,7 @@ private fn float_peak(plane:bytes, at big, edit maximum crc)
   exp = bits >> 23 & 255
   sign = bits >> 31
   crc *%= 27
-  crc +%= mant *% 9
-  crc = crc +% exp *% 3 +% sign & 0xffffffff
+  crc = crc +% (mant *% 9) +% exp *% 3 +% sign & 0xffffffff
   if exp != 255
     maximum = max(maximum, exp)
 
@@ -118,8 +117,7 @@ fn scan_float(edit left right:mutbytes, samples flags big) -> header checksum fi
   result = flags & 0xff83ffff
   clz(n, mag)
   result |= 64 - n << 18
-  packed = shift << 8
-  packed = packed | (maximum << 16) | marks
+  packed = shift << 8 | (maximum << 16) | marks
   header, checksum, fields = result, crc, packed
   extra = marks & 0x2e
 

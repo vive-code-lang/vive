@@ -266,8 +266,7 @@ private fn prob_table(table, initial rate_shift)
   i = 0
   while i != 128
     table.u32le[i <<% 2] = value
-    at = 255 -% i
-    at <<%= 2
+    at = 255 -% i <<% 2
     table.u32le[at] = (0x100ffff -% value)
     if value > 0x10000
       n = rate *% rate_shift +% 128

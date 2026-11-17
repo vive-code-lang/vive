@@ -35,13 +35,9 @@ private fn source(src, fmt pos) -> pixel
 arithmetic wrapping
 
 private fn chroma(r g b bias shift) -> u v
-  u = b * 14392
-  u -= r * 4865
-  u = u - g * 9528 + bias
+  u = b * 14392 - (r * 4865) - g * 9528 + bias
   sar(u, u, shift, 64)
-  v = r * 14392
-  v -= g * 12061
-  v = v - b * 2332 + bias
+  v = r * 14392 - (g * 12061) - b * 2332 + bias
   sar(v, v, shift, 64)
 
 arithmetic checked
@@ -54,13 +50,10 @@ private fn luma(p fmt) -> yy a
   tmp = a >> 2
   a <<%= 6
   a +%= tmp
-  yy = r *% 8414
-  yy +%= g *% 16519
-  yy +%= b *% 3208
+  yy = r *% 8414 +% (g *% 16519) +% (b *% 3208)
   select.eq(bias, fmt, 5, 134234112, 524544)
   select.eq(shift, fmt, 5, 15, 9)
-  yy +%= bias
-  yy >>%= shift
+  yy = yy +% bias >>% shift
 
 # Chroma uses adjacent source pixels when the input grid is subsampled.
 private fn uv(p next fmt half) -> u v
@@ -97,8 +90,7 @@ private fn input(src, edit image:owner, fmt sw sh stride half bpp)
   while y < sh
     x = 0
     while x < sw
-      pos = y * stride
-      pos += x * bpp
+      pos = y * stride + (x * bpp)
       p = source(src, fmt, pos)?
       yy, a = luma(p, fmt)?
       if half != 0
@@ -138,8 +130,7 @@ private fn horizontal(edit image mid plan:owner, dw sw sh pitch taps step lane f
         cell = base + j + 1
         weight = plan[cell]?
         if weight != 0
-          pos = (first + j) * step
-          pos = y * sw + pos
+          pos = y * sw + (first + j) * step
           value = image[pos]?
           value >>= bit
           sum += (value & 65535) * weight
@@ -180,9 +171,7 @@ private fn rgb_store(dst, fmt, edit pos yy u v a, bias)
   shift, limit = 22, 255
   inverse:
   r = v * 13075 + yy
-  g = u * 3209
-  g = yy - g
-  g -= v * 6660
+  g = yy - u * 3209 - (v * 6660)
   b = u * 16525 + yy
   static for field in [r, g, b]
     rgb_clip(edit field, shift, limit)?
@@ -245,8 +234,7 @@ private fn point(src, edit dst, fmt sw sh dw dh ss ds xs ys cw cx half bpp)
       u, v = uv(c, d, fmt, half)?
       static for field in [yy, u, v, a]
         field <<%= shift
-      pos = y *% ds
-      pos +%= x *% bpp
+      pos = y *% ds +% (x *% bpp)
       rgb_store(dst, fmt, edit pos, edit yy, edit u, edit v, edit a, zero)?
       drop p, c, d, yy, u, v, a
       xpos +%= xs
@@ -297,8 +285,7 @@ private fn vertical(edit dst, edit mid plan:owner, fmt dw dh stride pitch taps b
         a += val
         advance:
         j += 1
-      pos = y * stride
-      pos += x * bpp
+      pos = y * stride + (x * bpp)
       rgb_store(dst, fmt, edit pos, edit yy, edit u, edit v, edit a, bias)?
       x += 1
     y += 1

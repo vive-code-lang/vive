@@ -75,15 +75,13 @@ private fn write_plane(edit dst:mutbytes, edit samples:owner, count bps target)
 private fn write_stereo(dst:mutbytes, edit a b:owner, count bps target)
   stride = target >> 2
   shift = target -% bps
-  mask = 1 <<% target
-  mask -%= 1
+  mask = (1 <<% target) -% 1
   at = i = 0
   while i != count
     left = a[i]?
     right = b[i]?
     static for field in [left, right]
-      field <<%= shift
-      field &= mask
+      field = field <<% shift & mask
     right <<%= target
     pair = right | left
     if target == 16

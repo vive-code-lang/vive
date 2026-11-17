@@ -228,8 +228,7 @@ fn decode_rle(src, edit prefix suffix:mutbytes, edit first pitch, suffix_at widt
   first += y * pitch
   pitch = 0 - pitch
   scan:
-  at = y * pitch
-  at = first + at
+  at = first + y * pitch
   move = 0
   if at < left
     rle_line(src, prefix[at,span], ..) ?

@@ -178,8 +178,7 @@ fn float_bits(value) -> bits
   shift = e -% 52
   mantissa = value >>% shift
   unit = 1 <<% shift
-  rem = unit -% 1
-  rem = value & rem
+  rem = value & unit -% 1
   half = unit >> 1
   if half >= rem
     guard rem == half, (mantissa & 1) == 1 else pack

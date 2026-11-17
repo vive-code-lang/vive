@@ -38,9 +38,7 @@ arithmetic wrapping
 private fn product(edit x, coeff shift)
   sar(x, x, 0, 32)
   sar(c, coeff, 0, 32)
-  x *= c
-  x >>= shift
-  x &= 0xffffffff
+  x = x * c >> shift & 0xffffffff
 
 # The first nine-point transform reads words 0,2,...,16, and the second
 # reads 1,3,...,17 through a shifted view. Both produce interleaved rows.
@@ -242,8 +240,7 @@ private fn imdct12_band(src, edit dst, big)
   imdct_pair(edit dst, left, right, big, value)?
 
   a -= c
-  f -= d
-  f <<= 1
+  f = f - d << 1
   coeff = 0x7ba3751d
   imdct_product(edit f, coeff, hi)?
   value = a - f

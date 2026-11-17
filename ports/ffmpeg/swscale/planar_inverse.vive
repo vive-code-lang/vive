@@ -98,8 +98,7 @@ private fn inverse_horizontal(edit image mid plan:owner, iw cw h pitch taps, edi
       static for field in [su, sv]
         invoke sws_expand_range(field, range, one) ?
       su = su & 65535
-      sv = sv & 65535
-      sv <<%= 16
+      sv = (sv & 65535) <<% 16
       both = su +% sv
       mid[ix] = both
       ix = ix +% 1
@@ -109,10 +108,8 @@ private fn inverse_horizontal(edit image mid plan:owner, iw cw h pitch taps, edi
 private fn inverse_vertical(u v:mutbytes, edit mid plan:owner, cw ch u0 v0 us vs pitch taps)
   y = 0
   while y < ch
-    ur = y *% us
-    ur +%= u0
-    vr = y *% vs
-    vr +%= v0
+    ur = y *% us +% u0
+    vr = y *% vs +% v0
     base = y *% pitch
     first = plan[base]?
     x = 0
@@ -122,9 +119,7 @@ private fn inverse_vertical(u v:mutbytes, edit mid plan:owner, cw ch u0 v0 us vs
       while j < taps
         weight = plan[cell]?
         if weight != 0
-          pos = first +% j
-          pos *%= cw
-          pos +%= x
+          pos = (first +% j) *% cw +% x
           both = mid[pos]?
           sext(a, both, 16)
           b = both >> 16

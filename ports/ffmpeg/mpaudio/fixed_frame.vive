@@ -101,8 +101,7 @@ private fn synth_channel(bands:bytes, edit ring tmp pcm:mutbytes, slots channels
   slot = 0
   repeat
     srcAt = slot << 7
-    dstAt = slot << 5
-    dstAt = dstAt * channels + ch << 1
+    dstAt = (slot << 5) * channels + ch << 1
     synth_fixed(bands[srcAt,128], ring, tmp, pcm[dstAt,span], offset, dither, channels, ..) ?
     offset, dither = next, residual
     drop next, residual

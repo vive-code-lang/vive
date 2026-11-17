@@ -119,12 +119,10 @@ fn idct_stock(edit block:owner, method precision)
     row_x:
     k, sum = 0, rowround
     repeat
-      at = y << 3
-      at += k
+      at = (y << 3) + k
       value = block[at]?
       sext(value, value, 16)
-      basis = x << 3
-      basis += k
+      basis = (x << 3) + k
       weight(edit basis, weights)?
       value *= basis
       sum += value
@@ -149,8 +147,7 @@ fn idct_stock(edit block:owner, method precision)
     repeat
       sum = k = 0
       repeat
-        at = k << 3
-        at = at + x + 64
+        at = (k << 3) + x + 64
         value = block[at]?
         guard k == 0 else multiply
         value += colbias
@@ -158,8 +155,7 @@ fn idct_stock(edit block:owner, method precision)
           guard precision != 12, method != 2 else multiply
         sext(value, value, 16)
         multiply:
-        basis = y << 3
-        basis += k
+        basis = (y << 3) + k
         weight(edit basis, weights)?
         value *= basis
         sum += value
@@ -172,8 +168,7 @@ fn idct_stock(edit block:owner, method precision)
         goto publish
       sum = 0
       publish:
-      i = y << 3
-      i += x
+      i = (y << 3) + x
       block[i] = sum
       x += 1
     until x >= 8

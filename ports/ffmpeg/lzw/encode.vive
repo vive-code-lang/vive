@@ -50,8 +50,7 @@ private fn emit(dst:mutbytes, edit pos cache held, width code little unit)
   finish_high:
   left = unit - held
   excess = total - unit
-  bits = cache << left
-  bits |= code >> excess
+  bits = cache << left | (code >> excess)
   mask = (1 << excess) - 1
   cache = code & mask
   if unit == 64
@@ -89,8 +88,7 @@ fn encode(edit state table:mutbytes, src:bytes, edit dst:mutbytes) -> written
     goto loop
   key = last <<% 8 | octet
   wanted = key <<% 12
-  h = last *% 4051
-  h ^= octet *% 2039
+  h = last *% 4051 ^ (octet *% 2039)
   probe:
   h &= 8191
   at = h <<% 2

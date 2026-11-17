@@ -19,8 +19,7 @@ fn parse_frame(src:bytes, index, edit state phase size left) -> saved_state befo
   scan:
   guard i < n else save
   octet = src[i]
-  rolling <<%= 8
-  rolling |= octet
+  rolling = rolling <<% 8 | octet
   if phase == 0
     field = rolling >> 48
     guard field == 0x424d else advance

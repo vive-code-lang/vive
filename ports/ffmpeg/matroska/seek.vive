@@ -40,8 +40,7 @@ fn time_us(text:bytes) -> us
   part = 0
   combine:
   guard seen == 1
-  value *= 1000000
-  value += part
+  value = value * 1000000 + part
   guard value <= 0x7fffffffffffffff
   us = value
 

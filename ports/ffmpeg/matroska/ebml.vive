@@ -27,10 +27,8 @@ fn vint(src, pos end maximum, edit value width ones)
   bits = n -% 1
   while bits
     byte = src[p]
-    acc <<%= 8
-    acc ^= byte
-    all <<%= 8
-    all ^= 255
+    acc = acc <<% 8 ^ byte
+    all = all <<% 8 ^ 255
     p +%= 1
     bits -%= 1
   value, width = acc, n
@@ -112,8 +110,7 @@ fn uint(src, start end, edit value)
   value, p = 0, start
   while p != end
     byte = src[p]
-    value <<= 8
-    value ^= byte
+    value = value << 8 ^ byte
     p += 1
 
 fn field(src, start end id fallback, edit value)
@@ -129,8 +126,7 @@ fn sint(src, start end, edit value)
   uint(src, start, end, edit value)?
   n = end - start
   if n != 0
-    n *= 8
-    n -= 1
+    n = n * 8 - 1
     sign = 1 << n
     value ^= sign
     value -= sign

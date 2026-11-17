@@ -22,11 +22,9 @@ private fn rice_value(src, edit pos, param) -> value
   limit = 0xfffffffe >>% param
   q = bits_unary_bounded(src, edit pos, limit)?
   r = bits_read(src, edit pos, param)?
-  folded = q <<% param
-  folded +%= r
+  folded = (q <<% param) +% r
   guard folded <= 0xfffffffe
-  sign = folded & 1
-  sign = 0 -% sign
+  sign = 0 -% (folded & 1)
   folded >>= 1
   value = folded ^ sign
 

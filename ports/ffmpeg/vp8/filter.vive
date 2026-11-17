@@ -116,8 +116,7 @@ fn filter_edge(edit img, edit edge, normal along length threshold interior hev s
   written = length
 
 private fn filter_plane(edit img, stride dim mx my level interior hev simple inner)
-  base = my * dim * stride
-  base += mx * dim
+  base = my * dim * stride + (mx * dim)
   axis = 0
   repeat
     select.eq(normal, axis, 0, 1, stride)
@@ -132,8 +131,7 @@ private fn filter_plane(edit img, stride dim mx my level interior hev simple inn
       guard inner != 0 else next
       outer = 0
       apply:
-      limit = (level << 1) + interior
-      limit += outer << 2
+      limit = (level << 1) + interior + (outer << 2)
       edge = offset * normal + base
       done = filter_edge(edit img, edit edge, normal, along, dim, limit, interior, hev, simple, outer)?
       drop(done)

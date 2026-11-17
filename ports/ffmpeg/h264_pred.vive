@@ -96,19 +96,16 @@ private fn plane(edit plane, origin top left stride unit depth cols rows)
   h = gradient(plane, at, pixel_step, unit, rx)?
   at = stride *% vy +% left
   v = gradient(plane, at, stride, unit, ry)?
-  at = cols -% 1
-  at = unit *% at +% top
+  at = unit *% (cols -% 1) +% top
   pred_read(.., hi) ?
-  at = rows -% 1
-  at = stride *% at +% left
+  at = stride *% (rows -% 1) +% left
   pred_read(.., lo) ?
   a = (hi +% lo +% 1) *% 16
   b = hx *% h
   a -%= b
   b = vy *% v
   a -%= b
-  cap = 1 <<% depth
-  cap -%= 1
+  cap = (1 <<% depth) -% 1
   row, start = 0, origin
   repeat
     col, b, at = 0, a, start
@@ -135,8 +132,7 @@ arithmetic wrapping
 
 private fn layout_grid(plane:bytes, origin stride depth cols rows edges) -> u t l
   guard 14 >= depth
-  bit = 1 << depth
-  bit &= 0x5700
+  bit = 1 << depth & 0x5700
   guard bit != 0
   select.eq(unit, depth, 8, 1, 2)
   width = cols * unit
@@ -375,8 +371,7 @@ private table chroma_left_bands u8
 end
 
 private fn chroma_band_sum(plane:bytes, origin stride unit band flags) -> result
-  bit = 1 << band
-  bit &= flags
+  bit = 1 << band & flags
   if bit == 0
     return 0
   pos = band * 4 * stride + origin
@@ -505,8 +500,7 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
     l3 = chroma_band_sum(plane, origin, stride, unit, which, flags)?
     goto stripe_start
   if mode != effective
-    dest = stride * four
-    dest = origin + dest
+    dest = origin + stride * four
     a = mid * repeat
     stripe = 0
     restore_row:
@@ -576,16 +570,14 @@ private fn pred8_direction(taps:bytes, x y mode) -> value
     if z >= 0x8000000000000000
       first = 8 +% z
       goto taps
-    two = z & 1
-    two = 1 -% two
+    two = 1 -% (z & 1)
     first = (z >> 1) +% 8
     goto taps
   select.eq(h, mode, 12, y, x)
   select.eq(v, mode, 12, x, y)
   mirror = mode == 12
   z = h *% 2 +% v
-  two = z & 1
-  two = 1 -% two
+  two = 1 -% (z & 1)
   first = (z >> 1) +% 9
   taps:
   second = first +% 1

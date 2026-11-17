@@ -16,8 +16,7 @@ fn dnxhd_frame_end(input:bytes, edit rolling found cursor left width height) -> 
   scan:
   guard i < n else publish
   byte = input[i]
-  rolling <<%= 8
-  rolling |= byte
+  rolling = rolling <<% 8 | byte
   i +%= 1
   prefix = rolling & 0xffffffffff00
   dnxhd_prefix(prefix) else scan
@@ -30,8 +29,7 @@ fn dnxhd_frame_end(input:bytes, edit rolling found cursor left width height) -> 
     fields:
     guard i < n else publish
     byte = input[i]
-    rolling <<%= 8
-    rolling |= byte
+    rolling = rolling <<% 8 | byte
     cursor = cursor +% 1 & 0xffffffff
     if cursor == 24
       height = rolling >> 32 & 0xffff

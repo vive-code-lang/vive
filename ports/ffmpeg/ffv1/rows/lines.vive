@@ -140,15 +140,12 @@ private fn write_bits(dst, pos value n) -> end
     free = 8 -% offset
     select.le(count, left, free, left, free)
     part = value >>% left -% count
-    mask = 1
-    mask <<%= count
-    mask -%= 1
+    mask = (1 <<% count) -% 1
     part &= mask
     part <<%= free -% count
     if offset
       prefix = dst[at]
-      prefix >>%= free
-      prefix <<%= free
+      prefix = prefix >>% free <<% free
       part ^= prefix
     dst[at] = part
     cursor +%= count
@@ -161,16 +158,12 @@ private fn read_bits(src, pos stop n) -> value end
   cursor, acc = pos, 0
   while left
     octet = src[cursor >> 3]
-    free = cursor & 7
-    free = 8 -% free
+    free = 8 -% (cursor & 7)
     select.le(count, left, free, left, free)
     octet >>%= free -% count
-    mask = 1
-    mask <<%= count
-    mask -%= 1
+    mask = (1 <<% count) -% 1
     octet &= mask
-    acc <<%= count
-    acc ^= octet
+    acc = acc <<% count ^ octet
     left -%= count
     cursor +%= count
   return acc, cursor
@@ -179,8 +172,7 @@ private fn emit_run(edit dst, pos, edit index run, interrupted) -> end next
   one, p = 1, pos
   again:
   log = run_log(index)?
-  step = 1
-  step <<%= log
+  step = 1 <<% log
   if step <= run
     p = write_bits(dst, p, 1, 1)?
     run -%= step
@@ -206,10 +198,8 @@ fn line_put(row top older q:bytes, edit bank dst, w cell big bits start, edit ru
     guard cell == 4
   x, pos, run, mode, count = 0, start, 0, 0, 0
   guard bits != 0 else done
-  sign = 1
-  sign <<%= bits -% 1
-  mask = sign <<% 1
-  mask -%= 1
+  sign = 1 <<% (bits -% 1)
+  mask = (sign <<% 1) -% 1
   while x != w
     result0 = sample(older, x, cell, big)?
     sample = result0
@@ -306,8 +296,7 @@ fn line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits star
     log = run_log(run_index)?
     flag, pos = read_bits(src, pos, stop, one)?
     if flag != 0
-      run = 1
-      run <<%= log
+      run = 1 <<% log
       guard run <= w -% x else length
       run_index +%= 1
       goto length

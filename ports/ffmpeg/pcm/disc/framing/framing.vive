@@ -68,8 +68,7 @@ fn config(header:mutbytes, bits channels rate requested) -> allowed align bitrat
   freq = 16
   layout:
   bytes = channels *% bits >> 3
-  br = bytes *% rate
-  br <<%= 3
+  br = bytes *% rate <<% 3
   if br <= 9800000
     b, s = geometry(bits, channels)?
     divmod(f, tail, 2008, b) ?

@@ -94,9 +94,7 @@ fn flac_output_header(edit dst:mutbytes, digest:bytes, channels rate bits, edit 
   guard size <= dst.len
   bytes.read(first, digest, 0, u64be) ?
   bytes.read(second, digest, 8, u64be) ?
-  fields = rate << 44
-  fields ^= channels - 1 << 41
-  fields = fields ^ bits - 1 << 36 ^ total
+  fields = rate << 44 ^ (channels - 1 << 41) ^ bits - 1 << 36 ^ total
   bytes.write(dst, 0, u32be, 0x664c6143) ?
   bytes.write(dst, 4, u32be, marker) ?
   static for index in [8, 10]

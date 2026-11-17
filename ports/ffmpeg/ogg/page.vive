@@ -20,8 +20,7 @@ private fn crc(src, end) -> sum
     fold:
     ix = crc >> 24 ^ octet
     crc32_ieee_msb_entry(edit ix)?
-    crc <<%= 8
-    crc = (crc ^ ix) & 0xffffffff
+    crc = (crc <<% 8 ^ ix) & 0xffffffff
     p +%= 1
   sum = crc
 

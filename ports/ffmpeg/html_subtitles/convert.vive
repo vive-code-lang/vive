@@ -194,8 +194,7 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
   guard !(lower in [98, 105, 115]) else style
   guard lower == 117 else unknown
   style:
-  tmp = closing << 8
-  tmp = lower | tmp
+  tmp = lower | closing << 8
   invoke output(job, 9, tmp, 0) ?
   goto eaten
   br:

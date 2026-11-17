@@ -236,9 +236,7 @@ private fn samples(src, edit from, edit dst, edit n, depth maxval)
     byte:
     sample = src[from]
     guard sample <= maxval
-    sample = sample *% f +% bias
-    sample >>%= shift
-    sample &= 255
+    sample = sample *% f +% bias >>% shift & 255
     dst[to] = sample
     from +%= 1
     to +%= 1

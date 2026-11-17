@@ -31,8 +31,7 @@ private fn qtre_layout(width height depth) -> groups unit work bound
   guard limit <= 0x7fffffff
   limit *= 2
   divmod(marks, spare, g, 127) ?
-  limit += marks
-  limit = limit + height * 2 + 16
+  limit = limit + marks + height * 2 + 16
   guard limit <= 0x7fffffff
   return g, u, scratch, limit
 

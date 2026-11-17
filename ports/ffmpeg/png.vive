@@ -43,8 +43,7 @@ private fn pixel(kind, edit left above corner value)
       goto reconstruct
     paeth(left, above, corner, prediction)?
     reconstruct:
-    value +%= prediction
-    value &= 255
+    value = value +% prediction & 255
 
 # An empty previous view denotes the first row. For all other rows the
 # filtered source, prior reconstructed row and output are disjoint loans.
@@ -89,8 +88,7 @@ private fn average(val left above corner, edit sample)
 
 private fn paeth(val left above corner, edit sample)
   png_paeth(left, above, corner, prediction)?
-  sample +%= prediction
-  sample &= 255
+  sample = sample +% prediction & 255
 
 bind channel_step<PngAverage> reconstruct_average
 bind channel_step<PngPaeth> reconstruct_paeth

@@ -96,11 +96,9 @@ private fn stock_wide_alpha(edit state, dst)
       right = x +% 1 >> 1
       if right >= cw
         right = left
-      at = left <<% 1
-      at = row +% at
+      at = row +% (left <<% 1)
       a = dst.u16le[at]
-      at = right <<% 1
-      at = row +% at
+      at = row +% (right <<% 1)
       b = dst.u16le[at]
       value = a +% b >> 1
       at = x <<% 1

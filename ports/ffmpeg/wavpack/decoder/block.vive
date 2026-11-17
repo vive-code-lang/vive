@@ -35,8 +35,7 @@ fn mode(flags later previous s16 s32 flt) -> format bytes depth multi stereo ste
   if later != 0
     guard fmt == previous
   field = flags >> 13 & 31
-  shift = bpp <<% 3
-  shift = shift -% bits +% field
+  shift = (bpp <<% 3) -% bits +% field
   guard shift <= 31
   mode, format, bytes, depth, post = storage, fmt, bpp, bits, shift
   field = flags & 0x1800

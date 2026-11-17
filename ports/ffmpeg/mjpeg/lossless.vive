@@ -85,8 +85,7 @@ fn unit(src:bytes, edit state ring:owner, dst:mutbytes, index base x y, edit pos
   predict(edit state, edit ring, index, base, x, y, edit sample)?
   precision = state[11]?
   pt = state[80]?
-  mask = 1 << precision - pt
-  mask -= 1
+  mask = (1 << precision - pt) - 1
   sample = sample + delta & mask
   address = 0
   address(edit state, index, x, y, edit address)?
@@ -155,8 +154,7 @@ fn color(edit state ring:owner, dst:mutbytes, x y)
     i = 3
     address(edit state, i, x, y, edit at)?
     value = ring[at]?
-    value <<= pt
-    value &= 255
+    value = value << pt & 255
     write dst[edit address] u8(value)
   value = c1 + c2 - 512
   sar(value, value, 2, 64)

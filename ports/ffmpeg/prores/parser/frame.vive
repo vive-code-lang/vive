@@ -22,8 +22,7 @@ private fn pixel(tag flags, edit alpha) -> pixel
   twelve:
   depth = 4
   format:
-  chroma -%= 2
-  chroma <<%= 1
+  chroma = chroma -% 2 <<% 1
   depth +%= chroma
   if alpha == 0
     return depth +% 1

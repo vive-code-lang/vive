@@ -19,8 +19,7 @@ fn block_preamble(edit dst:mutbytes, index samples flags crc order speakers chan
   rate:
   n = flags >> 23 & 15
   custom = n == 15
-  size = (layout <<% 3) +% 32
-  size +%= custom *% 6
+  size = (layout <<% 3) +% 32 +% (custom *% 6)
   guard size <= dst.len
   write dst[0] u64le(0x6b707677, 0x410) u32le(index, samples, flags, crc)
   off = 32
@@ -51,9 +50,6 @@ fn block_extra_info(edit dst:mutbytes, flags floatflags shift exponent sent zero
   if integer
     short_record(dst, at, 9, 4)?
     pos = at +% 2
-    field = sent & 255
-    field |= (zeros & 255) <<% 8
-    field |= (ones & 255) <<% 16
-    field |= dups <<% 24
+    field = sent & 255 | ((zeros & 255) <<% 8) | ((ones & 255) <<% 16) | (dups <<% 24)
     dst.u32le[pos] = field
   used = size

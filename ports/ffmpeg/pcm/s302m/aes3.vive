@@ -137,13 +137,10 @@ fn aes3_pack(src, edit dst, channels bits big, edit phase) -> out next
   guard rem == 0
   aes3_packet_size(..) ?
   guard size <= dst.len
-  h = size - 4
-  h <<= 16
-  tmp = pairs - 1
-  tmp <<= 14
+  h = size - 4 << 16
+  tmp = pairs - 1 << 14
   h ^= tmp
-  tmp = bits - 16
-  tmp <<= 2
+  tmp = bits - 16 << 2
   h ^= tmp
   bytes.write(dst, 0, u32be, h) ?
   at, written, left = 0, 4, pairs
@@ -156,8 +153,7 @@ fn aes3_pack(src, edit dst, channels bits big, edit phase) -> out next
     pair:
     static for field in [first, second]
       get_native(src, at, .., field) ?
-    packed = second << shift
-    packed ^= first
+    packed = second << shift ^ first
     drop first, second
     packed ^= mark
     invoke put_pair(dst, written, stride, packed) ?

@@ -11,9 +11,7 @@ arithmetic wrapping
 
 # Swap groups of lanes across two machine words in the transpose network.
 private fn transpose_pair(edit lo hi, shift mask)
-  t = lo >> shift
-  t ^= hi
-  t &= mask
+  t = (lo >> shift ^ hi) & mask
   hi ^= t
   t <<= shift
   lo ^= t

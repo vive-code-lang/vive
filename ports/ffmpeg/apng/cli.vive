@@ -69,8 +69,7 @@ fn fraction(num den) -> out_num out_den
     z = 65535 - b
     divmod(z, rem, z, e) ?
     k = min(z, k)
-  lhs = k * e << 1
-  lhs = (lhs + b) * d
+  lhs = ((k * e << 1) + b) * d
   guard (n * e) < lhs else done
   c = k * c + a
   e = k * e + b

@@ -21,8 +21,7 @@ fn div_q(a b c d) -> n den
 
 fn add_q: av_signature
   let exact
-  num = a * d
-  num += c * b
+  num = a * d + (c * b)
   prod = b * d
   max = 2147483647
   n, den, exact = reduce(num, prod, max)?

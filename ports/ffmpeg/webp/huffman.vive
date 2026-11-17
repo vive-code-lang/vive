@@ -59,12 +59,10 @@ private fn build_tree(lens:bytes, edit tree:mutbytes, n)
   while i < n
     len = lens[i]
     if len != 0
-      at = len << 1
-      at += 32
+      at = (len << 1) + 32
       cursor = tree.u16le[at]
       tree.u16le[at] = cursor + 1
-      at = cursor << 1
-      at += 64
+      at = (cursor << 1) + 64
       tree.u16le[at] = i
     i += 1
 
@@ -81,8 +79,7 @@ fn symbol(src, edit pos, tree:bytes) -> symbol
   at = pos >> 3
   shift = pos & 7
   bit = src[at]
-  bit >>%= shift
-  bit &= 1
+  bit = bit >>% shift & 1
   pos +%= 1
   code <<%= 1
   code +%= bit
@@ -94,9 +91,7 @@ fn symbol(src, edit pos, tree:bytes) -> symbol
     len +%= 1
     guard len <= 15
     goto level
-  at = code -% first +% index
-  at <<%= 1
-  at +%= 64
+  at = (code -% first +% index <<% 1) +% 64
   symbol = tree.u16le[at]
 
 arithmetic wrapping
@@ -147,8 +142,7 @@ private fn read_tree(src, edit pos, edit tree lens code:mutbytes, alphabet)
     goto decode
   width = 3
   v = webp_read(src, edit pos, width)?
-  width = v << 1
-  width += 2
+  width = (v << 1) + 2
   drop(v)
   v = webp_read(src, edit pos, width)?
   tokens = v + 2
@@ -192,8 +186,7 @@ fn bank_info(bits) -> green bank
   guard bits <= 11
   cache = 1 << bits
   select.eq(cache, bits, 0, 0, cache)
-  size = (cache + 280) << 1
-  size += 64
+  size = ((cache + 280) << 1) + 64
   green = size
   # Three 256-symbol trees of 576 bytes, and the 40-symbol distance tree (144).
   bank = size + 1872

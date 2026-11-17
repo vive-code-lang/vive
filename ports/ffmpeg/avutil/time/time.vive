@@ -29,8 +29,7 @@ private fn wide_quotient(hi lo c) -> out
   repeat
     bit = bits >> 63
     bits <<%= 1
-    rem <<%= 1
-    rem ^= bit
+    rem = rem <<% 1 ^ bit
     out <<%= 1
     if c <= rem
       rem -%= c

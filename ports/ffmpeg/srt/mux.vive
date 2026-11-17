@@ -90,8 +90,7 @@ private fn position(edit dst, edit pos, side:bytes)
   invoke srt_axis(axis) else done
   write dst[edit pos] u32be(axis)
   if n == 16
-    lo = i & 1
-    lo <<%= 3
+    lo = (i & 1) <<% 3
     hi = i >> 1
     hi <<%= 2
     value = side.u32le[lo +% hi]

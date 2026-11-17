@@ -42,8 +42,7 @@ private fn store_block(edit state block, dst, base bx by ac)
     to = y * width + x0 + offset
     x, col = x0, 0
     repeat
-      i = row << 3
-      i += col
+      i = (row << 3) + col
       value = block[i]?
       if precision == 8
         dst[to] = value
@@ -191,8 +190,7 @@ private fn render(src, edit state block coeff, edit dst)
   n = state[2]?
   start = base = i = 0
   repeat
-    at = i <<% 6
-    at +%= 88
+    at = (i <<% 6) +% 88
     value = state[at]?
     guard 0 < value # Every component must have supplied its initial DC scan.
     invoke component(i, base) ?
@@ -278,8 +276,7 @@ private fn decode_method(edit src, edit dst, method) -> written consumed
     render(..) else cleanup
     goto color
   owner.load(count, state, 2) else cleanup
-  mask = 1 <<% count
-  mask -%= 1
+  mask = (1 <<% count) -% 1
   owner.load(done, state, 69) else cleanup
   guard done == mask else cleanup
   color:

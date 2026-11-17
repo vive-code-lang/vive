@@ -81,8 +81,7 @@ fn sws_yuv_rgb(kind, edit y u v, cy, edit rv bu gu gv, off) -> rgb
   planar_delta(bu, u, b)?
   static for field in [r, g, b]
     field += y
-    field *= cy
-    field += off
+    field = field * cy + off
   shift = 16
   goto clip
   fast:
@@ -104,12 +103,9 @@ fn sws_yuv_rgb(kind, edit y u v, cy, edit rv bu gu gv, off) -> rgb
   goto clip
   full:
   y -= off
-  y *= cy
-  y += 2097152
+  y = y * cy + 2097152
   r = v * rv + y
-  g = u * gu
-  g += v * gv
-  g += y
+  g = u * gu + (v * gv) + y
   b = u * bu + y
   # Stock accumulates in an unsigned C word, then clips its signed result.
   static for field in [r, g, b]
@@ -122,8 +118,7 @@ fn sws_yuv_rgb(kind, edit y u v, cy, edit rv bu gu gv, off) -> rgb
     invoke planar_clip(item) ?
   rgb = r << 16
   g <<= 8
-  rgb += g
-  rgb += b
+  rgb = rgb + g + b
 
 arithmetic checked
 

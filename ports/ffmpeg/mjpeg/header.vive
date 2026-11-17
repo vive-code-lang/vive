@@ -45,8 +45,7 @@ private fn dqt: jpeg_signature
     guard id <= 3
     wide = spec >> 4
     guard wide <= 1
-    n = 64
-    n <<%= wide
+    n = 64 <<% wide
     guard pos +% n <= end
     state[id +% 16] = pos
     i = 0
@@ -215,8 +214,7 @@ private fn progressive_sizes(edit state)
     cols = nx * hf
     state[i + 348] = cols
     state[i + 344] = total
-    amount = ny * vf * cols
-    amount <<= 6
+    amount = ny * vf * cols << 6
     total += amount
     i += 1
   until i >= n
@@ -341,8 +339,7 @@ private fn sof(src, edit state, edit pos, end tag)
 # A progressive band is introduced once, after its component DC scan. Each
 # refinement advances the same band's prior approximation by exactly one bit.
 private fn progression(edit state, index ss se ah al)
-  start = index <<% 6
-  start +%= 88
+  start = (index <<% 6) +% 88
   if ss != 0
     guard 0 < state[start]
   want = 0

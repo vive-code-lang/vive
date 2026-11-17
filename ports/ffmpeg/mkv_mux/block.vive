@@ -45,8 +45,7 @@ private fn lace_delta(prev current, edit width encoded)
   wider:
   guard n < 8
   n += 1
-  bias <<= 7
-  bias ^= 127
+  bias = bias << 7 ^ 127
   goto loop
   neg_done:
   encoded = bias - mag
@@ -128,8 +127,7 @@ fn block_prefix(edit dst, edit sizes:span, track pts base key mode) -> written
   ebml_put_vint(edit dst, edit cursor, width, track)?
   octets = 2
   ebml_put_be(dst, edit cursor, octets, relative)?
-  flags = key << 7
-  flags ^= mode << 1
+  flags = key << 7 ^ (mode << 1)
   write dst[edit cursor] u8(flags)
   emit = 1
   lace_table(edit dst, edit cursor, sizes, mode, emit, edit total)?

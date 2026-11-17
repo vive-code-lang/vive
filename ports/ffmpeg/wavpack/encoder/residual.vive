@@ -129,8 +129,7 @@ private fn residual_tail(state, sample, edit sign, low high)
   code = sample -% low & 0xffffffff
   clz(width, maximum)
   width = 64 -% width
-  extra = 1 <<% width
-  extra = extra -% maximum -% 1 & 0xffffffff
+  extra = (1 <<% width) -% maximum -% 1 & 0xffffffff
   n = width -% 1
   if code < extra
     bits |= code <<% count

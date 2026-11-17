@@ -27,11 +27,7 @@ map sga_decode_u8 u8 u8 sga_decode
 # The sign is the low bit; the other seven bits are the segment and fraction.
 private fn vidc_decode(edit sample)
   segment = sample >> 5
-  fraction = sample & 0x1e
-  fraction <<%= 2
-  fraction +%= 132
-  fraction <<%= segment
-  fraction -%= 132
+  fraction = (((sample & 0x1e) <<% 2) +% 132 <<% segment) -% 132
   if sample & 1
     fraction = 0 -% fraction
   sample = fraction & 0xffff
@@ -96,8 +92,7 @@ map scale_float_{O} u32le O:U32Order scale_float with word
 private fn expand20(edit sample)
   sample &= 0xfffff
   low = sample >> 8
-  sample <<%= 12
-  sample ^= low
+  sample = sample <<% 12 ^ low
 
 namespace lxf
 

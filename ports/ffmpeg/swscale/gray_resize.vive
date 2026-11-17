@@ -60,8 +60,7 @@ end
 private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps bytes channels channel fmt)
   select.eq(shift, bytes, 2, 15, 19)
   select.eq(max, bytes, 2, 65535, 255)
-  bias = shift -% 1
-  bias = 1 <<% bias
+  bias = 1 <<% shift -% 1
   y = 0
   while y < dh
     base = y *% pitch
@@ -130,8 +129,7 @@ private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps 
       acc = 0
       goto next
       position:
-      pos = y *% ds
-      pos +%= (x *% channels +% channel) *% bytes
+      pos = y *% ds +% ((x *% channels +% channel) *% bytes)
       guard bytes == 1 else word
       dst[pos] = value
       goto next

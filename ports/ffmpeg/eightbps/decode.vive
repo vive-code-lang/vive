@@ -82,8 +82,7 @@ private fn decode_plane(packet, edit dst, shared offset size begin capacity orig
   row, pos, line = 0, start, origin
   signed = stride >> 63
   select.eq(logical, signed, 0, stride, 0)
-  lp = plane *% height
-  lp <<%= 1
+  lp = plane *% height <<% 1
   while row < height
     guard lp <= size, 2 <= (size -% lp)
     if shared == 0
@@ -123,13 +122,11 @@ fn eightbps_frame(job size width height planes depth invalid) -> result
   let next ret
   blocks = width + 128
   blocks = blocks / 129
-  limit = blocks + 1
-  limit <<= 1
+  limit = blocks + 1 << 1
   guard limit * height * planes & 0xffffffff <= size else refuse
   invoke allocate(job, ret) ?
   if ret < 0x8000000000000000
-    pos = planes * height
-    pos <<= 1
+    pos = planes * height << 1
     plane = 0
     while plane < planes
       decode(..) else refuse

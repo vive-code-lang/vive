@@ -16,9 +16,7 @@ fn block_address(edit state, index bx by, edit start)
   stride = state[at]?
   at = index + 344
   base = state[at]?
-  start = by * stride + bx
-  start <<= 6
-  start += base
+  start = (by * stride + bx << 6) + base
 
 private fn eob(src, shift, edit pos byte left extra)
   bit = n = bits = 0
@@ -27,8 +25,7 @@ private fn eob(src, shift, edit pos byte left extra)
     bits <<= 1
     bits += bit
     n += 1
-  extra = 1 << shift
-  extra += bits
+  extra = (1 << shift) + bits
   extra -= 1 # current block belongs to the run
 
 private fn progress_dc(src, edit state coeff, base start, edit pos byte left)
@@ -94,8 +91,7 @@ private fn progress_ac: jpeg_signature
     guard k <= se
     extend(src, size, edit pos, edit byte, edit left, edit value)?
     value <<%= al
-    limit = 1 <<% precision
-    limit -%= 1
+    limit = (1 <<% precision) -% 1
     bound = value +% limit
     limit <<%= 1
     guard bound <= limit

@@ -41,9 +41,7 @@ fn wv_encoder_block(channels channel fmt depth hz) -> next flags
   code = 2
   geometry:
   header |= code
-  term = code << 3
-  term += 7
-  term <<= 18
+  term = (code << 3) + 7 << 18
   header |= term
   if channels - channel == 1
     header |= 4
@@ -103,8 +101,7 @@ fn encoder_frame(job channels samples fmt depth hz, edit index, padding invalid 
     guard code == 0 else rejected
     drop(code)
     slot += 1
-  capacity = samples * channels
-  capacity <<= 3
+  capacity = samples * channels << 3
   capacity += channels * 200
   guard capacity <= (0x7fffffff - padding) else bad
   allocate(job, capacity, code, ..) ?

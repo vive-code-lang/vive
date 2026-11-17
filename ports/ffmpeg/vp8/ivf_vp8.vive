@@ -57,8 +57,7 @@ fn count(src, start, edit w h) -> frames keys shown first last pixels
       y = w *% h
       u = w +% 1 >> 1
       tmp = h +% 1 >> 1
-      u *%= tmp
-      u <<%= 1
+      u = u *% tmp <<% 1
       y +%= u
       tmp = bytes +% y
       guard bytes <= tmp

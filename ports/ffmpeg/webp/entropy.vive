@@ -56,8 +56,7 @@ private fn prefix(src:bytes, edit pos, code) -> value
   if code < 4
     return code +% 1
   n = code -% 2 >> 1
-  offset = (code & 1) +% 2
-  offset <<%= n
+  offset = (code & 1) +% 2 <<% n
   invoke webp_read(src, pos, n, extra) ?
   offset +%= extra
   value = offset +% 1
@@ -82,17 +81,14 @@ fn pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile) -> next
   pixels = w *% h
   span = pixels <<% 2
   guard span <= dst.len
-  across = 1 <<% tile
-  across = across +% w -% 1
-  across >>%= tile
+  across = (1 <<% tile) +% w -% 1 >>% tile
   reference = i = group = 0
   repeat
     if tile != 0
       divmod(y, x, i, w) ?
       x >>%= tile
       y >>%= tile
-      at = y *% across +% x
-      at <<%= 2
+      at = y *% across +% x <<% 2
       group = meta.u32be[at] >> 8 & 65535
     base = group *% bank
     symbol(.., trees[base,green], symbol) ?
@@ -114,8 +110,7 @@ fn pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile) -> next
       goto emit
     if symbol >= 280
       guard 0 < bits
-      at = symbol -% 280
-      at <<%= 2
+      at = symbol -% 280 <<% 2
       pixel = cache.u32be[at]
       pending = 0
       goto emit
@@ -140,9 +135,7 @@ fn pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile) -> next
       emit:
       dst.u32be[i <<% 2] = pixel
       if bits != 0
-        hash = 0x1e35a7bd *% pixel & 0xffffffff
-        hash >>%= 32 -% bits
-        hash <<%= 2
+        hash = (0x1e35a7bd *% pixel & 0xffffffff) >>% (32 -% bits) <<% 2
         cache.u32be[hash] = pixel
       i +%= 1
     until 0 >= pending

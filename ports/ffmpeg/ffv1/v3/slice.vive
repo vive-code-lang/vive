@@ -101,9 +101,7 @@ fn body_end(src, edit dst rc, cfg, write bits payload) -> size
   rem = bits & 7
   guard rem != 0 else written
   octet = src[used -% 1]
-  mask = 1
-  mask <<%= 8 -% rem
-  mask -%= 1
+  mask = (1 <<% (8 -% rem)) -% 1
   octet &= mask
   guard octet == 0
   written:

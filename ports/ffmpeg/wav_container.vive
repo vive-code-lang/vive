@@ -86,8 +86,7 @@ private fn match_entry(src, pos entries, edit used:owner, id) -> result
   tag = src.u32le[posn]
   guard tag == id else next
   index = i >> 6
-  bit = i & 63
-  bit = 1 <<% bit
+  bit = 1 <<% (i & 63)
   mark = used[index]?
   guard (mark & bit) == 0 else next
   posn +%= 4

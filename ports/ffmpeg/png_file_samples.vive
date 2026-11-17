@@ -59,8 +59,7 @@ fn key(trans:bytes, layout ffmpeg) -> key
   b = trans.u16be[4]
   b &= mask
   r <<%= depth
-  r +%= g
-  r <<%= depth
+  r = r +% g <<% depth
   return r +% b
   opaque:
   key = 0xffffffffffffffff
@@ -91,22 +90,16 @@ private fn rgb16(row:bytes, edit at, color key) -> pixel
   t = ((r <<% 16) +% g <<% 16) +% b
   select.eq(a, t, key, 0, 255)
   convert:
-  y = r *% 8414
-  y +%= g *% 16519
+  y = r *% 8414 +% (g *% 16519)
   y = y +% b *% 3208 +% 16384 >> 16
-  u = b *% 14392
-  u -%= r *% 4865
-  u = u -% g *% 9528 +% 16384
+  u = b *% 14392 -% (r *% 4865) -% g *% 9528 +% 16384
   sar(u, u, 16, 64)
-  v = r *% 14392
-  v -%= g *% 12061
-  v = v -% b *% 2332 +% 16384
+  v = r *% 14392 -% (g *% 12061) -% b *% 2332 +% 16384
   sar(v, v, 16, 64)
 
   y = y *% 9539 +% 524288
   rs = v *% 13075 +% y
-  gs = y -% u *% 3209
-  gs -%= v *% 6660
+  gs = y -% u *% 3209 -% (v *% 6660)
   bs = u *% 16525 +% y
   static for field in [rs, gs, bs]
     clip_rgb(edit field)?

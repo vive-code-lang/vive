@@ -43,8 +43,7 @@ private fn tail(data, edit pos, maximum) -> value
   if maximum != 0
     clz(width, maximum)
     width = 63 - width
-    cut = 1 << width + 1
-    cut = cut - maximum - 1
+    cut = (1 << width + 1) - maximum - 1
     v = bits_read_le(data, edit pos, width)?
     cut &= 0xffffffff
     if v >= cut
@@ -163,8 +162,7 @@ private fn wv_range(edit channel, symbol) -> base addition
     goto end
   select.eq(up, symbol, 2, 0, 1)
   median(channel, 2, up, m2)?
-  low = m0 +% m1
-  low +%= (symbol -% 2) *% m2
+  low = m0 +% m1 +% ((symbol -% 2) *% m2)
   span = m2
   end:
   base = low & 0xffffffff

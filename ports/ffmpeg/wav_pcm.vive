@@ -34,8 +34,7 @@ fn wav_pcm_convert(src:bytes, dst:mutbytes, src_bits dst_bits) -> written
       goto scale
     sample = src.u32le[from]
     scale:
-    sample <<= src_shift
-    sample >>= dst_shift
+    sample = sample << src_shift >> dst_shift
     if dst_width == 1
       sample ^= 128
       dst[to] = sample

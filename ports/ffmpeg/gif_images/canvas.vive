@@ -72,8 +72,7 @@ private fn display_y(ordinal height interlace) -> row
   if at < count
     at <<%= 2
     return at +% 2
-  at -%= count
-  at <<%= 1
+  at = at -% count <<% 1
   row = at +% 1
 
 arithmetic wrapping

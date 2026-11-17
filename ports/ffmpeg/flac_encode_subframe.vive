@@ -30,8 +30,7 @@ private fn pcm_at(src, at unit) -> value
 private fn sample(src, at mode unit) -> value
   let right
   if mode < 8
-    ix = mode * unit
-    ix = at + ix
+    ix = at + mode * unit
     return pcm_at(src, ix, unit)?
   ix = at
   value = pcm_at(src, ix, unit)?
@@ -48,8 +47,7 @@ private fn sample(src, at mode unit) -> value
 
 private fn fold(edit value)
   sar(sign, value, 63, 64)
-  value <<= 1
-  value ^= sign
+  value = value << 1 ^ sign
 
 # Unsigned Rice totals for the five fixed predictors. Differences of order k
 # enter the sum only once k warm-up samples have been observed. A residual

@@ -114,8 +114,7 @@ fn prediction(edit img edge:mutbytes, stride x y dim mode)
       if dim != 4
         select.eq(v, mode, 2, t, l)
         goto write
-      index = mode -% 2 <<% 4
-      index = index +% (py <<% 2) +% px
+      index = (mode -% 2 <<% 4) +% (py <<% 2) +% px
       invoke vp8_stencils(index) ?
       right = index & 15
       middle = index >> 4 & 15

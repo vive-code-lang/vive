@@ -105,8 +105,7 @@ private fn decode_rows(edit state, table stack:mutbytes, src, edit dst) -> produ
     octet = 0
     if pos < size
       read src[edit pos] u8(octet)
-    cache <<%= 8
-    cache |= octet
+    cache = cache <<% 8 | octet
     available:
     bits +%= 8
   until bits >= width
@@ -155,8 +154,7 @@ private fn decode_rows(edit state, table stack:mutbytes, src, edit dst) -> produ
   av = first <<% (part <<% 3) | pt
   add_entry:
   length +%= 1
-  am = length <<% 20
-  am = am | (pm & 0xff000) | head
+  am = length <<% 20 | (pm & 0xff000) | head
   index = slot & 4095
   tail_index = (index <<% 3) +% 16384
   index <<%= 2

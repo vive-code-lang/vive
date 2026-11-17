@@ -13,8 +13,7 @@ fn jpeg_quant_header(src:bytes) -> action wide id
   if precision > 1
     code = 2
     goto done
-  size = 64 <<% precision
-  size +%= 1
+  size = (64 <<% precision) +% 1
   if size <= n
     table = selector & 15
     guard table > 3 else ready

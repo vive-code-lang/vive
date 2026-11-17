@@ -80,8 +80,7 @@ fn ffv1_rice_put(value bits state available) -> wire length next
   quotient = mapped >> k
   if quotient < 12
     mask = 1 << k
-    code = mask - 1
-    code = (mapped & code) + mask
+    code = (mapped & mask - 1) + mask
     n = quotient + k + 1
     goto fits
   code = mapped - 11
@@ -100,8 +99,7 @@ private fn rice_suffix(src:bytes, start stop width) -> value
   pos, left, acc = start, width, 0
   while left
     byte = src[pos >> 3]
-    avail = pos & 7
-    avail = 8 -% avail
+    avail = 8 -% (pos & 7)
     select.le(n, left, avail, left, avail)
     byte >>%= avail -% n
     byte &= (1 <<% n) -% 1
@@ -142,8 +140,7 @@ fn ffv1_rice_get(src:bytes, start stop bits state) -> value consumed next
   suffix = rice_suffix(src, pos, stop, n)?
   mapped +%= suffix
   pos +%= n
-  sign = mapped & 1
-  sign = 0 -% sign
+  sign = 0 -% (mapped & 1)
   mapped = mapped >> 1 ^ sign
   v = rice_flip(mapped, drift, count)?
   mapped = v +% bias

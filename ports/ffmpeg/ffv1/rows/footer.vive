@@ -20,8 +20,7 @@ fn slice_crc(src, size ref) -> out
     octet = src[pos]
     ix = crc >> 24 ^ octet
     crc32_ieee_msb_entry(edit ix)?
-    crc <<%= 8
-    crc = (crc ^ ix) & 0xffffffff
+    crc = (crc <<% 8 ^ ix) & 0xffffffff
     pos +%= 1
   out = swap32(crc)?
 

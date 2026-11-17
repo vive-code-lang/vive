@@ -78,8 +78,7 @@ fn wv_term_weights(edit dst passes:mutbytes, count stride flags big) -> used
     read_u32_order(passes, row, big, delta)?
     addr = row + 4
     read_u32_order(passes, addr, ..) ?
-    n = value + 5 & 31
-    n |= delta << 5
+    n = value + 5 & 31 | (delta << 5)
     dst.u8[pos] = n
     drop value, delta
     pos += 1

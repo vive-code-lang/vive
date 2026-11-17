@@ -55,8 +55,7 @@ fn hevc_annexb_config(src, job) -> width total status
       guard (size + 68) <= 0xffffffffffffffff - used
       grow_header(job, pos, .., rc) else failed
       pos += size
-      used += size
-      used += 4
+      used = used + size + 4
       count -= 1
     next_array:
     arrays -= 1

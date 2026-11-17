@@ -58,8 +58,7 @@ private fn phase_variance(pts:span, n, edit rate:f64, phase) -> value
     x += offset
     bits = x.bits
     if bits < 0x4330000000000000
-      nearest = x + large
-      nearest -= large
+      nearest = x + large - large
       e = x - nearest
       goto accumulate
     fp.of_word(e, 0)

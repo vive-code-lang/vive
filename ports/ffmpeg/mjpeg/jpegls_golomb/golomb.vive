@@ -46,8 +46,7 @@ fn decode(raw count bias near k) -> error
   mapping:
   if flip == 0
     return
-  error +%= 1
-  error = 0 -% error
+  error = 0 -% (error +% 1)
 
 fn encode(residual range count bias near k) -> error code
   guard range in 1..65537
@@ -62,6 +61,5 @@ fn encode(residual range count bias near k) -> error code
     code +%= flip
     return
   error = folded -% range
-  code = (range -% folded) <<% 1
-  code = code -% 1 -% flip
+  code = ((range -% folded) <<% 1) -% 1 -% flip
 

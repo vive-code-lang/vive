@@ -35,8 +35,7 @@ fn clip_shift(edit value, hybrid minimum maximum post)
   bound = maximum ^ 0x80000000
   select.lt(value, bound, key, maximum, value)
   scale:
-  value <<%= post
-  value &= 0xffffffff
+  value = value <<% post & 0xffffffff
 
 fn integer_sample(src, edit position, limit, edit sample, extra width mask_and mask_or, edit shift, hybrid, edit minimum maximum post, flags, edit checksum) -> value next crc
   sample &= 0xffffffff
@@ -46,8 +45,7 @@ fn integer_sample(src, edit position, limit, edit sample, extra width mask_and m
   guard width != 0 else extend
   guard position <= limit, width <= (limit -% position) else no_side
   low = bits_read_le(src, edit position, width)?
-  sample <<%= width
-  sample = (sample | low) & 0xffffffff
+  sample = (sample <<% width | low) & 0xffffffff
   goto extend
   no_side:
   if width != 0
@@ -61,8 +59,7 @@ fn integer_sample(src, edit position, limit, edit sample, extra width mask_and m
   declared +%= move
   extend:
   bit = sample & mask_and | mask_or
-  v = sample +% bit <<% shift
-  v = v -% bit & 0xffffffff
+  v = (sample +% bit <<% shift) -% bit & 0xffffffff
   if extra != 0
     bit = (v & 65535) *% 3
     bit +%= v >> 16
@@ -152,11 +149,9 @@ fn float_sample(src, edit position, limit cap padding, edit sample, extra flags 
   sign = bits
   commit:
   checksum *%= 27
-  checksum +%= v *% 9
-  checksum = checksum +% exp *% 3 +% sign
+  checksum = checksum +% (v *% 9) +% exp *% 3 +% sign
   crc = checksum & 0xffffffff
-  tmp = sign <<% 31
-  tmp |= exp <<% 23
+  tmp = sign <<% 31 | (exp <<% 23)
   value = tmp | v
   next = position
   return

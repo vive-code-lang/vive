@@ -30,8 +30,7 @@ private fn subpixel(plane:bytes, pos step phase linear) -> sample
   odd = phase & 1
   i = odd
   end = 6 -% odd
-  at = (2 -% odd) *% step
-  at = pos -% at
+  at = pos -% (2 -% odd) *% step
   table = phase *% 6
   acc = 64
   repeat
