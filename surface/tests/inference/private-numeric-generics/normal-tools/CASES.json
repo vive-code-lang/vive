@@ -1,0 +1,30 @@
+{
+ "schema":"private-numeric-template-editor-forecast-1",
+ "status":"independent normal-editor forecast; no target/runtime run",
+ "source":"../candidate.vive", "source_revision":"87032dd6d46a63b06922f5a6af6174695d0b0f53",
+ "api_reference":"../CASES.json/api_literal",
+ "bodies":{
+  "max":"{\n  if a<b { return b; }\n  return a;\n}",
+  "invalid":"{ return 255; }",
+  "min":"{\n  if a<b { return a; }\n  return b;\n}"
+ },
+ "phases":[
+  {"id":"before","operation":"normal edit.inspect max","expected":"authored body max; surface-check-passed; core_admission not-run; revision covers exact source"},
+  {"id":"invalid-no-publication","operation":"apply invalid body using fresh original revision","expected":"Source refusal because Count/Twin255 invalid even though Byte255 fits; exact source bytes/revision unchanged"},
+  {"id":"min-applied","operation":"apply min body using original still-fresh revision","expected":"applied; source revision changes; same five public callable APIs and same candidate full domain inventory; authored context body once"},
+  {"id":"stale-no-publication","operation":"attempt restore with original old revision","expected":"E_STALE and edited source bytes unchanged"},
+  {"id":"restored","operation":"fresh inspect then restore exact original body","expected":"exact original source bytes/body/revision/API restored"}
+ ],
+ "min_positive_literals":[
+  {"entry":"run_count","inputs":[0,2],"expected":{"ok":true,"words":[0],"elements_held":0}},
+  {"entry":"run_count","inputs":[2,1],"expected":{"ok":true,"words":[1],"elements_held":0}},
+  {"entry":"run_byte","inputs":[17,255],"expected":{"ok":true,"words":[17],"elements_held":0}},
+  {"entry":"run_byte","inputs":[33,33],"expected":{"ok":true,"words":[33],"elements_held":0}},
+  {"entry":"run_twin","inputs":[0,2],"expected":{"ok":true,"words":[0],"elements_held":0}},
+  {"entry":"run_twin","inputs":[2,1],"expected":{"ok":true,"words":[1],"elements_held":0}},
+  {"entry":"run_repeated","inputs":[17,33],"expected":{"ok":true,"words":[17],"elements_held":0}},
+  {"entry":"run_literals","inputs":[],"expected":{"ok":true,"words":[17],"elements_held":0}}
+ ],
+ "permission_controls":["Generated closed instance names have no parsed authored body to edit: normal inspect/apply E_ENTRY.","Generated instances and original private template remain non-public API entries: S_ENTRY.","Rich context targets a concrete public function; direct context max remains E_ENTRY.","Dependency context exposes exactly one templates.max body and separately marked generated signatures, before/min/restored."],
+ "limits":["Original eight max word oracles/source/provider remain unchanged; min is an additive intentional policy/body change.","The draft tests Source/normal-editor/API/context only; no min Core/Reference/native or behavior/order/lifecycle claim until separate saved-phase execution.","No generic package/cache/edit implementation is presumed necessary; existing normal editor may already satisfy this gate.","No generated clone receives new source/API authority, no actor/cost/token/performance claim."]
+}
