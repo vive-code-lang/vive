@@ -1,0 +1,33 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import lfg.vive
+import ../../../../core/std/ambient_f64.vive
+places: word
+
+private ambient coordinate f64.native_expr x0 * bits(0x3e00000000100000) - bits(0x3ff0000000000000)
+private ambient square_radius f64.native_expr x0 * x0 + x1 * x1
+private ambient scale_radius f64.native_expr sqrt((bits(0xc000000000000000) * log(x0)) / x0)
+
+private fn lfg_trial state:mutbytes big -> xb yb radius
+  let ax ay x y w:f64
+  a = lfg_draw(state, big, 0)?
+  b = lfg_draw(state, big, 0)?
+  invoke ambient_f64_from_u32 a ax ?
+  invoke ambient_f64_from_u32 b ay ?
+  invoke coordinate ax x ?
+  invoke coordinate ay y ?
+  invoke square_radius x y w ?
+  return x.bits, y.bits, w.bits
+
+fn lfg_gaussian state:mutbytes big -> out1 out2
+  retry:
+  xb, yb, radius = lfg_trial(state, big)?
+  if radius >= 0x3ff0000000000000
+    goto retry
+  let x y w scale px py:f64
+  fp.from_bits x xb
+  fp.from_bits y yb
+  fp.from_bits w radius
+  invoke scale_radius w scale ?
+  invoke ambient_f64_mul x scale px ?
+  invoke ambient_f64_mul y scale py ?
+  return px.bits, py.bits
