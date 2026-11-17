@@ -1,0 +1,67 @@
+--- a/configure
++++ b/configure
+@@ -286,6 +286,7 @@
+   --enable-libtensorflow   enable TensorFlow as a DNN module backend
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-vc1-test enable checked VC-1 test bitstreams [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+                            if openssl, gnutls or mbedtls is not used [no]
+@@ -2092,6 +2093,7 @@
+     libsvtjpegxs
+     libtensorflow
+     libtesseract
++    libvive_vc1_test
+     libtheora
+     libtls
+     libtorch
+@@ -7378,6 +7380,8 @@
+ enabled libsvtjpegxs      && require_pkg_config libsvtjpegxs "SvtJpegxs >= 0.10.0" SvtJpegxsEnc.h svt_jpeg_xs_encoder_init
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_vc1_test && { require libvive_vc1_test vive_vc1_test.h vive_vc1_test_probe -lvive_vc1_test;
++    avformat_extralibs="$avformat_extralibs libvive_vc1_test_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+                              { enabled gpl && ! enabled nonfree && die "ERROR: LibreSSL is incompatible with the gpl"; }
+--- a/libavformat/vc1test.c
++++ b/libavformat/vc1test.c
+@@ -33,6 +33,9 @@
+ 
+ #define VC1_EXTRADATA_SIZE 4
+ 
++#if CONFIG_LIBVIVE_VC1_TEST
++#include <rcv_input.h>
++#else
+ static int vc1t_probe(const AVProbeData *p)
+ {
+     uint32_t size;
+@@ -116,6 +119,7 @@
+ 
+     return pkt->size;
+ }
++#endif
+ 
+ const FFInputFormat ff_vc1t_demuxer = {
+     .p.name         = "vc1test",
+--- a/libavformat/vc1testenc.c
++++ b/libavformat/vc1testenc.c
+@@ -26,6 +26,9 @@
+     int frames;
+ } RCVContext;
+ 
++#if CONFIG_LIBVIVE_VC1_TEST
++#include <rcv_output.h>
++#else
+ static int vc1test_write_header(AVFormatContext *s)
+ {
+     AVCodecParameters *par = s->streams[0]->codecpar;
+@@ -76,6 +79,7 @@
+     }
+     return 0;
+ }
++#endif
+ 
+ const FFOutputFormat ff_vc1t_muxer = {
+     .p.name            = "vc1test",
