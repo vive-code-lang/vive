@@ -1,0 +1,69 @@
+{
+  "schema": "public-envelope-editor-plan-1",
+  "status": "Frozen prospective normal transaction; no targets run",
+  "packet_revision": "183d5be25c984fea024a7de6354e68643b1ed139",
+  "derived_receiver": {
+    "path": "surface/tests/modules/public-owning-consumers/normal-tools.py",
+    "source": "9e6d4027cb37849cf9c3972ab651ebb3afd70da0",
+    "sha256": "80fd9b6347292861eae425bc75c0a26da60998462e9afec1b1121190551405bd",
+    "change": "Fixed #442 source recipe and selected relay API/context adapter; transaction loop unchanged; historical original untouched"
+  },
+  "phases": [
+    "before",
+    "narrowed-policy-before-client-body-edit",
+    "client-a-edited",
+    "restored"
+  ],
+  "selected_policy_entry": "relay",
+  "policy_change": [
+    "pub domain Guard = 0..1;",
+    "pub domain Guard = 0..0;"
+  ],
+  "body_change": [
+    "p.Guard(gate)",
+    "p.Guard(0)"
+  ],
+  "expected": {
+    "commands": 39,
+    "exit0": 37,
+    "E_STALE_exit2": 2,
+    "stale_no_byte_mutations": 2,
+    "successful_publications": 2,
+    "saved_phases": 4,
+    "root_APIs": "unchanged incl fingerprints",
+    "relay_API": "Guard bounds/fingerprint only",
+    "provider": "unchanged source and revision",
+    "restore": "exact original bytes/API/content-based graph revisions"
+  },
+  "later_saved_phase_replay": {
+    "candidate_only": true,
+    "scenarios": [
+      0,
+      4
+    ],
+    "inputs": [
+      17,
+      33,
+      0,
+      1
+    ],
+    "call_modes": [
+      "inline",
+      "shared"
+    ],
+    "CC_optimizations": [
+      "0",
+      "2"
+    ],
+    "reference": 32,
+    "native": 64,
+    "executable_ELFs": 32,
+    "host": "surface/tests/modules/public-envelope-returns/host.c",
+    "prototype": "bool vive_writer_run(uint64_t,uint64_t,uint64_t,uint64_t,uint64_t *)",
+    "no_fresh_control": "Old argument-domain control actor has unflushed Dirty and must not be copied; #442 both treatments flush/store first."
+  },
+  "limits": [
+    "Metadata freezes expected behavior only, not actual current target admission.",
+    "No complete task cost, new actor histories, native ownership ABI, theorem or timing claim."
+  ]
+}

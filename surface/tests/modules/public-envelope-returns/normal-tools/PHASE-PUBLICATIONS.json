@@ -1,0 +1,80 @@
+{
+  "schema": "public-envelope-saved-phase-publications-1",
+  "status": "Literal #442 expectations frozen BEFORE new normal/Core/native phase targets; not inherited qualification",
+  "timing": {
+    "normal_targets_run_at_freeze": false,
+    "native_phase_targets_run_at_freeze": false,
+    "normal_revision": "bind exact successful future normal report; not yet run"
+  },
+  "treatment": "candidate only; control is outside this table",
+  "inputs": [
+    17,
+    33,
+    0,
+    1
+  ],
+  "input_order": [
+    "a",
+    "b",
+    "post",
+    "gate"
+  ],
+  "columns": [
+    "phase",
+    "client",
+    "actor_scenario",
+    "ok",
+    "words",
+    "raw_words"
+  ],
+  "actor_reference": {
+    "path": "surface/tests/modules/public-owning-consumers/argument-domain/CASES.json",
+    "sha256": "f47c132fede4418d881f4b450ce214fd42b682c7dd7681bde4fc66d448494f29",
+    "lookup": "native_actors",
+    "by_scenario": {
+      "0": "candidate-clean-close",
+      "4": "candidate-unknown-release-err7"
+    },
+    "rule": "Use each complete referenced actor unchanged for every phase/client row. Do not duplicate or derive actor expectations from observations."
+  },
+  "expected_reference_projection": {
+    "fields": [
+      "ok",
+      "words"
+    ],
+    "elements_held": 0,
+    "note": "raw_words is native-only; no Reference file/event evidence."
+  },
+  "limits": [
+    "Frozen before #442 normal/Core/native phase execution. Historical #438 normal and replay receipts are provenance only, never new qualification.",
+    "Same16publication values follow authored Guard(0) bypass in clientA; this preserves API, not input-policy parity.",
+    "Before/restored Tiny fails inside relay; narrowed conversion fails before relay; edited A reaches finish. No entry marker, timing proof or post-match failure coverage.",
+    "Use complete referenced candidate actors only; old unflushed control-discard actor is excluded. Two stimuli repeated across phases/clients/modes, not new histories.",
+    "Replay exact saved graph/provider bytes, compare bool/fullword/rawsentinel/canaries/entireactor; no new ABI/provider/actor/cost/proof claim."
+  ],
+  "packet_revision": "183d5be25c984fea024a7de6354e68643b1ed139",
+  "publication_origin": {
+    "path": "surface/tests/modules/public-owning-consumers/argument-domain/PHASE-PUBLICATIONS.json",
+    "source": "9e6d4027cb37849cf9c3972ab651ebb3afd70da0",
+    "sha256": "ca1d69c325701aacb24488027f6e3ccff18388612aba756303f50d85d3c45b8a",
+    "reuse": "all16 literal phase/client/scenario publications unchanged; new graph and freeze timing"
+  },
+  "rows": [
+    ["before","a",0,false,[],[987654321]],
+    ["before","a",4,false,[],[987654321]],
+    ["before","b",0,false,[],[987654321]],
+    ["before","b",4,false,[],[987654321]],
+    ["narrowed-policy-before-client-body-edit","a",0,false,[],[987654321]],
+    ["narrowed-policy-before-client-body-edit","a",4,false,[],[987654321]],
+    ["narrowed-policy-before-client-body-edit","b",0,false,[],[987654321]],
+    ["narrowed-policy-before-client-body-edit","b",4,false,[],[987654321]],
+    ["client-a-edited","a",0,true,[0],[0]],
+    ["client-a-edited","a",4,true,[7],[7]],
+    ["client-a-edited","b",0,false,[],[987654321]],
+    ["client-a-edited","b",4,false,[],[987654321]],
+    ["restored","a",0,false,[],[987654321]],
+    ["restored","a",4,false,[],[987654321]],
+    ["restored","b",0,false,[],[987654321]],
+    ["restored","b",4,false,[],[987654321]]
+  ]
+}
