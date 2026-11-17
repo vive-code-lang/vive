@@ -72,6 +72,13 @@ The example returns 285. Do not rebuild expensive application baselines for a do
 
 Start at [docs/README.md](docs/README.md), then read the owning module's guide, plan, checkpoint and evidence summary. For Surface, start at `surface/README.md`, `surface/STATE.md`, `surface/PLAN.md` and `surface/PROGRESS.json`; for Core, start at `core/README.md` and `core/DESIGN.md`. Follow [the artifact guide](docs/artifacts/README.md) for retained evidence and [the coordination protocol](docs/agent-coordination.md) for shared work.
 
+For resource-transfer changes, distinguish logical Source custody from physical
+Core exit masks: a split Source take can return the same physical input slot.
+Use each actual producer's checked mapping and exact Source nominal/finalizer
+origins; shared carriers imply no nominal equivalence. A bounded phase profile's
+terminal eligibility is not a global guarantee for all earlier profiles. Read
+the current qualification and preserved failures before widening permission.
+
 The former source map and measured-state section is preserved exactly in [AGENTS.md at 55943b26](https://github.com/vive-code-lang/vive/blob/55943b26ed1de6a2b16035995934688ecf4091a6/AGENTS.md#source-map-and-measured-state). Consult its original research requirements, frozen controls, cohort distinctions, evidence pins and limits when working on the corresponding study. Treat its status and measurements as historical; use current module guides and original receipts for present claims. Preserve independent fixtures and failed attempts, distinguish reused evidence from fresh qualification, and do not infer whole-agent gains, native proofs or database parity from finite or kernel results.
 
 ## Design requirements

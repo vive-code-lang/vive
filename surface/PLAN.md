@@ -130,10 +130,12 @@ is Source/Core-only and lastfull2874 is pre-slice. Actual stored-provider
 identity, original named take custody and selected same-family owner-first
 payloads remain separate requirements; no new Core operation or ABI.
 
-Consuming phase-transition loops are the next broader lead: current one-family,
-count multi-nominal and stored-only transition gates plus the old one-open writer
-observer need deliberate qualification. Nested/imported/public/pending and
-loop-carried protocol work remains open.
+S-OWNER-016 [private phase loops](tests/resources/iteration-local-phases/QUALIFIED.md)
+now qualifies exact per-producer split/stored transfer facts, complete scalar-
+terminal maps and distinct selected Source phases. Corrected3555 passes93,
+32Reference/64native and full2883. The fresh two-instance observer replaces no
+old oracle; the first numeric fixture failure and additive recipe remain distinct.
+Broader nested/imported/public/pending and loop-carried protocols stay open.
 
 ## Shared lowering mechanisms: next implementation
 
@@ -460,16 +462,23 @@ The [complete plan at `55943b26e`](https://github.com/vive-code-lang/vive/blob/5
 
 The [decision ledger](DECISIONS.md), [paired specifications](../docs/spec/README.md), and machine-readable [PROGRESS](PROGRESS.json) remain authoritative for their respective contracts and checkpoint fields.
 
-## Next private phase-loop mechanism
+## Next: terminal diagnostics and numeric usability
 
-Prefer exact declared resource identities per checked call over new family/group
-syntax or inferred nominal equivalence. Keep one current duty, empty loop-entry
-custody and explicit settlement; every resource retains its own finalizer and
-provider origin. The full writer queue uses split Queued results while flush
-uses stored WriteState, so a stored-only widening would not deliver that path.
-Before implementation, decide a common checked-transfer admission fact for both
-prepared call forms, freeze split/stored and same-physical/wrong-origin refusals,
-and build a fresh per-instance observer across at least two writers. The old
-single-open handle17 actor is insufficient. Do not equate Core physical carriers,
-infer phase authority from matching layouts, grant helper/storage/header/import/
-pending/carried-owner permissions, or relabel S015 discriminator receipts.
+The [private phase mechanism](design/private-phase-loops.md) is now implemented
+in S-OWNER-016; its [qualification](tests/resources/iteration-local-phases/QUALIFIED.md)
+records the finite scope. Logical Source transfer and physical split retention
+remain distinct, with no inferred phase equivalence or new family syntax.
+
+Next implement [#450](https://github.com/vive-code-lang/vive/issues/450): reduce
+the global designated-terminal own-result counterexample, reject owned output
+at the earliest precise Source check, and preserve legitimate explicit transfer
+operations and supported copyable terminal payloads. The phase profile's stricter
+scalar/physical-output rule is not a claim about all earlier profiles. No
+recursive terminal chain or Core transfer ban is selected.
+
+Then independently qualify the existing shorter numeric operand form from the
+[conversion finding](../docs/research/domain-conversion-operands.md), using current
+inspection facts before adding syntax or tooling. Preserve intermediate guards,
+nominal types and intentional traps. An inference change or hard impossible-range
+rejection requires its own compatibility/behavior/cost decision. Continue focused
+implementation checks and broaden regression only at stable checkpoints.
