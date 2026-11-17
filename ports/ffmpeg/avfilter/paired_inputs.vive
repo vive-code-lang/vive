@@ -1,0 +1,42 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Forward statuses and demand between two FFmpeg input links and one output.
+family PairedOutput(id, downstream, stop)
+  private fn {id}_stopped ctx:word -> closed:word
+    code = downstream(ctx)?
+    if !code return 0
+    static for n in [0, 1]
+      stop ctx n code ?
+    return 1
+
+family PairedInputs(id, state, ack, publish, wanted, request)
+  private fn {id}_queued ctx:word -> count held0 held1:word
+    let q0 q1 h0 h1:word
+    state ctx 0 q0 h0 ?
+    state ctx 1 q1 h1 ?
+    held0 = h0
+    held1 = h1
+    count = q0
+    if q1 < q0
+      count = q1
+
+  private fn {id}_wait ctx check_eof idle:word -> result:word
+    let index code pts yes queued held:word
+    if check_eof
+      index = 0
+      while index < 2
+        ack ctx index code pts else another
+        publish ctx code pts ?
+        return 0
+        another:
+        index +%= 1
+    wanted ctx yes ?
+    if yes
+      index = 0
+      while index < 2
+        state ctx index queued held ?
+        if !held && !queued
+          request ctx index ?
+          return 0
+        drop queued, held
+        index +%= 1
+    return idle
