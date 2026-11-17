@@ -6,14 +6,15 @@ places: word
 arithmetic wrapping
 
 extern c noescape transform edit data:mutbytes host inverse = vsinc_transform
-extern c atan_pair y x -> value = vsinc_atan2f
-extern c log_bits bits -> value = vsinc_magnitude_log
-extern c sqrt_bits bits -> value = vsinc_sqrtf
-extern c exp_bits bits -> value = vsinc_expf
-extern c wide_exp_bits bits -> value = vsinc_exp
-extern c trig_pair radians -> sine cosine = vsinc_sincosf
+extern c invalid_magnitude bits = vsinc_invalid_magnitude
 
-private ambient magnitude2 f32.native_expr x0 * x0 + x1 * x1
+private ambient polar_angle f32.native_expr atan2(x0, x1)
+private ambient magnitude f32.native_expr sqrt(x0 * x0 + x1 * x1)
+private ambient logarithm f32.native_expr log(x0)
+private ambient exponential f32.native_expr exp(x0)
+private ambient exponential64 f64.native_expr exp(x0)
+# Request both trigonometric results at the same native call boundary.
+private ambient polar_unit f32.native_expr [sin(x0), cos(x0)]
 private ambient phase_mix f32.native_expr x0 * x1 + (bits(0x3f800000) - x2) * (x3 + x4) - x4
 private ambient left_extent f32.native_expr (bits(0x3f7f3b64) - (bits(0x40000000) - x0) * bits(0x3e6147ae)) * x1 + bits(0x3f000000)
 private ambient right_extent f32.native_expr (bits(0x3f7f3b64) + (bits(0) - x0) * bits(0x3e6147ae)) * x1 + bits(0x3f000000)
@@ -21,6 +22,7 @@ private ambient peak_limit f64.native_expr x0 / bits(0x400921fb54442d18) + bits(
 private ambient truncate f32.trunc_i32
 private ambient truncate64 f64.trunc_i32
 private ambient widen f64.from_f32
+private ambient narrow f32.from_f64
 private ambient less f32.lt
 private ambient greater f32.gt
 
@@ -40,7 +42,7 @@ private fn unwrap delta detect:f32 -> adjust:f32
   fp.from_bits adjust 0 ?
 
 private fn log_spectrum edit work wraps:mutbytes size big
-  let previous2 previous1 sum2 sum1 two_pi pi angle delta change x y mag:f32
+  let previous2 previous1 sum2 sum1 two_pi pi angle delta change x y mag level:f32
   static for initial in [previous2, previous1, sum2, sum1]
     fp.from_bits initial 0 ?
   fp.from_bits pi 0x40490fdb ?
@@ -50,8 +52,9 @@ private fn log_spectrum edit work wraps:mutbytes size big
     at = bin << 3
     real = work.u32(big)[at]
     imag = work.u32(big)[at + 4]
-    radians = atan_pair(imag, real)?
-    fp.from_bits angle radians ?
+    fp.from_bits x real ?
+    fp.from_bits y imag ?
+    invoke polar_angle y x angle ?
     delta = angle - previous2
     change = unwrap(delta, two_pi)?
     previous2 = angle
@@ -64,16 +67,17 @@ private fn log_spectrum edit work wraps:mutbytes size big
     fp.from_bits change absolute ?
     sum1 += change
     wraps.u32(big)[bin << 2] = sum1.bits
-    fp.from_bits x real ?
-    fp.from_bits y imag ?
-    invoke magnitude2 x y mag ?
-    root = sqrt_bits(mag.bits)?
-    logarithm = 0xc1d00000
-    if root & 0x7fffffff
-      logarithm = log_bits(root)?
-    work.u32(big)[at] = logarithm
+    invoke magnitude x y mag ?
+    bits = mag.bits
+    if (bits & 0x7fffffff) > 0x7f800000
+      invoke invalid_magnitude bits ?
+    if bits & 0x7fffffff
+      invoke logarithm mag level ?
+    else
+      fp.from_bits level 0xc1d00000 ?
+    work.u32(big)[at] = level.bits
     work.u32(big)[at + 4] = 0
-    drop mag
+    drop angle, mag, level
     bin += 1
 
 private fn normalize edit work:mutbytes size big
@@ -98,7 +102,7 @@ private fn causal edit work:mutbytes size big
     work.u32(big)[(i + (size >> 1)) << 2] = 0
 
 private fn interpolate edit work:mutbytes wraps:bytes size big, phase:f32
-  let sb cb, last n angle weight back position phi radius sine cosine:f32
+  let last n angle weight back position phi radius sine cosine:f32
   final = wraps.u32(big)[(size >> 1) << 2]
   fp.from_bits last final ?
   fp.of_word n size
@@ -106,8 +110,13 @@ private fn interpolate edit work:mutbytes wraps:bytes size big, phase:f32
   for j in 0..2
     at = j << 2
     raw = work.u32(big)[at]
-    exp_dc = wide_exp_bits(raw)?
-    work.u32(big)[at] = exp_dc
+    let sample result:f32, input output:f64
+    fp.from_bits sample raw ?
+    invoke widen sample input ?
+    invoke exponential64 input output ?
+    invoke narrow output result ?
+    work.u32(big)[at] = result.bits
+    drop sample, result, input, output
   for bin in 1..(size >> 1)
     i = bin << 1
     at = i << 2
@@ -119,17 +128,14 @@ private fn interpolate edit work:mutbytes wraps:bytes size big, phase:f32
     weight = phase * position / n
     invoke phase_mix weight last phase angle back phi ?
     real = work.u32(big)[at]
-    magnitude = exp_bits(real)?
-    fp.from_bits radius magnitude ?
-    radians = phi.bits
-    invoke trig_pair radians sb cb ?
-    fp.from_bits sine sb ?
-    fp.from_bits cosine cb ?
+    fp.from_bits angle real ?
+    invoke exponential angle radius ?
+    invoke polar_unit phi sine cosine ?
     cosine *= radius
     sine *= radius
     work.u32(big)[at] = cosine.bits
     work.u32(big)[at + 4] = sine.bits
-    drop phi, sb, cb
+    drop phi, radius, cosine, sine
 
 # Select the largest absolute running sum, keeping the first on ties.
 # For the debug diagnostic also retain the largest single positive sample.

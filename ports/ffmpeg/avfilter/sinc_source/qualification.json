@@ -74,6 +74,16 @@
           "-6": 4,
           "234": 4
         }
+      },
+      "checked_math_ffmpeg_imports": {
+        "sinc_plan": [],
+        "sinc_taps": [
+          "vsinc_bessel"
+        ],
+        "sinc_phase": [
+          "vsinc_invalid_magnitude",
+          "vsinc_transform"
+        ]
       }
     },
     "x86_64": {
@@ -142,6 +152,16 @@
           "-6": 4,
           "234": 4
         }
+      },
+      "checked_math_ffmpeg_imports": {
+        "sinc_plan": [],
+        "sinc_taps": [
+          "vsinc_bessel"
+        ],
+        "sinc_phase": [
+          "vsinc_invalid_magnitude",
+          "vsinc_transform"
+        ]
       }
     }
   }
