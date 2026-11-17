@@ -1,8 +1,9 @@
 # Public numeric schemes across Source modules
 
-The bounded S4 implementation is under qualification. Public scheme admission,
-API/context and exact instantiation are implemented in the development source;
-new-tool build and runtime results must be recorded before claiming support.
+The bounded development implementation now has focused admission/tooling and
+concrete Reference/native qualification. Read the [qualified scope](../tests/inference/public-numeric-schemes/QUALIFIED.md).
+A later broad regression attempt remains incomplete under [#459](https://github.com/vive-code-lang/vive/issues/459);
+this is not a production or full-suite completion claim.
 Reuse the existing exact nominal instance pass; no second backend or generic
 native ABI is needed. The private-template and closed-auxiliary qualifications
 remain separate evidence.

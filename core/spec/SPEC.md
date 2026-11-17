@@ -3,7 +3,7 @@
 The checked foundation for values, control flow and resource responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.275 / contract 287.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `62b6cff75d5b17339f7bd08e9711523d13e3eb54`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.276 / contract 288.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a1a8af4091738d1dec85aa40034619c57707fa7e`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Core represents programs as procedure graphs with explicit input and result contexts. Admission checks every possible modeled continuation. A successful dynamic bounds check and an ordinary failure are both typed behavior; a raw machine fault is a different event.
@@ -3512,6 +3512,8 @@ The following source inventory is generated from the review record. Its Git revi
 | [core/Vive/Surface/Elaboration/Solver.lean](../Vive/Surface/Elaboration/Solver.lean) |
 | [core/Vive/Surface/Elaboration/Expressions.lean](../Vive/Surface/Elaboration/Expressions.lean) |
 | [core/Vive/Surface/Elaboration/PrivateInputs.lean](../Vive/Surface/Elaboration/PrivateInputs.lean) |
+| [core/Vive/Surface/Authoring/Context.lean](../Vive/Surface/Authoring/Context.lean) |
+| [core/Vive/Surface/Driver/Interface.lean](../Vive/Surface/Driver/Interface.lean) |
 <!-- sources:end -->
 
 ## Qualification notes
@@ -3601,16 +3603,21 @@ No new theorem, performance, size or token claim follows.
 Surface's private scalar and exact copyable-outcome input inference resolve nominal source contracts before emission. Selective Surface API retrieval changes only the returned source-contract summary. Neither feature changes Core source types, admission, range-guard obligations, callable word ABI or theorem boundaries; no Core implementation change is required.
 
 Surface [S-INFER-003](../../surface/spec/SPEC.md#s-infer-003) separately
-instantiates explicit private numeric-domain templates into ordinary closed
-checked Source functions. Explicit value parameters may use the binder or a
+instantiates explicit numeric-domain templates and canonically public Source
+schemes into ordinary closed checked Source functions. Public scheme headers
+remain separate Source API metadata, with unused dependent body typing explicitly
+deferred after name/type/call/purity/cycle preflight; every demanded body is
+checked. Private unused templates retain their refusal. Explicit value parameters may use the binder or a
 closed Bool/numeric-domain contract. Each occurrence has a fresh numeric T cell
 only for binder positions and result; closed auxiliary cells keep their own
 exact contracts and ordinary name/type checks. Instance keys remain defining
 declaration plus nominal T, and exact identity survives equal bounds. The original call graph remains acyclic with depth 12,
 and every requested body is checked under its own closed domain. Explicit
 ordinary callee headers and reachable pure scalar Source authority remain
-required. Public APIs, guards, inline/shared workers and native word transport
-are unchanged; this adds no Core instruction, representation, ABI, generic
+required. Concrete native APIs, guards, inline/shared workers and native word
+transport are unchanged; Source scheme/header metadata grants no native entry
+or public compiled-package/archive scheme transport. This adds no Core
+instruction, representation, ABI, generic
 native entry, grant or theorem. It is separate from Core physical generic word
 instances and does not infer cross-nominal body sharing.
 

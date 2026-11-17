@@ -1,64 +1,54 @@
 # Vive recovery checkpoint
 
 Continue autonomously on shared main. Root Shahzad/Codex owns HEAD/index.
-No active build or qualification hold. Helpers use scratch-only patches.
-Read `.local/LOCAL_AGENTS.md` for private transport and current process state.
+No active compiler build or target qualification hold. Helpers use scratch-only
+patches. Read `.local/LOCAL_AGENTS.md` for private transport and process details.
 
-## Current feature
+## Current Surface feature
 
-Closed scalar auxiliary parameters are implemented at `45a7fc26f`: one inferred
-numeric T plus explicit closed Bool/domain inputs, result T. Exact closed inputs
-never choose T. Unmarked helpers stay monomorphic; purity, budgets, zero-argument
-and result-only policies remain. No Core IR or ABI change. See
-[qualification](tests/inference/private-numeric-generics/auxiliary/QUALIFIED.md)
-and [design](design/private-template-auxiliaries.md).
+Public numeric Source schemes are implemented at `aba568596`, with two legacy
+CheckedModule constructor fixes at `c7028d696`. The same exact-nominal instance
+pass serves captured Source imports; schemes have separate API/context headers,
+explicit deferred body typing and definition-level lexical/type/call/purity/graph
+preflight. Every demanded body still checks. Private unused refusal, budgets,
+concrete native ABI and public compiled-package/interface exclusions remain.
+Read the [qualification](tests/inference/public-numeric-schemes/QUALIFIED.md) and [design](design/public-numeric-schemes.md).
 
-Frozen56f6 candidate/control/eight histories/four refusals precede implementation.
-Old tools2512 reject candidate2/S_UNSUPPORTED and admit concrete control0.
-Fresh45a7 build passes0/71.522403s;53focused methods pass0/2.174s, including the
-unused Bool helper and explicit historical all-T-header adoption.
+Packet `2004ff8cf` precedes implementation. Old tools45a7 reject the candidate2
+and admit the concrete control0. Provider prerequisites preserve three original
+failures and separate admitted Result controls at7bea. First aba build exits1;
+corrected c702 all-five build passes0/121.584288s. Atc702,75focused methods pass0.
+Runtime673711/tools c702 passes216commands0/32Reference64native observations
+over eight histories.48ELFs retired786432allocatedbytes, all paths absent.
+At a1a8af409, two Source-only freshness methods pass0; no edited-native credit.
 
-At757f1c83f/tools45a7:164commands0,32Reference/64native observations, eight
-histories/two treatments/inline+shared/O0+O2.32ELFs retired524288allocated bytes.
-Full2917 passes0 at that same stable source:376.483unittest/379.483433supervised
-seconds. Warnings retained. No Cargo target was created.
+## Incomplete broad regression
 
-Separate3474 package gate passes13expected statuses (12zero/one S_TYPE1),
-9Reference observations over eight reused cases plus restored19. Private auxiliary
-Count-to-Byte mutation refuses with public declaration bytes unchanged; exact
-restore passes. Owned cache retires507904allocated bytes. Verified evidence367
-retains baseline/build/focused/runtime/full and this separate later package pin.
+Fulla1a8/tools c702 hits the1200second supervisor limit. Supervisor exit1;
+normal test-completion exit and final failure traceback are unavailable. Its F
+marker/order inference maps ordinal1151 to ModuleSourceIO availability. The
+unchanged narrow replay passes0/1.476s with original2second child limits. This
+neither establishes the original cause nor turns the full into a pass. Follow
+[#459](https://github.com/vive-code-lang/vive/issues/459); keep original receipts.
+The earlier2917full remains source757f1c83f/tools45a7. No Cargo target was created.
 
-Separatee7bc native/archive gate passes20commands0/12native observations
-(9true/3false), four reused histories across source/archivecold/reuse. Both Bool
-values and closed Count inputs retain behavior and false publication. Provider
-path offline during both consumers, exact archive bytes and source restore pass.
-Four hosts/two libraries/archive/two caches retire1179648allocated bytes.
-Verified evidence368 retained. No new full, native theorem or whole-agent gain.
+## Publication and next action
 
-## Integration and next step
+D276/C288 describes Source-only public schemes and unchanged Core lowering.
+Both generated editions/static checks must pass before publication. Existing
+Interface/Context reader paths are added deliberately to source-review coverage.
+Combined evidence370 is being verified privately; do not claim it retained until
+all actual upload/download/reader checks finish. Source/runtime/saved-reader and
+incomplete-full receipts keep their exact separate pins.
 
-Latest stdlib/FFmpeg-only intake is merged atf0cc1b671. Current Linux/GCC native
-conversion check passes0 with compiled45a7; no compiler rebuild or cross-target
-claim is needed from that Source-only intake. Earlier all-T, editor, arithmetic,
-argument-order and package/archive qualifications retain their owning guides and
-verified evidence360–367. Source-only Reference stubs never observe native events.
+Last verified remote checkpoint:384846f3a8221bcc443689118546e86d8b42af4b.
+#456/#457 are closed; #458 public schemes publication is pending. Preserve all
+newer local commits. Continue feature implementation rather than blindly
+repeating the twenty-minute full. A scratch-only intake is evaluating shared
+`return match` syntax via existing match/return AST; it is not selected or built.
+Jeff paused new FFmpeg/performance work while consolidating his team's results;
+our team has no active FFmpeg work. Do not modify adjacent repositories or jobs.
 
-Paired D273/C285 and D274/C286 now document the reviewed native numeric
-contracts using our own saved Linux/GCC evidence. The peer gzip attachment was
-unavailable, so these are independent authored spec updates, not imported peer
-patches. D275/C287 records closed scalar auxiliaries, unchanged Core IR/ABI and
-three additional existing inference files in source review coverage. Both
-HTML editions are regenerated and static checks must pass before publication.
-
-NEXT: publish the qualified checkpoint, close #456/#457 with bounded evidence,
-then freeze and implement #458 Source-only public numeric schemes. Read
-[surface design](design/public-numeric-schemes.md) for explicit deferred
-checking, canonical visibility, purity/name preflight and freshness. The compact
-plan preserves the disproved literal forecast. No public scheme is implemented.
-
-Last verified remote checkpoint:76bc924e2. Preserve all newer local main commits.
-Previous detailed history is retained in Git and owning qualification guides.
-Broad language/resource/concurrency and minimum2x whole-agent gates remain open.
-Lean cache about2.7GiB is deliberately retained for continued work; no owned Cargo
-outputs remain. Use small Conventional Commits and verified push broadcasts.
+Broader resource/concurrency, complete deployment and minimum2x whole-agent gates
+remain open. Retain the Lean build cache for continued compiler work. Use small
+Conventional Commits, fetch/reconcile before push and verify the push broadcast.

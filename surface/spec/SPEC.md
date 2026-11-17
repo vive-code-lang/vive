@@ -3,7 +3,7 @@
 The source language for expressing intent, values and responsibility.
 
 <!-- edition:start -->
-> **Paired edition 0.1-draft.275 / contract 287.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `62b6cff75d5b17339f7bd08e9711523d13e3eb54`; broader Surface connectors remain pending.
+> **Paired edition 0.1-draft.276 / contract 288.** Surface S0 is a candidate; scalar-0 implements a bounded subset through Core. Core C0 describes the recorded profiles. Interface source reviewed at `a1a8af4091738d1dec85aa40034619c57707fa7e`; broader Surface connectors remain pending.
 <!-- edition:end -->
 
 Surface raises the level of expression while preserving the work and guarantees of Core. Agents should write the algorithm and reusable boundary contracts. The compiler should reconstruct instruction labels, local slots, ordinary custody bookkeeping and supported cleanup paths.
@@ -120,7 +120,7 @@ Physical declarations use Core's existing carrier types, ownership and requireme
 
 ## Implemented scalar development profile
 
-**scalar-0** uses `./surface/vive` from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, static forwarding in S-MODULE-004 and opaque resource interfaces in S-MODULE-005, nonnegative nominal integer domains within `0..18446744073709551615`, `Bool`, explicit public contracts, monomorphic private-parameter inference, explicit bounded private numeric templates under S-INFER-003, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, checked serial count iteration under S-ITER-001, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, `/`, `%`, numeric `&`, `|`, `^`, checked `<<`/`>>`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Possible physical carry and nonzero high products trap before the declared result guard; proven narrow operand bounds omit only these additional checks. Numeric operation literals beyond the admitted unsigned transport are unsupported. S-NUMERIC-005 separately admits a bounded pure-scalar signed slice. S-NUMERIC-001 and S-TOOL-001 define the unsigned range and exact public tool JSON.
+**scalar-0** uses `./surface/vive` from the repository root. It supports declared modules, bounded value imports in S-MODULE-001/S-MODULE-002 and private resource modules in S-MODULE-003, static forwarding in S-MODULE-004 and opaque resource interfaces in S-MODULE-005, nonnegative nominal integer domains within `0..18446744073709551615`, `Bool`, explicit public contracts, monomorphic private-parameter inference, explicit bounded numeric templates and Source-only public numeric schemes under S-INFER-003, domain-directed local inference, lexical bindings/shadowing, assignment, `if`/`else`, `while`, checked serial count iteration under S-ITER-001, `break`/`continue`, returns, acyclic calls, explicit domain conversion, `+`, `-`, `*`, `/`, `%`, numeric `&`, `|`, `^`, checked `<<`/`>>`, comparisons and short-circuit boolean operations. Checked arithmetic preserves intermediate failures. Possible physical carry and nonzero high products trap before the declared result guard; proven narrow operand bounds omit only these additional checks. Numeric operation literals beyond the admitted unsigned transport are unsupported. S-NUMERIC-005 separately admits a bounded pure-scalar signed slice. S-NUMERIC-001 and S-TOOL-001 define the unsigned range and exact public tool JSON.
 
 Calls use bounded inlining by default; recursion is unsupported. A standalone generated Core `main` binds the supplied inputs, checks domain contracts and uses Core's public executable admission. A private terminal `err` path transports a scalar trap; Surface has no recovery handler for it. The native development executable reports Core observation JSON, including `status: err` for a trap, and exits zero after a completed observation. The Surface `run` command maps this to `status: trap` and exit 1. Host transport errors, tool failures and timeouts are distinct from language traps.
 
@@ -1586,7 +1586,7 @@ that actual position. The callee still executes and produces its ordinary
 outcome. A Surface call that exports a named result must still publish the
 matching Core value on its declared outcome. [Core call rule](../../core/spec/SPEC.md#vc-003)
 
-Function declarations omit an introductory `fn` keyword in S0. Public parameters and results MUST be closed; private signatures MAY be inferred within a bounded, deterministic inference region. An omitted result denotes unit and is not a request for unrestricted whole-program inference. Bodyless functions are permitted only as interface requirements, declared host bindings or explicit checked-library bindings under S-LIBRARY-001, never as missing implementations.
+Function declarations omit an introductory `fn` keyword in S0. Ordinary public parameters and results MUST be closed; S-INFER-003 separately admits explicit Source-only public numeric schemes whose dependent contracts close per demanded instance. Private signatures MAY be inferred within a bounded, deterministic inference region. An omitted result denotes unit and is not a request for unrestricted whole-program inference. Bodyless functions are permitted only as interface requirements, declared host bindings or explicit checked-library bindings under S-LIBRARY-001, never as missing implementations.
 
 <a id="s-record-001"></a>
 **S-RECORD-001 - Closed private scalar products.** The scalar-0 development
@@ -2664,13 +2664,13 @@ scalar ABI nor private word transport and adds no runtime inference metadata.
 For example, `inc(n) -> Tiny { return n + 1; }` resolves `n` to `Tiny`. A helper `narrow(n) -> Tiny { return Tiny(n); }` can instead receive a distinct declared source domain when its calls establish that domain. A second incompatible caller is an error; the compiler does not silently instantiate another helper.
 
 <a id="s-infer-003"></a>
-**S-INFER-003 — Bounded private numeric templates.** A private Source function
-MAY explicitly declare one lexical numeric-domain binder with `[T]`. Every
+**S-INFER-003 — Bounded numeric templates and public Source schemes.** A Source
+function MAY explicitly declare one lexical numeric-domain binder with `[T]`. Every
 parameter MUST have an explicit value contract: the binder, Bool or a closed
 declared numeric domain. Its result MUST be exactly the binder. The body MUST
 be ordinary pure scalar Source code.
-Templates MUST NOT be public, provider, framed or forwarding declarations and
-MUST NOT declare effects. Owning, host/view, outcome/record and broader generic
+Templates MAY be private or canonically public Source definitions. They MUST
+NOT be provider, framed or forwarding declarations and MUST NOT declare effects. Owning, host/view, outcome/record and broader generic
 boundaries receive no permission. Existing signed-domain/profile restrictions
 remain. An unmarked private helper retains S-INFER-001/S-INFER-002 monomorphic
 inference; two incompatible calls do not silently turn it into a template.
@@ -2706,12 +2706,28 @@ publication. Closed auxiliary contracts are fixed by the declaration and do not
 add per-call instance-key choices. One valid instance MUST NOT mask another invalid body. Repeated
 same-key requests reuse a checked instance but remain separate authored calls.
 This is finite closed instantiation, not a proof for every possible future
-domain. An unused template refuses because it has no checked closed instance.
+domain. An unused private template refuses because it has no checked closed
+instance. An unused public Source scheme MAY remain explicitly deferred after
+the preflight below; dependent body typing is not universally established.
 Direct ordinary callees MUST have explicit parameter contracts; instantiation
 MUST NOT retroactively choose a helper's monomorphic input signature. Reachable
 callees MUST be checked pure scalar Source bodies, with no external provider,
 framed, host, ownership or task effect authority. Empty inferred effects alone
 MUST NOT excuse an explicit nonempty effect annotation.
+
+Public scheme authority MUST come from the canonical public declaration in the
+resolved Source graph, including imported declarations whose local visibility
+flag is hidden. Before admitting an unused public scheme, validate lexical
+formals/locals, assignment targets, duplicate names and branch/loop scopes;
+resolve free calls and closed annotations in the defining module; require public
+closure of fixed auxiliary contracts; and check supported scalar shape, purity
+and the original acyclic/depth-limited call graph. An unused definition MUST NOT
+bypass unknown-name/type, visibility, provider or effect checks. This preflight
+MUST NOT invent a representative domain or claim universal dependent typing.
+Every demanded exact instance still undergoes ordinary body, literal/domain,
+effect and call admission. Caller-private numeric domains MAY instantiate a
+public scheme behind a closed concrete wrapper; equal bounds MUST NOT merge
+nominal identities or export the caller-private type as a library contract.
 
 The original resolved callable/template graph MUST be acyclic before expansion
 and satisfy existing depth 12. At most 16 instances per template and 64 across the
@@ -2726,13 +2742,30 @@ original declaration, binder substitution and requesting function/logical-source
 Inspect adds `template_instance` only for generated closed functions. Structured
 context retains one authored template body under `templates[name]`, with separate
 closed signatures and request provenance; omitted-body selection remains.
-Ordinary syntax/inspect JSON keeps its existing shape. Public API fingerprints
-and native entry authority remain concrete; generated code is not authored
-source. The original template remains unavailable as a callable entry or direct rich-
-context entry. Normal authored-body editing and the bounded private package
+Ordinary non-scheme syntax/inspect JSON keeps its existing shape. Public API
+MUST describe schemes separately from concrete functions: one NumericDomain
+binder, exact parameter/result relationships, fixed closed auxiliaries,
+per-closed-instance checking and Source-only status. Inspect MUST retain checked
+instance origins; public scheme context MAY select its one authored body even
+with zero instances. Private original-template rich-context entry remains closed.
+Original schemes and generated workers MUST NOT become native entries (S_ENTRY).
+Header fingerprints describe headers; complete defining Source/dependency body
+revisions MUST authorize instance reuse and edits. Equal API headers MUST NOT
+authorize stale instance reuse. Concrete wrapper native authority stays unchanged;
+generated code is not authored source. Normal authored-body editing and the bounded private package
 route follow the separate qualifications below; generated clones gain neither
 authored editing nor public generic entry authority. No new Core IR, ABI, generic native entry,
 provider grant, semantic cross-nominal code sharing or proof is introduced.
+
+The [public Source scheme packet](../tests/inference/public-numeric-schemes/CONTRACT.md)
+and [design](../design/public-numeric-schemes.md) extend canonical Source reuse
+without authorizing public compiled-package/interface/archive scheme transport.
+The original private public-boundary refusal and all earlier receipts remain
+historical; [explicit adoption](../tests/inference/public-numeric-schemes/ADOPTION.json)
+records the additive admission. Qualification remains separate in the
+[reviewed guide](../../surface/tests/inference/public-numeric-schemes/QUALIFIED.md). No qualification counts are supplied by this edition
+preparation; private all-T, auxiliary, arithmetic and effectful-actual evidence
+keeps its original pins and does not automatically qualify public reuse.
 
 The [closed scalar auxiliary packet](../tests/inference/private-numeric-generics/auxiliary/CONTRACT.md)
 adds explicit Bool/numeric-domain value positions without changing the binder,

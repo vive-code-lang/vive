@@ -1,5 +1,19 @@
 # Specification changes
 
+## Draft 276 / contract 288 — public Source numeric schemes
+
+S-INFER-003 separately admits canonical public Source schemes with explicit
+NumericDomain relationships and closed auxiliaries. Unused public dependent
+body typing is explicitly deferred after lexical/name/type/call/purity/cycle
+preflight; unused private refusal and all demanded exact body checks remain.
+API schemes and authored context are separate from concrete functions. Header
+fingerprints do not authorize stale Source/dependency bodies. No generic native
+entry, public compiled-package/archive scheme transport, Core IR/ABI or proof
+change follows. Private histories remain unchanged. The reviewed guide records75focused methods,
+216runtime commands and2Source editor methods with their distinct pins. A later
+full attempt timed out without completion; #459 and the original receipt remain
+open rather than being reported as a passing full.
+
 ## Draft 275 / contract 287 — closed scalar numeric-template parameters
 
 S-INFER-003 admits explicit value parameters typed by T or closed Bool/numeric
@@ -4908,3 +4922,5 @@ Interface review at `283d2808bda409c3a2c6d9516323dc6dea100801`: Reviewed b824 na
 Interface review at `8a244dfc3cbac3df68c10d1e8385cc3881533454`: Reviewed e659 checked unsigned32 truncation,6676 signed native exponent inputs and existing i32 word guards; corrected Surface region fallback description, retained RV64D scope, added existing scale oracle to source review
 
 Interface review at `62b6cff75d5b17339f7bd08e9711523d13e3eb54`: Reviewed45a7 closed scalar auxiliary contracts, distinct T/closed constraint cells, private input discovery and exact nominal keys; expanded review coverage to three existing inference files. Finite runtime/full/package/archive evidence stays separately pinned
+
+Interface review at `a1a8af4091738d1dec85aa40034619c57707fa7e`: Reviewed Source-only public numeric schemes, canonical auxiliary closure, lexical and pure-callee preflight, separate scheme API/context and legacy CheckedModule constructors atc702; added existing Interface/Context readers to review coverage. Retain targeted qualification and incomplete full separately

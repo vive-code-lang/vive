@@ -97,7 +97,7 @@
   "decisions": "surface/DECISIONS.md",
   "core_interface": "surface/CORE_INTERFACE.md",
   "research_map": "surface/RESEARCH.md",
-  "reviewed_core_revision": "62b6cff75d5b17339f7bd08e9711523d13e3eb54",
+  "reviewed_core_revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
   "core_boundary_status": "Surface emits standalone and callable procedures into one checked Core graph. Named slots, scalar results and read-only byte inputs retain their declared admission and host boundaries. Experimental synchronous owners support explicit finalization and modeled Surface-trap cleanup. General resource, host and traversal connectors and native refinement remain open.",
   "next_milestone": "Import canonical peer D273/D274, generate paired D275 for closed scalar auxiliaries, deliberately extend review coverage to Solver/Expressions/PrivateInputs, regenerate/check and publish main checkpoint.",
   "milestones": [
@@ -257,15 +257,15 @@
     "new_evidence_scope": "Finite standalone and callable scalar reference/native conformance; no new theorem, agent-token or deployment-win claim"
   },
   "specifications": {
-    "edition": "0.1-draft.275",
-    "contract_revision": 287,
+    "edition": "0.1-draft.276",
+    "contract_revision": 288,
     "surface": "surface/spec/SPEC.md",
     "core": "core/spec/SPEC.md",
     "manifest": "docs/spec/compatibility.json",
     "maintenance": "docs/spec/README.md",
     "source_lock": "docs/spec/sources.lock.json",
     "status": "scalar-0 values and outcomes; bounded named-word, read-only byte and word-span Core calls; stored nominal provider outcomes with checked payload settlement; synchronous owner/cleanup connectors; broader S0, public resource ABI, concurrency and traversal work remains open",
-    "reviewed_core_revision": "62b6cff75d5b17339f7bd08e9711523d13e3eb54",
+    "reviewed_core_revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
     "known_core_source_gap": "Duplicate explicit frame layouts are rejected; structural layouts and raw cleanup do not enforce nominal phase/instance duties. General resource connectors remain pending.",
     "mixed_package_guide": "core/design/packages.md",
     "mixed_package_oracle": "core/tests/integration/packages/mixed_oracle.py"
@@ -602,19 +602,19 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Closed scalar auxiliaries qualified; paired D275/C287 ready for publication after independent reviewed D273/D274 numerical updates. Continue #458 bounded public Source schemes after frozen fixtures.",
+    "status": "Public Source numeric schemes implemented and finite focused/runtime/editor gates passed; D276/evidence370 publication pending. Broad full timed out incomplete, separate issue459.",
     "current_Core": {
-      "source_revision": "45a7fc26f79e34d4e54a24b43fee9229e38d66a4",
+      "source_revision": "c7028d69614c3e241ed25ca941c9feb6ac328112",
       "build_exit": 0,
-      "build_seconds": 71.52240291499766,
-      "focused_methods": 53,
+      "build_seconds": 121.58428757102229,
+      "focused_methods": 75,
       "focused_exit": 0,
-      "focused_seconds": 2.174,
-      "post_intake": {
-        "revision": "f0cc1b671e9fcd1b309f8355ed4d37a91dbd355e",
-        "tool_source": "45a7fc26f79e34d4e54a24b43fee9229e38d66a4",
-        "native_assembly_exit": 0,
-        "scope": "stdlib/ports-only merge; current Linux GCC native/disabled-asm check, no new compiler build/full/cross-target claim"
+      "focused_seconds": 13.102,
+      "first_build": {
+        "revision": "aba5685964d8f642730b95363f4929c0c4412c25",
+        "actual_exit": 1,
+        "seconds": 98.65540235600201,
+        "correction": "Two legacy positional CheckedModule constructors changed to named fields"
       }
     },
     "constraints": [
@@ -688,10 +688,9 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Publish qualified D275 checkpoint; freeze and implement bounded public Source numeric schemes with deferred dependent typing and fail-closed definition preflight.",
+      "task": "Publish D276 and verified evidence370; continue bounded language implementation. Diagnose broad regression under459 without a blind full rerun; shared-return-match candidate intake is scratch-only.",
       "issue": "https://github.com/vive-code-lang/vive/issues/458",
-      "design": "surface/design/public-numeric-schemes.md",
-      "constraints": "Preserve every requested instance check, canonical public authority, private unused refusal, exact nominal identity and concrete native ABI. No universal all-domain body or whole-agent gain."
+      "constraints": "Do not weaken IO2second budget, original fixtures or semantic guards. No generic native ABI, universal body proof or whole-agent gain."
     },
     "retention": {
       "verified": [
@@ -1725,6 +1724,40 @@
         "retired_allocated_bytes": 1179648,
         "retention": "docs/research/results/private-template-auxiliary-native-archive-linux-20261117.json"
       }
+    },
+    "public_numeric_schemes": {
+      "packet": "2004ff8cf589691baee396163811b42b2cd8a9bc",
+      "runtime_revision": "673711b3fbbe7ae972c4403dee05d99f34453162",
+      "runtime_exit": 0,
+      "commands": 216,
+      "Reference": 32,
+      "native": 64,
+      "native_true_false": [
+        56,
+        8
+      ],
+      "histories": 8,
+      "retired_ELFs": 48,
+      "retired_allocated_bytes": 786432,
+      "editor_revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
+      "editor_methods": 2,
+      "editor_exit": 0,
+      "editor_runtime": "not-run",
+      "guide": "surface/tests/inference/public-numeric-schemes/QUALIFIED.md"
+    },
+    "incomplete_full": {
+      "revision": "a1a8af4091738d1dec85aa40034619c57707fa7e",
+      "tools_source": "c7028d69614c3e241ed25ca941c9feb6ac328112",
+      "status": "supervisor-timeout-incomplete",
+      "supervisor_exit": 1,
+      "normal_test_completion_exit": null,
+      "timeout_seconds": 1200,
+      "failure_traceback": "unavailable",
+      "failure_marker_ordinal_inferred": 1151,
+      "narrow_IO_replay_exit": 0,
+      "narrow_IO_unittest_seconds": 1.476,
+      "issue": "https://github.com/vive-code-lang/vive/issues/459",
+      "limit": "Inferred test mapping/replay do not establish original cause or full pass; earlier2917full remains separately pinned."
     }
   },
   "history": {

@@ -524,7 +524,8 @@ passes53focused methods,164runtime commands/32Reference64native and full2917 at
 its recorded pins. Source/cache13 and native/archive20 gates are separately
 qualified. The frozen56f6 old-tools refusal remains the pre-change baseline.
 Paired D275/C287 records this extension after the reviewed native-numeric
-D273/D274 updates. Publish the qualified checkpoint, then continue #458 below.
+D273/D274 updates. Published at384846f3a; #456/#457 are closed. The later public Source scheme
+extension is recorded below.
 No open generic ABI/kind system, performance or whole-agent gain follows.
 
 ## Following slice: reusable public Source schemes
@@ -538,3 +539,10 @@ client/control histories before implementation. Contextual literal probes
 rejected an earlier overbroad hypothesis; preserve that counterexample instead
 of promising universal all-domain bodies. Source scheme reuse is not a generic
 compiled-artifact ABI or a measured token/performance gain.
+
+The bounded #458 implementation now has75focused methods,216runtime commands
+(32Reference/64native) and2Source-only editor methods at their recorded pins.
+See the [qualified scope](tests/inference/public-numeric-schemes/QUALIFIED.md).
+Public compiled-artifact scheme transport and broad costs remain separate.
+The incomplete full regression is tracked under[#459](https://github.com/vive-code-lang/vive/issues/459);
+keep that original timeout/failure marker rather than claiming a new passing full.

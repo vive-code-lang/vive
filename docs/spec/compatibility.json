@@ -1,10 +1,10 @@
 {
   "schema_version": 1,
-  "edition": "0.1-draft.275",
+  "edition": "0.1-draft.276",
   "surface_profile": "S0",
   "core_profile": "C0",
-  "contract_revision": 287,
-  "core_reviewed_commit": "62b6cff75d5b17339f7bd08e9711523d13e3eb54",
+  "contract_revision": 288,
+  "core_reviewed_commit": "a1a8af4091738d1dec85aa40034619c57707fa7e",
   "surface_implementation": "scalar-0-development",
   "automatic_surface_lowering": "implemented-scalar-0-with-experimental-owner",
   "contracts": [
@@ -223,6 +223,22 @@
           "implementation_revision": "45a7fc26f79e34d4e54a24b43fee9229e38d66a4",
           "evidence": "docs/research/results/private-template-auxiliaries-linux-20261117.json",
           "native_archive_evidence": "docs/research/results/private-template-auxiliary-native-archive-linux-20261117.json"
+        },
+        "public_source_schemes": {
+          "status": "qualification-in-explicitly-reviewed-guide",
+          "rule": "S-INFER-003",
+          "design": "surface/design/public-numeric-schemes.md",
+          "guide": "surface/tests/inference/public-numeric-schemes/QUALIFIED.md",
+          "cases": "surface/tests/inference/public-numeric-schemes/CASES.json",
+          "adoption": "surface/tests/inference/public-numeric-schemes/ADOPTION.json",
+          "provider_adoption": "surface/tests/inference/public-numeric-schemes/PROVIDER-ADOPTION.json",
+          "packet_revision": "2004ff8cf589691baee396163811b42b2cd8a9bc",
+          "scope": "Canonically public Source-only one-NumericDomain-binder schemes; explicit value T or closed public Bool/numeric auxiliaries, exact T result. Imported Source graph reuse and caller-private exact instances behind concrete wrappers.",
+          "deferred": "Unused public scheme dependent body typing is explicitly deferred only after lexical/name/assignment/scope/closed-annotation/call/visibility/purity/cycle preflight; unused private templates still refuse. No representative-domain guess or universal body proof.",
+          "instances": "Every demanded exact declaration/nominal body checks; closed cells, eager actual order, original pure scalar/call/acyclic/depth rules and all private-template caps remain. Equal bounds do not merge nominals.",
+          "interface": "Separate schemes metadata and Source-only selected scheme API; authored body once in context; generated instances retain exact requests. Header fingerprints are distinct from complete Source/dependency body revisions. Original schemes/workers native S_ENTRY; concrete wrapper native ABI unchanged.",
+          "limits": "No public compiled-package/interface/archive scheme transport, provider/effect/owner/host/view/record/outcome generic permission, Core IR/ABI/grant/native proof or new performance/token claim. Historical private fields and evidence preserved verbatim; qualification counts pending explicit reviewed guide.",
+          "implementation_revision": "c7028d69614c3e241ed25ca941c9feb6ac328112"
         }
       },
       "title": "Every outcome has a contract",
@@ -1165,6 +1181,22 @@
           "implementation_revision": "45a7fc26f79e34d4e54a24b43fee9229e38d66a4",
           "evidence": "docs/research/results/private-template-auxiliaries-linux-20261117.json",
           "native_archive_evidence": "docs/research/results/private-template-auxiliary-native-archive-linux-20261117.json"
+        },
+        "public_source_schemes": {
+          "status": "qualification-in-explicitly-reviewed-guide",
+          "rule": "S-INFER-003",
+          "design": "surface/design/public-numeric-schemes.md",
+          "guide": "surface/tests/inference/public-numeric-schemes/QUALIFIED.md",
+          "cases": "surface/tests/inference/public-numeric-schemes/CASES.json",
+          "adoption": "surface/tests/inference/public-numeric-schemes/ADOPTION.json",
+          "provider_adoption": "surface/tests/inference/public-numeric-schemes/PROVIDER-ADOPTION.json",
+          "packet_revision": "2004ff8cf589691baee396163811b42b2cd8a9bc",
+          "scope": "Canonically public Source-only one-NumericDomain-binder schemes; explicit value T or closed public Bool/numeric auxiliaries, exact T result. Imported Source graph reuse and caller-private exact instances behind concrete wrappers.",
+          "deferred": "Unused public scheme dependent body typing is explicitly deferred only after lexical/name/assignment/scope/closed-annotation/call/visibility/purity/cycle preflight; unused private templates still refuse. No representative-domain guess or universal body proof.",
+          "instances": "Every demanded exact declaration/nominal body checks; closed cells, eager actual order, original pure scalar/call/acyclic/depth rules and all private-template caps remain. Equal bounds do not merge nominals.",
+          "interface": "Separate schemes metadata and Source-only selected scheme API; authored body once in context; generated instances retain exact requests. Header fingerprints are distinct from complete Source/dependency body revisions. Original schemes/workers native S_ENTRY; concrete wrapper native ABI unchanged.",
+          "limits": "No public compiled-package/interface/archive scheme transport, provider/effect/owner/host/view/record/outcome generic permission, Core IR/ABI/grant/native proof or new performance/token claim. Historical private fields and evidence preserved verbatim; qualification counts pending explicit reviewed guide.",
+          "implementation_revision": "c7028d69614c3e241ed25ca941c9feb6ac328112"
         }
       },
       "title": "Values compose their duties",
@@ -1579,6 +1611,22 @@
           "implementation_revision": "45a7fc26f79e34d4e54a24b43fee9229e38d66a4",
           "evidence": "docs/research/results/private-template-auxiliaries-linux-20261117.json",
           "native_archive_evidence": "docs/research/results/private-template-auxiliary-native-archive-linux-20261117.json"
+        },
+        "public_source_schemes": {
+          "status": "qualification-in-explicitly-reviewed-guide",
+          "rule": "S-INFER-003",
+          "design": "surface/design/public-numeric-schemes.md",
+          "guide": "surface/tests/inference/public-numeric-schemes/QUALIFIED.md",
+          "cases": "surface/tests/inference/public-numeric-schemes/CASES.json",
+          "adoption": "surface/tests/inference/public-numeric-schemes/ADOPTION.json",
+          "provider_adoption": "surface/tests/inference/public-numeric-schemes/PROVIDER-ADOPTION.json",
+          "packet_revision": "2004ff8cf589691baee396163811b42b2cd8a9bc",
+          "scope": "Canonically public Source-only one-NumericDomain-binder schemes; explicit value T or closed public Bool/numeric auxiliaries, exact T result. Imported Source graph reuse and caller-private exact instances behind concrete wrappers.",
+          "deferred": "Unused public scheme dependent body typing is explicitly deferred only after lexical/name/assignment/scope/closed-annotation/call/visibility/purity/cycle preflight; unused private templates still refuse. No representative-domain guess or universal body proof.",
+          "instances": "Every demanded exact declaration/nominal body checks; closed cells, eager actual order, original pure scalar/call/acyclic/depth rules and all private-template caps remain. Equal bounds do not merge nominals.",
+          "interface": "Separate schemes metadata and Source-only selected scheme API; authored body once in context; generated instances retain exact requests. Header fingerprints are distinct from complete Source/dependency body revisions. Original schemes/workers native S_ENTRY; concrete wrapper native ABI unchanged.",
+          "limits": "No public compiled-package/interface/archive scheme transport, provider/effect/owner/host/view/record/outcome generic permission, Core IR/ABI/grant/native proof or new performance/token claim. Historical private fields and evidence preserved verbatim; qualification counts pending explicit reviewed guide.",
+          "implementation_revision": "c7028d69614c3e241ed25ca941c9feb6ac328112"
         }
       },
       "title": "Public contracts are closed",
@@ -6054,6 +6102,22 @@
         "implementation_revision": "45a7fc26f79e34d4e54a24b43fee9229e38d66a4",
         "evidence": "docs/research/results/private-template-auxiliaries-linux-20261117.json",
         "native_archive_evidence": "docs/research/results/private-template-auxiliary-native-archive-linux-20261117.json"
+      },
+      "public_source_schemes": {
+        "status": "qualification-in-explicitly-reviewed-guide",
+        "rule": "S-INFER-003",
+        "design": "surface/design/public-numeric-schemes.md",
+        "guide": "surface/tests/inference/public-numeric-schemes/QUALIFIED.md",
+        "cases": "surface/tests/inference/public-numeric-schemes/CASES.json",
+        "adoption": "surface/tests/inference/public-numeric-schemes/ADOPTION.json",
+        "provider_adoption": "surface/tests/inference/public-numeric-schemes/PROVIDER-ADOPTION.json",
+        "packet_revision": "2004ff8cf589691baee396163811b42b2cd8a9bc",
+        "scope": "Canonically public Source-only one-NumericDomain-binder schemes; explicit value T or closed public Bool/numeric auxiliaries, exact T result. Imported Source graph reuse and caller-private exact instances behind concrete wrappers.",
+        "deferred": "Unused public scheme dependent body typing is explicitly deferred only after lexical/name/assignment/scope/closed-annotation/call/visibility/purity/cycle preflight; unused private templates still refuse. No representative-domain guess or universal body proof.",
+        "instances": "Every demanded exact declaration/nominal body checks; closed cells, eager actual order, original pure scalar/call/acyclic/depth rules and all private-template caps remain. Equal bounds do not merge nominals.",
+        "interface": "Separate schemes metadata and Source-only selected scheme API; authored body once in context; generated instances retain exact requests. Header fingerprints are distinct from complete Source/dependency body revisions. Original schemes/workers native S_ENTRY; concrete wrapper native ABI unchanged.",
+        "limits": "No public compiled-package/interface/archive scheme transport, provider/effect/owner/host/view/record/outcome generic permission, Core IR/ABI/grant/native proof or new performance/token claim. Historical private fields and evidence preserved verbatim; qualification counts pending explicit reviewed guide.",
+        "implementation_revision": "c7028d69614c3e241ed25ca941c9feb6ac328112"
       }
     },
     "id": "scalar-0",
