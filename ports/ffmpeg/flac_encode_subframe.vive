@@ -63,10 +63,7 @@ private fn enc_sums(src, stride mode unit n) -> s0 s1 s2 s3 s4
     b = a - h1
     c = b - h2
     d = c - h3
-    h0 = x
-    h1 = a
-    h2 = b
-    h3 = c
+    h0, h1, h2, h3 = x, a, b, c
     invoke enc_fold(x) ?
     z0 += x
     select.le(z0, x, 0xfffffffe, z0, 0x8000000000000000)
@@ -122,10 +119,7 @@ private fn enc_next(x order, edit h0 h1 h2 h3) -> z
   b = a - h1
   c = b - h2
   d = c - h3
-  h0 = x
-  h1 = a
-  h2 = b
-  h3 = c
+  h0, h1, h2, h3 = x, a, b, c
   static for (offset, source, target) in [(0, x, a), (2, b, z), (3, c, z), (4, d, z)]
     select.eq(z, order, offset, source, target)
   enc_fold(z) else impossible
@@ -162,21 +156,16 @@ private fn enc_exact(src, stride mode unit n width order rice) -> bits
 fn flac_encode_plan(src, stride mode unit n width) -> kind rice lower bits
   enc_sums(..) ?
   if s1 == 0
-    kind = 0
-    rice = 0
+    kind, rice = 0, 0
     bits = width + 8
     lower = bits
     return
   best = n * width + 8
-  choice = 1
-  k = 0
+  choice, k = 1, 0
   static for (offset, source) in [(0, s0), (1, s1), (2, s2), (3, s3), (4, s4)]
     order = offset
     enc_consider(.., source, best, choice, k) ?
-  kind = choice
-  rice = k
-  bits = best
-  lower = best
+  kind, rice, bits, lower = choice, k, best, best
   guard choice >= 8, k != 0 else done
   # The quotient of the sum overestimates the sum of the quotients by 0..(N-1).
   # N is the number of residuals, so this also covers a single residual.
@@ -190,8 +179,7 @@ fn flac_encode_resolve(src, stride mode unit n width kind rice, edit lower bits)
   if lower != bits
     order = kind - 8
     enc_exact(.., actual) ?
-    lower = actual
-    bits = actual
+    lower, bits = actual, actual
 
 fn flac_encode_subframe(src, edit dst:mutbytes, edit pos, stride mode unit n width kind rice)
   let x z
@@ -199,8 +187,7 @@ fn flac_encode_subframe(src, edit dst:mutbytes, edit pos, stride mode unit n wid
   field = 8
   on fail goto failed
   bits_write(.., field, header) ?
-  i = 0
-  at = 0
+  i, at = 0, 0
   if kind == 0
     enc_sample(.., x) ?
     bits_write(.., x) -> done, failed
@@ -225,8 +212,7 @@ fn flac_encode_subframe(src, edit dst:mutbytes, edit pos, stride mode unit n wid
     at += stride
   # The Rice parameter occupies four bits for method 0 or five for method 1.
   if rice <= 14
-    field = 10
-    header = rice
+    field, header = 10, rice
     goto emit_rice
   field = 11
   header = rice + 512

@@ -30,8 +30,7 @@ fn mp3_quantized(src row:bytes, start limit, edit work out:mutbytes) -> terms co
     n = field.len
     guard 1152 <= n
   guard start <= limit
-  pos = limit
-  width = 0
+  pos, width = limit, 0
   invoke bits_read_bounded(src, pos, limit, width, _) ?
   big = row.u16le[2]
   guard big <= 288
@@ -42,8 +41,7 @@ fn mp3_quantized(src row:bytes, start limit, edit work out:mutbytes) -> terms co
   guard q < 2
   read row[20] u16le(r0, r1, r2)
   guard (r0 +% r1 +% r2) == big
-  at = 0
-  pos = start
+  at, pos = 0, start
   static for (source, target) in [(b0, r0), (b1, r1), (b2, r2)]
     mp3_pairs(src, edit pos, limit, source, edit target, work, edit at)?
   quads:

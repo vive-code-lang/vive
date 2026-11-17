@@ -9,8 +9,7 @@ places src:bytes
 # A pair symbol is its two unsigned magnitude nibbles; book 32/33 instead
 # returns a four-bit count1 presence mask. pos is committed only at the leaf.
 private fn mp3_huff_tree(src, edit pos, limit book) -> symbol
-  at = pos
-  node = book
+  at, node = pos, book
   invoke mp3_huff_root(node) ?
   width = 0
   bit = bits_read_bounded(src, edit at, limit, width)?
@@ -44,8 +43,7 @@ private fn mp3_signed_magnitude(src, edit pos, limit linbits, edit magnitude) ->
   guard sign != 0 else done
   magnitude = 0 -% magnitude
   done:
-  pos = at
-  signed = magnitude
+  pos, signed = at, magnitude
 
 # Decode the complete pair, preserving all public scalar outputs on refusal.
 fn mp3_huff_pair(src, start limit book) -> next x y
@@ -68,10 +66,7 @@ fn mp3_huff_quad(src, start limit book) -> next values
   table = book +% 32
   pos = start
   raw = mp3_huff_tree(src, edit pos, limit, table)?
-  mask = 8
-  shift = 0
-  width = 1
-  word = 0
+  mask, shift, width, word = 8, 0, 1, 0
   repeat
     if raw & mask != 0
       sign = bits_read_bounded(src, edit pos, limit, width)?

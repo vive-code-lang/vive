@@ -32,8 +32,7 @@ places: word
 # For a missing radix the digit is zero and the quotient stays in sf.
 private fn mp3_lsf_widths(edit sf class) -> packed
   invoke mp3_lsf_radices(class) ?
-  widths = 0
-  steps = 3
+  widths, steps = 0, 3
   repeat
     radix = class & 15
     digit = 0
@@ -61,8 +60,7 @@ private fn mp3_lsf_plan(edit sf, intensity block mixed) -> counts widths pre
       class = 1
       goto group
     sf -%= 500
-    class = 2
-    flag = 1
+    class, flag = 2, 1
     goto group
   sf >>= 1
   if sf < 180
@@ -95,13 +93,11 @@ private fn mp3_mpeg1_plan(edit sf, block mixed) -> counts widths span
   low *%= 0x11
   high *%= 0x1100
   widths = low +% high
-  counts = 0x05050506
-  span = 22
+  counts, span = 0x05050506, 22
 
 # Count only transmitted bits. SCFSI group bits run from MSB to LSB.
 private fn mp3_sf_bits(edit counts widths copy) -> bits
-  sum = 0
-  step = 4
+  sum, step = 0, 4
   repeat
     if !(copy & 8)
       n = counts & 255
@@ -129,9 +125,7 @@ private fn mp3_sf_plan(lsf, edit sf, block mixed scfsi intensity initial) -> cou
   c, w, flag = mp3_lsf_plan(edit sf, intensity, block, mixed)?
   s = 40
   budget:
-  costC = c
-  costW = w
-  costM = mask
+  costC, costW, costM = c, w, mask
   cost = mp3_sf_bits(edit costC, edit costW, edit costM)?
   return c, w, s, flag, mask, cost
 
@@ -160,8 +154,7 @@ fn mp3_scalefactors(src prev:bytes, dst:mutbytes, edit pos, part lsf, edit sf, b
   width = 0
   value = bits_read_bounded(src, edit end, limit, width)?
   drop(value)
-  at = 0
-  groups = 4
+  at, groups = 0, 4
   repeat
     remaining = counts & 255
     guard remaining != 0 else advance

@@ -35,14 +35,10 @@ private fn emit_sample(side:bytes, edit dst:mutbytes, at mode extension big, edi
     value = sample
     wv_clip_shift(edit value, hybrid, minimum, maximum, post)?
     goto store
-  effective = shift
-  low = minimum
-  high = maximum
-  aligned = post
+  effective, low, high, aligned = shift, minimum, maximum, post
   value, after, crc = wv_integer_sample(side, edit cursor, limit, edit sample, extra, width, mask_and, mask_or, edit effective, hybrid, edit low, edit high, edit aligned, flags, edit checksum)?
   output:
-  cursor = after
-  checksum = crc
+  cursor, checksum = after, crc
   store:
   store_sample(edit dst, at, mode, big, value)?
 
@@ -66,15 +62,13 @@ fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, s
   extension = extra | extra_width | shift
   reconstruct = extension | post | hybrid
   select.eq(reconstruct, mode, 2, 1, reconstruct)
-  lower = minimum
-  upper = maximum
+  lower, upper = minimum, maximum
   if extension == 0
     declared = flags >> 13 & 31
     wv_shift_bounds(edit lower, edit upper, declared)?
   primary = 0
   select.eq(secondary, extra, 0, 0, 32)
-  crc = 0xffffffff
-  crc2 = 0xffffffff
+  crc, crc2 = 0xffffffff, 0xffffffff
   static for field in [count, offset, pos, code, rem, first, other]
     field = 0
   loop:
@@ -129,8 +123,7 @@ fn wv_pcm_unpack(data side:bytes, edit entropy prediction left right:mutbytes, s
   other = stereo | explode
   guard other == 0 -> done, invalid
   too_large:
-  first = l
-  other = r
+  first, other = l, r
   code |= 16
   invalid:
   code |= 1

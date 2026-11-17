@@ -70,8 +70,7 @@ fn wv_integer_sample(src, edit position, limit, edit sample, extra width mask_an
   if hybrid != 0
     wv_shift_bounds(edit minimum, edit maximum, declared)?
   wv_clip_shift(edit v, hybrid, minimum, maximum, post)?
-  value = v
-  next = position
+  value, next = v, position
   crc = checksum & 0xffffffff
 
 fn wv_float_sample(src, edit position, limit cap padding, edit sample, extra flags scale max_exp, edit checksum) -> value next crc
@@ -96,8 +95,7 @@ fn wv_float_sample(src, edit position, limit cap padding, edit sample, extra fla
           goto reduce
         exp &= 255
         goto trim
-      exp = 255
-      v = 0
+      exp, v = 255, 0
       wv_field(.., 1, cap, bits) ?
       guard bits != 0 else commit
       drop(bits)
@@ -132,9 +130,7 @@ fn wv_float_sample(src, edit position, limit cap padding, edit sample, extra fla
     trim:
     v &= 0x007fffff
     goto commit
-  sign = 0
-  exp = 0
-  v = 0
+  sign, exp, v = 0, 0, 0
   guard extra != 0 else commit
   guard flags & 8 != 0 else commit
   wv_field(.., 1, cap, bits) ?
@@ -164,6 +160,5 @@ fn wv_float_sample(src, edit position, limit cap padding, edit sample, extra fla
   next = position
   return
   missing:
-  value = 0
-  next = start
+  value, next = 0, start
   crc = checksum & 0xffffffff

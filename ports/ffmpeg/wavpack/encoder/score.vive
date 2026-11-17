@@ -31,8 +31,7 @@ fn wv_search_score(left right:bytes, samples channels, edit limit, big) -> resul
   size = left.len
   guard bytes <= size
   limit &= 0xffffffff
-  sum = 0
-  at = 0
+  sum, at = 0, 0
   guard channels != 1 else mono
   guard channels == 2
   size = right.len

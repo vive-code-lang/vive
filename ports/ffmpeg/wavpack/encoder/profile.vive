@@ -50,5 +50,4 @@ fn wv_encoder_profile(channels rate requested level previous:word) -> frames set
   bad_rate:
   problem = 3
   refuse:
-  frames = requested
-  settings = previous
+  frames, settings = requested, previous

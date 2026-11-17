@@ -47,8 +47,7 @@ private fn read_metadata(data, start, edit rate factor count mask)
     if key == 13
       channels, speakers, consumed, known = wv_channel_fields(data, at, size, mask)?
       guard known == 1
-      count = channels
-      mask = speakers
+      count, mask = channels, speakers
       drop channels, speakers, consumed, known
       goto advance
     if key == 14
@@ -82,8 +81,7 @@ fn wv_file_parameters(data, body first flags, edit prev_rate prev_count prev_mas
   select.eq(mask, mode, 0, 3, 4)
   multi = flags & 0x1800
   if multi != 0x1800
-    count = prev_count
-    mask = prev_mask
+    count, mask = prev_count, prev_mask
   rate = flags >> 23 & 15
   wv_standard_rate(edit rate)?
   guard first != 0 else resolve

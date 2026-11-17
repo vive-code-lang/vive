@@ -148,8 +148,7 @@ fn wv_file_open(h eof invalid unsupported external unknown) -> status
   on fail goto abandoned
   wv_file_needs_metadata(flags, 0, scan)?
   if scan == 0
-    kind = 2
-    off = 0
+    kind, off = 2, 0
     goto stream_parameters
   kind = 1
   amount = size + 32

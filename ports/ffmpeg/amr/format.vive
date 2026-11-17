@@ -17,9 +17,7 @@ private fn raw_probe(src, wide) -> score
   n = src.len
   limit = 9 +% wide
   base = wide <<% 4
-  pos = 0
-  valid = 0
-  invalid = 0
+  pos, valid, invalid = 0, 0, 0
   frame:
   guard pos < n else tally
   toc = src[pos]
@@ -88,25 +86,20 @@ fn amr_header(src, read) -> kind channels back valid
     guard matched != 1 else nb_multi
     invoke ascii_prefix(src, 0, "#!AMR-WB_MC1.0\n", 0, matched) ? #!AMR-WB_MC1.0\n" 0 matched ?
     guard matched == 1 -> wb_multi, unknown
-  kind = 0
-  used = 6
+  kind, used = 0, 6
   goto mono
   wb:
-  kind = 1
-  used = 9
+  kind, used = 1, 9
   mono:
-  channels = 1
-  valid = 1
+  channels, valid = 1, 1
   goto rewind
   nb_multi:
   bytes.read(channels, src, 12, u32le) else unknown
-  kind = 2
-  used = 16
+  kind, used = 2, 16
   goto count
   wb_multi:
   bytes.read(channels, src, 15, u32le) else unknown
-  kind = 3
-  used = 19
+  kind, used = 3, 19
   count:
   valid = 0
   guard channels != 0 else rewind

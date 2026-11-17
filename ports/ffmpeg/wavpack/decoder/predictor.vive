@@ -112,8 +112,7 @@ private fn decorrelate(edit pass:mutbytes, pos stereo narrow, edit left right)
   cross:
   l, r = crossed(edit pass, term, delta, narrow, left, right)?
   save:
-  left = l
-  right = r
+  left, right = l, r
 
 private fn absolute32(value) -> result
   sar(result, value, 0, 32)
@@ -139,8 +138,7 @@ fn wv_predict(edit state, terms pos stereo narrow joint left right checksum) -> 
     if terms == 0
       x = 0
     sum_crc = checksum * 3 + x & 0xffffffff
-    y = 0
-    accepted = 1
+    y, accepted = 0, 1
     goto publish
   if narrow != 0
     a = absolute32(x)?
@@ -154,7 +152,6 @@ fn wv_predict(edit state, terms pos stereo narrow joint left right checksum) -> 
   accepted = 1
   goto publish
   too_large:
-  sum_crc = checksum
-  accepted = 0
+  sum_crc, accepted = checksum, 0
   publish:
   return x, y, sum_crc, accepted

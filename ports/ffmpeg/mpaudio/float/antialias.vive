@@ -42,13 +42,10 @@ fn mp3_antialias_float(edit hybrid:mutbytes, scratch:mutbytes, block mixed big) 
   bound = count << 6
   n = scratch.len
   guard bound <= n
-  band = 0
-  base = 72
-  at = 0
+  band, base, at = 0, 72, 0
   repeat
     left = base - 4
-    right = base
-    j = 0
+    right, j = base, 0
     repeat
       aa_float_read(hybrid, left, big, x)?
       aa_float_read(hybrid, right, big, y)?
@@ -67,13 +64,10 @@ fn mp3_antialias_float(edit hybrid:mutbytes, scratch:mutbytes, block mixed big) 
     base += 72
     band += 1
   until band >= count
-  band = 0
-  base = 72
-  at = 0
+  band, base, at = 0, 72, 0
   repeat
     left = base - 4
-    right = base
-    j = 0
+    right, j = base, 0
     repeat
       static for field in [lo, hi]
         read scratch[edit at] u32le(field)

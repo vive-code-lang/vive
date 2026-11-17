@@ -9,8 +9,7 @@ places: word
 # of bytes still needed, including the zero-byte carry at an exact boundary.
 private fn amr_frame_plan(src:bytes, wide channels start saved complete missing) -> next channel carry duration
   n = src.len
-  cursor = start
-  remaining = saved
+  cursor, remaining = start, saved
   if complete != 0
     offset = n
     goto done
@@ -50,9 +49,7 @@ private fn amr_frame_plan(src:bytes, wide channels start saved complete missing)
   layout_changed:
   divmod(quotient, cursor, cursor, channels) else wrap
   done:
-  next = offset
-  channel = cursor
-  carry = remaining
+  next, channel, carry = offset, cursor, remaining
   select.eq(duration, wide, 0, 160, 320)
 
 private fn amr_running_rate(size total count) -> sum blocks rate
@@ -60,8 +57,7 @@ private fn amr_running_rate(size total count) -> sum blocks rate
   bytes = total +% size
   frames = count +% 1
   rate = (bytes / frames) *% 400
-  sum = bytes
-  blocks = frames
+  sum, blocks = bytes, frames
 
 # The first three little-endian words return the offset, duration and bitrate.
 # The remaining four belong to Vive: channel, carry, accumulated bytes, frames.

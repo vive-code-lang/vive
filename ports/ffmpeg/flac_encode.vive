@@ -13,8 +13,7 @@ arithmetic wrapping
 private fn enc_number_size(number) -> size
   if number < 128
     return 1
-  n = 2
-  limit = 2048
+  n, limit = 2, 2048
   while number >= limit
     limit <<= 5
     n += 1
@@ -56,8 +55,7 @@ private fn enc_rate(rate) -> code width payload
   if rate == 96000
     code = 11
     known:
-    width = 0
-    payload = 0
+    width, payload = 0, 0
     return
   unit = 1000
   divmod(q, r, rate, unit) ?
@@ -137,11 +135,7 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   if requested == 0
     guard channels <= 2 -> pair, many
   guard channels == 2
-  assignment = requested
-  modeA = 0
-  modeB = 1
-  widthA = bps
-  widthB = bps
+  assignment, modeA, modeB, widthA, widthB = requested, 0, 1, bps, bps
   guard requested != 1 else plan_pair
   if requested != 8
     guard requested != 9 else right_side
@@ -158,19 +152,14 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   flac_encode_plan(pcm, stride, modeB, unit, count, widthB, kindB, riceB, lowB, bitsB)?
   goto measured
   pair:
-  modeA = 0
-  widthA = bps
+  modeA, widthA = 0, bps
   flac_encode_plan(pcm, stride, modeA, unit, count, widthA, kindA, riceA, lowA, bitsA)?
-  modeB = 1
-  widthB = bps
+  modeB, widthB = 1, bps
   static for field in [kindB, riceB, bitsB, lowB, assignment]
     field = 0
   guard channels != 1 else measured
   flac_encode_plan(pcm, stride, modeB, unit, count, widthB, .., low, bits) ?
-  kindB = kind
-  riceB = rice
-  bitsB = bits
-  lowB = low
+  kindB, riceB, bitsB, lowB = kind, rice, bits, low
   drop low, kind, rice, bits
   modeB = 8
   widthB = bps +% 1
@@ -179,22 +168,15 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   # rule keeps the independent right channel on equal exact sizes.
   if bits >= lowB
     guard bitsB > low else independent
-    rightMode = 1
-    rightWidth = bps
+    rightMode, rightWidth = 1, bps
     invoke flac_encode_resolve(pcm, stride, rightMode, unit, count, rightWidth, kindB, riceB, lowB, bitsB) ?
     guard bitsB > low else independent
     flac_encode_resolve(pcm, stride, modeB, unit, count, widthB, .., low, bits) ?
     guard bits < bitsB else independent
-  assignment = 8
-  kindB = kind
-  riceB = rice
-  bitsB = bits
-  lowB = low
+  assignment, kindB, riceB, bitsB, lowB = 8, kind, rice, bits, low
   goto measured
   independent:
-  assignment = 1
-  modeB = 1
-  widthB = bps
+  assignment, modeB, widthB = 1, 1, bps
   measured:
   pos = header <<% 3
   tried = 0
@@ -221,9 +203,7 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   # Keep each selected kind and Rice parameter in one of eight slots within
   # two scalar words. Interleaved input is read directly; no plane is copied.
   assignment = channels -% 1
-  modeA = 0
-  kinds = 0
-  rices = 0
+  modeA, kinds, rices = 0, 0, 0
   pos = header <<% 3
   total = pos
   repeat
@@ -262,8 +242,7 @@ fn flac_encode_frame_mode(pcm, edit dst, channels rate bps count number requeste
   total = footer +% 2
   start = 0
   flac_crc16(dst, start, footer, zero, crc)?
-  n = footer
-  pad = 2
+  n, pad = footer, 2
   invoke enc_extra(dst, n, pad, crc) ?
   return needed, total
 

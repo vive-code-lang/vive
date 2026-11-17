@@ -9,8 +9,7 @@ places: word
 # use the values reconstructed by a WavPack decoder, just as the reader does.
 private fn entropy_channel(dst:mutbytes, at, edit state:mutbytes, big)
   let median
-  offset = 0
-  pos = at
+  offset, pos = 0, at
   while offset < 12
     read_u32_order(state, .., median) ?
     packed = wv_log2(median)?

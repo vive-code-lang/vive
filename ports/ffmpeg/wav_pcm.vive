@@ -20,8 +20,7 @@ fn wav_pcm_convert(src:bytes, dst:mutbytes, src_bits dst_bits) -> written
   guard samples <= slots
   src_shift = 32 - src_bits
   dst_shift = 32 - dst_bits
-  from = 0
-  to = 0
+  from, to = 0, 0
   while from != n
     if src_width == 1
       sample = src[from]

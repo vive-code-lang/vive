@@ -42,6 +42,5 @@ fn mp3_join(previous frame:bytes, mainAt back, edit joined following:mutbytes) -
   invoke mp3_copy(previous[oldStart,takeOld], following[0,takeOld], copy) ?
   drop(copy)
   invoke mp3_copy(frame[newStart,takeNew], following[takeOld,takeNew], result) ?
-  kept = retain
-  size = sum
+  kept, size = retain, sum
   missing = back - want

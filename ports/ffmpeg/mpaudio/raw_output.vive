@@ -15,9 +15,7 @@ fn mp3_pcm_channels(src:bytes, dst:mutbytes, samples sourceChannels targetChanne
   bytes = samples * outUnit
   n = dst.len
   guard bytes <= n
-  pos = 0
-  at = 0
-  used = 0
+  pos, at, used = 0, 0, 0
   while used < samples
     left = src.u16le[pos]
     if sourceChannels == targetChannels

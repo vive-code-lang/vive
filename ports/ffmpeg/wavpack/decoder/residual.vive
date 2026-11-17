@@ -149,14 +149,12 @@ private fn wv_range(edit channel, symbol) -> base addition
   select.eq(up, symbol, 0, 0, 1)
   median(channel, 0, up, m0)?
   if symbol == 0
-    low = 0
-    span = m0
+    low, span = 0, m0
     goto end
   select.eq(up, symbol, 1, 0, 1)
   median(channel, 1, up, m1)?
   if symbol == 1
-    low = m0
-    span = m1
+    low, span = m0, m1
     goto end
   select.eq(up, symbol, 2, 0, 1)
   median(channel, 2, up, m2)?
@@ -279,10 +277,8 @@ fn wv_residual(data, edit state, start limit channel stereo hybrid hybrid_rate:w
   range:
   decode_channel(data, state[at,28], ..) ?
   publish:
-  next = pos
-  last = 0
+  next, last = pos, 0
   return
   stop:
-  sample = 0
-  next = pos
+  sample, next = 0, pos
   select.lt(last, pos, limit, 1, 3)

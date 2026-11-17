@@ -25,12 +25,10 @@ places data:bytes
 
 private fn term_list(job, data, edit pred:mutbytes, edit terms present)
   wv_term_fields(data, pred, count) else invalid
-  terms = count
-  present = 1
+  terms, present = count, 1
   goto store
   invalid:
-  terms = 0
-  present = 0
+  terms, present = 0, 0
   invoke trace(job, 4, 0, 0) ?
   store:
   terms_state(..) ?
@@ -51,10 +49,7 @@ static for (kind, value) in [(weight, 5), (history, 6)]
 private fn integer_record(job, data, edit bits shift mask_and mask_or)
   let b s a o why detail
   b, s, a, o, why, detail = wv_integer_fields(data, bits, shift, mask_and, mask_or)?
-  bits = b
-  shift = s
-  mask_and = a
-  mask_or = o
+  bits, shift, mask_and, mask_or = b, s, a, o
   int_state(..) ?
   if why != 0
     event = why +% 8
@@ -63,10 +58,7 @@ private fn integer_record(job, data, edit bits shift mask_and mask_or)
 private fn float_record(job, data, edit flags shift max_exp ready)
   let f s m r why detail
   f, s, m, r, why, detail = wv_float_fields(data, flags, shift, max_exp, ready)?
-  flags = f
-  shift = s
-  max_exp = m
-  ready = r
+  flags, shift, max_exp, ready = f, s, m, r
   float_state(..) ?
   if why != 0
     event = why +% 11
@@ -90,10 +82,7 @@ fn wv_scan_fields(job, data, edit pred entropy:mutbytes, logical stereo hybrid b
   at = 12
   static for field in [terms, got_terms, got_weight, got_history, got_entropy, got_hybrid, got_float, got_pcm, got_dsd, got_extra, bits, shift, mask_and, mask_or, chan, speakers, rate]
     field = 0
-  multiply = 1
-  kind = 0
-  extra_size = 0
-  rc = 0
+  multiply, kind, extra_size, rc = 1, 0, 0, 0
   record:
   guard at < logical else admitted
   wv_record(data[0,logical], at, raw, begin, .., code) ?
@@ -159,16 +148,14 @@ fn wv_scan_fields(job, data, edit pred entropy:mutbytes, logical stereo hybrid b
   drop(c)
   invoke install_correction(job, extent, crc) ?
   drop extent, crc
-  got_extra = 1
-  extra_size = size
+  got_extra, extra_size = 1, size
   goto advance
   short_correction:
   invoke trace(job, 14, size, 0) ?
   goto advance
   channel:
   wv_channel_info(data[begin,size], speakers, c, flag, detail, why) else channel_error
-  chan = c
-  speakers = flag
+  chan, speakers = c, flag
   drop c, flag, detail
   if why == 0
     invoke trace(job, 16, size, 0) ?
@@ -180,8 +167,7 @@ fn wv_scan_fields(job, data, edit pred entropy:mutbytes, logical stereo hybrid b
   one_bit:
   wv_dsd_fields(data[begin,size], c, flag, why)?
   if why == 0
-    multiply = c
-    kind = flag
+    multiply, kind = c, flag
     drop c, flag, why
     value = begin + 2
     expected = size - 2

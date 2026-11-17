@@ -37,8 +37,7 @@ fn mp3_hybrid_frame(packet quant side first second small shifts mantissas wins:b
   mode = raw >> 6 & 3
   select.eq(grs, lsf, 0, 2, 1)
   guard concealedRows <= (grs *% channels)
-  big = 0
-  gr = 0
+  big, gr = 0, 0
   repeat
     row = gr *% channels
     sideAt = row *% 32
@@ -103,8 +102,7 @@ private fn mp3_synth_channel(bands:bytes, edit ring tmp pcm:mutbytes, slots chan
     dstAt = slot << 5
     dstAt = dstAt * channels + ch << 1
     mp3_synth_fixed(bands[srcAt,128], ring, tmp, pcm[dstAt,span], offset, dither, channels, ..) ?
-    offset = next
-    dither = residual
+    offset, dither = next, residual
     drop next, residual
     slot += 1
   until slot >= slots
@@ -113,11 +111,7 @@ fn mp3_pcm_frame(sbL sbR:bytes, edit ringL ringR tmp pcm:mutbytes, groups channe
   static for field in [groups, channels]
     guard 1 <= field, field <= 2
   slots = groups * 18
-  ch = 0
-  big = 0
-  left = offsetL
-  right = offsetR
-  carry = dither
+  ch, big, left, right, carry = 0, 0, offsetL, offsetR, dither
   mp3_synth_channel(sbL, edit ringL, edit tmp, edit pcm, slots, channels, ch, edit left, edit carry, big)?
   if channels != 1
     ch = 1

@@ -40,8 +40,7 @@ private fn flac_rice_partition(src, edit pos, param first stop, edit samples)
   mask -%= 1
   restart:
   next = pos >> 3
-  cache = 0
-  held = 0
+  cache, held = 0, 0
   used = pos & 7
   guard used != 0 else load
   read src[edit next] u8(cache)
@@ -125,8 +124,7 @@ private fn flac_residual(src, edit pos, count order, edit samples)
   # FFmpeg also writes an empty first partition when its size equals the
   # predictor order. Its parameter (and literal width if escaped) is present.
   guard order <= part_size
-  i = order
-  end_pos = part_size
+  i, end_pos = order, part_size
   partition:
   param = bits_read(src, edit pos, param_bits)?
   if param == escape
@@ -246,14 +244,7 @@ private fn flac_lpc_short: lpc_signature
     drop(residual)
     guard (sum + bias) < span_size
     samples[i] = sum
-    w7 = w6
-    w6 = w5
-    w5 = w4
-    w4 = w3
-    w3 = w2
-    w2 = w1
-    w1 = w0
-    w0 = sum
+    w7, w6, w5, w4, w3, w2, w1, w0 = w6, w5, w4, w3, w2, w1, w0, sum
     i += 1
 
 private fn flac_lpc_predict: lpc_signature
@@ -263,9 +254,7 @@ private fn flac_lpc_predict: lpc_signature
     flac_lpc_short(..) -> done, invalid
   i = order
   while i < count
-    j = 0
-    prev = i
-    sum = 0
+    j, prev, sum = 0, i, 0
     repeat
       prev -= 1
       coeff = coeffs[j]?
@@ -321,8 +310,7 @@ fn flac_subframe(edit src, edit pos, count bps, edit samples)
   guard 1 <= count, count <= 65535, 1 <= bps, bps <= 33
   capacity = samples.len
   guard count <= capacity
-  p = pos
-  field = 8
+  p, field = pos, 8
   head = bits_read(src, edit p, field)?
   guard head < 128
   kind = head >> 1

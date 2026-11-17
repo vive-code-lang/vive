@@ -71,9 +71,7 @@ fn mp3_stream_tag(src:bytes, seekable remaining, info:mutbytes) -> skip
   read src[46] u32be(declared, frames)
   kind = 3
   totals:
-  ahead = 0
-  discard = 0
-  duration = 0
+  ahead, discard, duration = 0, 0, 0
   if tagged != 0
     ahead = delay +% 529
   total = frames *% spf
@@ -124,8 +122,7 @@ fn mp3_clock(samples rate) -> ticks
 fn mp3_parser_clock(packet:bytes, samples rate prior waiting duration tick) -> shape nextWait active following
   guard waiting <= 3
   header = (packet.u32be[0]) & 0xfffe0c00
-  wait = waiting
-  frame = duration
+  wait, frame = waiting, duration
   guard prior != 0 else confirmed
   if header != prior
     wait = 3
@@ -137,7 +134,5 @@ fn mp3_parser_clock(packet:bytes, samples rate prior waiting duration tick) -> s
   frame = clock
   advance:
   guard frame <= (0xffffffffffffffff - tick)
-  shape = header
-  nextWait = wait
-  active = frame
+  shape, nextWait, active = header, wait, frame
   following = tick + frame

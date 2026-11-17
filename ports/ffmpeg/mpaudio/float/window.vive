@@ -11,9 +11,7 @@ arithmetic wrapping
 private fn dot8(history dct win:bytes, p w step subtract initial) -> result
   let x y prod sum:f32
   fp.from_bits(sum, initial) ?
-  pos = p
-  coeff = w
-  i = 0
+  pos, coeff, i = p, w, 0
   repeat
     at = pos << 2
     if pos < 32
@@ -44,13 +42,7 @@ private fn store_sample(pcm:mutbytes, sample word)
 # in their treatment of signed zero on the first sample.
 fn mp3_float_window(history dct win:bytes, edit pcm:mutbytes, path dither) -> produced
   let left right out start:f32
-  plus_flag = 0
-  acc_empty = 0
-  one = 1
-  sixteen = 16
-  middle_base = 32
-  first_end = 48
-  pitch = 64
+  plus_flag, acc_empty, one, sixteen, middle_base, first_end, pitch = 0, 0, 1, 16, 32, 48, 64
   guard path <= 2
   static for (source, offset) in [(history, 2048), (dct, 128), (win, 3072), (pcm, 128)]
     n = source.len

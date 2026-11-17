@@ -17,8 +17,7 @@ fn aptx_read_header(format codec hd nomem) -> status
   new_stream(..) ?
   if stream != 0
     aptx_block_size(hd, block)?
-    channels = 2
-    start = 0
+    channels, start = 2, 0
     describe(..) ?
     return 0
   status = nomem

@@ -92,8 +92,7 @@ fn wav_format_layout(src:bytes, base size) -> tag channels rate align speakers
     at = base +% 18
     goto maybe_float
   wav_subformat(.., ch, bits, subtype, reading) ?
-  layout = reading
-  code = subtype
+  layout, code = reading, subtype
   extra -%= 22
   at = base +% 40
   maybe_float:
@@ -157,13 +156,11 @@ fn wav_demux(src:bytes, edit info:mutbytes) -> written
     guard next <= end_pos
     if kind == 0x20746d66
       guard fmt_pos == 0
-      fmt_pos = payload
-      fmt_size = size
+      fmt_pos, fmt_size = payload, size
       goto advance
     if kind == 0x61746164
       guard data_pos == 0, payload <= 0xffffffff
-      data_pos = payload
-      data_size = size
+      data_pos, data_size = payload, size
       goto advance
     guard kind == 0x74636166 else advance
     fact:

@@ -29,8 +29,7 @@ private fn mp3_reorder_band(hybrid scratch:mutbytes, edit pos width)
       field += 4
     width -= 1
   until !width
-  end = at
-  at = 0
+  end, at = at, 0
   repeat
     x = scratch.u32le[at]
     write hybrid[edit pos] u32le(x)
@@ -48,8 +47,7 @@ fn mp3_reorder(edit hybrid scratch:mutbytes, rate block mixed) -> bands
   if block == 2
     n = scratch.len
     guard 792 <= n
-    band = 0
-    pos = 0
+    band, pos = 0, 0
     if mixed != 0
       band = 3
       select.eq(pos, rate, 8, 288, 144)
@@ -110,13 +108,10 @@ fn mp3_antialias_fixed(edit hybrid:mutbytes, block mixed big) -> boundaries
   if block == 2
     total = mixed
     guard mixed != 0 else done
-  count = total
-  base = 72
+  count, base = total, 72
   repeat
     left = base - 4
-    right = base
-    j = 0
-    i = 0
+    right, j, i = base, 0, 0
     repeat
       mp3_native_read(hybrid, left, ..) ?
       mp3_native_read(hybrid, right, big, y)?

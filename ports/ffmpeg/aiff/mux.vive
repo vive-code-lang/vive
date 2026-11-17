@@ -73,9 +73,7 @@ fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout
   guard form <= 0xffffffff
   sound = payload + 8
   if known != 1
-    form = 0
-    frames = 0
-    sound = 0
+    form, frames, sound = 0, 0, 0
   bytes.write(dst, AiffForm.id, 0x464f524d) ?
   bytes.write(dst, AiffForm.size, form) ?
   bytes.write(dst, AiffForm.kind, version) ?
@@ -106,8 +104,7 @@ fn aiff_header(edit dst, tags:bytes, codec channels rate preferred source_layout
     write dst[edit pos] u32be(source)
     dst.u16be[pos] = target
   pos += 2
-  exp = 16446
-  mant = rate
+  exp, mant = 16446, rate
   while 0x8000000000000000 > mant
     mant <<= 1
     exp -= 1
