@@ -1,0 +1,46 @@
+--- a/configure
++++ b/configure
+@@ -265,4 +265,5 @@
+   --enable-libopus         enable Opus de/encoding via libopus [no]
+   --enable-libplacebo      enable libplacebo library [no]
++  --enable-libvive-rectangle use Surface strided rectangle stores [no]
+   --enable-libpulse        enable Pulseaudio input via libpulse [no]
+   --enable-libqrencode     enable QR encode generation via libqrencode [no]
+@@ -2073,4 +2074,5 @@
+     libopus
+     libplacebo
++    libvive_rectangle
+     libpulse
+     libqrencode
+@@ -7357,4 +7359,6 @@
+ }
+ enabled libplacebo        && require_pkg_config libplacebo "libplacebo >= 5.229.0" libplacebo/vulkan.h pl_vulkan_create
++enabled libvive_rectangle && { require libvive_rectangle vive_rectangle.h vive_ff_rectangle_fill -lvive_rectangle;
++    avcodec_extralibs="$avcodec_extralibs libvive_rectangle_extralibs"; }
+ enabled libpulse          && require_pkg_config libpulse libpulse pulse/pulseaudio.h pa_context_new
+ enabled libqrencode       && require_pkg_config libqrencode libqrencode qrencode.h QRcode_encodeString
+--- a/libavcodec/rectangle.h
++++ b/libavcodec/rectangle.h
+@@ -33,4 +33,8 @@
+ #include "libavutil/avassert.h"
+ 
++#if CONFIG_LIBVIVE_RECTANGLE
++#include <rectangle_adapter.h>
++#endif
++
+ /**
+  * fill a rectangle.
+@@ -49,4 +53,7 @@
+     av_assert2((((uintptr_t)vp)&(FFMIN(w, 8<<(HAVE_NEON|ARCH_PPC|HAVE_MMX))-1)) == 0);
+     av_assert2((stride&(w-1))==0);
++#if CONFIG_LIBVIVE_RECTANGLE
++    ff_vive_rectangle(p, w, h, stride, val, size);
++#else
+     if(w==2){
+         const uint16_t v= size==4 ? val : val*0x0101;
+@@ -120,4 +127,5 @@
+         av_assert2(0);
+     av_assert2(h==4);
++#endif
+ }
+ 
