@@ -1,0 +1,17 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+import ../decimal.vive
+
+fn dict_integer(edit dst:mutbytes, value flags:word) -> adapted:word
+  let zero negative magnitude end:word
+  zero = 0
+  negative = 0
+  magnitude = value
+  guard value < 0x8000000000000000 -> write, sign
+  sign:
+  negative = 1
+  magnitude = zero -% value
+  write:
+  invoke ff_decimal(dst, zero, magnitude, negative, end) ?
+  dst.u8[end] = 0
+  adapted = flags & 0xfffffff7
+  return
