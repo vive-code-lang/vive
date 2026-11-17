@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg gamut cube generation, copyright 2024 Niklas Haas.
+import gamut.vive
+import tone.vive
+places: word
+arithmetic wrapping
+
+# Transfer functions are libavutil's selected double-precision API. The cube
+# stores and all subsequent color calculations use native binary32 values.
+extern c cms_eotf_call host inverse a b c -> x y z = ff_vive_cms_transfer
+
+private ambient coord_int f32.from_u32
+private ambient coord_mad f32.native_expr x0 * x1 + x2
+private ambient coord_range f32.native_expr (x0 - x1) / x2
+private ambient coord_unit f32.native_expr bits(0x3f800000) / x0
+private ambient coord_recip f32.native_expr bits(0x3f800000) / (x0 - x1)
+private ambient coord_bias f32.native_expr -x0 * x1
+
+private fn index_bits i -> result
+  let v:f32
+  invoke coord_int i v ?
+  return v.bits
+
+private fn cube_step count -> result
+  let v res:f32
+  n = count - 1
+  invoke coord_int n v ?
+  invoke coord_unit v res ?
+  return res.bits
+
+private fn project scale value offset -> result
+  let k v base res:f32
+  fp.from_bits k scale ?
+  fp.from_bits v value ?
+  fp.from_bits base offset ?
+  invoke coord_mad k v base res ?
+  return res.bits
+
+private fn coordinate scale index offset -> value
+  bits = index_bits(index)?
+  return project(scale, bits, offset)?
+
+private fn normalise low high -> scale offset
+  let lo hi gain bias:f32
+  fp.from_bits lo low ?
+  fp.from_bits hi high ?
+  invoke coord_recip hi lo gain ?
+  invoke coord_bias lo gain bias ?
+  return gain.bits, bias.bits
+
+private fn level_step low high count -> delta
+  let lo hi n step:f32
+  fp.from_bits lo low ?
+  fp.from_bits hi high ?
+  last = count - 1
+  invoke coord_int last n ?
+  invoke coord_range hi lo n step ?
+  return step.bits
+
+fn sws_cms_jobs size workers -> grain jobs
+  step = (size + workers - 1) / workers
+  return step, (size + step - 1) / step
+
+fn sws_cms_partition job jobs size slice_size pt -> input_start input_end output_start output_end
+  step = (pt + jobs - 1) / jobs
+  return min(job * slice_size, size), min((job + 1) * slice_size, size), min(job * step, pt), min((job + 1) * step, pt)
+
+private fn encode table model:bytes edit out:mutbytes, host at i p t big
+  invoke sws_cms_transform table model[180,36] 1 i p t big r g b ?
+  invoke cms_eotf_call host 1 r g b rr gg bb ?
+  invoke sws_cms_store out at rr gg bb big ?
+
+fn sws_cms_slice table model curve bounds:bytes edit input:mutbytes, edit output:mutbytes, host intent dynamic size ni nc first start big
+  src_lo, src_hi = bounds.u32(big)[0], bounds.u32(big)[4]
+  low, high = bounds.u32(big)[8], bounds.u32(big)[12]
+  black, white = bounds.u32(big)[16], bounds.u32(big)[20]
+  # 32768 / 65534 translates signed P and T into a normalized uint16.
+  neutral = 0x3f000100
+  delta = cube_step(size)?
+  normalise src_lo src_hi gain bias ?
+  at = 0
+  bz = first
+  while at < input.len
+    blue = coordinate(delta, bz, 0)?
+    for gy in 0..size
+      green = coordinate(delta, gy, 0)?
+      for rx in 0..size
+        red = coordinate(delta, rx, 0)?
+        invoke cms_eotf_call host 0 red green blue r g b ?
+        invoke sws_cms_transform table model[0,36] 0 r g b big i p t ?
+        if dynamic != 0
+          li = project(gain, i, bias)?
+          pp = project(0x3f800000, p, neutral)?
+          tt = project(0x3f800000, t, neutral)?
+          invoke sws_cms_store input at li pp tt big ?
+        else
+          sws_cms_peaks table model intent p t low high black white big sc di dc ?
+          sws_cms_tone curve intent i p t big ii ip it ?
+          sws_cms_adapt table model intent ii ip it sc di dc low high black white big oi op ot ?
+          invoke encode table model input host at oi op ot big ?
+          drop sc, di, dc, ii, ip, it, oi, op, ot
+        at += 6
+        drop r, g, b, i, p, t
+    bz += 1
+  if output.len == 0 return
+  chroma_step = cube_step(nc)?
+  light_step = level_step(low, high, ni)?
+  at = 0
+  tz = start
+  while at < output.len
+    t = coordinate(chroma_step, tz, neutral ^ 0x80000000)?
+    for py in 0..nc
+      p = coordinate(chroma_step, py, neutral ^ 0x80000000)?
+      sws_cms_peaks table model intent p t low high black white big sc di dc ?
+      for ix in 0..ni
+        i = coordinate(light_step, ix, low)?
+        sws_cms_adapt table model intent i p t sc di dc low high black white big oi op ot ?
+        invoke encode table model output host at oi op ot big ?
+        at += 6
+        drop oi, op, ot
+      drop sc, di, dc
+    tz += 1

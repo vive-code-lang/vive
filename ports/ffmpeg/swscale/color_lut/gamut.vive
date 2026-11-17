@@ -1,0 +1,373 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg RGB, LMS and IPT transforms, copyright 2024 Niklas Haas.
+places: word
+arithmetic wrapping
+
+private ambient color_dot f32.native_expr x0 * x1 + x2 * x3 + x4 * x5
+private ambient color_pq_power f32.native_expr pow(fmax(x0 * bits(0x38d1b717), bits(0x00000000)), bits(0x3e232000))
+private ambient color_pq_curve f32.native_expr pow((bits(0x3f560000) + bits(0x4196d000) * x0) / (bits(0x3f800000) + bits(0x41958000) * x0), bits(0x429db000))
+private ambient color_index f32.native_expr select(x0 < bits(0x00000000), bits(0x00000000), select(x0 > bits(0x3f800000), bits(0x3f800000), x0)) * x1
+private ambient color_mix f32.native_expr x1 * x2 + x0 * (bits(0x3f800000) - x2)
+private ambient color_sub f32.native_expr x0 - x1
+private ambient color_lms_i f32.native_expr bits(0x3ecccccd) * x0 + bits(0x3ecccccd) * x1 + bits(0x3e4ccccd) * x2
+private ambient color_lms_p f32.native_expr bits(0x408e8f5c) * x0 - bits(0x409b3b64) * x1 + bits(0x3ecac083) * x2
+private ambient color_lms_t f32.native_expr bits(0x3f4e3bcd) * x0 + bits(0x3eb6e2eb) * x1 - bits(0x3f94d6a1) * x2
+private ambient color_ipt_l f32.native_expr x0 + bits(0x3dc7d234) * x1 + bits(0x3e5226c4) * x2
+private ambient color_ipt_m f32.native_expr x0 - bits(0x3de937d2) * x1 + bits(0x3e086a0a) * x2
+private ambient color_ipt_s f32.native_expr x0 + bits(0x3d059769) * x1 - bits(0x3f2d4877) * x2
+private ambient color_outside f32.native_expr select(x0 < x1, bits(0x3f800000), select(x0 > x2, bits(0x3f800000), bits(0x00000000)))
+private ambient color_inside f32.native_expr select(x0 >= x1, select(x0 <= x2, bits(0x3f800000), bits(0x00000000)), bits(0x00000000))
+private ambient color_lower_rgb f32.native_expr x0 - bits(0x38d1b717)
+private ambient color_upper_rgb f32.native_expr x0 + bits(0x3c23d70a)
+private ambient color_add f32.native_expr x0 + x1
+private ambient color_mul f32.native_expr x0 * x1
+private ambient color_div f32.native_expr x0 / x1
+private ambient color_max f32.native_expr fmax(x0, x1)
+private ambient color_at_most f32.native_expr select(x0 <= x1, bits(0x3f800000), bits(0x00000000))
+private ambient color_greater f32.native_expr select(x0 > x1, bits(0x3f800000), bits(0x00000000))
+private ambient color_chroma f32.native_expr sqrt(x0 * x0 + x1 * x1)
+private ambient color_hue f32.native_expr atan2(x0, x1)
+private ambient color_cos f32.native_expr cos(x0)
+private ambient color_sin f32.native_expr sin(x0)
+private ambient color_mid f32.native_expr (x0 + x1) / bits(0x40000000)
+private ambient color_slide f32.native_expr x0 + x1 * x2
+private ambient color_tolerance f32.native_expr x0 * bits(0x3851b717)
+private ambient color_clip_tolerance f32.native_expr fmax(x0 * bits(0x3851b717), bits(0x33d6bf95))
+private ambient color_gamma_intensity f32.native_expr fmax((x0 - x1) / (x2 - x1), bits(0x00000000))
+private ambient color_gamma_chroma f32.native_expr x0 * pow(x1, bits(0x40400000)) * fmin(x2 / x3, bits(0x3f800000))
+private ambient color_mix_exp f32.native_expr x0 + (x1 - x0) * pow(x2, x3)
+private ambient color_soft_limit f32.native_expr fmin(x0 / x1, x2)
+private ambient color_soft_a f32.native_expr -bits(0x3f333333) * bits(0x3f333333) * (x0 - bits(0x3f800000)) / (bits(0x3f333333) * bits(0x3f333333) - bits(0x40000000) * bits(0x3f333333) + x0)
+private ambient color_soft_b f32.native_expr (bits(0x3f333333) * bits(0x3f333333) - bits(0x40000000) * bits(0x3f333333) * x0 + x0) / fmax(bits(0x358637bd), x0 - bits(0x3f800000))
+private ambient color_soft_scale f32.native_expr (x0 * x0 + bits(0x40000000) * x0 * bits(0x3f333333) + bits(0x3f333333) * bits(0x3f333333)) / (x0 - x1)
+private ambient color_soft_map f32.native_expr x0 * (x1 + x2) / (x1 + x3) * x4
+private ambient color_protect_frac f32.native_expr fmin(fmax((x0 / x1 - bits(0x3e99999a)) / (bits(0x3f800000) - bits(0x3e99999a)), bits(0x00000000)), bits(0x3f800000))
+private ambient color_protect_mix f32.native_expr (x0 * x0 * (bits(0x40400000) - bits(0x40000000) * x0)) * bits(0x3f4ccccd)
+
+static for op in [pq_power, pq_curve, lower_rgb, upper_rgb, cos, sin, tolerance, clip_tolerance, soft_a, soft_b, protect_mix]
+  private fn gamut_{op} rawa -> bits
+    let a result:f32
+    fp.from_bits a rawa ?
+    invoke color_{op} a result ?
+    return result.bits
+
+static for op in [index, sub, add, mul, div, max, at_most, greater, chroma, hue, mid, soft_scale, protect_frac]
+  private fn gamut_{op} rawa rawb -> bits
+    let a b result:f32
+    fp.from_bits a rawa ?
+    fp.from_bits b rawb ?
+    invoke color_{op} a b result ?
+    return result.bits
+
+static for op in [mix, lms_i, lms_p, lms_t, ipt_l, ipt_m, ipt_s, outside, inside, slide, gamma_intensity, soft_limit]
+  private fn gamut_{op} rawa rawb rawc -> bits
+    let a b c result:f32
+    fp.from_bits a rawa ?
+    fp.from_bits b rawb ?
+    fp.from_bits c rawc ?
+    invoke color_{op} a b c result ?
+    return result.bits
+
+static for op in [gamma_chroma, mix_exp]
+  private fn gamut_{op} rawa rawb rawc rawd -> bits
+    let a b c d result:f32
+    fp.from_bits a rawa ?
+    fp.from_bits b rawb ?
+    fp.from_bits c rawc ?
+    fp.from_bits d rawd ?
+    invoke color_{op} a b c d result ?
+    return result.bits
+
+static for op in [soft_map]
+  private fn gamut_{op} rawa rawb rawc rawd rawe -> bits
+    let a b c d e result:f32
+    fp.from_bits a rawa ?
+    fp.from_bits b rawb ?
+    fp.from_bits c rawc ?
+    fp.from_bits d rawd ?
+    fp.from_bits e rawe ?
+    invoke color_{op} a b c d e result ?
+    return result.bits
+
+static for op in [dot]
+  private fn gamut_{op} rawa rawb rawc rawd rawe rawf -> bits
+    let a b c d e f result:f32
+    fp.from_bits a rawa ?
+    fp.from_bits b rawb ?
+    fp.from_bits c rawc ?
+    fp.from_bits d rawd ?
+    fp.from_bits e rawe ?
+    fp.from_bits f rawf ?
+    invoke color_{op} a b c d e f result ?
+    return result.bits
+private ambient color_from_u32 f32.from_u32
+private ambient color_to_i32 f32.trunc_i32
+
+private fn gamut_number i -> bits
+  let num:f32
+  invoke color_from_u32 i num ?
+  return num.bits
+
+private fn gamut_index_int bits -> index
+  let num:f32
+  fp.from_bits num bits ?
+  invoke color_to_i32 num index ?
+
+private fn gamut_oetf x -> light
+  powered = gamut_pq_power(x)?
+  return gamut_pq_curve(powered)?
+
+private fn gamut_eotf table:bytes value big -> light
+  # One guard entry follows the interpolated range.
+  scale = gamut_number((table.len >> 2) - 2)?
+  at = gamut_index(value, scale)?
+  index = gamut_index_int(at)?
+  num = gamut_number(index)?
+  frac = gamut_sub(at, num)?
+  offset = index << 2
+  return gamut_mix(table.u32(big)[offset], table.u32(big)[offset + 4], frac)?
+
+private fn gamut_row matrix:bytes row a b c big -> value
+  at = row * 12
+  return gamut_dot(matrix.u32(big)[at], a, matrix.u32(big)[at + 4], b, matrix.u32(big)[at + 8], c)?
+
+private fn gamut_prime i p t -> l m s
+  lp = gamut_ipt_l(i, p, t)?
+  mp = gamut_ipt_m(i, p, t)?
+  sp = gamut_ipt_s(i, p, t)?
+  return lp, mp, sp
+
+private fn gamut_rgb table matrix:bytes lp mp sp big -> r g b
+  l = gamut_eotf(table, lp, big)?
+  m = gamut_eotf(table, mp, big)?
+  s = gamut_eotf(table, sp, big)?
+  red = gamut_row(matrix, 0, l, m, s, big)?
+  green = gamut_row(matrix, 1, l, m, s, big)?
+  blue = gamut_row(matrix, 2, l, m, s, big)?
+  return red, green, blue
+
+fn sws_cms_transform table matrix:bytes inverse x y z big -> a b c
+  if inverse != 0
+    gamut_prime x y z lp mp sp ?
+    gamut_rgb table matrix lp mp sp big a b c ?
+    return
+  l = gamut_row(matrix, 0, x, y, z, big)?
+  m = gamut_row(matrix, 1, x, y, z, big)?
+  s = gamut_row(matrix, 2, x, y, z, big)?
+  lp = gamut_oetf(l)?
+  mp = gamut_oetf(m)?
+  sp = gamut_oetf(s)?
+  i = gamut_lms_i(lp, mp, sp)?
+  p = gamut_lms_p(lp, mp, sp)?
+  t = gamut_lms_t(lp, mp, sp)?
+  return i, p, t
+
+fn sws_cms_ingamut table matrix:bytes i p t low high black white big -> accepted
+  gamut_prime i p t l m s ?
+  static for lane in [l, m, s]
+    outside = gamut_outside(lane, low, high)?
+    if outside != 0 return 0
+  lo = gamut_lower_rgb(black)?
+  hi = gamut_upper_rgb(white)?
+  gamut_rgb table matrix l m s big r g b ?
+  static for lane in [r, g, b]
+    inside = gamut_inside(lane, lo, hi)?
+    if inside == 0 return 0
+  return 1
+
+# Bisect chroma at a fixed intensity and hue until their RGB coordinates
+# intersect the requested gamut. The hue direction is constant along the ray.
+private fn gamut_boundary table matrix:bytes i cosine sine start end low high black white big -> luminance chroma
+  below = gamut_at_most(i, low)?
+  if below != 0 return low, 0
+  above = gamut_at_most(high, i)?
+  if above != 0 return high, 0
+  tolerance = gamut_tolerance(i)?
+  lo, hi = start, end
+  c = gamut_mid(lo, hi)?
+  bisect:
+  p = gamut_mul(c, cosine)?
+  t = gamut_mul(c, sine)?
+  ok = sws_cms_ingamut(table, matrix, i, p, t, low, high, black, white, big)?
+  if ok != 0
+    lo = c
+  else
+    hi = c
+  c = gamut_mid(lo, hi)?
+  width = gamut_sub(hi, lo)?
+  more = gamut_greater(width, tolerance)?
+  if more != 0
+    goto bisect
+  return i, c
+
+# A golden-section search reuses the better of two boundary samples.
+fn sws_cms_peak table matrix:bytes hue low high black white big -> peak_i peak_c
+  cosine = gamut_cos(hue)?
+  sine = gamut_sin(hue)?
+  width = gamut_sub(high, low)?
+  lo = low
+  clo = chi = 0
+  ia = gamut_slide(lo, 0x3ec3910d, width)?
+  ib = gamut_slide(lo, 0x3f1e377a, width)?
+  gamut_boundary table matrix ia cosine sine 0 0x3f000000 low high black white big ai ac ?
+  gamut_boundary table matrix ib cosine sine 0 0x3f000000 low high black white big bi bc ?
+  again:
+  more = gamut_greater(width, 0x3851b717)?
+  better = gamut_greater(ac, bc)?
+  if more == 0
+    if better != 0 return ai, ac
+    return bi, bc
+  width = gamut_mul(width, 0x3f1e377a)?
+  if better != 0
+    chi = bc
+    bi, bc = ai, ac
+    trial = gamut_slide(lo, 0x3ec3910d, width)?
+    floor_c = gamut_sub(clo, 0x3851b717)?
+    gamut_boundary table matrix trial cosine sine floor_c 0x3f000000 low high black white big probe_i probe_c ?
+    ai, ac = probe_i, probe_c
+    drop probe_i, probe_c
+  else
+    lo, clo = ai, ac
+    ai, ac = bi, bc
+    trial = gamut_slide(lo, 0x3f1e377a, width)?
+    floor_c = gamut_sub(chi, 0x3851b717)?
+    gamut_boundary table matrix trial cosine sine floor_c 0x3f000000 low high black white big probe_i probe_c ?
+    bi, bc = probe_i, probe_c
+    drop probe_i, probe_c
+  goto again
+
+private fn gamut_ray i chroma cosine sine fraction gamma peak -> out_i out_p out_t
+  light = gamut_mix_exp(peak, i, fraction, gamma)?
+  c = gamut_mul(chroma, fraction)?
+  p = gamut_mul(c, cosine)?
+  t = gamut_mul(c, sine)?
+  return light, p, t
+
+fn sws_cms_clip table matrix:bytes i p t exponent low high black white peak_i peak_c big -> out_i out_p out_t
+  below = gamut_at_most(i, low)?
+  if below != 0 return low, 0, 0
+  ok = sws_cms_ingamut(table, matrix, i, p, t, low, high, black, white, big)?
+  if ok != 0 return i, p, t
+  chroma = gamut_chroma(p, t)?
+  hue = gamut_hue(t, p)?
+  cosine = gamut_cos(hue)?
+  sine = gamut_sin(hue)?
+  if (exponent & 0x7fffffff) == 0
+    gamut_boundary table matrix i cosine sine 0 chroma low high black white big fitted c ?
+    pp = gamut_mul(c, cosine)?
+    tt = gamut_mul(c, sine)?
+    return fitted, pp, tt
+  intensity = gamut_gamma_intensity(i, low, peak_i)?
+  gamma = gamut_gamma_chroma(exponent, intensity, chroma, peak_c)?
+  tolerance = gamut_clip_tolerance(i)?
+  lo, hi, fraction = 0, 0x3f800000, 0x3f000000
+  search:
+  gamut_ray i chroma cosine sine fraction gamma peak_i candidate u v ?
+  allowed = sws_cms_ingamut(table, matrix, candidate, u, v, low, high, black, white, big)?
+  if allowed != 0
+    lo = fraction
+  else
+    hi = fraction
+  fraction = gamut_mid(lo, hi)?
+  width = gamut_sub(hi, lo)?
+  more = gamut_greater(width, tolerance)?
+  drop candidate, u, v
+  if more != 0
+    goto search
+  gamut_ray i chroma cosine sine fraction gamma peak_i out_i out_p out_t ?
+
+private fn gamut_softclip value source target -> result
+  if (target & 0x7fffffff) == 0 return 0
+  peak = gamut_div(source, target)?
+  x = gamut_soft_limit(value, target, peak)?
+  knee = gamut_at_most(x, 0x3f333333)?
+  if knee != 0 return value
+  smaller = gamut_at_most(peak, 0x3f800000)?
+  if smaller != 0 return value
+  a = gamut_soft_a(peak)?
+  b = gamut_soft_b(peak)?
+  scale = gamut_soft_scale(b, a)?
+  return gamut_soft_map(scale, x, a, b, target)?
+
+fn sws_cms_perceptual table src forward inverse:bytes i p t orig_peak dst_peak black white big -> oi op ot
+  sws_cms_transform table src 1 i p t big r g b ?
+  sws_cms_transform table forward 0 r g b big mi mp mt ?
+  maximum = gamut_max(orig_peak, dst_peak)?
+  chroma = gamut_chroma(p, t)?
+  frac = gamut_protect_frac(chroma, maximum)?
+  weight = gamut_protect_mix(frac)?
+  li = gamut_mix(i, mi, weight)?
+  lp = gamut_mix(p, mp, weight)?
+  lt = gamut_mix(t, mt, weight)?
+  sws_cms_transform table inverse 1 li lp lt big red green blue ?
+  gb = gamut_max(green, blue)?
+  peak = gamut_max(red, gb)?
+  rr = gamut_softclip(red, peak, white)?
+  gg = gamut_softclip(green, peak, white)?
+  bb = gamut_softclip(blue, peak, white)?
+  r1 = gamut_max(rr, black)?
+  g1 = gamut_max(gg, black)?
+  b1 = gamut_max(bb, black)?
+  sws_cms_transform table forward 0 r1 g1 b1 big oi op ot ?
+
+# The seven 3x3 matrices here are named in the FFmpeg adapter. Each row is
+# three binary32 coefficients. Source and intermediate spaces share a gamut.
+fn sws_cms_peaks table model:bytes intent p t low high black white big -> source_c target_i target_c
+  if intent == 2 return 0, 0, 0
+  hue = gamut_hue(t, p)?
+  src_c = 0
+  if intent == 0
+    invoke sws_cms_peak table model[36,36] hue low high black white big src_i peak ?
+    src_c = peak
+  invoke sws_cms_peak table model[108,36] hue low high black white big di dc ?
+  return src_c, di, dc
+
+fn sws_cms_adapt table model:bytes intent i p t orig_peak peak_i peak_c low high black white big -> out_i out_p out_t
+  if intent == 0
+    invoke sws_cms_perceptual table model[36,36] model[72,36] model[108,36] i p t orig_peak peak_c black white big out_i out_p out_t ?
+    return
+  if intent == 2
+    invoke sws_cms_transform table model[36,36] 1 i p t big r g b ?
+    invoke sws_cms_transform table model[72,36] 0 r g b big out_i out_p out_t ?
+    return
+  light, u, v = i, p, t
+  if intent == 3
+    invoke sws_cms_transform table model[180,36] 1 i p t big r g b ?
+    invoke gamut_row model[216,36] 0 r g b big red ?
+    invoke gamut_row model[216,36] 1 r g b big green ?
+    invoke gamut_row model[216,36] 2 r g b big blue ?
+    invoke sws_cms_transform table model[144,36] 0 red green blue big li lp lt ?
+    light, u, v = li, lp, lt
+  invoke sws_cms_clip table model[108,36] light u v 0x3fe66666 low high black white peak_i peak_c big out_i out_p out_t ?
+
+private ambient gamut_i32 f64.from_i32
+private ambient gamut_div64 f64.div
+private ambient gamut_f32 f32.from_f64
+
+# AV luminance metadata is rational. FFmpeg first divides in binary64 then
+# rounds to native binary32 before absolute PQ encoding.
+private fn gamut_rational values:bytes at big -> bits
+  let a b q:f64, f:f32
+  raw = values.u32(big)[at]
+  den = values.u32(big)[at + 4]
+  sext numerator raw 32
+  sext denominator den 32
+  invoke gamut_i32 numerator a ?
+  invoke gamut_i32 denominator b ?
+  invoke gamut_div64 a b q ?
+  invoke gamut_f32 q f ?
+  return f.bits
+
+fn sws_cms_luminance values:bytes big -> black white min_i max_i peak_i avg_i
+  lb = gamut_rational(values, 0, big)?
+  lw = gamut_rational(values, 8, big)?
+  low = gamut_oetf(lb)?
+  high = gamut_oetf(lw)?
+  peak, average = high, 0
+  if values.u32(big)[20] != 0
+    x = gamut_rational(values, 16, big)?
+    peak = gamut_oetf(x)?
+  if values.u32(big)[28] != 0
+    x = gamut_rational(values, 24, big)?
+    average = gamut_oetf(x)?
+  return lb, lw, low, high, peak, average

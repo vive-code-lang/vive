@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Based on FFmpeg libswscale/lut3d.c, copyright 2024 Niklas Haas.
+places: word
+arithmetic wrapping
+
+# Each cube entry stores three native uint16 components. Sort the within-cell
+# coordinates with their axis strides to pick the four vertices of a tetrahedron.
+private fn tetra cube:bytes r g b bits big -> rgb
+  shift = 16 - bits
+  side = (1 << bits) + 1
+  mask = (1 << shift) - 1
+  origin = (((b >> shift) * side + (g >> shift)) * side + (r >> shift)) * 6
+  x, y, z = r & mask, g & mask, b & mask
+  dx, dy, dz = 6, side * 6, side * side * 6
+  if x < y
+    tmp = x
+    x = y
+    y = tmp
+    tmp = dx
+    dx = dy
+    dy = tmp
+  if y < z
+    tmp = y
+    y = z
+    z = tmp
+    tmp = dy
+    dy = dz
+    dz = tmp
+  if x < y
+    tmp = x
+    x = y
+    y = tmp
+    tmp = dx
+    dx = dy
+    dy = tmp
+  a, b1, c = (1 << shift) - x, x - y, y - z
+  v1, v2, v3 = origin + dx, origin + dx + dy, origin + dx + dy + dz
+  result = 0
+  for lane in 0..3
+    offset = lane << 1
+    sum = a * cube.u16(big)[origin + offset] + b1 * cube.u16(big)[v1 + offset]
+    sum += c * cube.u16(big)[v2 + offset] + z * cube.u16(big)[v3 + offset]
+    result |= (sum >> shift) << (lane << 4)
+  return result
+
+private fn blend a b frac shift -> sample
+  return (a * ((1 << shift) - frac) + b * frac) >> shift
+
+private fn tone_curve table:bytes ipt bits big -> result
+  shift = 16 - bits
+  light = ipt & 65535
+  base = (light >> shift) << 2
+  frac = light & ((1 << shift) - 1)
+  level = blend(table.u16(big)[base], table.u16(big)[base + 4], frac, shift)?
+  gain = blend(table.u16(big)[base + 2], table.u16(big)[base + 6], frac, shift)?
+  result = level
+  for lane in 1..3
+    bit = lane << 4
+    value = (ipt >> bit) & 65535
+    adjusted = 32768 - gain + ((value * gain) >> 15)
+    result |= (adjusted & 65535) << bit
+  return result
+
+# The two opponent-color coordinates share their resolution. Truncate after
+# each of T, P, then I to retain the integer samples defined by FFmpeg.
+private fn trilinear cube:bytes ipt ibits cbits big -> rgb
+  i, p, t = ipt & 65535, (ipt >> 16) & 65535, ipt >> 32
+  ishift, cshift = 16 - ibits, 16 - cbits
+  imask, cmask = (1 << ishift) - 1, (1 << cshift) - 1
+  fi, fp, ft = i & imask, p & cmask, t & cmask
+  row = ((1 << ibits) + 1) * 6
+  plane = ((1 << cbits) + 1) * row
+  origin = (i >> ishift) * 6 + (p >> cshift) * row + (t >> cshift) * plane
+  result = 0
+  for lane in 0..3
+    at = origin + (lane << 1)
+    a = blend(cube.u16(big)[at], cube.u16(big)[at + plane], ft, cshift)?
+    b = blend(cube.u16(big)[at + row], cube.u16(big)[at + row + plane], ft, cshift)?
+    left = blend(a, b, fp, cshift)?
+    at += 6
+    a = blend(cube.u16(big)[at], cube.u16(big)[at + plane], ft, cshift)?
+    b = blend(cube.u16(big)[at + row], cube.u16(big)[at + row + plane], ft, cshift)?
+    right = blend(a, b, fp, cshift)?
+    sample = blend(left, right, fi, ishift)?
+    result |= sample << (lane << 4)
+  return result
+
+fn sws_lut_apply cube tone output src:bytes edit dst:mutbytes, first stride to pitch width rows bits tbits ibits cbits big
+  source_row, target_row = first, to
+  for y in 0..rows
+    rd, wr = source_row, target_row
+    for x in 0..width
+      if src.len == 0
+        r = dst.u16(big)[wr]
+        g = dst.u16(big)[wr + 2]
+        b = dst.u16(big)[wr + 4]
+        alpha = dst.u16(big)[wr + 6]
+      else
+        r = src.u16(big)[rd]
+        g = src.u16(big)[rd + 2]
+        b = src.u16(big)[rd + 4]
+        alpha = src.u16(big)[rd + 6]
+      rgb = tetra(cube, r, g, b, bits, big)?
+      if tone.len != 0
+        ipt = tone_curve(tone, rgb, tbits, big)?
+        rgb = trilinear(output, ipt, ibits, cbits, big)?
+      dst.u16(big)[wr] = rgb & 65535
+      dst.u16(big)[wr + 2] = (rgb >> 16) & 65535
+      dst.u16(big)[wr + 4] = rgb >> 32
+      dst.u16(big)[wr + 6] = alpha
+      rd += 8
+      wr += 8
+    source_row += stride
+    target_row += pitch
