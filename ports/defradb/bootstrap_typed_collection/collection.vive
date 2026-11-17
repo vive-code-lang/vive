@@ -82,8 +82,7 @@ fn remove edit collection:TypedCollection edit handle, retain
     done:
 
 fn delete edit collection:TypedCollection edit handle
-  retain = 0
-  remove(..)?
+  remove(.., 0)?
 
 # Status exists only for an occupied slot.
 fn deleted edit collection edit handle -> deleted
