@@ -80,7 +80,7 @@ fn rec_submit_frame(edit e:Mpeg4Encoder, edit w:EncodeWriter, edit slot:PacketSh
 # Submit NULL to the still-active encoder, receive and write if it refuses
 # for space, then drain all delayed packets through EOF. Consume the encoder.
 fn rec_finish_encoder(take e:Mpeg4Encoder, edit w:EncodeWriter, edit slot:PacketShell, edit written)
-  let drain:DrainingMpeg4, packet:EncodedPacket, why
+  let drain:DrainingMpeg4, packet:EncodedPacket
   flush:
   enc_flush(e, drain, why) -> drain_packets, flush_refused
   flush_refused:

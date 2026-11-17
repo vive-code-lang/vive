@@ -41,7 +41,6 @@ fn cyuv_layout(width height size available) -> mode expected luma chroma
 # Prove a complete writable row grid in one original AVBufferRef. The
 # packet may use inactive padding between rows in a shared allocation.
 fn cyuv_plane(extent first pitch width rows base packet readable) -> low step
-  let relation
   guard 0 < rows, 0 < width
   fits = byte_rows_within(first, extent, width, rows, pitch)?
   guard fits == 1

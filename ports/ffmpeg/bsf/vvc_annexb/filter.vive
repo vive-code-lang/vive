@@ -23,7 +23,7 @@ private fn discard_header(take header:Header)
   invoke free_header(h) ?
 
 fn vvc_annexb_install(job) -> status
-  let header:Header, width size
+  let header:Header
   h = job
   pack(header, h)
   parse(.., status) else refuse

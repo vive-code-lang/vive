@@ -59,7 +59,7 @@ private fn add_bypass(pixels, pos unit residual)
   pixels.u16le[pos] = sample
 
 private fn transform4(data, pos step unit) -> y0 y1 y2 y3
-  let x0 x1 x2 x3
+  let x0 x1 x2
   at = pos
   static for x in [x0, x1, x2]
     invoke coeff(data, at, unit, x) ?
@@ -96,7 +96,7 @@ private fn line4: line4_signature
   add_sample(pixels, dst, unit, maxval, y3)?
 
 private fn transform8(data, pos step unit) -> y0 y1 y2 y3 y4 y5 y6 y7
-  let x0 x1 x2 x3 x4 x5 x6 x7
+  let x0 x1 x2 x3 x4 x5 x6
   at = pos
   static for x in [x0, x1, x2, x3, x4, x5, x6]
     invoke coeff(data, at, unit, x) ?
@@ -158,7 +158,6 @@ private fn line8: line4_signature
 # Stride is a signed byte displacement. pixels starts at the lowest address;
 # output is the number of reconstructed samples. A rejected layout writes nothing.
 private fn reconstruct_block(edit pixels block, stride depth side mode paired) -> out
-  let unit
   pixel_size(..) ?
   if side != 4
     guard side == 8
@@ -279,7 +278,6 @@ private fn group_position(offsets:bytes, index low limit) -> at
 # The adapter passes one native plane, its coefficient bank, signed offsets,
 # and that plane's forty-byte section of FFmpeg's nonzero cache.
 fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind) -> out
-  let unit first count
   pixel_size(..) ?
   paired = kind == 5
   if paired == 1
@@ -372,7 +370,7 @@ fn h264_idct_group(edit pixels block, offsets nnz:bytes, stride depth, edit kind
 # Luma and chroma DC dequantization from the same FFmpeg template. Each
 # butterfly stays in 32-bit arithmetic through the final signed shift.
 private fn dc_row4(data, at unit step) -> v0 v1 v2 v3
-  let a b c d
+  let a b c
   pos = at
   static for field in [a, b, c]
     coeff(.., field) ?
@@ -414,7 +412,6 @@ private fn dc_column(edit dst, base step half unit qmul a b c d)
 
 # The 4x4 input is separate. Only the DC slot of each 4x4 output block changes.
 fn h264_idct_luma_dc(edit dst, src:bytes, depth qmul) -> out
-  let unit
   let a0 a1 a2 a3 b0 b1 b2 b3 c0 c1 c2 c3 d0 d1 d2 d3
   pixel_size(..) ?
   step = unit * 2
@@ -438,7 +435,6 @@ fn h264_idct_luma_dc(edit dst, src:bytes, depth qmul) -> out
   return 16
 
 private fn dc_pair(block:bytes, at step unit) -> sum diff
-  let a b
   invoke coeff(block, at, unit, a) ?
   next = at + step
   invoke coeff(block, next, unit, b) ?
@@ -448,7 +444,7 @@ private fn dc_pair(block:bytes, at step unit) -> sum diff
 # Chroma DC blocks are spaced 16 coefficients apart. Load all input DCs
 # before reuse of their slots; the remaining AC coefficients stay untouched.
 fn h264_idct_chroma_dc(edit block, depth rows qmul) -> out
-  let unit u0 v0 u1 v1 u2 v2 u3 v3
+  let u0 v0 u1 v1 u2 v2 u3 v3
   pixel_size(..) ?
   if rows != 2
     guard rows == 4

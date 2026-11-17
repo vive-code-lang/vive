@@ -63,7 +63,6 @@ private fn discard(take frame)
 # Stamp before painting a fresh frame. Advance both counters before transferring it,
 # including when the downstream queue returns a negative AVERROR.
 private fn deliver(take frame, raw ctx pts count once key_flag interlaced picture bug) -> result
-  let old
   flags(raw, old) else cleanup
   value = old | key_flag
   drop(old)

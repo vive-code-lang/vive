@@ -52,7 +52,6 @@ fn mjpega_plan(src:bytes) -> action quant huff frame scan data ! action quant hu
 fn mjpega_size(n) -> size = n + 44
 
 fn mjpega_write(src:bytes, edit dst:mutbytes, quant huff frame scan data)
-  let size copied
   n = src.len
   mjpega_size(..) ?
   write dst[0] u32be(0xffd8ffe1) u16be(42) u32be(0, 0x6d6a7067)

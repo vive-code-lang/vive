@@ -34,7 +34,6 @@ extern c raw_decoder_close(take h) = vt_decoder_close
 extern c raw_input_close(take h) = vt_input_close
 
 fn input_open() -> input:Input
-  let h
   raw_input(..) ?
   pack(input, h)
 
@@ -63,7 +62,6 @@ fn decoder_open(edit input:Input, index) -> decoder
   fail
 
 fn output_open() -> output:Output
-  let h
   raw_output(..) ?
   pack(output, h)
 

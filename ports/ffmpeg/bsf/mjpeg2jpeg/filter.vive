@@ -24,7 +24,7 @@ private fn discard(take item:JfifOutput)
   unref_output(..) ?
 
 fn jfif_filter(job) -> status
-  let input:JfifInput, output:JfifOutput, raw skip size reason
+  let input:JfifInput, output:JfifOutput, raw
   fetch(.., status) else done
   pack(input, raw)
   shape(..) else invalid

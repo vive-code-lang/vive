@@ -25,7 +25,7 @@ private fn release_output(take item:JpegOutput)
   unref_output(..) ?
 
 fn mjpega_filter(job) -> status
-  let input:JpegInput, output:JpegOutput, raw length size action quant huff frame scan data
+  let input:JpegInput, output:JpegOutput, raw length
   receive(..) else reported
   pack(input, raw)
   mjpega_size(length, size) else input_only

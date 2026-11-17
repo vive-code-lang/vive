@@ -55,7 +55,6 @@ end
 
 # Native snprintf produces twelve visible bytes and a trailing zero.
 fn sample_format_text(names:bytes, dst:mutbytes, fmt) -> written
-  let width planar alt
   size = dst.len
   guard size != 0 else no_write
   if fmt >= 0x8000000000000000

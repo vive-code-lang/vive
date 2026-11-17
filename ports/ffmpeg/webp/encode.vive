@@ -11,7 +11,6 @@ private fn webp_packing(colors) -> shift
 # The optional RGBA table selects indexed input (one byte per pixel). Before
 # granting storage, check the whole index plane and the VP8L dimension fields.
 fn webp_plan(src palette:bytes, w h) -> bound colors alpha
-  let bits
   guard 0 < w, 0 < h, w <= 16384, h <= 16384
   pixels = w *% h
   size = src.len

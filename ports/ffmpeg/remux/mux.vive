@@ -35,7 +35,6 @@ places shell:RemuxShell
 places writer:RemuxWriter
 
 fn remux_open() -> input
-  let h
   raw_input(..) ?
   pack(input, h)
 
@@ -48,7 +47,6 @@ fn remux_kind(edit input, index) -> kind
     raw_kind(..) ?
 
 fn remux_new() -> config
-  let h
   raw_output(..) ?
   pack(config, h)
 
@@ -69,7 +67,6 @@ fn remux_header(take config) -> writer ! config
     pack(writer, h)
 
 fn remux_packet() -> shell
-  let h
   raw_shell(..) ?
   pack(shell, h)
 

@@ -198,7 +198,7 @@ private fn dsd_range_done(take interval)
   unpack(interval, at, ..)
 
 fn wv_dsd_fast(src, edit left right prob sums lookup offsets:mutbytes, samples stereo expected extra extra_crc strict) -> result
-  let area:WvDsdRange, at symbol
+  let area:WvDsdRange, symbol
   dsd_planes(left, right, samples, stereo)?
   bytes.load(hist, src, 0) else bad
   guard hist <= 5 else bad

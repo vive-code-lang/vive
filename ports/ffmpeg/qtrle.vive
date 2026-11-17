@@ -147,7 +147,6 @@ fn qtrle_rgb24_pass(src:bytes, edit dst:mutbytes, width height pitch flipped pai
 # Standalone callers can update an existing plane atomically with this entry.
 # The FFmpeg adapter uses the same two passes around its refcounted allocation.
 fn qtrle_rgb24(src:bytes, edit dst:mutbytes, width height pitch flipped) -> out
-  let kind
   paint = 0
   qtrle_rgb24_pass(.., kind) ?
   if kind != 0

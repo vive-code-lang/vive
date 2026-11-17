@@ -4,7 +4,6 @@ import sample_io.vive
 places: word
 
 private fn tap(table:bytes, index big) -> value:f64
-  let word
   invoke read_u64_order(table, index, big, word) ?
   fp.from_bits(value, word)
 

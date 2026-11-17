@@ -24,7 +24,6 @@ extern c keep_extra(job has) = ff_vive_wv_extra_state
 places data:bytes
 
 private fn term_list(job, data, edit pred:mutbytes, edit terms present)
-  let count
   wv_term_fields(data, pred, count) else invalid
   terms = count
   present = 1

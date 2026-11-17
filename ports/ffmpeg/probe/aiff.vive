@@ -12,7 +12,6 @@ arithmetic wrapping
 # A declared chunk may extend to physical EOF. Return its logical size for
 # SSND offset interpretation and a separately bounded span for every read.
 private fn probe_aiff_chunk(src, pos) -> action body size available next
-  let rest
   total = src.len
   guard pos <= total
   guard 8 <= total - pos

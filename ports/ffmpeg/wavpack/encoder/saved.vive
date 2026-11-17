@@ -12,7 +12,6 @@ extern c keep_original(ctx channel address capacity) = ff_vive_wv_original_keep
 extern c free_original(address) = ff_vive_wv_original_free
 
 fn wv_copy_saved_samples(src:bytes, edit dst:mutbytes, count)
-  let written
   invoke byte_copy(src[0,count], dst[0,count], written) ?
 
 private fn discard_original(take plane:WvOriginalPlane)

@@ -34,7 +34,6 @@ fn jpeg_huff_header(src:bytes) -> action kind id count used
 # The raw hardware table has 256 slots even when a DHT defines fewer
 # symbols. Publish only after both VLC replacements have succeeded.
 fn jpeg_huff_save(src:bytes, edit lengths values:mutbytes, count)
-  let copied
   invoke byte_copy(src[1,16], lengths, copied) ?
   drop(copied)
   invoke byte_copy(src[17,count], values, copied) ?

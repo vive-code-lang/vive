@@ -21,7 +21,7 @@ fn bsf_textmov_size(size) -> total
   return size + 2
 
 fn bsf_textmov_write(packet:bytes, edit dst:mutbytes) -> written
-  let total copied
+  let copied
   size = packet.len
   bsf_textmov_size(..) ?
   cap = dst.len

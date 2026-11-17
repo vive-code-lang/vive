@@ -19,7 +19,6 @@ places src:bytes
 
 # FFmpeg consumes the padded value on both complete and truncated fields.
 private fn av1_field(src, edit pos, cap width, edit value)
-  let field
   bits_peek_u8(.., field) else advance
   advance:
   value = field

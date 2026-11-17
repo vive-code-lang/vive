@@ -36,7 +36,7 @@ private fn apng_copy_global(src, chunk, edit dst, edit pos)
 # the shared sample layout/palette, and the same compressed stream. A frame
 # can have any number of fdAT chunks, each contributing bytes after its seqno.
 fn apng_static(src, edit dst, start end w h pal trns) -> written
-  let next framed
+  let next
   dst.u64be[0] = 0x89504e470d0a1a0a
   write dst[16] u32be(w, h)
   at = 24

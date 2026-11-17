@@ -8,7 +8,6 @@ places: word
 # FFmpeg sends each predictor history as a signed WavPack logarithm, then
 # immediately resumes encoding from the same quantized value as the decoder.
 private fn history_one(dst:mutbytes, edit pos, edit passes:mutbytes, source big)
-  let value
   read_u32_order(passes, source, ..) ?
   sign = value >> 31
   if sign != 0

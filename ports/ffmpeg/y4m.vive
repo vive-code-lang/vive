@@ -75,8 +75,6 @@ private fn y4m_token(src, edit pos, stop, edit code)
 # numerator/denominator (0:0 is unknown), chroma siting (0 center, 1 left).
 # The scalar result is the offset of the first FRAME marker, possibly EOF.
 fn y4m_header(src, edit info:mutbytes) -> first
-  let next
-  let size
   cap = info.len
   guard 28 <= cap
   pos = 0
@@ -171,7 +169,6 @@ fn y4m_header(src, edit info:mutbytes) -> first
   return next
 
 private fn y4m_marker(src, pos) -> payload
-  let next prefix
   limit = 80
   y4m_line(src, pos, ..) ?
   guard 6 <= (next - pos)
@@ -187,7 +184,6 @@ private fn y4m_marker(src, pos) -> payload
   return next
 
 fn y4m_frame(src, pos size) -> payload
-  let next
   guard 0 < size
   y4m_marker(.., next) ?
   cap = src.len
@@ -255,7 +251,6 @@ fn y4m_write_frame(edit dst) -> written
 # propagate checked failure and publish an eighth LE32 field for AVFormat's
 # color range (0 unspecified, 1 limited, 2 full). The standalone ABI has seven.
 fn y4m_select(src, edit info:mutbytes) -> chosen
-  let first
   cap = src.len
   guard 10 <= cap else other
   endpos = cap - 1
@@ -349,7 +344,6 @@ fn y4m_range(edit dst, length range) -> written
 # FFmpeg's timestamp uses the physical file offset and the size of an
 # *untagged* packet. Tagged frames can therefore skip ticks in tiny images.
 fn y4m_packet(header:bytes, base pos size) -> pts
-  let next
   zero = 0
   invoke y4m_marker(header, zero, next) ?
   guard header.len == next, 0 < size, size <= 2147483641, base <= pos, pos <= 0x7fffffffffffffff

@@ -28,7 +28,7 @@ private fn store_i16(edit block:mutbytes, pos value)
 # Both passes use the same transform. The first pass stores its results in
 # signed 16-bit coefficients; the second keeps them wide through pixel rounding.
 private fn transform(block:bytes, pos step) -> a b c d
-  let x0 x1 x2 x3
+  let x1 x2
   coefficient(.., x0) ?
   at = pos + step
   static for x in [x1, x2]

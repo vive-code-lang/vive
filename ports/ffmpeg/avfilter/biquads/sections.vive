@@ -62,7 +62,6 @@ fn biquad_svf(s x a1 a2 b0 b1 b2, edit h0 h1) -> out
   h1 = second
 
 fn biquad_lattice(s x k0 k1 v0 v1 v2, edit h0 h1) -> out
-  let accum
   p = biquad_mul(s, k1, h0)?
   t = biquad_sub(s, x, p)?
   q = biquad_mul(s, t, k1)?

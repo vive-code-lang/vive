@@ -43,7 +43,6 @@ private fn publish_frame(take item:WavPackFrame)
 # DSD frame workers must release the new progress epoch even when an error
 # follows its allocation. PCM packets and already-completed epochs skip it.
 private fn failed_progress(h)
-  let coded channels flags
   state(.., flags) ?
   bit = flags & 8
   if bit

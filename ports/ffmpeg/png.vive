@@ -88,7 +88,6 @@ private fn reconstruct_average(val left above corner, edit sample)
   return
 
 private fn reconstruct_paeth(val left above corner, edit sample)
-  let prediction
   invoke png_paeth(left, above, corner, prediction) ?
   sample +%= prediction
   sample &= 255

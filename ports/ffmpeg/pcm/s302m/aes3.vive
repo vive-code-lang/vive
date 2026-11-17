@@ -49,7 +49,6 @@ fn aes3_header(packet:bytes) -> channels bits samples used rate
 arithmetic wrapping
 
 fn aes3_packet_size(samples channels bits) -> size
-  let pairs stride lane align
   aes_shape(..) ?
   group = pairs * stride
   divmod(limit, rem, 65535, group) ?
@@ -57,7 +56,6 @@ fn aes3_packet_size(samples channels bits) -> size
   size = group * samples + 4
 
 fn aes3_format(channels wide requested) -> bits rate
-  let pairs stride lane align
   if wide == 0
     depth = 16
     goto configure

@@ -51,12 +51,10 @@ places picture:RecodePicture
 places input:Y4MInput
 
 fn enc_input() -> input
-  let h
   raw_input(..) ?
   pack(input, h)
 
 fn enc_output() -> setup:EncodeSetup
-  let h
   raw_output(..) ?
   pack(setup, h)
 
@@ -235,7 +233,6 @@ extern c rec_raw_send(e f) ! why = vr_send
 # These two endpoints require the live authority of the decoder's defining
 # module. A caller cannot invent either a decoder or an input pointer.
 fn rec_gate_open(access:RecodeAccess, input stream:word) -> encoder
-  let e
   rec_raw_encoder(..) ?
   pack(encoder, e)
 

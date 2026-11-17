@@ -21,7 +21,6 @@ places demux:Demux
 places empty:EmptyPacket
 
 fn demux_open() -> demux
-  let handle
   raw_open(..) ?
   pack(demux, handle)
 
@@ -34,7 +33,6 @@ fn demux_close(take demux)
   raw_close(..) ?
 
 fn packet_new() -> empty
-  let handle
   raw_alloc(..) ?
   pack(empty, handle)
 

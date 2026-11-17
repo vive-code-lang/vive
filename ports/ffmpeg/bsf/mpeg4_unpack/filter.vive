@@ -46,7 +46,7 @@ fn unpack_flush(job)
   empty:
 
 fn unpack_packet(job size marker count second) -> status
-  let item, raw incoming length
+  let item, raw
   if second < size
     pull(..) else new_tail
     event = 0

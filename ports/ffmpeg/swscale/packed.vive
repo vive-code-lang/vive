@@ -64,13 +64,11 @@ private fn sws_keep_rgba(v)
   return
 
 private fn sws_to_gray(edit v)
-  let y
   invoke sws_luma14(v, y) ?
   sws_gray8(edit y)?
   v = y
 
 private fn sws_to_gray16(edit v)
-  let y
   invoke sws_luma14(v, y) ?
   round = 4
   sws_gray16(edit y, round)?

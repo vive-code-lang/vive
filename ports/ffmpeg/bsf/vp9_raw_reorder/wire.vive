@@ -7,7 +7,6 @@ places: word
 arithmetic wrapping
 
 private fn reorder_prefix(src:bytes) -> bits
-  let tail
   if try bytes.read(bits, src, 0, u64be)
     return
   pos = 0

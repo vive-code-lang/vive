@@ -74,7 +74,7 @@ arithmetic wrapping
 # Produce the codeword right-aligned and its full bit length, including the
 # zero prefix. Only publish it and the new context if it fits the sink.
 fn ffv1_rice_put(value bits state available) -> wire length next
-  let k drift bias count v
+  let k drift bias count
   k, drift, bias, count = rice_context(state, bits)?
   mapped = value - bias
   invoke rice_fold(mapped, bits, v) ?
@@ -124,7 +124,7 @@ private fn rice_suffix(src:bytes, start stop width) -> value
   value = acc
 
 fn ffv1_rice_get(src:bytes, start stop bits state) -> value consumed next
-  let drift bias count result
+  let drift bias count
   k, drift, bias, count = rice_context(state, bits)?
   guard start <= stop
   physical = src.len

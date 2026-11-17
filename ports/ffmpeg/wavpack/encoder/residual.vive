@@ -97,7 +97,6 @@ private fn wv_interval_step(edit state, channel index remaining) -> crossed delt
   crossed = grow
 
 private fn wv_interval(edit state, channel sample) -> ones low high
-  let crossed delta
   begin = 0
   wv_interval_step(.., 0, sample, crossed, delta) ?
   if crossed == 0
@@ -216,7 +215,7 @@ private fn wv_encode_rows(edit state dst, edit writer, left right:bytes, samples
   wv_flush_words(edit dst, edit writer, edit state)?
 
 fn wv_encode_words(edit state dst, left right:bytes, samples stereo big) -> size
-  let writer amount
+  let writer
   n = state.len
   guard 48 <= n
   invoke bits_le_begin(0, writer) ?

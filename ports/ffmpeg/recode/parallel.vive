@@ -243,7 +243,7 @@ fn parallel_decode(job limit) -> offered
 # The encoder receives an original decoded shell, including its timing and
 # plane references. rec_submit_frame retains it throughout a send retry.
 private fn par_consume(take rx, edit e, edit w:EncodeWriter, edit slot:PacketShell, edit shell, edit n m) ! fatal:word
-  let pic:RecodePicture, audio:PendingAudio, why
+  let pic:RecodePicture, audio:PendingAudio
   next:
   par_take(.., pic, why) else terminal
   rec_submit_frame(.., pic, shell, n, m, issue) else refused
@@ -274,7 +274,7 @@ private fn par_consume(take rx, edit e, edit w:EncodeWriter, edit slot:PacketShe
   fail
 
 private fn par_encode_slots(take rx, take e, edit w:EncodeWriter) -> frames packets
-  let shell, slot:PacketShell, fatal
+  let shell, slot:PacketShell
   invoke enc_frame(shell) else abort_encoder
   invoke enc_packet(slot) else abort_shell
   par_begin(rx) else abort_slots
@@ -339,7 +339,7 @@ private fn par_encode_output(take rx, take e) -> frames packets
   fail
 
 fn parallel_encode(job) -> accepted written
-  let rx, e, n m
+  let rx, e
   guard job == 0
   selector = job
   pack(rx, selector)

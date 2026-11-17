@@ -109,7 +109,6 @@ private fn put_packet(take item, pos pts samples)
 # Initial short reads follow ffio_read_size. Secondary short reads in a multi-
 # block packet follow avio_read and return EOF. Both keep actual I/O errors.
 private fn read_payload(h offset size first eof invalid) -> status
-  let rc
   payload(..) ?
   if rc != size
     if rc >= 0x8000000000000000
@@ -196,7 +195,7 @@ fn wv_file_open(h eof invalid unsupported external unknown) -> status
   status = external
 
 fn wv_file_read(h eof invalid unsupported external) -> status
-  let item, pos size samples flags pts total version off now tag present end seekable
+  let item, pos size samples flags pts total version off now tag
   saved(..) ?
   guard present != 0 else first
   invoke position(h, now, tag) ?

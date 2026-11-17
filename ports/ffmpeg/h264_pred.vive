@@ -97,7 +97,6 @@ private fn pred_gradient(plane:bytes, center step unit radius) -> slope
 arithmetic checked
 
 private fn pred_plane(edit plane, origin top left stride unit depth cols rows)
-  let lo
   pixel_step = unit
   rx = cols >> 1
   ry = rows >> 1
@@ -304,7 +303,6 @@ private fn edge4(primary secondary extra corner index bits mask) -> value
   value &= mask
 
 private fn directional_pixel(edit primary secondary extra corner, recipe, edit bits mask) -> val
-  let c
   index = recipe & 15
   edge4(.., a) ?
   index = index +% 1

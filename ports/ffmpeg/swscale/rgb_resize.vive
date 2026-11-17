@@ -323,7 +323,7 @@ private fn rgb_vertical(edit dst, edit mid plan:owner, fmt dw dh stride pitch ta
 arithmetic checked
 
 fn sws_rgb_resize(edit src, edit dst, fmt mode sw sh dw dh ss ds xs ys)
-  let xplan chroma yplan image mid:owner, px nx pc nc py ny cx
+  let xplan chroma yplan image mid:owner
   half = 0
   step = 1
   cw = sw

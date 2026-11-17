@@ -7,7 +7,6 @@ places: word
 places out:mutbytes
 
 private fn scc_field(edit out, pos val, edit next)
-  let end
   sign = val >> 63
   p = pos
   mag = val
@@ -23,7 +22,7 @@ private fn scc_field(edit out, pos val, edit next)
 
 # C narrows minutes and seconds to an int before taking their signed remainder.
 fn scc_stamp(edit out, pts oldh oldm olds oldf inside) -> length h m s f close
-  let hd md sd msec q1 mm q2 ss fd r1 r2 r3
+  let hd md sd msec r1 r2
   static for (offset, source, target) in [(3600000, hd, r1), (60000, md, r2), (1000, sd, msec)]
     invoke signed_divmod(pts, offset, source, target) ?
   sext(hours, hd, 32)

@@ -92,7 +92,6 @@ private table enc_depth_nibble u8
 end
 
 private fn enc_header(edit dst, count number numberWidth blockWidth rateCode rateWidth rateArg assignment depthCode)
-  let crc
   bytes.store(dst, 0, 255) ?
   bytes.store(dst, 1, 248) ?
   octet = blockWidth +% 5

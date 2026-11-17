@@ -65,7 +65,6 @@ private fn jls_threshold(current large factor base basic slope near lower maxval
   out = current
 
 fn jls_reset(bpp near all maximum first second third reset) -> maxval t1 t2 t3 period
-  let one two three
   max = maximum
   a = first
   b = second

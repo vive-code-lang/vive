@@ -53,7 +53,6 @@ fn wav_ffmpeg_tag_header(edit dst, mode format channels rate bits, edit mask, si
   written = wav_wide_header(edit dst, style, format, channels, rate, bits, edit mask, size)?
 
 private fn wav_wide_header(edit dst, style tag channels rate bits, edit mask, size) -> written
-  let fmt template_size
   frames = 0
   wav_fmt_size(tag, .., fmt) ?
   total = fmt +% 64

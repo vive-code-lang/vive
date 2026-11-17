@@ -244,7 +244,6 @@ private fn avc_sequence(src, profile, edit chroma depth reorder width height)
 # Use the first and only SPS in the admitted track. Refuse multiple parameter
 # sets until slice-to-SPS association is part of the probe.
 fn probe_avc_info(src, edit rbsp positions:mutbytes) -> profile constraint level length depth chroma reorder width height
-  let used
   n = src.len
   pos = 0
   mkv_avc_private(src, pos, n)?
