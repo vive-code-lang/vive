@@ -1,0 +1,121 @@
+--- a/configure
++++ b/configure
+@@ -249,6 +249,7 @@
+   --enable-liblc3          enable LC3 de/encoding via liblc3 [no]
+   --enable-liblcevc-dec    enable LCEVC decoding via liblcevc-dec [no]
+   --enable-liblensfun      enable lensfun lens correction [no]
++  --enable-libvive-picture-metadata use checked ProRes, HAPQA and DV bitstream filters [no]
+   --enable-libmodplug      enable ModPlug via libmodplug [no]
+   --enable-libmp3lame      enable MP3 encoding via libmp3lame [no]
+   --enable-libmpeghdec     enable MPEG-H 3DA decoding via libmpeghdec [no]
+@@ -2013,6 +2014,7 @@
+     liblensfun
+     libopencore_amrnb
+     libopencore_amrwb
++    libvive_picture_metadata
+     libvo_amrwbenc
+     mbedtls
+     rkmpp
+@@ -7321,6 +7323,8 @@
+    check_cc MFX_CODEC_VP9 "mfxdefs.h mfxstructures.h" "MFX_CODEC_VP9"
+ fi
+ 
++enabled libvive_picture_metadata && { require libvive_picture_metadata vive_picture_metadata.h vive_prores_edit -lvive_picture_metadata;
++                                      avcodec_extralibs="$avcodec_extralibs libvive_picture_metadata_extralibs"; }
+ enabled libmodplug        && require_pkg_config libmodplug libmodplug libmodplug/modplug.h ModPlug_Load
+ enabled libmp3lame        && require "libmp3lame >= 3.98.3" lame/lame.h lame_set_VBR_quality -lmp3lame $libm_extralibs
+ enabled libmpeghdec       && require_pkg_config libmpeghdec "mpeghdec >= 3.0.0" mpeghdec/mpeghdecoder.h mpeghdecoder_init
+--- a/libavcodec/bsf/prores_metadata.c
++++ b/libavcodec/bsf/prores_metadata.c
+@@ -40,6 +40,10 @@
+     int matrix_coefficients;
+ } ProresMetadataContext;
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_PICTURE_METADATA
++#include <prores_adapter.h>
++#else
+ static int prores_metadata(AVBSFContext *bsf, AVPacket *pkt)
+ {
+     ProresMetadataContext *ctx = bsf->priv_data;
+@@ -91,10 +95,13 @@
+     return ret;
+ }
+ 
++#endif
++
+ static const enum AVCodecID codec_ids[] = {
+     AV_CODEC_ID_PRORES, AV_CODEC_ID_NONE,
+ };
+ 
++#if !CONFIG_LIBVIVE_PICTURE_METADATA
+ static int prores_metadata_init(AVBSFContext *bsf)
+ {
+     ProresMetadataContext *ctx = bsf->priv_data;
+@@ -128,6 +135,8 @@
+ 
+     return 0;
+ }
++
++#endif
+ 
+ #define OFFSET(x) offsetof(ProresMetadataContext, x)
+ #define FLAGS (AV_OPT_FLAG_VIDEO_PARAM | AV_OPT_FLAG_BSF_PARAM)
+--- a/libavcodec/bsf/hapqa_extract.c
++++ b/libavcodec/bsf/hapqa_extract.c
+@@ -37,6 +37,10 @@
+     int texture;/* index of the texture to keep (0 for rgb or 1 for alpha) */
+ } HapqaExtractContext;
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_PICTURE_METADATA
++#include <hapqa_adapter.h>
++#else
+ static int check_texture(HapqaExtractContext *ctx, int section_type) {
+     if (((ctx->texture == 0)&&((section_type & 0x0F) == 0x0F)) || /* HapQ texture and rgb extract */
+         ((ctx->texture == 1)&&((section_type & 0x0F) == 0x01))) /* HapAlphaOnly texture and alpha extract */
+@@ -107,6 +111,8 @@
+     return ret;
+ }
+ 
++#endif
++
+ static const enum AVCodecID codec_ids[] = {
+     AV_CODEC_ID_HAP, AV_CODEC_ID_NONE,
+ };
+--- a/libavcodec/bsf/dv_error_marker.c
++++ b/libavcodec/bsf/dv_error_marker.c
+@@ -31,6 +31,10 @@
+     uint8_t marked_block[76];
+ } DVErrorMarkerContext;
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_PICTURE_METADATA
++#include <dv_adapter.h>
++#else
+ static void setdc(uint8_t *b, const uint8_t color_rgba[4], int cblocks, int y_step, int v_step, int u_step) {
+     for (int i=0; i<4; i++) {
+         b[0] = RGB_TO_Y_JPEG(color_rgba[0], color_rgba[1],color_rgba[2]) + 128;
+@@ -94,6 +98,8 @@
+     return 0;
+ }
+ 
++#endif
++
+ #define OFFSET(x) offsetof(DVErrorMarkerContext, x)
+ #define FLAGS (AV_OPT_FLAG_VIDEO_PARAM|AV_OPT_FLAG_BSF_PARAM)
+ static const AVOption options[] = {
+--- a/libavcodec/bsf.c
++++ b/libavcodec/bsf.c
+@@ -435,6 +435,11 @@
+     av_freep(lst);
+ }
+ 
++#include "config.h"
++#if CONFIG_LIBVIVE_PICTURE_METADATA
++#include <picture_packet_io.h>
++#endif
++
+ int av_bsf_list_append(AVBSFList *lst, AVBSFContext *bsf)
+ {
+     return av_dynarray_add_nofree(&lst->bsfs, &lst->nb_bsfs, bsf);

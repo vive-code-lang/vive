@@ -1,0 +1,31 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg hapqa_extract, Copyright (c) 2017 Jokyo Images.
+places: word
+arithmetic wrapping
+
+private fn section packet:bytes at -> size kind
+  stage(results)
+  size = packet.u24le[at]
+  kind = packet[at + 3] & 15
+  payload = at + 4
+  if size == 0
+    size = packet.u32le[payload]
+    payload += 4
+  guard size <= packet.len - payload
+
+# The registered filter checks the outer length against available bytes, then
+# seeks to byte four. Its texture slices also count four bytes of framing,
+# including when an extended length was present.
+fn hapqa_texture packet:bytes alpha -> offset length problem
+  _, kind = section(packet, 0)?
+  if kind != 13 return 0, 0, kind + 1
+  wanted = 15
+  if alpha == 1
+    wanted = 1
+  at = 4
+  size, kind = section(packet, at)?
+  if kind != wanted
+    at += 4 + size
+    size, kind = section(packet, at)?
+    if kind != wanted return 0, 0, 17
+  return at, size + 4, 0
