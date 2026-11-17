@@ -17,23 +17,23 @@ private fn geometry pixels block:bytes stride -> origin
   span = magnitude * 3
   select.lt origin stride 0x8000000000000000 0 span
 
-private fn coefficient block:bytes pos -> value
-  return (Word(block.u16le[pos]) ^ 0x8000) - 0x8000
+private fn coefficient block:bytes big pos -> value
+  return (Word(block.u16(big)[pos]) ^ 0x8000) - 0x8000
 
-private fn store_i16 edit block:mutbytes pos value
+private fn store_i16 edit block:mutbytes big pos value
   bits = value & 0xffff
-  bytes.write block pos u16le bits ?
+  block.u16(big)[pos] = bits
 
 # Both passes use the same transform. The first pass stores its results in
 # signed 16-bit coefficients; the second keeps them wide through pixel rounding.
-private fn transform block:bytes pos step -> a b c d
+private fn transform block:bytes big pos step -> a b c d
   let x1 x2
   coefficient .. x0 ?
   at = pos + step
   static for x in [x1, x2]
-    coefficient block at x?
+    coefficient block big at x?
     at += step
-  coefficient block at x3?
+  coefficient block big at x3?
   z0 = x0 + x2
   z1 = x0 - x2
   sar z2 x1 1 16
@@ -53,10 +53,10 @@ private fn add_pixel edit pixels:mutbytes at residual
   select.lt v v 0x8000000000000000 delta 0
   bytes.store pixels at v ?
 
-signature idct_signature edit pixels block:mutbytes stride -> out
+signature idct_signature edit pixels block:mutbytes stride big -> out
 namespace h264_idct
 
-fn add: idct_signature
+private fn add_order: idct_signature
   let origin a b c d
   geometry .. ?
   pos = 0
@@ -69,9 +69,9 @@ fn add: idct_signature
     store_i16 .. a ?
     at = pos + 8
     static for field in [b, c]
-      invoke store_i16 block at field ?
+      invoke store_i16 block big at field ?
       at += 8
-    invoke store_i16 block at d ?
+    invoke store_i16 block big at d ?
     drop a, b, c, d
     pos += 2
   until pos >= 8
@@ -91,7 +91,7 @@ fn add: idct_signature
     bytes.write block item u64le 0 ?
   return 16
 
-fn dc_add: idct_signature
+private fn dc_order: idct_signature
   geometry .. ?
   coefficient .. 0 dc ?
   dc += 32
@@ -109,3 +109,8 @@ fn dc_add: idct_signature
     row += 1
   until row >= 4
   return 16
+
+
+static for (root, worker, order) in [(add, add_order, 0), (add_be, add_order, 1), (dc_add, dc_order, 0), (dc_add_be, dc_order, 1)]
+  fn root edit pixels block:mutbytes stride -> out
+    worker pixels block stride order out ?

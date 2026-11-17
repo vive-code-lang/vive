@@ -1,8 +1,9 @@
+#include "config.h"
 #include "h264_idct.h"
 
 /* FFmpeg owns both live, disjoint allocations. The row-zero pointer can be
- * above the lowest-address row. Only an 8-bit little-endian decoder uses this
- * adapter; the checked kernel owns the transform, clipping and both writes. */
+ * above the lowest-address row. FFmpeg supplies native-order coefficients and
+ * pixels. The checked worker owns the transform, clipping and both writes. */
 static void vive_idct(ViveH264IDCT *fn, uint8_t *dst, int16_t *block, int stride)
 {
     const size_t pitch = stride < 0 ? -(int64_t)stride : stride;
@@ -40,13 +41,14 @@ static void vive_group(uint8_t *dst, const int *offsets, int16_t *block, int str
                        const uint8_t *nnz, unsigned depth, unsigned kind)
 {
     const size_t unit = 1 + (depth > 8);
-    const size_t width = kind < 3 ? 16 : 8, height = kind == 3 || kind == 5 ? 8 : 16;
-    const size_t slots = kind < 3 ? 16 : kind == 4 ? 8 : 4;
+    const unsigned shape = kind == 5 ? 3 : kind & 7;
+    const size_t width = shape < 3 ? 16 : 8, height = shape == 3 ? 8 : 16;
+    const size_t slots = shape < 3 ? 16 : shape == 4 ? 8 : 4;
     const size_t tail = (height - 1) * (stride < 0 ? -(int64_t)stride : stride);
     uint64_t samples;
     av_assert0(vive_h264_idct_group(stride < 0 ? dst - tail : dst, tail + width * unit,
                                     (uint8_t *)block, slots * 32 * unit,
-                                    (const uint8_t *)offsets, (kind == 4 ? 12 : slots) * sizeof(*offsets),
+                                    (const uint8_t *)offsets, (shape == 4 ? 12 : slots) * sizeof(*offsets),
                                     nnz, 40, (uint64_t)(int64_t)stride, depth, kind, &samples));
 }
 
@@ -114,15 +116,68 @@ VIVE_DEPTH(10)
 VIVE_DEPTH(12)
 VIVE_DEPTH(14)
 
+#if ARCH_X86
+#include "libavcodec/h264idct.h"
+VIVE_LEAF(vive_dc4_packed, 10, 4, 6)
+VIVE_LEAF(vive_dc8_packed, 10, 8, 6)
+VIVE_LUMA(vive_inter_wide, 10, 24)
+VIVE_LUMA(vive_intra_wide, 10, 25)
+VIVE_LUMA(vive_four8_wide, 10, 26)
+VIVE_CHROMA(vive_420_wide, 10, 27)
+VIVE_CHROMA(vive_422_wide, 10, 28)
+#endif
+
 #if ARCH_X86 && HAVE_SSE2_EXTERNAL
+void ff_h264_idct8_add_8_sse2(uint8_t *, int16_t *, int);
 void ff_h264_idct_add8_8_sse2(uint8_t **, const int *, int16_t *, int, const uint8_t *);
+VIVE_LEAF(vive_full4_words, 8, 4, 3)
+VIVE_LEAF(vive_full8_words, 8, 8, 3)
+VIVE_LEAF(vive_dc4_words, 8, 4, 5)
+VIVE_LUMA(vive_inter_words, 8, 16)
+VIVE_LUMA(vive_intra_words, 8, 17)
+VIVE_LUMA(vive_four8_words, 8, 18)
 VIVE_CHROMA(vive_420_words, 8, 5)
+#endif
+#if ARCH_X86 && HAVE_MMXEXT_EXTERNAL
+void ff_h264_idct8_dc_add_8_mmxext(uint8_t *, int16_t *, int);
+VIVE_LEAF(vive_dc8_words, 8, 8, 5)
+#endif
+#if ARCH_X86 && HAVE_MMX_EXTERNAL
+void ff_h264_idct_add8_422_8_mmx(uint8_t **, const int *, int16_t *, int, const uint8_t *);
+VIVE_CHROMA(vive_422_words, 8, 20)
+#endif
+
+#if (ARCH_AARCH64 || ARCH_ARM) && HAVE_NEON
+void ff_h264_idct_add_neon(uint8_t *, int16_t *, int);
+VIVE_LEAF(vive_round4, 8, 4, 4)
+VIVE_LEAF(vive_round8, 8, 8, 4)
+VIVE_LUMA(vive_inter_round, 8, 8)
+VIVE_LUMA(vive_intra_round, 8, 9)
+VIVE_LUMA(vive_four8_round, 8, 10)
+VIVE_CHROMA(vive_420_round, 8, 11)
 #endif
 
 static void vive_h264dsp_idct_init(H264DSPContext *c, int depth, int chroma)
 {
+#if ARCH_X86
+    const int packed10_groups = depth == 10 && c->idct_add16 && c->idct_add16 != ff_h264_idct_add16_10_c;
+    const int packed10_four8 = depth == 10 && c->idct8_add4 && c->idct8_add4 != ff_h264_idct8_add4_10_c;
+    const int packed10_dc4 = depth == 10 && c->idct_dc_add && c->idct_dc_add != ff_h264_idct_dc_add_10_c;
+    const int packed10_dc8 = depth == 10 && c->idct8_dc_add && c->idct8_dc_add != ff_h264_idct8_dc_add_10_c;
+    const int full_dc4 = c->idct_dc_add == c->idct_add;
+#endif
 #if ARCH_X86 && HAVE_SSE2_EXTERNAL
+    const int packed_luma = c->idct8_add == ff_h264_idct8_add_8_sse2;
     const int paired_words = c->idct_add8 == ff_h264_idct_add8_8_sse2;
+#endif
+#if ARCH_X86 && HAVE_MMXEXT_EXTERNAL
+    const int packed_dc8 = c->idct8_dc_add == ff_h264_idct8_dc_add_8_mmxext;
+#endif
+#if ARCH_X86 && HAVE_MMX_EXTERNAL
+    const int packed_422 = c->idct_add8 == ff_h264_idct_add8_422_8_mmx;
+#endif
+#if (ARCH_AARCH64 || ARCH_ARM) && HAVE_NEON
+    const int rounded_words = c->idct_add == ff_h264_idct_add_neon;
 #endif
 #define INSTALL(D)                                                          \
     case D:                                                                 \
@@ -147,9 +202,46 @@ static void vive_h264dsp_idct_init(H264DSPContext *c, int depth, int chroma)
         INSTALL(12);
         INSTALL(14);
     }
+#if ARCH_X86
+    if (packed10_groups) {
+        c->idct_add16 = vive_inter_wide_10;
+        c->idct_add16intra = vive_intra_wide_10;
+        c->idct_add8 = chroma <= 1 ? vive_420_wide_10 : vive_422_wide_10;
+    }
+    if (packed10_four8) c->idct8_add4 = vive_four8_wide_10;
+    if (packed10_dc4) c->idct_dc_add = full_dc4 ? vive_full4_10 : vive_dc4_packed_10;
+    if (packed10_dc8) c->idct8_dc_add = vive_dc8_packed_10;
+#endif
 #if ARCH_X86 && HAVE_SSE2_EXTERNAL
+    if (packed_luma) {
+        c->idct_add = vive_full4_words_8;
+        c->idct8_add = vive_full8_words_8;
+        c->idct_dc_add = vive_dc4_words_8;
+        c->idct_add16 = vive_inter_words_8;
+        c->idct_add16intra = vive_intra_words_8;
+        c->idct8_add4 = vive_four8_words_8;
+    }
     if (paired_words)
         c->idct_add8 = vive_420_words_8;
+#endif
+#if ARCH_X86 && HAVE_MMXEXT_EXTERNAL
+    if (packed_dc8)
+        c->idct8_dc_add = vive_dc8_words_8;
+#endif
+#if ARCH_X86 && HAVE_MMX_EXTERNAL
+    if (packed_422)
+        c->idct_add8 = vive_422_words_8;
+#endif
+#if (ARCH_AARCH64 || ARCH_ARM) && HAVE_NEON
+    if (rounded_words) {
+        c->idct_add = vive_round4_8;
+        c->idct8_add = vive_round8_8;
+        c->idct_add16 = vive_inter_round_8;
+        c->idct_add16intra = vive_intra_round_8;
+        c->idct8_add4 = vive_four8_round_8;
+        if (chroma <= 1)
+            c->idct_add8 = vive_420_round_8;
+    }
 #endif
 #undef INSTALL
 }

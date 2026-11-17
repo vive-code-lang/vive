@@ -10,52 +10,54 @@ private fn pixel_size depth -> unit
 places data:bytes
 places block dst pixels:mutbytes
 
-private fn coeff data pos unit -> val
+private fn coeff data pos unit big -> val
   if unit == 1
-    val = data.u16le[pos]
+    val = data.u16(big)[pos]
     sext val val 16
     return
-  val = data.u32le[pos]
+  val = data.u32(big)[pos]
   sext val val 32
 
-private fn put_coeff(data:mutbytes, pos unit, edit val)
+private fn put_coeff(data:mutbytes, pos unit big, edit val)
   if unit == 1
     val &= 0xffff
-    data.u16le[pos] = val
+    data.u16(big)[pos] = val
     return
   val &= 0xffffffff
-  data.u32le[pos] = val
+  data.u32(big)[pos] = val
 
 arithmetic wrapping
 
-private fn add_sample pixels pos unit maxval delta
-  sample = if unit == 1 then pixels[pos] else pixels.u16le[pos]
+private fn add_sample pixels pos unit big maxval delta word_sum
+  sample = if unit == 1 then pixels[pos] else pixels.u16(big)[pos]
   sar clipped delta 6 32
   sample += clipped
+  if word_sum != 0
+    sext sample sample 16
   clipped = min(maxval, sample)
   select.lt sample sample 0x8000000000000000 clipped 0
   if unit == 1
     pixels[pos] = sample
     return
-  pixels.u16le[pos] = sample
+  pixels.u16(big)[pos] = sample
 
 # Transform bypass adds residuals directly, wrapping to pixel storage width
 # (8 or 16 bits), as FFmpeg's h264addpx_template.c does.
-private fn add_bypass pixels pos unit residual
+private fn add_bypass pixels pos unit big residual
   if unit == 1
     sample = pixels[pos]
     pixels[pos] = sample + residual & 0xff
     return
-  sample = pixels.u16le[pos]
-  pixels.u16le[pos] = sample + residual & 0xffff
+  sample = pixels.u16(big)[pos]
+  pixels.u16(big)[pos] = sample + residual & 0xffff
 
-private fn transform4 data pos step unit -> y0 y1 y2 y3
+private fn transform4 data pos step unit big -> y0 y1 y2 y3
   let x0 x1 x2
   at = pos
   static for x in [x0, x1, x2]
-    coeff data at unit x?
+    coeff data at unit big x?
     at += step
-  coeff data at unit x3?
+  coeff data at unit big x3?
   a0 = x0 + x2
   a1 = x0 - x2
   sar a2 x1 1 32
@@ -67,32 +69,34 @@ private fn transform4 data pos step unit -> y0 y1 y2 y3
   y2 = a1 - a2
   y3 = a0 - a3
 
-signature line4_signature edit block pixels, pos instep edit dst:word outstep unit maxval pass
+signature line4_signature edit block pixels, pos instep edit dst:word outstep unit big maxval pass precision
 private fn line4: line4_signature
-  y0, y1, y2, y3 = transform4(block, pos, instep, unit)?
+  y0, y1, y2, y3 = transform4(block, pos, instep, unit, big)?
   if pass != 0
-    guard pass == 2 else second
-    static for y in [y0, y1, y2, y3]
-      sext y y 16
+    if precision
+      static for y in [y0, y1, y2, y3]
+        sext y y 16
+        if precision == 2
+          y += 32
     goto second
   static for y in [y0, y1, y2]
-    invoke put_coeff block dst unit y ?
+    invoke put_coeff block dst unit big y ?
     dst += outstep
-  invoke put_coeff block dst unit y3 ?
+  invoke put_coeff block dst unit big y3 ?
   return
   second:
   static for y in [y0, y1, y2]
-    add_sample pixels dst unit maxval y?
+    add_sample pixels dst unit big maxval y 0?
     dst += outstep
-  add_sample pixels dst unit maxval y3?
+  add_sample pixels dst unit big maxval y3 0?
 
-private fn transform8 data pos step unit -> y0 y1 y2 y3 y4 y5 y6 y7
+private fn transform8 data pos step unit big precision -> y0 y1 y2 y3 y4 y5 y6 y7
   let x0 x1 x2 x3 x4 x5 x6
   at = pos
   static for x in [x0, x1, x2, x3, x4, x5, x6]
-    coeff data at unit x?
+    coeff data at unit big x?
     at += step
-  coeff data at unit x7?
+  coeff data at unit big x7?
   a0 = x0 + x4
   a2 = x0 - x4
   sar a4 x2 1 32
@@ -115,6 +119,9 @@ private fn transform8 data pos step unit -> y0 y1 y2 y3 y4 y5 y6 y7
   a7 = x3 + x5 + x1
   sar half x1 1 32
   a7 += half
+  if precision
+    static for v in [a1, a3, a5, a7]
+      sext v v 16
   sar b1 a7 2 32
   b1 += a1
   sar b3 a5 2 32
@@ -134,21 +141,26 @@ private fn transform8 data pos step unit -> y0 y1 y2 y3 y4 y5 y6 y7
 
 private fn line8: line4_signature
   let y0 y1 y2 y3 y4 y5 y6 y7
-  y0, y1, y2, y3, y4, y5, y6, y7 = transform8(block, pos, instep, unit)?
+  y0, y1, y2, y3, y4, y5, y6, y7 = transform8(block, pos, instep, unit, big, precision)?
   if pass == 0
     static for y in [y0, y1, y2, y3, y4, y5, y6]
-      invoke put_coeff block dst unit y ?
+      invoke put_coeff block dst unit big y ?
       dst += outstep
-    invoke put_coeff block dst unit y7 ?
+    invoke put_coeff block dst unit big y7 ?
     return
+  if precision
+    static for y in [y0, y1, y2, y3, y4, y5, y6, y7]
+      sext y y 16
+      if precision == 2
+        y += 32
   static for y in [y0, y1, y2, y3, y4, y5, y6]
-    add_sample pixels dst unit maxval y?
+    add_sample pixels dst unit big maxval y 0?
     dst += outstep
-  add_sample pixels dst unit maxval y7?
+  add_sample pixels dst unit big maxval y7 0?
 
 # Stride is a signed byte displacement. pixels starts at the lowest address;
 # output is the number of reconstructed samples. A rejected layout writes nothing.
-private fn reconstruct_block edit pixels block, stride depth side mode paired -> out
+private fn reconstruct_block edit pixels block, stride depth side mode precision word_dc big -> out
   pixel_size .. ?
   if side != 4
     guard side == 8
@@ -177,7 +189,7 @@ private fn reconstruct_block edit pixels block, stride depth side mode paired ->
     col, at = 0, origin
     repeat
       coeff block .. ?
-      add_bypass pixels at unit val?
+      add_bypass pixels at unit big val?
       drop(val)
       pos += coefsize
       at += unit
@@ -188,15 +200,16 @@ private fn reconstruct_block edit pixels block, stride depth side mode paired ->
     guard row < side -> bypass_row, clear
   at = 0
   coeff block at .. ?
-  val += 32
+  if precision != 2 || mode == 1
+    val += 32
   if mode == 1
     rem = 0
-    invoke put_coeff block at unit rem ?
+    invoke put_coeff block at unit big rem ?
     row = 0
     dc_row:
     col, at = 0, origin
     repeat
-      add_sample pixels at unit mask val?
+      add_sample pixels at unit big mask val word_dc?
       at += unit
       col += 1
     until col >= side
@@ -214,17 +227,15 @@ private fn reconstruct_block edit pixels block, stride depth side mode paired ->
   dst = col * unit + origin
   choose_line:
   if side == 4
-    line4(.., mask, pass)?
+    line4(.., mask, pass, precision)?
     goto advance
-  line8(.., mask, pass)?
+  line8(.., mask, pass, precision)?
   advance:
   col += 1
   guard col >= side else line
   guard pass == 0 else clear
   second:
-  # The paired 8-bit transform shifts signed 16-bit results. Rounding at the
-  # DC input is equivalent modulo 2^16 since the second pass never halves x0.
-  pass = paired + 1
+  pass = 1
   instep, outstep, col = coefsize, stride, 0
   goto line
   clear:
@@ -235,8 +246,22 @@ private fn reconstruct_block edit pixels block, stride depth side mode paired ->
   done:
   return count
 
-fn h264_idct_block edit pixels block, stride depth side mode -> out
-  out = reconstruct_block(.., 0)?
+static for (root, order) in [(h264_idct_block, 0), (h264_idct_block_be, 1)]
+  fn root edit pixels block, stride depth side mode -> out
+    if mode == 3 || mode == 4
+      guard depth == 8
+      precision = mode - 2
+      out = reconstruct_block(edit pixels, edit block, stride, depth, side, 0, precision, 0, order)?
+      return
+    if mode == 5
+      guard depth == 8
+      samples = reconstruct_block(edit pixels, edit block, stride, depth, side, 1, 0, 0, order)?
+      block.u16(order)[2] = 0
+      return samples
+    if mode == 6
+      guard depth == 10
+      return reconstruct_block(edit pixels, edit block, stride, depth, side, 1, 0, 1, order)?
+    out = reconstruct_block(.., 0, 0, order)?
 
 # FFmpeg's scan8 indices within one luma or chroma nonzero-count cache.
 private table local_scan8 u8
@@ -244,8 +269,8 @@ private table local_scan8 u8
 end
 
 # Read a signed FFmpeg byte offset into the currently admitted parent plane.
-private fn group_position offsets:bytes index low limit -> at
-  bits = offsets.u32le[index * 4]
+private fn group_position offsets:bytes index low limit big -> at
+  bits = offsets.u32(big)[index * 4]
   if bits < 0x80000000
     guard limit - low >= bits
     return low + bits
@@ -257,13 +282,29 @@ private fn group_position offsets:bytes index low limit -> at
 # 3 = 4:2:0 chroma, 4 = 4:2:2 chroma, 5 = paired signed-word 4:2:0 chroma.
 # The adapter passes one native plane, its coefficient bank, signed offsets,
 # and that plane's forty-byte section of FFmpeg's nonzero cache.
-fn h264_idct_group edit pixels block, offsets nnz:bytes stride depth edit kind -> out
+private fn group_order edit pixels block, offsets nnz:bytes stride depth edit kind, big -> out
   pixel_size .. ?
-  paired = kind == 5
-  if paired == 1
+  # Low bits identify the block group. The upper bits select the native
+  # arithmetic and the NNZ grouping used by its installed DSP callback.
+  if kind == 5
+    kind = 19
+  family = kind >> 3
+  kind &= 7
+  guard family <= 3, kind <= 4
+  precision = 0
+  if family == 1 || family == 2
     guard depth == 8
-    kind = 3
-  guard 4 >= kind
+    if family == 1
+      guard kind <= 3
+    precision = 3 - family
+  word_dc = family == 3
+  if word_dc
+    guard depth == 10
+  separate_dc = kind != 0 && kind != 2
+  paired = family == 2 && (kind <= 1 || kind == 3)
+  if word_dc
+    paired = separate_dc
+  full_only = (family == 2 && (kind == 0 || kind == 4)) || (word_dc && separate_dc == 0)
   select.lt width kind 3 16 8
   select.eq height kind 3 8 16
   select.eq side kind 2 8 4
@@ -307,26 +348,15 @@ fn h264_idct_group edit pixels block, offsets nnz:bytes stride depth edit kind -
   hits = nnz[scan]
   pos = i * coeffslot
   coeff block .. first ?
-  if paired == 1
+  if paired
     scan ^= 1
     hits += nnz[scan]
-    guard hits == 0 -> intra_dc, full
-  if kind != 0
-    guard kind == 2 else intra
-  guard hits != 0 else advance_one
-  guard hits == 1 else full
-  guard first == 0 -> full, dc_only
-  intra:
-  guard hits == 0 else full
-  intra_dc:
-  guard first != 0 else advance_one
-  dc_only:
-  dc = 1
-  goto apply
-  full:
-  dc = 0
-  apply:
-  reconstruct_block pixels[at,span] block[pos,coeffspan] .. dc paired count ?
+  if hits == 0
+    guard separate_dc != 0, first != 0 else advance_one
+  # Some NNZ counts exclude DC. Others include it, so a lone nonzero
+  # selects the DC shortcut only when the leading coefficient is present.
+  dc = full_only == 0 && (hits == 0 || (separate_dc == 0 && hits == 1 && first != 0))
+  reconstruct_block pixels[at,span] block[pos,coeffspan] .. dc precision word_dc big count ?
   total += count
   drop(count)
   advance_one:
@@ -342,7 +372,7 @@ fn h264_idct_group edit pixels block, offsets nnz:bytes stride depth edit kind -
 
 # Luma and chroma DC dequantization from the same FFmpeg template. Each
 # butterfly stays in 32-bit arithmetic through the final signed shift.
-private fn dc_row4 data at unit step -> v0 v1 v2 v3
+private fn dc_row4 data at unit step big -> v0 v1 v2 v3
   let a b c
   pos = at
   static for field in [a, b, c]
@@ -358,12 +388,12 @@ private fn dc_row4 data at unit step -> v0 v1 v2 v3
   v2 = diffab - diffcd
   v3 = diffab + diffcd
 
-private fn quantized_dc(edit dst, edit at unit, qmul val bias, edit shift)
+private fn quantized_dc(edit dst, edit at unit, big qmul val bias, edit shift)
   result = val * qmul + bias
   sar result result shift 32
-  invoke put_coeff dst at unit result ?
+  invoke put_coeff dst at unit big result ?
 
-private fn dc_column(edit dst, base step half unit qmul a b c d)
+private fn dc_column(edit dst, base step half unit big qmul a b c d)
   z0 = a + c
   z1 = a - c
   z2 = b - d
@@ -382,7 +412,7 @@ private fn dc_column(edit dst, base step half unit qmul a b c d)
   quantized_dc .. ?
 
 # The 4x4 input is separate. Only the DC slot of each 4x4 output block changes.
-fn h264_idct_luma_dc edit dst, src:bytes depth qmul -> out
+private fn luma_dc_order edit dst, src:bytes depth qmul big -> out
   let a0 a1 a2 a3 b0 b1 b2 b3 c0 c1 c2 c3 d0 d1 d2 d3
   pixel_size .. ?
   step = unit * 2
@@ -400,21 +430,21 @@ fn h264_idct_luma_dc edit dst, src:bytes depth qmul -> out
   far = step * 64
   base = 0
   static for (source, target, value, field, offset) in [(a0, b0, c0, d0, 32), (a1, b1, c1, d1, 128), (a2, b2, c2, d2, 160)]
-    dc_column(.., near, far, unit, qmul, source, target, value, field)?
+    dc_column(.., near, far, unit, big, qmul, source, target, value, field)?
     base = step * offset
-  dc_column(.., near, far, unit, qmul, a3, b3, c3, d3)?
+  dc_column(.., near, far, unit, big, qmul, a3, b3, c3, d3)?
   return 16
 
-private fn dc_pair block:bytes at step unit -> sum diff
-  coeff block at unit a?
+private fn dc_pair block:bytes at step unit big -> sum diff
+  coeff block at unit big a?
   next = at + step
-  coeff block next unit b?
+  coeff block next unit big b?
   sum = a + b
   diff = a - b
 
 # Chroma DC blocks are spaced 16 coefficients apart. Load all input DCs
 # before reuse of their slots; the remaining AC coefficients stay untouched.
-fn h264_idct_chroma_dc edit block, depth rows qmul -> out
+private fn chroma_dc_order edit block, depth rows qmul big -> out
   let u0 v0 u1 v1 u2 v2 u3 v3
   pixel_size .. ?
   if rows != 2
@@ -445,3 +475,17 @@ fn h264_idct_chroma_dc edit block, depth rows qmul -> out
   dc_column(edit block, zero, pitch, .., u0, u1, u2, u3)?
   dc_column(edit block, step, pitch, .., v0, v1, v2, v3)?
   return 8
+
+# FFmpeg stores coefficients, sample words and signed block offsets in the
+# target machine's order. Both root families share the same transform.
+static for (root, order) in [(h264_idct_group, 0), (h264_idct_group_be, 1)]
+  fn root edit pixels block, offsets nnz:bytes stride depth edit kind -> out
+    group_order pixels block offsets nnz stride depth kind order out ?
+
+static for (root, order) in [(h264_idct_luma_dc, 0), (h264_idct_luma_dc_be, 1)]
+  fn root edit dst, src:bytes depth qmul -> out
+    luma_dc_order dst src depth qmul order out ?
+
+static for (root, order) in [(h264_idct_chroma_dc, 0), (h264_idct_chroma_dc_be, 1)]
+  fn root edit block, depth rows qmul -> out
+    chroma_dc_order block depth rows qmul order out ?
