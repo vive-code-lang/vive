@@ -1,0 +1,176 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-avc-cbs-sei use Surface AVC supplemental message syntax [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_avc_cbs_sei
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_avc_cbs_sei && { require libvive_avc_cbs_sei vive_avc_cbs_sei.h vive_avsei_clock_count -lvive_avc_cbs_sei;
++    avcodec_extralibs="$avcodec_extralibs libvive_avc_cbs_sei_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavcodec/cbs_h264.c
++++ b/libavcodec/cbs_h264.c
+@@ -54,6 +54,11 @@
+ static int FUNC_H264(name) args
+ 
+ #define SUBSCRIPTS(subs, ...) (subs > 0 ? ((int[subs + 1]){ subs, __VA_ARGS__ }) : NULL)
++
++#include "config.h"
++#if CONFIG_LIBVIVE_AVC_CBS_SEI
++#include <avc_sei_syntax_adapter.h>
++#endif
+ 
+ #define u(width, name, range_min, range_max) \
+         xu(width, name, current->name, range_min, range_max, 0, )
+--- a/libavcodec/cbs_h264_syntax_template.c
++++ b/libavcodec/cbs_h264_syntax_template.c
+@@ -514,6 +514,9 @@
+                                 H264RawSEIBufferingPeriod *current,
+                                 SEIMessageState *sei))
+ {
++#if CONFIG_LIBVIVE_AVC_CBS_SEI
++    AVCSEI_MESSAGE(buffering_period, "Buffering Period");
++#else
+     CodedBitstreamH264Context *h264 = ctx->priv_data;
+     const H264RawSPS *sps;
+     int err, i, length;
+@@ -555,8 +558,11 @@
+     }
+ 
+     return 0;
+-}
+-
++#endif
++
++}
++
++#if !CONFIG_LIBVIVE_AVC_CBS_SEI
+ static int FUNC(sei_pic_timestamp)(CodedBitstreamContext *ctx, RWContext *rw,
+                                    H264RawSEIPicTimestamp *current,
+                                    const H264RawSPS *sps)
+@@ -603,10 +609,15 @@
+ 
+     return 0;
+ }
++#endif
++
+ 
+ SEI_FUNC(sei_pic_timing, (CodedBitstreamContext *ctx, RWContext *rw,
+                           H264RawSEIPicTiming *current, SEIMessageState *sei))
+ {
++#if CONFIG_LIBVIVE_AVC_CBS_SEI
++    AVCSEI_SPS_MESSAGE(pic_timing, "Picture Timing");
++#else
+     CodedBitstreamH264Context *h264 = ctx->priv_data;
+     const H264RawSPS *sps;
+     int err;
+@@ -673,12 +684,17 @@
+     }
+ 
+     return 0;
++#endif
++
+ }
+ 
+ SEI_FUNC(sei_pan_scan_rect, (CodedBitstreamContext *ctx, RWContext *rw,
+                              H264RawSEIPanScanRect *current,
+                              SEIMessageState *sei))
+ {
++#if CONFIG_LIBVIVE_AVC_CBS_SEI
++    AVCSEI_MESSAGE(pan_scan_rect, "Pan-Scan Rectangle");
++#else
+     int err, i;
+ 
+     HEADER("Pan-Scan Rectangle");
+@@ -700,12 +716,17 @@
+     }
+ 
+     return 0;
++#endif
++
+ }
+ 
+ SEI_FUNC(sei_recovery_point, (CodedBitstreamContext *ctx, RWContext *rw,
+                               H264RawSEIRecoveryPoint *current,
+                               SEIMessageState *sei))
+ {
++#if CONFIG_LIBVIVE_AVC_CBS_SEI
++    AVCSEI_MESSAGE(recovery_point, "Recovery Point");
++#else
+     int err;
+ 
+     HEADER("Recovery Point");
+@@ -716,12 +737,17 @@
+     u(2, changing_slice_group_idc, 0, 2);
+ 
+     return 0;
++#endif
++
+ }
+ 
+ SEI_FUNC(film_grain_characteristics, (CodedBitstreamContext *ctx, RWContext *rw,
+                                       H264RawFilmGrainCharacteristics *current,
+                                       SEIMessageState *state))
+ {
++#if CONFIG_LIBVIVE_AVC_CBS_SEI
++    AVCSEI_SPS_MESSAGE(film_grain, "Film Grain Characteristics");
++#else
+     CodedBitstreamH264Context *h264 = ctx->priv_data;
+     const H264RawSPS *sps;
+     int err, c, i, j;
+@@ -799,12 +825,17 @@
+     }
+ 
+     return 0;
++#endif
++
+ }
+ 
+ SEI_FUNC(sei_frame_packing_arrangement, (CodedBitstreamContext *ctx, RWContext *rw,
+                                          H264RawSEIFramePackingArrangement *current,
+                                          SEIMessageState *sei))
+ {
++#if CONFIG_LIBVIVE_AVC_CBS_SEI
++    AVCSEI_MESSAGE(frame_packing, "Frame Packing Arrangement");
++#else
+     int err;
+ 
+     HEADER("Frame Packing Arrangement");
+@@ -833,12 +864,17 @@
+     flag(frame_packing_arrangement_extension_flag);
+ 
+     return 0;
++#endif
++
+ }
+ 
+ SEI_FUNC(sei_display_orientation, (CodedBitstreamContext *ctx, RWContext *rw,
+                                    H264RawSEIDisplayOrientation *current,
+                                    SEIMessageState *sei))
+ {
++#if CONFIG_LIBVIVE_AVC_CBS_SEI
++    AVCSEI_MESSAGE(display_orientation, "Display Orientation");
++#else
+     int err;
+ 
+     HEADER("Display Orientation");
+@@ -853,6 +889,8 @@
+     }
+ 
+     return 0;
++#endif
++
+ }
+ 
+ static int FUNC(sei)(CodedBitstreamContext *ctx, RWContext *rw,
