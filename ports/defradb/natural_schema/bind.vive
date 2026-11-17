@@ -54,21 +54,21 @@ private fn bind_collection(sdl, edit bind records scratch identity member_cids:m
   binding_at = 63
   member_at = 36
   count = 0
-  field:
-  guard count < 2
-  invoke mapped_field(sdl, pos, .., member_cids[member_at,36], next, bound, stored) ?
-  binding_at = bound
-  record_at = stored
-  drop(bound)
-  drop(stored)
-  member_at +%= 36
-  count +%= 1
-  following = sdl_skip(sdl, next)?
-  drop(next)
-  pos = following
-  drop(following)
-  ch = sdl[pos]
-  guard ch == 125 else field
+  repeat
+    guard count < 2
+    invoke mapped_field(sdl, pos, .., member_cids[member_at,36], next, bound, stored) ?
+    binding_at = bound
+    record_at = stored
+    drop(bound)
+    drop(stored)
+    member_at +%= 36
+    count +%= 1
+    following = sdl_skip(sdl, next)?
+    drop(next)
+    pos = following
+    drop(following)
+    ch = sdl[pos]
+  until ch == 125
   pos +%= 1
   following = sdl_skip(sdl, pos)?
   input_size = sdl.len

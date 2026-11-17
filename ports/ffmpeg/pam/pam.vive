@@ -75,19 +75,19 @@ private fn pam_check_tuple(src, start stop depth maxval)
   guard size == length
   i = 0
   at = start
-  compare:
-  if i == 8
-    a = b
-    goto read
-  guard i == 16 else read
-  a = c
-  read:
-  byte = src[at]
-  guard byte == (a & 255)
-  a >>= 8
-  at +%= 1
-  i +%= 1
-  guard i >= size else compare
+  repeat
+    if i == 8
+      a = b
+      goto read
+    guard i == 16 else read
+    a = c
+    read:
+    byte = src[at]
+    guard byte == (a & 255)
+    a >>= 8
+    at +%= 1
+    i +%= 1
+  until i >= size
 
 # A P7 header line ends at LF. Only header whitespace or an inline comment may
 # follow its value. For ENDHDR the byte following this LF is already raster.
@@ -116,15 +116,15 @@ private fn pam_value(src, at, edit start stop next)
   after = 0
   pnm_token(src, at, edit start, edit stop, edit after)?
   guard pos < start
-  gap:
-  byte = src[pos]
-  guard byte != 32 else advance
-  guard 9 <= byte
-  guard byte <= 13
-  guard byte != 10
-  advance:
-  pos +%= 1
-  guard pos >= start else gap
+  repeat
+    byte = src[pos]
+    guard byte != 32 else advance
+    guard 9 <= byte
+    guard byte <= 13
+    guard byte != 10
+    advance:
+    pos +%= 1
+  until pos >= start
   pam_line_end(src, stop, edit next)?
 
 private fn pam_key(src, start stop, edit key)
@@ -141,14 +141,14 @@ private fn pam_key(src, start stop, edit key)
     key = 0x5455504c54595045
     return
   guard n <= 8
-  read:
-  byte = src[pos]
-  guard 65 <= byte
-  guard byte <= 90
-  key <<%= 8
-  key +%= byte
-  pos +%= 1
-  guard pos >= stop else read
+  repeat
+    byte = src[pos]
+    guard 65 <= byte
+    guard byte <= 90
+    key <<%= 8
+    key +%= byte
+    pos +%= 1
+  until pos >= stop
 
 fn pam_info(src) -> width height depth maxval raster_at pixel_bytes consumed
   key = src.u16be[0]
@@ -211,14 +211,12 @@ fn pam_info(src) -> width height depth maxval raster_at pixel_bytes consumed
 
 # Full-range samples already have the public raw transport representation.
 private fn pam_copy(src, edit from, dst, edit to n)
-  groups:
-  guard 8 <= n else tail
-  value = src.u64le[from]
-  dst.u64le[to] = value
-  from +%= 8
-  to +%= 8
-  n -%= 8
-  goto groups
+  while 8 <= n
+    value = src.u64le[from]
+    dst.u64le[to] = value
+    from +%= 8
+    to +%= 8
+    n -%= 8
   tail:
   if n != 0
     value = src[from]
@@ -233,28 +231,28 @@ private fn pam_copy(src, edit from, dst, edit to n)
 private fn pam_pack_mono(src, edit from, dst, width height)
   y = 0
   to = 0
-  row:
-  x = 0
-  group:
-  byte = 0
-  shift = 7
-  pixel:
-  value = src[from]
-  guard value <= 1
-  value <<%= shift
-  byte +%= value
-  from +%= 1
-  x +%= 1
-  guard x != width else store
-  guard shift != 0 else store
-  shift -%= 1
-  goto pixel
-  store:
-  dst[to] = byte
-  to +%= 1
-  guard x >= width else group
-  y +%= 1
-  guard y >= height else row
+  repeat
+    x = 0
+    repeat
+      byte = 0
+      shift = 7
+      pixel:
+      value = src[from]
+      guard value <= 1
+      value <<%= shift
+      byte +%= value
+      from +%= 1
+      x +%= 1
+      guard x != width else store
+      guard shift != 0 else store
+      shift -%= 1
+      goto pixel
+      store:
+      dst[to] = byte
+      to +%= 1
+    until x >= width
+    y +%= 1
+  until y >= height
 
 # FFmpeg's raw grayscale and RGB upgrade low MAXVAL with fixed-point rounding.
 # Its 8-bit alpha layouts preserve every component; all 16-bit layouts scale.
@@ -290,14 +288,14 @@ private fn pam_samples(src, edit from, edit dst, edit n, depth maxval)
     guard to < n -> byte, done
   f = 2147450880 +% half
   divmod(f, rem, f, maxval) ?
-  word:
-  sample = src.u16be[from]
-  guard sample <= maxval
-  sample = sample *% f +% 16384 >> 15 & 65535
-  dst.u16be[to] = sample
-  from +%= 2
-  to +%= 2
-  guard to >= n else word
+  repeat
+    sample = src.u16be[from]
+    guard sample <= maxval
+    sample = sample *% f +% 16384 >> 15 & 65535
+    dst.u16be[to] = sample
+    from +%= 2
+    to +%= 2
+  until to >= n
   done:
 
 fn pam_decode(src, edit dst) -> written
@@ -375,24 +373,24 @@ private fn pam_write_header(edit dst, edit at, w h d m id)
 private fn pam_unpack_mono(src, dst, edit to, width height)
   from = 0
   y = 0
-  row:
-  x = 0
-  group:
-  byte = src[from]
-  from +%= 1
-  shift = 7
-  pixel:
-  value = byte >>% shift
-  value &= 1
-  dst[to] = value
-  to +%= 1
-  x +%= 1
-  if x != width
-    guard shift != 0 else group
-    shift -%= 1
-    goto pixel
-  y +%= 1
-  guard y >= height else row
+  repeat
+    x = 0
+    group:
+    byte = src[from]
+    from +%= 1
+    shift = 7
+    pixel:
+    value = byte >>% shift
+    value &= 1
+    dst[to] = value
+    to +%= 1
+    x +%= 1
+    if x != width
+      guard shift != 0 else group
+      shift -%= 1
+      goto pixel
+    y +%= 1
+  until y >= height
 
 fn pam_encode(src, edit dst, width height depth maxval) -> written
   pixels = 0

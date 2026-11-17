@@ -10,21 +10,19 @@ private fn order_small<T>(edit vec, first end)
   guard first < end else done
   i = first +% 1
   order = 0
-  next:
-  guard i < end else done
-  at = i
-  insert:
-  guard first < at else advance
-  prior = at -% 1
-  invoke vector_order_at(vec, at, prior, order) ?
-  guard order == 0 else advance
-  swap:
-  buffer.swap(vec, at, prior) ?
-  at = prior
-  goto insert
-  advance:
-  i +%= 1
-  goto next
+  while i < end
+    at = i
+    insert:
+    guard first < at else advance
+    prior = at -% 1
+    invoke vector_order_at(vec, at, prior, order) ?
+    guard order == 0 else advance
+    swap:
+    buffer.swap(vec, at, prior) ?
+    at = prior
+    goto insert
+    advance:
+    i +%= 1
   done:
 
 # Sort three sampled positions and leave their median at the midpoint.
@@ -87,18 +85,15 @@ private fn order_partition<T>(edit vec, first end, edit pivot lo hi)
 private fn order_median<T>(edit vec, lo hi, edit pivot)
   group = lo
   write = lo
-  groups:
-  guard group < hi else select_median
-  length = hi -% group
-  select.lt(length, length, 5, length, 5)
-  stop = group +% length
-  invoke order_small(vec, group, stop) ?
-  middle = (length >> 1) +% group
-  buffer.swap(vec, write, middle) ?
-  write +%= 1
-  group = stop
-  goto groups
-  select_median:
+  while group < hi
+    length = hi -% group
+    select.lt(length, length, 5, length, 5)
+    stop = group +% length
+    invoke order_small(vec, group, stop) ?
+    middle = (length >> 1) +% group
+    buffer.swap(vec, write, middle) ?
+    write +%= 1
+    group = stop
   pivot = (write -% lo >> 1) +% lo
   invoke order_deterministic(vec, lo, write, pivot) ?
 
@@ -194,12 +189,12 @@ private fn order_sort_range<T>(edit vec, first end depth)
 private fn order_single_run<T>(edit vec, end, edit handled)
   i = 1
   order = 1
-  direction:
-  guard i < end else ordered
-  prior = i -% 1
-  invoke vector_order_at(vec, prior, i, order) ?
-  i +%= 1
-  guard order != 1 else direction
+  repeat
+    guard i < end else ordered
+    prior = i -% 1
+    invoke vector_order_at(vec, prior, i, order) ?
+    i +%= 1
+  until order != 1
   opposite = 2 -% order
   scan:
   guard i < end else complete

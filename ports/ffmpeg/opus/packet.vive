@@ -79,17 +79,17 @@ fn opus_packet: opus_signature
   guard code != 2 else vbr
   value = flags & 64
   guard value != 0 else mode
-  padding:
-  guard pos < end
-  value = src[pos]
-  pos +%= 1
-  width = value
-  if value == 255
-    width = 254
-  room = end -% pos
-  guard width <= room
-  end -%= width
-  guard value != 255 else padding
+  repeat
+    guard pos < end
+    value = src[pos]
+    pos +%= 1
+    width = value
+    if value == 255
+      width = 254
+    room = end -% pos
+    guard width <= room
+    end -%= width
+  until value != 255
   mode:
   value = flags & 128
   guard value == 0 else vbr

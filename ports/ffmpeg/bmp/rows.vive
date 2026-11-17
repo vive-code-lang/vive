@@ -75,17 +75,15 @@ private fn bmp_decode_row(src:bytes, edit dst:mutbytes, bpp big)
   goto bit
   indexed:
   i = 0
-  index:
-  guard i < output else done
-  at = i >> 1
-  color = src[at]
-  bits = i & 1
-  select.eq(shift, bits, 0, 4, 0)
-  color >>%= shift
-  color &= 15
-  dst[i] = color
-  i +%= 1
-  goto index
+  while i < output
+    at = i >> 1
+    color = src[at]
+    bits = i & 1
+    select.eq(shift, bits, 0, 4, 0)
+    color >>%= shift
+    color &= 15
+    dst[i] = color
+    i +%= 1
   done:
 
 # Work in allocation offsets until the signed rows are proven readable. The
@@ -124,24 +122,21 @@ fn bmp_decode_rows(src:bytes, edit prefix suffix:mutbytes, origin, edit pitch, s
   byte_rows_readable(first, left, suffix_at, right, copy, height, pitch)?
   pos = 0
   y = 0
-  rows:
-  guard y < height else done
-  line = stride
-  guard bpp != 1 else source_row
-  guard bpp != 4 else source_row
-  line = copy
-  source_row:
-  if first < left
-    invoke bmp_decode_row(src[pos,line], prefix[first,copy], ..) ?
-    goto advance
-  at = first -% suffix_at
-  invoke bmp_decode_row(src[pos,line], suffix[at,copy], ..) ?
-  advance:
-  pos +%= stride
-  first +%= pitch
-  y +%= 1
-  goto rows
-  done:
+  while y < height
+    line = stride
+    guard bpp != 1 else source_row
+    guard bpp != 4 else source_row
+    line = copy
+    source_row:
+    if first < left
+      invoke bmp_decode_row(src[pos,line], prefix[first,copy], ..) ?
+      goto advance
+    at = first -% suffix_at
+    invoke bmp_decode_row(src[pos,line], suffix[at,copy], ..) ?
+    advance:
+    pos +%= stride
+    first +%= pitch
+    y +%= 1
 
 fn bmp_alpha_present(src:bytes, edit first, pitch width height) -> found
   let fits
@@ -154,14 +149,11 @@ fn bmp_alpha_present(src:bytes, edit first, pitch width height) -> found
   guard y < height else absent
   at = first +% 3
   x = 0
-  pixel:
-  guard x < width else advance
-  byte = src[at]
-  guard byte == 0 else present
-  at +%= 4
-  x +%= 1
-  goto pixel
-  advance:
+  while x < width
+    byte = src[at]
+    guard byte == 0 else present
+    at +%= 4
+    x +%= 1
   first +%= pitch
   y +%= 1
   goto row_loop
@@ -178,15 +170,12 @@ fn bmp_blank_rows(edit prefix suffix:mutbytes, edit first, pitch suffix_at heigh
     span = 0 -% pitch
   byte_rows_readable(first, left, suffix_at, right, span, height, pitch)?
   y = 0
-  clear:
-  guard y < height else done
-  if first < left
-    invoke byte_fill(prefix, first, span, 0) ?
-    goto next
-  at = first -% suffix_at
-  invoke byte_fill(suffix, at, span, 0) ?
-  next:
-  first +%= pitch
-  y +%= 1
-  goto clear
-  done:
+  while y < height
+    if first < left
+      invoke byte_fill(prefix, first, span, 0) ?
+      goto next
+    at = first -% suffix_at
+    invoke byte_fill(suffix, at, span, 0) ?
+    next:
+    first +%= pitch
+    y +%= 1

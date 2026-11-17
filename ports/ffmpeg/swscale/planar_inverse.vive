@@ -16,175 +16,145 @@ private fn bgr_420(edit src, uplane vplane:mutbytes, w h s0 u0 v0 ss us vs, edit
   select.eq(accelerated, arithmetic, 0, 0, accelerated)
   last = h -% 1
   y = 0
-  row:
-  guard y < h else done
-  row = y >> 1
-  up = row *% us
-  up = up +% u0
-  vp = row *% vs
-  vp = vp +% v0
-  x = 0
-  pixel:
-  guard x < w else next_row
-  static for field in [sr, sg, sb, j]
-    field = 0
-  block_row:
-  guard j < 2 else average
-  row = y +% j
-  select.le(row, row, last, row, last)
-  row = row *% ss
-  row = row +% s0
-  i = 0
-  block_col:
-  guard i < 2 else block_next
-  pos = (x +% i) *% 3
-  pos = pos +% row
-  invoke sws_read_rgb(..) ?
-  sr = sr +% r
-  sg = sg +% g
-  sb = sb +% b
-  drop r, g, b
-  i = i +% 1
-  goto block_col
-  block_next:
-  j = j +% 1
-  goto block_row
-  average:
-  if x < accelerated
-    shift = 17
-    goto dot
-  static for field in [sr, sg, sb]
-    field = field >> 2
-  shift = 15
-  dot:
-  invoke sws_rgb_dot(sr, sg, sb, uu, u) ?
-  invoke sws_rgb_dot(sr, sg, sb, vv, v) ?
-  static for field in [u, v]
-    sar(field, field, shift, 64)
-  u = u +% 128
-  v = v +% 128
-  invoke sws_clamp_byte(u) ?
-  invoke sws_clamp_byte(v) ?
-  uplane[up] = u
-  vplane[vp] = v
-  drop(u)
-  drop(v)
-  up = up +% 1
-  vp = vp +% 1
-  x = x +% 2
-  goto pixel
-  next_row:
-  y = y +% 2
-  goto row
-  done:
+  while y < h
+    row = y >> 1
+    up = row *% us
+    up = up +% u0
+    vp = row *% vs
+    vp = vp +% v0
+    x = 0
+    while x < w
+      static for field in [sr, sg, sb, j]
+        field = 0
+      while j < 2
+        row = y +% j
+        select.le(row, row, last, row, last)
+        row = row *% ss
+        row = row +% s0
+        i = 0
+        while i < 2
+          pos = (x +% i) *% 3
+          pos = pos +% row
+          invoke sws_read_rgb(..) ?
+          sr = sr +% r
+          sg = sg +% g
+          sb = sb +% b
+          drop r, g, b
+          i = i +% 1
+        j = j +% 1
+      if x < accelerated
+        shift = 17
+        goto dot
+      static for field in [sr, sg, sb]
+        field = field >> 2
+      shift = 15
+      dot:
+      invoke sws_rgb_dot(sr, sg, sb, uu, u) ?
+      invoke sws_rgb_dot(sr, sg, sb, vv, v) ?
+      static for field in [u, v]
+        sar(field, field, shift, 64)
+      u = u +% 128
+      v = v +% 128
+      invoke sws_clamp_byte(u) ?
+      invoke sws_clamp_byte(v) ?
+      uplane[up] = u
+      vplane[vp] = v
+      drop(u)
+      drop(v)
+      up = up +% 1
+      vp = vp +% 1
+      x = x +% 2
+    y = y +% 2
 
 private fn inverse_horizontal(edit image mid plan:owner, iw cw h pitch taps, edit range)
   let x y row base first j cell w both a b su sv ix one
   one = 1
   ix = 0
   y = 0
-  row:
-  guard y < h else done
-  row = y *% iw
-  x = 0
-  pixel:
-  guard x < cw else next_row
-  base = x *% pitch
-  first = plan[base]?
-  first = first +% row
-  cell = base +% 1
-  j = 0
-  su = 0
-  sv = 0
-  tap:
-  guard j < taps else publish
-  w = plan[cell]?
-  if w != 0
-    both = image[first +% j]?
-    sext(a, both, 16)
-    b = both >> 16
-    sext(b, b, 16)
-    a = a *% w
-    b = b *% w
-    su = su +% a
-    sv = sv +% b
-  cell = cell +% 1
-  j = j +% 1
-  goto tap
-  publish:
-  static for field in [su, sv]
-    sar(field, field, 13, 64)
-  guard su < 0x8000000000000000 else cap_v
-  select.le(su, su, 32767, su, 32767)
-  cap_v:
-  guard sv < 0x8000000000000000 else expand
-  select.le(sv, sv, 32767, sv, 32767)
-  expand:
-  static for field in [su, sv]
-    invoke sws_expand_range(field, range, one) ?
-  su = su & 65535
-  sv = sv & 65535
-  sv <<%= 16
-  both = su +% sv
-  mid[ix] = both
-  ix = ix +% 1
-  x = x +% 1
-  goto pixel
-  next_row:
-  y = y +% 1
-  goto row
-  done:
+  while y < h
+    row = y *% iw
+    x = 0
+    while x < cw
+      base = x *% pitch
+      first = plan[base]?
+      first = first +% row
+      cell = base +% 1
+      j = 0
+      su = 0
+      sv = 0
+      while j < taps
+        w = plan[cell]?
+        if w != 0
+          both = image[first +% j]?
+          sext(a, both, 16)
+          b = both >> 16
+          sext(b, b, 16)
+          a = a *% w
+          b = b *% w
+          su = su +% a
+          sv = sv +% b
+        cell = cell +% 1
+        j = j +% 1
+      static for field in [su, sv]
+        sar(field, field, 13, 64)
+      guard su < 0x8000000000000000 else cap_v
+      select.le(su, su, 32767, su, 32767)
+      cap_v:
+      guard sv < 0x8000000000000000 else expand
+      select.le(sv, sv, 32767, sv, 32767)
+      expand:
+      static for field in [su, sv]
+        invoke sws_expand_range(field, range, one) ?
+      su = su & 65535
+      sv = sv & 65535
+      sv <<%= 16
+      both = su +% sv
+      mid[ix] = both
+      ix = ix +% 1
+      x = x +% 1
+    y = y +% 1
 
 private fn inverse_vertical(u v:mutbytes, edit mid plan:owner, cw ch u0 v0 us vs pitch taps)
   let x y ur vr base first j cell pos weight both a b su sv
   y = 0
-  row:
-  guard y < ch else done
-  ur = y *% us
-  ur = ur +% u0
-  vr = y *% vs
-  vr = vr +% v0
-  base = y *% pitch
-  first = plan[base]?
-  x = 0
-  pixel:
-  guard x < cw else next_row
-  su = 262144
-  sv = 262144
-  j = 0
-  cell = base +% 1
-  tap:
-  guard j < taps else publish
-  weight = plan[cell]?
-  if weight != 0
-    pos = first +% j
-    pos = pos *% cw
-    pos = pos +% x
-    both = mid[pos]?
-    sext(a, both, 16)
-    b = both >> 16
-    sext(b, b, 16)
-    a = a *% weight
-    b = b *% weight
-    su = su +% a
-    sv = sv +% b
-  cell = cell +% 1
-  j = j +% 1
-  goto tap
-  publish:
-  static for field in [su, sv]
-    sar(field, field, 19, 64)
-  static for field in [su, sv]
-    invoke sws_clamp_byte(field) ?
-  u[ur] = su
-  v[vr] = sv
-  static for field in [ur, vr, x]
-    field = field +% 1
-  goto pixel
-  next_row:
-  y = y +% 1
-  goto row
-  done:
+  while y < ch
+    ur = y *% us
+    ur = ur +% u0
+    vr = y *% vs
+    vr = vr +% v0
+    base = y *% pitch
+    first = plan[base]?
+    x = 0
+    while x < cw
+      su = 262144
+      sv = 262144
+      j = 0
+      cell = base +% 1
+      while j < taps
+        weight = plan[cell]?
+        if weight != 0
+          pos = first +% j
+          pos = pos *% cw
+          pos = pos +% x
+          both = mid[pos]?
+          sext(a, both, 16)
+          b = both >> 16
+          sext(b, b, 16)
+          a = a *% weight
+          b = b *% weight
+          su = su +% a
+          sv = sv +% b
+        cell = cell +% 1
+        j = j +% 1
+      static for field in [su, sv]
+        sar(field, field, 19, 64)
+      static for field in [su, sv]
+        invoke sws_clamp_byte(field) ?
+      u[ur] = su
+      v[vr] = sv
+      static for field in [ur, vr, x]
+        field = field +% 1
+    y = y +% 1
 
 private fn inverse_chroma(edit src, edit u v:mutbytes, edit layout range location sub, w, edit h cw ch s0 u0 v0 ss us vs bpp uu vv)
   let iw, half, hs, vsamp, dir, target, step, phase, mode, unit, n, px, py, nx, ny, xp:owner, yp:owner, image:owner, mid:owner

@@ -25,14 +25,14 @@ private fn signature(job) -> begin
   let b pos
   invoke seekback(job, GifScreen.extent) ?
   window = 0
-  scan:
-  invoke next(job, b) ?
-  window <<%= 8
-  window |= b
-  window &= 0xffffffffffff
-  drop(b)
-  guard window != 0x474946383761 else found
-  guard window == 0x474946383961 else scan
+  repeat
+    invoke next(job, b) ?
+    window <<%= 8
+    window |= b
+    window &= 0xffffffffffff
+    drop(b)
+    guard window != 0x474946383761 else found
+  until window == 0x474946383961
   found:
   invoke position(job, pos) ?
   sub(begin, pos, GifSignature.extent)

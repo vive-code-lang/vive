@@ -13,11 +13,11 @@ places src:bytes
 # belongs to the prefix. A final FF is itself the last candidate tag.
 private fn jpeg_scan_tag(src, edit pos byte)
   n = src.len
-  read:
-  byte = src[pos]
-  pos +%= 1
-  guard byte == 255 else done
-  guard pos >= n else read
+  repeat
+    byte = src[pos]
+    pos +%= 1
+    guard byte == 255 else done
+  until pos >= n
   done:
 
 # MJPEG and MXPEG both call this on the remaining packet. An absent marker

@@ -20,12 +20,10 @@ fn flac_output_pcm(pcm:mutbytes, bits) -> written
   guard bits == 24
   divmod(q, tail, n, 3) ?
   guard tail == 0
-  big_endian:
-  guard at != n else done
-  x = pcm.u24be[at]
-  pcm.u24le[at] = x
-  at +%= 3
-  goto big_endian
+  while at != n
+    x = pcm.u24be[at]
+    pcm.u24le[at] = x
+    at +%= 3
   done:
   written = n
 
@@ -42,17 +40,17 @@ private fn output_layout(channels, edit requested) -> mask digits
   guard requested <= 0x3ffff
   work = requested
   count = 0
-  speaker:
-  work &= work -% 1
-  count +%= 1
-  guard work == 0 else speaker
+  repeat
+    work &= work -% 1
+    count +%= 1
+  until work == 0
   guard count == channels
   work = requested
   count = 0
-  hex_digit:
-  count +%= 1
-  work >>= 4
-  guard work == 0 else hex_digit
+  repeat
+    count +%= 1
+    work >>= 4
+  until work == 0
   mask = requested
   digits = count
 
@@ -64,29 +62,29 @@ private fn output_comment(dst:mutbytes, mask, edit digits)
   field = digits +% 36
   dst.u32le[58] = field
   index = 0
-  name:
-  c = index
-  invoke flac_mask_tag(c) ?
-  if c >= 97
-    c -%= 32
-  at = index +% 62
-  dst[at] = c
-  index +%= 1
-  guard index >= 34 else name
+  repeat
+    c = index
+    invoke flac_mask_tag(c) ?
+    if c >= 97
+      c -%= 32
+    at = index +% 62
+    dst[at] = c
+    index +%= 1
+  until index >= 34
   dst.u16be[96] = 0x3078
   at = 98
-  number:
-  digits -%= 1
-  c = mask >>% (digits <<% 2)
-  c &= 15
-  if c < 10
-    c +%= 48
-    goto store
-  c +%= 87
-  store:
-  dst[at] = c
-  at +%= 1
-  guard digits == 0 else number
+  repeat
+    digits -%= 1
+    c = mask >>% (digits <<% 2)
+    c &= 15
+    if c < 10
+      c +%= 48
+      goto store
+    c +%= 87
+    store:
+    dst[at] = c
+    at +%= 1
+  until digits == 0
 
 # RFC 9639 STREAMINFO. Fixed-block streams declare their intended block size
 # twice; the last frame may be shorter. Zero frame lengths/total mean unknown.

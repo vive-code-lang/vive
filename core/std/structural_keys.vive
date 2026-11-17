@@ -127,14 +127,11 @@ fn equal_ref_owner(edit left right:ref<owner>, edit order)
   ref.len(m, right)
   guard n == m else different
   i = 0
-  next:
-  guard i < n else same
-  ref.load(a, left, i) else different
-  ref.load(b, right, i) else different
-  guard a == b else different
-  i +%= 1
-  goto next
-  same:
+  while i < n
+    ref.load(a, left, i) else different
+    ref.load(b, right, i) else different
+    guard a == b else different
+    i +%= 1
   order = 1
   return
   different:

@@ -24,15 +24,12 @@ places output:mutbytes
 private fn field_token(output, at first stop) -> next
   pos = at
   i = first
-  copy:
-  guard i < stop else finish
-  value = i
-  invoke field_octet(value) ?
-  output[pos] = value
-  i +%= 1
-  pos +%= 1
-  goto copy
-  finish:
+  while i < stop
+    value = i
+    invoke field_octet(value) ?
+    output[pos] = value
+    i +%= 1
+    pos +%= 1
   next = pos
 
 # Field kind chooses zero or one extra property. Governance gates immutable in every kind.

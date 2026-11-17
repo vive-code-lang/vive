@@ -79,16 +79,16 @@ fn mp3_huff_quad(src, start limit book) -> next values
   shift = 0
   width = 1
   word = 0
-  quad:
-  value = raw & mask
-  if value != 0
-    sign = bits_read_bounded(src, edit pos, limit, width)?
-    select.eq(value, sign, 0, 1, 255)
-    drop(sign)
-    value <<%= shift
-    word +%= value
-  mask >>= 1
-  shift +%= 8
-  guard 0 >= mask else quad
+  repeat
+    value = raw & mask
+    if value != 0
+      sign = bits_read_bounded(src, edit pos, limit, width)?
+      select.eq(value, sign, 0, 1, 255)
+      drop(sign)
+      value <<%= shift
+      word +%= value
+    mask >>= 1
+    shift +%= 8
+  until 0 >= mask
   next = pos
   values = word

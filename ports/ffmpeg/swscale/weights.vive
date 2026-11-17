@@ -111,24 +111,21 @@ private fn weight_raw(edit table:owner, edit src, dst step, edit mode, fs pitch 
   first = first +% v
   sar(first, first, 17, 64)
   j = 0
-  coefficients:
-  guard j < fs else first_trim
-  v = first +% j
-  v <<%= 17
-  diff = v -% center
-  invoke weight_abs(diff) ?
-  diff <<%= 13
-  if !(step <= 65536)
-    diff = diff *% dst
-    divmod(diff, unused, diff, src) ?
-  invoke weight_kernel(diff, .., coef) ?
-  cell = base +% j
-  cell = cell +% 1
-  table[cell] = coef
-  drop(coef)
-  j = j +% 1
-  goto coefficients
-  first_trim:
+  while j < fs
+    v = first +% j
+    v <<%= 17
+    diff = v -% center
+    invoke weight_abs(diff) ?
+    diff <<%= 13
+    if !(step <= 65536)
+      diff = diff *% dst
+      divmod(diff, unused, diff, src) ?
+    invoke weight_kernel(diff, .., coef) ?
+    cell = base +% j
+    cell = cell +% 1
+    table[cell] = coef
+    drop(coef)
+    j = j +% 1
   v = i +% 1
   guard v < dst else no_limit
   cell = v *% pitch
@@ -200,31 +197,25 @@ private fn weight_normalize(edit table work:owner, edit src taps base one)
   select.lt(start, orig, 0x8000000000000000, orig, 0)
   select.le(start, start, maxpos, start, maxpos)
   j = 0
-  clear:
-  guard j < taps else merge
-  work[j] = 0
-  j = j +% 1
-  goto clear
-  merge:
+  while j < taps
+    work[j] = 0
+    j = j +% 1
   j = 0
   sum = 0
-  bounds:
-  guard j < taps else normalize
-  pos = orig +% j
-  select.lt(pos, pos, 0x8000000000000000, pos, 0)
-  tmp = src -% 1
-  select.le(pos, pos, tmp, pos, tmp)
-  idx = pos -% start
-  cell = base +% j
-  cell = cell +% 1
-  v = table[cell]?
-  prev = work[idx]?
-  prev = prev +% v
-  work[idx] = prev
-  sum = sum +% v
-  j = j +% 1
-  goto bounds
-  normalize:
+  while j < taps
+    pos = orig +% j
+    select.lt(pos, pos, 0x8000000000000000, pos, 0)
+    tmp = src -% 1
+    select.le(pos, pos, tmp, pos, tmp)
+    idx = pos -% start
+    cell = base +% j
+    cell = cell +% 1
+    v = table[cell]?
+    prev = work[idx]?
+    prev = prev +% v
+    work[idx] = prev
+    sum = sum +% v
+    j = j +% 1
   half = one >> 1
   sum = sum +% half
   invoke weight_div(sum, one, den) ?
@@ -233,23 +224,20 @@ private fn weight_normalize(edit table work:owner, edit src taps base one)
   j = 0
   error = 0
   sar(half, den, 1, 64)
-  quantize:
-  guard j < taps else done
-  v = work[j]?
-  v = v +% error
-  rounded = v +% half
-  tmp = v -% half
-  select.lt(rounded, v, 0x8000000000000000, rounded, tmp)
-  invoke weight_div(rounded, den, q) ?
-  tmp = q *% den
-  error = v -% tmp
-  cell = base +% j
-  cell = cell +% 1
-  table[cell] = q
-  drop(q)
-  j = j +% 1
-  goto quantize
-  done:
+  while j < taps
+    v = work[j]?
+    v = v +% error
+    rounded = v +% half
+    tmp = v -% half
+    select.lt(rounded, v, 0x8000000000000000, rounded, tmp)
+    invoke weight_div(rounded, den, q) ?
+    tmp = q *% den
+    error = v -% tmp
+    cell = base +% j
+    cell = cell +% 1
+    table[cell] = q
+    drop(q)
+    j = j +% 1
 
 private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one phase) -> taps
   let i, j, ratio, rem, scale, fone, cutoff, count, largest, base, cell, tmp, work:owner
@@ -259,23 +247,20 @@ private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one pha
   guard mode == 0 else filtered
   point:
   i = 0
-  unit:
-  guard i < dst else unit_done
-  base = i *% pitch
-  tmp = src -% 1
-  cell = i *% step
-  cell <<%= 1
-  cell = cell +% phase
-  cell = cell +% 65536
-  sar(cell, cell, 17, 64)
-  select.lt(cell, cell, 0x8000000000000000, cell, 0)
-  select.le(tmp, cell, tmp, cell, tmp)
-  table[base] = tmp
-  cell = base +% 1
-  table[cell] = one
-  i = i +% 1
-  goto unit
-  unit_done:
+  while i < dst
+    base = i *% pitch
+    tmp = src -% 1
+    cell = i *% step
+    cell <<%= 1
+    cell = cell +% phase
+    cell = cell +% 65536
+    sar(cell, cell, 17, 64)
+    select.lt(cell, cell, 0x8000000000000000, cell, 0)
+    select.le(tmp, cell, tmp, cell, tmp)
+    table[base] = tmp
+    cell = base +% 1
+    table[cell] = one
+    i = i +% 1
   taps = 1
   return
   filtered:
@@ -311,13 +296,10 @@ private fn sws_weights(edit table:owner, edit src dst step mode fs pitch one pha
   work:
   owner.new(work, largest) ?
   i = 0
-  normalize:
-  guard i < dst else done
-  base = i *% pitch
-  invoke weight_normalize(.., largest, base, one) else release
-  i = i +% 1
-  goto normalize
-  done:
+  while i < dst
+    base = i *% pitch
+    invoke weight_normalize(.., largest, base, one) else release
+    i = i +% 1
   drop(work)
   taps = largest
   return

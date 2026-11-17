@@ -34,13 +34,11 @@ fn sun_literals(src, edit dst, col len expand)
     invoke byte_copy_bulk(src[0,n], dst[col,n], copied) ?
     return
   i = 0
-  next:
-  guard i != n else done
-  value = src[i]
-  index = col +% i
-  sun_index_byte(dst, index, value, expand)?
-  i +%= 1
-  goto next
+  while i != n
+    value = src[i]
+    index = col +% i
+    sun_index_byte(dst, index, value, expand)?
+    i +%= 1
   done:
 
 fn sun_repeats(edit dst, col len expand n value)
@@ -52,11 +50,9 @@ fn sun_repeats(edit dst, col len expand n value)
     return
   stop = col +% count
   at = col
-  next:
-  guard at != stop else done
-  sun_index_byte(dst, at, value, expand)?
-  at +%= 1
-  goto next
+  while at != stop
+    sun_index_byte(dst, at, value, expand)?
+    at +%= 1
   done:
 
 # Counts include the odd-byte file pad; that byte never becomes an image pixel.

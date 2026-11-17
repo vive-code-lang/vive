@@ -12,46 +12,40 @@ private fn planar_direct(yplane uplane vplane:bytes, edit dst:mutbytes, edit lay
   written_w = w & 0xfffffffffffffffe
   select.eq(written_w, sub, 2, w, written_w)
   y = 0
-  row:
-  guard y < h else done
-  yr = y *% ys
-  yr = yr +% y0
-  dr = y *% ds
-  dr = dr +% d0
-  row = y >> 1
-  select.eq(row, sub, 0, row, y)
-  ur = row *% us
-  ur = ur +% u0
-  vr = row *% vs
-  vr = vr +% v0
-  x = 0
-  pixel:
-  guard x < written_w else next_row
-  pos = yr +% x
-  l = yplane[pos]
-  col = x >> 1
-  select.eq(col, sub, 2, x, col)
-  pos = ur +% col
-  u = uplane[pos]
-  pos = vr +% col
-  v = vplane[pos]
-  guard kind == 2 else write
-  l <<%= 9
-  static for field in [u, v]
-    field = field -% 128
-    field <<%= 9
-  write:
-  invoke sws_yuv_rgb(kind, l, ..) ?
-  pos = x *% bpp
-  pos = pos +% dr
-  invoke sws_rgb_write(..) ?
-  drop(rgb)
-  x = x +% 1
-  goto pixel
-  next_row:
-  y = y +% 1
-  goto row
-  done:
+  while y < h
+    yr = y *% ys
+    yr = yr +% y0
+    dr = y *% ds
+    dr = dr +% d0
+    row = y >> 1
+    select.eq(row, sub, 0, row, y)
+    ur = row *% us
+    ur = ur +% u0
+    vr = row *% vs
+    vr = vr +% v0
+    x = 0
+    while x < written_w
+      pos = yr +% x
+      l = yplane[pos]
+      col = x >> 1
+      select.eq(col, sub, 2, x, col)
+      pos = ur +% col
+      u = uplane[pos]
+      pos = vr +% col
+      v = vplane[pos]
+      guard kind == 2 else write
+      l <<%= 9
+      static for field in [u, v]
+        field = field -% 128
+        field <<%= 9
+      write:
+      invoke sws_yuv_rgb(kind, l, ..) ?
+      pos = x *% bpp
+      pos = pos +% dr
+      invoke sws_rgb_write(..) ?
+      drop(rgb)
+      x = x +% 1
+    y = y +% 1
 
 fn sws_planar_rgb(edit y u v:bytes, edit dst:mutbytes, edit sub layout matrix range location arithmetic w h ys us vs ds) -> written
   let cw ch row bpp n y0 u0 v0 d0 ye ue ve de kind

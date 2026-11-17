@@ -8,48 +8,36 @@ fn allrgb_row(dst:mutbytes, y:word)
   bank <<%= 4
   x = 0
   pos = 0
-  next:
-  guard x < 4096 else done
-  r = x & 255
-  b = x >> 8 | bank
-  static for field in [r, g, b]
-    dst[pos] = field
-    pos +%= 1
-  x +%= 1
-  goto next
-  done:
+  while x < 4096
+    r = x & 255
+    b = x >> 8 | bank
+    static for field in [r, g, b]
+      dst[pos] = field
+      pos +%= 1
+    x +%= 1
 
 fn allyuv_row(luma u v:mutbytes, y:word)
   guard y < 4096
   x = 0
-  luma_pair:
-  guard x < 2048 else start_u
-  mirror = 4095 -% x
-  value = x >> 3
-  luma[x] = value
-  luma[mirror] = value
-  x +%= 1
-  goto luma_pair
-  start_u:
+  while x < 2048
+    mirror = 4095 -% x
+    value = x >> 3
+    luma[x] = value
+    luma[mirror] = value
+    x +%= 1
   phase = y & 15
   x = 0
-  u_pair:
-  guard x < 2048 else start_v
-  mirror = 4095 -% x
-  value = x & 7
-  value <<%= 4
-  value +%= phase
-  u[x] = value
-  value +%= 128
-  u[mirror] = value
-  x +%= 1
-  goto u_pair
-  start_v:
+  while x < 2048
+    mirror = 4095 -% x
+    value = x & 7
+    value <<%= 4
+    value +%= phase
+    u[x] = value
+    value +%= 128
+    u[mirror] = value
+    x +%= 1
   value = y >> 4
   x = 0
-  v_sample:
-  guard x < 4096 else done
-  v[x] = value
-  x +%= 1
-  goto v_sample
-  done:
+  while x < 4096
+    v[x] = value
+    x +%= 1

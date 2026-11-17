@@ -159,12 +159,10 @@ fn biquad_storage(link reset block history no_mem) -> why
   invoke silence(link, slot) ?
   twice = block <<% 1
   slot = 2
-  blocks:
-  guard slot < 5 else ready
-  invoke ensure_frame(link, slot, twice) else failed
-  invoke silence(link, slot) ?
-  slot +%= 1
-  goto blocks
+  while slot < 5
+    invoke ensure_frame(link, slot, twice) else failed
+    invoke silence(link, slot) ?
+    slot +%= 1
   ready:
   return 0
   failed:
@@ -174,12 +172,9 @@ fn biquad_storage(link reset block history no_mem) -> why
 # same clearing order as the original filter: blocks, delay caches, clips, layout.
 fn biquad_uninit(ctx)
   slot = 2
-  blocks:
-  guard slot < 5 else caches
-  invoke drop_slot(ctx, slot) ?
-  slot +%= 1
-  goto blocks
-  caches:
+  while slot < 5
+    invoke drop_slot(ctx, slot) ?
+    slot +%= 1
   static for index in [0, 1]
     slot = index
     invoke drop_slot(ctx, slot) ?

@@ -99,33 +99,33 @@ private fn lzw_decode_rows(edit state, table stack:mutbytes, src, edit dst) -> p
   next:
   guard bits < width else extract
   guard pos < size else stop
-  refill:
-  if mode == 0
-    guard block == 0 else gif_byte
-    block = 0
-    guard pos < size else gif_byte
-    block = src[pos]
-    pos +%= 1
-    gif_byte:
+  repeat
+    if mode == 0
+      guard block == 0 else gif_byte
+      block = 0
+      guard pos < size else gif_byte
+      block = src[pos]
+      pos +%= 1
+      gif_byte:
+      octet = 0
+      guard pos < size else gif_append
+      octet = src[pos]
+      pos +%= 1
+      gif_append:
+      octet <<%= bits
+      cache |= octet
+      block = block -% 1 & 0xffffffff
+      goto available
     octet = 0
-    guard pos < size else gif_append
+    guard pos < size else tiff_append
     octet = src[pos]
     pos +%= 1
-    gif_append:
-    octet <<%= bits
+    tiff_append:
+    cache <<%= 8
     cache |= octet
-    block = block -% 1 & 0xffffffff
-    goto available
-  octet = 0
-  guard pos < size else tiff_append
-  octet = src[pos]
-  pos +%= 1
-  tiff_append:
-  cache <<%= 8
-  cache |= octet
-  available:
-  bits +%= 8
-  guard bits >= width else refill
+    available:
+    bits +%= 8
+  until bits >= width
   extract:
   bits -%= width
   if mode == 0

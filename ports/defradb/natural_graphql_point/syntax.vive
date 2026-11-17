@@ -50,15 +50,12 @@ private fn graphql_word(name:bytes) -> code
   invoke graphql_word_offsets(end) ?
   guard (end -% start) == size else next
   at = 0
-  compare:
-  guard at < size else found
-  match = start +% at
-  invoke graphql_words(match) ?
-  ch = name[at]
-  guard ch == match else next
-  at +%= 1
-  goto compare
-  found:
+  while at < size
+    match = start +% at
+    invoke graphql_words(match) ?
+    ch = name[at]
+    guard ch == match else next
+    at +%= 1
   return i
   unknown:
   code = 0
@@ -92,14 +89,11 @@ fn graphql_put_name(name:bytes, edit out, at) -> next
 
 fn graphql_open_gap(out, at end width)
   from = end
-  shift:
-  guard at < from else done
-  from -%= 1
-  to = from +% width
-  ch = out[from]
-  out[to] = ch
-  goto shift
-  done:
+  while at < from
+    from -%= 1
+    to = from +% width
+    ch = out[from]
+    out[to] = ch
 
 fn graphql_operation(src selector:bytes) -> open
   let at pos name size keyword operation operation_width same
@@ -149,12 +143,9 @@ fn graphql_document_id(src, at, edit out) -> next empty
   return end, 0
   missing:
   i = 0
-  zero:
-  guard i < 40 else done
-  out[i] = 0
-  i +%= 1
-  goto zero
-  done:
+  while i < 40
+    out[i] = 0
+    i +%= 1
   next = end
   empty = 1
 

@@ -571,13 +571,13 @@ private fn tree_path(edit nodes:ref<owner>, root) -> path
   node = root
   words = 0
   guard root != 0 else allocate
-  level:
-  ref.load(count, nodes, node) ?
-  guard count != 0 else allocate
-  words +%= 2
-  at = node +% 10
-  ref.load(node, nodes, at) ?
-  guard node == 0 else level
+  repeat
+    ref.load(count, nodes, node) ?
+    guard count != 0 else allocate
+    words +%= 2
+    at = node +% 10
+    ref.load(node, nodes, at) ?
+  until node == 0
   allocate:
   owner.new(path, words) ?
 
@@ -931,38 +931,38 @@ fn btree_bound<K,V>(edit tree, edit query, exclusive reverse) -> pair
   drop(root)
   candidate = 0
   order = 0
-  node:
-  ref.load(count, nodes, node) else missing
-  base = node +% 1
-  lo = 0
-  linear:
-  guard lo < count else choose
-  at = base +% lo
-  invoke tree_probe_ref(..) else missing
-  if order == 1
-    guard exclusive != 0 else found
+  repeat
+    ref.load(count, nodes, node) else missing
+    base = node +% 1
+    lo = 0
+    linear:
+    guard lo < count else choose
+    at = base +% lo
+    invoke tree_probe_ref(..) else missing
+    if order == 1
+      guard exclusive != 0 else found
+      drop(pair)
+      guard reverse == 0 else choose
+      lo +%= 1
+      goto choose
     drop(pair)
-    guard reverse == 0 else choose
+    guard order == 0 else choose
     lo +%= 1
-    goto choose
-  drop(pair)
-  guard order == 0 else choose
-  lo +%= 1
-  goto linear
-  choose:
-  if reverse == 0
-    guard lo < count else child
-    candidate = base +% lo
-    goto child
-  guard lo != 0 else child
-  candidate = node +% lo
-  child:
-  at = node +% 10
-  ref.load(node, nodes, at) else missing
-  guard node != 0 else leaf
-  at +%= lo
-  ref.load(node, nodes, at) else missing
-  guard node == 0 else node
+    goto linear
+    choose:
+    if reverse == 0
+      guard lo < count else child
+      candidate = base +% lo
+      goto child
+    guard lo != 0 else child
+    candidate = node +% lo
+    child:
+    at = node +% 10
+    ref.load(node, nodes, at) else missing
+    guard node != 0 else leaf
+    at +%= lo
+    ref.load(node, nodes, at) else missing
+  until node == 0
   leaf:
   guard candidate != 0 else missing
   ref.load(slot, nodes, candidate) else missing
@@ -1006,13 +1006,10 @@ private fn tree_side_try_clone(edit side) -> copy:TreeSide
     size = path.len
     owner.new(other, size) else refused
     i = 0
-    frames:
-    guard i < depth else ready
-    owner.load(frame, path, i) else bad
-    owner.store(other, i, frame) else bad
-    i +%= 1
-    goto frames
-    ready:
+    while i < depth
+      owner.load(frame, path, i) else bad
+      owner.store(other, i, frame) else bad
+      i +%= 1
     copied = depth
     pack(copy, other, copied)
     return
@@ -1067,39 +1064,39 @@ private fn tree_side_bound<K,V>(edit tree, edit query, strict reverse) -> side, 
   depth = 0
   order = 0
   guard node != 0 else ready
-  level:
-  ref.load(count, nodes, node) else bad_path
-  base = node +% 1
-  pos = 0
-  scan:
-  guard pos < count else candidate
-  at = base +% pos
-  invoke tree_probe_ref(..) else bad_path
-  drop(pair)
-  if order == 0
+  repeat
+    ref.load(count, nodes, node) else bad_path
+    base = node +% 1
+    pos = 0
+    scan:
+    guard pos < count else candidate
+    at = base +% pos
+    invoke tree_probe_ref(..) else bad_path
+    drop(pair)
+    if order == 0
+      pos +%= 1
+      goto scan
+    guard order == 1 else candidate
+    if strict == 0
+      invoke tree_push_path(..) else bad_path
+      goto ready
+    guard reverse == 0 else candidate
     pos +%= 1
-    goto scan
-  guard order == 1 else candidate
-  if strict == 0
-    invoke tree_push_path(..) else bad_path
-    goto ready
-  guard reverse == 0 else candidate
-  pos +%= 1
-  candidate:
-  if reverse == 0
-    guard pos < count else descend
-    invoke tree_push_path(..) else bad_path
-    goto descend
-  guard pos != 0 else descend
-  previous = pos -% 1
-  invoke tree_push_path(.., previous) else bad_path
-  descend:
-  at = node +% 10
-  ref.load(node, nodes, at) else bad_path
-  guard node != 0 else ready
-  at +%= pos
-  ref.load(node, nodes, at) else bad_path
-  guard node == 0 else level
+    candidate:
+    if reverse == 0
+      guard pos < count else descend
+      invoke tree_push_path(..) else bad_path
+      goto descend
+    guard pos != 0 else descend
+    previous = pos -% 1
+    invoke tree_push_path(.., previous) else bad_path
+    descend:
+    at = node +% 10
+    ref.load(node, nodes, at) else bad_path
+    guard node != 0 else ready
+    at +%= pos
+    ref.load(node, nodes, at) else bad_path
+  until node == 0
   ready:
   drop(entries)
   pack(side, ..)
@@ -2159,14 +2156,11 @@ private fn tree_chain_handles(edit nodes:ref<owner>, edit path, edit depth, edit
   i = 0
   slot = 0
   forward = 0
-  next:
-  guard i < count else done
-  tree_advance(edit nodes, edit path, edit depth, forward, edit slot)?
-  links[slot] = head
-  head = slot +% 1
-  i +%= 1
-  goto next
-  done:
+  while i < count
+    tree_advance(edit nodes, edit path, edit depth, forward, edit slot)?
+    links[slot] = head
+    head = slot +% 1
+    i +%= 1
 
 # For a substantial split, one ordered walk and two linear index builds
 # replace repeated root-to-leaf removals. The original arena keeps its slots.
@@ -2191,12 +2185,9 @@ private fn tree_bulk_split<K,V>(edit tree small:BTreeMap<K,V>, val count high to
   select.eq(staying, high, 0, hi_head, lo_head)
   # Build the reserved destination index before moving a single resident.
   dst = 0
-  dense:
-  guard dst < count else prepare
-  owner.store(other_links, dst, dst) else failed
-  dst +%= 1
-  goto dense
-  prepare:
+  while dst < count
+    owner.store(other_links, dst, dst) else failed
+    dst +%= 1
   head = count
   invoke tree_repack(other_nodes, other_links, .., other_root, other_node_top) else failed
   saved = 0
@@ -2231,16 +2222,13 @@ private fn tree_bulk_split<K,V>(edit tree small:BTreeMap<K,V>, val count high to
   invoke tree_repack(.., kept, root, top_node) else rebuild
   free_node = 0
   dst = 0
-  release_slots:
-  guard dst < count else done
-  original:
-  owner.load(src, other_links, dst) else original
-  recycle:
-  owner.store(links, src, free) else recycle
-  free = src +% 1
-  dst +%= 1
-  goto release_slots
-  done:
+  while dst < count
+    original:
+    owner.load(src, other_links, dst) else original
+    recycle:
+    owner.store(links, src, free) else recycle
+    free = src +% 1
+    dst +%= 1
   other_top = count
   pack(tree, ..)
   pack(small, other_nodes, other_entries, other_links, other_root, other_node_top, other_free_node, other_top, other_free)

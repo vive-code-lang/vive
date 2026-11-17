@@ -24,16 +24,13 @@ private fn wv_integer_sample(sample wide, edit mag any every unlike crc)
 
 fn wv_shift_plane(edit plane:mutbytes, size shift big)
   at = 0
-  next:
-  guard at < size else done
-  invoke read_u32_order(plane, at, ..) ?
-  sar(value, value, shift, 32)
-  value &= 0xffffffff
-  write_u32_order(plane, at, big, value)?
-  drop(value)
-  at +%= 4
-  goto next
-  done:
+  while at < size
+    invoke read_u32_order(plane, at, ..) ?
+    sar(value, value, shift, 32)
+    value &= 0xffffffff
+    write_u32_order(plane, at, big, value)?
+    drop(value)
+    at +%= 4
 
 # Field bytes, low first, are extra bits, common zeroes, common ones and
 # duplicated low bits. Early narrow blocks keep their previous magnitude.
@@ -57,26 +54,23 @@ fn wv_scan_integer(edit left right:mutbytes, samples flags wide big previous_crc
   unlike = 0
   result = flags
   packed = 0
-  scan:
-  guard at < size else magnitude
-  invoke read_u32_order(left, at, big, sample) ?
-  wv_integer_sample(sample, wide, edit mag, edit any, edit every, edit unlike, edit crc)?
-  drop(sample)
-  if mono == 0
-    invoke read_u32_order(right, at, big, sample) ?
+  while at < size
+    invoke read_u32_order(left, at, big, sample) ?
     wv_integer_sample(sample, wide, edit mag, edit any, edit every, edit unlike, edit crc)?
     drop(sample)
-  guard wide == 0 else next
-  test = any & 1
-  guard test != 0 else next
-  test = every & 1
-  guard test == 0 else next
-  test = unlike & 2
-  guard test == 0 else done
-  next:
-  at +%= 4
-  goto scan
-  magnitude:
+    if mono == 0
+      invoke read_u32_order(right, at, big, sample) ?
+      wv_integer_sample(sample, wide, edit mag, edit any, edit every, edit unlike, edit crc)?
+      drop(sample)
+    guard wide == 0 else next
+    test = any & 1
+    guard test != 0 else next
+    test = every & 1
+    guard test == 0 else next
+    test = unlike & 2
+    guard test == 0 else done
+    next:
+    at +%= 4
   result = flags & 0xff83ffff
   if mag == 0
     guard wide != 0 else done

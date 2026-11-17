@@ -126,10 +126,7 @@ fn slice_fill_words(edit vec:Vector<word>, first stop value)
   guard first <= stop
   guard stop <= size
   pos = first
-  next:
-  guard pos < stop else done
-  item = value
-  buffer.exchange(vec, pos, item) ?
-  pos +%= 1
-  goto next
-  done:
+  while pos < stop
+    item = value
+    buffer.exchange(vec, pos, item) ?
+    pos +%= 1

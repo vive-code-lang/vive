@@ -57,12 +57,9 @@ private fn initialize_history(take item:WvReference, count) -> item
   let address index
   unpack(item, address)
   index = 0
-  seed:
-  guard index < count else done
-  invoke seed_channel(address, index, 0x69) else discard
-  index = index +% 1
-  goto seed
-  done:
+  while index < count
+    invoke seed_channel(address, index, 0x69) else discard
+    index = index +% 1
   pack(item, address)
   return
   discard:
@@ -205,14 +202,11 @@ fn wv_add_block(ctx count error) -> code
 fn wv_close_state(ctx count)
   let raw, block:WvBlockContext, pool:WvProgressPool
   i = 0
-  blocks:
-  guard i < count else vector
-  invoke take_block(ctx, i, raw) ?
-  pack(block, raw)
-  invoke release_block(block) ?
-  i +%= 1
-  goto blocks
-  vector:
+  while i < count
+    invoke take_block(ctx, i, raw) ?
+    pack(block, raw)
+    invoke release_block(block) ?
+    i +%= 1
   invoke end_blocks(ctx) ?
   invoke take_pool(ctx, raw) ?
   pack(pool, raw)

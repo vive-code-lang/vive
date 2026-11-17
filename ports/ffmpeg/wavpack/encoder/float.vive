@@ -97,24 +97,18 @@ fn wv_scan_float(edit left right:mutbytes, samples flags big) -> header checksum
   at = 0
   maximum = 0
   crc = 0xffffffff
-  peaks:
-  guard at < size else convert_start
-  wv_float_peak(left, at, big, edit maximum, edit crc)?
-  if mono == 0
-    wv_float_peak(right, at, big, edit maximum, edit crc)?
-  at +%= 4
-  goto peaks
-  convert_start:
+  while at < size
+    wv_float_peak(left, at, big, edit maximum, edit crc)?
+    if mono == 0
+      wv_float_peak(right, at, big, edit maximum, edit crc)?
+    at +%= 4
   static for field in [at, marks, seen, mag, shift]
     field = 0
-  convert:
-  guard at < size else classify
-  wv_float_normalize(edit left, at, big, maximum, edit seen, edit marks, edit mag)?
-  if mono == 0
-    wv_float_normalize(edit right, at, big, maximum, edit seen, edit marks, edit mag)?
-  at +%= 4
-  goto convert
-  classify:
+  while at < size
+    wv_float_normalize(edit left, at, big, maximum, edit seen, edit marks, edit mag)?
+    if mono == 0
+      wv_float_normalize(edit right, at, big, maximum, edit seen, edit marks, edit mag)?
+    at +%= 4
   n = seen & 4
   if n != 0
     marks |= 4
@@ -194,14 +188,11 @@ private fn wv_float_bits(src:bytes, at big mode maximum, edit dst, edit writer, 
 
 private fn wv_float_bit_rows(left right:bytes, size mono big mode maximum, edit dst, edit writer, measure, edit total)
   at = 0
-  next:
-  guard at < size else done
-  wv_float_bits(left, at, big, mode, maximum, edit dst, edit writer, measure, edit total)?
-  if mono == 0
-    wv_float_bits(right, at, big, mode, maximum, edit dst, edit writer, measure, edit total)?
-  at +%= 4
-  goto next
-  done:
+  while at < size
+    wv_float_bits(left, at, big, mode, maximum, edit dst, edit writer, measure, edit total)?
+    if mono == 0
+      wv_float_bits(right, at, big, mode, maximum, edit dst, edit writer, measure, edit total)?
+    at +%= 4
 
 fn wv_pack_extra_float(left right:bytes, edit dst, samples flags mode maximum big) -> written
   let writer extent

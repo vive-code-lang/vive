@@ -39,10 +39,10 @@ fn jpeg_align(byte, edit left)
 fn jpeg_marker(src, edit pos tag)
   tag = src[pos]
   guard tag == 255
-  fill:
-  pos +%= 1
-  tag = src[pos]
-  guard tag != 255 else fill
+  repeat
+    pos +%= 1
+    tag = src[pos]
+  until tag != 255
   guard 0 < tag
   pos +%= 1
 
@@ -73,12 +73,12 @@ fn jpeg_extend(src, width, edit pos byte left value)
   bit = 0
   value = 0
   guard width != 0 else done
-  read:
-  jpeg_bit(src, edit pos, edit byte, edit left, edit bit)?
-  value <<%= 1
-  value +%= bit
-  count +%= 1
-  guard count >= width else read
+  repeat
+    jpeg_bit(src, edit pos, edit byte, edit left, edit bit)?
+    value <<%= 1
+    value +%= bit
+    count +%= 1
+  until count >= width
   threshold = 1 <<% width
   bit = threshold >> 1
   guard value < bit else done
@@ -105,10 +105,10 @@ fn jpeg_coefficient(src, table k, edit value, edit block:owner)
 fn jpeg_block(src, precision quant dc ac, edit predictor pos byte left, edit block:owner, edit nonzero)
   zero = 0
   k = 0
-  clear:
-  block[k] = zero
-  k +%= 1
-  guard k >= 64 else clear
+  repeat
+    block[k] = zero
+    k +%= 1
+  until k >= 64
   symbol = 0
   value = 0
   jpeg_huff(src, dc, edit pos, edit byte, edit left, edit symbol)?
@@ -125,24 +125,24 @@ fn jpeg_block(src, precision quant dc ac, edit predictor pos byte left, edit blo
   jpeg_coefficient(src, quant, k, edit value, edit block)?
   nonzero = 0
   k = 1
-  ac_symbol:
-  jpeg_huff(src, ac, edit pos, edit byte, edit left, edit symbol)?
-  guard symbol != 0 else done
-  if symbol == 240
-    k +%= 16
-    guard k <= 64
-    goto next
-  run = symbol >> 4
-  width = symbol & 15
-  guard 0 < width
-  limit = precision +% 2
-  guard width <= limit
-  k +%= run
-  guard k < 64
-  jpeg_extend(src, width, edit pos, edit byte, edit left, edit value)?
-  jpeg_coefficient(src, quant, k, edit value, edit block)?
-  nonzero = 1
-  k +%= 1
-  next:
-  guard k >= 64 else ac_symbol
+  repeat
+    jpeg_huff(src, ac, edit pos, edit byte, edit left, edit symbol)?
+    guard symbol != 0 else done
+    if symbol == 240
+      k +%= 16
+      guard k <= 64
+      goto next
+    run = symbol >> 4
+    width = symbol & 15
+    guard 0 < width
+    limit = precision +% 2
+    guard width <= limit
+    k +%= run
+    guard k < 64
+    jpeg_extend(src, width, edit pos, edit byte, edit left, edit value)?
+    jpeg_coefficient(src, quant, k, edit value, edit block)?
+    nonzero = 1
+    k +%= 1
+    next:
+  until k >= 64
   done:

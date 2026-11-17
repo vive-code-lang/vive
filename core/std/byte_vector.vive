@@ -28,15 +28,12 @@ fn byte_vector_from_bytes(edit src:bytes) -> vec
   invoke rounded_capacity(size, physical) ?
   buffer.init(data, physical) ?
   i = 0
-  next:
-  guard i < size else ready
-  bytes.load(value, src, i) else held
-  u8.from_word(byte, value) else held
-  buffer.put(data, byte) else held
-  drop(value)
-  i +%= 1
-  goto next
-  ready:
+  while i < size
+    bytes.load(value, src, i) else held
+    u8.from_word(byte, value) else held
+    buffer.put(data, byte) else held
+    drop(value)
+    i +%= 1
   pack(vec, data, size)
   return
   held:
@@ -95,16 +92,13 @@ fn byte_vector_prefix_word(edit vec:ref<ByteVector>, index) -> window
   value = 0
   i = 0
   shift = 56
-  next:
-  guard i < width else ready
-  invoke octet_at(part, i, byte) else held
-  byte <<%= shift
-  value |= byte
-  drop(byte)
-  shift -%= 8
-  i +%= 1
-  goto next
-  ready:
+  while i < width
+    invoke octet_at(part, i, byte) else held
+    byte <<%= shift
+    value |= byte
+    drop(byte)
+    shift -%= 8
+    i +%= 1
   drop(part)
   return value
   held:
@@ -292,14 +286,12 @@ fn byte_vector_write(edit vec:ref<ByteVector>, edit out:mutbytes, offset)
   whole = size & 0xfffffffffffffff8
   i = 0
   pos = offset
-  words:
-  guard i < whole else tail
-  slice.read(byte, part, i, u64be) else held
-  bytes.write(out, pos, u64be, byte) else held
-  drop(byte)
-  i +%= 8
-  pos +%= 8
-  goto words
+  while i < whole
+    slice.read(byte, part, i, u64be) else held
+    bytes.write(out, pos, u64be, byte) else held
+    drop(byte)
+    i +%= 8
+    pos +%= 8
   tail:
   guard i < size else ready
   slice.read(byte, part, i, u8) else held
@@ -387,13 +379,13 @@ fn byte_vector_append_word(edit vec, val wire count)
     unpack(vec, data, cap)
     remaining = count
     value = wire
-    next:
-    raw = value >> 56
-    u8.from_word(byte, raw) else restore
-    buffer.put(data, byte) else restore
-    value <<%= 8
-    remaining -%= 1
-    guard remaining == 0 else next
+    repeat
+      raw = value >> 56
+      u8.from_word(byte, raw) else restore
+      buffer.put(data, byte) else restore
+      value <<%= 8
+      remaining -%= 1
+    until remaining == 0
     pack(vec, data, cap)
   return
   restore:
@@ -417,14 +409,14 @@ fn byte_vector_insert_word(edit vec, val at wire count)
   buffer.copy_within(data, at, n, dest) else restore
   pos = at
   value = wire
-  write:
-  raw = value >> 56
-  u8.from_word(byte, raw) else restore
-  buffer.exchange(data, pos, byte) else restore
-  drop(byte)
-  value <<%= 8
-  pos +%= 1
-  guard pos >= dest else write
+  repeat
+    raw = value >> 56
+    u8.from_word(byte, raw) else restore
+    buffer.exchange(data, pos, byte) else restore
+    drop(byte)
+    value <<%= 8
+    pos +%= 1
+  until pos >= dest
   pack(vec, data, cap)
   done:
   return
@@ -574,23 +566,20 @@ fn byte_vector_make_ascii_case_range(edit vec, val first stop upper)
     guard stop <= n else refused
     select.eq(low, upper, 0, 65, 97)
     i = first
-    next:
-    guard i < stop else done
-    buffer.borrow(cell, data, i) else refused
-    ref.u8(byte, cell)
-    drop(cell)
-    u8.to_word(raw, byte)
-    drop(byte)
-    distance = raw -% low & 255
-    select.lt(toggle, distance, 26, 32, 0)
-    raw ^= toggle
-    u8.from_word(byte, raw) else refused
-    buffer.exchange(data, i, byte) else unplaced
-    drop(byte)
-    drop(raw)
-    i +%= 1
-    goto next
-    done:
+    while i < stop
+      buffer.borrow(cell, data, i) else refused
+      ref.u8(byte, cell)
+      drop(cell)
+      u8.to_word(raw, byte)
+      drop(byte)
+      distance = raw -% low & 255
+      select.lt(toggle, distance, 26, 32, 0)
+      raw ^= toggle
+      u8.from_word(byte, raw) else refused
+      buffer.exchange(data, i, byte) else unplaced
+      drop(byte)
+      drop(raw)
+      i +%= 1
     return
     unplaced:
     drop(byte)

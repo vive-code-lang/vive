@@ -79,43 +79,37 @@ fn wv_term_weights(edit dst passes:mutbytes, count stride flags big) -> used
   wv_short_record(dst, at, 3, weight)?
   index = 0
   pos = 2
-  term:
-  guard index < count else weights
-  row = index *% stride
-  invoke read_u32_order(passes, row, big, delta) ?
-  addr = row +% 4
-  invoke read_u32_order(passes, addr, ..) ?
-  n = value +% 5 & 31
-  row = delta <<% 5
-  n |= row
-  dst.u8[pos] = n
-  drop(value)
-  drop(delta)
-  pos +%= 1
-  index +%= 1
-  goto term
-  weights:
+  while index < count
+    row = index *% stride
+    invoke read_u32_order(passes, row, big, delta) ?
+    addr = row +% 4
+    invoke read_u32_order(passes, addr, ..) ?
+    n = value +% 5 & 31
+    row = delta <<% 5
+    n |= row
+    dst.u8[pos] = n
+    drop(value)
+    drop(delta)
+    pos +%= 1
+    index +%= 1
   if pos != at
     dst.u8[pos] = 0
   pos = at +% 2
   index = 0
-  set_weight:
-  guard index < count else pad
-  row = index *% stride
-  addr = row +% 8
-  if index < last
-    write_weight(dst, pos, edit passes, addr, big)?
-    pos +%= 1
-    guard channels != 1 else advance
-    addr +%= 4
-    write_weight(dst, pos, edit passes, addr, big)?
-    pos +%= 1
-    goto advance
-  passes.u64le[addr] = 0
-  advance:
-  index +%= 1
-  goto set_weight
-  pad:
+  while index < count
+    row = index *% stride
+    addr = row +% 8
+    if index < last
+      write_weight(dst, pos, edit passes, addr, big)?
+      pos +%= 1
+      guard channels != 1 else advance
+      addr +%= 4
+      write_weight(dst, pos, edit passes, addr, big)?
+      pos +%= 1
+      goto advance
+    passes.u64le[addr] = 0
+    advance:
+    index +%= 1
   if pos != total
     dst.u8[pos] = 0
   used = total

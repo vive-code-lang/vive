@@ -7,13 +7,13 @@ private fn ogg_crc_entry(edit v)
   tabulate(u32, 256)
   v <<%= 24
   n = 8
-  bit:
-  high = v & 0x80000000
-  v <<%= 1
-  if high != 0
-    v ^= 0x04c11db7
-  n -%= 1
-  guard n == 0 else bit
+  repeat
+    high = v & 0x80000000
+    v <<%= 1
+    if high != 0
+      v ^= 0x04c11db7
+    n -%= 1
+  until n == 0
   v &= 0xffffffff
 
 places src:bytes

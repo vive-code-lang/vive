@@ -36,14 +36,14 @@ fn sun_encode_frame(job w h mode rle invalid) -> code
   y = 0
   run = 0
   seed = 0
-  rows:
-  invoke row(job, y, at, seed, run, rle, next, saved, held) else cancel
-  at = next
-  seed = saved
-  run = held
-  drop next, saved, held
-  y +%= 1
-  guard y >= h else rows
+  repeat
+    invoke row(job, y, at, seed, run, rle, next, saved, held) else cancel
+    at = next
+    seed = saved
+    run = held
+    drop next, saved, held
+    y +%= 1
+  until y >= h
   if run != 0
     invoke flush(job, at, seed, run, next) else cancel
     at = next

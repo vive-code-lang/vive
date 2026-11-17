@@ -13,14 +13,11 @@ private fn wv_extra_value(src:bytes, at big preshift width, edit dst, edit write
 
 private fn wv_extra_rows(left right:bytes, edit dst, edit writer:LEBitWriter, size mono width preshift big)
   at = 0
-  next:
-  guard at < size else done
-  wv_extra_value(left, at, big, preshift, width, edit dst, edit writer)?
-  if mono == 0
-    wv_extra_value(right, at, big, preshift, width, edit dst, edit writer)?
-  at +%= 4
-  goto next
-  done:
+  while at < size
+    wv_extra_value(left, at, big, preshift, width, edit dst, edit writer)?
+    if mono == 0
+      wv_extra_value(right, at, big, preshift, width, edit dst, edit writer)?
+    at +%= 4
 
 fn wv_pack_extra_integer(left right:bytes, edit dst, samples flags width preshift big) -> written
   let writer:LEBitWriter, total

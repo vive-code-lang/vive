@@ -72,13 +72,13 @@ fn png_file_chunk(src, pos) -> kind count data next
 fn png_file_name(kind)
   t = kind
   i = 4
-  next:
-  letter = t & 0xdf
-  guard 65 <= letter
-  guard letter <= 90
-  t >>= 8
-  i -%= 1
-  guard i == 0 else next
+  repeat
+    letter = t & 0xdf
+    guard 65 <= letter
+    guard letter <= 90
+    t >>= 8
+    i -%= 1
+  until i == 0
 
 # Validate every chunk before granting sizes for compression or a result.
 # phase is 0 before IDAT, 1 inside its contiguous run, and 2 after it.
@@ -181,14 +181,12 @@ fn png_file_collect(src, dst:mutbytes) -> written
     guard kind == 0x49444154 else advance
     at = data
     left = n
-    group:
-    guard 8 <= left else tail
-    v = src.u64le[at]
-    dst.u64le[offset] = v
-    at +%= 8
-    offset +%= 8
-    left -%= 8
-    goto group
+    while 8 <= left
+      v = src.u64le[at]
+      dst.u64le[offset] = v
+      at +%= 8
+      offset +%= 8
+      left -%= 8
     tail:
     guard left != 0 else advance
     v = src[at]

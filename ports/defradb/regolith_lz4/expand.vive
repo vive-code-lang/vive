@@ -3,12 +3,9 @@
 fn expand_match(output:mutbytes, start stop dest:word) -> next:word
   i = start
   j = dest
-  loop:
-  guard i < stop else done
-  byte = output[i]
-  output[j] = byte
-  i +%= 1
-  j +%= 1
-  goto loop
-  done:
+  while i < stop
+    byte = output[i]
+    output[j] = byte
+    i +%= 1
+    j +%= 1
   next = j

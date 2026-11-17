@@ -50,19 +50,19 @@ fn vp8_partitions(src:bytes, dst:mutbytes, start count) -> wrote
   at = start
   i = 0
   out = 0
-  next:
-  left = cap -% data
-  i +%= 1
-  if i != count
-    size = src.u24le[at]
-    guard size <= left
-    at +%= 3
-    goto write
-  size = left
-  write:
-  static for field in [data, size]
-    dst.u32le[out] = field
-    out +%= 4
-  data +%= size
-  guard i >= count else next
+  repeat
+    left = cap -% data
+    i +%= 1
+    if i != count
+      size = src.u24le[at]
+      guard size <= left
+      at +%= 3
+      goto write
+    size = left
+    write:
+    static for field in [data, size]
+      dst.u32le[out] = field
+      out +%= 4
+    data +%= size
+  until i >= count
   wrote = out

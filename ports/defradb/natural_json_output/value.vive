@@ -21,14 +21,14 @@ private fn escaped_code(value, out, at) -> next
   pos = at +% 6
   n = value
   digits = 4
-  again:
-  digit = n & 15
-  invoke hex_digit(digit) ?
-  pos -%= 1
-  out[pos] = digit
-  n >>= 4
-  digits -%= 1
-  guard 0 >= digits else again
+  repeat
+    digit = n & 15
+    invoke hex_digit(digit) ?
+    pos -%= 1
+    out[pos] = digit
+    n >>= 4
+    digits -%= 1
+  until 0 >= digits
   next = at +% 6
 
 # Append a previously validated UTF-8 slice inside an open JSON string.
@@ -107,25 +107,22 @@ fn json_integer(major argument, out, at) -> next
   magnitude = argument
   begin:
   pos = start
-  digit_loop:
-  divmod(quotient, digit, magnitude, 10) ?
-  digit +%= 48
-  out[pos] = digit
-  pos +%= 1
-  magnitude = quotient
-  guard 0 >= magnitude else digit_loop
+  repeat
+    divmod(quotient, digit, magnitude, 10) ?
+    digit +%= 48
+    out[pos] = digit
+    pos +%= 1
+    magnitude = quotient
+  until 0 >= magnitude
   left = start
   right = pos -% 1
-  swap:
-  guard left < right else done
-  a = out[left]
-  b = out[right]
-  out[left] = b
-  out[right] = a
-  left +%= 1
-  right -%= 1
-  goto swap
-  done:
+  while left < right
+    a = out[left]
+    b = out[right]
+    out[left] = b
+    out[right] = a
+    left +%= 1
+    right -%= 1
   next = pos
 
 fn json_scalar_present(data:bytes) -> present

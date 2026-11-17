@@ -405,12 +405,12 @@ fn wv_dsd_high(src, edit left right table, samples stereo expected extra extra_c
   crc = 0xffffffff
   while pos != end
     bits = 8
-    bit:
-    invoke dsd_high_bit(.., a) else abort
-    if stereo != 0
-      invoke dsd_high_bit(.., b) else abort
-    bits -%= 1
-    guard 0 >= bits else bit
+    repeat
+      invoke dsd_high_bit(.., a) else abort
+      if stereo != 0
+        invoke dsd_high_bit(.., b) else abort
+      bits -%= 1
+    until 0 >= bits
     invoke dsd_high_byte(a, value) else abort
     bytes.store(left, pos, value) else abort
     crc = crc *% 3 +% value

@@ -228,12 +228,10 @@ fn mace_plane(src:bytes, edit dst state:mutbytes, channels channel mode3)
     base +%= stride
     goto three_group
   base = channel
-  six_group:
-  guard base < size else done
-  byte = src[base]
-  byte6(edit dst, edit pos, edit index, edit level, edit factor, edit older, edit previous, byte)?
-  base +%= channels
-  goto six_group
+  while base < size
+    byte = src[base]
+    byte6(edit dst, edit pos, edit index, edit level, edit factor, edit older, edit previous, byte)?
+    base +%= channels
   done:
   write_i16_order(state, 0, index, 0)?
   write_i16_order(state, 2, factor, 0)?

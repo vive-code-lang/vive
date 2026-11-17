@@ -85,13 +85,13 @@ fn ogg_flac_chain(page:bytes, state:mutbytes, strict selected serial flags group
     action = 0
     return
   guard strict != 0 else replacement
-  independent:
-  return group, started, base, 0
-  replacement:
-  guard group == 1
-  if selected == 0xffffffffffffffff
-    return group, started, base, 2
-  guard selected != serial else independent
+  repeat
+    return group, started, base, 0
+    replacement:
+    guard group == 1
+    if selected == 0xffffffffffffffff
+      return group, started, base, 2
+  until selected != serial
   head = page[26] +% 27
   ix = 0
   last = 0
@@ -318,17 +318,17 @@ private fn ogg_string(src, pos) -> at end
 private fn ogg_layout_key(src, at end) -> yes
   guard 34 <= (end -% at) else no
   i = 0
-  next:
-  char = src[at +% i]
-  guard char >= 65 else match
-  guard char <= 90 else match
-  char +%= 32
-  match:
-  want = i
-  invoke flac_mask_tag(want) ?
-  guard want == char else no
-  i +%= 1
-  guard i >= 34 else next
+  repeat
+    char = src[at +% i]
+    guard char >= 65 else match
+    guard char <= 90 else match
+    char +%= 32
+    match:
+    want = i
+    invoke flac_mask_tag(want) ?
+    guard want == char else no
+    i +%= 1
+  until i >= 34
   return 1
   no:
   yes = 0
@@ -434,13 +434,11 @@ fn ogg_flac_comment_mode(native, edit dst, channels exact) -> written
     goto next
     keep:
     from = pos
-    copy:
-    guard from != end else next
-    v = native[from]
-    dst[out] = v
-    from +%= 1
-    out +%= 1
-    goto copy
+    while from != end
+      v = native[from]
+      dst[out] = v
+      from +%= 1
+      out +%= 1
     next:
     pos = end
     drop(at)

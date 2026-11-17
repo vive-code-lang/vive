@@ -85,15 +85,15 @@ private fn eac3_map(packet, mode)
   let flag map singles count
   pos = 45
   select.eq(channels, mode, 0, 2, 1)
-  next:
-  pos +%= 5
-  width = 1
-  flag = core_bits(packet, edit pos, width)?
-  if flag != 0
-    pos +%= 8
-  drop(flag)
-  channels -%= 1
-  guard channels == 0 else next
+  repeat
+    pos +%= 5
+    width = 1
+    flag = core_bits(packet, edit pos, width)?
+    if flag != 0
+      pos +%= 8
+    drop(flag)
+    channels -%= 1
+  until channels == 0
   flag = core_bits(packet, edit pos, width)?
   if flag != 0
     width = 16

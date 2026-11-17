@@ -123,12 +123,12 @@ fn mkv_track(src, edit cursor, limit) -> next number kind first second privateAt
   guard limit <= n
   static for field in [tag, a, b, open, zero, num, type, x, y, ns, width, height, subA, subB, private, length, allowed, codec, bits, init, initSize]
     field = 0
-  scan:
-  guard cursor != limit else finish
-  invoke ebml_element(src, cursor, limit, tag, a, b, open) ?
-  guard open == 0
-  cursor = b
-  guard tag == 0xae else scan
+  repeat
+    guard cursor != limit else finish
+    invoke ebml_element(src, cursor, limit, tag, a, b, open) ?
+    guard open == 0
+    cursor = b
+  until tag == 0xae
   id = 0xd7
   invoke ebml_field(src, a, b, id, zero, num) ?
   guard 0 < num

@@ -36,32 +36,32 @@ fn jpeg_quant_values(src:bytes, dst:mutbytes, wide big explode job) -> used scal
   pos = 0
   best = 0
   i = 0
-  read:
-  if wide == 0
-    value = src[pos]
-    pos +%= 1
-    goto store
-  value = src.u16be[pos]
-  pos +%= 2
-  store:
-  at = i <<% 1
-  if big == 0
-    dst.u16le[at] = value
-    goto sample
-  dst.u16be[at] = value
-  sample:
-  guard value == 0 else candidates
-  invoke zero(job, pos, explode) ?
-  guard explode == 0 else reject
-  candidates:
-  guard i != 1 else keep
-  guard i == 8 else advance
-  guard best < value else advance
-  keep:
-  best = value
-  advance:
-  i +%= 1
-  guard i >= 64 else read
+  repeat
+    if wide == 0
+      value = src[pos]
+      pos +%= 1
+      goto store
+    value = src.u16be[pos]
+    pos +%= 2
+    store:
+    at = i <<% 1
+    if big == 0
+      dst.u16le[at] = value
+      goto sample
+    dst.u16be[at] = value
+    sample:
+    guard value == 0 else candidates
+    invoke zero(job, pos, explode) ?
+    guard explode == 0 else reject
+    candidates:
+    guard i != 1 else keep
+    guard i == 8 else advance
+    guard best < value else advance
+    keep:
+    best = value
+    advance:
+    i +%= 1
+  until i >= 64
   scale = best >> 1
   used = pos
   refused = 0

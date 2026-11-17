@@ -26,15 +26,15 @@ fn quote_rune(text:bytes, at) -> point width
   remaining = 3
   read:
   pos = at +% 1
-  tail:
-  bytes.load(ch, text, pos) else invalid
-  ch -%= 128
-  guard ch < 64 else invalid
-  scalar <<%= 6
-  scalar |= ch
-  pos +%= 1
-  remaining -%= 1
-  guard 0 >= remaining else tail
+  repeat
+    bytes.load(ch, text, pos) else invalid
+    ch -%= 128
+    guard ch < 64 else invalid
+    scalar <<%= 6
+    scalar |= ch
+    pos +%= 1
+    remaining -%= 1
+  until 0 >= remaining
   guard minimum <= scalar else invalid
   guard scalar <= 0x10ffff else invalid
   ch = scalar -% 0xd800
@@ -62,17 +62,17 @@ private fn quote_hex(out:mutbytes, at slashes letter value count) -> next
   stop = pos +% count
   i = stop
   n = value
-  digits:
-  i -%= 1
-  digit = n & 15
-  if digit < 10
-    digit +%= 48
-    goto store
-  digit +%= 87
-  store:
-  out[i] = digit
-  n >>= 4
-  guard pos >= i else digits
+  repeat
+    i -%= 1
+    digit = n & 15
+    if digit < 10
+      digit +%= 48
+      goto store
+    digit +%= 87
+    store:
+    out[i] = digit
+    n >>= 4
+  until pos >= i
   next = stop
 
 # Append fmt.Sprintf("%q", text) inside an already-open Go JSON string.
@@ -83,62 +83,59 @@ fn syntax_quote(text:bytes, edit out:mutbytes, at) -> next
   out.u16be[at] = 0x5c22
   pos = at +% 2
   i = 0
-  again:
-  guard i < size else finish
-  scalar, width = quote_rune(text, i)?
-  if width == 0
-    width = 1
-    goto byte_escape
-  guard width == 1 else unicode
-  delta = scalar -% 7
-  if delta < 7
-    invoke quote_control(delta) ?
-    out.u16be[pos] = 0x5c5c
-    pos +%= 2
-    out[pos] = delta
-    pos +%= 1
-    goto advance
-  guard scalar >= 32 else byte_escape
-  guard scalar == 127 else quotation
-  byte_escape:
-  after = quote_hex(out, pos, 2, 120, scalar, 2)?
-  goto wrote
-  quotation:
-  guard scalar != 34 else slash
-  guard scalar == 92 else html
-  slash:
-  out.u32be[pos] = (scalar | 0x5c5c5c00)
-  pos +%= 4
-  goto advance
-  html:
-  guard scalar != 38 else html_escape
-  guard scalar != 60 else html_escape
-  guard scalar == 62 else copy
-  html_escape:
-  after = quote_hex(out, pos, 1, 117, scalar, 4)?
-  goto wrote
-  unicode:
-  printable = syntax_printable(scalar)?
-  delta = printable
-  drop(printable)
-  guard delta != 1 else copy
-  if scalar < 0x10000
-    after = quote_hex(out, pos, 2, 117, scalar, 4)?
+  while i < size
+    scalar, width = quote_rune(text, i)?
+    if width == 0
+      width = 1
+      goto byte_escape
+    guard width == 1 else unicode
+    delta = scalar -% 7
+    if delta < 7
+      invoke quote_control(delta) ?
+      out.u16be[pos] = 0x5c5c
+      pos +%= 2
+      out[pos] = delta
+      pos +%= 1
+      goto advance
+    guard scalar >= 32 else byte_escape
+    guard scalar == 127 else quotation
+    byte_escape:
+    after = quote_hex(out, pos, 2, 120, scalar, 2)?
     goto wrote
-  after = quote_hex(out, pos, 2, 85, scalar, 8)?
-  wrote:
-  pos = after
-  drop(after)
-  goto advance
-  copy:
-  invoke byte_copy(text[i,width], out[pos,width], copied) ?
-  pos +%= copied
-  drop(copied)
-  advance:
-  i +%= width
-  drop(width)
-  drop(scalar)
-  goto again
-  finish:
+    quotation:
+    guard scalar != 34 else slash
+    guard scalar == 92 else html
+    slash:
+    out.u32be[pos] = (scalar | 0x5c5c5c00)
+    pos +%= 4
+    goto advance
+    html:
+    guard scalar != 38 else html_escape
+    guard scalar != 60 else html_escape
+    guard scalar == 62 else copy
+    html_escape:
+    after = quote_hex(out, pos, 1, 117, scalar, 4)?
+    goto wrote
+    unicode:
+    printable = syntax_printable(scalar)?
+    delta = printable
+    drop(printable)
+    guard delta != 1 else copy
+    if scalar < 0x10000
+      after = quote_hex(out, pos, 2, 117, scalar, 4)?
+      goto wrote
+    after = quote_hex(out, pos, 2, 85, scalar, 8)?
+    wrote:
+    pos = after
+    drop(after)
+    goto advance
+    copy:
+    invoke byte_copy(text[i,width], out[pos,width], copied) ?
+    pos +%= copied
+    drop(copied)
+    advance:
+    i +%= width
+    drop(width)
+    drop(scalar)
   out.u16be[pos] = 0x5c22
   next = pos +% 2

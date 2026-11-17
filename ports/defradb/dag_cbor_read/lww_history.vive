@@ -20,16 +20,13 @@ places input:bytes
 private fn lww_literal(input, at first stop) -> next
   pos = at
   i = first
-  again:
-  guard i < stop else done
-  actual = input[pos]
-  expected = i
-  invoke lww_history_octet(expected) ?
-  guard actual == expected
-  i +%= 1
-  pos +%= 1
-  goto again
-  done:
+  while i < stop
+    actual = input[pos]
+    expected = i
+    invoke lww_history_octet(expected) ?
+    guard actual == expected
+    i +%= 1
+    pos +%= 1
   next = pos
 
 # Data stays opaque. Metadata text takes the ASCII subset of valid UTF-8.
@@ -41,12 +38,10 @@ private fn lww_string_end(input, at kind) -> next
   guard length <= room
   endpos = pos +% length
   guard kind != 2 else done
-  ascii:
-  guard pos < endpos else done
-  octet = input[pos]
-  guard octet < 128
-  pos +%= 1
-  goto ascii
+  while pos < endpos
+    octet = input[pos]
+    guard octet < 128
+    pos +%= 1
   done:
   next = endpos
 

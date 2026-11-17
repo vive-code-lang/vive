@@ -50,24 +50,24 @@ fn png_file_extent(w h bits interlace) -> filtered
   size = 0
   pass = interlace
   last = interlace *% 7
-  next_pass:
-  png_file_pass_size(w, h, bits, pass, edit size)?
-  pass +%= 1
-  guard pass > last else next_pass
+  repeat
+    png_file_pass_size(w, h, bits, pass, edit size)?
+    pass +%= 1
+  until pass > last
   filtered = size
 
 private fn png_file_scatter(row:bytes, out:mutbytes, pal trans:bytes, cols layout bits key, edit at, stride)
   let pixel
   remaining = cols
   bit = 0
-  next:
-  pixel = png_file_pixel(row, pal, trans, bit, layout, key)?
-  out.u32be[at] = pixel
-  drop(pixel)
-  bit +%= bits
-  at +%= stride
-  remaining -%= 1
-  guard 0 >= remaining else next
+  repeat
+    pixel = png_file_pixel(row, pal, trans, bit, layout, key)?
+    out.u32be[at] = pixel
+    drop(pixel)
+    bit +%= bits
+    at +%= stride
+    remaining -%= 1
+  until 0 >= remaining
 
 private fn png_file_render_pass(filtered:bytes, edit row out:mutbytes, pal trans:bytes, w h layout bits key pass, edit pos)
   let x y dx dy cols rows n count
@@ -78,22 +78,22 @@ private fn png_file_render_pass(filtered:bytes, edit row out:mutbytes, pal trans
   bpp = bits +% 7 >> 3
   stride = dx <<% 2
   i = 0
-  clear_prior:
-  row[i] = 0
-  i +%= 1
-  guard i >= n else clear_prior
-  scanline:
-  kind = filtered[pos]
-  pos +%= 1
-  invoke png_unfilter_inplace(filtered[pos,n], row[0,n], .., count) ?
-  pos +%= n
-  drop(count)
-  at = y *% w +% x
-  at <<%= 2
-  png_file_scatter(row, out, pal, trans, cols, layout, bits, key, edit at, stride)?
-  y +%= dy
-  rows -%= 1
-  guard 0 >= rows else scanline
+  repeat
+    row[i] = 0
+    i +%= 1
+  until i >= n
+  repeat
+    kind = filtered[pos]
+    pos +%= 1
+    invoke png_unfilter_inplace(filtered[pos,n], row[0,n], .., count) ?
+    pos +%= n
+    drop(count)
+    at = y *% w +% x
+    at <<%= 2
+    png_file_scatter(row, out, pal, trans, cols, layout, bits, key, edit at, stride)?
+    y +%= dy
+    rows -%= 1
+  until 0 >= rows
   done:
 
 # A zero offset denotes an absent optional chunk. Otherwise the checked
@@ -122,9 +122,9 @@ fn png_file_render(src filtered:bytes, edit row out:mutbytes, w h layout interla
   pos = 0
   pass = interlace
   last = interlace *% 7
-  next_pass:
-  invoke png_file_render_pass(filtered, row, out, src[pal,pal_size], src[trns,trns_size], ..) ?
-  pass +%= 1
-  guard pass > last else next_pass
+  repeat
+    invoke png_file_render_pass(filtered, row, out, src[pal,pal_size], src[trns,trns_size], ..) ?
+    pass +%= 1
+  until pass > last
   guard pos == size
   written = total

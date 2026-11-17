@@ -93,20 +93,20 @@ private fn ima_channel(src, edit dst, channel channels n offset stride)
   write_at +%= stride
   while pos < n
     group_end = pos +% 4
-    byte:
-    bytes.load(octet, src, pos) ?
-    code = octet & 15
-    invoke ima_nibble(..) ?
-    pcm = predictor ^ 0x8000
-    invoke write_le16(dst, write_at, pcm) ?
-    write_at +%= stride
-    code = octet >> 4
-    invoke ima_nibble(..) ?
-    pcm = predictor ^ 0x8000
-    invoke write_le16(dst, write_at, pcm) ?
-    write_at +%= stride
-    pos +%= 1
-    guard pos >= group_end else byte
+    repeat
+      bytes.load(octet, src, pos) ?
+      code = octet & 15
+      invoke ima_nibble(..) ?
+      pcm = predictor ^ 0x8000
+      invoke write_le16(dst, write_at, pcm) ?
+      write_at +%= stride
+      code = octet >> 4
+      invoke ima_nibble(..) ?
+      pcm = predictor ^ 0x8000
+      invoke write_le16(dst, write_at, pcm) ?
+      write_at +%= stride
+      pos +%= 1
+    until pos >= group_end
     pos +%= skip
 
 # Input starts with one predictor/index/reserved header per channel, followed
@@ -121,11 +121,11 @@ private fn ima_block_layout(src, channels) -> size data
   packed = n -% header
   guard (packed & header -% 1) == 0
   at = 2
-  headers:
-  bytes.load(index, src, at) ?
-  guard index <= 88
-  at +%= 4
-  guard at >= header else headers
+  repeat
+    bytes.load(index, src, at) ?
+    guard index <= 88
+    at +%= 4
+  until at >= header
   return n, packed
 
 # Each predictor takes two PCM bytes; each packed byte produces another four.
@@ -143,11 +143,11 @@ fn decode_ima_wav_block(src, edit dst, channels) -> out
   frame = channels <<% 1
   invoke ima_required(capacity, frame, ..) ?
   c = 0
-  channel:
-  at = c <<% 1
-  invoke ima_channel(.., c, channels, n, at, frame) ?
-  c +%= 1
-  guard c >= channels else channel
+  repeat
+    at = c <<% 1
+    invoke ima_channel(.., c, channels, n, at, frame) ?
+    c +%= 1
+  until c >= channels
   return required
 
 # FFmpeg allocates independent S16P planes. Decode exactly the requested

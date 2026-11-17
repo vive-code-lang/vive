@@ -39,12 +39,12 @@ private fn jpeg_lossless_predict(edit state ring:owner, index base x y, edit pre
   jpeg_lossless_address(edit state, index, x, ry, edit at)?
   b = ring[at]?
   guard x == 0 else selected
-  above:
-  pred = b
-  return
-  selected:
-  code = state[77]?
-  guard code != 2 else above
+  repeat
+    pred = b
+    return
+    selected:
+    code = state[77]?
+  until code != 2
   rx = x -% 1
   jpeg_lossless_address(edit state, index, rx, y, edit at)?
   a = ring[at]?

@@ -50,25 +50,25 @@ private fn phase_variance(pts:span, n, edit rate:f64, phase) -> value
   fp.of_word(sum, 0)
   fp.of_word(squares, 0)
   i = 1
-  sample:
-  p = pts[i]
-  fp.of_word(x, p)
-  fp.mul(x, x, rate)
-  fp.div(x, x, clock)
-  fp.add(x, x, offset)
-  fp.bits(bits, x)
-  if bits < 0x4330000000000000
-    fp.add(nearest, x, large)
-    fp.sub(nearest, nearest, large)
-    fp.sub(e, x, nearest)
-    goto accumulate
-  fp.of_word(e, 0)
-  accumulate:
-  fp.add(sum, sum, e)
-  fp.mul(tmp, e, e)
-  fp.add(squares, squares, tmp)
-  i +%= 1
-  guard i > n else sample
+  repeat
+    p = pts[i]
+    fp.of_word(x, p)
+    fp.mul(x, x, rate)
+    fp.div(x, x, clock)
+    fp.add(x, x, offset)
+    fp.bits(bits, x)
+    if bits < 0x4330000000000000
+      fp.add(nearest, x, large)
+      fp.sub(nearest, nearest, large)
+      fp.sub(e, x, nearest)
+      goto accumulate
+    fp.of_word(e, 0)
+    accumulate:
+    fp.add(sum, sum, e)
+    fp.mul(tmp, e, e)
+    fp.add(squares, squares, tmp)
+    i +%= 1
+  until i > n
   fp.of_word(count, n)
   fp.div(sum, sum, count)
   fp.div(squares, squares, count)
@@ -86,20 +86,20 @@ private fn probe_average(n sum) -> num den
   fp.of_word(one, 1)
   near = 0x3f847ae147ae147b
   j = 0
-  candidate:
-  qn, qd = standard_rate(j)?
-  invoke rate_value(qn, qd, rate) ?
-  fp.div(err, avg, rate)
-  fp.sub(err, err, one)
-  fp.bits(bits, err)
-  bits &= 0x7fffffffffffffff
-  if bits < near
-    near = bits
-    an = qn
-    ad = qd
-  drop qn, qd, rate
-  j +%= 1
-  guard j >= 399 else candidate
+  repeat
+    qn, qd = standard_rate(j)?
+    invoke rate_value(qn, qd, rate) ?
+    fp.div(err, avg, rate)
+    fp.sub(err, err, one)
+    fp.bits(bits, err)
+    bits &= 0x7fffffffffffffff
+    if bits < near
+      near = bits
+      an = qn
+      ad = qd
+    drop qn, qd, rate
+    j +%= 1
+  until j >= 399
   num = an
   den = ad
 
@@ -153,34 +153,34 @@ fn apng_probe_rate(edit pts:span, duration:span) -> num den
   drop(ar)
   best = 0x3f847ae147ae147b
   j = 0
-  candidate:
-  qn, qd = standard_rate(j)?
-  invoke rate_value(qn, qd, rate) ?
-  fp.mul(tmp, total, rate)
-  fp.bits(bits, tmp)
-  guard bits >= window else next
-  fp.mul(tmp, clock, rate)
-  fp.bits(bits, tmp)
-  guard bits >= extent else next
-  phase = 0
-  try:
-  v = phase_variance(pts, n, edit rate, phase)?
-  cmp = f64_bits_ge(v, best)?
-  if cmp == 0
-    best = v
-    bn = qn
-    bd = qd
-  drop(cmp)
-  drop(v)
-  t = best >> 63
-  guard t != 1 else choose
-  guard best > 0x3e112e0be826d695 else choose
-  phase +%= 1
-  guard phase >= 2 else try
-  next:
-  drop qn, qd, rate
-  j +%= 1
-  guard j >= 399 else candidate
+  repeat
+    qn, qd = standard_rate(j)?
+    invoke rate_value(qn, qd, rate) ?
+    fp.mul(tmp, total, rate)
+    fp.bits(bits, tmp)
+    guard bits >= window else next
+    fp.mul(tmp, clock, rate)
+    fp.bits(bits, tmp)
+    guard bits >= extent else next
+    phase = 0
+    repeat
+      v = phase_variance(pts, n, edit rate, phase)?
+      cmp = f64_bits_ge(v, best)?
+      if cmp == 0
+        best = v
+        bn = qn
+        bd = qd
+      drop(cmp)
+      drop(v)
+      t = best >> 63
+      guard t != 1 else choose
+      guard best > 0x3e112e0be826d695 else choose
+      phase +%= 1
+    until phase >= 2
+    next:
+    drop qn, qd, rate
+    j +%= 1
+  until j >= 399
   choose:
   invoke rate_value(bn, bd, br) ?
   fp.bits(bits, br)

@@ -38,18 +38,15 @@ private fn group_has_byte(edit group:slice<word>, val count repeated) -> any
   let cell:ref<word>, value mask
   i = 0
   bits = 0
-  scan:
-  guard i < count else done
-  slice.get(cell, group, i) ?
-  ref.word(value, cell)
-  drop(cell)
-  mask = word_byte_equal_lanes(value, repeated)?
-  bits |= mask
-  drop(mask)
-  drop(value)
-  i +%= 1
-  goto scan
-  done:
+  while i < count
+    slice.get(cell, group, i) ?
+    ref.word(value, cell)
+    drop(cell)
+    mask = word_byte_equal_lanes(value, repeated)?
+    bits |= mask
+    drop(mask)
+    drop(value)
+    i +%= 1
   select.eq(any, bits, 0, 0, 1)
 
 private fn group_find_byte(edit group:slice<word>, val repeated reverse) -> at

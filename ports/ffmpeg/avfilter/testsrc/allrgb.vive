@@ -40,12 +40,9 @@ fn allrgb_paint(frame)
   side = allrgb_side()?
   bytes = side *% 3
   row = 0
-  next:
-  guard row < side else done
-  invoke write_row(frame, row, bytes) ?
-  row +%= 1
-  goto next
-  done:
+  while row < side
+    invoke write_row(frame, row, bytes) ?
+    row +%= 1
 
 places frame:AllRgbFrame
 

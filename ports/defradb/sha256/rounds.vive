@@ -84,32 +84,29 @@ fn sha256_compress_portable(edit context:mutbytes)
   # Two rounds share the schedule cursor. Rotate the working words as two groups.
   round = 0
   w = 0
-  next:
-  guard round < 64 else finish
-  invoke sha256_schedule(context[40,64], round, w) ?
-  k = round
-  invoke sha256_constant(k) ?
-  w +%= k
-  sha256_round(w, a, b, c, edit d, e, f, g, edit h)?
-  round +%= 1
-  invoke sha256_schedule(context[40,64], round, w) ?
-  k = round
-  invoke sha256_constant(k) ?
-  w +%= k
-  sha256_round(w, h, a, b, edit c, d, e, f, edit g)?
-  round +%= 1
-  w = g
-  g = e
-  e = c
-  c = a
-  a = w
-  w = h
-  h = f
-  f = d
-  d = b
-  b = w
-  goto next
-  finish:
+  while round < 64
+    invoke sha256_schedule(context[40,64], round, w) ?
+    k = round
+    invoke sha256_constant(k) ?
+    w +%= k
+    sha256_round(w, a, b, c, edit d, e, f, g, edit h)?
+    round +%= 1
+    invoke sha256_schedule(context[40,64], round, w) ?
+    k = round
+    invoke sha256_constant(k) ?
+    w +%= k
+    sha256_round(w, h, a, b, edit c, d, e, f, edit g)?
+    round +%= 1
+    w = g
+    g = e
+    e = c
+    c = a
+    a = w
+    w = h
+    h = f
+    f = d
+    d = b
+    b = w
   sha256_accumulate(context, 0, edit a)?
   sha256_accumulate(context, 4, edit b)?
   sha256_accumulate(context, 8, edit c)?

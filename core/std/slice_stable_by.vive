@@ -180,39 +180,30 @@ private fn stable_merge_indices<P,T>(edit data, edit policy, edit src dst:owner,
 private fn stable_run_indices(edit p, val first end backward)
   i = first
   other = end -% 1
-  next:
-  guard i < end else done
-  select.eq(source, backward, 1, other, i)
-  p[i] = source
-  i +%= 1
-  other -%= 1
-  goto next
-  done:
+  while i < end
+    select.eq(source, backward, 1, other, i)
+    p[i] = source
+    i +%= 1
+    other -%= 1
 
 private fn stable_index_plan<P,T>(edit data, edit policy, edit p q:owner, val n)
   let temp:owner
   i = 0
-  indices:
-  guard i < n else begin
-  p[i] = i
-  i +%= 1
-  goto indices
-  begin:
+  while i < n
+    p[i] = i
+    i +%= 1
   width = 1
   pass:
   first = 0
-  pair:
-  guard first < n else rotate
-  room = n -% first
-  select.lt(middle, width, room, width, room)
-  middle = first +% middle
-  room = n -% middle
-  select.lt(end, width, room, width, room)
-  end = middle +% end
-  invoke stable_merge_indices<P,T>(data, policy, p, q, ..) ?
-  first = end
-  goto pair
-  rotate:
+  while first < n
+    room = n -% first
+    select.lt(middle, width, room, width, room)
+    middle = first +% middle
+    room = n -% middle
+    select.lt(end, width, room, width, room)
+    end = middle +% end
+    invoke stable_merge_indices<P,T>(data, policy, p, q, ..) ?
+    first = end
   move(p, temp)
   move(q, p)
   move(temp, q)
@@ -225,20 +216,17 @@ private fn stable_index_plan<P,T>(edit data, edit policy, edit p q:owner, val n)
 private fn stable_apply<T>(edit child, edit p, val n)
   let source
   first = 0
-  next:
-  guard first < n else done
-  at = first
-  cycle:
-  source = p[at]?
-  if source != first
-    slice.swap(child, at, source) ?
+  while first < n
+    at = first
+    cycle:
+    source = p[at]?
+    if source != first
+      slice.swap(child, at, source) ?
+      p[at] = at
+      at = source
+      goto cycle
     p[at] = at
-    at = source
-    goto cycle
-  p[at] = at
-  first +%= 1
-  goto next
-  done:
+    first +%= 1
 
 # Stable sort with a no-allocation fallback. The common case of two natural
 # runs needs one comparison merge regardless of their lengths.
@@ -309,17 +297,14 @@ method settle_cached_key<P,K:ord> in policy:ref<P> key:K ok policy err policy
 private fn cache_project_all<P,T,K:ord>(edit data, edit policy, edit keys:Vector<KeyValue<K,CacheUnit>>, val n) -> complete ! pending:KeyValue<K,CacheUnit>
   let i, item:ref<T>, key:K, unit:CacheUnit
   i = 0
-  project:
-  guard i < n else done
-  slice.get(item, data, i) else refused
-  invoke cache_key(policy, item, key) else failed_item
-  drop(item)
-  pack(unit)
-  pack(pending, key, unit)
-  buffer.put(keys, pending) else unplaced
-  i = i +% 1
-  goto project
-  done:
+  while i < n
+    slice.get(item, data, i) else refused
+    invoke cache_key(policy, item, key) else failed_item
+    drop(item)
+    pack(unit)
+    pack(pending, key, unit)
+    buffer.put(keys, pending) else unplaced
+    i = i +% 1
   complete = 1
   return
   failed_item:
@@ -452,86 +437,72 @@ private fn cached_word_indices(edit keys) -> p
   owner.new(p, size) ?
   i = 0
   variation = 0
-  identity:
-  guard i < n else begin
-  owner.store(p, i, i) else release
-  invoke cached_word_at(.., key) else release
-  differing = key ^ seed
-  drop(key)
-  variation |= differing
-  i +%= 1
-  goto identity
-  begin:
+  while i < n
+    owner.store(p, i, i) else release
+    invoke cached_word_at(.., key) else release
+    differing = key ^ seed
+    drop(key)
+    variation |= differing
+    i +%= 1
   src = 0
   dst = n
   shift = 0
-  pass:
-  guard shift < 64 else finish
-  digit = variation >>% shift
-  digit &= 255
-  if digit != 0
-    digit = 0
-    clear_next:
-    bucket = bins +% digit
-    owner.store(p, bucket, 0) else release
-    digit +%= 1
-    guard digit >= 256 else clear_next
-    i = 0
-    frequency:
-    guard i < n else offsets
-    invoke cached_word_at(.., key) else release
-    digit = key >>% shift
-    drop(key)
+  while shift < 64
+    digit = variation >>% shift
     digit &= 255
-    bucket = bins +% digit
-    owner.load(count, p, bucket) else release
-    count +%= 1
-    owner.store(p, bucket, count) else release
-    i +%= 1
-    goto frequency
-    offsets:
-    digit = 0
-    prefix = 0
-    offset:
-    bucket = bins +% digit
-    owner.load(count, p, bucket) else release
-    owner.store(p, bucket, prefix) else release
-    prefix +%= count
-    digit +%= 1
-    guard digit >= 256 else offset
-    i = 0
-    place:
-    guard i < n else swap
-    at = src +% i
-    owner.load(index, p, at) else release
-    invoke cached_word_at(keys, index, key) else release
-    digit = key >>% shift
-    drop(key)
-    digit &= 255
-    bucket = bins +% digit
-    owner.load(prefix, p, bucket) else release
-    at = dst +% prefix
-    owner.store(p, at, index) else release
-    prefix +%= 1
-    owner.store(p, bucket, prefix) else release
-    i +%= 1
-    goto place
-    swap:
-    at = dst
-    dst = src
-    src = at
-  shift +%= 8
-  goto pass
-  finish:
+    if digit != 0
+      digit = 0
+      repeat
+        bucket = bins +% digit
+        owner.store(p, bucket, 0) else release
+        digit +%= 1
+      until digit >= 256
+      i = 0
+      while i < n
+        invoke cached_word_at(.., key) else release
+        digit = key >>% shift
+        drop(key)
+        digit &= 255
+        bucket = bins +% digit
+        owner.load(count, p, bucket) else release
+        count +%= 1
+        owner.store(p, bucket, count) else release
+        i +%= 1
+      digit = 0
+      prefix = 0
+      repeat
+        bucket = bins +% digit
+        owner.load(count, p, bucket) else release
+        owner.store(p, bucket, prefix) else release
+        prefix +%= count
+        digit +%= 1
+      until digit >= 256
+      i = 0
+      while i < n
+        at = src +% i
+        owner.load(index, p, at) else release
+        invoke cached_word_at(keys, index, key) else release
+        digit = key >>% shift
+        drop(key)
+        digit &= 255
+        bucket = bins +% digit
+        owner.load(prefix, p, bucket) else release
+        at = dst +% prefix
+        owner.store(p, at, index) else release
+        prefix +%= 1
+        owner.store(p, bucket, prefix) else release
+        i +%= 1
+      at = dst
+      dst = src
+      src = at
+    shift +%= 8
   guard src != 0 else done
   i = 0
-  copy_next:
-  guard i < n else done
-  at = src +% i
-  owner.load(index, p, at) else release
-  owner.store(p, i, index) else release
-  i +%= 1
-  goto copy_next
+  while i < n
+    at = src +% i
+    owner.load(index, p, at) else release
+    owner.store(p, i, index) else release
+    i +%= 1
   done:
   return
   release:
@@ -576,38 +547,35 @@ private fn cached_merge_word_runs(edit keys, val middle n left_reverse right_rev
   end_left = middle -% 1
   end_right = n -% 1
   width = n -% middle
-  next:
-  guard at < n else done
-  if left_reverse == 0
-    left = i
-    goto right_position
-  left = end_left -% i
-  right_position:
-  if right_reverse == 0
-    right = middle +% j
-    goto select_run
-  right = end_right -% j
-  select_run:
-  if i != middle
-    guard j != width else take_left
-    invoke cached_word_at(keys, left, a) else failed
-    invoke cached_word_at(keys, right, b) else failed
-    if a <= b
+  while at < n
+    if left_reverse == 0
+      left = i
+      goto right_position
+    left = end_left -% i
+    right_position:
+    if right_reverse == 0
+      right = middle +% j
+      goto select_run
+    right = end_right -% j
+    select_run:
+    if i != middle
+      guard j != width else take_left
+      invoke cached_word_at(keys, left, a) else failed
+      invoke cached_word_at(keys, right, b) else failed
+      if a <= b
+        drop(a)
+        drop(b)
+        goto take_left
       drop(a)
       drop(b)
-      goto take_left
-    drop(a)
-    drop(b)
-  owner.store(p, at, right) else failed
-  j +%= 1
-  goto stored
-  take_left:
-  owner.store(p, at, left) else failed
-  i +%= 1
-  stored:
-  at +%= 1
-  goto next
-  done:
+    owner.store(p, at, right) else failed
+    j +%= 1
+    goto stored
+    take_left:
+    owner.store(p, at, left) else failed
+    i +%= 1
+    stored:
+    at +%= 1
   return
   failed:
   drop(p)

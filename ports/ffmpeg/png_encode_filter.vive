@@ -18,40 +18,40 @@ private fn png_encode_filter(row prior:bytes, scan:mutbytes, kind bpp) -> score
   scan[0] = kind
   cost = kind
   i = 0
-  loop:
-  source = row[i]
-  if kind != 0
-    left = 0
-    corner = 0
-    guard i >= bpp else upper
-    at = i -% bpp
-    left = row[at]
-    guard kind == 4 else upper
-    corner = prior[at]
-    upper:
-    if kind == 1
-      prediction = left
-      goto diff
-    up = prior[i]
-    if kind == 2
-      prediction = up
-      goto diff
-    if kind == 3
-      prediction = left +% up >> 1
-      goto diff
-    prediction = 0
-    png_encode_paeth(left, up, corner, edit prediction)?
-    diff:
-    residual = source -% prediction & 255
-    goto store
-  residual = source
-  store:
-  i +%= 1
-  scan[i] = residual
-  magnitude = 256 -% residual
-  select.lt(magnitude, residual, magnitude, residual, magnitude)
-  cost +%= magnitude
-  guard i >= n else loop
+  repeat
+    source = row[i]
+    if kind != 0
+      left = 0
+      corner = 0
+      guard i >= bpp else upper
+      at = i -% bpp
+      left = row[at]
+      guard kind == 4 else upper
+      corner = prior[at]
+      upper:
+      if kind == 1
+        prediction = left
+        goto diff
+      up = prior[i]
+      if kind == 2
+        prediction = up
+        goto diff
+      if kind == 3
+        prediction = left +% up >> 1
+        goto diff
+      prediction = 0
+      png_encode_paeth(left, up, corner, edit prediction)?
+      diff:
+      residual = source -% prediction & 255
+      goto store
+    residual = source
+    store:
+    i +%= 1
+    scan[i] = residual
+    magnitude = 256 -% residual
+    select.lt(magnitude, residual, magnitude, residual, magnitude)
+    cost +%= magnitude
+  until i >= n
   score = cost
 
 # Mixed mode minimizes the sum of absolute signed residuals, counting the
@@ -64,11 +64,11 @@ fn png_encode_choose(row prior:bytes, edit scan:mutbytes, mode bpp) -> score
   trial = 0
   best = 0
   minimum = 0xffffffffffffffff
-  candidate:
-  cost = png_encode_filter(row, prior, scan, trial, bpp)?
-  select.lt(best, cost, minimum, trial, best)
-  select.lt(minimum, cost, minimum, cost, minimum)
-  drop(cost)
-  trial +%= 1
-  guard trial >= 5 else candidate
+  repeat
+    cost = png_encode_filter(row, prior, scan, trial, bpp)?
+    select.lt(best, cost, minimum, trial, best)
+    select.lt(minimum, cost, minimum, cost, minimum)
+    drop(cost)
+    trial +%= 1
+  until trial >= 5
   score = png_encode_filter(row, prior, scan, best, bpp)?

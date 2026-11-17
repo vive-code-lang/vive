@@ -372,11 +372,9 @@ fn probe_avc_clock(queue:mutbytes, initial delay stamp) -> dts
   guard need <= n
   pos = 0
   guard initial != 0 else insert
-  fill:
-  guard pos != need else insert
-  queue.u64le[pos] = 0x8000000000000000
-  pos +%= 8
-  goto fill
+  while pos != need
+    queue.u64le[pos] = 0x8000000000000000
+    pos +%= 8
   insert:
   if stamp != 0x8000000000000000
     pos = 0

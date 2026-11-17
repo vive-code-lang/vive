@@ -15,12 +15,12 @@ places: word
 
 fn pn_keys(buffer:mutbytes)
   at = 0
-  next:
-  value = at
-  invoke pn_key_byte(value) ?
-  buffer[at] = value
-  at +%= 1
-  guard at >= 34 else next
+  repeat
+    value = at
+    invoke pn_key_byte(value) ?
+    buffer[at] = value
+    at +%= 1
+  until at >= 34
 
 fn pn_equal(a b:bytes)
   let same

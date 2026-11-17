@@ -65,15 +65,12 @@ private fn point_literal(part, out, at) -> next
   stop = part +% 1
   invoke point_message_offsets(stop) ?
   pos = at
-  copy:
-  guard first < stop else done
-  ch = first
-  invoke point_message_bytes(ch) ?
-  out[pos] = ch
-  first +%= 1
-  pos +%= 1
-  goto copy
-  done:
+  while first < stop
+    ch = first
+    invoke point_message_bytes(ch) ?
+    out[pos] = ch
+    first +%= 1
+    pos +%= 1
   next = pos
 
 private fn point_name(name:bytes, quoted, edit out, at) -> next
@@ -104,24 +101,21 @@ private fn point_distance(field candidate:bytes, row:mutbytes) -> distance
   n = field.len
   m = candidate.len
   j = 0
-  initialize:
-  guard j <= m else initialized
-  slot = j *% 8
-  row.u64le[slot] = j
-  j +%= 1
-  goto initialize
-  initialized:
+  while j <= m
+    slot = j *% 8
+    row.u64le[slot] = j
+    j +%= 1
   i = 0
-  input:
-  guard i < n else done
-  field_byte = field[i]
-  diagonal = i
-  i +%= 1
-  left = i
-  row.u64le[0] = left
-  j = 0
-  option:
-  guard j < m else input
+  repeat
+    guard i < n else done
+    field_byte = field[i]
+    diagonal = i
+    i +%= 1
+    left = i
+    row.u64le[0] = left
+    j = 0
+    option:
+  until j < m
   candidate_byte = candidate[j]
   j +%= 1
   slot = j *% 8
@@ -156,48 +150,45 @@ private fn point_suggestions(field names:bytes, edit work) -> count
   room -%= 192
   used = 0
   cursor = 0
-  candidate:
-  guard cursor < size else done
-  width = names.u16le[cursor]
-  guard 0 < width
-  start = cursor +% 2
-  next = start +% width
-  guard next <= size
-  if n < width
-    threshold = width >> 1
-    gap = width -% n
-    goto threshold_ready
-  threshold = n >> 1
-  gap = n -% width
-  threshold_ready:
-  select.eq(threshold, threshold, 0, 1, threshold)
-  if threshold >= gap
-    invoke point_distance(field, names[start,width], work[192,room], distance) ?
-    guard threshold >= distance else discard
-    guard used < 12
-    here = used *% 16
-    work.u64le[here] = cursor
-    here +%= 8
-    work.u64le[here] = distance
-    used +%= 1
-    insert:
-    guard 8 < here else discard
-    previous = here -% 16
-    cur_distance = work.u64le[here]
-    prev_distance = work.u64le[previous]
-    guard cur_distance < prev_distance else discard
-    here -%= 8
-    previous -%= 8
-    old = work.u64le[previous]
-    work.u64le[here] = old
-    work.u64le[previous] = cursor
-    here = previous +% 8
-    goto insert
-    discard:
-    drop(distance)
-  cursor = next
-  goto candidate
-  done:
+  while cursor < size
+    width = names.u16le[cursor]
+    guard 0 < width
+    start = cursor +% 2
+    next = start +% width
+    guard next <= size
+    if n < width
+      threshold = width >> 1
+      gap = width -% n
+      goto threshold_ready
+    threshold = n >> 1
+    gap = n -% width
+    threshold_ready:
+    select.eq(threshold, threshold, 0, 1, threshold)
+    if threshold >= gap
+      invoke point_distance(field, names[start,width], work[192,room], distance) ?
+      guard threshold >= distance else discard
+      guard used < 12
+      here = used *% 16
+      work.u64le[here] = cursor
+      here +%= 8
+      work.u64le[here] = distance
+      used +%= 1
+      insert:
+      guard 8 < here else discard
+      previous = here -% 16
+      cur_distance = work.u64le[here]
+      prev_distance = work.u64le[previous]
+      guard cur_distance < prev_distance else discard
+      here -%= 8
+      previous -%= 8
+      old = work.u64le[previous]
+      work.u64le[here] = old
+      work.u64le[previous] = cursor
+      here = previous +% 8
+      goto insert
+      discard:
+      drop(distance)
+    cursor = next
   count = used
 
 # names contains consecutive u16le byte lengths and registered GraphQL names.
@@ -225,26 +216,26 @@ fn point_unknown(field parent names:bytes, edit work out) -> written
     ready:
     last = count -% 1
     i = 0
-    entry:
-    if i != 0
-      if i == last
-        if count == 2
-          after = point_literal(5, work, pos)?
+    repeat
+      if i != 0
+        if i == last
+          if count == 2
+            after = point_literal(5, work, pos)?
+            goto separated
+          after = point_literal(6, work, pos)?
           goto separated
-        after = point_literal(6, work, pos)?
-        goto separated
-      after = point_literal(4, work, pos)?
-      separated:
+        after = point_literal(4, work, pos)?
+        separated:
+        pos = after
+        drop(after)
+      name_at = work.u64le[i *% 16]
+      width = names.u16le[name_at]
+      name_at +%= 2
+      invoke point_name(names[name_at,width], 1, work, pos, after) ?
       pos = after
       drop(after)
-    name_at = work.u64le[i *% 16]
-    width = names.u16le[name_at]
-    name_at +%= 2
-    invoke point_name(names[name_at,width], 1, work, pos, after) ?
-    pos = after
-    drop(after)
-    i +%= 1
-    guard i >= count else entry
+      i +%= 1
+    until i >= count
     after = point_literal(7, work, pos)?
     pos = after
   raw_size = pos -% 192

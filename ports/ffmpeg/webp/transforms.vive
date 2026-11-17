@@ -127,33 +127,30 @@ fn webp_expand(src palette:bytes, dst:mutbytes, w h packing) -> written
   palette_n = palette.len
   y = 0
   n = 0
-  rows:
-  guard y < h else done
-  row:
-  row = y *% stride
-  x = 0
-  while x < w
-    at = x >>% packing
-    at +%= row
-    at <<%= 2
-    at +%= 2
-    packed = src[at]
-    shift = per -% 1
-    shift = (x & shift) *% width
-    index = packed >>% shift
-    index &= mask
-    index <<%= 2
-    if index < palette_n
-      pixel = palette.u32be[index]
-      goto write
-    pixel = 0
-    write:
-    dst.u32be[n] = pixel
-    n +%= 4
-    x +%= 1
-  y +%= 1
-  goto rows
-  done:
+  while y < h
+    row:
+    row = y *% stride
+    x = 0
+    while x < w
+      at = x >>% packing
+      at +%= row
+      at <<%= 2
+      at +%= 2
+      packed = src[at]
+      shift = per -% 1
+      shift = (x & shift) *% width
+      index = packed >>% shift
+      index &= mask
+      index <<%= 2
+      if index < palette_n
+        pixel = palette.u32be[index]
+        goto write
+      pixel = 0
+      write:
+      dst.u32be[n] = pixel
+      n +%= 4
+      x +%= 1
+    y +%= 1
   written = n
 
 fn webp_rgba(src:bytes, dst:mutbytes) -> written

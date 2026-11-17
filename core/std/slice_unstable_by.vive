@@ -277,19 +277,16 @@ private fn child_group_medians<P,T>(edit child, edit policy, val base end) -> pr
   let complete
   pos = base
   prefix = base
-  next:
-  guard pos < end else done
-  width = end -% pos
-  select.lt(width, width, 5, width, 5)
-  stop = pos +% width
-  invoke child_insertion(.., pos, stop, 0, complete) ?
-  drop(complete)
-  middle = pos +% (width >> 1)
-  slice.swap(child, prefix, middle) ?
-  prefix +%= 1
-  pos = stop
-  goto next
-  done:
+  while pos < end
+    width = end -% pos
+    select.lt(width, width, 5, width, 5)
+    stop = pos +% width
+    invoke child_insertion(.., pos, stop, 0, complete) ?
+    drop(complete)
+    middle = pos +% (width >> 1)
+    slice.swap(child, prefix, middle) ?
+    prefix +%= 1
+    pos = stop
   prefix_end = prefix
 
 # Charge each cheap partition against a linear budget. After exhausting it,
@@ -334,19 +331,16 @@ private fn child_extreme<P,T>(edit data:slice<T>, edit policy, val n wanted) -> 
   let candidate current:ref<T>, compared:Ordering, tag
   best = 0
   i = 1
-  next:
-  guard i < n else done
-  slice.get(candidate, data, i) ?
-  slice.get(current, data, best) else release_candidate
-  invoke compare_by(policy, candidate, current, compared) else release_both
-  drop(current)
-  drop(candidate)
-  invoke order_code(compared, tag) ?
-  select.eq(best, tag, wanted, i, best)
-  drop(tag)
-  i +%= 1
-  goto next
-  done:
+  while i < n
+    slice.get(candidate, data, i) ?
+    slice.get(current, data, best) else release_candidate
+    invoke compare_by(policy, candidate, current, compared) else release_both
+    drop(current)
+    drop(candidate)
+    invoke order_code(compared, tag) ?
+    select.eq(best, tag, wanted, i, best)
+    drop(tag)
+    i +%= 1
   return best
   release_both:
   drop(current)

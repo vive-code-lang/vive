@@ -50,22 +50,20 @@ fn hevc_annexb_config(src, job) -> width total status
     goto next_array
     count_ok:
     pos +%= 2
-    unit:
-    guard count != 0 else next_array
-    size = src.u16be[pos]
-    guard 0 < size
-    pos +%= 2
-    room = n -% pos
-    guard size <= room
-    room = 0xffffffffffffffff -% used
-    guard (size +% 68) <= room
-    invoke grow_header(job, pos, size, used, rc) -> append, failed
-    append:
-    pos +%= size
-    used +%= size
-    used +%= 4
-    count -%= 1
-    goto unit
+    while count != 0
+      size = src.u16be[pos]
+      guard 0 < size
+      pos +%= 2
+      room = n -% pos
+      guard size <= room
+      room = 0xffffffffffffffff -% used
+      guard (size +% 68) <= room
+      invoke grow_header(job, pos, size, used, rc) -> append, failed
+      append:
+      pos +%= size
+      used +%= size
+      used +%= 4
+      count -%= 1
     next_array:
     arrays -%= 1
   return length, used, 0

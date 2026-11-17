@@ -9,43 +9,43 @@ private fn webp_average(edit a, b)
 private fn webp_gradient(mode left top corner) -> predicted
   static for field in [shift, sl, st, pixel]
     field = 0
-  channel:
-  l = left >>% shift
-  l &= 255
-  t = top >>% shift
-  t &= 255
-  c = corner >>% shift
-  c &= 255
-  guard mode == 11 else gradient
-  select:
-  select.lt(lo, l, c, l, c)
-  select.lt(hi, l, c, c, l)
-  sl +%= hi -% lo
-  select.lt(lo, t, c, t, c)
-  select.lt(hi, t, c, c, t)
-  st +%= hi -% lo
-  goto next
-  gradient:
-  d = l +% t
-  if mode == 12
-    select.lt(d, d, c, c, d)
-    v = d -% c
-    goto clamp
-  d >>= 1
-  if d < c
-    step = c -% d >> 1
-    select.lt(v, d, step, step, d)
-    v -%= step
-    goto clamp
-  step = d -% c >> 1
-  v = d +% step
-  clamp:
-  select.lt(v, 255, v, 255, v)
-  v <<%= shift
-  pixel +%= v
-  next:
-  shift +%= 8
-  guard shift >= 32 else channel
+  repeat
+    l = left >>% shift
+    l &= 255
+    t = top >>% shift
+    t &= 255
+    c = corner >>% shift
+    c &= 255
+    guard mode == 11 else gradient
+    select:
+    select.lt(lo, l, c, l, c)
+    select.lt(hi, l, c, c, l)
+    sl +%= hi -% lo
+    select.lt(lo, t, c, t, c)
+    select.lt(hi, t, c, c, t)
+    st +%= hi -% lo
+    goto next
+    gradient:
+    d = l +% t
+    if mode == 12
+      select.lt(d, d, c, c, d)
+      v = d -% c
+      goto clamp
+    d >>= 1
+    if d < c
+      step = c -% d >> 1
+      select.lt(v, d, step, step, d)
+      v -%= step
+      goto clamp
+    step = d -% c >> 1
+    v = d +% step
+    clamp:
+    select.lt(v, 255, v, 255, v)
+    v <<%= shift
+    pixel +%= v
+    next:
+    shift +%= 8
+  until shift >= 32
   if mode == 11
     select.lt(predicted, st, sl, left, top)
     return
@@ -91,54 +91,51 @@ fn webp_restore_predict(img:mutbytes, map:bytes, w h tile) -> written
   x = 0
   y = 0
   at = 0
-  row:
-  guard y < h else done
-  column:
-  if x < w
-    if x == 0
-      if y == 0
-        active = 0xff000000
+  while y < h
+    column:
+    if x < w
+      if x == 0
+        if y == 0
+          active = 0xff000000
+          goto add_residual
+        prior = at -% stride
+        active = img.u32be[prior]
         goto add_residual
+      offset = at -% 4
+      left = img.u32be[offset]
+      if y == 0
+        active = left
+        goto add_residual
+      index = y >>% tile
+      index *%= across
+      offset = x >>% tile
+      index +%= offset
+      index <<%= 2
+      index +%= 2
+      mode = map[index]
       prior = at -% stride
-      active = img.u32be[prior]
-      goto add_residual
-    offset = at -% 4
-    left = img.u32be[offset]
-    if y == 0
-      active = left
-      goto add_residual
-    index = y >>% tile
-    index *%= across
-    offset = x >>% tile
-    index +%= offset
-    index <<%= 2
-    index +%= 2
-    mode = map[index]
-    prior = at -% stride
-    top = img.u32be[prior]
-    offset = prior -% 4
-    corner = img.u32be[offset]
-    offset = prior +% 4
-    # At the right edge this is the first reconstructed pixel of the current row.
-    right = img.u32be[offset]
-    pred = webp_prediction(mode, left, top, corner, right)?
-    active = pred
-    drop(pred)
-    add_residual:
-    residual = img.u32be[at]
-    low = residual & 0x00ff00ff
-    high = active & 0x00ff00ff
-    low = low +% high & 0x00ff00ff
-    high = residual & 0xff00ff00
-    active &= 0xff00ff00
-    high = high +% active & 0xff00ff00
-    high = low +% high
-    img.u32be[at] = high
-    at +%= 4
-    x +%= 1
-    goto column
-  y +%= 1
-  x = 0
-  goto row
-  done:
+      top = img.u32be[prior]
+      offset = prior -% 4
+      corner = img.u32be[offset]
+      offset = prior +% 4
+      # At the right edge this is the first reconstructed pixel of the current row.
+      right = img.u32be[offset]
+      pred = webp_prediction(mode, left, top, corner, right)?
+      active = pred
+      drop(pred)
+      add_residual:
+      residual = img.u32be[at]
+      low = residual & 0x00ff00ff
+      high = active & 0x00ff00ff
+      low = low +% high & 0x00ff00ff
+      high = residual & 0xff00ff00
+      active &= 0xff00ff00
+      high = high +% active & 0xff00ff00
+      high = low +% high
+      img.u32be[at] = high
+      at +%= 4
+      x +%= 1
+      goto column
+    y +%= 1
+    x = 0
   written = at

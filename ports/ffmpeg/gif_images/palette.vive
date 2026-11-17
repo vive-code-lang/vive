@@ -41,21 +41,21 @@ fn gif_compact_palette(palette, map colors:mutbytes) -> count
   guard 256 <= n
   i = 0
   used = 0
-  source:
-  color = palette.u32le[i <<% 2]
-  j = 0
-  while j != used
+  repeat
+    color = palette.u32le[i <<% 2]
+    j = 0
+    while j != used
+      offset = j <<% 2
+      candidate = colors.u32le[offset]
+      guard candidate != color else mapped
+      j +%= 1
     offset = j <<% 2
-    candidate = colors.u32le[offset]
-    guard candidate != color else mapped
-    j +%= 1
-  offset = j <<% 2
-  colors.u32le[offset] = color
-  used +%= 1
-  mapped:
-  map[i] = j
-  i +%= 1
-  guard i >= 256 else source
+    colors.u32le[offset] = color
+    used +%= 1
+    mapped:
+    map[i] = j
+    i +%= 1
+  until i >= 256
   count = used
 
 fn gif_write_palette(dst:mutbytes, palette, count slots big)
@@ -70,17 +70,15 @@ fn gif_write_palette(dst:mutbytes, palette, count slots big)
   guard limit <= n
   i = 0
   out = 0
-  colors:
-  guard i < count else pad
-  color:
-  at = i <<% 2
-  invoke read_u32_order(palette, at, big, color) ?
-  color &= 0xffffff
-  dst.u24be[out] = color
-  drop(color)
-  out +%= 3
-  i +%= 1
-  goto colors
+  while i < count
+    color:
+    at = i <<% 2
+    invoke read_u32_order(palette, at, big, color) ?
+    color &= 0xffffff
+    dst.u24be[out] = color
+    drop(color)
+    out +%= 3
+    i +%= 1
   pad:
   if i < slots
     dst.u24be[out] = 0xffffff

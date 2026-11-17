@@ -12,13 +12,13 @@ private fn cavlc_symbol(src, edit pos, limit group) -> symbol
   node = group
   invoke cavlc_root(node) ?
   width = 1
-  walk:
-  bit = h264_field(src, edit pos, limit, width)?
-  node <<%= 1
-  node +%= bit
-  drop(bit)
-  invoke cavlc_edge(node) ?
-  guard node >= 32768 else walk
+  repeat
+    bit = h264_field(src, edit pos, limit, width)?
+    node <<%= 1
+    node +%= bit
+    drop(bit)
+    invoke cavlc_edge(node) ?
+  until node >= 32768
   guard node < 65535
   symbol = node -% 32768
 
@@ -135,10 +135,10 @@ private fn cavlc_levels(src, edit pos, limit maximum total ones i, edit suffix, 
   packed = cavlc_positions(src, edit pos, limit, maximum, total)?
   block.u32le[0] = total
   clear = 4
-  clear_block:
-  block.u32le[clear] = 0
-  clear +%= 4
-  guard clear >= 68 else clear_block
+  repeat
+    block.u32le[clear] = 0
+    clear +%= 4
+  until clear >= 68
   positions = packed
 
 fn h264_cavlc(src, start limit nc maximum, edit block:mutbytes) -> next
@@ -160,9 +160,9 @@ fn h264_cavlc(src, start limit nc maximum, edit block:mutbytes) -> next
     positions = cavlc_levels(src, edit pos, limit, maximum, total, ones, i, edit suffix, edit block)?
     goto done
   clear = 0
-  clear_block:
-  block.u32le[clear] = 0
-  clear +%= 4
-  guard clear >= 68 else clear_block
+  repeat
+    block.u32le[clear] = 0
+    clear +%= 4
+  until clear >= 68
   done:
   next = pos

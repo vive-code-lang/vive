@@ -126,19 +126,16 @@ fn gif_transform_row(cur ref map:bytes, transparent, dst)
   if tables != 0
     guard tables == 256
   x = 0
-  pixel:
-  guard x < n else done
-  value = cur[x]
-  guard transparent < 256 else map_color
-  old = ref[x]
-  guard old == value else map_color
-  value = transparent
-  goto store
-  map_color:
-  guard tables != 0 else store
-  value = map[value]
-  store:
-  dst[x] = value
-  x +%= 1
-  goto pixel
-  done:
+  while x < n
+    value = cur[x]
+    guard transparent < 256 else map_color
+    old = ref[x]
+    guard old == value else map_color
+    value = transparent
+    goto store
+    map_color:
+    guard tables != 0 else store
+    value = map[value]
+    store:
+    dst[x] = value
+    x +%= 1

@@ -43,62 +43,62 @@ fn jpeg_idct_equation(edit block:owner, ac precision)
     i +%= 1
     guard i < 64 -> fill, done
   row = 0
-  hrow:
-  x = 0
-  hcol:
-  k = 0
-  sum = 0
-  hdot:
-  at = row <<% 3
-  at +%= k
-  term = block[at]?
-  basis = x <<% 3
-  basis +%= k
-  invoke jpeg_basis(basis) ?
-  sext(basis, basis, 16)
-  term *%= basis
-  sum +%= term
-  k +%= 1
-  guard k >= 8 else hdot
-  guard precision != 8 else store
-  # Bound the second pass even for maximal legal 12-bit code sizes and DQT16.
-  sum +%= 16
-  sar(sum, sum, 5, 64)
-  round = 67108864
-  shift = 27
-  store:
-  at = row <<% 3
-  at = at +% x +% 64
-  block[at] = sum
-  x +%= 1
-  guard x >= 8 else hcol
-  row +%= 1
-  guard row >= 8 else hrow
+  repeat
+    x = 0
+    repeat
+      k = 0
+      sum = 0
+      repeat
+        at = row <<% 3
+        at +%= k
+        term = block[at]?
+        basis = x <<% 3
+        basis +%= k
+        invoke jpeg_basis(basis) ?
+        sext(basis, basis, 16)
+        term *%= basis
+        sum +%= term
+        k +%= 1
+      until k >= 8
+      guard precision != 8 else store
+      # Bound the second pass even for maximal legal 12-bit code sizes and DQT16.
+      sum +%= 16
+      sar(sum, sum, 5, 64)
+      round = 67108864
+      shift = 27
+      store:
+      at = row <<% 3
+      at = at +% x +% 64
+      block[at] = sum
+      x +%= 1
+    until x >= 8
+    row +%= 1
+  until row >= 8
   row = 0
-  vrow:
-  x = 0
-  vcol:
-  k = 0
-  sum = round
-  vdot:
-  at = k <<% 3
-  at = at +% x +% 64
-  term = block[at]?
-  basis = row <<% 3
-  basis +%= k
-  invoke jpeg_basis(basis) ?
-  sext(basis, basis, 16)
-  term *%= basis
-  sum +%= term
-  k +%= 1
-  guard k >= 8 else vdot
-  sar(sum, sum, shift, 64)
-  invoke jpeg_pixel(sum, precision) ?
-  at = row <<% 3
-  at +%= x
-  block[at] = sum
-  x +%= 1
-  guard x >= 8 else vcol
-  row +%= 1
-  guard row >= 8 else vrow
+  repeat
+    x = 0
+    repeat
+      k = 0
+      sum = round
+      repeat
+        at = k <<% 3
+        at = at +% x +% 64
+        term = block[at]?
+        basis = row <<% 3
+        basis +%= k
+        invoke jpeg_basis(basis) ?
+        sext(basis, basis, 16)
+        term *%= basis
+        sum +%= term
+        k +%= 1
+      until k >= 8
+      sar(sum, sum, shift, 64)
+      invoke jpeg_pixel(sum, precision) ?
+      at = row <<% 3
+      at +%= x
+      block[at] = sum
+      x +%= 1
+    until x >= 8
+    row +%= 1
+  until row >= 8
   done:

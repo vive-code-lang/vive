@@ -61,24 +61,22 @@ fn mp3_exponents(sf:bytes, edit dst:mutbytes, rate block mixed, edit gain scale,
     select.le(longEnd, rate, 2, 8, 6)
     shortStart = 3
   row = rate *% 23
-  long_band:
-  guard band != longEnd else short_row
-  val = sf[idx]
-  if pre != 0
-    emphasis = band
-    invoke mp3_preemphasis(emphasis) ?
-    val +%= emphasis
-  val <<%= scale
-  exponent = gain -% val
-  stop = row +% band +% 1
-  invoke mp3_long_bands(stop) ?
-  width = stop -% last
-  width <<%= 1
-  last = stop
-  mp3_exp_repeat(dst, edit pos, edit width, edit exponent, big)?
-  band +%= 1
-  idx +%= 1
-  goto long_band
+  while band != longEnd
+    val = sf[idx]
+    if pre != 0
+      emphasis = band
+      invoke mp3_preemphasis(emphasis) ?
+      val +%= emphasis
+    val <<%= scale
+    exponent = gain -% val
+    stop = row +% band +% 1
+    invoke mp3_long_bands(stop) ?
+    width = stop -% last
+    width <<%= 1
+    last = stop
+    mp3_exp_repeat(dst, edit pos, edit width, edit exponent, big)?
+    band +%= 1
+    idx +%= 1
   short_row:
   band = shortStart
   row = rate *% 13
@@ -86,17 +84,17 @@ fn mp3_exponents(sf:bytes, edit dst:mutbytes, rate block mixed, edit gain scale,
     width = row +% band
     invoke mp3_short_band(width) ?
     window = 0
-    short_window:
-    select.eq(subgain, window, 0, g0, g1)
-    select.eq(subgain, window, 2, g2, subgain)
-    subgain <<%= 3
-    val = sf[idx]
-    val <<%= scale
-    exponent = gain -% subgain -% val
-    run = width
-    mp3_exp_repeat(dst, edit pos, edit run, edit exponent, big)?
-    idx +%= 1
-    window +%= 1
-    guard window >= 3 else short_window
+    repeat
+      select.eq(subgain, window, 0, g0, g1)
+      select.eq(subgain, window, 2, g2, subgain)
+      subgain <<%= 3
+      val = sf[idx]
+      val <<%= scale
+      exponent = gain -% subgain -% val
+      run = width
+      mp3_exp_repeat(dst, edit pos, edit run, edit exponent, big)?
+      idx +%= 1
+      window +%= 1
+    until window >= 3
     band +%= 1
   written = pos

@@ -18,13 +18,11 @@ private fn ogg_copy(src:bytes, dst:mutbytes, n)
     guard n <= cap
   p = 0
   left = n
-  group:
-  guard 8 <= left else tail
-  v = src.u64le[p]
-  dst.u64le[p] = v
-  p +%= 8
-  left -%= 8
-  goto group
+  while 8 <= left
+    v = src.u64le[p]
+    dst.u64le[p] = v
+    p +%= 8
+    left -%= 8
   tail:
   if left != 0
     v = src[p]

@@ -41,14 +41,11 @@ private fn pack_row(src, edit dst, initialSrc initialDst n step unit)
         at +%= step
         to +%= width
       return
-  generic:
-  guard count != 0 else done
-  copy_wide(src, dst, at, to, unit)?
-  count -%= 1
-  at +%= step
-  to +%= unit
-  goto generic
-  done:
+  while count != 0
+    copy_wide(src, dst, at, to, unit)?
+    count -%= 1
+    at +%= step
+    to +%= unit
 
 # Swap groups of lanes across two machine words in the transpose network.
 private fn transpose_pair(edit lo hi, shift mask)
@@ -286,55 +283,48 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   tile = 4
   begin_tiles:
   yt = first
-  tile_rows:
-  guard yt < end else finish
-  ye = yt +% tile
-  select.lt(ye, end, ye, end, ye)
-  xt = 0
-  tile_cols:
-  guard xt < height else next_rows
-  xe = xt +% tile
-  select.lt(xe, height, xe, height, xe)
-  k = xt *% srcStep
-  sourceRow = srcBase +% k +% colBase
-  k = xt *% unit
-  targetRow = dstBase +% k
-  y = ye -% yt
-  x = xe -% xt
-  guard x == tile else rows_start
-  guard y == tile else rows_start
-  if unit == 1
-    square8_1(src, edit dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
-    goto next_cols
-  if unit == 2
-    square4_2(src, edit dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
-    goto next_cols
-  if unit == 3
-    square4_3(src, edit dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
-    goto next_cols
-  guard unit == 4 else rows_start
-  rgba_tile(src, edit dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
-  goto next_cols
-  rows_start:
-  y = yt
-  rows:
-  guard y < ye else next_cols
-  x = xe -% xt
-  pack_row(src, edit dst, sourceRow, targetRow, x, srcStep, unit)?
-  sourceRow +%= colStep
-  targetRow +%= dstStep
-  y +%= 1
-  goto rows
-  next_cols:
-  xt = xe
-  goto tile_cols
-  next_rows:
-  advance = ye -% yt
-  k = advance *% colStep
-  colBase +%= k
-  k = advance *% dstStep
-  dstBase +%= k
-  yt = ye
-  goto tile_rows
+  while yt < end
+    ye = yt +% tile
+    select.lt(ye, end, ye, end, ye)
+    xt = 0
+    while xt < height
+      xe = xt +% tile
+      select.lt(xe, height, xe, height, xe)
+      k = xt *% srcStep
+      sourceRow = srcBase +% k +% colBase
+      k = xt *% unit
+      targetRow = dstBase +% k
+      y = ye -% yt
+      x = xe -% xt
+      guard x == tile else rows_start
+      guard y == tile else rows_start
+      if unit == 1
+        square8_1(src, edit dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
+        goto next_cols
+      if unit == 2
+        square4_2(src, edit dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
+        goto next_cols
+      if unit == 3
+        square4_3(src, edit dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
+        goto next_cols
+      guard unit == 4 else rows_start
+      rgba_tile(src, edit dst, sourceRow, targetRow, srcStep, colStep, dstStep)?
+      goto next_cols
+      rows_start:
+      y = yt
+      while y < ye
+        x = xe -% xt
+        pack_row(src, edit dst, sourceRow, targetRow, x, srcStep, unit)?
+        sourceRow +%= colStep
+        targetRow +%= dstStep
+        y +%= 1
+      next_cols:
+      xt = xe
+    advance = ye -% yt
+    k = advance *% colStep
+    colBase +%= k
+    k = advance *% dstStep
+    dstBase +%= k
+    yt = ye
   finish:
   written = count *% row

@@ -83,11 +83,9 @@ private fn ffv1_gray_init(q bank row top older, w key)
     q.u16le[off] = v
     i +%= 1
   i = 0
-  init_bank:
-  guard i != 5328 else done
-  bank.u64le[i] = 0x0100000000000004
-  i +%= 8
-  goto init_bank
+  while i != 5328
+    bank.u64le[i] = 0x0100000000000004
+    i +%= 8
   done:
 
 private fn ffv1_gray_edges(row top, w)

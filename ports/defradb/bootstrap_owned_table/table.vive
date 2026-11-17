@@ -13,13 +13,10 @@ private fn copy_document(edit input:owner) -> doc:Document
   size = input.len
   owner.new(fields, size) else refused
   i = 0
-  copy:
-  guard i < size else copied
-  owner.load(value, input, i) else discard
-  owner.store(fields, i, value) else discard
-  i +%= 1
-  goto copy
-  copied:
+  while i < size
+    owner.load(value, input, i) else discard
+    owner.store(fields, i, value) else discard
+    i +%= 1
   pack(doc, fields)
   return
   discard:

@@ -166,17 +166,14 @@ private fn deque_transfer_run<T>(edit src:slots<T>, pos, edit dst:slots<T>, dest
   slots.capacity(scap, src)
   slots.capacity(dcap, dst)
   i = 0
-  move_run:
-  guard i < count else done
-  from = pos +% i
-  invoke deque_wrap(from, scap) either
-  to = dest +% i
-  invoke deque_wrap(to, dcap) either
-  slots.move(src, from, dst, to) -> advanced, advanced
-  advanced:
-  i +%= 1
-  goto move_run
-  done:
+  while i < count
+    from = pos +% i
+    invoke deque_wrap(from, scap) either
+    to = dest +% i
+    invoke deque_wrap(to, dcap) either
+    slots.move(src, from, dst, to) -> advanced, advanced
+    advanced:
+    i +%= 1
 
 fn deque_append<T>(edit deq donor:Deque<T>)
   let src dst:slots<T>, sh dh
@@ -449,17 +446,14 @@ private fn deque_bound<T>(edit data, edit key:ref<T>, limit) -> pos
   start:
   pos = base
   guard size != 0 else finish
-  narrow:
-  guard 1 < size else last
-  half = size >> 1
-  mid = pos +% half
-  slots.borrow(item, cells, mid) else bad_pos
-  ref.cmp(order, item, key)
-  drop(item)
-  select.lt(pos, order, limit, mid, pos)
-  size -%= half
-  goto narrow
-  last:
+  while 1 < size
+    half = size >> 1
+    mid = pos +% half
+    slots.borrow(item, cells, mid) else bad_pos
+    ref.cmp(order, item, key)
+    drop(item)
+    select.lt(pos, order, limit, mid, pos)
+    size -%= half
   slots.borrow(item, cells, pos) else bad_pos
   ref.cmp(order, item, key)
   drop(item)
@@ -840,14 +834,12 @@ fn deque_filter_close<T>(take scan) -> deq ! scan
   with move scan as cells head mask read write left
     cap = mask +% 1
     guard read != write else done
-    remaining:
-    guard left != 0 else done
-    slots.move(cells, read, cells, write) ?
-    static for field in [read, write]
-      field +%= 1
-      select.eq(field, field, cap, 0, field)
-    left -%= 1
-    goto remaining
+    while left != 0
+      slots.move(cells, read, cells, write) ?
+      static for field in [read, write]
+        field +%= 1
+        select.eq(field, field, cap, 0, field)
+      left -%= 1
     done:
     pack(deq, ..)
 

@@ -39,13 +39,13 @@ fn vp8_alpha_image(src, dst:mutbytes, w h) -> written
   field +%= v
   dst.u32le[21] = field
   i = 0
-  copy:
-  at = i +% 1
-  v = src[at]
-  at = i +% 25
-  dst[at] = v
-  i +%= 1
-  guard i >= n else copy
+  repeat
+    at = i +% 1
+    v = src[at]
+    at = i +% 25
+    dst[at] = v
+    i +%= 1
+  until i >= n
   if pad != 0
     at = total -% 1
     dst[at] = 0

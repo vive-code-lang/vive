@@ -32,20 +32,14 @@ fn wv_term_planes(job terms flags samples invalid nomem) -> code
   mono = flags & 0x40000004
   select.eq(channels, mono, 0, 2, 1)
   row = 0
-  next_row:
-  guard row < rows else done
-  channel = 0
-  lane:
-  guard channel < channels else advance
-  invoke fit_pool_slot(job, 0, .., status) ?
-  guard status == 0 else refused
-  drop(status)
-  channel +%= 1
-  goto lane
-  advance:
-  row +%= 1
-  goto next_row
-  done:
+  while row < rows
+    channel = 0
+    while channel < channels
+      invoke fit_pool_slot(job, 0, .., status) ?
+      guard status == 0 else refused
+      drop(status)
+      channel +%= 1
+    row +%= 1
   return 0
   bad:
   return invalid
@@ -61,23 +55,17 @@ fn wv_search_planes(job flags samples invalid nomem) -> code
   mono = flags & 0x40000004
   select.eq(channels, mono, 0, 2, 1)
   row = 0
-  next_row:
-  guard row < 2 else done
-  channel = 0
-  lane:
-  guard channel < channels else advance
-  invoke fit_pool_slot(job, 1, 0, .., status) ?
-  guard status == 0 else refused
-  drop(status)
-  invoke fit_pool_slot(job, 2, .., status) ?
-  guard status == 0 else refused
-  drop(status)
-  channel +%= 1
-  goto lane
-  advance:
-  row +%= 1
-  goto next_row
-  done:
+  while row < 2
+    channel = 0
+    while channel < channels
+      invoke fit_pool_slot(job, 1, 0, .., status) ?
+      guard status == 0 else refused
+      drop(status)
+      invoke fit_pool_slot(job, 2, .., status) ?
+      guard status == 0 else refused
+      drop(status)
+      channel +%= 1
+    row +%= 1
   return 0
   bad:
   return invalid
@@ -93,23 +81,17 @@ private fn drop_slot(job kind row channel)
 # allocated search. Taking an empty slot is well defined.
 fn wv_close_work_planes(job)
   row = 0
-  terms:
-  guard row < 18 else shared
-  static for index in [0, 1]
-    invoke drop_slot(job, 0, row, index) ?
-  row +%= 1
-  goto terms
-  shared:
+  while row < 18
+    static for index in [0, 1]
+      invoke drop_slot(job, 0, row, index) ?
+    row +%= 1
   channel = 0
-  scratch:
-  guard channel < 2 else joint
-  static for index in [3, 1]
-    invoke drop_slot(job, index, 0, channel) ?
-  static for index in [0, 1]
-    invoke drop_slot(job, 2, channel, index) ?
-  channel +%= 1
-  goto scratch
-  joint:
+  while channel < 2
+    static for index in [3, 1]
+      invoke drop_slot(job, index, 0, channel) ?
+    static for index in [0, 1]
+      invoke drop_slot(job, 2, channel, index) ?
+    channel +%= 1
   static for index in [4, 5]
     invoke drop_slot(job, index, 0, 0) ?
     invoke drop_slot(job, index, 0, 1) ?

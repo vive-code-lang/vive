@@ -29,22 +29,22 @@ private fn apng_over(front back) -> pixel
   colors:
   color = alpha
   shift = 24
-  channel:
-  f = front >>% shift
-  f &= 255
-  b = back >>% shift
-  b &= 255
-  f *%= fw
-  b *%= bw
-  v = f +% b
-  if ba == 255
-    v +%= 127
-  divmod(v, rem, v, den) ?
-  v &= 255
-  v <<%= shift
-  color +%= v
-  shift -%= 8
-  guard 0 >= shift else channel
+  repeat
+    f = front >>% shift
+    f &= 255
+    b = back >>% shift
+    b &= 255
+    f *%= fw
+    b *%= bw
+    v = f +% b
+    if ba == 255
+      v +%= 127
+    divmod(v, rem, v, den) ?
+    v &= 255
+    v <<%= shift
+    color +%= v
+    shift -%= 8
+  until 0 >= shift
   pixel = color
 
 # The canvas holds the state after disposal. The separate output frame captures
@@ -81,28 +81,28 @@ fn apng_compose(edit canvas:mutbytes, patch:bytes, edit out:mutbytes, w h fw fh 
   skip <<%= 2
   src_at = 0
   row = 0
-  start_row:
-  col = 0
-  next_pixel:
-  front = patch.u32be[src_at]
-  if over != 0
-    back = canvas.u32be[dst_at]
-    pixel = apng_over(front, back)?
-    goto show
-  pixel = front
-  show:
-  out.u32be[dst_at] = pixel
-  if dispose != 2
-    select.eq(pixel, dispose, 1, clear, pixel)
-    canvas.u32be[dst_at] = pixel
-  drop(pixel)
-  src_at +%= 4
-  dst_at +%= 4
-  col +%= 1
-  guard col >= fw else next_pixel
-  dst_at +%= skip
-  row +%= 1
-  guard row >= fh else start_row
+  repeat
+    col = 0
+    repeat
+      front = patch.u32be[src_at]
+      if over != 0
+        back = canvas.u32be[dst_at]
+        pixel = apng_over(front, back)?
+        goto show
+      pixel = front
+      show:
+      out.u32be[dst_at] = pixel
+      if dispose != 2
+        select.eq(pixel, dispose, 1, clear, pixel)
+        canvas.u32be[dst_at] = pixel
+      drop(pixel)
+      src_at +%= 4
+      dst_at +%= 4
+      col +%= 1
+    until col >= fw
+    dst_at +%= skip
+    row +%= 1
+  until row >= fh
   written = total
 
 # The first frame and opaque planes do not need alpha arithmetic. The pinned

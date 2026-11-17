@@ -62,14 +62,11 @@ private fn pack_row(src, edit dst, initialSrc initialDst n step unit)
         at +%= step
         to +%= width
       return
-  generic:
-  guard count != 0 else done
-  pixel(src, dst, at, to, unit)?
-  count -%= 1
-  at +%= step
-  to +%= unit
-  goto generic
-  done:
+  while count != 0
+    pixel(src, dst, at, to, unit)?
+    count -%= 1
+    at +%= step
+    to +%= unit
 
 # The caller passes the input plane and only this job's output rows, each
 # starting at its lowest address. srcNeg/dstNeg describe the original logical
@@ -134,38 +131,30 @@ fn transpose_slice(src, edit dst, width height first end unit srcPitch dstPitch 
   dstStep = 0 -% dstPitch
   begin:
   yt = first
-  tile_rows:
-  guard yt < end else finish
-  ye = yt +% 8
-  select.lt(ye, end, ye, end, ye)
-  xt = 0
-  tile_cols:
-  guard xt < height else next_rows
-  xe = xt +% 8
-  select.lt(xe, height, xe, height, xe)
-  k = xt *% srcStep
-  sourceRow = srcBase +% k +% colBase
-  k = xt *% unit
-  targetRow = dstBase +% k
-  y = yt
-  rows:
-  guard y < ye else next_cols
-  x = xe -% xt
-  pack_row(src, edit dst, sourceRow, targetRow, x, srcStep, unit)?
-  sourceRow +%= colStep
-  targetRow +%= dstStep
-  y +%= 1
-  goto rows
-  next_cols:
-  xt = xe
-  goto tile_cols
-  next_rows:
-  advance = ye -% yt
-  k = advance *% colStep
-  colBase +%= k
-  k = advance *% dstStep
-  dstBase +%= k
-  yt = ye
-  goto tile_rows
+  while yt < end
+    ye = yt +% 8
+    select.lt(ye, end, ye, end, ye)
+    xt = 0
+    while xt < height
+      xe = xt +% 8
+      select.lt(xe, height, xe, height, xe)
+      k = xt *% srcStep
+      sourceRow = srcBase +% k +% colBase
+      k = xt *% unit
+      targetRow = dstBase +% k
+      y = yt
+      while y < ye
+        x = xe -% xt
+        pack_row(src, edit dst, sourceRow, targetRow, x, srcStep, unit)?
+        sourceRow +%= colStep
+        targetRow +%= dstStep
+        y +%= 1
+      xt = xe
+    advance = ye -% yt
+    k = advance *% colStep
+    colBase +%= k
+    k = advance *% dstStep
+    dstBase +%= k
+    yt = ye
   finish:
   written = count *% row

@@ -58,12 +58,9 @@ fn metadata_literal(token, out:mutbytes, at) -> next
   stop = token +% 1
   invoke metadata_offsets(stop) ?
   pos = at
-  copy:
-  guard first < stop else finish
-  invoke metadata_octets(first, =>, octet) ?
-  out[pos] = octet
-  pos +%= 1
-  first +%= 1
-  goto copy
-  finish:
+  while first < stop
+    invoke metadata_octets(first, =>, octet) ?
+    out[pos] = octet
+    pos +%= 1
+    first +%= 1
   next = pos

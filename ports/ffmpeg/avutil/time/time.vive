@@ -49,17 +49,17 @@ private fn wide_quotient(hi lo c) -> out
   bits = lo
   out = 0
   left = 64
-  loop:
-  bit = bits >> 63
-  bits <<%= 1
-  rem <<%= 1
-  rem ^= bit
-  out <<%= 1
-  if c <= rem
-    rem -%= c
-    out ^= 1
-  left -%= 1
-  guard left == 0 else loop
+  repeat
+    bit = bits >> 63
+    bits <<%= 1
+    rem <<%= 1
+    rem ^= bit
+    out <<%= 1
+    if c <= rem
+      rem -%= c
+      out ^= 1
+    left -%= 1
+  until left == 0
 
 private fn positive_rescale(a b c mode) -> out
   let hi lo

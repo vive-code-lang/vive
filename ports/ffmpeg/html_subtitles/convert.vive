@@ -53,45 +53,39 @@ private fn open_font(job, edit stack:mutbytes, depth, params:bytes, n max)
   dst = old +% 136
   invoke byte_move(stack, old, dst, 136) ?
   i = 0
-  loop:
-  guard i < n else done
-  j = n -% i
-  invoke html_attr(params[i,j], .., start, count, number) ?
-  off = i +% start
-  if kind == 1
-    at = dst +% 128
-    stack.u32le[at] = number
-    invoke output(job, 2, number, 0) ?
-    goto advance
-  if kind == 2
-    at = n -% off +% 1
-    invoke color(job, params[off,at], count, rgb) -> set_color, advance
-    set_color:
-    at = dst +% 132
-    c = rgb | 0xff000000
-    stack.u32le[at] = c
-    invoke output(job, 4, rgb, 0) ?
-    drop(rgb)
-    goto advance
-  guard kind == 3 else advance
-  j = 0
-  face:
-  guard j < count else end_face
-  at = off +% j
-  c = params[at]
-  at = dst +% j
-  stack[at] = c
-  j +%= 1
-  goto face
-  end_face:
-  at = dst +% count
-  stack[at] = 0
-  invoke output(job, 6, 0, dst) ?
-  advance:
-  i +%= next
-  drop next, kind, start, count, number
-  goto loop
-  done:
+  while i < n
+    j = n -% i
+    invoke html_attr(params[i,j], .., start, count, number) ?
+    off = i +% start
+    if kind == 1
+      at = dst +% 128
+      stack.u32le[at] = number
+      invoke output(job, 2, number, 0) ?
+      goto advance
+    if kind == 2
+      at = n -% off +% 1
+      invoke color(job, params[off,at], count, rgb) -> set_color, advance
+      set_color:
+      at = dst +% 132
+      c = rgb | 0xff000000
+      stack.u32le[at] = c
+      invoke output(job, 4, rgb, 0) ?
+      drop(rgb)
+      goto advance
+    guard kind == 3 else advance
+    j = 0
+    while j < count
+      at = off +% j
+      c = params[at]
+      at = dst +% j
+      stack[at] = c
+      j +%= 1
+    at = dst +% count
+    stack[at] = 0
+    invoke output(job, 6, 0, dst) ?
+    advance:
+    i +%= next
+    drop next, kind, start, count, number
 
 private fn close_font(job, stack:bytes, depth)
   let n m flags
@@ -166,14 +160,11 @@ private fn tag(job, edit pos, edit buf stack:mutbytes, edit depth, max)
   end = at
   len = i
   first = 0
-  blanks:
-  guard first < len else classify_empty
-  b = buf[first]
-  guard b == 32 else name_begin
-  likely = 0
-  first +%= 1
-  goto blanks
-  classify_empty:
+  while first < len
+    b = buf[first]
+    guard b == 32 else name_begin
+    likely = 0
+    first +%= 1
   name = first
   param = first
   goto classify

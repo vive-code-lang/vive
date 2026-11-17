@@ -11,10 +11,7 @@ fn slice_clone_from_by<P,T>(edit child:mutslice<T>, edit source:slice<T>, edit p
   slice.len(m, child)
   guard n == m
   i = 0
-  loop:
-  guard i < n else done
-  slice.get(seed, source, i) ?
-  edit.call(assign_clone<P,T>, child, i, policy, seed) ?
-  i +%= 1
-  goto loop
-  done:
+  while i < n
+    slice.get(seed, source, i) ?
+    edit.call(assign_clone<P,T>, child, i, policy, seed) ?
+    i +%= 1

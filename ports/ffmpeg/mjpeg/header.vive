@@ -36,63 +36,63 @@ places state:owner
 
 signature jpeg_signature(src, edit state, edit pos, end)
 private fn jpeg_dqt: jpeg_signature
-  table:
-  guard pos < end
-  spec = src[pos]
-  pos +%= 1
-  id = spec & 15
-  guard id <= 3
-  wide = spec >> 4
-  guard wide <= 1
-  n = 64
-  n <<%= wide
-  n = pos +% n
-  guard n <= end
-  state[id +% 16] = pos
-  i = 0
-  read:
-  if wide == 0
-    value = src[pos]
+  repeat
+    guard pos < end
+    spec = src[pos]
     pos +%= 1
-  else
-    value = src.u16be[pos]
-    pos +%= 2
-  guard 0 < value
-  i +%= 1
-  guard i >= 64 else read
-  guard pos >= end else table
+    id = spec & 15
+    guard id <= 3
+    wide = spec >> 4
+    guard wide <= 1
+    n = 64
+    n <<%= wide
+    n = pos +% n
+    guard n <= end
+    state[id +% 16] = pos
+    i = 0
+    repeat
+      if wide == 0
+        value = src[pos]
+        pos +%= 1
+      else
+        value = src.u16be[pos]
+        pos +%= 2
+      guard 0 < value
+      i +%= 1
+    until i >= 64
+  until pos >= end
 
 private fn jpeg_dht: jpeg_signature
-  table:
-  guard pos < end
-  spec = src[pos]
-  pos +%= 1
-  id = spec & 15
-  guard id <= 3
-  kind = spec >> 4
-  guard kind <= 1
-  slot = kind <<% 2
-  slot = slot +% id +% 20
-  state[slot] = pos
-  last = pos +% 16
-  guard last <= end
-  at = pos
-  left = 1
-  symbols = 0
-  counts:
-  count = src[at]
-  left <<%= 1
-  # JPEG reserves the all-ones code for entropy padding.
-  guard count < left
-  left -%= count
-  symbols +%= count
-  at +%= 1
-  guard at >= last else counts
-  guard 0 < symbols
-  guard symbols <= 256
-  pos = last +% symbols
-  guard pos <= end
-  guard pos >= end else table
+  repeat
+    guard pos < end
+    spec = src[pos]
+    pos +%= 1
+    id = spec & 15
+    guard id <= 3
+    kind = spec >> 4
+    guard kind <= 1
+    slot = kind <<% 2
+    slot = slot +% id +% 20
+    state[slot] = pos
+    last = pos +% 16
+    guard last <= end
+    at = pos
+    left = 1
+    symbols = 0
+    repeat
+      count = src[at]
+      left <<%= 1
+      # JPEG reserves the all-ones code for entropy padding.
+      guard count < left
+      left -%= count
+      symbols +%= count
+      at +%= 1
+    until at >= last
+    guard 0 < symbols
+    guard symbols <= 256
+    pos = last +% symbols
+    guard pos <= end
+  until pos >= end
 
 private fn jpeg_geometry(edit state)
   let w h n mh mv ch cv
@@ -159,30 +159,30 @@ private fn jpeg_geometry(edit state)
   i = 0
   offset = 0
   base = 0
-  plane:
-  invoke jpeg_component(i, base) ?
-  at = base +% 1
-  ph = state[at]?
-  at = base +% 2
-  pv = state[at]?
-  guard layout >= 8 else dimensions
-  guard layout <= 11 else dimensions
-  guard ph == 1
-  guard pv == 1
-  dimensions:
-  tmp = w *% ph +% mh -% 1
-  divmod(pw, rem, tmp, mh) ?
-  tmp = h *% pv +% mv -% 1
-  divmod(ht, rem, tmp, mv) ?
-  at = base +% 7
-  state[at] = offset
-  at = base +% 8
-  state[at] = pw
-  at = base +% 9
-  state[at] = ht
-  offset +%= pw *% ht
-  i +%= 1
-  guard i >= n else plane
+  repeat
+    invoke jpeg_component(i, base) ?
+    at = base +% 1
+    ph = state[at]?
+    at = base +% 2
+    pv = state[at]?
+    guard layout >= 8 else dimensions
+    guard layout <= 11 else dimensions
+    guard ph == 1
+    guard pv == 1
+    dimensions:
+    tmp = w *% ph +% mh -% 1
+    divmod(pw, rem, tmp, mh) ?
+    tmp = h *% pv +% mv -% 1
+    divmod(ht, rem, tmp, mv) ?
+    at = base +% 7
+    state[at] = offset
+    at = base +% 8
+    state[at] = pw
+    at = base +% 9
+    state[at] = ht
+    offset +%= pw *% ht
+    i +%= 1
+  until i >= n
   check = state[11]?
   guard 16 > layout else publish
   guard 10 > layout else wide_size
@@ -205,23 +205,23 @@ private fn jpeg_lossless_sizes(edit state)
   total = 0
   base = 0
   i = 0
-  plane:
-  invoke jpeg_component(i, base) ?
-  at = base +% 1
-  hf = state[at]?
-  at = base +% 2
-  vf = state[at]?
-  cols = nx *% hf
-  ring_rows = vf +% 1
-  at = i +% 360
-  state[at] = total
-  at = i +% 364
-  state[at] = cols
-  at = i +% 368
-  state[at] = ring_rows
-  total +%= ring_rows *% cols
-  i +%= 1
-  guard i >= n else plane
+  repeat
+    invoke jpeg_component(i, base) ?
+    at = base +% 1
+    hf = state[at]?
+    at = base +% 2
+    vf = state[at]?
+    cols = nx *% hf
+    ring_rows = vf +% 1
+    at = i +% 360
+    state[at] = total
+    at = i +% 364
+    state[at] = cols
+    at = i +% 368
+    state[at] = ring_rows
+    total +%= ring_rows *% cols
+    i +%= 1
+  until i >= n
   state[76] = total
 
 private fn jpeg_progressive_sizes(edit state)
@@ -240,22 +240,22 @@ private fn jpeg_progressive_sizes(edit state)
   base = 0
   i = 0
   total = 0
-  plane:
-  invoke jpeg_component(i, base) ?
-  at = base +% 1
-  hf = state[at]?
-  at = base +% 2
-  vf = state[at]?
-  cols = nx *% hf
-  at = i +% 348
-  state[at] = cols
-  at = i +% 344
-  state[at] = total
-  amount = ny *% vf *% cols
-  amount <<%= 6
-  total +%= amount
-  i +%= 1
-  guard i >= n else plane
+  repeat
+    invoke jpeg_component(i, base) ?
+    at = base +% 1
+    hf = state[at]?
+    at = base +% 2
+    vf = state[at]?
+    cols = nx *% hf
+    at = i +% 348
+    state[at] = cols
+    at = i +% 344
+    state[at] = total
+    amount = ny *% vf *% cols
+    amount <<%= 6
+    total +%= amount
+    i +%= 1
+  until i >= n
   state[76] = total
 
 # Frame component identifiers are arbitrary distinct bytes. Apply a color
@@ -278,18 +278,18 @@ private fn jpeg_color_names(edit state, count profile)
   guard count != 1 else done
   i = 0
   base = 0
-  component:
-  invoke jpeg_component(i, base) ?
-  id = state[base]?
-  expected = i
-  if count == 3
-    invoke jpeg_rgb_ids(expected) ?
-    goto compare
-  invoke jpeg_cmyk_ids(expected) ?
-  compare:
-  guard id == expected else done
-  i +%= 1
-  guard i >= count else component
+  repeat
+    invoke jpeg_component(i, base) ?
+    id = state[base]?
+    expected = i
+    if count == 3
+      invoke jpeg_rgb_ids(expected) ?
+      goto compare
+    invoke jpeg_cmyk_ids(expected) ?
+    compare:
+    guard id == expected else done
+    i +%= 1
+  until i >= count
   if count == 3
     state[12] = 1
     return
@@ -351,40 +351,40 @@ private fn jpeg_sof(src, edit state, edit pos, end tag)
   i = 0
   units = 0
   base = 0
-  component:
-  invoke jpeg_component(i, base) ?
-  id = src[pos]
-  jpeg_unique_component(edit state, i, id)?
-  state[base] = id
-  pos +%= 1
-  spec = src[pos]
-  pos +%= 1
-  x = spec >> 4
-  y = spec & 15
-  static for field in [x, y]
-    guard 0 < field
-    guard field <= 4
-  guard n == 1 else store
-  grayscale:
-  # A noninterleaved grayscale MCU is one data unit regardless of its factors.
-  x = 1
-  y = 1
-  store:
-  at = base +% 1
-  state[at] = x
-  at = base +% 2
-  state[at] = y
-  value = x *% y
-  units +%= value
-  value = src[pos]
-  guard value <= 3
-  if tag == 195
-    guard value == 0
-  at = base +% 3
-  state[at] = value
-  pos +%= 1
-  i +%= 1
-  guard i >= n else component
+  repeat
+    invoke jpeg_component(i, base) ?
+    id = src[pos]
+    jpeg_unique_component(edit state, i, id)?
+    state[base] = id
+    pos +%= 1
+    spec = src[pos]
+    pos +%= 1
+    x = spec >> 4
+    y = spec & 15
+    static for field in [x, y]
+      guard 0 < field
+      guard field <= 4
+    guard n == 1 else store
+    grayscale:
+    # A noninterleaved grayscale MCU is one data unit regardless of its factors.
+    x = 1
+    y = 1
+    store:
+    at = base +% 1
+    state[at] = x
+    at = base +% 2
+    state[at] = y
+    value = x *% y
+    units +%= value
+    value = src[pos]
+    guard value <= 3
+    if tag == 195
+      guard value == 0
+    at = base +% 3
+    state[at] = value
+    pos +%= 1
+    i +%= 1
+  until i >= n
   guard units <= 10
   jpeg_color_names(edit state, n, tag)?
   jpeg_geometry(edit state)?
@@ -409,13 +409,13 @@ private fn jpeg_progression(edit state, index ss se ah al)
     want = ah +% 1
   k = ss
   new = al +% 1
-  check:
-  at = start +% k
-  old = state[at]?
-  guard old == want
-  state[at] = new
-  k +%= 1
-  guard k > se else check
+  repeat
+    at = start +% k
+    old = state[at]?
+    guard old == want
+    state[at] = new
+    k +%= 1
+  until k > se
 
 private fn jpeg_huffman_offset(edit state, slot, edit offset)
   let precision
@@ -570,23 +570,23 @@ private fn jpeg_dct_color_layout(edit state, n)
   size = w *% h
   base = 0
   i = 0
-  plane:
-  invoke jpeg_component(i, base) ?
-  at = base +% 1
-  hf = state[at]?
-  at = base +% 2
-  vf = state[at]?
-  if hf != mh
-    t = hf <<% 1
-    guard t == mh
-  if vf != mv
-    t = vf <<% 1
-    guard t == mv
-  t = size *% i
-  at = base +% 7
-  state[at] = t
-  i +%= 1
-  guard i >= n else plane
+  repeat
+    invoke jpeg_component(i, base) ?
+    at = base +% 1
+    hf = state[at]?
+    at = base +% 2
+    vf = state[at]?
+    if hf != mh
+      t = hf <<% 1
+      guard t == mh
+    if vf != mv
+      t = vf <<% 1
+      guard t == mv
+    t = size *% i
+    at = base +% 7
+    state[at] = t
+    i +%= 1
+  until i >= n
   size <<%= 2
   state[4] = size
   done:
@@ -681,30 +681,30 @@ private fn jpeg_sos(src, edit state, edit pos, end)
   mask = 0
   base = 0
   i = 0
-  component:
-  id = src[pos]
-  index = 0
-  jpeg_scan_component(edit state, n, id, edit index, edit base)?
-  bit = 1 <<% index
-  at = mask & bit
-  guard at == 0
-  if tag != 194
-    at = used & bit
+  repeat
+    id = src[pos]
+    index = 0
+    jpeg_scan_component(edit state, n, id, edit index, edit base)?
+    bit = 1 <<% index
+    at = mask & bit
     guard at == 0
-    goto select
-  jpeg_progression(edit state, index, ss, se, ah, al)?
-  select:
-  mask +%= bit
-  at = i +% 356
-  state[at] = index
-  at = base +% 6
-  state[at] = 0
-  pos +%= 1
-  spec = src[pos]
-  pos +%= 1
-  jpeg_select(src, edit state, tag, index, base, spec, ss, ah)?
-  i +%= 1
-  guard i >= ns else component
+    if tag != 194
+      at = used & bit
+      guard at == 0
+      goto select
+    jpeg_progression(edit state, index, ss, se, ah, al)?
+    select:
+    mask +%= bit
+    at = i +% 356
+    state[at] = index
+    at = base +% 6
+    state[at] = 0
+    pos +%= 1
+    spec = src[pos]
+    pos +%= 1
+    jpeg_select(src, edit state, tag, index, base, spec, ss, ah)?
+    i +%= 1
+  until i >= ns
   state[67] = ns
   state[68] = mask
   if tag == 195

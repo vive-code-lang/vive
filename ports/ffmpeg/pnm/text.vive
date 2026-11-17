@@ -58,29 +58,29 @@ fn pnm_token(src, at, edit start stop next)
 fn pnm_put_uint(dst:mutbytes, edit at, value)
   n = value
   pos = at
-  count:
-  at +%= 1
-  divmod(n, digit, n, 10) ?
-  guard n == 0 else count
+  repeat
+    at +%= 1
+    divmod(n, digit, n, 10) ?
+  until n == 0
   cursor = at
   n = value
-  digit:
-  divmod(n, digit, n, 10) ?
-  digit +%= 48
-  cursor -%= 1
-  dst[cursor] = digit
-  guard pos >= cursor else digit
+  repeat
+    divmod(n, digit, n, 10) ?
+    digit +%= 48
+    cursor -%= 1
+    dst[cursor] = digit
+  until pos >= cursor
 
 fn pnm_uint(src, start stop, edit value)
   guard start < stop
   pos = start
   value = 0
-  digit:
-  digit = src[pos]
-  guard 48 <= digit
-  guard digit <= 57
-  digit -%= 48
-  value = value *% 10 +% digit
-  guard value <= 2147483647
-  pos +%= 1
-  guard pos >= stop else digit
+  repeat
+    digit = src[pos]
+    guard 48 <= digit
+    guard digit <= 57
+    digit -%= 48
+    value = value *% 10 +% digit
+    guard value <= 2147483647
+    pos +%= 1
+  until pos >= stop

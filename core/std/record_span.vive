@@ -28,16 +28,14 @@ fn record_span_close(data, take span) ! span
 # The two records are either identical or disjoint. Both indices are validated
 # before the first write and every byte, including native padding, is exchanged.
 private fn record_swap_bytes(data, edit a b left)
-  again:
-  guard 8 <= left else tail
-  x = data.u64le[a]
-  y = data.u64le[b]
-  data.u64le[a] = y
-  data.u64le[b] = x
-  left -%= 8
-  a +%= 8
-  b +%= 8
-  goto again
+  while 8 <= left
+    x = data.u64le[a]
+    y = data.u64le[b]
+    data.u64le[a] = y
+    data.u64le[b] = x
+    left -%= 8
+    a +%= 8
+    b +%= 8
   tail:
   if left != 0
     x = data[a]

@@ -60,15 +60,13 @@ private fn qtre_equal(src prev, a b count) -> equal
   left = count
   cur = a
   old = b
-  wide:
-  guard left >= 8 else tail
-  x = src.u64le[cur]
-  y = prev.u64le[old]
-  guard x == y else different
-  cur +%= 8
-  old +%= 8
-  left -%= 8
-  goto wide
+  while left >= 8
+    x = src.u64le[cur]
+    y = prev.u64le[old]
+    guard x == y else different
+    cur +%= 8
+    old +%= 8
+    left -%= 8
   tail:
   if left != 0
     x = src[cur]
@@ -109,94 +107,94 @@ private fn qtre_plan(src prev, work:mutbytes, base previous width unit key)
   skip = 0
   repeat = 0
   neighbor = 0
-  reverse:
-  i -%= 1
-  j = i +% 127
-  if j < bestAt
-    best = next
-    bestAt = nextAt
-    next = 0x3fffffff
-    nextAt = width
-  if i == 0
-    static for field in [bulk, best, next]
-      field +%= 1
-  j = i +% 1
-  at = j *% 8
-  cost = work.u32le[at]
-  cost +%= bulk
-  guard cost <= next else current
-  if cost <= best
-    next = 0x3fffffff
-    best = cost
-    bestAt = j
-    goto current
-  next = cost
-  nextAt = j
-  current:
-  at = i *% unit
-  j = base +% at
-  invoke qtre_pixel(src, j, unit, here) ?
-  guard key != 1 else no_skip
-  j = previous +% at
-  invoke qtre_pixel(prev, j, unit, other) ?
-  j = here == other
-  drop(other)
-  guard j == 1 else no_skip
-  skip +%= 1
-  select.le(skip, skip, 254, skip, 254)
-  at = (i +% skip) *% 8
-  skipcost = work.u32le[at]
-  skipcost +%= 2
-  guard i == 0 else repeated
-  skipcost -%= 1
-  goto repeated
-  no_skip:
-  skip = 0
-  skipcost = 0
-  repeated:
-  guard repeat != 0 else one
-  guard here == neighbor else one
-  repeat +%= 1
-  select.le(repeat, repeat, 128, repeat, 128)
-  goto compare
-  one:
-  repeat = 1
-  goto skip_or_bulk
-  compare:
-  at = (i +% repeat) *% 8
-  cost = work.u32le[at]
-  cost = cost +% unit +% 1
-  if i == 0
-    cost +%= 1
-  guard skip != 0 else use_repeat
-  guard cost < skipcost else use_skip
-  use_repeat:
-  code = 256 -% repeat
-  step = repeat
-  goto save
-  skip_or_bulk:
-  guard skip != 0 else use_bulk
-  use_skip:
-  cost = skipcost
-  code = 0
-  step = skip
-  goto save
-  use_bulk:
-  cost = best
-  step = bestAt -% i
-  code = step
-  save:
-  at = i *% 8
-  work.u32le[at] = cost
-  at +%= 4
-  code <<%= 8
-  code +%= step
-  work.u16be[at] = code
-  neighbor = here
-  drop(here)
-  best +%= unit
-  next +%= unit
-  guard i == 0 else reverse
+  repeat
+    i -%= 1
+    j = i +% 127
+    if j < bestAt
+      best = next
+      bestAt = nextAt
+      next = 0x3fffffff
+      nextAt = width
+    if i == 0
+      static for field in [bulk, best, next]
+        field +%= 1
+    j = i +% 1
+    at = j *% 8
+    cost = work.u32le[at]
+    cost +%= bulk
+    guard cost <= next else current
+    if cost <= best
+      next = 0x3fffffff
+      best = cost
+      bestAt = j
+      goto current
+    next = cost
+    nextAt = j
+    current:
+    at = i *% unit
+    j = base +% at
+    invoke qtre_pixel(src, j, unit, here) ?
+    guard key != 1 else no_skip
+    j = previous +% at
+    invoke qtre_pixel(prev, j, unit, other) ?
+    j = here == other
+    drop(other)
+    guard j == 1 else no_skip
+    skip +%= 1
+    select.le(skip, skip, 254, skip, 254)
+    at = (i +% skip) *% 8
+    skipcost = work.u32le[at]
+    skipcost +%= 2
+    guard i == 0 else repeated
+    skipcost -%= 1
+    goto repeated
+    no_skip:
+    skip = 0
+    skipcost = 0
+    repeated:
+    guard repeat != 0 else one
+    guard here == neighbor else one
+    repeat +%= 1
+    select.le(repeat, repeat, 128, repeat, 128)
+    goto compare
+    one:
+    repeat = 1
+    goto skip_or_bulk
+    compare:
+    at = (i +% repeat) *% 8
+    cost = work.u32le[at]
+    cost = cost +% unit +% 1
+    if i == 0
+      cost +%= 1
+    guard skip != 0 else use_repeat
+    guard cost < skipcost else use_skip
+    use_repeat:
+    code = 256 -% repeat
+    step = repeat
+    goto save
+    skip_or_bulk:
+    guard skip != 0 else use_bulk
+    use_skip:
+    cost = skipcost
+    code = 0
+    step = skip
+    goto save
+    use_bulk:
+    cost = best
+    step = bestAt -% i
+    code = step
+    save:
+    at = i *% 8
+    work.u32le[at] = cost
+    at +%= 4
+    code <<%= 8
+    code +%= step
+    work.u16be[at] = code
+    neighbor = here
+    drop(here)
+    best +%= unit
+    next +%= unit
+  until i == 0
 
 private fn qtre_emit(src work:bytes, dst:mutbytes, base width unit depth, edit pos) -> out
   i = 0
@@ -224,23 +222,23 @@ private fn qtre_emit(src work:bytes, dst:mutbytes, base width unit depth, edit p
       goto advance
     select.lt(copies, code, 128, step, 1)
     at = i *% unit +% base
-    pixel:
-    invoke qtre_pixel(..) ?
-    if depth == 40
-      value ^= 0xffffffff
-    if unit == 2
-      dst.u16be[pos] = value
-      goto next
-    if unit == 3
-      dst.u24be[pos] = value
-      goto next
-    dst.u32be[pos] = value
-    next:
-    drop(value)
-    pos +%= unit
-    at +%= unit
-    copies -%= 1
-    guard copies == 0 else pixel
+    repeat
+      invoke qtre_pixel(..) ?
+      if depth == 40
+        value ^= 0xffffffff
+      if unit == 2
+        dst.u16be[pos] = value
+        goto next
+      if unit == 3
+        dst.u24be[pos] = value
+        goto next
+      dst.u32be[pos] = value
+      next:
+      drop(value)
+      pos +%= unit
+      at +%= unit
+      copies -%= 1
+    until copies == 0
     advance:
     i +%= step
   dst[pos] = 255

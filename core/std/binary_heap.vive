@@ -218,20 +218,18 @@ fn heap_pop<T>(edit heap) -> item
     pos = 0
     order = 0
     parents = n >> 1
-    again:
-    guard pos < parents else rise
-    child = pos +% pos +% 1
-    right = child +% 1
-    guard right < n else sink
-    both:
-    invoke vector_order_at(cells, child, right, order) -> choose, both
-    choose:
-    select.lt(child, order, 1, right, child)
-    sink:
-    buffer.swap(cells, pos, child) -> advance, sink
-    advance:
-    pos = child
-    goto again
+    while pos < parents
+      child = pos +% pos +% 1
+      right = child +% 1
+      guard right < n else sink
+      both:
+      invoke vector_order_at(cells, child, right, order) -> choose, both
+      choose:
+      select.lt(child, order, 1, right, child)
+      sink:
+      buffer.swap(cells, pos, child) -> advance, sink
+      advance:
+      pos = child
     rise:
     invoke heap_sift_up(..) -> done, rise
     done:

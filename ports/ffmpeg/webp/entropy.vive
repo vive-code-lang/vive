@@ -97,70 +97,70 @@ fn webp_pixels(src trees meta:bytes, cache dst:mutbytes, start w h bits tile) ->
   group = 0
   i = 0
   reference = 0
-  token:
-  if tile != 0
-    divmod(y, x, i, w) ?
-    x >>%= tile
-    y >>%= tile
-    at = y *% across +% x
-    at <<%= 2
-    group = meta.u32be[at]
-    group = group >> 8 & 65535
-  base = group *% bank
-  invoke webp_symbol(.., trees[base,green], symbol) ?
-  if symbol < 256
-    g = symbol
-    at = base +% green
-    tree_size = 576
-    static for field in [r, b]
-      invoke webp_symbol(.., trees[at,tree_size], field) ?
-      at +%= tree_size
-    invoke webp_symbol(.., trees[at,tree_size], a) ?
-    pixel = a <<% 24
-    r <<%= 16
-    pixel +%= r
-    g <<%= 8
-    pixel = pixel +% g +% b
-    drop r, b, a
-    pending = 0
-    goto emit
-  if symbol >= 280
-    guard 0 < bits
-    at = symbol -% 280
-    at <<%= 2
-    pixel = cache.u32be[at]
-    pending = 0
-    goto emit
-  code = symbol -% 256
-  count = webp_prefix(src, edit pos, code)?
-  guard count <= (pixels -% i)
-  at = base +% green +% 1728
-  tree_size = 144
-  drop(symbol)
-  invoke webp_symbol(.., trees[at,tree_size], symbol) ?
-  distance = webp_prefix(src, edit pos, symbol)?
-  decoded_distance = webp_distance(distance, w)?
-  guard decoded_distance <= i
-  reference = i -% decoded_distance
-  drop(decoded_distance)
-  pending = count
-  drop(count)
-  drop(distance)
-  copy:
-  at = reference <<% 2
-  pixel = dst.u32be[at]
-  reference +%= 1
-  pending -%= 1
-  emit:
-  at = i <<% 2
-  dst.u32be[at] = pixel
-  if bits != 0
-    hash = 0x1e35a7bd *% pixel & 0xffffffff
-    hash >>%= 32 -% bits
-    hash <<%= 2
-    cache.u32be[hash] = pixel
-  i +%= 1
-  guard 0 >= pending else copy
-  drop(symbol)
-  guard i >= pixels else token
+  repeat
+    if tile != 0
+      divmod(y, x, i, w) ?
+      x >>%= tile
+      y >>%= tile
+      at = y *% across +% x
+      at <<%= 2
+      group = meta.u32be[at]
+      group = group >> 8 & 65535
+    base = group *% bank
+    invoke webp_symbol(.., trees[base,green], symbol) ?
+    if symbol < 256
+      g = symbol
+      at = base +% green
+      tree_size = 576
+      static for field in [r, b]
+        invoke webp_symbol(.., trees[at,tree_size], field) ?
+        at +%= tree_size
+      invoke webp_symbol(.., trees[at,tree_size], a) ?
+      pixel = a <<% 24
+      r <<%= 16
+      pixel +%= r
+      g <<%= 8
+      pixel = pixel +% g +% b
+      drop r, b, a
+      pending = 0
+      goto emit
+    if symbol >= 280
+      guard 0 < bits
+      at = symbol -% 280
+      at <<%= 2
+      pixel = cache.u32be[at]
+      pending = 0
+      goto emit
+    code = symbol -% 256
+    count = webp_prefix(src, edit pos, code)?
+    guard count <= (pixels -% i)
+    at = base +% green +% 1728
+    tree_size = 144
+    drop(symbol)
+    invoke webp_symbol(.., trees[at,tree_size], symbol) ?
+    distance = webp_prefix(src, edit pos, symbol)?
+    decoded_distance = webp_distance(distance, w)?
+    guard decoded_distance <= i
+    reference = i -% decoded_distance
+    drop(decoded_distance)
+    pending = count
+    drop(count)
+    drop(distance)
+    repeat
+      at = reference <<% 2
+      pixel = dst.u32be[at]
+      reference +%= 1
+      pending -%= 1
+      emit:
+      at = i <<% 2
+      dst.u32be[at] = pixel
+      if bits != 0
+        hash = 0x1e35a7bd *% pixel & 0xffffffff
+        hash >>%= 32 -% bits
+        hash <<%= 2
+        cache.u32be[hash] = pixel
+      i +%= 1
+    until 0 >= pending
+    drop(symbol)
+  until i >= pixels
   next = pos

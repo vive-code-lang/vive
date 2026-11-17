@@ -19,12 +19,12 @@ places out:mutbytes
 
 private fn not_found(out) -> size
   i = 0
-  again:
-  value = i
-  invoke error_octet(value) ?
-  out[i] = value
-  i +%= 1
-  guard i >= 59 else again
+  repeat
+    value = i
+    invoke error_octet(value) ?
+    out[i] = value
+    i +%= 1
+  until i >= 59
   size = i
 
 private fn delimiter(out, at) -> start
@@ -65,23 +65,23 @@ private fn fields(layout, count first upper, row, aw b bw, edit out, at) -> next
   i = 0
   slot = first
   start = at
-  again:
-  kind, name, n = natural_mapping_field(layout, slot)?
-  ch = layout[name]
-  if ch < 95
-    guard upper == 1 -> include, advance
-  guard upper == 0 else advance
-  include:
-  select.eq(pos, slot, 0, 10, b)
-  select.eq(width, slot, 0, aw, bw)
-  invoke emit_field(layout[name,n], kind, row[pos,width], out, start, end) ?
-  start = end
-  drop(end)
-  advance:
-  drop kind, name, n
-  i +%= 1
-  slot ^= 1
-  guard i >= count else again
+  repeat
+    kind, name, n = natural_mapping_field(layout, slot)?
+    ch = layout[name]
+    if ch < 95
+      guard upper == 1 -> include, advance
+    guard upper == 0 else advance
+    include:
+    select.eq(pos, slot, 0, 10, b)
+    select.eq(width, slot, 0, aw, bw)
+    invoke emit_field(layout[name,n], kind, row[pos,width], out, start, end) ?
+    start = end
+    drop(end)
+    advance:
+    drop kind, name, n
+    i +%= 1
+    slot ^= 1
+  until i >= count
   next = start
 
 # A visible op29 payload is deleted | ordinal:u64be | lenA | cborA | lenB | cborB.

@@ -9,13 +9,13 @@ fn crc32(data:bytes) -> value
     octet = data[pos]
     crc ^= octet
     bits = 8
-    next_bit:
-    low = crc & 1
-    crc >>= 1
-    if low != 0
-      crc ^= 0xedb88320
-    bits -%= 1
-    guard bits == 0 else next_bit
+    repeat
+      low = crc & 1
+      crc >>= 1
+      if low != 0
+        crc ^= 0xedb88320
+      bits -%= 1
+    until bits == 0
     pos +%= 1
   value = crc ^ 0xffffffff
 

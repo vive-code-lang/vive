@@ -36,43 +36,43 @@ fn webp_output_pixels(src:bytes, dst:mutbytes, w h layout) -> written
   guard needed <= capacity
   at = 0
   to = 0
-  pixel:
-  if layout == 6
-    v = src[at]
-    rgb = v *% 0x010101
-    a = 255
-    goto compose
-  if layout == 7
-    index = src[at]
-    index <<%= 2
-    index +%= pixels
-    v = src.u32le[index]
+  repeat
+    if layout == 6
+      v = src[at]
+      rgb = v *% 0x010101
+      a = 255
+      goto compose
+    if layout == 7
+      index = src[at]
+      index <<%= 2
+      index +%= pixels
+      v = src.u32le[index]
+      a = v >> 24
+      rgb = v & 0xffffff
+      goto compose
+    if 4 <= layout
+      rgb = src.u24be[at]
+      a = 255
+      goto order
+    v = src.u32be[at]
+    if layout <= 1
+      a = v & 255
+      rgb = v >> 8
+      goto order
     a = v >> 24
     rgb = v & 0xffffff
-    goto compose
-  if 4 <= layout
-    rgb = src.u24be[at]
-    a = 255
-    goto order
-  v = src.u32be[at]
-  if layout <= 1
-    a = v & 255
-    rgb = v >> 8
-    goto order
-  a = v >> 24
-  rgb = v & 0xffffff
-  order:
-  v = layout & 1
-  guard v != 0 else compose
-  r = rgb & 255
-  r <<%= 16
-  rgb = r +% (rgb & 0xff00) +% (rgb >> 16)
-  compose:
-  select.eq(rgb, a, 0, 0, rgb)
-  result = rgb <<% 8
-  result +%= a
-  dst.u32be[to] = result
-  at +%= channels
-  to +%= 4
-  guard to >= needed else pixel
+    order:
+    v = layout & 1
+    guard v != 0 else compose
+    r = rgb & 255
+    r <<%= 16
+    rgb = r +% (rgb & 0xff00) +% (rgb >> 16)
+    compose:
+    select.eq(rgb, a, 0, 0, rgb)
+    result = rgb <<% 8
+    result +%= a
+    dst.u32be[to] = result
+    at +%= channels
+    to +%= 4
+  until to >= needed
   written = to

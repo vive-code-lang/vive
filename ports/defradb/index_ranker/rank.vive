@@ -34,29 +34,26 @@ private fn field_bonus(conditions:bytes, field) -> covered bonus
   size = conditions.len
   static for field in [at, seen, equality, membership, range]
     field = 0
-  loop:
-  guard at < size else done
-  name = conditions.u64le[at]
-  guard name == field else next
-  seen = 1
-  tag_at = at +% 8
-  op = conditions[tag_at]
-  if op == 1
-    tag_at +%= 1
-    wrapper = conditions[tag_at]
-    guard wrapper != 21 else next
-    equality = 5
-    goto next
-  if op == 7
-    membership = 4
-    goto next
-  guard op >= 3 else next
-  guard op < 7 else next
-  range = 3
-  next:
-  at +%= 10
-  goto loop
-  done:
+  while at < size
+    name = conditions.u64le[at]
+    guard name == field else next
+    seen = 1
+    tag_at = at +% 8
+    op = conditions[tag_at]
+    if op == 1
+      tag_at +%= 1
+      wrapper = conditions[tag_at]
+      guard wrapper != 21 else next
+      equality = 5
+      goto next
+    if op == 7
+      membership = 4
+      goto next
+    guard op >= 3 else next
+    guard op < 7 else next
+    range = 3
+    next:
+    at +%= 10
   covered = seen
   bonus = equality +% membership +% range
 

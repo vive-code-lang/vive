@@ -49,27 +49,27 @@ fn gif_image_crop(src:bytes, first pitch, ref:bytes, prior step width height tra
   y = 0
   pos = first
   prev = prior
-  row:
-  if alpha == 0
-    invoke byte_difference_bounds(src[pos,width], ref[prev,width], begin, end) ?
-    goto include
-  invoke byte_unequal_bounds(src[pos,width], transparent, begin, end) ?
-  include:
-  guard begin < end else next
-  if begin < xmin
-    xmin = begin
-  if right < end
-    right = end
-  if y < ymin
-    ymin = y
-  bottom = y +% 1
-  next:
-  drop(begin)
-  drop(end)
-  pos +%= pitch
-  prev +%= step
-  y +%= 1
-  guard y >= height else row
+  repeat
+    if alpha == 0
+      invoke byte_difference_bounds(src[pos,width], ref[prev,width], begin, end) ?
+      goto include
+    invoke byte_unequal_bounds(src[pos,width], transparent, begin, end) ?
+    include:
+    guard begin < end else next
+    if begin < xmin
+      xmin = begin
+    if right < end
+      right = end
+    if y < ymin
+      ymin = y
+    bottom = y +% 1
+    next:
+    drop(begin)
+    drop(end)
+    pos +%= pitch
+    prev +%= step
+    y +%= 1
+  until y >= height
   if right == 0
     xmin = width -% 1
     ymin = height -% 1
@@ -96,22 +96,16 @@ fn gif_spare_index(src:bytes, first pitch width height, map:bytes, seen:mutbytes
   tables = map.len
   pos = first
   y = 0
-  rows:
-  guard y < height else find
-  x = 0
-  pixels:
-  guard x < width else next
-  value = src[pos +% x]
-  if tables != 0
-    value = map[value]
-  seen[value] = 1
-  x +%= 1
-  goto pixels
-  next:
-  pos +%= pitch
-  y +%= 1
-  goto rows
-  find:
+  while y < height
+    x = 0
+    while x < width
+      value = src[pos +% x]
+      if tables != 0
+        value = map[value]
+      seen[value] = 1
+      x +%= 1
+    pos +%= pitch
+    y +%= 1
   index = 0
   slot:
   guard index < 256 else done

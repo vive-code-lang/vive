@@ -67,17 +67,14 @@ private fn search_factor(edit pattern, edit needle, val n reverse) -> cut shift 
   tail = n -% split
   guard period <= tail else long
   i = 0
-  check:
-  guard i < split else short
-  j = period +% i
-  left = search_byte(edit pattern, edit needle, n, reverse, i)?
-  right = search_byte(edit pattern, edit needle, n, reverse, j)?
-  guard left == right else long
-  drop(left)
-  drop(right)
-  i +%= 1
-  goto check
-  short:
+  while i < split
+    j = period +% i
+    left = search_byte(edit pattern, edit needle, n, reverse, i)?
+    right = search_byte(edit pattern, edit needle, n, reverse, j)?
+    guard left == right else long
+    drop(left)
+    drop(right)
+    i +%= 1
   cut = split
   shift = period
   memory = n -% period
@@ -94,15 +91,12 @@ private fn search_byte_set(edit pattern, edit needle, val n) -> bits
   let value
   set_bits = 0
   i = 0
-  scan:
-  guard i < n else done
-  value = utf8_str_byte(edit pattern, edit needle, i)?
-  value &= 63
-  set_bits |= 1 <<% value
-  drop(value)
-  i +%= 1
-  goto scan
-  done:
+  while i < n
+    value = utf8_str_byte(edit pattern, edit needle, i)?
+    value &= 63
+    set_bits |= 1 <<% value
+    drop(value)
+    i +%= 1
   bits = set_bits
 
 # A match must contain the first pattern byte and every other pattern byte

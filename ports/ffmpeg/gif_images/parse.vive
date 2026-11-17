@@ -10,15 +10,12 @@ private fn gif_read_colors(colors:bytes, edit dst:mutbytes, big)
   n = colors.len
   i = 0
   at = 0
-  entries:
-  guard i < n else done
-  color = colors.u24be[i]
-  color |= 0xff000000
-  write_u32_order(dst, at, big, color)?
-  i +%= 3
-  at +%= 4
-  goto entries
-  done:
+  while i < n
+    color = colors.u24be[i]
+    color |= 0xff000000
+    write_u32_order(dst, at, big, color)?
+    i +%= 3
+    at +%= 4
 
 fn gif_image_screen(src, edit palette:mutbytes, big) -> columns rows global background aspect after
   let size

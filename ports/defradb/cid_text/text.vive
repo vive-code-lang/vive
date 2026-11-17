@@ -10,25 +10,22 @@ fn cid_text(frame:bytes, text:mutbytes) -> written:word
   text[0] = 98
   at = 1
   bit = 0
-  group:
-  guard bit < bits else done
-  index = bit >> 3
-  pair = frame[index]
-  pair <<%= 8
-  index +%= 1
-  if index < n
-    next = frame[index]
-    pair |= next
-  digit = pair >>% (11 -% (bit & 7))
-  digit &= 31
-  if digit < 26
-    digit +%= 97
-    goto emit
-  digit +%= 24
-  emit:
-  text[at] = digit
-  at +%= 1
-  bit +%= 5
-  goto group
-  done:
+  while bit < bits
+    index = bit >> 3
+    pair = frame[index]
+    pair <<%= 8
+    index +%= 1
+    if index < n
+      next = frame[index]
+      pair |= next
+    digit = pair >>% (11 -% (bit & 7))
+    digit &= 31
+    if digit < 26
+      digit +%= 97
+      goto emit
+    digit +%= 24
+    emit:
+    text[at] = digit
+    at +%= 1
+    bit +%= 5
   written = at

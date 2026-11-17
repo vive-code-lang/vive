@@ -96,14 +96,11 @@ fn biquad_taps_f32(src:bytes, edit dst:mutbytes, big)
   guard 12 <= n
   pos = 0
   to = 0
-  loop:
-  guard pos < 24 else done
-  invoke tap(src, pos, big, wide) ?
-  fp.convert(small, wide)
-  fp.bits(bits, small)
-  invoke write_u32_order(dst, to, big, bits) ?
-  drop(wide)
-  pos +%= 8
-  to +%= 4
-  goto loop
-  done:
+  while pos < 24
+    invoke tap(src, pos, big, wide) ?
+    fp.convert(small, wide)
+    fp.bits(bits, small)
+    invoke write_u32_order(dst, to, big, bits) ?
+    drop(wide)
+    pos +%= 8
+    to +%= 4

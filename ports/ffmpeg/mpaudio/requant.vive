@@ -48,44 +48,44 @@ fn mp3_requant_fixed(quant exponents small shifts mantissas:bytes, edit work out
     guard 2304 <= n
   pairEnd = pairs <<% 1
   i = 0
-  sample:
-  raw = quant.u16le[i <<% 1]
-  if raw == 0
-    val = 0
-    goto store
-  sign = raw & 32768
-  mag = 65536 -% raw
-  select.eq(mag, sign, 0, raw, mag)
-  guard mag <= 8206
-  ei = i & 0xfffffffffffffffe
-  select.lt(ei, i, pairEnd, ei, i)
-  ei <<%= 1
-  if big == 0
-    e = exponents.u16le[ei]
-    goto magnitude
-  e = exponents.u16be[ei]
-  magnitude:
-  sext(e, e, 16)
-  if mag < 15
-    guard e < 512
-    slot = e <<% 4
-    slot +%= mag
-    slot <<%= 2
-    invoke mp3_fixed_u32(small, slot, big, val) ?
-    goto signed_value
-  val = mp3_large_value(shifts, mantissas, mag, e, big)?
-  signed_value:
-  guard sign != 0 else store
-  val = 0 -% val & 0xffffffff
-  store:
-  dest = i <<% 2
-  if big == 0
-    work.u32le[dest] = val
-    goto advance
-  work.u32be[dest] = val
-  advance:
-  drop(val)
-  i +%= 1
-  guard i >= 576 else sample
+  repeat
+    raw = quant.u16le[i <<% 1]
+    if raw == 0
+      val = 0
+      goto store
+    sign = raw & 32768
+    mag = 65536 -% raw
+    select.eq(mag, sign, 0, raw, mag)
+    guard mag <= 8206
+    ei = i & 0xfffffffffffffffe
+    select.lt(ei, i, pairEnd, ei, i)
+    ei <<%= 1
+    if big == 0
+      e = exponents.u16le[ei]
+      goto magnitude
+    e = exponents.u16be[ei]
+    magnitude:
+    sext(e, e, 16)
+    if mag < 15
+      guard e < 512
+      slot = e <<% 4
+      slot +%= mag
+      slot <<%= 2
+      invoke mp3_fixed_u32(small, slot, big, val) ?
+      goto signed_value
+    val = mp3_large_value(shifts, mantissas, mag, e, big)?
+    signed_value:
+    guard sign != 0 else store
+    val = 0 -% val & 0xffffffff
+    store:
+    dest = i <<% 2
+    if big == 0
+      work.u32le[dest] = val
+      goto advance
+    work.u32be[dest] = val
+    advance:
+    drop(val)
+    i +%= 1
+  until i >= 576
   invoke mp3_publish_fixed(work[0,2304], out[0,2304], doneBytes) ?
   written = 576

@@ -35,18 +35,18 @@ private fn flac_mask_comment: mask_signature
   i = stop -% at
   guard 34 < i
   i = 0
-  name:
-  c = src[at]
-  guard c >= 65 else compare
-  guard c <= 90 else compare
-  c +%= 32
-  compare:
-  want = i
-  invoke flac_mask_tag(want) ?
-  guard want == c
-  at +%= 1
-  i +%= 1
-  guard i >= 34 else name
+  repeat
+    c = src[at]
+    guard c >= 65 else compare
+    guard c <= 90 else compare
+    c +%= 32
+    compare:
+    want = i
+    invoke flac_mask_tag(want) ?
+    guard want == c
+    at +%= 1
+    i +%= 1
+  until i >= 34
   invoke flac_mask_number(..) -> matched, invalid_value
   invalid_value:
   mask = 0
@@ -97,10 +97,10 @@ private fn flac_mask_number: mask_signature
   guard 0 < value
   bits = value
   count = 0
-  speaker:
-  bits &= bits -% 1
-  count +%= 1
-  guard bits == 0 else speaker
+  repeat
+    bits &= bits -% 1
+    count +%= 1
+  until bits == 0
   guard count == channels
   mask = value
 

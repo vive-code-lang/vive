@@ -76,29 +76,22 @@ fn wv_history_record(edit dst passes:mutbytes, count stride flags big) -> used
       invoke history_one(.., index, big) ?
     goto later
   i = 0
-  ring_sample:
-  guard i < term else later
-  a = i <<% 2
-  a +%= 16
-  history_one(dst, edit pos, edit passes, a, big)?
-  if channels != 1
-    b = a +% 32
-    history_one(dst, edit pos, edit passes, b, big)?
-  i +%= 1
-  goto ring_sample
+  while i < term
+    a = i <<% 2
+    a +%= 16
+    history_one(dst, edit pos, edit passes, a, big)?
+    if channels != 1
+      b = a +% 32
+      history_one(dst, edit pos, edit passes, b, big)?
+    i +%= 1
   later:
   row = 1
-  remaining:
-  guard row < count else done
-  a = row *% stride +% 16
-  end = a +% 64
-  zero:
-  guard a < end else advance
-  passes.u64le[a] = 0
-  a +%= 8
-  goto zero
-  advance:
-  row +%= 1
-  goto remaining
+  while row < count
+    a = row *% stride +% 16
+    end = a +% 64
+    while a < end
+      passes.u64le[a] = 0
+      a +%= 8
+    row +%= 1
   done:
   used = total

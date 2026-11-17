@@ -101,16 +101,13 @@ fn wv_encoder_frame(job channels samples fmt depth hz, edit index, padding inval
   bytes = samples <<% 2
   select.lt(scratch, 1, channels, 2, 1)
   slot = 0
-  planes:
-  guard slot < scratch else packet_size
-  invoke frame_slot(job, slot, key) ?
-  code = wv_fit_work_plane(key, bytes, invalid, nomem)?
-  drop(key)
-  guard code == 0 else rejected
-  drop(code)
-  slot +%= 1
-  goto planes
-  packet_size:
+  while slot < scratch
+    invoke frame_slot(job, slot, key) ?
+    code = wv_fit_work_plane(key, bytes, invalid, nomem)?
+    drop(key)
+    guard code == 0 else rejected
+    drop(code)
+    slot +%= 1
   capacity = samples *% channels
   capacity <<%= 3
   capacity +%= channels *% 200
@@ -126,26 +123,23 @@ fn wv_encoder_frame(job channels samples fmt depth hz, edit index, padding inval
     drop(code)
     guard capacity <= extent else short
     channel = 0
-    group:
-    guard channel < channels else complete
-    invoke wv_encoder_block(..) else malformed
-    invoke input(job, channel, 0, code) else malformed
-    guard code == 0 else failed
-    drop(code)
-    remaining = next -% channel
-    if remaining == 2
-      remaining = channel +% 1
-      invoke input(job, remaining, 1, code) else malformed
+    while channel < channels
+      invoke wv_encoder_block(..) else malformed
+      invoke input(job, channel, 0, code) else malformed
       guard code == 0 else failed
       drop(code)
-    invoke append_block(..) else malformed
-    guard code == 0 else failed
-    drop(code)
-    channel = next
-    drop(next)
-    drop(flags)
-    goto group
-    complete:
+      remaining = next -% channel
+      if remaining == 2
+        remaining = channel +% 1
+        invoke input(job, remaining, 1, code) else malformed
+        guard code == 0 else failed
+        drop(code)
+      invoke append_block(..) else malformed
+      guard code == 0 else failed
+      drop(code)
+      channel = next
+      drop(next)
+      drop(flags)
     index = index +% samples & 0xffffffff
     invoke finish_packet(..) -> published, host_error
     published:

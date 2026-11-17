@@ -20,27 +20,21 @@ private fn causal_shape(availability offsets edges:bytes)
   before = offsets.u64le[0]
   guard before == 0
   i = 0
-  offset:
-  guard i < nodes else last
-  value = availability[i]
-  guard value <= 2
-  i +%= 1
-  at = i <<% 3
-  after = offsets.u64le[at]
-  guard before <= after
-  before = after
-  goto offset
-  last:
+  while i < nodes
+    value = availability[i]
+    guard value <= 2
+    i +%= 1
+    at = i <<% 3
+    after = offsets.u64le[at]
+    guard before <= after
+    before = after
   guard before == entries
   i = 0
-  edge:
-  guard i < entries else done
-  at = i <<% 3
-  value = edges.u64le[at]
-  guard value < nodes
-  i +%= 1
-  goto edge
-  done:
+  while i < entries
+    at = i <<% 3
+    value = edges.u64le[at]
+    guard value < nodes
+    i +%= 1
 
 # DFS follows heads then named links in the order supplied by the caller.
 # Each stack row holds (node, next edge). Black nodes were already emitted.
@@ -57,49 +51,46 @@ fn causal_order(availability offsets edges:bytes, root max_depth, edit fuel, mar
   guard nodes <= cap
   causal_shape(availability, offsets, edges)?
   i = 0
-  clear:
-  guard i < nodes else start
-  marks[i] = 0
-  i +%= 1
-  goto clear
-  start:
+  while i < nodes
+    marks[i] = 0
+    i +%= 1
   depth = 0
   used = 0
   node = root
-  visit:
-  guard 0 < fuel else out_of_fuel
-  fuel -%= 1
-  guard depth < max_depth else too_deep
-  state = availability[node]
-  if state != 1
-    guard state == 0 -> missing, invalid
-  slot = depth <<% 4
-  stack.u64le[slot] = node
-  cursor = slot +% 8
-  at = node <<% 3
-  edge = offsets.u64le[at]
-  stack.u64le[cursor] = edge
-  marks[node] = 1
-  depth +%= 1
-  top:
-  guard 0 < depth else ready
-  slot = depth -% 1
-  slot <<%= 4
-  node = stack.u64le[slot]
-  cursor = slot +% 8
-  edge = stack.u64le[cursor]
-  at = node <<% 3
-  at +%= 8
-  limit = offsets.u64le[at]
-  guard edge < limit else finish_node
-  at = edge <<% 3
-  node = edges.u64le[at]
-  guard 0 < fuel else out_of_fuel
-  fuel -%= 1
-  edge +%= 1
-  stack.u64le[cursor] = edge
-  state = marks[node]
-  guard state != 0 else visit
+  repeat
+    guard 0 < fuel else out_of_fuel
+    fuel -%= 1
+    guard depth < max_depth else too_deep
+    state = availability[node]
+    if state != 1
+      guard state == 0 -> missing, invalid
+    slot = depth <<% 4
+    stack.u64le[slot] = node
+    cursor = slot +% 8
+    at = node <<% 3
+    edge = offsets.u64le[at]
+    stack.u64le[cursor] = edge
+    marks[node] = 1
+    depth +%= 1
+    top:
+    guard 0 < depth else ready
+    slot = depth -% 1
+    slot <<%= 4
+    node = stack.u64le[slot]
+    cursor = slot +% 8
+    edge = stack.u64le[cursor]
+    at = node <<% 3
+    at +%= 8
+    limit = offsets.u64le[at]
+    guard edge < limit else finish_node
+    at = edge <<% 3
+    node = edges.u64le[at]
+    guard 0 < fuel else out_of_fuel
+    fuel -%= 1
+    edge +%= 1
+    stack.u64le[cursor] = edge
+    state = marks[node]
+  until state != 0
   guard state == 1 -> cycle, top
   finish_node:
   marks[node] = 2

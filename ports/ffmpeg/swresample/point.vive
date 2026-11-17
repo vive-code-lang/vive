@@ -41,23 +41,23 @@ fn swr_point(src:bytes, dst:mutbytes, frames limit width index fraction denom in
   consumed +%= index
   guard consumed <= 0x7fffffff
   i = 0
-  sample_loop:
-  read = (first >> 32) *% width
-  write = i *% width
-  if width == 2
-    sample = src.u16le[read]
-    dst.u16le[write] = sample
-    goto next
-  if width == 4
-    sample = src.u32le[read]
-    dst.u32le[write] = sample
-    goto next
-  sample = src.u64le[read]
-  dst.u64le[write] = sample
-  next:
-  first +%= step
-  i +%= 1
-  guard i >= n else sample_loop
+  repeat
+    read = (first >> 32) *% width
+    write = i *% width
+    if width == 2
+      sample = src.u16le[read]
+      dst.u16le[write] = sample
+      goto next
+    if width == 4
+      sample = src.u32le[read]
+      dst.u32le[write] = sample
+      goto next
+    sample = src.u64le[read]
+    dst.u64le[write] = sample
+    next:
+    first +%= step
+    i +%= 1
+  until i >= n
   return n, consumed, 0, frac
   empty:
   produced = 0

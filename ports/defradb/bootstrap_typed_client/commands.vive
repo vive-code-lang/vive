@@ -27,20 +27,17 @@ private fn read_document(edit schema, edit body) -> doc:TypedDocument ! reason:w
   i = 3
   cap = 4
   invoke document_new(cap, doc) else unavailable
-  next:
-  guard i < size else done
-  bytes.load(slot, body, i) else malformed
-  i = i +% 1
-  bytes.load(width, body, i) else malformed
-  i = i +% 1
-  guard width <= (size -% i) else malformed
-  invoke put_entry(.., body[i,width], code) else malformed
-  guard code == 0 else refused
-  invoke schema_accepts(.., body[i,width]) else wrong_kind
-  drop(code)
-  i = i +% width
-  goto next
-  done:
+  while i < size
+    bytes.load(slot, body, i) else malformed
+    i = i +% 1
+    bytes.load(width, body, i) else malformed
+    i = i +% 1
+    guard width <= (size -% i) else malformed
+    invoke put_entry(.., body[i,width], code) else malformed
+    guard code == 0 else refused
+    invoke schema_accepts(.., body[i,width]) else wrong_kind
+    drop(code)
+    i = i +% width
   return
   wrong_kind:
   code = 14

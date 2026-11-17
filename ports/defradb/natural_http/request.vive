@@ -31,20 +31,17 @@ private fn http_word(text, first width fold) -> same
   size = text.len
   guard size == width else different
   i = 0
-  scan:
-  guard i < width else equal
-  ch = text[i]
-  expected = first +% i
-  invoke http_words(expected) ?
-  guard fold != 0 else compare
-  guard 65 <= ch else compare
-  guard ch <= 90 else compare
-  ch +%= 32
-  compare:
-  guard ch == expected else different
-  i +%= 1
-  goto scan
-  equal:
+  while i < width
+    ch = text[i]
+    expected = first +% i
+    invoke http_words(expected) ?
+    guard fold != 0 else compare
+    guard 65 <= ch else compare
+    guard ch <= 90 else compare
+    ch +%= 32
+    compare:
+    guard ch == expected else different
+    i +%= 1
   return 1
   different:
   same = 0
@@ -214,13 +211,10 @@ private fn http_field(line) -> colon value_at value_len
   guard 0 < split
   guard split < size
   i = 0
-  name:
-  guard i < split else value
-  ch = line[i]
-  http_token_byte(ch)?
-  i +%= 1
-  goto name
-  value:
+  while i < split
+    ch = line[i]
+    http_token_byte(ch)?
+    i +%= 1
   i = split +% 1
   start = size
   last = size
@@ -427,19 +421,16 @@ private fn catalog_word(encoded:bytes, start width) -> same
   n = encoded.len
   i = 0
   j = 0
-  again:
-  guard i < n else done
-  guard j < width else different
-  next, value = http_query_octet(encoded, i)?
-  expected = start +% j
-  invoke catalog_query_words(expected) ?
-  guard value == expected else different
-  i = next
-  j +%= 1
-  drop(next)
-  drop(value)
-  goto again
-  done:
+  while i < n
+    guard j < width else different
+    next, value = http_query_octet(encoded, i)?
+    expected = start +% j
+    invoke catalog_query_words(expected) ?
+    guard value == expected else different
+    i = next
+    j +%= 1
+    drop(next)
+    drop(value)
   return j == width
   different:
   same = 0
@@ -451,18 +442,15 @@ private fn catalog_bool(text) -> value
   pos = 0
   used = 0
   bits = 0
-  scan:
-  guard pos < size else parsed
-  guard used < 5
-  next, octet = http_query_octet(text, pos)?
-  bits <<%= 8
-  bits |= octet
-  used +%= 1
-  pos = next
-  drop(next)
-  drop(octet)
-  goto scan
-  parsed:
+  while pos < size
+    guard used < 5
+    next, octet = http_query_octet(text, pos)?
+    bits <<%= 8
+    bits |= octet
+    used +%= 1
+    pos = next
+    drop(next)
+    drop(octet)
   if used == 1
     guard bits != 49 else yes
     guard bits != 48 else no
@@ -503,56 +491,53 @@ private fn catalog_options(line, start tail) -> code selector count inactive ver
   fail
   begin:
   at = start +% 1
-  scan:
-  guard at < tail else done
-  width = tail -% at
-  invoke byte_find(line[at,width], 0, 38, pair) ?
-  end = at +% pair
-  invoke byte_find(line[at,pair], 0, 61, key) ?
-  value_at = at +% key
-  if value_at < end
-    value_at +%= 1
-  value_size = end -% value_at
-  invoke http_query_valid(line[at,key]) else skip_pair
-  invoke http_query_valid(line[value_at,value_size]) else skip_pair
-  invoke catalog_word(line[at,key], 0, 4, same) ?
-  if same == 1
-    guard found == 0 else advance
-    found = value_at
-    length = value_size
-    goto advance
-  drop(same)
-  invoke catalog_word(line[at,key], 4, 12, same) ?
-  if same == 1
-    guard have_flag == 0 else advance
-    invoke catalog_bool(line[value_at,value_size], flag) else bad_bool
-    include = flag
-    have_flag = 1
-    drop(flag)
-    goto advance
-    bad_bool:
-    return 32, value_at, value_size, 0, 0, 0, 0, 0
-  drop(same)
-  invoke catalog_word(line[at,key], 16, 10, same) ?
-  if same == 1
-    guard version == 0 else advance
-    version = value_at
-    version_size = value_size
-    goto advance
-  drop(same)
-  invoke catalog_word(line[at,key], 26, 13, same) ?
-  guard same == 1 else advance
-  guard collection == 0 else advance
-  collection = value_at
-  collection_size = value_size
-  advance:
-  drop(same)
-  skip_pair:
-  at = end +% 1
-  drop(pair)
-  drop(key)
-  goto scan
-  done:
+  while at < tail
+    width = tail -% at
+    invoke byte_find(line[at,width], 0, 38, pair) ?
+    end = at +% pair
+    invoke byte_find(line[at,pair], 0, 61, key) ?
+    value_at = at +% key
+    if value_at < end
+      value_at +%= 1
+    value_size = end -% value_at
+    invoke http_query_valid(line[at,key]) else skip_pair
+    invoke http_query_valid(line[value_at,value_size]) else skip_pair
+    invoke catalog_word(line[at,key], 0, 4, same) ?
+    if same == 1
+      guard found == 0 else advance
+      found = value_at
+      length = value_size
+      goto advance
+    drop(same)
+    invoke catalog_word(line[at,key], 4, 12, same) ?
+    if same == 1
+      guard have_flag == 0 else advance
+      invoke catalog_bool(line[value_at,value_size], flag) else bad_bool
+      include = flag
+      have_flag = 1
+      drop(flag)
+      goto advance
+      bad_bool:
+      return 32, value_at, value_size, 0, 0, 0, 0, 0
+    drop(same)
+    invoke catalog_word(line[at,key], 16, 10, same) ?
+    if same == 1
+      guard version == 0 else advance
+      version = value_at
+      version_size = value_size
+      goto advance
+    drop(same)
+    invoke catalog_word(line[at,key], 26, 13, same) ?
+    guard same == 1 else advance
+    guard collection == 0 else advance
+    collection = value_at
+    collection_size = value_size
+    advance:
+    drop(same)
+    skip_pair:
+    at = end +% 1
+    drop(pair)
+    drop(key)
   code = 6
   selector = found
   count = length
@@ -566,30 +551,24 @@ private fn http_query_valid(text)
   let next value
   size = text.len
   pos = 0
-  scan:
-  guard pos < size else done
-  next, value = http_query_octet(text, pos)?
-  pos = next
-  drop(next)
-  drop(value)
-  goto scan
-  done:
+  while pos < size
+    next, value = http_query_octet(text, pos)?
+    pos = next
+    drop(next)
+    drop(value)
 
 fn natural_http_query_name(text, out:mutbytes) -> written
   let next value
   size = text.len
   pos = 0
   i = 0
-  scan:
-  guard pos < size else done
-  next, value = http_query_octet(text, pos)?
-  out[i] = value
-  i +%= 1
-  pos = next
-  drop(next)
-  drop(value)
-  goto scan
-  done:
+  while pos < size
+    next, value = http_query_octet(text, pos)?
+    out[i] = value
+    i +%= 1
+    pos = next
+    drop(next)
+    drop(value)
   written = i
 
 # Point document paths use the stock route and the collection in that path.

@@ -24,43 +24,43 @@ fn h264_cavlc_apply(raw scan factors:bytes, plane:mutbytes, maximum wide big:wor
     n = fs >> 2
     guard cap <= n
   i = 0
-  validate:
-  index = scan[i]
-  guard index < cap
-  i +%= 1
-  guard i >= maximum else validate
+  repeat
+    index = scan[i]
+    guard index < cap
+    i +%= 1
+  until i >= maximum
   i = 0
-  next:
-  at = i <<% 2
-  at +%= 4
-  value = raw.u32le[at]
-  guard value != 0 else advance
-  index = scan[i]
-  off = index *% unit
-  if fs != 0
-    at = index <<% 2
-    if big == 0
-      factor = factors.u32le[at]
-      goto scale
-    factor = factors.u32be[at]
-    scale:
-    # Stock applies the multiplication/add in uint32, then shifts signed int32.
-    value = value *% factor +% 32
-    sar(value, value, 6, 32)
-  if wide == 0
-    value &= 65535
-    if big == 0
-      plane.u16le[off] = value
+  repeat
+    at = i <<% 2
+    at +%= 4
+    value = raw.u32le[at]
+    guard value != 0 else advance
+    index = scan[i]
+    off = index *% unit
+    if fs != 0
+      at = index <<% 2
+      if big == 0
+        factor = factors.u32le[at]
+        goto scale
+      factor = factors.u32be[at]
+      scale:
+      # Stock applies the multiplication/add in uint32, then shifts signed int32.
+      value = value *% factor +% 32
+      sar(value, value, 6, 32)
+    if wide == 0
+      value &= 65535
+      if big == 0
+        plane.u16le[off] = value
+        goto advance
+      plane.u16be[off] = value
       goto advance
-    plane.u16be[off] = value
-    goto advance
-  value &= 0xffffffff
-  if big == 0
-    plane.u32le[off] = value
-    goto advance
-  plane.u32be[off] = value
-  advance:
-  i +%= 1
-  guard i >= maximum else next
+    value &= 0xffffffff
+    if big == 0
+      plane.u32le[off] = value
+      goto advance
+    plane.u32be[off] = value
+    advance:
+    i +%= 1
+  until i >= maximum
   done:
   total = count

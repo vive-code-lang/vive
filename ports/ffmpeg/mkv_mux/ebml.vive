@@ -16,12 +16,12 @@ fn ebml_put_be(dst, edit cursor, width value)
   n = width
   bits = value
   pos = cursor +% width
-  store:
-  pos -%= 1
-  dst[pos] = (bits & 255)
-  bits >>= 8
-  n -%= 1
-  guard n == 0 else store
+  repeat
+    pos -%= 1
+    dst[pos] = (bits & 255)
+    bits >>= 8
+    n -%= 1
+  until n == 0
   cursor +%= width
 
 # size VINTs reserve the all-ones payload for unknown length.

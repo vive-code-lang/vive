@@ -23,15 +23,12 @@ places output:mutbytes
 private fn composite_token(output, at start size) -> next
   i = 0
   pos = at
-  copy:
-  guard i < size else done
-  value = start +% i
-  invoke composite_octet(value) ?
-  output[pos] = value
-  pos +%= 1
-  i +%= 1
-  goto copy
-  done:
+  while i < size
+    value = start +% i
+    invoke composite_octet(value) ?
+    output[pos] = value
+    pos +%= 1
+    i +%= 1
   next = pos
 
 # Child frames come from CIDv1(DAG-CBOR, SHA2-256) of a field block.

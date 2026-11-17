@@ -63,12 +63,9 @@ fn vector_insert_reserved<T>(edit vec, index, take item) ! item
   guard index <= len
   guard len < cap
   pos = index
-  shift:
-  guard pos < len else append
-  buffer.exchange(vec, pos, item) ?
-  pos +%= 1
-  goto shift
-  append:
+  while pos < len
+    buffer.exchange(vec, pos, item) ?
+    pos +%= 1
   buffer.put(vec, item) ?
 
 fn vector_insert<T>(edit vec, index, take item) ! item
