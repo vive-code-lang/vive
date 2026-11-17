@@ -1,0 +1,109 @@
+--- a/configure
++++ b/configure
+@@ -287,4 +287,5 @@
+                            for DNN based filters like sr [no]
+   --enable-libtesseract    enable Tesseract, needed for ocr filter [no]
++  --enable-libvive-x264    enable Surface x264 encoder adapter [no]
+   --enable-libtheora       enable Theora encoding via libtheora [no]
+   --enable-libtls          enable LibreSSL (via libtls), needed for https support
+@@ -2093,4 +2094,5 @@
+     libtensorflow
+     libtesseract
++    libvive_x264
+     libtheora
+     libtls
+@@ -7379,4 +7381,6 @@
+ enabled libtensorflow     && require libtensorflow tensorflow/c/c_api.h TF_Version -ltensorflow
+ enabled libtesseract      && require_pkg_config libtesseract tesseract tesseract/capi.h TessBaseAPICreate
++enabled libvive_x264 && { require libvive_x264 vive_x264.h vive_x264_copy -lvive_x264;
++    avcodec_extralibs="$avcodec_extralibs libvive_x264_extralibs"; }
+ enabled libtheora         && require libtheora theora/theoraenc.h th_info_init -ltheoraenc -ltheoradec -logg
+ enabled libtls            && require_pkg_config libtls libtls tls.h tls_configure &&
+--- a/libavcodec/libx264.c
++++ b/libavcodec/libx264.c
+@@ -128,6 +128,9 @@
+     int mb_info;
+ } X264Context;
+ 
++#if CONFIG_LIBVIVE_X264
++#include <x264/formats.h>
++#else
+ static void X264_log(void *p, int level, const char *fmt, va_list args)
+ {
+     static const int level_map[] = {
+@@ -142,6 +145,7 @@
+ 
+     av_vlog(p, level_map[level], fmt, args);
+ }
++#endif
+ 
+ static void opaque_uninit(X264Opaque *o)
+ {
+@@ -149,6 +153,9 @@
+     memset(o, 0, sizeof(*o));
+ }
+ 
++#if CONFIG_LIBVIVE_X264
++#include <x264/wire.h>
++#else
+ static int encode_nals(AVCodecContext *ctx, AVPacket *pkt,
+                        const x264_nal_t *nals, int nnal)
+ {
+@@ -191,6 +198,7 @@
+ 
+     return 1;
+ }
++#endif
+ 
+ static void reconfig_encoder(AVCodecContext *ctx, const AVFrame *frame)
+ {
+@@ -300,6 +308,7 @@
+     pic->extra_sei.num_payloads = 0;
+ }
+ 
++#if !CONFIG_LIBVIVE_X264
+ static enum AVPixelFormat csp_to_pixfmt(int csp)
+ {
+     switch (csp) {
+@@ -321,6 +330,7 @@
+     };
+     return AV_PIX_FMT_NONE;
+ }
++#endif
+ 
+ static void av_always_inline mbinfo_compute_changed_coords(const AVVideoRect *rect,
+                                                            int *min_x,
+@@ -606,6 +616,9 @@
+     return ret;
+ }
+ 
++#if CONFIG_LIBVIVE_X264
++#include <x264/output.h>
++#else
+ static int X264_frame(AVCodecContext *ctx, AVPacket *pkt, const AVFrame *frame,
+                       int *got_packet)
+ {
+@@ -778,6 +791,7 @@
+ 
+     return 0;
+ }
++#endif
+ 
+ static int parse_opts(AVCodecContext *avctx, const char *opt, const char *param)
+ {
+@@ -840,6 +854,7 @@
+     return 0;
+ }
+ 
++#if !CONFIG_LIBVIVE_X264
+ static int save_sei(AVCodecContext *avctx, x264_nal_t *nal)
+ {
+     X264Context *x4 = avctx->priv_data;
+@@ -978,6 +993,7 @@
+ 
+     return 0;
+ }
++#endif
+ 
+ #define PARSE_X264_OPT(name, var)\
+     if (x4->var && x264_param_parse(&x4->params, name, x4->var) < 0) {\

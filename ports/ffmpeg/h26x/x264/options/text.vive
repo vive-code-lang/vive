@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+arithmetic wrapping
+
+extern c parse_value job key value -> status = ff_vive_xo_parse
+extern c parse_diagnostic job key value kind = ff_vive_xo_parse_diagnostic
+extern c parse_piece job start name_len val_at val_len one -> status = ff_vive_xo_parse_piece
+
+fn x264_parse_option job key value bad_name bad_alloc alloc_supported invalid oom -> result
+  rc = parse_value(job,key,value)?
+  if (rc >> 31) == 0 return rc
+  kind = 2
+  status = invalid
+  if rc == bad_name
+    kind = 0
+  else if alloc_supported != 0 && rc == bad_alloc
+    kind = 1
+    status = oom
+  parse_diagnostic(job,key,value,kind)?
+  return status
+
+# FFmpeg's x264opts scansets admit bare names and empty final fields.
+fn x264_option_string text:bytes job -> status
+  start = 0
+  while start <= text.len
+    finish = start
+    while finish < text.len
+      if text[finish] == 58
+        break
+      finish += 1
+    key = start
+    while key < finish && key-start < 4095
+      if text[key] == 61
+        break
+      key += 1
+    name = key-start
+    at = length = 0
+    implicit = name != 0
+    if name != 0 && key < finish
+      if text[key] == 61 && key+1 < finish
+        at = key+1
+        length = min(4095,finish-at)
+        implicit = 0
+    rc = parse_piece(job,start,name,at,length,implicit)?
+    if (rc >> 31) != 0 return rc
+    start = finish+1
+  return 0

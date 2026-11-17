@@ -1,0 +1,127 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Delayed pictures, packet metadata, flush and ownership. FFmpeg libx264.
+places: word
+arithmetic wrapping
+
+extern c prepare job -> rc = ff_vxo_prepare
+extern c encode job -> rc count = ff_vxo_encode
+extern c recon_format job -> format count = ff_vxo_recon_format
+extern c recon_shape job = ff_vxo_recon_shape
+extern c recon_plane job i = ff_vxo_recon_plane
+extern c recon_writable job -> rc = ff_vxo_recon_writable
+extern c recon_clear job = ff_vxo_recon_clear
+extern c packed job -> rc = ff_vxo_packed
+extern c delayed job -> count = ff_vxo_delayed
+extern c packet_stamp job -> opaque base extent = ff_vxo_stamp
+extern c duration job -> wallclock = ff_vxo_duration
+extern c move_opaque job = ff_vxo_transfer
+extern c release_returned job = ff_vxo_release
+extern c output_type job -> kind = ff_vxo_type
+extern c warning job reason = ff_vxo_warning
+extern c mark_key job = ff_vxo_key
+extern c stats_shape job -> count width height cw ch = ff_vxo_stats_shape
+extern c stats_plane job i chroma width height = ff_vxo_stats_plane
+extern c stats job count type = ff_vxo_stats
+extern c record_prft job wallclock = ff_vxo_prft
+extern c got job result = ff_vxo_got
+extern c opaque_count job -> count = ff_vxo_opaque_count
+extern c clear_opaque job i = ff_vxo_clear_opaque
+extern c saved_size job -> n = ff_vxo_saved_size
+extern c set_saved_size job n = ff_vxo_set_saved_size
+extern c release_sei job = ff_vxo_free_sei
+extern c free_opaque job = ff_vxo_free_opaque
+extern c clean_params job = ff_vxo_clean_params
+extern c is_open job -> open = ff_vxo_open
+extern c close_encoder job = ff_vxo_close
+
+fn x264_lookup pairs:bytes key fallback big -> out
+  for i in 0..(pairs.len / 8)
+    if Word(pairs.u32(big)[i * 8]) == (key & 0xffffffff)
+      return pairs.u32(big)[i * 8 + 4]
+  return fallback
+
+fn x264_encoded job input recon copy psnr external nosys -> result
+  rc = prepare(job)?
+  if rc >> 63 return rc
+  while 1
+    code, count = encode(job)?
+    if code >> 63 return external
+    if count != 0 && recon != 0
+      fmt, planes = recon_format(job)?
+      if fmt >> 63
+        warning job 0 ?
+        return nosys
+      recon_shape job ?
+      for i in 0..planes
+        recon_plane job i ?
+      err = recon_writable(job)?
+      if err >> 63
+        recon_clear job ?
+        return err
+    ret = packed(job)?
+    if ret >> 63 return ret
+    if ret != 0
+      break
+    if input != 0 return 0
+    remaining = delayed(job)?
+    if remaining == 0 return 0
+  ptr, base, extent = packet_stamp(job)?
+  wallclock = 0
+  if ptr >= base && ptr - base < extent
+    wallclock = duration(job)?
+    if copy != 0
+      move_opaque job ?
+    release_returned job ?
+  else
+    warning job 1 ?
+  kind = output_type(job)?
+  if kind == 1 || kind == 2
+    picture = 1
+  else if kind == 3
+    picture = 2
+  else if kind == 4 || kind == 5
+    picture = 3
+  else
+    warning job 2 ?
+    return external
+  mark_key job ?
+  components = 0
+  if psnr
+    components, width, height, cw, ch = stats_shape(job)?
+    for i in 0..components
+      chroma = if i == 0 then 1 else ((1 << cw) * (1 << ch))
+      stats_plane job i chroma width height ?
+  stats job components picture ?
+  if wallclock != 0
+    record_prft job wallclock ?
+  got job 1 ?
+  return 0
+
+private fn reset_opaque job
+  count = opaque_count(job)?
+  for i in 0..count
+    clear_opaque job i ?
+
+fn x264_flush job
+  while 1
+    rc, count = encode(job)?
+    if rc == 0 || (rc >> 63) != 0
+      break
+    remain = delayed(job)?
+    if remain == 0
+      break
+  reset_opaque job ?
+  saved = saved_size(job)?
+  if saved >> 63
+    set_saved_size(job, 0 - saved)?
+
+fn x264_close job cleanup -> result
+  release_sei job ?
+  reset_opaque job ?
+  free_opaque job ?
+  if cleanup
+    clean_params job ?
+  exists = is_open(job)?
+  if exists
+    close_encoder job ?
+  return 0
