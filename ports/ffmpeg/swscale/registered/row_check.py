@@ -35,7 +35,7 @@ def cases():
 
 
 def row_buffers(data, mode):
-    src_bits, dst_bits, ytaps, ctaps, yw, cw, chroma = struct.unpack_from("=7i", data)
+    src_bits, dst_bits, ytaps, ctaps, yw, cw, chroma = struct.unpack_from("<7i", data)
     bytes_ = 2 if dst_bits <= 14 else 4
     at = 28
     for plane, width, taps in (("y", yw, ytaps), ("u", cw, ctaps), ("v", cw, ctaps)):
@@ -51,6 +51,10 @@ def row_buffers(data, mode):
 def policies():
     if platform.machine() in ("x86_64", "AMD64"):
         return ("scalar", "sse2", "ssse3", "sse4", "gather", "no-gather", "native")
+    if platform.machine() == "loongarch64":
+        return ("scalar", "lsx", "native")
+    if platform.machine().startswith(("ppc", "powerpc")):
+        return ("scalar", "altivec", "native")
     return ("scalar", "native")
 
 
@@ -62,7 +66,7 @@ def compare(stock, vive, cpus):
                     for exe in (stock, vive)]
             try:
                 for case in cases():
-                    a, b = (record(proc, case) for proc in pair)
+                    a, b = (record(proc, case, byte_order="<") for proc in pair)
                     if a == b:
                         if a:
                             counts["range" if case[6] else "horizontal"] += 1
@@ -78,7 +82,7 @@ def compare(stock, vive, cpus):
                         i = next(i for i, values in enumerate(zip(left, right)) if values[0] != values[1]) // unit
                         key = (cpu, "range" if case[6] else "horizontal", sb, db, plane, "tail" if i >= width else "active")
                         if key not in mismatches:
-                            t = "h" if unit == 2 else "i"
+                            t = "<h" if unit == 2 else "<i"
                             mismatches[key] = f"{case}; taps={taps}, output[{i}]={struct.unpack_from(t,left,i*unit)[0]} / {struct.unpack_from(t,right,i*unit)[0]}"
             finally:
                 for proc in pair:
@@ -104,4 +108,11 @@ if __name__ == "__main__":
             exe = Path(temp) / name
             probe(build.resolve(), exe, a.cc, link, source=HERE / "row_probe.c")
             pair.append(exe)
-        print(json.dumps(compare(*pair, a.cpu or policies()), indent=2))
+        result = compare(*pair, a.cpu or policies())
+        if platform.machine() == "loongarch64" and "lsx" in result["cpu_dispatch"]:
+            for taps in (4, 8):
+                guard = [subprocess.run([exe, f"guard-lsx-{taps}"]).returncode for exe in pair]
+                if guard != [77, 0]:
+                    raise ValueError(f"LSX {taps}-tap filter guard returned {guard}")
+                result[f"lsx_filter_guard_{taps}"] = guard
+        print(json.dumps(result, indent=2))

@@ -9,7 +9,9 @@ enum ViveHorizontalProfile {
     VIVE_HORIZONTAL_PORTABLE,
     VIVE_HORIZONTAL_NEON,
     VIVE_HORIZONTAL_SSE,
-    VIVE_HORIZONTAL_AVX2
+    VIVE_HORIZONTAL_AVX2,
+    VIVE_HORIZONTAL_ARM32,
+    VIVE_HORIZONTAL_LSX
 };
 
 void ff_vive_sws_select_horizontal(SwsInternal *c, ViveHorizontalFn *slot,

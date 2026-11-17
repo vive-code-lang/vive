@@ -322,25 +322,152 @@
          if ((c->srcBpc == 8) && (c->dstBpc <= 14)) {
 --- a/libswscale/utils.c
 +++ b/libswscale/utils.c
-@@ -1699,8 +1699,10 @@
-                            get_local_pos(c, 0, 0, 0),
-                            get_local_pos(c, 0, 0, 0))) < 0)
-                 goto fail;
-+#if !CONFIG_LIBVIVE_SWSCALE
-             if (ff_shuffle_filter_coefficients(c, c->hLumFilterPos, c->hLumFilterSize, c->hLumFilter, dstW) < 0)
-                 goto nomem;
+@@ -99,7 +99,8 @@
+                                    int filterSize, int16_t *filter,
+                                    int dstW)
+ {
+-#if ARCH_X86_64
++/* Checked horizontal rows consume coefficients in canonical pixel/tap order. */
++#if ARCH_X86_64 && !CONFIG_LIBVIVE_SWSCALE
+     int i, j, k;
+     int cpu_flags = av_get_cpu_flags();
+     if (!filter)
+--- a/libswscale/arm/swscale.c
++++ b/libswscale/arm/swscale.c
+@@ -20,6 +20,9 @@
+ #include "libavutil/attributes.h"
+ #include "libswscale/swscale.h"
+ #include "libswscale/swscale_internal.h"
++#if CONFIG_LIBVIVE_SWSCALE
++#include <swscale_horizontal_dispatch.h>
 +#endif
-             if ((ret = initFilter(&c->hChrFilter, &c->hChrFilterPos,
-                            &c->hChrFilterSize, c->chrXInc,
-                            c->chrSrcW, c->chrDstW, filterAlign, 1 << 14,
-@@ -1710,8 +1712,10 @@
-                            get_local_pos(c, c->chrSrcHSubSample, sws->src_h_chr_pos, 0),
-                            get_local_pos(c, c->chrDstHSubSample, sws->dst_h_chr_pos, 0))) < 0)
-                 goto fail;
-+#if !CONFIG_LIBVIVE_SWSCALE
-             if (ff_shuffle_filter_coefficients(c, c->hChrFilterPos, c->hChrFilterSize, c->hChrFilter, c->chrDstW) < 0)
-                 goto nomem;
+ #include "libavutil/arm/cpu.h"
+ 
+ void ff_hscale_8_to_15_neon(SwsInternal *c, int16_t *dst, int dstW,
+@@ -39,7 +42,12 @@
+             (c->hLumFilterSize % 8) == 0 &&
+             (c->hChrFilterSize % 8) == 0)
+         {
++#if CONFIG_LIBVIVE_SWSCALE
++            ff_vive_sws_select_horizontal(c, &c->hyScale, VIVE_HORIZONTAL_ARM32);
++            c->hcScale = c->hyScale;
++#else
+             c->hyScale = c->hcScale = ff_hscale_8_to_15_neon;
 +#endif
          }
-     } // initialize horizontal stuff
+         if (c->dstBpc == 8) {
+             c->yuv2planeX = ff_yuv2planeX_8_neon;
+--- a/libswscale/loongarch/swscale_init_loongarch.c
++++ b/libswscale/loongarch/swscale_init_loongarch.c
+@@ -22,6 +22,9 @@
+ #include "swscale_loongarch.h"
+ #include "libswscale/swscale_internal.h"
+ #include "libswscale/rgb2rgb.h"
++#if CONFIG_LIBVIVE_SWSCALE
++#include <swscale_horizontal_dispatch.h>
++#endif
+ #include "libavutil/loongarch/cpu.h"
  
+ av_cold void ff_sws_init_range_convert_loongarch(SwsInternal *c)
+@@ -67,6 +70,10 @@
+                                &c->yuv2nv12cX, &c->yuv2packed1,
+                                &c->yuv2packed2, &c->yuv2packedX, &c->yuv2anyX);
+         ff_sws_init_input_lsx(c);
++#if CONFIG_LIBVIVE_SWSCALE
++        ff_vive_sws_select_horizontal(c, &c->hyScale, VIVE_HORIZONTAL_LSX);
++        c->hcScale = c->hyScale;
++#else
+         if (c->srcBpc == 8) {
+             if (c->dstBpc <= 14) {
+                 c->hyScale = c->hcScale = ff_hscale_8_to_15_lsx;
+@@ -77,6 +84,7 @@
+             c->hyScale = c->hcScale = c->dstBpc > 14 ? ff_hscale_16_to_19_lsx
+                                                      : ff_hscale_16_to_15_lsx;
+         }
++#endif
+     }
+ #if HAVE_LASX
+     if (have_lasx(cpu_flags)) {
+@@ -84,6 +92,10 @@
+                                 &c->yuv2nv12cX, &c->yuv2packed1,
+                                 &c->yuv2packed2, &c->yuv2packedX, &c->yuv2anyX);
+         ff_sws_init_input_lasx(c);
++#if CONFIG_LIBVIVE_SWSCALE
++        ff_vive_sws_select_horizontal(c, &c->hyScale, VIVE_HORIZONTAL_PORTABLE);
++        c->hcScale = c->hyScale;
++#else
+         if (c->srcBpc == 8) {
+             if (c->dstBpc <= 14) {
+                 c->hyScale = c->hcScale = ff_hscale_8_to_15_lasx;
+@@ -94,6 +106,7 @@
+             c->hyScale = c->hcScale = c->dstBpc > 14 ? ff_hscale_16_to_19_lasx
+                                                      : ff_hscale_16_to_15_lasx;
+         }
++#endif
+     }
+ #endif // #if HAVE_LASX
+ }
+--- a/libswscale/ppc/swscale_altivec.c
++++ b/libswscale/ppc/swscale_altivec.c
+@@ -26,6 +26,9 @@
+ #include "config.h"
+ #include "libswscale/swscale.h"
+ #include "libswscale/swscale_internal.h"
++#if CONFIG_LIBVIVE_SWSCALE
++#include <swscale_horizontal_dispatch.h>
++#endif
+ #include "libavutil/attributes.h"
+ #include "libavutil/cpu.h"
+ #include "libavutil/intfloat.h"
+@@ -240,7 +243,12 @@
+ 
+ #if HAVE_BIGENDIAN
+     if (c->srcBpc == 8 && c->dstBpc <= 14) {
++#if CONFIG_LIBVIVE_SWSCALE
++        ff_vive_sws_select_horizontal(c, &c->hyScale, VIVE_HORIZONTAL_PORTABLE);
++        c->hcScale = c->hyScale;
++#else
+         c->hyScale = c->hcScale = hScale_real_altivec;
++#endif
+     }
+     if (!is16BPS(dstFormat) && !isNBPS(dstFormat) && !isSemiPlanarYUV(dstFormat) && !isDataInHighBits(dstFormat) &&
+         dstFormat != AV_PIX_FMT_GRAYF32BE && dstFormat != AV_PIX_FMT_GRAYF32LE &&
+--- a/libswscale/ppc/swscale_vsx.c
++++ b/libswscale/ppc/swscale_vsx.c
+@@ -26,6 +26,9 @@
+ #include "config.h"
+ #include "libswscale/swscale.h"
+ #include "libswscale/swscale_internal.h"
++#if CONFIG_LIBVIVE_SWSCALE
++#include <swscale_horizontal_dispatch.h>
++#endif
+ #include "libavutil/attributes.h"
+ #include "libavutil/cpu.h"
+ #include "libavutil/mem_internal.h"
+@@ -2029,7 +2032,12 @@
+ #if !HAVE_BIGENDIAN
+     if (c->srcBpc == 8) {
+         if (c->dstBpc <= 14) {
++#if CONFIG_LIBVIVE_SWSCALE
++            ff_vive_sws_select_horizontal(c, &c->hyScale, VIVE_HORIZONTAL_PORTABLE);
++            c->hcScale = c->hyScale;
++#else
+             c->hyScale = c->hcScale = hScale_real_vsx;
++#endif
+             if (c->opts.flags & SWS_FAST_BILINEAR && c->opts.dst_w >= c->opts.src_w && c->chrDstW >= c->chrSrcW) {
+                 c->hyscale_fast = hyscale_fast_vsx;
+                 c->hcscale_fast = hcscale_fast_vsx;
+@@ -2037,8 +2045,13 @@
+         }
+     } else {
+         if (power8) {
++#if CONFIG_LIBVIVE_SWSCALE
++            ff_vive_sws_select_horizontal(c, &c->hyScale, VIVE_HORIZONTAL_PORTABLE);
++            c->hcScale = c->hyScale;
++#else
+             c->hyScale = c->hcScale = c->dstBpc > 14 ? hScale16To19_vsx
+                                                      : hScale16To15_vsx;
++#endif
+         }
+     }
+     if (!is16BPS(dstFormat) && !isNBPS(dstFormat) && !isSemiPlanarYUV(dstFormat) && !isDataInHighBits(dstFormat) &&

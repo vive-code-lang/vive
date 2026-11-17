@@ -1,11 +1,13 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 /* Compare the intermediates of callbacks chosen by a real SwsContext. The
  * sentinel tail exposes each callback's actual write footprint. */
+#define _GNU_SOURCE
 #include <stdint.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include "libavutil/cpu.h"
+#include "libavutil/intreadwrite.h"
 #include "libavutil/log.h"
 #include "libavutil/mem.h"
 #include "libavutil/pixdesc.h"
@@ -15,6 +17,11 @@ static void cpu_policy(const char *name)
 {
     int caps = av_get_cpu_flags();
     if (!strcmp(name, "scalar")) av_force_cpu_flags(0);
+#if ARCH_LOONGARCH
+    if (!strcmp(name, "lsx")) av_force_cpu_flags(caps & AV_CPU_FLAG_LSX);
+#elif ARCH_PPC
+    if (!strcmp(name, "altivec")) av_force_cpu_flags(caps & AV_CPU_FLAG_ALTIVEC);
+#endif
 #if ARCH_X86
     int base = AV_CPU_FLAG_MMX | AV_CPU_FLAG_MMXEXT | AV_CPU_FLAG_SSE | AV_CPU_FLAG_SSE2;
     if (!strcmp(name, "sse2")) av_force_cpu_flags(caps & base);
@@ -24,6 +31,36 @@ static void cpu_policy(const char *name)
     if (!strcmp(name, "no-gather")) av_force_cpu_flags(caps | AV_CPU_FLAG_SLOW_GATHER);
 #endif
 }
+
+
+#if defined(__linux__) && ARCH_LOONGARCH
+#include "../test_guard.h"
+
+static int lsx_filter_guard(int four)
+{
+    cpu_policy("lsx");
+    int w = four ? 2 : 1;
+    SwsContext *s = sws_getContext(four ? 5 : 8, 8, AV_PIX_FMT_GRAY8, w, 7, AV_PIX_FMT_GRAY8,
+                                  four ? SWS_BICUBIC : SWS_BILINEAR, NULL, NULL, NULL);
+    if (!s) return 2;
+    SwsInternal *c = sws_internal(s);
+    int taps = c->hLumFilterSize;
+    if (taps != (four ? 4 : 8)) return 3;
+    int16_t *old = c->hLumFilter;
+    /* The visible samples plus initFilter's three tail rows. */
+    c->hLumFilter = (int16_t *)sws_test_guarded_end((w + 3) * taps * sizeof(*old));
+    memcpy(c->hLumFilter, old, (w + 3) * taps * sizeof(*old));
+    uint8_t src[64];
+    for (int i = 0; i < 64; i++) src[i] = 41;
+    int16_t dst[16] = {0};
+    c->hyScale(c, dst, w, src, c->hLumFilter, c->hLumFilterPos, taps);
+    for (int i = 0; i < 16; i++)
+        if (dst[i] != (i < w + 3 ? 41 * 128 : 0)) return 4;
+    c->hLumFilter = old;
+    sws_freeContext(s);
+    return 0;
+}
+#endif
 
 static void sample_row(SwsInternal *c, int plane, int mode, int shape, uint8_t *out, uint8_t *second)
 {
@@ -46,7 +83,31 @@ static void sample_row(SwsInternal *c, int plane, int mode, int shape, uint8_t *
             if (bytes == 1) src[x] = value;
             else ((uint16_t *)src)[x] = value;
         }
+#if ARCH_LOONGARCH && !CONFIG_LIBVIVE_SWSCALE
+        int flags = av_get_cpu_flags();
+        int padded = w < 5 && (taps == 4 || taps == 8) &&
+                     (flags & AV_CPU_FLAG_LSX) && !(flags & AV_CPU_FLAG_LASX);
+        int16_t weight_buf[8 * 8];
+        int32_t position_buf[8];
+        if (padded) {
+            /* Stock issues eight lanes, while initFilter owns w+3 rows.
+             * Preserve those real rows and supply backing for its overread. */
+            for (int i = 0; i < 8; i++) {
+                int at = FFMIN(i, w + 2);
+                memcpy(weight_buf + i*taps, weights + at*taps, taps * sizeof(*weights));
+                position_buf[i] = positions[at];
+            }
+            weights = weight_buf;
+            positions = position_buf;
+        }
+#endif
         (plane ? c->hcScale : c->hyScale)(c, (int16_t *)out, w, src, weights, positions, taps);
+#if ARCH_LOONGARCH && !CONFIG_LIBVIVE_SWSCALE
+        if (padded) {
+            int elem = c->dstBpc <= 14 ? 2 : 4;
+            memset(out + (w + 3) * elem, 0xa5, (5 - w) * elem);
+        }
+#endif
         av_free(src);
     } else {
         int bytes = c->dstBpc <= 14 ? 2 : 4;
@@ -78,15 +139,28 @@ static void run(const char *sf, const char *df, int sw, int dw, int flags, int f
     const int chroma = mode == 0 ? c->hChrFilter && c->hcScale : c->chrConvertRange != NULL;
     size_t size = 7 * sizeof(int) + (size_t)(dw + 32) * bytes;
     if (chroma) size += (size_t)(c->chrDstW + 32) * bytes * (mode == 1 ? 2 : 1);
-    uint64_t record = size;
+    uint8_t header[36];
+    AV_WL64(header, size);
     int fields[] = {c->srcBpc, c->dstBpc, c->hLumFilterSize, c->hChrFilterSize, dw, c->chrDstW, chroma};
-    fwrite(&record, 8, 1, stdout); fwrite(fields, sizeof(fields), 1, stdout);
+    for (int i = 0; i < 7; i++) AV_WL32(header + 8 + 4*i, fields[i]);
+    fwrite(header, sizeof(header), 1, stdout);
     for (int p = 0; p <= chroma; p++) {
         size_t n = (size_t)((p ? c->chrDstW : dw) + 32) * bytes;
         uint8_t *a = av_malloc(n), *b = av_malloc(n);
         if (!a || !b) abort();
         memset(a, 0xa5, n); memset(b, 0x96, n);
         sample_row(c, p, mode, shape, a, b);
+#if HAVE_BIGENDIAN
+        for (size_t i = 0; i < n; i += bytes) {
+            if (bytes == 2) {
+                AV_WL16(a + i, AV_RN16(a + i));
+                AV_WL16(b + i, AV_RN16(b + i));
+            } else {
+                AV_WL32(a + i, AV_RN32(a + i));
+                AV_WL32(b + i, AV_RN32(b + i));
+            }
+        }
+#endif
         fwrite(a, 1, n, stdout);
         if (p && mode) fwrite(b, 1, n, stdout);
         av_free(a); av_free(b);
@@ -97,6 +171,10 @@ static void run(const char *sf, const char *df, int sw, int dw, int flags, int f
 int main(int argc, char **argv)
 {
     if (argc != 2) return 1;
+#if defined(__linux__) && ARCH_LOONGARCH
+    if (!strcmp(argv[1], "guard-lsx-4")) return lsx_filter_guard(1);
+    if (!strcmp(argv[1], "guard-lsx-8")) return lsx_filter_guard(0);
+#endif
     cpu_policy(argv[1]); av_log_set_level(AV_LOG_ERROR);
     char sf[48], df[48];
     int sw, dw, flags, full, mode, shape;
