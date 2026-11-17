@@ -1,0 +1,18 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg's raw G.728 audio stream and packet callbacks.
+places: word
+arithmetic wrapping
+
+extern c stream ctx rate bits_per_second align channels timestamp_bits -> status = ff_vive_g728_stream
+extern c read job requested -> status size flags = ff_vive_g728_read
+
+namespace g728_format
+
+fn header ctx -> status
+  invoke stream ctx 8000 16000 5 1 64 status ?
+
+fn packet job corrupt -> status flags duration
+  invoke read job 1020 rc size incoming ?
+  flags = incoming & (corrupt ^ 0xffffffffffffffff)
+  duration = (size / 5) * 20
+  return rc, flags, duration
