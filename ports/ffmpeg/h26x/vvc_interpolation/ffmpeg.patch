@@ -1,0 +1,192 @@
+--- a/configure
++++ b/configure
+@@ -240,2 +240,3 @@
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-vvc-interpolation enable Surface VVC unscaled fractional-pixel prediction [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+@@ -2052,2 +2053,3 @@
+     libglslang
++    libvive_vvc_interpolation
+     libgme
+@@ -7276,2 +7278,4 @@
+ fi
++enabled libvive_vvc_interpolation && { require libvive_vvc_interpolation vvc_interpolation.h vive_vvc_fir_windows -lvive_vvc_interpolation;
++    avcodec_extralibs="$avcodec_extralibs libvive_vvc_interpolation_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+--- a/libavcodec/h26x/h2656_inter_template.c
++++ b/libavcodec/h26x/h2656_inter_template.c
+@@ -27,62 +27,4 @@
+ #define LUMA_EXTRA              7
+ 
+-static void FUNC(put_pixels)(int16_t *dst,
+-    const uint8_t *_src, const ptrdiff_t _src_stride,
+-    const int height, const int8_t *hf, const int8_t *vf, const int width)
+-{
+-    const pixel *src            = (const pixel *)_src;
+-    const ptrdiff_t src_stride  = _src_stride / sizeof(pixel);
+-
+-    for (int y = 0; y < height; y++) {
+-        for (int x = 0; x < width; x++)
+-            dst[x] = src[x] << (14 - BIT_DEPTH);
+-        src += src_stride;
+-        dst += MAX_PB_SIZE;
+-    }
+-}
+-
+-static void FUNC(put_uni_pixels)(uint8_t *_dst, const ptrdiff_t _dst_stride,
+-    const uint8_t *_src, const ptrdiff_t _src_stride, const int height,
+-     const int8_t *hf, const int8_t *vf, const int width)
+-{
+-    const pixel *src            = (const pixel *)_src;
+-    pixel *dst                  = (pixel *)_dst;
+-    const ptrdiff_t src_stride  = _src_stride / sizeof(pixel);
+-    const ptrdiff_t dst_stride  = _dst_stride / sizeof(pixel);
+-
+-    for (int y = 0; y < height; y++) {
+-        memcpy(dst, src, width * sizeof(pixel));
+-        src += src_stride;
+-        dst += dst_stride;
+-    }
+-}
+-
+-static void FUNC(put_uni_w_pixels)(uint8_t *_dst, const ptrdiff_t _dst_stride,
+-    const uint8_t *_src, const ptrdiff_t _src_stride, const int height,
+-    const int denom, const int wx, const int _ox,  const int8_t *hf, const int8_t *vf,
+-    const int width)
+-{
+-    const pixel *src            = (const pixel *)_src;
+-    pixel *dst                  = (pixel *)_dst;
+-    const ptrdiff_t src_stride  = _src_stride / sizeof(pixel);
+-    const ptrdiff_t dst_stride  = _dst_stride / sizeof(pixel);
+-    const int shift             = denom + 14 - BIT_DEPTH;
+-#if BIT_DEPTH < 14
+-    const int offset            = 1 << (shift - 1);
+-#else
+-    const int offset            = 0;
+-#endif
+-    const int ox                = _ox * (1 << (BIT_DEPTH - 8));
+-
+-    for (int y = 0; y < height; y++) {
+-        for (int x = 0; x < width; x++) {
+-            const int v = (src[x] << (14 - BIT_DEPTH));
+-            dst[x] = av_clip_pixel(((v * wx + offset) >> shift) + ox);
+-        }
+-        src += src_stride;
+-        dst += dst_stride;
+-    }
+-}
+-
+ #define LUMA_FILTER(src, stride)                                               \
+     (filter[0] * src[x - 3 * stride] +                                         \
+@@ -95,4 +37,69 @@
+      filter[7] * src[x + 4 * stride])
+ 
++#define CHROMA_FILTER(src, stride)                                             \
++    (filter[0] * src[x - stride] +                                             \
++     filter[1] * src[x]          +                                             \
++     filter[2] * src[x + stride] +                                             \
++     filter[3] * src[x + 2 * stride])
++
++#ifndef H26X_FILTERS_ONLY
++static void FUNC(put_pixels)(int16_t *dst,
++    const uint8_t *_src, const ptrdiff_t _src_stride,
++    const int height, const int8_t *hf, const int8_t *vf, const int width)
++{
++    const pixel *src            = (const pixel *)_src;
++    const ptrdiff_t src_stride  = _src_stride / sizeof(pixel);
++
++    for (int y = 0; y < height; y++) {
++        for (int x = 0; x < width; x++)
++            dst[x] = src[x] << (14 - BIT_DEPTH);
++        src += src_stride;
++        dst += MAX_PB_SIZE;
++    }
++}
++
++static void FUNC(put_uni_pixels)(uint8_t *_dst, const ptrdiff_t _dst_stride,
++    const uint8_t *_src, const ptrdiff_t _src_stride, const int height,
++     const int8_t *hf, const int8_t *vf, const int width)
++{
++    const pixel *src            = (const pixel *)_src;
++    pixel *dst                  = (pixel *)_dst;
++    const ptrdiff_t src_stride  = _src_stride / sizeof(pixel);
++    const ptrdiff_t dst_stride  = _dst_stride / sizeof(pixel);
++
++    for (int y = 0; y < height; y++) {
++        memcpy(dst, src, width * sizeof(pixel));
++        src += src_stride;
++        dst += dst_stride;
++    }
++}
++
++static void FUNC(put_uni_w_pixels)(uint8_t *_dst, const ptrdiff_t _dst_stride,
++    const uint8_t *_src, const ptrdiff_t _src_stride, const int height,
++    const int denom, const int wx, const int _ox,  const int8_t *hf, const int8_t *vf,
++    const int width)
++{
++    const pixel *src            = (const pixel *)_src;
++    pixel *dst                  = (pixel *)_dst;
++    const ptrdiff_t src_stride  = _src_stride / sizeof(pixel);
++    const ptrdiff_t dst_stride  = _dst_stride / sizeof(pixel);
++    const int shift             = denom + 14 - BIT_DEPTH;
++#if BIT_DEPTH < 14
++    const int offset            = 1 << (shift - 1);
++#else
++    const int offset            = 0;
++#endif
++    const int ox                = _ox * (1 << (BIT_DEPTH - 8));
++
++    for (int y = 0; y < height; y++) {
++        for (int x = 0; x < width; x++) {
++            const int v = (src[x] << (14 - BIT_DEPTH));
++            dst[x] = av_clip_pixel(((v * wx + offset) >> shift) + ox);
++        }
++        src += src_stride;
++        dst += dst_stride;
++    }
++}
++
+ static void FUNC(put_luma_h)(int16_t *dst, const uint8_t *_src, const ptrdiff_t _src_stride,
+     const int height, const int8_t *hf, const int8_t *vf, const int width)
+@@ -334,10 +341,4 @@
+ }
+ 
+-#define CHROMA_FILTER(src, stride)                                             \
+-    (filter[0] * src[x - stride] +                                             \
+-     filter[1] * src[x]          +                                             \
+-     filter[2] * src[x + stride] +                                             \
+-     filter[3] * src[x + 2 * stride])
+-
+ static void FUNC(put_chroma_h)(int16_t *dst, const uint8_t *_src, const ptrdiff_t _src_stride,
+     const int height, const int8_t *hf, const int8_t *vf, const int width)
+@@ -576,2 +577,4 @@
+     }
+ }
++
++#endif
+--- a/libavcodec/vvc/inter_template.c
++++ b/libavcodec/vvc/inter_template.c
+@@ -21,5 +21,12 @@
+  */
+ 
++#if CONFIG_LIBVIVE_VVC_INTERPOLATION
++#define H26X_FILTERS_ONLY
++#endif
+ #include "libavcodec/h26x/h2656_inter_template.c"
++#if CONFIG_LIBVIVE_VVC_INTERPOLATION
++#undef H26X_FILTERS_ONLY
++#include <vvc_fir_callbacks.h>
++#endif
+ #include "libavutil/imgutils.h"
+ 
+@@ -598,6 +605,10 @@
+ static void FUNC(ff_vvc_inter_dsp_init)(VVCInterDSPContext *const inter)
+ {
++#if CONFIG_LIBVIVE_VVC_INTERPOLATION
++    FUNC(vvc_fir_install)(inter);
++#else
+     FUNCS(LUMA, luma);
+     FUNCS(CHROMA, chroma);
++#endif
+ 
+     for (int i = 0; i < FF_ARRAY_ELEMS(inter->put_scaled[LUMA]); i++) {
