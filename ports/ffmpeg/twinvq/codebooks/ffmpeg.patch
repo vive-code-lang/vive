@@ -1,0 +1,150 @@
+--- a/configure
++++ b/configure
+@@ -235,6 +235,7 @@
+   --enable-libflite        enable flite (voice synthesis) support via libflite [no]
+   --enable-libfontconfig   enable libfontconfig, useful for drawtext filter [no]
+   --enable-libfreetype     enable libfreetype, needed for drawtext filter [no]
++  --enable-libvive-twinvq-codebooks use checked TwinVQ and MetaSound tables [no]
+   --enable-libfribidi      enable libfribidi, improves drawtext filter [no]
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
+@@ -2047,6 +2048,7 @@
+     libflite
+     libfontconfig
+     libfreetype
++    libvive_twinvq_codebooks
+     libfribidi
+     libharfbuzz
+     libglslang
+@@ -7262,6 +7264,7 @@
+ enabled fontconfig        && enable libfontconfig
+ enabled libfontconfig     && require_pkg_config libfontconfig fontconfig "fontconfig/fontconfig.h" FcInit
+ enabled libfreetype       && require_pkg_config libfreetype freetype2 "ft2build.h FT_FREETYPE_H" FT_Init_FreeType
++enabled libvive_twinvq_codebooks && require_headers twinvq_codebooks/metasound_data_0.h
+ enabled libfribidi        && require_pkg_config libfribidi fribidi fribidi.h fribidi_version_info
+ enabled libharfbuzz       && require_pkg_config libharfbuzz harfbuzz hb.h hb_buffer_create
+ if enabled libglslang; then
+--- a/libavcodec/metasound_data.h
++++ b/libavcodec/metasound_data.h
+@@ -22,8 +22,12 @@
+ #ifndef AVCODEC_METASOUND_DATA_H
+ #define AVCODEC_METASOUND_DATA_H
+ 
++#include "config.h"
+ #include "twinvq.h"
+ 
++#if CONFIG_LIBVIVE_TWINVQ_CODEBOOKS
++#include <twinvq_codebooks/metasound_data_0.h>
++#else
+ static const int16_t cb0806sl0[] = {
+       -417,   -225,    -84,     16,   -106,    -34,   -246,   -164,
+        112,     48,    -47,     36,    -65,    -68,   -172,  -1655,
+@@ -13810,17 +13814,26 @@
+      9, 10, 11,  11,  13,  14,  16,  17, 19, 22, 25, 29, 33, 39, 46, 54,
+     64, 79, 98, 123, 161, 220, 320, 512,
+ };
++#endif
+ 
+ #define bark_tab_m22_512 bark_tab_m44_512 /* Both tables are identical */
++#if CONFIG_LIBVIVE_TWINVQ_CODEBOOKS
++#include <twinvq_codebooks/metasound_data_1.h>
++#else
+ static const uint16_t bark_tab_m44_512[] = {
+      3,  2,  3,   3,  3,  4,  3,  5,  4,  6,  7,  8, 10, 14, 18, 25,
+     36, 55, 95, 208,
+ };
++#endif
+ 
+ #define bark_tab_s22_128 bark_tab_s44_128 /* Both tables are identical */
++#if CONFIG_LIBVIVE_TWINVQ_CODEBOOKS
++#include <twinvq_codebooks/metasound_data_2.h>
++#else
+ static const uint16_t bark_tab_s44_128[] = {
+     1, 2, 1, 2, 3, 4, 6, 10, 23, 76
+ };
++#endif
+ 
+ static const TwinVQModeTab metasound_mode0806 = {
+     {
+--- a/libavcodec/metasound_twinvq_data.h
++++ b/libavcodec/metasound_twinvq_data.h
+@@ -22,8 +22,12 @@
+ #ifndef AVCODEC_METASOUND_TWINVQ_DATA_H
+ #define AVCODEC_METASOUND_TWINVQ_DATA_H
+ 
++#include "config.h"
+ #include "twinvq.h"
+ 
++#if CONFIG_LIBVIVE_TWINVQ_CODEBOOKS
++#include <twinvq_codebooks/metasound_twinvq_data_0.h>
++#else
+ const float ff_metasound_lsp8[] = {
+      0.2702,  0.5096,  0.6437,  0.7672,  0.9639,  1.0696,  1.2625,  1.5789,
+      1.9285,  2.2383,  2.5129,  2.8470,  0.1740,  0.3677,  0.6082,  0.8387,
+@@ -810,5 +814,6 @@
+      0.1667,  0.1826,  0.2067,  0.2031,  0.1734,  0.1534,  0.1415,  0.1761,
+      0.1897,  0.1772,  0.1651,  0.1247,  0.1041,  0.1231,  0.1809,  0.2234,
+ };
++#endif
+ 
+ #endif /* AVCODEC_METASOUND_TWINVQ_DATA_H */
+--- a/libavcodec/twinvq_data.h
++++ b/libavcodec/twinvq_data.h
+@@ -22,6 +22,7 @@
+ #ifndef AVCODEC_TWINVQ_DATA_H
+ #define AVCODEC_TWINVQ_DATA_H
+ 
++#include "config.h"
+ #include <stddef.h>
+ #include <stdint.h>
+ 
+@@ -38,6 +39,9 @@
+  *
+  * for some slightly nonconventional bark-scale function
+  */
++#if CONFIG_LIBVIVE_TWINVQ_CODEBOOKS
++#include <twinvq_codebooks/twinvq_data_0.h>
++#else
+ static const uint16_t bark_tab_l08_512[] = {
+      7,  8,  7,  8,  8,  8,  8,  8,  8,  9,
+      9, 10, 10, 11, 11, 12, 12, 14, 15, 16,
+@@ -126,6 +130,7 @@
+ static const uint16_t bark_tab_s44_128[] = {
+     1, 2, 1, 2, 3, 4, 6, 10, 23, 76
+ };
++#endif
+ 
+ /**
+  * TwinVQ codebooks. They are coded in a struct so we can use code such as
+@@ -229,6 +234,9 @@
+     int16_t cb4448s0[960];
+     int16_t cb4448s1[960];
+ } tab = {
++#if CONFIG_LIBVIVE_TWINVQ_CODEBOOKS
++#include <twinvq_codebooks/twinvq_members.h>
++#else
+ .cb0808l0 = {
+     96, -12592, -12443,    425,    182,   -456,   -341,   -843,
+    615,    689,    982,   1470,   -518,    231,   -538,    282,
+@@ -10197,9 +10205,13 @@
+  0.4978,  0.4988,  0.4969,  0.4997,  0.4957,  0.4985,  0.4970,  0.4978,
+  0.4938,  0.4951,  0.4994,  0.4971,  0.4981,  0.4983,  0.4967,  0.4789
+ },
++#endif
+ 
+ };
+ 
++#if CONFIG_LIBVIVE_TWINVQ_CODEBOOKS
++#include <twinvq_codebooks/twinvq_data_1.h>
++#else
+ static const uint8_t tab7[][35] = {
+     { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+       0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 1,
+@@ -10339,6 +10351,7 @@
+     { 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0 },
+     { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 1 },
+ };
++#endif
+ 
+ static const struct {
+     int size;
