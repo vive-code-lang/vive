@@ -9,6 +9,7 @@ namespace Vive.Surface.Elaboration
 
 private structure Snapshot where
   signatures : Std.HashMap String Signature
+  templates : Std.HashMap String NumericTemplate := {}
   types : TypeEnv
   locals : Std.HashMap String Var := {}
   parents : Array Variable
@@ -96,6 +97,12 @@ private partial def probe (expr : Expr) (expected : Option Var := none) (deferTa
     if (env.domain ty).isSome then
       for a in args do discard <| probe a
       return ← attach (← cell (some ty)) expected
+    if (← get).templates.contains n.text then
+      -- Discovery only propagates context; real Solve checks arity, kind and
+      -- conflicts. Never reuse another call's cell or an ordinary signature.
+      let v ← attach (← cell) expected
+      for a in args do discard <| probe a (some v) true
+      return v
     if let some f := (← get).signatures[n.text]? then
       for (a,(_,v,_)) in args.zip f.params do discard <| probe a (some v) true
       return ← attach (← cell (some f.result)) expected
@@ -192,7 +199,7 @@ def privateInputs (decls : Array Decl) : Solve Unit := do
       let some f := q.signatures[d.name.text]? | continue
       for (name,v,_) in f.params do modify fun st => {st with locals := st.locals.insert name.text v}
       scan body (← cell (some f.result))
-  let start : Snapshot := {signatures := q.signatures,types := q.env,parents := q.parents,tags := q.tags,
+  let start : Snapshot := {signatures := q.signatures,templates := q.templates,types := q.env,parents := q.parents,tags := q.tags,
                            observable := Array.replicate q.parents.size true,dependencies := Array.replicate q.parents.size {},
                            todo := List.range decls.size,scheduled := Array.replicate decls.size true}
   let (_,st) := run.run start

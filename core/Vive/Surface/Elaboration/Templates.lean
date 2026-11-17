@@ -1,0 +1,137 @@
+-- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
+import Vive.Surface.Elaboration.Solver
+import Vive.Surface.Resolve.Rewrite
+
+namespace Vive.Surface.Elaboration.Templates
+
+/-- Limits bound requested closed code, independently of later emission budgets. -/
+def perTemplate := 16
+def perGraph := 64
+def clonedNodes := 16384
+def requests := 4096
+
+structure Shape where
+  nodes : Nat := 0
+  calls : Array String := #[]
+  deriving Inhabited
+
+mutual
+  private partial def expression (path binder : String) (e : Expr) : Except String Shape := do
+    match e with
+    | .literal .. | .boolean .. | .name _ => return ⟨1,#[]⟩
+    | .unary _ a =>
+      let s ← expression path binder a
+      return {s with nodes := s.nodes+1}
+    | .binary _ a b =>
+      let l ← expression path binder a; let r ← expression path binder b
+      return ⟨1+l.nodes+r.nodes,l.calls++r.calls⟩
+    | .call t args =>
+      let mut s : Shape := ⟨1,if t.text == binder then #[] else #[t.text]⟩
+      for arg in args do
+        let a ← expression path binder arg
+        s := ⟨s.nodes+a.nodes,s.calls++a.calls⟩
+      return s
+    | _ => failAt path e.site "S_UNSUPPORTED" "numeric templates require pure scalar expressions"
+  private partial def statements (path binder : String) (body : Array Stmt) : Except String Shape := do
+    let mut s : Shape := {}
+    for stmt in body do
+      let x ← match stmt with
+        | .bind _ _ e | .assign _ e => expression path binder e
+        | .ret _ (some e) => expression path binder e
+        | .branch e yes no => do
+          let c ← expression path binder e
+          let a ← statements path binder yes; let b ← statements path binder no
+          pure ⟨c.nodes+a.nodes+b.nodes,c.calls++a.calls++b.calls⟩
+        | .loop e b | .count _ e b => do
+          let c ← expression path binder e; let a ← statements path binder b
+          pure ⟨c.nodes+a.nodes,c.calls++a.calls⟩
+        | .transfer _ => pure ⟨0,#[]⟩
+        | _ => failAt path stmt.site "S_UNSUPPORTED" "numeric templates require ordinary scalar statements"
+      s := ⟨s.nodes+1+x.nodes,s.calls++x.calls⟩
+    return s
+end
+
+def shape (template : NumericTemplate) : Except String Shape := do
+  let .function fn := template.decl.value
+    | failAt template.path template.binder.toSite "S_UNSUPPORTED" "expected a numeric template definition"
+  let .statements body := fn.body
+    | failAt template.path template.binder.toSite "S_UNSUPPORTED" "numeric templates require an ordinary Source body"
+  let s ← statements template.path template.binder.text body
+  return {s with nodes := s.nodes+fn.params.size+1}
+
+def collect (sources : Array (String × ParsedModule)) : Except String (Std.HashMap String NumericTemplate) := do
+  let mut templates := {}
+  for (path,m) in sources do
+    for decl in m.declarations do
+      let .function fn := decl.value | continue
+      let some binder := fn.typeParameters[0]? | continue
+      unless fn.typeParameters.size == 1 && !decl.isPublic && fn.effects.isNone &&
+          (fn.result matches some (.named _)) && (fn.body matches .statements _) &&
+          fn.params.all (fun p => p.mode == .value && p.type.any (fun t => match t with
+            | .named n => n.text == binder.text | _ => false)) do
+        failAt path binder.toSite "S_UNSUPPORTED" "numeric templates require one private numeric binder and exact value contracts"
+      unless fn.result.any (fun t => match t with | .named n => n.text == binder.text | _ => false) do
+        failAt path binder.toSite "S_UNSUPPORTED" "numeric template result must be its type parameter"
+      let template : NumericTemplate := ⟨path,decl,binder,fn.params.size⟩
+      discard <| shape template
+      templates := templates.insert decl.name.text template
+  -- Instantiation cannot retroactively choose monomorphic helper contracts.
+  -- Direct ordinary callees must already have explicit argument contracts.
+  let mut definitions : Std.HashMap String FunctionDecl := {}
+  for (_,m) in sources do
+    for d in m.declarations do
+      if let .function fn := d.value then definitions := definitions.insert d.name.text fn
+  for (_,template) in templates do
+    for name in (← shape template).calls do
+      if templates.contains name then continue
+      if let some fn := definitions[name]? then
+        unless fn.params.all (·.type.isSome) do
+          failAt template.path template.binder.toSite "S_SIGNATURE" "numeric template callees require explicit parameter contracts"
+  return templates
+
+private def substitute (binder : String) (argument : Ty) (t : Token) : Token :=
+  if t.text == binder then {t with text := argument.spelling,constructorName := none} else t
+
+private def typeRef (binder : String) (argument : Ty) : TypeRef → TypeRef
+  | .named n => .named (substitute binder argument n)
+  | .result a b => .result (substitute binder argument a) (substitute binder argument b)
+  | t => t
+
+/-- A closed instance preserves authored sites; only lexical type references change. -/
+def instantiate (template : NumericTemplate) (argument : Ty) (name : String) : Except String Decl := do
+  let .function fn := template.decl.value | unreachable!
+  let .statements body := fn.body | unreachable!
+  let replace := substitute template.binder.text argument
+  let rewrite : NameRewrite := {
+    call := fun t => pure (replace t)
+    annotation := fun t => pure (replace t)
+  }
+  let body ← body.mapM rewrite.stmt
+  let fn := {fn with
+    typeParameters := #[]
+    params := fn.params.map (fun p => {p with type := p.type.map (typeRef template.binder.text argument)})
+    result := fn.result.map (typeRef template.binder.text argument)
+    body := .statements body}
+  return {template.decl with name := {template.decl.name with text := name},value := .function fn,isPublic := false}
+
+/-- Only closed scalar Source callees may be reached from a template body. Caller
+    actuals remain governed by the ordinary caller's effects and evaluation order. -/
+def checkPure (env : TypeEnv) (functions : Array CheckedFunction) (instances : Std.HashSet String) : Except String Unit := do
+  let index := functions.foldl (fun a f => a.insert f.decl.name.text f) ({} : Std.HashMap String CheckedFunction)
+  let mut seen : Std.HashSet String := {}
+  let mut pending := instances.toList
+  while !pending.isEmpty do
+    let name := pending.head!; pending := pending.tail!
+    if seen.contains name then continue
+    seen := seen.insert name
+    let some f := index[name]? | throw s!"missing checked template callee {name}"
+    unless f.effects.isEmpty && (f.decl.value matches .function {body := .statements _,..}) &&
+        env.isScalar f.result && f.params.all (fun p => env.isScalar p.2) &&
+        f.exprs.fold (fun ok _ info => ok && env.isScalar info.type) true do
+      failAt f.path f.decl.name.toSite "S_UNSUPPORTED" "numeric template bodies require pure scalar Source callees"
+    for callee in f.calls do
+      unless index.contains callee do
+        failAt f.path f.decl.name.toSite "S_UNSUPPORTED" "numeric template bodies cannot call an external provider"
+      pending := callee :: pending
+
+end Vive.Surface.Elaboration.Templates

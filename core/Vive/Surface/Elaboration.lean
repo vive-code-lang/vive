@@ -3,6 +3,7 @@ import Vive.Surface.Elaboration.Constants
 import Vive.Surface.Elaboration.Environment
 import Vive.Surface.Elaboration.PrivateInputs
 import Vive.Surface.Elaboration.Patterns
+import Vive.Surface.Elaboration.Templates
 import Vive.Surface.Ownership.Model
 
 namespace Vive.Surface.Elaboration
@@ -91,6 +92,7 @@ private def infer (w : Work) : Solve Inferred := do
   let f := (← get).signatures.get! w.decl.name.text
   modify fun q => {q with path := w.path,heads := w.heads,locals := {},scope := {},exprs := {},bindings := {},origins := {},
                           stored := {},synthetic := {},calls := {},inside := 0,result := f.result,task := false,hasPattern := false,
+                          functionName := w.decl.name.text,
                           markedScope := false,propagation := none,rhs := none}
   for (name,v,_) in f.params do bind name v false true
   match w.function.body with
@@ -184,16 +186,18 @@ private def solveConstraints : Solve Unit := do
 structure BodyChecker where
   private problem : Problem
 
-private def prepare (work : Array Work) (env : TypeEnv) (externalNames : Std.HashSet String) : Except String BodyChecker := do
+private def prepare (work : Array Work) (env : TypeEnv) (externalNames : Std.HashSet String)
+    (templates : Std.HashMap String NumericTemplate := {}) : Except String BodyChecker := do
   let tags := env.sums.fold (fun s _ rows => rows.foldl (fun s row => s.insert row.1) s)
     (Std.HashSet.ofList ["Ok","Err"])
-  return ⟨(← Pass.finish (signatures work) {env,tags,externalNames}).2⟩
+  return ⟨(← Pass.finish (signatures work) {env,tags,externalNames,templates}).2⟩
 
 private def workList (sources : Array (String × ParsedModule)) := Id.run do
   let mut work := #[]
   for (path,m) in sources do
     for d in m.declarations do
-      if let .function f := d.value then work := work.push (⟨path,d,f,m.statementHeads⟩ : Work)
+      if let .function f := d.value then
+        if f.typeParameters.isEmpty then work := work.push (⟨path,d,f,m.statementHeads⟩ : Work)
   return work
 
 /-- A frame has already supplied the type of every parameter, including those
@@ -234,15 +238,75 @@ private def assemble (env : TypeEnv) (functions : Array CheckedFunction) : Excep
   return ⟨types,functions⟩
 
 def checkPrepared (sources : Array (String × ParsedModule)) (env : TypeEnv) (externalNames : Std.HashSet String := {}) : Except String CheckedModule := do
+  let templates ← Templates.collect sources
   let work := workList sources
-  let checker ← prepare work env externalNames
+  let checker ← prepare work env externalNames templates
   let run := do
     privateInputs (work.map (·.decl))
-    let rows ← work.mapM infer
+    let mut rows ← work.mapM infer
+    -- Original callable identities bound the graph before any closed expansion.
+    if !templates.isEmpty then
+      let mut graph := rows.map fun row => (⟨row.work.path,row.work.decl.name,row.calls⟩ : CallSite)
+      for (_,template) in templates do
+        let shape ← liftM <| Templates.shape template
+        graph := graph.push ⟨template.path,template.decl.name,shape.calls⟩
+      liftM <| validateCalls graph
     solveConstraints
-    rows.mapM finish
-  let (functions,_) ← Pass.finish run checker.problem
-  assemble env functions
+    let mut instances : Std.HashMap (String × Ty) String := {}
+    let mut origins : Std.HashMap String TemplateOrigin := {}
+    let mut counts : Std.HashMap String Nat := {}
+    let mut target : Std.HashMap String (SiteMap String) := {}
+    let mut cost := 0
+    let mut cursor := 0
+    while cursor < (← get).templateCalls.size do
+      let request := (← get).templateCalls[cursor]!
+      cursor := cursor+1
+      if cursor > Templates.requests then
+        liftM <| failAt request.path request.site "S_LIMIT" "numeric template requests exceed 4096"
+      modify fun q => {q with path := request.path}
+      let argument ← known request.site request.variable "unresolved numeric template argument; add a concrete context"
+      let template := templates.get! request.template.text
+      let key := (request.template.text,argument)
+      let name ← if let some name := instances[key]? then pure name else do
+        if counts.getD key.1 0 >= Templates.perTemplate || instances.size >= Templates.perGraph then
+          liftM <| failAt request.path request.site "S_LIMIT" "numeric template instances exceed 16 per template or 64 per graph"
+        let shape ← liftM <| Templates.shape template
+        if cost+shape.nodes > Templates.clonedNodes then
+          liftM <| failAt request.path request.site "S_LIMIT" "numeric template cloned syntax exceeds 16384 nodes"
+        cost := cost+shape.nodes
+        let name := key.1 ++ "$instance" ++ toString instances.size
+        let decl ← liftM <| Templates.instantiate template argument name
+        let .function fn := decl.value | unreachable!
+        let heads := sources.findSome? fun (path,m) => if path == template.path then some m.statementHeads else none
+        let w : Work := ⟨template.path,decl,fn,heads.getD {}⟩
+        let signature ← formals w
+        modify fun q => {q with signatures := q.signatures.insert name signature}
+        rows := rows.push (← infer w)
+        solveConstraints
+        instances := instances.insert key name
+        counts := counts.insert key.1 (counts.getD key.1 0+1)
+        origins := origins.insert name {declaration := key.1,binder := template.binder.text,argument}
+        pure name
+      let origin := origins.get! name
+      origins := origins.insert name {origin with requests := origin.requests.push ⟨request.functionName,request.path,request.site⟩}
+      target := target.alter request.functionName fun found => some ((found.getD {}).insert request.site.key name)
+    for (name,template) in templates do
+      unless counts.contains name do
+        liftM <| failAt template.path template.binder.toSite "S_INFERENCE" "unused numeric template has no checked closed instance"
+    let mut functions := #[]
+    for row in rows do
+      let replacements := target.getD row.work.decl.name.text {}
+      let exprs := row.exprs.fold (fun acc site info =>
+        acc.insert site (info.1,match replacements[site]? with | some name => some (.procedure name) | none => info.2)) {}
+      let calls := row.calls.filter (!templates.contains ·)
+      let calls := replacements.fold (fun cs _ name => if cs.contains name then cs else cs.push name) calls
+      let f ← finish {row with exprs,calls}
+      functions := functions.push {f with templateOrigin := origins[f.decl.name.text]?}
+    return (functions,Std.HashSet.ofList origins.keys)
+  let ((functions,instances),_) ← Pass.finish run checker.problem
+  let checked ← assemble env functions
+  Templates.checkPure checked.types checked.functions instances
+  return checked
 
 def checkProgram (sources : Array (String × ParsedModule)) (imports : TypeEnv := {}) : Except String CheckedModule := do
   checkPrepared sources (← environment sources imports)

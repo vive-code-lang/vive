@@ -1,5 +1,6 @@
 -- SPDX-License-Identifier: Apache-2.0 WITH LLVM-exception
 import Vive.Surface.Driver.Wire
+import Vive.Surface.Driver.Interface
 import Vive.Surface.Operations.Frame
 
 namespace Vive.Surface.Authoring
@@ -76,6 +77,11 @@ private def row (s : Sources) (f : CheckedFunction) (selected : Bool) : Json := 
   let mut fields := [("parameters",toJson <| parameters f),("result",toJson f.result.spelling),
                      ("public",toJson f.decl.isPublic)]
   if s.multiple then fields := ("source",toJson origin.file)::("module_public",toJson origin.publicDecl)::fields
+  if let some instantiation := f.templateOrigin then
+    fields := ("template_instance",Driver.templateInstanceJson instantiation)::fields
+    fields := ("body",toJson ("generated closed instance; authored body in templates." ++ instantiation.declaration))::fields
+    if selected then fields := ("calls",toJson f.calls.qsort)::fields
+    return Json.mkObj fields
   if let .projection .. := origin.decl.value then
     let at_ := fun t : Token => Json.mkObj [("line",toJson t.line),("column",toJson t.column),("source",toJson origin.file)]
     fields := ("binding_origin",Json.mkObj [("kind","core-projection-group"),("member",toJson name),
@@ -97,6 +103,24 @@ private def row (s : Sources) (f : CheckedFunction) (selected : Bool) : Json := 
           ("bound_literals",toJson <| bindings.map fun (formal,value) => Json.arr #[toJson formal.text,literal value])::fields
       | _ => if let some span := origin.decl.bodySpan then fields := ("body",toJson (doc.slice span))::fields
   return Json.mkObj fields
+
+/-- Retain one authored body, separately from all of its generated signatures.
+    This does not make the original template an entry or an editable instance. -/
+private def templateRow (s : Sources) (origin : Origin) (instances : Array String)
+    (selected : Bool) : Except String Json := do
+  let .function fn := origin.decl.value | throw "missing authored numeric template definition"
+  unless !fn.typeParameters.isEmpty do throw "missing authored numeric template binder"
+  let some doc := s.documents[origin.file]? | throw "missing numeric template source document"
+  let some bodySpan := origin.decl.bodySpan | throw "missing authored numeric template body"
+  let params ← fn.params.mapM fun p => do
+    let some ty := p.type | throw "missing authored numeric template parameter type"
+    pure <| Json.arr #[toJson p.name.text,toJson ty.spelling]
+  let some result := fn.result | throw "missing authored numeric template result"
+  let header := doc.text.extract (doc.atSite origin.decl.span.1.toSite) (doc.atSite bodySpan.1.toSite)
+  return Json.mkObj [("source",toJson origin.file),("public",toJson origin.publicDecl),
+    ("type_parameters",toJson (fn.typeParameters.map (·.text))),("parameters",.arr params),
+    ("result",toJson result.spelling),("header",toJson header),("instances",toJson instances.qsort),
+    ("body",toJson (if selected then doc.slice bodySpan else "omitted; use --dependencies"))]
 
 private structure Selection where
   types : Std.HashSet Ty := {}
@@ -155,6 +179,7 @@ def describe (s : Sources) (m : CheckedModule) (entry : String) (expand : Array 
     selection := selection.use m.types (f.exprs.toList.map (·.2.type) ++ f.bindings.toList.map (·.2))
     if dependencies then pending := f.calls.toList.filter (fun n => (byName[n]?).any hasBody) ++ pending
   let mut rows := []
+  let mut templates : Std.HashMap String (Array String × Bool) := {}
   let mut seen : Std.HashSet String := {}
   let mut queue := selection.functions.toList
   while !queue.isEmpty do
@@ -167,13 +192,22 @@ def describe (s : Sources) (m : CheckedModule) (entry : String) (expand : Array 
     selection := selection.use m.types (f.result::f.params.toList.map (·.2))
     if selection.functions.size > previous.size then
       queue := selection.functions.toList.filter (!previous.contains ·) ++ queue
+    if let some instantiation := f.templateOrigin then
+      let previous := templates.getD instantiation.declaration (#[],false)
+      templates := templates.insert instantiation.declaration
+        (previous.1.push name,previous.2 || bodies.contains name)
     rows := (name,row s f (bodies.contains name))::rows
+  let mut templateRows := []
+  for (name,(instances,selected)) in templates do
+    let some origin := s.origins[name]? | throw s!"missing authored template origin for {name}"
+    templateRows := (name,← templateRow s origin instances selected)::templateRows
   let boundary := Json.mkObj [("signatures","not behavior summaries"),("custody","no flow-sensitive obligation map"),
     ("core_admission","not-run"),("revision","source bytes only; compiler and libraries unbound")]
   let mut fields := [("module",toJson s.moduleName),("entry",toJson entry),("domains",Json.mkObj selection.domains),
     ("sums",Json.mkObj selection.sums),("resources",Json.mkObj selection.resources),("functions",Json.mkObj rows),
     ("callers",toJson ((m.functions.filter fun f => f.calls.contains entry).map (·.decl.name.text) |>.qsort)),
     ("omitted_functions",toJson (m.functions.size-seen.size)),("boundaries",boundary)]
+  unless templateRows.isEmpty do fields := ("templates",Json.mkObj templateRows)::fields
   unless selection.records.isEmpty do fields := ("records",Json.mkObj selection.records)::fields
   let hostRoots := selection.types.toList.filterMap fun t => match t with | .host n => some n | _ => none
   return (Json.mkObj fields,hostRoots.toArray)

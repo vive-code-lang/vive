@@ -1,0 +1,26 @@
+{
+  "schema": "private-numeric-template-adoption-1",
+  "packet_revision": "87032dd6d46a63b06922f5a6af6174695d0b0f53",
+  "core_control_revision": "8ab10facf5377f2b1b26d68c1a9ad4faee04538a",
+  "treatments": {
+    "candidate": {
+      "source": "candidate.vive",
+      "revision": "87032dd6d46a63b06922f5a6af6174695d0b0f53"
+    },
+    "concrete-control": {
+      "source": "concrete-control.vive",
+      "revision": "87032dd6d46a63b06922f5a6af6174695d0b0f53"
+    },
+    "core-control-corrected": {
+      "source": "core-control-corrected.vive",
+      "revision": "8ab10facf5377f2b1b26d68c1a9ad4faee04538a"
+    }
+  },
+  "contract": "DECISIONS.md",
+  "status": "Independent runtime adoption selected before instance targets; no target pass claimed by this file",
+  "historical": "Original raw scalar provider control refuses S_LIBRARY; corrected Result transport and complete added source stay separate. PhaseA unsupported-template test atdc74 superseded by explicit instance mechanism, original source/receipts preserved in Git.",
+  "limits": [
+    "Same eight literal publications and exact five-entry API; repeated observations are not new histories.",
+    "No argument-order/native-entry timing, error lifecycle, generic package/cache/edit, whole-agent ratio, size or performance claim."
+  ]
+}

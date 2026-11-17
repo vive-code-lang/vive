@@ -187,6 +187,26 @@ mutual
       if source.isNone then modify fun st => {st with defaults := st.defaults.push (st.path,t.toSite,v,ty)}
       unless source == some .rawWord do require (.numeric a.site v)
       return ← note t.toSite (← fresh (some ty)) (some (.convert ty))
+    if let some template := q.templates[t.text]? then
+      if q.templateCalls.size >= 4096 then
+        atSite t.toSite "S_LIMIT" "numeric template requests exceed 4096"
+      if template.arity != args.size then
+        atSite t.toSite "S_ARITY" s!"{t.text} expects {template.arity} arguments"
+      if q.functionName.isEmpty then
+        atSite t.toSite "S_UNSUPPORTED" "numeric template call requires an enclosing checked function"
+      -- All actuals and the result of this occurrence share one fresh cell.
+      -- Ordinary argument checking preserves evaluation order and source sites.
+      let v ← fresh
+      require (.numeric t.toSite v)
+      for a in args do argument a v .value
+      let request : TemplateCall := {
+        template := t
+        functionName := q.functionName
+        path := q.path
+        site := t.toSite
+        «variable» := v}
+      modify fun st => {st with templateCalls := st.templateCalls.push request, calls := st.calls.insert t.text}
+      return ← note t.toSite v (some (.procedure t.text))
     let some f := q.signatures[t.text]? | do
       if q.tags.contains t.tagName then
         if ty?.isNone then atSite t.toSite "S_INFERENCE" "constructor requires a closed outcome context"

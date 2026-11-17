@@ -71,6 +71,11 @@ def admit (graph : ModuleGraph) (provider : Option Provider.Catalog := none) (op
     singleOwner := singleOwner.insert n
   let context : TypeEnv := {contextualPositions := mode == .normal && options.profile != some "scalar-0/internal-byte-views"}
   let pipeline ← Pipeline.checkUnits linked.units context provider linked.publicDeclarations {} ownerLimit singleOwner
+  let mut linked := linked
+  for f in pipeline.checked.functions do
+    if let some origin := f.templateOrigin then
+      let some authored := linked.origins[origin.declaration]? | throw s!"missing template origin for {origin.declaration}"
+      linked := {linked with origins := linked.origins.insert f.decl.name.text {authored with public := false}}
   Profiles.ScopedPatterns.check linked.units pipeline.checked graph.root pipeline.providers
   let terminalTails ← if failureScopes.terminalSharing then
     some <$> Ownership.TerminalTails.plan pipeline.checked pipeline.ownership entry else pure none

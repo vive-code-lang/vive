@@ -124,6 +124,19 @@ abbrev SiteMap (α : Type) := Std.HashMap (Nat × Nat) α
 def Site.key (s : Site) :=
   if s.ordinal == 0 then (s.line, s.column) else (0, s.ordinal)
 
+structure TemplateRequestOrigin where
+  functionName : String
+  path : String
+  site : Site
+  deriving Inhabited
+
+structure TemplateOrigin where
+  declaration : String
+  binder : String
+  argument : Ty
+  requests : Array TemplateRequestOrigin := #[]
+  deriving Inhabited
+
 structure CheckedFunction where
   path : String
   decl : Decl
@@ -135,6 +148,7 @@ structure CheckedFunction where
   hasPattern : Bool := false
   calls : Array String := #[]
   effects : Array String := #[]
+  templateOrigin : Option TemplateOrigin := none
   deriving Inhabited
 
 def CheckedFunction.info (f : CheckedFunction) (e : Expr) := f.exprs.get! e.site.key

@@ -23,6 +23,25 @@ structure Signature where
   result : Ty
   deriving Inhabited
 
+/-- A validated private numeric header. Its binder never enters ground Ty or
+    ordinary monomorphic signatures; each call requests its own closed instance. -/
+structure NumericTemplate where
+  path : String := ""
+  decl : Decl := default
+  binder : Token := default
+  arity : Nat := 0
+  deriving Inhabited
+
+/-- Retarget only after this occurrence's numeric cell is known. Site alone is
+    not identity: separate checked functions/clones can share authored sites. -/
+structure TemplateCall where
+  template : Token := default
+  functionName : String := ""
+  path : String := ""
+  site : Site := default
+  «variable» : Var := 0
+  deriving Inhabited
+
 inductive Constraint where
   | numeric (s : Site) (v : Var)
   | scalar (s : Site) (v : Var)
@@ -41,6 +60,9 @@ structure Problem where
   parents : Array Variable := #[]
   concrete : Std.HashMap Ty Var := {}
   signatures : Std.HashMap String Signature := {}
+  templates : Std.HashMap String NumericTemplate := {}
+  templateCalls : Array TemplateCall := #[]
+  functionName : String := ""
   tags : Std.HashSet String := {}
   constraints : Array (String × Constraint) := #[]
   defaults : Array (String × Site × Var × Ty) := #[]

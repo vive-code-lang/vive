@@ -12,6 +12,14 @@ def typeJson : Ty → Json
   | .host n => json [("host",n)]
   | ty => toJson ty.spelling
 
+/-- Tooling provenance for a checked closed instance, not a public generic API. -/
+def templateInstanceJson (origin : TemplateOrigin) : Json :=
+  json [("declaration",toJson origin.declaration),("binder",toJson origin.binder),
+    ("argument",typeJson origin.argument),("requests",.arr <| origin.requests.map fun request =>
+      json [("function",toJson request.functionName),("source",toJson request.path),
+        ("line",toJson request.site.line),("column",toJson request.site.column),
+        ("ordinal",toJson request.site.ordinal)])]
+
 def profile (functions : Array CheckedFunction) (internalBytes := false) : String := Id.run do
   let params := functions.flatMap (fun f => f.params.map (·.2))
   if params.contains (.view .mutableBytes) then return "scalar-0-mutable-bytes"
@@ -178,6 +186,9 @@ def Interface.inspect (i : Interface) (observations := false) : Except String Js
     let data := (signature f).mergeObj (json [("public",toJson (publicSymbols.contains n)),("access",access f),
       ("effects",toJson f.effects),("calls",toJson f.calls),
       ("parameter_widths",toJson (f.params.map (fun p => i.checked.types.width p.2))),("result_width",toJson (i.checked.types.width f.result))])
+    let data := match f.templateOrigin with
+      | some origin => data.setObjVal! "template_instance" (templateInstanceJson origin)
+      | none => data
     (n,if observations then data.setObjVal! "expressions" (defSites f) else data)
   let types := i.checked.types
   return json [("api",← i.api),("functions",json functions),("module",i.moduleName),
