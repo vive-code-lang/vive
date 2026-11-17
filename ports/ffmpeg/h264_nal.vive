@@ -63,8 +63,7 @@ fn h264_nal_plan(src) -> out
     mode = 1
     drop(kind)
     goto next
-  decoded = pos - removed << 32
-  return decoded + pos
+  return (pos - removed << 32) + pos
 
 private fn nal_copy_run(src, from stop, edit dst:mutbytes, edit di)
   n = src.len

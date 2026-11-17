@@ -68,8 +68,7 @@ private fn resize_mono_row(src, dst, fmt sw dw xs y)
   resize_index(x, xs, sw, p)?
   raw = p >> 3
   raw = src[raw]
-  shift = p & 7
-  bit = raw >>% 7 -% shift & 1
+  bit = raw >>% 7 -% (p & 7) & 1
   packed <<%= 1
   packed +%= bit
   drop(p)
@@ -84,8 +83,7 @@ private fn resize_mono_row(src, dst, fmt sw dw xs y)
     return
   remain = 8 -% col
   packed <<%= remain
-  mask = (1 <<% remain) -% 1
-  pad &= mask
+  pad &= (1 <<% remain) -% 1
   packed +%= pad
   dst[i] = packed
 

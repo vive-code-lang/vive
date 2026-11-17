@@ -32,7 +32,5 @@ fn ffv3_reflect(table:mutbytes)
   i = 1
   while i != 256
     value = table[i +% 256]
-    value = 256 -% value & 255
-    at = 256 -% i
-    table[at] = value
+    table[256 -% i] = 256 -% value & 255
     i +%= 1

@@ -9,8 +9,7 @@ fn y4m_size(width height) -> size
   guard 0 < width, 0 < height, width <= 2147483647, height <= 2147483647
   w = width +% 128
   h = height +% 128
-  plane = w *% h
-  guard plane <= 268435455
+  guard w *% h <= 268435455
   y = width *% height
   w = width +% 1 >> 1
   h = height +% 1 >> 1

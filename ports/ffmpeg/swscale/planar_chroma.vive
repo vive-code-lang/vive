@@ -44,10 +44,8 @@ private fn chroma_horizontal(u v:bytes, edit mid plan:owner, ch dw u0 v0 us vs p
           a = u[a]
           b = pos + rv
           b = v[b]
-          a = a * c
-          su = su + a
-          b = b * c
-          sv = sv + b
+          su = su + a * c
+          sv = sv + b * c
         j = j + 1
         cell = cell + 1
       static for field in [su, sv]
@@ -59,8 +57,7 @@ private fn chroma_horizontal(u v:bytes, edit mid plan:owner, ch dw u0 v0 us vs p
       su = su & 65535
       sv = sv & 65535
       sv <<= 16
-      a = su + sv
-      mid[idx] = a
+      mid[idx] = su + sv
       idx = idx + 1
       x = x + 1
     y = y + 1

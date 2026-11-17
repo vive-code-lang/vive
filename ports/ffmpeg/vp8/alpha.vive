@@ -41,13 +41,11 @@ fn vp8_alpha_image(src, dst:mutbytes, w h) -> written
   i = 0
   repeat
     v = src[i + 1]
-    at = i + 25
-    dst[at] = v
+    dst[i + 25] = v
     i += 1
   until i >= n
   if pad
-    at = total - 1
-    dst[at] = 0
+    dst[total - 1] = 0
   written = total
 
 fn vp8_alpha_restore(src, dst:mutbytes, w h method filter) -> written

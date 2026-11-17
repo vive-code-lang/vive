@@ -48,8 +48,7 @@ private fn six(data, at step unit) -> out
 
 private fn clipped(edit v, shift maximum) -> out
   bias = shift - 1
-  bias = 1 << bias
-  v += bias
+  v += 1 << bias
   sar(v, v, shift, 32)
   cap = min(v, maximum)
   select.lt(out, v, 0x8000000000000000, cap, 0)
@@ -123,8 +122,7 @@ private fn origin(plane:bytes, stride rows width_bytes, edit top, left) -> out
 
 private fn format(side depth) -> unit
   guard 14 >= depth
-  mask = 1 << depth & 0x5700
-  guard mask != 0
+  guard 1 << depth & 0x5700 != 0
   guard !(side in [4, 8]) else done
   guard side == 16
   done:

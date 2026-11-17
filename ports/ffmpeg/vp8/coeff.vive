@@ -132,8 +132,7 @@ fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start m
   left = cols *% 9
   if mx == 0
     context.u64le[left] = 0
-    at = left +% 8
-    context[at] = 0
+    context[left +% 8] = 0
   lmode = mb[2]
   segment = mb[0]
   skip = mb[1]
@@ -143,9 +142,8 @@ fn vp8_residual(src cfg mb:bytes, context:mutbytes, edit coeff:mutbytes, start m
     static for field in [top, left]
       context.u64le[field] = 0
     guard lmode != 10 else done
-    ta = top +% 8
     la = left +% 8
-    context[ta] = 0
+    context[top +% 8] = 0
     context[la] = 0
     goto done
   if state == 0

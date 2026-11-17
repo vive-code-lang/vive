@@ -136,8 +136,7 @@ fn vp8_scatter_dc(blocks:mutbytes, edit dc:mutbytes, dc_only) -> written
       at = n <<% 1
       value = dc.u16le[at]
       dc.u16le[at] = 0
-    at = n <<% 5
-    blocks.u16le[at] = value
+    blocks.u16le[n <<% 5] = value
     n +%= 1
   until n >= 16
   written = n

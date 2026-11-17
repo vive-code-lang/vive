@@ -149,12 +149,10 @@ private fn pred_layout_grid(plane:bytes, origin stride depth cols rows edges) ->
   pitch = 0 - stride
   select.lt(pitch, stride, 0x8000000000000000, stride, pitch)
   guard pitch >= width
-  bit = unit - 1 & pitch
-  guard bit == 0
+  guard unit - 1 & pitch == 0
   pred_rows(plane, origin, stride, rows, width)?
   top, left = origin, origin
-  need = edges & 1
-  guard need != 0 else left_edge
+  guard edges & 1 != 0 else left_edge
   if stride < 0x8000000000000000
     guard origin >= pitch
     top = origin - pitch
@@ -164,12 +162,10 @@ private fn pred_layout_grid(plane:bytes, origin stride depth cols rows edges) ->
   guard limit >= pitch
   top = origin + pitch
   corner:
-  need = edges & 4
-  guard need != 0 else left_edge
+  guard edges & 4 != 0 else left_edge
   guard top >= unit
   left_edge:
-  need = edges & 2
-  if need
+  if edges & 2
     guard origin >= unit
     left = origin - unit
     pred_rows(plane, left, stride, rows, unit)?
@@ -304,8 +300,7 @@ private fn directional_pixel(edit primary secondary extra corner, recipe, edit b
   index = index +% 1
   edge4(.., c) ?
   a = a +% c
-  b = b *% 2
-  a = a +% b
+  a = a +% b *% 2
   a = a +% 2
   val = a >> 2
 
@@ -322,20 +317,17 @@ fn h264_pred_direction4(edit plane, origin stride depth mode right) -> out
   bits = unit * 8
   select.eq(mask, unit, 1, 0xff, 0xffff)
   topbits, leftbits, corner = 0, 0, 0
-  branch = edges & 4
-  if branch
+  if edges & 4
     pos = top - unit
     drop(corner)
     pred_read(plane, pos, unit, corner)?
-  branch = edges & 1
-  guard branch != 0 else left_edge
+  guard edges & 1 != 0 else left_edge
   if unit == 1
     topbits = plane.u32le[top]
     goto left_edge
   topbits = plane.u64le[top]
   left_edge:
-  branch = edges & 2
-  if branch
+  if edges & 2
     i, pos, step = 0, left, 0
     repeat
       pred_read(plane, pos, unit, v)?
@@ -351,8 +343,7 @@ fn h264_pred_direction4(edit plane, origin stride depth mode right) -> out
     guard mode == 12 else start
   primary, secondary = leftbits, topbits
   guard mode == 12 else start
-  step = bits * 3
-  v = leftbits >> step
+  v = leftbits >> bits * 3
   v &= mask
   select.eq(step, unit, 1, 0x01010101, 0x0001000100010001)
   extra = v * step
@@ -485,15 +476,13 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
     band = 3
     l3 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
   top0, top1 = 0, 0
-  which = edges & 1
-  if which
+  if edges & 1
     drop top0, top1
     next = unit
     top0 = pred_sum(plane, top, next, four, unit)?
     offset = top + half
     top1 = pred_sum(plane, offset, next, four, unit)?
-  which = depth - 1
-  mid = 1 << which
+  mid = 1 << depth - 1
   band, dest, copy = 0, origin, 0
   stripe_start:
   select.eq(sum, band, 0, l0, l1)
@@ -512,8 +501,7 @@ fn h264_pred_chroma(edit plane, origin stride depth height mode) -> out
   until stripe >= four
   drop a, b
   band += 1
-  row = band * four
-  if row < height
+  if band * four < height
     guard tight == 1, band == 2 else stripe_start
     drop l2, l3
     l2 = chroma_band_sum(plane, origin, stride, unit, band, flags)?
@@ -565,8 +553,7 @@ private fn pred8_filter_edge(plane:bytes, taps:mutbytes, start step unit first d
     tmp = b *% 2 +% a +% c +% 2 >> 2
     drop a, c
     publish:
-    at = slot *% 2
-    taps.u16le[at] = tmp
+    taps.u16le[slot *% 2] = tmp
     sum +%= tmp
     slot +%= direction
     drop(b)
@@ -620,8 +607,7 @@ private fn pred8_direction(taps:bytes, x y mode) -> value
   at = second *% 2
   b = taps.u16le[at]
   if two != 0
-    a = a +% b +% 1
-    return a >> 1
+    return a +% b +% 1 >> 1
   at = third *% 2
   c = taps.u16le[at]
   b *%= 2
@@ -679,15 +665,13 @@ fn h264_pred_luma8(edit plane taps:mutbytes, origin stride depth mode tl tr) -> 
     drop(sl)
     first, step, stop = 7, 0xffffffffffffffff, 7
     sl = pred8_filter_edge(plane, taps, left, stride, unit, first, step, size, stop, corner, tl)?
-  tmp = mask & 4
-  if tmp
+  if mask & 4
     pred_read(plane, top, unit, a)?
     pred_read(plane, left, unit, b)?
     taps.u16le[16] = (corner *% 2 +% a +% b +% 2 >> 2)
   dc = st +% sl
   if mode == 6
-    tmp = depth -% 1
-    dc = 1 <<% tmp
+    dc = 1 <<% depth -% 1
     goto render
   guard mode == 2 else one
   dc = dc +% 8 >> 4

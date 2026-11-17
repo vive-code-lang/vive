@@ -19,8 +19,7 @@ private fn rice_context(state bits) -> k drift bias count
 
 private fn rice_fold(value bits) -> folded
   high = Word(1) << ((bits -% 1) & 63)
-  mask = (high +% high) -% 1
-  return ((value & mask) ^ high) -% high
+  return ((value & (high +% high) -% 1) ^ high) -% high
 
 # FFV1 complements the signed code if twice the context drift plus its count
 # is negative. The same operation reverses that choice on decode.
@@ -97,8 +96,7 @@ arithmetic checked
 # Read the suffix in byte fragments. The caller has separately established
 # the exact bit limit even if the last byte also contains padding.
 private fn rice_suffix(src:bytes, start stop width) -> value
-  avail = stop -% start
-  guard width <= avail
+  guard width <= stop -% start
   pos, left, acc = start, width, 0
   while left
     byte = src[pos >> 3]
@@ -106,8 +104,7 @@ private fn rice_suffix(src:bytes, start stop width) -> value
     avail = 8 -% avail
     select.le(n, left, avail, left, avail)
     byte >>%= avail -% n
-    mask = (1 <<% n) -% 1
-    byte &= mask
+    byte &= (1 <<% n) -% 1
     acc <<%= n
     acc +%= byte
     pos +%= n
@@ -131,8 +128,7 @@ fn ffv1_rice_get(src:bytes, start stop bits state) -> value consumed next
     guard pos < stop
     byte = src[pos >> 3]
     shift = pos & 7
-    shift = 7 -% shift
-    byte >>%= shift
+    byte >>%= 7 -% shift
     byte &= 1
     pos +%= 1
     if byte != 1

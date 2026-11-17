@@ -98,15 +98,12 @@ private fn sws_expand_mono(src, dst, from w)
   while x < w
     i = x >> 3
     v = src[i]
-    shift = x & 7
-    v >>%= 7 -% shift
+    v >>%= 7 -% (x & 7)
     v &= 1
     guard from == 0 else write
     v ^= 1
     write:
-    v = v *% 0xffffff00 +% 255
-    i = x <<% 2
-    dst.u32be[i] = v
+    dst.u32be[x <<% 2] = v *% 0xffffff00 +% 255
     x +%= 1
 
 private fn sws_rgb48_rgba(src, dst, w)
@@ -119,8 +116,7 @@ private fn sws_rgb48_rgba(src, dst, w)
     i +%= 4
     b = src.u16be[i]
     p = sws_wide_rgb(r, g, b, wide)?
-    i = x <<% 2
-    dst.u32be[i] = p
+    dst.u32be[x <<% 2] = p
     drop(p)
     x +%= 1
 
@@ -135,8 +131,7 @@ private fn sws_rgba_rgb48(src, dst, w)
     i = x *% 6
     raw = p >> 16
     write dst[edit i] u32be(raw)
-    raw = p & 65535
-    dst.u16be[i] = raw
+    dst.u16be[i] = p & 65535
     drop(p)
     x +%= 1
 

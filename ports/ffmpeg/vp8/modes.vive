@@ -28,8 +28,7 @@ fn vp8_key_modes(src cfg:bytes, modes:mutbytes, start cols rows) -> next
     column:
     if mx < cols
       at = mb <<% 5
-      offset = at +% 21
-      modes.u16le[offset] = 0
+      modes.u16le[at +% 21] = 0
       v = cfg[1]
       if v == 0
         a = 0
@@ -51,8 +50,7 @@ fn vp8_key_modes(src cfg:bytes, modes:mutbytes, start cols rows) -> next
       p = cfg[8]
       invoke vp8_bit(src, state, p, b) ?
       save_skip:
-      offset = at +% 1
-      modes[offset] = b
+      modes[at +% 1] = b
       drop(b)
       p = 145
       invoke vp8_bit(src, state, p, a) ?
@@ -72,8 +70,7 @@ fn vp8_key_modes(src cfg:bytes, modes:mutbytes, start cols rows) -> next
       drop(b)
       luma:
       drop(a)
-      offset = at +% 2
-      modes[offset] = mode
+      modes[at +% 2] = mode
       i = 0
       repeat
         if mode != 10
@@ -98,8 +95,7 @@ fn vp8_key_modes(src cfg:bytes, modes:mutbytes, start cols rows) -> next
         decide:
         k = vp8_block_mode(src, edit state, t, l)?
         save_mode:
-        offset = at +% i +% 4
-        modes[offset] = k
+        modes[at +% i +% 4] = k
         drop(k)
         i +%= 1
       until i >= 16
@@ -121,8 +117,7 @@ fn vp8_key_modes(src cfg:bytes, modes:mutbytes, start cols rows) -> next
       drop(b)
       save_uv:
       drop(a)
-      offset = at +% 3
-      modes[offset] = uv
+      modes[at +% 3] = uv
       mx +%= 1
       mb +%= 1
       goto column

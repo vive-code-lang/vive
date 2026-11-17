@@ -51,12 +51,10 @@ private fn add_sample(pixels, pos unit maxval delta)
 private fn add_bypass(pixels, pos unit residual)
   if unit == 1
     sample = pixels[pos]
-    sample = sample + residual & 0xff
-    pixels[pos] = sample
+    pixels[pos] = sample + residual & 0xff
     return
   sample = pixels.u16le[pos]
-  sample = sample + residual & 0xffff
-  pixels.u16le[pos] = sample
+  pixels.u16le[pos] = sample + residual & 0xffff
 
 private fn transform4(data, pos step unit) -> y0 y1 y2 y3
   let x0 x1 x2

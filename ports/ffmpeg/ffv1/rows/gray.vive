@@ -72,9 +72,7 @@ private fn ffv1_gray_init(q bank row top older, w key)
     mul = 0
     static for (offset, width) in [(0, 1), (1, 11), (2, 121)]
       select.eq(mul, ix, offset, width, mul)
-    v = v *% mul & 65535
-    off = i <<% 1
-    q.u16le[off] = v
+    q.u16le[i <<% 1] = v *% mul & 65535
     i +%= 1
   i = 0
   while i != 5328
@@ -162,7 +160,6 @@ fn ffv1_gray_decode(src, dst, edit row top older q bank, w h has_previous) -> ke
   if unused != 0
     n -= 1
     v = src[n]
-    need = (1 << unused) - 1
-    v &= need
+    v &= (1 << unused) - 1
     guard v == 0
   key = kind

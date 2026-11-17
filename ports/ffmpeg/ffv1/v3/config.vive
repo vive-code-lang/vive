@@ -46,8 +46,7 @@ private fn ffv3_transitions_io(src, edit dst rc, defs, edit state trans:mutbytes
       val = trans[at]
       diff = val - prev
       invoke ffv3_io(src, dst, rc, defs, state, write, signed, bank, diff) ?
-      val = diff + prev & 255
-      trans[at] = val
+      trans[at] = diff + prev & 255
       i += 1
     invoke ffv3_reflect(trans) ?
 
@@ -124,8 +123,7 @@ fn ffv3_config(src, edit dst rc, defs, edit trans state cfg qs initial:mutbytes,
   model = 0
   while model != count
     contexts = ffv3_quant_io(src, edit dst, edit rc, defs, edit state, qs, write, model)?
-    pos = (model << 2) + 48
-    cfg.u32le[pos] = contexts
+    cfg.u32le[(model << 2) + 48] = contexts
     drop(contexts)
     model += 1
   init_at, model = 0, 0

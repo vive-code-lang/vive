@@ -34,16 +34,12 @@ arithmetic wrapping
 
 private fn rgb_chroma(r g b bias shift) -> u v
   u = b * 14392
-  tmp = r * 4865
-  u -= tmp
-  tmp = g * 9528
-  u = u - tmp + bias
+  u -= r * 4865
+  u = u - g * 9528 + bias
   sar(u, u, shift, 64)
   v = r * 14392
-  tmp = g * 12061
-  v -= tmp
-  tmp = b * 2332
-  v = v - tmp + bias
+  v -= g * 12061
+  v = v - b * 2332 + bias
   sar(v, v, shift, 64)
 
 arithmetic checked
@@ -57,10 +53,8 @@ private fn rgb_luma(p fmt) -> yy a
   a <<%= 6
   a +%= tmp
   yy = r *% 8414
-  tmp = g *% 16519
-  yy +%= tmp
-  tmp = b *% 3208
-  yy +%= tmp
+  yy +%= g *% 16519
+  yy +%= b *% 3208
   select.eq(bias, fmt, 5, 134234112, 524544)
   select.eq(shift, fmt, 5, 15, 9)
   yy +%= bias
@@ -102,13 +96,11 @@ private fn rgb_input(src, edit image:owner, fmt sw sh stride half bpp)
     x = 0
     while x < sw
       pos = y * stride
-      tmp = x * bpp
-      pos += tmp
+      pos += x * bpp
       p = rgb_source(src, fmt, pos)?
       yy, a = rgb_luma(p, fmt)?
       if half != 0
-        tmp = x & 1
-        guard tmp == 0 else luma
+        guard x & 1 == 0 else luma
         pos += bpp
         next = rgb_source(src, fmt, pos)?
         goto uv
@@ -145,18 +137,15 @@ private fn rgb_horizontal(edit image mid plan:owner, dw sw sh pitch taps step la
         weight = plan[cell]?
         if weight != 0
           pos = (first + j) * step
-          cell = y * sw
-          pos = cell + pos
+          pos = y * sw + pos
           value = image[pos]?
           value >>= bit
-          value = (value & 65535) * weight
-          sum += value
+          sum += (value & 65535) * weight
         j += 1
       sar(value, sum, shift, 64)
       if value < 0x8000000000000000
         select.le(value, value, limit, value, limit)
-      pos = (y * dw + x << 2) + lane
-      mid[pos] = value
+      mid[(y * dw + x << 2) + lane] = value
       x += 1
     y += 1
 

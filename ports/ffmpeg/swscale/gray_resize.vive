@@ -26,15 +26,13 @@ private fn gray_horizontal(src:bytes, edit mid plan:owner, sh dw ss pitch taps b
             pos = y *% ss +% cell
             sample = src[pos]
             cell = idx & 7
-            cell = 7 -% cell
-            sample >>%= cell
+            sample >>%= 7 -% cell
             sample &= 1
             if fmt != 1
               sample ^= 1
             sample *%= 16383
             goto product
-          idx = (idx *% channels +% channel) *% bytes
-          pos = y *% ss +% idx
+          pos = y *% ss +% (idx *% channels +% channel) *% bytes
           guard bytes == 1 else word
           sample = src[pos]
           goto product
@@ -47,8 +45,7 @@ private fn gray_horizontal(src:bytes, edit mid plan:owner, sh dw ss pitch taps b
       sar(value, sum, shift, 64)
       if value < 0x8000000000000000
         select.le(value, value, max, value, max)
-      pos = y *% dw +% x
-      mid[pos] = value
+      mid[y *% dw +% x] = value
       x +%= 1
     y +%= 1
 
@@ -134,8 +131,7 @@ private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps 
       goto next
       position:
       pos = y *% ds
-      cell = (x *% channels +% channel) *% bytes
-      pos +%= cell
+      pos +%= (x *% channels +% channel) *% bytes
       guard bytes == 1 else word
       dst[pos] = value
       goto next
@@ -149,8 +145,7 @@ private fn gray_vertical(dst:mutbytes, edit mid plan:owner, dw dh ds pitch taps 
 # 16-bit lanes per word; other formats and exceptional filters keep full words.
 private fn gray8_fits(edit plan:owner, sw dw pitch taps) -> groups
   guard 4 <= taps, taps <= sw
-  i = taps & 3
-  guard i == 0
+  guard taps & 3 == 0
   x = 0
   while x < dw
     cell = x *% pitch +% 1

@@ -145,14 +145,12 @@ private fn ffv1_write_bits(dst, pos value n) -> end
     offset = cursor & 7
     free = 8 -% offset
     select.le(count, left, free, left, free)
-    shift = left -% count
-    part = value >>% shift
+    part = value >>% left -% count
     mask = 1
     mask <<%= count
     mask -%= 1
     part &= mask
-    shift = free -% count
-    part <<%= shift
+    part <<%= free -% count
     if offset
       prefix = dst[at]
       prefix >>%= free
@@ -215,8 +213,7 @@ fn ffv1_line_put(row top older q:bytes, edit bank dst, w cell big bits start, ed
   x, pos, run, mode, count = 0, start, 0, 0, 0
   guard bits != 0 else done
   sign = 1
-  key = bits -% 1
-  sign <<%= key
+  sign <<%= bits -% 1
   mask = sign <<% 1
   mask -%= 1
   while x != w
@@ -317,8 +314,7 @@ fn ffv1_line_get(edit row:mutbytes, top q:bytes, edit bank, src, w cell big bits
     if flag != 0
       run = 1
       run <<%= log
-      k = w -% x
-      guard run <= k else length
+      guard run <= w -% x else length
       run_index +%= 1
       goto length
     drop(run)

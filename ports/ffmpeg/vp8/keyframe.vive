@@ -38,8 +38,7 @@ fn vp8_key_raster(src:bytes, edit cfg modes context coeff edge parts:mutbytes, s
       drop(next)
       vp8_residual(src[body,bytes], cfg, modes[offset,32], context, coeff, state, x, ..) ?
       state = next
-      at = offset +% 20
-      modes[at] = inner
+      modes[offset +% 20] = inner
       drop(inner)
       vp8_intra_reconstruct(yp, up, vp, .., modes[offset,32], x, y, cols, done) ?
       drop(done)

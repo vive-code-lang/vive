@@ -22,11 +22,9 @@ private fn vp8_subpixel(plane:bytes, pos step phase linear) -> sample
     v = plane[pos]
     at = pos +% step
     b = plane[at]
-    weight = 8 -% phase
-    v *%= weight
+    v *%= 8 -% phase
     b *%= phase
-    v = v +% b +% 4
-    return v >> 3
+    return v +% b +% 4 >> 3
   odd = phase & 1
   i = odd
   end = 6 -% odd

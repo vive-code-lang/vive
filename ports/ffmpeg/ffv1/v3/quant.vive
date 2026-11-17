@@ -97,8 +97,7 @@ fn ffv3_quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbyt
       value = scale *% groups
       guard value <= 32767
       while pos != last
-        off = (pos <<% 1) +% gbase
-        qs.u16le[off] = value
+        qs.u16le[(pos <<% 1) +% gbase] = value
         pos +%= 1
       groups +%= 1
     j = 1
@@ -106,9 +105,7 @@ fn ffv3_quant_io(src:bytes, edit dst rc:mutbytes, table:bytes, edit state:mutbyt
       select.le(ix, j, 127, j, 127)
       off = (ix <<% 1) +% gbase
       value = qs.u16le[off]
-      value = 0 -% value & 65535
-      at = (256 -% j <<% 1) +% gbase
-      qs.u16le[at] = value
+      qs.u16le[(256 -% j <<% 1) +% gbase] = 0 -% value & 65535
       j +%= 1
     groups <<%= 1
     groups -%= 1

@@ -74,8 +74,7 @@ private fn vp8_filter_sample(edit img, edge step threshold interior hev simple o
   i = 0
   wide_pair:
   weight = i *% 9
-  weight = 27 -% weight
-  delta = weight *% a +% 63
+  delta = (27 -% weight) *% a +% 63
   sar(delta, delta, 7, 64)
   off = i *% step
   at = edge -% off -% step
@@ -116,8 +115,7 @@ fn vp8_filter_edge(edit img, edit edge, normal along length threshold interior h
 
 private fn vp8_filter_plane(edit img, stride dim mx my level interior hev simple inner)
   base = my * dim * stride
-  at = mx * dim
-  base += at
+  base += mx * dim
   axis = 0
   repeat
     select.eq(normal, axis, 0, 1, stride)
@@ -133,8 +131,7 @@ private fn vp8_filter_plane(edit img, stride dim mx my level interior hev simple
       outer = 0
       apply:
       limit = (level << 1) + interior
-      at = outer << 2
-      limit += at
+      limit += outer << 2
       edge = offset * normal + base
       done = vp8_filter_edge(edit img, edit edge, normal, along, dim, limit, interior, hev, simple, outer)?
       drop(done)

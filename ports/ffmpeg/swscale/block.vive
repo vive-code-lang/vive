@@ -39,8 +39,7 @@ fn block_rgba_rgb(src:bytes, edit dst:mutbytes, w)
       read src[edit i] u64le(field)
     block_remove_pair(edit a)?
     block_remove_pair(edit b)?
-    t = (b & 65535) <<% 48
-    a +%= t
+    a +%= (b & 65535) <<% 48
     write dst[edit o] u64le(a)
     b >>= 16
     write dst[edit o] u32le(b)
