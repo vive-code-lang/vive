@@ -1,0 +1,38 @@
+--- a/configure
++++ b/configure
+@@ -239,4 +239,5 @@
+   --enable-libharfbuzz     enable libharfbuzz, needed for drawtext filter [no]
+   --enable-libglslang      enable runtime GLSL->SPIRV compilation via libglslang [no]
++  --enable-libvive-rka-format    enable checked RK Audio demuxing [no]
+   --enable-libgme          enable Game Music Emu via libgme [no]
+   --enable-libgsm          enable GSM de/encoding via libgsm [no]
+@@ -2051,4 +2052,5 @@
+     libharfbuzz
+     libglslang
++    libvive_rka_format
+     libgme
+     libgsm
+@@ -7275,4 +7277,6 @@
+                             ${spvremap} -lSPIRV -lSPIRV-Tools-opt -lSPIRV-Tools -lstdc++ $libm_extralibs $pthreads_extralibs ;
+ fi
++enabled libvive_rka_format      && { require libvive_rka_format rka_format.h vive_rka_probe -lvive_rka_format;
++    avformat_extralibs="$avformat_extralibs libvive_rka_format_extralibs"; }
+ enabled libgme            && { check_pkg_config libgme libgme gme/gme.h gme_new_emu ||
+                                require libgme gme/gme.h gme_new_emu -lgme -lstdc++; }
+--- a/libavformat/rka.c
++++ b/libavformat/rka.c
+@@ -29,4 +29,7 @@
+ #include "internal.h"
+ 
++#if CONFIG_LIBVIVE_RKA_FORMAT
++#include <rka_format_registered.h>
++#else
+ typedef struct RKAContext {
+     int total_frames, currentframe;
+@@ -162,4 +165,6 @@
+ }
+ 
++#endif
++
+ const FFInputFormat ff_rka_demuxer = {
+     .p.name         = "rka",

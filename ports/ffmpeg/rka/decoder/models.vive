@@ -1,0 +1,122 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Predictor errors and sign probabilities for RK Audio.
+import range.vive
+import adaptive.vive
+places: word
+places src:bytes
+places ac workspace:mutbytes
+arithmetic wrapping
+
+# Shared filter-size alphabet (256), coefficient widths (16), and 257 signs.
+fn rka_shared_init workspace
+  invoke rka_adaptive_init workspace[0,1064] 256 ?
+  invoke rka_adaptive_init workspace[1064,104] 16 ?
+  for i in 0..514
+    workspace.u32le[1168 + i * 4] = 1
+
+# Eleven order alphabets, position, subsegment, shift, then 44 magnitude
+# models. Two 65-entry u16 arrays in each magnitude model start at byte 24.
+fn rka_models_init workspace
+  for i in 0..11
+    at = i * 168
+    invoke rka_adaptive_init workspace[at,168] 32 ?
+  invoke rka_adaptive_init workspace[1848,104] 16 ?
+  invoke rka_adaptive_init workspace[1952,72] 8 ?
+  invoke rka_adaptive_init workspace[2024,168] 32 ?
+  for bank in 0..4
+    for i in 0..11
+      at = 2192 + 284 * (bank * 11 + i)
+      width = i
+      if bank >= 2
+        width += 1
+      zero = min((1 << (width >> 1)) + 3, 20)
+      write workspace[at] u32le(1, zero, 1, 1, 64, width)
+      for k in 0..65
+        workspace.u16le[at + 24 + 2*k] = 4
+        workspace.u16le[at + 154 + 2*k] = 1
+
+fn rka_magnitude src ac workspace at -> sample
+  p = workspace.u32le[at]
+  q = workspace.u32le[at+4]
+  if p + q > 4000
+    p = (p >> 1) + 1
+    q = (q >> 1) + 1
+    write workspace[at] u32le(p, q)
+  a = workspace.u32le[at+8]
+  b = workspace.u32le[at+12]
+  if a + b > 4000
+    a = (a >> 1) + 1
+    b = (b >> 1) + 1
+    write workspace[at+8] u32le(a, b)
+  bit = rka_range_bool(src, ac, p, q)?
+  guard bit <= 1
+  if !bit
+    workspace.u32le[at] = p + 2
+    return 0
+  workspace.u32le[at+4] = q + 2
+  sign = rka_range_bool(src, ac, a, b)?
+  guard sign <= 1
+  where = at + 8 + sign * 4
+  workspace.u32le[where] = workspace.u32le[where] + 1
+  bits = workspace.u32le[at+20]
+  low = 0
+  if bits
+    if bits < 13
+      part, valid = rka_frequency(ac, 1 << bits, 0)?
+      low = part
+      used = rka_range_update(src, ac, low, 1)?
+    else
+      half = bits >> 1
+      part, valid = rka_frequency(ac, 1 << half, 0)?
+      low = part
+      used = rka_range_update(src, ac, low, 1)?
+      high, accepted = rka_frequency(ac, 1 << (bits - half), bits)?
+      down = rka_range_update(src, ac, low, 1)?
+      low += high << half
+  maximum = workspace.u32le[at + 16]
+  idx = 0
+  repeat
+    i = at + 2 * idx
+    f = workspace.u16le[i+24]
+    g = workspace.u16le[i+154]
+    if f + g > 2000
+      f = (f >> 1) + 1
+      g = (g >> 1) + 1
+      workspace.u16le[i+24] = f
+      workspace.u16le[i+154] = g
+    bit2 = rka_range_bool(src, ac, f, g)?
+    guard bit2 <= 1
+    if bit2
+      workspace.u16le[i+154] = g + 4
+      goto emit
+    workspace.u16le[i+24] = f + 4
+    idx += 1
+  until idx > maximum
+  idx = maximum + 1
+  while 1
+    extra = rka_range_bool(src, ac, 1, 1)?
+    if extra != 0
+      break
+    idx += 64
+  tail, ok = rka_frequency(ac, 64, 0)?
+  step = rka_range_update(src, ac, tail, 1)?
+  idx += tail
+  emit:
+  magnitude = (low + 1 + (idx << bits)) & 0xffffffff
+  if sign return (0 - magnitude) & 0xffffffff
+  return magnitude
+
+fn rka_sign src ac workspace index -> sign
+  at = 1168 + index * 4
+  p = workspace.u32le[at]
+  q = workspace.u32le[at + 1028]
+  if p + q > 4096
+    p = (p >> 1) + 1
+    q = (q >> 1) + 1
+    workspace.u32le[at] = p
+    workspace.u32le[at+1028] = q
+  b = rka_range_bool(src, ac, p, q)?
+  guard b <= 1
+  offset = at + b * 1028
+  workspace.u32le[offset] = workspace.u32le[offset] + 1
+  return b
