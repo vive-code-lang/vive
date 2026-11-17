@@ -1158,3 +1158,22 @@
 /scalar-tuples/spec.txt
 /scalar-tuples/suite.json
 # end
+
+# evidence-2026-11-05/logical-surface-floating-expressions-20261117.tar.gz
+/floating-expressions/Trial.lean
+/floating-expressions/conformance.txt
+/floating-expressions/final-caller.txt
+/floating-expressions/final-count.txt
+/floating-expressions/final-roots.txt
+/floating-expressions/final-scale.txt
+/floating-expressions/final-suite.json
+/floating-expressions/history-results-arm64.json
+/floating-expressions/history-results-x86_64.json
+/floating-expressions/module-tokens.json
+/floating-expressions/report.json
+/floating-expressions/results-arm64.json
+/floating-expressions/results-x86_64.json
+/floating-expressions/scale.json
+/floating-expressions/scale.py
+/floating-expressions/spec.txt
+# end

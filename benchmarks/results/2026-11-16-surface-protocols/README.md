@@ -330,3 +330,13 @@ At [0c8d8e970](https://github.com/vive-code-lang/vive/tree/0c8d8e97015214cb48161
 The migration expressed **3,962 independent assignments as 1,577 tuples** across **409 modules**. The original trial found branch-local destinations that became unavailable after a join. After correcting scope, all 409 modules reproduced their checked instructions, slot types, ownership states and ordered unwind actions. The threaded recode driver used its maintained frame-binding fixture. All 682 roots passed and all 36 standard workers retained identical generated C across 117 cases.
 
 The eligible corpus uses **640,400 / 846,883 tokens (1.3224×)**, still **216,959 tokens** above the 2× budget. The 16 original design examples use **3,911 / 7,962 (2.04×)**. Restore the per-module observations with `python3 scripts/artifacts.py restore logical-surface-scalar-tuples-20261117 --from release`.
+
+## Typed floating expressions
+
+At [85c46ef24](https://github.com/vive-code-lang/vive/tree/85c46ef24447e5e4d43b046ff7baf8594318bfcb), 17 stdlib and FFmpeg modules use declared binary32 and binary64 operands directly. The migration replaced 302 arithmetic and representation operations. The biquad histories now copy floating values directly. The native caller exercised binary32 rounding, binary64 arithmetic, and the bit-preserving copy of negative zero. Accumulations that require a fused operation still call `fp.fma`.
+
+Before the history simplification, 16 of 17 modules reproduced the checked graph exactly and the rational module reproduced it up to slot renaming. Its two exported rational workers reproduced their C or complete objects on M5 Max and Xeon. The final binary32 and binary64 biquad history workers reproduced their previous complete objects on both hosts. All 682 roots passed admission and the 36 standard workers for 117 cases reproduced their C.
+
+In 12 alternating pairs of fresh M5 compiler processes per size, the median explicit-operation/expression check times were 27.71/27.30 ms for 64 procedures, 34.86/32.58 ms for 256, and 64.67/55.83 ms for 1,024. Native code identity and compiler wall time were checked separately. This wave did not retime native workloads.
+
+The eligible corpus uses **639,609 / 846,883 tokens (1.3241×)**, **216,168 tokens** above the 2× budget. The 16 examples use 3,911 / 7,962 (2.04×). Restore the receipts and the per-module token counts with `python3 scripts/artifacts.py restore logical-surface-floating-expressions-20261117 --from release`.

@@ -3491,5 +3491,14 @@
       "bytes": 96588,
       "source_revision": "0c8d8e97015214cb4816125714f7a8cfd8b538cd"
     }
+  ],
+  "logical-surface-floating-expressions-20261117": [
+    {
+      "tag": "evidence-2026-11-05",
+      "asset": "logical-surface-floating-expressions-20261117.tar.gz",
+      "directory": "benchmarks/results/2026-11-16-surface-protocols",
+      "bytes": 47728,
+      "source_revision": "85c46ef24447e5e4d43b046ff7baf8594318bfcb"
+    }
   ]
 }
