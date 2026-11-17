@@ -11,8 +11,7 @@ places edit:VectorExtendWithin<T>
 fn vector_extend_from_within<T>(take vec, first stop) -> edit ! vec
   let len count pos end
   buffer.len(len, vec)
-  guard first <= stop else refused
-  guard stop <= len else refused
+  guard first <= stop, stop <= len else refused
   count = stop -% first
   invoke vector_reserve(vec, count) else refused
   pos = first

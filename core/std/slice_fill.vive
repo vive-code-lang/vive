@@ -15,8 +15,7 @@ places vec:Vector<T>
 fn slice_fill_with<T>(take vec, edit first, stop) -> scan ! vec
   let cursor:compact<T>
   buffer.len(size, vec)
-  guard first <= stop
-  guard stop <= size
+  guard first <= stop, stop <= size
   compact.open(cursor, vec, first) ?
   left = stop -% first
   pack(scan, ..)
@@ -123,8 +122,7 @@ fn slice_fill_last<T>(take edit) -> vec, retired:T ! edit
 
 fn slice_fill_words(edit vec:Vector<word>, first stop value)
   buffer.len(size, vec)
-  guard first <= stop
-  guard stop <= size
+  guard first <= stop, stop <= size
   pos = first
   while pos < stop
     item = value

@@ -10,8 +10,7 @@ places: word
 # describes the ordinary case of one contiguous allocation.
 fn byte_rows_readable(first prefix_len suffix_at suffix_len width rows pitch)
   let fits relation
-  guard width != 0 else done
-  guard rows != 0 else done
+  guard width != 0, rows != 0 else done
   if suffix_len == 0
     invoke byte_rows_within(first, prefix_len, width, rows, pitch, fits) ?
     guard fits == 1
@@ -111,8 +110,7 @@ fn byte_copy_rows(prefix suffix:bytes, edit dst, first pitch width rows suffix_a
 # complete rectangles before writing; either first row can be the high row.
 fn byte_blit_rows(src:bytes, edit dst, source sstride target dstride width rows)
   let fit copied
-  guard width != 0 else done
-  guard rows != 0 else done
+  guard width != 0, rows != 0 else done
   slen = src.len
   dlen = dst.len
   invoke byte_rows_within(source, slen, width, rows, sstride, fit) ?
@@ -123,8 +121,7 @@ fn byte_blit_rows(src:bytes, edit dst, source sstride target dstride width rows)
   from = source
   to = target
   if rows != 1
-    guard sstride == width else setup
-    guard dstride == width else setup
+    guard sstride == width, dstride == width else setup
     total = width *% rows
     invoke byte_copy_bulk(src[from,total], dst[to,total], copied) ?
     return
@@ -146,8 +143,7 @@ fn byte_blit_rows(src:bytes, edit dst, source sstride target dstride width rows)
 # remaining disjoint rows. A zero-sized rectangle touches no byte.
 fn byte_fill_rows(pattern:bytes, edit dst, start stride width rows)
   let fits written
-  guard width != 0 else done
-  guard rows != 0 else done
+  guard width != 0, rows != 0 else done
   step = pattern.len
   guard 0 < step
   size = dst.len

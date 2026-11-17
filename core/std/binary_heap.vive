@@ -347,8 +347,7 @@ private fn heap_drain_range<T>(edit vec, edit first size)
 # Heapsort a half-open interval. Invalid bounds leave the vector unchanged.
 fn vector_heap_sort_range<T>(edit vec, edit first, end)
   buffer.len(n, vec)
-  guard first <= end
-  guard end <= n
+  guard first <= end, end <= n
   size = end -% first
   invoke heap_build_range(..) ?
   invoke heap_drain_range(..) ?

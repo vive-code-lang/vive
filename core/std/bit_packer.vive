@@ -27,8 +27,7 @@ fn bits_le_position(edit writer) -> pos
 # whenever available. The remaining bits are owned by the writer.
 fn bits_le_append(edit dst:mutbytes, edit writer, width value)
   with edit writer as next cache held
-    guard width <= 32
-    guard held <= 31
+    guard width <= 32, held <= 31
     n = dst.len
     guard next <= n
     total = held +% width

@@ -479,8 +479,7 @@ private fn set_side_try_clone<K>(edit set, edit side) -> copy:SetAlgebraSide<K>@
 # 11/12 drain the left except its first/last key, shared with the other set.
 private fn set_algebra_mode<K>(edit a b, request) -> mode
   let n m lo hi
-  guard request != 0 else ordinary
-  guard request != 3 else ordinary
+  guard request != 0, request != 3 else ordinary
   invoke btree_set_read_len(a, n) ?
   invoke btree_set_read_len(b, m) ?
   guard n != 0 else empty
@@ -490,8 +489,7 @@ private fn set_algebra_mode<K>(edit a b, request) -> mode
   invoke set_edge_order(left, 0, right, 1, lo) else bad
   invoke set_edge_order(left, 1, right, 0, hi) else bad
   drop right, left
-  guard lo != 2 else separated
-  guard hi != 0 else separated
+  guard lo != 2, hi != 0 else separated
   if request != 1
     if lo != 1
       guard hi == 1 -> omit_last, skew
@@ -575,8 +573,7 @@ fn btree_set_algebra_size_hint<K>(a b, edit cursor) -> lower upper
   let left:SetAlgebraSide<K>@a, right:SetAlgebraSide<K>@b
   with edit cursor as left right mode n m
     if mode != 7
-      guard mode != 8 else single
-      guard mode != 9 else single
+      guard mode != 8, mode != 9 else single
       if mode != 0
         guard mode != 1 else common
         guard mode != 2 else subtract

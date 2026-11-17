@@ -10,8 +10,7 @@ fn bits_copy_bytes(src:bytes, edit dst:mutbytes, edit pos:word)
   at = pos >> 3
   shift = pos & 7
   left = 0xffffffffffffffff -% pos >> 3
-  guard n <= left
-  guard at <= cap
+  guard n <= left, at <= cap
   room = cap -% at
   if shift == 0
     guard n <= room

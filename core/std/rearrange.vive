@@ -3,8 +3,7 @@ import owned_vector.vive
 # Reverse the half-open interval [first, end). Invalid intervals change nothing.
 fn vector_reverse<T>(edit vec:Vector<T>, first end:word)
   buffer.len(n, vec)
-  guard first <= end
-  guard end <= n
+  guard first <= end, end <= n
   i = first
   j = end
   again:
@@ -20,11 +19,8 @@ fn vector_reverse<T>(edit vec:Vector<T>, first end:word)
 # half keeps its original order; middle may equal either boundary.
 fn vector_rotate<T>(edit vec:Vector<T>, first middle end:word)
   buffer.len(n, vec)
-  guard first <= middle
-  guard middle <= end
-  guard end <= n
-  guard first != middle else done
-  guard middle != end else done
+  guard first <= middle, middle <= end, end <= n
+  guard first != middle, middle != end else done
   invoke vector_reverse(.., middle) ?
   invoke vector_reverse(vec, middle, end) ?
   invoke vector_reverse(..) ?

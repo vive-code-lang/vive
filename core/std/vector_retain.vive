@@ -15,8 +15,7 @@ places visit:VectorRetainVisit<T>
 fn vector_extract_if<T>(take vec, edit first, end) -> scan ! vec
   let cursor:compact<T>
   buffer.len(n, vec)
-  guard first <= end
-  guard end <= n
+  guard first <= end, end <= n
   left = end -% first
   compact.open(cursor, vec, first) ?
   pack(scan, ..)

@@ -11,8 +11,7 @@ places data:mutbytes
 
 fn record_span_mut(data, val first count width) -> span
   n = data.len
-  guard first <= n
-  guard width != 0
+  guard first <= n, width != 0
   room = n -% first
   divmod(limit, rem, room, width) ?
   guard count <= limit
@@ -55,8 +54,7 @@ private fn record_exchange(edit data, val base width i j)
 
 fn record_span_swap(edit data, edit span, val i j)
   with edit span as base count width
-    guard i < count
-    guard j < count
+    guard i < count, j < count
     if i != j
       invoke record_exchange(..) ?
 

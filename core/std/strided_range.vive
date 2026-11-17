@@ -4,14 +4,12 @@ places: word
 
 # Check all nonempty rows against one allocation. Stride is a signed word.
 fn byte_rows_within(offset capacity width count stride) -> valid
-  guard count != 0 else fits
-  guard width != 0 else fits
+  guard count != 0, width != 0 else fits
   guard offset <= capacity else invalid
   room = capacity -% offset
   guard width <= room else invalid
   room -%= width
-  guard count != 1 else fits
-  guard stride != 0 else fits
+  guard count != 1, stride != 0 else fits
   last = count -% 1
   if stride < 0x8000000000000000
     magnitude = stride
@@ -19,8 +17,7 @@ fn byte_rows_within(offset capacity width count stride) -> valid
   magnitude = 0 -% stride
   room = offset
   product:
-  guard last <= 0xffffffff else wide
-  guard magnitude <= 0xffffffff else wide
+  guard last <= 0xffffffff, magnitude <= 0xffffffff else wide
   guard (last *% magnitude) <= room -> fits, invalid
   wide:
   divmod(steps, rem, room, magnitude) ?
@@ -33,8 +30,7 @@ fn byte_rows_within(offset capacity width count stride) -> valid
 # Locate a single active row window. Stride and y are signed words.
 # A zero-width window can designate the one-past position.
 fn byte_row_offset(origin capacity stride y x width) -> offset
-  guard origin <= capacity
-  guard width <= capacity
+  guard origin <= capacity, width <= capacity
   limit = capacity -% width
   negative = stride ^ y
   step = stride
@@ -44,8 +40,7 @@ fn byte_row_offset(origin capacity stride y x width) -> offset
   if y >= 0x8000000000000000
     rows = 0 -% y
   if step != 0
-    guard step <= 0xffffffff else wide
-    guard rows <= 0xffffffff else wide
+    guard step <= 0xffffffff, rows <= 0xffffffff else wide
     travel = rows *% step
     guard negative < 0x8000000000000000 -> forward, backward
   travel = 0

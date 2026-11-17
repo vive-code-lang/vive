@@ -10,9 +10,7 @@ fn channel_scan<P>(src:bytes, row:mutbytes, val count channels)
   let n cap limit lane i left above corner sample
   n = src.len
   cap = row.len
-  guard count <= n
-  guard count <= cap
-  guard 0 < channels
+  guard count <= n, count <= cap, 0 < channels
   guard count == 0 -> done, start
   start:
   n = min(count, channels)

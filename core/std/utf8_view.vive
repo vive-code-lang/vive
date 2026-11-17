@@ -137,11 +137,9 @@ fn utf8_str_find_edge_byte: str_find_signature
 fn utf8_str_read_short_word(edit text, edit view, val offset count) -> value
   let lane
   with edit view as first stop
-    guard 0 < count
-    guard count <= 8
+    guard 0 < count, count <= 8
     size = stop -% first
-    guard offset <= size
-    guard count <= (size -% offset)
+    guard offset <= size, count <= (size -% offset)
     pos = first +% offset
     invoke utf8_string_prefix_word(text, pos, lane) ?
     shift = 8 -% count
@@ -156,8 +154,7 @@ fn utf8_str_pattern_key(edit text, edit view) -> width key
   if size == 1
     key = utf8_str_byte(edit text, edit view, 0)?
     goto ready
-  guard size >= 3 else other
-  guard size <= 8 else other
+  guard size >= 3, size <= 8 else other
   key = utf8_str_read_short_word(edit text, edit view, 0, size)?
   goto ready
   other:
@@ -180,8 +177,7 @@ fn utf8_str_get(edit text, edit view, lo hi) -> part
       invoke utf8_string_is_char_boundary(text, start, boundary) ?
       guard boundary == 1
       drop(boundary)
-    guard hi != size else build
-    guard hi != lo else build
+    guard hi != size, hi != lo else build
     invoke utf8_string_is_char_boundary(text, end, boundary) ?
     guard boundary == 1
     build:
@@ -777,8 +773,7 @@ private fn line_step(edit text, edit iter, val reverse) -> item
   first = front
   next_back = front
   clip:
-  guard terminated != 0 else yield
-  guard first < end else yield
+  guard terminated != 0, first < end else yield
   last = end -% 1
   invoke utf8_string_byte(text, last, byte) else empty
   select.eq(end, byte, 13, last, end)
@@ -869,8 +864,7 @@ private fn unicode_trim_edge: trim_edge_signature
   byte = utf8_string_byte(edit text, pos)?
   guard byte < 128 else scalar
   distance = byte -% 9
-  guard distance >= 5 else scan
-  guard byte != 32 else scan
+  guard distance >= 5, byte != 32 else scan
   unchanged:
   select.eq(edge, reverse, 0, first, stop)
   return

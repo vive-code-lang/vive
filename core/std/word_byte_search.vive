@@ -132,8 +132,7 @@ fn word_byte_window_find(edit words, edit view, val wanted reverse) -> at
 # describe the same candidate starts. The final mask discards padded lanes.
 fn word_byte_window_find_pair(edit words, edit view, val first second reverse) -> at
   let size x y b lane found value
-  guard first < 256
-  guard second < 256
+  guard first < 256, second < 256
   size = word_byte_window_len(words, edit view)?
   guard 2 <= size
   positions = size -% 1

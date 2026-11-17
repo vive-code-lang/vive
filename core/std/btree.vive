@@ -147,8 +147,7 @@ private fn tree_grow<K,V>(edit nodes links, edit entries, cap)
 private fn tree_new_node(edit nodes, edit top_node free_node node)
   if free_node == 0
     size = nodes.len
-    guard top_node <= size
-    guard 20 <= (size -% top_node)
+    guard top_node <= size, 20 <= (size -% top_node)
     node = top_node
     top_node +%= 20
     goto initialize
@@ -1102,8 +1101,7 @@ private fn tree_side_bound<K,V>(edit tree, edit query, strict reverse) -> side, 
 # handles identifies the final member regardless of which end advances.
 private fn tree_range_join<K,V>(edit tree, take front back:TreeSide, first last) -> range
   let a b:ref<KeyValue<K,V>>, ka kb:ref<K>, order
-  guard first != 0 else empty
-  guard last != 0 else empty
+  guard first != 0, last != 0 else empty
   guard first != last else use
   entries = &tree.entries
   slot = first -% 1
@@ -1199,8 +1197,7 @@ fn btree_range<K,V>(edit tree, edit lower, lower_strict, edit upper, upper_stric
   let front, first order count
   ref.cmp(order, lower, upper)
   guard order != 2 else invalid
-  guard order == 1 else start
-  guard lower_strict != 0 else start
+  guard order == 1, lower_strict != 0 else start
   guard upper_strict == 0 else invalid
   start:
   reverse = 0

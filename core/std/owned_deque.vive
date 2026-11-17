@@ -64,8 +64,7 @@ private fn deque_reallocate<T>(edit cells, edit head cap next, exact)
   prefix = len -% suffix
   extra = next -% cap
   guard prefix >= suffix else fits
-  guard prefix == suffix else tail
-  guard exact == 0 else tail
+  guard prefix == suffix, exact == 0 else tail
   fits:
   guard prefix <= extra else tail
   slots.move_within(cells, 0, prefix, cap) -> done, done
@@ -727,8 +726,7 @@ fn deque_swap<T>(edit deq, left right)
   let held:T
   with edit deq as cells head
     slots.len(len, cells)
-    guard left < len else missing
-    guard right < len else missing
+    guard left < len, right < len else missing
     guard left != right else done
     slots.capacity(cap, cells)
     first = head +% left
@@ -849,8 +847,7 @@ resource DequeDrain<T> cells:slots<T> head:word start:word stop:word front:word 
 fn deque_drain<T>(take deq, first stop) -> drain ! deq
   with move deq as cells head
     slots.len(len, cells)
-    guard first <= stop
-    guard stop <= len
+    guard first <= stop, stop <= len
     a = first
     b = stop
     front = first

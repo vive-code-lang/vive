@@ -208,8 +208,7 @@ fn base64_decode_prefix(src, edit dst, table) -> consumed written
   if 4 <= left
     word = src.u32be[pos]
     invoke base64_read_quad(table[0,256], ..) ?
-    guard count == 4 else limited
-    guard 3 <= (cap -% out) else limited
+    guard count == 4, 3 <= (cap -% out) else limited
     c = value >> 8
     dst.u16be[out] = c
     c = value & 255

@@ -40,9 +40,7 @@ fn slice_chunk_by_next_back<T>(edit data, take groups) -> scan ! groups
 # The two residents are always passed in their original left-to-right order.
 fn slice_chunk_by_probe<T>(edit data, take scan) -> probe:GroupProbe<T>@data, left right:ref<T>@data ! scan
   with move scan as first end cut back stopped
-    guard stopped == 0 else finished
-    guard first < cut else finished
-    guard cut < end else finished
+    guard stopped == 0, first < cut, cut < end else finished
     prev = cut -% 1
     slice.get(left, data, prev) else finished
     slice.get(right, data, cut) else release

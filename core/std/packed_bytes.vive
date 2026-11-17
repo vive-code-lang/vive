@@ -159,8 +159,7 @@ fn packed_store_prefix(edit key:PackedBytes, val index wire count)
   with edit key as data size
     guard index <= size
     room = size -% index
-    guard count <= room
-    guard count <= 8
+    guard count <= room, count <= 8
     guard count != 0 else done
     slot = index >> 3
     offset = index & 7
@@ -184,8 +183,7 @@ fn packed_set(edit key:PackedBytes, index byte)
 fn packed_prefix_word(edit key, index limit) -> window
   let capacity
   capacity = packed_len(edit key)?
-  guard index < limit else refused
-  guard limit <= capacity else refused
+  guard index < limit, limit <= capacity else refused
   data = &key.data
   slot = index >> 3
   ref.load(value, data, slot) else invalid
@@ -297,8 +295,7 @@ fn packed_copy_range(edit dest:PackedBytes, edit source:ref<PackedBytes>, val at
 fn packed_ascii_end(edit key, start limit) -> next
   let capacity lanes other
   capacity = packed_len(edit key)?
-  guard start <= limit else refused
-  guard limit <= capacity else refused
+  guard start <= limit, limit <= capacity else refused
   data = &key.data
   at = start
   scan:
@@ -306,8 +303,7 @@ fn packed_ascii_end(edit key, start limit) -> next
   slot = at >> 3
   skip = at & 7
   room = limit -% at
-  guard skip == 0 else single
-  guard 32 <= room else single
+  guard skip == 0, 32 <= room else single
   ref.load(value, data, slot) else invalid
   lane = slot +% 1
   ref.load(lanes, data, lane) else invalid

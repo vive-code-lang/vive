@@ -10,8 +10,7 @@ places: word
 fn vector_splice<T>(take vec:Vector<T>, val first, val stop, take replacement:Vector<T>) -> splice:VectorSplice<T> ! vec, replacement
   let length, removed, added, growth, index, end, cut, mode, donor:compact<T>, item:T, drain:VectorDrain<T>
   buffer.len(length, vec)
-  guard first <= stop else refused
-  guard stop <= length else refused
+  guard first <= stop, stop <= length else refused
   removed = stop -% first
   buffer.len(added, replacement)
   if !(added <= removed)
