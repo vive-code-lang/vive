@@ -98,30 +98,33 @@ private def operandTemp? (c : Walk) (outer : Token) (index : Nat) (formal : Ty)
 
 /-- This grants only a checked ordinary acquisition's direct match. It does
     not relax transitive helper acquisition, stored bindings or loop headers. -/
-@[noinline] private def iterationMatchAcquire? (c : Walk) (live : List Duty) (e : Expr) : Option IterationAcquire := do
-  guard c.iterationBody
-  let some entry := c.loops | none
-  guard (entry.isEmpty && live.isEmpty)
-  let family ← c.iterationFamily
-  let checked ← c.checked
-  guard (checked.params.all (fun (_,ty) => c.model.types.isScalar ty))
-  guard (c.fn.params.all (fun p => p.mode == .value))
-  guard (!checked.effects.contains "spawn")
-  guard (match c.result with
+@[noinline] private def iterationMatchAcquire? (c : Walk) (live : List Duty) (e : Expr) : Option IterationAcquire := Id.run do
+  -- Explicit early returns keep these checks out of an Option guard/bind
+  -- continuation during bounded compilation; admission predicates stay exact.
+  unless c.iterationBody do return none
+  let some entry := c.loops | return none
+  unless entry.isEmpty && live.isEmpty do return none
+  let some family := c.iterationFamily | return none
+  let some checked := c.checked | return none
+  unless checked.params.all (fun (_,ty) => c.model.types.isScalar ty) do return none
+  unless c.fn.params.all (fun p => p.mode == .value) do return none
+  if checked.effects.contains "spawn" then return none
+  let scalarResult := match c.result with
     | .result ok bad => c.model.types.isScalar ok && c.model.types.isScalar bad
-    | ty => c.model.types.isScalar ty)
-  let .call target _ := e | none
-  guard (c.directAcquires.contains target.text)
-  let info ← checked.exprs[e.site.key]?
-  guard (info.call == some (.procedure target.text))
-  let sig ← c.model.types.signatures[target.text]?
-  guard (info.type == sig.result)
-  let .result owner error := sig.result | none
-  guard (owner == .named family && c.model.types.isScalar error)
-  guard ((c.model.types.resources[family]?).any Option.isSome)
-  guard (sig.params.all (fun (_,ty) => c.model.types.isScalar ty) &&
-    sig.modes.size == sig.params.size && sig.modes.all (· == .value))
-  return {site := e.site, producer := target.text, owner}
+    | ty => c.model.types.isScalar ty
+  unless scalarResult do return none
+  let .call target _ := e | return none
+  unless c.directAcquires.contains target.text do return none
+  let some info := checked.exprs[e.site.key]? | return none
+  unless info.call == some (.procedure target.text) do return none
+  let some sig := c.model.types.signatures[target.text]? | return none
+  unless info.type == sig.result do return none
+  let .result owner error := sig.result | return none
+  unless owner == .named family && c.model.types.isScalar error do return none
+  unless (c.model.types.resources[family]?).any Option.isSome do return none
+  unless sig.params.all (fun (_,ty) => c.model.types.isScalar ty) &&
+      sig.modes.size == sig.params.size && sig.modes.all (· == .value) do return none
+  return some {site := e.site, producer := target.text, owner}
 
 /-- Keep the per-call capability check opaque to recursive worker inlining. -/
 @[noinline] private def permitsIterationAcquire (permit : Option IterationAcquire)
