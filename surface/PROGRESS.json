@@ -601,11 +601,11 @@
   "active_work": {
     "owner": "Shahzad/Codex",
     "continue_after_checkpoint": true,
-    "status": "Internal private word inference passes solver/package/Reference/native with verified replay evidence; source saving4tokens only. Logical readonly effects are next:12 frozen cases and a pre-fix baseline with5missing refusals; reviewed implementation patch awaits build. No production inference hook selected.",
+    "status": "Optional-owner incoming helpers (S-MODULE-017, D257/C269) pass focused admission and frozen Reference/native qualification; exact private envelope passthrough is next. Preserve historical inference/readonly/public-policy/editor pins.",
     "current_Core": {
-      "source_revision": "fe3a44bec2a915749b6de7d25b27ca13e55fe0d2",
-      "build": "All five developer tools build actual/supervisor0,185.264104s, stableHEAD.",
-      "limits": "Local incremental source association; later peer byte-pattern/arithmetic source needs separate intake/build qualification."
+      "source_revision": "67ae26ef9c63bef2c5627d35f11a9030bbe9e96f",
+      "build": "All five developer tools build exit 0, 83.343975734 seconds, stable HEAD.",
+      "limits": "Selected local incremental tools; no clean-room/native theorem or whole-agent claim."
     },
     "constraints": [
       "Private custody helpers do not approve producer/runtime, grant public facts or change --expect.",
@@ -623,14 +623,25 @@
       "docs/spec/"
     ],
     "latest_full_pass": {
-      "revision": "6c68bd4e38ba0a8ee6d95458ab11afd05df4e346",
-      "methods": 2813,
-      "seconds": 819.794,
-      "supervisor_seconds": 827.8476301619958,
-      "actual_test_exit": 0,
-      "actual_supervisor_exit": 0,
-      "HEAD_unchanged": true,
-      "scope": "Pre-integration normal full using true .venv interpreter/tiktoken0.12.0; historical f8c9 failure remains distinct."
+      "revision": "87b71c89ce6cbc30378c0c775efcf783241b3a2e",
+      "head_after": "87b71c89ce6cbc30378c0c775efcf783241b3a2e",
+      "stable_head": true,
+      "actual_exit": 0,
+      "argv": [
+        ".venv/bin/python",
+        "-m",
+        "unittest",
+        "discover",
+        "-s",
+        "surface/tests",
+        "-p",
+        "test_*.py"
+      ],
+      "seconds": 492.6605540699966,
+      "methods": 2843,
+      "test_seconds": 488.573,
+      "tools_source": "67ae26ef9c63bef2c5627d35f11a9030bbe9e96f",
+      "scope": "Full Surface discovery after optional-owner extension; historical failures and earlier checkpoints retain their own pins."
     },
     "current_gates": {
       "scalar_child": "surface/tests/concurrency/scalar-pair/QUALIFIED.json",
@@ -676,11 +687,9 @@
       "full_run": "Latest full2820 at20998 includes correction; earlier2796 predates it."
     },
     "next": {
-      "task": "Fix logical readonly effects for explicit operations and both callee exits before broader private edit/result inference; Jeff delegated this under #434.",
-      "status": "Current internal type-only feasibility gate complete; preserve controls and costs. A prebuiltfe3 scratch probe accepts raw add on ordinary input while refusing the equivalent expression assignment. Coordinate focused fix; explicit Core proc semantics stay intact.",
-      "design": "surface/design/token-syntax/README.md",
-      "constraints": "Preserve exact custody/refinements, duplicated requests and failures, all unknown costs, original peer evidence and fair Core comparison. Minimum2x remains open.",
-      "issue": "https://github.com/vive-code-lang/vive/issues/434"
+      "task": "Finish #439 publication, then qualify exact private stored-envelope passthrough through one explicit taking helper.",
+      "status": "Reuse existing Delivery/provider and transfer/cleanup; freeze independent normal and guard-trap contexts before changing admission.",
+      "constraints": "Exact stored nominal, private Source body, one explicit take and scalar extras; preserve public owning-return exclusions, finalizer authority and native S_ENTRY."
     },
     "retention": {
       "verified": [
@@ -1171,6 +1180,26 @@
       "actual_exit": 0,
       "limits": "Actual candidate snapshots; fresh narrowedcontrol runtime-only,2reusedstimuli, no whole-agent/captured-basis/native theorem.",
       "evidence": "docs/research/results/public-policy-editor-linux-20261117.json"
+    },
+    "optional_owning_consumers": {
+      "issue": 439,
+      "rule": "S-MODULE-017",
+      "implementation_revision": "67ae26ef9c63bef2c5627d35f11a9030bbe9e96f",
+      "qualification_revision": "87b71c89ce6cbc30378c0c775efcf783241b3a2e",
+      "tools_source": "67ae26ef9c63bef2c5627d35f11a9030bbe9e96f",
+      "status": "Finite focused/Reference/native qualification passes",
+      "focused_methods": 20,
+      "commands": 206,
+      "command_exits": {
+        "0": 198,
+        "2": 8
+      },
+      "reference": 112,
+      "native": 224,
+      "compile_cells": 32,
+      "actual_exit": 0,
+      "guide": "surface/tests/modules/optional-owning-consumers/README.md",
+      "limits": "Repetitions of14 placement/refinement contexts, not independent histories. Native words/sentinels/canaries only; exact native finalizer/free/OS counts unobserved. No new owning ABI, theorem, performance or whole-agent gain."
     }
   },
   "history": {
