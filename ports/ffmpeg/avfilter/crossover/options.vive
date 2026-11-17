@@ -1,0 +1,119 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg acrossover split points, band gains and output negotiation.
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+places: word
+arithmetic wrapping
+
+private ambient not_above f32.le
+private ambient db_exponent f64.native_expr x0 * bits(0x40026bb1bbb55516) / bits(0x4034000000000000)
+private ambient gain_exp f32.exp
+extern c noescape number token:bytes -> present raw suffix = vxc_number
+extern c diagnostic ctx kind index raw = vxc_option_error
+extern c publish_count ctx splits = vxc_set_splits
+extern c append_output ctx index -> code = vxc_append_output
+extern c formats job selection -> code = vxc_formats
+
+# av_strtok's delimiters are space and '|'. Its caller can read the mutated
+# AVOption after init, so terminate consumed tokens in their original buffer.
+private fn next text:mutbytes start -> begin span following
+  p = start
+  while p < text.len
+    b = text[p]?
+    if !b return p,0,p
+    if b != 32 && b != 124
+      goto found
+    p += 1
+  return p,0,p
+  found:
+  end = p
+  while end < text.len
+    b = text[end]?
+    if !b return p,end - p + 1,end
+    if b == 32 || b == 124
+      text[end] = 0
+      return p,end - p + 1,end + 1
+    end += 1
+  return p,0,end
+
+private fn splits ctx:word, text out:mutbytes, big invalid:word -> count code
+  n, p = 0,0
+  let zero last x:f32
+  fp.from_bits zero 0 ?
+  last = zero
+  while n < out.len / 4
+    next text p begin span following ?
+    if !span return n,0
+    invoke number text[begin,span] present raw unused ?
+    if !present
+      diagnostic ctx 0 n 0 ?
+      return n,invalid
+    fp.from_bits x raw ?
+    invoke not_above x zero nonpositive ?
+    if nonpositive
+      diagnostic ctx 1 n raw ?
+      return n,invalid
+    if n
+      invoke not_above x last unordered ?
+      if unordered
+        diagnostic ctx 2 n raw ?
+        return n,invalid
+      drop unordered
+    out.u32(big)[n * 4] = raw
+    last = x
+    n += 1
+    p = following
+    drop begin,span,following,present,raw,unused,nonpositive,x
+  return n,0
+
+private fn gain_value input suffix -> result
+  if suffix != 0x4264 return input
+  let val x y:f32, raw exponent:f64
+  fp.from_bits val input ?
+  ambient_f64_from_f32 val raw ?
+  invoke db_exponent raw exponent ?
+  ambient_f32_from_f64 exponent x ?
+  invoke gain_exp x y ?
+  return y.bits
+
+private fn gains ctx:word, text out:mutbytes, big invalid:word -> code
+  n,p,rc = 0,0,0
+  while n < out.len / 4
+    next text p begin span following ?
+    if !span
+      goto remaining
+    invoke number text[begin,span] present raw suffix ?
+    if !present
+      diagnostic ctx 3 n 0 ?
+      rc = invalid
+      goto remaining
+    value = gain_value(raw,suffix)?
+    out.u32(big)[n * 4] = value
+    n += 1
+    p = following
+    drop begin,span,following,present,raw,suffix
+  remaining:
+  for k in n..(out.len / 4)
+    out.u32(big)[k * 4] = 0x3f800000
+  return rc
+
+fn cx_init ctx:word, split_text gain_text frequencies levels:mutbytes, big invalid:word -> code
+  splits ctx split_text frequencies big invalid n rc ?
+  if rc >> 63 return rc
+  publish_count ctx n ?
+  gains ctx gain_text levels big invalid gain_rc ?
+  if gain_rc >> 63 return gain_rc
+  outputs = n + 1
+  for i in 0..outputs
+    append_output ctx i pad ?
+    if pad >> 63 return pad
+    drop pad
+  return 0
+
+fn cx_formats job precision -> code
+  if precision == 0
+    formats job 0 result ?
+    return result
+  selection = if precision == 2 then 2 else 1
+  formats job selection result ?
+  return result

@@ -1,0 +1,155 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg AFIR partitioned convolution, Paul B Mahol, 2017.
+import ../../../../core/std/byte_copy.vive
+import ../../../../core/std/byte_ranges.vive
+
+places: word
+arithmetic wrapping
+
+fn afir_copy src:bytes edit dst:mutbytes
+  invoke byte_copy_into src dst ?
+fn afir_zero edit dst:mutbytes
+  count = dst.len
+  invoke byte_fill dst 0 count 0 ?
+fn afir_shift edit data:mutbytes skip
+  left = data.len - skip
+  invoke byte_move data skip 0 left ?
+
+# Plane identifiers bind AVFrame storage. External calls borrow only the
+# indicated byte windows and invoke the checked lane functions or AVTX.
+extern c channel_state host ch -> loading = afk_loading
+extern c save_loading host ch loading = afk_save_loading
+extern c lane_alignment host -> lanes = afk_lane_alignment
+extern c segments host ir -> total threshold = afk_segments
+extern c segment host ir num -> ptr = afk_segment
+extern c geometry ptr ch -> ring phase parts part input offset block coefficients fft = afk_geometry
+extern c save_segment ptr ch ring phase = afk_save_segment
+extern c copied host ptr ch dst off src start count = afk_copy
+extern c cleared host ptr ch dst off count = afk_zero
+extern c shifted host ptr ch skip size = afk_shift
+extern c dry host ptr ch off start count = afk_input
+extern c wet host ch dst off count = afk_output
+extern c added host ptr ch dst off src start count = afk_add
+extern c blended host ch dst off a start b begin count = afk_blend
+extern c transform host ptr ch kind dest_offset = afk_transform
+extern c multiply host ptr ch input coeff count = afk_multiply
+extern c report_coeff host ptr ch = afk_report_coeff
+
+# Prepare a partition of normalized time-domain taps and retain all aligned
+# complex coefficients, including DC and Nyquist. The transform writes to
+# tempout; the frequency-response partitions have independent storage.
+fn afir_partition host ptr ch partition total
+  geometry ptr ch ring phase parts part input offset block coefficients fft ?
+  start = offset + partition * part
+  count = total - start
+  if count > part
+    count = part
+  rest = block - count
+  invoke cleared host ptr ch 12 count rest ?
+  invoke copied host ptr ch 12 0 15 start count ?
+  invoke transform host ptr ch 2 0 ?
+  coff = partition * coefficients * 2
+  size = coefficients * 2
+  invoke copied host ptr ch 14 coff 13 0 size ?
+  invoke report_coeff host ptr ch ?
+
+private fn quantum host ch target start off count minimum ir drybits wetbits
+  segments host ir total limit ?
+  for n in 0..total
+    ptr = segment(host, ir, n)?
+    geometry ptr ch previous phase parts part input prefix block coefficients fft ?
+    ring = previous % parts
+    if drybits == 0x3f800000
+      invoke copied host ptr ch 6 prefix 0 start count ?
+    else
+      invoke dry host ptr ch prefix start count ?
+    # A direct partial quantum leaves the existing input history beyond the
+    # copied prefix. The vector scale writes through the next SIMD boundary.
+    # Temporary crossfade frames have a full quantum: model a zero-padded
+    # external input without reading beyond the live frame.
+    if count < minimum
+      padded = count
+      if target != 1
+        padded = minimum
+      else
+        if drybits != 0x3f800000 && minimum >= 8
+          alignment = lane_alignment(host)?
+          padded = (count + alignment - 1) & (0 - alignment)
+      if padded > count
+        tail = prefix + count
+        missing = padded - count
+        invoke cleared host ptr ch 6 tail missing ?
+    next = phase + minimum
+    if next < part
+      invoke shifted host ptr ch minimum input ?
+      invoke added host ptr ch target off 7 next count ?
+      invoke save_segment ptr ch ring next ?
+    else
+      invoke cleared host ptr ch 8 0 fft ?
+      at = ring * block
+      tail = block - part
+      invoke cleared host ptr ch 12 part tail ?
+      invoke copied host ptr ch 12 0 6 0 part ?
+      invoke transform host ptr ch 0 at ?
+      r = ring
+      for i in 0..parts
+        a = r * block
+        b = i * coefficients * 2
+        invoke multiply host ptr ch a b part ?
+        if !r
+          r = parts
+        r -= 1
+      invoke transform host ptr ch 1 0 ?
+      invoke added host ptr ch 11 0 9 0 part ?
+      invoke copied host ptr ch 7 0 11 0 part ?
+      invoke copied host ptr ch 11 0 9 part part ?
+      invoke added host ptr ch target off 7 0 count ?
+      if part != minimum
+        invoke shifted host ptr ch minimum input ?
+      ring = (ring + 1) % parts
+      invoke save_segment ptr ch ring 0 ?
+    drop previous, phase, parts, part, input, prefix, block, coefficients, fft
+  if wetbits != 0x3f800000
+    invoke wet host ch target off count ?
+
+# AVFilter schedules a contiguous channel range per job. Each channel owns
+# its partition cursor, overlap history and pending IR-load duration.
+fn afir_channels host channels job jobs samples minimum old ir disabled previous drybits wetbits
+  first = (channels * job) / jobs
+  end = (channels * (job + 1)) / jobs
+  for ch in first..end
+    loading = channel_state(host, ch)?
+    off = 0
+    while off < samples
+      remaining = samples - off
+      count = if minimum < remaining then minimum else remaining
+      if disabled || previous
+        if disabled != previous
+          side = if disabled then 2 else 3
+          invoke cleared host 0 ch side 0 minimum ?
+          invoke quantum host ch side off 0 count minimum ir drybits wetbits ?
+          if disabled
+            invoke blended host ch 1 off 2 0 0 off count ?
+          else
+            invoke blended host ch 1 off 0 off 3 0 count ?
+        else
+          invoke copied host 0 ch 1 off 0 off count ?
+      else
+        if old != ir && loading
+          invoke cleared host 0 ch 2 0 minimum ?
+          invoke cleared host 0 ch 3 0 minimum ?
+          invoke quantum host ch 2 off 0 count minimum old drybits wetbits ?
+          invoke quantum host ch 3 off 0 count minimum ir drybits wetbits ?
+          segments host ir unused threshold ?
+          if loading > threshold
+            invoke blended host ch 1 off 2 0 3 0 count ?
+            loading = 0
+          else
+            invoke copied host 0 ch 1 off 2 0 count ?
+          drop unused, threshold
+        else
+          invoke quantum host ch 1 off off count minimum ir drybits wetbits ?
+      if old != ir && loading
+        loading += minimum
+      off += minimum
+    invoke save_loading host ch loading ?

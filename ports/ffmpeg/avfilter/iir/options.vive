@@ -1,0 +1,84 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg aiir uses | between channels and a space between coefficients.
+# Additional channels reuse the last supplied channel. Additional spaces
+# count toward the polynomial degree and leave zero taps in its tail.
+places: word
+
+extern c scan host first complex -> a b count = vai_scan
+extern c invalid_token host first length gain = vai_invalid
+extern c put_gain host channel bits = vai_gain
+extern c coefficient_storage host channel side count stride = vai_storage
+extern c fill_coefficients host channel side start stop complex -> status = vai_fill
+
+private fn read_token text:mutbytes host first stop complex gain -> a b valid
+  saved = text[stop]?
+  text[stop] = 0
+  let x y count
+  scan host first complex x y count ?
+  text[stop] = saved
+  wanted = 1 +% complex
+  if count == wanted return x, y, 1
+  length = stop -% first
+  invalid_token host first length gain ?
+  return 0, 0, 0
+
+fn iir_values text dest:mutbytes host start stop complex big invalid -> status
+  at = start
+  offset = 0
+  while at < stop
+    if text[at]? == 32
+      at +%= 1
+      continue
+    begin = at
+    while at < stop
+      if text[at]? == 32
+        break
+      at +%= 1
+    a, b, ok = read_token(text, host, begin, at, complex, 0)?
+    if !ok return invalid
+    dest.u64(big)[offset] = a
+    offset +%= 8
+    if complex
+      dest.u64(big)[offset] = b
+      offset +%= 8
+  return 0
+
+private fn channel_plan text:mutbytes host start stop channel side format oom invalid -> status
+  if side == 2
+    a, b, ok = read_token(text, host, start, stop, 0, 1)?
+    if !ok return invalid
+    put_gain host channel a ?
+    return 0
+  count = 1
+  for at in start..stop
+    if text[at]? == 32
+      count +%= 1
+  stride = if format == 0 then 1 else 2
+  coefficient_storage host channel side count stride else no_memory
+  complex = format && !(format >> 63)
+  fill_coefficients host channel side start stop complex status ?
+  return
+  no_memory:
+  return oom
+
+fn iir_options text:mutbytes host channels side format oom invalid -> status
+  n = text.len - 1
+  at = 0
+  begin = 0
+  stop = 0
+  for channel in 0..channels
+    while at < n
+      if text[at]? != 124
+        break
+      at +%= 1
+    if at < n
+      begin = at
+      while at < n
+        if text[at]? == 124
+          break
+        at +%= 1
+      stop = at
+    if begin == stop return invalid
+    result = channel_plan(text, host, begin, stop, channel, side, format, oom, invalid)?
+    if result >> 63 return result
+  return 0

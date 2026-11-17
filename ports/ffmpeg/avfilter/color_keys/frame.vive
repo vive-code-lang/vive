@@ -1,0 +1,50 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+places: word
+
+extern c execute host jobs -> status = vkeys_execute
+extern c serial_slice host index jobs -> status = vkeys_serial_slice
+extern c noescape process_row host y:word edit scratch:mutbytes = vkeys_process_row
+extern c publish host straight -> status = vkeys_publish
+
+fn key_plane_extent mode width height depth hs vs -> packed chroma rows alpha
+  wide = depth > 8
+  p, c, r, a = 0, 0, 0, 0
+  if mode < 2
+    p = (width <<% 2) <<% wide
+  else
+    if mode == 3
+      # Hold modifies only complete chroma subsampling blocks.
+      c = (width >> hs) <<% wide
+      r = height >> vs
+    else
+      c = (((width -% 1) >> hs) +% 1) <<% wide
+      r = ((height -% 1) >> vs) +% 1
+      a = width <<% wide
+  packed = p
+  chroma = c
+  rows = r
+  alpha = a
+
+fn key_slice host:word edit scratch:mutbytes mode height vs index jobs
+  lines = height
+  if mode == 3
+    lines = height >> vs
+  if mode == 2
+    for i in 0..9
+      scratch.u64le[i <<% 3] = 0
+  start = lines *% index / jobs
+  stop = lines *% (index +% 1) / jobs
+  for y in start..stop
+    invoke process_row host y scratch ?
+
+fn key_frame host mode height threads serial -> status
+  jobs = min(height, threads)
+  if serial
+    for i in 0..jobs
+      code = serial_slice(host, i, jobs)?
+      if code return code
+  else
+    code = execute(host, jobs)?
+    if code return code
+  straight = mode == 2
+  return publish(host, straight)?

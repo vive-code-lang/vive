@@ -1,0 +1,200 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Per-100 ms measurements for FFmpeg's ebur128 filter, f_ebur128.c.
+import ../../../../core/std/native/float_to_int.vive
+
+places: word
+places state hist400 hist3000 hist:mutbytes
+arithmetic wrapping
+
+private ambient sample_number f64.from_u32
+private ambient bin_level f64.region_expr x0 / bits(0x4059000000000000) + bits(0xc051800000000000)
+private ambient bin_energy f64.region_expr exp2(bits(0x400a934f0979a371) * ((x0 + bits(0x3fe61cac083126e9)) / bits(0x4024000000000000)))
+private ambient loudness f64.native_expr bits(0xbfe61cac083126e9) + bits(0x4024000000000000) * log10(x0)
+private ambient bin_position f64.native_expr (x0 - bits(0xc051800000000000)) * bits(0x4059000000000000)
+private ambient natural f64.trunc_u64
+private ambient above f64.ge
+private ambient plus f64.add
+private ambient minus f64.sub
+private ambient mean_i32 f64.native_expr x0 / from_i32(x1)
+private ambient mean_u64 f64.native_expr x0 / from_u64(x1)
+private ambient weighted f64.region_expr x0 + x1 * x2
+private ambient bin_sum f64.native_expr x0 + from_u32(x1) * x2
+private ambient rank_value f64.native_expr from_u64(x0) * bits(0x3f847ae147ae147b) + bits(0x3fe0000000000000)
+
+private fn floating bits -> value:f64
+  fp.from_bits value bits
+
+# Calibrate both tables in the same floating-point region.
+private fn calibrate tables:mutbytes
+  let n level energy:f64
+  for i in 0..8001
+    invoke sample_number i n ?
+    invoke bin_level n level ?
+    invoke bin_energy level energy ?
+    tables.u64le[i * 8] = level.bits
+    tables.u64le[(8001 + i) * 8] = energy.bits
+    drop n, level, energy
+
+# Each gate counts measurements in 8,001 bins from -70 to +10 LUFS.
+fn ebu_histograms state hist400 hist3000
+  for i in 0..12
+    state.u64le[i << 3] = 0
+  state.u64le[48] = 0xc051800000000000
+  invoke calibrate state[96,128016] ?
+  for i in 0..8001
+    hist400.u32le[i << 2] = 0
+    hist3000.u32le[i << 2] = 0
+
+static for (which, layout) in [(little, u64le), (network, u64be)]
+  private fn window_{which} weights sums:bytes channels -> total_bits
+    let total w x next:f64
+    fp.from_bits total 0x3d719799812dea11
+    for i in 0..channels
+      wbits = weights.layout[i * 8]?
+      xbits = sums.layout[i * 8]?
+      fp.from_bits w wbits
+      fp.from_bits x xbits
+      invoke weighted total w x next ?
+      total = next
+      drop w, x, next
+    total_bits = total.bits
+
+private fn window_power weights sums:bytes bins filled big -> power_bits
+  let acc power:f64
+  if !filled return 0x3d719799812dea11
+  channels = weights.len >> 3
+  if big
+    total = window_network(weights, sums, channels)?
+  else
+    total = window_little(weights, sums, channels)?
+  acc = floating(total)?
+  power = mean_i32(acc, bins)?
+  return power.bits
+
+private fn clip_position level:f64 -> index:word
+  let pos:f64
+  bin_position level pos ?
+  raw = native_f64_trunc_i32(pos)?
+  number = raw & 0xffffffff
+  if number >= 0x80000000 return 0
+  if number > 8000 return 8000
+  return number
+
+# Each gate retains the sum and count of powers passing the absolute gate,
+# followed by its relative threshold in LUFS.
+private fn update_gate state hist base power_bits level_bits shift_bits -> gate
+  let level power prior total relative shifted measured shift:f64
+  level = floating(level_bits)?
+  index = clip_position(level)?
+  pos = index << 2
+  count = hist.u32le[pos]?
+  hist.u32le[pos] = (count + 1) & 0xffffffff
+  power = floating(power_bits)?
+  prior = floating(state.u64le[base])?
+  total = plus(prior, power)?
+  kept = (state.u64le[base + 8]? + 1) & 0xffffffff
+  state.u64le[base] = total.bits
+  state.u64le[base + 8] = kept
+  relative = mean_i32(total, kept)?
+  if (relative.bits & 0x7fffffffffffffff) == 0
+    fp.from_bits relative 0x3d719799812dea11
+  measured = loudness(relative)?
+  shift = floating(shift_bits)?
+  shifted = plus(measured, shift)?
+  state.u64le[base + 16] = shifted.bits
+  gate = clip_position(shifted)?
+
+private fn counts_total hist:bytes first -> total_count
+  n = 0
+  for i in first..8001
+    n += hist.u32le[i << 2]?
+  total_count = n
+
+# Nonempty bins contribute one native scalar count-times-energy term each,
+# in increasing loudness order. Empty bins contribute positive zero.
+private fn integrated hist energies:bytes first -> total_count sum_bits
+  let sum energy next:f64
+  fp.from_bits sum 0
+  total = 0
+  for i in first..8001
+    n = hist.u32le[i * 4]?
+    if n != 0
+      raw = energies.u64le[i * 8]?
+      fp.from_bits energy raw
+      invoke bin_sum sum n energy next ?
+      sum = next
+      total += n
+      drop energy, next
+  total_count = total
+  sum_bits = sum.bits
+
+private fn percentile total fraction -> rank
+  let value:f64
+  scaled = total * fraction
+  value = rank_value(scaled)?
+  rank = natural(value)?
+
+private fn distribution state hist base
+  count = counts_total(hist, base)?
+  if !count return
+  low_rank = percentile(count, 10)?
+  accum = 0
+  for i in base..8001
+    accum += hist.u32le[i << 2]?
+    if accum >= low_rank
+      raw = state.u64le[96 + (i << 3)]?
+      state.u64le[64] = raw
+      goto upper
+  upper:
+  high_rank = percentile(count, 95)?
+  accum = count
+  i = 8001
+  while i != 0
+    i -= 1
+    n = hist.u32le[i << 2]?
+    if n > accum
+      n = accum
+    accum -= n
+    if accum < high_rank
+      raw = state.u64le[96 + (i << 3)]?
+      state.u64le[72] = raw
+      goto range_value
+  range_value:
+  let top bottom width:f64
+  top = floating(state.u64le[72])?
+  bottom = floating(state.u64le[64])?
+  width = minus(top, bottom)?
+  state.u64le[56] = width.bits
+
+fn ebu_tick state hist400 hist3000, weights sum400 sum3000:bytes n400 n3000 filled400 filled3000 dual_mono panlaw big
+  let power_m power_s m s gate pan mean value:f64
+  p400 = window_power(weights, sum400, n400, filled400, big)?
+  p3000 = window_power(weights, sum3000, n3000, filled3000, big)?
+  power_m = floating(p400)?
+  power_s = floating(p3000)?
+  m = loudness(power_m)?
+  s = loudness(power_s)?
+  fp.from_bits gate 0xc051800000000000
+  pan = floating(panlaw)?
+  momentary = above(m, gate)?
+  if momentary
+    level = m.bits
+    first = update_gate(state, hist400, 0, p400, level, 0xc024000000000000)?
+    invoke integrated hist400 state[64104,64008] first num total ?
+    if num != 0
+      mean = floating(total)?
+      mean = mean_u64(mean, num)?
+      value = loudness(mean)?
+      if dual_mono
+        value = minus(value, pan)?
+      state.u64le[48] = value.bits
+  short_term = above(s, gate)?
+  if short_term
+    level = s.bits
+    first = update_gate(state, hist3000, 24, p3000, level, 0xc034000000000000)?
+    distribution state hist3000 first ?
+  if dual_mono
+    m = minus(m, pan)?
+    s = minus(s, pan)?
+  state.u64le[80] = m.bits
+  state.u64le[88] = s.bits

@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+
+# Render every plane from the same initial oscillator and ring position,
+# then commit the positions and deliver the frame that owns the result.
+family WritableAudioFrame(entry, host)
+  resource AudioFrame raw:word
+  places: word
+  places frame:AudioFrame
+
+  extern c allocate_frame link input -> raw = {host}_allocate_frame
+  extern c render_plane link input output channel phase cursor -> after_wave after_ring = {host}_render_plane
+  extern c commit link after_wave after_ring = {host}_commit
+  extern c free_frame raw = {host}_free_frame
+  extern c send_frame link raw -> status = {host}_send_frame
+
+  private fn release take frame
+    unpack frame raw
+    free_frame raw either
+
+  private fn deliver link take frame -> status
+    unpack frame raw
+    send_frame .. ?
+
+  # Every planar channel starts at the same oscillator and delay position.
+  # Publish the new positions only after all channels have been processed.
+  private fn render link input output planes phase cursor
+    final_wave = phase
+    final_ring = cursor
+    for channel in 0..planes
+      let after_wave after_ring
+      render_plane .. ?
+      final_wave = after_wave
+      final_ring = after_ring
+      drop after_wave, after_ring
+    commit link final_wave final_ring ?
+
+  fn entry link input writable planes phase cursor oom -> status
+    let original replacement:AudioFrame, raw
+    raw = input
+    pack original raw
+    if writable
+      render link input input planes phase cursor else abort_input
+      deliver link original status ?
+      return
+    allocate_frame link input raw else no_output
+    output = raw
+    pack replacement raw
+    render link input output planes phase cursor else abort_both
+    release original either
+    deliver link replacement status ?
+    return
+    no_output:
+    release original either
+    return oom
+    abort_both:
+    release replacement either
+    abort_input:
+    release original either
+    fail

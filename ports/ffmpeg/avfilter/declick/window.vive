@@ -1,0 +1,87 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# The taper is the normalized convolution of two rectangular windows.
+import samples.vive
+import ../../../../core/std/ambient_f64.vive
+places: word
+arithmetic wrapping
+
+private ambient millis f64.native_expr from_u32(x0) * x1 / bits(0x408f400000000000)
+private ambient percentage f64.native_expr from_u32(x0) * x1 / bits(0x4059000000000000)
+# Round the positive ratio before taking its complement. Moving the minus
+# into the division can change the integer hop under directed rounding.
+private ambient overlap_fraction f64.native_expr x0 / bits(0x4059000000000000)
+private ambient advance f64.native_expr from_u32(x0) * (bits(0x3ff0000000000000) - x1)
+private ambient scale f64.native_expr bits(0x3ff0000000000000) / from_u32(x0)
+private ambient real_part f64.region_expr x0 * x2 - x1 * x3
+private ambient imag_part f64.region_expr x0 * x3 + x2 * x1
+extern c fft job pass = vdeclick_fft
+
+fn dc_geometry state:mutbytes rate time_bits overlap_bits ar_bits burst_bits method -> size order burst hop skip tx_size inverse_scale
+  let ms fraction ar gap count:f64
+  fp.from_bits ms time_bits
+  fp.from_bits fraction overlap_bits
+  fp.from_bits ar ar_bits
+  fp.from_bits gap burst_bits
+  count = millis(rate, ms)?
+  raw = ambient_f64_trunc_u32(count)?
+  window = max(100, raw)
+  count = percentage(window, ar)?
+  raw_order = ambient_f64_trunc_u32(count)?
+  ar_order = max(1, raw_order)
+  count = millis(window, gap)?
+  burst_size = ambient_f64_trunc_u32(count)?
+  fraction = overlap_fraction(fraction)?
+  count = advance(window, fraction)?
+  raw_hop = ambient_f64_trunc_u32(count)?
+  step = max(1, raw_hop)
+  skipped = if method then (window - step) >> 1 else 0
+  length = 1
+  while length <= window
+    length = length << 1
+  state.u64le[0] = 0x8000000000000000
+  let inverse:f64
+  scale length inverse ?
+  return window, ar_order, burst_size, step, skipped, length, inverse.bits
+
+static for (order, field) in [(le,u64le),(be,u64be)]
+  private fn multiply_{order} a b:bytes, x:mutbytes, count:word
+    let re0 im0 re1 im1 re im:f64
+    for i in 0..count
+      at = i * 2
+      rb0 = a.field[(at) * 8]?
+      ib0 = a.field[(at + 1) * 8]?
+      rb1 = b.field[(at) * 8]?
+      ib1 = b.field[(at + 1) * 8]?
+      fp.from_bits re0 rb0
+      fp.from_bits im0 ib0
+      fp.from_bits re1 rb1
+      fp.from_bits im1 ib1
+      real_part re0 im0 re1 im1 re ?
+      imag_part re0 im0 re1 im1 im ?
+      x.field[at * 8] = re.bits
+      next = at + 1
+      x.field[next * 8] = im.bits
+      drop re0, im0, re1, im1, re, im
+
+fn dc_window job, x y a b taper:mutbytes, size hop tx_size big
+  for i in 0..(size - hop)
+    dc_write x i big 0x3ff0000000000000 ?
+  for i in 0..hop
+    dc_write y i big 0x3ff0000000000000 ?
+  fft job 0 ?
+  fft job 1 ?
+  count = (tx_size >> 1) + 1
+  if big
+    multiply_be a b x count ?
+  else
+    multiply_le a b x count ?
+  fft job 2 ?
+  let factor value product:f64
+  width = size - hop
+  scale width factor ?
+  for i in 0..size
+    bits = dc_read(a, i, big)?
+    fp.from_bits value bits
+    product = ambient_f64_mul(value, factor)?
+    dc_write taper i big product.bits ?
+    drop value, product

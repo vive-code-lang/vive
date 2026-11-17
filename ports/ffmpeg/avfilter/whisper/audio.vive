@@ -1,0 +1,114 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg Whisper filter, Copyright (c) 2025 Vittorio Palmisano.
+import ../../../../core/std/byte_copy.vive
+import ../../../../core/std/native/float_to_int.vive
+import time.vive
+places: word
+arithmetic wrapping
+
+private ambient milliseconds f32.native_expr x0 * bits(0x41200000)
+private ambient sample_at f32.native_expr (x0 * from_i32(x1)) / bits(0x447a0000)
+extern c state host -> filled scanned = vwa_state
+extern c copy host frame offset fill count = vwa_copy
+extern c record_count host n = vwa_count
+extern c record_scan host n = vwa_scan
+extern c ticks host samples -> duration = vwa_ticks
+extern c clock_to_ms host pts -> time = vwa_clock_ms
+extern c began host time = vwa_began
+extern c detect host filled -> regions = vwa_detect
+extern c regions table -> count = vwa_regions
+extern c bounds table last -> first_word last_word = vwa_bounds
+extern c free_regions table = vwa_free_regions
+extern c vad_error host = vwa_vad_error
+extern c report host count start end filled = vwa_report
+extern c infer host frame samples -> status = vws_transcribe
+extern c set_clock host pts = vws_save_clock
+extern c send host frame -> status = vws_send
+extern c discard frame = vws_frame_free
+
+fn whisper_audio_copy source:bytes edit queue:mutbytes start occupied samples
+  a = start << 2
+  b = occupied << 2
+  bytes = samples << 2
+  byte_copy(source[a,bytes], queue[b,bytes], _)?
+
+private fn test_regions host frame table filled silence rate -> result
+  invoke regions table count ?
+  if !count return 0
+  last = count - 1
+  invoke bounds table last first_word last_word ?
+  let first finish start_ms end_ms position:f32
+  fp.from_bits first first_word ?
+  fp.from_bits finish last_word ?
+  invoke milliseconds first start_ms ?
+  invoke milliseconds finish end_ms ?
+  invoke sample_at end_ms rate position ?
+  invoke native_f32_trunc_i32 position end_pos ?
+  free_end = filled - silence
+  if (end_pos ^ 0x8000000000000000) <= (free_end ^ 0x8000000000000000)
+    start_bits = start_ms.bits
+    end_bits = end_ms.bits
+    invoke report host count start_bits end_bits filled ?
+    invoke infer host frame end_pos result ?
+    return
+  return 0
+
+private fn detect_speech host frame filled silence rate -> result
+  invoke detect host filled table ?
+  invoke record_scan host filled either
+  if !table
+    invoke vad_error host ?
+    return 0
+  invoke test_regions host frame table filled silence rate result else refused
+  invoke free_regions table either
+  return
+  refused:
+  invoke free_regions table either
+  fail
+
+# A large AVFrame is a sequence of queue-sized input blocks. The original frame
+# keeps its audio and receives metadata from the most recent transcription.
+private fn block host frame offset n capacity vad threshold silence rate pts -> result
+  invoke state host filled scanned ?
+  if n > capacity - filled
+    invoke infer host frame filled flushed ?
+    if flushed >> 63 return flushed
+    drop filled, scanned
+    invoke state host filled scanned ?
+  if !filled
+    invoke ticks host offset delta ?
+    place = pts + delta
+    invoke clock_to_ms host place stamp ?
+    invoke began host stamp ?
+  invoke copy host frame offset filled n ?
+  filled += n
+  invoke record_count host filled ?
+  if vad && threshold <= filled - scanned
+    invoke detect_speech host frame filled silence rate result ?
+    return
+  if capacity <= filled
+    invoke infer host frame filled result ?
+    return
+  return 0
+
+fn whisper_audio_frame host frame samples capacity vad speech pause rate base pts -> result
+  window = speech + pause
+  threshold = whisper_ticks(window, rate, base)?
+  silence = whisper_ticks(pause, rate, base)?
+  offset = 0
+  while 1
+    n = samples - offset
+    if n > capacity
+      n = capacity
+    invoke block host frame offset n capacity vad threshold silence rate pts rc ?
+    if rc >> 63
+      invoke discard frame either
+      return rc
+    offset += n
+    if offset == samples
+      break
+    drop rc, n
+  invoke ticks host samples delta ?
+  next = pts + delta
+  invoke set_clock host next ?
+  invoke send host frame result ?

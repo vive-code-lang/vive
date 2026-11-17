@@ -1,0 +1,96 @@
+--- a/configure
++++ b/configure
+@@ -279,4 +279,5 @@
+   --enable-libsnappy       enable Snappy compression, needed for hap encoding [no]
+   --enable-libsoxr         enable Include libsoxr resampling [no]
++  --enable-libvive-delay-modulation use checked modulated audio delays [no]
+   --enable-libspeex        enable Speex de/encoding via libspeex [no]
+   --enable-libsrt          enable Haivision SRT protocol via libsrt [no]
+@@ -2086,4 +2087,5 @@
+     libsnappy
+     libsoxr
++    libvive_delay_modulation
+     libspeex
+     libsrt
+@@ -7373,4 +7375,6 @@
+ enabled libsoxr           && require libsoxr soxr.h soxr_create -lsoxr
+ enabled libssh            && require_pkg_config libssh "libssh >= 0.6.0" libssh/sftp.h sftp_init
++enabled libvive_delay_modulation && { require libvive_delay_modulation delay_modulation.h vive_phaser_warnings -lvive_delay_modulation;
++                                      avfilter_extralibs="$avfilter_extralibs libvive_delay_modulation_extralibs"; }
+ enabled libspeex          && require_pkg_config libspeex speex speex/speex.h speex_decoder_init
+ enabled libsrt            && require_pkg_config libsrt "srt >= 1.3.0" srt/srt.h srt_socket
+--- a/libavfilter/Makefile
++++ b/libavfilter/Makefile
+@@ -85,4 +85,5 @@
+ OBJS-$(CONFIG_APAD_FILTER)                   += af_apad.o
+ OBJS-$(CONFIG_APERMS_FILTER)                 += f_perms.o
++OBJS-$(CONFIG_LIBVIVE_DELAY_MODULATION)     += vive_delay_modulation.o
+ OBJS-$(CONFIG_APHASER_FILTER)                += af_aphaser.o generate_wave_table.o
+ OBJS-$(CONFIG_APHASESHIFT_FILTER)            += af_afreqshift.o
+--- a/libavfilter/af_aphaser.c
++++ b/libavfilter/af_aphaser.c
+@@ -73,4 +73,7 @@
+ AVFILTER_DEFINE_CLASS(aphaser);
+ 
++#if CONFIG_LIBVIVE_DELAY_MODULATION
++#include <phaser_adapter.h>
++#else
+ static av_cold int init(AVFilterContext *ctx)
+ {
+@@ -232,4 +235,6 @@
+     return ff_filter_frame(outlink, outbuf);
+ }
++
++#endif
+ 
+ static av_cold void uninit(AVFilterContext *ctx)
+--- a/libavfilter/af_flanger.c
++++ b/libavfilter/af_flanger.c
+@@ -73,4 +73,7 @@
+ AVFILTER_DEFINE_CLASS(flanger);
+ 
++#if CONFIG_LIBVIVE_DELAY_MODULATION
++#include <flanger_adapter.h>
++#else
+ static av_cold int init(AVFilterContext *ctx)
+ {
+@@ -175,4 +178,6 @@
+ }
+ 
++#endif
++
+ static av_cold void uninit(AVFilterContext *ctx)
+ {
+--- a/libavfilter/af_chorus.c
++++ b/libavfilter/af_chorus.c
+@@ -60,4 +60,9 @@
+     int fade_out;
+     int64_t next_pts;
++#if CONFIG_LIBVIVE_DELAY_MODULATION
++    struct ViveChorusTap *taps;
++    int32_t *waves, *phases;
++    size_t capacity[4];
++#endif
+ } ChorusContext;
+ 
+@@ -77,4 +82,7 @@
+ AVFILTER_DEFINE_CLASS(chorus);
+ 
++#if CONFIG_LIBVIVE_DELAY_MODULATION
++#include <chorus_adapter.h>
++#else
+ static void count_items(char *item_str, int *nb_items)
+ {
+@@ -322,4 +330,6 @@
+     av_freep(&s->lookup_table);
+ }
++
++#endif
+ 
+ static const AVFilterPad chorus_inputs[] = {
+--- /dev/null
++++ b/libavfilter/vive_delay_modulation.c
+@@ -0,0 +1,3 @@
++/* SPDX-License-Identifier: LGPL-2.1-or-later */
++#include "config.h"
++#include <delay_modulation_adapter.h>

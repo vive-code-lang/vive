@@ -1,0 +1,52 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# K-weighting coefficients from FFmpeg's f_ebur128.c, Copyright (c) 2012 Clément Bœsch.
+import ../../../../core/std/ambient_f64.vive
+places: word
+arithmetic wrapping
+
+private ambient shelf_k f64.native_expr tan(bits(0x400921fb54442d18) * bits(0x409a47e5d678a648) / from_i32(x0))
+private ambient high_gain f64.native_expr pow(bits(0x4024000000000000), bits(0x400fffae226f6083) / bits(0x4034000000000000))
+private ambient mid_gain f64.native_expr pow(pow(bits(0x4024000000000000), bits(0x400fffae226f6083) / bits(0x4034000000000000)), bits(0x3fdffa8a59790f8d))
+private ambient cutoff_k f64.native_expr tan(bits(0x400921fb54442d18) * bits(0x404311571c130af0) / from_i32(x0))
+private ambient numerator f64.native_expr x0 + x1 * x1
+private ambient scale_q f64.native_expr x0 * x1 / x2
+private ambient difference f64.native_expr bits(0x4000000000000000) * (x0 * x0 - x1) / x2
+private ambient normalize f64.native_expr (x0 + x1 * x1) / x2
+
+private fn feedback k q:f64 -> denominator a1 a2:f64
+  let ratio one plus minus norm first second:f64
+  fp.from_bits one 0x3ff0000000000000
+  ambient_f64_div k q ratio ?
+  ambient_f64_add one ratio plus ?
+  ambient_f64_sub one ratio minus ?
+  invoke numerator plus k norm ?
+  invoke difference k one norm first ?
+  invoke normalize minus k norm second ?
+  return norm, first, second
+
+fn ebu_coefficients coeff:mutbytes rate:word
+  let k kh high mid shelf_q cut_q denom unused band plus minus b0 b1 b2 a1 a2 hp1 hp2:f64
+  fp.from_bits shelf_q 0x3fe6a12df668776c
+  fp.from_bits cut_q 0x3fe002add8d38a3c
+  invoke shelf_k rate k ?
+  invoke high_gain high ?
+  invoke mid_gain mid ?
+  feedback k shelf_q denom a1 a2 ?
+  invoke scale_q mid k shelf_q band ?
+  ambient_f64_add high band plus ?
+  ambient_f64_sub high band minus ?
+  invoke normalize plus k denom b0 ?
+  invoke difference k high denom b1 ?
+  invoke normalize minus k denom b2 ?
+  coeff.u64le[0] = b0.bits
+  coeff.u64le[8] = b1.bits
+  coeff.u64le[16] = b2.bits
+  coeff.u64le[24] = a1.bits
+  coeff.u64le[32] = a2.bits
+  invoke cutoff_k rate kh ?
+  feedback kh cut_q unused hp1 hp2 ?
+  coeff.u64le[40] = 0x3ff0000000000000
+  coeff.u64le[48] = 0xc000000000000000
+  coeff.u64le[56] = 0x3ff0000000000000
+  coeff.u64le[64] = hp1.bits
+  coeff.u64le[72] = hp2.bits

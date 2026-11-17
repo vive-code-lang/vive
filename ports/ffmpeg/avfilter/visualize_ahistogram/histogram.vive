@@ -1,0 +1,64 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Audio histogram from FFmpeg, Copyright (c) 2015 Paul B Mahol.
+import ../../../../core/std/ambient_f32.vive
+places: word
+arithmetic wrapping
+private ambient log_unit f32.native_expr bits(0x3f800000) + log10(fabs(x0)) / bits(0x40c00000)
+private ambient signed_position f32.native_expr (bits(0x3f800000) + x0) * bits(0x3f000000) * from_i32(x1)
+private ambient position f32.native_expr x0 * from_i32(x1)
+private ambient round_bin f32.rint
+
+# Keep av_clipf's two ordered comparisons together. Its native lowering
+# determines how signaling NaNs pass through the lower and upper bounds.
+static for (clip, low) in [(clip_unit, 0), (clip_signed, 0xbf800000)]
+  private ambient clip f32.native_expr select(select(x0 > bits(low), x0, bits(low)) > bits(0x3f800000), bits(0x3f800000), select(x0 > bits(low), x0, bits(low)))
+
+fn ahist_bin raw width logarithmic signed_mode -> index
+  let sample clipped scaled nearest:f32
+  magnitude = raw & 0x7fffffff
+  span = width - 1
+  if logarithmic
+    let frequency:f32
+    fp.from_bits sample raw ?
+    invoke log_unit sample frequency ?
+    invoke clip_unit frequency clipped ?
+    if signed_mode
+      span = width >> 1
+    invoke position clipped span scaled ?
+  else
+    if signed_mode
+      fp.from_bits sample raw ?
+      invoke clip_signed sample clipped ?
+      invoke signed_position clipped span scaled ?
+    else
+      fp.from_bits sample magnitude ?
+      invoke clip_unit sample clipped ?
+      invoke position clipped span scaled ?
+  invoke round_bin scaled nearest ?
+  ambient_f32_trunc_i32 nearest result ?
+  if logarithmic && signed_mode
+    if raw && raw <= 0x7f800000 return span + result
+    return span - result
+  return result
+
+# The evicted plane is revisited for the current block's sample count.
+fn ahist_add src:bytes, counts:mutbytes, base width logarithmic signed_mode big:word
+  bins = counts.len >> 3
+  for i in 0..(src.len >> 2)
+    raw = src.u32(big)[i * 4]?
+    x = ahist_bin(raw,width,logarithmic,signed_mode)?
+    index = base + x
+    # A full-scale even-width signed log plot can reach the next channel's
+    # first bin. The last channel has no further bin.
+    if index < bins
+      at = index * 8
+      n = counts.u64le[at]?
+      counts.u64le[at] = n + 1
+
+fn ahist_max added removed:bytes -> peak
+  highest = 1
+  for i in 0..(added.len >> 3)
+    at = i * 8
+    delta = added.u64le[at]? - removed.u64le[at]?
+    highest = max(highest,delta)
+  return highest

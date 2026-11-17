@@ -1,0 +1,231 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg video SSIM: Loren Merritt (2003-2013), Paul B Mahol (2015).
+places: word
+arithmetic wrapping
+private ambient unsigned f64.from_u32
+private ambient frames_real f64.from_u64
+private ambient signed f64.from_i32
+private ambient narrow f32.from_f64
+private ambient total_term f64.native_expr x0 + x1 * x2
+private ambient plus f64.add
+private ambient divide f64.div
+private ambient db f64.native_expr select(fabs(x1 - x0) > bits(0x3e112e0be826d695), bits(0x4024000000000000) * log10(x1 / (x1 - x0)), bits(0x7ff0000000000000))
+extern c stdout_stats host = vss_stdout
+extern c open_stats host -> code = vss_open
+extern c install_event host = vss_install_event
+extern c mismatch host = vss_mismatch
+extern c directory host kind count = vss_directory
+extern c reserve host kind index count width = vss_reserve
+extern c release host kind index = vss_release
+extern c free_table host kind = vss_free_table
+extern c close_stats host = vss_close
+extern c uninit_sync host = vss_uninit_sync
+extern c init_sync host -> status = vss_init_sync
+extern c copy_timing host = vss_copy_timing
+extern c configure_sync host -> status = vss_configure_sync
+extern c bind_clock host -> different = vss_clock
+extern c warn_clock host = vss_warn_clock
+
+fn video_ssim_init host file_kind -> code
+  if file_kind == 2
+    err = open_stats(host)?
+    if err return err
+  else if file_kind == 1
+    stdout_stats host ?
+  install_event host ?
+  return 0
+
+fn video_ssim_config widths heights weights labels:mutbytes host w h refw refh shiftx shifty components rgb depth threads oom invalid big -> result
+  if w != refw || h != refh
+    mismatch host ?
+    return invalid
+  cw = (w + (1 << shiftx) - 1) >> shiftx
+  ch = (h + (1 << shifty) - 1) >> shifty
+  area = 0
+  for i in 0..4
+    x = w
+    y = h
+    if i == 1 || i == 2
+      x = cw
+      y = ch
+    widths.u32(big)[i << 2] = x
+    heights.u32(big)[i << 2] = y
+    if i < components
+      area += x * y
+  if rgb
+    labels.u32le[0] = 0x41424752
+  else
+    labels.u32le[0] = 0x41565559
+  let den value size:f64
+  invoke unsigned area den ?
+  for i in 0..components
+    x = widths.u32(big)[i << 2]?
+    y = heights.u32(big)[i << 2]?
+    n = x * y
+    invoke unsigned n size ?
+    invoke divide size den value ?
+    weights.u64(big)[i << 3] = value.bits
+    drop size, value
+  directory host 0 threads else refused
+  cells = 2 * ((w >> 2) + 3)
+  step = 16
+  if depth > 8
+    step = 32
+  for t in 0..threads
+    reserve host 0 t cells step else refused
+  directory host 1 threads else refused
+  for t in 0..threads
+    reserve host 1 t components 8 else refused
+  return 0
+  refused:
+  return oom
+
+fn video_ssim_output host -> code
+  res = init_sync(host)?
+  if res return res
+  copy_timing host ?
+  res = configure_sync(host)?
+  if res return res
+  changed = bind_clock(host)?
+  if changed
+    warn_clock host ?
+  return 0
+
+private fn read_fp values:bytes i big -> x:f64
+  raw = values.u64(big)[i << 3]?
+  fp.from_bits x raw
+
+fn video_ssim_scores row:bytes means:mutbytes count big
+  for c in 0..count
+    let x y v:f64
+    invoke read_fp row c big x ?
+    invoke read_fp means c big y ?
+    invoke plus y x v ?
+    means.u64(big)[c << 3] = v.bits
+    drop x, y, v
+
+extern c channel job channel index jobs = vss_channel
+fn video_ssim_job job index jobs components
+  for c in 0..components
+    channel job c index jobs ?
+
+extern c frames host -> result disabled reference warn = vss_frames
+extern c collect host jobs = vss_execute
+extern c noescape variance_row edit means:mutbytes, host job = vss_add_row
+extern c warn_color host = vss_warn_color
+extern c meta host key letter value = vss_meta
+extern c stats_begin host count = vss_stats_begin
+extern c stats_value host ch value = vss_stats_value
+extern c stats_end host score decibels = vss_stats_end
+extern c commit host frames total = vss_commit
+extern c forward host -> status = vss_forward
+extern c discard host = vss_discard
+
+private fn physical map:bytes i rgb -> index
+  if rgb return Word(map.u8[i])
+  return i
+
+private fn component host key letter, value:f64
+  let v:f32
+  invoke narrow value v ?
+  bits = v.bits
+  meta host key letter bits ?
+
+private fn measure widths heights weights map labels:bytes means running:mutbytes host count threads rgb stats frame big prior
+  chroma = heights.u32(big)[4]?
+  jobs = min((chroma + 3) >> 2, threads)
+  collect host jobs ?
+  for j in 0..threads
+    invoke variance_row means host j ?
+  let total sum weight value denominator prev next:f64
+  fp.from_bits total 0
+  for c in 0..count
+    w = widths.u32(big)[c << 2]?
+    h = heights.u32(big)[c << 2]?
+    samples = ((w >> 2) - 1) * ((h >> 2) - 1)
+    sext signed_count samples 32
+    invoke signed signed_count denominator ?
+    invoke read_fp means c big sum ?
+    invoke divide sum denominator value ?
+    means.u64(big)[c << 3] = value.bits
+    invoke read_fp weights c big weight ?
+    invoke total_term total weight value next ?
+    total = next
+    drop next
+    invoke read_fp running c big prev ?
+    invoke plus prev value next ?
+    running.u64(big)[c << 3] = next.bits
+    drop denominator, sum, value, weight, prev, next
+  for i in 0..count
+    c = physical(map, i, rgb)?
+    letter = labels.u8[i]?
+    invoke read_fp means c big value ?
+    invoke component host 0 letter value ?
+    drop value
+  fp.from_bits prev prior
+  invoke plus prev total next ?
+  bits = next.bits
+  commit host frame bits ?
+  let one decibels:f64
+  fp.from_bits one 0x3ff0000000000000
+  invoke db total one decibels ?
+  invoke component host 1 0 total ?
+  invoke component host 2 0 decibels ?
+  if stats
+    stats_begin host frame ?
+    for i in 0..count
+      c = physical(map, i, rgb)?
+      letter = labels.u8[i]?
+      v = means.u64(big)[c << 3]?
+      stats_value host letter v ?
+    bits = total.bits
+    d = decibels.bits
+    stats_end host bits d ?
+
+fn video_ssim_event widths heights weights map labels:bytes means running:mutbytes host count threads rgb stats previous_frame big prior bug -> status
+  code, disabled, ref, warn = frames(host)?
+  if code return code
+  if !disabled && ref
+    if warn
+      warn_color host ?
+    number = previous_frame + 1
+    invoke measure widths heights weights map labels means running host count threads rgb stats number big prior else failed
+  forward host status ?
+  return
+  failed:
+  discard host ?
+  return bug
+
+extern c summary_component host label mean db = vss_summary_component
+extern c summary_end host mean db = vss_summary_end
+fn video_ssim_release running map labels:bytes host count threads rgb frame_count total_bits scores scratch stats big
+  if frame_count
+    let n total score mean decibels:f64
+    invoke frames_real frame_count n ?
+    for i in 0..count
+      c = physical(map, i, rgb)?
+      letter = labels.u8[i]?
+      invoke read_fp running c big score ?
+      invoke divide score n mean ?
+      invoke db score n decibels ?
+      a = mean.bits
+      b = decibels.bits
+      summary_component host letter a b ?
+      drop score, mean, decibels
+    fp.from_bits total total_bits
+    invoke divide total n mean ?
+    invoke db total n decibels ?
+    a = mean.bits
+    b = decibels.bits
+    summary_end host a b ?
+  uninit_sync host ?
+  if stats
+    close_stats host ?
+  if scores
+    for j in 0..threads
+      release host 1 j ?
+  free_table host 1 ?
+  if scratch
+    for j in 0..threads
+      release host 0 j ?
+  free_table host 0 ?

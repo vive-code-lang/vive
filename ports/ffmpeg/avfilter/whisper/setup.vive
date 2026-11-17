@@ -1,0 +1,82 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg Whisper filter, Copyright (c) 2025 Vittorio Palmisano.
+import time.vive
+places: word
+arithmetic wrapping
+
+extern c sdk host = vws_sdk
+extern c load_model host = vws_model
+extern c allocate_queue host samples = vws_queue
+extern c load_vad host milliseconds silence seconds = vws_vad
+extern c begin_clock host = vws_begin_clock
+extern c destination host pipe -> status = vws_destination
+extern c note host kind = vws_note
+extern c free_vad host = vws_free_vad
+extern c free_model host = vws_free_model
+extern c free_queue host = vws_free_queue
+extern c close_destination host = vws_close_dest
+extern c floats formats -> status = vws_floats
+extern c mono formats -> status = vws_mono
+extern c rate formats -> status = vws_rate
+
+fn whisper_log_level kind error warning av_error av_warning debug -> level
+  if kind == error return av_error
+  if kind == warning return av_warning
+  return debug
+
+private fn release host
+  invoke free_vad host either
+  invoke free_model host either
+  invoke free_queue host either
+  invoke close_destination host either
+
+fn whisper_close host filled
+  if filled
+    invoke note host 2 either
+  invoke release host either
+
+private fn open host model vad queue speech pause samples_per_sec base, path:bytes, invalid io oom -> status
+  invoke sdk host ?
+  if !model
+    invoke note host 0 ?
+    return invalid
+  invoke load_model host else model_error
+  capacity = whisper_ticks(queue, samples_per_sec, base)?
+  invoke allocate_queue host capacity else exhausted
+  if vad
+    speech_ms = whisper_ticks(speech, 1000, base)?
+    pause_ms = whisper_ticks(pause, 1000, base)?
+    max_seconds = whisper_ticks(queue, 1, base)?
+    invoke load_vad host speech_ms pause_ms max_seconds ?
+  invoke begin_clock host ?
+  if path.len
+    pipe = 0
+    if path.len == 1
+      first = path[0]?
+      pipe = first == 45
+    invoke destination host pipe rc ?
+    if rc >> 63 return rc
+  invoke note host 3 ?
+  return 0
+  model_error:
+  invoke note host 1 ?
+  return io
+  exhausted:
+  return oom
+
+fn whisper_init host model vad queue speech pause samples_per_sec base, path:bytes, invalid io oom -> status
+  invoke open host model vad queue speech pause samples_per_sec base path invalid io oom status else refused
+  if status >> 63
+    invoke release host either
+  return
+  refused:
+  invoke release host either
+  fail
+
+fn whisper_formats formats -> result
+  invoke floats formats rc ?
+  if rc >> 63 return rc
+  drop rc
+  invoke mono formats rc ?
+  if rc >> 63 return rc
+  invoke rate formats result ?

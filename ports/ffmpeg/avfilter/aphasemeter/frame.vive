@@ -1,0 +1,195 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg audio phase meter, Copyright (c) 2015 Paul B Mahol.
+import phase.vive
+import ../../avutil/time/time.vive
+resource PhaseFrame handle:word
+places: word
+arithmetic wrapping
+
+extern c add_pad ctx video -> code = vph_add_pad
+extern c audio_formats ctx -> code = vph_audio_formats
+extern c stereo ctx -> code = vph_stereo
+extern c video_formats ctx -> code = vph_video_formats
+extern c configure_input ctx duration hop = vph_configure_input
+extern c video_link ctx = vph_video_link
+extern c parse_color ctx -> code = vph_parse_color
+extern c median_state ctx active = vph_median_state
+extern c backward ctx pad -> status = vph_backward
+extern c stop ctx status = vph_stop
+extern c consume_count ctx n -> input status = vph_consume_count
+extern c consume_frame ctx -> input status = vph_consume_frame
+extern c finished ctx outputs -> closed = vph_finished
+extern c wanted ctx pad -> waits = vph_wanted
+extern c request ctx = vph_request
+extern c fits ctx -> yes = vph_fits
+extern c allocate ctx = vph_allocate
+extern c writable ctx -> status = vph_writable
+extern c prepare ctx fresh = vph_prepare
+extern c measure ctx input -> mean = vph_measure
+extern c tag frame phase = vph_tag
+extern c clock ctx frame -> pts count rate num den = vph_clock
+extern c start_event ctx frame kind point = vph_start
+extern c end_event ctx frame kind point duration = vph_end
+extern c video_pts ctx pts -> shifted = vph_video_pts
+extern c clone ctx pts -> frame = vph_clone
+extern c release frame = vph_release
+extern c submit ctx pad frame -> code = vph_submit
+extern c dispose ctx = vph_dispose
+
+fn phase_init ctx video -> code
+  add_pad ctx 0 created ?
+  if created >> 63 return created
+  if video
+    add_pad ctx 1 code ?
+    return
+  return 0
+
+fn phase_formats job video -> code
+  audio_formats job first ?
+  if first >> 63 return first
+  stereo job layout ?
+  if layout >> 63 return layout
+  if video
+    video_formats job code ?
+    return
+  return 0
+
+fn phase_input ctx microseconds rate numerator denominator video
+  duration = av_rescale_rnd(microseconds,rate,1000000,5)?
+  hop = 0
+  if video
+    per_frame = av_rescale_rnd(rate,denominator,numerator,5)?
+    hop = max(per_frame,1)
+  configure_input ctx duration hop ?
+
+fn phase_output ctx:word, state:mutbytes, name:bytes, invalid:word -> code
+  state.u64le[0] = 0x8000000000000000
+  video_link ctx ?
+  if name.len == 4
+    if name.u32le[0] == 0x656e6f6e
+      median_state ctx 0 ?
+      return 0
+  parse_color ctx parsed ?
+  if parsed >> 63 return invalid
+  median_state ctx 1 ?
+  return 0
+
+# Each detector is idle, accumulating the initial interval, or reporting it.
+private fn event ctx:word, state:mutbytes, frame which present pts frame_end threshold:word
+  at = 16 + 16 * which
+  mode = state.u64le[at]
+  start = state.u64le[at + 8]
+  if present
+    if !mode
+      mode, start = 1, pts
+      state.u64le[at + 8] = pts
+      state.u64le[at] = 1
+    if mode == 1
+      elapsed = frame_end - start
+      if (elapsed ^ 0x8000000000000000) >= (threshold ^ 0x8000000000000000)
+        start_event ctx frame which start ?
+        state.u64le[at] = 2
+    return
+  if mode
+    end = if frame then pts else frame_end
+    elapsed = end - start
+    if (elapsed ^ 0x8000000000000000) >= (threshold ^ 0x8000000000000000)
+      end_event ctx frame which end elapsed ?
+    state.u64le[at] = 0
+
+private fn detect ctx:word, state:mutbytes, frame phase pts count rate num den duration tolerance angle:word
+  frame_duration = av_rescale_q_rnd(count,1,rate,num,den,5)?
+  end = pts + frame_duration
+  state.u64le[8] = end
+  phase_classify phase tolerance angle mono out_phase ?
+  event ctx state frame 0 mono pts end duration ?
+  event ctx state frame 1 out_phase pts end duration ?
+
+private fn discard take frame:PhaseFrame
+  unpack frame raw
+  release raw either
+
+private fn send ctx pad take frame:PhaseFrame -> code
+  unpack frame raw
+  submit ctx pad raw code ?
+
+private fn picture ctx oom -> code
+  fits ctx same ?
+  if !same
+    allocate ctx else memory
+  else
+    writable ctx status ?
+    if status >> 63 return status
+  fresh = !same
+  prepare ctx fresh ?
+  return 0
+  memory:
+  return oom
+
+private fn process ctx:word, state:mutbytes, input video phasing duration tolerance angle oom:word -> code
+  let audio out:PhaseFrame
+  raw = input
+  pack audio raw
+  if video
+    picture ctx oom pic_status else abort
+    if pic_status >> 63
+      discard audio either
+      return pic_status
+  measure ctx input phase else abort
+  tag input phase else abort
+  clock ctx input pts count rate num den else abort
+  if phasing
+    detect ctx state input phase pts count rate num den duration tolerance angle else abort
+  if video
+    video_pts ctx pts stamp else abort
+    bytes.read last state 0 u64le else abort
+    if stamp != last
+      bytes.write state 0 u64le stamp else abort
+      clone ctx stamp copy else memory
+      pack out copy
+      send ctx 1 out sent else abort
+      if sent >> 63
+        discard audio either
+        return sent
+  send ctx 0 audio code ?
+  return
+  memory:
+  discard audio either
+  return oom
+  abort:
+  discard audio either
+  fail
+
+fn phase_activate ctx:word, state:mutbytes, video phasing hop duration tolerance angle oom not_ready:word -> code
+  outputs = 1 + video
+  for port in 0..outputs
+    backward ctx port stopped ?
+    if stopped
+      stop ctx stopped ?
+      return 0
+    drop stopped
+  let input consumed:word
+  if hop
+    consume_count ctx hop input consumed ?
+  else
+    consume_frame ctx input consumed ?
+  if consumed >> 63 return consumed
+  if consumed
+    process ctx state input video phasing duration tolerance angle oom code ?
+    return
+  finished ctx outputs closed ?
+  if closed return 0
+  for port in 0..outputs
+    wanted ctx port yes ?
+    if yes
+      request ctx ?
+      return 0
+    drop yes
+  return not_ready
+
+fn phase_uninit ctx:word, state:mutbytes, phasing duration:word
+  if phasing
+    end = state.u64le[8]
+    event ctx state 0 0 0 0 end duration ?
+    event ctx state 0 1 0 0 end duration ?
+  dispose ctx ?

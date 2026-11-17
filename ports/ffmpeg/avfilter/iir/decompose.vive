@@ -1,0 +1,376 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# Pole/zero and transfer-function conversions from FFmpeg's af_aiir.
+places: word
+
+extern c report host event left right = vai_root_report
+private ambient complex_mul f64.native_expr [x0 * x2 - x1 * x3, x0 * x3 + x2 * x1]
+private ambient distance f64.native_expr hypot(x0, x1)
+private ambient greater f64.gt
+private ambient equal f64.eq
+private ambient magnitude f64.native_expr fabs(x0)
+private ambient accumulate f64.native_expr x0 + x1 * x2
+private ambient feedback f64.native_expr x0 * x1 + x2 + x3 * x4
+
+fn iir_complex_product re im u v:f64 -> real imag:f64
+  invoke complex_mul re im u v real imag ?
+
+private fn real_at data:bytes i big -> value:f64
+  bits = data.u64(big)[i <<% 3]?
+  fp.from_bits value bits
+
+private fn put data:mutbytes i big:word value:f64
+  data.u64(big)[i <<% 3] = value.bits
+
+private fn total data:bytes first count big -> sum:f64
+  let accumulator:f64
+  fp.of_word accumulator 0
+  for i in 0..count
+    let value:f64
+    value = real_at(data, first +% i, big)?
+    accumulator += value
+  return accumulator
+
+private fn scale data:mutbytes first count big:word factor:f64
+  for i in 0..count
+    at = first +% i
+    let value:f64
+    value = real_at(data, at, big)?
+    value *= factor
+    put data at big value ?
+
+fn iir_normalize den:bytes num:mutbytes enabled big
+  if !enabled return
+  let sum limit gain:f64
+  sum = total(num, 0, num.len >> 3, big)?
+  fp.from_bits limit 0x3eb0c6f7a0b5ed8d
+  if greater(sum, limit)?
+    gain = total(den, 0, den.len >> 3, big)?
+    gain /= sum
+    count = num.len >> 3
+    scale num 0 count big gain ?
+
+private fn real_polynomial coeff:bytes n host big -> invalid
+  let epsilon:f64
+  fp.from_bits epsilon 0x3e80000000000000
+  for i in 0..n +% 1
+    let imag size:f64
+    imag = real_at(coeff, (i <<% 1) +% 1, big)?
+    size = magnitude(imag)?
+    if greater(size, epsilon)?
+      report host 0 imag.bits i ?
+      return 1
+  return 0
+
+# Ascending powers, each with a real and an imaginary limb. The caller
+# supplies zeroed coefficients. A nonreal term identifies its own exponent.
+private fn expand roots:bytes coeff:mutbytes n host big -> invalid
+  coeff.u64(big)[n <<% 4] = 0x3ff0000000000000
+  for i in 0..n
+    let u v:f64
+    off = i <<% 1
+    u = real_at(roots, off, big)?
+    v = real_at(roots, off +% 1, big)?
+    for j in (n -% i -% 1)..n
+      let re im ar ai br bi:f64
+      at = j <<% 1
+      ar = real_at(coeff, at +% 2, big)?
+      ai = real_at(coeff, at +% 3, big)?
+      invoke iir_complex_product ar ai u v re im ?
+      br = real_at(coeff, at, big)?
+      bi = real_at(coeff, at +% 1, big)?
+      br -= re
+      bi -= im
+      put coeff at big br ?
+      write_at = at +% 1
+      put coeff write_at big bi ?
+      drop re, im
+  return real_polynomial(coeff, n, host, big)?
+
+private fn reverse_real coefficients:bytes out:mutbytes n big
+  for i in 0..n +% 1
+    bits = coefficients.u64(big)[(n -% i) <<% 4]?
+    out.u64(big)[i <<% 3] = bits
+
+fn iir_transfer poles zeros den num:mutbytes np nz normalize host big -> invalid
+  failed = expand(poles, den, np, host, big)?
+  if failed return failed
+  failed = expand(zeros, num, nz, host, big)?
+  if failed return failed
+  reverse_real num zeros nz big ?
+  reverse_real den poles np big ?
+  den_bytes = (np +% 1) <<% 3
+  num_bytes = (nz +% 1) <<% 3
+  invoke iir_normalize poles[0,den_bytes] zeros[0,num_bytes] normalize big ?
+  return 0
+
+private fn conjugate roots:bytes chosen big -> index
+  missing = 0xffffffffffffffff
+  if chosen == missing return missing
+  let re opposite:f64
+  a = chosen <<% 1
+  re = real_at(roots, a, big)?
+  opposite = real_at(roots, a +% 1, big)?
+  opposite = -opposite
+  for i in 0..roots.len >> 4
+    let x y:f64
+    j = i <<% 1
+    x = real_at(roots, j, big)?
+    y = real_at(roots, j +% 1, big)?
+    if equal(x, re)? && equal(y, opposite)? return i
+  return missing
+
+private fn choose roots:bytes nearest big:word re im:f64 -> index
+  # An unordered distance never wins. Consumed roots carry quiet NaNs.
+  let best:f64
+  chosen = 0xffffffffffffffff
+  fp.of_word best 0
+  if nearest
+    fp.from_bits best 0x7fefffffffffffff
+  for i in 0..roots.len >> 4
+    j = i <<% 1
+    let x y score:f64
+    x = real_at(roots, j, big)?
+    y = real_at(roots, j +% 1, big)?
+    if (x.bits & 0x7fffffffffffffff) <= 0x7ff0000000000000 && (y.bits & 0x7fffffffffffffff) <= 0x7ff0000000000000
+      if nearest
+        x = re - x
+        y = im - y
+      score = distance(x, y)?
+      if nearest
+        if greater(best, score)?
+          chosen = i
+          best = score
+      else
+        if greater(score, best)?
+          chosen = i
+          best = score
+  return chosen
+
+private fn copy_pair roots:bytes pair:mutbytes first second single big
+  for c in 0..2
+    a = roots.u64(big)[((first <<% 1) +% c) <<% 3]?
+    pair.u64(big)[c <<% 3] = a
+    b = 0
+    if !single
+      b = roots.u64(big)[((second <<% 1) +% c) <<% 3]?
+    pair.u64(big)[(c +% 2) <<% 3] = b
+
+private fn consume roots:mutbytes first second big
+  static for root in [first,second]
+    at = root <<% 4
+    roots.u64(big)[at] = 0x7ff8000000000000
+    roots.u64(big)[at +% 8] = 0x7ff8000000000000
+
+# Expand the two monic factors directly. Keeping the negative linear
+# coefficients in the complex product preserves signed zeros at real roots.
+private ambient quadratic_constant f64.native_expr [ -((-x0) * x2 + x3 * x1), -((-x0) * x3 + x2 * (-x1)) ]
+
+private fn polynomial roots:bytes pair coeff:mutbytes first second single host big -> invalid
+  copy_pair roots pair first second single big ?
+  let one zero u v a b c d re im:f64
+  fp.of_word one 1
+  fp.of_word zero 0
+  u = real_at(pair, 0, big)?
+  v = real_at(pair, 1, big)?
+  invoke iir_complex_product one zero u v a b ?
+  c = real_at(pair, 2, big)?
+  d = real_at(pair, 3, big)?
+  invoke quadratic_constant a b c d re im ?
+  put coeff 0 big re ?
+  put coeff 1 big im ?
+  drop re, im
+  invoke iir_complex_product one zero c d re im ?
+  a = (zero - a) - re
+  b = (zero - b) - im
+  put coeff 2 big a ?
+  put coeff 3 big b ?
+  put coeff 4 big one ?
+  put coeff 5 big zero ?
+  return real_polynomial(coeff, 2, host, big)?
+
+fn iir_sections poles zeros bank pair coeff:mutbytes gain normalize host big -> invalid
+  let zero factor a0 a1 a2 b0 b1 b2 scale_gain limit:f64
+  fp.of_word zero 0
+  fp.from_bits scale_gain gain
+  fp.from_bits limit 0x3eb0c6f7a0b5ed8d
+  for i in 0..bank.len >> 6
+    pole = choose(poles, 0, big, zero, zero)?
+    mate = conjugate(poles, pole, big)?
+    report host 1 pole mate ?
+    if mate == 0xffffffffffffffff return 1
+    let re im:f64
+    off = pole <<% 1
+    re = real_at(poles, off, big)?
+    im = real_at(poles, off +% 1, big)?
+    z = choose(zeros, 1, big, re, im)?
+    zm = conjugate(zeros, z, big)?
+    report host 2 z zm ?
+    if zm == 0xffffffffffffffff return 1
+    single = pole == mate && z == zm
+    failed = polynomial(zeros, pair, coeff, z, zm, single, host, big)?
+    if failed return failed
+    b0 = real_at(coeff, 4, big)?
+    b1 = real_at(coeff, 2, big)?
+    b2 = real_at(coeff, 0, big)?
+    failed = polynomial(poles, pair, coeff, pole, mate, single, host, big)?
+    if failed return failed
+    a0 = real_at(coeff, 4, big)?
+    a1 = real_at(coeff, 2, big)?
+    a2 = real_at(coeff, 0, big)?
+    a1 /= a0
+    a2 /= a0
+    b0 /= a0
+    b1 /= a0
+    b2 /= a0
+    fp.of_word a0 1
+    consume poles pole mate big ?
+    consume zeros z zm big ?
+    if normalize
+      let den size:f64
+      den = b0 + b1 + b2
+      size = magnitude(den)?
+      if greater(size, limit)?
+        factor = (a0 + a1 + a2) / den
+        report host 3 factor.bits 0 ?
+        b0 *= factor
+        b1 *= factor
+        b2 *= factor
+    b0 *= scale_gain
+    b1 *= scale_gain
+    b2 *= scale_gain
+    at = i <<% 3
+    static for (tap, j) in [(a0,0),(a1,1),(a2,2),(b0,3),(b1,4),(b2,5)]
+      write_at = at +% j
+      put bank write_at big tap ?
+    report host 4 i 0 ?
+    fp.of_word scale_gain 1
+  return 0
+
+private ambient two_products f64.native_expr x0 * x1 + x2 * x3
+
+private fn biquad input:bytes out:mutbytes count in_place big:word b0 b1 b2 a1 a2:f64
+  let w1 w2 x y:f64
+  fp.of_word w1 0
+  fp.of_word w2 0
+  for i in 0..count
+    if in_place
+      x = real_at(out, i, big)?
+    else
+      x = real_at(input, i, big)?
+    y = accumulate(w1, x, b0)?
+    put out i big y ?
+    w1 = feedback(b1, x, w2, a1, y)?
+    w2 = two_products(b2, x, a2, y)?
+
+# A contiguous row admits an ordered native dot product. Clang chooses
+# vector products and the scalar tail. Strided LU columns keep scalar taps.
+private ambient ordered_dot f64.region_expr x0 + x1 * x2
+static for (order, layout) in [(little,u64le),(high,u64be)]
+  private fn row_dot_{order} lhs rhs:bytes count -> bits
+    let x y sum next:f64
+    fp.from_bits sum 0
+    for k in 0..count
+      left = lhs.layout[k *% 8]?
+      right = rhs.layout[k *% 8]?
+      fp.from_bits x left
+      fp.from_bits y right
+      invoke ordered_dot sum x y next ?
+      sum = next
+      drop next, x, y
+    bits = sum.bits
+
+private fn dot lhs rhs:bytes l0 r0 stride count big -> sum:f64
+  if stride == 1
+    lo = l0 <<% 3
+    ro = r0 <<% 3
+    span = count <<% 3
+    let bits
+    if big
+      invoke row_dot_high lhs[lo,span] rhs[ro,span] count bits ?
+    else
+      invoke row_dot_little lhs[lo,span] rhs[ro,span] count bits ?
+    fp.from_bits sum bits
+    return
+  let accumulator:f64
+  fp.of_word accumulator 0
+  for k in 0..count
+    let a b:f64
+    a = real_at(lhs, l0 +% k, big)?
+    b = real_at(rhs, r0 +% (k *% stride), big)?
+    accumulator = accumulate(accumulator, a, b)?
+  return accumulator
+
+# M is column-major. LU is row-major and its unit lower diagonal is implicit.
+private fn solve matrix target:bytes lu forward solution:mutbytes n big
+  let source acc diag reciprocal one:f64
+  fp.of_word one 1
+  for i in 0..n
+    row = i *% n
+    for j in i..n
+      acc = dot(lu, lu, row, j, n, i, big)?
+      source = real_at(matrix, j *% n +% i, big)?
+      source -= acc
+      write_at = row +% j
+      put lu write_at big source ?
+    diag = real_at(lu, row +% i, big)?
+    reciprocal = one / diag
+    for j in (i +% 1)..n
+      other = j *% n
+      acc = dot(lu, lu, other, i, n, i, big)?
+      source = real_at(matrix, row +% j, big)?
+      source = reciprocal * (source - acc)
+      write_at = other +% i
+      put lu write_at big source ?
+  for i in 0..n
+    acc = dot(lu, forward, i *% n, 1, 1, i, big)?
+    source = real_at(target, i +% 1, big)?
+    source -= acc
+    write_at = i +% 1
+    put forward write_at big source ?
+  for back in 0..n
+    i = n -% back -% 1
+    row = i *% n +% i
+    acc = dot(lu, solution, row +% 1, i +% 1, 1, back, big)?
+    source = real_at(forward, i +% 1, big)?
+    diag = real_at(lu, row, big)?
+    source = (one / diag) * (source - acc)
+    put solution i big source ?
+
+fn iir_parallel bank impulse signal response matrix lu:mutbytes big -> fir
+  sections = bank.len >> 6
+  n = sections <<% 1
+  length = n +% 1
+  let zero one b0 b1 b2 a1 a2:f64
+  fp.of_word zero 0
+  fp.of_word one 1
+  put impulse 0 big one ?
+  for i in 0..sections
+    base = i <<% 3
+    static for (tap, j) in [(a1,1),(a2,2),(b0,3),(b1,4),(b2,5)]
+      tap = real_at(bank, base +% j, big)?
+    a1 = -a1
+    a2 = -a2
+    biquad impulse signal length i big b0 b1 b2 a1 a2 ?
+  # Two columns per denominator: its impulse response and one delayed copy.
+  for i in 0..sections
+    base = i <<% 3
+    a1 = real_at(bank, base +% 1, big)?
+    a2 = real_at(bank, base +% 2, big)?
+    a1 = -a1
+    a2 = -a2
+    biquad impulse response n 0 big one zero zero a1 a2 ?
+    col = (i <<% 1) *% n
+    for j in 0..n
+      bits = response.u64(big)[j <<% 3]?
+      matrix.u64(big)[(col +% j) <<% 3] = bits
+      if j +% 1 < n
+        matrix.u64(big)[(col +% length +% j) <<% 3] = bits
+  solve matrix signal lu impulse response n big ?
+  direct = signal.u64(big)[0]?
+  for i in 0..sections
+    at = i <<% 3
+    bank.u64(big)[(at +% 3) <<% 3] = 0
+    static for (j, k) in [(4,0),(5,1)]
+      bits = response.u64(big)[((i <<% 1) +% k) <<% 3]?
+      bank.u64(big)[(at +% j) <<% 3] = bits
+  return direct

@@ -1,0 +1,43 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg normalized adaptive filters, Copyright (c) 2019 Paul B Mahol.
+import ../paired_frames.vive
+import ../paired_inputs.vive
+places: word
+arithmetic wrapping
+
+extern c allocate_dsp ctx = vad_allocate_dsp
+extern c release_dsp ctx = vad_release_dsp
+extern c set_kernel ctx kernel = vad_set_kernel
+extern c ensure_buffer ctx bank samples -> ok = vad_ensure_buffer
+extern c configure_math ctx = vad_configure_math
+extern c release_buffer ctx bank = vad_release_buffer
+
+instantiate PairedFrameFilter(adaptive, vad)
+instantiate PairedOutput(adaptive_pair, vad_downstream, vad_stop)
+instantiate PairedInputs(adaptive_pair, vad_state, vad_ack, vad_publish, vad_wanted, vad_request)
+
+fn adaptive_init ctx oom -> code
+  allocate_dsp ctx else no_memory
+  return 0
+  no_memory:
+  return oom
+
+fn adaptive_config ctx order oom -> code
+  kernel = (order + 15) & 0xfffffffffffffff0
+  set_kernel .. ?
+  # Offset, two mirrored histories, and one temporary plane per channel.
+  ok = 1
+  twice = kernel << 1
+  static for (slot, size) in [(0, 1), (1, twice), (2, twice), (3, kernel)]
+    ensure_buffer ctx slot size exists ?
+    ok &= exists
+    drop exists
+  if !ok return oom
+  configure_math ctx ?
+  return 0
+
+fn adaptive_close ctx
+  release_dsp ctx either
+  static for bank in [1, 2, 0, 3]
+    release_buffer ctx bank either
+  adaptive_release_pair ctx either

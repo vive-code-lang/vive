@@ -1,0 +1,486 @@
+# SPDX-License-Identifier: BSD-2-Clause
+# Copyright (c) 2018 Gregor Richards
+# Copyright (c) 2017 Mozilla
+# Copyright (c) 2005-2009 Xiph.Org Foundation
+# Copyright (c) 2007-2008 CSIRO
+# Copyright (c) 2008-2011 Octasic Inc.
+# Copyright (c) Jean-Marc Valin
+# Copyright (c) 2019 Paul B Mahol
+#
+# Redistribution and use in source and binary forms, with or without
+# modification, are permitted provided that the following conditions
+# are met:
+#
+# - Redistributions of source code must retain the above copyright
+# notice, this list of conditions and the following disclaimer.
+#
+# - Redistributions in binary form must reproduce the above copyright
+# notice, this list of conditions and the following disclaimer in the
+# documentation and/or other materials provided with the distribution.
+#
+# THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+# ``AS IS'' AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+# LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+# A PARTICULAR PURPOSE ARE DISCLAIMED.  IN NO EVENT SHALL THE FOUNDATION OR
+# CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL,
+# EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO,
+# PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR
+# PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF
+# LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING
+# NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+# SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+places: word
+arithmetic wrapping
+
+private ambient mul f32.mul
+private ambient add f32.add
+private ambient greater f32.gt
+private ambient less f32.lt
+private ambient at_most f32.le
+private ambient dot_tap f32.region_expr x0 + x1 * x2
+private ambient half_sample f32.region_expr bits(0x3f000000) * (bits(0x3f000000) * (x0 + x1) + x2)
+private ambient first_sample f32.native_expr bits(0x3f000000) * (bits(0x3f000000) * x0 + x1)
+private ambient autocorr_floor f32.native_expr x0 * bits(0x3f800347)
+static for (lag, f) in [(1, 0x3f800000), (2, 0x40000000), (3, 0x40400000), (4, 0x40800000)]
+  private ambient window_{lag} f32.native_expr x0 - x0 * (bits(0x3c03126f) * bits(f)) * (bits(0x3c03126f) * bits(f))
+private ambient reflection f32.native_expr (-x0) / x1
+private ambient lpc_error f32.native_expr x0 - x1 * x1 * x0
+private ambient lpc_floor f32.native_expr bits(0x3a83126f) * x0
+private ambient taper_decay f32.region_expr bits(0x3f666666) * x0
+private ambient taper_product f32.region_expr x0 * x1
+private ambient zero_tap f32.native_expr x0 + bits(0x3f4ccccd) * x1
+private ambient scaled_square f32.native_expr (x0 * bits(0x2b8cbccc)) * (x0 * bits(0x2b8cbccc))
+private ambient energy_step f32.native_expr x0 + (x1 * x1 - x2 * x2)
+private ambient shifted_energy f32.native_expr x0 + x1 * x1 - x2 * x2
+private ambient one_floor f32.native_expr select(bits(0x3f800000) > x0, bits(0x3f800000), x0)
+private ambient zero_floor f32.native_expr select(bits(0) > x0, bits(0), x0)
+private ambient negative_floor f32.native_expr select(bits(0xbf800000) > x0, bits(0xbf800000), x0)
+private ambient pitch_gain f32.native_expr x0 / sqrt(bits(0x3f800000) + x1 * x2)
+private ambient average f32.native_expr bits(0x3f000000) * (x0 + x1)
+private ambient half f32.native_expr bits(0x3f000000) * x0
+private ambient gain_ratio f32.native_expr x0 / (x1 + bits(0x3f800000))
+private ambient confidence f32.native_expr select(x0 > x1 * x2 - x3, x0, x1 * x2 - x3)
+private ambient diff f32.sub
+private ambient interpolate_threshold f32.native_expr bits(0x3f333333) * (x0 - x1)
+
+private fn distance a b -> gap
+  if a < b return b - a
+  return a - b
+
+private fn interpolate edit left center right:f32 -> offset
+  let change threshold:f32
+  invoke diff right left change ?
+  invoke interpolate_threshold center left threshold ?
+  invoke greater change threshold above ?
+  if above return 1
+  drop change, threshold
+  invoke diff left right change ?
+  invoke interpolate_threshold center right threshold ?
+  invoke greater change threshold below ?
+  if below return 0xffffffffffffffff
+  return 0
+
+static for (tag, layout) in [(le, u32le), (be, u32be)]
+  private fn get_{tag} data:bytes i -> x:f32
+    raw = data.layout[i * 4]?
+    fp.from_bits x raw ?
+
+  private fn inner_{tag} left right:bytes n -> out:f32
+    let x y sum term:f32
+    fp.from_bits sum 0 ?
+    for i in 0..n
+      xb = left.layout[i * 4]?
+      yb = right.layout[i * 4]?
+      fp.from_bits x xb ?
+      fp.from_bits y yb ?
+      invoke dot_tap sum x y term ?
+      sum = term
+      drop x, y, term
+    out = sum
+
+  private fn dual_{tag} x y z:bytes n -> out0 out1:f32
+    let a b c sum0 sum1 v0 v1:f32
+    fp.from_bits sum0 0 ?
+    fp.from_bits sum1 0 ?
+    for i in 0..n
+      xa = x.layout[i * 4]?
+      yb = y.layout[i * 4]?
+      zc = z.layout[i * 4]?
+      fp.from_bits a xa ?
+      fp.from_bits b yb ?
+      fp.from_bits c zc ?
+      invoke dot_tap sum0 a b v0 ?
+      invoke dot_tap sum1 a c v1 ?
+      sum0, sum1 = v0, v1
+      drop a, b, c, v0, v1
+    out0, out1 = sum0, sum1
+
+  private fn four_{tag} x y:bytes edit out:mutbytes n
+    let a b s0 s1 s2 s3 next:f32
+    static for lane in [s0, s1, s2, s3]
+      fp.from_bits lane 0 ?
+    # Four adjacent periods share each group of four input samples.
+    block = 0
+    while block < n
+      static for (lane, xi, yi) in [
+        (s0, 0, 0), (s1, 0, 1), (s2, 0, 2), (s3, 0, 3),
+        (s0, 1, 1), (s1, 1, 2), (s2, 1, 3), (s3, 1, 4),
+        (s0, 2, 2), (s1, 2, 3), (s2, 2, 4), (s3, 2, 5),
+        (s0, 3, 3), (s1, 3, 4), (s2, 3, 5), (s3, 3, 6)
+      ]
+        xb = x.layout[(block + xi) * 4]?
+        yb = y.layout[(block + yi) * 4]?
+        fp.from_bits a xb ?
+        fp.from_bits b yb ?
+        invoke dot_tap lane a b next ?
+        lane = next
+        drop a, b, next
+      block += 4
+    static for (lane, lag) in [(s0, 0), (s1, 1), (s2, 2), (s3, 3)]
+      out.layout[lag * 4] = lane.bits
+
+  private fn correlations_{tag} x y:bytes edit out:mutbytes n lags
+    let sum:f32
+    i = 0
+    bound = lags & 0xfffffffffffffffc
+    span = n * 4
+    four_span = span + 12
+    while i < bound
+      at = i * 4
+      invoke four_{tag}(x, y[at,four_span], out[at,16], n) ?
+      i += 4
+    while i < lags
+      at = i * 4
+      invoke inner_{tag}(x, y[at,span], n, sum) ?
+      out.layout[at] = sum.bits
+      drop sum
+      i += 1
+
+  private fn lowpass_{tag} input:bytes edit low:mutbytes
+    let a b x v:f32
+    for i in 1..864
+      middle = i * 2
+      a_bits = input.layout[(middle - 1) * 4]?
+      b_bits = input.layout[(middle + 1) * 4]?
+      x_bits = input.layout[middle * 4]?
+      fp.from_bits a a_bits ?
+      fp.from_bits b b_bits ?
+      fp.from_bits x x_bits ?
+      invoke half_sample a b x v ?
+      low.layout[i * 4] = v.bits
+      drop a, b, x, v
+    invoke get_{tag} input 1 a ?
+    invoke get_{tag} input 0 x ?
+    invoke first_sample a x v ?
+    low.layout[0] = v.bits
+
+  # Five finite autocorrelation lags feed a fourth-order LPC analysis. Use
+  # the common overlap for the vector loop and add each lag's remaining tail.
+  private fn autocorrelation_{tag} low:bytes edit ac:mutbytes
+    let x y sum term prior result filtered:f32
+    invoke correlations_{tag} low low ac 860 5 ?
+    for k in 0..5
+      fp.from_bits sum 0 ?
+      start = 860 + k
+      for i in start..864
+        j = i - k
+        invoke get_{tag} low i x ?
+        invoke get_{tag} low j y ?
+        invoke dot_tap sum x y term ?
+        sum = term
+        drop x, y, term
+      invoke get_{tag} ac k prior ?
+      invoke add prior sum result ?
+      ac.layout[k * 4] = result.bits
+      drop sum, prior, result
+    static for (index, window) in [(0, autocorr_floor), (1, window_1), (2, window_2), (3, window_3), (4, window_4)]
+      invoke get_{tag} ac index prior ?
+      invoke window prior filtered ?
+      ac.layout[index * 4] = filtered.bits
+      drop prior, filtered
+
+  private fn lpc_{tag} ac:bytes edit coeff:mutbytes
+    let error first margin sum x y term rr r a b left right next:f32
+    invoke get_{tag} ac 0 first ?
+    for i in 0..4
+      coeff.layout[i * 4] = 0
+    if !(first.bits & 0x7fffffff) return
+    invoke lpc_floor first margin ?
+    error = first
+    for i in 0..4
+      fp.from_bits sum 0 ?
+      for j in 0..i
+        k = i - j
+        invoke get_{tag} coeff j x ?
+        invoke get_{tag} ac k y ?
+        invoke dot_tap sum x y term ?
+        sum = term
+        drop x, y, term
+      k = i + 1
+      invoke get_{tag} ac k x ?
+      invoke add sum x rr ?
+      invoke reflection rr error r ?
+      coeff.layout[i * 4] = r.bits
+      pairs = k >> 1
+      for j in 0..pairs
+        peer = i - 1 - j
+        invoke get_{tag} coeff j a ?
+        invoke get_{tag} coeff peer b ?
+        invoke dot_tap a r b left ?
+        invoke dot_tap b r a right ?
+        coeff.layout[j * 4] = left.bits
+        coeff.layout[peer * 4] = right.bits
+        drop a, b, left, right
+      invoke lpc_error error r next ?
+      error = next
+      invoke less error margin low ?
+      if low return
+      drop sum, x, rr, r, next, low
+
+  private fn fir_{tag} edit signal:mutbytes coeff:bytes
+    let c0 c1 c2 c3 c4 m0 m1 m2 m3 m4 sample sum next:f32
+    static for (tap, history, n) in [(c0,m0,0),(c1,m1,1),(c2,m2,2),(c3,m3,3),(c4,m4,4)]
+      raw = coeff.layout[n * 4]?
+      fp.from_bits tap raw ?
+      fp.from_bits history 0 ?
+    for i in 0..864
+      raw = signal.layout[i * 4]?
+      fp.from_bits sample raw ?
+      sum = sample
+      static for (tap, history) in [(c0,m0),(c1,m1),(c2,m2),(c3,m3),(c4,m4)]
+        invoke dot_tap sum tap history next ?
+        sum = next
+        drop next
+      signal.layout[i * 4] = sum.bits
+      m4, m3, m2, m1, m0 = m3, m2, m1, m0, sample
+      drop sample, sum
+
+  private fn taper_{tag} edit coeff:mutbytes
+    let gain next x scaled:f32
+    fp.from_bits gain 0x3f800000 ?
+    for i in 0..4
+      invoke taper_decay gain next ?
+      gain = next
+      raw = coeff.layout[i * 4]?
+      fp.from_bits x raw ?
+      invoke taper_product x gain scaled ?
+      coeff.layout[i * 4] = scaled.bits
+      drop next, x, scaled
+
+  private fn preprocess_{tag} input:bytes edit low ac coeff filter:mutbytes
+    let x y zero first result:f32
+    invoke lowpass_{tag} input low ?
+    invoke autocorrelation_{tag} low ac ?
+    invoke lpc_{tag} ac coeff ?
+    invoke taper_{tag} coeff ?
+    fp.from_bits zero 0x3f4ccccd ?
+    invoke get_{tag} coeff 0 x ?
+    invoke add x zero first ?
+    filter.layout[0] = first.bits
+    drop x
+    for i in 1..4
+      prev = i - 1
+      invoke get_{tag} coeff i x ?
+      invoke get_{tag} coeff prev y ?
+      invoke zero_tap x y result ?
+      filter.layout[i * 4] = result.bits
+      drop x, y, result
+    invoke get_{tag} coeff 3 x ?
+    invoke mul zero x result ?
+    filter.layout[16] = result.bits
+    invoke fir_{tag} low filter ?
+
+  private fn best_{tag} corr y:bytes n lags -> first second
+    let den0 den1 num0 num1 energy x a b at_top at_next score new_energy one zero:f32
+    fp.from_bits one 0x3f800000 ?
+    fp.from_bits zero 0 ?
+    fp.from_bits num0 0xbf800000 ?
+    fp.from_bits num1 0xbf800000 ?
+    den0, den1, energy = zero, zero, one
+    rank0, rank1 = 0, 1
+    for j in 0..n
+      invoke get_{tag} y j x ?
+      invoke dot_tap energy x x new_energy ?
+      energy = new_energy
+      drop x, new_energy
+    for i in 0..lags
+      invoke get_{tag} corr i x ?
+      invoke greater x zero positive ?
+      if positive
+        invoke scaled_square x score ?
+        invoke mul score den1 a ?
+        invoke mul num1 energy b ?
+        invoke greater a b better ?
+        drop a, b
+        if better
+          invoke mul score den0 at_top ?
+          invoke mul num0 energy at_next ?
+          invoke greater at_top at_next leads ?
+          if leads
+            num1, den1, rank1 = num0, den0, rank0
+            num0, den0, rank0 = score, energy, i
+          else
+            num1, den1, rank1 = score, energy, i
+          drop at_top, at_next, leads
+        drop better, score
+      drop x, positive
+      entering = i + n
+      invoke get_{tag} y entering a ?
+      invoke get_{tag} y i b ?
+      invoke energy_step energy a b new_energy ?
+      invoke one_floor new_energy x ?
+      energy = x
+      drop a, b, new_energy, x
+    first, second = rank0, rank1
+
+  private fn search_{tag} low:bytes edit quarter corr:mutbytes -> period
+    let sum candidate a b c:f32
+    # The coarse reference is the suffix starting at quarter-rate sample 192.
+    for j in 0..432
+      value = low.layout[j * 8]?
+      quarter.layout[j * 4] = value
+    invoke correlations_{tag}(quarter[768,960], quarter, corr, 240, 147) ?
+    invoke best_{tag} corr quarter 240 147 first second ?
+    first *= 2
+    second *= 2
+    for i in 0..294
+      d0 = distance(i, first)?
+      d1 = distance(i, second)?
+      raw = 0
+      if d0 <= 2 || d1 <= 2
+        start = i * 4
+        invoke inner_{tag}(low[1536,1920], low[start,1920], 480, sum) ?
+        invoke negative_floor sum candidate ?
+        raw = candidate.bits
+        drop sum, candidate
+      corr.layout[i * 4] = raw
+    drop first, second
+    invoke best_{tag} corr low 480 294 first second ?
+    offset = 0
+    if first && first < 293
+      left = first - 1
+      right = first + 1
+      invoke get_{tag} corr left a ?
+      invoke get_{tag} corr first b ?
+      invoke get_{tag} corr right c ?
+      invoke interpolate a b c interpolated ?
+      offset = interpolated
+    period = 768 - (2 * first - offset)
+
+  private fn refine_{tag} low:bytes edit energies:mutbytes estimate previous previous_gain -> period gain_bits
+    let xx xy yy base_gain best_gain best_xy best_yy old a b v g x0 x1 x2 cont thresh floor weight pg:f32
+    center = estimate >> 1
+    if center >= 384
+      center = 383
+    prev = previous >> 1
+    start = (384 - center) * 4
+    invoke dual_{tag}(low[1536,1920], low[1536,1920], low[start,1920], 480, xx, xy) ?
+    energies.layout[0] = xx.bits
+    yy = xx
+    for i in 1..385
+      left = 384 - i
+      right = 864 - i
+      invoke get_{tag} low left a ?
+      invoke get_{tag} low right b ?
+      invoke shifted_energy yy a b v ?
+      yy = v
+      invoke zero_floor yy old ?
+      energies.layout[i * 4] = old.bits
+      drop a, b, v, old
+    drop yy
+    invoke get_{tag} energies center yy ?
+    invoke pitch_gain xy xx yy base_gain ?
+    best_xy, best_yy, best_gain = xy, yy, base_gain
+    chosen = center
+    drop xy, yy
+    for k in 2..16
+      t = (2 * center + k) / (2 * k)
+      if t < 30
+        goto select_period
+      if k == 2
+        peer = center + t
+        if peer > 384
+          peer = center
+      else
+        # The second probe uses the smallest integer above one coprime to k.
+        harmonic = 2
+        if !(k & 1)
+          harmonic = 3
+          if !(k % 3)
+            harmonic = 5
+        peer = (2 * harmonic * center + k) / (2 * k)
+      left = (384 - t) * 4
+      right = (384 - peer) * 4
+      invoke dual_{tag}(low[1536,1920], low[left,1920], low[right,1920], 480, a, b) ?
+      invoke average a b xy ?
+      drop a, b
+      invoke get_{tag} energies t a ?
+      invoke get_{tag} energies peer b ?
+      invoke average a b yy ?
+      invoke pitch_gain xy xx yy g ?
+      fp.from_bits cont 0 ?
+      gap = distance(t, prev)?
+      if gap <= 1
+        fp.from_bits old previous_gain ?
+        cont = old
+        drop old
+      else
+        if gap <= 2 && 5 * k * k < center
+          fp.from_bits old previous_gain ?
+          invoke half old v ?
+          cont = v
+          drop old, v
+      if t < 90
+        fp.from_bits floor 0x3ecccccd ?
+        fp.from_bits weight 0x3f59999a ?
+      else
+        fp.from_bits floor 0x3e99999a ?
+        fp.from_bits weight 0x3f333333 ?
+      invoke confidence floor weight base_gain cont thresh ?
+      invoke greater g thresh better ?
+      if better
+        chosen = t
+        best_xy, best_yy, best_gain = xy, yy, g
+      drop a, b, xy, yy, g, cont, floor, weight, thresh, better
+    select_period:
+    invoke zero_floor best_xy xy ?
+    invoke at_most best_yy xy bounded ?
+    if bounded
+      fp.from_bits pg 0x3f800000 ?
+    else
+      invoke gain_ratio xy best_yy pg ?
+    base = (385 - chosen) * 4
+    next = base - 4
+    last = base - 8
+    invoke inner_{tag}(low[1536,1920], low[base,1920], 480, x0) ?
+    invoke inner_{tag}(low[1536,1920], low[next,1920], 480, x1) ?
+    invoke inner_{tag}(low[1536,1920], low[last,1920], 480, x2) ?
+    invoke interpolate x0 x1 x2 delta ?
+    found = chosen * 2 + delta
+    if found < 60
+      found = 60
+    invoke greater pg best_gain clamp ?
+    if clamp
+      pg = best_gain
+    period = found
+    gain_bits = pg.bits
+
+  private fn track_{tag} input:bytes edit history scratch:mutbytes previous_period previous_gain_bits -> period gain_bits
+    for i in 0..1248
+      raw = history.layout[(i + 480) * 4]?
+      history.layout[i * 4] = raw
+    for i in 0..480
+      raw = input.layout[i * 4]?
+      history.layout[(i + 1248) * 4] = raw
+    # The 864-sample low-pass signal stays live throughout. The 432-sample
+    # coarse workspace becomes the 385-entry energy table after pitch search.
+    invoke preprocess_{tag}(history, scratch[0,3456], scratch[3456,20], scratch[3476,16], scratch[3492,20]) ?
+    invoke search_{tag}(scratch[0,3456], scratch[3456,1728], scratch[5184,1176], estimate) ?
+    invoke refine_{tag}(scratch[0,3456], scratch[3456,1540], estimate, previous_period, previous_gain_bits, period, gain_bits) ?
+
+fn rn_pitch input:bytes edit history scratch:mutbytes previous_period previous_gain_bits big_endian -> period gain_bits
+  if big_endian
+    track_be .. ?
+    return
+  track_le .. ?

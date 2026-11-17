@@ -1,0 +1,53 @@
+--- a/configure
++++ b/configure
+@@ -244,4 +244,5 @@
+   --enable-libilbc         enable iLBC de/encoding via libilbc [no]
+   --enable-libjack         enable JACK audio sound server [no]
++  --enable-libvive-a3dscope use the checked three-dimensional audio scope [no]
+   --enable-libjxl          enable JPEG XL de/encoding via libjxl [no]
+   --enable-libklvanc       enable Kernel Labs VANC processing [no]
+@@ -2056,4 +2057,5 @@
+     libilbc
+     libjack
++    libvive_a3dscope
+     libjxl
+     libklvanc
+@@ -7281,4 +7283,6 @@
+                                done || die "ERROR: libgsm not found"; }
+ enabled libilbc           && require libilbc ilbc.h WebRtcIlbcfix_InitDecode -lilbc $pthreads_extralibs
++enabled libvive_a3dscope  && { require libvive_a3dscope scope3d.h vive_a3dscope_hop -lvive_a3dscope;
++                                    avfilter_extralibs="$avfilter_extralibs libvive_a3dscope_extralibs"; }
+ enabled libjxl            && require_pkg_config libjxl "libjxl >= 0.7.0" jxl/decode.h JxlDecoderVersion &&
+                              require_pkg_config libjxl_threads "libjxl_threads >= 0.7.0" jxl/thread_parallel_runner.h JxlThreadParallelRunner
+--- a/libavfilter/avf_a3dscope.c
++++ b/libavfilter/avf_a3dscope.c
+@@ -28,4 +28,5 @@
+ #include "audio.h"
+ #include "video.h"
++#include "config.h"
+ 
+ typedef struct Audio3dScopeContext {
+@@ -43,6 +44,8 @@
+     int nb_samples;
+ 
++#if !CONFIG_LIBVIVE_A3DSCOPE
+     float view_matrix[4][4];
+     float projection_matrix[4][4];
++#endif
+ 
+     AVFrame *frames[60];
+@@ -74,4 +77,7 @@
+ AVFILTER_DEFINE_CLASS(a3dscope);
+ 
++#if CONFIG_LIBVIVE_A3DSCOPE
++#include "scope3d_adapter.h"
++#else
+ static int query_formats(const AVFilterContext *ctx,
+                          AVFilterFormatsConfig **cfg_in,
+@@ -320,4 +326,6 @@
+ }
+ 
++#endif
++
+ static const AVFilterPad audio3dscope_inputs[] = {
+     {

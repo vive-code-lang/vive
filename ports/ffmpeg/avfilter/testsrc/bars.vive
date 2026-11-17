@@ -1,0 +1,184 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg vsrc_testsrc.c, PAL75/PAL100 and SMPTE/HD color bars.
+places: word
+arithmetic wrapping
+
+private table rainbow u32
+  0xff8080b4 0xff8e2ca2 0xff2c9c83 0xff3a4870 0xffc6b854 0xffd46441 0xff72d423
+end
+
+private table rainbow100 u32
+  0xff8080eb 0xff9210d2 0xff10a6aa 0xff223691 0xffdeca6a 0xfff05a51 0xff6ef029
+end
+
+private table rainbowhd u32
+  0xff8080b4 0xff882ca8 0xff2c9391 0xff343f85 0xffccc13f 0xffd46d33 0xff78d41c
+end
+
+private table wobnair u32
+  0xff72d423 0xff808013 0xffc6b854 0xff808013 0xff2c9c83 0xff808013 0xff8080b4
+end
+
+extern c span frame plane row x count color = ff_vive_bar_span
+
+fn bar_fill edit destination:mutbytes color
+  for i in 0..destination.len
+    destination[i] = color
+
+private fn align n boundary -> result
+  return (n + boundary - 1) & (0 - boundary)
+
+private fn rect frame width height xshift yshift color start_x start_y wanted_w wanted_h
+  x = min(start_x, width - 1)
+  y = min(start_y, height - 1)
+  w = wanted_w
+  h = wanted_h
+  if w >> 63
+    w = 0
+  if h >> 63
+    h = 0
+  w = min(w, width - x)
+  h = min(h, height - y)
+  for plane in 0..3
+    dx = x
+    dy = y
+    dw = w
+    dh = h
+    if plane != 0
+      dx >>= xshift
+      dy >>= yshift
+      dw = (w + (1 << xshift) - 1) >> xshift
+      dh = (h + (1 << yshift) - 1) >> yshift
+    ink = (color >> (8 * plane)) & 255
+    # FFmpeg’s draw_bar initializes the first row even when the requested
+    # height clips to zero at the bottom of an odd or very small frame.
+    for i in 0..max(dh, 1)
+      span(frame, plane, dy + i, dx, dw, ink)?
+
+private fn pal75bars frame width height xshift yshift
+  ax = 1 << xshift
+  x = 0
+  r_w = align((width + 7) / 8, ax)?
+  rect(frame, width, height, xshift, yshift, 0xff8080eb, x, 0, r_w, height)?
+  x += r_w
+  for i in 1..7
+    rect(frame, width, height, xshift, yshift, rainbow[i], x, 0, r_w, height)?
+    x += r_w
+  rect(frame, width, height, xshift, yshift, 0xff808010, x, 0, r_w, height)?
+
+private fn pal100bars frame width height xshift yshift
+  ax = 1 << xshift
+  x = 0
+  r_w = align((width + 7) / 8, ax)?
+  for i in 0..7
+    rect(frame, width, height, xshift, yshift, rainbow100[i], x, 0, r_w, height)?
+    x += r_w
+  rect(frame, width, height, xshift, yshift, 0xff808010, x, 0, r_w, height)?
+
+private fn smptebars frame width height xshift yshift
+  ax = 1 << xshift
+  ay = 1 << yshift
+  x = 0
+  r_w = align((width + 6) / 7, ax)?
+  r_h = align(height * 2 / 3, ay)?
+  w_h = align(height * 3 / 4 - r_h,  ay)?
+  p_w = align(r_w * 5 / 4, ax)?
+  p_h = height - w_h - r_h
+  for i in 0..7
+    rect(frame, width, height, xshift, yshift, rainbow[i], x, 0, r_w, r_h)?
+    rect(frame, width, height, xshift, yshift, wobnair[i], x, r_h, r_w, w_h)?
+    x += r_w
+  x = 0
+  rect(frame, width, height, xshift, yshift, 0xff619c39, x, r_h + w_h, p_w, p_h)?
+  x += p_w
+  rect(frame, width, height, xshift, yshift, 0xff8080eb, x, r_h + w_h, p_w, p_h)?
+  x += p_w
+  rect(frame, width, height, xshift, yshift, 0xff93ab2c, x, r_h + w_h, p_w, p_h)?
+  x += p_w
+  tmp = align(5 * r_w - x,  ax)?
+  rect(frame, width, height, xshift, yshift, 0xff808010, x, r_h + w_h, tmp, p_h)?
+  x += tmp
+  tmp = align(r_w / 3,  ax)?
+  rect(frame, width, height, xshift, yshift, 0xff808007, x, r_h + w_h, tmp, p_h)?
+  x += tmp
+  rect(frame, width, height, xshift, yshift, 0xff808010, x, r_h + w_h, tmp, p_h)?
+  x += tmp
+  rect(frame, width, height, xshift, yshift, 0xff808018, x, r_h + w_h, tmp, p_h)?
+  x += tmp
+  rect(frame, width, height, xshift, yshift, 0xff808010, x, r_h + w_h, width - x, p_h)?
+
+private fn smptehdbars frame width height xshift yshift
+  ax = 1 << xshift
+  ay = 1 << yshift
+  x = 0
+  y = 0
+  d_w = align(width / 8, ax)?
+  r_h = align(height * 7 / 12, ay)?
+  rect(frame, width, height, xshift, yshift, 0xff808068, x, 0, d_w, r_h)?
+  x += d_w
+  r_w = align((((width + 3) / 4) * 3) / 7, ax)?
+  for i in 0..7
+    rect(frame, width, height, xshift, yshift, rainbowhd[i], x, 0, r_w, r_h)?
+    x += r_w
+  rect(frame, width, height, xshift, yshift, 0xff808068, x, 0, width - x, r_h)?
+  y = r_h
+  r_h = align(height / 12, ay)?
+  rect(frame, width, height, xshift, yshift, 0xff109abc, 0, y, d_w, r_h)?
+  x = d_w
+  rect(frame, width, height, xshift, yshift, 0xff619c39, x, y, r_w, r_h)?
+  x += r_w
+  tmp = r_w * 6
+  rect(frame, width, height, xshift, yshift, rainbowhd[0], x, y, tmp, r_h)?
+  x += tmp
+  l_w = x
+  rect(frame, width, height, xshift, yshift, 0xff76f020, x, y, width - x, r_h)?
+  y += r_h
+  rect(frame, width, height, xshift, yshift, 0xff8a10db, 0, y, d_w, r_h)?
+  x = d_w
+  rect(frame, width, height, xshift, yshift, 0xff93ab2c, x, y, r_w, r_h)?
+  x += r_w
+  i = 0
+  while i < tmp
+    rect(frame, width, height, xshift, yshift, (0xff808000 | (i * 255 / tmp)), x, y, ax, r_h)?
+    x += ax
+    i += ax
+  rect(frame, width, height, xshift, yshift, 0xfff0663f, x, y, width - x, r_h)?
+  y += r_h
+  rect(frame, width, height, xshift, yshift, 0xff808031, 0, y, d_w, height - y)?
+  x = d_w
+  tmp = align(r_w * 3 / 2, ax)?
+  rect(frame, width, height, xshift, yshift, 0xff808010, x, y, tmp, height - y)?
+  x += tmp
+  tmp = align(r_w * 2, ax)?
+  rect(frame, width, height, xshift, yshift, 0xff8080eb, x, y, tmp, height - y)?
+  x += tmp
+  tmp = align(r_w * 5 / 6, ax)?
+  rect(frame, width, height, xshift, yshift, 0xff808010, x, y, tmp, height - y)?
+  x += tmp
+  tmp = align(r_w / 3, ax)?
+  rect(frame, width, height, xshift, yshift, 0xff80800c, x, y, tmp, height - y)?
+  x += tmp
+  rect(frame, width, height, xshift, yshift, 0xff808010, x, y, tmp, height - y)?
+  x += tmp
+  rect(frame, width, height, xshift, yshift, 0xff808014, x, y, tmp, height - y)?
+  x += tmp
+  rect(frame, width, height, xshift, yshift, 0xff808010, x, y, tmp, height - y)?
+  x += tmp
+  rect(frame, width, height, xshift, yshift, 0xff808019, x, y, tmp, height - y)?
+  x += tmp
+  r_w = l_w - x
+  rect(frame, width, height, xshift, yshift, 0xff808010, x, y, r_w, height - y)?
+  x += r_w
+  rect(frame, width, height, xshift, yshift, 0xff808031, x, y, width - x, height - y)?
+
+fn bars_paint frame width height xshift yshift kind
+  if kind == 0
+    pal75bars(frame, width, height, xshift, yshift)?
+    return
+  if kind == 1
+    pal100bars(frame, width, height, xshift, yshift)?
+    return
+  if kind == 2
+    smptebars(frame, width, height, xshift, yshift)?
+    return
+  smptehdbars(frame, width, height, xshift, yshift)?
