@@ -68,6 +68,9 @@ private asm proc machine_f64_trunc_i64 in bits:word result?:word ok = result err
   | cvttsd2si %%xmm0, %[result]
 end
 
+# Unsigned truncation follows the target ABI, including intermediate arithmetic.
+# VFP converts two unsigned 32-bit halves; MIPS partitions at 2^63. RV64 and
+# Power8 have an unsigned 64-bit instruction.
 # Unsigned conversion follows FCVTZU on AArch64. Baseline x86 performs
 # both signed conversions around 2^63, including their sticky flags. A
 # translation unit targeting AVX-512F has a single unsigned instruction.
@@ -92,6 +95,102 @@ private asm proc machine_f64_trunc_u64 in bits:word result?:word ok = result err
   | sarq $63, %%r11
   | andq %%r11, %[result]
   | orq %%r10, %[result]
+  target __riscv __LP64__ __riscv_d
+  clobber ft0
+  | fmv.d.x ft0, %[bits]
+  | fcvt.lu.d %[result], ft0, rtz
+  target __powerpc64__ __POWER8_VECTOR__
+  clobber fr0
+  | mtvsrd 0, %[bits]
+  | fctiduz 0, 0
+  | mfvsrd %[result], 0
+  target __mips64 _MIPS_ARCH_MIPS64R2 __mips_hard_float
+  clobber f0 f2 fcc0
+  | .set push
+  | .set noreorder
+  | dmtc1 %[bits], $f0
+  | ori %[result], $zero, 0x43e0
+  | dsll32 %[result], %[result], 16
+  | dmtc1 %[result], $f2
+  | c.le.d $fcc0, $f2, $f0
+  | bc1t $fcc0, 1f
+  | nop
+  | trunc.l.d $f2, $f0
+  | b 2f
+  | dmfc1 %[result], $f2
+  | 1: sub.d $f0, $f0, $f2
+  | trunc.l.d $f2, $f0
+  | dmfc1 %[result], $f2
+  | nor %[result], %[result], $zero
+  | dinsu %[result], $zero, 63, 1
+  | nor %[result], %[result], $zero
+  | 2:
+  | .set pop
+  target __arm__ __ARM_PCS_VFP
+  clobber d4 d5 d6 d7
+  | vmov d7, %Q[bits], %R[bits]
+  | vldr d4, 1f
+  | vldr d5, 2f
+  | vmul.f64 d6, d7, d4
+  | vcvt.u32.f64 s12, d6
+  | vcvt.f64.u32 d4, s12
+  | vmov %R[result], s12
+  | vmls.f64 d7, d4, d5
+  | vcvt.u32.f64 s14, d7
+  | vmov %Q[result], s14
+  | b 3f
+  | .p2align 3
+  | 1: .quad 0x3df0000000000000
+  | 2: .quad 0x41f0000000000000
+  | 3:
+end
+
+# i386 converts through the x87 control word. The two word outputs use
+# separate register pairs on this 32-bit ABI.
+fragment I386Unsigned()
+  | subl $24, %%esp
+  | movl %k[low], (%%esp)
+  | movl %k[high], 4(%%esp)
+  | movl $0, 8(%%esp)
+  | movl $0x43e00000, 12(%%esp)
+  | movl $0, 20(%%esp)
+  | movsd (%%esp), %%xmm0
+  | comisd 8(%%esp), %%xmm0
+  | jb 1f
+  | subsd 8(%%esp), %%xmm0
+  | movl $0x80000000, 20(%%esp)
+  | 1: movsd %%xmm0, (%%esp)
+  | fnstcw 18(%%esp)
+  | movzwl 18(%%esp), %k[part]
+  | orl $0xc00, %k[part]
+  | movw %w[part], 16(%%esp)
+  | fldl (%%esp)
+  | fldcw 16(%%esp)
+  | fistpll (%%esp)
+  | fldcw 18(%%esp)
+  | movl 20(%%esp), %k[part]
+  | xorl %k[part], 4(%%esp)
+
+private asm proc unsigned_x87_low in low:word high:word part?:word ok = part err =
+  target __i386__ __SSE2__
+  clobber st xmm0
+  expand I386Unsigned()
+  | movl (%%esp), %k[part]
+  | addl $24, %%esp
+end
+
+private asm proc unsigned_x87_high in low:word high:word part?:word ok = part err =
+  target __i386__ __SSE2__
+  clobber st xmm0
+  expand I386Unsigned()
+  | movl 4(%%esp), %k[part]
+  | addl $24, %%esp
+end
+
+private asm proc soft_eabi_bits in bits:word value?:word ok = value err =
+  target __arm__ __ARM_EABI__
+  | mov %Q[value], %Q[bits]
+  | mov %R[value], %R[bits]
 end
 
 private asm proc machine_f64_rint_i64 in bits:word result?:word ok = result err =
@@ -138,8 +237,25 @@ static for (precision, width) in [(f32, i32), (f32, i64), (f64, i32), (f64, i64)
 
 fn native_f64_trunc_u64 value:f64 -> result
   bits = value.bits
-  invoke machine_f64_trunc_u64 bits result else portable
+  invoke machine_f64_trunc_u64 bits result else narrow
   return
+  narrow:
+  let lo hi raw:word
+  low, high = bits & 0xffffffff, bits >> 32
+  invoke unsigned_x87_low low high lo else software
+  invoke unsigned_x87_high low high hi ?
+  return (hi << 32) | (lo & 0xffffffff)
+  software:
+  # Soft-float AAPCS truncates the encoded magnitude without touching FP state.
+  invoke soft_eabi_bits bits raw else portable
+  if raw >> 63 return 0
+  exponent, fraction = (raw >> 52) & 2047, raw & 0xfffffffffffff
+  if exponent < 1023 return 0
+  if exponent == 2047 && fraction != 0 return 0
+  if exponent >= 1087 return 0xffffffffffffffff
+  significand = 0x10000000000000 | fraction
+  if exponent < 1075 return significand >> (1075 - exponent)
+  return significand << (exponent - 1075)
   portable:
   invoke checked_f64_u64 value result ?
 

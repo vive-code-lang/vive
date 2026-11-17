@@ -3,6 +3,7 @@
 #include <fenv.h>
 #include <stdbool.h>
 #include <stdint.h>
+#include <string.h>
 
 extern bool vive_convert(uint64_t, uint64_t, uint64_t, uint64_t *);
 
@@ -32,12 +33,30 @@ static void expect(unsigned width, unsigned op, uint64_t bits, int64_t value, in
     assert(raised < 0 ? (flags & FE_DIVBYZERO) != 0 : flags == (raised | FE_DIVBYZERO));
 }
 
+#if (defined(__riscv) && defined(__LP64__) && defined(__riscv_d)) || \
+    (defined(__powerpc64__) && defined(__POWER8_VECTOR__)) || \
+    (defined(__mips64) && defined(_MIPS_ARCH_MIPS64R2) && defined(__mips_hard_float)) || \
+    (defined(__arm__) && defined(__ARM_EABI__)) || (defined(__i386__) && defined(__SSE2__))
+/* These ABIs lower unsigned conversion through different instructions. Keep
+ * the arithmetic-time oracle separate from the checked Surface call. */
+static uint64_t abi_unsigned(double input) { return (uint64_t)input; }
+static uint64_t (*volatile abi_cast)(double) = abi_unsigned;
+#define COMPARE_ABI_UNSIGNED 1
+#endif
+
 static void unsigned_conversion(uint64_t bits, bool representable, uint64_t expected, int raised)
 {
     uint64_t output = 123;
     feclearexcept(FE_ALL_EXCEPT);
     bool ok = vive_convert(64, 4, bits, &output);
-#if defined(VIVE_DISABLE_ASM) || (!defined(__aarch64__) && !defined(__x86_64__))
+#if defined(COMPARE_ABI_UNSIGNED) && !defined(VIVE_DISABLE_ASM)
+    int flags = fetestexcept(FE_ALL_EXCEPT);
+    double input;
+    memcpy(&input, &bits, sizeof(input));
+    feclearexcept(FE_ALL_EXCEPT);
+    uint64_t native = abi_cast(input);
+    assert(ok && output == native && flags == fetestexcept(FE_ALL_EXCEPT));
+#elif defined(VIVE_DISABLE_ASM) || (!defined(__aarch64__) && !defined(__x86_64__))
     assert(ok == representable && output == (ok ? expected : 123));
 #else
     assert(ok && output == expected && fetestexcept(FE_ALL_EXCEPT) == raised);
