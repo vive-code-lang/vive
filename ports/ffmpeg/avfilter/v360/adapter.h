@@ -2,6 +2,30 @@
 #include "v360.h"
 #include "libavutil/intfloat.h"
 
+static int checked_project(const V360Context *s, int i, int j, int width, int height, float *vec)
+{
+    uint64_t x, y, z, visible;
+    av_assert0(vive_v360_project(s->out, i, j, width, height, av_float2int(s->flat_range[0]),
+                                 av_float2int(s->flat_range[1]), av_float2int(s->h_fov), av_float2int(s->v_fov),
+                                 &x, &y, &z, &visible));
+    vec[0] = av_int2float(x); vec[1] = av_int2float(y); vec[2] = av_int2float(z);
+    return visible;
+}
+
+static int checked_unproject(const V360Context *s, const float *vec, int width, int height,
+                             int16_t u[4][4], int16_t v[4][4], float *du, float *dv)
+{
+    uint64_t fraction_u, fraction_v, visible;
+    av_assert0(vive_v360_unproject((uint8_t *)u, 16 * sizeof(int16_t), (uint8_t *)v, 16 * sizeof(int16_t),
+                                   s->in, av_float2int(vec[0]), av_float2int(vec[1]), av_float2int(vec[2]),
+                                   width, height, av_float2int(s->iflat_range[0]), av_float2int(s->iflat_range[1]),
+                                   av_float2int(s->ih_fov), av_float2int(s->iv_fov), HAVE_BIGENDIAN,
+                                   &fraction_u, &fraction_v, &visible));
+    *du = av_int2float(fraction_u);
+    *dv = av_int2float(fraction_v);
+    return visible;
+}
+
 static void checked_kernel(const V360Context *s, float du, float dv, const XYRemap *xy,
                            int16_t *u, int16_t *v, int16_t *weights)
 {

@@ -1,0 +1,214 @@
+# SPDX-License-Identifier: LGPL-2.1-or-later
+# FFmpeg v360 projection equations, Copyright (c) 2019 Eugene Lyapustin.
+import ../../../../core/std/ambient_f32.vive
+import ../../../../core/std/ambient_f64.vive
+places: word
+arithmetic wrapping
+
+# Map the center of a pixel to the normalized projection plane.
+private ambient rescale_pixel f32.native_expr (bits(0x40000000) * from_i32(x0) + bits(0x3f800000)) / from_i32(x1) - bits(0x3f800000)
+private ambient unit_pixel f32.native_expr (from_i32(x0) + bits(0x3f000000)) / from_i32(x1)
+private ambient product f32.native_expr x0 * x1
+private ambient half_pi_wide f64.native_expr from_f32(x0) * bits(0x3ff921fb54442d18)
+private ambient pi_wide f64.native_expr from_f32(x0) * bits(0x400921fb54442d18)
+private ambient map_mercator_lon f64.native_expr from_f32(x0) * bits(0x400921fb54442d18) + bits(0x3ff921fb54442d18)
+private ambient map_sinusoidal_lon f64.native_expr from_f32(x0) * bits(0x400921fb54442d18) / from_f32(x1)
+private ambient angle_cos f32.native_expr cos(x0)
+private ambient arc_tangent f32.native_expr atan(x0)
+private ambient arc_sine f32.native_expr asin(x0)
+private ambient radius f32.native_expr hypot(x0,x1)
+private ambient nonnegative f32.native_expr x0 > bits(0x00000000)
+private ambient unit_disk f32.native_expr x0 <= bits(0x3f800000)
+private ambient angular_stereo f32.native_expr atan(x0) * bits(0x40000000)
+private ambient angular_solid f32.native_expr asin(x0) * bits(0x40000000)
+private ambient radial_component f32.native_expr x0 / x1 * x2
+
+# Mercator and fisheye projection components.
+private ambient mercator_divisor f32.native_expr exp(bits(0x40000000) * x0) + bits(0x3f800000)
+private ambient mercator_sine f32.native_expr bits(0x40000000) * exp(x0) / x1
+private ambient mercator_cosine f32.native_expr (exp(bits(0x40000000) * x0) - bits(0x3f800000)) / x1
+private ambient azimuth f32.native_expr atan2(x0,x1)
+private ambient fisheye_distance f32.native_expr bits(0x3f800000) - hypot(x0,x1)
+private ambient minus_product f32.native_expr -x0 * x1
+
+# Ball, Hammer, Pannini and perspective projections.
+private ambient ball_height f32.native_expr bits(0x40000000) * x0 * sqrt(bits(0x3f800000) - x0 * x0)
+private ambient ball_component f32.native_expr x0 * x1 / select(x2 > bits(0x00000000),x2,bits(0x3f800000))
+private ambient ball_depth f32.native_expr bits(0x3f800000) - bits(0x40000000) * x0 * x0
+private ambient square f32.native_expr x0 * x0
+private ambient hammer_height f32.native_expr sqrt(bits(0x3f800000) - x0 * bits(0x3f000000) - x1 * bits(0x3f000000))
+private ambient hammer_stretch f64.native_expr bits(0x3ff6a09e667f3bcd) * from_f32(x0) * from_f32(x1)
+private ambient hammer_b f32.native_expr bits(0x40000000) * x0 * x0 - bits(0x3f800000)
+private ambient hammer_w f32.native_expr sqrt(bits(0x3f800000) - bits(0x40000000) * x0 * x1 * x1)
+private ambient hammer_x f32.native_expr x0 * bits(0x40000000) * x1 * x2 / (x3 + x4)
+private ambient hammer_z f32.native_expr x0 * (x1 - x2) / (x2 + x1)
+private ambient pannini_k f32.native_expr x0 * x0 / ((x1 + bits(0x3f800000)) * (x1 + bits(0x3f800000)))
+private ambient pannini_discriminant f32.native_expr x0 * x0 * x1 * x1 - (x0 + bits(0x3f800000)) * (x0 * x1 * x1 - bits(0x3f800000))
+private ambient pannini_clon f32.native_expr (-x0 * x1 + sqrt(x2)) / (x0 + bits(0x3f800000))
+private ambient pannini_scale f32.native_expr (x0 + bits(0x3f800000)) / (x0 + x1)
+private ambient pannini_lon f32.native_expr atan2(x0,x1 * x2)
+private ambient perspective_sinzz f32.native_expr bits(0x3f800000) - x0 * x0
+private ambient one_plus f32.native_expr bits(0x3f800000) + x0
+private ambient perspective_sinz f32.native_expr (x0 - sqrt(x1)) / (x0 / x2 + x2 / x0)
+private ambient perspective_theta f32.native_expr asin(sqrt(bits(0x3f800000) - x0))
+
+# Tetrahedral and octahedral faces.
+private ambient tetra_x f32.native_expr select(x0 < bits(0x3f000000),x0 * bits(0x40800000) - bits(0x3f800000),bits(0x40400000) - x0 * bits(0x40800000))
+private ambient tetra_y f32.native_expr bits(0x3f800000) - x0 * bits(0x40000000)
+private ambient tetra_z f32.native_expr bits(0x40000000) * fabs(bits(0x3f800000) - fabs(bits(0x3f800000) - x0 * bits(0x40000000) + x1)) - bits(0x3f800000)
+private ambient octa_z f32.native_expr bits(0x3f800000) - (fabs(x0) + fabs(x1))
+private ambient octa_fold f32.native_expr fabs(x0) + fabs(x1) > bits(0x3f800000)
+private ambient octa_component f32.native_expr (bits(0x3f800000) - fabs(x1)) * select(x0 > bits(0x00000000),bits(0x3f800000),-bits(0x3f800000))
+
+private ambient angle_pair f32.native_expr [sin(x0),cos(x0)]
+private ambient sphere_components f32.native_expr [cos(x1) * sin(x0),sin(x1),cos(x1) * cos(x0)]
+private ambient fisheye_components f32.native_expr [cos(x1) * cos(x0),cos(x1) * sin(x0),sin(x1)]
+private ambient perspective_components f32.native_expr [cos(x1) * sin(x0),cos(x1) * cos(x0),sin(x1)]
+
+private fn sphere lon lat:f32 -> xx yy zz visible
+  let x y z:f32
+  invoke sphere_components lon lat x y z ?
+  return x.bits,y.bits,z.bits,1
+
+private fn half_pi v:f32 -> result:f32
+  let wide:f64
+  wide = half_pi_wide(v)?
+  result = ambient_f32_from_f64(wide)?
+
+# The lens families use FFmpeg's option enum from v360.h.
+fn v360_project kind i j width height range_h range_v fov_h fov_v -> xx yy zz visible
+  let x y rh rv xh yv lon lat cos_lon sin_lon cos_lat sin_lat:f32
+  let a b c d r scale xx2 yy2 dscr k aa bb fx fy fz:f32
+  let wide:f64
+  x = rescale_pixel(i,width)?
+  y = rescale_pixel(j,height)?
+  fp.from_bits rh range_h ?
+  fp.from_bits rv range_v ?
+  if kind == 0
+    lon = product(x,rh)?
+    lat = product(y,rv)?
+    xx,yy,zz,visible = sphere(lon,lat)?
+    return
+  if kind == 20
+    lon = half_pi(x)?
+    lat = half_pi(y)?
+    xx,yy,zz,visible = sphere(lon,lat)?
+    return
+  if kind == 12
+    lat = half_pi(y)?
+    invoke angle_pair lat sin_lat cos_lat ?
+    wide = map_sinusoidal_lon(x,cos_lat)?
+    lon = ambient_f32_from_f64(wide)?
+    xx,yy,zz,visible = sphere(lon,lat)?
+    return
+  if kind == 8 || kind == 21 || kind == 22
+    xh = product(x,rh)?
+    yv = product(y,rv)?
+    r = radius(xh,yv)?
+    if kind == 22
+      lat = arc_sine(r)?
+      fz = angle_cos(lat)?
+      if nonnegative(fz)?
+        return xh.bits,yv.bits,fz.bits,1
+      return 0,0,0x3f800000,0
+    if kind == 8
+      lat = angular_stereo(r)?
+    else
+      lat = angular_solid(r)?
+    invoke angle_pair lat sin_lat fz ?
+    fx = radial_component(xh,r,sin_lat)?
+    fy = radial_component(yv,r,sin_lat)?
+    return fx.bits,fy.bits,fz.bits,1
+  if kind == 4
+    xh = product(rh,x)?
+    yv = product(rv,y)?
+    return xh.bits,yv.bits,0x3f800000,1
+  if kind == 15 || kind == 24
+    lon = product(rh,x)?
+    yv = product(rv,y)?
+    if kind == 15
+      lat = arc_tangent(yv)?
+    else
+      lat = arc_sine(yv)?
+    xx,yy,zz,visible = sphere(lon,lat)?
+    return
+  if kind == 13
+    xh = product(rh,x)?
+    yv = product(rv,y)?
+    lon = azimuth(yv,xh)?
+    r = fisheye_distance(xh,yv)?
+    lat = half_pi(r)?
+    invoke fisheye_components lon lat fx fy fz ?
+    return fx.bits,fy.bits,fz.bits,1
+  if kind == 9
+    wide = map_mercator_lon(x)?
+    lon = ambient_f32_from_f64(wide)?
+    wide = pi_wide(y)?
+    lat = ambient_f32_from_f64(wide)?
+    d = mercator_divisor(lat)?
+    sin_lat = mercator_sine(lat,d)?
+    fy = mercator_cosine(lat,d)?
+    invoke angle_pair lon sin_lon cos_lon ?
+    fx = minus_product(sin_lat,cos_lon)?
+    fz = product(sin_lat,sin_lon)?
+    return fx.bits,fy.bits,fz.bits,1
+  if kind == 10
+    r = radius(x,y)?
+    if unit_disk(r)?
+      a = ball_height(r)?
+      fx = ball_component(a,x,r)?
+      fy = ball_component(a,y,r)?
+      fz = ball_depth(r)?
+      return fx.bits,fy.bits,fz.bits,1
+    return 0,0x3f800000,0,0
+  if kind == 11
+    xx2 = square(x)?
+    yy2 = square(y)?
+    c = hammer_height(xx2,yy2)?
+    wide = hammer_stretch(x,c)?
+    a = ambient_f32_from_f64(wide)?
+    b = hammer_b(c)?
+    aa = square(a)?
+    bb = square(b)?
+    d = hammer_w(yy2,c)?
+    fx = hammer_x(d,a,b,aa,bb)?
+    wide = hammer_stretch(y,c)?
+    fy = ambient_f32_from_f64(wide)?
+    fz = hammer_z(d,bb,aa)?
+    return fx.bits,fy.bits,fz.bits,1
+  if kind == 14
+    fp.from_bits d fov_h ?
+    k = pannini_k(x,d)?
+    dscr = pannini_discriminant(k,d)?
+    c = pannini_clon(k,d,dscr)?
+    scale = pannini_scale(d,c)?
+    lon = pannini_lon(x,scale,c)?
+    lat = azimuth(y,scale)?
+    xx,yy,zz,visible = sphere(lon,lat)?
+    return
+  if kind == 16
+    fp.from_bits d fov_v ?
+    r = radius(x,y)?
+    a = perspective_sinzz(r)?
+    b = one_plus(d)?
+    c = perspective_sinz(b,a,r)?
+    d = square(c)?
+    if unit_disk(d)?
+      lat = perspective_theta(d)?
+      lon = azimuth(x,y)?
+      invoke perspective_components lon lat fx fy fz ?
+      return fx.bits,fy.bits,fz.bits,1
+    return 0,0x3f800000,0,0
+  if kind == 17
+    a = unit_pixel(i,width)?
+    b = unit_pixel(j,height)?
+    fx = tetra_x(a)?
+    fy = tetra_y(b)?
+    fz = tetra_z(a,b)?
+    return fx.bits,fy.bits,fz.bits,1
+  fz = octa_z(x,y)?
+  if octa_fold(x,y)?
+    fx = octa_component(x,y)?
+    fy = octa_component(y,x)?
+    return fx.bits,fy.bits,fz.bits,1
+  return x.bits,y.bits,fz.bits,1
